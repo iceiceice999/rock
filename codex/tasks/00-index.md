@@ -5,7 +5,7 @@
 
 - ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
 - ✅ [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)（PR #390）。決定の記録・年表・索引を更新。
-- 未着手 [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)。照合済みの着金を表示。
+- ✅ [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)（PR #393）。照合済みの着金を表示。
 - 未着手 [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)。9 つの答えを端末内で照合。
 - 未着手 [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)。325 の後。
 - 未着手 [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)。本人が使う手順書と確認用の道具。
@@ -415,7 +415,7 @@
 | 293 | [293-noah-hands.md](293-noah-hands.md) | Agent が「手」を持つ（手の台帳・門 8 条件・委任状・手の記録・続けて任せるの `use:`）。2026-12-14 03:52 本人の音声メモ | 未着手 |
 | 294 | [294-noah-earn-accounts-touch.md](294-noah-earn-accounts-touch.md) | 売り場の印（道・自動にしてよい根拠・登録に要る段）と、設計図ごとの「本人が触る回数」。2026-12-14 03:52 本人の音声メモ | ✅ PR #364 |
 | 295 | [295-eve-build-record.md](295-eve-build-record.md) | Eve の精度の表（毎週 4 つの数・Eve の穴）と、「会社は、まず Eve で作る」決まり。2026-12-14 03:52 本人の音声メモ | 未着手 |
-| 296 | [296-noah-dove.md](296-noah-dove.md) | Dove（仕事を取ってくる Agent）を Eve で作り、応募の手を本人の端末の接続プログラムにつなぐ。2026-12-14 03:52 本人の音声メモ | 293・294 の後 |
+| 296 | [296-noah-dove.md](296-noah-dove.md) | Dove（仕事を取ってくる Agent）を Eve で作り、応募の手を本人の端末の接続プログラムにつなぐ。2026-12-14 03:52 本人の音声メモ | ✅ 350（サーバー）と 351（Mac）に分けて実装した（[Dove](../../docs/services/noah-dove.md)）。設定は閉じたまま |
 | 297 | [297-noah-detail-glance.md](297-noah-detail-glance.md) | 掲載中の詳細を片手間に（一番上の見本 3 つ・相場とニュース・売り買いは第 2 段階の門 `NOAH_MARKET_PHASE`・開けられるかの物差し）。2026-12-14 音声メモと本人指示（設計書 3・4 章） | ✅ PR #372（切り替えは閉じたまま。既定の見本は a） |
 | 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | ✅ [PR #365](https://github.com/iceiceice999/rock/pull/365)（設定 `NOAH_TRUST` は閉じたまま。本番の D1 は未適用） |
 | 299 | [299-noah-reward-lens.md](299-noah-reward-lens.md) | Dove の選び方（見方の組み合わせ。公式の種 3 つと本人の組。`noahRewardOrder` を Dove が呼ぶ。外へは何も送らない。`NOAH_REWARD_LENS`。表 1 つ）。2026-12-14 音声メモと本人指示（設計書 7 章） | 未着手 |

@@ -119,6 +119,7 @@ const closed = () => ({
     : Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })),
   tick: async () => ({ disabled: true as const }),
   enqueue: async (_input: unknown) => ({ accepted: false }),
+  handNotice: async (_owner: string, _agent: string, _code: string, _key: string) => undefined,
 });
 
 export function noahStandingService() {
@@ -149,7 +150,7 @@ export function noahStandingService() {
       open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns,
       authorize: (owner, digest) => base.authorize(owner, digestTarget, 'run', digest, false),
     });
-    return { open: true as const, handle, tick: engine.tick, enqueue: engine.enqueue };
+    return { open: true as const, handle, tick: engine.tick, enqueue: engine.enqueue, handNotice: engine.handNotice };
   } catch {
     return closed();
   }

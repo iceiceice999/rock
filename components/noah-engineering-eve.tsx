@@ -11,6 +11,7 @@ import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import { LocalModelTrial } from './noah-local-model-trial';
 import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/lib/noah-model-catalog.mjs';
 import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
+import { NOAH_HAND_LEDGER, isHandName } from '@/lib/noah-hands';
 import { eveChatContext, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
@@ -782,6 +783,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <dl><dt>{t('入力')}</dt><dd>{message.plan.input}</dd><dt>{t('受け取る成果')}</dt><dd>{message.plan.outcome}</dd><dt>{t('試すときの合格条件')}</dt><dd>{message.plan.acceptance}</dd></dl>
           <p className={styles.note}>{t('自分用Agentは、この設計を使って文章の整理や計画の下書きを作ります。実行先はNoahの無料クラウドです。外部サービスを使う工程には別途接続が必要です。')}</p>
           </details>
+          {!!message.plan.hands?.length && <p data-eve-hands="">{t('この Agent が持つ手')}: {message.plan.hands.filter(isHandName).map(h=>`${t(NOAH_HAND_LEDGER[h].label)}（${t(NOAH_HAND_LEDGER[h].summary)}）`).join(' ')}</p>}
           <details className={styles.fold}><summary>{t('工程と接続先')} · {message.plan.steps.length}</summary>
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}

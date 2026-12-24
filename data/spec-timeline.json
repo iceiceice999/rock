@@ -77,6 +77,51 @@
   "points": [
     {
       "date": "2026-12-24",
+      "time": "17:16",
+      "area": "earn",
+      "title": "受けるのは、遠隔で、AI だけで終わる仕事だけ",
+      "detail": "電話・面談・顔・声・現地・居住地・資格・体験談が要る募集を外す。全部の売り場に当てはめる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "遠隔で完結する"
+      },
+      "status": "code",
+      "evidence": "lib/sky-gig-desk.ts",
+      "id": "2026-12-24-earn-c0b779"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "16:57",
+      "area": "earn",
+      "title": "仕事を取るのは、登録した売り場の全部",
+      "detail": "クラウドワークスを足した。自動で送れない売り場は、文まで作って本人が送る。Upwork は公式の接続口で次に作る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "ここならだけじゃない"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-earn-venues.md",
+      "id": "2026-12-24-earn-69b8fb"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "15:09",
+      "area": "earn",
+      "title": "Dove を先に作る（応募は本人の Mac から 1 件ずつ）",
+      "detail": "募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "早く作る"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-dove.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-24-earn-492c1a"
+    },
+    {
+      "date": "2026-12-24",
       "time": "13:17",
       "area": "eve",
       "title": "Web版のEveで仕事ごとにモデルを選ぶ",
@@ -275,8 +320,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（2 人の会話）と Claude の設計（a）。掲"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/324-noah-detail-outcome.md",
+      "status": "code",
+      "evidence": "components/noah-detail-top.tsx",
       "id": "2026-12-22-noah-detail-d49819"
     },
     {
@@ -1003,7 +1048,7 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人の音声メモ（03:52）。仕事を取ってくる Age"
       },
-      "status": "docs",
+      "status": "code",
       "evidence": "docs/noah/dove-and-registration-20261214.md",
       "also": [
         "eve"

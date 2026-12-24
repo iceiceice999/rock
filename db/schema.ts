@@ -4604,3 +4604,39 @@ export const noahHandPostings = sqliteTable('noah_hand_postings', {
   primaryKey({ columns: [t.ownerId, t.agentId, t.source, t.posting] }),
   check('noah_hand_postings_decision', sql`${t.decision} IN ('propose', 'skip')`),
 ]);
+
+// Dove の応募を本人のパソコンへ 1 回だけ渡す箱と端末（作業票 350）。DDL は drizzle/0095_noah_hand_dispatches.sql。
+export const noahHandDevices = sqliteTable('noah_hand_devices', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  name: text('name').notNull(),
+  keySha256: text('key_sha256').notNull(),
+  createdAt: integer('created_at').notNull(),
+  lastSeenAt: integer('last_seen_at'),
+  revokedAt: integer('revoked_at'),
+}, (t) => [
+  uniqueIndex('noah_hand_devices_key').on(t.keySha256),
+  uniqueIndex('noah_hand_devices_live').on(t.ownerId).where(sql`${t.revokedAt} IS NULL`),
+]);
+
+export const noahHandDispatches = sqliteTable('noah_hand_dispatches', {
+  callId: text('call_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  seq: integer('seq').notNull(),
+  hand: text('hand').notNull(),
+  payloadCipher: text('payload_cipher'),
+  payloadSha256: text('payload_sha256').notNull(),
+  state: text('state').notNull(),
+  deviceId: text('device_id'),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  takenAt: integer('taken_at'),
+  leaseUntil: integer('lease_until'),
+  finishedAt: integer('finished_at'),
+}, (t) => [
+  index('noah_hand_dispatches_owner').on(t.ownerId, t.state, t.createdAt),
+  index('noah_hand_dispatches_due').on(t.state, t.expiresAt),
+  check('noah_hand_dispatches_state', sql`${t.state} IN ('waiting', 'taken', 'done', 'expired')`),
+]);

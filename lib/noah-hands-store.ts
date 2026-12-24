@@ -169,12 +169,17 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     },
     /**
      * もう動いていない実行で claimed のまま残った行（受ける途中で落ちた）を unknown にする。送り直さない。
+     * 本人のパソコンへ渡して結果を待っている行（作業票 350 の箱）も、外す。箱の表がまだ無い時は、その条件を付けない。
      * 今の実行の行と、まだ実行の印が付いている実行の行は、外す（動いている手を先に unknown にしない）。
      */
     async staleToUnknown(ownerId: string, exceptRunId: string, now: number): Promise<number> {
       const d = readDb(); if (!d) return 0;
-      return read(async () => Number((await d.prepare(`UPDATE noah_hand_calls SET state = 'unknown', settled_at = ? WHERE owner_id = ? AND state = 'claimed' AND run_id <> ?
-          AND run_id NOT IN (SELECT a.running_run_id FROM noah_standing_agents a WHERE a.running_run_id IS NOT NULL)`).bind(now, ownerId, exceptRunId).run()).meta?.changes ?? 0), 0);
+      const mark = async (extra: string) => Number((await d.prepare(`UPDATE noah_hand_calls SET state = 'unknown', settled_at = ? WHERE owner_id = ? AND state = 'claimed' AND run_id <> ?
+          AND run_id NOT IN (SELECT a.running_run_id FROM noah_standing_agents a WHERE a.running_run_id IS NOT NULL)${extra}`).bind(now, ownerId, exceptRunId).run()).meta?.changes ?? 0);
+      return read(async () => {
+        try { return await mark(" AND id NOT IN (SELECT call_id FROM noah_hand_dispatches WHERE state IN ('waiting', 'taken'))"); }
+        catch (error) { if (error instanceof Error && /no such table: noah_hand_dispatches/u.test(error.message)) return mark(''); throw error; }
+      }, 0);
     },
     // ---------------- 読んだ募集 ----------------
     /** 読んだ募集を置く（同じ募集は、判定と時刻を新しくする）。 */
