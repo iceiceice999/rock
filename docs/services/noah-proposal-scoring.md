@@ -47,7 +47,7 @@
 ## 3. まだ無い物
 
 - 案を書く事と、採点者（モデル）を呼ぶ事。
-- Dove のサーバーの流れへのつなぎ。[作業票 359](../../codex/tasks/359-dove-proposal-scoring.md)。
+- Dove のサーバーの流れへのつなぎ。[作業票 360](../../codex/tasks/360-dove-proposal-scoring.md)。
 - 売り場からの、返事と採用の自動の読み戻し。今は人が `outcome` で入れる。
 
 ## 4. 使い方

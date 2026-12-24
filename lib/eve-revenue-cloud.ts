@@ -1,3 +1,4 @@
+import type { CloudOrders } from './eve-revenue-trade.ts';
 import { prioritize } from './eve-revenue-roles.ts';
 import { nextWork, checkProposals, describeWork } from './eve-next-work.ts';
 import { personNeeded } from './sky-gig-desk.ts';
@@ -49,6 +50,7 @@ export type RevenueState = {
   state: string;
   turns: number;
   planOnly?: boolean;
+  orders?: CloudOrders;
   lastChecked?: number;
   proposed?: number;
   inferenceAttempts?: number;
@@ -160,6 +162,7 @@ export async function revenueTick(deps: RevenueDeps) {
     if (!delay) {
       delete s.priority;
       s.running = false;
+      if (s.orders) s.orders.enabled = false;
       await deps.cancelPool?.(s.pool);
     }
     await deps.save(s, lease);
@@ -345,6 +348,7 @@ export async function revenueTick(deps: RevenueDeps) {
     delete s.pending;
     s.inferenceAttempts--;
     s.running = result.kind === 'not-started' && result.why !== 'other';
+    if (!s.running && s.orders) s.orders.enabled = false;
     s.state = result.why;
     s.due = deps.now() + interval;
     await deps.save(s, ticket);

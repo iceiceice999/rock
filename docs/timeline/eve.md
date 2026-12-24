@@ -2,17 +2,21 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 94
+[年表の入口](README.md)　点 96
 
 ## 2026-12
 
-● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— 計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 359。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— 計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 360。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)　（主な分野: 稼ぐ仕組み）<br>
+│<br>
+● 2026-12-25　**Macの電源を切った時の応募から入金確認まで**　— 本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。　〔コードあり: `codex/tasks/318-eve-monthly-orders.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1310)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-25　**新着がある時だけ次の仕事を作る**　— 進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。　〔コードあり: `lib/eve-next-work.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1308)<br>
 │<br>
 ● 2026-12-25　**Agentモードで設計する**　— 目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
+│<br>
+● 2026-12-25　**MacのEveでAgentを設計し、別のLLMに渡す**　— 端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。　〔コードあり: `scripts/eve-mac.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1311)<br>
 │<br>
 ● 2026-12-25　**次の仕事を作るAgent**　— 新着と前回の成果から、重複しない仕事を提案する設計例をホームから開く。　〔コードあり: `lib/noah-engineering-eve.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
 │<br>

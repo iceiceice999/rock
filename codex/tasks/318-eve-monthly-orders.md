@@ -65,3 +65,31 @@ Macの定期実行を切り替え、04:32と04:36 JSTの2回とも終了コー�
 [新着の判定](353-eve-next-work.md)を含むmainの `9635aef413c` を統合し、上記に `tests/eve-next-work.test.mjs` を加えた105件が成功。Macで全体試験より後の17項目を分割して実行し、配布物、課金の模擬試験、ビルド、Web資産640参照、仕事API 1,918項目、CSVと運用の検査まで成功。実行用コピーの収益処理13ファイルとコミットの一致を確認。
 
 [Linuxの全体検証](https://github.com/iceiceice999/rock/actions/runs/51654600690)は `f1667fbec95` で成功。統合後の案件運転のスクリプト7本と取引試験は検証時と同一。統合後に `npm run typecheck`、`npm run lint:product`、設計、地図、年表の検査も成功した。
+
+<a id="cloud-orders"></a>
+## Macを切った時のクラウド取引（2026-12-25）
+
+先の「クラウド常駐は行わない」を更新。個人用の定期タスクとNoahの運営本人用の処理を分ける。個人用は公開情報を基にした案件選定と試作に加え、取引通知を読み取る。発注者側の通知を除き、振込手続の連絡を着金にしない。メールや試作から直接応募しない。
+
+運営本人用は既存の認証済み定期呼出しから `tickRevenue` が進める。端末のCookie、鍵、台帳を持ち込まない。既存のブラウザ用資格や公開募集の試作に対する同意をクラウドの送信に流用しない。本人の専用接続、許可の発行元、売り場の実行API、Jev、Walletが未登録の時には応募できない。
+
+### 取引の開始と停止
+
+- 商品1点の命名2案とコピー1本、既存の見積8,000円に限定。対象のスキルと利用同意を登録した運営本人が制作接続を開始する。本人専用ブラウザを使う `node scripts/eve-revenue-loop.mjs cloud-probe` で運転と取引の設定有無・工程・着金件数を確認する。通常の `cloud-start` と仕事案だけの開始では取引しない。
+- 接続を登録した後に本人が `node scripts/eve-revenue-loop.mjs cloud-orders` を選ぶと、本人確認済みの同一アカウント、接続、Agent、検収基準、金額で取引を開始する。許可は案件と操作ごとにBrokerが別に確認する。停止は `cloud-stop`。停止後に通常の試作を開始しても取引は再開しない。送信を受け付けた売り場側の操作は取り消さない。送信結果が不明なら再送せず、同じ送信番号の照会を続ける。
+- `lib/eve-revenue-trade.ts` は既存の本人専用の暗号化R2に処理中の1件と照合済みの履歴を保存する。条件付き書込に成功し、停止や本人変更がない場合だけ制作や送信を始める。履歴100件で新規応募を保留し、履歴を捨てて重複防止を解除しない。接続や公開鍵を変更したら旧記録を照合するまで停止する。
+
+### 取引先との接続仕様
+
+`EVE_CLOUD_ORDERS` はサーバー専用の秘密設定。構成は `lib/eve-revenue-gateway.ts` の Config。本人の `ownerScope`、売り場の `seller`、4者それぞれ別の `providers`（market・broker・jev・wallet）を固定する。各接続先のHTTPSのorigin、用途を限定したtoken、検証用Ed25519公開鍵（生の32バイトをBase64化したkey）が必要。実行側に署名用秘密鍵を置かない。接続は以下の契約を実装する信頼済みの仲介先を使う。これはココナラ自身が公開しているAPIを示すものではない。
+
+1. 各接続先の `POST /v1/eve-orders/{action}` に、本人範囲・売り場・接続・操作・乱数・対象を含むJSONを渡す。応答は `{body, signature}`。body.request は送られたJSON文字列のSHA-256（小文字16進）、signature は受け取る側でJSON.stringifyしたbodyのUTF-8に対する署名（Base64）。照会のたびに乱数を変え、別件や過去の応答を拒否する。
+2. market の next は候補番号を返す。公開原本を読み直し、permission で両操作のクラウド許可、本人確認、振込先、端末との排他、範囲、固定額と有効期限を確認する。売り場ごとの禁止を優先する。broker の apply / deliver で本人の委任と対象の許可を得る。market の send は許可を検証し、送信番号の重複を拒否する必要がある。実行結果は receipt で別に照会する。
+3. market の order で仮払い、素材の範囲と購入者によるクラウド処理・自動検収への同意を確認して制作。jev の review で権利・内容・範囲の独立検収を照合する。納品時も元の注文と応募の許可を再確認する。market の accepted は検収日時、wallet の paid は検収後の銀行明細・手数料・直接費の確定を返す。銀行の入金額と手数料の合計が注文額に一致し、明細が未計上の時だけ入金額に加える。
+
+### 2026-12-25 の配備と検証
+
+- [mainの実装](https://github.com/iceiceice999/rock/commit/afc2f300b94ef8fe06796be310b49aaef49b4a73)をSites v433で公開。公開前にv432の保存ソースとmainの `9635aef413c` の一致を確認。v433の有効化前にGitHub mainと保存ソース `bf6b66fe849031113e77ae4c27a722cf66054bb7` のツリーがともに `95422ae71c1f66ccbf095d5a2213a81c9cc903d3` であることを確認した。配布物はv432と同じ重複を照合して外し、AppleDoubleを含まないよう再梱包。 `python3 scripts/check-sites-package.py` は2,621ファイル、SQL 73件の一致を確認。D1の差分なし。
+- `node --test tests/eve-next-work.test.mjs tests/eve-operation*.test.mjs tests/eve-revenue-*.test.mjs tests/eve-reinvestment.test.mjs toolkits/noah-coconala/test/*.test.mjs` は120件合格。 `npm run verify` は新しいテストにawaitを追加して再実行し、最後まで合格。単体・統合試験は8,452件合格、失敗0件、スキップ6件。公開資産640参照、仕事API 1,918項目の検査を含む。 `npm run timeline:check` と `npm run map:check` も合格。
+- 売り場、Broker、Jev、Walletの接続は未登録。定期起動のCloudflare管理APIは閲覧権限がなく、Sitesのログにも実行記録が返らなかった。運営本人での取引は未確認。未認証の本番APIは401で、取引の内容を返さなかった。個人用定期タスクの6時15分の実行は完了、候補と試作2件を記録。取引通知の読み取りは設定追加まで。実際の応募、納品、銀行入金の証拠には数えない。
+- [GitHubでの全体検証](https://github.com/iceiceice999/rock/actions/runs/51671782021)も合格。公開後の `npm run noah:prod:check -- https://avoado.si --write --out=/private/tmp/eve-orders-prod433` は終了コード0。93画面を390px・1280px、未ログイン・ブラウザ利用者で計372回測定し、はみ出し・44px未満・画面エラー・404・文言の不備は各0件。APIの418応答でタイムアウトと5xxは0件。試験専用の無料接続と依頼を使った受入16項目とスマホ幅の一周に合格。ホームの最初のカード表示は中央値3.51秒で目標2.5秒を超過。本人アカウント、実機、外部の実取引の試験ではない。

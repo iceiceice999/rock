@@ -3,7 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- 未着手 [359 応募の採点を、Dove のサーバーの流れへつなぐ](359-dove-proposal-scoring.md)（先に要る物: 350・351。計算と記録の道具は `lib/noah-proposal-scoring.ts` にある）
+- 未着手 [360 応募の採点を、Dove のサーバーの流れへつなぐ](360-dove-proposal-scoring.md)（先に要る物: 350・351。計算と記録の道具は `lib/noah-proposal-scoring.ts` にある）
+- ✅ [359 MacのEveでAgentを設計して別のLLMに渡す](359-eve-mac.md)（2026-12-25、main直接反映 `03b3c710236`）。端末で設計・編集・保存を確認。Codexへの送信は模擬検証。
 - ✅ [358 仮想素子の未知の応答を測り、記憶と判断を移す](358-material-transfer.md)（2026-12-25、実装 `0a7ab66d2de`）。数値実験と7件のテストを検収。実物への移行は未検証。
 - ✅ [357 Sky300の調査台帳とEveの選定Agent](357-sky300.md)（2026-12-25、main直接反映分 `525a412c0a7`）。PC用接続で17操作を確認。クラウドの台帳自動取得は未接続。
 - **2026-12-24 からの順番は [START-HERE](START-HERE-20261223.md) を読む。**
@@ -40,7 +41,7 @@
 - ✅ [321 ChromeのYouTube動画下にMP3ボタンを追加](321-youtube-mp3.md)（2026-12-22、5443b79bf17）。Mac用の補助プログラムを登録。実際のYouTube音声の保存は未確認。
 - ✅ [320 iPhone版Eve メモ](320-eve-voice-ios.md)（2026-12-22、2e9c351f924）。声による録音開始・終了を実装。シミュレータ6件と署名なしビルド成功。DJI実機は未確認。
 - ✅ [319 実利益をもとにAgentの提案と制作手順を改善](319-eve-profit-feedback.md)（2026-12-21、c1f7f595b3a）。Macの定期検索に反映。実取引の署名元登録待ち。増益は未確認。
-- ✅ [318 案件検索とCardputer ADVの月70万円の試算](318-eve-monthly-orders.md)（2026-12-21、b2b5e65039c）。Macの定期検索と実機のUSB受信を確認。単独Wi-Fi、実取引と収益は未確認。 [端末を操作しない運転](318-eve-monthly-orders.md#unattended)を追加（2026-12-25、a10e5e9244f）。署名元と実取引の確認待ち。
+- ✅ [318 案件検索とCardputer ADVの月70万円の試算](318-eve-monthly-orders.md)（2026-12-21、b2b5e65039c）。Macの定期検索と実機のUSB受信を確認。単独Wi-Fi、実取引と収益は未確認。 [端末を操作しない運転](318-eve-monthly-orders.md#unattended)を追加（2026-12-25、a10e5e9244f）。署名元と実取引の確認待ち。 [クラウド取引](318-eve-monthly-orders.md#cloud-orders)の照合処理を追加（2026-12-25、afc2f300b94、Sites v433）。売り場と各署名元の本番接続は未確認。
 - ✅ [317 Noahの工程再開と検収、Eveの並行処理とiOSの開発用MCP](317-noah-durable-work.md)（2026-12-21、fb0aded4e4c）。受領した成果の再利用まで実装。本番・実機は未確認。
 - ✅ [316 Eveの提出直後の中断とNoahへの引き渡し](316-eve-submission-recovery.md)（2026-12-21、2fa83d0fd10）。保存した提出を照合し、担当の再実行と試行の二重計上を防止。端末内で検証。
 - ✅ [315 RockstarOSの自社ビルド比較](315-rockstaros-zword.md)（2026-12-21、4e1ad0bf66d）。MacでZwordとSpider・Eveを接続。4組を実測、関連117件成功。全体検証と実機受入は未完了。

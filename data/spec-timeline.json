@@ -80,7 +80,7 @@
       "time": "06:23",
       "area": "earn",
       "title": "応募の採点（案を複数作り、作者を隠して選ぶ）",
-      "detail": "計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 359。",
+      "detail": "計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 360。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示「それ作って」（06:23、応募の採点）。"
@@ -112,6 +112,23 @@
     {
       "date": "2026-12-25",
       "time": null,
+      "area": "earn",
+      "title": "Macの電源を切った時の応募から入金確認まで",
+      "detail": "本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（Macの電源を切った時）"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/318-eve-monthly-orders.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-fe6022"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
       "area": "eve",
       "title": "新着がある時だけ次の仕事を作る",
       "detail": "進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。",
@@ -136,6 +153,20 @@
       "status": "code",
       "evidence": "components/noah-engineering-eve.tsx",
       "id": "2026-12-25-eve-1c2f3e"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "MacのEveでAgentを設計し、別のLLMに渡す",
+      "detail": "端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。EveをMacに入れ、クラウドの空きに依存せず端"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-mac.mjs",
+      "id": "2026-12-25-eve-341aeb"
     },
     {
       "date": "2026-12-25",
