@@ -1467,7 +1467,7 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:lib/noah\-clip\-menu\.ts)\z''']
 regexes = ['''\Anoah\-clips\-v1\z''']
- 
+
 # Chrome extension manifest key is an RSA SubjectPublicKeyInfo, not a credential.
 # https://developer.chrome.com/docs/extensions/reference/manifest/key
 [[rules.allowlists]]
