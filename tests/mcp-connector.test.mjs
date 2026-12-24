@@ -197,7 +197,7 @@ void test('one connector negotiates the latest shared MCP protocol and arbitrary
   const before = await (await request('/servers', undefined, 'GET')).json();
   assert.deepEqual(
     before.servers.map((server) => server.id),
-    ['rock-star-mr', 'fashion-brand-ops'],
+    ['rock-star-mr', 'fashion-brand-ops', 'sky300'],
   );
 
   const mr = await (await request('/servers/rock-star-mr/connect', {})).json();
@@ -682,5 +682,24 @@ void test('legacy MCP preserves the real bundled lifecycle and four local proces
       assert.equal(result.output, '本文。\n---\n\n## 出典\n\n- [MCP](https://modelcontextprotocol.io/)\n');
     if (name === 'coconala_check' || name === 'verify_delivery')
       assert.equal(result.status, 'PASS');
+  }
+});
+
+void test('Sky300 requires approval through the PC connector and returns usable catalog evidence', async (t) => {
+  const { request } = await harness(t);
+  const connected = await (await request('/servers/sky300/connect', {})).json();
+  assert.equal(connected.passport.tools.length, 17);
+  assert.ok(connected.passport.tools.every(tool => tool.approval === 'required' && tool.pricing.model === 'free'));
+  for (const [name, args] of [['sky300_find', { query: 'lucide' }], ['sky300_icon', { set: 'lucide', key: 'heart' }]]) {
+    const params = { name, arguments: args };
+    const approval = await (await request('/servers/sky300/prepare', params)).json();
+    assert.equal(approval.approvalRequired, true);
+    const body = { ...params, approvalToken: approval.approvalToken, confirmed: true };
+    const result = await (await request('/servers/sky300/execute', body)).json();
+    assert.equal(result.result.isError, false);
+    const data = result.result.structuredContent;
+    if (name === 'sky300_find') assert.deepEqual(data.candidates[0].tools, ['sky300_icon']);
+    else assert.match(data.svg, /^<svg/);
+    assert.equal((await request('/servers/sky300/execute', body)).status, 403);
   }
 });

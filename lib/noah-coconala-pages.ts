@@ -172,6 +172,9 @@ function textOf(node: HtmlNode | undefined) {
     .trim();
 }
 
+export const htmlText = textOf;
+export const findHtml = (root: HtmlNode, test: (node: HtmlNode) => boolean) => { for (const node of walk(root)) if (test(node)) return node; return undefined; };
+
 /** 題名・分野・予算のような短い項目は 1 行にする（頁の中の改行や子要素の区切りを空白 1 つに）。 */
 const oneLine = (text: string) => text.replace(/\s+/gu, ' ').trim();
 const hasClass = (node: HtmlNode, name: string) => node.classes.includes(name);
@@ -300,6 +303,10 @@ export function postingFromCoconalaPage(page: CoconalaRequestPage): GigPosting {
 export async function readCoconalaPublicPage(url: string, fetcher: typeof fetch = fetch) {
   if (!/^https:\/\/coconala\.com\/requests(?:\/[1-9][0-9]{0,11})?$/u.test(url))
     throw new CoconalaPageError('PAGE_URL', 'ココナラの公開募集の一覧か、1 件の頁だけを読めます。');
+  return readPublicGigHtml(url, 'ココナラ', fetcher);
+}
+/** 公開の頁を 1 回だけ GET する（URL の確かめは、呼ぶ側がする）。 */
+export async function readPublicGigHtml(url: string, site: string, fetcher: typeof fetch = fetch) {
   const response = await fetcher(url, {
     method: 'GET',
     redirect: 'manual',
@@ -307,9 +314,9 @@ export async function readCoconalaPublicPage(url: string, fetcher: typeof fetch 
     signal: AbortSignal.timeout(15_000),
   });
   if (response.status !== 200 || !(response.headers.get('content-type') ?? '').toLowerCase().startsWith('text/html'))
-    throw new CoconalaPageError('PAGE_READ', 'ココナラの公開募集を読めませんでした。少し待つか、頁の文面を貼り付けてください。');
+    throw new CoconalaPageError('PAGE_READ', `${site}の公開募集を読めませんでした。少し待つか、頁の文面を貼り付けてください。`);
   const reader = response.body?.getReader();
-  if (!reader) throw new CoconalaPageError('PAGE_READ', 'ココナラの公開募集を読めませんでした。');
+  if (!reader) throw new CoconalaPageError('PAGE_READ', `${site}の公開募集を読めませんでした。`);
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
