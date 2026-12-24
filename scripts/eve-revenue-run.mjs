@@ -9,9 +9,12 @@ import {
   readCoconalaPublicPage,
   readCoconalaRequest,
 } from '../lib/noah-coconala-pages.ts';
+import { relay } from './eve-revenue-cardputer.mjs';
+import { rememberLeads, monthlyText } from './eve-revenue-plan.mjs';
 import { search } from './eve-revenue-factory.mjs';
 import {
   checkConnection,
+  configuration,
   beforeSending,
   installConnection,
 } from './eve-revenue-connection.mjs';
@@ -108,6 +111,7 @@ async function runCycle({
   connector,
   trust,
   scan = true,
+  cardputer,
   register,
   read = readCoconalaPublicPage,
   clock = Date.now,
@@ -154,6 +158,10 @@ async function runCycle({
     .filter(
       (r) => !['paid', 'failed_trial', 'expired', 'declined'].includes(r.state),
     );
+  // The hourly worker can reconcile signed outcomes already on disk, even
+  // with no signed-in browser. Never give those keys to a sending operation.
+  const receipts = !trust && active.some(r => ['applied', 'delivered', 'accepted'].includes(r.state))
+    ? configuration(root, ledger).trust : null;
   active.sort(
     (a, b) =>
       Number(a.state === 'trial') - Number(b.state === 'trial') ||
@@ -167,13 +175,15 @@ async function runCycle({
       if (applies >= 7 && ['proposal', 'trial'].includes(r.state)) continue;
       const before = r.applied;
       try {
+        const settleOnly = !!receipts && ['applied', 'delivered', 'accepted'].includes(r.state);
         await advance(r, {
           ledger,
           root,
           signal,
           infer,
-          connector,
-          trust,
+          connector: settleOnly ? undefined : connector,
+          trust: settleOnly ? receipts : trust,
+          settleOnly,
           refresh,
           clock,
         });
@@ -188,10 +198,30 @@ async function runCycle({
       result.held.push({ id: r.id, state: r.state });
     }
   }
-  const summary = { ...result, ...ledger.report(clock()) };
+  // Deliver at most one new, public opportunity. Never open a transaction connector here.
+  const development = result.discovery?.development ?? [];
+  const firstSeen = new Set();
+  if (development.length && !stopped()) {
+    try {
+      for (const id of rememberLeads(root, development, clock())) firstSeen.add(id);
+    } catch {
+      result.leadHistoryHeld = true;
+    }
+  }
+  const lead = result.added[0]?.id ?? development.find(d => d.ceiling && firstSeen.has(d.id))?.id;
+  if (cardputer && lead && !stopped()) {
+    try {
+      result.cardputer = await cardputer(lead, root);
+    } catch {
+      result.cardputer = 'held';
+    }
+  }
+  const at = clock();
+  const summary = { ...result, ...ledger.report(at), feedback: ledger.feedback(at).report };
+  save(join(root, 'monthly.txt'), monthlyText(summary, at));
   save(
     join(root, 'last-run.json'),
-    JSON.stringify({ at: clock(), ...summary }, null, 2) + '\n',
+    JSON.stringify({ at, ...summary }, null, 2) + '\n',
   );
   return summary;
 }
@@ -217,6 +247,7 @@ if (import.meta.main) {
         (a) =>
           ![
             '--watch',
+            '--cardputer',
             '--status',
             '--live',
             '--inbox',
@@ -226,12 +257,12 @@ if (import.meta.main) {
       )) ||
     (!install &&
       args.some((a) =>
-        ['--status', '--connection', '--scheduled'].includes(a),
+        ['--status', '--connection', '--scheduled', '--cardputer'].includes(a),
       ) &&
       args.length !== 1)
   )
     throw Error(
-      '引数は --install-connection <file>、--status、--connection、--scheduled または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
+      '引数は --cardputer、--install-connection <file>、--status、--connection、--scheduled または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
     );
   const ledger = journal(root, { readOnly: flags.has('--status') });
   const control = new AbortController();
@@ -239,8 +270,10 @@ if (import.meta.main) {
   for (const event of ['SIGINT', 'SIGTERM'])
     process.once(event, () => control.abort());
   try {
-    if (flags.has('--status'))
-      console.log(JSON.stringify(ledger.report(Date.now()), null, 2));
+    if (flags.has('--status')) {
+      const now = Date.now();
+      console.log(JSON.stringify({ ...ledger.report(now), feedback: ledger.feedback(now).report }, null, 2));
+    }
     else {
       const mode = install
         ? 'install'
@@ -260,6 +293,7 @@ if (import.meta.main) {
           infer,
           mode,
           register: registerBuild,
+          cardputer: flags.has('--cardputer') ? relay : null,
           manifest: install ? args[1] : undefined,
           scan: !flags.has('--inbox'),
         });

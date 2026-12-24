@@ -95,7 +95,7 @@
 消す・意味を変える migration は、上の「やってはいけないこと」のままで、実行の前に本人へ確かめる。migration を当てても、機能の設定（`NOAH_*`・`EVE_*`）は開かない。開くのは本人。
 
 ## 7. 境界（変えない前提）
-
+- Eve言語では指示からAgentを設計し、設計・実行とも本人が選んだ端末内LLM（同意済みの無検閲モデルを含む）を使えるようにする。AMCは全成果を照合し、許可と予算の範囲で再計画を続ける。独立した仕事を止めず、権限や検収は別に保つ。[規則](docs/structure/04-eve-noa-amc-sky.md#eve-local-agents)
 - RockstarOS は一つ。ハード差は hardware profile（02-rockstaros.md）。account が正本、端末は cache。
 - eSIM は RockstarOS の鍵付き回線。GB を売らない。OS 本体を eSIM に入れない（03-esim.md）。
 - mii は Spatial Core（4 Tower + Hub）＋ 差し替え可能な表示層。Tower に OS を 4 コピー入れない（01-mii.md）。

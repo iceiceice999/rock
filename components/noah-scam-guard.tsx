@@ -182,6 +182,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
     </details>
     {!offline && <section>
       <h3>大切な人への連絡</h3>
+      <p>自分専用のブラウザで設定してください。アカウント登録なしで使う場合、ブラウザを変えたりサイトのデータを消したりすると再設定が必要です。</p>
       {pair && (pair.active ? <>
         <Recent pair={pair} />
         <div className={ui.actions}>

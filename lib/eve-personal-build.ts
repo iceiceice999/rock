@@ -3,6 +3,7 @@ import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL } from './noah-cloud-contr
 import { noahModel } from './noah-model-catalog.mjs';
 import { LEGACY_PIXEL_PROFILE } from './rockstar-device-profile.ts';
 import { orderEveBuildCandidates, selectEveBuildModel } from './eve-build-model-select.ts';
+import { designHands } from './noah-hands.ts';
 
 export type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
 export const EVE_BUILD_INSTRUCTIONS_LIMIT = 900;
@@ -28,7 +29,10 @@ export function evePersonalPlan(value: unknown): PersonalPlan | null {
   // Catalog suggestions describe a design and confer no access to the suggested tools.
   const steps = input.steps.map(step => ({ agentId: null, role: step?.role, output: step?.output }));
   const plan = parseEveChatReply({ reply: 'OK', plan: { ...input, steps } }, [])?.plan;
-  return plan ? { ...plan, steps: plan.steps.map(({ role, output }) => ({ role, output })) } : null;
+  // 手（作業票 293）: 4 つまで・ready の手だけ・重なりなし・台帳の順。無い時は鍵を足さない（手が無い設計は、今と同じ文字の並びで保存する）。
+  const hands = designHands(input.hands);
+  if (hands === null) return null;
+  return plan ? { ...plan, steps: plan.steps.map(({ role, output }) => ({ role, output })), ...(hands ? { hands } : {}) } : null;
 }
 
 export function evePersonalBuildModel(plan: PersonalPlan, preferredModel?: EveCloudBuildModel) {

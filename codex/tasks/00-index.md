@@ -3,6 +3,21 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
+- ✅ [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)（PR #390）。決定の記録・年表・索引を更新。
+- 未着手 [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)。照合済みの着金を表示。
+- 未着手 [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)。9 つの答えを端末内で照合。
+- 未着手 [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)。325 の後。
+- 未着手 [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)。本人が使う手順書と確認用の道具。
+- ✅ [321 ChromeのYouTube動画下にMP3ボタンを追加](321-youtube-mp3.md)（2026-12-22、5443b79bf17）。Mac用の補助プログラムを登録。実際のYouTube音声の保存は未確認。
+- ✅ [320 iPhone版Eve メモ](320-eve-voice-ios.md)（2026-12-22、2e9c351f924）。声による録音開始・終了を実装。シミュレータ6件と署名なしビルド成功。DJI実機は未確認。
+- ✅ [319 実利益をもとにAgentの提案と制作手順を改善](319-eve-profit-feedback.md)（2026-12-21、c1f7f595b3a）。Macの定期検索に反映。実取引の署名元登録待ち。増益は未確認。
+- ✅ [318 案件検索とCardputer ADVの月70万円の試算](318-eve-monthly-orders.md)（2026-12-21、b2b5e65039c）。Macの定期検索と実機のUSB受信を確認。単独Wi-Fi、実取引と収益は未確認。
+- ✅ [317 Noahの工程再開と検収、Eveの並行処理とiOSの開発用MCP](317-noah-durable-work.md)（2026-12-21、fb0aded4e4c）。受領した成果の再利用まで実装。本番・実機は未確認。
+- ✅ [316 Eveの提出直後の中断とNoahへの引き渡し](316-eve-submission-recovery.md)（2026-12-21、2fa83d0fd10）。保存した提出を照合し、担当の再実行と試行の二重計上を防止。端末内で検証。
+- ✅ [315 RockstarOSの自社ビルド比較](315-rockstaros-zword.md)（2026-12-21、4e1ad0bf66d）。MacでZwordとSpider・Eveを接続。4組を実測、関連117件成功。全体検証と実機受入は未完了。
+- ✅ [314 Agent会社のタイムライン](314-noah-company-timeline.md)（2026-12-21、a4634f62374、3ab6d879ecd、料金設計 fc011d21839）。Agent会社とLLMを七つの目的で探す。活動記録で公開版、本人の依頼、端末から手動で開くEveの成果を確認。
+- ✅ [313 AgentエンジニアリングのためのEve言語](313-eve-language.md)（2026-12-19、言語本体 24bea53ded5、設計とAMC接続 53bbb6ebf15）。端末内の実行例と試験結果、残件は作業票を参照。
 - ✅ [312 大切な人の詐欺チェック](312-noah-scam-guard.md)（2026-12-18、39f451359dc）。本人同意と通知を含む関連89件を確認。実機Pushは未確認。
 - ✅ [311 個人・会社別の事業再投資](311-eve-reinvestment.md)（2026-12-18、021bec64236、0966e86d57d）。署名照合・費用・留保・候補比較と Mac の定期実行を確認。未接続・全体試験の残件は作業票参照。
 - ✅ [309 Eve のモデル選定と AMC のクラウド・オフライン巡回](309-amc-cloud.md)（2026-12-18、main 反映 f4c40aa95f3、6b9ec857dc5）。クラウド2回で巡回位置とモデル比較の再利用を確認。
@@ -369,7 +384,7 @@
 | 271 | [271-noah-in-place-iphone.md](271-noah-in-place-iphone.md) | Noah を、iPhone の上から呼ぶ（Controlセンターから押して話す・Live Activity で見せる・共有メニューでリンクを受ける。12-08 に書いた物。番号は 195 から付け替えた） | ✅ [PR #303](https://github.com/iceiceice999/rock/pull/303) を main に反映。署名なしの Simulator build を確認。実機受入は保留。旧未着手の記録はこの最新行へ統合。 |
 | 273 | [273-noah-make-on-miss.md](273-noah-make-on-miss.md) | Noah の検索で合う Agent が無い時の 4 種類の案内 | 🔶 [PR #306](https://github.com/iceiceice999/rock/pull/306) を main に反映。検索・Inbox・SNS・Chrome の3入口を実際の一言に接続し、無い場所だけ wait、公式の口が無い入力は代替へ。対象試験・Chrome合成受入・最新main統合は成功。Jev の独立証跡と本人の許可した実行契約の接続が残るため一部。旧未着手・検査待ちの記録はこの最新行へ統合。 |
 | 272 | [272-codex-all-remaining-20261211.md](272-codex-all-remaining-20261211.md) | 12-10〜12-11 の設計書と引き継ぎ書を残らず実装して main へ入れる（Codex への指示書。Sol が指揮、Luna Max が作る） | ✅ [PR #318](https://github.com/iceiceice999/rock/pull/318)。履歴台帳と本報告を記録。Q/R/S/Z は一部、T/U は容量保留 |
-| 275 | [275-eve-agent-builder.md](275-eve-agent-builder.md) | Eve の子を作る Codex エージェントを、Noah の遺伝子の式につなぐ。登録スキルで有償募集を探し試作を改善する（Mac・クラウド・Eyeとみんなの計算） | ✅ main への直接反映（f9d8adaa5f3、3b28e85a8ca、88079567d39、eSIM引継ぎはmain直接反映） |
+| 275 | [275-eve-agent-builder.md](275-eve-agent-builder.md) | Eve の子を作る Codex エージェントを、Noah の遺伝子の式につなぐ。登録スキルで有償募集を探し試作を改善する（Mac・クラウド・Eyeとみんなの計算） | ✅ main への直接反映（f9d8adaa5f3、3b28e85a8ca、88079567d39、eSIM引継ぎはmain直接反映）。✅ [相談からMacで試作](275-eve-agent-builder.md#conversation-trial)（b80b17ad700） |
 | 276 | [276-noah-detail-as-prediction-market.md](276-noah-detail-as-prediction-market.md) | 掲載中の Agent の詳細を、予測市場の詳細ページと同じ仕様にする（題名 → 月の札 → チャート → 月の行と売り買いのボタン → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 一番下に「つなげる」。右に売り買いのカード、スマホは下からの板）。設計は [spec-276](../../docs/noah/spec-276-detail-as-prediction-market.md) | ✅ PR #323（公開と本番の確かめはまだ） |
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 278 | [278-money-rules-port-day.md](278-money-rules-port-day.md) | お金の決まり 4 つ（寄港日＝満月の日にだけ出し入れ・決済の実費は取り分 0% なら受け取る側・16% の内訳に遺伝子の作者・最低 5,000 円を外す）。2026-12-13 本人指示 | ✅ PR #334 |

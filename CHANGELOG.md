@@ -1,5 +1,29 @@
 ## 2026-12-19
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
+## 2026-12-24
+- [2026-12-22 の音声メモの設計書](docs/noah/memo-20261222-design.md)と作業票 323〜327 を追加。記録だけで、コードと設定は変えていない（PR #390）。
+- SPIDER の Chrome 拡張公開鍵の検出を、パスと値の厳密な照合・回帰試験で修正（PR #392）。
+- Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・調べ物・雑用を、Qwenと本人が端末に入れたほかのモデルに分けて任せる（[PR #389](https://github.com/iceiceice999/rock/pull/389)）。
+
+## 2026-12-22
+- [Eveの制作室](codex/tasks/322-avokado-adoption.md)に分担、読み上げ、モデル比較、学習と事前確認を追加。miiとeSIMで試験記録を照合できるようにした（main直接反映、3e7b78db88e）。
+- [ChromeのMP3ボタン](codex/tasks/321-youtube-mp3.md)を `toolkits/youtube-mp3/` に追加し、MacでのMP3変換を自作音声で確認（main直接反映、5443b79bf17）。
+- [Eve メモ](toolkits/eve-voice-ios/README.md)のiPhone版を試作。外部マイクの選択、日本語の合図での録音・保存、再生、音声と文字の共有に対応。DJI受信機での実機確認は未実施（[作業票320](codex/tasks/320-eve-voice-ios.md)、main直接反映、2e9c351f924）。
+
+## 2026-12-21
+- [Eveの実利益による担当選択](codex/tasks/319-eve-profit-feedback.md)をMacの案件検索に追加。着金・確定直接費・失注を照合して新規案件の提案と制作手順を選ぶ（mainへ直接反映）。
+- [Eveの案件検索と月次報告](codex/tasks/318-eve-monthly-orders.md)をMacで運転し、Cardputer ADVで月70万円の試算とUSB受信を確認。実取引は未接続（main直接反映、b2b5e65039c）。
+- [Noahの工程再開・検収・本人受領と成果の再利用](codex/tasks/317-noah-durable-work.md)、Eveの並行処理、iOSの開発用MCPを追加（[PR #387](https://github.com/iceiceice999/rock/pull/387)、実装 fb0aded4e4c）。
+- [EveとNoahの料金方針](docs/structure/05-business.md#noah-fees)を記録。日常利用は無料とし、運営が受け取る料金は製品代、eSIM利用料、M&A成立時の16%に限定（設計のみ、main直接反映、fc011d21839）。
+- [Eveの端末内実行](codex/tasks/316-eve-submission-recovery.md)で提出直後の中断から再実行せず検査に進めるようにし、同じ依頼の重複指定とNoahの件数を照合（main直接反映、2fa83d0fd10）。
+- [RockstarOSの自社ビルド比較](codex/tasks/315-rockstaros-zword.md)をMacに導入。Zwordの変更候補と未解析範囲をSpiderで検査しEveが再試験を案内。関連117件成功、全体検証は型検査で容量不足のため中断（main直接反映、4e1ad0bf66d）。
+- NoahのタイムラインでAgent会社とLLMを一緒に表示し、七つの目的で絞り込み。会社ごとの履歴は「活動記録」にまとめた（[作業票314](codex/tasks/314-noah-company-timeline.md)、main直接反映、3ab6d879ecd）。
+- Noahに[Agent会社のタイムライン](codex/tasks/314-noah-company-timeline.md)を追加。公開情報、自分の依頼、MacでEveが担当を編成した仕事の成果と試行回数を分けて表示する（main直接反映、a4634f62374）。
+
+## 2026-12-19
+- [Eve言語](docs/services/eve-language.md)を追加。目標からAgentの分担を設計し、制作工程ごとにモデルを選ぶ。AMCが成果の引き渡し、差し戻し、再開を記録する（作業票313、main直接反映用）。
+- [Eveの現在の設計](docs/products/eve.md#現在の設計)をまとめ、相談で決めた設計をMacで試して本人用ZIPを作れるようにした（[作業票275](codex/tasks/275-eve-agent-builder.md#conversation-trial)、main 直接反映）。
+- [詐欺チェック](codex/tasks/312-noah-scam-guard.md)の招待と通知を、Noah の署名済みブラウザセッションでも利用できるようにした（main 直接反映）。
 
 ## 2026-12-18
 - [詐欺チェック](docs/services/noah-scam-guard.md)で端末内の確認と、同意した相手への危険通知・確認・解除を追加（main 直接反映、39f451359dc）。[検証記録](codex/tasks/312-noah-scam-guard.md)。
@@ -70,6 +94,7 @@
 - 任せ方（種類ごとに、たずねる・知らせる・任せる）を実装。決め方 `lib/noah-trust.ts`、表 `drizzle/0090_noah_trust.sql`（本番未適用）、入口 `/api/noah/trust`、内部の `request`・`consume`、「操作の設定」の節「任せ方」、`docs/services/noah-trust.md`。設定 `NOAH_TRUST` は閉じたまま（作業票 298、[PR #365](https://github.com/iceiceice999/rock/pull/365)）。
 - 年表の検査を、止めるから自分で直るに変えた。点の無い決定の行は `npm run timeline:sync` が仮の点（そのほか・未確認）を足し、`check` は知らせだけ（`--strict` で失敗）。main の 2026-12-14 の 2 行に点を足した（scripts/spec-timeline.mjs、PR #363）。
 - 設計「Dove と登録エージェント」（docs/noah/dove-and-registration-20261214.md）と作業票 292〜296 を足した。決定の記録 07 に 2026-12-14 の 6 行と 2026-12-13 の 2 行（失敗と見えた仕事・Cabin）、年表に 9 点（ほかに、main に先に入った 07 の 2 行〔収益案件の繰り返し〕にも 2 点）。前の波の後始末（pass-cabin-ark に 13 章、作業票一覧の同じ行の重なりを 1 つ消す）（PR #363）。
+- Agent の「手」（台帳・8 つの門・委任状・足すだけの手の記録・ブレーキ・続けて任せるの `use:` と v2 の文）を足した。表 `drizzle/0094_noah_hands.sql`、入口 `/api/noah/hands`、設定 `NOAH_HANDS` は閉じたまま（作業票 293、PR #369）。
 
 - Noah のホームで白虎を「シルバ」と呼び、押すとタイムラインの銘柄情報を開く。Eve を押すと Eve の Web 版を開く（[PR #367](https://github.com/iceiceice999/rock/pull/367)）。
 - Eye の運転タブに運営者サインインと本番への反映範囲を追加（作業票291、main直接反映）。

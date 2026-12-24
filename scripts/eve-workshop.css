@@ -1,0 +1,59 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f8f5ef; font:16px/1.65 system-ui,"Hiragino Sans",sans-serif; }
+main { --noah-theme-line:#d7d3c9; overflow-wrap:anywhere; }
+header,.mast,.tools,.route,header small,footer,button,nav,.tick { display:flex; align-items:center; gap:10px }
+header,.mast,.route { justify-content:space-between }
+header { padding-bottom:12px; border-bottom:1px solid var(--line) }
+header strong { font:700 36px/1.15 Georgia,serif; letter-spacing:-2px }
+header span { color:var(--accent) }
+.mast { flex-wrap:wrap; margin:clamp(24px,4vw,48px) 0 28px; gap:20px }
+.eyebrow { font-size:.78rem; font-weight:700; color:var(--accent); letter-spacing:.09em }
+h1,h2 { margin:0; line-height:1.35; letter-spacing:-.035em }
+h1 { font-size:clamp(2.1rem,4.5vw,3rem) }
+h2 { font-size:clamp(1.25rem,2.6vw,1.6rem); margin:6px 0 18px }
+.split { display:grid; grid-template-columns:1.1fr 1fr; gap:clamp(20px,4vw,46px); align-items:start }
+section { min-width:0 }
+.sheet { padding:clamp(18px,3vw,30px); border:1px solid #ccdacb; border-radius:20px; background:linear-gradient(148deg,#dceadf 0,#eff3e7 65%,#f9f3de); color:#183d30 }
+.sheet .eyebrow { color:#295844 }
+button,select,input,textarea { font:inherit; color:inherit; min-height:44px; border-radius:10px; border:1px solid #b9b3a9; background:#fffefa; padding:9px 12px; max-width:100% }
+button { justify-content:center; padding:8px 13px; font-size:.92rem; font-weight:650; cursor:pointer; line-height:1.4; min-width:44px }
+button:hover:not(:disabled) { box-shadow:inset 0 0 0 1px currentColor }
+button:disabled { cursor:default; opacity:.57 }
+:focus-visible { outline:3px solid #0963ab; outline-offset:3px }
+label { display:grid; gap:6px; margin:18px 0 6px; font-weight:630; min-width:0 }
+select,input,textarea { display:block; width:100%; font-weight:400; min-width:0 }
+textarea { resize:vertical; line-height:1.8 }
+.muted,small,footer { color:#62594f; font-size:.86rem; font-weight:450 }
+small { display:block; margin-top:3px }
+.sheet small { color:#405b4d }
+footer { margin-top:36px; border-top:1px solid var(--line); padding-top:15px }
+footer svg { flex:none }
+ol { list-style:none; counter-reset:step; padding:0; margin:0 }
+li { counter-increment:step; padding:13px 0 13px 32px; border-top:1px solid #1b38232b; position:relative; font-size:.945rem }
+li::before { content:counter(step,decimal-leading-zero); position:absolute; left:0; top:17px; font:600 .8rem ui-monospace,monospace; color:#52695c }
+.tools { flex-wrap:wrap; align-items:end }
+.tools .link { background:transparent; border:none; color:var(--accent); padding:0 4px; text-decoration:underline; text-underline-offset:4px }
+.tools label { margin:0; flex:auto }
+.tick { min-height:44px; margin:7px 0; font-weight:500; cursor:pointer }
+input[type=checkbox] { width:20px; height:20px; flex:none; min-height:20px; accent-color:#305837 }
+.route { gap:20px; border-top:1px solid var(--line); padding:12px 0; font-size:.94rem }
+.route>div:last-child { flex:0 0 28%; text-align:right }
+summary { cursor:pointer; padding:12px 0; min-height:44px; font-weight:600 }
+details { margin-top:14px; border-top:1px solid #1b38232b }
+code { font-size:.87rem; user-select:all }
+a,[role=alert] { color:var(--accent) }
+a { display:inline-flex; min-height:44px; align-items:center }
+nav { background:linear-gradient(120deg,#e4d9c8cc,#d6e3d8bd); padding:5px; border-radius:30px; box-shadow:inset 0 1px 2px #4c372024; gap:3px; backdrop-filter:blur(14px) }
+nav button { background:transparent; border:1px solid transparent; border-radius:26px; transition:background-color .16s,box-shadow .16s; gap:6px }
+nav button[aria-pressed=true] { background:#fffc; border-color:white; box-shadow:0 3px 9px #3328101c,inset 0 -3px 6px #f6f2ea; color:#84380c }
+@media(max-width:760px) {
+  .split { grid-template-columns:1fr }
+  nav { flex:1 0 100%; justify-content:space-around }
+  nav button { flex:1; white-space:nowrap; padding:7px 2px; font-size:.84rem; flex-direction:column; gap:3px }
+  .tools label { width:100% }
+  .route { gap:8px }
+  .mast { gap:14px; margin-bottom:20px }
+}
+@media(prefers-reduced-motion:reduce) { nav button { transition:none } }
+@media(prefers-reduced-transparency:reduce) { nav { background:#d6e3d8; backdrop-filter:none } nav button[aria-pressed=true] { background:white } }
+@media(forced-colors:active) { nav button[aria-pressed=true] { outline:2px solid Highlight } }

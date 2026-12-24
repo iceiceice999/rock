@@ -57,7 +57,13 @@ function buildDraft(draft, earlier) {
 try {
   const [first, ...args] = process.argv.slice(2);
   let result;
-  if (first === '--rules') {
+  if (first === '--conversation') {
+    if (args.length !== 2 && !(args.length === 4 && args[2] === '--examples'))
+      throw Error('使い方　node scripts/eve-agent-builder.mjs --conversation <会話.json> <新しいフォルダ> [--examples <例題.json>]');
+    const { trialConversation } = await import('./eve-conversation-trial.mjs');
+    result = await trialConversation(args[0], args[1], args[3]);
+    if (!result.matched) process.exitCode = 1;
+  } else if (first === '--rules') {
     const target = args.length === 4 && args[2] === '--register' ? destination(args[3]) : undefined;
     if (args.length !== 2 && !target) throw new Error('使い方: node scripts/eve-agent-builder.mjs --rules <設計票.json> <出力.zip> [--register local|agentboard|coconala]');
     result = await buildPart(args[0], args[1], target);

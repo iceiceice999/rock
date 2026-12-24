@@ -34,7 +34,7 @@ function total(items, value) {
   }, 0);
 }
 
-function verifyEntry(root, row, device, trust, now) {
+export function verifyEntry(root, row, device, trust, now) {
   const r = JSON.parse(row.record);
   requireMatch(
     numeric(row.id) &&

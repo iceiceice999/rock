@@ -20,11 +20,13 @@ function item(name = 'Memo Agent', time = 100) {
 }
 void test('one directory includes the full old catalog and models; only reviewed packages survive', async () => {
   const oldest=item(), newest=item('Memo Agent',200), revoked={...item('Revoked'),status:'revoked'}, expired={...item('Expired'),installable:false};
+  newest.manifest.fund.tags = ['agent'];
   const rows = await mergeNoahMarketplaceDirectory([], [oldest,revoked,newest,expired]);
   assert.equal(rows.length,catalog.length+skyAiMarketplaceEntries.length+1);
   assert.equal(rows.filter(row=>row.card.marketplace?.kind==='package').length,1);
   const found=selectNoahDirectory(rows,'','Memo Agent');
   assert.equal(found.length,1);assert.equal(found[0].card.marketplace.key,newest.packageKey);
+  assert.equal(found[0].card.marketplace.label, '公開版 ' + newest.manifest.version + ' · 料金・購入条件');
   assert.equal(noahCardHref(found[0].card),'/noah?package=memo-agent%40200');
   const selected = new URL(noahCardHref(found[0].card,{q:'Memo',collectionTopic:'work'}),'https://avoado.si');
   assert.equal(selected.searchParams.get('q'),'Memo');assert.equal(selected.searchParams.get('collectionTopic'),'work');

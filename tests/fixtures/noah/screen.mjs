@@ -180,6 +180,10 @@ export function screen(options = {}) {
     scrollTo: options.scrollTo,
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
   };
+  if (options.notifications) {
+    context.Notification = context.window.Notification = options.notifications;
+    context.window.PushManager = class PushManager {};
+  }
   if (options.matchMedia) context.window.matchMedia = options.matchMedia;
   if (options.IntersectionObserver) context.IntersectionObserver = options.IntersectionObserver;
   if (options.passkeys) {

@@ -1,5 +1,5 @@
 #pragma once
-#include "work_board.h"
+#include "work_plan.h"
 #include "work_ca.h"
 
 namespace desk {
@@ -11,6 +11,9 @@ static QueueHandle_t replies;
 static const char *status="WAIT";
 static uint32_t nextScan=12000, lastStep;
 static int page=-1;
+static unsigned scenario;
+static Lead review{};
+static const unsigned sizes[]={0,10,8,1};
 static size_t offset=0,cont=0;
 static bool reading=false;
 static Kind editing=NONE;
@@ -118,7 +121,7 @@ static void tick(){
             // Shortlist the affordable, less contended partial offers first.
             for(unsigned pass=0;pass<2;pass++) for(unsigned i=0;i<b.used;i++) {
                 const auto &l=b.found[i];
-                if(unsigned(l.count>10 || offers[l.kind].price>l.ceiling)==pass) book.add(l);
+                if(l.id!=review.id && unsigned(l.count>10 || offers[l.kind].price>l.ceiling)==pass) book.add(l);
             }
             reading=false;
             if(book.scans<UINT32_MAX) ++book.scans;
@@ -155,10 +158,39 @@ static bool receive(char *line) {
     char *s=line+5;
     if(!strcmp(s,"STATE")) { state(); return true; }
     if(!healthy || panel::mode!=panel::HOME || resident::isolating) {Serial.println("WORK BUSY");return true;}
+    if(!strncmp(s,"PLAN ",5)) {
+        const auto q=plan(numeric(s+5,10));
+        if(!q.units){Serial.println("WORK REJECT");return true;}
+        Serial.printf("WORK PLAN %lu %u %u %u %u %u UNVERIFIED\n",(unsigned long)goalYen,
+            q.units,q.price,q.margin,q.orders,q.proposals);
+        return true;
+    }
+    if(!strncmp(s,"LEAD ",5)) {
+        Lead incoming{};
+        bool development=false;
+        if(!book.enabled || !parseLead(s+5,incoming,development)) {
+            Serial.println("WORK REJECT");return true;
+        }
+        if(fetching || book.waiting()){Serial.println("WORK BUSY");return true;}
+        if(review.id==incoming.id || book.known(incoming.id)) {
+            Serial.printf("WORK KNOWN %lu\n",(unsigned long)incoming.id);return true;
+        }
+        if(development) {
+            review=incoming;
+            scenario=4;
+        } else {
+            if(!book.add(incoming) || !persist()){Serial.println("WORK REJECT");return true;}
+            scenario=0;
+        }
+        shown=true; page=-1; reading=false; panel::dirty=true;
+        Serial.printf("WORK RECEIVED %lu %s\n",(unsigned long)incoming.id,
+            (incoming.count>10 || (!development && offers[incoming.kind].price>incoming.ceiling))?"SKIP":development?"REVIEW":"BUILD");
+        return true;
+    }
     if(!strcmp(s,"ON")) configure(true,true);
     else if(!strcmp(s,"OFF")) configure(false,book.network);
     else if(!strcmp(s,"LOCAL")) configure(true,false);
-    else if(!strcmp(s,"SHOW")) {shown=true;page=-1;reading=false;panel::dirty=true;}
+    else if(!strcmp(s,"SHOW")) {shown=true;page=-1;scenario=0;reading=false;panel::dirty=true;}
     else if(!strcmp(s,"HOME")) {shown=false;panel::dirty=true;}
     else if(!strcmp(s,"LIST")){
         for(unsigned i=0;i<Book::slots;i++){
@@ -230,14 +262,15 @@ static void keys(){
     auto press=mask & ~last; last=mask;
     if(!healthy || panel::mode!=panel::HOME || !press || panel::wasDown ||
        panel::local.test || mask!=press || M5Cardputer.Keyboard.isPressed()!=1) return;
-    if(press==1) {shown=!shown;page=-1;reading=false;}
+    if(press==1) {shown=!shown;page=-1;scenario=0;reading=false;}
     else if(!shown) return;
     else if(press==2) configure(!book.enabled,book.network);
     else if(press==4) {
-        reading=false;
+        reading=false; scenario=0;
         while(++page<int(Book::slots) && !book.rows[page].seq) {}
         if(page>=int(Book::slots)) page=-1;
     } else if(press==8) configure(book.enabled,!book.network);
+    else if(press==16 && page<0) scenario=(scenario+1)%(review.id?5:4);
     else if(press==16 && page>=0 && book.rows[page].stage==REVIEW) {
         if(reading && !cont) reading=false;
         else {offset=reading?cont:0; reading=true;}
@@ -257,13 +290,28 @@ static void paint(){
         const char *part=feature?strchr(input,'|')+1:input;
         panel::label(8,52,strlen(part)>24?part+strlen(part)-24:part);
         panel::label(8,73,"英数字・同種の前稿更新");
+    } else if(page<0 && scenario==4) {
+        snprintf(line,sizeof line,"開発 #%lu  %s",(unsigned long)review.id,review.count>10?"SKIP":"確認");
+        panel::label(8,31,line);
+        snprintf(line,sizeof line,"上限 %lu円",(unsigned long)review.ceiling);
+        panel::label(8,52,line);
+        snprintf(line,sizeof line,"取得時 %u人 残%u日",review.count,review.days);
+        panel::label(8,73,line);
+    } else if(page<0 && scenario) {
+        const auto q=plan(sizes[scenario]);
+        snprintf(line,sizeof line,"仮 %u点 %u円/件",q.units,q.price);
+        panel::label(8,31,line);
+        snprintf(line,sizeof line,"差引 %u円 x %u件",q.margin,q.orders);
+        panel::label(8,52,line);
+        snprintf(line,sizeof line,"受注率10%% %u提案",q.proposals);
+        panel::label(8,73,line,q.proposals>31*30?panel::orange:panel::ink);
     } else if(page<0) {
         snprintf(line,sizeof line,"%s  %s  O %s",!healthy?"ERROR":book.enabled?"RUN":"PAUSE",
                  fetching?"SYNC":status,book.network?"WiFi":"LOCAL");
         panel::label(8,31,line,book.enabled?panel::green:panel::orange);
         snprintf(line,sizeof line,"読%lu  作成%lu  待%u",(unsigned long)book.checked,(unsigned long)book.total,book.waiting());
         panel::label(8,52,line);
-        panel::label(8,73,"入金 未照合   K 案 L 投稿");
+        panel::label(8,73,"月目標70万円 入金未照合");
     } else {
         auto &r=book.rows[page];
         if(reading && r.stage==REVIEW && offset<strlen(r.draft)){

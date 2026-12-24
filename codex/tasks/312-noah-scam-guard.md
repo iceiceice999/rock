@@ -16,3 +16,5 @@
 - npm run repository:check、typecheck、lint:product、build、release:web-bundle:check、release:web-assets:check、test:api が成功。Chromeの端末内プレビューは390pxと1280pxで横あふれと44px未満のボタンが0。
 - npm run verify は全体の試験で中断。参照先の違う依存関係を解消し、失敗した8ファイルを再検査。最終の再実行で残ったのは tests/noah-compute-pool-runner.test.mjs の実プロセス間の試験1件。バッテリー駆動のMacで計算参加を断ったため。電源接続環境での全体再検証は未実施。
 - 本人の端末へのPush到着、実際の2人の登録と受領は未確認。実際の連絡先や相談内容を試験に用いていない。
+- 2026-12-19、署名済みのブラウザセッションで自分の連絡設定を扱えるようにした。登録なしで利用する場合、各自が同じ専用ブラウザを使う。ブラウザを変えたりサイトデータを消したりした場合は再設定する。
+- Noah 単独の端末にも本文のない通知を出し、押すと「実行中」を開く。以前のサイト全体用の購読と共存しても本人の有効な購読を両方止められる。node --experimental-strip-types --test tests/noah-{browser-session,scam-guard,continuous-ui,offline,inbox}.test.mjs は80件、npm run typecheck と npm run lint:product も成功。電源接続時に計算参加の試験を含む67件も再実行して成功。本番の配信設定が有効であることのみ確認し、実際の利用者には送っていない。

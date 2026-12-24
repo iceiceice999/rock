@@ -76,6 +76,427 @@
   ],
   "points": [
     {
+      "date": "2026-12-24",
+      "time": "02:11",
+      "area": "eve",
+      "title": "役割表で使うのはQwenとほかのモデル",
+      "detail": "役割分担の仕組みだけを入れ、Claudeは割り当てない。端末に入れたモデルを仕事の種類ごとに選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 本人の訂正。役割分担の仕組みだけを入れ、"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-24-eve-02bd54"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "23:33",
+      "area": "eve",
+      "title": "役割表で頭脳を切り替える",
+      "detail": "設計・コード・文章・検索・雑用を、本人が選ぶ役割表で別々のモデルに任せる。断られた工程は別のモデルへ回さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-23 本人依頼。Eveでも、設計・開発・検索・雑用を別々のモ"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-23-eve-2629b5"
+    },
+    {
+      "date": "2026-12-22",
+      "time": "23:24",
+      "area": "other",
+      "title": "12月22日の音声メモを設計書と作業票にまとめる",
+      "detail": "本人の23:24の指示。数字は候補。新しい切り替えは閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 本人指示（23:24「ここまでの話codexにやらせるから"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-22-other-37e56d"
+    },
+    {
+      "date": "2026-12-22",
+      "time": "17:05",
+      "area": "eve",
+      "title": "iPhoneで声をかけてDJIマイクの録音を始める・終える",
+      "detail": "選んだ入力で日本語の合図を待ち、録音と認識できた文字をアプリ内に保存する。DJI実機は未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "iPhoneのEveでDJIマイクを使い、声で録音を開始・終了する"
+      },
+      "status": "code",
+      "evidence": "toolkits/eve-voice-ios/App/Recorder.swift",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-22-eve-10835f"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "earn",
+      "title": "Agentの仕事は「取る」から「作る」へ進める",
+      "detail": "本人名義で仕事を取り、お金を生む物を作って育てる。最初に作る物は未定。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（「仕事を作るっていうのにもうちょっと特化」「そう"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-22-earn-1f894c"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "earn",
+      "title": "給付の申請もれを探すAgentと5人の試行",
+      "detail": "候補を案内し、回答は端末に置く。申請は本人。作業票 325・326。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（「お年寄りの方々にまず使ってもらいたい」）と C"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/325-noah-benefit-finder.md",
+      "id": "2026-12-22-earn-35ba82"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "esim",
+      "title": "SORACOM実回線1本でEndorseを確かめる",
+      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。購入・発行は本人。作業票 327。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（「eSIM を普通に買ったらクラウドにつなげられ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/327-esim-endorse-live.md",
+      "id": "2026-12-22-esim-737dea"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "esim",
+      "title": "eSIMの解約を妨げるために不便にする案",
+      "detail": "案は採用しない。無料版でも機能を使えるという既存の本人決定に従う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（2 人の会話。本人の決定かは未確認）（i）。eS"
+      },
+      "status": "unchecked",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-22-esim-f78d41"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "eve",
+      "title": "Eveで制作と学習を分担し、モデルの条件を比較する",
+      "detail": "端末内で設計、読み上げ、事前確認を行う。miiの距離計とeSIMは保存済みの記録で試験する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "資料のうちavokadoで活かせるものを"
+      },
+      "status": "code",
+      "evidence": "lib/eve-workshop.ts",
+      "also": [
+        "compute",
+        "device",
+        "esim"
+      ],
+      "id": "2026-12-22-eve-26e978"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "market",
+      "title": "Agent会社の扱いと市場・M&Aの範囲",
+      "detail": "Agent会社はNoahの記録のまま。実法人の大量登記、値上がりする券、市場・M&Aの追加は見送る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（2 人の会話。「別に市場とかも別にMAとかもいら"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-22-market-295b94"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "money",
+      "title": "通常の仕事の売上から運営が受け取る割合の案",
+      "detail": "既存の本人決定は手数料を引かない。新しい会話の数字は未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（2 人の会話。本人の決定かは未確認）（b）。「1"
+      },
+      "status": "unchecked",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-22-money-408a45"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "money",
+      "title": "音声メモの金額目標",
+      "detail": "金額は候補。画面・広告・招待で入金の約束に使わない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（2 人の会話。本人の決定かは未確認）（f）。金額"
+      },
+      "status": "unchecked",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-22-money-efe914"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "noah-detail",
+      "title": "Agent詳細の見本 d「成果」",
+      "detail": "本人の照合済みの着金を表示する。既定は a。作業票 324。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（2 人の会話）と Claude の設計（a）。掲"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/324-noah-detail-outcome.md",
+      "id": "2026-12-22-noah-detail-d49819"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "other",
+      "title": "ChromeのYouTube動画下にMP3ボタンを追加",
+      "detail": "本人が音質と保存方法を選び、Macで変換する。Chromeへの追加は手動。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 本人依頼。ChromeのYouTube動画の下に"
+      },
+      "status": "code",
+      "evidence": "toolkits/youtube-mp3/extension/button.js",
+      "id": "2026-12-22-other-dc60ee"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
+      "area": "safety",
+      "title": "センサーによる見守りの案",
+      "detail": "通知先は本人が選んだ人。居場所・生体識別・思想の分類・自動通報を対象外とする。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-22 音声メモ（2 人の会話）と Claude の設計（g）。見"
+      },
+      "status": "unchecked",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-22-safety-0acbe5"
+    },
+    {
+      "date": "2026-12-21",
+      "time": "05:21",
+      "area": "money",
+      "title": "EveとNoahの日常利用を無料にする",
+      "detail": "料金は完成した製品の代金、eSIM利用料、Agent会社のM&A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "運営が料金を受け取るのは、完成した製品の代金"
+      },
+      "status": "docs",
+      "evidence": "docs/structure/05-business.md",
+      "also": [
+        "market"
+      ],
+      "id": "2026-12-21-money-77d4aa"
+    },
+    {
+      "date": "2026-12-21",
+      "time": "03:31",
+      "area": "noah-find",
+      "title": "七つの目的から選ぶタイムライン",
+      "detail": "Agent会社とLLMを同じ一覧に並べる。七つの大罪に対応する欲求を目的の名前にして、同じ画面で活動記録も開ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "七つの大罪に対応する欲求をかなえる目的でジャンルを選ぶ"
+      },
+      "status": "code",
+      "evidence": "components/noah-pin-home.tsx",
+      "id": "2026-12-21-noah-find-55b6bd"
+    },
+    {
+      "date": "2026-12-21",
+      "time": "03:03",
+      "area": "noah-find",
+      "title": "一つのAgentを一社として成果と稼働をタイムラインで見る",
+      "detail": "目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Agent会社のタイムライン"
+      },
+      "status": "code",
+      "evidence": "components/noah-company-timeline.tsx",
+      "also": [
+        "eve",
+        "market"
+      ],
+      "id": "2026-12-21-noah-find-739452"
+    },
+    {
+      "date": "2026-12-21",
+      "time": null,
+      "area": "device",
+      "title": "RockstarOSの自社ビルドをZwordで比較する",
+      "detail": "Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-21 本人指示。Zword"
+      },
+      "status": "code",
+      "evidence": "scripts/rockstar-zword.mjs",
+      "also": [
+        "eve",
+        "safety"
+      ],
+      "id": "2026-12-21-device-ce5695"
+    },
+    {
+      "date": "2026-12-21",
+      "time": null,
+      "area": "earn",
+      "title": "実利益からAgentの提案と制作手順を選ぶ",
+      "detail": "同条件の案件で着金と確定直接費、失注を比較し、新規の仕事だけに反映する。根拠の撤回と赤字で標準版に戻す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "本人指示。実際に稼いだ利益をもとに"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-feedback.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-21-earn-6209f8"
+    },
+    {
+      "date": "2026-12-21",
+      "time": null,
+      "area": "earn",
+      "title": "案件を探すAgentと月70万円の目標",
+      "detail": "Cardputer ADVとMacで案件探しと下書きを進める。月ごとの必要件数と照合済みの着金を分ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-21 本人指示。案件を探すAgentを動かし、月70万円を目標にしてマイコンでも動かす"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-orders.mjs",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-21-earn-aa0e81"
+    },
+    {
+      "date": "2026-12-21",
+      "time": null,
+      "area": "noah-connect",
+      "title": "Noahの依頼を画面を閉じても続け、保存した成果を検査する",
+      "detail": "仕事の版と送信権限を照合し、巡回で次の工程を引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "本人指示。[仕事の継続と検収]"
+      },
+      "status": "code",
+      "evidence": "lib/noah-package-worker.ts",
+      "also": [
+        "eve",
+        "ops"
+      ],
+      "id": "2026-12-21-noah-connect-ba2abd"
+    },
+    {
+      "date": "2026-12-19",
+      "time": "16:29",
+      "area": "eve",
+      "title": "目標から分担を設計し、制作工程ごとにモデルを選ぶ",
+      "detail": "端末内の候補を調べ、設計・抽出・提案などの工程ごとにモデルと選択理由を計画に残す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "エンジン自動選択"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-team-design.mjs",
+      "id": "2026-12-19-eve-33953c"
+    },
+    {
+      "date": "2026-12-19",
+      "time": "16:23",
+      "area": "eve",
+      "title": "Eve言語で子Agentを作って成果を渡す",
+      "detail": "同じスキームから別の目標を持つ担当を作れるようにする。確認済みの仕事を保って、不足した担当だけに修正を求める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "本人から表の照合に限った初版"
+      },
+      "status": "code",
+      "evidence": "lib/eve-team.ts",
+      "id": "2026-12-19-eve-b2858b"
+    },
+    {
+      "date": "2026-12-19",
+      "time": "16:10",
+      "area": "eve",
+      "title": "Eve言語とAMCを接続する",
+      "detail": "AMCが表の全行を照合し、残りの試行枠で差し戻す。停止後は結果を照合して同じ依頼を再開する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve言語とAMCを接続し"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-amc.mjs",
+      "id": "2026-12-19-eve-b1dabc"
+    },
+    {
+      "date": "2026-12-19",
+      "time": "16:09",
+      "area": "eve",
+      "title": "日本語の指示から端末内でAgentを設計する",
+      "detail": "本人が準備したモデルを設計時と実行時に選び、Eve言語の案を確認してから表を照合する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveが依頼からAgentを設計し"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-language-local.mjs",
+      "id": "2026-12-19-eve-23993c"
+    },
+    {
+      "date": "2026-12-19",
+      "time": "15:54",
+      "area": "eve",
+      "title": "Agentエンジニアリングに特化したEve言語を作る",
+      "detail": "必要な項目と担当を宣言し、根拠と異なる回答を除いて上限内で手順を組み直す。構造化した資料で試作する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveを開発の最優先にし、Agentエンジニアリング"
+      },
+      "status": "code",
+      "evidence": "lib/eve-language.ts",
+      "id": "2026-12-19-eve-b215c8"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "eve",
+      "title": "Eveの相談で決めた設計をMacで試す",
+      "detail": "最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "書き出した相談の最新設計案をMacで試作"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-conversation-trial.mjs",
+      "id": "2026-12-19-eve-c4783e"
+    },
+    {
       "date": "2026-12-18",
       "time": null,
       "area": "compute",
@@ -262,6 +683,76 @@
       "status": "code",
       "evidence": "lib/noah-scam-guard.ts",
       "id": "2026-12-18-safety-eeeee9"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "経済面でも自給自足を目指し、[Cardputer 上の Noah](../mii",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。経済面でも自給自足を目指し、[Cardputer"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-3882c2"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "Eve で公開募集を調べ、報酬が発生する条件と実行手順を組み立て、その仕事を担う",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。Eve で公開募集を調べ、報酬が発生する条件と実"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-42ccee"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "宇宙を旅する居住可能なコロニーの運用には共通の RockstarOS を使う。[",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人指定。宇宙を旅する居住可能なコロニーの運用には共通の "
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-a11aa0"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "avokado プロジェクトの長期目標は、宇宙を旅する居住可能なコロニーを作るこ",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人決定。avokado プロジェクトの長期目標は、宇宙を"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-e3c6fc"
+    },
+    {
+      "date": "2026-12-16",
+      "time": null,
+      "area": "other",
+      "title": "本人の質問「rockstarosは全てでしょ？」と役割整理の依頼を受け、既存の設",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-16 本人の質問「rockstarosは全てでしょ？」と役割整理"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-16-other-41832f"
     },
     {
       "date": "2026-12-14",

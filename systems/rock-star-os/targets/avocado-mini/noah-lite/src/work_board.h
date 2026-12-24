@@ -6,6 +6,7 @@
 // Retain only numeric identifiers, time, counts, a price ceiling and a role.
 namespace work {
 inline Kind match(const char *s) {
+    if(strstr(s,"声優") || strstr(s,"アフレコ") || strstr(s,"ナレーター") || strstr(s,"台本支給") || strstr(s,"台本完備")) return NONE;
     if(strstr(s,"ネーミング") || strstr(s,"キャッチコピー") || strstr(s,"商品説明文")) return COPY;
     if(strstr(s,"PR投稿") || strstr(s,"Instagram投稿") || strstr(s,"SNS投稿文") || strstr(s,"インスタ投稿")) return SOCIAL;
     if(strstr(s,"SEO記事") || strstr(s,"記事執筆") || strstr(s,"コラム執筆") || strstr(s,"記事作成")) return ARTICLE;
