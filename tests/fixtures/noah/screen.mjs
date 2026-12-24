@@ -296,6 +296,7 @@ export function screen(options = {}) {
       // 寄港日の計算（満月の式だけ。通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-port-day') return load('lib/noah-port-day.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
+      if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');

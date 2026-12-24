@@ -5,7 +5,7 @@ export const NOAH_STOREFRONT_MESSAGES = {
   'ストアナビゲーション': ['Store navigation', '商店导航', '스토어 탐색', 'Navegación de la tienda', 'التنقل في المتجر'],
   '提供準備中': ['In preparation', '筹备中', '준비 중', 'En preparación', 'قيد الإعداد'],
   '継続利用のeSIM': ['eSIM for ongoing use', '持续使用的 eSIM', '지속 이용용 eSIM', 'eSIM para uso continuo', 'شريحة eSIM للاستخدام المستمر'],
-  '月800円': ['¥800 per month', '每月 800 日元', '월 800엔', '800 ¥ al mes', '800 ين شهريًا'],
+  '月{yen}円': ['¥{yen} per month', '每月 {yen} 日元', '월 {yen}엔', '{yen} ¥ al mes', '{yen} ين شهريًا'],
   '（予定）': ['(planned)', '（计划）', '(예정)', '(previsto)', '(مخطط له)'],
   '初回体験は無料。標準5件のAgent接続枠を検討中です。外部サービスの利用料は別途です。': [
     'Try Noah for free the first time. We are considering a standard allowance of five agent connections. External services may charge separately.',
