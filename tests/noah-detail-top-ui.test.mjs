@@ -7,7 +7,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import { NOAH_MESSAGES, NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 import { screen } from './fixtures/noah/screen.mjs';
-import { MARKET_MODULES, marketDetail } from './fixtures/noah/market-detail.mjs';
+import { MARKET_MODULES, marketDetail, serializeTree } from './fixtures/noah/market-detail.mjs';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const DETAIL = 'components/noah-ready-detail.tsx';
@@ -22,9 +22,10 @@ const feedbackPage = { agentName: 'Market Agent', summary: { agentId: FEEDBACK, 
   comments: [{ id: 'c1', content: '時刻表がすぐ出て、乗り換えが楽になりました。', author: 'ミナ', createdAt: Date.UTC(2026, 10, 20, 12), parentId: null, parentAuthor: null, parentContent: null, mine: false, deleted: false }],
   cursor: null, authenticated: false, canComment: false };
 
-function mount(detail, { market = reply(), props = {}, locale, feedback = feedbackPage, modules = {} } = {}) {
+function mount(detail, { market = reply(), props = {}, locale, feedback = feedbackPage, modules = {}, rewards = { status: 404 } } = {}) {
   const ui = screen({ modules: { ...MARKET_MODULES, ...modules }, now: NOW, locale, fetch: async (request) => {
     const url = request.url;
+    if (url.startsWith('/api/noah/rewards?')) return rewards;
     if (url.startsWith('/api/noah/intake?')) return { body: detail };
     if (url.startsWith('/api/noah/point-market')) return typeof market === 'function' ? market(request) : { body: market };
     if (url.startsWith('/api/noah/discover/project?')) return { body: { card: { feedbackId: FEEDBACK } } };
@@ -234,5 +235,39 @@ void test('297: English and Arabic render the three samples without Japanese lef
     await page.flush();
     const text = page.text(topBox(page));
     for (const word of ['つないだ人', '開ける', '渡す物', '返る物', '箱の中身', '提供:']) assert.ok(!text.includes(word), `${locale} ${top}: ${word}`);
+  }
+});
+
+
+void test('324: listed detail shows the appropriate outcome without estimates or peer data', async () => {
+  const observed = { kind: 'owner-observations', state: 'observed', paidYen: 12300, matchedWorkCount: 2, pendingWorkCount: 3, costYen: 1300, netYen: 11000 };
+  const cases = [
+    [{ status: 401 }, 'signed-out', /つなぐと、ここに今月の着金が出ます/u, false],
+    [{ body: observed }, 'paid', /¥12,300/u, true],
+    [{ body: { ...observed, state: 'partial', paidYen: 0 } }, 'paid', /¥0[\s\S]*照合の途中です/u, true],
+    [{ body: { ...observed, state: 'unobserved', paidYen: null } }, 'none', /まだ着金はありません/u, false],
+    [{ body: { ...observed, state: 'over-limit' } }, 'over-limit', /合計を出せません/u, false],
+    [{ status: 503 }, undefined, /Market Agent/u, false],
+  ];
+  for (const [rewards, kind, expected, hasYen] of cases) {
+    const { page, ui } = mount(pinned(), { props: { top: 'd' }, rewards });
+    await page.flush();
+    const box = topBox(page);
+    const html = serializeTree(box);
+    assert.equal(box.props['data-noah-detail-top'], 'd');
+    assert.equal(page.nodes(box).find(node => node.props['data-noah-outcome'])?.props['data-noah-outcome'], kind);
+    assert.match(page.text(box), expected);
+    assert.equal(html.includes('¥'), hasYen);
+    assert.doesNotMatch(html, /70万|50万|200万|30万|700,000|500,000|2,000,000|300,000|ほかの人|平均/u);
+    assert.ok(ui.calls.some(call => call.url === '/api/noah/rewards?observedMonth=2026-11&agent=io.example%2Fmarket-agent'));
+    assert.equal(ui.calls.filter(call => call.url === '/api/noah/standing').length, 1);
+  }
+});
+
+void test('324: rewards are requested only for a listed d and never for the market view', async () => {
+  for (const [listed, props] of [[true, {}], [true, { top: 'a' }], [true, { top: 'b' }], [true, { top: 'c' }], [true, { top: 'd', view: 'market' }], [false, { top: 'd' }]]) {
+    const { ui, page } = mount(marketDetail(listed), { props });
+    await page.flush();
+    assert.equal(ui.calls.some(call => call.url.startsWith('/api/noah/rewards?') || call.url === '/api/noah/standing'), false);
   }
 });

@@ -67,3 +67,26 @@ await test('observation cap never presents a partial scan as an owner-month or e
   const over=await read('owner');assert.equal(over.state,'over-limit');assert.equal(over.netYen,null);assert.equal(over.projectedCommunityYen,null);assert.equal(over.matchedWorkCount,null);
   const neighbor=await read('neighbor');assert.equal(neighbor.pendingWorkCount,1);assert.equal(neighbor.netYen,null);
 });
+
+await test('324: observedMonth agent matches only the pinned published family and validates the query', async t => {
+  const f = fixture(t);
+  const insert = f.sql.prepare('INSERT INTO work_jobs (id,user_id,payload,revision,updated_at) VALUES (?,?,?,0,?)');
+  const at = new Date(f.time()).toISOString();
+  const payload = familyKey => JSON.stringify({
+    templateId: 'noah-agent-remote', createdAt: at,
+    noahRevenue: { schema: 'noah-work-revenue/1', receipts: [], target: familyKey ? { familyKey } : undefined },
+  });
+  for (const [id, owner, family] of [['one', 'owner', 'org/first'], ['two', 'owner', 'org/other'], ['old', 'owner', null], ['foreign', 'another', 'org/first']]) {
+    insert.run(id, owner, payload(family), at);
+  }
+  const api = createNoahRewardsApi({ authenticate: async () => 'owner', database: () => f.db, now: f.time });
+  const read = (agent) => {
+    const params = new URLSearchParams({ observedMonth: at.slice(0, 7) });
+    if (agent !== undefined) params.set('agent', agent);
+    return api(new Request('https://noah.test/api/noah/rewards?' + params));
+  };
+  assert.equal((await (await read()).json()).pendingWorkCount, 3);
+  assert.equal((await (await read('org/first')).json()).pendingWorkCount, 1);
+  assert.equal((await (await read('org/missing')).json()).pendingWorkCount, 0);
+  for (const agent of ['x'.repeat(129), 'a b', '日本語', '']) assert.equal((await read(agent)).status, 400);
+});

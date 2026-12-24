@@ -77,11 +77,14 @@ export const handReady = (value: unknown): value is HandName => isHandName(value
 export const handKind = (hand: HandName) => NOAH_HAND_LEDGER[hand].kind;
 
 /**
- * 確かめた源（公開の募集を読む所）。今は、ココナラの公開の募集だけ。
+ * 確かめた源（公開の募集を読む所）。売り場ごとの決まりは docs/services/noah-earn-venues.md。
+ * send: 応募の出し方。device は本人の Mac が送る（Mac が無い時は owner と同じ）。owner は、Noah は文を作るだけで、本人が売り場の頁を開いて送る。
+ * page: 本人が開く募集の頁。
  * posting は、その源の募集の ID の決まった形（2 回出さない鍵になるので、合わない物は直さずに拒む）。
  */
-export const NOAH_HAND_SOURCES: Readonly<Record<string, { label: string; posting: RegExp }>> = Object.freeze({
-  'coconala-requests': { label: 'ココナラの公開の募集', posting: /^coconala_[1-9][0-9]{0,11}$/u },
+export const NOAH_HAND_SOURCES: Readonly<Record<string, { label: string; posting: RegExp; send: 'device' | 'owner'; page: (number: string) => string }>> = Object.freeze({
+  'coconala-requests': { label: 'ココナラの公開の募集', posting: /^coconala_[1-9][0-9]{0,11}$/u, send: 'device', page: (n) => `https://coconala.com/requests/${n}` },
+  'crowdworks-jobs': { label: 'クラウドワークスの公開の仕事', posting: /^crowdworks_[1-9][0-9]{0,11}$/u, send: 'owner', page: (n) => `https://crowdworks.jp/public/jobs/${n}` },
 });
 
 /** 出来事の出どころ（モデルに見せる名前）。表の CHECK は変えないので、箱には work_returned と鍵の頭 `hand:` で入れる。 */

@@ -18,23 +18,26 @@
 - 未着手 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（先に要る物: 342）
 - 未着手 [347 PR #353（手放す物。#329 を含む）を入れる](347-land-letting-go-353.md)（先に要る物: 346）
 - 未着手 [348 入れない PR の一覧と理由](348-hold-and-close-list.md)（先に要る物: 341・347）
-- 未着手 [350 Dove のサーバー側（決まり・渡す箱・端末の口・Eve の提案）。296 を置き換える](350-noah-dove-server.md)（先に要る物: 328）
-- 未着手 [351 Dove の応募を、本人の Mac が受け取って 1 回だけ送る](351-noah-dove-mac.md)（先に要る物: 350）
+- ✅（2026-12-24、PR #395）[350 Dove のサーバー側（決まり・渡す箱・端末の口・Eve の提案）。296 を置き換える](350-noah-dove-server.md)
+- ✅（2026-12-24、PR #395）[351 Dove の応募を、本人の Mac が受け取って 1 回だけ送る](351-noah-dove-mac.md)
 - 未着手 [352 登録した売り場の決まりを読んで印を付ける](352-earn-venue-terms.md)（先に要る物: なし）
 - 未着手 [353 残りの票 299・301・303・302 の直しと、289 の続き](353-remaining-tickets.md)（先に要る物: 350）
 - 未着手 [354 録音の控え（発案）](354-voice-minutes.md)（先に要る物: 342）
 - 未着手 [355 封をした予測（発案）](355-sealed-forecast.md)（先に要る物: なし。最後）
 - 未着手 [356 止まっている物の 1 枚（発案）](356-stuck-report.md)（先に要る物: 341）
+- 検証中 [353 Eveの次の仕事と継続運転](353-eve-next-work.md)（2026-12-25）。
+- ✅ [352 Noahの成果とEveのAgentモード](352-noah-result-timeline.md)（2026-12-25、main 直接反映 `a6b07eef2e5`、Sites v431）。公開後の表示検査に合格。初回表示、電源条件、追加7表の確認状況は作業票に記載。
 - ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
 - ✅ [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)（PR #390）。決定の記録・年表・索引を更新。
-- 未着手 [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)。照合済みの着金を表示。
+- ✅ [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)（PR #393）。照合済みの着金を表示。
 - 未着手 [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)。9 つの答えを端末内で照合。
 - 未着手 [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)。325 の後。
 - 未着手 [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)。本人が使う手順書と確認用の道具。
+- 未着手 [328 Eveの役割表の公開と確認](328-eve-role-table-release.md)。クラウドの実行器とavoado.siの更新、本番とMacで本物のQwenの確認。
 - ✅ [321 ChromeのYouTube動画下にMP3ボタンを追加](321-youtube-mp3.md)（2026-12-22、5443b79bf17）。Mac用の補助プログラムを登録。実際のYouTube音声の保存は未確認。
 - ✅ [320 iPhone版Eve メモ](320-eve-voice-ios.md)（2026-12-22、2e9c351f924）。声による録音開始・終了を実装。シミュレータ6件と署名なしビルド成功。DJI実機は未確認。
 - ✅ [319 実利益をもとにAgentの提案と制作手順を改善](319-eve-profit-feedback.md)（2026-12-21、c1f7f595b3a）。Macの定期検索に反映。実取引の署名元登録待ち。増益は未確認。
-- ✅ [318 案件検索とCardputer ADVの月70万円の試算](318-eve-monthly-orders.md)（2026-12-21、b2b5e65039c）。Macの定期検索と実機のUSB受信を確認。単独Wi-Fi、実取引と収益は未確認。
+- ✅ [318 案件検索とCardputer ADVの月70万円の試算](318-eve-monthly-orders.md)（2026-12-21、b2b5e65039c）。Macの定期検索と実機のUSB受信を確認。単独Wi-Fi、実取引と収益は未確認。 [端末を操作しない運転](318-eve-monthly-orders.md#unattended)を追加（2026-12-25、a10e5e9244f）。署名元と実取引の確認待ち。
 - ✅ [317 Noahの工程再開と検収、Eveの並行処理とiOSの開発用MCP](317-noah-durable-work.md)（2026-12-21、fb0aded4e4c）。受領した成果の再利用まで実装。本番・実機は未確認。
 - ✅ [316 Eveの提出直後の中断とNoahへの引き渡し](316-eve-submission-recovery.md)（2026-12-21、2fa83d0fd10）。保存した提出を照合し、担当の再実行と試行の二重計上を防止。端末内で検証。
 - ✅ [315 RockstarOSの自社ビルド比較](315-rockstaros-zword.md)（2026-12-21、4e1ad0bf66d）。MacでZwordとSpider・Eveを接続。4組を実測、関連117件成功。全体検証と実機受入は未完了。
@@ -436,7 +439,7 @@
 | 293 | [293-noah-hands.md](293-noah-hands.md) | Agent が「手」を持つ（手の台帳・門 8 条件・委任状・手の記録・続けて任せるの `use:`）。2026-12-14 03:52 本人の音声メモ | 未着手 |
 | 294 | [294-noah-earn-accounts-touch.md](294-noah-earn-accounts-touch.md) | 売り場の印（道・自動にしてよい根拠・登録に要る段）と、設計図ごとの「本人が触る回数」。2026-12-14 03:52 本人の音声メモ | ✅ PR #364 |
 | 295 | [295-eve-build-record.md](295-eve-build-record.md) | Eve の精度の表（毎週 4 つの数・Eve の穴）と、「会社は、まず Eve で作る」決まり。2026-12-14 03:52 本人の音声メモ | 未着手 |
-| 296 | [296-noah-dove.md](296-noah-dove.md) | Dove（仕事を取ってくる Agent）を Eve で作り、応募の手を本人の端末の接続プログラムにつなぐ。2026-12-14 03:52 本人の音声メモ | 293・294 の後 |
+| 296 | [296-noah-dove.md](296-noah-dove.md) | Dove（仕事を取ってくる Agent）を Eve で作り、応募の手を本人の端末の接続プログラムにつなぐ。2026-12-14 03:52 本人の音声メモ | ✅ 350（サーバー）と 351（Mac）に分けて実装した（[Dove](../../docs/services/noah-dove.md)）。設定は閉じたまま |
 | 297 | [297-noah-detail-glance.md](297-noah-detail-glance.md) | 掲載中の詳細を片手間に（一番上の見本 3 つ・相場とニュース・売り買いは第 2 段階の門 `NOAH_MARKET_PHASE`・開けられるかの物差し）。2026-12-14 音声メモと本人指示（設計書 3・4 章） | ✅ PR #372（切り替えは閉じたまま。既定の見本は a） |
 | 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | ✅ [PR #365](https://github.com/iceiceice999/rock/pull/365)（設定 `NOAH_TRUST` は閉じたまま。本番の D1 は未適用） |
 | 299 | [299-noah-reward-lens.md](299-noah-reward-lens.md) | Dove の選び方（見方の組み合わせ。公式の種 3 つと本人の組。`noahRewardOrder` を Dove が呼ぶ。外へは何も送らない。`NOAH_REWARD_LENS`。表 1 つ）。2026-12-14 音声メモと本人指示（設計書 7 章） | 未着手 |

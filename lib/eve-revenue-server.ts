@@ -99,6 +99,10 @@ export async function revenueRequest(request: Request) {
         running: s?.running ?? false,
         state: s?.state ?? '停止中',
         turns: s?.turns ?? 0,
+        planOnly: s?.planOnly ?? false,
+        lastChecked: s?.lastChecked ?? null,
+        proposed: s?.proposed ?? 0,
+        inferenceAttempts: s?.inferenceAttempts ?? 0,
         compute: s?.pool ?? null,
         results: s?.results ?? [],
         due: s?.due ?? null,
@@ -130,6 +134,7 @@ export async function revenueRequest(request: Request) {
     }
     if (
       input.action !== 'start' ||
+      (input.planOnly !== undefined && typeof input.planOnly !== 'boolean') ||
       !noahCloudId(input.agentId) ||
       input.confirm !== true
     )
@@ -147,6 +152,8 @@ export async function revenueRequest(request: Request) {
     if (!connected || !connectionId || !digest)
       return json({ error: 'connection' }, 409);
     const old = row?.value;
+    if (old?.pending && input.planOnly === true)
+      return json({ error: 'pending' }, 409);
     if (
       old &&
       (old.agentId !== agentId ||
@@ -164,6 +171,7 @@ export async function revenueRequest(request: Request) {
       results: [],
       seen: [],
       ...old,
+      planOnly: input.planOnly === true,
       priority: input.priority,
       running: true,
       due: Date.now(),

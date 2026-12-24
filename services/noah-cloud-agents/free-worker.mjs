@@ -2,7 +2,7 @@ import worker, { NoahCloudJob, NoahCloudConnection, NoahCloudBudget } from './wo
 import { parseEveAdvice } from '../../lib/noah-eve-advice.ts';
 import { officialSession, executionFile } from './free-official.mjs';
 import { pythonProfiles, pythonJob, timeSession, PythonModelBridge, validatePythonResult } from './free-python.mjs';
-import { NOAH_FREE_CLOUD_LIMITS as limits, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudModelInput, noahCloudDigest, noahCloudResult, noahCloudCallNeuronsCap, noahCloudReplyUsage } from '../../lib/noah-cloud-contract.ts';
+import { NOAH_FREE_CLOUD_LIMITS as limits, NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudModelInput, noahCloudDigest, noahCloudResult, noahCloudCallNeuronsCap, noahCloudReplyUsage } from '../../lib/noah-cloud-contract.ts';
 export { NoahCloudConnection, NoahCloudBudget };
 export default worker;
 const terminal = job => !job || ['returned', 'failed', 'cancelled', 'unknown'].includes(job.state);
@@ -78,7 +78,8 @@ export class NoahFreeCloudJob extends NoahCloudJob {
     const owner = await this.live();
     const modelId = owner.purpose === NOAH_PERSONAL_TEXT_PURPOSE ? owner.model : NOAH_CLOUD_MODEL;
     const input = { ...noahCloudModelInput(value), max_tokens: limits.outputTokens };
-    if (['boss', 'hermes', 'memory'].includes(owner.profile)) input.reasoning_effort = 'low';
+    // Qwen defaults to its longest reasoning, which would use up the output limit before the answer.
+    if (['boss', 'hermes', 'memory'].includes(owner.profile) || modelId === NOAH_CLOUD_QWEN_MODEL) input.reasoning_effort = 'low';
     if (owner.purpose === NOAH_EVE_ADVICE_PURPOSE) input.response_format = { type: 'json_object' };
     if (owner.profile === 'boss') {
       // The official command requests five JSON questions. Reserve the fixed

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import NoahResultTimeline from './noah-result-timeline';
 import NoahTimelineModels from "./noah-timeline-models";
 import { useSearchParams } from 'next/navigation';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
@@ -97,10 +98,11 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const [showRecommendations, setShowRecommendations] = useState(false);
   const [order,setOrder]=useState<'hot'|'new'>('hot');
   const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
+  const browserReady=useNoahBrowserReady();
   const initialKey = noahHomePageKey({q:searchQuery,source,order,lang:locale,topic,firstJobs:showFirstJobs,homeVideos:prioritizeVideos,learn});
   const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean;
     /** 保存先ができる前に読み始めた頁（返った ownerScope が null でも、本人がいないとは限らない。docs/noah/spec-251-first-result.md の 2.4）。 */
-    early?:boolean} | undefined>(() => initialPage?.key === initialKey ? { key: initialPage.key, page: initialPage.page, early: false } : undefined);
+    early?:boolean} | undefined>(() => initialPage?.key === initialKey ? { key: initialPage.key, page: initialPage.page, early: !browserReady } : undefined);
   // 初めての人に、一覧の 1 枚目で「使い方」を 1 回だけ見せる（仕様書 250 の 2.4 の 2。見せるかどうかは components/noah-howto-card.tsx が決める）。
   const howto = useNoahHowtoCard(initialHowto);
   // 一覧の API に、今の言葉をいつも渡す（仕様書 251 の 1.1。日本語の時だけ、Noah の小さな Agent が一覧に入り、ホームの先頭の列で並ぶ）。続きの頁も、この key から同じ lang で読む。
@@ -111,7 +113,6 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const generation=useRef(0), inFlight=useRef<string|null>(null);
   // 保存先（docs/noah/spec-251-first-result.md の 2.4）。一覧は、保存先を待たずに読む（登録なしの一覧が返る）。
   // 保存先ができた後で、今の頁に本人の印（ownerScope）が無ければ、?scope=1 で印だけを読んで入れる（カードは読み直さない）。
-  const browserReady=useNoahBrowserReady();
   const scopeRequest=useRef<Promise<string|null>|null>(null), scopeAsked=useRef('');
   const [scopeSettled,setScopeSettled]=useState('');
   function ownerScopeNow():Promise<string|null>{
@@ -458,6 +459,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     </div>}
     {controlsInPopover && <div className={styles.timelineTools}>{genres}</div>}
     {!mobile && !frontPage && tools}
+    {!mobile && frontPage && !picker && !source && !topic && !activityOpen &&
+      <NoahResultTimeline key={pageScope ?? 'guest'} ownerScope={browserReady && pageScope || null} />}
     {!mobile && activity && !picker && <div id="noah-activity" className={styles.activityPanel}>
       {activityOpen && activity}
     </div>}

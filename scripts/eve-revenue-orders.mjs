@@ -36,12 +36,13 @@ import { applyAction, deliverAction } from './eve-revenue-actions.mjs';
 import { draftFromArchive, schemeFor, trial } from './eve-revenue-scheme.mjs';
 import { profitFeedback, specificOffer } from './eve-revenue-feedback.mjs';
 
+import { copyNotice, copyPolicy, copyShape, delegatedCopyReview, proposalHold, unattendedHold } from './eve-revenue-unattended.mjs';
 import { monthlyPlan, monthlyTarget as target, quote } from './eve-revenue-plan.mjs';
 function check(valid, reason) {
   if (!valid) throw Error(reason);
 }
 
-export function offerFor(page, today) {
+export function offerFor(page, today, unattended = false) {
   const scheme = schemeFor(page, today);
   if (!scheme) return null;
   const { source, decision, estimate: e } = scheme;
@@ -75,14 +76,15 @@ export function offerFor(page, today) {
   );
   if (posting.deliveryOn && posting.deliveryOn < due)
     return { source, skip: ['募集終了後に制作と確認の時間を確保できない'] };
+  const automaticCopy = unattended && scheme.key === 'copy' && quantity === 1;
   const message = [
     'avokadoです。' + unit + 'を' + price + '円でご提案します。',
     (quantity > 1 ? '各商品について「' : '今回お届けするのは「') +
       scheme.acceptance.join('、') +
       '」をまとめたテキスト1点です。',
-    scheme.scope,
+    automaticCopy ? scheme.scope.replace('商標・競合調査は人が行う。', '') : scheme.scope,
     scheme.instruction,
-    '上記の範囲で、端末内の生成AIを下書きに使用し、内容を確認してから納品します。',
+    automaticCopy ? copyNotice : '上記の範囲で、端末内の生成AIを下書きに使用し、内容を確認してから納品します。',
     '募集終了日までに必要な素材がそろった場合の納品予定日は' + due + 'です。',
     'この範囲とAIの使用でよろしいか、購入前にご確認をお願いします。',
   ]
@@ -96,6 +98,7 @@ export function offerFor(page, today) {
     worker: scheme.key + '-' + scheme.variant,
     scheme,
     terms: digest(terms),
+    unattended: unattendedHold(page, scheme.key),
     message,
     price,
     due,
@@ -273,7 +276,7 @@ export function journal(root, { readOnly = false } = {}) {
         setting('identity', trust.pin) === trust.pin,
         '事業者または公開鍵が登録時と異なります',
       ),
-    reserve(r, appliedAt, proposal) {
+    reserve(r, appliedAt, proposal, delegation) {
       const today = day(appliedAt);
       db.exec('BEGIN IMMEDIATE');
       try {
@@ -281,7 +284,7 @@ export function journal(root, { readOnly = false } = {}) {
           .prepare('SELECT count(*) AS n FROM jobs WHERE applied=?')
           .get(today).n;
         check(count < policy.dailyProposalLimit, '当日上限');
-        update(r, 'applying', { applied: today, appliedAt, proposal });
+        update(r, 'applying', { applied: today, appliedAt, proposal, delegation });
         db.exec('COMMIT');
       } catch (e) {
         db.exec('ROLLBACK');
@@ -312,7 +315,7 @@ function grant(proof, now) {
 
 export async function advance(
   r,
-  { ledger, root, trust, connector, refresh, infer, signal, clock = Date.now, settleOnly = false },
+  { ledger, root, trust, connector, refresh, infer, signal, clock = Date.now, settleOnly = false, unattended = false },
 ) {
   if (settleOnly && (connector || !['applied', 'delivered', 'accepted'].includes(r.state))) return;
   const { id } = r;
@@ -339,6 +342,9 @@ export async function advance(
   const orderProof = () =>
     ask('order', { requestId: r.apply, proposal: r.proposal });
   function permit(step, proof) {
+    if (unattended)
+      check(trust.route === 'own' && proof.unattended === true,
+        '本人名義の自動運転に対する署名が必要です');
     const desk = NOAH_ACCOUNTS.find((a) => a.id === 'coconala');
     const rule = noahEarnRule(desk, step, trust.route, day(clock()));
     check(
@@ -440,6 +446,7 @@ export async function advance(
   }
   if (r.state === 'proposal') {
     if (day(clock()) > o.source.closesOn) return change('expired');
+    if (unattended) check(!proposalHold(o), '自動応募の条件が未確認です');
     const action = applyAction(r);
     const proof = ask('apply', {
       action,
@@ -454,6 +461,7 @@ export async function advance(
       ? specificOffer(refreshed) : refreshed;
     check(
       current?.terms === o.terms &&
+        (!unattended || !proposalHold(current)) &&
         current.message === o.message &&
         current.price === o.price &&
         current.due === o.due &&
@@ -470,7 +478,8 @@ export async function advance(
       null,
       proof,
       o.source.closesOn,
-      () => ledger.reserve(r, clock(), digest(action)),
+      () => ledger.reserve(r, clock(), digest(action),
+        unattended && o.message.includes(copyNotice) && proof.reviewPolicy === copyPolicy ? digest(proof) : undefined),
     );
     if (!receipt) return;
     if (receipt.state !== 'completed')
@@ -529,17 +538,24 @@ export async function advance(
   }
   const work = { room: r.room, order: r.order, artifact: r.artifact };
   if (r.state === 'draft') {
-    check(digest(orderProof()) === r.order, '注文が変更または撤回されました');
+    const order = orderProof();
+    check(order && digest(order) === r.order, '注文が変更または撤回されました');
+    const artifact = readFileSync(file);
     check(
-      day(clock()) <= o.due && sha(readFileSync(file)) === r.artifact,
+      day(clock()) <= o.due && sha(artifact) === r.artifact,
       '成果物または納期の再確認',
     );
     const review = ask('review', { ...work, fields: o.scheme.acceptance });
     if (!review) return;
-    check(
-      review.pass === true && review.humanReviewed === true,
-      '独立検収待ち',
-    );
+    const delegated = unattended && r.delegation && review.humanReviewed === false;
+    if (delegated) {
+      const approval = ask('apply', {
+        action: applyAction(r), requestId: r.apply, source: o.source.url,
+      });
+      check(approval && digest(approval) === r.delegation &&
+        delegatedCopyReview(o, trust.route, approval, order, review) &&
+        copyShape(artifact.toString('utf8'), order.material), '独立検収または委任条件の確認待ち');
+    } else check(review.pass === true && review.humanReviewed === true, '独立検収待ち');
     const action = deliverAction(r);
     const proof = ask('deliver', {
       ...work,
@@ -550,6 +566,7 @@ export async function advance(
     if (!proof || !connector || connector.enabled === false) return;
     if (r.blockedGrant === digest(proof)) return;
     permit(action.kind, proof);
+    if (delegated) check(proof.reviewPolicy === copyPolicy, '納品の委任範囲が異なります');
     signal.throwIfAborted();
     const receipt = await dispatch(r.deliver, action, file, proof, o.due, () =>
       change('delivering', { deliveryAt: clock() }),

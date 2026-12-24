@@ -1,14 +1,15 @@
 /**
  * 掲載中の Agent の詳細の「一番上の箱」と「相場とニュース」の、通信しない式（作業票 297。設計: docs/noah/memo-20261214-design.md の 3 章）。
  * 本人（2026-12-14）: チャートは「小さくして下へ置く」。一番上は「新しい案の見本を 3 つ」。本人は実物を見て選ぶので、3 つとも本物の頁の上で動く。
+ * d「成果」（数字が主役）。作業票 324。設計: docs/noah/memo-20261222-design.md の 4 章。
  * 画面は components/noah-detail-top.tsx と components/noah-market-glance.tsx。数は作らない（取れない数は null にして、画面は出さない）。
  */
 import { marketDefaultMonth, marketPercent, marketProbability, type MarketActivity, type MarketItem } from './noah-market-view.ts';
 import type { PointMarketPoint } from './noah-point-market.ts';
 
 /** 見本の名前。a「ひとこと」（文字が主役）・b「やってみせる」（動きが主役）・c「箱」（物が主役）。 */
-export type NoahDetailTopSample = 'a' | 'b' | 'c';
-export const NOAH_DETAIL_TOP_SAMPLES: readonly NoahDetailTopSample[] = ['a', 'b', 'c'];
+export type NoahDetailTopSample = 'a' | 'b' | 'c' | 'd';
+export const NOAH_DETAIL_TOP_SAMPLES: readonly NoahDetailTopSample[] = ['a', 'b', 'c', 'd'];
 /** 何も付いていない時の見本。本人が選んだら、この定数を替える（設計書 3.3・13 章の問い 1）。 */
 export const NOAH_DETAIL_TOP_DEFAULT: NoahDetailTopSample = 'a';
 /** a の 1 文の長さ（説明の先頭から取る字の数）。 */
@@ -35,6 +36,40 @@ export function noahClip(text: string, max: number): string {
   const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
   const chars = segmenter ? Array.from(segmenter.segment(clean), (part) => part.segment) : Array.from(clean);
   return chars.length <= max ? clean : `${chars.slice(0, max).join('').trimEnd()}…`;
+}
+
+/** 見本 d に出す本人の照合済み着金。 */
+export type NoahDetailOutcome =
+  | { kind: 'signed-out' }
+  | { kind: 'paid'; paidYen: number; partial: boolean; matched: number | null; pending: number | null; costYen: number | null; netYen: number | null }
+  | { kind: 'none'; pending: number | null }
+  | { kind: 'over-limit' }
+  | { kind: 'unknown' };
+
+function observationNumber(value: unknown, allowNegative = false): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isSafeInteger(value) && (allowNegative || value >= 0));
+}
+
+export function noahDetailOutcome({ status, observation }: { status: number | null; observation: unknown }): NoahDetailOutcome {
+  if (status === 401) return { kind: 'signed-out' };
+  if (status !== 200 || !observation || typeof observation !== 'object') return { kind: 'unknown' };
+  const { kind, state, paidYen, matchedWorkCount, pendingWorkCount, costYen, netYen } = observation as Record<string, unknown>;
+  if (kind !== 'owner-observations' || (state !== 'observed' && state !== 'partial' && state !== 'unobserved' && state !== 'over-limit')
+    || !observationNumber(paidYen) || !observationNumber(matchedWorkCount) || !observationNumber(pendingWorkCount)
+    || !observationNumber(costYen) || !observationNumber(netYen, true)) return { kind: 'unknown' };
+  if (state === 'over-limit') return { kind: 'over-limit' };
+  if (state === 'unobserved' || paidYen === null) return { kind: 'none', pending: pendingWorkCount };
+  const complete = costYen !== null && netYen !== null;
+  return { kind: 'paid', paidYen, partial: state === 'partial', matched: matchedWorkCount, pending: pendingWorkCount,
+    costYen: complete ? costYen : null, netYen: complete ? netYen : null };
+}
+
+export function noahDetailDoing({ standing, pending, now }: { standing?: { text: string; at: number } | null; pending?: number | null; now: number }): { text: string; at: number | null } | { pending: number } | null {
+  if (standing) {
+    const text = noahClip(standing.text, NOAH_DETAIL_LINE_MAX);
+    if (text) return { text, at: Number.isFinite(standing.at) && standing.at <= now ? standing.at : null };
+  }
+  return typeof pending === 'number' && Number.isSafeInteger(pending) && pending >= 1 ? { pending } : null;
 }
 
 /** 「つないだ人」。Pass の枚数、無ければ詳細の利用の数。1 より小さい時・数でない時は null（出さない）。 */
