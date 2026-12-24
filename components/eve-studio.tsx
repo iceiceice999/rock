@@ -11,7 +11,7 @@ import styles from './noah-engineering-eve.module.css';
 type Model = EveCloudBuildModel;
 type Row = {model: Model; text?: string; error?: string; seconds?: number; jobId?: string};
 type Reply = {ownerScope?: string; error?: string; connection?: {id: string; state: string}; job?: {id: string; state: string; error?: string; result?: {text: string}}};
-const modelName = (model: Model) => model === eveCloudBuildModels[0] ? 'GPT-OSS 20B' : 'GPT-OSS 120B';
+const modelName = (model: Model) => model === eveCloudBuildModels[0] ? 'GPT-OSS 20B' : model === eveCloudBuildModels[1] ? 'GPT-OSS 120B' : 'Qwen 3.8 27B';
 
 function example(plan: EveChatPlan) {
   const topic = [plan.name, plan.summary, plan.input].join(' ');
@@ -41,6 +41,8 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
   const [sample,setSample]=useState(()=>example(plan));
   const [rows,setRows]=useState<Row[]>([]);
   const [pending,setPending]=useState('');
+  // Qwen is offered here only when the owner already chose it in the role table.
+  const choices:readonly Model[]=selected && !eveCloudBuildModels.some(m=>m===selected) ? [selected,...eveCloudBuildModels] : eveCloudBuildModels;
   const active=useRef<AbortController|null>(null);
   useEffect(()=>()=>{if(active.current){active.current.abort();onPending?.(false);}},[onPending]);
   async function run(models:readonly Model[], resume?:Row) {
@@ -97,9 +99,9 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
       onChange={e=>{setSample(e.target.value);setRows([]);onReview(false);}} /></label>
     <p className={styles.note}>{t('設計と入力を無料クラウドに送り、文章だけを生成します。入力と結果は依頼履歴に残ります。外部の取得や予約は行いません。比較は2回分の利用枠を使います。')}</p>
     <label>{t('試運転・作成後の実行モデル')}
-      <select disabled={!!pending || disabled} value={selected ?? ''} onChange={e=>{onSelect(e.target.value ? eveCloudBuildModels.find(m=>m===e.target.value) : undefined);onReview(false);}}>
+      <select disabled={!!pending || disabled} value={selected ?? ''} onChange={e=>{onSelect(e.target.value ? choices.find(m=>m===e.target.value) : undefined);onReview(false);}}>
         <option value="">{t('標準（試運転は20B）')}</option>
-        {eveCloudBuildModels.map(m=><option key={m} value={m}>{modelName(m)}</option>)}
+        {choices.map(m=><option key={m} value={m}>{modelName(m)}</option>)}
       </select>
     </label>
     <div className={styles.actions}>

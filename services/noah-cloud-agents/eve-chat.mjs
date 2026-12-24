@@ -30,10 +30,11 @@ export async function eveChat(body, env, ctx) {
     if (body.buildModel !== undefined && !isEveCloudBuildModel(body.buildModel)) return json({ error: 'invalid_build_model' }, 400);
     return buildEve(body, env, ctx, plan);
   }
+  if (body.model !== undefined && !isEveCloudBuildModel(body.model)) return json({ error: 'invalid_chat_model' }, 400);
   if (!validEveMessages(body.messages)
     || !Array.isArray(body.candidates) || body.candidates.length > 6 || !body.candidates.every(c => c && typeof c.id === 'string' && (/^project-[a-f0-9]{64}$/.test(c.id) || isEveParticipantAgent(c.id)) && typeof c.name === 'string' && c.name.length <= 100 && typeof c.summary === 'string' && c.summary.length <= 300)) return json({ error: 'invalid_chat' }, 400);
   const input = { messages: eveChatModelMessages(body.messages, body.candidates), max_tokens: 1024, reasoning_effort: 'low', response_format: eveChatResponseFormat(body.candidates) };
-  return inferEve(body, env, ctx, NOAH_CLOUD_MODEL, input, content => {
+  return inferEve(body, env, ctx, body.model ?? NOAH_CLOUD_MODEL, input, content => {
     const result = parseEveChatReply(content, body.candidates);
     if (!result) return null;
     const plan = result.plan && { ...result.plan, workload: eveChatWorkload(result.plan) };

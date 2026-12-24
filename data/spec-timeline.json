@@ -122,6 +122,20 @@
     },
     {
       "date": "2026-12-24",
+      "time": "13:17",
+      "area": "eve",
+      "title": "Web版のEveで仕事ごとにモデルを選ぶ",
+      "detail": "役割表で、設計・手順づくり・実行のモデルを別々に選ぶ。Qwen 3.8 27Bは本人が選んだ時だけ使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 本人指示（13:17「最後までやって」）"
+      },
+      "status": "code",
+      "evidence": "components/eve-role-table.tsx",
+      "id": "2026-12-24-eve-cca789"
+    },
+    {
+      "date": "2026-12-24",
       "time": "02:11",
       "area": "eve",
       "title": "役割表で使うのはQwenとほかのモデル",
