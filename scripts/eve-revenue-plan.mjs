@@ -3,6 +3,7 @@ import { COCONALA_DESK_POLICY as policy, proposalWinRate } from '../lib/sky-gig-
 import { join } from 'node:path';
 import { day, readInput, save } from './eve-revenue-evidence.mjs';
 import { feedbackText } from './eve-revenue-feedback.mjs';
+import { progressText } from './eve-revenue-unattended.mjs';
 import { servicePlan } from './eve-revenue-scheme.mjs';
 
 export const monthlyTarget = 700_000;
@@ -60,7 +61,8 @@ const yen = value => value.toLocaleString('ja-JP') + '円';
 export function monthlyText(report, now) {
   const { plan, discovery: scan, jobs } = report;
   const { feeBps, reserveBps, winRate, unitCost, saleCost } = plan.assumptions;
-  const ready = jobs.filter(job => job.state === 'proposal');
+  const ready = jobs.filter(job => job.state === 'proposal' &&
+    !(report.unattended && report.held.some(h => h.id === job.id)));
   const lines = [
     report.month + '　案件の月次報告　' + new Date(now).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) + ' JST',
     '目標　' + yen(report.target) + '（手数料控除後の着金から確定直接費を引く）',
@@ -70,6 +72,7 @@ export function monthlyText(report, now) {
     scan?.error ?? (scan
       ? '今回の一覧 ' + scan.scanned + '件　分野が一致 ' + scan.candidates + '件　詳細取得失敗 ' + scan.failures.length + '件　新規登録 ' + report.added.length + '件'
       : '今回は検索なし'),
+    ...(report.unattended ? progressText(report) : []),
     ...(report.cardputer ? ['本体への転送　' + report.cardputer] : []),
     '提案の確認待ち ' + ready.length + '件　処理保留 ' + report.held.length + '件',
     ...feedbackText(report.feedback),

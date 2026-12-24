@@ -7,7 +7,7 @@
 - Noah がつなぐもの: 本人のブラウザ（封をする）→ 画面のサーバー（封をした物を置くだけ）→ R2 → 登録を実行する Worker `services/noah-registration-browser`（開けて、検査して、フォームに入れる）。
 - AMC 工程: 保存済み情報で書類を入れる → ブラウザの中で封をする → 置く → 登録の依頼で書類を選ぶ → 渡す直前に「渡した記録」に started → Worker が開けて入れる → sent・failed・unknown。
 - Jev 合格条件: 下の「合格条件」の表（全部 0 か、全部成功）。
-- 出力先: R2 の `noah-seal/v1/<本人の digest>/<sealId>/`（`envelope.json`・`part-number`・`part-file1`・`part-file2`・`consent.json`）と、D1 の `noah_identity_seals`・`noah_identity_handovers`（`drizzle/0095_noah_identity_seals.sql`）。
+- 出力先: R2 の `noah-seal/v1/<本人の digest>/<sealId>/`（`envelope.json`・`part-number`・`part-file1`・`part-file2`・`consent.json`）と、D1 の `noah_identity_seals`・`noah_identity_handovers`（`drizzle/0096_noah_identity_seals.sql`）。
 - Wallet: お金は動かない。
 - hardware profile 依存: ブラウザの WebCrypto（RSA-OAEP と AES-GCM）だけ。
 - 失敗時: 開けられない・形が違う物は使わず、本人に画面を渡す。結果が分からない時は送り直さない。

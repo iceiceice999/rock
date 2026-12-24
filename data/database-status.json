@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 354,
+    "tableCount": 356,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 277,
+    "tableCount": 279,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -153,6 +153,8 @@
       "noah_forecast_prizes",
       "noah_hand_brakes",
       "noah_hand_calls",
+      "noah_hand_devices",
+      "noah_hand_dispatches",
       "noah_hand_postings",
       "noah_hand_runs",
       "noah_identity_handovers",
@@ -304,8 +306,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 73,
-    "latestMigration": "0095_noah_identity_seals.sql",
+    "migrationCount": 74,
+    "latestMigration": "0096_noah_identity_seals.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -447,6 +449,8 @@
           "noah_forecast_prizes",
           "noah_hand_brakes",
           "noah_hand_calls",
+          "noah_hand_devices",
+          "noah_hand_dispatches",
           "noah_hand_postings",
           "noah_hand_runs",
           "noah_identity_handovers",
@@ -570,7 +574,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 200
+        "tableCount": 202
       },
       {
         "id": "marketplace",
@@ -776,6 +780,8 @@
         "noah_forecast_prizes",
         "noah_hand_brakes",
         "noah_hand_calls",
+        "noah_hand_devices",
+        "noah_hand_dispatches",
         "noah_hand_postings",
         "noah_hand_runs",
         "noah_identity_handovers",
@@ -921,8 +927,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0095_noah_identity_seals.sql",
-      "tableCount": 277,
+      "expectedAppliedThrough": "0096_noah_identity_seals.sql",
+      "tableCount": 279,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

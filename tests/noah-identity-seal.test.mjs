@@ -23,7 +23,7 @@ import { openSealed, sealPrivateKeys } from '../services/noah-registration-brows
 import { NOAH_IDENTITY_SEAL_MESSAGES } from '../lib/noah-i18n-identity-seal.ts';
 
 const root = new URL('../', import.meta.url);
-const migration = readFileSync(new URL('drizzle/0095_noah_identity_seals.sql', root), 'utf8');
+const migration = readFileSync(new URL('drizzle/0096_noah_identity_seals.sql', root), 'utf8');
 const NUMBER = 'TK1234567';
 const MARKER = 'PLAINTEXT-IMAGE-MARKER-292';
 const png = (marker = MARKER) => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...new TextEncoder().encode(marker)]);
@@ -90,7 +90,7 @@ const everything = (f) => [...f.seen, ...[...f.bucket.records.values()].map(o =>
   JSON.stringify(f.data.sql.prepare('SELECT * FROM noah_identity_seals').all()), JSON.stringify(f.data.sql.prepare('SELECT * FROM noah_identity_handovers').all())].join('\n');
 
 void test('the migration is the same in both lineages, only adds, and keeps the same definition when run twice', (t) => {
-  assert.equal(migration, readFileSync(new URL('drizzle-main/0095_noah_identity_seals.sql', root), 'utf8'));
+  assert.equal(migration, readFileSync(new URL('drizzle-main/0096_noah_identity_seals.sql', root), 'utf8'));
   assert.doesNotMatch(migration.replace(/BEFORE (?:INSERT|UPDATE|DELETE) ON [a-z_]+/g, ''), /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   sql.exec(migration); const first = sql.prepare('SELECT name, sql FROM sqlite_schema ORDER BY name').all();
