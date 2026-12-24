@@ -1,4 +1,5 @@
 ## 2026-12-25
+- [作業票357](codex/tasks/357-sky300.md)。SkyのPC用接続に300件の調査台帳と24サービス向けの端末内処理を追加。Eveで比較する本人用Agentと入力例を確認（main直接反映分 `525a412c0a7`）。
 - [Eveの案件別の自動運転](codex/tasks/318-eve-monthly-orders.md#unattended)を追加。本人名義の委任・独立検収・着金を照合し、確認が必要な案件だけ保留。Macで定期検索を確認、実取引は接続待ち（mainへの直接反映分）。
 - [作業票353](codex/tasks/353-eve-next-work.md)。Eveが新着と進捗から次の仕事を選び、必要な時だけLLMを使う。Macの定期処理を登録し、運営用画面で仕事案と試作を選べるようにした。main直接反映 `9635aef413c`、Sites v432。
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
