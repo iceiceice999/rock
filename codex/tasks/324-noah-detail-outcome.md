@@ -148,3 +148,11 @@ npm run verify
 ## 8. 終わったと言える条件
 
 設計書 4.4 の 7 つの条件が全部、試験か画面の確かめで示せている。3.1 の「確かめた結果」がこの作業票に書き足してある。PR が main に入り、本番で `?top=d` が開ける。
+
+## 確かめた結果
+
+- `NoahRevenueOperation.target.familyKey`（`lib/noah-revenue-operation.ts:12`）は、`bindRevenueExecution` が接続で確認済みの系列を仕事に保存する項目（同 :155–173）。掲載中の詳細の `id` は `lib/noah-intake-store.ts:43` の系列 ID。観測月の指定と一緒に `agent` がある場合、`$.noahRevenue.target.familyKey` で絞る。収益台帳の組み合わせ ID は使わない。
+- 128 字以内の系列 ID はこの Agent の着金。照会に使えない形式の ID では、本人の全 Agent の合計と明示する。
+- `/api/noah/standing` の `agentId` は本人のクラウド Agent ID（`lib/noah-standing-api.ts:82–93,255–257`、`lib/noah-cloud-contract.ts:103`）。掲載中の系列 ID との対応が無いため、その通知は詳細に表示せず、着金観測の進行中の仕事件数を使う。
+- 3.4 の standing GET は d の時だけ実行し、同じ AbortController で止める。系列との対応が確認できないため本文を処理せず、pending のみを使う。
+- 旧作業票 297 の試験（tests/noah-detail-top.test.mjs:13–17）は、見本が a・b・c のみで d が無効であることを期待する。324 の d を有効にする条件と、既存試験を変更しない条件が両立しない。本人への確認が必要。

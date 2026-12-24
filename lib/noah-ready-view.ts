@@ -11,6 +11,9 @@ import type { NoahPass } from './noah-pass.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 
 /** 一覧の 1 件（GET /api/noah/intake の items。lib/noah-intake-store.ts の item）。 */
+/** 系列 ID の文字は Noah の掲載・接続と同じ印字可能 ASCII。着金の照会は最大 128 字。 */
+export const noahObservedAgentId = (value: unknown): value is string => typeof value === 'string' && /^[\x21-\x7e]{3,128}$/u.test(value);
+
 export type NoahReadyItem = {
   id: string; name: string; provider: string; summary: string; host: string | null;
   section: 'ran' | 'new'; tools: number; oneTap: boolean; checkedAt: number | null;
