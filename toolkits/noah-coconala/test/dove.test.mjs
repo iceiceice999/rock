@@ -88,10 +88,9 @@ test('設定: 0644 は動かない。https だけ。同時に 2 つ動かない'
   const s = await stage(t); await chmod(join(s.root, 'dove.json'), 0o644);
   await assert.rejects(readDoveConfig(s.root), /ほかの人も読めます/);
   assert.throws(() => doveOrigin('http://example.com')); assert.equal(doveOrigin(''), 'https://avoado.si');
-  const release = await doveLock(s.root);
-  await assert.rejects(doveLock(s.root), /もう動いています/);
-  await release(); await (await doveLock(s.root))();
-  await writeFile(join(s.root, 'dove.lock'), '99999999'); await (await doveLock(s.root))();
+  const release = doveLock(s.root);
+  assert.throws(() => doveLock(s.root), /もう動いています/);
+  release(); release(); doveLock(s.root)();
 });
 test('出力と記録に、鍵と提案文が無い', async (t) => {
   const s = await stage(t), said = [], stop = new AbortController(); s.offer();

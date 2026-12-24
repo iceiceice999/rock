@@ -4,6 +4,7 @@
  */
 import { createInterface } from 'node:readline';
 import { constants } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { access, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,25 +46,13 @@ export async function readDoveConfig(root) {
     return { origin: doveOrigin(value.origin), key: value.key };
   } finally { await file.close(); }
 }
-/** 同じパソコンで 2 つ動かさない。前の持ち主がもういない時だけ、取り直す。 */
-export async function doveLock(root) {
-  const path = join(root, 'dove.lock');
-  for (let i = 0; i < 2; i += 1) {
-    try {
-      const file = await open(path, 'wx', 0o600);
-      await file.writeFile(String(process.pid));
-      await file.close();
-      return () => rm(path, { force: true });
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      const pid = Number(await readFile(path, 'utf8').catch(() => ''));
-      // 作った直後で、まだ番号が無い物は、動いていると見る。
-      if (!Number.isSafeInteger(pid) || pid < 1) break;
-      try { process.kill(pid, 0); break; } catch (e) { if (e.code !== 'ESRCH') break; }
-      await rm(path, { force: true });
-    }
-  }
-  throw Error('Dove は、もう動いています。');
+/** 同じパソコンで 2 つ動かさない。SQLite の鍵を使うので、途中で落ちても、鍵は残らない。 */
+export function doveLock(root) {
+  const db = new DatabaseSync(join(root, 'dove-lock.sqlite'));
+  try { db.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE'); }
+  catch { db.close(); throw Error('Dove は、もう動いています。'); }
+  let open = true;
+  return () => { if (open) db.close(); open = false; };
 }
 const RESULT = { completed: 'sent', owner_confirmed: 'sent', blocked: 'failed', unknown: 'unknown' };
 
@@ -178,13 +167,13 @@ export async function main(argv, { root = stateDirectory(), execute } = {}) {
   if (!['--once', '--watch'].includes(command)) throw Error('node dove.mjs --setup | --once | --watch | --status | --dry-run');
   const run = execute ?? (await import('./browser.mjs').then(({ runBrowserJob }) => (job, begin) => runBrowserJob(root, job, begin)));
   await readDoveConfig(root);
-  const release = await doveLock(root);
-  const stop = () => { void release().finally(() => process.exit(0)); };
+  const release = doveLock(root);
+  const stop = () => { release(); process.exit(0); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   try {
     if (command === '--watch') await doveWatch({ root, execute: run });
     else console.log(TEXT[(await doveOnce({ root, execute: run })).did]);
-  } finally { await release(); }
+  } finally { release(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   await main(process.argv.slice(2)).catch((error) => { console.error(error.message); process.exitCode = 1; });
