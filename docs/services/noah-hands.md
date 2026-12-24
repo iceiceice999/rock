@@ -28,15 +28,15 @@
 | 手 | 種類 | 状態 | 実行する役 |
 | --- | --- | --- | --- |
 | `earn.sources.read` | 読む | ready | 公開の募集を読む（`NOAH_WORK_SHARE_PUBLIC_READ` が閉じていれば `unbound`） |
-| `registration.start` | 名乗る | ready | 今ある登録の入口を本人として呼ぶ。渡すのは登録先の ID と項目の名前だけ |
-| `earn.proposal.send` | 外へ出す | ready | つながない（`unbound`）。作業票 296 がつなぐ |
+| `registration.start` | 名乗る | ready | 今ある登録の入口を本人として呼ぶ。渡すのは登録先の ID と項目の名前だけ。本人確認が要らないと[売り場の表](noah-earn-venues.md)で確かめた所だけ動き、ほかは本人に渡す（`person_only`） |
+| `earn.proposal.send` | 外へ出す | ready | `NOAH_DOVE` が開いている時だけ、箱へ入れる役（`lib/noah-hands-dispatch.ts`）がつながる。サーバーは売り場へ送らない。閉じている時は `unbound`。[Dove](noah-dove.md) |
 | `earn.reply.send`・`earn.delivery.submit`・`earn.payment.readback` | — | planned | 設計に入れられない |
 
 ## 3. 門の印（上から順。最初に欠けた所）
 
-`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed` → `unverified`・`rule_silent`・`rule_forbidden` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
+`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed` → `unverified`・`rule_silent`・`rule_forbidden`・`person_only` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
 
-聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
+聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`・`person_only`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
 
 **毎回確かめる（`confirm`）は、今は知らせるだけです。本人が承認して、その 1 回を動かす仕組みは、まだありません。** 範囲を広げる時は、委任状を出し直します。
 
@@ -60,7 +60,7 @@
 | 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`・`registration.open`。運営だけ `brake.set`・`brake.clear`。範囲の本人の部分は `:` を含んでよい） |
 | 設定 | `NOAH_HANDS`（`on` で開く） |
 | 応募の手（作業票 350・351） | [Dove](noah-dove.md)。`NOAH_DOVE` が開いている時だけつながる |
-| 296 がつなぐと決めていた所 | `createNoahHandsRunner` の `rule(hand, destination) => 'allowed' \| 'accepted' \| 'silent' \| 'forbidden' \| 'unknown'` と `executors['earn.proposal.send']: (ctx, args) => Promise<{ state, summary }>`、入口の `rule` |
+| 296 がつなぐと決めていた所 | `createNoahHandsRunner` の `rule(hand, destination) => 'allowed' \| 'accepted' \| 'silent' \| 'forbidden' \| 'unknown' \| 'person'` と `executors['earn.proposal.send']: (ctx, args) => Promise<{ state, summary }>`、入口の `rule` |
 
 ## 5. 開け方（本人が行う）
 

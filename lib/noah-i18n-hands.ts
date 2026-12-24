@@ -79,5 +79,19 @@ export const NOAH_HANDS_MESSAGES = {
   ],
   '登録エージェントに、本人確認の書類まで渡す登録を頼みました。': ['A sign-up that hands over identity documents was requested from the registration agent.', '已委托注册代理进行需要提供身份证明文件的注册。', '등록 에이전트에게 본인 확인 서류까지 넘기는 등록을 맡겼습니다.', 'Se pidió al agente de registro un registro que entrega documentos de identidad.', 'طُلب من وكيل التسجيل تسجيل يتضمن تسليم وثائق الهوية.'],
   '同じ相手で失敗か結果不明が続いたので、その相手への手を止めました。': ['Hands toward that destination were stopped after repeated failures or unknown results.', '对同一对象连续失败或结果未知，已停止对该对象的操作。', '같은 상대에서 실패나 결과 불명이 이어져, 그 상대로의 손을 멈췄습니다.', 'Se detuvieron las acciones hacia ese destino tras fallos o resultados desconocidos repetidos.', 'تم إيقاف الأيدي تجاه تلك الجهة بعد تكرار الفشل أو النتائج غير المعروفة.'],
-  '委任状の範囲の外の手を見送りました。範囲を広げる時は、委任状を出し直してください。': ['A hand outside the mandate was skipped. To widen the scope, agree to a new mandate.', '已跳过委托书范围外的操作。如需扩大范围，请重新签署委托书。', '위임장 범위 밖의 손을 보류했습니다. 범위를 넓히려면 위임장을 다시 내 주세요.', 'Se omitió una acción fuera del mandato. Para ampliar el alcance, acepta un nuevo mandato.', 'تم تخطي يد خارج نطاق التفويض. لتوسيع النطاق، وافق على تفويض جديد.'],
+  '聞かずに進められない手を見送りました。手の記録を見てください。範囲を広げる時は、委任状を出し直してください。': [
+    'A hand that cannot go ahead without you was skipped. Please check the hand log. To widen the scope, agree to a new mandate.',
+    '已跳过无法在不询问你的情况下进行的操作。请查看操作记录。如需扩大范围，请重新签署委托书。',
+    '묻지 않고는 진행할 수 없는 손을 보류했습니다. 손의 기록을 확인해 주세요. 범위를 넓히려면 위임장을 다시 내 주세요.',
+    'Se omitió una acción que no puede avanzar sin ti. Revisa el registro de acciones. Para ampliar el alcance, acepta un nuevo mandato.',
+    'تم تخطي يد لا يمكنها المتابعة دونك. يرجى مراجعة سجل الأيدي. لتوسيع النطاق، وافق على تفويض جديد.',
+  ],
+  'この登録は、あなたがします。登録情報から入る項目: {fields}': [
+    'You do this sign-up yourself. Filled in from your registration details: {fields}',
+    '此注册需要你本人完成。已根据登记信息填好的项目：{fields}',
+    '이 등록은 본인이 직접 합니다. 등록 정보로 채워 둔 항목: {fields}',
+    'Este registro lo haces tú. Datos ya rellenados con tu información: {fields}',
+    'هذا التسجيل تقوم به بنفسك. الحقول المعبأة من بيانات تسجيلك: {fields}',
+  ],
+  '登録の画面を開く': ['Open the sign-up screen', '打开注册页面', '등록 화면 열기', 'Abrir la pantalla de registro', 'فتح شاشة التسجيل'],
 } as const;
