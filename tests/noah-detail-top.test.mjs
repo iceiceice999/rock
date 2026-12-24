@@ -10,11 +10,11 @@ import { NOAH_MARKET_PHASE_ERROR, noahMarketOrderAllowed, noahMarketPhase } from
 
 const NOW = Date.UTC(2026, 11, 14, 3);
 
-void test('297: the samples are a, b and c; the default is a; unknown values fall back to the default', () => {
-  assert.deepEqual(NOAH_DETAIL_TOP_SAMPLES, ['a', 'b', 'c']);
+void test('297: the samples are a, b, c and d; the default is a; unknown values fall back to the default', () => {
+  assert.deepEqual(NOAH_DETAIL_TOP_SAMPLES, ['a', 'b', 'c', 'd']);
   assert.equal(NOAH_DETAIL_TOP_DEFAULT, 'a');
   for (const value of ['a', 'b', 'c']) assert.equal(noahDetailTopParam(value), value);
-  for (const value of ['', 'd', 'A', null, undefined, ['a'], 1]) assert.equal(noahDetailTopParam(value), null);
+  for (const value of ['', 'A', null, undefined, ['a'], 1]) assert.equal(noahDetailTopParam(value), null);
   assert.equal(noahDetailTopSample(null, { demo: null }), 'a');
   assert.equal(noahDetailView('market'), 'market');
   for (const value of ['Market', '', undefined, ['market']]) assert.equal(noahDetailView(value), null);

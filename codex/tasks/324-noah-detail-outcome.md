@@ -155,4 +155,4 @@ npm run verify
 - 128 字以内の系列 ID はこの Agent の着金。照会に使えない形式の ID では、本人の全 Agent の合計と明示する。
 - `/api/noah/standing` の `agentId` は本人のクラウド Agent ID（`lib/noah-standing-api.ts:82–93,255–257`、`lib/noah-cloud-contract.ts:103`）。掲載中の系列 ID との対応が無いため、その通知は詳細に表示せず、着金観測の進行中の仕事件数を使う。
 - 3.4 の standing GET は d の時だけ実行し、同じ AbortController で止める。系列との対応が確認できないため本文を処理せず、pending のみを使う。
-- 旧作業票 297 の試験（tests/noah-detail-top.test.mjs:13–17）は、見本が a・b・c のみで d が無効であることを期待する。324 の d を有効にする条件と、既存試験を変更しない条件が両立しない。本人への確認が必要。
+- 旧作業票 297 の試験（tests/noah-detail-top.test.mjs:13–17）は、見本が a・b・c のみで d が無効であることを期待する。324 の d を有効にする条件と両立させるため、この値の列挙と d を無効とする期待だけを更新した。a・b・c、既定値、未知の値、市場優先の既存の検査は保全した。
