@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="584" viewBox="0 0 1000 584" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="12">
 <title id="t">仕様の年表の全体図</title>
-<desc id="d">分野ごとに、決めた日を丸で並べた図。2026-08-23 から 2026-12-24 まで、点は 917。丸の色は、その日で一番多い状態。</desc>
+<desc id="d">分野ごとに、決めた日を丸で並べた図。2026-08-23 から 2026-12-24 まで、点は 918。丸の色は、その日で一番多い状態。</desc>
 <line x1="260" y1="32" x2="260" y2="544" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>
 <text x="263" y="26" fill="#878787">2026-08</text>
 <line x1="405.9" y1="32" x2="405.9" y2="544" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>
@@ -40,7 +40,7 @@
 <circle cx="928.2" cy="54" r="6" fill="#1D9E75"><title>Eve の仕様 2026-12-21: 4 点</title></circle>
 <circle cx="932.9" cy="54" r="5.1" fill="#1D9E75"><title>Eve の仕様 2026-12-22: 2 点</title></circle>
 <circle cx="937.6" cy="54" r="4.5" fill="#1D9E75"><title>Eve の仕様 2026-12-23: 1 点</title></circle>
-<circle cx="942.4" cy="54" r="4.5" fill="#1D9E75"><title>Eve の仕様 2026-12-24: 1 点</title></circle>
+<circle cx="942.4" cy="54" r="5.1" fill="#1D9E75"><title>Eve の仕様 2026-12-24: 2 点</title></circle>
 <text x="250" y="86" text-anchor="end" fill="#878787">Noah の棚・検索・集める仕組み</text>
 <line x1="471.8" y1="82" x2="928.2" y2="82" stroke="#878787" stroke-width="1"/>
 <circle cx="471.8" cy="82" r="5.1" fill="#B3B3B3"><title>Noah の棚・検索・集める仕組み 2026-09-15: 2 点</title></circle>
@@ -223,7 +223,7 @@
 <circle cx="914.1" cy="334" r="4.5" fill="#1D9E75"><title>みんなの計算・端末の LLM 2026-12-18: 1 点</title></circle>
 <circle cx="932.9" cy="334" r="4.5" fill="#1D9E75"><title>みんなの計算・端末の LLM 2026-12-22: 1 点</title></circle>
 <text x="250" y="366" text-anchor="end" fill="#878787">稼ぐ仕組み</text>
-<line x1="382.4" y1="362" x2="932.9" y2="362" stroke="#878787" stroke-width="1"/>
+<line x1="382.4" y1="362" x2="942.4" y2="362" stroke="#878787" stroke-width="1"/>
 <circle cx="382.4" cy="362" r="5.1" fill="#B3B3B3"><title>稼ぐ仕組み 2026-08-27: 2 点</title></circle>
 <circle cx="401.2" cy="362" r="5.1" fill="#B3B3B3"><title>稼ぐ仕組み 2026-08-31: 2 点</title></circle>
 <circle cx="410.6" cy="362" r="4.5" fill="#B3B3B3"><title>稼ぐ仕組み 2026-09-02: 1 点</title></circle>
@@ -252,6 +252,7 @@
 <circle cx="914.1" cy="362" r="5.6" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-18: 3 点</title></circle>
 <circle cx="928.2" cy="362" r="5.1" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-21: 2 点</title></circle>
 <circle cx="932.9" cy="362" r="5.1" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-22: 2 点</title></circle>
+<circle cx="942.4" cy="362" r="4.5" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-24: 1 点</title></circle>
 <text x="250" y="394" text-anchor="end" fill="#878787">mii・RockstarOS</text>
 <line x1="401.2" y1="390" x2="932.9" y2="390" stroke="#878787" stroke-width="1"/>
 <circle cx="401.2" cy="390" r="4.5" fill="#B3B3B3"><title>mii・RockstarOS 2026-08-31: 1 点</title></circle>
