@@ -43,6 +43,7 @@
 
 ## 2026-12-23
 - [作業票 328](codex/tasks/328-eve-role-table-release.md)の Mac 実機確認。main `504115be9` の指定試験 37 件合格（11.36 秒）。Ollama の `qwen2.5-coder:7b`（`dae161e27b0e`）で本人確認待ちに到達（144.22 秒、取得 70.66 秒）。現行 Sites v430 で既定の Eve 相談の返答を確認。新しい役割表の公開と本番表示は、別件 D1 migration 0094・0095 の適用条件の確認待ち（公開前確認は約 5 分）。無料実行器の版は Cloudflare ログイン待ちで未取得。
+- 予測文を手元に保管し、期日後に確かめるローカルのコマンドと空の台帳を追加。
 - Web版のEveに[役割表](docs/services/eve-language.md#crew-web)を追加。設計・手順づくり・実行のモデルを別々に選べる。クラウドのQwen 3.8 27Bに対応（[PR #394](https://github.com/iceiceice999/rock/pull/394)）。
 - 仕事を取る Agent が、本人の電話・面談・顔・声・居場所・資格・実体験が要る募集を外すようにした（`lib/sky-gig-desk.ts` の `personNeeded`）。AI だけで、遠隔で終わる仕事だけに応募する。
 - [Dove](docs/services/noah-dove.md)に、クラウドワークスの公開の仕事と、本人が募集の頁を開いて送る応募を追加。[売り場ごとの決まり](docs/services/noah-earn-venues.md)を記録。設定は閉じたまま。
