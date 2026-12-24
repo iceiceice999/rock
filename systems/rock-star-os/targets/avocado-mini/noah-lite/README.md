@@ -259,3 +259,14 @@ Dを押したときにだけ受信を有効にする。見本の特徴はRAMだ�
 通常モードでUSBから `MINI STATE` を送ると、保持されていれば `MINI RX` に続いて、受信パケット数、欠落数、登録数、起動数、操作数、一時停止数、開始・再開数、通信状態番号、音量の最大値、不一致・期限切れなどの回数が返る。RTCメモリの値で、完全な電源断やリセットの種類によって失われる。確認できない場合は `MINI NONE`。診断版の `MINI PORT` はホスト待機開始、接続の観測歴、有効化の観測歴、識別待ち中の最終接続状態、一覧経由での検出、通信状態番号を順に返す。
 
 再現用のホスト試験は `c++ -std=c++17 tests/mini_voice.cpp -o /tmp/mini-word && /tmp/mini-word` と `c++ -std=c++17 -Itests/mini_mock -Isrc tests/mini_usb.cpp -o /tmp/mini-usb && /tmp/mini-usb`。後者はUSBホストAPIを模擬する。ファームは `pio run -e esp32s3` でビルドする。
+
+## 通信（eSIM試作案）
+
+端末のデータ回線はeSIMを使う構成とする。行き先は下表のEveとNoahの受け口に限る。実回線と行き先の制限は実機未検証。
+
+| 行き先 | 受け口 |
+| --- | --- |
+| Eve | 端末向けEveの相談・成果の受け口。実回線で使うホスト名は未確定。 |
+| Noah | 専用eSIMの本人の仕事と成果の受け口。経路は[eSIMの設計](../../../../../docs/structure/03-esim.md)に従う。 |
+
+[開封試験と回線部品の調査表](../../../../../docs/mii/cardputer-box-and-network.md)
