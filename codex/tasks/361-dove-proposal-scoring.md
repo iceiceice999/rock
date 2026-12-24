@@ -1,4 +1,4 @@
-# 360 — 応募の採点を、Dove のサーバーの流れへつなぐ
+# 361 — 応募の採点を、Dove のサーバーの流れへつなぐ
 
 作成: 2026-12-25（Claude）。実装する人: Codex。前提: 350・351（main にある）と、応募の採点の道具（`lib/noah-proposal-scoring.ts`）。設計の正本: [応募の採点](../../docs/services/noah-proposal-scoring.md) と [Dove](../../docs/services/noah-dove.md)。
 

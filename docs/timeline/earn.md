@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— 計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 360。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
+● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— 計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 361。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>

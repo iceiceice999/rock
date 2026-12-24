@@ -38,7 +38,7 @@
 - 依頼者への返信・納品・入金の読み戻し（手の台帳の planned）。だから、受注の数はまだ数えない。
 - Upwork・ランサーズ・@SOHO・Fiverr の募集の読み取り。[売り場ごとの決まり](noah-earn-venues.md)。
 - Mac の自動起動。
-- 1 つの募集に案を複数作り、採点して選ぶ流れ。計算と記録の道具はある（[応募の採点](noah-proposal-scoring.md)）。サーバーへのつなぎは[作業票 360](../../codex/tasks/360-dove-proposal-scoring.md)。
+- 1 つの募集に案を複数作り、採点して選ぶ流れ。計算と記録の道具はある（[応募の採点](noah-proposal-scoring.md)）。サーバーへのつなぎは[作業票 361](../../codex/tasks/361-dove-proposal-scoring.md)。
 
 ## 4. 開け方（本人が行う）
 

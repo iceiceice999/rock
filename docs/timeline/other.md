@@ -2,11 +2,13 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 27
+[年表の入口](README.md)　点 28
 
 ## 2026-12
 
 ● 2026-12-25　**未知の応答を測り、仮想素子に学習結果と記憶を移す**　— 移行元の停止後に別のプロセスで判断を続ける数値実験。実物の物質への移行は未検証。　〔コードあり: `toolkits/material-transfer/demo.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
+│<br>
+◌ 2026-12-25　**ローカルのEveで継続的に仕事を作るAgentを設計してCodexに引き継ぐ。最**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1312)<br>
 │<br>
 ◐ 2026-12-22 23:24　**12月22日の音声メモを設計書と作業票にまとめる**　— 本人の23:24の指示。数字は候補。新しい切り替えは閉じたまま。　〔設計書だけ: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L19)<br>
 │<br>
