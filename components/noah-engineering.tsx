@@ -134,7 +134,7 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
           </nav>
       </div>
     </div>
-    {!management && <section className={styles.contestInvitation} aria-labelledby="eve-contest-title">
+    {!management && step && <section className={styles.contestInvitation} aria-labelledby="eve-contest-title">
       <h2 id="eve-contest-title">{t('コンテストに参加しませんか？')}</h2>
       <Link className={styles.textLink} href="/noah/contests">{t('コンテストを見る')}</Link>
     </section>}

@@ -247,6 +247,41 @@ void test('thanks above the daily cap are given over the next days, once a day',
   assert.equal(POOL.earnedDays, 180);
 });
 
+void test('a fan already at the daily cap does not block thanks for people behind (60 and 250 rows ahead)', async (t) => {
+  for (const ahead of [60, 250]) {
+    const f = supportFixture(t);
+    const OTHER = 'fan-2';
+    await f.ready(FAN, 30_000);
+    await f.give(FAN, 3_000);
+    const statement = f.sql.prepare("SELECT id FROM noah_akira_statements WHERE cause='threshold'").get();
+    await f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test' });
+    await f.operator({ action: 'support.settle' });
+    // FAN は今日の上限に当たっていて、行はまだ渡し終えていない。
+    assert.equal(await f.neurons(FAN), NOAH_SUPPORT_THANKS_DAILY_CAP);
+    const first = f.sql.prepare('SELECT settled_at FROM noah_supports').get().settled_at;
+    // 同じ FAN の行を、合わせて ahead 件になるまで、先頭に並べる。後ろに別の人の行を 1 件。
+    const insert = f.sql.prepare(`INSERT INTO noah_supports (id, owner_id, family_key, creator_owner_id, amount_minor, line_id, state, thanks_neurons, thanks_given, created_at, settled_at)
+      VALUES (?, ?, ?, ?, 100, ?, 'charged', 500, 0, ?, ?)`);
+    for (let n = 1; n < ahead; n += 1) insert.run(`a-${String(n).padStart(4, '0')}`, FAN, AGENT, CREATOR, `line-a-${n}`, first, first);
+    insert.run('z-other', OTHER, AGENT, CREATOR, 'line-z-other', first, first + 1);
+    const count = f.sql.prepare("SELECT COUNT(*) AS n FROM noah_supports WHERE state='charged' AND thanks_at IS NULL").get().n;
+    assert.equal(count, ahead + 1);
+
+    // 1 回の settle で、後ろの人にお礼が渡る。
+    assert.equal((await f.operator({ action: 'support.settle' })).status, 200);
+    assert.equal(await f.neurons(OTHER), 500, `ahead=${ahead}`);
+    const other = f.sql.prepare("SELECT thanks_given, thanks_at FROM noah_supports WHERE id='z-other'").get();
+    assert.equal(other.thanks_given, 500);
+    assert.ok(other.thanks_at);
+    // 上限に当たった人には、それ以上渡らない。どの行も、渡した数がお礼の数を超えない。
+    assert.equal(await f.neurons(FAN), NOAH_SUPPORT_THANKS_DAILY_CAP);
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports WHERE thanks_given > thanks_neurons').get().n, 0);
+    const audit = await createPointsLedger(f.db, POOL).audit();
+    assert.equal(audit.balanced, true);
+    assert.equal(audit.issued, NOAH_SUPPORT_THANKS_DAILY_CAP + 500);
+  }
+});
+
 void test('with the pool closed, charged supports wait for thanks and get them later', async (t) => {
   const f = supportFixture(t, { support: { open: true, pool: null } });
   await f.ready(FAN);

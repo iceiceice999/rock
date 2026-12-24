@@ -37,11 +37,14 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 // 系列の ID は `/` を含むので、パスに入れずに、query の id で受ける。tool は、棚のカードから来た時に、最初に選んでおく道具（無い・使えない道具なら、選ばない）。
 // from・pos は、棚のカードの ID と位置（開いた事を数え、試行の本人の報告を、その下に出す）。via は、試行の経路の札。
-export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[]; tool?: string | string[]; from?: string | string[]; pos?: string | string[]; via?: string | string[] }> }) {
+// view=market は、掲載中の Agent を作業票 276 の並び（市場のページ）で出す。top=a|b|c は、一番上の箱の見本（作業票 297）。
+export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[]; tool?: string | string[]; from?: string | string[]; pos?: string | string[]; via?: string | string[]; view?: string | string[]; top?: string | string[] }> }) {
   const params = await searchParams, id = typeof params.id === 'string' ? params.id.slice(0, 400) : '';
   const tool = typeof params.tool === 'string' && params.tool.length <= 128 ? params.tool : null;
   const from = typeof params.from === 'string' && PACKAGE_ID.test(params.from) ? params.from : null;
   const via = typeof params.via === 'string' ? params.via.slice(0, 40) : null;
+  // 値を確かめるのは、詳細の部品（lib/noah-detail-top.ts の noahDetailView・noahDetailTopParam）。
+  const view = typeof params.view === 'string' ? params.view.slice(0, 16) : null, top = typeof params.top === 'string' ? params.top.slice(0, 4) : null;
   const pos = typeof params.pos === 'string' && /^[1-9]\d{0,2}$/u.test(params.pos) ? Number(params.pos) : null;
   // カードの説明（?id=pkg:…）も、試行の経路の札を受ける（経路にカードを結んだ時、リンクはカードの頁へ直接つなぐ。docs/noah/trial-300.md の 11 章）。
   // 中身はパッケージの中の画面（NoahPackageExplanation が出す。task 126 の 3.2）。ホームの列・棚のカードから来た時（pos 付き）は、開いた事を数える。
@@ -55,5 +58,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
     topic: noahPinTopic(initialDetail.name, initialDetail.summary),
     free: initialDetail.connect.price.model === 'free',
   });
-  return <><NoahTrialEntry via={via} />{from && pos !== null && <NoahShelfOpened from={from} pos={pos} />}<NoahReadyDetail key={id} id={id} tool={tool} from={from} initialDetail={initialDetail ?? undefined} />{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: noahJsonLdScript(structured) }}/>}</>;
+  return <><NoahTrialEntry via={via} />{from && pos !== null && <NoahShelfOpened from={from} pos={pos} />}<NoahReadyDetail key={id} id={id} tool={tool} from={from} initialDetail={initialDetail ?? undefined} view={view} top={top} />{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: noahJsonLdScript(structured) }}/>}</>;
 }

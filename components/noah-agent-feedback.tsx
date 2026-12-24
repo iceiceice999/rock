@@ -156,8 +156,14 @@ export function NoahAgentSignals({
     </div>
   );
 }
-export default function NoahAgentFeedback({ id, embedded = false }: { id: string; embedded?: boolean }) {
+/**
+ * onPage: 読んだ口コミの頁（数と、新しい順のコメント）を、呼ぶ側にも渡す（作業票 297。詳細の一番上の箱の「コメント」の数と、「相場とニュース」の 1 行）。
+ * 入口をもう 1 回読まないため。読めなかった時は呼ばない（呼ぶ側は数を出さない）。
+ */
+export default function NoahAgentFeedback({ id, embedded = false, onPage }: { id: string; embedded?: boolean; onPage?: (page: AgentFeedbackPage) => void }) {
   const {t}=useNoahLocale();
+  const pageListener = useRef(onPage);
+  useEffect(() => { pageListener.current = onPage; }, [onPage]);
 
   const [snapshot, setSnapshot] = useState<{
       id: string;
@@ -215,6 +221,7 @@ export default function NoahAgentFeedback({ id, embedded = false }: { id: string
         if (!controller.signal.aborted && version === generation.current) {
           setSnapshot({ id, data: d });
           setError('');
+          pageListener.current?.(d);
         }
       })
       .catch((e) => {

@@ -41,6 +41,7 @@
 
 読み方の決まり:
 
+- ページ・ファイルの担当は `npm run amc:owners -- plan <URLのパスまたはファイル> …` で引く。AMC が担当別に分け、共用ファイルは現担当に集約し、実装者と別の人員が検収する（[手順](docs/structure/09-repo-layout.md#amc-owners)・[常時巡回](codex/tasks/307-amc-patrol.md)）。
 - 検索は `rg` を使い、地図が示したパスに絞る（例: `rg -n "語" lib/noah-teikibin*.ts`）。`grep -R`・`git grep`・`find`・`ls lib` で全体をなめない。ルートの `.ignore` が、歴史（archive/, docs/evidence/ など）と 1 行が巨大なデータを `rg` から外している。歴史を調べる必要がある task だけ `--no-ignore`。
 - 追記する文書は、書く所だけ読む。`CHANGELOG.md` は先頭 15 行。`docs/structure/07-decisions-from-minutes.md`（311KB）は先頭 5 行を読み、見出しのすぐ下に足す。`codex/tasks/00-index.md`（87KB）は `rg -n` で該当の行を探し、その行だけ直す。
 - `data/` の大きい JSON は全部読まない。`jq` か `rg` で要る所だけ取り出す。
@@ -94,7 +95,7 @@
 消す・意味を変える migration は、上の「やってはいけないこと」のままで、実行の前に本人へ確かめる。migration を当てても、機能の設定（`NOAH_*`・`EVE_*`）は開かない。開くのは本人。
 
 ## 7. 境界（変えない前提）
-
+- Eve言語では指示からAgentを設計し、設計・実行とも本人が選んだ端末内LLM（同意済みの無検閲モデルを含む）を使えるようにする。AMCは全成果を照合し、許可と予算の範囲で再計画を続ける。独立した仕事を止めず、権限や検収は別に保つ。[規則](docs/structure/04-eve-noa-amc-sky.md#eve-local-agents)
 - RockstarOS は一つ。ハード差は hardware profile（02-rockstaros.md）。account が正本、端末は cache。
 - eSIM は RockstarOS の鍵付き回線。GB を売らない。OS 本体を eSIM に入れない（03-esim.md）。
 - mii は Spatial Core（4 Tower + Hub）＋ 差し替え可能な表示層。Tower に OS を 4 コピー入れない（01-mii.md）。

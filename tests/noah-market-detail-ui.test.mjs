@@ -19,13 +19,22 @@ const openMarket = (extra = {}) => ({ month: '2027-01', closesAt: Date.UTC(2026,
   activity: [{ side: 'yes', quantity: 10, costMilli: 5_000, placedAt: Date.UTC(2026, 10, 20) }], ...extra });
 const reply = (extra = {}) => ({ ownerScope: null, canTrade: false, availableMilli: null, markets: [openMarket()], related: [], ...extra });
 
+// 作業票 297: 掲載中の Agent の詳細は、既定で「一番上の箱」の並びになった。作業票 276 の並びは「市場のページ」（?view=market）に残る。
+// ここの試験は、その市場のページを、売り買いの第 2 段階（NOAH_MARKET_PHASE=2 → 詳細の返事の marketPhase: 2）で開いて、前と同じ中身を確かめる。
+// view は、掲載していない Agent では効かない（前と同じ並び。2 番目の試験が確かめる）。
 function mount(detail, market, options = {}) {
-  const ui = screen({ modules: MARKET_MODULES, now: NOW, ...options, fetch: async (request) => {
+  const { view = 'market', phase = 2, ...rest } = options;
+  const shown = detail.listed && phase ? { ...detail, marketPhase: phase } : detail;
+  return mountDetail(shown, market, { ...rest, props: { view } });
+}
+function mountDetail(detail, market, options = {}) {
+  const { props = {}, ...rest } = options;
+  const ui = screen({ modules: MARKET_MODULES, now: NOW, ...rest, fetch: async (request) => {
     if (request.url.startsWith('/api/noah/intake?')) return { body: detail };
     if (request.url.startsWith('/api/noah/point-market')) return typeof market === 'function' ? market(request) : { body: market };
     return { status: 404, body: { error: '見つかりません。' } };
   } });
-  const page = ui.mount(DETAIL, { id: detail.id, initialDetail: detail });
+  const page = ui.mount(DETAIL, { id: detail.id, initialDetail: detail, ...props });
   return { ui, page };
 }
 const dialogOf = (page) => page.find('dialog')[0];
@@ -142,4 +151,11 @@ void test('276: no screen, comment or style name carries the reference company n
   }
   // 動きは、動きを減らす設定の時に止める。
   assert.match(read('components/noah-market-detail.module.css'), /@media \(prefers-reduced-motion: reduce\)/u);
+});
+
+void test('market actions reserve 44px on the control, including unavailable trades', () => {
+  const css = read('components/noah-market-detail.module.css');
+  assert.match(css, /\.root \.hit \{[^}]*min-width: 44px[^}]*min-height: 44px/u);
+  assert.match(css, /\.root \.trade \{[^}]*min-height: 44px/u);
+  assert.doesNotMatch(css, /\.root \.(?:actionTab|quickButton|tab|range|chip|more) \{[^}]*min-(?:height|width): (?:0 |[1-3]\dpx)/u);
 });

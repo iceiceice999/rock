@@ -1,6 +1,6 @@
 {
   "schema": "avokado-company-role-map/1",
-  "updatedAt": "2026-11-19",
+  "updatedAt": "2026-12-18",
   "scope": "CEO、営業18役、開発・品質・運用21役、外部専門家と実運営の未設定を一つの責任表へ結ぶ。",
   "status": "responsibilities_defined_operation_not_accepted",
   "ceo": {
@@ -636,6 +636,18 @@
         "DEV20"
       ],
       "operatingGap": "現在のlane担当、candidate、編集権、独立review、資源leaseの実行時再照合"
+    },
+    {
+      "area": "核融合エネルギー研究部門",
+      "accountable": "CEO",
+      "lead": "DEV20",
+      "reviewer": "DEV11",
+      "support": [
+        "DEV00",
+        "REV17"
+      ],
+      "charter": "docs/research/fusion-energy-material-review.md",
+      "operatingGap": "物質発明と公開文献の比較から開始。専門家による評価、専任者の採用、実験、予算執行、提携は未実施。"
     },
     {
       "area": "顧客支援・障害",

@@ -24,7 +24,7 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
       assert.equal(page.find('a').filter(a => a.props.href.startsWith('/os/eve')).length, 0, 'Eve is embedded in this page');
       assert.equal(links.consultation, `/noah/engineering?step=${stage}&lang=${locale}#eve-compose`);
       assert.equal(links.catalog, `/noah/engineering/combinations?engineering=${stage}&lang=${locale}`);
-      assert.equal(links.device, `/os/eve?engineering=${stage}&lang=${locale}&mode=device#eve-compose`);
+      assert.equal(links.device, `/noah/devices?engineering=${stage}&lang=${locale}`);
     }
     const initial = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true });
     assert.equal(initial.find('textarea')[0].props.value, '');

@@ -93,8 +93,12 @@ export function AkiraReceipt({ receipt, view, className }: { receipt: ReceiptRow
       {view === 'creator' && value('company') === 0 && value('pspShare') > 0 && (
         <div className={styles.receiptRow} data-sub="true"><dt>{t('会社の取り分 0 円・決済の会社の実費 {cost}', { cost: yen(value('pspShare')) })}</dt><dd /></div>
       )}
-      {view === 'payer' && value('toPsp') > 0 && (
+      {/* 会社の取り分が 0 の時（アキラ決済の道。2026-12-11 の本人の決定）は、実費は作者の分から引いている。「Noah へ 0 円のうち」と読めないよう、作者の側と同じ文にする。 */}
+      {view === 'payer' && value('toPsp') > 0 && value('toCompany') > 0 && (
         <div className={styles.receiptRow} data-sub="true"><dt>{t('このうち、Noah が決済会社へ払う額')}</dt><dd>{yen(value('toPsp'))}</dd></div>
+      )}
+      {view === 'payer' && value('toPsp') > 0 && value('toCompany') === 0 && (
+        <div className={styles.receiptRow} data-sub="true"><dt>{t('会社の取り分 0 円・決済の会社の実費 {cost}', { cost: yen(value('toPsp')) })}</dt><dd /></div>
       )}
     </dl>
   );

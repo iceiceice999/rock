@@ -83,7 +83,7 @@ void test('continuous work retains browser ownership and does not grant the sche
   const sessions = createNoahBrowserSessions(keyset());
   const cookie = (await sessions.issue(request())).split(';')[0];
   const owner = await sessions.authenticate(request(undefined, { cookie }));
-  for (const path of ['/api/noah/schedules', '/api/noah/push', '/api/noah/oauth', '/api/noah/environment']) {
+  for (const path of ['/api/noah/schedules', '/api/noah/push', '/api/noah/oauth', '/api/noah/environment', '/api/noah/scam-guard']) {
     for (const method of ['GET', 'POST']) {
       assert.equal(await sessions.authenticate(request(path, { method, cookie })), owner);
       await assert.rejects(() => sessions.authenticate(request(path, { method })), /UNAUTHORIZED/);
@@ -92,7 +92,7 @@ void test('continuous work retains browser ownership and does not grant the sche
     await assert.rejects(() => sessions.authenticate(request(path, { method: 'DELETE', cookie })), /UNAUTHORIZED/);
   }
   assert.equal(await sessions.authenticate(request('/api/noah/oauth/callback/registered-provider', { cookie })), owner);
-  for (const path of ['/api/noah/automation/tick', '/api/noah/oauth/callback', '/api/noah/oauth/callback/provider/extra', '/api/noah/oauth/other', '/api/noah/schedules/other']) {
+  for (const path of ['/api/noah/automation/tick', '/api/noah/oauth/callback', '/api/noah/oauth/callback/provider/extra', '/api/noah/oauth/other', '/api/noah/schedules/other', '/api/noah/scam-guard/other']) {
     for (const method of ['GET', 'POST']) await assert.rejects(() => sessions.authenticate(request(path, { method, cookie })), /UNAUTHORIZED/);
   }
   await assert.rejects(() => sessions.authenticate(request('/api/noah/oauth/callback/registered-provider', { method: 'POST', cookie })), /UNAUTHORIZED/);

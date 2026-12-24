@@ -325,3 +325,28 @@ void test('動く表紙の見方（noahHasMovingCover）', () => {
     assert.equal(noahHasMovingCover({ pinVideo: video, marketplace: { cover: { type, url: '/a' } } }), false, type);
   }
 });
+
+void test('公開版とモデルを同じ七つの目的で分類し、続きを含めて各カードは一度だけ出る', async t => {
+  const names = { pride:'作品を投稿', greed:'副業を探す', envy:'英会話の練習', wrath:'ストレス相談',
+    lust:'恋愛相談', gluttony:'Recipe finder', sloth:'予定を自動化' };
+  const entries = await directory();
+  const keys = Object.keys(names);
+  entries.forEach(({card}, i) => {
+    const kind = i % 2 ? 'model' : 'package';
+    card.name = names[keys[i % keys.length]] + ' ' + i;
+    card.marketplace = {kind, key:'item-' + i, label:'公開'};
+  });
+  const {raw, all} = await api(t, {entries});
+  const combined = await all('lang=en');
+  assert.equal(combined.length, entries.length);
+  const filtered = [];
+  for (const [genre, name] of Object.entries(names)) {
+    const cards = await all('lang=en&topic=' + genre);
+    assert.deepEqual(new Set(cards.map(c => c.marketplace.kind)), new Set(['model','package']));
+    assert.ok(cards.every(c => c.name.startsWith(name)));
+    filtered.push(...cards.map(key));
+  }
+  assert.equal(filtered.length, combined.length);
+  assert.deepEqual(new Set(filtered), new Set(combined.map(key)));
+  assert.equal((await raw('topic=unknown')).status,400);
+});

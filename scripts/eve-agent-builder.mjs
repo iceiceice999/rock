@@ -1,4 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { saveAgent } from './eve-local-development.mjs';
+import { destination } from './noah-registration-local.mjs';
+import { readFileSync } from 'node:fs';
 import { eveCatalogEntry, eveCombinationFiles } from '../lib/eve-combination-catalog.ts';
 import { defineCombination } from '../lib/eve-combination.ts';
 import { eveLineageTable, eveRecordParents } from '../lib/eve-agent-lineage.ts';
@@ -9,12 +11,10 @@ function readCombination(path) {
   return defineCombination(JSON.parse(readFileSync(path, 'utf8')));
 }
 
-async function buildPart(rulesPath, zipPath) {
+async function buildPart(rulesPath, zipPath, target) {
   const { buildEngineeringAgent, parseEngineeringRules } = await import('../lib/eve-agent-engineering.ts');
   const rules = parseEngineeringRules(JSON.parse(readFileSync(rulesPath, 'utf8')));
-  const { bytes, manifest, selection } = buildEngineeringAgent(rules);
-  writeFileSync(zipPath, bytes, { flag: 'wx' });
-  return { path: zipPath, manifest, selection, evaluated: false };
+  return saveAgent(buildEngineeringAgent(rules), zipPath, target);
 }
 
 function buildDraft(draft, earlier) {
@@ -57,9 +57,16 @@ function buildDraft(draft, earlier) {
 try {
   const [first, ...args] = process.argv.slice(2);
   let result;
-  if (first === '--rules') {
-    if (args.length !== 2) throw new Error('使い方: node scripts/eve-agent-builder.mjs --rules <設計票.json> <出力.zip>');
-    result = await buildPart(...args);
+  if (first === '--conversation') {
+    if (args.length !== 2 && !(args.length === 4 && args[2] === '--examples'))
+      throw Error('使い方　node scripts/eve-agent-builder.mjs --conversation <会話.json> <新しいフォルダ> [--examples <例題.json>]');
+    const { trialConversation } = await import('./eve-conversation-trial.mjs');
+    result = await trialConversation(args[0], args[1], args[3]);
+    if (!result.matched) process.exitCode = 1;
+  } else if (first === '--rules') {
+    const target = args.length === 4 && args[2] === '--register' ? destination(args[3]) : undefined;
+    if (args.length !== 2 && !target) throw new Error('使い方: node scripts/eve-agent-builder.mjs --rules <設計票.json> <出力.zip> [--register local|agentboard|coconala]');
+    result = await buildPart(args[0], args[1], target);
   } else {
     if (!first) throw new Error('使い方: node scripts/eve-agent-builder.mjs <下書き.json> [<以前のローカル案.json> ...]');
     result = buildDraft(readCombination(first), [...eveCombinationFiles(), ...args.map(readCombination)]);

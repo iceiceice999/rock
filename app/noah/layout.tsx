@@ -1,4 +1,4 @@
-import { NoahLocaleProvider } from '@/components/noah-locale';
+import { NoahLocaleProvider } from '@/components/noah-route-locale';
 import NoahShell from '@/components/noah-shell';
 import { NoahInteraction } from '@/components/noah-interaction';
 import type { Metadata, Viewport } from 'next';
@@ -10,6 +10,8 @@ import { NoahEraProvider } from '@/components/noah-era';
 import { noahEraFirstPaintScript } from '@/lib/noah-era';
 import { noahEraPaid, noahEraSplitOpen } from '@/lib/noah-era-server';
 import NoahStandingPump from '@/components/noah-standing-pump';
+import EyeGate from '@/components/eye-gate';
+import { noahEyePublishOpen } from '@/lib/noah-eye-server';
 // Noah の最初の見た目は暗い色。ブラウザの上の帯も同じ色にする（明るい表示を選んだ人は noah-shell が切り替える）。
 export const viewport: Viewport = { themeColor: '#080808' };
 export const metadata: Metadata = { metadataBase: new URL(NOAH_PUBLIC_ORIGIN), title: 'Noah — Agentストア', description: 'Agentを見つけ、仕事を任せ、成果を受け取る。あなたとAgentの仕事をNoahひとつで。', applicationName: 'Noah', appleWebApp: { capable: true, title: 'Noah' }, icons: { icon: { url: '/brand/noah-icon-v2.png', type: 'image/png' }, apple: '/brand/noah-icon-v2.png' } };
@@ -31,4 +33,7 @@ async function NoahEraRoot({ splitOpen, children }: { splitOpen: boolean; childr
 }
 // 棚が誰にでも開いている時だけ、ホームの最初の列（パッケージ）を出す（task 126 の 3.2。閉じている間は、ホームが棚を読みに行かない）。
 // 続けて任せる Agent を開いている間だけ進める部品（作業票 290）は、殻の外のすぐ隣に置く。殻は scripts/web-security-evidence.mjs の測定の入力なので、触らない。
-export default function Layout({children}:{children:React.ReactNode}) {return <><style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahEraRoot splitOpen={noahEraSplitOpen()}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraRoot></>;}
+// Eye の門（作業票 304）も殻の外のすぐ隣。住所だけで決め、普通の住所（/noah・/noah/…・短い住所）では、何が保存されていても Eye を出さない。
+// Eye が動くのは /eye/<普通の住所>（書き換えでこの殻の中に来る）だけ。設定 NOAH_EYE_PUBLISH が開いている時だけ、印 <meta name="noah-eye-publish"> を置き、門が公開中の変更を 1 回読む（Eye の本体は読まない）。
+// 印は、非同期の部分（NoahEraRoot）より前の、いちばん先に置く（後から流れて来ると、門が読む時にまだ無い事がある）。
+export default function Layout({children}:{children:React.ReactNode}) {return <>{noahEyePublishOpen() ? <meta name="noah-eye-publish" content="on" /> : null}<style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahEraRoot splitOpen={noahEraSplitOpen()}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /><EyeGate /></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraRoot></>;}

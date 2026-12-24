@@ -43,8 +43,9 @@ function setup(t, initialPeople = 20) {
   giveEvidence(Date.UTC(2026,10,20),'previous',initialPeople);
   let at = Date.UTC(2026,11,12);
   function advance(next) { at = next; }
-  async function call(owner, order, line = owner) {
-    const handler = createNoahPointMarketApi({ db:f.db, now: () => at, authenticate: async () => owner ? { owner, order: line } : null });
+  // phase: 売り買いの段階（作業票 297）。渡さない時は、今までの試験と同じ（段階の門を通らない）。
+  async function call(owner, order, line = owner, phase) {
+    const handler = createNoahPointMarketApi({ db:f.db, now: () => at, authenticate: async () => owner ? { owner, order: line } : null, ...(phase ? { phase } : {}) });
     const headers = order ? { origin:base, 'content-type':'application/json', [OWNER_SCOPE_HEADER]:await ownerScopeFor(owner) } : {};
     const response = await handler(new Request(`${base}/api/noah/point-market?agentRef=${agent}`, {
       method:order?'POST':'GET', headers, ...(order ? {body:JSON.stringify(order)} : {}),
@@ -208,4 +209,26 @@ void test('276: up to twelve markets come back, and the fields from before keep 
     yes: 10, no: 0, revision: 1, heldYes: 10, heldNo: 0, threshold: 20 };
   for (const [key, value] of Object.entries(before)) assert.deepEqual(latest[key], value, key);
   assert.deepEqual(Object.keys(body).sort(), ['availableMilli', 'canTrade', 'markets', 'ownerScope', 'related']);
+});
+
+void test('297: in phase 1 a new buy is refused with market-phase, a holder can still sell, and a recorded buy is still confirmed', async (t) => {
+  const s = setup(t);
+  const opening = (await s.call('fan')).body.markets[0];
+  // 第 2 段階の間に買った口（記録済み）。
+  const bought = order(opening, 1, 10);
+  assert.equal((await s.call('fan', bought, 'fan', 2)).status, 200);
+  // 第 1 段階: 新しい買う注文は 409 market-phase。記録は増えない。
+  const held = (await s.call('fan', undefined, 'fan', 1)).body.markets[0];
+  const refused = await s.call('fan', order(held, 2, 5), 'fan', 1);
+  assert.deepEqual([refused.status, refused.body.error], [409, 'market-phase']);
+  assert.equal((await s.call('fan', undefined, 'fan', 1)).body.markets[0].revision, held.revision);
+  // 返事を受け取れなかった前の買う注文を、同じ ID で確かめるのは通る（2 重にはならない）。
+  assert.equal((await s.call('fan', bought, 'fan', 1)).status, 200);
+  assert.equal((await s.call('fan', undefined, 'fan', 1)).body.markets[0].revision, held.revision);
+  // 持っている口を手放すのは、第 1 段階でも通る（誰も閉じ込めない）。
+  const sell = order(held, 3, -4);
+  const sold = await s.call('fan', sell, 'fan', 1);
+  assert.equal(sold.status, 200);
+  const after = (await s.call('fan', undefined, 'fan', 1)).body.markets[0];
+  assert.deepEqual([after.heldYes, after.revision], [6, held.revision + 1]);
 });

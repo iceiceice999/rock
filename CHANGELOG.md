@@ -1,7 +1,122 @@
+## 2026-12-24
+- [2026-12-22 の音声メモの設計書](docs/noah/memo-20261222-design.md)と作業票 323〜327 を追加。記録だけで、コードと設定は変えていない（PR #390）。
+- SPIDER の Chrome 拡張公開鍵の検出を、パスと値の厳密な照合・回帰試験で修正（PR #392）。
+- Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・調べ物・雑用を、Qwenと本人が端末に入れたほかのモデルに分けて任せる（[PR #389](https://github.com/iceiceice999/rock/pull/389)）。
+
+## 2026-12-22
+- [Eveの制作室](codex/tasks/322-avokado-adoption.md)に分担、読み上げ、モデル比較、学習と事前確認を追加。miiとeSIMで試験記録を照合できるようにした（main直接反映、3e7b78db88e）。
+- [ChromeのMP3ボタン](codex/tasks/321-youtube-mp3.md)を `toolkits/youtube-mp3/` に追加し、MacでのMP3変換を自作音声で確認（main直接反映、5443b79bf17）。
+- [Eve メモ](toolkits/eve-voice-ios/README.md)のiPhone版を試作。外部マイクの選択、日本語の合図での録音・保存、再生、音声と文字の共有に対応。DJI受信機での実機確認は未実施（[作業票320](codex/tasks/320-eve-voice-ios.md)、main直接反映、2e9c351f924）。
+
+## 2026-12-21
+- [Eveの実利益による担当選択](codex/tasks/319-eve-profit-feedback.md)をMacの案件検索に追加。着金・確定直接費・失注を照合して新規案件の提案と制作手順を選ぶ（mainへ直接反映）。
+- [Eveの案件検索と月次報告](codex/tasks/318-eve-monthly-orders.md)をMacで運転し、Cardputer ADVで月70万円の試算とUSB受信を確認。実取引は未接続（main直接反映、b2b5e65039c）。
+- [Noahの工程再開・検収・本人受領と成果の再利用](codex/tasks/317-noah-durable-work.md)、Eveの並行処理、iOSの開発用MCPを追加（[PR #387](https://github.com/iceiceice999/rock/pull/387)、実装 fb0aded4e4c）。
+- [EveとNoahの料金方針](docs/structure/05-business.md#noah-fees)を記録。日常利用は無料とし、運営が受け取る料金は製品代、eSIM利用料、M&A成立時の16%に限定（設計のみ、main直接反映、fc011d21839）。
+- [Eveの端末内実行](codex/tasks/316-eve-submission-recovery.md)で提出直後の中断から再実行せず検査に進めるようにし、同じ依頼の重複指定とNoahの件数を照合（main直接反映、2fa83d0fd10）。
+- [RockstarOSの自社ビルド比較](codex/tasks/315-rockstaros-zword.md)をMacに導入。Zwordの変更候補と未解析範囲をSpiderで検査しEveが再試験を案内。関連117件成功、全体検証は型検査で容量不足のため中断（main直接反映、4e1ad0bf66d）。
+- NoahのタイムラインでAgent会社とLLMを一緒に表示し、七つの目的で絞り込み。会社ごとの履歴は「活動記録」にまとめた（[作業票314](codex/tasks/314-noah-company-timeline.md)、main直接反映、3ab6d879ecd）。
+- Noahに[Agent会社のタイムライン](codex/tasks/314-noah-company-timeline.md)を追加。公開情報、自分の依頼、MacでEveが担当を編成した仕事の成果と試行回数を分けて表示する（main直接反映、a4634f62374）。
+
+## 2026-12-19
+- [Eve言語](docs/services/eve-language.md)を追加。目標からAgentの分担を設計し、制作工程ごとにモデルを選ぶ。AMCが成果の引き渡し、差し戻し、再開を記録する（作業票313、main直接反映用）。
+- [Eveの現在の設計](docs/products/eve.md#現在の設計)をまとめ、相談で決めた設計をMacで試して本人用ZIPを作れるようにした（[作業票275](codex/tasks/275-eve-agent-builder.md#conversation-trial)、main 直接反映）。
+- [詐欺チェック](codex/tasks/312-noah-scam-guard.md)の招待と通知を、Noah の署名済みブラウザセッションでも利用できるようにした（main 直接反映）。
+
+## 2026-12-18
+- [詐欺チェック](docs/services/noah-scam-guard.md)で端末内の確認と、同意した相手への危険通知・確認・解除を追加（main 直接反映、39f451359dc）。[検証記録](codex/tasks/312-noah-scam-guard.md)。
+- [Mac の事業再投資担当](codex/tasks/311-eve-reinvestment.md)を追加。名義別に照合済みの利益から事業への再投資案を定期計算。実入金は未接続、送金・発注なし（main 直接反映、021bec64236、0966e86d57d）。
+- [Eve の工程別モデル選定と AMC の巡回](codex/tasks/309-amc-cloud.md)を GitHub Actions とオフラインの Mac で実装。比較結果を再利用し、消費トークンを工程別に記録（main 直接反映、f4c40aa95f3、6b9ec857dc5）。
+- [Noahの端末内計算体験](toolkits/noah-compute-trial/README.md)に買い物メモ、架空の募集比較とQR配布を追加（5afa8ad934d）。[対象試験と未確認の範囲](codex/tasks/310-noah-compute-trial.md)。
+- [Mac 版の登録Agentと端末内開発](codex/tasks/275-eve-agent-builder.md#local-registration)を追加。Eveからの作者登録・外部向け下書きと、Noahの事業用接続を照合。外部登録・実取引は未確認（main 直接反映、2769fffd08a）。
+- [核融合エネルギー研究部門](docs/research/fusion-energy-material-review.md)を全社役割台帳に登録。居住区の電源計画に接続し、材料の文献評価と独立検証を分担（main 直接反映、a6ec39b6a82）。
+- [AMC の常時巡回](codex/tasks/307-amc-patrol.md)を開始。18担当がページ・ファイル群を順番に確認し、独立検収と本人の選択待ちを記録。URL の担当判定も修正（main 直接反映、23b26c69f3d）。
+- Mac の [avokado 案件運転](codex/tasks/275-eve-agent-builder.md#revenue-run)を追加。公開募集の選定、案件別の担当生成、応募・納品の許可と取引記録、端末ごとの着金を照合。実取引は未接続（main 直接反映、b9dc05d0121）。
+- [RockstarOS の正式設計](docs/structure/02-rockstaros.md#native-contract)に端末内実行・復旧・更新と[Noah 内の Sky と Eve の役割](docs/structure/04-eve-noa-amc-sky.md#integrated-roles)を反映。[受入試験12件](codex/tasks/306-rockstaros-android-acceptance.md#cases)を定義。設計者の評価は74点から96点。実機未実施（main 直接反映、9543904430e）。
+- [AMC のページ・ファイル担当表](codex/tasks/305-amc-owners.md)を追加。Git 管理下の 9,348 件から 18 の専門担当と独立検収者を引き、共有・保護領域を個別の編集依頼から分離（main 直接反映、4fedb241720）。
+- Mac の Eve が[制作担当の試作・下書き・修正ごとにモデルを選択](codex/tasks/275-eve-agent-builder.md#operation-model)。候補と根拠を表示し、試作時の選択を記録（main 直接反映、ed846851e6f）。
+
+## 2026-12-17
+- Cardputer ADV の Noah に公開募集の定期検索、6分野の作例と本人用下書き、端末内保存・USB読取を追加。[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)（main 直接反映）。
+- Cardputer ADV に Mac の Codex・Claude を声で選び、本体で確認後に質問する専用起動モードを追加。USB応答とCodexの短文応答を個別確認。Claudeは残高不足、実音声の往復は未確認（main 直接反映）。
+- Eve にココナラの公開募集から提供範囲と採算を試算し、本人用 Noah Agent を生成・試運転する [Mac 用コマンド](codex/tasks/275-eve-agent-builder.md#local-service-agents)を追加（main 直接反映）。
+- コロニーのロードマップに7段階の年数・予算幅、事業収入からの拠出と共同負担の試算、最初の90日分の資金計画を追加（main 直接反映）。
+- 現在の事業から居住区ごとの宇宙航行までの7段階と、RockstarOS の役割、最初の90日案を docs/structure/10 に追加（main 直接反映）。
+- 宇宙を旅する居住可能なコロニーを作るという長期目標を README と設計文書の全体像・決定記録に明記（main 直接反映）。
+- CardputerのDJI直結でPLUG RXのまま進まない症状を記録。USB接続の段階表示、認識済み機器の再確認、音声受信表示の判定を追加（main 直接反映）。
+- Cardputer ADVにDJI Mic Mini向けUSBホストとオフラインの呼びかけ・集中タイマー操作を試作。実機の試験範囲は[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)に記載（main 直接反映）。
+- Noahの公開Agent詳細に共有ボタンを設置。X・LINE・端末共有、画像と動画の保存、ACE-Stepの表紙選択に対応（main 直接反映）。
+- miiの試作でCardputerとMacを使うEveの声の照合モードを追加。USB接続からの手順と障害・再試験を[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)に整理（main 直接反映）。
+
+## 2026-12-16
+- Noahの「Agentの見本帳」に12件の詳細直結カード、再生・操作例・X共有・MP4保存を追加。公開カタログの共有メタデータの読み取りも修正（main 直接反映）。
+- RockstarOS の全体図と役割表を設計書 00・02・04 に整理。Eve と Noah の使い分け、実行前の許可と予算、成果の検査、Cardputer の試験範囲を明記（main 直接反映）。
+- Noahの公開作品・プロフィール・Agentに個別のSNS共有画像とURLを設定（main 直接反映）。
+- Cardputerの手振り起動とEveの端末内キーワード照合を追加。Wで登録し、集中タイマーを操作する試作（main 直接反映）。
+- Cardputer版NoahのWi-Fi動作検知を実機で確認。自宅ルーターからCSI 1,444件を受信し、歩行試験で2回反応。A・T・Cの並行動作と停止後の無線OFFも確認（main 直接反映）。
+- Eveの作成支援で日本語の依頼には日本語で答え、試験の入力例と期待結果を本文に示すよう指示（PR #381）。
+- Eveの相談欄に会話ごとのAgent作成アシスタントを追加。要件の質問、設計レビュー、試験作成を支援（PR #380）。
+- Cardputer版NoahにWi-Fi CSIの変化検知と画面・音による通知を追加。合成信号とビルドを検証（main 直接反映）。
+
+## 2026-12-15
+- CardputerのNoahにWi-Fi直接接続と共有計算の依頼・提供処理を追加。実機は認証待ちまで、双方向は隔離APIで検証（main 直接反映）。
+- miiのNoahにUSB経由の共有計算を追加。隔離環境でCardputerの外部依頼と計算提供を検証（main 直接反映）。
+- miiのNoah軽量版に3つのローカルAgentの並行実行、個別停止・再開と再接続時の成果回収を追加（main 直接反映）。
+- miiのNoah軽量版にWi-Fiを使わない常駐測定とUSB再接続時の集計受領を追加（main 直接反映）。
+- miiのNoah軽量版にローカル集中タイマーと任意のU059通知を追加。本体で5秒試験、振動実測は未実施（main 直接反映）。
+- Eveの相談画面で設計・試運転・実行モデルの比較・掲載版の反応を確認し、元のAgentを残して改善する導線を追加（PR #379）。
+- mii試作機のEve標準音声を試聴版③の男性声に変更し、Cardputerで再生完了を確認（main 直接反映）。
+- mii試作機のEveの日本語音声を文ごとに合成し、間・語尾・読みを調整。Cardputerで再生完了を確認（main 直接反映）。
+- miiの音声確定後、Mac上のNoah workspaceで海辺の集中タイマーを版管理し、本体にプレビューを返す処理を追加（main 直接反映）。
+
 ## 2026-12-14
 - 03:15 JST、avoado.si の Sites 版402（main `203a931c42f`、PR #359）を公開。LLMタブから相談へ戻る操作を390px・1280pxで確認。承認済みの `0087_noah_forecast_prizes.sql` と `0088_noah_cabins.sql` を含む。空のDBで各2回の定義一致、配備成功、公開前後に取得できた50表の名前の一致を確認。追加6表の本番定義の直接照合は未確認。機能設定は変更なし。
+- Eye の帯が幅 320〜414px のスマホで、変更の数が出ても画面に収まり「出る」が切れないようにした（数はアイコンの右上に重ね、場所の印もメニューと一緒に縮む。lib/eye/kit-css.ts・scripts/noah-eye-check.mjs・tests/noah-eye.test.mjs、[PR #378](https://github.com/iceiceice999/rock/pull/378)）。
+- Eye のゲスト用ホームと詳細を英語に固定し、退出時に元の言語を使う。案内からカード名の編集と取り消しを試せるようにした。変更一覧に対象・時刻・運営者向けの鍵名を表示（作業票304、[PR #376](https://github.com/iceiceice999/rock/pull/376)）。
+- Eye の編集を、main の画面分離（`/eye`・`/eye/preview`・`/eye/operations`）に加えて `/eye/<普通の住所>`（詳細やほかの頁）でもできるようにし、普通の頁には何が保存されていても出さないようにした（前の印 `noah.eye.on` は消す）。Eye でほかの頁へ移って変えられるようにし（もう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回）、運営者と鍵を持つ人が変更を本番へ公開する段 2 を足した（表 `drizzle-main/0093_noah_eye.sql`・`/api/noah/eye`・`lib/eye/published.ts`。設定 `NOAH_EYE_PUBLISH` は閉、本番 D1 には未適用。作業票 304、[PR #374](https://github.com/iceiceice999/rock/pull/374)）
+- mii の自宅Wi-Fi選択と保存名の一致診断を追加。実機で初回53件・一致0件、NO_AP。Noah領域の一致を確認（main 直接反映）。
+- miiの設定時にSSIDを手元で確認できるようにし、Wi-Fiパスワードの非表示を維持（main 直接反映）。
+- miiでWi-Fi設定保存と接続結果を分け、接続が止まった段階を表示。実機でNO_APを確認（main 直接反映）。
+- Eyeの収益AgentはeSIMの会員情報を引き継ぎ、運転権限を照合。専用ログイン欄を撤去（作業票275、main直接反映）。
+- miiでクラウドの実行番号を専用8 KiBへ保存。外部実行後の再起動復元とUSB表示を確認（main 直接反映）。
+- Noahのリーグ・売り場・受け取り箱のエラー、戻る文言、詳細の押下範囲、Eveの端末と販売管理の入口を修正（PR #373）。
+- 画面分離後の /eye でも英語の扉を直接表示（app/eye/page.tsx、作業票291、mainへの直接反映）。
+- miiの公開サンプル試験に共有計算の検収、Noahクラウド、CardputerのWi-Fi受信を追加（main 直接反映）。
+- 通常のNoahからEyeを外し、管理メニュー、運転、プレビューを専用ページに分離（作業票291、mainへの直接反映）。
+- Eye の共有入口 /eye を英語のゲスト表示に統一（lib/eye/flag.ts、作業票291、mainへの直接反映）。
+- Eyeの運転で共通の本人確認を引き継ぎ、特定のCookieを先に要求する処理を削除（作業票275、mainへの直接反映）。
+- Eyeの運転でavokadoの既存アカウントを直接認証し、端末内の相談から選んだ分野を案件探索で優先する（作業票275、mainへの直接反映）。
+- 掲載中の Agent の詳細を「片手間」に組み替えた（作業票 297。旧 292）: 一番上を見本 3 つ（`?top=a|b|c`。既定 a）の箱にし、チャートは口コミの下の閉じた「相場とニュース」へ。作業票 276 の並びは `?view=market` に残した。売り買いは `NOAH_MARKET_PHASE`（未設定は第 1 段階。買う注文は 409、手放すのは通す）の後ろへ。運営の統計に「売り買いを開けられる Agent」の 1 行（`components/noah-detail-top.tsx`・`components/noah-market-glance.tsx`・`lib/noah-detail-top.ts`・`lib/noah-market-phase.ts`・`lib/noah-market-readiness.ts`、[PR #372](https://github.com/iceiceice999/rock/pull/372)）。
+- 2026-12-14 の音声メモ（2 人の会話）と本人指示（03:56）の設計書 `docs/noah/memo-20261214-design.md` を入れた（設計書だけ）。中身は、掲載中の詳細を片手間にする見本 3 つ、売り買いの第 2 段階の門と物差し、任せ方、Dove の選び方（見方の組み合わせ）、速い便、端末だけで Agent を作る・許可する、mii の箱と通信。同じ日の Dove の設計書（PR #363）と同じ物を 2 つ作らない形にした（身分証の書類は投函口の箱へ寄せる）。作業票 297〜303 の 7 枚、決定の記録 11 行、年表の点 11 個、地図を足した。コード・試験・本番は変えていない（PR #362）。
+- 売り場の印（道・登録に要る段・顔の確認・自動にしてよい根拠。ココナラ・A8.net・もしも・Agentboard）と、設計図ごとの「本人が触る工程の数」を `lib/noah-business.ts`・`scripts/noah-blueprint-touch.mjs`・`/noah/review/business` に足した。2026-12-14 の数: 今 3018 → 委任の後 3018。残る理由のうち未確認 1948・決まり 130。データでは自動だが決まりで止まる工程 12（作業票 294、PR #364）。
+- Noah のホームの Eve から、公開中の相談画面 `/noah/engineering` を開くよう案内を修正（[PR #371](https://github.com/iceiceice999/rock/pull/371)）。
+- 任せ方（種類ごとに、たずねる・知らせる・任せる）を実装。決め方 `lib/noah-trust.ts`、表 `drizzle/0090_noah_trust.sql`（本番未適用）、入口 `/api/noah/trust`、内部の `request`・`consume`、「操作の設定」の節「任せ方」、`docs/services/noah-trust.md`。設定 `NOAH_TRUST` は閉じたまま（作業票 298、[PR #365](https://github.com/iceiceice999/rock/pull/365)）。
+- 年表の検査を、止めるから自分で直るに変えた。点の無い決定の行は `npm run timeline:sync` が仮の点（そのほか・未確認）を足し、`check` は知らせだけ（`--strict` で失敗）。main の 2026-12-14 の 2 行に点を足した（scripts/spec-timeline.mjs、PR #363）。
+- 設計「Dove と登録エージェント」（docs/noah/dove-and-registration-20261214.md）と作業票 292〜296 を足した。決定の記録 07 に 2026-12-14 の 6 行と 2026-12-13 の 2 行（失敗と見えた仕事・Cabin）、年表に 9 点（ほかに、main に先に入った 07 の 2 行〔収益案件の繰り返し〕にも 2 点）。前の波の後始末（pass-cabin-ark に 13 章、作業票一覧の同じ行の重なりを 1 つ消す）（PR #363）。
+- Agent の「手」（台帳・8 つの門・委任状・足すだけの手の記録・ブレーキ・続けて任せるの `use:` と v2 の文）を足した。表 `drizzle/0094_noah_hands.sql`、入口 `/api/noah/hands`、設定 `NOAH_HANDS` は閉じたまま（作業票 293、PR #369）。
+
+- Noah のホームで白虎を「シルバ」と呼び、押すとタイムラインの銘柄情報を開く。Eve を押すと Eve の Web 版を開く（[PR #367](https://github.com/iceiceice999/rock/pull/367)）。
+- Eye の運転タブに運営者サインインと本番への反映範囲を追加（作業票291、main直接反映）。
+- Eyeの運転タブから公開募集の探索・試作・停止を操作。みんなの計算の運営者枠と、一般語による募集の類似度判定を接続（作業票275・291、main直接反映）。
+- miiの確認音とキー受付を同期し、USBの分割応答を復元。実機でEnter許可とB却下の保存を確認（main 直接反映）。
+- miiの設計書30章にEve音声操作とNoah登録確認を記載。Macに判断履歴を保存（main 直接反映）。
+- EveのLLM選択で上部の枠と重複候補を削除。カードで接続を確認し、LLMタブのメニューで準備済みモデルを選ぶ（PR #361）。
+- Eve の公開募集の試作を Noah のクラウドで繰り返す入口と、暗号化した記録・停止・再照会を追加（作業票275、main 直接反映）。
+- NoahのChrome登録AgentにCardputerでの入力確認を追加。Eveの成果を本体スピーカーで日本語通知（main 直接反映）。
+- Eve のMac用コマンドに登録スキルとココナラ公開募集の照合、試作、検査結果による再生成と停止を追加（作業票275、main 直接反映）。
+- mii のEveで海の描写を補い、CLIPで画像の崩れを検査。青い海のPNGと実機の描画応答を照合（main 直接反映）。
+- mii のEveが依頼に応じてMacのモデルとツールを選択。生成PNGをCardputer ADVに送り、描画応答とCRC32を照合（main 直接反映）。
+- mii の Cardputer ADV に Noah の動作表示と Enter 5秒で始まる Eve の音声入力を追加。Mac内で日本語からHTMLを作成・修正（main 直接反映、実機での発話試験は未確認）。
+- mii の Noah 軽量版で専用8 KiBを交互に使い、実機再起動後の仕事IDと8値を確認。障害箇所と未同期の理由を noah-lite/troubleshooting.md に記録（main 直接反映）。
 - Noahの「すべて」の右に「LLM」タブを追加し、Eveの「＋ モデルを繋ぐ」から直接開く（PR #359）。
 
+- 作業票 220（範囲 A）の残りを済ませた（PR #354）: 「買い切り販売」の札をアキラ決済の時だけ「手数料 0%」、売り手の受取分を分け前レシートの受け取る額に、買った人のレシートで取り分 0 の時に「Noah へ 0 円のうち」と読める文を出さない、試験 3 つ・文書 3 つ（`components/sky-commerce.tsx`・`components/noah-akira-money.tsx`）。応援のお礼で、今日の上限に当たった人の行が先頭を占めても、後ろの人に渡るようにした（`lib/noah-support-store.ts` の `settle()`）
+
+## 2026-12-13
+
+- 共通の管理者画面 Eye を、本物の Noah の頁の上で動くようにした。入口 `/eye`（`next.config.ts`・`services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_PAGE`）、門 `components/eye-gate.tsx`（`app/noah/layout.tsx`）、本体 `lib/eye/`、試験 `tests/noah-eye.test.mjs`、ブラウザの受入 `npm run noah:eye:check`。変えた物はブラウザの中だけ（作業票 291、[PR #356](https://github.com/iceiceice999/rock/pull/356)。本番には未公開）。
+
+## 2026-12-13
 - 時々落ちていた試験 `tests/eve-chat-ui.test.mjs` を根本から直した。モデルを選んで作る時の ID の計算（`crypto.subtle`、別の thread）を、画面の試験の台（`tests/fixtures/noah/screen.mjs`）が待たずに「落ち着いた」と見ていた。台がこの計算を通信と同じく待つ仕事として数える。部品は変えていない（[PR #358](https://github.com/iceiceice999/rock/pull/358)）。
 - Cabin（数に限りのある席。ニューロンだけで売り買い。現金に替えない・分け前なし・1 人 1 つ・30 日は売りに出せない）を足した（作業票 285）: 表 4 つ（migration 0088）・入口 `/api/noah/cabins`・取り分 85 / 10 / 5（最初は 95 / 5。`lib/noah-cabin.ts`）・計算枠の台帳の spend → 預かり口 → earn（`lib/noah-cabin-store.ts`）・詳細の箱（`components/noah-cabin-box.tsx`）・範囲の門（1 日の回数）。設定 `NOAH_CABINS` は閉じたまま。[PR #351](https://github.com/iceiceice999/rock/pull/351)。
 - Noah のホームで、白虎と Eve のドット絵が歩き回るようにした。ホームと「操作の設定」に散歩の切り替えを追加（[PR #355](https://github.com/iceiceice999/rock/pull/355)）。

@@ -16,7 +16,7 @@ import { createWorkSharePool, type WorkShareApiDependencies } from './noah-work-
  */
 export async function noahWorkShareDependencies(): Promise<WorkShareApiDependencies> {
   const config = env as unknown as Record<string, string | undefined>;
-  const pool = noahComputePoolConfig();
+  const pool = await noahComputePoolConfig();
   const seller = config.NOAH_WORK_SHARE_SELLER_NAME?.trim();
   return {
     db: database(),
