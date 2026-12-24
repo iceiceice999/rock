@@ -1,4 +1,5 @@
 ## 2026-12-25
+- [売り場の表](docs/services/noah-earn-venues.md)を 1 つにし（`lib/noah-hands.ts` の `NOAH_VENUES`）、文書の 7 つの売り場を全部入れた。自動で送ってよいと確かめた売り場のほかは本人が送る。人が要る募集を外す所を 1 つにして日本語と英語の 7 種類を見る。受注の後に本人が要る条件が出たら止めて知らせる。登録は本人確認が要らない所だけ動き、ほかは本人に渡す。ココナラの会社の口を閉じた。設定は閉じたまま（W-noah-job-fetch-1・2・5・8・9・11。PR はこれから）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。

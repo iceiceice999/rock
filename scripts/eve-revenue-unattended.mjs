@@ -1,6 +1,6 @@
 // An advertised task must fit the actual deliverable, even when its title
 // matches a supported category. Never store the listing text in the journal.
-import { personNeeded } from '../lib/sky-gig-desk.ts';
+import { screenPosting } from '../lib/sky-gig-desk.ts';
 
 const deliverables = new Map([
   ['qa', /テスト(?:手順書|仕様書|項目|ケース)/u],
@@ -14,7 +14,7 @@ const deliverables = new Map([
 export function unattendedHold(page, key) {
   const body = [page.category, page.brief, ...page.remarks].join('\n');
   const text = (page.title + '\n' + body).normalize('NFKC').replace(/\s+/gu, '');
-  if (personNeeded({ title: page.title, body })) return '本人の参加が必要';
+  if (!screenPosting({ title: page.title, body }).ok) return '本人の参加が必要';
   if (/成果報酬|成功報酬|歩合|売上連動|広告運用|日々の作業|運用代行|研修|受講料|立替|自己負担|登録料|外部連絡|LINE登録/iu.test(text))
     return '報酬条件または継続作業が対象外';
   if (!deliverables.get(key)?.test(text) ||
@@ -38,7 +38,7 @@ export function progressText(report) {
     trial: '試作待ち', proposal: '応募の許可待ち', applying: '応募の送信結果待ち',
     apply_check: '応募の送信結果待ち', applied: '取引と仮払い待ち', ordered: '制作待ち',
     draft: '独立検収または納品の許可待ち', delivering: '納品の送信結果待ち',
-    deliver_check: '納品の送信結果待ち', delivered: '購入者の受領待ち',
+    deliver_check: '納品の送信結果待ち', person_needed: '本人の対応待ち（本人が要る条件が出たので停止中）', delivered: '購入者の受領待ち',
     accepted: '着金と直接費の照合待ち',
   };
   const connection = {
