@@ -294,7 +294,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
           {job.error && <p role="alert">{t(job.error)}</p>}
           {!!job.files?.length && <div className={styles.files}>{job.files.map(file => <button key={file.name} onClick={() => download(file)}>{t('{name}を保存',{name:file.name})}</button>)}</div>}
           {active(job) && <p className={styles.note}>{t('端末がオフラインでも、画面を閉じても、クラウドで続きます。進み具合と成果は、つながっている時に見られます。')}</p>}
-          {job.usage && <p className={styles.note}>{t('使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）', { calls: job.calls, neurons: job.usage.neurons.toLocaleString(locale), yen: noahCloudListYen(job.usage) })}
+          {job.usage && <p className={styles.note}>{t('使った量: モデル {calls} 回・{neurons} ニューロン（無料の枠の中。有料プランの値段なら 約 {yen} 円）', { calls: job.calls, neurons: job.usage.neurons.toLocaleString(locale), yen: noahCloudListYen(job.usage) })}
             {' · '}{t('入力 {input}・出力 {output} トークン', { input: job.usage.inputTokens.toLocaleString(locale), output: job.usage.outputTokens.toLocaleString(locale) })}</p>}
         </article>)}</div>}
       </>}

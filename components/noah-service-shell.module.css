@@ -291,7 +291,6 @@
 }
 .creditsLegend li { display: flex; align-items: center; gap: 6px; }
 .creditsLegendChip { width: 10px; height: 10px; flex: none; border-radius: 50%; }
-.creditsLegendPermanent { background: #67DDA6; }
 .creditsLegendExpiring { background: #FFB879; }
 .creditsDots {
   display: grid;

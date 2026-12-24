@@ -158,7 +158,7 @@ export function noahAllowanceAmount(allowance: NoahAllowance, t: Translate, loca
   const number = new Intl.NumberFormat(locale);
   switch (allowance.kind) {
     case 'cloud-day':
-      return t('{used} / {limit} neuron', { used: number.format(allowance.used), limit: number.format(allowance.limit ?? 0) });
+      return t('{used} / {limit} ニューロン', { used: number.format(allowance.used), limit: number.format(allowance.limit ?? 0) });
     case 'compute-month':
       return t('CPU {used} / {limit}', { used: duration(allowance.used, locale), limit: duration(allowance.limit ?? 0, locale) });
     case 'spend-month': {
