@@ -1,0 +1,139 @@
+/* 定期便の画面の中の「Ark」の箱（作業票 286）。定期便の箱と同じ、白地にやわらかい色。押す所は 44px 以上。色は Noah の外枠の変数を使う。 */
+.ark {
+  display: grid;
+  gap: 12px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: var(--os-panel, #fff);
+  border: 1px solid var(--os-line, #e8e5ee);
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+}
+.head strong {
+  font-size: 1rem;
+}
+.count {
+  margin: 0;
+  color: var(--os-muted, #71717a);
+}
+.children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.children li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--os-line, #e8e5ee);
+}
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.meta {
+  flex: 1 1 auto;
+  color: var(--os-muted, #71717a);
+  font-variant-numeric: tabular-nums;
+}
+.confirm {
+  display: grid;
+  gap: 8px;
+  flex-basis: 100%;
+  line-height: 1.6;
+}
+.form {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--noah-theme-panel, #fff8ec);
+}
+.notes {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+  line-height: 1.6;
+}
+.form label {
+  display: grid;
+  gap: 4px;
+}
+.form label span {
+  font-size: 0.9rem;
+}
+.form small {
+  color: var(--os-muted, #71717a);
+}
+.form input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--os-line, #e8e5ee);
+  border-radius: 12px;
+  background: var(--os-panel, #fff);
+  color: inherit;
+  font: inherit;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.primary,
+.secondary,
+.danger {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+}
+.primary {
+  justify-self: start;
+  border: 0;
+  background: #3f7d4e;
+  color: #fff;
+  font-weight: 600;
+}
+.secondary {
+  border: 1px solid var(--os-line, #e8e5ee);
+  background: transparent;
+  color: inherit;
+}
+.danger {
+  border: 1px solid var(--noah-theme-link, #b42318);
+  background: transparent;
+  color: var(--noah-theme-link, #b42318);
+}
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.muted {
+  margin: 0;
+  color: var(--os-muted, #71717a);
+  line-height: 1.6;
+}
+.alert {
+  margin: 0;
+  color: var(--noah-theme-link, #b42318);
+}

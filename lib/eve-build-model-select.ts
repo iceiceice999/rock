@@ -56,12 +56,14 @@ export function orderEveBuildCandidates({
   profile = LEGACY_PIXEL_PROFILE,
   candidates,
   preferredModel,
+  smallestFirst = false,
 }: {
   workload: 'extract' | 'classify' | 'synthesize' | 'plan';
   place: 'cloud' | 'device';
   profile?: RockstarDeviceProfile;
   candidates?: readonly EveBuildCandidate[];
   preferredModel?: string;
+  smallestFirst?: boolean;
 }) {
   const rows = candidateRows(place, candidates, preferredModel).filter(row =>
     (!preferredModel || row.id === preferredModel) &&
@@ -72,7 +74,7 @@ export function orderEveBuildCandidates({
     return [preferredModel];
   }
   const sorted = [...rows].sort((a, b) => a.bytes - b.bytes || a.id.localeCompare(b.id));
-  if (workload === 'synthesize' || workload === 'plan') {
+  if (!smallestFirst && (workload === 'synthesize' || workload === 'plan')) {
     const reasoning = sorted.filter(row => EVE_REASONING_MODELS.includes(row.id as typeof EVE_REASONING_MODELS[number]));
     const other = sorted.filter(row => !EVE_REASONING_MODELS.includes(row.id as typeof EVE_REASONING_MODELS[number]));
     return [...reasoning, ...other].map(row => row.id);

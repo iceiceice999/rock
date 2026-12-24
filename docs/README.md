@@ -6,7 +6,11 @@
 
 > **2026-12-11**: 一回実装した物・やめた案・考えた道筋は [history/](history/README.md)（履歴の台帳）。枝にしか無い実装と、番号の重なり（migration 0072 と作業票 247）も、ここに書いてある。
 
+> **2026-12-13**: 話して決めた仕様の年表は [timeline/](timeline/README.md)（分野ごとの点。`scripts/spec-timeline.mjs` が書き直す。質問する前にここを読む）。
+
 更新: 2026-10-13。最初に[サービス統合設計](service-design/README.md)を読む。旧仕様と現行仕様を並べて選ばせず、一つの製品体験と各契約の責任から説明する。
+
+> **2026-12-18**　RockstarOS の現行仕様は[実行・復旧・導入の条件](structure/02-rockstaros.md#native-contract)と[Noah・Eve の統合範囲](structure/04-eve-noa-amc-sky.md#integrated-roles)。過去の日付の設計書・PDF にある単独の Sky 画面や旧 URL よりこちらを優先する。
 
 ## システムと機能の統合設計書
 

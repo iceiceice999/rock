@@ -8,6 +8,7 @@ import { NOAH_INSTANT_IDS } from '../lib/noah-wish-instant.ts';
 import { noahAssignedPinVideoLabels, noahAssignedPinVideos, withNoahAssignedPinVideo } from '../lib/noah-assigned-pin-videos.ts';
 import { AKIRA_DEMO_PACKAGE } from '../lib/sky-akira-demo.ts';
 import { parseNoahFlags } from '../lib/noah-flags.ts';
+import { noahHasMovingCover } from '../lib/noah-pin-video.ts';
 import { world } from './fixtures/noah/connect-world.mjs';
 
 const NOW = Date.UTC(2026, 10, 22);
@@ -83,9 +84,10 @@ async function api(t, { owner = null, entries } = {}) {
 }
 const key = card => card.feedbackId ?? card.id;
 
-void test('1. 日本語のホームの既定: 先頭は列の順。列に無い小さな Agent がその次。動画の印は付けない', async t => {
+void test('1. 日本語のホームの既定: 先頭は列の順。列に無い小さな Agent がその次（homeVideos の無い時。ある時は 9 の試験）', async t => {
   const { all } = await api(t);
-  for (const query of ['lang=ja', 'lang=ja&homeVideos=1&firstJobs=1']) {
+  // 2026-12-13 の本人決定で、homeVideos=1 の時は、動く表紙のカードが列より前に来る（試験 9）。列の順は、homeVideos の無い時に確かめる。
+  for (const query of ['lang=ja']) {
     const items = await all(query);
     const ids = items.map(key);
     // 列のうち一覧にある物（小さな Agent 6 枚と、置いた 3 枚と、動画の付いたカードのうち列にある物）が、列の順で先頭に。
@@ -191,19 +193,22 @@ void test('7. 「紹介」の札: 系列の無い見つかった物に付き、�
   assert.equal(plain.find(card => card.name === 'Ready 10').introduced, undefined);
 });
 
-void test('8. 動画: 言葉の指定が無い時、すぐ試せない動画のカードと、home: false の動画のカードは前に出ない', async t => {
+void test('8. 動画: すぐ試せない動画のカードと、home: false の動画のカードも前に出る（2026-12-13 の本人決定）', async t => {
   const { get, all } = await api(t);
-  for (const query of ['homeVideos=1', 'homeVideos=1&lang=en']) {
+  for (const query of ['homeVideos=1', 'homeVideos=1&lang=en', 'lang=ja&homeVideos=1']) {
     const page = await get(query);
-    assert.equal(key(page.items[0]), HOME_VIDEO, query);
-    assert.equal(page.items[0].homeVideo, true);
-    assert.equal(page.items.filter(card => card.homeVideo).length, 1, query);
+    // 3 枚とも、先頭に、homeVideos の無い一覧での順のまま。
+    const plain = (await all(query.replace(/&?homeVideos=1/, ''))).filter(card => card.name?.startsWith('Video ')).map(key);
+    assert.equal(plain.length, 3, query);
+    assert.deepEqual(page.items.slice(0, 3).map(key), plain, query);
+    assert.ok(page.items.slice(0, 3).every(card => card.homeVideo === true), query);
+    assert.equal(page.items.filter(card => card.homeVideo).length, 3, query);
     const items = await all(query);
     const notOneTap = items.find(card => card.name === 'Video not one tap');
     const notHome = items.find(card => card.name === 'Video not home');
-    assert.equal(notOneTap.homeVideo, undefined);
-    assert.equal(notHome.homeVideo, undefined);
-    assert.ok(items.indexOf(notOneTap) > 0 && items.indexOf(notHome) > 0);
+    assert.equal(notOneTap.homeVideo, true);
+    assert.equal(notHome.homeVideo, true);
+    assert.ok(items.indexOf(notOneTap) < 3 && items.indexOf(notHome) < 3);
   }
 });
 
@@ -234,8 +239,114 @@ void test('審査者の購入テストは、日本語のホームでも 1 枚目
   const reviewer = await api(t, { owner: 'reviewer-a', entries });
   const page = await reviewer.get('lang=ja&homeVideos=1');
   assert.equal(page.items[0].marketplace?.key, AKIRA_DEMO_PACKAGE);
-  assert.equal(page.items[1].id, FRONT_INSTANTS[0]);
+  // 2026-12-13 の本人決定: 購入テストの次は、動く表紙の 3 枚。その次が、先頭の列の 1 枚目。
+  assert.ok(page.items.slice(1, 4).every(card => card.homeVideo === true));
+  assert.equal(page.items[4].id, FRONT_INSTANTS[0]);
   const visitor = await api(t, { entries });
   const items = await visitor.all('lang=ja&homeVideos=1');
   assert.ok(items.every(card => card.marketplace?.key !== AKIRA_DEMO_PACKAGE));
+});
+
+// 2026-12-13 の本人決定「gifの動画がついてるものをメインの一番上に集めて」: ホームの既定では、動く表紙のカードを、全部、一番上に集める。
+// 動く表紙 = 作者の表紙が動画か GIF、または作者の表紙が無くてピンの動画がある（カードの絵 NoahPinMotion と同じ見方）。
+async function movingDirectory() {
+  const entries = await directory();
+  const set = (index, card) => { entries[index] = { ...entries[index], card: { ...entries[index].card, ...card } }; };
+  const assignedVideo = noahAssignedPinVideos.get(HOME_VIDEO);
+  set(3, { name: 'Cover video', marketplace: { kind: 'package', key: 'pkg-3', label: 'パッケージ', cover: { type: 'video/mp4', url: '/c3.mp4' } } });
+  set(4, { name: 'Cover gif', marketplace: { kind: 'package', key: 'pkg-4', label: 'パッケージ', cover: { type: 'image/gif', url: '/c4.gif' } } });
+  // 作者の止まった表紙がある時は、ピンの動画があっても、画面は表紙だけを見せる。前に出さない。
+  set(5, { name: 'Still cover', pinVideo: assignedVideo, marketplace: { kind: 'package', key: 'pkg-5', label: 'パッケージ', cover: { type: 'image/png', url: '/c5.png' } } });
+  // 割り当ての表に無い動画（キャラクターの動画など）も、前に出す。
+  set(6, { name: 'Video other', pinVideo: { ...assignedVideo, url: '/other.mp4' } });
+  return entries;
+}
+const MOVING = ['Video home', 'Video not home', 'Video not one tap', 'Cover video', 'Cover gif', 'Video other'];
+
+void test('9. 動く表紙のカードは、全部、一番上。どの言葉でも、本人の有無を問わず、2 つの組の中は今の並びのまま', async t => {
+  const entries = await movingDirectory();
+  for (const owner of [null, 'owner-a']) {
+    const { all } = await api(t, { owner, entries });
+    for (const lang of ['', 'lang=ja', 'lang=en', 'lang=ko']) {
+      const base = lang ? lang + '&' : '';
+      for (const extra of ['homeVideos=1', 'homeVideos=1&firstJobs=1']) {
+        const query = base + extra;
+        const before = await all(lang || 'order=hot');
+        const after = await all(query);
+        const moving = before.filter(card => MOVING.includes(card.name));
+        assert.equal(moving.length, MOVING.length, query);
+        // (d) 動く組も、ほかの組も、homeVideos の無い一覧での順のまま。
+        assert.deepEqual(after.map(key), [...moving, ...before.filter(card => !MOVING.includes(card.name))].map(key), `${owner} ${query}`);
+        // 印は、動く組の全部にだけ付く。
+        assert.deepEqual(after.filter(card => card.homeVideo).map(card => card.name), moving.map(card => card.name), `${owner} ${query}`);
+        assert.equal(after.find(card => card.name === 'Still cover').homeVideo, undefined);
+      }
+    }
+  }
+});
+
+void test('10. ホームの既定でない一覧（検索・分野・接続先・出た順）は、homeVideos=1 があっても、並びも印も変わらない', async t => {
+  const { all } = await api(t, { entries: await movingDirectory() });
+  for (const lang of ['', 'lang=ja&', 'lang=en&']) {
+    for (const view of ['q=documents', 'topic=work', 'source=noah', 'source=discovered', 'order=new']) {
+      const plain = await all(lang + view);
+      const asked = await all(lang + view + '&homeVideos=1');
+      assert.deepEqual(asked.map(key), plain.map(key), lang + view);
+      assert.ok(asked.every(card => card.homeVideo === undefined), lang + view);
+    }
+  }
+});
+
+void test('11. 続きの頁: 20 枚ずつで、重なりも抜けも無い（日本語・英語・指定なし、本人の有無）', async t => {
+  const entries = await movingDirectory();
+  for (const owner of [null, 'owner-a']) {
+    const { get, all } = await api(t, { owner, entries });
+    for (const query of ['homeVideos=1', 'lang=ja&homeVideos=1', 'lang=en&homeVideos=1']) {
+      const first = await get(query);
+      assert.equal(first.items.length, 20, query);
+      const items = await all(query);
+      assert.ok(items.length > 40 || !query.includes('ja'), query);
+      assert.equal(items.length, first.total, query);
+      assert.equal(new Set(items.map(key)).size, items.length, `no repeat ${query}`);
+      const plain = await all(query.replace(/&?homeVideos=1/, '') || 'order=hot');
+      const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      assert.deepEqual(items.map(key).sort(byText), plain.map(key).sort(byText), `no skip ${query}`);
+    }
+  }
+});
+
+void test('動く表紙の見方（noahHasMovingCover）', () => {
+  const video = noahAssignedPinVideos.get(HOME_VIDEO);
+  assert.equal(noahHasMovingCover({ pinVideo: video }), true);
+  assert.equal(noahHasMovingCover({}), false);
+  for (const type of ['video/mp4', 'video/webm', 'image/gif']) assert.equal(noahHasMovingCover({ marketplace: { cover: { type, url: '/a' } } }), true, type);
+  for (const type of ['image/png', 'image/jpeg', 'image/webp']) {
+    assert.equal(noahHasMovingCover({ marketplace: { cover: { type, url: '/a' } } }), false, type);
+    assert.equal(noahHasMovingCover({ pinVideo: video, marketplace: { cover: { type, url: '/a' } } }), false, type);
+  }
+});
+
+void test('公開版とモデルを同じ七つの目的で分類し、続きを含めて各カードは一度だけ出る', async t => {
+  const names = { pride:'作品を投稿', greed:'副業を探す', envy:'英会話の練習', wrath:'ストレス相談',
+    lust:'恋愛相談', gluttony:'Recipe finder', sloth:'予定を自動化' };
+  const entries = await directory();
+  const keys = Object.keys(names);
+  entries.forEach(({card}, i) => {
+    const kind = i % 2 ? 'model' : 'package';
+    card.name = names[keys[i % keys.length]] + ' ' + i;
+    card.marketplace = {kind, key:'item-' + i, label:'公開'};
+  });
+  const {raw, all} = await api(t, {entries});
+  const combined = await all('lang=en');
+  assert.equal(combined.length, entries.length);
+  const filtered = [];
+  for (const [genre, name] of Object.entries(names)) {
+    const cards = await all('lang=en&topic=' + genre);
+    assert.deepEqual(new Set(cards.map(c => c.marketplace.kind)), new Set(['model','package']));
+    assert.ok(cards.every(c => c.name.startsWith(name)));
+    filtered.push(...cards.map(key));
+  }
+  assert.equal(filtered.length, combined.length);
+  assert.deepEqual(new Set(filtered), new Set(combined.map(key)));
+  assert.equal((await raw('topic=unknown')).status,400);
 });

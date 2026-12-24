@@ -8,9 +8,11 @@
  * 生の口座番号・回線番号は、ここに来ない（入口で HMAC にしてから渡す）。身元の鍵は、画面へ返さない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { noahArkCounted, noahArkMonthStart, type NoahArkState } from './noah-ark.ts';
 import type { NoahPlanSource } from './noah-plan.ts';
 import { noahTrialPayoutNeedsStart, noahTrialPayoutProblem } from './noah-trial-reach.ts';
 import {
+  TEIKIBIN_ARK_CHILDREN_MAX,
   TEIKIBIN_LEDGER_TABLES,
   TEIKIBIN_LIMITS,
   TEIKIBIN_PLAN_TERMS_LEGACY,
@@ -52,6 +54,11 @@ export type TeikibinDependencies = {
    * 本人の分と有料の差し引きは、この月の締めから（docs/noah/trial-300.md の 11 章）。渡さない台では、開始の月を見ない。
    */
   trialStartMonth?: () => Promise<string | null>;
+  /**
+   * こどもの Ark を締めの人数に足すか（作業票 286。切り替え NOAH_ARK_CHILDREN が on の時だけ真。既定は閉）。
+   * 閉じている時は、こどもの表を読まず、締めの入力・要約・結果は今までと同じ。
+   */
+  arkChildren?: boolean;
 };
 
 type PersonRow = {
@@ -866,9 +873,35 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
         sums,
         contributions: contributions.map((row) => ({ id: row.id, personId: row.person_id, kind: row.kind, units: row.accepted_units, rate: row.unit_rate_minor })),
         people,
+        // こどもの Ark は、切り替えが開いている時だけ読む（閉じている時は、キーごと入れない）。
+        ...(deps.arkChildren ? { arkChildren: await arkChildrenOf(month, people.map((person) => person.id)) } : {}),
       },
       stale,
     };
+  }
+
+  /**
+   * その月の締めで数える、親ごとのこどもの数（作業票 286）。親は、確かめてあり止めていない受け取る人（people）。
+   * 登録が締めの月の終わりより前で、消していないこどもを読み、数えるかは lib/noah-ark.ts の noahArkCounted が決める
+   * （18 歳の誕生月より前・登録から月の終わりまで 30 日以上）。1 回線 6 人まで。
+   */
+  async function arkChildrenOf(month: string, personIds: readonly string[]) {
+    if (!personIds.length) return [];
+    const rows = await all<{ person_id: string; id: string; birth_month: string | null; registered_at: number; state: NoahArkState }>(
+      `SELECT p.id AS person_id, c.id, c.birth_month, c.registered_at, c.state
+         FROM noah_ark_children c JOIN noah_teikibin_people p ON p.owner_id=c.parent_owner_id
+        WHERE p.verified_at IS NOT NULL AND p.revoked_at IS NULL AND c.state IN ('active','graduated') AND c.registered_at < ?
+        ORDER BY p.id, c.registered_at, c.id`,
+      noahArkMonthStart(teikibinNextMonth(month)),
+    );
+    const people = new Set(personIds);
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      if (!people.has(row.person_id)) continue;
+      if (!noahArkCounted({ id: row.id, birthMonth: row.birth_month, registeredAt: row.registered_at, state: row.state }, month)) continue;
+      counts.set(row.person_id, Math.min(TEIKIBIN_ARK_CHILDREN_MAX, (counts.get(row.person_id) ?? 0) + 1));
+    }
+    return [...counts].map(([personId, count]) => ({ personId, count }));
   }
 
   /** 本人の分か有料の差し引きを使う締めは、300 人の到達を確定した次の月から（試行の間は、率 0・差し引きなし）。 */
@@ -912,6 +945,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       deductionsMinor: result.deductionsMinor,
       staleConsents: stale,
       people: input.people.length,
+      ...(input.arkChildren === undefined ? {} : { arkChildren: input.arkChildren.reduce((sum, item) => sum + item.count, 0) }),
       lines: result.lines.length,
       sample: sample.map((line) => ({ code: codes.get(line.personId) ?? null, ...withoutPerson(line) })),
     };
@@ -946,6 +980,10 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
         lines: saved,
         // 差し引きの元にした同意の行（受け取る人の ID と、同意の行の ID）。どの同意で引いたかを、後から確かめられるようにする。
         consents: input.people.filter((person) => person.planOptIn).map((person) => [person.id, person.consentId ?? null]),
+        // こどもの Ark を数えた締めだけ: 親ごとの [受け取る人の ID, こどもの数, こどもの分の額]（親の分は等分 − こどもの分）。
+        ...(input.arkChildren === undefined
+          ? {}
+          : { ark: result.lines.filter((line) => line.arkChildren).map((line) => [line.personId, line.arkChildren, line.arkMinor]) }),
       });
       const s = result.settlement;
       // 後の月が締めてあれば書かない（R5。下書きを見た後に、別の操作で後の月が締められた時）。

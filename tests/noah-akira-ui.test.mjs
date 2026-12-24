@@ -109,3 +109,31 @@ void test('open: balance, the due statement, the consent terms with numbers from
   assert.match(en.text(), /Balance to receive/u);
   assert.match(en.text(), /Noah charges a 0 yen fee for payouts\./u);
 });
+
+void test('port day: one line with the next port day, and the creator receipt names a 0 yen company share and the payment company cost', async () => {
+  const open = { ...OPEN, portDayOnly: true, payoutOpen: true };
+  const ui = screen({ modules, fetch: async () => ({ body: open }) });
+  const page = ui.mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /次の寄港日: .+（満月）/u);
+  const off = screen({ modules, fetch: async () => ({ body: { ...OPEN, portDayOnly: false } }) });
+  const quiet = off.mount('components/noah-akira-money.tsx', {});
+  await quiet.flush();
+  assert.doesNotMatch(quiet.text(), /寄港日/u);
+  const receipt = screen({ modules });
+  const shown = receipt.mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'creator', receipt: [{ key: 'sold', amountMinor: 3_000 }, { key: 'company', amountMinor: 0 }, { key: 'pspShare', amountMinor: 108 }, { key: 'receive', amountMinor: 2_892 }],
+  });
+  assert.match(shown.text(), /会社の取り分 0 円・決済の会社の実費 [￥¥]108/u);
+  assert.match(shown.text(), /受け取る額[￥¥]2,892/u);
+  // 買った人の側: 会社の取り分 0 の時は「Noah へ 0 円のうち」と読める文を出さない（作業票 220 の確かめ。2026-12-14）。
+  const payerZero = screen({ modules }).mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 289 }, { key: 'toCompany', amountMinor: 0 }, { key: 'toPsp', amountMinor: 11 }],
+  });
+  assert.doesNotMatch(payerZero.text(), /このうち、Noah が決済会社へ払う額/u);
+  assert.match(payerZero.text(), /会社の取り分 0 円・決済の会社の実費 [￥¥]11/u);
+  const payerTen = screen({ modules }).mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 270 }, { key: 'toCompany', amountMinor: 30 }, { key: 'toPsp', amountMinor: 11 }],
+  });
+  assert.match(payerTen.text(), /このうち、Noah が決済会社へ払う額[￥¥]11/u);
+});

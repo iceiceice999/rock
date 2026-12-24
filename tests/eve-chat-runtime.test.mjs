@@ -16,7 +16,7 @@ export default {fetch(request, env, ctx) {
 const bundle = await buildFree({ entryPoints: undefined, stdin: { contents: source, resolveDir: new URL('../services/noah-cloud-agents/', import.meta.url).pathname }, write: false });
 void test('stateless chat uses shared quota and deduplicates requests without persisting transcript or model output', async t => {
   let calls = 0, release, releaseBuild;
-  const buildModels = [];
+  const buildModels = [], probeModels = [];
   const tool = { id: 'market:tool:mr-citations', name: '出典整理ツール', summary: '原稿の出典を整理する' };
   const design = { name: '出典整理', summary: '出典の一覧を作る', input: '公開原稿', outcome: '整理した原稿', acceptance: '出典一覧がある', workload: 'extract', steps: [{ agentId: tool.id, role: '出典整理', output: '原稿' }] };
   const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-10-01', compatibilityFlags: ['nodejs_compat'], bindings: { NOAH_CLOUD_KEY: key, NOAH_CLOUD_MODE: 'free' }, durableObjects: { BUDGET: { className: 'TestBudget', useSQLite: true } },
@@ -26,6 +26,13 @@ void test('stateless chat uses shared quota and deduplicates requests without pe
         const plan = JSON.parse(input.messages[1].content);
         assert.equal(input.tools, undefined);
         assert.equal(plan.steps[0].agentId, undefined);
+        if (plan.name !== design.name) {
+          probeModels.push(model);
+          const instructions = plan.workload === 'extract' ? '作業、担当、期限を記録し、不明な項目は要確認とする。'
+            : plan.workload === 'plan' && model === NOAH_CLOUD_REASONING_MODEL ? '日付と金額をそのまま記録し、日付がなければ未定とする。'
+            : '必要な項目を記録する。';
+          return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ instructions }) } }] });
+        }
         buildModels.push(model);
         if (plan.workload === 'plan') await new Promise(resolve => { releaseBuild = resolve; });
         return Response.json({ choices: [{ finish_reason: 'stop', message: { content: '{"instructions":"Use the supplied input."}' } }] });
@@ -69,15 +76,21 @@ void test('stateless chat uses shared quota and deduplicates requests without pe
     messages: undefined, candidates: undefined, plan: { ...design, workload }, ...changes });
   assert.equal((await build(1, 'extract', { model: NOAH_CLOUD_REASONING_MODEL })).status, 400);
   const extraction = await build(1, 'extract');
-  assert.deepEqual(await extraction.json(), { id: id(1), model: NOAH_CLOUD_MODEL, instructions: 'Use the supplied input.' });
+  assert.deepEqual(await extraction.json(), { id: id(1), model: NOAH_CLOUD_MODEL, instructions: 'Use the supplied input.', selection: 'measured' });
   const planning = build(2, 'plan');
   for (let i = 0; !releaseBuild && i < 100; i++) await new Promise(r => setTimeout(r, 20));
   assert.ok(releaseBuild);
   assert.equal((await build(2, 'plan')).status, 409);
   releaseBuild();
-  assert.deepEqual(await (await planning).json(), { id: id(2), model: NOAH_CLOUD_REASONING_MODEL, instructions: 'Use the supplied input.' });
+  assert.deepEqual(await (await planning).json(), { id: id(2), model: NOAH_CLOUD_REASONING_MODEL, instructions: 'Use the supplied input.', selection: 'measured' });
   assert.equal((await build(3, 'extract', { buildModel: 'qwen3:4b' })).status, 400);
   const manual = await build(4, 'extract', { buildModel: NOAH_CLOUD_REASONING_MODEL });
   assert.deepEqual(await manual.json(), { id: id(4), model: NOAH_CLOUD_REASONING_MODEL, instructions: 'Use the supplied input.' });
+  assert.deepEqual(probeModels, [NOAH_CLOUD_MODEL, NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL]);
+  assert.equal((await build(5, 'classify')).status, 422);
+  assert.deepEqual(probeModels.slice(-2), [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL]);
+  const budget = await (await mf.dispatchFetch('https://runtime/inspect')).json();
+  assert.equal(budget.jobs, 16, 'each build spends one admission, including a failed comparison');
+  assert.deepEqual(budget.leases, {});
   assert.deepEqual(buildModels, [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_REASONING_MODEL]);
 });

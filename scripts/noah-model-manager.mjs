@@ -53,6 +53,28 @@ async function readModelLock(file) {
     return JSON.parse(await handle.readFile('utf8'));
   } finally { await handle.close(); }
 }
+function ownerAlias(root, m) {
+  const namespace = createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 16);
+  return `noah-${namespace}/${noahAliasTail(m)}`;
+}
+
+const verified = (rows, name, m) =>
+  rows.some(r => r.name === name && r.digest === m.digest && r.size === m.bytes);
+
+// A read-only snapshot for a separate CLI. Never start a download, change consent
+// or claim the running Noah process's manager lock.
+export async function preparedHuihui(root, tags) {
+  const m = NOAH_MODELS.find(row => row.unfiltered && row.id.startsWith('huihui-'));
+  if (!m) return null;
+  const saved = await readModelLock(path.join(root, 'work/runtime-state/noah-models/state.json'));
+  const record = saved?.schema === 1 && saved.models?.[m.id];
+  const alias = ownerAlias(root, m);
+  if (record?.state !== 'ready' || record.digest !== m.digest || record.alias !== alias ||
+      record.consent !== NOAH_UNFILTERED_CONSENT || !verified(tags, alias, m))
+    return null;
+  return { name: m.id, digest: m.digest, consent: record.consent, alias };
+}
+
 export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
   const directory = path.join(root, 'work/runtime-state/noah-models');
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -106,11 +128,7 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
       throw e;
     }
   }
-  const namespace = createHash('sha256')
-    .update(path.resolve(root))
-    .digest('hex')
-    .slice(0, 16);
-  const alias = (m) => `noah-${namespace}/${noahAliasTail(m)}`;
+  const alias = (m) => ownerAlias(root, m);
   // Consent is tied to the pinned version: a new digest asks again.
   const consented = (m) =>
     !m.unfiltered ||
@@ -214,10 +232,6 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
       throw new InstallError('モデル一覧を確認できません。', 503);
     return data.models;
   }
-  const verified = (rows, name, m) =>
-    rows.some(
-      (r) => r.name === name && r.digest === m.digest && r.size === m.bytes,
-    );
   async function validate(m) {
     if (!verified(await inventory(), alias(m), m))
       throw new InstallError(

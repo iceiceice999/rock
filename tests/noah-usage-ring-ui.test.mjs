@@ -27,6 +27,31 @@ void test('every new usage label has all five translations', () => {
   assert.ok(NOAH_USAGE_MESSAGES['いまつないでいるAgentの数です。同じパッケージの中の接続は、まとめて1個と数えます。']);
 });
 
+void test('task 279: an unlimited agents allowance (limit: null) is accepted, never starves, shows no ring arc, and says so in every language', async () => {
+  const unlimited = { kind: 'agents', used: 120, limit: null, canStart: true, resetsAt: null, plan: 'paid' };
+  const read = view.readNoahAllowances({ checkedAt: now, partial: false, allowances: [unlimited, { ...cloud(0), limit: null }] });
+  assert.deepEqual(read.allowances, [unlimited], 'null is only valid for the agents allowance');
+  assert.equal(read.partial, true);
+  assert.equal(view.noahAllowanceLeft(unlimited), 1);
+  assert.equal(view.noahAllowanceUnlimited(unlimited), true);
+  assert.equal(view.noahAllowanceUnlimited(agents(1)), false);
+  assert.equal(view.noahAllowanceTone(unlimited), 'ok');
+  assert.equal(view.noahAllowanceFigure(unlimited, 'ja'), '∞');
+  const when = { now, timeZone: 'Asia/Tokyo' };
+  assert.equal(view.noahAllowanceSummary(unlimited, ja, 'ja', when), 'つなげるAgent · 無限');
+  assert.equal(view.noahAllowanceSummary(unlimited, en, 'en', when), 'Agent slots · Unlimited');
+  assert.equal(view.noahAllowanceAmount(unlimited, ja, 'ja'), '120 個をつないでいます（上限なし）');
+  assert.equal(view.noahAllowanceAmount(unlimited, en, 'en'), '120 connected (no limit)');
+  assert.match(view.noahAllowanceAbout(unlimited, ja, 'ja'), /上限がありません/);
+  assert.equal(view.noahAllowanceNote(unlimited, ja), null);
+  assert.equal(view.noahPrimaryAllowance([unlimited]), unlimited);
+  assert.equal(view.noahPrimaryAllowance([unlimited, cloud(600)]).kind, 'cloud-day');
+  for (const source of ['無限', '{used} 個をつないでいます（上限なし）', 'いまつないでいるAgentの数です。eSIMの人は、つなげる数に上限がありません。同じパッケージの中の接続は、まとめて1個と数えます。']) {
+    assert.equal(NOAH_USAGE_MESSAGES[source].length, 5, source);
+    assert.deepEqual(NOAH_MESSAGES[source], NOAH_USAGE_MESSAGES[source], source);
+  }
+});
+
 void test('the API answer is checked item by item; broken or repeated items are dropped and marked partial', () => {
   assert.equal(view.readNoahAllowances(null), null);
   assert.equal(view.readNoahAllowances({ allowances: 'x', checkedAt: now }), null);

@@ -4,7 +4,8 @@ import type { NoahPinVideo } from './noah-pin-video';
 /**
  * 本人が配った動画の表紙の割り当て。1 行が 1 本の動画と、それを表紙にする Agent（projectId）。
  * 仕様書 251 の 1.4（2026-12-11）: 動画は、すぐ試せる Agent に付け替えた（コメントの「元は」が前の相手）。
- * label.titleJa は、日本語の表示の時に動画の上に重ねる短い題。label.home が false の行は、ホームで前に出さない。
+ * label.titleJa は、日本語の表示の時に動画の上に重ねる短い題。label.home は、前は「false の行はホームで前に出さない」だったが、
+ * 2026-12-13 の本人決定（動く表紙は全部、ホームの一番上）で、並びには使わない（値は記録として残す）。
  */
 type AssignedLabel = { titleJa?: string; home?: false };
 type AssignedCover = readonly [projectId: string, asset: string, sourceId: string, publicationId?: string, label?: AssignedLabel];

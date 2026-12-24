@@ -29,7 +29,8 @@ void test('Eve imports the last exported design without bringing the source owne
 
 void test('Eve chooses among prepared Ollama models, verifies the pinned handle and releases it', async () => {
   let models = NOAH_MODELS.map(row => ({ ...row, prepared: row.id !== 'qwen3:4b', state: 'ready' }));
-  const leases = [];
+  const leases = [], calls = [];
+  let passSmall = true, passLarge = true;
   const manager = {
     list: async () => models,
     acquire: async id => {
@@ -38,20 +39,37 @@ void test('Eve chooses among prepared Ollama models, verifies the pinned handle 
       return { model: 'owned/' + id, digest: model.digest, validate: async () => leases.push('validated'), release: () => leases.push('released') };
     },
   };
-  const infer = async (body, signal, fetcher, id, limit, handle) => {
+  const infer = async (body, signal, fetcher, id, limit, handle, options) => {
     assert.equal(body.tools, undefined);
     assert.equal(handle.model, 'owned/' + id);
-    assert.equal(JSON.parse(body.messages[1].content).acceptance, buildPlan.acceptance);
-    return { choices: [{ finish_reason: 'stop', message: { content: '原文で期限を確認する。' } }] };
+    const input = body.messages[1].content;
+    const trial = !input.includes(buildPlan.name);
+    assert.equal(options.allowEmptyAnswer, trial);
+    calls.push([id, trial]);
+    if (!trial) assert.ok(input.includes(buildPlan.acceptance));
+    const passes = id === 'qwen2.5:1.5b' ? passSmall : passLarge;
+    const instructions = !trial ? '原文で期限を確認する。'
+      : !passes ? ''
+      : input.includes('引っ越し') ? '日付と金額をそのまま記録し、不明な日付は未定とする。' : '作業、担当、期限を記録し、不明な項目は要確認とする。';
+    return { choices: [{ finish_reason: 'stop', message: { content: instructions } }] };
   };
   const signal = new AbortController().signal;
   const plan = { ...buildPlan, workload: 'plan' };
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen2.5:1.5b');
-  assert.deepEqual(leases, ['qwen2.5:1.5b', 'validated', 'released']);
+  assert.deepEqual(leases, ['qwen2.5:1.5b', 'validated', 'validated', 'released']);
+  assert.deepEqual(calls, [['qwen2.5:1.5b', true], ['qwen2.5:1.5b', false]]);
   assert.equal(await eveDeviceBuild(plan, manager, signal, infer, 'qwen3:4b'), null);
   models = models.map(row => ({ ...row, prepared: true }));
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer, 'qwen2.5:1.5b')).model, 'qwen2.5:1.5b');
+  assert.deepEqual(calls.at(-1), ['qwen2.5:1.5b', false]);
+  assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen2.5:1.5b');
+  passSmall = false;
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen3:4b');
+  assert.deepEqual(calls.slice(-3), [['qwen2.5:1.5b', true], ['qwen3:4b', true], ['qwen3:4b', false]]);
+  passLarge = false;
+  await assert.rejects(eveDeviceBuild(plan, manager, signal, infer), { status: 422 });
+  assert.deepEqual(calls.slice(-2), [['qwen2.5:1.5b', true], ['qwen3:4b', true]]);
+  passSmall = true;
   assert.equal((await eveDeviceBuild({ ...plan, workload: 'extract' }, manager, signal, infer)).model, 'qwen2.5:1.5b');
   models = models.filter(row => row.unfiltered || row.derivedFrom);
   assert.equal(await eveDeviceBuild(plan, manager, signal, infer), null);
@@ -589,4 +607,65 @@ void test('model API prepares an unfiltered model only with consent to its notic
   assert.equal(await postModels(f, { ...base, consent: NOAH_UNFILTERED_CONSENT }), 202);
   await f.manager.prepare(unfiltered.id);
   assert.equal((await f.manager.list()).find((row) => row.id === unfiltered.id).consented, true);
+});
+
+void test('Huihui is manual only, and cannot be passed off as an automatic build', async () => {
+  const { readEveDeviceBuild } = await import('../lib/eve-personal-build.ts');
+  const plan = {name:'例',input:'文',summary:'整理',outcome:'箇条書き',acceptance:'短い',steps:[]};
+  let consented = false;
+  const manager = {
+    list: async () => [{...unfiltered, state:'ready', prepared:true, consented}],
+    acquire: async () => ({digest:unfiltered.digest, validate:async()=>{},release(){}}),
+  };
+  const run = preferred => eveDeviceBuild(plan, manager, new AbortController().signal, async()=>({choices:[{finish_reason:'stop',message:{content:'手順'}}]}),preferred);
+  assert.equal(await run(unfiltered.id), null);
+  consented=true;
+  assert.equal(await run(),null);
+  const result=await run(unfiltered.id);
+  assert.equal(result.model,unfiltered.id);
+  assert.equal(readEveDeviceBuild(result),null);
+  assert.deepEqual(readEveDeviceBuild(result,unfiltered.id),result);
+});
+
+void test('local trial uses a consented ready lease, fixed text-only input and rechecks the owner', async () => {
+  let consented = false, changed = false, calls = 0, releases = 0;
+  const manager = {
+    list:async()=>[{...unfiltered, consented, prepared:true,state:'ready'}],
+    acquire:async()=>({release(){releases++;},validate:async()=>{}}),
+  };
+  async function trial(value) {
+    let ownerChecks = 0;
+    const handler = modelMiddleware({
+      port:3999, referencesFor:()=>async()=>[],getManager:async()=>manager,
+      getOwner:async()=>({localHostOwner:true,ownerScope:++ownerChecks>1 && changed?'other':scope}),
+      infer:async(body,signal,fetcher,id)=>{
+        calls++;
+        assert.equal(id,unfiltered.id);
+        assert.deepEqual(body,{messages:[{role:'user',content:'hello'}],max_tokens:256});
+        return {choices:[{message:{content:'hello back'}}]};
+      },
+    });
+    const request=Readable.from([Buffer.from(JSON.stringify(value))]);
+    request.url='/__noah/models/trial';
+    request.method='POST';
+    request.socket={remoteAddress:'127.0.0.1'};
+    request.headers={host:'127.0.0.1:3999',origin:'http://127.0.0.1:3999','content-type':'application/json','x-rock-owner-scope':scope};
+    const response=new EventEmitter();
+    response.writeHead=n=>{response.status=n;};
+    response.end=value=>{response.data=JSON.parse(value);};
+    await handler(request,response,()=>assert.fail('missed'));
+    return response;
+  }
+  const value={model:unfiltered.id,digest:unfiltered.digest,prompt:'hello'};
+  assert.equal((await trial(value)).status,409);
+  consented=true;
+  assert.equal((await trial({...value,digest:'other'})).status,400);
+  assert.equal((await trial({...value,tools:[]})).status,400);
+  assert.equal(calls,0);
+  assert.deepEqual((await trial(value)).data,{answer:'hello back',ownerScope:scope});
+  changed=true;
+  const stale=await trial(value);
+  assert.equal(stale.status,409);
+  assert.equal(stale.data.answer,undefined);
+  assert.equal(releases,2);
 });

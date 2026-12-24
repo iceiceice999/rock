@@ -18,13 +18,15 @@ import styles from './noah-ready.module.css';
 import NoahLoading from './noah-loading';
 import { noahHaptic } from '@/lib/noah-haptics';
 import { prepareNoahConnectionSound, type NoahConnectionSound } from '@/lib/noah-connection-sound';
+import type { NoahPass } from '@/lib/noah-pass';
 import overview from './noah-detail-overview.module.css';
 
-type Reply = Partial<NoahPlanView> & { ownerScope?: string | null; id?: string; state?: string; revision?: number; error?: string; connection?: NoahReadyConnection };
+type Reply = Partial<NoahPlanView> & { ownerScope?: string | null; id?: string; state?: string; revision?: number; error?: string; connection?: NoahReadyConnection; pass?: NoahPass };
+const validPass = (value: unknown): value is NoahPass => !!value && typeof value === 'object' && Number.isSafeInteger((value as NoahPass).holders) && ((value as NoahPass).number === null || Number.isSafeInteger((value as NoahPass).number));
 const asConnection = (body: Reply): NoahReadyConnection | null =>
-  typeof body.id === 'string' && typeof body.state === 'string' && typeof body.revision === 'number' ? { id: body.id, state: body.state, revision: body.revision, error: body.error ?? null } : null;
+  typeof body.id === 'string' && typeof body.state === 'string' && typeof body.revision === 'number' ? { id: body.id, state: body.state, revision: body.revision, error: body.error ?? null, ...(validPass(body.pass) ? { pass: body.pass } : {}) } : null;
 
-export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline }: {
+export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline, connectLabel }: {
   /** 系列の ID。 */
   agentId: string;
   /** 棚のカードから来た時、そのカードの ID（つなげる数を、カードで数えるため）。 */
@@ -47,6 +49,8 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     button: RefObject<HTMLButtonElement | null>; host: string;
     onBusy: (busy: boolean) => void; onReview: () => void;
   };
+  /** つなぐ前の主ボタンの字（詳細の見本 c「箱」の「開ける」。作業票 297）。押した時の動きは「接続」と同じ。渡さない時は「接続」。 */
+  connectLabel?: string;
 }) {
   const {t}=useNoahLocale();
 
@@ -60,7 +64,8 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   const operation = useRef<string | null>(null), started = useRef(false);
   const sound = useRef<NoahConnectionSound | null>(null), feedbackPending = useRef(false), inFlight = useRef(false);
   const detail = noahReadyDetailHref(agentId, { tool: initialTool, from: packageId });
-  const view = noahConnectButtonView({ connection, busy, listed });
+  const base = noahConnectButtonView({ connection, busy, listed });
+  const view = connectLabel && base.action === 'connect' ? { ...base, label: connectLabel } : base;
   function clearFeedback() { feedbackPending.current = false; sound.current?.dispose(); sound.current = null; }
   function connectedFeedback() {
     if (!feedbackPending.current) return;

@@ -1,3 +1,4 @@
+import { noahReviewerAccess } from './noah-reviewer.ts';
 import {distributionAction} from './noah-distribution-routes.mjs';
 import { sha256Hex } from './rockstar-entitlement-claim.ts';
 import { noahEsimRequestScope } from './noah-esim-access.ts';
@@ -30,7 +31,15 @@ export function esimCloudRequestToken(request: Request) {
 }
 
 /** This credential is for cloud work only, never account administration or payments. */
+// Eye needs these two existing routes to prepare its agent. Only pinned
+// operators may use them through a Noah eSIM, even outside the Eye UI.
+function eyeAgentRoute(request: Request) {
+  return ['GET', 'POST'].includes(request.method) &&
+    ['/api/noah/personal-agents', '/api/noah/cloud-agents'].includes(new URL(request.url).pathname);
+}
+
 export function esimCloudRequestScope(request: Request) {
+  if (eyeAgentRoute(request)) return 'noah';
   const noah = noahEsimRequestScope(request);
   if (noah) return noah;
   const { pathname } = new URL(request.url);
@@ -203,7 +212,14 @@ export async function authenticateEsimCloudContext(request: Request, db: Databas
   // Cookie credentials are ambient: writes must come from the same origin.
   if (!request.headers.get('authorization')?.startsWith('Bearer rock_esim_') && request.method !== 'GET' &&
       request.headers.get('origin') !== new URL(request.url).origin) throw new Error('ORIGIN');
-  return esimCloudAccessStore(db, config).authenticateContext(secret, scope);
+  const context = await esimCloudAccessStore(db, config).authenticateContext(secret, scope);
+  if (eyeAgentRoute(request)) {
+    const settings = config as { NOAH_REVIEWER_USER_IDS?: string; NOAH_REVIEWER_OWNER_SCOPES?: string };
+    const access = noahReviewerAccess(async () => context.owner, settings.NOAH_REVIEWER_USER_IDS, settings.NOAH_REVIEWER_OWNER_SCOPES);
+    await access.authenticate(request);
+    if (context.owner.startsWith('noah-browser:') || !access.reviewers.includes(context.owner)) throw Error('UNAUTHORIZED');
+  }
+  return context;
 }
 
 /** Stop reading at the management request limit, including chunked requests. */

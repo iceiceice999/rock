@@ -4,7 +4,7 @@
   "record": "docs/structure/07-decisions-from-minutes.md の 2026-12-06（00:12）の行。問いごとの説明は docs/noah/akira-payment-decisions-20261206.md",
   "note": "本人が決めた、アキラ決済の数字。lib/noah-akira-config.ts の AKIRA_DECIDED は、下の rules と同じ値にする（tests/noah-akira.test.mjs が、この file を読んで比べる）。値を変えられるのは本人だけ。変える時は、07 に新しい行を足してから、この file とコードを同じ PR で直す。Codex は、自分で値を変えない。",
   "rules": {
-    "takeBps": 1000,
+    "takeBps": 0,
     "pspBearer": "company",
     "thresholdMinor": 1000,
     "minChargeMinor": 50,
@@ -32,16 +32,19 @@
       }
     ],
     "brokerFeePayer": "seller",
-    "brokerFeeMinMinor": 5000,
+    "brokerFeeMinMinor": 0,
     "bankFromMinor": 50000,
     "testFeeBps": 360,
     "payerTerms": "akira-payer-1",
     "instantRail": "akira_test",
     "creditOpen": true,
-    "titleOpen": true
+    "titleOpen": true,
+    "portDayOnly": true,
+    "pspBearerZeroTake": "creator",
+    "brokerLineageShareBps": 5000
   },
   "sources": {
-    "takeBps": "今の確定の値（2026-10-10。lib/sky-marketplace-policy.ts の SKY_MARKETPLACE_COMMISSION_BPS を読む）。0 へ切り替える時は、問 1 の確かめ待ち。codex/tasks/220",
+    "takeBps": "07 の 2026-12-11（17:59・18:17）の行「利用者が作った Agent が使われた時・買い切りで売れた時の会社の取り分は 0%（「ゼロでいい。こっちは」）」。2026-12-13 18:54 の決済の実費の行でも同じ。アキラ決済の作者のいる行（agent_usage・purchase）だけ。Sky の Stripe の道は 10% のまま",
     "pspBearer": "今の決まり（決済の実費は Noah の手数料から持つ）。問 1 の確かめ待ち",
     "thresholdMinor": "2026-10-10 の決定（初期しきい値 1,000 円）",
     "minChargeMinor": "決済会社の決まり（円の最小の請求額は 50 円）",
@@ -61,12 +64,15 @@
     "brokerFeeBps": "問 10（2026-12-06）は 3%。2026-12-11 に 16% に置き換わった（07 の 2026-12-11 02:30 の行。本人 2026-12-08「いや16%」）",
     "brokerFeeTiers": "task 221 の 3.1。今は段が 1 つ（16%）。段を足すのは本人",
     "brokerFeePayer": "本人 2026-12-09「売り手」（07 の 2026-12-11 02:30 の行）",
-    "brokerFeeMinMinor": "問 10（2026-12-06）",
+    "brokerFeeMinMinor": "問 10（2026-12-06）は 5,000 円。2026-12-11 の決定で外した（作業票 278）",
     "bankFromMinor": "問 11（2026-12-06）",
     "testFeeBps": "試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない",
     "payerTerms": "支払い方法の保存の、同意の文の版",
     "instantRail": "2026-12-05 の決定（まずテスト台帳で）。stripe_card にするのは task 219 と、本番の前の紙の後",
     "creditOpen": "2026-12-11 作業票 272 §6.1。関係者印を実装した上で、コードの既定を真にする（instantRail は akira_test）",
-    "titleOpen": "2026-12-11 作業票 272 §6.1。関係者印を実装した上で、コードの既定を真にする（market/care は閉）"
+    "titleOpen": "2026-12-11 作業票 272 §6.1。関係者印を実装した上で、コードの既定を真にする（market/care は閉）",
+    "portDayOnly": "2026-12-13 本人「月１だけ…出金できる日があって毎月その日にちが変わる」。設計 docs/noah/pass-cabin-ark-20261213.md の 5.1",
+    "pspBearerZeroTake": "2026-12-13 Claude の決め（本人「説明した上で私を待たずに好きに実装して」）。同 5.4",
+    "brokerLineageShareBps": "2026-12-13 本人「遺伝子の作者の分配も」。内訳は Claude の決め。同 5.5"
   }
 }

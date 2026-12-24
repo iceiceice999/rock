@@ -5,6 +5,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
+import { noahPortDayForMonth } from './noah-port-day.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
@@ -369,17 +370,26 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     if (input.instant) detailObject.instant = true;
     const detail = JSON.stringify(detailObject);
     if (detail.length > 2000) throw new NoahAgentError('行の中身が大きすぎます。', 400);
+    // 応援の行（作業票 284。detail.support が真の買い切りの行）は、決まりの率にかかわらず、会社の取り分 0。
+    const support = input.kind === 'purchase' && detailObject.support === true;
+    if (support && creatorOwnerId === null) throw new NoahAgentError('応援の行には、作った人が要ります。', 400);
+    const takeBps = creatorOwnerId === null ? 10_000 : support ? 0 : rules.takeBps;
     return {
       ownerId, kind: input.kind, amountMinor: akiraAmount(input.amountMinor), reference: akiraReference(input.reference),
       label: akiraLabel(input.label), month: akiraMonth(input.month), creatorOwnerId,
       agentRef: akiraAgentRef(optionalText(input.agentRef, 3, 300, 'Agent の番号')), titleTradeId, detail, instant: input.instant === true,
-      takeBps: creatorOwnerId === null ? 10_000 : rules.takeBps,
-      pspBearer: creatorOwnerId === null ? 'company' as const : rules.pspBearer,
+      takeBps,
+      // 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ（2026-12-13。設計 5.4）。
+      pspBearer: creatorOwnerId === null ? 'company' as const : takeBps === 0 ? rules.pspBearerZeroTake : rules.pspBearer,
     };
   }
 
   /** 請求の行を足す（R3・R6・R11）。足せない時は { ok: false, reason } を返し、書かない。 */
-  async function addLine(input: AkiraLineInput) {
+  /**
+   * with: 行と同じ batch に入れる文（作業票 284 の応援の記録）。行の番号と、名義で決まった作者を受け取る。
+   * batch が断られたら、行も、with の文も、どちらも書かれない（半分だけ進まない）。
+   */
+  async function addLine(input: AkiraLineInput, options: { with?: (lineId: string, line: { creatorOwnerId: string | null }) => ReturnType<typeof stmt>[] } = {}) {
     const line = normalizeLine(input);
     const existing = await lineByReference(line.kind, line.reference);
     if (!existing && line.creatorOwnerId !== null && line.agentRef !== null) {
@@ -432,7 +442,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
             AND length(mark)=64 AND mark=lower(mark) AND mark NOT GLOB '*[^0-9a-f]*'`,
         id, observedAt, realm, line.ownerId, NOAH_PARTY_CURRENT_LINE,
       ) : null;
-      if (snapshot) await db.batch([lineInsert, snapshot]);
+      const extra = options.with ? options.with(id, { creatorOwnerId: line.creatorOwnerId }) : [];
+      if (snapshot || extra.length) await db.batch([lineInsert, ...(snapshot ? [snapshot] : []), ...extra]);
       else await lineInsert.run();
     } catch (error) {
       const raced = await lineByReference(line.kind, line.reference);
@@ -501,13 +512,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
 
     const id = uuid();
     const at = now();
+    // 月の明細は、寄港日に初めて集める（portDayOnly）。期限は、その寄港日から数える（集める前に期限が過ぎて、1 回の失敗ですぐ止めないため）。
+    const dueFrom = input.cause === 'month' && month && rules.portDayOnly ? Math.max(at, noahPortDayForMonth(month).opensAt) : at;
     const digest = await sha256(JSON.stringify({ realm, ownerId, cause: input.cause, month, lines: lines.map(line => [line.id, line.amount_minor]), offset: plan.offsetMinor, collect: plan.collectMinor }));
     const statements = [
       stmt(
         `INSERT INTO noah_akira_statements (id, realm, owner_id, cause, month, line_count, total_minor, offset_minor, collect_minor,
           state, due_at, attempts, digest, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 0, ?, ?)`,
         id, realm, ownerId, input.cause, month, lines.length, totalMinor, plan.offsetMinor, plan.collectMinor,
-        at + rules.graceDays * AKIRA_LIMITS.dayMs, digest, at,
+        dueFrom + rules.graceDays * AKIRA_LIMITS.dayMs, digest, at,
       ),
       ...chunks(lines.map(line => line.id), AKIRA_LIMITS.idsPerStatement).map(ids => stmt(
         `UPDATE noah_akira_lines SET state='billed', statement_id=? WHERE realm=? AND state='open' AND id IN (${ids.map(() => '?').join(', ')})`,
@@ -556,6 +569,33 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     }));
   }
 
+  /**
+   * 名義の手数料の行（broker_fee）に、売りに出した時に決めて書いた「遺伝子の作者の分」（detail.lineage.owners。lib/noah-akira-title.ts）を、
+   * 会社の口から作者の口へ渡す動きにする。額は行に書いた物だけを使う（入金の時に祖先を引き直さない。やり直しても同じ取引になる）。
+   * 合計は、その行の会社の取り分（手数料の全額）を超えない。形が壊れていたら止める（黙って会社に残さない）。
+   */
+  function lineageMoves(lines: readonly AkiraLineRow[], seqBefore: number) {
+    const moves: AkiraMove[] = [];
+    let totalMinor = 0;
+    for (const line of lines) {
+      if (line.kind !== 'broker_fee') continue;
+      const lineage = lineDetail(line).lineage as { owners?: unknown } | undefined;
+      const owners = lineage && typeof lineage === 'object' ? lineage.owners : undefined;
+      if (owners === undefined) continue;
+      if (!Array.isArray(owners) || owners.length === 0) throw new RangeError('Akira lineage owners are malformed');
+      let lineMinor = 0;
+      for (const entry of owners) {
+        const [ownerId, minor] = Array.isArray(entry) ? entry : [];
+        if (typeof ownerId !== 'string' || !ownerId || !Number.isSafeInteger(minor) || minor < 1) throw new RangeError('Akira lineage owners are malformed');
+        lineMinor += minor;
+        moves.push({ seq: seqBefore + moves.length + 1, kind: 'credit', from: akiraAccounts.company, to: akiraAccounts.person(ownerId), amountMinor: minor, lineId: line.id });
+      }
+      if (lineMinor > line.amount_minor) throw new RangeError('Akira lineage owners exceed the fee');
+      totalMinor += lineMinor;
+    }
+    return { moves, totalMinor };
+  }
+
   /** 入金の取引と、行・明細の paid を書く（集金でも、残高だけでも）。 */
   async function markPaid(statement: AkiraStatementRow, rail: 'akira_test' | 'stripe_card' | 'stripe_bank', feeMinor: number, after: ReturnType<typeof stmt>[]) {
     const lines = await statementLines(statement.id);
@@ -564,7 +604,12 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const moveLines = [];
     for (const line of lines) moveLines.push(await titleDestination(line));
     const paid = akiraPaidMoves({ realm, payer: statement.owner_id, rail, statementId: statement.id, lines: moveLines, split });
-    await post({ kind: 'statement_paid', reference: `statement:${statement.id}`, moves: paid.moves, totalMinor: paid.totalMinor, actor: 'akira' });
+    // 名義の手数料の、遺伝子の作者の分（task 290）。手数料が会社に入った同じ取引の中で、会社から作者の口へ渡す（半分だけ書かれる事が無い）。
+    const lineage = lineageMoves(lines, paid.moves.length);
+    await post({
+      kind: 'statement_paid', reference: `statement:${statement.id}`, moves: [...paid.moves, ...lineage.moves],
+      totalMinor: paid.totalMinor + lineage.totalMinor, actor: 'akira',
+    });
     const at = now();
     await db.batch([
       ...after,
@@ -834,13 +879,19 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   );
 
   /** 期限とやり直しの対象（運営の collect.due。1 回に limit 件まで）。 */
-  async function dueWork(limit: number) {
+  async function dueWork(limit: number, input: { skipMonth?: boolean } = {}) {
     const unknown = await all<AkiraCollectionRow>(
       "SELECT * FROM noah_akira_collections WHERE realm=? AND state IN ('unknown', 'requested') AND rail<>'akira_test' ORDER BY requested_at LIMIT ?", realm, limit,
     );
+    // skipMonth（寄港日でない日）でも、月の明細の後に増えた未請求の行が、しきい値に届いた人の月の明細は集める（addLine のしきい値と同じ数え方）。
+    // 月の明細が開いている間は、しきい値の明細を作れない（formStatement が今の明細を返す）ので、ここで集めないと上限の守りが止まる。
+    const skipMonth = input.skipMonth
+      ? ` AND (s.cause<>'month' OR (SELECT COALESCE(SUM(l.amount_minor), 0) FROM noah_akira_lines l
+          WHERE l.realm=s.realm AND l.owner_id=s.owner_id AND l.state='open' AND ${NOT_INSTANT.replace('detail', 'l.detail')}) >= ?)`
+      : '';
     const open = await all<AkiraStatementRow>(
-      "SELECT * FROM noah_akira_statements WHERE realm=? AND state='open' AND collect_minor>=? AND cause<>'instant' ORDER BY created_at LIMIT ?",
-      realm, rules.minChargeMinor, limit,
+      `SELECT s.* FROM noah_akira_statements s WHERE s.realm=? AND s.state='open' AND s.collect_minor>=? AND s.cause<>'instant'${skipMonth} ORDER BY s.created_at LIMIT ?`,
+      ...(input.skipMonth ? [realm, rules.minChargeMinor, rules.thresholdMinor, limit] : [realm, rules.minChargeMinor, limit]),
     );
     const pastDue = await all<AkiraStatementRow & { first_failed: number | null; off_session: number }>(
       `SELECT s.*, (SELECT MIN(c.settled_at) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.state IN ('failed', 'canceled')) AS first_failed,

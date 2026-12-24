@@ -7,6 +7,7 @@
  */
 
 import { noahEsimAccessHref } from './noah-navigation.ts';
+import type { NoahPass } from './noah-pass.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 
 /** 一覧の 1 件（GET /api/noah/intake の items。lib/noah-intake-store.ts の item）。 */
@@ -26,7 +27,8 @@ export type NoahReadyItem = {
   };
 };
 /** その本人の接続（GET /api/noah/connect の 1 件・詳細の connection）。画面が使う項目だけ。 */
-export type NoahReadyConnection = { id: string; state: string; revision: number; error?: string | null };
+/** つないでいる接続に添えて返る、その Agent の Pass（lib/noah-pass.ts）。 */
+export type NoahReadyConnection = { id: string; state: string; revision: number; error?: string | null; pass?: NoahPass };
 
 /** 画面の文（決まった文。提供者の文と、分けて出す）。説明の文は、短く・少なく（見出し・状態・操作を中心にする。07 の 2026-11-21）。送り先と出どころの文は、削らない。 */
 export const NOAH_READY_TEXT = {

@@ -41,11 +41,13 @@
 
 読み方の決まり:
 
+- ページ・ファイルの担当は `npm run amc:owners -- plan <URLのパスまたはファイル> …` で引く。AMC が担当別に分け、共用ファイルは現担当に集約し、実装者と別の人員が検収する（[手順](docs/structure/09-repo-layout.md#amc-owners)・[常時巡回](codex/tasks/307-amc-patrol.md)）。
 - 検索は `rg` を使い、地図が示したパスに絞る（例: `rg -n "語" lib/noah-teikibin*.ts`）。`grep -R`・`git grep`・`find`・`ls lib` で全体をなめない。ルートの `.ignore` が、歴史（archive/, docs/evidence/ など）と 1 行が巨大なデータを `rg` から外している。歴史を調べる必要がある task だけ `--no-ignore`。
 - 追記する文書は、書く所だけ読む。`CHANGELOG.md` は先頭 15 行。`docs/structure/07-decisions-from-minutes.md`（311KB）は先頭 5 行を読み、見出しのすぐ下に足す。`codex/tasks/00-index.md`（87KB）は `rg -n` で該当の行を探し、その行だけ直す。
 - `data/` の大きい JSON は全部読まない。`jq` か `rg` で要る所だけ取り出す。
 - 対象の設計正本は `docs/structure/0X-*.md`（地図に出る）。確定要望の一覧は `docs/product-baseline.md`（structure と矛盾したら structure が勝つ）。「現段階からプロンプト作成」を頼まれたときだけ `docs/prompt-playbook.md`。
 - 地図の定義は `data/repo-areas.json`。置き場所や呼び名を足したら定義も直し、`npm run map:sync` と `npm run map:check`。仕組みの説明は `docs/structure/09-repo-layout.md`。
+- 本人に質問する前と、仕様を考える前に、その分野の年表（`docs/timeline/<分野>.md`）と `node scripts/spec-timeline.mjs open <分野>` を読む。決まっている事を聞き直さない。
 
 ## 2. 名前
 
@@ -56,6 +58,7 @@
 ## 3. 設計の変え方
 
 - 決定は `docs/structure/07-decisions-from-minutes.md` に日付付きで 1 行足してから、該当 `docs/structure/0X` を直す。新しい日付が古い決定を上書きする。
+- 会話で仕様が決まったら、その日のうちに 3 つをそろえる: ① 07 に行を足す（1 行に 1 つの話題）、② `node scripts/spec-timeline.mjs add` で点を足す（決定 1 つに 1 点。状態つき）、③ コードを直すか作業票を作る。実装が入ったら点の状態を直し、`npm run timeline:sync`。
 - 数字（月額 ¥800 / $8.88、¥410,000、BOM 目標）は候補。Codex は変えない。変えるのは本人。
 - 新サービスは `docs/services/<name>.md` を `04 §3` の書式で先に書く。合格条件（Jev が判定できる数値・真偽）が書けないサービスは作らない。
 - 新ハードは `systems/rock-star-os/targets/<profile>/README.md`。profile には入出力・電源・通信・演算上限・表示層だけ。仕事の意味・権限・課金は書かない。
@@ -72,6 +75,7 @@
 - README.md は、初めて読む人と投資家・提携先のための入口（2026-12-08 本人決定）。型は「見出し → 3 行以内の説明 → 画像 1 枚 → 1 行の説明とリンク」。**検証記録・公開版の番号・受入の残件・コードの場所は README に書かない。**
 - 製品の使い方や状況が変わったら、同じ commit で `docs/products/<製品>.md` の「新しい記録」の節の先頭に、日付付きで書く（どのファイルかは `docs/products/README.md` の表）。日付付きの受領票は CHANGELOG.md へ。
 - README を直すのは次の時だけ: 札（公開中／試行中／設計中）が変わった。README の画像の画面が大きく変わった。README の説明が事実と合わなくなった。「この 1 か月で変わったこと」を入れ替える（5 行まで。1 行足したら 1 行消す）。README は 200 行以内に保ち、`docs/products/README.md` の「README に残す語句」は消さない。
+- README の一番下の「仕様の年表」は `npm run timeline:sync` が書き直す節で、200 行の数に入れない（2026-12-13 本人指示）。
 - 完了したら `CHANGELOG.md` の**先頭**に `## YYYY-MM-DD` の下へ 1 行（何を・どこを・PR # または main への直接反映）。末尾追記や README への受領票は書かない。
 - `codex/tasks/00-index.md` の該当行に ✅ と PR # または反映コミットを記録する。
 - 次の担当が再開できるよう、未完了・検証コマンド・結果を PR 本文か作業記録に残す。証拠のない「完了」「収益」「公開」は書かない。
@@ -91,7 +95,7 @@
 消す・意味を変える migration は、上の「やってはいけないこと」のままで、実行の前に本人へ確かめる。migration を当てても、機能の設定（`NOAH_*`・`EVE_*`）は開かない。開くのは本人。
 
 ## 7. 境界（変えない前提）
-
+- Eve言語では指示からAgentを設計し、設計・実行とも本人が選んだ端末内LLM（同意済みの無検閲モデルを含む）を使えるようにする。AMCは全成果を照合し、許可と予算の範囲で再計画を続ける。独立した仕事を止めず、権限や検収は別に保つ。[規則](docs/structure/04-eve-noa-amc-sky.md#eve-local-agents)
 - RockstarOS は一つ。ハード差は hardware profile（02-rockstaros.md）。account が正本、端末は cache。
 - eSIM は RockstarOS の鍵付き回線。GB を売らない。OS 本体を eSIM に入れない（03-esim.md）。
 - mii は Spatial Core（4 Tower + Hub）＋ 差し替え可能な表示層。Tower に OS を 4 コピー入れない（01-mii.md）。

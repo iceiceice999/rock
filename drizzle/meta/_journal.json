@@ -435,6 +435,76 @@
       "when": 4102444800054,
       "tag": "0081_noah_point_market",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 4102444800055,
+      "tag": "0082_noah_characters",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 4102444800056,
+      "tag": "0083_noah_standing",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "6",
+      "when": 4102444800057,
+      "tag": "0084_noah_ark_children",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 4102444800058,
+      "tag": "0085_noah_agent_parents",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 4102444800059,
+      "tag": "0086_noah_supports",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 4102444800060,
+      "tag": "0087_noah_forecast_prizes",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 4102444800061,
+      "tag": "0088_noah_cabins",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 4102444800062,
+      "tag": "0090_noah_trust",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 4102444800063,
+      "tag": "0093_noah_eye",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 4102444800064,
+      "tag": "0094_noah_hands",
+      "breakpoints": true
     }
   ]
 }

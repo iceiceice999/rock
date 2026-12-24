@@ -236,6 +236,14 @@ export function akiraPayoutPlan({ balanceNowMinor, balanceAtCutoffMinor, minMino
   return { action: 'pay', amountMinor, costShareMinor, netMinor, estimatedCostMinor } as const;
 }
 
+/**
+ * アキラ決済の買い切りの注文の、会社の取り分（作業票 220 の手順 3。2026-12-11 の本人の決定で、決めた率は 0）。
+ * 帳簿の purchasePaid が、行の take_bps で同じ計算をして照らす（切り捨て）。Stripe の道の注文は、これを使わない。
+ */
+export function akiraCommissionMinor(amountMinor: number, rules: { takeBps: number }): number {
+  return floorBps(integer(amountMinor, 0, AKIRA_MAX_AMOUNT_MINOR), rules.takeBps);
+}
+
 export function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number): number {
   return Math.max(integer(minMinor), floorBps(priceMinor, bps));
 }
@@ -257,6 +265,78 @@ export function akiraBrokerFeeTiered(priceMinor: number, tiers: readonly AkiraBr
     lower = upToMinor;
   }
   return Math.max(integer(minMinor), fee);
+}
+
+/** 遺伝子の作者へ渡す代の数（1 代前から 5 代前まで）。 */
+export const AKIRA_LINEAGE_GENERATIONS = 5;
+const LINEAGE_WEIGHT_SCALE = 1_000_000;
+
+/**
+ * 名義を売った時の 16% の内訳（task 278 の 1.4。設計: docs/noah/pass-cabin-ark-20261213.md の 5.5）。
+ * 16% のうち shareBps の分（既定は半分）を、遺伝子の作者へ渡す元にする。1 代前に 1/2、2 代前に 1/4、と半分ずつ。
+ * 同じ代の作者は、血の割合（weight）で分ける。作者がいない代・端数・6 代目より前の分は、タンクへ。残りは会社。
+ * toOwners の合計 + tankMinor + companyMinor は、いつも feeMinor と等しい。
+ */
+export function akiraLineageShares(input: {
+  feeMinor: number;
+  shareBps: number;
+  generations: readonly (readonly { ownerId: string; weight: number }[])[];
+}): { toOwners: { ownerId: string; minor: number }[]; tankMinor: number; companyMinor: number } {
+  const feeMinor = integer(input.feeMinor);
+  const shareBps = integer(input.shareBps, 0, AKIRA_BPS_DENOMINATOR);
+  const pool = floorBps(feeMinor, shareBps);
+  const owners = new Map<string, number>();
+  let given = 0;
+  for (let g = 0; g < Math.min(input.generations.length, AKIRA_LINEAGE_GENERATIONS); g += 1) {
+    const members = input.generations[g];
+    const generationMinor = Math.floor(pool / 2 ** (g + 1));
+    if (members.length === 0 || generationMinor === 0) continue;
+    const weights = members.map(({ weight }) => {
+      if (!Number.isFinite(weight) || weight <= 0) throw new RangeError('Akira lineage weight must be positive');
+      return Math.max(1, Math.round(weight * LINEAGE_WEIGHT_SCALE));
+    });
+    const parts = akiraAllocate(generationMinor, weights);
+    members.forEach(({ ownerId }, i) => {
+      owners.set(ownerId, (owners.get(ownerId) ?? 0) + parts[i]);
+      given += parts[i];
+    });
+  }
+  return {
+    toOwners: [...owners].map(([ownerId, minor]) => ({ ownerId, minor })).filter(row => row.minor > 0),
+    tankMinor: pool - given,
+    companyMinor: feeMinor - pool,
+  };
+}
+
+/** 代の中で作者がいない分を受ける印（本物の owner の id にならない形。行には書かない）。 */
+const LINEAGE_TANK = '\u0000tank';
+
+/**
+ * 遺伝子の作者の分の分け方（名義の 16% の中の分・Cabin の 5%。task 290・285 で共通）。
+ * - 代ごとの重みの合計が 1 に足りない分（作者の owner が無い親）は、タンクの印で受ける（その分はタンク）。
+ * - akiraLineageShares で、代ごとに半分ずつ分ける。作者は多い順に maxOwners 人まで（同じ額は owner の id の順）。それより後ろの人の分はタンク。
+ * - owners の合計 + tankMinor + companyMinor は、いつも feeMinor と等しい。
+ */
+export function akiraLineageSplit(input: {
+  feeMinor: number;
+  shareBps: number;
+  generations: readonly (readonly { ownerId: string; weight: number }[])[];
+  maxOwners: number;
+}) {
+  const generations = input.generations.map((members) => {
+    const rest = 1 - members.reduce((sum, member) => sum + member.weight, 0);
+    return rest * 1_000_000 >= 0.5 ? [...members, { ownerId: LINEAGE_TANK, weight: rest }] : [...members];
+  });
+  const shares = akiraLineageShares({ feeMinor: input.feeMinor, shareBps: input.shareBps, generations });
+  const ranked = shares.toOwners.filter((row) => row.ownerId !== LINEAGE_TANK)
+    .sort((a, b) => b.minor - a.minor || (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0));
+  const owners = ranked.slice(0, Math.max(0, input.maxOwners));
+  const ownersMinor = owners.reduce((sum, row) => sum + row.minor, 0);
+  return {
+    owners, ownersMinor, companyMinor: shares.companyMinor,
+    tankMinor: integer(input.feeMinor) - shares.companyMinor - ownersMinor,
+    cut: ranked.length - owners.length,
+  };
 }
 
 export function akiraCanCharge(input: {

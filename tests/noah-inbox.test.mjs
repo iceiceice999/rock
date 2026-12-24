@@ -236,3 +236,21 @@ void test('inbox migrations replay and concurrent writes stay within the owner c
   await left.finalizeRemove('owner-c', deleting.id, current.revision);
   assert.equal(await left.detail('owner-c', deleting.id), null);
 });
+
+void test('inbox keys return private HTTP failures for authentication, origin, owner and storage errors', async () => {
+  const url = 'https://avoado.si/api/noah/inbox/keys';
+  const api = createNoahInboxApi({ store: mockStore(), authenticate: async () => { throw Error('private'); } });
+  const signed = createNoahInboxApi({ store: { ...mockStore(), listKeys: async () => { throw Error('private'); } }, authenticate: async () => 'owner' });
+  for (const [handler, init, status] of [
+    [api, {}, 401],
+    [api, {method: 'POST', headers: {origin: 'https://avoado.si'}}, 401],
+    [signed, {method: 'POST'}, 403],
+    [signed, {method: 'POST', headers: {origin: 'https://avoado.si'}}, 409],
+    [signed, {}, 503],
+  ]) {
+    const response = await handler.keys(new Request(url, init));
+    assert.equal(response.status, status);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.doesNotMatch(await response.text(), /private/);
+  }
+});

@@ -51,6 +51,20 @@ void test('fee formula: one tier and three tiers, and broken tiers close the ser
   }
 });
 
+void test('a small sale pays exactly 16%, and the fee line records how the 16% would be shared (no ancestor records are wired yet)', async (t) => {
+  const f = akiraFixture(t, { rules: OPEN });
+  await sell(f);
+  assert.equal(f.rules.brokerFeeMinMinor, 0);
+  assert.equal(f.rules.brokerLineageShareBps, 5_000);
+  const trade = await offer(f, 1_000, 0);
+  assert.equal(trade.feeMinor, 160);
+  assert.equal((await agree(f, trade)).status, 200);
+  const line = f.sql.prepare('SELECT amount_minor, detail FROM noah_akira_lines WHERE reference=?').get(`broker:${trade.id}`);
+  assert.equal(line.amount_minor, 160);
+  // 祖先の作者が引けないので、渡す分（80）の全部がタンクと数えられ、会社の行は 16% のまま。帳簿の動きは変えない。
+  assert.deepEqual(JSON.parse(line.detail).lineage, { shareBps: 5_000, tankMinor: 80, companyMinor: 80, ownersMinor: 0, booked: false });
+});
+
 void test('the first title record is written once and cannot be changed', async (t) => {
   const f = akiraFixture(t, { rules: OPEN });
   await sell(f);
@@ -107,21 +121,22 @@ void test('provisional title: income is held, released to the buyer, and late li
   const formed = await f.store.formStatement({ ownerId: 'fan', cause: 'instant', lineIds: [held.id], offset: false });
   await f.store.simulateCollection(formed.statement.id);
   const before = f.balances();
-  assert.equal(before[`hold:title:${trade.id}`], 900);
+  // 2026-12-11 の本人の決定（買い切りの会社の取り分 0%・決済の実費 36 円は受け取る側）で、900 → 964 などに直した（作業票 220 の表と同じ考え）。
+  assert.equal(before[`hold:title:${trade.id}`], 964);
   await payFee(f, trade.id);
   await act(f, 'buyer', 'title.balance.sent', trade.id);
   await act(f, 'seller', 'title.balance.received', trade.id);
   const after = f.balances();
   assert.equal(after[`hold:title:${trade.id}`], 0);
-  assert.equal(after['person:buyer'], 900);
+  assert.equal(after['person:buyer'], 964);
   const lateStatement = await f.store.formStatement({ ownerId: 'fan', cause: 'instant', lineIds: [late.id], offset: false });
   await f.store.simulateCollection(lateStatement.statement.id);
-  assert.equal(f.balances()['person:buyer'], 1_800);
+  assert.equal(f.balances()['person:buyer'], 1_928);
   assert.equal(f.balances()[`hold:title:${trade.id}`], 0);
   const sold = await f.store.addLine({ ownerId: 'fan', kind: 'purchase', amountMinor: 1_000, reference: 'after-done', label: '買い切り', month: MONTH, creatorOwnerId: 'seller', agentRef: AGENT, instant: true });
   assert.equal(sold.line.creator_owner_id, 'buyer', '名義の記録が勝つ');
   await f.store.refundLine(held.id, 'operator-1');
-  assert.equal(f.balances()['person:buyer'], 900, '終わった後の返金は、買い手の口から');
+  assert.equal(f.balances()['person:buyer'], 928, '終わった後の返金は、買い手の口から（作者の分 964 と実費の分担 36 の 1,000 円を戻す）');
   assert.equal(Object.values(f.balances()).reduce((a, b) => a + b, 0), 0);
   assert.equal((await f.store.audit()).J8, 0);
 });
@@ -196,10 +211,11 @@ void test('legacy B1: a buyer-pays override keeps the task 217 cycle at 3%', asy
   assert.equal(owner(f), 'buyer');
 });
 
-void test('minimum fee, and the closed switch hides every user action', async (t) => {
+void test('no minimum fee, and the closed switch hides every user action', async (t) => {
   const f = akiraFixture(t, { rules: OPEN });
   await sell(f);
-  assert.equal((await offer(f, 30_000, 0)).feeMinor, 5_000);
+  // 2026-12-11 の決定「手数料の最低 5,000 円を外す」（task 278）。以前の期待は 5,000 だった。
+  assert.equal((await offer(f, 30_000, 0)).feeMinor, 4_800);
   const closed = akiraFixture(t, { rules: JSON.stringify({ titleOpen: false }) });
   await sell(closed);
   assert.equal(closed.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_titles').get().n, 0, '閉の時は、記録を足さない');

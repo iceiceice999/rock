@@ -13,7 +13,8 @@ const snapshot = () => { try { return window.sessionStorage.getItem(NOAH_DETAIL_
 /** Agent の詳細の 2 つの道。`app/noah/loading.tsx` は、全部の /noah の読み込みにこの部品を使うので、道で見分ける。 */
 const DETAIL_PATH = /^\/noah\/(?:ready|discover)\/agent\/?$/;
 export default function NoahDetailPending({ href, card }: { href?: string; card?: NoahDetailPreview }) {
-  const pathname = usePathname(), params = useSearchParams(), { t } = useNoahLocale(), theme = useNoahAppearance();
+  // Eye の住所（/eye/noah/…。作業票 304）でも、普通の住所と同じに見分ける。
+  const shown = usePathname() ?? '', pathname = shown.startsWith('/eye/noah') ? shown.slice('/eye'.length) : shown, params = useSearchParams(), { t } = useNoahLocale(), theme = useNoahAppearance();
   const raw = useSyncExternalStore(subscribe, snapshot, server);
   const preview = card && typeof card.id === 'string' && typeof card.name === 'string' && typeof card.summary === 'string'
     ? card : readNoahDetailPreview(raw, href ?? `${pathname}?${params}`);

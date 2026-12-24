@@ -385,11 +385,12 @@ void test('the listing rule: the pure function and the SQL give the same answer 
 });
 
 void test('the screen: a connection the cleanup cut shows its reason and 接続 again; pressing connects as a new operation', async (t) => {
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。売り買いの第 2 段階（marketPhase: 2）で開いて、前と同じ中身を確かめる。
   const { server, hold } = holding({ tools: [lookup()] });
-  const w = await world(t, { [hostOf(1)]: server });
+  const w = await world(t, { [hostOf(1)]: server }, { marketPhase: 2 });
   const modules = { '@/lib/owner-intent': ownerIntent, '@/lib/noah-ready-view': view, '@/lib/noah-ask-view': askView, '@/lib/noah-bot-notice': botNotice, '@/lib/noah-form': formLib, '@/lib/noah-surface': surface, 'next/image': { default: 'img' }, 'next/navigation': { usePathname: () => '/noah/ready' } };
   const ui = screen({ fetch: w.browser({ user: 'owner-a' }), modules, now: w.f.time() });
-  const page = ui.mount('components/noah-ready-detail.tsx', { id: familyId(1) });
+  const page = ui.mount('components/noah-ready-detail.tsx', { id: familyId(1), view: 'market' });
   await page.flush();
   // 握手の途中で止まる。「接続」を押した要求は、返らない。
   hold.initialize = gate();
@@ -405,7 +406,8 @@ void test('the screen: a connection the cleanup cut shows its reason and 接続 
   await page.flush();
   assert.match(page.text(), /つなぐ途中で止まりました。もう一度試してください。/);
   // 「保存」（ボードへ。task 115）は、接続の状態にかかわらず出る。
-  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['接続', '共有', 'URLをコピー', '保存']);
+  // task 276（本人 2026-12-13）: 掲載中の Agent は予測市場の並び。題名の絵のボタン 2 つ・ルールと口コミのタブが前に、帯の「取引」と「接続」が一番下に。
+  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['', '', 'ルール', '市場コンテキスト', 'さらに表示', '口コミ・評価', 'トップホルダー', 'ポジション', 'アクティビティ', '共有', 'URLをコピー', '保存', '取引', '接続']);
   // もう一度押すと、新しい操作として、つながる。
   w.f.advance(7_000);
   await page.click('接続');

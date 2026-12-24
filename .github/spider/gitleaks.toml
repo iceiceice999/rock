@@ -1467,3 +1467,12 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:lib/noah\-clip\-menu\.ts)\z''']
 regexes = ['''\Anoah\-clips\-v1\z''']
+
+# Chrome extension manifest key is an RSA SubjectPublicKeyInfo, not a credential.
+# https://developer.chrome.com/docs/extensions/reference/manifest/key
+[[rules.allowlists]]
+description = "public-chrome-extension-key 39cb3da501d1"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:toolkits/youtube\-mp3/extension/manifest\.json)\z''']
+regexes = ['''\AMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv1KjqaqmUsFuLi8I698139XNvZ3KvuTMPYumUShjWV/QmsPzd\+4nwRafNweV52Eq55tu\+KB\+9m/cbd3cEP8cWuRY5h\+7QjTX2SJ/LdNM39Sfv0dGRgIcvxE5L2O/LdHBwOe7HPJ9pCGaqUyHlYO\+d0SlahXt6dt7Mc3JiSvwHXDkI3cJhi71aXxgmmgRGJJeAYBwoR87EAx4w\+vn\+lQ4BvyJWJyB2yg5KdAppGoHWFiJwXLJe6kio5MmuOM0cpUXaBcny7lZ3mv1pRXHRsiSHRXMlYnXjf3\+8bSTsQ68ZsMq\+d20Jiq2cRsyQAaQf7v5oZS9c5Co4EeOn04mCSVMdwIDAQAB\z''']

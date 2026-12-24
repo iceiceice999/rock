@@ -367,6 +367,31 @@ export function createPointsLedger(db: Database, config: PoolConfig) {
     return op.meta.changes === 1;
   }
 
+  /**
+   * 会社が出す賞の計算枠（作業票 287 の予測の賞）。操作は発行（grant）なので、audit() の 3 つ目の式に入る。
+   * 口は「もらった枠」と同じ性質: 出どころ gift・送れない（giftable=0。おすそわけにもタンクにも入らない）・期限は expiresAt。
+   * 同じ持ち主・同じ ref の操作は 1 回だけ（表の UNIQUE）。cond が偽の時も何も書かない。
+   * 呼ぶ側が、ほかの文と 1 つの batch にまとめる（文の組み立てだけを返す）。
+   */
+  function awardStatements(
+    input: { id: string; owner: string; amount: number; ref: string; expiresAt: number; now: number },
+    cond: Cond = { sql: '1', bind: [] },
+  ) {
+    wholePoints(input.amount, 1, 10_000_000);
+    return [
+      opStatement({ id: input.id, owner: input.owner, kind: 'grant', amount: input.amount, ref: input.ref, now: input.now }, cond),
+      ...creditStatements(input.id, {
+        id: `award:${input.id}`,
+        owner: input.owner,
+        source: 'gift',
+        amount: input.amount,
+        giftable: false,
+        expiresAt: input.expiresAt,
+        now: input.now,
+      }),
+    ];
+  }
+
   // ---- gifts ----
   async function giftCreate(
     owner: string,
@@ -847,6 +872,7 @@ export function createPointsLedger(db: Database, config: PoolConfig) {
     balance,
     history,
     grant,
+    awardStatements,
     giftCreate,
     giftRedeem,
     giftReturn,

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { NoahStatsServerReport } from '@/lib/noah-stats-server';
 import { NOAH_OWNER_KIND_LABELS, type NoahOwnerKind, type NoahPublicStatsReport } from '@/lib/noah-stats';
 import type { NoahHomeSignalsReport } from '@/lib/noah-home-signals';
+import { NOAH_MARKET_READINESS, type NoahMarketReadiness, type NoahReadinessCriterion } from '@/lib/noah-market-readiness';
 import { NOAH_PIN_TOPIC_LABELS, type NoahPinTopic } from '@/lib/noah-pins';
 import pins from './noah-pins.module.css';
 import service from './noah-service.module.css';
@@ -128,11 +129,34 @@ export function NoahPublicStats({ report }: { report: NoahPublicStatsReport }) {
   </>;
 }
 
+const READINESS_NAMES: Record<NoahReadinessCriterion, string> = {
+  people: 'つないだ人の数', jobs30d: '直近 30 日に完了した仕事', delivered: '成果が届いた割合', listedDays: '掲載からの日数', comments: 'コメントの数',
+};
+
+/** 売り買いを開けられるかの物差し（作業票 297。lib/noah-market-readiness.ts）。1 行。測れない条件がある時は「測れません」。読むだけ。 */
+function NoahMarketReadinessRow({ readiness }: { readiness: NoahMarketReadiness }) {
+  const limits = NOAH_MARKET_READINESS;
+  return (
+    <section className={styles.section} aria-labelledby="stats-market-readiness" data-noah-market-readiness>
+      <h2 id="stats-market-readiness"><NoahText text={'売り買いを開けられる Agent'} /></h2>
+      <p><strong>{readiness.ready === null
+        ? <NoahText text={'売り買いを開けられる Agent: 測れません'} />
+        : <NoahText text={'売り買いを開けられる Agent: {count} / {target}'} values={{ count: n(readiness.ready), target: n(readiness.target) }} />}</strong>
+        {readiness.open !== null && <> · <NoahText text={readiness.open ? '開けられます（切り替えを開けるのは本人です）' : 'まだ開けられません'} /></>}</p>
+      {readiness.unmeasured.length > 0 && <p className={styles.note}><NoahText text={'測れない条件'} />: {readiness.unmeasured.map((key, index) => <Fragment key={key}>{index > 0 ? '、' : ''}<NoahText text={READINESS_NAMES[key]} /></Fragment>)}</p>}
+      <p className={styles.note}><NoahText text={'「いい Agent」は、つないだ人 {people} 人以上・直近 30 日に完了した仕事 {jobs} 件以上・成果が届いた割合 {rate}% 以上・掲載から {days} 日以上・コメント {comments} 件以上の 5 つを全部満たす Agent です（数は候補）。{target} 体に届いたら「開けられます」と出します。切り替えを開けるのは本人です。'}
+        values={{ people: limits.people, jobs: limits.jobs30d, rate: Math.round(limits.delivered * 100), days: limits.listedDays, comments: limits.comments, target: limits.target }} /></p>
+    </section>
+  );
+}
+
 export default function NoahStatsReport({ report }: { report: NoahStatsServerReport }) {
   const { usage } = report;
   return (
     <>
       <NoahStatsOverview report={report} />
+
+      {report.marketReadiness && <NoahMarketReadinessRow readiness={report.marketReadiness} />}
 
       <section className={styles.section} aria-labelledby="stats-people">
         <h2 id="stats-people"><NoahText text={'使った人の種類'} /></h2>

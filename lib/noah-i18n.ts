@@ -9,13 +9,17 @@ import { NOAH_LOCAL_DATA_MESSAGES } from './noah-i18n-local-data.ts';
 import { NOAH_REWARD_PREVIEW_MESSAGES } from './noah-i18n-reward-preview.ts';
 import { NOAH_AUTHOR_FORMS_MESSAGES } from './noah-i18n-author-forms.ts';
 import { NOAH_ESIM_MESSAGES } from './noah-i18n-esim.ts';
+import { NOAH_ERA_MESSAGES } from './noah-i18n-era.ts';
 import { NOAH_NEURON_MENU_MESSAGES } from './noah-i18n-neuron-menu.ts';
 import { NOAH_COMPUTE_SHARE_MESSAGES } from './noah-i18n-compute-share.ts';
 import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
 import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
 import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
+import { NOAH_STANDING_MESSAGES } from './noah-i18n-standing.ts';
+import { NOAH_TRUST_MESSAGES } from './noah-i18n-trust.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
+import { NOAH_CHARACTER_MESSAGES } from './noah-i18n-characters.ts';
 import { NOAH_COMPANION_REGISTRATION_MESSAGES } from './noah-companion-registration.ts';
 import { NOAH_REGISTRATION_MESSAGES } from './noah-i18n-registration.ts';
 import { NOAH_PROFILE_CONSENT_MESSAGES } from './noah-i18n-profile-consent.ts';
@@ -26,6 +30,7 @@ import { NOAH_SOCIAL_MESSAGES } from './noah-i18n-social.ts';
 import { NOAH_ACCOUNT_MESSAGES } from './noah-i18n-account.ts';
 import { NOAH_EXTRA_MESSAGES } from './noah-i18n-extra.ts';
 import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
+import { NOAH_ARK_MESSAGES } from './noah-i18n-ark.ts';
 import { NOAH_AKIRA_MESSAGES } from './noah-i18n-akira.ts';
 import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
@@ -37,7 +42,13 @@ import { NOAH_HELP_MESSAGES } from './noah-i18n-help.ts';
 import { NOAH_USAGE_DASHBOARD_MESSAGES } from './noah-i18n-usage-dashboard.ts';
 import { NOAH_MANAGEMENT_MESSAGES } from './noah-i18n-management.ts';
 import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
+import { NOAH_PASS_MESSAGES } from './noah-i18n-pass.ts';
+import { NOAH_SUPPORT_MESSAGES } from './noah-i18n-support.ts';
+import { NOAH_CABIN_MESSAGES } from './noah-i18n-cabin.ts';
+import { NOAH_HANDS_MESSAGES } from './noah-i18n-hands.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
+import { NOAH_MARKET_DETAIL_MESSAGES } from './noah-i18n-market-detail.ts';
+import { NOAH_DETAIL_TOP_MESSAGES } from './noah-i18n-detail-top.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_LEARNING_MESSAGES } from './noah-i18n-learning.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
@@ -66,11 +77,14 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_INBOX_MESSAGES,
   ...NOAH_SEARCH_MAKE_MESSAGES,
   ...NOAH_SCHEDULE_MESSAGES,
+  ...NOAH_STANDING_MESSAGES,
+  ...NOAH_TRUST_MESSAGES,
   ...NOAH_PUBLIC_LABEL_MESSAGES,
   ...NOAH_COMPUTE_SHARE_MESSAGES,
   ...NOAH_POOL_MESSAGES,
   ...NOAH_NEURON_MENU_MESSAGES,
   ...NOAH_ESIM_MESSAGES,
+  ...NOAH_ERA_MESSAGES,
   ...NOAH_AUTHOR_FORMS_MESSAGES,
   ...NOAH_REWARD_PREVIEW_MESSAGES,
   ...NOAH_LOCAL_DATA_MESSAGES,
@@ -84,6 +98,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
   ...NOAH_COMPANION_MESSAGES,
+  ...NOAH_CHARACTER_MESSAGES,
   ...NOAH_COMPANION_REGISTRATION_MESSAGES,
   ...NOAH_PROFILE_CONSENT_MESSAGES,
   ...NOAH_SOCIAL_MESSAGES,
@@ -93,6 +108,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_FLOW_MESSAGES,
   ...NOAH_ACCESS_MESSAGES,
   ...NOAH_TEIKIBIN_MESSAGES,
+  ...NOAH_ARK_MESSAGES,
   ...NOAH_AKIRA_MESSAGES,
   ...NOAH_EXPLANATION_MESSAGES,
   ...NOAH_THEATER_MESSAGES,
@@ -109,6 +125,10 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,
   ...NOAH_USAGE_MESSAGES,
+  ...NOAH_PASS_MESSAGES,
+  ...NOAH_SUPPORT_MESSAGES,
+  ...NOAH_CABIN_MESSAGES,
+  ...NOAH_HANDS_MESSAGES,
   ...NOAH_MANAGEMENT_MESSAGES,
   ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,
@@ -116,6 +136,8 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_STOREFRONT_MESSAGES,
   ...NOAH_LINK_PAGE_MESSAGES,
   ...NOAH_LEARNING_MESSAGES,
+  ...NOAH_MARKET_DETAIL_MESSAGES,
+  ...NOAH_DETAIL_TOP_MESSAGES,
   '使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）': ['Used: {calls} model calls, {neurons} neurons (within the free allowance; about ¥{yen} at paid-plan prices)', '用量：模型 {calls} 次、{neurons} neuron（在免费额度内；按付费方案约 {yen} 日元）', '사용량: 모델 {calls}회, {neurons} neuron(무료 한도 내. 유료 요금으로는 약 {yen}엔)', 'Uso: {calls} llamadas al modelo, {neurons} neuronas (dentro del cupo gratuito; unos {yen} ¥ con precios del plan de pago)', 'الاستخدام: {calls} من استدعاءات النموذج، {neurons} نيورون (ضمن الحصة المجانية؛ نحو {yen} ين بأسعار الخطة المدفوعة)'],
   '入力した項目を公式Sequential Thinkingで順番に記録し、一覧を返します。': ['Official Sequential Thinking records your items in order and returns a list.', '官方 Sequential Thinking 按顺序记录您的项目，并返回列表。', '공식 Sequential Thinking으로 항목을 순서대로 기록하고 목록을 반환합니다.', 'Sequential Thinking oficial registra los elementos en orden y devuelve la lista.', 'تسجّل أداة Sequential Thinking الرسمية العناصر بالترتيب وتعيد قائمة.'],
   '入力した項目はNoahのクラウド内で処理します。': ['Noah processes the items in its cloud.', '输入的项目在 Noah 的云端处理。', '입력 항목은 Noah 클라우드에서 처리됩니다.', 'Noah procesa los elementos en su nube.', 'يعالج Noah العناصر في سحابته.'],

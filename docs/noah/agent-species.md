@@ -195,3 +195,5 @@ Agent 1 つずつに、分野ごとの「種族」の姿を持たせる。組み
 2. 8.6 の対応と、12 個目の分野「健康・食・運動」。
 3. 元の絵を、誰がどう作るか（画像を作るモデルで下絵を作って人が選ぶ、など）と、最初の数。
 4. 今の「使わない動物」の表（`lib/noah-agent-character.ts` の `NOAH_CHARACTER_RESERVED`。task 170 の Claude の仮の決め）を外すか。十二支にすると、寅と卯が相棒（トラ・ムギ）と同じ動物になり、子と巳もこの表にある。
+
+- **乱数の例外（2026-12-13、作業票 281）**: Noah は乱数を使わない決まりの所が多いが、キャラクターのたまごと毎日のパズルは、相棒の抽選（`lib/noah-companion.ts` の `drawNoahCompanion`）と同じ例外。乱数は入口（`lib/noah-character-server.ts`）で 1 回だけ作り、数として純関数（`lib/noah-egg.ts`・`lib/noah-puzzle.ts`）に渡す。

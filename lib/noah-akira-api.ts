@@ -13,6 +13,7 @@ import type { AkiraRules } from './noah-akira-config.ts';
 import { AKIRA_LINE_KINDS, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
 import { createNoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
+import { noahLineageCreators } from './noah-lineage-creators.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
 import { createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
@@ -21,6 +22,8 @@ import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
+import { createNoahSupportStore, noahSupportView } from './noah-support-store.ts';
+import type { PoolConfig } from './noah-compute-pool-config.ts';
 import {
   AKIRA_LIMITS, akiraLineView, akiraStatementView, createNoahAkiraStore, type AkiraStoreDependencies,
 } from './noah-akira-store.ts';
@@ -40,6 +43,8 @@ export type AkiraApiDependencies = Omit<AkiraStoreDependencies, 'realm'> & {
   agentFacts?: NoahAgentFactsPort | null;
   /** 名義の売り買いの終わりに、運用の権限を買った人へ渡す（task 223 の段 2）。本番は真。包みなどの表が無い試験の台では偽。 */
   titleControl?: boolean;
+  /** 応援（作業票 284）。open は NOAH_SUPPORT=on の時だけ真。pool は、お礼のニューロンを渡す計算枠の設定（閉の時は null。お礼は開くまで待つ）。 */
+  support?: { open: boolean; pool: PoolConfig | null };
 };
 
 const HEADERS = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -108,6 +113,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, refund: collect ? (lineId, actor) => collect.refund(lineId, actor) : undefined,
     sheet: marketConfigured() ? (agentRef) => (marketSheet ? marketSheet(agentRef) : Promise.resolve(null)) : null,
     partyReader,
+    // 遺伝子の作者を、親と子を結ぶ表から引く（task 290）。表がまだ無い DB では、祖先がいない（全部タンク）と読む。
+    lineage: noahLineageCreators(deps.db),
   });
   const market = createNoahTitleMarket(store, title, {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null, partyReader,
@@ -117,6 +124,13 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const payout = createNoahAkiraPayout(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, stripe: deps.stripe ?? null });
   const lines = createNoahAkiraLines(store, { db: deps.db, now: () => deps.now(), teikibin: deps.teikibin ?? null });
   const titleOpen = () => rules.titleOpen;
+  const support = createNoahSupportStore(store, { db: deps.db, now: () => deps.now(), facts: deps.agentFacts ?? null, pool: deps.support?.pool ?? null });
+  // 応援は、NOAH_SUPPORT=on で、アキラ決済も開いていて、表がある時だけ開く。閉の時は、入口が 404（画面は何も出さない）。
+  const supportOpen = async () => deps.support?.open === true && enabled() && (await support.ready());
+  async function supportSummary(agentRef: unknown, owner: string | null) {
+    if (owner) await support.settle();
+    return { ...(await support.summary(agentRef, owner)), ownerScope: owner ? await ownerScopeFor(owner) : null };
+  }
   const needCollect = () => {
     if (!collect) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
     return collect;
@@ -147,6 +161,10 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (query.has('market')) return json(await market.market(query.get('market')));
       return json({ ...(await market.box(query.get('marketBox'), owner)), ownerScope: owner ? await ownerScopeFor(owner) : null });
     }
+    if (query.has('support')) {
+      if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
+      return json(await supportSummary(query.get('support'), owner));
+    }
     if (!owner) return json({ open, signedIn: false });
     if (!open && !reviewer) return json({ open: false });
     if (!open && !(await store.ready())) return json({ open: false });
@@ -175,7 +193,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     }
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
-      payoutOpen: rules.payoutOpen,
+      payoutOpen: rules.payoutOpen, portDayOnly: rules.portDayOnly,
       // 画面の文に入れる数は、全部ここから読む（画面の file に数字を書かない。task 215 の手順 1）。
       limits: {
         capDefaultMinor: rules.capDefaultMinor, capMaxMinor: rules.capMaxMinor, thresholdMinor: rules.thresholdMinor,
@@ -275,6 +293,24 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       const done = await title.act(owner, action as Parameters<typeof title.act>[1], input as { trade: unknown; factsDigest?: unknown; terms?: unknown }, reviewer);
       return json({ trade: await title.view(done.id, owner, reviewer) });
     }
+    if (typeof action === 'string' && action.startsWith('support.') && action !== 'support.settle') {
+      if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
+      if (action === 'support.create') {
+        exactly(input, ['request', 'agentRef', 'amount']);
+        const created = await support.create(owner, { request: input.request, agentRef: input.agentRef, amount: input.amount });
+        return json({ support: noahSupportView(created.support), duplicate: created.duplicate, summary: await supportSummary(created.support.family_key, owner) });
+      }
+      if (action === 'support.cancel') {
+        exactly(input, ['support']);
+        const cancelled = await support.cancel(owner, { support: input.support });
+        return json({ support: noahSupportView(cancelled.support), duplicate: cancelled.duplicate, summary: await supportSummary(cancelled.support.family_key, owner) });
+      }
+      if (action === 'support.summary') {
+        exactly(input, ['agentRef']);
+        return json(await supportSummary(input.agentRef, owner));
+      }
+      throw new NoahAgentError('対応しない操作です。');
+    }
     if (action === 'pay') {
       exactly(input, ['statement'], ['method']);
       return json(await needCollect().payNow(owner, recordId(input.statement), { method: input.method, ownerScope: await ownerScopeFor(owner) }));
@@ -293,6 +329,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
           statement: result.statement ? akiraStatementView(result.statement) : null,
         });
       }
+      case 'support.settle':
+        // 運営の側から、請求が済んだ応援のお礼を渡す（月の請求の後に回す）。
+        exactly(input, []);
+        if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
+        return json(await support.settle());
       case 'close':
         exactly(input, ['month']);
         return json(await store.closeMonth(akiraMonth(input.month), { actor: owner }));

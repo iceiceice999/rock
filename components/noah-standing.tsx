@@ -1,0 +1,290 @@
+'use client';
+/**
+ * 続けて任せる Agent（作業票 290・仕様書 8.1）。自分用 Agent の画面の、つながっている時の入力欄の下に置く。
+ * 開いていない時（GET が { open: false }）と、読み込み中は、HTML に何も足さない。
+ * 変える操作は、全部 POST（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。知らせの本文と記憶の文は、画面に出すだけ。
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY } from '@/lib/noah-standing-contract';
+import { useNoahLocale } from './noah-locale';
+import { noteStandingFlag } from './noah-standing-pump';
+import NoahHands from './noah-hands';
+import styles from './noah-standing.module.css';
+
+export type StandingAgent = {
+  agentId: string; name: string; state: 'on' | 'paused' | 'attention'; reason: string | null; revision: number;
+  running: boolean; runsToday: number; dailyRuns: number; timeZone: string;
+  schedule: { id: string; dueAt: number; everyMs: number; untilAt: number | null; request: string; state: string } | null;
+  followUps: { id: string; dueAt: number; note: string; revision: number }[];
+  unread: number;
+};
+export type StandingMessage = {
+  id: string; agentId: string; kind: 'report' | 'ask' | 'notice'; code: string | null; title: string; body: string;
+  question: string | null; choices: string[]; answer: string | null; state: string; revision: number; createdAt: number; askExpiresAt: number | null;
+};
+type StandingMemory = { path: string; text?: string; items?: { title?: string; at?: number }[]; writtenBy: string; confirmed: boolean; updatedAt: number };
+export type StandingView = {
+  open: true; ownerScope: string; closedRuns: boolean;
+  limits: { dailyRunsDefault: number; dailyRunsMax: number; agentsPerOwner: number; requestChars: number; ownerNotesChars: number; answerChars: number };
+  agents: StandingAgent[]; messages: StandingMessage[]; memory?: StandingMemory[];
+};
+
+/** 理由と知らせの符号（仕様書 8.4）を、日本語の元の文にする。画面は t() で、その言葉の文にする。ここ 1 か所だけで決める。 */
+export function standingCodeText(code: string | null | undefined): string | null {
+  switch (code) {
+    case 'owner': return '止めています。';
+    case 'stopped': return 'やめました。記憶と知らせは残っています。';
+    case 'failures': case 'paused:failures': return '3 回続けて失敗したので、止めました。';
+    case 'idle': case 'paused:idle': return '30 日開かれなかったので、止めました。';
+    case 'authorize': case 'attention:authorize': return '任せ方の設定が変わりました。確かめて、再開してください。';
+    case 'connection': case 'attention:connection': return '接続が切れています。接続し直して、再開してください。';
+    case 'version': case 'attention:version': return 'Agent の版が変わりました。確かめて、再開してください。';
+    case 'agent-missing': case 'attention:agent-missing': return 'この Agent が見つかりません。';
+    case 'trial': case 'attention:trial': return '初回の仕事の実行枠を使い切りました。売上の確認の後に、続けられます。';
+    case 'quota': return '今日の枠を使い切りました。明日続きます。';
+    case 'unknown-run': return '1 回、結果を確かめられませんでした。送り直していません。「今すぐ動かす」で動かせます。';
+    case 'ask-expired': return '答えが無かったので、質問を取り消しました。';
+    case 'too-large': return '設計と記憶が長すぎて、動かせませんでした。本人の決まりを短くしてください。';
+    case 'hands:document': return '登録エージェントに、本人確認の書類まで渡す登録を頼みました。';
+    case 'hands:brake': return '同じ相手で失敗か結果不明が続いたので、その相手への手を止めました。';
+    case 'hands:ask': return '委任状の範囲の外の手を見送りました。範囲を広げる時は、委任状を出し直してください。';
+    default: return null;
+  }
+}
+/** Agent の今の様子の、短い札。 */
+export function standingStateLabel(agent: Pick<StandingAgent, 'state' | 'reason'>): string {
+  if (agent.state === 'on') return '続けています';
+  if (agent.state === 'attention') return '確かめが要ります';
+  return agent.reason === 'stopped' ? 'やめました' : '止めています';
+}
+/** 答えを待っている質問か（期限の前で、まだ答えていない）。 */
+export const standingAskOpen = (message: StandingMessage) =>
+  message.kind === 'ask' && (message.state === 'new' || message.state === 'read') && (message.askExpiresAt ?? 0) > Date.now();
+
+/** /api/noah/standing へ POST する（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。返すのは、GET と同じ形の今の状態。 */
+export async function postStanding(ownerScope: string, body: Record<string, unknown>): Promise<StandingView> {
+  const response = await fetch('/api/noah/standing', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const value = await response.json().catch(() => ({})) as StandingView & { error?: string };
+  if (!response.ok) throw Error(value.error || '続けて任せる設定を保存できません。');
+  if (value.ownerScope !== ownerScope) throw Error('アカウントが変わりました。読み直してください。');
+  return value;
+}
+/** GET で今の状態を読む（何も変えない）。開いていない・読めない時は null。 */
+export async function readStanding(url: string): Promise<StandingView | null> {
+  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+  const value = await response.json().catch(() => null) as StandingView | null;
+  if (!response.ok || value?.open !== true || !Array.isArray(value.agents) || !Array.isArray(value.messages) || !value.ownerScope) return null;
+  return value;
+}
+
+/** 1 つの質問（ask）。選択肢のボタン（無い時は入力欄）と「答える」。 */
+export function StandingAsk({ message, answerChars, busy, onAnswer }: { message: StandingMessage; answerChars: number; busy: boolean; onAnswer: (message: StandingMessage, answer: string) => Promise<boolean> }) {
+  const { t } = useNoahLocale();
+  const [answer, setAnswer] = useState('');
+  const open = standingAskOpen(message);
+  return <div className={styles.ask} data-standing-ask={message.id}>
+    <p className={styles.question}>{message.question}</p>
+    {open ? <form onSubmit={event => { event.preventDefault(); if (answer.trim()) void onAnswer(message, answer).then(done => { if (done) setAnswer(''); }); }}>
+      {message.choices.length ? <fieldset className={styles.choices}><legend>{t('選択肢')}</legend>
+        {message.choices.map(choice => <button key={choice} type="button" aria-pressed={answer === choice} disabled={busy} onClick={() => setAnswer(choice)}>{choice}</button>)}
+      </fieldset> : <label>{t('答えを書く')}<input value={answer} maxLength={answerChars} disabled={busy} onChange={event => setAnswer(event.target.value)} /></label>}
+      <button type="submit" disabled={busy || !answer.trim()}>{t('答える')}</button>
+    </form> : message.state === 'answered' && message.answer !== null
+      ? <p className={styles.note}>{t('答え: {answer}', { answer: message.answer })}</p>
+      : message.state === 'expired' ? <p className={styles.note}>{t(standingCodeText('ask-expired')!)}</p> : null}
+  </div>;
+}
+
+/** 知らせ 1 件（report は題名と本文。notice は符号の文。ask は StandingAsk）。 */
+export function StandingMessageItem({ message, answerChars, busy, onAnswer }: { message: StandingMessage; answerChars: number; busy: boolean; onAnswer: (message: StandingMessage, answer: string) => Promise<boolean> }) {
+  const { t, locale } = useNoahLocale();
+  const text = standingCodeText(message.code);
+  return <article className={styles.message} data-standing-kind={message.kind} data-standing-state={message.state}>
+    <small className={styles.note}>{new Date(message.createdAt).toLocaleString(locale)}</small>
+    {message.kind === 'ask' ? <StandingAsk message={message} answerChars={answerChars} busy={busy} onAnswer={onAnswer} />
+      : message.kind === 'notice' ? <p>{text ? t(text) : message.title}</p>
+      : <>{message.title && <strong>{message.title}</strong>}{message.body && <p className={styles.body}>{message.body}</p>}</>}
+  </article>;
+}
+
+const EVERY_LABEL: Record<number, string> = { 0: '1回だけ', 3_600_000: '1時間ごと', 86_400_000: '毎日', 604_800_000: '毎週' };
+
+export default function NoahStanding({ personalAgentId, connectionId, prompt = '', blocked = false }: { personalAgentId: string; connectionId: string; prompt?: string; blocked?: boolean }) {
+  const { t, locale } = useNoahLocale();
+  const [view, setView] = useState<StandingView | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
+  // 毎回の依頼は、本人が書き換えるまで、上の入力欄の文に合わせる（null の間）。
+  const [request, setRequest] = useState<string | null>(null), [first, setFirst] = useState(''), [every, setEvery] = useState<number>(86_400_000);
+  const [daily, setDaily] = useState<number | null>(null), [untilMode, setUntilMode] = useState<'never' | 'date'>('never'), [until, setUntil] = useState('');
+  const [consent, setConsent] = useState('');
+  const [memory, setMemory] = useState<StandingMemory[] | null>(null), [notes, setNotes] = useState<string | null>(null);
+  const generation = useRef(0), readSent = useRef(false), command = useRef<string | null>(null);
+  const endpoint = useMemo(() => '/api/noah/standing?' + new URLSearchParams({ personalAgentId }), [personalAgentId]);
+
+  const read = useCallback(async () => {
+    const n = ++generation.current;
+    try {
+      const value = await readStanding(endpoint);
+      if (n !== generation.current) return;
+      setView(value);
+      if (!value) return;
+      noteStandingFlag(value, false);
+      // 開いた時に 1 回だけ「読んだ」を送る（GET は何も変えないので、POST で送る。失敗しても画面は止めない）。
+      if (readSent.current || !value.agents.some(item => item.agentId === personalAgentId)) return;
+      readSent.current = true;
+      const after = await postStanding(value.ownerScope, { action: 'read', agentId: personalAgentId }).catch(() => null);
+      if (after && n === generation.current) setView(after);
+    } catch {
+      // 読めない時は、開いているか分からないので、何も出さない（前に読めていた時は、その状態を残す）。
+    }
+  }, [endpoint, personalAgentId]);
+  useEffect(() => {
+    const version = generation.current;
+    const id = setTimeout(() => void read(), 0);
+    return () => { clearTimeout(id); generation.current = version + 1; };
+  }, [read]);
+
+  async function act(body: Record<string, unknown>): Promise<boolean> {
+    if (!view || pending) return false;
+    setPending(true); setError('');
+    try {
+      const value = await postStanding(view.ownerScope, body);
+      ++generation.current;
+      setView(value);
+      noteStandingFlag(value, false);
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '続けて任せる設定を保存できません。');
+      void read();
+      return false;
+    } finally { setPending(false); }
+  }
+  const loadMemory = useCallback(async () => {
+    try {
+      const value = await readStanding(endpoint + '&memory=1');
+      if (!value) return;
+      setMemory(value.memory ?? []);
+      setNotes(value.memory?.find(item => item.path === 'owner-notes')?.text ?? '');
+    } catch { setError('Agent が覚えている事を読めません。'); }
+  }, [endpoint]);
+  async function memoryAct(body: Record<string, unknown>) {
+    if (await act(body)) await loadMemory();
+  }
+
+  const agent = view?.agents.find(item => item.agentId === personalAgentId);
+
+  if (!view) return null;
+  const limits = view.limits;
+  const entrusted = agent && !(agent.state === 'paused' && agent.reason === 'stopped') ? agent : null;
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const requestText = request ?? prompt;
+  const dailyRuns = daily ?? limits.dailyRunsDefault;
+  const firstAt = first ? new Date(first).getTime() : NaN;
+  const untilAt = untilMode === 'date' && until ? new Date(until + 'T23:59:59').getTime() : null;
+  const formReady = !!requestText.trim() && Array.from(requestText).length <= limits.requestChars && Number.isFinite(firstAt)
+    && Number.isInteger(dailyRuns) && dailyRuns >= 1 && dailyRuns <= limits.dailyRunsMax
+    && (untilMode === 'never' || (untilAt !== null && Number.isFinite(untilAt) && untilAt > firstAt));
+  const consentKey = JSON.stringify([requestText, first, every, dailyRuns, untilMode, until, view.ownerScope, connectionId]);
+  const confirmed = consent === consentKey;
+  const time = (ms: number) => new Date(ms).toLocaleString(locale);
+  const messages = view.messages.filter(message => message.agentId === personalAgentId).slice(0, 5);
+  const answer = (message: StandingMessage, value: string) => act({ action: 'answer', messageId: message.id, revision: message.revision, answer: value });
+  const reasonText = entrusted && entrusted.reason !== 'owner' ? standingCodeText(entrusted.reason) : null;
+  const memoryOf = (prefix: string) => (memory ?? []).filter(item => item.path.startsWith(prefix));
+  const lastResult = memory?.find(item => item.path === 'last-result'), reported = memory?.find(item => item.path === 'reported');
+
+  return <section className={styles.panel} aria-labelledby="noah-standing-title" data-noah-standing="">
+    <h3 id="noah-standing-title">{t('続けて任せる')}</h3>
+    <p className={styles.note}>{t(view.closedRuns ? '閉じても続きます。' : 'Noah を開いている間だけ進みます。閉じている間の分は、次に開いた時に 1 回にまとめます。')}</p>
+    {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {!entrusted ? <form onSubmit={event => {
+      event.preventDefault();
+      if (!confirmed || !formReady || blocked) return;
+      void act({ action: 'enable', agentId: personalAgentId, confirm: NOAH_STANDING_CONFIRM, connectionId, request: requestText, firstAt, everyMs: every, untilAt, dailyRuns, timeZone: zone })
+        .then(done => { if (done) setConsent(''); });
+    }}>
+      {agent?.reason === 'stopped' && <p className={styles.note}>{t(standingCodeText('stopped')!)}</p>}
+      <label>{t('毎回の依頼')}<textarea value={requestText} rows={4} maxLength={limits.requestChars} disabled={pending}
+        onChange={event => { setRequest(event.target.value); setConsent(''); }} /></label>
+      <label>{t('最初の時刻（{zone}）', { zone })}<input type="datetime-local" value={first} required disabled={pending}
+        onChange={event => { setFirst(event.target.value); setConsent(''); }} /></label>
+      <label>{t('くり返し')}<select value={every} disabled={pending} onChange={event => { setEvery(Number(event.target.value)); setConsent(''); }}>
+        {NOAH_STANDING_EVERY.map(ms => <option key={ms} value={ms}>{t(EVERY_LABEL[ms])}</option>)}
+      </select></label>
+      <label>{t('1 日の上限（回）')}<input type="number" min={1} max={limits.dailyRunsMax} value={dailyRuns} disabled={pending}
+        onChange={event => { setDaily(Number(event.target.value)); setConsent(''); }} /></label>
+      <label>{t('いつまで')}<select value={untilMode} disabled={pending} onChange={event => { setUntilMode(event.target.value === 'date' ? 'date' : 'never'); setConsent(''); }}>
+        <option value="never">{t('止めるまで')}</option>
+        <option value="date">{t('日付を決める')}</option>
+      </select></label>
+      {untilMode === 'date' && <label>{t('最後の日')}<input type="date" value={until} required disabled={pending}
+        onChange={event => { setUntil(event.target.value); setConsent(''); }} /></label>}
+      <label className={styles.check}><input type="checkbox" checked={confirmed} disabled={pending}
+        onChange={event => setConsent(event.target.checked ? consentKey : '')} />{t('依頼・間隔・上限を確かめました。')}</label>
+      <button type="submit" disabled={!confirmed || !formReady || pending || blocked}>{t('始める')}</button>
+    </form> : <div className={styles.status} data-standing-state={entrusted.state}>
+      {entrusted.state === 'on' ? <p>{entrusted.schedule?.state === 'active'
+        ? t('続けています。次は {time}。今日 {n}／{max} 回', { time: time(entrusted.schedule.dueAt), n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })
+        : t('続けています。今日 {n}／{max} 回', { n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })}</p>
+        : <p><strong>{t(entrusted.state === 'attention' ? '確かめが要ります' : '止めています')}</strong></p>}
+      {entrusted.state !== 'on' && reasonText && <p>{t(reasonText)}</p>}
+      <div className={styles.actions}>
+        {entrusted.state === 'on' ? <>
+          <button type="button" disabled={pending || blocked} onClick={() => {
+            command.current ??= crypto.randomUUID();
+            void act({ action: 'runNow', agentId: personalAgentId, commandId: command.current }).then(done => { if (done) command.current = null; });
+          }}>{t('今すぐ動かす')}</button>
+          <button type="button" disabled={pending} onClick={() => void act({ action: 'pause', agentId: personalAgentId, revision: entrusted.revision })}>{t('止める')}</button>
+        </> : <>
+          <button type="button" disabled={pending || blocked || entrusted.reason === 'agent-missing'} onClick={() => void act({ action: 'resume', agentId: personalAgentId, revision: entrusted.revision, confirm: NOAH_STANDING_CONFIRM })}>{t('再開する')}</button>
+          {entrusted.state === 'paused' && <button type="button" disabled={pending} onClick={() => void act({ action: 'stop', agentId: personalAgentId, revision: entrusted.revision })}>{t('この Agent をやめる')}</button>}
+        </>}
+      </div>
+      {entrusted.followUps.map(timer => <div className={styles.actions} key={timer.id} data-standing-timer={timer.id}>
+        <p>{t('あとで確かめる: {time} {note}', { time: time(timer.dueAt), note: timer.note })}</p>
+        <button type="button" disabled={pending} onClick={() => void act({ action: 'cancelTimer', timerId: timer.id, revision: timer.revision })}>{t('取り消す')}</button>
+      </div>)}
+    </div>}
+    <NoahHands personalAgentId={personalAgentId} />
+    {!!messages.length && <div className={styles.messages} aria-live="polite">
+      <h4>{t('知らせ')}</h4>
+      {messages.map(message => <StandingMessageItem key={message.id} message={message} answerChars={limits.answerChars} busy={pending} onAnswer={answer} />)}
+    </div>}
+    {agent && <details className={styles.memory} onToggle={event => { if (event.currentTarget.open && memory === null) void loadMemory(); }}>
+      <summary>{t('Agent が覚えている事')}</summary>
+      {memory === null ? null : <>
+        <form onSubmit={event => { event.preventDefault(); void memoryAct({ action: 'ownerNotes', agentId: personalAgentId, text: notes ?? '' }); }}>
+          <label>{t('本人の決まり')}<textarea value={notes ?? ''} rows={3} maxLength={limits.ownerNotesChars} disabled={pending} onChange={event => setNotes(event.target.value)} /></label>
+          <button type="submit" disabled={pending || Array.from(notes ?? '').length > limits.ownerNotesChars}>{t('保存する')}</button>
+        </form>
+        {!!memoryOf('progress/').length && <><h5>{t('進み具合')}</h5>{memoryOf('progress/').map(item => <div className={styles.item} key={item.path}>
+          <p className={styles.body}>{item.text}</p>
+          <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'forget', agentId: personalAgentId, path: item.path })}>{t('消す')}</button>
+        </div>)}</>}
+        {!!memoryOf('notes/').length && <><h5>{t('本人についての覚え書き')}</h5>{memoryOf('notes/').map(item => <div className={styles.item} key={item.path} data-standing-note={item.confirmed ? 'confirmed' : 'waiting'}>
+          <p className={styles.body}>{item.text}</p>
+          <div className={styles.actions}>
+            {!item.confirmed && <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'confirmNote', agentId: personalAgentId, path: item.path })}>{t('覚えてよい')}</button>}
+            <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'forget', agentId: personalAgentId, path: item.path })}>{t('消す')}</button>
+          </div>
+        </div>)}</>}
+        {lastResult && <><h5>{t('前の回の成果')}</h5><div className={styles.item}>
+          <p className={styles.body}>{lastResult.text}</p>
+          <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'forget', agentId: personalAgentId, path: 'last-result' })}>{t('消す')}</button>
+        </div></>}
+        {reported && <><h5>{t('もう伝えた事')}</h5><div className={styles.item}>
+          <ul>{(reported.items ?? []).map((item, index) => <li key={index}>{item.title}</li>)}</ul>
+          <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'forget', agentId: personalAgentId, path: 'reported' })}>{t('消す')}</button>
+        </div></>}
+        {memory.length ? <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'forget', agentId: personalAgentId })}>{t('全部消す')}</button>
+          : <p className={styles.note}>{t('まだ何も覚えていません。')}</p>}
+      </>}
+    </details>}
+  </section>;
+}

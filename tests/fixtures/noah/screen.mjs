@@ -1,7 +1,13 @@
+import * as noahbotnotice from '../../../lib/noah-bot-notice.ts';
+import * as noahreadyview from '../../../lib/noah-ready-view.ts';
+import * as noahaskview from '../../../lib/noah-ask-view.ts';
+import * as noahform from '../../../lib/noah-form.ts';
 import * as toolCatalog from '../../../lib/catalog.ts';
 import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
+import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
+import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
@@ -17,6 +23,9 @@ import * as pinScene from '../../../lib/noah-pin-scene.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
 import * as readyView from '../../../lib/noah-ready-view.ts';
 import * as navigation from '../../../lib/noah-navigation.ts';
+import * as detailShare from '../../../lib/noah-detail-share.ts';
+import * as featuredCards from '../../../lib/noah-featured-cards.ts';
+import * as publicOrigin from '../../../lib/noah-public-origin.ts';
 import * as agentShare from '../../../lib/noah-agent-share.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import * as theaterFilms from '../../../lib/noah-theater-films.ts';
@@ -28,6 +37,8 @@ import * as resultMedia from '../../../lib/noah-result-media.ts';
 import * as workView from '../../../lib/noah-work-view.ts';
 import * as profileLinks from '../../../lib/noah-profile-links.ts';
 import * as profileContract from '../../../lib/noah-profile-contract.ts';
+import * as trustRules from '../../../lib/noah-trust.ts';
+import * as trustText from '../../../lib/noah-i18n-trust.ts';
 import * as profileAgentView from '../../../lib/noah-profile-agent-view.ts';
 import * as noahPublicationForm from '../../../lib/noah-publication-form.ts';
 import * as explanation from '../../../lib/noah-agent-explanation.ts';
@@ -64,6 +75,8 @@ import * as noahNeedSources from '../../../lib/noah-need-sources.ts';
 import * as noahNeedStore from '../../../lib/noah-need-store.ts';
 import * as eveNeedCells from '../../../lib/eve-need-cells.ts';
 import * as evePainIntake from '../../../lib/eve-pain-intake.ts';
+// 予測市場の詳細の式（task 276。通信も保存もしない）。本物をそのまま渡す。
+import * as marketView from '../../../lib/noah-market-view.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const noahNeedCards = JSON.parse(readFileSync(new URL('../../../data/noah-part-cards.json', import.meta.url), 'utf8'));
@@ -80,6 +93,8 @@ export function screen(options = {}) {
   const startTime = options.now ?? Date.UTC(2026, 10, 21, 3);
   let clock = startTime, timerId = 0, uuid = 0, inflight = 0;
   const timers = new Map();
+  /** 台の外（別の thread）で進む仕事を、終わるまで「通信中」として数える。flush は、これが 0 になるまで落ち着いたと見なさない。 */
+  const pending = async (work) => { inflight++; try { return await work; } finally { inflight--; } };
   // 描いている途中の部品・描いた後に動かす effect・状態が変わった印。画面（mount）ごとの物は、mount の中に持つ。
   let current = null, effects = [], dirty = false, mounts = 0;
 
@@ -153,7 +168,7 @@ export function screen(options = {}) {
   context.window = {
     localStorage: options.localStorage,
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
-    location: { assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
+    location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
     history: {state:null,replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
@@ -165,6 +180,10 @@ export function screen(options = {}) {
     scrollTo: options.scrollTo,
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
   };
+  if (options.notifications) {
+    context.Notification = context.window.Notification = options.notifications;
+    context.window.PushManager = class PushManager {};
+  }
   if (options.matchMedia) context.window.matchMedia = options.matchMedia;
   if (options.IntersectionObserver) context.IntersectionObserver = options.IntersectionObserver;
   if (options.passkeys) {
@@ -214,6 +233,7 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-publication-form')return noahPublicationForm;
       if(id==='@/lib/noah-companion-registration')return load('lib/noah-companion-registration.ts');
       if(id==='@/lib/noah-companion')return load('lib/noah-companion.ts');
+      if(id==='@/lib/noah-era')return load('lib/noah-era.ts');
       if (id === '../services/sky-web/noah-page-routes.mjs') return noahPageRoutes;
       if (id === '@/lib/noah-theater-films') return theaterFilms;
       if (id === '@/lib/noah-haptics') return load('lib/noah-haptics.ts');
@@ -245,14 +265,34 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
-      if (id === '@/lib/eve-personal-build') return evePersonalBuild;
+      if (id === '@/lib/noah-form') return noahform;
+      if (id === '@/lib/noah-ask-view') return noahaskview;
+      if (id === '@/lib/noah-ready-view') return noahreadyview;
+      if (id === '@/lib/noah-bot-notice') return noahbotnotice;
+      if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;
+      if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
+      // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
+      if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
+      // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-standing-contract') return load('lib/noah-standing-contract.ts');
+      // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-scam-guard') return load('lib/noah-scam-guard.ts');
+      if (id === '@/components/noah-scam-guard') return load('components/noah-scam-guard.tsx');
+      if (id === '@/lib/noah-trust') return trustRules;
+      if (id === '@/lib/noah-i18n-trust') return trustText;
+      if (id === '@/components/noah-trust-settings') return load('components/noah-trust-settings.tsx');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');
       // 読み込み中に遊ぶ点のトラのゲーム。通信も保存もしない計算だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
+      // 寄港日の計算（満月の式だけ。通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-port-day') return load('lib/noah-port-day.ts');
+      // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
+      if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
+      if (id === './noah-cloud-contract.ts') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
       if (id === '@/lib/noah-back-navigation') return load('lib/noah-back-navigation.ts');
@@ -264,7 +304,16 @@ export function screen(options = {}) {
       // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');
       if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
+      if (id === '@/components/noah-home-mascots') return load('components/noah-home-mascots.tsx');
       if (id === '@/lib/noah-point-market') return load('lib/noah-point-market.ts');
+      if (id === '@/lib/noah-market-view' || id === './noah-market-view.ts') return marketView;
+      // 掲載中の詳細の一番上の箱と、売り買いの段階の式（作業票 297。通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-detail-top') return load('lib/noah-detail-top.ts');
+      if (id === '@/lib/noah-market-phase') return load('lib/noah-market-phase.ts');
+      if (id === 'react-dom') return { createPortal: children => children };
+      if (id === '@/lib/noah-detail-share') return detailShare;
+      if (id === '@/lib/noah-featured-cards') return featuredCards;
+      if (id === '@/lib/noah-public-origin') return publicOrigin;
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;
