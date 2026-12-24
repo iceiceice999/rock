@@ -15,6 +15,8 @@ const earnBases = (a) => {
   return [e.signup.basis, e.api, ...['auto', 'forbids', 'accepted'].flatMap((k) => Object.values(e[k] ?? {}))].filter(Boolean);
 };
 const withEarn = (id, earn) => ({ ...account(id), earn: { ...account(id).earn, ...earn } });
+// 会社の口の仕組みを確かめる見本（本物のココナラの印は、本人の口だけ。R-noah-job-fetch-02）。
+const WITH_COMPANY = { ...account('coconala'), earn: { ...account('coconala').earn, routes: ['company', 'own'] } };
 const COCONALA_COMPANY = { ...NOAH_COMPANY_BASIS, 'account:coconala': { text: '見本の根拠', source: 'https://example.com/terms' } };
 
 void test('every basis on an account mark has a quote, a source (https or a repository document) and a real date', () => {
@@ -44,12 +46,15 @@ void test('Coconala carries the verified sentences, word for word', () => {
   assert.ok(facts.includes('日本国内発行の本人確認書類に限ります。'));
 });
 
-void test('the company route needs account:<id> in NOAH_COMPANY_BASIS; a test basis opens it for Coconala', () => {
+void test('the company route needs account:<id> in NOAH_COMPANY_BASIS; Coconala never has it, even with a basis', () => {
   for (const a of NOAH_ACCOUNTS.filter((x) => x.earn)) {
     if (noahEarnRoutes(a).includes('company')) assert.ok(NOAH_COMPANY_BASIS[`account:${a.id}`], a.id);
   }
   assert.deepEqual(noahEarnRoutes(account('coconala')), ['own']);
-  assert.deepEqual(noahEarnRoutes(account('coconala'), COCONALA_COMPANY), ['company', 'own']);
+  assert.deepEqual(account('coconala').earn.routes, ['own']);
+  assert.deepEqual(noahEarnRoutes(account('coconala'), COCONALA_COMPANY), ['own'], '会社でまとめて仕事を取らない（P-20261218-5bd1fa）');
+  assert.deepEqual(noahEarnRoutes(WITH_COMPANY), ['own']);
+  assert.deepEqual(noahEarnRoutes(WITH_COMPANY, COCONALA_COMPANY), ['company', 'own']);
   assert.deepEqual(noahEarnRoutes(account('asp-a8')), ['company']);
   assert.deepEqual(noahEarnRoutes(account('agentboard')), ['agent']);
   assert.deepEqual(noahEarnRoutes(account('lancers')), [], 'no mark, no route');
@@ -71,12 +76,13 @@ void test('noahEarnRule: unknown, allowed, accepted (company only), forbidden, s
   assert.equal(noahEarnRule(coconala, 'reply', 'own', TODAY), 'forbidden');
   assert.equal(noahEarnRule(coconala, 'apply', 'own', TODAY), 'silent', 'whether 22 applies to applying is not known');
   assert.equal(noahEarnRule(coconala, 'reply', 'company', TODAY), 'unknown', 'no company basis yet');
-  assert.equal(noahEarnRule(coconala, 'reply', 'company', TODAY, COCONALA_COMPANY), 'accepted', 'the owner accepted the clause');
-  assert.equal(noahEarnRule(coconala, 'deliver', 'company', TODAY, COCONALA_COMPANY), 'silent');
+  assert.equal(noahEarnRule(coconala, 'reply', 'company', TODAY, COCONALA_COMPANY), 'unknown', 'the real mark has no company route');
+  assert.equal(noahEarnRule(WITH_COMPANY, 'reply', 'company', TODAY, COCONALA_COMPANY), 'accepted', 'the owner accepted the clause');
+  assert.equal(noahEarnRule(WITH_COMPANY, 'deliver', 'company', TODAY, COCONALA_COMPANY), 'silent');
   const allowed = withEarn('coconala', { auto: { deliver: { text: 't', source: 'https://example.com', checkedOn: '2026-12-01' } } });
   assert.equal(noahEarnRule(allowed, 'deliver', 'own', TODAY), 'allowed');
   assert.equal(noahEarnRule(allowed, 'deliver', 'own', '2027-06-01'), 'silent', 'a stale allowing sentence is absent');
-  assert.equal(noahEarnRule(coconala, 'reply', 'company', '2030-01-01', COCONALA_COMPANY), 'accepted', "the owner's decision does not go stale");
+  assert.equal(noahEarnRule(WITH_COMPANY, 'reply', 'company', '2030-01-01', COCONALA_COMPANY), 'accepted', "the owner's decision does not go stale");
   for (let i = 0; i < 3; i++) assert.equal(noahEarnRule(coconala, 'apply', 'own', TODAY), 'silent');
 });
 
@@ -120,8 +126,8 @@ void test('touch: live and unknown sign-ups never become automatic; forbidden or
   assert.equal(own.left.find((l) => l.step === 'publish').why, 'unverified');
   assert.ok(!noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, ackSilent: true }).left.some((l) => l.step === 'publish'));
   assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: new Set(), today: TODAY, ackSilent: true }).left.find((l) => l.step === 'publish').why, 'no-hand');
-  // 会社の口: 持ち主の決め（apply）で auto。同意の仮定は会社の口には効かない。
-  assert.ok(!noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'company', basisTable: COCONALA_COMPANY }).left.some((l) => l.step === 'publish'));
+  // 会社の口は使わない: 根拠の表に行が在っても、持ち主の決め（accepted）では auto にならない。
+  assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'company', basisTable: COCONALA_COMPANY }).left.find((l) => l.step === 'publish').why, 'unverified');
   // 会社の口でない道で、accepted は使わない。根拠の無い会社の口も使わない。
   assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'own' , basisTable: COCONALA_COMPANY }).left.find((l) => l.step === 'publish').why, 'unverified');
   assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'company' }).left.find((l) => l.step === 'publish').why, 'unverified');

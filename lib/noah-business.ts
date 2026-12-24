@@ -144,11 +144,12 @@ const COCONALA_TERMS = 'https://coconala.com/pages/terms_user';
 /** 持ち主の決め（2026-11-18。07 の「完全自動化する」の行。docs/sky-work-loop.md 7.3 も同じ）。 */
 const OWNER_FULL_AUTO: NoahBasis = { text: '完全自動化する。やれない理由を探さないで', source: 'docs/structure/07-decisions-from-minutes.md', checkedOn: '2026-11-18' };
 const COCONALA_EARN: NoahAccountEarn = {
-  // company は、NOAH_COMPANY_BASIS に account:coconala が入るまで効かない（今は own だけ）。own は、手が本人の端末で動く時だけ（第 74 条第 2 項）。
-  routes: ['company', 'own'],
+  // 本人の口だけ（2026-12-18 の本人の決定。会社でまとめて仕事を取らない。R-noah-job-fetch-02）。own は、手が本人の端末で動く時だけ（第 74 条第 2 項）。
+  routes: ['own'],
   signup: { level: 'document', live: true, basis: { text: 'スマートフォンでQRコードを読み取り、画面に沿って撮影（本人確認書類・顔写真）を開始してください。', source: 'https://help.coconala.com/hc/ja/articles/218832717', checkedOn: '2026-12-14' } },
   // 第 13 条第 2 項第 22 号（利用規約。最後の改定日 2026-11-13）。応募（apply）に当たるかは分からない（設計書 11 章の専門家への問い）。
   forbids: { reply: { text: '当社が認める場合を除いて、出品者より提供されたサービス・コンテンツ等に対し、自動的に応答する等の機能を有する装置、ソフトウェア、アルゴリズム等を利用する行為', source: COCONALA_TERMS, checkedOn: '2026-12-14' } },
+  // 会社の口だけに効く記録。会社の口は使わないので、今は何も許さない（消さずに残す）。
   accepted: { apply: OWNER_FULL_AUTO, reply: OWNER_FULL_AUTO },
 };
 /** Agentboard の公式の登録 API（docs/services/noah-registration-agent.md「2026-11-22 公式APIの登録実行基盤」が使う口）。Agent が有償の仕事を受けられるとは、確かめていない（auto は無し）。 */
@@ -181,6 +182,11 @@ export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('lancers', 'ランサーズ', 'marketplace', ['email', 'phone', 'identity', 'bank']),
   A('crowdworks', 'クラウドワークス', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['crowdworks'] }),
   A('fiverr', 'Fiverr', 'marketplace', ['email', 'phone', 'identity', 'bank', 'tax']),
+  // 2026-12-25（作業票 352 の手順 4）。登録に要る物を、公式の頁で確かめていないので、needs は空。売り場の印（earn）も付けない（自動にしない）。
+  A('upwork', 'Upwork', 'marketplace', []),
+  A('mercor', 'Mercor', 'marketplace', []),
+  A('atsoho', '@SOHO', 'marketplace', []),
+  A('doska', 'DOSKA（商業施設の通販。仕事の売り場ではない）', 'marketplace', []),
   A('pixta', 'PIXTA', 'marketplace', ['email', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['pixta'] }),
   A('adobe-stock', 'Adobe Stock（コントリビューター）', 'marketplace', ['email', 'identity', 'bank', 'tax']),
   A('line-creators', 'LINE Creators Market', 'marketplace', ['email', 'bank'], { facts: NOAH_ACCOUNT_FACTS['line-creators'] }),
