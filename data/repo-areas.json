@@ -610,6 +610,14 @@
           "design": ["docs/services/noah-cloud-agents.md", "docs/services/noah-managed-desktop.md", "docs/services/noah-provider-runtime.md"]
         },
         {
+          "id": "benefit",
+          "ownerRole": "DEV08",
+          "name": "給付の申請もれを探す Agent",
+          "words": ["benefit", "benefits", "benefit-finder"],
+          "design": ["docs/services/noah-benefit-finder.md", "data/noah-benefits/README.md"],
+          "also": ["給付の申請もれ", "給付"]
+        },
+        {
           "id": "repair",
           "ownerRole": "DEV18",
           "name": "機器を直す Agent",
