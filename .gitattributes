@@ -20,3 +20,5 @@ docs/rocketstar-design/outputs/** -whitespace
 CHANGELOG.md merge=union
 docs/structure/07-decisions-from-minutes.md merge=union
 codex/tasks/00-index.md merge=union
+# 発言の辞書は 1 行に 1 つ。並行する枝の、両方の行を残す。
+data/precedents/*.jsonl merge=union

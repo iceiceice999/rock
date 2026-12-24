@@ -47,7 +47,7 @@
 
 ## 6. 調べ方
 - 探す時は、まず地図を使う。`AGENTS.md` §1 の順（役割 → 話題 → ファイル → 行の範囲）で、`node scripts/map.mjs` が出した所だけ開く。全体の Glob・Grep・`ls` をしない。
-- 質問する前に、その分野の年表（`docs/timeline/<分野>.md`）を読む。決まっている事は聞かない。
+- 質問する前に、`node scripts/precedent.mjs ask "<問い>"` を実行し、その分野の年表（`docs/timeline/<分野>.md`）も読む。決まっている事は聞かない。
 - 大きいファイルは全部読まない。`node scripts/map.mjs outline <file>` で行範囲を見て、Read の `offset` と `limit` でその範囲だけ読む。
 - 開いていないファイルの中身は推測しない。読んでから答える。（84）
 - 互いに依存しない読み込みや検索は、同時に実行する。（92）

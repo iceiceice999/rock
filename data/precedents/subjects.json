@@ -1,0 +1,185 @@
+{
+ "eve-model-shelf": {
+  "label": "Eveのモデルの棚（小さい専門LLM・掲載料・工程1件の値段・学習の入口・Eveの儲け所）"
+ },
+ "eve-engine-router": {
+  "label": "工程ごとにLLMを分ける（因数分解・役割表・トークンを減らす訴求・魚AIのような切り替え）"
+ },
+ "eve-local-llm": {
+  "label": "端末で動くLLM（Qwen・無検閲の扱い・ダウンロードを省く・すれ違いで配る・オフラインで動く）"
+ },
+ "eve-sns-extension": {
+  "label": "SNSの拡張（特定の出来事に反応する方程式・自動返信・全部のSNS・全自動）"
+ },
+ "eve-link-page": {
+  "label": "リンクのページ（Linktreeの市場を取る）"
+ },
+ "eve-search-to-build": {
+  "label": "探して無い時にそのままEveで作る（ボタン1つで使える状態）"
+ },
+ "eve-need-resolution": {
+  "label": "人の負を読み取って合うAgentを割り出す・無ければ作る（欲求の推定・発明）"
+ },
+ "eve-work-panels": {
+  "label": "Agentの作業を漫画のように見せる（1枚の絵・GIF・成果を見る・100円）"
+ },
+ "eve-agent-engineering": {
+  "label": "エージェントエンジニアリング（定義・公式・進捗）"
+ },
+ "eve-create-screen": {
+  "label": "Agentを作る画面の見た目"
+ },
+ "eve-on-device": {
+  "label": "端末でのEve（声が入る・長押し・端末だけでAgentを作る・だれが話したか）"
+ },
+ "eve-earn-phrase": {
+  "label": "「稼ぎたい」の一言でEveが動く"
+ },
+ "eve-goal-agent": {
+  "label": "目的を持ち続けるAgent・完全放置・Agentモード"
+ },
+ "eve-character": {
+  "label": "Eveのキャラクター"
+ },
+ "eve-own-llm-data": {
+  "label": "自社のLLMとデータ（研究機関・本当に作りたいLLM・使う人をしぼる考え）"
+ },
+ "eve-use-more": {
+  "label": "Eveをもっと使う（Eveで作れないか・使える精度にする）"
+ },
+ "noah-market-ma": {
+  "label": "Agentの売り買い（エージェントM&A・手数料16%・口数・持ち主が替わった後のロック・通し番号・評価額・写しと所有と貸す）"
+ },
+ "noah-market-position": {
+  "label": "Noahの主役は何か（つなげる／売買／裏口／第2フェーズ／ボタンで入金）の移り変わり"
+ },
+ "noah-prediction": {
+  "label": "予測の市場（上がるか下がるか・Polymarketと同じ形）"
+ },
+ "noah-detail": {
+  "label": "Agent詳細の並びと中身（チャート・売買ボタン・成果・部屋を増やさない）"
+ },
+ "noah-home": {
+  "label": "Noahのホーム（動く表紙を上に・ウォークスルー・成果のタイムライン・何をするサイトか分かる）"
+ },
+ "noah-stake-pass": {
+  "label": "持ち分で接続する構想（株のように持つ・接続枠・方舟・こども）"
+ },
+ "noah-free-paid": {
+  "label": "無料と有料の線（稼ぐ体感まで無料・昭和の画面と2027年の画面・eSIMが基本の課金・月800円）"
+ },
+ "noah-neuron": {
+  "label": "ニューロン（残高・有料枠・点数計算・無いと動かせない時の見せ方）"
+ },
+ "noah-port-day": {
+  "label": "月1回だけお金を出し入れできる日（毎月ずらす）"
+ },
+ "noah-fees": {
+  "label": "取り分と手数料（使う事にはかけない・売る時だけ・自動で稼いだ分・会社の利益はSIM代）"
+ },
+ "noah-payments": {
+  "label": "決済（会社が預かる・Stripeを避ける・決済の実費・寄付とNPOの形）"
+ },
+ "noah-character": {
+  "label": "キャラクター（好きなキャラをAgentに・ガチャ・パズル・着せ替え・IP・白虎・ロゴ）"
+ },
+ "noah-gene": {
+  "label": "遺伝子・系統（親の側も見る・2つずつ合わせる・作者への分配）"
+ },
+ "noah-data-commons": {
+  "label": "集めたデータを無料で出す・作り手が中心につながる・データの売り場を作らない"
+ },
+ "noah-standing": {
+  "label": "続けて任せる（常時稼働のAgent）"
+ },
+ "noah-letting-go": {
+  "label": "手放す物を見分けるAgent"
+ },
+ "noah-compute-pool": {
+  "label": "みんなの計算（使える状態にする・速い便・計算カード）"
+ },
+ "noah-registration-agent": {
+  "label": "登録エージェント（本人確認を預ける・ずっと付ける・月800円の固定）"
+ },
+ "noah-job-fetch": {
+  "label": "仕事を取ってくるAgent（完全自動・本人の名義・仕事サイト全部・遠隔でAIだけ・応募の採点）"
+ },
+ "noah-job-create": {
+  "label": "仕事を作る（AIインフルエンサーなど・ボタンを押して入金）"
+ },
+ "noah-distribution": {
+  "label": "みんなに配る額の構想（月30万・50万・200万・一律）"
+ },
+ "noah-senior": {
+  "label": "高齢者・老人ホーム（最初の市場・介護士経由・テスター）"
+ },
+ "noah-proxy": {
+  "label": "分身（一人一つのAgent・代わりの承認・後で取り消せる・最新の考え）"
+ },
+ "noah-trust-notify": {
+  "label": "任せ方と通知の設定"
+ },
+ "noah-eye": {
+  "label": "共通の管理者画面 eye（だれでも開ける・編集できる・本番に反映・データの可視化・管理者用Agent）"
+ },
+ "noah-deep": {
+  "label": "奥の入口（ディープウェブとの架け橋・偏らない発信・あくまで自由・Torのような役割）"
+ },
+ "noah-safety-watch": {
+  "label": "見張り・見守り（だれが使うか分かる・位置・センサー・警察）"
+ },
+ "noah-power": {
+  "label": "電力（電気会社・家電に合わせて電力を抑える・みんなの株）"
+ },
+ "noah-entrance": {
+  "label": "入口ページ（Appleの製品ページ風・一個ずつ置き換える）"
+ },
+ "noah-timeline-readme": {
+  "label": "仕様の年表（会話で決まった事を日付つきでREADMEの一番下に）"
+ },
+ "noah-side-hustle": {
+  "label": "稼ぎ方の事例集（AI副業の教科書など外の資料）"
+ },
+ "esim-design": {
+  "label": "eSIMの設計（クラウドにつなぐ実験・契約の硬さ・ログインなし・現物の鍵）"
+ },
+ "mii-hardware": {
+  "label": "mii・ハードウェア（現物が届く価値・自給自足の端末・マイコン・つなげる数）"
+ },
+ "company-role": {
+  "label": "会社の言い方と独占禁止法（ビルドするだけの会社・登記・ニューヨークの会社）"
+ },
+ "company-credits": {
+  "label": "計算資源の無料枠・起業向けの支援枠・GPU"
+ },
+ "company-capital": {
+  "label": "会社とお金の構想（還元・投資・株主・資本主義の先）"
+ },
+ "hvmc-club": {
+  "label": "オンサロ（HVMC）の同好会"
+ },
+ "princeton-key": {
+  "label": "Princetonへの鍵のメール（リポジトリの対象外。eyeの来歴として）"
+ },
+ "ops-roles": {
+  "label": "進め方（Fableは設計・Opus/Codexは実装・聞かずに進める・案を出す・自分で考える）"
+ },
+ "ops-repo": {
+  "label": "リポジトリの扱い（整理・履歴・push/merge・本番DBの許可・Cloudflare・GitHub）"
+ },
+ "ops-quality": {
+  "label": "仕上がりへの不満と求める水準（30%・完成度・懇切丁寧・バグなし）"
+ },
+ "ops-record": {
+  "label": "記録の残し方（会話を全部Gitへ・発言のまま・発言の辞書・審議）"
+ },
+ "philosophy": {
+  "label": "理念・世界観（希望・信頼・発明・機械にならないための機械）"
+ },
+ "misc": {
+  "label": "そのほか（事業に関わるが上のどれでもない）"
+ },
+ "noah-launch": {
+  "label": "最初の国・テスター・広め方（米国・学生の就活サイト・お金を渡すテスター・バズらせる）"
+ }
+}

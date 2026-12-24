@@ -47,7 +47,7 @@
 - `data/` の大きい JSON は全部読まない。`jq` か `rg` で要る所だけ取り出す。
 - 対象の設計正本は `docs/structure/0X-*.md`（地図に出る）。確定要望の一覧は `docs/product-baseline.md`（structure と矛盾したら structure が勝つ）。「現段階からプロンプト作成」を頼まれたときだけ `docs/prompt-playbook.md`。
 - 地図の定義は `data/repo-areas.json`。置き場所や呼び名を足したら定義も直し、`npm run map:sync` と `npm run map:check`。仕組みの説明は `docs/structure/09-repo-layout.md`。
-- 本人に質問する前と、仕様を考える前に、その分野の年表（`docs/timeline/<分野>.md`）と `node scripts/spec-timeline.mjs open <分野>` を読む。決まっている事を聞き直さない。
+- 本人に質問する前と、仕様を考える前に、`node scripts/precedent.mjs brief <主題>`（発言の辞書と審議。[決まり](docs/precedents/README.md)）と、その分野の年表（`docs/timeline/<分野>.md`）を読む。質問は `precedent.mjs ask` で先例が無い時だけ。決まっている事を聞き直さない。
 
 ## 2. 名前
 
@@ -58,7 +58,7 @@
 ## 3. 設計の変え方
 
 - 決定は `docs/structure/07-decisions-from-minutes.md` に日付付きで 1 行足してから、該当 `docs/structure/0X` を直す。新しい日付が古い決定を上書きする。
-- 会話で仕様が決まったら、その日のうちに 3 つをそろえる: ① 07 に行を足す（1 行に 1 つの話題）、② `node scripts/spec-timeline.mjs add` で点を足す（決定 1 つに 1 点。状態つき）、③ コードを直すか作業票を作る。実装が入ったら点の状態を直し、`npm run timeline:sync`。
+- 会話で仕様が決まったら、その日のうちに 4 つをそろえる: ⓪ 発言を論点にして `data/precedents/points.jsonl` に足し（`precedent.mjs add`。原文は、本人が公開を許すまで伏せる。[決まり](docs/precedents/README.md)）、主題の審議の記録を直す、① 07 に行を足す（1 行に 1 つの話題）、② `node scripts/spec-timeline.mjs add` で点を足す（決定 1 つに 1 点。状態つき）、③ コードを直すか作業票を作る。実装が入ったら点の状態を直し、`npm run timeline:sync`。
 - 数字（月額 ¥800 / $8.88、¥410,000、BOM 目標）は候補。Codex は変えない。変えるのは本人。
 - 新サービスは `docs/services/<name>.md` を `04 §3` の書式で先に書く。合格条件（Jev が判定できる数値・真偽）が書けないサービスは作らない。
 - 新ハードは `systems/rock-star-os/targets/<profile>/README.md`。profile には入出力・電源・通信・演算上限・表示層だけ。仕事の意味・権限・課金は書かない。

@@ -12,6 +12,7 @@
 | --- | --- | --- | --- |
 | [`product-baseline.json`](product-baseline.json) | 確定要望（RQ01〜RQ49）、次の実行プロンプト、製品の位置づけ | [製品ベース](../docs/product-baseline.md) | `npm run baseline:check` |
 | [`product-identity.json`](product-identity.json) | 製品名・版・段階表示（`RockstarOS 1.0 Developer Preview`） | 製品ベース RQ43・RQ44 | `npm run version:check` |
+| [`precedents/`](precedents/) | 発言の辞書と決まり（論点・主題・言い換え・関係・行き先） | [発言の辞書と審議](../docs/precedents/README.md) | `npm run precedent:check`（更新は `precedent:sync`） |
 | [`version-boundaries.json`](version-boundaries.json) | 製品版・API版・schema版の境界 | [Version boundaries](../docs/version-boundaries.md) | `npm run version:check` |
 | [`design-document-index.json`](design-document-index.json) | 設計台帳。領域ごとの設計書とToolの被覆 | [全設計ポータル](../docs/rockstaros-design-portal.md) | `npm run design:check` |
 | [`rockstaros-complete-design-v1.0.json`](rockstaros-complete-design-v1.0.json) | OS設計書完全版 v1.0 のSHA-256・ページ数・被覆件数 | [原本PDF](../docs/rockstaros-complete-design-v1.0.pdf) | `npm run design:check` |

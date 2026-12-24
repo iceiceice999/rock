@@ -92,3 +92,6 @@ data/eve-runs/private/
 
 /public/noah-offline.html
 /public/noah-sw.js
+
+# 発言の原文つきの辞書（手元だけ。docs/precedents/README.md 2.2）
+/data/precedents/local/

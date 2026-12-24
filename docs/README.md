@@ -6,6 +6,8 @@
 
 > **2026-12-11**: 一回実装した物・やめた案・考えた道筋は [history/](history/README.md)（履歴の台帳）。枝にしか無い実装と、番号の重なり（migration 0072 と作業票 247）も、ここに書いてある。
 
+> **2026-12-25**: 本人たちの発言の辞書と審議の決まりは [precedents/](precedents/README.md)（`scripts/precedent.mjs` で探す。仕様を考える前と、質問する前に読む）。
+
 > **2026-12-13**: 話して決めた仕様の年表は [timeline/](timeline/README.md)（分野ごとの点。`scripts/spec-timeline.mjs` が書き直す。質問する前にここを読む）。
 
 更新: 2026-10-13。最初に[サービス統合設計](service-design/README.md)を読む。旧仕様と現行仕様を並べて選ばせず、一つの製品体験と各契約の責任から説明する。
