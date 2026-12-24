@@ -147,3 +147,9 @@ npm run verify
 ## 8. 終わったと言える条件
 
 設計書 8.7 の 8 つの条件が、試験で全部示せている。表の全部の行が公式ページで確かめてある。「入れなかった物」がこの作業票に書き足してある。切り替えは閉じたままで、PR が main に入っている。
+
+## 入れなかった物
+
+- 加給年金は、被保険者期間や扶養する配偶者・子の年齢、生計維持を 9 問で判断できない。振替加算は、老齢年金を受けている場合の相談として収録した。[日本年金機構](https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/kakyu-hurikae/20150401.html)
+- 高額療養費、高額医療・高額介護合算、医療費控除は、対象期間・費目・保険者・金額を照合する必要がある。「この 1 年に医療や介護に多くお金がかかったか」の答えだけでは条件にできない。[高額療養費](https://www.kyoukaikenpo.or.jp/benefit/high_cost_medical_expenses/002/index.html)・[高額介護合算](https://www.kyoukaikenpo.or.jp/benefit/high_cost_medical_expenses/003/)・[医療費控除](https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1120.htm)
+- 葬祭費は、故人の加入保険、葬祭を行った人、葬祭日を聞いていない。年金受給者の死亡だけでは照合できない。[横浜市の公式案内](https://www.city.yokohama.lg.jp/kurashi/koseki-zei-hoken/kokuho/sonota4/data.files/0057_20260330.pdf#page=41)
