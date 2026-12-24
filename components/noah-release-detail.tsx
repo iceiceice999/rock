@@ -29,6 +29,7 @@ export default function NoahReleaseDetail({ digest }: { digest: string }) {
       name={manifest.name}
       provider={manifest.developer.displayName}
       summary={manifest.summary}
+      delivery={{ destination: 'mac', example: manifest.summary }}
       facts={[`v${manifest.version}`, manifest.source.license]}
       steps={[
         '購入した配布版と利用条件を確認する',

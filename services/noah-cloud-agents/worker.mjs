@@ -1,5 +1,6 @@
 import { replayTigerCoins, TIGER_DEVICE, tigerMonthLimit } from '../../lib/noah-tiger-reward.ts';
 import { eveChat } from './eve-chat.mjs';
+import { eveCloudModels } from '../../lib/eve-personal-build.ts';
 import { grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState, verifyTigerClaim } from './tiger-reward.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, NOAH_FREE_CLOUD_LIMITS, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, isNoahPersonalModel, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
@@ -37,6 +38,7 @@ export default {
     if (typeof key !== 'string' || key.length < 32 || await noahCloudDigest(request.headers.get('authorization') ?? '') !== await noahCloudDigest(`Bearer ${key}`)) return json({ error: 'unauthorized' }, 401);
     try {
       const body = await read(request);
+      if (body?.action === 'eve-models') return json({ models: env.NOAH_CLOUD_MODE === 'free' ? eveCloudModels : [] });
       if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
       if (['owner-usage', 'tiger-ticket', 'tiger-claim', 'character-grant'].includes(body?.action)) {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);

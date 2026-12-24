@@ -11,6 +11,7 @@ import {
   parseCoconalaPosting,
   planJudgmentTasks,
   proposalWinRate,
+  personNeeded,
   readPostingConstraints,
   resolveJudgments,
   selectProposals,
@@ -161,4 +162,14 @@ void test('the desk command runs on the example file; the brain itself never tou
   assert.ok(out.drafts.every((draft) => draft.submission === 'auto'));
   const source = readFileSync(new URL('../lib/sky-gig-desk.ts', import.meta.url), 'utf8') + readFileSync(new URL('../scripts/sky-gig-desk.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\bfetch\(|playwright|puppeteer|XMLHttpRequest/u);
+});
+
+void test('本人の電話・顔・声・居場所・資格が要る募集は、応募しない。要らないと書いてある物は、数えない', () => {
+  const p = (body, title = 'Excelの集計') => ({ title, body });
+  for (const body of ['お客様への電話対応をお願いします', '採用前にZoom面談があります', '顔出しできる方', '大阪府在住の方限定', '現地で写真を撮ってください', '音声の収録をお願いします', '看護師の方へ', '週に一度オンライン会議があります', '出社できる方', 'あなたの体験談を教えてください']) assert.ok(personNeeded(p(body)), body);
+  for (const body of ['面談なし。チャットだけで進めます', '撮影はありません。素材を渡します', '電話対応は不要です', 'Zoomの予約を自動で登録するスクリプト', 'インタビューの文字起こしを記事にする', '在庫の集計表を作ってください']) assert.equal(personNeeded(p(body)), null, body);
+  const base = posting('req_sample_001');
+  const out = triage('req_sample_001', { posting: { ...base, body: `${base.body}\n開始前にオンライン面談をお願いします。` } });
+  assert.equal(out.decision, 'skip');
+  assert.match(out.reasons[0], /AIだけで終わらない/);
 });
