@@ -803,6 +803,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <span>{chat.assist ? 'ON' : 'OFF'}</span>
     </button>
     {chat.assist && <div className={styles.coachBody}>
+      {starter === 'work-planner' && <a className={styles.personalLink} href="/eye/operations">{t('公開募集から仕事を作り続ける・運営用')}</a>}
       <p>{latest?.plan ? t('今の設計で、どこが気になりますか？') :
         chat.messages.length ? t('Eveの質問に答えるか、次に相談したいことを選んでください。') :
         t('何を任せたいですか？ Eveが入力、手順、成果の受取先、合格条件を設計します。')}</p>

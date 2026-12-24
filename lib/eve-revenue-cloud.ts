@@ -1,4 +1,6 @@
 import { prioritize } from './eve-revenue-roles.ts';
+import { nextWork, checkProposals, describeWork } from './eve-next-work.ts';
+import { personNeeded } from './sky-gig-desk.ts';
 import type { RankBoard, PoolReport } from './eve-revenue-pool.ts';
 import { roles, revenueRules, inspectDraft } from './eve-revenue-rules.ts';
 import { engineeringInstructions } from './eve-agent-engineering.ts';
@@ -46,6 +48,10 @@ export type RevenueState = {
   due: number;
   state: string;
   turns: number;
+  planOnly?: boolean;
+  lastChecked?: number;
+  proposed?: number;
+  inferenceAttempts?: number;
   seen: string[];
   versions: Record<string, Version>;
   pending?: Trial;
@@ -98,7 +104,7 @@ export async function discoverRevenue(
 ) {
   const board = readCoconalaBoard(
     await readCoconalaPublicPage(COCONALA_BOARD_URL),
-  ).filter((c) => c.open);
+  ).filter((c) => c.open && !seen.includes(c.requestId));
   const cards = (rank ? await rank(board) : board).filter(
     (c) => !seen.includes(c.requestId),
   );
@@ -115,7 +121,9 @@ export async function discoverRevenue(
     const text = [page.title, page.category, brief, ...page.remarks].join(' ');
     if (
       !page.open ||
+      page.requestId !== card.requestId ||
       page.title !== card.title ||
+      personNeeded({ title: page.title, body: text }) ||
       page.orderRate === null ||
       !brief ||
       !/[1-9１-９].*円/.test(page.budgetText) ||
@@ -193,7 +201,7 @@ export async function revenueTick(deps: RevenueDeps) {
     const errors = inspectDraft(result, listing.brief);
     delete s.pending;
     if (!errors.length || p.retry || !result) {
-      s.seen = [listing.id, ...s.seen].slice(0, 1000);
+      s.seen = [listing.id, ...s.seen];
       if (!errors.length) s.versions[listing.role] = p.candidate;
       s.results.unshift({
         id: listing.id,
@@ -205,6 +213,7 @@ export async function revenueTick(deps: RevenueDeps) {
       s.results.length = Math.min(s.results.length, 10);
       return finish(errors.length ? '要再設計' : '本人確認待ち');
     }
+    if (s.planOnly) return finish('前の試作を確認してください', 0);
     retry = true;
     const version = p.candidate.version + 1;
     const previous = p.candidate.genome;
@@ -224,9 +233,10 @@ export async function revenueTick(deps: RevenueDeps) {
       }),
     };
   } else {
+    const excluded = [...new Set([...s.seen, ...s.results.map(r => r.id)])];
     listing = await deps.discover(
       skills,
-      s.seen,
+      excluded,
       s.turns,
       deps.rank
         ? async (cards) => {
@@ -251,6 +261,7 @@ export async function revenueTick(deps: RevenueDeps) {
               ),
             ),
     );
+    s.lastChecked = deps.now();
     if (s.pool?.via === 'waiting') {
       s.state = s.pool.reason;
       s.due = deps.now() + 60000;
@@ -258,7 +269,7 @@ export async function revenueTick(deps: RevenueDeps) {
       return;
     }
     s.turns++;
-    if (!listing) return finish('次回待ち');
+    if (!listing || excluded.includes(listing.id)) return finish('次回待ち');
     candidate = s.versions[listing.role] ?? {
       version: 1,
       feedback: '',
@@ -274,13 +285,35 @@ export async function revenueTick(deps: RevenueDeps) {
     ([key]) => key === listing.role && skills.includes(key),
   );
   if (!role) return finish('対応外', 0);
+  // The role, delivery and acceptance come from Eve, never from listing text.
+  const batch = nextWork({
+    goal: '登録したスキルで対応できる募集の試作を準備する',
+    active: [], done: s.seen,
+    incoming: [{
+      id: listing.id, description: listing.title.replace(/\s+/gu, ' ').trim(),
+      owner: role[2] + 'の提案担当', input: '募集の題名と公開本文',
+      output: role[3], acceptance: '依頼文に沿う試作・検収方法・本人への確認事項をそろえる。応募はしない。',
+      reason: '登録スキル「' + role[2] + '」と募集中の仕事が一致',
+    }],
+  });
+  if (!batch.candidates.length) return finish('次回待ち');
+  const [work] = checkProposals(batch, [{ id: listing.id }]);
+  if (s.planOnly) {
+    if ((await deps.profile(s.owner))?.revision !== profile.revision) return finish('登録情報の変更', 0);
+    s.seen.unshift(listing.id);
+    s.results.unshift({ id: listing.id, title: listing.title, budget: listing.budget,
+      result: describeWork(work), ref: candidate.genome.ref });
+    s.results.length = Math.min(s.results.length, 10);
+    s.proposed = (s.proposed ?? 0) + 1;
+    return finish('仕事案の確認待ち');
+  }
   const instructions = engineeringInstructions(
     revenueRules(role, candidate.feedback),
   );
   const prompt =
     instructions +
     '\n公開資料 ' +
-    JSON.stringify({ title: listing.title, brief: listing.brief });
+    JSON.stringify({ title: work.description, brief: listing.brief });
   const runId = crypto.randomUUID();
   s.pending = {
     listing,
@@ -291,6 +324,7 @@ export async function revenueTick(deps: RevenueDeps) {
     retry,
   };
   s.state = '実行中';
+  s.inferenceAttempts = (s.inferenceAttempts ?? 0) + 1;
   s.due = deps.now() + 60000;
   // Persist the id before dispatch. An interrupted request can only be polled.
   const ticket = await deps.save(s, lease);
@@ -309,6 +343,7 @@ export async function revenueTick(deps: RevenueDeps) {
   });
   if (result.kind === 'attention' || result.kind === 'not-started') {
     delete s.pending;
+    s.inferenceAttempts--;
     s.running = result.kind === 'not-started' && result.why !== 'other';
     s.state = result.why;
     s.due = deps.now() + interval;
