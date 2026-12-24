@@ -7,8 +7,9 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
 import { noahPortDayForMonth } from './noah-port-day.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
+import { SUPPORT_TAKE_BPS } from './noah-fee-policy.ts';
 import {
-  AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
+  AKIRA_LINE_KINDS, AKIRA_LINE_REVENUE, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
   akiraAgentRef, akiraDisputeLostMoves, akiraDisputeOpenMoves, akiraDisputeWonMoves, akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraRefundMoves, akiraSplit, akiraTestFee, akiraVoidMoves,
   type AkiraEntryKind, type AkiraLineKind, type AkiraMove, type AkiraRealm, type AkiraSplit, type AkiraSplitLine,
 } from './noah-akira.ts';
@@ -168,12 +169,20 @@ function lineDetail(row: Pick<AkiraLineRow, 'detail'>): Record<string, unknown> 
   }
 }
 
+/** 実費を上乗せした応援の行の、応援の額（作った人に必ず届く額）。ほかの行は null。 */
+function coveredSupportMinor(detail: Record<string, unknown>, amountMinor: number): number | null {
+  const value = detail.supportMinor;
+  return detail.support === true && detail.coverFee === true && typeof value === 'number' && Number.isSafeInteger(value)
+    && value >= 1 && value <= amountMinor ? value : null;
+}
+
 export function akiraLineView(row: AkiraLineRow, view: 'payer' | 'creator' | 'operator' = 'payer') {
   const detail = lineDetail(row);
   return {
     id: row.id, kind: row.kind, amountMinor: row.amount_minor, label: row.label, month: row.month,
     ...(view === 'creator' ? {} : { reference: row.reference }),
-    ...(view === 'operator' ? { ownerId: row.owner_id } : {}),
+    // 会社が受け取る名目（R-noah-fees-02）。作者のいる行は、会社の代金ではないので null。
+    ...(view === 'operator' ? { ownerId: row.owner_id, revenueKind: row.creator_owner_id === null ? AKIRA_LINE_REVENUE[row.kind] : null } : {}),
     creatorOwnerId: view === 'creator' ? undefined : row.creator_owner_id,
     agentRef: row.agent_ref, state: row.state, statementId: row.statement_id,
     instant: detail.instant === true, createdAt: row.created_at,
@@ -373,7 +382,11 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     // 応援の行（作業票 284。detail.support が真の買い切りの行）は、決まりの率にかかわらず、会社の取り分 0。
     const support = input.kind === 'purchase' && detailObject.support === true;
     if (support && creatorOwnerId === null) throw new NoahAgentError('応援の行には、作った人が要ります。', 400);
-    const takeBps = creatorOwnerId === null ? 10_000 : support ? 0 : rules.takeBps;
+    // 応援する人が決済の実費を上乗せした行（R-noah-fees-04）。応援の額は 1 円から行の額まで。
+    if (detailObject.coverFee !== undefined && (!support || coveredSupportMinor(detailObject, input.amountMinor) === null)) {
+      throw new NoahAgentError('応援の額を確かめてください。', 400);
+    }
+    const takeBps = creatorOwnerId === null ? 10_000 : support ? SUPPORT_TAKE_BPS : rules.takeBps;
     return {
       ownerId, kind: input.kind, amountMinor: akiraAmount(input.amountMinor), reference: akiraReference(input.reference),
       label: akiraLabel(input.label), month: akiraMonth(input.month), creatorOwnerId,
@@ -563,10 +576,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   function splitLines(lines: readonly AkiraLineRow[]): AkiraSplitLine[] {
-    return lines.map(line => ({
-      id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id,
-      takeBps: line.take_bps, pspBearer: line.psp_bearer,
-    }));
+    return lines.map((line) => {
+      // 実費を上乗せした応援は、作った人の受け取りが応援の額を下回らない（実費の実額が見込みを超えた分は会社が持つ）。
+      const supportMinor = coveredSupportMinor(lineDetail(line), line.amount_minor);
+      return {
+        id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id,
+        takeBps: line.take_bps, pspBearer: line.psp_bearer,
+        ...(supportMinor === null ? {} : { feeShareMaxMinor: line.amount_minor - supportMinor }),
+      };
+    });
   }
 
   /**

@@ -10,13 +10,13 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
-import { AKIRA_LINE_KINDS, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
+import { AKIRA_LINE_KINDS, akiraAssertChargeable, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
 import { createNoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import { noahLineageCreators } from './noah-lineage-creators.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
-import { createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
+import { akiraEsimPlanKey, createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
 import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config.ts';
 import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './noah-title-market.ts';
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
@@ -222,6 +222,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (typeof input.kind !== 'string' || !AKIRA_LINE_KINDS.includes(input.kind as AkiraLineKind)) {
       throw new NoahAgentError('行の種類を確かめてください。');
     }
+    akiraAssertChargeable(input.kind as AkiraLineKind);
     return {
       ownerId: input.ownerId as string, kind: input.kind as AkiraLineKind, amountMinor: input.amount as number,
       reference: input.reference as string, label: input.label as string, month: input.month as string,
@@ -296,8 +297,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (typeof action === 'string' && action.startsWith('support.') && action !== 'support.settle') {
       if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
       if (action === 'support.create') {
-        exactly(input, ['request', 'agentRef', 'amount']);
-        const created = await support.create(owner, { request: input.request, agentRef: input.agentRef, amount: input.amount });
+        exactly(input, ['request', 'agentRef', 'amount'], ['coverFee']);
+        const created = await support.create(owner, { request: input.request, agentRef: input.agentRef, amount: input.amount, coverFee: input.coverFee });
         return json({ support: noahSupportView(created.support), duplicate: created.duplicate, summary: await supportSummary(created.support.family_key, owner) });
       }
       if (action === 'support.cancel') {
@@ -361,8 +362,10 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       }
       case 'care.charge': {
         // Eve が任された手入れで使った分（task 223 の段 2）。運営・Eve の側だけ。
+        // 使った分の請求なので、2026-12-21 の決定で使わない（R-noah-fees-02）。形と閉の確かめは残し、行は作らない。
         if (!careOpen() || !(await care.ready())) return json({ error: NOT_FOUND }, 404);
         exactly(input, ['agentRef', 'amount', 'label', 'reference', 'note']);
+        akiraAssertChargeable('agent_usage');
         return json(await care.charge({ agentRef: input.agentRef, amount: input.amount, label: input.label, reference: input.reference, note: input.note }));
       }
       case 'title.record': {
@@ -382,9 +385,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       }
       case 'plan.accrue':
         exactly(input, ['ownerId', 'planKey', 'month', 'amount', 'label', 'consent']);
-        return json(await lines.accruePlan({ ownerId: input.ownerId, planKey: input.planKey, month: input.month, amountMinor: input.amount, label: input.label, consent: input.consent as { terms?: unknown; agreedAt?: unknown } | null }));
+        return json(await lines.accruePlan({ ownerId: input.ownerId, planKey: akiraEsimPlanKey(input.planKey), month: input.month, amountMinor: input.amount, label: input.label, consent: input.consent as { terms?: unknown; agreedAt?: unknown } | null }));
       case 'usage.add':
         exactly(input, ['ownerId', 'kind', 'day', 'used', 'label'], ['agentRef', 'creatorOwnerId', 'detail']);
+        // 使った分の請求は、2026-12-21 の決定で使わない（R-noah-fees-02）。どちらの種類も 409。
+        akiraAssertChargeable(input.kind === 'cloud_usage' ? 'cloud_usage' : 'agent_usage');
         return json(await lines.accrueUsage({ ownerId: input.ownerId, kind: input.kind, day: input.day, usedMinor: input.used, label: input.label, agentRef: input.agentRef, creatorOwnerId: input.creatorOwnerId, detail: input.detail }));
       case 'credit.teikibin':
         exactly(input, ['month']);

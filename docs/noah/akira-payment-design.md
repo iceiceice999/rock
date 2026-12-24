@@ -514,6 +514,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 - 「まだ入金になっていない額」（`unpaidMinor`）は、その人の `open` と `billed` の行の合計です。月と種類を問いません。
 - 月額（`plan`）と仲介の手数料（`broker_fee`）の行には、3 と 4 を当てません。本人が、その額に、別に同意しているからです。
 - その場の買い物（`instant` の行）は、この表を通りません。
+- 2026-12-25: 使った分（`cloud_usage`・`agent_usage`）の行は、2026-12-21 の本人決定（日常の利用に月額・従量を設けない。R-noah-fees-02）で、入口から足せません。運営の `line.add`・`usage.add`・`care.charge` も 409 を返します。計算の関数と、前に書いた行は残します。会社が受け取る名目は `lib/noah-fee-policy.ts` の 3 つ（製品の代金・eSIM の利用料・名義の売り買いの手数料）だけです。
 
 ## 7. 規則
 
@@ -661,7 +662,7 @@ realm の決まり方: `SKY_PAYMENTS_MODE` が `live` で、`NOAH_AKIRA_LIVE` �
 | 運営 | GET | `?ready=1`・`?trades=1` | 本番の準備の確かめ（値そのものは返さない）。進行中の名義の売り買い |
 | 運営 | POST | `line.add`・`close`・`collect`・`collect.due`・`statement.void`・`refund`・`reconcile`・`adjust` | 行・締め・集金・返金・突き合わせ・直し |
 | 運営 | POST | `payout.preview`・`payout.run`・`payout.send`・`payout.check`・`payout.paid`・`payout.fail`・`payout.retry`・`payout.hold`・`payout.unhold`・`payout.manual`・`payout.fee` | 払い出し |
-| 運営 | POST | `plan.accrue`・`usage.add`・`credit.teikibin`・`credit`・`title.record`・`title.resolve` | 月額と使った分の行、取り込み、名義 |
+| 運営 | POST | `plan.accrue`（eSIM の月額だけ。鍵は `esim`・`esim-…`）・`usage.add`（使わない。いつも 409）・`credit.teikibin`・`credit`・`title.record`・`title.resolve` | 月額と使った分の行、取り込み、名義 |
 
 運営の操作は、全部、審査者だけです。
 

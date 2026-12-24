@@ -5,17 +5,26 @@
  * - 月額は、定期便の差し引きで払った人には足さない（R30）。前の月の締めの前は、待つ。
  * - 使った分は、本人が決めた月の上限を超えた分を請求しない（超えた分は会社が持つ）。
  * - 取り込みは、定期便の行を先に「払い済み」にしてから、帳簿に書く。途中で止まっても、次の回が続きを書く。
+ * - 月額（plan）は eSIM の利用料（名目は esim_fee）。入口で使える月額の鍵は、eSIM の物だけ（akiraEsimPlanKey）。
+ * - 使った分（accrueUsage）は、2026-12-21 の本人決定で使わない（R-noah-fees-02）。入口は、運営の操作も 409。関数と試験は残す。
  * - creditOpen の既定は偽。開けるのは本人。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { akiraAccounts, akiraAmount, akiraCanCharge, akiraMonth, akiraMonthOf, type AkiraLineKind } from './noah-akira.ts';
+import { AKIRA_CHARGE_CLOSED, akiraAccounts, akiraAmount, akiraCanCharge, akiraMonth, akiraMonthOf, type AkiraLineKind } from './noah-akira.ts';
 import type { NoahAkiraStore } from './noah-akira-store.ts';
 
 const REFERENCE_MAX = 200;
 const PLAN_KEY = /^[a-z0-9-]{2,24}$/u;
+const ESIM_PLAN_KEY = /^esim(?:-[a-z0-9]+)*$/u;
 const DAY = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
 const CREDIT_PER_RUN = 100;
 const JST_OFFSET_MS = 9 * 3_600_000;
+
+/** 入口で受ける月額の鍵。eSIM の利用料（esim、esim-…）だけ。ほかの月額は、2026-12-21 の決定で使わない（R-noah-fees-02）。 */
+export function akiraEsimPlanKey(value: unknown): string {
+  if (typeof value !== 'string' || !PLAN_KEY.test(value) || !ESIM_PLAN_KEY.test(value)) throw new NoahAgentError(AKIRA_CHARGE_CLOSED, 409);
+  return value;
+}
 
 type UsageKind = 'cloud_usage' | 'agent_usage';
 export type AkiraPlanDeduction = 'none' | 'wait' | 'deducted' | 'not_deducted';

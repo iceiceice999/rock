@@ -1,5 +1,6 @@
 /** アキラ決済の帳簿の計算。保存・通信を行わない。 */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import type { OperatorRevenueKind } from './noah-fee-policy.ts';
 import {
   AKIRA_BPS_DENOMINATOR, AKIRA_MAX_AMOUNT_MINOR, isAkiraBrokerTiers,
   type AkiraBrokerTier, type AkiraPayoutBearer, type AkiraPspBearer,
@@ -28,6 +29,27 @@ export type AkiraEntryKind = (typeof AKIRA_ENTRY_KINDS)[number];
 export type AkiraMoveKind = (typeof AKIRA_MOVE_KINDS)[number];
 export type AkiraStatementCause = (typeof AKIRA_STATEMENT_CAUSES)[number];
 export type AkiraRail = (typeof AKIRA_RAILS)[number];
+/**
+ * 行の種類ごとの、会社が受け取る名目（R-noah-fees-02）。null は、会社が受け取ってはいけない種類。
+ * - purchase: 作者のいない行（会社の製品）だけが、会社の代金になる。作者のいる行の会社の取り分は 0（R-noah-fees-01）。
+ * - plan: eSIM の月額（docs/noah/akira-payment-design.md の 4.2「月額は eSIM」と 16 章の問 13）。DB の種類の名前は plan のまま。
+ * - agent_usage・cloud_usage: 日常の利用。2026-12-21 の決定で請求しない。前に書いた行と、計算の関数・試験は残す。
+ */
+export const AKIRA_LINE_REVENUE = Object.freeze({
+  purchase: 'product_price',
+  plan: 'esim_fee',
+  broker_fee: 'title_sale_fee',
+  agent_usage: null,
+  cloud_usage: null,
+} as const satisfies Record<AkiraLineKind, OperatorRevenueKind | null>);
+
+export const AKIRA_CHARGE_CLOSED = 'この請求は、2026-12-21 の決定で使わない事になりました。日常の利用には、月額も従量もかかりません。';
+
+/** 入口で使う。会社が受け取る名目の無い種類（使った分）の請求を断る。運営の操作も断る。 */
+export function akiraAssertChargeable(kind: AkiraLineKind): void {
+  if (AKIRA_LINE_REVENUE[kind] === null) throw new NoahAgentError(AKIRA_CHARGE_CLOSED, 409);
+}
+
 type AkiraCollectionRail = 'akira_test' | 'stripe_card' | 'stripe_bank';
 type AkiraPayoutRail = 'akira_test' | 'stripe_connect' | 'bank_manual';
 
@@ -165,6 +187,8 @@ export type AkiraSplitLine = {
   creatorOwnerId: string | null;
   takeBps: number;
   pspBearer: AkiraPspBearer;
+  /** 受け取る側が持つ実費の上限。応援する人が実費を上乗せして払った行だけに付く（R-noah-fees-04）。無い時は上限なし。 */
+  feeShareMaxMinor?: number;
 };
 
 export type AkiraSplitRow = {
@@ -197,7 +221,7 @@ export function akiraSplit({ lines, offsetMinor, collectMinor, feeMinor }: {
     const takeMinor = creatorOwnerId === null ? amountMinor : floorBps(amountMinor, takeBps);
     const feePartMinor = feeParts[i];
     const feeShareMinor = creatorOwnerId !== null && pspBearer === 'creator'
-      ? Math.min(feePartMinor, amountMinor - takeMinor)
+      ? Math.min(feePartMinor, amountMinor - takeMinor, line.feeShareMaxMinor ?? amountMinor)
       : 0;
     return {
       id, amountMinor, cardPartMinor: cardParts[i], feePartMinor, takeMinor, feeShareMinor,
