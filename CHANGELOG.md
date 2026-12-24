@@ -10,6 +10,7 @@
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
 
 ## 2026-12-24
+- [給付の申請もれを探す Agent](codex/tasks/325-noah-benefit-finder.md)を追加。候補と窓口メモを端末内で作成。設定は既定で閉じる（PR #396）。
 - [止まっている物を全部終わらせる設計書](docs/noah/codex-master-design-20261223.md)と[分身の設計書](docs/noah/proxy-agent-design-20261224.md)、作業票 328〜332・340〜356 を追加（文書だけ）。
 
 
