@@ -12,6 +12,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const macCodex = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex';
 const executable = (provider) => provider === 'codex' && existsSync(macCodex) ? macCodex : provider;
 
+export const REFUSAL = /お応えできません|お手伝いできません|お答えできません|対応できません|I (?:cannot|can't) (?:assist|comply|help)/iu;
+
 export function operationOptions(args) {
   const policy = {};
   const rest = [];
@@ -37,15 +39,18 @@ async function ollama(path, signal, body) {
 }
 
 // Never pass the prompt in argv or put CLI logs, credentials or user text into errors.
-function command(provider, args, cwd, signal, input) {
+function command(provider, args, cwd, signal, input, limit = 120000) {
   return new Promise((resolve, reject) => {
     const proc = execFile(executable(provider), args, {
-      cwd, signal, timeout: input ? 120000 : 5000, maxBuffer: 1024 * 1024,
+      cwd, signal, timeout: input ? limit : 5000, maxBuffer: 1024 * 1024,
     }, (err, out) => err ? reject(Error(provider + ' の応答を確認できません。再送せず停止しました。')) : resolve(out));
     proc.stdin.on('error', () => {});
     proc.stdin.end(input);
   });
 }
+
+// A longer wait for a caller with its own deadline.
+export const commandWithin = limit => (...args) => command(...args, limit);
 
 async function signedIn(provider, signal) {
   try {
@@ -146,7 +151,7 @@ export function operationRunner(policy = {}, {
         throw Error('形式不一致');
       if (operation === 'creative' && fields.length === 1 && [messages.at(-1)?.content.trim(), '書き出そう、赤い情熱。'].includes(parts[fields[0]].trim()))
         throw Error('依頼文と同一');
-      if (fields.some(f => /お応えできません|お手伝いできません|お答えできません|対応できません|I (?:cannot|can't) (?:assist|comply|help)/iu.test(parts[f])))
+      if (fields.some(f => REFUSAL.test(parts[f])))
         throw Error('拒否');
       return { parts: Object.fromEntries(fields.map(f => [f, parts[f].trim()])), model: target.model };
     } catch {

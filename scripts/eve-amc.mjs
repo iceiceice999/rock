@@ -10,6 +10,8 @@ import { json, read, replayProposer } from './eve-language-files.mjs';
 import { localProposer, selectedModel } from './eve-language-local.mjs';
 import { pinTeam, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
 import { designTeam } from './eve-team-design.mjs';
+import { crewStatus } from './eve-crew.mjs';
+import { readCrew } from '../lib/eve-crew.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import {
   approveGoalCycle, createGoalCycle, goalCycleStatus, readCycleJson, readGoalCycle,
@@ -52,8 +54,8 @@ function contract(request) {
   return { plan, p };
 }
 
-export async function draft(directory, request) {
-  if (isTeam(request.source)) request = await pinTeam(request);
+export async function draft(directory, request, options) {
+  if (isTeam(request.source)) request = await pinTeam(request, options);
   const { plan } = contract(request);
   mkdirSync(directory, { mode:0o700 });
   if (isTeam(request.source)) writeFileSync(join(directory,'agent.eve'),request.source,{flag:'wx',mode:0o600});
@@ -80,9 +82,9 @@ function inspect({ source, data }, p, report) {
   return { accepted, check };
 }
 
-export function eveAdapters(directory) {
+export function eveAdapters(directory, options) {
   const { request, p } = openJob(directory);
-  if (p.schema === 'eve-language/2') return teamAdapters(request,p);
+  if (p.schema === 'eve-language/2') return teamAdapters(request,p,options);
   const { source, data, replay, model } = request;
   const first = planEve(p);
   const resolve = planEve(p, [], p.skills.filter(s => s.via === 'agent').map(s => s.name));
@@ -215,8 +217,9 @@ export async function runJobs(directories) {
 }
 
 const help = [
-  'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL] [--company NAME]',
-  'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --replay ANSWERS.json] [--company NAME]',
+  'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
+  'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
+  'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --crew CREW | --replay ANSWERS.json] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',
   'node scripts/eve-amc.mjs approve DIR REVISION OWNER',
   'node scripts/eve-amc.mjs run DIR [DIR ...]',
@@ -226,6 +229,11 @@ const help = [
 
 async function main([command, directory, ...args]) {
   if (command === '--help') return console.log(help);
+  if (command === 'crew' && !args.length) {
+    const rows = await crewStatus(readCrew(directory ?? 'qwen'));
+    if (rows.some(row => !row.ready)) process.exitCode = 3;
+    return console.log(JSON.stringify(rows,null,2));
+  }
   if (!directory) throw Error(help);
   if (command === 'timeline') return console.log(JSON.stringify(companyReport([directory,...args])));
   let identity = {};
@@ -234,19 +242,21 @@ async function main([command, directory, ...args]) {
     args.splice(-2);
   }
   if (command === 'goal') {
-    if (args.length !== 1 && !(args.length === 3 && args[1] === '--model')) throw Error(help);
-    const model = args[2] ?? 'auto';
+    if (args.length !== 1 && !(args.length === 3 && ['--model','--crew'].includes(args[1]))) throw Error(help);
+    const crew = args[1] === '--crew' ? readCrew(args[2]) : undefined;
+    const model = crew ? undefined : args[2] ?? 'auto';
     let designer;
-    const source = await designTeam(args[0],model,{onEngine:e=>{designer=e;}});
-    await draft(directory,{source,model,designer,...identity});
+    const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;}});
+    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity});
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
     const source = read(args.shift());
     const team = isTeam(source);
     if (!team && !args.length) throw Error(help);
     const request = team ? {source} : {source,data:json(args.shift())};
-    if (args.length && !(args.length === 2 && ['--model','--replay'].includes(args[0]))) throw Error(help);
+    if (args.length && !(args.length === 2 && ['--model','--replay',...(team ? ['--crew'] : [])].includes(args[0]))) throw Error(help);
     if (args[0] === '--model') request.model = args[1];
+    else if (args[0] === '--crew') request.crew = readCrew(args[1]);
     else if (args[0] === '--replay') request.replay = json(args[1]);
     else if (team) request.model = 'auto';
     await draft(directory, {...request,...identity});
