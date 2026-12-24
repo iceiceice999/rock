@@ -223,6 +223,9 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-agent-explanation')return explanation;
       if(id==='@/lib/noah-shelf')return shelfContract;
       if(id==='@/lib/noah-steps')return stepGraph;
+      if(id==='@/lib/noah-result-timeline')return load('lib/noah-result-timeline.ts');
+      if(id==='./noah-result-presentation.ts')return resultPresentation;
+      if(id==='./owner-intent.ts')return load('lib/owner-intent.ts');
       if(id==='@/lib/noah-work-view')return workView;
       if(id==='@/lib/noah-workspace')return workspace;
       if(id==='@/lib/noah-result-presentation')return resultPresentation;
@@ -278,7 +281,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
-      if (id === '@/lib/noah-standing-contract') return load('lib/noah-standing-contract.ts');
+      if (id === '@/lib/noah-standing-contract' || id === './noah-standing-contract.ts') return load('lib/noah-standing-contract.ts');
       // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-scam-guard') return load('lib/noah-scam-guard.ts');
       if (id === '@/components/noah-scam-guard') return load('components/noah-scam-guard.tsx');
@@ -294,7 +297,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-port-day') return load('lib/noah-port-day.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
-      if (id === './noah-cloud-contract.ts') return load('lib/noah-cloud-contract.ts');
+      if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
       if (id === '@/lib/noah-back-navigation') return load('lib/noah-back-navigation.ts');

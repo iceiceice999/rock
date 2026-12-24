@@ -11,11 +11,10 @@
 import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
-import { createRegistrationExecutor, createSourcesReadExecutor, registrationDestinationLevel, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
+import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
 import { createNoahHandsStore } from './noah-hands-store';
-import { readCoconalaPublicPage } from './noah-coconala-pages';
 import { personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
 import { createNoahRegistrationApi, parseRegistrationProviders, registrationFingerprint, type ConfiguredRegistration } from './noah-registration';
@@ -23,10 +22,10 @@ import { registrationProfileResolver } from './noah-registration-profile';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
-import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor } from './noah-hands-dispatch';
+import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
 import { noahSnsCipher } from './noah-sns-accounts';
-import type { HandLevel, HandName } from './noah-hands';
+import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
 
 const ORIGIN = 'https://avoado.si';
 type Config = Record<string, string | undefined>;
@@ -87,10 +86,10 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   const known = destinations(providers);
   const profiles = noahProfileStore();
   const dove = noahDoveParts(db);
-  const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? (url: string) => readCoconalaPublicPage(url) : null;
+  const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? readVenuePublicPage : null;
   return createNoahHandsRunner({
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
-    ...(dove ? { rule, handOffered: async (owner: string, hand: HandName) => hand !== 'earn.proposal.send' || (await dove.store.device(owner)) !== null } : {}),
+    ...(dove ? { rule } : {}),
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
@@ -104,7 +103,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
     },
     destination: (hand, id) => {
       if (hand === 'registration.start') { const d = known.find((k) => k.id === id); return d ? { level: d.level } : null; }
-      return id === 'coconala-requests' ? { level: 'none' } : null;
+      return Object.hasOwn(NOAH_HAND_SOURCES, id) ? { level: 'none' } : null;
     },
     knownDestinations: () => known.map((d) => d.id),
     ownerSetting: async (owner, hand, id) => {
@@ -128,7 +127,14 @@ export function noahHandsService() {
     const { providers } = registrationProviders();
     const dove = noahDoveParts(db);
     return createNoahHandsApi({
-      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? { rule, dispatch: dove.store } : {}),
+      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? {
+        rule, dispatch: dove.store, dispatchCipher: dove.cipher,
+        // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
+        settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
+          const { settleOwnerProposal } = await import('./noah-hands-device-server');
+          await settleOwnerProposal(ref, state);
+        },
+      } : {}),
       agents: {
         async get(owner, id) {
           const record = await personalAgents(db).get(owner, id);

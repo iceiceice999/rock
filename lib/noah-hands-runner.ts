@@ -10,7 +10,7 @@
  */
 import { handGate, type HandCallState, type HandOwnerSetting, type HandRuleVerdict } from './noah-hand-gate.ts';
 import {
-  NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
+  NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
   handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
@@ -21,6 +21,8 @@ export type HandExecutorContext = { ownerId: string; agentId: string; callId: st
 export type HandExecutorResult = {
   /** pending: 外（本人のパソコン）へ渡した。結果は後で届く。手の記録は claimed のまま（lib/noah-hands-dispatch.ts が進める）。 */
   state: 'sent' | 'failed' | 'unknown' | 'pending'; summary: string;
+  /** pending の時だけ: 本人が押すのを待っている（知らせる）。 */
+  waitsOwner?: boolean;
   /** earn.sources.read だけ: 読んだ募集ごとの判定（noah_hand_postings に置く。依頼者の名前と本文は入れない）。 */
   postings?: { posting: string; propose: boolean; floorYen: number | null }[];
 };
@@ -42,14 +44,12 @@ export type NoahHandsRunnerDeps = {
   ownerSetting?: (ownerId: string, hand: HandName, destination: string) => Promise<HandOwnerSetting>;
   /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。渡さない間は、読む手だけ通る。 */
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
-  /** 今その手を文に出してよいか（応募は、本人のパソコンがつながっている時だけ）。省くと、いつも出す。 */
-  handOffered?: (ownerId: string, hand: HandName) => Promise<boolean>;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
   offerFloorYen?: (offer: string) => number | null;
   log?: (line: Record<string, unknown>) => void;
 };
 export type HandRunEvent = { eventKey: string; text: string };
-export type HandRunNotice = { code: 'hands:ask' | 'hands:document' | 'hands:brake'; key: string; immediate: boolean };
+export type HandRunNotice = { code: 'hands:ask' | 'hands:document' | 'hands:brake' | 'hands:proposal'; key: string; immediate: boolean };
 /** 続けて任せる本体に渡す形（lib/noah-standing-engine.ts の deps.hands）。 */
 export type StandingHands = {
   prepare(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan }): Promise<{ version: string; render: (plan: SavedPersonalPlan, context: string) => string } | null>;
@@ -94,12 +94,10 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
     if (!mandate || mandate.revokedAt !== null || mandate.expiresAt <= now) return null;
     await store.staleToUnknown(input.ownerId, input.runId, now);
     await store.markRun({ runId: input.runId, ownerId: input.ownerId, agentId: input.agentId, mandateId: mandate.id, designDigest: await handDesignDigest(input.plan), now });
-    const offered: HandName[] = [];
-    for (const hand of hands) if (!deps.handOffered || await deps.handOffered(input.ownerId, hand).catch(() => false)) offered.push(hand);
     const destinations = [...new Set(mandate.destinations)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     return {
       version: NOAH_STANDING_PROMPT_VERSION_V2,
-      render: (plan: SavedPersonalPlan, context: string) => personalStandingPromptV2(plan, context, handPromptLines((designHands(plan.hands) ?? []).filter((hand) => offered.includes(hand))), destinations),
+      render: (plan: SavedPersonalPlan, context: string) => personalStandingPromptV2(plan, context, handPromptLines(designHands(plan.hands) ?? []), destinations),
     };
   }
 
@@ -173,11 +171,12 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       let out: HandExecutorResult;
       try {
         const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day }, args);
-        out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
+        out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(result.waitsOwner ? { waitsOwner: true } : {}), ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
       } catch { out = { state: 'unknown', summary: '' }; }
       if (out.state === 'pending') {
         // まだ終わっていない。記録は claimed のまま。失敗の続きにも数えない。
-        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'claimed', reason: null, summary: `${NOAH_HAND_LEDGER[hand].label}を本人のパソコンへ渡しました。結果は後で届きます。` }));
+        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'claimed', reason: null, summary: out.summary }));
+        if (out.waitsOwner) notices.push({ code: 'hands:proposal', key: `hands:proposal:${call.id}`, immediate: false });
         log({ stage: 'hand', hand, kind: handKind(hand), outcome: 'pending' });
         continue;
       }

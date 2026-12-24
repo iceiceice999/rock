@@ -11,13 +11,17 @@ type Status = {
   running: boolean;
   state: string;
   turns: number;
+  planOnly?: boolean;
+  lastChecked?: number;
+  proposed?: number;
+  inferenceAttempts?: number;
   due: number | null;
   compute?: {
     via: 'cloud' | 'pool' | 'waiting';
     reason: string;
     receiptId?: string;
   };
-  results: { title: string; budget: string; result: string }[];
+  results: { id: string; title: string; budget: string; result: string }[];
 };
 type Resource = {
   mode: string;
@@ -61,12 +65,14 @@ export function showOperations(container: HTMLElement) {
     if (!response.ok) {
       if (response.status === 401) {
         needsLine = true;
-        throw Error('この端末でeSIMの利用権を確認できません。開通済みの端末でEyeを開き、更新してください。');
+        throw Error('運営アカウントでNoahにサインインした後、この画面を更新してください。');
       }
       if (response.status === 403 && data.error === 'forbidden')
         throw Error('この会員には運転権限がありません。');
       if (data.error === 'skills')
         throw Error('登録情報でスキルと再利用の設定を確認してください。');
+      if (data.error === 'pending')
+        throw Error('前の試作の結果を確認するため、試作ありで再開してください。');
       throw Error(
         '操作できませんでした。状態を更新して、接続と委任の設定を確認してください。',
       );
@@ -103,7 +109,7 @@ export function showOperations(container: HTMLElement) {
     results = node('div', '', 'op-results');
   for (const part of [info, actions, links, results])
     container.appendChild(part);
-  async function run(action: 'start' | 'stop' | 'status', priority?: string) {
+  async function run(action: 'start' | 'stop' | 'status', priority?: string, planOnly = false) {
     needsLine = false;
     actions.replaceChildren();
     results.replaceChildren();
@@ -130,6 +136,7 @@ export function showOperations(container: HTMLElement) {
         const agentId = await connectRevenue(request);
         state = await request<Status>(path, {
           action: 'start',
+          planOnly,
           priority,
           agentId,
           confirm: true,
@@ -191,6 +198,18 @@ export function showOperations(container: HTMLElement) {
       });
       toggle.classList.add('go');
       actions.replaceChildren(toggle, refresh);
+      if (!state.running) {
+        const plan = button('仕事案だけを作り続ける', () => {
+          if (window.confirm('専用Agentを作成・接続します。停止するまで約15分ごとに公開募集と登録スキルを照合し、仕事案をここに届けます。みんなの計算には一般語だけを渡します。LLMの呼び出しや応募はしません。'))
+            void run('start', choice.value || undefined, true);
+        });
+        toggle.textContent = '試作も作る';
+        actions.insertBefore(plan, toggle);
+      }
+      info.appendChild(node('p', (state.running ? (state.planOnly ? '仕事案のみ。' : '試作あり。') : '') +
+        '新着がない回はLLMを呼びません。仕事案と試作はこの画面に届きます。'));
+      if (state.lastChecked) info.appendChild(node('p', '前回の確認　' + new Date(state.lastChecked).toLocaleString('ja-JP') +
+        '　仕事案 ' + (state.proposed ?? 0) + '件　推論の試行 ' + (state.inferenceAttempts ?? 0) + '回'));
       if (state.running && state.due)
         info.appendChild(
           node('p', '次回予定　' + new Date(state.due).toLocaleString('ja-JP')),
@@ -216,6 +235,14 @@ export function showOperations(container: HTMLElement) {
         const details = document.createElement('details');
         details.appendChild(node('summary', row.title + '　' + row.budget));
         details.appendChild(node('p', row.result));
+        if (/^\d{1,18}$/u.test(row.id)) {
+          const source = document.createElement('a');
+          source.className = 'btn';
+          source.href = 'https://coconala.com/requests/' + row.id;
+          source.referrerPolicy = 'no-referrer';
+          source.textContent = '元の募集を確認';
+          details.appendChild(source);
+        }
         results.appendChild(details);
       }
       const pool = await request<Resource>(
@@ -246,6 +273,11 @@ export function showOperations(container: HTMLElement) {
         error instanceof Error ? error.message : '状態を取得できません。';
       actions.replaceChildren(refresh);
       if (needsLine) {
+        const login = document.createElement('a');
+        login.href = '/noah/profile';
+        login.textContent = 'Noahの登録情報を確認';
+        login.className = 'btn';
+        actions.appendChild(login);
         const line = document.createElement('a');
         line.href = '/noah/esim';
         line.textContent = 'eSIMの案内';

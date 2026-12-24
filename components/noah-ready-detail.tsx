@@ -243,6 +243,12 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const marketPage = detail.listed && noahDetailView(view) === 'market';
   // 一番上の箱の材料（設計書 3.3）。b の材料が無い Agent は a で出す。数は作らない（noahDetailHolders は 1 より小さい時 null）。
   const demo = noahDetailDemo({ example: guide?.examples[0], starter, pin: detail.pin, summary: lead });
+  // An explicitly selected tool takes precedence over a general example.
+  const steps = detail.explanation?.steps.filter(step => step.id.startsWith('tool:')) ?? [];
+  const selected = tool ? steps.find(step => step.label === tool) : steps[0];
+  const described = selected && ((locale === 'ja' && (selected.plainJa || selected.noteJa)) ||
+    selected.flow?.outputs?.slice(0, 4).join(' · ') || selected.note);
+  const example = tool ? described : preview?.output || detail.pin?.get || described || lead;
   const topSample = noahDetailTopSample(noahDetailTopParam(top), { demo });
   const uses = noahDetailUses([...noahPlainUses(detail.explanation?.steps).map((use) => (locale === 'ja' && use.nameJa) || use.name), ...(guide?.examples.map((example) => example.title) ?? [])]);
   const outcome = observation && observation.agent === outcomeAgent && observation.owner === outcomeOwner ? observation.outcome : undefined;
@@ -258,6 +264,9 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
     market={marketPage}
+    delivery={detail.listed && detail.connect.badge !== 'blocked' ? {
+      destination: 'work', example: example?.trim().slice(0, 220), connect: !connected,
+    } : undefined}
     top={topConfig}
     marketPhase={phase}
     usageCases={usageCases}

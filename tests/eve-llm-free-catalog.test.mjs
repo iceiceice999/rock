@@ -52,7 +52,7 @@ void test('Noah caps, reservation and shelf quality are independent of provider 
   const result = compareFreeCatalog(catalog, measured, request);
   const models = result.routes.filter(r => r.callNeuronsCap !== null);
   assert.deepEqual(models.map(r => [r.model, r.callNeuronsCap, r.costMilliYenPerAccepted]),
-    [[small, 103, 2], [large, 201, 3]]);
+    [['@cf/qwen/qwen3.8-27b', 466, null], [small, 103, 2], [large, 201, 3]]);
   assert.equal(result.shelfComparison, small);
   assert.equal(compareFreeCatalog(catalog, measured, { ...request, model: large }).shelfComparison, large);
   assert.equal(compareFreeCatalog(catalog, measured, { ...request, model: 'unknown' }).shelfComparison, null);
