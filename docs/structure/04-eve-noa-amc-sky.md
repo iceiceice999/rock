@@ -545,6 +545,8 @@ sequenceDiagram
 
 ## 4. Sky の位置
 
+- 2026-12-25 [Sky300](../../toolkits/sky-mcp-connector/sky300/README.md) は、公開資料の調査結果と実装済みの操作を分ける。Eveは候補と根拠を比較する。外部サービスの操作や課金の許可を選定結果から推定しない。
+
 - Eve は Sky の市場から道具・Agent・情報を探す。手数料は 05-business.md（当面 0〜低率、まず流通量）。
 - 他人の Agent を使うときの権限は Broker が本人に確認。Sky は価格と評価だけ出す。
 - MCP / A2A / SDK は Sky の接続口。toolkits/, services/sky-agent-runtime, systems/rock-star-os/docs/TOOL-SDK.md が実体。

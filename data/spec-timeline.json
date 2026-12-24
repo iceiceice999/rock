@@ -151,6 +151,23 @@
     {
       "date": "2026-12-25",
       "time": null,
+      "area": "external",
+      "title": "Sky300でサービスの利用条件を比べる",
+      "detail": "300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。公開一覧の300件をAPI"
+      },
+      "status": "code",
+      "evidence": "toolkits/sky-mcp-connector/sky300/tools.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-external-81e826"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
       "area": "noah-find",
       "title": "ホームで成果を受け取る",
       "detail": "Agentをつなぐ前に返る物と受取先を確認し、ホームから受け取った仕事を開く。",
