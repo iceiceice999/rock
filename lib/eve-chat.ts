@@ -1,3 +1,4 @@
+import { NOAH_HAND_LEDGER, designHands, isHandName, type HandName } from './noah-hands.ts';
 import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
 /** Stateless consultation protocol; messages are persisted only by the browser. */
 export type EveChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -39,7 +40,9 @@ export function parseEveChatReply(value: unknown, candidates: EveChatCandidate[]
     const ids = new Set(candidates.map(c => c.id));
     if (!p.steps.every((s: Record<string, unknown>) => s && (s.agentId === null || typeof s.agentId === 'string' && ids.has(s.agentId)) && short(s.role, 180) && short(s.output, 180))) return null;
     const workload = eveChatWorkloads.find(value => value === p.workload);
-    return { reply: data.reply, plan: { name: p.name, summary: p.summary, input: p.input, outcome: p.outcome, acceptance: p.acceptance, ...(workload ? { workload } : {}), steps: p.steps.map((s: EveChatPlan['steps'][number]) => ({ agentId: s.agentId, role: s.role, output: s.output })) } };
+    // 手（作業票 350）: 台帳の ready の手だけ。合わない時は手だけを捨て、計画は残す。
+    const hands = designHands(p.hands) || undefined;
+    return { reply: data.reply, plan: { name: p.name, summary: p.summary, input: p.input, outcome: p.outcome, acceptance: p.acceptance, ...(workload ? { workload } : {}), steps: p.steps.map((s: EveChatPlan['steps'][number]) => ({ agentId: s.agentId, role: s.role, output: s.output })), ...(hands ? { hands } : {}) } };
   } catch { return null; }
 }
 export function eveChatModelMessages(messages: EveChatMessage[], candidates: EveChatCandidate[]) {
@@ -49,8 +52,17 @@ export function eveCandidateHref(id: string) {
   const prefix = 'market:tool:';
   return id.startsWith(prefix) && !noahExternalToolId(id) ? '/noah/tools/' + encodeURIComponent(id.slice(prefix.length)) : noahProjectHref(id);
 }
+/** 「仕事を取ってきて」のような頼みに足す手（作業票 350）。当たらない時は null。 */
+export const EVE_WORK_HANDS: readonly HandName[] = ['earn.sources.read', 'earn.proposal.send'];
+export function eveWorkHands(text: string): HandName[] | null {
+  return /仕事|案件|応募|受注/u.test(text) && /取って|探して|応募して|稼/u.test(text) ? [...EVE_WORK_HANDS] : null;
+}
+/** 前の設計案が持っていた手。設計を直す相談（「もっと短く」など）で、手が黙って消えないようにする。 */
+export function eveKeptHands(messages: EveChatMessage[]): HandName[] | undefined {
+  try { return designHands(JSON.parse(messages.findLast(m => m.role === 'assistant')?.content ?? 'null')?.plan?.hands) || undefined; } catch { return undefined; }
+}
 /** This explicit export contains the design only, never conversation messages. */
 export function evePlanDraft(plan: EveChatPlan, candidates: EveChatCandidate[], id: string) {
-  const guide = [plan.summary, `入力: ${plan.input}`, `成果: ${plan.outcome}`, `合格条件: ${plan.acceptance}`, ...plan.steps.map((s, i) => `${i + 1}. ${s.role} → ${s.output}\n候補: ${candidates.find(c => c.id === s.agentId)?.name ?? '新しく開発'}${s.agentId ? ` ${eveCandidateHref(s.agentId)}` : ''}`), '未検証の設計案。コード・接続先・権限を確認して実装と試運転を行ってください。'].join('\n\n');
+  const guide = [plan.summary, `入力: ${plan.input}`, `成果: ${plan.outcome}`, `合格条件: ${plan.acceptance}`, ...plan.steps.map((s, i) => `${i + 1}. ${s.role} → ${s.output}\n候補: ${candidates.find(c => c.id === s.agentId)?.name ?? '新しく開発'}${s.agentId ? ` ${eveCandidateHref(s.agentId)}` : ''}`), ...(plan.hands?.length ? [`この Agent が持つ手: ${plan.hands.filter(isHandName).map(h => NOAH_HAND_LEDGER[h].label).join('・')}`] : []), '未検証の設計案。コード・接続先・権限を確認して実装と試運転を行ってください。'].join('\n\n');
   return { manifest: { schema: 'noah-agent/1', id: 'eve-' + id.slice(0, 8), version: '1.0.0', name: plan.name, summary: plan.summary, author: '', license: '', adapter: 'source', sourceUrl: null, endpointUrl: null, permissions: [], priceNote: '', guideMarkdown: guide.slice(0, 2000) }, codeMode: 'paste' as const, codeName: '', code: '', rights: false };
 }

@@ -11,8 +11,9 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
-  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, isHandLevel, type HandLevel, type HandMandate, type HandName,
+  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
+import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
@@ -30,6 +31,8 @@ export type NoahHandsApiDeps = {
   isOperator: (owner: string) => Promise<boolean>;
   /** 相手の決まり（作業票 296 がつなぐ）。渡さない間、acks には何も入れられない。 */
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
+  /** 応募を渡す本人のパソコン（作業票 350。NOAH_DOVE が開いている時だけ渡す。無い時は、画面にも入口にも出ない）。 */
+  dispatch?: NoahHandDispatchStore;
   now?: () => number;
   uuid?: () => string;
 };
@@ -39,6 +42,8 @@ const KEYS: Record<string, string[]> = {
   'mandate.agree': ['agentId', 'hands', 'level', 'destinations', 'future', 'sendsPerDay', 'signupsPerMonth', 'months', 'mode', 'acks', 'textVersion'],
   'mandate.revoke': ['agentId'],
   'registration.open': ['callId'],
+  'device.add': ['agentId', 'name'],
+  'device.revoke': ['agentId', 'deviceId'],
   'brake.set': ['scope', 'reason'],
   'brake.clear': ['scope'],
 };
@@ -54,6 +59,8 @@ const int = (value: unknown, min: number, max: number, message: string) => (Numb
 export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   const now = deps.now ?? Date.now, uuid = deps.uuid ?? (() => crypto.randomUUID());
   const known = () => new Map<string, HandLevel>([...Object.keys(NOAH_HAND_SOURCES).map((id) => [id, 'none'] as const), ...deps.destinations().map((d) => [d.id, d.level] as const)]);
+  /** 決まりに何も書いていない相手（本人が注意に同意した時だけ応募できる）。 */
+  const silent = (id: string) => !!deps.rule && NOAH_HAND_NAMES.some((h) => deps.rule!(h, id) === 'silent');
   const mandateView = (m: HandMandate) => ({
     id: m.id, agentId: m.agentId, hands: m.hands, level: m.level, destinations: m.destinations, sendsPerDay: m.sendsPerDay, signupsPerMonth: m.signupsPerMonth,
     mode: m.mode, future: m.future, acks: m.acks.map((a) => a.destination), agreedAt: m.agreedAt, expiresAt: m.expiresAt, revokedAt: m.revokedAt,
@@ -66,16 +73,25 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       open: true, ownerScope,
       ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
       ...(agentId ? { agentHands: designHands(plan?.hands) ?? [] } : {}),
-      destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id })),
+      destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}) })),
       mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: NOAH_MANDATE_ACK_TEXT },
       limits: {
         sendsPerDayDefault: L.sendsPerDayDefault, sendsPerDayMax: L.sendsPerDayMax, signupsPerMonthDefault: L.signupsPerMonthDefault,
         signupsPerMonthMax: L.signupsPerMonthMax, monthsDefault: L.monthsDefault, monthsMax: L.monthsMax,
       },
       mandates: mandates.map(mandateView),
+      ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
       calls: (await deps.store.recent(owner, L.recentCalls, agentId ?? undefined)).map((c) => ({
         id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,
       })),
+    };
+  }
+
+  async function dove(owner: string, agentId: string | null, hands: readonly HandName[]) {
+    const device = await deps.dispatch!.device(owner);
+    return {
+      device: device && { id: device.id, name: device.name, lastSeenAt: device.lastSeenAt },
+      ...(agentId && hands.includes('earn.proposal.send') ? { dove: await deps.dispatch!.counts(owner, agentId, handWindows(now()).sendsSince) } : {}),
     };
   }
 
@@ -135,6 +151,19 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
         const agentId = noahCloudId(b.agentId) ? b.agentId as string : fail('Agent を確認してください。');
         if (!await deps.store.revoke(owner, agentId, now())) fail('止めていない委任状が見つかりません。', 404);
         return json(await view(owner, ownerScope, agentId));
+      }
+      if (action === 'device.add' || action === 'device.revoke') {
+        if (!deps.dispatch) fail('not_found', 404);
+        const agentId = noahCloudId(b.agentId) ? b.agentId as string : fail('Agent を確認してください。');
+        if (action === 'device.revoke') {
+          if (typeof b.deviceId !== 'string' || !await deps.dispatch!.revokeDevice(owner, b.deviceId, now())) fail('つないだパソコンが見つかりません。', 404);
+          return json(await view(owner, ownerScope, agentId));
+        }
+        const name = typeof b.name === 'string' && b.name.trim() && Array.from(b.name.trim()).length <= NOAH_HAND_DISPATCH_LIMITS.deviceNameChars ? b.name.trim() : fail('パソコンの名前は 1〜40 文字にしてください。');
+        const key = newHandDeviceKey();
+        await deps.dispatch!.addDevice({ id: uuid(), ownerId: owner, name, keySha256: await sha256(key), now: now() });
+        // 鍵を返すのは、この 1 回だけ（表には SHA-256 だけ）。
+        return json({ ...await view(owner, ownerScope, agentId), deviceKey: key });
       }
       if (action === 'registration.open') {
         // 手が頼んだ登録を、本人が今ある登録の画面で開くための、その仕事だけの鍵（本人の行だけ。別の本人には、あるか無いかも教えない）。
