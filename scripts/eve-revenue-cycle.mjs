@@ -36,7 +36,7 @@ export function setup(db) {
 }
 
 // Execute only the freshly compiled Noah message builder, never code from a listing or the database.
-async function execute(agent, row, infer, signal) {
+async function execute(agent, row, infer, signal, operation) {
   const file = readNoahArchive(agent.bytes).find((f) => f.name === 'agent.mjs');
   const { messages } = await import(
     'data:text/javascript;base64,' + Buffer.from(file.bytes).toString('base64')
@@ -45,6 +45,8 @@ async function execute(agent, row, infer, signal) {
     agent.selection.model,
     messages(JSON.stringify({ title: row.title, brief: row.visible_text })),
     signal,
+    ['課題', '試作', '検収', '提案', '確認事項'],
+    operation,
   );
 }
 
@@ -138,7 +140,8 @@ export async function cycle({
           agent.bytes,
         ]);
       }
-      output = await execute(agent, row, infer, signal);
+      const operation = key === 'code' ? 'code' : key === 'translation' ? 'synthesize' : 'plan';
+      output = await execute(agent, row, infer, signal, attempt ? 'revise' : operation);
       const errors = inspectDraft(output, brief);
       checks.push({ version, errors });
       if (!errors.length || attempt || feedback === errors.join('。')) break;

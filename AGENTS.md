@@ -41,6 +41,7 @@
 
 読み方の決まり:
 
+- ページ・ファイルの担当は `npm run amc:owners -- plan <URLのパスまたはファイル> …` で引く。AMC が担当別に分け、共用ファイルは現担当に集約し、実装者と別の人員が検収する（[手順](docs/structure/09-repo-layout.md#amc-owners)・[常時巡回](codex/tasks/307-amc-patrol.md)）。
 - 検索は `rg` を使い、地図が示したパスに絞る（例: `rg -n "語" lib/noah-teikibin*.ts`）。`grep -R`・`git grep`・`find`・`ls lib` で全体をなめない。ルートの `.ignore` が、歴史（archive/, docs/evidence/ など）と 1 行が巨大なデータを `rg` から外している。歴史を調べる必要がある task だけ `--no-ignore`。
 - 追記する文書は、書く所だけ読む。`CHANGELOG.md` は先頭 15 行。`docs/structure/07-decisions-from-minutes.md`（311KB）は先頭 5 行を読み、見出しのすぐ下に足す。`codex/tasks/00-index.md`（87KB）は `rg -n` で該当の行を探し、その行だけ直す。
 - `data/` の大きい JSON は全部読まない。`jq` か `rg` で要る所だけ取り出す。
@@ -59,9 +60,8 @@
 - 決定は `docs/structure/07-decisions-from-minutes.md` に日付付きで 1 行足してから、該当 `docs/structure/0X` を直す。新しい日付が古い決定を上書きする。
 - 会話で仕様が決まったら、その日のうちに 3 つをそろえる: ① 07 に行を足す（1 行に 1 つの話題）、② `node scripts/spec-timeline.mjs add` で点を足す（決定 1 つに 1 点。状態つき）、③ コードを直すか作業票を作る。実装が入ったら点の状態を直し、`npm run timeline:sync`。
 - 数字（月額 ¥800 / $8.88、¥410,000、BOM 目標）は候補。Codex は変えない。変えるのは本人。
-- 新サービスは `docs/services/<name>.md` を `04 §3` の書式で先に書く。合格条件（Jev が判定できる数値・真偽）が書けないサービスは作らない。
+- 新サービスは `docs/services/<name>.md` を `04 §3` の書式で先に書く。合格条件（Jev が判定できる数値・真偽）が書けないサービスは作らない。 Noah に載せる Agent を作る時は、まず Eve で作る。作れなかった時は、Eve の穴を記録する（`docs/services/agent-engineering-rules.md`）。
 - 新ハードは `systems/rock-star-os/targets/<profile>/README.md`。profile には入出力・電源・通信・演算上限・表示層だけ。仕事の意味・権限・課金は書かない。
-- Noah に載せる Agent を作る時は、まず Eve で作る。作れなかった時は、Eve の穴を記録する（`docs/services/agent-engineering-rules.md`）。
 - docs/ 直下へ文書を足したら `docs/README.md` に 1 行。設計 JSON（data/design-document-index.json, data/repository-map.json, data/product-baseline.json）が参照するパスを動かしたら同じ PR で更新。
 
 ## 4. 検証
@@ -95,7 +95,7 @@
 消す・意味を変える migration は、上の「やってはいけないこと」のままで、実行の前に本人へ確かめる。migration を当てても、機能の設定（`NOAH_*`・`EVE_*`）は開かない。開くのは本人。
 
 ## 7. 境界（変えない前提）
-
+- Eve言語では指示からAgentを設計し、設計・実行とも本人が選んだ端末内LLM（同意済みの無検閲モデルを含む）を使えるようにする。AMCは全成果を照合し、許可と予算の範囲で再計画を続ける。独立した仕事を止めず、権限や検収は別に保つ。[規則](docs/structure/04-eve-noa-amc-sky.md#eve-local-agents)
 - RockstarOS は一つ。ハード差は hardware profile（02-rockstaros.md）。account が正本、端末は cache。
 - eSIM は RockstarOS の鍵付き回線。GB を売らない。OS 本体を eSIM に入れない（03-esim.md）。
 - mii は Spatial Core（4 Tower + Hub）＋ 差し替え可能な表示層。Tower に OS を 4 コピー入れない（01-mii.md）。

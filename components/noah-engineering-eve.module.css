@@ -180,3 +180,74 @@
 .timelineModels > div > div { min-width: 0; }
 .timelineModels button { min-height: 44px; max-width: 100%; border-radius: 22px; border: 1px solid var(--noah-theme-line, #8886); color: inherit; background: transparent; padding: 8px 14px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .timelineModels button:hover, .timelineModels button[aria-expanded=true] { border-color: #ee852d; background: #ee852d18; }
+
+.modelPanel[popover] .modelOption { min-height: 44px; display: flex; align-items: center; background: transparent; color: inherit; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
+.modelDialog { width: min(360px, 90vw); box-sizing: border-box; border: 1px solid var(--noah-theme-line, #8886); border-radius: 18px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #232129); padding: 20px; overflow-wrap: anywhere; }
+.modelDialog::backdrop { background: #0008; }
+.modelDialog button { min-height: 44px; cursor: pointer; }
+.modelDialog > button, .modelDialog > div > button { display: block; width: 100%; margin-top: 12px; background: transparent; color: inherit; border: 1px solid var(--noah-theme-line, #8886); border-radius: 12px; font: inherit; }
+.modelDialog strong { display: block; margin-bottom: 12px; }
+
+.studioBar, .actions, .quick, .stages { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.studioBar { margin-block:8px 18px; }
+.studioBar > strong { font-size:1.35rem; letter-spacing:-.04em; margin-inline-end:auto; }
+.studioBar:has(.utilities[open]) .utilities { width:100%; }
+.utilities .eve { display:none; }
+.utilities, .reactions, .fold { min-width:0; text-align:start; }
+.utilities summary, .reactions summary, .fold summary { min-height:44px; display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; font-size:.92rem; }
+.utilities summary::after, .fold summary::after, .reactions summary::after { content:''; width:7px; height:7px; border-right:1.6px solid; border-bottom:1.6px solid; transform:rotate(45deg); margin:-4px 4px 0 auto; flex:none; }
+:is(.utilities,.fold,.reactions)[open] > summary::after { transform:rotate(225deg); margin-top:4px; }
+.utilities summary { padding-inline:10px; }
+.utilities[open] { padding:0 12px 12px; border-radius:14px; border:1px solid var(--noah-theme-line,#ddd); }
+.utilities > a, .actions a, .quick a, .plan li a { display:inline-flex; align-items:center; min-height:44px; overflow-wrap:anywhere; color:var(--noah-theme-link,#a44208); }
+.buildUtilities { display:flex; justify-content:center; gap:6px 16px; flex-wrap:wrap; }
+.buildUtilities > details[open] { width:100%; }
+.plan { --edge:var(--noah-theme-line,#ddd); background:var(--noah-theme-bg,transparent); scroll-margin-top:100px; }
+.plan h3 { scroll-margin-block-start:100px; letter-spacing:-.025em; }
+.plan h3 + p { margin:4px 0 14px; }
+.stages { gap:6px 10px; font-size:.82rem; color:var(--noah-theme-muted,#6b625a); }
+.stages span { display:inline-flex; align-items:center; gap:10px; }
+.stages span + span::before { content:''; height:1px; width:12px; background:var(--edge); }
+.stages [aria-current] { font-weight:750; color:var(--noah-theme-link,#a44208); }
+.next { border-inline-start:3px solid var(--noah-theme-link,#a44208); padding-inline-start:12px; margin:12px 0 18px; font-size:.96rem; font-weight:550; }
+.plan .fold, .plan .reactions { border-block-start:1px solid var(--edge); }
+.plan .buildModel { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; margin:0; padding-top:12px; border-top:1px solid var(--edge); }
+.plan .actions { margin-block:14px; }
+.actions > button { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.plan > .actions > .primary { flex:auto; }
+.trial { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:14px 0; font-size:.94rem; }
+.trial label { display:grid; gap:6px; font-weight:600; min-width:0; }
+.trial :is(textarea,select) { font:inherit; font-size:16px; font-weight:400; width:100%; box-sizing:border-box; min-width:0; background:var(--noah-theme-panel,#fff); color:inherit; border:1px solid var(--noah-theme-line,#ddd); border-radius:12px; padding:10px; }
+.trial p, .trial .actions { margin:0; }
+.comparison { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; }
+.comparison section,.voice { background:var(--noah-theme-panel,#fff); border:1px solid var(--noah-theme-line,#ddd); border-radius:14px; padding:14px; min-width:0; }
+.comparison pre,.voice blockquote { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:8px 0 12px; max-height:22rem; overflow:auto; }
+.composer:has(.conversationField) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px; align-items:end; }
+.composer .conversationField { display:contents; }
+.conversationField > textarea { grid-column:1/-1; grid-row:1; min-height:54px; padding:4px 8px; }
+.conversationField > :is(.quick,.composerModel) { grid-area:2/1; padding-right:50px; min-width:0; }
+.conversationField > button[data-eve-voice] { grid-area:2/1; justify-self:end; min-width:44px; padding:0; border-radius:50%; }
+.composer:has(.conversationField) > button[type=submit] { grid-area:2/2; }
+.composer:has(.conversationField) > output { grid-column:1/-1; }
+.quick > button:first-child { border-radius:50%; min-width:44px; padding:0; }
+.quick > button:nth-of-type(2) { border:none; background:transparent; padding:0 4px; overflow-wrap:anywhere; min-width:0; }
+.modelPanel .attachment { min-height:44px; }
+.modelPanel > div:has(.attachment) { display:grid; gap:6px; margin:0 0 8px; }
+@media(max-width:540px) {
+  .plan { padding:12px; }
+  .plan > .actions > button { width:100%; }
+  .stages { font-size:.75rem; gap:5px; }
+  .stages span { gap:5px; }
+  .stages span + span::before { width:6px; }
+  .composer:has(.conversationField) > button[type=submit] { width:44px; height:44px; border-radius:50%; padding:0; font-size:0; gap:0; }
+  .quick { gap:4px; }
+}
+
+.coach { width: min(100%, 920px); margin: 12px auto; text-align: start; }
+.coach > button { border-radius: 999px; gap: 9px; font-size: .92rem; }
+.coach > button span { font-size: .75rem; letter-spacing: .04em; opacity: .8; }
+.coach > button[aria-pressed="true"] { color: var(--noah-theme-link, #a44208); border-color: currentColor; }
+.coachBody { padding: 12px 4px 6px; overflow-wrap: anywhere; }
+.coachBody p { font-weight: 600; margin: 0 0 10px; line-height: 1.6; }
+.coachBody small { display: block; margin-top: 8px; color: var(--noah-theme-muted, #6b625a); }
+.coachBody button { font-size: .9rem; }

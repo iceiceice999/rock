@@ -84,6 +84,16 @@ const failed = (status: number, error: string, extra: Record<string, unknown> = 
 const clip = (value: string, chars: number) => Array.from(value).slice(0, chars).join('');
 const ONE = `SELECT ${NOAH_ASK_COLUMNS} FROM noah_asks WHERE id=? AND owner_id=?`;
 
+// Internal only. Never populated by the public /ask request.
+type PackageParent = { id: string; revision: number; readOnly: boolean };
+const parentGuard = ` AND EXISTS (SELECT 1 FROM work_jobs p WHERE p.id=? AND p.user_id=? AND p.revision=?
+  AND json_extract(p.payload,'$.status')='active'
+  AND json_extract(p.payload,'$.templateId')='noah-package-run'
+  AND json_extract(p.payload,'$.noahPackageRun.state')='running'
+  AND json_extract(p.payload,'$.noahPackageRun.stopRequested')=0
+  AND coalesce(json_extract(p.payload,'$.noahPackageRun.queue.expires'),?)>?
+  AND coalesce(json_extract(p.payload,'$.noahPackageRun.deadline'),?)>?
+  AND json_extract(p.payload,'$.noahPackageRun.steps[' || json_extract(p.payload,'$.noahPackageRun.current') || '].attempts[#-1].askId')=?)`;
 export function createNoahAskService(deps: NoahAskDependencies) {
   const { db, flags } = deps, now = deps.now ?? Date.now, jobs = workStore(db);
   const prepare = (sql: string, ...args: (string | number | null)[]) => db.prepare(sql).bind(...args);
@@ -110,7 +120,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
   /** `POST /api/noah/ask`。受け付けて、202 と、応答の後に続ける仕事（run）を返す。spec-87 の 11.3。 */
   async function ask(owner: string, reviewer: boolean, input: {
     id: string; connectionId: string; tool: string; toolSha256: string; input: Record<string, unknown>; confirm: boolean; screen: 'narrow' | 'wide' | null;
-  }): Promise<NoahAskReply & { run?: () => Promise<void> }> {
+  }, parent?: PackageParent): Promise<NoahAskReply & { run?: () => Promise<void> }> {
     const requestSha256 = await noahFormRequestSha256({ connectionId: input.connectionId, tool: input.tool, toolSha256: input.toolSha256, args: input.input });
     // 同じ操作 ID の再送は、最初に、今の状態で答える（接続や切り替えが、その後で変わっていても、同じ依頼の今を返す。もう 1 回は呼ばない）。
     const replayed = async (): Promise<NoahAskReply | null> => {
@@ -160,7 +170,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
       // 同じ操作 ID の要求が、同時に先に入った時は、その行で答える。そうでなければ、終わっていない依頼が多い。
       return (await replayed()) ?? failed(409, NOAH_ASK_MESSAGES.full);
     }
-    return { ...reply(202, { id: input.id, workId, state: 'queued', mode: 'form', revision: 1 }), run: () => run(owner, input.id, input.input, input.confirm) };
+    return { ...reply(202, { id: input.id, workId, state: 'queued', mode: 'form', revision: 1 }), run: () => run(owner, input.id, input.input, input.confirm, parent) };
   }
 
   /** 握手の表を「動いた」にして、系列へ写す（spec-88 の 9.2）。誰の実行かも、依頼の中身も、書かない。 */
@@ -179,7 +189,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
   }
 
   /** 読み取りだけでない道具を、本人が確かめた記録（名前と、その時の定義の hash の組）を足す。同じ名前の古い組は、置き換える。 */
-  async function confirm(owner: string, connectionId: string, pair: NoahConfirmedTool): Promise<boolean> {
+  async function confirm(owner: string, connectionId: string, pair: NoahConfirmedTool, guard: () => (string | number)[]): Promise<boolean> {
     // 別の依頼が同時に足していた時は、読み直して 1 回だけやり直す（接続の版は進めない: 画面が持っている版で、切れるままにする）。
     for (let attempt = 0; attempt < 2; attempt++) {
       const row = await prepare("SELECT confirmed_tools_json FROM noah_connections WHERE id=? AND owner_id=? AND state='connected'", connectionId, owner).first<{ confirmed_tools_json: string }>();
@@ -187,7 +197,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
       let list: NoahConfirmedTool[] = [];
       try { const value: unknown = JSON.parse(row.confirmed_tools_json); if (Array.isArray(value)) list = value as NoahConfirmedTool[]; } catch { /* 読めない記録は、空として扱う。 */ }
       const next = JSON.stringify([...list.filter((item) => item && item.name !== pair.name), pair]);
-      const written = await prepare("UPDATE noah_connections SET confirmed_tools_json=? WHERE id=? AND owner_id=? AND state='connected' AND confirmed_tools_json=?", next, connectionId, owner, row.confirmed_tools_json).run();
+      const written = await prepare("UPDATE noah_connections SET confirmed_tools_json=? WHERE id=? AND owner_id=? AND state='connected' AND confirmed_tools_json=?" + (guard().length ? parentGuard : ""), next, connectionId, owner, row.confirmed_tools_json, ...guard()).run();
       if (written.meta.changes === 1) return true;
     }
     return false;
@@ -218,8 +228,9 @@ export function createNoahAskService(deps: NoahAskDependencies) {
    * 実行（応答を返した後に続ける）。spec-87 の 11.4。何回呼ばれても、進めるのは 1 回だけ（`queued` の行を取れた時だけ）。
    * `input` は、本人が入力欄に入れた値。`confirm` は、読み取りだけでない道具を、本人が画面で確かめた印。
    */
-  async function run(owner: string, id: string, input: Record<string, unknown>, confirmed: boolean): Promise<void> {
+  async function run(owner: string, id: string, input: Record<string, unknown>, confirmed: boolean, parent?: PackageParent): Promise<void> {
     const at = now();
+    const guard = () => parent ? [parent.id, owner, parent.revision, Number.MAX_SAFE_INTEGER, now(), Number.MAX_SAFE_INTEGER, now(), id] : [];
     const row = await prepare(`UPDATE noah_asks SET state='running',lease_until=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND state='queued' AND stop_requested=0 RETURNING ${NOAH_ASK_COLUMNS}`,
       at + NOAH_ASK_RUN_LIMITS.leaseMs, at, id, owner).first<NoahAskRow>();
     if (!row || !row.tool || !row.tool_sha256) return;
@@ -238,6 +249,9 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     const fail = (error: string) => end('failed', { state: 'failed', error });
     let close: (() => Promise<void>) | null = null;
     try {
+      if (parent && !await prepare('SELECT 1 WHERE 1' + parentGuard, ...guard()).first()) {
+        return await end('stopped', { state: 'cancelled', error: NOAH_ASK_STOP_MESSAGES.stopped });
+      }
       const job = await jobs.get(owner, row.work_id);
       if (job) { const started = startNoahRemoteWork(job, at); if (started !== job) await jobs.update(owner, started, job.revision); }
 
@@ -258,15 +272,17 @@ export function createNoahAskService(deps: NoahAskDependencies) {
       if (!args.ok) return await fail(args.message);
       if (checkNoahToolArgs(tool.inputSchema, args.args) !== null) return await fail(NOAH_ASK_MESSAGES.argsMismatch);
       // 読み取りだけと宣言されていない道具は、最初の 1 回、本人が画面で確かめてから。確かめた後に定義が変わっていたら、確かめ直す。
+      if (parent?.readOnly && !tool.readOnly) return await fail(NOAH_ASK_MESSAGES.needsConfirm);
       if (!tool.readOnly && !again.confirmed.some((item) => item.name === tool.name && item.sha256 === toolSha256)) {
         if (!confirmed) return await fail(NOAH_ASK_MESSAGES.needsConfirm);
-        if (!(await confirm(owner, row.connection_id, { name: tool.name, sha256: toolSha256 }))) return await fail(NOAH_ASK_MESSAGES.interrupted);
+        if (!(await confirm(owner, row.connection_id, { name: tool.name, sha256: toolSha256 }, guard))) return await fail(NOAH_ASK_MESSAGES.interrupted);
       }
       await deps.authorizeAction?.(owner, again.familyKey, tool.name, toolSha256!, confirmed);
       // 呼ぶ直前に、「相手へ送る」の印（tool_calls=1）を付ける。止める事が頼まれていれば、付かない（呼ばない）。
       // 印を付けてから呼ぶので、実行の場が途中で落ちても、後始末（lib/noah-sweep.ts）が、「送っていない」と「送ったかもしれない」を分けられる。
       // 版（revision）は進めない: 画面が持っている版で、「止める」がそのまま通る。
-      const marked = await prepare('UPDATE noah_asks SET tool_calls=1 WHERE id=? AND owner_id=? AND finished_at IS NULL AND stop_requested=0', id, owner).run();
+      const marked = await prepare('UPDATE noah_asks SET tool_calls=1 WHERE id=? AND owner_id=? AND finished_at IS NULL AND stop_requested=0 AND tool_calls=0 AND lease_until>?'
+        + (parent ? parentGuard : ''), id, owner, now(), ...guard()).run();
       if (marked.meta.changes !== 1) {
         const current = await readOne(owner, id);
         if (!current || current.finished_at !== null) return;

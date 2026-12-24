@@ -43,7 +43,7 @@ const originalText = (el: Element) => el.getAttribute(EYE_ORIGINAL_ATTRIBUTE) ??
 /** 住所を、操作の頁に直す。/eye と短い住所（/gemini など）は、行き先の頁。 */
 export function eyePageOf(pathname: string): string {
   const path = (pathname || '/').split('?')[0].replace(/\/+$/, '') || '/';
-  if (path === '/eye') return '/noah';
+  if (path === '/eye' || path === '/eye/preview') return '/noah';
   return (noahShortPageDestination(path)?.split('?')[0] ?? path) || '/';
 }
 
@@ -96,12 +96,15 @@ const DETAIL: EyePartDef[] = [
 ];
 
 /** 汎用の部品（どの頁でも、上の表に無い物）。内側の物が先。 */
-const GENERIC: Array<{ type: string; sel: string; d: number }> = [
+const GENERIC: Array<{ type: string; sel: string; d: number; test?: (el: Element) => boolean }> = [
   { type: 'image', sel: 'img, video, picture, canvas, svg[role="img"]', d: 3 },
   { type: 'heading', sel: 'h1, h2, h3, h4', d: 2 },
   { type: 'link', sel: 'a[href]', d: 2 },
-  { type: 'button', sel: 'button, summary, [role="button"], input[type="submit"]', d: 2 },
+  { type: 'button', sel: 'button, summary, [role="button"], [role="tab"], input[type="submit"]', d: 2 },
   { type: 'text', sel: 'p, label, figcaption, blockquote', d: 3 },
+  // 2026-12-14: 札・数・名前など、p の外にある短い文字（span・strong・div など）も、文として選んで名前を変えられる。
+  // リンク・ボタン・見出し・段落・カードの中の文字は、外側の物（開ける物・見出し）を選ぶので、ここでは取らない。
+  { type: 'text', sel: 'span, strong, em, b, i, small, div, dt, dd, td, th, time, code, mark', d: 3, test: ownText },
   { type: 'block', sel: 'article, li, [role="listitem"], figure, form', d: 2 },
   { type: 'section', sel: 'section, details, nav, aside, header, footer, main', d: 1 },
 ];
@@ -173,12 +176,21 @@ export function eyePartOf(node: Element | null, page: string, t: EyeT, host: Ele
   }
   for (let n = node; n && !top(n); n = n.parentElement) {
     for (const def of defs) if (def.container && n.matches(def.sel)) return makePart(n, def, def.type, def.d, page, t, typeof def.src === 'string' ? def.src : def.src(n));
-    for (const g of GENERIC) if (n.matches(g.sel) && visible(n)) return makePart(n, null, g.type, g.d, page, t, genericSource(n, page));
+    for (const g of GENERIC) if (n.matches(g.sel) && (!g.test || g.test(n)) && visible(n)) return makePart(n, null, g.type, g.d, page, t, genericSource(n, page));
   }
   return eyePagePart(page, t, node?.ownerDocument ?? document);
 }
 export function eyePagePart(page: string, t: EyeT, doc: Document): EyePart {
   return { el: doc.body, type: 'page', d: 0, src: eyePageSource(page), def: null, page, key: 'page', movable: false, name: t('n.page'), title: [], desc: [] };
+}
+/** 自分の直下に文字がある、短い文字の要素か（開ける物・見出し・段落・カードの中は除く）。 */
+const OUTER_TEXT = 'a[href], button, summary, [role="button"], [role="tab"], h1, h2, h3, h4, p, label, figcaption, blockquote, li[data-agent-pin-id]';
+function ownText(el: Element): boolean {
+  if (el.parentElement?.closest(OUTER_TEXT)) return false;
+  let text = '';
+  for (const child of Array.from(el.childNodes)) if (child.nodeType === 3) text += (child as Text).data;
+  text = text.replace(/\s+/g, ' ').trim();
+  return text.length > 0 && text.length <= 200 && el.children.length <= 4;
 }
 function visible(el: Element): boolean {
   const box = el as HTMLElement;
@@ -213,6 +225,29 @@ export function eyeFind(key: string, page: string, doc: Document): EyeTarget[] {
 
 function cssEscape(value: string) {
   return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, '\\$&');
+}
+
+/** Eye の帯の「ページ」で選べる Noah の頁（2026-12-14。押して進むだけで、ほかの頁へ行けるように）。 */
+export const EYE_PAGES: ReadonlyArray<{ href: string; ja: string; en: string }> = [
+  { href: '/noah', ja: 'ホーム', en: 'Home' },
+  { href: '/noah/learn', ja: '学ぶ', en: 'Learn' },
+  { href: '/noah/saved', ja: '保存したもの', en: 'Saved' },
+  { href: '/noah/activity', ja: '活動', en: 'Activity' },
+  { href: '/noah/help', ja: '使い方', en: 'Help' },
+  { href: '/noah/devices', ja: '端末', en: 'Devices' },
+  { href: '/noah/network', ja: '接続', en: 'Connections' },
+  { href: '/noah/preferences', ja: '設定', en: 'Settings' },
+  { href: '/noah/engineering', ja: '作る', en: 'Build' },
+];
+/** Agent の詳細の住所か（/noah/agents/…・/noah/ready/agent・/noah/discover/agent）。 */
+export const eyeIsDetail = (page: string) => /^\/noah\/(?:agents\/[^/]+|ready\/agent|discover\/agent)$/.test(page);
+/** 頁の短い名前（帯の「ページ」に出す）。表に無い頁は、住所の最後の部分。 */
+export function eyePageName(page: string, lang: 'en' | 'ja'): string {
+  const known = EYE_PAGES.find(entry => entry.href === page);
+  if (known) return known[lang];
+  if (eyeIsDetail(page)) return lang === 'ja' ? 'Agent の詳細' : 'Agent detail';
+  const last = page.split('/').filter(Boolean).pop() ?? '';
+  return last.length > 24 ? last.slice(0, 23) + '…' : last || (lang === 'ja' ? 'ホーム' : 'Home');
 }
 
 /** 構造の木: 頁、表の部品（読む順）、見出しと節。多すぎる時は 240 まで。 */

@@ -23,7 +23,8 @@ function subscribeToConnection(update: () => void) {
 export default function NoahBrowserAccess({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const search = useSearchParams();
-  const account = pathname === '/noah/account';
+  // Eye の住所（/eye/noah/account。作業票 304）でも、同じ頁として見分ける。
+  const account = pathname === '/noah/account' || pathname === '/eye/noah/account';
   // 読むだけの頁は、保存先を待たずに子を描く（docs/noah/spec-251-first-result.md の 2.1・2.2）。保存先を作る通信は、裏で同時に進める。
   // 子の中の、本人が要る読み込みは useNoahBrowserReady() が true になってから始め、本人が要る操作は noahBrowserStarted() を待ってから送る。
   const open = !account && noahOpensBeforeSession(pathname, new URLSearchParams(search?.toString() ?? ''));

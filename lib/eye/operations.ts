@@ -1,10 +1,13 @@
-import { noahStaffSignInHref } from '../noah-navigation.ts';
+import { suggestedRoles } from './needs.ts';
+import { roles } from '../eve-revenue-roles.ts';
+import { noahNeedStoreLoad } from '../noah-need-store.ts';
 import { OWNER_SCOPE_HEADER } from '../owner-intent.ts';
 import { connectRevenue } from '../eve-revenue-connect.ts';
 
 type Status = {
   ownerScope: string;
   ready?: boolean;
+  priority?: string;
   running: boolean;
   state: string;
   turns: number;
@@ -24,7 +27,7 @@ type Resource = {
 const path = '/api/noah/eve-revenue';
 export function showOperations(container: HTMLElement) {
   const controller = new AbortController();
-  let needsSignIn = false;
+  let needsLine = false;
   let scope = '';
   const node = (tag: string, text: string, cls = '') => {
     const el = document.createElement(tag);
@@ -32,7 +35,7 @@ export function showOperations(container: HTMLElement) {
     el.className = cls;
     return el;
   };
-  const note = node('p', '運営者アカウントを確認しています。');
+  const note = node('p', '利用権を確認しています。');
   note.setAttribute('role', 'status');
   container.replaceChildren(node('h2', '収益Agent'), note);
   async function request<T>(url: string, body?: unknown): Promise<T> {
@@ -56,10 +59,12 @@ export function showOperations(container: HTMLElement) {
       ownerScope?: string;
     };
     if (!response.ok) {
-      if (response.status === 403 || response.status === 401) {
-        needsSignIn = true;
-        throw Error('Noahの運営者アカウントでサインインしてください。');
+      if (response.status === 401) {
+        needsLine = true;
+        throw Error('この端末でeSIMの利用権を確認できません。開通済みの端末でEyeを開き、更新してください。');
       }
+      if (response.status === 403 && data.error === 'forbidden')
+        throw Error('この会員には運転権限がありません。');
       if (data.error === 'skills')
         throw Error('登録情報でスキルと再利用の設定を確認してください。');
       throw Error(
@@ -98,8 +103,8 @@ export function showOperations(container: HTMLElement) {
     results = node('div', '', 'op-results');
   for (const part of [info, actions, links, results])
     container.appendChild(part);
-  async function run(action: 'start' | 'stop' | 'status') {
-    needsSignIn = false;
+  async function run(action: 'start' | 'stop' | 'status', priority?: string) {
+    needsLine = false;
     actions.replaceChildren();
     results.replaceChildren();
     info.replaceChildren();
@@ -115,9 +120,17 @@ export function showOperations(container: HTMLElement) {
       if (action === 'start' && !state.running) {
         if (state.ready === false)
           throw Error('登録情報でスキルと再利用の設定を確認してください。');
+        if (
+          priority &&
+          !suggestedRoles(await noahNeedStoreLoad(), Date.now()).some(
+            (r) => r.id === priority,
+          )
+        )
+          throw Error('端末の設定が変わりました。更新してください。');
         const agentId = await connectRevenue(request);
         state = await request<Status>(path, {
           action: 'start',
+          priority,
           agentId,
           confirm: true,
         });
@@ -130,6 +143,43 @@ export function showOperations(container: HTMLElement) {
           state.turns + '周',
         ]),
       ].join('　');
+      const choice = document.createElement('select');
+      choice.setAttribute('aria-label', '優先する分野');
+      choice.add(new Option('分野を指定しない', ''));
+      if (!state.running) {
+        const suggest = button('この端末の困りごとから選ぶ', async () => {
+          suggest.disabled = true;
+          const options = suggestedRoles(await noahNeedStoreLoad(), Date.now());
+          if (!suggest.isConnected) return;
+          if (!options.length) {
+            suggest.replaceWith(
+              node('p', '許可済みの相談・メモ・検索に合う分野がありません。'),
+            );
+            return;
+          }
+          for (const r of options) choice.add(new Option(r.label, r.id));
+          suggest.replaceWith(
+            choice,
+            node(
+              'p',
+              '開始時に選んだ分野だけを送り、停止まで登録スキルの範囲で優先します。',
+            ),
+          );
+        });
+        info.appendChild(
+          node(
+            'p',
+            'この端末で許可したEveへの音声相談・メモ・検索などを端末内で照合します。',
+          ),
+        );
+        info.appendChild(suggest);
+      } else if (state.priority)
+        info.appendChild(
+          node(
+            'p',
+            '優先分野　' + roles.find((r) => r[0] === state.priority)?.[2],
+          ),
+        );
       const toggle = button(state.running ? '停止する' : '開始する', () => {
         if (state.running) void run('stop');
         else if (
@@ -137,7 +187,7 @@ export function showOperations(container: HTMLElement) {
             '専用Agentを作成・接続し、停止するまで公開募集を探索します。登録スキルを照合し、みんなの計算には一般語だけを渡します。試作は無料クラウドで行います。応募・送金はしません。',
           )
         )
-          void run('start');
+          void run('start', choice.value || undefined);
       });
       toggle.classList.add('go');
       actions.replaceChildren(toggle, refresh);
@@ -194,12 +244,14 @@ export function showOperations(container: HTMLElement) {
       if (controller.signal.aborted) return;
       note.textContent =
         error instanceof Error ? error.message : '状態を取得できません。';
-      if (needsSignIn) {
-        const login = document.createElement('a');
-        login.href = noahStaffSignInHref('/eye');
-        login.textContent = '運営者サインイン';
-        actions.replaceChildren(login, refresh);
-      } else actions.replaceChildren(refresh);
+      actions.replaceChildren(refresh);
+      if (needsLine) {
+        const line = document.createElement('a');
+        line.href = '/noah/esim';
+        line.textContent = 'eSIMの案内';
+        line.className = 'btn';
+        actions.appendChild(line);
+      }
     }
   }
   void run('status');

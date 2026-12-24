@@ -1,0 +1,8 @@
+eve 1
+agent 商品台帳 {
+  goal "SKUごとの色とサイズを確定する。色の不一致は処理を停止し、サイズ未確定は明示する。"
+  prove SKU -> 色, サイズ?
+  budget 2
+  skill 色確認 via resolve cost 1 gives 色
+  skill サイズ確認 via resolve cost 1 gives サイズ
+}

@@ -26,7 +26,7 @@ async function fixture(t) {
   await app.store.mintCompany(20, 'test', app.f.time());
   return { pool, app, a, b };
 }
-test('operator-only intake requires pinned accounts and respects public shutdown or drain', async () => {
+void test('operator-only intake requires pinned accounts and respects public shutdown or drain', async () => {
   const settings = {
     NOAH_COMPUTE_OPERATOR_POOL: 'on',
     NOAH_REVIEWER_USER_IDS: 'a,noah-browser:b',
@@ -50,7 +50,7 @@ test('operator-only intake requires pinned accounts and respects public shutdown
     null,
   );
 });
-test('two owners verify one public label batch, reuse its receipt, and never receive raw listings', async (t) => {
+void test('two owners verify one public label batch, reuse its receipt, and never receive raw listings', async (t) => {
   const { pool, a, b, app } = await fixture(t);
   const first = await pool.rank(cards, undefined, active);
   assert.equal(first.report.via, 'waiting', JSON.stringify(first.report));
@@ -74,7 +74,7 @@ test('two owners verify one public label batch, reuse its receipt, and never rec
   assert.deepEqual(await pool.rank(cards, undefined, active), done);
   assert.equal((await app.store.ledger.audit()).balanced, true);
 });
-test('closed uses fixed reference, stop cancels pending work and refunds company balance', async (t) => {
+void test('closed uses fixed reference, stop cancels pending work and refunds company balance', async (t) => {
   const { pool, app } = await fixture(t);
   assert.equal(
     (await revenuePool(app.f.db, null).rank(cards, undefined, active)).report

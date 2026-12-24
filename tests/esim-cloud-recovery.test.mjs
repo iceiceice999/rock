@@ -341,6 +341,19 @@ void test('Noah uses the verified eSIM owner with an explicit scope and rechecks
   for (const [path, method] of [['/api/noah/session', 'GET'], ['/api/noah/profile', 'GET'], ['/api/noah/registration', 'POST'], ['/api/noah/ask', 'POST'], ['/api/noah/ask/result-id', 'GET']]) {
     assert.equal(await authenticate(req(path, method)), f.owner);
   }
+  const eye = '/api/noah/eve-revenue';
+  for (const method of ['GET', 'POST']) {
+    assert.equal(await authenticate(req(eye, method)), f.owner);
+    for (const path of ['/api/noah/cloud-agents', '/api/noah/personal-agents']) {
+      await assert.rejects(authenticate(req(path, method)), /UNAUTHORIZED/);
+      assert.equal(await authenticateEsimCloudRequest(req(path, method), f.db, {
+        ...f.config, NOAH_REVIEWER_USER_IDS: f.owner,
+      }), f.owner);
+    }
+  }
+  await assert.rejects(authenticate(req(eye, 'POST', key.token, 'https://evil.test')), /ORIGIN/);
+  await assert.rejects(authenticate(req(eye, 'GET', oldKey.token)), /UNAUTHORIZED/);
+  await assert.rejects(authenticate(req(eye, 'DELETE')), /UNAUTHORIZED/);
   await assert.rejects(authenticate(req('/api/noah/session', 'GET', oldKey.token)), /UNAUTHORIZED/, 'older scopes never gain Noah automatically');
   await assert.rejects(authenticate(req('/api/os/access')), /UNAUTHORIZED/);
   await assert.rejects(authenticate(req('/api/noah/publisher', 'POST')), /UNAUTHORIZED/);
@@ -353,6 +366,7 @@ void test('Noah uses the verified eSIM owner with an explicit scope and rechecks
   assert.equal((await session(req('/api/noah/session'))).status, 200);
   await assert.rejects(f.store.authenticate(key.token, 'noah', key.expiresAt), /UNAUTHORIZED/);
   await f.store.revoke(f.owner, orderId, key.id);
+  await assert.rejects(authenticate(req(eye)), /UNAUTHORIZED/);
   assert.equal((await session(req('/api/noah/session'))).status, 401);
 });
 

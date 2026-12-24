@@ -37,7 +37,7 @@ function trace(points: readonly Point[], width: number, height: number, spriteWi
   const edge = spriteWidth / 2 + 8;
   const top = spriteHeight + 4;
   const innerWidth = Math.max(1, width - 2 * edge);
-  const innerHeight = Math.max(1, height - top - 12);
+  const innerHeight = Math.max(1, height - top - 24);
   let distance = 0;
   for (let leg = 0; leg < points.length; leg++) {
     const [a, b, c, d] = [-1, 0, 1, 2].map(offset => points[(leg + offset + points.length) % points.length]);
@@ -69,6 +69,7 @@ function positionOnPath(path: Path, progress: number) {
 type Walker = {
   spec: (typeof MASCOTS)[number];
   element: HTMLElement;
+  sprite: HTMLElement;
   path: Path | null;
   width: number;
   height: number;
@@ -97,11 +98,12 @@ function advance(walker: Walker, path: Path, dt: number, compact: boolean) {
 }
 
 /** Move the two small sprite elements without rerendering the home. */
-export function startNoahMascotWalk(layer: HTMLDivElement) {
+export function startNoahMascotWalk(layer: HTMLDivElement, still = false) {
   const walkers: Walker[] = MASCOTS.flatMap(spec => {
     const element = layer.querySelector<HTMLElement>(`[data-noah-mascot="${spec.name}"]`);
-    return element ? [{
-      spec, element, path: null, width: 0, height: 0,
+    const sprite = element?.querySelector<HTMLElement>('[data-noah-mascot-art]');
+    return element && sprite ? [{
+      spec, element, sprite, path: null, width: 0, height: 0,
       right: spec.facesRight, progress: .02, step: 0, wait: 0,
     }] : [];
   });
@@ -109,9 +111,10 @@ export function startNoahMascotWalk(layer: HTMLDivElement) {
   let width = 0, height = 0;
   let pending: number | null = null, last: number | null = null;
   let elapsed = 0;
+  const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches;
 
   function schedule() {
-    if (!document.hidden && width >= 120 && height >= 112 && pending === null) {
+    if (!still && !document.hidden && width >= 120 && height >= 112 && pending === null) {
       pending = requestAnimationFrame(draw);
     }
   }
@@ -134,10 +137,11 @@ export function startNoahMascotWalk(layer: HTMLDivElement) {
       walker.path = trace(walker.spec.waypoints, width, height, walker.width, walker.height);
       walker.element.style.width = `${walker.width}px`;
       walker.element.style.height = `${walker.height}px`;
-      walker.element.style.backgroundSize = `${walker.width * FRAME_COUNT}px ${walker.height * 2}px`;
+      walker.sprite.style.backgroundSize = `${walker.width * FRAME_COUNT}px ${walker.height * 2}px`;
       walker.element.hidden = !visible;
     }
-    if (visible) schedule();
+    if (visible && still) draw(0);
+    else if (visible) schedule();
     else stop();
   }
 
@@ -148,17 +152,19 @@ export function startNoahMascotWalk(layer: HTMLDivElement) {
     elapsed += dt;
     for (const walker of walkers) {
       if (!walker.path) continue;
-      const travel = advance(walker, walker.path, dt, width < 540);
+      const paused = still || walker.element.matches(':focus-visible, :active') || (canHover && walker.element.matches(':hover'));
+      const travel = paused ? 0 : advance(walker, walker.path, dt, width < 540);
       walker.step = (walker.step + travel / (walker.width * .66)) % 1;
       const point = positionOnPath(walker.path, walker.progress);
       if (Math.abs(point.dx) > .7) walker.right = point.dx > 0;
-      const moving = travel > 0 || walker.wait === 0;
+      const moving = !paused && (travel > 0 || walker.wait === 0);
       const pose = Math.floor((moving ? walker.step : (elapsed / 2.4) % 1) * FRAME_COUNT);
       const x = point.x - walker.width / 2;
       const y = point.y - walker.height;
       const direction = walker.right === walker.spec.facesRight ? 1 : -1;
-      walker.element.style.transform = `translate3d(${x}px, ${y}px, 0) scaleX(${direction})`;
-      walker.element.style.backgroundPosition = `${-pose * walker.width}px ${moving ? 0 : -walker.height}px`;
+      walker.element.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      walker.sprite.style.transform = `scaleX(${direction})`;
+      walker.sprite.style.backgroundPosition = `${-pose * walker.width}px ${moving ? 0 : -walker.height}px`;
     }
     schedule();
   }

@@ -1,0 +1,34 @@
+eve 2
+# 架空の設計メモ。同じ読み方を2人に渡す。
+scheme 原文係(資料) = pick {
+  quote 資料
+  tries 1
+}
+
+agent {
+  goal "設計の引き継ぎ書を作る。決定事項はUSB給電を採用する。未解決の課題は待機電流の実測値がないこと。"
+  budget 3
+
+  spawn 決定 = 原文係(依頼) {
+    role "設計担当"
+    for "決定済みの給電方法を抜き出す"
+    expect "決定文が原文と一致する"
+    contains "USB給電"
+  }
+  spawn 課題 = 原文係(依頼) {
+    role "試験担当"
+    for "まだ測っていない項目を抜き出す"
+    expect "未測定の事項が原文と一致する"
+    contains "待機電流"
+  }
+  spawn 引継書 = render(決定, 課題) {
+    role "編集担当"
+    for "確認した2人の成果をまとめる"
+    expect "決定と未決の両方が原文で残る"
+    format "【決定】{決定}　【未決】{課題}"
+    carries 決定
+    carries 課題
+    tries 1
+  }
+  return 引継書
+}

@@ -56,3 +56,17 @@ exercise(b"EVE CANCEL")
 exercise(b"EVE BUILD")
 
 assert spoken == ["完了"]
+
+# On reconnect a lost acknowledgement must not create a second result file.
+import tempfile
+with tempfile.TemporaryDirectory() as directory:
+    eve.ROOT = Path(directory)
+    for _ in range(2):
+        peer = Peer([b'EVE READY 24 240 135 0 1', b'RESULT a1234567 1 15 12 1200 75 85 79 0'])
+        try:
+            eve.session(peer, Pool())
+        except StopIteration:
+            pass
+        assert b'LOCAL PULL\n' in peer.sent
+        assert b'LOCAL ACK a1234567 1\n' in peer.sent
+    assert len(list(eve.ROOT.rglob('*.json'))) == 1

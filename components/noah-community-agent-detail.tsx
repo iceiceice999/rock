@@ -1,4 +1,5 @@
 'use client';
+import NoahAgentShare from './noah-agent-share';
 import { NoahText } from '@/components/noah-locale';
 
 
@@ -298,6 +299,7 @@ export default function NoahCommunityAgentDetail({
       provider={entry.author}
       summary={entry.summary}
       category="Agent本体候補"
+      meta={<NoahAgentShare kind="catalog" id={entry.id} name={entry.name} summary={entry.summary} />}
       feedbackId={entry.id}
       media={media}
       usageCases={[{ title: '依頼とファイルから仕事を進める', input: '依頼内容・ファイル', output: '実行結果と保存先' }]}

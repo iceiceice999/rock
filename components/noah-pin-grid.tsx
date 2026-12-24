@@ -34,8 +34,9 @@ export function NoahInstantArt({ id }: { id: NoahInstantId }) {
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert }: {
+export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert }: {
   /** カードの並びの、いちばん前に置く key の付いた 1 つ（仕様書 250 の 2.4 の 2。初めての人への「使い方」のカード）。 */
+  onPickModel?: (item: NoahPinView) => void;
   lead?: ReactNode;
   entries?: ReactNode;
   mobileHome?: boolean;
@@ -67,9 +68,11 @@ export default function NoahPinGrid({ items, signedIn, waitingScope = false, own
         art={<NoahInstantArt id={instant} />} meta={t('登録なし・その場で答えます')} />;
       // Noah の中では頼めない、外で見つかっただけの Agent の札（仕様書 251 の 1.5）。広告の札（notice）と同じく、下の行の最初に字で書く。
       const introduced = item.introduced ? <span title={t('Noah の中では、まだ頼めません。配布元で使えます。')} data-noah-introduced="">{t('紹介のみ')}</span> : null;
+      const pick = onPickModel && !item.introduced && !item.marketplace ? () => onPickModel(item) : undefined;
       const lead = introduced && <>{introduced} · </>;
       return <NoahAgentPin key={item.id} id={item.id} name={item.pinVideo ? item.name : pin?.title ?? item.name} topic={item.topic} shape={item.shape}
-        summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} href={noahCardHref(item, Object.fromEntries(params)) ?? noahReadyDetailHref(item.id)} plain={plain}
+        summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} onSelect={pick}
+        href={pick ? undefined : noahCardHref(item, Object.fromEntries(params)) ?? noahReadyDetailHref(item.id)} plain={plain}
         cover={item.marketplace?.cover}
         diagram={pin ? { scene: pin.scene, tone: index } : undefined} video={item.pinVideo}
         videoTitleJa={locale === 'ja' ? item.pinVideoTitleJa : undefined}

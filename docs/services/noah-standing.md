@@ -38,3 +38,5 @@
 2. `NOAH_STANDING_KEY` を、Git の外で作って置く（例: 手元の端末で `openssl rand -hex 32`。ログ・PR・チャットに書かない）。
 3. `NOAH_STANDING=on` を置いて、今の保存版を配備し直す。
 4. 止める時は、`NOAH_STANDING` を外して配備し直す。予定・記憶・知らせは残る。開け直すと、続きから進む。
+
+- 2026-12-14: 外へ書く段（Agent の「手」・委任状・門・手の記録）は [手](noah-hands.md)（作業票 293。設定 `NOAH_HANDS`、閉じたまま）。

@@ -337,3 +337,12 @@ void test('consent belongs to one owner, target and exact role/model version', (
   assert.equal(skyEveConsentKey('', f.device, f.agent.id), '');
   assert.equal(skyEveConsentKey('alice', undefined, f.agent.id), '');
 });
+
+void test('Noah device choice keeps the exact target on the live engineering page', () => {
+  const f = fixture();
+  const url = new URL(skyEveDevicePath(f.reference, '', 'noah'), 'https://avoado.si');
+  assert.equal(url.pathname, '/noah/engineering');
+  assert.equal(url.searchParams.get('mode'), 'device');
+  assert.equal(url.hash, '#eve-compose');
+  assert.deepEqual(readSkyEveSelection(Object.fromEntries(url.searchParams)), { kind: 'device', ...f.reference });
+});

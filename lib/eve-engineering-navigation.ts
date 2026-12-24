@@ -10,6 +10,6 @@ export function eveEngineeringNavigation(engineering: unknown, language: unknown
     locale, search,
     consultation: engineeringEveHref(step, locale),
     catalog: '/noah/engineering/combinations' + search,
-    device: '/os/eve' + search + '&mode=device#eve-compose',
+    device: '/noah/devices' + search,
   };
 }

@@ -5,7 +5,8 @@ import { InstallError } from './noah-source-fetch.mjs';
 const running = new WeakSet();
 
 // Compare the exact same prompts the generated Agent will send through Noah's relay.
-export async function compareEngineeringModels(rules, manager, signal, infer = localModel) {
+export async function compareEngineeringModels(rules, manager, signal, infer = localModel,
+  { rejectEcho = false, onTrial } = {}) {
   if (running.has(manager)) throw new InstallError('このMacでモデルを比較中です。終了後にもう一度試してください。', 409);
   running.add(manager);
   try {
@@ -23,7 +24,7 @@ export async function compareEngineeringModels(rules, manager, signal, infer = l
       };
       const start = performance.now();
       let passed = 0, completed = 0;
-      for (const example of rules.examples) {
+      for (const [index, example] of rules.examples.entries()) {
         signal.throwIfAborted();
         try {
           const messages = [{ role: 'system', content: engineeringInstructions(rules) }, { role: 'user', content: example.prompt }];
@@ -31,10 +32,16 @@ export async function compareEngineeringModels(rules, manager, signal, infer = l
           await validate();
           const choice = reply.choices[0], answer = choice.message.content;
           completed++;
-          if (choice.finish_reason === 'stop' && example.includes.every(term => answer.includes(term)) &&
-              example.excludes.every(term => !answer.includes(term))) passed++;
+          const missing = example.includes.filter(term => !answer.includes(term));
+          const forbidden = example.excludes.filter(term => answer.includes(term));
+          const echo = rejectEcho && answer.replace(/\s+/gu, '') === example.prompt.replace(/\s+/gu, '');
+          const finished = choice.finish_reason === 'stop';
+          const matched = finished && !echo && !missing.length && !forbidden.length;
+          if (matched) passed++;
+          onTrial?.({ model: candidate.id, index, answer, finished, echo, missing, forbidden, matched });
         } catch {
           signal.throwIfAborted();
+          onTrial?.({ model: candidate.id, index, matched: false, error: 'incomplete' });
           break;
         }
       }

@@ -23,6 +23,9 @@ import * as pinScene from '../../../lib/noah-pin-scene.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
 import * as readyView from '../../../lib/noah-ready-view.ts';
 import * as navigation from '../../../lib/noah-navigation.ts';
+import * as detailShare from '../../../lib/noah-detail-share.ts';
+import * as featuredCards from '../../../lib/noah-featured-cards.ts';
+import * as publicOrigin from '../../../lib/noah-public-origin.ts';
 import * as agentShare from '../../../lib/noah-agent-share.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import * as theaterFilms from '../../../lib/noah-theater-films.ts';
@@ -34,6 +37,8 @@ import * as resultMedia from '../../../lib/noah-result-media.ts';
 import * as workView from '../../../lib/noah-work-view.ts';
 import * as profileLinks from '../../../lib/noah-profile-links.ts';
 import * as profileContract from '../../../lib/noah-profile-contract.ts';
+import * as trustRules from '../../../lib/noah-trust.ts';
+import * as trustText from '../../../lib/noah-i18n-trust.ts';
 import * as profileAgentView from '../../../lib/noah-profile-agent-view.ts';
 import * as noahPublicationForm from '../../../lib/noah-publication-form.ts';
 import * as explanation from '../../../lib/noah-agent-explanation.ts';
@@ -175,6 +180,10 @@ export function screen(options = {}) {
     scrollTo: options.scrollTo,
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
   };
+  if (options.notifications) {
+    context.Notification = context.window.Notification = options.notifications;
+    context.window.PushManager = class PushManager {};
+  }
   if (options.matchMedia) context.window.matchMedia = options.matchMedia;
   if (options.IntersectionObserver) context.IntersectionObserver = options.IntersectionObserver;
   if (options.passkeys) {
@@ -268,6 +277,12 @@ export function screen(options = {}) {
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-standing-contract') return load('lib/noah-standing-contract.ts');
+      // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-scam-guard') return load('lib/noah-scam-guard.ts');
+      if (id === '@/components/noah-scam-guard') return load('components/noah-scam-guard.tsx');
+      if (id === '@/lib/noah-trust') return trustRules;
+      if (id === '@/lib/noah-i18n-trust') return trustText;
+      if (id === '@/components/noah-trust-settings') return load('components/noah-trust-settings.tsx');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');
@@ -291,7 +306,14 @@ export function screen(options = {}) {
       if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
       if (id === '@/components/noah-home-mascots') return load('components/noah-home-mascots.tsx');
       if (id === '@/lib/noah-point-market') return load('lib/noah-point-market.ts');
-      if (id === '@/lib/noah-market-view') return marketView;
+      if (id === '@/lib/noah-market-view' || id === './noah-market-view.ts') return marketView;
+      // 掲載中の詳細の一番上の箱と、売り買いの段階の式（作業票 297。通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-detail-top') return load('lib/noah-detail-top.ts');
+      if (id === '@/lib/noah-market-phase') return load('lib/noah-market-phase.ts');
+      if (id === 'react-dom') return { createPortal: children => children };
+      if (id === '@/lib/noah-detail-share') return detailShare;
+      if (id === '@/lib/noah-featured-cards') return featuredCards;
+      if (id === '@/lib/noah-public-origin') return publicOrigin;
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;
