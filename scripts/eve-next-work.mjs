@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { nextWork, checkProposals, describeWork } from '../lib/eve-next-work.ts';
 import { operationRunner } from './eve-operation.mjs';
+import { progressSources } from './eve-progress.mjs';
 
 const base = join(homedir(), 'Library', 'Application Support', 'Noah');
 const read = file => {
@@ -68,11 +69,12 @@ export async function workPass({ root, batches, infer=localReason, now=Date.now,
     let left = 3;
     for (const source of batches) {
       if (isStopped() || !left) break;
-      let batch, seen;
+      let batch, seen, testSpec;
       try {
         const value = source.read();
         if (!value) continue;
-        const prior = db.prepare('SELECT id FROM proposals WHERE id LIKE ?').all(source.name + ':%');
+        testSpec = value.testSpec;
+        const prior = db.prepare('SELECT id FROM proposals WHERE instr(id,?)=1').all(source.name + ':');
         seen = prior.map(r=>r.id.slice(source.name.length+1));
         batch = nextWork(value, seen);
       } catch { summary.waiting++; continue; }
@@ -87,7 +89,8 @@ export async function workPass({ root, batches, infer=localReason, now=Date.now,
             if (isStopped()) break;
             db.prepare('UPDATE proposals SET calls=1 WHERE id=?').run(key);
             summary.calls++;
-            reason = await infer(batch.goal,item,AbortSignal.timeout(120000));
+            const signal = AbortSignal.timeout(120000);
+            reason = source.project ? await source.infer(testSpec,signal) : await infer(batch.goal,item,signal);
           }
           if (isStopped()) break;
           // Reject an answer if the work was taken, edited or withdrawn during inference.
@@ -100,13 +103,35 @@ export async function workPass({ root, batches, infer=localReason, now=Date.now,
         } catch { summary.held++; }
       }
     }
-    const recent = db.prepare("SELECT body FROM proposals WHERE state='ready' ORDER BY at DESC,rowid DESC LIMIT 30").all();
+    // A project shows only the task still needed for its present revision.
+    // Keep the claim after completion, but never present it as outstanding.
+    const projects=[];
+    const current=db.prepare("SELECT state,body FROM proposals WHERE id=?");
+    for (const source of batches) {
+      if (!source.project || isStopped()) continue;
+      try {
+        const {progress,incoming}=source.read();
+        const [item]=incoming;
+        const row=item && current.get(source.name+':'+item.id);
+        const task=row?.state==='ready' ? JSON.parse(row.body) : null;
+        // Show the current owner-provided example or failure evidence in
+        // preference to the older snapshot, without making a new claim.
+        if (task && item.reason) task.reason=item.reason;
+        projects.push({...progress,...(item ? {state:row?.state??'queued'} : {}),
+          ...(task?{task}:{})});
+      } catch { projects.push({id:source.project,stage:'入力の確認待ち'}); }
+    }
+    const recent = db.prepare("SELECT body FROM proposals WHERE state='ready' AND instr(id,'progress:')<>1 ORDER BY at DESC,rowid DESC LIMIT 30").all();
     const counts = db.prepare("SELECT count(*) AS jobs, coalesce(sum(calls),0) AS attempts, count(*) FILTER(WHERE state='held') AS review FROM proposals").get();
-    const status = { ...summary,...counts, stopped:isStopped() };
+    const status = { ...summary,...counts, stopped:isStopped(), ...(projects.length ? {projects}: {}) };
     const header = ['Eve　次の仕事（提案のみ）',new Date(summary.checkedAt).toLocaleString('ja-JP'),
       status.stopped ? '停止中' : '今回の新しい仕事 ' + summary.created + '件　推論の試行 ' + summary.calls + '回',
       '確認待ち ' + counts.review + '件　取得待ちの入力 ' + summary.waiting + '件',
-      '過去の提案（最新30件）。応募・発注・送信は行いません。'];
+      ...projects.map(p=>['\n'+p.id+'　'+p.stage,
+        p.revision && '対象の版　'+p.revision,
+        p.task ? describeWork(p.task) : p.state==='held' ? '確認待ち。再送しません。' :
+          p.state==='queued' ? '次の巡回で提案予定' : '新しい提案なし'].filter(Boolean).join('\n')),
+      '\nその他の提案履歴（最新30件）。応募・発注・送信は行いません。'];
     save(join(root,'次の仕事.txt'),header.join('\n') + '\n\n' + recent.map(r=>describeWork(JSON.parse(r.body))).join('\n\n') + '\n');
     save(join(root,'status.json'),JSON.stringify(status,null,2)+'\n');
     return status;
@@ -119,6 +144,7 @@ export async function runNextWork() {
   const inbox=join(root,'inbox.json');
   const result=await workPass({root,batches:[
     {name:'owner',read:()=>existsSync(inbox)?read(inbox):null},
+    ...progressSources(root),
     {name:'search',read:()=>existsSync(join(orders,'STOP'))?null:orderInput(read(join(orders,'last-run.json')),Date.now())},
   ]});
   console.log(JSON.stringify(result));

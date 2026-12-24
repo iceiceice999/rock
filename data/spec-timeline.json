@@ -77,6 +77,23 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "06:23",
+      "area": "earn",
+      "title": "応募の採点（案を複数作り、作者を隠して選ぶ）",
+      "detail": "計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 361。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示「それ作って」（06:23、応募の採点）。"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-proposal-scoring.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-aa4cc0"
+    },
+    {
+      "date": "2026-12-25",
       "time": null,
       "area": "earn",
       "title": "携帯やMacを操作しない間も案件の処理を進める",
@@ -226,6 +243,20 @@
       "status": "code",
       "evidence": "toolkits/material-transfer/demo.mjs",
       "id": "2026-12-25-other-466325"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "ローカルのEveで継続的に仕事を作るAgentを設計してCodexに引き継ぐ。最",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。ローカルのEveで継続的に仕事を作るAgentを"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-d87c03"
     },
     {
       "date": "2026-12-24",
