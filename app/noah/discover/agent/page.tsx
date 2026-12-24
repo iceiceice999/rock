@@ -1,6 +1,7 @@
+import { previewMetadata } from '@/lib/noah-social-preview';
+import { publicPreview } from '@/lib/noah-social-preview-server';
 import NoahProjectDetail from '@/components/noah-project-detail';
 import NoahExternalToolDetail from '@/components/noah-external-tool-detail';
-import { catalog } from '@/lib/catalog';
 import { noahExternalToolId, noahProjectHref } from '@/lib/noah-page-routes';
 import { GET } from '@/app/api/noah/discover/project/route';
 import type { NoahProjectDetail as Detail } from '@/lib/noah-project-view';
@@ -14,15 +15,9 @@ const projectDetail = async (id: string, firstJob?: string) => {
 // 検索の結果と SNS で、Agent ごとに違う題と説明が出るようにする（前は、全部の Agent が「Noah — Agentストア」だった）。
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string }> }): Promise<Metadata> {
   const { id = '' } = await searchParams;
-  const toolId = typeof id === 'string' ? noahExternalToolId(id) : null;
-  const tool = toolId ? catalog.find(item => item.id === toolId) : undefined;
-  const card = tool ? { name: tool.name, summary: tool.description }
-    : /^project-[a-f0-9]{64}$/.test(id) ? (await projectDetail(id).catch(() => undefined))?.card : undefined;
+  const card = typeof id === 'string' ? await publicPreview('project', id).catch(() => null) : null;
   if (!card) return { title: 'Agent の詳細 — Noah', description: 'Noahで公開されているAgentを探せます。', robots: { index: false, follow: false } };
-  const title = `${card.name} — Noah`, description = (card.summary || 'Noahで詳細を確認できます。').slice(0, 300);
-  const url = `${NOAH_PUBLIC_ORIGIN}${noahProjectHref(id)}`;
-  return { title, description, metadataBase: new URL(NOAH_PUBLIC_ORIGIN), alternates: { canonical: url },
-    openGraph: { type: 'website', locale: 'ja_JP', siteName: 'Noah', title, description, url }, twitter: { card: 'summary', title, description } };
+  return previewMetadata('project', id, noahProjectHref(id), card.name, card.summary);
 }
 export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string; firstJob?: string | string[]; lang?: string | string[] }> }) {
   const { id = '', firstJob, lang } = await searchParams;

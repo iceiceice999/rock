@@ -99,6 +99,11 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     // 3. 名前を変える。
     await row('名前を変える'); await page.locator('#eye-host >> #ci').fill('Eye 試験の名前'); await page.locator('#eye-host >> #ci').press('Enter'); await page.waitForTimeout(600);
     check('rename', (await cardName(id)) === 'Eye 試験の名前', `${original} -> ${await cardName(id)}`);
+    // 2026-12-14: 変更が 1 件以上ある時も、帯（position: fixed なので頁の横のはみ出しには出ない）が画面に収まり、「出る」が全部見えて押せる。
+    const strip = await sh(`(()=>{const st=s.querySelector('#strip'), ex=s.querySelector('#bExit'), r=ex.getBoundingClientRect(), h=s.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      const out=[...st.querySelectorAll('select,button,.loc')].filter(e=>{const b=e.getBoundingClientRect(); return b.width>0&&(b.left<-0.5||b.right>innerWidth+0.5)}).map(e=>e.id||e.className);
+      return {count:s.querySelector('#nChg').textContent, sw:st.scrollWidth, cw:st.clientWidth, exitRight:Math.round(r.right), exitW:Math.round(r.width), exitHit:h===ex, out}})()`);
+    check('stripFitsWithChanges', Number(strip.count) >= 1 && strip.sw <= strip.cw && !strip.out.length && strip.exitRight <= width && strip.exitW >= 44 && strip.exitHit, JSON.stringify(strip));
     // 表紙（サイトの描く仕組みで描いた絵）を覚えておく。読み込み直した後も、同じ絵（変えた名前の絵）になっているかを見る。
     const cover = () => page.evaluate(([sel, id]) => { const c = document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(id)}"] [data-agent-art] canvas`); return c && c.width ? c.toDataURL() : null; }, [CARD, id]);
     await page.waitForTimeout(400);
@@ -477,8 +482,9 @@ async function publishPhase() {
     if (refused === 0) results.anonymousCannotPublish = 'SKIP（手元では、どのブラウザも同じ本人。試験 tests/noah-eye-publish.test.mjs で確かめた）';
     else check('anonymousCannotPublish', refused === 403, String(refused));
     // 取り下げると、元の名前に戻る。
-    const withdrew = await sh(op, "(()=>{const b=[...s.querySelectorAll('#remote .btn')].find(b=>b.textContent==='取り下げる'); if(!b) return s.querySelector('#remote')?.textContent?.slice(0,200) ?? 'no remote'; b.click(); return true})()"); await op.waitForTimeout(1500);
+    const withdrew = await sh(op, "(()=>{const b=[...s.querySelectorAll('#remote .btn')].find(b=>b.textContent==='全員の表示から戻す'); if(!b) return s.querySelector('#remote')?.textContent?.slice(0,200) ?? 'no remote'; b.click(); return true})()"); await op.waitForTimeout(1500);
     check('ownerWithdrawButton', withdrew === true, String(withdrew));
+    check('historyKeepsOwnerAndTimeAfterUndo', await sh(op, "Array.from(s.querySelectorAll('#remote li.gone')).some(li => li.textContent.includes('公開の試験の名前') && li.textContent.includes('取り下げ済み') && /[0-9].*運営者/.test(li.querySelector('.stamp')?.textContent ?? ''))"));
     // 読む口はブラウザが 30 秒まで持つので、確かめは毎回まっさらなブラウザで。
     const freshVisitor = async (path = '/noah') => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP' }); const p = await c.newPage(); await p.goto(origin + path, { waitUntil: 'domcontentloaded' }); await p.waitForSelector(CARD, { timeout: 60_000 }); await p.waitForTimeout(2500); return { p, close: () => c.close() }; };
     let fresh = await freshVisitor(); const nowName = await nameOf(fresh.p); await fresh.close();
@@ -486,6 +492,7 @@ async function publishPhase() {
     // 鍵（承認待ち）: 運営者が作る → 招いた人が開く（住所から鍵が消える）→ 承認を頼む → 誰にも見えない → 承認すると見える。
     await sh(op, "s.querySelector('[data-tab=\"key\"]').click()"); await op.waitForTimeout(500);
     await op.locator('#eye-host >> .keyform input').first().fill('check key');
+    check('newKeyPublishesImmediately', await sh(op, "s.querySelectorAll('.keyform select')[1].value === 'publish'"));
     await op.locator('#eye-host >> .keyform select').nth(1).selectOption('approval');
     await sh(op, "s.querySelector('.keyform .btn').click()"); await op.waitForTimeout(1500);
     const link = await sh(op, "s.querySelector('.once input')?.value");

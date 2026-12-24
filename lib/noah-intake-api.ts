@@ -32,6 +32,7 @@ export type IntakeApiDependencies = IntakeDependencies & {
   marketPhase?: NoahMarketPhase;
   /** 棚の、載せるかの見直し（lib/noah-shelf-store.ts の recheckIfDue）。無ければ行わない。失敗しても、合図の結果は変えない。 */
   shelfRecheck?: () => Promise<unknown>;
+  packageSweep?: () => Promise<{ claimed: number; errors: number }>;
   providerRecheck?: () => Promise<unknown>;
 };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
@@ -117,6 +118,11 @@ export function createIntakeTick(deps: IntakeApiDependencies) {
     // 後始末（止まった依頼と、つなぐ途中で止まった接続）。台帳や握手が失敗した合図でも、行う（別の表の仕事。相手へは、何も送らない）。
     let swept = noSweep();
     try { swept = await createNoahSweep(deps)(); } catch (error) { thrown ??= error; }
+    if (deps.packageSweep) try {
+      const packages = await deps.packageSweep();
+      if (packages.claimed || packages.errors) console.info(JSON.stringify({ event: 'noah-package-sweep', ...packages }));
+      if (packages.errors) thrown ??= new Error('Package recovery incomplete');
+    } catch (error) { thrown ??= error; }
     // Reconcile interrupted provider work; never reopen a Gradio stream or re-submit a call.
     if (deps.providerRecheck) try { await deps.providerRecheck(); } catch (error) { thrown ??= error; }
     // 棚の見直し（別の表の仕事。棚の表がまだ無い時も、巡回の結果に影響させない）。

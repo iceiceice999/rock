@@ -100,20 +100,27 @@ export default function EyeGate() {
     if (!document.querySelector(`meta[name="${EYE_PUBLISH_META}"]`)) return;
     const path = pathname ?? '/noah';
     let cancelled = false;
-    void fetch('/api/noah/eye?path=' + encodeURIComponent(path), { credentials: 'omit' })
+    let sequence = 0;
+    const read = () => {
+      if (document.hidden) return;
+      const current = ++sequence;
+      void fetch('/api/noah/eye?path=' + encodeURIComponent(path), { credentials: 'omit', cache: 'no-store' })
       .then(response => (response.ok ? response.json() : null))
       .then(async (value: unknown) => {
         const body = value as { ops?: unknown[] } | null;
-        if (cancelled || controller.current || starting.current) return;
+        if (current !== sequence || cancelled || controller.current || starting.current) return;
         const has = !!body?.ops?.length;
         if (published.current) { published.current.update(path, has ? body : { ops: [] }); return; }
         if (!has) return;
         const { startEyePublished } = await import('@/lib/eye/published');
-        if (cancelled || controller.current || starting.current || published.current) return;
+        if (current !== sequence || cancelled || controller.current || starting.current || published.current) return;
         published.current = startEyePublished(path, body);
       })
       .catch(() => undefined);
-    return () => { cancelled = true; };
+    };
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', read); };
   }, [pathname]);
 
   // Noah の頁を離れたら（この部品が外れたら）、管理者画面も外す。

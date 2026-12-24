@@ -6,12 +6,14 @@
  * 入口（GET /api/noah/point-market）を 1 回読み、選んでいる月・向き・期間・開いている行・タブを持つ。注文の送り方は、前の部品（noah-point-market）と同じ。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Clock, Link as LinkIcon, ScrollText, Share2, ShieldCheck, Trophy, X } from 'lucide-react';
+import { Clock, Link as LinkIcon, ScrollText, ShieldCheck, Trophy, X } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
 import NoahAgentShare from './noah-agent-share';
 import NoahMarketChart, { type NoahMarketSeries } from './noah-market-chart';
 import NoahMarketTicket from './noah-market-ticket';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { noahProjectHref } from '@/lib/noah-page-routes';
+import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import { noahAgentShareUrl } from '@/lib/noah-agent-share';
 import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE } from '@/lib/noah-point-market';
 import { MARKET_LINE_COLORS, MARKET_RANGES, marketChange24h, marketChips, marketDefaultMonth, marketOutcomeLabel, marketPercent, marketPointsNumber,
@@ -33,8 +35,8 @@ async function readMarket(response: Response): Promise<MarketView> {
   return body;
 }
 
-export default function NoahMarketDetail({ agentRef, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children, phase = 2 }: {
-  agentRef: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
+export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children, phase = 2 }: {
+  shareProjectId?: string; agentRef: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
   /**
    * 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。1 の時は、チャートと見込みだけを見せ、買うボタン・売り買いのカード・予測の賞の行を描かない。
    * 受付中の市場に口を持つ人には「手放す」だけを出す（誰も閉じ込めない）。渡さない時は 2（作業票 276 の並びのまま）。
@@ -70,8 +72,8 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   const [wide, setWide] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [stuck, setStuck] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState('');
+  const [manualUrl, setManualUrl] = useState('');
   // 予測の賞（作業票 287）。押した時だけ、上位 10 人を読む。
   const [prizeOpen, setPrizeOpen] = useState(false);
   const [prizeTop, setPrizeTop] = useState<MarketPrizeTop[] | null>(null);
@@ -201,11 +203,13 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   }
 
   async function copyLink() {
+    const shareUrl = shareProjectId ? NOAH_PUBLIC_ORIGIN + noahProjectHref(shareProjectId) : noahAgentShareUrl(agentRef);
+    setManualUrl('');
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard');
-      await navigator.clipboard.writeText(noahAgentShareUrl(agentRef));
+      await navigator.clipboard.writeText(shareUrl);
       setCopied(t('このAgentのURLをコピーしました。'));
-    } catch { setSharing(true); setCopied(''); }
+    } catch { setManualUrl(shareUrl); setCopied(''); }
   }
 
   const ticket = <NoahMarketTicket icon={icon} agentName={name} question={market ? rowName(market) : null} view={failed ? null : view} market={market} state={state}
@@ -250,13 +254,12 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
             <h1>{name}</h1>
           </div>
           <div className={styles.titleTools}>
-            <button type="button" className={`${styles.iconButton} ${styles.hit}`} aria-label={t('共有')} aria-expanded={sharing} onClick={() => setSharing((open) => !open)}><Share2 size={18} aria-hidden="true" /></button>
+            <NoahAgentShare id={shareProjectId ?? agentRef} name={name} summary={name} kind={shareProjectId ? "project" : "ready"} compact />
             <button type="button" className={`${styles.iconButton} ${styles.hit}`} aria-label={t('リンクを写す')} onClick={() => void copyLink()}><LinkIcon size={18} aria-hidden="true" /></button>
           </div>
         </header>
         {meta && <div className={styles.meta}>{meta}</div>}
-        {copied && <output className={styles.status}>{copied}</output>}
-        {sharing && <div className={styles.shareBox}><NoahAgentShare id={agentRef} name={name} summary={name} /></div>}
+        {manualUrl ? <input aria-label={t('リンクを写す')} readOnly value={manualUrl} onFocus={event => event.currentTarget.select()} style={{ width: '100%', minHeight: 44, boxSizing: 'border-box' }} /> : copied && <output className={styles.status}>{copied}</output>}
 
         {chips.current.length + chips.past.length > 0 && <fieldset className={styles.chips} aria-label={t('月')} data-noah-market-section="months">
           {chips.past.length > 0 && <button type="button" className={`${styles.chip} ${styles.hit}`} aria-expanded={pastOpen} onClick={() => setPastOpen((open) => !open)}>{t('過去')} ▾</button>}

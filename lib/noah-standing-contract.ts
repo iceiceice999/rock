@@ -301,13 +301,19 @@ export type StandingResult = {
   ask: { question: string; choices: string[] } | null;
   remember: { path: string; text: string }[];
   next: { minutes: number; reason: string } | null;
+  /** 手を使う行（作業票 293。v2 の回だけ。3 つまで。v1 の回では、いつも空で、use: の行は ignored に数える）。 */
+  uses: { hand: string; args: unknown }[];
   ignored: number;
 };
+/** 返事の読み方の版。v2 は手を持つ回（lib/noah-personal-agents.ts の personalStandingPromptV2）。 */
+export type StandingResultVersion = 'v1' | 'v2';
+/** 1 回の返事で読む use: の行の数（4 つ目からは ignored）。lib/noah-hands.ts の NOAH_HANDS_LIMITS.usesPerRun と同じ。 */
+export const NOAH_STANDING_USES_PER_RUN = 3;
 const splitOnce = (value: string): [string, string | null] => {
   const at = value.indexOf('||');
   return at < 0 ? [value, null] : [value.slice(0, at), value.slice(at + 2)];
 };
-export function parseStandingResult(raw: string): StandingResult {
+export function parseStandingResult(raw: string, version: StandingResultVersion = 'v1'): StandingResult {
   const L = NOAH_STANDING_LIMITS;
   const text = typeof raw === 'string' ? raw : '';
   const lines = text.split(/\r\n|\r|\n/u);
@@ -316,11 +322,12 @@ export function parseStandingResult(raw: string): StandingResult {
   const titleFrom = (body: string) => standingHead((body.split('\n').map((l) => l.trim()).find(Boolean) ?? ''), L.titleFallbackChars);
   if (mark < 0) {
     const body = standingClean(lines.join('\n')).trim();
-    return { body, say: true, title: titleFrom(body), ask: null, remember: [], next: null, ignored: 0 };
+    return { body, say: true, title: titleFrom(body), ask: null, remember: [], next: null, uses: [], ignored: 0 };
   }
   const body = standingClean(lines.slice(0, mark).join('\n')).trim();
   let say = true, title = '', ask: StandingResult['ask'] = null, next: StandingResult['next'] = null, ignored = 0;
   const remember = new Map<string, string>();
+  const uses: StandingResult['uses'] = [];
   for (const line of lines.slice(mark + 1)) {
     const clean = standingClean(line).trim();
     if (!clean) continue;
@@ -353,7 +360,16 @@ export function parseStandingResult(raw: string): StandingResult {
       const minutes = /^\d{1,6}$/u.test(minutesText) ? Number(minutesText) : NaN;
       if (!Number.isSafeInteger(minutes) || minutes < L.followUpMinMinutes || minutes > L.followUpMaxMinutes) { ignored += 1; continue; }
       next = { minutes, reason: standingHead((right ?? '').replace(/\t/gu, ' ').trim(), L.nextReasonChars) };
+    } else if (key === 'use' && version === 'v2') {
+      // 形だけ読む（手の名前と JSON）。台帳・引数・門は lib/noah-hands-runner.ts が確かめる。
+      if (uses.length >= NOAH_STANDING_USES_PER_RUN) { ignored += 1; continue; }
+      const [left, right] = splitOnce(value);
+      const hand = left.trim();
+      let args: unknown;
+      try { args = JSON.parse((right ?? '').trim()); } catch { ignored += 1; continue; }
+      if (!/^[a-z][a-z0-9._-]{0,59}$/u.test(hand) || !args || typeof args !== 'object' || Array.isArray(args)) { ignored += 1; continue; }
+      uses.push({ hand, args });
     } else ignored += 1;
   }
-  return { body, say, title: title || titleFrom(body), ask, remember: [...remember].map(([path, t]) => ({ path, text: t })), next, ignored };
+  return { body, say, title: title || titleFrom(body), ask, remember: [...remember].map(([path, t]) => ({ path, text: t })), next, uses, ignored };
 }

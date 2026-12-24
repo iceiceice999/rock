@@ -56,6 +56,9 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       facts={[t('本人用')]}
       action={<a className={detail.primary} href="#noah-personal-use">{t('使う')}</a>}
       intro={<section className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>
+        <p>{t('作成済み')} · {t('実行モデル')} {agent.model?.split('/').at(-1)}</p>
+        <p>{t('次は「使う」で接続して実例を試し、合格条件と比べましょう。接続後に継続実行も設定できます。')}</p>
+        <Link className={detail.primary} href={'/noah/engineering?improve='+encodeURIComponent(agent.id)}>{t('Eveで改良版を作る')}</Link>
         <NoahEngineeringActions personal />
         <p>{t('ストア掲載には、別途配布用のAgentを登録して審査に提出します。')}</p>
       </section>}

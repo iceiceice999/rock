@@ -116,7 +116,7 @@ export const NOAH_PACKAGE_RUN_TEXT = {
   stop: '止める',
   again: 'もう一度始める',
   usage: (calls: number) => `相手の道具を呼んだ回数 ${calls} 回・費用 0 円`,
-  leave: 'この画面を閉じても、今の工程は最後まで進みます。次の工程は、この画面を開いた時に続きます。',
+  leave: '定期巡回が有効なら、画面を閉じても次の工程に進みます。確認が必要なときはここで止まります。',
   yourTurn: '（あなたの番）',
   alternates: '次の候補（2 回だめな時に替える）',
 } as const;

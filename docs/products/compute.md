@@ -6,6 +6,8 @@
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-18 [端末で試す買い物メモと募集の比較](../../toolkits/noah-compute-trial/README.md)を追加。回線不要の体験と、eSIM 利用権が必要な共有への参加を区別した。[確認結果と実機で確かめる項目](../../codex/tasks/310-noah-compute-trial.md)。
+
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
 ## 2026-12-08 にREADMEから移した記録

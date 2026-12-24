@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__DIGEST__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Noah｜買い物メモとスマホの計算体験</title>
+<style>
+* { box-sizing:border-box }
+:root { font: 125%/1.62 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif; color:#19362f; background:#faf8ef; overflow-wrap:anywhere; --accent:#99371f; --line:#a5b7ac; --ink:#19362f }
+.large { font-size:155% }
+body { max-width:1080px; margin:auto; padding:0 clamp(16px,4vw,42px) 48px }
+header,.row,.title { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+header { padding:18px 0; border-bottom:2px solid; margin-bottom:24px }
+header b { font:700 1.55rem/1 Georgia,serif; letter-spacing:-.04em }
+h1,h2,p,ol { margin:0 }
+h1 { font-size:clamp(1.45rem,5vw,2rem); letter-spacing:-.04em; line-height:1.25 }
+h2,summary { font-size:1.16rem; font-weight:700 }
+p + p { margin-top:10px }
+button,a,summary,label { cursor:pointer; touch-action:manipulation }
+a,button { font:inherit; font-weight:700; text-align:center; color:inherit; border:2px solid var(--ink); border-radius:14px; background:white; min-height:54px; padding:.48em .7em }
+button:active,a:active { transform:translateY(2px) }
+button.primary { color:white; background:var(--accent); border-color:var(--accent) }
+button.small { min-height:48px; font-size:.95rem; padding:.3em .65em }
+a { display:block; text-underline-offset:.18em }
+:focus-visible { outline:4px solid #205aca; outline-offset:3px }
+main,aside,.stack { display:grid; gap:20px; align-content:start; min-width:0 }
+section,details { border-radius:20px; padding:clamp(16px,3vw,28px); min-width:0 }
+section { background:#e3eee1 }
+aside section { background:#fce7d6 }
+details { border:2px solid var(--line); background:#fff }
+summary { min-height:50px; display:flex; align-items:center; justify-content:space-between; gap:12px; line-height:1.45; list-style:none }
+summary::-webkit-details-marker { display:none }
+summary:after { content:'＋'; font-weight:500; font-size:1.4rem }
+details[open] summary:after { content:'−' }
+details[open] summary { margin-bottom:16px }
+.title svg { width:2.9rem; flex-shrink:0; margin-left:auto }
+textarea { display:block; width:100%; font:inherit; border:2px solid #557966; padding:12px 16px; border-radius:12px; color:inherit; margin-top:10px; resize:vertical; background:#fff }
+[hidden],:empty:is(#error,#compared) { display:none!important }
+#error { color:#8c2413; font-weight:700 }
+#list label { display:flex; align-items:center; gap:14px; background:white; border-bottom:1px solid var(--line); padding:13px; font-size:1.15rem }
+#list { border:1px solid var(--line); border-radius:14px; overflow:hidden }
+#list input { width:1.4rem; height:1.4rem; margin:0; accent-color:var(--ink); flex:none }
+#list input:checked + span { text-decoration:line-through; color:#50645b }
+#remaining { font-size:1.5rem }
+#clear { text-decoration:underline; text-underline-offset:4px; background:none; border-color:transparent }
+#compared { padding:12px; background:#fff; border-radius:12px; font-weight:700 }
+ol { padding-left:1.6em }
+li+li { margin-top:8px }
+.note { font-size:.95rem }
+footer { margin-top:24px; border-top:1px solid var(--line); padding-top:12px }
+@media (min-width:920px) { main { grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); align-items:start; gap:28px } }
+@media (max-width:380px) { .title svg { display:none } }
+@media (forced-colors:active) { button.primary { border:2px solid ButtonText } }
+</style>
+</head>
+<body>
+<header><b>Noah</b><button id="size" class="small" aria-pressed="false">文字を大きく</button></header>
+<noscript>この画面では操作できません。案内の人と一緒に、ブラウザーで開いてください。</noscript>
+<main>
+<section class="stack" aria-labelledby="heading">
+  <div class="title"><h1 id="heading">買い物メモ</h1>
+    <svg viewBox="0 0 74 65" aria-hidden="true" fill="none" stroke="#19362f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M9 29h56l-7 29H16Z" fill="#fffaf0"/><path d="m20 28 12-20m22 20L42 8M28 39v9m10-9v9m9-9v9"/><rect x="5" y="24" width="64" height="9" rx="4" fill="#ffa778"/>
+    </svg>
+  </div>
+  <div id="editor" class="stack">
+    <p>同じ品物をひとつにまとめて、買ったものに印をつけられます。</p>
+    <button class="primary" id="sample">見本で試す</button>
+    <label>買うものを１行に１つ書きます
+      <textarea id="memo" rows="4" placeholder="牛乳 ２本&#10;食パン&#10;卵" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="hint error"></textarea>
+    </label>
+    <p id="hint" class="note">数は「牛乳 ２本」のように書きます。同じ行を２回書いても数は増えません。</p>
+    <p id="error" role="alert"></p>
+    <button id="make">メモをまとめる</button>
+  </div>
+  <div id="result" class="stack" hidden>
+    <h2 id="remaining" aria-live="polite" tabindex="-1"></h2>
+    <p id="repeat"></p>
+    <div id="list"></div>
+    <div class="row"><button id="edit">書き直す</button><button id="clear">メモを消す</button></div>
+  </div>
+  <p class="note">メモはこの端末で整理します。外には送りません。画面を閉じるとメモは残りません。</p>
+</section>
+<aside>
+  <section class="stack" aria-labelledby="practice">
+    <h2 id="practice">仕事の計算を試す</h2>
+    <p>３件の架空の募集から、この端末で似た仕事を探します。</p>
+    <ol id="jobs"></ol>
+    <button id="try">３件を見比べる</button>
+    <p id="compared" role="status"></p>
+    <p class="note">練習なので応募も契約もありません。報酬は発生しません。</p>
+  </section>
+  <details>
+    <summary>計算に参加するには</summary>
+    <div class="stack">
+      <p>参加は自由です。参加すると、ほかの人の仕事をこの端末で計算します。通信料と電気代はご自身の負担です。</p>
+      <p><strong>合格した分はNoah内で使える計算枠になります。現金には換えられません。</strong></p>
+      <p>ここから先はインターネットにつながります。専用回線（eSIM）の利用条件や料金を先に確かめてください。準備中なら、ここで終了です。</p>
+      <a href="https://avoado.si/noah/esim?returnTo=%2Fnoah%2Fshared-compute%23pool-join" target="_blank" rel="noopener noreferrer">eSIMの案内を見る</a>
+      <p>利用できる方は充電器と定額のWi-Fiにつなぎ、次の画面で「端末で参加する」を探します。内容に納得したら、ご自身で「同意して参加する」を押します。</p>
+      <a href="https://avoado.si/noah/shared-compute#pool-join" target="_blank" rel="noopener noreferrer">参加の画面を開く</a>
+    </div>
+  </details>
+  <details>
+    <summary>止め方と回線の解約</summary>
+    <div class="stack">
+      <p>この体験版では、計算の共有は始まりません。終わるときは画面を閉じます。</p>
+      <p><strong>ブラウザーで参加中の方</strong><br>参加画面で「参加をやめる」を押します。登録も止めるには、端末一覧で自分の端末の「提供を停止」を押します。</p>
+      <p><strong>Androidアプリの方</strong><br>通知の「オフにする」か、参加画面の「この端末の共有を止める」を押します。</p>
+      <p><strong>回線を解約する方</strong><br>契約先の解約窓口で手続きし、終了日を確認してください。共有の停止やスマホからのeSIMの削除だけでは、回線の契約は終わりません。</p>
+    </div>
+  </details>
+</aside>
+</main>
+<footer class="note">Noah　スマホで計算する体験版</footer>
+<script>__APP__</script>
+</body>
+</html>

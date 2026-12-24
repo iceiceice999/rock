@@ -141,7 +141,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   // 「詳細」の説明文は「市場コンテキスト」へ動かすので、下では出さない（同じ文を 2 回出さない。2026-12-11 の決まり）。
   if (market) return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-market-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
-    <NoahMarketDetail agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
+    <NoahMarketDetail shareProjectId={/^project-[a-f0-9]{64}$/.test(mediaId) ? mediaId : undefined} agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
       icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}
       meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
       context={<>

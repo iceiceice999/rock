@@ -241,7 +241,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     exchange={ioMoved && detail.explanation ? <div className={pageStyles.exchange}><NoahExplanationIo explanation={detail.explanation} connected={connected} /></div> : undefined}
     detailsLabel={detail.explanation ? t('操作の流れと道具') : undefined}
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
-    meta={<>{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
+    meta={<>{!marketPage && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
     action={<>
       {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{topConfig?.sample === 'c' ? t('頼む') : t('依頼する')}</a>}
       <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn={signedIn} ownerScope={detail.ownerScope} connection={live} onChange={setConnection} resume askAs="none" packageId={from} initialTool={tool} onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect: (example) => rememberAsk(detail.id, example) }}
@@ -307,7 +307,9 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {!guide && <NoahAgentVisual name={detail.name} summary={detail.summary}/>}
       {checked && <p className={styles.quiet}>{t(checked)}</p>}
       {detail.website && <p className={styles.quiet}>{internalOnly ? <span>{t('提供元')}: {detail.website}</span> : <a href={detail.website} target="_blank" rel="noopener noreferrer nofollow">{t("提供者のページ（")}{new URL(detail.website).hostname}）</a>}</p>}
-      {detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />}
+      {marketPage && (cardPreview && mediaId === cardPreview.id
+        ? <NoahAgentShare shortcuts kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} />
+        : <NoahAgentShare shortcuts id={detail.id} name={detail.name} summary={lead} />)}
     </details>
     {/* 棚のカードから来た時: 試行の本人の報告と、5 人以上の報告の合計（切り替えが閉の間は、何も出ない）。頼んだ後に、入れられるかを読み直す。 */}
     {from && <NoahTrialReport key={`trial:${from}:${asked}`} packageId={from} />}

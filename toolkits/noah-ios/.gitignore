@@ -1,0 +1,12 @@
+*.xcodeproj/
+DerivedData/
+Build/
+*.xcarchive/
+*.xcresult/
+*.ipa
+*.p8
+*.mobileprovision
+*.p12
+*.xcuserstate
+Noah/Media.xcassets/
+.DS_Store

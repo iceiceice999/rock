@@ -3,6 +3,42 @@ import { useCallback, useEffect, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import styles from './noah-workspace-panel.module.css';
 type State = { ownerScope: string; enabled: boolean; publicKey: string | null };
+type PushResult = { ownerScope: string; revision: number; active: boolean; error?: string };
+
+async function requestPush(owner: string, action: 'check' | 'subscribe' | 'unsubscribe', endpoint: string, revision?: number) {
+  const response = await fetch('/api/noah/push', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner },
+    body: JSON.stringify({ action, endpoint, revision }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const result = await response.json() as PushResult;
+  if (!response.ok) throw Error(result.error || '通知の設定を読み直してください。');
+  if (result.ownerScope !== owner) throw Error('アカウントが変わりました。読み直してください。');
+  return result;
+}
+
+// Noah とサイト全体の登録が共存する端末でも、本人が現在使っている購読を両方確認する。
+async function registrations() {
+  const found = new Map<string, ServiceWorkerRegistration>();
+  for (const scope of ['/noah', '/']) {
+    const worker = await navigator.serviceWorker.getRegistration(scope);
+    if (worker?.active) found.set(worker.scope, worker);
+  }
+  return Array.from(found.values());
+}
+
+async function activeSubscriptions(owner: string) {
+  const current = [];
+  for (const worker of await registrations()) {
+    const sub = await worker.pushManager.getSubscription();
+    if (!sub) continue;
+    const result = await requestPush(owner, 'check', sub.endpoint);
+    if (result.active) current.push({ sub, revision: result.revision });
+  }
+  return current;
+}
+
 export default function NoahPushSettings() {
   const [data, setData] = useState<State | null>(null),
     [active, setActive] = useState(false),
@@ -13,7 +49,7 @@ export default function NoahPushSettings() {
     'serviceWorker' in navigator &&
     'PushManager' in window &&
     'Notification' in window;
-  const read = useCallback(async () => {
+  const read = useCallback(async (expected?: string) => {
     try {
       const r = await fetch('/api/noah/push', {
           cache: 'no-store',
@@ -21,29 +57,12 @@ export default function NoahPushSettings() {
         }),
         v = (await r.json()) as State & { error?: string };
       if (!r.ok) throw Error(v.error);
+      if (expected && v.ownerScope !== expected) throw Error('アカウントが変わりました。読み直してください。');
+      const enabled = supported && (await activeSubscriptions(v.ownerScope)).length > 0;
+      setActive(enabled);
       setData(v);
-      if (supported) {
-        const registration = await navigator.serviceWorker.getRegistration('/');
-        const sub = await registration?.pushManager.getSubscription();
-        if (!sub) setActive(false);
-        else {
-          const check = await fetch('/api/noah/push', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              [OWNER_SCOPE_HEADER]: v.ownerScope,
-            },
-            body: JSON.stringify({ action: 'check', endpoint: sub.endpoint }),
-          });
-          const result = (await check.json()) as {
-            active: boolean;
-            ownerScope: string;
-          };
-          if (!check.ok || result.ownerScope !== v.ownerScope)
-            throw Error('通知の設定を読み直してください。');
-          setActive(result.active);
-        }
-      }
+      setMessage('');
+      return enabled;
     } catch (e) {
       setData(null);
       setMessage(e instanceof Error ? e.message : '通知を確認できません。');
@@ -58,63 +77,32 @@ export default function NoahPushSettings() {
     setBusy(true);
     setMessage('');
     try {
-      const registration = await navigator.serviceWorker.getRegistration('/');
-      if (!registration?.active)
-        throw Error('Noahを再読み込みしてから設定してください。');
-      let subscription = await registration.pushManager.getSubscription();
       if (enable) {
         if (!data.enabled || !data.publicKey)
           throw Error('画面外通知の接続を準備しています。');
         if ((await Notification.requestPermission()) !== 'granted')
           throw Error('ブラウザの通知許可を確認してください。');
+        const worker = (await registrations()).find(item => !item.waiting);
+        if (!worker) throw Error('Noahの画面をすべて閉じて、もう一度開いてください。');
         const key = Uint8Array.from(
           atob(data.publicKey.replaceAll('-', '+').replaceAll('_', '/')),
           (c) => c.charCodeAt(0),
         );
-        subscription ??= await registration.pushManager.subscribe({
+        const sub = await worker.pushManager.getSubscription() ?? await worker.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: key,
         });
+        const before = await requestPush(data.ownerScope, 'check', sub.endpoint);
+        if (!before.active) await requestPush(data.ownerScope, 'subscribe', sub.endpoint, before.revision);
+      } else {
+        for (const { sub, revision } of await activeSubscriptions(data.ownerScope)) {
+          await requestPush(data.ownerScope, 'unsubscribe', sub.endpoint, revision);
+          await sub.unsubscribe();
+        }
       }
-      if (subscription) {
-        const check = await fetch('/api/noah/push', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            [OWNER_SCOPE_HEADER]: data.ownerScope,
-          },
-          body: JSON.stringify({
-            action: 'check',
-            endpoint: subscription.endpoint,
-          }),
-          signal: AbortSignal.timeout(15000),
-        });
-        const before = (await check.json()) as {
-          revision: number;
-          ownerScope: string;
-        };
-        if (!check.ok || before.ownerScope !== data.ownerScope)
-          throw Error('通知の設定を読み直してください。');
-        const r = await fetch('/api/noah/push', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              [OWNER_SCOPE_HEADER]: data.ownerScope,
-            },
-            body: JSON.stringify({
-              action: enable ? 'subscribe' : 'unsubscribe',
-              revision: before.revision,
-              endpoint: subscription.endpoint,
-            }),
-            signal: AbortSignal.timeout(15000),
-          }),
-          v = (await r.json()) as State & { error?: string };
-        if (!r.ok) throw Error(v.error);
-        if (v.ownerScope !== data.ownerScope)
-          throw Error('アカウントが変わりました。読み直してください。');
-        if (!enable) await subscription.unsubscribe();
-      }
-      await read();
+      const observed = await read(data.ownerScope);
+      if (observed === undefined) return;
+      if (observed !== enable) throw Error('通知の設定を確認できません。設定を読み直してください。');
       setMessage(
         enable
           ? 'この端末への通知を有効にしました。'

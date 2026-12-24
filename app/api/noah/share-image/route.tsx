@@ -1,3 +1,4 @@
+import { publicPreview } from '@/lib/noah-social-preview-server';
 import { ImageResponse } from 'next/og';
 import { publicNoahShareAgent } from '@/lib/noah-agent-share-server';
 import { NoahAgentShareCard } from '@/lib/noah-agent-share-card';
@@ -14,7 +15,11 @@ function shareFont() {
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const agent = await publicNoahShareAgent(params.getAll('id').length === 1 ? params.get('id') : null);
+  const id = params.getAll('id').length === 1 ? params.get('id') : null;
+  const kinds = params.getAll('kind');
+  const agent = !id || kinds.length > 1 ? null : kinds.length === 0
+    ? await publicNoahShareAgent(id)
+    : await publicPreview(kinds[0], id).catch(() => null);
   if (!agent) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   try {
     const image = new ImageResponse(<NoahAgentShareCard agent={agent} />, {
@@ -22,7 +27,7 @@ export async function GET(request: Request) {
       fonts: [{ name: 'Noah JP', data: await shareFont(), weight: 400, style: 'normal' }],
     });
     return new Response(await image.arrayBuffer(), { headers: {
-      'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff',
+      'Content-Type': 'image/png', 'Cache-Control': kinds.length ? 'no-store' : 'public, max-age=300', 'X-Content-Type-Options': 'nosniff',
     } });
   } catch {
     return new Response('Image temporarily unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });

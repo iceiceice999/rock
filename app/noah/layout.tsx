@@ -1,4 +1,4 @@
-import { NoahLocaleProvider } from '@/components/noah-locale';
+import { NoahLocaleProvider } from '@/components/noah-route-locale';
 import NoahShell from '@/components/noah-shell';
 import { NoahInteraction } from '@/components/noah-interaction';
 import type { Metadata, Viewport } from 'next';
