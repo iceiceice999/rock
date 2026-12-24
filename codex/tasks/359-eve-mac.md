@@ -28,3 +28,7 @@ chmod 700 "$HOME/Desktop/Eve.command"
 ## 確認
 
 `node --test tests/eve-mac.test.mjs tests/eve-operation*.test.mjs tests/eve-next-work.test.mjs tests/eve-revenue-cloud.test.mjs` で入力、設計書、同じ仕様の引き継ぎ、外部への送信確認、異なるサイトからのリクエストや重複実行の拒否、端末モデルの選択と失敗時の挙動を確かめる。
+
+2026-12-25、main直接反映 `03b3c710236`。開発中の `npm run verify` は一時領域の整理後に再実行して通過。Agentモードに絞った最終版で上記29件、対象のoxlint、`private:check`、`project:check`、`repository:check`、`timeline:check`、`design:check`、`typecheck`、`lint:product` を再確認。Chromeでデスクトップからの起動を確認。Chromiumの390pxと1280pxで、Qwenによる設計・修正後のコピーとMarkdownの一致・JSONの届け先を確認した。横のはみ出しと44px未満の操作箇所は0件。初期の試験で待機の条件が逆転し、指示を修正後の2回では条件を保持した。モデルの出力は引き続き要確認。
+
+送信確認画面は構文を検査し、Codexの送信と回答は模擬接続で検証した。本人の利用枠を使う外部への実送信とAgentの稼働は行っていない。Macの配布物のみ変更し、公開サイトと本番DBは更新していない。
