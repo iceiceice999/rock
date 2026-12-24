@@ -226,6 +226,20 @@
     },
     {
       "date": "2026-12-24",
+      "time": "02:30",
+      "area": "ops",
+      "title": "録音の控え・封をした予測・止まっている物の 1 枚（発案）",
+      "detail": "Claude の発案で、決定ではない。録音の話題ごとに行き先を付け、無ければ検査で分かるようにする。作業票 354〜356。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 Claude の発案（決定ではない）"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/354-voice-minutes.md",
+      "id": "2026-12-24-ops-ae04ee"
+    },
+    {
+      "date": "2026-12-24",
       "time": "02:11",
       "area": "eve",
       "title": "役割表で使うのはQwenとほかのモデル",
@@ -240,6 +254,20 @@
     },
     {
       "date": "2026-12-23",
+      "time": "23:53",
+      "area": "noah-connect",
+      "title": "一人に 1 つの分身が、代わりに答える",
+      "detail": "前に決めた事・仮の OK（後で取り消せる）・本人に聞く、の 3 つで答える。最新の考えは録音から取り込む。だれの発言かは未確認。設定は閉じたまま。作業票 328〜332。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-23 本人指示（23:53・23:56、分身）"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/proxy-agent-design-20261224.md",
+      "id": "2026-12-23-noah-connect-5bfa73"
+    },
+    {
+      "date": "2026-12-23",
       "time": "23:33",
       "area": "eve",
       "title": "役割表で頭脳を切り替える",
@@ -251,6 +279,20 @@
       "status": "code",
       "evidence": "lib/eve-crew.ts",
       "id": "2026-12-23-eve-2629b5"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "23:08",
+      "area": "ops",
+      "title": "止まっている作業を全部終わらせる",
+      "detail": "開いている PR を 1 本ずつ仕分けし、録音の内容の行き先を決め、Codex が順に進める。作業票 340〜356。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-23 本人指示（23:08・23:09、止まっている物）"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/codex-master-design-20261223.md",
+      "id": "2026-12-23-ops-1742a1"
     },
     {
       "date": "2026-12-22",

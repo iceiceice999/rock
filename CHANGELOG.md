@@ -4,6 +4,10 @@
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
 
 ## 2026-12-24
+- [止まっている物を全部終わらせる設計書](docs/noah/codex-master-design-20261223.md)と[分身の設計書](docs/noah/proxy-agent-design-20261224.md)、作業票 328〜332・340〜356 を追加（文書だけ）。
+
+
+## 2026-12-23
 - [作業票 328](codex/tasks/328-eve-role-table-release.md)の Mac 実機確認。main `504115be9` の指定試験 37 件合格（11.36 秒）。Ollama の `qwen2.5-coder:7b`（`dae161e27b0e`）で本人確認待ちに到達（144.22 秒、取得 70.66 秒）。現行 Sites v430 で既定の Eve 相談の返答を確認。新しい役割表の公開と本番表示は、別件 D1 migration 0094・0095 の適用条件の確認待ち（公開前確認は約 5 分）。無料実行器の版は Cloudflare ログイン待ちで未取得。
 - Web版のEveに[役割表](docs/services/eve-language.md#crew-web)を追加。設計・手順づくり・実行のモデルを別々に選べる。クラウドのQwen 3.8 27Bに対応（[PR #394](https://github.com/iceiceice999/rock/pull/394)）。
 - 仕事を取る Agent が、本人の電話・面談・顔・声・居場所・資格・実体験が要る募集を外すようにした（`lib/sky-gig-desk.ts` の `personNeeded`）。AI だけで、遠隔で終わる仕事だけに応募する。
