@@ -24,7 +24,7 @@ export function readCrowdworksBoard(html: string): CrowdworksCard[] {
   const cards = new Map<string, CrowdworksCard>();
   for (const item of offers) {
     const offer = object(object(item).job_offer), payment = object(object(item).payment), fixed = payment.fixed_price_payment;
-    const requestId = String(offer.id ?? ''), title = typeof offer.title === 'string' ? offer.title.trim().slice(0, 200) : '';
+    const requestId = typeof offer.id === 'number' || typeof offer.id === 'string' ? String(offer.id) : '', title = typeof offer.title === 'string' ? offer.title.trim().slice(0, 200) : '';
     if (!/^[1-9][0-9]{0,11}$/u.test(requestId) || title.length < 2 || !fixed || cards.has(requestId)) continue;
     const [min, max] = [yen(object(fixed).min_budget), yen(object(fixed).max_budget)];
     cards.set(requestId, {

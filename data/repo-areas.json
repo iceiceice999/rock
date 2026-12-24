@@ -689,7 +689,7 @@
             "work", "result", "outbox", "output", "outputs", "tasks", "task", "drafts", "draft", "send", "artifact", "workspace", "workspaces",
             "operation", "operations", "activity", "automation", "data", "processing", "standing", "hands", "hand", "mandate", "mandates"
           ],
-          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md", "docs/services/noah-dove.md"]
+          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md", "docs/services/noah-dove.md", "docs/services/noah-earn-venues.md"]
         },
         {
           "id": "trust",

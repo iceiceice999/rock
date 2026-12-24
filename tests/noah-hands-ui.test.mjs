@@ -90,12 +90,13 @@ void test('Dove（作業票 350）: 注意の印を入れた時だけ acks に�
   await shut.tick(0);
   assert.doesNotMatch(shut.text(), /このパソコンで応募を送る|この注意を読んで/);
   const key = 'ab'.repeat(32), dove = { waiting: 1, unknown: 0, sentToday: 2 };
-  const base = { destinations: [{ id: 'coconala-requests', level: 'none', label: 'ココナラの公開の募集', needsAck: true }], device: null, dove, mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: 'アカウントを止められる事があります。' } };
+  const base = { proposals: [{ callId: 'p1', venue: 'クラウドワークスの公開の仕事', url: 'https://crowdworks.jp/public/jobs/77', message: '応募の文です', price: 5000, due: '2026-12-31', expiresAt: NOW + 1000 }], destinations: [{ id: 'coconala-requests', level: 'none', label: 'ココナラの公開の募集', needsAck: true }], device: null, dove, mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: 'アカウントを止められる事があります。' } };
   let state = view(base);
   const ui = screen({ now: NOW, fetch({ method, body }) {
     if (method === 'GET') return { body: state };
     if (body.action === 'mandate.agree') state = { ...state, mandates: [live] };
     if (body.action === 'device.add') { state = { ...state, device: { id: 'd', name: 'Mac', lastSeenAt: null } }; return { body: { ...state, deviceKey: key } }; }
+    if (body.action === 'proposal.report') { assert.deepEqual(body, { action: 'proposal.report', agentId, callId: 'p1', result: 'sent' }); state = { ...state, proposals: [] }; }
     if (body.action === 'device.revoke') state = { ...state, device: null };
     return { body: state };
   } });
@@ -104,6 +105,10 @@ void test('Dove（作業票 350）: 注意の印を入れた時だけ acks に�
   assert.match(page.text(), /アカウントを止められる事があります/);
   assert.match(page.text(), /24 時間に送った応募: 2 \/ 10 件。待っている応募: 1 件/);
   const press = async (name) => { page.find('button').find((n) => page.text(n) === name).props.onClick(); await page.tick(0); };
+  assert.equal(page.find('a').find((n) => page.text(n) === '募集の頁を開く').props.href, 'https://crowdworks.jp/public/jobs/77');
+  assert.match(page.text(), /応募の文です/);
+  await press('送った');
+  assert.doesNotMatch(page.text(), /応募の文です/);
   await press('パソコンを 1 台つなぐ');
   assert.ok(page.text().includes(key));
   page.find('input').find((n) => 'data-hands-ack' in n.props).props.onChange({ target: { checked: true } }); page.render();

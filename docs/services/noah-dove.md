@@ -19,20 +19,22 @@
 - Wallet: 続けて任せると同じ。新しい課金は無い。
 - hardware profile 依存: 応募を送るのは、Google Chrome と Node.js のある Mac。
 
+クラウドワークスの応募と、Mac をつないでいない時のココナラの応募は、本人が送る。Noah は、売り場へ送らない。箱の行に端末の ID が無く、端末の口からは渡さない。72 時間（候補）で閉じる。画面では「あなたが送る応募」に出る。
+
 ## 2. 表と入口
 
 | 物 | 名前 |
 | --- | --- |
 | 表 | `noah_hand_devices`（鍵は SHA-256 だけ。本人ごとに、生きている物は 1 つ）・`noah_hand_dispatches`（`drizzle/0095_noah_hand_dispatches.sql`） |
 | 端末の口 | `POST /api/noah/hands/device`（`take`・`report`。鍵だけで見分ける。Cookie は読まない） |
-| 本人の入口 | `/api/noah/hands` の `device.add`・`device.revoke`。鍵を返すのは、足した時の 1 回だけ |
+| 本人の入口 | `/api/noah/hands` の `device.add`・`device.revoke`・`proposal.report`。鍵を返すのは、足した時の 1 回だけ |
 | 見回り | `/api/noah/automation/tick` |
 | 設定 | `NOAH_DOVE=on` と `NOAH_HANDS_KEY`（16 進 64 文字）。`NOAH_HANDS`・`NOAH_STANDING` も要る。募集を読むには `NOAH_WORK_SHARE_PUBLIC_READ=true` も要る |
 
 ## 3. まだ無い物
 
 - 依頼者への返信・納品・入金の読み戻し（手の台帳の planned）。だから、受注の数はまだ数えない。
-- ココナラのほかの売り場。Upwork やランサーズなどは、売り場ごとに決まりと送り方を確かめてから足す。
+- Upwork・ランサーズ・@SOHO・Fiverr の募集の読み取り。[売り場ごとの決まり](noah-earn-venues.md)。
 - Mac の自動起動。
 
 ## 4. 開け方（本人が行う）
