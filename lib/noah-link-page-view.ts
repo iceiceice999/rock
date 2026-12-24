@@ -1,3 +1,4 @@
+import { previewMetadata } from './noah-social-preview.ts';
 /**
  * リンクのページに出す物を組み立てる式（task 233 の手順 3・5・6）。通信も保存もしない。
  * 読む所（lib/noah-profile-sharing-server.ts）が、保存した物と掲載の一覧を渡す。ここで、本人が公開した物だけに絞る。
@@ -64,14 +65,8 @@ export function noahLinkStatsSummary(rows: readonly NoahLinkStatsRow[], view: Pi
 
 /** 頁の題・説明・検索の決まり（app/u/[handle]/page.tsx の generateMetadata）。初めは検索に出さない。 */
 export function noahLinkPageMetadata(view: Pick<NoahLinkPageView, 'displayName' | 'handle' | 'bio' | 'indexable'>) {
-  const title = `${view.displayName.trim() || view.handle} — Noah`;
-  const description = view.bio || undefined;
-  const path = `/u/${view.handle}`;
   return {
-    title, description,
-    alternates: { canonical: path },
-    openGraph: { title, description, type: 'profile' as const, url: path, siteName: 'Noah' },
-    twitter: { card: 'summary' as const, title, description },
+    ...previewMetadata('handle', view.handle, `/u/${view.handle}`, view.displayName.trim() || view.handle, view.bio),
     robots: view.indexable ? { index: true, follow: false } : { index: false, follow: false },
   };
 }

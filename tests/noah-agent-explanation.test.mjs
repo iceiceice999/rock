@@ -150,7 +150,8 @@ void test('the public connection stages render without 0060 and never query labe
 
 void test('the ready detail renders the three scenarios after Connect with reasons and omits unlabelled diagrams', async () => {
   for (const sample of Object.keys(NOAH_EXPLANATION_FIXTURES)) {
-    const body = await renderNoahExplanationFixture(sample);
+    // 作業票 297: 「接続」が一番下の帯にある並びは、市場のページ（?view=market）に残った。同じ中身を、そこで確かめる。
+    const body = await renderNoahExplanationFixture(sample, { view: 'market' });
     assert.match(body, /この Agent でできる事/);
     // task 276（本人 2026-12-13）: 掲載中の Agent は予測市場の並び。「接続」は、一番下の「つなげる」の帯（Agentの詳細より後ろ）へ動いた。
     assert.ok(body.indexOf('Agentの詳細') < body.lastIndexOf('>接続</button>'));

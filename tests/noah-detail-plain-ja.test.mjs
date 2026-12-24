@@ -85,7 +85,8 @@ void test('道具の工程が無く、上に一覧が出ない Agent では、�
 });
 
 void test('表紙: 動画も図解も作者の表紙も無い Agent は、大きな表紙を出さない。「渡す物 → 返る物」の箱を、名前と主操作のすぐ下に 1 回だけ', async () => {
-  const html = await renderNoahExplanationFixture('chain');
+  // 作業票 297: 下の並びの確かめは、作業票 276 の並びが残る「市場のページ」（?view=market）で行う（既定の詳細の並びは tests/noah-detail-top-ui.test.mjs）。
+  const html = await renderNoahExplanationFixture('chain', { view: 'market' });
   const body = text(html);
   assert.doesNotMatch(html, /class="screen"/);
   assert.equal(count(body, '渡す物'), 1, '箱は 1 回だけ（下の説明には出さない）');

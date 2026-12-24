@@ -1,3 +1,9 @@
+## 2026-12-18　RockstarOS の現行設計
+
+[設計02 §6〜10](structure/02-rockstaros.md#native-contract) と [設計04 の統合範囲](structure/04-eve-noa-amc-sky.md#integrated-roles)を優先する。Noah の中で旧 Sky の探索・接続・掲載・受取を扱い、Eve は相談と組み立てを担う。旧 URL や API の名前から独立した公開サービスを追加しない。
+
+最初の対象は Pixel 10（GL066）。端末内で二つの出典から原稿を作り、再起動後に同じ Job と成果が一つだけ残ることを確認する。外部への依頼は、結果不明なら照会を優先する。Linux 仮想機の障害試験と Pixel のビルドを並行し、[12 の試験](../codex/tasks/306-rockstaros-android-acceptance.md#cases)は環境・版ごとに記録する。以下は各時点の設計と実装記録。
+
 ## Noah / Eve接続と使用量の第一実装
 
 [設計04 §9](structure/04-eve-noa-amc-sky.md#noah-eve-cloud) にAgent作成・接続・入力/出力・使用量・状態・保存・復旧・承認・合格条件・未決定を集約。`/noah` と既存Agent/Workを接続し、実行先未決のCloudは無効、ローカル合成試験のみ。Skyという独立systemは追加しない。

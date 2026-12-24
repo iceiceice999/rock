@@ -103,4 +103,4 @@ export async function serve(
     }
   });
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await serve();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await serve();

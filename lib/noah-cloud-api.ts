@@ -1,3 +1,4 @@
+import { evePersonalBuildId, evePersonalPlan } from './eve-personal-build.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
@@ -35,6 +36,8 @@ type Dependencies = {
   personalPrompt?: (plan: SavedPersonalPlan, input: string) => string;
   /** 仕事の記録の cloud に足す印（続けて任せた回だけ）。 */
   workMark?: { standing: true };
+  /** 続けて任せた回の文の版（手を持つ回だけ noah-standing-v2。作業票 293）。省くと NOAH_STANDING_PROMPT_VERSION（v1）。 */
+  promptVersion?: string;
   /**
    * Cabin の範囲の門（作業票 285。lib/noah-cabin-server.ts の noahCabinRangeReader）。NOAH_CABINS が閉じている時は undefined で、何も読まない。
    * Cabin を持つ人にだけ、作った人が決めた物差し（1 日の回数・先に通す）を、実行の受付に添える。今ある動きは、せまくしない。
@@ -150,15 +153,30 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (mutate && request.headers.get(OWNER_SCOPE_HEADER) !== scope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
       if (mutate && !request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
       const input = mutate ? JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 16000))) as Record<string, unknown> : Object.fromEntries(new URL(request.url).searchParams);
-      if (!input || Array.isArray(input) || Object.keys(input).some(key => !['action', 'projectId', 'id', 'jobId', 'connectionId', 'prompt', 'confirm', 'purpose', 'proposalLanguage', 'personalAgentId'].includes(key)) || typeof input.projectId !== 'string' || !/^project-[a-f0-9]{64}$/.test(input.projectId)) throw new NoahAgentError('Agentの指定を確認してください。');
+      if (!input || Array.isArray(input) || Object.keys(input).some(key => !['action', 'projectId', 'id', 'jobId', 'connectionId', 'prompt', 'confirm', 'purpose', 'proposalLanguage', 'personalAgentId', 'trialModel', 'trialPlan'].includes(key)) || typeof input.projectId !== 'string' || !/^project-[a-f0-9]{64}$/.test(input.projectId)) throw new NoahAgentError('Agentの指定を確認してください。');
       const project = input.projectId;
       const consultation = input.purpose === 'eve-engineering';
       if (input.purpose !== undefined && (!consultation || project !== NOAH_EVE_HERMES_PROJECT)) throw new NoahAgentError('相談の実行先を確認してください。');
       const action = mutate ? input.action : input.jobId ? 'job' : 'status';
       if (!['status', 'connect', 'disconnect', 'start', 'job', 'stop'].includes(String(action)) || !mutate && !['status', 'job'].includes(String(action))) throw new NoahAgentError('操作を確認してください。');
-      const personalId = input.personalAgentId;
+      // A trial has a separate text-only connection per owner and model, never a saved Agent.
+      const model = input.trialModel;
+      const preview = model !== undefined;
+      if (preview && (!isNoahPersonalModel(model) || input.personalAgentId !== undefined || consultation ||
+        project !== NOAH_EVE_HERMES_PROJECT || !deps.freeRuntime || deps.personalPrompt ||
+        (mutate && ['connect', 'start'].includes(String(action)) && input.confirm !== true)))
+        throw new NoahAgentError('試運転のモデルと送信先を確認してください。');
+      if (input.trialPlan !== undefined && (!preview || action !== 'start')) throw new NoahAgentError('試運転の設計を確認してください。');
+      const design = preview && action === 'start' ? evePersonalPlan(input.trialPlan) : null;
+      if (preview && action === 'start' && !design) throw new NoahAgentError('試運転の設計を確認してください。');
+      const personalId = isNoahPersonalModel(model) ? await evePersonalBuildId('eve-trial-v1:' + runtimeOwner, model) : input.personalAgentId;
       if (personalId !== undefined && (!noahCloudId(personalId) || consultation || project !== NOAH_EVE_HERMES_PROJECT)) throw new NoahAgentError('自分のAgentの指定を確認してください。');
-      const personal = typeof personalId === 'string' ? await personalAgents(deps.db).get(owner, personalId) : null;
+      const saved = typeof personalId === 'string' ? await personalAgents(deps.db).get(owner, personalId) : null;
+      if (preview && saved) throw new NoahAgentError('試運転の識別子が使用されています。', 409);
+      const personal = isNoahPersonalModel(model) && typeof personalId === 'string'
+        ? { id: personalId, title: 'Eve 試運転 · ' + (design?.name ?? ''), revision: 1,
+            noahAutomation: { value: { ...design, model } as SavedPersonalPlan } }
+        : saved;
       if (personalId !== undefined && !personal) throw new NoahAgentError('自分のAgentが見つかりません。', 404);
       const language = input.proposalLanguage;
       if (language !== undefined && (!consultation || action !== 'start' || !NOAH_LOCALES.includes(language as NoahLocale))) throw new NoahAgentError('相談の言語を確認してください。');
@@ -188,7 +206,7 @@ export function createNoahCloudApi(deps: Dependencies) {
       };
       if (action === 'status') {
         const state = await call({ action });
-        const history = personal ? await personalWorks(deps.db, owner, personal.id) : (await jobs.list(owner)).filter(job => !job.noahRemote?.cloud?.personalAgentId && job.noahRemote?.cloud?.projectId === project && (consultation ? job.noahRemote.cloud.purpose === 'eve-engineering' : job.noahRemote.cloud.runtimePurpose !== NOAH_EVE_ADVICE_PURPOSE)).slice(0, 20).map(view);
+        const history = preview ? [] : personal ? await personalWorks(deps.db, owner, personal.id) : (await jobs.list(owner)).filter(job => !job.noahRemote?.cloud?.personalAgentId && job.noahRemote?.cloud?.projectId === project && (consultation ? job.noahRemote.cloud.purpose === 'eve-engineering' : job.noahRemote.cloud.runtimePurpose !== NOAH_EVE_ADVICE_PURPOSE)).slice(0, 20).map(view);
         const trial = await pilot?.status(scope).catch(() => null);
         return json({ ...state, ownerScope: scope, jobs: history, profile: { key: profile, ...NOAH_CLOUD_PROFILES[profile] }, ...(trial ? { firstEarning: { availableMs: trial.availableMs, usedMs: trial.usedMs } } : {}) });
       }
@@ -209,8 +227,9 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (action === 'start') {
         if (typeof input.prompt !== 'string' || !input.prompt.trim() || new TextEncoder().encode(input.prompt).length > NOAH_CLOUD_LIMITS.promptBytes || !noahCloudId(input.connectionId)) throw new NoahAgentError('依頼と接続を確認してください。');
         const hashParts = [project, profile, NOAH_CLOUD_PROFILES[profile].sha256, input.connectionId, input.prompt];
+        if (design) hashParts.push('eve-trial-v1', JSON.stringify(design));
         if (personal) hashParts.push('noah-personal-v1', personal.id, String(personal.revision));
-        if (deps.personalPrompt) hashParts.push(NOAH_STANDING_PROMPT_VERSION);
+        if (deps.personalPrompt) hashParts.push(deps.promptVersion ?? NOAH_STANDING_PROMPT_VERSION);
         if (language) hashParts.push('eve-combination', language as NoahLocale);
         const hash = await noahCloudDigest(JSON.stringify(hashParts));
         if (work && (work.noahRemote?.cloud?.projectId !== project || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud.purpose !== input.purpose)) throw new NoahAgentError('同じ依頼IDの内容は変更できません。', 409);

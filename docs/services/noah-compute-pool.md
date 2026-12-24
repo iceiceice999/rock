@@ -79,7 +79,7 @@
 
 - **切り替え** `NOAH_COMPUTE_EXPRESS=on`。`NOAH_COMPUTE_POOL=on` の時だけ効きます（`drain` と閉の時は効きません）。既定は閉です。閉の間は、速い便の依頼を断り（503）、配る順・重ねがけ・上乗せのどれも動かず、新しい列も読みません。
 - **見積もり** 入口 `/api/noah/shared-compute/pool` の `action: 'estimate'` が、依頼の前に「ふつう n 枠・速い便 最大 m 枠・もっと速く 最大 m 枠」を返します。依頼（`action: 'submit'`）は `speed` を受け付けます。画面は「仕事を頼む」の所に「ふつう／速い便／もっと速く」と見積もりを出します。切り替えが閉の間は出しません。
-- **表** `noah_compute_pool_jobs` に列 `speed`（既定 `'normal'`）と `surcharge_bps`（既定 0）を足しました（`drizzle/0091_noah_compute_express.sql` と `drizzle-main/` の同じ物。足すだけ）。上乗せの率は依頼の時の値を列に残すので、後で候補の数が変わっても、預かった分と払う分は合います。
+- **表** `noah_compute_pool_jobs` に列 `speed`（既定 `'normal'`）と `surcharge_bps`（既定 0）を足しました（`drizzle/0097_noah_compute_express.sql` と `drizzle-main/` の同じ物。足すだけ）。上乗せの率は依頼の時の値を列に残すので、後で候補の数が変わっても、預かった分と払う分は合います。
 - **利用権** 速い便は、Noah用eSIMの利用権がある人だけが選べます（`lib/esim-cloud-access.ts` の `listActive`。`lib/noah-plan-server.ts` と同じ読み方）。読めない時は「無い」として扱います。
 
 ### 鍵を使う工程は、人の端末へ出さない（設計書 9.2）

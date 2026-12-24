@@ -1,5 +1,6 @@
 'use client';
 
+import NoahAgentShare from './noah-agent-share';
 import CoconalaTeamWorkspace from './coconala-team-workspace';
 import NoahGuidedDetail from './noah-guided-detail';
 import { MrToolRunner } from './mr-tool-runner';
@@ -18,6 +19,7 @@ export default function NoahExternalToolDetail({ toolId, language }: { toolId: s
   const citations = tool.runner === 'citations';
   return <NoahGuidedDetail
     id={tool.id}
+    meta={<NoahAgentShare kind="project" id={"market:tool:" + tool.id} name={tool.name} summary={tool.description} />}
     name={tool.name}
     provider="Mr."
     topic={noahPinTopic(tool.name, tool.description)}

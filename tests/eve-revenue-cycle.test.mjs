@@ -55,7 +55,9 @@ void test('registration limits skills to labels and requires current consent', (
 void test('builds a child, corrects a failed draft, verifies lineage and reuses the improved route', async () => {
   const opts = fixture();
   const calls = [];
-  opts.infer = async (model, messages) => {
+  opts.infer = async (model, messages, signal, fields, operation) => {
+    assert.equal(operation, calls.length === 1 ? 'revise' : 'code');
+    assert.deepEqual(fields, ['課題', '試作', '検収', '提案', '確認事項']);
     assert.equal(model, 'qwen3:4b');
     assert(!JSON.stringify(messages).includes('secret'));
     calls.push(messages[0].content);

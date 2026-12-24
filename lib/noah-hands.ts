@@ -1,0 +1,229 @@
+/**
+ * Agent の「手」の台帳（作業票 293・設計 docs/noah/dove-and-registration-20261214.md 6 章）。
+ * 手は、Agent が外に起こせる操作 1 つ。モデルは返事の最後に `use: <手> || <JSON>` と書くだけで、動かすのは AMC（lib/noah-hands-runner.ts）。
+ * ここは通信しない決まりだけを置く: 台帳・引数の形・2 回出さないための鍵・委任状の数・設計の digest・画面の名前。
+ * 数は全部 NOAH_HANDS_LIMITS に置く。モデルが書いた引数は、データとして読む（承認や権限にはならない）。
+ */
+
+export const NOAH_HANDS_LIMITS = Object.freeze({
+  /** 1 つの設計が持てる手の数。 */
+  handsPerDesign: 4,
+  /** 1 回の実行で読む `use:` の行（4 つ目からは ignored）。門も、1 回の実行で動かすのは 3 つまで。 */
+  usesPerRun: 3,
+  sendsPerDayDefault: 10,
+  sendsPerDayMax: 30,
+  signupsPerMonthDefault: 5,
+  signupsPerMonthMax: 10,
+  monthsDefault: 12,
+  monthsMax: 12,
+  /** 出来事に入れる、公開してよい短いまとめ（文字）。 */
+  resultChars: 2000,
+  summaryChars: 600,
+  recentCalls: 30,
+  /** 同じ本人・同じ相手で、失敗か結果不明がこの数だけ続いたら、その組を止める（害の合図）。 */
+  harmStreak: 3,
+  readMax: 4,
+  proposalMinChars: 200,
+  proposalMaxChars: 3000,
+  priceMaxYen: 10_000_000,
+  acksPerMandate: 20,
+  destinationsPerMandate: 20,
+});
+
+export type HandName = 'earn.sources.read' | 'registration.start' | 'earn.proposal.send' | 'earn.reply.send' | 'earn.delivery.submit' | 'earn.payment.readback';
+export type HandKind = 'read' | 'identity' | 'send';
+export type HandStatus = 'ready' | 'planned';
+/** 本人情報の段（none < contact < payout < document）。 */
+export type HandLevel = 'none' | 'contact' | 'payout' | 'document';
+export const HAND_LEVELS: readonly HandLevel[] = ['none', 'contact', 'payout', 'document'];
+export const handLevelRank = (level: HandLevel) => HAND_LEVELS.indexOf(level);
+export const isHandLevel = (value: unknown): value is HandLevel => typeof value === 'string' && (HAND_LEVELS as readonly string[]).includes(value);
+
+export type HandEntry = {
+  kind: HandKind;
+  status: HandStatus;
+  /** 画面に出す名前と説明（日本語が元。訳は lib/noah-i18n-hands.ts）。 */
+  label: string;
+  summary: string;
+  /** モデルに渡す 1 行の説明と、引数の形（v2 の文。英語）。 */
+  prompt: string;
+  args: string;
+};
+
+/** 台帳。この順で並べて保存する（設計の hands も、この順）。 */
+export const NOAH_HAND_LEDGER: Readonly<Record<HandName, HandEntry>> = Object.freeze({
+  'earn.sources.read': {
+    kind: 'read', status: 'ready', label: '公開の募集を読む', summary: '確かめた源から、公開の募集を読んで、1 件ごとの短いまとめを受け取ります。',
+    prompt: 'Read new public postings from a verified source. The next run receives one short line per posting: ID, title, budget, deadline, whether it may be proposed, and why.',
+    args: '{"source":"<source id>","max":<1-4, optional>}',
+  },
+  'registration.start': {
+    kind: 'identity', status: 'ready', label: '登録を頼む', summary: '登録エージェントに、登録先への登録を 1 回頼みます。値を入れるのは登録エージェントだけです。',
+    prompt: 'Ask the registration agent to sign the owner up at one destination once. You name only the destination and the profile level. You never see or write the values.',
+    args: '{"destination":"<destination id>","level":"contact" | "payout" | "document"}',
+  },
+  'earn.proposal.send': {
+    kind: 'send', status: 'ready', label: '応募を送る', summary: '選んだ募集に、応募を 1 回送ります。同じ募集には 2 回送りません。',
+    prompt: 'Send one proposal to one posting. The text must say that AI is used and that a person checks the work before delivery. No URLs.',
+    args: '{"source":"<source id>","posting":"<posting id>","offer":"<offer id>","priceYen":<integer>,"dueOn":"YYYY-MM-DD","text":"<200-3000 characters>"}',
+  },
+  'earn.reply.send': { kind: 'send', status: 'planned', label: '返信を送る', summary: '依頼者への返信（予定。まだ使えません）。', prompt: '', args: '' },
+  'earn.delivery.submit': { kind: 'send', status: 'planned', label: '納品する', summary: '納品物を送る（予定。まだ使えません）。', prompt: '', args: '' },
+  'earn.payment.readback': { kind: 'read', status: 'planned', label: '入金を読み戻す', summary: '入金を読み戻す（予定。まだ使えません）。', prompt: '', args: '' },
+});
+export const NOAH_HAND_NAMES = Object.keys(NOAH_HAND_LEDGER) as HandName[];
+export const isHandName = (value: unknown): value is HandName => typeof value === 'string' && Object.hasOwn(NOAH_HAND_LEDGER, value);
+export const handReady = (value: unknown): value is HandName => isHandName(value) && NOAH_HAND_LEDGER[value].status === 'ready';
+export const handKind = (hand: HandName) => NOAH_HAND_LEDGER[hand].kind;
+
+/**
+ * 確かめた源（公開の募集を読む所）。今は、ココナラの公開の募集だけ。
+ * posting は、その源の募集の ID の決まった形（2 回出さない鍵になるので、合わない物は直さずに拒む）。
+ */
+export const NOAH_HAND_SOURCES: Readonly<Record<string, { label: string; posting: RegExp }>> = Object.freeze({
+  'coconala-requests': { label: 'ココナラの公開の募集', posting: /^coconala_[1-9][0-9]{0,11}$/u },
+});
+
+/** 出来事の出どころ（モデルに見せる名前）。表の CHECK は変えないので、箱には work_returned と鍵の頭 `hand:` で入れる。 */
+export const NOAH_HAND_RESULT_SOURCE = 'hand_result';
+export const NOAH_HAND_EVENT_PREFIX = 'hand:';
+export const handEventKey = (runId: string, seq: number) => `${NOAH_HAND_EVENT_PREFIX}${runId}:${seq}`;
+
+/** 委任状の同意の文の版と、注意の文の版（変えたら版を上げる。前の同意は使えない）。 */
+export const NOAH_MANDATE_TEXT_VERSION = 'noah-mandate/2026-12-14';
+export const NOAH_MANDATE_TEXT = '範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。';
+export const NOAH_MANDATE_ACK_VERSION = 'noah-mandate-ack/2026-12-14';
+export const NOAH_MANDATE_ACK_TEXT = 'この売り場の決まりは、自動の応募を許すと書いていません。アカウントを止められる事があります。';
+
+// ---------------- 引数 ----------------
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const exactKeys = (v: Record<string, unknown>, required: string[], optional: string[] = []) =>
+  required.every((k) => Object.hasOwn(v, k)) && Object.keys(v).every((k) => required.includes(k) || optional.includes(k));
+/** 相手の ID（源・登録先）。登録先の ID（lib/noah-registration.ts の identifier）と同じ形。小文字だけ・`:` を含まない（ブレーキの範囲 pair:<本人>:<相手> の区切りが一意に決まる）。 */
+export const HAND_DESTINATION = /^[a-z0-9][a-z0-9_-]{0,79}$/u;
+const OFFER = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,95}$/u;
+const chars = (value: string) => Array.from(value).length;
+const validDay = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  const at = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === value;
+};
+
+export type SourcesReadArgs = { source: string; max?: number };
+export type RegistrationStartArgs = { destination: string; level: Exclude<HandLevel, 'none'> };
+export type ProposalSendArgs = { source: string; posting: string; offer: string; priceYen: number; dueOn: string; text: string };
+export type HandArgs = SourcesReadArgs | RegistrationStartArgs | ProposalSendArgs;
+
+/** 引数の形と大きさを確かめる。台帳に無い手・予定の手・合わない引数は null（これ以外の鍵は拒む）。 */
+export function handArgs(hand: unknown, value: unknown): HandArgs | null {
+  if (!handReady(hand) || !object(value)) return null;
+  const L = NOAH_HANDS_LIMITS;
+  if (hand === 'earn.sources.read') {
+    if (!exactKeys(value, ['source'], ['max'])) return null;
+    if (typeof value.source !== 'string' || !HAND_DESTINATION.test(value.source)) return null;
+    if (value.max !== undefined && (!Number.isSafeInteger(value.max) || (value.max as number) < 1 || (value.max as number) > L.readMax)) return null;
+    return value.max === undefined ? { source: value.source } : { source: value.source, max: value.max as number };
+  }
+  if (hand === 'registration.start') {
+    if (!exactKeys(value, ['destination', 'level'])) return null;
+    if (typeof value.destination !== 'string' || !HAND_DESTINATION.test(value.destination)) return null;
+    if (!['contact', 'payout', 'document'].includes(value.level as string)) return null;
+    return { destination: value.destination, level: value.level as RegistrationStartArgs['level'] };
+  }
+  // earn.proposal.send
+  if (!exactKeys(value, ['source', 'posting', 'offer', 'priceYen', 'dueOn', 'text'])) return null;
+  const { source, posting, offer, priceYen, dueOn, text } = value;
+  if (typeof source !== 'string' || !Object.hasOwn(NOAH_HAND_SOURCES, source)) return null;
+  if (typeof posting !== 'string' || !NOAH_HAND_SOURCES[source].posting.test(posting)) return null;
+  if (typeof offer !== 'string' || !OFFER.test(offer)) return null;
+  if (!Number.isSafeInteger(priceYen) || (priceYen as number) < 1 || (priceYen as number) > L.priceMaxYen) return null;
+  if (!validDay(dueOn)) return null;
+  if (typeof text !== 'string' || chars(text) < L.proposalMinChars || chars(text) > L.proposalMaxChars) return null;
+  return { source, posting, offer, priceYen: priceYen as number, dueOn, text };
+}
+
+/** その手が向かう相手（委任状の範囲・相手の決まり・ブレーキを見る所）。 */
+export function handDestination(hand: HandName, args: HandArgs): string {
+  if (hand === 'registration.start') return (args as RegistrationStartArgs).destination;
+  return (args as SourcesReadArgs | ProposalSendArgs).source;
+}
+
+/** 2 回出さないための鍵。読むだけの手は、鍵を作らない（null）。 */
+export function handTarget(hand: HandName, args: HandArgs): { destination: string; targetKey: string } | null {
+  if (handKind(hand) === 'read') return null;
+  if (hand === 'registration.start') { const a = args as RegistrationStartArgs; return { destination: a.destination, targetKey: a.destination }; }
+  const a = args as ProposalSendArgs;
+  return { destination: a.source, targetKey: a.posting };
+}
+
+/** 引数の SHA-256（手の記録に置くのは、これだけ。引数そのものは置かない）。 */
+export async function handArgsDigest(hand: string, args: unknown): Promise<string> {
+  return sha256(JSON.stringify([hand, canonical(args)]));
+}
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (object(value)) return Object.fromEntries(Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((k) => [k, canonical(value[k])]));
+  return value;
+}
+export async function sha256(text: string): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ---------------- 設計の手 ----------------
+/**
+ * 設計の `hands` を読む。undefined は「手が無い」（undefined を返す。`hands: []` を足さない）。
+ * 4 つまで・ready の手だけ・重なりなし。台帳の順に並べる。合わない時は null。
+ */
+export function designHands(value: unknown): HandName[] | undefined | null {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > NOAH_HANDS_LIMITS.handsPerDesign) return null;
+  if (!value.every(handReady) || new Set(value).size !== value.length) return null;
+  if (!value.length) return undefined;
+  return NOAH_HAND_NAMES.filter((name) => value.includes(name));
+}
+
+/**
+ * 設計の digest（委任状に同意した時の設計と、今の設計が同じか）。
+ * 棚の記録（shelf）と、クラウドが選んだモデル（model）は、モデルに渡す設計ではないので入れない。
+ */
+export async function handDesignDigest(plan: Record<string, unknown>): Promise<string> {
+  const { model: _model, shelf: _shelf, ...design } = plan;
+  return sha256(JSON.stringify(canonical(design)));
+}
+
+// ---------------- 委任状 ----------------
+export type HandMandate = {
+  id: string; ownerId: string; agentId: string; designDigest: string; hands: HandName[]; level: HandLevel;
+  /** 同意した時の相手の ID の一覧。future は、同意の後に運営が足した相手の扱い。 */
+  destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm';
+  acks: { destination: string; version: string }[]; textVersion: string; agreedAt: number; expiresAt: number; revokedAt: number | null;
+};
+
+/** 登録先の項目から、要る段を決める（lib/noah-profile-contract.ts の group）。値は読まない。 */
+export function registrationFieldLevel(profileField: string | undefined): HandLevel {
+  if (!profileField) return 'none';
+  if (profileField === 'identityDocument' || profileField === 'identityExpiry') return 'document';
+  if (profileField.startsWith('bank')) return 'payout';
+  return 'contact';
+}
+export function maxLevel(levels: readonly HandLevel[]): HandLevel {
+  return levels.reduce<HandLevel>((top, level) => (handLevelRank(level) > handLevelRank(top) ? level : top), 'none');
+}
+
+/**
+ * 数える幅。応募は「直前の 24 時間」、新しい登録は「直前の 30 日」で、本人と Agent ごとに数える。
+ * 地域の日や月で区切らない（本人が地域を変えるだけで、数をやり直せないように）。委任状を作り直しても、数は戻らない。
+ */
+export const HAND_SEND_WINDOW_MS = 24 * 3_600_000;
+export const HAND_SIGNUP_WINDOW_MS = 30 * 86_400_000;
+export const handWindows = (now: number) => ({ sendsSince: now - HAND_SEND_WINDOW_MS, signupsSince: now - HAND_SIGNUP_WINDOW_MS });
+/** 読んだ募集に応募してよい日数。 */
+export const NOAH_HAND_POSTING_DAYS = 14;
+/** 期限（同意した時から n か月）。 */
+export const handMonthsLater = (ms: number, months: number) => { const d = new Date(ms); d.setUTCMonth(d.getUTCMonth() + months); return d.getTime(); };
+
+// ---------------- v2 の文に入れる一覧 ----------------
+/** v2 の文の「使える手の一覧」の行。 */
+export function handPromptLines(hands: readonly HandName[]): string[] {
+  return hands.filter(handReady).map((hand) => `- ${hand}: ${NOAH_HAND_LEDGER[hand].prompt} Arguments: ${NOAH_HAND_LEDGER[hand].args}`);
+}

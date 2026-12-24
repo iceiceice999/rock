@@ -94,7 +94,7 @@ class PolicyStructureTests(unittest.TestCase):
         expected_allowlist_counts = {
             "private-key": 1,
             "stripe-access-token": 4,
-            "generic-api-key": 201,
+            "generic-api-key": 202,
         }
         for rule in policy["rules"]:
             self.assertEqual(set(rule), {"id", "allowlists"})
@@ -362,6 +362,21 @@ class RealScannerPolicyTests(unittest.TestCase):
                 self.assertIn("generic-api-key", self.scan(path, prefix + json.dumps(replacement)))
                 provider = "gh" + "p_" + hashlib.sha256(("provider:" + path).encode()).hexdigest()[:36]
                 self.assertIn("github-pat", self.scan(path, "credential=" + json.dumps(provider)))
+
+    def test_chrome_extension_public_key_exception_is_exact(self):
+        path = "toolkits/youtube-mp3/extension/manifest.json"
+        value, paths = next((v, p) for v, p in reviewed_public_entries() if path in p)
+        self.assertEqual(paths, [path])
+        digest = hashlib.sha256(value.encode()).hexdigest()
+        self.assertEqual(digest, "39cb3da501d1" + "bcccebbf948e98788fc7f6f6995743ab274d53c4a5d1d52bae09")
+        source = json.dumps({"key": value})
+        self.assertIn("generic-api-key", self.scan(path, source, policy=False))
+        self.assertEqual(self.scan(path, source), set())
+        self.assertIn("generic-api-key", self.scan(path + ".copy", source))
+        changed = value[:-4] + ("AAAA" if value[-4:] != "AAAA" else "BBBB")
+        self.assertIn("generic-api-key", self.scan(path, json.dumps({"key": changed})))
+        provider = "gh" + "p_" + hashlib.sha256(b"chrome manifest unrelated").hexdigest()[:36]
+        self.assertIn("github-pat", self.scan(path, json.dumps({"key": provider})))
 
     def test_public_pem_is_detected_by_defaults_and_only_exact_path_is_allowed(self):
         source = (ROOT / PEM_PATH).read_text()

@@ -278,7 +278,8 @@ void test('a connection the provider refused is listed as not connected, with it
 
 void test('not signed in: pressing 接続 goes to sign-in, and the detail screen continues with the same ID without pressing again', async (t) => {
   const server = mcpServer();
-  const w = await world(t, { [hostOf(1)]: server, [hostOf(2)]: mcpServer() });
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。売り買いの第 2 段階（marketPhase: 2）で開いて、前と同じ中身を確かめる。
+  const w = await world(t, { [hostOf(1)]: server, [hostOf(2)]: mcpServer() }, { marketPhase: 2 });
   const detailPath = `/noah/ready/agent?id=${encodeURIComponent(familyId(1))}`;
   const { session, ui } = browser(w, `noah-browser:${'a'.repeat(64)}`);
   const page = ui.mount(LIST);
@@ -296,7 +297,7 @@ void test('not signed in: pressing 接続 goes to sign-in, and the detail screen
   // サインインして、詳細の画面へ戻る（同じ tab）。押し直さずに、同じ操作 ID で続く。
   session.user = 'owner-a';
   const calls = ui.calls.length;
-  const detail = ui.mount(DETAIL, { id: familyId(1) });
+  const detail = ui.mount(DETAIL, { id: familyId(1), view: 'market' });
   await detail.flush();
   // 仕事の一覧（この Agent への、前の依頼と成果）は、つなぐ前から読む（サインイン済みの人だけ）。つないだ後に、読み直さない。
   const seen = ui.calls.slice(calls).map((call) => [call.method, call.url.split('?')[0]]);
@@ -349,9 +350,10 @@ void test('a handoff is used only for its own agent, only once, and only for ten
 void test('the detail screen: where the input goes is shown before connecting; then the tools; then cutting', async (t) => {
   const tools = [tool('lookup', true, { description: 'Looks up a player.', inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' } } } }), nested('configure'), tool('stats'), tool('publish', false)];
   const server = mcpServer({ tools });
-  const w = await world(t, { [hostOf(1)]: server }, { records: [entry(1, { title: 'Mizan', description: 'Looks up game bans. Second line.', websiteUrl: 'https://mizan.example.com/about' })] });
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。売り買いの第 2 段階（marketPhase: 2）で開いて、前と同じ中身を確かめる。
+  const w = await world(t, { [hostOf(1)]: server }, { marketPhase: 2, records: [entry(1, { title: 'Mizan', description: 'Looks up game bans. Second line.', websiteUrl: 'https://mizan.example.com/about' })] });
   const { ui } = browser(w, 'owner-a');
-  const page = ui.mount(DETAIL, { id: familyId(1) });
+  const page = ui.mount(DETAIL, { id: familyId(1), view: 'market' });
   await page.flush();
   const text = page.text();
   // 名前・提供者・説明（提供者の文のまま）・動く所・料金・道具の数・最後に確かめた日。
@@ -450,10 +452,11 @@ void test('Enzo’s example survives sign-in and prefills only the verified sear
 });
 
 void test('the detail screen: a failure shows its reason and もう一度; pressing again too soon is refused without contacting the provider', async (t) => {
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。売り買いの第 2 段階（marketPhase: 2）で開いて、前と同じ中身を確かめる。
   const server = mcpServer();
-  const w = await world(t, { [hostOf(1)]: server });
+  const w = await world(t, { [hostOf(1)]: server }, { marketPhase: 2 });
   const { ui } = browser(w, 'owner-a');
-  const page = ui.mount(DETAIL, { id: familyId(1) });
+  const page = ui.mount(DETAIL, { id: familyId(1), view: 'market' });
   await page.flush();
   server.options.status = 503;
   await page.click('接続');

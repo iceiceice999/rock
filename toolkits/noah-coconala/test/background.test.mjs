@@ -163,3 +163,28 @@ test('Noahの承認を通して返信・応募・添付付き正式納品を専�
     await rm(root, { recursive: true, force: true });
   }
 });
+test('avokadoの事業者と専用Chromeの出品者が違うと、応募フォームを入力する前に停止する', async () => {
+  const { runBrowserJob } = await import('../browser.mjs');
+  let began = false, closed = false;
+  const page = {
+    goto: async () => {},
+    url: () => 'https://coconala.com/offers/add/123',
+    locator: (selector) => {
+      assert.match(selector, /sidebar-profile/);
+      return { first: () => ({ getAttribute: async () => '/users/999' }) };
+    },
+  };
+  const session = {
+    setDefaultTimeout() {},
+    newPage: async () => page,
+    route: async () => {},
+    close: async () => { closed = true; },
+  };
+  await assert.rejects(
+    runBrowserJob('', { kind:'apply', target:'123' }, () => { began = true; },
+      async () => session, '1234'),
+    /対象ページ/,
+  );
+  assert.equal(began,false);
+  assert.equal(closed,true);
+});

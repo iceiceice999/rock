@@ -12,10 +12,10 @@ def outcome(kind, request, content):
         return "結果をマックに保存しました。内容は画面で確認してください。"
     if kind == "image":
         subject = re.split(r'画像|写真|絵を|イラスト|描いて|生成して', request)[0].rstrip("をの 、。")
-        return (subject[:18] + "の" if subject else "") + "画像ができたよ。画面に出しておいたよ。"
+        return (subject[:18] + "の" if subject else "") + "画像ができました。画面を見てみてください。"
     if kind == "code":
-        return "頼まれていたコードが書けたよ。マックに保存したよ。"
-    return ("翻訳結果です。" if kind == "translate" else "回答です。") + content.strip()[:38]
+        return "コードができました。マックに保存してあります。"
+    return ("翻訳結果です。" if kind == "translate" else "") + content.strip()[:38]
 
 
 def synthesize(text):
@@ -45,7 +45,7 @@ def speak(port, text):
         raise ValueError("Silent speech")
     port.write(f"EVE SAY {len(audio)}\n".encode())
     pos = 0
-    deadline = time.monotonic()+15
+    deadline = time.monotonic()+35
     while time.monotonic() < deadline:
         line = port.read_until(b"\n", 192).strip()
         if not line.startswith(b"VOICE "):

@@ -41,7 +41,8 @@ export function noahTranslateWith(
     ];
     for (const [pattern, key, field] of patterns) {
       const match = source.match(pattern);
-      if (match) return translated(key, { [field]: match[1] });
+      // 表がまだ届いていない時（ブラウザで言葉の表を読み込む前）は、型の文も表に無い。型の文を訳し直すと、同じ型に当たり続けて止まらないので、元の文のまま返す。
+      if (match) return Object.hasOwn(table, key) ? translated(key, { [field]: match[1] }) : source;
     }
     const taps = source.match(/^あと (\d+) タップ(?:（(.+)）)?$/);
     if (taps) return translated('あと {count} タップ', { count: taps[1] }) + (taps[2] ? ` (${translated(taps[2])})` : '');

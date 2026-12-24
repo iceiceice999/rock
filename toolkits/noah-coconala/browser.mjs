@@ -288,7 +288,7 @@ const publicScripts = new Set([
   'https://unpkg.com/url-search-params-polyfill@7.0.0/index.js',
   'https://unpkg.com/vue@2.6.10/dist/vue.min.js',
 ]);
-export async function runBrowserJob(root, job, begin, launch = launchProfile) {
+export async function runBrowserJob(root, job, begin, launch = launchProfile, sellerId) {
   const file = job.kind === 'deliver' ? await readArtifact(root, job) : null;
   const context = await launch(root);
   try {
@@ -325,6 +325,12 @@ export async function runBrowserJob(root, job, begin, launch = launchProfile) {
       return route.fallback();
     });
     await navigate(page, targetUrl(job));
+    if (sellerId !== undefined) {
+      requireValue(typeof sellerId === 'string' && /^[1-9]\d{0,19}$/.test(sellerId));
+      const profile = page.locator('.sidebar-profile a[href*="/users/"]').first();
+      const href = await profile.getAttribute('href');
+      requireValue(href && new URL(href, site).href === site + '/users/' + sellerId);
+    }
     if (job.kind === 'reply') await reply(page, job, begin);
     else if (job.kind === 'apply') await apply(page, job, begin);
     else await talkroom(page, job, begin, file);

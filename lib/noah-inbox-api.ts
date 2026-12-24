@@ -212,7 +212,9 @@ export function createNoahInboxApi(deps: NoahInboxApiDeps) {
 
   return {
     async handle(request: Request) { try { return request.method === 'GET' ? await list(request) : request.method === 'POST' ? await write(request) : json({ error: '対応しない操作です。' }, 405); } catch (error) { return failure(error); } },
-    keys,
+    async keys(request: Request) {
+      try { return await keys(request); } catch (error) { return failure(error); }
+    },
     shortcut,
     image,
   };

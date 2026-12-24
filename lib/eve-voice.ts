@@ -123,29 +123,29 @@ export function createEveVoice(options: { synth: EveSynth | null; now?: () => nu
   };
 }
 
-type VoiceLike = { lang: string; localService: boolean };
-type UtteranceLike = { voice: unknown; lang: string; onend: null | (() => void); onerror: null | (() => void) };
+type VoiceLike = { lang: string; localService: boolean; voiceURI?: string };
+type UtteranceLike = { voice: unknown; lang: string; onend: null | ((event: SpeechSynthesisEvent) => void); onerror: null | ((event: SpeechSynthesisErrorEvent) => void) };
 type SynthEngineLike = { getVoices(): VoiceLike[]; speak(utterance: never): void; cancel(): void };
 
 /**
  * ブラウザーの読み上げを、端末内の日本語の声だけで使う部品にする。
  * 端末内の声（localService）が無い時は null を返す。外の読み上げには切り替えない。
  */
-export function eveLocalSynth(engine: SynthEngineLike | undefined, Utterance: (new (text: string) => UtteranceLike) | undefined): EveSynth | null {
+export function eveLocalSynth(engine: SynthEngineLike | undefined, Utterance: (new (text: string) => UtteranceLike) | undefined, voiceURI?: string, onUnavailable?: () => void): EveSynth | null {
   if (!engine || !Utterance) return null;
-  const pick = () => engine.getVoices().find((voice) => voice.localService === true && voice.lang.toLowerCase().startsWith('ja')) ?? null;
+  const pick = () => engine.getVoices().find((voice) => voice.localService === true && voice.lang.toLowerCase().startsWith('ja') && (voiceURI === undefined || voice.voiceURI === voiceURI)) ?? null;
   if (!pick()) return null;
   return {
     speak(text, done) {
       const voice = pick();
-      if (!voice) { done(); return; }
+      if (!voice) { onUnavailable?.(); done(); return; }
       const utterance = new Utterance(text);
       let finished = false;
       const end = () => { if (!finished) { finished = true; done(); } };
       utterance.voice = voice;
       utterance.lang = voice.lang;
       utterance.onend = end;
-      utterance.onerror = end;
+      utterance.onerror = () => { if (!finished) onUnavailable?.(); end(); };
       engine.cancel();
       engine.speak(utterance as never);
     },
