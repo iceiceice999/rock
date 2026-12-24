@@ -1,4 +1,5 @@
 ## 2026-12-25
+- 会社の取り分の決まりを `lib/noah-fee-policy.ts` に 1 か所へ集めた（審議 noah-fees、R-noah-fees-01〜04）。Noah に載る利用者の Agent は、Stripe の道と専用 Linux でも手数料 0%。使った分の請求は運営の入口も 409。応援に「決済の実費も自分が払う」の切り替え（既定は切り）を追加。設定は閉じたまま（枝 `claude/impl-fee-policy-20261225`）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
