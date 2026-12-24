@@ -10,7 +10,9 @@ import time
 import uuid
 import sys
 from display import send_image
+from focus import build_focus
 import approvals
+import resident
 from speech import outcome, speak
 import wave
 
@@ -38,6 +40,9 @@ def transcribe(pcm):
 
 
 def generate(request, previous, folder):
+    focus = build_focus(request, previous, folder)
+    if focus:
+        return focus
     result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
                             input=json.dumps(dict(request=request, previous=previous)),
                             text=True, capture_output=True, timeout=155, check=True)
@@ -65,10 +70,11 @@ def generate(request, previous, folder):
     return (content if kind == "code" else previous), outcome(kind, request, content)
 
 
-def session(port, pool, server=None):
+def session(port, pool, server=None, assistant=None):
+    expires = 0
     pcm = pending = task = None
     previous = ""
-    last_ping = ready = 0
+    last_ping = ready = last_pull = 0
     busy = False
     while True:
         now = time.monotonic()
@@ -82,6 +88,8 @@ def session(port, pool, server=None):
                 if pending:
                     result, spoken = task.result()
                     if isinstance(result, Path):
+                        if result.name == "preview.png":
+                            previous = ""
                         send_image(port, result)
                     else:
                         previous = result
@@ -93,9 +101,14 @@ def session(port, pool, server=None):
                         print("Speech unavailable, result retained", flush=True)
                 else:
                     pending = task.result()
+                    if assistant:
+                        pending = assistant.confirm(pending)
+                        expires = time.monotonic() + 60
                     port.write(("EVE ASK "+pending+"\n").encode())
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print("Eve failed:", type(exc).__name__, flush=True)
+                if assistant and type(exc) is ValueError:
+                    print(str(exc), flush=True)
                 if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
                     print(str(exc.stderr)[-350:], flush=True)
                 pending = None
@@ -109,6 +122,18 @@ def session(port, pool, server=None):
             busy = line.split()[5:6] not in ([b"0"], [b"8"], [b"5"])
             if line.split()[5:6] == [b"0"] and not task:
                 pending = None
+            if (line.split()[5:6] == [b"0"] and not task and pcm is None
+                    and not pending and now-last_pull > 5):
+                last_pull = now
+                port.write(b"LOCAL PULL\n")
+        elif line.startswith((b"RESULT ", b"TEAM ")):
+            try:
+                collect = resident.collect_team if line.startswith(b"TEAM ") else resident.collect
+                ack = collect(ROOT, line)
+            except (OSError, ValueError) as error:
+                print("Noah local receipt retained:", type(error).__name__, flush=True)
+            else:
+                port.write(ack)
         elif line == b"EVE START" and now-ready < 4 and not task:
             pcm, pending = bytearray(), None
             print("Recording", flush=True)
@@ -118,7 +143,7 @@ def session(port, pool, server=None):
                 raise SerialException("Incomplete PCM")
             if pcm is not None and len(pcm) < 320000:
                 pcm.extend(block)
-        elif line == b"EVE CANCEL":
+        elif line == b"EVE CANCEL" and (not assistant or not task):
             pcm = pending = None
         elif line == b"EVE END" and pcm is not None and not task:
             print("Captured", len(pcm)//2, "samples", flush=True)
@@ -126,13 +151,23 @@ def session(port, pool, server=None):
             pcm = None
         elif line == b"EVE BUILD" and pending and not task:
             print("EVE BUILD confirmed", flush=True)
-            task = pool.submit(generate, pending, previous, ROOT)
+            if assistant and (time.monotonic() >= expires or time.monotonic()-ready >= 4):
+                pending = None
+                port.write(b"EVE FAIL\n")
+                continue
+            task = pool.submit(assistant.generate if assistant else generate, pending, previous, ROOT)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--serial", required=True)
+    parser.add_argument("--assistants", action="store_true")
     args = parser.parse_args()
+    assistant = None
+    if args.assistants:
+        import assistants as assistant
+        print("Enterを5秒長押し。「コーデックス、質問」または「クロード、質問」。"
+              "Enterで録音終了。送信先と質問を確認しEnterで外部送信、Delで取消。利用枠を消費します。", flush=True)
     os.umask(0o077)
     if not MODEL.is_file():
         raise SystemExit("Missing Whisper model")
@@ -141,15 +176,21 @@ def main():
             device = next((p.device for p in comports() if (p.vid,p.pid)==(0x303a,0x1001)
                            and p.serial_number == args.serial), None)
             if device:
+                # Allow a final on-device checkpoint before macOS opens DTR.
+                time.sleep(1.5)
                 try:
                     with Serial(None, 115200, timeout=.35, write_timeout=1, exclusive=True) as port:
                         port.dtr = port.rts = False
                         port.port = device
                         port.open()
-                        with approvals.listen() as server:
-                            session(port, pool, server)
-                except (OSError, SerialException):
-                    pass
+                        if assistant:
+                            session(port, pool, assistant=assistant)
+                        else:
+                            with approvals.listen() as server:
+                                session(port, pool, server)
+                except (OSError, SerialException) as exc:
+                    if assistant:
+                        print("USB接続待ち。ほかのEveを終了してください。", type(exc).__name__, flush=True)
             time.sleep(1)
 
 

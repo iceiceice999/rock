@@ -323,7 +323,7 @@ void test('timeline returns to the saved design, with only the selected model se
   const saved = [...storage.values()];
   assert.equal(JSON.parse(ui.storage.get(key)).design, saved[0].messages.at(-1).id);
   const timeline = screen({ storage: Object.fromEntries(ui.storage), fetch: () => ({ body: { ownerScope: scope, connections: [] } }) });
-  const list = timeline.mount('components/noah-timeline-models.tsx', { token, items: [] });
+  const list = timeline.mount('components/noah-timeline-models.tsx', { token, onClose() {} });
   await list.flush();
   await list.click('GPT-OSS 120B');
   const back = new URL(timeline.visits.at(-1), 'https://noah.test');
@@ -344,4 +344,75 @@ void test('timeline selection rejects another owner before inspecting MCP tools'
   await page.flush();
   assert.match(page.text(), /選んだモデルを確認できません/);
   assert.ok(!ui.calls.some(call => call.url.includes('/connect')));
+});
+
+void test('sample comparison sends only the confirmed design and sample, not the chat, then lets the owner choose',async()=>{
+  const calls=[], selected=[],reviewed=[];
+  const ui=screen({modules:{'@/lib/owner-intent':intent},fetch({body}){
+    calls.push(body);
+    if(body.action==='connect')return {body:{ownerScope:scope,connection:{id:'link',state:'connected'}}};
+    return {body:{ownerScope:scope,job:{id:body.jobId,state:'returned',result:{text:'一覧 '+body.trialModel}}}};
+  }});
+  const page=ui.mount('components/eve-studio.tsx#EveTrial',{owner:scope,plan,onSelect:m=>selected.push(m),onReview:r=>reviewed.push(r)});
+  await page.flush();
+  await page.change(page.find('textarea')[0],'テスト用のメモ');
+  assert.equal(calls.length,0);
+  await page.click('20Bと120Bを比較');
+  assert.deepEqual(calls.map(c=>c.action),['connect','start','connect','start']);
+  assert.ok(calls.every(c=>c.confirm && !('messages' in c)));
+  assert.equal(calls[1].prompt,calls[3].prompt);
+  assert.notEqual(calls[1].jobId,calls[3].jobId);
+  assert.equal(page.find('pre').length,2);
+  await page.press(page.find('button','結果を確認して採用')[1]);
+  assert.equal(selected.at(-1),'@cf/openai/gpt-oss-120b');
+  assert.equal(reviewed.at(-1),true);
+  await page.change(page.find('textarea')[0],'別の入力');
+  assert.equal(page.find('pre').length,0);
+  assert.equal(reviewed.at(-1),false);
+});
+
+void test('published feedback uses an owned release, hides deleted and own voices and only prepares a draft',async()=>{
+  const draft=[],digest='a'.repeat(64);
+  const ui=screen({fetch({url}){
+    if(url==='/api/noah/publisher')return {body:{ownerScope:scope,packages:[
+      {status:'verified',installable:true,manifestSha256:digest,manifest:{name:'公開した整理係',version:'1.0.0'}},
+      {status:'revoked',installable:true,manifestSha256:'b'.repeat(64)}]}};
+    assert.equal(url,'/api/noah/feedback?agent=release-'+digest);
+    return {body:{summary:{ownerScope:scope,agentId:'release-'+digest,comments:3,users:2,crowns:1},
+      comments:[{id:'1',content:'削除済み本文',deleted:true},{id:'2',content:'自分自身',mine:true},{id:'3',content:'担当が空のときに困ります',createdAt:123}]}};
+  }});
+  const page=ui.mount('components/eve-studio.tsx#EveReactions',{owner:scope,onDraft:text=>draft.push(text)});
+  await page.flush();assert.equal(ui.calls.length,0);
+  page.find('details')[0].props.onToggle({currentTarget:{open:true}});await page.flush();
+  assert.doesNotMatch(page.text(),/削除済み本文|自分自身/);
+  assert.match(page.text(),/担当が空/);
+  assert.equal(draft.length,0);
+  await page.click('この声を改善案の下書きに');
+  assert.match(draft[0],/担当が空/);
+  assert.ok(ui.calls.every(c=>c.method==='GET'));
+});
+
+void test('creation assistant is chat-local, preserves user input and only requests advice on submit', async () => {
+  const { ui, page, storage } = setup({buildHome: true});
+  await page.flush();
+  await page.change(page.find('textarea')[0], '会議を整理');
+  await page.click('Agent作成アシスタント');
+  await page.click('質問から始める');
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  assert.match(page.find('textarea')[0].props.value, /^会議を整理\n.*一問ずつ/);
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.equal(ui.calls.at(-1).body.assist, true);
+  const saved = [...storage.values()][0];
+  assert.equal(saved.assist, true);
+  assert.equal(saved.messages[0].content, ui.calls.at(-1).body.messages[0].content);
+  await page.click('テストを作る');
+  assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.match(ui.calls.at(-1).body.messages[1].content, /議事録/);
+  assert.match(ui.calls.at(-1).body.messages[2].content, /具体的な入力例と期待する出力例.*正常.*入力不足.*矛盾/);
+  await page.click('Agent作成アシスタント');
+  await page.change(page.find('textarea')[0], '普通の相談');
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.equal(ui.calls.at(-1).body.assist, undefined);
+  assert.ok(ui.calls.filter(call => call.method === 'POST').every(call => call.url === '/api/noah/eve-chat'));
 });

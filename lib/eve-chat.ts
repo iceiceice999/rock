@@ -3,7 +3,7 @@ import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
 export type EveChatMessage = { role: 'user' | 'assistant'; content: string };
 export type EveChatCandidate = { id: string; name: string; summary: string };
 export const eveChatWorkloads = ['extract', 'classify', 'synthesize', 'plan'] as const;
-export type EveChatPlan = { name: string; summary: string; input: string; outcome: string; acceptance: string; workload?: typeof eveChatWorkloads[number]; steps: { agentId: string | null; role: string; output: string }[] };
+export type EveChatPlan = { name: string; summary: string; input: string; outcome: string; acceptance: string; workload?: typeof eveChatWorkloads[number]; steps: { agentId: string | null; role: string; output: string }[]; /** 設計が持つ手（作業票 293。lib/noah-hands.ts の台帳の ready の手だけ。無い時は鍵ごと無い）。 */ hands?: string[] };
 export type EveChatReply = { reply: string; plan: EveChatPlan | null };
 export function eveChatWorkload(plan: Pick<EveChatPlan, 'workload' | 'summary' | 'outcome'> & { steps: { output: string }[] }) {
   if (plan.workload) return plan.workload;

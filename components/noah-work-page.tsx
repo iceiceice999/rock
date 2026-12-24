@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahSchedules from './noah-schedules';
+import NoahScamGuard from './noah-scam-guard';
 import NoahStandingInbox from './noah-standing-inbox';
 import NoahWorkList from './noah-work-list';
 import NoahWorkspaceInbox from './noah-workspace-inbox';
@@ -39,6 +40,7 @@ export default function NoahWorkPage({
           <h2 id="active-work-title">{t('実行中のAgent')}</h2>
         </header>
       )}
+      {!results && <NoahScamGuard inbox />}
       {!results && <><NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /></>}
       <NoahWorkList
         ownerScope={null}

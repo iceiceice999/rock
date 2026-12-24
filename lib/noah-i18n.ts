@@ -16,6 +16,7 @@ import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
 import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
 import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
 import { NOAH_STANDING_MESSAGES } from './noah-i18n-standing.ts';
+import { NOAH_TRUST_MESSAGES } from './noah-i18n-trust.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
 import { NOAH_CHARACTER_MESSAGES } from './noah-i18n-characters.ts';
@@ -45,8 +46,10 @@ import { NOAH_PASS_MESSAGES } from './noah-i18n-pass.ts';
 import { NOAH_SUPPORT_MESSAGES } from './noah-i18n-support.ts';
 import { NOAH_CABIN_MESSAGES } from './noah-i18n-cabin.ts';
 import { NOAH_IDENTITY_SEAL_MESSAGES } from './noah-i18n-identity-seal.ts';
+import { NOAH_HANDS_MESSAGES } from './noah-i18n-hands.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_MARKET_DETAIL_MESSAGES } from './noah-i18n-market-detail.ts';
+import { NOAH_DETAIL_TOP_MESSAGES } from './noah-i18n-detail-top.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_LEARNING_MESSAGES } from './noah-i18n-learning.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
@@ -76,6 +79,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_SEARCH_MAKE_MESSAGES,
   ...NOAH_SCHEDULE_MESSAGES,
   ...NOAH_STANDING_MESSAGES,
+  ...NOAH_TRUST_MESSAGES,
   ...NOAH_PUBLIC_LABEL_MESSAGES,
   ...NOAH_COMPUTE_SHARE_MESSAGES,
   ...NOAH_POOL_MESSAGES,
@@ -126,6 +130,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_SUPPORT_MESSAGES,
   ...NOAH_CABIN_MESSAGES,
   ...NOAH_IDENTITY_SEAL_MESSAGES,
+  ...NOAH_HANDS_MESSAGES,
   ...NOAH_MANAGEMENT_MESSAGES,
   ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,
@@ -134,6 +139,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_LINK_PAGE_MESSAGES,
   ...NOAH_LEARNING_MESSAGES,
   ...NOAH_MARKET_DETAIL_MESSAGES,
+  ...NOAH_DETAIL_TOP_MESSAGES,
   '使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）': ['Used: {calls} model calls, {neurons} neurons (within the free allowance; about ¥{yen} at paid-plan prices)', '用量：模型 {calls} 次、{neurons} neuron（在免费额度内；按付费方案约 {yen} 日元）', '사용량: 모델 {calls}회, {neurons} neuron(무료 한도 내. 유료 요금으로는 약 {yen}엔)', 'Uso: {calls} llamadas al modelo, {neurons} neuronas (dentro del cupo gratuito; unos {yen} ¥ con precios del plan de pago)', 'الاستخدام: {calls} من استدعاءات النموذج، {neurons} نيورون (ضمن الحصة المجانية؛ نحو {yen} ين بأسعار الخطة المدفوعة)'],
   '入力した項目を公式Sequential Thinkingで順番に記録し、一覧を返します。': ['Official Sequential Thinking records your items in order and returns a list.', '官方 Sequential Thinking 按顺序记录您的项目，并返回列表。', '공식 Sequential Thinking으로 항목을 순서대로 기록하고 목록을 반환합니다.', 'Sequential Thinking oficial registra los elementos en orden y devuelve la lista.', 'تسجّل أداة Sequential Thinking الرسمية العناصر بالترتيب وتعيد قائمة.'],
   '入力した項目はNoahのクラウド内で処理します。': ['Noah processes the items in its cloud.', '输入的项目在 Noah 的云端处理。', '입력 항목은 Noah 클라우드에서 처리됩니다.', 'Noah procesa los elementos en su nube.', 'يعالج Noah العناصر في سحابته.'],

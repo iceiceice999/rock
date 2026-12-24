@@ -8,5 +8,5 @@ import { noahIdentitySealEnabled, noahIdentitySealStore } from './noah-identity-
 export function noahRegistrationApi() {
   const config = env as unknown as Record<string, string | undefined>;
   const runtime=noahRegistrationRuntime();
-  return createNoahRegistrationApi({ db: database(), providers: [...parseRegistrationProviders(config.NOAH_REGISTRATION_PROVIDERS).filter(p=>p.execution!=='browser'&&!runtime.providers.some(v=>v.id===p.id)),...runtime.providers], executor:runtime.executor, accountStates:runtime.accountStates, token: config.NOAH_REGISTRATION_AGENT_TOKEN, waitUntil, resolveProfile:registrationProfileResolver(noahProfileStore(),requestUser,noahIdentitySealEnabled()?noahIdentitySealStore():undefined) });
+  return createNoahRegistrationApi({ db: database(), providers: [...parseRegistrationProviders(config.NOAH_REGISTRATION_PROVIDERS).filter(p=>p.execution!=='browser'&&!runtime.providers.some(v=>v.id===p.id)),...runtime.providers], executor:runtime.executor, accountStates:runtime.accountStates, token: config.NOAH_REGISTRATION_AGENT_TOKEN, waitUntil, resolveProfile:registrationProfileResolver(noahProfileStore(),requestUser,true,noahIdentitySealEnabled()?noahIdentitySealStore():undefined) });
 }

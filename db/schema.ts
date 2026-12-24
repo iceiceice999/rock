@@ -4445,7 +4445,167 @@ export const noahCabinTrades = sqliteTable('noah_cabin_trades', {
   createdAt: integer('created_at').notNull(),
 }, (t) => [index('noah_cabin_trades_family').on(t.familyKey, t.createdAt)]);
 
-// 本人確認の書類の「投函口の箱」（作業票 292）。封をした中身は R2。表は、種類・国・期限・大きさだけ。DDL は drizzle/0089_noah_identity_seals.sql。
+// 任せ方（種類ごとに、たずねる・知らせる・任せる。作業票 298）。DDL は drizzle/0090_noah_trust.sql。値そのものは入れない。
+export const noahTrustSettings = sqliteTable('noah_trust_settings', {
+  ownerId: text('owner_id').notNull(),
+  category: text('category').notNull(),
+  level: text('level').notNull(),
+  capMinor: integer('cap_minor'),
+  revision: integer('revision').notNull().default(1),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.category] })]);
+
+export const noahTrustRequests = sqliteTable('noah_trust_requests', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  category: text('category').notNull(),
+  kind: text('kind').notNull(),
+  state: text('state').notNull(),
+  source: text('source').notNull(),
+  sourceRef: text('source_ref').notNull(),
+  actionKey: text('action_key').notNull(),
+  target: text('target').notNull(),
+  items: text('items').notNull().default('[]'),
+  amountMinor: integer('amount_minor'),
+  currency: text('currency'),
+  decidedVia: text('decided_via'),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  decidedAt: integer('decided_at'),
+  usedAt: integer('used_at'),
+  revision: integer('revision').notNull().default(1),
+}, (t) => [
+  uniqueIndex('noah_trust_requests_owner_action').on(t.ownerId, t.actionKey),
+  index('noah_trust_requests_owner_state').on(t.ownerId, t.state, t.createdAt),
+  index('noah_trust_requests_owner_created').on(t.ownerId, t.createdAt),
+  index('noah_trust_requests_kind_created').on(t.kind, t.createdAt),
+]);
+
+// Eye（共通の管理者画面）の段 2。押して変えた物を本番へ出す（作業票 304）。DDL は drizzle/0093_noah_eye.sql。行は消さず、state を変えるだけ。鍵そのものは入れない。
+export const noahEyeKeys = sqliteTable('noah_eye_keys', {
+  id: text('id').primaryKey().notNull(),
+  keyHash: text('key_hash').notNull().unique(),
+  label: text('label').notNull(),
+  audience: text('audience').notNull(),
+  mode: text('mode').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  revokedAt: integer('revoked_at'),
+  revokedBy: text('revoked_by'),
+  lastUsedAt: integer('last_used_at'),
+});
+export const noahEyeOps = sqliteTable('noah_eye_ops', {
+  id: text('id').primaryKey().notNull(),
+  clientId: text('client_id').notNull(),
+  page: text('page').notNull(),
+  partKey: text('part_key').notNull(),
+  type: text('type').notNull(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  src: text('src').notNull(),
+  value: text('value'),
+  beforeValue: text('before_value'),
+  state: text('state').notNull(),
+  author: text('author').notNull(),
+  authorId: text('author_id'),
+  keyId: text('key_id').references(() => noahEyeKeys.id),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+}, (t) => [
+  index('noah_eye_ops_page_state').on(t.page, t.state, t.createdAt),
+  index('noah_eye_ops_key_created').on(t.keyId, t.createdAt),
+  index('noah_eye_ops_state_created').on(t.state, t.createdAt),
+]);
+
+// Agent の「手」（委任状・手の記録・ブレーキ・手を持つ実行。作業票 293）。DDL は drizzle/0094_noah_hands.sql（消せない・書き換えられない守りは trigger）。
+export const noahMandates = sqliteTable('noah_mandates', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  designDigest: text('design_digest').notNull(),
+  hands: text('hands').notNull(),
+  level: text('level').notNull(),
+  destinations: text('destinations').notNull(),
+  future: text('future').notNull(),
+  sendsPerDay: integer('sends_per_day').notNull(),
+  signupsPerMonth: integer('signups_per_month').notNull(),
+  mode: text('mode').notNull(),
+  acks: text('acks').notNull().default('[]'),
+  textVersion: text('text_version').notNull(),
+  agreedAt: integer('agreed_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  revokedAt: integer('revoked_at'),
+}, (t) => [
+  uniqueIndex('noah_mandates_live').on(t.ownerId, t.agentId).where(sql`${t.revokedAt} IS NULL`),
+  index('noah_mandates_owner').on(t.ownerId, t.agentId, t.agreedAt),
+  check('noah_mandates_level', sql`${t.level} IN ('none', 'contact', 'payout', 'document')`),
+  check('noah_mandates_mode', sql`${t.mode} IN ('auto', 'confirm')`),
+  check('noah_mandates_future', sql`${t.future} IN ('ask', 'auto')`),
+]);
+
+export const noahHandCalls = sqliteTable('noah_hand_calls', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  seq: integer('seq').notNull(),
+  hand: text('hand').notNull(),
+  destination: text('destination').notNull(),
+  targetKey: text('target_key'),
+  argsDigest: text('args_digest').notNull(),
+  mandateId: text('mandate_id'),
+  decision: text('decision').notNull(),
+  reason: text('reason'),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+}, (t) => [
+  uniqueIndex('noah_hand_calls_run_seq').on(t.runId, t.seq),
+  uniqueIndex('noah_hand_calls_target').on(t.ownerId, t.hand, t.destination, t.targetKey).where(sql`${t.targetKey} IS NOT NULL AND ${t.state} <> 'skipped'`),
+  index('noah_hand_calls_owner').on(t.ownerId, t.createdAt),
+  index('noah_hand_calls_claimed').on(t.state, t.ownerId).where(sql`${t.state} = 'claimed'`),
+  check('noah_hand_calls_decision', sql`${t.decision} IN ('run', 'skip', 'ask')`),
+  check('noah_hand_calls_state', sql`${t.state} IN ('claimed', 'sent', 'failed', 'unknown', 'skipped')`),
+]);
+
+export const noahHandBrakes = sqliteTable('noah_hand_brakes', {
+  id: text('id').primaryKey().notNull(),
+  scope: text('scope').notNull(),
+  reason: text('reason').notNull(),
+  setBy: text('set_by').notNull(),
+  setAt: integer('set_at').notNull(),
+  clearedAt: integer('cleared_at'),
+}, (t) => [
+  uniqueIndex('noah_hand_brakes_active').on(t.scope).where(sql`${t.clearedAt} IS NULL`),
+  check('noah_hand_brakes_set_by', sql`${t.setBy} IN ('operator', 'auto')`),
+]);
+
+export const noahHandRuns = sqliteTable('noah_hand_runs', {
+  runId: text('run_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  mandateId: text('mandate_id').notNull(),
+  designDigest: text('design_digest').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+// 読んだ募集（作業票 293 の直し 1.7）。応募の手は、ここに「出してよい」で在る募集にだけ出る。依頼者の名前と本文は置かない。
+export const noahHandPostings = sqliteTable('noah_hand_postings', {
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  source: text('source').notNull(),
+  posting: text('posting').notNull(),
+  decision: text('decision').notNull(),
+  floorYen: integer('floor_yen'),
+  readAt: integer('read_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.agentId, t.source, t.posting] }),
+  check('noah_hand_postings_decision', sql`${t.decision} IN ('propose', 'skip')`),
+]);
+
+// 本人確認の書類の「投函口の箱」（作業票 292）。封をした中身は R2。表は、種類・国・期限・大きさだけ。DDL は drizzle/0095_noah_identity_seals.sql。
 export const noahIdentitySeals = sqliteTable('noah_identity_seals', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),

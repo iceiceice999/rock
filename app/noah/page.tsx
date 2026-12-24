@@ -1,3 +1,5 @@
+import { previewMetadata } from '@/lib/noah-social-preview';
+import { publicPreview } from '@/lib/noah-social-preview-server';
 import NoahHome from '@/components/noah-home';
 import SkyWorkspace from '@/components/sky-workspace';
 import NoahTrialEntry from '@/components/noah-trial-entry';
@@ -24,21 +26,6 @@ const timed = async <T,>(promise: Promise<T>, milliseconds: number): Promise<T |
   }
 };
 
-async function packageForMetadata(key: string) {
-  if (!key || key.length > 160) return null;
-  try {
-    const response = await timed(import('@/app/api/sky/tool-registry/route').then(({ GET }) => GET(new Request(`${NOAH_PUBLIC_ORIGIN}/api/sky/tool-registry?${new URLSearchParams({ package: key })}`))), 800);
-    if (!response?.ok) return null;
-    const body = await response.json() as { packages?: Array<{ packageKey?: string; manifest?: { name?: string; summary?: string } }> };
-    const item = body.packages?.find(candidate => candidate.packageKey === key);
-    return item?.manifest && typeof item.manifest.name === 'string' && typeof item.manifest.summary === 'string'
-      ? { name: item.manifest.name, summary: item.manifest.summary }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 function metadataFor(title: string, description: string, canonical: string, robots?: { index: boolean; follow: boolean }) {
   return { ...noahShareMetadata('/noah', { title, description }), alternates: { canonical }, ...(robots ? { robots } : {}) };
 }
@@ -57,8 +44,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   }
   const packageKey = first(params.package);
   if (packageKey) {
-    const item = await packageForMetadata(packageKey);
-    if (item) return metadataFor(`${item.name} — Noah`, item.summary, `${NOAH_PUBLIC_ORIGIN}/noah?${new URLSearchParams({ package: packageKey })}`, packageKey === AKIRA_DEMO_PACKAGE ? { index: false, follow: false } : undefined);
+    const item = await timed(publicPreview('package', packageKey), 800);
+    if (item) return {
+      ...previewMetadata('package', packageKey, `/noah?${new URLSearchParams({ package: packageKey })}`, item.name, item.summary),
+      ...(packageKey === AKIRA_DEMO_PACKAGE ? { robots: { index: false, follow: false } } : {}),
+    };
   }
   return noahShareMetadata('/noah');
 }

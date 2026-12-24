@@ -1,3 +1,4 @@
+import { prioritize } from './eve-revenue-roles.ts';
 import type { RankBoard, PoolReport } from './eve-revenue-pool.ts';
 import { roles, revenueRules, inspectDraft } from './eve-revenue-rules.ts';
 import { engineeringInstructions } from './eve-agent-engineering.ts';
@@ -40,6 +41,7 @@ export type RevenueState = {
   agentId: string;
   connectionId: string;
   digest: string;
+  priority?: string;
   running: boolean;
   due: number;
   state: string;
@@ -148,6 +150,7 @@ export async function revenueTick(deps: RevenueDeps) {
     s.state = state;
     s.due = deps.now() + delay;
     if (!delay) {
+      delete s.priority;
       s.running = false;
       await deps.cancelPool?.(s.pool);
     }
@@ -235,9 +238,18 @@ export async function revenueTick(deps: RevenueDeps) {
                 (await deps.profile(s.owner))?.revision === profile.revision,
             );
             s.pool = result.report;
-            return result.cards;
+            return prioritize(
+              result.cards,
+              skills.includes(s.priority ?? '') ? s.priority : undefined,
+            );
           }
-        : undefined,
+        : (cards) =>
+            Promise.resolve(
+              prioritize(
+                cards,
+                skills.includes(s.priority ?? '') ? s.priority : undefined,
+              ),
+            ),
     );
     if (s.pool?.via === 'waiting') {
       s.state = s.pool.reason;

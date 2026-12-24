@@ -74,6 +74,18 @@ async function commerceRequest<T>(path: string, body?: unknown, signal?: AbortSi
   return data;
 }
 
+async function readCommerceResource<T>(path: string, signal?: AbortSignal): Promise<T> {
+  if (path === 'seller') {
+    // The public eSIM demo supports purchases only. Never request its private seller route.
+    const { identity, configured } = await commerceRequest<PublicOffers>('offers', undefined, signal);
+    if (identity === 'esim' || !configured) {
+      const unavailable: Seller = { configured: false, identity, mode: null, packages: [], offers: [], seller: null, sales: [] };
+      return unavailable as T;
+    }
+  }
+  return commerceRequest<T>(path, undefined, signal);
+}
+
 export function useCommerceResource<T>(path: string, preserveOnRefreshError = false) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -81,7 +93,7 @@ export function useCommerceResource<T>(path: string, preserveOnRefreshError = fa
   const requestSequence = useRef(0);
   const read = useCallback((signal?: AbortSignal) => {
     const sequence = ++requestSequence.current;
-    return commerceRequest<T>(path, undefined, signal).then((next) => {
+    return readCommerceResource<T>(path, signal).then((next) => {
       if (sequence === requestSequence.current && !signal?.aborted) setData(next);
     }).catch((cause: unknown) => {
       if (sequence === requestSequence.current && !signal?.aborted) {
@@ -477,6 +489,14 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
       busy.current = false;
       setPending(false);
     }
+  }
+  if (data?.identity === 'esim') {
+    return <CommercePage embedded={embedded} title="ツールを販売する" description="現在は購入テストのみ利用できます。">
+      <section className={styles.empty} aria-live="polite">
+        <h2>現在、販売を受け付けていません</h2>
+        <Link className={styles.secondary} href="/noah/engineering?step=publish&manage=listings#engineering-work">掲載を管理する <ArrowRight size={16} /></Link>
+      </section>
+    </CommercePage>;
   }
   return <CommercePage embedded={embedded} title="ツールを販売する" description="アキラ決済の受取先を登録して販売価格を設定します。">
     <ErrorNotice error={error || (!refundOrder ? actionError : null)} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/noah/sell"} />

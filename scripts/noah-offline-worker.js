@@ -36,3 +36,16 @@ self.addEventListener('fetch', (event) => {
     await caches.match(OFFLINE_PAGE, { cacheName: CACHE }) ?? Response.error(),
   ));
 });
+
+// ロック画面に相談の種類、名前や入力内容を出さない。開く先は常に自分の受信箱。
+self.addEventListener('push', (event) => {
+  event.waitUntil(self.registration.showNotification('Noah', {
+    body: '確認できる更新があります。Noahを開いて確認してください。',
+    tag: 'noah-work-update',
+    renotify: true,
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(new URL('/noah/activity', self.location.origin).href));
+});

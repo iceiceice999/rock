@@ -100,7 +100,7 @@ function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onC
     onChoose(filter);
   }
   return <section className={styles.problems} aria-labelledby="noah-problem-title">
-    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">{t('困りごとから選ぶ')}</Link></h2></header>
+    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">{t('困りごとから選ぶ')}</Link></h2><Link href="/noah/cards">{t('Agentの見本帳')}</Link></header>
     <div className={styles.problemGrid}>{NOAH_PROBLEM_FILTERS.map((filter, index) => {
       const Icon = problemIcons[index];
       return <Link key={filter.id} href={noahStoreFilterHref(filter, new URLSearchParams(params))}

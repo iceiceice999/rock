@@ -1,4 +1,7 @@
 'use client';
+import NoahAgentShare from './noah-agent-share';
+import { featuredCard } from '@/lib/noah-featured-cards';
+import { NoahFeaturedMedia } from './noah-featured-cards';
 import NoahLoading from './noah-loading';
 import { useNoahLocale } from './noah-locale';
 import { useEffect, useState } from 'react';
@@ -34,6 +37,7 @@ export default function NoahPublicDetail({ id }: { id: string; basePath?: string
     })();
     return () => controller.abort();
   }, [id, key]);
+  const card = featuredCard(id);
   const agent = entry?.kind === 'agent' || entry?.kind === 'candidate';
   const runnable = agent && entry?.connection !== 'not_tested';
   if (entry?.id === COWAGENT_ID) return <NoahCommunityAgentDetail entry={entry} />;
@@ -52,6 +56,8 @@ export default function NoahPublicDetail({ id }: { id: string; basePath?: string
     </>}
   </div></div>;
   return entry ? <NoahDetailTemplate id={id} name={entry.name} provider={entry.author} summary={entry.summary}
+    meta={(!card || card.name !== entry.name) && <NoahAgentShare kind="catalog" id={id} name={entry.name} summary={entry.summary} />}
+    media={card && card.name === entry.name ? <NoahFeaturedMedia key={card.id} card={card} /> : undefined}
     category={t(researchKindLabels[entry.kind])} feedbackId={agent ? id : undefined}
     listingInfo={<>
       <section className={styles.notice}><h2>{t("配布元・出典")}</h2><ul>{entry.sources.filter(source => /^https?:\/\//.test(source.url)).map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label || '配布元・資料を見る'} ↗</a><p>{source.url}</p></li>)}</ul></section>

@@ -1,0 +1,95 @@
+name: Eve model selection and AMC patrol
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: '巡回、または選択済みの変更を検証して適用 (A) / 見送り (B)'
+        type: choice
+        options: [patrol, A, B]
+        default: patrol
+      decision:
+        description: '選択する場合のみ巡回台帳の ID'
+        type: string
+        required: false
+
+permissions: {}
+concurrency:
+  group: amc-cloud-main
+  cancel-in-progress: false
+env:
+  AMC_OPERATION: ${{ inputs.operation || 'patrol' }}
+  AMC_DECISION: ${{ inputs.decision }}
+jobs:
+  patrol:
+    if: github.repository == 'iceiceice999/rock' && github.ref == 'refs/heads/main' && github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || vars.AMC_CLOUD_ACTIVE == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      verified: ${{ steps.verify.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.12.1'
+          package-manager-cache: false
+      - name: Check routing and inference contracts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test tests/amc-owners.test.mjs tests/amc-patrol.test.mjs tests/amc-eve-patrol.test.mjs tests/eve-cloud-model.test.mjs tests/amc-cloud-inference.test.mjs
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: env.AMC_OPERATION == 'patrol'
+        with:
+          path: ${{ runner.temp }}/amc-models
+          key: amc-cpu-${{ hashFiles('scripts/amc-cloud-inference.mjs') }}
+      - name: Eve compares models and AMC checks the assigned file
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/amc-cloud.mjs prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: amc-plan
+          path: ${{ runner.temp }}/amc-plan.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify the exact patch without write credentials
+        id: verify
+        if: steps.plan.outputs.verify == 'true'
+        continue-on-error: true
+        run: |
+          git fetch --no-tags --depth=1 origin ee9b88010c4ccb20be1db46177e3805380995c4b
+          npm ci --no-audit --no-fund
+          npm ci --prefix sites/avocado-mini --no-audit --no-fund
+          npm ci --prefix toolkits/noah-coconala --no-audit --no-fund
+          npm run verify
+  checkpoint:
+    needs: patrol
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.12.1'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: amc-plan
+          path: ${{ runner.temp }}
+      - if: needs.patrol.outputs.verified != 'skipped'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Recheck scope and persist the queue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED: ${{ needs.patrol.outputs.verified }}
+        run: node scripts/amc-cloud.mjs publish

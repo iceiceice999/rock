@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createRequire } from 'node:module';
-import { engineeringModels } from '../lib/eve-agent-engineering.ts';
+import { operationRunner } from './eve-operation.mjs';
 import { cycle, registration, setup } from './eve-revenue-cycle.mjs';
 
 const connector = new URL('../toolkits/noah-coconala/', import.meta.url);
@@ -41,55 +41,8 @@ export function discover(seen, turn, signal) {
   });
 }
 
-export async function infer(model, messages, signal) {
-  const local = async (path, body) => {
-    const res = await fetch('http://127.0.0.1:11434/api/' + path, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(180000)]),
-      redirect: 'error',
-      ...(body && {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
-    });
-    if (!res.ok) throw Error('モデルの応答待ち');
-    return res.json();
-  };
-  const expected = engineeringModels.find((m) => m.id === model);
-  if (
-    !expected ||
-    !(await local('tags')).models.some(
-      (m) => m.name === model && m.digest === expected.digest,
-    )
-  )
-    throw Error('固定モデル待ち');
-  const fields = ['課題', '試作', '検収', '提案', '確認事項'];
-  const reply = await local('chat', {
-    model,
-    messages,
-    stream: false,
-    think: false,
-    format: {
-      type: 'object',
-      properties: Object.fromEntries(
-        fields.map((field) => [field, { type: 'string' }]),
-      ),
-      required: fields,
-      additionalProperties: false,
-    },
-    options: { temperature: 0.15, num_ctx: 8192, num_predict: 1600 },
-  });
-  if (!reply.done || reply.done_reason !== 'stop' || !reply.message?.content)
-    throw Error('モデルの応答待ち');
-  const parts = JSON.parse(reply.message.content);
-  return fields
-    .map((field) =>
-      typeof parts[field] === 'string' && parts[field].trim()
-        ? field + '　' + parts[field].trim()
-        : '',
-    )
-    .join('\n');
-}
+// Background jobs always stay on ordinary local models.
+export const { infer } = operationRunner({ localOnly: true });
 
 const root = join(
   homedir(),

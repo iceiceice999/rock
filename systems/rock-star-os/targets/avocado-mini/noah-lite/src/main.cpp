@@ -11,11 +11,30 @@ static bool healthy;
 static const char *names[] = {"EMPTY", "WAITING", "DONE", "RELEASED", "STOPPED", "FAILED"};
 
 static void pollSensor();
+#include "inbox.h"
+#include "agent.h"
+static const char *poolLabel();
+static const char *motionLabel();
+namespace desk {
+static bool visible();
+static void paint();
+static void keys();
+}
 #include "panel.h"
+#include "share.h"
+#include "direct.h"
+static bool waveEnabled();
+#include "sensing.h"
+#include "hand.h"
+static bool waveEnabled() { return hand::stage!=hand::OFF; }
+
+#include "mini.h"
+#include "work_runtime.h"
 
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
-    uint32_t frame = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
+    uint32_t frame = mini::active ? resident::lastFrame : REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
+    resident::tick(frame);
     if (timing.due(millis(), frame) && healthy && job.phase == WAITING) {
         uint32_t raw = 0;
         sample(job, temp_sensor_read_raw(&raw) == ESP_OK ? static_cast<int>(raw) : -1);
@@ -24,6 +43,18 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (!strcmp(line,"MINI PORT")) { mini::report(true); return; }
+    if (!strcmp(line,"MINI STATE")) { mini::report(); return; }
+    if (!strcmp(line,"HAND STATE")) { hand::report(); return; }
+    if (desk::receive(line)) return;
+    if (sensing::receive(line)) return;
+    if (direct::receive(line)) return;
+    if (share::receive(line)) return;
+    if (resident::receive(line)) return;
+    if (resident::running() && !strncmp(line,"MII ",4) && strcmp(line,"MII STATE")) {
+        Serial.println("MII LOCAL"); return;
+    }
+    if (inbox::receive(line)) { panel::dirty=true; return; }
     if (panel::receive(line)) return;
     char *space = strchr(line, ' ');
     if (!healthy || !space) {
@@ -64,17 +95,26 @@ static void respond(char *line) {
 }
 
 void setup() {
+    // Reclaim the internal PHY after a software restart out of USB host mode.
+    mini_restore_serial();
     Serial.setRxBufferSize(4096);
     Serial.begin(115200);
     healthy = storage.restore(job);
     temp_sensor_config_t config = TSENS_CONFIG_DEFAULT();
     healthy = healthy && temp_sensor_set_config(config) == ESP_OK && temp_sensor_start() == ESP_OK;
+    auto &timer=storage.team.live.timer;
+    if (timer.test) timer=LocalFocus{};
+    timer.last=millis();
+    desk::afterBoot();
     panel::begin();
+    inbox::begin();
+    if (resident::running()) WiFi.mode(WIFI_OFF);
     timing.lastFrameAt = millis();
 }
 
 void loop() {
-    static char line[192];
+    if (mini::active) { pollSensor(); mini::tick(); delay(2); return; }
+    static char line[224];
     static size_t used = 0;
     while (Serial.available()) {
         int c = Serial.read();
@@ -82,6 +122,7 @@ void loop() {
             if (used && used < sizeof(line)) {
                 line[used] = 0;
                 respond(line);
+                explicit_bzero(line,sizeof line);
             }
             used = 0;
         } else if (c < 32 || c == 127) {
@@ -91,6 +132,14 @@ void loop() {
         }
     }
     pollSensor();
+    if (resident::dirty) { panel::dirty=true; resident::dirty=false; }
+    if(!sensing::active() && !direct::active && !desk::fetching && inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
     panel::tick();
+    share::tick();
+    direct::tick();
+    sensing::tick();
+    hand::tick();
+    desk::tick();
+    mini::enterIfRequested();
     delay(2);
 }

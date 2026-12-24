@@ -811,12 +811,17 @@ export function applyWorkCommand(
   value: unknown,
   revision: unknown,
   now = new Date().toISOString(),
+  verifiedInspection?: 'noah-package',
 ): WorkJob {
   const command = parseWorkCommand(value);
   if (job.templateId === 'noah-resale') throw new WorkError('Noahのリセール画面から操作してください。', 409);
   if (job.eveNews && command.action !== 'cancel') throw new WorkError('ニュース草稿は専用の参照検査を使ってください。掲載・真偽確認の完了にはできません。',409);
   if (job.eveTool?.planning?.commands.some(c => c.id === command.id)) throw new WorkError('同じ操作IDを別の操作へ使えません。', 409);
   if (['noah-agent-local', 'noah-agent-remote', 'noah-operation', 'noah-revenue-operation', 'noah-outbox', 'noah-workspace', 'noah-automation'].includes(job.templateId)) throw new WorkError('Noahの専用実行画面から操作してください。', 409);
+  if (job.templateId === 'noah-package-run' && (verifiedInspection !== 'noah-package' || command.action !== 'complete'
+    || job.noahPackageRun?.state !== 'succeeded' || job.noahPackageRun.inspection?.passed !== true)) {
+    throw new WorkError('パッケージの停止は専用画面で行い、成果の検査後に受領してください。', 409);
+  }
   if (job.templateId === 'composition' && !['complete', 'cancel'].includes(command.action))
     throw new WorkError('組み合わせの計画・実行は専用画面から行ってください。', 409);
   const duplicate = job.events.find((event) => event.command.id === command.id);

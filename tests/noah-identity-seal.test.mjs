@@ -1,7 +1,7 @@
 // 投函口の箱（作業票 292）の合格条件を数える。鍵は試験の中で毎回作る（リポジトリに鍵を置かない）。
 // D1 の代わりに node:sqlite、R2 の代わりに記憶の中の Map。本物の登録先・本物のサイトへは送らない。
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -23,7 +23,7 @@ import { openSealed, sealPrivateKeys } from '../services/noah-registration-brows
 import { NOAH_IDENTITY_SEAL_MESSAGES } from '../lib/noah-i18n-identity-seal.ts';
 
 const root = new URL('../', import.meta.url);
-const migration = readFileSync(new URL('drizzle/0089_noah_identity_seals.sql', root), 'utf8');
+const migration = readFileSync(new URL('drizzle/0095_noah_identity_seals.sql', root), 'utf8');
 const NUMBER = 'TK1234567';
 const MARKER = 'PLAINTEXT-IMAGE-MARKER-292';
 const png = (marker = MARKER) => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...new TextEncoder().encode(marker)]);
@@ -90,7 +90,7 @@ const everything = (f) => [...f.seen, ...[...f.bucket.records.values()].map(o =>
   JSON.stringify(f.data.sql.prepare('SELECT * FROM noah_identity_seals').all()), JSON.stringify(f.data.sql.prepare('SELECT * FROM noah_identity_handovers').all())].join('\n');
 
 void test('the migration is the same in both lineages, only adds, and keeps the same definition when run twice', (t) => {
-  assert.equal(migration, readFileSync(new URL('drizzle-main/0089_noah_identity_seals.sql', root), 'utf8'));
+  assert.equal(migration, readFileSync(new URL('drizzle-main/0095_noah_identity_seals.sql', root), 'utf8'));
   assert.doesNotMatch(migration.replace(/BEFORE (?:INSERT|UPDATE|DELETE) ON [a-z_]+/g, ''), /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   sql.exec(migration); const first = sql.prepare('SELECT name, sql FROM sqlite_schema ORDER BY name').all();
@@ -172,23 +172,35 @@ void test('the Worker opens only with its own key and drops anything that fails 
 
 void test('the screen server never reads the opening key or calls unsealIdentity (import direction)', () => {
   const offenders = [];
-  const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) { walk(path); continue; }
-      if (!/\.(?:ts|tsx|mjs|js)$/.test(name) || path.endsWith(join('lib', 'noah-identity-seal.ts'))) continue;
-      const text = readFileSync(path, 'utf8');
-      if (/unsealIdentity|NOAH_SEAL_PRIVATE_JWKS|openSealed|sealPrivateKeys|noah-registration-browser\/seal\.mjs|noah-registration-browser\/worker\.mjs/.test(text)) offenders.push(path);
+  const scanFiles = (dir, visit) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanFiles(path, visit);
+        continue;
+      }
+      if (!/\.(?:ts|tsx|mjs|js)$/.test(path) || !entry.isFile()) continue;
+      const handle = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+      try {
+        if (fstatSync(handle).isFile()) visit(path, readFileSync(handle, 'utf8'));
+      } finally {
+        closeSync(handle);
+      }
     }
   };
-  for (const dir of ['lib', 'app', 'components']) walk(new URL(dir, root).pathname);
+  const dirs = ['lib', 'app', 'components'];
+  for (const dir of dirs) scanFiles(new URL(dir, root).pathname, (path, text) => {
+    if (path.endsWith(join('lib', 'noah-identity-seal.ts'))) return;
+    if (/unsealIdentity|NOAH_SEAL_PRIVATE_JWKS|openSealed|sealPrivateKeys|noah-registration-browser\/seal\.mjs|noah-registration-browser\/worker\.mjs/.test(text)) offenders.push(path);
+  });
   assert.deepEqual(offenders, []);
   const sealed = readFileSync(new URL('lib/noah-identity-seal.ts', root), 'utf8');
   assert.doesNotMatch(sealed, /^import /m, 'the seal format imports nothing, so it adds no server key reader');
-  // 封をした物を読む所（sealedFor）は、登録への渡し方（依頼の時と、本人が「続ける」を押した時）だけ。入口（app/api）からは呼ばない。
+  // 封をした物を読む所（sealedFor）は、登録への渡し方だけ。入口（app/api）からは呼ばない。
   const readers = [];
-  const scan = (dir) => { for (const name of readdirSync(dir)) { const path = join(dir, name); if (statSync(path).isDirectory()) scan(path); else if (/\.(?:ts|tsx)$/.test(name) && /sealedFor\(/.test(readFileSync(path, 'utf8'))) readers.push(path.slice(new URL('.', root).pathname.length)); } };
-  for (const dir of ['lib', 'app', 'components']) scan(new URL(dir, root).pathname);
+  for (const dir of dirs) scanFiles(new URL(dir, root).pathname, (path, text) => {
+    if (/\.(?:ts|tsx)$/.test(path) && /sealedFor\(/.test(text)) readers.push(path.slice(new URL('.', root).pathname.length));
+  });
   assert.deepEqual(readers.sort((x, y) => x.localeCompare(y)), ['lib/noah-browser-registration.ts', 'lib/noah-identity-seal-store.ts', 'lib/noah-registration-profile.ts']);
 });
 

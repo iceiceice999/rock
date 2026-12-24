@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { startNoahMascotWalk } from '../lib/noah-mascot-walk.ts';
+import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 
 void test('the walk sheets contain two rows of sixteen transparent poses', () => {
@@ -13,7 +14,7 @@ void test('the walk sheets contain two rows of sixteen transparent poses', () =>
   }
 });
 
-void test('Eve opens its workspace and Silva shows the supplied timeline details', async () => {
+void test('Eve opens a public consultation and Silva shows the supplied timeline details', async () => {
   const card = { id: 'test-catalog', name: 'Catalog Agent', summary: 'Published description',
     summaryJa: '一覧の説明', host: 'catalog.example', href: '/noah/agents/test-catalog' };
   let opened = false;
@@ -23,7 +24,9 @@ void test('Eve opens its workspace and Silva shows the supplied timeline details
     eraParam: null, cards: [card], loading: false, loadingMore: false,
   });
   await view.tick(1500);
-  assert.equal(view.find('a', 'Eve')[0].props.href, '/os/eve');
+  const eveHref = view.find('a', 'Eve')[0].props.href;
+  assert.equal(mainPageStatus(new URL(eveHref, 'https://avoado.si').pathname), 200);
+  assert.equal(eveHref, '/noah/engineering');
   const silva = view.find('button', 'シルバ')[0];
   assert.equal(silva.props['aria-label'], 'シルバとタイムラインの銘柄を見る');
   await view.press(silva);
@@ -31,6 +34,7 @@ void test('Eve opens its workspace and Silva shows the supplied timeline details
   const dialog = view.find('dialog')[0];
   assert.match(view.text(dialog), /タイムラインの銘柄.*Catalog Agent.*一覧の説明.*catalog\.example/);
   assert.equal(view.find('a', 'Catalog Agent')[0].props.href, card.href);
+  assert.equal(view.find('a', '活動記録')[0].props.href, '/noah?tab=activity#noah-activity');
   await view.press(view.find('button').find(button => button.props['aria-label'] === '閉じる'));
   assert.equal(opened, false);
   assert.doesNotMatch(view.text(), /Catalog Agent/);

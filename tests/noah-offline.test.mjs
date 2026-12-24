@@ -10,13 +10,14 @@ import { stageSecureAssets } from '../scripts/stage-secure-assets.mjs';
 import { withAssetResponses } from '../services/sky-web/asset-responses.mjs';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 
-function worker() {
+function worker(overrides = {}) {
   const handlers = new Map();
   let cached;
   const offline = new Response('Noah game');
   vm.runInNewContext(readFileSync(new URL('../scripts/noah-offline-worker.js', import.meta.url), 'utf8'), {
     Request, Response, URL,
     self: {
+      ...overrides,
       location: { origin: 'https://avoado.si' },
       addEventListener: (type, handler) => handlers.set(type, handler),
     },
@@ -98,4 +99,26 @@ void test('the production asset layer serves the self-contained Noah game and it
   assert.equal(sw.status, 200);
   assert.match(sw.headers.get('content-type'), /javascript/);
   assert.equal(await sw.text(), workerSource);
+});
+
+void test('Noah 単独の通知は本文を読まず、押すと自分の受信箱だけを開く', async () => {
+  let shown, opened, closed = false;
+  /** @type {Promise<unknown>} */
+  let waiting;
+  const { handlers } = worker({
+    registration: { async showNotification(title, detail) { shown = { title, detail }; } },
+    clients: { async openWindow(url) { opened = url; } },
+  });
+  const waitUntil = promise => { waiting = promise; };
+  handlers.get('push')({ waitUntil, get data() { throw new Error('通知本文は読まない'); } });
+  await waiting;
+  assert.equal(shown.title, 'Noah');
+  assert.equal(shown.detail.body, '確認できる更新があります。Noahを開いて確認してください。');
+  assert.equal(shown.detail.data, undefined);
+  handlers.get('notificationclick')({
+    waitUntil, notification: { close() { closed = true; }, data: { path: 'https://elsewhere.invalid/' } },
+  });
+  await waiting;
+  assert.equal(closed, true);
+  assert.equal(opened, 'https://avoado.si/noah/activity');
 });

@@ -15,14 +15,14 @@ export type ResolvedRegistration={values:Record<string,string>;documents:Record<
  * どれかが欠けたら、封の項目を渡さない（本人が画面で入れる）。
  */
 export const sealDeliverable=(provider:ConfiguredRegistration,now:number)=>provider.execution==='browser'&&provider.fields.some(f=>f.seal)&&sealBasisFresh(provider.identityBasis,now);
-export function registrationProfileResolver(store:NoahProfileStore,authenticate:(request:Request)=>Promise<string>,seals?:NoahIdentitySealStore,now:()=>number=Date.now){
+export function registrationProfileResolver(store:NoahProfileStore,authenticate:(request:Request)=>Promise<string>,confirmed=true,seals?:NoahIdentitySealStore,now:()=>number=Date.now){
   return async(request:Request,provider:ConfiguredRegistration,reuse:unknown):Promise<ResolvedRegistration>=>{
     let owner:string|null=null;
     try {owner=await authenticate(request);}catch(e){if(!(e instanceof Error && e.message==='UNAUTHORIZED'))throw e;}
     if(!owner){if(reuse!==undefined)throw new NoahAgentError('保存情報を使うにはサインインしてください。',401);return {values:{},documents:{},beforeSend:async()=>{}};}
     if(request.headers.get(OWNER_SCOPE_HEADER)!==await ownerScopeFor(owner))throw new NoahAgentError('アカウントが変わりました。画面を開き直してください。',409);
     const user=owner,digest=await sha256Hex(canonicalJson(provider)),target=`registration:${provider.id}`;
-    await store.authorize(user,target,'register',digest,true);
+    await store.authorize(user,target,'register',digest,confirmed);
     const profile=(await store.load(user)).profile;
     const values:Record<string,string>={},documents:Record<string,RegistrationDocument>={};let sealed:SealedRegistration|undefined;
     if(reuse!==undefined){
@@ -52,7 +52,7 @@ export function registrationProfileResolver(store:NoahProfileStore,authenticate:
     }
     return {values,documents,...(sealed?{sealed}:{}),beforeSend:async()=>{
       if(await authenticate(request)!==user)throw new NoahAgentError('アカウントが変わりました。',409);
-      await store.authorize(user,target,'register',digest,true);
+      await store.authorize(user,target,'register',digest,confirmed);
       if((await store.load(user)).profile.revision!==profile.revision)throw new NoahAgentError('保存情報が更新されました。送信を止めました。',409);
     }};
   };

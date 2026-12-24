@@ -71,6 +71,7 @@ const JENNIFER_PRIVATE_API_PREFIXES = [
 ];
 
 const SKY_PREFIXES = [
+  '/eye',
   '/_next',
   '/api',
   '/activity',

@@ -42,7 +42,8 @@ void test('「接続」を押すと何が起きるかの 1 行', () => {
 });
 
 void test('画面: 道具のある Agent は、接続 → 押した後の事 → 札 → 用途の図 → こんな事を頼めます → 使い方 → 操作の流れと道具 → Agentの詳細 → 安全 の順', async () => {
-  const body = text(await renderNoahExplanationFixture('chain'));
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。下の並びの確かめは、そこで行う。
+  const body = text(await renderNoahExplanationFixture('chain', { view: 'market' }));
   const at = (needle) => { const index = body.indexOf(needle); assert.ok(index >= 0, needle); return index; };
   // 道具の並びは工程の段の順（clean → check と、並行の summarize）。ここでは「こんな事を頼めます」と「使い方」の間にある事だけを見る。
   // 「こんな事を頼めます」より後ろで最初に出る位置を見る。
@@ -72,7 +73,8 @@ void test('画面: サインインしていない人には、利用開始とパ�
 });
 
 void test('画面: 英語でも同じ並び（訳がある）', async () => {
-  const english = text(await renderNoahExplanationFixture('chain', { locale: 'en' }));
+  // 作業票 297: 市場のページ（?view=market）で、前と同じ並びを確かめる。
+  const english = text(await renderNoahExplanationFixture('chain', { locale: 'en', view: 'market' }));
   // task 276: 押した後の事の 1 行は、一番下の「つなげる」の帯（英語でも同じ並び）。
   assert.match(english, /Rules.*Market context.*What you can ask for.*How to use it.*Your safety.*Not made by Noah \(provided by UI fixture\)\..*Pressing it connects right away\./);
 });

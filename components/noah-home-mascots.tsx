@@ -119,7 +119,7 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
         }}>
         <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>{t('シルバ')}</span>
       </button>
-      <Link href="/os/eve" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" aria-label={t('Eve を開く')}>
+      <Link href="/noah/engineering" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" aria-label={t('Eve を開く')}>
         <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>Eve</span>
       </Link>
     </div>
@@ -128,6 +128,9 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
         <button type="button" onClick={() => dialog.current?.close()} aria-label={t('閉じる')}><span aria-hidden="true">×</span></button>
       </header>
       {open && <>
+      <div className={pinStyles.firstJobLinks}>
+        <Link href="/noah?tab=activity#noah-activity" onClick={()=>dialog.current?.close()}>{t('活動記録')}</Link>
+      </div>
       {loading && <output>{t('読み込んでいます…')}</output>}
       {error && <output>{t(error)}</output>}
       {!loading && !error && cards.length === 0 && <p>{t('表示できる銘柄はまだありません。')}</p>}

@@ -1,6 +1,6 @@
 {
   "schema": "rock-repo-areas/1",
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-18",
   "note": "リポジトリの地図の定義。scripts/map.mjs が読む。上から順に当てて、最初に当たった所がそのファイルの持ち場。直したら npm run map:sync と npm run map:check。説明は docs/structure/09-repo-layout.md。",
   "maxUnmappedPercent": 3,
   "skip": [
@@ -74,6 +74,7 @@
   "areas": [
     {
       "id": "rules",
+      "ownerRole": "DEV12",
       "name": "作業規則と、この地図",
       "summary": "Codex と Claude が毎回読む規則、検索から外す一覧、地図の定義と道具。",
       "design": ["AGENTS.md", "CLAUDE.md", "docs/structure/09-repo-layout.md"],
@@ -92,6 +93,7 @@
     },
     {
       "id": "esim",
+      "ownerRole": "DEV14",
       "name": "eSIM（RockstarOS の鍵付き回線）",
       "summary": "eSIM の発行・導入の証明・端末の利用権・回線の照合。GB は売らない（03-esim.md）。",
       "design": ["docs/structure/03-esim.md", "docs/service-design/08-mini-connectivity-and-billing.md", "docs/products/esim.md"],
@@ -116,6 +118,7 @@
     },
     {
       "id": "mii",
+      "ownerRole": "DEV18",
       "name": "mii（旧 avocadoMini）のハードと空間入力",
       "summary": "Spatial Core（4 Tower + Hub）と表示層。構造・配線・通信・火災警報・研修の比較試験。",
       "design": ["docs/structure/01-mii.md", "docs/avocado-mini-r5/README.md", "docs/products/mii.md"],
@@ -149,6 +152,7 @@
     },
     {
       "id": "jev",
+      "ownerRole": "DEV07",
       "name": "Jev（合格を判定する。権限は持たない）",
       "summary": "評価と検収。端末内の判定器、評価の API、LLM の評価の設計。",
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/jev-ecosystem-integration-design.md", "docs/llm-evaluation-architecture.md"],
@@ -166,6 +170,7 @@
     },
     {
       "id": "spider",
+      "ownerRole": "DEV03",
       "name": "Spider（読むだけの見張り）",
       "summary": "コードと依頼の安全の検査。読むだけで、直さない。",
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/spider-guard.md"],
@@ -184,6 +189,7 @@
     },
     {
       "id": "amc",
+      "ownerRole": "DEV03",
       "name": "AMC（仕事の指揮。旧 Jennifer を含む）",
       "summary": "Goal の分解、担当への割り当て、実行と報告。Mission Control の台帳。",
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/mission-control.md", "docs/amc-goal-orchestrator.md", "docs/jennifer-coordination.md"],
@@ -216,6 +222,7 @@
     },
     {
       "id": "wallet",
+      "ownerRole": "DEV16",
       "name": "Wallet・課金・精算",
       "summary": "残高、入出金、精算、Stripe、料金の計算。Broker と Wallet のゲートは飛ばさない。",
       "design": ["docs/structure/05-business.md", "docs/sky-billing.md", "docs/wallet-commerce-design.md"],
@@ -265,6 +272,7 @@
     },
     {
       "id": "broker",
+      "ownerRole": "DEV03",
       "name": "Broker・権限・A2A・MCP",
       "summary": "Agent どうしの委任、権限の確認、見積もりと同意、MCP の接続。",
       "design": ["docs/agent-control-plane.md", "docs/a2a-pricing-extension.md", "docs/sky-a2a-bridge.md"],
@@ -285,6 +293,7 @@
     },
     {
       "id": "work",
+      "ownerRole": "DEV06",
       "name": "Work・Job・Receipt（旧 Zema の仕事の状態）",
       "summary": "仕事の受付から成果・受領票まで。状態の遷移と、本人ごとの保存。",
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/sky-work-loop.md"],
@@ -316,6 +325,7 @@
     },
     {
       "id": "game",
+      "ownerRole": "DEV17",
       "name": "Game・creator SDK",
       "summary": "ゲームの接続の契約、作者向けの SDK、取り込みと砂場。",
       "design": ["docs/game-api-contract-draft.md", "docs/gx00-owner-isolation-adr.md"],
@@ -330,6 +340,7 @@
     },
     {
       "id": "eve",
+      "ownerRole": "DEV06",
       "name": "Eve（相談して Agent を組み立てる si）",
       "summary": "相談、LLM の選び方、Agent の組み立て（旧 Noa・旧 Smith）、工程と検収、小さな道具。",
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/products/eve.md", "docs/services/eve-si.md"],
@@ -385,10 +396,11 @@
         },
         {
           "id": "build",
+          "ownerRole": "DEV05",
           "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
           "words": [
             "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
-            "adapt", "si"
+            "adapt", "si", "conversation", "language"
           ],
           "design": [
             "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",
@@ -398,11 +410,13 @@
         },
         {
           "id": "llm",
+          "ownerRole": "DEV07",
           "name": "LLM のつなぎ・見積もり・無料クラウド",
           "words": ["llm", "text", "estimate", "cloud", "free", "ollama"]
         },
         {
           "id": "model",
+          "ownerRole": "DEV07",
           "name": "Eve のモデル（学習・適応・群れ・モデルの棚・評価の道具）",
           "words": ["model", "avokado", "swarm", "cooling", "learning", "shelf", "step"],
           "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md", "docs/services/eve-learning-gate.md"]
@@ -415,6 +429,7 @@
         },
         {
           "id": "news",
+          "ownerRole": "DEV07",
           "name": "Eve ニュースと学習データ",
           "words": ["news"]
         },
@@ -432,6 +447,7 @@
     },
     {
       "id": "noah",
+      "ownerRole": "DEV08",
       "name": "Noah（Agent のストア・接続・仕事・お金）",
       "summary": "Agent を探す・つなぐ・頼む・成果を受け取る・支払う。みんなの計算、定期便、棚、本人の Mac の接続を含む。",
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/products/noah.md", "docs/noah/README.md", "docs/noah-design.md", "docs/noah-detailed-design.md"],
@@ -455,6 +471,7 @@
         "public/noah/**",
         "public/noah-*/**",
         "design/noah-creatures/**",
+        "design/noah-mascot/**",
         "services/noah-*/**",
         "toolkits/noah-*/**",
         "scripts/noah-*",
@@ -463,6 +480,8 @@
         "tests/fixtures/noah/**",
         "codex/tasks/*noah*",
         "lib/eye/**",
+        "app/eye/**",
+        "app/u/**",
         "components/eye-gate.tsx"
       ],
       "verify": ["npm run verify"],
@@ -488,12 +507,13 @@
           "name": "Agent の詳細とプロフィール（説明・ラベル・評価・共有）",
           "words": [
             "detail", "profile", "explanation", "explain", "label", "labels", "summary", "human", "growth", "usability", "requirements",
-            "availability", "office", "share"
+            "availability", "office", "share", "memo"
           ],
-          "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md"]
+          "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md", "docs/noah/memo-20261214-design.md"]
         },
         {
           "id": "market",
+          "ownerRole": "DEV05",
           "name": "Agent の市場（評価額・名義の売り買い・予測リーグ・モデルの棚）",
           "words": ["model-shelf", "market", "title", "forecast", "league", "worth", "valuation"],
           "design": ["docs/noah/agent-market.md", "docs/noah/model-shelf-design-20261211.md"],
@@ -501,6 +521,7 @@
         },
         {
           "id": "character",
+          "ownerRole": "DEV02",
           "name": "キャラクター・合成獣・家系図・表紙",
           "words": [
             "character", "characters", "creature", "creatures", "genome", "species", "lineage", "fusion", "companion", "theater", "scene",
@@ -517,6 +538,7 @@
         },
         {
           "id": "shelf",
+          "ownerRole": "DEV05",
           "name": "棚・パッケージ・ピン・カード",
           "words": ["shelf", "package", "packages", "pin", "pins", "card", "cards", "part", "deck", "print", "cups"],
           "design": ["docs/noah/spec-110-shelf.md", "docs/noah/spec-115-pin-grid.md", "docs/services/noah-shelf.md"]
@@ -529,6 +551,7 @@
         },
         {
           "id": "intake",
+          "ownerRole": "DEV09",
           "name": "取り込み・収集・名寄せ・見回り・台帳（カタログ）",
           "words": [
             "intake", "harvest", "collector", "collection", "collect", "research", "scout", "sweep", "probe", "patrol", "catalog", "registry",
@@ -542,6 +565,7 @@
         },
         {
           "id": "connect",
+          "ownerRole": "DEV05",
           "name": "つなぐ（接続計画・口・OAuth・提供元・MCP）",
           "words": [
             "connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
@@ -551,12 +575,14 @@
         },
         {
           "id": "tool",
+          "ownerRole": "DEV05",
           "name": "道具を持つ担当と、小さな道具",
           "words": ["tool", "tools", "small"],
           "design": ["docs/noah/spec-87-tool-agent.md"]
         },
         {
           "id": "autofill",
+          "ownerRole": "DEV05",
           "name": "自動入力と登録の代行（ブラウザ・iOS・Android）",
           "words": ["autofill", "registration", "register", "registered", "browser", "identity", "ios", "signin"],
           "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md", "docs/services/noah-identity-seal.md"],
@@ -564,6 +590,7 @@
         },
         {
           "id": "publish",
+          "ownerRole": "DEV05",
           "name": "Agent を登録して公開する（アップロード・版・配布・ソース・開発者）",
           "words": [
             "upload", "publisher", "publication", "publish", "published", "author", "developer", "developers", "release", "releases", "vscode",
@@ -573,6 +600,7 @@
         },
         {
           "id": "cloud",
+          "ownerRole": "DEV13",
           "name": "クラウドで動かす（クラウド Agent・実行環境・管理デスクトップ・モデル）",
           "words": [
             "cloud", "hosted", "managed", "runtime", "execution", "executions", "environment", "desktop", "isolated", "free", "dsh", "qwenpaw",
@@ -582,12 +610,14 @@
         },
         {
           "id": "repair",
+          "ownerRole": "DEV18",
           "name": "機器を直す Agent",
           "words": ["device-repair", "repair"],
           "design": ["docs/services/noah-device-repair.md"]
         },
         {
           "id": "device",
+          "ownerRole": "DEV04",
           "name": "本人の端末で動かす（Mac・Linux・ローカル接続・画面を取らない）",
           "words": [
             "mac", "local", "linux", "screenless", "runner", "device", "devices", "own", "phone", "mobile", "hardware", "offline",
@@ -598,6 +628,7 @@
         },
         {
           "id": "compute",
+          "ownerRole": "DEV04",
           "name": "みんなの計算（計算枠・おすそわけ・参加端末）",
           "words": ["compute", "shared", "pool", "sharing", "workload", "grid"],
           "design": [
@@ -608,6 +639,7 @@
         },
         {
           "id": "deep",
+          "ownerRole": "DEV05",
           "name": "奥の入口（検索に出ない正規の場所から元の資料を探す・渡し・拡張の橋）",
           "words": ["deep", "handoff"],
           "design": ["docs/services/noah-deep-bridge.md", "docs/noah/spec-260-deep-bridge.md", "docs/noah/deep-bridge-mechanisms-20261211.md"],
@@ -615,12 +647,14 @@
         },
         {
           "id": "usage",
+          "ownerRole": "DEV15",
           "name": "利用状況と残りの枠",
           "words": ["usage", "allowance", "limits"],
           "design": ["docs/noah/spec-129-usage-ring.md", "docs/services/noah-agent-usage.md"]
         },
         {
           "id": "akira",
+          "ownerRole": "DEV16",
           "name": "お金（アキラ決済・購入・報酬・入金）",
           "words": ["akira", "billing", "purchases", "purchase", "rewards", "reward", "tiger", "fund", "earning", "first-earning"],
           "design": ["docs/noah/akira-payment-design.md", "docs/noah/akira-payment-decisions-20261206.md", "docs/services/noah-akira-payment.md"],
@@ -628,30 +662,41 @@
         },
         {
           "id": "teikibin",
+          "ownerRole": "DEV16",
           "name": "定期便（入金・締め・払い出し）",
           "words": ["teikibin", "schedules", "continuous"],
           "design": ["docs/noah/spec-124-teikibin-ledger.md"]
         },
         {
           "id": "revenue",
+          "ownerRole": "DEV06",
           "name": "収益系の Agent（収益パック・アフィリエイト・転売・ココナラ・稼ぎ方の設計図）",
           "words": ["revenue", "affiliate", "resale", "sell", "coconala", "business", "blueprint", "select", "company"],
           "design": ["docs/services/noah-revenue-pack.md", "docs/noah/spec-122-business-blueprints.md", "docs/services/noah-select-resale.md"]
         },
         {
           "id": "eve",
+          "ownerRole": "DEV06",
           "name": "Eve とのつなぎ（Agent Engineering・組み合わせ）",
           "words": ["eve", "engineering", "combinations", "combination"],
           "design": ["docs/noah/eve-distribution-and-rewards.md"]
         },
         {
           "id": "work",
+          "ownerRole": "DEV06",
           "name": "仕事を頼む・成果を受け取る・続けて動かす",
           "words": [
             "work", "result", "outbox", "output", "outputs", "tasks", "task", "drafts", "draft", "send", "artifact", "workspace", "workspaces",
-            "operation", "operations", "activity", "automation", "data", "processing", "standing"
+            "operation", "operations", "activity", "automation", "data", "processing", "standing", "hands", "hand", "mandate", "mandates"
           ],
-          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md"]
+          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md"]
+        },
+        {
+          "id": "trust",
+          "ownerRole": "DEV03",
+          "name": "任せ方（種類ごとに、たずねる・知らせる・任せる。許可を待つ事）",
+          "words": ["trust", "scam"],
+          "design": ["docs/services/noah-trust.md", "docs/services/noah-scam-guard.md"]
         },
         {
           "id": "community",
@@ -663,6 +708,7 @@
         },
         {
           "id": "launch",
+          "ownerRole": "DEV13",
           "name": "公開と運用（ローンチ・試行・審査・統計・本番確認・規約）",
           "words": [
             "launch", "trial", "prod", "stats", "retention", "flags", "review", "reviewer", "management", "manage", "cohort", "acceptance",
@@ -673,6 +719,7 @@
         },
         {
           "id": "esim",
+          "ownerRole": "DEV14",
           "name": "Noah の中の eSIM",
           "words": ["esim"],
           "design": ["docs/noah/esim-recurring-work-implementation.md"]
@@ -700,6 +747,7 @@
     },
     {
       "id": "sky",
+      "ownerRole": "DEV05",
       "name": "Sky（Tool と Agent の市場・クラウド・MCP）",
       "summary": "Tool の市場、Sky のチャットとタイムライン、クラウドの実行、Linux サービス、MCP コネクタ、SDK。",
       "design": ["docs/sky.md", "docs/sky-tools-complete-design.md", "docs/service-design/README.md"],
@@ -765,6 +813,7 @@
         },
         {
           "id": "commerce",
+          "ownerRole": "DEV15",
           "name": "売り買いと月額（commerce・月額の試し・定期・稼ぐ）",
           "words": [
             "commerce", "billing", "monthly", "recurring", "payment", "stripe", "akira", "purchase", "purchases", "sell", "earn", "wallet",
@@ -774,6 +823,7 @@
         },
         {
           "id": "web",
+          "ownerRole": "DEV08",
           "name": "画面（チャット・タイムライン・ソーシャル・X・公開 Web）",
           "words": [
             "web", "chat", "feed", "timeline", "social", "x", "live", "community", "page", "layout", "loading", "navigation", "surface",
@@ -789,6 +839,7 @@
         },
         {
           "id": "launch",
+          "ownerRole": "DEV13",
           "name": "ローンチと検査",
           "words": ["launch", "check", "domain", "foundation", "information", "optional", "presentation", "security"],
           "design": ["docs/sky-launch-design.md", "docs/sky-launch-operations.md"]
@@ -798,6 +849,7 @@
     },
     {
       "id": "rockstaros",
+      "ownerRole": "DEV04",
       "name": "RockstarOS（共通の OS 層・Android・対応端末）",
       "summary": "OS は一つ。ハードの差は hardware profile。account が正本で、端末は cache（02-rockstaros.md）。",
       "design": ["docs/structure/02-rockstaros.md", "docs/native-os-integration.md", "systems/rock-star-os/docs/architecture.md", "docs/products/rockstaros.md"],
@@ -822,6 +874,8 @@
         "android/**",
         "os/**",
         "lib/rockstar-*",
+        "scripts/rockstar-zword.mjs",
+        "codex/tasks/*rockstaros-zword*",
         "lib/os-*",
         "lib/device.ts",
         "lib/android-*",
@@ -869,6 +923,7 @@
     },
     {
       "id": "db",
+      "ownerRole": "DEV09",
       "name": "DB（schema と migration）",
       "summary": "db/schema.ts と drizzle/（正）。本番 D1 へ足すだけの migration は、AGENTS.md §6 の 4 つを満たせば許可が要らない（2026-12-11）。消す物は本人に確かめる。",
       "design": ["docs/database-status.md", "drizzle/README.md"],
@@ -892,6 +947,7 @@
     },
     {
       "id": "rocketstar",
+      "ownerRole": "DEV03",
       "name": "rocketstar（独立した工学 program。保存した設計資料）",
       "summary": "ロケット本体・A-LINK・コロニー向け運用 OS の設計資料の保存。一般の Agent の実行経路とは分ける。",
       "design": ["docs/rocketstar-design/README.md"],
@@ -906,6 +962,7 @@
     },
     {
       "id": "sites",
+      "ownerRole": "DEV08",
       "name": "公開サイト（avocado-mini の Astro など）",
       "summary": "sites/avocado-mini（Astro）と、公開用の静的ファイル。",
       "design": ["sites/avocado-mini/docs/experience-images-v4.md"],
@@ -923,6 +980,7 @@
     },
     {
       "id": "tools",
+      "ownerRole": "DEV06",
       "name": "個別の小さなサービスと道具",
       "summary": "CSV、Campus、ココナラ、メルカリ、ファッション、法務、特許、物質発明、ファンド、コミュニティなど、独立した小さい機能。",
       "design": ["docs/agents-and-tools.md"],
@@ -1012,6 +1070,7 @@
         "data/material-*",
         "data/ecosystem-research.json",
         "toolkits/fashion-brand-ops/**",
+        "toolkits/youtube-mp3/**",
         "tests/csv-*",
         "tests/campus-*",
         "tests/coconala-*",
@@ -1050,6 +1109,7 @@
       "topics": [
         {
           "id": "csv",
+          "ownerRole": "DEV09",
           "name": "CSV の仕事（変換・試用・手数料）",
           "words": ["csv"]
         },
@@ -1080,11 +1140,13 @@
         },
         {
           "id": "material",
+          "ownerRole": "DEV20",
           "name": "物質発明",
           "words": ["material"]
         },
         {
           "id": "fund",
+          "ownerRole": "DEV16",
           "name": "ファンドと市場",
           "words": ["fund", "funds", "markets", "market", "everything"]
         },
@@ -1095,6 +1157,7 @@
         },
         {
           "id": "decision",
+          "ownerRole": "DEV03",
           "name": "判断の層（Decision）",
           "words": ["decision"]
         }
@@ -1102,6 +1165,7 @@
     },
     {
       "id": "ops",
+      "ownerRole": "DEV12",
       "name": "運用・リリース・CI",
       "summary": "GitHub Actions、リリースと署名、運用の画面、全体の検査の道具。",
       "design": ["docs/release-minimum-gates.md", "docs/release-signing-operations.md", "docs/validation.md", "scripts/README.md"],
@@ -1178,6 +1242,7 @@
     },
     {
       "id": "core",
+      "ownerRole": "DEV08",
       "name": "共通の土台（画面の殻・共通部品・本人確認・設定）",
       "summary": "アプリ全体の入口と見た目、共通の UI 部品、本人と端末の確認、ビルドの設定。",
       "design": ["docs/backend-design.md", "docs/wallet-front-design.md"],
@@ -1245,6 +1310,7 @@
         "tests/service-worker-*",
         "tests/company-brand*",
         "app/manifest.webmanifest/**",
+        "app/llms.txt/**",
         "vendor/**",
         "toolkits/README.md",
         "data/company-brand*",
@@ -1259,6 +1325,7 @@
     },
     {
       "id": "codex",
+      "ownerRole": "DEV00",
       "name": "Codex・Cursor の担当設定と作業票",
       "summary": "開発を進める担当 Agent の定義（.codex/agents・.cursor/agents）と、1 タスク = 1 ファイルの作業票。",
       "design": ["codex/tasks/00-index.md", "docs/workstreams/README.md"],
@@ -1284,6 +1351,7 @@
     },
     {
       "id": "overview",
+      "ownerRole": "DEV01",
       "name": "全体像・決定・事業・README",
       "summary": "製品全体の構造、本人の決定の記録、事業、名前の決まり、README と製品ごとの記録。",
       "design": [
@@ -1297,6 +1365,7 @@
         "docs/README.md",
         "docs/timeline/**",
         "scripts/spec-timeline.mjs",
+        "tests/spec-timeline.test.mjs",
         "docs/structure/**",
         "docs/history/**",
         "docs/product-*.md",

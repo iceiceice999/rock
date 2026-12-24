@@ -6,8 +6,14 @@ miiの構造、短編、配線図、通信、火災警報、研修の比較試�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-22 [距離計と慣性センサーの記録をMacで確認する手順](../structure/01-mii.md#usb-lidar)を追加。作業票322。保存データから観測の下書きを作る試験。実機での距離精度は未確認。
+
+- 2026-12-21 [Cardputer ADVの仕事](../../codex/tasks/318-eve-monthly-orders.md)で月70万円の試算とUSB経由の公開案件を実機で確認。本体単独の募集取得はWi-Fi接続待ち。
+
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-14 [クラウド試験の実行番号復元とUSB表示](../mii/design/30-cardputer.md)を実機で確認。
+- 2026-12-14 [miiの電源を切った間の仕事と成果の再取得](../mii/design/30-cardputer.md)を追加。公開サンプル用。
 - 2026-12-14 [Noahの実機試験](../mii/design/30-cardputer.md)でEnter許可とB却下をMacの受信履歴まで確認。
 - 2026-12-14 [CardputerとMacの設計](../mii/design/30-cardputer.md)を追加。登録確認をMacに蓄積し、許可・却下・時間切れを区別。
 - 2026-12-14 [Noahの入力確認とEveの音声通知](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を追加。実機で音声の再生完了とビープ音の受付を確認。

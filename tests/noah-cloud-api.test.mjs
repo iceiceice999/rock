@@ -570,3 +570,44 @@ void test('Cabin range (task 285): only a holder\'s start carries the maker\'s r
   assert.equal((await broken.request(input)).status, 202, 'a failing gate never blocks the present behaviour');
   assert.equal('range' in broken.starts[0], false);
 });
+
+void test('Eve compares text models with explicit confirmation, isolated jobs and no saved Agent', async t => {
+  const w = await world(t, true);
+  const trialPlan = { name:'整理', summary:'日付の整理', input:'メモ', outcome:'一覧', acceptance:'日付を保持',
+    steps:[{ role:'並べる', output:'一覧', agentId:null }] };
+  const data = { action:'start', jobId:id(401), connectionId:id(411), prompt:'12月15日', trialPlan, trialModel:NOAH_CLOUD_MODEL, confirm:true };
+  for (const bad of [{confirm:false},{trialPlan:null},{trialModel:'other'},{personalAgentId:id(1)},{purpose:'eve-engineering'}]) {
+    assert.equal((await w.request({...data,...bad})).status,400);
+  }
+  assert.equal(w.starts.length,0);
+  for (const [i,trialModel] of [NOAH_CLOUD_MODEL,NOAH_CLOUD_REASONING_MODEL].entries()) {
+    const jobId=id(401+i);
+    assert.equal((await w.request({...data,jobId,trialModel})).status,202);
+    const run=w.starts.at(-1);
+    assert.equal(run.model,trialModel);
+    assert.equal(run.purpose,NOAH_PERSONAL_TEXT_PURPOSE);
+    assert.ok(run.prompt.includes('日付を保持'));
+    assert.notEqual(run.project,project);
+    const delivery={...w.records.get(jobId),state:'returned',calls:1,result:{text:'12月15日',exitCode:0,files:[],calls:1,operationCount:0}};
+    w.records.set(jobId,delivery);
+    const poll = model => w.api(new Request(origin+'/api/noah/cloud-agents?'+new URLSearchParams({projectId:project,jobId,trialModel:model})));
+    assert.equal((await (await poll(trialModel)).json()).job.result.text,'12月15日');
+    assert.equal((await poll(i ? NOAH_CLOUD_MODEL : NOAH_CLOUD_REASONING_MODEL)).status,404);
+    w.owner('another');
+    assert.equal((await poll(trialModel)).status,404);
+    w.owner('owner-a');
+  }
+  assert.notEqual(w.starts[0].project,w.starts[1].project);
+  assert.deepEqual(await personalAgents(w.f.db).list('owner-a'),[]);
+  assert.equal((await w.request({...data,trialPlan:{...trialPlan,name:'変更'}})).status,409);
+  const api = createNoahPersonalAgentsApi({db:w.f.db,authenticate:async()=> 'owner-a',authorizeBuild:async()=>{},
+    runtime:async body=>Response.json({id:body.id,model:NOAH_CLOUD_MODEL,instructions:'日付を確認する。'})});
+  const save = async runModel=>api(new Request(origin+'/api/noah/personal-agents',{method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json','X-Rock-Owner-Scope':await ownerScopeFor('owner-a')},
+    body:JSON.stringify({id:id(450),confirm:true,plan:trialPlan,buildModel:NOAH_CLOUD_MODEL,runModel})}));
+  assert.equal((await save('unlisted')).status,400);
+  const saved=await (await save(NOAH_CLOUD_REASONING_MODEL)).json();
+  assert.equal(saved.agent.model,NOAH_CLOUD_REASONING_MODEL);
+  assert.equal(saved.agent.build.model,NOAH_CLOUD_MODEL);
+  assert.equal((await save(NOAH_CLOUD_MODEL)).status,409);
+});
