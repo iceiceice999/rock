@@ -2,10 +2,12 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 90
+[年表の入口](README.md)　点 91
 
 ## 2026-12
 
+● 2026-12-25　**新着がある時だけ次の仕事を作る**　— 進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。　〔コードあり: `lib/eve-next-work.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1301)<br>
+│<br>
 ● 2026-12-25　**Agentモードで設計する**　— 目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
 │<br>
 ● 2026-12-25　**次の仕事を作るAgent**　— 新着と前回の成果から、重複しない仕事を提案する設計例をホームから開く。　〔コードあり: `lib/noah-engineering-eve.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)<br>

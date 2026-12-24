@@ -1,4 +1,5 @@
 ## 2026-12-25
+- [作業票353](codex/tasks/353-eve-next-work.md)。Eveの次の仕事を決める処理をMacと運営クラウドに接続。新しい候補がない回と、確定した条件で仕事案だけを作れる回はLLMを呼ばない。main直接反映用。
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
 
 ## 2026-12-24

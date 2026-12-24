@@ -68,8 +68,8 @@ svg{display:block}
 #p-ops .op-info{color:var(--mut)}
 #p-ops .op-pool{border-block:1px solid var(--line);padding:12px 0;color:var(--ink)}
 #p-ops .op-actions,#p-ops .op-links{display:flex;gap:8px;flex-wrap:wrap}
-#p-ops .btn{flex:1;height:44px}
-#p-ops a,#p-ops summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
+#p-ops .btn{flex:1 1 138px;min-height:44px;height:auto;white-space:normal}
+#p-ops a,#p-ops summary{display:flex;align-items:center;min-width:44px;min-height:44px;cursor:pointer}
 #p-ops a{color:#8ec5ff;text-decoration:underline;font-size:13px}
 #p-ops details{border-top:1px solid var(--line)}
 #panel header [data-tab]{min-height:44px;padding-inline:8px;min-width:44px}
