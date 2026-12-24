@@ -6,11 +6,14 @@ import { join } from 'node:path';
 import { chooseOperationModel, isEveOperation } from '../lib/eve-operation-model.ts';
 import { eveShelfCurrent } from '../lib/eve-shelf-current.ts';
 import { fileURLToPath } from 'node:url';
+import { evePersonalReviewPlan } from '../lib/eve-personal-build.ts';
 import { preparedHuihui } from './noah-model-manager.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 const macCodex = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex';
 const executable = (provider) => provider === 'codex' && existsSync(macCodex) ? macCodex : provider;
+
+export const REFUSAL = /お応えできません|お手伝いできません|お答えできません|対応できません|I (?:cannot|can't) (?:assist|comply|help)/iu;
 
 export function operationOptions(args) {
   const policy = {};
@@ -37,15 +40,18 @@ async function ollama(path, signal, body) {
 }
 
 // Never pass the prompt in argv or put CLI logs, credentials or user text into errors.
-function command(provider, args, cwd, signal, input) {
+function command(provider, args, cwd, signal, input, limit = 120000) {
   return new Promise((resolve, reject) => {
     const proc = execFile(executable(provider), args, {
-      cwd, signal, timeout: input ? 120000 : 5000, maxBuffer: 1024 * 1024,
+      cwd, signal, timeout: input ? limit : 5000, maxBuffer: 1024 * 1024,
     }, (err, out) => err ? reject(Error(provider + ' の応答を確認できません。再送せず停止しました。')) : resolve(out));
     proc.stdin.on('error', () => {});
     proc.stdin.end(input);
   });
 }
+
+// A longer wait for a caller with its own deadline.
+export const commandWithin = limit => (...args) => command(...args, limit);
 
 async function signedIn(provider, signal) {
   try {
@@ -88,9 +94,11 @@ export async function cliDraft(provider, messages, schema, signal, invoke = comm
       return readFileSync(file, 'utf8');
     }
     if (provider !== 'claude') throw Error('未対応の接続先');
-    const result = JSON.parse(await invoke(provider, ['-p', '--tools', '', '--strict-mcp-config',
+    const raw = await invoke(provider, ['-p', '--tools', '', '--strict-mcp-config',
       '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
-      '--output-format', 'json'], dir, signal, prompt));
+      '--output-format', 'json'], dir, signal, prompt);
+    if (!raw?.trim()) return '';
+    const result = JSON.parse(raw);
     if (result.is_error || result.refusal || result.subtype !== 'success' || result.stop_reason === 'refusal')
       throw Error('応答なし');
     return result.result;
@@ -116,7 +124,7 @@ async function draft(target, messages, schema, signal) {
   return result.message?.content;
 }
 
-// Re-read readiness before every call. No model-switch loop once text leaves the process.
+// Read readiness before each call. Only Agent design can continue locally after silence.
 export function operationRunner(policy = {}, {
   available = inventory, run = draft, shelf = eveShelfCurrent,
   trace = row => console.error(JSON.stringify(row)),
@@ -128,8 +136,8 @@ export function operationRunner(policy = {}, {
     signal.throwIfAborted();
     return target;
   };
-  async function inferFields(messages, signal, fields, operation, recordSelection) {
-    const target = await select(operation, signal);
+  async function inferFields(messages, signal, fields, operation, recordSelection, agentDesign = false) {
+    let target = await select(operation, signal);
     trace(target);
     recordSelection?.(target);
     const schema = {
@@ -138,7 +146,27 @@ export function operationRunner(policy = {}, {
     };
     try {
       signal.throwIfAborted();
-      const raw = await run(target, messages, schema, signal);
+      let raw;
+      if (agentDesign && operation === 'plan' && ['codex','claude'].includes(target.provider)) {
+        // A deadline for this design attempt only. An owner stop cancels both routes.
+        const deadline = AbortSignal.timeout(55000);
+        try {
+          raw = await run(target, messages, schema, AbortSignal.any([signal, deadline]));
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!deadline.aborted && error?.name !== 'TimeoutError') throw error;
+        }
+        signal.throwIfAborted();
+        if (raw == null || (typeof raw === 'string' && !raw.trim())) {
+          const from = target.provider;
+          const local = { ...policy, localOnly: true, codex: false, claude: false, huihui: false };
+          target = chooseOperationModel('plan', local, await available(local, signal), await shelf(Date.now()));
+          signal.throwIfAborted();
+          if (target.provider !== 'local' || !target.digest) throw Error('端末の設計モデルがありません。');
+          trace({ ...target, fallbackFrom: from, reason: 'no-response' });
+          raw = await run(target, messages, schema, signal);
+        }
+      } else raw = await run(target, messages, schema, signal);
       signal.throwIfAborted();
       const parts = JSON.parse(raw);
       if (!parts || Array.isArray(parts) || Object.keys(parts).length !== fields.length ||
@@ -146,7 +174,7 @@ export function operationRunner(policy = {}, {
         throw Error('形式不一致');
       if (operation === 'creative' && fields.length === 1 && [messages.at(-1)?.content.trim(), '書き出そう、赤い情熱。'].includes(parts[fields[0]].trim()))
         throw Error('依頼文と同一');
-      if (fields.some(f => /お応えできません|お手伝いできません|お答えできません|対応できません|I (?:cannot|can't) (?:assist|comply|help)/iu.test(parts[f])))
+      if (fields.some(f => REFUSAL.test(parts[f])))
         throw Error('拒否');
       return { parts: Object.fromEntries(fields.map(f => [f, parts[f].trim()])), model: target.model };
     } catch {
@@ -158,7 +186,18 @@ export function operationRunner(policy = {}, {
     const { parts } = await inferFields(messages, signal, fields, operation, recordSelection);
     return fields.map(f => f + '　' + parts[f]).join('\n');
   }
-  return { infer, select, inferFields };
+  async function designAgent(goal, signal) {
+    if (typeof goal !== 'string' || !goal.trim() || goal.length > 3000) throw Error('設計する目的を3000文字以内で指定してください。');
+    const { parts } = await inferFields([
+      { role: 'system', content: '目的に合うAgentを設計する。nameは名前、summaryは目的と起動条件、inputは渡す情報、roleは処理の手順、outcomeは成果物と受取先、acceptanceは検証できる合格条件。各項目は短い文章で、名前は100文字以内、手順と成果は各180文字以内。外部操作をしない。/no_think' },
+      { role: 'user', content: goal.trim() },
+    ], signal, ['name','summary','input','role','outcome','acceptance'], 'plan', undefined, true);
+    const { role, ...description } = parts;
+    const plan = evePersonalReviewPlan({ ...description, steps: [{ role, output: description.outcome }] });
+    if (!plan) throw Error('設計案の形式を確認できません。');
+    return { messages: [{ role: 'assistant', plan }] };
+  }
+  return { infer, select, inferFields, designAgent };
 }
 
 const instructions = {
@@ -173,9 +212,10 @@ const instructions = {
 
 if (import.meta.main) {
   const { policy, rest } = operationOptions(process.argv.slice(2));
-  const [operation, mode] = rest;
+  const [task, mode] = rest;
+  const operation = task === 'agent' ? 'plan' : task;
   if (!isEveOperation(operation) || rest.length > 2 || (mode && mode !== '--preview'))
-    throw Error('工程は classify / extract / plan / code / synthesize / creative / revise。選択だけを見る場合は --preview。');
+    throw Error('工程は agent / classify / extract / plan / code / synthesize / creative / revise。選択だけを見る場合は --preview。');
   const runner = operationRunner(policy);
   const signal = AbortSignal.timeout(200000);
   if (mode) console.log(JSON.stringify(await runner.select(operation, signal), null, 2));
@@ -186,10 +226,13 @@ if (import.meta.main) {
       if (input.length > 3000) throw Error('入力は3000文字までです。');
     }
     if (!input.trim()) throw Error('許可済みの入力を標準入力で渡してください。');
-    const text = await runner.infer(null, [
-      { role: 'system', content: instructions[operation] + '日本語で書く。外部操作はしない。/no_think' },
-      { role: 'user', content: input },
-    ], signal, ['回答'], operation);
-    console.log(text);
+    if (task === 'agent') console.log(JSON.stringify(await runner.designAgent(input, signal), null, 2));
+    else {
+      const text = await runner.infer(null, [
+        { role: 'system', content: instructions[operation] + '日本語で書く。外部操作はしない。/no_think' },
+        { role: 'user', content: input },
+      ], signal, ['回答'], operation);
+      console.log(text);
+    }
   }
 }

@@ -128,6 +128,9 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
         <button type="button" onClick={() => dialog.current?.close()} aria-label={t('閉じる')}><span aria-hidden="true">×</span></button>
       </header>
       {open && <>
+      <div className={pinStyles.firstJobLinks}>
+        <Link href="/noah?tab=activity#noah-activity" onClick={()=>dialog.current?.close()}>{t('活動記録')}</Link>
+      </div>
       {loading && <output>{t('読み込んでいます…')}</output>}
       {error && <output>{t(error)}</output>}
       {!loading && !error && cards.length === 0 && <p>{t('表示できる銘柄はまだありません。')}</p>}

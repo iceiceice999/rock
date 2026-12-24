@@ -64,7 +64,7 @@ export function containerArgs(name, image, recipe = {}) {
     '--tmpfs', '/workspace:rw,nosuid,nodev,uid=10001,gid=10001,size=64m', '--tmpfs', '/tmp:rw,nosuid,nodev,uid=10001,gid=10001,size=64m', '--tmpfs', '/home/agent:rw,nosuid,nodev,uid=10001,gid=10001,size=64m', image];
 }
 
-export async function localModel(body, signal, fetcher = fetch, selectedModel = MODEL, configuredOutputTokens = LIMITS.outputTokens, modelHandle, { allowEmptyAnswer = false } = {}) {
+export async function localModel(body, signal, fetcher = fetch, selectedModel = MODEL, configuredOutputTokens = LIMITS.outputTokens, modelHandle, { allowEmptyAnswer = false, requireCompletedText = false } = {}) {
   if (!noahModel(selectedModel)) throw new InstallError('対応していないローカルモデルです。');
   if (noahModel(selectedModel).derivedFrom && !modelHandle)
     throw new InstallError('Tool接続版はモデル管理で準備してから実行してください。');
@@ -101,6 +101,9 @@ export async function localModel(body, signal, fetcher = fetch, selectedModel = 
   while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 262144) { await reader.cancel(); throw new InstallError('モデル応答が上限を超えました。'); } chunks.push(value); }
   const result = JSON.parse(Buffer.concat(chunks).toString());
   if (!result.done || !result.message || typeof result.message.content !== 'string') throw new InstallError('モデル応答の形式を確認できません。');
+  if (requireCompletedText && (result.done !== true || result.model !== request.model ||
+      result.done_reason !== 'stop' || result.message.refusal || result.message.tool_calls?.length))
+    throw new InstallError('指定モデルの文章回答が完了したことを確認できません。');
   const toolCalls = result.message.tool_calls?.map(t => ({ id: `call_${randomUUID().replaceAll('-', '')}`, type: 'function', function: { name: t.function.name, arguments: JSON.stringify(t.function.arguments) } }));
   if (!allowEmptyAnswer && !result.message.content.trim() && !toolCalls?.length) throw new InstallError('モデルが応答や操作を返しませんでした。依頼を短くするか、対応モデルを見直してください。');
   return { id: `chatcmpl-${randomUUID()}`, object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: selectedModel,

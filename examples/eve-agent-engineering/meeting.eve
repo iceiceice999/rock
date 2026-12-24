@@ -1,0 +1,11 @@
+eve 1
+agent 宿題係 {
+  goal "作業ごとに担当と期限を示す。決まらない欄は本人に返す。"
+  prove 作業 -> 担当?, 期限?
+  budget 4
+
+  # 工程順はEveが選ぶ。費用はこの試作の中だけで使う整数。
+  skill 日程係 via resolve cost 1 needs 担当 gives 期限
+  skill 一括係 via agent   cost 1 gives 担当, 期限
+  skill 担当係 via resolve cost 2 gives 担当
+}

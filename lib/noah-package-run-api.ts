@@ -6,10 +6,12 @@
  * - 1 回のパッケージの実行は Work 1 件（templateId `noah-package-run`）。同じ操作 ID の再送と、同じ本人・同じカードの終わっていない実行は、新しく始めずに、それを返す。
  * - 工程の頼みの ID は、実行・工程・回から決まる（lib/noah-package-run.ts の noahRunAskId）。二重に進めても、相手へは 1 回だけ送る。実行の書き込みは、版を照らす。
  * - 次の工程は、前の頼みが終わった後に、同じ実行の中で続ける（応答の後、NOAH_PACKAGE_RUN_LIMITS.chainMs まで）。それを過ぎた分と、
- *   本人が押した後は、画面が「進める」を送って続ける（画面を閉じても、今の工程は最後まで進む。次の工程は、パッケージの中を開いた時に続く）。
+ *   本人が押した後は、画面または署名済み巡回が同じ Work の版を照合して続ける。
  * - 応答に、接続先の host・本人の ID は入れない。成果の文は、工程の依頼の Work にあり、ここは先頭だけを返す。
  * 仕様: docs/noah/spec-110-shelf.md の 21 章。
  */
+import { inspectNoahPackage } from './jev-noah-package.ts';
+import { canonicalJson, sha256Hex } from './noah-connect-requirements.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { createNoahAskService, type NoahAskApiDependencies } from './noah-ask.ts';
@@ -27,11 +29,13 @@ import { createNoahShelfStore } from './noah-shelf-store.ts';
 import { noahWorkHref } from './noah-work-view.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { workStore } from './work-store.ts';
-import type { WorkJob } from './workflow.ts';
+import { applyWorkCommand, type WorkJob } from './workflow.ts';
+import { isMemorySelection, packageMemory, type NoahMemorySelection } from './noah-package-memory.ts';
 
 export type NoahPackageRunDependencies = NoahAskApiDependencies & {
   shelfFlags: NoahShelfFlags;
   /** 待つ（同じ接続で、道具の一覧を続けて開けない間）。試験は時計を進める。 */
+  workerLease?: string;
   sleep?: (ms: number) => Promise<void>;
 };
 
@@ -80,10 +84,19 @@ function waitView(wait: NoahRunWait | null, step: NoahRunStep, packageId: string
   if (wait.reason === 'busy') return { reason: wait.reason, message: wait.message, until: wait.until };
   return { reason: wait.reason };
 }
+const reservations = (run: NoahPackageRun) => run.steps.reduce((sum, step) => sum + step.attempts.filter(item => item.askId).length, 0);
+const exhausted = (run: NoahPackageRun, at: number) => (run.maxCalls !== undefined && reservations(run) >= run.maxCalls)
+  || (run.deadline !== undefined && at >= run.deadline);
+const budgetMessage = '依頼の回数または期限の上限に達しました。ここまでの成果は残してあります。';
 export function noahPackageRunView(job: RunJob, advance: boolean) {
   const run = job.noahPackageRun;
   return {
     id: job.id, revision: job.revision, packageId: run.packageId, packageRevision: run.packageRevision, title: run.title, state: run.state, current: run.current,
+    accepted: job.status === 'completed', reusedFrom: run.memory?.id,
+    trace: run.trace ?? [], recoveries: run.queue?.claims ?? 0,
+    budget: { maxCalls: run.maxCalls ?? null, deadline: run.deadline ?? null, externalCharge: 'unreported',
+      remainingCalls: run.maxCalls === undefined ? null : Math.max(0, run.maxCalls - reservations(run)) },
+    inspection: run.inspection, criteria: run.criteria,
     error: run.error, startedAt: run.startedAt, finishedAt: run.finishedAt, stopRequested: run.stopRequested,
     /** 画面が「進める」を送ってよい（前の頼みが終わった・次の頼みを用意できる）。 */
     advance,
@@ -95,7 +108,8 @@ export function noahPackageRunView(job: RunJob, advance: boolean) {
         index, kind: step.kind, role: step.role, label: step.label, state: step.state, pick: step.pick,
         agent: candidate ? { id: candidate.familyId, name: candidate.name } : null, tool: candidate?.tool ?? step.label,
         candidate: step.candidate, candidates: step.candidates.map((item) => ({ id: item.familyId, name: item.name, tool: item.tool })),
-        attempts: step.attempts.map((item) => ({ state: item.state, candidate: item.candidate, sent: item.sent, error: item.error, href: item.askId ? noahWorkHref(item.askId) : null })),
+        attempts: step.attempts.map((item) => ({ at: item.at, completedAt: item.completedAt, confirmed: item.confirmed,
+          durationMs: item.completedAt === undefined ? null : Math.max(0, item.completedAt - item.at), toolCalls: item.toolCalls, state: item.state, candidate: item.candidate, sent: item.sent, error: item.error, href: item.askId ? noahWorkHref(item.askId) : null })),
         wait: waitView(step.wait, step, run.packageId),
         output: step.output ? { excerpt: step.output.excerpt, truncated: step.output.truncated, href: noahWorkHref(step.output.askId) } : null,
       };
@@ -106,14 +120,38 @@ export function noahPackageRunView(job: RunJob, advance: boolean) {
 export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
   const { db, flags } = deps, now = deps.now ?? Date.now, jobs = workStore(db);
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
+  const memory = packageMemory(db);
   const asks = createNoahAskService(deps), connections = createNoahConnectService(deps);
   const shelf = createNoahShelfStore({ db, now, chains: deps.shelfFlags.chains });
   const prepare = (sql: string, ...args: (string | number | null)[]) => db.prepare(sql).bind(...args);
 
   const load = async (owner: string, id: string): Promise<RunJob | null> => { const job = await jobs.get(owner, id); return isNoahPackageRun(job) ? job : null; };
+  const inspectSaved = async (owner: string, run: NoahPackageRun) => {
+    const evidence = [];
+    for (const step of run.steps) {
+      if (!step.output) continue;
+      const row = await askRow(owner, step.output.askId);
+      if (!row || row.finished_at === null) continue;
+      const saved = (await jobs.get(owner, row.work_id))?.noahRemote;
+      if (saved?.state !== 'returned' || !saved.result?.text) continue;
+      const text = saved.result.text;
+      evidence.push({ askId: step.output.askId, state: row.state, text, textSha256: await sha256Hex(text) });
+    }
+    return { ...inspectNoahPackage(run, evidence), at: now() };
+  };
   /** 実行を書く（読んだ時の版の時だけ）。書けなければ null（別の操作が先に進めた）。 */
   const save = async (owner: string, job: RunJob, run: NoahPackageRun): Promise<RunJob | null> => {
     if (run === job.noahPackageRun) return job;
+    if (job.status !== 'active') return null;
+    if (!deps.workerLease && run.queue && (run.queue.expires ?? 0) <= now()) {
+      run = { ...run, queue: { claims: run.queue.claims, due: run.queue.due } };
+    }
+    if (deps.workerLease && (job.noahPackageRun.queue?.lease !== deps.workerLease || (job.noahPackageRun.queue.expires ?? 0) <= now())) return null;
+    if (run.state === 'succeeded') {
+      const inspection = await inspectSaved(owner, run);
+      run = { ...run, inspection };
+      if (!inspection.passed) run = { ...run, state: 'failed', error: '保存した成果と完了条件が一致しません。工程ごとの成果を確認してください。' };
+    }
     const next = noahPackageRunNext(job, run, now()) as RunJob;
     return (await jobs.update(owner, next, job.revision)) ? next : null;
   };
@@ -141,15 +179,20 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     } else if (run.state === 'waiting' && step?.wait?.reason === 'connect' && step.candidates[step.candidate]) {
       advance = !!(await connectionOf(owner, step.candidates[step.candidate].familyId));
     }
-    return noahPackageRunView(job, advance);
+    return noahPackageRunView(job, job.status === 'active' && advance && (run.queue?.expires ?? 0) <= now());
   }
 
   /** 前の工程の成果の文（正本は、その依頼の Work）。本人がやった工程・成果が無い時は空。 */
-  async function previousText(owner: string, run: NoahPackageRun): Promise<string> {
+  async function previousText(owner: string, run: NoahPackageRun): Promise<string | null> {
     const previous = run.steps[run.current - 1]?.output;
     if (!previous) return '';
     const row = await askRow(owner, previous.askId);
-    return row ? resultText(owner, row) : '';
+    if (!row || row.state !== 'succeeded' || row.finished_at === null) return null;
+    const text = await resultText(owner, row);
+    const { excerpt, truncated } = noahRunExcerpt(text);
+    if (!text.trim() || excerpt !== previous.excerpt || truncated !== previous.truncated ||
+      (previous.textSha256 ? await sha256Hex(text) !== previous.textSha256 : truncated)) return null;
+    return text;
   }
 
   /**
@@ -160,12 +203,13 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     connectionId: string; tool: string; toolSha256: string; input: Record<string, unknown>; sent: string; readOnly: boolean; confirm: boolean;
   }): Promise<Driven | 'again'> {
     const run = job.noahPackageRun, step = run.steps[run.current];
+    if (exhausted(run, now())) return { job: await save(owner, job, noahRunSettle(run, now(), 'failed', budgetMessage)) };
     const askId = await noahRunAskId(job.id, run.current, step.attempts.length + 1);
-    const claimed = await save(owner, job, noahRunAsked(run, now(), { askId, readOnly: request.readOnly, sent: request.sent }));
+    const claimed = await save(owner, job, noahRunAsked(run, now(), { askId, readOnly: request.readOnly, sent: request.sent, confirmed: request.confirm }));
     if (!claimed) return 'again';
     let accepted: Reply & { run?: () => Promise<void> };
     try {
-      accepted = await asks.ask(owner, reviewer, { id: askId, connectionId: request.connectionId, tool: request.tool, toolSha256: request.toolSha256, input: request.input, confirm: request.confirm, screen: null });
+      accepted = await asks.ask(owner, reviewer, { id: askId, connectionId: request.connectionId, tool: request.tool, toolSha256: request.toolSha256, input: request.input, confirm: request.confirm, screen: null }, { id: claimed.id, revision: claimed.revision, readOnly: request.readOnly });
     } catch (error) {
       // 使えない接続は NoahAgentError（404・409）。それ以外の失敗も、ここで受けて、少し待つ（同じ所を回り続けない）。
       accepted = error instanceof NoahAgentError ? failed(error.status, error.message) : failed(503, M.notNow);
@@ -174,12 +218,18 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     // 受け付けられなかった（依頼の行は無い。相手へは送っていない）。
     const latest = await load(owner, job.id);
     if (!latest) return { job: null };
+    if (latest.revision !== claimed.revision || latest.noahPackageRun.stopRequested) return { job: latest };
     const back = noahRunUnasked(latest.noahPackageRun, askId);
     const message = typeof accepted.body.error === 'string' ? accepted.body.error : M.notNow;
     const candidate = step.candidates[step.candidate];
     // 接続が使えない（切られた・条件が変わった）時は、つなぎ直すのを待つ。上限・混雑・閉じている時は、少し待って続ける。
     const unusable = accepted.status === 404 || (accepted.status === 409 && [NOAH_CONNECT_MESSAGES.notConnected, NOAH_CONNECT_MESSAGES.reconsent, NOAH_CONNECT_MESSAGES.unusable,
       NOAH_CONNECT_MESSAGES.withdrawn, NOAH_CONNECT_MESSAGES.missing].includes(message));
+    if (accepted.status === 403) return { job: await save(owner, latest, noahRunWait(back, { reason: 'retry', candidate: step.candidate, message })) };
+    if (accepted.status === 409 && !unusable && !request.confirm && message.includes('毎回の確認')) {
+      return { job: await save(owner, latest, noahRunWait(back, { reason: 'confirm', candidate: step.candidate,
+        connectionId: request.connectionId, toolSha256: request.toolSha256, input: request.input, sent: request.sent, summary: message })) };
+    }
     const wait: NoahRunWait = unusable
       ? { reason: 'connect', candidate: step.candidate, message: `${message} ${M.connect(candidate?.name ?? '')}` }
       : { reason: 'busy', until: now() + NOAH_PACKAGE_RUN_LIMITS.crowdedMs, message };
@@ -192,6 +242,9 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     const run = job.noahPackageRun, step = run.steps[run.current], at = now();
     const settle = async (next: NoahPackageRun, extra: Partial<Driven> = {}): Promise<Driven | 'again'> => { const saved = await save(owner, job, next); return saved ? { job: saved, ...extra } : 'again'; };
     if (step.kind === 'person') return settle(noahRunWait(run, { reason: 'person' }));
+    if (exhausted(run, now())) return settle(noahRunSettle(run, at, 'failed', budgetMessage));
+    const previous = await previousText(owner, run);
+    if (previous === null) return settle(noahRunSettle(run, at, 'failed', '前の工程の成果が変わったため送信を止めました。'));
     const candidate = step.candidates[step.candidate];
     const connectionId = await connectionOf(owner, candidate.familyId);
     if (!connectionId) return settle(noahRunWait(run, { reason: 'connect', candidate: step.candidate, message: M.connect(candidate.name) }));
@@ -222,7 +275,7 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     const built = step.given ? (given?.ok ? { ok: true as const, input: step.given, sent: noahSentLine(step.given) } : { ok: false as const, message: `${given?.ok === false ? given.message : ''} 送る物を入れ直してください。`.trim() })
       : run.current === 0 && step.candidate === 0 ? { ok: true as const, input: run.input, sent: noahSentLine(run.input) }
       : run.current === 0 ? noahStepInput(form, { kind: 'person', input: run.input })
-      : noahStepInput(form, { kind: 'previous', text: await previousText(owner, run) });
+      : noahStepInput(form, { kind: 'previous', text: previous });
     if (!built.ok) return settle(noahRunWait(run, { reason: 'input', candidate: step.candidate, connectionId, message: built.message }));
     // 読み取りだけと宣言していない道具の最初の 1 回は、本人が中身（送る物）を確かめて押す。
     if (item.needsConfirm) {
@@ -241,11 +294,20 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
       const job = await load(owner, id);
       if (!job) return { job: null };
       const run = job.noahPackageRun;
-      if (noahRunFinished(run)) return { job };
+      if (job.status !== 'active' || noahRunFinished(run)) return { job };
+      if (deps.workerLease && (run.queue?.lease !== deps.workerLease || (run.queue.expires ?? 0) <= now())) return { job };
+      if (!deps.workerLease && (run.queue?.expires ?? 0) > now() && !run.stopRequested) return { job };
       const step = run.steps[run.current], last = step.attempts.at(-1);
       if (last?.state === 'running' && last.askId) {
         const row = await askRow(owner, last.askId);
-        if (!row) { await save(owner, job, noahRunUnasked(run, last.askId)); continue; }
+        if (!row) {
+          // A concurrent request may still be inserting the ask. Never replay a missing write.
+          if (!run.stopRequested && now() < last.at + NOAH_PACKAGE_RUN_LIMITS.queuedMs) return { job };
+          await save(owner, job, noahRunAfterAttempt(run, now(), {
+            state: run.stopRequested ? 'stopped' : 'unknown', error: '依頼の受付を確認できません。', sent: true,
+          }));
+          continue;
+        }
         if (row.finished_at === null) {
           const at = now();
           // 実行の場が無くなった頼み・始まらなかった頼みは、巡回の後始末と同じ決まりで終える（取り直して呼び直さない）。
@@ -257,9 +319,12 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
           return { job };
         }
         // 相手へ送ったか（tool_calls）も渡す。読み取りだけでない道具は、送った後の失敗を自動で頼み直さない（本人が決める）。
-        const outcome = row.state === 'succeeded' ? { state: 'succeeded' as const, ...noahRunExcerpt(await resultText(owner, row)) }
+        const text = row.state === 'succeeded' ? await resultText(owner, row) : '';
+        const outcome = row.state === 'succeeded' ? { state: 'succeeded' as const, ...noahRunExcerpt(text), textSha256: await sha256Hex(text) }
           : { state: row.state === 'unknown' ? 'unknown' as const : row.state === 'stopped' ? 'stopped' as const : 'failed' as const, error: row.error, sent: row.tool_calls > 0 };
-        await save(owner, job, noahRunAfterAttempt(run, now(), outcome));
+        const observed = { ...run, steps: run.steps.map(s => s === step ? { ...s,
+          attempts: [...s.attempts.slice(0, -1), { ...last, toolCalls: row.tool_calls }] } : s) };
+        await save(owner, job, noahRunAfterAttempt(observed, row.finished_at, outcome));
         continue;
       }
       if (run.stopRequested) { await save(owner, job, noahRunSettle(run, now(), 'stopped', M.stopped)); continue; }
@@ -288,15 +353,27 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
 
   /** `POST /api/noah/package-runs`。本人が入力欄で見た最初の工程の定義と、入れた物で始める。 */
   async function start(owner: string, reviewer: boolean, input: {
-    id: string; packageId: string; connectionId: string; tool: string; toolSha256: string; input: Record<string, unknown>; confirm: boolean; screen: 'narrow' | 'wide' | null;
+    id: string; packageId: string; memory?: NoahMemorySelection; criteria?: string[]; maxCalls?: number; deadline?: number; connectionId: string; tool: string; toolSha256: string; input: Record<string, unknown>; confirm: boolean; screen: 'narrow' | 'wide' | null;
   }): Promise<Reply & { run?: () => Promise<void> }> {
     // 同じ操作 ID の再送は、今の状態で答える（もう 1 回は始めない）。別の本人の ID も、同じ文で断る。
+    const requestDigest = await sha256Hex(canonicalJson({ packageId: input.packageId, connectionId: input.connectionId,
+      tool: input.tool, toolSha256: input.toolSha256, args: input.input, criteria: input.criteria,
+      memory: input.memory, confirm: input.confirm, maxCalls: input.maxCalls, deadline: input.deadline }));
+    const replay = async (job: RunJob | null) => job && job.noahPackageRun.packageId === input.packageId &&
+      (job.noahPackageRun.requestDigest ? job.noahPackageRun.requestDigest === requestDigest :
+        !input.memory && !input.criteria && !input.deadline && !input.maxCalls && canonicalJson(job.noahPackageRun.input) === canonicalJson(input.input))
+      ? reply(200, await present(owner, job)) : failed(409, M.changedRequest);
     const same = await prepare('SELECT user_id FROM work_jobs WHERE id=?', input.id).first<{ user_id: string }>();
     if (same) {
       const job = same.user_id === owner ? await load(owner, input.id) : null;
-      return job && job.noahPackageRun.packageId === input.packageId ? reply(200, await present(owner, job)) : failed(409, M.changedRequest);
+      return replay(job);
     }
     if (!noahAllowed(flags, 'ask', reviewer)) return failed(503, M.closed);
+    if (input.memory) {
+      const resolved = await memory.resolve(owner, input.packageId, input.memory, input.input);
+      if (!resolved) return failed(409, '再利用する成果を読み直してください。');
+      input = { ...input, input: resolved };
+    }
     const options = noahShelfOptions(deps.shelfFlags, { reviewer, deviceOnline: false, recommendations: false });
     if (!options.visible || !noahAllowed(flags, 'list', reviewer)) return failed(404, M.noPackage);
     const card = await shelf.runnable(input.packageId, reviewer);
@@ -329,22 +406,29 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
         };
       }),
     }, at);
+    if (input.deadline !== undefined && input.deadline <= at) return failed(409, budgetMessage);
+    fresh.memory = input.memory;
+    fresh.requestDigest = requestDigest;
+    fresh.maxCalls = input.maxCalls;
+    fresh.deadline = input.deadline;
+    fresh.trace = [{ at, revision: 1, step: 0, candidate: 0, attempt: 1, state: 'running', reason: input.confirm ? 'confirmed' : 'dispatch' }];
+    if (input.criteria) fresh.criteria = input.criteria;
     const askId = await noahRunAskId(input.id, 0, 1);
-    const asked = noahRunAsked(fresh, at, { askId, readOnly: await familyReadOnly(first.familyId), sent: noahSentLine(input.input) });
+    const asked = noahRunAsked(fresh, at, { askId, confirmed: input.confirm, readOnly: await familyReadOnly(first.familyId), sent: noahSentLine(input.input) });
     const job = noahPackageRunWork(input.id, asked, at);
     const inserted = await prepare(`INSERT INTO work_jobs (id,user_id,payload,revision,updated_at) SELECT ?,?,?,?,? WHERE NOT EXISTS (${OPEN_RUN}) ON CONFLICT(id) DO NOTHING`,
       job.id, owner, JSON.stringify(job), job.revision, job.updatedAt, owner, pkg.id).run();
     if (inserted.meta.changes !== 1) {
       // 同時に、同じ操作 ID か、同じカードの実行が先に入った。
       const again = await load(owner, input.id);
-      if (again) return reply(200, await present(owner, again));
+      if (again) return replay(again);
       const other = await runOf(owner, pkg.id, true);
       return other ? reply(200, { ...(await present(owner, other)), opened: true }) : failed(409, M.changedRequest);
     }
     // 最初の工程の頼み（本人が入力欄で見た定義と、入れた物。読み取りだけでない道具は、本人の確かめの印と一緒に）。
     let accepted: Reply & { run?: () => Promise<void> };
     try {
-      accepted = await asks.ask(owner, reviewer, { id: askId, connectionId: input.connectionId, tool: input.tool, toolSha256: input.toolSha256, input: input.input, confirm: input.confirm, screen: input.screen });
+      accepted = await asks.ask(owner, reviewer, { id: askId, connectionId: input.connectionId, tool: input.tool, toolSha256: input.toolSha256, input: input.input, confirm: input.confirm, screen: input.screen }, { id: job.id, revision: job.revision, readOnly: asked.steps[0].attempts[0].readOnly });
     } catch (error) {
       accepted = error instanceof NoahAgentError ? failed(error.status, error.message) : failed(503, M.notNow);
     }
@@ -352,13 +436,14 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     if ((accepted.status === 202 || accepted.status === 200) && !accepted.body.error) return { status: 202, body: await present(owner, saved), run: accepted.run };
     // 受け付けられなかった（上限・混雑・切り替え・定義が変わった）: この実行は、始めずに終える。もう一度「始める」で、新しく始められる。
     const message = typeof accepted.body.error === 'string' ? accepted.body.error : M.notNow;
+    if (saved.revision !== job.revision || saved.noahPackageRun.stopRequested) return failed(409, M.stale, { run: await present(owner, saved) });
     const ended = await save(owner, saved, noahRunSettle(noahRunUnasked(saved.noahPackageRun, askId), now(), 'failed', message));
     return failed(accepted.status >= 400 ? accepted.status : 409, message, { run: await present(owner, ended ?? saved) });
   }
 
   /** `POST /api/noah/package-runs/[id]`。進める（advance）と、本人が押す所（confirm・input・retry・next・done・stop）。 */
   async function act(owner: string, reviewer: boolean, id: string, action: {
-    action: 'advance' | 'confirm' | 'input' | 'retry' | 'next' | 'done' | 'stop'; revision: number | null; input?: Record<string, unknown>; toolSha256?: string; confirm?: boolean;
+    action: 'accept' | 'advance' | 'confirm' | 'input' | 'retry' | 'next' | 'done' | 'stop'; revision: number | null; input?: Record<string, unknown>; toolSha256?: string; confirm?: boolean;
   }): Promise<Reply & { run?: () => Promise<void> }> {
     const job = await load(owner, id);
     if (!job) return failed(404, M.missing);
@@ -368,7 +453,14 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     }
     if (action.revision !== job.revision) return failed(409, M.stale, { run: await present(owner, job) });
     const run = job.noahPackageRun, step = run.steps[run.current], wait = step?.wait;
-    if (noahRunFinished(run)) return failed(409, M.finished, { run: await present(owner, job) });
+    if (action.action === 'accept') {
+      if (job.status !== 'review' || run.state !== 'succeeded' || !run.inspection?.passed) return failed(409, M.notNow);
+      if (!(await inspectSaved(owner, run)).passed) return failed(409, '保存した成果が変わったため受領できません。');
+      const accepted = applyWorkCommand(job, { id: crypto.randomUUID(), action: 'complete', note: '本人が成果を受領' },
+        job.revision, new Date(now()).toISOString(), 'noah-package') as RunJob;
+      return await jobs.update(owner, accepted, job.revision) ? reply(200, await present(owner, accepted)) : failed(409, M.stale);
+    }
+    if (job.status !== 'active' || noahRunFinished(run)) return failed(409, M.finished, { run: await present(owner, job) });
     const refused = async () => failed(409, M.notNow, { run: await present(owner, job) });
     const answer = async (driven: Driven | 'again') => {
       if (driven === 'again') return failed(409, M.stale, { run: await present(owner, (await load(owner, id)) ?? job) });
@@ -436,7 +528,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HEX64 = /^[a-f0-9]{64}$/;
 const TOOL_NAME = /^[A-Za-z0-9_.:/-]{1,128}$/;
 const PACKAGE_ID = /^pkg:[a-z0-9][a-z0-9-]{1,62}$/u;
-const ACTIONS = ['advance', 'confirm', 'input', 'retry', 'next', 'done', 'stop'] as const;
+const ACTIONS = ['accept', 'advance', 'confirm', 'input', 'retry', 'next', 'done', 'stop'] as const;
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 /** 本文の大きさ（入力欄の値は 12,000 bytes まで。lib/noah-form.ts）。 */
 const BODY_BYTES = 16_000;
@@ -486,15 +578,25 @@ export function createNoahPackageRunApi(deps: NoahPackageRunDependencies) {
       if (request.method === 'GET') {
         const packageId = url.searchParams.get('package');
         if (packageId === null || !PACKAGE_ID.test(packageId)) return json({ run: null });
+        if (url.searchParams.get('memory') === 'accepted') return reply(200, { memory: await packageMemory(deps.db).list(owner, packageId) });
         return service.latest(owner, packageId);
       }
       const value = await body(request), form = value.form;
-      if (Object.keys(value).some((key) => !['id', 'packageId', 'connectionId', 'form', 'screen'].includes(key)) || typeof value.id !== 'string' || !UUID.test(value.id)
+      if (Object.keys(value).some((key) => !['id', 'packageId', 'connectionId', 'form', 'screen', 'criteria', 'maxCalls', 'deadline', 'memory'].includes(key)) || typeof value.id !== 'string' || !UUID.test(value.id)
         || typeof value.packageId !== 'string' || !PACKAGE_ID.test(value.packageId) || typeof value.connectionId !== 'string' || !UUID.test(value.connectionId) || !record(form)
         || Object.keys(form).some((key) => !['tool', 'toolSha256', 'input', 'confirm'].includes(key))
         || typeof form.tool !== 'string' || !TOOL_NAME.test(form.tool) || typeof form.toolSha256 !== 'string' || !HEX64.test(form.toolSha256) || !record(form.input)
         || (form.confirm !== undefined && form.confirm !== true)) throw new NoahAgentError('操作ID・パッケージ・接続・道具・入力を確認してください。');
+      for (const limit of [value.maxCalls, value.deadline]) {
+        if (limit !== undefined && (!Number.isSafeInteger(limit) || Number(limit) < 1)) throw new NoahAgentError('上限を確認してください。');
+      }
+      if (value.criteria !== undefined && (!Array.isArray(value.criteria) || value.criteria.length > 12 ||
+        value.criteria.some(item => typeof item !== 'string' || !item.trim() || item.length > 160))) throw new NoahAgentError('完了条件を確認してください。');
+      if (value.memory !== undefined && !isMemorySelection(value.memory)) throw new NoahAgentError('再利用する成果を確認してください。');
       const started = await service.start(owner, reviewer, {
+        memory: value.memory,
+        maxCalls: value.maxCalls as number | undefined, deadline: value.deadline as number | undefined,
+        criteria: Array.isArray(value.criteria) ? value.criteria.map(item => item.trim()) : undefined,
         id: value.id, packageId: value.packageId, connectionId: value.connectionId, tool: form.tool, toolSha256: form.toolSha256, input: form.input, confirm: form.confirm === true,
         screen: value.screen === 'narrow' || value.screen === 'wide' ? value.screen : null,
       });

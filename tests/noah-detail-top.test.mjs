@@ -3,18 +3,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  NOAH_DETAIL_TOP_DEFAULT, NOAH_DETAIL_TOP_SAMPLES, noahClip, noahDetailComments, noahDetailDemo, noahDetailHolders, noahDetailLine,
+  NOAH_DETAIL_TOP_DEFAULT, NOAH_DETAIL_TOP_SAMPLES, noahClip, noahDetailComments, noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine,
   noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahGlanceNews, noahGlanceOutlook, noahGlanceShown, noahJstMonth, noahSparkPath,
 } from '../lib/noah-detail-top.ts';
 import { NOAH_MARKET_PHASE_ERROR, noahMarketOrderAllowed, noahMarketPhase } from '../lib/noah-market-phase.ts';
 
 const NOW = Date.UTC(2026, 11, 14, 3);
 
-void test('297: the samples are a, b and c; the default is a; unknown values fall back to the default', () => {
-  assert.deepEqual(NOAH_DETAIL_TOP_SAMPLES, ['a', 'b', 'c']);
+void test('297: the samples are a, b, c and d; the default is a; unknown values fall back to the default', () => {
+  assert.deepEqual(NOAH_DETAIL_TOP_SAMPLES, ['a', 'b', 'c', 'd']);
   assert.equal(NOAH_DETAIL_TOP_DEFAULT, 'a');
   for (const value of ['a', 'b', 'c']) assert.equal(noahDetailTopParam(value), value);
-  for (const value of ['', 'd', 'A', null, undefined, ['a'], 1]) assert.equal(noahDetailTopParam(value), null);
+  for (const value of ['', 'A', null, undefined, ['a'], 1]) assert.equal(noahDetailTopParam(value), null);
   assert.equal(noahDetailTopSample(null, { demo: null }), 'a');
   assert.equal(noahDetailView('market'), 'market');
   for (const value of ['Market', '', undefined, ['market']]) assert.equal(noahDetailView(value), null);
@@ -111,4 +111,36 @@ void test('297: before the browser has loaded a language table, the detail facts
     assert.equal(noahTranslateWith({}, 'ar', text), text);
   }
   assert.equal(noahTranslateWith({ '相手のサーバー（{host}）': 'Provider server ({host})' }, 'en', '相手のサーバー（mcp.example）'), 'Provider server (mcp.example)');
+});
+
+
+void test('324: sample d is opt-in and preserves d even without demo material', () => {
+  assert.equal(noahDetailTopParam('d'), 'd');
+  for (const input of ['e', 'D', '', null]) assert.equal(noahDetailTopParam(input), null);
+  assert.equal(noahDetailTopSample('d', { demo: null }), 'd');
+});
+
+void test('324: only valid observed deposits and complete costs become amounts', () => {
+  const source = { kind: 'owner-observations', state: 'observed', paidYen: 12300, matchedWorkCount: 2, pendingWorkCount: 1, costYen: 300, netYen: 12000 };
+  const read = (overrides, status = 200) => noahDetailOutcome({ status, observation: { ...source, ...overrides } });
+  assert.deepEqual(read({}, 401), { kind: 'signed-out' });
+  assert.deepEqual(read({}, 500), { kind: 'unknown' });
+  assert.deepEqual(read({ kind: 'estimate' }), { kind: 'unknown' });
+  assert.deepEqual(read({}), { kind: 'paid', paidYen: 12300, partial: false, matched: 2, pending: 1, costYen: 300, netYen: 12000 });
+  assert.equal(read({ paidYen: 0 }).paidYen, 0);
+  assert.equal(read({ state: 'partial' }).partial, true);
+  assert.deepEqual(read({ state: 'unobserved' }), { kind: 'none', pending: 1 });
+  assert.deepEqual(read({ paidYen: null }), { kind: 'none', pending: 1 });
+  assert.deepEqual(read({ state: 'over-limit' }), { kind: 'over-limit' });
+  for (const paidYen of [-1, 1.25, '12300']) assert.deepEqual(read({ paidYen }), { kind: 'unknown' });
+  assert.deepEqual([read({ costYen: null }).costYen, read({ costYen: null }).netYen], [null, null]);
+  assert.equal(read({ netYen: -100 }).netYen, -100);
+});
+
+void test('324: doing prefers clipped standing text, falls back to pending, and hides future timestamps', () => {
+  assert.deepEqual(noahDetailDoing({ standing: { text: ' 仕事を  読む ', at: NOW - 60 }, pending: 2, now: NOW }), { text: '仕事を 読む', at: NOW - 60 });
+  assert.deepEqual(noahDetailDoing({ standing: { text: '  ', at: NOW }, pending: 3, now: NOW }), { pending: 3 });
+  assert.deepEqual(noahDetailDoing({ pending: 3, now: NOW }), { pending: 3 });
+  assert.equal(noahDetailDoing({ now: NOW }), null);
+  assert.deepEqual(noahDetailDoing({ standing: { text: '照合', at: NOW + 60 }, now: NOW }), { text: '照合', at: null });
 });

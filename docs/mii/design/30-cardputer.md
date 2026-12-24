@@ -1,12 +1,14 @@
 # 30　Cardputer ADV と Mac で使う Eve・Noah
 
-2026-12-17 更新　[内部設計](29-internal-architecture.md)のうち、1台の試作機で動く範囲。[導入手順と実装](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md) · [障害記録](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)
+2026-12-21 更新　[内部設計](29-internal-architecture.md)のうち、1台の試作機で動く範囲。[導入手順と実装](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md) · [障害記録](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)
 
 <a id="local-work"></a>
 
 ## 本体で探せる仕事と作れる原稿
 
 電源がある間は本体が候補の分類、採算の試算、作例や入力した商品の原稿作成を進める。Wi-Fi が使えるときに本体からココナラの公開一覧を取りに行く。オフラインでは保存済みの作業と本人入力を処理する。実際の契約・納品・入金や他の人の反応は、作業件数からは判断できない。
+
+月70万円の必要件数は本体で計算する。MacからUSBで受け取るのは公開募集の分類と数値に限る。文章の作例と個別見積が必要な開発案件を区別し、開発の参照先はRAMだけに置く。[着金の照合はMacの台帳](../../../codex/tasks/318-eve-monthly-orders.md)を使う。
 
 [本体のキーと読み出し方](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#local-work) · [実機記録](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)
 

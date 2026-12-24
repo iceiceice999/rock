@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 201,
+  "distinctValues": 202,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -22,7 +22,8 @@
     "public-source-commit": 1,
     "synthetic-handoff-fixture": 2,
     "synthetic-agent-secret-fixture": 4,
-    "policy-test-digest": 1
+    "policy-test-digest": 1,
+    "public-chrome-extension-key": 1
   },
   "values": [
     {
@@ -2818,6 +2819,20 @@
         "line": 5
       },
       "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "39cb3da501d1bcccebbf948e98788fc7f6f6995743ab274d53c4a5d1d52bae09",
+      "classification": "public-chrome-extension-key",
+      "evidence": "Chrome manifest key is base64 DER RSA 2048-bit SubjectPublicKeyInfo; verified with openssl pkey -pubin; official manifest key reference: https://developer.chrome.com/docs/extensions/reference/manifest/key. Same public key reported in two historical commits by SPIDER.",
+      "source": {
+        "commit": "5443b79bf1762649c2169a021c97f36030e2199a",
+        "path": "toolkits/youtube-mp3/extension/manifest.json",
+        "line": 7,
+        "field": [
+          "/key"
+        ]
+      },
+      "exactPathCount": 1
     }
   ],
   "supplementalReviews": [
@@ -2939,6 +2954,16 @@
       ],
       "basis": "Five synthetic Akira payment-test inputs were independently reviewed across 25 reachable main commits: four new Stripe fixtures and the existing Akira Agent shared-secret fixture reused by Noah purchase tests. Exact path AND literal pairs only; same-path mutations, unrelated credentials, copies, and history scanning remain detectable.",
       "policySha256": "0922f218740c1d867f9d1dfed50e11056f6010f41a1dcdf7997e317f156d2e83"
+    },
+    {
+      "head": "58b9603c7d3df81f1defc2de494afeed42aec62a",
+      "recordedOn": "2026-12-24",
+      "addedDistinctValues": 1,
+      "exactPaths": [
+        "toolkits/youtube-mp3/extension/manifest.json"
+      ],
+      "basis": "Two historic detections for the same verified RSA public key, no new credential; original reviewedHead/occurrences remain the historical scan snapshot. Exact literal AND path only.",
+      "policySha256": "a6e1dbd329d3d70cc8111315727568f73863f70627dc8f8801a3b3156d1f13dc"
     }
   ],
   "integratedReview": {

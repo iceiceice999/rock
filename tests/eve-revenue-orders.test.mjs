@@ -143,7 +143,7 @@ function setup(t, plan = offer) {
 
 await test('採算は1件分。応募過多・AI禁止・低予算は送信候補にしない', () => {
   assert.ok(offer.projected > 0 && offer.price < 10000);
-  assert.equal(offer.jobsForTarget, Math.ceil(300000 / offer.projected));
+  assert.equal(offer.jobsForTarget, Math.ceil(700000 / offer.projected));
   assert.match(offer.message, /生成AI/);
   assert.ok(offerFor({ ...page, applicants: 127 }, today).skip);
   assert.ok(offerFor({ ...page, budgetText: '5000円未満' }, today).skip);
@@ -228,7 +228,7 @@ await test('応募・仮払い・制作・独立検収・納品・購入者検�
   assert.equal(report.accounts.own.netYen, total.net);
   assert.equal(report.accounts.own.status, 'conditions');
   assert.equal(report.accounts.company.netYen, null);
-  assert.equal(total.gap, 300000 - total.net);
+  assert.equal(total.gap, 700000 - total.net);
   assert.equal(
     options.ledger.report(Date.parse('2026-12-31T15:00:00Z')).net,
     0,
@@ -349,7 +349,8 @@ await test('商品数が明示された一括提案だけを積算し、素材�
   const eight = many(8);
   assert.equal(eight.quantity, 8);
   assert.equal(eight.price, 8 * offer.price);
-  assert.equal(eight.jobsForTarget, 10);
+  assert.equal(eight.jobsForTarget, 23);
+  assert.equal(eight.applicationsForTarget, 230);
   assert.ok(many(11).skip);
   const two = many(2);
   const { run, next, proof, options, row, path } = setup(t, two);
@@ -545,4 +546,411 @@ void test('Noahの定期運転は接続未確認の間は送信手段を開か�
   assert.equal(req.seller, config.seller);
   assert.equal(req.requestId, id);
   assert.equal(row().state, 'proposal');
+});
+
+// Run the actual state machine with four independent test signers. No HTTP,
+// personal data, real credentials, money or application submission.
+function learningDesk(t) {
+  const ctx = setup(t);
+  const { options, row, next, run, config } = ctx;
+  const keys = join(options.root, 'keys.json');
+  writeFileSync(keys, JSON.stringify(config), { mode: 0o600 });
+  const feedback = () => options.ledger.feedback(options.clock());
+  let seq = 123;
+  function add() {
+    const id = String(++seq);
+    const plan = offerFor({ ...page, requestId: id, url: 'https://coconala.com/requests/' + id }, today);
+    assert.equal(options.ledger.add(plan), true);
+    options.refresh = async () => plan;
+  }
+  async function finish(net) {
+    if (row().state !== 'trial') add();
+    const id = row().id;
+    await run();
+    const method = row().decision.method;
+    await next('apply', grant);
+    if (net === null) await next('order', { status: 'declined' });
+    else {
+      await next('order', { ...order, room: id });
+      await next('review', review);
+      await next('deliver', grant);
+      await next('accepted', { status: 'accepted', acceptedAt: now });
+      await next('paid', { ...payment, direct: payment.bank - net, deposit: 'bank-' + id });
+    }
+    assert.equal(row().state, net === null ? 'declined' : 'paid');
+    assert.equal(feedback().report.state, 'ready');
+    return method;
+  }
+  return { ...ctx, keys, feedback, add, finish };
+}
+
+await test('着金3件から新版を1件比較。失注は分母、未決着と試算は利益に含めない', async t => {
+  const { finish, feedback, add, run, row, options, sent } = learningDesk(t);
+  assert.equal(feedback().report.state, 'held');
+  for (let i = 0; i < 3; i++) assert.equal(await finish(1000), 'standard');
+  const other = { ...offer, quantity: 2, price: offer.price * 2 };
+  assert.equal(feedback().select(other).method, 'standard');
+  assert.equal(feedback().select(offer).method, 'specific-v1');
+  const first = row();
+  add();
+  await run();
+  assert.equal(row().decision.method, 'specific-v1');
+  assert.notEqual(row().agent, first.agent);
+  assert.deepEqual(row().offer.message.split('\n').sort(), offer.message.split('\n').sort());
+  assert.equal(row().offer.price, offer.price);
+  assert.equal(row().offer.due, offer.due);
+  assert.equal(feedback().select(offer).method, 'standard');
+  const entry = feedback().report.groups[0];
+  assert.equal(entry.pending, 1);
+  assert.equal(entry.specific.perProposalYen, null);
+  assert.equal(entry.standard.netYen, 3000);
+  const response = await cycle({ ...options, scan: false, connector: undefined });
+  assert.deepEqual(response.feedback, feedback().report);
+  assert.match(readFileSync(join(options.root, 'monthly.txt'), 'utf8'), /新版の結果待ち/);
+  assert.equal(sent.length, 6);
+  assert.equal(await finish(null), 'standard');
+  const { standard } = feedback().select(offer);
+  assert.deepEqual(standard, { decided: 4, paid: 3, declined: 1, netYen: 3000, perProposalYen: 750 });
+});
+
+await test('実益で新版を優先し対照を残す。赤字なら次の案件を標準版へ戻し再起動後も再現', async t => {
+  const { finish, feedback, row, options, sent, add, run } = learningDesk(t);
+  for (let i = 0; i < 12; i++) {
+    const selected = feedback().select(offer).method;
+    assert.equal(await finish(selected === 'standard' ? 1000 : 2500), selected);
+  }
+  const before = feedback().report;
+  assert.equal(before.groups[0].specific.paid, 5);
+  assert.equal(before.groups[0].preferred, 'specific-v1');
+  assert.equal(before.groups[0].method, 'specific-v1');
+  options.ledger.close();
+  options.ledger = journal(options.root);
+  assert.deepEqual(feedback().report, before);
+  assert.doesNotMatch(JSON.stringify(before), /ノート|bank-|992|avokado-orders/);
+  assert.equal(await finish(-100), 'specific-v1');
+  assert.equal(row().net, -100);
+  const loss = feedback().report.groups[0];
+  assert.equal(loss.specific.netYen, 12400);
+  assert.equal(loss.preferred, 'standard');
+  assert.match(loss.reason, /赤字/);
+  add();
+  await run();
+  assert.equal(row().decision.method, 'standard');
+  assert.equal(sent.length, 26);
+});
+
+await test('標準版の実績が優位なら維持。確定前の見積りも一度の高利益も昇格根拠にならない', async t => {
+  const { finish, feedback } = learningDesk(t);
+  for (let i = 0; i < 12; i++) {
+    const specific = feedback().select(offer).method === 'specific-v1';
+    await finish(!specific ? 1000 : i === 3 ? 6000 : 700);
+  }
+  const g = feedback().report.groups[0];
+  assert.ok(g.specific.perProposalYen > g.standard.perProposalYen);
+  assert.equal(g.preferred, 'standard');
+});
+
+await test('一つでも証拠が無効、署名者変更、原本差替え、停止指定なら学習を保留する', async t => {
+  const { feedback, finish, path, keys, config, options } = learningDesk(t);
+  for (let i = 0; i < 3; i++) await finish(1000);
+  const clean = feedback().report;
+  for (const file of ['apply', 'order', 'review', 'deliver', 'accepted', 'paid'].map(x => path(x + '.proof.json')).concat(path('agent.zip'), keys)) {
+    const content = readFileSync(file);
+    writeFileSync(file, file === keys ? JSON.stringify({ ...config, seller: '993' }) : '{}');
+    assert.equal(feedback().report.state, 'held');
+    assert.equal(feedback().select(offer).method, 'standard');
+    writeFileSync(file, content);
+    assert.deepEqual(feedback().report, clean);
+  }
+  writeFileSync(join(options.root, 'STOP-FEEDBACK'), '');
+  assert.equal(feedback().select(offer).method, 'standard');
+  assert.match(feedback().report.reason, /停止/);
+});
+
+await test('失注の署名と台帳上の金額・版を再照合し、別の担当に実益を移さない', async t => {
+  const { feedback, finish, proof, row, options } = learningDesk(t);
+  await finish(null);
+  proof('order', { status: 'funded' });
+  assert.equal(feedback().report.state, 'held');
+  proof('order', { status: 'declined' });
+  await finish(1000);
+  const r = row();
+  options.ledger.update(r, 'paid', { net: 500000 });
+  assert.equal(feedback().report.state, 'held');
+  options.ledger.update(r, 'paid', { net: 1000, offer: { ...r.offer, scheme: { ...r.offer.scheme, method: 'specific-v1' } } });
+  assert.equal(feedback().report.state, 'held');
+});
+
+await test('送信を無効にした定期検索でも名義の一致した着金と失注だけを取り込み、再実行で増えない', async t => {
+  const { run, proof, next, options, sent, add, row } = learningDesk(t);
+  const reconcile = () => cycle({
+    ...options, scan: false, trust: undefined, connector: undefined,
+    infer: () => assert.fail('照合中に制作を開始'),
+    read: () => assert.fail('照合中に通信'),
+  });
+  await run();
+  await next('apply', grant);
+  proof('order', order);
+  await reconcile();
+  assert.equal(row().state, 'applied');
+  await run();
+  await next('review', review);
+  await next('deliver', grant);
+  proof('accepted', { status: 'accepted', acceptedAt: now });
+  await reconcile();
+  assert.equal(row().state, 'accepted');
+  proof('paid', payment);
+  const a = await reconcile();
+  assert.equal(a.feedback.groups[0].standard.netYen, payment.bank - payment.direct);
+  assert.deepEqual((await reconcile()).feedback, a.feedback);
+  add();
+  await run();
+  await next('apply', grant);
+  proof('order', { status: 'declined' });
+  const final = await reconcile();
+  assert.equal(final.feedback.groups[0].standard.declined, 1);
+  assert.equal(sent.length, 3);
+});
+
+await test('優先後の連続受付でも対照を残し、署名後の版の付け替えは認めない', async t => {
+  const { finish, feedback, row, options, add, run } = learningDesk(t);
+  for (let i = 0; i < 12; i++)
+    await finish(feedback().select(offer).method === 'standard' ? 1000 : 2500);
+  const assigned = [];
+  for (let i = 0; i < 5; i++) {
+    add();
+    await run();
+    assigned.push(row().decision.method);
+  }
+  assert.equal(assigned.filter(m => m === 'standard').length, 1);
+  const older = options.ledger.rows().find(r => r.offer.scheme.method && r.state === 'paid');
+  // A changed version label or unsigned retry metadata cannot relabel the signed proposal.
+  const unchanged = { ...older.offer.scheme, method: undefined };
+  options.ledger.update(older, 'paid', { offer: { ...older.offer, scheme: unchanged } });
+  assert.equal(feedback().report.state, 'held');
+});
+
+await test('古い募集の赤字確定を、その後の募集が既に5件確定していても取りこぼさない', async t => {
+  const { finish, feedback, options, row, add, run, next, proof } = learningDesk(t);
+  for (let i = 0; i < 3; i++) await finish(1000);
+  add();
+  await run();
+  assert.equal(row().decision.method, 'specific-v1');
+  await next('apply', grant);
+  await next('order', order);
+  await next('review', review);
+  await next('deliver', grant);
+  await next('accepted', { status: 'accepted', acceptedAt: now });
+  const late = row();
+  proof('paid', { ...payment, direct: payment.bank + 100, postedAt: now + 1000 });
+  for (let i = 0; i < 6; i++) await finish(1000);
+  options.clock = () => now + 1000;
+  await advance(late, options);
+  assert.equal(late.net, -100);
+  assert.match(feedback().select(offer).reason, /赤字/);
+});
+
+await test('自動運転は通常の送信許可を流用せず署名済み工程だけ一度ずつ進む', async t => {
+  const { options, run, row, proof, sent } = setup(t);
+  const automatic = () => run({ unattended: true });
+  const permit = { ...grant, unattended: true };
+  await automatic();
+  proof('apply', grant);
+  await assert.rejects(automatic(), /自動運転/);
+  proof('apply', permit);
+  await assert.rejects(run({ unattended: true,
+    refresh: async () => ({ ...offer, unattended: '条件変更' }) }), /募集条件/);
+  assert.equal(sent.length, 0);
+  await automatic();
+  proof('order', order);
+  await automatic();
+  assert.equal(row().state, 'draft');
+  proof('review', { pass: true, humanReviewed: false });
+  await assert.rejects(automatic(), /独立検収/);
+  proof('review', review);
+  await automatic();
+  proof('deliver', grant);
+  await assert.rejects(automatic(), /自動運転/);
+  assert.equal(sent.length, 1);
+  proof('deliver', permit);
+  await automatic();
+  proof('accepted', { status: 'accepted', acceptedAt: now });
+  await automatic();
+  assert.equal(options.ledger.report(now).confirmed, 0);
+  proof('paid', payment);
+  await automatic();
+  await automatic();
+  assert.equal(row().state, 'paid');
+  assert.equal(options.ledger.report(now).confirmed, 1);
+  assert.equal(options.ledger.report(now).net, payment.bank - payment.direct);
+  assert.deepEqual(sent.map(x => x.action.kind), ['apply', 'deliver']);
+});
+
+await test('自動運転は未確認の募集、電話、報酬条件の不一致、別の納品物と旧版を保留する', async t => {
+  const { proposalHold, unattendedHold } = await import('../scripts/eve-revenue-unattended.mjs');
+  for (const [brief, key] of [
+    ['広告運用と記事作成。成果報酬型。生成AI使用可。', 'article'],
+    ['記事本文の執筆と記事構成案。AI使用可。', 'article'],
+    ['記事作成をお願いします。AI使用可。', 'article'],
+    ['電話対応の上で納品。生成AI使用可。', 'copy'],
+    ['ChatGPTに関する文章。', 'copy'],
+    ['AI使用可否は未定', 'copy'],
+    ['生成AI利用可。AI利用は事前承認。', 'copy'],
+  ]) assert.ok(unattendedHold({ ...page, brief }, key));
+  assert.equal(proposalHold(offer), null);
+  const old = { ...offer };
+  delete old.unattended;
+  const { options, run, row } = setup(t, old);
+  await run({ trust: null, connector: undefined });
+  options.ledger.add(offerFor({ ...page, requestId: '124', url: 'https://coconala.com/requests/124' }, today));
+  const result = await cycle({ ...options, mode: 'scheduled', unattended: true, scan: false,
+    inspect: () => assert.fail('no login'), open: () => assert.fail('no browser') });
+  assert.equal(result.connection, 'keys_missing');
+  assert.equal(result.held.length, 1);
+  assert.equal(result.held[0].id, '123');
+  assert.equal(row().state, 'proposal');
+  const report = readFileSync(join(options.root, 'monthly.txt'), 'utf8');
+  assert.match(report, /#123　自動応募の条件が未確認/);
+  assert.doesNotMatch(report, /123\/proposal.txt/);
+  assert.match(report, /124\/proposal.txt/);
+});
+
+await test('本人照合やブラウザが故障しても新規の試作と署名済みの着金照合を止めない', async t => {
+  const { options, config, run, next, proof, row, sent } = setup(t);
+  writeFileSync(join(options.root, 'keys.json'), JSON.stringify({ ...config, scheduled: true }), { mode: 0o600 });
+  await run();
+  await next('apply', grant);
+  await next('order', order);
+  await next('review', review);
+  await next('deliver', grant);
+  await next('accepted', { status: 'accepted', acceptedAt: now });
+  proof('paid', payment);
+  const fail = () => { throw Error('test failure with private information'); };
+  const common = { ...options, mode: 'scheduled', unattended: true, scan: false, open: fail };
+  const result = await cycle({ ...common, inspect: fail });
+  assert.equal(result.connection, 'connection_unavailable');
+  assert.equal(row().state, 'paid');
+  assert.equal(result.confirmed, 1);
+  options.ledger.add(offerFor({ ...page, requestId: '125', url: 'https://coconala.com/requests/125' }, today));
+  const retry = await cycle({ ...common, inspect: async () => ({ session: 'matched',
+    identity: 'approved_displayed', bank: 'registered_displayed' }) });
+  assert.equal(retry.connection, 'connector_unavailable');
+  assert.equal(row().state, 'proposal');
+  assert.equal(sent.length, 2);
+  assert.doesNotMatch(readFileSync(join(options.root, 'last-run.json'), 'utf8'), /private information/);
+});
+
+await test('商品1点の自動検収は本人・売り場・購入者・独立検収の許可がすべて揃った場合だけ納品できる', async t => {
+  const plan = offerFor(page, today, true);
+  assert.match(plan.message, /人の確認を挟まず/);
+  assert.doesNotMatch(offer.message, /人の確認を挟まず/);
+  const { options, run, proof, row, sent, config } = setup(t, plan);
+  writeFileSync(join(options.root, 'keys.json'), JSON.stringify({ ...config, scheduled: true }), { mode: 0o600 });
+  const automatic = () => run({ unattended: true, refresh: async () => plan });
+  const reviewPolicy = 'copy-review/1';
+  const permit = { ...grant, unattended: true, reviewPolicy };
+  const accepted = { ...order, reviewPolicy, buyerApprovedAutomatedReview: true, humanReviewRequired: false };
+  const verified = { pass: true, humanReviewed: false, independent: true, contentChecked: true,
+    scopeChecked: true, rightsChecked: true, reviewPolicy };
+  await automatic();
+  proof('apply', permit);
+  await automatic();
+  proof('order', accepted);
+  await automatic();
+  assert.equal(row().state, 'draft');
+  for (const change of [{ independent: false }, { rightsChecked: false },
+    { scopeChecked: false }, { contentChecked: false }, { reviewPolicy: 'different' }]) {
+    proof('review', { ...verified, ...change });
+    await assert.rejects(automatic(), /独立検収/);
+  }
+  proof('review', verified);
+  await assert.rejects(run(), /独立検収/);
+  proof('apply', { ...permit, ownerApproved: false });
+  await assert.rejects(automatic(), /独立検収/);
+  proof('apply', permit);
+  await automatic();
+  proof('deliver', { ...grant, unattended: true });
+  await assert.rejects(automatic(), /委任範囲/);
+  assert.equal(sent.length, 1);
+  proof('deliver', permit);
+  await automatic();
+  assert.equal(row().state, 'delivered');
+  proof('accepted', { status: 'accepted', acceptedAt: now });
+  await automatic();
+  proof('paid', payment);
+  await automatic();
+  await automatic();
+  assert.equal(options.ledger.report(now).confirmed, 1);
+  assert.equal(options.ledger.feedback(now).report.state, 'ready');
+  assert.equal(sent.length, 2);
+  const { delegatedCopyReview, copyShape } = await import('../scripts/eve-revenue-unattended.mjs');
+  const ok = (changes, o = plan) => delegatedCopyReview(o, 'own', permit, { ...accepted, ...changes }, verified);
+  assert.ok(ok({}));
+  assert.equal(ok({ humanReviewRequired: true }), false);
+  assert.equal(ok({ buyerApprovedAutomatedReview: false }), false);
+  assert.equal(ok({}, offer), false);
+  assert.equal(ok({}, { ...plan, quantity: 2 }), false);
+  assert.equal(ok({}, { ...plan, scheme: { key: 'article' } }), false);
+  assert.equal(copyShape(sample + '\n追記です\n', order.material), false);
+  assert.equal(copyShape(sample + '\n', '説明なし'), false);
+});
+
+await test('定期運転の入口から公開募集の再取得、各署名の取込、停止と復帰、二重計上の防止まで', async t => {
+  const { readCoconalaRequest } = await import('../lib/noah-coconala-pages.ts');
+  const html = '<h1>' + page.title + '</h1><div class="c-detailRowContentText">' + page.brief + '</div>' +
+    '<div class="c-infoRequesterTableColumn"><b class="c-infoRequesterTableColumn_heading">発注率</b>' +
+    '<i class="c-infoRequesterTableColumn_body">50%</i></div>' +
+    [['予算', page.budgetText], ['募集期限', 'あと 7 日 締切日 ' + page.closesText], ['応募状況', '応募人数 4']]
+      .map(([k, v]) => '<div class="c-requestOutlineRow"><span class="c-requestOutlineRow_heading">' +
+        k + '</span><span class="c-requestOutlineRow_content">' + v + '</span></div>').join('');
+  const plan = offerFor(readCoconalaRequest(html, page.url), today, true);
+  const { options, config, proof, row, sent } = setup(t, plan);
+  const { root, ledger, trust } = options;
+  const keyFile = join(root, 'keys.json');
+  const enable = scheduled => writeFileSync(keyFile, JSON.stringify({ ...config, scheduled }), { mode: 0o600 });
+  enable(true);
+  ledger.bind(trust);
+  const permit = { ...grant, unattended: true, reviewPolicy: 'copy-review/1' };
+  const tick = () => cycle({
+    root, ledger, clock: options.clock, infer, signal: options.signal,
+    unattended: true, mode: 'scheduled', scan: false,
+    inspect: async () => ({ session: 'matched', identity: 'approved_displayed', bank: 'registered_displayed' }),
+    read: async url => { assert.equal(url, page.url); return html; },
+    open: async (guard, enabled) => ({
+      enabled, close() {},
+      async transact(key, _action, _file, _seller, begin) {
+        guard();
+        begin();
+        sent.push(key);
+        return { state: 'completed' };
+      },
+    }),
+  });
+  await assert.rejects(cycle({ ...options, unattended: true }), /定期実行の接続照合/);
+  await tick();
+  assert.equal(row().state, 'proposal');
+  proof('apply', permit);
+  enable(false);
+  await tick();
+  assert.equal(sent.length, 0);
+  enable(true);
+  await tick();
+  assert.equal(row().state, 'applied');
+  proof('order', { ...order, reviewPolicy: permit.reviewPolicy, buyerApprovedAutomatedReview: true, humanReviewRequired: false });
+  await tick();
+  proof('review', { reviewPolicy: permit.reviewPolicy, pass: true, humanReviewed: false,
+    independent: true, rightsChecked: true, contentChecked: true, scopeChecked: true });
+  await tick();
+  proof('deliver', permit);
+  const stop = join(root, 'STOP');
+  writeFileSync(stop, '');
+  assert.equal((await tick()).stopped, true);
+  assert.equal(sent.length, 1);
+  rmSync(stop);
+  await tick();
+  proof('accepted', { status: 'accepted', acceptedAt: now });
+  await tick();
+  proof('paid', payment);
+  for (let i = 0; i < 2; i++) assert.equal((await tick()).confirmed, 1);
+  assert.deepEqual(sent, [row().apply, row().deliver]);
 });

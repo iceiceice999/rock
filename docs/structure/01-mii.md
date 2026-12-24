@@ -94,6 +94,20 @@ Hub は見えない場所（分電盤脇・天井裏・家具内）に1台、**�
 
 **サービスは mii のためだけに作らない。** ヨガ矯正は「Spatial AI → Jev → Yoga Agent → 表示層」の普通の Work として書く（04 の書式）。mii は入力と出力が増えただけ。
 
+<a id="usb-lidar"></a>
+### USB距離計の記録を手元で確認する（2026-12-22、作業票322）
+
+Towerの距離計候補 [USB-LiDAR-VL53L9](https://github.com/RemiFM/USB-LiDAR-VL53L9/tree/ba859fc2532783c2bff23a17267c933cf14fe245) を1台分ずつ比較する。[公開元の記録アプリ](https://github.com/RemiFM/USB-LiDAR-VL53L9/blob/ba859fc2532783c2bff23a17267c933cf14fe245/application/README.md)が保存した `session-*.bin` を1本選ぶ。録画には部屋の形や機器情報が含まれるため手元だけで扱う。
+
+```sh
+node --experimental-strip-types scripts/mii-lidar.mjs /path/to/session-example.bin
+node --experimental-strip-types scripts/mii-lidar.mjs /path/to/session-example.bin /path/to/vl53l9.wasm
+```
+
+1. 最初のコマンドは[通信形式v1](https://github.com/RemiFM/USB-LiDAR-VL53L9/blob/ba859fc2532783c2bff23a17267c933cf14fe245/firmware/app/protocol.h)の記録を32 MiBまで読む。CRC、連番、センサーごとの起動後時刻、54×42の形を照合する。録画開始・終了時に切れた部分のバイト数、完全なフレーム数、最後のIMU標本を出す。途中の欠損や破損はエラーとし、距離は未変換のままにする。
+2. 奥行きも調べるときだけ、同じ記録内の個体校正データと、利用条件を確認した[指定版の変換モジュール](https://github.com/RemiFM/USB-LiDAR-VL53L9/blob/ba859fc2532783c2bff23a17267c933cf14fe245/application/src/processing/wasm/vl53l9.wasm)を使う。STセンサー専用（SLA0111）、同梱なし。2番目のコマンドはモジュールのSHA-256を照合してから、最後の完全なフレームの有効点数と光軸方向の奥行き（mm）を出す。`sensorTilesMm` はセンサー画像の左上から右下に並ぶ3×3区画の中央値。無効点を除外し、空の区画は `null` とする。
+3. [読取処理](../../lib/mii-lidar.ts)が出す `draft` は既存の「mii のセンサー測定」用の下書き。送信や保存を行わない。記録だけでは機器と校正値の一致、実際の距離精度、部屋の座標、4台同期、本人の許可を証明できない。再生した入力は操作に使わない。
+
 ## 6. 既存設計書との関係（捨てない）
 
 | 既存 | 位置づけ |

@@ -30,11 +30,13 @@ type Wait =
 type RunStep = {
   index: number; kind: 'agent' | 'person'; role: string | null; label: string | null; state: keyof typeof T.step;
   agent: { id: string; name: string } | null; tool: string | null; candidate: number;
-  attempts: { state: string; candidate: number; sent: string; error: string | null; href: string | null }[];
+  attempts: { durationMs?: number | null; state: string; candidate: number; sent: string; error: string | null; href: string | null }[];
   wait: Wait | null; output: { excerpt: string; truncated: boolean; href: string } | null;
 };
 export type NoahPackageRunView = {
   id: string; revision: number; packageId: string; title: string; state: keyof typeof T.run; current: number; error: string | null;
+  inspection?: { passed: boolean; reasons: string[] }; accepted?: boolean; criteria?: string[];
+  budget?: { remainingCalls: number | null }; recoveries?: number;
   advance: boolean; stopRequested: boolean; usage: { calls: number; chargeMinor: 0 }; steps: RunStep[];
 };
 type Connection = { id: string; agentId: string; state: string };
@@ -146,13 +148,17 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
 }) {
   const { t } = useNoahLocale();
   const started = useRef<NoahPackageRunView | null>(null);
+  const [criterion, setCriterion] = useState('');
+  const [limit, setLimit] = useState('');
   const connectedOf = (agentId: string) => connections.find((item) => item.agentId === agentId && item.state === 'connected') ?? null;
   const agents = detail.steps.filter((step): step is NoahShelfCardStep & { agent: { id: string; name: string } } => step.kind === 'agent' && !!step.agent);
   const missing = agents.filter((step, index) => agents.findIndex((other) => other.agent.id === step.agent.id) === index && !connectedOf(step.agent.id));
   const first = detail.steps[0];
   const connection = first?.agent ? connectedOf(first.agent.id) : null;
-  const submit: NoahAskSubmit = async (operation, request) => {
-    const reply = await post('/api/noah/package-runs', ownerScope, { id: operation, packageId: detail.id, connectionId: request.connectionId, form: request.form, screen: noahScreenKind(window.innerWidth) });
+  const submit: PackageSubmit = async (operation, request, memory) => {
+    if (limit && (!Number.isSafeInteger(Number(limit)) || Number(limit) < 1)) return { status: 400, error: t('回数には1以上の整数を入力してください。') };
+    const reply = await post('/api/noah/package-runs', ownerScope, { id: operation, memory,
+      ...(criterion.trim() ? { criteria: [criterion.trim()] } : {}), ...(limit ? { maxCalls: Number(limit) } : {}), packageId: detail.id, connectionId: request.connectionId, form: request.form, screen: noahScreenKind(window.innerWidth) });
     const view = (reply.status === 202 || reply.status === 200 ? reply.body : reply.body.run) as NoahPackageRunView | undefined;
     started.current = view?.id ? view : null;
     if (Array.isArray(reply.body.needs)) onNeeds();
@@ -170,16 +176,36 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
   if (!connection || !first) return null;
   return <div className={styles.startPanel}>
     <p className={styles.runNote}>{t(T.lead)}</p>
-    <ToolForm connectionId={connection.id} tool={first.tool} ownerScope={ownerScope} submit={submit} onDone={() => { if (started.current) onStarted(started.current); }} />
+    <details className={styles.runOptions}>
+      <summary>{t('完了条件と回数の上限')}</summary>
+      <label>{t('最後の成果に必要な文言')}<input maxLength={160} value={criterion} onChange={e => setCriterion(e.target.value)} /></label>
+      <label>{t('やり直しを含む依頼回数の上限')}<input inputMode="numeric" value={limit} maxLength={6} onChange={e => setLimit(e.target.value)} /></label>
+    </details>
+    <ToolForm packageId={detail.id} connectionId={connection.id} tool={first.tool} ownerScope={ownerScope} submit={submit} onDone={() => { if (started.current) onStarted(started.current); }} />
   </div>;
 }
 
 /** 道具 1 つの入力欄（相手から、その道具の今の定義を読む）。送る先は submit。 */
-function ToolForm({ connectionId, tool, ownerScope, submit, onDone }: { connectionId: string; tool: string; ownerScope: string | null; submit: NoahAskSubmit; onDone: () => void }) {
+type SavedResult = { id: string; revision: number; digest: string; text: string; acceptedAt: string };
+type PackageSubmit = (...args: [...Parameters<NoahAskSubmit>, memory?: Omit<SavedResult, 'text' | 'acceptedAt'> & { field: string }]) => ReturnType<NoahAskSubmit>;
+function ToolForm({ packageId, connectionId, tool, ownerScope, submit, onDone }: { packageId?: string; connectionId: string; tool: string; ownerScope: string | null; submit: PackageSubmit; onDone: () => void }) {
   const { t } = useNoahLocale();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ attempt: number; host: string; tool: NoahAskTool | null; error: string } | null>(null);
   const [confirmedHere] = useState(() => new Set<string>());
+  const [history, setHistory] = useState<SavedResult[] | null>(null);
+  const [selected, setSelected] = useState<SavedResult | null>(null);
+  const [error, setError] = useState(false);
+  async function loadHistory() {
+    if (!packageId || !ownerScope) return;
+    setError(false);
+    try {
+      const response = await fetch('/api/noah/package-runs?' + new URLSearchParams({ package: packageId, memory: 'accepted' }), { cache: 'no-store' });
+      const body = await response.json() as { ownerScope?: string; memory?: SavedResult[] };
+      if (!response.ok || body.ownerScope !== ownerScope || !Array.isArray(body.memory)) throw Error();
+      setHistory(body.memory);
+    } catch { setError(true); }
+  }
   useEffect(() => {
     let stopped = false;
     void fetch(`/api/noah/connect/${connectionId}/tools?${new URLSearchParams({ tool })}`, { cache: 'no-store' }).then(async (response) => {
@@ -193,8 +219,25 @@ function ToolForm({ connectionId, tool, ownerScope, submit, onDone }: { connecti
   const ready = loaded?.attempt === attempt ? loaded : null;
   if (!ready) return <p className={styles.runNote}>{t(T.loading)}</p>;
   if (!ready.tool) return <div className={styles.runNote} role="alert"><p>{t(ready.error)}</p><button type="button" className={styles.secondary} onClick={() => setAttempt((n) => n + 1)}>{t(T.reload)}</button></div>;
-  return <NoahAskForm connectionId={connectionId} ownerScope={ownerScope} host={ready.host} tool={ready.tool} titled={false} starter={null} confirmedHere={confirmedHere}
-    onAsked={onDone} onChanged={() => setAttempt((n) => n + 1)} sendTo={submit} />;
+  const fields = ready.tool.form?.usable ? ready.tool.form.fields.filter(field => field.kind === 'text' && !field.format) : [];
+  const target = packageId && fields.length === 1 ? fields[0] : null;
+  const starter = target && selected ? { host: ready.host, headline: '', summary: '', tool, field: target.name, input: selected.text } : null;
+  return <>
+    {target && ownerScope && <div className={styles.memory}>
+      {!history && <button type="button" className={styles.secondary} onClick={() => { void loadHistory(); }}>{t('受領した成果を選ぶ')}</button>}
+      {error && <p role="alert">{t(T.unavailable)}</p>}
+      {history?.length === 0 && <p>{t('再利用できる成果はまだありません。')}</p>}
+      {history && history.length > 0 && <>
+        <p>{t('選ぶと入力欄を置き換えます。送信前に内容を編集できます。')}</p>
+        {history.map(item => <button type="button" key={item.id} className={styles.secondary} aria-pressed={selected?.id === item.id}
+          onClick={() => setSelected(item)}>{new Date(item.acceptedAt).toLocaleDateString()} · {Array.from(item.text).slice(0, 64).join('')}</button>)}
+      </>}
+    </div>}
+    <NoahAskForm key={selected?.id ?? tool} connectionId={connectionId} ownerScope={ownerScope} host={ready.host} tool={ready.tool} titled={false} starter={starter} confirmedHere={confirmedHere}
+      onAsked={onDone} onChanged={() => setAttempt((n) => n + 1)} sendTo={(operation, request) =>
+        submit(operation, request, selected && target && request.form.input[target.name] === selected.text
+          ? { id: selected.id, revision: selected.revision, digest: selected.digest, field: target.name } : undefined)} />
+  </>;
 }
 
 /** 始めた後: 工程ごとの進み具合と、人が押す所。 */
@@ -206,15 +249,23 @@ function RunPanel({ run, detail, connections, ownerScope, problem, act, stalled,
   const done = finished(run), last = run.steps.at(-1)?.output ?? null;
   return <div className={styles.runPanel} data-noah-package-run={run.state}>
     <output className={styles.runState} data-state={run.state}>{t(T.run[run.state])}</output>
+    {run.inspection && <output className={styles.runNote}>{t(run.accepted ? '成果を受領しました。'
+      : run.inspection.passed ? '工程と保存した成果の照合が済みました。内容を確認してから受領してください。'
+        : run.inspection.reasons.includes('criteria_not_met') ? '指定した文言が最後の成果にありません。' : '保存した成果を確認できませんでした。')}</output>}
+    {run.criteria?.map((term, i) => <p key={i} className={styles.runNote}>{t('必要な文言')}「{term}」</p>)}
     <NoahWorkPanels run={run} />
     <ol className={styles.steps}>{run.steps.map((step) => <RunStepItem key={step.index} step={step} run={run} detail={detail} connections={connections} ownerScope={ownerScope} act={act} />)}</ol>
     {run.state === 'failed' && run.error && <p className={styles.runError} role="alert">{run.error}</p>}
     {problem && <p className={styles.runError} role="alert">{t(problem)}</p>}
     {stalled && <div className={styles.runNote} role="alert"><p>{t(T.stalled)}</p><button type="button" className={styles.secondary} onClick={onReload}>{t(T.reload)}</button></div>}
     <p className={styles.runNote}>{t(T.usage(run.usage.calls))}</p>
+    {run.budget && run.budget.remainingCalls !== null && <p className={styles.runNote}>{t('残りの依頼回数')} {run.budget.remainingCalls}</p>}
+    {Boolean(run.recoveries) && <p className={styles.runNote}>{t('巡回で引き継いだ回数')} {run.recoveries}</p>}
     {!done && <p className={styles.runNote}>{t(T.leave)}</p>}
     <div className={styles.detailActions}>
       {run.state === 'succeeded' && last && <Link className={styles.start} href={last.href}>{t(T.final)}</Link>}
+      {run.state === 'succeeded' && run.inspection?.passed && !run.accepted &&
+        <button type="button" className={styles.secondary} onClick={() => { void act('accept'); }}>{t('成果を受領する')}</button>}
       {done ? <button type="button" className={styles.secondary} onClick={onAgain}>{t(T.again)}</button>
         : <button type="button" className={styles.secondary} disabled={run.stopRequested} onClick={() => { void act('stop'); }}>{t(T.stop)}</button>}
     </div>
@@ -240,6 +291,7 @@ function RunStepItem({ step, run, detail, connections, ownerScope, act }: {
     </div>
     {step.candidate > 0 && step.agent && <p className={styles.runNote}>{t(T.switched(step.agent.name))}</p>}
     {latest?.sent && <dl className={styles.stepFacts}><div><dt>{t(T.sent)}</dt><dd>{latest.sent}</dd></div></dl>}
+    {latest?.durationMs != null && <p className={styles.runNote}>{t('直近の処理時間')} {(latest.durationMs / 1000).toFixed(1)} {t('秒')}</p>}
     {step.attempts.length > 1 && <p className={styles.runNote}>{t(T.attempts(step.attempts.length))}</p>}
     {step.state === 'failed' && latest?.error && <p className={styles.runError}>{latest.error}</p>}
     {step.output && <div className={styles.runOutput}>

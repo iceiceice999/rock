@@ -16,6 +16,8 @@ import {
   standingPushAfter, standingTimerAad, standingUtcDay, type NoahStandingSource,
 } from './noah-standing-contract.ts';
 import type { NoahStandingStore, StandingAgentRow, StandingMessageRow, StandingNewMessage } from './noah-standing-store.ts';
+import { NOAH_HAND_EVENT_PREFIX, NOAH_HAND_RESULT_SOURCE } from './noah-hands.ts';
+import type { StandingHands } from './noah-hands-runner.ts';
 
 export type StandingStartOutcome =
   | { kind: 'admitted'; state: string; text?: string; error?: string }
@@ -24,7 +26,7 @@ export type StandingStartOutcome =
   | { kind: 'uncertain' };
 export type StandingRuntime = {
   inspect(owner: string, agentId: string): Promise<{ connectionId: string | null; connected: boolean; digest: string }>;
-  start(owner: string, input: { agentId: string; runId: string; connectionId: string; label: string; prompt(plan: SavedPersonalPlan): string }): Promise<StandingStartOutcome>;
+  start(owner: string, input: { agentId: string; runId: string; connectionId: string; label: string; prompt(plan: SavedPersonalPlan): string; promptVersion?: string }): Promise<StandingStartOutcome>;
   poll(owner: string, input: { agentId: string; runId: string }): Promise<{ state: string; text?: string; error?: string } | null>;
 };
 export type StandingAgents = { get(owner: string, agentId: string): Promise<{ name: string; revision: number; plan: SavedPersonalPlan } | null> };
@@ -40,6 +42,8 @@ export type NoahStandingEngineDeps = {
   log?: (line: Record<string, unknown>) => void;
   /** 開いているか（仕様書 3 章）。偽なら tick と pump は D1 に触らない。省くと真。 */
   open?: boolean;
+  /** 手（作業票 293。lib/noah-hands-runner.ts）。設定 NOAH_HANDS が閉じている間は渡さない（渡さない時の動きは、今と 1 バイトも変わらない）。 */
+  hands?: StandingHands;
 };
 type Scope = { ownerId?: string };
 type EventPayload = { text?: string; at: number; request?: string };
@@ -61,12 +65,17 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     try { return await cipher.open<T>(owner, aad, text); } catch { return null; }
   }
   /** Noah からの知らせ（文は置かず、符号だけ）。 */
-  async function notice(agent: Pick<StandingAgentRow, 'ownerId' | 'agentId' | 'timeZone'>, code: string, dedupeKey: string) {
+  async function notice(agent: Pick<StandingAgentRow, 'ownerId' | 'agentId' | 'timeZone'>, code: string, dedupeKey: string, immediate = false) {
     const now = deps.now();
     await store.insertMessage({
       id: uuid(), ownerId: agent.ownerId, agentId: agent.agentId, runId: null, dedupeKey: standingHead(dedupeKey, 120), kind: 'notice', code,
-      contentCipher: null, bodySha256: null, askExpiresAt: null, state: 'new', push: 'pending', pushAfter: standingPushAfter(now, agent.timeZone), createdAt: now,
+      contentCipher: null, bodySha256: null, askExpiresAt: null, state: 'new', push: 'pending', pushAfter: immediate ? now : standingPushAfter(now, agent.timeZone), createdAt: now,
     }).catch(() => false);
+  }
+  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。 */
+  async function handNotice(ownerId: string, agentId: string, code: string, dedupeKey: string) {
+    const agent = await store.agent(ownerId, agentId);
+    if (agent) await notice(agent, code, dedupeKey, true);
   }
   const dayNotice = (agent: StandingAgentRow, code: string) => notice(agent, code, `${code}:${standingUtcDay(deps.now())}`);
 
@@ -113,10 +122,12 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   }
 
   // ---------------- 4.2 入力を組む ----------------
-  async function buildContext(agent: StandingAgentRow, plan: SavedPersonalPlan, events: Awaited<ReturnType<NoahStandingStore['claimEvents']>>) {
+  async function buildContext(agent: StandingAgentRow, plan: SavedPersonalPlan, events: Awaited<ReturnType<NoahStandingStore['claimEvents']>>, render: (plan: SavedPersonalPlan, context: string) => string = personalStandingPrompt) {
     const owner = agent.ownerId, id = agent.agentId;
     const opened = await Promise.all(events.map(async (e) => ({ event: e, payload: await openJson<EventPayload>(owner, standingEventAad(id, e.eventKey), e.payloadCipher) })));
-    const wokenBy = opened.map(({ event, payload }) => ({ source: event.source, at: payload?.at ?? event.createdAt, ...(payload?.text ? { text: payload.text } : {}) }));
+    // 手の結果（作業票 293）は、表の CHECK を変えないため work_returned と鍵の頭 hand: で入れ、モデルへは hand_result と見せる。
+    const sourceOf = (event: (typeof events)[number]) => (event.eventKey.startsWith(NOAH_HAND_EVENT_PREFIX) ? NOAH_HAND_RESULT_SOURCE : event.source);
+    const wokenBy = opened.map(({ event, payload }) => ({ source: sourceOf(event), at: payload?.at ?? event.createdAt, ...(payload?.text ? { text: payload.text } : {}) }));
     let request = '';
     for (const { event, payload } of [...opened].reverse()) if (event.source === 'schedule' && payload?.request) { request = payload.request; break; }
     if (!request) {
@@ -152,7 +163,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     return standingContext({
       now: deps.now(), timeZone: agent.timeZone, request, wokenBy, answers, ownerNotes,
       progress: progress.slice(-L.progressInInput), alreadyTold, lastResult, notes: notes.slice(-L.notesInInput),
-    }, (context) => personalStandingPrompt(plan, context), NOAH_CLOUD_LIMITS.promptBytes);
+    }, (context) => render(plan, context), NOAH_CLOUD_LIMITS.promptBytes);
   }
 
   // ---------------- 5.3 実行を始める ----------------
@@ -177,7 +188,10 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     if (!await store.claimRunning(agent.ownerId, agent.agentId, runId, now)) return 'busy-owner';
     const events = await store.claimEvents(agent.ownerId, agent.agentId, runId, now, L.eventsPerRun);
     if (!events.length) { await store.releaseRunning(agent.ownerId, agent.agentId, runId, now); return 'empty'; }
-    const context = await buildContext(agent, record.plan, events);
+    // 手を持つ回（設定が開いていて、設計に手があり、生きている委任状がある回）だけ v2 の文。それ以外は今の v1 のまま。
+    const v2 = deps.hands ? await deps.hands.prepare({ ownerId: agent.ownerId, agentId: agent.agentId, runId, plan: record.plan }).catch(() => null) : null;
+    const render = v2?.render ?? personalStandingPrompt;
+    const context = await buildContext(agent, record.plan, events, render);
     if (context === null) {
       await store.finishEvents(runId, 'skipped', 'too-large', now);
       await store.releaseRunning(agent.ownerId, agent.agentId, runId, now);
@@ -188,7 +202,8 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     try {
       outcome = await deps.runtime.start(agent.ownerId, {
         agentId: agent.agentId, runId, connectionId: agent.connectionId, label: NOAH_STANDING_LABEL,
-        prompt: (plan) => personalStandingPrompt(plan, context),
+        prompt: (plan) => render(plan, context),
+        ...(v2 ? { promptVersion: v2.version } : {}),
       });
     } catch { outcome = { kind: 'uncertain' }; }
     const after = deps.now();
@@ -277,8 +292,17 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   }
   async function writeResult(agent: StandingAgentRow, runId: string, text: string) {
     const owner = agent.ownerId, id = agent.agentId, now = deps.now();
-    const parsed = parseStandingResult(text);
+    const v2 = deps.hands ? await deps.hands.isV2(owner, id, runId).catch(() => false) : false;
+    const parsed = parseStandingResult(text, v2 ? 'v2' : 'v1');
     const record = await deps.agents.get(owner, id).catch(() => null);
+    if (v2 && deps.hands) {
+      // 手（作業票 293）: 受け終える前に、use: を 1 つずつ門に通す。2 回受けても、同じ実行の同じ番は 1 回だけ動く。
+      try {
+        const acted = await deps.hands.act({ ownerId: owner, agentId: id, runId, plan: record?.plan ?? null, uses: parsed.uses });
+        for (const event of acted.events) await enqueue({ ownerId: owner, agentId: id, source: 'work_returned', eventKey: event.eventKey, payload: { at: now, text: event.text } });
+        for (const n of acted.notices) await notice(agent, n.code, n.key, n.immediate);
+      } catch { log({ stage: 'hands', outcome: 'error' }); }
+    }
     const title = parsed.title || standingHead(record?.name ?? '', L.titleChars);
     const memory: Parameters<NoahStandingStore['settleReturned']>[0]['memory'] = [];
     for (const item of parsed.remember) {
@@ -317,7 +341,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       ownerId: owner, agentId: id, runId, now, memory, memoryFiles: L.memoryFiles, followUp, ask, report,
       answersBefore: agent.runningSince ?? now,
     });
-    log({ stage: 'settle', outcome: applied ? 'returned' : 'already', say: parsed.say, ask: !!parsed.ask, remember: parsed.remember.length, next: !!parsed.next, ignored: parsed.ignored });
+    log({ stage: 'settle', outcome: applied ? 'returned' : 'already', say: parsed.say, ask: !!parsed.ask, remember: parsed.remember.length, next: !!parsed.next, ignored: parsed.ignored, ...(v2 ? { uses: parsed.uses.length } : {}) });
   }
   async function settleRuns(scope: Scope): Promise<number> {
     let settled = 0;
@@ -402,7 +426,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     return { ran: true, ...await run({ ownerId }) };
   }
 
-  return { enqueue, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
+  return { enqueue, handNotice, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
 }
 export type NoahStandingEngine = ReturnType<typeof createNoahStandingEngine>;
 /** 画面に返す知らせの形に開く（開けない行は、題名と本文を空にして返す。行は隠さない）。 */

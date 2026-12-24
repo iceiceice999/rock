@@ -76,7 +76,7 @@ static void paint() {
             bottom="A 常駐  T 集中  Enter Eve";
         } else if (mode==HOME && desk::visible() && !local.test) {
             desk::paint();
-            bottom="R 戻る S 停再 N 次 J 読む";
+            bottom="R戻 S停再 N次 J試算/読む";
         } else if (mode==HOME && storage.team.registered && !local.test) {
             const auto &p=storage.team.live;
             char line[64];

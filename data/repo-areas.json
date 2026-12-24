@@ -400,7 +400,7 @@
           "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
           "words": [
             "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
-            "adapt", "si"
+            "adapt", "si", "conversation", "language"
           ],
           "design": [
             "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",
@@ -476,6 +476,7 @@
         "toolkits/noah-*/**",
         "scripts/noah-*",
         "scripts/noah-*/**",
+        "scripts/proposal-scoring.mjs",
         "tests/noah-*",
         "tests/fixtures/noah/**",
         "codex/tasks/*noah*",
@@ -609,6 +610,14 @@
           "design": ["docs/services/noah-cloud-agents.md", "docs/services/noah-managed-desktop.md", "docs/services/noah-provider-runtime.md"]
         },
         {
+          "id": "benefit",
+          "ownerRole": "DEV08",
+          "name": "給付の申請もれを探す Agent",
+          "words": ["benefit", "benefits", "benefit-finder"],
+          "design": ["docs/services/noah-benefit-finder.md", "data/noah-benefits/README.md"],
+          "also": ["給付の申請もれ", "給付"]
+        },
+        {
           "id": "repair",
           "ownerRole": "DEV18",
           "name": "機器を直す Agent",
@@ -687,9 +696,9 @@
           "name": "仕事を頼む・成果を受け取る・続けて動かす",
           "words": [
             "work", "result", "outbox", "output", "outputs", "tasks", "task", "drafts", "draft", "send", "artifact", "workspace", "workspaces",
-            "operation", "operations", "activity", "automation", "data", "processing", "standing"
+            "operation", "operations", "activity", "automation", "data", "processing", "standing", "hands", "hand", "mandate", "mandates", "proposal", "scoring"
           ],
-          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md"]
+          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md", "docs/services/noah-dove.md", "docs/services/noah-proposal-scoring.md", "docs/services/noah-earn-venues.md"]
         },
         {
           "id": "trust",
@@ -874,6 +883,8 @@
         "android/**",
         "os/**",
         "lib/rockstar-*",
+        "scripts/rockstar-zword.mjs",
+        "codex/tasks/*rockstaros-zword*",
         "lib/os-*",
         "lib/device.ts",
         "lib/android-*",
@@ -1068,6 +1079,8 @@
         "data/material-*",
         "data/ecosystem-research.json",
         "toolkits/fashion-brand-ops/**",
+        "toolkits/material-transfer/**",
+        "toolkits/youtube-mp3/**",
         "tests/csv-*",
         "tests/campus-*",
         "tests/coconala-*",

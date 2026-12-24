@@ -23,6 +23,8 @@ export default function NoahCard({ item, signedIn, ownerScope, connection, onCha
     href={noahReadyDetailHref(item.id)}
     summary={item.summary || t('（説明はありません）')}
     meta={<>
+      <span>{item.pin?.get || item.summaryJa || item.summary}</span>
+      {item.connect.badge !== 'blocked' && <span>{t('依頼後、ホームの「成果のタイムライン」に届きます。')}</span>}
       <span className={styles.provider}>{t("提供:")} {item.provider}</span>
       <ul className={styles.facts} aria-label={t("つなぎ方")}>
         <li className={styles.badge}>{t(noahBadgeText(item.connect, !signedIn && (!connection || connection.state === 'disconnected')))}</li>
