@@ -76,6 +76,65 @@
   ],
   "points": [
     {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "Agentモードで設計する",
+      "detail": "目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。EveのAgentモードで目的からAgen"
+      },
+      "status": "code",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-25-eve-1c2f3e"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "次の仕事を作るAgent",
+      "detail": "新着と前回の成果から、重複しない仕事を提案する設計例をホームから開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。目的を持ち続け、新しい情報と前回の結果から"
+      },
+      "status": "code",
+      "evidence": "lib/noah-engineering-eve.ts",
+      "id": "2026-12-25-eve-4c6733"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "設計をQwenへ引き継ぐ",
+      "detail": "Macの設計で許可済みのCodex・Claudeが無応答なら端末内に一度引き継ぐ。Webでは本人が設計だけ切り替える。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。AgentモードでCodexやClaude"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-operation.mjs",
+      "id": "2026-12-25-eve-98f44a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "noah-find",
+      "title": "ホームで成果を受け取る",
+      "detail": "Agentをつなぐ前に返る物と受取先を確認し、ホームから受け取った仕事を開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。Noahのホームに本人の成果のタイムライン"
+      },
+      "status": "code",
+      "evidence": "components/noah-result-timeline.tsx",
+      "also": [
+        "noah-detail"
+      ],
+      "id": "2026-12-25-noah-find-41f52f"
+    },
+    {
       "date": "2026-12-24",
       "time": "17:16",
       "area": "earn",
