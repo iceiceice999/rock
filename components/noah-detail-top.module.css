@@ -94,3 +94,11 @@
   .lid { transition: none; }
   .round :is(button, a):active { transform: none; }
 }
+
+/* d「成果」 */
+.outcomes { padding: 18px; border: 1px solid var(--noah-theme-line); border-radius: 18px; background: var(--noah-theme-panel); overflow-wrap: anywhere; }
+.outcome { display: grid; gap: 4px; min-width: 0; }
+.outcome :is(h2, p) { margin: 0; }
+.outcome p:not(.amount, .line), .outcome h2:not(.line) { color: var(--noah-theme-muted); font-size: 13px; }
+.amount { font-size: clamp(32px, 5vw, 48px); line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.outcomes .action :is(button, a) { min-height: 44px; }

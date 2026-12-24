@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-22　**Agent詳細の見本 d「成果」**　— 本人の照合済みの着金を表示する。既定は a。作業票 324。　〔設計書だけ: `codex/tasks/324-noah-detail-outcome.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
+● 2026-12-22　**Agent詳細の見本 d「成果」**　— 本人の照合済みの着金を表示する。既定は a。作業票 324。　〔コードあり: `components/noah-detail-top.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>
 ● 2026-12-14 03:56　**掲載中の詳細は片手間に。一番上は見本 3 つから選ぶ**　— チャートと売り買いを主役にせず、小さくして下へ置く。一番上は新しい見本 A・B・C を作って本人が選ぶ。出す数は、つないだ人の数とコメント。作業票 276 の画面は ?view=market の市場のページとして残す（設計書 3 章、作業票 297）。　〔コードあり: `components/noah-detail-top.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L68)<br>
 │<br>

@@ -1,6 +1,7 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { estimateNoahRewards, type NoahRewardMode } from './noah-rewards-estimate.ts';
+import { noahObservedAgentId } from './noah-ready-view.ts';
 import { observedNoahRewards } from './noah-rewards-observed.ts';
 import type { NoahRevenueConfig } from './noah-revenue-operation.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -40,7 +41,9 @@ export function createNoahRewardsApi(deps: Deps) {
       const params = new URL(request.url).searchParams;
       if (!write && params.has('observedMonth')) {
         if (!owner || !scope) return json({ error: '本人の着金記録を確認するにはサインインしてください。' }, 401);
-        return json(await observedNoahRewards(deps.database(), owner, scope, params.get('observedMonth'), (deps.now ?? Date.now)(), deps.revenueConfig?.()));
+        const agentId = params.get('agent');
+        if (agentId !== null && !noahObservedAgentId(agentId)) return json({ error: 'Agent を確認してください。' }, 400);
+        return json(await observedNoahRewards(deps.database(), owner, scope, params.get('observedMonth'), (deps.now ?? Date.now)(), deps.revenueConfig?.(), agentId === null ? undefined : { agentId }));
       }
       let sample = estimateNoahRewards();
       let preference: Preference = { mode: null, revision: 0 };

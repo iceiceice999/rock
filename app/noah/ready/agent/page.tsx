@@ -37,7 +37,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 // 系列の ID は `/` を含むので、パスに入れずに、query の id で受ける。tool は、棚のカードから来た時に、最初に選んでおく道具（無い・使えない道具なら、選ばない）。
 // from・pos は、棚のカードの ID と位置（開いた事を数え、試行の本人の報告を、その下に出す）。via は、試行の経路の札。
-// view=market は、掲載中の Agent を作業票 276 の並び（市場のページ）で出す。top=a|b|c は、一番上の箱の見本（作業票 297）。
+// view=market は、掲載中の Agent を作業票 276 の並び（市場のページ）で出す。top=a|b|c|d は、一番上の箱の見本（作業票 297）。
 export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[]; tool?: string | string[]; from?: string | string[]; pos?: string | string[]; via?: string | string[]; view?: string | string[]; top?: string | string[] }> }) {
   const params = await searchParams, id = typeof params.id === 'string' ? params.id.slice(0, 400) : '';
   const tool = typeof params.tool === 'string' && params.tool.length <= 128 ? params.tool : null;
