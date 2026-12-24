@@ -1,5 +1,5 @@
 ## 2026-12-25
-- 発言の辞書と審議の道具を足した（`scripts/precedent.mjs`・`data/precedents/`・`docs/precedents/`。[作業票362](codex/tasks/362-precedent-dictionary.md)。PR は後で番号を入れる）。
+- 発言の辞書と審議の仕組みを足した（`scripts/precedent.mjs`・`data/precedents/`・`docs/precedents/`。[作業票362](codex/tasks/362-precedent-dictionary.md)。PR #402）。論点 1,207、先例 677 の全部に行き先、審議の記録 61 枚、決まり 381 個（コードあり 63・一部あり 145・設計書だけ 53・作業票あり 21・まだ無い 60・保留 5・採らない 1・未調査 33）。製品のコードは変えていない。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
