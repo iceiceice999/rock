@@ -6,6 +6,8 @@
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-24 [Endorse を eSIM 1回線で確かめる手順と道具](../esim/endorse-live-runbook.md)を準備。証明を端末内で検証し、SIM は末尾を含む一部だけを表示する。実回線での確認は未実施。
+
 - 2026-12-22 [試験用eUICCの状態照合](../../toolkits/esim-bootstrap/README.md#euicc-replay)を追加。4件の一覧をメモリ内で再生する。実回線と実機は未確認。（作業票322）
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。

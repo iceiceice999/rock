@@ -1,4 +1,5 @@
 ## 2026-12-24
+- [作業票327](codex/tasks/327-esim-endorse-live.md)の Endorse 端末内検証、回線操作の試し実行、手順書・記録表をローカルで準備。実回線は未試験。
 - [2026-12-22 の音声メモの設計書](docs/noah/memo-20261222-design.md)と作業票 323〜327 を追加。記録だけで、コードと設定は変えていない（PR #390）。
 - SPIDER の Chrome 拡張公開鍵の検出を、パスと値の厳密な照合・回帰試験で修正（PR #392）。
 - Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・調べ物・雑用を、Qwenと本人が端末に入れたほかのモデルに分けて任せる（[PR #389](https://github.com/iceiceice999/rock/pull/389)）。

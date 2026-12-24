@@ -167,12 +167,12 @@
       "time": null,
       "area": "esim",
       "title": "SORACOM実回線1本でEndorseを確かめる",
-      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。購入・発行は本人。作業票 327。",
+      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。ログを限定する確認用の道具と手順を準備。実回線の合否は未確認。作業票 327。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（「eSIM を普通に買ったらクラウドにつなげられ"
       },
-      "status": "docs",
+      "status": "code",
       "evidence": "codex/tasks/327-esim-endorse-live.md",
       "id": "2026-12-22-esim-737dea"
     },
