@@ -2,11 +2,13 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 82
+[年表の入口](README.md)　点 83
 
 ## 2026-12
 
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)<br>
+│<br>
+● 2026-12-25　**Macの電源を切った時の応募から入金確認まで**　— 本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。　〔コードあり: `codex/tasks/318-eve-monthly-orders.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1309)<br>
 │<br>
 ● 2026-12-24 17:16　**受けるのは、遠隔で、AI だけで終わる仕事だけ**　— 電話・面談・顔・声・現地・居住地・資格・体験談が要る募集を外す。全部の売り場に当てはめる。　〔コードあり: `lib/sky-gig-desk.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)<br>
 │<br>

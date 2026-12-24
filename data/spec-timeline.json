@@ -95,6 +95,23 @@
     {
       "date": "2026-12-25",
       "time": null,
+      "area": "earn",
+      "title": "Macの電源を切った時の応募から入金確認まで",
+      "detail": "本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（Macの電源を切った時）"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/318-eve-monthly-orders.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-fe6022"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
       "area": "eve",
       "title": "新着がある時だけ次の仕事を作る",
       "detail": "進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。",
