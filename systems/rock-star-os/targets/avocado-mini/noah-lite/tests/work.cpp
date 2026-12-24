@@ -1,7 +1,7 @@
 #include <cassert>
 #include <string>
 #include "../src/store.h"
-#include "../src/work_board.h"
+#include "../src/work_plan.h"
 using namespace work;
 static std::string card(std::string id="123",std::string title="商品名のネーミング",std::string content="制作",std::string price="1万円〜3万円"){
     return "<div class=\"c-searchItem c-searchItem-bordered\"><div class=\"c-itemInfo_title\"><a href=\"https://coconala.com/requests/"+id+"\">"+title+"</a></div><p>"+content+"</p>"
@@ -10,6 +10,20 @@ static std::string card(std::string id="123",std::string title="商品名のネ�
        "<div class=\"c-itemTileLine_remainingDays\">あと<span>3</span>日</div></div>";
 }
 int main(){
+    auto ten=plan(10);
+    assert(goalYen==700000 && ten.price==80000 && ten.margin==39800 && ten.orders==18 && ten.proposals==180);
+    assert(plan(8).orders==23 && plan(1).proposals==5470 && !plan(11).orders && !plan(0).orders);
+    assert(match("台本完備・声優募集")==NONE && match("動画台本")==SCRIPT);
+    Lead candidate{}; bool development=false;
+    assert(parseLead("copy 123 80000 3 6 1800000000",candidate,development));
+    assert(!development && candidate.id==123 && candidate.count==3 && candidate.kind==COPY);
+    assert(parseLead("dev 456 1000000 216 8 1800000000",candidate,development) && development);
+    for(auto bad:{"dev 0 40000 1 6 1800000000","dev 01 40000 1 6 1800000000","unknown 1 2 3 4 1800000000",
+                  "copy 1 -1 3 4 1800000000","copy 1 80000 1 0 1800000000","copy 1 80000 1 2 0",
+                  "copy 1 80000 1 2 1800000000 extra","copy 1 80000 1 2","dev 1 2 65536 2 1800000000",
+                  "copy 1 80000 1 2 9999999999","copy 1  80000 1 2 1800000000"})
+        assert(!parseLead(bad,candidate,development));
+
     const auto html=card()+card("456","PR投稿","説明","5千円未満")+card("901","動画台本","AI使用禁止")+
         card("123#invalid")+card("998","PR投稿","説明","見積り希望")+card("555","応募代行");
     for(unsigned chunk=1;chunk<=511;chunk+=7) {

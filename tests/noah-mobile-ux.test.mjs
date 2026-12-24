@@ -37,7 +37,9 @@ void test('discovery starts with all Agents and uses one result feed',async()=>{
   assert.equal(page.find('input').length,1);
   assert.ok(ui.calls.length>0);assert.ok(ui.calls.every(c=>c.url.includes('/api/noah/discover?')));
   assert.equal(new URL(ui.calls.at(-1).url,'https://avoado.si').searchParams.get('source'),'');
-  await page.click('接続できる');await page.flush();
+  const provider = page.find('select').find(node => node.props['aria-label'] === '提供元で絞り込む');
+  assert.ok(page.find('option','接続できる').some(option => option.props.value === 'noah'));
+  await page.change(provider, 'noah');await page.flush();
   assert.equal(new URL(ui.calls.at(-1).url,'https://avoado.si').searchParams.get('source'),'noah');
   await page.type('another');await page.flush();
   const changed=new URL(ui.calls.at(-1).url,'https://avoado.si');assert.equal(changed.searchParams.get('source'),'noah');assert.equal(changed.searchParams.get('q'),'another');

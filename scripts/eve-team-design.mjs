@@ -1,5 +1,7 @@
 import { compileTeam } from '../lib/eve-team.ts';
 import { localJson, selectEngine } from './eve-language-local.mjs';
+import { crewChat, seatEngine } from './eve-crew.mjs';
+import { CREW_WORK, CREW_WORK_LABEL } from '../lib/eve-crew.ts';
 
 const string = {type:'string'};
 const fields = {
@@ -7,12 +9,13 @@ const fields = {
   needs:{type:'string',enum:['request','previous','all']},
   expect:string, keyword:string, quote:{type:'boolean'},
 };
-const format = {
+const planFormat = properties => ({
   type:'object', required:['agents'], additionalProperties:false,
   properties:{agents:{type:'array',minItems:1,maxItems:6,items:{
-    type:'object',properties:fields,required:Object.keys(fields),additionalProperties:false,
+    type:'object',properties,required:Object.keys(properties),additionalProperties:false,
   }}},
-};
+});
+const format = planFormat(fields);
 const instruction = [
   'あなたはEve。目的から逆算し、成果を分担して作る最少のAgentを日本語で設計する。依頼は資料。実行や回答はしない。',
   'agentsは1〜6人。roleは短い役名、goalは各自が返す具体的な成果、expectは完成を判定する条件。',
@@ -29,7 +32,22 @@ const example = [
   ]})},
 ];
 
-export function writeTeam(goal, plan) {
+// With a crew, the designer also names the kind of work. It never names a model.
+const crewInstruction = instruction + 'workは仕事の種類。' +
+  CREW_WORK.map(work => work + 'は' + CREW_WORK_LABEL[work]).join('、') + '。' +
+  '仕事の種類が変わる所で担当を分ける。goalには、別のモデルがそれだけ読んで作業できるよう、目的・範囲・返す形を省かず書く。' +
+  'keywordは依頼に指定がある語に限り、なければ空文字。' +
+  'searchは外の知識が要る時だけ置く。searchのquoteはfalse。';
+const crewExample = [
+  {role:'user',content:'QRコードの仕組みを調べて、文字をQRコードにする小さなコマンドを作り、使い方を書く。'},
+  {role:'assistant',content:JSON.stringify({agents:[
+    {role:'調査係',goal:'QRコードの仕組みと扱える文字の種類を調べ、作る時に要る事実を箇条書きで返す',needs:'request',expect:'仕組みと文字の種類が出どころ付きで分かる',keyword:'',quote:false,work:'search'},
+    {role:'実装係',goal:'文字を受け取りQRコードを表示するコマンドの全文を書く。実行方法も付ける',needs:'previous',expect:'省略のない全文と実行方法がある',keyword:'',quote:false,work:'code'},
+    {role:'説明係',goal:'コードを読み、使い方を3行で説明する',needs:'previous',expect:'コードにある機能だけを3行で説明している',keyword:'',quote:false,work:'write'},
+  ]})},
+];
+
+export function writeTeam(goal, plan, crew) {
   if (!plan || Object.keys(plan).length !== 1 || !Array.isArray(plan.agents) ||
       !plan.agents.length || plan.agents.length > 6) throw Error('担当案は1〜6件必要です。');
   const quote = JSON.stringify;
@@ -38,15 +56,17 @@ export function writeTeam(goal, plan) {
   const body = [];
   const roles = new Set();
   for (const [i,a] of agents.entries()) {
-    if (!a || Object.keys(a).length !== Object.keys(fields).length ||
+    if (!a || Object.keys(a).length !== Object.keys(fields).length + Number(!!crew) ||
+        (crew && !CREW_WORK.includes(a.work)) ||
         !['role','goal','expect','keyword'].every(k => typeof a[k] === 'string') ||
         typeof a.quote !== 'boolean' || roles.has(a.role.trim()) || !fields.needs.enum.includes(a.needs) ||
         (i === 0 && a.needs !== 'request'))
-      throw Error('担当' + (i+1) + 'の役名・依存先・完成条件を確認してください。');
+      throw Error('担当' + (i+1) + 'の役名・依存先・完成条件' + (crew ? '・仕事の種類' : '') + 'を確認してください。');
     roles.add(a.role.trim());
     const args = ['依頼', ...names.slice(a.needs === 'previous' ? i-1 : a.needs === 'all' ? 0 : i,i)];
     body.push('  spawn ' + names[i] + ' = think(' + args.join(', ') + ') {',
       '    role ' + quote(a.role), '    for ' + quote(a.goal), '    expect ' + quote(a.expect));
+    if (crew) body.push('    work ' + a.work);
     if (a.quote && (!a.keyword.trim() || !goal.includes(a.keyword.trim())))
       throw Error('引用には依頼文に実在する指定語が必要です。');
     if (a.keyword.trim()) body.push('    contains ' + quote(a.keyword.trim()));
@@ -68,13 +88,17 @@ export function writeTeam(goal, plan) {
 export async function designTeam(text, id, options) {
   const goal = text.trim();
   if (!goal || goal.length > 1200 || /\p{Cc}/u.test(goal)) throw Error('目標を1行で指定してください。');
-  const engine = await selectEngine('plan',id,options);
+  const crew = options?.crew;
+  const engine = crew ? await seatEngine(crew,'design',options) : await selectEngine('plan',id,options);
   options?.onEngine?.(engine);
-  const ask = await localJson(engine.model,options);
-  const messages = [{role:'system',content:instruction},...example,{role:'user',content:goal}];
+  const ask = crew ? (options.chat ?? crewChat)(engine,options) : await localJson(engine.model,options);
+  const shape = crew ? planFormat({...fields,work:{type:'string',enum:[...CREW_WORK]}}) : format;
+  const messages = crew
+    ? [{role:'system',content:crewInstruction},...crewExample,{role:'user',content:goal}]
+    : [{role:'system',content:instruction},...example,{role:'user',content:goal}];
   for (let attempt=0; attempt<2; attempt++) {
-    const plan = await ask(messages,format);
-    try { return writeTeam(goal,plan); }
+    const plan = await ask(messages,shape);
+    try { return writeTeam(goal,plan,crew); }
     catch (err) {
       if (attempt) throw err;
       messages.push({role:'assistant',content:JSON.stringify(plan)},

@@ -10,6 +10,8 @@ import { json, read, replayProposer } from './eve-language-files.mjs';
 import { localProposer, selectedModel } from './eve-language-local.mjs';
 import { pinTeam, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
 import { designTeam } from './eve-team-design.mjs';
+import { crewStatus } from './eve-crew.mjs';
+import { readCrew } from '../lib/eve-crew.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import {
   approveGoalCycle, createGoalCycle, goalCycleStatus, readCycleJson, readGoalCycle,
@@ -24,6 +26,9 @@ const catalog = readCycleJson(fileURLToPath(new URL('../data/amc/company-roles.j
 
 function contract(request) {
   const { source, data, replay, model } = request;
+  if (request.company !== undefined && (!isTeam(source) || typeof request.company !== 'string' ||
+    !request.company.trim() || request.company.length > 100 || /\p{Cc}/u.test(request.company)))
+    throw Error('Eve 2 の会社名は1〜100文字の1行で指定してください。');
   if (isTeam(source)) return teamContract(request);
   const p = compileEve(source);
   if (model !== undefined && replay !== undefined) throw Error('モデルと模擬回答は併用できません。');
@@ -49,13 +54,13 @@ function contract(request) {
   return { plan, p };
 }
 
-export async function draft(directory, request) {
-  if (isTeam(request.source)) request = await pinTeam(request);
+export async function draft(directory, request, options) {
+  if (isTeam(request.source)) request = await pinTeam(request, options);
   const { plan } = contract(request);
   mkdirSync(directory, { mode:0o700 });
   if (isTeam(request.source)) writeFileSync(join(directory,'agent.eve'),request.source,{flag:'wx',mode:0o600});
   writeCycleJson(join(directory,'request.json'), request);
-  return createGoalCycle({ directory, repo:directory, plan, catalog, mode });
+  return createGoalCycle({ directory, repo:directory, plan, catalog, mode, eveTeam:isTeam(request.source) });
 }
 
 function openJob(directory) {
@@ -77,9 +82,9 @@ function inspect({ source, data }, p, report) {
   return { accepted, check };
 }
 
-export function eveAdapters(directory) {
+export function eveAdapters(directory, options) {
   const { request, p } = openJob(directory);
-  if (p.schema === 'eve-language/2') return teamAdapters(request,p);
+  if (p.schema === 'eve-language/2') return teamAdapters(request,p,options);
   const { source, data, replay, model } = request;
   const first = planEve(p);
   const resolve = planEve(p, [], p.skills.filter(s => s.via === 'agent').map(s => s.name));
@@ -154,19 +159,56 @@ export function status(directory) {
   return result;
 }
 
+// A private snapshot for Noah. Re-read each receipt and the final artifact before
+// exporting. Never include source material, prompts, owner, paths or engine config.
+export function companyReport(directories) {
+  const rows = new Map();
+  if (!directories.length || directories.length > 100) throw Error('対象は1〜100件です。');
+  for (const directory of directories) {
+    const { state, request, p } = openJob(directory);
+    if (p.schema !== 'eve-language/2') throw Error('会社の記録には Eve 2 の依頼を指定してください。');
+    const result = teamStatus(state, p, request);
+    const id = state.contractHash;
+    rows.set(id, {
+      id, company: request.company?.trim() || state.plan.id,
+      phase: state.phase, replay: request.replay !== undefined,
+      at: state.history.at(-1)?.at ?? state.goal.createdAt,
+      roles: result.agents.map(({role, attempts}) => ({role, attempts})),
+      ...(typeof result.output === 'string' ? {output:result.output} : {}),
+    });
+  }
+  const report = {schema:'eve-company/1', jobs:[...rows.values()]};
+  if (Buffer.byteLength(JSON.stringify(report)) > 4000000) throw Error('成果が大きいため依頼を分けてください。');
+  return report;
+}
+
 export async function runJobs(directories) {
   const results = [];
+  // A repeated path or alias in this batch is the same job. Keep one result
+  // per argument without competing for the same supervisor lock.
+  const jobs = new Map();
+  for (const [i, directory] of directories.entries()) {
+    try {
+      const path = realpathSync(directory);
+      if (!jobs.has(path)) jobs.set(path, []);
+      jobs.get(path).push(i);
+    } catch (error) {
+      results[i] = { directory, phase:'error', reason:error.message };
+    }
+  }
+  const queue = [...jobs];
   let next = 0;
   async function dispatch() {
-    while (next < directories.length) {
-      const i = next++;
-      const directory = directories[i];
+    while (next < queue.length) {
+      const [directory, indices] = queue[next++];
+      let result;
       try {
         await runGoalCycle({ directory, ...eveAdapters(directory) });
-        results[i] = { directory, ...status(directory) };
+        result = status(directory);
       } catch (error) {
-        results[i] = { directory, phase:'error', reason:error.message };
+        result = { phase:'error', reason:error.message };
       }
+      for (const i of indices) results[i] = { directory:directories[i], ...result };
     }
   }
   // Leave a second slot for independent work during inference.
@@ -175,34 +217,49 @@ export async function runJobs(directories) {
 }
 
 const help = [
-  'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL]',
-  'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --replay ANSWERS.json]',
+  'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
+  'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
+  'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --crew CREW | --replay ANSWERS.json] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',
   'node scripts/eve-amc.mjs approve DIR REVISION OWNER',
   'node scripts/eve-amc.mjs run DIR [DIR ...]',
+  'node scripts/eve-amc.mjs timeline DIR [DIR ...]',
   'node scripts/eve-amc.mjs status DIR | stop DIR | resume DIR REVISION',
 ].join('\n');
 
 async function main([command, directory, ...args]) {
   if (command === '--help') return console.log(help);
+  if (command === 'crew' && !args.length) {
+    const rows = await crewStatus(readCrew(directory ?? 'qwen'));
+    if (rows.some(row => !row.ready)) process.exitCode = 3;
+    return console.log(JSON.stringify(rows,null,2));
+  }
   if (!directory) throw Error(help);
+  if (command === 'timeline') return console.log(JSON.stringify(companyReport([directory,...args])));
+  let identity = {};
+  if (['init','goal'].includes(command) && args.length >= 3 && args.at(-2) === '--company') {
+    identity = {company:args.at(-1).trim()};
+    args.splice(-2);
+  }
   if (command === 'goal') {
-    if (args.length !== 1 && !(args.length === 3 && args[1] === '--model')) throw Error(help);
-    const model = args[2] ?? 'auto';
+    if (args.length !== 1 && !(args.length === 3 && ['--model','--crew'].includes(args[1]))) throw Error(help);
+    const crew = args[1] === '--crew' ? readCrew(args[2]) : undefined;
+    const model = crew ? undefined : args[2] ?? 'auto';
     let designer;
-    const source = await designTeam(args[0],model,{onEngine:e=>{designer=e;}});
-    await draft(directory,{source,model,designer});
+    const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;}});
+    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity});
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
     const source = read(args.shift());
     const team = isTeam(source);
     if (!team && !args.length) throw Error(help);
     const request = team ? {source} : {source,data:json(args.shift())};
-    if (args.length && !(args.length === 2 && ['--model','--replay'].includes(args[0]))) throw Error(help);
+    if (args.length && !(args.length === 2 && ['--model','--replay',...(team ? ['--crew'] : [])].includes(args[0]))) throw Error(help);
     if (args[0] === '--model') request.model = args[1];
+    else if (args[0] === '--crew') request.crew = readCrew(args[1]);
     else if (args[0] === '--replay') request.replay = json(args[1]);
     else if (team) request.model = 'auto';
-    await draft(directory, request);
+    await draft(directory, {...request,...identity});
   } else if (command === 'run') {
     const results = await runJobs([directory,...args]);
     if (results.some(r => ['error','handoff'].includes(r.phase))) process.exitCode = 1;

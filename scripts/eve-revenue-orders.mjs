@@ -31,10 +31,12 @@ import {
 import { postingFromCoconalaPage } from '../lib/noah-coconala-pages.ts';
 import { NOAH_ACCOUNTS, noahEarnRule } from '../lib/noah-business.ts';
 import { noahWorkRevenueReceipt } from '../lib/noah-work-revenue-receipt.ts';
-import { actionInput, sha } from '../toolkits/noah-coconala/jobs.mjs';
+import { sha } from '../toolkits/noah-coconala/jobs.mjs';
+import { applyAction, deliverAction } from './eve-revenue-actions.mjs';
 import { draftFromArchive, schemeFor, trial } from './eve-revenue-scheme.mjs';
+import { profitFeedback, specificOffer } from './eve-revenue-feedback.mjs';
 
-const target = 300000;
+import { monthlyPlan, monthlyTarget as target, quote } from './eve-revenue-plan.mjs';
 function check(valid, reason) {
   if (!valid) throw Error(reason);
 }
@@ -45,51 +47,28 @@ export function offerFor(page, today) {
   const { source, decision, estimate: e } = scheme;
   if (decision.status === '見送り') return { source, skip: decision.reasons };
   const posting = postingFromCoconalaPage(page);
-  // Price only the named deliverable. Include the expected cost of lost proposals.
-  const sales =
-    policy.ownerMinuteValueYen *
-    (policy.ownerMinutesPerOrder +
-      Math.ceil(policy.ownerMinutesPerProposal / proposalWinRate()));
-  const unitCost = e.minutes * e.minuteYen + e.work;
   // A product count is not a count of words, revisions or posts. Never infer
   // volume from the advertised budget. Ambiguous counts need a new quote.
-  const counts = ['copy', 'social'].includes(scheme.key)
-    ? [
-        ...new Set(
-          Array.from(
-            (page.title + ' ' + page.brief)
-              .normalize('NFKC')
-              .matchAll(/商品(?:数|合計|全)?\s*[：:]?\s*(\d+)\s*(?:点|種類)/gu),
-            (m) => Number(m[1]),
-          ),
-        ),
-      ]
-    : [];
-  const quantity = counts[0] ?? 1;
-  if (counts.length > 1 || quantity < 1 || quantity > 10)
-    return { source, skip: ['商品数が不明確または1回の制作上限を超過'] };
+  if (!Number.isInteger(page.applicants) || page.applicants < 0)
+    return { source, skip: ['応募人数を確認できない'] };
+  let quantity = 1;
+  if (['copy', 'social'].includes(scheme.key)) {
+    const text = (page.title + ' ' + page.brief).normalize('NFKC').replace(/\s+/gu, '');
+    const ambiguous = /(?:商品(?:数|合計|全)?:?)?(?:約|およそ|複数|数|[一二三四五六七八九十]+)(?:\d+)?(?:点|種類|商品)|\d+(?:点|種類|商品)?(?:〜|~|-|から|～)\d+(?:点|種類|商品)|\d+(?:点|種類|商品)(?:以上|以下|前後|程度|ほど)|\d+(?:点|種類)の商品/u;
+    const counts = new Set(Array.from(text.matchAll(/商品(?:数|合計|全)?:?(\d+)(?:点|種類)|(\d+)商品/gu),
+      match => Number(match[1] ?? match[2])));
+    quantity = [...counts][0] ?? 1;
+    if (ambiguous.test(text) || counts.size > 1 || quantity < 1 || quantity > 10)
+      return { source, skip: ['商品数が不明確または1回の制作上限を超過'] };
+  }
   const unit =
     quantity === 1 ? scheme.unit : scheme.unit.replace('1点', quantity + '点');
-  const cost = sales + quantity * unitCost;
-  const keep = 10000 - policy.platformFeeBps - policy.reserveBps;
-  const price =
-    quantity *
-    Math.max(
-      e.price,
-      Math.ceil(
-        ((sales + unitCost + policy.minimumMarginYen) * 10000) / keep / 500,
-      ) * 500,
-    );
+  const { price, projected, assumptions } = quote(e, quantity);
   if (posting.budgetMaxYen === null || price > posting.budgetMaxYen)
     return {
       source,
       skip: ['提案単位で営業費を含む価格が予算内に収まるか未確認'],
     };
-  const projected =
-    price -
-    cost -
-    Math.ceil((price * policy.platformFeeBps) / 10000) -
-    Math.ceil((price * policy.reserveBps) / 10000);
   const due = day(
     Date.parse(source.closesOn + 'T00:00:00+09:00') +
       (3 + Math.floor((quantity - 1) / 3)) * 86400000,
@@ -125,13 +104,7 @@ export function offerFor(page, today) {
     applicationsForTarget: Math.ceil(
       Math.ceil(target / projected) / proposalWinRate(),
     ),
-    assumptions: {
-      winRate: proposalWinRate(),
-      saleCost: sales,
-      unitCost,
-      feeBps: policy.platformFeeBps,
-      reserveBps: policy.reserveBps,
-    },
+    assumptions,
   };
 }
 
@@ -168,6 +141,13 @@ export function journal(root, { readOnly = false } = {}) {
       .value;
   }
   const device = setting('device', readOnly ? null : randomUUID());
+  // Read the pin and the journal from the same account. Never bind an identity
+  // or open a connector when evaluating results.
+  function feedback(now) {
+    const pin = db.prepare("SELECT value FROM settings WHERE name='identity'").get()?.value;
+    return profitFeedback(root, device, pin, () =>
+      db.prepare('SELECT id,state,record,deposit,room,revision FROM jobs ORDER BY rowid').iterate(), now);
+  }
   const rows = () =>
     db
       .prepare('SELECT record FROM jobs ORDER BY rowid')
@@ -248,16 +228,18 @@ export function journal(root, { readOnly = false } = {}) {
       (r) => r.state === 'paid' && r.month === month && r.device === device,
     );
     const net = paid.reduce((n, r) => n + r.net, 0);
+    const linked = !!db.prepare("SELECT 1 FROM settings WHERE name='identity'").get();
+    const gap = Math.max(0, target - net);
+    const usedToday = jobs.filter((r) => r.applied === day(now)).length;
     return {
       device,
       month,
       target,
       confirmed: paid.length,
-      net,
-      linked: !!db
-        .prepare("SELECT 1 FROM settings WHERE name='identity'")
-        .get(),
-      gap: Math.max(0, target - net),
+      net: linked ? net : null,
+      linked,
+      gap: linked ? gap : null,
+      plan: monthlyPlan(now, linked ? gap : target, usedToday),
       outboundPaused: paused(),
       jobs: jobs.map(({ id, state, offer, receipt }) => ({
         id,
@@ -267,7 +249,7 @@ export function journal(root, { readOnly = false } = {}) {
         quantity: offer.quantity,
         projected: offer.projected,
         neededIfSameMargin: Math.ceil(
-          Math.max(0, target - net) / offer.projected,
+          gap / offer.projected,
         ),
       })),
     };
@@ -275,6 +257,7 @@ export function journal(root, { readOnly = false } = {}) {
   return {
     add,
     rows,
+    feedback,
     paused,
     report,
     identityMatches: (trust) => {
@@ -329,11 +312,15 @@ function grant(proof, now) {
 
 export async function advance(
   r,
-  { ledger, root, trust, connector, refresh, infer, signal, clock = Date.now },
+  { ledger, root, trust, connector, refresh, infer, signal, clock = Date.now, settleOnly = false },
 ) {
-  const { id, offer: o } = r;
+  if (settleOnly && (connector || !['applied', 'delivered', 'accepted'].includes(r.state))) return;
+  const { id } = r;
+  let o = r.offer;
   const dir = privateDir(join(root, id));
-  const change = (state, fields) => ledger.update(r, state, fields);
+  const change = (state, fields) => ledger.update(r, state,
+    ['paid', 'declined', 'failed_trial'].includes(state)
+      ? { ...fields, settledAt: clock() } : fields);
   const zip = join(dir, 'agent.zip');
   const file = join(dir, 'avokado-' + id + '.txt');
   const verified = [];
@@ -417,9 +404,11 @@ export async function advance(
   }
   if (r.state === 'trial') {
     if (day(clock()) > o.source.closesOn) return change('expired');
+    const decision = ledger.feedback(clock()).select(o);
+    if (decision.method === 'specific-v1') o = specificOffer(o);
     const result = await trial(o.scheme, infer, signal);
     if (!result.compiled)
-      return change('failed_trial', { checks: result.checks });
+      return change('failed_trial', { offer: o, decision, checks: result.checks });
     save(zip, result.compiled.bytes);
     save(join(dir, 'proposal.txt'), o.message + '\n');
     save(
@@ -432,6 +421,7 @@ export async function advance(
           price: o.price,
           projected: o.projected,
           assumptions: o.assumptions,
+          decision,
           jobsForTarget: o.jobsForTarget,
           applicationsForTarget: o.applicationsForTarget,
           paidYen: null,
@@ -441,6 +431,8 @@ export async function advance(
       ) + '\n',
     );
     change('proposal', {
+      offer: o,
+      decision,
       agent: sha(result.compiled.bytes),
       checks: result.checks,
       selections: result.selections,
@@ -448,13 +440,7 @@ export async function advance(
   }
   if (r.state === 'proposal') {
     if (day(clock()) > o.source.closesOn) return change('expired');
-    const action = actionInput('apply', {
-      requestId: r.apply,
-      target: id,
-      message: o.message,
-      price: o.price,
-      due: o.due,
-    });
+    const action = applyAction(r);
     const proof = ask('apply', {
       action,
       requestId: r.apply,
@@ -463,7 +449,9 @@ export async function advance(
     if (!proof || !connector || connector.enabled === false) return;
     if (r.blockedGrant === digest(proof)) return;
     permit(action.kind, proof);
-    const current = await refresh(o.source.url);
+    const refreshed = await refresh(o.source.url);
+    const current = o.scheme.method === 'specific-v1' && refreshed && !refreshed.skip
+      ? specificOffer(refreshed) : refreshed;
     check(
       current?.terms === o.terms &&
         current.message === o.message &&
@@ -493,6 +481,7 @@ export async function advance(
     const proof = orderProof();
     if (!proof) return;
     if (proof.status === 'declined') return change('declined');
+    if (settleOnly) return;
     const inputs = [proof.material].flat();
     check(
       proof.status === 'funded' &&
@@ -551,13 +540,7 @@ export async function advance(
       review.pass === true && review.humanReviewed === true,
       '独立検収待ち',
     );
-    const action = actionInput('deliver', {
-      requestId: r.deliver,
-      target: r.room,
-      message: 'ご依頼の' + o.unit + 'をお送りします。内容をご確認ください。',
-      filename: 'avokado-' + id + '.txt',
-      sha256: r.artifact,
-    });
+    const action = deliverAction(r);
     const proof = ask('deliver', {
       ...work,
       review: digest(review),

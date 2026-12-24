@@ -1,3 +1,4 @@
+import { isNoahAgentPackage } from './noah-agent-package-view.ts';
 import { catalog } from './catalog.ts';
 import { noahExternalToolHref } from './noah-page-routes.ts';
 import { skyAiMarketplaceEntries } from './sky-ai-marketplace.ts';
@@ -59,7 +60,8 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
     delete entry.card.pin;
     delete entry.card.pinVideo;
     delete entry.card.summaryJa;
-    entry.card.marketplace = { kind: 'package', key: row.packageKey, label: '料金・購入条件',
+    entry.card.marketplace = { kind: 'package', key: row.packageKey, label: isNoahAgentPackage(manifest)
+      ? '公開版 ' + manifest.version + ' · 料金・購入条件' : '料金・購入条件',
       ...(manifest.cover ? { cover: { type: manifest.cover.type, url: noahReleaseCoverUrl(row.packageKey, row.manifestSha256) } } : {}) };
     entry.observedAt = Math.max(entry.observedAt, row.publishedAt ?? row.createdAt);
     entry.createdAt = row.publishedAt ?? row.createdAt;

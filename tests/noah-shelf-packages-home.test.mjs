@@ -303,7 +303,7 @@ void test('ホームの列の置き場所: スマホの表紙の格子は表紙�
   const wish = at(deck.text, 'なにが ほしい？'), row = at(deck.text, 'PACKAGE PAGE'), first = at(deck.text, 'Agent 1');
   assert.ok(wish >= 0 && row > wish && first > row, `願いの入口 → パッケージ → 単発の Agent の順: ${JSON.stringify([wish, row, first])}`);
   assert.ok(!deck.text.includes('PACKAGE ROW'), '画面に固定の並びの下に隠れる、一覧の上には置かない');
-  await deck.home.click('仕事');
+  await deck.home.click('稼ぎたい');
   assert.ok(!deck.home.text().includes('PACKAGE PAGE'), '並びの中で絞った時は出さない');
   // 読むだけの通信しかしない。例外は、ホームを開いた事を数える通信（POST /api/noah/home-signal。人を見分けない数だけ。docs/noah/spec-250-first-look.md の 5 章）。
   for (const { ui } of [five, four, none, pc, discoverPc, discoverPhone, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET' || call.url === '/api/noah/home-signal'));
