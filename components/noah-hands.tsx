@@ -17,6 +17,7 @@ type HandsView = {
   agentHands?: string[];
   destinations: { id: string; level: Level; label: string; needsAck?: boolean }[];
   device?: { id: string; name: string; lastSeenAt: number | null } | null;
+  proposals?: { callId: string; venue: string; url: string; message: string; price: number; due: string; expiresAt: number }[];
   dove?: { waiting: number; unknown: number; sentToday: number };
   mandate: { text: string; textVersion: string; ackText: string };
   limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
@@ -151,6 +152,21 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <button type="button" disabled={pending} onClick={() => void act({ action: 'mandate.revoke', agentId: personalAgentId })}>{t('委任状を止める')}</button>
       </div>
     </div>}
+    {sendsProposals && !!view.proposals?.length && <div data-noah-proposals="">
+      <h5>{t('あなたが送る応募')}</h5>
+      <p className={styles.note}>{t('文をコピーして、募集の頁に貼って送ってください。送った後に「送った」を押すと、Agent に伝わります。')}</p>
+      <ul className={styles.rows}>{view.proposals.map(p => <li key={p.callId} className={styles.row}>
+        <strong>{p.venue}</strong>
+        <span>{t('{price} 円・納品 {due}・{until} まで', { price: p.price.toLocaleString(locale), due: p.due, until: time(p.expiresAt) })}</span>
+        <p className={styles.body} style={{ whiteSpace: 'pre-wrap' }}>{p.message}</p>
+        <div className={styles.actions}>
+          <button type="button" onClick={() => void navigator.clipboard.writeText(p.message).then(() => setNotice('応募の文をコピーしました。'), () => setError('コピーできませんでした。文を長押しして選んでください。'))}>{t('文をコピー')}</button>
+          <a href={p.url} target="_blank" rel="noopener noreferrer">{t('募集の頁を開く')}</a>
+          <button type="button" disabled={pending} onClick={() => void act({ action: 'proposal.report', agentId: personalAgentId, callId: p.callId, result: 'sent' })}>{t('送った')}</button>
+          <button type="button" disabled={pending} onClick={() => void act({ action: 'proposal.report', agentId: personalAgentId, callId: p.callId, result: 'failed' })}>{t('送らない')}</button>
+        </div>
+      </li>)}</ul>
+    </div>}
     {sendsProposals && <div data-noah-dove="">
       <h5>{t('このパソコンで応募を送る')}</h5>
       {view.dove && <p className={styles.note}>{t('24 時間に送った応募: {sent} / {max} 件。待っている応募: {waiting} 件。結果が分からない応募: {unknown} 件。', {
@@ -164,7 +180,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
           <button type="button" disabled={pending} onClick={() => void act({ action: 'device.revoke', agentId: personalAgentId, deviceId: view.device!.id })}>{t('パソコンを外す')}</button>
         </div>
       </> : <>
-        <p className={styles.note}>{t('応募は、あなたのパソコンから 1 件ずつ送ります。つなぐまで、応募は送りません。')}</p>
+        <p className={styles.note}>{t('パソコンをつなぐと、ココナラの応募を 1 件ずつ送ります。つながない間は、上の一覧からあなたが送ります。')}</p>
         <button type="button" disabled={pending} onClick={() => void act({ action: 'device.add', agentId: personalAgentId, name: 'Mac' })}>{t('パソコンを 1 台つなぐ')}</button>
       </>}
       {deviceKey && view.device && <output style={{ display: 'block' }}>

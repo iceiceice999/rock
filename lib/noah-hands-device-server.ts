@@ -3,7 +3,7 @@
  * 閉じている時は、口は 404、見回りは D1 に触らない。
  */
 import { database } from './fund-store';
-import { createNoahHandDeviceApi, noahHandDispatchSettled, type HandDispatchAfter } from './noah-hands-dispatch';
+import { createNoahHandDeviceApi, noahHandDispatchSettled, type HandDispatchAfter, type HandDispatchRef } from './noah-hands-dispatch';
 import { handBrakeNoticeKey, noahHandHarm } from './noah-hands-runner';
 import { noahDoveParts, noahHandsOpen } from './noah-hands-server';
 import { createNoahHandsStore } from './noah-hands-store';
@@ -30,6 +30,12 @@ export async function noahHandDeviceRoute(request: Request): Promise<Response> {
     const service = doveService();
     return service ? await createNoahHandDeviceApi({ open: true, store: service.store, cipher: service.cipher, ...service.after })(request) : closed();
   } catch { return closed(); }
+}
+
+/** 本人が「送った」「送らない」を押した後。結果を Agent へ返す。本人の判断なので、害の合図にはしない。 */
+export async function settleOwnerProposal(ref: HandDispatchRef, state: 'sent' | 'failed'): Promise<void> {
+  const service = doveService();
+  if (service) await noahHandDispatchSettled(service.after, ref, state, { first: false, harm: false, by: 'owner' });
 }
 
 export async function sweepNoahHandDispatches(): Promise<number> {

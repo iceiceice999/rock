@@ -10,13 +10,24 @@ import type { HandOwnerSetting } from './noah-hand-gate.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
 import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
-import { COCONALA_BOARD_URL, postingFromCoconalaPage, readCoconalaBoard, readCoconalaRequest } from './noah-coconala-pages.ts';
+import { COCONALA_BOARD_URL, postingFromCoconalaPage, readCoconalaBoard, readCoconalaPublicPage, readCoconalaRequest } from './noah-coconala-pages.ts';
+import { CROWDWORKS_BOARD_URL, postingFromCrowdworksPage, readCrowdworksBoard, readCrowdworksPublicPage } from './noah-crowdworks-pages.ts';
 import { pickPostingsToRead } from './noah-work-share.ts';
 import type { ConfiguredRegistration } from './noah-registration.ts';
-import { COCONALA_DESK_POLICY, triageGig } from './sky-gig-desk.ts';
+import { COCONALA_DESK_POLICY, triageGig, type GigPosting } from './sky-gig-desk.ts';
 import { SKY_GIG_CAPABILITIES, SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
 const head = (text: string, n: number) => Array.from(text).slice(0, Math.max(0, n)).join('');
+
+type VenueCard = { requestId: string; title: string; category: string; open: boolean; read: () => Promise<GigPosting> };
+type ReadPage = (url: string) => Promise<string>;
+/** 売り場ごとの読み方（一覧 → 1 件）。鍵は NOAH_HAND_SOURCES と同じ。 */
+const VENUES: Readonly<Record<string, { prefix: string; cards: (readPage: ReadPage) => Promise<VenueCard[]> }>> = {
+  'coconala-requests': { prefix: 'coconala_', cards: async (readPage) => readCoconalaBoard(await readPage(COCONALA_BOARD_URL)).map((card) => ({ ...card, read: async () => postingFromCoconalaPage(readCoconalaRequest(await readPage(card.url), card.url)) })) },
+  'crowdworks-jobs': { prefix: 'crowdworks_', cards: async (readPage) => readCrowdworksBoard(await readPage(CROWDWORKS_BOARD_URL)).map((card) => ({ ...card, category: card.digest, read: async () => postingFromCrowdworksPage(await readPage(card.url), card) })) },
+};
+/** 公開の頁の読み手。知らない URL は読まない。 */
+export const readVenuePublicPage = (url: string) => (url.startsWith('https://crowdworks.jp/') ? readCrowdworksPublicPage(url) : readCoconalaPublicPage(url));
 
 /** 公開の募集を読む手。読む設定（NOAH_WORK_SHARE_PUBLIC_READ）が閉じている時は undefined（門で unbound）。 */
 export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Promise<string>) | null }): HandExecutor | undefined {
@@ -24,13 +35,14 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
   if (!readPage) return undefined;
   return async (ctx, raw) => {
     const args = raw as SourcesReadArgs;
-    if (args.source !== 'coconala-requests') return { state: 'failed', summary: 'この源は、まだ読めません。' };
-    const cards = readCoconalaBoard(await readPage(COCONALA_BOARD_URL));
+    const venue = Object.hasOwn(VENUES, args.source) ? VENUES[args.source] : null;
+    if (!venue) return { state: 'failed', summary: 'この源は、まだ読めません。' };
+    const cards = await venue.cards(readPage);
     const lines: string[] = [];
     const postings: { posting: string; propose: boolean; floorYen: number | null }[] = [];
     for (const card of pickPostingsToRead(cards, [], args.max ?? NOAH_HANDS_LIMITS.readMax)) {
       try {
-        const posting = postingFromCoconalaPage(readCoconalaRequest(await readPage(card.url), card.url));
+        const posting = await card.read();
         const triage = triageGig({ posting, offers: SKY_GIG_OFFERS, capabilities: SKY_GIG_CAPABILITIES, policy: COCONALA_DESK_POLICY, today: ctx.today });
         // 判定を置く（本人・Agent・源・募集の ID・判定・型の最低額・読んだ時刻。名前と本文は置かない）。
         postings.push({ posting: posting.id, propose: triage.decision === 'propose', floorYen: SKY_GIG_OFFERS.find((o) => o.id === triage.offerId)?.floorYen ?? null });
@@ -39,7 +51,7 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
           id: posting.id, title: head(posting.title, 60), budgetYen: budget, closesOn: posting.closesOn, propose: triage.decision === 'propose',
           offer: triage.offerId, priceYen: triage.priceYen, deliverOn: triage.deliverOn, why: head(triage.reasons.join(' / '), 80),
         }));
-      } catch { lines.push(JSON.stringify({ id: `coconala_${card.requestId}`, error: 'read' })); }
+      } catch { lines.push(JSON.stringify({ id: `${venue.prefix}${card.requestId}`, error: 'read' })); }
     }
     return { state: 'sent', summary: lines.length ? lines.join('\n') : 'no-new-postings', postings };
   };

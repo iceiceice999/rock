@@ -77,6 +77,34 @@
   "points": [
     {
       "date": "2026-12-24",
+      "time": "17:16",
+      "area": "earn",
+      "title": "受けるのは、遠隔で、AI だけで終わる仕事だけ",
+      "detail": "電話・面談・顔・声・現地・居住地・資格・体験談が要る募集を外す。全部の売り場に当てはめる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "遠隔で完結する"
+      },
+      "status": "code",
+      "evidence": "lib/sky-gig-desk.ts",
+      "id": "2026-12-24-earn-c0b779"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "16:57",
+      "area": "earn",
+      "title": "仕事を取るのは、登録した売り場の全部",
+      "detail": "クラウドワークスを足した。自動で送れない売り場は、文まで作って本人が送る。Upwork は公式の接続口で次に作る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "ここならだけじゃない"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-earn-venues.md",
+      "id": "2026-12-24-earn-69b8fb"
+    },
+    {
+      "date": "2026-12-24",
       "time": "15:09",
       "area": "earn",
       "title": "Dove を先に作る（応募は本人の Mac から 1 件ずつ）",

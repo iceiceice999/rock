@@ -13,7 +13,8 @@ import {
   HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
   NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
-import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
+import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
+import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
@@ -33,6 +34,9 @@ export type NoahHandsApiDeps = {
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
   /** 応募を渡す本人のパソコン（作業票 350。NOAH_DOVE が開いている時だけ渡す。無い時は、画面にも入口にも出ない）。 */
   dispatch?: NoahHandDispatchStore;
+  dispatchCipher?: NoahSnsCipher;
+  /** 本人が「送った」「送らない」を押した後の仕事（Agent への出来事）。 */
+  settled?: (ref: HandDispatchRef, state: 'sent' | 'failed') => Promise<void>;
   now?: () => number;
   uuid?: () => string;
 };
@@ -44,6 +48,7 @@ const KEYS: Record<string, string[]> = {
   'registration.open': ['callId'],
   'device.add': ['agentId', 'name'],
   'device.revoke': ['agentId', 'deviceId'],
+  'proposal.report': ['agentId', 'callId', 'result'],
   'brake.set': ['scope', 'reason'],
   'brake.clear': ['scope'],
 };
@@ -91,7 +96,10 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const device = await deps.dispatch!.device(owner);
     return {
       device: device && { id: device.id, name: device.name, lastSeenAt: device.lastSeenAt },
-      ...(agentId && hands.includes('earn.proposal.send') ? { dove: await deps.dispatch!.counts(owner, agentId, handWindows(now()).sendsSince) } : {}),
+      ...(agentId && hands.includes('earn.proposal.send') ? {
+        dove: await deps.dispatch!.counts(owner, agentId, handWindows(now()).sendsSince),
+        proposals: deps.dispatchCipher ? await openOwnerProposals(deps.dispatch!, deps.dispatchCipher, owner, agentId, now()) : [],
+      } : {}),
     };
   }
 
@@ -150,6 +158,16 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       if (action === 'mandate.revoke') {
         const agentId = noahCloudId(b.agentId) ? b.agentId as string : fail('Agent を確認してください。');
         if (!await deps.store.revoke(owner, agentId, now())) fail('止めていない委任状が見つかりません。', 404);
+        return json(await view(owner, ownerScope, agentId));
+      }
+      if (action === 'proposal.report') {
+        if (!deps.dispatch) fail('not_found', 404);
+        const agentId = noahCloudId(b.agentId) ? b.agentId as string : fail('Agent を確認してください。');
+        const result = b.result === 'sent' || b.result === 'failed' ? b.result : fail('結果を確認してください。');
+        const ref = typeof b.callId === 'string' ? await deps.dispatch!.ownerReport(owner, agentId, b.callId, result, now()) : null;
+        if (!ref) fail('待っている応募が見つかりません。', 404);
+        // 結果はもう決まっている。Agent へ伝えられなくても、本人の答えは失わない。
+        await deps.settled?.(ref!, result).catch(() => undefined);
         return json(await view(owner, ownerScope, agentId));
       }
       if (action === 'device.add' || action === 'device.revoke') {

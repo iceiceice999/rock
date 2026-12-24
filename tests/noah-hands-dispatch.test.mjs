@@ -25,6 +25,7 @@ async function fixture(t, { device = true, acks = ACK, entrust = true } = {}) {
   const cipher = noahSnsCipher(KEY, NOAH_HAND_DISPATCH_CIPHER_INFO);
   const f = handsFixture(t, {
     rule: (hand, destination) => noahHandRule(hand, destination, TODAY),
+    destination: (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : id === 'test-site' ? { level: 'contact' } : null),
     executors: { 'earn.sources.read': async () => ({ state: 'sent', summary: 'ok' }), 'registration.start': async () => ({ state: 'sent', summary: '' }), 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) },
   });
   f.sql.exec(DDL); f.sql.exec(DDL);
@@ -48,6 +49,7 @@ async function fixture(t, { device = true, acks = ACK, entrust = true } = {}) {
 void test('決まり: 読む手は通る・応募は silent・名乗る手と知らない相手は unknown', () => {
   assert.equal(noahHandRule('earn.sources.read', 'coconala-requests', TODAY), 'allowed');
   assert.equal(noahHandRule('earn.proposal.send', 'coconala-requests', TODAY), 'silent');
+  assert.equal(noahHandRule('earn.proposal.send', 'crowdworks-jobs', TODAY), 'allowed'); // Noah は送らない。本人が開いて送る
   assert.equal(noahHandRule('earn.proposal.send', 'elsewhere', TODAY), 'unknown');
   assert.equal(noahHandRule('registration.start', 'test-site', TODAY), 'unknown');
 });
@@ -154,10 +156,36 @@ void test('結果不明が 3 回続いたら、後から届いた報告でもブ
   assert.equal(f.count('noah_standing_messages', "code = 'hands:brake'"), 1);
 });
 
-void test('パソコンが無い本人: 応募の手は failed で、箱に 0 行。外すと、待っていた応募も閉じる', async (t) => {
+void test('本人が送る応募: Mac が無いココナラと、クラウドワークス。端末には渡さず、本人の答えが Agent に 1 回だけ届く', async (t) => {
+  const f = await fixture(t);
+  await f.handsStore.revoke(OWNER, AGENT, f.time());
+  await f.agree({ acks: ACK, destinations: ['coconala-requests', 'crowdworks-jobs'] });
+  await f.handsStore.putPostings({ ownerId: OWNER, agentId: AGENT, source: 'crowdworks-jobs', now: f.time(), postings: [{ posting: 'crowdworks_77', propose: true, floorYen: 3000 }] });
+  await f.round(reply(handLine('earn.proposal.send', proposal('crowdworks_77', { source: 'crowdworks-jobs' }))));
+  assert.equal(f.calls()[0].state, 'claimed');
+  assert.equal(f.count('noah_standing_messages', "code = 'hands:proposal'"), 1);
+  assert.equal((await f.call({ action: 'take' })).body.job, null); // Mac には渡さない
+  const settled = [];
+  const api = createNoahHandsApi({ open: true, authenticate: async () => OWNER, store: f.handsStore, agents: { get: async () => ({ plan: f.agents.get(`${OWNER}:${AGENT}`).plan }) }, destinations: () => [], isOperator: async () => false, now: f.time,
+    dispatch: f.store, dispatchCipher: f.cipher, settled: async (ref, state) => { settled.push(state); await noahHandDispatchSettled({ now: f.time, enqueue: f.engine.enqueue, harm: async () => assert.fail() }, ref, state, { first: false, harm: false, by: 'owner' }); } });
+  const scope = await ownerScopeFor(OWNER), url = `https://noah.test/api/noah/hands?agentId=${AGENT}`;
+  const post = (body) => api(new Request('https://noah.test/api/noah/hands', { method: 'POST', headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify(body) }));
+  const [p] = (await (await api(new Request(url))).json()).proposals;
+  assert.equal(p.url, 'https://crowdworks.jp/public/jobs/77'); assert.equal(p.message, PROPOSAL_TEXT.trim());
+  assert.equal((await post({ action: 'proposal.report', agentId: AGENT, callId: p.callId, result: 'unknown' })).status, 400);
+  assert.deepEqual((await (await post({ action: 'proposal.report', agentId: AGENT, callId: p.callId, result: 'sent' })).json()).proposals, []);
+  assert.equal((await post({ action: 'proposal.report', agentId: AGENT, callId: p.callId, result: 'failed' })).status, 404);
+  assert.equal(f.calls()[0].state, 'sent'); assert.deepEqual(settled, ['sent']);
+  // Mac が無い時のココナラ。委任状を止めると、画面からも消える。3 日で閉じる。
   const none = await fixture(t, { device: false });
   await none.round(reply(SEND()));
-  assert.equal(none.calls()[0].state, 'failed'); assert.equal(none.boxes().length, 0);
+  assert.equal((await none.store.ownerWaiting(OWNER, AGENT, none.time())).length, 1);
+  await none.handsStore.revoke(OWNER, AGENT, none.time());
+  assert.equal((await none.store.ownerWaiting(OWNER, AGENT, none.time())).length, 0);
+  none.advance(72 * HOUR); assert.deepEqual((await none.sweep()).map((s) => s.state), ['failed']);
+});
+
+void test('パソコンを外すと、そのパソコンを待っていた応募も閉じる', async (t) => {
   const f = await fixture(t);
   await f.round(reply(SEND()));
   assert.equal(await f.store.revokeDevice(OTHER, f.rows('noah_hand_devices')[0].id, f.time()), false);
