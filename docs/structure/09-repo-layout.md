@@ -31,6 +31,18 @@
 - `node scripts/map.mjs outline <file> --grep=語` — その語がある行を、150 文字に切って出す。1 行が長い文書（決定表など）を探す時に使う。
 - 話題の一覧の最後に、その話題の試験だけを回すコマンドが出る。全部の試験（900 本以上）を回さずに確かめられる。
 
+<a id="amc-owners"></a>
+
+### ページとファイルの担当を AMC に引き渡す
+
+ページは URL ごと、それ以外は地図の役割・話題・担当ごとに仕事を分ける。同じ専門 Agent を複数のページで再利用する。正本は `data/repo-areas.json` の `ownerRole` と [AMC の役割表](../../data/amc/company-roles.json)。話題の指定は役割の既定値に優先する。担当の決め方、共有ファイルの受け渡し、検収の手順は [AMC の運用](../../codex/tasks/305-amc-owners.md) にまとめた。
+
+- `npm run amc:owners` で担当別の件数、`npm run amc:owners -- pages` でページ一覧、`npm run amc:owners -- files` で Git 管理下の全パスを見る。
+- `npm run amc:owners -- plan /noah/profile components/noah-profile.tsx` で指定した範囲だけの担当・検収者・検証方法を引く。担当の照会では起動や承認を行わない。
+- パスを追加したら Git に登録し、`npm run amc:owners -- check` で担当漏れを確かめる。`npm run verify` でも同じ検査が走る。
+
+[クラウドでの巡回と Eve のモデル選定](../../codex/tasks/309-amc-cloud.md)を通常運用とする。[AMC の常時巡回](../../codex/tasks/307-amc-patrol.md) はこの担当表の個別担当だけを順番に取り上げる。`npm run amc:patrol -- status` で実行中の範囲、次の候補、本人の選択待ちと直近の結果を確認できる。
+
 ### 2.2 一覧をファイルに書いて残さない理由
 
 ファイルの一覧・行数・行の範囲は、編集のたびに変わる。文書に書いて残すと古くなり、並行して進む作業の枝どうしでぶつかる。だから、毎回 Git の追跡ファイルから作る。手で保つのは `data/repo-areas.json` だけで、中身は置き場所と呼び名なので、めったに変わらない。
@@ -57,17 +69,17 @@
 | `work` | Work・Job・Receipt（旧 Zema の仕事の状態） | docs/structure/04-eve-noa-amc-sky.md, docs/sky-work-loop.md | `lib/work-*`, `lib/workflow.ts`, `lib/receipt-signature.ts`, `components/work-*` ほか 18 | — | `npm run work:check` |
 | `game` | Game・creator SDK | docs/game-api-contract-draft.md, docs/gx00-owner-isolation-adr.md | `docs/gx0*-*.md`, `docs/game-api-contract-draft.md`, `lib/game-*`, `sites/avocado-mini/creator-kit/**` ほか 1 | — | `npm run test:avocado-mini-site` |
 | `eve` | Eve（相談して Agent を組み立てる si） | docs/structure/04-eve-noa-amc-sky.md, docs/products/eve.md, docs/services/eve-si.md | `docs/products/eve.md`, `docs/services/eve-*.md`, `docs/services/agent-engineering-rules.md`, `docs/services/local-uncensored-model.md` ほか 33 | chat build llm model small-tools news runtime | `node --experimental-strip-types --test tests/eve-*.test.mjs` |
-| `noah` | Noah（Agent のストア・接続・仕事・お金） | docs/structure/04-eve-noa-amc-sky.md, docs/products/noah.md, docs/noah/README.md, docs/noah-design.md, docs/noah-detailed-design.md | `docs/products/noah*.md`, `docs/products/compute.md`, `docs/products/mac.md`, `docs/noah/**` ほか 24 | home detail market character library shelf clips intake connect tool autofill publish cloud repair device compute deep usage akira teikibin revenue eve work trust community launch esim eye ui | `npm run verify` |
+| `noah` | Noah（Agent のストア・接続・仕事・お金） | docs/structure/04-eve-noa-amc-sky.md, docs/products/noah.md, docs/noah/README.md, docs/noah-design.md, docs/noah-detailed-design.md | `docs/products/noah*.md`, `docs/products/compute.md`, `docs/products/mac.md`, `docs/noah/**` ほか 27 | home detail market character library shelf clips intake connect tool autofill publish cloud repair device compute deep usage akira teikibin revenue eve work trust community launch esim eye ui | `npm run verify` |
 | `sky` | Sky（Tool と Agent の市場・クラウド・MCP） | docs/sky.md, docs/sky-tools-complete-design.md, docs/service-design/README.md | `docs/sky.md`, `docs/sky-*.md`, `docs/contracts/sky-*`, `docs/design-validation/**` ほか 22 | tool agent linux mcp commerce web network launch | `npm run sky:check` |
-| `rockstaros` | RockstarOS（共通の OS 層・Android・対応端末） | docs/structure/02-rockstaros.md, docs/native-os-integration.md, systems/rock-star-os/docs/architecture.md, docs/products/rockstaros.md | `docs/structure/02-rockstaros.md`, `docs/products/rockstaros.md`, `docs/native-*.md`, `docs/rockstaros-*` ほか 58 | — | `npm run android:architecture:check`, `npm run device-support:check` |
+| `rockstaros` | RockstarOS（共通の OS 層・Android・対応端末） | docs/structure/02-rockstaros.md, docs/native-os-integration.md, systems/rock-star-os/docs/architecture.md, docs/products/rockstaros.md | `docs/structure/02-rockstaros.md`, `docs/products/rockstaros.md`, `docs/native-*.md`, `docs/rockstaros-*` ほか 60 | — | `npm run android:architecture:check`, `npm run device-support:check` |
 | `db` | DB（schema と migration） | docs/database-status.md, drizzle/README.md | `db/**`, `drizzle/**`, `drizzle-main/**`, `drizzle.config.ts` ほか 9 | — | `npm run database:check`, `npm run schema:check` |
 | `rocketstar` | rocketstar（独立した工学 program。保存した設計資料） | docs/rocketstar-design/README.md | `docs/rocketstar-design/**`, `sites/avocado-mini/rocket-star/**`, `sites/avocado-mini/src/pages/rocket-star/**`, `sites/avocado-mini/scripts/build-rocketstar.mjs` ほか 1 | — | — |
 | `sites` | 公開サイト（avocado-mini の Astro など） | sites/avocado-mini/docs/experience-images-v4.md | `sites/**`, `tests/sites-*`, `tests/public-*`, `scripts/sites-*` ほか 4 | — | `npm run test:avocado-mini-site` |
-| `tools` | 個別の小さなサービスと道具 | docs/agents-and-tools.md | `docs/agents-and-tools.md`, `docs/csv-*`, `docs/campus-layer.md`, `docs/fashion-*.md` ほか 114 | csv campus coconala mercari fashion legal-patent material fund community decision | `npm run csv:check` |
+| `tools` | 個別の小さなサービスと道具 | docs/agents-and-tools.md | `docs/agents-and-tools.md`, `docs/csv-*`, `docs/campus-layer.md`, `docs/fashion-*.md` ほか 115 | csv campus coconala mercari fashion legal-patent material fund community decision | `npm run csv:check` |
 | `ops` | 運用・リリース・CI | docs/release-minimum-gates.md, docs/release-signing-operations.md, docs/validation.md, scripts/README.md | `.github/**`, `docs/release-*.md`, `docs/security-incident-response.md`, `docs/git-consolidation.md` ほか 62 | — | `npm run release:check` |
-| `core` | 共通の土台（画面の殻・共通部品・本人確認・設定） | docs/backend-design.md, docs/wallet-front-design.md | `app/*.tsx`, `app/*.ts`, `app/*.css`, `app/account/**` ほか 64 | — | `npm run typecheck`, `npm run lint:product` |
+| `core` | 共通の土台（画面の殻・共通部品・本人確認・設定） | docs/backend-design.md, docs/wallet-front-design.md | `app/*.tsx`, `app/*.ts`, `app/*.css`, `app/account/**` ほか 65 | — | `npm run typecheck`, `npm run lint:product` |
 | `codex` | Codex・Cursor の担当設定と作業票 | codex/tasks/00-index.md, docs/workstreams/README.md | `codex/**`, `.codex/**`, `.cursor/**`, `.openai/**` ほか 6 | — | `npm run bot:check` |
-| `overview` | 全体像・決定・事業・README | docs/structure/00-overview.md, docs/structure/05-business.md, docs/structure/06-naming.md, docs/structure/07-decisions-from-minutes.md, docs/product-baseline.md, docs/README.md | `README.md`, `project.md`, `SECURITY.md`, `docs/README.md` ほか 13 | — | `npm run baseline:check`, `npm run design:check` |
+| `overview` | 全体像・決定・事業・README | docs/structure/00-overview.md, docs/structure/05-business.md, docs/structure/06-naming.md, docs/structure/07-decisions-from-minutes.md, docs/product-baseline.md, docs/README.md | `README.md`, `project.md`, `SECURITY.md`, `docs/README.md` ほか 14 | — | `npm run baseline:check`, `npm run design:check` |
 <!-- map:layout:end -->
 
 ## 3. 「読まなくてよい」の定義

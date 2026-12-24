@@ -76,7 +76,9 @@ void test('Noah home keeps the current cards stable and refreshes ratings when t
   assert.equal(home.find('section').filter(node=>node.props['aria-label']==='Agent一覧').length,1);
   likes = 3; await home.tick(60000); await home.tick(200);
   assert.match(home.text(), /"likes":7/);
-  await home.click('接続できる');
+  const provider = home.find('select').find(node => node.props['aria-label'] === '提供元で絞り込む');
+  assert.ok(home.find('option','接続できる').some(option => option.props.value === 'noah'));
+  await home.change(provider, 'noah');
   assert.match(home.text(), /"likes":3/);
   const requests = ui.calls.length; visibility.hidden = true; await home.tick(60000); await home.tick(200);
   assert.equal(ui.calls.length, requests);

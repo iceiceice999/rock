@@ -99,6 +99,11 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     // 3. 名前を変える。
     await row('名前を変える'); await page.locator('#eye-host >> #ci').fill('Eye 試験の名前'); await page.locator('#eye-host >> #ci').press('Enter'); await page.waitForTimeout(600);
     check('rename', (await cardName(id)) === 'Eye 試験の名前', `${original} -> ${await cardName(id)}`);
+    // 2026-12-14: 変更が 1 件以上ある時も、帯（position: fixed なので頁の横のはみ出しには出ない）が画面に収まり、「出る」が全部見えて押せる。
+    const strip = await sh(`(()=>{const st=s.querySelector('#strip'), ex=s.querySelector('#bExit'), r=ex.getBoundingClientRect(), h=s.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      const out=[...st.querySelectorAll('select,button,.loc')].filter(e=>{const b=e.getBoundingClientRect(); return b.width>0&&(b.left<-0.5||b.right>innerWidth+0.5)}).map(e=>e.id||e.className);
+      return {count:s.querySelector('#nChg').textContent, sw:st.scrollWidth, cw:st.clientWidth, exitRight:Math.round(r.right), exitW:Math.round(r.width), exitHit:h===ex, out}})()`);
+    check('stripFitsWithChanges', Number(strip.count) >= 1 && strip.sw <= strip.cw && !strip.out.length && strip.exitRight <= width && strip.exitW >= 44 && strip.exitHit, JSON.stringify(strip));
     // 表紙（サイトの描く仕組みで描いた絵）を覚えておく。読み込み直した後も、同じ絵（変えた名前の絵）になっているかを見る。
     const cover = () => page.evaluate(([sel, id]) => { const c = document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(id)}"] [data-agent-art] canvas`); return c && c.width ? c.toDataURL() : null; }, [CARD, id]);
     await page.waitForTimeout(400);

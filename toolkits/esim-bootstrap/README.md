@@ -4,6 +4,16 @@
 
 ## 実行
 
+<a id="euicc-replay"></a>
+
+### 試験用eUICCの記録を照合する
+
+[freeEUICC-HW](https://github.com/cyyself/freeEUICC-HW) のような開発ボードで既に採った試験記録を使います。実回線や他のプロファイルを含む記録は使いません。[lpac](https://github.com/estkme-group/lpac/blob/main/docs/USAGE.md) の `profile list` の結果を1回につき1行のJSONとして、追加直後（無効）、有効、無効、削除後（空）の順に標準入力から渡します。識別子を含む入力はGitの外で管理してください。
+
+リポジトリのルートで `node toolkits/esim-bootstrap/euicc-replay.mjs --test-card < snapshots.ndjson` を実行します。最初の3件のICCID、ISD-P AIDが同一で、各一覧の件数と状態が一致すると、メモリ内の模擬環境で issued → enabled → disabled → deleted を確認できます。入力の異常時には内容を表示せずに終了します。カードへの命令や通信は行いません。
+
+### 既存の模擬環境
+
 Node.js 22.13以上（今回の検証は26.0.0）、追加npm依存なし。
 
 ```sh

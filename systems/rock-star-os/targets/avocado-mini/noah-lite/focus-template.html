@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>潮音 | mii Focus</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#092e46;background:linear-gradient(#88d4fb,#e9fcfe 56%,#289cc4 56%,#023e64);font-family:system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
+body.dark{color:white;background:linear-gradient(#03152e,#164464 56%,#075072 56%,#001427)}
+svg{position:fixed;top:56%;width:100%;height:44%;pointer-events:none}main{position:relative;text-align:center;padding:24px 0}small{font-weight:600;letter-spacing:.17em}h1{font-size:21px;font-weight:500;letter-spacing:.16em}
+#dial{display:grid;place-items:center;width:min(69vw,310px);aspect-ratio:1;margin:24px auto;border-radius:50%;background:#ffffffd9;color:#09344b;box-shadow:0 15px 60px #00213e24}
+.dark #dial{background:#041e39eb;color:#fff}
+.ring #dial{background:radial-gradient(closest-side,var(--face,#eefaff) 95%,transparent 96%),conic-gradient(#00b5ba var(--left,100%),#83a4b866 0)}
+.dark{--face:#08243a}.dark.ring #dial{--face:#08243a}
+#clock{font:500 clamp(44px,11vw,76px) system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
+button{cursor:pointer;border:0;padding:0 19px;height:50px;border-radius:28px;background:white;color:#08304e;font-size:16px;margin:4px}#start{background:#062740;color:white;border:1px solid #b6ebff}button:focus-visible{outline:4px solid #ffc954}
+#status{color:white;text-shadow:0 1px 5px #002;min-height:26px}
+</style>
+<body class="@STYLE@">
+<svg viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#6bdddf" opacity=".45" d="M0 22 Q250 2 530 39 T1000 3 V320 H0Z"/>
+<path fill="#00779f" opacity=".6" d="M0 29 Q250 102 490 48 T1000 50 V320 H0Z"/>
+<path fill="#034975" opacity=".8" d="M0 112 Q210 45 550 113 T1000 77 V320 H0Z"/>
+<path fill="#062647" opacity=".7" d="M0 149 Q190 230 590 160 T1000 191 V320 H0Z"/>
+</svg>
+<main><small>MII　 /　 OCEAN FOCUS</small><h1>海辺の集中タイマー</h1>
+<div id="dial"><span id="clock" role="timer"></span></div>
+<button id="start">開始</button><button id="reset">リセット</button>
+<button id="theme" aria-pressed="true" @HIDDEN@>ダークモード</button>
+<p id="status" role="status">集中する時間を始めましょう</p></main>
+<script>
+const byId=id=>document.getElementById(id), total=@MINUTES@*60000;
+let left=total, deadline=0;
+function paint(){
+  if(deadline) left=Math.max(0,deadline-Date.now());
+  if(!left){deadline=0;byId('status').textContent='終了です。ひと休みしましょう'}
+  const s=Math.ceil(left/1000);
+  byId('clock').textContent=[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
+  byId('dial').style.setProperty('--left',100*left/total+'%');
+  byId('start').textContent=deadline?'一時停止':left===total?'開始':left?'再開':'もう一度';
+}
+byId('start').onclick=()=>{
+  paint();
+  if(!left)left=total;
+  deadline=deadline?0:Date.now()+left;
+  byId('status').textContent=deadline?'集中しています':'一時停止中';
+  paint();
+};
+byId('reset').onclick=()=>{deadline=0;left=total;byId('status').textContent='リセットしました';paint()};
+byId('theme').onclick=e=>e.target.setAttribute('aria-pressed',document.body.classList.toggle('dark'));
+paint();setInterval(paint,200);
+</script></body></html>

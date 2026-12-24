@@ -320,3 +320,15 @@ void test('the words: every audience has its language, the guest audience is Eng
   const files = [...readdirSync(new URL('../lib/eye/', import.meta.url)).map(name => '../lib/eye/' + name), '../components/eye-gate.tsx'];
   for (const file of files) assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), 'utf8'), /princeton/i, file);
 });
+
+void test('Eye の帯: 狭いスマホでは、変更の数がアイコンに重なり（ボタンの幅は件数で変わらない）、場所の印も縮む。どれも max-width の中だけ（1280px は変えない）', async () => {
+  const { EYE_KIT_CSS } = await import('../lib/eye/kit-css.ts');
+  const narrow = [...EYE_KIT_CSS.matchAll(/@media\(max-width:(\d+)px\)\{([^\n]*)\}/g)].map(([, width, body]) => [Number(width), body]);
+  const at = width => narrow.filter(([w]) => width <= w).map(([, body]) => body).join('\n');
+  assert.match(at(390), /\.strip #bChg i\{position:absolute/);
+  assert.match(at(390), /\.strip \.loc\{flex:0 1 70px;min-width:44px\}/);
+  assert.match(at(320), /\.strip\{gap:4px/);
+  assert.doesNotMatch(at(1280), /#bChg i|\.loc\{flex:0 1/);
+  const outside = EYE_KIT_CSS.split('\n').filter(line => !line.startsWith('@media')).join('\n');
+  assert.doesNotMatch(outside, /#bChg i\{position:absolute/);
+});

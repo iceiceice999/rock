@@ -38,7 +38,7 @@ Eve で作った自分用 Agent の設計に、「手」（外に起こせる操
 - **手が無い設計は、今と同じ文字の並びで保存される事**（`hands: []` を足さない）。今ある「保存済みの設計と一致するか」の比べ方（`JSON.stringify`）と、今ある試験を壊さない。
 - 自分用 Agent の画面に「この Agent が持つ手」を出す（設定が開いていて、手がある時だけ）。Eve の相談が手を提案する所は、作業票 296。
 
-### 3.3 表（migration は `0090_noah_hands.sql`。番号は、始める時と PR の直前に確かめる）
+### 3.3 表（migration は `0094_noah_hands.sql`。番号は、始める時と PR の直前に確かめる）
 
 - `noah_mandates`: `id`、本人、`agent_id`、`design_digest`（同意した時の設計の digest）、`hands`（JSON）、`level`（`none`・`contact`・`payout`・`document`）、`destinations`（`"verified"` か、ID の JSON の列）、`sends_per_day`、`signups_per_month`、`mode`（`auto`・`confirm`）、`acks`（JSON。決まりに許す文が無い相手のうち、本人が注意を読んで同意した相手の ID と、その注意の文の版）、`text_version`、`agreed_at`、`expires_at`、`revoked_at`。1 つの Agent に、生きている委任状は 1 つ。
 - `noah_hand_calls`（**足すだけ**。state だけ進む）: `id`、本人、`agent_id`、`run_id`、`seq`、`hand`、`destination`、`target_key`、`args_digest`（引数の SHA-256。引数そのものは置かない）、`mandate_id`、`decision`（`run`・`skip`・`ask`）、`reason`（下の印）、`state`（`claimed`・`sent`・`failed`・`unknown`・`skipped`）、`created_at`、`settled_at`。`send` と `identity` の手は、`(本人, hand, destination, target_key)` で `state != 'skipped'` の行が 1 つだけ（部分の一意の索引）。同じ実行の同じ番（`run_id`・`seq`）も 1 つだけ。

@@ -1,0 +1,324 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { journal } from '../scripts/eve-revenue-orders.mjs';
+import {
+  digest,
+  orderRequest,
+  orderRoot,
+  privateDir,
+  save,
+  trustFor,
+} from '../scripts/eve-revenue-evidence.mjs';
+import {
+  allocate,
+  report,
+  render,
+  writeReport,
+} from '../scripts/eve-reinvestment.mjs';
+
+const now = Date.parse('2026-12-31T14:59:59Z');
+const item = (id, costYen, benefitYen) => ({
+  id,
+  costYen,
+  benefitYen,
+  basis: '架空の30日分の削減額',
+});
+const plan = {
+  owner: 'own',
+  month: '2026-12',
+  scope: 'mock',
+  reserveYen: 1000,
+  adjustmentsYen: 500,
+  monthLimitYen: 6000,
+  freeCashYen: 7000,
+  committed: [{ id: 'taken', costYen: 1000 }],
+  candidates: [
+    item('large', 4500, 8000),
+    item('tool', 2500, 4500),
+    item('process', 2500, 4600),
+    item('loss', 10, 5),
+  ],
+};
+const account = {
+  route: 'own',
+  month: plan.month,
+  scope: plan.scope,
+  netYen: 8000,
+};
+function fixture(t) {
+  const base = mkdtempSync(join(tmpdir(), 'reinvestment-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const dir = privateDir(join(base, 'reinvestment'));
+  function book(
+    route,
+    {
+      seller = route === 'own' ? '123' : '456',
+      deposit = 'private-deposit-' + route,
+      direct = 1000,
+      legacy = false,
+    } = {},
+  ) {
+    const root = orderRoot(base, legacy ? undefined : route);
+    const config = { route, seller },
+      keys = {};
+    for (const name of ['broker', 'market', 'jev', 'wallet']) {
+      const pair = generateKeyPairSync('ed25519');
+      keys[name] = pair.privateKey;
+      config[name] = pair.publicKey.export({ type: 'spki', format: 'pem' });
+    }
+    const trust = trustFor(config);
+    save(join(privateDir(root), 'keys.json'), JSON.stringify(config));
+    const ledger = journal(root);
+    try {
+      ledger.bind(trust);
+      ledger.add({
+        source: { id: '12', url: 'https://coconala.com/requests/12' },
+        price: 10000,
+        quantity: 1,
+        due: '2026-12-30',
+        projected: 999999,
+        terms: 'x',
+      });
+      const entry = ledger.rows()[0];
+      const folder = privateDir(join(root, entry.id));
+      function proof(step, role, fields, values) {
+        const request = orderRequest(entry, trust, step, fields);
+        const body = { request: digest(request), ...values };
+        const signature = sign(
+          null,
+          Buffer.from(JSON.stringify(body)),
+          keys[role],
+        ).toString('base64');
+        save(
+          join(folder, step + '.proof.json'),
+          JSON.stringify({ body, signature }),
+        );
+        return digest(body);
+      }
+      const work = {
+        room: '42',
+        order: 'signed-order',
+        artifact: 'private-work',
+      };
+      ledger.update(entry, 'delivered', { ...work, agent: 'worker' });
+      const acceptance = proof(
+        'accepted',
+        'market',
+        { ...work, requestId: entry.deliver },
+        { status: 'accepted', acceptedAt: now },
+      );
+      const reference = proof(
+        'paid',
+        'wallet',
+        { ...work, acceptance },
+        {
+          status: 'bank_posted',
+          postedAt: now,
+          currency: 'JPY',
+          gross: 10000,
+          fee: 1000,
+          bank: 9000,
+          costFinal: true,
+          direct,
+          deposit,
+        },
+      );
+      ledger.update(entry, 'paid', {
+        acceptance,
+        acceptedAt: now,
+        reference,
+        deposit,
+        bank: 9000,
+        fee: 1000,
+        month: plan.month,
+        direct,
+        net: 9000 - direct,
+      });
+      save(
+        join(root, 'reinvestment-owner.json'),
+        JSON.stringify({
+          owner: route,
+          scope: digest([trust.pin, entry.device]),
+        }),
+      );
+      const policy = join(dir, route + '.json');
+      save(
+        policy,
+        JSON.stringify({
+          ...plan,
+          owner: route,
+          scope: digest([trust.pin, entry.device]),
+        }),
+      );
+      return { root, folder, policy };
+    } finally {
+      ledger.close();
+    }
+  }
+  return { base, dir, book };
+}
+
+await test('名義・署名・月を照合し、赤字と利益を相殺しない。繰り返しても同額で元台帳は不変', (t) => {
+  const { base, book, dir } = fixture(t);
+  const { root } = book('own', { legacy: true });
+  book('company', { direct: 10000 });
+  const path = join(root, 'orders.sqlite'),
+    before = readFileSync(path);
+  const result = writeReport(base, now),
+    { own, company } = result.accounts;
+  assert.equal(own.confirmed, 1);
+  assert.equal(own.netYen, 8000);
+  assert.equal(own.proposedYen, 5000);
+  assert.equal(company.netYen, -1000);
+  assert.equal(company.proposedYen, 0);
+  assert.deepEqual(writeReport(base, now), result);
+  assert.deepEqual(readFileSync(path), before);
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /private-deposit|private-work|signed-order/,
+  );
+  assert.equal(statSync(join(dir, 'latest.json')).mode & 0o777, 0o600);
+  assert.equal(readFileSync(join(dir, 'latest.txt'), 'utf8'), render(result));
+  assert.equal(report(base, now + 1000).accounts.own.status, 'empty');
+  assert.equal(report(base, now - 1).accounts.own.status, 'unverified');
+});
+
+await test('入金未接続・条件未登録・停止・不一致を区別して提案しない', (t) => {
+  const { base, dir, book } = fixture(t);
+  assert.equal(report(base, now).accounts.own.netYen, null);
+  assert.equal(existsSync(orderRoot(base)), false);
+  const { root, policy } = book('own');
+  rmSync(policy);
+  assert.equal(report(base, now).accounts.own.status, 'conditions');
+  save(policy, JSON.stringify(plan));
+  assert.equal(report(base, now).accounts.own.status, 'check-policy');
+  save(join(root, 'STOP'), '');
+  assert.equal(report(base, now).accounts.own.status, 'stopped');
+  save(join(dir, 'STOP'), '');
+  assert.equal(report(base, now).accounts.company.status, 'stopped');
+});
+
+await test('予算内で候補を組み合わせ、費用・留保・調整・決定済みを一度だけ引く', () => {
+  const r = allocate(account, plan);
+  assert.equal(r.surplusYen, 5500);
+  assert.equal(r.budgetYen, 5000);
+  assert.equal(r.proposedYen, 5000);
+  assert.equal(r.estimatedNetYen, 4100);
+  assert.equal(r.remainingYen, 1500);
+  assert.deepEqual(
+    r.candidates.filter((c) => c.selected).map((c) => c.id),
+    ['tool', 'process'],
+  );
+  assert.equal(
+    allocate(account, { ...plan, freeCashYen: 2500 }).proposedYen,
+    2500,
+  );
+  assert.equal(
+    allocate(account, { ...plan, adjustmentsYen: 7000 }).proposedYen,
+    0,
+  );
+  assert.equal(
+    allocate(account, {
+      ...plan,
+      candidates: [item('a', 4200, 6200), item('b', 1000, 3000)],
+    }).proposedYen,
+    1000,
+  );
+  assert.equal(
+    allocate(account, { ...plan, monthLimitYen: 999 }).proposedYen,
+    0,
+  );
+  assert.equal(
+    allocate(account, { ...plan, candidates: [item('zero', 200, 200)] })
+      .proposedYen,
+    0,
+  );
+});
+
+await test('名義違い・月違い・根拠不備・不正金額・重複候補・決定済みの再提案を拒否', () => {
+  for (const invalid of [
+    { month: '2027-01' },
+    { scope: 'other' },
+    { reserveYen: -1 },
+    { freeCashYen: 0.1 },
+    { committed: null },
+    { candidates: [item('taken', 1, 10)] },
+    { candidates: [item('bad', 2, NaN)] },
+    { candidates: [item('one', 2, 4), item('one', 1, 3)] },
+    { candidates: [{ ...item('abc', 1, 2), basis: '' }] },
+  ])
+    assert.throws(() => allocate(account, { ...plan, ...invalid }));
+});
+
+for (const step of ['paid', 'accepted'])
+  await test(step + ' の署名の変更を検出し、もう一方の名義を保全', (t) => {
+    const { base, book } = fixture(t);
+    const { folder } = book('own');
+    book('company');
+    const path = join(folder, step + '.proof.json');
+    const obj = JSON.parse(readFileSync(path));
+    obj.signature = Buffer.alloc(64).toString('base64');
+    writeFileSync(path, JSON.stringify(obj));
+    const result = report(base, now).accounts;
+    assert.equal(result.own.status, 'unverified');
+    assert.equal(result.own.proposedYen, 0);
+    assert.equal(result.company.proposedYen, 5000);
+  });
+
+for (const settings of [{ seller: '123' }, { deposit: 'private-deposit-own' }])
+  await test(
+    '両方に同じ売主または明細があれば両方保留 ' + Object.keys(settings),
+    (t) => {
+      const { base, book } = fixture(t);
+      book('own');
+      book('company', settings);
+      for (const a of Object.values(report(base, now).accounts)) {
+        assert.equal(a.status, 'conflict');
+        assert.equal(a.proposedYen, 0);
+      }
+    },
+  );
+
+await test('端末の受注経路から名義を推定しない。売主と端末に結び付いた名義のみを使う', (t) => {
+  const { base, book } = fixture(t);
+  const { root } = book('own', { legacy: true });
+  const path = join(root, 'reinvestment-owner.json');
+  rmSync(path);
+  const pending = report(base, now);
+  assert.equal(pending.accounts.own.status, 'owner');
+  assert.equal(pending.accounts.company.netYen, null);
+  assert.equal(pending.awaitingOwner.length, 1);
+  save(path, JSON.stringify({ owner: 'company', scope: 'mismatch' }));
+  assert.equal(report(base, now).accounts.company.status, 'unverified');
+  save(
+    path,
+    JSON.stringify({ owner: 'company', scope: pending.awaitingOwner[0].scope }),
+  );
+  const { own, company } = report(base, now).accounts;
+  assert.equal(own.netYen, null);
+  assert.equal(company.netYen, 8000);
+  assert.equal(company.proposedYen, 0);
+});
+
+await test('専用台帳を別名義に付け替えた場合は保留', (t) => {
+  const { base, book } = fixture(t);
+  const { root } = book('company');
+  const file = join(root, 'reinvestment-owner.json');
+  save(
+    file,
+    JSON.stringify({ ...JSON.parse(readFileSync(file)), owner: 'own' }),
+  );
+  assert.equal(report(base, now).accounts.company.status, 'unverified');
+  assert.equal(report(base, now).accounts.own.netYen, null);
+});

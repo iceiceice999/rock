@@ -1,4 +1,5 @@
 'use client';
+import NoahAgentShare from './noah-agent-share';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { NoahAgentSource } from '@/lib/noah-agent-cards';
@@ -92,6 +93,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
       <Link className={styles.back} href="/noah/saved?tab=results">{t('保存した成果を見る')}</Link>
     </div>;
     return detail && job ? <NoahGuidedDetail id={id} mediaId={`${id}:job:${firstJob}`} name={t(job.title)} provider={detail.card.provider}
+      meta={<NoahAgentShare kind="project" id={id} name={detail.card.name} summary={detail.card.summary} />}
       topic={detail.card.topic} summary={t(job.output)} facts={[t('Noahで利用')]}
       usageCases={[{ title: t(job.title), input: t(job.input), output: t(job.output) }]}
       steps={[t(job.input), t('依頼内容を確認する'), t('結果を確認する')]}
@@ -145,6 +147,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     <NoahProjectShortcut id={id} name={card.name} />
   </section>;
   return <NoahGuidedDetail id={id} name={card.pinVideo?.gif ? card.name : card.pin?.title ?? card.name} provider={card.provider} summary={translated ?? card.summary} pin={card.pin}
+    meta={<NoahAgentShare kind="project" id={id} name={card.name} summary={translated ?? card.summary} />}
     assignedVideo={assignedVideo}
     guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}
     inlineOperation={embeddedSpace}

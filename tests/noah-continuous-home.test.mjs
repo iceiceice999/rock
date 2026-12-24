@@ -86,7 +86,9 @@ void test('compact tabs retain all as default and category changes reset the sou
   const t=mount(async()=>page(['a']));await t.home.flush();
   assert.equal(new URL(t.ui.calls[0].url,'https://noah.test').searchParams.get('source'),'');
   assert.equal(t.home.find('button','すべて')[0].props['aria-pressed'],true);
-  await t.home.click('接続できる');
+  const provider = t.home.find('select').find(node => node.props['aria-label'] === '提供元で絞り込む');
+  assert.ok(t.home.find('option','接続できる').some(option => option.props.value === 'noah'));
+  await t.home.change(provider, 'noah');
   assert.equal(new URL(t.ui.calls.at(-1).url,'https://noah.test').searchParams.get('source'),'noah');
   await t.home.click('すべて');
   assert.equal(new URL(t.ui.calls.at(-1).url,'https://noah.test').searchParams.get('source'),'');

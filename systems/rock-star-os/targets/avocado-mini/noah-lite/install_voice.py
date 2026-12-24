@@ -11,5 +11,5 @@ if __name__ == "__main__":
     info = json.loads(subprocess.check_output(["curl", "-fsSL",
         f"https://huggingface.co/api/models/{REPO}/revision/{REV}?blobs=true"]))
     for item in info["siblings"]:
-        if item["rfilename"] in ("onnx/model_quantized.onnx", "voices/jf_alpha.bin", "tokenizer.json"):
+        if item["rfilename"] in ("onnx/model_quantized.onnx", "voices/jm_kumo.bin", "voices/am_fenrir.bin", "tokenizer.json"):
             fetch(item, repo=REPO, revision=REV, folder=DEST)

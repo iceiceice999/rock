@@ -1,0 +1,163 @@
+#pragma once
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+
+// Bounded local plan, independent of network and model runtime. Demand evidence
+// is never a customer instruction. No money, application or settlement verb.
+namespace work {
+enum Kind : uint8_t { NONE, COPY, SOCIAL, ARTICLE, SLIDES, SCRIPT, QA };
+struct Service { const char *name; const char *label; unsigned price; };
+static const Service offers[] = {
+    {"-","-",0},{"copy","商品名",3500},{"social","投稿",3500},{"article","記事",3500},
+    {"slides","資料",5000},{"script","台本",5000},{"qa","手順",5000}
+};
+inline unsigned balance(Kind k) {
+    const unsigned price=offers[k].price;
+    return price ? price-price*22/100-price/10-160-20*50 : 0;
+}
+struct Lead {
+    uint32_t id=0, seen=0, ceiling=0;
+    uint16_t count=0, days=0;
+    Kind kind=NONE;
+};
+inline bool valid(const Lead &l) {
+    return l.id && l.kind>=COPY && l.kind<=QA && l.days && l.days<=365 && l.seen>=1767225600u;
+}
+enum Stage : uint8_t { UNUSED, PLAN, BUILD, REVIEW, INVALID };
+// A page is at most 24 half-width columns by 3 lines. Never split UTF-8.
+inline size_t wrap(const char *s, size_t at, char out[3][80]) {
+    for(unsigned y=0;y<3;y++){
+        unsigned n=0,w=0;
+        while(s[at]){
+            unsigned char c=s[at];
+            if(c=='\n'){++at;break;}
+            unsigned width=c<128?1:2, bytes=c<128?1:c<224?2:c<240?3:4;
+            if(w+width>24) break;
+            for(unsigned i=0;i<bytes && s[at];i++) out[y][n++]=s[at++];
+            w+=width;
+        }
+        out[y][n]=0;
+    }
+    return s[at]?at:0;
+}
+struct Row {
+    Lead lead{};
+    uint32_t seq=0;
+    Stage stage=UNUSED;
+    bool detached=false;
+    char draft[352]{};
+};
+struct Book {
+    static constexpr unsigned slots=8, market=6;
+    Row rows[slots]{};
+    uint32_t recent[64]{};
+    uint32_t next=0,total=0,scans=0,checked=0,refreshAt=0;
+    uint8_t cursor=0;
+    bool enabled=false, network=false;
+    unsigned waiting() const {
+        unsigned n=0;
+        for(auto &r:rows) if(r.stage==PLAN || r.stage==BUILD) ++n;
+        return n;
+    }
+    bool known(uint32_t id) const {
+        for(auto old:recent) if(old==id) return true;
+        for(unsigned i=0;i<market;i++) if(rows[i].lead.id==id) return true;
+        return false;
+    }
+    // Only a rolling public history may be evicted. Two personal drafts have
+    // dedicated slots, one per service. A new brief replaces only its own slot.
+    bool add(const Lead &l) {
+        if(!valid(l) || known(l.id) || next==UINT32_MAX) return false;
+        int pos=-1;
+        for(unsigned i=0;i<market;i++){
+            if(!rows[i].seq){ pos=i; break; }
+            if((rows[i].stage==REVIEW || rows[i].stage==INVALID) &&
+                    (pos<0 || rows[i].seq<rows[pos].seq)) pos=i;
+        }
+        if(pos<0) return false;
+        recent[cursor++%64]=l.id;
+        rows[pos]=Row{};
+        rows[pos].lead=l;
+        rows[pos].seq=++next;
+        rows[pos].stage=PLAN;
+        return true;
+    }
+    bool brief(Kind k, const char *input) {
+        if((k!=COPY && k!=SOCIAL) || next==UINT32_MAX || strlen(input)>100) return false;
+        const char *p=strchr(input,'|');
+        if(!p || p==input || p-input>36 || !p[1] || strlen(p+1)>63 || strchr(p+1,'|')) return false;
+        for(auto c=input;*c;c++) if((unsigned char)*c<32 || *c==127) return false;
+        Row &r=rows[market+(k==SOCIAL)];
+        if(r.stage==PLAN || r.stage==BUILD) return false;
+        if(!r.lead.id && r.stage==REVIEW && !strncmp(r.draft,input,strlen(input)) &&
+           r.draft[strlen(input)]=='\n') return false;
+        r=Row{};
+        r.seq=++next; r.lead.kind=k; r.stage=PLAN;
+        strcpy(r.draft,input);
+        return true;
+    }
+    bool generate(Row &r) {
+        const auto k=r.lead.kind;
+        int n=-1;
+        char *d=r.draft;
+        size_t cap=sizeof r.draft;
+        if(!r.lead.id) {
+            char item[101];
+            if(strlen(d)>=sizeof item) return false;
+            strcpy(item,d);
+            char *sep=strchr(item,'|');
+            if(!sep) return false;
+            *sep++=0;
+            size_t start=strlen(d);
+            cap-=start;
+            if(k==COPY) n=snprintf(d+start,cap,"\n名前案「マイ%s」「日々の%s」\nコピー「%s。」",item,item,sep);
+            if(k==SOCIAL) n=snprintf(d+start,cap,"\n【PR】%s。%s。\n写真案：全体と特徴がわかる寄りの縦写真。",item,sep);
+        } else {
+            // Portfolio samples. Never personalized with a listing or sent.
+            switch(k) {
+                case COPY: n=snprintf(d,cap,"文具の作例：朝の方眼／ひらくノート。コピー「片手でひらく、通勤の方眼ノート。」商標は未確認。"); break;
+                case SOCIAL: n=snprintf(d,cap,"【PR】ボタンひとつで集中タイマーを開始。青い小型端末です。写真案：指先とボタンを縦位置で。"); break;
+                case ARTICLE: n=snprintf(d,cap,"記事案「雨の日の自転車通勤」荷物をどう守る？ ①ぬれやすい場所 ②袋の選び方 ③出発前の確認。"); break;
+                case SLIDES: n=snprintf(d,cap,"図書館の予約案内：①待ち時間の悩み ②検索 ③予約 ④受取 ⑤試行の提案。冒頭「本を探す前に、スマホで予約。」"); break;
+                case SCRIPT: n=snprintf(d,cap,"パン屋の30秒台本：0秒 焼き上がり「朝の一枚」→3秒 生地をこねる手→15秒 窯を開く→25秒 棚に並べて店名。"); break;
+                case QA: n=snprintf(d,cap,"建設にコイン3枚必要なゲームの手順：所持3枚で建設→残0枚。所持2枚で建設→建設不可、残2枚。各回初期状態から確認。"); break;
+                default: return false;
+            }
+        }
+        if(n<=0 || size_t(n)>=cap) return false;
+        if(r.lead.id) {
+            const auto &l=r.lead;
+            const bool skip=l.count>10 || offers[k].price>l.ceiling;
+            const size_t len=strlen(d);
+            n=snprintf(d+len,cap-len,"\n#%lu 残%u日 応募%u件。%s",
+                (unsigned long)l.id,l.days,l.count,skip?"見送り":"利用条件・範囲・納期を確認");
+            if(n<=0 || size_t(n)>=cap-len) return false;
+        }
+        return true;
+    }
+    // One bounded transition per second. Idle time is never counted as work.
+    bool step(bool away) {
+        if(!enabled) return false;
+        Row *pick=nullptr;
+        for(auto &r:rows) if((r.stage==PLAN || r.stage==BUILD) && (!pick || r.seq<pick->seq)) pick=&r;
+        if(!pick) return false;
+        auto &r=*pick;
+        if(r.stage==PLAN) { r.stage=BUILD; return true; }
+        bool ok=generate(r);
+        r.stage=ok?REVIEW:INVALID;
+        r.detached=away;
+        if(ok && total<UINT32_MAX) ++total;
+        return true;
+    }
+    bool sane() const {
+        for(unsigned i=0;i<slots;i++) {
+            auto &r=rows[i];
+            if(!r.seq) continue;
+            if(r.seq>next || r.stage<PLAN || r.stage>INVALID || !memchr(r.draft,0,sizeof r.draft) ||
+               (i<market ? !valid(r.lead) : (r.lead.id || r.lead.kind!=(i==market?COPY:SOCIAL)))) return false;
+        }
+        return true;
+    }
+};
+} // namespace work

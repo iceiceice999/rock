@@ -1,4 +1,5 @@
 'use client';
+import NoahScamGuard from '@/components/noah-scam-guard';
 import NoahPushSettings from '@/components/noah-push-settings';
 import NoahTrustSettings from '@/components/noah-trust-settings';
 import NoahOAuthSettings from '@/components/noah-oauth-settings';
@@ -37,12 +38,14 @@ export default function NoahPreferences() {
   };
   return <main className={styles.page}>
     <header className={styles.heading}><h1>{t('操作の設定')}</h1></header>
+    {query.get('guard') === '1' && <NoahScamGuard />}
     <NoahManagementPage groupId="connections" view={view} embedded>{panels[view]}</NoahManagementPage>
     <NoahLanguageSetting />
     <NoahAppearanceSetting />
     <NoahMascotMotionSetting />
     <NoahHapticsSetting />
     <NoahAdultSetting />
+    {query.get('guard') !== '1' && <nav className={styles.settingsLinks}><Link href="/noah/preferences?guard=1">詐欺チェックと大切な人への連絡</Link></nav>}
     <NoahTrustSettings />
     <NoahPushSettings />
     <NoahOAuthSettings />
