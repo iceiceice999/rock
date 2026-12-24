@@ -141,6 +141,20 @@
       "date": "2026-12-25",
       "time": null,
       "area": "eve",
+      "title": "MacのEveでAgentを設計し、別のLLMに渡す",
+      "detail": "端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。EveをMacに入れ、クラウドの空きに依存せず端"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-mac.mjs",
+      "id": "2026-12-25-eve-341aeb"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
       "title": "次の仕事を作るAgent",
       "detail": "新着と前回の成果から、重複しない仕事を提案する設計例をホームから開く。",
       "source": {
