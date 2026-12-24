@@ -6,6 +6,7 @@ import { sha } from '../toolkits/noah-coconala/jobs.mjs';
 import { applyAction, deliverAction } from './eve-revenue-actions.mjs';
 import { digest, numeric, orderRequest, readInput, trustFor, verifiedBody } from './eve-revenue-evidence.mjs';
 import { verifyEntry } from './eve-reinvestment.mjs';
+import { copyPolicy, delegatedCopyReview } from './eve-revenue-unattended.mjs';
 import { workerRules } from './eve-revenue-scheme.mjs';
 import { NOAH_SOURCE_LIMIT } from '../lib/noah-agent-upload.ts';
 import { readNoahArchive } from '../lib/noah-source-archive.ts';
@@ -66,12 +67,14 @@ function evidence(root, row, r, device, trust, now) {
   const review = proof('review', {
     room: r.room, order: r.order, artifact: r.artifact, fields: o.scheme.acceptance,
   });
-  check(review.pass === true && review.humanReviewed === true);
   const delivery = proof('deliver', {
     room: r.room, order: r.order, artifact: r.artifact, review: digest(review),
     requestId: r.deliver, action: deliverAction(r),
   });
   check(delivery.allowed === true && delivery.ownerApproved === true && delivery.platformPermitted === true);
+  check((review.pass === true && review.humanReviewed === true) ||
+    (r.delegation === digest(approval) && delivery.unattended === true && delivery.reviewPolicy === copyPolicy &&
+      delegatedCopyReview(o, trust.route, approval, order, review)));
   const paid = verifyEntry(root, row, device, trust, now);
   return paid.bank - paid.direct;
 }

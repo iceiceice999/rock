@@ -13,6 +13,7 @@ import type { NoahDetailDemo, NoahDetailOutcome, NoahDetailTopSample, noahDetail
 import styles from './noah-detail-top.module.css';
 
 export type NoahDetailTopProps = {
+  delivery?: ReactNode;
   sample: NoahDetailTopSample;
   name: string;
   provider?: string;
@@ -116,6 +117,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
       <Who name={name} provider={provider} meta={meta} />
     </div>
     <Outcome outcome={props.outcome ?? { kind: 'unknown' }} line={line} scoped={props.outcomeScoped} />
+    {props.delivery}
     <div className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     {props.doing && <Doing doing={props.doing} />}
@@ -133,6 +135,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
       <li className={styles.frame} data-frame="3"><span className={styles.frameLabel}>{t('返る物')}</span><p className={styles.frameText}>{demo.get}</p></li>
     </ol>
     <button type="button" className={styles.again} onClick={() => setRun((n) => n + 1)}>{t('もう一度見る')}</button>
+    {props.delivery}
     <div className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={holders} comments={comments} />
@@ -154,6 +157,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
       </div>
     </div>
     {/* 押した時に、ふたが開く（短い動き。CSS だけ）。押した物は、今の接続のボタンそのもの。 */}
+    {props.delivery}
     <div className={`${styles.action} ${styles.round}`} onClickCapture={() => setOpened(true)}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={null} comments={comments} />
@@ -166,6 +170,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     </div>
     {line && ('text' in line ? <p className={styles.line}>{line.text}</p>
       : <p className={styles.line}><span>{line.give}</span><span className={styles.arrow} aria-hidden="true">→</span><span>{line.get}</span></p>)}
+    {props.delivery}
     <div className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={holders} comments={comments} />

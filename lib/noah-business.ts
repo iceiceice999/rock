@@ -174,7 +174,14 @@ const UPWORK_EARN: NoahAccountEarn = {
 };
 const FIVERR_EARN: NoahAccountEarn = {
   routes: ['own'],
-  signup: { level: 'document', live: null },
+  signup: {
+    level: 'document', live: true,
+    basis: {
+      text: 'You will need a smartphone with a working camera to take photos of your ID and a selfie.',
+      source: 'https://help.fiverr.com/hc/en-us/articles/6348992414097-Verifying-your-identity-as-a-new-freelancer',
+      checkedOn: '2026-12-24',
+    },
+  },
   api: {
     text: 'Write and send your message from your AI agent. You review each message before it goes out.',
     source: 'https://help.fiverr.com/hc/en-us/articles/53902507852561-Using-Fiverr-MCP-as-a-freelancer',

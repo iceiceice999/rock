@@ -117,3 +117,15 @@ void test('配備する形のクラウドが、選べるモデルを鍵のある
   assert.deepEqual(await (await ask({ authorization: 'Bearer ' + key }, 'paid')).json(), { models: [] });
   assert.equal((await ask({})).status, 401);
 });
+
+void test('Agentモードで設計だけQwenに引き継ぎ、作成と実行のモデルを保つ', async () => {
+  const models = { build: eveCloudBuildModels[0], run: eveCloudBuildModels[1] };
+  const { ui, page, chosen, open } = table([...eveCloudModels], { agentMode: true, models });
+  await open();
+  await page.click('設計だけQwenにする');
+  assert.deepEqual({ ...chosen.at(-1) }, { ...models, design: qwen });
+  assert.ok(ui.calls.every(request => request.method === 'GET'));
+  const old = table([], { agentMode: true });
+  await old.open();
+  assert.equal(old.page.find('button', '設計だけQwenにする')[0].props.disabled, true);
+});
