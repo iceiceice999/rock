@@ -8,6 +8,7 @@ Skyの **Toolそのものの実装**、Toolを作るための **SDK**、接続�
 
 | フォルダ | 種類 | 何か | Sky catalogとの関係 |
 | --- | --- | --- | --- |
+| [`material-transfer/`](material-transfer/) | 研究試作 | 応答だけから仮想素子の使い方を学び、判断と記憶を移す数値実験 | 登録・装置接続なし |
 | [`sky-tool-sdk/`](sky-tool-sdk/) | SDK | Tool作者向けのpackage、サンプル、契約。既存ツールにコードを足してSkyの商品にする | Toolを登録する入口 |
 | [`sky-mcp-connector/`](sky-mcp-connector/) | connector | MCPの接続先と権限を管理するPC内の共通Connector（`servers → connect → prepare → execute`） | 全MCP Toolの接続経路 |
 | [`mr/`](mr/) | adapter | `Mr.` の固定原本（[`vendor/mr/`](../vendor/mr/)）をSkyへ接続するRock側の実装 | `coconala`・`mr-free-article`・`mr-citations`・`mr-delivery` |

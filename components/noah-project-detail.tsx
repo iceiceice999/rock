@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { NoahAgentSource } from '@/lib/noah-agent-cards';
 import { eveNoahProjectHref, type NoahProjectDetail as Detail } from '@/lib/noah-project-view';
+import { NOAH_CLOUD_PROFILES } from '@/lib/noah-cloud-contract';
 import { NOAH_COLLECTION_LABELS } from '@/lib/noah-collection';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
 import NoahGuidedDetail from './noah-guided-detail';
@@ -94,6 +95,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     </div>;
     return detail && job ? <NoahGuidedDetail id={id} mediaId={`${id}:job:${firstJob}`} name={t(job.title)} provider={detail.card.provider}
       meta={<NoahAgentShare kind="project" id={id} name={detail.card.name} summary={detail.card.summary} />}
+      delivery={{ destination: 'work', example: t(job.output), connect: true }}
       topic={detail.card.topic} summary={t(job.output)} facts={[t('Noahで利用')]}
       usageCases={[{ title: t(job.title), input: t(job.input), output: t(job.output) }]}
       steps={[t(job.input), t('依頼内容を確認する'), t('結果を確認する')]}
@@ -150,6 +152,11 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     meta={<NoahAgentShare kind="project" id={id} name={card.name} summary={translated ?? card.summary} />}
     assignedVideo={assignedVideo}
     guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}
+    delivery={!training && detail.connection.kind !== 'setup' ? {
+      destination: space ? 'provider' : 'work', connect: !space,
+      example: ltxMotionStudio ? t('写真から作った動画') : card.pin?.get || (detail.connection.kind === 'cloud' && NOAH_CLOUD_PROFILES[detail.connection.profile]?.description
+        ? t(NOAH_CLOUD_PROFILES[detail.connection.profile].description) : (translated || card.summary)?.slice(0, 180)),
+    } : undefined}
     inlineOperation={embeddedSpace}
     artSummary={translated ? detail.card.summary : undefined} original={translated ? detail.card.summary : undefined}
     intro={!training && detail.connection.kind === 'setup' ? <NoahRegistrationStatus key={id} id={id} /> : undefined}
@@ -173,6 +180,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
         <div id="noah-project-use" tabIndex={-1} className={styles.usage}>
           {detail.connection.kind === 'cloud' ? <NoahCloudAgent key={id} projectId={id} profile={detail.connection.profile} providerFamilyId={detail.connection.providerFamilyId} />
             : space ? <details className={styles.installation}><summary>{t('Noah経由のAPI操作と仕事履歴')}</summary>
+              <Link className={styles.routeLink} href="/noah#noah-results">{t('成果のタイムライン')}</Link>
               <NoahProviderRunner key={id} projectId={id}/>
               <Link className={styles.routeLink} href="/noah/activity">{t('Noahの仕事履歴を開く')}</Link>
             </details> : <NoahProviderRunner key={id} projectId={id}/>}
