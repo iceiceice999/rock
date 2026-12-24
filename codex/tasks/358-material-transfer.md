@@ -22,3 +22,9 @@
 | `node toolkits/material-transfer/demo.mjs --table toolkits/material-transfer/sample.json --runs 80` | 人工の応答表から幅4を選択。80件移行。2,560問中2,533問正解 |
 
 次に確かめる対象は実測した応答の再現性、素子間の干渉、保持時間、読み出しによる変化。実験に使える物質や装置は指定されていない。
+
+## リポジトリの検査
+
+- `npm run repository:check`、`npm run map:check`、`npm run design:check`、`node_modules/.bin/oxlint tests/material-transfer.test.mjs toolkits/material-transfer/*.mjs` は合格。この版の設計検査名は `design:check`。
+- OpenSSL 3 を PATH の先頭に置き、`TMPDIR=/private/tmp npm run verify` を実行。型・lint 合格後、ルートのテスト8,451件中8,444件合格、6件スキップ。専用の作業環境に Mini 用の依存がなく、`undici` の解決先を確認する1件が失敗した。
+- `npm ci --prefix sites/avocado-mini --offline --ignore-scripts --no-audit --no-fund` でロック済みの依存を用意し、`node --test tests/undici-dependency-security.test.mjs` は4件とも合格。テストと依存定義は変更していない。`verify` の後半は `npm run fashion:package:check` から `npm run noah:harvest:check` まで順に実行しすべて合格。ビルド、資産参照640件、仕事API 1,918項目を含む。全工程を一括で再実行した結果ではない。
