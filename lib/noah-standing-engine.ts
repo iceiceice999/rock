@@ -72,6 +72,11 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       contentCipher: null, bodySha256: null, askExpiresAt: null, state: 'new', push: 'pending', pushAfter: immediate ? now : standingPushAfter(now, agent.timeZone), createdAt: now,
     }).catch(() => false);
   }
+  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。 */
+  async function handNotice(ownerId: string, agentId: string, code: string, dedupeKey: string) {
+    const agent = await store.agent(ownerId, agentId);
+    if (agent) await notice(agent, code, dedupeKey, true);
+  }
   const dayNotice = (agent: StandingAgentRow, code: string) => notice(agent, code, `${code}:${standingUtcDay(deps.now())}`);
 
   // ---------------- 5.1 出来事を足す ----------------
@@ -421,7 +426,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     return { ran: true, ...await run({ ownerId }) };
   }
 
-  return { enqueue, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
+  return { enqueue, handNotice, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
 }
 export type NoahStandingEngine = ReturnType<typeof createNoahStandingEngine>;
 /** 画面に返す知らせの形に開く（開けない行は、題名と本文を空にして返す。行は隠さない）。 */
