@@ -15,7 +15,8 @@ static bool wasA;
 static bool wasT, wasV, armedKey, notice;
 static uint32_t vSince, noticeAt;
 static Approval approval;
-static char ticket[33], site[41];
+static char ticket[33], site[41], trustLine[97];
+static bool trustApproval;
 static bool muteHold;
 static auto &speaker = M5Cardputer.Speaker;
 static Frame frame;
@@ -53,13 +54,17 @@ static void paint() {
     if (dirty || state != previous) {
         lcd.fillScreen(paper);
         lcd.setFont(&fonts::lgfxJapanGothic_16);
-        label(9, 5, mode == APPROVE ? "Noah  入力確認" : (mode == HOME || mode==ENTRY) ? "Noah" : "Eve");
+        label(9, 5, mode == APPROVE ? (trustApproval ? "Noah  操作確認" : "Noah  入力確認") : (mode == HOME || mode==ENTRY) ? "Noah" : "Eve");
         label(152, 5, linked() ? "Mac  ON" : "Mac  OFF", linked() ? green : ink);
         lcd.drawFastHLine(9, 27, 222, ink);
         const char *bottom = vibrator::enabled ? "T 集中   V 振動ON   Enter Eve" : "A 常駐  T 集中  Enter Eve";
         if(mode==ENTRY) {
             desk::paint();
             bottom="Enter 次へ   Del 消す/戻る";
+        } else if (mode == APPROVE && trustApproval) {
+            label(9, 34, trustLine);
+            label(9, 53, message);
+            bottom = "Enter 許可   Del やめる";
         } else if (mode == APPROVE) {
             char row[21]{};
             strncpy(row, site, 20);
@@ -148,7 +153,7 @@ static void paint() {
     painted = now;
     lcd.fillRect(8, 95, 224, 6, 0xe71c);
     if (mode == APPROVE) {
-        lcd.fillRect(8, 95, 224 - min(224u, unsigned((now-started)*224/45000)), 6, orange);
+        lcd.fillRect(8, 95, 224 - min(224u, unsigned((now-started)*224/(trustApproval ? 60000 : 45000))), 6, orange);
         return;
     }
     unsigned pos = (now/12)%193;
@@ -227,22 +232,31 @@ static bool receive(char *line) {
         Serial.println("LOCAL START 5");
     } else if (!strncmp(cmd, "SAY ", 4)) {
         speak(strtoul(cmd+4, nullptr, 10));
-    } else if (!strncmp(cmd, "ASKREG ", 7)) {
-        char *id = line + 11;
+    } else if (!strncmp(cmd, "ASKREG ", 7) || !strncmp(cmd, "ASKTRUST ", 9)) {
+        bool trust = !strncmp(cmd, "ASKTRUST ", 9);
+        char *id = cmd + (trust ? 9 : 7);
         char *host = strchr(id, ' ');
         if (!host) return true;
         *host++ = 0;
-        char *field = strchr(host, ' ');
+        char *field = strchr(host, trust ? '\t' : ' ');
         if (!field) return true;
         *field++ = 0;
-        if (!validId(id) || !*host || strlen(host)>40 ||
-            strspn(host, "abcdefghijklmnopqrstuvwxyz0123456789.:-") != strlen(host) ||
-            !*field || strlen(field)>39 || !linked() || (mode != HOME && mode != IMAGE && mode != SAVED)) {
+        lcd.setFont(&fonts::lgfxJapanGothic_16);
+        const bool validText = trust
+            ? strlen(host)<sizeof(trustLine) && strlen(field)<=96 && lcd.textWidth(host)<=222 && lcd.textWidth(field)<=222
+            : strlen(host)<=40 && strspn(host, "abcdefghijklmnopqrstuvwxyz0123456789.:-")==strlen(host) && strlen(field)<=39;
+        if (!validId(id) || !*host || !*field || !validText || !linked() || (mode != HOME && mode != IMAGE && mode != SAVED)) {
             Serial.println("REG BUSY");
             return true;
         }
         strcpy(ticket, id);
-        strcpy(site, host);
+        trustApproval = trust;
+        if (trust) {
+            strcpy(trustLine, host);
+            site[0] = 0;
+        } else {
+            strcpy(site, host);
+        }
         approval = {};
         mic.end();
         localTone=false;
@@ -304,6 +318,7 @@ static bool receive(char *line) {
     } else if (!strncmp(cmd, "ASK ", 4) && mode == DECODE && cmd[4] && strlen(cmd+4)<sizeof(message)) {
         change(CHECK, cmd+4);
     } else if (!strcmp(cmd, "SAVED") && mode == BUILD) change(SAVED, "Mac に保存しました");
+    else if (!strncmp(cmd, "SAVED ", 6) && mode == BUILD) change(SAVED, cmd+6);
     else if (!strcmp(cmd, "FAIL") && (mode == BUILD || mode == DECODE)) change(ERROR, "処理失敗・再試行");
     return true;
 }
@@ -380,12 +395,13 @@ static void tick() {
     if (local.test && !local.active) local=LocalFocus{};
     if (mode==HOME && before!=(local.left+999)/1000) dirty=true;
     if (mode == APPROVE) {
-        bool reject = M5Cardputer.Keyboard.isKeyPressed('b') || M5Cardputer.Keyboard.isKeyPressed('B');
+        bool reject = trustApproval ? M5Cardputer.Keyboard.keysState().del
+            : M5Cardputer.Keyboard.isKeyPressed('b') || M5Cardputer.Keyboard.isKeyPressed('B');
         // Diagnostics for the fictitious two-field test only. Never report text.
         if (!strcmp(site, "demo.example") && (press || reject)) {
             Serial.printf("REG KEY %s %s\n", ticket, reject ? "B" : "ENTER");
         }
-        auto decision = approval.update(millis()-started, linked(), down, reject);
+        auto decision = approval.update(millis()-started, linked(), down, reject, trustApproval ? 60000 : 45000);
         if (decision != Approval::WAIT) {
             speaker.end();
             Serial.printf("REG %s %s\n", decision == Approval::ALLOW ? "ALLOW" :

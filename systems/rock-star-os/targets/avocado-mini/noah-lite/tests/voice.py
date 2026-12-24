@@ -70,3 +70,38 @@ with tempfile.TemporaryDirectory() as directory:
         assert b'LOCAL PULL\n' in peer.sent
         assert b'LOCAL ACK a1234567 1\n' in peer.sent
     assert len(list(eve.ROOT.rglob('*.json'))) == 1
+
+
+# The same queue supplies the owner and revision. A timeout never submits a decision.
+import os
+import time
+import approvals
+
+os.environ["NOAH_LOCAL_COOKIE"] = "synthetic"
+owner = "owner-v1:" + "b" * 64
+row = {"id": "request-one", "revision": 4, "category": "money_out", "target": "sample.test",
+       "amountMinor": 123, "currency": "JPY", "expiresAt": int(time.time() * 1000) + 5000}
+decisions = []
+
+
+def api(port, cookie, decision=None, scope=None):
+    assert port == 8123 and cookie == "synthetic"
+    if decision is None:
+        return {"open": True, "ownerScope": owner, "waiting": [row]}
+    decisions.append((decision, scope))
+
+
+def ask(port, client, first, second, record, expires, trust):
+    assert client is None and trust and expires > time.time()
+    assert (first, second) == ("支払い 123円", "sample.test")
+    return "ALLOW"
+
+
+seen = set()
+approvals.poll_trust(None, 8123, seen, api, lambda *args, **kwargs: "EXPIRE")
+assert not decisions
+approvals.poll_trust(None, 8123, seen, api, ask)
+assert not decisions
+approvals.poll_trust(None, 8123, set(), api, ask)
+assert decisions == [({"action": "decide", "requestId": "request-one", "via": "device",
+                      "revision": 4, "answer": "approve"}, owner)]

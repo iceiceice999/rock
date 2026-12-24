@@ -1,5 +1,7 @@
 """One local, expiring decision per field. The transport never needs stored values."""
 import json
+import os
+from http.client import HTTPConnection
 from history import DIR, directory, recorder
 import re
 import secrets
@@ -10,20 +12,21 @@ import time
 SOCKET = DIR / "confirm.sock"
 
 
-def decide(port, client, host, field, record, expires):
-    if not re.fullmatch(r"[a-z0-9.-]{1,40}", host) or not re.fullmatch(r"[一-龠ァ-ヶぁ-んー・（）A-Za-z]{1,13}", field):
+def decide(port, client, host, field, record, expires, trust=False):
+    if not trust and (not re.fullmatch(r"[a-z0-9.-]{1,40}", host) or not re.fullmatch(r"[一-龠ァ-ヶぁ-んー・（）A-Za-z]{1,13}", field)):
         return "ERROR"
     token = secrets.token_hex(16)
     deadline = time.monotonic() + 3  # initial READY timeout
     partial = b''
     heartbeat = False
     ping = 0
-    port.write(f"EVE ASKREG {token} {host} {field}\n".encode())
+    command, separator = ("ASKTRUST", "\t") if trust else ("ASKREG", " ")
+    port.write(f"EVE {command} {token} {host}{separator}{field}\n".encode())
     record("SENT")
     ready = False
     try:
         while time.monotonic() < deadline:
-            if select.select([client], [], [], 0)[0]:
+            if client is not None and select.select([client], [], [], 0)[0]:
                 return "CANCEL"
             if time.monotonic() - ping > 1:
                 port.write(b"EVE PING\n")
@@ -48,7 +51,7 @@ def decide(port, client, host, field, record, expires):
                 if ready or line[3:] != [b"1"]:
                     return "TONE_ERROR"
                 ready = True
-                deadline = time.monotonic() + 45.5  # allow delivery of device EXPIRE
+                deadline = time.monotonic() + (60.5 if trust else 45.5)  # allow delivery of device EXPIRE
                 record("READY")
             elif ready and host == "demo.example" and line[1] == b"KEY" and line[3:] in ([b"ENTER"], [b"B"]):
                 record("KEY_" + line[3].decode())
@@ -114,3 +117,80 @@ def poll(server, port, available):
                     record("ERROR")
                 except OSError:
                     pass
+
+
+TRUST_LABELS = {
+    "money_out": "支払い", "payout_account": "受取口座", "identity": "本人確認",
+    "personal": "本人情報", "signup": "登録", "send": "送信", "publish": "公開", "work": "下ごしらえ",
+}
+
+
+def trust_api(port, cookie, decision=None, owner=None):
+    connection = HTTPConnection("127.0.0.1", port, timeout=2)
+    headers = {"Origin": f"http://127.0.0.1:{port}", "Cookie": cookie}
+    try:
+        if decision is None:
+            connection.request("GET", "/api/noah/trust", headers=headers)
+        else:
+            headers.update({"Content-Type": "application/json", "X-Rock-Owner-Scope": owner})
+            connection.request("POST", "/api/noah/trust", json.dumps(decision), headers)
+        response = connection.getresponse()
+        if response.status != 200:
+            return {}
+        return json.loads(response.read(192 * 1024 + 1))
+    finally:
+        connection.close()
+
+
+def trust_lines(row):
+    category, target = TRUST_LABELS.get(row.get("category")), row.get("target")
+    if not category or not isinstance(target, str) or not target or not target.isprintable():
+        return None
+    amount = row.get("amountMinor")
+    if amount is not None:
+        currency = row.get("currency") or "円"
+        if type(amount) is not int or amount < 0 or amount > 10**12 or not re.fullmatch(r"[A-Z]{3}|円", currency):
+            return None
+        if currency in ("JPY", "円"):
+            category += f" {amount}円"
+        else:
+            category += f" {amount} {currency}最小単位"
+    if len(category) + len(target) > 48 or len(target.encode()) > 96:
+        return None
+    return category, target
+
+
+def poll_trust(port, api_port, shown, api=trust_api, ask_device=decide):
+    cookie = os.environ.get("NOAH_LOCAL_COOKIE")
+    if not cookie:
+        return
+    try:
+        data = api(api_port, cookie)
+        if not isinstance(data, dict) or data.get("open") is not True:
+            return
+        owner, queue = data.get("ownerScope"), data.get("waiting")
+        if not isinstance(owner, str) or not re.fullmatch(r"owner-v1:[a-f0-9]{64}", owner) or not isinstance(queue, list):
+            return
+        shown.intersection_update((owner, row.get("id")) for row in queue if isinstance(row, dict) and isinstance(row.get("id"), str))
+        for row in queue:
+            if not isinstance(row, dict):
+                continue
+            request_id, revision, expires = row.get("id"), row.get("revision"), row.get("expiresAt")
+            if (not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_:-]{1,120}", request_id)
+                    or type(revision) is not int or revision < 1 or type(expires) is not int
+                    or expires <= time.time() * 1000 or (owner, request_id) in shown):
+                continue
+            lines = trust_lines(row)
+            if not lines:
+                continue
+            answer = ask_device(port, None, *lines, lambda event: None, expires / 1000, trust=True)
+            if answer != "BUSY":
+                shown.add((owner, request_id))
+            if answer in ("ALLOW", "DENY") and time.time() * 1000 < expires:
+                api(api_port, cookie, {
+                    "action": "decide", "requestId": request_id, "via": "device", "revision": revision,
+                    "answer": "approve" if answer == "ALLOW" else "deny",
+                }, owner)
+            return
+    except (OSError, ValueError, TypeError, KeyError):
+        return

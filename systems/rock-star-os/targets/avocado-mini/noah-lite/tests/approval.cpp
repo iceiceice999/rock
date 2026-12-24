@@ -17,4 +17,8 @@ int main() {
     assert(a.update(6100, true, true, true) == Approval::DENY);
     assert(a.update(45000, true, false, false) == Approval::EXPIRE);
     assert(a.update(100, false, true, false) == Approval::EXPIRE);
+    Approval trust;
+    assert(trust.update(45000, true, false, false, 60000) == Approval::WAIT);
+    assert(trust.update(59999, true, false, false, 60000) == Approval::WAIT);
+    assert(trust.update(60000, true, false, false, 60000) == Approval::EXPIRE);
 }

@@ -39,16 +39,18 @@ def transcribe(pcm):
         return text
 
 
-def generate(request, previous, folder):
+def generate(request, previous, folder, api_port=None, utterance=None):
     focus = build_focus(request, previous, folder)
     if focus:
         return focus
     result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
-                            input=json.dumps(dict(request=request, previous=previous)),
+                            input=json.dumps(dict(request=request, previous=previous, apiPort=api_port, utterance=utterance)),
                             text=True, capture_output=True, timeout=155, check=True)
     data = json.loads(result.stdout)
     kind, content = data["task"], data["content"]
     print("Eve selected", kind, data["model"], flush=True)
+    if kind == "agent":
+        return previous, "つくった: " + content
     extension = {"image":".png", "code":".html", "translate":".txt", "answer":".txt"}[kind]
     name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + extension
     if kind == "image":
@@ -70,11 +72,13 @@ def generate(request, previous, folder):
     return (content if kind == "code" else previous), outcome(kind, request, content)
 
 
-def session(port, pool, server=None, assistant=None):
+def session(port, pool, server=None, assistant=None, api_port=None):
     expires = 0
     pcm = pending = task = None
     previous = ""
-    last_ping = ready = last_pull = 0
+    last_ping = ready = last_pull = last_trust = 0
+    utterance = None
+    shown_trust = set()
     busy = False
     while True:
         now = time.monotonic()
@@ -83,6 +87,9 @@ def session(port, pool, server=None, assistant=None):
             last_ping = now
         if server and not task and pcm is None and not pending and not busy:
             approvals.poll(server, port, now-ready < 4)
+            if api_port and now-ready < 4 and now-last_trust >= 5:
+                last_trust = now
+                approvals.poll_trust(port, api_port, shown_trust)
         if task and task.done():
             try:
                 if pending:
@@ -93,7 +100,10 @@ def session(port, pool, server=None, assistant=None):
                         send_image(port, result)
                     else:
                         previous = result
-                        port.write(b"EVE SAVED\n")
+                        if spoken.startswith("つくった: "):
+                            port.write(("EVE SAVED " + spoken + "\n").encode())
+                        else:
+                            port.write(b"EVE SAVED\n")
                     pending = None
                     try:
                         speak(port, spoken)
@@ -101,6 +111,7 @@ def session(port, pool, server=None, assistant=None):
                         print("Speech unavailable, result retained", flush=True)
                 else:
                     pending = task.result()
+                    utterance = str(uuid.uuid4())
                     if assistant:
                         pending = assistant.confirm(pending)
                         expires = time.monotonic() + 60
@@ -155,13 +166,17 @@ def session(port, pool, server=None, assistant=None):
                 pending = None
                 port.write(b"EVE FAIL\n")
                 continue
-            task = pool.submit(assistant.generate if assistant else generate, pending, previous, ROOT)
+            if assistant:
+                task = pool.submit(assistant.generate, pending, previous, ROOT)
+            else:
+                task = pool.submit(generate, pending, previous, ROOT, api_port, utterance)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--serial", required=True)
     parser.add_argument("--assistants", action="store_true")
+    parser.add_argument("--api-port", type=int, choices=range(1, 65536), metavar="PORT")
     args = parser.parse_args()
     assistant = None
     if args.assistants:
@@ -187,7 +202,7 @@ def main():
                             session(port, pool, assistant=assistant)
                         else:
                             with approvals.listen() as server:
-                                session(port, pool, server)
+                                session(port, pool, server, api_port=args.api_port)
                 except (OSError, SerialException) as exc:
                     if assistant:
                         print("USB接続待ち。ほかのEveを終了してください。", type(exc).__name__, flush=True)
