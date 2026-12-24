@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- 検証中 [352 Noahの成果とEveのAgentモード](352-noah-result-timeline.md)（2026-12-25）。
+- ✅ [352 Noahの成果とEveのAgentモード](352-noah-result-timeline.md)（2026-12-25、main 直接反映 `a6b07eef2e5`、Sites v431）。公開後の表示検査に合格。初回表示、電源条件、追加7表の確認状況は作業票に記載。
 - ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
 - ✅ [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)（PR #390）。決定の記録・年表・索引を更新。
 - ✅ [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)（PR #393）。照合済みの着金を表示。
