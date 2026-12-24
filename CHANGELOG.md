@@ -1,4 +1,5 @@
 ## 2026-12-24
+- SPIDER の Chrome 拡張公開鍵の検出を、パスと値の厳密な照合・回帰試験で修正（PR #392）。
 - Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・調べ物・雑用を、Qwenと本人が端末に入れたほかのモデルに分けて任せる（[PR #389](https://github.com/iceiceice999/rock/pull/389)）。
 
 ## 2026-12-22
