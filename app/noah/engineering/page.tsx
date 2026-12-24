@@ -20,6 +20,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Noa
     return <DeviceWorkspace key={JSON.stringify(target)} initialSelection={target} />;
   }
   const selection = noahEngineeringSelection(params);
-  const starter = !selection.step && params.starter === 'club-agenda' ? params.starter : undefined;
+  const starter = !selection.step && (params.starter === 'club-agenda' || params.starter === 'work-planner') ? params.starter : undefined;
   return <NoahEngineering manageListings={params.manage === 'listings'} manageSales={params.manage === 'sales'} {...selection} starter={starter} draftLocale={NOAH_LOCALES.find(value => value === params.lang)} />;
 }

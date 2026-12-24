@@ -53,6 +53,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
     if (!view || agent?.id !== id) return <NoahDetailPending href={'/noah/engineering?personal=' + encodeURIComponent(id)} />;
     return <NoahGuidedDetail
       id={agent.id} name={agent.name} summary={agent.summary} privateAgent
+      delivery={{ destination: 'work', example: agent.outcome }}
       facts={[t('本人用')]}
       action={<a className={detail.primary} href="#noah-personal-use">{t('使う')}</a>}
       intro={<section className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>

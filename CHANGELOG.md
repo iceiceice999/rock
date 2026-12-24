@@ -1,4 +1,25 @@
+## 2026-12-25
+- [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
+- [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
+- [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
+- [Eveのクラウド取引](codex/tasks/318-eve-monthly-orders.md#cloud-orders)に、応募と納品の送信結果照会、独立検収、銀行への着金照合を追加。取引接続は未設定（mainへの直接反映分）。
+- [作業票358](codex/tasks/358-material-transfer.md)。[仮想素子の応答を測って記憶と学習結果を移す実験](toolkits/material-transfer/)を追加。移行元停止後に9,600問中9,487問正解、不適合のみの500件は全て見送り。実物への移行は未検証（main直接反映分 `0a7ab66d2de`）。
+- [作業票357](codex/tasks/357-sky300.md)。SkyのPC用接続に300件の調査台帳と24サービス向けの端末内処理を追加。Eveで比較する本人用Agentと入力例を確認（main直接反映分 `525a412c0a7`）。
+- [Eveの案件別の自動運転](codex/tasks/318-eve-monthly-orders.md#unattended)を追加。本人名義の委任・独立検収・着金を照合し、確認が必要な案件だけ保留。Macで定期検索を確認、実取引は接続待ち（mainへの直接反映分）。
+- [作業票353](codex/tasks/353-eve-next-work.md)。Eveが新着と進捗から次の仕事を選び、必要な時だけLLMを使う。Macの定期処理を登録し、運営用画面で仕事案と試作を選べるようにした。main直接反映 `9635aef413c`、Sites v432。
+- [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
+
 ## 2026-12-24
+- [止まっている物を全部終わらせる設計書](docs/noah/codex-master-design-20261223.md)と[分身の設計書](docs/noah/proxy-agent-design-20261224.md)、作業票 328〜332・340〜356 を追加（文書だけ）。
+
+
+## 2026-12-23
+- [作業票 328](codex/tasks/328-eve-role-table-release.md)の Mac 実機確認。main `504115be9` の指定試験 37 件合格（11.36 秒）。Ollama の `qwen2.5-coder:7b`（`dae161e27b0e`）で本人確認待ちに到達（144.22 秒、取得 70.66 秒）。現行 Sites v430 で既定の Eve 相談の返答を確認。新しい役割表の公開と本番表示は、別件 D1 migration 0094・0095 の適用条件の確認待ち（公開前確認は約 5 分）。無料実行器の版は Cloudflare ログイン待ちで未取得。
+- Web版のEveに[役割表](docs/services/eve-language.md#crew-web)を追加。設計・手順づくり・実行のモデルを別々に選べる。クラウドのQwen 3.8 27Bに対応（[PR #394](https://github.com/iceiceice999/rock/pull/394)）。
+- 仕事を取る Agent が、本人の電話・面談・顔・声・居場所・資格・実体験が要る募集を外すようにした（`lib/sky-gig-desk.ts` の `personNeeded`）。AI だけで、遠隔で終わる仕事だけに応募する。
+- [Dove](docs/services/noah-dove.md)に、クラウドワークスの公開の仕事と、本人が募集の頁を開いて送る応募を追加。[売り場ごとの決まり](docs/services/noah-earn-venues.md)を記録。設定は閉じたまま。
+- [Noah の詳細の見本 d](codex/tasks/324-noah-detail-outcome.md)を追加。照合済みの着金を表示し、既定は a（PR #393）。
+- [Dove](docs/services/noah-dove.md)（仕事を取ってくる Agent）を追加。応募を暗号の箱に入れ、本人の Mac が 1 回だけ送り、結果を Agent へ返す（作業票 350・351）。設定 `NOAH_DOVE` は閉じたまま。migration 0095 は本番に当てていない。
 - [2026-12-22 の音声メモの設計書](docs/noah/memo-20261222-design.md)と作業票 323〜327 を追加。記録だけで、コードと設定は変えていない（PR #390）。
 - SPIDER の Chrome 拡張公開鍵の検出を、パスと値の厳密な照合・回帰試験で修正（PR #392）。
 - Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・調べ物・雑用を、Qwenと本人が端末に入れたほかのモデルに分けて任せる（[PR #389](https://github.com/iceiceice999/rock/pull/389)）。

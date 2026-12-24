@@ -17,7 +17,7 @@ export const day = (ms = Date.now()) =>
 export const digest = (value) => sha(JSON.stringify(value));
 export const numeric = (s) =>
   typeof s === 'string' && /^[1-9]\d{0,19}$/.test(s);
-const yen = (v) => Number.isSafeInteger(v) && v >= 0 && v < 100000000;
+export { validatePayment } from '../lib/eve-revenue-payment.ts';
 function check(valid, reason) {
   if (!valid) throw Error(reason);
 }
@@ -127,25 +127,4 @@ export function verifiedBody(proof, request, trust) {
     '対象または署名の不一致',
   );
   return body;
-}
-
-export function validatePayment(p, r, now) {
-  const o = r.offer;
-  check(
-    p.status === 'bank_posted' &&
-      p.currency === 'JPY' &&
-      typeof p.deposit === 'string' &&
-      /^[A-Za-z0-9_-]{1,100}$/.test(p.deposit) &&
-      p.gross === o.price &&
-      yen(p.fee) &&
-      yen(p.bank) &&
-      p.bank > 0 &&
-      p.bank + p.fee === p.gross &&
-      p.costFinal === true &&
-      yen(p.direct) &&
-      Number.isSafeInteger(p.postedAt) &&
-      p.postedAt <= now &&
-      p.postedAt >= r.acceptedAt,
-    '着金・手数料・直接費が一致しません',
-  );
 }

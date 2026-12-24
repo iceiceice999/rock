@@ -24,6 +24,7 @@ export type NoahAskItem = {
   /** 一覧で読んだ時だけ: その依頼の Agent（接続の系列の ID）。 */
   agentId?: string;
   delivery?: 'missing_image';
+  standing?: true;
   result?: NoahReceivedResult; note?: string;
   cloudFiles?: NoahCloudFile[];
   usageReceipt?: NoahWorkUsageReceipt;
