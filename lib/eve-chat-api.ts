@@ -3,7 +3,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_PROFILES, noahCloudDigest, noahCloudId } from './noah-cloud-contract.ts';
 import { noahSearchTerms, noahSearchMatcher } from './noah-search-terms.ts';
-import { eveChatContext, type EveChatMessage, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
+import { eveChatContext, eveKeptHands, eveWorkHands, type EveChatMessage, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
 import { isEveParticipantAgent } from './noah-eve-participant.ts';
 import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
@@ -28,7 +28,7 @@ export function eveChatCandidates(entries: DirectoryEntry[], query: string): Eve
     return score > 0 ? [{ score, candidate: { id, name: card.name.slice(0, 100), summary: card.summary.slice(0, 300) } }] : [];
   }).sort((a, b) => b.score - a.score).slice(0, 6).map(match => match.candidate);
 }
-type Dependencies = { authenticate: (request: Request) => Promise<string>; directory: () => Promise<DirectoryEntry[]>; authorize: (owner: string, target: string, action: string, digest: string, confirmed: boolean) => Promise<void>; runtime: (body: Record<string, unknown>) => Promise<Response>; available: boolean };
+type Dependencies = { authenticate: (request: Request) => Promise<string>; directory: () => Promise<DirectoryEntry[]>; authorize: (owner: string, target: string, action: string, digest: string, confirmed: boolean) => Promise<void>; runtime: (body: Record<string, unknown>) => Promise<Response>; available: boolean; /** 手を持つ設計を出してよいか（作業票 350。NOAH_DOVE）。省くと、手は全部捨てる。 */ hands?: () => boolean };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 // Only the current request gets coaching instructions. Keep the transcript and catalog query unchanged.
 function creationAssistant(messages: EveChatMessage[]) {
@@ -71,6 +71,11 @@ export function createEveChatApi(deps: Dependencies) {
       if (!response.ok) { await response.body?.cancel(); return json({ error: response.status === 429 ? 'クラウドの利用枠が埋まっています。時間をおいて再送できます。会話はこの端末に残っています。' : '返答を受け取れませんでした。時間をおいてもう一度送信してください。' }, response.status === 429 ? 429 : 503); }
       const result = parseEveChatReply(await response.json(), candidates);
       if (!result) return json({ error: '設計案を読み取れませんでした。もう一度送信してください。' }, 502);
+      if (result.plan) {
+        const { hands, ...plan } = result.plan;
+        const chosen = deps.hands?.() ? eveWorkHands(body.messages.at(-1).content) ?? hands ?? eveKeptHands(body.messages) : undefined;
+        result.plan = chosen ? { ...plan, hands: chosen } : plan;
+      }
       return json({ ...result, candidates, ownerScope });
     } catch (error) {
       if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'Noahを読み直して利用を開始してください。' }, 401);
