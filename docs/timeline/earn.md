@@ -8,7 +8,7 @@
 
 ◐ 2026-12-22　**Agentの仕事は「取る」から「作る」へ進める**　— 本人名義で仕事を取り、お金を生む物を作って育てる。最初に作る物は未定。　〔設計書だけ: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)<br>
 │<br>
-◐ 2026-12-22　**給付の申請もれを探すAgentと5人の試行**　— 候補を案内し、回答は端末に置く。申請は本人。作業票 325・326。　〔設計書だけ: `codex/tasks/325-noah-benefit-finder.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
+● 2026-12-22　**給付の申請もれを探すAgentと5人の試行**　— 候補を案内し、回答は端末に置く。申請は本人。作業票 325・326。　〔コードあり: `docs/services/noah-benefit-finder.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>
 ● 2026-12-21　**実利益からAgentの提案と制作手順を選ぶ**　— 同条件の案件で着金と確定直接費、失注を比較し、新規の仕事だけに反映する。根拠の撤回と赤字で標準版に戻す。　〔コードあり: `scripts/eve-revenue-feedback.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L19)<br>
 │<br>
