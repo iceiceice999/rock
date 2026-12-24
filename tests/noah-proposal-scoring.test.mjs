@@ -263,16 +263,46 @@ function recorded() {
   return { result, ledger: recordRun(emptyLedger(), { result, ...details }) };
 }
 
-void test('台帳: 同じ回は 1 行。中身が違う 2 回目は誤り。文は入らない', () => {
+void test('台帳: 同じ回は 1 行。送った後に中身が違えば誤り。文は入らない', () => {
   const { result, ledger } = recorded();
   assert.deepEqual(ledger.rows.map((row) => [row.candidateId, row.meanWeighted, row.baselineMeanWeighted, row.uplift, row.sentAt, row.outcome]), [['a', 90, 50, 1.8, null, 'pending']]);
   const sent = markSent(ledger, 'run-001', SENT);
   assert.equal(recordRun(sent, { result, ...details }), sent);
-  assert.throws(() => recordRun(ledger, { result, ...details, category: '別の種類' }), code('RUN_CONFLICT'));
+  assert.throws(() => recordRun(sent, { result, ...details, category: '別の種類' }), code('RUN_CONFLICT'));
   assert.throws(() => recordRun(emptyLedger(), { result: { ...result, winner: null }, ...details }), code('NO_WINNER'));
   assert.throws(() => recordRun(emptyLedger(), { result, ...details, postingRef: '募集の文を そのまま' }), code('POSTING_REF'));
   assert.throws(() => recordRun(emptyLedger(), { result, ...details, date: '2027-02-30' }), code('DATE'));
   assert.ok(!JSON.stringify(ledger).includes('作り物の文'));
+});
+
+void test('台帳: 人が 2 位を選んだら、その案の値が入る。門で外れた案と知らない案は誤り', () => {
+  const one = board(['a', 'b', 'c'], { baseline: 'b' });
+  // c は 1 人目 1 点・2 人目 4 点。平均の点は (20 + 80) ÷ 2 = 50、基準の平均は 2.5。出発点の b は (40 + 40) ÷ 2 = 40。倍率は 50 ÷ 40 = 1.25。
+  const sheets = [one.sheet('judge-one', { a: 5, b: 2, c: 1 }, ['a', 'b', 'c']), one.sheet('judge-two', { a: 5, b: 2, c: 4 }, ['a', 'c', 'b'])];
+  const result = one.run(sheets);
+  assert.deepEqual(order(result), ['a', 'c', 'b']);
+  const [row] = recordRun(emptyLedger(), { result, ...details, chosen: 'c' }).rows;
+  assert.deepEqual([row.candidateId, row.approach, row.author, row.meanWeighted, row.baselineMeanWeighted, row.uplift, row.chosenBy], ['c', 'c-way', 'c-writer', 50, 40, 1.25, 'person']);
+  assert.deepEqual(row.criteria, flat(2.5));
+  assert.equal(recordRun(emptyLedger(), { result, ...details, chosen: 'a' }).rows[0].chosenBy, 'score');
+  assert.equal(recordRun(emptyLedger(), { result, ...details }).rows[0].chosenBy, 'score');
+  assert.throws(() => recordRun(emptyLedger(), { result, ...details, chosen: 'unknown' }), code('CHOSEN'));
+  const failed = okGates().map((item) => (item.gate === 'off_platform' ? { ...item, ok: false } : item));
+  assert.throws(() => recordRun(emptyLedger(), { result: one.run(sheets, { machine: { ...one.machine, c: failed } }), ...details, chosen: 'c' }), code('CHOSEN'));
+  const alone = board(['a', 'b']);
+  assert.equal(recordRun(emptyLedger(), { result: alone.run([alone.sheet('judge-one', { a: 5, b: 2 }, ['a', 'b'])]), ...details, chosen: 'b' }).rows[0].uplift, null);
+});
+
+void test('台帳: 送る前なら選び直せる。送った後は書き換えない', () => {
+  const { result, ledger } = recorded();
+  const again = recordRun(ledger, { result, ...details, chosen: 'c' });
+  assert.deepEqual(again.rows.map((row) => [row.candidateId, row.meanWeighted, row.chosenBy]), [['c', 40, 'person']]);
+  assert.deepEqual(recordRun(again, { result, ...details }), ledger);
+  const sent = markSent(again, 'run-001', SENT);
+  assert.equal(recordRun(sent, { result, ...details, chosen: 'c' }), sent);
+  assert.throws(() => recordRun(sent, { result, ...details }), code('RUN_CONFLICT'));
+  // まだ送っていない行は、人が選んだ数に入れない。
+  assert.deepEqual([summarize(again).chosenByPerson, summarize(sent).chosenByPerson, summarize(markSent(ledger, 'run-001', SENT)).chosenByPerson], [0, 1, 0]);
 });
 
 void test('台帳: 送る前に結果は入らない。進む向きだけ変えられる', () => {
@@ -312,7 +342,7 @@ void test('台帳: 14 日ちょうどでは締めない。過ぎたら「返事�
 /** 作り物の台帳の行。 */
 const ledgerRow = (index, outcome, criteria, more = {}) => ({
   runId: `made-up-${index}`, date: '2027-01-01', venue: 'made-up-venue', postingRef: `ref-${index}`, category: '表づくり', rubricVersion: 1, candidateId: 'a', approach: 'plain', author: 'writer', meanWeighted: 60,
-  criteria: { ...flat(3), ...criteria }, baselineMeanWeighted: null, uplift: null, agreement: null, judges: ['judge-one'], split: false, sentAt: outcome === 'pending' ? null : SENT, outcome, outcomeAt: outcome === 'pending' ? null : later(15), incomeMinor: null, currency: null, ...more,
+  criteria: { ...flat(3), ...criteria }, baselineMeanWeighted: null, uplift: null, agreement: null, judges: ['judge-one'], split: false, chosenBy: 'score', sentAt: outcome === 'pending' ? null : SENT, outcome, outcomeAt: outcome === 'pending' ? null : later(15), incomeMinor: null, currency: null, ...more,
 });
 const near6 = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} と ${expected}`);
 
@@ -454,13 +484,18 @@ void test('コマンド: 隠す → 採点表 2 枚 → まとめ → 記録 →
   const recordArgs = ['record', '--run', run, '--ledger', ledger, '--date', '2027-01-01', '--venue', 'made-up-venue', '--posting-ref', 'ref-001', '--category', '表づくり'];
   assert.equal(JSON.parse(ok(...recordArgs, '--json')).added, true);
   assert.equal(JSON.parse(ok(...recordArgs, '--json')).added, false);
+  // 送る前に、人が 2 位の案へ選び直す。
+  const second = read(path.join(run, 'result.json')).table[1].candidateId;
+  assert.deepEqual(JSON.parse(ok(...recordArgs, '--candidate', second, '--json')), { added: false, replaced: true, runs: 1 });
+  assert.equal(read(ledger).rows[0].candidateId, second);
+  bad(/選んだ案がありません/u, ...recordArgs, '--candidate', 'unknown');
   bad(/まだ送っていない/u, 'outcome', '--ledger', ledger, '--run-id', 'made-up-run', '--outcome', 'replied', '--at', later(1));
   ok('sent', '--ledger', ledger, '--run-id', 'made-up-run', '--at', SENT);
   assert.match(ok('expire', '--ledger', ledger, '--now', later(14)), /ありませんでした/u);
   bad(/両方/u, 'outcome', '--ledger', ledger, '--run-id', 'made-up-run', '--outcome', 'hired', '--at', later(1), '--income', '10000');
   ok('outcome', '--ledger', ledger, '--run-id', 'made-up-run', '--outcome', 'hired', '--at', later(1), '--income', '10000', '--currency', 'JPY');
   const summary = JSON.parse(ok('summary', '--ledger', ledger, '--json'));
-  assert.deepEqual([summary.runs, summary.sent, summary.positives, summary.hired], [1, 1, 1, 1]);
+  assert.deepEqual([summary.runs, summary.sent, summary.positives, summary.hired, summary.chosenByPerson], [1, 1, 1, 1, 1]);
   assert.equal(readdirSync(base).concat(readdirSync(run)).filter((name) => name.endsWith('.tmp')).length, 0);
 });
 

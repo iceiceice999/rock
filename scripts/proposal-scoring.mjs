@@ -17,7 +17,7 @@ const COMMANDS = {
   blind: { required: ['run'], run: blind },
   'check-sheet': { required: ['run', 'sheet'], run: checkSheet },
   aggregate: { required: ['run'], run: aggregateRun },
-  record: { required: ['run', 'ledger', 'date', 'venue', 'posting-ref', 'category'], run: record },
+  record: { required: ['run', 'ledger', 'date', 'venue', 'posting-ref', 'category'], optional: ['candidate'], run: record },
   sent: { required: ['ledger', 'run-id', 'at'], run: sent },
   outcome: { required: ['ledger', 'run-id', 'outcome', 'at'], optional: ['income', 'currency'], run: outcome },
   expire: { required: ['ledger', 'now'], optional: ['days'], run: expire },
@@ -114,7 +114,7 @@ function aggregateRun(options) {
   if (result.baseline) lines.push(`出発点は ${result.baseline.rank} 位・${fixed(result.baseline.meanWeighted, 1)} 点。出発点との倍率: ${fixed(result.uplift)}`);
   lines.push(`採点者 ${result.judges.length} 人。採点者の一致: ${fixed(result.agreement)}`);
   if (result.inconsistentJudges.length) lines.push(`順位と点が食い違う採点者: ${result.inconsistentJudges.join('・')}`);
-  if (result.split) lines.push('採点が割れました。上の 3 つを読んで、人が決めてください。');
+  if (result.split) lines.push('採点が割れました。上の 3 つを読んで、人が決めてください。1 位と違う案は、record の --candidate で記録します。');
   return { json: result, lines };
 }
 
@@ -122,9 +122,9 @@ const readLedger = (options) => readJson(options.ledger);
 
 function record(options) {
   const before = readOptional(options.ledger, emptyLedger());
-  const after = recordRun(before, { result: readJson(inRun(options, 'result.json')), date: options.date, venue: options.venue, postingRef: options['posting-ref'], category: options.category });
+  const after = recordRun(before, { result: readJson(inRun(options, 'result.json')), date: options.date, venue: options.venue, postingRef: options['posting-ref'], category: options.category, chosen: options.candidate });
   if (after !== before) writeJson(options.ledger, after, options);
-  return { json: { added: after !== before, runs: after.rows.length }, lines: [after === before ? '同じ回は、もう記録してあります。' : `台帳に 1 行足しました（全部で ${after.rows.length} 行）。`] };
+  return { json: { added: after.rows.length > before.rows.length, replaced: after !== before && after.rows.length === before.rows.length, runs: after.rows.length }, lines: [after === before ? '同じ回は、もう記録してあります。' : after.rows.length > before.rows.length ? `台帳に 1 行足しました（全部で ${after.rows.length} 行）。` : '送る前なので、選んだ案を置き換えました。'] };
 }
 
 function changeLedger(options, change, message) {
@@ -157,6 +157,7 @@ function summary(options) {
     json: result,
     lines: [
       `記録 ${result.runs} 件・送った ${result.sent} 件・結果が決まった ${result.resolved} 件・返事 ${result.positives} 件（うち採用 ${result.hired} 件）`,
+      `送った応募のうち、人が点の 1 位と違う案を選んだ数: ${result.chosenByPerson} 件`,
       `返事の割合: ${rate(result.replyRate)}`,
       ...result.byApproach.map((row) => `  ${row.approach}: 送った ${row.sent} 件・決まった ${row.resolved} 件・返事 ${row.positives} 件・${rate(row.replyRate)}`),
       `出発点との倍率の平均: ${fixed(result.meanUplift)}`,

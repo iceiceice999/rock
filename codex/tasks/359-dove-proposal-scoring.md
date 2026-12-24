@@ -41,7 +41,7 @@ N は出発点を入れた数。既定は 6、上限は 10。今の 1 つだけ�
 | `lease_until` | 今の段を動かしている間の期限。空でよい |
 | `created_at`・`updated_at`・`finished_at` | 時刻（ミリ秒）。`finished_at` は空でよい |
 
-`noah_proposal_ledger`（台帳）: `owner_id`・`agent_id` と、`LedgerRow` の全部の列を snake_case にした物。主キーは `(owner_id, run_id)`。`criteria` と `judges` は JSON の文字。`split` は 0 か 1。`outcome` は `pending`・`none`・`viewed`・`replied`・`hired` の CHECK。応募文と募集の文の列は作らない。
+`noah_proposal_ledger`（台帳）: `owner_id`・`agent_id` と、`LedgerRow` の全部の列を snake_case にした物。主キーは `(owner_id, run_id)`。`criteria` と `judges` は JSON の文字。`split` は 0 か 1。`outcome` は `pending`・`none`・`viewed`・`replied`・`hired` の CHECK。`chosen_by` は `score`・`person` の CHECK。応募文と募集の文の列は作らない。
 
 `drizzle/meta/_journal.json` と `drizzle-main/meta/_journal.json` に 1 行ずつ足す。`db/schema.ts` に 2 つの表を足す。`npm run database:status` で状態の file を作り直す。`tests/database-status.test.mjs` と `tests/migration-union.test.mjs` は、足した表と file 名の分だけ直す。
 
@@ -124,7 +124,7 @@ export function scoringModels(author: unknown, available: readonly unknown[]): {
 - 出発点へ戻す時、出発点が機械の門で外れていたら、送らずに `failed` にする。
 - 箱へ入れる前に、選んだ文を引数の `text` に入れ、`handArgs('earn.proposal.send', …)` に通す。通らなければ `failed`。
 - 箱へ入れる役は、今の `createProposalDispatchExecutor`。`failed` が返ったら、`noah_hand_calls` を `failed` にする。`waitsOwner` が真なら、`noahStandingService().handNotice` で `hands:proposal` を知らせる。鍵は `hands:proposal:<call_id>`。割れた時は `hands:choose`、全部の案が門で外れた時は `hands:nochoice` を知らせる。2 つの文を `components/noah-standing.tsx` の `case 'hands:proposal'` の隣に足す。
-- `done` にする同じ batch で、`recordRun` の返した行を台帳へ足す。`postingRef` は募集の番号（例 `coconala_100`）、`venue` は `source`、`category` は `offer`。
+- `done` にする同じ batch で、`recordRun` の返した行を台帳へ足す。`sent_at` が空の行だけ、選び直しで置き換えてよい。送った後の行は書き換えない。`postingRef` は募集の番号（例 `coconala_100`）、`venue` は `source`、`category` は `offer`。
 - 作ってから 6 時間たっても `drafting` か `judging` の行は、出発点で今までの道へ戻す。72 時間たった `choosing` の行は `failed`。
 - どの段の前にも、委任状が生きている事と、4 つの範囲にブレーキが無い事を見る。だめなら `failed`。条件は `lib/noah-hands-dispatch.ts` の `LIVE` と同じ。`LIVE` は箱の表の名前を中に書いているので、表の名前を引数に取る関数 `liveHandCall(table: 'noah_hand_dispatches' | 'noah_proposal_scorings')` に直し、両方から呼ぶ（文を写さない）。
 - 暗号は `noahSnsCipher(NOAH_HANDS_KEY, 'noah-proposal-scoring-v1')`。`aad` は `scoring:<call_id>`。
@@ -138,7 +138,7 @@ export function scoringModels(author: unknown, available: readonly unknown[]): {
 - 応募が「送った」になった時、台帳の行に `markSent` を通す。通す所は `noahHandDispatchSettled` を呼ぶ 2 か所（`lib/noah-hands-device-server.ts`）で、`state === 'sent'` の時だけ。台帳に行が無い応募（出発点で戻した物）では、何もしない。
 - `lib/noah-hands-api.ts` の `KEYS` に 2 つ足す。
   - `proposal.outcome`: `agentId`・`callId`・`result`（`replied`・`hired`・`none`）。`setOutcome` を呼ぶ。別の本人の行は 404。戻せない向きは 409。
-  - `proposal.choose`: `agentId`・`callId`・`label`。`choosing` の行だけ。選べるのは、見せた 3 つのラベルだけ。選んだ文を今までの箱へ入れ、本人が選んだ候補を台帳へ記録する。`split` は `true` のまま残す。
+  - `proposal.choose`: `agentId`・`callId`・`label`。`choosing` の行だけ。選べるのは、見せた 3 つのラベルだけ。見せるのは、門を通った案だけ。`split` の時は本人が上位 3 つから選び、選んだ案を `recordRun` の `chosen` で記録する（台帳の `chosen_by` が `person` になる）。選んだ文を今までの箱へ入れる。`split` は `true` のまま残す。
 - 合図のたびに `expireStale(ledger, now, 14)` を、本人ごとの行に通す。
 - GET の `proposals` の隣に、`choices`（割れた物。上位 3 つの `label` と文だけ。作者とやり方は出さない）と `outcomes`（送った応募の最近の 30 件。募集の番号・送った日・今の結果）を足す。
 
@@ -163,7 +163,7 @@ export function scoringModels(author: unknown, available: readonly unknown[]): {
 | 3 | `eve-models` の返事に、使えるモデルが 2 つだけ | 採点しない。出発点の文が箱に 1 行。台帳 0 行 |
 | 4 | 募集が一覧に無い | 3 と同じ |
 | 5 | 採点者へ渡した中身を文字にする | `draft-1`・`sample-first`・モデルの名前・`baseline`・`seed`・`weight` が 0 件 |
-| 6 | 2 人の採点が逆の順 | 箱に 0 行。`choosing` が 1 行。GET の `choices` に 3 つ。`proposal.choose` の後、箱に 1 行 |
+| 6 | 2 人の採点が逆の順 | 箱に 0 行。`choosing` が 1 行。GET の `choices` に 3 つ。2 位を `proposal.choose` で選んだ後、箱に 1 行。台帳は 2 位の案で、`chosen_by` は `person` |
 | 7 | 一番点の高い案に `10+ years of experience` がある | その案を選ばない。次の案が箱に入る |
 | 8 | 全部の案が門で外れる | 箱に 0 行。手の記録は `failed` |
 | 9 | 採点の途中で委任状を止める | 箱に 0 行。`failed` |

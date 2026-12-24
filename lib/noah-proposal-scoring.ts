@@ -458,6 +458,8 @@ export type LedgerRow = {
   agreement: number | null;
   judges: string[];
   split: boolean;
+  /** score: 点で選んだ。person: 人が、点の 1 位と違う案を選んだ。 */
+  chosenBy: 'score' | 'person';
   /** 本人が送った後にだけ入る（ISO、UTC）。 */
   sentAt: string | null;
   outcome: LedgerOutcome;
@@ -494,26 +496,35 @@ export function validateLedger(ledger: Ledger): void {
   requireValue(unique(ledger.rows.map((row) => row.runId)), 'LEDGER', '台帳に、同じ回の番号の行が 2 つあります。');
 }
 
-export function recordRun(ledger: Ledger, input: { result: ScoringResult; date: string; venue: string; postingRef: string; category: string }): Ledger {
+/**
+ * 送る案を台帳に入れる。chosen は、人が選んだ候補の ID（無い時は、点の 1 位）。
+ * 送る前なら、同じ回をもう一度呼んで選び直せる。送った後の行は書き換えない。
+ */
+export function recordRun(ledger: Ledger, input: { result: ScoringResult; date: string; venue: string; postingRef: string; category: string; chosen?: string }): Ledger {
   validateLedger(ledger);
   const { result, date, venue, postingRef, category } = input;
-  requireValue(result.winner !== null, 'NO_WINNER', '選ばれた案が無いので、記録できません。');
+  const chosenId = input.chosen ?? result.winner;
+  requireValue(chosenId !== null, 'NO_WINNER', '選ばれた案が無いので、記録できません。');
   requireValue(validDate(date), 'DATE', '日付は YYYY-MM-DD の形にしてください。');
   requireValue(isText(venue) && chars(venue) <= 60 && isText(category) && chars(category) <= 60, 'LABEL', '売り場と種類は 1〜60 文字にしてください。');
   requireValue(typeof postingRef === 'string' && POSTING_REF.test(postingRef), 'POSTING_REF', '募集の番号は、番号か SHA-256 だけにしてください。文は入れられません。');
-  const winner = result.table.find((row) => row.candidateId === result.winner);
-  requireValue(winner, 'RESULT', '結果の表に、選ばれた案がありません。');
+  const chosen = result.table.find((row) => row.candidateId === chosenId);
+  requireValue(chosen, 'CHOSEN', '結果の表に、選んだ案がありません。');
+  requireValue(chosen.gateFailures.length === 0, 'CHOSEN', '門で外れた案は選べません。');
+  const baselineMean = result.baseline?.meanWeighted ?? null;
   const row: LedgerRow = {
     runId: result.runId, date, venue, postingRef, category, rubricVersion: result.rubricVersion,
-    candidateId: winner.candidateId, approach: winner.approach, author: winner.author, meanWeighted: winner.meanWeighted, criteria: { ...winner.criteria },
-    baselineMeanWeighted: result.baseline?.meanWeighted ?? null, uplift: result.uplift, agreement: result.agreement, judges: [...result.judges], split: result.split,
+    candidateId: chosen.candidateId, approach: chosen.approach, author: chosen.author, meanWeighted: chosen.meanWeighted, criteria: { ...chosen.criteria },
+    baselineMeanWeighted: baselineMean, uplift: baselineMean !== null && baselineMean > 0 ? chosen.meanWeighted / baselineMean : null,
+    agreement: result.agreement, judges: [...result.judges], split: result.split, chosenBy: chosen.candidateId === result.winner ? 'score' : 'person',
     sentAt: null, outcome: 'pending', outcomeAt: null, incomeMinor: null, currency: null,
   };
   const current = ledger.rows.find((item) => item.runId === row.runId);
   if (!current) return { ...ledger, rows: [...ledger.rows, row] };
   const { sentAt, outcome, outcomeAt, incomeMinor, currency } = current;
-  requireValue(canonical(current) === canonical({ ...row, sentAt, outcome, outcomeAt, incomeMinor, currency }), 'RUN_CONFLICT', '同じ回の番号の、中身の違う行がもうあります。');
-  return ledger;
+  if (canonical(current) === canonical({ ...row, sentAt, outcome, outcomeAt, incomeMinor, currency })) return ledger;
+  requireValue(sentAt === null, 'RUN_CONFLICT', 'この回は、もう送った後です。送った後の記録は書き換えられません。');
+  return { ...ledger, rows: ledger.rows.map((item) => (item === current ? row : item)) };
 }
 
 function changeRow(ledger: Ledger, runId: string, change: (row: LedgerRow) => LedgerRow): Ledger {
@@ -649,6 +660,8 @@ function countRows(rows: readonly LedgerRow[]) {
 export type LedgerSummary = ReturnType<typeof countRows> & {
   runs: number;
   hired: number;
+  /** 送った行のうち、人が点の 1 位と違う案を選んだ数。 */
+  chosenByPerson: number;
   byApproach: ({ approach: string } & ReturnType<typeof countRows>)[];
   meanUplift: number | null;
 };
@@ -658,6 +671,7 @@ export function summarize(ledger: Ledger): LedgerSummary {
   const uplifts = rows.flatMap((row) => (row.uplift === null ? [] : [row.uplift]));
   return {
     runs: rows.length, ...countRows(rows), hired: rows.filter((row) => row.outcome === 'hired').length,
+    chosenByPerson: rows.filter((row) => row.sentAt !== null && row.chosenBy === 'person').length,
     byApproach: [...new Set(rows.map((row) => row.approach))].sort(compareText).map((approach) => ({ approach, ...countRows(rows.filter((row) => row.approach === approach)) })),
     meanUplift: uplifts.length === 0 ? null : mean(uplifts),
   };
