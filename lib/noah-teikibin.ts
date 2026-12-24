@@ -19,6 +19,19 @@ export const TEIKIBIN_ENTRY_KINDS = ['income', 'refund', 'platform_fee', 'direct
 export type TeikibinEntryKind = (typeof TEIKIBIN_ENTRY_KINDS)[number];
 export const TEIKIBIN_SOURCES = ['coconala', 'noah', 'cloud', 'ai', 'bank', 'other'] as const;
 export type TeikibinSource = (typeof TEIKIBIN_SOURCES)[number];
+/**
+ * 入金の元（どこから来たお金か）。入金の記録に、必ず 1 つ付ける（R-noah-distribution-01）。
+ * 会社が受け取ってよい 3 つ（完成した製品の代金・eSIM の利用料・Agent の売り買いの手数料）と、寄せてもらったお金だけ。
+ * 入会の時に払うお金・後から入った人が払ったお金、という種類は作らない（先の人へ配る形にしないため）。
+ */
+export const TEIKIBIN_ORIGINS = ['product', 'esim', 'trade_fee', 'gift'] as const;
+export type TeikibinOrigin = (typeof TEIKIBIN_ORIGINS)[number];
+export const TEIKIBIN_ORIGIN_LABELS: Record<TeikibinOrigin, string> = {
+  product: '製品の代金',
+  esim: 'eSIM の利用料',
+  trade_fee: '売り買いの手数料',
+  gift: '寄せてもらったお金',
+};
 export const TEIKIBIN_CONTRIBUTION_KINDS = ['compute', 'judgment', 'referral'] as const;
 export type TeikibinContributionKind = (typeof TEIKIBIN_CONTRIBUTION_KINDS)[number];
 export const TEIKIBIN_METHODS = ['bank_account', 'esim_line'] as const;
@@ -98,8 +111,8 @@ export const TEIKIBIN_LEDGER_TABLES = [
   'noah_teikibin_months',
   'noah_teikibin_lines',
 ] as const;
-/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
-export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections'] as const;
+/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正、0096 の入金の元）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
+export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections', 'noah_teikibin_entry_origins'] as const;
 
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {
   const warnings: string[] = [];
@@ -295,6 +308,8 @@ export type TeikibinCloseInput = {
   dividendBps: number;
   planPriceMinor: number | null;
   sums: TeikibinSums;
+  /** 前に締めた月から回ってきた、割り切れなかった端数（円）。無ければ 0。 */
+  carryInMinor?: number;
   /** 取り消していない寄与。personId は受け取る人の ID。 */
   contributions: readonly { id: string; personId: string; kind: TeikibinContributionKind; units: number; rate: number }[];
   /**
@@ -344,6 +359,7 @@ export function teikibinCanonicalInput(input: TeikibinCloseInput) {
     dividendBps: input.dividendBps,
     planPriceMinor: input.planPriceMinor,
     sums: TEIKIBIN_ENTRY_KINDS.map((kind) => input.sums[kind]),
+    carry: input.carryInMinor ?? 0,
     contributions: [...input.contributions]
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .map((item) => [item.id, item.personId, item.kind, item.units, item.rate]),
@@ -382,6 +398,7 @@ function arkCounts(input: TeikibinCloseInput): Map<string, number> {
 /**
  * その月の合計から、人ごとの結果を決める。
  * 1. settleCompanyOrder: 入金 − 返金 − 手数料 − 実費（作った人の分を含む）− 予備 − 作業料 = 余剰。余剰 × 本人の分の率を、確かめた人で等分。
+ *    全員が同じ額。人数で割り切れない端数は、だれにも寄せず、次に配当がある月の等分に足す（carryInMinor・carryOutMinor）。
  * 2. 差し引き: 値段があり、本人が有料を選び、等分が値段以上の時だけ（R7）。
  * 3. 渡し方: 現金の月は、作業料と等分の残りを現金で。定期便の月は、作業料だけ現金で、等分の残りを物で。
  */
@@ -403,6 +420,7 @@ export function teikibinClose(input: TeikibinCloseInput): TeikibinClose {
       directCostsMinor: input.sums.direct_cost + input.sums.creator_share,
       reserveBps: input.reserveBps,
       dividendBps: input.dividendBps,
+      carryInMinor: input.carryInMinor ?? 0,
       contributions: input.contributions.map((item) => ({
         id: item.id,
         participantRef: item.personId,
@@ -452,7 +470,7 @@ export function teikibinClose(input: TeikibinCloseInput): TeikibinClose {
   const total = (pick: (line: TeikibinLine) => number) => lines.reduce((sum, line) => sum + pick(line), 0);
   if (
     total((line) => line.cashMinor + line.goodsMinor + line.deductionMinor) !== total((line) => line.feeMinor + line.dividendMinor)
-    || total((line) => line.dividendMinor) !== settled.dividendPoolMinor
+    || total((line) => line.dividendMinor) !== settled.dividendPoolMinor + (settled.carryInMinor ?? 0) - (settled.carryOutMinor ?? 0)
   ) {
     throw new NoahAgentError('締めの合計が合いません。', 409);
   }

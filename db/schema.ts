@@ -4640,3 +4640,37 @@ export const noahHandDispatches = sqliteTable('noah_hand_dispatches', {
   index('noah_hand_dispatches_due').on(t.state, t.expiresAt),
   check('noah_hand_dispatches_state', sql`${t.state} IN ('waiting', 'taken', 'done', 'expired')`),
 ]);
+
+// 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0096_noah_income_evidence.sql。
+export const noahTeikibinEntryOrigins = sqliteTable('noah_teikibin_entry_origins', {
+  entryId: text('entry_id').primaryKey().notNull().references(() => noahTeikibinEntries.id),
+  origin: text('origin').notNull(),
+  recordedAt: integer('recorded_at').notNull(),
+}, t => [
+  check('noah_teikibin_entry_origins_origin', sql`${t.origin} IN ('product', 'esim', 'trade_fee', 'gift')`),
+]);
+
+export const noahFirstEarningReceipts = sqliteTable('noah_first_earning_receipts', {
+  id: text('id').primaryKey().notNull(),
+  ownerScope: text('owner_scope').notNull().references(() => noahFirstEarnings.ownerScope),
+  venue: text('venue').notNull(),
+  kind: text('kind').notNull(),
+  externalDigest: text('external_digest').notNull(),
+  amountYen: integer('amount_yen'),
+  receivedOn: text('received_on'),
+  verifiedBy: text('verified_by').notNull(),
+  verifiedAt: integer('verified_at').notNull(),
+  voidedAt: integer('voided_at'),
+}, t => [
+  uniqueIndex('noah_first_earning_receipts_external').on(t.venue, t.externalDigest).where(sql`${t.voidedAt} IS NULL`),
+  index('noah_first_earning_receipts_owner').on(t.ownerScope, t.verifiedAt),
+  check('noah_first_earning_receipts_id', sql`length(${t.id}) BETWEEN 1 AND 64`),
+  check('noah_first_earning_receipts_venue', sql`length(${t.venue}) BETWEEN 2 AND 40`),
+  check('noah_first_earning_receipts_kind', sql`${t.kind} IN ('order', 'payout', 'bank')`),
+  check('noah_first_earning_receipts_digest', sql`length(${t.externalDigest}) = 64`),
+  check('noah_first_earning_receipts_amount', sql`${t.amountYen} IS NULL OR ${t.amountYen} BETWEEN 1 AND 1000000000`),
+  check('noah_first_earning_receipts_date', sql`${t.receivedOn} IS NULL OR length(${t.receivedOn}) = 10`),
+  check('noah_first_earning_receipts_verifier', sql`length(${t.verifiedBy}) BETWEEN 1 AND 256`),
+  check('noah_first_earning_receipts_amount_kind', sql`(${t.kind} = 'order') = (${t.amountYen} IS NULL)`),
+  check('noah_first_earning_receipts_date_kind', sql`(${t.kind} = 'order') = (${t.receivedOn} IS NULL)`),
+]);

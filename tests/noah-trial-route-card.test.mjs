@@ -310,7 +310,7 @@ void test('定期便: the dividend share and the paid plan wait for the confirme
   await book.member('m-1');
   await operator.post({ action: 'channel', via: 'video-3', label: '動画 3', wave: 3, packageId: 'pkg:player-lookup' });
   // 2026-11-20（日本時間）。締められるのは 2026-10 まで。入金は受領番号つき。
-  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', amount: 10_000, source: 'coconala', reference: 'coconala:order-10' })).status, 200);
+  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', origin: 'product', amount: 10_000, source: 'coconala', reference: 'coconala:order-10' })).status, 200);
   let draft = await book.preview('2026-10', { dividend: 7500 });
   assert.ok(draft.body.problems.includes(NOAH_TRIAL_REACH_TEXT.notConfirmed), JSON.stringify(draft.body.problems));
   assert.deepEqual(await book.close('2026-10', { dividend: 7500 }), { status: 409, body: { error: NOAH_TRIAL_REACH_TEXT.notConfirmed } });
@@ -325,7 +325,7 @@ void test('定期便: the dividend share and the paid plan wait for the confirme
   assert.equal((await operator.post({ action: 'reach' })).body.decision.startMonth, '2026-12');
   w.f.advance(46 * DAY);   // 2027-01-05。2026-11 と 2026-12 を締められる。
   for (const month of ['2026-11', '2026-12', '2027-01']) {
-    assert.equal((await book.operator({ action: 'entry', month, kind: 'income', amount: 10_000, source: 'coconala', reference: `coconala:order-${month}` })).status, 200);
+    assert.equal((await book.operator({ action: 'entry', month, kind: 'income', origin: 'product', amount: 10_000, source: 'coconala', reference: `coconala:order-${month}` })).status, 200);
   }
   const early = NOAH_TRIAL_REACH_TEXT.beforeStart('2026-11', '2026-12');
   assert.ok((await book.preview('2026-11', { dividend: 7500 })).body.problems.includes(early));
@@ -355,13 +355,13 @@ void test('混ぜない: the optional sales reports stay aggregation-only; the l
   assert.deepEqual([before.earn[0].packageId, before.earn[0].netYen, before.earn[0].orders], ['pkg:player-lookup', 4_500_000, 15]);
   assert.deepEqual([before.waves[2].counts, before.reach.counted, before.reach.canConfirm], [{ pressed: 5, connected: 5, firstResult: 5, returned: 0 }, 5, false]);
   // 定期便の入金は、台帳の記録（受領番号つき）だけ。報告の手取り（450 万円）は入らず、到達の確定の代わりにもならない。
-  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', amount: 10_000, source: 'coconala', reference: 'coconala:order-1' })).status, 200);
+  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', origin: 'product', amount: 10_000, source: 'coconala', reference: 'coconala:order-1' })).status, 200);
   const draft = await book.preview('2026-10', { dividend: 7500 });
   assert.equal(draft.body.sums.income, 10_000);
   assert.ok(draft.body.problems.includes(NOAH_TRIAL_REACH_TEXT.notConfirmed));
   // 受領番号の無い入金は書けない。同じ番号で違う額も書けない（台帳の決まり）。
-  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', amount: 5_000, source: 'coconala', reference: '' })).status, 400);
-  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', amount: 5_000, source: 'coconala', reference: 'coconala:order-1' })).status, 409);
+  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', origin: 'product', amount: 5_000, source: 'coconala', reference: '' })).status, 400);
+  assert.equal((await book.operator({ action: 'entry', month: '2026-10', kind: 'income', origin: 'product', amount: 5_000, source: 'coconala', reference: 'coconala:order-1' })).status, 409);
   // 台帳の入金は、試行の数を変えない。
   const after = await state(w);
   assert.deepEqual([after.waves, after.funnel, after.reuse, after.reach.counted], [before.waves, before.funnel, before.reuse, before.reach.counted]);

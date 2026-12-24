@@ -240,13 +240,13 @@ void test('regular delivery with the switch open: each counted child is one shar
   assert.equal(preview.body.people, 2);
   assert.equal((await f.close('2026-11', { dividend: 10_000 })).status, 200);
   const rows = f.sql.prepare('SELECT p.owner_id, l.dividend_minor, l.cash_minor FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id WHERE l.month=? ORDER BY p.owner_id').all('2026-11');
-  // 40,003 を 4 人分で: 10,000 ずつと、端数 3 円は参照の順に 1 円ずつ。親 a は 3 人分。
-  assert.equal(rows.reduce((sum, row) => sum + row.dividend_minor, 0), 40_003);
-  assert.equal(rows.reduce((sum, row) => sum + row.cash_minor, 0), 40_003);
+  // 40,003 を 4 人分で: 10,000 ずつ。端数 3 円は、だれにも寄せず、次の月へ回す（2026-12-25、R-noah-distribution-01）。親 a は 3 人分。
+  assert.equal(rows.reduce((sum, row) => sum + row.dividend_minor, 0), 40_000);
+  assert.equal(rows.reduce((sum, row) => sum + row.cash_minor, 0), 40_000);
   const a = rows.find((row) => row.owner_id === 'parent-a');
   const b = rows.find((row) => row.owner_id === 'parent-b');
-  assert.ok(a.dividend_minor >= 30_000 && a.dividend_minor <= 30_003, String(a.dividend_minor));
-  assert.ok(b.dividend_minor >= 10_000 && b.dividend_minor <= 10_001, String(b.dividend_minor));
+  assert.ok(a.dividend_minor === 30_000, String(a.dividend_minor));
+  assert.ok(b.dividend_minor === 10_000, String(b.dividend_minor));
   const month = f.sql.prepare('SELECT people, settlement FROM noah_teikibin_months WHERE month=?').get('2026-11');
   assert.equal(month.people, 2);
   const settlement = JSON.parse(month.settlement);
@@ -256,6 +256,7 @@ void test('regular delivery with the switch open: each counted child is one shar
   assert.equal(children, 2);
   assert.ok(arkMinor >= 20_000 && arkMinor <= 20_002);
   assert.equal(settlement.settlement.dividendPoolMinor, 40_003);
+  assert.equal(settlement.settlement.carryOutMinor, 3);
   // 同じ締めを 2 回送っても、1 回だけ効く。
   assert.equal((await f.close('2026-11', { dividend: 10_000 })).status, 409);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_lines WHERE month=?').get('2026-11').n, 2);

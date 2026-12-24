@@ -20,7 +20,7 @@ const sums = (values) => ({ income: 0, refund: 0, platform_fee: 0, direct_cost: 
 const base = { month: '2026-11', form: 'cash', reserveBps: 0, dividendBps: 5000, planPriceMinor: null, contributions: [], people: [] };
 const total = (lines, pick) => lines.reduce((sum, line) => sum + pick(line), 0);
 
-void test('close math: shares add up to cash, fees are paid even when the surplus is negative, a zero rate shares nothing, remainders go by ID', () => {
+void test('close math: shares add up to cash, fees are paid even when the surplus is negative, a zero rate shares nothing, everyone gets the same amount and the remainder is carried', () => {
   // 入金 100,000 − 手数料 10,000 − 実費 20,000 − 作った人の分 10,000 − 予備 10,000 − 作業料 5,000 = 余剰 45,000。半分を 3 人で等分。
   const result = teikibinClose({
     ...base,
@@ -56,7 +56,9 @@ void test('close math: shares add up to cash, fees are paid even when the surplu
   assert.deepEqual(short.lines.map((line) => [line.personId, line.feeMinor, line.cashMinor]), [[P1, 0, 0], [P2, 5000, 5000]]);
 
   const remainder = teikibinClose({ ...base, dividendBps: 10_000, sums: sums({ income: 10 }), people: [{ id: P3, planOptIn: false }, { id: P1, planOptIn: false }, { id: P2, planOptIn: false }] });
-  assert.deepEqual(remainder.lines.map((line) => [line.personId, line.dividendMinor]), [[P1, 4], [P2, 3], [P3, 3]]);
+  // 2026-12-25（R-noah-distribution-01）: 全員に同じ額。割り切れない 1 円は、ID の若い人に寄せず、次の月へ回す。
+  assert.deepEqual(remainder.lines.map((line) => [line.personId, line.dividendMinor]), [[P1, 3], [P2, 3], [P3, 3]]);
+  assert.deepEqual([remainder.settlement.dividendPoolMinor, remainder.settlement.carryOutMinor], [10, 1]);
   assert.throws(() => teikibinClose({ ...base, sums: sums({ income: 100, refund: 101 }) }), /返金が入金を超えています/);
 });
 
@@ -223,6 +225,7 @@ void test('closing writes many people in bounded batches', async (t) => {
     insert.run(`00000000-0000-4000-8000-00000000${n}`, `owner-${n}`, `AAAA-${['2', '3', '4', '5', '6', '7', '8', '9'][i % 8]}${'ABCDEFGH'[Math.floor(i / 8) % 8]}${'JKMNPQRS'[Math.floor(i / 64) % 8]}${'TUVWXYZ2'[Math.floor(i / 512) % 8]}`, n.padStart(64, '0'));
   }
   await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 1_000_000, source: 'noah', reference: 'n-1' });
+  f.batches.length = 0; // 入金の記録（行と、入金の元）の batch は数えない。締めの batch だけを見る。
   const closed = await f.close('2026-11', { dividend: 10_000 });
   assert.equal(closed.status, 200);
   assert.equal(closed.body.month.people, 1000);
@@ -450,7 +453,7 @@ void test('the switch opens only with the flag, a valid key and every ledger tab
   const oldState = await old.call(REVIEWER, 'GET', '?state=1');
   assert.equal(oldState.status, 200);
   assert.equal(oldState.body.open, false);
-  assert.deepEqual(oldState.body.missingTables, ['noah_teikibin_plan_consents', 'noah_teikibin_corrections']);
+  assert.deepEqual(oldState.body.missingTables, ['noah_teikibin_plan_consents', 'noah_teikibin_corrections', 'noah_teikibin_entry_origins']);
   assert.match(oldState.body.warnings.join('\n'), /要る D1 の表がありません/);
 
   // 表が 1 つも無い: 運営の全体は空で読め、無い表を全部知らせる。
@@ -579,6 +582,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
   const f = teikibinFixture(t);
   const person = f.sql.prepare("INSERT INTO noah_teikibin_people(id, owner_id, code, identity_key, method, verified_by, verified_at, created_at) VALUES (?, ?, ?, ?, 'bank_account', 'op', 1, 1)");
   const entry = f.sql.prepare("INSERT INTO noah_teikibin_entries(id, month, kind, amount_minor, source, reference, note, recorded_by, created_at) VALUES (?, '2026-11', 'income', ?, 'noah', ?, '', 'op', ?)");
+  const origin = f.sql.prepare("INSERT INTO noah_teikibin_entry_origins(entry_id, origin, recorded_at) VALUES (?, 'product', 1)");
   const work = f.sql.prepare("INSERT INTO noah_teikibin_contributions(id, month, person_id, kind, accepted_units, unit_rate_minor, reference, recorded_by, created_at) VALUES (?, '2026-11', ?, 'judgment', 1, ?, ?, 'op', ?)");
   const codes = [];
   for (let i = 0; i < 501; i++) {
@@ -587,6 +591,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
     person.run(id, `owner-${i}`, pageCode(i), String(i).padStart(64, '0'));
     // 3 行ずつ同じ時刻にして、時刻が同じ行も、ID の順で漏れなく次の頁に続く事を確かめる。
     entry.run(`00000000-0000-4000-8000-2${String(i).padStart(11, '0')}`, 1000 + i, `bulk-${i}`, NOW - Math.floor(i / 3));
+    origin.run(`00000000-0000-4000-8000-2${String(i).padStart(11, '0')}`);
     work.run(`00000000-0000-4000-8000-3${String(i).padStart(11, '0')}`, id, 10 + (i % 7), `review-${i}`, NOW - Math.floor(i / 3));
   }
   // 月の記録（入金 501 行・寄与 501 行）は、頁に分けて最後まで読める。頁の合計は、月の合計と合う。
@@ -627,12 +632,15 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
   const sum = (rows, pick) => rows.reduce((total, row) => total + pick(row), 0);
   assert.equal(totals.lines, 501);
   assert.equal(totals.dividendMinor, sum(lines, (line) => line.dividendMinor));
-  assert.equal(totals.dividendMinor, closed.body.month.poolMinor);
+  // 割り切れない端数は、次の月へ回す分として締めの結果に残る（2026-12-25、R-noah-distribution-01）。
+  const { carryInMinor, carryOutMinor } = closed.body.month;
+  assert.ok(carryInMinor === 0 && carryOutMinor > 0 && carryOutMinor < 501);
+  assert.equal(totals.dividendMinor + carryOutMinor, closed.body.month.poolMinor);
   assert.equal(totals.feeMinor, sum(lines, (line) => line.feeMinor));
   assert.equal(totals.feeMinor, closed.body.month.feesMinor);
   assert.equal(totals.feeMinor, sum(contributions, (row) => row.feeMinor));
   assert.equal(totals.cashMinor, sum(lines, (line) => line.cashMinor));
-  assert.equal(totals.cashMinor, closed.body.month.netCashMinor);
+  assert.equal(totals.cashMinor + carryOutMinor, closed.body.month.netCashMinor);
   assert.deepEqual(totals.payouts.pending, { count: 501, cashMinor: totals.cashMinor });
   const csv = (await f.call(REVIEWER, 'GET', '?export=2026-11')).body.trim().split('\r\n').slice(1);
   assert.equal(csv.length, 501);

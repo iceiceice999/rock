@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 354,
+    "tableCount": 356,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 277,
+    "tableCount": 279,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -148,6 +148,7 @@
       "noah_eye_keys",
       "noah_eye_ops",
       "noah_feed_preferences",
+      "noah_first_earning_receipts",
       "noah_first_earning_runs",
       "noah_first_earnings",
       "noah_forecast_prizes",
@@ -202,6 +203,7 @@
       "noah_teikibin_contributions",
       "noah_teikibin_corrections",
       "noah_teikibin_entries",
+      "noah_teikibin_entry_origins",
       "noah_teikibin_lines",
       "noah_teikibin_months",
       "noah_teikibin_people",
@@ -304,8 +306,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 73,
-    "latestMigration": "0095_noah_hand_dispatches.sql",
+    "migrationCount": 74,
+    "latestMigration": "0096_noah_income_evidence.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -442,6 +444,7 @@
           "noah_eye_keys",
           "noah_eye_ops",
           "noah_feed_preferences",
+          "noah_first_earning_receipts",
           "noah_first_earning_runs",
           "noah_first_earnings",
           "noah_forecast_prizes",
@@ -496,6 +499,7 @@
           "noah_teikibin_contributions",
           "noah_teikibin_corrections",
           "noah_teikibin_entries",
+          "noah_teikibin_entry_origins",
           "noah_teikibin_lines",
           "noah_teikibin_months",
           "noah_teikibin_people",
@@ -570,7 +574,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 200
+        "tableCount": 202
       },
       {
         "id": "marketplace",
@@ -771,6 +775,7 @@
         "noah_eye_keys",
         "noah_eye_ops",
         "noah_feed_preferences",
+        "noah_first_earning_receipts",
         "noah_first_earning_runs",
         "noah_first_earnings",
         "noah_forecast_prizes",
@@ -825,6 +830,7 @@
         "noah_teikibin_contributions",
         "noah_teikibin_corrections",
         "noah_teikibin_entries",
+        "noah_teikibin_entry_origins",
         "noah_teikibin_lines",
         "noah_teikibin_months",
         "noah_teikibin_people",
@@ -921,8 +927,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0095_noah_hand_dispatches.sql",
-      "tableCount": 277,
+      "expectedAppliedThrough": "0096_noah_income_evidence.sql",
+      "tableCount": 279,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

@@ -18,6 +18,7 @@ import {
   TEIKIBIN_FORMS,
   TEIKIBIN_LIMITS,
   TEIKIBIN_METHODS,
+  TEIKIBIN_ORIGINS,
   TEIKIBIN_SOURCES,
   teikibinAgreedPrice,
   teikibinAmount,
@@ -35,6 +36,7 @@ import {
   teikibinTermsVersion,
   teikibinUnits,
   type NoahTeikibinFlags,
+  type TeikibinOrigin,
 } from './noah-teikibin.ts';
 import { createNoahTeikibinStore, type TeikibinCloseParams, type TeikibinDependencies } from './noah-teikibin-store.ts';
 
@@ -53,6 +55,13 @@ function failure(error: unknown) {
   if (error instanceof SyntaxError) return json({ error: '入力形式を確認してください。' }, 400);
   if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'サインインしてください。' }, 401);
   return json({ error: '定期便の台帳を確認できません。少し待ってから再試行してください。' }, 503);
+}
+
+/** 入金の元。入金には必ず 1 つ要る。入金でない記録には付けない（R-noah-distribution-01）。 */
+function originOf(kind: string, value: unknown): TeikibinOrigin | null {
+  if (kind === 'income') return teikibinOneOf(value, TEIKIBIN_ORIGINS, '入金の元（製品の代金・eSIM の利用料・売り買いの手数料・寄せてもらったお金）を選んでください。');
+  if (value !== undefined && value !== null) throw new NoahAgentError('入金の元は、入金の記録にだけ付けられます。');
+  return null;
 }
 
 /** 決まった項目だけを受ける。required は必ず、optional は有っても無くてもよい。 */
@@ -176,13 +185,14 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
     if (!reviewer) return json({ error: NOT_FOUND }, 404);
     switch (action) {
       case 'entry': {
-        exactly(input, ['month', 'kind', 'amount', 'source', 'reference'], ['note']);
+        exactly(input, ['month', 'kind', 'amount', 'source', 'reference'], ['note', 'origin']);
         return json({
           entry: await store.addEntry(owner, {
             month: teikibinMonth(input.month, now()),
             kind: teikibinOneOf(input.kind, TEIKIBIN_ENTRY_KINDS, '記録の種類を確認してください。'),
             amount: teikibinAmount(input.amount),
             source: teikibinOneOf(input.source, TEIKIBIN_SOURCES, '出どころを確認してください。'),
+            origin: originOf(String(input.kind), input.origin),
             reference: teikibinReference(input.reference),
             note: teikibinNote(input.note),
           }),
@@ -193,7 +203,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         return json({ entry: await store.voidEntry(owner, id(input.id), teikibinReason(input.reason)) });
       case 'correction': {
         // 締めた月の記録の訂正（R19）。month は反映する月。承認した人は、この操作をした審査者。
-        exactly(input, ['originalId', 'month', 'kind', 'amount', 'source', 'reference', 'reason'], ['note']);
+        exactly(input, ['originalId', 'month', 'kind', 'amount', 'source', 'reference', 'reason'], ['note', 'origin']);
         return json({
           entry: await store.addCorrection(owner, {
             originalId: id(input.originalId),
@@ -201,6 +211,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
             kind: teikibinOneOf(input.kind, TEIKIBIN_ENTRY_KINDS, '記録の種類を確認してください。'),
             amount: teikibinAmount(input.amount),
             source: teikibinOneOf(input.source, TEIKIBIN_SOURCES, '出どころを確認してください。'),
+            origin: originOf(String(input.kind), input.origin),
             reference: teikibinReference(input.reference),
             note: teikibinNote(input.note),
             reason: teikibinReason(input.reason),
