@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { BENEFIT_EMPTY_ANSWERS, benefitAge, benefitMemo, findBenefits, parseBenefitCatalog } from '../lib/noah-benefit-finder.ts';
+import { BENEFIT_EMPTY_ANSWERS, benefitAge, benefitMemo, findBenefits, mergeBenefitCatalogs, parseBenefitCatalog } from '../lib/noah-benefit-finder.ts';
 
 const source = JSON.parse(readFileSync(new URL('../data/noah-benefits/jp-national.json', import.meta.url), 'utf8'));
 const today = '2026-12-24';
@@ -59,4 +59,18 @@ void test('325: matched, open and incompatible conditions are ordered and never 
   assert.ok(memo.some(line => line.startsWith('match')));
   assert.ok(memo.some(line => line.startsWith('ask')));
   assert.ok(memo.every(line => !line.startsWith('out')));
+});
+
+
+void test('326: local pilot catalog can be empty, keeps national entries first, and rejects duplicate ids', () => {
+  const file = new URL('../data/noah-benefits/jp-local-pilot.json', import.meta.url);
+  const local = parseBenefitCatalog(JSON.parse(readFileSync(file, 'utf8')));
+  const national = parseBenefitCatalog(source);
+  assert.deepEqual(local.items, []);
+  assert.deepEqual(mergeBenefitCatalogs(national, local), national);
+
+  const sample = { ...national.items[0], id: 'pilot-fixture' };
+  assert.deepEqual(mergeBenefitCatalogs(national, { ...local, items: [sample] }).items,
+    [...national.items, sample]);
+  assert.throws(() => mergeBenefitCatalogs(national, { ...local, items: [national.items[0]] }), /\.id is duplicated/u);
 });

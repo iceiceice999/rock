@@ -101,6 +101,16 @@ export function parseBenefitCatalog(value: unknown): BenefitCatalog {
   return value as unknown as BenefitCatalog;
 }
 
+export function mergeBenefitCatalogs(national: BenefitCatalog, local: BenefitCatalog): BenefitCatalog {
+  const items = [...national.items, ...local.items];
+  const ids = new Set<string>();
+  for (const item of items) {
+    if (ids.has(item.id)) throw new Error(`noah-benefits: ${item.id}.id is duplicated`);
+    ids.add(item.id);
+  }
+  return { ...national, items };
+}
+
 export function benefitAge(born: BenefitAnswers['born'], today: string): number | null {
   if (!born || !validDate(today) || !Number.isInteger(born.year) || !Number.isInteger(born.month) || born.month < 1 || born.month > 12) return null;
   const [year, month] = today.split('-').map(Number);
