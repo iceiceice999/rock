@@ -5,7 +5,7 @@
 
 - ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
 - ✅ [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)（PR #390）。決定の記録・年表・索引を更新。
-- 未着手 [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)。照合済みの着金を表示。
+- ✅ [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)（PR #393）。照合済みの着金を表示。
 - 未着手 [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)。9 つの答えを端末内で照合。
 - 未着手 [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)。325 の後。
 - 未着手 [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)。本人が使う手順書と確認用の道具。

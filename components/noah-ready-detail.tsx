@@ -21,7 +21,7 @@ import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import Link from 'next/link';
 import { NOAH_REPORT_CONTACT } from '@/lib/noah-bot-notice';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { NOAH_CONNECT_HANDOFF_MS, NOAH_READY_TEXT, noahBadgeText, noahCheckedText, noahConnectionStateText, noahPriceText, noahUsersText, type NoahReadyConnection, type NoahReadyItem } from '@/lib/noah-ready-view';
+import { NOAH_CONNECT_HANDOFF_MS, NOAH_READY_TEXT, noahBadgeText, noahCheckedText, noahConnectionStateText, noahObservedAgentId, noahPriceText, noahUsersText, type NoahReadyConnection, type NoahReadyItem } from '@/lib/noah-ready-view';
 import NoahRegistrationSheet from './noah-registration-sheet';
 import NoahAsk from './noah-ask';
 import NoahWorkList from './noah-work-list';
@@ -44,7 +44,7 @@ import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
 import NoahAgentLineage from './noah-agent-lineage';
-import { noahDetailDemo, noahDetailHolders, noahDetailLine, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView } from '@/lib/noah-detail-top';
+import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailOutcome } from '@/lib/noah-detail-top';
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
@@ -70,7 +70,7 @@ const askIntentKey = (id: string) => `noah-agent-first-request:${id}`;
 
 /**
  * tool: 最初に選んでおく道具（棚のカードから来た時。/noah/ready/agent?tool=…）。from: そのカードの ID（試行の本人の報告を、下に出す）。
- * view: 'market' の時だけ、掲載中の Agent を作業票 276 の並び（市場のページ）で出す。top: 一番上の箱の見本（?top=a|b|c。無い時は lib/noah-detail-top.ts の既定）。作業票 297。
+ * view: 'market' の時だけ、掲載中の Agent を作業票 276 の並び（市場のページ）で出す。top: 一番上の箱の見本（?top=a|b|c|d。無い時は lib/noah-detail-top.ts の既定）。作業票 297。
  */
 export default function NoahReadyDetail({ id, tool = null, from = null, internalOnly = false, sourceNotes, trailer, mediaId, feedbackId, assignedVideo, preview: cardPreview, initialDetail, view = null, top = null }: { id: string; tool?: string | null; from?: string | null; internalOnly?: boolean; sourceNotes?: ReactNode; trailer?: ReactNode; mediaId?: string; feedbackId?: string; assignedVideo?: NoahPinVideo; preview?: NoahDetailPreview; initialDetail?: Detail; view?: string | null; top?: string | null }) {
   const {t, locale}=useNoahLocale();
@@ -98,6 +98,33 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   );
   const connectedId = connection?.state === 'connected' ? connection.id : null;
   const activeAgentId = loaded.state === 'ready' ? loaded.detail.id : null;
+
+  const outcomeAgent = loaded.state === 'ready' && loaded.detail.listed && noahDetailTopParam(top) === 'd' && noahDetailView(view) !== 'market'
+    ? loaded.detail.id : null;
+  const outcomeScoped = noahObservedAgentId(outcomeAgent);
+  const outcomeOwner = loaded.state === 'ready' ? loaded.detail.ownerScope : null;
+  const [observation, setObservation] = useState<{ agent: string; owner: string | null; now: number; outcome: NoahDetailOutcome } | null>(null);
+  useEffect(() => {
+    if (!outcomeAgent) return;
+    const controller = new AbortController();
+    const now = Date.now();
+    const params = new URLSearchParams({ observedMonth: noahJstMonth(now) });
+    if (outcomeScoped) params.set('agent', outcomeAgent);
+    void (async () => {
+      let outcome: NoahDetailOutcome = { kind: 'unknown' };
+      try {
+        const response = await fetch(`/api/noah/rewards?${params}`, { cache: 'no-store', signal: controller.signal });
+        outcome = noahDetailOutcome({ status: response.status, observation: response.ok ? await response.json() : null });
+      } catch { /* 通信に失敗した時も、詳細の残りは描く。 */ }
+      if (!controller.signal.aborted) setObservation({ agent: outcomeAgent, owner: outcomeOwner, now, outcome });
+    })();
+    // Standing の個人 Agent ID と掲載系列 ID の対応は未確認。
+    // 指定の読み取りだけを行い、通知本文や他の Agent の情報は描画・保存しない。
+    void fetch('/api/noah/standing', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.body?.cancel())
+      .catch(() => { /* 対応が無いため、pending だけに戻る。 */ });
+    return () => controller.abort();
+  }, [outcomeAgent, outcomeOwner, outcomeScoped]);
 
   function focusRequest() {
     request.current?.focus({ preventScroll: true });
@@ -218,9 +245,12 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const demo = noahDetailDemo({ example: guide?.examples[0], starter, pin: detail.pin, summary: lead });
   const topSample = noahDetailTopSample(noahDetailTopParam(top), { demo });
   const uses = noahDetailUses([...noahPlainUses(detail.explanation?.steps).map((use) => (locale === 'ja' && use.nameJa) || use.name), ...(guide?.examples.map((example) => example.title) ?? [])]);
+  const outcome = observation && observation.agent === outcomeAgent && observation.owner === outcomeOwner ? observation.outcome : undefined;
+  const pending = outcome?.kind === 'paid' || outcome?.kind === 'none' ? outcome.pending : null;
   const topConfig = detail.listed && !marketPage ? {
     sample: topSample, line: noahDetailLine({ pin: detail.pin, summary: lead }), demo, uses,
     holders: noahDetailHolders({ pass: detail.pass, users: detail.users }), connected, version: detail.lineage?.self.version ?? null,
+    ...(topSample === 'd' ? { outcome, doing: noahDetailDoing({ pending, now: observation?.now ?? 0 }), outcomeScoped, peers: null } : {}),
   } : undefined;
   const triedStarter = tried && live && tried.connection === live.id && detail.host
     ? { host: detail.host, headline: '', summary: '', input: tried.input, tool: tried.tool, field: tried.field } : null;
@@ -241,7 +271,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     exchange={ioMoved && detail.explanation ? <div className={pageStyles.exchange}><NoahExplanationIo explanation={detail.explanation} connected={connected} /></div> : undefined}
     detailsLabel={detail.explanation ? t('操作の流れと道具') : undefined}
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
-    meta={<>{!marketPage && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
+    meta={<>{!marketPage && topSample !== 'd' && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
     action={<>
       {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{topConfig?.sample === 'c' ? t('頼む') : t('依頼する')}</a>}
       <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn={signedIn} ownerScope={detail.ownerScope} connection={live} onChange={setConnection} resume askAs="none" packageId={from} initialTool={tool} onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect: (example) => rememberAsk(detail.id, example) }}
