@@ -78,6 +78,23 @@
     {
       "date": "2026-12-25",
       "time": null,
+      "area": "earn",
+      "title": "携帯やMacを操作しない間も案件の処理を進める",
+      "detail": "権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示「完全放置でもできるように」"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-unattended.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-1a6686"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
       "area": "eve",
       "title": "Agentモードで設計する",
       "detail": "目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。",

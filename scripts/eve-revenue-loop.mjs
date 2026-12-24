@@ -204,7 +204,8 @@ async function worker(db, token) {
 }
 
 async function cloudControl(action) {
-  const browser = await openBrowser(true);
+  const probe = action === 'cloud-probe';
+  const browser = await openBrowser(!probe);
   const origin = 'https://avoado.si';
   const path = '/api/noah/eve-revenue';
   let scope;
@@ -229,6 +230,16 @@ async function cloudControl(action) {
     }
   }
   try {
+    if (probe) {
+      try {
+        const { running, state, turns, due } = await call(path);
+        console.log({ running, state, turns, due });
+      } catch (error) {
+        console.error(error.message.includes('サインイン') ? 'Noahへのサインイン待ち' : 'クラウドの状態を取得できません。');
+        process.exitCode = 1;
+      }
+      return;
+    }
     await browser
       .pages()[0]
       .goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
@@ -268,6 +279,7 @@ async function cloudControl(action) {
 async function main(action, arg) {
   process.umask(0o077);
   const path = join(root, 'work.sqlite');
+  if (action === 'cloud-probe') return cloudControl(action);
   if (action === 'status' && !existsSync(path))
     return console.log({ running: false, state: '停止中' });
   if (action !== 'status') mkdirSync(root, { recursive: true, mode: 0o700 });
