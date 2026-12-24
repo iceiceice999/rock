@@ -12,7 +12,7 @@ import { LocalModelTrial } from './noah-local-model-trial';
 import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/lib/noah-model-catalog.mjs';
 import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { eveChatContext, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
-import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
+import { eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
 import type { LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
@@ -22,6 +22,7 @@ import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
 import { EveTrial, EveReactions } from './eve-studio';
+import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
 import wish from './noah-wish.module.css';
@@ -30,6 +31,7 @@ import styles from './noah-engineering-eve.module.css';
 const eventTime = () => Date.now();
 const designTextLimit = 3000;
 const buildModelNames: Record<EveBuildModel, string> = {
+  '@cf/qwen/qwen3.8-27b': 'Qwen 3.8 27B',
   '@cf/openai/gpt-oss-20b': 'GPT-OSS 20B',
   '@cf/openai/gpt-oss-120b': 'GPT-OSS 120B',
   'qwen2.5:1.5b': 'Qwen 2.5 1.5B',
@@ -189,7 +191,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
   const latest = chat?.messages.findLast(message=>message.plan);
   const [conversationModels, setConversationModels] = useState<Record<string, Choice | undefined>>({});
-  const conversationModel = chat ? conversationModels[chat.id] : undefined;
+  const conversationModel = !chat ? undefined : Object.hasOwn(conversationModels, chat.id) ? conversationModels[chat.id] : chat.models?.build;
+  const runModelFor = (id: string) => Object.hasOwn(runModels, id) ? runModels[id] : chat?.models?.run;
   const modelForDesign = (id: string) => Object.hasOwn(buildModels, id) ? buildModels[id] : conversationModel;
   const [localInventory, setLocalInventory] = useState<{ owner: string; models: DeviceModel[] }>();
   const [revision, refresh] = useState(0);
@@ -268,7 +271,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const importedDesign = useRef<{ chatId: string; messageId: string } | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const revisions = useRef(new Map<string, number>());
-  const pending = useRef<{ id: string; assist?: boolean; messages: ReturnType<typeof eveChatContext> } | null>(null);
+  const pending = useRef<{ id: string; assist?: boolean; model?: EveCloudBuildModel; messages: ReturnType<typeof eveChatContext> } | null>(null);
   const mounted = useRef(true);
   function applyChoice(chatId: string, design: string | undefined, choice: Choice) {
     if (current.current?.id !== chatId) return;
@@ -410,6 +413,19 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     try { await task; return true; }
     catch (err) { setStorageError(err instanceof Error ? err.message : '会話を端末へ保存できません。書き出して保管してください。'); return false; }
   }
+  function chooseRoles(models: EveRoleModels) {
+    const active = current.current;
+    if (!active || sending.current || busy || trialBusy || confirmation || storageError) return;
+    // The table is the newest choice for this conversation, so older per-design choices give way to it.
+    const designs = new Set(active.messages.map(message => message.id));
+    const keep = <T,>(old: Record<string, T>) => Object.fromEntries(Object.entries(old).filter(([id]) => !designs.has(id)));
+    if (models.build !== active.models?.build || !models.build) {
+      setBuildModels(keep);
+      setConversationModels(old => Object.fromEntries(Object.entries(old).filter(([id]) => id !== active.id)));
+    }
+    if (models.run !== active.models?.run) setRunModels(keep);
+    void persist({ ...active, draft, models });
+  }
   function openExisting(file?: File) {
     try { onExistingAgent?.(draft, file); }
     catch (error) { setError(error instanceof Error ? error.message : '既存Agentを読み込めませんでした。'); }
@@ -426,7 +442,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draft.trim() };
         const next = { ...starting, title: starting.messages.length ? starting.title : draft.trim().slice(0, 40), draft: '', messages: [...starting.messages, message] };
         if (!await persist(next)) return;
-        pending.current = { id: crypto.randomUUID(), ...(starting.assist ? { assist: true } : {}), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
+        pending.current = { id: crypto.randomUUID(), ...(starting.assist ? { assist: true } : {}), ...(starting.models?.design ? { model: starting.models.design } : {}), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
         setDraft('');
       }
       if (!pending.current) return;
@@ -453,7 +469,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!await persist({ ...current.current, draft })) return;
     const owner = current.current.owner;
     let next: EveLocalChat | null;
-    try { next = id ? await store.current!.get(owner, id) : newEveChat(owner); }
+    try { next = id ? await store.current!.get(owner, id) : { ...newEveChat(owner), models: current.current?.models }; }
     catch { setStorageError('会話を読み込めませんでした。画面を読み直してください。'); return; }
     // 戻った先が保存前の新しい相談だった時は、同じIDの空の相談を開く。
     if (!next && id && history === 'none') next = { ...newEveChat(owner), id };
@@ -541,7 +557,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const choice = modelForDesign(designId);
       if (typeof choice === 'object' && (choice.owner !== owner || !mcpAskId)) throw Error('MCPの結果を確認してください。');
       const buildModel = typeof choice === 'string' ? choice : undefined;
-      const runModel=runModels[designId];
+      const runModel=runModelFor(designId);
       const id = await evePersonalBuildId(designId, mcpAskId ? `mcp:${mcpAskId}` : buildModel, runModel);
       const localModel = isEveLocalBuildModel(buildModel) ? buildModel : undefined;
       const local = isDeviceHost();
@@ -775,8 +791,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           </details>
           <BuildModelPicker openTimeline={() => void openTimeline(message.id)} id={message.id} selected={modelForDesign(message.id)} directory={directory} device={device} cloudReady={ready}
             disabled={busy || trialBusy || !!storageError} onChange={model => { setPendingTools(undefined); setBuildModels(current => ({ ...current, [message.id]: model })); }} />
-          <small className={styles.note}>{t('実行先')} · {runModels[message.id] ? buildModelNames[runModels[message.id]!] : t('無料クラウド（標準）')}</small>
-          {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModels[message.id]}
+          <small className={styles.note}>{t('実行先')} · {runModelFor(message.id) ? buildModelNames[runModelFor(message.id)!] : t('無料クラウド（標準）')}</small>
+          {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModelFor(message.id)}
             disabled={busy||!!storageError||confirmation} onSelect={model=>setRunModels(old=>({...old,[message.id]:model}))}
             onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)}/>}
           <div className={styles.actions}>
@@ -844,6 +860,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}{reactions}</div>}
     {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
+    {chat && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} />}
     <details className={styles.privacy}><summary>{t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>
       <p>{t('会話履歴はこのブラウザーのIndexedDBに保存します。ブラウザーのデータを消すと失われるため、書き出して保管できます。別の端末には同期しません。')}</p>
