@@ -148,7 +148,8 @@ function stripeFixture() {
       result = intent;
     } else if (init.method === 'POST' && url.pathname === '/v1/refunds') {
       assert.equal(parameters.get('reverse_transfer'), 'true');
-      assert.equal(parameters.get('refund_application_fee'), 'true');
+      // 手数料を取った支払いは、必ず手数料も返す。取っていない支払い（Noah の Agent）では、頼まない。
+      assert.equal(parameters.get('refund_application_fee'), intents.get(parameters.get('payment_intent'))?.application_fee_amount === null ? null : 'true');
       assert.ok(key?.startsWith('sky-refund:'));
       if (behavior.refundFailure) return Response.json({ error: 'fixture provider unavailable' }, { status: 502 });
       const intent = intents.get(parameters.get('payment_intent'));
@@ -184,7 +185,7 @@ function offerProfileFor(f) {
   }] });
 }
 
-async function setup(t) {
+async function setup(t, options = {}) {
   const db = database(t);
   const stripe = stripeFixture();
   const draft = createSkyToolPackageDraft({ sourceKind: 'github', sourceUrl: 'https://github.com/example/paid-tool',
@@ -192,6 +193,7 @@ async function setup(t) {
   draft.pricing.model = 'external_contract';
   draft.adapter.connectionType = 'mcp_streamable_http';
   draft.adapter.endpointUrl = 'https://tool.example/mcp';
+  if (options.agent) draft.fund.tags = ['agent'];
   const saved = await skyToolPackageStore(db).create('seller', draft);
   db.prepare("UPDATE sky_tool_packages SET status = 'verified', published_at = ? WHERE package_key = ?")
     .bind(Date.now(), saved.packageKey).run();
@@ -300,6 +302,28 @@ void test('rate switch (task 220 step 6): the Stripe path keeps the 10% commissi
   assert.equal(order.commission_minor, 1_000);
   const creation = f.stripe.calls.find((call) => call.path === '/v1/checkout/sessions');
   assert.equal(creation.parameters.get('payment_intent_data[application_fee_amount]'), '1000');
+});
+
+void test('a Noah-listed user Agent is sold on the Stripe path with no operator commission, and a refund asks for no fee back (R-noah-fees-01)', async (t) => {
+  const f = await setup(t, { agent: true });
+  await f.sell();
+  const seller = await f.call('seller', {}, { user: 'seller', method: 'GET' });
+  assert.equal(seller.data.packages[0].noahAgent, true);
+  const checkout = await f.checkout({ commissionMinor: 1_000 });
+  assert.equal(checkout.status, 200, JSON.stringify(checkout.data));
+  const order = f.order(checkout.data.orderId);
+  assert.equal(order.amount_minor, 10_000);
+  assert.equal(order.commission_minor, 0);
+  const creation = f.stripe.calls.find((call) => call.path === '/v1/checkout/sessions');
+  assert.equal(creation.parameters.has('payment_intent_data[application_fee_amount]'), false);
+  const { intent } = f.stripe.pay(order.session_id);
+  intent.application_fee_amount = null; // 手数料の無い支払いで、Stripe が返す値
+  assert.equal((await f.webhook('checkout.session.completed', { id: order.session_id })).status, 200);
+  assert.equal(f.order(order.id).status, 'paid');
+  assert.equal((await f.call('purchases', {}, { method: 'GET' })).data.purchases[0].commissionMinor, 0);
+  const refunded = await f.call('refund', { orderId: order.id }, { user: 'seller' });
+  assert.equal(refunded.status, 200, JSON.stringify(refunded.data));
+  assert.equal(f.order(order.id).status, 'refunded');
 });
 
 void test('active SIM/eSIM offer package blocks direct Marketplace checkout on the server', async (t) => {

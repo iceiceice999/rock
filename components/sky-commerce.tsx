@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, CreditCard, ExternalLink, Package, 
 import WorkspaceShell from '@/components/workspace-shell';
 import { EsimPurchaseSetup } from '@/components/esim-purchase-setup';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { marketplaceCommissionMinor } from '@/lib/sky-marketplace-policy';
+import { listedPackageCommissionMinor } from '@/lib/sky-marketplace-policy';
 import styles from '@/components/sky-commerce.module.css';
 import { useNoahLocale } from '@/components/noah-locale';
 import { AkiraReceipt, useAkiraStatus } from '@/components/noah-akira-money';
@@ -50,7 +50,7 @@ type PublicOffers = CommerceStatus & { offers: CommerceOffer[] };
 export type Purchases = CommerceStatus & { purchases: Purchase[] };
 type Seller = CommerceStatus & {
   seller: { connected: boolean; ready: boolean } | null;
-  packages: { packageKey: string; name: string; installable: boolean; pricingModel: string }[];
+  packages: { packageKey: string; name: string; installable: boolean; pricingModel: string; noahAgent?: boolean }[];
   offers: CommerceOffer[];
   sales: Purchase[];
 };
@@ -360,8 +360,9 @@ export function OfferEditor({ item, offer, ready, onSave, sandbox = false }: { i
   const submitting = useRef(false);
   const amountMinor = Number(price);
   const validPrice = Number.isSafeInteger(amountMinor) && amountMinor >= 50 && amountMinor <= 99_999_999;
-  // アキラ決済の道は、会社の取り分 0（2026-12-11 の本人の決定。作業票 220 の手順 4）。Stripe の道は 10% のまま。
-  const commission = validPrice && !sandbox ? marketplaceCommissionMinor(amountMinor) : 0;
+  // アキラ決済の道は、会社の取り分 0（2026-12-11 の本人の決定。作業票 220 の手順 4）。Stripe の道は、Noah に載る利用者の Agent なら 0%（R-noah-fees-01）、Tool なら 10%。
+  const noahAgent = item.noahAgent === true;
+  const commission = validPrice && !sandbox ? listedPackageCommissionMinor(amountMinor, noahAgent) : 0;
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || conflict || reviewing || !validPrice || !ready || !item.installable) return;
@@ -410,8 +411,8 @@ export function OfferEditor({ item, offer, ready, onSave, sandbox = false }: { i
     {(offer?.revision ?? 0) > expectedRevision && !saved && <p className={styles.notice}>表示後に販売条件が更新されています。入力は編集開始時の版を基に保持しています。</p>}
     <fieldset disabled={saving || reviewing} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
     <label>販売価格（円・買い切り）<input type="number" min="50" max="99999999" step="1" required inputMode="numeric" placeholder="例：1,000" value={price} onChange={(event) => setPrice(event.target.value)} /></label>
-    {validPrice && <div className={styles.feeBreakdown}><div><span>{sandbox ? 'あなたの受取分（決済の実費を引く前）' : 'あなたの受取分'}</span><strong>{commerceAmount(amountMinor - commission, 'jpy')}</strong></div><div><span>{sandbox ? 'Noah手数料 0%' : 'Noah手数料 10%'}</span><span>{commerceAmount(commission, 'jpy')}</span></div></div>}
-    <p className={styles.subtle}>{sandbox ? '決済会社の実費（実額）は、あなたの受取分から引きます。額は、売れた後の分け前レシートに出ます。' : '決済処理の費用はNoahの手数料から負担します。'}</p>
+    {validPrice && <div className={styles.feeBreakdown}><div><span>{sandbox ? 'あなたの受取分（決済の実費を引く前）' : 'あなたの受取分'}</span><strong>{commerceAmount(amountMinor - commission, 'jpy')}</strong></div><div><span>{sandbox || noahAgent ? 'Noah手数料 0%' : 'Noah手数料 10%'}</span><span>{commerceAmount(commission, 'jpy')}</span></div></div>}
+    <p className={styles.subtle}>{sandbox ? '決済会社の実費（実額）は、あなたの受取分から引きます。額は、売れた後の分け前レシートに出ます。' : noahAgent ? 'Noahの手数料はありません。決済処理の費用も、あなたの受取分から引きません。' : '決済処理の費用はNoahの手数料から負担します。'}</p>
     <label>利用・販売条件のURL<input type="url" pattern="https://.*" required placeholder="https://…" value={termsUrl} onChange={(event) => setTermsUrl(event.target.value)} /></label>
     <label>返金条件<textarea required minLength={1} maxLength={2000} rows={3} placeholder="返金できる条件と、問い合わせ方法" value={refundPolicy} onChange={(event) => setRefundPolicy(event.target.value)} /></label>
     <label className={styles.checkbox}><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />マーケットで販売する</label>
@@ -506,7 +507,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
         {!sandbox && !data.seller?.connected && <label className={styles.selectLabel}>Stripeに登録するメール<input type="email" autoComplete="email" maxLength={254} value={sellerEmail} onChange={event => setSellerEmail(event.target.value)} /></label>}
         <div className={styles.actions}>{!data.seller?.ready && <button type="button" className={styles.primary} disabled={pending || (!sandbox && !data.seller?.connected && !sellerEmail.trim())} onClick={() => void onboard()}>{pending ? '準備中…' : sandbox ? 'テスト用受取先を登録' : data.seller?.connected ? '受取先の登録を続ける' : '売上の受取先を登録'} <ArrowRight size={16} /></button>}<button type="button" className={styles.secondary} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw size={15} />{loading ? '確認中…' : '接続を確認'}</button></div>
       </section>
-      <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p></div><span className={styles.feeBadge}>{sandbox ? '手数料 0%' : '手数料 10%'}</span></div>
+      <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p></div>{selected?.noahAgent && !sandbox ? <span className={styles.feeBadge}>手数料 0%</span> : <span className={styles.feeBadge}>{sandbox ? '手数料 0%' : '手数料 10%'}</span>}</div>
         {selected ? <><label className={styles.selectLabel}>ツールを選択<select value={selected.packageKey} onChange={(event) => setSelectedKey(event.target.value)}>{salePackages.map((item) => <option key={item.packageKey} value={item.packageKey}>{item.name}</option>)}</select></label>{selectedOffer && selectedOffer.currency.toLowerCase() !== 'jpy' ? <p className={styles.notice}>この商品の価格は{commerceAmount(selectedOffer.amountMinor, selectedOffer.currency)}です。この画面での価格設定は現在、日本円の販売に対応しています。</p> : <OfferEditor key={selected.packageKey} item={selected} offer={selectedOffer} ready={data.seller?.ready === true} onSave={refresh} sandbox={sandbox} />}</> : <div className={styles.noTools}><p>買い切り条件で登録した、審査済みのツールがここに表示されます。定額・従量プランは現在準備中です。</p><Link href="/noah/register" className={styles.secondary}>ツールを登録 <ArrowRight size={16} /></Link></div>}
       </section>
     </>}

@@ -513,7 +513,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
 
         <p className={styles.inventory}>
           Noahのツール {readyCount} · 導入候補 {candidateCount} · 審査済み外部 {registryState === 'ready' ? registry.length : '—'}
-          <span>基本登録・接続は0円。売上が発生するToolのNoah手数料は10%。外部API・モデル費用は別表示します。</span>
+          <span>基本登録・接続は0円。売上が発生するToolのNoah手数料は10%。利用者が作ったAgentの売上は、Noah手数料0%。外部API・モデル費用は別表示します。</span>
           <span>掲載数は、接続済み・本番稼働数を意味しません。</span>
         </p>
         <section className={styles.developerStrip} aria-labelledby="developer-title">

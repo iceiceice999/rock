@@ -74,7 +74,7 @@ const event = (w, kind, payload, time = now) => ({
   kind,
   payload,
 });
-async function setup() {
+async function setup({ agent = false } = {}) {
   let w = await createLinuxWorkspace(
     'buyer',
     'device',
@@ -95,6 +95,7 @@ async function setup() {
     now,
   );
   const manifest = createSkyToolPackageDraft({ sourceKind: 'github', sourceUrl: 'https://github.com/example/fixture-agent', name: 'Fixture Agent', developerName: 'creator', version: '1.0.0' });
+  if (agent) manifest.fund.tags = ['agent'];
   const listing = await makeLinuxListing({
     id: 'creator.agent.v1',
     packageKey: `${manifest.id}@${manifest.version}`,
@@ -152,6 +153,22 @@ async function run(w, listing, id = randomUUID()) {
   });
   return { w, result, id };
 }
+void test('month close takes nothing from a Noah-listed user Agent and keeps the tool rate for other packages', async () => {
+  const base = await setup();
+  const { w, result, id } = await run(base.w, base.listing);
+  const done = await applyLinuxEvent(w, result, now);
+  assert.equal(done.jobs.find((j) => j.id === id).authorMinor, 100);
+  const close = async (catalog, workspace = done) => (await linuxCommand(workspace, { action: 'close-month', period: '2026-10' }, catalog, end)).invoices[0].allocations[0];
+  const agent = { ...base.listing, noahAgent: true };
+  const pick = ({ grossMinor, commissionMinor, payableMinor }) => ({ grossMinor, commissionMinor, payableMinor });
+  assert.deepEqual(pick(await close([agent])), { grossMinor: 100, commissionMinor: 0, payableMinor: 100 });
+  assert.deepEqual(pick(await close([base.listing])), { grossMinor: 100, commissionMinor: 10, payableMinor: 90 });
+  // 締める時に目録から外れていても、依頼の時の印が残る。
+  const marked = structuredClone(done);
+  marked.jobs[0].listing.noahAgent = true;
+  assert.equal((await close([], marked)).commissionMinor, 0);
+});
+
 void test('dedicated eSIM jobs share the approved contract, reserve once and expose only measured charges to the same device', async () => {
   const setupData = await setup(), listing = setupData.listing;
   let workspace = setupData.w, revision = 1;
@@ -661,8 +678,8 @@ void test('text validation rejects the original control range and retains ordina
 
 // A trusted synthetic issuer adapter reads existing main documents through the
 // same read-set DB as the real resolver. No provider or browser facts are used.
-async function runtimeAuthorityFixture(t) {
-  const db = database(t), { w, listing, manifest } = await setup(), stamp = Date.now();
+async function runtimeAuthorityFixture(t, options) {
+  const db = database(t), { w, listing, manifest } = await setup(options), stamp = Date.now();
   w.issuer.validUntil = stamp + 60_000;
   w.serviceStartAt = stamp - 1;
   const key = `workspace:${await sha256Hex(w.ownerId)}`;
@@ -713,6 +730,17 @@ async function runtimeAuthorityFixture(t) {
   };
   return { db, store, config, w, listing, key, stamp, command, edit };
 }
+
+void test('the catalog marks a Noah-listed user Agent from its reviewed package, and the mark is saved with the job', async t => {
+  for (const agent of [true, false]) {
+    const f = await runtimeAuthorityFixture(t, { agent });
+    assert.equal((await f.store.catalog())[0].noahAgent, agent ? true : undefined);
+    const saved = await f.store.command('buyer', 0, f.command, f.stamp);
+    assert.equal(saved.payload.jobs[0].listing.noahAgent, agent ? true : undefined);
+    // 印は、版の指紋に入らない（登録済みの版は、そのまま使える）。
+    assert.equal(saved.payload.jobs[0].listing.digest, f.listing.digest);
+  }
+});
 
 async function activationAuthorityFixture(t) {
   const f = await runtimeAuthorityFixture(t);
