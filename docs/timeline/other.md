@@ -2,10 +2,12 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 26
+[年表の入口](README.md)　点 27
 
 ## 2026-12
 
+● 2026-12-25　**未知の応答を測り、仮想素子に学習結果と記憶を移す**　— 移行元の停止後に別のプロセスで判断を続ける数値実験。実物の物質への移行は未検証。　〔コードあり: `toolkits/material-transfer/demo.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L8)<br>
+│<br>
 ◐ 2026-12-22 23:24　**12月22日の音声メモを設計書と作業票にまとめる**　— 本人の23:24の指示。数字は候補。新しい切り替えは閉じたまま。　〔設計書だけ: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L18)<br>
 │<br>
 ● 2026-12-22　**ChromeのYouTube動画下にMP3ボタンを追加**　— 本人が音質と保存方法を選び、Macで変換する。Chromeへの追加は手動。　〔コードあり: `toolkits/youtube-mp3/extension/button.js`〕　[出どころ](../structure/07-decisions-from-minutes.md#L31)<br>

@@ -183,6 +183,20 @@
       "id": "2026-12-25-noah-find-41f52f"
     },
     {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "未知の応答を測り、仮想素子に学習結果と記憶を移す",
+      "detail": "移行元の停止後に別のプロセスで判断を続ける数値実験。実物の物質への移行は未検証。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人依頼「未知の物質を自分で解析して、そこに乗り移れるAIを作ってみて」。"
+      },
+      "status": "code",
+      "evidence": "toolkits/material-transfer/demo.mjs",
+      "id": "2026-12-25-other-466325"
+    },
+    {
       "date": "2026-12-24",
       "time": "17:16",
       "area": "earn",
