@@ -24,8 +24,10 @@ void test('325: invalid rows name the offending item and field', () => {
     ['sourceUrl', 'https://a@nenkin.go.jp/'], ['sourceCheckedOn', '2026-02-30'],
     ['conditions', [{ field: 'madeUp', op: '>=', value: 65, sourceText: '例' }]],
   ]) {
+    assert.equal(typeof field, 'string');
+    if (typeof field !== 'string') throw new TypeError('invalid fixture field');
     const item = { ...source.items[0], [field]: invalid };
-    assert.throws(() => parseBenefitCatalog({ ...source, items: [item] }), new RegExp(item.id + '\\.' + String(field)));
+    assert.throws(() => parseBenefitCatalog({ ...source, items: [item] }), new RegExp(item.id + '\\.' + field));
   }
   assert.throws(() => parseBenefitCatalog({ ...source, items: [source.items[0], source.items[0]] }), /\.id/u);
 });
