@@ -80,3 +80,10 @@ git diff --check
 - `codex/tasks/00-index.md` に 323〜327 の 5 行がある。
 - 6 章のコマンドが全部、終了 0。
 - CHANGELOG の先頭に 1 行。PR が main に入っている。
+
+## 確かめた結果（2026-12-24）
+
+- 設計 PR #388（head `cc55ff6fa`）は open・未 merge。作業票 323 の PR #390（head `9541fda75`、コミット著者 noellesugar99）も open・未 merge。#390 に #388 の設計書・作業票と 07・年表・索引・CHANGELOG の記録が入っていることを確認した。
+- #390 の PR 本文に、指定の 5 検証コマンドが終了 0 だった記録がある。今回はその実行を再現していない。GitHub Actions では Rock star verification・SPIDER CodeQL security・SPIDER repair regressions は成功、SPIDER repository security は失敗（[run](https://github.com/iceiceice999/rock/actions/runs/51361956950)、[job](https://github.com/iceiceice999/rock/actions/runs/51361956950/job/158684321989)）。ログでは既存の `toolkits/youtube-mp3/extension/manifest.json:7` の generic-api-key 候補を検出。値を出さずに先の main の manifest を確認したところ `key` フィールドであり、323 の差分は同ファイルを変更していない。#388 でも同じセキュリティ検査が失敗している。
+- 現在の main は `58b9603c7d3df81f1defc2de494afeed42aec62a`。#390 は main より 4 コミット遅れ、mergeable=false。main の新しい変更を取り込んだ再検証が必要。作業場所から GitHub を clone できず（名前解決失敗）、前日のローカル枝には 324 の未コミット変更があるため、触らず保全した。
+- 検査を無効化せず、既存ファイル・料金表・切り替え・migration を変更しない。AGENTS.md §8 と 323 の手順 12 に従い、検査成功と競合解消まで merge しない。323 が main に入るまでは 324・327・325・326 を進めない。
