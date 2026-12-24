@@ -154,6 +154,9 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
     name={m.name} provider={m.author} summary={m.summary} privateAgent
     cover={m.cover && upload?.uploadState === 'ready' ? { type: m.cover.type, url: noahPrivateCoverUrl(id) } : undefined}
     action={<a className={detailStyles.primary} href="#noah-imported-use">{action}</a>}
+    delivery={upload?.uploadState === 'pending' || (m.adapter === 'source' && !m.runtime && !trainingPlugin) ? undefined : {
+      destination: trainingPlugin ? 'work' : m.adapter === 'web' ? 'provider' : m.adapter === 'local_app' ? 'mac' : 'device', example: m.summary,
+    }}
     facts={[adapterLabels[m.adapter]]}
     meta={<span>{m.priceNote}</span>}
     steps={m.adapter === 'source' ? ['保存したコードと利用条件を確認する', '実行環境と必要な設定を確認する', '設定後に対応環境で実行する']

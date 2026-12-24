@@ -9,6 +9,7 @@ import {
   readCoconalaPublicPage,
   readCoconalaRequest,
 } from '../lib/noah-coconala-pages.ts';
+import { proposalHold } from './eve-revenue-unattended.mjs';
 import { relay } from './eve-revenue-cardputer.mjs';
 import { rememberLeads, monthlyText } from './eve-revenue-plan.mjs';
 import { search } from './eve-revenue-factory.mjs';
@@ -71,6 +72,8 @@ async function macConnector(guard, enabled) {
 // An OS-backed lock is released even when a process is killed during a send.
 // Use a separate database so status and crash recovery can still read the ledger.
 export async function cycle(options) {
+  if (options.unattended && options.mode !== 'scheduled')
+    throw Error('自動運転には定期実行の接続照合が必要です');
   const lock = new DatabaseSync(join(options.root, 'cycle.sqlite'));
   try {
     try {
@@ -82,19 +85,35 @@ export async function cycle(options) {
     if (!options.mode) return await runCycle(options);
     const { root, ledger, mode, open = macConnector } = options;
     if (mode === 'install') return await installConnection(options);
-    const { report, trust } = await checkConnection(options);
+    const fallback = (connection) => runCycle({
+      ...options, connector: undefined, trust: undefined, connection,
+    });
+    let checked;
+    try {
+      checked = await checkConnection(options);
+    } catch (error) {
+      if (!options.unattended) throw error;
+      return await fallback('connection_unavailable');
+    }
+    const { report, trust } = checked;
+    if (options.unattended && trust && trust.route !== 'own')
+      return await fallback('owner_required');
     if (mode === 'check') return report;
     let connector;
     try {
       if (trust) {
         ledger.bind(trust);
-        connector = await open(
-          () => beforeSending(root, ledger, trust, mode),
-          report.sendEnabled,
-        );
+        try {
+          connector = await open(
+            () => beforeSending(root, ledger, trust, mode),
+            report.sendEnabled,
+          );
+        } catch (error) {
+          if (!options.unattended) throw error;
+          return await fallback('connector_unavailable');
+        }
       }
-      const summary = await runCycle({ ...options, connector, trust });
-      return { ...summary, connection: report.reason };
+      return await runCycle({ ...options, connector, trust, connection: report.reason });
     } finally {
       connector?.close();
     }
@@ -113,12 +132,19 @@ async function runCycle({
   scan = true,
   cardputer,
   register,
+  unattended = false,
+  connection,
   read = readCoconalaPublicPage,
   clock = Date.now,
 }) {
+  const prepare = (page, today) => offerFor(page, today, unattended);
   const refresh = async (url) =>
-    offerFor(readCoconalaRequest(await read(url), url), day(clock()));
-  const result = { added: [], skipped: [], held: [] };
+    prepare(readCoconalaRequest(await read(url), url), day(clock()));
+  const result = {
+    added: [], skipped: [], held: [],
+    ...(connection ? { connection } : {}),
+    ...(unattended ? { unattended } : {}),
+  };
   const stopped = () => existsSync(join(root, 'STOP'));
   if (stopped()) return { stopped: true };
   if (trust) ledger.bind(trust);
@@ -129,7 +155,7 @@ async function runCycle({
         signal,
         today: day(clock()),
         read,
-        prepare: offerFor,
+        prepare,
       });
       result.discovery = counts;
       for (const offer of results.sort(
@@ -137,6 +163,8 @@ async function runCycle({
       )) {
         if (offer.skip)
           result.skipped.push({ id: offer.source.id, reasons: offer.skip });
+        else if (unattended && proposalHold(offer))
+          result.skipped.push({ id: offer.source.id, reasons: [proposalHold(offer)] });
         else if (ledger.add(offer))
           result.added.push({
             id: offer.source.id,
@@ -172,6 +200,11 @@ async function runCycle({
     if (stopped()) break;
     signal.throwIfAborted();
     try {
+      if (unattended && ['proposal', 'trial'].includes(r.state) && proposalHold(r.offer)) {
+        if (day(clock()) > r.offer.source.closesOn) ledger.update(r, 'expired');
+        else result.held.push({ id: r.id, state: r.state, reason: proposalHold(r.offer) });
+        continue;
+      }
       if (applies >= 7 && ['proposal', 'trial'].includes(r.state)) continue;
       const before = r.applied;
       try {
@@ -184,6 +217,7 @@ async function runCycle({
           connector: settleOnly ? undefined : connector,
           trust: settleOnly ? receipts : trust,
           settleOnly,
+          unattended,
           refresh,
           clock,
         });
@@ -248,6 +282,7 @@ if (import.meta.main) {
           ![
             '--watch',
             '--cardputer',
+            '--unattended',
             '--status',
             '--live',
             '--inbox',
@@ -257,12 +292,12 @@ if (import.meta.main) {
       )) ||
     (!install &&
       args.some((a) =>
-        ['--status', '--connection', '--scheduled', '--cardputer'].includes(a),
+        ['--status', '--connection', '--scheduled', '--cardputer', '--unattended'].includes(a),
       ) &&
       args.length !== 1)
   )
     throw Error(
-      '引数は --cardputer、--install-connection <file>、--status、--connection、--scheduled または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
+      '引数は --unattended、--cardputer、--install-connection <file>、--status、--connection、--scheduled または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
     );
   const ledger = journal(root, { readOnly: flags.has('--status') });
   const control = new AbortController();
@@ -279,7 +314,7 @@ if (import.meta.main) {
         ? 'install'
         : flags.has('--live')
           ? 'live'
-          : flags.has('--scheduled')
+          : flags.has('--scheduled') || flags.has('--unattended')
             ? 'scheduled'
             : flags.has('--connection')
               ? 'check'
@@ -293,7 +328,8 @@ if (import.meta.main) {
           infer,
           mode,
           register: registerBuild,
-          cardputer: flags.has('--cardputer') ? relay : null,
+          unattended: flags.has('--unattended'),
+          cardputer: flags.has('--cardputer') || flags.has('--unattended') ? relay : null,
           manifest: install ? args[1] : undefined,
           scan: !flags.has('--inbox'),
         });

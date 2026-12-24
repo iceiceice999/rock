@@ -85,3 +85,5 @@
 }
 .card[data-noah-swipe-fill] .provider { flex-shrink: 0; margin-block: 8px 10px; }
 .card[data-noah-swipe-fill] .actions { flex-shrink: 0; }
+.destination { display: block; margin-block-start: 3px; color: var(--noah-theme-text, #242329); font-size: .875rem; }
+.card[data-noah-swipe-fill]:has(.destination) > a > span:first-child { max-height: min(48svh, 500px); }

@@ -15,18 +15,19 @@ import styles from './noah-project-detail.module.css';
 import NoahAppIcon from './noah-app-icon';
 import NoahUsageGuide, { noahUsageExamples, type NoahUsageCase } from './noah-usage-guide';
 import { NOAH_PIN_TOPIC_LABELS, noahPinTopic, type NoahPinTopic } from '@/lib/noah-pins';
+import NoahDetailDelivery, { type NoahDeliveryInfo } from './noah-detail-delivery';
 import NoahMarketDetail from './noah-market-detail';
 import { noahGuideShowsSummary } from '@/lib/noah-detail-guide';
 import { noahDetailCoverShown } from '@/lib/noah-detail-plain';
 import overview from './noah-detail-overview.module.css';
-import NoahDetailTop from './noah-detail-top';
+import NoahDetailTop, { type NoahDetailTopProps } from './noah-detail-top';
 import NoahMarketGlance from './noah-market-glance';
 import { noahDetailComments, type NoahDetailDemo, type NoahDetailTopSample } from '@/lib/noah-detail-top';
 import type { AgentFeedbackPage } from '@/lib/noah-feedback';
 import marketStyles from './noah-market-detail.module.css';
 
 /** 掲載中の詳細の「一番上の箱」の材料（作業票 297。lib/noah-detail-top.ts で作る）。 */
-export type NoahDetailTopConfig = {
+export type NoahDetailTopConfig = Pick<NoahDetailTopProps, 'outcome' | 'doing' | 'outcomeScoped' | 'peers'> & {
   sample: NoahDetailTopSample;
   line: { give: string; get: string } | { text: string } | null;
   demo: NoahDetailDemo | null;
@@ -69,7 +70,7 @@ export type NoahDetailUnavailable = { sourceHref?: string | null; eveHref: strin
  * （本人 2026-11-28「最初からトグル開いてるようにして」）。閉じるのは本人の自由。
  */
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
-  icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
+  icon, overviewTitle, intro, requestForm, detailsLabel, delivery, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
   breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false, top, marketPhase = 1,
 }: { id: string; name: string; provider?: string; summary?: string;
@@ -83,6 +84,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   breadcrumb?: ReactNode; media?: ReactNode; documentation?: ReactNode; guide?: ReactNode; usageCases?: readonly NoahUsageCase[]; listingInfo?: ReactNode;
   /** 「接続」などの主な操作を押すと何が起きるかの 1 行。名前の行のすぐ下に出す（2026-11-28）。 */
   actionNote?: ReactNode;
+  delivery?: NoahDeliveryInfo;
   /** 料金・道具の数・利用の数などの札。操作のすぐ下に出す（大手のストアの並び。2026-11-28）。 */
   facts?: ReactNode;
   /** 見ただけでやる事がわかる節（こんな事を頼めます・使い方・安全のために）。依頼の欄の下、詳しい情報の上に出す。 */
@@ -111,6 +113,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   // 成人向け・顔の差し替えの Agent は、「18 歳以上です」と答えた人にだけ見せる。自分の Agent は対象外。
   const adultAllowed = useNoahAdultAllowed();
   if (!privateAgent && !adultAllowed && noahAdultCard({ name, summary: [summary, original, artSummary].filter(Boolean).join(' ') })) return <NoahAdultGate />;
+  const receipt = delivery && !unavailable && !previewOnly ? <NoahDetailDelivery info={delivery} /> : null;
   const detailTopic = topic ?? noahPinTopic(name, artSummary ?? summary ?? '');
   const film = mediaId === noahTrainingFilm.projectId ? noahTrainingFilm : null;
   // 「こんな用途に使えます」の節が掲載の説明をそのまま出す時は、「詳細」で同じ説明をくり返さない（2026-12-11）。原文を開く所は「詳細」に残す（spec-74）。
@@ -141,7 +144,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   // 「詳細」の説明文は「市場コンテキスト」へ動かすので、下では出さない（同じ文を 2 回出さない。2026-12-11 の決まり）。
   if (market) return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-market-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
-    <NoahMarketDetail shareProjectId={/^project-[a-f0-9]{64}$/.test(mediaId) ? mediaId : undefined} agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
+    <NoahMarketDetail delivery={receipt} shareProjectId={/^project-[a-f0-9]{64}$/.test(mediaId) ? mediaId : undefined} agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
       icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}
       meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
       context={<>
@@ -149,7 +152,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         {category && <p className={styles.category}>{category}</p>}
         {overviewTitle && <h3>{overviewTitle}</h3>}
         {pin && !pinInGuide && <p className={styles.pinExchange}><span>{pin.give}</span><span aria-hidden="true">→</span><span>{pin.get}</span></p>}
-        {summary && !summaryInGuide && <p className={`${styles.summary} ${styles.templateSummary}`}>{summary}</p>}
+        {summary && !summaryInGuide && (!receipt || delivery?.example !== summary) && <p className={`${styles.summary} ${styles.templateSummary}`}>{summary}</p>}
         {summary && original && original !== summary && <details className={styles.summarySource}>
           <summary>{t('自動翻訳')} · {t('原文')}</summary><p>{original}</p>
         </details>}
@@ -201,11 +204,12 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
     return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-detail-glance data-theme={theme}>
       {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
       <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
-        <NoahDetailTop sample={top.sample} name={name} provider={privateAgent ? undefined : provider}
+        <NoahDetailTop delivery={receipt} sample={top.sample} name={name} provider={privateAgent ? undefined : provider}
           meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
           icon={appIcon} visual={visual} thumb={thumb}
-          line={top.line} demo={top.demo} uses={top.uses} holders={top.holders} comments={noahDetailComments(feedbackPage?.summary)}
-          action={mainAction} actionNote={actionNote} connected={top.connected} />
+          line={receipt && top.line && 'text' in top.line && top.line.text === delivery?.example ? null : top.line} demo={top.demo} uses={top.uses} holders={top.holders} comments={noahDetailComments(feedbackPage?.summary)}
+          action={mainAction} actionNote={actionNote} connected={top.connected}
+          outcome={top.outcome} doing={top.doing} outcomeScoped={top.outcomeScoped} peers={top.peers} />
         {unavailable && <p className={overview.unavailable}>{t('Noah の中では、まだ頼めません。配布元で使えます。')}</p>}
         {!coverShown && exchange}
         {facts && <div className={styles.templateFacts}>{facts}</div>}
@@ -251,6 +255,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
           {current}
         </div> : current}</div>
       </header>
+      {receipt}
       {unavailable && <p className={overview.unavailable}>{t('Noah の中では、まだ頼めません。配布元で使えます。')}</p>}
       {actionNote && <p className={styles.actionNote}>{actionNote}</p>}
       {!coverShown && exchange}
