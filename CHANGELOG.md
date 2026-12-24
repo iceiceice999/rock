@@ -1,4 +1,5 @@
 ## 2026-12-25
+- [Eveの工程ごとのモデル選び](docs/services/eve-language.md#crew)を1つの仕事の表にそろえた。何も指定しない時はClaudeとCodexを選ばず、つないだ外のモデルから返事が無ければQwenで続け、理由に「測った結果」か「決めた順」かを出す。無検閲モデルの守りを試験で固定（`lib/eve-crew.ts`・`lib/eve-operation-model.ts`・`lib/eve-handoff.ts`。task branch、本物のCodexとClaudeの無応答は未確認）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
