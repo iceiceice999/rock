@@ -199,7 +199,7 @@
 :is(.utilities,.fold,.reactions)[open] > summary::after { transform:rotate(225deg); margin-top:4px; }
 .utilities summary { padding-inline:10px; }
 .utilities[open] { padding:0 12px 12px; border-radius:14px; border:1px solid var(--noah-theme-line,#ddd); }
-.utilities > a, .actions a, .quick a, .plan li a { display:inline-flex; align-items:center; min-height:44px; overflow-wrap:anywhere; color:var(--noah-theme-link,#a44208); }
+.utilities > a, .actions a, .quick a, .plan dd a, .plan li a { display:inline-flex; align-items:center; min-height:44px; overflow-wrap:anywhere; color:var(--noah-theme-link,#a44208); }
 .buildUtilities { display:flex; justify-content:center; gap:6px 16px; flex-wrap:wrap; }
 .buildUtilities > details[open] { width:100%; }
 .plan { --edge:var(--noah-theme-line,#ddd); background:var(--noah-theme-bg,transparent); scroll-margin-top:100px; }
@@ -254,3 +254,20 @@
 .roles { display:grid; gap:12px; padding-block:8px 12px; }
 .roles label { display:grid; gap:6px; font-size:.92rem; }
 .roles select { min-height:44px; width:100%; max-width:420px; border:1px solid var(--noah-theme-line, #ddd); border-radius:8px; padding:8px; background:transparent; color:inherit; font:inherit; font-size:16px; }
+
+.coachBody .fold { margin-block: 8px; }
+.coachBody .composer { margin-bottom: 14px; }
+.coachBody .composer p { font-weight: 400; }
+.coachBody .composer .plan { min-width: 0; margin: 0; }
+.coachBody > small + .actions { margin-top: 10px; }
+
+.coachBody > details > summary { font-size: .875rem; cursor: pointer; padding-block: 12px; min-height: 44px; box-sizing: border-box; }
+.buildComposer[data-agent-mode] > div:has(> textarea) {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  border-radius: 22px;
+  gap: 6px;
+  padding: 10px;
+}
+.buildComposer[data-agent-mode] textarea { grid-area: 1 / 1 / 2 / -1; padding: 6px; }
+.buildComposer[data-agent-mode] .composerModel { justify-self: start; }

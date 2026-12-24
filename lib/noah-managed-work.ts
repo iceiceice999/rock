@@ -28,6 +28,7 @@ export function noahManagedWorkView(job: WorkJob, includeResult = false): NoahAs
   return {
     id: job.id, workId: job.id, connectionId: remote.connectionId,
     agentId: cloud.personalAgentId ?? cloud.projectId, mode: 'cloud',
+    ...(cloud.standing ? { standing: true as const } : {}),
     tool, host: remote.host ?? 'Noahクラウド',
     state: remote.state === 'returned' ? 'succeeded' : remote.state === 'cancelled' ? 'stopped' : remote.state,
     revision: job.revision, stopRequested: false,

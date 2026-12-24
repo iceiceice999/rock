@@ -14,7 +14,8 @@ const roles = [
 ] as const;
 
 /** 本人が、仕事ごとにモデルを選ぶ表。選べるのは、今動いているクラウドが受け付ける物だけ。 */
-export default function EveRoleTable({ owner, models, disabled, onChange }: {
+export default function EveRoleTable({ owner, models, disabled, onChange, agentMode }: {
+  agentMode?: boolean;
   owner: string; models: EveRoleModels; disabled: boolean; onChange: (models: EveRoleModels) => void;
 }) {
   const { t } = useNoahLocale();
@@ -31,8 +32,13 @@ export default function EveRoleTable({ owner, models, disabled, onChange }: {
   }
   const usable = (model: EveCloudBuildModel) => ready?.includes(model) === true;
   return <details className={styles.fold} onToggle={event => { if (event.currentTarget.open && !ready) void load(); }}>
-    <summary>{t('役割表 · 仕事ごとにモデルを選ぶ')}</summary>
+    <summary>{t(agentMode ? '設計に使うモデル' : '役割表 · 仕事ごとにモデルを選ぶ')}</summary>
     <div className={styles.roles}>
+      {agentMode && <div>
+        <p className={styles.note}>{t('CodexやClaudeから返答がないときは、目的を入力欄に貼り付けてください。設計だけをQwenに切り替えられます。')}</p>
+        <button type="button" disabled={disabled || !usable(qwen) || models.design === qwen}
+          onClick={() => onChange({ ...models, design: qwen })}>{t('設計だけQwenにする')}</button>
+      </div>}
       {roles.map(([role, label, standard]) => <label key={role}>{t(label)}
         <select value={models[role] ?? ''} disabled={disabled} onChange={event => {
           const model = event.target.value;

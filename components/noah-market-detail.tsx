@@ -35,7 +35,7 @@ async function readMarket(response: Response): Promise<MarketView> {
   return body;
 }
 
-export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children, phase = 2 }: {
+export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon, topic, provider, meta, context, feedback, delivery, action: connectAction, actionNote, children, phase = 2 }: {
   shareProjectId?: string; agentRef: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
   /**
    * 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。1 の時は、チャートと見込みだけを見せ、買うボタン・売り買いのカード・予測の賞の行を描かない。
@@ -44,6 +44,7 @@ export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon,
   phase?: 1 | 2;
   /** 「市場コンテキスト」の本文（キャラクターの 1 行・分野の行・Agent の説明・原文）。 */
   context: ReactNode;
+  delivery?: ReactNode;
   /** 「口コミ・評価」の中身（今ある口コミ・評価）。 */
   feedback: ReactNode;
   /** 「つなげる」の帯に置く、今の主な操作（接続・依頼する）。 */
@@ -259,6 +260,7 @@ export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon,
           </div>
         </header>
         {meta && <div className={styles.meta}>{meta}</div>}
+        {delivery}
         {manualUrl ? <input aria-label={t('リンクを写す')} readOnly value={manualUrl} onFocus={event => event.currentTarget.select()} style={{ width: '100%', minHeight: 44, boxSizing: 'border-box' }} /> : copied && <output className={styles.status}>{copied}</output>}
 
         {chips.current.length + chips.past.length > 0 && <fieldset className={styles.chips} aria-label={t('月')} data-noah-market-section="months">
