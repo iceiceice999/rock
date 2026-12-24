@@ -442,8 +442,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（「お年寄りの方々にまず使ってもらいたい」）と C"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/325-noah-benefit-finder.md",
+      "status": "code",
+      "evidence": "docs/services/noah-benefit-finder.md",
       "id": "2026-12-22-earn-35ba82"
     },
     {
