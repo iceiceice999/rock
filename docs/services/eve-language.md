@@ -35,6 +35,43 @@ node scripts/eve-amc.mjs run ./my-team
 
 設計案だけを表示するには `node scripts/eve-language.mjs design "目標"`。既存のファイルからAMCを使うには `node scripts/eve-amc.mjs init ./my-team examples/eve-agent-engineering/team.eve --replay examples/eve-agent-engineering/team-replay.json`。停止・再開の方法は[AMCの手順](#amcで差し戻しと再開を試す)と共通。
 
+<a id="crew"></a>
+
+## 役割表で頭脳を切り替える
+
+設計・コード・文章・調べ物・雑用を、別々のモデルに任せる。使うのはQwenと、本人が端末に入れたほかのモデル。本人が役割表を1つ選ぶ。設計役は目標を分担に割り、担当ごとに仕事の種類を書く。どのモデルが動くかは役割表だけで決まる。設計案にモデル名や接続先は書けない。
+
+| 仕事の種類 | `qwen` | `huihui` |
+| --- | --- | --- |
+| `design` 設計・判断・見直し | Qwen | 無検閲のHuihui |
+| `code` コードと操作手順 | Qwen | Qwen |
+| `write` 文章 | Qwen | Qwen |
+| `search` 調べ物 | Qwen | Qwen |
+| `chores` 抜き出し・分類・整形 | Qwenの小さい方 | Qwenの小さい方 |
+
+`qwen` は、端末に準備済みで容量に収まる通常版から選ぶ。設計・コード・文章・調べ物は大きい方、雑用は小さい方。工程別の比較記録があれば、その結果を優先する。
+
+```sh
+ollama pull qwen2.5-coder:7b
+node scripts/eve-amc.mjs crew qwen+code=ollama/qwen2.5-coder:7b
+node scripts/eve-amc.mjs goal ./my-tool "今日から大晦日まであと何日かを表示するNode.jsの小さなコマンドを、標準機能だけで作る。" --crew qwen+code=ollama/qwen2.5-coder:7b
+node scripts/eve-amc.mjs approve ./my-tool 0 synthetic-test
+node scripts/eve-amc.mjs run ./my-tool
+```
+
+`+code=…` のように書くと、その仕事だけ別のモデルに替わる。Ollamaで端末に入れたモデルは `ollama/モデル名:版` で選べる。ほかに `qwen2.5:1.5b`・`qwen3:4b`・`huihui`・`codex` を選べる。Claudeは選べない。表の正本は [lib/eve-crew.ts](../../lib/eve-crew.ts)。
+
+- `crew` は、この端末で各担当が使えるかを調べて表示する。使えない担当が1つでもあれば、終了値は3。
+- 計画にモデルの版を記録する。実行の前後で版を照合し、違っていれば使わない。
+- 端末の外で動く `-cloud` のモデルは選べない。`codex` を自分で選んだ時だけ、目標と前の担当の成果がCodexへ送られる。
+- Huihuiは、Noahのモデル管理で本人が同意して準備した物だけを使う。未準備なら、設計の前に止まる。ほかの制限を外したモデルは `ollama/` から選べない。
+- モデルが断った工程と、応答を確認できない工程は、その場で止めて理由を残す。別のモデルや無検閲モデルへ自動では回さない。長くなりすぎて途中で切れた返答は捨て、試行枠の中で同じモデルがやり直す。
+- `search` では、モデルが引く言葉を最大3つ決め、プログラムが日本語版ウィキペディアを読む。外へ出るのは引く言葉だけ。モデルは読んだ資料をまとめ、出どころのURLはプログラムが付ける。ウェブ全体の検索、最新の相場やニュースには使えない。
+- ほかの担当は、道具もファイルの操作も持たない。コードは文章として返し、実行はしない。
+- `.eve` では `expect` の次に `work code` のように書く。省くと、引用と分類は `chores`、計画は `design`、ほかは `write` になる。
+
+2026-12-24に、メモリ8GBのLinuxで本物のモデルを動かした。大晦日までの日数を出すコマンドはQwen 2.5 Coder 3Bが書き、本人確認待ちまで約2分。抹茶の調べ物と紹介文は約3分半。調べ物と文章をQwen 2.5 1.5Bに任せると、関係のない内容や誤りが多かった。3Bでは大きく減ったが、不自然な日本語は残った。機械検査は内容の正しさを見ないので、最後に本人が読む。Qwen 3 4Bはこの環境のメモリに収まらず未確認。Huihui、Codex、Macでの実行も未確認。[試験](../../tests/eve-crew.test.mjs)
+
 <a id="company"></a>
 
 ## Agent会社の成果をまとめる
@@ -100,9 +137,10 @@ program = "eve" "2" { scheme } "agent" "{" "goal" string "budget" n
 scheme  = "scheme" name args "=" primitive "{" { rule } "tries" n "}" ;
 spawn   = "spawn" name "=" (name | primitive) args "{"
           "role" string "for" string "expect" string
-          [ "format" string ] { rule } [ "tries" n ] "}" ;
+          [ "work" work ] [ "format" string ] { rule } [ "tries" n ] "}" ;
 args    = "(" name { "," name } ")" ;
 rule    = "quote" name | "carries" name | "contains" string ;
+work    = "design" | "code" | "write" | "search" | "chores" ;
 primitive = "think" | "pick" | "render" | "bundle" ;
 ```
 

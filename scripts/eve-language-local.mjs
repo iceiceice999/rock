@@ -28,7 +28,7 @@ export async function selectEngine(operation, id = 'auto', options = {}) {
   const chosen = chooseOperationModel(operation,policy,{ ...live,installed },records);
   // Prefer the smaller planning model within this interpreter's 2048-token limit.
   // A measured shelf choice still wins. No switching after a request starts.
-  if (operation === 'plan' && chosen.basis === 'preference') {
+  if (operation === 'plan' && chosen.basis === 'preference' && !options.longOutput) {
     const small = installed.filter(r=>r.name==='qwen2.5:1.5b');
     if (small.length) {
       try {

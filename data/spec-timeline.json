@@ -76,6 +76,34 @@
   ],
   "points": [
     {
+      "date": "2026-12-24",
+      "time": "02:11",
+      "area": "eve",
+      "title": "役割表で使うのはQwenとほかのモデル",
+      "detail": "役割分担の仕組みだけを入れ、Claudeは割り当てない。端末に入れたモデルを仕事の種類ごとに選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 本人の訂正。役割分担の仕組みだけを入れ、"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-24-eve-02bd54"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "23:33",
+      "area": "eve",
+      "title": "役割表で頭脳を切り替える",
+      "detail": "設計・コード・文章・検索・雑用を、本人が選ぶ役割表で別々のモデルに任せる。断られた工程は別のモデルへ回さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-23 本人依頼。Eveでも、設計・開発・検索・雑用を別々のモ"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-23-eve-2629b5"
+    },
+    {
       "date": "2026-12-22",
       "time": "17:05",
       "area": "eve",
@@ -515,6 +543,76 @@
       "status": "code",
       "evidence": "lib/noah-scam-guard.ts",
       "id": "2026-12-18-safety-eeeee9"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "経済面でも自給自足を目指し、[Cardputer 上の Noah](../mii",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。経済面でも自給自足を目指し、[Cardputer"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-3882c2"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "Eve で公開募集を調べ、報酬が発生する条件と実行手順を組み立て、その仕事を担う",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。Eve で公開募集を調べ、報酬が発生する条件と実"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-42ccee"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "宇宙を旅する居住可能なコロニーの運用には共通の RockstarOS を使う。[",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人指定。宇宙を旅する居住可能なコロニーの運用には共通の "
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-a11aa0"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "avokado プロジェクトの長期目標は、宇宙を旅する居住可能なコロニーを作るこ",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人決定。avokado プロジェクトの長期目標は、宇宙を"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-e3c6fc"
+    },
+    {
+      "date": "2026-12-16",
+      "time": null,
+      "area": "other",
+      "title": "本人の質問「rockstarosは全てでしょ？」と役割整理の依頼を受け、既存の設",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-16 本人の質問「rockstarosは全てでしょ？」と役割整理"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-16-other-41832f"
     },
     {
       "date": "2026-12-14",
