@@ -34,6 +34,7 @@
 | 行き先（決まりに入らない論点） | `data/precedents/dispositions.jsonl` | 審議で足す |
 | 審議の記録 | `docs/precedents/rulings/<主題>.md` | 主題ごとに 1 枚。育てる |
 | 全体に効く原則 | `docs/precedents/principles.md` | 審議のたびに、まずこれを当てる |
+| 書くコードの一覧 | `docs/precedents/work-queue.md` | 審議の記録の 7 章の作業（W-…）を、やる順に並べた目次。実装する人は、ここから始める |
 | 主題ごとの辞書（読む用） | `docs/precedents/dictionary/<主題>.md` | `npm run precedent:sync` が書き直す。手で直さない |
 | 道具 | `scripts/precedent.mjs` | 探す・審議の下ごしらえ・検査 |
 
