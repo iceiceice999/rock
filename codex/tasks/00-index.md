@@ -9,7 +9,7 @@
 - 未着手 [330 分身の画面（操作の設定・実行中・6 つの言葉）](330-noah-bunshin-screen.md)（先に要る物: 329）
 - 未着手 [331 前に決めた事を、分身が返す・自動で閉じる・鍵を無くした](331-noah-bunshin-decided.md)（先に要る物: 330）
 - 未着手 [332 仮の OK と取り消し](332-noah-bunshin-provisional.md)（先に要る物: 331）
-- 未着手 [340 SPIDER / secrets の誤検知（Chrome 拡張の公開鍵）を直す](340-spider-public-extension-key.md)（先に要る物: なし。いちばん先）
+- ✅（2026-12-24、PR #392）[340 SPIDER / secrets の誤検知（Chrome 拡張の公開鍵）を直す](340-spider-public-extension-key.md)（先に要る物: なし。いちばん先）
 - 未着手 [341 ぶつからない PR を main に入れる](341-land-clean-prs.md)（先に要る物: 340）
 - 未着手 [342 PR #384（年表）を入れる](342-land-timeline-384.md)（先に要る物: 341）
 - 未着手 [343 PR #370（投函口の箱）を入れる](343-land-identity-seal-370.md)（先に要る物: 340）
@@ -26,7 +26,7 @@
 - 未着手 [355 封をした予測（発案）](355-sealed-forecast.md)（先に要る物: なし。最後）
 - 未着手 [356 止まっている物の 1 枚（発案）](356-stuck-report.md)（先に要る物: 341）
 - ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
-- 進行中 [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)。決定の記録・年表・索引を更新。
+- ✅ [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)（PR #390）。決定の記録・年表・索引を更新。
 - 未着手 [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)。照合済みの着金を表示。
 - 未着手 [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)。9 つの答えを端末内で照合。
 - 未着手 [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)。325 の後。

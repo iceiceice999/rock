@@ -90,6 +90,20 @@
       "id": "2026-12-24-ops-ae04ee"
     },
     {
+      "date": "2026-12-24",
+      "time": "02:11",
+      "area": "eve",
+      "title": "役割表で使うのはQwenとほかのモデル",
+      "detail": "役割分担の仕組みだけを入れ、Claudeは割り当てない。端末に入れたモデルを仕事の種類ごとに選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 本人の訂正。役割分担の仕組みだけを入れ、"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-24-eve-02bd54"
+    },
+    {
       "date": "2026-12-23",
       "time": "23:53",
       "area": "noah-connect",
@@ -102,6 +116,20 @@
       "status": "docs",
       "evidence": "docs/noah/proxy-agent-design-20261224.md",
       "id": "2026-12-23-noah-connect-5bfa73"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "23:33",
+      "area": "eve",
+      "title": "役割表で頭脳を切り替える",
+      "detail": "設計・コード・文章・検索・雑用を、本人が選ぶ役割表で別々のモデルに任せる。断られた工程は別のモデルへ回さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-23 本人依頼。Eveでも、設計・開発・検索・雑用を別々のモ"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-23-eve-2629b5"
     },
     {
       "date": "2026-12-23",
