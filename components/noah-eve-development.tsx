@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { eveLocalStore } from '@/lib/eve-chat-local';
-import { eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId } from '@/lib/eve-personal-build';
+import { eveCloudModels, eveLocalBuildModels, evePersonalBuildId } from '@/lib/eve-personal-build';
 import { noahUploadPath } from '@/lib/noah-surface';
 import { readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
@@ -34,7 +34,7 @@ async function loadDevelopment(signal: AbortSignal) {
       if (saved.ownerScope !== owner) throw Error('アカウントが変わりました。');
       const completed = new Set(saved.agents.map(agent => agent.id));
       const proposals = await eveLocalStore().listDesigns(owner);
-      const choices = [...eveCloudBuildModels, ...eveLocalBuildModels];
+      const choices = [...eveCloudModels, ...eveLocalBuildModels];
       const pending = await Promise.all(proposals.map(async ({ id, chatId, name, updatedAt }): Promise<Entry | null> => {
         if (completed.has(id) || (await Promise.all(choices.map(choice => evePersonalBuildId(id, choice)))).some(key => completed.has(key))) return null;
         return { name, updatedAt, kind: '設計案', href: `/noah/engineering?${new URLSearchParams({ eveChat: chatId })}#eve-imported-${encodeURIComponent(id)}` };
