@@ -113,7 +113,7 @@ code 0・partial 2・docs 3・none 0・n/a 1
 
 ## 7. 書くコード
 
-- **W-company-role-1**（R-01）: 決まった文を、`README.md` の会社の説明の所に 1 回と、`docs/structure/05-business.md` に 1 回入れる。README の行数の決まり（`AGENTS.md` §5）を守る。画面では、今ある `components/noah-storefront.tsx` の下の方の会社の説明に 1 行だけ置く。ホームの一番上には置かない。新しいページは作らない。文は 1 か所の定数にして、画面がそこから読む。
+- **W-company-role-1**（R-01）: 決まった文を、`README.md` の「全体のつながり」の節に 1 回と、`docs/structure/05-business.md` に 1 回入れる。README の行数の決まり（`AGENTS.md` §5）を守る。画面では、今あるホームの部品 `components/noah-storefront.tsx` の一番下に 1 行だけ置く（会社の説明の欄は、今は無い）。ホームの一番上には置かない。新しいページは作らない。文は 1 か所の定数にして、画面がそこから読む。
 - **W-company-role-2**（R-02）: 古い言い方を理由にしている 4 か所を直す。`docs/noah/agent-market.md` の 367 行と 478 行、`docs/services/noah-deep-bridge.md` の 74 行、`docs/noah/legal-questions.md` の 414 行。前の文は消さず、「2026-12-11 の決定で置き換え」と日付つきで足す。367 行の「使った分だけ受け取る」と、74 行の「本人の端末から直接たずねる」は、結論は残し、理由を「ファンドに近づけないため」「会社が言葉を見ないため」だけにする。
 - **W-company-role-3**（R-02）: `tests/company-role-copy.test.mjs` を新しく作る。`README.md`・`app`・`components` の文に「ビルドするだけの会社」「管理しない会社」「お金を預かりません」が 0 件である事を見張る。お金を預かる仕組みが本当に閉じている事を画面で言う時は、設定の値を読んで出す文だけを使う。
 - **W-company-role-4**（R-03）: 今は、成績の台帳が月 1 つの固定のファイル（`lib/eve-shelf-current.ts:10` の `FILES`。2026-12 の 8 行。測った記録 0・検収 0）で、作るたびに増えない。次の形で動線を作る。

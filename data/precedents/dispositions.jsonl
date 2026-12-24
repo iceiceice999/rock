@@ -1,0 +1,211 @@
+{"point": "P-20261210-319b7e", "state": "保留", "reason": "店の PC で何を動かすかが決まっていない。動かす物が決まれば、店の決まりを読んで判断する。その時も、店の PC に鍵・会社のデータ・利用者のデータを置かない。それまでは、自分たちの端末と支援枠で計算する。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"point": "P-20261210-41cb92", "state": "採らない", "reason": "公開しない論点。他社の利用の決まりに反する。代わりの形: 正規の起業向けの支援枠に申し込む（R-01）。自分たちの端末の計算を使う。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"point": "P-20261210-7c24cd", "state": "採らない", "reason": "公開しない論点。他社の利用の決まりに反する。代わりの形: 上と同じ。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"point": "P-20261211-76d44d", "state": "採らない", "reason": "公開しない論点。他社の利用の決まりに反する。代わりの形: 上と同じ。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"point": "P-20261211-91fb45", "state": "採らない", "reason": "公開しない論点。他社の利用の決まりに反する。代わりの形: 上と同じ。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"point": "P-20261211-10ad39", "state": "記録だけ", "reason": "公開しない論点。1 回きりの作業。2026-12-11 に実行した。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"point": "P-20261211-df0fb8", "state": "記録だけ", "reason": "公開しない論点。1 回きりの作業。その後の実行の跡は見つからない。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"point": "P-20261214-19a829", "state": "採らない", "reason": "公開しない論点。利用者への約束と、個人の情報の扱いの決まりに合わない。代わりの形: 会社が持つ情報を初めから減らす（R-06）。法律の手続きがあった時だけ応じる。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"point": "P-20261214-e72dd0", "state": "採らない", "reason": "公開しない論点。理由と代わりの形は、上と同じ。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"point": "P-20261210-d3f34d", "state": "記録だけ", "reason": "進み具合を整理してほしい、というその場の頼み事。07 の 2026-12-10 の行に「進み具合を整理した直後」とあり、会話の中で行われた。残す形の指示は、後の P-20261211-bed554 が R-05 で受けている。", "ruling": "docs/precedents/rulings/eve-agent-engineering.md"}
+{"point": "P-20261214-1fd4a7", "state": "保留", "reason": "書き起こしが崩れていて、何の案か読み取れない。元の声を聞き直せるか、本人が同じ話をもう一度した時に、読み直す。", "ruling": "docs/precedents/rulings/eve-character.md"}
+{"point": "P-20261218-5f5a1d", "state": "採らない", "reason": "（公開しない）止める判断を機械的に外す事になる。代わりの形: 工程ごとにモデルを分ける事は R-eve-engine-router-01 で採る。無検閲のモデルは、本人が自分の端末で、同意して選んだ時だけ使う（[端末で動く LLM](eve-local-llm.md)）。自動では回さない。", "ruling": "docs/precedents/rulings/eve-engine-router.md"}
+{"point": "P-20261218-96d9b3", "state": "採らない", "reason": "（公開しない）理由と代わりの形は、上と同じ。設計する役を分ける事は R-eve-engine-router-02 で採る。", "ruling": "docs/precedents/rulings/eve-engine-router.md"}
+{"point": "P-20261218-306384", "state": "採らない", "reason": "（公開しない）理由と代わりの形は、上と同じ。", "ruling": "docs/precedents/rulings/eve-engine-router.md"}
+{"point": "P-20261210-b3640c", "state": "保留", "reason": "手本にした展示の絵が何か、書き起こしからは分からない。本人から絵か写真が出たら、`design/references/README.md` に足して、絵柄だけを差し替える。それまでは、「一瞬で見分けが付く」という要件（R-02）だけを守る。", "ruling": "docs/precedents/rulings/eve-work-panels.md"}
+{"point": "P-20261208-dd2a5b", "state": "記録だけ", "reason": "公開しない論点。1 回きりの作業。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261208-676f21", "state": "記録だけ", "reason": "公開しない論点。1 回きりの作業。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261208-ec7bc9", "state": "記録だけ", "reason": "案内のメールの下書きについての、1 回きりの頼み。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261208-235c93", "state": "記録だけ", "reason": "案内のメールの下書きについての、1 回きりの頼み。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261223-f6ad23", "state": "保留", "reason": "名前の候補 ATT。会の中身が決まれば進む。同じ略し方の団体がもうあるので、そのまま名乗る前に確かめる。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261223-6563e2", "state": "保留", "reason": "ゲーミングチーム。かいやさんは、ゲームよりサーフィンがしたいと答えた。中身が決まれば進む。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261223-a25eab", "state": "保留", "reason": "ブルーコーナーチーム。前向きな一言はあるが、中身がまだ無い。7 章の案では、名前の候補として使う。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261223-aff494", "state": "保留", "reason": "音楽。似た会がすでにあるかを確かめれば進む。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261223-141500", "state": "保留", "reason": "スタジオ。だれが入るかが言えれば進む。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261223-59f835", "state": "採らない", "reason": "公開しない論点。参加する人への説明と同意の決まりに合わない。代わりの形: 中身を示して、同意した人とだけ行う [みんなの計算](noah-compute-pool.md) と、正規の [支援枠](company-credits.md) を使う。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"point": "P-20261214-264db4", "state": "記録だけ", "reason": "使う人が大事さを思い直すのではないか、という考え。作る物の指定は無い。", "ruling": "docs/precedents/rulings/mii-hardware.md"}
+{"point": "P-20261210-b5d279", "state": "記録だけ", "reason": "日本で知られていない SNS についての質問。広める先を選ぶ話なら [最初の国・広め方](noah-launch.md) の材料になる。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261211-3aba5c", "state": "記録だけ", "reason": "何を分散させるかが読み取れない。設計の根拠にしない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261211-7441f1", "state": "記録だけ", "reason": "隠れた意味を見つける楽しさの話。何についてかは読み取れない。使うなら [キャラクター](noah-character.md) の材料。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261211-25777c", "state": "記録だけ", "reason": "使い方の質問。その場で答えた。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261211-31b67f", "state": "記録だけ", "reason": "使い方の質問。その場で答えた。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261211-2c0b18", "state": "記録だけ", "reason": "使い方の説明の頼み。同じ会話で、公式の説明を調べて答えた。道具の使い分けは [進め方](ops-roles.md) の主題。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261212-58416c", "state": "記録だけ", "reason": "聞き取りがはっきりしない売り方の話。使う時は R-philosophy-05（感情をあおって決めさせない）を守る。[理念](philosophy.md)", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261212-70cd90", "state": "保留", "reason": "割引で浮いたお金の使い道を扱う遊びの案。途中で切れていて、何を作るかが分からない。作る物（例: 浮いた額を見せる暮らしの Agent）が決まれば進む。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261212-fdb401", "state": "記録だけ", "reason": "上の案の理由。人は種類ごとに予算を分けて考える、という見立て。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261212-a544db", "state": "対象外", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261212-228b6f", "state": "記録だけ", "reason": "仲間を集めたいという希望。直前がサークルの雑談で、事業の注文とは決められない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261214-85f109", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261220-f9ca24", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261220-59661b", "state": "記録だけ", "reason": "その場の頼み事。何の構想かは読み取れない。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261220-0c0b52", "state": "保留", "reason": "本を作りたいという希望。Eve と Noah の機能の話ではない。本の中身（だれに、何を載せるか）が決まれば進む。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261220-ab00cf", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261222-3daaae", "state": "保留", "reason": "画家の作風を学んで、ロボットの外見を作る思いつき。何の外見かが決まり、作品の権利を確かめたら進む。属する主題は [キャラクター](noah-character.md) か [mii](mii-hardware.md)。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-a375ce", "state": "記録だけ", "reason": "計算の値段への感想。数字は確かめた事実として使わない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-9e6ec5", "state": "記録だけ", "reason": "トークンの総量についての問い。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-7c2370", "state": "記録だけ", "reason": "余った分を作った側が使えるのでは、という見方。余りを分け合う仕組みは [みんなの計算](noah-compute-pool.md) が持つ。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-658aac", "state": "記録だけ", "reason": "トークンは無限に出せるのか、という問い。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-cc8477", "state": "記録だけ", "reason": "計算の量で何が作れるか、という問い。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-6ff53b", "state": "記録だけ", "reason": "話の途中の相づちで、意味が読み取れない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-d764ee", "state": "記録だけ", "reason": "投資の大きさへの感想。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-30dd68", "state": "記録だけ", "reason": "AI の会社が使う額への問い。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-d041b4", "state": "記録だけ", "reason": "投資額と売り上げへの感想。数字は確かめた事実として使わない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-216475", "state": "記録だけ", "reason": "設備に使う額への感想と問い。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-d40ae4", "state": "記録だけ", "reason": "お金が集まる先への見立て。会社のお金の構想は [会社とお金](company-capital.md) が持つ。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-139dd2", "state": "記録だけ", "reason": "トークンの量と値段への問い。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-8c7ec2", "state": "記録だけ", "reason": "昔の発明家の言い伝え。事実としては使わない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-2ff957", "state": "記録だけ", "reason": "言い伝えの形についての想像。考えの中で使える所は R-misc-10 に入れた。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-e6b842", "state": "記録だけ", "reason": "だれの話かの確認。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-82caf0", "state": "記録だけ", "reason": "見た画像の思い出。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261223-fe37a6", "state": "記録だけ", "reason": "時間の移動についての空想。作る物の話ではない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261225-0faa07", "state": "記録だけ", "reason": "その場の呼びかけ。何の作業かは読み取れない。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"point": "P-20261211-22c8d9", "state": "置き換え", "reason": "月額で好きなキャラクターにする案は、引いて手に入れる形に替わった。「最初は自社や、生成した物を使う」は R-noah-character-04 で生きている。", "ruling": "docs/precedents/rulings/noah-character.md", "by": "P-20261213-7750c8"}
+{"point": "P-20261211-dcb1bf", "state": "置き換え", "reason": "2 日後に、本人が「ガチャを引いて」と決めた。心配は、無料のパズルと、割合の表示で守る。", "ruling": "docs/precedents/rulings/noah-character.md", "by": "P-20261213-7750c8"}
+{"point": "P-20261224-3b6701", "state": "記録だけ", "reason": "その場の頼み。絵は作られ、本人は「情報量おおくなった」と返した（P-20261224-3d4c91）。同じ形は二度出さない。続きの決まりは [そのほか](misc.md) の R-misc-09。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"point": "P-20261214-e7bc04", "state": "採らない", "reason": "預かった鍵で、ほかの人の眠っているスマホがログインする形。口座の乗っ取りと、同時ログインでの停止につながる。代わりの形: 公開の下ごしらえをみんなの端末で並べ、鍵の工程は本人の端末か会社の実行環境がする（R-06）。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"point": "P-20261212-6fbd71", "state": "採らない", "reason": "違法な取引の手助けになる（公開しない論点）。代わりの形: 公開の情報源と、正規の API だけにつなぐ（R-06）。", "ruling": "docs/precedents/rulings/noah-deep.md"}
+{"point": "P-20261214-ca555e", "state": "記録だけ", "reason": "「面白い」という考えで、作る物は言っていない。奥の入口は、今の形で残す。", "ruling": "docs/precedents/rulings/noah-deep.md"}
+{"point": "P-20261211-1732c5", "state": "置き換え", "reason": "チャートと売買ボタンを上に置く並びは、3 日後の決定で変わった。「このエージェントつなげますか」と「詳細とかニュース」を詳細の中に置く事は、残っている。並びのコードは `?view=market` に残す。", "ruling": "docs/precedents/rulings/noah-detail.md", "by": "P-20261214-8f66c0"}
+{"point": "P-20261211-0eded4", "state": "置き換え", "reason": "詳細を「値段の動く売り場」にする向きは、小さい 1 行になった。「ホームではなく詳細の中身を変える」は R-noah-detail-05 に合う。値段（評価額）を詳細に出す部分は、第 2 段階まで進めない。", "ruling": "docs/precedents/rulings/noah-detail.md", "by": "P-20261214-8f66c0"}
+{"point": "P-20261213-e86b53", "state": "置き換え", "reason": "既定の詳細は Polymarket と同じにしない。作った形は `?view=market` に残す。", "ruling": "docs/precedents/rulings/noah-detail.md", "by": "P-20261214-8f66c0"}
+{"point": "P-20261213-d7338d", "state": "記録だけ", "reason": "1 回きりの分析の頼み。分析は `docs/noah/spec-276-detail-as-prediction-market.md` の 2 章と 4 章にある。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"point": "P-20261208-87871c", "state": "記録だけ", "reason": "公開しない論点。中身は書かない。審議では数えた。4 章の決まりと、食い違わない。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"point": "P-20261208-6de65b", "state": "記録だけ", "reason": "公開しない論点。中身は書かない。審議では数えた。4 章の決まりと、食い違わない。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"point": "P-20261208-38d6d5", "state": "記録だけ", "reason": "その場の「続き」という頼み。リポジトリに、実行の跡は見つからない。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"point": "P-20261208-4436dc", "state": "記録だけ", "reason": "完成品を見せてほしいという、その場の頼み。後の不満（P-20261208-29d9ed）から、まだ完成していないと読む。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"point": "P-20261212-eb59cb", "state": "保留", "reason": "長い論文を 1 頁ずつ送ると Spider が動いて、ほしいデータを集めて見せる案。管理者の画面とは別の道具になる。今の Spider は、秘密とコードの検査だけをする。R-13 の動く表示ができ、集めたいデータの例が 1 つ決まれば、同じ表示で小さく試す。狙い（ほしい物を手に入れる事そのものを楽しくする）は残す。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"point": "P-20261213-fc7cf3", "state": "記録だけ", "reason": "言いかけで、「このアイコンを押すと」の後が読み取れない。前後の頼みは R-11 と R-12 に入っている。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"point": "P-20261212-6e680a", "state": "保留", "reason": "（公開しない）。今のコードには無い。今回の作業には入れない。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"point": "P-20261212-1ffd6c", "state": "記録だけ", "reason": "（公開しない）。調査では、今のコードで満たしている。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"point": "P-20261213-8ac87d", "state": "記録だけ", "reason": "（公開しない）。調査では、今のコードで満たしている。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"point": "P-20261214-df0972", "state": "記録だけ", "reason": "（公開しない）。4 章の公開している決まりは変わらない。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"point": "P-20261214-29f844", "state": "記録だけ", "reason": "（公開しない）。4 章の公開している決まりは変わらない。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"point": "P-20261213-d2844f", "state": "対象外", "reason": "公開しない論点。審議では数えた。今回の作業には入れない。", "ruling": "docs/precedents/rulings/noah-home.md"}
+{"point": "P-20261218-696759", "state": "保留", "reason": "「母数が増えだしたら法人で取っていい」。今は本人の名義だけ。使う人が 4,000〜5,000 人に近づいた時に、売り場の決まりと税の扱いを調べてから決める。", "ruling": "docs/precedents/rulings/noah-job-fetch.md"}
+{"point": "P-20261211-d46978", "state": "記録だけ", "reason": "公開しない論点。中身は書かない。審議では数えた。", "ruling": "docs/precedents/rulings/noah-launch.md"}
+{"point": "P-20261211-4b3361", "state": "記録だけ", "reason": "公開しない論点。中身は書かない。審議では数えた。", "ruling": "docs/precedents/rulings/noah-launch.md"}
+{"point": "P-20261208-f5d026", "state": "記録だけ", "reason": "3% を退けた言葉（「iya」）。中身は、直後の「いや16%」（P-20261208-f713bc）。", "ruling": "docs/precedents/rulings/noah-market-ma.md"}
+{"point": "P-20261210-a55766", "state": "置き換え", "reason": "「手数料は高く取ってよいか」という迷い。12/13 に「16% を残す」と決まった。", "ruling": "docs/precedents/rulings/noah-market-ma.md", "by": "P-20261213-5b6bbf"}
+{"point": "P-20261211-3188be", "state": "記録だけ", "reason": "「改良してめちゃくちゃ詳細に考えて」という頼み。答えは `docs/noah/agent-market.md` の第 2 版。", "ruling": "docs/precedents/rulings/noah-market-ma.md"}
+{"point": "P-20261211-c37563", "state": "記録だけ", "reason": "「全部完全に実装して push merge」という頼み。保存と入口・集金・お金の画面は main に入った。設定 `NOAH_AKIRA` は閉じたまま。", "ruling": "docs/precedents/rulings/noah-market-ma.md"}
+{"point": "P-20261211-1a17d9", "state": "記録だけ", "reason": "「仕組み・影響・関わる人を考えてみて」という頼み。答えは `docs/noah/drafts/agent-market-main-and-support-flow-20261211.md` の 5・6 章。", "ruling": "docs/precedents/rulings/noah-market-ma.md"}
+{"point": "P-20261211-df6056", "state": "保留", "reason": "口数で買う形・若い Agent を育てる買い方。第 2 段階を開ける時に、R-noah-market-ma-08 の 3 つの売り方が動いてから決める。", "ruling": "docs/precedents/rulings/noah-market-ma.md"}
+{"point": "P-20261213-0d804f", "state": "保留", "reason": "「上がる下がるにかけるのが、マーケットプレイスの究極」という案。第 2 段階の話なので、R-03 のとおり今は開けない。お金を賭ける形そのものの扱いは [予測の市場](noah-prediction.md)。", "ruling": "docs/precedents/rulings/noah-market-position.md"}
+{"point": "P-20261213-41276b", "state": "記録だけ", "reason": "「mii は mii、Noah は Noah、Eve は Eve」で補い合う、という考え方。コードにする話ではない。", "ruling": "docs/precedents/rulings/noah-market-position.md"}
+{"point": "P-20261211-9799d8", "state": "保留", "reason": "（公開しない）寄付と法人の形を使う案。税と法律の専門家に確かめるまで作らない。調べた結果は `docs/services/noah-public-fund.md`。", "ruling": "docs/precedents/rulings/noah-payments.md"}
+{"point": "P-20261211-ec3792", "state": "保留", "reason": "（公開しない）同じ案の続き。扱いは上と同じ。", "ruling": "docs/precedents/rulings/noah-payments.md"}
+{"point": "P-20261211-8c41df", "state": "記録だけ", "reason": "「調べてみて」という頼み。調べた結果は `docs/services/noah-public-fund.md` の 2 章にある。", "ruling": "docs/precedents/rulings/noah-payments.md"}
+{"point": "P-20261211-7e2f6f", "state": "保留", "reason": "（公開しない）決済の形についての希望。法律の専門家に確かめるまで作らない。今ある形: ニューロンは、お金に替えられない計算の枠。", "ruling": "docs/precedents/rulings/noah-payments.md"}
+{"point": "P-20261211-98bba4", "state": "置き換え", "reason": "応援のお礼は「配当かトークン」→「トークン」と決まり、12/13 に呼び名が「ニューロン」になった（[ニューロン](noah-neuron.md)）。", "ruling": "docs/precedents/rulings/noah-payments.md", "by": "P-20261213-da272c"}
+{"point": "P-20261218-82d1d2", "state": "保留", "reason": "電気の会社を作る事と、みんなのお金を電気に投資する事。会話の中の案で、決定で終わっていない。電気を売るには国への登録が要り、お金を集める形は専門家の確かめが要る。進む条件は、本人が事業にすると決め、専門家が形を確かめ、R-02 の計算で実際に減った記録がある事。", "ruling": "docs/precedents/rulings/noah-power.md"}
+{"point": "P-20261211-ea5ea1", "state": "採らない", "reason": "（公開しない）賭博に当たるおそれ。代わりの形: R-noah-prediction-01 の無料のポイントの市場と、R-noah-prediction-03 の賞。", "ruling": "docs/precedents/rulings/noah-prediction.md"}
+{"point": "P-20261211-aab1bd", "state": "採らない", "reason": "（公開しない）理由と代わりの形は、上と同じ。", "ruling": "docs/precedents/rulings/noah-prediction.md"}
+{"point": "P-20261211-ded28f", "state": "採らない", "reason": "（公開しない）理由と代わりの形は、上と同じ。", "ruling": "docs/precedents/rulings/noah-prediction.md"}
+{"point": "P-20261211-6efd05", "state": "採らない", "reason": "（公開しない）理由と代わりの形は、上と同じ。", "ruling": "docs/precedents/rulings/noah-prediction.md"}
+{"point": "P-20261223-449efe", "state": "保留", "reason": "（公開しない）。今回の作業には入れない。", "ruling": "docs/precedents/rulings/noah-proxy.md"}
+{"point": "P-20261218-85f03a", "state": "保留", "reason": "取り分の範囲を選ばなかった答え。扱いは [取り分](noah-fees.md) の R-noah-fees-05 と、その 9 章の案。", "ruling": "docs/precedents/rulings/noah-registration-agent.md"}
+{"point": "P-20261212-ccf051", "state": "採らない", "reason": "利用者への約束と、個人の情報の扱いに反する（公開しない論点）。代わりの形: 見守りは、本人と、本人が選んだ人だけに知らせる（R-01・R-02）。", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"point": "P-20261212-183a36", "state": "採らない", "reason": "利用者への約束と、個人の情報の扱いに反する（公開しない論点）。代わりの形: 見守りは、本人と、本人が選んだ人だけに知らせる（R-02）。", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"point": "P-20261212-ba1da7", "state": "採らない", "reason": "後の発言で直された。利用者への約束と、個人の情報の扱いにも反する（公開しない論点）。代わりの形: 法律の手続きがあった時だけ応じる（R-03）。", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"point": "P-20261212-eaa194", "state": "記録だけ", "reason": "作る物は言っていない（公開しない論点）。", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"point": "P-20261220-2fe84c", "state": "採らない", "reason": "利用者への約束と、個人の情報の扱いに反する（公開しない論点）。代わりの形: 見守りは、本人と、本人が選んだ人だけに知らせる（R-02）。", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"point": "P-20261224-52f7be", "state": "保留", "reason": "紹介してくれる人へお礼を渡す案（中身は公開しない）。先に作る順番（R-06）なので、今は何も作らない。専門家の確かめが済み、使う本人の利益を守る形ができたら進む。それまでの代わりの形: 使う本人に、直接説明する。", "ruling": "docs/precedents/rulings/noah-senior.md"}
+{"point": "P-20261212-5a65e2", "state": "記録だけ", "reason": "公開しない論点。設計には使わない。", "ruling": "docs/precedents/rulings/noah-side-hustle.md"}
+{"point": "P-20261212-5368c8", "state": "記録だけ", "reason": "同じ投稿者の別の教材の宣伝。貼った時に一緒に入った物で、頼みではない。登録も購入もしない。", "ruling": "docs/precedents/rulings/noah-side-hustle.md"}
+{"point": "P-20261213-eb3bf7", "state": "記録だけ", "reason": "「めちゃくちゃかっこよく設計してね」という頼み。設計は `docs/noah/pass-cabin-ark-20261213.md`。", "ruling": "docs/precedents/rulings/noah-stake-pass.md"}
+{"point": "P-20261213-0d2d9d", "state": "保留", "reason": "多くの Agent に分けて持てば全体では負けない、という案。第 2 段階の話。今は、分けて持つ仕組みは無い。", "ruling": "docs/precedents/rulings/noah-stake-pass.md"}
+{"point": "P-20261221-a8725d", "state": "採らない", "reason": "（公開しない）証券に当たるおそれがあり、元本が減った時の害が大きい。代わりの形: 値段の付かない利用権と接続の枠。成果は、照合済みの着金だけを見せる。", "ruling": "docs/precedents/rulings/noah-stake-pass.md"}
+{"point": "P-20261211-4c67da", "state": "記録だけ", "reason": "その時の会話を考え直す頼み。設計の前に先例を全部読む決まり（R-03）が、同じ狙いを受ける。実行の跡は確かめていない。", "ruling": "docs/precedents/rulings/ops-quality.md"}
+{"point": "P-20261211-a9072f", "state": "記録だけ", "reason": "Noah の改善案を作る、その時の頼み。改善案・仕様書・作業票 250〜252 ができ、3 段の実装が PR #288・#290・#301 で main に入った。", "ruling": "docs/precedents/rulings/ops-quality.md"}
+{"point": "P-20261211-0bcc8d", "state": "記録だけ", "reason": "会話 2 件の仕組みを分析する頼み。`docs/noah/deep-bridge-mechanisms-20261211.md` ができた。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"point": "P-20261211-1e2074", "state": "記録だけ", "reason": "その週の足りない設計を足す頼み。`docs/noah/handover-design-gaps-20261211.md` と 07 に足した。くり返さない仕組みは R-01・R-02。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"point": "P-20261211-87e4d2", "state": "記録だけ", "reason": "話した事をはっきりさせる頼み。`docs/noah/drafts/eve-model-shelf-and-company-role-20261211.md` ができた。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"point": "P-20261211-e3e306", "state": "記録だけ", "reason": "キャラクターの会話を Git に上げる頼み。`docs/noah/drafts/favorite-character-agent-20261211.md` として上げた。中身は [キャラクター](noah-character.md)。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"point": "P-20261220-90ff84", "state": "記録だけ", "reason": "前の日に送った物の時刻を並べる、その時の頼み。「全部」が何かは言っていない。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"point": "P-20261220-265a61", "state": "保留", "reason": "集めたくなる記憶にする案。会話の途中で終わり、何を集めるか（自分の発言・Agent の成果・キャラクター）が言われていない。何を集めるかが決まれば進む。それまでは R-03 の、自分の発言を読み返せる形が狙いの一部を受ける。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"point": "P-20261210-581884", "state": "記録だけ", "reason": "PR 3 本を入れる許し。2026-12-10 に #247・#248・#249 が main に入った。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261210-bf7bd5", "state": "記録だけ", "reason": "5 日分の上げ忘れを集める頼み。上の 3 本と `docs/history/README.md` の照合が跡。くり返さない仕組みは R-06。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261211-ad2416", "state": "記録だけ", "reason": "整理のやり方を任せる言葉。地図として実行した。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261211-ca55b9", "state": "記録だけ", "reason": "「そのシステム」が何を指すか、読み取れない。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261212-60b4ae", "state": "記録だけ", "reason": "設計書を上げ直す頼み。`docs/history/README.md` に、上げ直した跡がある。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261213-84cc4c", "state": "記録だけ", "reason": "「続けて任せる」を push・merge する頼み。PR #340 で main に入った。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261213-dd27fe", "state": "記録だけ", "reason": "Agent 詳細の変更をサイトに出す頼み。版 398・399 は公開に失敗した記録がある。どの版で本番に出たかの行は見つかっていない。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261214-eeb556", "state": "記録だけ", "reason": "試験 3 つの直しを PR #363 に入れる許し。main に入った。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261210-d34da7", "state": "記録だけ", "reason": "対象のリポジトリを言った、その場の念押し。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261211-491c09", "state": "記録だけ", "reason": "地図（PR #256）と担当の定義の直しを入れる許し。main に入った。中身は R-01。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261211-407150", "state": "記録だけ", "reason": "売り買いなどの設計と作業票を上げる頼み。設計の中身は [売り買い](noah-market-ma.md)。いつ上がったかは確かめていない。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261212-ca6b7a", "state": "記録だけ", "reason": "リポジトリの更新を確かめる、その場の頼み。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261212-832b38", "state": "記録だけ", "reason": "PR #258・#267・#283 と実装の枝を入れる許し。`docs/history/README.md` に、main に入った記録がある。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261214-639d0d", "state": "記録だけ", "reason": "公開の依頼を 1 通送る許し。その 1 通だけの許しで、次の送信には使わない。実行の跡は見つからない。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261214-e3adb0", "state": "記録だけ", "reason": "空き容量を空けた後に公開を進める頼み。12/14 に公開を進めた記録が、作業票 348 にある。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261212-d5bd02", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261213-1c0c7b", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"point": "P-20261211-3ac456", "state": "記録だけ", "reason": "その時の対象（奥の入口）の頼み。PR #258 で main に入った。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261211-d3a70f", "state": "記録だけ", "reason": "SNS の拡張とリンクのページの頼み。PR #287・#289 で main に入った。設計の後に実装する順番は R-01・R-02 が受ける。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261211-8035ea", "state": "記録だけ", "reason": "モデルの棚をつなぐ頼み。PR #286 で main に入った。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261211-afb384", "state": "記録だけ", "reason": "各チャットへ同じ指示を送る頼み。引き継ぎ書 8 本が `docs/noah/` にある。中身の決まりは R-01・R-03。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261211-9532a0", "state": "記録だけ", "reason": "PR #255 を入れる許し。2026-12-11 に main に入った。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261213-902b16", "state": "記録だけ", "reason": "Agent 詳細の分析の後の実装の頼み。作業票 276 の実装が main にある。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261213-59851e", "state": "記録だけ", "reason": "「続けて任せる」の実装の頼み。PR #340 で main に入った。設定は閉じたまま。決まりは [続けて任せる](noah-standing.md)。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261214-9e8f36", "state": "記録だけ", "reason": "設計書だけの頼み。`docs/noah/memo-20261214-design.md` ができた。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261214-9923d2", "state": "記録だけ", "reason": "上の設計書を実装する頼み。一部だけ終わった。残りは年表の「設計書だけ」の点として、作業票 289 が追う。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261214-857a9a", "state": "記録だけ", "reason": "1 つの用事を別のチャットへ移す、その場の頼み。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261218-4d555a", "state": "記録だけ", "reason": "工程ごとにモデルを分ける設計を Fable でする頼み。設計書は PR #382 にあり、main にはまだ無い。中身は [工程ごとの LLM](eve-engine-router.md)。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261223-c8b1a7", "state": "記録だけ", "reason": "分身などの設計と実装の頼み。設計書はできた。実装（作業票 328〜332）は未着手。中身は [分身](noah-proxy.md)。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261223-849aa2", "state": "記録だけ", "reason": "分身の設計を Fable に渡す頼み。`docs/noah/proxy-agent-design-20261224.md` ができた。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261223-4fe345", "state": "記録だけ", "reason": "作業を頼むあいさつ。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261223-ea95d3", "state": "記録だけ", "reason": "途中で切れていて、意味を読み取れない。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261208-8caa3e", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261211-3ff571", "state": "記録だけ", "reason": "考え直す前に会話を圧縮する、というその場の案。作る物の話ではない。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261223-fe118e", "state": "記録だけ", "reason": "設計書を早く出す、その時の頼み。`codex/tasks/START-HERE-20261223.md` ができた。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261224-37b534", "state": "記録だけ", "reason": "全体の設計書の続きの頼み。`docs/noah/codex-master-design-20261223.md` ができた。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261224-08641d", "state": "記録だけ", "reason": "設計書と作業票を Codex に渡す、その時の頼み。渡す 1 枚は `codex/tasks/START-HERE-20261223.md`。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261225-903ee2", "state": "採らない", "reason": "直後に、同じ会話で退けられた。代わりの形: 質問集ではなく、先例の辞書を引いて自分で答えを出す（R-06）。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261225-e5b927", "state": "記録だけ", "reason": "Claude とほかの AI を比べた話。並んで動き続ける Agent の形は [続けて任せる](noah-standing.md) が受ける。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"point": "P-20261220-b2e7af", "state": "記録だけ", "reason": "冗談の続きの、長い目で世の中を変えたいという話。作る物は言っていない。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261223-061548", "state": "記録だけ", "reason": "AI が検索の代わりになった、という見立て。決まりは [Noah の主役](noah-market-position.md) が持つ。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261210-48cb1b", "state": "記録だけ", "reason": "姿勢を言った一言。何を発明するかは [エージェントエンジニアリング](eve-agent-engineering.md) と [負を解く](eve-need-resolution.md) の先例が持つ。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261218-5898d7", "state": "記録だけ", "reason": "栄える期間は楽しいだろう、という感想。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261218-e5f016", "state": "記録だけ", "reason": "アトランティス文明のたとえ。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261218-2e83f9", "state": "記録だけ", "reason": "小説についての雑談。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261220-6b9846", "state": "記録だけ", "reason": "発明についての考え。作る物の話ではない。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261220-74ad4d", "state": "記録だけ", "reason": "前に出た話を思い出そうとする問い。答えは出ていない。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261220-6cd5a2", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261220-0cac3f", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261222-80a61d", "state": "記録だけ", "reason": "（公開しない）", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261220-f7bc39", "state": "記録だけ", "reason": "案の出し方の好み。進め方は [進め方](ops-roles.md) の主題が持つ。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261220-be4a95", "state": "記録だけ", "reason": "ラフな時に案が生まれる、という考え。上と同じ。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261220-485ede", "state": "記録だけ", "reason": "技術の進み方の見立て。機能の話ではない。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261222-a6e04b", "state": "記録だけ", "reason": "したい事は案が出てくる、という感想。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261223-f0b74a", "state": "記録だけ", "reason": "有名な起業家の入れ替わりへの感想。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261223-4f88ca", "state": "記録だけ", "reason": "計算資源を使える人が限られていた、という見立て。作る物は [みんなの計算](noah-compute-pool.md) が持つ。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261223-559a3c", "state": "記録だけ", "reason": "次の起業家はだれか、という雑談の問い。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"point": "P-20261212-56db76", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261212-cfbdb3", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261212-da3c19", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-04129e", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-1459ce", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-40016a", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-4be094", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-56ca4d", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-5ad353", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-5bc07a", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-5ef0e9", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-6fbf15", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-724868", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-7c24c9", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-7d1a4d", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-7e45d3", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-915b45", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-985980", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-9e71da", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-a75252", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-b15498", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-cd4fc3", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-d891c9", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-e6633f", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261213-fd2753", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261214-2f81fb", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261214-744b1f", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261214-7fb243", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}
+{"point": "P-20261214-b19544", "state": "対象外", "reason": "（公開しない）Princeton に関わる発言。`AGENTS.md` §6 で、このリポジトリの対象外。", "ruling": "docs/precedents/rulings/princeton-key.md"}

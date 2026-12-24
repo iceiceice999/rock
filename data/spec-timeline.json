@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "06:55",
+      "area": "ops",
+      "title": "発言の辞書と審議の仕組み（先例として読む）",
+      "detail": "本人たちの発言を全部、先例として持つ。新しい案は、その主題の先例を全部読んでから設計する。本人に聞く前に辞書を引く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（06:55。Claude Fable 5.2 との会話）"
+      },
+      "status": "code",
+      "evidence": "scripts/precedent.mjs",
+      "id": "2026-12-25-ops-3475c4"
+    },
+    {
+      "date": "2026-12-25",
       "time": "06:23",
       "area": "earn",
       "title": "応募の採点（案を複数作り、作者を隠して選ぶ）",

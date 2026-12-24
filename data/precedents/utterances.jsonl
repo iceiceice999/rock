@@ -3,7 +3,17 @@
 {"id": "U-46f86e4f-4", "date": "2026-12-08", "chat": "46f86e4f", "turn": 4, "chars": 41, "sha256": "8b434e8c7a6c272d", "points": 1}
 {"id": "U-46f86e4f-6", "date": "2026-12-08", "chat": "46f86e4f", "turn": 6, "chars": 56, "sha256": "1a9a8ba3b5a53316", "points": 1}
 {"id": "U-79a34b7b-0", "date": "2026-12-08", "chat": "79a34b7b", "turn": 0, "chars": 851, "sha256": "d91d67945c86d9f4", "points": 9}
+{"id": "U-79a34b7b-10", "date": "2026-12-08", "chat": "79a34b7b", "turn": 10, "chars": 447, "sha256": "bd74a0fb0a7929fa", "points": 7}
+{"id": "U-79a34b7b-12", "date": "2026-12-08", "chat": "79a34b7b", "turn": 12, "chars": 478, "sha256": "7ba8190277ac95b9", "points": 8}
+{"id": "U-79a34b7b-14", "date": "2026-12-08", "chat": "79a34b7b", "turn": 14, "chars": 228, "sha256": "a00823a0e7aa7371", "points": 3}
+{"id": "U-79a34b7b-16", "date": "2026-12-08", "chat": "79a34b7b", "turn": 16, "chars": 2, "sha256": "536557f1274b4da6", "points": 1}
+{"id": "U-79a34b7b-18", "date": "2026-12-08", "chat": "79a34b7b", "turn": 18, "chars": 331, "sha256": "65eb4ea5e695471f", "points": 4, "attachment": "files: 50710228_1_199__3_"}
 {"id": "U-79a34b7b-2", "date": "2026-12-08", "chat": "79a34b7b", "turn": 2, "chars": 612, "sha256": "a3f54f7ba7d24ed9", "points": 3}
+{"id": "U-79a34b7b-23", "date": "2026-12-08", "chat": "79a34b7b", "turn": 23, "chars": 206, "sha256": "912dfbe979bd7fe3", "points": 6}
+{"id": "U-79a34b7b-25", "date": "2026-12-08", "chat": "79a34b7b", "turn": 25, "chars": 217, "sha256": "ca6ae32c7f4bb4a2", "points": 4}
+{"id": "U-79a34b7b-4", "date": "2026-12-08", "chat": "79a34b7b", "turn": 4, "chars": 116, "sha256": "4b636afab1e8275b", "points": 2}
+{"id": "U-79a34b7b-6", "date": "2026-12-08", "chat": "79a34b7b", "turn": 6, "chars": 115, "sha256": "3dd4a82ed9f918ca", "points": 1}
+{"id": "U-79a34b7b-8", "date": "2026-12-08", "chat": "79a34b7b", "turn": 8, "chars": 21, "sha256": "c9f418f04ed66a03", "points": 1}
 {"id": "U-af7a6f28-0", "date": "2026-12-08", "chat": "af7a6f28", "turn": 0, "chars": 23, "sha256": "a9f43c18d0334fa0", "points": 1}
 {"id": "U-af7a6f28-10", "date": "2026-12-08", "chat": "af7a6f28", "turn": 10, "chars": 5, "sha256": "f81c46bc4bbe5ec7", "points": 1, "time": "21:55"}
 {"id": "U-af7a6f28-12", "date": "2026-12-08", "chat": "af7a6f28", "turn": 12, "chars": 3, "sha256": "686a21bb86a8bd4f", "points": 1, "time": "21:56"}
@@ -12,6 +22,7 @@
 {"id": "U-af7a6f28-6", "date": "2026-12-08", "chat": "af7a6f28", "turn": 6, "chars": 6, "sha256": "80bde2b7eff8868e", "points": 1}
 {"id": "U-af7a6f28-8", "date": "2026-12-08", "chat": "af7a6f28", "turn": 8, "chars": 3, "sha256": "767ec45d30a19ef4", "points": 1}
 {"id": "U-f43ddc2f-0", "date": "2026-12-08", "chat": "f43ddc2f", "turn": 0, "chars": 131, "sha256": "fb1edb320f10f7f0", "points": 2}
+{"id": "U-f43ddc2f-3", "date": "2026-12-08", "chat": "f43ddc2f", "turn": 3, "chars": 10, "sha256": "3516d4f9f8453f6b", "points": 1}
 {"id": "U-46f86e4f-10", "date": "2026-12-09", "chat": "46f86e4f", "turn": 10, "chars": 26, "sha256": "0a5c5114aab3b793", "points": 1}
 {"id": "U-46f86e4f-12", "date": "2026-12-09", "chat": "46f86e4f", "turn": 12, "chars": 12, "sha256": "6fc82ec2b3a82f3f", "points": 1}
 {"id": "U-46f86e4f-14", "date": "2026-12-09", "chat": "46f86e4f", "turn": 14, "chars": 13, "sha256": "0042c809ed8a295f", "points": 1}
@@ -28,9 +39,11 @@
 {"id": "U-60a8580f-9", "date": "2026-12-10", "chat": "60a8580f", "turn": 9, "chars": 730, "sha256": "06164ddc0e63d98e", "points": 9, "time": "21:03"}
 {"id": "U-af7a6f28-16", "date": "2026-12-10", "chat": "af7a6f28", "turn": 16, "chars": 1283, "sha256": "8f5759c983005d11", "points": 9, "time": "21:13"}
 {"id": "U-cf2800a0-0", "date": "2026-12-10", "chat": "cf2800a0", "turn": 0, "chars": 40, "sha256": "031cacb3f107d3e2", "points": 1}
+{"id": "U-cf2800a0-2", "date": "2026-12-10", "chat": "cf2800a0", "turn": 2, "chars": 23, "sha256": "5a1459d2002db93b", "points": 1}
 {"id": "U-e0a63769-0", "date": "2026-12-10", "chat": "e0a63769", "turn": 0, "chars": 42, "sha256": "67377f1a962b5bf7", "points": 1, "time": "22:20"}
 {"id": "U-eb69a4d2-0", "date": "2026-12-10", "chat": "eb69a4d2", "turn": 0, "chars": 1215, "sha256": "5832ca0c6d5c45f3", "points": 11}
 {"id": "U-eb69a4d2-2", "date": "2026-12-10", "chat": "eb69a4d2", "turn": 2, "chars": 326, "sha256": "38142f737b02563f", "points": 4}
+{"id": "U-f43ddc2f-6", "date": "2026-12-10", "chat": "f43ddc2f", "turn": 6, "chars": 67, "sha256": "fdfe1839271eccd8", "points": 1}
 {"id": "U-fe9c920f-0", "date": "2026-12-10", "chat": "fe9c920f", "turn": 0, "chars": 770, "sha256": "5870cf973cf1e810", "points": 7, "time": "22:07", "skipped": [{"span": [725, 770], "why": "雑談"}]}
 {"id": "U-24597895-0", "date": "2026-12-11", "chat": "24597895", "turn": 0, "chars": 212, "sha256": "2f9c1c15b6385d6e", "points": 1, "attachment": "file or pasted text"}
 {"id": "U-24597895-10", "date": "2026-12-11", "chat": "24597895", "turn": 10, "chars": 901, "sha256": "c4409e70176082c2", "points": 14, "time": "03:41", "attachment": "image"}
@@ -40,10 +53,14 @@
 {"id": "U-24597895-23", "date": "2026-12-11", "chat": "24597895", "turn": 23, "chars": 1106, "sha256": "568983612743ad09", "points": 0, "time": "04:50", "dupOf": "U-f3320dc1-11"}
 {"id": "U-24597895-8", "date": "2026-12-11", "chat": "24597895", "turn": 8, "chars": 729, "sha256": "28dfb5a55b213cc4", "points": 14, "time": "03:06"}
 {"id": "U-46f86e4f-22", "date": "2026-12-11", "chat": "46f86e4f", "turn": 22, "chars": 153, "sha256": "c1a1b47437903479", "points": 1, "attachment": "file or pasted text"}
+{"id": "U-46f86e4f-24", "date": "2026-12-11", "chat": "46f86e4f", "turn": 24, "chars": 39, "sha256": "8deec405ab402427", "points": 2}
 {"id": "U-5bdb0d31-0", "date": "2026-12-11", "chat": "5bdb0d31", "turn": 0, "chars": 179, "sha256": "ee483640c9d39544", "points": 1, "time": "04:02", "attachment": "file or pasted text"}
+{"id": "U-5bdb0d31-2", "date": "2026-12-11", "chat": "5bdb0d31", "turn": 2, "chars": 1106, "sha256": "568983612743ad09", "points": 0, "time": "04:44", "dupOf": "U-f3320dc1-11"}
 {"id": "U-60a8580f-13", "date": "2026-12-11", "chat": "60a8580f", "turn": 13, "chars": 11, "sha256": "870cbe0e2f3f61ba", "points": 1, "time": "02:31"}
 {"id": "U-60a8580f-15", "date": "2026-12-11", "chat": "60a8580f", "turn": 15, "chars": 834, "sha256": "cc053367ffced6ce", "points": 12, "time": "03:30"}
 {"id": "U-60a8580f-18", "date": "2026-12-11", "chat": "60a8580f", "turn": 18, "chars": 1106, "sha256": "568983612743ad09", "points": 0, "time": "04:51", "dupOf": "U-f3320dc1-11"}
+{"id": "U-60a8580f-24", "date": "2026-12-11", "chat": "60a8580f", "turn": 24, "chars": 39, "sha256": "e05cba9660e8f616", "points": 1}
+{"id": "U-60a8580f-26", "date": "2026-12-11", "chat": "60a8580f", "turn": 26, "chars": 53, "sha256": "5d4d9f25248f1194", "points": 1}
 {"id": "U-60e163b9-0", "date": "2026-12-11", "chat": "60e163b9", "turn": 0, "chars": 1758, "sha256": "c0be92610201732f", "points": 12, "time": "13:37"}
 {"id": "U-68ae8c3f-0", "date": "2026-12-11", "chat": "68ae8c3f", "turn": 0, "chars": 1738, "sha256": "6d7e75aa02ab111f", "points": 1, "skipped": [{"span": [95, 981], "why": "雑談"}, {"span": [981, 1073], "why": "私的"}, {"span": [1073, 1148], "why": "雑談"}, {"span": [1148, 1560], "why": "対象外"}, {"span": [1560, 1738], "why": "雑談"}]}
 {"id": "U-68ae8c3f-2", "date": "2026-12-11", "chat": "68ae8c3f", "turn": 2, "chars": 2455, "sha256": "0eb7f34399efa4e3", "points": 14, "skipped": [{"span": [133, 215], "why": "雑談"}, {"span": [876, 1428], "why": "私的"}, {"span": [1578, 1793], "why": "私的"}, {"span": [2069, 2190], "why": "私的"}, {"span": [2395, 2455], "why": "雑談"}]}
@@ -51,8 +68,12 @@
 {"id": "U-68ae8c3f-6", "date": "2026-12-11", "chat": "68ae8c3f", "turn": 6, "chars": 1212, "sha256": "d370455783413644", "points": 7, "time": "13:35"}
 {"id": "U-68ae8c3f-8", "date": "2026-12-11", "chat": "68ae8c3f", "turn": 8, "chars": 546, "sha256": "9129262dede68403", "points": 4, "time": "13:37"}
 {"id": "U-7a6b4f45-0", "date": "2026-12-11", "chat": "7a6b4f45", "turn": 0, "chars": 241, "sha256": "a0fbad79cbe3a35b", "points": 4, "time": "02:36"}
+{"id": "U-7a6b4f45-10", "date": "2026-12-11", "chat": "7a6b4f45", "turn": 10, "chars": 1106, "sha256": "568983612743ad09", "points": 0, "time": "04:44", "dupOf": "U-f3320dc1-11"}
+{"id": "U-7a6b4f45-4", "date": "2026-12-11", "chat": "7a6b4f45", "turn": 4, "chars": 51, "sha256": "0efb56e0f7eacf9f", "points": 2}
+{"id": "U-7a6b4f45-8", "date": "2026-12-11", "chat": "7a6b4f45", "turn": 8, "chars": 23, "sha256": "2a5c0ac8efecd37c", "points": 2}
 {"id": "U-9a2cef8f-0", "date": "2026-12-11", "chat": "9a2cef8f", "turn": 0, "chars": 312, "sha256": "6be07e9c06669181", "points": 4}
 {"id": "U-9dc74376-0", "date": "2026-12-11", "chat": "9dc74376", "turn": 0, "chars": 76, "sha256": "4b2af21aae1ad27a", "points": 1}
+{"id": "U-9dc74376-18", "date": "2026-12-11", "chat": "9dc74376", "turn": 18, "chars": 1106, "sha256": "568983612743ad09", "points": 0, "time": "04:44", "dupOf": "U-f3320dc1-11"}
 {"id": "U-9dc74376-2", "date": "2026-12-11", "chat": "9dc74376", "turn": 2, "chars": 48, "sha256": "0e929fbb2a1f0cbd", "points": 2, "time": "03:32"}
 {"id": "U-a1361a88-0", "date": "2026-12-11", "chat": "a1361a88", "turn": 0, "chars": 90, "sha256": "c55d368658041795", "points": 1}
 {"id": "U-ae8e297e-0", "date": "2026-12-11", "chat": "ae8e297e", "turn": 0, "chars": 86, "sha256": "0012f681d9acf754", "points": 1}
@@ -60,7 +81,10 @@
 {"id": "U-ae8e297e-4", "date": "2026-12-11", "chat": "ae8e297e", "turn": 4, "chars": 48, "sha256": "0293a4e90eef033d", "points": 1}
 {"id": "U-aefd5109-0", "date": "2026-12-11", "chat": "aefd5109", "turn": 0, "chars": 494, "sha256": "46851c1695dd6d20", "points": 6, "time": "17:08"}
 {"id": "U-aefd5109-2", "date": "2026-12-11", "chat": "aefd5109", "turn": 2, "chars": 5235, "sha256": "2e1fe4b79bb0da08", "points": 47, "time": "17:59"}
+{"id": "U-aefd5109-4", "date": "2026-12-11", "chat": "aefd5109", "turn": 4, "chars": 2320, "sha256": "46e0a30303fdb8fb", "points": 29, "skipped": [{"span": [43, 106], "why": "雑談"}]}
+{"id": "U-aefd5109-6", "date": "2026-12-11", "chat": "aefd5109", "turn": 6, "chars": 7, "sha256": "b25de4a345ec0f05", "points": 1}
 {"id": "U-af65f328-0", "date": "2026-12-11", "chat": "af65f328", "turn": 0, "chars": 79, "sha256": "5cf8e22c7829ca47", "points": 1, "time": "04:43"}
+{"id": "U-af65f328-2", "date": "2026-12-11", "chat": "af65f328", "turn": 2, "chars": 1106, "sha256": "568983612743ad09", "points": 0, "time": "04:44", "dupOf": "U-f3320dc1-11"}
 {"id": "U-af7a6f28-18", "date": "2026-12-11", "chat": "af7a6f28", "turn": 18, "chars": 16, "sha256": "3a0604a8bb592224", "points": 1, "time": "02:30"}
 {"id": "U-af7a6f28-20", "date": "2026-12-11", "chat": "af7a6f28", "turn": 20, "chars": 19, "sha256": "c736285553d4baba", "points": 1}
 {"id": "U-af7a6f28-23", "date": "2026-12-11", "chat": "af7a6f28", "turn": 23, "chars": 182, "sha256": "18dc490fafec57f2", "points": 1, "time": "03:42"}
@@ -71,6 +95,8 @@
 {"id": "U-168bb3de-0", "date": "2026-12-12", "chat": "168bb3de", "turn": 0, "chars": 1394, "sha256": "7a6203639a8cce24", "points": 10, "time": "23:25", "skipped": [{"span": [541, 559], "why": "雑談"}, {"span": [850, 1158], "why": "雑談"}, {"span": [1277, 1394], "why": "雑談"}]}
 {"id": "U-32cf9e81-0", "date": "2026-12-12", "chat": "32cf9e81", "turn": 0, "chars": 28, "sha256": "3ac7ddc162343624", "points": 1}
 {"id": "U-32cf9e81-10", "date": "2026-12-12", "chat": "32cf9e81", "turn": 10, "chars": 10, "sha256": "cb9f48bcd1578e6c", "points": 1}
+{"id": "U-32cf9e81-12", "date": "2026-12-12", "chat": "32cf9e81", "turn": 12, "chars": 16, "sha256": "9835e6c357da4a43", "points": 1}
+{"id": "U-32cf9e81-14", "date": "2026-12-12", "chat": "32cf9e81", "turn": 14, "chars": 18, "sha256": "fd5e634c788818d7", "points": 1}
 {"id": "U-32cf9e81-2", "date": "2026-12-12", "chat": "32cf9e81", "turn": 2, "chars": 20, "sha256": "87154dca62c3d8d2", "points": 1}
 {"id": "U-32cf9e81-4", "date": "2026-12-12", "chat": "32cf9e81", "turn": 4, "chars": 139, "sha256": "bb6aad18afb949cd", "points": 1, "attachment": "image"}
 {"id": "U-32cf9e81-6", "date": "2026-12-12", "chat": "32cf9e81", "turn": 6, "chars": 3, "sha256": "58992c2f0bbcf460", "points": 1}
@@ -79,6 +105,8 @@
 {"id": "U-68ae8c3f-10", "date": "2026-12-12", "chat": "68ae8c3f", "turn": 10, "chars": 3279, "sha256": "aa11739e3366a9f8", "points": 15, "skipped": [{"span": [0, 367], "why": "雑談"}, {"span": [508, 1118], "why": "対象外"}, {"span": [1726, 1859], "why": "雑談"}, {"span": [2019, 2066], "why": "放送"}, {"span": [2413, 2534], "why": "雑談"}, {"span": [2570, 2633], "why": "雑談"}, {"span": [2633, 2957], "why": "放送"}, {"span": [2957, 2994], "why": "雑談"}, {"span": [2994, 3018], "why": "放送"}, {"span": [3018, 3040], "why": "雑談"}, {"span": [3040, 3050], "why": "放送"}, {"span": [3050, 3093], "why": "雑談"}, {"span": [3093, 3114], "why": "放送"}, {"span": [3226, 3247], "why": "放送"}]}
 {"id": "U-68ae8c3f-12", "date": "2026-12-12", "chat": "68ae8c3f", "turn": 12, "chars": 1331, "sha256": "40cb4afc0e99d480", "points": 2, "skipped": [{"span": [33, 1301], "why": "雑談"}]}
 {"id": "U-a4ff311c-0", "date": "2026-12-12", "chat": "a4ff311c", "turn": 0, "chars": 309, "sha256": "b111e22217a3309b", "points": 3}
+{"id": "U-a4ff311c-3", "date": "2026-12-12", "chat": "a4ff311c", "turn": 3, "chars": 3, "sha256": "19fd69477858b4fe", "points": 1}
+{"id": "U-a4ff311c-6", "date": "2026-12-12", "chat": "a4ff311c", "turn": 6, "chars": 271, "sha256": "5c4cccbb765cb68f", "points": 1}
 {"id": "U-b9a1c69e-0", "date": "2026-12-12", "chat": "b9a1c69e", "turn": 0, "chars": 80, "sha256": "5d2369cd43314a44", "points": 1}
 {"id": "U-b9a1c69e-2", "date": "2026-12-12", "chat": "b9a1c69e", "turn": 2, "chars": 2062, "sha256": "5ea1c79e50c730f5", "points": 9}
 {"id": "U-20c82fa0-0", "date": "2026-12-13", "chat": "20c82fa0", "turn": 0, "chars": 221, "sha256": "aaa17342fc020284", "points": 3, "time": "02:26", "attachment": "image", "skipped": [{"span": [0, 138], "why": "対象外"}]}
@@ -118,7 +146,22 @@
 {"id": "U-b30fbff1-15", "date": "2026-12-13", "chat": "b30fbff1", "turn": 15, "chars": 193, "sha256": "ff0bd99d8ce1cb9b", "points": 0, "dupOf": "U-b30fbff1-13"}
 {"id": "U-b30fbff1-2", "date": "2026-12-13", "chat": "b30fbff1", "turn": 2, "chars": 240, "sha256": "135e45ccde18fdf4", "points": 4}
 {"id": "U-47806719-0", "date": "2026-12-14", "chat": "47806719", "turn": 0, "chars": 28, "sha256": "7ed7c6cf4b28fdd3", "points": 1}
+{"id": "U-47806719-2", "date": "2026-12-14", "chat": "47806719", "turn": 2, "chars": 3203, "sha256": "cfc23d5e72fbc94a", "points": 29}
+{"id": "U-47806719-4", "date": "2026-12-14", "chat": "47806719", "turn": 4, "chars": 397, "sha256": "24a09d9be934de2c", "points": 3}
+{"id": "U-47806719-6", "date": "2026-12-14", "chat": "47806719", "turn": 6, "chars": 158, "sha256": "20fc7732738abad5", "points": 1, "attachment": "file or pasted text"}
 {"id": "U-68ae8c3f-101", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 101, "chars": 799, "sha256": "4fcf385ec5a37120", "points": 12}
+{"id": "U-68ae8c3f-104", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 104, "chars": 8, "sha256": "070d9ccd4005ba94", "points": 1}
+{"id": "U-68ae8c3f-107", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 107, "chars": 88, "sha256": "522efeb251812414", "points": 2}
+{"id": "U-68ae8c3f-109", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 109, "chars": 135, "sha256": "b7e22942561551bd", "points": 3}
+{"id": "U-68ae8c3f-111", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 111, "chars": 17, "sha256": "6e55f9c18b6c8010", "points": 1, "time": "14:32"}
+{"id": "U-68ae8c3f-113", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 113, "chars": 21, "sha256": "037cd44aab5c8337", "points": 1}
+{"id": "U-68ae8c3f-115", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 115, "chars": 124, "sha256": "3e789ba8fbd533d5", "points": 3, "time": "15:05"}
+{"id": "U-68ae8c3f-117", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 117, "chars": 19, "sha256": "2342bda27dcc2952", "points": 1}
+{"id": "U-68ae8c3f-125", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 125, "chars": 15, "sha256": "8e90d767587281f1", "points": 1}
+{"id": "U-68ae8c3f-127", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 127, "chars": 11, "sha256": "2f7933d38b6e11d4", "points": 1}
+{"id": "U-68ae8c3f-129", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 129, "chars": 11, "sha256": "a8423e991e7b41bf", "points": 1}
+{"id": "U-68ae8c3f-132", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 132, "chars": 27, "sha256": "d6776b255d599f84", "points": 1}
+{"id": "U-68ae8c3f-134", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 134, "chars": 3, "sha256": "c93d6fc056c8e17f", "points": 1}
 {"id": "U-68ae8c3f-78", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 78, "chars": 18, "sha256": "edc895a3421bffe4", "points": 1}
 {"id": "U-68ae8c3f-81", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 81, "chars": 64, "sha256": "64115ba5c316f7a5", "points": 1}
 {"id": "U-68ae8c3f-84", "date": "2026-12-14", "chat": "68ae8c3f", "turn": 84, "chars": 23, "sha256": "d73bd12d900e6ca2", "points": 1}
@@ -130,6 +173,9 @@
 {"id": "U-750effc3-43", "date": "2026-12-14", "chat": "750effc3", "turn": 43, "chars": 805, "sha256": "484562a49382b07a", "points": 11, "time": "03:52"}
 {"id": "U-750effc3-53", "date": "2026-12-14", "chat": "750effc3", "turn": 53, "chars": 2, "sha256": "8059f43b69df9852", "points": 1}
 {"id": "U-a238721f-12", "date": "2026-12-14", "chat": "a238721f", "turn": 12, "chars": 3, "sha256": "3fdbff593fdda55b", "points": 1}
+{"id": "U-a238721f-14", "date": "2026-12-14", "chat": "a238721f", "turn": 14, "chars": 4, "sha256": "7f12aaf1ed0a3b9e", "points": 1}
+{"id": "U-a238721f-16", "date": "2026-12-14", "chat": "a238721f", "turn": 16, "chars": 7, "sha256": "0a31a7616b7b2bc1", "points": 1}
+{"id": "U-a238721f-19", "date": "2026-12-14", "chat": "a238721f", "turn": 19, "chars": 22, "sha256": "feb56015c1e2dd98", "points": 1}
 {"id": "U-af85edcc-0", "date": "2026-12-14", "chat": "af85edcc", "turn": 0, "chars": 193, "sha256": "d9900767deb6793b", "points": 2, "time": "03:56", "attachment": "file or pasted text", "skipped": [{"span": [0, 152], "why": "対象外"}]}
 {"id": "U-c8102367-0", "date": "2026-12-14", "chat": "c8102367", "turn": 0, "chars": 79, "sha256": "9e291924419bf1eb", "points": 2}
 {"id": "U-7b30fcad-0", "date": "2026-12-15", "chat": "7b30fcad", "turn": 0, "chars": 179, "sha256": "475e039ce0392960", "points": 4}
@@ -145,7 +191,15 @@
 {"id": "U-75dd9a53-2", "date": "2026-12-18", "chat": "75dd9a53", "turn": 2, "chars": 14, "sha256": "83b54091ff64f55f", "points": 1}
 {"id": "U-6e49c842-0", "date": "2026-12-19", "chat": "6e49c842", "turn": 0, "chars": 153, "sha256": "c1a1b47437903479", "points": 1, "attachment": "file or pasted text"}
 {"id": "U-14d98dbf-0", "date": "2026-12-20", "chat": "14d98dbf", "turn": 0, "chars": 2327, "sha256": "64d67b450d9d655c", "points": 13, "skipped": [{"span": [558, 1190], "why": "私的"}, {"span": [1258, 1429], "why": "私的"}, {"span": [1855, 1887], "why": "私的"}, {"span": [1887, 2169], "why": "雑談"}, {"span": [2290, 2327], "why": "雑談"}]}
+{"id": "U-14d98dbf-11", "date": "2026-12-20", "chat": "14d98dbf", "turn": 11, "chars": 2794, "sha256": "cd753e3180afeba4", "points": 1, "skipped": [{"span": [0, 2141], "why": "私的"}, {"span": [2141, 2385], "why": "私的"}, {"span": [2651, 2794], "why": "私的"}]}
+{"id": "U-14d98dbf-13", "date": "2026-12-20", "chat": "14d98dbf", "turn": 13, "chars": 1361, "sha256": "4d67697bc7d66bf4", "points": 0, "skipped": [{"span": [0, 1361], "why": "私的"}]}
+{"id": "U-14d98dbf-15", "date": "2026-12-20", "chat": "14d98dbf", "turn": 15, "chars": 460, "sha256": "ec430b14fbb6d39d", "points": 0, "skipped": [{"span": [0, 460], "why": "私的"}]}
+{"id": "U-14d98dbf-17", "date": "2026-12-20", "chat": "14d98dbf", "turn": 17, "chars": 19, "sha256": "40f1c71f9f53a6f0", "points": 1}
+{"id": "U-14d98dbf-19", "date": "2026-12-20", "chat": "14d98dbf", "turn": 19, "chars": 18, "sha256": "097bf879c42a8e1e", "points": 1}
 {"id": "U-14d98dbf-2", "date": "2026-12-20", "chat": "14d98dbf", "turn": 2, "chars": 2249, "sha256": "534fb24b279a9eb0", "points": 12, "skipped": [{"span": [33, 100], "why": "雑談"}, {"span": [375, 493], "why": "私的"}, {"span": [579, 890], "why": "私的"}, {"span": [1168, 1621], "why": "私的"}]}
+{"id": "U-14d98dbf-4", "date": "2026-12-20", "chat": "14d98dbf", "turn": 4, "chars": 780, "sha256": "d6c3a9943dd51c1c", "points": 1, "skipped": [{"span": [0, 23], "why": "雑談"}, {"span": [159, 780], "why": "私的"}]}
+{"id": "U-14d98dbf-7", "date": "2026-12-20", "chat": "14d98dbf", "turn": 7, "chars": 1292, "sha256": "5eee475d2e737d41", "points": 4, "skipped": [{"span": [0, 31], "why": "雑談"}, {"span": [50, 79], "why": "雑談"}, {"span": [119, 533], "why": "対象外"}, {"span": [700, 907], "why": "対象外"}, {"span": [969, 1292], "why": "私的"}]}
+{"id": "U-14d98dbf-9", "date": "2026-12-20", "chat": "14d98dbf", "turn": 9, "chars": 1604, "sha256": "8ff03fbdb4e85656", "points": 1, "skipped": [{"span": [0, 694], "why": "雑談"}, {"span": [821, 1604], "why": "私的"}]}
 {"id": "U-5a7bc570-0", "date": "2026-12-21", "chat": "5a7bc570", "turn": 0, "chars": 2027, "sha256": "bdb86bdaa8993bd0", "points": 16, "skipped": [{"span": [1610, 1650], "why": "雑談"}, {"span": [1924, 1988], "why": "雑談"}]}
 {"id": "U-04e195fa-0", "date": "2026-12-22", "chat": "04e195fa", "turn": 0, "chars": 602, "sha256": "59261078c3f707bf", "points": 2, "skipped": [{"span": [142, 602], "why": "雑談"}]}
 {"id": "U-04e195fa-2", "date": "2026-12-22", "chat": "04e195fa", "turn": 2, "chars": 4295, "sha256": "1b3c4179f883407b", "points": 11, "skipped": [{"span": [0, 1513], "why": "雑談"}, {"span": [1611, 2348], "why": "雑談"}, {"span": [2348, 2595], "why": "私的"}, {"span": [2595, 2874], "why": "雑談"}, {"span": [2874, 3092], "why": "私的"}, {"span": [3169, 3270], "why": "私的"}, {"span": [3627, 3768], "why": "雑談"}, {"span": [4090, 4208], "why": "雑談"}, {"span": [4208, 4295], "why": "私的"}]}
@@ -157,11 +211,17 @@
 {"id": "U-5eba03f6-6", "date": "2026-12-22", "chat": "5eba03f6", "turn": 6, "chars": 153, "sha256": "c1a1b47437903479", "points": 1, "attachment": "file or pasted text"}
 {"id": "U-5eba03f6-8", "date": "2026-12-22", "chat": "5eba03f6", "turn": 8, "chars": 153, "sha256": "c1a1b47437903479", "points": 1, "attachment": "file or pasted text"}
 {"id": "U-03f7cdfd-0", "date": "2026-12-23", "chat": "03f7cdfd", "turn": 0, "chars": 601, "sha256": "f44668fef07af431", "points": 5, "skipped": [{"span": [188, 238], "why": "雑談"}]}
+{"id": "U-03f7cdfd-2", "date": "2026-12-23", "chat": "03f7cdfd", "turn": 2, "chars": 61, "sha256": "163217568e270646", "points": 2}
 {"id": "U-965e8451-0", "date": "2026-12-23", "chat": "965e8451", "turn": 0, "chars": 1161, "sha256": "bf1d299cc05395ab", "points": 7, "skipped": [{"span": [1135, 1161], "why": "雑談"}]}
 {"id": "U-965e8451-10", "date": "2026-12-23", "chat": "965e8451", "turn": 10, "chars": 230, "sha256": "ddd26a9b725045e7", "points": 3}
 {"id": "U-965e8451-12", "date": "2026-12-23", "chat": "965e8451", "turn": 12, "chars": 717, "sha256": "e4dd67310a13d828", "points": 11, "time": "23:08", "skipped": [{"span": [609, 634], "why": "雑談"}]}
 {"id": "U-965e8451-14", "date": "2026-12-23", "chat": "965e8451", "turn": 14, "chars": 210, "sha256": "56fffccb70b60c68", "points": 4, "time": "23:09"}
+{"id": "U-965e8451-16", "date": "2026-12-23", "chat": "965e8451", "turn": 16, "chars": 90, "sha256": "0e80532b0121e803", "points": 2}
+{"id": "U-965e8451-18", "date": "2026-12-23", "chat": "965e8451", "turn": 18, "chars": 494, "sha256": "003af2c1a6f50c5e", "points": 5}
 {"id": "U-965e8451-2", "date": "2026-12-23", "chat": "965e8451", "turn": 2, "chars": 137, "sha256": "c0541af497283b63", "points": 3}
+{"id": "U-965e8451-20", "date": "2026-12-23", "chat": "965e8451", "turn": 20, "chars": 192, "sha256": "e9f50be694d890bd", "points": 2, "skipped": [{"span": [0, 23], "why": "雑談"}]}
+{"id": "U-965e8451-22", "date": "2026-12-23", "chat": "965e8451", "turn": 22, "chars": 153, "sha256": "f3919407cc5434a6", "points": 3}
+{"id": "U-965e8451-24", "date": "2026-12-23", "chat": "965e8451", "turn": 24, "chars": 1864, "sha256": "3f078d12c2c04d3d", "points": 12, "skipped": [{"span": [906, 1619], "why": "雑談"}]}
 {"id": "U-965e8451-26", "date": "2026-12-23", "chat": "965e8451", "turn": 26, "chars": 240, "sha256": "6f572079f830f7a2", "points": 5}
 {"id": "U-965e8451-28", "date": "2026-12-23", "chat": "965e8451", "turn": 28, "chars": 128, "sha256": "26cc87cc1bec4ab0", "points": 4}
 {"id": "U-965e8451-30", "date": "2026-12-23", "chat": "965e8451", "turn": 30, "chars": 348, "sha256": "798f590fa10fed8b", "points": 7, "time": "23:53"}
@@ -169,12 +229,29 @@
 {"id": "U-965e8451-4", "date": "2026-12-23", "chat": "965e8451", "turn": 4, "chars": 278, "sha256": "6217d13015303e01", "points": 3}
 {"id": "U-965e8451-6", "date": "2026-12-23", "chat": "965e8451", "turn": 6, "chars": 280, "sha256": "74a94fb34a67228d", "points": 4}
 {"id": "U-965e8451-8", "date": "2026-12-23", "chat": "965e8451", "turn": 8, "chars": 164, "sha256": "7396d771f76cd8ae", "points": 3}
+{"id": "U-03f7cdfd-10", "date": "2026-12-24", "chat": "03f7cdfd", "turn": 10, "chars": 3, "sha256": "0b7366dd0d928d7d", "points": 1}
+{"id": "U-03f7cdfd-12", "date": "2026-12-24", "chat": "03f7cdfd", "turn": 12, "chars": 7, "sha256": "09cc66e6c70da0cd", "points": 1}
+{"id": "U-03f7cdfd-4", "date": "2026-12-24", "chat": "03f7cdfd", "turn": 4, "chars": 30, "sha256": "4acb695222d34383", "points": 3}
+{"id": "U-03f7cdfd-6", "date": "2026-12-24", "chat": "03f7cdfd", "turn": 6, "chars": 6, "sha256": "70aa68720b913192", "points": 2}
+{"id": "U-03f7cdfd-8", "date": "2026-12-24", "chat": "03f7cdfd", "turn": 8, "chars": 7, "sha256": "1c67badd546068bf", "points": 1}
 {"id": "U-10d4a594-0", "date": "2026-12-24", "chat": "10d4a594", "turn": 0, "chars": 12, "sha256": "7f3a437eb4020668", "points": 1}
+{"id": "U-10d4a594-10", "date": "2026-12-24", "chat": "10d4a594", "turn": 10, "chars": 3, "sha256": "19fd69477858b4fe", "points": 1}
+{"id": "U-10d4a594-12", "date": "2026-12-24", "chat": "10d4a594", "turn": 12, "chars": 12, "sha256": "48915258f901d612", "points": 1}
 {"id": "U-10d4a594-2", "date": "2026-12-24", "chat": "10d4a594", "turn": 2, "chars": 4, "sha256": "ca2b6e7e511e19cc", "points": 1}
 {"id": "U-10d4a594-4", "date": "2026-12-24", "chat": "10d4a594", "turn": 4, "chars": 2, "sha256": "f47835110db3a675", "points": 1}
 {"id": "U-10d4a594-6", "date": "2026-12-24", "chat": "10d4a594", "turn": 6, "chars": 1, "sha256": "252f10c83610ebca", "points": 1}
+{"id": "U-10d4a594-8", "date": "2026-12-24", "chat": "10d4a594", "turn": 8, "chars": 37, "sha256": "581913c8de122bf6", "points": 1}
 {"id": "U-385c2a67-0", "date": "2026-12-24", "chat": "385c2a67", "turn": 0, "chars": 178, "sha256": "d7a9770d6561de3a", "points": 3}
 {"id": "U-385c2a67-2", "date": "2026-12-24", "chat": "385c2a67", "turn": 2, "chars": 99, "sha256": "4d05f7f19902229a", "points": 3, "time": "15:09"}
+{"id": "U-385c2a67-22", "date": "2026-12-24", "chat": "385c2a67", "turn": 22, "chars": 19, "sha256": "a7acba9fefb33cbe", "points": 1}
+{"id": "U-385c2a67-24", "date": "2026-12-24", "chat": "385c2a67", "turn": 24, "chars": 48, "sha256": "f5157dfac5a0b968", "points": 3}
+{"id": "U-385c2a67-26", "date": "2026-12-24", "chat": "385c2a67", "turn": 26, "chars": 2, "sha256": "8059f43b69df9852", "points": 1}
+{"id": "U-385c2a67-30", "date": "2026-12-24", "chat": "385c2a67", "turn": 30, "chars": 19, "sha256": "64248df54eb9ec28", "points": 2}
+{"id": "U-385c2a67-4", "date": "2026-12-24", "chat": "385c2a67", "turn": 4, "chars": 23, "sha256": "a645ee282f69e43c", "points": 1, "time": "16:57"}
+{"id": "U-965e8451-34", "date": "2026-12-24", "chat": "965e8451", "turn": 34, "chars": 70, "sha256": "bb68583a46f261f1", "points": 2}
+{"id": "U-965e8451-36", "date": "2026-12-24", "chat": "965e8451", "turn": 36, "chars": 6, "sha256": "329a9deac8ed9061", "points": 1}
+{"id": "U-965e8451-40", "date": "2026-12-24", "chat": "965e8451", "turn": 40, "chars": 18, "sha256": "24189d01696bf180", "points": 2}
+{"id": "U-965e8451-42", "date": "2026-12-24", "chat": "965e8451", "turn": 42, "chars": 17, "sha256": "f8f3e31f7c0688e8", "points": 3}
 {"id": "U-40138549-0", "date": "2026-12-25", "chat": "40138549", "turn": 0, "chars": 342, "sha256": "e8a632996acbc4e6", "points": 7}
 {"id": "U-40138549-2", "date": "2026-12-25", "chat": "40138549", "turn": 2, "chars": 1092, "sha256": "3958efc4a04814d8", "points": 9, "skipped": [{"span": [369, 398], "why": "雑談"}, {"span": [752, 879], "why": "雑談"}, {"span": [893, 1092], "why": "雑談"}]}
 {"id": "U-40138549-4", "date": "2026-12-25", "chat": "40138549", "turn": 4, "chars": 5, "sha256": "4fc9cf309ccfffb4", "points": 1}

@@ -1,0 +1,211 @@
+{"from": "P-20261218-1f0f1f", "to": "P-20261211-bfdd09", "type": "広げる", "note": "会社だけでなく個人の分も、別々の財布で再投資を先にする。", "ruling": "docs/precedents/rulings/company-capital.md"}
+{"from": "P-20261213-f2838a", "to": "P-20261211-446449", "type": "狭める", "note": "メリットの形を、証券に当たらない物に絞った。", "ruling": "docs/precedents/rulings/company-capital.md"}
+{"from": "P-20261222-9b6789", "to": "P-20261211-298674", "type": "広げる", "note": "3 社への申込に加えて、使える無料の枠を並べて比べる。", "ruling": "docs/precedents/rulings/company-credits.md"}
+{"from": "P-20261211-2c2ab3", "to": "P-20261211-929233", "type": "答える", "note": "前の回に空いていた答えを「うん」と埋めた。", "ruling": "docs/precedents/rulings/company-role.md"}
+{"from": "P-20261211-2c2ab3", "to": "P-20261210-2706e5", "type": "置き換える", "note": "「ビルドだけの会社」から、Eve と Noah の役割をそのまま言う文に替えた。", "ruling": "docs/precedents/rulings/company-role.md"}
+{"from": "P-20261211-39ab0d", "to": "P-20261210-0af105", "type": "答える", "note": "決まっていなかった「独占できる部分」を、2 つの台帳の形に任せた。", "ruling": "docs/precedents/rulings/company-role.md"}
+{"from": "P-20261211-39ab0d", "to": "P-20261210-f2cd1b", "type": "狭める", "note": "「独占できる部分をしっかり設計」の中身を、2 つの台帳とその間の動線に絞った。", "ruling": "docs/precedents/rulings/company-role.md"}
+{"from": "P-20261214-980f81", "to": "P-20261212-469227", "type": "狭める", "note": "配る電波で通す物を、Agent の仕事だけに絞った。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"from": "P-20261214-af0d34", "to": "P-20261214-80f95c", "type": "広げる", "note": "登録を同時に済ませるだけでなく、eSIM を入れた事そのものを会員登録とし、別のログインを置かない。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"from": "P-20261218-6a3dd2", "to": "P-20261214-80f95c", "type": "広げる", "note": "登録の入口だけでなく、使い続けたくなる参加の入口にした。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"from": "P-20261214-da6640", "to": "P-20261214-adfb36", "type": "狭める", "note": "借りた回線で携帯の事業をするのではなく、クラウドへのつなぎに使う。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"from": "P-20261214-9a7fe6", "to": "P-20261214-3bc527", "type": "広げる", "note": "番号が出るカードに限らず、挿す型の鍵でもよいとした。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"from": "P-20261214-826dd2", "to": "P-20261214-2c09bc", "type": "答える", "note": "番号を打つのではなく、チップの入った鍵を挿して確かめる形を出した。", "ruling": "docs/precedents/rulings/esim-design.md"}
+{"from": "P-20261211-bed554", "to": "P-20261210-d3f34d", "type": "広げる", "note": "会話の中で整理して終わりにせず、定義を README に残す事にした。", "ruling": "docs/precedents/rulings/eve-agent-engineering.md"}
+{"from": "P-20261219-06167c", "to": "P-20261210-ffc880", "type": "狭める", "note": "発明する物を、Agent エンジニアリングの言語に決めた。", "ruling": "docs/precedents/rulings/eve-agent-engineering.md"}
+{"from": "P-20261221-e6e247", "to": "P-20261219-06167c", "type": "広げる", "note": "言語で書いた仕事を、続けて動かし検収する所まで広げ、作る順を決めた。", "ruling": "docs/precedents/rulings/eve-agent-engineering.md"}
+{"from": "P-20261214-85562a", "to": "P-20261213-f4bf25", "type": "広げる", "note": "考えた Eve を、ホームで歩かせる所まで進めた。", "ruling": "docs/precedents/rulings/eve-character.md"}
+{"from": "P-20261214-824f20", "to": "P-20261214-85562a", "type": "広げる", "note": "歩く Eve を、Eve の画面への入口にした。", "ruling": "docs/precedents/rulings/eve-character.md"}
+{"from": "P-20261215-795065", "to": "P-20261215-0bd2a7", "type": "広げる", "note": "「かっこよく」に、3 つの見本 → 1 つ選ぶ → 1 つずつ置き換える、という進め方が付いた。", "ruling": "docs/precedents/rulings/eve-create-screen.md"}
+{"from": "P-20261218-3af076", "to": "P-20261218-95a8a7", "type": "広げる", "note": "一言で動くための材料は、登録情報だと言った。", "ruling": "docs/precedents/rulings/eve-earn-phrase.md"}
+{"from": "P-20261219-1b13c1", "to": "P-20261218-95a8a7", "type": "広げる", "note": "「稼ぎたい」だけでなく、どんな目標でも一文で渡せる形にした。", "ruling": "docs/precedents/rulings/eve-earn-phrase.md"}
+{"from": "P-20261224-409c7e", "to": "P-20261218-3af076", "type": "狭める", "note": "できる事を選び出す時の幅を、「遠隔で完結・AI だけで終わる」物に絞った。", "ruling": "docs/precedents/rulings/eve-earn-phrase.md"}
+{"from": "P-20261224-253a50", "to": "P-20261223-cdbd29", "type": "狭める", "note": "「Fable が設計、Opus が開発、Sonnet が検索と雑用」は、役の分け方だけを採る。モデルの名前は採らない。", "ruling": "docs/precedents/rulings/eve-engine-router.md"}
+{"from": "P-20261224-57c80b", "to": "P-20261223-03f0ee", "type": "狭める", "note": "席に入れるモデルは、Qwen とほかのモデル。", "ruling": "docs/precedents/rulings/eve-engine-router.md"}
+{"from": "P-20261219-c032a0", "to": "P-20261219-1b13c1", "type": "広げる", "note": "設計して終わりではなく、成果がそろうまで動かす所まで広げた。", "ruling": "docs/precedents/rulings/eve-goal-agent.md"}
+{"from": "P-20261225-239a86", "to": "P-20261219-c032a0", "type": "広げる", "note": "1 つの計画を終わらせる事から、次の仕事を作り続ける事へ広げた。", "ruling": "docs/precedents/rulings/eve-goal-agent.md"}
+{"from": "P-20261225-9c9a22", "to": "P-20261225-239a86", "type": "狭める", "note": "次の仕事を作る判断を自前の決まりにし、LLM は文章が要る時だけにした。", "ruling": "docs/precedents/rulings/eve-goal-agent.md"}
+{"from": "P-20261225-d40cc9", "to": "P-20261225-239a86", "type": "広げる", "note": "本人が端末に触らない間も続く形へ広げた。", "ruling": "docs/precedents/rulings/eve-goal-agent.md"}
+{"from": "P-20261225-1abed9", "to": "P-20261219-1b13c1", "type": "くり返す", "note": "目的を渡して Eve に設計させる事を、Agent モードとしてもう一度言った。", "ruling": "docs/precedents/rulings/eve-goal-agent.md"}
+{"from": "P-20261225-fd65ce", "to": "P-20261225-1abed9", "type": "狭める", "note": "Agent モードで作る最初の実物の 1 つを、選定用の自分用 Agent に決めた。", "ruling": "docs/precedents/rulings/eve-goal-agent.md"}
+{"from": "P-20261225-c5a63e", "to": "P-20261213-ca19b7", "type": "くり返す", "note": "同じ線を、設計の場面にも当てた。", "ruling": "docs/precedents/rulings/eve-local-llm.md"}
+{"from": "P-20261221-c8704d", "to": "P-20261211-2cf62b", "type": "狭める", "note": "工程 1 件の値段は、記録と、提供元との精算の物差しとして使う。使う人への請求にはしない。", "ruling": "docs/precedents/rulings/eve-model-shelf.md"}
+{"from": "P-20261208-362ce1", "to": "P-20261208-19feea", "type": "広げる", "note": "割り出す側と作る側の両方を、もっと細かくするように求めた。", "ruling": "docs/precedents/rulings/eve-need-resolution.md"}
+{"from": "P-20261210-e2502d", "to": "P-20261208-19feea", "type": "広げる", "note": "「割り出す・作る」に、「最も効率よく」という物差しと、「新しい事を発明する」を足した。", "ruling": "docs/precedents/rulings/eve-need-resolution.md"}
+{"from": "P-20261214-4b0b3e", "to": "P-20261214-c911d1", "type": "狭める", "note": "何でも開発する話の中で、いちばん欲しい物をAgent を作る事に絞った。", "ruling": "docs/precedents/rulings/eve-on-device.md"}
+{"from": "P-20261225-98829a", "to": "P-20261218-70948b", "type": "広げる", "note": "Mac だけで続ける範囲に、Agent モードの設計を入れた。", "ruling": "docs/precedents/rulings/eve-on-device.md"}
+{"from": "P-20261211-425a27", "to": "P-20261211-d1ee9d", "type": "狭める", "note": "使う人をしぼるのをやめ、学習に入る記録をしぼる形にした。", "ruling": "docs/precedents/rulings/eve-own-llm-data.md"}
+{"from": "P-20261211-d1ee9d", "to": "P-20261210-f9d457", "type": "答える", "note": "「前言った研究室の話」の中身を説明した。", "ruling": "docs/precedents/rulings/eve-own-llm-data.md"}
+{"from": "P-20261210-33e4a8", "to": "P-20261208-19feea", "type": "広げる", "note": "「無ければ Eve が作る」に、「押すのは 1 回・押したらもう使える」を足した。", "ruling": "docs/precedents/rulings/eve-search-to-build.md"}
+{"from": "P-20261214-4b0b3e", "to": "P-20261210-33e4a8", "type": "広げる", "note": "検索の場面だけでなく、端末でも、その場だけで作り終えたいと言った。", "ruling": "docs/precedents/rulings/eve-search-to-build.md"}
+{"from": "P-20261210-5d639b", "to": "P-20261210-10055d", "type": "答える", "note": "「できないか」という問いを、「今あるエージェントの中で…作りたい」という希望にした。", "ruling": "docs/precedents/rulings/eve-sns-extension.md"}
+{"from": "P-20261210-1425e0", "to": "P-20261210-5d639b", "type": "広げる", "note": "作る事に加えて、公式の機能と同じくらい快適である事を求めた。", "ruling": "docs/precedents/rulings/eve-sns-extension.md"}
+{"from": "P-20261211-d15a14", "to": "P-20261210-5d639b", "type": "狭める", "note": "SNS の拡張は、利用者が自分のアカウントで使う機能だと決めた。", "ruling": "docs/precedents/rulings/eve-sns-extension.md"}
+{"from": "P-20261211-7e4efb", "to": "P-20261210-9d55b7", "type": "広げる", "note": "仕事の返事に反応する場所を、4 つに決めた。", "ruling": "docs/precedents/rulings/eve-sns-extension.md"}
+{"from": "P-20261214-e18292", "to": "P-20261214-5386f4", "type": "答える", "note": "Eve で作れるかの問いを、Eve をどんどん使うという決定で閉じた。", "ruling": "docs/precedents/rulings/eve-use-more.md"}
+{"from": "P-20261219-64ffcf", "to": "P-20261214-e18292", "type": "広げる", "note": "使うだけでなく、開発の一番上に置いた。", "ruling": "docs/precedents/rulings/eve-use-more.md"}
+{"from": "P-20261222-84d83d", "to": "P-20261214-e18292", "type": "広げる", "note": "Eve を使う場面を、制作・読み上げ・学習・事前確認へ広げた。", "ruling": "docs/precedents/rulings/eve-use-more.md"}
+{"from": "P-20261212-a4e1fa", "to": "P-20261210-0e111e", "type": "くり返す", "note": "2 日後に、同じ事を理由として言った。見て分からないから使われない。", "ruling": "docs/precedents/rulings/eve-work-panels.md"}
+{"from": "P-20261210-3590eb", "to": "P-20261210-19dac2", "type": "狭める", "note": "お金の対象を、途中経過から、成果のアニメーションだけに言い直した。", "ruling": "docs/precedents/rulings/eve-work-panels.md"}
+{"from": "P-20261221-c8704d", "to": "P-20261210-3590eb", "type": "ぶつかる", "note": "会社が受け取る物を 3 つに限った。アニメーションの代金は入っていない。", "ruling": "docs/precedents/rulings/eve-work-panels.md"}
+{"from": "P-20261223-5a30fc", "to": "P-20261223-1eb82b", "type": "狭める", "note": "考えてほしいと頼んだ案の 1 つ目を退け、条件を絞った。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"from": "P-20261223-536010", "to": "P-20261223-1eb82b", "type": "狭める", "note": "avokado の事業と合わない案を外した。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"from": "P-20261223-141500", "to": "P-20261223-aff494", "type": "広げる", "note": "楽器の会に限らず、作る場所そのものを会にする案へ移った。", "ruling": "docs/precedents/rulings/hvmc-club.md"}
+{"from": "P-20261217-c34486", "to": "P-20261214-7fbb64", "type": "広げる", "note": "運営の手間だけでなく、お金の面でも自給自足を目指す。", "ruling": "docs/precedents/rulings/mii-hardware.md"}
+{"from": "P-20261221-9713f9", "to": "P-20261217-c34486", "type": "くり返す", "note": "案件を探す Agent をマイコンでも動かす、ともう一度言った。", "ruling": "docs/precedents/rulings/mii-hardware.md"}
+{"from": "P-20261222-44537a", "to": "P-20261213-a3209a", "type": "狭める", "note": "持てる数は変えずに、1 台で同時に動かす数を端末ごとに分けた。", "ruling": "docs/precedents/rulings/mii-hardware.md"}
+{"from": "P-20261212-fdb401", "to": "P-20261212-70cd90", "type": "広げる", "note": "化粧品の例を、「種類ごとに予算がある」という一般の形にした。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261217-569791", "to": "P-20261216-54a867", "type": "広げる", "note": "「一つの OS」の範囲を、宇宙の居住区まで広げた。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261221-4fe571", "to": "P-20261221-4b588b", "type": "狭める", "note": "比較の結果でできる事を、報告と再試験の説明までに限った。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261223-d26687", "to": "P-20261223-308ec7", "type": "答える", "note": "同じデータの書き換えという問題に、書き換えられない形で答えた。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261223-7d21dc", "to": "P-20261223-8c7ec2", "type": "広げる", "note": "言い伝えの形から、「可能性を未来と仮定する」という自分の考えへ進めた。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261223-4f1342", "to": "P-20261223-7d21dc", "type": "広げる", "note": "過去は 1 個、未来はたくさん、と分けた。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261224-bd5224", "to": "P-20261224-bd5ec4", "type": "答える", "note": "使い道はアイコン。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261224-c4bb66", "to": "P-20261224-961131", "type": "狭める", "note": "洛書の中の F に絞った。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261224-3b6701", "to": "P-20261224-c4bb66", "type": "広げる", "note": "亀の案に、背中の四角い石板を足してみる事にした。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261224-3d4c91", "to": "P-20261224-3b6701", "type": "ぶつかる", "note": "できた物は情報が多すぎた。石板を全部のせた形は使わない。", "ruling": "docs/precedents/rulings/misc.md"}
+{"from": "P-20261213-7750c8", "to": "P-20261211-dcb1bf", "type": "置き換える", "note": "「しない方がいい」から、「引いて、着せ替える」へ。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"from": "P-20261213-7750c8", "to": "P-20261211-c1675f", "type": "答える", "note": "未決だったガチャの話に答えた。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"from": "P-20261213-7750c8", "to": "P-20261211-22c8d9", "type": "置き換える", "note": "月額で好きなキャラクターにする案を、引いて手に入れる形に替えた。最初は自社の物を使う、という前半は残る。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"from": "P-20261213-6d83c9", "to": "P-20261213-7750c8", "type": "広げる", "note": "引かない人の道を足した。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"from": "P-20261213-0e6c65", "to": "P-20261213-f761e2", "type": "くり返す", "note": "持ち主の会社を支える、という狙い。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"from": "P-20261213-15d525", "to": "P-20261211-77f8e6", "type": "広げる", "note": "相手の候補を挙げ、探す事を任せた。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"from": "P-20261213-15d525", "to": "P-20261211-f58025", "type": "広げる", "note": "関係を知る、から、最初の相手を探す、へ進んだ。", "ruling": "docs/precedents/rulings/noah-character.md"}
+{"from": "P-20261214-c93de6", "to": "P-20261214-d13b23", "type": "広げる", "note": "「使えるか」の問いを、「足りない所を全部書いて、作る」に進めた。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"from": "P-20261214-808bc6", "to": "P-20261214-c93de6", "type": "狭める", "note": "最初の使い道を、収益 Agent に決めた。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"from": "P-20261225-98829a", "to": "P-20261218-b59d06", "type": "くり返す", "note": "設計の仕事でも、端末の中を先にする。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"from": "P-20261221-c8704d", "to": "P-20261214-3da890", "type": "狭める", "note": "速さの追加の払いを、円ではなく計算枠に限る。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"from": "P-20261224-c4a260", "to": "P-20261214-e7bc04", "type": "狭める", "note": "鍵を使う工程（応募）は、本人の Mac から送ると決まった。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"from": "P-20261225-aaba58", "to": "P-20261214-e7bc04", "type": "狭める", "note": "Mac が切れた時の続きは、ほかの人の端末ではなくクラウド。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"from": "P-20261218-64e9d5", "to": "P-20261218-b59d06", "type": "狭める", "note": "端末で足りるのは、端末で動くモデルで足りる仕事だけ。", "ruling": "docs/precedents/rulings/noah-compute-pool.md"}
+{"from": "P-20261211-42e136", "to": "P-20261211-22cdde", "type": "くり返す", "note": "「無料で提供」を「公開したい」と言い直した。", "ruling": "docs/precedents/rulings/noah-data-commons.md"}
+{"from": "P-20261211-acc706", "to": "P-20261211-22cdde", "type": "狭める", "note": "使う場所を Eve の中、使う目的を開発にしぼった。", "ruling": "docs/precedents/rulings/noah-data-commons.md"}
+{"from": "P-20261221-e9a9f1", "to": "P-20261211-acc706", "type": "狭める", "note": "「Eve はお金を払って使う」の部分だけを外した。Eve で使う事は、そのまま残る。", "ruling": "docs/precedents/rulings/noah-data-commons.md"}
+{"from": "P-20261211-99c6a7", "to": "P-20261211-46b966", "type": "答える", "note": "詳細で渡すのは、生のデータではなく、使い方まで計算した物。", "ruling": "docs/precedents/rulings/noah-data-commons.md"}
+{"from": "P-20261211-aba4ad", "to": "P-20261211-99c6a7", "type": "広げる", "note": "計算した物を、だれでも分かる文で教える。", "ruling": "docs/precedents/rulings/noah-data-commons.md"}
+{"from": "P-20261211-0be9c3", "to": "P-20261211-acc706", "type": "くり返す", "note": "使う目的は、次の Agent の開発。", "ruling": "docs/precedents/rulings/noah-data-commons.md"}
+{"from": "P-20261211-0be9c3", "to": "P-20261211-99c6a7", "type": "広げる", "note": "使う人を「次の物を作りたい人」と言い、その人に届く仕組みを足した。", "ruling": "docs/precedents/rulings/noah-data-commons.md"}
+{"from": "P-20261209-db5c36", "to": "P-20261208-bc381b", "type": "狭める", "note": "橋を、専用の場所にはしない。", "ruling": "docs/precedents/rulings/noah-deep.md"}
+{"from": "P-20261209-9e3496", "to": "P-20261209-db5c36", "type": "広げる", "note": "専用ではなく、自由に使える物、と言い足した。", "ruling": "docs/precedents/rulings/noah-deep.md"}
+{"from": "P-20261209-2ef342", "to": "P-20261209-9e3496", "type": "広げる", "note": "自由の中身を、Tor のような役割と言った。", "ruling": "docs/precedents/rulings/noah-deep.md"}
+{"from": "P-20261209-b08078", "to": "P-20261208-bc381b", "type": "広げる", "note": "橋の向きに、発信を足した。", "ruling": "docs/precedents/rulings/noah-deep.md"}
+{"from": "P-20261211-46b966", "to": "P-20261211-871ac2", "type": "狭める", "note": "新しい置き場は作らない。詳細の中に置く形ならよい。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261212-7e9311", "to": "P-20261211-871ac2", "type": "広げる", "note": "データの置き場の話を、Noah と Eve の画面の全部の決まりにした。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261213-e86b53", "to": "P-20261211-1732c5", "type": "くり返す", "note": "詳細の中に市場を入れる向き。手本の名前がはっきりした。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261214-8f66c0", "to": "P-20261213-e86b53", "type": "置き換える", "note": "「polymarketの仕様と全く同じ」を、掲載中の Agent の既定の詳細から外した。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261214-8f66c0", "to": "P-20261211-1732c5", "type": "置き換える", "note": "チャートと売買ボタンが上に来る並びをやめた。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261214-8f66c0", "to": "P-20261211-0eded4", "type": "置き換える", "note": "「市場が見えるみたいな感じ」を、小さい 1 行にした。変える場所が詳細である事は、生きている。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261214-27b92b", "to": "P-20261214-95b565", "type": "答える", "note": "違和感への答え。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261222-bef4a7", "to": "P-20261214-276a42", "type": "広げる", "note": "見本を 3 つから 4 つにした。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261225-9384ff", "to": "P-20261222-42cd96", "type": "答える", "note": "一番上に置く中身は、何がどこに届くか。", "ruling": "docs/precedents/rulings/noah-detail.md"}
+{"from": "P-20261208-9be582", "to": "P-20261208-3920f3", "type": "広げる", "note": "作りたい物に、作り方（先に写し、1 個ずつ替える）を足した。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-c0bac1", "to": "P-20261208-3920f3", "type": "狭める", "note": "「みたいに」を、内容は avokado・デザインは完コピ、とはっきりさせた。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-457fed", "to": "P-20261208-9473a4", "type": "くり返す", "note": "README の内容を全部、という希望。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-29d9ed", "to": "P-20261208-ec20fc", "type": "くり返す", "note": "動きの細部が大事、と 2 回目に言った。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-669f16", "to": "P-20261208-ec20fc", "type": "広げる", "note": "スクロールの動きに、カーソルを乗せた時の動きを足した。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-6b0d4c", "to": "P-20261208-9697b7", "type": "狭める", "note": "作ってよいが、一番低い画質で。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-b6cb07", "to": "P-20261208-9697b7", "type": "広げる", "note": "新しく作る前に、履歴の物を使ってよい。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-ecfa25", "to": "P-20261208-457fed", "type": "答える", "note": "「claude sites」は、Claude が作って公開するウェブページの事。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261208-ecfa25", "to": "P-20261208-92bfab", "type": "狭める", "note": "技術は、公開ページで動く物に絞られる。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261213-90b7ab", "to": "P-20261208-c0bac1", "type": "くり返す", "note": "内容だけ avokado、デザインは手本と同じ。", "ruling": "docs/precedents/rulings/noah-entrance.md"}
+{"from": "P-20261214-18b902", "to": "P-20261213-ef424b", "type": "くり返す", "note": "共有する画面と、自分たちの管理画面は、同じ 1 つの物。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-cd5a11", "to": "P-20261213-542523", "type": "くり返す", "note": "本番にする頼みの、2 回目。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-5a4169", "to": "P-20261213-3e9975", "type": "広げる", "note": "行けないと、そこを編集できない。困っているのは、移動ではなく編集。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-7e1510", "to": "P-20261214-5a4169", "type": "くり返す", "note": "同じ発言の、07 の記録。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-aeff5e", "to": "P-20261214-5a4169", "type": "広げる", "note": "詳細の頁を名指しし、会員登録なしで全部編集できる形。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-db21f0", "to": "P-20261213-7a23cb", "type": "狭める", "note": "見えているまま編集するが、普通の住所には出さない。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-db21f0", "to": "P-20261214-a9ca22", "type": "答える", "note": "本番のメインが管理者画面になった事への、直し方の指示。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-6f7cf5", "to": "P-20261213-53df1d", "type": "答える", "note": "運営者が公開すると、本番の全員に反映される。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-a777eb", "to": "P-20261213-3e9975", "type": "広げる", "note": "行ける事に加えて、変えた物が反映される事。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-86ed99", "to": "P-20261214-a777eb", "type": "くり返す", "note": "同じ文を、もう一度送った。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-820078", "to": "P-20261214-6f7cf5", "type": "広げる", "note": "運営者だけでなく、個別の鍵を渡した人も公開できる。新しい鍵の既定は、すぐ公開。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-fa7660", "to": "P-20261214-65cd34", "type": "広げる", "note": "保存した表示にかかわらず英語で開き、運営者は `?for=avokado` を使う。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261214-21dcd0", "to": "P-20261214-fa7660", "type": "広げる", "note": "案内だけでなく、ホームと詳細も英語。出た後は、元の言語に戻す。", "ruling": "docs/precedents/rulings/noah-eye.md"}
+{"from": "P-20261208-f713bc", "to": "P-20261208-16d884", "type": "置き換える", "note": "3% を 16% に言い直した。", "ruling": "docs/precedents/rulings/noah-fees.md"}
+{"from": "P-20261213-5b6bbf", "to": "P-20261208-f713bc", "type": "くり返す", "note": "12/13 に「残す」と確かめた。", "ruling": "docs/precedents/rulings/noah-fees.md"}
+{"from": "P-20261221-b9911e", "to": "P-20261213-5b6bbf", "type": "くり返す", "note": "12/21 の決定が、売り手の負担と作者への分配を含めて、もう一度言った。", "ruling": "docs/precedents/rulings/noah-fees.md"}
+{"from": "P-20261221-c8704d", "to": "P-20261211-7ce794", "type": "広げる", "note": "作者の売上だけでなく、日常の利用の全部を無料にした。受け取る物を 3 つに限った。", "ruling": "docs/precedents/rulings/noah-fees.md"}
+{"from": "P-20261221-c8704d", "to": "P-20261211-1452af", "type": "広げる", "note": "12/11 は「取るのは SIM 代だけ。基本、そこベース」。12/21 に、完成した製品の代金と、売り買いの手数料を並べて、3 つにした。", "ruling": "docs/precedents/rulings/noah-fees.md"}
+{"from": "P-20261221-e9a9f1", "to": "P-20261213-0a0b62", "type": "狭める", "note": "「無料は 1 件目まで」を、「eSIM と同じ体験を試せるのは 1 件目まで」に読み直した。使う事は、その後も無料。", "ruling": "docs/precedents/rulings/noah-free-paid.md"}
+{"from": "P-20261211-da337c", "to": "P-20261211-5f0016", "type": "広げる", "note": "親は 2 つに限らない。", "ruling": "docs/precedents/rulings/noah-gene.md"}
+{"from": "P-20261211-84f103", "to": "P-20261211-d56bd4", "type": "答える", "note": "2 は最適化された数だと思う、という見立て。決定ではない。", "ruling": "docs/precedents/rulings/noah-gene.md"}
+{"from": "P-20261221-b9911e", "to": "P-20261213-c1ca58", "type": "くり返す", "note": "元の Agent の作者への分配を、16% の中に含める。", "ruling": "docs/precedents/rulings/noah-gene.md"}
+{"from": "P-20261213-e1d175", "to": "P-20261213-531b7b", "type": "答える", "note": "分からない、という不満への解き方の案。", "ruling": "docs/precedents/rulings/noah-home.md"}
+{"from": "P-20261225-4699de", "to": "P-20261213-55d6f6", "type": "狭める", "note": "成果がある本人のホームでは、一番上は成果。カードの一覧の中では、動く表紙が一番上のまま。", "ruling": "docs/precedents/rulings/noah-home.md"}
+{"from": "P-20261221-4ae897", "to": "P-20261214-092cd0", "type": "狭める", "note": "一覧のジャンルは目的で分ける。Eve からモデルを選ぶための LLM の道は、ジャンルではなく選ぶ画面として残す。", "ruling": "docs/precedents/rulings/noah-home.md"}
+{"from": "P-20261218-699259", "to": "P-20261218-5bd1fa", "type": "答える", "note": "会社の名義をやめた後の形として、本人の名義を決めた。", "ruling": "docs/precedents/rulings/noah-job-fetch.md"}
+{"from": "P-20261224-1beac3", "to": "P-20261222-fa2796", "type": "くり返す", "note": "2 日後に、同じ事をもう一度言った（「前言ったよね」）。", "ruling": "docs/precedents/rulings/noah-job-fetch.md"}
+{"from": "P-20261225-aaba58", "to": "P-20261224-c4a260", "type": "狭める", "note": "「本人の Mac から」は、クラウドから送ってよい道が無い売り場だけの決まりになった。", "ruling": "docs/precedents/rulings/noah-job-fetch.md"}
+{"from": "P-20261211-85baed", "to": "P-20261211-339439", "type": "広げる", "note": "国の答えに、人の集め方を足した。", "ruling": "docs/precedents/rulings/noah-launch.md"}
+{"from": "P-20261211-015b6b", "to": "P-20261211-85baed", "type": "くり返す", "note": "どこで、だれに頼むかを、はっきり言い直した。", "ruling": "docs/precedents/rulings/noah-launch.md"}
+{"from": "P-20261211-5ff0b7", "to": "P-20261211-12c62e", "type": "狭める", "note": "お礼は、現金よりトークンで払う考え。", "ruling": "docs/precedents/rulings/noah-launch.md"}
+{"from": "P-20261222-87bb6f", "to": "P-20261211-85baed", "type": "狭める", "note": "最初に使ってもらう人は、お年寄り。学生の募集は、その次。", "ruling": "docs/precedents/rulings/noah-launch.md"}
+{"from": "P-20261214-7b1444", "to": "P-20261212-9332df", "type": "くり返す", "note": "まず広める、という同じ狙い。", "ruling": "docs/precedents/rulings/noah-launch.md"}
+{"from": "P-20261213-430fc8", "to": "P-20261213-d169da", "type": "狭める", "note": "「検知する」のやり方を、AI が中身を読む方法に決めた。", "ruling": "docs/precedents/rulings/noah-letting-go.md"}
+{"from": "P-20261213-d72fd6", "to": "P-20261213-d169da", "type": "広げる", "note": "探す場所を、4 つに決めた。", "ruling": "docs/precedents/rulings/noah-letting-go.md"}
+{"from": "P-20261213-ad6026", "to": "P-20261213-d169da", "type": "狭める", "note": "仕組みがするのは候補フォルダへ移す所まで。消す操作は持たない。", "ruling": "docs/precedents/rulings/noah-letting-go.md"}
+{"from": "P-20261211-13535b", "to": "P-20261211-f0ed0c", "type": "置き換える", "note": "「外さんでいい」を、18 分後に「外す」に替えた。", "ruling": "docs/precedents/rulings/noah-market-ma.md"}
+{"from": "P-20261214-cb223c", "to": "P-20261211-5afff5", "type": "置き換える", "note": "主役を「売買」から「つなげる・開発」に替えた。売買は第 2 段階。", "ruling": "docs/precedents/rulings/noah-market-position.md"}
+{"from": "P-20261221-c8704d", "to": "P-20261213-b7c376", "type": "狭める", "note": "有料の枠は eSIM の中だけ。使った分の後払いは作らない。", "ruling": "docs/precedents/rulings/noah-neuron.md"}
+{"from": "P-20261213-da272c", "to": "P-20261211-3e533a", "type": "置き換える", "note": "呼び名が「トークン」から「ニューロン」に替わった。中身は同じ。", "ruling": "docs/precedents/rulings/noah-neuron.md"}
+{"from": "P-20261213-9435d6", "to": "P-20261211-ded638", "type": "広げる", "note": "払い出しだけでなく、入金も同じ日にした。", "ruling": "docs/precedents/rulings/noah-port-day.md"}
+{"from": "P-20261218-b6892b", "to": "P-20261218-82d1d2", "type": "狭める", "note": "「電気屋さん」を、家電に合わせて電力を抑え、計算は Agent がする形に絞った。", "ruling": "docs/precedents/rulings/noah-power.md"}
+{"from": "P-20261213-e4c1ee", "to": "P-20261212-8a97af", "type": "くり返す", "note": "無料のポイントの形を保ったまま、賞の形を考えるように言った。", "ruling": "docs/precedents/rulings/noah-prediction.md"}
+{"from": "P-20261223-a16f15", "to": "P-20261223-907370", "type": "くり返す", "note": "「そういう世界が来そう」という案を、「作ろう」と決めた。", "ruling": "docs/precedents/rulings/noah-proxy.md"}
+{"from": "P-20261223-60930c", "to": "P-20261223-a16f15", "type": "広げる", "note": "2 人だけの物ではなく、一人に 1 つずつ持つ形。", "ruling": "docs/precedents/rulings/noah-proxy.md"}
+{"from": "P-20261223-6248b3", "to": "P-20261223-4855f1", "type": "答える", "note": "最新の考えを取り込む物を、作る範囲に入れる。", "ruling": "docs/precedents/rulings/noah-proxy.md"}
+{"from": "P-20261223-2eeafa", "to": "P-20261223-6248b3", "type": "くり返す", "note": "取り込みも含めて全部、と頼んだ。", "ruling": "docs/precedents/rulings/noah-proxy.md"}
+{"from": "P-20261223-e28139", "to": "P-20261223-a16f15", "type": "広げる", "note": "はっきり決めた事だけでなく、「多分 OK」も、取り消しつきで返してよい。", "ruling": "docs/precedents/rulings/noah-proxy.md"}
+{"from": "P-20261218-f26b66", "to": "P-20261214-42832d", "type": "狭める", "note": "預かってよい物から、読める形の身分証・カード・暗証番号・個人番号を外した。入力の手間を無くす狙いは残る。", "ruling": "docs/precedents/rulings/noah-registration-agent.md"}
+{"from": "P-20261212-2d0e0a", "to": "P-20261212-ba1da7", "type": "置き換える", "note": "（公開しない）", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"from": "P-20261213-9066cb", "to": "P-20261212-2d0e0a", "type": "くり返す", "note": "（公開しない）", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"from": "P-20261222-40b4af", "to": "P-20261218-2ceb6c", "type": "広げる", "note": "詐欺だけでなく、暮らしの見守りにも、「知らせる相手は、本人が選んだ人だけ」を使う。", "ruling": "docs/precedents/rulings/noah-safety-watch.md"}
+{"from": "P-20261222-87bb6f", "to": "P-20261221-ddfb7f", "type": "答える", "note": "どこに絞るかの答えが、お年寄りになった。", "ruling": "docs/precedents/rulings/noah-senior.md"}
+{"from": "P-20261224-439230", "to": "P-20261224-024b4b", "type": "答える", "note": "訴え方の軸は、職員の楽ではなく、老人本人のため。", "ruling": "docs/precedents/rulings/noah-senior.md"}
+{"from": "P-20261224-439230", "to": "P-20261221-ad595c", "type": "くり返す", "note": "お年寄り本人に届く物、という 12/21 の狙いと同じ向き。", "ruling": "docs/precedents/rulings/noah-senior.md"}
+{"from": "P-20261224-b3c3dd", "to": "P-20261221-fb071d", "type": "狭める", "note": "「始めたいよね、早めに」の順番を、仕組みを作る事が先、と決めた。", "ruling": "docs/precedents/rulings/noah-senior.md"}
+{"from": "P-20261212-fa05fd", "to": "P-20261212-ec13da", "type": "答える", "note": "URL の中身を、本文を貼って伝えた。", "ruling": "docs/precedents/rulings/noah-side-hustle.md"}
+{"from": "P-20261213-d8196c", "to": "P-20261213-78ddef", "type": "置き換える", "note": "お金の持ち分ではなく、接続枠で持つ形に替えた。", "ruling": "docs/precedents/rulings/noah-stake-pass.md"}
+{"from": "P-20261225-d40cc9", "to": "P-20261213-d1e965", "type": "広げる", "note": "「完全放置でもできるようにする」。常駐の形が、仕事の選定・試作・照合まで広がった（主題は [目的を持つ Agent](eve-goal-agent.md)）。", "ruling": "docs/precedents/rulings/noah-standing.md"}
+{"from": "P-20261214-c79ee1", "to": "P-20261213-d1e965", "type": "広げる", "note": "仕事の探索・試作・改善は、Mac を閉じても、停止までクラウドで続ける（主題は [仕事を取ってくる Agent](noah-job-fetch.md)）。", "ruling": "docs/precedents/rulings/noah-standing.md"}
+{"from": "P-20261218-965532", "to": "P-20261218-960ba8", "type": "狭める", "note": "24 時間続けるための条件として、Mac の電源から離す。", "ruling": "docs/precedents/rulings/noah-standing.md"}
+{"from": "P-20261213-af02fc", "to": "P-20261213-9a28ae", "type": "広げる", "note": "分野の例を挙げ、残りを考える事を任せた。", "ruling": "docs/precedents/rulings/noah-timeline-readme.md"}
+{"from": "P-20261225-d40cc9", "to": "P-20261214-2ee08a", "type": "広げる", "note": "「任せる」を選ぶ人の形が、完全放置の運転まで広がった。種類ごとに本人が決める事は、そのまま。", "ruling": "docs/precedents/rulings/noah-trust-notify.md"}
+{"from": "P-20261211-696baf", "to": "P-20261211-c5655a", "type": "くり返す", "note": "途中で止めず、完全に仕上げる事をもう一度言った。", "ruling": "docs/precedents/rulings/ops-quality.md"}
+{"from": "P-20261213-4215e4", "to": "P-20261213-4cef99", "type": "答える", "note": "二度と起こさないための形を決めた。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"from": "P-20261220-b1b350", "to": "P-20261213-4215e4", "type": "広げる", "note": "決まった事だけでなく、会話の中身も全部反映する。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"from": "P-20261220-7de862", "to": "P-20261212-30b7c4", "type": "広げる", "note": "やめた案の道筋だけでなく、その時考えた事の全部。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"from": "P-20261223-6c1fc4", "to": "P-20261220-7de862", "type": "狭める", "note": "雑談と、その録音は入れない。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"from": "P-20261220-f1ac2a", "to": "P-20261220-7de862", "type": "狭める", "note": "雑談ではない物をまとめる。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"from": "P-20261223-b248bb", "to": "P-20261220-b1b350", "type": "くり返す", "note": "3 日後の同じ頼み。「実装まで」が足された。", "ruling": "docs/precedents/rulings/ops-record.md"}
+{"from": "P-20261211-5b6553", "to": "P-20261211-940245", "type": "広げる", "note": "人と Claude・Codex だけでなく、担当の Agent の定義も地図で読む形にした。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"from": "P-20261211-a2410b", "to": "P-20261211-acaf49", "type": "狭める", "note": "4 つのうち D1 について、今後も許可が要らないと、範囲をはっきり言った。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"from": "P-20261224-8cfd60", "to": "P-20261210-581884", "type": "狭める", "note": "PR を入れる許しは、名前を挙げた PR だけに効く。検査の例外も、その 1 本だけ。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"from": "P-20261213-df3b27", "to": "P-20261212-67f39a", "type": "広げる", "note": "その時の残りだけでなく、これからも残らない設計を求めた。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"from": "P-20261212-d11a08", "to": "P-20261212-1c245a", "type": "置き換える", "note": "今のつなぎで足りるので、新しいアカウントで本番を作り直さない。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"from": "P-20261214-6c0495", "to": "P-20261212-d11a08", "type": "くり返す", "note": "もうつながっている、という指摘。", "ruling": "docs/precedents/rulings/ops-repo.md"}
+{"from": "P-20261211-659c20", "to": "P-20261208-ee1071", "type": "くり返す", "note": "設計する所と実装する相手を、もう一度分けて言った。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261208-43994c", "to": "P-20261208-ee1071", "type": "くり返す", "note": "実装は全部 Opus。別のチャットを開いたら、リンクを渡す。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261211-1e2526", "to": "P-20261211-659c20", "type": "くり返す", "note": "「全部opusで」。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261211-7de5da", "to": "P-20261211-1e2526", "type": "くり返す", "note": "実行は Opus。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261211-217319", "to": "P-20261208-ee1071", "type": "広げる", "note": "実装だけでなく、試験・検査待ち・push・整理も Fable から外した。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261214-324faf", "to": "P-20261213-7f3a6a", "type": "狭める", "note": "実装の責任は Opus。Sonnet は、使える所で極力。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261214-4a1c51", "to": "P-20261211-1e2526", "type": "くり返す", "note": "「実装opus」。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261218-838b94", "to": "P-20261213-7f3a6a", "type": "くり返す", "note": "見張りが Opus、実行が Sonnet。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261223-9182f8", "to": "P-20261223-feb68f", "type": "置き換える", "note": "1 分後の言い直し。実行は Opus 中ではなく Codex。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261223-eb05fa", "to": "P-20261223-9182f8", "type": "くり返す", "note": "分身の件も Codex。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261224-5e293a", "to": "P-20261223-9182f8", "type": "狭める", "note": "Fable を待つと止まる時は、その設計書を Opus が書いてよい。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261225-9bea53", "to": "P-20261225-903ee2", "type": "ぶつかる", "note": "質問集で教える形ではなく、自分で考える形を望んだ。", "ruling": "docs/precedents/rulings/ops-roles.md"}
+{"from": "P-20261218-b40737", "to": "P-20261218-89796b", "type": "狭める", "note": "平等は「全員が同じ事をする」ではなく、「得意な人がする」だと足した。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261218-13d26f", "to": "P-20261218-742177", "type": "ぶつかる", "note": "現実で過ごさなくなってもよい、という返しに、自分は現実を大切にしている、と言った。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261218-262383", "to": "P-20261218-80957f", "type": "ぶつかる", "note": "「みんな個人になっちゃう」という見立てに、環境が整えば好きな事をしながら育児できる、と返した。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-7ab714", "to": "P-20261220-f5300a", "type": "ぶつかる", "note": "思い出させる活動が、従わせる活動になってよいかを問うた。答えは分かれた。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-e6e530", "to": "P-20261220-8e4e14", "type": "広げる", "note": "希望は自分が感じる物、に「自分のこだわりがある」を足した。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-e99ebe", "to": "P-20261220-f5300a", "type": "広げる", "note": "みんなを救う活動の相手を「世の中の本当の負」と置いた。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-1c3a27", "to": "P-20261218-de6c35", "type": "広げる", "note": "「主導権がほしい」に、「比べるうちに、自分が主人公な事を忘れる」という理由を足した。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-8e4e14", "to": "P-20261218-de6c35", "type": "くり返す", "note": "自分の事は自分が決める、という同じ向き。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-c8affe", "to": "P-20261220-00e0c5", "type": "広げる", "note": "信頼で成り立つ社会の「信頼」を説明した。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-ac6755", "to": "P-20261220-00e0c5", "type": "広げる", "note": "条件に「元の情報をだれでも見に行ける事」を足した。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-ac6755", "to": "P-20261209-b08078", "type": "広げる", "note": "「偏らない発信」に、元の情報へ行ける権利を足した。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261220-be4a95", "to": "P-20261220-f7bc39", "type": "くり返す", "note": "ラフに考える方がよい、という同じ話。", "ruling": "docs/precedents/rulings/philosophy.md"}
+{"from": "P-20261223-061548", "to": "P-20261222-37a366", "type": "くり返す", "note": "調べ物は、もう AI に聞く物になった、という同じ見方。", "ruling": "docs/precedents/rulings/philosophy.md"}
