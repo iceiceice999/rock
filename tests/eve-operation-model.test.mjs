@@ -143,3 +143,34 @@ void test('text-only CLI adapters pass input via stdin, discard temp files and s
   await assert.rejects(cliDraft('claude', messages, schema, signal, () =>
     JSON.stringify({ subtype: 'success', stop_reason: 'refusal', result: answer })));
 });
+
+void test('Agent design hands an empty reply or timeout to the verified local model exactly once', async () => {
+  const design = { name:'メモ', summary:'会議後に整理', input:'議事録', role:'担当と期限を抽出', outcome:'一覧を返す', acceptance:'各行に担当がある' };
+  for (const provider of ['claude','codex']) for (const reason of ['empty','timeout','ok','cancel','refusal','bad','offline']) {
+    const controller = new AbortController();
+    const calls = [], traces = [];
+    const runner = operationRunner({[provider]:true}, {
+      available: policy => policy.localOnly && reason === 'offline' ? {...live, installed:[]} : live,
+      shelf: () => null, trace: row => traces.push(row),
+      run(target, messages) {
+        calls.push(target.provider);
+        assert.equal(messages.at(-1).content,'会議メモのテスト');
+        if (target.provider === 'local' || reason === 'ok') return JSON.stringify(design);
+        if (reason === 'timeout') throw new DOMException('Timed out','TimeoutError');
+        if (reason === 'cancel') controller.abort();
+        if (reason === 'refusal') return JSON.stringify({...design,role:'お手伝いできません'});
+        if (reason === 'bad') return 'not a design';
+        return ' ';
+      },
+    });
+    const job = runner.designAgent('会議メモのテスト', controller.signal);
+    if (['ok','empty','timeout'].includes(reason)) {
+      const { readEveExportPlan } = await import('../lib/eve-personal-build.ts');
+      assert.equal(readEveExportPlan(await job).name,design.name);
+    } else await assert.rejects(job);
+    const switched = ['empty','timeout'].includes(reason);
+    assert.deepEqual(calls, switched ? [provider,'local'] : [provider]);
+    if (switched) assert.equal(traces.at(-1).fallbackFrom,provider);
+    assert.ok(!JSON.stringify(traces).includes('会議メモのテスト'));
+  }
+});

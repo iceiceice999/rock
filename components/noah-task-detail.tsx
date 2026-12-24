@@ -2,6 +2,7 @@
 import { noahOperationLabel } from '@/lib/noah-operation-labels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import NoahResultContent from './noah-result-content';
 import NoahManagedFiles from './noah-managed-files';
@@ -15,6 +16,7 @@ import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import styles from './noah-unified.module.css';
 export default function NoahTaskDetail({ id }: { id: string }) {
   const { t, locale } = useNoahLocale();
+  const fromHome = useSearchParams().get('from') === 'results';
   const [loadedAsk, setAsk] = useState<NoahAskItem | null>(null),
     [error, setError] = useState(''),
     [scope, setScope] = useState<string | null>(null),
@@ -149,10 +151,10 @@ export default function NoahTaskDetail({ id }: { id: string }) {
     <main className={styles.page}>
       <Link
         className={styles.back}
-        href={result ? '/noah/data' : '/noah/activity'}
+        href={fromHome ? '/noah#noah-results' : result ? '/noah/data' : '/noah/activity'}
       >
         <ArrowLeft size={17} />
-        {t('戻る')}
+        {t(fromHome ? '成果のタイムライン' : '戻る')}
       </Link>
       <header className={styles.heading}>
         <h1>{t(ask?.mode === 'revenue' ? '収益記録の詳細' : result ? '成果の詳細' : '仕事の詳細')}</h1>

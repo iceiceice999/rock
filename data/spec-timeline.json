@@ -76,6 +76,262 @@
   ],
   "points": [
     {
+      "date": "2026-12-25",
+      "time": "06:23",
+      "area": "earn",
+      "title": "応募の採点（案を複数作り、作者を隠して選ぶ）",
+      "detail": "計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 361。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示「それ作って」（06:23、応募の採点）。"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-proposal-scoring.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-aa4cc0"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
+      "title": "携帯やMacを操作しない間も案件の処理を進める",
+      "detail": "権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示「完全放置でもできるように」"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-unattended.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-1a6686"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
+      "title": "Macの電源を切った時の応募から入金確認まで",
+      "detail": "本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（Macの電源を切った時）"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/318-eve-monthly-orders.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-fe6022"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "新着がある時だけ次の仕事を作る",
+      "detail": "進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。Eveに自作の推論判断を組み込み、次の仕事を作る"
+      },
+      "status": "code",
+      "evidence": "lib/eve-next-work.ts",
+      "id": "2026-12-25-eve-068de9"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "Agentモードで設計する",
+      "detail": "目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。EveのAgentモードで目的からAgen"
+      },
+      "status": "code",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-25-eve-1c2f3e"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "MacのEveでAgentを設計し、別のLLMに渡す",
+      "detail": "端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。EveをMacに入れ、クラウドの空きに依存せず端"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-mac.mjs",
+      "id": "2026-12-25-eve-341aeb"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "次の仕事を作るAgent",
+      "detail": "新着と前回の成果から、重複しない仕事を提案する設計例をホームから開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。目的を持ち続け、新しい情報と前回の結果から"
+      },
+      "status": "code",
+      "evidence": "lib/noah-engineering-eve.ts",
+      "id": "2026-12-25-eve-4c6733"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
+      "title": "設計をQwenへ引き継ぐ",
+      "detail": "Macの設計で許可済みのCodex・Claudeが無応答なら端末内に一度引き継ぐ。Webでは本人が設計だけ切り替える。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。AgentモードでCodexやClaude"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-operation.mjs",
+      "id": "2026-12-25-eve-98f44a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "external",
+      "title": "Sky300でサービスの利用条件を比べる",
+      "detail": "300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。公開一覧の300件をAPI"
+      },
+      "status": "code",
+      "evidence": "toolkits/sky-mcp-connector/sky300/tools.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-external-81e826"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "noah-find",
+      "title": "ホームで成果を受け取る",
+      "detail": "Agentをつなぐ前に返る物と受取先を確認し、ホームから受け取った仕事を開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。Noahのホームに本人の成果のタイムライン"
+      },
+      "status": "code",
+      "evidence": "components/noah-result-timeline.tsx",
+      "also": [
+        "noah-detail"
+      ],
+      "id": "2026-12-25-noah-find-41f52f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "未知の応答を測り、仮想素子に学習結果と記憶を移す",
+      "detail": "移行元の停止後に別のプロセスで判断を続ける数値実験。実物の物質への移行は未検証。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人依頼「未知の物質を自分で解析して、そこに乗り移れるAIを作ってみて」。"
+      },
+      "status": "code",
+      "evidence": "toolkits/material-transfer/demo.mjs",
+      "id": "2026-12-25-other-466325"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "ローカルのEveで継続的に仕事を作るAgentを設計してCodexに引き継ぐ。最",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示。ローカルのEveで継続的に仕事を作るAgentを"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-d87c03"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "17:16",
+      "area": "earn",
+      "title": "受けるのは、遠隔で、AI だけで終わる仕事だけ",
+      "detail": "電話・面談・顔・声・現地・居住地・資格・体験談が要る募集を外す。全部の売り場に当てはめる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "遠隔で完結する"
+      },
+      "status": "code",
+      "evidence": "lib/sky-gig-desk.ts",
+      "id": "2026-12-24-earn-c0b779"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "16:57",
+      "area": "earn",
+      "title": "仕事を取るのは、登録した売り場の全部",
+      "detail": "クラウドワークスを足した。自動で送れない売り場は、文まで作って本人が送る。Upwork は公式の接続口で次に作る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "ここならだけじゃない"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-earn-venues.md",
+      "id": "2026-12-24-earn-69b8fb"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "15:09",
+      "area": "earn",
+      "title": "Dove を先に作る（応募は本人の Mac から 1 件ずつ）",
+      "detail": "募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "早く作る"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-dove.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-24-earn-492c1a"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "13:17",
+      "area": "eve",
+      "title": "Web版のEveで仕事ごとにモデルを選ぶ",
+      "detail": "役割表で、設計・手順づくり・実行のモデルを別々に選ぶ。Qwen 3.8 27Bは本人が選んだ時だけ使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 本人指示（13:17「最後までやって」）"
+      },
+      "status": "code",
+      "evidence": "components/eve-role-table.tsx",
+      "id": "2026-12-24-eve-cca789"
+    },
+    {
+      "date": "2026-12-24",
+      "time": "02:30",
+      "area": "ops",
+      "title": "録音の控え・封をした予測・止まっている物の 1 枚（発案）",
+      "detail": "Claude の発案で、決定ではない。録音の話題ごとに行き先を付け、無ければ検査で分かるようにする。作業票 354〜356。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 Claude の発案（決定ではない）"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/354-voice-minutes.md",
+      "id": "2026-12-24-ops-ae04ee"
+    },
+    {
       "date": "2026-12-24",
       "time": "02:11",
       "area": "eve",
@@ -91,6 +347,20 @@
     },
     {
       "date": "2026-12-23",
+      "time": "23:53",
+      "area": "noah-connect",
+      "title": "一人に 1 つの分身が、代わりに答える",
+      "detail": "前に決めた事・仮の OK（後で取り消せる）・本人に聞く、の 3 つで答える。最新の考えは録音から取り込む。だれの発言かは未確認。設定は閉じたまま。作業票 328〜332。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-23 本人指示（23:53・23:56、分身）"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/proxy-agent-design-20261224.md",
+      "id": "2026-12-23-noah-connect-5bfa73"
+    },
+    {
+      "date": "2026-12-23",
       "time": "23:33",
       "area": "eve",
       "title": "役割表で頭脳を切り替える",
@@ -102,6 +372,20 @@
       "status": "code",
       "evidence": "lib/eve-crew.ts",
       "id": "2026-12-23-eve-2629b5"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "23:08",
+      "area": "ops",
+      "title": "止まっている作業を全部終わらせる",
+      "detail": "開いている PR を 1 本ずつ仕分けし、録音の内容の行き先を決め、Codex が順に進める。作業票 340〜356。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-23 本人指示（23:08・23:09、止まっている物）"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/codex-master-design-20261223.md",
+      "id": "2026-12-23-ops-1742a1"
     },
     {
       "date": "2026-12-22",
@@ -261,8 +545,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（2 人の会話）と Claude の設計（a）。掲"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/324-noah-detail-outcome.md",
+      "status": "code",
+      "evidence": "components/noah-detail-top.tsx",
       "id": "2026-12-22-noah-detail-d49819"
     },
     {
@@ -989,7 +1273,7 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人の音声メモ（03:52）。仕事を取ってくる Age"
       },
-      "status": "docs",
+      "status": "code",
       "evidence": "docs/noah/dove-and-registration-20261214.md",
       "also": [
         "eve"

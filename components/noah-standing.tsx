@@ -47,6 +47,7 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'ask-expired': return '答えが無かったので、質問を取り消しました。';
     case 'too-large': return '設計と記憶が長すぎて、動かせませんでした。本人の決まりを短くしてください。';
     case 'hands:document': return '登録エージェントに、本人確認の書類まで渡す登録を頼みました。';
+    case 'hands:proposal': return '応募の文ができました。募集の頁を開いて、送ってください。';
     case 'hands:brake': return '同じ相手で失敗か結果不明が続いたので、その相手への手を止めました。';
     case 'hands:ask': return '委任状の範囲の外の手を見送りました。範囲を広げる時は、委任状を出し直してください。';
     default: return null;
