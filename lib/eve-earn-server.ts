@@ -1,0 +1,22 @@
+import { env } from 'cloudflare:workers';
+import { createEveEarnApi } from './eve-earn-api';
+import { database, requestUser } from './fund-store';
+import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
+import { noahProfileStore } from './noah-profile-server';
+import { createNoahSnsStore } from './noah-sns-store';
+
+/** 設定・本人の確かめ・登録情報・つながっている場所をつなぐ。運転の記録（run）は、次の組 W-eve-earn-phrase-3 でつなぐ。 */
+export const eveEarnRequest = (request: Request) => {
+  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string };
+  return createEveEarnApi({
+    setting: config.EVE_EARN_PHRASE,
+    authenticate: requestUser,
+    operator: (owner) => noahIsOperator(owner, config),
+    profile: async (owner) => (await noahProfileStore().load(owner)).profile,
+    accounts: async (owner) => {
+      try { return (await createNoahSnsStore({ db: database() }).listAccounts(owner)).filter((account) => account.status === 'active').map((account) => account.provider); }
+      catch { return []; } // つながりが読めない時は、つながっていない物として選ぶ。
+    },
+    now: Date.now,
+  })(request);
+};
