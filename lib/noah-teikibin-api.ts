@@ -308,7 +308,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
           if (same) return json({ line: same });
           throw error;
         }
-        return json({ line: await store.markPaid(owner, month, code, payoutRef) });
+        return json({ line: await store.markPaid(owner, month, code, payoutRef, deps.flags.open) });
       }
       case 'returned':
         // 戻ってきた振込を「送れていない」に戻す。payoutRef は、戻ってきた振込の番号（今の印の番号と同じ時だけ戻す。新しい文字は保存しない）。

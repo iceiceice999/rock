@@ -222,8 +222,12 @@ const ORIGINS_MISSING = 'drizzle/0102_noah_income_evidence.sql を本番の DB �
 const SENT_MISSING = 'drizzle/0110_noah_teikibin_sent.sql を DB に当てるまで、戻ってきた振込の記録はできません。振込済みの記録は、今までどおり書けます。';
 const NOT_PENDING = 'この行は、振込待ちではありません。';
 const REF_USED = 'この振込の番号は、もう使われています。';
-const SENT_OVER = 'この印を付けると、この月の締めで配ると決まった額を超えます。印は付けていません。台帳を確かめてください。';
-const SENT_TWICE = 'この人には、この月の「送った」の印が、もうあります。印は付けていません。台帳を確かめてください。';
+/** 印が断られた時の文の終わり。振り込んだ後に断られた人へ、もう一度送る元にしない（W-noah-distribution-5）。 */
+const DO_NOT_RESEND = 'もう振り込んだ時は、送り直さないでください。';
+const SENT_OVER = `この印を付けると、この月の締めで配ると決まった額を超えます。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`;
+const SENT_TWICE = `この人には、この月の「送った」の印が、もうあります。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`;
+/** 別の番号の印が、もうある（別の運営が先に印を付けた・受け取り残高へ入れた）。お金が 2 回出た手がかりなので、ほかの断りと分ける。 */
+const SENT_BY_OTHER = '別の振込の番号で、もう印があります。あなたも振り込んだ時は、2 重の振込です。運営の中で確かめてください。';
 /** 戻っていない印（戻った記録が無い印）だけを選ぶ条件。alias は、印の表の別名。 */
 const liveMark = (alias: string) => `NOT EXISTS (SELECT 1 FROM noah_teikibin_sent_returns r WHERE r.mark_id=${alias}.id)`;
 /**
@@ -1214,12 +1218,18 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
    * - 1 か月の印の合計は、その月の締めで配ると決まった額まで（印を足す文の中で確かめる）。
    * - 同じ振込の番号は、戻った印を含めて、2 回使えない。同じ操作の送り直しは、今の行をそのまま返す。
    * 印の表が無い時（migration を当てる前）は、今までどおり、人ごとの行だけを書く。
+   * guide は、断る時に「もう振り込んだ時は、どうするか」まで言うか。運営の入口が、設定（NOAH_TEIKIBIN）が開いている時だけ真にする
+   * （閉じている時と、印の表が無い時は、前からある 2 つの文を 1 文字も変えない）。
    */
-  async function markPaid(owner: string, month: string, code: string, payoutRef: string) {
+  async function markPaid(owner: string, month: string, code: string, payoutRef: string, guide = false) {
+    const refusal = async (text: string, state?: TeikibinPayoutState) => {
+      if (!guide || !(await sentReady())) return new NoahAgentError(text, 409);
+      return new NoahAgentError(state === 'paid' ? SENT_BY_OTHER : `${text}${DO_NOT_RESEND}`, 409);
+    };
     const line = await requireLine(month, code);
     if (line.payout_state === 'paid' && line.payout_ref === payoutRef) return lineView(line);
-    if (line.payout_state !== 'pending') throw new NoahAgentError(NOT_PENDING, 409);
-    if (await one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_lines WHERE payout_ref=?', payoutRef)) throw new NoahAgentError(REF_USED, 409);
+    if (line.payout_state !== 'pending') throw await refusal(NOT_PENDING, line.payout_state);
+    if (await one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_lines WHERE payout_ref=?', payoutRef)) throw await refusal(REF_USED);
     if (!(await sentReady())) {
       let changes = 0;
       try {
@@ -1235,7 +1245,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       return lineView((await lineOf(month, code))!);
     }
     const refInMarks = () => one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_sent_marks WHERE transfer_ref=?', payoutRef);
-    if (await refInMarks()) throw new NoahAgentError(REF_USED, 409);
+    if (await refInMarks()) throw await refusal(REF_USED);
     const id = uuid(), at = now();
     let marked = 0;
     try {
@@ -1268,8 +1278,8 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     if (marked) return lineView(after);
     // 同じ印が同時に入った時は、入った行をそのまま返す（同じ操作を 2 回・同時に送っても、印は 1 つで、答えも同じ）。
     if (after.payout_state === 'paid' && after.payout_ref === payoutRef) return lineView(after);
-    if ((await refInMarks()) || (await one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_lines WHERE payout_ref=?', payoutRef))) throw new NoahAgentError(REF_USED, 409);
-    if (after.payout_state !== 'pending') throw new NoahAgentError(NOT_PENDING, 409);
+    if ((await refInMarks()) || (await one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_lines WHERE payout_ref=?', payoutRef))) throw await refusal(REF_USED);
+    if (after.payout_state !== 'pending') throw await refusal(NOT_PENDING, after.payout_state);
     if (await one<{ live: number }>(`SELECT 1 AS live FROM noah_teikibin_sent_marks k WHERE k.month=? AND k.person_id=? AND ${liveMark('k')}`, month, line.person_id)) {
       throw new NoahAgentError(SENT_TWICE, 409);
     }

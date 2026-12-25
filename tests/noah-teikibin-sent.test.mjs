@@ -28,6 +28,8 @@ const HOUR = 3_600_000;
 const ascending = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const MONTH = '2026-11';
 const OPERATOR_2 = 'operator-2';
+const DO_NOT_RESEND = 'もう振り込んだ時は、送り直さないでください。';
+const SENT_BY_OTHER = '別の振込の番号で、もう印があります。あなたも振り込んだ時は、2 重の振込です。運営の中で確かめてください。';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 /** names の人を確かめ、1 人 2,000 円の月（2026-11）を締めて、寄港日の中へ進める。運営は 2 人（REVIEWER と OPERATOR_2）。 */
@@ -97,9 +99,20 @@ void test('closed setting or missing sent tables: every existing reply is byte-f
   same(closed, expected.closed, 'closed, no sent tables');
   // 設定を開けても、印の表が無い間は、今までどおり（前の決まりの番号も、そのまま通る）。
   same(await sentClosedReplies(t, { open: true, migrations: TEIKIBIN_LEGACY_MIGRATIONS }), expected.open, 'open, no sent tables');
-  // 印の表を当てた後: 今ある口の返事は、設定が閉じていても開いていても、main と同じ。
+  // 印の表を当てた後: 設定が閉じている間は、main と同じ。
   same(await sentClosedReplies(t, { open: false, migrations: TEIKIBIN_MIGRATIONS, odd: false }), expected.closedPlain, 'closed, sent tables');
-  same(await sentClosedReplies(t, { open: true, migrations: TEIKIBIN_MIGRATIONS, odd: false }), expected.openPlain, 'open, sent tables');
+  // 設定を開けた後に変わるのは、印を断る 3 つの文だけ（もう振り込んだ時にどうするかを足す。W-noah-distribution-5）。ほかは main と同じ。
+  const guided = {
+    'paid-other-number': ['この行は、振込待ちではありません。', SENT_BY_OTHER],
+    'paid-used-number': ['この振込の番号は、もう使われています。', `この振込の番号は、もう使われています。${DO_NOT_RESEND}`],
+    'paid-held': ['この行は、振込待ちではありません。', `この行は、振込待ちではありません。${DO_NOT_RESEND}`],
+  };
+  const openPlain = expected.openPlain.map((reply) => {
+    if (!guided[reply.step]) return reply;
+    assert.equal(reply.body, JSON.stringify({ error: guided[reply.step][0] }), reply.step);
+    return { ...reply, body: JSON.stringify({ error: guided[reply.step][1] }) };
+  });
+  same(await sentClosedReplies(t, { open: true, migrations: TEIKIBIN_MIGRATIONS, odd: false }), openPlain, 'open, sent tables');
   // 空どうしを比べていない: 振込済みの返事と、中身のある表がある。
   assert.match(closed.find((reply) => reply.step === 'paid').body, /"payoutState":"paid","payoutRef":"gmo-0001"/u);
   assert.ok(closed.find((reply) => reply.step === 'export').body.trim().split(/\r?\n/u).length >= 4);
@@ -267,6 +280,37 @@ void test('two operators returning the same transfer at the same moment write on
   const now = await table();
   assert.deepEqual([now.sent, now.left], [{ count: 1, cashMinor: 2000 }, { count: 2, cashMinor: 4000 }]);
   assert.equal(marks().filter((mark) => mark.back === null).reduce((sum, mark) => sum + mark.amount, 0), 2000);
+});
+
+void test('every refusal of a mark tells an operator who already sent the money not to send again, and a second transfer is named as one', async (t) => {
+  const { f, codes, paid, marks } = await ledger(t, ['alice', 'bob', 'carol', 'dave']);
+  const refused = async (name, ref, text, who = REVIEWER) => {
+    const reply = await paid(name, ref, who);
+    assert.deepEqual([reply.status, reply.body.error], [409, text], `${String(name)} ${String(ref)}`);
+  };
+  assert.equal((await paid('alice', 'gmo-0001')).status, 200);
+  // 1) 振込待ちでない: 別の番号の印がある人（2 人の運営が、別々に振り込んだ）は、2 重の振込だと言う。保留の人は、送り直さないと言う。
+  await refused('alice', 'gmo-0002', SENT_BY_OTHER, OPERATOR_2);
+  assert.equal((await f.operator({ action: 'hold', month: MONTH, code: codes.dave })).status, 200);
+  await refused('dave', 'gmo-0004', `この行は、振込待ちではありません。${DO_NOT_RESEND}`);
+  // 2) 番号の重なり（印の番号・戻った印の番号）。
+  await refused('bob', 'gmo-0001', `この振込の番号は、もう使われています。${DO_NOT_RESEND}`);
+  // 読んだ後・書く前に、別の運営の印が入った時も、同じ文。
+  const batch = f.db.batch.bind(f.db);
+  let slip = () => paid('bob', 'gmo-b2', OPERATOR_2);
+  f.db.batch = async (statements) => {
+    const run = slip;
+    slip = null;
+    await run?.();
+    return batch(statements);
+  };
+  await refused('bob', 'gmo-b1', SENT_BY_OTHER);
+  assert.deepEqual(marks().map((mark) => mark.ref).sort(ascending), ['gmo-0001', 'gmo-b2']);
+  // 3) 上限。 4) 印がもうある（どちらも、台帳が食い違った時の守り）。
+  f.sql.prepare('UPDATE noah_teikibin_months SET pool_minor = pool_minor - 2001 WHERE month=?').run(MONTH);
+  await refused('carol', 'gmo-0003', `この印を付けると、この月の締めで配ると決まった額を超えます。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`);
+  f.sql.prepare("INSERT INTO noah_teikibin_sent_marks(id, month, person_id, attempt, amount_minor, transfer_ref, marked_by, marked_at) SELECT 'stray', ?, id, 1, 2000, 'stray-1', 'op', 1 FROM noah_teikibin_people WHERE code=?").run(MONTH, codes.carol);
+  await refused('carol', 'gmo-0003', `この人には、この月の「送った」の印が、もうあります。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`);
 });
 
 void test('a line credited to the balance cannot be returned here, and a held line still cannot be marked', async (t) => {
@@ -617,7 +661,7 @@ void test('operator screen: on a port day each mark removes its person, a mark a
   // 別の運営が先に bob へ印を付けた後に、この画面から bob へ付ける: 断られ、表は読み直されて、bob は消える。
   assert.equal((await l.paid('bob', 'gmo-0002', OPERATOR_2)).status, 200);
   await submit(label('bob'), { ref: 'gmo-0003' });
-  assert.match(page.text(), /この行は、振込待ちではありません。/u);
+  assert.ok(page.text().includes(SENT_BY_OTHER));
   assert.deepEqual(waiting(), [l.codes.carol]);
   assert.equal(l.marks().length, 2);
   // 戻ってきた振込: 番号が違えば戻らない。合えば、表に戻り、記録が残る。
