@@ -134,7 +134,7 @@ void test('成果データの画面に節として入る（新しい見た目の
   assert.doesNotMatch(component, /^import (?!type )[^\n]*@\/lib\/eve-learning/m);
 });
 
-// 学習を許可した人への返し（計算枠・お金・物）は作らない（R-eve-own-llm-data-02。本人 2026-12-11「今はいらない」）。
+// 学習を許可した人への返し（計算枠・お金・物）は作らない（R-eve-own-llm-data-02）。
 // 同意の文・理由の文・翻訳・画面の部品・API の返事に、返しの約束が無い事を見張る（W-eve-own-llm-data-7）。
 const REWARD_JA = /計算枠|もらえ|貰え|報酬|謝礼|特典|ポイント|還元|お礼|プレゼント|クレジット|割引|キャッシュバック/;
 const REWARD_OTHER = /\b(?:rewards?|credits?|bonus(?:es)?|compensat\w*|paid|payout|earn\w*|cashback|discounts?|free compute|compute (?:quota|allowance))\b|奖励|报酬|积分|返现|优惠|보상|리워드|포인트|적립|할인|recompensa|crédito|bonificaci|descuento|مكافأ|تعويض|رصيد|خصم/i;
