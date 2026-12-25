@@ -78,7 +78,8 @@ void test('(b) if an earlier month is closed at the same time, the later close i
   await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 100, source: 'noah', reference: 'n-11' });
   const preview = await f.call(REVIEWER, 'GET', '?preview=2026-11&form=cash&reserve=0&dividend=10000');
   // 11 月の締めが計算を終え、月の行を書く直前に、別の操作で 10 月が締まる。
-  const prepare = f.db.prepare;
+  const original = { ...f.db };
+  const prepare = (query) => original.prepare(query);
   let raced = false;
   f.db.prepare = (query) => {
     const statement = prepare(query);

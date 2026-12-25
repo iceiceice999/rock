@@ -1,4 +1,5 @@
 ## 2026-12-25
+- 画面の文を正直にした（審議の記録 noah-distribution・noah-free-paid・noah-neuron・noah-market-position）。入金の約束と「解約しにくい」の文の検査（`scripts/check-noah-wording.mjs`）、定期便の「全員に同じ額・端数は次の月へ・入金の元」、売り場を問わない「最初の入金」（`drizzle/0096_noah_income_evidence.sql`。本番には未適用）、昭和と 2027 の押せる物の一致、ニューロンの呼び名と、足りない時に手で跳ね返す見せ方。設定は開けていない（PR 前）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
