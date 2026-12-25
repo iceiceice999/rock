@@ -38,3 +38,9 @@
   .feed h2 svg { display:none; }
 }
 .feed .plan { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 600; color: var(--ink); text-underline-offset: 3px; }
+
+/* 成果が無い時・読み込みの間の 1 行。枠を出さず、高さは押す所と同じ 44px から（読み直しのボタンが出ても、下の表紙が動かない）。 */
+.line { display: flex; gap: 4px; align-items: center; min-height: 44px; margin-bottom: 8px; border-bottom: 0; padding-bottom: 0; }
+.line output { min-width: 0; }
+.line button { flex: none; }
+.line .more { margin: 0; }
