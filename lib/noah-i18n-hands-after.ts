@@ -59,6 +59,13 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'Hay una respuesta o entrega que debes enviar tú. Revisa la lista en la sección de encargo continuo.',
     'هناك رد أو تسليم عليك إرساله. يرجى مراجعة القائمة في قسم التفويض المستمر.',
   ],
+  '委任状の範囲の中で、返信か納品を Noah が送りました。手の記録を見てください。': [
+    'Noah sent a reply or delivery within the scope of your mandate. Please check the hand log.',
+    'Noah 已在委托书范围内发送了回复或交付。请查看操作记录。',
+    '위임장 범위 안에서 Noah가 답장이나 납품을 보냈습니다. 손의 기록을 확인해 주세요.',
+    'Noah envió una respuesta o entrega dentro del alcance de tu mandato. Revisa el registro de acciones.',
+    'أرسل Noah ردًا أو تسليمًا ضمن نطاق تفويضك. يرجى مراجعة سجل الأيدي.',
+  ],
   '合格の条件を機械で読めないので、納められません。条件を直すか、あなたが確かめて納めてください。': [
     'The acceptance condition cannot be checked by machine, so the work cannot be delivered. Change the condition, or check the work and deliver it yourself.',
     '验收条件无法由机器读取，因此无法交付。请修改条件，或由你确认后交付。',

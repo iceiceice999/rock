@@ -23,6 +23,8 @@ export const NOAH_AFTER_BANK: AfterBank | null = null;
 export const noahAfterHandConnected = (hand: HandName): boolean => hand !== 'earn.payment.readback' || NOAH_AFTER_BANK !== null;
 /** 知らせの符号（components/noah-standing.tsx の standingCodeText）。本人が送る返信か納品が、一覧に入った時。 */
 export const NOAH_AFTER_NOTICE = 'hands:after';
+/** 知らせの符号。委任状の範囲の中で、返信か納品を Noah が送った時（R-noah-job-fetch-15）。 */
+export const NOAH_AFTER_SENT_NOTICE = 'hands:sent';
 
 /** 知らせの符号。設計の合格の条件を機械で読めないので、納められない時。 */
 export const NOAH_AFTER_ACCEPTANCE_NOTICE = 'hands:acceptance';
@@ -47,16 +49,18 @@ export function noahAfterExecutors(input: {
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
   /** 本人への知らせ（同じ鍵は 1 回だけ）。immediate が false の時は、夜を避ける。 */
   notice?: (ownerId: string, agentId: string, code: string, key: string, immediate?: boolean) => Promise<void>;
+  /** 続けて出る知らせを、まとめて 1 回にする役（lib/noah-standing-engine.ts の gatherNotice）。 */
+  gather?: (ownerId: string, agentId: string, code: string) => Promise<void>;
   desk?: (source: string) => AfterDesk | null;
   bank?: AfterBank | null;
 }): { 'earn.payment.readback': HandExecutor | undefined; 'earn.reply.send': HandExecutor; 'earn.delivery.submit': HandExecutor | undefined } {
   const store = createNoahHandsAfterStore({ db: input.db });
   const desk = input.desk ?? noahAfterDesk;
-  const notice = input.notice;
+  const { notice, gather } = input;
   const send = {
     store, desk, cipher: input.cipher,
     acked: async (ownerId: string, agentId: string, source: string) => !!(await input.hands.mandate(ownerId, agentId))?.acks.some((a) => a.destination === source),
-    ...(notice ? { notice: (ownerId: string, agentId: string, key: string) => notice(ownerId, agentId, NOAH_AFTER_NOTICE, key) } : {}),
+    ...(gather ? { notice: (ownerId: string, agentId: string) => gather(ownerId, agentId, NOAH_AFTER_NOTICE), sentNotice: (ownerId: string, agentId: string) => gather(ownerId, agentId, NOAH_AFTER_SENT_NOTICE) } : {}),
   };
   return {
     'earn.payment.readback': createPaymentReadbackExecutor({ store, desk, bank: input.bank === undefined ? NOAH_AFTER_BANK : input.bank, digest: afterDigester(input.key) }),

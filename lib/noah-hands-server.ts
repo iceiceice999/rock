@@ -121,6 +121,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
         agents: { get: async (owner, id) => { const record = await personalAgents(db).get(owner, id); return record ? { plan: record.noahAutomation.value as unknown as Record<string, unknown> } : null; } },
         // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
         notice: async (owner, agentId, code, key, immediate) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().handNotice(owner, agentId, code, key, immediate); },
+        gather: async (owner, agentId, code) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().gatherNotice(owner, agentId, code); },
       }) : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       'registration.start': createRegistrationExecutor({

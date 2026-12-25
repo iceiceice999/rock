@@ -225,8 +225,10 @@ export type AfterSendDeps = AfterHandDeps & {
   stamp?: (venue: NoahVenue, op: NoahEarnOp, today: string) => NoahEarnRule;
   /** 本人が委任状で、その売り場の注意に同意しているか。 */
   acked: (ownerId: string, agentId: string, source: string) => Promise<boolean>;
-  /** 本人にしかできない事（本人が送る物）が出た時の知らせ。同じ鍵は 1 回だけ。 */
+  /** 本人にしかできない事（本人が送る物）が出た時の知らせ。続けて出た物は、受け取る側がまとめて 1 回にする（key は、どの 1 件の事か）。 */
   notice?: (ownerId: string, agentId: string, key: string) => Promise<void>;
+  /** 委任状の範囲の中で、Noah が送った事の知らせ（R-noah-job-fetch-15）。続けて送った物は、受け取る側がまとめて 1 回にする。 */
+  sentNotice?: (ownerId: string, agentId: string) => Promise<void>;
   now?: () => number;
 };
 export const afterNoticeKey = (callId: string) => `hands:after:${callId}`;
@@ -279,6 +281,7 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   try {
     if (out === 'sent') {
       await deps.store.finish(ctx.callId, ['sending'], 'sent', now());
+      await deps.sentNotice?.(ctx.ownerId, ctx.agentId).catch(() => undefined);
       return { state: 'sent', summary: reply ? AFTER_TEXT.sentReply : AFTER_TEXT.sentDelivery };
     }
     if (out === 'failed') {

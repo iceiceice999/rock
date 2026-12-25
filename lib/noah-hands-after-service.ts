@@ -5,7 +5,7 @@
  */
 import { database, requestUser } from './fund-store';
 import { AFTER_REST_REASON, createNoahHandsAfterApi, noahAfterOwnerSettled, noahAfterSweep, type AfterTell } from './noah-hands-after-api';
-import { NOAH_AFTER_NOTICE, noahAfterDesk } from './noah-hands-after-server';
+import { NOAH_AFTER_NOTICE, NOAH_AFTER_SENT_NOTICE, noahAfterDesk } from './noah-hands-after-server';
 import { createNoahHandsAfterStore } from './noah-hands-after-store';
 import { noahDoveParts, noahHandsOpen } from './noah-hands-server';
 import { createNoahHandsStore } from './noah-hands-store';
@@ -15,7 +15,7 @@ function parts() {
   if (!noahHandsOpen()) return null;
   const db = database(), dove = noahDoveParts(db), standing = noahStandingService();
   if (!dove || !standing.open) return null;
-  const tell: AfterTell = { now: Date.now, enqueue: standing.enqueue, notice: (owner, agentId, key) => standing.handNotice(owner, agentId, NOAH_AFTER_NOTICE, key) };
+  const tell: AfterTell = { now: Date.now, enqueue: standing.enqueue, notice: (owner, agentId) => standing.gatherNotice(owner, agentId, NOAH_AFTER_NOTICE), sent: (owner, agentId) => standing.gatherNotice(owner, agentId, NOAH_AFTER_SENT_NOTICE) };
   return { db, cipher: dove.cipher, store: createNoahHandsAfterStore({ db }), tell, handNotice: standing.handNotice };
 }
 const closed = () => createNoahHandsAfterApi({ open: false, authenticate: requestUser, store: createNoahHandsAfterStore({ db: null }), cipher: null });

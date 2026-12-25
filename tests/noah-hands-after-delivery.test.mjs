@@ -192,8 +192,9 @@ void test('見本の売り場で 1 周: 応募 → 返信 → 納品 → 着金�
   ]);
   assert.deepEqual(desk.delivered.map((d) => [d.kind, d.order, d.item]), [['reply', 'coconala_100', 'm1'], ['delivery', 'coconala_100', '1']]);
   assert.deepEqual(f.payments().map((p) => [p.order_key, p.bank_yen]), [['coconala_100', 3900]]);
-  // 本人を待った物は 0（本人が送る一覧・聞く知らせ・本人への知らせが、どれも 0）。
-  assert.deepEqual([f.items("state = 'waiting_owner'").length, f.notices.length, f.count('noah_standing_messages', "kind = 'notice' AND code LIKE 'hands:%'"), f.count('noah_standing_messages', "kind = 'ask'")], [0, 0, 0, 0]);
+  // 本人を待った物は 0（本人が送る一覧・聞く知らせ・本人にしてもらう事の知らせが、どれも 0）。Noah が送った事の知らせは、まとめて 1 回（R-noah-job-fetch-15）。
+  assert.deepEqual([f.items("state = 'waiting_owner'").length, f.notices.length, f.count('noah_standing_messages', "kind = 'notice' AND code LIKE 'hands:%' AND code <> 'hands:sent'"), f.count('noah_standing_messages', "kind = 'ask'")], [0, 0, 0, 0]);
+  assert.equal(f.count('noah_standing_messages', "code = 'hands:sent'"), 1);
   const [paid] = await results(f);
   assert.deepEqual([paid.hand, paid.state, JSON.parse(paid.summary).reconciled], ['earn.payment.readback', 'sent', true]);
 });

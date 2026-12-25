@@ -73,7 +73,8 @@ export async function afterFixture(t, {
   const common = {
     store, desk: deskFor ?? (() => desk), ...(venue ? { venue: () => venue } : {}), ...(stamp ? { stamp: () => stamp } : {}),
     cipher, acked: async (owner, agentId, source) => !!(await f.handsStore.mandate(owner, agentId))?.acks.some((a) => a.destination === source),
-    notice: async (owner, agentId, key) => { notices.push(key); await f.engine.handNotice(owner, agentId, 'hands:after', key); },
+    notice: async (owner, agentId, key) => { notices.push(key); await f.engine.gatherNotice(owner, agentId, 'hands:after'); },
+    sentNotice: (owner, agentId) => f.engine.gatherNotice(owner, agentId, 'hands:sent'),
     now: f.time,
   };
   const digest = afterDigester(KEY);

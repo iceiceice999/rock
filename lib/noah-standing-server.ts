@@ -120,6 +120,7 @@ const closed = () => ({
   tick: async () => ({ disabled: true as const }),
   enqueue: async (_input: unknown) => ({ accepted: false }),
   handNotice: async (_owner: string, _agent: string, _code: string, _key: string, _immediate?: boolean) => undefined,
+  gatherNotice: async (_owner: string, _agent: string, _code: string) => undefined,
 });
 
 export function noahStandingService() {
@@ -150,7 +151,7 @@ export function noahStandingService() {
       open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns,
       authorize: (owner, digest) => base.authorize(owner, digestTarget, 'run', digest, false),
     });
-    return { open: true as const, handle, tick: engine.tick, enqueue: engine.enqueue, handNotice: engine.handNotice };
+    return { open: true as const, handle, tick: engine.tick, enqueue: engine.enqueue, handNotice: engine.handNotice, gatherNotice: engine.gatherNotice };
   } catch {
     return closed();
   }

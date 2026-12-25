@@ -23,8 +23,10 @@ import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 export type AfterTell = {
   /** 続けて任せるの箱に、出来事を足す（同じ鍵は 1 回だけ入る）。 */
   enqueue: (input: { ownerId: string; agentId: string; source: 'work_returned'; eventKey: string; payload: { at: number; text: string } }) => Promise<unknown>;
-  /** 本人への知らせ（同じ鍵は 1 回だけ）。 */
+  /** 本人が送る物が一覧に入った事の知らせ（まとめて 1 回・夜は避ける。key は、どの 1 件の事か）。 */
   notice?: (ownerId: string, agentId: string, key: string) => Promise<void>;
+  /** Noah が送った物が届いていた事の知らせ（まとめて 1 回・夜は避ける）。 */
+  sent?: (ownerId: string, agentId: string) => Promise<void>;
   now: () => number;
 };
 /** 見回りが掛けるブレーキの理由（noah_hand_brakes の reason）。 */
@@ -80,7 +82,7 @@ export async function noahAfterSweep(deps: AfterTell & {
       seen = answer === 'sent' || answer === 'absent' ? answer : 'unknown';
     } catch { seen = 'unknown'; }
     if (seen === 'sent') {
-      if (await deps.store.finish(item.callId, ['unknown'], 'sent', now)) { moved += 1; await tell(item, 'sent', RESULT_TEXT.seen, 'seen'); }
+      if (await deps.store.finish(item.callId, ['unknown'], 'sent', now)) { moved += 1; await tell(item, 'sent', RESULT_TEXT.seen, 'seen'); await deps.sent?.(item.ownerId, item.agentId).catch(() => undefined); }
       continue;
     }
     if (seen === 'absent') {

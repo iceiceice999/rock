@@ -24,6 +24,8 @@ export const NOAH_HANDS_LIMITS = Object.freeze({
   harmStreak: 3,
   /** 見回りが自動で掛けた、売り場の全員のブレーキ（destination:<売り場>）が続く時間（候補）。過ぎたら、読む側が「外れた」と読む。 */
   venueRestMs: 60 * 60_000,
+  /** 返信・納品の知らせをまとめる時間（候補）。この時間の区切りの中に出来た物は、区切りの終わりに 1 回だけ鳴らす。 */
+  noticeGatherMs: 10 * 60_000,
   readMax: 4,
   proposalMinChars: 200,
   proposalMaxChars: 3000,
