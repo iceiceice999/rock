@@ -29,7 +29,7 @@ export function eveChatCandidates(entries: DirectoryEntry[], query: string): Eve
     return score > 0 ? [{ score, candidate: { id, name: card.name.slice(0, 100), summary: card.summary.slice(0, 300) } }] : [];
   }).sort((a, b) => b.score - a.score).slice(0, 6).map(match => match.candidate);
 }
-type Dependencies = { authenticate: (request: Request) => Promise<string>; directory: () => Promise<DirectoryEntry[]>; authorize: (owner: string, target: string, action: string, digest: string, confirmed: boolean) => Promise<void>; runtime: (body: Record<string, unknown>) => Promise<Response>; available: boolean; /** 手を持つ設計を出してよいか（作業票 350。NOAH_DOVE）。省くと、手は全部捨てる。 */ hands?: () => boolean };
+type Dependencies = { authenticate: (request: Request) => Promise<string>; directory: () => Promise<DirectoryEntry[]>; authorize: (owner: string, target: string, action: string, digest: string, confirmed: boolean) => Promise<void>; runtime: (body: Record<string, unknown>) => Promise<Response>; available: boolean; /** 手を持つ設計を出してよいか（作業票 350。NOAH_DOVE）。省くと、手は全部捨てる。 */ hands?: () => boolean; /** 「2 つの Agent を合わせる」を出すか（NOAH_GENE_MERGE。W-noah-gene-3）。省くと閉。 */ gene?: boolean };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 /** No database, Work, receipt or transcript persistence dependency. */
 export function createEveChatApi(deps: Dependencies) {
@@ -38,7 +38,7 @@ export function createEveChatApi(deps: Dependencies) {
       if (!['GET', 'POST'].includes(request.method)) return json({ error: 'method_not_allowed' }, 405);
       const owner = await deps.authenticate(request), ownerScope = await ownerScopeFor(owner);
       if (request.method === 'GET') {
-        if (new URL(request.url).searchParams.get('view') !== 'models') return json({ ownerScope, available: deps.available });
+        if (new URL(request.url).searchParams.get('view') !== 'models') return json({ ownerScope, available: deps.available, ...(deps.gene ? { gene: true } : {}) });
         // The runtime is deployed separately. Offer only the models that the running version accepts.
         const response = deps.available ? await deps.runtime({ action: 'eve-models' }).catch(() => null) : null;
         const models = response?.ok ? (await response.json().catch(() => null) as { models?: unknown } | null)?.models : null;

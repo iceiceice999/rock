@@ -25,6 +25,7 @@ import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type 
 import { EveTrial, EveReactions, example, trialText } from './eve-studio';
 import { useEveOneTap } from './eve-one-tap';
 import EveOneTapProgress from './eve-one-tap-progress';
+import NoahGeneMerge from './noah-gene-merge';
 import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
@@ -376,6 +377,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   }, [ownerScope, revision]);
 
   const [buildingId, setBuildingId] = useState<string | null>(null);
+  /** 「2 つの Agent を合わせる」（NOAH_GENE_MERGE）。閉じている間は、何も描かない。 */
+  const [geneOpen, setGeneOpen] = useState(false);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
   const [pendingTools, setPendingTools] = useState<{ chat: string; design?: string; tools: McpChoice[] }>();
   const editedWhileOpening = useRef(false);
@@ -440,7 +443,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       // 札は消えたので、クラウドにつながらない時も、言葉は欄に残す。
       if (ticket) { wish = ticket.words; setDraft(ticket.words); }
       const response = await fetch('/api/noah/eve-chat', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
-      const status = await response.json() as { ownerScope: string; available: boolean };
+      const status = await response.json() as { ownerScope: string; available: boolean; gene?: boolean };
       if (!response.ok || !readOwnerScope(status.ownerScope)) throw new Error('Eveに接続できません。接続を確認して画面を読み直してください。');
       if (controller.signal.aborted) return;
       store.current = eveLocalStore();
@@ -478,6 +481,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (oneTap.open) { canonical.searchParams.delete(EVE_MAKE_MARK); canonical.searchParams.delete(NOAH_IN_PLACE_MAKE_PARAM); }
       noahReplaceUrl(eveChatHref(canonical.href, initial.id));
       setReady(status.available === true);
+      setGeneOpen(status.gene === true);
       if (!status.available) setError('Eveのクラウドは準備中です。');
       else if (fromExtension && !ticket) setError('拡張から言葉を受け取れませんでした。ここに書いてください。');
       // 押して来たのに札が無い（保存を止めたブラウザーなど）。黙って空の欄にしない。
@@ -1029,6 +1033,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const utilities=<details className={styles.utilities}>
     <summary>{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
+    {geneOpen && <NoahGeneMerge />}
     <a href="/noah/contests">{t('コンテストを見る')}</a>
   </details>;
   const candidates=(latest?.candidates??[]).filter(item=>latest?.plan?.steps.some(step=>step.agentId===item.id));
