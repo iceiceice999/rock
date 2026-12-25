@@ -5020,3 +5020,31 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
+
+// 負の台帳の記録（W-noah-data-commons-1）。1 人・1 日・1 つの道につき 1 行。DDL は drizzle/0103_noah_pain_records.sql。
+export const noahPainRecords = sqliteTable('noah_pain_records', {
+  person: text('person').notNull(),
+  want: text('want').notNull(),
+  routeKey: text('route_key').notNull(),
+  day: text('day').notNull(),
+  accepted: integer('accepted').notNull(),
+  evidence: text('evidence').notNull(),
+  expectedMinor: integer('expected_minor').notNull(),
+  at: integer('at').notNull(),
+  openConsentVersion: text('open_consent_version'),
+}, (t) => [
+  primaryKey({ columns: [t.person, t.want, t.routeKey, t.day] }),
+  index('noah_pain_records_person_day').on(t.person, t.day),
+  index('noah_pain_records_want_at').on(t.want, t.at),
+  index('noah_pain_records_at').on(t.at),
+  index('noah_pain_records_open').on(t.want, t.routeKey).where(sql`${t.openConsentVersion} IS NOT NULL`),
+  check('noah_pain_records_person', sql`length(${t.person}) = 64`),
+  check('noah_pain_records_want', sql`length(${t.want}) BETWEEN 1 AND 48`),
+  check('noah_pain_records_route', sql`length(${t.routeKey}) BETWEEN 3 AND 400`),
+  check('noah_pain_records_day', sql`${t.day} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`),
+  check('noah_pain_records_accepted', sql`${t.accepted} IN (0, 1)`),
+  check('noah_pain_records_evidence', sql`${t.evidence} IN ('external-record', 'machine-check', 'owner-accept')`),
+  check('noah_pain_records_expected', sql`typeof(${t.expectedMinor}) = 'integer' AND ${t.expectedMinor} >= 0`),
+  check('noah_pain_records_at_check', sql`typeof(${t.at}) = 'integer' AND ${t.at} >= 0`),
+  check('noah_pain_records_consent', sql`${t.openConsentVersion} IS NULL OR length(${t.openConsentVersion}) BETWEEN 1 AND 64`),
+]);
