@@ -265,3 +265,36 @@ void test('the number on the screen adds this owner’s waiting requests and sav
   w.at += HOUR; assert.equal(book.stored('owner-a'), 2);
   shared.map.set(EVE_OFFLINE_OUTBOX_KEY, '{broken'); assert.equal(book.stored('owner-a'), 1);
 });
+
+void test('W-eve-local-llm-4: a send without an answer is looked up, not sent again; only a clear absent sends it, with the same key', async () => {
+  let answer = 'unknown';
+  const asked = [], sends = [];
+  const w = world({ check: async entry => { asked.push(entry.key); return answer; } }); w.online = true;
+  const lost = entry => { sends.push(entry.key); throw new TypeError('no reply'); };
+  await w.box.add(item('1')); await w.box.add(item('2'));
+  const first = eveOutboxKey(item('1'));
+  w.send = lost; await w.box.flush('owner-a');
+  assert.deepEqual([sends, asked], [[first], []]);
+
+  // はっきりしない答えと、決まりに無い答えの間は、何回つながっても送らない。
+  w.send = entry => { sends.push(entry.key); };
+  for (const unclear of ['unknown', undefined, 'retry']) { answer = unclear; w.at += HOUR; await w.box.flush('owner-a'); }
+  assert.deepEqual([sends, asked, w.delivered], [[first], [first, first, first], []]);
+  assert.deepEqual(await w.states(), { 1: 'unknown', 2: 'waiting' });
+
+  answer = 'absent'; await w.box.flush('owner-a');
+  w.at += MINUTE; await w.box.flush('owner-a');
+  assert.deepEqual([sends, w.delivered], [[first, first, eveOutboxKey(item('2'))], ['1', '2']]);
+  await w.box.flush('owner-a');
+  assert.equal(asked.length, 4, 'a settled item is not looked up again');
+});
+
+void test('W-eve-local-llm-4: found at the destination closes it without another send; with no way to look up it is never sent again', async () => {
+  for (const [check, state] of [[async () => 'sent', 'sent'], [undefined, 'unknown']]) {
+    const w = world({ check }); w.online = true;
+    let sends = 0; w.send = () => { sends++; throw new TypeError('no reply'); };
+    await w.box.add(item('1'));
+    for (let n = 0; n < 30; n++) { await w.box.flush('owner-a'); w.at += HOUR; }
+    assert.deepEqual([sends, await w.states()], [1, { 1: state }]);
+  }
+});
