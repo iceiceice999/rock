@@ -15,7 +15,8 @@ import { useNoahLocale } from './noah-locale';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
-import { noahSnsTemplateForWish, type NoahSnsWishTemplateId } from '@/lib/noah-sns-wish';
+import { noahSnsStage } from '@/lib/noah-sns-tiktok';
+import { noahSnsBlankSpec, noahSnsEveDraft, noahSnsEveRequest, noahSnsTemplateSpec, noahSnsWishPlan, type NoahSnsCardId, type NoahSnsWishPlan } from '@/lib/noah-sns-wish';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahMakeOnMissAnswer } from '@/lib/noah-make-on-miss';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -43,46 +44,23 @@ const EVENT_LABEL: Record<string, string> = { received: '処理を待ってい�
 const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった', budget: '運営の予算枠がいっぱい', quota: 'SNS の利用枠がいっぱい', 'opt-out': '相手が受け取りを止めた', 'x-policy': 'X の同意条件を満たしていない' };
 const ERROR_PARAM: Record<string, string> = { signin: 'サインインしてから、つないでください。', 'setup-required': 'この SNS は準備中です。', denied: 'つなぐのをやめました。', state: '時間がたったので、もう一度つないでください。', taken: 'このアカウントは、別の Noah の利用者がつないでいます。', 'connect-failed': 'つなげませんでした。少し後で、もう一度お試しください。', unavailable: '今はつなげません。少し後で、もう一度お試しください。', 'unknown-provider': 'この SNS は準備中です。' };
 
-/** 押すと、選んだ SNS の欄が埋まった下書きが開く。 */
-const TEMPLATES: { id: string; title: string; lead: string; Icon: typeof Camera; provider?: NoahSnsProvider; note?: string; requiresScope?: string; build: (caps: ProviderView) => NoahSnsRuleSpec }[] = [
-  { id: 'link-dm', title: 'コメントの言葉に、リンクを DM で送る', lead: '「詳しく」とコメントした人に、リンクを DM で届けます。', Icon: Link2, note: '見本のリンクを、自分のリンクに替えてください。',
-    build: () => spec({ name: 'コメントの言葉でリンクを送る', trigger: { kinds: ['comment'], posts: 'all' }, condition: { keywords: ['詳しく', 'リンク'], match: 'any', from: 'anyone', hours: null }, action: 'reply+dm',
-      writing: { mode: 'fixed', replyTexts: ['{name}さん、DM を送りました！', 'DM をお送りしました。ご確認ください。'], dmTexts: ['{name}さん、コメントありがとうございます。こちらからご覧ください https://example.com'], ai: null, links: ['https://example.com'], disclose: true } }) },
-  { id: 'faq', title: 'よくある質問に返す', lead: '営業時間・場所・値段の質問に、決めた文で返します。', Icon: MessageSquareReply,
-    build: () => spec({ name: 'よくある質問', trigger: { kinds: ['comment'], posts: 'all' }, condition: { keywords: ['営業時間', '場所', '値段'], match: 'any', from: 'anyone', hours: null }, action: 'reply',
-      writing: { mode: 'fixed', replyTexts: ['{name}さん、ありがとうございます。詳しくはプロフィールをご覧ください。', 'ご質問ありがとうございます。プロフィールに詳しく載せています。'], dmTexts: [], ai: null, links: [], disclose: true } }) },
-  { id: 'dm-ack', title: 'DM に、まず受け取りの返事をする', lead: 'DM が届いたら、すぐに受け取った事を伝えます。', Icon: Send,
-    build: () => spec({ name: 'DM の受け取り', trigger: { kinds: ['dm'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'dm',
-      writing: { mode: 'fixed', replyTexts: [], dmTexts: ['メッセージありがとうございます。内容を確かめて、改めてお返事します。'], ai: null, links: [], disclose: true } }) },
-  { id: 'mention', title: '@ で呼ばれたら知らせる', lead: '自分が呼ばれた時に、Noah から知らせます。', Icon: Bell,
-    build: (caps) => spec({ name: '呼ばれたら知らせる', trigger: { kinds: caps.triggers.includes('mention') ? ['mention'] : ['comment'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'notify',
-      writing: { mode: 'fixed', replyTexts: [], dmTexts: [], ai: null, links: [], disclose: true } }) },
-  { id: 'inbox', title: '共有した投稿を、受け取り箱に入れる', lead: 'DM で共有した投稿を、あとで読めるように集めます。', Icon: Inbox,
-    build: () => spec({ name: '共有を受け取り箱へ', trigger: { kinds: ['dm'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'inbox',
-      writing: { mode: 'fixed', replyTexts: [], dmTexts: [], ai: null, links: [], disclose: true } }) },
-  { id: 'after-hours', title: '営業時間の外に返す', lead: '夜や朝早くの DM に、返事の時間を伝えます。', Icon: Moon,
-    build: () => spec({ name: '営業時間の外', trigger: { kinds: ['dm'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: { start: 18, end: 9, timeZone: 'Asia/Tokyo' } }, action: 'dm',
-      writing: { mode: 'fixed', replyTexts: [], dmTexts: ['メッセージありがとうございます。営業時間（9 時〜18 時）になったら、お返事します。'], ai: null, links: [], disclose: true } }) },
-  { id: 'line-faq', provider: 'line', title: 'LINE のよくある質問に返す', lead: '公式アカウントに届いた質問へ、応答メッセージで返します。', Icon: MessageCircle,
-    build: () => spec({ name: 'LINE のよくある質問', trigger: { kinds: ['dm'], posts: 'all' }, condition: { keywords: ['営業時間', '場所', '予約'], match: 'any', from: 'anyone', hours: null }, action: 'dm',
-      writing: { mode: 'fixed', replyTexts: [], dmTexts: ['お問い合わせありがとうございます。確認してお返事します。'], ai: null, links: [], disclose: true } }) },
-  { id: 'mail-ack', provider: 'mail', title: 'メールを受け取ったら知らせる', lead: 'DMARC が確認できたメールに、まず受け取りの返事をします。', Icon: Mail, requiresScope: 'https://www.googleapis.com/auth/gmail.send',
-    build: () => spec({ name: 'メールの受け取り', trigger: { kinds: ['mail'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'reply',
-      writing: { mode: 'fixed', replyTexts: ['メールを受け取りました。確認して改めてお返事します。'], dmTexts: [], ai: null, links: [], disclose: true } }) },
-  { id: 'slack-away', provider: 'slack', title: 'Slack の DM に戻る日を返す', lead: '同じ Slack の会話スレッドへ、戻る日を返します。', Icon: Hash,
-    build: () => spec({ name: 'Slack の不在返事', trigger: { kinds: ['dm'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'dm',
-      writing: { mode: 'fixed', replyTexts: [], dmTexts: ['メッセージありがとうございます。{name}さんは戻る日に改めてお返事します。'], ai: null, links: [], disclose: true } }) },
-  { id: 'x-link', Icon: MessageSquareReply, provider: 'x', title: '「詳しく」と返信した人にリンクを返す', lead: '送るリンクを下書きで決めます。',
-    build: () => spec({ name: '指定の言葉に返す', trigger: { kinds: ['reply'], posts: 'all' },
-      condition: { keywords: ['詳しく'], match: 'any', from: 'anyone', hours: null } }) },
-  { id: 'youtube-questions', Icon: MessageSquareReply, provider: 'youtube', title: '動画のコメントの質問に返す', lead: '質問を含むコメントに対する返事を用意します。',
-    build: () => spec({ name: 'コメントの質問に返す',
-      condition: { keywords: ['質問', '教えて', '?'], match: 'any', from: 'anyone', hours: null },
-      limits: { daily: 10, perActorHours: NOAH_SNS_LIMITS.perActorHoursDefault } }) },
+const LINK_NOTE = '見本のリンクを、自分のリンクに替えてください。';
+const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
+/** 押すと、選んだ SNS の欄が埋まった下書きが開く。下書きの中身は lib/noah-sns-wish.ts の noahSnsTemplateSpec が作る。 */
+const TEMPLATES: { id: NoahSnsCardId; title: string; lead: string; Icon: typeof Camera; provider?: NoahSnsProvider; requiresScope?: string }[] = [
+  { id: 'link-dm', title: 'コメントの言葉に、リンクを DM で送る', lead: '「詳しく」とコメントした人に、リンクを DM で届けます。', Icon: Link2 },
+  { id: 'faq', title: 'よくある質問に返す', lead: '営業時間・場所・値段の質問に、決めた文で返します。', Icon: MessageSquareReply },
+  { id: 'dm-ack', title: 'DM に、まず受け取りの返事をする', lead: 'DM が届いたら、すぐに受け取った事を伝えます。', Icon: Send },
+  { id: 'comment-notify', title: 'コメントが来たら知らせる', lead: '投稿にコメントが付いた時に、Noah から知らせます。', Icon: Bell },
+  { id: 'mention', title: '@ で呼ばれたら知らせる', lead: '自分が呼ばれた時に、Noah から知らせます。Threads・X・Slack で使えます。', Icon: AtSign },
+  { id: 'inbox', title: '共有した投稿を、受け取り箱に入れる', lead: 'DM で共有した投稿を、あとで読めるように集めます。', Icon: Inbox },
+  { id: 'after-hours', title: '営業時間の外に返す', lead: '夜や朝早くの DM に、返事の時間を伝えます。', Icon: Moon },
+  { id: 'line-faq', provider: 'line', title: 'LINE のよくある質問に返す', lead: '公式アカウントに届いた質問へ、応答メッセージで返します。', Icon: MessageCircle },
+  { id: 'mail-ack', provider: 'mail', title: 'メールを受け取ったら知らせる', lead: 'DMARC が確認できたメールに、まず受け取りの返事をします。', Icon: Mail, requiresScope: GMAIL_SEND },
+  { id: 'slack-away', provider: 'slack', title: 'Slack の DM に戻る日を返す', lead: '同じ Slack の会話スレッドへ、戻る日を返します。', Icon: Hash },
+  { id: 'x-link', Icon: MessageSquareReply, provider: 'x', title: '「詳しく」と返信した人にリンクを返す', lead: '送るリンクを下書きで決めます。' },
+  { id: 'youtube-questions', Icon: MessageSquareReply, provider: 'youtube', title: '動画のコメントの質問に返す', lead: '質問を含むコメントに対する返事を用意します。' },
 ];
-function spec(over: Partial<NoahSnsRuleSpec>): NoahSnsRuleSpec {
-  return { name: '新しいルール', trigger: { kinds: ['comment'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'reply', writing: { mode: 'fixed', replyTexts: [''], dmTexts: [], ai: null, links: [], disclose: true }, limits: { daily: NOAH_SNS_LIMITS.dailyDefault, perActorHours: NOAH_SNS_LIMITS.perActorHoursDefault }, expiresInDays: 180, ...over };
-}
 const sends = (action: NoahSnsAction, which: NoahSnsSendAction) => action === which || action === 'reply+dm';
 const capsOf = (view: ProviderView): Pick<{ capabilities: NoahSnsCapabilities }, 'capabilities'> => ({ capabilities: { triggers: view.triggers, actions: view.actions, replyMaxChars: view.replyMaxChars ?? 300, replyWeight: view.provider === 'x' || view.provider === 'threads' ? view.provider : undefined, dmMaxBytes: view.dmMaxBytes ?? 1000, replyAllowsLinks: view.replyAllowsLinks, pricing: 'free', pollEveryMs: null } });
 /** する事を変えた時に、文の欄の形を合わせる（使わない欄は空にし、要る欄は 1 つ用意する）。 */
@@ -145,9 +123,12 @@ export default function NoahSns() {
   });
   const [busy, setBusy] = useState(false);
   const [wish, setWish] = useState('');
-  const [wishMatch, setWishMatch] = useState<NoahSnsWishTemplateId | null>(null);
+  const [wishPlan, setWishPlan] = useState<NoahSnsWishPlan | null>(null);
   const [wishAnswer, setWishAnswer] = useState<NoahMakeOnMissAnswer | null>(null);
-  const [wishChecked, setWishChecked] = useState(false);
+  const [eveBusy, setEveBusy] = useState(false);
+  const [eveProblem, setEveProblem] = useState('');
+  /** 待つ間に別の下書きを開いたら、遅れて届いた Eve の下書きで上書きしない。 */
+  const eveRun = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const instagram = data.providers.find((p) => p.provider === 'instagram') ?? null;
   const editingView = editing ? data.providers.find((p) => p.provider === editing.provider) ?? null : null;
@@ -173,17 +154,47 @@ export default function NoahSns() {
     finally { setBusy(false); }
   }, [data.ownerScope]);
 
-  const open = useCallback((next: Editing) => { setEditing(next); setAnnounce(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
+  const open = useCallback((next: Editing) => { eveRun.current += 1; setEveBusy(false); setEditing(next); setAnnounce(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
   const close = useCallback(() => { setEditing(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
   const accountFor = (provider: NoahSnsProvider) => data.accounts.find((a) => a.provider === provider && a.status !== 'revoked')?.accountId ?? '';
-  const wishTemplate = wishMatch ? TEMPLATES.find((template) => template.id === wishMatch) ?? null : null;
+  const connected = data.accounts.filter((a) => a.status !== 'revoked').map((a) => a.provider);
+  const viewOf = (provider: NoahSnsProvider) => data.providers.find((p) => p.provider === provider) ?? null;
+  const labelOf = (provider: NoahSnsProvider) => t(viewOf(provider)?.label ?? provider);
+  /** 型の下書きを開く。その SNS でできない型は開かない（別のきっかけに替えない）。 */
+  const openTemplate = (id: NoahSnsCardId, provider: NoahSnsProvider) => {
+    const view = viewOf(provider), built = view && noahSnsTemplateSpec(id, view);
+    if (!built) return;
+    const canSendMail = data.accounts.some((a) => a.provider === 'mail' && a.status === 'active' && (a.scopes ?? []).includes(GMAIL_SEND));
+    open({ ruleId: null, revision: null, provider, accountId: accountFor(provider), spec: built, wasApproved: false,
+      note: provider === 'mail' && !canSendMail ? 'Gmail の送信をつなぐまでは、下書きだけ作れます。' : built.writing.links.length ? LINK_NOTE : null });
+  };
+  const cardOf = (id: NoahSnsCardId) => TEMPLATES.find((template) => template.id === id);
+  const clearWish = () => { setWishPlan(null); setWishAnswer(null); setEveProblem(''); };
   const findWish = (event: { preventDefault(): void }) => {
     event.preventDefault();
     const answer = noahMakeEntryAnswer(wish);
-    const match = answer?.kind === 'unavailable' ? null : noahSnsTemplateForWish(wish);
-    setWishChecked(true);
-    setWishMatch(match);
-    setWishAnswer(match ? null : answer);
+    const plan = answer?.kind === 'unavailable' ? null : noahSnsWishPlan(wish, data.providers, connected);
+    setWishPlan(plan);
+    setEveProblem('');
+    setWishAnswer(answer?.kind === 'unavailable' || plan?.eve.length ? answer : null);
+  };
+  /** 合う型が無い願いを Eve に渡し、返ってきた下書きを検査してから、同じ画面で開く。保存と「動かす」は本人が押す。 */
+  const askEve = async (provider: NoahSnsProvider) => {
+    const view = viewOf(provider);
+    if (!view || !data.ownerScope || eveBusy) return;
+    const run = ++eveRun.current;
+    setEveBusy(true); setAnnounce(null); setEveProblem('');
+    try {
+      const response = await fetch('/api/noah/eve-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: data.ownerScope }, signal: AbortSignal.timeout(60000),
+        body: JSON.stringify({ id: crypto.randomUUID(), confirm: true, messages: [{ role: 'user', content: noahSnsEveRequest(wish, view) }] }) });
+      const result = await readJson<{ reply?: string; ownerScope?: string }>(response);
+      if (run !== eveRun.current) return;
+      if (!response.ok || result.ownerScope !== data.ownerScope) { setEveProblem(result.error ?? '今はできません。少し後で、もう一度お試しください。'); return; }
+      const draft = noahSnsEveDraft(result.reply, { wish, provider, ...capsOf(view) });
+      if (!draft.ok) { setEveProblem(draft.message); return; }
+      open({ ruleId: null, revision: null, provider, accountId: accountFor(provider), spec: draft.spec, note: 'Eve が作った下書きです。中身を確かめて、試してから動かしてください。', wasApproved: false });
+    } catch { if (run === eveRun.current) setEveProblem('通信できませんでした。少し後で、もう一度お試しください。'); }
+    finally { if (run === eveRun.current) setEveBusy(false); }
   };
   const wishAnswerText = wishAnswer
     ? wishAnswer.kind === 'wait'
@@ -226,31 +237,51 @@ export default function NoahSns() {
       {data.signedIn && !data.available && <div className={styles.notice} data-tone="warning"><Clock size={20} aria-hidden="true" /><div><strong>{t('準備中')}</strong><p>{t('保存の場所を用意しています。ルールの形を作って、試す事はできます。')}</p></div></div>}
       <ConnectSection t={t} data={data} busy={busy} send={send} reload={load} setAnnounce={setAnnounce} setupProvider={setupProvider} />
       <section className={styles.section} aria-labelledby="sns-wish">
-        <div className={styles.sectionHead}><h2 id="sns-wish">{t('やりたい事を一言で')}</h2><p>{t('型に当たれば、欄が埋まった下書きを開けます。型が無い時は、Eve に相談できます。')}</p></div>
+        <div className={styles.sectionHead}><h2 id="sns-wish">{t('やりたい事を一言で')}</h2><p>{t('型に当たれば、欄が埋まった下書きを開けます。型が無い時は、Eve に下書きを頼めます。')}</p></div>
         <form className={styles.wishForm} onSubmit={findWish}>
-          <label className={styles.wishField}><span>{t('願い')}</span><textarea value={wish} onChange={(event) => { setWish(event.target.value); setWishChecked(false); setWishMatch(null); setWishAnswer(null); }} maxLength={400} rows={3} placeholder={t('例: 詳しくとコメントされたらリンクを送りたい')} /></label>
-          <button type="submit" className={styles.primary} disabled={!wish.trim()}>{t('型を探す')}</button>
+          <label className={styles.wishField}><span>{t('願い')}</span><textarea value={wish} disabled={eveBusy} onChange={(event) => { setWish(event.target.value); clearWish(); }} maxLength={400} rows={3} placeholder={t('例: 詳しくとコメントされたらリンクを送りたい')} /></label>
+          <button type="submit" className={styles.primary} disabled={!wish.trim() || eveBusy}>{t('型を探す')}</button>
         </form>
-        {wishChecked && wishTemplate && <div className={styles.wishResult} data-noah-wish-match={wishTemplate.id}>
-          <strong>{t(wishTemplate.title)}</strong><p>{t(wishTemplate.lead)}</p>
-          <button type="button" className={styles.secondary} disabled={!instagram} onClick={() => instagram && open({ ruleId: null, revision: null, provider: 'instagram', accountId: accountFor('instagram'), spec: wishTemplate.build(instagram), note: wishTemplate.id === 'mention' && !instagram.triggers.includes('mention') ? 'インスタでは、@ の知らせをまだ受けられません。今は、コメントが来た時に知らせます。' : wishTemplate.note ?? null, wasApproved: false })}>{t('下書きを開く')}</button>
+        {wishPlan && wishPlan.choices.length > 0 && <div className={styles.wishResult} data-noah-wish-match={wishPlan.template ?? wishPlan.choices[0].card}>
+          {wishPlan.choices.length === 1
+            ? <><strong>{t(cardOf(wishPlan.choices[0].card)?.title ?? '')}</strong><p>{t('{name} の下書きを開きます。', { name: labelOf(wishPlan.choices[0].provider) })}</p></>
+            : <><strong>{t(cardOf(wishPlan.template ?? wishPlan.choices[0].card)?.title ?? '')}</strong><p>{t('どの SNS で使うかを選ぶと、下書きを開きます。')}</p></>}
+          <div className={styles.row}>{wishPlan.choices.map((choice) => <button key={choice.provider} type="button" className={styles.secondary} data-provider={choice.provider} onClick={() => openTemplate(choice.card, choice.provider)}>{wishPlan.choices.length === 1 ? t('下書きを開く') : labelOf(choice.provider)}</button>)}</div>
         </div>}
-        {wishChecked && !wishTemplate && wishAnswer && <div className={styles.notice} data-noah-make-answer={wishAnswer.kind} data-tone={wishAnswer.kind === 'unavailable' ? 'error' : 'warning'}><Clock size={20} aria-hidden="true" /><div><strong>{t(wishAnswer.kind === 'wait' ? '作るのに少し待つ' : 'できない')}</strong><p>{wishAnswerText}</p></div>{wishAnswer.kind === 'wait' && <a className={styles.primary} href={engineeringEveHref('create', locale)} onClick={handWishToEve}>{t('Eve に作ってもらう')}</a>}</div>}
+        {wishPlan?.blocked.map((provider) => {
+          const view = viewOf(provider), stage = view && noahSnsStage(view);
+          const commentInstead = wishPlan.template === 'mention' && !!view && !!noahSnsTemplateSpec('comment-notify', view);
+          return <div key={provider} className={styles.wishResult} data-noah-wish-blocked={provider}>
+            <strong>{wishPlan.template === 'mention' && view?.triggers.length ? t('{name} では、@ の知らせを受けられません。', { name: labelOf(provider) }) : view?.triggers.length ? t('{name} では、この型を使えません。', { name: labelOf(provider) }) : t('{name} は準備中です。', { name: labelOf(provider) })}</strong>
+            {!view?.triggers.length && stage && <p>{t(stage.reason)}</p>}
+            {commentInstead && <><p>{t('コメントの知らせは、別の型として使えます。')}</p><div className={styles.row}><button type="button" className={styles.secondary} onClick={() => openTemplate('comment-notify', provider)}>{t('コメントが来たら知らせる')}</button></div></>}
+            {stage?.path && <div className={styles.row}><Link className={styles.secondary} href={stage.path.href}>{t(stage.path.label)}</Link></div>}
+          </div>;
+        })}
+        {wishPlan && wishPlan.eve.length > 0 && data.signedIn && <div className={styles.wishResult} data-noah-wish-eve aria-busy={eveBusy}>
+          <strong>{t('Eve に下書きを頼む')}</strong><p>{t('押すと、この願いの文を Eve のクラウドへ送ります。返ってきた下書きは、ここで開きます。動かすのは、あなたが確かめた後です。')}</p>
+          <div className={styles.row}>{wishPlan.eve.map((provider) => <button key={provider} type="button" className={styles.secondary} disabled={eveBusy} data-provider={provider} onClick={() => void askEve(provider)}>{t('{name} の下書きを頼む', { name: labelOf(provider) })}</button>)}</div>
+          {eveBusy && <output className={styles.small}>{t('Eve が下書きを作っています。1 分ほどかかる事があります。')}</output>}
+          {eveProblem && <p className={styles.small} data-tone="error" role="alert">{t(eveProblem)}</p>}
+        </div>}
+        {wishAnswer && <div className={styles.notice} data-noah-make-answer={wishAnswer.kind} data-tone={wishAnswer.kind === 'unavailable' ? 'error' : 'warning'}><Clock size={20} aria-hidden="true" /><div><strong>{t(wishAnswer.kind === 'wait' ? '作るのに少し待つ' : 'できない')}</strong><p>{wishAnswerText}</p></div>{wishAnswer.kind === 'wait' && <a className={styles.primary} href={engineeringEveHref('create', locale)} onClick={handWishToEve}>{t('Eve に作ってもらう')}</a>}</div>}
       </section>
       <section className={styles.section} aria-labelledby="sns-templates">
         <div className={styles.sectionHead}><h2 id="sns-templates">{t('型から選ぶ')}</h2><p>{t('押すと、欄が埋まった下書きが開きます。中身はあとで変えられます。')}</p></div>
         <ul className={styles.templates}>
-          {TEMPLATES.map(({ id, title, lead, Icon, provider = 'instagram', build, note, requiresScope }) => {
-            const target = data.providers.find((candidate) => candidate.provider === provider) ?? null;
+          {TEMPLATES.map(({ id, title, lead, Icon, provider: fixed, requiresScope }) => {
+            // @ の型は、受けられる SNS で開く（つないでいる物を先に）。ほかの共通の型は、今までどおりインスタで開く。
+            const provider = fixed ?? (id === 'mention' ? connected.find((name) => viewOf(name)?.triggers.includes('mention')) ?? 'threads' : 'instagram');
+            const target = viewOf(provider);
             const scopeReady = !requiresScope || data.accounts.some((account) => account.provider === provider && account.status === 'active' && (account.scopes ?? []).includes(requiresScope));
             return <li key={id}>
-            <button type="button" className={styles.template} disabled={!target || !target.triggers.length || !scopeReady} onClick={() => target && scopeReady && open({ ruleId: null, revision: null, provider, accountId: accountFor(provider), spec: build(target), note: id === 'mention' && !target.triggers.includes('mention') ? 'インスタでは、@ の知らせをまだ受けられません。今は、コメントが来た時に知らせます。' : note ?? null, wasApproved: false })}>
+            <button type="button" className={styles.template} disabled={!target || !noahSnsTemplateSpec(id, target) || !scopeReady} onClick={() => openTemplate(id, provider)}>
               <span className={styles.templateArt} data-art={id} aria-hidden="true"><Icon size={30} strokeWidth={1.6} /></span>
               <strong>{t(title)}</strong>
               <small>{t(lead)}</small>
             </button>
           </li>; })}
-          <li><button type="button" className={styles.template} data-blank disabled={!instagram} onClick={() => instagram && open({ ruleId: null, revision: null, provider: 'instagram', accountId: accountFor('instagram'), spec: spec({}), note: null, wasApproved: false })}>
+          <li><button type="button" className={styles.template} data-blank disabled={!instagram} onClick={() => instagram && open({ ruleId: null, revision: null, provider: 'instagram', accountId: accountFor('instagram'), spec: noahSnsBlankSpec({}), note: null, wasApproved: false })}>
             <span className={styles.templateArt} data-art="blank" aria-hidden="true"><Plus size={30} strokeWidth={1.6} /></span>
             <strong>{t('白紙から作る')}</strong><small>{t('きっかけ・条件・する事を、自分で決めます。')}</small>
           </button></li>
@@ -275,17 +306,19 @@ function ConnectSection({ t, data, busy, send, reload, setAnnounce, setupProvide
       {data.providers.map((p) => {
         const Icon = ICONS[p.provider];
         const account = data.accounts.find((a) => a.provider === p.provider && a.status !== 'revoked');
+        const { stage, reason, path } = noahSnsStage(p);
         const state = account ? 'connected' : p.status === 'ready' ? 'ready' : 'coming';
         return <li key={p.provider} className={styles.provider} data-state={state}>
           <div className={styles.providerHead}>
             <span className={styles.providerIcon} aria-hidden="true"><Icon size={22} strokeWidth={1.7} /></span>
             <span className={styles.providerName}><strong>{t(p.label)}</strong><small>{t(p.can)}</small></span>
           </div>
+          {stage !== '準備中' && <div data-noah-sns-stage={stage}><span className={styles.badge} data-tone={stage === '使える' ? 'ok' : 'warning'}>{t(stage)}</span><p className={styles.small}>{t(reason)}</p></div>}
           {p.note && <p className={styles.providerNote}>{t(p.note)}</p>}
           {account ? <div className={styles.accountBox}>
             <p className={styles.badge} data-tone={account.status === 'active' ? (account.sending === 'on' ? 'ok' : 'warning') : 'error'}><Check size={14} aria-hidden="true" />{account.status === 'error' ? t('つなぎ直しが要ります') : account.sending === 'on' ? t('つながっている') : t('送信を止めている')}{account.username ? ` · @${account.username}` : ''}</p>
             {account.errorCode && <p className={styles.small}>{t('相手の会社から: {code}', { code: account.errorCode })}</p>}
-            {p.provider === 'mail' && !(account.scopes ?? []).includes('https://www.googleapis.com/auth/gmail.send') && <a className={styles.secondary} href={`/api/noah/sns/mail/connect?accountId=${encodeURIComponent(account.accountId)}`}>{t('Gmail の送信をつなぐ')}</a>}
+            {p.provider === 'mail' && !(account.scopes ?? []).includes(GMAIL_SEND) && <a className={styles.secondary} href={`/api/noah/sns/mail/connect?accountId=${encodeURIComponent(account.accountId)}`}>{t('Gmail の送信をつなぐ')}</a>}
             <label className={styles.switchRow}><input type="checkbox" checked={account.selfTest} disabled={busy} onChange={async (event) => { const ok = await send('/api/noah/sns/accounts', { action: 'self-test', provider: p.provider, accountId: account.accountId, value: event.target.checked, revision: account.revision }); if (ok) { setAnnounce({ text: event.target.checked ? '自分で送った DM でも試せるようにしました。' : '自分で試すを切りました。', tone: 'ok' }); await reload(); } }} /><span>{t('自分で試す（自分に送った DM にも反応する）')}</span></label>
             <div className={styles.row}>
               {account.status === 'error' && <a className={styles.secondary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぎ直す')}</a>}
@@ -295,8 +328,9 @@ function ConnectSection({ t, data, busy, send, reload, setAnnounce, setupProvide
             : p.status === 'ready' ? <p className={styles.badge} data-tone="muted">{data.signedIn ? t('準備中') : t('サインインするとつなげます')}</p>
             : <>
               <button type="button" className={styles.waitButton} aria-expanded={openWaiting === p.provider} aria-controls={`${waitingId}-${p.provider}`} onClick={() => setOpenWaiting(openWaiting === p.provider ? null : p.provider)}><Clock size={16} aria-hidden="true" />{t('準備中')}</button>
-              <p id={`${waitingId}-${p.provider}`} className={styles.small} hidden={openWaiting !== p.provider}>{t(p.waiting ?? '')}</p>
+              <p id={`${waitingId}-${p.provider}`} className={styles.small} hidden={openWaiting !== p.provider}>{t(reason)}</p>
             </>}
+          {path && <><Link className={`${styles.secondary} ${styles.sharePath}`} href={path.href}>{t(path.label)}</Link><p className={styles.small}>{t(path.note)}</p></>}
         </li>;
       })}
     </ul>
