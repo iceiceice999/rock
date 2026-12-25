@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { defineCombination } from '../lib/eve-combination.ts';
+import { defineCombination, EVE_PARENTS_MAX, EVE_PARENTS_OVER } from '../lib/eve-combination.ts';
 import { eveCombinationFile, eveCombinationFiles } from '../lib/eve-combination-catalog.ts';
 import { eveWithAgent } from '../lib/eve-combination-rebuild.ts';
 import { eveCombinationFromDiscovery, eveDiscoverFromDemand } from '../lib/eve-discover.ts';
@@ -20,10 +20,11 @@ import * as formLib from '../lib/noah-form.ts';
 import * as readyView from '../lib/noah-ready-view.ts';
 import * as surface from '../lib/noah-surface.ts';
 import {
-  eveCapabilityLabel, eveInheritedUseCount, eveInheritedUseCounts, eveLineageHref, eveLineageTable, eveLineageView, eveRecordParents,
+  eveCapabilityLabel, eveInheritedUseCount, eveInheritedUseCounts, eveLineageHref, eveLineageTable, eveLineageView, eveLineageWithParents, eveRecordParents,
 } from '../lib/eve-agent-lineage.ts';
 import { eveCatalogInheritedUse, eveCatalogInheritedUses, eveCatalogLineage, eveCatalogLineageView } from '../lib/eve-agent-lineage-catalog.ts';
 import { noahLineage } from '../lib/noah-lineage.ts';
+import { noahLineageCast } from '../lib/noah-lineage-cast.ts';
 import { fixture, entry, page as registryPage, markListed } from './fixtures/noah/intake.mjs';
 import { mcpServer } from './fixtures/noah/mcp-server.mjs';
 import { world, familyId, hostOf } from './fixtures/noah/connect-world.mjs';
@@ -375,4 +376,82 @@ void test('Agent detail: /api/noah/intake?id= carries the tree, and the page sho
   await plain.flush();
   assert.equal(plain.find('section').some((node) => node.props['data-noah-lineage'] === ''), false, 'no tree in the reply, no tree on the page');
   assert.match(plain.text(), /Agent 1/u);
+});
+
+// 審議 noah-gene の 8 章の条件 1（R-noah-gene-01）と 4（R-noah-gene-03）。
+void test('R-noah-gene-01: both parents are shown like the children, and all three versions can be opened', () => {
+  const v1 = combo({ id: 'test:three', parents: [{ id: 'test:child', version: 1 }, { id: 'test:other', version: 1 }], steps: [research()] });
+  const v2 = defineCombination({ ...v1, version: 2 }), v3 = defineCombination({ ...v1, version: 3 });
+  const kid = combo({ id: 'test:three-kid', parents: [{ id: 'test:three', version: 3 }], steps: [research()] });
+  const table = eveLineageTable([child, other, v1, v2, v3, kid]);
+  const ui = screen({ fetch: async () => ({ body: {} }) });
+  const hrefOf = (version) => `/noah/engineering/combinations/test%3Athree?version=${version}`;
+  for (const at of [undefined, 1, 2, 3]) {
+    const view = eveLineageView(table, { combination: 'test:three', version: at }), seen = at ?? 3;
+    assert.deepEqual(view.versions.map((v) => [v.version, v.current]), [1, 2, 3].map((v) => [v, v === seen]));
+    const page = ui.mount(COMPONENT, { view }), text = page.text();
+    for (const version of [1, 2, 3]) assert.ok(text.includes(`版 ${version}`), `版 ${version}`);
+    const links = page.find('a').filter((node) => node.props.href.includes('?version='));
+    assert.deepEqual(links.map((node) => node.props.href), [1, 2, 3].filter((v) => v !== seen).map(hrefOf), 'every other version opens');
+    // 古い版を開いている時に、その版を「今の版」と呼ばない。
+    assert.ok(text.includes('版 3 · 今の版'));
+    assert.equal(text.includes(`版 ${seen} · 見ている版`), seen !== 3);
+    // 親は 2 つとも出て、子と同じ大きさの札（同じ class の一覧と札）を使う。
+    assert.deepEqual(view.parents.map((p) => p.key), ['test:child', 'test:other']);
+    const cards = page.find('li').filter((node) => node.props['data-relation']);
+    assert.deepEqual(cards.map((node) => ['題 test:child', '題 test:other', '題 test:three-kid'].find((title) => page.text(node).includes(title))), ['題 test:child', '題 test:other', '題 test:three-kid']);
+    assert.equal(new Set(cards.map((node) => node.props.className)).size, 1);
+  }
+  assert.ok(eveCombinationFile('affiliate:ai-tools:blog:rentracks', 1), 'the page can read an old version');
+});
+
+void test('R-noah-gene-03: 16 parents pass, 17 are refused with the reason, and none are dropped', () => {
+  assert.equal(EVE_PARENTS_MAX, 16);
+  assert.equal(EVE_PARENTS_OVER, '1 回に使える親は 16 まで。先に 2 つずつ合わせてください。');
+  const refused = (error) => error.path === 'parents' && error.message.includes(EVE_PARENTS_OVER);
+  const named = (count) => Array.from({ length: count }, (_, i) => ({ id: `test:p${String(i).padStart(2, '0')}`, version: 1 }));
+  const kid = combo({ id: 'test:many', steps: [research()] });
+  assert.equal(defineCombination({ ...kid, parents: named(16) }).parents.length, 16);
+  assert.throws(() => defineCombination({ ...kid, parents: named(17) }), refused);
+  // 形の重なりで見つかった親と、名乗った親を足して数える。
+  const earlier = named(17).map(({ id }) => combo({ id, steps: [research()] }));
+  assert.deepEqual(eveRecordParents(kid, earlier.slice(0, 16)).parents, named(16));
+  assert.throws(() => eveRecordParents(kid, earlier), refused);
+  const declared = { ...kid, parents: [{ id: 'test:named', version: 1 }] };
+  assert.equal(eveRecordParents(declared, earlier.slice(0, 15)).parents.length, 16);
+  assert.throws(() => eveRecordParents(declared, earlier.slice(0, 16)), refused);
+  // Eve の発見から作る道も、理由を出して止まる。
+  const same = crossed().child;
+  assert.throws(() => crossed(named(17).map(({ id }) => defineCombination({ ...same, id }))), refused);
+  // 姿に出る親は 12 まで。家系図には 13 でも全部出し、そう書く。
+  const ui = screen({ fetch: async () => ({ body: {} }) });
+  for (const count of [12, 13]) {
+    const page = ui.mount(COMPONENT, { view: eveLineageView(eveLineageTable([defineCombination({ ...kid, parents: named(count) })]), { combination: kid.id }) });
+    assert.equal(page.find('li').filter((node) => node.props['data-relation']).length, count);
+    assert.equal(page.text().includes('姿に出る親は 12 までです。'), count > 12);
+  }
+});
+
+void test('a private parent is counted, but its name and number never reach the page', () => {
+  const table = eveLineageTable([]);
+  const base = eveLineageView(table, { part: 'noah:merged' });
+  const view = eveLineageWithParents(base, [
+    { ref: 'secret-tool-1', title: '秘密の名前 1', isPublic: false },
+    { ref: 'noah:open', title: '公開の親', isPublic: true },
+    { ref: 'secret-tool-2', title: '秘密の名前 2', isPublic: undefined },
+    { ref: 'noah:open', title: '公開の親', isPublic: true },
+  ]);
+  assert.deepEqual(base.parents, [], 'the original tree is unchanged');
+  assert.equal(view.parents.length, 3);
+  const cast = noahLineageCast(table, view);
+  assert.doesNotMatch(JSON.stringify([view, cast]), /secret|秘密/u);
+  const ui = screen({ fetch: async () => ({ body: {} }) });
+  for (const props of [{ view }, { view, cast }]) {
+    const page = ui.mount(COMPONENT, props);
+    const cards = page.find('li').filter((node) => node.props['data-relation']);
+    assert.deepEqual(cards.map((node) => page.text(node) === '非公開の親'), [true, false, true], 'nothing but the words');
+    assert.ok(page.text(cards[1]).includes('公開の親') && page.text(cards[1]).includes('元にした Agent'));
+    assert.deepEqual(page.find('a').map((node) => node.props.href), ['/noah/ready/agent?id=noah%3Aopen']);
+    assert.ok(!page.text().includes('元にした Agent の記録が無い'));
+  }
 });

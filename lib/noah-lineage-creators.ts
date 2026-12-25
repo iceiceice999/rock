@@ -13,16 +13,17 @@
  * - 一度訪ねた名義の鍵は、もう訪ねない（自分自身が祖先にいる輪でも止まる。後の代に同じ祖先が出ても、早い代の 1 回だけ数える）。
  * - 推測で親を足さない。表に無い親子は、無い。
  */
+import { AKIRA_LINEAGE_GENERATIONS } from './noah-akira-config.ts';
 import {
   noahFraction, noahFractionAdd, noahFractionCompare, noahFractionMul, noahFractionNumber, noahGenomeLine,
   type NoahFraction, type NoahGenome, type NoahGenomeLookup, type NoahGenomeRef,
 } from './noah-genome.ts';
 
-/** 祖先の代の数（akiraLineageShares の AKIRA_LINEAGE_GENERATIONS と同じ。こちらは DB を引く側の上限）。 */
-export const NOAH_LINEAGE_GENERATIONS = 5;
+/** 祖先の代の数。値は、割合と同じ所（lib/noah-akira-config.ts）で決める。こちらは DB を引く側の上限。 */
+export const NOAH_LINEAGE_GENERATIONS = AKIRA_LINEAGE_GENERATIONS;
 /** 1 代で読む親子の行の上限。これを超える時は、途中で切らずに止める（読めた分だけで払うと、額が合わなくなるため）。 */
 export const NOAH_LINEAGE_ROWS_MAX = 5000;
-/** 1 つの子に書ける親の数。1 つの batch（D1 は 1 回 50 文まで）で全部書くため、45 まで。 */
+/** 1 つの子に書ける親の数。行は最初の 1 回しか書かないので、版を重ねても、この数を超えない。 */
 export const NOAH_LINEAGE_PARENTS_MAX = 45;
 
 export type NoahLineageCreator = { readonly ownerId: string; readonly weight: number };
@@ -45,6 +46,8 @@ const plain = (value: unknown, max: number): value is string => {
 };
 const isKey = (value: unknown): value is string => plain(value, 300);
 const isOwner = (value: unknown): value is string => plain(value, 64);
+/** 記録にあった作者。owner の id の形でない時は、空（null）。 */
+export const noahLineageOwner = (value: unknown): string | null => (isOwner(value) ? value : null);
 const isWeight = (num: unknown, den: unknown) =>
   Number.isSafeInteger(num) && Number.isSafeInteger(den) && (num as number) >= 1 && (den as number) >= (num as number);
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -137,13 +140,19 @@ export function noahLineageCreators(db: Database) {
 export type NoahParentInput = { familyKey: string; weight: { num: number; den: number }; ownerId: string | null };
 
 /**
- * 親子を書く（親が決まる所が呼ぶ）。1 つの batch で、全部書くか、何も書かないか。足すだけで、書いた行は変えない（同じ親子の 2 回目は何もしない）。
+ * 親子を書く文を作る（確かめてから。1 つでも正しくなければ投げる）。足すだけで、書いた行は変えない。
+ * 仮の決め（根拠 R-noah-gene-04）: 親は、最初の公開で決まる。もう行がある子には、親が同じでも違っても、1 行も足さない。
+ * だから、親の全部を 1 つの文で入れる（子の行の有無は、その文が 1 行目を入れる前に見る。公開が同時に 2 つ来ても、片方の親だけが全部入る）。
+ * 公開の入口（lib/noah-publication-parents.ts）は、公開の状態に変える文と同じ batch に入れる。only は、行を書く条件。
  * 重みの合計は 1 以下（自分の単位の分は、親に入らない）。作者は、書く時に記録から分かっている物だけ（分からない時は null。推測で入れない）。
  */
-export async function noahAgentParentsRecord(db: Database, input: { familyKey: string; parents: readonly NoahParentInput[]; at: number }) {
+export function noahAgentParentStatements(
+  db: Pick<D1Database, 'prepare'>, input: { familyKey: string; parents: readonly NoahParentInput[]; at: number },
+  only: { sql: string; args: readonly (string | number)[] } = { sql: '1', args: [] },
+): D1PreparedStatement[] {
   if (!isKey(input.familyKey)) throw new RangeError('Noah lineage key is invalid');
   if (!Number.isSafeInteger(input.at) || input.at < 0) throw new RangeError('Noah lineage time is invalid');
-  if (input.parents.length === 0) return { written: 0 };
+  if (input.parents.length === 0) return [];
   if (input.parents.length > NOAH_LINEAGE_PARENTS_MAX) throw new RangeError('Noah lineage has too many parents');
   const seen = new Set<string>();
   let total = noahFraction(0);
@@ -155,13 +164,22 @@ export async function noahAgentParentsRecord(db: Database, input: { familyKey: s
     total = noahFractionAdd(total, noahFraction(parent.weight.num, parent.weight.den));
   }
   if (noahFractionCompare(total, noahFraction(1)) > 0) throw new RangeError('Noah lineage weights add up to more than 1');
-  const statements = input.parents.map((parent) => {
+  const rows = input.parents.map((parent) => {
     const reduced = noahFraction(parent.weight.num, parent.weight.den);
-    return db.prepare(
-      `INSERT OR IGNORE INTO noah_agent_parents (family_key, parent_family_key, weight_num, weight_den, parent_owner_id, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)`,
-    ).bind(input.familyKey, parent.familyKey, Number(reduced.n), Number(reduced.d), parent.ownerId, input.at);
+    return [parent.familyKey, Number(reduced.n), Number(reduced.d), parent.ownerId];
   });
+  return [db.prepare(
+    `INSERT INTO noah_agent_parents (family_key, parent_family_key, weight_num, weight_den, parent_owner_id, created_at)
+      SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]'), ?
+        FROM json_each(?)
+        WHERE NOT EXISTS (SELECT 1 FROM noah_agent_parents WHERE family_key=?) AND (${only.sql})`,
+  ).bind(input.familyKey, input.at, JSON.stringify(rows), input.familyKey, ...only.args)];
+}
+
+/** 親子だけを書く。全部書くか、何も書かないか（もう行がある子には、何も書かない）。 */
+export async function noahAgentParentsRecord(db: Database, input: { familyKey: string; parents: readonly NoahParentInput[]; at: number }) {
+  const statements = noahAgentParentStatements(db, input);
+  if (statements.length === 0) return { written: 0 };
   const results = await db.batch(statements);
   return { written: results.reduce((sum, result) => sum + Number(result.meta?.changes ?? 0), 0) };
 }

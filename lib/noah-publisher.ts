@@ -5,6 +5,7 @@ import { isReleasePackageKey } from './noah-release-contract.mjs';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError, noahUploadId } from './noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
+import { noahGenePermissions } from './noah-gene-permission.ts';
 import { SkySubmissionError } from './sky-submission.ts';
 import { parseSkyToolPackage, skyToolPackageKey, skyToolPackageSha256 } from './sky-tool-package.ts';
 import { skyToolPackageStore, type SkyToolPackageStatus } from './sky-tool-package-store.ts';
@@ -12,7 +13,7 @@ import { stageNoahReleaseSource, noahPublicationSourceReference } from './noah-r
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
 const states: SkyToolPackageStatus[] = ['submitted','published_declared','verified','rejected','revoked'];
-export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'>; authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get' | 'put'> }) {
+export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'> & Partial<Pick<D1Database,'batch'>>; authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get' | 'put'>; /** 設定 NOAH_GENE_MERGE。閉じている時は、「親にしてよい」の印を読まず、書かない。 */ geneOpen?: boolean }) {
   const store = skyToolPackageStore(deps.db);
   async function handle(request: Request, mutation: boolean, fn: (owner: string) => Promise<Response>) {
     try {
@@ -68,7 +69,7 @@ export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'>; a
         return response;
       } catch (e) { return json({ error: 'カバーを確認できません。' }, e instanceof NoahAgentError ? e.status : 503); }
     },
-    list: (r: Request) => handle(r,false,async owner=>json({packages:await store.listOwner(owner),ownerScope:await ownerScopeFor(owner)})),
+    list: (r: Request) => handle(r,false,async owner=>json({packages:await store.listOwner(owner),ownerScope:await ownerScopeFor(owner),...(deps.geneOpen?{geneParents:await noahGenePermissions(deps.db).allowed(owner)}:{})})),
     create: (r: Request) => handle(r,true,async owner=>{
       const { payload: v, file } = await creationInput(r);
       const c=v.confirmations as Record<string,unknown> | undefined;
@@ -102,6 +103,13 @@ export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'>; a
     }),
     transition: (r: Request) => handle(r,true,async owner=>{
       const v=await input(r);
+      // 「ほかの Agent の親にしてよい」の印（W-noah-gene-3）。版ではなく、Agent 1 つに 1 つ。
+      if (deps.geneOpen && v.action==='gene_parent') {
+        if (Object.keys(v).some(k=>!['action','toolId','allowed'].includes(k)) || typeof v.toolId!=='string' || !/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(v.toolId) || typeof v.allowed!=='boolean') throw new SkySubmissionError('対象のAgentと印を確認してください。');
+        const permissions=noahGenePermissions(deps.db);
+        await permissions.set(owner,v.toolId,v.allowed);
+        return json({geneParents:await permissions.allowed(owner),ownerScope:await ownerScopeFor(owner)});
+      }
       if (Object.keys(v).some(k=>!['action','packageKey','manifestSha256','status'].includes(k)) || !['submit','withdraw'].includes(String(v.action)) || typeof v.packageKey!=='string' || !/^[a-z0-9]+(?:[.-][a-z0-9]+)+@[0-9]+\.[0-9]+\.[0-9]+$/.test(v.packageKey) || typeof v.manifestSha256!=='string' || !/^[0-9a-f]{64}$/.test(v.manifestSha256) || !states.includes(v.status as SkyToolPackageStatus)) throw new SkySubmissionError('対象の版・状態・操作を確認してください。');
       const current=await store.getOwner(owner,v.packageKey);
       if (!current || current.manifestSha256!==v.manifestSha256) throw new SkySubmissionError('対象が見つからないか、版が変わりました。',409);

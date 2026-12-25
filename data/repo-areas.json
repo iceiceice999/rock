@@ -476,6 +476,8 @@
         "data/noah-*/**",
         "public/noah/**",
         "public/noah-*/**",
+        "design/avokado-entrance/**",
+        "tests/avokado-entrance.test.mjs",
         "design/noah-creatures/**",
         "design/noah-logo-proposals/**",
         "design/noah-mascot/**",

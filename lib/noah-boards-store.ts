@@ -12,7 +12,7 @@ import {
   type NoahPinCandidate, type NoahPinCursor, type NoahPinSources, type NoahPinTopic, type NoahPixieEdge,
 } from './noah-pins.ts';
 
-export type BoardsDependencies = { db: IntakeDb; now?: () => number; uuid?: () => string; decoratePins?: (pins: NoahPin[]) => Promise<NoahPin[]> };
+export type BoardsDependencies = { /** 生まれの記録の台帳（NOAH_AGENT_BIRTHS=on の時だけ true。lib/noah-agent-birth-store.ts）。 */ births?: boolean; db: IntakeDb; now?: () => number; uuid?: () => string; decoratePins?: (pins: NoahPin[]) => Promise<NoahPin[]> };
 export type NoahBoard = { id: string; name: string; visibility: 'private' | 'public'; pins: number; followers: number; revision: number; mine: boolean; following: boolean; covers: { id: string; name: string; topic: NoahPinTopic }[] };
 export type NoahPin = NoahReadyListItem & { topic: NoahPinTopic; shape: 0 | 1 | 2; savedIn: string[] };
 
@@ -80,7 +80,7 @@ export function createNoahBoardsStore(deps: BoardsDependencies) {
 
   /** 系列の ID の並びから、ピンを作る（並びはそのまま。載せていない物は落ちる）。savedIn は、その本人のボードのうち、その Agent を保存している物。 */
   async function pins(ids: readonly string[], owner: string | null): Promise<NoahPin[]> {
-    const items = await noahReadyItems(db, ids, owner !== null);
+    const items = await noahReadyItems(db, ids, owner !== null, false, deps.births);
     const saved = new Map<string, string[]>();
     if (owner && items.length) {
       for (const part of chunk(items.map((item) => item.id), 80)) {
@@ -89,7 +89,7 @@ export function createNoahBoardsStore(deps: BoardsDependencies) {
         }
       }
     }
-    const result=items.map((item) => ({ ...item, topic: noahPinTopic(item.name, item.summary), shape: noahPinShape(item.id), savedIn: saved.get(item.id) ?? [] }));
+    const result=items.map((item) => ({ ...item, topic: item.topic ?? noahPinTopic(item.name, item.summary), shape: noahPinShape(item.id), savedIn: saved.get(item.id) ?? [] }));
     return deps.decoratePins ? deps.decoratePins(result) : result;
   }
   const candidate = (pin: NoahPin): NoahPinCandidate => ({ id: pin.id, provider: pin.provider, topic: pin.topic });

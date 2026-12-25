@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="584" viewBox="0 0 1000 584" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="12">
 <title id="t">仕様の年表の全体図</title>
-<desc id="d">分野ごとに、決めた日を丸で並べた図。2026-08-23 から 2026-12-25 まで、点は 1051。丸の色は、その日で一番多い状態。</desc>
+<desc id="d">分野ごとに、決めた日を丸で並べた図。2026-08-23 から 2026-12-25 まで、点は 1056。丸の色は、その日で一番多い状態。</desc>
 <line x1="260" y1="32" x2="260" y2="544" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>
 <text x="263" y="26" fill="#878787">2026-08</text>
 <line x1="405.9" y1="32" x2="405.9" y2="544" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>
@@ -147,7 +147,7 @@
 <circle cx="890.6" cy="194" r="5.6" fill="#EF9F27"><title>トークン（ニューロン・計算枠） 2026-12-13: 3 点</title></circle>
 <circle cx="947.1" cy="194" r="5.1" fill="#1D9E75"><title>トークン（ニューロン・計算枠） 2026-12-25: 2 点</title></circle>
 <text x="250" y="226" text-anchor="end" fill="#878787" textLength="240" lengthAdjust="spacingAndGlyphs">マーケットプレイス（売り買い・評価額・予測）</text>
-<line x1="805.9" y1="222" x2="932.9" y2="222" stroke="#878787" stroke-width="1"/>
+<line x1="805.9" y1="222" x2="947.1" y2="222" stroke="#878787" stroke-width="1"/>
 <circle cx="805.9" cy="222" r="4.5" fill="#EF9F27"><title>マーケットプレイス（売り買い・評価額・予測） 2026-11-25: 1 点</title></circle>
 <circle cx="810.6" cy="222" r="5.6" fill="#EF9F27"><title>マーケットプレイス（売り買い・評価額・予測） 2026-11-26: 3 点</title></circle>
 <circle cx="815.3" cy="222" r="4.5" fill="#E24B4A"><title>マーケットプレイス（売り買い・評価額・予測） 2026-11-27: 1 点</title></circle>
@@ -159,6 +159,7 @@
 <circle cx="895.3" cy="222" r="4.5" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-14: 1 点</title></circle>
 <circle cx="928.2" cy="222" r="5.1" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-21: 2 点</title></circle>
 <circle cx="932.9" cy="222" r="4.5" fill="#EF9F27"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-22: 1 点</title></circle>
+<circle cx="947.1" cy="222" r="5.1" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-25: 2 点</title></circle>
 <text x="250" y="254" text-anchor="end" fill="#878787">お金（決済・払い出し・定期便）</text>
 <line x1="382.4" y1="250" x2="947.1" y2="250" stroke="#878787" stroke-width="1"/>
 <circle cx="382.4" cy="250" r="4.5" fill="#B3B3B3"><title>お金（決済・払い出し・定期便） 2026-08-27: 1 点</title></circle>
@@ -348,7 +349,7 @@
 <circle cx="848.2" cy="446" r="4.5" fill="#EF9F27"><title>見た目・ブランド・入口 2026-12-04: 1 点</title></circle>
 <circle cx="852.9" cy="446" r="6" fill="#1D9E75"><title>見た目・ブランド・入口 2026-12-05: 4 点</title></circle>
 <circle cx="857.6" cy="446" r="4.5" fill="#EF9F27"><title>見た目・ブランド・入口 2026-12-06: 1 点</title></circle>
-<circle cx="867.1" cy="446" r="5.6" fill="#E24B4A"><title>見た目・ブランド・入口 2026-12-08: 3 点</title></circle>
+<circle cx="867.1" cy="446" r="5.6" fill="#1D9E75"><title>見た目・ブランド・入口 2026-12-08: 3 点</title></circle>
 <circle cx="881.2" cy="446" r="5.1" fill="#1D9E75"><title>見た目・ブランド・入口 2026-12-11: 2 点</title></circle>
 <circle cx="885.9" cy="446" r="4.5" fill="#EF9F27"><title>見た目・ブランド・入口 2026-12-12: 1 点</title></circle>
 <circle cx="890.6" cy="446" r="5.6" fill="#1D9E75"><title>見た目・ブランド・入口 2026-12-13: 3 点</title></circle>
@@ -421,7 +422,7 @@
 <circle cx="848.2" cy="502" r="6" fill="#1D9E75"><title>取り入れた外の仕組み 2026-12-04: 4 点</title></circle>
 <circle cx="852.9" cy="502" r="7" fill="#1D9E75"><title>取り入れた外の仕組み 2026-12-05: 7 点</title></circle>
 <circle cx="857.6" cy="502" r="4.5" fill="#EF9F27"><title>取り入れた外の仕組み 2026-12-06: 1 点</title></circle>
-<circle cx="867.1" cy="502" r="4.5" fill="#E24B4A"><title>取り入れた外の仕組み 2026-12-08: 1 点</title></circle>
+<circle cx="867.1" cy="502" r="4.5" fill="#EF9F27"><title>取り入れた外の仕組み 2026-12-08: 1 点</title></circle>
 <circle cx="881.2" cy="502" r="6" fill="#EF9F27"><title>取り入れた外の仕組み 2026-12-11: 4 点</title></circle>
 <circle cx="885.9" cy="502" r="4.5" fill="#B3B3B3"><title>取り入れた外の仕組み 2026-12-12: 1 点</title></circle>
 <circle cx="890.6" cy="502" r="4.5" fill="#1D9E75"><title>取り入れた外の仕組み 2026-12-13: 1 点</title></circle>
@@ -442,7 +443,7 @@
 <circle cx="914.1" cy="530" r="6" fill="#B3B3B3"><title>そのほか 2026-12-18: 4 点</title></circle>
 <circle cx="918.8" cy="530" r="4.5" fill="#E24B4A"><title>そのほか 2026-12-19: 1 点</title></circle>
 <circle cx="932.9" cy="530" r="5.1" fill="#1D9E75"><title>そのほか 2026-12-22: 2 点</title></circle>
-<circle cx="947.1" cy="530" r="6" fill="#B3B3B3"><title>そのほか 2026-12-25: 4 点</title></circle>
+<circle cx="947.1" cy="530" r="7" fill="#B3B3B3"><title>そのほか 2026-12-25: 7 点</title></circle>
 <circle cx="260" cy="564" r="5" fill="#1D9E75"/>
 <text x="270" y="568" fill="#878787">コードあり</text>
 <circle cx="390" cy="564" r="5" fill="#EF9F27"/>

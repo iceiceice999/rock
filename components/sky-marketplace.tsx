@@ -49,6 +49,10 @@ import NoahReleaseDownloads from './noah-release-downloads';
 import NoahLinkArrival from './noah-link-arrival';
 import NoahGuidedDetail from './noah-guided-detail';
 import NoahLoading from './noah-loading';
+import NoahAgentLineage from './noah-agent-lineage';
+import NoahGeneMerge from './noah-gene-merge';
+import type { EveLineageView } from '@/lib/eve-agent-lineage';
+import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
 import detailStyles from './noah-project-detail.module.css';
 import { CommerceNavigation, MarketplacePurchase, commerceAmount, usePublicCommerceOffers } from '@/components/sky-commerce';
 import { includedRockstarServicePackageKeys } from '@/lib/rockstar-service-package-access';
@@ -94,6 +98,9 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
   const [marketKind, setMarketKind] = useState<MarketKind>('all');
   const [category, setCategory] = useState('すべて');
   const [registry, setRegistry] = useState<RegistryItem[]>([]);
+  // 掲載ページの家系図と、「ほかの Agent と合わせる」を出す版（lib/noah-package-lineage.ts）。1 つの版を開いた返事にだけ入る。
+  const [mergeKey, setMergeKey] = useState<string | null>(null);
+  const [family, setFamily] = useState<{ packageKey: string; view: EveLineageView; cast?: NoahLineageCast } | null>(null);
   const [registryState, setRegistryState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [includedPackageKeys, setIncludedPackageKeys] = useState<Set<string>>(() => new Set());
   const [entitlementReadState, setEntitlementReadState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
@@ -112,10 +119,12 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
     fetch(registryUrl, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Registry unavailable');
-        const data = (await response.json()) as { packages?: RegistryItem[] };
+        const data = (await response.json()) as { packages?: RegistryItem[]; lineage?: EveLineageView; lineageCast?: NoahLineageCast; geneMerge?: boolean };
         setRegistry((data.packages ?? []).filter((item) =>
           item.status === 'verified' && item.installable === true,
         ));
+        setMergeKey(detailsOnly && initialPackageKey && data.geneMerge ? initialPackageKey : null);
+        setFamily(detailsOnly && initialPackageKey && data.lineage ? { packageKey: initialPackageKey, view: data.lineage, cast: data.lineageCast } : null);
         setRegistryState('ready');
       })
       .catch((error: unknown) => {
@@ -254,6 +263,8 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
     if (initialPackageState === 'pending') return <NoahLoading label="利用条件を確認しています…" variant="page" />;
     if (activeSelection) {
       const { manifest, packageKey, manifestSha256 } = activeSelection;
+      // 「ほかの Agent と合わせる」（W-noah-gene-3）。家系図がある時は「親」の近く、無い時は同じ場所に入口だけ。
+      const merge = mergeKey === packageKey ? <NoahGeneMerge key={packageKey} base={{ key: manifest.id, name: manifest.name }} /> : null;
       return <NoahGuidedDetail
         id={manifest.id}
         agentNumber={'market:package:' + manifest.id}
@@ -275,6 +286,8 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
           <div><dt>権限</dt><dd>{manifest.capabilities.permissions.join(' / ') || '追加権限なし'}</dd></div>
         </dl>
         {host && registryHostMismatch(manifest.capabilities.executionTargets, host) && <p>{registryHostMismatch(manifest.capabilities.executionTargets, host)}</p>}
+        {/* 家系図。一覧の Agent の詳細（components/noah-ready-detail.tsx）と同じ、節の最後。親も子も記録に無い時は出さない。 */}
+        {family?.packageKey === packageKey ? <NoahAgentLineage view={family.view} name={manifest.name} cast={family.cast} merge={merge} /> : merge}
       </NoahGuidedDetail>;
     }
     if (selectedAi) return <NoahGuidedDetail

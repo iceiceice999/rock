@@ -91,6 +91,9 @@ export const eveStepIsOutward = (step: EveStep) =>
 const ID = /^[a-z0-9][a-z0-9:._-]{0,95}$/u;
 const HASH = /^[a-f0-9]{12,64}$/u;
 const MAX_STEPS = 64;
+/** 1 回の組み合わせで「元にした親」にできる数。超えた時は、黙って切らずに断る（R-noah-gene-03）。 */
+export const EVE_PARENTS_MAX = 16;
+export const EVE_PARENTS_OVER = `1 回に使える親は ${EVE_PARENTS_MAX} まで。先に 2 つずつ合わせてください。`;
 
 // ---------------------------------------------------------------------------
 // 形（defineCombination）
@@ -131,8 +134,9 @@ export function defineCombination(input: EveCombination): EveCombination {
     input.author?.kind === 'eve' || (input.author?.kind === 'person' && text(input.author.id, 64)),
     'author', 'eve か、person と作者の id です。',
   );
+  need(!Array.isArray(input.parents) || input.parents.length <= EVE_PARENTS_MAX, 'parents', EVE_PARENTS_OVER);
   need(
-    input.parents === undefined || (Array.isArray(input.parents) && input.parents.length <= 16 &&
+    input.parents === undefined || (Array.isArray(input.parents) &&
       input.parents.every((parent) => parent && typeof parent.id === 'string' && ID.test(parent.id) && parent.id !== input.id &&
         Number.isSafeInteger(parent.version) && parent.version >= 1) &&
       new Set(input.parents.map((parent) => parent.id)).size === input.parents.length),

@@ -52,6 +52,7 @@ import { NOAH_EVE_BUILD_RECORD_MESSAGES } from './noah-i18n-eve-build-record.ts'
 import { NOAH_IDENTITY_SEAL_MESSAGES } from './noah-i18n-identity-seal.ts';
 import { NOAH_HANDS_MESSAGES } from './noah-i18n-hands.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
+import { NOAH_GENE_MESSAGES } from './noah-i18n-gene.ts';
 import { NOAH_MARKET_DETAIL_MESSAGES } from './noah-i18n-market-detail.ts';
 import { NOAH_DETAIL_TOP_MESSAGES } from './noah-i18n-detail-top.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
@@ -154,6 +155,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_MANAGEMENT_MESSAGES,
   ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,
+  ...NOAH_GENE_MESSAGES,
   ...NOAH_WORK_SHARE_MESSAGES,
   ...NOAH_REFERRAL_MESSAGES,
   ...NOAH_STOREFRONT_MESSAGES,
