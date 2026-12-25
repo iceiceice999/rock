@@ -35,11 +35,13 @@ export type NoahConnectShare = {
   busy: boolean; setBusy: (busy: boolean) => void; error: string; setError: (error: string) => void; notice: string; setNotice: (notice: string) => void;
   /** 進んでいる操作があるか。押した時に、その場で立てる（描き直しを待たない）。 */
   lockRef: { current: boolean };
+  /** 応答が届かなかった「接続」の操作 ID。もう片方のボタンで押し直しても、同じ ID で送る。 */
+  operationRef: { current: string | null };
 };
 export function useNoahConnectShare(): NoahConnectShare {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const lockRef = useRef(false);
-  return { busy, setBusy, error, setError, notice, setNotice, lockRef };
+  const lockRef = useRef(false), operationRef = useRef<string | null>(null);
+  return { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef };
 }
 
 export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline, connectLabel, share, second = false }: {
@@ -75,14 +77,14 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   const {t}=useNoahLocale();
 
   const own = useNoahConnectShare();
-  const { busy, setBusy, error, setError, notice, setNotice, lockRef } = share ?? own;
+  const { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef: operation } = share ?? own;
   const [confirmation, setConfirmation] = useState<boolean | null>(null);
   const confirmationId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => { if (confirmation !== null) cancel.current?.focus(); }, [confirmation]);
   // 応答が届かなかった「接続」は、押し直した時に、同じ操作 ID で送る（行と握手が増えない）。応答が届いたら、次は新しい ID。
-  const operation = useRef<string | null>(null), started = useRef(false);
+  const started = useRef(false);
   const sound = useRef<NoahConnectionSound | null>(null), feedbackPending = useRef(false), inFlight = useRef(false);
   const detail = noahReadyDetailHref(agentId, { tool: initialTool, from: packageId });
   const base = noahConnectButtonView({ connection, busy, listed });
