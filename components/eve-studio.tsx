@@ -37,8 +37,10 @@ async function trialRequest(owner: string, who: TrialTarget, signal: AbortSignal
 }
 
 /** 接続して 1 回頼み、返った文章を受け取る。試運転と、1 回押しで作った後の試しが使う。onJob は、結果を後で確かめ直せる依頼の番号（無くなった時は undefined）。 */
-export async function trialText({owner,who,signal,plan,prompt,jobId,onJob}: {
+export async function trialText({owner,who,signal,plan,prompt,jobId,onJob,onStarted}: {
   owner: string; who: TrialTarget; signal: AbortSignal; plan?: EveChatPlan; prompt: string; jobId?: string; onJob: (id?: string)=>void;
+  /** クラウドが、その回を受け付けた事を確かめた時に呼ぶ。 */
+  onStarted?: ()=>void;
 }) {
   const started=Date.now();
   const wait=async()=>{
@@ -57,6 +59,7 @@ export async function trialText({owner,who,signal,plan,prompt,jobId,onJob}: {
     jobId=crypto.randomUUID();onJob(jobId);
     job=(await trialRequest(owner,who,signal,{action:'start',connectionId:connection.id,jobId,...(plan ? {trialPlan:plan} : {}),prompt})).job;
   } else job=(await trialRequest(owner,who,signal,undefined,jobId)).job;
+  if(job?.id===jobId) onStarted?.();
   while(job?.id===jobId && ['queued','running'].includes(job.state)){
     await wait();
     job=(await trialRequest(owner,who,signal,undefined,jobId)).job;

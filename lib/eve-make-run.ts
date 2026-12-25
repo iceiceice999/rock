@@ -13,13 +13,31 @@ import type { JevTrialNeed } from './jev-trial.ts';
 export const EVE_MAKE_RUN_KEY = 'eve-make-run-v1';
 /** 押してから、最初の工程を出すまでの上限（候補）。 */
 export const EVE_MAKE_FIRST_STEP_MS = 1000;
-/** これを超えて作っている時は、閉じてよい事と、知らせで戻れる事を出す（候補）。 */
+/** これを超えて作っている時は、閉じてよいかどうかを出す（候補）。本人を待った時間は、数えない。 */
 export const EVE_MAKE_LONG_MS = 10 * 60_000;
 /** これを超えてもできない時は、理由を出して番を閉じる（候補）。 */
 export const EVE_MAKE_CLOSE_MS = 24 * 3_600_000;
-export const EVE_MAKE_LONG_NOTE = 'まだ作っています。閉じても大丈夫です。できたら知らせます。';
+/**
+ * 長く作っている時の文。本当の事だけを言う（知らせは、クラウドに残る「試した回」の記録から鳴る）。
+ * - HERE: 試す回をクラウドがまだ受け付けていない間（言葉を送る・設計・作る）。閉じると止まる。
+ * - TOLD: 試す回をクラウドが受け付けた後で、本人が知らせを開いている時。
+ * - LATER: 同じ時で、知らせを開いていない・分からない時。
+ */
+export const EVE_MAKE_LONG_HERE_NOTE = 'まだ作っています。閉じると、ここで止まります。次に開くと、続きから進められます。';
+export const EVE_MAKE_LONG_TOLD_NOTE = '閉じても大丈夫です。試し終わったら知らせます。';
+export const EVE_MAKE_LONG_LATER_NOTE = '閉じても大丈夫です。次にここを開くと、結果が出ます。';
 export const EVE_MAKE_CLOSED_NOTE = 'できませんでした。24 時間たっても作り終わらなかったので、止めました。';
 export const EVE_MAKE_BACK_NOTE = '作る途中で、画面が閉じました。続きから進められます。';
+
+/** 長く作っている時の文を選ぶ。cloud は、試す回をクラウドが受け付けたか。push は、本人が知らせを開いているか（分からない時は false）。 */
+export const eveMakeLongNote = (view: Pick<EveOneTapView, 'done' | 'cloud'>, push: boolean) =>
+  view.done !== 3 || !view.cloud ? EVE_MAKE_LONG_HERE_NOTE : push ? EVE_MAKE_LONG_TOLD_NOTE : EVE_MAKE_LONG_LATER_NOTE;
+/** 知らせの設定の口（GET /api/noah/push）の返事から、この本人の知らせが、今鳴るかを読む。形が違う時・違う本人の時は false。 */
+export function eveMakePushOn(value: unknown, owner: string): boolean {
+  const data = value as { ownerScope?: unknown; enabled?: unknown; devices?: unknown } | null;
+  return !!data && typeof data === 'object' && data.ownerScope === owner && data.enabled === true
+    && Array.isArray(data.devices) && data.devices.some(device => (device as { state?: unknown } | null)?.state === 'enabled');
+}
 
 export type EveMakeRunStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export type EveMakeRun = {
@@ -30,6 +48,8 @@ export type EveMakeRun = {
   chat: string;
   /** 押した時刻。 */
   startedAt: number;
+  /** 本人を待った時間の合計（ミリ秒）と、今待っている時は、その始まりの時刻。作っている時間（EVE_MAKE_LONG_MS）に数えない。 */
+  waited?: number; waitAt?: number;
   /** 本当に終わった段（lib/eve-one-tap.ts の done と同じ。0〜4）。 */
   done: number;
   state: EveOneTapView['state'];
@@ -46,6 +66,7 @@ export type EveMakeRun = {
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const id = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
+const count = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const STATES = ['running', 'ask', 'confirm', 'full', 'stopped'], NEXTS = ['send', 'build', 'trial', 'remake'];
 const KINDS = ['maxChars', 'minChars', 'maxLines', 'minLines'];
 function needs(value: unknown): JevTrialNeed[] | null {
@@ -69,6 +90,7 @@ export function eveMakeRunParse(raw: unknown): EveMakeRun | null {
   const kept = needs(run.needs), missing = run.missing === undefined ? undefined : needs(run.missing);
   if (run.v !== 1 || typeof run.owner !== 'string' || !run.owner || run.owner.length > 200 || !id(run.chat)
     || typeof run.startedAt !== 'number' || !Number.isFinite(run.startedAt) || run.startedAt <= 0
+    || [run.waited, run.waitAt].some(value => value !== undefined && !count(value))
     || !Number.isInteger(run.done) || (run.done as number) < 0 || (run.done as number) > 4
     || !STATES.includes(run.state as string) || !Number.isInteger(run.remakes) || (run.remakes as number) < 0 || (run.remakes as number) > 100
     || (run.next !== undefined && !NEXTS.includes(run.next as string))
@@ -77,6 +99,7 @@ export function eveMakeRunParse(raw: unknown): EveMakeRun | null {
     || !kept || missing === null) return null;
   return { v: 1, owner: run.owner, chat: run.chat, startedAt: run.startedAt, done: run.done as number, state: run.state as EveMakeRun['state'], remakes: run.remakes as number,
     ...(run.next ? { next: run.next as EveMakeRun['next'] } : {}), ...(run.designId ? { designId: run.designId as string } : {}), ...(run.agentId ? { agentId: run.agentId as string } : {}),
+    ...(run.waited ? { waited: run.waited as number } : {}), ...(run.waitAt ? { waitAt: run.waitAt as number } : {}),
     ...(run.jobId ? { jobId: run.jobId as string } : {}), ...(run.acceptance ? { acceptance: run.acceptance as string } : {}), needs: kept, ...(missing ? { missing } : {}) };
 }
 /** この端末の置き場。使えない時は null（控え無しで、今までどおりに動く）。 */
@@ -98,16 +121,17 @@ export function eveMakeRunClear(storage: EveMakeRunStorage | null | undefined) {
 }
 /** 番を閉じる時刻を過ぎたか。 */
 export const eveMakeRunClosed = (startedAt: number, now: number) => now - startedAt > EVE_MAKE_CLOSE_MS;
-/** 閉じてよい事を出す時刻を過ぎたか。 */
+/** 長く作っている時の文を出す時刻を過ぎたか。startedAt は、押した時刻に、本人を待った時間を足した物。 */
 export const eveMakeRunLong = (startedAt: number, now: number) => now - startedAt >= EVE_MAKE_LONG_MS;
 
 /**
  * 今の画面の進み具合から、控えを作る。終わった番（試験に通った）と、番が無い時は null。
  * ids は、今の番の番号。plan は、作る時に使った合格条件と、設計の文の合格条件。
  */
-export function eveMakeRunOf(view: EveOneTapView | null, at: { owner?: string; chat?: string | null; startedAt: number; designId?: string; agentId?: string; jobId?: string; acceptance?: string; designAcceptance?: string; needs: readonly JevTrialNeed[] }): EveMakeRun | null {
+export function eveMakeRunOf(view: EveOneTapView | null, at: { owner?: string; chat?: string | null; startedAt: number; waited?: number; waitAt?: number; designId?: string; agentId?: string; jobId?: string; acceptance?: string; designAcceptance?: string; needs: readonly JevTrialNeed[] }): EveMakeRun | null {
   if (!view || view.done >= 4 || !at.owner || !at.chat) return null;
   return eveMakeRunParse({ v: 1, owner: at.owner, chat: at.chat, startedAt: at.startedAt, done: view.done, state: view.state, remakes: view.remakes,
+    ...(at.waited ? { waited: at.waited } : {}), ...(at.waitAt ? { waitAt: at.waitAt } : {}),
     ...(view.next ? { next: view.next } : {}), ...(at.designId ? { designId: at.designId } : {}), ...(at.agentId ? { agentId: at.agentId } : {}), ...(at.jobId ? { jobId: at.jobId } : {}),
     ...(at.acceptance && at.acceptance !== at.designAcceptance ? { acceptance: at.acceptance } : {}), needs: [...at.needs], ...(view.missing ? { missing: [...view.missing] } : {}) });
 }

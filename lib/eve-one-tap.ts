@@ -30,6 +30,8 @@ export type EveOneTapView = {
   remakes: number;
   /** 止まった理由（t へ渡す文）。 */
   note?: string;
+  /** 試す回をクラウドが受け付けたか。受け付けた後だけ、画面を閉じても続く。 */
+  cloud?: true;
   /** Jev の判定で足りなかった所。 */
   missing?: readonly JevTrialNeed[];
   /** 次に押せる物（1 つだけ）。 */

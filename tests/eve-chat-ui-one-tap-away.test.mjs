@@ -9,7 +9,7 @@ import * as local from '../lib/eve-chat-local.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 import { EVE_MAKE_KEY, EVE_MAKE_TTL_MS } from '../lib/eve-make-handoff.ts';
-import { EVE_MAKE_BACK_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_CLOSE_MS, EVE_MAKE_LONG_MS, EVE_MAKE_LONG_NOTE, EVE_MAKE_RUN_KEY } from '../lib/eve-make-run.ts';
+import { EVE_MAKE_BACK_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_CLOSE_MS, EVE_MAKE_LONG_HERE_NOTE, EVE_MAKE_LONG_LATER_NOTE, EVE_MAKE_LONG_MS, EVE_MAKE_LONG_TOLD_NOTE, EVE_MAKE_RUN_KEY } from '../lib/eve-make-run.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
 
 const scope = await intent.ownerScopeFor('eve-one-tap-away');
@@ -17,13 +17,14 @@ const TOKEN = '11111111-1111-4111-8111-111111111111', words = '請求書の期�
 const plan = { name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
 
 /** 端末（会話の保存先と、控えの置き場）と、サーバーの側（設計の返事・作った Agent・試した回）。画面を開き直しても、同じ物。 */
-function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日'], hold = {}, owner = scope, confirmEvery = false } = {}) {
+function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日'], hold = {}, owner = scope, confirmEvery = false, push } = {}) {
   const store = new Map(), jobs = new Map(), agents = new Set(), device = new Map(), calls = [];
   const localStorage = { getItem: key => device.get(key) ?? null, setItem: (key, value) => { device.set(key, String(value)); }, removeItem: key => { device.delete(key); } };
   const next = list => (list.length > 1 ? list.shift() : list[0]);
   let now = start;
-  /** 画面を 1 つ開く。ticket=true は、「この Agent を作る」を押して来た時。 */
-  function visit({ ticket = false, search = '?step=create&lang=ja', held } = {}) {
+  /** 画面を 1 つ開く。ticket=true は、「この Agent を作る」を押して来た時。slow は、設計の返事を、slowFrom 回目から待たせる約束。 */
+  function visit({ ticket = false, search = '?step=create&lang=ja', held, slow, slowFrom = 1 } = {}) {
+    let asked = 0;
     const ui = screen({ now, search: ticket ? search + '&make=1' : search, localStorage,
       storage: ticket ? { [EVE_MAKE_KEY]: JSON.stringify({ token: TOKEN, words, expiresAt: now + EVE_MAKE_TTL_MS }) } : {},
       modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
@@ -34,6 +35,7 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
         calls.push({ method, url, body });
         if (url.startsWith('/api/noah/eve-chat')) {
           if (method === 'GET') { if (held) await held; return { body: { ownerScope: owner, available: !hold.down } }; }
+          if (slow && ++asked >= slowFrom) await slow;
           if (confirmEvery && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
           if (hold.chat) return { status: 503, body: { error: '返答を受け取れませんでした。' } };
           return next(chat) ?? { body: { ownerScope: owner, reply: '案です。', plan, candidates: [] } };
@@ -53,6 +55,7 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
           if (!jobs.has(id)) return { status: 404, body: { error: '依頼が見つかりません。' } };
           return { body: { ownerScope: owner, job: hold.trial ? { id, state: 'running' } : { id, state: 'returned', result: { text: jobs.get(id) } } } };
         }
+        if (url === '/api/noah/push' && method === 'GET') return push ?? { status: 503, body: {} };
         throw Error('想定しない通信 ' + method + ' ' + url);
       } });
     const from = calls.length;
@@ -60,6 +63,7 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
     const since = () => calls.slice(from);
     const posts = path => since().filter(c => c.method === 'POST' && c.url === path);
     return { ui, page, since, posts, visits: ui.visits,
+      long: () => { const [node] = page.nodes().filter(n => n.props['data-eve-one-tap-long'] !== undefined); return node && page.text(node); },
       chats: () => posts('/api/noah/eve-chat'), builds: () => posts('/api/noah/personal-agents').filter(c => !c.body.trialJobId), marks: () => posts('/api/noah/personal-agents').filter(c => c.body.trialJobId), starts: () => posts('/api/noah/cloud-agents').filter(c => c.body.action === 'start'),
       state: () => page.nodes().find(n => n.props['data-eve-one-tap'])?.props['data-eve-one-tap'],
       /** 画面を閉じる（この画面の時計は、もう進めない）。次の画面は、少し後の時刻で開く。 */
@@ -211,29 +215,75 @@ void test('本人が別の相談へ移った時（番をやめた時）は、控
   assert.equal(v.state(), undefined); assert.equal(w.run(), null);
 });
 
-void test('受入 9: 10 分（候補）を超えて作っている時は、閉じてよい事と、知らせで戻れる事の文が出る', async () => {
-  const mount = (props) => {
-    const ui = screen({ now: start });
-    const page = ui.mount('components/eve-one-tap-progress.tsx', { refusal: null, disabled: false, onNext() {}, ...props });
-    return { page, long: () => page.nodes().some(n => n.props['data-eve-one-tap-long'] !== undefined) };
-  };
-  const fresh = mount({ view: { done: 0, state: 'running', remakes: 0 }, since: start });
-  assert.equal(fresh.long(), false);
-  await fresh.page.tick(EVE_MAKE_LONG_MS - 1000); assert.equal(fresh.long(), false);
-  await fresh.page.tick(1000); assert.equal(fresh.long(), true);
-  assert.ok(fresh.page.text().includes(EVE_MAKE_LONG_NOTE));
-  assert.match(EVE_MAKE_LONG_NOTE, /閉じても大丈夫/u); assert.match(EVE_MAKE_LONG_NOTE, /知らせます/u);
-  // 開き直した時に、もう 10 分を超えていれば、すぐ出る。
-  const back = mount({ view: { done: 3, state: 'running', remakes: 0 }, since: start - EVE_MAKE_LONG_MS - 1 });
-  await back.page.tick(0); assert.equal(back.long(), true);
+/** 知らせの設定の口の返事。 */
+const pushed = (state, over = {}) => ({ body: { ownerScope: scope, enabled: true, publicKey: 'k', devices: [{ id: 'd1', revision: 1, state }], ...over } });
+/** 進み具合の部品だけを開く。 */
+const progress = (props, push) => {
+  const ui = screen({ now: start, fetch: () => { if (!push) throw Error('通信できない'); return push; } });
+  const page = ui.mount('components/eve-one-tap-progress.tsx', { refusal: null, disabled: false, onNext() {}, owner: scope, ...props });
+  return { ui, page, long: () => { const [node] = page.nodes().filter(n => n.props['data-eve-one-tap-long'] !== undefined); return node && page.text(node); } };
+};
+
+void test('受入 9: 10 分（候補）を超えて作っている時は、文が出る。クラウドが試す回を受け付ける前は、「閉じると止まる」と言う', async () => {
+  for (const view of [{ done: 0 }, { done: 1 }, { done: 2 }, { done: 3 }]) {
+    const fresh = progress({ view: { state: 'running', remakes: 0, ...view }, since: start }, pushed('enabled'));
+    assert.equal(fresh.long(), undefined);
+    await fresh.page.tick(EVE_MAKE_LONG_MS - 1000); assert.equal(fresh.long(), undefined);
+    await fresh.page.tick(1000); assert.equal(fresh.long(), EVE_MAKE_LONG_HERE_NOTE, String(view.done));
+    assert.deepEqual(fresh.ui.calls, [], '知らせの有無は、要る時だけ読む');
+  }
+  assert.doesNotMatch(EVE_MAKE_LONG_HERE_NOTE, /大丈夫|知らせ/u);
   // 止まっている時・本人の答えを待つ時・通った後・押した時刻が無い時は、出さない。
   for (const props of [{ view: { done: 3, state: 'stopped', remakes: 0, next: 'trial' }, since: start - EVE_MAKE_LONG_MS * 2 }, { view: { done: 1, state: 'ask', remakes: 0 }, since: start - EVE_MAKE_LONG_MS * 2 },
     { view: { done: 4, state: 'running', remakes: 0 }, since: start - EVE_MAKE_LONG_MS * 2 }, { view: { done: 0, state: 'running', remakes: 0 } }]) {
-    const other = mount(props); await other.page.tick(EVE_MAKE_LONG_MS * 2);
-    assert.equal(other.long(), false, JSON.stringify(props.view));
+    const other = progress(props); await other.page.tick(EVE_MAKE_LONG_MS * 2);
+    assert.equal(other.long(), undefined, JSON.stringify(props.view));
+  }
+});
+
+void test('受入 9: クラウドが試す回を受け付けた後は「閉じても大丈夫です」。「知らせます」と言うのは、本人の知らせが開いている時だけ', async () => {
+  const view = { done: 3, state: 'running', remakes: 0, cloud: true }, since = start - EVE_MAKE_LONG_MS - 1;
+  const on = progress({ view, since }, pushed('enabled')); await on.page.tick(0);
+  assert.equal(on.long(), EVE_MAKE_LONG_TOLD_NOTE);
+  assert.deepEqual(on.ui.calls.map(c => [c.method, c.url]), [['GET', '/api/noah/push']]);
+  for (const [name, push] of [['知らせを切った', pushed('disabled')], ['登録が無い', pushed('enabled', { devices: [] })], ['知らせの仕組みが閉じている', pushed('enabled', { enabled: false })],
+    ['違う本人', pushed('enabled', { ownerScope: 'someone-else' })], ['口が落ちた', { status: 503, body: {} }], ['形が違う', { body: { ownerScope: scope, enabled: true, devices: 'x' } }], ['通信できない', undefined]]) {
+    const off = progress({ view, since }, push); await off.page.tick(0);
+    assert.equal(off.long(), EVE_MAKE_LONG_LATER_NOTE, name);
+  }
+  assert.match(EVE_MAKE_LONG_TOLD_NOTE, /知らせます/u); assert.doesNotMatch(EVE_MAKE_LONG_LATER_NOTE, /知らせ/u);
+});
+
+void test('Eve の質問への答えを待った時間は、数えない。答えた後の、続かない段で「閉じても大丈夫です」と言わない', async () => {
+  let release; const slow = new Promise(resolve => { release = resolve; });
+  const w = world({ chat: [{ body: { ownerScope: scope, reply: 'どの請求書ですか？', plan: null, candidates: [] } }, undefined] });
+  const v = w.visit({ ticket: true, slow, slowFrom: 2 }); await v.page.flush();
+  assert.equal(v.state(), 'ask');
+  await v.page.tick(11 * 60_000); assert.equal(v.long(), undefined);
+  // 返事はまだ来ないので、flush を待たずに画面だけを進める。
+  const settle = async () => { for (let n = 0; n < 40; n++) { await new Promise(resolve => { setTimeout(resolve, 1); }); v.page.render(); } };
+  v.page.find('textarea').at(-1).props.onChange({ target: { value: '全部です' }, currentTarget: { value: '全部です' } }); v.page.render();
+  v.page.find('form')[0].props.onSubmit({ preventDefault() {}, currentTarget: { values: {} } }); await settle();
+  assert.equal(v.state(), 'running'); assert.equal(v.long(), undefined, '答えた直後に、10 分を超えた事にしない');
+  assert.equal(w.run().waited, 11 * 60_000); assert.equal(w.run().waitAt, undefined);
+  assert.ok(!v.page.text().includes('閉じても大丈夫')); assert.equal(w.jobs.size, 0);
+  release(); await v.page.flush(); await v.page.tick(1500); await v.page.flush();
+  assert.equal(v.visits.length, 1); assert.equal(w.agents.size, 1);
+});
+
+void test('試す回が長くかかる時は、Eve の画面でも、本人の知らせの有無に合った文が出る。閉じて開くと、結果が出る', async () => {
+  for (const [push, note] of [[pushed('enabled'), EVE_MAKE_LONG_TOLD_NOTE], [undefined, EVE_MAKE_LONG_LATER_NOTE]]) {
+    const w = world({ hold: { trial: true }, push }), first = w.visit({ ticket: true }); await first.page.flush();
+    // 試し始めて、画面を閉じる。クラウドは続いている。
+    await first.page.tick(1500); first.leave(EVE_MAKE_LONG_MS);
+    const second = w.visit(); await second.page.flush(); await second.page.tick(0); await second.page.flush();
+    assert.equal(second.state(), 'running'); assert.equal(second.long(), note);
+    second.leave(); w.hold.trial = false;
+    const third = w.visit(); await third.page.flush(); await third.page.tick(1500); await third.page.flush();
+    assert.equal(third.visits.length, 1, '次に開くと、結果が出る'); assert.equal(w.agents.size, 1); assert.equal(w.jobs.size, 1);
   }
 });
 
 void test('足した文は、5 つの言葉に訳がある。通知に載る文は無い（通知は、中身の無い知らせ）', () => {
-  for (const text of [EVE_MAKE_LONG_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_BACK_NOTE]) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
+  for (const text of [EVE_MAKE_LONG_HERE_NOTE, EVE_MAKE_LONG_TOLD_NOTE, EVE_MAKE_LONG_LATER_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_BACK_NOTE]) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
 });
