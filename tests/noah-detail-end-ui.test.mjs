@@ -1,6 +1,7 @@
-// 掲載中の Agent の詳細の、並びと、一番下のつなぐボタン（W-noah-detail-9。決まり R-noah-detail-08・09・11）。
+// 掲載中の Agent の詳細の、並び・一番下のつなぐボタン・質の言葉（W-noah-detail-9・W-noah-detail-10。決まり R-noah-detail-08・09・11・13）。
 // - 節の順は R-09 のとおり。一番下に、一番上の箱と同じ接続のボタンがある。どちらを押しても 2 つの表示は同じで、同時に押しても、つなぐ操作は 1 回分。
 // - 「相場とニュース」を開いた中身は、チャートとニュース 3 行までと、リンク 1 つ。
+// - 数の隣の質の言葉は、Noah が確かめた記録（握手の表の段）だけ。記録が無い Agent では 0。点数は作らない。
 // 画面の部品を、ブラウザなしで動かす（tests/fixtures/noah/screen.mjs）。見え方（幅・押す所の大きさ）は、ブラウザで確かめる。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -302,7 +303,7 @@ void test('R-08: an Agent that cannot be used inside Noah gets the same other en
 });
 
 void test('R-08: the words of the bottom button exist in all six languages, and the two buttons are the same part with one shared state', () => {
-  for (const text of ['この Agent をつなぎますか', 'つながっています', 'つなぐ'])
+  for (const text of ['この Agent をつなぎますか', 'つながっています', 'つなぐ', '応答を確認済み', '成果が返った記録あり', 'Noah が確かめた事'])
     assert.equal(new Set(NOAH_LOCALES.map((locale) => noahTranslate(locale, text))).size, NOAH_LOCALES.length, text);
   const detail = read(DETAIL), button = read('components/noah-connect-button.tsx');
   // 2 つとも NoahConnectButton で、同じ材料（connectProps）と同じ分け合う状態（connectShare）を受け取る。2 つ目の接続の道は無い。
@@ -347,4 +348,57 @@ void test('R-11: opened, the market and news block holds a small chart, at most 
   // コメントが長くても、切って 1 行にする。
   const comment = lines.map((line) => page.text(line)).find((text) => text.includes('コメント'));
   assert.ok(comment && comment.includes(`${'あ'.repeat(NOAH_GLANCE_COMMENT_MAX)}…`) && !comment.includes('あ'.repeat(NOAH_GLANCE_COMMENT_MAX + 1)));
+});
+
+// ── 質の言葉（R-noah-detail-13） ───────────────────────────────────────────
+
+const quality = (page) => page.nodes(topBox(page)).filter((node) => node.props['data-noah-quality']).map((node) => page.text(node));
+const withLevel = (level, extra = {}) => { const detail = listed(extra); detail.connect = { ...detail.connect, level, ...(extra.badge ? { badge: extra.badge } : {}) }; return detail; };
+
+void test('R-13: next to the counts, every sample shows only what Noah has checked — the handshake, and a result that came back — in words', async () => {
+  for (const top of SAMPLES) {
+    const ran = open(withLevel(2), { props: { top } });
+    await ran.page.flush();
+    assert.deepEqual(quality(ran.page), ['応答を確認済み', '成果が返った記録あり'], top);
+    // 数の行のすぐ隣（同じ並びの中）。数の行そのものは、今までどおり。
+    const box = topBox(ran.page), inside = ran.page.nodes(box);
+    const list = inside.find((node) => node.props['data-noah-detail-quality'] !== undefined), counts = inside.find((node) => node.props['data-noah-detail-counts'] !== undefined);
+    const group = inside.find((node) => hasClass(node, 'signals'));
+    assert.ok(group && ran.page.nodes(group).includes(list) && ran.page.nodes(group).includes(counts), top);
+    assert.equal(list.props['aria-label'], 'Noah が確かめた事');
+    assert.equal(ran.page.text(counts), top === 'c' ? 'コメント 4' : 'つないだ人 3コメント 4', top);
+    // 人気の数は 2 つまで（R-02）。質の言葉は、数ではない。
+    assert.ok(inside.filter((node) => node.props['data-noah-count']).length <= 2, top);
+    const shook = open(withLevel(1), { props: { top } });
+    await shook.page.flush();
+    assert.deepEqual(quality(shook.page), ['応答を確認済み'], top);
+  }
+});
+
+void test('R-13: an Agent with no record of a check shows no quality word at all, and no Agent ever gets a score', async () => {
+  // 記録が無い（0・無い・数でない・知らない段）。今はつなげない物。どれも 0。
+  const none = [withLevel(0), withLevel(undefined), withLevel(null), withLevel('2'), withLevel(3), withLevel(1.5), withLevel(2, { badge: 'blocked' }), withLevel(1, { badge: 'blocked' })];
+  for (const top of SAMPLES) for (const detail of none) {
+    const { page } = open(detail, { props: { top } });
+    await page.flush();
+    const box = topBox(page), label = `${top}: ${JSON.stringify(detail.connect)}`;
+    assert.deepEqual(quality(page), [], label);
+    assert.equal(page.nodes(box).filter((node) => node.props['data-noah-detail-quality'] !== undefined || hasClass(node, 'signals')).length, 0, label);
+  }
+  // 掲載していない Agent には、一番上の箱も、質の言葉も無い。
+  const unlisted = open(marketDetail(false, { ownerScope: OWNER }));
+  await unlisted.page.flush();
+  assert.equal(unlisted.page.nodes().filter((node) => node.props['data-noah-quality']).length, 0);
+  // 点数・星・割合は、どの Agent にも出さない。言葉は、6 つの言語にある。
+  for (const locale of NOAH_LOCALES) for (const level of [1, 2]) {
+    const { page } = open(withLevel(level), { locale });
+    await page.flush();
+    const words = quality(page);
+    assert.equal(words.length, level, locale);
+    for (const word of words) assert.doesNotMatch(word, /[0-9０-９]|点|★|☆|％|%|\/\s*5|score|rating/iu, `${locale}: ${word}`);
+    if (locale !== 'ja' && locale !== 'zh-CN') for (const word of words) assert.doesNotMatch(word, /[\u3040-\u30ff\u4e00-\u9fff]/u, `${locale}: ${word}`);
+  }
+  // 質の言葉の元は、握手の表の段だけ（利用の数・コメント・説明からは作らない）。
+  const source = read(DETAIL);
+  assert.match(source, /quality: noahDetailQuality\(\{ level: detail\.connect\.level, badge: detail\.connect\.badge \}\)/u);
 });

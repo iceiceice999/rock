@@ -44,7 +44,7 @@ import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
 import NoahAgentLineage from './noah-agent-lineage';
-import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
+import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailQuality, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import { standingCodeText } from './noah-standing';
 import NoahDetailExport from './noah-detail-export';
@@ -266,6 +266,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const topConfig = detail.listed && !marketPage ? {
     sample: topSample, line: noahDetailLine({ pin: detail.pin, summary: lead }), demo, uses,
     holders: noahDetailHolders({ pass: detail.pass, users: detail.users }), connected, version: detail.lineage?.self.version ?? null,
+    // 質の言葉（R-noah-detail-13）は、Noah が確かめた記録（握手の表の段）だけから作る。記録が無い時は、空。
+    quality: noahDetailQuality({ level: detail.connect.level, badge: detail.connect.badge }),
     ...(topSample === 'd' ? { outcome, doing: noahDetailDoing({ standing: notice?.fixed ? { ...notice, text: t(notice.text) } : notice, pending, now: standing?.now ?? observation?.now ?? 0 }), outcomeScoped, peers: null } : {}),
   } : undefined;
   const triedStarter = tried && live && tried.connection === live.id && detail.host

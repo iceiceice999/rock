@@ -126,6 +126,13 @@
   .delivery dl > div { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* 数の隣の、質の言葉（R-noah-detail-13）。Noah が確かめた記録だけ。点数は無い。押す所ではない。 */
+.signals { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; }
+.quality { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; padding: 0; list-style: none; color: var(--noah-theme-muted, #55505f); font-size: 13px; }
+.quality li { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; overflow-wrap: anywhere; }
+.quality li::before { content: '✓'; color: var(--noah-theme-link, #a14206); font-weight: 700; }
+:global([data-theme="dark"]) .quality { color: #aaa; }
+
 /* 詳細の一番下の「つなぐ」（R-noah-detail-08）。一番上の箱と同じ接続のボタンを置く。押す所は 44 px 以上（ボタンの決まりは noah-ready.module.css）。 */
 .end { display: grid; gap: 10px; min-width: 0; margin: 20px 0 8px; padding: 18px; border: 1px solid var(--noah-theme-line, #e5e5e8); border-radius: 18px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #242329); overflow-wrap: anywhere; }
 .end .endTitle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; line-height: 1.4; }

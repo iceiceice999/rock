@@ -109,6 +109,18 @@ export function noahDetailComments(summary: { comments: number } | null | undefi
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
+/** 質の言葉（R-noah-detail-13）。responded: Noah の握手に、接続先が応答した。returned: 人が Noah から頼んで、成果が返った記録がある。 */
+export type NoahDetailQuality = 'responded' | 'returned';
+/**
+ * 上の箱の、数の隣に出す質の言葉。元にするのは、Noah が確かめた記録（握手の表の段。詳細の返事の connect.level）だけ。
+ * 1 は「巡回の握手に応答した」、2 は「人が頼んで、成果が返った」。点数は作らない。
+ * 記録が無い時（0・数でない）と、今はつなげない物（badge が blocked）では、何も出さない。試験の記録は、今は無いので、その言葉も無い。
+ */
+export function noahDetailQuality(input: { level?: unknown; badge?: unknown }): NoahDetailQuality[] {
+  if (input.badge === 'blocked' || (input.level !== 1 && input.level !== 2)) return [];
+  return input.level === 2 ? ['responded', 'returned'] : ['responded'];
+}
+
 /** 見本 a の 1 文。ピンの「渡す物 → 返る物」、無ければ説明の先頭 60 字。どちらも無ければ null。 */
 export function noahDetailLine(input: { pin?: { give: string; get: string } | null; summary?: string | null }): { give: string; get: string } | { text: string } | null {
   if (input.pin?.give && input.pin.get) return { give: input.pin.give, get: input.pin.get };

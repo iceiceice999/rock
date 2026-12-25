@@ -27,7 +27,7 @@ import type { AgentFeedbackPage } from '@/lib/noah-feedback';
 import marketStyles from './noah-market-detail.module.css';
 
 /** 掲載中の詳細の「一番上の箱」の材料（作業票 297。lib/noah-detail-top.ts で作る）。 */
-export type NoahDetailTopConfig = Pick<NoahDetailTopProps, 'outcome' | 'doing' | 'outcomeScoped' | 'peers'> & {
+export type NoahDetailTopConfig = Pick<NoahDetailTopProps, 'outcome' | 'doing' | 'outcomeScoped' | 'peers' | 'quality'> & {
   sample: NoahDetailTopSample;
   line: { give: string; get: string } | { text: string } | null;
   demo: NoahDetailDemo | null;
@@ -219,7 +219,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
           meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
           icon={appIcon} visual={visual} thumb={thumb}
           line={receipt && top.line && 'text' in top.line && top.line.text === delivery?.example ? null : top.line} demo={top.demo} uses={top.uses} holders={top.holders} comments={noahDetailComments(feedbackPage?.summary)}
-          action={mainAction} actionNote={actionNote} connected={top.connected}
+          quality={top.quality} action={mainAction} actionNote={actionNote} connected={top.connected}
           outcome={top.outcome} doing={top.doing} outcomeScoped={top.outcomeScoped} peers={top.peers} />
         {unavailable && <p className={overview.unavailable}>{t('Noah の中では、まだ頼めません。配布元で使えます。')}</p>}
         {!coverShown && exchange}

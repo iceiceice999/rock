@@ -93,7 +93,10 @@ export const NOAH_DETAIL_TOP_MESSAGES: Record<string, readonly [string, string, 
   '直近 30 日に完了した仕事': ['jobs completed in the last 30 days', '近 30 天完成的工作', '최근 30일 완료한 작업', 'trabajos completados en los últimos 30 días', 'الأعمال المكتملة في آخر 30 يومًا'],
   '成果が届いた割合': ['share of requests with results', '成果送达率', '성과 전달 비율', 'proporción de solicitudes con resultado', 'نسبة الطلبات التي وصلت نتائجها'],
   'コメントの数': ['comments', '评论数', '댓글 수', 'comentarios', 'عدد التعليقات'],
-  // 詳細の一番下の「つなぐ」（R-noah-detail-08。components/noah-detail-top.tsx）。
+  // 詳細の一番下の「つなぐ」（R-noah-detail-08）と、数の隣の質の言葉（R-noah-detail-13。components/noah-detail-top.tsx）。
   'この Agent をつなぎますか': ['Connect this Agent?', '要连接此 Agent 吗？', '이 Agent를 연결할까요?', '¿Conectar este Agent?', 'هل تريد ربط هذا الـ Agent؟'],
   'つながっています': ['Connected', '已连接', '연결되어 있습니다', 'Conectado', 'متصل'],
+  'Noah が確かめた事': ['Checked by Noah', 'Noah 已确认的事项', 'Noah가 확인한 사항', 'Comprobado por Noah', 'ما تحقق منه Noah'],
+  '応答を確認済み': ['Response checked', '已确认响应', '응답 확인됨', 'Respuesta comprobada', 'تم فحص الاستجابة'],
+  '成果が返った記録あり': ['Has delivered results', '有成果返回记录', '결과를 받은 기록 있음', 'Ya ha entregado resultados', 'سبق أن سلّم نتائج'],
 };
