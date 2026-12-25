@@ -8,6 +8,8 @@ import type { NoahShelfAgentView, NoahShelfView } from '../noah-operator-desk.ts
 
 type Status = {
   ownerScope: string;
+  /** 見ている状態の版。「始める」に付けて返す（送り直しで、もう一度始まらないようにする）。 */
+  version?: string | null;
   ready?: boolean;
   priority?: string;
   running: boolean;
@@ -74,6 +76,8 @@ export function showOperations(container: HTMLElement, changed?: () => void) {
         throw Error('この会員には運転権限がありません。');
       if (data.error === 'skills')
         throw Error('登録情報でスキルと再利用の設定を確認してください。');
+      if (data.error === 'changed')
+        throw Error('状態か接続が変わっていたため、始めていません。更新して確かめてください。');
       if (data.error === 'pending')
         throw Error('前の試作の結果を確認するため、試作ありで再開してください。');
       throw Error(
@@ -142,6 +146,7 @@ export function showOperations(container: HTMLElement, changed?: () => void) {
           planOnly,
           priority,
           agentId,
+          version: state.version ?? null,
           confirm: true,
         });
       } else if (action === 'stop' && state.running)
@@ -297,7 +302,7 @@ export function showOperations(container: HTMLElement, changed?: () => void) {
   };
 }
 
-/* ── 運転の画面の全体: 自動の動きの様子 → 管理者用の Agent の棚（収益 Agent・査定額・設計中の物） ── */
+/* ── 運転の画面の全体: 自動の動きの様子 → 自分たち用の Agent の棚（収益 Agent・査定額・設計中の物） ── */
 const el = (tag: string, text = '', cls = '') => {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -411,7 +416,7 @@ export function showOperatorDesk(container: HTMLElement) {
   note.setAttribute('role', 'status');
   let busy = false;
   async function raise(view: NoahShelfView, agent: NoahShelfAgentView) {
-    if (busy || !agent.next) return;
+    if (busy || !agent.next || !agent.stage) return;
     if (!window.confirm(agent.name + 'の段を「' + agent.stageLabel + '」から「' + agent.next.label + '」へ上げます。いつ・だれが上げたかを残します。この画面からは戻せません。')) return;
     busy = true;
     note.textContent = '段を上げています…';
@@ -432,12 +437,12 @@ export function showOperatorDesk(container: HTMLElement) {
     shelf.hidden = false;
     const heading = revenue.querySelector('h2');
     if (heading) heading.hidden = true;
-    shelf.replaceChildren(el('h2', '管理者用のAgent'),
-      el('p', '新しいAgentは「自分たちだけ」から始まります。段は記録です。上げても、ほかの人の画面にはまだ出ません。', 'op-info'), note,
+    shelf.replaceChildren(el('h2', '自分たち用のAgent'),
+      el('p', '一般へ出すAgentだけに段が付き、「自分たちだけ」から始まります。段は記録です。上げても、ほかの人の画面にはまだ出ません。', 'op-info'), note,
       ...view.agents.map((agent) => {
         const row = el('article', '', 'op-row');
         put(row, el('h3', agent.name), el('p', agent.note, 'op-info'),
-          el('p', '段　' + agent.stageLabel + (agent.raisedAt ? '　' + when(agent.raisedAt) + ' に' + (agent.raisedByMe ? 'あなた' : 'ほかの運営者') + 'が上げました' : '')));
+          el('p', agent.stage === null ? '自分たち用。一般のタイムラインには出しません。' : '段　' + agent.stageLabel + (agent.raisedAt ? '　' + when(agent.raisedAt) + ' に' + (agent.raisedByMe ? 'あなた' : 'ほかの運営者') + 'が上げました' : '')));
         if (agent.blocked) row.appendChild(el('p', agent.blocked, 'op-info'));
         if (agent.next) {
           const up = el('button', '「' + agent.next.label + '」へ上げる', 'btn') as HTMLButtonElement;
@@ -458,7 +463,7 @@ export function showOperatorDesk(container: HTMLElement) {
     const heading = revenue.querySelector('h2');
     if (heading) heading.hidden = false;
     shelf.hidden = false;
-    shelf.replaceChildren(el('h2', '管理者用のAgent'), el('p', '棚を読めませんでした。'), reload(() => void loadShelf().catch(() => {})));
+    shelf.replaceChildren(el('h2', '自分たち用のAgent'), el('p', '棚を読めませんでした。'), reload(() => void loadShelf().catch(() => {})));
     // 棚が読めなくても、収益 Agent の停止は押せるままにする。
     container.appendChild(revenue);
   }

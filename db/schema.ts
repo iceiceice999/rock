@@ -5045,7 +5045,7 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
 
-// 管理者用の Agent の段（W-noah-eye-9）。行が無ければ「自分たちだけ」。1 段につき 1 行で、書き換えない。DDL は drizzle/0104_noah_agent_stages.sql。
+// 自分たちが作って一般へ出す Agent の段（W-noah-eye-9）。利用者が掲載した Agent の行は入れない。行が無ければ「自分たちだけ」。1 段につき 1 行で、書き換えない。DDL は drizzle/0104_noah_agent_stages.sql。
 export const noahAgentStages = sqliteTable('noah_agent_stages', {
   agentId: text('agent_id').notNull(),
   stage: text('stage').notNull(),

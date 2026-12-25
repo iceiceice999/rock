@@ -1,9 +1,9 @@
 /**
  * 運転の画面（/eye/operations）の、運営者だけの口（W-noah-standing-5・W-noah-eye-9）。/api/noah/eve-revenue?view=… から呼ぶ。
  * GET ?view=automation … 自動で動く 2 つの仕組みの様子。
- * GET ?view=shelf      … 管理者用の Agent の棚と、今の段。
+ * GET ?view=shelf      … 自分たち用の Agent の棚と、一般へ出す Agent の今の段。
  * 査定額の試算の値は、ここには置かない。画面が、審査者だけの今ある口 /api/noah/fund を読む。
- * POST ?view=shelf     … { action: 'raise', agentId, from, to, confirm: true }。1 段だけ上げる。
+ * POST ?view=shelf     … { action: 'raise', agentId, from, to, confirm: true }。1 段だけ上げる。棚の一覧で一般へ出すとした Agent だけ（自分たち用の物・利用者が掲載した物は断る）。
  * 運営者でない人には、どの view も、無い view も、同じ 404 を返す（棚があるかどうかも教えない）。
  */
 import { boundedNoahBody } from './noah-bounded-body.ts';
@@ -17,7 +17,8 @@ import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export type NoahShelfAgentView = {
   id: string; name: string; note: string; ready: boolean;
-  stage: NoahAgentStage; stageLabel: string; raisedAt: number | null; raisedByMe: boolean;
+  /** 一般へ出す Agent の段。自分たち用の Agent は、段が無いので null。 */
+  stage: NoahAgentStage | null; stageLabel: string | null; raisedAt: number | null; raisedByMe: boolean;
   /** 次の段。無い時・上げられない時は null で、blocked に理由を出す。 */
   next: { stage: NoahAgentStage; label: string } | null;
   blocked: string | null;
@@ -48,6 +49,7 @@ export function createNoahOperatorDesk(deps: NoahOperatorDeskDeps) {
     const ownerScope = await ownerScopeFor(owner);
     const rows = known === undefined ? await deps.store().rows() : known;
     const views = await Promise.all(agents.map(async (agent): Promise<NoahShelfAgentView> => {
+      if (!agent.release) return { id: agent.id, name: agent.name, note: agent.note, ready: agent.ready, stage: null, stageLabel: null, raisedAt: null, raisedByMe: false, next: null, blocked: null };
       const { stage, row } = noahStageOf(rows ?? [], agent.id);
       const next = noahNextStage(stage);
       const blocked = !agent.ready || !next ? null
@@ -77,6 +79,7 @@ export function createNoahOperatorDesk(deps: NoahOperatorDeskDeps) {
     const from = NOAH_AGENT_STAGES.find((stage) => stage === input.from), to = NOAH_AGENT_STAGES.find((stage) => stage === input.to);
     // 段を飛ばす・下げる・同じ段へ「上げる」頼みは、ここで断る。
     if (input.action !== 'raise' || input.confirm !== true || !agent || !from || !to || to === 'self' || noahNextStage(from) !== to) return json({ error: 'request' }, 400);
+    if (!agent.release) return json({ error: 'operator-only' }, 409);
     if (!agent.ready) return json({ error: 'not-ready' }, 409);
     const store = deps.store();
     const reached = (rows: NoahStageRow[] | null) => rows !== null && noahStageOf(rows, agent.id).stage === to;

@@ -95,7 +95,7 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_eye_icons']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  // 管理者用の Agent の段（drizzle/0104_noah_agent_stages.sql）は、Web D1 の表。
+  // 自分たちが作って一般へ出す Agent の段（drizzle/0104_noah_agent_stages.sql）は、Web D1 の表。
   assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_agent_stages')).map(boundary => boundary.id), ['web-d1']);
   for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);

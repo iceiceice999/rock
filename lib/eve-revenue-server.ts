@@ -101,17 +101,21 @@ const json = (body: unknown, status = 200) =>
   });
 export async function revenueRequest(request: Request) {
   try {
-    const owner = await revenueAccount(request);
-    if (!owner) return json({ error: 'account' }, 401);
-    if (!(await operator(owner))) return json({ error: 'forbidden' }, 403);
+    // 本人か運営者かを確かめられない時は、運営者でない人と同じに断る。始める・止めるは、運営者だけ。
+    const owner = await revenueAccount(request).catch(() => undefined);
+    if (owner === null && request.method === 'GET') return json({ error: 'account' }, 401);
+    if (!owner || !(await operator(owner).catch(() => false))) return json({ error: 'forbidden' }, 403);
     const deps = await service(),
       row = await deps.read();
     if (row && row.value.owner !== owner)
       return json({ error: 'occupied' }, 409);
     const ownerScope = await ownerScopeFor(owner);
+    // 今の状態の版。保存のたびに変わる。「始める」は、この版を見た画面からだけ受ける。
+    let version = row?.etag ?? null;
     const show = (s?: RevenueState, ready?: boolean) =>
       json({
         ownerScope,
+        version,
         orders: orderSummary(s?.orders),
         ordersConfigured: Boolean(config.EVE_CLOUD_ORDERS),
         ready,
@@ -148,8 +152,8 @@ export async function revenueRequest(request: Request) {
       row.value.running = false;
       if (row.value.orders) row.value.orders.enabled = false;
       row.value.state = '停止中';
-      if (!(await deps.save(row.value, row.etag)))
-        return json({ error: 'retry' }, 409);
+      version = await deps.save(row.value, row.etag);
+      if (!version) return json({ error: 'retry' }, 409);
       await deps.cancelPool?.(row.value.pool);
       return show(row.value);
     }
@@ -167,7 +171,8 @@ export async function revenueRequest(request: Request) {
       if (s.orders?.enabled) return show(s);
       s.orders = { closed: {}, ...s.orders, enabled: true, revision, pin: gateway.pin,
         due: Date.now(), status: '売り場と委任の確認待ち' };
-      if (!(await deps.save(s, row.etag))) return json({ error: 'retry' }, 409);
+      version = await deps.save(s, row.etag);
+      if (!version) return json({ error: 'retry' }, 409);
       return show(s);
     }
     if (
@@ -178,6 +183,8 @@ export async function revenueRequest(request: Request) {
     )
       return json({ error: 'request' }, 400);
     if (row?.value.running) return show(row.value);
+    // 遅れて届いた、または送り直された「始める」で、止めた後に動き出さないようにする。
+    if (input.version !== version) return json({ error: 'changed' }, 409);
     const skills = revenueSkills(await deps.profile(owner));
     if (input.priority !== undefined && !skills.includes(input.priority))
       return json({ error: 'skills' }, 409);
@@ -216,7 +223,8 @@ export async function revenueRequest(request: Request) {
       due: Date.now(),
       state: '開始待ち',
     };
-    if (!(await deps.save(value, row?.etag ?? null)))
+    version = await deps.save(value, version);
+    if (!version)
       return json({ error: 'retry' }, 409);
     return show(value);
   } catch {
