@@ -1,10 +1,11 @@
-// 外の権利元のキャラクターの許諾（W-noah-character-6）と、受入 4・8・9（docs/precedents/rulings/noah-character.md の 8 章）。
+// 外の権利元のキャラクターの許諾（W-noah-character-6。R-noah-character-06・13）と、受入 4・8・9（docs/precedents/rulings/noah-character.md の 8 章）。
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createNoahCharacterApi } from '../lib/noah-character-api.ts';
-import { NOAH_OWN_HOLDER, noahCharacterDrawable, noahCharacterListed } from '../lib/noah-character-license.ts';
+import { NOAH_OWN_HOLDER, noahCharacterDrawable, noahCharacterListed, noahUnlicensedArt } from '../lib/noah-character-license.ts';
+import { createNoahCharacterStore } from '../lib/noah-character-store.ts';
 import { noahPuzzlePeriod } from '../lib/noah-puzzle.ts';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -19,7 +20,7 @@ const AT = Date.UTC(2026, 10, 28, 3);
 const own = (id, rarity = 1, track = 'egg') => ({ id, name: id, holder: NOAH_OWN_HOLDER, rarity, image: `/${id}.webp`, track });
 const outside = (id, until, rarity = 1, track = 'egg') => ({ ...own(id, rarity, track), holder: 'outside-co', license: { record: 'LIC-1', until } });
 
-function setup(t, { characters, puzzleOrder = ['own-puzzle'], at = AT }) {
+function setup(t, { characters, puzzleOrder = ['own-puzzle'], at = AT, settings = {} }) {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   for (const migration of migrations) sql.exec(migration);
@@ -46,7 +47,7 @@ function setup(t, { characters, puzzleOrder = ['own-puzzle'], at = AT }) {
   const api = createNoahCharacterApi({
     db, now: () => state.at, rand: () => state.rand, open: true, reviewers: [], puzzleOrder, characters: all,
     banners: [{ id: 'mixed', name: 'mixed', characters: all.map((character) => character.id) }],
-    authenticate: async () => 'u1', grantNeurons: async () => ({ granted: 0 }),
+    authenticate: async () => 'u1', grantNeurons: async () => ({ granted: 0 }), ...settings,
   });
   async function call(method, body, query = '') {
     const response = await api(new Request(`${base}/api/noah/characters${query}`, {
@@ -56,7 +57,7 @@ function setup(t, { characters, puzzleOrder = ['own-puzzle'], at = AT }) {
   }
   const tickets = (count) => sql.prepare('INSERT INTO noah_egg_tickets VALUES(?,?,?)').run('u1', count, AT);
   const ticketsLeft = () => sql.prepare('SELECT tickets FROM noah_egg_tickets').get()?.tickets ?? 0;
-  return { sql, state, call, tickets, ticketsLeft };
+  return { sql, db, state, call, tickets, ticketsLeft };
 }
 const sum = (rows) => rows.reduce((total, row) => total + row.rate, 0);
 
@@ -64,6 +65,83 @@ void test('受入 8: 許諾の記録の無い、外の権利元のキャラク�
   assert.ok(catalog.characters.length > 0);
   assert.deepEqual(catalog.characters.filter((character) => !noahCharacterListed(character)).map((character) => character.id), [],
     '自社（avokado）でない物には、license.record（許諾の記録の番号）と license.until（YYYY-MM-DD）が要る');
+});
+
+const IMAGE_FILE = /\.(?:png|webp|jpe?g|svg|gif|avif|bmp|ico|heic|mp4|webm|mov)$/iu;
+/** 場所の中の、全部のファイル（中のフォルダも）。 */
+const filesIn = (path) => readdirSync(new URL(`../${path}/`, import.meta.url), { recursive: true, withFileTypes: true })
+  .filter((entry) => !entry.isDirectory()).map((entry) => `${entry.parentPath.replace(/\/$/u, '')}/${entry.name}`.split(`/${path}/`).pop());
+
+/** 文書の中の、絵の埋め込みと、絵のファイルへのリンクの行き先。行き先が読めない埋め込みも、そのまま返す。 */
+function pictureRefs(text) {
+  const refs = [];
+  for (const [whole, target] of text.matchAll(/!\[[^\]]*\](?:\(\s*<?([^)\s>]*))?/gu)) refs.push(target || whole);
+  for (const [whole] of text.matchAll(/<(?:img|image|picture|source|video|object|embed)\b[^>]*>/giu)) refs.push(/(?:src|href|data)\s*=\s*["']?([^"'\s>]+)/iu.exec(whole)?.[1] ?? whole);
+  for (const [, inline, defined, attribute] of text.matchAll(/\]\(\s*<?([^)\s>]+)|^\s*\[[^\]]+\]:\s*<?([^\s>]+)|href\s*=\s*["']?([^"'\s>]+)/gimu)) {
+    const target = inline ?? defined ?? attribute;
+    if (IMAGE_FILE.test(target.replace(/[?#].*$/u, ''))) refs.push(target);
+  }
+  return [...new Set(refs)];
+}
+/** 下書き（path）が指す絵のうち、自社の絵だと確かめられない物。外の場所の絵は、全部ここに入る。 */
+function strangePictures(path, text, characters) {
+  const ownArt = new Set(characters.filter((character) => character.holder === NOAH_OWN_HOLDER).map((character) => `/public${character.image}`));
+  return pictureRefs(text).filter((ref) => {
+    let url;
+    try { url = new URL(ref, `https://repo.invalid/${path}`); } catch { return true; }
+    const file = decodeURI(url.pathname);
+    return url.origin !== 'https://repo.invalid' || !(ownArt.has(file) || ownArt.has(`/public${file}`)
+      || /^\/(?:public\/noah\/mascots\/(?:byakko|eve)-|design\/noah-mascot\/(?:byakko|eve)\/)/u.test(file));
+  });
+}
+
+void test('R-13: キャラクターの絵の置き場所に、持ち主の分からない絵と、許諾の記録の無い外の絵が 0', () => {
+  const places = [...new Set(catalog.characters.map((character) => character.image.replace(/\/[^/]+$/u, '')))];
+  assert.ok(places.length > 0);
+  const files = places.flatMap((place) => filesIn(`public${place}`).map((name) => `${place}/${name}`));
+  assert.ok(files.length >= catalog.characters.length, '置き場所を読めている');
+  assert.deepEqual(noahUnlicensedArt(files, catalog.characters), []);
+});
+
+void test('R-13: 偽の定義で、許諾の無い外の絵・持ち主の分からない絵があると落ちる', () => {
+  const mine = own('own-1');
+  const licensed = outside('ext-ok', '2099-01-01');
+  const bare = { ...own('ext-none'), holder: 'outside-co' };
+  assert.deepEqual(noahUnlicensedArt(['/own-1.webp', '/ext-ok.webp'], [mine, licensed]), []);
+  assert.deepEqual(noahUnlicensedArt(['/own-1.webp', '/ext-none.webp'], [mine, bare]), ['/ext-none.webp']);
+  assert.deepEqual(noahUnlicensedArt(['/own-1.webp'], [mine, bare]), ['/ext-none.webp'], 'ファイルが無くても、データが指していれば落とす');
+  assert.deepEqual(noahUnlicensedArt(['/ext-ok.webp'], [{ ...licensed, license: { record: 'LIC-1' } }]), ['/ext-ok.webp'], '期限が無い');
+  assert.deepEqual(noahUnlicensedArt(['/ext-ok.webp'], [{ ...licensed, license: { until: '2099-01-01' } }]), ['/ext-ok.webp'], '番号が無い');
+  assert.deepEqual(noahUnlicensedArt(['/own-1.webp', '/sample.png', '/drafts/look-alike.svg'], [mine]), ['/sample.png', '/drafts/look-alike.svg']);
+  assert.deepEqual(noahUnlicensedArt(['/own-1.webp'], [mine, { ...bare, image: mine.image }]), ['/own-1.webp'], '自社の絵と同じ道でも、外の物として載せたら落とす');
+});
+
+void test('R-13: 下書きの場所に、絵のファイルと、自社の物だと確かめられない絵が 0', () => {
+  const place = 'docs/noah/drafts';
+  const files = filesIn(place);
+  assert.ok(files.includes('favorite-character-agent-20261211.md'));
+  assert.deepEqual(files.filter((name) => IMAGE_FILE.test(name)), [], '下書きの場所に、絵のファイルを置かない');
+  for (const name of files.filter((file) => /\.(?:md|mdx|html?)$/iu.test(file))) {
+    assert.deepEqual(strangePictures(`${place}/${name}`, read(`${place}/${name}`), catalog.characters), [], name);
+  }
+});
+
+void test('R-13: 下書きの検査は、外の絵のどの書き方も見つけ、自社の白虎とシルバの絵は通す', () => {
+  const path = 'docs/noah/drafts/x.md';
+  const strange = (text) => strangePictures(path, text, catalog.characters);
+  for (const text of [
+    '![見本](sample.png)', '![見本](<sample.png>)', '![見本](https://example.com/a)', '![見本][pic]', '<img src="sample.webp">', '<IMG alt=x src=sample.webp>',
+    '<img\n  src="sample.webp">', '[見本](../assets/sample.jpg)', '[見本](https://example.com/a.PNG?w=1)', '[pic]: ./sample.svg', '<a href="sample.gif">見本</a>',
+    '![見本](data:image/png;base64,AAAA)', '![見本](../../../public/noah/characters/outside-01.webp)', '![見本](https://example.com/noah/characters/byakko-01-pixel.webp)',
+    '![見本](../../../public/noah/mascots/../cards/art.jpg)',
+  ]) assert.equal(strange(text).length > 0, true, text);
+  const mine = ['../../../public/noah/characters/byakko-01-pixel.webp', '/noah/characters/byakko-01-pixel.webp', '../../../public/noah/mascots/byakko-walk.png', '../../../design/noah-mascot/byakko/01-pixel.png'];
+  for (const ref of mine) assert.deepEqual(strange(`![白虎](${ref})`), [], ref);
+  for (const file of ['public/noah/mascots/byakko-walk.png', 'design/noah-mascot/byakko/01-pixel.png']) assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), file);
+  assert.deepEqual(strange('文だけ。[案内](https://example.com/guide.html) と `sample.png` という名前。'), []);
+  // 外の持ち主の絵は、許諾を取った後でも、下書きには貼らない。
+  const ext = { ...outside('ext-ok', '2099-01-01'), image: '/noah/characters/ext-ok.webp' };
+  assert.equal(strangePictures(path, '![見本](/noah/characters/ext-ok.webp)', [ext]).length, 1);
 });
 
 void test('license: 番号か、形の正しい期限が無い外の物は、載せられず、引けない', () => {
@@ -214,4 +292,30 @@ void test('受入 9: 円でたまごを買う道は、閉じている', async (t
   f.tickets(1);
   assert.equal((await f.call('POST', { action: 'egg.draw', ...paid })).status, 200);
   assert.deepEqual(f.sql.prepare('SELECT paid_with,price_minor FROM noah_egg_draws').all().map((row) => ({ ...row })), [{ paid_with: 'ticket', price_minor: 0 }]);
+});
+
+void test('円でたまごを買う道は、設定・送り方に関係なく閉じている（R-noah-character-08・12）', async (t) => {
+  const wants = [
+    { paid_with: 'yen' }, { paidWith: 'yen' }, { paid_with: 'YEN', price_minor: 300 }, { currency: 'JPY', amount: 300 }, { payment: { paid_with: 'yen', price_minor: 300 } },
+  ];
+  // 開ける設定に見える物を渡しても、開かない。
+  for (const settings of [{}, { yen: true, yenOpen: true, paidWith: 'yen', paid_with: 'yen', priceMinor: 300, NOAH_EGG_YEN: 'on' }]) {
+    const f = setup(t, { characters: [own('own-1')], settings });
+    for (const want of wants) {
+      assert.deepEqual(await f.call('POST', { action: 'egg.draw', ...want }, '?paid_with=yen'), { status: 409, body: { error: 'no_tickets' } }, JSON.stringify(want));
+    }
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n, 0);
+    // 書く所（store）に円を直に渡しても、券が無ければ書かず、券があれば「券で 0 円」と書く。
+    const store = createNoahCharacterStore(f.db);
+    const draw = { owner: 'u1', banner: 'mixed', characterId: 'own-1', rarity: 1, duplicate: false, missesBefore: 0, nextMisses: 1, now: AT, paidWith: 'yen', paid_with: 'yen', priceMinor: 300, price_minor: 300 };
+    assert.equal(await store.hatchEgg({ id: 'd1', ...draw }), false);
+    f.tickets(1);
+    assert.equal(await store.hatchEgg({ id: 'd2', ...draw }), true);
+    assert.equal(f.ticketsLeft(), 0);
+    assert.deepEqual(f.sql.prepare('SELECT id,paid_with,price_minor FROM noah_egg_draws').all().map((row) => ({ ...row })), [{ id: 'd2', paid_with: 'ticket', price_minor: 0 }]);
+  }
+  // 引いた記録を書く所は、1 つだけ（別の入口から、円の行を書けない）。
+  const writers = ['lib', 'app'].flatMap((place) => filesIn(place).filter((name) => /\.(?:ts|tsx|mjs|js)$/u.test(name)).map((name) => `${place}/${name}`))
+    .filter((path) => /INTO\s+noah_egg_draws/iu.test(read(path)));
+  assert.deepEqual(writers, ['lib/noah-character-store.ts']);
 });
