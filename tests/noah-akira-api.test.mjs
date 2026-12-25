@@ -74,8 +74,10 @@ void test('operator runs a cycle and each side sees only its own receipt', async
   const add = (kind, amount, reference, creatorOwnerId) => f.operator({
     action: 'line.add', ownerId: 'payer', kind, amount, reference, label: reference, month: MONTH, ...(creatorOwnerId ? { creatorOwnerId } : {}),
   });
-  assert.equal((await add('plan', 800, 'api-plan')).status, 200);
-  assert.equal((await add('cloud_usage', 123, 'api-cloud')).status, 200);
+  assert.equal((await add('plan', 800, `plan:esim:payer:${MONTH}`)).status, 200);
+  // 会社へのクラウド代は、入口が 409（2026-12-21 の本人決定。R-noah-fees-02）。前からある行の一周は、残した関数で足して確かめる。
+  assert.equal((await add('cloud_usage', 123, 'api-cloud')).status, 409);
+  assert.equal((await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 123, reference: 'api-cloud', label: 'api-cloud', month: MONTH })).ok, true);
   assert.equal((await add('agent_usage', 70, 'api-b', 'creator-b')).status, 200);
   const last = await add('agent_usage', 500, 'api-a', 'creator-a');
   const statementId = last.body.statement.id;
@@ -106,7 +108,7 @@ void test('operator runs a cycle and each side sees only its own receipt', async
 
 void test('refused lines answer with the reason and adjust needs a reason', async (t) => {
   const f = akiraFixture(t);
-  const refused = await f.operator({ action: 'line.add', ownerId: 'u', kind: 'cloud_usage', amount: 10, reference: 'r-1', label: '従量', month: MONTH });
+  const refused = await f.operator({ action: 'line.add', ownerId: 'u', kind: 'agent_usage', amount: 10, reference: 'r-1', label: '従量', month: MONTH, creatorOwnerId: 'maker' });
   assert.equal(refused.status, 409);
   assert.equal(refused.body.reason, 'cap_required');
   const short = await f.operator({ action: 'adjust', from: 'company', to: 'person:u', amountMinor: 10, reference: 'adj-1', note: '短い' });
