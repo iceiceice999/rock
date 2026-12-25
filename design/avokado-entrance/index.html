@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px system-ui,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>avokado 入口</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -19,8 +19,8 @@
   --btn: #f3f3f5; --btn-ink: #0b0b0c;
   --lbg: #f4f4f6; --lsurface: #ffffff; --ltext: #111114; --lmuted: #62626a; --lline: rgba(0,0,0,.12); /* 明るい面 */
 
-  --font: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', 'Segoe UI', sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font: system-ui, 'Hiragino Sans', 'Noto Sans JP', 'Segoe UI', sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
   --display: clamp(2.5rem, 7.6vw, 6.25rem);
   --headline: clamp(2.125rem, 5.6vw, 4.5rem);
   --title: clamp(1.375rem, 2.8vw, 2.25rem);
@@ -346,6 +346,13 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 [data-show-slots] [data-asset] { outline: 2px solid #ffb347; outline-offset: -2px; position: relative; }
 [data-show-slots] [data-asset]::after { content: attr(data-asset); position: absolute; top: 0; right: 0; z-index: 44; padding: 2px 8px; font: 700 12px/1.6 var(--mono); color: #000; background: #ffb347; pointer-events: none; }
 [data-show-slots] [data-draft] { outline: 1px dotted #ff7ad1; }
+/* 部品の枝番。並びを動かさないよう、位置を決めずに浮かせる。絵と映像は札を持てないので、包んでいる要素の札（data-media-part）に出す */
+[data-show-slots] [data-part]::before, [data-show-slots] [data-media-part]:not([data-asset])::before { content: attr(data-part); position: absolute; inset: auto; z-index: 43; width: auto; height: auto; padding: 0 4px; border: 0; transform: translateY(-50%); font: 700 10px/1.4 var(--mono); letter-spacing: 0; white-space: nowrap; color: #000; background: #9fe8b0; opacity: .9; pointer-events: none; }
+[data-show-slots] [data-asset][data-media-part]::after { content: attr(data-asset) ' ' attr(data-media-part); }
+[data-show-slots] [data-media-part]:not([data-asset])::before { content: attr(data-media-part); }
+[data-show-slots] .scroller { position: relative; } /* 枝番が、横に流れる箱の外へはみ出さないように */
+[data-show-slots].m .pin [data-asset]::after { top: calc(var(--nav-h) + 4px); } /* 上の帯に隠れないように */
+[data-show-slots].m .deliver .step:not(.on)::after { display: none; } /* S-14：前に出ている 1 枚の番号だけ */
 
 /* ═══════════ 動き
    ここから下は、<script> が html に class="m" を付けた時だけ効く。
@@ -458,6 +465,22 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
   .m .tile:hover { background: #060607; }
 }
 
+/* 指で使う画面：カーソルを乗せる代わりに、押している間だけ動く */
+@media (hover: none) {
+  .m .hl-card .m img, .m .hl-card .m video, .m .gal-card .frame img, .m .gal-card .frame video { transition-duration: .2s; }
+  .m .hl-card:active .m img, .m .hl-card:active .m video, .m .gal-card .frame:active img, .m .gal-card .frame:active video { transform: scale(var(--hover-zoom)); }
+  .m .tile.in:active, .m .st-card.in:active, .m .dir li.in:active { transform: scale(var(--press)); transition: transform .2s var(--ease); }
+  .m .tl li:active { background: var(--lsurface); }
+  .m .localnav nav a:active { color: var(--text); }
+  .m .more:active::after { transform: translateX(4px); }
+}
+/* 動きを減らす設定・「動き」を切った時：押した時の動きも止める。形はすぐに変わる */
+:root:not(.m) *, :root:not(.m) *::before, :root:not(.m) *::after { animation: none !important; transition: none !important; }
+/* ひとりでに動く画像（data-moving）は、CSS では止まらない。<script> が作った 1 コマ目の絵に替える */
+.still { display: none; width: 100%; height: 100%; }
+:root:not(.m) img[data-moving]:has(+ .still) { display: none; }
+:root:not(.m) .still { display: block; }
+
 /* ═══════════ 箱ごとの上書き ═══════════
    例: S-06 の画面の始まりの大きさを変える
    [data-slot='S-06'] { --zoom-from: .4; }
@@ -494,7 +517,7 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
       </div>
       <!-- 素材 A-01：始まりの映像（今は Higgsfield の履歴の mii の動画）。スクロールでコマが進む -->
       <div class="film" data-asset="A-01 動画 16:9">
-        <video data-part="S-02-4" data-scrub muted playsinline preload="auto" poster="img/hero-scrub.webp" aria-label="黒い背景に立つmiiの本体。寄っていくと筐体が透けて、内部の基板とavokadoのロゴが見えるコンセプト映像">
+        <video data-part="S-02-4" data-scrub muted playsinline preload="none" poster="img/hero-scrub.webp" aria-label="黒い背景に立つmiiの本体。寄っていくと筐体が透けて、内部の基板とavokadoのロゴが見えるコンセプト映像">
           <source src="img/hero-scrub.mp4" type="video/mp4">
         </video>
       </div>
@@ -538,7 +561,7 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
   <div class="scroller rv" data-carousel="auto" tabindex="0" aria-label="3つの答え">
     <a class="hl-card" href="#noah">
       <span class="t"><span data-part="S-04-4" class="badge" data-state="live" style="width:fit-content">公開中</span><strong data-part="S-04-5">Noah</strong><span data-part="S-04-6" class="s">見つけて、頼む</span></span>
-      <span class="m" data-asset="A-02"><img data-part="S-04-7" src="img/noah-home.webp" width="920" height="576" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの動く表紙が5列に並ぶ"></span>
+      <span class="m" data-asset="A-02"><img data-part="S-04-7" data-moving src="img/noah-home.webp" width="920" height="576" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの動く表紙が5列に並ぶ"></span>
     </a>
     <a class="hl-card" href="#eve">
       <span class="t"><span data-part="S-04-8" class="badge" data-state="live" style="width:fit-content">公開中</span><strong data-part="S-04-9">Eve</strong><span data-part="S-04-10" class="s">話して、作る</span></span>
@@ -685,7 +708,7 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
   <div class="pin">
     <!-- 素材 A-22：mii の分解の映像。スクロールでコマが進む -->
     <div class="film wrap" data-asset="A-22 動画 16:9">
-      <video data-part="S-11-1" data-scrub muted playsinline preload="auto" poster="img/mii-scrub.webp" aria-label="黒い背景に立つmiiの本体が上下に分かれ、レンズと基板の層が現れるコンセプト映像"><source src="img/mii-scrub.mp4" type="video/mp4"></video>
+      <video data-part="S-11-1" data-scrub muted playsinline preload="none" poster="img/mii-scrub.webp" aria-label="黒い背景に立つmiiの本体が上下に分かれ、レンズと基板の層が現れるコンセプト映像"><source src="img/mii-scrub.mp4" type="video/mp4"></video>
     </div>
     <div class="pluslist wrap">
       <div class="plus" style="--i:0"><button data-part="S-11-2" type="button" aria-expanded="false"><i>+</i>TowerとHub</button><div class="a"><p data-part="S-11-3">四方向のTowerが声と手の動きを受け取り、別体のHubがまとめて、部屋に成果を映します。</p></div></div>
@@ -706,7 +729,7 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <section class="gal" data-slot="S-12" data-kind="gallery">
   <div class="scroller" data-carousel tabindex="0" aria-label="miiのコンセプト映像">
     <figure class="gal-card rv">
-      <a class="frame" data-asset="A-16" href="https://avocadomini.si/#quick-scenes" target="_blank" rel="noopener"><img data-part="S-12-1" src="img/mii-kitchen.webp" width="800" height="440" loading="lazy" alt="キッチンで調理を続けながら、手元の横にあるタイマーを確認するコンセプト映像"></a>
+      <a class="frame" data-asset="A-16" href="https://avocadomini.si/#quick-scenes" target="_blank" rel="noopener"><img data-part="S-12-1" data-moving src="img/mii-kitchen.webp" width="800" height="440" loading="lazy" alt="キッチンで調理を続けながら、手元の横にあるタイマーを確認するコンセプト映像"></a>
       <figcaption data-part="S-12-2" class="cap">料理の手を止めずに、残り時間を確かめる（コンセプト映像）。</figcaption>
     </figure>
     <figure class="gal-card rv" style="--i:1">
@@ -971,12 +994,22 @@ npm run dev</code></pre>
   /* ── 切り替えボタン ── */
   const slotsBtn = $('#toggle-slots'), motionBtn = $('#toggle-motion');
   const setSlots = (on) => { root.toggleAttribute('data-show-slots', on); slotsBtn.setAttribute('aria-pressed', String(on)); store.set('front2.slots', on ? '1' : '0');
+    $$('[data-media-part]').forEach((el) => el.removeAttribute('data-media-part')); /* 絵と映像の枝番は、包んでいる要素に付ける */
+    if (on) $$('img[data-part], video[data-part]').forEach((v) => { const box = v.closest('[data-asset]') || v.parentElement; box.dataset.mediaPart = ((box.dataset.mediaPart || '') + ' ' + v.dataset.part).trim(); });
     const n = $('#draft-count'); n.hidden = !on; n.textContent = on ? '仮 ' + $$('[data-draft]').length + '個' : ''; }; /* 仮の部品の数は、番号を出した時だけ見せる */
+  /* ひとりでに動く画像を止める：1 コマ目を写した絵を、すぐ後ろに 1 回だけ置く */
+  const freeze = (im) => {
+    if (motionOn() || !im.naturalWidth || $('.still', im.parentElement)) return;
+    const c = document.createElement('canvas'); c.className = 'still'; c.style.objectFit = getComputedStyle(im).objectFit; c.width = im.naturalWidth; c.height = im.naturalHeight;
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', im.alt); c.getContext('2d').drawImage(im, 0, 0); im.after(c);
+  };
+  $$('img[data-moving]').forEach((im) => im.addEventListener('load', () => freeze(im)));
   const applyMotion = () => {
     root.classList.toggle('m', motionOn());
     motionBtn.setAttribute('aria-pressed', String(motionOff));
     $$('video[data-scrub]').forEach((v) => { v.controls = !motionOn(); });
     $$('video[data-auto]').forEach((v) => { if (!motionOn()) { v.pause(); v.controls = true; } else { v.controls = false; } });
+    $$('img[data-moving]').forEach(freeze);
     queue();
   };
   slotsBtn.addEventListener('click', () => setSlots(!root.hasAttribute('data-show-slots')));
@@ -1002,9 +1035,14 @@ npm run dev</code></pre>
   /* ── スクロールの進み具合：張り付く舞台（data-pin）に --p を書く。少し遅れて追いかけて、なめらかにする ── */
   const pins = $$('[data-pin]').map((el) => ({ el, cur: 0, tgt: 0, enter: el.dataset.pin === 'enter', vids: $$('video[data-scrub]', el), lights: $$('.lightup', el), beats: $$('.beats p', el), steps: el.hasAttribute('data-steps') ? $$('.step', el) : [], cnt: $('.steps-ui .cnt', el), pips: $$('.pips i', el) }));
   let raf = 0;
+  /* コマ送りの動画：近くに来た時に、1回だけ再生して止め、コマを読める状態にする。それまでは小さい絵だけを見せる */
+  const arm = (v) => {
+    if (v._armed) return; v._armed = true; v.preload = 'auto';
+    const p = v.play(); if (p && p.then) p.then(() => { v.pause(); queue(); }).catch(() => {});
+  };
   const measure = () => {
     const vh = innerHeight;
-    pins.forEach((s) => { const r = s.el.getBoundingClientRect(); s.near = r.bottom > -vh && r.top < vh * 2; s.tgt = s.enter ? clamp((vh - r.top) / (vh * .7)) : clamp(-r.top / Math.max(1, r.height - vh)); });
+    pins.forEach((s) => { const r = s.el.getBoundingClientRect(); s.near = r.bottom > -vh && r.top < vh * 2; s.tgt = s.enter ? clamp((vh - r.top) / (vh * .7)) : clamp(-r.top / Math.max(1, r.height - vh)); if (s.near && motionOn()) s.vids.forEach(arm); });
     const max = root.scrollHeight - innerHeight;
     root.style.setProperty('--page-p', max > 0 ? clamp(scrollY / max).toFixed(4) : '0');
     nav.toggleAttribute('data-stuck', scrollY > vh * .5);
@@ -1046,11 +1084,7 @@ npm run dev</code></pre>
   function queue() { measure(); if (!raf) raf = requestAnimationFrame(frame); }
   addEventListener('scroll', queue, { passive: true });
   addEventListener('resize', queue, { passive: true });
-  /* コマ送りの動画：最初に1回だけ再生して止め、コマを読める状態にする */
-  $$('video[data-scrub]').forEach((v) => {
-    v.addEventListener('loadedmetadata', queue);
-    const p = v.play(); if (p && p.then) p.then(() => { v.pause(); queue(); }).catch(() => {});
-  });
+  $$('video[data-scrub]').forEach((v) => v.addEventListener('loadedmetadata', queue));
 
   /* ── ふわっと出る ── */
   const rvObs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting || e.boundingClientRect.bottom < 0) { e.target.classList.add('in'); rvObs.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
@@ -1108,7 +1142,7 @@ npm run dev</code></pre>
     /* 自動で進む（S-04 だけ） */
     let timer = 0, playing = sc.dataset.carousel === 'auto', visible = false, hold = false;
     const ms = () => parseFloat(getComputedStyle(root).getPropertyValue('--carousel-interval')) * 1000 || 5000;
-    const tick = () => { clearTimeout(timer); sec.classList.remove('playing'); if (!(playing && visible && !hold && motionOn())) return; void sec.offsetWidth; sec.classList.add('playing'); timer = setTimeout(() => { go(atEnd() ? 0 : index() + 1); setTimeout(tick, 700); }, ms()); };
+    const tick = () => { clearTimeout(timer); sec.classList.remove('playing'); if (!(playing && visible && !hold && motionOn())) return; void sec.offsetWidth; sec.classList.add('playing'); timer = setTimeout(() => { if (motionOn()) go(atEnd() ? 0 : index() + 1); setTimeout(tick, 700); }, ms()); };
     function restart() { tick(); }
     if (sc.dataset.carousel === 'auto') {
       new IntersectionObserver(([e]) => { visible = e.isIntersecting; tick(); }, { threshold: .5 }).observe(sc);
@@ -1157,6 +1191,7 @@ npm run dev</code></pre>
   }), { threshold: .6 });
   $$('[data-count]').forEach((el) => cObs.observe(el));
 
+  document.addEventListener('touchstart', () => {}, { passive: true }); /* 指で押した時の見た目（:active）を効かせるため */
   setSlots(store.get('front2.slots') === '1');
   applyMotion();
 }
