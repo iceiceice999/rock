@@ -6,6 +6,7 @@ import { noahManagementHref } from '@/lib/noah-management-routes';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import type { noahFirstEarningStore } from '@/lib/noah-first-earning';
+import { NOAH_EARNING_VENUES } from '@/lib/noah-earning-venues';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import styles from './noah-unified.module.css';
@@ -143,24 +144,18 @@ export default function NoahFirstEarning({ embedded = false }: { embedded?: bool
       {progress && <section className={styles.task}>
         {!reviewing && progress.offerPaidPlan && progress.amountYen !== null
           ? <div className={formStyle.offer} aria-live="polite">
-            {progress.source?.venue === 'akira-support' ? <>
-              <h2>{t('あなたへの応援 {amount} の支払いを確かめました', { amount: yen.format(progress.amountYen) })}</h2>
-              <p>{t('アキラ決済の記録で確かめた実績です。収益予測や分配額ではありません。')}</p>
-            </> : <>
-              <h2>{t('初めての売上 {amount} が口座に入りました', { amount: yen.format(progress.amountYen) })}</h2>
-              <p>{t(progress.source?.venue === 'akira' ? 'アキラ決済の記録で確かめた実績です。収益予測や分配額ではありません。' : '本人の報告を別の担当者が照合した、今回の手取りの実績です。収益予測や分配額ではありません。')}</p>
-            </>}
-            <p>{t('eSIM と同じ体験のお試しは、ここまでです。無料の画面に戻ります。機能はそのまま使えます。')}</p>
+            <h2>{t('初めての売上 {amount} が口座に入りました', { amount: yen.format(progress.amountYen) })}</h2>
+            <p>{t(progress.source?.venue === 'akira' ? 'アキラ決済の払い出しの記録で確かめた、決済の実費を引いた後の実績です。収益予測や分配額ではありません。' : '本人の報告を別の担当者が照合した、今回の手取りの実績です。収益予測や分配額ではありません。')}</p>
+            <p>{t('無料の画面に戻ります。日常の利用は、今までどおり無料です。仕事を取り続ける Agent は、eSIM で続けられます。')}</p>
             <p>{t('次の案件に使う有料クラウドプランは、契約受付を準備中です。')}</p>
           </div>
           : <>
             <h2>{t(stages[progress.stage])}</h2>
             <p>{t('使えるAI実行時間')} <strong>{timeLabel(progress.availableMs, locale)}</strong></p>
-            {progress.availableMs === 0 && progress.stage !== 'cancelled' && progress.stage !== 'preparing'
-              && <p>{t('eSIM と同じ体験のお試しは、ここまでです。無料の画面に戻ります。機能はそのまま使えます。')}</p>}
-            <p className={styles.meta}>{t('無料枠は累計150分です。実行中は時間を取り置き、終了後に未使用分を戻します。')}</p>
+            {progress.availableMs === 0 && progress.stage !== 'cancelled' && <p>{t('速い計算は使い切りました。順番を待って続けます。')}</p>}
+            <p className={styles.meta}>{t('速い計算は1か月に150分までで、月が替わると戻ります。実行中は時間を取り置き、終了後に未使用分を戻します。')}</p>
           </>}
-        {progress.stage === 'preparing' && <p>{t('準備には30分まで使えます。契約の確認後に、制作・修正用の枠が開きます。')}</p>}
+        {progress.stage === 'preparing' && <p>{t('準備の目安は30分です。超えても止まりません。')}</p>}
         {!reviewing && <>
           <div className={styles.actions}>
             <Link className={styles.secondary} href={embedded ? noahManagementHref('cloud', 'saved', { tab: 'files' }) : '/noah/saved?tab=files'}><NoahText text={"成果を開く"} /></Link>
@@ -195,7 +190,7 @@ export default function NoahFirstEarning({ embedded = false }: { embedded?: bool
           {!['bank_confirmed', 'cancelled'].includes(progress.stage) && <details>
             <summary>{t('ほかの売り場の着金を確かめる')}</summary>
             <form className={formStyle.form} aria-label={t('ほかの売り場の着金を確かめる')} onSubmit={submitReceipt}>
-              <label>{t('売り場の名前（半角の英小文字・数字・ハイフン）')}<input name="venue" autoComplete="off" required minLength={2} maxLength={40} pattern="[a-z0-9][a-z0-9\x2D]+" /></label>
+              <label>{t('売り場')}<select name="venue" required defaultValue=""><option value="">{t('選んでください')}</option>{Object.entries(NOAH_EARNING_VENUES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
               <label>{t('確かめた物')}<select name="kind" defaultValue="payout"><option value="payout">{t('売り場の払い出し')}</option><option value="bank">{t('銀行の着金')}</option></select></label>
               <label>{t('売り場の取引番号（払い出し・着金の番号）')}<input name="reference" autoComplete="off" required minLength={6} maxLength={100} pattern="[A-Za-z0-9_\x2D]+" /></label>
               <label>{t('受け取った金額（円）')}<input name="amount" type="number" min="1" max="1000000000" required /></label>

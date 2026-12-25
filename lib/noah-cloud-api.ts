@@ -207,8 +207,8 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (action === 'status') {
         const state = await call({ action });
         const history = preview ? [] : personal ? await personalWorks(deps.db, owner, personal.id) : (await jobs.list(owner)).filter(job => !job.noahRemote?.cloud?.personalAgentId && job.noahRemote?.cloud?.projectId === project && (consultation ? job.noahRemote.cloud.purpose === 'eve-engineering' : job.noahRemote.cloud.runtimePurpose !== NOAH_EVE_ADVICE_PURPOSE)).slice(0, 20).map(view);
-        const trial = await pilot?.status(scope).catch(() => null);
-        return json({ ...state, ownerScope: scope, jobs: history, profile: { key: profile, ...NOAH_CLOUD_PROFILES[profile] }, ...(trial ? { firstEarning: { availableMs: trial.availableMs, usedMs: trial.usedMs } } : {}) });
+        const trial = await pilot?.status(scope, now()).catch(() => null);
+        return json({ ...state, ownerScope: scope, jobs: history, profile: { key: profile, ...NOAH_CLOUD_PROFILES[profile] }, ...(trial ? { firstEarning: { availableMs: trial.availableMs, usedMs: trial.usedMs, waits: !!deps.freeRuntime, ended: ['bank_confirmed', 'cancelled'].includes(trial.stage) } } : {}) });
       }
       if (['connect', 'start'].includes(String(action))) {
         try { await deps.authorize(owner, project, action === 'connect' ? 'connect' : 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES[profile])), input.confirm === true); }
@@ -296,8 +296,8 @@ export function createNoahCloudApi(deps: Dependencies) {
             // 取り置き無しで受け付けた依頼の送り直しには、後から枠を付けない（同じ依頼の中身が変わらないようにする）。
             if (!work || await pilot.reserved(scope, input.jobId)) trial = await pilot.reserve(scope, input.jobId, deps.freeRuntime ? 'free' : 'managed', now());
           } catch (error) {
-            // お試しの枠が終わっても、使う事は無料のまま続く（R-noah-free-paid-01）。無料のクラウドでは、ほかの無料の人と同じ枠
-            // （services/noah-cloud-agents/worker.mjs のニューロンの確かめ）で受け付ける。
+            // 速い計算を使い切っても、最初の入金の前なら、試しは終わらない。順番を待つ無料の計算（services/noah-cloud-agents/worker.mjs の
+            // ニューロンの確かめ）で続ける（W-noah-free-paid-2）。最初の入金の後も、日常の利用はこの無料の分で続く。無料でないクラウドは、今までどおり断る。
             if (!(deps.freeRuntime && error instanceof NoahAgentError && error.status === 429)) throw error;
           }
         }
