@@ -4,7 +4,7 @@
  * 2 回出さない守りは、表の一意の索引でする（返信と納品は、本人・種類・売り場・受注・番号。着金は、本人と着金・本人と受注・本人と売り場と入金の記録）。
  * 置くのは、文の暗号と、番号の HMAC だけ。相手の文・返信の文・納品物・生の番号を、暗号でない形で置かない。
  */
-import { NOAH_AFTER_LIMITS as L, AFTER_KIND_HAND, type AfterItemState, type AfterKind, type AfterWay, type AfterWhy } from './noah-hands-after.ts';
+import { NOAH_AFTER_LIMITS as L, AFTER_KIND_HAND, markPaymentRow, type AfterItemState, type AfterKind, type AfterPayment, type AfterPaymentFields, type AfterWay, type AfterWhy } from './noah-hands-after.ts';
 import { NoahHandsUnavailable } from './noah-hands-store.ts';
 
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_(?:hand_|mandates)/u.test(error.message);
@@ -35,11 +35,9 @@ const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.
       AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
 
-export type AfterPayment = {
-  id: string; ownerId: string; agentId: string; source: string; order: string; grossYen: number; feeYen: number; bankYen: number; paidOn: string; postedOn: string; reconciledAt: number;
-};
+export type { AfterPayment } from './noah-hands-after.ts';
 const PAYMENT = 'id, owner_id, agent_id, source, order_key, gross_yen, fee_yen, bank_yen, paid_on, posted_on, reconciled_at';
-const paymentOf = (r: Row): AfterPayment => ({
+const paymentOf = (r: Row): AfterPayment => markPaymentRow({
   id: str(r.id), ownerId: str(r.owner_id), agentId: str(r.agent_id), source: str(r.source), order: str(r.order_key), grossYen: Number(r.gross_yen), feeYen: Number(r.fee_yen),
   bankYen: Number(r.bank_yen), paidOn: str(r.paid_on), postedOn: str(r.posted_on), reconciledAt: Number(r.reconciled_at),
 });
@@ -165,7 +163,7 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
      * 数えるのは 2 通り: 同じ日の数（onDay）と、照らした期間 from 〜 until の全部の数（inRange。番号と一緒に、日付も動いた時のため）。
      * 行は、どの売り場の物も数える。着金の数は、照らす候補になった物だけを渡す（少ない方に倒す）。
      */
-    async addPayment(p: Omit<AfterPayment, 'reconciledAt'> & { payoutDigest: string; depositDigest: string; callId: string; now: number; seen: { onDay: number; from: string; until: string; inRange: number } }): Promise<boolean> {
+    async addPayment(p: Omit<AfterPaymentFields, 'reconciledAt'> & { payoutDigest: string; depositDigest: string; callId: string; now: number; seen: { onDay: number; from: string; until: string; inRange: number } }): Promise<boolean> {
       return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE (SELECT count(*) FROM noah_hand_payments s WHERE s.owner_id = ? AND s.bank_yen = ? AND s.posted_on = ?) < ?

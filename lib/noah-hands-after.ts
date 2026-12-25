@@ -256,15 +256,34 @@ export function afterDigester(keyHex: string | undefined): ((kind: 'payout' | 'd
 /** 売り場の入金の記録の印の範囲。払い出しの番号が人ごとの通し番号の売り場でも、別の本人の番号と混ざらない。 */
 export const afterPayoutScope = (ownerId: string, source: string): string => `${source}\0${ownerId}`;
 
+/** 照合が済んだ着金の表（noah_hand_payments）の 1 行の中身。 */
+export type AfterPaymentFields = {
+  id: string; ownerId: string; agentId: string; source: string; order: string; grossYen: number; feeYen: number; bankYen: number; paidOn: string; postedOn: string; reconciledAt: number;
+};
+declare const PAYMENT_ROW: unique symbol;
+/** 表から読んだ行の印が付いた型。印を付けるのは、保存の役（lib/noah-hands-after-store.ts）が行を読んだ時だけ。写した物（{ ...row }）には、印は付かない。 */
+export type AfterPayment = Readonly<AfterPaymentFields> & { readonly [PAYMENT_ROW]: true };
+const paymentRows = new WeakSet<object>();
+/** 表から読んだ行に、印を付ける。保存の役のほかから呼ばない。 */
+export function markPaymentRow(fields: AfterPaymentFields): AfterPayment {
+  const row = Object.freeze({ ...fields }) as AfterPayment;
+  paymentRows.add(row);
+  return row;
+}
+
 /**
  * 照合が済んだ着金 1 つを、成果と採点へ渡す形にする（採点の台帳 lib/noah-proposal-scoring.ts の setOutcome の income と、同じ形の金額）。
- * venue は売り場の印の ID、postingRef は応募した募集の番号。reconciled はいつも true（照合していない物は、ここに来ない）。試算・見込みは入れない。
+ * venue は売り場の印の ID、postingRef は応募した募集の番号。試算・見込みは入れない。
+ * 受けるのは、表から読んだ行（AfterPayment の印が付いた物）だけ。印の無い物を渡すと、例外を投げる（照合していない額に、reconciled: true を付けない）。
+ * 採点と成果へつなぐ時（W-noah-job-fetch-7）の決まり: 「最初の入金」の表（noah_first_earning_receipts）と、この表は、別々の鍵で同じ着金を持てる。
+ * 2 つを足すと、同じ着金を 2 回数える。つなぐ前に、合計する元を、どちらか 1 つに決める。
  */
 export type AfterPaymentOutcome = {
   venue: string; source: string; postingRef: string; outcome: 'hired'; reconciled: true;
   income: { minor: number; currency: 'JPY' }; grossMinor: number; feeMinor: number; receivedOn: string; at: string;
 };
-export function afterPaymentOutcome(p: { source: string; order: string; grossYen: number; feeYen: number; bankYen: number; postedOn: string; reconciledAt: number }, venues: Readonly<Record<string, Pick<NoahVenue, 'account'>>> = NOAH_VENUES): AfterPaymentOutcome {
+export function afterPaymentOutcome(p: AfterPayment, venues: Readonly<Record<string, Pick<NoahVenue, 'account'>>> = NOAH_VENUES): AfterPaymentOutcome {
+  if (!paymentRows.has(p)) throw new TypeError('afterPaymentOutcome: 照合が済んだ着金の表から読んだ行だけを渡す');
   return {
     venue: Object.hasOwn(venues, p.source) ? venues[p.source].account : p.source, source: p.source, postingRef: p.order, outcome: 'hired', reconciled: true,
     income: { minor: p.bankYen, currency: 'JPY' }, grossMinor: p.grossYen, feeMinor: p.feeYen, receivedOn: p.postedOn, at: new Date(p.reconciledAt).toISOString(),
@@ -277,7 +296,11 @@ export function afterPaymentOutcome(p: { source: string; order: string; grossYen
  * 今つながっている口は 0（増やす作業は W-noah-job-fetch-2・13）。口が無い売り場では、返信と納品は本人が送り、入金は読めない。
  */
 export type AfterDesk = {
-  /** その受注の、売り場の入金の記録。まだ払い出されていなければ null。読むだけ。 */
+  /**
+   * その受注の、売り場の入金の記録（VenuePayout の形）。まだ払い出されていなければ null。読むだけ。
+   * その受注の分だけを返す。いくつかの受注をまとめた払い出しの合計を返さない（1 つ目の受注に、全部の額が付いてしまう）。受注ごとに分けられない売り場では、null を返す。
+   * 額は、売り場が出した数字をそのまま使う（ここで割らない・丸めない・円に直さない）。通貨は、売り場の記録のとおりに入れる（円でない物は、照らす前に拒む）。
+   */
   payout?: (ownerId: string, order: string) => Promise<unknown>;
   /** 相手の文 1 つ（返信の前に読む）。無ければ null。 */
   message?: (ownerId: string, order: string, message: string) => Promise<{ text: string } | null>;
@@ -288,7 +311,11 @@ export type AfterDesk = {
 };
 /** 自動で送るのに要る 3 つ（相手の文を読む・送る・確かめる）がそろった口か。返信は相手の文も読む。 */
 export const afterDeskSends = (desk: AfterDesk | null | undefined, kind: AfterKind): boolean => !!desk?.send && !!desk.receipt && (kind !== 'reply' || !!desk.message);
-/** 本人の口座の着金を読む役（読むだけ）。from・to は YYYY-MM-DD。 */
+/**
+ * 本人の口座の着金を読む役（読むだけ）。from・to は YYYY-MM-DD（どちらの日も入る）。返すのは BankDeposit の並び。
+ * その期間の、円の着金を全部返す（途中で切らない。数の守りが、この数を使う）。返すのは、確定した着金だけ。仮の行と確定の行を、2 つの着金として返さない。
+ * 振込の相手の名前（payer）は、銀行が返した文字のまま入れる。返さない銀行では null。
+ */
 export type AfterBank = { deposits: (ownerId: string, range: { from: string; to: string }) => Promise<unknown> };
 /**
  * Jev の検収（納品の前）。判定するのは Jev で、作った Agent ではない（AGENTS.md §7）。pass の時だけ納める。
