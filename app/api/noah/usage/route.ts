@@ -1,14 +1,14 @@
 import { env } from 'cloudflare:workers';
 import { database, requestUser } from '@/lib/fund-store';
 import { NoahAgentError } from '@/lib/noah-agent-upload';
-import { noahCloudUsageReport, noahUsageReport } from '@/lib/noah-usage';
+import { noahCloudUsageReport, noahCompanyCredits, noahUsageReport } from '@/lib/noah-usage';
 import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { noahCloudDigest } from '@/lib/noah-cloud-contract';
 export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' };
   try {
     const owner = await requestUser(request), query = new URL(request.url).searchParams;
-    const config = env as unknown as { NOAH_USAGE_ADMIN_USER_IDS?: string; NOAH_CLOUD_TRIGGER_USD?: string; NOAH_CLOUD_MODE?: string; NOAH_CLOUD_URL?: string; NOAH_CLOUD_KEY?: string };
+    const config = env as unknown as { NOAH_USAGE_ADMIN_USER_IDS?: string; NOAH_CLOUD_TRIGGER_USD?: string; NOAH_CLOUD_MODE?: string; NOAH_CLOUD_URL?: string; NOAH_CLOUD_KEY?: string; NOAH_COMPANY_CREDITS?: string };
     if (query.get('view') === 'profile-meter') {
       if (config.NOAH_CLOUD_MODE !== 'free' || !/^https:\/\/noah-free-cloud-agents\.[a-z0-9-]+\.workers\.dev$/.test(config.NOAH_CLOUD_URL ?? '')) {
         return Response.json({ meter: null }, { headers });
@@ -31,6 +31,11 @@ export async function GET(request: Request) {
         report.cloud = await noahCloudUsageReport(db, config.NOAH_CLOUD_TRIGGER_USD, now);
       } catch (error) {
         report.cloudError = error instanceof NoahAgentError ? error.message : 'クラウドの従量記録を読み込めません。';
+      }
+      try {
+        report.companyCredits = noahCompanyCredits(config.NOAH_COMPANY_CREDITS, now) ?? undefined;
+      } catch (error) {
+        report.companyCreditsError = error instanceof NoahAgentError ? error.message : '支援枠の設定を確認してください。';
       }
     }
     return Response.json(report, { headers });
