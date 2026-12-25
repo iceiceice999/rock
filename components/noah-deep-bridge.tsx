@@ -4,13 +4,14 @@ import { NoahText, useNoahLocale } from '@/components/noah-locale';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { noahDeepCitation, noahDeepDay, noahDeepTag } from '@/lib/noah-deep-cite';
+import { noahDeepCitation, noahDeepDay, noahDeepDraft, noahDeepRecordKey, noahDeepSpread, noahDeepTag } from '@/lib/noah-deep-cite';
 import type { NoahDeepRecord } from '@/lib/noah-deep-connectors';
-import { NOAH_DEEP_KIND_LABEL, NOAH_DEEP_LADDER, noahDeepPlace, noahDeepPlan, type NoahDeepPlace, type NoahDeepPlanRow } from '@/lib/noah-deep-places';
+import { noahDeepOwnAdd, noahDeepOwnLoad, noahDeepOwnSave } from '@/lib/noah-deep-own';
+import { NOAH_DEEP_KIND_LABEL, NOAH_DEEP_LADDER, noahDeepOwnDoorUrl, noahDeepPlace, noahDeepPlan, type NoahDeepOwnPlace, type NoahDeepPlace, type NoahDeepPlanRow } from '@/lib/noah-deep-places';
 import { noahDeepResultProblems, noahDeepRunner, noahDeepSleep, type NoahDeepPlaceResult, type NoahDeepRunner } from '@/lib/noah-deep-run';
 import { NOAH_DEEP_TEXT_MAX, noahDeepPick, noahDeepRead, noahDeepTermOk, type NoahDeepReading, type NoahDeepTerms } from '@/lib/noah-deep-terms';
 import {
-  NOAH_DEEP_EVE_TEXT, noahDeepAddWord, noahDeepAllDone, noahDeepDoorTags, noahDeepOthers, noahDeepRemoveWord, noahDeepSaveNowUrl, noahDeepSearchHref,
+  NOAH_DEEP_EVE_TEXT, noahDeepAddWord, noahDeepAllDone, noahDeepByLine, noahDeepDoorTags, noahDeepOthers, noahDeepRemoveWord, noahDeepSaveNowUrl, noahDeepSearchHref,
   noahDeepSections, noahDeepStartStates, noahDeepStatusLine, noahDeepSummaryLine, noahDeepUsedLine, type NoahDeepLine, type NoahDeepPlaceState,
 } from '@/lib/noah-deep-view';
 import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffTake } from '@/lib/noah-handoff';
@@ -48,6 +49,21 @@ function sessionStore(): Storage | null {
   try { return window.sessionStorage; } catch { return null; }
 }
 
+/** 本人が足した場所の置き場。使えない端末では null。 */
+function localStore(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
+
+/** 場所の枠へ飛ぶ。畳んだ節の中なら、開いてから飛ぶ。 */
+function showPlace(id: string) {
+  const target = document.getElementById(`deep-place-${id}`);
+  if (!target) return;
+  const box = target.closest('details');
+  if (box) box.open = true;
+  target.scrollIntoView({ block: 'start' });
+  target.focus({ preventScroll: true });
+}
+
 /**
  * 奥の入口（task 260）。気になった文から、検索に出ない正規の場所（国会会議録・法令・論文など）の元の資料を、
  * この端末が直接たずねて並べる。言葉は URL・保存先・記録に残さず、Noah の API も呼ばない。
@@ -68,6 +84,17 @@ export default function NoahDeepBridge() {
   const [copied, setCopied] = useState<Record<string, Copied>>({});
   const [wayback, setWayback] = useState<Record<string, Wayback>>({});
   const [eveFailed, setEveFailed] = useState(false);
+  // 出どころつきで書く: 選んだ資料と本人の文は、この画面の中だけに置く。もう一度探しても、選んだ物は残す。
+  const [picked, setPicked] = useState<NoahDeepRecord[]>([]);
+  const [ownText, setOwnText] = useState('');
+  const [canShare, setCanShare] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
+  // 自分の場所: 名前と URL の形だけを、この端末に置く。
+  const [ownPlaces, setOwnPlaces] = useState<NoahDeepOwnPlace[]>([]);
+  const [ownName, setOwnName] = useState('');
+  const [ownUrl, setOwnUrl] = useState('');
+  const [ownError, setOwnError] = useState('');
+  const [ownUnsaved, setOwnUnsaved] = useState(false);
   const runner = useRef<NoahDeepRunner | null>(null);
   const pending = useRef(new Map<string, (result: unknown) => void>());
   const runCount = useRef(0);
@@ -104,6 +131,8 @@ export default function NoahDeepBridge() {
       const got = noahHandoffTake(sessionStore(), 'deep', Date.now());
       if (got) { setText(got); reread(got); }
       setCanPaste(typeof navigator.clipboard?.readText === 'function');
+      setCanShare(typeof navigator.share === 'function');
+      setOwnPlaces(noahDeepOwnLoad(localStore()) ?? []);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [reread]);
@@ -208,9 +237,52 @@ export default function NoahDeepBridge() {
     else setEveFailed(true);
   }
 
+  /** 書いた文や選んだ資料が変わったら、「写しました」を消す（前の文の事なので）。 */
+  function draftChanged() {
+    setShareFailed(false);
+    setCopied((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'draft')));
+  }
+
+  function togglePick(record: NoahDeepRecord) {
+    const key = noahDeepRecordKey(record);
+    setPicked((current) => current.some((item) => noahDeepRecordKey(item) === key) ? current.filter((item) => noahDeepRecordKey(item) !== key) : [...current, record]);
+    draftChanged();
+  }
+
+  /** 端末の共有の画面を開く。どこへ出すかは、本人がそこで選ぶ。閉じただけの時は何も言わない。 */
+  async function shareDraft(value: string) {
+    setShareFailed(false);
+    try { await navigator.share({ text: value }); } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) setShareFailed(true);
+    }
+  }
+
+  /** 別のタブで足した物を消さないように、置き場を読み直してから変える。置き場が使えない時は、画面の中の一覧を使う。 */
+  function changeOwnPlaces(change: (current: NoahDeepOwnPlace[]) => NoahDeepOwnPlace[] | null) {
+    const next = change((ownUnsaved ? null : noahDeepOwnLoad(localStore())) ?? ownPlaces);
+    if (!next) return;
+    setOwnPlaces(next);
+    setOwnUnsaved(!noahDeepOwnSave(localStore(), next));
+  }
+
+  function addOwnPlace() {
+    setOwnError('');
+    changeOwnPlaces((current) => {
+      const result = noahDeepOwnAdd(current, { name: ownName, url: ownUrl });
+      if (!result.ok) { setOwnError(result.reason); return null; }
+      setOwnName('');
+      setOwnUrl('');
+      return result.places;
+    });
+  }
+
   const line = (value: NoahDeepLine) => t(value.text, value.values);
   const summary = run ? noahDeepSummaryLine(run.states) : null;
   const termWords = [...terms.ja, ...terms.latin].join(' ');
+  const askedKinds = run ? run.rows.filter((row) => (run.states[row.place.id]?.state ?? 'needs-terms') !== 'needs-terms').map((row) => row.place.kind) : [];
+  const spread = noahDeepSpread(picked, askedKinds);
+  const pickedKeys = new Set(picked.map(noahDeepRecordKey));
+  const draftText = run ? noahDeepDraft(ownText, picked, run.day) : '';
 
   return <main className={styles.page}>
     <Link className={styles.back} href="/noah"><NoahText text="ホームへ戻る" /></Link>
@@ -266,33 +338,60 @@ export default function NoahDeepBridge() {
         <ul className={own.places}>{run.rows.map((row) => {
           const state = run.states[row.place.id] ?? { state: 'needs-terms' as const };
           const used = noahDeepUsedLine(state);
-          return <li key={row.place.id} className={own.place} data-state={state.state}>
+          return <li key={row.place.id} id={`deep-place-${row.place.id}`} tabIndex={-1} className={own.place} data-state={state.state}>
             <PlaceHead place={row.place} />
             <p className={own.status} aria-live="polite" data-state={state.state}>{state.state === 'asking' && <span className={own.dot} aria-hidden="true" />}{line(noahDeepStatusLine(row.place, state))}</p>
             {used && <p className={own.small}>{line(used)}</p>}
             {state.state === 'found' && <ol className={own.records}>{state.records.map((record, index) => {
               const key = `${record.place}:${record.ref}:${index}`;
-              return <RecordItem key={key} record={record} place={row.place} day={run.day} copied={copied[key]} onCopy={(value) => void copy(key, value)} />;
+              return <RecordItem key={key} record={record} place={row.place} day={run.day} copied={copied[key]} onCopy={(value) => void copy(key, value)} picked={pickedKeys.has(noahDeepRecordKey(record))} onPick={() => togglePick(record)} />;
             })}</ol>}
             {state.state === 'failed' && <a className={own.outLink} href={noahDeepSearchHref(row.place, run.terms)} {...OUT}><NoahText text="その場所で探す" /></a>}
-            <p className={own.small}>{row.place.why}</p>
-            <p className={own.small}><NoahText text="作った人: {maker}・確かめた日 {date}" values={{ maker: row.place.maker, date: row.place.checkedAt }} /></p>
+            <p className={own.small}>{t(row.place.why)}</p>
+            <p className={own.small}><NoahText text="作った人: {maker}・確かめた日 {date}" values={{ maker: t(row.place.maker), date: row.place.checkedAt }} /></p>
           </li>;
         })}</ul>
+      </section>}
+
+      {run && picked.length > 0 && <section className={styles.task} aria-labelledby="deep-write">
+        <h2 id="deep-write" className={own.h2}><NoahText text="出どころつきで書く" /></h2>
+        <label className={own.field}>
+          <span className={own.label}><NoahText text="あなたの文" /></span>
+          <textarea value={ownText} rows={4} aria-describedby="deep-write-hint" onChange={(event) => { setOwnText(event.target.value); draftChanged(); }} />
+        </label>
+        <p id="deep-write-hint" className={own.small}><NoahText text="文は書き換えません。Noah のサーバーへ送らず、保存もしません。出すのは、あなたが押した時だけです。" /></p>
+        <h3 className={own.h3}><NoahText text="付ける出どころ" /></h3>
+        <ul className={own.records}>{picked.map((record) => <li key={noahDeepRecordKey(record)} className={own.record}>
+          <p className={own.meta}>{record.title}</p>
+          <p className={own.tagLine}>{noahDeepPlace(record.place)?.name} {record.url}</p>
+          <div className={own.row}><button type="button" className={styles.secondary} aria-label={t('{title}を外す', { title: record.title })} onClick={() => togglePick(record)}><NoahText text="外す" /></button></div>
+        </li>)}</ul>
+        <div aria-live="polite">{spread.only && <>
+          <p className={own.status} data-state="empty">{spread.others.length === 2
+            ? t('{kind}だけです。{first}や{second}にも当たれます。', { kind: t(NOAH_DEEP_KIND_LABEL[spread.only]), first: t(NOAH_DEEP_KIND_LABEL[spread.others[0].kind]), second: t(NOAH_DEEP_KIND_LABEL[spread.others[1].kind]) })
+            : t('{kind}だけです。', { kind: t(NOAH_DEEP_KIND_LABEL[spread.only]) })}</p>
+          <div className={own.row}>{spread.others.map((place) => <button key={place.id} type="button" className={styles.secondary} onClick={() => showPlace(place.id)}><NoahText text="{name}を見る" values={{ name: place.name }} /></button>)}</div>
+        </>}</div>
+        <div className={styles.actions}>
+          <button type="button" className={styles.primary} onClick={() => void copy('draft', draftText)}><NoahText text="写す" /></button>
+          {canShare && <button type="button" className={styles.secondary} onClick={() => void shareDraft(draftText)}><NoahText text="共有する" /></button>}
+        </div>
+        {shareFailed && <p role="alert" className={styles.error}><NoahText text="共有の画面を開けませんでした。「写す」を使ってください。" /></p>}
+        <CopyNote copied={copied.draft} label="出どころつきの文" />
       </section>}
 
       <details className={styles.task} open={hasTerms}>
         <summary className={own.placeSummary}><h2 className={own.h2}><NoahText text="その場所で探す" /></h2></summary>
         <p className={own.small}><NoahText text="次の場所は、決まりがあって、この場で結果を出せません。言葉を入れた形で、その場所の検索の頁を開きます。" /></p>
-        <ul className={`${own.places} ${own.grid}`}>{live.doors.map((row) => <li key={row.place.id} className={own.place}>
+        <ul className={`${own.places} ${own.grid}`}>{live.doors.map((row) => <li key={row.place.id} id={`deep-place-${row.place.id}`} tabIndex={-1} className={own.place}>
           <PlaceHead place={row.place} />
           {noahDeepDoorTags(row.place, extension).length > 0 && <p className={own.tags}>{noahDeepDoorTags(row.place, extension).map((tag) => <span key={tag} className={own.tag}><NoahText text={tag} /></span>)}</p>}
-          <p className={own.small}>{row.place.why}</p>
-          {row.place.next && <p className={own.small}>{row.place.next}</p>}
+          <p className={own.small}>{t(row.place.why)}</p>
+          {row.place.next && <p className={own.small}>{t(row.place.next)}</p>}
           {row.doorUrl
             ? <a className={own.outLink} href={row.doorUrl} {...OUT}><NoahText text="{name}で探す" values={{ name: row.place.name }} /></a>
             : hasTerms && <p className={own.status} data-state="needs-terms">{line(noahDeepStatusLine(row.place, { state: 'needs-terms' }))}</p>}
-          <p className={own.small}><NoahText text="作った人: {maker}・確かめた日 {date}" values={{ maker: row.place.maker, date: row.place.checkedAt }} /></p>
+          <p className={own.small}><NoahText text="作った人: {maker}・確かめた日 {date}" values={{ maker: t(row.place.maker), date: row.place.checkedAt }} /></p>
         </li>)}</ul>
       </details>
 
@@ -301,9 +400,9 @@ export default function NoahDeepBridge() {
         <ul className={`${own.places} ${own.grid}`}>{live.guides.map((row) => {
           const key = `guide:${row.place.id}`;
           const done = copied[key];
-          return <li key={row.place.id} className={own.place}>
+          return <li key={row.place.id} id={`deep-place-${row.place.id}`} tabIndex={-1} className={own.place}>
             <PlaceHead place={row.place} />
-            <p className={own.small}>{row.place.why}</p>
+            <p className={own.small}>{t(row.place.why)}</p>
             <div className={own.row}>
               <a className={own.outLink} href={row.place.home} {...OUT}><NoahText text="入口を開く" /></a>
               <button type="button" className={styles.secondary} disabled={!termWords} onClick={() => void copy(key, termWords)}><NoahText text="言葉を写す" /></button>
@@ -341,12 +440,40 @@ export default function NoahDeepBridge() {
         <h2 id="deep-ladder" className={own.h2}><NoahText text="どこまで届くか" /></h2>
         <ol className={own.ladder}>{NOAH_DEEP_LADDER.map((step) => <li key={step.depth} data-noah={step.noah}>
           <span className={own.depth} aria-hidden="true">{step.depth}</span>
-          <span className={own.ladderText}><strong>{step.name}</strong><span>{step.note}</span></span>
+          <span className={own.ladderText}><strong>{t(step.name)}</strong><span>{t(step.note)}</span></span>
         </li>)}</ol>
       </section>
 
       <section className={styles.task} aria-labelledby="deep-eve">
         <h2 id="deep-eve" className={own.h2}><NoahText text="探したい場所が、ここに無い時" /></h2>
+        <h3 className={own.h3}><NoahText text="自分の場所を足す" /></h3>
+        <p className={own.small}><NoahText text="その場所の検索の頁の URL を入れます。言葉が入る所を {slot} に替えてください。押した時だけ開きます。Noah は、足した場所へはたずねません。" values={{ slot: '{q}' }} /></p>
+        <form className={own.add} onSubmit={(event) => { event.preventDefault(); addOwnPlace(); }}>
+          <label className={own.addField}>
+            <span className={own.label}><NoahText text="場所の名前" /></span>
+            <input value={ownName} autoComplete="off" onChange={(event) => setOwnName(event.target.value)} />
+          </label>
+          <label className={own.addField}>
+            <span className={own.label}><NoahText text="検索の頁の URL" /></span>
+            <input value={ownUrl} autoComplete="off" inputMode="url" dir="ltr" placeholder="https://example.org/search?q={q}" aria-invalid={ownError ? true : undefined} onChange={(event) => setOwnUrl(event.target.value)} />
+          </label>
+          <button type="submit" className={styles.secondary} disabled={!ownName.trim() || !ownUrl.trim()}><NoahText text="場所を足す" /></button>
+        </form>
+        {ownError && <p role="alert" className={styles.error}>{t(ownError)}</p>}
+        {ownUnsaved && <p className={own.small}><output><NoahText text="この端末には保存できません。この画面を開いている間だけ覚えます。" /></output></p>}
+        {ownPlaces.length > 0 && <ul className={`${own.places} ${own.grid}`}>{ownPlaces.map((place) => {
+          const href = noahDeepOwnDoorUrl(place, terms);
+          return <li key={place.door} className={own.place}>
+            <h4 className={own.placeName}>{place.name}</h4>
+            <p className={own.url}>{place.host}</p>
+            <div className={own.row}>
+              {href && <a className={own.outLink} href={href} {...OUT}><NoahText text="{name}で探す" values={{ name: place.name }} /></a>}
+              <button type="button" className={styles.secondary} aria-label={t('{name}を消す', { name: place.name })} onClick={() => changeOwnPlaces((current) => current.filter((item) => item.door !== place.door))}><NoahText text="消す" /></button>
+            </div>
+            {!href && <p className={own.small}><NoahText text="探す言葉が要ります。" /></p>}
+          </li>;
+        })}</ul>}
+        <h3 className={own.h3}><NoahText text="Eve に頼む" /></h3>
         <p className={own.small}><NoahText text="Eve に、その場所への接続口を作ってもらえます。" /></p>
         <div className={styles.actions}>
           <button type="button" className={styles.secondary} onClick={() => void toEve()}><NoahText text="頼む文を写して、Eve を開く" /></button>
@@ -372,28 +499,31 @@ export default function NoahDeepBridge() {
 
 /** 場所の頭: 種類の札（小さい字）・場所の名前・持ち主・何がある所か。 */
 function PlaceHead({ place }: { place: NoahDeepPlace }) {
+  const { t } = useNoahLocale();
   return <div className={own.placeHead}>
     <span className={own.kind}><NoahText text={NOAH_DEEP_KIND_LABEL[place.kind]} /></span>
     <h3 className={own.placeName}>{place.name}</h3>
     <p className={own.holder}>{place.holder}</p>
-    <p className={own.holds}>{place.holds}</p>
+    <p className={own.holds}>{t(place.holds)}</p>
   </div>;
 }
 
 /** 写した・写せなかった時の文。写せなかった時は、選んで写せる読み取り専用の欄を出す。 */
-function CopyNote({ copied }: { copied: Copied | undefined }) {
+function CopyNote({ copied, label = '引用として写す' }: { copied: Copied | undefined; label?: string }) {
   const { t } = useNoahLocale();
   if (!copied) return null;
   if (copied.kind === 'ok') return <output className={own.done}><NoahText text="写しました" /></output>;
   return <div className={own.copyFail}>
     <p role="alert" className={styles.error}><NoahText text="写せませんでした。下の文を選んで写してください。" /></p>
-    <textarea readOnly value={copied.text} rows={4} className={own.copyText} aria-label={t('引用として写す')} onFocus={(event) => event.currentTarget.select()} />
+    <textarea readOnly value={copied.text} rows={4} className={own.copyText} aria-label={t(label)} onFocus={(event) => event.currentTarget.select()} />
   </div>;
 }
 
 /** 資料 1 件。題は元の頁へのリンク（たずね役が確かめた url だけ）。相手の文は、文字としてだけ出す。 */
-function RecordItem({ record, place, day, copied, onCopy }: { record: NoahDeepRecord; place: NoahDeepPlace; day: string; copied: Copied | undefined; onCopy: (value: string) => void }) {
-  const meta = [record.by, record.where, record.date].filter((item): item is string => typeof item === 'string' && item.length > 0);
+function RecordItem({ record, place, day, copied, onCopy, picked, onPick }: { record: NoahDeepRecord; place: NoahDeepPlace; day: string; copied: Copied | undefined; onCopy: (value: string) => void; picked: boolean; onPick: () => void }) {
+  const { t } = useNoahLocale();
+  const by = noahDeepByLine(record.by);
+  const meta = [by && t(by.text, by.values), record.where, record.date].filter((item): item is string => typeof item === 'string' && item.length > 0);
   const source = noahDeepPlace(record.place) ?? place;
   return <li className={own.record}>
     <a className={own.recordTitle} href={record.url} {...OUT}>{record.title}</a>
@@ -402,6 +532,7 @@ function RecordItem({ record, place, day, copied, onCopy }: { record: NoahDeepRe
     <p className={own.tagLine}>{noahDeepTag(record, source, day)}</p>
     <div className={own.row}>
       <button type="button" className={styles.secondary} onClick={() => onCopy(noahDeepCitation(record, source, day))}><NoahText text="引用として写す" /></button>
+      <button type="button" className={styles.secondary} aria-pressed={picked} onClick={onPick}><NoahText text={picked ? '選んだ資料から外す' : 'この資料を使う'} /></button>
     </div>
     <CopyNote copied={copied} />
   </li>;

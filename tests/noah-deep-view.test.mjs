@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NOAH_DEEP_EVE_TEXT, noahDeepAddWord, noahDeepAllDone, noahDeepDoorTags, noahDeepIsPicked, noahDeepOthers, noahDeepRemoveWord,
-  noahDeepSaveNowUrl, noahDeepSearchHref, noahDeepSections, noahDeepStartStates, noahDeepStatusLine, noahDeepSummaryLine, noahDeepUsedLine,
+  noahDeepByLine, noahDeepSaveNowUrl, noahDeepSearchHref, noahDeepSections, noahDeepStartStates, noahDeepStatusLine, noahDeepSummaryLine, noahDeepUsedLine,
 } from '../lib/noah-deep-view.ts';
 import { noahDeepPlace, noahDeepPlan } from '../lib/noah-deep-places.ts';
+import { noahTranslate } from '../lib/noah-i18n.ts';
 import { noahDeepPick } from '../lib/noah-deep-terms.ts';
 
 const ja = { ja: ['少子化対策', '財源', '消費税'], latin: [] };
@@ -70,6 +71,25 @@ void test('まとめ: 終わるまで出ない。1 件以上と 0 件で文が�
   assert.equal(noahDeepAllDone({ kokkai: { state: 'asking' } }), false);
   assert.deepEqual(noahDeepSummaryLine({ kokkai: found, pubmed: { state: 'needs-terms' }, crossref: { place: 'crossref', state: 'failed', reason: 'timeout' } }), { text: '検索に出ない所から、{count} 件見つかりました。', values: { count: 2 } });
   assert.deepEqual(noahDeepSummaryLine({ pubmed: { state: 'needs-terms' }, kokkai: { place: 'kokkai', state: 'empty', used: ['a'], narrowed: false } }), { text: 'その場で出せる場所からは、見つかりませんでした。下の入口から、その場所で探せます。' });
+});
+
+void test('まとめの文: たずねた場所が全部失敗した時は、「見つかりませんでした」と言わない', () => {
+  const failed = (place, reason) => ({ place, state: 'failed', reason });
+  const lost = noahDeepSummaryLine({ kokkai: failed('kokkai', 'network'), 'egov-law': failed('egov-law', 'timeout'), pubmed: { state: 'needs-terms' } });
+  assert.match(lost.text, /どこからも結果を受け取れませんでした/u);
+  assert.doesNotMatch(lost.text, /見つかりませんでした/u);
+  const mixed = noahDeepSummaryLine({ kokkai: failed('kokkai', 'network'), 'egov-law': { place: 'egov-law', state: 'empty', used: ['a'], narrowed: false } });
+  assert.match(mixed.text, /見つかりませんでした/u, '1 つでも答えた場所があれば、今までの文');
+  assert.equal(noahDeepSummaryLine({ kokkai: failed('kokkai', 'network'), pubmed: { state: 'asking' } }), null);
+  assert.match(noahDeepSummaryLine({ pubmed: { state: 'needs-terms' } }).text, /見つかりませんでした/u);
+});
+
+void test('資料の「誰が」: Noah が付けた「ほか」だけを訳す。名前は相手の文のまま', () => {
+  const show = (by, locale) => { const line = noahDeepByLine(by); return noahTranslate(locale, line.text, line.values); };
+  assert.equal(show('Wakayama S ほか', 'ja'), 'Wakayama S ほか');
+  assert.equal(show('Wakayama S ほか', 'en'), 'Wakayama S et al.');
+  assert.equal(show('広田一（立憲民主・無所属）', 'en'), '広田一（立憲民主・無所属）');
+  assert.equal(noahDeepByLine(null), null);
 });
 
 void test('入口の札: 手続きが要る場所、拡張が無い時の arXiv', () => {
