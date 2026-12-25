@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { compute, compileTeam, sentences, unmet } from '../lib/eve-team.ts';
 import { read, json } from './eve-language-files.mjs';
 import { localCompletion, localJson, selectedModel, selectEngine } from './eve-language-local.mjs';
-import { crewChat, engineMatches, lookUp, SEARCH_HOST, seatEngine } from './eve-crew.mjs';
+import { engineMatches, liveCrewChat, lookUp, SEARCH_HOST, seatEngine } from './eve-crew.mjs';
 import { checkCrew, crewEngine } from '../lib/eve-crew.ts';
 import { OPERATION_WORK } from '../lib/eve-operation-model.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
@@ -230,7 +230,7 @@ async function generate(engine, child, inputs, feedback, signal, chat, look, onS
   return reply.trim() + (pages.length ? '\n\n出どころ\n' + pages.map(p=>'- ' + p.title + ' ' + p.url).join('\n') : '');
 }
 
-export function teamAdapters(request,p,{chat = crewChat, look = lookUp} = {}) {
+export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp} = {}) {
   function context(repo,spec) {
     const index = p.children.findIndex((_,i)=>taskId(i)===spec.id);
     const child = p.children[index];
@@ -254,6 +254,7 @@ export function teamAdapters(request,p,{chat = crewChat, look = lookUp} = {}) {
             // A cut-off answer is an ordinary failed attempt: the same engine may try again.
             if (error.cut) answer = '';
             else issue = error.refused ? engine.model + ' が断りました。別のモデルには回さず、本人の確認を待ちます。'
+              : error.held ? error.message
               : error.nothingFound ? '検索で資料が見つかりません。目標の言葉を変えて、新しい計画を作ってください。'
               : engine.seat ? engine.model + ' の応答を確認できません。別のモデルには回しません。'
               : '指定した端末内モデルの応答を確認できません。';
