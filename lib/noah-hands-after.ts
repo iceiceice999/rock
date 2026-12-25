@@ -25,6 +25,10 @@ export const NOAH_AFTER_LIMITS = Object.freeze({
   sendingStaleMs: 10 * 60_000,
   /** 売り場が払い出した日から、口座に入るまでに待つ日数。 */
   depositDays: 14,
+  /** 払い出した日がこれより古い記録は、口座を読まずに返す（日）。 */
+  payoutAgeDays: 90,
+  /** 銀行が 1 回に返してよい着金の数。超えたら、付けずに返す。 */
+  depositRows: 500,
   sweepRows: 50,
   ownerRows: 30,
   paymentRows: 30,
@@ -133,15 +137,28 @@ export const validDay = (value: unknown): value is string => {
   return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === value;
 };
 const dayMs = (day: string) => Date.parse(`${day}T00:00:00Z`);
-/** 形の合う入金の記録だけを通す（外から来た値を、そのまま信じない）。 */
-export function validPayout(value: unknown, today: string): VenuePayout | null {
+/**
+ * 売り場が返した入金の記録を読む（外から来た値を、そのまま信じない）。
+ * ok: 照らせる記録。zero: 払い出しの額が 0 円（手数料で全部消えた）。later: 払い出す日が、まだ来ていない。bad: 形が合わない。
+ * zero と later は、形の合った記録で、売り場の失敗ではない。
+ */
+export type PayoutReading = { state: 'ok'; payout: VenuePayout } | { state: 'zero' | 'later' | 'bad' };
+export function readPayout(value: unknown, today: string): PayoutReading {
   const p = value as Partial<VenuePayout> | null;
-  if (!p || typeof p !== 'object' || typeof p.reference !== 'string' || !REFERENCE.test(p.reference)) return null;
-  if (p.currency !== AFTER_CURRENCY) return null;
-  if (!yen(p.grossYen, 1) || !yen(p.feeYen, 0) || !yen(p.netYen, 1) || p.grossYen !== p.feeYen + p.netYen) return null;
-  if (!validDay(p.paidOn) || p.paidOn > today) return null;
-  return { reference: p.reference, currency: AFTER_CURRENCY, grossYen: p.grossYen, feeYen: p.feeYen, netYen: p.netYen, paidOn: p.paidOn };
+  if (!p || typeof p !== 'object' || typeof p.reference !== 'string' || !REFERENCE.test(p.reference)) return { state: 'bad' };
+  if (p.currency !== AFTER_CURRENCY) return { state: 'bad' };
+  if (!yen(p.grossYen, 0) || !yen(p.feeYen, 0) || !yen(p.netYen, 0) || p.grossYen !== p.feeYen + p.netYen || !validDay(p.paidOn)) return { state: 'bad' };
+  if (p.netYen === 0) return { state: 'zero' };
+  if (p.paidOn > today) return { state: 'later' };
+  return { state: 'ok', payout: { reference: p.reference, currency: AFTER_CURRENCY, grossYen: p.grossYen, feeYen: p.feeYen, netYen: p.netYen, paidOn: p.paidOn } };
 }
+/** 照らせる入金の記録だけを通す。 */
+export function validPayout(value: unknown, today: string): VenuePayout | null {
+  const reading = readPayout(value, today);
+  return reading.state === 'ok' ? reading.payout : null;
+}
+/** 払い出した日が古すぎるか（payoutAgeDays 日を超えた）。 */
+export const payoutTooOld = (payout: Pick<VenuePayout, 'paidOn'>, today: string): boolean => dayMs(today) - dayMs(payout.paidOn) > NOAH_AFTER_LIMITS.payoutAgeDays * 86_400_000;
 export function validDeposit(value: unknown, today: string): BankDeposit | null {
   const d = value as Partial<BankDeposit> | null;
   if (!d || typeof d !== 'object' || typeof d.reference !== 'string' || !REFERENCE.test(d.reference)) return null;
@@ -164,10 +181,11 @@ function uniqueDeposits(deposits: readonly BankDeposit[]): BankDeposit[] | null 
 }
 /**
  * 銀行が返した物を読む。形の合わない物が 1 つでもあれば（番号の形・通貨・額・先の日付・同じ番号で中身が違う行）、全部を使わない（null）。
- * 黙って捨てると、同じ額の着金が 2 つあるのに、残った 1 つに決めてしまうため。
+ * 黙って捨てると、同じ額の着金が 2 つあるのに、残った 1 つに決めてしまうため。数が depositRows を超えた時は、中を見ずに too_many。
  */
-export function readDeposits(value: unknown, today: string): BankDeposit[] | null {
+export function readDeposits(value: unknown, today: string): BankDeposit[] | 'too_many' | null {
   if (!Array.isArray(value)) return null;
+  if (value.length > NOAH_AFTER_LIMITS.depositRows) return 'too_many';
   const deposits: BankDeposit[] = [];
   for (const item of value) {
     const deposit = validDeposit(item, today);
@@ -176,6 +194,16 @@ export function readDeposits(value: unknown, today: string): BankDeposit[] | nul
   }
   return uniqueDeposits(deposits);
 }
+/**
+ * 照合済みでない時の、理由の印。どれも「まだ入っていない・確かめられない」で、手の失敗ではない（同じ売り場への応募を止めない）。
+ * no_proposal: 応募を送った記録が無い番号。no_desk: 売り場の口が無い。desk_unreadable: 売り場の口が読めない。no_payout: 払い出しの記録が、まだ無い。
+ * payout_later: 払い出す日が、まだ来ていない。payout_zero: 払い出しの額が 0 円。payout_old: 払い出した日が古すぎる。payout_used: その記録は、別の受注に付いている。
+ * bank_unreadable: 銀行が読めない・形の合わない着金がある。too_many: 着金の数が多すぎる。payer_unreadable: 振込の名義を確かめられない。
+ * no_deposit: 合う着金が、まだ無い。ambiguous: どの着金かを決められない。deposit_used: その着金は、別の受注に付いている。setup: 保存先の準備ができていない。
+ */
+export type PaymentOpenWhy =
+  | 'no_proposal' | 'no_desk' | 'desk_unreadable' | 'no_payout' | 'payout_later' | 'payout_zero' | 'payout_old' | 'payout_used'
+  | 'bank_unreadable' | 'too_many' | 'payer_unreadable' | 'no_deposit' | 'ambiguous' | 'deposit_used' | 'setup';
 /** 照らす期間: 払い出した日から depositDays 日後まで。今日より先は見ない。 */
 export function depositRange(payout: Pick<VenuePayout, 'paidOn'>, today: string): { from: string; to: string } {
   const last = new Date(dayMs(payout.paidOn) + NOAH_AFTER_LIMITS.depositDays * 86_400_000).toISOString().slice(0, 10);

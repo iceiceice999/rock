@@ -44,6 +44,9 @@ const paymentOf = (r: Row): AfterPayment => ({
   bankYen: Number(r.bank_yen), paidOn: str(r.paid_on), postedOn: str(r.posted_on), reconciledAt: Number(r.reconciled_at),
 });
 
+/** 1 つの問い合わせに入れる印の数（D1 が 1 つの文で受ける値の数の上限 100 より、小さくする）。 */
+const DIGESTS_PER_QUERY = 50;
+
 export type NoahHandsAfterStore = ReturnType<typeof createNoahHandsAfterStore>;
 export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefined }) {
   const db = () => { if (!deps.db) throw new NoahHandsUnavailable(); return deps.db; };
@@ -147,8 +150,10 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       if (!d) return none;
       return read(async () => {
         const taken = new Set<string>();
-        for (const digest of input.deposits.slice(0, 200)) {
-          if (await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND deposit_digest = ? LIMIT 1').bind(ownerId, digest).first()) taken.add(digest);
+        // 渡された印は、全部確かめる（途中で切ると、もう付いた着金を「空いている」と数えてしまう）。1 つの問い合わせに入れる数だけを分ける。
+        for (let i = 0; i < input.deposits.length; i += DIGESTS_PER_QUERY) {
+          const part = input.deposits.slice(i, i + DIGESTS_PER_QUERY);
+          for (const r of await rows(d.prepare(`SELECT deposit_digest FROM noah_hand_payments WHERE owner_id = ? AND deposit_digest IN (${part.map(() => '?').join(', ')})`).bind(ownerId, ...part))) taken.add(str(r.deposit_digest));
         }
         return { deposits: taken, payout: !!await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND source = ? AND payout_digest = ? LIMIT 1').bind(ownerId, source, input.payout).first() };
       }, none);
