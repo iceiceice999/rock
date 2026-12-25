@@ -271,7 +271,7 @@ function between(db, act, times = 1) {
   const race = { on: false, count: 0 };
   return { race, db: { ...db, prepare(query) {
     const statement = db.prepare(query);
-    if (!/^UPDATE work_jobs/.test(query)) return statement;
+    if (!query.startsWith('UPDATE work_jobs')) return statement;
     return { ...statement, bind: (...args) => {
       const bound = statement.bind(...args);
       return { ...bound, run: async () => {
@@ -283,15 +283,14 @@ function between(db, act, times = 1) {
 }
 
 void test('「確認した」と重なった違う種類の連絡を落とさない。やり直しは決まった回数で止める', async t => {
-  let act;
   const wrapped = {};
-  const w = world(t, false, db => { const b = between(db, () => act(), 1); wrapped.race = b.race; return b.db; });
+  const w = world(t, false, db => { const b = between(db, () => wrapped.act(), 1); wrapped.race = b.race; return b.db; });
   const { pair, accept, alert } = await w.invite();
   await w.send('member', accept);
   await w.send('member', alert);
   const first = (await w.send('guardian')).watching[0].latest;
   let seen;
-  act = async () => { seen = await w.send('guardian', { action: 'seen', id: pair.id, key: pair.key, at: first.at }); };
+  wrapped.act = async () => { seen = await w.send('guardian', { action: 'seen', id: pair.id, key: pair.key, at: first.at }); };
   wrapped.race.on = true;
   const result = await w.send('member', { ...alert, kind: 'credentials' });
   wrapped.race.on = false;
@@ -311,18 +310,18 @@ void test('確認していない違う種類の連絡どうしが重なっても
   const results = await Promise.all(['phishing', 'credentials', 'help'].map(kind => send('member', { ...alert, kind })));
   assert.ok(results.every(r => r.recorded));
   const { latest } = (await send('guardian')).watching[0];
-  assert.deepEqual([latest.kind, ...latest.earlier.map(a => a.kind)].sort(), ['credentials', 'help', 'phishing']);
+  assert.deepEqual([latest.kind, ...latest.earlier.map(a => a.kind)].sort((a, b) => a.localeCompare(b)), ['credentials', 'help', 'phishing']);
 });
 
 void test('重なり続けた時は、読み直しを 3 回で止めて、残ったと答えない', async t => {
-  let guard, key, id;
   const wrapped = {};
   const w = world(t, false, db => {
     // 毎回、別の画面の更新が先に入る。
-    const b = between(db, async () => { w.sql.prepare("UPDATE work_jobs SET revision=revision+1, payload=json_set(payload,'$.revision',revision+1) WHERE id=?").run(id); }, 99);
+    const b = between(db, async () => { w.sql.prepare("UPDATE work_jobs SET revision=revision+1, payload=json_set(payload,'$.revision',revision+1) WHERE id=?").run(wrapped.id); }, 99);
     wrapped.race = b.race; return b.db;
   });
-  ({ pair: { key, id }, accept: guard } = await w.invite());
+  const { pair: { key, id }, accept: guard } = await w.invite();
+  wrapped.id = id;
   await w.send('member', guard);
   wrapped.race.on = true;
   const result = await w.send('member', { action: 'alert', key, kind: 'phishing' });
@@ -335,12 +334,11 @@ void test('重なり続けた時は、読み直しを 3 回で止めて、残っ
 
 for (const [name, again] of [['解除', false], ['解除してから再招待', true]]) {
   void test('やり直しの間に' + name + 'されたら、連絡も通知も 0 件', async t => {
-    let act;
     const wrapped = {};
-    const w = world(t, false, db => { const b = between(db, () => act()); wrapped.race = b.race; return b.db; });
+    const w = world(t, false, db => { const b = between(db, () => wrapped.act()); wrapped.race = b.race; return b.db; });
     const { pair, accept, alert } = await w.invite();
     await w.send('member', accept);
-    act = async () => {
+    wrapped.act = async () => {
       assert.equal((await w.send('guardian', { action: 'remove', id: pair.id, key: pair.key })).status, 200);
       if (again) await w.invite();
     };
@@ -449,4 +447,50 @@ void test('仕事の画面の押す所は 44px 以上（高齢の人向けの候
   for (const part of ['button', 'a', 'summary']) assert.ok(selectors.includes('.guard.large ' + part));
   // 後の行で、小さい高さに戻していない。
   assert.ok([...css.matchAll(/min-height:(\d+)px/g)].every(m => Number(m[1]) >= 44));
+});
+
+void test('判定の途中で相手が解除しても、警告・入力・電話の案内は消えない', async t => {
+  const { invite, send, calls } = world(t);
+  const { pair, accept } = await invite();
+  await send('member', accept);
+  const ui = screen({ fetch: async request => { const body = await send('member', request.body, request.headers); return { status: body.status, body }; } });
+  const page = ui.mount('components/noah-scam-guard.tsx', { inbox: true });
+  await page.tick(0);
+  await page.click('怪しい連絡が来た');
+  await page.click('もう払った');
+  assert.equal((await send('guardian', { action: 'remove', id: pair.id, key: pair.key })).status, 200);
+  await page.click('確認する');
+  assert.match(page.text(), /いったん止めて/);
+  assert.match(page.text(), /連絡先が変わりました。自動連絡はしていません。いつもの番号で直接連絡してください。/);
+  assert.equal(page.find('textarea').length, 1);
+  assert.equal(calls.length, 0);
+});
+
+void test('通知に失敗した後に、同じ連絡をもう一度押しても、電話を勧める文が残る', async t => {
+  const { invite, send } = world(t, true);
+  const { accept } = await invite();
+  await send('member', accept);
+  const ui = screen({ fetch: async request => { const body = await send('member', request.body, request.headers); return { status: body.status, body }; } });
+  const page = ui.mount('components/noah-scam-guard.tsx');
+  await page.tick(0);
+  await page.click('今すぐ相談を知らせる');
+  assert.match(page.text(), /電話してください/);
+  await page.click('今すぐ相談を知らせる');
+  assert.match(page.text(), /重ねて通知していません。急ぐときは電話してください。/);
+});
+
+void test('設定が済んだ人の入口は、閉じたまま通信が切れても残る。設定の状態が分からない事を、オフとは書かない', async () => {
+  let down = false;
+  const ui = screen({ fetch: () => {
+    if (down) throw new Error('offline');
+    return { body: { ownerScope: 'a', code: 'x', received: { key: 'p', active: true, check: 'ABCDEF0123' }, watching: [] } };
+  } });
+  const page = ui.mount('components/noah-scam-guard.tsx', { inbox: true });
+  await page.tick(0);
+  down = true;
+  await page.click('連絡状況を更新');
+  assert.equal(page.find('button', '怪しい連絡が来た').length, 1);
+  await page.click('怪しい連絡が来た');
+  assert.match(page.text(), /連絡の設定を確認できません。判定だけ行います。/);
+  assert.doesNotMatch(page.text(), /自動連絡はオフです/);
 });

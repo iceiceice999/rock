@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { createScamGuardApi } from '../lib/noah-scam-guard-api.ts';
 import { createNoahSchedules, scheduleSpec } from '../lib/noah-schedules.ts';
 import {
   createNoahPush,
@@ -492,6 +494,34 @@ void test('notifyOwnerDelivered is true only when a provider accepted the push',
   assert.equal(await ring(), false, 'gone');
   const closed = createNoahPush({ ...f, config, enabled: false, fetcher: async () => { throw Error('must not send'); } });
   assert.equal(await closed.notifyOwnerDelivered('alice', 'guard-x'), false);
+});
+void test('scam-guard alerts answer failed when no device accepted the push, through the same wiring as the route', async (t) => {
+  const f = fixture(t),
+    config = await vapid();
+  const service = createNoahPush({ ...f, config, enabled: true, fetcher: async () => new Response(null, { status: 201 }) });
+  const origin = 'https://noah.test';
+  const api = createScamGuardApi({
+    db: f.db,
+    authenticate: async (r) => r.headers.get('actor'),
+    notify: (guardian, source) => service.notifyOwnerDelivered(guardian, source),
+  });
+  const send = async (user, body) => {
+    const r = await api(new Request(origin + '/api/noah/scam-guard', {
+      method: body ? 'POST' : 'GET',
+      headers: { actor: user, origin, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(user) },
+      body: body && JSON.stringify(body),
+    }));
+    return r.json();
+  };
+  const { code } = await send('bob');
+  await send('alice', { action: 'invite', label: 'family', code });
+  const [pair] = (await send('alice')).watching;
+  await send('bob', { action: 'accept', key: pair.key, check: pair.check });
+  assert.deepEqual(await send('bob', { action: 'alert', key: pair.key, kind: 'phishing' }), { recorded: true, push: 'failed' });
+  await f.call((r) => service.handle(r), { action: 'subscribe', revision: 0, endpoint: 'https://fcm.googleapis.com/fcm/send/guard' });
+  assert.deepEqual(await send('bob', { action: 'alert', key: pair.key, kind: 'sent' }), { recorded: true, push: 'sent' });
+  // ルートは、届いたかどうかを返す入口につないでいる。
+  assert.match(readFileSync(new URL('../app/api/noah/scam-guard/route.ts', import.meta.url), 'utf8'), /notifyOwnerDelivered\(guardian, source\)/);
 });
 void test('push subscription rejects arbitrary endpoints, and ambiguity is not replayed after restart', async (t) => {
   for (const endpoint of [

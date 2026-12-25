@@ -112,7 +112,15 @@ void test('動きの記録を受け取る入口と、作らない 4 つ（居場
   const tables = [...schema.matchAll(/sqliteTable\(\s*'([^']+)'/g)].map(match => match[1]);
   assert.ok(tables.length > 100);
   assert.deepEqual(tables.filter(name => line.test(name) || /home_watch|mimamori|motion/i.test(name)), []);
-  // 見守りの切り替え（既定: 閉）は、作業票ができた時に足す。それまで、どのコードも読まない。
+  // migration と作業票にも、作らない 4 つの名前が無い（今ある「計算の見張り」などの別の物は、名前が当たらない）。
+  for (const dir of ['drizzle/', 'drizzle-main/']) {
+    for (const file of readdirSync(new URL(dir, root)).filter(name => name.endsWith('.sql'))) {
+      const made = [...readFileSync(new URL(dir + file, root), 'utf8').matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+[`"]?(\w+)/gi)].map(match => match[1]);
+      assert.deepEqual(made.filter(name => line.test(name) || /home_watch|mimamori|motion/i.test(name)), [], file);
+    }
+  }
+  assert.deepEqual(readdirSync(new URL('codex/tasks/', root)).filter(name => line.test(name) || /home-watch|mimamori/i.test(name)), []);
+  // 見守りの切り替え（既定: 閉）は、作業票ができた時に足す。それまで、連絡の入口と画面は読まない。
   for (const file of ['lib/noah-scam-guard-api.ts', 'lib/noah-scam-guard.ts', 'app/api/noah/scam-guard/route.ts', 'components/noah-scam-guard.tsx']) {
     assert.doesNotMatch(readFileSync(new URL(file, root), 'utf8'), /NOAH_HOME_WATCH/);
   }

@@ -46,7 +46,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
   const [busy, setBusy] = useState(false), [status, setStatus] = useState(''), [problem, setProblem] = useState('');
   const [text, setText] = useState(''), [context, setContext] = useState<Situation[]>([]);
   const [report, setReport] = useState<ScamReport | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [known, setKnown] = useState(false);
   const [code, setCode] = useState(''), [label, setLabel] = useState(''), [check, setCheck] = useState('');
   const request = useRef(0);
   const lastIdentity = useRef<string | null>(null);
@@ -63,6 +63,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
         if (response.status === 401) {
           if (lastIdentity.current && lastIdentity.current !== 'anonymous') clearPrivate();
           lastIdentity.current = 'anonymous';
+          setKnown(false);
         }
         setView(null);
         setProblem(response.status === 401 ? '連絡の設定にはサインインが必要です。' : '連絡設定を確認できません。');
@@ -70,10 +71,17 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
       }
       const identity = next.ownerScope + '/' + (next.received?.key ?? '') + '/' + !!next.received?.active;
       if (lastIdentity.current !== null && lastIdentity.current !== identity) {
-        clearPrivate();
-        setStatus('アカウントか連絡先が変わりました。新しく入力してください。');
+        if (lastIdentity.current.startsWith(next.ownerScope + '/')) {
+          // 同じ人で、連絡先だけが変わった（相手が解除した時など）。判定の途中の文と結果を消さず、電話を勧める。照合の入力だけ消す。
+          setCode(''); setLabel(''); setCheck('');
+          setStatus('連絡先が変わりました。自動連絡はしていません。いつもの番号で直接連絡してください。');
+        } else {
+          clearPrivate();
+          setStatus('アカウントか連絡先が変わりました。新しく入力してください。');
+        }
       }
       lastIdentity.current = identity;
+      setKnown(!!next.received?.active);
       setProblem(''); setView(next);
     } catch {
       if (n === request.current) { setView(null); setProblem('通信できません。端末での確認だけ行えます。'); }
@@ -110,7 +118,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
         setStatus(result.recorded && result.push === 'failed' ? '相手のNoahには残りました。携帯の通知は出せませんでした。電話してください。'
           : result.recorded && result.push === 'held' ? '相手のNoahに記録しました。続けての連絡なので、携帯の通知は重ねていません。急ぐときは電話してください。'
           : result.recorded ? '相手のNoahに記録しました。端末への到着は未確認です。'
-          : result.pending ? '未確認の連絡があるため、重ねて通知していません。' : '記録を確認できません。');
+          : result.pending ? '未確認の連絡があるため、重ねて通知していません。急ぐときは電話してください。' : '記録を確認できません。');
       } else {
         if (body.action === 'accept' || body.action === 'leave') { clearPrivate(); lastIdentity.current = null; }
         setCode(''); setLabel(''); setCheck('');
@@ -162,6 +170,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
         onClick={() => { resetReport(); setContext(current => current.includes(item) ? current.filter(k => k !== item) : [...current, item]); }}>{situations[item]}</button>)}
     </div>
     {pair?.active ? <p>「いったん止めてください」のときは、照合番号 <code>{pair.check}</code> の相手に種類と時刻だけ自動で知らせます。</p>
+      : !view && problem && !offline ? <p className={ui.note}>連絡の設定を確認できません。判定だけ行います。知らせたい時は、いつもの番号で直接連絡してください。</p>
       : <p className={ui.note}>自動連絡はオフです。判定だけでは誰にも連絡しません。</p>}
     <div className={ui.actions}>
       <button className={css.primary + ' ' + css.main} disabled={busy || (!text.trim() && !context.length)} onClick={inspect}>確認する</button>
@@ -180,8 +189,8 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
     </details>
   </>;
   if (inbox) {
-    // 設定が済んだ人（連絡する相手がいる人）にだけ出す。開いた後は、通信が切れても、判定と電話の案内を消さない。
-    const ready = !!pair?.active || open;
+    // 設定が済んだ人（連絡する相手がいる人）にだけ出す。一度分かった後と開いた後は、通信が切れても、入口・判定・電話の案内を消さない。
+    const ready = !!pair?.active || known || open;
     if (!rows.length && !status && !ready) return null;
     return <section className={ui.panel + ' ' + css.guard + (ready ? ' ' + css.large : '')} lang="ja">
       {(rows.length > 0 || !ready) && <><h2>大切な人からの連絡</h2>{rows}</>}
