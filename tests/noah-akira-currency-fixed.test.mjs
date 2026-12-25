@@ -15,7 +15,7 @@ void test('the market and the payments stay closed until someone sets them', () 
   assert.equal(parseNoahMarketRules('{"marketOpen":"yes"}').marketOpen, false);
 });
 
-void test('with no settings, no request can charge the eSIM monthly fee, collect, pay out or trade', async (t) => {
+void test('with no settings, the Akira entrance cannot charge the eSIM monthly fee, collect, pay out or trade', async (t) => {
   const market = parseNoahMarketRules(undefined);
   assert.deepEqual([market.marketOpen, market.careOpen], [false, false]);
   assert.equal(parseAkiraRules(undefined).instantRail, 'akira_test');

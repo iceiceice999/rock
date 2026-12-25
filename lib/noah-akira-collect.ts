@@ -416,6 +416,8 @@ export type NoahAkiraCollect = ReturnType<typeof createNoahAkiraCollect>;
 /** 通知の入口（POST /api/noah/akira/webhook）。署名の失敗は 400。不審請求を帳簿に書けなかった時は 503（会社が送り直す）。ほかの知らせは { received: true }（入金は collectDue が読み直す）。 */
 export function createNoahAkiraWebhook(deps: {
   collect: () => NoahAkiraCollect | null;
+  /** 決済が開いているか。開いているのに決済の会社の部品が無い時は、知らせを捨てずに 503 で送り直させる（R-noah-payments-06）。 */
+  open?: () => boolean;
   secret: string | null;
   /** 知らせの署名の確かめ方。決済の会社ごとに違う（今は Stripe の形）。 */
   verify?: AkiraNoticeVerifier;
@@ -434,7 +436,11 @@ export function createNoahAkiraWebhook(deps: {
       return json({ error: '決済通知の署名を確認できません。' }, 400);
     }
     const collect = deps.collect();
-    if (!collect) return json({ received: true });
+    if (!collect) {
+      if (!deps.open?.()) return json({ received: true });
+      console.error('[noah-akira] webhook_no_provider');
+      return json({ error: '通知を記録できませんでした。もう一度送ってください。' }, 503);
+    }
     try {
       await collect.handleEvent(JSON.parse(raw));
     } catch (error) {

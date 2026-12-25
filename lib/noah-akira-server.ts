@@ -74,6 +74,7 @@ export function noahAkiraWebhookDependencies() {
   return {
     secret: typeof secret === 'string' && /^whsec_[A-Za-z0-9]+$/u.test(secret) ? secret : null,
     verify: verifyAkiraStripeNotice,
+    open: () => flags.open && !rules.invalid,
     collect: () => {
       if (!flags.open || rules.invalid) return null;
       const provider = akiraProviderFor(config, flags.realm);

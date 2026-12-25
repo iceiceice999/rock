@@ -297,6 +297,17 @@ void test('registration returns through the company\'s own reference, and other 
   assert.equal((await f.store.person('payer')).methodRef, 'mock-method-1');
 });
 
+void test('a signed notice is sent again while payments are open but no payment company is wired', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const send = async (open) => {
+    const hook = createNoahAkiraWebhook({ secret: 'fixture', verify: async () => {}, collect: () => null, ...(open === undefined ? {} : { open: () => open }) });
+    return (await hook(new Request('https://noah.test/api/noah/akira/webhook', { method: 'POST', body: '{"type":"charge.dispute.created"}' }))).status;
+  };
+  assert.equal(await send(true), 503, '開いているのに部品が無い時は、捨てない');
+  assert.equal(await send(false), 200, '閉じている時は、受けるだけ');
+  assert.equal(await send(undefined), 200);
+});
+
 void test('the webhook uses the company\'s own signature check', async () => {
   const seen = [];
   const hook = createNoahAkiraWebhook({
