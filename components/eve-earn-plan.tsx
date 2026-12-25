@@ -64,6 +64,8 @@ const RUN_FRESH_MS = 30 * 60_000;
 const CONNECT_RETRY_MS = 3_000, CONNECT_RETRIES = 5;
 /** 実行中の間、様子を読み直す間隔と回数（候補）。初めの 2 分は短く、その後は間をあける。合わせて 17 分で、実行を打ち切る 15 分より長い。 */
 const RUN_POLL_MS = 15_000, RUN_POLLS = 8, RUN_SLOW_POLL_MS = 60_000, RUN_SLOW_POLLS = 15;
+/** 「また始める」を受け付けた後の様子が読めなかった時に、読み直す間隔と回数（候補）。読めたら止める。 */
+const TAKEN_POLL_MS = 5_000, TAKEN_POLLS = 6;
 /** この頁で、もう送った番号。同じ番号を 2 回送らない（サーバーも、同じ番号を 1 回だけ数える）。 */
 const sent = new Set<string>();
 
@@ -115,6 +117,8 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   const [again, setAgain] = useState(false);
   /** 実行中の間の、読み直し。count: 読んだ回数。at: 最後に読んだ時刻。lost: 最後の 1 回が読めなかった。 */
   const [polls, setPolls] = useState({ count: 0, at: 0, lost: false });
+  /** 「また始める」をサーバーが受け付けたが、その後の様子をまだ読めていない。count: 読み直した回数。at: 受け付けた時刻。 */
+  const [taken, setTaken] = useState<{ count: number; at: number } | null>(null);
   const last = useRef<'start' | 'resume'>('start'), revision = useRef<number | undefined>(undefined);
   const shown = fresh && fresh.readAt >= view.readAt && (fresh.pick ?? null) === (view.pick ?? null) ? fresh : view;
   const earn = shown.earn, ownerScope = earn?.ownerScope, pick = view.pick ?? null;
@@ -154,7 +158,10 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
     setNote(slow ? 'slow' : done.note);
     setAgain(slow || done.note === 'error' || done.note === 'quota');
     if (done.note === 'connecting' && !slow) setWaits(waited + 1);
-    if (done.next) { setFresh(done.next); setPolls({ count: 0, at: done.next.readAt, lost: false }); }
+    // 運転の様子を読めない時、口は選び出しだけを返す（earn が付かない）。受け付けた後は、それも「読めなかった」とする（同じ画面のまま、後で読み直す）。
+    const accepted = last.current === 'resume' && (done.note === 'resumed' || done.note === 'same'), next = accepted && !done.next?.earn ? null : done.next;
+    if (next) { setFresh(next); setTaken(null); setPolls({ count: 0, at: next.readAt, lost: false }); }
+    else if (accepted) setTaken({ count: 0, at: Date.now() });
   }, []);
   /** 本人が押した時。終わるまで、押す所を止める。 */
   const press = useCallback((op: 'resume' | 'switch', optionId?: string) => {
@@ -202,10 +209,24 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
     }, polls.count < RUN_POLLS ? RUN_POLL_MS : RUN_SLOW_POLL_MS);
     return () => { left = true; clearTimeout(timer); };
   }, [ownerScope, running, reading, polls.count, pick]);
+  // 「また始める」を受け付けた後の様子を読めなかった時は、少し後で読み直す。古い「止まっている」様子は、もう出さない（halted を消す）。
+  const unread = taken !== null && shown.readAt <= taken.at, tries = taken?.count ?? 0;
+  useEffect(() => {
+    if (!unread || tries >= TAKEN_POLLS) return;
+    let left = false;
+    const timer = setTimeout(() => {
+      void readEarn(pick).catch(() => null).then((view) => {
+        if (left) return;
+        if (!view?.earn) { setTaken((old) => old && { ...old, count: old.count + 1 }); return; }
+        setFresh(view); setTaken(null); setPolls({ count: 0, at: view.readAt, lost: false });
+      });
+    }, TAKEN_POLL_MS);
+    return () => { left = true; clearTimeout(timer); };
+  }, [unread, tries, pick]);
   // 「下書きを作っています」は、読み直しが続いていて、最後に読めた様子が実行中の時だけ。古さは、今の時刻（最後に読んだ時刻）で比べる。
   const live = running && (!ownerScope || (reading && !polls.lost)) ? shown.run : null, at = Math.max(shown.readAt, polls.at);
 
-  return { shown, earn, note, busy, running, live, at, press, again: again && !running, retry };
+  return { shown, earn, note, busy, running, live, at, press, unread, again: again && !running, retry };
 }
 
 function Stops({ stops }: { stops: readonly EveEarnStop[] }) {
@@ -285,10 +306,10 @@ function EveEarnSheetPreview() {
 /** sendId は、送った一言の番号（出す所が持っている時だけ）。同じ番号は、1 回だけ数える。 */
 export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenView; onPick: (id: string) => void; sendId?: string }) {
   const { t } = useNoahLocale();
-  const { shown, earn, note, busy, running, live, at, press, again, retry } = useEarnRun(view, sendId);
+  const { shown, earn, note, busy, running, live, at, press, unread, again, retry } = useEarnRun(view, sendId);
   const { plan } = shown;
-  // 止まっている「稼ぐ」の Agent。本人が「また始める」を押すまで、開けない。
-  const halted = earn && (earn.state === 'paused' || earn.state === 'attention') ? earn : null;
+  // 止まっている「稼ぐ」の Agent。本人が「また始める」を押すまで、開けない。受け付けた後で、まだ読み直せていない時は、止まっているとは言わない。
+  const halted = earn && !unread && (earn.state === 'paused' || earn.state === 'attention') ? earn : null;
   const text = earn?.own
     ? (halted ? 'この Agent は、あなたの別の依頼で止まっています。また始めると、稼ぐ準備に替わります。' : NOTES.other)
     : halted

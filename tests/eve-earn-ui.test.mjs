@@ -241,6 +241,7 @@ function earnWorld({ person = WRITER, earn = NONE, run = null, reply, locale, mo
   const saved = new Map();
   const localStorage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => { saved.set(key, value); }, removeItem: (key) => { saved.delete(key); } };
   const ui = screen({ now: NOW, locale, localStorage, window: { localStorage }, fetch: async ({ method, url, body, headers }) => {
+    if (url.startsWith('/api/eve/earn') && world.down) return { status: 503, body: { error: 'x' } };
     if (url.startsWith('/api/eve/earn')) { assert.equal(method, 'GET', url); const response = await api(new Request(`https://avoado.si${url}`)); return { status: response.status, body: await response.json() }; }
     if (url.startsWith('/api/noah/discover')) return { body: { items: [], total: 0 } };
     assert.deepEqual([method, url], ['POST', '/api/noah/standing']);
@@ -560,6 +561,43 @@ await test('「下書きを作っています」は、本当に動いている�
   assert.equal(reads(stuck) - first, 23);
   assert.doesNotMatch(stuck.page.text(), SAY);
   assert.equal(stuck.world.posts.length, 1);
+});
+
+await test('「また始める」を受け付けた直後に様子を読めなかった時は、「あなたが止めています。」を出し続けず、少し後で読み直す。回数には上限がある', async () => {
+  const reads = (world) => world.ui.calls.filter((call) => call.url.startsWith('/api/eve/earn')).length;
+  const halted = { state: 'paused', reason: 'owner', target: 'digital:ebook:note', begun: false, stops: [], revision: 9 };
+  // how は、読めない形。口が誤りを返す時と、選び出しだけを返す時（運転の様子を読めない）。same は、届いたかが分からない押しの、2 回目の答え。
+  const start = async (how, result = 'resumed') => {
+    const made = earnWorld({ earn: halted, reply: () => { world.earn = world.aim(halted.target, { revision: 10 }); if (how === '誤り') world.down = true; else cut = true; return result; } }), { world, page } = made;
+    let cut = false, now = halted;
+    Object.defineProperty(world, 'earn', { configurable: true, get() { if (cut) throw Error('D1'); return now; }, set(value) { now = value; } });
+    await page.flush();
+    assert.match(page.text(), /あなたが止めています。/u);
+    await page.click('また始める');
+    return { ...made, mend: () => { cut = false; world.down = false; } };
+  };
+  for (const how of ['誤り', '選び出しだけ']) for (const result of ['resumed', 'same']) {
+    const { page, world, mend } = await start(how, result), quiet = () => { assert.doesNotMatch(page.text(), /あなたが止めています。/u); assert.equal(page.find('button', 'また始める').length, 0); };
+    quiet();
+    assert.match(page.text(), result === 'same' ? /もう受け取りました/u : /受け付けました。順番が来たら/u);
+    await page.tick(12_000); quiet();
+    mend(); world.run = { state: 'running', updatedAt: NOW };
+    await page.tick(5_000); quiet();
+    assert.match(page.text(), /下書きを作っています/u, '読めたら、本当の様子を出す');
+    assert.equal(world.posts.length, 1, '読み直すだけ。送り直さない');
+  }
+  // ずっと読めない時: 読む回数には上限がある。最後まで、止まっているとは言わない。
+  const dead = await start('選び出しだけ'), before = reads(dead);
+  await dead.page.tick(3 * 3_600_000);
+  assert.equal(reads(dead) - before, 6);
+  assert.doesNotMatch(dead.page.text(), /あなたが止めています。/u);
+  assert.equal(dead.world.posts.length, 1);
+  // 受け付けた後に、本人がほかの画面で止めていた時は、読めた所で、その様子を出す（押す所も、また出る）。
+  const again = await start('選び出しだけ');
+  again.mend(); again.world.earn = { ...halted, revision: 11 };
+  await again.page.tick(5_000);
+  assert.match(again.page.text(), /あなたが止めています。/u);
+  assert.equal(again.page.find('button', 'また始める').length, 1);
 });
 
 await test('ブラウザだけの本人の、1 日の上限に当たった時は、戻る時刻（日本時間の 9 時）を言う。「もう一度始める」で送れる', async () => {
