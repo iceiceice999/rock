@@ -65,7 +65,7 @@ BEGIN
 END;
 --> statement-breakpoint
 -- 照合が済んだ着金。売り場の入金の記録 1 つと、本人の口座の着金 1 つを照らして、合った物だけを置く（合わない物・決められない物は置かない）。
--- 1 つの着金は、1 つの受注にだけ付く。1 つの受注に付く着金も 1 つ。同じ売り場の入金の記録も、1 回だけ。
+-- 1 つの着金は、1 つの受注にだけ付く。1 つの受注に付く着金も 1 つ。同じ本人の、同じ売り場の入金の記録も、1 回だけ（払い出しの番号が人ごとの通し番号の売り場でも、別の本人のじゃまにならない）。
 -- gross_yen は売り場の記録の売上、fee_yen は売り場の手数料、bank_yen は口座に入った額（gross = fee + bank）。paid_on は売り場が払い出した日、posted_on は口座に入った日。
 CREATE TABLE IF NOT EXISTS noah_hand_payments (
   id TEXT PRIMARY KEY NOT NULL CHECK (length(id) = 36),
@@ -90,7 +90,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS noah_hand_payments_order ON noah_hand_payments
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS noah_hand_payments_deposit ON noah_hand_payments(owner_id, deposit_digest);
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS noah_hand_payments_payout ON noah_hand_payments(source, payout_digest);
+CREATE UNIQUE INDEX IF NOT EXISTS noah_hand_payments_payout ON noah_hand_payments(owner_id, source, payout_digest);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_hand_payments_owner ON noah_hand_payments(owner_id, reconciled_at);
 --> statement-breakpoint
@@ -99,7 +99,7 @@ CREATE TRIGGER IF NOT EXISTS noah_hand_payments_no_replace BEFORE INSERT ON noah
 WHEN EXISTS (SELECT 1 FROM noah_hand_payments p WHERE p.id = NEW.id
     OR (p.owner_id = NEW.owner_id AND p.source = NEW.source AND p.order_key = NEW.order_key)
     OR (p.owner_id = NEW.owner_id AND p.deposit_digest = NEW.deposit_digest)
-    OR (p.source = NEW.source AND p.payout_digest = NEW.payout_digest))
+    OR (p.owner_id = NEW.owner_id AND p.source = NEW.source AND p.payout_digest = NEW.payout_digest))
 BEGIN
   SELECT RAISE(IGNORE);
 END;

@@ -5068,7 +5068,7 @@ export const noahHandPayments = sqliteTable('noah_hand_payments', {
 }, (t) => [
   uniqueIndex('noah_hand_payments_order').on(t.ownerId, t.source, t.orderKey),
   uniqueIndex('noah_hand_payments_deposit').on(t.ownerId, t.depositDigest),
-  uniqueIndex('noah_hand_payments_payout').on(t.source, t.payoutDigest),
+  uniqueIndex('noah_hand_payments_payout').on(t.ownerId, t.source, t.payoutDigest),
   index('noah_hand_payments_owner').on(t.ownerId, t.reconciledAt),
   check('noah_hand_payments_sum', sql`${t.grossYen} = ${t.feeYen} + ${t.bankYen}`),
   check('noah_hand_payments_days', sql`${t.postedOn} >= ${t.paidOn}`),

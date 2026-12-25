@@ -1,10 +1,10 @@
 /**
  * 受注の後の手の保存（W-noah-job-fetch-3）。表は drizzle/0104_noah_hand_after.sql。
  * 表がまだ無い時（本番で移行を当てる前）は、読む関数は「空」を返し、書く関数は NoahHandsUnavailable（503 setup-required）を投げる。
- * 2 回出さない守りは、表の一意の索引でする（返信と納品は、本人・種類・売り場・受注・番号。着金は、本人と着金・本人と受注・売り場と入金の記録）。
+ * 2 回出さない守りは、表の一意の索引でする（返信と納品は、本人・種類・売り場・受注・番号。着金は、本人と着金・本人と受注・本人と売り場と入金の記録）。
  * 置くのは、文の暗号と、番号の HMAC だけ。相手の文・返信の文・納品物・生の番号を、暗号でない形で置かない。
  */
-import { NOAH_AFTER_LIMITS as L, AFTER_KIND_HAND, type AfterItemState, type AfterKind, type AfterWay, type AfterWhy } from './noah-hands-after.ts';
+import { NOAH_AFTER_LIMITS as L, AFTER_KIND_HAND, markPaymentRow, type AfterItemState, type AfterKind, type AfterPayment, type AfterPaymentFields, type AfterWay, type AfterWhy } from './noah-hands-after.ts';
 import { NoahHandsUnavailable, handBrakeOn } from './noah-hands-store.ts';
 
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_(?:hand_|mandates)/u.test(error.message);
@@ -38,17 +38,17 @@ const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.
       AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn('n.at')}
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
 
-export type AfterPayment = {
-  id: string; ownerId: string; agentId: string; source: string; order: string; grossYen: number; feeYen: number; bankYen: number; paidOn: string; postedOn: string; reconciledAt: number;
-};
+export type { AfterPayment } from './noah-hands-after.ts';
 const PAYMENT = 'id, owner_id, agent_id, source, order_key, gross_yen, fee_yen, bank_yen, paid_on, posted_on, reconciled_at';
-const paymentOf = (r: Row): AfterPayment => ({
+const paymentOf = (r: Row): AfterPayment => markPaymentRow({
   id: str(r.id), ownerId: str(r.owner_id), agentId: str(r.agent_id), source: str(r.source), order: str(r.order_key), grossYen: Number(r.gross_yen), feeYen: Number(r.fee_yen),
   bankYen: Number(r.bank_yen), paidOn: str(r.paid_on), postedOn: str(r.posted_on), reconciledAt: Number(r.reconciled_at),
 });
 
 /** 1 件の終わりの段と、手の記録（noah_hand_calls）の state の対。本人が送らなかった物は、送っていないので failed。 */
 const CALL_STATE = Object.freeze({ sent: 'sent', failed: 'failed', declined: 'failed', expired: 'failed', unknown: 'unknown' } as const);
+/** 1 つの問い合わせに入れる印の数（D1 が 1 つの文で受ける値の数の上限 100 より、小さくする）。 */
+const DIGESTS_PER_QUERY = 50;
 
 export type NoahHandsAfterStore = ReturnType<typeof createNoahHandsAfterStore>;
 export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefined }) {
@@ -184,23 +184,35 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       const d = readDb(); if (!d) return null;
       return read(async () => { const r = await d.prepare(`SELECT ${PAYMENT} FROM noah_hand_payments WHERE owner_id = ? AND source = ? AND order_key = ?`).bind(ownerId, source, order).first<Row>(); return r ? paymentOf(r) : null; }, null);
     },
-    /** もう別の受注に付いた着金の印（本人の分）と、もう使った売り場の入金の記録の印。 */
+    /** もう別の受注に付いた着金の印と、もう使った売り場の入金の記録の印。どちらも、その本人の分だけを見る。 */
     async used(ownerId: string, source: string, input: { deposits: readonly string[]; payout: string }): Promise<{ deposits: Set<string>; payout: boolean }> {
       const d = readDb(); const none = { deposits: new Set<string>(), payout: false };
       if (!d) return none;
       return read(async () => {
         const taken = new Set<string>();
-        for (const digest of input.deposits.slice(0, 200)) {
-          if (await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND deposit_digest = ? LIMIT 1').bind(ownerId, digest).first()) taken.add(digest);
+        // 渡された印は、全部確かめる（途中で切ると、もう付いた着金を「空いている」と数えてしまう）。1 つの問い合わせに入れる数だけを分ける。
+        for (let i = 0; i < input.deposits.length; i += DIGESTS_PER_QUERY) {
+          const part = input.deposits.slice(i, i + DIGESTS_PER_QUERY);
+          for (const r of await rows(d.prepare(`SELECT deposit_digest FROM noah_hand_payments WHERE owner_id = ? AND deposit_digest IN (${part.map(() => '?').join(', ')})`).bind(ownerId, ...part))) taken.add(str(r.deposit_digest));
         }
-        return { deposits: taken, payout: !!await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE source = ? AND payout_digest = ? LIMIT 1').bind(source, input.payout).first() };
+        return { deposits: taken, payout: !!await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND source = ? AND payout_digest = ? LIMIT 1').bind(ownerId, source, input.payout).first() };
       }, none);
     },
-    /** 照合が済んだ着金を 1 つ足す。受注・着金・売り場の記録のどれかが、もう在れば足さない（false）。 */
-    async addPayment(p: Omit<AfterPayment, 'reconciledAt'> & { payoutDigest: string; depositDigest: string; callId: string; now: number }): Promise<boolean> {
+    /**
+     * 照合が済んだ着金を 1 つ足す。受注・着金・売り場の記録のどれかが、もう在れば足さない（false）。
+     * 数の守り: 鍵（NOAH_HANDS_KEY）が替わった時と、銀行が着金の番号を付け替えた時は、同じ着金の印が別の値になり、一意の索引では止まらない。
+     * だから、足す文の中で、もう付いた行の数を数える。同じ本人・同じ額の行が、銀行が今回返した着金の数より少ない時だけ足す（鍵にも番号にも頼らない）。
+     * 数えるのは 2 通り: 同じ日の数（onDay。行は、どの売り場の物も数える）と、照らした期間 from 〜 until の全部の数（inRange。番号と一緒に、日付も動いた時のため。
+     * 行は、振込の名義が同じ売り場 sources の物を数える）。着金の数は、照らす候補になった物だけを渡す（少ない方に倒す）。
+     */
+    async addPayment(p: Omit<AfterPaymentFields, 'reconciledAt'> & { payoutDigest: string; depositDigest: string; callId: string; now: number; seen: { onDay: number; from: string; until: string; inRange: number; sources: readonly string[] } }): Promise<boolean> {
       return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-        .bind(p.id, p.ownerId, p.agentId, p.source, p.order, p.payoutDigest, p.depositDigest, p.grossYen, p.feeYen, p.bankYen, p.paidOn, p.postedOn, p.callId, p.now).run()) > 0);
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE (SELECT count(*) FROM noah_hand_payments s WHERE s.owner_id = ? AND s.bank_yen = ? AND s.posted_on = ?) < ?
+          AND (SELECT count(*) FROM noah_hand_payments r WHERE r.owner_id = ? AND r.bank_yen = ? AND r.posted_on BETWEEN ? AND ? AND r.source IN (${p.seen.sources.map(() => '?').join(', ')})) < ?
+        ON CONFLICT DO NOTHING`)
+        .bind(p.id, p.ownerId, p.agentId, p.source, p.order, p.payoutDigest, p.depositDigest, p.grossYen, p.feeYen, p.bankYen, p.paidOn, p.postedOn, p.callId, p.now,
+          p.ownerId, p.bankYen, p.postedOn, p.seen.onDay, p.ownerId, p.bankYen, p.seen.from, p.seen.until, ...p.seen.sources, p.seen.inRange).run()) > 0);
     },
     /** 本人の、照合が済んだ着金（新しい順）。本人の画面と、成果・採点へ渡す所が読む。 */
     async payments(ownerId: string, options: { agentId?: string; since?: number; limit?: number } = {}): Promise<AfterPayment[]> {

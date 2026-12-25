@@ -17,8 +17,8 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterSendWay, afterVenueStamp, deskAnswer, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
-  type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type VenuePayout,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, deskAnswer, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, venuePayers,
+  type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type PaymentOpenWhy,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { NoahHandsUnavailable } from './noah-hands-store.ts';
@@ -155,15 +155,21 @@ const tableVenue = (source: string): NoahVenue | null => (Object.hasOwn(NOAH_VEN
 /** 売り場と銀行の日付は、日本の日付（YYYY-MM-DD）で比べる。 */
 const jstDay = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
 
+/** 照らした結果が「照合済み」でない時の、理由の印。 */
+const PAYMENT_OPEN_WHY = { ambiguous: 'ambiguous', waiting: 'no_deposit', unreadable: 'bank_unreadable', payer_unreadable: 'payer_unreadable' } as const satisfies Record<string, PaymentOpenWhy>;
+
 /**
  * 入金を読み戻す手。bank（本人の口座の着金を読む役）と digest（番号を HMAC にする関数）が無い時は undefined（門で unbound）。
  * 出来事に入れるのは、受注の番号・照合が済んだか・額・口座に入った日だけ。着金の番号と口座の番号は、どこにも出さない。
- * 照合が済むのは、売り場の払い出しの額と同じ額の着金が、まだ別の受注に付いていない物の中に、ちょうど 1 つある時だけ。
+ * 照合が済むのは、売り場の払い出しの額と同じ額で、振込の名義が売り場の名義と合う着金が、まだ別の受注に付いていない物の中に、ちょうど 1 つある時だけ。
+ * 売り場の名義を置いていない時と、名義を読めない銀行では、照合済みにしない。
  */
 export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
   bank: AfterBank | null;
-  /** 番号の印（サーバーの鍵の HMAC-SHA256）。scope は、着金なら本人、売り場の入金の記録なら売り場。 */
+  /** 番号の印（サーバーの鍵の HMAC-SHA256）。scope は、着金なら本人、売り場の入金の記録なら売り場と本人。 */
   digest: ((kind: 'payout' | 'deposit', scope: string, reference: string) => Promise<string>) | null;
+  /** 売り場の振込の名義（省くと lib/noah-hands-after.ts の NOAH_VENUE_PAYERS）。 */
+  payers?: (source: string) => readonly string[];
   uuid?: () => string;
 }): HandExecutor | undefined {
   const { bank, digest } = deps;
@@ -173,43 +179,57 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     const args = raw as PaymentReadbackArgs;
     const line = (value: Record<string, unknown>) => JSON.stringify({ order: args.order, ...value });
     const done = (p: Pick<AfterPayment, 'bankYen' | 'feeYen' | 'grossYen' | 'postedOn'>): HandExecutorResult => ({ state: 'sent', summary: line({ reconciled: true, bankYen: p.bankYen, feeYen: p.feeYen, grossYen: p.grossYen, postedOn: p.postedOn }) });
-    const open = (why: string): HandExecutorResult => ({ state: 'sent', summary: line({ reconciled: false, why }) });
+    const open = (why: PaymentOpenWhy): HandExecutorResult => ({ state: 'sent', summary: line({ reconciled: false, why }) });
     // 同じ受注の 2 回目は、前の結果を返すだけ（もう一度は読まない）。
     const before = await deps.store.payment(ctx.ownerId, args.source, args.order);
     if (before) return done(before);
-    if (!await deps.store.proposalSent(ctx.ownerId, args.source, args.order)) return { state: 'failed', summary: AFTER_TEXT.noProposal };
+    // ここから下で「照合済みでない」と答える時は、理由の印を付けて sent で返す。failed は、売り場が形の合わない記録を返した時だけ
+    // （failed が続くと、同じ売り場への応募まで止まる。口が無い・銀行が読めない・まだ払い出されていない、は売り場の失敗ではない）。
+    if (!await deps.store.proposalSent(ctx.ownerId, args.source, args.order)) return open('no_proposal');
     const desk = deps.desk(args.source);
-    if (!desk?.payout) return { state: 'failed', summary: AFTER_TEXT.noDesk };
-    const day = jstDay(ctx.now);
-    let payout: VenuePayout | null, deposits: BankDeposit[];
-    try {
-      const record = await desk.payout(ctx.ownerId, args.order);
-      if (record === null || record === undefined) return open('no_payout');
-      payout = validPayout(record, day);
-      if (!payout) return { state: 'failed', summary: AFTER_TEXT.readFailed };
-      const list = await bank.deposits(ctx.ownerId, { from: payout.paidOn, to: day });
-      if (!Array.isArray(list)) return { state: 'failed', summary: AFTER_TEXT.readFailed };
-      deposits = list.flatMap((item) => { const deposit = validDeposit(item, day); return deposit ? [deposit] : []; });
-    } catch { return { state: 'failed', summary: AFTER_TEXT.readFailed }; }
-    const payoutDigest = await digest('payout', args.source, payout.reference);
-    const digests = await Promise.all(deposits.map((d) => digest('deposit', ctx.ownerId, d.reference)));
+    if (!desk?.payout) return open('no_desk');
+    const day = jstDay(ctx.now), payersOf = deps.payers ?? venuePayers, payers = payersOf(args.source);
+    let record: unknown;
+    try { record = await desk.payout(ctx.ownerId, args.order); } catch { return open('desk_unreadable'); }
+    if (record === null || record === undefined) return open('no_payout');
+    const reading = readPayout(record, day);
+    if (reading.state === 'bad') return { state: 'failed', summary: AFTER_TEXT.readFailed };
+    if (reading.state !== 'ok') return open(reading.state === 'zero' ? 'payout_zero' : 'payout_later');
+    const payout = reading.payout;
+    if (payoutTooOld(payout, day)) return open('payout_old');
+    // 売り場の名義を置いていない時は、照合済みにできない。口座も読まない。
+    if (!payers.length) return open('payer_unreadable');
+    // 口座に頼むのは、照らす期間（払い出した日から 14 日の内で、今日まで）だけ。
+    const range = depositRange(payout, day);
+    let deposits: BankDeposit[] | 'too_many' | null;
+    try { deposits = readDeposits(await bank.deposits(ctx.ownerId, range), day); } catch { return open('bank_unreadable'); }
+    // 形の合わない物が 1 つでもあれば、この回は付けない（黙って減らさない）。多すぎる時も、付けない。
+    if (!deposits) return open('bank_unreadable');
+    if (deposits === 'too_many') return open('too_many');
+    // 先に、額・日・名義で候補を絞る（通信は無い）。印を作るのも、表に聞くのも、候補だけ。名義の読めない着金が、額と日の合う物の中にある時は、付けない。
+    const near = depositCandidates(payout, deposits, payers, day);
+    if (!near) return open('payer_unreadable');
+    const payoutDigest = await digest('payout', afterPayoutScope(ctx.ownerId, args.source), payout.reference);
+    const digests = await Promise.all(near.map((d) => digest('deposit', ctx.ownerId, d.reference)));
     const used = await deps.store.used(ctx.ownerId, args.source, { deposits: digests, payout: payoutDigest });
     // 付けない時も、同時に来た同じ受注が先に照合を済ませていれば、その結果を返す（同じ受注の答えを、2 つに割らない）。
-    const unless = async (why: string) => { const now = await deps.store.payment(ctx.ownerId, args.source, args.order); return now ? done(now) : open(why); };
+    const unless = async (why: PaymentOpenWhy) => { const now = await deps.store.payment(ctx.ownerId, args.source, args.order); return now ? done(now) : open(why); };
     // 同じ売り場の入金の記録が、もう別の受注に付いている時は、付けない。
     if (used.payout) return unless('payout_used');
     // 1 つの着金を、2 つの受注に付けない: もう付いた着金は、照らす前に外す。
-    const free = deposits.filter((_, index) => !used.deposits.has(digests[index]));
-    const result = reconcilePayment(payout, free, day);
-    if (result.state !== 'reconciled') return unless(result.state === 'ambiguous' ? 'ambiguous' : 'no_deposit');
+    const free = near.filter((_, index) => !used.deposits.has(digests[index]));
+    const result = reconcilePayment(payout, free, payers, day);
+    if (result.state !== 'reconciled') return unless(PAYMENT_OPEN_WHY[result.state]);
     const row = { bankYen: result.deposit.amountYen, feeYen: payout.feeYen, grossYen: payout.grossYen, postedOn: result.deposit.postedOn };
+    // 数の守りに渡す数（もう付いた着金も入れて数える）。鍵が替わっても、銀行が番号を付け替えても、行の数は着金の数を超えない。
+    const seen = { onDay: near.filter((d) => d.postedOn === row.postedOn).length, from: range.from, until: range.to, inRange: near.length, sources: samePayerSources(args.source, payersOf) };
     let added: boolean;
     try {
       added = await deps.store.addPayment({
         id: uuid(), ownerId: ctx.ownerId, agentId: ctx.agentId, source: args.source, order: args.order, ...row, paidOn: payout.paidOn,
-        payoutDigest, depositDigest: digests[deposits.indexOf(result.deposit)], callId: ctx.callId, now: ctx.now,
+        payoutDigest, depositDigest: digests[near.indexOf(result.deposit)], callId: ctx.callId, now: ctx.now, seen,
       });
-    } catch (error) { if (error instanceof NoahHandsUnavailable) return { state: 'failed', summary: AFTER_TEXT.setup }; throw error; }
+    } catch (error) { if (error instanceof NoahHandsUnavailable) return open('setup'); throw error; }
     // 入らなかった時: 同時に来た同じ受注が先に入ったなら、その結果を返す。着金か入金の記録が別の受注に付いたなら、付けない。
     return added ? done(row) : unless('deposit_used');
   };

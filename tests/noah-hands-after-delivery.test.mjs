@@ -2,7 +2,7 @@
 // 手元の記憶の中の D1 と、偽の売り場（見本の売り場）・偽の銀行だけで確かめる。実在の売り場への送信は 0。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterFixture, sampleDesk, deliveryArgs, replyArgs, payArgs, handLine, reply, proposal, SAMPLE_VENUE, SOURCE, TODAY, OWNER, AGENT, MIN } from './fixtures/noah/hands-after.mjs';
+import { afterFixture, sampleDesk, deliveryArgs, replyArgs, payArgs, handLine, reply, proposal, SAMPLE_PAYERS, SAMPLE_VENUE, SOURCE, TODAY, OWNER, AGENT, MIN } from './fixtures/noah/hands-after.mjs';
 import { NOAH_HAND_LEDGER, NOAH_AFTER_ARG_LIMITS, handArgs, handTarget, designHands } from '../lib/noah-hands.ts';
 import { AFTER_TEXT, NOAH_AFTER_LIMITS } from '../lib/noah-hands-after.ts';
 import { createNoahHandsAfterApi, noahAfterSweep } from '../lib/noah-hands-after-api.ts';
@@ -191,8 +191,8 @@ void test('見本の売り場で 1 周: 応募 → 返信 → 納品 → 着金�
   assert.deepEqual((await results(f)).map((e) => [e.hand, e.state]), [['earn.reply.send', 'sent'], ['earn.delivery.submit', 'sent']]);
   f.advance(MIN);
   // 売り場が払い出し、口座に入った。
-  desk.payouts.coconala_100 = { reference: 'payout-test-1', grossYen: 5000, feeYen: 1100, netYen: 3900, paidOn: '2026-12-12' };
-  f.bank.list = [{ reference: 'deposit-test-1', amountYen: 3900, postedOn: '2026-12-13' }];
+  desk.payouts.coconala_100 = { reference: 'payout-test-1', currency: 'JPY', grossYen: 5000, feeYen: 1100, netYen: 3900, paidOn: '2026-12-12' };
+  f.bank.list = [{ reference: 'deposit-test-1', currency: 'JPY', amountYen: 3900, postedOn: '2026-12-13', payer: SAMPLE_PAYERS[0] }];
   await f.round(reply(handLine('earn.payment.readback', payArgs())));
   assert.deepEqual(f.rows('noah_hand_calls', '1 = 1 ORDER BY created_at, seq').map((c) => [c.hand, c.decision, c.state]), [
     ['earn.proposal.send', 'run', 'sent'], ['earn.reply.send', 'run', 'sent'], ['earn.delivery.submit', 'run', 'sent'], ['earn.payment.readback', 'run', 'sent'],
