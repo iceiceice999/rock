@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { noahReadWish } from '@/lib/noah-wish';
 import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import { noahMakeSearchAnswer } from '@/lib/noah-make-on-miss';
+import { NOAH_MAKE_TYPES_PATH, NOAH_MAKE_TYPES_REUSE_MS, noahMakeEvidence, noahMakeTypeListRead, type NoahMakeTypeList } from '@/lib/noah-make-candidates';
 import { eveMakeHref, eveMakePress } from '@/lib/eve-make-handoff';
 import { useEveOneTap } from './eve-one-tap';
 import { useNoahLocale } from './noah-locale';
@@ -34,10 +35,56 @@ export function noahSearchHandOver(key: string, value: string) {
   try { window.sessionStorage.setItem(key, value); } catch { /* 渡せない時は、開いた先で書いてもらう。 */ }
 }
 
+/**
+ * 確かめた型の一覧（W-eve-search-to-build-3）。検索の言葉を付けずに、まとめて読む（URL にも本文にも、言葉を載せない）。
+ * 5 分（候補）は、同じ答えを使い回す。読めなかった時も、その間は読み直さない。読めない時は null（今の「待つ」が出る）。
+ */
+let makeTypes: { at: number; list: NoahMakeTypeList | null; pending?: Promise<NoahMakeTypeList | null> } | null = null;
+function loadMakeTypes(): Promise<NoahMakeTypeList | null> {
+  const at = Date.now();
+  if (makeTypes && at - makeTypes.at < NOAH_MAKE_TYPES_REUSE_MS) return makeTypes.pending ?? Promise.resolve(makeTypes.list);
+  const pending: Promise<NoahMakeTypeList | null> = fetch(NOAH_MAKE_TYPES_PATH, { signal: AbortSignal.timeout(8000) })
+    .then(async response => (response.ok ? noahMakeTypeListRead(await response.json()) : null)).catch(() => null)
+    .then(list => { if (makeTypes?.pending === pending) makeTypes = { at, list }; return list; });
+  makeTypes = { at, list: null, pending };
+  return pending;
+}
+/** enabled は、設定（EVE_MAKE_ONE_TAP と EVE_MAKE_READY）が両方開いている時だけ true。閉じている時は、通信しない。 */
+function useNoahMakeTypes(enabled: boolean) {
+  const [list, setList] = useState<NoahMakeTypeList | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    void loadMakeTypes().then(next => { if (active) setList(next); });
+    return () => { active = false; };
+  }, [enabled]);
+  return enabled ? list : null;
+}
+
 export function NoahSearchMakeOffer({ words, compact = false }: { words: string; compact?: boolean }) {
   const { t, locale } = useNoahLocale();
-  const { open } = useEveOneTap();
-  const answer = noahMakeSearchAnswer(words);
+  const { open, ready } = useEveOneTap();
+  // 候補を渡す。言葉と型を合わせるのは、この端末の中だけ。一覧が無い時・合う型が無い時は、今までと同じ答えになる。
+  const list = useNoahMakeTypes(open && ready === true);
+  const evidence = useMemo(() => noahMakeEvidence(words, list), [words, list]);
+  const answer = noahMakeSearchAnswer(words, evidence);
+  if (answer?.kind === 'ready') return <section className={own.makeOffer} data-noah-make-offer="ready">
+    <h2 className={own.heading}>{t('すぐ使える')}</h2>
+    <p>{t(answer.reason)}</p>
+    <ul className={own.helperList}>
+      {answer.candidateIds.map((id) => {
+        const type = evidence.types.get(id);
+        return type ? <li key={id}><Link className={own.helper} href={type.href} data-noah-make-ready={id}><strong>{type.name}</strong><span>{t('使う')}</span></Link></li> : null;
+      })}
+    </ul>
+  </section>;
+  const connectType = answer?.kind === 'connect' ? evidence.types.get(answer.candidateId) : undefined;
+  if (answer?.kind === 'connect' && connectType) return <section className={own.makeOffer} data-noah-make-offer="connect">
+    <h2 className={own.heading}>{t('つなげば使える')}</h2>
+    <p>{t(answer.reason)}</p>
+    <p>{t('つなぐ物')}: {answer.connections.map(id => connectType.connections.find(item => item.id === id)?.name ?? id).join('、')}</p>
+    <Link className={compact ? styles.recovery : unified.primary} href={connectType.href} data-noah-make-connect={connectType.id}>{t('つないで作る')}</Link>
+  </section>;
   if (answer?.kind === 'unavailable') return <section className={own.makeOffer} data-noah-make-offer="unavailable">
     <h2 className={own.heading}>{t('できない')}</h2>
     <p>{t(answer.reason)}</p>
