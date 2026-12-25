@@ -26,7 +26,9 @@ export default function NoahProfileReadiness({profile}:{profile:NoahProfileView}
     return()=>{active=false;};
   },[profile]);
   const names=(items:readonly string[])=>items.map(item=>t(item)).join('・');
-  const extra=providers.filter(provider=>!provider.accountState).map(provider=>({provider,missing:provider.fields.filter(f=>f.required&&(!profile.reuseEnabled||(f.profileField==='identityDocument'?(!profile.documents.length||Boolean(profile.fields.identityExpiry&&profile.fields.identityExpiry<new Date().toISOString().slice(0,10))):!profileField(f.profileField)||!profile.fields[f.profileField]))).map(f=>f.label)}));
+  // 書類は新しく足せない。前に預けた書類が使えない時、書類が必須の登録先は、本人が登録先の画面で登録する（direct）。足りない情報には数えない。
+  const documentUsable=Boolean(profile.documents.length&&!(profile.fields.identityExpiry&&profile.fields.identityExpiry<new Date().toISOString().slice(0,10)));
+  const extra=providers.filter(provider=>!provider.accountState).map(provider=>({provider,direct:!documentUsable&&provider.fields.some(f=>f.required&&f.profileField==='identityDocument'),missing:provider.fields.filter(f=>f.required&&(!profile.reuseEnabled||(f.profileField!=='identityDocument'&&(!profileField(f.profileField)||!profile.fields[f.profileField])))).map(f=>f.label)}));
   const pending = providers.filter(p => p.accountState === 'pending' || p.accountState === 'unavailable');
   return <section className={styles.readiness} aria-label={t('使えるAgent')}>
     <h2>{t('今使える')}</h2>
@@ -36,16 +38,16 @@ export default function NoahProfileReadiness({profile}:{profile:NoahProfileView}
       {remote.filter(item => !providers.some(p => p.agentIds.includes(item.id))).slice(0, 3).map(item => <NoahAgentPin key={item.id}
         id={item.id} name={item.name} href={`/noah/ready/agent?id=${encodeURIComponent(item.id)}`}
         meta={<>{t('追加の登録情報なし・接続時に利用可否を確認')} · {t('使う →')}</>} />)}
-      {extra.filter(e => !e.missing.length).map(({ provider }) => <NoahAgentPin key={provider.id} id={provider.agentIds[0] || provider.id}
+      {extra.filter(e => !e.direct && !e.missing.length).map(({ provider }) => <NoahAgentPin key={provider.id} id={provider.agentIds[0] || provider.id}
         name={provider.name} href={`/noah/registration?agent=${encodeURIComponent(provider.agentIds[0])}`}
         meta={<>{t('保存情報で登録できます')} · {t('確認 →')}</>} />)}
     </NoahAgentPinGrid>
     <Link href="/noah/ready">{t('今の情報でAgentを探す →')}</Link>
-    {extra.some(e => e.missing.length > 0) && <><h2>{t('追加で使える')}</h2>
-      <NoahAgentPinGrid>{extra.filter(e => e.missing.length > 0).map(({ provider, missing }) => <NoahAgentPin
+    {extra.some(e => e.direct || e.missing.length > 0) && <><h2>{t('追加で使える')}</h2>
+      <NoahAgentPinGrid>{extra.filter(e => e.direct || e.missing.length > 0).map(({ provider, direct, missing }) => <NoahAgentPin
         key={provider.id} id={provider.agentIds[0] || provider.id} name={provider.name}
         href={`/noah/registration?agent=${encodeURIComponent(provider.agentIds[0])}`}
-        meta={<>{t('必要な情報：')}{missing.join('・')} · {t('追加 →')}</>} />)}</NoahAgentPinGrid>
+        meta={direct ? <>{t('この登録は、登録先の画面で、あなたが直接します。')} · {t('確認 →')}</> : <>{t('必要な情報：')}{missing.join('・')} · {t('追加 →')}</>} />)}</NoahAgentPinGrid>
     </>}
     {!!unlocks?.steps.length && <><h2>{t('足すと、できるようになる事')}</h2>
       <ul className={styles.unlocks}>{unlocks.steps.map((step, n) => <li key={step.add.join()}>

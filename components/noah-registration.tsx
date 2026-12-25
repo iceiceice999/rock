@@ -52,8 +52,12 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
   const sealAllowed=reuseAllowed&&!vault.profile?.browserOwned,sealTarget=provider?`${provider.id}:${provider.revision}:${vault.profile?.ownerScope??''}`:'';
   const sealId=sealAllowed&&sealChoice.to===sealTarget?sealChoice.id:'';
   const setSealId=(id:string)=>setSealChoice({to:sealTarget,id});
-  const reusable=provider?.fields.filter(f=>reuseAllowed && f.profileField && f.type!=='password' && (f.profileField==='identityDocument'?vault.profile?.documents.length:profileField(f.profileField)&&vault.profile?.fields[f.profileField]) && !excluded.includes(f.key)).map(f=>f.key)??[];
+  // 前に預けた書類が使えるか。新しくは足せないので、使えない時は、この画面から登録できない（direct）。
+  const documentUsable=Boolean(vault.profile?.documents.length&&!(vault.profile.fields.identityExpiry&&vault.profile.fields.identityExpiry<new Date(clock).toISOString().slice(0,10)));
+  const reusable=provider?.fields.filter(f=>reuseAllowed && f.profileField && f.type!=='password' && (f.profileField==='identityDocument'?documentUsable:profileField(f.profileField)&&vault.profile?.fields[f.profileField]) && !excluded.includes(f.key)).map(f=>f.key)??[];
   const newFields = provider?.fields.filter(f => !f.seal && !reusable.includes(f.key)) ?? [];
+  // 必須の書類を渡せない登録先は、本人が登録先の画面で登録する。投函口の箱から出せる項目（seal）は newFields に入らないので、ここには来ない。
+  const direct = newFields.some(f => f.required && f.type === 'file');
   // Apple・Google から入れるのは、保存した情報で埋まらない「氏名」と「メール」の欄だけ。長すぎる値は入れない。
   const identityKeys = { name: newFields.find(f => f.type === 'text' && f.profileField === 'name')?.key, email: newFields.find(f => f.type === 'email' || (f.type === 'text' && f.profileField === 'email'))?.key };
   const applyIdentity = (found: { name?: string; email?: string }) => setValues(v => { const next = { ...v }; for (const [slot, value] of [['name', found.name], ['email', found.email]] as const) { const key = identityKeys[slot], field = newFields.find(f => f.key === key); if (key && field && value && value.length <= field.maxLength) next[key] = value; } return next; });
@@ -187,7 +191,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
     <header>
       <p className={styles.eyebrow}>{provider?.name ?? 'Noah'}</p>
       <h1>{t(pending || provider?.accountState ? '利用の準備' : reusable.length && !newFields.some(f=>f.required) ? '入力は、もうできています。' : 'このAgentに、必要な分だけ。')}</h1>
-      {!pending && !provider?.accountState && (provider && vault.profile?.companion
+      {!pending && !provider?.accountState && (direct ? <p>{t('この登録は、登録先の画面で、あなたが直接します。')}</p> : provider && vault.profile?.companion
         ? companionLine(formStage)
         : <p>{t('保存した情報を使って、次のAgentもスムーズに。送る内容を確認したら、そのまま続けられます。')}</p>)}
     </header>
@@ -206,7 +210,12 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       <section className={styles.panel}>
         {providers&&providers.length>1?<label>{t('登録するサービス')}<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setExcluded([]);setDocumentId('');setSealId('');setSaveNext(true);setAgent(agentId||providers.find(p=>p.id===e.target.value)?.agentIds[0]||'');setValues({});}}>{providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>:null}
         {!agentId&&<label>{t('使うAgent')}<select value={agent} disabled={busy} onChange={e=>{setAgent(e.target.value);setValues({});}}>{provider.agentIds.map(id=><option key={id} value={id}>{id}</option>)}</select></label>}
-        {reusable.length>0&&<section className={styles.savedGroup} aria-label={t('保存した情報')}><div className={styles.savedHeading}><LockKeyhole size={17} aria-hidden="true"/> {t('保存した情報')}<span>{t('再入力は不要')}</span></div>{provider.fields.filter(f=>reusable.includes(f.key)).map(field=><div className={styles.savedValue} key={field.key}><span>{t(field.label)}<small>{shownValue(field.key)}</small></span><button type="button" disabled={busy} onClick={()=>{setValues(v=>({...v,[field.key]:shownValue(field.key)}));setExcluded(v=>[...v,field.key]);}}>{t('編集')}</button>{field.type==='file'&&vault.profile&&vault.profile.documents.length>1&&<select aria-label={t(field.label)} value={usedDocument} disabled={busy} onChange={e=>setDocumentId(e.target.value)}>{vault.profile.documents.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>}</div>)}</section>}
+        {reusable.length>0&&<section className={styles.savedGroup} aria-label={t('保存した情報')}><div className={styles.savedHeading}><LockKeyhole size={17} aria-hidden="true"/> {t('保存した情報')}<span>{t('再入力は不要')}</span></div>{provider.fields.filter(f=>reusable.includes(f.key)).map(field=><div className={styles.savedValue} key={field.key}><span>{t(field.label)}<small>{shownValue(field.key)}</small></span>{!(field.type==='file'&&field.required)&&<button type="button" disabled={busy} onClick={()=>{setValues(v=>({...v,[field.key]:shownValue(field.key)}));setExcluded(v=>[...v,field.key]);}}>{t('編集')}</button>}{field.type==='file'&&vault.profile&&vault.profile.documents.length>1&&<select aria-label={t(field.label)} value={usedDocument} disabled={busy} onChange={e=>setDocumentId(e.target.value)}>{vault.profile.documents.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>}</div>)}</section>}
+        {direct ? <>
+          {newFields.filter(f=>f.required&&f.type==='file').map(fieldInput)}
+          {provider.notice && <p className={styles.providerNotice}>{provider.notice}</p>}
+          <div className={styles.continueArea}><a className={styles.primary} href={provider.verificationUrl} target="_blank" rel="noreferrer">{t('登録先の画面を開く')}<ArrowRight size={17} aria-hidden="true"/></a></div>
+        </> : <>
         {identityFill && vault.profile && (identityKeys.name || identityKeys.email) ? identityFill({ ownerScope: vault.profile.ownerScope, returnTo: agent ? `/noah/registration?${new URLSearchParams({ agent })}` : '/noah/registration', apply: applyIdentity, disabled: busy || vault.busy }) : null}
         {newFields.some(f=>f.type!=='password'&&f.type!=='file') && <p className={styles.hint}>{t('Safari・Chromeに保存した情報を、入力欄の自動入力候補から使えます。')}</p>}
         {newFields.filter(f=>f.required).map(fieldInput)}
@@ -238,6 +247,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
           <button className={styles.primary} type="submit" disabled={busy||vault.busy||missingRequired} aria-busy={busy || undefined}>{busy ? <NoahLoading compact label={t('準備しています…')}/> : t('同意して登録・続ける')}<ArrowRight size={17} aria-hidden="true"/></button>
           <p className={styles.hint}>{t('Noahの情報保存だけで、有料実行や支払いは始まりません。')}</p>
         </div>
+        </>}
       </section>
     </form>}
     {history.some(p=>p.id!==pending?.id)&&<details><summary>{t('以前の登録')}</summary>{history.filter(p=>p.id!==pending?.id).map((ticket,index)=><button key={ticket.id} disabled={busy} onClick={()=>restore(ticket)}>{t('登録の状況を確認')} {index+1}</button>)}</details>}

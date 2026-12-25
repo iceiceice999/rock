@@ -70,4 +70,7 @@ export const NOAH_REGISTRATION_MESSAGES: Record<string, readonly [string, string
   '顔の確認': ['Face check', '人脸验证', '얼굴 확인', 'Verificación facial', 'التحقق من الوجه'],
   '手がまだ無い': ['Not yet something an agent can do', 'Agent 尚无法执行', 'Agent가 아직 할 수 없음', 'Un agente aún no puede hacerlo', 'لا يستطيع الوكيل تنفيذه بعد'],
   '本人の判断': ['Your decision', '由你判断', '본인의 판단', 'Tu decisión', 'قرارك'],
+  // 本人確認の書類が必須で、本人が登録先の画面でする登録（components/noah-registration.tsx・components/noah-profile-readiness.tsx）。
+  'この登録は、登録先の画面で、あなたが直接します。': ['You complete this registration yourself on the registration site.', '此注册由你本人在注册网站上直接完成。', '이 등록은 등록할 사이트에서 직접 합니다.', 'Este registro lo haces tú directamente en el sitio de registro.', 'تُكمل هذا التسجيل بنفسك مباشرةً في موقع التسجيل.'],
+  '登録先の画面を開く': ['Open the registration site', '打开注册网站', '등록할 사이트 열기', 'Abrir el sitio de registro', 'فتح موقع التسجيل'],
 };
