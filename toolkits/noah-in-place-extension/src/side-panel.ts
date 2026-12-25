@@ -5,6 +5,8 @@ import { startMiniLocalSpeech, type LocalSpeechConstructor } from '../../../lib/
 import { NOAH_IN_PLACE_PHASE_LABELS, noahInPlaceProgress } from '../../../lib/noah-in-place-state.ts';
 import type { NoahPartCard } from '../../../lib/noah-part-cards.ts';
 import { noahReadyDetailHref } from '../../../lib/noah-ready-view.ts';
+import { eveMakeHref } from '../../../lib/eve-make-handoff.ts';
+import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakePut } from '../../../lib/noah-in-place-make.ts';
 import { chrome } from './chrome.ts';
 import type { PanelRequest, PanelState } from './contract.ts';
 
@@ -20,9 +22,12 @@ let lastArrival: string | undefined;
 let recording: AbortController | undefined;
 let cards: readonly NoahPartCard[] = [];
 let asked = '';
+let filled = '';
 
 function show(state: PanelState) {
   const { tool, page } = state;
+  // 検索の頁で開いた時は、検索の言葉を入れておく。本人が書いた文は、上書きしない。
+  if (state.search && state.search !== filled && (!pain.value.trim() || pain.value === filled)) pain.value = filled = state.search;
   share.hidden = !state.canShare;
   share.disabled = tool.state === 'working';
   stop.disabled = !state.canShare;
@@ -100,6 +105,27 @@ function openNoah(path: string) {
   }
 }
 
+/** 押す所と、そのすぐ上の 1 文。押した時だけ、言葉を拡張の中の一時の保存先に置き、札の番号だけを URL に載せて Noah を開く。 */
+function makeAction() {
+  const words = asked;
+  const row = document.createElement('div');
+  row.className = 'make';
+  const press = button('この Agent を作る', () => {
+    press.disabled = true;
+    const token = crypto.randomUUID();
+    void noahInPlaceMakePut(chrome.storage.session, words, token, Date.now()).catch(() => false).then((kept) => {
+      const href = engineeringEveHref('create', 'ja');
+      // 置けなかった時は、札なしで開く。言葉は URL に載せず、開いた先で書いてもらう。
+      openNoah(kept ? eveMakeHref(href).replace('#', `&${NOAH_IN_PLACE_MAKE_PARAM}=${token}#`) : href);
+      press.disabled = false;
+    });
+  });
+  press.className = 'primary';
+  row.appendChild(paragraph('この言葉を Eve のクラウドへ送って作ります。'));
+  row.appendChild(press);
+  return row;
+}
+
 function drawPlan(answer: string | null = null) {
   if (!asked) return;
   const plan = evePainPlan(asked, cards, answer, { region: 'jp', language: 'ja' });
@@ -133,10 +159,10 @@ function drawPlan(answer: string | null = null) {
           ? `${makeAnswer.reason} 別の道: ${makeAnswer.alternative}`
           : makeAnswer.reason;
       card.appendChild(paragraph(`その場で作る判定: ${line}`));
-      if (makeAnswer.kind !== 'unavailable') card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+      if (makeAnswer.kind !== 'unavailable') card.appendChild(makeAction());
     }
   } else {
-    card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+    card.appendChild(makeAction());
   }
   planOutput.replaceChildren(card);
 }
