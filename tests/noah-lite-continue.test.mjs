@@ -63,7 +63,7 @@ void test('three edits add three versions and leave every earlier version unchan
   assert.deepEqual(rows.map(row => row.name).sort(), ['文章を整える', '文章を整える（2版）', '文章を整える（3版）', '文章を整える（4版）']);
   assert.equal(new Set(rows.map(row => row.acceptance)).size, 4);
   // 公開・接続・実行の入口は、一度も呼ばない。
-  assert.deepEqual([...new Set(w.calls)].sort(), ['GET /api/noah/personal-agents', 'POST /__noah/models/build-agent', 'POST /api/noah/personal-agents']);
+  assert.deepEqual([...new Set(w.calls)].sort((a, b) => (a < b ? -1 : 1)), ['GET /api/noah/personal-agents', 'POST /__noah/models/build-agent', 'POST /api/noah/personal-agents']);
 });
 
 void test('ten edits add ten versions and the eleventh adds none', async t => {
@@ -237,7 +237,7 @@ void test('the same number seen under another owner is not reported as made', as
 function onlyThisMac(t, port) {
   const outside = [];
   const stop = to => { outside.push(String(to)); throw Error('blocked by test: ' + to); };
-  const realFetch = globalThis.fetch, { connect } = Socket.prototype;
+  const realFetch = globalThis.fetch, connect = Reflect.get(Socket.prototype, 'connect');
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.hostname !== '127.0.0.1') stop(url.origin);
@@ -295,12 +295,12 @@ void test('an Agent is edited by the model on this Mac only, with the runner use
   assert.deepEqual(outside, []);
 });
 
-for (const [name, setup, asked] of [
+for (const [name, setup, asked] of /** @type {[string, Record<string, unknown>, number][]} */ ([
   ['is missing', { models: [] }, 0],
   ['returns an error', { reply: res => res.writeHead(500).end('{}') }, 1],
   ['drops the connection', { reply: res => res.destroy() }, 1],
   ['returns a broken design', { reply: res => res.end('{}') }, 1],
-]) void test('nothing goes outside and nothing is saved when the model on this Mac ' + name, async t => {
+])) void test('nothing goes outside and nothing is saved when the model on this Mac ' + name, async t => {
   const w = await world(t), { chats, port: at } = await localModel(t, setup), outside = onlyThisMac(t, at);
   assert.equal((await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: undefined })).task, 'refused');
   assert.equal(chats.length, asked);

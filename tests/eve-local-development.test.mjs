@@ -167,7 +167,7 @@ function onlyThisMac(t, port) {
     return realFetch(url, init);
   });
   // fetch を通らない通信（http・https・tls）と、転送された先もここを通る。
-  const { connect } = Socket.prototype;
+  const connect = Reflect.get(Socket.prototype, 'connect');
   t.mock.method(Socket.prototype, 'connect', function (...args) {
     const first = Array.isArray(args[0]) ? args[0][0] : args[0];
     const to = typeof first === 'object' ? first : { host: args[1] };

@@ -265,7 +265,7 @@ function onlyThisMac(t, port, deadline) {
     return realFetch(url, init);
   });
   // fetch を通らない通信（http・https・tls）と、転送された先もここを通る。
-  const { connect } = Socket.prototype;
+  const connect = Reflect.get(Socket.prototype, 'connect');
   t.mock.method(Socket.prototype, 'connect', function (...args) {
     const first = Array.isArray(args[0]) ? args[0][0] : args[0];
     const to = typeof first === 'object' ? first : { host: args[1] };
@@ -285,7 +285,7 @@ function onlyThisMac(t, port, deadline) {
     syncBuiltinESMExports();
   });
   // 本物の時間切れの道を通す。待つ長さだけを短くする。
-  const { timeout } = AbortSignal;
+  const timeout = Reflect.get(AbortSignal, 'timeout');
   t.mock.method(AbortSignal, 'timeout', (ms) =>
     timeout.call(AbortSignal, ms === deadline ? 60 : ms),
   );
