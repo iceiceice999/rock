@@ -337,7 +337,7 @@ void test('まだ順位が 1 つも無い時は、1 行で伝える（一覧は�
   await page.flush();
   assert.equal(rankNotes(page).length, 0);
   await page.change(sortOf(page), 'rank');
-  assert.deepEqual(rankNotes(page).map(node => [page.text(node), node.type]), [['まだ順位がありません。つないだ人の数で、順位が決まります。', 'output']]);
+  assert.deepEqual(rankNotes(page).map(node => [page.text(node), node.type]), [['まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。', 'output']]);
   assert.match(page.text(), /Plain Agent 2/);
   await page.change(sortOf(page), 'new');
   assert.equal(rankNotes(page).length, 0);
@@ -350,7 +350,7 @@ void test('まだ順位が 1 つも無い時は、1 行で伝える（一覧は�
 
 void test('ランキングの言葉は、5 つの言葉に訳がある', async () => {
   const { NOAH_HOWTO_MESSAGES } = await import('../lib/noah-i18n-howto.ts');
-  for (const key of ['ランキング', 'まだ順位がありません。つないだ人の数で、順位が決まります。']) {
+  for (const key of ['ランキング', 'まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。']) {
     assert.equal(NOAH_HOWTO_MESSAGES[key]?.length, 5, key);
     for (const value of NOAH_HOWTO_MESSAGES[key]) assert.ok(value.trim() && value !== key, key);
     assert.doesNotMatch(key, /円|万|¥|\$|必ず|稼げ/);

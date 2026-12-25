@@ -80,6 +80,21 @@ void test('運営者の接続は数えない。ID で登録した人も、本人
   assert.deepEqual(many.counts(), people([1, 1]));
 });
 
+void test('ブラウザだけの人は、何回 Cookie を捨ててつないでも、数に入らない（1 人で順位を上げられない）', async t => {
+  const { w, connect, counts, now } = await ranked(t, 3);
+  const at = now - DAY, browser = n => 'noah-browser:' + n.toString(16).padStart(64, '0');
+  for (let n = 0; n < 6; n++) connect(browser(n), 1, at);            // 1 人が、Cookie を 6 回捨ててつないだ
+  for (const owner of ['user-a', 'user-b']) connect(owner, 2, at);   // サインインした 2 人
+  connect('user-a', 3, at); connect(browser(0), 3, at);              // サインインした人の分だけを数える
+  // 運営者の引き算（ID でも、本人の印でも）をしても同じ。ブラウザだけの人を、運営者の ID に書いても、2 重に引かない。
+  for (const operators of [undefined, { ids: 'staff-id,' + browser(0) }, { scopes: await ownerScopeFor('staff-id') + ',' + await ownerScopeFor(browser(0)) }]) {
+    w.f.sql.exec('DELETE FROM noah_rank_rollups');
+    const db = { prepare: sql => w.f.db.prepare(sql), batch: statements => w.f.db.batch(statements) };
+    assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => now, operators }), { counted: 2 });
+    assert.deepEqual(counts(), people([2, 2], [3, 1]));
+  }
+});
+
 void test('画面を開くたびには数えない。同じ回は 1 回だけで、同時の要求でも 1 つだけが数える。次の回になったら数え直す', async t => {
   const { w, connect, counts, now } = await ranked(t, 2);
   connect('user-a', 1, now - DAY);

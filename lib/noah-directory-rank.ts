@@ -3,6 +3,7 @@
  * 直近 30 日（候補）につないだ人の数を、系列ごとに数えて、表（drizzle/0106_noah_rank_counts.sql）に置く。
  * - 画面を開くたびには数えない。1 日に数回（候補: 6 時間ごと）、その回の 1 つの要求だけが数える（lib/noah-boards-store.ts の rollupIfDue と同じ作り）。
  * - 同じ人が同じ Agent に 2 回つないでも 1 人。運営者（登録した ID と本人の印）の接続は数えない。
+ * - 数えるのは、サインインした人だけ。ブラウザだけの本人（noah-browser:。lib/noah-browser-quota.ts）は、Cookie を捨てるだけで何人でも作れるので数えない。
  * - 表に置くのは数だけ。人の ID は置かない。人の順位は作らない（Agent の順位だけ）。値段の順も作らない（R-noah-home-12）。
  * - 一覧は、数え終えた回の行だけを読む。数えている途中の数や、途中で止まった回の数は読まない。
  */
@@ -52,7 +53,8 @@ export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{
   if (!claimed) return { counted: null };
 
   const from = startsAt - NOAH_RANK.windowDays * DAY_MS;
-  const WINDOW = 'connected_at >= ? AND connected_at < ?';
+  // 数える接続の条件（下の 3 つの問い合わせの全部に効く）: 期間の中で、サインインした本人の物。
+  const WINDOW = "connected_at >= ? AND connected_at < ? AND owner_id NOT LIKE 'noah-browser:%'";
   // 系列ごとの、つないだ人（接続が通った本人）の数。同じ人の 2 回目は数えない（DISTINCT）。
   const totals = (await prepare(`SELECT family_key AS family, COUNT(DISTINCT owner_id) AS people FROM noah_connections WHERE ${WINDOW} GROUP BY family_key`, from, startsAt)
     .all<{ family: string; people: number }>()).results;
