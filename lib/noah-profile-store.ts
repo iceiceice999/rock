@@ -2,6 +2,7 @@ import { drawNoahCompanion } from './noah-companion.ts';
 import { emptyNoahProfile, PROFILE_CONSENT_VERSION, NOAH_PROFILE_FIELDS, profileField, PROFILE_MAX_DOCUMENT, type NoahProfile, type NoahDelegation, type NoahIdentityDocument } from './noah-profile-contract.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
+import { profileNeverStored, profileNeverStoredMessage } from './noah-profile-guard.ts';
 
 export type ProfileBucket = Pick<R2Bucket, 'get' | 'put' | 'delete'>;
 export type ProfileKeys = { active: string; keys: Record<string, string> };
@@ -27,6 +28,7 @@ export function validateProfileFields(input: unknown): NoahProfile['fields'] {
     if (!profileField(key) || typeof value !== 'string' || value.length > NOAH_PROFILE_FIELDS[key].max || controls(value,true)) bad('保存できない項目、または長すぎる入力があります。');
     if (value && key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) bad('メールアドレスを確認してください。');
     if (value && (key === 'birthDate' || key === 'identityExpiry') && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || (!Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10) !== value))) bad('日付を確認してください。');
+    const never = profileNeverStored(key, value); if (never) bad(profileNeverStoredMessage(key, never));
     if (value) fields[key] = value.trim();
   }
   return fields;
