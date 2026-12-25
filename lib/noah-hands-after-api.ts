@@ -164,7 +164,7 @@ export function createNoahHandsAfterApi(deps: NoahHandsAfterApiDeps) {
   const now = deps.now ?? Date.now;
 
   async function view(owner: string, ownerScope: string, agentId: string) {
-    const shown = [];
+    const shown: { stopped: boolean; item: Record<string, unknown> }[] = [];
     for (const row of await deps.store.ownerWaiting(owner, agentId, now())) {
       // 開けない行（鍵が替わった時）は出さない。
       const p = row.cipher && deps.cipher ? await deps.cipher.open(owner, afterPayloadAad(row.callId), row.cipher).catch(() => null) as AfterPayload | null : null;
