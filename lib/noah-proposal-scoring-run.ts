@@ -70,15 +70,17 @@ const callCap = (inputBytes: number, model: EveCloudBuildModel) =>
 /**
  * 無料の枠に収まる案の数（出発点を入れて 3〜10）。収まらなければ null。
  * 実行器は、1 回ごとに jobNeurons の空きを求める。だから、最後の一番高い 1 回の前に、その空きが残る事も見る（採点者は、安い順に呼ぶ）。
+ * remaining は、本人の今日の枠の残り（省くと、まだ使っていない時の 2,400）。
  */
-export function scoringPlan(input: { posting: ScoringPosting; baselineText: string; models: ScoringModels; maxCandidates?: number }): number | null {
+export function scoringPlan(input: { posting: ScoringPosting; baselineText: string; models: ScoringModels; maxCandidates?: number; remaining?: number }): number | null {
+  const remaining = input.remaining ?? NOAH_FREE_CLOUD_LIMITS.ownerDailyNeurons;
   const posting = bytes(`${input.posting.title}${input.posting.body}${input.posting.terms ?? ''}`), baseline = bytes(input.baselineText);
   const draft = callCap(L.draftOverheadBytes + posting + baseline, input.models.author);
   for (let count = Math.min(input.maxCandidates ?? L.candidates, L.candidatesMax); count >= L.candidatesMin; count -= 1) {
     const judges = input.models.judges.map((model) => callCap(L.judgeOverheadBytes + posting + baseline + (count - 1) * L.draftBytes, model));
     const calls = [draft, ...judges], total = (count - 1) * draft + judges[0] + judges[1];
-    if (calls.every((cap) => cap <= NOAH_FREE_CLOUD_LIMITS.jobNeurons) && total <= L.runNeurons
-      && total - Math.max(...judges) + NOAH_FREE_CLOUD_LIMITS.jobNeurons <= NOAH_FREE_CLOUD_LIMITS.ownerDailyNeurons) return count;
+    if (calls.every((cap) => cap <= NOAH_FREE_CLOUD_LIMITS.jobNeurons) && total <= Math.min(L.runNeurons, remaining)
+      && total - Math.max(...judges) + NOAH_FREE_CLOUD_LIMITS.jobNeurons <= remaining) return count;
   }
   return null;
 }
@@ -140,19 +142,25 @@ export function createNoahProposalScoringRun(deps: ProposalScoringRunDeps) {
 
   // ---------------- 始める（手の実行する役） ----------------
   async function prepare(ctx: HandExecutorContext, args: ProposalSendArgs): Promise<Payload | string> {
+    if (await store.busy(ctx.ownerId)) return 'busy';
+    const usage = await deps.runtime({ action: 'owner-usage', owner: await noahCloudDigest(ctx.ownerId) });
+    const { used, limit } = (usage.ok ? await usage.json() : {}) as { used?: unknown; limit?: unknown };
+    if (typeof used !== 'number' || typeof limit !== 'number') return 'usage';
     const listed = await deps.runtime({ action: 'eve-models' });
     const available = listed.ok ? (await listed.json() as { models?: unknown }).models : null;
     const models = scoringModels(await deps.authorModel(ctx.ownerId, ctx.agentId), Array.isArray(available) ? available : []);
     if (!models) return 'models';
     const read = await deps.readPosting(args.source, args.posting), posting = read && scoringPosting(read);
     if (!posting) return 'posting';
-    const count = scoringPlan({ posting, baselineText: args.text, models, maxCandidates: deps.maxCandidates });
+    const count = scoringPlan({ posting, baselineText: args.text, models, maxCandidates: deps.maxCandidates, remaining: limit - used });
     return count === null ? 'budget' : { args, posting, models, count, drafts: [], tries: {}, sheets: [] };
   }
   const executor: HandExecutor = async (ctx, raw) => {
     const args = raw as ProposalSendArgs;
     const plan = await prepare(ctx, args).catch(() => 'error');
-    if (typeof plan !== 'string' && await store.add(ctx.callId, args.source, args.posting, await seal(ctx.ownerId, ctx.callId, plan), deps.now()).catch(() => false)) {
+    if (typeof plan !== 'string' && await store.add(ctx.callId, args.source, args.posting, await seal(ctx.ownerId, ctx.callId, plan), deps.now())
+      // 書けたのに返事だけが失われた時は、行があるかを見る（出発点と、選んだ案の両方を進めない）。
+      .catch(() => store.exists(ctx.callId).catch(() => false))) {
       log({ stage: 'start', outcome: 'drafting', candidates: plan.count });
       return { state: 'pending', summary: '応募文の案を比べています。結果は後で届きます。' };
     }
@@ -184,7 +192,7 @@ export function createNoahProposalScoringRun(deps: ProposalScoringRunDeps) {
     const row: LedgerRow | null = baseline ? null : recordRun(emptyLedger(), {
       result: resultOf(data), date: day(now), venue: job.source, postingRef: job.posting, category: Array.from(data.args.offer).slice(0, 60).join(''), chosen,
     }).rows[0];
-    if (box.waitsOwner) await notify(job, 'hands:proposal');
+    if (box.waitsOwner && await store.live(job.callId, now)) await notify(job, 'hands:proposal');
     await store.finish(job, lease, row, deps.now());
     log({ stage: 'end', outcome: baseline ? 'baseline' : 'chosen' });
   }
@@ -271,6 +279,12 @@ export function createNoahProposalScoringRun(deps: ProposalScoringRunDeps) {
     if (!next) return;
     const { job, live } = next, lease = now + L.leaseMs;
     // 本人が期限の近くで選んだ物も入れ終えられるように、少し長く待ってから閉じる。
+    if (!live && await store.boxed(job.callId)) {
+      // 箱へ入れた直後に落ち、その間に送り終えた物。もう送らないが、台帳には残す。
+      if (!await store.claim(job, lease, now, false)) return;
+      const data = await open(job);
+      return data?.decision ? deliver(job, lease, data) : fail(job, lease, 'stopped');
+    }
     if (!live || now - job.createdAt >= L.chooseMs + L.runMs) return fail(job, null, live ? 'expired' : 'stopped');
     if (!await store.claim(job, lease, now)) return;
     const data = await open(job);

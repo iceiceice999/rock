@@ -38,7 +38,7 @@ const sheetOf = (packet, points) => {
   };
 };
 
-async function fixture(t, { scoring = true, models = eveCloudModels, posting = POSTING(), draft = (n) => draftText(n), judge = (packet) => sheetOf(packet, (text) => (text.startsWith('案その1') ? 5 : 3)), device = true, runtime, authorModel } = {}) {
+async function fixture(t, { scoring = true, models = eveCloudModels, posting = POSTING(), draft = (n) => draftText(n), judge = (packet) => sheetOf(packet, (text) => (text.startsWith('案その1') ? 5 : 3)), device = true, runtime, authorModel, used = 0 } = {}) {
   const box = {};
   const f = handsFixture(t, {
     rule: (hand, destination) => noahHandRule(hand, destination, TODAY),
@@ -53,7 +53,7 @@ async function fixture(t, { scoring = true, models = eveCloudModels, posting = P
   const answer = runtime ?? (async (body) => (body.action === 'proposal-draft' ? Response.json({ text: draft(drafts += 1, body) }) : Response.json(judge(body.packet, body.model, asked))));
   const run = createNoahProposalScoringRun({
     store: scoringStore, cipher: noahSnsCipher(KEY, NOAH_PROPOSAL_SCORING_CIPHER_INFO), dispatch, now: f.time, uuid: f.uuid, maxCandidates: 3, seed: () => 'fixed-seed-for-test',
-    runtime: async (body) => { if (body.action === 'eve-models') return Response.json({ models }); asked.push(structuredClone(body)); return answer(body); },
+    runtime: async (body) => { if (body.action === 'eve-models') return Response.json({ models }); if (body.action === 'owner-usage') { assert.match(body.owner, /^[a-f0-9]{64}$/); return Response.json({ used, limit: 2400 }); } asked.push(structuredClone(body)); return answer(body); },
     readPosting: async (_source, id) => posting && { ...posting, id }, authorModel: async () => authorModel,
     notice: async (owner, agentId, code, key) => { notices.push({ code, key }); await f.engine.handNotice(owner, agentId, code, key); },
     failed: (job) => noahHandDispatchSettled({ now: f.time, enqueue: f.engine.enqueue, harm: async () => assert.fail() }, scoringRef(job), 'failed', { first: false, harm: false }),
@@ -127,7 +127,7 @@ void test('2. 候補 3 つ: 一番良い案が箱に 1 行。台帳に 1 行。�
 });
 
 void test('3・4. 使えるモデルが 2 つだけ・募集が一覧に無い・無料の枠に収まらない: 採点しない。出発点の文が箱に 1 行。台帳 0 行', async (t) => {
-  for (const [options, reason] of [[{ models: eveCloudModels.slice(1) }, 'models'], [{ posting: null }, 'posting'], [{ posting: POSTING('coconala_100', 'あ'.repeat(4000))  }, 'budget']]) {
+  for (const [options, reason] of [[{ models: eveCloudModels.slice(1) }, 'models'], [{ posting: null }, 'posting'], [{ posting: POSTING('coconala_100', 'あ'.repeat(4000)) }, 'budget'], [{ used: 1500 }, 'budget'], [{ used: null }, 'usage']]) {
     const f = await fixture(t, options);
     await f.round(reply(SEND()));
     assert.equal(await f.message(), PROPOSAL_TEXT.trim(), reason);
@@ -269,6 +269,45 @@ void test('12b. 箱に入れた直後に落ちた: 次の合図が続きだけ�
   assert.equal(await f.message(), draftText(1));
 });
 
+void test('12c. 1 回に応募が 2 件: 先の 1 件だけを採点し、後の 1 件はすぐに出発点で箱へ入れる（枠を分け合わない）', async (t) => {
+  const f = await fixture(t);
+  await f.round(reply(SEND('coconala_100'), SEND('coconala_101')));
+  assert.deepEqual(f.scoringLogs.map((l) => [l.outcome, l.reason]), [['drafting', undefined], ['baseline', 'busy']]);
+  assert.deepEqual([f.boxes().length, f.jobs().length], [1, 1]);
+  await f.steps();
+  assert.deepEqual([f.boxes().length, f.ledger().length, f.asked.length], [2, 1, 4]);
+});
+
+void test('12d. 箱に入れた直後に落ち、続きの前に送り終えた: 台帳に 1 行残る。止めた後は、知らせを出さない', async (t) => {
+  const f = await fixture(t);
+  await f.round(reply(SEND()));
+  const finish = f.scoringStore.finish.bind(f.scoringStore); let broken = false;
+  f.scoringStore.finish = async (...args) => { if (!broken) { broken = true; throw Error('lost'); } return finish(...args); };
+  while (!broken) await f.steps(1);
+  await f.macSends();
+  assert.equal(f.calls()[0].state, 'sent');
+  f.advance(3 * 60_000); await f.steps(2);
+  assert.deepEqual([f.jobs()[0].state, f.ledger().length, f.boxes().length], ['done', 1, 1]);
+  assert.equal(f.ledger()[0].sent_at, new Date(f.calls()[0].settled_at).toISOString());
+  const g = await fixture(t, { device: false });
+  await g.round(reply(SEND()));
+  const boxed = g.scoringStore.boxed.bind(g.scoringStore);
+  g.scoringStore.boxed = async (id) => { const box = await boxed(id); if (box) await g.handsStore.revoke(OWNER, AGENT, g.time()); return box; };
+  await g.steps();
+  assert.deepEqual(g.notified, []);
+  assert.deepEqual((await g.get()).proposals, []);
+});
+
+void test('12e. 書けたのに返事が失われた: 出発点を箱へ入れず、採点を続ける', async (t) => {
+  const f = await fixture(t);
+  const add = f.scoringStore.add.bind(f.scoringStore);
+  f.scoringStore.add = async (...args) => { await add(...args); throw Error('lost'); };
+  await f.round(reply(SEND()));
+  assert.equal(f.boxes().length, 0);
+  await f.steps();
+  assert.deepEqual([f.boxes().length, f.ledger().length], [1, 1]); assert.equal(await f.message(), draftText(1));
+});
+
 void test('13. 結果: 送る前は 409。送った後は「返事が来た」が 200、「返事なし」へ戻すのは 409。画面の一覧に出る', async (t) => {
   const f = await fixture(t);
   await f.round(reply(SEND())); await f.steps();
@@ -331,6 +370,8 @@ void test('16. 数: 本文 3,000 byte は 4、8,000 byte は採点しない。�
   for (const [author, available] of [[NOAH_CLOUD_MODEL, eveCloudModels.slice(1)], ['other-model', eveCloudModels], [NOAH_CLOUD_MODEL, []], [NOAH_CLOUD_MODEL, ['x', 'y', 'z', NOAH_CLOUD_MODEL]]]) assert.equal(scoringModels(author, available), null);
   const plan = (size, extra) => scoringPlan({ posting: { title: '', body: 'a'.repeat(size) }, baselineText: 'b'.repeat(2700), models, maxCandidates: 6, ...extra });
   assert.equal(plan(3000), 4); assert.equal(plan(8000), null); assert.equal(plan(40_000), null);
+  // 今日もう使った分を引く。最後の 1 回の前に、実行器が求める 1,200 の空きが残らなければ、案を減らすか、始めない。
+  assert.equal(plan(3000, { remaining: 2100 }), 3); assert.equal(plan(3000, { remaining: 1900 }), null); assert.equal(plan(3000, { remaining: 9000 }), 4);
   assert.equal(PROPOSAL_APPROACHES.length, NOAH_PROPOSAL_SCORING_LIMITS.candidatesMax - 1);
   assert.deepEqual(scoringPosting(POSTING('coconala_1', 'x')), { title: '売上の表の整形', body: 'x', terms: '予算 3000〜8000 円・締切 2026-12-18' });
   assert.equal(scoringPosting(POSTING('coconala_1', ' ')), null);

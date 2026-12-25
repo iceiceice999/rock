@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS noah_proposal_scorings (
   CHECK ((state IN ('done', 'failed')) = (finished_at IS NOT NULL))
 );
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS noah_proposal_scorings_due ON noah_proposal_scorings(state, updated_at);
+CREATE INDEX IF NOT EXISTS noah_proposal_scorings_due ON noah_proposal_scorings(state, created_at);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_proposal_scorings_owner ON noah_proposal_scorings(owner_id, agent_id, state);
 --> statement-breakpoint

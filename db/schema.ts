@@ -4662,7 +4662,7 @@ export const noahProposalScorings = sqliteTable('noah_proposal_scorings', {
   updatedAt: integer('updated_at').notNull(),
   finishedAt: integer('finished_at'),
 }, (t) => [
-  index('noah_proposal_scorings_due').on(t.state, t.updatedAt),
+  index('noah_proposal_scorings_due').on(t.state, t.createdAt),
   index('noah_proposal_scorings_owner').on(t.ownerId, t.agentId, t.state),
   check('noah_proposal_scorings_state', sql`${t.state} IN ('drafting', 'judging', 'choosing', 'done', 'failed')`),
 ]);

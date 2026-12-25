@@ -64,17 +64,24 @@ export function createNoahProposalScoringStore(deps: { db: D1Database }) {
         SELECT id, owner_id, agent_id, run_id, seq, ?, ?, 'drafting', ?, ?, ? FROM noah_hand_calls WHERE id = ? AND state = 'claimed' AND hand = 'earn.proposal.send'
         ON CONFLICT DO NOTHING`).bind(source, posting, payloadCipher, now, now, callId).run()) > 0);
     },
-    /** 次に進める 1 行（しばらく触っていない順）。live は、委任状が生きていて、ブレーキが無いか。 */
+    async exists(callId: string): Promise<boolean> {
+      return guard(async () => !!await db.prepare('SELECT 1 FROM noah_proposal_scorings WHERE call_id = ?').bind(callId).first());
+    },
+    /** 本人の採点が、今動いているか。2 つ同時に進めると、1 日の無料の枠を分け合って、どちらも終わらない。 */
+    async busy(ownerId: string): Promise<boolean> {
+      return guard(async () => !!await db.prepare(`SELECT 1 FROM noah_proposal_scorings WHERE owner_id = ? AND state IN ('drafting', 'judging') LIMIT 1`).bind(ownerId).first());
+    },
+    /** 次に進める 1 行（始めた順。先の 1 つを終わらせてから次へ進む。落ちた行は、期限が切れるまで飛ばす）。live は、委任状が生きていて、ブレーキが無いか。 */
     async next(now: number): Promise<{ job: ScoringJob; live: boolean } | null> {
       return guard(async () => {
-        const r = await db.prepare(`SELECT ${JOB}, ${LIVE} AS live FROM noah_proposal_scorings WHERE state IN ('drafting', 'judging') AND (lease_until IS NULL OR lease_until <= ?) ORDER BY updated_at, call_id LIMIT 1`).bind(now, now).first<Row>();
+        const r = await db.prepare(`SELECT ${JOB}, ${LIVE} AS live FROM noah_proposal_scorings WHERE state IN ('drafting', 'judging') AND (lease_until IS NULL OR lease_until <= ?) ORDER BY created_at, call_id LIMIT 1`).bind(now, now).first<Row>();
         return r ? { job: jobOf(r), live: Number(r.live) === 1 } : null;
       });
     },
-    /** 1 段を動かす期限を取る。取れた 1 人だけ true。 */
-    async claim(job: ScoringJob, lease: number, now: number): Promise<boolean> {
-      return guard(async () => changes(await db.prepare(`UPDATE noah_proposal_scorings SET lease_until = ?, updated_at = ? WHERE call_id = ? AND state = ? AND payload_cipher = ? AND (lease_until IS NULL OR lease_until <= ?) AND ${LIVE}`)
-        .bind(lease, now, job.callId, job.state, job.payloadCipher, now, now).run()) > 0);
+    /** 1 段を動かす期限を取る。取れた 1 人だけ true。live が偽の時は、もう箱へ入れた行の、後の記録だけをする時。 */
+    async claim(job: ScoringJob, lease: number, now: number, live = true): Promise<boolean> {
+      return guard(async () => changes(await db.prepare(`UPDATE noah_proposal_scorings SET lease_until = ?, updated_at = ? WHERE call_id = ? AND state = ? AND payload_cipher = ? AND (lease_until IS NULL OR lease_until <= ?)${live ? ` AND ${LIVE}` : ''}`)
+        .bind(lease, now, job.callId, job.state, job.payloadCipher, now, ...(live ? [now] : [])).run()) > 0);
     },
     /** 途中の中身を置く。期限を持っている人だけ。next が null の時は期限を放す。live の時は、委任状とブレーキも同じ文で見る。 */
     async save(callId: string, lease: number, input: { state: ScoringState; payloadCipher: string; next: number | null; now: number; live?: boolean }): Promise<boolean> {
@@ -85,6 +92,9 @@ export function createNoahProposalScoringStore(deps: { db: D1Database }) {
     async choose(callId: string, payloadCipher: string, lease: number, now: number): Promise<boolean> {
       return guard(async () => changes(await db.prepare(`UPDATE noah_proposal_scorings SET state = 'judging', payload_cipher = ?, lease_until = ?, updated_at = ? WHERE call_id = ? AND state = 'choosing' AND ${LIVE}`)
         .bind(payloadCipher, lease, now, callId, now).run()) > 0);
+    },
+    async live(callId: string, now: number): Promise<boolean> {
+      return guard(async () => !!await db.prepare(`SELECT 1 FROM noah_proposal_scorings WHERE call_id = ? AND ${LIVE}`).bind(callId, now).first());
     },
     /** 箱に、この手の記録の応募があるか。waitsOwner は、本人が送る応募か。 */
     async boxed(callId: string): Promise<{ waitsOwner: boolean } | null> {
