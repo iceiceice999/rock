@@ -22,7 +22,13 @@ import { useNoahLocale } from './noah-locale';
 import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
-import { EveTrial, EveReactions } from './eve-studio';
+import { EveTrial, EveReactions, example, trialText } from './eve-studio';
+import { useEveOneTap } from './eve-one-tap';
+import EveOneTapProgress from './eve-one-tap-progress';
+import { EVE_MAKE_MARK, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
+import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
+import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
+import { jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
@@ -268,7 +274,17 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const voiceGeneration = useRef(0);
   const question = useRef<HTMLTextAreaElement>(null);
   const [buildModels, setBuildModels] = useState<Record<string, Choice | undefined>>({});
-  const [trialBusy,setTrialBusy]=useState(false);
+  const [trialPending,setTrialBusy]=useState(false);
+  // 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP。閉じている時は tap はずっと null で、下の動きは今までと同じ）。
+  const oneTap = useEveOneTap();
+  const [tap, setTap] = useState<EveOneTapView | null>(null);
+  const [tapWords, setTapWords] = useState('');
+  const tapTicket = useRef<ReturnType<typeof eveMakeTake> | undefined>(undefined);
+  const tapAsked = useRef<Promise<string | null> | null>(null);
+  const tapWork = useRef<{ designId: string; plan: EveChatPlan; agentId?: string; jobId?: string } | null>(null);
+  const tapRunning = useRef(false);
+  const tapStop = useRef<AbortController | null>(null);
+  const trialBusy = trialPending || tap?.state === 'running';
   const [testing, setTesting] = useState<string>();
   const [reviewed, setReviewed] = useState<string>();
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
@@ -385,8 +401,25 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const freshEntry = !!improve || new URLSearchParams(window.location.search).get('eveStart') === 'new';
     // 願いの入口（components/noah-wish-home.tsx）から渡された言葉。新しい会話の下書きにする。入れた後で消す。
     let wish: string | null = null;
+    // 札は、開いた時にすぐ読んで消す。自動で進めるのは、URL の印と、期限の中の札が両方ある時だけ。
+    const marks = new URLSearchParams(window.location.search);
+    if (oneTap.open && tapTicket.current === undefined) {
+      const ticket = eveMakeTake(eveMakeTab(), eventTime());
+      tapTicket.current = ticket && { ...ticket, live: ticket.live && marks.get(EVE_MAKE_MARK) === '1' };
+    }
+    const fromExtension = oneTap.open && !tapTicket.current ? marks.get(NOAH_IN_PLACE_MAKE_PARAM) : null;
     try { wish = freshEntry ? null : window.sessionStorage.getItem(NOAH_WISH_EVE_KEY)?.slice(0, 500) || null; } catch { /* 渡せない時は、ここで書いてもらう。 */ }
     (async () => {
+      if (fromExtension) {
+        // 言葉は URL に無い。設定にある、ただ 1 つの拡張にだけ聞く。
+        const runtime = (globalThis as { chrome?: { runtime?: Parameters<typeof noahInPlaceMakeAsk>[0] } }).chrome?.runtime;
+        const words = await (tapAsked.current ??= noahInPlaceMakeAsk(runtime, oneTap.extensionId, fromExtension));
+        if (controller.signal.aborted) return;
+        if (words && !tapTicket.current && eveMakePut(eveMakeTab(), words, fromExtension, eventTime())) tapTicket.current = eveMakeTake(eveMakeTab(), eventTime());
+      }
+      const ticket = tapTicket.current ?? null;
+      // 札は消えたので、クラウドにつながらない時も、言葉は欄に残す。
+      if (ticket) { wish = ticket.words; setDraft(ticket.words); }
       const response = await fetch('/api/noah/eve-chat', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
       const status = await response.json() as { ownerScope: string; available: boolean };
       if (!response.ok || !readOwnerScope(status.ownerScope)) throw new Error('Eveに接続できません。接続を確認して画面を読み直してください。');
@@ -414,16 +447,20 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!editedWhileOpening.current && (found || (!wanted && resume))) setDraft(initial.draft);
       if (wish && !found && !editedWhileOpening.current) {
         setDraft(wish);
-        try { window.sessionStorage.removeItem(NOAH_WISH_EVE_KEY); } catch { /* 次に開いた時にも入るだけ。 */ }
+        try { if (!ticket) window.sessionStorage.removeItem(NOAH_WISH_EVE_KEY); } catch { /* 次に開いた時にも入るだけ。 */ }
+        if (ticket?.live && !wanted && !starter && status.available === true) setTapWords(ticket.words);
       }
+      tapTicket.current = null;
       const canonical = new URL(window.location.href);
       const token = canonical.searchParams.get('eveSelection');
       canonical.searchParams.delete('eveSelection');
       canonical.searchParams.delete('eveStart');
       canonical.searchParams.delete('improve');
+      if (oneTap.open) { canonical.searchParams.delete(EVE_MAKE_MARK); canonical.searchParams.delete(NOAH_IN_PLACE_MAKE_PARAM); }
       noahReplaceUrl(eveChatHref(canonical.href, initial.id));
       setReady(status.available === true);
       if (!status.available) setError('Eveのクラウドは準備中です。');
+      else if (fromExtension && !ticket) setError('拡張から言葉を受け取れませんでした。ここに書いてください。');
       if (improve && !wanted && !token && !editedWhileOpening.current) {
         setBusy(true);
         try {
@@ -472,7 +509,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       } finally { if (!controller.signal.aborted) setBusy(false); }
     })().catch(() => { if (!controller.signal.aborted) setError('Eveに接続できません。接続を確認して画面を読み直してください。'); });
     return () => { mounted.current = false; controller.abort(); };
-  }, [starter, loadDirectory]);
+  }, [starter, loadDirectory, oneTap.open, oneTap.extensionId]);
   const resumedDesign = useRef('');
   useEffect(() => {
     const hash = window.location.hash;
@@ -517,38 +554,130 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     catch (error) { setError(error instanceof Error ? error.message : '既存Agentを読み込めませんでした。'); }
   }
 
-  async function send(confirmed = false) {
-    if (trialBusy || sending.current || !current.current || !ready || storageError) return;
-    if (!confirmed && (!draft.trim() || draft.length > 3000 || current.current.messages.length >= 100)) return;
+  /** auto は、1 回押しで作る流れが送る言葉。押した 1 回が、送る事の承諾になる（押す所のすぐ上に、送る事を書いてある）。 */
+  async function send(confirmed = false, auto?: string): Promise<{ message?: EveLocalMessage; error?: Error } | undefined> {
+    if ((trialBusy && auto === undefined) || sending.current || !current.current || !ready || storageError) return;
+    const draftText = auto ?? draft;
+    if (!confirmed && (!draftText.trim() || draftText.length > 3000 || current.current.messages.length >= 100)) return;
     sending.current = true; setBusy(true); setError('');
     const starting = current.current;
     try {
       if (!confirmed) {
-        void noahNeedRemember({ source: 'eve-talk', text: draft.trim(), at: eventTime() });
-        const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draft.trim() };
-        const next = { ...starting, title: starting.messages.length ? starting.title : draft.trim().slice(0, 40), draft: '', messages: [...starting.messages, message] };
+        void noahNeedRemember({ source: 'eve-talk', text: draftText.trim(), at: eventTime() });
+        const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draftText.trim() };
+        const next = { ...starting, title: starting.messages.length ? starting.title : draftText.trim().slice(0, 40), draft: '', messages: [...starting.messages, message] };
         if (!await persist(next)) return;
         pending.current = { id: crypto.randomUUID(), ...(starting.assist ? { assist: true } : {}), ...(starting.models?.design ? { model: starting.models.design } : {}), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
+        // 設計案の書き方の頼みは、送る文にだけ付ける。会話の記録と画面には、本人の言葉だけを残す。
+        if (auto !== undefined) pending.current.messages[pending.current.messages.length - 1].content = eveOneTapRequest(draftText.trim(), locale);
         setDraft('');
       }
       if (!pending.current) return;
-      const response = await fetch('/api/noah/eve-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: starting.owner }, body: JSON.stringify({ ...pending.current, confirm: confirmed }), signal: AbortSignal.timeout(60000) });
+      const response = await fetch('/api/noah/eve-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: starting.owner }, body: JSON.stringify({ ...pending.current, confirm: confirmed || auto !== undefined }), signal: AbortSignal.timeout(60000) });
       const result = await response.json() as { error?: string; confirmationRequired?: boolean; ownerScope?: string; reply: string; plan: EveChatPlan | null; candidates: EveChatCandidate[] };
       if (!mounted.current) return;
-      if (result.confirmationRequired) { setConfirmation(true); return; }
+      if (result.confirmationRequired && auto === undefined) { setConfirmation(true); return; }
       setConfirmation(false);
-      if (!response.ok) throw new Error(result.error || '返答を受け取れませんでした。');
+      if (!response.ok) throw Object.assign(new Error(result.error || '返答を受け取れませんでした。'), { status: response.status });
       if (result.ownerScope !== starting.owner || typeof result.reply !== 'string') throw new Error('利用者が変わりました。画面を読み直してください。');
       const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: result.candidates };
       await persist({ ...current.current!, messages: [...current.current!.messages, message] });
       pending.current = null;
+      return { message };
     } catch (err) {
-      setError(err instanceof Error && err.name !== 'TimeoutError' ? err.message : '返答を受け取れませんでした。もう一度送信できます。');
+      if (auto === undefined) setError(err instanceof Error && err.name !== 'TimeoutError' ? err.message : '返答を受け取れませんでした。もう一度送信できます。');
       // Keep the question in history and restore it for editing; a retry gets a new admission ID.
-      setDraft(starting.draft || pending.current?.messages.at(-1)?.content || draft);
+      setDraft(auto ?? (starting.draft || pending.current?.messages.at(-1)?.content || draft));
       pending.current = null; setConfirmation(false);
+      if (auto !== undefined && mounted.current) await persist({ ...current.current!, draft: auto });
+      return { error: err instanceof Error ? err : undefined };
     } finally { sending.current = false; if (mounted.current) setBusy(false); }
   }
+  /** 1 回押しで作る流れ。始めるのは、札で来た時・本人が答えた時・本人が「続き」を押した時だけ。同時に 2 つ走らせない。 */
+  async function runTap(work: () => Promise<void>) {
+    if (tapRunning.current || !oneTap.open) return;
+    tapRunning.current = true;
+    try { await work(); } finally { tapRunning.current = false; }
+  }
+  function haltTap(done: number, remakes: number, error: Error | undefined, next: EveOneTapView['next']) {
+    if (!mounted.current) return;
+    const full = (error as { status?: number } | undefined)?.status === 429;
+    if (full) setDraft(value => value || tapWords);
+    setTap({ done, remakes, next, state: full ? 'full' : 'stopped',
+      note: error && error.name !== 'TimeoutError' ? error.message : '返答を受け取れませんでした。もう一度送信できます。' });
+  }
+  async function tapTurn(words: string, remakes: number) {
+    setTap({ done: 0, state: 'running', remakes });
+    const result = await send(false, words);
+    if (!mounted.current) return;
+    if (!result?.message) return haltTap(0, remakes, result?.error, 'send');
+    const { id, plan } = result.message;
+    if (!plan) return setTap({ done: 1, state: 'ask', remakes });
+    tapWork.current = { designId: id, plan };
+    await tapBuild(remakes);
+  }
+  async function tapBuild(remakes: number) {
+    const work = tapWork.current;
+    if (!work) return;
+    setTap({ done: 2, state: 'running', remakes });
+    const built = await buildAgent(work.designId, work.plan, undefined, true);
+    if (!mounted.current) return;
+    if (!built?.id) return haltTap(2, remakes, built?.error, 'build');
+    work.agentId = built.id;
+    await tapTry(remakes);
+  }
+  async function tapTry(remakes: number) {
+    const work = tapWork.current, owner = current.current?.owner;
+    if (!work?.agentId || !owner) return;
+    setTap({ done: 3, state: 'running', remakes });
+    const stop = tapStop.current = new AbortController();
+    let text: string;
+    try {
+      // 作った Agent そのものを、設計案の入力例で 1 回試す。
+      text = await trialText({ owner, who: { personalAgentId: work.agentId }, signal: stop.signal, jobId: work.jobId,
+        prompt: eveOneTapSample(work.plan.input) ?? example(work.plan), onJob: id => { work.jobId = id; } });
+    } catch (err) {
+      const status = (err as { status?: number })?.status ?? 0;
+      if (status >= 400 && status < 500) work.jobId = undefined;
+      return haltTap(3, remakes, err instanceof Error ? err : undefined, 'trial');
+    }
+    if (!mounted.current) return;
+    // 合否を決めるのは Jev。作った Eve は、自分で合格にしない。
+    const result = jevTrialVerdict(work.plan.acceptance, text);
+    if (result.verdict === 'pass') {
+      setTap({ done: 4, state: 'running', remakes });
+      window.location.assign('/noah/engineering?personal=' + encodeURIComponent(work.agentId));
+      return;
+    }
+    const missing = result.verdict === 'fail' ? result.missing : undefined;
+    if (remakes < EVE_ONE_TAP_REMAKES) return tapTurn(remakeWords(missing), remakes + 1);
+    setTap({ done: 3, state: 'stopped', remakes, missing, next: 'remake',
+      note: missing ? '試した結果が、合格条件に届きませんでした。' : '合格条件を、機械で確かめられませんでした。' });
+  }
+  function remakeWords(missing?: readonly JevTrialNeed[]) {
+    return missing ? [t('試した結果が、合格条件に届きませんでした。'), ...missing.map(need => t(...eveOneTapNeedText(need))), t('届くように、設計を直してください。')].join('\n')
+      : [t('合格条件を、機械で確かめられませんでした。'), t('合格条件の書き方を直してください。')].join('\n');
+  }
+  function tapNext() {
+    if (!tap?.next || busy || storageError) return;
+    const { next, remakes, missing } = tap;
+    if (next === 'send' && !draft.trim()) return;
+    void runTap(() => next === 'build' ? tapBuild(remakes) : next === 'trial' ? tapTry(remakes) : tapTurn(next === 'send' ? draft : remakeWords(missing), remakes));
+  }
+  function submitDraft() {
+    if (tap?.state === 'full' && draft === tapWords) return tapNext();
+    // 止まった後に、本人がふつうの相談を送った時は、今までの相談に戻る（自動では作らない）。
+    if (tap?.state !== 'ask' && tap?.state !== 'full') { if (tap?.state === 'stopped' && draft.trim()) setTap(null); void send(); return; }
+    if (draft.trim() && !busy) void runTap(() => tapTurn(draft, tap.remakes));
+  }
+  const tapBegun = useRef(false);
+  useEffect(() => {
+    if (!tapWords || tapBegun.current || !ready || !chat || busy) return;
+    tapBegun.current = true;
+    void Promise.resolve().then(() => { if (mounted.current) void runTap(() => tapTurn(tapWords, 0)); });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 札 1 枚につき 1 回だけ始める。ほかの値は、始める時の物を読む。
+  }, [tapWords, ready, chat, busy]);
+  useEffect(() => () => tapStop.current?.abort(), []);
   /** 会話を切り替える。人が選んだ時は履歴を1段積み、戻る・進むで来た時（history: 'none'）は積まない。 */
   async function choose(id?: string, history: 'push' | 'none' = 'push') {
     if (sending.current || !current.current) return;
@@ -562,7 +691,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!next) return;
     revisions.current.set(next.id, next.revision);
     current.current = next; setChat(next); setDraft(next.draft); setError(''); setConfirmation(false); pending.current = null;
-    setTesting(undefined);setReviewed(undefined);
+    setTesting(undefined);setReviewed(undefined);setTap(null);
     if (history === 'push') noahPushUrl(eveChatHref(window.location.href, next.id));
   }
   // 戻る・進むでURLの会話が変わったら、その会話を開く。返答を待っている間は、終わってから切り替える。
@@ -601,7 +730,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       importedDesign.current = { chatId: imported.id, messageId };
       if (await persist({ ...imported, title: plan.name, messages: [{ id: messageId, role: 'assistant', content: '', plan }] })) {
         if (!mounted.current) return;
-        setDraft(''); setDesignText(''); setImportOpen(false); setConfirmation(false); pending.current = null;
+        setTap(null); setDraft(''); setDesignText(''); setImportOpen(false); setConfirmation(false); pending.current = null;
         noahPushUrl(eveChatHref(window.location.href, imported.id));
       }
     } catch (err) { if (mounted.current) setError(err instanceof Error ? err.message : 'Eveの設計を読み込めませんでした。'); }
@@ -633,8 +762,15 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     return plan;
   }
   async function createPersonalAgent(designId: string, plan: EveChatPlan, mcpAskId?: string) {
+    if (trialBusy) return;
+    const built = await buildAgent(designId, plan, mcpAskId);
+    if (built?.id) window.location.assign('/noah/engineering?personal=' + encodeURIComponent(built.id));
+    else if (built) setError(built.error?.message ?? '自分用Agentを保存できませんでした。');
+  }
+  /** 設計の番号から決まる番号で、自分用 Agent を 1 つ作る。同じ番号がもうあれば、今ある物が返る（2 つ作らない）。 */
+  async function buildAgent(designId: string, plan: EveChatPlan, mcpAskId?: string, auto = false): Promise<{ id?: string; error?: Error } | undefined> {
     const owner = current.current?.owner;
-    if (!owner || sending.current || trialBusy) return;
+    if (!owner || sending.current) return;
     sending.current = true; setBusy(true); setBuildingId(designId); setError('');
     try {
       const headers = { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner };
@@ -654,8 +790,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         if (saved.ok) {
           const data = await saved.json() as { ownerScope?: string; agent?: { id: string } };
           if (data.ownerScope !== owner || data.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
-          window.location.assign('/noah/engineering?personal=' + encodeURIComponent(id));
-          return;
+          return { id };
         }
         if (saved.status !== 404) throw Error('保存先を確認できません。もう一度お試しください。');
         const local = await fetch('/__noah/models/build-agent', {
@@ -673,13 +808,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (localModel && !deviceBuild) throw Error('指定した端末モデルでビルドできませんでした。');
       const response = await fetch('/api/noah/personal-agents', {
         method: 'POST', headers,
-        body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId, runModel }), signal: AbortSignal.timeout(65000),
+        body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId, runModel, ...(auto ? { oneTap: true } : {}) }), signal: AbortSignal.timeout(65000),
       });
       const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
-      if (!response.ok) throw Error(result.error || '自分用Agentを保存できませんでした。');
+      if (!response.ok) throw Object.assign(Error(result.error || '自分用Agentを保存できませんでした。'), { status: response.status });
       if (result.ownerScope !== owner || result.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
-      window.location.assign('/noah/engineering?personal=' + encodeURIComponent(id));
-    } catch (err) { setError(err instanceof Error ? err.message : '自分用Agentを保存できませんでした。'); }
+      return { id };
+    } catch (err) { return { error: err instanceof Error ? err : undefined }; }
     finally { sending.current = false; setBusy(false); setBuildingId(null); }
   }
   async function savePlan(plan: EveChatPlan, candidates: EveChatCandidate[]) {
@@ -911,13 +1046,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         </div>}
       </article>)}
     </div>
-    {busy && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
+    {tap && <EveOneTapProgress view={tap} disabled={busy || !!storageError} onNext={tapNext} />}
+    {busy && !tap && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {toolOptions()}
     {coaching}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={() => void send(true)}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={() => { setDraft(pending.current?.messages.at(-1)?.content ?? ''); pending.current = null; setConfirmation(false); }}>{t('編集に戻る')}</button></div> :
-    <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
+    <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={buildLanding ? wish.field : styles.conversationField}>
         {chat && !latest && <BuildModelPicker extras={<>{attachments}<a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a></>} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}

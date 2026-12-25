@@ -326,6 +326,11 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-store') return wishStore;
       if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
       if (id === '@/lib/noah-make-entry') return makeEntry;
+      // 1 回押しで作る流れの式（札・4 段・Jev の判定）。通信しないので、本物をそのまま渡す。
+      if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
+      if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
+      if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
+      if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
