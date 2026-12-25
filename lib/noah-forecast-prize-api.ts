@@ -15,7 +15,7 @@ import { createNoahCharacterStore } from './noah-character-store.ts';
 import {
   NOAH_NEURON_BILLING_YEN_PER_USD, noahForecastPrizeFor, noahForecastPrizes, noahForecastRanking, type NoahForecastRow,
 } from './noah-forecast-prize.ts';
-import { noahIsPortDay, noahPortDayForMonth } from './noah-port-day.ts';
+import { createNoahPortDay } from './noah-port-day.ts';
 
 const DAY = 86_400_000;
 const TOP = 10;
@@ -33,6 +33,8 @@ export type NoahForecastPrizeDeps = {
   /** こどもの登録の人か（作業票 286 が入るまでの口。既定は、だれもこどもでない）。 */
   isChild?: (ownerId: string) => Promise<boolean>;
   yenPerUsd?: number;
+  /** 寄港日の種（NOAH_PORT_DAY_SEED）。無い・短い時は、寄港日が来ないので、賞を渡せない。 */
+  portDaySeed?: string | null;
 };
 
 type Sql = (statement: string, ...args: (string | number | null)[]) => D1PreparedStatement;
@@ -63,6 +65,7 @@ export function createNoahForecastPrizeHandler(deps: NoahForecastPrizeDeps, help
   const yenPerUsd = deps.yenPerUsd ?? NOAH_NEURON_BILLING_YEN_PER_USD;
   const isChild = deps.isChild ?? (async () => false);
   const eggs = createNoahCharacterStore(db);
+  const portDay = createNoahPortDay({ seed: deps.portDaySeed, db });
 
   /** その月に結果が出た市場（答え合わせの時刻がその月の中で、はい・いいえの出た物。無効は数えない）の、人ごとの合計。 */
   async function totals(month: string) {
@@ -159,8 +162,10 @@ export function createNoahForecastPrizeHandler(deps: NoahForecastPrizeDeps, help
   }
 
   async function grant(month: string, at: number) {
-    // 渡せるのは、その月を締めた後の寄港日（noahPortDayForMonth）と、それより後の寄港日。
-    if (!noahIsPortDay(at) || at < noahPortDayForMonth(month).opensAt) return respond({ error: 'not_port_day' }, 409);
+    // 渡せるのは、その月を締めた後の寄港日（forMonth）と、それより後の寄港日。種が無い時は、いつも断る。
+    const today = await portDay.today(at);
+    const first = today && await portDay.forMonth(month, at);
+    if (!first || at < first.opensAt) return respond({ error: 'not_port_day' }, 409);
     const rows = await stored(month);
     if (!rows.length) return respond({ error: 'not_previewed' }, 409);
     const waiting = rows.filter((row) => row.granted_at === null);

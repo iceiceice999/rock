@@ -9,14 +9,14 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import type { AkiraRules } from './noah-akira-config.ts';
-import { AKIRA_LINE_KINDS, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
+import { AKIRA_MAX_AMOUNT_MINOR, type AkiraRules } from './noah-akira-config.ts';
+import { AKIRA_CHARGE_CLOSED, AKIRA_LINE_KINDS, akiraAgentRef, akiraAssertChargeable, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
 import { createNoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import { noahLineageCreators } from './noah-lineage-creators.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
-import { createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
+import { akiraEsimPlanKey, akiraEsimPlanLine, createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
 import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config.ts';
 import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './noah-title-market.ts';
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
@@ -25,7 +25,7 @@ import { noahTitleDoneHook } from './noah-title-control.ts';
 import { createNoahSupportStore, noahSupportView } from './noah-support-store.ts';
 import type { PoolConfig } from './noah-compute-pool-config.ts';
 import {
-  AKIRA_LIMITS, akiraLineView, akiraStatementView, createNoahAkiraStore, type AkiraStoreDependencies,
+  AKIRA_LIMITS, akiraLineView, createNoahAkiraStore, type AkiraStoreDependencies,
 } from './noah-akira-store.ts';
 
 export type AkiraFlags = { open: boolean; realm: AkiraRealm; merchant: string | null };
@@ -99,7 +99,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const marketRules = deps.market ?? parseNoahMarketRules(undefined);
   const careOpen = () => rules.titleOpen && marketRules.careOpen && !marketRules.invalid;
   const done = deps.titleControl ? noahTitleDoneHook(deps.db, () => deps.now(), careOpen, deps.uuid) : null;
-  const store = createNoahAkiraStore({ ...deps, realm: deps.flags.realm, onTitleDone: done?.hook ?? null });
+  const store = createNoahAkiraStore({ ...deps, realm: deps.flags.realm, settingOpen: deps.flags.open, onTitleDone: done?.hook ?? null });
   done?.bind(store);
   const care = createNoahTitleCare(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, open: careOpen });
   const enabled = () => deps.flags.open && !rules.invalid;
@@ -152,7 +152,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (query.has('marketWatch')) return (await market.ready()) ? json(await market.watch()) : json({ drops: [], shifts: [], overlaps: [] });
       const month = akiraMonth(query.get('statements'));
       const result = await store.listStatements({ month, after: cursor(query.get('after')) });
-      return json({ month, statements: result.items.map(row => ({ ...akiraStatementView(row), ownerId: row.owner_id })), next: result.next });
+      return json({ month, statements: result.items.map(row => ({ ...store.statementView(row), ownerId: row.owner_id })), next: result.next });
     }
     const open = await isOpen();
     // 売り場（task 222）。一覧と箱は、サインインしていない人も読める。閉の時は 404。
@@ -180,7 +180,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (query.has('sales')) return json(await store.sales(owner, akiraMonth(query.get('sales'))));
     if (query.has('titleQuote')) {
       if (!titleOpen()) return json({ error: NOT_FOUND }, 404);
-      const amount = (key: string) => (/^\d{1,9}$/u.test(query.get(key) ?? '') ? Number(query.get(key)) : null);
+      // 開いている時は、上限を超えた額も渡して 409 で断る。閉じている間の運営の下見は、今までどおり 400。
+      const amount = (key: string) => {
+        const value = /^\d{1,15}$/u.test(query.get(key) ?? '') ? Number(query.get(key)) : null;
+        return value !== null && !open && value > AKIRA_MAX_AMOUNT_MINOR ? null : value;
+      };
       return json({ quote: await title.quote(owner, { agentRef: query.get('titleQuote'), priceMinor: amount('price'), depositMinor: amount('deposit') }) });
     }
     if (query.has('care')) {
@@ -194,6 +198,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
       payoutOpen: rules.payoutOpen, portDayOnly: rules.portDayOnly,
+      // 次の寄港日。知らせる時（開く 72 時間前）より前は { announced: false } だけで、日を返さない。
+      ...(deps.flags.open && rules.portDayOnly ? { portDay: await store.portDay.notice(deps.now()) } : {}),
       // 画面の文に入れる数は、全部ここから読む（画面の file に数字を書かない。task 215 の手順 1）。
       limits: {
         capDefaultMinor: rules.capDefaultMinor, capMaxMinor: rules.capMaxMinor, thresholdMinor: rules.thresholdMinor,
@@ -217,11 +223,25 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     return { ...base, me: { ...base.me, payoutQuote: await payout.payoutQuote(owner) }, payouts: await payout.mine(owner) };
   }
 
+  /**
+   * 作者のいない買い切り（代金の全部が会社に入る）は、会社が作って回す Agent の代金だけ（R-noah-fees-02 の「完成した製品の代金」）。
+   * 名前の言葉ではなく、Agent の番号で見分ける。番号の無い行と、会社が回していない Agent の行は断る。
+   */
+  async function assertProductLine(input: Record<string, unknown>) {
+    if (input.kind !== 'purchase' || input.creatorOwnerId != null) return;
+    const agentRef = typeof input.agentRef === 'string' ? akiraAgentRef(input.agentRef.trim()) : '';
+    const product = agentRef && deps.agentFacts ? (await deps.agentFacts.agent(agentRef)).companyRun === true : false;
+    if (!product) throw new NoahAgentError(AKIRA_CHARGE_CLOSED, 409);
+  }
+
   function lineInput(input: Record<string, unknown>) {
     exactly(input, ['ownerId', 'kind', 'amount', 'reference', 'label', 'month'], ['creatorOwnerId', 'agentRef', 'titleTradeId', 'detail', 'instant']);
     if (typeof input.kind !== 'string' || !AKIRA_LINE_KINDS.includes(input.kind as AkiraLineKind)) {
       throw new NoahAgentError('行の種類を確かめてください。');
     }
+    // 本物の仲介の手数料は、名義の売り買い（lib/noah-akira-title.ts）が帳簿へ直接書く。手では足せない。
+    if (input.kind === 'broker_fee') throw new NoahAgentError('仲介の手数料は、名義の売り買いからだけ足せます。', 409);
+    akiraAssertChargeable(input.kind as AkiraLineKind, input.creatorOwnerId);
     return {
       ownerId: input.ownerId as string, kind: input.kind as AkiraLineKind, amountMinor: input.amount as number,
       reference: input.reference as string, label: input.label as string, month: input.month as string,
@@ -246,6 +266,13 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (action === 'method.start') {
       exactly(input, ['agreed', 'terms', 'capMinor']);
       return json(await needCollect().startMethod(owner, { agreed: input.agreed, terms: input.terms, capMinor: input.capMinor, ownerScope: await ownerScopeFor(owner) }));
+    }
+    if (action === 'method.agree') {
+      // 同意の文が新しくなった時の、同意し直し。カードは登録し直さない。
+      exactly(input, ['agreed', 'terms']);
+      if (input.agreed !== true) throw new NoahAgentError('同意の印を確かめてください。');
+      await store.agreePayer(owner, input.terms);
+      return json({ open: true, realm: store.realm, ...(await userView(owner)) });
     }
     if (action === 'method.remove') {
       exactly(input, []);
@@ -322,11 +349,16 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (!reviewer) return json({ error: NOT_FOUND }, 404);
     switch (action) {
       case 'line.add': {
-        const result = await store.addLine(lineInput(input));
+        const line = lineInput(input);
+        await assertProductLine(input);
+        // eSIM の月額は、plan.accrue と同じ 1 つの道で書く。契約の日に集め、寄港日を待たず、後払いの上限に入れない（W-noah-port-day-7）。
+        const result = line.kind === 'plan'
+          ? await lines.accruePlan({ ownerId: line.ownerId, month: line.month, amountMinor: line.amountMinor, label: line.label, ...akiraEsimPlanLine(input) })
+          : await store.addLine(line);
         if (!result.ok) return json({ ok: false, reason: result.reason }, 409);
         return json({
           ok: true, duplicate: result.duplicate, line: akiraLineView(result.line, 'operator'),
-          statement: result.statement ? akiraStatementView(result.statement) : null,
+          statement: result.statement ? store.statementView(result.statement) : null,
         });
       }
       case 'support.settle':
@@ -341,7 +373,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         exactly(input, ['statement', 'rail'], ['outcome']);
         if (input.rail === 'stripe_card') {
           exactly(input, ['statement', 'rail']);
-          return json({ result: summarize(await needCollect().collectStatement(recordId(input.statement))) });
+          return json({ result: summarize(await needCollect().collectByOperator(recordId(input.statement))) });
         }
         if (input.rail !== 'akira_test') throw new NoahAgentError('この集金の道は、まだ使えません。', 409);
         const outcome = input.outcome ?? 'succeeded';
@@ -351,18 +383,21 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         if (!statement) return json({ error: NOT_FOUND }, 404);
         if (statement.collect_minor === 0) {
           const paid = await store.payByBalance(statementId);
-          return json({ statement: paid.statement ? akiraStatementView(paid.statement) : null, collection: null });
+          return json({ statement: paid.statement ? store.statementView(paid.statement) : null, collection: null });
         }
         const result = await store.simulateCollection(statementId, { outcome });
         return json({
-          statement: result.statement ? akiraStatementView(result.statement) : null,
+          statement: result.statement ? store.statementView(result.statement) : null,
           collection: result.collection ? { id: result.collection.id, state: result.collection.state, amountMinor: result.collection.amount_minor, feeMinor: result.collection.fee_minor } : null,
         });
       }
       case 'care.charge': {
         // Eve が任された手入れで使った分（task 223 の段 2）。運営・Eve の側だけ。
+        // 使った分の請求なので、2026-12-21 の決定で使わない（R-noah-fees-02）。形と閉の確かめは残し、行は作らない。
         if (!careOpen() || !(await care.ready())) return json({ error: NOT_FOUND }, 404);
         exactly(input, ['agentRef', 'amount', 'label', 'reference', 'note']);
+        // 作者のいない agent_usage（代金の全部が会社に入る）なので、いつも断る。
+        akiraAssertChargeable('agent_usage', null);
         return json(await care.charge({ agentRef: input.agentRef, amount: input.amount, label: input.label, reference: input.reference, note: input.note }));
       }
       case 'title.record': {
@@ -382,9 +417,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       }
       case 'plan.accrue':
         exactly(input, ['ownerId', 'planKey', 'month', 'amount', 'label', 'consent']);
-        return json(await lines.accruePlan({ ownerId: input.ownerId, planKey: input.planKey, month: input.month, amountMinor: input.amount, label: input.label, consent: input.consent as { terms?: unknown; agreedAt?: unknown } | null }));
+        return json(await lines.accruePlan({ ownerId: input.ownerId, planKey: akiraEsimPlanKey(input.planKey), month: input.month, amountMinor: input.amount, label: input.label, consent: input.consent as { terms?: unknown; agreedAt?: unknown } | null }));
       case 'usage.add':
         exactly(input, ['ownerId', 'kind', 'day', 'used', 'label'], ['agentRef', 'creatorOwnerId', 'detail']);
+        // 会社へのクラウド代（cloud_usage）は、2026-12-21 の決定で使わない（R-noah-fees-02）。作った人へ渡る agent_usage は通す。
+        if (input.kind === 'cloud_usage') akiraAssertChargeable('cloud_usage', null);
         return json(await lines.accrueUsage({ ownerId: input.ownerId, kind: input.kind, day: input.day, usedMinor: input.used, label: input.label, agentRef: input.agentRef, creatorOwnerId: input.creatorOwnerId, detail: input.detail }));
       case 'credit.teikibin':
         exactly(input, ['month']);
@@ -443,7 +480,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         exactly(input, ['statement', 'reason']);
         if (typeof input.reason !== 'string' || !input.reason.trim()) throw new NoahAgentError('理由を書いてください。');
         const result = await store.voidStatement(recordId(input.statement), { reason: input.reason, actor: owner });
-        return json({ statement: result.statement ? akiraStatementView(result.statement) : null });
+        return json({ statement: result.statement ? store.statementView(result.statement) : null });
       }
       case 'adjust': {
         exactly(input, ['from', 'to', 'amountMinor', 'reference', 'note']);

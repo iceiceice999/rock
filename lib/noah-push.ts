@@ -24,9 +24,15 @@ type Device = {
 };
 type Notice = {
   source: string;
-  devices: Record<string, 'sent' | 'unknown' | 'gone' | 'sending'>;
+  devices: Record<string, 'sent' | 'unknown' | 'gone' | 'sending' | 'refused'>;
   done: boolean;
+  /** 送り先が断った（5xx・429）回数と、次に試してよい時刻。notifyWithRetry だけが使う。 */
+  refusals?: Record<string, number>;
+  retryAt?: number;
 };
+/** 断られたと分かる時だけやり直す送り方（寄港日の知らせ）。attempts は合わせて何回まで、gapMs は間、until はこの時刻（実際の時計）までに終わる見込みの物だけ始める。 */
+export type PushRetry = { attempts: number; gapMs: number; until: number };
+const SEND_TIMEOUT_MS = 10_000;
 const b64 = (a: Uint8Array) =>
   btoa(String.fromCharCode(...a))
     .replaceAll('+', '-')
@@ -114,11 +120,12 @@ export function createNoahPush(deps: {
     notices = automationStore<Notice>(deps.db, 'notice', now),
     fetcher = deps.fetcher ?? fetch;
   const enabled = deps.enabled && !!deps.config && deps.secrets.available;
-  async function send(owner: string, source: string) {
+  /** 返すのは、送り終えた・次に回した（断られた・時間切れ）の別。 */
+  async function send(owner: string, source: string, retry?: PushRetry): Promise<'done' | 'later'> {
     const list = (await devices.list(owner)).filter(
       (d) => d.noahAutomation.value.state === 'enabled',
     );
-    if (!list.length) return;
+    if (!list.length) return 'done';
     const id = await automationId('notice:' + owner + ':' + source);
     let row =
       (await notices.get(owner, id)) ??
@@ -131,15 +138,18 @@ export function createNoahPush(deps: {
         ),
         1000,
       ));
-    if (!row || row.noahAutomation.value.done) return;
+    if (!row || row.noahAutomation.value.done) return 'done';
+    if (retry && (row.noahAutomation.value.retryAt ?? 0) > now()) return 'later';
+    let refused = false;
     for (const d of list) {
       if (row.noahAutomation.value.devices[d.id]) continue;
+      if (retry && Date.now() + SEND_TIMEOUT_MS > retry.until) return 'later';
       // Claim before delivery. An ambiguous network response is never automatically replayed.
       row = await notices.save(owner, row, {
         ...row.noahAutomation.value,
         devices: { ...row.noahAutomation.value.devices, [d.id]: 'sending' },
       });
-      let result: 'sent' | 'unknown' | 'gone' = 'unknown';
+      let result: 'sent' | 'unknown' | 'gone' | 'refused' = 'unknown';
       try {
         const latest = await devices.get(owner, d.id);
         if (latest?.noahAutomation.value.state !== 'enabled') result = 'gone';
@@ -164,13 +174,15 @@ export function createNoahPush(deps: {
                   Urgency: 'normal',
                 },
                 redirect: 'error',
-                signal: AbortSignal.timeout(10000),
+                signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
               });
             result = r.ok
               ? 'sent'
               : [404, 410].includes(r.status)
                 ? 'gone'
-                : 'unknown';
+                : retry && (r.status >= 500 || r.status === 429)
+                  ? 'refused'
+                  : 'unknown';
             if (result === 'gone')
               await devices.save(owner, latest, {
                 ...latest.noahAutomation.value,
@@ -182,12 +194,25 @@ export function createNoahPush(deps: {
       } catch {
         /* No provider errors or credentials are exposed. */
       }
+      const value = row.noahAutomation.value,
+        count = (value.refusals?.[d.id] ?? 0) + (result === 'refused' ? 1 : 0),
+        again = result === 'refused' && !!retry && count < retry.attempts,
+        settled: Notice['devices'] = { ...value.devices, [d.id]: result };
+      // 断られたと分かった端末だけ、印を外して、間を空けてから試し直す。
+      if (again) {
+        delete settled[d.id];
+        refused = true;
+      }
       row = await notices.save(owner, row, {
-        ...row.noahAutomation.value,
-        devices: { ...row.noahAutomation.value.devices, [d.id]: result },
+        ...value,
+        devices: settled,
+        ...(result === 'refused' ? { refusals: { ...value.refusals, [d.id]: count } } : {}),
+        ...(again ? { retryAt: now() + retry.gapMs } : {}),
       });
     }
+    if (refused) return 'later';
     await notices.save(owner, row, { ...row.noahAutomation.value, done: true });
+    return 'done';
   }
   return {
     devices,
@@ -197,6 +222,10 @@ export function createNoahPush(deps: {
       if (!enabled) return false;
       await send(owner, source);
       return true;
+    },
+    /** 断られたと分かる時だけ、間を空けて送り直す知らせ。閉じている時は 'closed'。 */
+    async notifyWithRetry(owner: string, source: string, retry: PushRetry): Promise<'closed' | 'done' | 'later'> {
+      return enabled ? send(owner, source, retry) : 'closed';
     },
     async tick() {
       if (!enabled) return { processed: 0 };
@@ -217,7 +246,8 @@ export function createNoahPush(deps: {
         }
       await deps.db
         .prepare(
-          "DELETE FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='notice' AND updated_at<?",
+          // 後払いの上限の知らせ（akira-cap:）は、次に届くまで何週間もあるので、送った印を残す（2 回鳴らさない）。
+          "DELETE FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='notice' AND updated_at<? AND json_extract(payload,'$.noahAutomation.value.source') NOT LIKE 'akira-cap:%'",
         )
         .bind(new Date(now() - 8 * 86400000).toISOString())
         .run();

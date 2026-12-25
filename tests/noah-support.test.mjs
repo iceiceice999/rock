@@ -7,7 +7,6 @@ import { akiraFixture, REVIEWER } from './fixtures/noah/akira.mjs';
 import { readPoolConfig, POOL_SYSTEM } from '../lib/noah-compute-pool-config.ts';
 import { createPointsLedger } from '../lib/noah-compute-points.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
-import { noahPortDayForMonth } from '../lib/noah-port-day.ts';
 import {
   NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, noahSupportAmountOk, noahSupportThanksNeurons, parseNoahSupportFlag,
 } from '../lib/noah-support.ts';
@@ -92,7 +91,8 @@ void test('1 yen becomes one open line with the company take 0 and the fee on th
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 0);
   const summary = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body;
   assert.deepEqual({ total: summary.totalMinor, people: summary.people, mine: summary.mineMinor, can: summary.canSupport }, { total: 1, people: 1, mine: 1, can: true });
-  assert.equal(summary.portDayAt, noahPortDayForMonth('2026-12').opensAt);
+  // 次の月の寄港日は、まだ知らせる時ではない。日も、日の手がかりも返さない（R-noah-port-day-02）。
+  assert.equal(Object.keys(summary).some((key) => /portday/iu.test(key)), false);
 });
 
 void test('the same request twice writes one support; a different body with the same id is refused', async (t) => {
@@ -174,8 +174,8 @@ void test('cancel works before the charge and not after', async (t) => {
 void test('one cycle: support → statement → port-day charge → creator receives minus fee → thanks once', async (t) => {
   const f = supportFixture(t);
   await f.ready(FAN);
-  // ほかの行（月額）と一緒に、1 つの明細にまとまる。
-  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'plan', amount: 300, reference: 'plan-1', label: 'plan', month: '2026-12' })).status, 200);
+  // ほかの後払いの行（使った分）と一緒に、1 つの明細にまとまる。eSIM の月額は、契約の日に別の明細で集めるので、ここには混ざらない。
+  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount: 300, reference: 'use-1', label: 'use', month: '2026-12', creatorOwnerId: 'creator-2' })).status, 200);
   const support = (await f.give(FAN, 500)).body.support;
   f.advance(40 * DAY);
   const closed = await f.operator({ action: 'close', month: '2026-12' });
@@ -185,7 +185,7 @@ void test('one cycle: support → statement → port-day charge → creator rece
   assert.equal(statements[0].line_count, 2);
   assert.equal(statements[0].total_minor, 800);
   // 期限は、寄港日から数える（寄港日にまとめて請求する）。
-  assert.ok(statements[0].due_at >= noahPortDayForMonth('2026-12').opensAt);
+  assert.ok(statements[0].due_at >= Date.UTC(2027, 0, 22));
   const collected = await f.operator({ action: 'collect', statement: statements[0].id, rail: 'akira_test' });
   assert.equal(collected.status, 200);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 1);
@@ -317,12 +317,12 @@ void test('the support panel: every text is in the dictionary of 6 languages, an
 
 void test('rate switch (2026-12-11 decision): new creator lines take 0%; a line made at 10% keeps its split; lines without a creator stay 100%', async (t) => {
   const { createNoahAkiraStore } = await import('../lib/noah-akira-store.ts');
-  const { parseAkiraRules, AKIRA_DECIDED } = await import('../lib/noah-akira-config.ts');
+  const { akiraRulesForTest, AKIRA_DECIDED } = await import('../lib/noah-akira-config.ts');
   const f = akiraFixture(t);
   f.method('payer');
   await f.store.saveSettings('payer', { capMinor: 5_000 });
   assert.equal(AKIRA_DECIDED.takeBps, 0);
-  const before = createNoahAkiraStore({ ...f.deps, rules: parseAkiraRules(JSON.stringify({ takeBps: 1_000 })), realm: 'test' });
+  const before = createNoahAkiraStore({ ...f.deps, rules: akiraRulesForTest({ takeBps: 1_000 }), realm: 'test' });
   const old = await before.addLine({ ownerId: 'payer', kind: 'agent_usage', amountMinor: 300, reference: 'old', label: 'old', month: '2026-12', creatorOwnerId: 'maker-a' });
   const now = await f.store.addLine({ ownerId: 'payer', kind: 'agent_usage', amountMinor: 300, reference: 'new', label: 'new', month: '2026-12', creatorOwnerId: 'maker-b' });
   const plan = await f.store.addLine({ ownerId: 'payer', kind: 'plan', amountMinor: 300, reference: 'plan', label: 'plan', month: '2026-12' });

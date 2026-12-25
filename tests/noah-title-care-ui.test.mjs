@@ -21,8 +21,8 @@ void test('the care box is shown only when careOpen comes back, every text is tr
   for (const word of ['%', '利回り', '評価額', '見込み', '3,000', '30,000']) assert.equal(texts.some((text) => text.includes(word)), false, word);
 });
 
-void test('the owner picks self or eve with a monthly limit, sees what Eve did, and the buyer sees the reconnect notice', async () => {
-  const ui = screen({ modules, fetch: async (request) => (request.method === 'POST' ? { body: { care: { ...VIEW, mode: 'eve', capMinor: 5000 } } } : { body: VIEW }) });
+void test('the owner picks self or eve without a limit field while charging is closed, sees what Eve did, and the buyer sees the reconnect notice', async () => {
+  const ui = screen({ modules, fetch: async (request) => (request.method === 'POST' ? { body: { care: { ...VIEW, mode: 'eve' } } } : { body: VIEW }) });
   const page = ui.mount('components/noah-title-care.tsx', { titles: ['tool-a'], ownerScope: 'scope-a' });
   await page.flush();
   const text = page.text();
@@ -32,11 +32,11 @@ void test('the owner picks self or eve with a monthly limit, sees what Eve did, 
   const [, eve] = page.nodes().filter((node) => node.type === 'input' && node.props.type === 'radio');
   eve.props.onChange();
   page.render();
-  const cap = page.nodes().find((node) => node.type === 'input' && node.props.inputMode === 'numeric');
-  cap.props.onChange({ target: { value: '5000' } });
-  page.render();
+  // 請求の入口は閉じている（R-noah-fees-02）ので、上限の入力は出さず、保存してある上限をそのまま送る。
+  assert.equal(page.nodes().some((node) => node.type === 'input' && node.props.inputMode === 'numeric'), false);
+  assert.match(page.text(), /今は、お金はかかりません/u);
   await page.click('手入れの仕方を保存する');
-  assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'title.care', agentRef: 'tool-a', mode: 'eve', capMinor: 5000 });
+  assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'title.care', agentRef: 'tool-a', mode: 'eve', capMinor: 3000 });
   assert.match(page.text(), /保存しました。/u);
 });
 

@@ -4,7 +4,6 @@
  * 請求の番号は、確定の前に保存する。結果が分からない時は、送り直さずに unknown にする（R18）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { noahIsPortDay } from './noah-port-day.ts';
 import { verifyStripeSignature } from '../shared/stripe.mjs';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import type { AkiraCollectionRow, NoahAkiraStore } from './noah-akira-store.ts';
@@ -118,6 +117,19 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
   // 後払いの集金と、今すぐ払う
   // ---------------------------------------------------------------------------
 
+  /** 運営が明細を 1 つ選んで、登録したカードへ請求する。後払いの明細は、寄港日の外では請求しない（R-noah-port-day-01）。返金は止めない。 */
+  async function collectByOperator(statementId: string) {
+    const statement = await store.statementById(statementId);
+    if (!statement) throw new NoahAgentError('見つかりません。', 404);
+    if (rules.portDayOnly && statement.cause !== 'instant') {
+      const closed = await store.portDay.closedReason(now(), '後払いの請求は、寄港日にだけできます。');
+      if (closed) throw new NoahAgentError(closed.message, closed.status);
+      const port = await store.portDay.today(now());
+      if (port) await store.anchorDue(statement.id, port.opensAt);
+    }
+    return collectStatement(statementId);
+  }
+
   async function collectStatement(statementId: string) {
     const statement = await store.statementById(statementId);
     if (!statement) throw new NoahAgentError('見つかりません。', 404);
@@ -129,6 +141,8 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
       await store.markPastDue(statement.id);
       return { needs: 'pay_now' as const };
     }
+    // 同意の文が新しくなった後、まだ同意していない人のカードへは、請求しない。明細はそのまま待つ（本人の「今すぐ払う」はできる）。
+    if (me.payerTerms !== rules.payerTerms) return { needs: 'consent' as const };
     const collection = await store.startCollection(statement.id, { rail: 'stripe_card', presence: 'off_session' });
     let paymentRef: string;
     try {
@@ -241,37 +255,71 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
 
   async function collectDue() {
     const limit = AKIRA_COLLECT_LIMITS.duePerRun;
-    // 月の終わりの請求は、寄港日にだけ集める（2026-12-13。設計 5.1）。しきい値の請求は、上限を守るためなので、いつでも集める。
-    const work = await store.dueWork(limit, { skipMonth: rules.portDayOnly && !noahIsPortDay(now()) });
-    const result = { reread: 0, collected: 0, retried: 0, restricted: 0 };
+    // 後払いの請求・失敗した請求のやり直し・利用を止める事は、寄港日にだけする（設計 5.1・W-noah-port-day-7）。
+    // 寄港日の外では、結果の分からない集金を読み直すだけ（送り直さない）。
+    const port = rules.portDayOnly ? await store.portDay.today(now()) : null;
+    const work = await store.dueWork(limit, { charge: !rules.portDayOnly || port !== null, since: port?.opensAt ?? null });
+    const result = { reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: work.waitingConsent, failed: [] as { statement: string; step: string; reason: string }[] };
     let budget = limit;
-    for (const collection of work.unknown) {
-      if (budget-- <= 0) break;
+    /** 1 つの明細の失敗で、ほかの人の集金を止めない。理由を記録して次へ進む。明細はそのまま残るので、次の回でやり直せる。 */
+    const each = async (step: string, statement: string, work: () => Promise<void>) => {
+      if (budget-- <= 0) return;
+      try {
+        await work();
+      } catch (error) {
+        const reason = error instanceof NoahAgentError || (error instanceof Error && error.message.startsWith('Akira ')) ? error.message : 'internal';
+        console.error('[noah-akira] collect_failed', { step, statement, reason });
+        result.failed.push({ statement, step, reason });
+      }
+    };
+    const charge = async (statementId: string, counter: 'collected' | 'retried') => {
+      const done = await collectStatement(statementId);
+      if (done && 'needs' in done && done.needs === 'consent') return false; // 読んだ後に版が変わった人。数は、次の回に入る。
+      result[counter]++;
+      return true;
+    };
+    for (const collection of work.unknown) await each('reread', collection.statement_id, async () => {
       await reread(collection);
       result.reread++;
-    }
-    for (const statement of work.open) {
-      if (budget-- <= 0) break;
-      if (await store.runningCollection(statement.id)) continue;
-      await collectStatement(statement.id);
-      result.collected++;
-    }
+    });
+    // eSIM の月額は、契約の日に。明細は 1 行に 1 枚（同時に 2 回動いても、2 枚目は作れない）。
+    const contract = await store.contractWork(limit);
+    result.needsConsent += contract.waitingConsent;
+    for (const statement of contract.open) await each('contract', statement.id, async () => {
+      if (await store.runningCollection(statement.id)) return;
+      if (statement.collect_minor === 0) await store.payByBalance(statement.id);
+      else await charge(statement.id, 'collected');
+    });
+    for (const line of contract.lines) await each('contract', line.id, async () => {
+      const { statement } = await store.formStatement({ ownerId: line.owner_id, cause: 'instant', lineIds: [line.id] });
+      if (!statement) return;
+      if (statement.collect_minor === 0) await store.payByBalance(statement.id);
+      else await charge(statement.id, 'collected');
+    });
+    for (const statement of work.open) await each('collect', statement.id, async () => {
+      if (await store.runningCollection(statement.id)) return;
+      if (port) {
+        // この寄港日に、もう 1 回請求した人は、残りを次の寄港日に回す。
+        if (await store.chargedSince(statement.owner_id, port.opensAt)) return;
+        await store.anchorDue(statement.id, port.opensAt);
+      }
+      await charge(statement.id, 'collected');
+    });
     const at = now();
-    for (const statement of work.pastDue) {
-      if (budget-- <= 0) break;
+    for (const statement of work.pastDue) await each('retry', statement.id, async () => {
       const done = statement.off_session;
       const wait = rules.retryDays[done - 1];
       if (statement.first_failed !== null && done >= 1 && wait !== undefined && at >= statement.first_failed + wait * dayMs
         && !(await store.runningCollection(statement.id))) {
-        await collectStatement(statement.id);
-        result.retried++;
+        // 同意を待っている人は、請求していないので、止めもしない。
+        if (!(await charge(statement.id, 'retried'))) return;
       }
       const latest = await store.statementById(statement.id);
       if (latest && latest.state === 'past_due' && at > latest.due_at) {
         await store.restrict(latest.owner_id, 'past_due');
         result.restricted++;
       }
-    }
+    });
     return result;
   }
 
@@ -345,7 +393,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     // charge.refunded: 返金は運営の操作（refund）が、決済会社の答えを読み直して書く。通知では書かない。
   }
 
-  return { startMethod, finishMethod, collectStatement, payNow, payMethods, cancelPay, refreshStatement, collectDue, refund, reread, handleEvent };
+  return { startMethod, finishMethod, collectStatement, payNow, payMethods, cancelPay, collectByOperator, refreshStatement, collectDue, refund, reread, handleEvent };
 }
 
 export type NoahAkiraCollect = ReturnType<typeof createNoahAkiraCollect>;
