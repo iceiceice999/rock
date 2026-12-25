@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { akiraFixture } from './fixtures/noah/akira.mjs';
 import { AKIRA_TITLE_TERMS } from '../lib/noah-akira-title.ts';
-import { noahCareDecide } from '../lib/noah-title-care.ts';
+import { createNoahTitleCare, noahCareDecide } from '../lib/noah-title-care.ts';
 import { noahAgentStore } from '../lib/noah-agent-store.ts';
 
 const MONTH = '2026-12';
@@ -114,7 +114,16 @@ void test('care: self by default, eve only when careOpen, over the cap asks the 
   const f = setup(t);
   await f.store.addLine({ ownerId: 'fan', kind: 'purchase', amountMinor: 1_000, reference: 'p-1', label: '買い切り', month: MONTH, creatorOwnerId: 'seller', agentRef: AGENT, instant: true });
   assert.equal((await f.post('buyer', { action: 'title.care', agentRef: AGENT, mode: 'eve', capMinor: 3_000 })).status, 403);
-  const charge = (reference, amount) => f.operator({ action: 'care.charge', agentRef: AGENT, amount, label: 'Eve の手入れ', reference, note: '答えの見本を直した' });
+  const body = (reference, amount) => ({ agentRef: AGENT, amount, label: 'Eve の手入れ', reference, note: '答えの見本を直した' });
+  // 2026-12-21 の本人決定（R-noah-fees-02）で、使った分の請求は入口（運営の操作も）から足せない。残した関数の動きは、直接呼んで確かめる。
+  const entry = await f.operator({ action: 'care.charge', ...body('c-entry', 1_000) });
+  assert.equal(entry.status, 409);
+  assert.match(entry.body.error, /2026-12-21 の決定で使わない/u);
+  const care = createNoahTitleCare(f.store, { db: f.db, now: f.deps.now, uuid: f.deps.uuid, open: () => true });
+  const charge = async (reference, amount) => {
+    try { return { status: 200, body: await care.charge(body(reference, amount)) }; }
+    catch (error) { return { status: error.status, body: { error: error.message } }; }
+  };
   assert.equal((await charge('c-0', 1_000)).status, 409); // 任されていない
   assert.equal((await f.post('seller', { action: 'title.care', agentRef: AGENT, mode: 'eve', capMinor: 3_000 })).status, 200);
   f.method('seller');

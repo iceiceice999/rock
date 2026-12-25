@@ -35,10 +35,13 @@ import { createNoahRemoteWork, startNoahRemoteWork, type NoahRemoteOutcome } fro
 import { createNoahUserHandshake, type NoahUserHandshakeTarget } from './noah-user-handshake.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { workStore } from './work-store.ts';
+import { noahSavedResultCursor, noahSavedResults, takeNoahDetailExport } from './noah-detail-export.ts';
 
 export type NoahAskDependencies = NoahConnectDependencies;
 export type NoahAskApiDependencies = NoahConnectApiDependencies & Pick<ProviderDependencies, 'providerDirectory'> & {
   cloudApi?: (request: Request) => Promise<Response>;
+  /** 詳細のデータの書き出し（NOAH_DETAIL_EXPORT=on の時だけ true。lib/noah-detail-export.ts）。 */
+  detailExportOpen?: boolean;
 };
 
 /** 数値は候補。 */
@@ -435,6 +438,17 @@ export function createNoahAskApi(deps: NoahAskApiDependencies) {
     collection: (request: Request) => respond(request, ['GET', 'POST'], async ({ owner, reviewer, url }) => {
       if (request.method === 'GET') {
         const connection = url.searchParams.get('connection'), agent = url.searchParams.get('agent');
+        // 詳細の「この Agent のデータを取りますか」（W-noah-detail-4。設定 NOAH_DETAIL_EXPORT が開いている時だけ見る）。画面を開いた本人の印が、今の本人と合う時だけ答える。
+        // saved: 本人の成果を、文つきで新しい順に。check: 保存の直前に、本人が替わっていないかだけを確かめる（成果を読まない）。
+        const saved = deps.detailExportOpen ? url.searchParams.get('results') : null;
+        if (saved !== null) {
+          const before = url.searchParams.get('before'), cursor = before === null ? null : noahSavedResultCursor(before), scope = await ownerScopeFor(owner);
+          if (!['saved', 'check'].includes(saved) || connection !== null || agent === null || agent.length < 3 || agent.length > 400 || (before !== null && !cursor)) throw new NoahAgentError('Agentの指定を確認してください。');
+          if (request.headers.get(OWNER_SCOPE_HEADER) !== scope) return failed(409, 'アカウントが変わりました。再読込してください。');
+          if (saved === 'check') return reply(200, {});
+          if (!await takeNoahDetailExport(deps.db, scope, (deps.now ?? Date.now)())) return failed(429, '読み込みが続いています。1 分ほど待ってから、もう一度試してください。');
+          return reply(200, await noahSavedResults(deps.db, owner, agent, cursor));
+        }
         if (connection !== null && !UUID.test(connection)) return json({ asks: [] });
         // 系列の ID は、一覧・計画の入口と同じ長さの範囲だけを受ける（それ以外は、何も無い物として答える）。
         if (connection === null && agent !== null && (agent.length < 3 || agent.length > 400)) return json({ asks: [] });

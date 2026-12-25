@@ -39,13 +39,15 @@ import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-det
 import { NOAH_DETAIL_DEFINITIONS_ID, noahDetailActionNote, noahDetailCoverShown, noahPlainUses } from '@/lib/noah-detail-plain';
 import { noahTrainingFilm } from '@/lib/noah-theater-films';
 import { NoahExplanationIo, NoahExplanationSection, NoahPackageExplanation, noahExplanationHasIo } from './noah-agent-explanation';
-import { noahExplanationWithConnection } from '@/lib/noah-agent-explanation';
+import { noahExplanationWithConnection, noahToolFieldText } from '@/lib/noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
 import NoahAgentLineage from './noah-agent-lineage';
-import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailOutcome } from '@/lib/noah-detail-top';
+import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
+import { standingCodeText } from './noah-standing';
+import NoahDetailExport from './noah-detail-export';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
@@ -58,6 +60,8 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   lineageCast?: NoahLineageCast;
   /** その Agent の Pass（枚数と、本人の番号。lib/noah-pass.ts）。載せている Agent だけ。 */
   pass?: NoahPass;
+  /** 詳細のデータの書き出しを出すか（NOAH_DETAIL_EXPORT=on で、載せている Agent の時だけ true）。無い時は、節を描かない。 */
+  dataExport?: boolean;
   /** 売り買いの段階（作業票 297。NOAH_MARKET_PHASE）。載せている Agent だけ。無い時は 1（買う所・名義・Cabin・予測リーグを描かない）。 */
   marketPhase?: NoahMarketPhase };
 type Detail = NoahReadyDetailData;
@@ -104,6 +108,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const outcomeScoped = noahObservedAgentId(outcomeAgent);
   const outcomeOwner = loaded.state === 'ready' ? loaded.detail.ownerScope : null;
   const [observation, setObservation] = useState<{ agent: string; owner: string | null; now: number; outcome: NoahDetailOutcome } | null>(null);
+  const [standing, setStanding] = useState<{ agent: string; owner: string | null; now: number; notice: NoahDetailNotice | null } | null>(null);
   useEffect(() => {
     if (!outcomeAgent) return;
     const controller = new AbortController();
@@ -118,11 +123,13 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       } catch { /* 通信に失敗した時も、詳細の残りは描く。 */ }
       if (!controller.signal.aborted) setObservation({ agent: outcomeAgent, owner: outcomeOwner, now, outcome });
     })();
-    // Standing の個人 Agent ID と掲載系列 ID の対応は未確認。
-    // 指定の読み取りだけを行い、通知本文や他の Agent の情報は描画・保存しない。
+    // 続けて任せるの番号は、本人の自分用 Agent の番号。掲載の番号と同じ時だけ使う（推測で結び付けない）。残すのは、当たった 1 つだけ。
     void fetch('/api/noah/standing', { cache: 'no-store', signal: controller.signal })
-      .then(response => response.body?.cancel())
-      .catch(() => { /* 対応が無いため、pending だけに戻る。 */ });
+      .then(async response => {
+        const notice = response.ok ? noahDetailStanding({ view: await response.json(), ownerScope: outcomeOwner, agentId: outcomeAgent, codeText: standingCodeText, now }) : null;
+        if (!controller.signal.aborted) setStanding({ agent: outcomeAgent, owner: outcomeOwner, now, notice });
+      })
+      .catch(() => { /* 読めない時は、件数だけを出す。 */ });
     return () => controller.abort();
   }, [outcomeAgent, outcomeOwner, outcomeScoped]);
 
@@ -242,31 +249,40 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const phase: NoahMarketPhase = detail.marketPhase === 2 ? 2 : 1;
   const marketPage = detail.listed && noahDetailView(view) === 'market';
   // 一番上の箱の材料（設計書 3.3）。b の材料が無い Agent は a で出す。数は作らない（noahDetailHolders は 1 より小さい時 null）。
-  const demo = noahDetailDemo({ example: guide?.examples[0], starter, pin: detail.pin, summary: lead });
+  // 紹介文を「返る物」と呼ばない（2026-12-25、R-noah-detail-04）。だから summary は渡さない。
+  const demo = noahDetailDemo({ example: guide?.examples[0], starter, pin: detail.pin });
   // An explicitly selected tool takes precedence over a general example.
   const steps = detail.explanation?.steps.filter(step => step.id.startsWith('tool:')) ?? [];
   const selected = tool ? steps.find(step => step.label === tool) : steps[0];
-  const described = selected && ((locale === 'ja' && (selected.plainJa || selected.noteJa)) ||
-    selected.flow?.outputs?.slice(0, 4).join(' · ') || selected.note);
-  const example = tool ? described : preview?.output || detail.pin?.get || described || lead;
+  // 「届くものの例」に入れてよいのは、返る物を表す物だけ（返答の例・ピンの返る物・道具の定義が返す項目）。
+  // 道具の説明や紹介文では代わりをしない。どれも無い時は、画面が「まだ分からない」と出す。
+  const returned = selected?.flow?.outputs?.slice(0, 4).map((label) => noahToolFieldText(label, locale, t)).join(' · ');
+  const sampleResult = tool ? undefined : preview?.output || detail.pin?.get;
+  const example = sampleResult || returned;
   const topSample = noahDetailTopSample(noahDetailTopParam(top), { demo });
   const uses = noahDetailUses([...noahPlainUses(detail.explanation?.steps).map((use) => (locale === 'ja' && use.nameJa) || use.name), ...(guide?.examples.map((example) => example.title) ?? [])]);
   const outcome = observation && observation.agent === outcomeAgent && observation.owner === outcomeOwner ? observation.outcome : undefined;
+  const notice = standing && standing.agent === outcomeAgent && standing.owner === outcomeOwner ? standing.notice : null;
   const pending = outcome?.kind === 'paid' || outcome?.kind === 'none' ? outcome.pending : null;
   const topConfig = detail.listed && !marketPage ? {
     sample: topSample, line: noahDetailLine({ pin: detail.pin, summary: lead }), demo, uses,
     holders: noahDetailHolders({ pass: detail.pass, users: detail.users }), connected, version: detail.lineage?.self.version ?? null,
-    ...(topSample === 'd' ? { outcome, doing: noahDetailDoing({ pending, now: observation?.now ?? 0 }), outcomeScoped, peers: null } : {}),
+    ...(topSample === 'd' ? { outcome, doing: noahDetailDoing({ standing: notice?.fixed ? { ...notice, text: t(notice.text) } : notice, pending, now: standing?.now ?? observation?.now ?? 0 }), outcomeScoped, peers: null } : {}),
   } : undefined;
   const triedStarter = tried && live && tried.connection === live.id && detail.host
     ? { host: detail.host, headline: '', summary: '', input: tried.input, tool: tried.tool, field: tried.field } : null;
 
-  return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name} provider={detail.provider || undefined}
+  const shownName = assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name;
+
+  return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={shownName} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
     market={marketPage}
-    delivery={detail.listed && detail.connect.badge !== 'blocked' ? {
-      destination: 'work', example: example?.trim().slice(0, 220), connect: !connected,
+    delivery={detail.listed ? {
+      // つなげない物でも、もうつながっている人は頼める。その人には、今までどおり受け取る場所を出す。
+      destination: detail.connect.badge === 'blocked' && !connected ? 'none' : 'work', example: example?.trim().slice(0, 220), fields: !sampleResult, connect: !connected,
     } : undefined}
+    dataExport={detail.listed && detail.dataExport && <NoahDetailExport key={`data:${detail.id}`} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
+      summary={lead} originalSummary={detail.summary || null} provider={detail.provider || null} version={detail.lineage?.self.version ?? null} steps={steps} />}
     top={topConfig}
     marketPhase={phase}
     usageCases={usageCases}

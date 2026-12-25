@@ -7,10 +7,11 @@
  * - 運営（審査者だけ）: 入金と費用・寄与の記録、締めた月の訂正、受け取る人を確かめる・止める、月の締め、払い出しと定期便の記録。
  *   一覧（人ごとの結果・入金と費用・寄与）は、頁に分けて、続きの印（after）で最後まで取れる。
  * - 書き込みの検査は、ほかの Noah の入口と同じ（同じ Origin・本人の印・JSON・本文の大きさ。R16）。
- * - お金は送らない。振込は運営が台帳の外で行い、ここには結果だけを書く。
+ * - お金は送らない。振込は運営が台帳の外で行い、ここには結果だけを書く。振込の表（export）は、寄港日にだけ出す。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
+import { createNoahPortDay } from './noah-port-day.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import {
   TEIKIBIN_CONTRIBUTION_KINDS,
@@ -42,6 +43,8 @@ export type TeikibinApiDependencies = TeikibinDependencies & {
   authenticate: (request: Request) => Promise<string>;
   reviewers: string[];
   flags: NoahTeikibinFlags;
+  /** 寄港日の種（NOAH_PORT_DAY_SEED）。無い・短い時は、振込の表を出さない。 */
+  portDaySeed?: string | null;
 };
 
 const HEADERS = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -87,6 +90,7 @@ const numberParam = (raw: string | null): number | null => {
 export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
   const store = createNoahTeikibinStore(deps);
   const now = () => deps.now();
+  const portDay = createNoahPortDay({ seed: deps.portDaySeed, db: deps.db });
   /** 台帳が開いているか: 切り替えが true で鍵が有効（deps.flags.open）、かつ要る D1 の表がある。切り替えが閉なら、表は読まない。 */
   const ledgerOpen = async () => deps.flags.open && (await store.tablesReady());
 
@@ -97,6 +101,11 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (query.has('export')) {
         const month = teikibinMonth(query.get('export'), now());
+        // 会社から外へ出るお金は、寄港日にだけ出す（R-noah-port-day-03）。済んだ振込の記録（paid）は、いつでも書ける。
+        // 設定（NOAH_TEIKIBIN）が閉じていて、種か表がまだ無い環境では、今までどおり出す。
+        const gated = deps.flags.open || (await portDay.state()) === 'ready';
+        const closed = gated ? await portDay.closedReason(now(), '振込の表は、寄港日に出します。') : null;
+        if (closed) throw new NoahAgentError(closed.message, closed.status);
         return new Response(await store.exportCsv(month), {
           status: 200,
           headers: { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="noah-teikibin-${month}.csv"` },

@@ -237,6 +237,7 @@ void test('payouts are marked paid once with a unique transfer number; hold, rel
   const bob = await f.member('bob');
   await f.operator({ action: 'entry', month: '2026-10', kind: 'income', amount: 4000, source: 'noah', reference: 'n-10' });
   await f.close('2026-10', { dividend: 10_000 });
+  f.goto(PORT_DAY); // 振込の表は、寄港日にだけ出る（下の試験で確かめる）。
   const csv = await f.call(REVIEWER, 'GET', '?export=2026-10');
   assert.match(csv.type, /text\/csv/);
   assert.equal(csv.bom, true);
@@ -408,6 +409,9 @@ import { TEIKIBIN_PLAN_TERMS_LEGACY, TEIKIBIN_PLAN_TERMS_VERSION, TEIKIBIN_TABLE
 import { teikibinPlanSource } from '../lib/noah-teikibin-store.ts';
 import { noahPlanActive, noahPlanOf } from '../lib/noah-plan.ts';
 import { KEY } from './fixtures/noah/teikibin.mjs';
+
+/** 試験の種の、2026 年 12 月の寄港日が開く時刻（tests/fixtures/noah/port-day.mjs）。 */
+const PORT_DAY = Date.UTC(2026, 11, 24);
 
 const DAY = 86_400_000;
 const TERMS = TEIKIBIN_PLAN_TERMS_VERSION;
@@ -634,6 +638,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
   assert.equal(totals.cashMinor, sum(lines, (line) => line.cashMinor));
   assert.equal(totals.cashMinor, closed.body.month.netCashMinor);
   assert.deepEqual(totals.payouts.pending, { count: 501, cashMinor: totals.cashMinor });
+  f.goto(PORT_DAY);
   const csv = (await f.call(REVIEWER, 'GET', '?export=2026-11')).body.trim().split('\r\n').slice(1);
   assert.equal(csv.length, 501);
   assert.equal(sum(csv, (row) => Number(row.split(',')[2])), totals.cashMinor);
@@ -918,4 +923,37 @@ void test('planDeductionFor (task 216): none, wait, deducted and not_deducted', 
   assert.equal(await f.store.planDeductionFor('alice', '2026-12'), 'deducted');
   await f.post('bob', { action: 'plan', optIn: true });
   assert.equal(await f.store.planDeductionFor('bob', '2026-12'), 'not_deducted');
+});
+
+void test('the transfer table comes out on a port day only; the date stays hidden until 72 hours before; recording a finished transfer is never blocked', async (t) => {
+  const HOUR = 3_600_000;
+  const f = teikibinFixture(t);
+  const alice = await f.member('alice');
+  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 4000, source: 'noah', reference: 'n-11' });
+  assert.equal((await f.close('2026-11', { dividend: 10_000 })).status, 200);
+  const table = () => f.call(REVIEWER, 'GET', '?export=2026-11');
+  for (const [at, status, text] of [
+    [PORT_DAY - 72 * HOUR - 1, 409, /寄港日に出します。次の寄港日は、開く 72 時間前に知らせます。$/u],
+    [PORT_DAY - 72 * HOUR, 409, /次の寄港日: 2026-12-24（UTC）/u],
+    [PORT_DAY - 1, 409, /次の寄港日: 2026-12-24（UTC）/u],
+    [PORT_DAY, 200, new RegExp(alice, 'u')],
+    [PORT_DAY + 48 * HOUR - 1, 200, new RegExp(alice, 'u')],
+    [PORT_DAY + 48 * HOUR, 409, /開く 72 時間前に知らせます。$/u],
+  ]) {
+    f.goto(at);
+    const reply = await table();
+    assert.equal(reply.status, status, new Date(at).toISOString());
+    assert.match(status === 200 ? reply.body : reply.body.error, text);
+  }
+  // 寄港日に振り込んだ記録は、次の日でも書ける（お金は、もう出ている）。
+  assert.equal((await f.operator({ action: 'paid', month: '2026-11', code: alice, payoutRef: 'gmo-1' })).status, 200);
+  // 種が無い環境では、どの日も出さない。
+  const closed = teikibinFixture(t, { portDaySeed: null });
+  for (const at of [PORT_DAY, PORT_DAY + 7 * 24 * HOUR]) {
+    closed.goto(at);
+    const reply = await closed.call(REVIEWER, 'GET', '?export=2026-11');
+    assert.equal(reply.status, 503);
+    assert.match(reply.body.error, /NOAH_PORT_DAY_SEED/u);
+  }
+  assert.equal((await f.call('alice', 'GET', '?export=2026-11')).status, 404, '運営でない人には、今までどおり 404');
 });

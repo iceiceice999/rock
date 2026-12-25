@@ -8,7 +8,7 @@ import test from 'node:test';
 import { handleSkyCommerce, skyCommerce } from '../lib/sky-commerce.ts';
 import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
 import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
-import { parseAkiraRules } from '../lib/noah-akira-config.ts';
+import { akiraRulesForTest, parseAkiraRules } from '../lib/noah-akira-config.ts';
 import { akiraAgentRef, akiraMonthOf } from '../lib/noah-akira.ts';
 import { createNoahAkiraStore } from '../lib/noah-akira-store.ts';
 import { noahAkiraPurchaseHook } from '../lib/noah-akira-purchase.ts';
@@ -150,7 +150,7 @@ void test('rate switch (task 220 step 6): a purchase line made at 10% before the
   const month = akiraMonthOf(Date.now());
   const agentRef = akiraAgentRef(f.saved.packageKey);
   // 切り替えの前（take_bps 1000・実費は会社）の決まりで、行だけを作る。
-  const before = createNoahAkiraStore({ db: f.db, now: Date.now, rules: parseAkiraRules(JSON.stringify({ takeBps: 1_000 })), realm: 'test' });
+  const before = createNoahAkiraStore({ db: f.db, now: Date.now, rules: akiraRulesForTest({ takeBps: 1_000 }), realm: 'test' });
   const added = await before.addLine({ ownerId: 'buyer', kind: 'purchase', amountMinor: 300, reference: 'order:before-switch', label: 'Tool',
     month, creatorOwnerId: 'seller', agentRef, instant: true });
   assert.equal(added.ok, true);
