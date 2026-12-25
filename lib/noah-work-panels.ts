@@ -1,4 +1,4 @@
-import { noahAgentCharacter } from './noah-agent-character.ts';
+import { noahAgentLook, type NoahAgentLook } from './noah-agent-character.ts';
 import type { NoahLocale } from './noah-i18n.ts';
 import { NOAH_CARD_ROLES, type NoahCardRole } from './noah-need-concepts.ts';
 import type { NoahAskItem } from './noah-ask-view.ts';
@@ -40,6 +40,8 @@ export type NoahPanelRun = {
   agent?: PanelAgent | null;
   /** 続けて任せる仕事だけ。今日の回数と、次の時刻（どちらも記録にある数）。終わりが無いので、全部のコマの数は出さない。 */
   today?: { runs: number; nextAt: number | null; running: boolean };
+  /** ボタンを押した後、記録がまだ届いていない間だけの印（`noahPanelRunStarted`）。 */
+  started?: true;
 };
 
 export type NoahWorkPanel = {
@@ -129,6 +131,29 @@ function oneStepRun(state: string, agent: PanelAgent | null): NoahPanelRun | nul
   }
 }
 
+/** ボタンを押してから、最初のコマが見えるまでの上限（候補。R-eve-work-panels-10）。通信を待たないので、画面は次の描き直しで出す。 */
+export const NOAH_PANEL_FIRST_MS = 1_000;
+/** 記録がまだ無い間の札と吹き出し。「いま 作ってる」とは言わない。 */
+export const NOAH_PANEL_STARTED = {
+  ja: ['始めた', 'いま はじめるよ！', 'トン'], en: ['Started', 'Getting started!'], 'zh-CN': ['开始', '马上开始！'], ko: ['시작', '지금 시작할게요!'], es: ['Inicio', '¡Empiezo ahora!'], ar: ['البداية', 'سأبدأ الآن!'],
+} as const satisfies Record<NoahLocale, PanelCopy>;
+/** 押した直後の「始めた」の 1 コマ。端末の中だけの物で、済みでも「できた」でもない。記録が届いたら、記録から組んだ物に替え、始められなかった時は消す。 */
+export function noahPanelRunStarted(agent: PanelAgent | null): NoahPanelRun {
+  return { state: 'running', current: 0, steps: [oneStep(agent, 'running')], started: true };
+}
+
+type AskRecord = Pick<NoahAskItem, 'id' | 'state' | 'mode' | 'delivery'>;
+type AskReader = (ownerScope: string, asks: readonly AskRecord[]) => void;
+const askReaders = new Set<AskReader>();
+/** 仕事の一覧が読んだ依頼の記録を、同じ画面の頼む欄のコマへ渡す。通信も保存もしない。返すのは、受け取りをやめる関数。 */
+export function noahPanelAsksWatch(reader: AskReader): () => void {
+  askReaders.add(reader);
+  return () => { askReaders.delete(reader); };
+}
+export function noahPanelAsksRead(ownerScope: string, asks: readonly AskRecord[]): void {
+  for (const reader of askReaders) reader(ownerScope, asks);
+}
+
 /** 1 回の依頼。 */
 export function noahPanelRunFromAsk(ask: Pick<NoahAskItem, 'state' | 'mode' | 'delivery' | 'result'> | null | undefined, agent: PanelAgent | null): NoahPanelRun | null {
   // 収益の記録は、仕事の工程ではない。画像がまだ届いていない依頼は、できたと描かない。
@@ -206,39 +231,22 @@ export function noahPanelEpisode<T extends { id: string }>(jobs: readonly T[], i
 }
 
 // ---- 見た目 ----
+// 頭・目・持ち物を決めるのは lib/noah-agent-character.ts だけ（R-noah-character-09）。ここは読むだけで、対応の表を持たない。
 
-export const NOAH_PANEL_HEADS = ['round', 'slim', 'sturdy'] as const;
-export const NOAH_PANEL_EYES = ['open', 'smile', 'wide', 'side', 'wink', 'calm'] as const;
-export const NOAH_PANEL_ITEMS = ['coin', 'device', 'book', 'paper', 'board', 'bag', 'cone', 'wrench', 'stick', 'lens', 'cap', 'cup', 'umbrella', 'flag', 'key'] as const;
-export type NoahPanelHead = (typeof NOAH_PANEL_HEADS)[number];
-export type NoahPanelEyes = (typeof NOAH_PANEL_EYES)[number];
-export type NoahPanelItem = (typeof NOAH_PANEL_ITEMS)[number];
-export type NoahPanelLook = { base: 'human' | 'robot' | 'animal' | 'object'; hex: string; head?: NoahPanelHead; eyes?: NoahPanelEyes; item?: NoahPanelItem };
+export {
+  NOAH_AGENT_LOOK_EYES as NOAH_PANEL_EYES, NOAH_AGENT_LOOK_HEADS as NOAH_PANEL_HEADS, NOAH_AGENT_LOOK_ITEMS as NOAH_PANEL_ITEMS,
+} from './noah-agent-character.ts';
+export type { NoahAgentLookEyes as NoahPanelEyes, NoahAgentLookHead as NoahPanelHead, NoahAgentLookItem as NoahPanelItem } from './noah-agent-character.ts';
+/** 担当が分からない時は、頭・目・持ち物が無い。 */
+export type NoahPanelLook = Pick<NoahAgentLook, 'base' | 'hex'> & Partial<NoahAgentLook>;
 
-/** 目は、しぐさの属性から選ぶ。 */
-const EYES: Readonly<Record<string, NoahPanelEyes>> = { wave: 'open', nod: 'smile', bounce: 'wide', look: 'side', thumbs: 'wink', tap: 'calm' };
-/** 持ち物の属性を、線の絵 15 個に寄せる。同じ分野の 4 つは、必ず違う絵になる。 */
-const ITEMS: Readonly<Record<string, NoahPanelItem>> = {
-  coin: 'coin', calculator: 'device', ledger: 'book', receipt: 'paper', clipboard: 'board', briefcase: 'bag', megaphone: 'cone', calendar: 'paper',
-  wrench: 'wrench', laptop: 'device', screwdriver: 'stick', blueprint: 'paper', magnifier: 'lens', map: 'paper', book: 'book', telescope: 'stick',
-  pencil: 'stick', cards: 'paper', cap: 'cap', teacup: 'cup', basket: 'bag', umbrella: 'umbrella', spoon: 'stick',
-  chart: 'board', folders: 'book', ruler: 'stick', abacus: 'device', paintbrush: 'stick', camera: 'device', clapperboard: 'board', headphones: 'cap',
-  quill: 'stick', letter: 'paper', notebook: 'board', dictionary: 'book', smartphone: 'device', remote: 'stick', checklist: 'paper', tablet: 'board',
-  flag: 'flag', lantern: 'cup', backpack: 'bag', key: 'key',
-};
 const UNKNOWN_LOOK: NoahPanelLook = { base: 'object', hex: '#9AA3AE' };
 
 /** 同じ Agent（id と名前）は、どの仕事でも同じ姿。乱数は使わない。 */
 export function noahPanelLook(agent: PanelAgent | null): NoahPanelLook {
   if (!agent) return UNKNOWN_LOOK;
   try {
-    const character = noahAgentCharacter({ id: agent.id, name: agent.name });
-    return {
-      base: character.motif.kind, hex: character.color.hex,
-      head: NOAH_PANEL_HEADS.find((head) => head === character.build.id) ?? 'round',
-      eyes: EYES[character.gesture.id] ?? 'open',
-      ...(ITEMS[character.prop.id] ? { item: ITEMS[character.prop.id] } : {}),
-    };
+    return noahAgentLook({ id: agent.id, name: agent.name });
   } catch {
     return UNKNOWN_LOOK;
   }

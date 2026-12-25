@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  NOAH_PANELS_ALL, NOAH_PANEL_REEL_MS, NOAH_PANEL_SCENES, noahPanelLook, noahPanelReel, noahPanelSignText, noahPanelWindow, noahWorkPanels,
+  NOAH_PANELS_ALL, NOAH_PANEL_REEL_MS, NOAH_PANEL_SCENES, NOAH_PANEL_STARTED, noahPanelLook, noahPanelReel, noahPanelSignText, noahPanelWindow, noahWorkPanels,
   type NoahPanelEyes, type NoahPanelHead, type NoahPanelItem, type NoahPanelLook, type NoahPanelRun, type NoahPanelSign, type NoahWorkPanel,
 } from '@/lib/noah-work-panels';
 import type { NoahLocale } from '@/lib/noah-i18n';
+import type { NoahPanelExportFormat, NoahPanelExportSign, NoahPanelShape } from '@/lib/noah-panel-export';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-work-panels.module.css';
 
@@ -13,21 +14,27 @@ type Scene = keyof typeof NOAH_PANEL_SCENES;
 type Copy = {
   character: (label: string) => string; count: (at: number, total: number) => string; episode: (n: number) => string; more: (n: number) => string;
   items: (n: number) => string; pictures: (n: number) => string; picturesTitle: string; today: (n: number) => string; next: (time: string) => string;
-  play: string; close: string;
+  play: string; close: string; save: string; withText: string; saving: string; saved: Record<NoahPanelExportFormat, string>; notSaved: string;
 };
 const COPY = {
   ja: { character: (label) => label + 'の場面のキャラクター', count: (at, total) => at + ' / 全 ' + total + ' コマ', episode: (n) => '第 ' + n + ' 話', more: (n) => 'ほか ' + n + ' コマ',
-    items: (n) => n + ' 件', pictures: (n) => n + ' 枚', picturesTitle: '届いた画像', today: (n) => '今日 ' + n + ' 回目', next: (time) => '次は ' + time, play: '場面を見る', close: '閉じる' },
+    items: (n) => n + ' 件', pictures: (n) => n + ' 枚', picturesTitle: '届いた画像', today: (n) => '今日 ' + n + ' 回目', next: (time) => '次は ' + time, play: '場面を見る', close: '閉じる',
+    save: '保存する', withText: '文字も入れる', saving: '書き出しています…', saved: { video: '動画で保存した', gif: 'GIF で保存した', image: '絵で保存した' }, notSaved: '保存できなかった' },
   en: { character: (label) => label + ' scene character', count: (at, total) => at + ' / ' + total + ' panels', episode: (n) => 'Episode ' + n, more: (n) => n + (n === 1 ? ' more panel' : ' more panels'),
-    items: (n) => n + (n === 1 ? ' item' : ' items'), pictures: (n) => n + (n === 1 ? ' image' : ' images'), picturesTitle: 'Images received', today: (n) => 'Run ' + n + ' today', next: (time) => 'Next: ' + time, play: 'Watch the scenes', close: 'Close' },
+    items: (n) => n + (n === 1 ? ' item' : ' items'), pictures: (n) => n + (n === 1 ? ' image' : ' images'), picturesTitle: 'Images received', today: (n) => 'Run ' + n + ' today', next: (time) => 'Next: ' + time, play: 'Watch the scenes', close: 'Close',
+    save: 'Save', withText: 'Include the result text', saving: 'Preparing the file…', saved: { video: 'Saved as a video', gif: 'Saved as a GIF', image: 'Saved as a picture' }, notSaved: 'Could not save' },
   'zh-CN': { character: (label) => label + '场景的角色', count: (at, total) => '第 ' + at + ' 格，共 ' + total + ' 格', episode: (n) => '第 ' + n + ' 话', more: (n) => '另有 ' + n + ' 格',
-    items: (n) => n + ' 项', pictures: (n) => n + ' 张', picturesTitle: '收到的图片', today: (n) => '今天第 ' + n + ' 次', next: (time) => '下次：' + time, play: '查看场景', close: '关闭' },
+    items: (n) => n + ' 项', pictures: (n) => n + ' 张', picturesTitle: '收到的图片', today: (n) => '今天第 ' + n + ' 次', next: (time) => '下次：' + time, play: '查看场景', close: '关闭',
+    save: '保存', withText: '包含文字', saving: '正在导出……', saved: { video: '已保存为视频', gif: '已保存为 GIF', image: '已保存为图片' }, notSaved: '未能保存' },
   ko: { character: (label) => label + ' 장면의 캐릭터', count: (at, total) => at + ' / 전체 ' + total + ' 컷', episode: (n) => '제 ' + n + '화', more: (n) => '그 외 ' + n + '컷',
-    items: (n) => n + '건', pictures: (n) => n + '장', picturesTitle: '받은 이미지', today: (n) => '오늘 ' + n + '번째', next: (time) => '다음: ' + time, play: '장면 보기', close: '닫기' },
+    items: (n) => n + '건', pictures: (n) => n + '장', picturesTitle: '받은 이미지', today: (n) => '오늘 ' + n + '번째', next: (time) => '다음: ' + time, play: '장면 보기', close: '닫기',
+    save: '저장하기', withText: '글자도 넣기', saving: '내보내는 중…', saved: { video: '동영상으로 저장했어요', gif: 'GIF로 저장했어요', image: '그림으로 저장했어요' }, notSaved: '저장하지 못했어요' },
   es: { character: (label) => 'Personaje de la escena: ' + label, count: (at, total) => at + ' / ' + total + ' viñetas', episode: (n) => 'Episodio ' + n, more: (n) => n + (n === 1 ? ' viñeta más' : ' viñetas más'),
-    items: (n) => n + (n === 1 ? ' elemento' : ' elementos'), pictures: (n) => n + (n === 1 ? ' imagen' : ' imágenes'), picturesTitle: 'Imágenes recibidas', today: (n) => 'Ejecución ' + n + ' de hoy', next: (time) => 'Próxima: ' + time, play: 'Ver las escenas', close: 'Cerrar' },
+    items: (n) => n + (n === 1 ? ' elemento' : ' elementos'), pictures: (n) => n + (n === 1 ? ' imagen' : ' imágenes'), picturesTitle: 'Imágenes recibidas', today: (n) => 'Ejecución ' + n + ' de hoy', next: (time) => 'Próxima: ' + time, play: 'Ver las escenas', close: 'Cerrar',
+    save: 'Guardar', withText: 'Incluir el texto', saving: 'Preparando el archivo…', saved: { video: 'Guardado como video', gif: 'Guardado como GIF', image: 'Guardado como imagen' }, notSaved: 'No se pudo guardar' },
   ar: { character: (label) => 'شخصية المشهد: ' + label, count: (at, total) => at + ' / ' + total + ' لوحات', episode: (n) => 'الحلقة ' + n, more: (n) => 'لوحات أخرى: ' + n,
-    items: (n) => 'عدد العناصر: ' + n, pictures: (n) => 'عدد الصور: ' + n, picturesTitle: 'الصور المستلمة', today: (n) => 'التشغيل رقم ' + n + ' اليوم', next: (time) => 'التالي: ' + time, play: 'عرض المشاهد', close: 'إغلاق' },
+    items: (n) => 'عدد العناصر: ' + n, pictures: (n) => 'عدد الصور: ' + n, picturesTitle: 'الصور المستلمة', today: (n) => 'التشغيل رقم ' + n + ' اليوم', next: (time) => 'التالي: ' + time, play: 'عرض المشاهد', close: 'إغلاق',
+    save: 'حفظ', withText: 'تضمين النص', saving: 'جارٍ تجهيز الملف…', saved: { video: 'حُفظ كفيديو', gif: 'حُفظ بصيغة GIF', image: 'حُفظ كصورة' }, notSaved: 'تعذر الحفظ' },
 } satisfies Record<NoahLocale, Copy>;
 
 const INK = '#141414', FILL = 'var(--c)';
@@ -113,6 +120,35 @@ const ITEM_ART: Record<NoahPanelItem, ReactNode> = {
   key: <><Line d="M22 22 L43 43 M35 35 L41 29 M29 29 L34 24" fill="none" width={6} /><Line d="M3 14 A11 11 0 1 0 25 14 A11 11 0 1 0 3 14 Z" fill={FILL} /><Line d="M11 14 h5" fill="none" /></>,
 };
 
+type Place = readonly [scaleX: number, scaleY: number, x: number, y: number];
+/** 上の線の絵（決まった形だけ。hook は無い）を、端末に保存する絵のための線の並びに直す。同じ絵を 2 つ持たないため。 */
+function shapesOf(node: ReactNode, at: Place): NoahPanelShape[] {
+  if (Array.isArray(node)) return (node as ReactNode[]).flatMap((child) => shapesOf(child, at));
+  if (!node || typeof node !== 'object' || !('props' in node)) return [];
+  const { type } = node, props = node.props as Record<string, number> & { d: string; fill?: string; stroke?: string; children?: ReactNode };
+  if (typeof type === 'function') return shapesOf((type as (props: unknown) => ReactNode)(props), at);
+  if (typeof type !== 'string') return shapesOf(props.children, at);
+  const { cx, cy, x, y, width, height } = props, rx = props.rx ?? props.r, ry = props.ry ?? rx;
+  const d = type === 'path' ? props.d
+    : type === 'rect' ? `M${x + rx} ${y} h${width - 2 * rx} a${rx} ${rx} 0 0 1 ${rx} ${rx} v${height - 2 * rx} a${rx} ${rx} 0 0 1 ${-rx} ${rx} h${2 * rx - width} a${rx} ${rx} 0 0 1 ${-rx} ${-rx} v${2 * rx - height} a${rx} ${rx} 0 0 1 ${rx} ${-rx} Z`
+    : `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${2 * rx} 0 a${rx} ${ry} 0 1 0 ${-2 * rx} 0 Z`;
+  return [{ d, fill: props.fill, stroke: props.stroke, width: Number(props.strokeWidth ?? 1), at }];
+}
+/** Character と同じ重ね方。決まった絵（picture）は読みに行かず、属性から組んだ姿で描く。 */
+function characterShapes(panel: NoahWorkPanel): NoahPanelShape[] {
+  const { base, head = 'round', eyes = 'open', item } = noahPanelLook(panel.agent);
+  const [scaleX, scaleY] = (/scale\(([\d.]+) ([\d.]+)\)/u.exec(HEAD_SHAPE[head]) ?? ['', '1', '1']).slice(1).map(Number), whole: Place = [1, 1, 0, 0];
+  const body: Place = [scaleX, scaleY, 54 + 60 * (1 - scaleX), 56 + 138 * (1 - scaleY)];
+  return [
+    ...[BASE_ART[base], FACE_ART, EYE_ART[eyes]].flatMap((part) => shapesOf(part, body)),
+    ...(item ? [
+      ...(panel.scene !== 'done' && panel.scene !== 'stopped' ? shapesOf(<Bar d="M78 148 Q60 146 46 154" />, whole) : []),
+      ...shapesOf(ITEM_ART[item], [52 / 48, 52 / 48, 2, 142]),
+    ] : []),
+    ...shapesOf(SCENE_ART[panel.scene], whole),
+  ];
+}
+
 /** 今描くコマに要る絵だけを、symbol として 1 回ずつ置く（一覧で並んでも、使わない絵を増やさない）。 */
 function PanelSymbols({ id, panels }: { id: string; panels: readonly NoahWorkPanel[] }) {
   const looks = panels.map((panel) => noahPanelLook(panel.agent));
@@ -151,22 +187,27 @@ function Character({ panel, id, label }: { panel: NoahWorkPanel; id: string; lab
 
 const wholeNumber = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
-/** 成果の看板。題も件数も、文字としてだけ描く（リンクや HTML として読まない）。 */
-function Sign({ sign, copy }: { sign: NoahPanelSign; copy: Copy }) {
-  // 題は、訳がある決まった言葉（「届いた一覧」など）なら、見る人の言葉にしてから切る。
-  const { t } = useNoahLocale();
+/** 看板の字。題は、訳がある決まった言葉（「届いた一覧」など）なら、見る人の言葉にしてから切る。 */
+function signWords(sign: NoahPanelSign, copy: Copy, t: (text: string) => string): Required<NoahPanelExportSign> | null {
   const title = sign.images ? copy.picturesTitle : typeof sign.title === 'string' ? noahPanelSignText(t(sign.title)) : '';
   const count = wholeNumber(sign.count) ? (sign.images ? copy.pictures : copy.items)(sign.count) : '';
-  if (!title && !count) return null;
+  return title || count ? { title, count } : null;
+}
+/** 成果の看板。題も件数も、文字としてだけ描く（リンクや HTML として読まない）。 */
+function Sign({ sign, copy }: { sign: NoahPanelSign; copy: Copy }) {
+  const { t } = useNoahLocale();
+  const words = signWords(sign, copy, t);
+  if (!words) return null;
+  const { title, count } = words;
   return <p className={styles.sign} data-noah-panel-sign>
     {title && <span dir="auto">{title}</span>}
     {count && <strong>{count}</strong>}
   </p>;
 }
 
-type PanelProps = { panel: NoahWorkPanel; id: string; locale: NoahLocale; final?: boolean; sign?: NoahPanelSign | null; story?: number };
-function Panel({ panel, id, locale, final = false, sign, story }: PanelProps) {
-  const [label, bubble, sfx] = NOAH_PANEL_SCENES[panel.scene][locale];
+type PanelProps = { panel: NoahWorkPanel; id: string; locale: NoahLocale; final?: boolean; sign?: NoahPanelSign | null; story?: number; started?: boolean };
+function Panel({ panel, id, locale, final = false, sign, story, started = false }: PanelProps) {
+  const [label, bubble, sfx] = (started ? NOAH_PANEL_STARTED : NOAH_PANEL_SCENES[panel.scene])[locale];
   const { hex } = noahPanelLook(panel.agent), copy = COPY[locale];
   // まだ始まっていない工程に「いま 作ってる」と言わせない。札と絵だけを出す。
   const talks = panel.state !== 'next';
@@ -185,6 +226,8 @@ let stopMoving: (() => void) | null = null;
 
 /** 終わりの 1 枚。押すと、済んだ場面を順に見せ、5 秒で 1 回だけ動いて止まる。動きを減らす設定の人には、同じ場面を横に並べる。 */
 function Finale({ final, panels, id, locale, sign }: { final: NoahWorkPanel; panels: readonly NoahWorkPanel[]; id: string; locale: NoahLocale; sign?: NoahPanelSign | null }) {
+  const { t } = useNoahLocale();
+  const words = sign && final.scene === 'done' ? signWords(sign, COPY[locale], t) : null;
   const [view, setView] = useState<'still' | 'moving' | 'row'>('still');
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -206,7 +249,7 @@ function Finale({ final, panels, id, locale, sign }: { final: NoahWorkPanel; pan
     if (view !== 'still') { setView('still'); return; }
     setView(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'row' : 'moving');
   };
-  return <div className={styles.finale} ref={box}>
+  return <><div className={styles.finale} ref={box}>
     <div className={styles.stage}>
       <Panel panel={final} id={id} locale={locale} sign={sign} final />
       <button type="button" className={styles.play} aria-expanded={view !== 'still'} onClick={press}><span>{view === 'still' ? COPY[locale].play : COPY[locale].close}</span></button>
@@ -217,6 +260,28 @@ function Finale({ final, panels, id, locale, sign }: { final: NoahWorkPanel; pan
       </div>)}
       {view === 'moving' && <span className={styles.reelTime} aria-hidden="true" />}
     </div>}
+  </div>
+  {/* 別の成果に替わったら、「文字も入れる」の選びを引き継がない。 */}
+  <SaveReel key={JSON.stringify(words)} final={final} panels={panels} locale={locale} words={words} /></>;
+}
+
+/** 終わりの 5 秒の動きを、自分の端末に保存する（R-eve-work-panels-09）。成果の文字は、本人が選んだ時だけ入れる。 */
+function SaveReel({ final, panels, locale, words }: { final: NoahWorkPanel; panels: readonly NoahWorkPanel[]; locale: NoahLocale; words: NoahPanelExportSign | null }) {
+  const copy = COPY[locale];
+  const [withText, setWithText] = useState(false);
+  const [state, setState] = useState<'idle' | 'saving' | 'failed' | NoahPanelExportFormat>('idle');
+  const own = useRef({});
+  const save = async () => {
+    setState('saving');
+    try {
+      const { noahPanelExportPlan, saveNoahPanelReel } = await import('@/lib/noah-panel-export');
+      setState(await saveNoahPanelReel(own.current, noahPanelExportPlan(panels, final, { locale, art: characterShapes, sign: words, withText })) ?? 'failed');
+    } catch { setState('failed'); }
+  };
+  return <div className={styles.save} data-noah-panel-save>
+    <button type="button" disabled={state === 'saving'} onClick={() => void save()}>{copy.save}</button>
+    {words && <label><input type="checkbox" checked={withText} disabled={state === 'saving'} onChange={(event) => { setWithText(event.target.checked); setState('idle'); }} /><span>{copy.withText}</span></label>}
+    <output>{state === 'idle' ? '' : state === 'saving' ? copy.saving : state === 'failed' ? copy.notSaved : copy.saved[state]}</output>
   </div>;
 }
 
@@ -277,7 +342,8 @@ export function NoahWorkPanels({ run, sign, episode, compact = false }: NoahWork
   const { shown, hidden } = noahPanelWindow(reached, run.steps.length);
   const number = episode && wholeNumber(episode.number) && episode.number > 0 ? episode.number : null;
   const previous = number !== null && number > 1 ? readRun(episode?.previous)?.final ?? null : null;
-  const count = today ? todayText(today, locale) : final ? '' : copy.count(currentIndex, total);
+  // 記録がまだ無い間は、全部のコマの数が分からないので、数を出さない。
+  const count = run.started ? '' : today ? todayText(today, locale) : final ? '' : copy.count(currentIndex, total);
   const drawn = [...shown, ...(lead ? [lead] : []), ...(previous ? [previous] : []), ...noahPanelReel(panels, final).map((scene) => scene.panel)];
   const more = hidden > 0 && <p className={styles.more}>{copy.more(hidden)}</p>;
   return <div className={styles.book} data-noah-work-panels>
@@ -291,7 +357,7 @@ export function NoahWorkPanels({ run, sign, episode, compact = false }: NoahWork
       {shown.map((panel) => <Panel key={panel.index} panel={panel} id={id} locale={locale} />)}
       {today ? <Panel panel={final} id={id} locale={locale} final /> : <Finale final={final} panels={panels} id={id} locale={locale} sign={sign} />}
     </div>}
-    {lead && <Panel panel={lead} id={id} locale={locale} />}
+    {lead && <Panel panel={lead} id={id} locale={locale} started={run.started} />}
     {count && <div className={styles.progress} style={{ '--c': noahPanelLook(lead?.agent ?? null).hex } as CSSProperties}>
       {/* 終わりの無い仕事と、工程がとても多い仕事では、区切りの帯を描かない。 */}
       {!today && panels.length <= NOAH_PANELS_ALL && <div className={styles.segments} data-many={panels.length > 12 || undefined} aria-hidden="true">

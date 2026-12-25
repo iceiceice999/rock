@@ -117,6 +117,16 @@ void test('終わっていない仕事に「できた」と動きのボタンが
   assert.equal(count(html({ run: waiting }), PANEL), 1);
 });
 
+void test('「始めた」のコマは 1 枚だけで、全部のコマの数も「できた」も「いま 作ってる」も出さない（R-10）', () => {
+  for (const locale of LOCALES) {
+    const markup = html({ run: workPanels.noahPanelRunStarted(AGENT) }, locale), shown = words(markup);
+    assert.equal(count(markup, PANEL), 1);
+    assert.ok(markup.includes('data-state="now"') && !markup.includes('<button') && !markup.includes('class="progress"'));
+    assert.ok(shown.includes(workPanels.NOAH_PANEL_STARTED[locale][1]));
+    for (const scene of ['make', 'done']) assert.ok(!shown.includes(workPanels.NOAH_PANEL_SCENES[scene][locale][1]));
+  }
+});
+
 void test('「第 n 話」は、episode がある時だけ。前の話の終わりの 1 枚を先頭に置き、看板は入れない', () => {
   assert.ok(!html({ run: DONE }).includes('話'));
   assert.ok(!html({ run: DONE, episode: null }).includes('話'));
@@ -248,4 +258,74 @@ void test('看板の決まった題は見る人の言葉で出し、成果から
   assert.match(english, /List received/u);
   assert.ok(!english.includes('届いた一覧'));
   assert.match(words(html({ run: DONE, sign: SIGN }, 'en')), /保育園の一覧/u);
+});
+
+/** 保存の試験。書き出しの約束を、試験の側で終わらせる。計画は本物で作る。 */
+const { noahPanelExportPlan } = await import('../lib/noah-panel-export.ts');
+function saving(props, options = {}) {
+  const plans = [], ends = [];
+  const lib = { noahPanelExportPlan, saveNoahPanelReel: (key, plan) => { plans.push({ key, plan }); return new Promise((resolve, reject) => { ends.push({ resolve, reject }); }); } };
+  const world = screen({ modules: { '@/lib/noah-work-panels': workPanels, '@/lib/noah-panel-export': lib }, ...options });
+  const page = world.mount(`${FILE}#NoahWorkPanels`, props);
+  const area = () => page.nodes().find((node) => node.props['data-noah-panel-save']);
+  return { world, page, plans, ends, area, box: () => page.nodes(area()).find((node) => node.type === 'input'), button: () => page.nodes(area()).find((node) => node.type === 'button') };
+}
+
+void test('保存: 終わりの 1 枚にだけボタンがある。途中・一覧の小さい 1 枚・続けて任せる仕事には無い（R-09）', () => {
+  assert.equal(count(html({ run: DONE, sign: SIGN }), /data-noah-panel-save/gu), 1);
+  assert.equal(count(html({ run: STOPPED }), /data-noah-panel-save/gu), 1);
+  for (const props of [{ run: RUNNING }, { run: DONE, compact: true }, { run: { ...DONE, today: { runs: 1, nextAt: null, running: false } } }]) assert.ok(!html(props).includes('data-noah-panel-save'));
+  assert.match(html({ run: DONE, sign: SIGN }), /<input type="checkbox"\/>/u, '「文字も入れる」は、初めは外れている');
+  for (const props of [{ run: DONE }, { run: STOPPED, sign: SIGN }]) assert.ok(!html(props).includes('type="checkbox"'));
+});
+
+void test('保存: 初めは成果の文字を渡さず、選んだ時だけ渡す。最中は押せず、何で保存したかを出す（R-05・R-09）', async () => {
+  const { world, page, plans, ends, area, box, button } = saving({ run: DONE, sign: SIGN });
+  await page.click('保存する');
+  assert.equal(button().props.disabled, true);
+  assert.equal(box().props.disabled, true);
+  assert.ok(!JSON.stringify(plans[0].plan).includes('保育園'));
+  assert.ok(!JSON.stringify(plans[0].plan).includes(AGENT.name));
+  assert.ok(plans[0].plan.scenes.every((scene) => scene.art.length > 10 && scene.art.every((shape) => shape.d && !/NaN|undefined/u.test(JSON.stringify(shape)) && shape.fill !== 'var(--c)')));
+  for (const [format, message] of [['video', '動画で保存した'], ['gif', 'GIF で保存した'], ['image', '絵で保存した']]) {
+    ends.at(-1).resolve(format);
+    await page.flush();
+    assert.ok(page.text(area()).includes(message));
+    assert.equal(button().props.disabled, false);
+    await page.click('保存する');
+  }
+  ends.at(-1).resolve('gif');
+  await page.flush();
+  box().props.onChange({ target: { checked: true } });
+  page.render();
+  await page.click('保存する');
+  assert.deepEqual(plans.at(-1).plan.sign, { title: '保育園の一覧', count: '7 件' });
+  assert.equal(new Set(plans.map((one) => one.key)).size, 1);
+  assert.equal(world.calls.length, 0);
+});
+
+void test('保存: 失敗しても、画面の成果とコマは消えない', async () => {
+  const { page, ends, area, button } = saving({ run: DONE, sign: SIGN });
+  const figures = () => page.nodes().filter((node) => node.type === 'figure').map((node) => page.text(node)), before = figures();
+  for (const fail of [(end) => end.resolve(null), (end) => end.reject(Error('x'))]) {
+    await page.click('保存する');
+    fail(ends.at(-1));
+    await page.flush();
+    assert.ok(page.text(area()).includes('保存できなかった'));
+    assert.deepEqual(figures(), before);
+    assert.ok(page.text().includes('保育園の一覧'));
+    assert.equal(button().props.disabled, false);
+  }
+  // 本物の書き出しで、絵を描けない端末でも、画面は落ちない。
+  const real = stage().mount(`${FILE}#NoahWorkPanels`, { run: DONE, sign: SIGN });
+  await real.click('保存する');
+  assert.ok(real.text().includes('保存できなかった') && real.text().includes('保育園の一覧'));
+});
+
+void test('保存の文は、6 つの言葉で別々にあり、お金の表示が無い。押す所は 44px 以上（R-06）', () => {
+  const texts = LOCALES.map((locale) => { const markup = html({ run: DONE, sign: SIGN }, locale); return words(markup.slice(markup.indexOf('data-noah-panel-save'))); });
+  assert.equal(new Set(texts).size, 6);
+  for (const text of texts) assert.doesNotMatch(text, /[円¥￥$₩€]/u);
+  assert.match(CSS, /\.save button \{[^}]*min-width: 44px;[^}]*min-height: 44px;/u);
+  assert.match(CSS, /\.save label \{[^}]*min-height: 44px;/u);
 });

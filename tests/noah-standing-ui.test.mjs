@@ -290,3 +290,33 @@ void test('続けて任せる画面: コマを状態の文より前に出し、�
   assert.equal(run.steps[0].wait.reason, 'input', '答えを待つ質問がある時は、あなたの番');
   assert.notEqual(run.state, 'succeeded');
 });
+
+void test('「今すぐ動かす」「始める」を押した直後、返事が来る前に「始めた」のコマが出る。失敗したら消える（R-eve-work-panels-10）', async () => {
+  for (const action of ['enable', 'runNow']) for (const ok of [true, false]) {
+    let release, state = view({ agents: action === 'runNow' ? [agent()] : [] });
+    const gate = new Promise(resolve => { release = resolve; });
+    const ui = screen({ now: NOW, localStorage: memoryStore(), async fetch({ method, body }) {
+      if (method === 'GET' || body.action === 'read') return { body: state };
+      await gate;
+      if (!ok) return { status: 409, body: { error: 'x' } };
+      state = view({ agents: [agent({ running: true, runsToday: 2 })] });
+      return { body: state };
+    } });
+    const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, agentName: '朝のまとめ係', prompt: '毎朝まとめて' });
+    await page.tick(0);
+    let sending;
+    if (action === 'enable') {
+      await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+      checkbox(page).props.onChange({ target: { checked: true } });
+      page.render();
+      sending = page.submit(page.find('form')[0]);
+    } else sending = page.press(buttonExact(page, '今すぐ動かす'));
+    assert.deepEqual(page.find('figure').map(node => node.props['data-state']), ['now'], action);
+    assert.match(page.text(), /始めた/);
+    release(); await sending;
+    assert.doesNotMatch(page.text(), /始めた|できた/);
+    assert.equal(page.find('figure').length, action === 'enable' && !ok ? 0 : 1);
+    if (ok) assert.match(page.text(), /今日 2 回目/);
+    assert.equal(posts(ui.calls).filter(call => call.body.action === action).length, 1);
+  }
+});

@@ -557,8 +557,47 @@ void test('頼む画面: 受け付けの応答から、コマを「受け付け�
   const nodes = view.page.nodes(view.form());
   const panels = nodes.findIndex(node => node.type === 'work-panels'), notice = nodes.findIndex(node => node.type === 'output');
   assert.ok(panels >= 0 && panels < notice);
-  assert.equal(seen.at(-1).run.state, 'waiting');
-  assert.equal(seen.at(-1).run.steps[0].agent.id, familyId(1));
+  // 頼む欄のコマは「始めた」→ 受け付けの記録（まだ始まっていない）の順に出る（その後は、下の一覧が読んだ記録で進む）。
+  const states = seen.filter(props => !props.compact).map(props => props.run.started ? 'started' : props.run.state);
+  assert.deepEqual(states.filter((state, at) => state !== states[at - 1]).slice(0, 2), ['started', 'waiting']);
+  assert.ok(seen.filter(props => !props.compact).every(props => props.run.steps[0].agent.id === familyId(1)));
   assert.ok(seen.every(props => !props.sign));
   assert.equal(asksSent(view.ui).length, 1);
+});
+
+/** 通信を、放すまで止める。押した直後（返事が来る前）の画面を見るため。 */
+const held = () => { let release; const gate = new Promise((resolve) => { release = resolve; }); return { gate, release }; };
+void test('頼む画面: 押した直後、返事が来る前に「始めた」のコマが出る。記録が届くと替わり、一覧が読んだ後の状態まで進む。通信は増えない（R-eve-work-panels-04・10）', async (t) => {
+  const { gate, release } = held();
+  const fetch = (inner) => async (request) => { if (request.method === 'POST' && request.url === '/api/noah/ask') await gate; return inner(request); };
+  const { ui, page, waiting, field, form } = await opened(t, mcpServer({ tools: [lookup] }), { background: true, fetch });
+  await page.change(field('Player'), 'ichiro');
+  const pressed = ui.time(), panel = () => page.nodes(form()).find((node) => node.type === 'figure');
+  const sending = page.submit(form());
+  assert.equal(panel()?.props['data-state'], 'now');
+  assert.match(page.text(panel()), /始めた/);
+  assert.ok(ui.time() - pressed <= workPanels.NOAH_PANEL_FIRST_MS);
+  assert.doesNotMatch(page.text(form()), /できた|受け付けました/);
+  release(); await sending;
+  assert.doesNotMatch(page.text(form()), /始めた/);
+  assert.ok(panel(), '記録から組んだコマに替わる');
+  await Promise.all(waiting.splice(0));
+  await page.tick(3_000);
+  assert.match(page.text(form()), /できた！/, '下の一覧が読んだ記録で進む');
+  assert.equal(asksSent(ui).length, 1);
+  const askId = asksSent(ui)[0].body.id;
+  assert.equal(ui.calls.filter((call) => call.method === 'GET' && call.url === `/api/noah/ask/${askId}`).length, 1, '成果を読むのは一覧の 1 回だけ');
+});
+
+void test('頼む画面: 受け付けられなかった時と、返事が届かなかった時は、「始めた」のコマを消す', async (t) => {
+  for (const fail of [() => ({ status: 429, body: { error: '混んでいます。' } }), () => { throw new TypeError('Failed to fetch'); }]) {
+    const { gate, release } = held();
+    const fetch = (inner) => async (request) => { if (request.method !== 'POST' || request.url !== '/api/noah/ask') return inner(request); await gate; return fail(); };
+    const { page, field, form } = await opened(t, mcpServer({ tools: [lookup] }), { fetch });
+    await page.change(field('Player'), 'ichiro');
+    const sending = page.submit(form());
+    assert.match(page.text(form()), /始めた/);
+    release(); await sending;
+    assert.equal(page.nodes(form()).some((node) => node.type === 'figure'), false);
+  }
 });

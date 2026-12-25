@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY } from '@/lib/noah-standing-contract';
 import { useNoahLocale } from './noah-locale';
-import { noahPanelRunFromStanding } from '@/lib/noah-work-panels';
+import { noahPanelRunFromStanding, noahPanelRunStarted } from '@/lib/noah-work-panels';
 import { NoahWorkPanels } from './noah-work-panels';
 import { noteStandingFlag } from './noah-standing-pump';
 import NoahHands from './noah-hands';
@@ -119,13 +119,15 @@ export function StandingMessageItem({ message, answerChars, busy, onAnswer }: { 
 
 const EVERY_LABEL: Record<number, string> = { 0: '1回だけ', 3_600_000: '1時間ごと', 86_400_000: '毎日', 604_800_000: '毎週' };
 
-export default function NoahStanding({ personalAgentId, connectionId, prompt = '', blocked = false }: { personalAgentId: string; connectionId: string; prompt?: string; blocked?: boolean }) {
+export default function NoahStanding({ personalAgentId, connectionId, agentName, prompt = '', blocked = false }: { personalAgentId: string; connectionId: string; /** 記録が届く前のコマの姿を、記録のコマと同じにするための名前。 */ agentName?: string; prompt?: string; blocked?: boolean }) {
   const { t, locale } = useNoahLocale();
   const [view, setView] = useState<StandingView | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
   // 毎回の依頼は、本人が書き換えるまで、上の入力欄の文に合わせる（null の間）。
   const [request, setRequest] = useState<string | null>(null), [first, setFirst] = useState(''), [every, setEvery] = useState<number>(86_400_000);
   const [daily, setDaily] = useState<number | null>(null), [untilMode, setUntilMode] = useState<'never' | 'date'>('never'), [until, setUntil] = useState('');
   const [consent, setConsent] = useState('');
+  // 「始める」「今すぐ動かす」を押してから、返事が届くまでの間だけ true（R-eve-work-panels-10）。
+  const [starting, setStarting] = useState(false);
   const [memory, setMemory] = useState<StandingMemory[] | null>(null), [notes, setNotes] = useState<string | null>(null);
   const generation = useRef(0), readSent = useRef(false), command = useRef<string | null>(null);
   const endpoint = useMemo(() => '/api/noah/standing?' + new URLSearchParams({ personalAgentId }), [personalAgentId]);
@@ -156,6 +158,7 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
   async function act(body: Record<string, unknown>): Promise<boolean> {
     if (!view || pending) return false;
     setPending(true); setError('');
+    setStarting(body.action === 'enable' || body.action === 'runNow');
     try {
       const value = await postStanding(view.ownerScope, body);
       ++generation.current;
@@ -166,7 +169,7 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
       setError(e instanceof Error ? e.message : '続けて任せる設定を保存できません。');
       void read();
       return false;
-    } finally { setPending(false); }
+    } finally { setPending(false); setStarting(false); }
   }
   const loadMemory = useCallback(async () => {
     try {
@@ -184,6 +187,8 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
 
   if (!view) return null;
   const limits = view.limits;
+  const startName = agent?.name ?? agentName;
+  const startedRun = starting ? noahPanelRunStarted(startName ? { id: personalAgentId, name: startName } : null) : null;
   const entrusted = agent && !(agent.state === 'paused' && agent.reason === 'stopped') ? agent : null;
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const requestText = request ?? prompt;
@@ -231,8 +236,9 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
       <label className={styles.check}><input type="checkbox" checked={confirmed} disabled={pending}
         onChange={event => setConsent(event.target.checked ? consentKey : '')} />{t('依頼・間隔・上限を確かめました。')}</label>
       <button type="submit" disabled={!confirmed || !formReady || pending || blocked}>{t('始める')}</button>
+      {startedRun && <NoahWorkPanels run={startedRun} />}
     </form> : <div className={styles.status} data-standing-state={entrusted.state}>
-      {[noahPanelRunFromStanding(entrusted, view.messages.some(message => message.agentId === personalAgentId && standingAskOpen(message)))]
+      {[startedRun ?? noahPanelRunFromStanding(entrusted, view.messages.some(message => message.agentId === personalAgentId && standingAskOpen(message)))]
         .map(run => run && <NoahWorkPanels key="panels" run={run} />)}
       {entrusted.state === 'on' ? <p>{entrusted.schedule?.state === 'active'
         ? t('続けています。次は {time}。今日 {n}／{max} 回', { time: time(entrusted.schedule.dueAt), n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })

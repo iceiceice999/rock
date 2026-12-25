@@ -787,3 +787,40 @@ void test('画面: 終わった時だけ、最後の成果の題を看板とし�
   assert.ok(done.sign.title);
   assert.ok(page.nodes().findIndex((node) => node.type === 'work-panels') < page.nodes().findIndex((node) => node.type === 'ol'));
 });
+
+void test('画面: 押した直後、返事が来る前に「始めた」のコマが出て、記録のコマに替わる。閉じて開き直しても同じコマ（R-eve-work-panels-04・10）', async (t) => {
+  // 2 つ目の工程の前で、本人の確かめを待って止まるカード（どこまで進むかが、試験の速さで変わらない）。
+  const { w, post } = await setup(t);
+  await post({ action: 'put', package: card('pkg:run-note', { ref: { kind: 'family', familyId: familyId(2), tool: 'save_note' } }), revision: null });
+  const detail = await detailOf(w, 'pkg:run-note', REVIEWER), pending = [], base = browserFor(w, REVIEWER, { waitUntil: (work) => { pending.push(work); } });
+  let release, refuse = true;
+  const gate = () => new Promise((resolve) => { release = resolve; });
+  let hold = gate();
+  const fetch = async (request) => {
+    if (request.method !== 'POST' || request.url !== '/api/noah/package-runs') return base(request);
+    await hold;
+    return refuse ? { status: 429, body: { error: '混んでいます。' } } : base(request);
+  };
+  const ui = screen({ modules: MODULES, fetch, now: w.f.time() }), page = ui.mount('components/noah-package-run.tsx', { detail });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '保育園');
+  const drawn = (view) => view.find('figure').map((node) => [node.props['data-scene'], node.props['data-state'], view.text(node)]);
+  const refused = page.submit(page.find('form')[0]);
+  assert.match(page.text(), /始めた/);
+  release(); await refused;
+  assert.deepEqual(drawn(page), [], '始められなかった仕事のコマは消す');
+  refuse = false; hold = gate();
+  const pressed = ui.time(), sending = page.submit(page.find('form')[0]);
+  assert.deepEqual(drawn(page).map(([scene, state]) => [scene, state]), [['make', 'now']]);
+  assert.ok(ui.time() - pressed <= workPanels.NOAH_PANEL_FIRST_MS);
+  release(); await sending;
+  assert.doesNotMatch(page.text(), /始めた/);
+  assert.ok(drawn(page).length);
+  await Promise.all(pending.splice(0));
+  const again = screen({ modules: MODULES, fetch, now: w.f.time() }).mount('components/noah-package-run.tsx', { detail });
+  await again.flush();
+  // 閉じている間に進んだ分も、記録から組み直す。開いたままの画面も、次の読み直しで同じコマになる。
+  assert.deepEqual(drawn(again).map(([scene, state]) => [scene, state]), [['owner', 'now'], ['make', 'done']]);
+  await page.tick(2_500);
+  assert.deepEqual(drawn(again), drawn(page));
+});

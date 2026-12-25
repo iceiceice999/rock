@@ -23,6 +23,7 @@ import * as currencyFormat from '../../../lib/currency-format.ts';
 // fetch・sessionStorage・location・時計（setTimeout・setInterval）は、試験が渡す物。見た目（CSS）は確かめない。確かめるのは、出る文・押せる物・送る要求。
 import * as pins from '../../../lib/noah-pins.ts';
 import * as workPanelsLib from '../../../lib/noah-work-panels.ts';
+import * as panelExportLib from '../../../lib/noah-panel-export.ts';
 import * as pinVideo from '../../../lib/noah-pin-video.ts';
 import * as pinScene from '../../../lib/noah-pin-scene.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
@@ -216,6 +217,8 @@ export function screen(options = {}) {
       if (id.endsWith('.module.css')) return { default: new Proxy({}, { get: (_, name) => String(name) }) };
       if (options.modules?.[id]) return id === 'next/navigation' ? { usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? ''), ...options.modules[id] } : options.modules[id];
       if (id === '@/lib/noah-work-panels') return workPanelsLib;
+      if (id === '@/lib/noah-panel-export') return panelExportLib;
+      if (id === '@/lib/noah-panel-notice') return load('lib/noah-panel-notice.ts');
       if (id === 'next/dynamic') return { default: () => props => jsx('dynamic-component', props) };
       if (id === '@/lib/noah-collection') return collection;
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };

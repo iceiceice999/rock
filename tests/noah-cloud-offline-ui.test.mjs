@@ -313,3 +313,37 @@ void test('a personal Agent request made offline waits under that Agent and is s
   assert.ok(reads.length > 0 && reads.every(value => value === personalId), 'every read asks for that Agent history');
   assert.equal(page.find('article').filter(node => node.props['data-job-id'] === waiting.jobId).length, 1);
 });
+
+void test('押した直後、返事が来る前に「始めた」のコマが出て、記録が届くと記録のコマに替わる（R-eve-work-panels-10）', async () => {
+  const server = cloud(), t = tab(server), page = panel(t), handle = server.handle;
+  let release; const gate = new Promise(resolve => { release = resolve; });
+  server.handle = async request => { if (request.method === 'POST') await gate; return handle(request); };
+  await page.tick(0);
+  await page.change(field(page), prompt);
+  const pressed = t.ui.time(), figures = () => page.find('figure');
+  assert.equal(figures().length, 0);
+  const sending = page.submit(page.find('form')[0]);
+  assert.deepEqual(figures().map(node => node.props['data-state']), ['now']);
+  assert.match(page.text(figures()[0]), /始めた/);
+  assert.ok(t.ui.time() - pressed <= workPanels.NOAH_PANEL_FIRST_MS);
+  release(); await sending;
+  assert.doesNotMatch(page.text(), /始めた/);
+  assert.equal(figures().length, 1, '記録のコマだけになる');
+  assert.equal(server.posts().length, 1);
+});
+
+void test('クラウドが受け付けなかった時・届いたか分からない時は、「始めた」のコマを残さない', async () => {
+  for (const setup of [server => { server.confirm = true; }, server => { server.dropNextPost = true; }]) {
+    const server = cloud(), t = tab(server), page = panel(t), handle = server.handle;
+    let release; const gate = new Promise(resolve => { release = resolve; });
+    server.handle = async request => { if (request.method === 'POST') await gate; return handle(request); };
+    setup(server);
+    await page.tick(0);
+    await page.change(field(page), prompt);
+    const sending = page.submit(page.find('form')[0]);
+    assert.match(page.text(), /始めた/);
+    release(); await sending;
+    assert.doesNotMatch(page.text(), /始めた/);
+    assert.equal(page.find('figure').length, 0);
+  }
+});

@@ -19,7 +19,7 @@ import NoahLoading from './noah-loading';
 import NoahCompanionPortrait, { type NoahCompanionMood } from './noah-companion-portrait';
 import { agentCharacterId, noahCharacter } from '@/lib/noah-companion';
 import Link from 'next/link';
-import { noahPanelRunFromAsk, noahPanelSign } from '@/lib/noah-work-panels';
+import { noahPanelAsksRead, noahPanelRunFromAsk, noahPanelSign } from '@/lib/noah-work-panels';
 import { NoahWorkPanels } from './noah-work-panels';
 import {
   NOAH_ASK_TEXT,
@@ -177,6 +177,11 @@ export default function NoahWorkList({
     };
     // 読み直すのは、頼んだ時・つないだ時・切った時（refresh が変わる）。
   }, [listUrl, refresh, ownerScope, attempt]);
+
+  // 読んだ記録を、同じ画面の頼む欄のコマへ渡す（新しく通信しない）。
+  useEffect(() => {
+    if (listScope) noahPanelAsksRead(listScope, asks);
+  }, [asks, listScope]);
 
   // 成果が出た依頼は、その文を 1 回だけ読む。
   useEffect(() => {

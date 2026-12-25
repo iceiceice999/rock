@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { NOAH_CARD_ROLES } from '../lib/noah-need-concepts.ts';
 import { readFile } from 'node:fs/promises';
 import { NOAH_CHARACTER_BUILDS, NOAH_CHARACTER_GESTURES, NOAH_CHARACTER_PROPS, noahAgentCharacter } from '../lib/noah-agent-character.ts';
+import * as characterModule from '../lib/noah-agent-character.ts';
 import { resultExcerpt } from '../lib/noah-result-timeline.ts';
 import {
   NOAH_PANEL_EYES, NOAH_PANEL_HEADS, NOAH_PANEL_ITEMS, NOAH_PANEL_REEL_MS, NOAH_PANEL_SCENES, noahPanelEpisode, noahPanelLook, noahPanelReel,
   noahPanelRunFromAsk, noahPanelRunFromCloud, noahPanelRunFromStanding, noahPanelScene, noahPanelSign, noahPanelSignFromText, noahPanelSignText,
   noahPanelWindow, noahWorkPanels,
+  NOAH_PANEL_FIRST_MS, NOAH_PANEL_STARTED, noahPanelAsksRead, noahPanelAsksWatch, noahPanelRunStarted,
 } from '../lib/noah-work-panels.ts';
 
 const agent = { id: 'example-agent', name: '運動メニュー係' };
@@ -172,6 +174,76 @@ void test('Agent の絵は、Noah の中の道筋だけを渡す', () => {
   assert.equal(noahPanelRunFromStanding(standing({ picture: '/a.webp' })).steps[0].agent.picture, '/a.webp');
 });
 
+// ---- 閉じて開き直した時（R-eve-work-panels-04） ----
+const MINUTE = 60_000, DAY = 86_400_000, BEGAN = 1_766_653_200_000;
+/** 組み合わせの仕事の記録。lasted は、始めてから最後に更新するまで。 */
+const packageRecord = (lasted, count, current, state = 'running') => ({
+  id: 'run-' + count, revision: current + 1, state, current, createdAt: BEGAN, updatedAt: BEGAN + lasted,
+  steps: Array.from({ length: count }, (_, n) => step(n, n < current ? 'succeeded' : n > current ? 'pending' : state === 'waiting' ? 'waiting' : 'running', {
+    role: NOAH_CARD_ROLES[n % NOAH_CARD_ROLES.length], ...(n === current && state === 'waiting' ? { wait: { reason: 'confirm' } } : {}),
+    ...(n <= current ? { startedAt: BEGAN + n * lasted / count } : {}), attempts: n <= current ? [{ durationMs: 1200 }] : [],
+  })),
+});
+const reopened = (record) => JSON.parse(JSON.stringify(record));
+
+for (const { name, record } of [{ name: '30 分', record: packageRecord(30 * MINUTE, 3, 1) }, { name: '3 日', record: packageRecord(3 * DAY, 5, 3, 'waiting') }, { name: '5 日', record: packageRecord(5 * DAY, 9, 6) }]) {
+  void test(`${name}の仕事: 閉じて開き直しても同じコマで、済んだコマと今のコマが見え、終わっていない工程は済みにならない`, () => {
+    const before = noahWorkPanels(record), after = noahWorkPanels(reopened(record));
+    assert.deepEqual(after, before);
+    assert.equal(after.final, null);
+    assert.equal(after.panels.filter((panel) => panel.state === 'done').length, record.current);
+    assert.ok(record.current > 0);
+    assert.deepEqual(after.panels.filter((panel) => panel.state === 'now').map((panel) => panel.index), [record.current]);
+    for (const [at, panel] of after.panels.entries()) assert.equal(panel.state === 'done', record.steps[at].state === 'succeeded');
+  });
+}
+
+void test('30 分・3 日・5 日の、工程が 1 つの仕事と続けて任せる仕事も、開き直して同じコマになり、終わるまで済みにならない', () => {
+  for (const lasted of [30 * MINUTE, 3 * DAY, 5 * DAY]) {
+    const times = { createdAt: BEGAN, startedAt: BEGAN + 5, updatedAt: BEGAN + lasted };
+    const always = standing({ ...times, running: true, runsToday: 2 });
+    const runs = [...single.map(([, make]) => (record) => make(record.state, record)).map((make) => [make, { ...times, state: 'running' }]), [noahPanelRunFromStanding, always]];
+    for (const [make, record] of runs) {
+      const before = noahWorkPanels(make(record)), after = noahWorkPanels(make(reopened(record)));
+      assert.deepEqual(after, before);
+      assert.deepEqual([after.panels.map((panel) => panel.state), after.final], [['now'], null]);
+    }
+  }
+});
+
+// ---- 押した直後の「始めた」のコマ（R-eve-work-panels-10） ----
+void test('「始めた」のコマは今のコマ 1 つだけで、済みでも「できた」でもなく、記録のコマとは別の物', () => {
+  assert.equal(NOAH_PANEL_FIRST_MS, 1_000);
+  for (const who of [agent, null]) {
+    const run = noahPanelRunStarted(who), out = noahWorkPanels(run);
+    assert.deepEqual(out.panels, [{ index: 0, scene: 'make', state: 'now', agent: who }]);
+    assert.equal(out.final, null);
+    assert.equal(run.started, true);
+    assert.deepEqual(noahPanelReel(out.panels, out.final), []);
+  }
+  for (const [, make] of single) for (const state of [...NOT_ENDED, ...ENDED_WELL, ...ENDED_BADLY]) assert.equal('started' in make(state), false, state);
+  assert.equal('started' in noahPanelRunFromStanding(standing({ running: true })), false);
+});
+
+void test('「始めた」の札と吹き出しは全言語にあり、「できた」とも「いま 作ってる」とも言わず、お金の語も無い', () => {
+  for (const lang of ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar']) {
+    const [label, bubble, sfx] = NOAH_PANEL_STARTED[lang];
+    assert.ok(label && bubble, lang);
+    assert.equal(Boolean(sfx), lang === 'ja');
+    for (const scene of ['make', 'done']) assert.ok(label !== NOAH_PANEL_SCENES[scene][lang][0] && bubble !== NOAH_PANEL_SCENES[scene][lang][1], lang);
+  }
+  assert.doesNotMatch(JSON.stringify(NOAH_PANEL_STARTED), /円|[¥￥$]|price|fee/iu);
+});
+
+void test('一覧が読んだ記録は、受け取っている間だけ渡る', () => {
+  const got = [], stop = noahPanelAsksWatch((scope, asks) => got.push([scope, asks]));
+  const asks = [{ id: 'a', state: 'running', mode: 'cloud' }];
+  noahPanelAsksRead('scope-a', asks);
+  stop();
+  noahPanelAsksRead('scope-a', []);
+  assert.deepEqual(got, [['scope-a', asks]]);
+});
+
 // ---- 看板 ----
 const job = (extra = {}) => ({ id: 'j', state: 'succeeded', mode: 'cloud', stopRequested: false, ...extra });
 
@@ -329,4 +401,30 @@ void test('途中経過の値に、お金の語が無い', () => {
 void test('コマのロジックは、通信も乱数も今の時刻も使わない', async () => {
   const source = await readFile(new URL('../lib/noah-work-panels.ts', import.meta.url), 'utf8');
   for (const word of ['fetch(', 'Math.random', 'Date.now', 'new Date(', 'XMLHttpRequest', 'localStorage']) assert.ok(!source.includes(word), word);
+});
+
+// ---- 姿を決める所は 1 つ ----
+void test('コマの姿は、キャラクターの側の関数が返す姿と同じ（コマだけ違う姿にならない）', () => {
+  for (const name of ['会計係', 'コード係', '調査係', '画像係', '運動メニュー係']) {
+    for (let n = 0; n < 50; n++) {
+      const input = { id: `same-${n}`, name }, expected = characterModule.noahAgentLook(input);
+      assert.deepEqual(noahPanelLook(input), expected);
+      assert.deepEqual(noahPanelLook({ ...input, picture: '/noah/characters/x.webp' }), expected);
+      assert.deepEqual(characterModule.noahAgentCharacterLook(noahAgentCharacter(input)), expected);
+    }
+  }
+  assert.equal(NOAH_PANEL_HEADS, characterModule.NOAH_AGENT_LOOK_HEADS);
+  assert.equal(NOAH_PANEL_EYES, characterModule.NOAH_AGENT_LOOK_EYES);
+  assert.equal(NOAH_PANEL_ITEMS, characterModule.NOAH_AGENT_LOOK_ITEMS);
+});
+
+void test('コマのロジックは、頭・目・持ち物の表を自分で持たない', async () => {
+  const [panels, character] = await Promise.all(['noah-work-panels', 'noah-agent-character'].map((file) => readFile(new URL(`../lib/${file}.ts`, import.meta.url), 'utf8')));
+  const ids = [NOAH_CHARACTER_BUILDS, NOAH_CHARACTER_GESTURES, Object.values(NOAH_CHARACTER_PROPS).flat()].flat().map((item) => item.id);
+  const section = panels.slice(panels.indexOf('// ---- 見た目 ----'));
+  assert.ok(section.length < panels.length);
+  for (const id of ids) assert.ok(!new RegExp(`\\b${id}\\s*:|['"]${id}['"]`, 'u').test(section), id);
+  for (const word of ['.build.', '.gesture.', '.prop.', 'noahAgentCharacter(']) assert.ok(!panels.includes(word), word);
+  assert.match(section, /noahAgentLook\(/u);
+  assert.ok(!character.includes('noah-work-panels'));
 });
