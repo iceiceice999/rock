@@ -1005,43 +1005,45 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     editDraft(combined);
     question.current?.focus();
   }
-  const toolbar = <div className={styles.toolbar}>
-      <span className={styles.eve}>Eve</span>
-      <button type="button" disabled={!chat || busy || trialBusy || !!storageError} onClick={() => void choose()}><Plus size={16} />{t('新しい相談')}</button>
-      <button type="button" disabled={!chat} onClick={download} aria-label={t('会話を書き出す')} title={t('会話を書き出す')}><Download size={17} /></button>
-      <button type="button" aria-expanded={importOpen} aria-controls="eve-design-import" disabled={!chat || busy || trialBusy || !!storageError}
-        onClick={() => { setImportOpen(!importOpen); setError(''); }}>{t('設計を読み込む')}</button>
-      <input ref={importFile} type="file" accept=".json,application/json" hidden disabled={trialBusy} onChange={event => {
-        const file = event.currentTarget.files?.[0];
-        event.currentTarget.value = '';
-        if (file) void importDesign(() => readDesignFile(file));
-      }} />
-    </div>;
-  const agentLinks = <>
-    <a className={styles.personalLink} href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
-    {!!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || trialBusy || !!storageError} onChange={event => void choose(event.target.value)}>
+  const closeAdd = () => document.querySelector<HTMLElement>('#eve-compose [popover]:popover-open')?.hidePopover();
+  const needsWords = !draft.trim();
+  /** 「＋」の中身。会話の前と途中で同じ物を出す。押せない時は、理由を 1 文で出す。 */
+  const addItems = <div className={styles.addItems}>
+    {onExistingAgent && <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      if (file) openExisting(file);
+      event.currentTarget.value = '';
+    }}/></label>}
+    <button type="button" aria-expanded={importOpen} aria-controls="eve-design-import" disabled={!chat || busy || trialBusy || !!storageError}
+      onClick={() => {
+        closeAdd(); setImportOpen(!importOpen); setError('');
+        // 読み込む欄は画面の上に出るので、長い会話の下から開いても、そこへ移る。
+        if (!importOpen) requestAnimationFrame(() => document.getElementById?.('eve-design-text')?.focus());
+      }}>{t('設計を読み込む')}</button>
+    <button type="button" disabled={!chat || busy || trialBusy || !!storageError} onClick={() => { closeAdd(); void choose(); }}>{t('新しい相談')}</button>
+    <button type="button" disabled={!chat} onClick={() => { closeAdd(); download(); }}>{t('会話を書き出す')}</button>
+    <a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
+    {onExistingAgent && <>
+      <button type="button" disabled={busy || needsWords} aria-describedby={needsWords ? 'eve-existing-why' : undefined} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
+      {needsWords && <small id="eve-existing-why">{t('先に、Agent の説明を書いてください。')}</small>}
+    </>}
+  </div>;
+  const history = !!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || trialBusy || !!storageError} onChange={event => void choose(event.target.value)}>
       {!chats.some(item => item.id === chat?.id) && <option value={chat?.id ?? ''}>{t('新しい相談')}</option>}
       {chats.map(item => <option key={item.id} value={item.id}>{item.title === '新しい相談' ? t(item.title) : item.title}</option>)}
-    </select></label>}
-  </>;
-  const attachments = onExistingAgent && <div className={buildLanding ? styles.buildIntake : undefined}>
-        <button type="button" disabled={busy || !draft.trim()} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
-        <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          if (file) openExisting(file);
-          event.currentTarget.value = '';
-        }}/></label>
-      </div>;
-  const utilities=<details className={styles.utilities}>
-    <summary>{t('履歴と設定')}</summary>
-    {toolbar}{agentLinks}
-    <a href="/noah/contests">{t('コンテストを見る')}</a>
-  </details>;
+    </select></label>;
   const candidates=(latest?.candidates??[]).filter(item=>latest?.plan?.steps.some(step=>step.agentId===item.id));
   const manualDesign = device.models.find(model => model.id === eveManualModel && usable(model));
   const coachingDisabled = busy || trialBusy || confirmation || !!storageError || voiceState !== 'idle';
   const roleTable = chat && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
     disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} />;
+  /** 下の 1 行の「履歴と設定」。「＋」が押せない間（読み込み中・送る前の確認・保存できない時）は、「＋」の中身もここに出す。 */
+  const utilities=<details className={styles.utilities}>
+    <summary>{t('履歴と設定')}</summary>
+    {(!chat || confirmation || !!storageError) && addItems}{history}
+    {!chat?.assist && roleTable}
+    <a href="/noah/contests">{t('コンテストを見る')}</a>
+  </details>;
   const coaching = chat && !importOpen && !confirmation && <div className={styles.coach}>
     <button type="button" aria-pressed={!!chat.assist} disabled={coachingDisabled || (!ready && !manualDesign && !chat.assist)}
       onClick={() => void persist({ ...chat, draft, assist: !chat.assist })}>
@@ -1073,6 +1075,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   </div>;
   const reactions=chat && <EveReactions key={chat.id+(latest?.id??'')} owner={chat.owner} candidates={candidates}
     disabled={busy||confirmation||!!storageError} onDraft={suggest}/>;
+  /** 例は、本人が書き始めたら消える。工程の頁では、はじめから入っている文は、本人の文に数えない。 */
+  const examplesShown = !chat?.assist && !chat?.messages.length && !confirmation && (needsWords || (editedDraft === null && !buildLanding));
   const finished = made && made.design === latest?.id ? made : null;
   const moment = eveMoment({ busy, building: !!buildingId || trialPending, made: !!finished, failed: !!error || !!storageError || !!neurons.refusal, tap });
   const work = eveWorkSteps({ plan: latest?.plan, made: !!finished, tested: finished?.tested,
@@ -1089,9 +1093,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <strong>Eve</strong>
       {workSteps}
       {latest && <button type="button" onClick={()=>document.getElementById('eve-imported-'+latest.id)?.focus()}>{t('最新の設計へ')}</button>}
-      {utilities}
     </div>}
-    {buildLanding && importOpen && utilities}
+    <input ref={importFile} type="file" accept=".json,application/json" hidden disabled={trialBusy} onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = '';
+      if (file) void importDesign(() => readDesignFile(file));
+    }} />
     {importOpen && <form id="eve-design-import" className={styles.composer + " " + styles.importDesign} onSubmit={event => {
       event.preventDefault();
       if (ready && designText.trim() && designText.length <= designTextLimit) void importDesign(organizeDesignText);
@@ -1107,7 +1114,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <button type="button" disabled={busy || trialBusy || !!storageError} onClick={() => importFile.current?.click()}>{t('書き出したJSONを選ぶ')}</button>
       </div>
     </form>}
-    {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <NoahEveFigure label="Eve" moment={moment} agent={finished?.agent} />
       <h1>what do u want？</h1>
@@ -1175,52 +1181,48 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {toolOptions()}
     {coaching}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
-    <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
+    <form data-agent-mode={chat?.assist || undefined} className={styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
-      <div className={buildLanding ? wish.field : styles.conversationField}>
-        {chat && !latest && <BuildModelPicker extras={<>{attachments}<a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a></>} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
+      <div className={styles.conversationField}>
+        {chat && !latest && <BuildModelPicker extras={addItems} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
           directory={directory} device={device} cloudReady={ready} disabled={busy || !!storageError} compact
           onChange={model => { setPendingTools(undefined); setConversationModels(previous => ({ ...previous, [chat.id]: model })); }} />}
         {!buildLanding && latest && <div className={styles.quick}>
           <button type="button" aria-label={t('ファイル・モデル・Agentを追加')} popoverTarget="eve-add"><Plus size={20}/></button>
           <div className={styles.modelPanel} popover="auto" id="eve-add">
-            {attachments}
+            {addItems}
             <button type="button" className={styles.modelOption} onClick={()=>void openTimeline(latest.id)}>{t('モデルを繋ぐ')}</button>
             <button type="button" className={styles.modelOption} popoverTarget={'eve-build-model-'+latest.id}>{t('LLM・MCPを選ぶ')}</button>
-            <a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
           </div>
           <button type="button" popoverTarget={'eve-build-model-'+latest.id}>{modelForDesign(latest.id)?choiceLabel(modelForDesign(latest.id)!):t('自動選択')} <ChevronDown size={15}/></button>
         </div>}
-        <textarea ref={question} id="eve-question" rows={buildLanding ? 1 : 2} maxLength={3000} value={draft} disabled={busy || voiceState !== 'idle'}
+        <textarea ref={question} id="eve-question" rows={2} maxLength={3000} value={draft} disabled={busy || voiceState !== 'idle'}
           onKeyDown={event => {
             if ((!buildLanding && !event.metaKey && !event.ctrlKey) || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
             event.preventDefault();
             event.currentTarget.form?.requestSubmit();
           }} placeholder={t(chat?.assist && !chat.messages.length ? '例：会議メモから担当者と期限の一覧を作りたい' : 'やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => { if (current.current && editedDraft !== null && !busy && !storageError) void persist({ ...current.current, draft }); }} />
-        <>
           <button type="button" className={wish.mic} data-eve-voice disabled={busy || voiceState === 'starting'} onClick={() => void toggleVoice()} aria-pressed={voiceState === 'listening'} aria-label={t(voiceState === 'listening' ? '聞くのを止める' : '声で言う')}>
             {voiceState === 'listening' ? <Square size={18} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
-          {buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError}><ArrowRight size={20} aria-hidden="true" /></button></NoahNeuronSlap>}
-        </>
       </div>
       {!latest && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {choiceLabel(conversationModel)}</output>}
       {voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
-      {!buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button></NoahNeuronSlap>}
+      <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={styles.send} type="submit" disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={20} aria-hidden="true" /><span className={styles.srOnly}>{t('相談を送信')}</span></button></NoahNeuronSlap>
       <NoahNeuronsOutText refusal={neurons.refusal} place="send" />
-      {buildLanding && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
-        {examples.map(example => <li key={example}><button type="button" disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}>{t(example)}</button></li>)}
-      </ul>}
     </form>}
-    {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}{reactions}</div>}
-    {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
+    {examplesShown && <ul className={styles.examples} aria-label={t('相談の例')}>
+      {examples.map(example => <li key={example}><button type="button" disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}>{t(example)}</button></li>)}
+    </ul>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
-    {!coaching || !chat?.assist ? roleTable : null}
+    {!coaching && !!chat?.assist && roleTable}
+    <div className={styles.buildUtilities}>{utilities}{!latest && reactions}
     <details className={styles.privacy}><summary>{t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>
       <p>{t('会話履歴はこのブラウザーのIndexedDBに保存します。ブラウザーのデータを消すと失われるため、書き出して保管できます。別の端末には同期しません。')}</p>
       <p>{t('送信内容は返答生成のためCloudflareへ渡します。Noahには新しい相談の本文・返答を保存しません。利用量と受付記録は上限管理のため保存します。以前の相談履歴は変更しません。')}</p>
       <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/">{t('計算を行う提供元のデータの扱い')}</a>
     </details>
+    </div>
   </section>;
 }

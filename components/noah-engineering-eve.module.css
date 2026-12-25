@@ -1,6 +1,4 @@
-.consultation { min-width: 0; scroll-margin-block: 20px; color: var(--noah-theme-text, #29251f); }
-.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.eve { margin-inline-end: auto; font-size: 1.4rem; font-weight: 750; }
+.consultation { --eve-radius: 18px; --eve-pad: 14px; word-break: auto-phrase; min-width: 0; scroll-margin-block: 20px; color: var(--noah-theme-text, #29251f); }
 .consultation button, .consultation select { font: inherit; color: inherit; background: var(--noah-theme-panel, #fff); border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 12px; min-height: 44px; padding: 9px 12px; cursor: pointer; }
 .consultation button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .consultation button:disabled { opacity: .5; cursor: default; }
@@ -8,8 +6,8 @@
 .intro { padding-block: 20px 8px; }
 .intro h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.3; letter-spacing: -.035em; margin: 0 0 14px; }
 .intro p { line-height: 1.8; color: var(--noah-theme-muted, #6b625a); }
-.examples { display: grid; gap: 8px; margin-block: 20px; }
-.examples button { text-align: start; justify-content: flex-start; padding: 12px 14px; }
+.examples { display: grid; gap: 8px; list-style: none; width: min(100%, 920px); margin: 10px auto 20px; padding: 0; }
+.examples button { width: 100%; text-align: start; justify-content: flex-start; padding: 9px var(--eve-pad); overflow-wrap: anywhere; }
 .history { display: grid; gap: 5px; font-size: .85rem; margin-top: 12px; color: var(--noah-theme-muted, #6b625a); }
 .history select { width: 100%; min-width: 0; }
 .messages:empty { display: none; }
@@ -19,7 +17,7 @@
 .messages article > p { white-space: pre-wrap; margin: 6px 0; }
 .user { background: var(--noah-theme-panel, #f5f1ec); border-radius: 16px; padding: 14px 18px; margin-inline-start: min(8%, 24px); }
 .answer { padding-inline: 4px; }
-.plan { border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 16px; padding: clamp(14px, 2vw, 22px); margin-top: 18px; }
+.plan { border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: var(--eve-radius); padding: var(--eve-pad); margin-top: 18px; }
 .plan h3 { font-size: 1.25rem; margin: 0; }
 .plan dl { display: grid; gap: 6px; }
 .plan dt { font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
@@ -28,15 +26,18 @@
 .plan li { border-top: 1px solid var(--noah-theme-line, #e1d8ce); padding-block: 12px; }
 .plan li p { margin: 4px 0; }
 .plan a, .privacy a { color: var(--noah-theme-link, #a44208); text-decoration: underline; }
-.composer { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px; padding: 14px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 18px; background: var(--noah-theme-panel, #fff); }
+.composer { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 10px; padding: var(--eve-pad); border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: var(--eve-radius); background: var(--noah-theme-panel, #fff); }
 .composer label { font-weight: 650; }
 .composer textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; min-height: 96px; max-height: 360px; color: inherit; background: transparent; border: 0; padding: 8px 0; line-height: 1.7; }
-.consultation .primary { background: #a44208; color: white; border-color: #a44208; }
+/* 強い色で塗るのは、送る所だけ。ほかの主な操作は、枠と太さで 2 番目に見せる（R-eve-create-screen-03）。 */
+.consultation .send { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--os-accent, #a14206); color: var(--os-accent-ink, #fff); }
+.consultation .primary { border-color: currentColor; font-weight: 650; }
 .composer > :is(button, [data-noah-slap]) { justify-self: end; }
 .importDesign { margin-block: 12px; }
 .importDesign p { margin: 0; }
 .note, .privacy { font-size: .85rem; line-height: 1.65; color: var(--noah-theme-muted, #6b625a); }
-.privacy { margin-top: 16px; }
+.buildUtilities .privacy { margin: 0; }
+.buildUtilities .privacy[open] { text-align: start; }
 .privacy summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
 .error { line-height: 1.6; padding: 12px; border-inline-start: 3px solid var(--noah-theme-link, #a44208); }
 .confirm { padding: 12px 0; }
@@ -71,42 +72,14 @@
 .buildHead { padding-top: clamp(22px, 7vh, 80px); margin-bottom: clamp(16px, 3vh, 28px); }
 .buildHead h1 { margin: 4px 0 0; font-size: clamp(30px, 5vw, 56px); font-weight: 800; line-height: 1.16; }
 .buildHead p { font-size: clamp(14px, 1.5vw, 18px); }
-.buildComposer { width: min(100%, 920px); margin-inline: auto; gap: 12px; }
-.buildComposer textarea {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  max-height: 8lh;
-  resize: none;
-  field-sizing: content;
-  padding: 10px 0;
-  box-sizing: border-box;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  line-height: 1.45;
-}
-.buildComposer textarea:focus-visible { outline: none; }
-.buildComposer textarea::placeholder { color: var(--noah-theme-muted, #726e70); }
-.buildComposer button { min-height: 44px; }
-.buildIntake { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .conversationField { min-width: 0; }
 .srOnly { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .buildUtilities { margin: 18px auto 0; max-width: 920px; }
-.buildUtilities .eve { display: none; }
-.buildComposer button:is([data-eve-voice], [type="submit"]) { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; }
-.buildComposer button[data-eve-voice] { background: var(--noah-theme-raised, #f2f2f6); }
-.buildComposer button[data-eve-voice][aria-pressed="true"] { background: var(--noah-theme-text, #202024); color: var(--noah-theme-panel, #fff); }
-.buildComposer button[type="submit"] { background: var(--os-accent, #a14206); color: var(--os-accent-ink, #fff); }
-.buildExamples button { border-radius: 999px; overflow-wrap: anywhere; }
 .buildUtilities { text-align: center; }
-.buildUtilities .toolbar { justify-content: center; }
 .buildModel { display: grid; gap: 6px; justify-items: start; margin: 16px 0; }
 .buildModel > span { font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
-.buildComposer .composerModel { flex: none; }
-.buildComposer .composerModel .modelTrigger {
+.composer .composerModel { flex: none; }
+.composer .composerModel .modelTrigger, .quick > button:first-child {
   width: 44px;
   min-height: 44px;
   padding: 0;
@@ -114,7 +87,7 @@
   border-radius: 50%;
   background: var(--noah-theme-raised, #f2f2f6);
 }
-.buildComposer .composerModelChoice { margin-inline: 10px; font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
+.composer .composerModelChoice { margin-inline: 10px; font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
 .buildModel .modelTrigger { justify-content: space-between; gap: 16px; max-width: 100%; text-align: start; }
 .modelPanel {
   width: min(22rem, calc(100vw - 24px));
@@ -191,8 +164,6 @@
 .studioBar, .actions, .quick { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .studioBar { margin-block:8px 18px; }
 .studioBar > strong { font-size:1.35rem; letter-spacing:-.04em; margin-inline-end:auto; }
-.studioBar:has(.utilities[open]) .utilities { width:100%; }
-.utilities .eve { display:none; }
 .utilities, .reactions, .fold { min-width:0; text-align:start; }
 .utilities summary, .reactions summary, .fold summary { min-height:44px; display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; font-size:.92rem; }
 .utilities summary::after, .fold summary::after, .reactions summary::after { content:''; width:7px; height:7px; border-right:1.6px solid; border-bottom:1.6px solid; transform:rotate(45deg); margin:-4px 4px 0 auto; flex:none; }
@@ -218,21 +189,25 @@
 .comparison { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; }
 .comparison section,.voice { background:var(--noah-theme-panel,#fff); border:1px solid var(--noah-theme-line,#ddd); border-radius:14px; padding:14px; min-width:0; }
 .comparison pre,.voice blockquote { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:8px 0 12px; max-height:22rem; overflow:auto; }
-.composer:has(.conversationField) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px; align-items:end; }
+/* 相談の入力欄。会話の前と途中で、同じ形・同じ幅。 */
+.composer:has(.conversationField) { grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; box-sizing:border-box; width:min(100%,920px); margin-inline:auto; border:2px solid var(--noah-theme-text,#202024); }
+.composer:has(.conversationField > textarea:focus-visible) { outline:3px solid var(--os-accent,#a14206); outline-offset:2px; }
 .composer .conversationField { display:contents; }
-.conversationField > textarea { grid-column:1/-1; grid-row:1; min-height:54px; padding:4px 8px; }
+.conversationField > textarea { grid-column:1/-1; grid-row:1; min-height:54px; max-height:8lh; padding:4px; resize:none; field-sizing:content; }
+.consultation .conversationField > textarea:focus-visible { outline:none; }
 .conversationField > :is(.quick,.composerModel) { grid-area:2/1; padding-right:50px; min-width:0; }
-.conversationField > button[data-eve-voice] { grid-area:2/1; justify-self:end; min-width:44px; padding:0; border-radius:50%; }
+.conversationField > button[data-eve-voice] { grid-area:2/1; justify-self:end; width:46px; height:46px; padding:0; border:0; border-radius:50%; background:var(--noah-theme-raised,#f2f2f6); }
+.conversationField > button[data-eve-voice][aria-pressed="true"] { background:var(--noah-theme-text,#202024); color:var(--noah-theme-panel,#fff); }
 .composer:has(.conversationField) > [data-noah-slap] { grid-area:2/2; }
-.composer:has(.conversationField) > output { grid-column:1/-1; }
-.quick > button:first-child { border-radius:50%; min-width:44px; padding:0; }
+.composer:has(.conversationField) > :not(.srOnly, div, [data-noah-slap]) { grid-column:1/-1; }
 .quick > button:nth-of-type(2) { border:none; background:transparent; padding:0 4px; overflow-wrap:anywhere; min-width:0; }
-.modelPanel .attachment { min-height:44px; }
-.modelPanel > div:has(.attachment) { display:grid; gap:6px; margin:0 0 8px; }
+/* 「＋」の中身。1 行に 1 つ。 */
+.addItems { display: grid; margin-block-end: 5px; }
+.consultation .addItems :is(button, a, .attachment) { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 44px; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: inherit; font-size: 1rem; font-weight: 400; text-align: start; text-decoration: none; }
+.consultation .addItems :is(button:enabled, a, .attachment):hover { background: var(--noah-theme-raised, #f2f2f6); }
+.addItems small { padding: 0 10px 8px; font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
 @media(max-width:540px) {
-  .plan { padding:12px; }
   .plan > .actions > button, .plan > .actions > [data-noah-slap], .plan > .actions > [data-noah-slap] > button { width:100%; }
-  .composer:has(.conversationField) > [data-noah-slap] > button[type=submit] { width:44px; height:44px; border-radius:50%; padding:0; font-size:0; gap:0; }
   .quick { gap:4px; }
 }
 
@@ -255,16 +230,6 @@
 .coachBody > small + .actions { margin-top: 10px; }
 
 .coachBody > details > summary { font-size: .875rem; cursor: pointer; padding-block: 12px; min-height: 44px; box-sizing: border-box; }
-.buildComposer[data-agent-mode] > div:has(> textarea) {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  border-radius: 22px;
-  gap: 6px;
-  padding: 10px;
-}
-.buildComposer[data-agent-mode] textarea { grid-area: 1 / 1 / 2 / -1; padding: 6px; }
-.buildComposer[data-agent-mode] .composerModel { justify-self: start; }
-
 /* 1 回押しで作っている間の 4 段（components/eve-one-tap-progress.tsx）。390px では 2 列に折り返す。 */
 .oneTap { display: grid; gap: 10px; min-width: 0; margin-block: 16px; padding: 14px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 16px; background: var(--noah-theme-panel, #fff); line-height: 1.7; overflow-wrap: anywhere; }
 .oneTap ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 8px; }
@@ -278,7 +243,7 @@
 /* Eve がする事の 4 つ（聞く → 確かめ方 → 部品 → 作って試す）。印は、本当に終わった工程だけに付ける。 */
 .work { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 0; font-size: .82rem; color: var(--noah-theme-muted, #6b625a); word-break: auto-phrase; }
 .work li { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; }
-.work li > svg, .work li > span[aria-hidden] { display: grid; place-items: center; box-sizing: border-box; flex: none; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: .72rem; }
+.work li > svg, .work li > span[aria-hidden] { display: grid; place-items: center; box-sizing: border-box; flex: none; width: 1.75em; height: 1.75em; border: 1px solid currentColor; border-radius: 50%; font-size: .72rem; }
 .work li[data-eve-step='done'] { color: var(--noah-theme-text, #29251f); font-weight: 650; }
 .work li[data-eve-step='done'] > svg { padding: 2px; border-color: var(--noah-theme-text, #29251f); background: var(--noah-theme-text, #29251f); color: var(--noah-theme-panel, #fff); }
 .work li[aria-current] { color: var(--noah-theme-link, #a44208); font-weight: 650; }

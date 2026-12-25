@@ -198,3 +198,152 @@ void test('the four steps and the thread follow what really happened, and hatch 
   await failed.send('会議メモを整理したい');
   assert.deepEqual([failed.steps(), failed.moment()], [['yet', 'yet', 'yet', 'yet'], ['failed']]);
 });
+
+// W-eve-create-screen-3（R-eve-create-screen-03）。押す所・リンク・開く見出し・入力欄の、読み上げの名前。「＋」と、たたんだ中も数える。
+const operationNames = (page) => new Set(page.nodes().filter((node) => ['button', 'a', 'summary', 'textarea', 'select', 'input'].includes(node.type) && !node.props.hidden)
+  .map((node) => `${node.type}:${node.props['aria-label'] ?? (['textarea', 'select', 'input'].includes(node.type) ? node.props.id ?? node.props.type ?? '' : page.text(node).trim())}`)
+  .concat(page.find('label').map((node) => `label:${[node.props.children].flat(9).find((child) => typeof child === 'string')}`)));
+// 置き換える前の画面（c0c80227）を、同じ台・同じ手順で描いて取り出した一覧。
+const OPERATIONS_BEFORE = {
+  landing: [
+    'button:AgentモードOFF',
+    'button:自動選択（おすすめ）',
+    'button:既存Agentを整えて掲載する',
+    'input:ファイルを選ぶ',
+    'a:自分用Agentを開く',
+    'button:自動選択（おすすめ）例題に通った最小のモデルを使う',
+    'button:GPT-OSS 20BFast · 軽量モデルを指定',
+    'button:GPT-OSS 120BQuality · 大きいモデルを指定',
+    'button:モデルを繋ぐ',
+    'button:このMac・MCPの設定Local · Custom',
+    'textarea:eve-question',
+    'button:声で言う',
+    'button:相談を送信',
+    'button:会議メモから担当者別のタスクを作りたい',
+    'button:毎朝ニュースを集めて短くまとめたい',
+    'button:原稿の出典を整理して、記事の無料版を作りたい',
+    'summary:履歴と設定',
+    'button:新しい相談',
+    'button:会話を書き出す',
+    'button:設計を読み込む',
+    'a:コンテストを見る',
+    'summary:利用者の反応と改善',
+    'summary:役割表 · 仕事ごとにモデルを選ぶ',
+    'select:',
+    'button:全部Qwenにする',
+    'button:標準に戻す',
+    'summary:履歴はこの端末に保存・返答はクラウドで生成',
+    'a:計算を行う提供元のデータの扱い',
+  ],
+  stage: [
+    'summary:履歴と設定',
+    'button:新しい相談',
+    'button:会話を書き出す',
+    'button:設計を読み込む',
+    'a:自分用Agentを開く',
+    'a:コンテストを見る',
+    'summary:利用者の反応と改善',
+    'button:AgentモードOFF',
+    'button:自動選択（おすすめ）',
+    'button:既存Agentを整えて掲載する',
+    'input:ファイルを選ぶ',
+    'button:自動選択（おすすめ）例題に通った最小のモデルを使う',
+    'button:GPT-OSS 20BFast · 軽量モデルを指定',
+    'button:GPT-OSS 120BQuality · 大きいモデルを指定',
+    'button:モデルを繋ぐ',
+    'button:このMac・MCPの設定Local · Custom',
+    'textarea:eve-question',
+    'button:声で言う',
+    'button:相談を送信',
+    'button:会議メモから担当者別のタスクを作りたい',
+    'button:毎朝ニュースを集めて短くまとめたい',
+    'button:原稿の出典を整理して、記事の無料版を作りたい',
+    'summary:役割表 · 仕事ごとにモデルを選ぶ',
+    'select:',
+    'button:全部Qwenにする',
+    'button:標準に戻す',
+    'summary:履歴はこの端末に保存・返答はクラウドで生成',
+    'a:計算を行う提供元のデータの扱い',
+  ],
+  proposal: [
+    'button:最新の設計へ',
+    'summary:履歴と設定',
+    'button:新しい相談',
+    'button:会話を書き出す',
+    'button:設計を読み込む',
+    'a:自分用Agentを開く',
+    'select:',
+    'label:この端末の会話',
+    'a:コンテストを見る',
+    'summary:設計の詳細と合格条件',
+    'a:Noahホームの成果のタイムライン',
+    'summary:工程と接続先 · 1',
+    'button:必要な接続をEveに相談',
+    'button:自動選択（おすすめ）',
+    'button:自動選択（おすすめ）例題に通った最小のモデルを使う',
+    'button:GPT-OSS 20BFast · 軽量モデルを指定',
+    'button:GPT-OSS 120BQuality · 大きいモデルを指定',
+    'button:モデルを繋ぐ',
+    'button:このMac・MCPの設定Local · Custom',
+    'button:試してみる',
+    'button:この設計で自分用Agentを作るBuild · 自分用に作成',
+    'summary:利用者の反応と改善',
+    'summary:端末で試す・掲載用に保存',
+    'button:設計案をNoahの下書きに保存',
+    'button:AgentモードOFF',
+    'button:ファイル・モデル・Agentを追加',
+    'button:既存Agentを整えて掲載する',
+    'input:ファイルを選ぶ',
+    'button:LLM・MCPを選ぶ',
+    'button:自動選択',
+    'textarea:eve-question',
+    'button:声で言う',
+    'button:相談を送信',
+    'summary:役割表 · 仕事ごとにモデルを選ぶ',
+    'button:全部Qwenにする',
+    'button:標準に戻す',
+    'summary:履歴はこの端末に保存・返答はクラウドで生成',
+    'a:計算を行う提供元のデータの扱い',
+  ],
+};
+
+void test('every operation that existed before the one-focus screen is still there, inside the plus menu or out', async () => {
+  const landing = await makingScreen(), stage = await makingScreen({ stage: 'create' });
+  const lost = (page, names) => names.filter((name) => !operationNames(page).has(name));
+  assert.deepEqual(lost(landing.page, OPERATIONS_BEFORE.landing), []);
+  assert.deepEqual(lost(stage.page, OPERATIONS_BEFORE.stage), []);
+  await landing.send('会議メモを整理したい');
+  assert.deepEqual(lost(landing.page, OPERATIONS_BEFORE.proposal), []);
+});
+
+void test('only the send button is filled with the strong color, before and during the conversation', async () => {
+  const css = readFileSync(new URL('../components/noah-engineering-eve.module.css', import.meta.url), 'utf8');
+  const filled = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].filter(([, , body]) => /background(?:-color)?:\s*(?:var\(--os-accent\b|#a4?4208\b|#a14206\b)/u.test(body)).map(([, selector]) => selector.replace(/\/\*.*?\*\//gsu, '').trim());
+  assert.deepEqual(filled, ['.consultation .send']);
+  const s = await makingScreen();
+  const strong = () => s.page.find('button').filter((node) => /\b(?:send|go)\b/u.test(node.props.className ?? '')).map((node) => s.page.text(node));
+  const place = () => s.page.nodes().filter((node) => ['conversationField', 'send'].includes(node.props?.className)).map((node) => node.props.className);
+  assert.deepEqual([strong(), place()], [['相談を送信'], ['conversationField', 'send']]);
+  await s.send('会議メモを整理したい');
+  assert.deepEqual([strong(), place()], [['相談を送信'], ['conversationField', 'send']], '会話の途中でも、同じ入力欄と同じ送る所');
+  await s.page.click('試してみる');
+  assert.deepEqual(strong(), ['相談を送信']);
+});
+
+void test('a disabled listing action says why, and the examples leave once the author writes', async () => {
+  const s = await makingScreen();
+  const listing = () => s.page.find('button', '既存Agentを整えて掲載する')[0];
+  const why = () => s.page.nodes().filter((node) => node.props?.id === 'eve-existing-why').map((node) => s.page.text(node));
+  const examples = () => s.page.nodes().filter((node) => node.props?.['aria-label'] === '相談の例').length;
+  assert.deepEqual([listing().props.disabled, listing().props['aria-describedby'], why(), examples()], [true, 'eve-existing-why', ['先に、Agent の説明を書いてください。'], 1]);
+  await s.page.change(s.page.find('textarea').at(-1), '議事録の係');
+  assert.deepEqual([listing().props.disabled, listing().props['aria-describedby'], why(), examples()], [false, undefined, [], 0]);
+  for (const locale of NOAH_LOCALES.filter((value) => value !== 'ja')) assert.notEqual(noahTranslate(locale, '先に、Agent の説明を書いてください。'), '先に、Agent の説明を書いてください。', locale);
+});
+
+void test('while the composer is replaced by the send confirmation, the plus menu stays reachable below', async () => {
+  const s = await makingScreen({ reply: { status: 409, body: { confirmationRequired: true, error: '確認してください' } } });
+  await s.send('会議メモを整理したい');
+  assert.equal(s.page.find('button', '確認して送信').length, 1);
+  for (const name of ['新しい相談', '会話を書き出す', '設計を読み込む']) assert.equal(s.page.find('button', name).length, 1, name);
+});
