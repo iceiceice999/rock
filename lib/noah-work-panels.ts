@@ -50,8 +50,8 @@ export type NoahWorkPanel = {
 };
 
 const OWNER_WAITS = new Set(['confirm', 'input', 'connect']);
-const ownPicture = (value: unknown): value is string => typeof value === 'string' && /^\/(?![/\\])/u.test(value);
-const agentFields = (agent: PanelAgent | null | undefined) => agent
+const ownPicture = (value: unknown): value is string => typeof value === 'string' && /^\/(?![/\\])[^\s\\]*$/u.test(value);
+const agentFields = (agent: PanelAgent | null | undefined) => agent && typeof agent.id === 'string' && typeof agent.name === 'string'
   ? { id: agent.id, name: agent.name, ...(ownPicture(agent.picture) ? { picture: agent.picture } : {}) } : null;
 
 export function noahPanelScene(step: PanelStep): PanelScene {
@@ -60,31 +60,38 @@ export function noahPanelScene(step: PanelStep): PanelScene {
 }
 
 export function noahWorkPanels(run: NoahPanelRun) {
-  const total = run.steps.length + 1;
-  const finalScene = run.state === 'succeeded' ? 'done' : run.state === 'failed' || run.state === 'stopped' ? 'stopped' : null;
-  const panels = run.steps.map((step): NoahWorkPanel => ({
-    index: step.index,
+  // 記録の形が古い・欠けている時も、例外にしない。
+  const steps = Array.isArray(run?.steps) ? (run.steps as readonly PanelStep[]).filter((step) => step && typeof step === 'object') : [];
+  const total = steps.length + 1, current = Number.isSafeInteger(run?.current) ? run.current : -1;
+  const going = run?.state === 'running' || run?.state === 'waiting';
+  const finalScene = run?.state === 'succeeded' ? 'done' : run?.state === 'failed' || run?.state === 'stopped' ? 'stopped' : null;
+  const indexOf = (step: PanelStep, at: number) => Number.isSafeInteger(step.index) ? step.index : at;
+  const panels = steps.map((step, at): NoahWorkPanel => ({
+    index: indexOf(step, at),
     scene: noahPanelScene(step),
     state: step.state === 'succeeded' ? 'done'
-      : finalScene === null && run.current === step.index ? 'now'
+      : going && current === indexOf(step, at) ? 'now'
       : step.state === 'failed' ? 'stopped'
       : 'next',
     agent: agentFields(step.agent),
   }));
   const final: NoahWorkPanel | null = finalScene ? {
-    index: run.steps.length,
+    index: steps.length,
     scene: finalScene,
     state: finalScene,
-    agent: agentFields(run.steps.findLast((step) => step.kind === 'agent')?.agent ?? run.agent),
+    agent: agentFields(steps.findLast((step) => step.kind === 'agent')?.agent ?? run.agent),
   } : null;
-  return { total, panels, final, currentIndex: final ? total : Math.max(1, Math.min(total, run.current + 1)) };
+  return { total, panels, final, currentIndex: final ? total : Math.max(1, Math.min(total, current + 1)) };
 }
 
 /** 工程がこの数を超える仕事は、描くコマを、今のコマと最後の NOAH_PANELS_KEPT 個に絞る（どちらも候補）。 */
 export const NOAH_PANELS_ALL = 50;
 export const NOAH_PANELS_KEPT = 12;
 export function noahPanelWindow(panels: readonly NoahWorkPanel[], steps: number): { shown: readonly NoahWorkPanel[]; hidden: number } {
-  const shown = steps > NOAH_PANELS_ALL ? panels.slice(-NOAH_PANELS_KEPT) : panels;
+  if (!((Number.isFinite(steps) ? steps : panels.length) > NOAH_PANELS_ALL)) return { shown: panels, hidden: 0 };
+  // 今のコマは、最後の 12 個より前にあっても落とさない。止まった仕事では、止まった所を今のコマと数える。
+  const current = panels.findLast((panel) => panel.state === 'now') ?? panels.findLast((panel) => panel.state === 'stopped');
+  const shown = panels.filter((panel, at) => panel === current || at >= panels.length - NOAH_PANELS_KEPT);
   return { shown, hidden: panels.length - shown.length };
 }
 
@@ -123,25 +130,27 @@ function oneStepRun(state: string, agent: PanelAgent | null): NoahPanelRun | nul
 }
 
 /** 1 回の依頼。 */
-export function noahPanelRunFromAsk(ask: Pick<NoahAskItem, 'state' | 'mode' | 'delivery'> | null | undefined, agent: PanelAgent | null): NoahPanelRun | null {
+export function noahPanelRunFromAsk(ask: Pick<NoahAskItem, 'state' | 'mode' | 'delivery' | 'result'> | null | undefined, agent: PanelAgent | null): NoahPanelRun | null {
   // 収益の記録は、仕事の工程ではない。画像がまだ届いていない依頼は、できたと描かない。
-  if (!ask || ask.mode === 'revenue' || ask.delivery) return null;
+  if (!ask || ask.mode === 'revenue' || ask.delivery || ask.result?.delivery) return null;
   return oneStepRun(ask.state, agent);
 }
 
 /** クラウドの仕事。 */
-export function noahPanelRunFromCloud(job: { state: string } | null | undefined, agent: PanelAgent | null): NoahPanelRun | null {
-  return job ? oneStepRun(job.state, agent) : null;
+export function noahPanelRunFromCloud(job: { state: string; delivery?: string } | null | undefined, agent: PanelAgent | null): NoahPanelRun | null {
+  return job && !job.delivery ? oneStepRun(job.state, agent) : null;
 }
 
-type StandingRecord = { agentId: string; name: string; state: string; running: boolean; runsToday: number; schedule: { dueAt: number; state: string } | null };
+type StandingRecord = { agentId: string; name: string; picture?: string; state: string; running: boolean; runsToday: number; schedule: { dueAt: number; state: string } | null };
 /** 続けて任せる仕事。終わりが無いので「できた」は出さない。1 回を 1 コマと数え、今の 1 コマだけを描く（前の回の結果は、この記録に無い）。 */
 export function noahPanelRunFromStanding(record: StandingRecord | null | undefined, asking = false): NoahPanelRun | null {
   if (!record || !['on', 'attention', 'paused'].includes(record.state)) return null;
-  const agent = { id: record.agentId, name: record.name }, on = record.state === 'on', due = record.schedule;
+  // 回数が記録に無い時は、0 回と作らない。
+  if (!Number.isSafeInteger(record.runsToday) || record.runsToday < 0) return null;
+  const agent = { id: record.agentId, name: record.name, ...(record.picture ? { picture: record.picture } : {}) }, on = record.state === 'on', due = record.schedule;
   const today = {
-    runs: Number.isSafeInteger(record.runsToday) && record.runsToday > 0 ? record.runsToday : 0,
-    nextAt: on && due?.state === 'active' && Number.isFinite(due.dueAt) && Math.abs(due.dueAt) <= 8.64e15 ? due.dueAt : null,
+    runs: record.runsToday,
+    nextAt: on && due?.state === 'active' && Number.isFinite(due.dueAt) && due.dueAt > 0 && due.dueAt <= 8.64e15 ? due.dueAt : null,
     running: on && record.running === true,
   };
   if (record.state === 'paused') return { state: 'stopped', current: 0, steps: [], agent, today };
@@ -156,8 +165,12 @@ export function noahPanelRunFromStanding(record: StandingRecord | null | undefin
 export type NoahPanelSign = { title: string; count?: number; images?: true };
 /** 看板の字の上限（候補）。 */
 export const NOAH_PANEL_SIGN_CHARS = 40;
+/** 見た目の 1 字ずつに分ける（絵文字の組・濁点・結合文字を、途中で切らない）。 */
+const signChars = (value: string) => typeof Intl.Segmenter === 'function'
+  ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value), (part) => part.segment) : Array.from(value);
 export function noahPanelSignText(title: string): string {
-  const chars = Array.from(title.replace(/\s+/gu, ' ').trim());
+  if (typeof title !== 'string') return '';
+  const chars = signChars(title.replace(/\s+/gu, ' ').trim());
   return chars.length > NOAH_PANEL_SIGN_CHARS ? chars.slice(0, NOAH_PANEL_SIGN_CHARS - 1).join('') + '…' : chars.join('');
 }
 /** 終わった依頼の、題と件数だけ。取り出せない時は null（「できた！」だけを出す）。 */
@@ -165,7 +178,10 @@ export function noahPanelSign(job: NoahAskItem | null | undefined): NoahPanelSig
   try {
     const excerpt = job ? resultExcerpt(job) : null;
     if (!excerpt || !noahPanelSignText(excerpt.title)) return null;
-    const count = 'count' in excerpt && Number.isSafeInteger(excerpt.count) ? excerpt.count : undefined;
+    // 途中で切れた成果から数えた件数は、本当の件数ではないので出さない（届いた画像そのものの数は、切れない）。
+    const partial = job?.result?.truncated === true && !job.result.images?.length;
+    const count = !partial && 'count' in excerpt && Number.isSafeInteger(excerpt.count) ? excerpt.count : undefined;
+    // 題は、画面の言葉に訳す前の決まった日本語（resultExcerpt が返す字そのもの）。訳した後の字とは比べない。
     return { title: excerpt.title, ...(count === undefined ? {} : { count }), ...(excerpt.title === '届いた画像' ? { images: true as const } : {}) };
   } catch { return null; }
 }
@@ -182,9 +198,10 @@ export function noahPanelSignFromText(result: { text: string; truncated?: boolea
  * whole が false（一覧の上限に届いていて、もっとあるかもしれない）の時は、数えられないので null。
  */
 export function noahPanelEpisode<T extends { id: string }>(jobs: readonly T[], id: string, whole: boolean, ended: (job: T) => boolean): { number: number; previous: T | null } | null {
-  const at = jobs.findIndex((job) => job.id === id);
-  if (!whole || at < 0) return null;
-  const past = jobs.slice(at + 1).filter(ended);
+  if (whole !== true || !Array.isArray(jobs)) return null;
+  const at = jobs.findIndex((job) => job?.id === id);
+  if (at < 0) return null;
+  const past = (jobs as readonly T[]).slice(at + 1).filter((job) => job && ended(job));
   return { number: past.length + 1, previous: past[0] ?? null };
 }
 
