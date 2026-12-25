@@ -2382,6 +2382,24 @@
     },
     {
       "date": "2026-12-19",
+      "time": "02:27",
+      "area": "eve",
+      "title": "話した人を声で見分けて、その人の保存先と履歴へ振り分ける",
+      "detail": "Cardputer と Mac の Eve。迷ったら名前に「？」を付けて聞き返す。見分けは承認・支払・署名・鍵に使わない。Wi-Fi は在室の候補を減らすだけ。クラウドの記憶へのつなぎは次の段。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人依頼。1 台の Eve を家族で使う時、話した人を"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py",
+      "also": [
+        "device",
+        "safety"
+      ],
+      "id": "2026-12-19-eve-5c0e5f"
+    },
+    {
+      "date": "2026-12-19",
       "time": null,
       "area": "chat",
       "title": "同意した家族の話者を端末上で照合する案",
@@ -3012,8 +3030,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "端末だけで Agent を作り、端末で許可を出す"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve.py",
       "id": "2026-12-14-device-c8ac55"
     },
     {

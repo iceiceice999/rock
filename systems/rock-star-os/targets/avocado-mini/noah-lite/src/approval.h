@@ -9,8 +9,8 @@ struct Approval {
 
     // A key held across a screen change cannot grant consent. A short press
     // must be released, so the five second voice gesture never authorizes.
-    Result update(uint32_t age, bool online, bool enter, bool reject) {
-        if (!online || age >= 45000) return EXPIRE;
+    Result update(uint32_t age, bool online, bool enter, bool reject, uint32_t timeout = 45000) {
+        if (!online || age >= timeout) return EXPIRE;
         if (reject) return DENY;
         if (!ready) {
             ready = age >= 350 && !enter;

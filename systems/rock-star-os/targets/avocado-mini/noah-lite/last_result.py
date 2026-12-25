@@ -25,6 +25,8 @@ def html(previous, edits):
 
 
 def remember(folder, result):
+    if folder is None:
+        return  # A guest: nothing is kept for the next one.
     # No request text, design or HTML here: the number, its kind and the edit count.
     out = None
     try:
@@ -47,6 +49,8 @@ def resume(request, previous, folder):
     Asked for but not found is a refusal, so that no unrelated answer is made instead."""
     if previous or not RESUME.search(request):
         return previous
+    if folder is None:
+        raise Refused("前の成果が見つかりません。")
     try:
         saved = json.loads((Path(folder) / STATE).read_text())
         kind, name, edits = saved["kind"], saved["id"], saved["edits"]
