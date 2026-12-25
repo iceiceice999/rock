@@ -1,5 +1,7 @@
 'use client';
 
+import ImpactComparison from './noah-impact-comparison';
+import { impactKey, impactPrefix } from '@/lib/noah-impact-comparison';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
@@ -91,18 +93,21 @@ export default function NoahWorldImpact() {
         setState('ready');
       })().catch(() => { if (!stopped && !controller.signal.aborted) setState('error'); });
     }
+    function onStorage(e: StorageEvent) {
+      if (!e.key?.startsWith(impactPrefix)) load();
+    }
     load();
     document.addEventListener('visibilitychange', load);
     window.addEventListener('pagehide', clear);
     window.addEventListener('pageshow', load);
-    window.addEventListener('storage', load);
+    window.addEventListener('storage', onStorage);
     return () => {
       stopped = true;
       request.current?.abort();
       document.removeEventListener('visibilitychange', load);
       window.removeEventListener('pagehide', clear);
       window.removeEventListener('pageshow', load);
-      window.removeEventListener('storage', load);
+      window.removeEventListener('storage', onStorage);
     };
   }, [attempt]);
 
@@ -147,7 +152,7 @@ export default function NoahWorldImpact() {
       <button className={styles.action} type="button" onClick={() => setAttempt(n => n + 1)}>{t('読み直す')}</button>
     </header>
     {state !== 'ready' ? <output className={styles.scope}>{t(state === 'loading' ? '読み込んでいます…' : state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。' : '仕事を読み込めませんでした。')}</output> : <>
-      <p className={styles.scope}>{t('本人の仕事の記録から観測できる変化。外部世界の効果は未計測です。')}</p>
+      <p className={styles.scope}>{t('仕事の記録から確認できた変化です。本人の時間とファイルの変化は、仕事を選んで端末で比較できます。')}</p>
       <div className={styles.metrics}>
         {[
           ['記録された仕事', totals.tracked], ['応答を観測', totals.observed],
@@ -183,8 +188,8 @@ export default function NoahWorldImpact() {
             <div><dt>{t('保存された画像件数')}</dt><dd>{selected.imageCount ?? '—'}</dd></div>
             {selected.steps !== null && <div><dt>{t('工程数')}</dt><dd>{selected.steps}</dd></div>}
             {selected.reviewedSteps !== null && <div><dt>{t('担当外の検査を通った工程')}</dt><dd>{selected.reviewedSteps}</dd></div>}
-            <div><dt>{t('外部状態の差分')}</dt><dd>{t('未計測')}</dd></div>
           </dl>
+          {snapshot && <ImpactComparison key={impactKey(snapshot.ownerScope, selected.id, selected.revision)} owner={snapshot.ownerScope} work={selected} />}
           {links.length > 0 && <div className={styles.related}><h4>{t('この仕事との接続')}</h4>
             {links.map(edge => {
               const relatedId = edge.from === selected.id ? edge.to : edge.from;

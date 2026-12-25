@@ -244,5 +244,53 @@
         "why": ""
       }
     ]
+  },
+  {
+    "id": "2026-12-25-1550",
+    "date": "2026-12-25",
+    "time": "15:50",
+    "sha256": "10f45c77f7217a9091d8e9cff8b741bdd1e0751a5468e789be7ac1c21e881e6c",
+    "topics": [
+      {
+        "n": 1,
+        "title": "毎回の承認を減らす。聞かずにやっていい安全な操作を、先に委任状で許可する",
+        "area": "noah-connect",
+        "to": "ticket",
+        "ref": "codex/tasks/369-eve-earn-button.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "承認が出たら止まらないモデルへ切り替えて通す案",
+        "area": "safety",
+        "to": "hold",
+        "ref": "",
+        "why": "作らない。断られた工程・戻せない操作・お金は本人を待つ（12-19・12-23）"
+      },
+      {
+        "n": 3,
+        "title": "画像生成の役を外部LLMに任せる案",
+        "area": "eve",
+        "to": "hold",
+        "ref": "",
+        "why": "画像生成の役はリポジトリに無い。どのサービスかは本人に聞く"
+      },
+      {
+        "n": 4,
+        "title": "イブは設計だけ。工程ごとに合うエンジンへ振り分ける",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/370-eve-engine-router.md",
+        "why": ""
+      },
+      {
+        "n": 5,
+        "title": "私的な話",
+        "area": "",
+        "to": "private",
+        "ref": "",
+        "why": ""
+      }
+    ]
   }
 ]

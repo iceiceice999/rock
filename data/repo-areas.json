@@ -370,6 +370,7 @@
         "app/api/llm/**",
         "data/eve-*",
         "data/eve-*/**",
+        "data/eve/**",
         "data/llm-capabilities.json",
         "scripts/eve-*",
         "scripts/check-llm-architecture.mjs",
