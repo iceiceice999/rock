@@ -8,6 +8,7 @@ import { noahWorkHref } from '@/lib/noah-work-view';
 import type { NoahAskItem } from '@/lib/noah-ask-view';
 import { nextTimelinePoll, receivedJobs, readTimelinePage, TimelineOwnerChanged, type TimelineEntry, type TimelinePoll } from '@/lib/noah-result-timeline';
 import { readOwnerScope } from '@/lib/owner-intent';
+import { noahPanelNoticeOn, noahPanelNoticeSubscribe } from '@/lib/noah-panel-notice';
 import { noahPanelRunFromAsk } from '@/lib/noah-work-panels';
 import { useNoahLocale } from './noah-locale';
 import { NoahWorkPanels } from './noah-work-panels';
@@ -52,6 +53,8 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
   const [busy, setBusy] = useState(false);
   const [moreError, setMoreError] = useState(false);
   const request = useRef<AbortController | null>(null);
+  // 本人が止めた端末では、終わりの 1 枚を出さない（R-eve-work-panels-08）。
+  const picture = useSyncExternalStore(noahPanelNoticeSubscribe, noahPanelNoticeOn, () => true);
 
   useEffect(() => {
     if (!ownerScope) return;
@@ -186,7 +189,7 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
       {entries.map(({ job, excerpt }) => {
         const time = new Date(job.finishedAt!);
         // 終わりの 1 枚だけ。この一覧の記録に Agent の名前は無いので、姿は決めない（host を名前にすると、同じ Agent が別の姿になる）。
-        const panelRun = noahPanelRunFromAsk(job, null);
+        const panelRun = picture ? noahPanelRunFromAsk(job, null) : null;
         return <li key={job.id}>
           {panelRun && <NoahWorkPanels compact run={panelRun} sign={{ title: excerpt.title, ...(job.result?.truncated ? {} : { count: excerpt.count }), ...(excerpt.title === '届いた画像' ? { images: true as const } : {}) }} />}
           <Link href={noahWorkHref(job.id) + '?from=results'}>
