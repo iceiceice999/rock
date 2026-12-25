@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { computePoolAccess } from '../lib/noah-compute-pool-access.ts';
+import { requestUser } from '../lib/request-auth.ts';
+import { NOAH_COMPUTE_SHARE_MESSAGES } from '../lib/noah-i18n-compute-share.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { jstMonthEnd, POOL_SYSTEM } from '../lib/noah-compute-pool-config.ts';
 import { poolWorkload } from '../lib/noah-compute-pool-workloads.ts';
@@ -567,4 +571,99 @@ void test('device status preserves the closed response and reports draining with
   const credentials = { deviceId: device.deviceId, deviceToken: device.deviceToken };
   assert.deepEqual(await disabled.wire({ ...credentials, action: 'status' }),
     await disabled.wire({ ...credentials, action: 'claim', workloads: ALL_WORKLOADS }));
+});
+
+// ---- W-noah-compute-pool-10: 参加と依頼には、有効な eSIM の利用権が要る ----
+/** The access used in production. `keys` is who holds a live eSIM key; a passed time is an expired one. */
+function gated(t, { keys = {}, trialOpen = false, real = false } = {}) {
+  let access;
+  const user = (request) => requestUser(request, { allowEsimCloudIdentity: false, allowDeviceSession: false });
+  const app = poolApp(t, { canaryReward: 0, expressEnabled: true }, {
+    authenticate: (request) => access.authenticate(request, app.f.time()),
+    expressEntitled: (who, now) => access.entitled(who, now),
+  });
+  const live = (who, now) => (keys[who] ?? 0) > now;
+  access = computePoolAccess({
+    db: app.f.db, config: {}, trialOpen, signedIn: user,
+    ...(real ? {} : { esim: {
+      active: async (who, now) => live(who, now),
+      authenticate: async (request) => {
+        const who = await user(request);
+        if (!who || !live(who, app.f.time())) throw Error('UNAUTHORIZED');
+        return who;
+      },
+    } }),
+  });
+  const rows = () => ['noah_compute_devices', 'noah_compute_pool_jobs', 'noah_compute_point_ops'].map((table) => count(app.f, `SELECT count(*) n FROM ${table}`));
+  const tries = async (who) => [
+    await app.send(who, { action: 'enroll', deviceId: crypto.randomUUID(), kind: 'node', ...hostConsent }),
+    await app.send(who, { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [app.eveLot()], ...jobConsent }),
+    await app.view(who),
+  ];
+  return { app, rows, tries };
+}
+const refused = (answers) => {
+  for (const { status, data } of answers) {
+    assert.equal(status, 401);
+    assert.equal(data.error, 'Noah用eSIMの接続を確認してください。');
+  }
+};
+
+void test('without a live eSIM entitlement nobody joins or requests; with one they do', async (t) => {
+  const keys = {};
+  const { app, rows, tries } = gated(t, { keys });
+  refused(await tries('ann')); // never had one
+  keys.ann = app.f.time() + MIN;
+  keys.old = app.f.time() - 1;
+  refused(await tries('old')); // expired
+  assert.deepEqual(rows(), [0, 0, 0], 'nothing is registered, requested or granted');
+
+  await app.grant('ann', 100);
+  const device = await app.join('ann');
+  await app.request('ann', [app.eveLot()]);
+  const before = rows();
+  assert.deepEqual(before.slice(0, 2), [1, 1]);
+  // The entitlement runs out: no new device or request, but the joined device goes on with its token.
+  app.f.advance(2 * MIN);
+  refused(await tries('ann'));
+  assert.deepEqual(rows().slice(0, 2), before.slice(0, 2));
+  assert.equal((await device.call('status')).status, 200);
+});
+
+void test('the real key check refuses a missing, unknown and expired key', async (t) => {
+  const { app, rows } = gated(t, { real: true });
+  app.f.sql.exec('CREATE TABLE IF NOT EXISTS esim_cloud_access_keys (id, sky_order_id, owner_user_id, device_ref, entitlement_receipt_sha256, token_sha256, scopes_json, created_at, expires_at, revoked_at, active_slot, replaced_by_id)');
+  const { createHash } = await import('node:crypto');
+  const secret = 'rock_esim_' + 'e'.repeat(43);
+  app.f.sql.prepare('INSERT INTO esim_cloud_access_keys VALUES (?,?,?,?,?,?,?,?,?,NULL,?,NULL)')
+    .run('k1', 'o1', 'ann', 'd1', 'r1', createHash('sha256').update(secret).digest('hex'), '["noah"]', 1, 2, 'o1');
+  for (const headers of [{}, { authorization: 'Bearer rock_esim_' + 'u'.repeat(43) }, { authorization: 'Bearer ' + secret }])
+    refused([
+      await app.send('ann', { action: 'enroll', deviceId: crypto.randomUUID(), kind: 'node', ...hostConsent }, headers),
+      await app.send('ann', { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [app.eveLot()], ...jobConsent }, headers),
+    ]);
+  assert.deepEqual(rows(), [0, 0, 0]);
+});
+
+void test('a person on the trial before the first income is treated like an eSIM person, only while the trial is open', async (t) => {
+  for (const [trialOpen, stage, allowed] of [[true, 'preparing', true], [true, 'bank_confirmed', false], [true, 'cancelled', false], [true, null, false], [false, 'preparing', false]]) {
+    const { app, tries } = gated(t, { trialOpen });
+    app.f.sql.exec(readFileSync(new URL('../drizzle/0060_noah_first_earning.sql', import.meta.url), 'utf8'));
+    if (stage) app.f.sql.prepare(`INSERT INTO noah_first_earnings (owner_scope, stage, updated_at, reviewed_by, order_digest, payout_digest, amount_yen, bank_date)
+      VALUES (?,?,1,'op',?,?,?,?)`).run(await ownerScopeFor('ann'), stage, ...(stage === 'bank_confirmed' ? ['a'.repeat(64), 'b'.repeat(64), 100, '2026-11-01'] : [null, null, null, null]));
+    if (!allowed) { refused(await tries('ann')); continue; }
+    await app.grant('ann', 100);
+    await app.join('ann');
+    await app.request('ann', [app.eveLot()]);
+    assert.equal((await app.board('ann')).express.entitled, true);
+    refused(await tries('bob'));
+  }
+});
+
+void test('the sign-in guide says why the eSIM is needed and what works without it, one line each', () => {
+  const screen = readFileSync(new URL('../components/noah-shared-compute.tsx', import.meta.url), 'utf8');
+  for (const line of ['参加と依頼に Noah用eSIM が要るのは、計算枠と端末を、本人の物として確かめるためです。', '相談する・作る・つなぐ・自分の用事を動かす事は、eSIM が無くても無料で使えます。']) {
+    assert.equal(screen.split(`<p>{t('${line}')}</p>`).length, 2, line);
+    assert.equal(NOAH_COMPUTE_SHARE_MESSAGES[line].length, 5);
+  }
 });

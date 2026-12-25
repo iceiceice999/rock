@@ -243,6 +243,8 @@ export default function NoahSharedCompute() {
     </div> : <>
       <NoahComputePool />
       {login ? <section className={styles.section}><p>{t('参加端末と計算の利用状況は、Noah用eSIMで接続すると確認できます。')}</p>
+        <p>{t('参加と依頼に Noah用eSIM が要るのは、計算枠と端末を、本人の物として確かめるためです。')}</p>
+        <p>{t('相談する・作る・つなぐ・自分の用事を動かす事は、eSIM が無くても無料で使えます。')}</p>
         <Link className={common.secondary} href={noahEsimAccessHref('/noah/shared-compute')}>{t('eSIMの利用案内')}</Link></section> :
       <div className={styles.groups}>
       <section className={styles.section} aria-labelledby="compute-plan">

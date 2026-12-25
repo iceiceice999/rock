@@ -109,7 +109,7 @@ async function show(values, { search = '', run, device = null, storage } = {}) {
   await page.tick(0); // the address is read in the first animation frame
   return { ui, page, posts, reads };
 }
-const express = { surchargeBps: 5000, wideSurchargeBps: 10000, width: 5, wideWidth: 30, hedge: 1 };
+const express = { surchargeBps: 5000, wideSurchargeBps: 10000, width: 5, wideWidth: 30, hedge: 1, entitled: true };
 
 const estimate = { normal: { total: 10 }, express: { total: 15 }, expressWide: { total: 20 } };
 const radio = (page, value) => page.find('input').find((node) => node.props.name === 'pool-speed' && node.props.value === value);
@@ -163,6 +163,28 @@ void test('when points are short for a faster speed, the same screen offers the 
   const none = await chooseSpeed({ points: { total: 9, giftable: 0, expiringThisMonth: 0, lots: [] } }, 'express');
   assert.match(none.page.text(), /この速さには、計算枠が足りません/);
   assert.equal(none.page.text().includes(NORMAL), false, 'normal speed is out of reach too');
+});
+
+void test('without the eSIM, express cannot be pressed and one line says what stays free', async () => {
+  const line = 'ふつうの速さは無料のまま使えます。速い便は eSIM の人の物です。';
+  for (const entitled of [false, undefined]) {
+    const { page, posts } = await chooseSpeed({ express: { ...express, entitled } }, 'normal');
+    assert.equal(radio(page, 'normal').props.disabled, false);
+    for (const speed of ['express', 'express-wide']) assert.equal(radio(page, speed).props.disabled, true, speed);
+    assert.ok(page.text().includes(line));
+    // Even if a faster speed was picked by some other way, the request goes out at normal speed.
+    await page.change(radio(page, 'express'), 'express');
+    page.find('input').filter((node) => node.props.type === 'checkbox').at(-1).props.onChange({ target: { checked: true } });
+    await page.flush();
+    await page.click('参加端末に依頼');
+    const sent = posts.filter((post) => post.action === 'submit');
+    assert.equal(sent.length, 1);
+    assert.equal('speed' in sent[0], false);
+  }
+  const { page } = await chooseSpeed({}, 'express');
+  assert.equal(radio(page, 'express').props.disabled, false);
+  assert.equal(page.text().includes(line), false);
+  assert.equal(NOAH_POOL_MESSAGES[line].length, 5);
 });
 
 void test('with express closed, the screen shows no speed choice', async () => {

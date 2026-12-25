@@ -154,6 +154,15 @@ export function createComputePoolApi(deps: {
       true,
     );
 
+  /** Unreadable counts as no. */
+  async function expressEntitled(user: string, now: number) {
+    try {
+      return (await deps.expressEntitled?.(user, now)) === true;
+    } catch {
+      return false;
+    }
+  }
+
   return async (request: Request) => {
     try {
       const clock = deps.now ?? Date.now;
@@ -170,7 +179,7 @@ export function createComputePoolApi(deps: {
           request.method === 'GET' ? 200 : 503,
         );
       if (request.method === 'GET') {
-        const { owner } = await account(request);
+        const { owner, user } = await account(request);
         const query = new URL(request.url).searchParams.get('requestId');
         const requestId = query === null ? undefined : noahUploadId(query);
         const now = clock();
@@ -180,12 +189,17 @@ export function createComputePoolApi(deps: {
           (await deps.monthlyBase?.(owner, now)) ?? null,
         );
         await store.sweep(now);
+        const status = await store.status(owner, now, requestId);
         return respond({
           open: true,
           ownerScope: owner,
           hostConsentVersion: POOL_HOST_CONSENT,
           jobConsentVersion: POOL_JOB_CONSENT,
-          ...(await store.status(owner, now, requestId)),
+          ...status,
+          // The screen lets only a person with the eSIM press express. The request is checked again.
+          ...(status.express
+            ? { express: { ...status.express, entitled: await expressEntitled(user, now) } }
+            : {}),
         });
       }
       if (request.method !== 'POST')
@@ -336,13 +350,7 @@ export function createComputePoolApi(deps: {
           if (speed !== 'normal') {
             if (!deps.config?.expressEnabled)
               throw new NoahAgentError('速い便は、いま受け付けていません。', 503);
-            let entitled = false;
-            try {
-              entitled = (await deps.expressEntitled?.(user, now)) === true;
-            } catch {
-              entitled = false;
-            }
-            if (!entitled)
+            if (!(await expressEntitled(user, now)))
               throw new NoahAgentError(
                 '速い便は、Noah用eSIMの利用権がある人だけが選べます。ふつうの速さなら依頼できます。',
                 403,

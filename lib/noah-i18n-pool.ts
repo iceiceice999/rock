@@ -399,4 +399,18 @@ export const NOAH_POOL_MESSAGES: Record<string, readonly [string, string, string
     'Este dispositivo dejó de participar. Para volver a participar, pulsa «Aceptar y participar» en Noah. Si sigue compartiendo, pulsa antes «Dejar de compartir este dispositivo».',
     'توقف هذا الجهاز عن المشاركة. للمشاركة مجددًا، اضغط «الموافقة والمشاركة» في Noah. إذا كانت المشاركة لا تزال مفعّلة، فاضغط أولًا «إيقاف مشاركة هذا الجهاز».',
   ],
+  'ふつうの速さは無料のまま使えます。速い便は eSIM の人の物です。': [
+    'Normal speed stays free to use. Express is for people with the eSIM.',
+    '普通速度可继续免费使用。快速仅供拥有 eSIM 的人使用。',
+    '보통 속도는 계속 무료로 사용할 수 있습니다. 빠른 편은 eSIM이 있는 사람을 위한 것입니다.',
+    'La velocidad normal sigue siendo gratuita. El exprés es para quienes tienen la eSIM.',
+    'تبقى السرعة العادية مجانية. أما السريع فهو لمن لديهم شريحة eSIM.',
+  ],
+  '鍵やログインが要る工程は、ほかの人の端末へ出しません。': [
+    'Steps that need keys or a sign-in are never sent to other people’s devices.',
+    '需要密钥或登录的步骤不会发送到他人的设备。',
+    '키나 로그인이 필요한 공정은 다른 사람의 기기로 보내지 않습니다.',
+    'Los pasos que necesitan claves o un inicio de sesión nunca se envían a dispositivos de otras personas.',
+    'لا تُرسَل الخطوات التي تحتاج إلى مفاتيح أو تسجيل دخول إلى أجهزة الآخرين.',
+  ],
 };

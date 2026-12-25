@@ -32,7 +32,7 @@ type Board = {
   devices: { id: string; kind: string; active: boolean; proven: boolean; trusted: boolean; validTotal: number; invalidTotal: number; quarantinedUntil: number | null; lastClaimAt: number | null }[];
   jobs: { id: string; requestId: string; title: string; status: string; lots: number; verifiedLots: number; cost: number; refunded: number; createdAt: number; speed?: Speed; surcharge?: number }[];
   /** 速い便の切り替えが開いている時だけある（NOAH_COMPUTE_EXPRESS）。 */
-  express?: { surchargeBps: number; wideSurchargeBps: number; width: number; wideWidth: number; hedge: number };
+  express?: { surchargeBps: number; wideSurchargeBps: number; width: number; wideWidth: number; hedge: number; entitled?: boolean };
   results: { seq: number; status: string; result: { text?: string } | null }[] | null;
   pool: { devices: number; people: number; waitingLots: number; verifiedLastHour: number };
 };
@@ -374,7 +374,7 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
           const bps = option === 'express' ? board.express!.surchargeBps : board.express!.wideSurchargeBps;
           const width = option === 'express' ? board.express!.width : board.express!.wideWidth;
           return <label key={option} className={styles.speed}>
-            <input type="radio" name="pool-speed" value={option} checked={speed === option} onChange={() => setSpeed(option)} />
+            <input type="radio" name="pool-speed" value={option} checked={speed === option} disabled={option !== 'normal' && !board.express!.entitled} onChange={() => setSpeed(option)} />
             <span className={styles.speedName}>{t(speedNames[option])}</span>
             <span className={styles.speedCost}>{total === undefined ? '—' : option === 'normal' ? t('{amount} 枠', { amount: n(total) }) : t('最大 {amount} 枠', { amount: n(total) })}</span>
             <span className={styles.speedNote}>{option === 'normal'
@@ -386,11 +386,12 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
           <output>{t('この速さには、計算枠が足りません（最大 {need} 枠、残り {have} 枠）。', { need: n(chosenTotal), have: n(board.points.total) })}</output>
           {estimate!.normal.total <= board.points.total && <button type="button" className={common.secondary} onClick={() => setSpeed('normal')}>{t('ふつうの速さで進める')}</button>}
         </div>}
-        <p className={base.note}>{t('速い便は、Noah用eSIMの利用権がある人だけが選べます。鍵やログインが要る工程は、ほかの人の端末へ出しません。')}</p>
+        {!board.express.entitled && <p className={base.note}>{t('ふつうの速さは無料のまま使えます。速い便は eSIM の人の物です。')}</p>}
+        <p className={base.note}>{t('鍵やログインが要る工程は、ほかの人の端末へ出しません。')}</p>
       </fieldset>}
       <button type="button" className={common.secondary} disabled={busy || !board.accepting || !jobOk || board.points.total < 10} onClick={() => void act(
         { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [{ agents: [CSV_AGENT], source: csv }], consentVersion: board.jobConsentVersion, acceptThirdParty: true,
-          ...(board.express && speed !== 'normal' ? { speed } : {}) },
+          ...(board.express?.entitled && speed !== 'normal' ? { speed } : {}) },
         () => { setCsv(''); setJobOk(false); setSpeed('normal'); return '依頼を受け付けました。参加端末を待っています。'; })}>{t('参加端末に依頼')}</button>
       {board.points.total < 10 && <p className={base.note}>{t('計算枠が足りません。端末で参加してためるか、おすそわけ・タンクを使えます。')}</p>}
       {waiting && <output className={base.note}>{t('計算中の依頼があります。数秒ごとに確認しています。')}</output>}
