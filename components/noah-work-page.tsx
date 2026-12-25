@@ -9,6 +9,7 @@ import { NoahPortDayNews } from './noah-port-day-line';
 import NoahStandingInbox from './noah-standing-inbox';
 import NoahBunshinInbox from './noah-bunshin-inbox';
 import NoahWorkList from './noah-work-list';
+import NoahWorldImpact from './noah-world-impact';
 import NoahWorkspaceInbox from './noah-workspace-inbox';
 import styles from './noah-unified.module.css';
 export default function NoahWorkPage({
@@ -45,6 +46,7 @@ export default function NoahWorkPage({
           <h2 id="active-work-title">{t('実行中のAgent')}</h2>
         </header>
       )}
+      {!results && !management && <NoahWorldImpact />}
       {!results && <NoahScamGuard inbox />}
       {!results && <>{portDayNews && <NoahPortDayNews />}<NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /><NoahBunshinInbox /></>}
       <NoahWorkList
