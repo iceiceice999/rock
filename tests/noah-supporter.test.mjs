@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { akiraFixture } from './fixtures/noah/akira.mjs';
+import { screen } from './fixtures/noah/screen.mjs';
+import { createNoahSupporterStore } from '../lib/noah-supporter-store.ts';
 
 const ddl = (name) => readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8');
 const plain = (sql) => sql.replaceAll('--> statement-breakpoint', '');
@@ -11,9 +13,9 @@ const DAY = 86_400_000;
 let n = 0;
 const rid = () => `20000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 
-function setup(t, { table = true } = {}) {
+function setup(t, { table = true, open = true } = {}) {
   const makers = { [AGENT]: CREATOR, [EARLY]: CREATOR, 'other-agent': 'creator-2' };
-  const f = akiraFixture(t, { agentFacts: { agent: async (ref) => ({ maker: makers[ref] ?? null, companyRun: false }) }, support: { open: true, pool: null } });
+  const f = akiraFixture(t, { agentFacts: { agent: async (ref) => ({ maker: makers[ref] ?? null, companyRun: false }) }, support: { open, pool: null } });
   f.sql.exec(plain(ddl('0086_noah_supports.sql')));
   if (table) for (let i = 0; i < 2; i += 1) f.sql.exec(plain(ddl('0103_noah_supporters.sql')));
   const see = async (who, agentRef = AGENT) => (await f.call(who, 'GET', `?support=${agentRef}`)).body;
@@ -70,12 +72,12 @@ void test('1 yen and 100,000 yen give the same tier; the tier opens only after t
 
 void test('the same support sent twice counts once, and a refund or a cancel removes the tier and the name', async (t) => {
   const f = setup(t);
-  await f.perks({ earlyAgentRef: EARLY });
+  await f.perks();
   const given = await f.support(FAN, 500);
   assert.equal((await f.post(FAN, { action: 'support.create', request: given.id, agentRef: AGENT, amount: 500 })).body.duplicate, true);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, 1);
   await f.pay(FAN);
-  assert.equal((await f.supporter(FAN)).earlyAgentRef, EARLY);
+  assert.equal((await f.supporter(FAN)).supporter, true);
   assert.equal((await f.name(FAN, 'はな')).status, 200);
   assert.deepEqual((await f.supporter(null)).names, ['はな']);
   // 返金。
@@ -114,7 +116,7 @@ void test('one request a month per person, even when sent at the same time; a re
   for (const bad of ['', ' ', 'あ'.repeat(501), 'a\u200bb', 5]) assert.equal((await f.request(FAN, bad)).status, 400);
 });
 
-void test('only the maker chooses what opens; closed items stay closed; the new version must be another Agent of the same maker', async (t) => {
+void test('only the maker chooses what opens; closed items stay closed; the early version cannot be opened yet', async (t) => {
   const f = setup(t);
   await f.support(FAN, 100);
   await f.pay(FAN);
@@ -126,7 +128,17 @@ void test('only the maker chooses what opens; closed items stay closed; the new 
   assert.equal((await f.perks({}, FAN)).status, 403);
   for (const early of [AGENT, 'other-agent', 'nobody-agent']) assert.equal((await f.perks({ earlyAgentRef: early })).status, 409, early);
   assert.equal((await f.perks({ monthlyRequest: 'yes' })).status, 400);
-  assert.equal((await f.perks({ earlyAgentRef: EARLY })).status, 200);
+  // 新しい版は、まだ開けない。自分の別の Agent でも断り、何も書かない。前に書いた番号が残っていても、だれにも出さない。
+  assert.equal((await f.perks({ earlyAgentRef: EARLY })).status, 409);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supporter_perks').get().n, 0);
+  assert.equal((await f.perks()).status, 200);
+  f.sql.prepare('UPDATE noah_supporter_perks SET early_agent_ref=?').run(EARLY);
+  for (const who of [FAN, CREATOR, null]) {
+    const view = await f.supporter(who);
+    assert.deepEqual([view.perks.earlyVersion, view.earlyAgentRef], [false, null]);
+  }
+  assert.equal((await f.perks()).status, 200);
+  assert.equal(f.sql.prepare('SELECT early_agent_ref AS ref FROM noah_supporter_perks').get().ref, null);
   assert.equal((await f.name(FAN, 'はな')).status, 200);
   for (const bad of ['', 'あ'.repeat(31), 'https://a.example', 'me@a.example', 'a\nb']) assert.equal((await f.name(FAN, bad)).status, 400, bad);
   // 本人が消すと、行も残らない。
@@ -154,6 +166,125 @@ void test('every text of the supporter box is in the dictionary of 6 languages',
   const { NOAH_SUPPORT_MESSAGES } = await import('../lib/noah-i18n-support.ts');
   const source = readFileSync(new URL('../components/noah-supporter-box.tsx', import.meta.url), 'utf8').replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '');
   const used = [...source.matchAll(/'([^'\n]*[぀-ヿ一-鿿][^'\n]*)'/gu)].map((m) => m[1]);
-  assert.ok(used.length > 20);
+  assert.ok(used.length >= 20); // 新しい版の 3 つの文を画面から外したので、今は 20。
   for (const text of used) assert.equal(NOAH_SUPPORT_MESSAGES[text]?.length, 5, text);
+});
+
+void test('closed switch: the three actions are 404 and write nothing', async (t) => {
+  const f = setup(t, { open: false });
+  assert.equal((await f.perks()).status, 404);
+  assert.equal((await f.request(FAN)).status, 404);
+  assert.equal((await f.name(FAN, 'はな')).status, 404);
+  assert.equal((await f.name(FAN, null)).status, 404);
+  for (const table of ['noah_supporter_perks', 'noah_supporter_requests', 'noah_supporter_names']) {
+    assert.equal(f.sql.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+  }
+});
+
+void test('when the title moves, what the former maker opened is closed until the new maker chooses', async (t) => {
+  const f = setup(t);
+  await f.perks();
+  await f.support(FAN, 100);
+  await f.pay(FAN);
+  assert.equal((await f.name(FAN, 'はな')).status, 200);
+  assert.deepEqual((await f.supporter(null)).names, ['はな']);
+  await f.store.titleRecord({ agentRef: AGENT, ownerId: 'creator-new', cause: 'operator', note: '試験のため、名義を移す記録です', actor: 'operator-1' });
+  const view = await f.supporter(FAN);
+  // 段は残る（応援は照合済みのまま）。開く物だけが閉じる。
+  assert.deepEqual([view.supporter, view.perks, view.names], [true, { earlyVersion: false, monthlyRequest: false, nameListed: false }, []]);
+  assert.equal((await f.request(FAN)).status, 403);
+  assert.equal((await f.name(FAN, 'また')).status, 403);
+  assert.equal((await f.perks()).status, 403);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supporter_requests').get().n, 0);
+  // 新しい作った人が選ぶと、開く。要望は、新しい作った人に届く。
+  assert.equal((await f.perks({}, 'creator-new')).status, 200);
+  assert.equal((await f.request(FAN, '新しい人へ')).status, 200);
+  assert.deepEqual((await f.supporter('creator-new')).inbox.map((item) => item.body), ['新しい人へ']);
+  assert.deepEqual((await f.supporter(CREATOR)).inbox, []);
+});
+
+void test('a title that moves after the maker was read cannot slip a request or a name through', async (t) => {
+  const f = setup(t);
+  await f.perks();
+  await f.support(FAN, 100);
+  await f.pay(FAN);
+  // 作った人を読んだ直後に、名義が移る。読んだ答えは、前の作った人のまま。
+  let moves = 0;
+  const store = createNoahSupporterStore({
+    db: f.db, realm: f.store.realm, now: f.deps.now,
+    creatorOf: async () => {
+      if (++moves === 1) await f.store.titleRecord({ agentRef: AGENT, ownerId: 'creator-new', cause: 'operator', note: '試験のため、名義を移す記録です', actor: 'operator-1' });
+      return CREATOR;
+    },
+  });
+  await assert.rejects(store.request(FAN, { request: rid(), agentRef: AGENT, body: '要望' }), { status: 403 });
+  await assert.rejects(store.setName(FAN, { agentRef: AGENT, name: 'はな' }), { status: 403 });
+  assert.equal(f.sql.prepare('SELECT (SELECT COUNT(*) FROM noah_supporter_requests) + (SELECT COUNT(*) FROM noah_supporter_names) AS n').get().n, 0);
+});
+
+void test('after a refund the person can still remove the name, and a new support does not bring it back by itself', async (t) => {
+  const f = setup(t);
+  await f.perks();
+  const first = await f.support(FAN, 100);
+  await f.pay(FAN);
+  await f.name(FAN, 'はな');
+  assert.equal((await f.supporter(FAN)).nameShown, true);
+  await f.refund(first.id);
+  // 本人にだけ、残っている名前を返す（消せるように）。ほかの人には出さない。
+  const lost = await f.supporter(FAN);
+  assert.deepEqual([lost.supporter, lost.name, lost.nameShown, lost.names], [false, 'はな', false, []]);
+  for (const who of ['stranger', CREATOR, null]) assert.ok(!JSON.stringify(await f.supporter(who)).includes('はな'));
+  // もう一度応援しても、選び直すまでは出ない。
+  f.advance(DAY);
+  await f.support(FAN, 100);
+  await f.pay(FAN);
+  const back = await f.supporter(FAN);
+  assert.deepEqual([back.supporter, back.name, back.nameShown, back.names], [true, 'はな', false, []]);
+  assert.equal((await f.name(FAN, 'はな')).status, 200);
+  assert.deepEqual((await f.supporter(null)).names, ['はな']);
+  // 段が残っている人が、もう 1 回応援しても、名前は出たまま。
+  f.advance(DAY);
+  await f.support(FAN, 100);
+  await f.pay(FAN);
+  assert.deepEqual((await f.supporter(null)).names, ['はな']);
+});
+
+void test('a refunded person can delete the stored name', async (t) => {
+  const f = setup(t);
+  await f.perks();
+  const given = await f.support(FAN, 100);
+  await f.pay(FAN);
+  await f.name(FAN, 'はな');
+  await f.refund(given.id);
+  assert.equal((await f.name(FAN, null)).status, 200);
+  assert.equal((await f.supporter(FAN)).name, null);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supporter_names').get().n, 0);
+});
+
+void test('the box: no early version, no request form for the maker, and a remove button after the tier is gone', async () => {
+  const base = {
+    supporter: true, isCreator: false, perks: { earlyVersion: false, monthlyRequest: true, nameListed: true },
+    earlyAgentRef: null, requestSent: false, name: null, nameShown: false, names: [], inbox: [],
+  };
+  const sent = [];
+  const mount = async (view) => {
+    const page = screen().mount('components/noah-supporter-box.tsx', { agentRef: AGENT, view: { ...base, ...view }, busy: false, send: async (body) => { sent.push({ ...body }); return true; } });
+    await page.flush();
+    return page;
+  };
+  const buttons = (page) => page.find('button').map((node) => page.text(node));
+  assert.deepEqual(buttons(await mount({})), ['要望を送る', '名前を出す']);
+  const maker = await mount({ isCreator: true });
+  assert.deepEqual(buttons(maker), ['名前を出す', '開く物を保存する']);
+  assert.ok(!maker.text().includes('新しい版'));
+  // 段が外れた人には、残っている名前と、消すボタンだけ。
+  const gone = await mount({ supporter: false, name: 'はな' });
+  assert.deepEqual(buttons(gone), ['名前を消す']);
+  assert.ok(gone.text().includes('はな'));
+  await gone.press(gone.find('button')[0]);
+  assert.deepEqual(sent, [{ action: 'support.name', agentRef: AGENT, name: null }]);
+  // もう一度応援した人は、同じ名前のままでも、出すと選び直せる。出ている間は押せない。
+  const again = await mount({ name: 'はな' }), shown = await mount({ name: 'はな', nameShown: true });
+  const show = (page) => page.find('button').find((node) => page.text(node) === '名前を出す').props.disabled;
+  assert.deepEqual([show(again), show(shown)], [false, true]);
 });

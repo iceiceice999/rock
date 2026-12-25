@@ -9,6 +9,7 @@ import { createNoahCabinApi } from '../lib/noah-cabin-api.ts';
 import { NOAH_CABIN_MESSAGES } from '../lib/noah-i18n-cabin.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 import { POOL_SYSTEM } from '../lib/noah-compute-pool-config.ts';
+import { akiraFixture } from './fixtures/noah/akira.mjs';
 import { poolConfig, poolFixture } from './fixtures/noah/compute-pool.mjs';
 import { noahAgentParentsRecord, noahLineageCreators } from '../lib/noah-lineage-creators.ts';
 import { akiraLineageSplit } from '../lib/noah-akira.ts';
@@ -104,6 +105,42 @@ void test('range: a verified support adds the supporter tier only; it never chan
   // 額を渡しても、段は変わらない（額を受け取る口が無い）。
   const at = (supportMinor) => noahAgentRange({ hasPass: true, hasCabin: false, supported: true, supportMinor, supporterPerks: chosen, perks: null });
   assert.deepEqual(at(1), at(100_000));
+});
+
+// W-company-capital-5: 本物の入口（support.*）を通して、額で変わらない・返金で外れる・応援の無い人は前と同じ、を確かめる。細かい場合は tests/noah-supporter.test.mjs。
+void test('range through the real entrance: 1 yen and 100,000 yen give the same tier, a refund removes it, and no support changes nothing', async (t) => {
+  const AGENT = 'tool-agent-1', MAKER = 'creator-1';
+  const f = akiraFixture(t, { agentFacts: { agent: async () => ({ maker: MAKER, companyRun: false }) }, support: { open: true, pool: null } });
+  for (const file of ['0086_noah_supports.sql', '0103_noah_supporters.sql']) f.sql.exec(readFileSync(new URL(`../drizzle/${file}`, import.meta.url), 'utf8'));
+  const see = async (who) => (await f.call(who, 'GET', `?support=${AGENT}`)).body.supporter;
+  const untouched = await see('nobody');
+  assert.equal((await f.post(MAKER, { action: 'support.perks', agentRef: AGENT, earlyAgentRef: null, monthlyRequest: true, nameListed: true })).status, 200);
+  const seen = {}, lines = {};
+  for (const [who, amount] of [['fan-1-yen', 1], ['fan-100000-yen', 100_000]]) {
+    f.method(who);
+    await f.post(who, { action: 'settings', capMinor: 30_000 });
+    const given = await f.post(who, { action: 'support.create', request: crypto.randomUUID(), agentRef: AGENT, amount: 500 });
+    assert.equal(given.status, 200, JSON.stringify(given.body));
+    // 月の上限（30,000 円）の外の額は、応援の記録の額だけを書き替えて作る。
+    f.sql.prepare('UPDATE noah_supports SET amount_minor=? WHERE id=?').run(amount, given.body.support.id);
+    assert.equal((await see(who)).supporter, false);
+    const formed = await f.store.formStatement({ ownerId: who, cause: 'threshold' });
+    await f.store.simulateCollection(formed.statement.id);
+    seen[who] = await see(who);
+    lines[who] = f.sql.prepare('SELECT line_id FROM noah_supports WHERE id=?').get(given.body.support.id).line_id;
+  }
+  assert.equal(seen['fan-1-yen'].supporter, true);
+  assert.deepEqual(seen['fan-1-yen'], seen['fan-100000-yen']);
+  await f.store.refundLine(lines['fan-100000-yen'], 'operator-1');
+  assert.equal((await see('fan-100000-yen')).supporter, false);
+  assert.equal((await see('fan-1-yen')).supporter, true);
+  // 応援の無い人: 段は付かず、範囲は、段を足す前の形（鍵の数まで）と同じ。
+  const none = await see('nobody');
+  assert.deepEqual([untouched.supporter, none.supporter], [false, false]);
+  for (const [hasPass, tier] of [[true, 'pass'], [false, 'none']]) {
+    assert.deepEqual(noahAgentRange({ hasPass, hasCabin: false, supported: none.supporter, supporterPerks: none.perks, perks: null }),
+      { tier, dailyRuns: null, priority: false, heavyModel: false, commercial: false });
+  }
 });
 
 void test('the support texts pass the same forbidden-word table as the Cabin texts, in 6 languages', async () => {
