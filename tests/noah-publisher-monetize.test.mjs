@@ -16,8 +16,9 @@ import { aniccaAgent, noahAgentTemplate } from '../lib/noah-agent-upload.ts';
 import { evePlanDraft } from '../lib/eve-chat.ts';
 import { buildEngineeringAgent, engineeringModels } from '../lib/eve-agent-engineering.ts';
 import { SUPPORT_TAKE_BPS, USAGE_TAKE_BPS } from '../lib/noah-fee-policy.ts';
+import { NOAH_SALE_KIND_TEXT } from '../lib/noah-fee-text.ts';
 
-const { noahPublicationDraft, noahPublicationEarning, NOAH_PUBLICATION_EARNINGS, NOAH_PUBLICATION_EARNING_REASONS, NOAH_PUBLICATION_PRICE_CANDIDATE, NOAH_PUBLICATION_COSTS } = publication;
+const { noahPublicationDraft, noahPublicationEarning, NOAH_PUBLICATION_EARNINGS, NOAH_PUBLICATION_EARNING_REASONS, NOAH_PUBLICATION_COSTS } = publication;
 const planned = evePlanDraft({ name: '会議の要約', summary: '会議のメモを短くまとめ、決まった事と次にする事を返します。', input: '会議のメモ', outcome: '要約',
   acceptance: '決まった事が入る', steps: [{ role: '要約する', output: '要約', agentId: null }] }, [], '12345678-0000-4000-8000-000000000001').manifest;
 
@@ -25,30 +26,28 @@ const terminal = buildEngineeringAgent({ schema: 'eve-agent-rules/1', id: 'meeti
   input: '会議のメモ', output: '要約', rules: '推測しない', examples: [{ prompt: '明日 10 時に集まる', includes: ['10'], excludes: [] }] }, { model: engineeringModels[0].id, reason: '試験' }).manifest;
 const bare = { ...noahAgentTemplate, adapter: 'source', endpointUrl: null, permissions: ['read_input'] };
 
-void test('案は 1 つだけ選び、Agent の事実によって変わる。無料に決めつけない', () => {
+// 利用者の Agent の買い切りは、今の決済（Stripe）では扱わない（R-noah-fees-01、W-noah-fees-2 の条件 2）。だから、案はどれも「無料と応援」で、変わるのは理由だけ。
+void test('案は 1 つだけ選び、理由は Agent の事実によって変わる。売れない買い切りを案にしない', () => {
   const expected = [
     [undefined, 'support', 'unknown'], [bare, 'support', 'unknown'],
     [{ ...bare, sourceUrl: 'https://github.com/example/agent' }, 'support', 'publicSource'],
     [aniccaAgent, 'support', 'publicSource'],
     [{ ...planned, priceNote: '無料。通信料は本人の負担' }, 'support', 'declaredFree'],
-    [planned, 'purchase', 'oneResult'], [terminal, 'purchase', 'oneResult'],
-    [noahAgentTemplate, 'purchase', 'externalCost'], [{ ...bare, permissions: ['network'] }, 'purchase', 'externalCost'],
-    [{ ...planned, priceNote: '無料ではありません' }, 'purchase', 'oneResult'],
+    [planned, 'support', 'oneResult'], [terminal, 'support', 'oneResult'],
+    [noahAgentTemplate, 'support', 'externalCost'], [{ ...bare, permissions: ['network'] }, 'support', 'externalCost'],
+    [{ ...planned, priceNote: '無料ではありません' }, 'support', 'oneResult'],
   ];
   for (const [source, plan, reason] of expected) {
     const earning = noahPublicationEarning(source);
     assert.equal(earning.plan, plan, reason);
     assert.equal(earning.reason, NOAH_PUBLICATION_EARNING_REASONS[reason].text);
-    const byEve = [planned.id, terminal.id].includes(source?.id);
-    assert.equal(noahPublicationDraft(source).pricing, byEve ? NOAH_PUBLICATION_EARNINGS[plan].pricing : 'free', '案の形を先に選ぶのは、Eve が作った Agent だけ');
+    assert.equal(noahPublicationDraft(source).pricing, 'free', '初めの料金の形は、無料');
     assert.deepEqual(noahPublicationEarning(source), earning, '同じ Agent からは同じ案');
   }
-  assert.equal(noahPublicationDraft(planned).pricing, 'external_contract');
-  assert.equal(noahPublicationDraft(terminal).pricing, 'external_contract');
-  assert.equal(noahPublicationDraft(noahAgentTemplate).pricing, 'free');
+  assert.deepEqual(Object.keys(NOAH_PUBLICATION_EARNINGS), ['support']);
 });
 
-void test('理由は 1 文。見込みと約束を書かず、値段の数字には候補と付け、会社の取り分は 0', () => {
+void test('理由は 1 文。見込みと約束を書かず、買い切りは今の決済では売れないと書き、会社の取り分は 0', () => {
   for (const { text } of Object.values(NOAH_PUBLICATION_EARNING_REASONS)) assert.match(text, /^[^。]+。$/u);
   for (const { pricing, ...words } of Object.values(NOAH_PUBLICATION_EARNINGS)) {
     assert.ok(submission.SKY_PRICING.includes(pricing), '今ある料金の形だけ');
@@ -58,9 +57,9 @@ void test('理由は 1 文。見込みと約束を書かず、値段の数字に
   }
   const all = [...Object.values(NOAH_PUBLICATION_EARNINGS).flatMap(Object.values), ...Object.values(NOAH_PUBLICATION_EARNING_REASONS).map(r => r.text)].join('');
   assert.doesNotMatch(all, /稼げ|儲|見込み|売上|必ず|月収|保証/);
-  assert.match(NOAH_PUBLICATION_EARNINGS.purchase.price, /^値段の候補：\{price\} 円/);
-  const sales = readFileSync(new URL('../components/sky-commerce.tsx', import.meta.url), 'utf8');
-  assert.ok(sales.includes(`placeholder="例：${NOAH_PUBLICATION_PRICE_CANDIDATE.toLocaleString('en-US')}"`), '販売の画面の記入例と同じ数字');
+  assert.match(NOAH_PUBLICATION_EARNINGS.support.purchase, /買い切りは、今の決済（Stripe）では売れません。無料と応援で出せます。$/);
+  // 販売の画面の側も、同じ事を言う（lib/noah-fee-text.ts）。
+  assert.match(NOAH_SALE_KIND_TEXT.seller.agent, /この決済（Stripe）では販売できません/);
   assert.equal(USAGE_TAKE_BPS, 0); assert.equal(SUPPORT_TAKE_BPS, 0);
 });
 
@@ -87,7 +86,7 @@ void test('実費は定義から決め、ひな型の文・改行・長すぎる
 });
 
 void test('案の文は、対応している言葉の全部にある', () => {
-  const words = Object.values(NOAH_PUBLICATION_EARNINGS).flatMap(({ title, receiving, price, take }) => [title, receiving, price, take]).filter(Boolean);
+  const words = Object.values(NOAH_PUBLICATION_EARNINGS).flatMap(({ title, receiving, purchase, take }) => [title, receiving, purchase, take]);
   const reasons = Object.values(NOAH_PUBLICATION_EARNING_REASONS).map(reason => reason.text);
   for (const locale of NOAH_LOCALES.filter(l => l !== 'ja'))
     for (const text of [...words, ...reasons, ...Object.values(NOAH_PUBLICATION_COSTS)])
@@ -125,13 +124,13 @@ void test('稼ぎ方の欄を書かずに公開の手前まで進め、本人が
   const manifest = { ...planned, author: 'Alice', license: 'MIT', adapter: 'mcp_http', endpointUrl: 'https://tools.example.com/mcp', permissions: ['network'] };
   const { ui, page, field, rows, send } = await publisher(t, manifest);
   assert.equal(page.text().match(/稼ぎ方の案：/g).length, 1);
-  assert.match(page.text(), /稼ぎ方の案：買い切りで売る/);
+  assert.match(page.text(), /稼ぎ方の案：無料で出して、応援を受け取る/);
   assert.ok(page.text().includes(NOAH_PUBLICATION_EARNING_REASONS.externalCost.text));
-  assert.match(page.text(), /値段の候補：1,000 円/);
-  assert.ok(page.text().indexOf('受け取りの口座') < page.text().indexOf('値段の候補'), '受け取りの準備を、値段より先に出す');
+  assert.doesNotMatch(page.text(), /値段の候補|買い切りで売る/);
+  assert.ok(page.text().includes(NOAH_PUBLICATION_EARNINGS.support.purchase));
   assert.match(page.text(), /会社の取り分は 0 円/);
   assert.match(page.text(), /Eve が作った説明を入れてあります/);
-  assert.equal(field('公開時の料金', 'select').props.value, 'external_contract');
+  assert.equal(field('公開時の料金', 'select').props.value, 'free');
   assert.equal(field('料金・外部実費', 'textarea').props.value, NOAH_PUBLICATION_COSTS.external);
 
   // 料金の 2 つの欄には、一度も触らない。
@@ -154,8 +153,8 @@ void test('稼ぎ方の欄を書かずに公開の手前まで進め、本人が
   await page.click('公開仕様を保存する');
   assert.deepEqual(rows(), ['submitted'], '保存だけでは、審査にも市場にも出ない');
   const saved = ui.calls.find(c => c.method === 'POST').body;
-  assert.equal(saved.manifest.pricing.model, 'external_contract');
-  assert.equal(saved.manifest.pricing.note, NOAH_PUBLICATION_COSTS.external, '値段の候補を、公開の文に混ぜない');
+  assert.equal(saved.manifest.pricing.model, 'free');
+  assert.equal(saved.manifest.pricing.note, NOAH_PUBLICATION_COSTS.external, '案の文を、公開の文に混ぜない');
   assert.equal(saved.manifest.guideMarkdown, planned.guideMarkdown);
   for (const again of await Promise.all([send('POST', saved), send('POST', saved)])) assert.equal(again.status, 200);
   assert.deepEqual(rows(), ['submitted']);
@@ -166,8 +165,9 @@ void test('稼ぎ方の欄を書かずに公開の手前まで進め、本人が
   assert.deepEqual(rows(), ['published_declared']);
 });
 
-void test('案は本人が直せる。買い切りの案でも、無料に替えて公開の手前まで進める', async t => {
+void test('案は本人が直せる。有料に替えても、無料に戻して公開の手前まで進める', async t => {
   const { ui, page, field, rows } = await publisher(t, { ...planned, author: 'Alice', license: 'MIT', adapter: 'mcp_http', endpointUrl: 'https://tools.example.com/mcp', permissions: ['network'] });
+  await page.change(field('公開時の料金', 'select'), 'external_contract');
   assert.equal(field('公開時の料金', 'select').props.value, 'external_contract');
   await page.change(field('公開時の料金', 'select'), 'free');
   await page.change(field('成果を合格とする条件', 'textarea'), '決まった事が要約に入る');
@@ -179,9 +179,9 @@ void test('案は本人が直せる。買い切りの案でも、無料に替え
   assert.equal(ui.calls.filter(c => c.method !== 'GET').length, 0);
 });
 
-void test('自分で登録した Agent は、買い切りの案を見せるだけで、料金は無料から始まる。本人が選べば替わる', async t => {
+void test('自分で登録した Agent も、無料と応援の案で、料金は無料から始まる。本人が選べば替わる', async t => {
   const { page, field } = await publisher(t, { ...noahAgentTemplate, author: 'Alice', license: 'MIT', adapter: 'mcp_http', endpointUrl: 'https://tools.example.com/mcp', permissions: ['network'] });
-  assert.match(page.text(), /稼ぎ方の案：買い切りで売る/);
+  assert.match(page.text(), /稼ぎ方の案：無料で出して、応援を受け取る/);
   assert.ok(page.text().includes(NOAH_PUBLICATION_EARNING_REASONS.externalCost.text));
   assert.equal(field('公開時の料金', 'select').props.value, 'free');
   await page.change(field('公開時の料金', 'select'), 'external_contract');
