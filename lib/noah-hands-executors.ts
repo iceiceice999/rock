@@ -32,6 +32,21 @@ export const VENUE_READER_IDS: readonly string[] = Object.keys(VENUES);
 /** 公開の頁の読み手。知らない URL は読まない。 */
 export const readVenuePublicPage = (url: string) => (url.startsWith('https://crowdworks.jp/') ? readCrowdworksPublicPage(url) : readCoconalaPublicPage(url));
 
+/**
+ * 応募する募集の文を、もう 1 回読む（作業票 361。前に読んだ文は、どこにも残していない）。
+ * 一覧に無い・締め切った・読めない時は null。例外を外へ出さない。
+ */
+export async function readVenuePosting(readPage: ReadPage, source: string, posting: string): Promise<GigPosting | null> {
+  const venue = readableVenue(source) && Object.hasOwn(VENUES, source) ? VENUES[source] : null;
+  if (!venue || !posting.startsWith(venue.prefix)) return null;
+  try {
+    const card = (await venue.cards(readPage)).find((c) => c.requestId === posting.slice(venue.prefix.length));
+    if (!card?.open) return null;
+    const read = await card.read();
+    return read.id === posting ? read : null;
+  } catch { return null; }
+}
+
 /** 公開の募集を読む手。読む設定（NOAH_WORK_SHARE_PUBLIC_READ）が閉じている時は undefined（門で unbound）。 */
 export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Promise<string>) | null }): HandExecutor | undefined {
   const readPage = deps.readPage;

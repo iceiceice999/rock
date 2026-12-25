@@ -5,8 +5,9 @@
 import { database } from './fund-store';
 import { createNoahHandDeviceApi, noahHandDispatchSettled, type HandDispatchAfter, type HandDispatchRef } from './noah-hands-dispatch';
 import { handBrakeNoticeKey, noahHandHarm } from './noah-hands-runner';
-import { noahDoveParts, noahHandsOpen } from './noah-hands-server';
+import { noahDoveParts, noahDoveScoringOpen, noahHandsOpen } from './noah-hands-server';
 import { createNoahHandsStore } from './noah-hands-store';
+import { noahProposalScoring } from './noah-proposal-scoring-server';
 import { noahStandingService } from './noah-standing-server';
 
 function doveService() {
@@ -20,6 +21,7 @@ function doveService() {
       const now = Date.now();
       if (await noahHandHarm(hands, { ownerId: ref.ownerId, destination: ref.destination, id: crypto.randomUUID(), now })) await standing.handNotice(ref.ownerId, ref.agentId, 'hands:brake', handBrakeNoticeKey(ref.destination, now));
     },
+    ...(noahDoveScoringOpen() ? { markSent: async (ref: HandDispatchRef) => { await noahProposalScoring()?.markSent(ref.callId); } } : {}),
   };
   return { ...parts, after };
 }

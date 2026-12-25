@@ -14,7 +14,7 @@ import { createNoahHandsApi } from './noah-hands-api';
 import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { noahRewardOrder } from './noah-reward-lens-server';
-import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
+import { createNoahHandsRunner, type HandExecutor, type StandingHands } from './noah-hands-runner';
 import { createNoahHandsStore } from './noah-hands-store';
 import { personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
@@ -44,6 +44,10 @@ export function noahDoveParts(db: D1Database) {
 /** Eve が、応募の手を持つ設計を出してよいか。 */
 export function noahDoveOpen() {
   try { return config().NOAH_STANDING === 'on' && noahDoveParts(database()) !== null; } catch { return false; }
+}
+/** 応募の案を複数作り、採点して選ぶ流れ（作業票 361）を使うか。Dove が開いていて、NOAH_DOVE_SCORING が 'on' の時だけ。 */
+export function noahDoveScoringOpen(): boolean {
+  return config().NOAH_DOVE_SCORING === 'on' && noahDoveOpen();
 }
 
 function registrationProviders(): { providers: ConfiguredRegistration[]; runtime: ReturnType<typeof noahRegistrationRuntime> } {
@@ -81,6 +85,12 @@ function registrationStart(providers: ConfiguredRegistration[], runtime: ReturnT
   };
 }
 
+/** 応募の手の、実行する役。採点が閉じている時は、今までの役をそのまま使う。採点の組み立ては、この file を読むので、使う時に読む。 */
+function proposalExecutor(dove: NonNullable<ReturnType<typeof noahDoveParts>>): HandExecutor {
+  const direct = createProposalDispatchExecutor(dove);
+  return noahDoveScoringOpen() ? async (ctx, args) => (await import('./noah-proposal-scoring-server')).noahProposalScoringExecutor(direct)(ctx, args) : direct;
+}
+
 /** 続けて任せる本体に渡す手（閉じている時は undefined）。 */
 export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   if (!noahHandsOpen()) return undefined;
@@ -95,7 +105,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
     rule: ruleFor(known),
     rewardOrder: (owner) => noahRewardOrder(owner, db),
     executors: {
-      ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
+      ...(dove ? { 'earn.proposal.send': proposalExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       'registration.start': createRegistrationExecutor({
         providers, start: registrationStart(providers, runtime),
@@ -138,6 +148,7 @@ export function noahHandsService() {
           const { settleOwnerProposal } = await import('./noah-hands-device-server');
           await settleOwnerProposal(ref, state);
         },
+        ...(noahDoveScoringOpen() ? { scoring: async () => (await import('./noah-proposal-scoring-server')).noahProposalScoring() } : {}),
       } : {}),
       agents: {
         async get(owner, id) {

@@ -4646,6 +4646,57 @@ export const noahHandDispatches = sqliteTable('noah_hand_dispatches', {
   check('noah_hand_dispatches_state', sql`${t.state} IN ('waiting', 'taken', 'done', 'expired')`),
 ]);
 
+// 応募の採点の途中の仕事と、送った応募の台帳（作業票 361）。中身は暗号だけ。台帳に応募文と募集の文は無い。DDL は drizzle/0121_noah_proposal_scoring.sql。
+export const noahProposalScorings = sqliteTable('noah_proposal_scorings', {
+  callId: text('call_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  seq: integer('seq').notNull(),
+  source: text('source').notNull(),
+  posting: text('posting').notNull(),
+  state: text('state').notNull(),
+  payloadCipher: text('payload_cipher'),
+  leaseUntil: integer('lease_until'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  finishedAt: integer('finished_at'),
+}, (t) => [
+  index('noah_proposal_scorings_due').on(t.state, t.updatedAt),
+  index('noah_proposal_scorings_owner').on(t.ownerId, t.agentId, t.state),
+  check('noah_proposal_scorings_state', sql`${t.state} IN ('drafting', 'judging', 'choosing', 'done', 'failed')`),
+]);
+
+export const noahProposalLedger = sqliteTable('noah_proposal_ledger', {
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  date: text('date').notNull(),
+  venue: text('venue').notNull(),
+  postingRef: text('posting_ref').notNull(),
+  category: text('category').notNull(),
+  rubricVersion: integer('rubric_version').notNull(),
+  candidateId: text('candidate_id').notNull(),
+  approach: text('approach').notNull(),
+  author: text('author').notNull(),
+  meanWeighted: real('mean_weighted').notNull(),
+  criteria: text('criteria').notNull(),
+  baselineMeanWeighted: real('baseline_mean_weighted'),
+  uplift: real('uplift'),
+  agreement: real('agreement'),
+  judges: text('judges').notNull(),
+  split: integer('split').notNull(),
+  chosenBy: text('chosen_by').notNull(),
+  sentAt: text('sent_at'),
+  outcome: text('outcome').notNull(),
+  outcomeAt: text('outcome_at'),
+  incomeMinor: integer('income_minor'),
+  currency: text('currency'),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.runId] }),
+  index('noah_proposal_ledger_sent').on(t.outcome, t.sentAt),
+]);
+
 // 本人確認の書類の「投函口の箱」（作業票 292）。封をした中身は R2。表は、種類・国・期限・大きさだけ。DDL は drizzle/0096_noah_identity_seals.sql。
 export const noahIdentitySeals = sqliteTable('noah_identity_seals', {
   id: text('id').primaryKey().notNull(),
