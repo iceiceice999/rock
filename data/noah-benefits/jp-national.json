@@ -1,0 +1,249 @@
+{
+  "schema": "noah-benefits/1",
+  "country": "JP",
+  "items": [
+    {
+      "id": "nenkin-seikatsusha-shien",
+      "name": "老齢・補足的老齢年金生活者支援給付金",
+      "kind": "benefit",
+      "cadence": "monthly",
+      "office": "年金事務所",
+      "sourceUrl": "https://www.nenkin.go.jp/section/faq/jukyu/seido/sonota-kyufu/shienkyufukin/shikyuyouken/shikyuyouken01.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "ageYears",
+          "op": ">=",
+          "value": 65,
+          "sourceText": "65歳以上の老齢基礎年金の受給者"
+        },
+        {
+          "field": "pension",
+          "op": "==",
+          "value": "old-age",
+          "sourceText": "65歳以上の老齢基礎年金の受給者"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    },
+    {
+      "id": "shogai-nenkin-seikatsusha-shien",
+      "name": "障害年金生活者支援給付金",
+      "kind": "benefit",
+      "cadence": "monthly",
+      "office": "年金事務所",
+      "sourceUrl": "https://www.nenkin.go.jp/service/jukyu/tetsuduki/sonota-kyufu/shienkyufukin/seikyu/syougaiizoku.files/leaflet.pdf#page=3",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "pension",
+          "op": "==",
+          "value": "disability",
+          "sourceText": "障害基礎年金"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    },
+    {
+      "id": "izoku-nenkin-seikatsusha-shien",
+      "name": "遺族年金生活者支援給付金",
+      "kind": "benefit",
+      "cadence": "monthly",
+      "office": "年金事務所",
+      "sourceUrl": "https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/shienkyufukin/izoku.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "pension",
+          "op": "==",
+          "value": "survivor",
+          "sourceText": "遺族基礎年金を受けている"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    },
+    {
+      "id": "mishikyu-nenkin",
+      "name": "未支給年金（近年に亡くなった方の分）",
+      "kind": "benefit",
+      "cadence": "once",
+      "office": "年金事務所",
+      "sourceUrl": "https://www.nenkin.go.jp/service/jukyu/tetsuduki/kyotsu/jukyu/20140731-01.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "pensionerDied5y",
+          "op": "==",
+          "value": true,
+          "sourceText": "年金を受けていた方が亡くなった当時"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [
+        "亡くなった方の年金証書",
+        "続柄を確認できる書類"
+      ],
+      "deadlineNote": null
+    },
+    {
+      "id": "furikae-kasan",
+      "name": "振替加算",
+      "kind": "benefit",
+      "cadence": "monthly",
+      "office": "年金事務所",
+      "sourceUrl": "https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/kakyu-hurikae/20150401.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "pension",
+          "op": "==",
+          "value": "old-age",
+          "sourceText": "老齢基礎年金を受給する資格を得たとき"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    },
+    {
+      "id": "kougaku-kaigo",
+      "name": "高額介護サービス費・高額介護予防サービス費",
+      "kind": "refund",
+      "cadence": "monthly",
+      "office": "市区町村の介護保険窓口",
+      "sourceUrl": "https://www.mhlw.go.jp/web/t_doc?dataId=82998034&dataType=0&pageNo=1",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "careCertified",
+          "op": "==",
+          "value": true,
+          "sourceText": "要介護被保険者が受けた居宅サービス"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    },
+    {
+      "id": "kaigo-futan-gendo",
+      "name": "介護保険の負担限度額認定（非課税世帯向け）",
+      "kind": "reduction",
+      "cadence": "ongoing",
+      "office": "市区町村の介護保険窓口",
+      "sourceUrl": "https://www.city.yokohama.lg.jp/faq/kukyoku/kenko/kaigo-hoken/20211015160724252.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "taxExempt",
+          "op": "==",
+          "value": true,
+          "sourceText": "市民税非課税世帯"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    },
+    {
+      "id": "kaigo-jutaku-kaishu",
+      "name": "介護保険の住宅改修費",
+      "kind": "refund",
+      "cadence": "once",
+      "office": "市区町村の介護保険窓口",
+      "sourceUrl": "https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2239.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "careCertified",
+          "op": "==",
+          "value": true,
+          "sourceText": "要介護認定・要支援認定を受けた方"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": "工事前にお住まいの市区町村の窓口に確認してください。"
+    },
+    {
+      "id": "kaigo-fukushi-yogu",
+      "name": "介護保険の福祉用具購入費",
+      "kind": "refund",
+      "cadence": "once",
+      "office": "市区町村の介護保険窓口",
+      "sourceUrl": "https://www.city.mutsu.lg.jp/kurashi/fukushi/kaigo/service/kaigokyuhu.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "careCertified",
+          "op": "==",
+          "value": true,
+          "sourceText": "介護認定を受けていることが必要条件"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [
+        "購入の領収書",
+        "福祉用具のパンフレットなどの写し"
+      ],
+      "deadlineNote": null
+    },
+    {
+      "id": "shogaisha-kojo-nintei",
+      "name": "障害者控除の対象者認定（65歳以上の本人）",
+      "kind": "deduction",
+      "cadence": "yearly",
+      "office": "市区町村の障害者控除対象者認定窓口",
+      "sourceUrl": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1160.htm",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "ageYears",
+          "op": ">=",
+          "value": 65,
+          "sourceText": "年齢が満65歳以上の人"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    },
+    {
+      "id": "konenrei-koyo-keizoku",
+      "name": "高年齢雇用継続給付",
+      "kind": "benefit",
+      "cadence": "monthly",
+      "office": "ハローワーク",
+      "sourceUrl": "https://www.nenkin.go.jp/service/jukyu/seido/roureinenkin/koyou-chosei/20140421-02.html",
+      "sourceCheckedOn": "2026-12-24",
+      "conditions": [
+        {
+          "field": "ageYears",
+          "op": ">=",
+          "value": 60,
+          "sourceText": "60歳以上65歳未満の雇用保険の被保険者"
+        }
+      ],
+      "needsOfficeCheck": true,
+      "amountNote": null,
+      "bring": [],
+      "deadlineNote": null
+    }
+  ]
+}

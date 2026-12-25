@@ -55,6 +55,55 @@
 - 2026-12-05 17:38 に足した物: 本番の開始の点検（task 185）、規約（task 186）、埋め込みページと共有の決まりの数（task 187）、運営の見張り（task 188）、一般に開く前の守り（task 189）。進め方は [Codex への指示書](../noah/compute-pool-codex-playbook-20261205.md)、iPhone のアプリの形は [iPhone の参加アプリの設計書](../noah/compute-pool-iphone-app-20261205.md)。
 - 設定（全部が既定で閉）: `NOAH_COMPUTE_POOL_COMPANY`、`NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY`、`NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX`、`NOAH_COMPUTE_POOL_LLM`。
 
+## 速い便（2026-12-14）
+
+本人の言葉（2026-12-14 の音声メモ）:「スピード変えてあげたいよね」「並列計算だったら」「複数台の携帯でやればいいんじゃない？」。設計は 2026-12-14 の設計書（`docs/noah/memo-20261214-design.md`）の 9 章です（作業票 300）。
+
+速い便は、みんなの計算の依頼に付ける速さです。速さは `normal`（ふつう。今までのまま）、`express`（速い便）、`express-wide`（もっと速く）の 3 つです。つなげる数は無限のままで、追加の払いは速さに付けます（設計書の K2）。
+
+速い便は、次の 3 つの仕組みで速くなります。
+
+1. **先に配る。** 端末が仕事を取りに来た時、利用者の速い便のロットを、利用者のふつうのロットより先に配ります。見本ロットは今のまま一番先です。会社の仕事は今のまま、利用者の仕事の後です。
+2. **重ねがけ。** 速い便のロットは、最初から `replication + expressHedge` 台（候補では 2 + 1 = 3 台）に出します。持ち主の違う 2 台の結果がそろった時点で合格にし、遅い 1 台を待ちません。遅い 1 台の割り当ては、その時点で終わります。その端末の次の連絡には「この割り当ては終了しました」と返し、放置の回数には数えません。同じロットで同じ持ち主を 2 回数えない決まりと、依頼した人自身の端末に配らない決まりは、そのままです。
+3. **上乗せ。** 合格したロットごとに、採用した端末の持ち主へ、上乗せの計算枠を払います。払うのは依頼した人です。依頼の時に、ふつうの分と上乗せの最大の分を、まとめて預かります。割り切れない端数は、ふつうの分と同じく、みんなの計算の口（`pool:treasury`）へ入ります。合格しなかったロットの分と、払わなかった上乗せは、精算の時に全部戻ります。台帳の合計は変わりません。
+
+幅は、1 人あたり、同時に速い便として進むロットの数です。依頼した人のまだ合格していない速い便のロットを古い順に並べ、先頭から幅の数までが速い便として扱われます。幅を超えた分のロットは、ふつうの順で進みます（止まりません）。先頭のロットが合格すると、次のロットが幅に入ります。
+
+| 段 | `speed` | 幅（候補） | 上乗せ（候補） | 使える人 |
+| --- | --- | --- | --- | --- |
+| ふつう | `normal` | — | 0% | 今までどおり |
+| 速い便 | `express` | 5（`expressWidth`） | 50%（`expressSurchargeBps` 5000） | Noah用eSIMの利用権がある人 |
+| もっと速く | `express-wide` | 30（`expressWideWidth`） | 100%（`expressWideSurchargeBps` 10000） | Noah用eSIMの利用権がある人が、依頼の時に選ぶ |
+
+数字は全部、候補です（`lib/noah-compute-pool-config.ts`）。変えるのは本人です。
+
+- **切り替え** `NOAH_COMPUTE_EXPRESS=on`。`NOAH_COMPUTE_POOL=on` の時だけ効きます（`drain` と閉の時は効きません）。既定は閉です。閉の間は、速い便の依頼を断り（503）、配る順・重ねがけ・上乗せのどれも動かず、新しい列も読みません。
+- **見積もり** 入口 `/api/noah/shared-compute/pool` の `action: 'estimate'` が、依頼の前に「ふつう n 枠・速い便 最大 m 枠・もっと速く 最大 m 枠」を返します。依頼（`action: 'submit'`）は `speed` を受け付けます。画面は「仕事を頼む」の所に「ふつう／速い便／もっと速く」と見積もりを出します。切り替えが閉の間は出しません。
+- **表** `noah_compute_pool_jobs` に列 `speed`（既定 `'normal'`）と `surcharge_bps`（既定 0）を足しました（`drizzle/0098_noah_compute_express.sql` と `drizzle-main/` の同じ物。足すだけ）。上乗せの率は依頼の時の値を列に残すので、後で候補の数が変わっても、預かった分と払う分は合います。
+- **利用権** 速い便は、Noah用eSIMの利用権がある人だけが選べます（`lib/esim-cloud-access.ts` の `listActive`。`lib/noah-plan-server.ts` と同じ読み方）。読めない時は「無い」として扱います。
+
+### 鍵を使う工程は、人の端末へ出さない（設計書 9.2）
+
+音声メモには「預かった鍵で、眠っているスマホがログインして働く」という案がありました。この形は作りません。理由は 3 つです。
+
+1. 鍵やログインした状態が、他人の端末に入ります。改造した端末なら取り出せます。口座の乗っ取りにつながります。
+2. 同じ口座に、別々の場所の何台もから同時にログインすると、多くのサービスは不正と見て口座を止めます。本人が仕事の場を失います。
+3. 相手のサービスの規約に反するおそれが高いです。
+
+速い便でも、人の端末へ出すのは公開の下ごしらえだけです。依頼が範囲（`dataScope`）や置き場所（`placement`）を示した時、`public` と `grid_allowed` でなければ、ふつうでも速い便でも断ります（403）。鍵を使う工程（ログイン・応募・登録・納品）は、本人の端末か会社の実行環境で、1 つの口座につき同時に 1 つだけ動かします。本人の眠っているスマホが本人の鍵で本人の仕事を進める形は、作業票 303 に書きます（今回は作りません）。
+
+### Jevの合格条件（速い便）
+
+- 両方が待っている時に、利用者の速い便のロットが、利用者のふつうのロットより後に配られた件数 0。見本ロットより先に配られた件数 0。会社の仕事に待たされた件数 0。
+- 台帳のずれ 0（発行の合計 − 失効の合計 ＝ 残りの合計）。預かりより多く払った件数 0。余りを返さなかった件数 0。
+- 重ねがけでも、同じロットで同じ持ち主を 2 回数えた合格 0。依頼した人自身の端末への割当 0。
+- 1 人の進行中の速い便のロットが、幅を超えた件数 0。
+- 範囲が `public` でない依頼を、速い便で受けた件数 0。
+- eSIM の利用権が無い人の速い便を受けた件数 0。
+- 切り替えが閉じている時、今ある試験の差分 0（30 人・40 台の模擬を含む）。開いた時の模擬で、速い便の終わる時刻が、同じ条件のふつうより遅い件数 0。
+
+試験は `tests/noah-compute-pool-express.test.mjs` です。上の条件ごとに、条件が崩れると落ちる試験を置いています。
+
 ## 本人確認
 
 依頼・参加登録では、発行済みのNoah用eSIMクラウド利用権を検査する。登録済み端末の割当・返却は、その端末に発行したトークンを検査する。計算受付を試験だけに開く場合は、利用権の所有者に対応する試験用 `ownerScope` を列挙する。Macの模擬eSIMは本番で有効な利用権を発行しない。
@@ -68,12 +117,13 @@
 | `NOAH_COMPUTE_POOL_OWNER_SCOPES` | 任意。カンマ区切りの試験用ID。設定した時は、その人だけが参加できる（30人→100人→300人の試行用） |
 | `NOAH_COMPUTE_POOL_STARTER_POINTS` | はじめの枠（1人1回）。既定0 |
 | `NOAH_COMPUTE_POOL_MONTHLY_POINTS` | 月額契約がある人の月の基本枠。既定0 |
+| `NOAH_COMPUTE_EXPRESS` | `on` で速い便を開く。`NOAH_COMPUTE_POOL=on` の時だけ効く。未設定は閉（2026-12-14） |
 
 そのほかの値（ロットの値段、期限、上限、信頼の条件）は `lib/noah-compute-pool-config.ts` の既定を使う。
 
 ## 動作確認
 
-`node --experimental-strip-types --test tests/noah-compute-points.test.mjs tests/noah-compute-pool.test.mjs tests/noah-compute-pool-runner.test.mjs tests/noah-compute-pool-sim.test.mjs`。最後の1本は、30人・40台（うち不正3台・不安定4台）の模擬で、計算枠の保存と不正の検出を通しで確かめる。参加プログラムの試験は、別プロセスの参加プログラム3台がHTTPで依頼を仕上げる通し試験を含む。止め方と開く順番は[設計書の11章](../noah/compute-pool-design.md#11-運用)。
+`node --experimental-strip-types --test tests/noah-compute-points.test.mjs tests/noah-compute-pool.test.mjs tests/noah-compute-pool-runner.test.mjs tests/noah-compute-pool-sim.test.mjs tests/noah-compute-pool-express.test.mjs`。最後の1本は、30人・40台（うち不正3台・不安定4台）の模擬で、計算枠の保存と不正の検出を通しで確かめる。参加プログラムの試験は、別プロセスの参加プログラム3台がHTTPで依頼を仕上げる通し試験を含む。止め方と開く順番は[設計書の11章](../noah/compute-pool-design.md#11-運用)。
 
 [API](../../app/api/noah/shared-compute/pool/route.ts)・[台帳](../../lib/noah-compute-points.ts)・[配分と検収](../../lib/noah-compute-pool-store.ts)・[参加プログラム](../../public/noah-shared-compute/pool-runner.mjs)・[表](../../drizzle/0067_noah_compute_pool.sql)
 
