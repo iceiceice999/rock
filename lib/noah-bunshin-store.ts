@@ -106,7 +106,10 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
       table: 'pairs', fields,
       guard: { sql: "(SELECT COUNT(*) FROM noah_bunshin_pairs WHERE owner_id=? AND state<>'ended' AND expires_at>?) < ?", values: [owner, now, L.pairsPerOwner] },
     }]),
-    expirePairs: (now: number) => write("UPDATE noah_bunshin_pairs SET state='ended',end_reason='expired',ended_at=?,invite_sha256=NULL,revision=revision+1 WHERE state<>'ended' AND expires_at<=?", now, now),
+    expirePairs: (now: number) => db.batch([
+      bind("UPDATE noah_bunshin_pairs SET state='ended',end_reason='expired',ended_at=?,invite_sha256=NULL,revision=revision+1 WHERE state<>'ended' AND expires_at<=?", [now, now]),
+      bind("UPDATE noah_bunshin_questions SET valid_until=?,updated_at=?,revision=revision+1 WHERE state='given' AND valid_until>? AND pair_id IN (SELECT id FROM noah_bunshin_pairs WHERE expires_at<=?)", [now, now, now, now]),
+    ]),
     restIdle: (now: number) => rows<{ owner_id: string }>(
       "UPDATE noah_bunshin_owners SET state='resting',rest_reason='idle',updated_at=?,revision=revision+1 WHERE state='on' AND last_seen_at<=? RETURNING owner_id", now, now - L.idleRestMs),
     ownerPage: (after: string) => rows<BunshinOwner>('SELECT * FROM noah_bunshin_owners WHERE owner_id>? ORDER BY owner_id LIMIT 200', after),
@@ -114,9 +117,9 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
     gate: (owner: string, topic: BunshinGateTopic) => first<BunshinGate>('SELECT * FROM noah_bunshin_gates WHERE owner_id=? AND topic=?', owner, topic),
     given: (owner: string) => rows<BunshinQuestion>(
       "SELECT * FROM noah_bunshin_questions WHERE owner_id=? AND answer_kind='decided' ORDER BY created_at DESC, rowid DESC LIMIT ?", owner, L.listRows),
-    givenOutcomes: (owner: string, topic: BunshinTopic) => rows<{ outcome: 'hit' | 'miss' }>(
-      "SELECT outcome FROM noah_bunshin_questions WHERE owner_id=? AND topic_effective=? AND answer_kind='decided' AND outcome IN ('hit','miss') ORDER BY created_at DESC, rowid DESC LIMIT ?",
-      owner, topic, L.autoCloseWindow),
+    givenOutcomes: (owner: string, topic: BunshinTopic, corrected: string) => rows<{ id: string; outcome: 'hit' | 'miss' | null }>(
+      "SELECT id,outcome FROM noah_bunshin_questions WHERE owner_id=? AND topic_effective=? AND answer_kind='decided' AND (outcome IN ('hit','miss') OR id=?) ORDER BY created_at DESC, rowid DESC LIMIT ?",
+      owner, topic, corrected, L.autoCloseWindow),
     seeGiven: (owner: string, ids: string[], now: number) => write(
       `UPDATE noah_bunshin_questions SET seen_at=? WHERE owner_id=? AND answer_kind<>'ask' AND seen_at IS NULL AND id IN (${ids.map(() => '?').join(',')})`,
       now, owner, ...ids),

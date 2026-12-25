@@ -180,20 +180,28 @@ export function createBunshinShadow(deps: {
           state: 'new', created_at: now, updated_at: now } },
       );
     }
-    if (!await store.atomic(puts, [
+    const ownerWhere = { owner_id: owner, revision: settings.revision };
+    const guards: NonNullable<Parameters<typeof store.atomic>[1]> = [
       { table: 'questions', where: key },
-      { table: 'owners', where: { owner_id: owner, revision: settings.revision } },
-    ], addStatement ? store.remaining(owner, 1) : undefined)) throw conflict();
-    if (addStatement) await compare(owner, now).catch(() => undefined);
-    if (!given || corrected) await send(row.asker_id, 'bunshin-answer:' + id);
-    if (corrected && bunshinAutoClose((await store.givenOutcomes(owner, row.topic_effective)).map((item) => item.outcome))) {
-      const gate = await store.gate(owner, row.topic_effective as BunshinGateTopic);
-      if (gate?.decided_open) {
-        const where = { owner_id: owner, topic: gate.topic, revision: gate.revision };
-        await store.atomic([{ table: 'gates', where, fields: { decided_open: 0, decided_closed_reason: 'auto_miss',
-          updated_at: now, revision: gate.revision + 1 } }], [{ table: 'gates', where }]);
+      { table: 'owners', where: ownerWhere },
+    ];
+    puts.push({ table: 'owners', where: ownerWhere, fields: { revision: settings.revision + 1, updated_at: now } });
+    if (corrected) {
+      const correctedOutcomes = (await store.givenOutcomes(owner, row.topic_effective, id))
+        .map((item) => item.id === id ? 'miss' as const : item.outcome).filter((item) => item !== null);
+      if (bunshinAutoClose(correctedOutcomes)) {
+        const gate = await store.gate(owner, row.topic_effective as BunshinGateTopic);
+        if (gate?.decided_open) {
+          const where = { owner_id: owner, topic: gate.topic, revision: gate.revision };
+          guards.push({ table: 'gates', where });
+          puts.push({ table: 'gates', where, fields: { decided_open: 0, decided_closed_reason: 'auto_miss',
+            updated_at: now, revision: gate.revision + 1 } });
+        }
       }
     }
+    if (!await store.atomic(puts, guards, addStatement ? store.remaining(owner, 1) : undefined)) throw conflict();
+    if (addStatement) await compare(owner, now).catch(() => undefined);
+    if (!given || corrected) await send(row.asker_id, 'bunshin-answer:' + id);
   }
 
   async function withdraw(asker: string, id: string, revision: unknown, now: number) {
@@ -235,7 +243,8 @@ export function createBunshinShadow(deps: {
   async function asked(asker: string, now: number) {
     return Promise.all((await store.askedQuestions(asker)).map(async (row) => {
       const given = row.answer_kind === 'decided';
-      const expired = given && (row.valid_until ?? 0) <= now;
+      const pair = given ? await store.pair(row.pair_id, asker) : null;
+      const expired = given && ((row.valid_until ?? 0) <= now || !pair || pair.state !== 'active' || pair.expires_at <= now);
       const reasonText = row.shadow ? WAIT_MESSAGE : given ? row.outcome === 'miss' ? CORRECTED_MESSAGE
         : row.answer_value === 'ok' ? '前に決めた事です: 進めてよい。' : '前に決めた事です: だめ。'
         : bunshinAskText[row.answer_reason ?? 'unknown'];

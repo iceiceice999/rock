@@ -36,7 +36,7 @@ export function bunshinWorld(t, { open = true, replies = [], model = true, answe
       prompts.push(prompt);
       const reply = replies.shift();
       if (reply instanceof Error) throw reply;
-      return JSON.stringify(reply ?? {});
+      return JSON.stringify(typeof reply === 'function' ? await reply(prompt) : reply ?? {});
     } : null,
     notify: async (who, source) => { notices.push({ who, source }); },
   });

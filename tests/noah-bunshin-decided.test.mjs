@@ -115,8 +115,19 @@ void test('two actual misses close the affected gate, invalidate replies and tel
   const second = await ask(w, pairId, '一覧の見出しは短い方で確定しますか？');
   assert.equal(second.state, 'given');
   w.as(OWNER);
-  await post(w, { action: 'verdict', questionId: first.id, revision: first.revision, verdict: 'no' });
-  await post(w, { action: 'verdict', questionId: second.id, revision: second.revision, verdict: 'conditional', note: '本人が見てから' });
+  await post(w, { action: 'verdict', questionId: first.id, revision: first.revision, verdict: 'conditional', note: '本人が見てから' });
+  const comparing = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  w.replies.push(async () => {
+    comparing.resolve();
+    await release.promise;
+    return { relations: [] };
+  });
+  const correction = post(w, { action: 'verdict', questionId: second.id, revision: second.revision, verdict: 'no' });
+  await comparing.promise;
+  assert.equal(w.rows('gates')[0].decided_open, 0);
+  release.resolve();
+  await correction;
   assert.deepEqual(w.rows('gates').map((row) => [row.topic, row.decided_open, row.decided_closed_reason]), [['work', 0, 'auto_miss'], ['plan', 1, null]]);
   assert.equal(w.notices.filter(({ who }) => who === OTHER).length, 2);
   responses(w);
@@ -191,4 +202,17 @@ void test('ending a pair expires its waiting and given rows together', async (t)
   const state = (await w.get()).body.asked;
   assert.equal(state.find(({ id }) => id === given.id).answer.expired, true);
   assert.equal(state.find(({ id }) => id === waiting.id).state, 'expired');
+});
+
+void test('a reply cannot outlive the pair expiration, even before the next tick', async (t) => {
+  const w = bunshinWorld(t, { answerOpen: true });
+  const pairId = await prepare(w);
+  w.sql.prepare('UPDATE noah_bunshin_pairs SET expires_at=? WHERE id=?').run(NOW + DAY, pairId);
+  responses(w);
+  await ask(w, pairId);
+  w.advance(DAY);
+  assert.equal((await w.get()).body.asked[0].answer.expired, true);
+  await w.service.tick();
+  assert.equal(w.rows('pairs')[0].end_reason, 'expired');
+  assert.equal(w.rows('questions')[0].valid_until, w.now());
 });
