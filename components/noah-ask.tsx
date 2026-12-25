@@ -182,19 +182,19 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
     const askId = operation.current?.body === content ? operation.current.id : crypto.randomUUID();
     operation.current = { id: askId, body: content };
     try {
-      let status: number, failure: string | undefined;
+      let status: number, failure: string | undefined, waiting: string | undefined;
       if (sendTo) ({ status, error: failure } = await sendTo(askId, request));
       else {
         const response = await fetch('/api/noah/ask', {
           method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) },
           body: JSON.stringify({ id: askId, ...request, screen: noahScreenKind(window.innerWidth) }),
         });
-        const body = await response.json() as { error?: string };
-        status = response.status; failure = body.error;
+        const body = await response.json() as { error?: string; notice?: string };
+        status = response.status; failure = body.error; waiting = body.notice;
       }
       operation.current = null;
       if (status === 202 || status === 200) {
-        setConfirming(null); setNotice('受け付けました。'); onAsked(askId);
+        setConfirming(null); setNotice(waiting ?? '受け付けました。'); onAsked(askId);
         // 成果は、同じ画面の下の「仕事」に届く。頼んだ直後に、そこまで画面を動かす（前は、長い道具の一覧の下まで自分で探す必要があった）。
         if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => document.getElementById('noah-agent-work')?.scrollIntoView?.({
           block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',

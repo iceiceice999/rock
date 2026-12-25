@@ -37,6 +37,8 @@ export type NoahRemoteExecution = {
   modelCalls: number; toolCalls: number; inputTokens: number; outputTokens: number;
   chargeMinor: 0; verification: 'relay_observed_unverified';
   startedAt?: number; completedAt?: number;
+  /** 順番を待つ依頼を、後から始めるための、入力の全部と、本人が確かめた印（NOAH_PLAN_LIMITS が開いている時だけ）。始めた時・終えた時に消す。 */
+  waiting?: { input: Record<string, unknown>; confirm: boolean };
   /** 成果の文（文字として出す。HTML として解釈しない）。truncated: 長いので切った。attachments: 添付の数。images: 検査済みラスター画像の実体。 */
   result?: NoahReceivedResult;
   /** 成果に添える 1 行（「<host> の <道具> が返した内容です。費用 0。」）。 */
@@ -54,6 +56,7 @@ const head = (value: string, chars: number) => Array.from(value).slice(0, chars)
 export function createNoahRemoteWork(id: string, input: {
   connectionId: string; familyKey: string; digest: string; agentName: string;
   host: string; tool: string; toolSha256: string; toolsSha256: string; args: Record<string, unknown>; inputSha256: string;
+  waiting?: NoahRemoteExecution['waiting'];
 }, at: number): WorkJob {
   const prompt = head(`${input.tool} ${JSON.stringify(input.args)}`, 1000), now = iso(at);
   return {
@@ -64,6 +67,7 @@ export function createNoahRemoteWork(id: string, input: {
       connectionId: input.connectionId, familyKey: input.familyKey, digest: input.digest, mode: 'form', prompt, inputSha256: input.inputSha256,
       toolsSha256: input.toolsSha256, host: input.host, tool: input.tool, toolSha256: input.toolSha256,
       state: 'queued', used: [], modelCalls: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0, chargeMinor: 0, verification: 'relay_observed_unverified',
+      ...(input.waiting ? { waiting: input.waiting } : {}),
     },
   };
 }
@@ -72,7 +76,9 @@ export function createNoahRemoteWork(id: string, input: {
 export function startNoahRemoteWork(job: WorkJob, at: number): WorkJob {
   const current = job.noahRemote;
   if (job.templateId !== NOAH_REMOTE_TEMPLATE || !current || current.state !== 'queued') return job;
-  return { ...job, noahRemote: { ...current, state: 'running', startedAt: at }, revision: job.revision + 1, updatedAt: iso(at) };
+  const next: NoahRemoteExecution = { ...current, state: 'running', startedAt: at };
+  delete next.waiting;
+  return { ...job, noahRemote: next, revision: job.revision + 1, updatedAt: iso(at) };
 }
 
 export type NoahRemoteOutcome =
@@ -88,6 +94,7 @@ export function finishNoahRemoteWork(job: WorkJob, outcome: NoahRemoteOutcome, a
   if (job.templateId !== NOAH_REMOTE_TEMPLATE || !current || !['queued', 'running'].includes(current.state)) return job;
   const used = outcome.used ?? [];
   const next: NoahRemoteExecution = { ...current, state: outcome.state, used, toolCalls: used.length, completedAt: at };
+  delete next.waiting;
   if (outcome.state === 'returned') {
     next.result = outcome.result;
     next.note = outcome.note;

@@ -9,7 +9,8 @@
  * 2026-12-13（task 279）の本人の決定: 有料は「eSIM（月 800 円）の人」。有料かどうかは、定期便の台帳か、eSIM の利用権の、どちらかが真なら真（noahPlanSourceWithEsim）。
  * 切り替え NOAH_PLAN_LIMITS は、今のまま閉じておく（開けるのは本人）。
  */
-import { NOAH_PLAN_CARDS, type NoahPlan } from './noah-shelf.ts';
+import type { IntakeDependencies } from './noah-intake-sync.ts';
+import { NOAH_DEVICE_ACTIVE, NOAH_PLAN_CARDS, type NoahDeviceKind, type NoahPlan } from './noah-shelf.ts';
 
 /** 本人が有料なら true、無料なら false。今は読めない（台帳が開いていない）なら null で、読み方が無い時と同じに扱う（料金ごとの数を使わない）。 */
 export type NoahPlanSource = (owner: string) => Promise<boolean | null>;
@@ -59,3 +60,34 @@ export const NOAH_SAME_PACKAGE = `SELECT 1 AS ok FROM noah_package_connections p
 /** カードから始めた接続か: そのカードが確かめた物で、この系列を工程に持つ時だけ、カードの中の接続として数える。 */
 export const NOAH_CARD_OF_FAMILY = `SELECT 1 AS ok FROM noah_package_steps s JOIN noah_packages p ON p.id = s.package_id
  WHERE s.package_id = ? AND s.kind = 'family' AND s.ref = ? AND p.status = 'verified' LIMIT 1`;
+
+// ---------------------------------------------------------------------------
+// 1 台で同時に動かせる Agent の数（端末の種類ごと。W-mii-hardware-4）。切り替えは、料金の数と同じ NOAH_PLAN_LIMITS。
+// 料金の読み方（source）には依らない。「動いている」は、相手のサーバーで実行中の依頼（noah_asks）を、接続ごとに 1 と数えた物。
+// 依頼の行は、どの端末から頼んだかを持たないので、本人の全部の依頼を 1 台の分として数える（仮の決め）。
+// ---------------------------------------------------------------------------
+
+/** 登録した端末の記録（取り消していない物）に、マイコンがあるか。種類は、登録の入口が確かめて書く（lib/noah-launch.ts の enroll。今受けるのは Mac だけ）。 */
+const NOAH_MAICON_DEVICE = "SELECT 1 AS ok FROM noah_runner_devices WHERE owner_id = ? AND platform = 'maicon' AND revoked_at IS NULL LIMIT 1";
+/** 端末の種類と上限。切り替えが閉じている時は null（数えない）。画面が送った値は使わない。記録が無い時・読めない時は phone。 */
+export async function noahDeviceActive(db: IntakeDependencies['db'], limits: NoahPlanLimits | undefined, owner: string): Promise<{ device: NoahDeviceKind; limit: number } | null> {
+  if (limits?.open !== true) return null;
+  let device: NoahDeviceKind = 'phone';
+  try { if (await db.prepare(NOAH_MAICON_DEVICE).bind(owner).first()) device = 'maicon'; } catch { /* 小さい方の数にする。 */ }
+  return { device, limit: NOAH_DEVICE_ACTIVE[device] };
+}
+
+/** 今動いている Agent の数。? は、本人・実行の場がまだあると見る lease の下限。 */
+export const NOAH_ACTIVE_LIVE = "SELECT COUNT(DISTINCT connection_id) AS live FROM noah_asks WHERE owner_id = ? AND finished_at IS NULL AND state = 'running' AND lease_until >= ?";
+/** ほかの Agent のうち、動いている物と、待っている物の数。? は、lease の下限・待ちと見る受付の時刻の下限。 */
+const others = (owner: string, connection: string, before = '') => `(SELECT COUNT(DISTINCT o.connection_id) FROM noah_asks o
+  WHERE o.owner_id = ${owner} AND o.connection_id <> ${connection} AND o.finished_at IS NULL
+    AND ((o.state = 'running' AND o.lease_until >= ?) OR (o.state = 'queued' AND o.stop_requested = 0 AND o.created_at >= ?${before})))`;
+/**
+ * 依頼の行（noah_asks）から見て、先に居る Agent の数。先に受け付けた待ちも数えるので、後から来た依頼は追い越さない。
+ * その Agent がもう動いている時は 0（動く Agent の数が増えない）。? は、lease の下限・lease の下限・待ちと見る受付の時刻の下限。
+ */
+export const NOAH_ACTIVE_AHEAD = `(CASE WHEN EXISTS (SELECT 1 FROM noah_asks r WHERE r.owner_id = noah_asks.owner_id AND r.connection_id = noah_asks.connection_id
+  AND r.finished_at IS NULL AND r.state = 'running' AND r.lease_until >= ?) THEN 0 ELSE ${others('noah_asks.owner_id', 'noah_asks.connection_id', ' AND (o.created_at < noah_asks.created_at OR (o.created_at = noah_asks.created_at AND o.id < noah_asks.id))')} END)`;
+/** 行を入れる前に見る、ほかの Agent の数。? の先頭の 2 つは、本人・接続。 */
+export const NOAH_ACTIVE_OTHERS = others('?', '?');
