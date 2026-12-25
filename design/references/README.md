@@ -147,12 +147,12 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 
 ### Agent を作る画面の見本 3 つ（2026-12-25）
 
-- **見本** `components/eve-create-instrument.html`（計器・研究所）、`components/eve-create-lineage.html`（遺伝子・継承）、`components/eve-create-focus.html`（一点集中）。3 つを並べて見る 1 枚は `components/eve-create-compare.html`。写真 18 枚（3 見本 × 3 場面 × 390 px・1280 px）は `components/eve-create-shots/`。
-- **決まり** R-eve-create-screen-02 の見本。仮の決めで「一点集中」を製品に入れた。別の型へ替える時は、ここを見比べる。
+- **見本** `components/eve-create-instrument.html`（計器・研究所）、`components/eve-create-lineage.html`（遺伝子・継承）、`components/eve-create-focus.html`（一点集中）。3 つを並べて見る 1 枚は `components/eve-create-compare.html`。写真 27 枚（3 見本 × 3 場面 × 390 px・1280 px・1440 px）は `components/eve-create-shots/`。並べた 1 枚の下に、Eve の絵柄 3 つと、今の歩く絵、選ばなかった案がある。
+- **決まり** R-eve-create-screen-02・05〜07。本人が 1 つ選ぶまで、製品の画面の型・トラ・見出しを変えない。勧める型は「一点集中」。1 枚目は、会話の途中の画面。残りの仕事は作業票 [362](../../codex/tasks/362-eve-create-screen.md)。
 - **取り入れる事** 計器は、細い罫線・等幅の数字・終わると左から光る 4 つの枠。遺伝子は、言葉に合う部品の点だけが光り、線で Eve に集まる形（点の名前は `lib/noah-business.ts` と `lib/noah-hands.ts` にある物だけ）。一点集中は、絵・見出し・入力欄だけを出し、ほかは「＋」と下の 1 行に置く形。
 - **使う所** Agent を作る画面（`components/noah-engineering-eve.tsx`）。
-- **確かめる点** 390 px と 1280 px で横にはみ出さない。押す所は 44 px 以上。強い色の押す所は 1 場面に 1 つ。光る工程は、本当に終わった物だけ。今ある操作が 1 つも消えていない。動きを減らす設定で動かない。
-- **見方** ブラウザで開く。`?scene=before|chat|plan` で場面、計器と遺伝子は `?figure=tiger` で Noah のトラに替わる。
+- **確かめる点** 390 px・1280 px・1440 px で横にはみ出さない。押す所は 44 px 以上。強い色の押す所は 1 場面に 1 つ。光る工程は、本当に終わった物だけ。今ある操作が 1 つも消えていない。動きを減らす設定で動かない。
+- **見方** ブラウザで開く。`?scene=before|chat|plan` で場面、`?figure=tiger` で Noah のトラに替わる（3 つとも）。
 - **出典** Claude が作った見本。中の文は作り物の例で、押しても外へは何も送らない。
 
 ## 追記用の型

@@ -78,9 +78,9 @@ body:not([data-scene=before]) .field0{height:236px;margin-bottom:12px}.steps sma
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body data-scene="before" data-figure="eve">
+<body data-scene="chat" data-figure="eve">
 <!-- 見本。2026-12-25 に Claude が作った。文は作り物の例。押しても、外へは何も送らない。?scene=before|chat|plan、?figure=tiger、?bar=0（上の切り替えを隠す）。 -->
-<nav class="bar" aria-label="見本の切り替え"><strong>見本 · 遺伝子・継承</strong><button type="button" data-go="before">会話の前</button><button type="button" data-go="chat">会話の途中</button><button type="button" data-go="plan">設計案の後</button><button type="button" data-fig="eve">Eve</button><button type="button" data-fig="tiger">トラ</button></nav>
+<nav class="bar" aria-label="見本の切り替え"><strong>見本 · 遺伝子・継承</strong><button type="button" data-go="chat">会話の途中</button><button type="button" data-go="before">会話の前</button><button type="button" data-go="plan">設計案の後</button><button type="button" data-fig="eve">Eve</button><button type="button" data-fig="tiger">トラ</button></nav>
 <main class="wrap">
 <header class="head" data-in="before"><h1>what do u want？</h1><p>困りごとを渡すと、Eve が Agent を作って試します。</p></header>
 <ol class="steps" aria-label="Eve がする事"><li data-step="0"><i aria-hidden="true"></i>聞く <small data-word></small></li><li data-step="1"><i aria-hidden="true"></i>確かめ方 <small data-word></small></li><li data-step="2"><i aria-hidden="true"></i>部品 <small data-word></small></li><li data-step="3"><i aria-hidden="true"></i>作って試す <small data-word></small></li></ol>
@@ -100,11 +100,13 @@ body:not([data-scene=before]) .field0{height:236px;margin-bottom:12px}.steps sma
 <output class="toast" hidden></output>
 <script>
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],B=document.body,P=new URLSearchParams(location.search),q=$('#q');
-/* 本当に終わった工程だけ（lib/eve-figure.ts の eveWorkSteps と同じ決まり）。部品は、外の Agent が要る案なので、つながるまで終わりにしない。 */
+/* 本当に終わった工程だけ。部品は、外の Agent が要る案なので、つながるまで終わりにしない。 */
+/* 糸の形は、今の工程で決まる（R-eve-create-screen-04 の表）。始める前＝輪、聞く・確かめ方＝ひし形、部品・作って試す＝組んだ形。できた時のたまごは、この 3 場面には無い。 */
+const RING='M24 8C34 8 40 15 40 24S34 40 24 40 8 33 8 24 14 8 24 8Z',DIAMOND='M4 24H12L24 9 36 24 24 39 12 24M36 24H44',WOVEN='M6 10 24 24 42 10M6 38 24 24 42 38M6 10V38M42 10V38M6 24 24 10 42 24 24 38Z';
 const WORK={before:{done:[],now:0},chat:{done:[],now:0},plan:{done:[0,1],now:2}};
 let toastTimer;function toast(t){const o=$('.toast');o.textContent=t;o.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>o.hidden=true,2400)}
 function drafted(){const has=!!q.value.trim();$$('[data-needs-draft]').forEach(x=>x.disabled=!has);$$('[data-why]').forEach(x=>x.hidden=has);$$('[data-count]').forEach(x=>x.textContent=String(q.value.length).padStart(4,'0'));$$('[data-examples]').forEach(x=>x.classList.toggle('gone',has));window.onDraft?.()}
-function scene(s){if(!WORK[s])s='before';B.dataset.scene=s;$$('[data-in]').forEach(x=>x.hidden=!x.dataset.in.split(' ').includes(s));
+function scene(s){if(!WORK[s])s='chat';B.dataset.scene=s;$$('.thread path').forEach(x=>x.setAttribute('d',s==='before'?RING:WORK[s].now<2?DIAMOND:WOVEN));$$('[data-in]').forEach(x=>x.hidden=!x.dataset.in.split(' ').includes(s));
   $$('[data-step]').forEach(li=>{const i=+li.dataset.step,w=WORK[s],d=w.done.includes(i);li.dataset.state=d?'done':i===w.now?'now':'yet';i===w.now?li.setAttribute('aria-current','step'):li.removeAttribute('aria-current');$('[data-word]',li).textContent=d?'済み':i===w.now?'いま':'まだ'});
   $$('.bar [data-go]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.go===s));drafted()}
 function fig(f){B.dataset.figure=f==='tiger'&&$('.tiger')?'tiger':'eve';$$('[data-fig]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.fig===B.dataset.figure))}
