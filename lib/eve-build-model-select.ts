@@ -58,7 +58,7 @@ export function orderEveBuildCandidates({
   preferredModel,
   smallestFirst = false,
 }: {
-  workload: 'extract' | 'classify' | 'synthesize' | 'plan';
+  workload: 'extract' | 'classify' | 'synthesize' | 'plan' | 'reformat';
   place: 'cloud' | 'device';
   profile?: RockstarDeviceProfile;
   candidates?: readonly EveBuildCandidate[];
@@ -108,7 +108,7 @@ export function selectEveBuildModel({
   examples,
   measure,
 }: {
-  workload: 'extract' | 'classify' | 'synthesize' | 'plan';
+  workload: 'extract' | 'classify' | 'synthesize' | 'plan' | 'reformat';
   place: 'cloud' | 'device';
   profile?: RockstarDeviceProfile;
   candidates?: readonly EveBuildCandidate[];

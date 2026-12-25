@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { noahCharacter } from '@/lib/noah-companion';
 import { companionNameReuseEnabled, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_FIELDS, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_VERSION, type NoahProfileView } from '@/lib/noah-profile-contract';
+import { NOAH_COMPANION_SLOT } from '@/lib/noah-worn-character';
 import NoahCharacterCloset from './noah-character-closet';
 import NoahCompanionPortrait from './noah-companion-portrait';
 import { useNoahLocale } from './noah-locale';
@@ -33,7 +34,7 @@ export default function NoahCompanionProfile({ profile, companion, busy, error, 
     <Link className={styles.back} href="/noah"><ArrowLeft size={17}/>{t('ホームへ戻る')}</Link>
     <section className={styles.companionPanel}>
       <header className={styles.companionGreeting}>
-        <NoahCompanionPortrait characterId={companion.characterId} size={80} mood={busy ? 'working' : justSaved ? 'celebrate' : savedName ? 'ready' : 'idle'}/>
+        <NoahCompanionPortrait characterId={companion.characterId} slot={NOAH_COMPANION_SLOT} size={80} mood={busy ? 'working' : justSaved ? 'celebrate' : savedName ? 'ready' : 'idle'}/>
         <div><p>{name}</p><h1>{savedName ? t(justSaved ? 'よろしく、{displayName}さん。' : '{displayName}さん、おかえり。', { displayName: savedName }) : t(character.firstQuestion)}</h1></div>
       </header>
       {finished ? <>
@@ -89,7 +90,7 @@ export default function NoahCompanionProfile({ profile, companion, busy, error, 
               </label>;
             })}</div>
           </fieldset>}
-          <p className={styles.consent}>{t(mayReuse ? PROFILE_CONSENT_TEXT : '入力した情報を暗号化して保存します。再利用は停止したままです。')}</p>
+          <p data-eye-lock="consent" className={styles.consent}>{t(mayReuse ? PROFILE_CONSENT_TEXT : '入力した情報を暗号化して保存します。再利用は停止したままです。')}</p>
           {!profile.available && <output>{t('保存機能は準備中です。')}</output>}
           {error && <p className={styles.error} role="alert">{t(error)}</p>}
           {empty && <p className={styles.error} role="alert">{t('呼び名か、保存したい登録情報を入力してね。')}</p>}

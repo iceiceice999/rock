@@ -17,10 +17,13 @@ import { CANDIDATE_DIR, CATEGORIES, cutText, reasonFor } from './record.mjs';
 import { loadReport, publicItem, saveReport } from './judge.mjs';
 import { pageImage } from './extract.mjs';
 import { BATCH_PATTERN } from './move.mjs';
+import { sha256File } from './scan.mjs';
 import { appendDecision, ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 
 const run = promisify(execFile);
 export const DECISIONS = Object.freeze(['keep', 'let-go', 'later']);
+/** A kept file up to this size is known again under another name, by its fingerprint. */
+const KEEP_HASH_BYTES = 512 * 1024 ** 2;
 export const PREVIEW_MAX_BYTES = 60_000;
 export const PROTECTED_MESSAGE = '法律・身分・健康などの物は、Agent は移しません。動かす時は、Finder でご自分で動かしてください。';
 
@@ -46,7 +49,7 @@ export async function decide({ reportId, itemId, decision, note, dir = stateDire
   next.reason = reasonFor(next);
   const items = report.items.map((entry, position) => (position === index ? next : entry));
   const saved = await saveReport({ ...report, items, decidedAt: now.toISOString() }, { dir });
-  if (decision !== 'later') await appendDecision({ at: now.toISOString(), what: item.what || '', name: item.name, decision, note: written }, { dir });
+  if (decision !== 'later') await appendDecision({ at: now.toISOString(), what: item.what || '', name: item.name, decision, note: written, id: item.id, size: item.size, sha256: decision === 'keep' && !item.cloudOnly && item.size <= KEEP_HASH_BYTES ? await sha256File(item.path).catch(() => null) : null }, { dir });
   const words = { keep: '残す', 'let-go': '手放す', later: 'まだ決めない' }[decision];
   return { status: 'decided', writes: 'report', message: `「${item.what || item.name}」を「${words}」にしました。`, reportId: saved.reportId, item: publicItem(next), summary: saved.summary };
 }

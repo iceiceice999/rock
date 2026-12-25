@@ -16,7 +16,7 @@ import styles from './rockstar-account.module.css';
 
 type Mode = 'signup' | 'add' | 'recover' | 'login';
 type Kind = 'password' | 'passkey';
-type Access = { signedIn: boolean; method?: string; recoveryConfigured?: boolean; passwordLogin?: { handle: string } | null; credentials?: { id: string; label: string; createdAt: number }[] };
+type Access = { signedIn: boolean; method?: string; recoveryConfigured?: boolean; passwordLogin?: { handle: string } | null; credentials?: { id: string; label: string; createdAt: number }[]; memberKeys?: { enabled: boolean; limit: number; keys: { id: string; createdAt: number }[] } };
 async function post<T = Record<string, unknown>>(input: unknown): Promise<T> {
   const response = await fetch('/api/os/access', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
   const result = await response.json() as T & { error?: string };
@@ -36,6 +36,12 @@ function message(value: unknown) {
     ACCOUNT_BUSY: '認証の処理が混み合っています。少し待ってからお試しください。',
     PASSKEY_REAUTH_REQUIRED: '鍵を変更するには、パスキーでログインし直してから5分以内に操作してください。',
     CREDENTIAL_NOT_REMOVABLE: '最後のパスキーは削除できません。先に別のパスキーを追加してください。',
+    MEMBER_KEY_DISABLED: '現物の鍵の追加は、今は使えません。',
+    MEMBER_KEY_PROOF_REQUIRED: '前に足した現物の鍵で本人確認してから、5分以内に操作してください。止める鍵そのものでは確認できません。',
+    MEMBER_KEY_LIMIT: '足せる本数の上限です。使わない鍵を止めてから足してください。',
+    MEMBER_KEY_NOT_PHYSICAL: '挿す型のセキュリティキーではありません。端末やパスワード管理アプリのパスキーは、「パスキーを追加」から足せます。',
+    MEMBER_KEY_NOT_FOUND: 'この鍵は、もう止まっています。ページを更新してください。',
+    MEMBER_KEY_LAST_CONFIRM: 'これは最後の現物の鍵です。止めると、この鍵ではログインできません。ほかのログイン方法が無い時、戻る道は、保存した復旧コードだけです。止める時は、もう一度「止める」を押してください。',
     ACCOUNT_ALREADY_SIGNED_IN: '今のデータを引き継いで、ログイン方法を追加してください。',
   };
   return messages[code] || (code.includes('CHALLENGE') ? '確認が期限切れか、使用済みです。最初からやり直してください。' : '認証を完了できませんでした。入力と通信状態を確認してお試しください。');
@@ -63,6 +69,7 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [warnedKey, setWarnedKey] = useState<string | null>(null);
   async function refresh() {
     const response = await fetch('/api/os/access', { cache: 'no-store', credentials: 'same-origin' });
     if (!response.ok) throw new Error('AUTH_UNAVAILABLE');
@@ -77,6 +84,8 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
     return () => window.clearTimeout(timer);
   }, []);
   const signedIn = access?.signedIn === true;
+  const memberKeys = access?.memberKeys;
+  const passkeyCount = (access?.credentials?.length ?? 0) + (memberKeys?.keys.length ?? 0);
   const showChoices = choosing && !signedIn;
   const configured = Boolean(access?.passwordLogin);
   const enteringPassword = kind === 'password' && !(signedIn && configured && mode === 'add');
@@ -126,6 +135,29 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
     catch (value) { setError(message(value)); }
     finally { setBusy(false); }
   }
+  async function addMemberKey() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const options = await post<{ challengeId: string; publicKey: Record<string, unknown> }>({ action: 'options', mode: 'add', memberKey: true });
+      const credential = await createPasskey(options.publicKey);
+      const result = await post<{ recoveryCode?: string | null }>({ action: 'verify', challengeId: options.challengeId, credential });
+      if (result.recoveryCode) { setRecoveryCode(result.recoveryCode); setSaved(false); }
+      await refresh();
+    } catch (value) { setError(message(value)); }
+    finally { setBusy(false); }
+  }
+  async function stopMemberKey(id: string) {
+    setBusy(true); setError('');
+    const confirmLast = warnedKey === id;
+    setWarnedKey(null);
+    try { await post({ action: 'stopMemberKey', id, confirmLast }); await refresh(); }
+    catch (value) {
+      if (value instanceof Error && value.message === 'MEMBER_KEY_LAST_CONFIRM') setWarnedKey(id);
+      setError(message(value));
+    }
+    finally { setBusy(false); }
+  }
   return <main className={`${styles.page}${noah ? ` ${styles.noah}` : ''}`}>
     {noah ? <nav className={styles.top} aria-label={t("Noahのアカウント")}><Link href="/noah"><img src="/company-mark.png" alt="" width="32" height="32" />Noah</Link><Link href={returnNavigation.href}>{t("戻る")}</Link></nav>
       : <nav className={styles.top}><Link href="/noah"><img src="/company-mark.png" alt="" width="28" height="28" />Noah</Link><Link href="/os/eve">Eve</Link><Link href={returnNavigation.href}>{t(returnNavigation.label)}</Link></nav>}
@@ -165,7 +197,13 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
         <div className={styles.links}><button disabled={busy} onClick={() => change(mode === 'recover' ? 'recover' : signedIn ? 'add' : mode, kind === 'password' ? 'passkey' : 'password')}>{kind === 'password' ? t("パスキーを使う") : t("ユーザーIDとパスワードを使う")}</button><button disabled={busy} onClick={() => change(mode === 'recover' ? signedIn ? 'add' : 'login' : 'recover')}>{mode === 'recover' ? t("戻る") : t("ログインできないとき")}</button>{signedIn && <button disabled={busy} onClick={() => void logout()}>{t("ログアウト")}</button>}{noah && !signedIn && <button disabled={busy} onClick={() => { setChoosing(true); setError(''); }}>{t("利用開始に戻る")}</button>}</div>
       </div>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
-      {signedIn && !recoveryCode && <details className={styles.credentials}><summary>{noah ? t("ログイン方法の管理") : t("アカウントと端末の管理")}</summary><p>{t("パスキー：")}{access?.credentials?.length ?? 0}{t("個")}</p><ul>{access?.credentials?.map(c => <li key={c.id}><span>{c.label}<small>{new Date(c.createdAt).toLocaleDateString('ja-JP')} {t("登録")}</small></span><button disabled={busy || (access.credentials?.length ?? 0) < 2} onClick={() => void revoke(c.id)}>{t("解除")}</button></li>)}</ul><button disabled={busy} onClick={() => change('login', 'passkey')}>{t("パスキーで本人確認")}</button>{!noah && <p><Link href="/connect">{t("接続済みの端末を管理")}</Link></p>}</details>}
+      {signedIn && !recoveryCode && <details className={styles.credentials}><summary>{noah ? t("ログイン方法の管理") : t("アカウントと端末の管理")}</summary><p>{t("パスキー：")}{access?.credentials?.length ?? 0}{t("個")}</p><ul>{access?.credentials?.map(c => <li key={c.id}><span>{c.label}<small>{new Date(c.createdAt).toLocaleDateString('ja-JP')} {t("登録")}</small></span><button disabled={busy || passkeyCount < 2} onClick={() => void revoke(c.id)}>{t("解除")}</button></li>)}</ul>{memberKeys && (memberKeys.enabled || memberKeys.keys.length > 0) && <section aria-labelledby="member-keys-title">
+        <p id="member-keys-title">{t("現物の鍵（挿す型のセキュリティキー）：")}{memberKeys.keys.length} / {memberKeys.limit}</p>
+        <ul>{memberKeys.keys.map(key => <li key={key.id}><span>{t("現物の鍵")}<small>{new Date(key.createdAt).toLocaleDateString('ja-JP')} {t("登録")}</small></span><button disabled={busy} onClick={() => void stopMemberKey(key.id)}>{t("止める")}</button></li>)}</ul>
+        <p>{memberKeys.keys.length > 0 ? t("鍵を足す時と止める時は、先に、手元にある現物の鍵で本人確認してください。") : t("最初の1本は、eSIMで本人を確かめてから足します。この画面からは、まだ確かめられません。")}</p>
+        {memberKeys.enabled && memberKeys.keys.length > 0 && <p><button disabled={busy || !supported || memberKeys.keys.length >= memberKeys.limit} onClick={() => void addMemberKey()}>{t("鍵を足す")}</button></p>}
+        {access?.recoveryConfigured && <p>{t("鍵とeSIMを両方無くした時は、保存した復旧コードで戻れます。その時は、今あるログイン方法がすべて止まります。")}</p>}
+      </section>}<button disabled={busy} onClick={() => change('login', 'passkey')}>{t("パスキーで本人確認")}</button>{!noah && <p><Link href="/connect">{t("接続済みの端末を管理")}</Link></p>}</details>}
       {!signedIn && !recoveryCode && !showChoices && <details className={styles.credentials}><summary>{t(noah ? "ほかのログイン方法" : "以前のアカウントを使っていた方")}</summary><p>{t("既存アカウントでログイン後、同じデータへログイン方法を追加できます。")}</p><a href={`/signin-with-chatgpt?return_to=${encodeURIComponent(noah ? returnNavigation.href : accountPath)}`} target="_top">{t(noah ? "ChatGPTでログイン" : "以前のデータを引き継ぐ")}</a></details>}
     </section><p className={styles.footer}>{noah ? 'Noah · by avokado' : 'Noah・Eve · by avokado'}</p>
   </main>;

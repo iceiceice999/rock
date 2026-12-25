@@ -140,3 +140,9 @@ asked: { id, pairId, label, topic, question, undo, shadow, answer: { kind, value
 ## 終わりの記録
 
 328 と同じ 3 か所と PR 本文。PR 本文に、試験 5 の OK の件数と、`--live` を回したかどうかを書く。
+
+## 2026-12-25｜モデルの 1 日の上限（W-noah-proxy-5）
+
+- 分身の 1 日の枠（決まりは[作業票 328](328-noah-bunshin-intake.md)の同じ日付の節）を使い切ったら、質問の返事は「本人に聞く」にする。理由は、モデルが無い時と同じ `unknown` を使う。1 回目と 2 回目の呼び出しの間で枠が切れた時も同じ。
+- 本人の答え・取り消し・取り下げ・戻した事の記録・同じ質問への前の返事は、モデルを使わないので、枠が無くても動く。
+- 試験: `tests/noah-bunshin-budget.test.mjs`

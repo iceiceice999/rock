@@ -106,3 +106,7 @@
 @keyframes write-note { 50% { transform: translate(-1em, 1em); } }
 @keyframes wave { to { transform: rotate(-14deg); } }
 @keyframes hop { 45% { transform: translateY(-1em); } }
+/* 本人が着せたキャラクター（W-noah-character-1）。点の絵ではないので、目と手の動きは重ねない。 */
+.portrait .worn { image-rendering: auto; object-fit: cover; border-radius: 12%; }
+.wornNote { display: inline-flex; align-items: center; gap: 6px; margin-block-start: 4px; overflow-wrap: anywhere; }
+.wornMini { flex: none; border-radius: 4px; object-fit: cover; }

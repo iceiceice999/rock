@@ -25,7 +25,7 @@ await test('募集の比較は固定した架空の見本の重複を返す', ()
 });
 await test('配布ファイルは単体で完結。通信を閉じ、案内と参加だけを外部リンクにする', () => {
   const html = buildTrial();
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)];
   assert.equal(scripts.length, 1);
   const digest = createHash('sha256').update(scripts[0][1]).digest('base64');
   assert.ok(html.includes("default-src 'none'; script-src 'sha256-" + digest + "'"));
@@ -37,6 +37,8 @@ await test('配布ファイルは単体で完結。通信を閉じ、案内と�
   assert.match(html, /現金には換えられません/);
   assert.match(html, /提供を停止/);
   assert.match(html, /回線の解約/);
+  // W-noah-senior-3: 終わりに、感想を紙に書く案内を 1 行だけ出す。
+  assert.equal([...html.matchAll(/「できた」か「むずかしかった」を紙に書いて/g)].length, 1);
 });
 
 await test('配布はプライベートIPv4に限定し、指定した体験ファイルだけを読み取り可能にする', async () => {

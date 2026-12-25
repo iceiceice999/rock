@@ -11,9 +11,10 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
-  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandMandate, type HandName,
+  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, noahVenue, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
+import type { HandRegistration } from './noah-hands-registration.ts';
 import type { RegistrationHandoff } from './noah-hands-executors.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
@@ -27,8 +28,12 @@ export type NoahHandsApiDeps = {
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
   /** 確かめた登録先（ID と要る段）。 */
   destinations: () => { id: string; level: HandLevel }[];
+  /** 本人ごとの、売り場の状態（登録を頼んだ売り場だけ。VenueState）。無い時・読めない時は、画面に出さない。 */
+  venues?: (owner: string) => Promise<Record<string, string>>;
   /** 本人がする登録に渡す物（登録先の名前・登録の画面・そろえてある項目の名前。値は入れない）。無い時は、画面に出さない。 */
   handoff?: (destination: string) => RegistrationHandoff | null;
+  /** 登録情報が足りずに止まった手の、今足りない項目の名前（値は入れない）。無い時は、画面に出さない。 */
+  registration?: (owner: string, hand: HandName, destination: string) => Promise<HandRegistration>;
   /** 手が頼んだ登録の、仕事ごとの受付の鍵（lib/noah-hands-server.ts）。無い時は registration.open が 404。 */
   registrationKey?: (owner: string, jobId: string) => Promise<string>;
   /** 運営か（brake.set・brake.clear）。 */
@@ -64,6 +69,7 @@ const BRAKE_SCOPE = /^(?:all|destination:[a-z0-9][a-z0-9_-]{0,79}|owner:[^\s]{1,
 const REGISTRATION_OPEN_MS = 86_400_000;
 const int = (value: unknown, min: number, max: number, message: string) => (Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max ? value as number : fail(message));
 
+const venueOf = (id: string, venues: Record<string, string>): string | undefined => { const venue = noahVenue(id)?.id; return venue && Object.hasOwn(venues, venue) ? venues[venue] : undefined; };
 export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   const now = deps.now ?? Date.now, uuid = deps.uuid ?? (() => crypto.randomUUID());
   const known = () => new Map<string, HandLevel>([...Object.keys(NOAH_HAND_SOURCES).map((id) => [id, 'none'] as const), ...deps.destinations().map((d) => [d.id, d.level] as const)]);
@@ -76,24 +82,42 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
 
   async function view(owner: string, ownerScope: string, agentId: string | null) {
     const plan = agentId ? (await deps.agents.get(owner, agentId).catch(() => null))?.plan : undefined;
-    const mandates = (await deps.store.mandates(owner)).filter((m) => !agentId || m.agentId === agentId);
+    // 前の版の文への同意は、もう使えない。生きている委任状として見せない（画面は、同意し直す欄を出す）。
+    const mandates = (await deps.store.mandates(owner)).filter((m) => (!agentId || m.agentId === agentId) && (m.revokedAt !== null || m.textVersion === NOAH_MANDATE_TEXT_VERSION));
+    const calls = await deps.store.recent(owner, L.recentCalls, agentId ?? undefined), missing = await missingItems(owner, calls);
+    const venues = await deps.venues?.(owner).catch(() => ({})) as Record<string, string> | undefined ?? {};
     return {
       open: true, ownerScope,
       ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
       ...(agentId ? { agentHands: designHands(plan?.hands) ?? [] } : {}),
-      destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}) })),
+      destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}), ...(venueOf(id, venues) ? { venue: venueOf(id, venues) } : {}) })),
       mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: NOAH_MANDATE_ACK_TEXT },
       limits: {
         sendsPerDayDefault: L.sendsPerDayDefault, sendsPerDayMax: L.sendsPerDayMax, signupsPerMonthDefault: L.signupsPerMonthDefault,
         signupsPerMonthMax: L.signupsPerMonthMax, monthsDefault: L.monthsDefault, monthsMax: L.monthsMax,
       },
       mandates: mandates.map(mandateView),
+      // 1 日のまとめの中身（手ごとの数だけ）。任せ方の画面が閉じている間も、ここで見える。
+      summary: await deps.store.lastSends(owner, now(), agentId ?? undefined),
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
-      calls: (await deps.store.recent(owner, L.recentCalls, agentId ?? undefined)).map((c) => ({
+      calls: calls.map((c) => ({
         id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,
         ...(c.reason === 'person_only' && deps.handoff?.(c.destination) ? { handoff: deps.handoff(c.destination) } : {}),
+        ...(missing(c) ? { missing: missing(c) } : {}),
       })),
     };
+  }
+
+  /** 足りない項目は記録に残さず、見る時に今の登録情報から出す（そろったら空になる）。同じ手・同じ相手は 1 回だけ調べる。 */
+  async function missingItems(owner: string, calls: readonly { hand: string; destination: string; reason: string | null }[]) {
+    const found = new Map<string, string[]>();
+    if (deps.registration) for (const c of calls) {
+      const key = `${c.hand}:${c.destination}`;
+      if (c.reason !== 'registration_missing' || found.has(key)) continue;
+      const need = await deps.registration(owner, c.hand as HandName, c.destination).catch(() => null);
+      if (need) found.set(key, need.missing);
+    }
+    return (c: { hand: string; destination: string; reason: string | null }) => (c.reason === 'registration_missing' ? found.get(`${c.hand}:${c.destination}`) : undefined);
   }
 
   async function dove(owner: string, agentId: string | null, hands: readonly HandName[]) {

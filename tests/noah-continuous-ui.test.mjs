@@ -241,3 +241,33 @@ void test('Noah 単独の通知は本人が有効にした時だけ登録し、2
   assert.match(page.text(), /停止しました/);
   assert.equal(permissions, 1);
 });
+void test('a schedule whose latest run found nothing new shows exactly one line; news, failures and older quiet runs show none', async () => {
+  const claimedAt = 1800000000000,
+    run = (patch) => ({ id: 'r', dueAt: claimedAt, claimedAt, state: 'returned', ...patch });
+  for (const [history, lines] of [
+    [[run({ quiet: true }), run({ quiet: true }), run()], 1],
+    [[run(), run({ quiet: true })], 0],
+    [[run({ state: 'failed' }), run({ quiet: true })], 0],
+    [[], 0],
+  ]) {
+    const value = {
+      spec: { ...target, prompt: 'saved', firstAt: claimedAt, intervalMs: 3600000, maxRuns: 9, timeZone: 'Asia/Tokyo' },
+      state: 'active',
+      nextAt: claimedAt + 3600000,
+      attempts: history.length,
+      current: null,
+      history,
+    };
+    const ui = screen({
+      modules,
+      fetch: async () => ({
+        body: { ownerScope, enabled: true, items: [{ id: '11111111-1111-4111-8111-111111111112', revision: 3, noahAutomation: { value } }] },
+      }),
+    });
+    const page = ui.mount('components/noah-schedules.tsx');
+    await page.tick(0);
+    const found = page.find('p').filter((n) => n.props['data-schedule-quiet'] !== undefined);
+    assert.equal(found.length, lines);
+    if (lines) assert.match(page.text(found[0]), /に確かめました。新しい事はありませんでした。$/u);
+  }
+});

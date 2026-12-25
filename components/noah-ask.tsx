@@ -21,7 +21,9 @@ import {
 import { noahFormArgs, type NoahFormField, type NoahToolForm } from '@/lib/noah-form';
 import { NOAH_READY_TEXT } from '@/lib/noah-ready-view';
 import type { NoahDetailStarter } from '@/lib/noah-detail-starter';
+import { noahPanelAskHold, noahPanelAsksWatch, noahPanelRunFromAsk, noahPanelRunStarted, noahPanelSign, type NoahPanelSign } from '@/lib/noah-work-panels';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { NoahWorkPanels } from './noah-work-panels';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
@@ -165,6 +167,23 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
   const [values, setValues] = useState<Record<string, NoahFieldValue> | null>(null);
   const [problem, setProblem] = useState<{ field: string; message: string } | null>(null), [confirming, setConfirming] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  // 漫画のコマの元: 「頼む」の応答にある状態と、終わった後の看板（題と件数）だけ（成果の文は持たない）。本人の印が変わったら使わない。
+  const [receipt, setReceipt] = useState<(NonNullable<Parameters<typeof noahPanelRunFromAsk>[0]> & { id: string; ownerScope: string | null; sign?: NoahPanelSign | null }) | null>(null);
+  // 受け付けの後の状態は、同じ画面の「仕事」の一覧が読んだ記録から受け取る（この欄からは読みに行かない）。
+  const receiptId = receipt?.id;
+  useEffect(() => {
+    if (!receiptId) return;
+    return noahPanelAsksWatch((scope, asks) => {
+      const next = scope === ownerScope ? asks.find((ask) => ask.id === receiptId) : undefined;
+      if (!next) return;
+      const delivery = next.delivery ?? next.result?.delivery, sign = noahPanelSign(next);
+      setReceipt((old) => old?.id !== next.id || (old.state === next.state && old.delivery === delivery && old.sign?.title === sign?.title && old.sign?.count === sign?.count) ? old
+        : { id: next.id, state: next.state, mode: next.mode, delivery, ownerScope, sign });
+    });
+  }, [receiptId, ownerScope]);
+  // この欄がコマで見せている間は、下の一覧が、同じ仕事の大きい 1 枚を重ねて出さない。
+  const heldId = !busy && notice && receipt?.ownerScope === ownerScope ? receipt?.id : undefined;
+  useEffect(() => heldId ? noahPanelAskHold(heldId) : undefined, [heldId]);
   // 応答が届かなかった「頼む」は、押し直した時に、同じ操作 ID で送る（同じ依頼が 2 つにならない）。応答が届いたら、次は新しい ID。
   const operation = useRef<{ id: string; body: string } | null>(null);
   const fields = form?.fields ?? [];
@@ -176,25 +195,26 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
 
   async function send(input: Record<string, NoahFieldValue>, confirmed: boolean) {
     if (busy || blocked) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice(''); setReceipt(null);
     const request = { connectionId, form: { tool: tool.name, toolSha256: tool.sha256, input, ...(confirmed ? { confirm: true } : {}) } };
     const content = JSON.stringify(request);
     const askId = operation.current?.body === content ? operation.current.id : crypto.randomUUID();
     operation.current = { id: askId, body: content };
     try {
-      let status: number, failure: string | undefined;
+      let status: number, failure: string | undefined, waiting: string | undefined;
       if (sendTo) ({ status, error: failure } = await sendTo(askId, request));
       else {
         const response = await fetch('/api/noah/ask', {
           method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) },
           body: JSON.stringify({ id: askId, ...request, screen: noahScreenKind(window.innerWidth) }),
         });
-        const body = await response.json() as { error?: string };
-        status = response.status; failure = body.error;
+        const body = await response.json() as { error?: string; notice?: string } & Partial<NonNullable<Parameters<typeof noahPanelRunFromAsk>[0]>>;
+        status = response.status; failure = body.error; waiting = body.notice;
+        if (response.ok && body.state && body.mode) setReceipt({ id: askId, state: body.state, mode: body.mode, delivery: body.delivery, ownerScope });
       }
       operation.current = null;
       if (status === 202 || status === 200) {
-        setConfirming(null); setNotice('受け付けました。'); onAsked(askId);
+        setConfirming(null); setNotice(waiting ?? '受け付けました。'); onAsked(askId);
         // 成果は、同じ画面の下の「仕事」に届く。頼んだ直後に、そこまで画面を動かす（前は、長い道具の一覧の下まで自分で探す必要があった）。
         if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => document.getElementById('noah-agent-work')?.scrollIntoView?.({
           block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -221,6 +241,10 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
     {missing ? <p className={styles.quiet}><NoahLoading/></p> : <div className={styles.quiet} role="alert"><p>{fetched?.error}</p><button type="button" className={styles.secondary} onClick={() => setAttempt((n) => n + 1)}>{t("読み直す")}</button></div>}
   </div>;
 
+  const panelAgent = agentId && agentName ? { id: agentId, name: agentName } : null;
+  // 送っている間は「始めた」の 1 コマ（R-eve-work-panels-10）。送り先を替えた時は、始める仕事かどうかを知っている呼び出し側が出す。
+  const panelRun = busy && !sendTo ? noahPanelRunStarted(panelAgent)
+    : notice && receipt?.ownerScope === ownerScope ? noahPanelRunFromAsk(receipt, panelAgent) : null;
   const required = fields.filter((field) => field.required), optional = fields.filter((field) => !field.required);
   const field = (item: NoahFormField) => <Field key={item.name} id={`${id}-${item.name}`} field={item} value={current[item.name] ?? ''} error={problem?.field === item.name ? problem.message : ''} onChange={(value) => set(item.name, value)} />;
   // 細かい設定の中に誤りがある時は、開いて見せる。
@@ -236,20 +260,21 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
     {problem && !fields.some((item) => item.name === problem.field) && <p className={styles.fieldError} role="alert">{problem.message}</p>}
     {agentId && <details className={styles.permissionOptions} open={policy==='deny'||policy==='paused'||undefined}><summary>{t('任せる範囲')} · {t(policy==='loading'?'確認中':policy==='confirm'?'確認して実行':policy==='deny'?'任せない':policy==='paused'?'停止中':'任せる')}</summary><NoahDelegationPicker target={agentId} name={agentName??host} action={tool.name} digest={tool.sha256} ownerScope={ownerScope} onMode={setPolicy}/></details>}
     <p className={styles.quiet}>{t('入力の一部と成果は、Noahの仕事履歴に保存されます。')}</p>
-    <p className={styles.quiet}>{t('Noahの中継料は0円。提供元の料金は未確認です。提供元で料金・契約を確認してから実行してください。')}</p>
-    {confirming ? <fieldset className={styles.confirmBox}>
+    <p data-eye-lock="price" className={styles.quiet}>{t('Noahの中継料は0円。提供元の料金は未確認です。提供元で料金・契約を確認してから実行してください。')}</p>
+    {confirming ? <fieldset data-eye-lock="confirm" className={styles.confirmBox}>
       <legend>{t("頼む前の確かめ")}</legend>
       <p>{tool.readOnly?t('入力内容を送り、この操作を実行します。'):t('この操作は、送信先のデータを変更・送信する可能性があります。')}</p>
       <dl>{noahConfirmRows(fields.map(field=>({...field,label:t(noahInputLabel(field.name))})), confirming).map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
-      <p className={styles.sendsTo}>{t('送信先: {host}',{host})}</p>
+      <p data-eye-lock="destination" className={styles.sendsTo}>{t('送信先: {host}',{host})}</p>
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} disabled={busy} onClick={() => setConfirming(null)}>{t(NOAH_ASK_TEXT.cancel)}</button>
         <button type="button" className={styles.primary} disabled={busy||blocked} aria-busy={busy || undefined} onClick={confirm}>{busy ? <NoahLoading compact label={t(NOAH_ASK_TEXT.sending)} /> : t(NOAH_ASK_TEXT.confirm)}</button>
       </div>
     </fieldset> : <>
-      <p className={styles.sendsTo}>{t('送信先: {host}',{host})}</p>
+      <p data-eye-lock="destination" className={styles.sendsTo}>{t('送信先: {host}',{host})}</p>
       <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||blocked} aria-busy={busy || undefined}>{busy ? <NoahLoading compact label={t(NOAH_ASK_TEXT.sending)} /> : t(NOAH_ASK_TEXT.submit)}</button></div>
     </>}
+    {panelRun && <NoahWorkPanels run={panelRun} sign={busy ? null : receipt?.sign} />}
     {notice && <div className={styles.actions}><output className={styles.notice}>{t(notice)}</output><a className={styles.secondary} href="#noah-agent-work">{t("進捗と成果を見る")}</a></div>}
     <details className={styles.toolExplanation}><summary>{t('提供者の説明')}</summary><code>{tool.name}</code><p>{tool.description||tool.summary}</p></details>
     {error && <div className={styles.reason} role="alert"><p>{t(error)}</p>{error.includes('変わりました') && <button type="button" className={styles.secondary} onClick={onChanged}>{t("道具の一覧を読み直す")}</button>}</div>}

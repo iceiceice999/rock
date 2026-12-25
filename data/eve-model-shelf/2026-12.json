@@ -25,6 +25,12 @@
       "nameJa": "計画",
       "examSet": "plan-v1",
       "examSetSha256": "aebdaa00a475bf0f454c5663c7beb0019fc90038a75bbcf74de79c957932c5a8"
+    },
+    {
+      "stepRef": "reformat",
+      "nameJa": "形を整える",
+      "examSet": "reformat-v1",
+      "examSetSha256": "5f916563cf229fdaed0f13c4f897561c631afe581b1c4c8fc22403318c3067b1"
     }
   ],
   "rows": [
@@ -114,6 +120,30 @@
     },
     {
       "stepRef": "plan",
+      "modelRef": "@cf/openai/gpt-oss-120b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "reformat",
+      "modelRef": "@cf/openai/gpt-oss-20b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "reformat",
       "modelRef": "@cf/openai/gpt-oss-120b",
       "place": "cloud",
       "ownerKind": "provider",

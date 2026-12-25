@@ -8,6 +8,8 @@ import { noahOwnerManagementItems, noahOwnerManagementView } from '../lib/noah-m
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as ownerIntent from '../lib/owner-intent.ts';
+import { AKIRA_LINE_KINDS } from '../lib/noah-akira.ts';
+import { akiraFixture } from './fixtures/noah/akira.mjs';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const money = read('components/noah-akira-money.tsx');
@@ -155,6 +157,50 @@ void test('port day: one line with the next port day, and the creator receipt na
     view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 270 }, { key: 'toCompany', amountMinor: 30 }, { key: 'toPsp', amountMinor: 11 }],
   });
   assert.match(payerTen.text(), /このうち、Noah が決済会社へ払う額[￥¥]11/u);
+});
+
+void test('R-noah-payments-08: every kind of sale with a 0% company share shows the maker one line with the payment company cost, also when that cost is 0 yen', async (t) => {
+  const f = akiraFixture(t), MONTH = '2026-12', LINE = /会社の取り分 0 円・決済の会社の実費 [￥¥]([\d,]+)/gu;
+  f.method('payer');
+  await f.store.saveSettings('payer', { capMinor: LIMITS.capMaxMinor });
+  // 種類の一覧と今の決まりから、作った人に渡る行を全部作る。取り分が 0% の種類を、ここに手で書かない（種類が増えたら、この試験にも入る）。
+  for (const kind of AKIRA_LINE_KINDS) {
+    for (const support of [false, true]) {
+      for (const amountMinor of [1, 3_000]) {
+        const label = `[${kind}${support ? '+support' : ''}:${amountMinor}]`;
+        const line = { ownerId: 'payer', kind, amountMinor, reference: label, label, month: MONTH, creatorOwnerId: 'maker', detail: support ? { support: true } : {} };
+        // 作った人を付けられない種類（会社の代金・月額・仲介の手数料）は、受け取る人の売上にならない。
+        await f.store.addLine(line).then((added) => assert.equal(added.ok, true, label), (error) => assert.match(error.message, /作者は付けられません/u, label));
+      }
+    }
+  }
+  // しきい値に届くたびに明細が 1 枚ずつできるので、残りが無くなるまで払う。
+  for (let formed; (formed = await f.store.formStatement({ ownerId: 'payer', cause: 'threshold' })).statement;) await f.store.simulateCollection(formed.statement.id);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_lines WHERE state<>'paid'").get().n, 0);
+  const sold = f.sql.prepare(`SELECT l.label, l.amount_minor AS amount,
+    (SELECT COALESCE(SUM(m.amount_minor), 0) FROM noah_akira_moves m WHERE m.line_id=l.id AND m.kind='psp_share') AS cost
+    FROM noah_akira_lines l WHERE l.take_bps=0 AND l.state='paid'`).all();
+  for (const label of ['[purchase:1]', '[purchase+support:1]', '[agent_usage:1]']) assert.ok(sold.some((line) => line.label === label), label);
+
+  const page = screen({ modules, fetch: async ({ url }) => f.call('maker', 'GET', new URL(url, 'https://noah.test').search) }).mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  const [month] = page.nodes().filter((node) => node.type === 'input' && node.props.type === 'month');
+  await page.change(month, MONTH);
+  await page.flush();
+  for (const { label: raw, amount, cost } of sold) {
+    const label = String(raw);
+    // 応援の実費をだれが持つかは、取り分の作業（W-noah-fees-5）で変わりうるので、応援でない行だけで確かめる。
+    if (!label.includes('+support')) assert.equal(cost > 0, amount > 1, `${label}: 1 円の売上の実費は 0 円`);
+    const box = page.find('div', label).at(-1);
+    assert.ok(box, `${label} が売上に無い`);
+    const shown = [...page.text(box).matchAll(LINE)].map((match) => Number(match[1].replaceAll(',', '')));
+    assert.deepEqual(shown, [cost], label);
+  }
+  // 会社が手数料を取る売上には、「会社の取り分 0 円」と出さない。
+  const taken = screen({ modules }).mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'creator', receipt: [{ key: 'sold', amountMinor: 1_000 }, { key: 'company', amountMinor: 160 }, { key: 'pspShare', amountMinor: 0 }, { key: 'receive', amountMinor: 840 }],
+  });
+  assert.doesNotMatch(taken.text(), /会社の取り分 0 円/u);
 });
 
 void test('port day line: the time is shown in the viewer’s own zone, and the place a notice opens shows it only after the day is announced', async () => {

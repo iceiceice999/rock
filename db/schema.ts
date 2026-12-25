@@ -3217,6 +3217,15 @@ export const noahLinkPageStats = sqliteTable('noah_link_page_stats', {
   check('noah_link_page_stats_item', sql`length(${t.item}) BETWEEN 1 AND 300`),
   check('noah_link_page_stats_count', sql`${t.count} >= 0`),
 ]);
+// リンクのページから来た依頼を 1 回だけ数えるための指紋（DDL は drizzle/0107_noah_link_page_uses.sql）。使った人・ページ・Agent の番号は置かない。
+export const noahLinkPageUses = sqliteTable('noah_link_page_uses', {
+  useHash: text('use_hash').primaryKey().notNull(),
+  day: text('day').notNull(),
+}, t => [
+  index('noah_link_page_uses_day').on(t.day),
+  check('noah_link_page_uses_hash', sql`length(${t.useHash}) = 64`),
+  check('noah_link_page_uses_day_shape', sql`length(${t.day}) = 10`),
+]);
 
 // Public operational evidence for catalog projects; never includes owner or task content.
 export const noahAgentAvailability = sqliteTable('noah_agent_availability', {
@@ -3783,6 +3792,39 @@ export const noahSnsModelUsage = sqliteTable('noah_sns_model_usage', {
   ownerId: text('owner_id').notNull(),
   calls: integer('calls').notNull().default(0),
 }, t => [primaryKey({ columns: [t.day, t.ownerId] })]);
+// 予約投稿（R-eve-sns-extension-03）。返信とは別の仕組み。DDL は drizzle/0125_noah_sns_posts.sql。
+export const noahSnsPosts = sqliteTable('noah_sns_posts', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  provider: text('provider').notNull(),
+  accountId: text('account_id').notNull(),
+  body: text('body').notNull(),
+  imageRefs: text('image_refs').notNull().default('[]'),
+  publishAt: integer('publish_at').notNull(),
+  localTime: text('local_time').notNull(),
+  timeZone: text('time_zone').notNull(),
+  state: text('state').notNull(),
+  snapshotSha256: text('snapshot_sha256').notNull(),
+  approvalSha256: text('approval_sha256'),
+  approvedAt: integer('approved_at'),
+  claimedAt: integer('claimed_at'),
+  externalId: text('external_id'),
+  errorCode: text('error_code'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  index('noah_sns_posts_due').on(t.state, t.provider, t.publishAt),
+  index('noah_sns_posts_owner').on(t.ownerId, t.createdAt),
+  index('noah_sns_posts_account').on(t.provider, t.accountId, t.publishAt),
+  check('noah_sns_posts_id', sql`length(${t.id}) = 36`),
+  check('noah_sns_posts_local', sql`length(${t.localTime}) = 16`),
+  check('noah_sns_posts_zone', sql`length(${t.timeZone}) BETWEEN 1 AND 64`),
+  check('noah_sns_posts_state', sql`${t.state} IN ('draft', 'scheduled', 'sending', 'posted', 'unknown', 'failed', 'cancelled')`),
+  check('noah_sns_posts_snapshot', sql`length(${t.snapshotSha256}) = 64`),
+  check('noah_sns_posts_approved', sql`${t.state} IN ('draft', 'cancelled') OR (${t.approvalSha256} IS NOT NULL AND ${t.approvedAt} IS NOT NULL)`),
+  check('noah_sns_posts_posted', sql`${t.state} <> 'posted' OR ${t.externalId} IS NOT NULL`),
+]);
 
 // X いいね係（task 230 / S）。購読は本人の追加同意で作り、本文はジョブ処理中だけ扱う。
 export const noahXLikeSubscriptions = sqliteTable('noah_x_like_subscriptions', {
@@ -4164,6 +4206,8 @@ export const noahCharacterItems = sqliteTable('noah_character_items', {
   characterId: text('character_id').notNull(),
   source: text('source').notNull(),
   obtainedAt: integer('obtained_at').notNull(),
+  /** しまった時刻（drizzle/0110）。空なら、しまっていない。 */
+  storedAt: integer('stored_at'),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.characterId] })]);
 
 export const noahCharacterWorn = sqliteTable('noah_character_worn', {
@@ -4247,10 +4291,21 @@ export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
   revision: integer('revision').notNull().default(1),
+  // drizzle/0115_noah_standing_turns.sql（W-noah-standing-1・2）
+  closedOk: integer('closed_ok').notNull().default(0),
+  closedCheckedAt: integer('closed_checked_at').notNull().default(0),
+  polledAt: integer('polled_at').notNull().default(0),
+  // drizzle/0116_noah_standing_digest.sql（W-noah-standing-9）
+  digest: text('digest').notNull().default('day'),
+  pauseWhenUnseen: integer('pause_when_unseen').notNull().default(0),
 }, t => [
   primaryKey({ columns: [t.ownerId, t.agentId] }),
   index('noah_standing_agents_running').on(t.runningRunId).where(sql`${t.runningRunId} IS NOT NULL`),
   index('noah_standing_agents_state').on(t.state, t.updatedAt),
+  index('noah_standing_agents_closed').on(t.closedOk, t.state, t.closedCheckedAt),
+  check('noah_standing_agents_closed_ok', sql`${t.closedOk} IN (0, 1)`),
+  check('noah_standing_agents_digest', sql`${t.digest} IN ('day', 'month')`),
+  check('noah_standing_agents_pause_when_unseen', sql`${t.pauseWhenUnseen} IN (0, 1)`),
   check('noah_standing_agents_state_values', sql`${t.state} IN ('on', 'paused', 'attention')`),
   check('noah_standing_agents_daily_runs', sql`${t.dailyRuns} BETWEEN 1 AND 12`),
   check('noah_standing_agents_running_pair', sql`(${t.runningRunId} IS NULL) = (${t.runningSince} IS NULL)`),
@@ -4343,6 +4398,7 @@ export const noahStandingMessages = sqliteTable('noah_standing_messages', {
   readAt: integer('read_at'),
   answeredAt: integer('answered_at'),
   revision: integer('revision').notNull().default(1),
+  follows: text('follows'),
 }, t => [
   uniqueIndex('noah_standing_messages_key').on(t.ownerId, t.agentId, t.dedupeKey),
   index('noah_standing_messages_owner').on(t.ownerId, t.createdAt),
@@ -4458,6 +4514,7 @@ export const noahTrustSettings = sqliteTable('noah_trust_settings', {
   capMinor: integer('cap_minor'),
   revision: integer('revision').notNull().default(1),
   updatedAt: integer('updated_at').notNull(),
+  quiet: integer('quiet').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.category] })]);
 
 export const noahTrustRequests = sqliteTable('noah_trust_requests', {
@@ -4479,12 +4536,24 @@ export const noahTrustRequests = sqliteTable('noah_trust_requests', {
   decidedAt: integer('decided_at'),
   usedAt: integer('used_at'),
   revision: integer('revision').notNull().default(1),
+  quiet: integer('quiet').notNull().default(0),
+  digest: integer('digest').notNull().default(0),
+  notifiedAt: integer('notified_at'),
 }, (t) => [
   uniqueIndex('noah_trust_requests_owner_action').on(t.ownerId, t.actionKey),
   index('noah_trust_requests_owner_state').on(t.ownerId, t.state, t.createdAt),
   index('noah_trust_requests_owner_created').on(t.ownerId, t.createdAt),
   index('noah_trust_requests_kind_created').on(t.kind, t.createdAt),
+  index('noah_trust_requests_unrung').on(t.createdAt).where(sql`notified_at IS NULL AND quiet = 0 AND digest = 0`),
 ]);
+
+// 1 日のまとめを送り終えた本人と日。DDL は drizzle/0103_noah_trust_notify.sql。
+export const noahTrustDigests = sqliteTable('noah_trust_digests', {
+  ownerId: text('owner_id').notNull(),
+  day: text('day').notNull(),
+  moreCount: integer('more_count').notNull(),
+  sentAt: integer('sent_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.day] })]);
 
 // Eye（共通の管理者画面）の段 2。押して変えた物を本番へ出す（作業票 304）。DDL は drizzle/0093_noah_eye.sql。行は消さず、state を変えるだけ。鍵そのものは入れない。
 export const noahEyeKeys = sqliteTable('noah_eye_keys', {
@@ -4522,6 +4591,30 @@ export const noahEyeOps = sqliteTable('noah_eye_ops', {
   index('noah_eye_ops_page_state').on(t.page, t.state, t.createdAt),
   index('noah_eye_ops_key_created').on(t.keyId, t.createdAt),
   index('noah_eye_ops_state_created').on(t.state, t.createdAt),
+]);
+// Eye で変えたカードのアイコン（W-noah-eye-5）。noah_eye_ops の type は 7 つに限っているので、足した表に入れる。DDL は drizzle/0105_noah_eye_icons.sql。
+export const noahEyeIcons = sqliteTable('noah_eye_icons', {
+  id: text('id').primaryKey().notNull(),
+  clientId: text('client_id').notNull(),
+  page: text('page').notNull(),
+  partKey: text('part_key').notNull(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  src: text('src').notNull(),
+  value: text('value').notNull(),
+  beforeValue: text('before_value'),
+  state: text('state').notNull(),
+  author: text('author').notNull(),
+  authorId: text('author_id'),
+  keyId: text('key_id').references(() => noahEyeKeys.id),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+}, (t) => [
+  uniqueIndex('noah_eye_icons_owner_client').on(t.authorId, t.clientId).where(sql`${t.author} = 'owner'`),
+  uniqueIndex('noah_eye_icons_key_client').on(t.keyId, t.clientId).where(sql`${t.author} = 'key'`),
+  index('noah_eye_icons_key_created').on(t.keyId, t.createdAt),
+  index('noah_eye_icons_state_created').on(t.state, t.createdAt),
 ]);
 
 // Agent の「手」（委任状・手の記録・ブレーキ・手を持つ実行。作業票 293）。DDL は drizzle/0094_noah_hands.sql（消せない・書き換えられない守りは trigger）。
@@ -4677,6 +4770,26 @@ export const noahIdentityHandovers = sqliteTable('noah_identity_handovers', {
   index('noah_identity_handovers_seal').on(t.ownerId, t.destination, t.sealId),
 ]);
 
+// 登録エージェントの続き（期限の知らせの印・本人の署名の許可）。値は入れない。DDL は drizzle/0120_noah_registration_agent.sql。
+export const noahIdentitySealNotices = sqliteTable('noah_identity_seal_notices', {
+  sealId: text('seal_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  expiresOn: text('expires_on').notNull(),
+  notifiedAt: integer('notified_at').notNull(),
+});
+export const noahIdentityPermits = sqliteTable('noah_identity_permits', {
+  nonce: text('nonce').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  sealId: text('seal_id').notNull(),
+  destination: text('destination').notNull(),
+  destinationRevision: integer('destination_revision').notNull(),
+  signature: text('signature').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  createdAt: integer('created_at').notNull(),
+  usedJob: text('used_job'),
+  usedAt: integer('used_at'),
+}, (t) => [index('noah_identity_permits_owner').on(t.ownerId, t.sealId, t.destination, t.expiresAt)]);
+
 // Eve の精度の記録（作業票 295）。中身は入れない。DDL は drizzle/0097_eve_build_events.sql。
 export const eveBuildEvents = sqliteTable('eve_build_events', {
   id: text('id').primaryKey().notNull(),
@@ -4692,6 +4805,30 @@ export const eveBuildEvents = sqliteTable('eve_build_events', {
   uniqueIndex('eve_build_events_once').on(t.designId, t.kind).where(sql`${t.kind} IN ('started','built','first_result')`),
   index('eve_build_events_at').on(t.at),
   index('eve_build_events_design').on(t.designId, t.kind, t.at),
+]);
+
+// Eve が作り終えた Agent の成績（W-company-role-4）。中身と人の番号は入れない。DDL は drizzle/0109_eve_build_results.sql。
+export const eveBuildResults = sqliteTable('eve_build_results', {
+  buildId: text('build_id').primaryKey().notNull(),
+  agentRef: text('agent_ref').notNull(),
+  stepRef: text('step_ref'),
+  modelRef: text('model_ref').notNull(),
+  place: text('place').notNull(),
+  passed: integer('passed').notNull(),
+  costMilliYen: integer('cost_milli_yen'),
+  durationMs: integer('duration_ms'),
+  recordedAt: integer('recorded_at').notNull(),
+}, t => [
+  index('eve_build_results_agent').on(t.agentRef, t.recordedAt),
+  index('eve_build_results_month').on(t.recordedAt, t.stepRef, t.modelRef),
+  check('eve_build_results_id', sql`length(${t.buildId}) = 36`),
+  check('eve_build_results_agent_ref', sql`length(${t.agentRef}) BETWEEN 3 AND 300`),
+  check('eve_build_results_step', sql`${t.stepRef} IS NULL OR length(${t.stepRef}) BETWEEN 1 AND 64`),
+  check('eve_build_results_model', sql`length(${t.modelRef}) BETWEEN 1 AND 200`),
+  check('eve_build_results_place', sql`${t.place} IN ('cloud', 'device')`),
+  check('eve_build_results_passed', sql`${t.passed} IN (0, 1)`),
+  check('eve_build_results_cost', sql`${t.costMilliYen} IS NULL OR ${t.costMilliYen} BETWEEN 0 AND 1000000000000`),
+  check('eve_build_results_duration', sql`${t.durationMs} IS NULL OR ${t.durationMs} >= 0`),
 ]);
 
 // 寄港日の控え（W-noah-port-day-1）。知らせた月の日だけを残す。DDL は drizzle/0101_noah_port_days.sql。
@@ -4966,6 +5103,76 @@ export const noahBunshinChecks = sqliteTable('noah_bunshin_checks', {
   check('noah_bunshin_checks_rule_12', sql`(state = 'answered') = (answer IS NOT NULL)`),
 ]);
 
+// 分身の足し（取り込みの印・モデルの回数・仮の OK を開けた理由・聞いた物の種類・辞書の論点の欄）。文は暗号の列にだけ置く。DDL は drizzle/0117_noah_bunshin_scale.sql。
+export const noahBunshinSourceClaims = sqliteTable('noah_bunshin_source_claims', {
+  sourceId: text('source_id').primaryKey().notNull(),
+  claimUntil: integer('claim_until').notNull(),
+  claimedAt: integer('claimed_at').notNull(),
+}, (t) => [
+  index('noah_bunshin_source_claims_until').on(t.claimUntil),
+  check('noah_bunshin_source_claims_rule_1', sql`length(source_id) = 36`),
+  check('noah_bunshin_source_claims_rule_2', sql`claim_until > 0`),
+]);
+
+export const noahBunshinModelDays = sqliteTable('noah_bunshin_model_days', {
+  day: text('day').primaryKey().notNull(),
+  calls: integer('calls').notNull().default(0),
+  updatedAt: integer('updated_at').notNull(),
+}, () => [
+  check('noah_bunshin_model_days_rule_1', sql`length(day) = 10`),
+  check('noah_bunshin_model_days_rule_2', sql`calls >= 0`),
+]);
+
+export const noahBunshinGateOpenings = sqliteTable('noah_bunshin_gate_openings', {
+  ownerId: text('owner_id').notNull(),
+  topic: text('topic').notNull(),
+  openedBy: text('opened_by').notNull(),
+  openedAt: integer('opened_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.topic] }),
+  check('noah_bunshin_gate_openings_rule_1', sql`length(owner_id) BETWEEN 1 AND 200`),
+  check('noah_bunshin_gate_openings_rule_2', sql`topic IN ('work', 'plan')`),
+  check('noah_bunshin_gate_openings_rule_3', sql`opened_by IN ('rate', 'owner_early')`),
+]);
+
+export const noahBunshinQuestionAskers = sqliteTable('noah_bunshin_question_askers', {
+  questionId: text('question_id').primaryKey().notNull(),
+  askerKind: text('asker_kind').notNull(),
+}, () => [
+  check('noah_bunshin_question_askers_rule_1', sql`length(question_id) = 36`),
+  check('noah_bunshin_question_askers_rule_2', sql`asker_kind IN ('person', 'agent')`),
+]);
+
+export const noahBunshinStatementPoints = sqliteTable('noah_bunshin_statement_points', {
+  statementId: text('statement_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  pointId: text('point_id').notNull(),
+  speaker: text('speaker').notNull().default('unknown'),
+  pointKind: text('point_kind').notNull(),
+  readingCipher: text('reading_cipher'),
+  replaces: text('replaces').notNull().default('[]'),
+  madeAt: integer('made_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_bunshin_statement_points_point').on(t.ownerId, t.pointId),
+  check('noah_bunshin_statement_points_rule_1', sql`length(statement_id) = 36`),
+  check('noah_bunshin_statement_points_rule_2', sql`length(owner_id) BETWEEN 1 AND 200`),
+  check('noah_bunshin_statement_points_rule_3', sql`length(point_id) BETWEEN 1 AND 100`),
+  check('noah_bunshin_statement_points_rule_4', sql`speaker IN ('unknown', 'owner', 'other')`),
+  check('noah_bunshin_statement_points_rule_5', sql`point_kind IN ('decision', 'instruction', 'rejection')`),
+  check('noah_bunshin_statement_points_rule_6', sql`reading_cipher IS NULL OR length(reading_cipher) <= 8192`),
+  check('noah_bunshin_statement_points_rule_7', sql`json_valid(replaces) AND json_type(replaces) = 'array'`),
+  check('noah_bunshin_statement_points_rule_8', sql`made_at >= 0`),
+]);
+
+export const noahBunshinSourceSpeakers = sqliteTable('noah_bunshin_source_speakers', {
+  sourceId: text('source_id').primaryKey().notNull(),
+  speakers: integer('speakers').notNull(),
+}, () => [
+  check('noah_bunshin_source_speakers_rule_1', sql`length(source_id) = 36`),
+  check('noah_bunshin_source_speakers_rule_2', sql`speakers >= 0`),
+]);
+
 // 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0102_noah_income_evidence.sql。
 export const noahTeikibinEntryOrigins = sqliteTable('noah_teikibin_entry_origins', {
   entryId: text('entry_id').primaryKey().notNull().references(() => noahTeikibinEntries.id),
@@ -5004,6 +5211,75 @@ export const noahFirstEarningReceipts = sqliteTable('noah_first_earning_receipts
   check('noah_first_earning_receipts_date_kind', sql`(${t.kind} = 'order') = (${t.receivedOn} IS NULL)`),
 ]);
 
+// 生まれの記録の台帳（作業票 201）。直せない・消せない（trigger は SQL の側だけにある）。DDL は drizzle/0122_noah_agent_births.sql。
+export const noahAgentBirths = sqliteTable('noah_agent_births', {
+  line: text('line').primaryKey().notNull(),
+  born: text('born').notNull(),
+  topic: text('topic').notNull(),
+  seed: text('seed').notNull(),
+  maker: text('maker').notNull(),
+  seq: integer('seq').notNull(),
+  prevSha256: text('prev_sha256').notNull(),
+  rowSha256: text('row_sha256').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  check('noah_agent_births_line', sql`length(${t.line}) BETWEEN 1 AND 402`),
+  check('noah_agent_births_born', sql`${t.born} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'`),
+  check('noah_agent_births_topic', sql`length(${t.topic}) BETWEEN 1 AND 40`),
+  check('noah_agent_births_seed', sql`${t.seed} = '' OR (length(${t.seed}) = 32 AND ${t.seed} NOT GLOB '*[^0-9a-f]*')`),
+  check('noah_agent_births_maker', sql`length(${t.maker}) BETWEEN 1 AND 80`),
+  check('noah_agent_births_seq_value', sql`typeof(${t.seq}) = 'integer' AND ${t.seq} >= 1`),
+  check('noah_agent_births_prev', sql`length(${t.prevSha256}) = 64`),
+  check('noah_agent_births_sha', sql`length(${t.rowSha256}) = 64`),
+  uniqueIndex('noah_agent_births_seq').on(t.seq),
+  uniqueIndex('noah_agent_births_row').on(t.rowSha256),
+]);
+
+// 今いる個体の表（作業票 201 の 3.8）。台帳から 1 日に 1 回数え直す写しで、行は 1 つだけ。DDL は drizzle/0123_noah_agent_census.sql。
+export const noahAgentCensus = sqliteTable('noah_agent_census', {
+  id: text('id').primaryKey().notNull(),
+  day: text('day').notNull(),
+  computedAt: integer('computed_at').notNull(),
+  censusJson: text('census_json').notNull(),
+}, t => [
+  check('noah_agent_census_id', sql`${t.id} = 'births'`),
+  check('noah_agent_census_day', sql`${t.day} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'`),
+  check('noah_agent_census_json', sql`json_valid(${t.censusJson}) AND length(${t.censusJson}) <= 1500000`),
+]);
+
+// 2 つの Agent を合わせて生んだ記録（W-noah-gene-3）。1 行が 1 回の「生む」。DDL は drizzle/0121_noah_gene_births.sql。読み書きは lib/noah-gene-store.ts。
+export const noahGeneBirths = sqliteTable('noah_gene_births', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  state: text('state').notNull(),
+  childName: text('child_name').notNull(),
+  parentAKey: text('parent_a_key').notNull(),
+  parentAName: text('parent_a_name').notNull(),
+  parentAOwnerId: text('parent_a_owner_id'),
+  parentANum: integer('parent_a_num').notNull(),
+  parentADen: integer('parent_a_den').notNull(),
+  parentBKey: text('parent_b_key').notNull(),
+  parentBName: text('parent_b_name').notNull(),
+  parentBOwnerId: text('parent_b_owner_id'),
+  parentBNum: integer('parent_b_num').notNull(),
+  parentBDen: integer('parent_b_den').notNull(),
+  startedAt: integer('started_at').notNull(),
+  bornAt: integer('born_at'),
+}, (t) => [
+  uniqueIndex('noah_gene_births_making').on(t.ownerId).where(sql`${t.state} = 'making'`),
+]);
+
+// 作者が「ほかの Agent の親にしてよい」と決めた印（W-noah-gene-3）。DDL は drizzle/0124_noah_gene_permissions.sql。読み書きは lib/noah-gene-permission.ts。
+export const noahGenePermissions = sqliteTable('noah_gene_permissions', {
+  toolId: text('tool_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  allowed: integer('allowed').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  check('noah_gene_permissions_allowed', sql`${t.allowed} IN (0, 1)`),
+]);
+
 export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),
@@ -5019,4 +5295,229 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   index('noah_reward_lens_owner_idx').on(t.ownerId, t.id),
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
+]);
+
+// 友だちの紹介（W-noah-launch-6）。DDL は drizzle/0104_noah_referrals.sql。
+export const noahReferralCodes = sqliteTable('noah_referral_codes', {
+  ownerId: text('owner_id').primaryKey().notNull(),
+  code: text('code').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  check('noah_referral_codes_owner', sql`length(${t.ownerId}) BETWEEN 1 AND 256`),
+  check('noah_referral_codes_code', sql`length(${t.code}) = 10`),
+]);
+
+export const noahReferralLinks = sqliteTable('noah_referral_links', {
+  referredId: text('referred_id').primaryKey().notNull(),
+  referrerId: text('referrer_id').notNull().references(() => noahReferralCodes.ownerId),
+  linkedAt: integer('linked_at').notNull(),
+}, (t) => [
+  index('noah_referral_links_referrer').on(t.referrerId, t.linkedAt),
+  check('noah_referral_links_referred', sql`length(${t.referredId}) BETWEEN 1 AND 256`),
+  check('noah_referral_links_self', sql`${t.referredId} <> ${t.referrerId}`),
+]);
+
+export const noahReferralRewards = sqliteTable('noah_referral_rewards', {
+  id: text('id').primaryKey().notNull(),
+  referredId: text('referred_id').notNull().references(() => noahReferralLinks.referredId),
+  side: text('side').notNull(),
+  ownerId: text('owner_id').notNull(),
+  lineDigest: text('line_digest'),
+  month: text('month').notNull(),
+  points: integer('points').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_referral_rewards_once').on(t.referredId, t.side),
+  uniqueIndex('noah_referral_rewards_line').on(t.lineDigest).where(sql`${t.lineDigest} IS NOT NULL`),
+  index('noah_referral_rewards_owner').on(t.ownerId, t.side, t.month),
+  check('noah_referral_rewards_id', sql`length(${t.id}) = 36`),
+  check('noah_referral_rewards_side', sql`${t.side} IN ('referred', 'referrer')`),
+  check('noah_referral_rewards_line_length', sql`${t.lineDigest} IS NULL OR length(${t.lineDigest}) = 64`),
+  check('noah_referral_rewards_month', sql`length(${t.month}) = 7`),
+  check('noah_referral_rewards_points', sql`${t.points} >= 0`),
+  check('noah_referral_rewards_line_side', sql`(${t.side} = 'referred') = (${t.lineDigest} IS NOT NULL)`),
+  check('noah_referral_rewards_referred', sql`${t.side} = 'referrer' OR (${t.ownerId} = ${t.referredId} AND ${t.points} > 0)`),
+]);
+
+// 自分たちが作って一般へ出す Agent の段（W-noah-eye-9）。利用者が掲載した Agent の行は入れない。行が無ければ「自分たちだけ」。1 段につき 1 行で、書き換えない。DDL は drizzle/0106_noah_agent_stages.sql。
+export const noahAgentStages = sqliteTable('noah_agent_stages', {
+  agentId: text('agent_id').notNull(),
+  stage: text('stage').notNull(),
+  listingKey: text('listing_key'),
+  raisedBy: text('raised_by').notNull(),
+  raisedAt: integer('raised_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.agentId, t.stage] }),
+  check('noah_agent_stages_agent', sql`length(${t.agentId}) BETWEEN 1 AND 80`),
+  check('noah_agent_stages_stage', sql`${t.stage} IN ('invited','public')`),
+  check('noah_agent_stages_listing', sql`${t.listingKey} IS NULL OR length(${t.listingKey}) BETWEEN 1 AND 300`),
+  check('noah_agent_stages_raised_by', sql`length(${t.raisedBy}) = 73`),
+  check('noah_agent_stages_raised_at', sql`${t.raisedAt} > 0`),
+  check('noah_agent_stages_listing_stage', sql`(${t.stage} = 'public') = (${t.listingKey} IS NOT NULL)`),
+]);
+
+// 応援した人に開く物（W-company-capital-4）。DDL は drizzle/0108_noah_supporters.sql。応援した人かどうかは保存しない（照合済みの応援から、読むたびに決める）。字数の上限は、コードで見る。
+export const noahSupporterPerks = sqliteTable('noah_supporter_perks', {
+  familyKey: text('family_key').primaryKey().notNull(),
+  creatorOwnerId: text('creator_owner_id').notNull(),
+  monthlyRequest: integer('monthly_request').notNull(),
+  nameListed: integer('name_listed').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  check('noah_supporter_perks_request', sql`${t.monthlyRequest} IN (0, 1)`),
+  check('noah_supporter_perks_name', sql`${t.nameListed} IN (0, 1)`),
+]);
+
+export const noahSupporterRequests = sqliteTable('noah_supporter_requests', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  familyKey: text('family_key').notNull(),
+  creatorOwnerId: text('creator_owner_id').notNull(),
+  month: text('month').notNull(),
+  body: text('body').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_supporter_requests_month').on(t.ownerId, t.familyKey, t.month),
+  index('noah_supporter_requests_inbox').on(t.creatorOwnerId, t.familyKey, t.createdAt),
+  check('noah_supporter_requests_month_length', sql`length(${t.month}) = 7`),
+  check('noah_supporter_requests_people', sql`${t.ownerId} <> ${t.creatorOwnerId}`),
+]);
+
+export const noahSupporterNames = sqliteTable('noah_supporter_names', {
+  ownerId: text('owner_id').notNull(),
+  familyKey: text('family_key').notNull(),
+  name: text('name').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.familyKey] }),
+  index('noah_supporter_names_family').on(t.familyKey, t.createdAt),
+]);
+
+// Eve が作る列（W-eve-need-resolution-2）。本人の 1 文は書かない。DDL は drizzle/0111_eve_need_builds.sql。
+export const eveNeedBuilds = sqliteTable('eve_need_builds', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  signatureHash: text('signature_hash').notNull(),
+  day: text('day').notNull(),
+  requestKey: text('request_key').notNull(),
+  typeKey: text('type_key'),
+  state: text('state').notNull().default('queued'),
+  via: text('via'),
+  agentId: text('agent_id'),
+  people: integer('people').notNull().default(1),
+  attempts: integer('attempts').notNull().default(0),
+  runNo: integer('run_no').notNull().default(0),
+  reason: text('reason'),
+  leaseUntil: integer('lease_until'),
+  offeredAt: integer('offered_at'),
+  presses: integer('presses').notNull().default(1),
+  solvedAt: integer('solved_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  uniqueIndex('eve_need_builds_once').on(t.ownerId, t.signatureHash, t.day),
+  index('eve_need_builds_turn').on(t.state, t.leaseUntil, t.updatedAt),
+  index('eve_need_builds_owner').on(t.ownerId, t.createdAt),
+  index('eve_need_builds_type').on(t.typeKey, t.createdAt),
+]);
+
+// 本人の鍵: 包んだデータの鍵だけ（作業票 104）。DEK・PRF の値・復旧コードは置かない。
+export const noahOwnerKeyWraps = sqliteTable('noah_owner_key_wraps', {
+  ownerId: text('owner_id').notNull(),
+  method: text('method').notNull(),
+  credentialId: text('credential_id').notNull(),
+  keyId: text('key_id').notNull(),
+  version: integer('version').notNull(),
+  salt: text('salt').notNull(),
+  nonce: text('nonce').notNull(),
+  wrappedKey: text('wrapped_key').notNull(),
+  revision: integer('revision').notNull().default(1),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.method, t.credentialId] }),
+  check('noah_owner_key_wraps_owner', sql`length(${t.ownerId}) BETWEEN 1 AND 256`),
+  check('noah_owner_key_wraps_method', sql`${t.method} IN ('passkey_prf', 'recovery_code')`),
+  check('noah_owner_key_wraps_credential', sql`length(${t.credentialId}) <= 1366`),
+  check('noah_owner_key_wraps_key', sql`length(${t.keyId}) = 36`),
+  check('noah_owner_key_wraps_version', sql`${t.version} >= 1`),
+  check('noah_owner_key_wraps_salt', sql`length(${t.salt}) = 44`),
+  check('noah_owner_key_wraps_nonce', sql`length(${t.nonce}) = 16`),
+  check('noah_owner_key_wraps_wrapped', sql`length(${t.wrappedKey}) = 64`),
+  check('noah_owner_key_wraps_revision', sql`${t.revision} >= 1`),
+  check('noah_owner_key_wraps_recovery', sql`(${t.method} = 'recovery_code') = (${t.credentialId} = '')`),
+]);
+
+// eSIM の解約の受け付け（R-esim-design-12）。注文ごとに 1 行。請求の側は、この行を読んで次の請求を作らない。
+export const esimCancellations = sqliteTable('esim_cancellations', {
+  skyOrderId: text('sky_order_id').primaryKey().notNull(),
+  ownerUserId: text('owner_user_id').notNull(),
+  cancelledAt: integer('cancelled_at').notNull(),
+  usableUntil: integer('usable_until'),
+  carrierNoticeState: text('carrier_notice_state').notNull().default('pending'),
+  carrierNotifiedAt: integer('carrier_notified_at'),
+}, t => [
+  check('esim_cancellations_order', sql`length(${t.skyOrderId}) = 36`),
+  check('esim_cancellations_owner', sql`length(${t.ownerUserId}) BETWEEN 1 AND 256`),
+  check('esim_cancellations_carrier_state', sql`${t.carrierNoticeState} IN ('pending', 'sent')`),
+  check('esim_cancellations_carrier_time', sql`(${t.carrierNoticeState} = 'sent') = (${t.carrierNotifiedAt} IS NOT NULL)`),
+]);
+
+// 負の台帳の記録（W-noah-data-commons-1）。1 人・1 日・1 つの道につき 1 行。DDL は drizzle/0114_noah_pain_records.sql。
+export const noahPainRecords = sqliteTable('noah_pain_records', {
+  person: text('person').notNull(),
+  want: text('want').notNull(),
+  routeKey: text('route_key').notNull(),
+  day: text('day').notNull(),
+  accepted: integer('accepted').notNull(),
+  evidence: text('evidence').notNull(),
+  expectedMinor: integer('expected_minor').notNull(),
+  at: integer('at').notNull(),
+  openConsentVersion: text('open_consent_version'),
+}, (t) => [
+  primaryKey({ columns: [t.person, t.want, t.routeKey, t.day] }),
+  index('noah_pain_records_person_day').on(t.person, t.day),
+  index('noah_pain_records_want_at').on(t.want, t.at),
+  index('noah_pain_records_at').on(t.at),
+  index('noah_pain_records_open').on(t.want, t.routeKey).where(sql`${t.openConsentVersion} IS NOT NULL`),
+  check('noah_pain_records_person', sql`length(${t.person}) = 64`),
+  check('noah_pain_records_want', sql`length(${t.want}) BETWEEN 1 AND 48`),
+  check('noah_pain_records_route', sql`length(${t.routeKey}) BETWEEN 3 AND 400`),
+  check('noah_pain_records_day', sql`${t.day} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`),
+  check('noah_pain_records_accepted', sql`${t.accepted} IN (0, 1)`),
+  check('noah_pain_records_evidence', sql`${t.evidence} IN ('external-record', 'machine-check', 'owner-accept')`),
+  check('noah_pain_records_expected', sql`typeof(${t.expectedMinor}) = 'integer' AND ${t.expectedMinor} >= 0`),
+  check('noah_pain_records_at_check', sql`typeof(${t.at}) = 'integer' AND ${t.at} >= 0`),
+  check('noah_pain_records_consent', sql`${t.openConsentVersion} IS NULL OR length(${t.openConsentVersion}) BETWEEN 1 AND 64`),
+]);
+
+// 公開の同意の数（W-noah-data-commons-2）。epoch は同意が減るたびに増え、erase_epoch は最後に自分の記録を消した時の epoch。DDL は同じ 0114。
+export const noahPainConsentEpochs = sqliteTable('noah_pain_consent_epochs', {
+  person: text('person').primaryKey().notNull(),
+  epoch: integer('epoch').notNull().default(0),
+  eraseEpoch: integer('erase_epoch').notNull().default(0),
+}, (t) => [
+  check('noah_pain_consent_epochs_person', sql`length(${t.person}) = 64`),
+  check('noah_pain_consent_epochs_epoch', sql`typeof(${t.epoch}) = 'integer' AND ${t.epoch} >= 0`),
+  check('noah_pain_consent_epochs_erase', sql`typeof(${t.eraseEpoch}) = 'integer' AND ${t.eraseEpoch} BETWEEN 0 AND ${t.epoch}`),
+]);
+
+// Eye の言葉の頼みの数と、前の返事（W-noah-eye-4）。頼みの文と人の番号は入れない。DDL は drizzle/0118_noah_eye_asks.sql。
+export const noahEyeAsks = sqliteTable('noah_eye_asks', {
+  askedBy: text('asked_by').notNull(),
+  askId: text('ask_id').notNull(),
+  day: integer('day').notNull(),
+  state: text('state').notNull(),
+  reply: text('reply'),
+  askedAt: integer('asked_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.askedBy, t.askId] }),
+  index('noah_eye_asks_day').on(t.day, t.askedBy),
+  check('noah_eye_asks_asked_by', sql`length(${t.askedBy}) = 73`),
+  check('noah_eye_asks_ask_id', sql`length(${t.askId}) = 32`),
+  check('noah_eye_asks_day_value', sql`${t.day} > 0`),
+  check('noah_eye_asks_state', sql`${t.state} IN ('waiting','done','down')`),
+  check('noah_eye_asks_reply', sql`${t.reply} IS NULL OR length(${t.reply}) <= 2000`),
+  check('noah_eye_asks_asked_at', sql`${t.askedAt} > 0`),
+  check('noah_eye_asks_reply_state', sql`${t.reply} IS NULL OR ${t.state} = 'done'`),
 ]);

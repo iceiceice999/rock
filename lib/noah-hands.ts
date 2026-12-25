@@ -4,6 +4,7 @@
  * ここは通信しない決まりだけを置く: 台帳・引数の形・2 回出さないための鍵・委任状の数・設計の digest・画面の名前。
  * 数は全部 NOAH_HANDS_LIMITS に置く。モデルが書いた引数は、データとして読む（承認や権限にはならない）。
  */
+import type { NoahTrustCategory } from './noah-trust.ts';
 
 export const NOAH_HANDS_LIMITS = Object.freeze({
   /** 1 つの設計が持てる手の数。 */
@@ -69,12 +70,56 @@ export const NOAH_HAND_LEDGER: Readonly<Record<HandName, HandEntry>> = Object.fr
   },
   'earn.reply.send': { kind: 'send', status: 'planned', label: '返信を送る', summary: '依頼者への返信（予定。まだ使えません）。', prompt: '', args: '' },
   'earn.delivery.submit': { kind: 'send', status: 'planned', label: '納品する', summary: '納品物を送る（予定。まだ使えません）。', prompt: '', args: '' },
-  'earn.payment.readback': { kind: 'read', status: 'planned', label: '入金を読み戻す', summary: '入金を読み戻す（予定。まだ使えません）。', prompt: '', args: '' },
+  'earn.payment.readback': {
+    kind: 'read', status: 'ready', label: '入金を読み戻す', summary: '売り場ごとに、照合が済んだ最初の入金を読みます。本人の申告だけの物と、2 件目からの入金は、まだ出ません。',
+    prompt: 'Read back the first payment that was verified for one source. It never includes unverified reports or later payments. "verified":0 means no verified record, not that nothing was paid.',
+    args: '{"source":"<source id>"}',
+  },
 });
+/** 相手（売り場）に触れず、Noah の中の記録だけを読む手。失敗しても、相手の害（自動のブレーキ）に数えない。 */
+export const NOAH_INSIDE_HANDS: readonly HandName[] = ['earn.payment.readback'];
 export const NOAH_HAND_NAMES = Object.keys(NOAH_HAND_LEDGER) as HandName[];
 export const isHandName = (value: unknown): value is HandName => typeof value === 'string' && Object.hasOwn(NOAH_HAND_LEDGER, value);
 export const handReady = (value: unknown): value is HandName => isHandName(value) && NOAH_HAND_LEDGER[value].status === 'ready';
 export const handKind = (hand: HandName) => NOAH_HAND_LEDGER[hand].kind;
+
+/**
+ * 手と、任せ方の種類（lib/noah-trust.ts の NOAH_TRUST_CATEGORIES）の表。台帳に手を足したら、ここにも足す（足し忘れは、型と試験で落ちる）。
+ * 登録の手は、出す本人情報の段で種類が増える（handTrustCategories）。
+ */
+export const NOAH_HAND_TRUST: Readonly<Record<HandName, readonly NoahTrustCategory[]>> = Object.freeze({
+  'earn.sources.read': ['work'],
+  'registration.start': ['signup', 'personal'],
+  'earn.proposal.send': ['send'],
+  'earn.reply.send': ['send'],
+  'earn.delivery.submit': ['send'],
+  'earn.payment.readback': ['work'],
+} as const);
+export function handTrustCategories(hand: HandName, level: HandLevel): NoahTrustCategory[] {
+  const more: NoahTrustCategory[] = [];
+  if (hand === 'registration.start') {
+    if (handLevelRank(level) >= handLevelRank('payout')) more.push('payout_account');
+    if (level === 'document') more.push('identity');
+  }
+  return [...NOAH_HAND_TRUST[hand], ...more];
+}
+
+/** 手の台帳を通らずに、外へ出す道。sns.post は、予約投稿（lib/noah-sns-posts.ts）。 */
+const SNS_TRUST = Object.freeze({ 'sns.post': ['publish'], 'sns.reply': ['send'], 'sns.dm': ['send'] } as const satisfies Record<string, readonly NoahTrustCategory[]>);
+/** 任せ方を読まない道と、その理由。 */
+const TRUST_EXCLUDED = Object.freeze({
+  'resale.purchase': { excluded: '運営本人の運転。このパソコンの所有者だけが使い、1 件ずつ条件を確かめて押す（app/api/noah/resale/route.ts）。ほかの利用者は使えない。' },
+  'resale.publish': { excluded: '運営本人の運転。このパソコンの所有者だけが使い、1 件ずつ条件を確かめて押す（app/api/noah/resale/route.ts）。ほかの利用者は使えない。' },
+  'tool.provider': { excluded: '本人が画面で頼む。1 回ごとに、入力と送り先を確かめて押した時（confirm）だけ受け付け、「任せない」は、受け付けと送る直前に見る（lib/noah-provider-runtime.ts）。' },
+  'tool.ask': { excluded: '本人が画面で頼む。1 回ごとに本人が押し、書き込む道具は最初の 1 回に確かめ、「任せない」と「毎回確かめる」は送る直前にも見る（lib/noah-ask.ts）。パッケージの自動の続きは、ここに入らない。' },
+  'tool.purchase': { excluded: '買った本人が画面で頼む。読み取りだけと書いてある道具しか呼ばない（lib/sky-purchase-connection.ts）。' },
+} as const);
+/**
+ * 外へ出す道の全部と、任せ方の種類（R-noah-trust-notify-02）。手の分は NOAH_HAND_TRUST のまま（登録の手だけは、段で種類が増える）。
+ * 外へ出す道を足したら、ここにも足す。SNS のつなぎ役は、この表の名前を言わないと送れない（lib/noah-sns-trust.ts）。足し忘れは、型と試験で落ちる。
+ */
+export const NOAH_OUTBOUND_TRUST = Object.freeze({ ...NOAH_HAND_TRUST, ...SNS_TRUST, ...TRUST_EXCLUDED });
+export type NoahSnsOutboundPath = keyof typeof SNS_TRUST;
 
 /** 募集の読み方。none は、読まない（売り場の決まりが機械の読み取りを禁じている・仕事の募集を読む所ではない）。 */
 export type VenueRead = 'api' | 'page' | 'mail' | 'none';
@@ -166,8 +211,8 @@ export const NOAH_HAND_EVENT_PREFIX = 'hand:';
 export const handEventKey = (runId: string, seq: number) => `${NOAH_HAND_EVENT_PREFIX}${runId}:${seq}`;
 
 /** 委任状の同意の文の版と、注意の文の版（変えたら版を上げる。前の同意は使えない）。 */
-export const NOAH_MANDATE_TEXT_VERSION = 'noah-mandate/2026-12-14';
-export const NOAH_MANDATE_TEXT = '範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。';
+export const NOAH_MANDATE_TEXT_VERSION = 'noah-mandate/2026-12-25';
+export const NOAH_MANDATE_TEXT = '範囲の中は、初めての相手でも、聞かずに進めます。送った事は、1 日 1 回のまとめで知らせます。止まった時は、すぐ知らせます。知らせ方は、任せ方で変えられます。いつでも止められます。出した後の物は取り消せません。';
 export const NOAH_MANDATE_ACK_VERSION = 'noah-mandate-ack/2026-12-14';
 export const NOAH_MANDATE_ACK_TEXT = 'この売り場の決まりは、自動の応募を許すと書いていません。アカウントを止められる事があります。';
 
@@ -188,7 +233,8 @@ const validDay = (value: unknown): value is string => {
 export type SourcesReadArgs = { source: string; max?: number };
 export type RegistrationStartArgs = { destination: string; level: Exclude<HandLevel, 'none'> };
 export type ProposalSendArgs = { source: string; posting: string; offer: string; priceYen: number; dueOn: string; text: string };
-export type HandArgs = SourcesReadArgs | RegistrationStartArgs | ProposalSendArgs;
+export type PaymentReadbackArgs = { source: string };
+export type HandArgs = SourcesReadArgs | RegistrationStartArgs | ProposalSendArgs | PaymentReadbackArgs;
 
 /** 引数の形と大きさを確かめる。台帳に無い手・予定の手・合わない引数は null（これ以外の鍵は拒む）。 */
 export function handArgs(hand: unknown, value: unknown): HandArgs | null {
@@ -205,6 +251,9 @@ export function handArgs(hand: unknown, value: unknown): HandArgs | null {
     if (typeof value.destination !== 'string' || !HAND_DESTINATION.test(value.destination)) return null;
     if (!['contact', 'payout', 'document'].includes(value.level as string)) return null;
     return { destination: value.destination, level: value.level as RegistrationStartArgs['level'] };
+  }
+  if (hand === 'earn.payment.readback') {
+    return exactKeys(value, ['source']) && typeof value.source === 'string' && Object.hasOwn(NOAH_HAND_SOURCES, value.source) ? { source: value.source } : null;
   }
   // earn.proposal.send
   if (!exactKeys(value, ['source', 'posting', 'offer', 'priceYen', 'dueOn', 'text'])) return null;
@@ -256,6 +305,11 @@ export function designHands(value: unknown): HandName[] | undefined | null {
   if (!value.every(handReady) || new Set(value).size !== value.length) return null;
   if (!value.length) return undefined;
   return NOAH_HAND_NAMES.filter((name) => value.includes(name));
+}
+
+/** 設計が求めた手のうち、まだ予定（planned）の手。動かす前に止めて、どの手が無いかを出すために使う。 */
+export function plannedHands(value: unknown): HandName[] {
+  return Array.isArray(value) ? NOAH_HAND_NAMES.filter((name) => value.includes(name) && !handReady(name)) : [];
 }
 
 /**

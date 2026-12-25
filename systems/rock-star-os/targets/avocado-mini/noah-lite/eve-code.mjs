@@ -1,5 +1,7 @@
 import { eveChatContext, validEveMessages } from '../../../../../lib/eve-chat.ts';
 import { intent, ranked } from './route.mjs';
+import { makePage } from './page.mjs';
+import { report } from './until-met.mjs';
 
 
 let input = '';
@@ -9,19 +11,22 @@ const task = intent(request, previous);
 if (task === 'unsupported') throw new Error('No local tool');
 const tags = await fetch('http://127.0.0.1:11434/api/tags', {redirect:'error', signal:AbortSignal.timeout(3000)});
 const models = ranked((await tags.json()).models, task);
-const context = eveChatContext([
-  ...(previous && task === 'code' ? [{ role: 'assistant', content: previous }] : []),
-  { role: 'user', content: request }
-]);
-if (!validEveMessages(context) || (previous && task === 'code' && context.length !== 2))
-  throw new Error('Invalid Eve context');
+const contextFor = (page, text) => {
+  const context = eveChatContext([
+    ...(page && task === 'code' ? [{ role: 'assistant', content: page }] : []),
+    { role: 'user', content: text }
+  ]);
+  if (!validEveMessages(context) || (page && task === 'code' && context.length !== 2))
+    throw new Error('Invalid Eve context');
+  return context;
+};
 const instructions = {
   image:'Translate the visual subject into one short English image prompt. Return only the actual depiction in English, no instructions, code or URLs. Use a colorful landscape illustration for an unspecified subject. Under 45 words. /no_think',
   translate:'Translate the request as directed. Return only the translation. /no_think',
   answer:'You are Eve. Give a concise accurate response in the language of the user. Never claim to have performed an external action. /no_think',
   code:'You are Eve. Make a complete HTML app with Japanese UI. Keep existing features when editing. Return only one complete HTML document, inline CSS and JS. No network or external resources. Under 2000 characters. /no_think'
 };
-async function run(model) {
+async function run(model, context) {
   const response = await fetch('http://127.0.0.1:11434/api/chat', {
     method:'POST', redirect:'error', signal:AbortSignal.timeout(85000),
     headers:{ 'Content-Type':'application/json' },
@@ -38,21 +43,20 @@ async function run(model) {
   if (!text) throw new Error('Empty result');
   if (task === 'image' && (text.length > 500 || !/[a-z]{3}/i.test(text) || /[ぁ-龠]/.test(text) || /https?:|<html/i.test(text))) throw new Error('Bad prompt');
   if (task !== 'code') return text;
-const match = [...reply.message.content.matchAll(/<html\b[^>]*>[\s\S]*?<\/html>/gi)].at(-1);
-if (!match || match[0].length > 5900 || !/<body\b/i.test(match[0]))
-  throw new Error('Incomplete HTML');
-const draft = '<!doctype html>\n' + match[0];
-if (draft === previous) throw new Error('No change');
-if (/https?:|\bfetch\s*\(|XMLHttpRequest|WebSocket|<iframe/i.test(draft)) throw new Error('External dependency');
-return draft;
+return reply.message.content;
 }
-for (const model of models) {
-  try {
-    const content = await run(model);
-    process.stdout.write(JSON.stringify({task,model,content}));
-    break;
-  } catch (error) {
-    if (model === models.at(-1)) throw error;
+// 返事が無いモデルの時だけ、次のモデルへ進む。
+async function first(context) {
+  for (const model of models) {
+    try {
+      return { model, content: await run(model, context) };
+    } catch (error) {
+      if (model === models.at(-1)) throw error;
+    }
   }
+  throw new Error('No compatible local model');
 }
-if (!models.length) throw new Error('No compatible local model');
+const result = task === 'code'
+  ? await makePage({ request, previous, ask: (page, text) => first(contextFor(page, text)), tell: report })
+  : await first(contextFor(previous, request));
+process.stdout.write(JSON.stringify({task,...result}));

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t d">
+  <title id="t">C 一筆の N と波の尾</title>
+  <desc id="d">N の一画目が白虎の顔と前足、斜めの画が体、最後の画が先の上がったしっぽになる、全身のマーク</desc>
+  <rect width="512" height="512" rx="114.59" fill="#d34e06"/>
+  <!-- 後ろ足からしっぽへ続く線。弧の半径は 70.82 と 43.77 -->
+  <path d="M254.89 300V176.82A70.82 70.82 0 0 1 370.85 122.25A43.77 43.77 0 0 0 442.52 88.53V61.48" fill="none" stroke="#ffffff" stroke-width="43.77" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- N の三画を、三角の面で折る -->
+  <g stroke-linejoin="round">
+    <polygon points="47.6,128 162.19,128 104.89,214" fill="#ffffff" stroke="#ffffff"/>
+    <polygon points="47.6,128 104.89,214 47.6,242.59" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="162.19,128 104.89,214 162.19,242.59" fill="#e6e6e6" stroke="#e6e6e6"/>
+    <polygon points="47.6,242.59 104.89,214 162.19,242.59 118.42,271" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="47.6,242.59 118.42,271 47.6,427.88" fill="#ffffff" stroke="#ffffff"/>
+    <polygon points="118.42,271 47.6,427.88 118.42,427.88" fill="#d3d3d3" stroke="#d3d3d3"/>
+    <polygon points="162.19,128 162.19,242.59 233,313.32" fill="#ffffff" stroke="#ffffff"/>
+    <polygon points="162.19,242.59 118.42,257 233,427.88" fill="#e6e6e6" stroke="#e6e6e6"/>
+    <polygon points="162.19,242.59 233,313.32 233,427.88" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="233,313.32 233,427.88 276.77,427.88" fill="#d3d3d3" stroke="#d3d3d3"/>
+    <polygon points="233,290 276.77,290 276.77,427.88" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="233,290 233,313.32 276.77,427.88" fill="#e6e6e6" stroke="#e6e6e6"/>
+  </g>
+  <!-- 耳 -->
+  <circle cx="64.32" cy="122" r="27.05" fill="#ffffff"/>
+  <circle cx="64.32" cy="122" r="16.72" fill="#131313"/>
+  <circle cx="145.47" cy="122" r="27.05" fill="#ffffff"/>
+  <circle cx="145.47" cy="122" r="16.72" fill="#131313"/>
+  <polygon points="57.6,128 152.19,128 162.19,146 47.6,146" fill="#ffffff"/>
+  <!-- 額の三本線 -->
+  <g data-mark="forehead-stripes">
+    <polygon points="69.48,136 140.31,136 134.31,146.33 75.48,146.33" fill="#131313"/>
+    <polygon points="78.88,155 130.91,155 124.91,165.33 84.88,165.33" fill="#131313"/>
+    <polygon points="88.17,174 121.61,174 115.61,184.33 94.17,184.33" fill="#131313"/>
+  </g>
+  <!-- 目と鼻 -->
+  <polygon points="97.89,216 82.89,196 52.6,188 60.6,216 86.89,222" fill="#131313"/>
+  <polygon points="111.89,216 126.89,196 157.19,188 149.19,216 122.89,222" fill="#131313"/>
+  <g data-mark="eye">
+    <polygon points="91.89,214 79.89,203 63.6,199 67.6,212 84.89,217" fill="#f47b20"/>
+    <polygon points="117.89,214 129.89,203 146.19,199 142.19,212 124.89,217" fill="#f47b20"/>
+  </g>
+  <polygon points="91.89,227 117.89,227 104.89,241" fill="#131313"/>
+  <!-- 体としっぽの白と黒のしま -->
+  <g data-mark="stripes">
+    <polygon points="200,226.96 209.74,252.45 154.46,268.27" fill="#131313"/>
+    <polygon points="221.77,283.94 231.51,309.43 176.23,307.6" fill="#131313"/>
+    <polygon points="243.54,340.91 253.28,366.4 198,346.93" fill="#131313"/>
+    <polygon points="47.6,300 95.6,312 47.6,318" fill="#131313"/>
+    <polygon points="47.6,340 95.6,352 47.6,358" fill="#131313"/>
+    <polygon points="47.6,380 95.6,392 47.6,398" fill="#131313"/>
+    <polygon points="276.77,200 239,210 276.77,218" fill="#131313"/>
+    <polygon points="276.77,240 239,250 276.77,258" fill="#131313"/>
+    <path d="M289 139.5L262 111.4M323.5 123.8L321 87.5" stroke="#ffffff" stroke-width="16.72"/>
+    <path d="M281.14 159.17L238.58 142.32M305.3 133.45L285.81 92.03M340.52 131.23L354.67 87.7" stroke="#131313" stroke-width="16.72"/>
+    <path d="M394.5 154.6V110.9M464.4 88.53H420.6" stroke="#131313" stroke-width="16.72"/>
+  </g>
+</svg>

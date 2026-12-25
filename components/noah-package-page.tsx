@@ -41,7 +41,7 @@ export default function NoahPackagePage({ id, start }: { id: string; start?: (de
   const steps = Array.isArray(pkg?.steps) ? pkg.steps : [];
   const chained = steps.filter((step) => step.kind === 'agent').length > 1;
   const shelf = NOAH_SHELVES.find((item) => item.id === pkg?.shelf)?.name;
-  return <main className={`${base.page} ${styles.page}`}>
+  return <main className={`${base.page} ${styles.page}`} data-noah-agent-id={id}>
     <p className={styles.back}><Link href="/noah">← {t('戻る')}</Link></p>
     {pkg ? <article className={`${styles.detail} ${row.packageDetail}`} data-noah-package={chained ? 'chain' : 'single'}>
       {shelf && <p className={row.meta}><span>{t(shelf)}</span>{chained && <span className={row.chain}>{t(NOAH_PACKAGE_TEXT.chain(steps.length))}</span>}</p>}

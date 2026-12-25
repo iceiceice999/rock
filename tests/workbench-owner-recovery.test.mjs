@@ -1,3 +1,4 @@
+import * as noahLinkVia from '../lib/noah-link-via.ts';
 import { applySourceSandboxSchema } from '../scripts/sky-monthly-sandbox-db.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -271,6 +272,7 @@ async function setup(t, { onFetch, onWorkResponse, actualRunner = false, actualD
   const modules = {
     '@/components/use-pending-save-navigation': { usePendingSaveNavigation(pending) { const id = react.useRef(Symbol()); react.useEffect(() => { if (pending) navigationGuards.add(id.current); return () => navigationGuards.delete(id.current); }, [pending]); } },
     '@/lib/operations-client': client,
+    '@/lib/noah-link-via': noahLinkVia,
     '@/lib/owner-intent': deps.get('@/lib/owner-intent'),
     react,
     'react/jsx-runtime': { jsx, jsxs: jsx },

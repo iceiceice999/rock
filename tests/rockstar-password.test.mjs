@@ -13,7 +13,7 @@ function fixture(t) {
     const file=existsSync(new URL('../drizzle/'+root,import.meta.url))?root:site;
     sql.exec(readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
   }
-  for(const name of ['jennifer_passkey_credentials','jennifer_passkey_sessions','rockstar_device_sessions'])sql.exec(`CREATE TABLE ${name}(id TEXT PRIMARY KEY,user_id TEXT,revoked_at INTEGER);`);
+  for(const name of ['jennifer_passkey_credentials','jennifer_passkey_sessions','rockstar_device_sessions'])sql.exec(`CREATE TABLE ${name}(id TEXT PRIMARY KEY,user_id TEXT,revoked_at INTEGER${name==='jennifer_passkey_credentials'?',label TEXT':''});`);
   sql.exec('CREATE TABLE rockstar_device_authorizations(id TEXT PRIMARY KEY,user_id TEXT,status TEXT);CREATE TABLE retained_history(owner_id TEXT,body TEXT);');
   const prepare=(query,args=[])=>({bind(...a){return prepare(query,a);},async first(){return sql.prepare(query).get(...args)??null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};}});
   const db={prepare,async batch(rows){sql.exec('BEGIN');try{const result=[];for(const row of rows)result.push(await row.run());sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}}};
@@ -47,7 +47,7 @@ void test('logout, expiry and invalid cookies cannot reuse password sessions',as
 });
 void test('recovery invalidates old password, passkeys, sessions, device grants and pending enrollment; history remains',async t=>{
   const {sql,store}=fixture(t);const first=await signup(store);const owner=await store.authenticate(signed(first),now);
-  for(const name of ['jennifer_passkey_credentials','jennifer_passkey_sessions','rockstar_device_sessions'])sql.prepare(`INSERT INTO ${name} VALUES(?,?,NULL)`).run(name,owner);
+  for(const name of ['jennifer_passkey_credentials','jennifer_passkey_sessions','rockstar_device_sessions'])sql.prepare(`INSERT INTO ${name}(id,user_id,revoked_at) VALUES(?,?,NULL)`).run(name,owner);
   sql.prepare('INSERT INTO rockstar_device_authorizations VALUES(?,?,?)').run('approved',owner,'approved');sql.prepare('INSERT INTO retained_history VALUES(?,?)').run(owner,'private fixture');
   const recovered=await store.enroll(request(),{mode:'recover',handle:'fixture_one',password:secret+' new',recoveryCode:first.recoveryCode,confirmRevoke:true},null,now+1);
   assert.equal(await store.authenticate(signed(recovered),now+1),owner);await assert.rejects(store.authenticate(signed(first),now+1),/UNAUTHORIZED/);await assert.rejects(store.login(request(),{handle:'fixture_one',password:secret},null,now+1),/UNAUTHORIZED/);

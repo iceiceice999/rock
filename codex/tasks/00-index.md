@@ -3,6 +3,17 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- 一部 [231 SNS の拡張の続き](231-noah-sns-first-step.md)（2026-12-25、枝 `claude/integrate-5-sns-20261225`）。予約投稿・一斉の返事・札の理由と段・任せ方の 1 つの門のコードと試験。`NOAH_SNS_POSTS` は閉。本番の表（0125）・本物のアカウントでの確かめ・公式の文書での確かめ・審査の申請は、まだ。
+- 一部 [234 スマホの共有から Noah へ送る](234-noah-share-in.md)・[271 iPhone の上から呼ぶ](271-noah-in-place-iphone.md)（2026-12-25、枝 `claude/integrate-5-sns-20261225`）。送り直しを 1 件に保つ受け口と、画像と文を渡す拡張のコード（build 未確認）。配る用リンク・実機の確かめ・Xcode の build は、まだ。
+- 一部 [262 今日の分](262-noah-clip-menu.md)（2026-12-25、枝 `claude/integrate-5-sns-20261225`）。受け取り箱から自動で入る道と、種類ごとの形を足した。「探してくる」は、外の口を確かめるまで候補を形にする部分だけ。
+- 一部 [380 avokado の入口ページ](380-avokado-entrance.md)（2026-12-25、枝 `claude/integrate-4-20261225`）。下書きと検査 30 件。手本との照合・README の 33 項目・素材の確かめ・出す事が残る。
+- 一部 [201 生まれの記録の台帳](201-noah-genome-ledger.md)（2026-12-25、枝 `claude/integrate-4-20261225`）。台帳・控え・点検と、今いる個体の表の保存まで。設定は閉。姿の画面（200。絵のそろい 204 待ち）・取り込みを通らない入口・本番の写しは未着手。
+- 未着手 [374 名義の代金を「預かってから渡す」に直す](374-akira-title-custody.md)（2026-12-25、枝 `claude/integrate-3-20261225`。文書だけ）。第 2 段階を開ける前の作業。決済の会社の契約・だれが預かるかの本人の選択・専門家の答えがそろってから。
+- 一部 [376 手放す物: 本人の Mac での受入](376-noah-letting-go-mac-acceptance.md)（2026-12-25、枝 `claude/integrate-3-20261225`。番号を 278 から付け直した）。未実施。
+- 一部 [375 手放す物を見分けるの完成](375-noah-letting-go-complete.md)（2026-12-25、枝 `claude/integrate-3-20261225`。番号を 277 から付け直した）。コードと試験。設定は閉。Mac では未確認。
+- 本人待ち [371 Agent を作る画面の見た目を、3 つの見本から選んで仕上げる](371-eve-create-screen.md)（2026-12-25、枝 `claude/integrate-3-20261225`）。型と、トラか Eve かが選ばれるのを待っている。
+- 一部 [373 友だちの紹介のお礼](373-noah-referral-reward.md)（2026-12-25、枝 `claude/integrate-split-2`）。コードと試験、migration 0104。設定 `NOAH_REFERRAL` は閉。本番の表は未適用。
+- 一部 [372 米国の学生のテスターの募集](372-noah-us-testers.md)（2026-12-25、枝 `claude/integrate-split-2`）。文書だけ。求人は出していない。本番で 1 回通す確かめは、まだ。
 - 未着手 [379 377 を本物の Mac と Codex で確かめる。利用枠切れの見分けの材料を集める](379-eve-ready-check-on-mac.md)（先に要る物: 377。Mac の上で動かす。確認の窓の 3 回は本人が押す）
 - 未着手 [378 Mac の Agent モードから、設計書を担当に分けて AMC へ渡す（発案）](378-eve-mac-team.md)（先に要る物: 377）
 - ✅（2026-12-25、PR #436）[377 Eve の決まりのファイル（EVE.md）と、送る前の確かめ](377-eve-rules-and-ready-check.md)。本物の Mac・Codex・確認の窓での確かめは 379。
@@ -16,22 +27,25 @@
 - 未着手 [364 会社の 18 の役を、役割表の席に対応させる（発案）](364-eve-company-seats.md)（先に要る物: 362 の結果）
 - 未着手 [363 広報の手（X の公式の口で、決めた本数だけ投稿する。発案）](363-eve-publicity-x.md)（先に要る物: 231・236。設定は閉。X の鍵とクレジットは本人）
 - ✅（2026-12-25、PR #428）[362 設計の席を、役割表どうしで比べる](362-eve-design-seat-trial.md)。試験 15 件。Mac の本物のモデルでの確かめは、まだ。
-- 未着手 [361 応募の採点を、Dove のサーバーの流れへつなぐ](361-dove-proposal-scoring.md)（先に要る物: 350・351。計算と記録の道具は `lib/noah-proposal-scoring.ts` にある）
+- 未着手 [361 応募の採点を、Dove のサーバーの流れへつなぐ](361-dove-proposal-scoring.md)（先に要る物: 350・351。計算と記録の道具は `lib/noah-proposal-scoring.ts` にある） 2026-12-25: 残りの枠を先に数え、足りない日は応募の前の試作までで止め、次の日に続ける所も、ここで作る（W-noah-standing-3 の残り）。
 - ✅ [360 設計と成果から次の仕事を作る](360-eve-progress.md)（2026-12-25、main直接反映 `071e9291e19`）。Macで提案1件、次の定期実行で新規0件・推論0回を確認。
 - ✅ [359 MacのEveでAgentを設計して別のLLMに渡す](359-eve-mac.md)（2026-12-25、main直接反映 `03b3c710236`）。端末で設計・編集・保存を確認。Codexへの送信は模擬検証。
 - ✅ [358 仮想素子の未知の応答を測り、記憶と判断を移す](358-material-transfer.md)（2026-12-25、実装 `0a7ab66d2de`）。数値実験と7件のテストを検収。実物への移行は未検証。
-- ✅ [357 Sky300の調査台帳とEveの選定Agent](357-sky300.md)（2026-12-25、main直接反映分 `525a412c0a7`）。PC用接続で17操作を確認。クラウドの台帳自動取得は未接続。
+- ✅ [357 Sky300の調査台帳とEveの選定Agent](357-sky300.md)（2026-12-25、main直接反映分 `525a412c0a7`）。PC用接続で17操作を確認。クラウドの台帳自動取得は未接続。 操作として呼べない行の守りと試験を追加（2026-12-25、枝 `claude/integrate-3-20261225`）。未確認の 154 件は残り。クラウド側の検索は、まだ無い。
 - **2026-12-24 からの順番は [START-HERE](START-HERE-20261223.md) を読む。**
-- ✅（2026-12-25、PR #415）[328 分身の土台: 本人の考えを取り込み、新しく保つ（表 7 つ・組・1 日 1 問）](328-noah-bunshin-intake.md)（先に要る物: 345）
+- ✅（2026-12-25、PR #415）[328 分身の土台: 本人の考えを取り込み、新しく保つ（表 7 つ・組・1 日 1 問）](328-noah-bunshin-intake.md)（先に要る物: 345） 取り込みの量と印・モデルの枠を足した（2026-12-25、枝 `claude/integrate-3-20261225`。W-noah-proxy-4・5）。
 - ✅（2026-12-25、PR #417）[329 分身に聞く（影の運転。予想だけ書き、答えるのは本人）・「知らない」の試験 40 問](329-noah-bunshin-shadow.md)（先に要る物: 328）
 - ✅（2026-12-25、PR #421）[330 分身の画面（操作の設定・実行中・6 つの言葉）](330-noah-bunshin-screen.md)（先に要る物: 329）
 - ✅ [331 前に決めた事を、分身が返す・自動で閉じる・鍵を無くした](331-noah-bunshin-decided.md)（[PR #423](https://github.com/iceiceice999/rock/pull/423)）
-- ✅ [332 仮の OK と取り消し](332-noah-bunshin-provisional.md)（[PR #426](https://github.com/iceiceice999/rock/pull/426)）
+- ✅ [332 仮の OK と取り消し](332-noah-bunshin-provisional.md)（[PR #426](https://github.com/iceiceice999/rock/pull/426)） 初めから開ける道・取り消しの競り合いの試験を足した（2026-12-25、枝 `claude/integrate-3-20261225`。W-noah-proxy-6・7）。
 - ✅（2026-12-24、PR #392）[340 SPIDER / secrets の誤検知（Chrome 拡張の公開鍵）を直す](340-spider-public-extension-key.md)（先に要る物: なし。いちばん先）
 - ✅（2026-12-25、最終 PR #375）[341 ぶつからない PR を main に入れる](341-land-clean-prs.md)（先に要る物: 340）
 - ✅（2026-12-25、PR #384）[342 PR #384（年表）を入れる](342-land-timeline-384.md)（先に要る物: 341）
 - ✅（2026-12-25、PR #370）[343 PR #370（投函口の箱）を入れる](343-land-identity-seal-370.md)（先に要る物: 340）
 - ✅（2026-12-25、PR #368）[344 PR #368（Eve の精度の記録）を入れる](344-land-eve-build-record-368.md)（先に要る物: 343）
+- ✅（2026-12-25、PR #366）[345 PR #366（速い便）を入れる](345-land-compute-express-366.md)（先に要る物: 344） 足りない時の案内と、eSIM の人だけが押せる形を足した（2026-12-25、枝 `claude/integrate-3-20261225`）。
+- 未着手 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（先に要る物: 342）
+- 未着手 [348 入れない PR の一覧と理由](348-hold-and-close-list.md)（先に要る物: 341・347）
 - ✅（2026-12-25、PR #366）[345 PR #366（速い便）を入れる](345-land-compute-express-366.md)（先に要る物: 344）
 - 保留 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（2026-12-25 に main は取り込み済み。native OS の検査が緑になるまで待つ）
 - ✅ [347 PR #353（手放す物。#329 を含む）を入れる](347-land-letting-go-353.md)（[PR #353](https://github.com/iceiceice999/rock/pull/353)。Mac の受入は未実施）
@@ -45,18 +59,18 @@
 - ✅（2026-12-25、PR #420）[356 止まっている物の 1 枚（発案）](356-stuck-report.md)（先に要る物: 341）
 - ✅ [353 Eveの次の仕事と継続運転](353-eve-next-work.md)（2026-12-25、main直接反映 `9635aef413c`、Sites v432）。Macの自動起動を確認。クラウドの開始には運営本人のサインインが必要。
 - ✅ [352 Noahの成果とEveのAgentモード](352-noah-result-timeline.md)（2026-12-25、main 直接反映 `a6b07eef2e5`、Sites v431）。公開後の表示検査に合格。初回表示、電源条件、追加7表の確認状況は作業票に記載。
-- ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
+- ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。 「モデル」の表に、上限・期限・カード・確かめた日の列を追加。比較の結果にも同じ列がそろった（2026-12-25、枝 `claude/integrate-split-2`）。
 - ✅ [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)（PR #390）。決定の記録・年表・索引を更新。
 - ✅ [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)（PR #393）。照合済みの着金を表示。
 - ✅ [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)（PR #401）。9 つの答えを端末内で照合。
-- ✅ [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)（PR #408）。聞き取り・同意・記録と、地域制度の空の表。
+- ✅ [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)（PR #408）。聞き取り・同意・記録と、地域制度の空の表。 紙を、お礼のお金が無い形に直した（2026-12-25、枝 `claude/integrate-3-20261225`）。試しは、まだ。
 - ✅ [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)（PR #403）。手順書・道具・空の記録表を用意。実回線は未実施。
 - 未着手 [328 Eveの役割表の公開と確認](328-eve-role-table-release.md)。クラウドの実行器とavoado.siの更新、本番とMacで本物のQwenの確認。
 - ✅ [321 ChromeのYouTube動画下にMP3ボタンを追加](321-youtube-mp3.md)（2026-12-22、5443b79bf17）。Mac用の補助プログラムを登録。実際のYouTube音声の保存は未確認。
 - ✅ [320 iPhone版Eve メモ](320-eve-voice-ios.md)（2026-12-22、2e9c351f924）。声による録音開始・終了を実装。シミュレータ6件と署名なしビルド成功。DJI実機は未確認。
 - ✅ [319 実利益をもとにAgentの提案と制作手順を改善](319-eve-profit-feedback.md)（2026-12-21、c1f7f595b3a）。Macの定期検索に反映。実取引の署名元登録待ち。増益は未確認。
 - ✅ [318 案件検索とCardputer ADVの月70万円の試算](318-eve-monthly-orders.md)（2026-12-21、b2b5e65039c）。Macの定期検索と実機のUSB受信を確認。単独Wi-Fi、実取引と収益は未確認。 [端末を操作しない運転](318-eve-monthly-orders.md#unattended)を追加（2026-12-25、a10e5e9244f）。署名元と実取引の確認待ち。 [クラウド取引](318-eve-monthly-orders.md#cloud-orders)の照合処理を追加（2026-12-25、afc2f300b94、Sites v433）。売り場と各署名元の本番接続は未確認。
-- ✅ [317 Noahの工程再開と検収、Eveの並行処理とiOSの開発用MCP](317-noah-durable-work.md)（2026-12-21、fb0aded4e4c）。受領した成果の再利用まで実装。本番・実機は未確認。
+- ✅ [317 Noahの工程再開と検収、Eveの並行処理とiOSの開発用MCP](317-noah-durable-work.md)（2026-12-21、fb0aded4e4c）。受領した成果の再利用まで実装。本番・実機は未確認。 本番の巡回と実機の確かめ（3 つ）は未確認。結果は作業票の「本番での確かめ」に書く（2026-12-25、枝 `claude/integrate-3-20261225`）。
 - ✅ [316 Eveの提出直後の中断とNoahへの引き渡し](316-eve-submission-recovery.md)（2026-12-21、2fa83d0fd10）。保存した提出を照合し、担当の再実行と試行の二重計上を防止。端末内で検証。
 - ✅ [315 RockstarOSの自社ビルド比較](315-rockstaros-zword.md)（2026-12-21、4e1ad0bf66d）。MacでZwordとSpider・Eveを接続。4組を実測、関連117件成功。全体検証と実機受入は未完了。
 - ✅ [314 Agent会社のタイムライン](314-noah-company-timeline.md)（2026-12-21、a4634f62374、3ab6d879ecd、料金設計 fc011d21839）。Agent会社とLLMを七つの目的で探す。活動記録で公開版、本人の依頼、端末から手動で開くEveの成果を確認。
@@ -73,7 +87,7 @@
 
 - ✅ [275 avokado の案件別の運転](275-eve-agent-builder.md#revenue-run)（2026-12-18、b9dc05d0121）。関連 52 件を確認。公開募集 40 件を確認し、実応募・入金なし。模擬取引、定期検索、全体検証の分割再試行は作業票参照。
 
-- ✅ [306 RockstarOS の設計改訂と Pixel 10 の受入条件](306-rockstaros-android-acceptance.md)（2026-12-18、9543904430e）。Noah と Eve の経路、端末の再起動と引継ぎ、外部操作の照合、更新と復旧を明記。設計・試験票のみ。実機12件は未実施。
+- 一部 [306 RockstarOS の設計改訂と Pixel 10 の受入条件](306-rockstaros-android-acceptance.md)（2026-12-18、9543904430e）。Noah と Eve の経路、端末の再起動と引継ぎ、外部操作の照合、更新と復旧を明記。設計・試験票のみ。実機12件は未実施。 結果の表と検査を追加（2026-12-25、枝 `claude/integrate-split-2`）。仮想機・実機の試験は未実施。
 
 - ✅ [305 ページとファイル群の担当を AMC が統括](305-amc-owners.md)（2026-12-18、2603e7256fd、main 反映 4fedb241720）。全 511 ルートを照合。主テスト 8,057 件合格、失敗 0、スキップ 6。
 
@@ -239,7 +253,7 @@
 | 101 | [101-compute-placement.md](101-compute-placement.md) | 黒殿の 1 ノードを Linux 版 runner の host にし、従量の引き金を測る | 項目 1・4 [#370](https://github.com/k999ln/rock/pull/370)（main への統合は [PR #414](https://github.com/k999ln/rock/pull/414)） |
 | 102 | [102-sim-proof-endorse.md](102-sim-proof-endorse.md) | SIM の証明（N1）: Endorse のトークンを確かめ、SIM を account に束ねる | ✅ [PR #365](https://github.com/k999ln/rock/pull/365)（main への統合は [PR #411](https://github.com/k999ln/rock/pull/411)） |
 | 103 | [103-esim-churn-measure.md](103-esim-churn-measure.md) | 続けて使う割合を測る: eSIM を入れた人と入れていない人を、同じ機能で比べる（集計の関数は実装済み） | ✅ [PR #415](https://github.com/k999ln/rock/pull/415)（使い続けた割合。月額の版 #364 は入れない） |
-| 104 | [104-owner-key-encryption.md](104-owner-key-encryption.md) | 本人の鍵で暗号化（案 K）: Memory と成果のファイルを運営も読めない形に | |
+| 104 | [104-owner-key-encryption.md](104-owner-key-encryption.md) | 本人の鍵で暗号化（案 K）: Memory と成果のファイルを運営も読めない形に | 一部（2026-12-25、枝 `claude/integrate-3-20261225`。やること 1 と 2 の前半）。残りは 2 の後半・3・4 |
 | 105 | [105-cloud-operations.md](105-cloud-operations.md) | 自社クラウドの回し方: 約束・見張り・知らせ・費用の上限・バックアップ | ✅ [#368](https://github.com/k999ln/rock/pull/368)（main への統合は [PR #413](https://github.com/k999ln/rock/pull/413)。本番の migration・通知・cron は本人の許可の後） |
 | 101（紹介） | [101-noah-affiliate-agents.md](101-noah-affiliate-agents.md) | Noah向け相談・紹介案件運営のZIPとMCP | ✅ 法人相談と保存範囲を本番受入（[PR #8](https://github.com/iceiceice999/rock/pull/8)・[PR #9](https://github.com/iceiceice999/rock/pull/9)）。WordPress/EC診断2種はSites208で本文・保存・再読込を受入（[PR #14](https://github.com/iceiceice999/rock/pull/14)）。✅ 集客導線・計測 [PR #17](https://github.com/iceiceice999/rock/pull/17) は全7チェック成功・main統合済み。記事/X公開はPR記録。最後の観測で対象2件の注文/承認0、最新取得はログイン切れ。入金・次回6時間運用は未受入 |
 
@@ -321,20 +335,20 @@
 | 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | Mac の参加アプリ。メニューバーのスイッチ、電源につないで 3 分さわらなければ共有、電源につないでいる間は蓋を閉じても眠らせない（管理者の権限の小さい助手）。自社のサイトで配る形 | 未着手 |
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 ✅ ロゴのホーム復元と「探す」のPC縦型一覧（mainへ直接反映）。 ✅ ロゴ側のみ公開ストアの構成を復元（mainへ直接反映）。 ✅ Noahの共通ヘッダーを「Nöah」「学ぶ」に統一（`8e0e8d4a4`）。 ✅ 検索候補の表紙をサムネイル内に収める（`019e7e060`）。 ✅ コンテストの案内を本人メニューからEveの末尾へ移動（mainへ直接反映）。 |
-| 176 | [176-noah-need-signals.md](176-noah-need-signals.md) | Noah が負を細かく読んで道を出し、無ければ Eve が作る。モデルの配り方・端末の保存・15 の入口の読み込み・設定とホームの画面・Eve に頼む API・毎日の作る順をつなぐ | 🔶 計算の部品と試験 47 本は済み（Claude、2026-12-08〜09。`lib/noah-need-*.ts`・`lib/eve-need-*.ts`、[PR #248](https://github.com/iceiceice999/rock/pull/248)）。画面・保存・API・日次計画（実行への接続は未実装）は [PR #312](https://github.com/iceiceice999/rock/pull/312)（source head `42b6a4708`、main merge `2c2961171`）。Eve/Jev の別契約接続は未完了 |
-| 177 | [177-pain-table-and-replay.md](177-pain-table-and-replay.md) | 負の周期表（役割 × 分野の空のマスだけを Eve が作る）と、過去で試す（設計図を本人の過去の負に当てて合わせる）のつなぎ。頼みに足りない役割を足す・毎日の作る順をマスにする・端末で合わせ直す・表の画面 | ✅ 計算の部品と試験 8 本（Claude、2026-12-10。`lib/eve-need-cells.ts`・`lib/eve-need-replay.ts`、[PR #250](https://github.com/iceiceice999/rock/pull/250)）。表・missing・日次計画（実行への接続は未実装）は [PR #312](https://github.com/iceiceice999/rock/pull/312)（source head `42b6a4708`、main merge `2c2961171`）。Eve/Jev の別契約接続は未完了 |
+| 176 | [176-noah-need-signals.md](176-noah-need-signals.md) | Noah が負を細かく読んで道を出し、無ければ Eve が作る。モデルの配り方・端末の保存・15 の入口の読み込み・設定とホームの画面・Eve に頼む API・毎日の作る順をつなぐ | 🔶 計算の部品と試験 47 本は済み（Claude、2026-12-08〜09。`lib/noah-need-*.ts`・`lib/eve-need-*.ts`、[PR #248](https://github.com/iceiceice999/rock/pull/248)）。画面・保存・API・日次計画（実行への接続は未実装）は [PR #312](https://github.com/iceiceice999/rock/pull/312)（source head `42b6a4708`、main merge `2c2961171`）。Eve/Jev の別契約接続は未完了 2026-12-25: 作る番までコードあり（枝 `claude/integrate-3-20261225`。設定は閉じている） |
+| 177 | [177-pain-table-and-replay.md](177-pain-table-and-replay.md) | 負の周期表（役割 × 分野の空のマスだけを Eve が作る）と、過去で試す（設計図を本人の過去の負に当てて合わせる）のつなぎ。頼みに足りない役割を足す・毎日の作る順をマスにする・端末で合わせ直す・表の画面 | ✅ 計算の部品と試験 8 本（Claude、2026-12-10。`lib/eve-need-cells.ts`・`lib/eve-need-replay.ts`、[PR #250](https://github.com/iceiceice999/rock/pull/250)）。表・missing・日次計画（実行への接続は未実装）は [PR #312](https://github.com/iceiceice999/rock/pull/312)（source head `42b6a4708`、main merge `2c2961171`）。Eve/Jev の別契約接続は未完了 2026-12-25: 作る順にマスをつないだ（枝 `claude/integrate-3-20261225`。W-eve-need-resolution-8。設定は閉じている） |
 
 | 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | ✅ 検証版 `aed92ed53` の[全体検査](https://github.com/iceiceice999/rock/actions/runs/47540643299)合格。main統合・公開待ち |
 
 | 181 | [181-compute-pool-usage-frame.md](181-compute-pool-usage-frame.md) | 利用状況・クラウドに「みんなの計算」の枠を出す | ✅ 検証版 `dd804bba5` の[全体検査](https://github.com/iceiceice999/rock/actions/runs/47542647708)とローカル2画面の検収が合格。main統合・公開待ち |
 
-| 182 | [182-device-llm-lot.md](182-device-llm-lot.md) | 端末で動く LLM のロットを測り、試作する（一致・検算・速さと電力） | 未着手 |
+| 182 | [182-device-llm-lot.md](182-device-llm-lot.md) | 端末で動く LLM のロットを測り、試作する（一致・検算・速さと電力） | 測る道具・問い 200 本・表の形・試験まで（2026-12-25、枝 `claude/integrate-3-20261225`）。実機とモデルの測定は未実施。測った後、本人が認めるまで仕事の種類を足さない 関係する試しを `toolkits/noah-llm-trial/` に、計算を頼む閉じた芯を `lib/eve-peer-compute.ts` に足した。頼む形を試す前に、この票の測定と、本人が結果を見る事が要る |
 
 | 183 | [183-compute-pool-windows.md](183-compute-pool-windows.md) | みんなの計算に Windows の参加アプリで参加する（蓋を閉じても動く） | 未着手 |
 
-| 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル）。続きは[作業票303](303-noah-own-device-ring.md) | 未着手 |
+| 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル）。続きは[作業票303](303-noah-own-device-ring.md) | 場所を選ぶ所と試験あり（2026-12-25、枝 `claude/integrate-3-20261225`。`lib/noah-own-device-first.ts`）。本物の端末へ仕事を渡す道は未着手。174 と、182 の Mac の分が先 |
 
-| 185 | [185-compute-pool-go-live.md](185-compute-pool-go-live.md) | 本番で、みんなの計算を始める（D1 の 0067 の点検・適用・運営 2 人の一周。許可は 0067 だけ） | ⏸ 本番の台帳を読める人を待つ（[引き継ぎ](../../docs/noah/compute-pool-go-live-handoff-20261205.md)。本人が Cloudflare にサインインするか、読み取りの文を自分で動かす。[検証の記録](../../docs/noah/compute-pool-verification-20261205.md) の 5 章） |
+| 185 | [185-compute-pool-go-live.md](185-compute-pool-go-live.md) | 本番で、みんなの計算を始める（本番の台帳の確かめ・移行の適用・運営 2 人の一周。足すだけの移行は AGENTS.md §6 の 4 条件で当ててよい） | 未着手（2026-12-25 に進められる形へ直した。枝 `claude/integrate-3-20261225`）。次は、審査者だけの口で本番の台帳を読む（手順 2）。公開の版で口が動くかは、作業の時に確かめる |
 
 | 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・参加直前の案内・参加者の別の同意チェックを外す・よくある質問・弁護士への質問） | ✅ Fable が検証して main へ直接反映（[検証の記録](../../docs/noah/compute-pool-verification-20261205.md)）。規約の文は弁護士の確認の前 |
 
@@ -344,7 +358,7 @@
 
 | 189 | [189-compute-pool-open-guard.md](189-compute-pool-open-guard.md) | 一般に開く前の守り（会社の仕事から 1 人が 1 日にもらえる上限、端末の証明の設計） | 未着手 |
 
-| 190 | [190-compute-sharing-device-token.md](190-compute-sharing-device-token.md) | 共有を、端末のトークンだけで続ける（端末の状態を読む口・埋め込みページ・読む回数）。パソコンは、スマホで許して登録する | 未着手 |
+| 190 | [190-compute-sharing-device-token.md](190-compute-sharing-device-token.md) | 共有を、端末のトークンだけで続ける（端末の状態を読む口・埋め込みページ・読む回数）。パソコンは、スマホで許して登録する | コードと試験あり（2026-12-25、枝 `claude/integrate-3-20261225`）。390px・1280px の画面と Android の実機の確かめが残る |
 
 | 191 | [191-compute-sharing-check-tool.md](191-compute-sharing-check-tool.md) | みんなの計算のブラウザーの確かめ（50 項目）を、リポジトリの道具にする（Codex が自分で検証するため） | 未着手 |
 
@@ -400,26 +414,26 @@
 | 232 | [232-noah-work-panels.md](232-noah-work-panels.md) | 作業の 1 コマ: 組み合わせの仕事の画面に、漫画のコマを足す（場面 9 つ、キャラクターの土台 4 つ、コマの言葉は決まった言葉と数だけ）。お金・通信・保存・モデルの呼び出しは足さない | ✅ [PR #299](https://github.com/iceiceice999/rock/pull/299) を main に反映。対象 34 件と Chrome の 390 px・1280 px を確認。 |
 | 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | 🔶 手順 1〜8 の実装は枝 `claude/noah-link-page-20261211`（先頭 `697e00a0`、試験 28 件）。main には未反映（PR 無し。[履歴](../../docs/history/20261211-sns-link-page.md)） |
 | 234 | [234-noah-share-in.md](234-noah-share-in.md) | スマホの共有から Noah へ送る: 受け取り箱（`/noah/inbox`）、貼って送る、Android の共有の受け取り、iPhone のショートカットの受け口と仕様書。受け取り箱から、合う Agent を探す・まとめて Eve に渡す | ✅ PR #296（本番 D1・iCloud・公開は未実施） |
-| 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | ✅ [PR #287](https://github.com/iceiceice999/rock/pull/287)（migration 0075。本番の D1 には未適用。`/u/` の道を公開の一覧に足すのは別の PR） |
+| 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | ✅ [PR #287](https://github.com/iceiceice999/rock/pull/287)（migration 0075。本番の D1 にあるかは、2026-12-25 の時点の記録では確かめられない。`/u/` の道は、公開の一覧 `services/sky-web/main-page-policy.mjs` に入っている）。2026-12-25 「使われた」の数を足した（枝 `claude/integrate-split-2`、migration 0107。設定 `NOAH_LINK_USE_STATS` は閉） |
 | 234 | [234-noah-share-in.md](234-noah-share-in.md) | スマホの共有から Noah へ送る: 受け取り箱（`/noah/inbox`）、貼って送る、Android の共有の受け取り、iPhone のショートカットの受け口と仕様書。受け取り箱から、合う Agent を探す・まとめて Eve に渡す | 未着手 |
 | 235 | [235-noah-sns-adapters-open.md](235-noah-sns-adapters-open.md) | SNS の拡張のつなぎ役（Slack・LINE・メール）。メールは、転送で受けて、送り主が本物（DMARC が合格）の時だけ自動で返す。LINE は応答メッセージだけ | ✅ [PR #308](https://github.com/iceiceice999/rock/pull/308) を main に反映。Slack/LINE/メールの署名・本人識別・送信境界、Gmail send-only、DMARC/loop guard、準備画面を実装。H 対象試験 71 件・対象 lint/typecheck・390px/1280px 合成画面確認は成功。実アカウント・DNS・Gmail同意・転送確認・本番送信・本番 D1/Sites は未確認・未実施。 |
 | 236 | [236-noah-sns-adapters-review.md](236-noah-sns-adapters-review.md) | SNS の拡張のつなぎ役（X・Threads・YouTube・TikTok）。X は公式の自動化の決まり（相手が求めた時だけ・1 つだけ・言葉の検索だけでは返さない）を仕組みで守る。YouTube は 1 日の枠を守る。TikTok は公式の頁を確かめてから | ✅ [PR #314](https://github.com/iceiceice999/rock/pull/314) を main に反映（審査と設定の手順、0079）。TikTok は利用資格の確認待ち。旧未着手の記録はこの最新行へ統合 |
 
 | 240 | [240-eve-swarm-next.md](240-eve-swarm-next.md) | Eve の専門家の群れの次の段: 似た分野の振り分け・数学の差分の学習を長くした比較・Mac で 4bit の土台＋差分・`EVE_SWARM=1` の時だけのつなぎ込み（既定は閉じたまま） | 今回は未実施。指定の重みに約 4.1 GB が必要で、Mac の空き容量確保後に実測。 |
-| 241 | [241-eve-cooling-first-test.md](241-eve-cooling-first-test.md) | 冷える道の最初の試し: 規約を読む部品で、0.5B ＋ 段の差分が、今の部品のモデル（3B）に届くかを、部品自身の確かめで測る（研究用。本番にはつながない） | 今回は未実施。指定の重みに約 6.2 GB が必要で、Mac の空き容量確保後に実測。 |
-| 245 | [245-eve-step-price-shelf.md](245-eve-step-price-shelf.md) | Eve のモデルの棚: 工程 1 件の値段の計算と、掲載の段を入れた選ぶ順（通信も保存もしない計算。設定は全部が既定で閉） | ✅ [PR #263](https://github.com/iceiceice999/rock/pull/263)（試験 19 件）。影の計算のつなぎ込みは、条件を満たす場所が無く未着手 |
+| 241 | [241-eve-cooling-first-test.md](241-eve-cooling-first-test.md) | 冷える道の最初の試し: 規約を読む部品で、0.5B ＋ 段の差分が、今の部品のモデル（3B）に届くかを、部品自身の確かめで測る（研究用。本番にはつながない） | 一部（2026-12-25、PR は枝 `claude/integrate-split-1`）。道具 `toolkits/eve-cooling` と試験、規約 55 本の一覧、土台 0.5B の途中までの測定（44 個中 14 個）。3B・学習・比較は未実施（3B の重みに約 6.2 GB が必要）。続きは Mac で手順 3 から（規約の文は残していないので、手順 1・2 も流し直す）。 |
+| 245 | [245-eve-step-price-shelf.md](245-eve-step-price-shelf.md) | Eve のモデルの棚: 工程 1 件の値段の計算と、掲載の段を入れた選ぶ順（通信も保存もしない計算。設定は全部が既定で閉） | ✅ [PR #263](https://github.com/iceiceice999/rock/pull/263)（試験 19 件）。影の計算のつなぎ込みは task 247 で実装（設定は閉） |
 | 246 | [246-eve-learning-gate.md](246-eve-learning-gate.md) | 学習の入口: 使うのは全員、学習に入るのは条件を全部満たした記録だけ（判定の関数・読み取り・表の下書き・試験 T1〜T18） | ✅ [PR #264](https://github.com/iceiceice999/rock/pull/264)（試験 31 件）。同意の画面・保存・学習の実行は未着手 |
 | 260 | [260-noah-deep-bridge.md](260-noah-deep-bridge.md) | 奥の入口: 気になった文から、検索に出ない正規の場所（国会の議事録・法令・論文）の元の資料を、本人の端末が直接たずねて並べる。場所の一覧 16、その場で出す接続口 5、拡張の右クリック「Nöah で奥を見る」と「これ不便」。言葉は Noah のサーバーを通らない。判定しない | ✅ PR #258（式・画面・拡張・試験。本番への公開と、本物の Chrome での拡張の確かめは、まだ） |
-| 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の次の段: 申請が済んだ場所（国会図書館サーチ・CiNii・J-STAGE・e-Stat）を、その場で出す。Android の共有から入る。6 つの言語。「今きいていそうな物」の道に足す。拡張の一周の確かめ。mii の声。**1 は、本人の申請の後** | 未着手 |
-| 247 | [247-eve-model-shelf-stage2.md](247-eve-model-shelf-stage2.md) | Eve のモデルの棚の次の段: 掲載料が効く幅（基準の 1.1 倍）と、影の計算の記録（請求は 1 円も変えない） | ✅ [PR #268](https://github.com/iceiceice999/rock/pull/268)（migration 0073 に付け替えた。本番の D1 には未適用） |
+| 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の次の段: 申請が済んだ場所（国会図書館サーチ・CiNii・J-STAGE・e-Stat）を、その場で出す。Android の共有から入る。6 つの言語。「今きいていそうな物」の道に足す。拡張の一周の確かめ。mii の声。**1 は、本人の申請の後** | 一部（2026-12-25、枝 `claude/integrate-split-2`）。2・3・4・6 は実装または設計済み。1 は本人の申請待ち（e-Stat は設計書だけ）。5 は本人の Chrome と本番での確かめが、まだ |
+| 247 | [247-eve-model-shelf-stage2.md](247-eve-model-shelf-stage2.md) | Eve のモデルの棚の次の段: 掲載料が効く幅（基準の 1.1 倍）と、影の計算の記録（請求は 1 円も変えない） | ✅ [PR #268](https://github.com/iceiceice999/rock/pull/268)（migration 0073 に付け替えた。本番の D1 には未適用）。2026-12-25: 影の計算が、仕事の記録の検収の欄を読む。欄を書くのは W-eve-own-llm-data-1（枝 `claude/integrate-3-20261225`）。設定は閉。影の計算の記録は 0 件（本番の DB は見ていない） |
 | 248 | [248-eve-learning-gate-stage2.md](248-eve-learning-gate-stage2.md) | 学習の入口の第 2 段: 同意と判定を、保存できる所まで | ✅ [PR #270](https://github.com/iceiceice999/rock/pull/270)（migration 0074 に付け替えた。本番の D1 には未適用） |
-| 249 | [249-eve-shelf-wiring.md](249-eve-shelf-wiring.md) | モデルの棚をつなぐ: 棚の台帳（月ごとに 1 ファイル）・例題の組と測る道具・Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示・月の締め（設定は全部が既定で閉。影の計算の記録は task 247 の物を使う。247 が重なったので 249 に付け替えた） | ✅ PR #286 |
+| 249 | [249-eve-shelf-wiring.md](249-eve-shelf-wiring.md) | モデルの棚をつなぐ: 棚の台帳（月ごとに 1 ファイル）・例題の組と測る道具・Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示・月の締め（設定は全部が既定で閉。影の計算の記録は task 247 の物を使う。247 が重なったので 249 に付け替えた） | ✅ PR #286。2026-12-25: 掲載の契約を台帳に入れる手順を文書に追加（枝 `claude/integrate-split-2`）。契約 0 件、棚の行は未測定 |
 
 | 250 | [250-noah-first-look.md](250-noah-first-look.md) | Noah の改善 段 1「見た瞬間を直す」: 表紙の日本語の題名を折り返す、購入テストを審査者にだけ出す、収益と FX のカードを最初の画面から外す、人数は 5 人から、0 件の画面から小さな Agent・Eve・困りごとへ、困りごとの見本と国・言葉、最初から暗い背景、呼び名、「使い方」のメニューとカード、ホームの数 2 つ（本番の D1 はさわらない） | ✅ PR #288 |
 | 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」: その場で答える小さな Agent を一覧と検索に、日本語のホームの先頭を手で選んだ列に、動画の表紙の付け替え、保存先の用意で画面を止めない、詳細を人の言葉に（道具 1,612 個の言葉）（本番の D1 はさわらない） | ✅ PR #290 |
 | 252 | [252-noah-find-and-be-found.md](252-noah-find-and-be-found.md) | Noah の改善 段 3「探す・見つけてもらう」（設計は [spec-252](../../docs/noah/spec-252-find-and-be-found.md)） | ✅ [PR #301](https://github.com/iceiceice999/rock/pull/301) を main に反映。対象 58 件と本番相当の応答 9 経路を確認。 |
 
-| 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の、申請の後の段 | 未着手（本人の申請の後） |
+| 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の、申請の後の段 | 上の 261 の行を見る |
 | 262 | [262-noah-clip-menu.md](262-noah-clip-menu.md) | 今日の分（`/noah/clips`）: 本人が貼った動画の URL を棚に分け、今日やる分に組み、公式の再生枠で続けて流す。動画は保存しない | ✅ [PR #302](https://github.com/iceiceice999/rock/pull/302) を main に反映。対象 14 件と本番相当の応答 9 経路を確認。 |
 
 | 274 | [274-noah-detail-as-market.md](274-noah-detail-as-market.md) | Agent の詳細を、値段の見える形に並べ直す（評価額 300 万円の下限と手数料の最低額を外す・評価額を詳細に出す・チャート → 売り買い → 詳細 → つなげるの順）。設定は既定で閉 | 1.4（並び）は task 276（PR #323）で置き換えた。1.1〜1.3 は未着手 |
@@ -429,8 +443,8 @@
 | 272 | [272-codex-all-remaining-20261211.md](272-codex-all-remaining-20261211.md) | 12-10〜12-11 の設計書と引き継ぎ書を残らず実装して main へ入れる（Codex への指示書。Sol が指揮、Luna Max が作る） | ✅ [PR #318](https://github.com/iceiceice999/rock/pull/318)。履歴台帳と本報告を記録。Q/R/S/Z は一部、T/U は容量保留 |
 | 275 | [275-eve-agent-builder.md](275-eve-agent-builder.md) | Eve の子を作る Codex エージェントを、Noah の遺伝子の式につなぐ。登録スキルで有償募集を探し試作を改善する（Mac・クラウド・Eyeとみんなの計算） | ✅ main への直接反映（f9d8adaa5f3、3b28e85a8ca、88079567d39、eSIM引継ぎはmain直接反映）。✅ [相談からMacで試作](275-eve-agent-builder.md#conversation-trial)（b80b17ad700） |
 | 276 | [276-noah-detail-as-prediction-market.md](276-noah-detail-as-prediction-market.md) | 掲載中の Agent の詳細を、予測市場の詳細ページと同じ仕様にする（題名 → 月の札 → チャート → 月の行と売り買いのボタン → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 一番下に「つなげる」。右に売り買いのカード、スマホは下からの板）。設計は [spec-276](../../docs/noah/spec-276-detail-as-prediction-market.md) | ✅ PR #323（公開と本番の確かめはまだ） |
-| 277 | [277-noah-letting-go-complete.md](277-noah-letting-go-complete.md) | Noah「手放す物を見分ける」を完成品にする（判定の AI を PC の中の Gemma 4 だけに・1 回のダブルクリックで起動・結果を来た順に・本人が三択で決める・お別れのことば・部屋の物の写真） | ✅ [PR #353](https://github.com/iceiceice999/rock/pull/353)（#329 を含む。Mac の受入は 278 で未実施）|
-| 278 | [278-noah-letting-go-mac-acceptance.md](278-noah-letting-go-mac-acceptance.md) | 「手放す物を見分ける」を本人の Mac で確かめる（doctor・Gemma 4 を入れる・評価の組・読むだけの見分け・公開） | 未実施（Mac の空き容量不足で (a)-4-2 で停止。同じ所から再開）|
+| 277 | [277-noah-letting-go-complete.md](277-noah-letting-go-complete.md) | Noah「手放す物を見分ける」を完成品にする（判定の AI を PC の中の Gemma 4 だけに・1 回のダブルクリックで起動・結果を来た順に・本人が三択で決める・お別れのことば・部屋の物の写真） | ✅ [PR #353](https://github.com/iceiceice999/rock/pull/353)（#329 を含む。Mac の受入は 278 で未実施）。2026-12-25 の決まりに合わせた続きは [375](375-noah-letting-go-complete.md) |
+| 278 | [278-noah-letting-go-mac-acceptance.md](278-noah-letting-go-mac-acceptance.md) | 「手放す物を見分ける」を本人の Mac で確かめる（doctor・Gemma 4 を入れる・評価の組・読むだけの見分け・公開） | 未実施（Mac の空き容量不足で (a)-4-2 で停止。同じ所から再開）。2026-12-25 の決まりに合わせた続きは [376](376-noah-letting-go-mac-acceptance.md) |
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 278 | [278-money-rules-port-day.md](278-money-rules-port-day.md) | お金の決まり 4 つ（寄港日＝満月の日にだけ出し入れ・決済の実費は取り分 0% なら受け取る側・16% の内訳に遺伝子の作者・最低 5,000 円を外す）。2026-12-13 本人指示。「満月の日」は 2026-12-25 に「秘密の種で決める日」へ置き換わった | ✅ PR #334 |
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | ✅ PR #332 |
@@ -454,21 +468,17 @@
 | 289 | [289-timeline-open-sweep.md](289-timeline-open-sweep.md) | 年表の「まだ無い」「設計書だけ」の点を、新しい順に 5 つずつ、確かめて、作る（続けて回す）。2026-12-13 本人指示 | 277 の後（Codex へ渡す） |
 | 290 | [290-lineage-creators.md](290-lineage-creators.md) | 祖先の作者を引く関数と、足りない記録（名義・Cabin・応援の「遺伝子の作者の分」を帳簿につなぐ土台）。2026-12-13 本人指示（278 の残り） | ✅ PR #346 |
 | 290 | [290-noah-standing-agent.md](290-noah-standing-agent.md) | 続けて任せる Agent（出来事の箱・予定・記憶・聞いて待つ・知らせ。表を 5 つ足す。設定は閉じたまま。作業票 92 の続き）。2026-12-13 本人指示 | ✅ PR #340（設定は閉じたまま。本番の D1 は未適用） |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | Eye の共有入口は英語、運営者メニューは /eye?for=avokado、運転は /eye/operations、編集は /eye/preview | ✅ PR #356、4d3c18c3645、分離 d962ed54cf8、英語の扉へ直接 ✅ 343f7424d17 |
+| 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye。人に渡す入口 `/eye` は英語の扉、運営者のメニューは `/eye?for=avokado`、運転は `/eye/operations`、ホームの編集は `/eye/preview`、ほかの頁の編集は `/eye/<普通の住所>`。門（EyeGate）は `app/noah/layout.tsx` にあり、住所だけで決めるので、普通の住所では管理者の部品を何も出さない。全員への公開（段 2）は作業票 304 | ✅ PR #356、4d3c18c3645、運転タブ 297f0c57eda、分離 d962ed54cf8、英語の扉へ直接 343f7424d17。本番は Sites 417 版（PR #374）で画面を公開、419 版（PR #376）で表 0093 を適用（2026-12-14） |
 | 292 | [292-noah-identity-seal.md](292-noah-identity-seal.md) | 登録エージェントの「投函口の箱」（本人確認の書類を本人のブラウザの中で封をして預かる。開けるのは登録を実行する役だけ。だれにも表示しない）と、渡した記録。2026-12-14 03:52 本人の音声メモ | 未着手 |
-| 293 | [293-noah-hands.md](293-noah-hands.md) | Agent が「手」を持つ（手の台帳・門 8 条件・委任状・手の記録・続けて任せるの `use:`）。2026-12-14 03:52 本人の音声メモ | 未着手 |
+| 293 | [293-noah-hands.md](293-noah-hands.md) | Agent が「手」を持つ（手の台帳・門 8 条件・委任状・手の記録・続けて任せるの `use:`）。2026-12-14 03:52 本人の音声メモ | 実装済み（コード・表・画面・試験）。設定は閉じている。本番 D1 の 0094・0095 は作業票 328 の照合待ち |
 | 294 | [294-noah-earn-accounts-touch.md](294-noah-earn-accounts-touch.md) | 売り場の印（道・自動にしてよい根拠・登録に要る段）と、設計図ごとの「本人が触る回数」。2026-12-14 03:52 本人の音声メモ | ✅ PR #364 |
-| 295 | [295-eve-build-record.md](295-eve-build-record.md) | Eve の精度の表（毎週 4 つの数・Eve の穴）と、「会社は、まず Eve で作る」決まり。2026-12-14 03:52 本人の音声メモ | 未着手 |
+| 295 | [295-eve-build-record.md](295-eve-build-record.md) | Eve の精度の表（毎週 4 つの数・Eve の穴）と、「会社は、まず Eve で作る」決まり。2026-12-14 03:52 本人の音声メモ | ✅ [PR #368](https://github.com/iceiceice999/rock/pull/368)（設定 `EVE_BUILD_RECORD` は閉じている） |
 | 296 | [296-noah-dove.md](296-noah-dove.md) | Dove（仕事を取ってくる Agent）を Eve で作り、応募の手を本人の端末の接続プログラムにつなぐ。2026-12-14 03:52 本人の音声メモ | ✅ 350（サーバー）と 351（Mac）に分けて実装した（[Dove](../../docs/services/noah-dove.md)）。設定は閉じたまま |
 | 297 | [297-noah-detail-glance.md](297-noah-detail-glance.md) | 掲載中の詳細を片手間に（一番上の見本 3 つ・相場とニュース・売り買いは第 2 段階の門 `NOAH_MARKET_PHASE`・開けられるかの物差し）。2026-12-14 音声メモと本人指示（設計書 3・4 章） | ✅ PR #372（切り替えは閉じたまま。既定の見本は a） |
 | 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | ✅ [PR #365](https://github.com/iceiceice999/rock/pull/365)（設定 `NOAH_TRUST` は閉じたまま。本番の D1 は未適用） |
 | 299 | [299-noah-reward-lens.md](299-noah-reward-lens.md) | Dove の選び方（見方の組み合わせ。公式の種 3 つと本人の組。`noahRewardOrder` を Dove が呼ぶ。外へは何も送らない。`NOAH_REWARD_LENS`。表 1 つ）。2026-12-14 音声メモと本人指示（設計書 7 章） | ✅ PR #418 |
 | 300 | [300-noah-compute-express.md](300-noah-compute-express.md) | 速い便（みんなの計算を並列で速くする。払いは速さに付ける。幅 5・30 は候補。`NOAH_COMPUTE_EXPRESS`。列 2 つ）。2026-12-14 音声メモと本人指示（設計書 9 章） | ✅ PR #366 |
-| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 未着手（許可の部分は 298 の後） |
-| 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | 未着手 |
+| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 未着手（許可の部分は 298 の後）。2026-12-25: 作業票に「Mac が無い時の道」の節を追加。実装は未着手。Mac につないだ形だけの時は途中の段で、✅ を付けない |
+| 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | 未着手。2026-12-25: 作業票に、箱の中身の一覧の節を追加（枝 `claude/integrate-3-20261225`） |
 | 303 | [303-noah-own-device-ring.md](303-noah-own-device-ring.md) | 自分の端末の輪（本人の眠っているスマホが本人の鍵で本人の仕事を進める。文書だけ。作業票 184 の続き）。2026-12-14 音声メモと本人指示（設計書 9.2） | ✅ PR #416（設計のみ） |
 | 304 | [304-noah-eye-pages-and-publish.md](304-noah-eye-pages-and-publish.md) | Eye: 選んだ部分をもう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回・どの頁の文字も選べる。段 2: 運営者と鍵を持つ人が公開（表 0093・`/api/noah/eye`・Sites 419 で有効）。2026-12-14 14:23・14:32 本人指示 | ✅ PR #374・#375 画面のみ417版を公開。当時は0093を保留。✅ PR #376・#377 で英語表示・変更履歴を419版に公開（本番 68b32285ce9） |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye を本物の avoado.si の頁の上で動かす（入口 `/eye`・詳細やほかの頁へ Eye のまま進む・変えた物はブラウザの中だけ。段 2 の保存は作らない）。2026-12-13 23:54 本人指示。運営者の運転タブ ✅ main直接反映 | PR #356（本番には未公開） |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye を本物の avoado.si の頁の上で動かす（入口 `/eye`・詳細やほかの頁へ Eye のまま進む・変えた物はブラウザの中だけ。段 2 の保存は作らない）。2026-12-13 23:54 本人指示。運営者の運転タブ ✅ 297f0c57eda | PR #356（本番には未公開） |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | Eye の共有入口は英語、運営者メニューは /eye?for=avokado、運転は /eye/operations、編集は /eye/preview | ✅ PR #356、4d3c18c3645、分離 d962ed54cf8、英語の扉へ直接 ✅ 343f7424d17 |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | Eye の共有入口は英語、運営者メニューは /eye?for=avokado、運転は /eye/operations、編集は /eye/preview | ✅ PR #356、4d3c18c3645、分離 d962ed54cf8、英語の扉へ直接 ✅ 343f7424d17 |

@@ -18,9 +18,9 @@ export default function NoahDetailDelivery({ info }: { info: NoahDeliveryInfo })
   const { destination } = info, example = info.example?.trim();
   return <div className={styles.delivery} data-noah-delivery={destination}>
     <dl>
-      <div data-noah-delivery-what={!example ? 'unknown' : info.fields ? 'fields' : 'example'}><dt>{t(!example ? '届くもの' : info.fields ? '返る項目' : '届くものの例')}</dt>
+      <div data-eye-lock="what" data-noah-delivery-what={!example ? 'unknown' : info.fields ? 'fields' : 'example'}><dt>{t(!example ? '届くもの' : info.fields ? '返る項目' : '届くものの例')}</dt>
         <dd>{example || t('まだ分からない')}</dd></div>
-      <div data-noah-delivery-where={destination}><dt>{t('受け取る場所')}</dt>
+      <div data-eye-lock="where" data-noah-delivery-where={destination}><dt>{t('受け取る場所')}</dt>
         <dd>{destination === 'work' ? <>
           {t('この画面とホームの')}<Link href="/noah#noah-results">{t('成果のタイムライン')}</Link>
         </> : t(destination === 'none' ? 'Noah の中では受け取れない' :

@@ -95,11 +95,14 @@ void test('only people with the Noah eSIM entitlement can choose express', async
   const no = await submit(app, 'ann', 1, 'express');
   assert.equal(no.status, 403, JSON.stringify(no.data));
   assert.match(no.data.error, /eSIM/);
+  assert.equal((await app.board('ann')).express.entitled, false);
   answer = true;
+  assert.equal((await app.board('ann')).express.entitled, true);
   assert.equal((await submit(app, 'ann', 1, 'express')).status, 200);
   // A failing entitlement read is a "no", and a missing reader is a "no".
   const failing = poolApp(t, EXPRESS, { expressEntitled: async () => { throw new Error('down'); } });
   await failing.grant('ann', 1000);
+  assert.equal((await failing.board('ann')).express.entitled, false);
   assert.equal((await submit(failing, 'ann', 1, 'express-wide')).status, 403);
   const missing = poolApp(t, EXPRESS);
   await missing.grant('ann', 1000);
@@ -148,7 +151,7 @@ void test('estimate: normal n points, express at most m points, before committin
   assert.equal(await app.points('ann'), 1000 - 45);
   // The same request number with another speed is a change and is refused.
   const board = await app.board('ann');
-  assert.deepEqual(board.express, { surchargeBps: 5000, wideSurchargeBps: 10000, width: 5, wideWidth: 30, hedge: 1 });
+  assert.deepEqual(board.express, { surchargeBps: 5000, wideSurchargeBps: 10000, width: 5, wideWidth: 30, hedge: 1, entitled: true });
   assert.equal(board.jobs[0].speed, 'express');
   assert.equal(board.jobs[0].surcharge, 15);
   // Not enough points for the surcharge: refused, nothing held.

@@ -278,7 +278,7 @@ export default function NoahProviderRunner({
               </details>
             )}
           </fieldset>
-          <p className={styles.destination}>
+          <p data-eye-lock="destination" className={styles.destination}>
             {t('送信先')}: {new URL(plan.host).hostname}
             <br />
             {t('入力内容を送り、選んだ処理を実行します。')}

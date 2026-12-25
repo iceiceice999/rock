@@ -3,7 +3,7 @@
  * goes only to the model on this PC; the note stays on this PC.
  */
 import { TOOL_NAMES } from '../record.mjs';
-import { DEFAULT_MODEL, modelClient } from '../model.mjs';
+import { DEFAULT_MODEL, chooseSavedModel, memoryGB, modelCapabilities, modelClient, ollamaStatus } from '../model.mjs';
 import { THING_ID_PATTERN, createThings } from '../things.mjs';
 import { outputSchema, price } from '../places.mjs';
 import { modelProblem } from './files.mjs';
@@ -13,6 +13,13 @@ const thingId = { type: 'string', pattern: THING_ID_PATTERN.source };
 export function addThingTools(sky, { dir, folderOptions, options = {} }) {
   const things = createThings({ dir, platform: folderOptions.platform ?? process.platform, ...(options.thumbExec ? { exec: options.thumbExec } : {}) });
   const client = async () => (options.client !== undefined ? options.client : modelClient(DEFAULT_MODEL, options.ollama ?? {}));
+  /** The one the choice of model.mjs takes among the installed ones that can see pictures, or null. */
+  const seeing = async () => {
+    const ollama = options.ollama ?? {};
+    const installed = [];
+    for (const tag of (await ollamaStatus(ollama)).installed) if ((await modelCapabilities(tag, ollama)).includes('vision')) installed.push(tag);
+    return (await chooseSavedModel({ dir, totalGB: ollama.totalGB ?? memoryGB(), installed })).use;
+  };
   const withClient = async (action) => {
     let model;
     try {
@@ -21,7 +28,7 @@ export function addThingTools(sky, { dir, folderOptions, options = {} }) {
       return modelProblem(error);
     }
     const result = await action(model);
-    if (result.status === 'needs-vision-model') return { ...result, recommend: 'gemma4:e4b' };
+    if (result.status === 'needs-vision-model') return { ...result, recommend: await seeing() };
     return result;
   };
   return sky

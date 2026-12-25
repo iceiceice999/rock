@@ -11,7 +11,8 @@
  * 4. 掲載の段 → 実費 → 速さ → modelRef の順に並べ、先頭を選ぶ。
  *
  * 2 段目と 3 段目は柵。引数にも設定にも、柵を切る道を作らない（設計書 2.4）。
- * 利用者が「広告枠の優先を使わない」を選ぶ切り替えは作らない（本人、2026-12-11「だめ」）。
+ * 払っていない提供元も、候補から外さない（掲載の段は並べる順だけに効く）。段の違う提供元は 100 → 50 → 30 の順。
+ * 利用者が「掲載枠の優先を使わない」を選ぶ切り替えは作らない（本人、2026-12-11「だめ」）。
  * 例題に通ったか・検収に通ったかは Jev の結果を受け取るだけで、ここでは決めない（AGENTS.md §7）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -106,7 +107,7 @@ export function chooseShelfModel(candidates: ShelfCandidate[], options: { sponso
     kept = inBand.filter((s) => s.unitCost !== null && s.unitCost <= ceiling);
   }
 
-  // 4. 並べる。柵が立った時だけ、掲載の段を最初の鍵にする（柵が立たない時は、広告を効かせない）。
+  // 4. 並べる。柵が立った時だけ、掲載の段を最初の鍵にする（柵が立たない時は、掲載枠を効かせない）。
   //    plain の先頭は、広げた分にも基準そのもの（実費 = 基準）が残るので、基準以下の中で一番安い物と同じになる。
   const plain = [...kept].sort(byCost);
   const ordered = useSponsor ? [...kept].sort((a, b) => (b.tier - a.tier) || byCost(a, b)) : plain;
@@ -114,7 +115,7 @@ export function chooseShelfModel(candidates: ShelfCandidate[], options: { sponso
   const sponsored = useSponsor && chosen !== plain[0].candidate;
   const n = kept.length;
   const reasonJa = sponsored
-    ? `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、広告枠の提供元を優先しました。`
+    ? `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、掲載枠の提供元を優先しました。`
     : `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、費用が一番小さい物を選びました。`;
   return { chosen, sponsored, reasonJa, band: n, considered: passed.length };
 }

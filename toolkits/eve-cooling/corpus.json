@@ -1,0 +1,387 @@
+[
+  {
+    "url": "https://af.moshimo.com/af/www/terms/shop",
+    "kind": "アフィリエイトの ASP",
+    "fetchedAt": "2026-12-25T04:53:53.801Z",
+    "chars": 12322,
+    "sha256": "7618ddf6e71cf0161089c4aa2133104480f75eac168e94290193173ac59b6aeb"
+  },
+  {
+    "url": "https://affiliate.amazon.co.jp/help/operating/agreement",
+    "kind": "アフィリエイトの ASP",
+    "fetchedAt": "2026-12-25T04:46:59.839Z",
+    "chars": 11089,
+    "sha256": "f7e9aab7e8adccd6499171db9ec5739a578831bb392c8eb9fef86d4c6ff2e057"
+  },
+  {
+    "url": "https://affiliate.rakuten.co.jp/guides/rule/",
+    "kind": "アフィリエイトの ASP",
+    "fetchedAt": "2026-12-25T04:46:50.050Z",
+    "chars": 7148,
+    "sha256": "b1e228ca58fb6f5fdc923fd00e97ddfa05cd1cb45190cdce108f66b565ad81b5"
+  },
+  {
+    "url": "https://www.a-fro.jp/md-terms.php",
+    "kind": "アフィリエイトの ASP",
+    "fetchedAt": "2026-12-25T04:53:59.078Z",
+    "chars": 12679,
+    "sha256": "ffe9cdc3a3281bb1e942a5731bc48819d4ca902ea22b2870846d04ef16ff3e27"
+  },
+  {
+    "url": "https://www.a8.net/compliance/media-userpolicy.php",
+    "kind": "アフィリエイトの ASP",
+    "fetchedAt": "2026-12-25T04:53:42.449Z",
+    "chars": 24585,
+    "sha256": "6d533a468849ba3ac5ccd1078d1e392a9d64aafd62ae642130b7efba5a27921e"
+  },
+  {
+    "url": "https://www.accesstrade.ne.jp/agreement",
+    "kind": "アフィリエイトの ASP",
+    "fetchedAt": "2026-12-25T04:54:05.066Z",
+    "chars": 17977,
+    "sha256": "3e5b731ccf2c135ab978f1875a02c08f8f5483fd9a57ba5de4b9c04b5c242c6a"
+  },
+  {
+    "url": "https://www.fancs.com/media_terms",
+    "kind": "アフィリエイトの ASP",
+    "fetchedAt": "2026-12-25T04:53:47.823Z",
+    "chars": 15563,
+    "sha256": "4493c631833658d6acacdaf17d105cc22a0b0cb87fca3337a8e1fa610fbd6f85"
+  },
+  {
+    "url": "https://help.fc2.com/common/tos/ja/",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:46:26.142Z",
+    "chars": 12480,
+    "sha256": "937f9eca5980bd799f0c730a795ae04674953a1d865100c8c510924dd9b25bda"
+  },
+  {
+    "url": "https://helps.ameba.jp/rules/post_104.html",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:46:14.529Z",
+    "chars": 13728,
+    "sha256": "c5cb1fb9885a3510504f9bd2d381b5a624273ab8fec5df7b6bf3c259b773caf3"
+  },
+  {
+    "url": "https://ja.wix.com/about/terms-of-use",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:46:56.953Z",
+    "chars": 49398,
+    "sha256": "3714b7f2142786ba585f8dcea2b1aad785d16773293e9e6e498f062e33c3b165"
+  },
+  {
+    "url": "https://policies.hatena.ne.jp/rule",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:46:01.971Z",
+    "chars": 8838,
+    "sha256": "14337764123d47e43513f288ee64f410fdc146dad66c8a81c9a89048936a1d22"
+  },
+  {
+    "url": "https://qiita.com/terms",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:47:29.278Z",
+    "chars": 12081,
+    "sha256": "ce1d64060fafe88c27892adf2229e49a3596c0c30611e548b0b9dcebacd8f315"
+  },
+  {
+    "url": "https://studio.design/ja/terms",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:47:02.582Z",
+    "chars": 37695,
+    "sha256": "50093cb49708d221c01950f8bc638dd4491f91cf4c2031012c224cb00a69d081"
+  },
+  {
+    "url": "https://www.livedoor.com/rules/",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:46:21.641Z",
+    "chars": 12150,
+    "sha256": "2613747d32b2bd023da842b6fbbfcb0f6147c73457000d8e75f23a0b6d1037de"
+  },
+  {
+    "url": "https://www.sakura.ad.jp/agreement/",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:47:35.897Z",
+    "chars": 3092,
+    "sha256": "f14ca45978154a53186d7b6860a79fffeecfe28de4583e0181074a0bcd219d18"
+  },
+  {
+    "url": "https://zenn.dev/terms",
+    "kind": "ブログやサイトを作るサービス",
+    "fetchedAt": "2026-12-25T04:47:24.862Z",
+    "chars": 9835,
+    "sha256": "36251c44026ecfebc2ad73a92b5e12b9b2d82824adc31e342828ce55c713d24a"
+  },
+  {
+    "url": "https://jmty.jp/about/terms",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:47:09.060Z",
+    "chars": 15753,
+    "sha256": "78817f4d976101dc0005e829714c67d93711880b5f5a83222d06aca2420e9b4b"
+  },
+  {
+    "url": "https://magi.camp/terms/use",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:54:04.670Z",
+    "chars": 23219,
+    "sha256": "3c3443f8d7fb08982028f0ab568455c776af2f46d0d4f9ca090596772b6e6fad"
+  },
+  {
+    "url": "https://minne.com/terms",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:46:54.628Z",
+    "chars": 40586,
+    "sha256": "90a32f8cf42b0421710265509961f04fe1792bf4cc310d48f15e449e6ab71a6d"
+  },
+  {
+    "url": "https://shop-pro.jp/terms/colorme-terms/",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:53:59.970Z",
+    "chars": 26950,
+    "sha256": "1ab95157a61cfe1115568c98d72cb1400038573ed45fc75c83467b6260718dc9"
+  },
+  {
+    "url": "https://snkrdunk.com/terms/",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:48:22.994Z",
+    "chars": 19186,
+    "sha256": "5c1d965c8c04a1045a9aef54dd53f01d1326d9b850e20b030a3ce9fa4d53f26d"
+  },
+  {
+    "url": "https://static.jp.mercari.com/tos",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:46:02.843Z",
+    "chars": 18991,
+    "sha256": "17acbaa67c0789d3c816aadc2bb06c6fc182798f435997c3fd8b03310ec93084"
+  },
+  {
+    "url": "https://suzuri.jp/terms",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:49:36.514Z",
+    "chars": 3761,
+    "sha256": "6fa5a374c106307cad5baa0d9003b0ef8ad63ff62952a765964e8c56cc999901"
+  },
+  {
+    "url": "https://thebase.com/pages/term2/",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:53:41.989Z",
+    "chars": 21881,
+    "sha256": "670bee5b064a86b526465741768c1053bcba926f5c2e916b1814c44c1b0f79a1"
+  },
+  {
+    "url": "https://www.creema.jp/page/legal/terms-of-use",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:53:47.402Z",
+    "chars": 21534,
+    "sha256": "d8a2d75ad276d983525c0a7d8a11d419395f302c4bd351e0cc0debff434a82e5"
+  },
+  {
+    "url": "https://www.mbok.jp/kiyaku/",
+    "kind": "EC とフリマ",
+    "fetchedAt": "2026-12-25T04:53:55.026Z",
+    "chars": 12757,
+    "sha256": "4975b1c213aaa51f07bddfd37ced54b7fd246d8df4ae1e8caee11520651e0f7d"
+  },
+  {
+    "url": "https://craudia.com/terms/",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:47:26.761Z",
+    "chars": 8443,
+    "sha256": "092e638011b7be4e22c4b94546b00bd508f3334804adad69facca6d4a4c5c3f8"
+  },
+  {
+    "url": "https://crowdworks.jp/pages/agreement",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:46:02.080Z",
+    "chars": 28776,
+    "sha256": "f4a92057c05104bc15a5b50666cc0147f104d741388396a2263aadbb059f8f69"
+  },
+  {
+    "url": "https://curama.jp/terms/",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:48:22.365Z",
+    "chars": 22801,
+    "sha256": "35e274c7f34ca2ed3a3dd172c35d8af4e9462e7f4be3f36613c2d601a915bac3"
+  },
+  {
+    "url": "https://gigbase.jp/terms",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:47:42.208Z",
+    "chars": 21349,
+    "sha256": "961c922c6e893db3b0ca50b50519f7b800a1f21529f5f438fc7d76b9470b5d59"
+  },
+  {
+    "url": "https://itpropartners.com/terms",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:48:56.278Z",
+    "chars": 5373,
+    "sha256": "ab0c3858389dd2f719c77cfcab612908ce77ac15bfbfcfd9057673f9aaa6ac86"
+  },
+  {
+    "url": "https://mamaworks.jp/terms",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:47:47.607Z",
+    "chars": 4782,
+    "sha256": "ad0de5702adaa9ebfc1c4b2bfeaf4a75781cd13d05cab9708b7ccb21a6bfb0c2"
+  },
+  {
+    "url": "https://nutte.jp/terms",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:49:00.787Z",
+    "chars": 9451,
+    "sha256": "76578d9ff7f7cda8aeccf49273cc27a53d32673df80aad88511ad0f3ad3cd941"
+  },
+  {
+    "url": "https://service.visasq.com/terms",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:49:20.215Z",
+    "chars": 6344,
+    "sha256": "aba93ee991cbac4c27c0b4f3a4c6b4621a60cd029c53346f49f6ae8919c3fe34"
+  },
+  {
+    "url": "https://timee.co.jp/terms/",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:48:41.228Z",
+    "chars": 15036,
+    "sha256": "9232e7af0406d17ffe9e4f4fa7eddef7ab7c71beb16de92a923a62049e3fc0fd"
+  },
+  {
+    "url": "https://visasq.co.jp/terms",
+    "kind": "クラウドソーシングとスキルの販売",
+    "fetchedAt": "2026-12-25T04:49:15.442Z",
+    "chars": 36871,
+    "sha256": "c498deafd21a52e1ce8572b9ae9fade4a6f058bae3802e7dce08d9615158d2be"
+  },
+  {
+    "url": "https://account.nicovideo.jp/rules/account",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:46:27.792Z",
+    "chars": 5134,
+    "sha256": "12b45772d53dea2d920da6f9dba4c045451608ebe8764275b90a48585fc233ab"
+  },
+  {
+    "url": "https://fantia.jp/help/terms",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:48:43.544Z",
+    "chars": 31064,
+    "sha256": "21240b59550c8ebccf05ade1f4999f07f9e895b5fabcc2b84a81425ad95e6376"
+  },
+  {
+    "url": "https://ja.twitcasting.tv/indexlicense.php",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:47:16.840Z",
+    "chars": 15771,
+    "sha256": "1bd8d27263abc40654a6b6b06dcef778b8b880d445c15e7a73998ea1de2f6920"
+  },
+  {
+    "url": "https://legal.stand.fm/terms",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:53:41.858Z",
+    "chars": 18653,
+    "sha256": "cb9b8b83c145c65facf3e77eb202dcdffe7efaa827f4a58896f27695872e2a7d"
+  },
+  {
+    "url": "https://mixi.jp/rules.pl",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:46:55.978Z",
+    "chars": 10234,
+    "sha256": "b1deb3e89cbdd031046879a478904053b67670b78ec5d08f0d30a809337b6e8a"
+  },
+  {
+    "url": "https://policy.pinterest.com/ja/terms-of-service",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:47:54.718Z",
+    "chars": 18906,
+    "sha256": "9ad5c8f7ebbfd6463a13dc51a78fc99b902c9335e6a090e243ffbd15afd31fe0"
+  },
+  {
+    "url": "https://terms.line.me/line_terms?lang=ja",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:46:07.575Z",
+    "chars": 13281,
+    "sha256": "b64d90411812b3f79796bfca79ec00108dc0d9701c984eac58e0281c7f8ef014"
+  },
+  {
+    "url": "https://www.tiktok.com/legal/page/row/terms-of-service/ja",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:46:18.702Z",
+    "chars": 18341,
+    "sha256": "fbce8286df5bbb537ff9940cd5ae9ee0d58e50fa2d5745d5d779165d6d650649"
+  },
+  {
+    "url": "https://www.youtube.com/static?gl=JP&template=terms&hl=ja",
+    "kind": "SNS と動画の配信",
+    "fetchedAt": "2026-12-25T04:46:23.011Z",
+    "chars": 12515,
+    "sha256": "1dcc0fcb900fb294cabcb4b2a23b10159d076844e0704d19a96b3df457e56b5a"
+  },
+  {
+    "url": "https://about.paypay.ne.jp/terms/consumer/rule/balance/",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:46:07.667Z",
+    "chars": 49684,
+    "sha256": "03ee9432d17c35ca12ec39ef658e19abd46add773497365cc9094072649f6762"
+  },
+  {
+    "url": "https://ecnavi.jp/terms/",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:53:52.181Z",
+    "chars": 11688,
+    "sha256": "0451426c36ecbd64c8fcf15396b2692ecaadcfb33f1877002b7bf9c248c4b3fa"
+  },
+  {
+    "url": "https://hapitas.jp/rules/",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:53:57.602Z",
+    "chars": 14508,
+    "sha256": "19107eebc1f1b324228f72ee9b00dccb5500bd2a7db031b992de3a7550aeaec1"
+  },
+  {
+    "url": "https://pc.moppy.jp/rule/",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:54:03.158Z",
+    "chars": 10827,
+    "sha256": "3cbe20ddc4fae9dfeab91b731d0351064af382407deeb4fbe3908f4f3c1624e7"
+  },
+  {
+    "url": "https://point.rakuten.co.jp/guidance/rule/",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:46:32.571Z",
+    "chars": 13028,
+    "sha256": "77aacd93ea482b49bd37ff7bcdbbd514e43632130c7f1030cea44a5d9350d104"
+  },
+  {
+    "url": "https://policy.ponta.jp/c/rule/",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:54:07.646Z",
+    "chars": 12720,
+    "sha256": "76828d53caded0c2d8ab162d72269cacfa72f8bb05150047e171a7364e47f3eb"
+  },
+  {
+    "url": "https://squareup.com/jp/ja/legal/general/ua",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:47:11.122Z",
+    "chars": 55049,
+    "sha256": "1fd001bcb9c39ca7fa4c8be8342bea010ea61dcbc6f78d4fffb9fd2236dba592"
+  },
+  {
+    "url": "https://vandle.jp/terms/",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:49:23.670Z",
+    "chars": 17594,
+    "sha256": "521b82d78f257084e42cd5ed40988a28a376d66acc6f784be5ad6abd81f06e87"
+  },
+  {
+    "url": "https://www.warau.jp/terms",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:47:52.695Z",
+    "chars": 6624,
+    "sha256": "250206568d2a5803538ff9573099a774d2a36f4b4ddaee05dd28ffe28b6f6449"
+  },
+  {
+    "url": "https://www.webmoney.jp/utility/rule.html",
+    "kind": "決済とポイント",
+    "fetchedAt": "2026-12-25T04:53:42.583Z",
+    "chars": 6017,
+    "sha256": "810e0bb4424ac0d042e0a756534cc48252ce0c436094bd3768b00fbec6350594"
+  }
+]

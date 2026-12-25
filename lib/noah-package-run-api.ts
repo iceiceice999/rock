@@ -437,6 +437,11 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
     // 受け付けられなかった（上限・混雑・切り替え・定義が変わった）: この実行は、始めずに終える。もう一度「始める」で、新しく始められる。
     const message = typeof accepted.body.error === 'string' ? accepted.body.error : M.notNow;
     if (saved.revision !== job.revision || saved.noahPackageRun.stopRequested) return failed(409, M.stale, { run: await present(owner, saved) });
+    // 1 台で同時に動かせる数に来た時だけは、終えずに、2 つ目からの工程と同じく、少し待って頼み直す（同じ文を、待つ理由として出す）。
+    if (accepted.body.waiting === true) {
+      const held = await save(owner, saved, noahRunWait(noahRunUnasked(saved.noahPackageRun, askId), { reason: 'busy', until: now() + NOAH_PACKAGE_RUN_LIMITS.crowdedMs, message }));
+      if (held) return { status: 202, body: await present(owner, held) };
+    }
     const ended = await save(owner, saved, noahRunSettle(noahRunUnasked(saved.noahPackageRun, askId), now(), 'failed', message));
     return failed(accepted.status >= 400 ? accepted.status : 409, message, { run: await present(owner, ended ?? saved) });
   }

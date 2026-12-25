@@ -93,7 +93,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
       </>)}
       <Link className={styles.back} href="/noah/saved?tab=results">{t('保存した成果を見る')}</Link>
     </div>;
-    return detail && job ? <NoahGuidedDetail id={id} mediaId={`${id}:job:${firstJob}`} name={t(job.title)} provider={detail.card.provider}
+    return detail && job ? <NoahGuidedDetail id={id} agentNumber={null} mediaId={`${id}:job:${firstJob}`} name={t(job.title)} provider={detail.card.provider}
       meta={<NoahAgentShare kind="project" id={id} name={detail.card.name} summary={detail.card.summary} />}
       delivery={{ destination: 'work', example: t(job.output), connect: true }}
       topic={detail.card.topic} summary={t(job.output)} facts={[t('Noahで利用')]}
@@ -148,7 +148,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     </>}
     <NoahProjectShortcut id={id} name={card.name} />
   </section>;
-  return <NoahGuidedDetail id={id} name={card.pinVideo?.gif ? card.name : card.pin?.title ?? card.name} provider={card.provider} summary={translated ?? card.summary} pin={card.pin}
+  return <NoahGuidedDetail id={id} agentNumber={card.id} name={card.pinVideo?.gif ? card.name : card.pin?.title ?? card.name} provider={card.provider} summary={translated ?? card.summary} pin={card.pin}
     meta={<NoahAgentShare kind="project" id={id} name={card.name} summary={translated ?? card.summary} />}
     assignedVideo={assignedVideo}
     guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}

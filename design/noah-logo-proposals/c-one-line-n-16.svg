@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="t d">
+  <title id="t">C 一筆の N と波の尾（16px）</title>
+  <desc id="d">16px 用に細部を減らした版</desc>
+  <rect width="16" height="16" rx="3" fill="#d34e06"/>
+  <polygon points="1,2 2,1 5,1 6,2 6,4 9,10 9,4 11,2 13,2 13,1 15,1 15,3 14,4 12,4 11,5 11,15 9,15 5,9 5,15 1,15" fill="#ffffff"/>
+  <g data-mark="forehead-stripes">
+    <rect x="2" y="2" width="3" height="1" fill="#131313"/>
+    <rect x="2" y="4" width="3" height="1" fill="#131313"/>
+    <rect x="2" y="6" width="3" height="1" fill="#131313"/>
+  </g>
+  <g data-mark="eye">
+    <rect x="2" y="8" width="1" height="2" fill="#f47b20"/>
+    <rect x="4" y="8" width="1" height="2" fill="#f47b20"/>
+  </g>
+  <g data-mark="stripes">
+    <rect x="1" y="11" width="3" height="1" fill="#131313"/>
+    <rect x="1" y="12" width="3" height="1" fill="#ffffff"/>
+    <rect x="1" y="13" width="3" height="1" fill="#131313"/>
+    <polygon points="7,6 7.5,7 5.8,9 5,8" fill="#131313"/>
+    <polygon points="8.5,9 9,10 7.6,12.6 6.9,11.6" fill="#131313"/>
+    <rect x="9" y="6" width="2" height="1" fill="#131313"/>
+    <rect x="9" y="8" width="2" height="1" fill="#131313"/>
+    <rect x="12" y="2" width="1" height="2" fill="#131313"/>
+  </g>
+</svg>

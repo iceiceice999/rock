@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as intent from '../lib/owner-intent.ts';
 import { NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION } from '../lib/noah-hands.ts';
+import { HAND_REGISTRATION_SEAT } from '../lib/noah-hands-registration.ts';
 
 const owner = await intent.ownerScopeFor('hands-ui');
 const agentId = 'b535ad77-8070-4019-9ed6-ba9ba224cd03';
@@ -44,7 +45,7 @@ void test('委任状: 同意の印を入れるまで押せない。送る body �
   assert.match(page.text(), /この Agent が持つ手/);
   assert.match(page.text(), /同意の後に Noah が足した相手にも、聞かずに進める/);
   assert.match(page.text(), /ココナラの公開の募集/);
-  assert.match(page.text(), /範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。/);
+  assert.match(page.text(), /範囲の中は、初めての相手でも、聞かずに進めます。送った事は、1 日 1 回のまとめで知らせます。止まった時は、すぐ知らせます。知らせ方は、任せ方で変えられます。いつでも止められます。出した後の物は取り消せません。/);
   const submit = () => page.find('button').find((node) => page.text(node) === '同意する');
   assert.equal(submit().props.disabled, true);
   const agreeBox = page.find('input').filter((node) => node.props.type === 'checkbox').at(-1);
@@ -129,4 +130,28 @@ void test('本人がする登録の行: 入る項目の名前と、今ある登�
   assert.match(page.text(), /この登録は、あなたがします。登録情報から入る項目: 氏名・メール/);
   const links = page.find('a').filter((node) => page.text(node) === '登録の画面を開く');
   assert.deepEqual(links.map((node) => node.props.href), ['/noah/registration?agent=agent-x']);
+});
+
+void test('1 日のまとめ: 最後に送った日の、手ごとの数を出す。無い時は出さない', async () => {
+  const open = async (patch, locale = 'ja') => { const page = screen({ now: NOW, locale, fetch: () => ({ body: view(patch) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId }); await page.tick(0); return page; };
+  const box = (page) => page.nodes().find((node) => node.props['data-noah-hands-summary'] === '');
+  const summary = { day: '2026-12-13', counts: [{ hand: 'earn.proposal.send', count: 10 }] };
+  const page = await open({ summary });
+  assert.equal(page.text(box(page)), '1 日のまとめ（2026/12/13）応募を送る10 件');
+  const en = await open({ summary }, 'en');
+  assert.match(en.text(box(en)), /^Daily summary/);
+  assert.equal(box(await open({ summary: null })), undefined);
+});
+
+void test('止まった手の行: eSIM も試しも無い時は eSIM の画面へ、登録情報が足りない時は登録情報の画面へのリンクが出る', async () => {
+  const row = (id, missing) => ({ id, hand: 'earn.proposal.send', destination: 'coconala-requests', target: id, decision: 'ask', reason: 'registration_missing', state: 'skipped', createdAt: NOW - 1000, missing });
+  const links = async (missing) => {
+    const page = screen({ now: NOW, fetch: () => ({ body: view({ calls: [row('c1', missing)] }) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
+    await page.tick(0);
+    for (const name of missing) assert.ok(page.text().includes(name), name);
+    return page.find('a').map((node) => page.text(node)).filter((text) => ['eSIMの設定を見る', '登録情報を確認・保存する'].includes(text));
+  };
+  assert.deepEqual(await links([HAND_REGISTRATION_SEAT]), ['eSIMの設定を見る']);
+  assert.deepEqual(await links(['メール']), ['登録情報を確認・保存する']);
+  assert.deepEqual(await links([HAND_REGISTRATION_SEAT, 'メール']), ['eSIMの設定を見る', '登録情報を確認・保存する']);
 });

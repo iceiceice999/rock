@@ -94,7 +94,7 @@
   grid-column: 1 / -1;
   grid-row: 2;
   justify-self: center;
-  width: min(100%, 145px);
+  width: min(100%, 230px);
   height: auto;
   display: block;
 }
@@ -118,7 +118,7 @@
 .history .panel { min-height: 0; padding: 34px 6px 6px; grid-template-columns: minmax(0, 1fr); }
 .history .bubble { grid-column: 1; font-size: 0.78rem; }
 .history .sfx { grid-column: 1; grid-row: 2; justify-self: start; align-self: start; font-size: 0.75rem; z-index: 1; }
-.history .character { width: min(100%, 68px); }
+.history .character { width: min(100%, 130px); }
 
 .panel[data-final] {
   grid-column: 1 / -1;
@@ -126,7 +126,124 @@
     repeating-conic-gradient(from 1deg at 50% 78%, var(--comic-paper) 0deg 9deg, var(--comic-ink) 9deg 10deg, var(--comic-paper) 10deg 16deg);
 }
 
-.panel[data-final] .character { animation: hop 760ms ease-out; }
-@keyframes hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-9px); } }
+.panel[data-final] { grid-template-rows: min-content min-content minmax(0, 1fr); }
+.panel[data-final] .character { grid-row: 3; }
+
+/* 成果の看板。掲げた星のすぐ上に置く。 */
+.sign {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  justify-content: center;
+  min-width: 0;
+  max-width: min(100%, 420px);
+  margin: 0;
+  padding: 8px 14px;
+  border: 4px solid var(--comic-ink);
+  background: var(--comic-yellow);
+  text-align: center;
+  line-height: 1.4;
+  font-weight: 850;
+}
+.sign span, .sign strong { min-width: 0; overflow-wrap: anywhere; }
+.sign strong { font-size: 1.25em; font-weight: 900; }
+
+/* 終わりの 1 枚は、全体が押す所。 */
+.finale { position: relative; display: grid; grid-column: 1 / -1; gap: 10px; min-width: 0; }
+.stage { position: relative; display: grid; min-width: 0; }
+.stage .panel, .frame .panel { padding-bottom: 60px; }
+.play {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--comic-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.play span {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 3px solid var(--comic-ink);
+  background: var(--comic-yellow);
+  font-size: 0.85rem;
+  font-weight: 900;
+}
+.play:focus-visible { outline: 4px solid var(--comic-ink); outline-offset: 3px; }
+
+/* 5 秒の動きを、端末に保存する所。動く絵が重ならないように、終わりの 1 枚の外に置く。 */
+.save { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 4px 14px; align-items: center; min-width: 0; font-weight: 850; }
+.save button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 3px solid var(--comic-ink);
+  background: var(--comic-paper);
+  color: var(--comic-ink);
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+.save button:disabled { opacity: 0.55; cursor: default; }
+.save button:focus-visible, .save input:focus-visible { outline: 4px solid var(--comic-ink); outline-offset: 3px; }
+.save label { display: flex; gap: 8px; align-items: center; min-width: 0; min-height: 44px; cursor: pointer; }
+.save input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--comic-ink); }
+.save output { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+
+/* 動かさない時の並び（動きを減らす設定の人が、押した時）。 */
+.reel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; min-width: 0; }
+.frame { display: grid; min-width: 0; }
+.reel:not([data-moving]) .panel { min-height: 0; padding: 34px 6px 6px; grid-template-columns: minmax(0, 1fr); }
+.reel:not([data-moving]) .bubble { grid-column: 1; font-size: 0.78rem; }
+.reel:not([data-moving]) .sfx { display: none; }
+.reel:not([data-moving]) .sign { padding: 4px 6px; border-width: 3px; font-size: 0.75rem; }
+.reelTime { display: none; }
+
+/* 5 秒の動き。1 回で止まる。場面は、時刻が来たら前の場面の上に重なる。 */
+@media (prefers-reduced-motion: no-preference) {
+  .reel[data-moving] { position: absolute; z-index: 2; inset: 0; display: block; overflow: hidden; background: var(--comic-paper); }
+  .reel[data-moving] .frame { position: absolute; inset: 0; animation: frame 260ms ease-out var(--at) 1 both; }
+  .reel[data-moving] .panel { min-height: 0; overflow: hidden; }
+  .reel[data-moving] .character { animation: hop var(--for) ease-in-out var(--at) 1 both; }
+  .reel[data-moving] .reelTime { position: absolute; inset-inline: 0; inset-block-end: 0; display: block; height: 6px; background: var(--comic-ink); animation: reel 5s linear 1 both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel, .reel .frame, .reel .character, .reelTime { animation: none; }
+}
+@keyframes frame { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@keyframes hop { 0%, 40%, 80%, 100% { transform: translateY(0); } 20%, 60% { transform: translateY(-9px); } }
+@keyframes reel { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+.more { grid-column: 1 / -1; margin: 0; font-weight: 850; }
+.segments[data-many] { gap: 1px; }
+.segments[data-many] span { border-width: 1px; }
+
+/* 話の番号と、前の話の終わりの 1 枚。 */
+.story { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; min-width: 0; }
+.story > p { margin: 0; font-size: 1.1rem; font-weight: 900; }
+.previous { width: 128px; max-width: 100%; }
+
+/* 小さい 1 枚（一覧の中・前の話）。 */
+.book[data-compact] { width: 100%; max-width: 220px; }
+.previous .panel, .book[data-compact] .panel { min-height: 0; padding: 32px 6px 6px; border-width: 3px; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.previous .label, .book[data-compact] .label { padding: 3px 8px; font-size: 0.72rem; }
+.previous .bubble, .book[data-compact] .bubble { grid-column: 1; padding: 5px 8px; border-width: 2px; font-size: 0.75rem; }
+.previous .sfx, .book[data-compact] .sfx { display: none; }
+.book[data-compact] .sign { padding: 4px 8px; border-width: 3px; font-size: 0.78rem; }
+.previous .character, .book[data-compact] .character { width: min(100%, 130px); }
+
 @media (min-width: 720px) { .episode { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (prefers-reduced-motion: reduce) { .panel[data-final] .character { animation: none; } }

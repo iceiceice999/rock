@@ -3,10 +3,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Check, ClipboardPaste, Copy, ExternalLink, Image as ImageIcon, Inbox, Link2, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { Check, ClipboardPaste, Copy, ExternalLink, Image as ImageIcon, Inbox, Link2, ListVideo, RotateCcw, Send, Trash2, X } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
 import { NOAH_PAIN_DRAFT_KEY } from '@/lib/eve-pain-intake';
-import { noahInboxText, parseNoahInboxInput, type NoahInboxItem, type NoahInboxState } from '@/lib/noah-inbox';
+import { NOAH_CLIP_HANDOFF_KEY, noahClipHandoffWrite } from '@/lib/noah-clip-menu';
+import { noahHandoffPath, noahHandoffPut } from '@/lib/noah-handoff';
+import { noahInboxDeepText, noahInboxText, parseNoahInboxInput, type NoahInboxItem, type NoahInboxState } from '@/lib/noah-inbox';
 import styles from './noah-inbox.module.css';
 
 type InboxResponse = { items?: NoahInboxItem[]; item?: NoahInboxItem | null; nextCursor?: string | null; ownerScope?: string | null; available?: boolean; error?: string };
@@ -43,6 +45,9 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   const [busy, setBusy] = useState(false);
 
   const detail = detailId ? items.find((item) => item.id === detailId) ?? null : null;
+  // 詳細の窓が開いている時は、窓の中に出す（窓の裏に隠れないように）。
+  const errorNotice = error ? <div className={styles.notice} data-tone="error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="閉じる"><X size={18} /></button></div> : null;
+  const deepText = detail ? noahInboxDeepText(detail) : '';
   const visible = useMemo(() => filter === 'all' ? items : items.filter((item) => item.state === filter), [filter, items]);
 
   useEffect(() => {
@@ -161,6 +166,22 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     window.location.assign('/noah/pain');
   }
 
+  /** 文を、この端末の中だけの渡しに置いて、奥の入口へ移る（URL に文を載せない。サーバーへも送らない）。 */
+  function toDeep(text: string) {
+    let storage: Storage | null = null;
+    try { storage = window.sessionStorage; } catch { storage = null; }
+    if (!noahHandoffPut(storage, 'deep', text, Date.now())) { setError('この端末では一時的な渡しが使えません。'); return; }
+    window.location.assign(noahHandoffPath('deep'));
+  }
+  /** 「今日の分」へ渡す。リンクは頁の URL に載せず、この端末の一時的な置き場所だけを使う。 */
+  function handoffClips(batch: NoahInboxItem[]) {
+    if (!ownerScope) return;
+    const draft = noahClipHandoffWrite(batch, ownerScope);
+    if (!draft) { setError(t('今日の分に入れられるリンクがありません。https のリンクがある物を選んでください。')); return; }
+    try { sessionStorage.setItem(NOAH_CLIP_HANDOFF_KEY, draft); } catch { setError('この端末では一時的な渡しが使えません。'); return; }
+    window.location.assign('/noah/clips');
+  }
+
   async function updateState(item: NoahInboxItem, state: NoahInboxState) {
     if (!ownerScope) return;
     const response = await fetch('/api/noah/inbox', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': ownerScope }, body: JSON.stringify({ action: 'state', id: item.id, revision: item.revision, state }) });
@@ -236,7 +257,7 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   return <main className={styles.page}>
     <header className={styles.header}><div><p className={styles.eyebrow}><Inbox size={17} aria-hidden="true" />Noah</p><h1>{t('受け取り箱')}</h1><p>{t('受け取った物はここに並びます。')}</p></div><Link className={styles.homeLink} href="/noah">Noahへ戻る</Link></header>
     {!signedIn && <div className={styles.notice} data-tone="warning">サインインすると、共有した物を本人の受け取り箱へ入れられます。</div>}
-    {error && <div className={styles.notice} data-tone="error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="閉じる"><X size={18} /></button></div>}
+    {!detail && errorNotice}
     {notice && <div className={styles.notice} data-tone="ok"><Check size={18} /><output>{notice}</output>
       {shareUndo && <button type="button" className={styles.secondary} onClick={() => void undoShare()}>{t('取り消す')}</button>}
       <button type="button" onClick={() => { setNotice(''); setShareUndo(null); }} aria-label="閉じる"><X size={18} /></button>
@@ -256,13 +277,13 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
 
     <section className={styles.instructions} aria-labelledby="inbox-instructions-title"><details><summary id="inbox-instructions-title">{t('入れ方')}</summary><div className={styles.instructionGrid}><article><strong>{t('Android の共有')}</strong><p>ホーム画面に Noah を追加すると、共有先に出ます。写真も一緒に送れます。</p></article><article><strong>{t('iPhone の共有')}</strong><p>下で鍵を作り、仕様書のショートカットを共有シートに追加します。</p><button type="button" className={styles.secondary} onClick={() => void createKey()} disabled={!ownerScope || busy}>{t('鍵を作る')}</button>{newKey && <div className={styles.keyBox}><code>{newKey}</code><button type="button" onClick={() => void copyKey()} aria-label={t('コピー')}><Copy size={18} /></button><small>{t('ショートカットの鍵は作った時だけ表示します。')}</small></div>}{shortcutUrl && <a className={styles.shortcutLink} href={shortcutUrl} target="_blank" rel="noreferrer noopener">ショートカットを入れる <ExternalLink size={15} /></a>}<p className={styles.muted}>ショートカットの作り方は <Link href="/docs/noah/ios-shortcut-noah-share.md">仕様書</Link> を確認してください。</p></article><article><strong>{t('SNS から')}</strong><p>自分の SNS ルールで「共有した投稿を、受け取り箱に入れる」を選べます。</p><Link className={styles.secondaryLink} href="/noah/sns">SNS の自動の返事へ</Link></article></div></details></section>
 
-    <section className={styles.listSection} aria-labelledby="inbox-list-title"><div className={styles.sectionHeading}><div><h2 id="inbox-list-title">{t('受け取り箱')}</h2><p>{items.length} 件</p></div><div className={styles.filters} aria-label="状態"><button type="button" data-active={filter === 'all'} onClick={() => setFilter('all')}>すべて</button><button type="button" data-active={filter === 'new'} onClick={() => setFilter('new')}>{t('新しい')}</button><button type="button" data-active={filter === 'kept'} onClick={() => setFilter('kept')}>{t('とっておく')}</button><button type="button" data-active={filter === 'done'} onClick={() => setFilter('done')}>{t('済んだ')}</button></div></div>
-      {selected.length > 0 && <div className={styles.batchBar}><span>{selected.length} 件を選択</span><button type="button" className={styles.primary} onClick={() => handoff(items.filter((item) => selected.includes(item.id)))}><Send size={17} />{t('まとめて Eve に渡す')}</button></div>}
+    <section className={styles.listSection} aria-labelledby="inbox-list-title"><div className={styles.sectionHeading}><div><h2 id="inbox-list-title">{t('受け取り箱')}</h2><p>{items.length} 件</p><Link className={styles.secondaryLink} href="/noah/clips"><ListVideo size={17} aria-hidden="true" />{t('今日の分を開く')}</Link><p>{t('リンクのある物は、選ばなくても、次に開いた時に今日の分へ入ります。')}</p></div><div className={styles.filters} aria-label="状態"><button type="button" data-active={filter === 'all'} onClick={() => setFilter('all')}>すべて</button><button type="button" data-active={filter === 'new'} onClick={() => setFilter('new')}>{t('新しい')}</button><button type="button" data-active={filter === 'kept'} onClick={() => setFilter('kept')}>{t('とっておく')}</button><button type="button" data-active={filter === 'done'} onClick={() => setFilter('done')}>{t('済んだ')}</button></div></div>
+      {selected.length > 0 && <div className={styles.batchBar}><span>{selected.length} 件を選択</span><div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => handoffClips(items.filter((item) => selected.includes(item.id)))}><ListVideo size={17} aria-hidden="true" />{t('今日の分に入れる')}</button><button type="button" className={styles.primary} onClick={() => handoff(items.filter((item) => selected.includes(item.id)))}><Send size={17} />{t('まとめて Eve に渡す')}</button></div></div>}
       {loading ? <div className={styles.empty}>読み込んでいます…</div> : visible.length === 0 ? <div className={styles.empty}><Inbox size={38} /><p>{items.length ? 'この状態の物はありません。' : t('受け取った物はここに並びます。')}</p><small>共有・貼り付け・SNS の 3 つの入口から送れます。</small></div> : <div className={styles.grid}>{visible.map((item) => <article className={styles.card} key={item.id} data-state={item.state}><button type="button" className={styles.cardOpen} onClick={() => { setDetailId(item.id); setEditingNote(item.note); }}><span className={styles.cardVisual}>{item.image ? <img src={`/api/noah/inbox/image/${item.id}`} alt={item.title} /> : <span aria-hidden="true">{(item.host || item.title || 'N').slice(0, 1).toUpperCase()}</span>}</span><strong>{item.title || item.host || '受け取った物'}</strong><small>{item.host || item.source}</small><span className={styles.cardNote}>{item.note || '（メモなし）'}</span><time dateTime={new Date(item.createdAt).toISOString()}>{new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(item.createdAt)}</time></button><div className={styles.cardActions}><label className={styles.select}><input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? current.length < 10 ? [...current, item.id] : current : current.filter((id) => id !== item.id))} /><span>選ぶ</span></label><button type="button" onClick={() => updateState(item, item.state === 'kept' ? 'new' : 'kept')}>{item.state === 'kept' ? '戻す' : t('とっておく')}</button></div>{pendingDelete === item.id && <div className={styles.deletePrompt}><span>{t('消しますか？')}</span><button type="button" onClick={() => confirmDelete(item)}>{t('消す')}</button><button type="button" onClick={cancelDelete}>{t('取り消す')}</button></div>}</article>)}</div>}
     </section>
     {keyControls}
     {undo && <output className={styles.undo}><span>{t('受け取り箱に入れました')}</span><button type="button" onClick={undoDelete}><RotateCcw size={16} />{t('取り消す')}</button></output>}
 
-    {detail && <div className={styles.dialogBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}><dialog open className={styles.dialog} aria-labelledby="inbox-detail-title"><button className={styles.close} type="button" onClick={() => setDetailId(null)} aria-label="閉じる"><X /></button><h2 id="inbox-detail-title">{detail.title}</h2>{detail.image && <img className={styles.detailImage} src={`/api/noah/inbox/image/${detail.id}`} alt={detail.title} />}{detail.url && <a href={detail.url} target="_blank" rel="noreferrer noopener" className={styles.original}>{detail.host || detail.url}<ExternalLink size={16} /></a>}<label className={styles.wide}><span>{t('メモ')}</span><textarea value={editingNote} onChange={(event) => setEditingNote(event.target.value)} rows={6} maxLength={2_000} /></label>{detail.imageText && <div className={styles.readText}><strong>{t('写真')}</strong><p>{detail.imageText}</p></div>}{detail.image && !detail.imageText && <p className={styles.muted}>{t('写真の読み取りは準備中です。')}</p>}<div className={styles.dialogActions}><button type="button" className={styles.primary} onClick={() => void saveNote()}>{t('保存')}</button><button type="button" className={styles.secondary} onClick={() => handoff([detail])}>{t('これで何かする')}</button><button type="button" className={styles.danger} onClick={() => askDelete(detail)}><Trash2 size={16} />{t('消す')}</button></div></dialog></div>}
+    {detail && <div className={styles.dialogBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}><dialog open className={styles.dialog} aria-labelledby="inbox-detail-title"><button className={styles.close} type="button" onClick={() => setDetailId(null)} aria-label="閉じる"><X /></button><h2 id="inbox-detail-title">{detail.title}</h2>{detail.image && <img className={styles.detailImage} src={`/api/noah/inbox/image/${detail.id}`} alt={detail.title} />}{detail.url && <a href={detail.url} target="_blank" rel="noreferrer noopener" className={styles.original}>{detail.host || detail.url}<ExternalLink size={16} /></a>}<label className={styles.wide}><span>{t('メモ')}</span><textarea value={editingNote} onChange={(event) => setEditingNote(event.target.value)} rows={6} maxLength={2_000} /></label>{detail.imageText && <div className={styles.readText}><strong>{t('写真')}</strong><p>{detail.imageText}</p></div>}{detail.image && !detail.imageText && <p className={styles.muted}>{t('写真の読み取りは準備中です。')}</p>}<div className={styles.dialogActions}><button type="button" className={styles.primary} onClick={() => void saveNote()}>{t('保存')}</button><button type="button" className={styles.secondary} onClick={() => handoff([detail])}>{t('これで何かする')}</button>{detail.url && <button type="button" className={styles.secondary} onClick={() => handoffClips([detail])}><ListVideo size={16} aria-hidden="true" />{t('今日の分に入れる')}</button>}{deepText && <button type="button" className={styles.secondary} aria-describedby="inbox-deep-note" onClick={() => toDeep(deepText)}>{t('奥を見る')}</button>}<button type="button" className={styles.danger} onClick={() => askDelete(detail)}><Trash2 size={16} />{t('消す')}</button></div>{errorNotice}{deepText && <p id="inbox-deep-note" className={styles.muted}>{t('受け取り箱の文は、Noah のサーバーにあります。奥の入口でたずねた事は、サーバーに残りません。')}</p>}</dialog></div>}
   </main>;
 }

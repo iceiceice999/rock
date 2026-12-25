@@ -3,13 +3,14 @@
  * ここに、売り場へ送るコードは無い。する事は 4 つ: 箱に入れる・渡す・結果を受ける・期限を過ぎた物を閉じる。
  * 決まり:
  * - 渡す直前に、同じ 1 つの UPDATE 文で、手の記録が claimed・委任状が生きている・ブレーキが無い事を確かめる。
+ * - 渡す直前に、登録エージェントが付いているかも読み直す（registered）。まだ出ていない応募は、新しい応募なので止める。渡した後の報告は、いつでも受ける。
  * - 結果が分からない物（unknown）は、送り直さない。
  * - 提案文は暗号だけ、端末の鍵は SHA-256 だけを置く。ログに、どちらも出さない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
-import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, handEventKey, sha256, type ProposalSendArgs } from './noah-hands.ts';
+import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, NOAH_MANDATE_TEXT_VERSION, handEventKey, sha256, type ProposalSendArgs } from './noah-hands.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { NoahHandsUnavailable } from './noah-hands-store.ts';
 
@@ -55,9 +56,9 @@ const strOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_hand_/u.test(error.message);
 const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
 
-/** 渡してよいか。手の記録・委任状・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
+/** 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
 const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
-    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ?
+    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ? AND m.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
       AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
 /** 上に加えて、端末がまだ外されていない事。bind は now・端末の ID。 */
@@ -68,6 +69,8 @@ const refOf = (r: Row): HandDispatchRef => ({
   callId: str(r.call_id), ownerId: str(r.owner_id), agentId: str(r.agent_id), runId: str(r.run_id), seq: Number(r.seq), destination: str(r.destination), targetKey: strOrNull(r.target_key),
 });
 
+/** その本人の応募を、今も出してよいか（登録エージェントが付いていて、項目がそろっている。lib/noah-hands-server.ts の registrationNeeds）。読めない時は投げる。 */
+export type HandDispatchRegistered = (ownerId: string, destination: string) => Promise<boolean>;
 export type NoahHandDispatchStore = ReturnType<typeof createNoahHandDispatchStore>;
 export function createNoahHandDispatchStore(deps: { db: D1Database }) {
   const { db } = deps;
@@ -124,19 +127,23 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
     },
     /**
      * 1 件渡す。取ったまま報告の無い物があれば、それだけをもう一度渡す（次の物は渡さない）。
-     * 取り止め・期限切れ・ブレーキの物は、渡さずに閉じて次を見る。
+     * 取り止め・期限切れ・ブレーキ・登録が外れた物は、渡さずに閉じて次を見る。登録の状態を読めない時は、渡さず、閉じもしない（次に来た時に見直す）。
      */
-    async take(device: HandDevice, now: number): Promise<{ job: { callId: string; cipher: string; sha256: string } | null; closed: HandDispatchRef[] }> {
+    async take(device: HandDevice, now: number, registered: HandDispatchRegistered): Promise<{ job: { callId: string; cipher: string; sha256: string } | null; closed: HandDispatchRef[] }> {
       const closed: HandDispatchRef[] = [];
+      const allowed = (destination: string) => registered(device.ownerId, destination).catch(() => null);
       return guard(async () => {
-        const held = await db.prepare(`SELECT call_id, payload_cipher, payload_sha256 FROM noah_hand_dispatches WHERE owner_id = ? AND device_id = ? AND state = 'taken' AND lease_until > ? AND ${PASS} ORDER BY taken_at LIMIT 1`)
+        const held = await db.prepare(`SELECT call_id, payload_cipher, payload_sha256, (SELECT destination FROM noah_hand_calls WHERE id = call_id) AS destination FROM noah_hand_dispatches WHERE owner_id = ? AND device_id = ? AND state = 'taken' AND lease_until > ? AND ${PASS} ORDER BY taken_at LIMIT 1`)
           .bind(device.ownerId, device.id, now, now, device.id).first<Row>();
+        if (held && !await allowed(str(held.destination))) return { job: null, closed };
         if (held) return { job: { callId: str(held.call_id), cipher: str(held.payload_cipher), sha256: str(held.payload_sha256) }, closed };
         if (await db.prepare(`SELECT 1 FROM noah_hand_dispatches WHERE owner_id = ? AND state = 'taken' LIMIT 1`).bind(device.ownerId).first()) return { job: null, closed };
         for (let i = 0; i < L.sweepRows; i += 1) {
           const next = await db.prepare(`SELECT ${REF} FROM noah_hand_dispatches d JOIN noah_hand_calls c ON c.id = d.call_id WHERE d.owner_id = ? AND d.state = 'waiting' AND d.device_id IS NOT NULL ORDER BY d.created_at, d.call_id LIMIT 1`).bind(device.ownerId).first<Row>();
           if (!next) return { job: null, closed };
-          const callId = str(next.call_id);
+          const callId = str(next.call_id), ok = await allowed(str(next.destination));
+          if (ok === null) return { job: null, closed };
+          if (!ok) { if (await close(callId, 'waiting', 'failed', now)) closed.push(refOf(next)); continue; }
           const taken = await db.prepare(`UPDATE noah_hand_dispatches SET state = 'taken', device_id = ?, taken_at = ?, lease_until = ? WHERE call_id = ? AND state = 'waiting' AND expires_at > ?
             AND NOT EXISTS (SELECT 1 FROM noah_hand_dispatches o WHERE o.owner_id = noah_hand_dispatches.owner_id AND o.state = 'taken') AND ${PASS}`)
             .bind(device.id, now, now + L.leaseMs, callId, now, now, device.id).run();
@@ -248,7 +255,7 @@ export async function noahHandDispatchSettled(deps: HandDispatchAfter, ref: Hand
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Authorization' } });
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 /** 端末の口（POST /api/noah/hands/device）。鍵だけで見分ける。Cookie は読まない。 */
-export function createNoahHandDeviceApi(deps: { open: boolean; store: NoahHandDispatchStore; cipher: NoahSnsCipher } & HandDispatchAfter) {
+export function createNoahHandDeviceApi(deps: { open: boolean; store: NoahHandDispatchStore; cipher: NoahSnsCipher; registered: HandDispatchRegistered } & HandDispatchAfter) {
   return async (request: Request): Promise<Response> => {
     if (!deps.open) return json({ error: 'not_found' }, 404);
     try {
@@ -262,7 +269,7 @@ export function createNoahHandDeviceApi(deps: { open: boolean; store: NoahHandDi
       const now = deps.now();
       await deps.store.seen(device.id, now);
       if (body?.action === 'take' && keys === 'action') {
-        const { job, closed } = await deps.store.take(device, now);
+        const { job, closed } = await deps.store.take(device, now, deps.registered);
         for (const ref of closed) await noahHandDispatchSettled(deps, ref, 'failed', { first: true, harm: false }).catch(() => undefined);
         if (!job) return json({ job: null });
         const action = await deps.cipher.open(device.ownerId, aad(job.callId), job.cipher);

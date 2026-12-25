@@ -18,6 +18,48 @@ export function createNoahCharacterStore(db: Db) {
         .all<{ slot: string; character_id: string }>()).results;
       return Object.fromEntries(rows.map((row) => [row.slot, row.character_id])) as Record<string, string>;
     },
+    /** しまった物（一覧から外した物。持っている数には入る）。 */
+    async stored(owner: string) {
+      const rows = (await sql('SELECT character_id FROM noah_character_items WHERE owner_id=? AND stored_at IS NOT NULL', owner).all<{ character_id: string }>()).results;
+      return new Set(rows.map((row) => row.character_id));
+    },
+    /** しまう。着ている所を全部外してから、しまった時刻を書く（1 つの batch。片方だけにならない）。行は消さない。 */
+    async putAway(owner: string, characterId: string, now: number) {
+      await db.batch([
+        sql('DELETE FROM noah_character_worn WHERE owner_id=? AND character_id=?', owner, characterId),
+        sql('UPDATE noah_character_items SET stored_at=? WHERE owner_id=? AND character_id=? AND stored_at IS NULL', now, owner, characterId),
+      ]);
+    },
+    async takeOut(owner: string, characterId: string) {
+      await sql('UPDATE noah_character_items SET stored_at=NULL WHERE owner_id=? AND character_id=?', owner, characterId).run();
+    },
+    /** 最後に引いたたまご（引いた時に通信が切れた人も、結果を後から見られる）。 */
+    async lastDraw(owner: string) {
+      return sql('SELECT character_id,duplicate,created_at FROM noah_egg_draws WHERE owner_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1', owner)
+        .first<{ character_id: string; duplicate: number; created_at: number }>();
+    },
+    /** つなげた事がある Agent（家族の鍵と名前。名前が読めない時は null）。 */
+    async connectedAgents(owner: string) {
+      const rows = (await sql('SELECT DISTINCT family_key FROM noah_connections WHERE owner_id=? ORDER BY family_key LIMIT 200', owner).all<{ family_key: string }>()).results;
+      let names = new Map<string, string>();
+      if (rows.length) {
+        try {
+          names = new Map((await sql(`SELECT f.id,c.name FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
+            WHERE f.id IN (SELECT family_key FROM noah_connections WHERE owner_id=?)`, owner).all<{ id: string; name: string }>()).results.map((row) => [row.id, row.name]));
+        } catch { /* 名前だけが読めない時は、鍵で出す。着せる操作は止めない。 */ }
+      }
+      return rows.map((row) => ({ key: row.family_key, name: names.get(row.family_key) ?? null }));
+    },
+    /** 券の配りの番号（ref）のうち、もう配った物。 */
+    async grantedRefs(owner: string, refs: readonly string[]) {
+      const rows = (await sql(`SELECT ref FROM noah_egg_ticket_grants WHERE owner_id=? AND ref IN (${refs.map(() => '?').join(',')})`, owner, ...refs)
+        .all<{ ref: string }>()).results;
+      return new Set(rows.map((row) => row.ref));
+    },
+    /** 成果を 1 回でも受け取った。 */
+    async hasResult(owner: string) {
+      return !!await sql("SELECT 1 FROM noah_asks WHERE owner_id=? AND state='succeeded' LIMIT 1", owner).first();
+    },
     async tickets(owner: string) {
       return (await sql('SELECT tickets FROM noah_egg_tickets WHERE owner_id=?', owner).first<{ tickets: number }>())?.tickets ?? 0;
     },
@@ -57,6 +99,12 @@ export function createNoahCharacterStore(db: Db) {
         owner, count, now, owner, ref, nonce),
       ];
     },
+    /** 理由ごとの番号（ref）で、券を配る。同じ番号は 1 回だけ足す。配った枚数の合計を返す。 */
+    async grantEggTicketsOnce(owner: string, grants: readonly { ref: string; count: number }[], now: number, nonce: () => string) {
+      if (!grants.length) return 0;
+      const results = await db.batch(grants.flatMap(({ ref, count }) => this.eggTicketGrantStatements({ owner, count, ref, nonce: nonce(), now })));
+      return grants.reduce((sum, { count }, index) => sum + ((results[index * 2]?.meta.changes ?? 0) === 1 ? count : 0), 0);
+    },
     /**
      * たまご 1 個。券が 1 枚以上あり、天井の数と「持っているか」が読んだ時と同じ時だけ書く
      * （同時に 2 回来ても、片方は書かない。かぶりの印が、うそにならない）。
@@ -84,7 +132,9 @@ export function createNoahCharacterStore(db: Db) {
       return (results[0]?.meta.changes ?? 0) === 1;
     },
     /**
-     * パズルの 1 枚。同じ日に 2 回目は書かない。読んだ時と同じピースの数の時だけ書く。
+     * パズルの 1 枚。1 日 1 枚は、この 1 文で決まる（1 人・1 期間に 1 行で、最後に引いた日より後の日だけ書ける）。
+     * 2 つの端末で同時に引いても、日付が変わる時に前の日の要求が遅れて届いても、2 枚にならない。
+     * 読んだ時と同じピースの数の時だけ書く。
      * そろったら、持ち物に足す（source は puzzle）。書いたら true。
      */
     async savePuzzlePiece(input: {
@@ -96,7 +146,7 @@ export function createNoahCharacterStore(db: Db) {
         sql(`INSERT INTO noah_puzzle_progress(owner_id,period_index,character_id,pieces,duplicates,last_day,completed_at)
           VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner_id,period_index) DO UPDATE SET pieces=excluded.pieces,
           duplicates=noah_puzzle_progress.duplicates+excluded.duplicates, last_day=excluded.last_day, completed_at=excluded.completed_at
-          WHERE noah_puzzle_progress.last_day<>excluded.last_day AND noah_puzzle_progress.pieces=? AND noah_puzzle_progress.pieces<>511`,
+          WHERE noah_puzzle_progress.last_day<excluded.last_day AND noah_puzzle_progress.pieces=? AND noah_puzzle_progress.pieces<>511`,
           owner, period, characterId, input.pieces, input.duplicate ? 1 : 0, day, input.completed ? now : null, input.before),
         sql(`INSERT INTO noah_character_items(owner_id,character_id,source,obtained_at)
           SELECT ?,?,'puzzle',? WHERE ?=1 AND EXISTS(SELECT 1 FROM noah_puzzle_progress WHERE owner_id=? AND period_index=? AND last_day=? AND pieces=?)
@@ -105,9 +155,13 @@ export function createNoahCharacterStore(db: Db) {
       ]);
       return (results[0]?.meta.changes ?? 0) === 1;
     },
+    /** 着せる。持っていて、しまっていない時だけ書く（同時にしまっても、しまった物を着たままにならない）。書いたら true。 */
     async wear(owner: string, slot: string, characterId: string, now: number) {
-      await sql(`INSERT INTO noah_character_worn(owner_id,slot,character_id,updated_at) VALUES(?,?,?,?)
-        ON CONFLICT(owner_id,slot) DO UPDATE SET character_id=excluded.character_id, updated_at=excluded.updated_at`, owner, slot, characterId, now).run();
+      const result = await sql(`INSERT INTO noah_character_worn(owner_id,slot,character_id,updated_at)
+        SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM noah_character_items WHERE owner_id=? AND character_id=? AND stored_at IS NULL)
+        ON CONFLICT(owner_id,slot) DO UPDATE SET character_id=excluded.character_id, updated_at=excluded.updated_at`,
+      owner, slot, characterId, now, owner, characterId).run();
+      return (result.meta.changes ?? 0) === 1;
     },
     async clearWorn(owner: string, slot: string) {
       await sql('DELETE FROM noah_character_worn WHERE owner_id=? AND slot=?', owner, slot).run();

@@ -4,6 +4,7 @@ import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { parseNoahFlags } from './noah-flags';
 import { noahReviewerAccess } from './noah-reviewer';
+import { noahAgentBirthsOpen } from './noah-agent-birth-store';
 /** ピンタレスト風の一覧の入口の依存（task 115）。見せてよいかは、取り込んだ一覧と同じ切り替え（NOAH_INTAKE_PUBLIC）と審査者。 */
 export function noahPinsDependencies() {
   const config = env as unknown as Record<string, string | undefined>;
@@ -17,6 +18,6 @@ export function noahPinsDependencies() {
       const { feedbackId, sources, pinVideo } = entry.card;
       return { ...item, feedbackId, sources, ...(pinVideo ? { pinVideo } : {}) };
     });
-  }, db: database(), now: Date.now, waitUntil, flags: parseNoahFlags(config),
+  }, db: database(), now: Date.now, waitUntil, flags: parseNoahFlags(config), births: noahAgentBirthsOpen(config.NOAH_AGENT_BIRTHS),
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES) };
 }

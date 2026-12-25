@@ -12,8 +12,8 @@
 .items { display: grid; gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; }
 .items > li { display: grid; gap: 4px; min-width: 0; padding-block: 10px; border-top: 1px solid var(--noah-theme-line, #e5e5e8); line-height: 1.6; }
 .items > li:first-child { border-top: 0; }
-/* 4 つの分けの件数。狭い幅では 2 列にする。 */
-.summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; padding: 0; list-style: none; }
+/* 候補・迷った・読めなかったの件数と、そのまま残す物の件数。狭い幅では 2 列にする。 */
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; padding: 0; list-style: none; }
 .summary li { min-width: 0; padding: 10px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 12px; text-align: center; overflow-wrap: anywhere; }
 .summary strong { display: block; font-size: 22px; line-height: 1.2; }
 @media (max-width: 520px) {

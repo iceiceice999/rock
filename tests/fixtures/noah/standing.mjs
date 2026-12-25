@@ -18,10 +18,12 @@ export const DIGEST = 'a'.repeat(64);
 export const PLAN = { name: '献立係', goal: '毎日の献立を考える', input: '冷蔵庫の中身', output: '献立', steps: [{ role: '考える', output: '献立' }], acceptance: ['3 品'] };
 export const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 
-export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now = NOW, notify } = {}) {
+export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now = NOW, notify, spreadMs = 0, onStart = null } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   const ddl = readFileSync(new URL('../../../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8');
   sql.exec(ddl); sql.exec(ddl); // IF NOT EXISTS なので、2 回当てても壊れない。
+  sql.exec(readFileSync(new URL('../../../drizzle/0115_noah_standing_turns.sql', import.meta.url), 'utf8')); // 列を足すだけ（1 回だけ当てる）。
+  sql.exec(readFileSync(new URL('../../../drizzle/0116_noah_standing_digest.sql', import.meta.url), 'utf8'));
   let clock = now;
   const { db, writes } = d1(sql);
   const store = createNoahStandingStore({ db });
@@ -39,7 +41,8 @@ export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now =
       const record = agents.get(`${owner}:${input.agentId}`);
       const prompt = input.prompt(record.plan);
       rt.starts.push({ owner, agentId: input.agentId, runId: input.runId, connectionId: input.connectionId, label: input.label, prompt });
-      const outcome = rt.outcomes.shift() ?? { kind: 'admitted', state: 'queued' };
+      // onStart が結果を返したら、それを実行器の返事にする（上限のある偽の実行器のため）。
+      const outcome = onStart?.({ advance: (ms) => { clock += ms; }, time: clock, owner, runId: input.runId }) ?? rt.outcomes.shift() ?? { kind: 'admitted', state: 'queued' };
       if (outcome.kind === 'admitted') rt.jobs.set(input.runId, { state: outcome.state, ...(outcome.text ? { text: outcome.text } : {}) });
       if (outcome.throws) throw new Error('lost');
       return outcome;
@@ -48,7 +51,7 @@ export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now =
   };
   const notices = [], logs = [];
   const engine = createNoahStandingEngine({
-    store, cipher, now: () => clock, uuid, open,
+    store, cipher, now: () => clock, uuid, open, spreadMs, // 予定をずらす幅は 0（ずらす試験だけが、幅を渡す）。
     agents: { async get(owner, id) { return agents.get(`${owner}:${id}`) ?? null; } },
     runtime,
     closedRuns: async (owner) => closedSet.has(owner),

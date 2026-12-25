@@ -1,13 +1,15 @@
 /**
  * アキラ決済と決済会社（Stripe）の通信だけ（task 213）。設計: docs/noah/akira-payment-design.md の 8 章。
+ * 決済の会社の型（lib/noah-akira-provider.ts）の、1 つの実装。Stripe に固有の事は、この file の外に出さない。
+ * 本番では使わない（R-noah-payments-02）。live の設定は readAkiraStripeConfig が断る。
  * - 全部の書き込みに、冪等キーを付ける（R18）。答えは、番号の形・livemode・額・通貨を確かめてから返す。
- * - 鍵は realm と同じ種類だけ（test は sk_test_/rk_test_、live は sk_live_/rk_live_）。live の realm は、
- *   NOAH_AKIRA_LIVE=approved の時だけ作られる（lib/noah-akira-config.ts の parseAkiraFlags）。
+ * - 鍵は realm と同じ種類だけ（test は sk_test_/rk_test_、live は sk_live_/rk_live_）。
  * - 名前・メール・本人の ID・カードの番号を送らない・返さない・保存しない（R19）。決済会社の文を返さない。
  */
-import { stripeRequest, StripeTransportError } from '../shared/stripe.mjs';
+import { stripeRequest, StripeTransportError, verifyStripeSignature } from '../shared/stripe.mjs';
 import { SkyPaymentError } from './sky-payment-error.ts';
 import type { AkiraRealm } from './noah-akira.ts';
+import { AKIRA_LEDGER_CURRENCY, type AkiraCurrency, type AkiraNotice, type AkiraNoticeVerifier, type AkiraProvider } from './noah-akira-provider.ts';
 import { noahMarketPaymentMark } from './noah-market-related-parties.ts';
 
 export const AKIRA_STRIPE_API_VERSION = '2026-08-26.dahlia';
@@ -22,9 +24,9 @@ function bad(): never {
   throw new SkyPaymentError(PROVIDER_ERROR, 502);
 }
 
-function idOf(value: unknown, prefix: string): string {
+function idOf(value: unknown, ...prefixes: string[]): string {
   const id = typeof value === 'string' ? value : value && typeof value === 'object' ? (value as Json).id : null;
-  if (typeof id !== 'string' || !id.startsWith(prefix) || id.length > 255 || !/^[A-Za-z0-9_]+$/u.test(id)) bad();
+  if (typeof id !== 'string' || !prefixes.some(prefix => id.startsWith(prefix)) || id.length > 255 || !/^[A-Za-z0-9_]+$/u.test(id)) bad();
   return id;
 }
 
@@ -34,6 +36,39 @@ function optionalId(value: unknown, prefix: string): string | null {
 
 function object(value: unknown): Json | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Json : null;
+}
+
+/** この実装が扱うのは円だけ。ほかの通貨の額を、円として送らない。 */
+function yenOnly(currency: AkiraCurrency) {
+  if (currency !== AKIRA_LEDGER_CURRENCY) throw new SkyPaymentError('この通貨の支払いは、まだ扱えません。', 409);
+}
+
+/** 実費の額。円でない印が付いた額（決済会社の残高がドルの時など）は、読めない事にする。円として足さない。通貨の印が無い額も、円と読まない。 */
+function yenFee(value: unknown): number | null {
+  const transaction = object(value);
+  const fee = transaction?.fee;
+  if (transaction?.currency !== AKIRA_LEDGER_CURRENCY) return null;
+  return typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0 ? fee : null;
+}
+
+export const verifyAkiraStripeNotice: AkiraNoticeVerifier = async (raw, headers, secret) => {
+  await verifyStripeSignature(raw, headers.get('stripe-signature'), secret);
+};
+
+/** Stripe の通知を、どの会社でも同じ形に直す。支払い方法の登録（statement の無い checkout）と返金の通知は使わない。 */
+export function readAkiraStripeNotice(event: unknown): AkiraNotice | null {
+  const input = object(event);
+  if (!input || typeof input.livemode !== 'boolean' || typeof input.type !== 'string') return null;
+  const { livemode, type } = input as { livemode: boolean; type: string };
+  const value = object(object(input.data)?.object) ?? {};
+  if (type.startsWith('checkout.session.') || type.startsWith('payment_intent.')) {
+    const statementId = type.startsWith('checkout.') ? value.client_reference_id : object(value.metadata)?.akira_statement;
+    return typeof statementId === 'string' ? { kind: 'payment', livemode, statementId } : null;
+  }
+  if (type === 'charge.dispute.created' || type === 'charge.dispute.closed') {
+    return typeof value.id === 'string' ? { kind: type === 'charge.dispute.closed' ? 'dispute_closed' : 'dispute_opened', livemode, disputeRef: value.id } : null;
+  }
+  return null;
 }
 
 const FAILURES = new Set(['authentication_required', 'card_declined', 'expired_card']);
@@ -46,7 +81,9 @@ export function akiraFailureCode(intent: Json): string {
   return FAILURES.has(code) ? code : 'other';
 }
 
+/** 環境の値から、この実装の設定を作る。本物のお金（live）では作らない。開ける前に、契約した会社の実装へ替える（R-noah-payments-02・06）。 */
 export function readAkiraStripeConfig(env: Record<string, unknown>, realm: AkiraRealm): AkiraStripeConfig {
+  if (realm === 'live') throw new SkyPaymentError(CONFIG_ERROR, 503);
   const secretKey = env.SKY_STRIPE_SECRET_KEY;
   const origin = env.SKY_PAYMENT_ORIGIN;
   if (typeof secretKey !== 'string' || typeof origin !== 'string') throw new SkyPaymentError(CONFIG_ERROR, 503);
@@ -97,7 +134,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
     return new URL(path, origin).href;
   }
 
-  function metadataOf(value: Json) {
+  function metadataOf(value: Json): { statementId: string | null; realm: AkiraRealm | null; attempt: number | null } {
     const metadata = object(value.metadata) ?? {};
     const statementId = typeof metadata.akira_statement === 'string' ? metadata.akira_statement : null;
     const realm = metadata.akira_realm === 'test' || metadata.akira_realm === 'live' ? metadata.akira_realm : null;
@@ -112,8 +149,6 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
     const amountMinor = intent.amount;
     if (typeof amountMinor !== 'number' || !Number.isSafeInteger(amountMinor)) bad();
     const charge = object(intent.latest_charge);
-    const balance = object(charge?.balance_transaction);
-    const fee = balance?.fee;
     const refunded = charge?.amount_refunded;
     const meta = metadataOf(intent);
     return {
@@ -126,7 +161,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       statementId: meta.statementId,
       realm: meta.realm,
       attempt: meta.attempt,
-      feeMinor: typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0 ? fee : null,
+      feeMinor: yenFee(charge?.balance_transaction),
       refundedMinor: typeof refunded === 'number' ? refunded : 0,
       disputed: charge?.disputed === true,
       chargeRef: charge ? optionalId(charge.id, 'ch_') : null,
@@ -139,13 +174,17 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
     checkLive(transfer);
     if (transfer.currency !== 'jpy' || typeof transfer.amount !== 'number' || !Number.isSafeInteger(transfer.amount)) bad();
     return {
-      id: transfer.id as string, amountMinor: transfer.amount, destination: optionalId(transfer.destination, 'acct_'),
+      id: transfer.id as string, currency: 'jpy' as const, amountMinor: transfer.amount, destination: optionalId(transfer.destination, 'acct_'),
       reversed: transfer.reversed === true,
     };
   }
 
   return {
+    id: 'stripe',
     realm: config.realm,
+    setupReturnToken: '{CHECKOUT_SESSION_ID}',
+    acceptsSetupRef: (value: string) => /^cs_[A-Za-z0-9_]{1,250}$/u.test(value),
+    readNotice: readAkiraStripeNotice,
 
     async ensureCustomer(ownerScope: string) {
       const customer = await call('/v1/customers', 'POST', { metadata: { akira_owner: ownerScope } }, `akira-customer:${config.realm}:${ownerScope}`);
@@ -181,7 +220,8 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       };
     },
 
-    async createPayment(input: { statementId: string; attempt: number; amountMinor: number; customer: string; methodRef: string }) {
+    async createPayment(input: { statementId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; customer: string; methodRef: string }) {
+      yenOnly(input.currency);
       const intent = await call('/v1/payment_intents', 'POST', {
         amount: input.amountMinor, currency: 'jpy', customer: idOf(input.customer, 'cus_'), payment_method: idOf(input.methodRef, 'pm_'),
         confirm: false, metadata: { akira_statement: input.statementId, akira_realm: config.realm, akira_attempt: String(input.attempt) },
@@ -199,7 +239,8 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
      * 今すぐ払う（Checkout）。bank が真の時は、銀行振込（顧客の残高への振込。task 217 の手順 11）。
      * 振込は、決済会社の顧客が要る。カードの保存はしない。入金は、後から届く（通知と読み直しで決める）。
      */
-    async payCheckout(input: { statementId: string; attempt: number; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean }) {
+    async payCheckout(input: { statementId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean }) {
+      yenOnly(input.currency);
       if (input.bank && !input.customer) throw new SkyPaymentError(CONFIG_ERROR, 503);
       const session = await call('/v1/checkout/sessions', 'POST', {
         mode: 'payment', ...(input.customer ? { customer: idOf(input.customer, 'cus_') } : {}), locale: 'ja',
@@ -244,7 +285,8 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       };
     },
 
-    async refund(input: { lineId: string; paymentRef: string; amountMinor: number }) {
+    async refund(input: { lineId: string; paymentRef: string; currency: AkiraCurrency; amountMinor: number }) {
+      yenOnly(input.currency);
       const refund = await call('/v1/refunds', 'POST', { payment_intent: idOf(input.paymentRef, 'pi_'), amount: input.amountMinor }, `akira-refund:${input.lineId}`);
       idOf(refund.id, 're_');
       if (refund.amount !== input.amountMinor || refund.currency !== 'jpy') bad();
@@ -259,7 +301,8 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
     },
 
     /** 払い出しの送金（task 214 の手順 7）。transfer_group と冪等キーは akira-payout:<番号>:<回>。 */
-    async transfer(input: { payoutId: string; attempt: number; amountMinor: number; destination: string }) {
+    async transfer(input: { payoutId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; destination: string }) {
+      yenOnly(input.currency);
       const group = `akira-payout:${input.payoutId}:${input.attempt}`;
       const transfer = await call('/v1/transfers', 'POST', {
         amount: input.amountMinor, currency: 'jpy', destination: idOf(input.destination, 'acct_'), transfer_group: group,
@@ -279,27 +322,28 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       return transferOf(await call(`/v1/transfers/${idOf(transferRef, 'tr_')}`, 'GET'));
     },
 
-    /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。 */
+    /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。円の印の無い額は null。番号は du_ と dp_ の 2 つの形がある。 */
     async readDispute(disputeId: string) {
-      const dispute = await call(`/v1/disputes/${idOf(disputeId, 'dp_')}`, 'GET', { 'expand[0]': 'payment_intent' });
+      const dispute = await call(`/v1/disputes/${idOf(disputeId, 'du_', 'dp_')}`, 'GET', { 'expand[0]': 'payment_intent' });
       checkLive(dispute);
       const transactions = Array.isArray(dispute.balance_transactions) ? dispute.balance_transactions : null;
       let feeMinor: number | null = null;
       if (transactions && transactions.length) {
-        const fees = transactions.map(item => object(item)?.fee);
-        if (fees.every(fee => typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0)) feeMinor = (fees as number[]).reduce((a, b) => a + b, 0);
+        const fees = transactions.map(yenFee);
+        if (fees.every(fee => fee !== null)) feeMinor = (fees as number[]).reduce((a, b) => a + b, 0);
       }
       const intent = object(dispute.payment_intent);
       return {
         id: dispute.id as string,
         status: typeof dispute.status === 'string' ? dispute.status : 'unknown',
-        amountMinor: typeof dispute.amount === 'number' ? dispute.amount : null,
+        currency: AKIRA_LEDGER_CURRENCY,
+        amountMinor: typeof dispute.amount === 'number' && dispute.currency === AKIRA_LEDGER_CURRENCY ? dispute.amount : null,
         paymentRef: intent ? idOf(intent.id, 'pi_') : optionalId(dispute.payment_intent, 'pi_'),
         statementId: intent ? metadataOf(intent).statementId : null,
         feeMinor,
       };
     },
-  };
+  } satisfies AkiraProvider;
 }
 
 export type AkiraStripe = ReturnType<typeof akiraStripe>;

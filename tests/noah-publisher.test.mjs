@@ -144,3 +144,54 @@ void test('engineering carries an older private MCP upload into a new specificat
   assert.ok(link, page.text());
   assert.equal(link.props.href, noahCardHref(card));
 });
+
+void test('W-noah-gene-3: the author alone turns "may be a parent of other Agents" on and off; it is off at first, and closed unless the setting is open', async t => {
+  const {api, sqlite, manifest, store} = fixture(t), saved = (await (await api.create(await request({ manifest, confirmations }))).json()).package;
+  await store.create('alice', { ...manifest, version: '0.2.0' });
+  const body = { action: 'gene_parent', toolId: manifest.id, allowed: true };
+  // 閉じている時は、印の表に触らない（表がまだ無くても動く）。
+  assert.equal((await api.transition(await request(body, 'alice', {}, 'PATCH'))).status, 400);
+  assert.equal('geneParents' in await (await api.list(get())).json(), false);
+
+  sqlite.exec(readFileSync(new URL('../drizzle/0124_noah_gene_permissions.sql', import.meta.url), 'utf8'));
+  const db = { prepare: sql => ({ bind: (...args) => ({ async all() { return { results: sqlite.prepare(sql).all(...args) }; }, async first() { return sqlite.prepare(sql).get(...args) || null; } }) }) };
+  const open = createNoahPublisherApi({ db, geneOpen: true, authenticate: async r => r.headers.get('test-owner') || (() => { throw new Error('UNAUTHORIZED'); })() });
+  const send = async (value, owner = 'alice', headers = {}) => { const r = await open.transition(await request(value, owner, headers, 'PATCH')); return { status: r.status, body: await r.json() }; };
+  const listed = async owner => (await (await open.list(get(owner))).json()).geneParents;
+  assert.deepEqual(await listed('alice'), [], 'off at first');
+  assert.equal((await send(body, 'bob')).status, 404);
+  assert.equal((await send(body, 'alice', { origin: 'https://evil.example' })).status, 403);
+  for (const bad of [{ ...body, allowed: 'yes' }, { ...body, extra: 1 }, { action: 'gene_parent', allowed: true }]) assert.equal((await send(bad)).status, 400);
+  assert.deepEqual((await send(body)).body.geneParents, [manifest.id]);
+  assert.deepEqual([await listed('alice'), await listed('bob')], [[manifest.id], []]);
+  assert.deepEqual((await send({ ...body, allowed: false })).body.geneParents, []);
+  assert.equal((await store.getOwner('alice', saved.packageKey)).manifestSha256, saved.manifestSha256, 'the specification does not change');
+
+  // 画面: 版が 2 つあっても、欄は Agent 1 つに 1 つ。初めは入っていない。押すと入り、もう一度押すと外れる。
+  const scope = await ownerScopeFor('alice');
+  const mount = async target => {
+    const ui = screen({ document: { hidden: false }, modules: {
+      '@/lib/sky-tool-package': packageApi, '@/lib/noah-publication-form': publication, '@/lib/noah-agent-package-view': packages, '@/lib/owner-intent': intent, '@/lib/sky-submission': submission,
+      '@/lib/noah-marketplace-view': { noahMarketplaceHref }, './noah-publication-form': { default: () => null }, './noah-cover-picker': { default: () => null, coverReady: () => true },
+      './noah-agent-pin': { NoahAgentPin: ({ actions }) => actions, NoahAgentPinGrid: ({ children }) => children },
+    }, fetch: async r => {
+      if (r.url === '/api/noah/agents') return { body: { ownerScope: scope, agents: [] } };
+      const response = r.method === 'GET' ? await target.list(get()) : await target.transition(await request(r.body, 'alice', {}, 'PATCH'));
+      return { status: response.status, body: await response.json() };
+    } });
+    const page = ui.mount('components/noah-publisher.tsx', {});
+    await page.tick(0);
+    return page;
+  };
+  const WORDS = 'ほかの Agent の親にしてよい';
+  assert.equal((await mount(api)).find('label', WORDS).length, 0, 'closed: no field');
+  const page = await mount(open), field = () => { const labels = page.find('label', WORDS); assert.equal(labels.length, 1); return page.nodes(labels[0]).find(node => node.type === 'input'); };
+  for (const on of [true, false]) {
+    assert.equal(field().props.checked, !on);
+    field().props.onChange({ target: { checked: on } });
+    await page.flush(); page.render(); await page.flush();
+    assert.equal(field().props.checked, on);
+    assert.deepEqual(await listed('alice'), on ? [manifest.id] : []);
+  }
+  assert.match(page.text(), /もうできたAgentは、そのまま残ります/u);
+});

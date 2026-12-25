@@ -6,6 +6,7 @@ import { createNoahSnsEngine } from '../../../lib/noah-sns-engine.ts';
 import { noahSnsCipher, noahSnsTokenAad } from '../../../lib/noah-sns-accounts.ts';
 import { ruleSnapshotSha256, NOAH_SNS_CONFIRMATION } from '../../../lib/noah-sns-core.ts';
 import { ownerScopeFor } from '../../../lib/owner-intent.ts';
+import { noahSnsOutbound, noahSnsOutboundPath } from '../../../lib/noah-sns-trust.ts';
 
 export const KEY = 'ab'.repeat(32);
 export const NOW = Date.UTC(2026, 11, 11, 3, 0, 0); // 日本の 12 時
@@ -42,6 +43,12 @@ export function d1(sql) {
   return { db, writes };
 }
 
+const GATE_URL = 'https://sns.test/send';
+/** 偽のつなぎ役も、本物と同じく、道の名前を言って外へ書く。門が閉じていれば例外になる（偽の通信の「no network」は、通った印）。 */
+export async function throughGate(action, deps) {
+  try { await noahSnsOutbound(noahSnsOutboundPath(action), deps)(GATE_URL, { method: 'POST' }); } catch (error) { if (error.message !== 'no network in tests') throw error; }
+}
+
 /** 偽のつなぎ役（インスタと同じ能力の表）。send と poll の呼び出しを数える。 */
 export function fakeAdapter(over = {}) {
   const calls = { send: [], poll: 0 };
@@ -58,7 +65,7 @@ export function fakeAdapter(over = {}) {
       if (event.kind === 'comment') return age <= 7 * 86400000 ? { ok: true } : { ok: false, reason: 'window' };
       return age <= 24 * 3600000 ? { ok: true } : { ok: false, reason: 'window' };
     },
-    async send(input) { calls.send.push({ action: input.action, text: input.text, target: input.event.targetRef, token: input.account.token }); return results.shift() ?? { ok: true, externalId: `ext-${calls.send.length}` }; },
+    async send(input, deps) { await throughGate(input.action, deps); calls.send.push({ action: input.action, text: input.text, target: input.event.targetRef, token: input.account.token }); return results.shift() ?? { ok: true, externalId: `ext-${calls.send.length}` }; },
     pollEvents: [],
     async poll() { calls.poll += 1; return adapter.pollEvents; },
     ...over,
@@ -85,7 +92,7 @@ export const aiSpec = (over = {}) => fixedSpec({
   ...over,
 });
 
-export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbox, notify, now, waitUntil, provider = 'instagram', budget, xOptOut } = {}) {
+export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbox, notify, now, waitUntil, provider = 'instagram', budget, xOptOut, trust, engineDeps = {} } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   if (migrate) {
     const ddl = readFileSync(new URL('../../../drizzle/0076_noah_sns.sql', import.meta.url), 'utf8');
@@ -97,10 +104,11 @@ export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbo
   const cipher = noahSnsCipher(KEY);
   const fake = fakeAdapter({ provider, ...adapterOver });
   const fetchCalls = [];
-  const fetch = async (url) => { fetchCalls.push(String(url)); throw new Error('no network in tests'); };
+  // 偽のつなぎ役が門を通る時の通信（throughGate）は、本物の相手への通信として数えない。
+  const fetch = async (url) => { if (String(url) !== GATE_URL) fetchCalls.push(String(url)); throw new Error('no network in tests'); };
   let n = 0;
   const notices = [];
-  const engine = createNoahSnsEngine({ store, adapters: { [provider]: fake.adapter }, budget, xOptOut, cipher, fetch, now: () => clock, generate, inbox, waitUntil, notify: notify ?? (async (x) => { notices.push(x); }), uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, log: () => {} });
+  const engine = createNoahSnsEngine({ store, adapters: { [provider]: fake.adapter }, budget, xOptOut, ...(trust ? { trust } : {}), cipher, fetch, now: () => clock, generate, inbox, waitUntil, notify: notify ?? (async (x) => { notices.push(x); }), uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, log: () => {}, ...engineDeps });
   async function connect(over = {}) {
     const owner = over.ownerId ?? OWNER;
     const tokenCipher = await cipher.seal(owner, noahSnsTokenAad(provider, over.accountId ?? 'acct1'), { accessToken: 'synthetic-token' });

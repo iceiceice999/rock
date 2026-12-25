@@ -39,7 +39,7 @@ void test('appendix DDL is idempotent and isolated', () => {
 void test('only literal owner or unlabelled excerpts reach the model; other speakers and invented excerpts are discarded', async (t) => {
   const w = bunshinWorld(t, { replies: [extract('内容にない新しい決定です')] });
   await create(w);
-  const response = await write(w, { action: 'ingest', kind: 'transcript', body: '私: ' + short + '\nB: 秘密の話です', consent: true });
+  const response = await write(w, { action: 'ingest', kind: 'transcript', body: '私: ' + short + '\nB: 秘密の話です', recordedAt: NOW, consent: true });
   assert.deepEqual(response.ingest, { state: 'empty', statements: 0, droppedLines: 1 });
   assert.match(w.prompts[0].user, new RegExp(short));
   assert.doesNotMatch(w.prompts[0].user, /秘密の話/);
@@ -86,7 +86,7 @@ void test('conflicts hold both statements until the owner chooses', async (t) =>
 void test('unlabelled speech is a candidate and rejection clears the ciphertext', async (t) => {
   const w = bunshinWorld(t, { replies: [extract(short), extract(long)] });
   await create(w);
-  const ingest = (body) => write(w, { action: 'ingest', kind: 'conversation', body, consent: true });
+  const ingest = (body) => write(w, { action: 'ingest', kind: 'conversation', body, recordedAt: NOW, consent: true });
   const first = await ingest(short);
   const candidate = first.me.candidates[0];
   assert.equal(first.me.counts.active, 0);

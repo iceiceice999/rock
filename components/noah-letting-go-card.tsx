@@ -7,12 +7,12 @@ import shared from './noah-print-queue-recovery.module.css';
 import own from './noah-letting-go.module.css';
 
 export const CARD_FIELDS = [
-  { key: 'doingNow', label: '今している事', hint: '例: iOS アプリ開発 / avokado の事業' },
-  { key: 'livePlans', label: 'まだ生きている計画', hint: '例: 東大文学部の学士入学 / 大学院の出願' },
-  { key: 'finished', label: 'もう終わった事', hint: '例: 大学 1 年のサークル選び / 修士（2026 年 3 月修了）' },
+  { key: 'doingNow', label: '今している事', hint: '例: Web デザインの仕事 / 陶芸教室に通う事' },
+  { key: 'livePlans', label: 'まだ生きている計画', hint: '例: 来年の春の引っ越し / 作品の展示' },
+  { key: 'finished', label: 'もう終わった事', hint: '例: 前の仕事の就職活動 / やめた習い事' },
   { key: 'people', label: '大事な人', hint: 'その人が写っている・その人からの物は、残す寄りにします' },
-  { key: 'letGoExamples', label: '手放してよい物の例', hint: '例: 入らなかったサークルのパンフレット' },
-  { key: 'keepExamples', label: '絶対に残す物の例', hint: '例: 研究のデータ / 家族の写真' },
+  { key: 'letGoExamples', label: '手放してよい物の例', hint: '例: 参加しなかった集まりの案内' },
+  { key: 'keepExamples', label: '絶対に残す物の例', hint: '例: 自分で作った作品 / 家族の写真' },
 ] as const;
 /** After this many days the card is shown again before a look (philosophy 8.5). */
 export const CARD_STALE_DAYS = 90;

@@ -7,6 +7,10 @@ import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
+import * as registrationContract from '../../../lib/noah-registration-contract.ts';
+import * as identityPermit from '../../../lib/noah-identity-permit.ts';
+import { memorySigner } from './signer.mjs';
+import * as profileUnlocks from '../../../lib/noah-profile-unlocks.ts';
 import * as earningVenues from '../../../lib/noah-earning-venues.ts';
 import * as noahAllowance from '../../../lib/noah-allowance.ts';
 import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
@@ -22,11 +26,15 @@ import * as currencyFormat from '../../../lib/currency-format.ts';
 // 部品のファイルを TypeScript で JS に直し、小さな React の代わり（関数の部品を入れ子で描く・useState・useRef・useEffect を、木の中の場所ごとに持つ）で動かす。
 // fetch・sessionStorage・location・時計（setTimeout・setInterval）は、試験が渡す物。見た目（CSS）は確かめない。確かめるのは、出る文・押せる物・送る要求。
 import * as pins from '../../../lib/noah-pins.ts';
+import * as workPanelsLib from '../../../lib/noah-work-panels.ts';
+import * as panelExportLib from '../../../lib/noah-panel-export.ts';
 import * as pinVideo from '../../../lib/noah-pin-video.ts';
 import * as pinScene from '../../../lib/noah-pin-scene.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
 import * as readyView from '../../../lib/noah-ready-view.ts';
 import * as navigation from '../../../lib/noah-navigation.ts';
+import * as linkVia from '../../../lib/noah-link-via.ts';
+import * as linkPaste from '../../../lib/noah-link-paste.ts';
 import * as detailShare from '../../../lib/noah-detail-share.ts';
 import * as featuredCards from '../../../lib/noah-featured-cards.ts';
 import * as publicOrigin from '../../../lib/noah-public-origin.ts';
@@ -37,6 +45,7 @@ import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
 import { noahTranslate } from '../../../lib/noah-i18n.ts';
 import * as resultPresentation from '../../../lib/noah-result-presentation.ts';
+import * as eveSourcedDraft from '../../../lib/eve-sourced-draft.ts';
 import * as resultMedia from '../../../lib/noah-result-media.ts';
 import * as workView from '../../../lib/noah-work-view.ts';
 import * as profileLinks from '../../../lib/noah-profile-links.ts';
@@ -64,6 +73,7 @@ import * as speciesFaces from '../../../lib/noah-species.ts';
 import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
 import * as engineeringEve from '../../../lib/noah-engineering-eve.ts';
 import * as noahHandoff from '../../../lib/noah-handoff.ts';
+import * as noahHandsRegistration from '../../../lib/noah-hands-registration.ts';
 // Pain/SNS の no-match 表示が共有する純粋な入口判定を、カスタム画面台でも実物のまま渡す。
 import * as makeEntry from '../../../lib/noah-make-entry.ts';
 // X likes settings only reads the consent constant in the screen; keep the
@@ -78,9 +88,12 @@ import * as noahNeedRoute from '../../../lib/noah-need-route.ts';
 import * as noahNeedSources from '../../../lib/noah-need-sources.ts';
 import * as noahNeedStore from '../../../lib/noah-need-store.ts';
 import * as eveNeedCells from '../../../lib/eve-need-cells.ts';
+import * as eveNeedOffer from '../../../lib/eve-need-offer.ts';
 import * as evePainIntake from '../../../lib/eve-pain-intake.ts';
 // 予測市場の詳細の式（task 276。通信も保存もしない）。本物をそのまま渡す。
 import * as marketView from '../../../lib/noah-market-view.ts';
+// Agent の詳細の「SNS で使う」（W-eve-sns-extension-10。通信も保存もしない）。本物をそのまま渡す。
+import * as snsAgent from '../../../lib/noah-sns-agent.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const noahNeedCards = JSON.parse(readFileSync(new URL('../../../data/noah-part-cards.json', import.meta.url), 'utf8'));
@@ -93,6 +106,8 @@ const jsx = (type, props, key) => ({ type, props: props ?? {}, key: key ?? null 
  * 返す物: mount(file, props) → { text(), find(...), click(label), press(node), change(node, value), submit(form), type(value), flush(), tick(ms) } と、calls・storage・visits。
  */
 export function screen(options = {}) {
+  // 端末の鍵の置き場所（IndexedDB）は、台ごとに新しい記憶の中の物。同じ端末で開き直す時は options.signer を渡す。
+  const identitySigner = options.signer ?? memorySigner();
   const calls = [], visits = [], storage = new Map(Object.entries(options.storage ?? {}));
   const startTime = options.now ?? Date.UTC(2026, 10, 21, 3);
   let clock = startTime, timerId = 0, uuid = 0, inflight = 0;
@@ -115,7 +130,9 @@ export function screen(options = {}) {
       const instance = current, index = instance.cursor++;
       if (!(index in instance.slots)) instance.slots[index] = { value: typeof initial === 'function' ? initial() : initial };
       const slot = instance.slots[index];
-      return [slot.value, (next) => { const value = typeof next === 'function' ? next(slot.value) : next; if (!Object.is(value, slot.value)) { slot.value = value; dirty = true; } }];
+      // React と同じく、書き換える関数は、描き直しても同じ物を返す（useEffect の deps に入れられる）。
+      slot.set ??= (next) => { const value = typeof next === 'function' ? next(slot.value) : next; if (!Object.is(value, slot.value)) { slot.value = value; dirty = true; } };
+      return [slot.value, slot.set];
     },
     useRef(initial) { const instance = current, index = instance.cursor++; return (instance.slots[index] ??= { current: initial }); },
     useEffect(run, deps) {
@@ -142,7 +159,7 @@ export function screen(options = {}) {
     console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
     performance: { now: () => clock - startTime },
-    crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}` },
+    crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`, getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
     fetch: async (url, init = {}) => {
       const request = { url: String(url), method: init.method ?? 'GET', headers: { ...init.headers }, body: init.body ? JSON.parse(init.body) : undefined };
       calls.push(request);
@@ -154,6 +171,7 @@ export function screen(options = {}) {
           ok: (reply.status ?? 200) < 400,
           headers: new Headers(reply.headers),
           json: async () => structuredClone(reply.body ?? {}),
+          arrayBuffer: async () => new Uint8Array(reply.bytes ?? []).slice().buffer,
           body: { cancel: async () => undefined },
         };
       } finally { inflight--; }
@@ -214,8 +232,12 @@ export function screen(options = {}) {
       if (id === 'lucide-react') return new Proxy({}, { get: (_, name) => String(name) });
       if (id.endsWith('.module.css')) return { default: new Proxy({}, { get: (_, name) => String(name) }) };
       if (options.modules?.[id]) return id === 'next/navigation' ? { usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? ''), ...options.modules[id] } : options.modules[id];
+      if (id === '@/lib/noah-work-panels') return workPanelsLib;
+      if (id === '@/lib/noah-panel-export') return panelExportLib;
+      if (id === '@/lib/noah-panel-notice') return load('lib/noah-panel-notice.ts');
       if (id === 'next/dynamic') return { default: () => props => jsx('dynamic-component', props) };
       if (id === '@/lib/noah-collection') return collection;
+      if (id === '@/lib/noah-sns-agent') return snsAgent;
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };
       if(id.startsWith('./')&&options.modules?.[`@/components/${id.slice(2)}`])return options.modules[`@/components/${id.slice(2)}`];
       if(id==='./noah-locale'||id==='@/components/noah-locale')return {NoahText:({text})=>noahTranslate(options.locale??'ja',text),useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};
@@ -230,6 +252,7 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-result-timeline')return load('lib/noah-result-timeline.ts');
       if(id==='./noah-result-presentation.ts')return resultPresentation;
       if(id==='./owner-intent.ts')return load('lib/owner-intent.ts');
+      if(id==='../lib/eve-offline-outbox.ts')return load('lib/eve-offline-outbox.ts');
       if(id==='@/lib/noah-work-view')return workView;
       if (id === '@/lib/eve-work-choices') return load('lib/eve-work-choices.ts');
       if (id === '@/lib/noah-world-impact') return load('lib/noah-world-impact.ts');
@@ -237,13 +260,17 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-workspace')return workspace;
       if(id==='@/lib/noah-result-presentation')return resultPresentation;
       if(id==='@/lib/noah-result-media')return resultMedia;
+      // Eve や Agent の文に出どころを付ける式（W-noah-deep-9。通信も保存もしない）。本物をそのまま渡す。
+      if(id==='@/lib/eve-sourced-draft')return eveSourcedDraft;
       if(id==='@/components/noah-work-page')return load('components/noah-work-page.tsx');
       if(id==='@/lib/noah-profile-contract')return profileContract;
       if(id==='@/lib/noah-profile-links')return profileLinks;
       if(id==='@/lib/noah-profile-agent-view')return profileAgentView;
       if(id==='@/lib/noah-publication-form')return noahPublicationForm;
       if(id==='@/lib/noah-companion-registration')return load('lib/noah-companion-registration.ts');
-      if(id==='@/lib/noah-companion')return load('lib/noah-companion.ts');
+      if(id==='@/lib/noah-companion'||id==='./noah-companion.ts')return load('lib/noah-companion.ts');
+      // 着せた姿を決める式（通信も保存もしない）。本物をそのまま渡す。
+      if(id==='@/lib/noah-worn-character')return load('lib/noah-worn-character.ts');
       if(id==='@/lib/noah-era')return load('lib/noah-era.ts');
       if (id === '../services/sky-web/noah-page-routes.mjs') return noahPageRoutes;
       if (id === '@/lib/noah-theater-films') return theaterFilms;
@@ -277,6 +304,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/noah-hands') return noahHands;
+      if (id === '@/lib/noah-profile-unlocks') return profileUnlocks;
       if (id === '@/lib/noah-earning-venues') return earningVenues;
       if (id === '@/lib/noah-allowance') return noahAllowance;
       if (id === '@/lib/noah-form') return noahform;
@@ -310,6 +338,9 @@ export function screen(options = {}) {
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
+      if (id === '@/lib/noah-registration-contract') return registrationContract;
+      if (id === '@/lib/noah-identity-permit') return identityPermit;
+      if (id === '@/lib/noah-identity-signer') return identitySigner;
       if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
@@ -349,12 +380,15 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
       if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
+      if (id === '@/lib/noah-link-via') return linkVia;
+      if (id === '@/lib/noah-link-paste') return linkPaste;
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;
       if (id === '@/lib/noah-handoff') return noahHandoff;
+      if (id === '@/lib/noah-hands-registration') return noahHandsRegistration;
       if (id === '@/lib/noah-life') return characterLife;
       if (id === '@/lib/noah-species') return speciesFaces;
       if (id === '@/lib/noah-lineage-cast') return lineageCast;
@@ -366,7 +400,10 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-need-sources') return noahNeedSources;
       if (id === '@/lib/noah-need-store') return noahNeedStore;
       if (id === '@/lib/eve-need-cells') return eveNeedCells;
+      if (id === '@/lib/eve-need-offer') return eveNeedOffer;
       if (id === '@/lib/eve-pain-intake') return evePainIntake;
+      // 道具の名前を読みやすくする式（自分の記録の一覧。W-noah-data-commons-2）。通信も保存もしないので、本物をそのまま渡す。
+      if (id === '@/lib/noah-pain-words') return load('lib/noah-pain-words.ts');
       if (id.startsWith('./')) return load(`components/${id.slice(2)}.${existsSync(new URL(`components/${id.slice(2)}.tsx`, ROOT)) ? 'tsx' : 'ts'}`);
       throw Error(`画面の試験の台に、${id} がありません`);
     };
@@ -499,5 +536,6 @@ export function screen(options = {}) {
     render();
     return api;
   }
-  return { mount, calls, visits, storage, time: () => clock, location: () => context.window.location, dispatch: (event) => windowEvents.dispatchEvent(event) };
+  // load は、描く所（children）を渡す部品の試験で、同じ台の中の部品を入れ子にするため。
+  return { mount, load, calls, visits, storage, time: () => clock, location: () => context.window.location, dispatch: (event) => windowEvents.dispatchEvent(event) };
 }

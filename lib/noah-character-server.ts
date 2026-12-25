@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { esimCloudAccessStore } from './esim-cloud-access';
 import { database, requestUser } from './fund-store';
 import { noahCloudRuntime } from './noah-cloud-api';
 import { noahCloudDigest } from './noah-cloud-contract';
@@ -8,6 +9,7 @@ import type { NoahCharacterDependencies } from './noah-character-api';
 /**
  * キャラクターの入口の依存（作業票 281）。環境変数を読むのは、この file だけ。
  * 開くのは NOAH_CHARACTERS=on の時だけ（既定は閉じている）。券を配れるのは、審査者だけ。
+ * eSIM を始めた時の券は、別の設定 NOAH_CHARACTER_ESIM_TICKET=on の時だけ（既定は閉じている）。
  * 乱数は、要求ごとに crypto.getRandomValues で 1 つ作る（Math.random は使わない）。
  */
 export function noahCharacterDependencies(): NoahCharacterDependencies {
@@ -20,6 +22,8 @@ export function noahCharacterDependencies(): NoahCharacterDependencies {
     rand: () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296,
     open,
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
+    esimTicket: config.NOAH_CHARACTER_ESIM_TICKET === 'on',
+    hasEsim: async (owner) => (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
     // かぶりのニューロン。トラのゲームのごほうびと同じ、無料クラウドの月の上限の中へ足す。使えない時は 0。
     grantNeurons: async (owner, run, coins) => {
       const { NOAH_CLOUD_MODE, NOAH_CLOUD_URL, NOAH_CLOUD_KEY } = config;

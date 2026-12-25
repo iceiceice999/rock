@@ -1,7 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import NoahResultTimeline, { useNoahResultsSpace } from './noah-result-timeline';
+import NoahCreateStart from './noah-create-start';
 import NoahTimelineModels from "./noah-timeline-models";
+import type { EveShelfResult } from '@/lib/eve-shelf-results';
 import { useSearchParams } from 'next/navigation';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
 import { useNoahLocale } from './noah-locale';
@@ -41,6 +43,7 @@ import type { NoahDirectoryOrder } from '@/lib/noah-agent-directory';
 import NoahHomeGuide from './noah-home-guide';
 import { useNoahIdle } from './use-noah-idle';
 import NoahNeedPanel from './noah-need-panel';
+import NoahDailyPiece from './noah-daily-piece';
 import NoahHomeMascots, { NoahMascotMotionToggle } from './noah-home-mascots';
 /** Noah の小さな Agent のカードなら、その id（noah-pin-grid.tsx の noahInstantOf と同じ式。ここでは値として import しない。試験の台が部品ごと差し替えるため）。 */
 const noahInstantOf = (card: Pick<NoahPinView, 'instant'>): NoahInstantId | null =>
@@ -61,7 +64,7 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
 
 export type NoahPinHomePage={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[];near?:boolean};
 type Page = NoahPinHomePage;
-export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage,initialHowto,initialPage,mascotEra,activity}:{activity?:ReactNode;fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
+export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage,initialHowto,initialPage,mascotEra,activity,shelfResults}:{activity?:ReactNode;shelfResults?:EveShelfResult[];fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
   /** パッケージの列（task 126 の 3.2）。PC の正規ホームでは単発 Agent 一覧の直前に置く。 */
   packages?:ReactNode;
   /** スマホで 1 枚ずつ見る時のパッケージの列。並びの、願いの入口の次の 1 枚にする（一覧の上に置くと、画面に固定の並びの下に隠れる）。 */
@@ -484,6 +487,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     cards={mobile ? sequence.filter(item => !passedIds.has(item.id)) : items}
     loading={!current?.page && !current?.error} error={current?.error}
     loadingMore={Boolean(current?.more)} onMore={current?.page?.nextCursor ? more : undefined} />}
+  {mascotEra !== undefined && <NoahDailyPiece />}
   {showFirstJobs && <NoahHomeSignals />}
   {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
   {!view && !mobile && !controlsInPopover && !topic && !source && !shelfAfterCovers && packages}
@@ -500,13 +504,14 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     </div>}
     {controlsInPopover && <div className={styles.timelineTools}>{genres}</div>}
     {!mobile && !frontPage && tools}
-    {showResults &&
-      <NoahResultTimeline key={pageScope ?? 'guest'} ownerScope={browserReady && pageScope || null}
-        waiting={!browserReady || scopeWaiting || pageScope === undefined} onResults={setResultScope} />}
+    {showResults && <NoahCreateStart key={pageScope ?? 'guest'} ready={browserReady && !scopeWaiting && pageScope !== undefined}>
+      {create => <NoahResultTimeline ownerScope={browserReady && pageScope || null}
+        waiting={!browserReady || scopeWaiting || pageScope === undefined} onResults={setResultScope} create={create} />}
+    </NoahCreateStart>}
     {!mobile && activity && !picker && <div id="noah-activity" className={styles.activityPanel}>
       {activityOpen && activity}
     </div>}
-    {llmTab && picker && <NoahTimelineModels key={picker} token={picker} card={items.find(item => item.id === pickedCard?.id)} onClose={() => setPickedCard(undefined)} />}
+    {llmTab && picker && <NoahTimelineModels key={picker} token={picker} results={shelfResults} card={items.find(item => item.id === pickedCard?.id)} onClose={() => setPickedCard(undefined)} />}
     {!mobile && !llmTab && clear}
     {!mobile && needPanel}
     {!mobile && !frontPage && adult}

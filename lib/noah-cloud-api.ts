@@ -8,6 +8,7 @@ import { createNoahRemoteWork, finishNoahRemoteWork, startNoahRemoteWork, noahCl
 import { legacyPersonalHermesPrompt, NOAH_STANDING_PROMPT_VERSION, personalAgents, personalWorkPrompt, personalWorks, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { workStore } from './work-store.ts';
 import type { WorkJob } from './workflow.ts';
+import { judgeLearningWork, stampLearningModel, stampLearningStep } from './eve-learning-work.ts';
 import { noahCloudReceipt, readNoahCloudReceipt } from './noah-cloud-receipt.ts';
 import { eveAdviceProposal, eveProposalBrief, eveProposalTargets, eveReturnedProposal } from './eve-consultation-proposal.ts';
 import { NOAH_LOCALES, type NoahLocale } from './noah-i18n.ts';
@@ -76,7 +77,15 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     if (requireSettlement) await settlement;
     else await settlement.catch(() => {});
   }
-    if (!active(work)) return work;
+    // 影の計算（請求は変えない）。失敗しても仕事の結果は返す（口が警告に残す）。
+    const finished = async (saved: WorkJob) => {
+      await stepShadow?.(owner, saved).catch((error: unknown) => console.warn(JSON.stringify({ event: 'eve_step_shadow_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
+    };
+    if (!active(work)) {
+      // 仕事を保存した直後に切れると、影の行だけが欠ける。実行の場が同じ結果を送り直した時に、欠けた行を足す（検収の結果まで入った行がもうあれば、口は何もしない）。
+      if (requireSettlement) await finished(work);
+      return work;
+    }
     let next = work;
     if (remote.state === 'running') next = startNoahRemoteWork(work, now());
     if (remote.state === 'returned' && cloud.runtimePurpose === NOAH_EVE_ADVICE_PURPOSE) {
@@ -97,6 +106,7 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
       if (result && result.text.trim()) {
         next = finishNoahRemoteWork(work, { state: 'returned', result: { text: result.text, truncated: false, attachments: 0 }, note: '自分のAgentの設計と今回の入力から、Noahのクラウドモデルが作成した文章です。', used: [] }, now());
         next.noahRemote = { ...next.noahRemote!, modelCalls: result.calls, cloud: { ...cloud, files: [] } };
+        next = stampLearningModel(next, cloud.runtimeModel);
       } else {
         next = finishNoahRemoteWork(work, { state: 'failed', error: '今回の依頼で生成された文章を確認できませんでした。' }, now());
       }
@@ -118,12 +128,14 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
         ...(usage ? { usage } : {}), ...(reportedModelCalls !== null ? { reportedModelCalls } : {}),
       } };
     }
+    // 自分の Agent の仕事が終わった時に、Jev の検収の結果を 1 回だけ書く。学習の判定と影の計算が、同じ欄を読む（W-eve-own-llm-data-1）。
+    if (next !== work && !active(next) && cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE) {
+      next = judgeLearningWork(next, { state: next.noahRemote!.state, text: next.noahRemote!.result?.text });
+    }
     if (next !== work) await jobs.update(owner, next, work.revision);
     const saved = (await jobs.get(owner, work.id))!;
-    // 影の計算（請求は変えない）。この呼び出しで終わった時だけ 1 回。失敗しても仕事の結果は返す（口が警告に残す）。
-    if (stepShadow && active(work) && !active(saved)) {
-      await stepShadow(owner, saved).catch((error: unknown) => console.warn(JSON.stringify({ event: 'eve_step_shadow_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
-    }
+    // この呼び出しで終わった時だけ呼ぶ。
+    if (active(work) && !active(saved)) await finished(saved);
     return saved;
 }
 /** Server-only completion path persists results even with every customer browser closed. */
@@ -306,7 +318,8 @@ export function createNoahCloudApi(deps: Dependencies) {
           if (personal) created.title = personal.title;
           if (language) created.title = 'Eveの組み合わせ相談';
           created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}), ...(personal && deps.workMark ? { standing: true as const } : {}) } };
-          work = await jobs.create(owner, created);
+          // 学習の入口の印: 工程の種類と合格条件は、Eve の設計が持つ物をそのまま写す（文から推し量らない）。
+          work = await jobs.create(owner, personal ? stampLearningStep(created, { stepRef: personal.noahAutomation.value.workload, acceptance: personal.noahAutomation.value.acceptance }) : created);
           if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) throw new NoahAgentError('依頼IDが使用されています。', 409);
         }
         if (now() - Date.parse(work.createdAt) > NOAH_CLOUD_LIMITS.seconds * 1000) {
@@ -327,7 +340,7 @@ export function createNoahCloudApi(deps: Dependencies) {
         // Cabin の範囲（作業票 285）。読めない・持っていない時は、何も添えない（今の動きのまま）。
         const range = !personal && !consultation && entry && deps.cabinRange ? await deps.cabinRange(owner, entry.families).catch(() => null) : null;
         const cabinRun = range && (range.dailyRuns !== null || range.priority) ? { range: { dailyRuns: range.dailyRuns, priority: range.priority } } : {};
-        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun, ...cabinRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
+        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(personal && deps.workMark ? { standing: true } : {}), ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun, ...cabinRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
         catch (error) {
           // A definitive admission rejection did not start a guest. Transport failures remain uncertain.
           if (error instanceof NoahAgentError && [400, 403, 409, 429].includes(error.status)) {

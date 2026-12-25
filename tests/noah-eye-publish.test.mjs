@@ -190,6 +190,25 @@ void test('違う鍵・期限切れ・取り消した鍵は書けず、理由だ
   assert.equal(w.rows().length, 0);
 });
 
+void test('鍵の人と何も持たない人: 鍵の作成・取り消し・承認・断る・まとめて戻す は 403 で、操作の行も鍵の行も変わらない（W-noah-eye-14・R-noah-eye-17）', async t => {
+  const w = world(t);
+  const instant = await makeKey(w, 'publish'), waiting = await makeKey(w, 'approval');
+  assert.equal((await w.post({ action: 'publish', ops: [rename()] }, { key: instant.key })).status, 200);
+  assert.equal((await w.post({ action: 'publish', ops: [rename()] }, { key: waiting.key })).status, 200);
+  const ids = w.rows().map(row => row.id);
+  // 最後に使った時刻は、権限とは別の記録なので比べない。
+  const keys = () => w.sql.prepare('SELECT * FROM noah_eye_keys ORDER BY rowid').all().map(({ last_used_at: _used, ...row }) => row);
+  const before = [w.rows(), keys()];
+  assert.equal(before[1].length, 2);
+  for (const key of [instant.key, waiting.key, undefined]) for (const body of [
+    { action: 'createKey', label: 'x', audience: 'guest', mode: 'publish' }, { action: 'revokeKey', keyId: instant.view.id }, { action: 'withdrawKey', keyId: instant.view.id },
+    { action: 'approve', ids }, { action: 'reject', ids },
+  ]) {
+    assert.equal((await w.post(body, { key })).status, 403, `${key ? '鍵の人' : '何も持たない人'} ${body.action}`);
+    assert.deepEqual([w.rows(), keys()], before, body.action);
+  }
+});
+
 void test('鍵を持つ人: 文字と並びの 6 つだけ。鍵の作成・承認・鍵ごとの取り下げはできない。上限を越えると 429', async t => {
   const w = world(t);
   const made = await makeKey(w);
@@ -337,4 +356,74 @@ void test('住所だけで決める（2026-12-14 15:05）: 普通の住所では
   assert.equal(store.getItem('noah.eye.ops'), '{"v":1,"ops":[]}');
   const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
   assert.match(config, /\.\.\.NOAH_EYE_INNER_PAGES/);
+});
+
+/* ── Agent の詳細（R-noah-eye-20・W-noah-eye-12） ── */
+const READY = '/noah/ready/agent', HEADING = '|g:heading|h2|0|口コミ・評価';
+const onDetail = (page, over = {}) => rename({ key: page + HEADING, page, kind: 'heading', name: '口コミ・評価', ...over });
+
+void test('Agent の詳細: 番号の付いた頁の名前で保存し、その住所の読む口にだけ出る。番号が読めない頁の公開は 400 で、行は増えない', async t => {
+  const w = world(t), made = await makeKey(w);
+  const a = READY + '#mcp-registry:io.example/a', b = READY + '#pkg:b';
+  for (const owner of [true, false]) {
+    w.signIn(owner ? OWNER : null);
+    const key = owner ? undefined : made.key;
+    for (const page of [READY, '/noah/discover/agent', '/noah/agents/abc']) assert.deepEqual(await w.post({ action: 'publish', ops: [rename(), onDetail(page)] }, { key }).then(r => [r.status, r.body.field]), [400, 'agent'], page);
+    // 番号の形が合わない・鍵の中の頁と違う物も、断る。
+    for (const op of [onDetail(READY + '#'), onDetail(READY + '#a?id=1'), onDetail(READY + '#a|b'), onDetail('/noah/help#a'), onDetail(a, { page: b }), onDetail(a, { page: '*' }), onDetail(a, { page: '/noah/help' }), rename({ page: a })])
+      assert.equal((await w.post({ action: 'publish', ops: [op] }, { key })).status, 400, op.key + ' ' + op.page);
+  }
+  assert.equal(w.rows().length, 0);
+  assert.equal((await w.post({ action: 'publish', ops: [onDetail(a), onDetail(b)] }, { key: made.key })).body.inserted, 2);
+  // 番号を送らない時は、その住所の下の全部。番号を送ると、その Agent の分だけ。
+  assert.deepEqual((await w.get('path=/noah/ready/agent&agent=' + encodeURIComponent('pkg:b'))).body.ops.map(op => op.page), [b]);
+  const read = await w.get('path=/noah/ready/agent');
+  assert.deepEqual(read.body.ops.map(op => op.page), [a, b]);
+  assert.equal(eyePublishedFrom(read.body).length, 2);
+  for (const other of ['/noah/discover/agent', '/noah/ready', '/noah']) assert.deepEqual((await w.get('path=' + other)).body.ops, [], other);
+});
+
+void test('詳細の題と説明の変更は、カードと同じ鍵になる。後から変えた方が 1 つだけ出る', async t => {
+  const w = world(t); w.signIn(OWNER);
+  await w.post({ action: 'publish', ops: [rename({ value: 'カードで変えた名前' })] });
+  w.tick(1000);
+  const page = READY + '#alpha';
+  const sent = await w.post({ action: 'publish', ops: [rename({ key: page + '|title|h1|0|Alpha', page, kind: 'title', value: '詳細で変えた名前' }), rename({ key: page + '|summary|p|0|About', page, kind: 'summary', type: 'describe', value: '説明' })] });
+  assert.equal(sent.status, 200);
+  assert.deepEqual((await w.get('path=/noah')).body.ops.map(op => [op.key, op.page, op.type, op.value]), [['card:alpha', '*', 'rename', '詳細で変えた名前'], ['card:alpha', '*', 'describe', '説明']]);
+});
+
+void test('「全部の Agent の詳細」は運営者だけ。鍵の人は 403 で、1 行も増えない。名前と説明は、運営者でも「全部」にできない', async t => {
+  const w = world(t), all = '/noah/agents#*';
+  for (const mode of ['publish', 'approval']) {
+    const made = await makeKey(w, mode);
+    assert.deepEqual(await w.post({ action: 'publish', ops: [rename(), onDetail(all)] }, { key: made.key }).then(r => [r.status, r.body]), [403, { error: 'forbidden', field: 'all-details' }]);
+  }
+  assert.equal(w.rows().length, 0);
+  w.signIn(OWNER);
+  assert.equal((await w.post({ action: 'publish', ops: [onDetail(all)] })).status, 200);
+  assert.equal((await w.post({ action: 'publish', ops: [rename({ key: all + '|title|h1|0|Alpha', page: all, kind: 'title' })] })).status, 400);
+  for (const path of [READY, '/noah/discover/agent', '/noah/agents/abc']) assert.deepEqual((await w.get('path=' + path)).body.ops.map(op => op.page), [all], path);
+  assert.deepEqual((await w.get('path=/noah')).body.ops, []);
+  // 公開中の数は、住所ごと（全部の詳細に効く物は、どの詳細にも足す）。
+  await w.post({ action: 'publish', ops: [onDetail(READY + '#a'), onDetail(READY + '#b')] });
+  assert.deepEqual((await w.get('who=1')).body.live, { total: 3, fullest: 3, limit: 400 });
+});
+
+void test('前の形の行（番号の無い詳細の頁）は、消えずに運営者の一覧に残り、全員の画面には出ない。承認もできない', async t => {
+  const w = world(t); w.signIn(OWNER);
+  await w.post({ action: 'publish', ops: [onDetail(READY + '#a'), onDetail(READY + '#b')] });
+  const [one, two] = w.rows().map(row => row.id);
+  w.sql.prepare('UPDATE noah_eye_ops SET page = ?, part_key = ?').run(READY, READY + HEADING);
+  w.sql.prepare("UPDATE noah_eye_ops SET state = 'pending' WHERE id = ?").run(two);
+  assert.deepEqual((await w.get('path=' + READY)).body.ops, []);
+  const who = await w.get('who=1');
+  assert.deepEqual(who.body.rows.map(row => [row.page, row.state]).sort((x, y) => x[1].localeCompare(y[1])), [[READY, 'pending'], [READY, 'published']]);
+  assert.deepEqual(who.body.live, { total: 0, fullest: 0, limit: 400 });
+  assert.deepEqual(await w.post({ action: 'approve', ids: [two] }).then(r => [r.status, r.body.field]), [400, 'agent']);
+  assert.equal(w.rows().find(row => row.id === two).state, 'pending');
+  // 読む口が前の形の行を返したとしても、ブラウザが捨てる。
+  assert.deepEqual(eyePublishedFrom({ ops: [{ id: one, at: 1, type: 'rename', key: READY + HEADING, page: READY, kind: 'heading', name: 'x', src: 's', value: 'y' }] }), []);
+  // 運営者は、取り下げられる。
+  assert.equal((await w.post({ action: 'withdraw', ids: [one] })).body.changed, 1);
 });

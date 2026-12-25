@@ -8,6 +8,7 @@
 import type {
   NoahSnsAdapter, NoahSnsAccountWithToken, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult,
 } from './noah-sns-core.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 
 export const LINE_REPLY_WINDOW_MS = 50_000;
 export const LINE_REPLY_MAX_CHARS = 5_000;
@@ -104,7 +105,7 @@ export const lineAdapter: NoahSnsAdapter = {
     if (input.action !== 'dm') return { ok: false, status: 400, code: 'unsupported' };
     const token = tokenOf(input.account.token), replyToken = input.event.replyToken;
     if (!token || !replyToken) return { ok: false, status: 401, code: 'no-token' };
-    const { response, body } = await jsonCall(deps.fetch, 'https://api.line.me/v2/bot/message/reply', {
+    const { response, body } = await jsonCall(noahSnsOutbound('sns.dm', deps), 'https://api.line.me/v2/bot/message/reply', {
       method: 'POST', headers: { Authorization: `Bearer ${token.channelAccessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ replyToken, messages: [{ type: 'text', text: input.text }] }),
     });

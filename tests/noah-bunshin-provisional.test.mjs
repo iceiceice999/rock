@@ -314,6 +314,7 @@ void test('only confirmed replies carry the approval marker and a withdrawn repl
     assert.equal(marks.length, state === 'confirmed' ? 1 : 0);
     if (state !== 'provisional') assert.ok(page.text(row(state)).includes(labels[state]));
   }
+  assert.ok(page.text(row('revoked')).includes('あなたが書いた戻し方: 「' + undo + '」'));
   const buttons = () => page.nodes(row('revoked')).filter((node) => node.type === 'button');
   assert.ok(buttons().find((node) => page.text(node) === '戻せませんでした').props.disabled);
   await page.change(page.nodes(row('revoked')).find((node) => node.type === 'textarea'), '保存した版が見つからない');

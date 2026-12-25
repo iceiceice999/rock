@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { createWorkJob } from '../lib/workflow.ts';
 import { remoteAiTextRequestDigest } from '../lib/remote-ai-text-request.ts';
 import * as remoteTextClient from '../lib/remote-ai-text-client.ts';
+import * as noahLinkVia from '../lib/noah-link-via.ts';
 import { loadRouteFixture } from './route-fixture.mjs';
 const { RemoteAiTextClientError } = remoteTextClient;
 
@@ -63,6 +64,7 @@ async function harness({ onRemote, budget = null, records = [], executionAvailab
     '@/components/ui/select': Object.fromEntries(['Select','SelectTrigger','SelectValue','SelectContent','SelectItem'].map((x) => [x,x])),
     '@/components/ui/dialog': Object.fromEntries(['Dialog','DialogContent','DialogTitle','DialogDescription'].map((x) => [x,x])),
     '@/lib/operations-client': { OperationRequestError: class extends Error {} },
+    '@/lib/noah-link-via': noahLinkVia,
     '@/lib/remote-ai-text-client': { ...remoteTextClient, remoteAiTextRequest: trackedRemote },
   };
   for (const name of ['workflow', 'work-job-view','owner-intent','pending-owner-intent','a2a-delegation-recovery','currency-format','remote-ai-text-request','rockstar-service-package-access','rockstar-package-handoff','a2a-result-handoff','sky-package-runtime','sky-tool-package','jennifer-execution-reports'])

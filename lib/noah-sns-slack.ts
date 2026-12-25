@@ -8,6 +8,7 @@
 import type {
   NoahSnsAccountWithToken, NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult,
 } from './noah-sns-core.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 
 export const SLACK_MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 export const SLACK_REPLY_MAX_CHARS = 40_000;
@@ -78,13 +79,17 @@ function slackEvent(root: RecordValue, account?: NoahSnsAccountWithToken): NoahS
   // installing human in authed_user.id.  Reject either identity as self.
   if (!actorId || actorId === botUserId || (installerUserId && actorId === installerUserId)) return null;
   const channel = slackId(event.channel, 80), ts = text(event.ts, 80), threadTs = text(event.thread_ts, 80) || ts;
-  if (!channel || !/^\d{1,20}\.\d{1,10}$/u.test(threadTs)) return null;
-  const kind = eventType === 'app_mention' ? 'mention' : event.channel_type === 'im' ? 'dm' : 'message';
+  if (!channel || !/^\d{1,20}\.\d{1,10}$/u.test(ts) || !/^\d{1,20}\.\d{1,10}$/u.test(threadTs)) return null;
+  // One post that names the bot is delivered twice (app_mention and message), under two event_ids and in either order.
+  // Both deliveries must become the same event, so the kind comes from the post and not from the delivery.
+  const direct = event.channel_type === 'im' || channel.startsWith('D');
+  const mentioned = eventType === 'app_mention' || (typeof event.text === 'string' && (event.text.includes(`<@${botUserId}>`) || event.text.includes(`<@${botUserId}|`)));
+  const kind = direct ? 'dm' : mentioned ? 'mention' : 'message';
   const accountId = `${teamId}:${botUserId}`;
   if (account && (account.accountId !== accountId || tokenTeamId !== teamId || tokenBotUserId !== botUserId)) return null;
   return {
     provider: 'slack', accountId, kind,
-    eventKey: `slack:${kind}:${eventId}`, actorId,
+    eventKey: `slack:post:${accountId}:${channel}:${ts}`, actorId,
     actorName: text(event.username, 120) || text(record(event.user_profile)?.display_name, 120),
     text: text(event.text), targetRef: `${channel}:${threadTs}`, postRef: channel,
     parentRef: text(event.thread_ts, 80), shares: [], occurredAt: timestampMs(ts) || Date.now(), isSelf: false, isEcho: false,
@@ -148,7 +153,7 @@ export const slackAdapter: NoahSnsAdapter = {
     if (!token) return { ok: false, status: 401, code: 'no-token' };
     const split = input.event.targetRef.indexOf(':'), channel = split > 0 ? input.event.targetRef.slice(0, split) : '', threadTs = split > 0 ? input.event.targetRef.slice(split + 1) : '';
     if (!channel || !/^\d{1,20}\.\d{1,10}$/u.test(threadTs)) return { ok: false, status: 400, code: 'target' };
-    const { response, body } = await jsonCall(deps.fetch, 'https://slack.com/api/chat.postMessage', {
+    const { response, body } = await jsonCall(noahSnsOutbound('sns.dm', deps), 'https://slack.com/api/chat.postMessage', {
       method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ channel, text: input.text, thread_ts: threadTs, reply_broadcast: false }),
     });

@@ -83,7 +83,7 @@ export default function NoahOperationPanel({ id, scope, prompt, connected, ownCo
     {!ownCodex && <label>モデル呼出しの累計上限（任意）<input aria-label="モデル呼出しの累計上限" type="number" min={1} max={1200} value={maxModelCalls} onChange={e=>{setMaxModelCalls(e.target.value);setConfirmed(false);}} /></label>}
     {!ownCodex && <p>呼出し前に枠を予約し、通信切断や停止でも使用済み枠を戻しません。これはモデルの成功数・金額の上限ではありません。</p>}
     <p className={styles.muted}>同時実行はこのMacで1件。混雑中は待機し、取り逃した予定はまとめて実行しません。失敗・接続変更で停止します。再起動後は停止状況を確認して再開できます。</p>
-    {ownCodex && <p>毎回OpenAIへ依頼と作業結果を送り、本人のCodex利用枠を消費します。イベント運用では選んだAgentの成果本文も送信します。料金は未計測です。回数の上限は金額の上限ではありません。</p>}
+    {ownCodex && <p data-eye-lock="destination">毎回OpenAIへ依頼と作業結果を送り、本人のCodex利用枠を消費します。イベント運用では選んだAgentの成果本文も送信します。料金は未計測です。回数の上限は金額の上限ではありません。</p>}
     <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />この依頼を、選んだきっかけ・回数・期限まで実行することを確認しました。</label>
     <div className={styles.actions}><button disabled={pending || Boolean(readError) || !validModelBudget || !confirmed || (!editing && !connected) || !currentPrompt.trim() || triggerAgent === 'select-agent' || !Number.isInteger(maxRuns) || maxRuns < 1 || maxRuns > 100 || (id === 'anicca' && currentPrompt.trim().length < 16) || (ownCodex && !providerConsent)} onClick={() => void act(editing ? 'revise' : 'start')}>{editing ? '条件を保存（停止を維持）' : '運用開始'}</button>
       <button disabled={pending} onClick={() => { intent.current = null; setConfirmed(false); setEditing(null); }}>新しい運用を設定</button></div>

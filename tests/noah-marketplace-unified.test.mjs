@@ -11,6 +11,7 @@ import { screen } from './fixtures/noah/screen.mjs';
 import * as compatibility from '../lib/sky-tool-compatibility.ts';
 import * as packageView from '../lib/noah-agent-package-view.ts';
 import { includedRockstarServicePackageKeys } from '../lib/rockstar-service-package-access.ts';
+import { eveLineageTable, eveLineageView, eveLineageWithParents } from '../lib/eve-agent-lineage.ts';
 
 const source = 'https://github.com/example/memo';
 function item(name = 'Memo Agent', time = 100) {
@@ -98,7 +99,7 @@ void test('selecting a timeline package replaces the grid with the detail and ke
   assert.equal(detail.props.returnHref,'/noah?collectionTopic=work#timeline');
   assert.deepEqual(ui.calls,[]);
 });
-function detailScreen(packages, entitlementStatus=401) {
+function detailScreen(packages, entitlementStatus=401, reply={}) {
   return screen({navigator:{userAgent:'Macintosh',maxTouchPoints:0},modules:{
     '@/lib/catalog':{catalog:[]}, '@/lib/noah-agent-package-view':packageView,
     '@/lib/sky-tool-compatibility':compatibility, '@/lib/sky-tool-ui':{},
@@ -110,7 +111,7 @@ function detailScreen(packages, entitlementStatus=401) {
     '@/lib/sky-citation-agent':{SKY_CITATION_AGENT_ID:'citations'},
     '@/components/ui/dialog':{Dialog:({open,children})=>open?children:null,DialogTitle:'h2',DialogDescription:'p',DialogContent:'dialog'},
     '@/components/sky-commerce':{CommerceNavigation:()=>null,MarketplacePurchase:'purchase',commerceAmount:()=> '300円',usePublicCommerceOffers:()=>({data:{configured:true,mode:'test',offers:[{packageKey:item().packageKey}]}})},
-  },fetch:async({url})=>url.startsWith('/api/sky/tool-registry')?{body:{packages}}:{status:entitlementStatus}});
+  },fetch:async({url})=>url.startsWith('/api/sky/tool-registry')?{body:{packages,...reply}}:{status:entitlementStatus}});
 }
 void test('home detail keeps purchase gates, excludes the second list, and never buys on open',async()=>{
   for(const status of [401,503]) {
@@ -161,4 +162,22 @@ void test('timeline return uses history while modified clicks retain the filtere
     link.props.onClick({ button: 0, [modifier]: true, preventDefault: () => { prevented++; } });
   }
   assert.equal(closed, 1); assert.equal(prevented, 1);
+});
+
+void test('the package page shows the family tree with both parents, and stays as before without a record', async () => {
+  const id = item().manifest.id, own = eveLineageView(eveLineageTable([]), { part: id });
+  const lineage = eveLineageWithParents(own, [{ ref: 'open.tool', title: '翻訳係', isPublic: true, href: '/noah?package=open.tool%401.0.0' }, { ref: 'personal:secret', title: '', isPublic: false }]);
+  const open = async (reply) => {
+    const page = detailScreen([item()], 401, reply).mount('components/sky-marketplace.tsx', { initialPackageKey: item().packageKey, detailsOnly: true });
+    await page.flush();
+    return page;
+  };
+  const page = await open({ lineage });
+  assert.equal(page.find('a', '翻訳係')[0].props.href, '/noah?package=open.tool%401.0.0');
+  assert.match(page.text(), /家系図/u);
+  assert.match(page.text(), /非公開の親/u);
+  assert.doesNotMatch(page.text(), /personal:/u);
+  const plain = await open({});
+  assert.match(plain.text(), /成果の合格条件/u);
+  assert.doesNotMatch(plain.text(), /家系図/u);
 });

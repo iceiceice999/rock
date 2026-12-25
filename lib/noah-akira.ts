@@ -2,7 +2,7 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { OperatorRevenueKind } from './noah-fee-policy.ts';
 import {
-  AKIRA_BPS_DENOMINATOR, AKIRA_MAX_AMOUNT_MINOR, isAkiraBrokerTiers,
+  AKIRA_BPS_DENOMINATOR, AKIRA_LINEAGE_GENERATIONS, AKIRA_MAX_AMOUNT_MINOR, isAkiraBrokerTiers,
   type AkiraBrokerTier, type AkiraPayoutBearer, type AkiraPspBearer,
 } from './noah-akira-config.ts';
 
@@ -291,8 +291,8 @@ export function akiraBrokerFeeTiered(priceMinor: number, tiers: readonly AkiraBr
   return Math.max(integer(minMinor), fee);
 }
 
-/** 遺伝子の作者へ渡す代の数（1 代前から 5 代前まで）。 */
-export const AKIRA_LINEAGE_GENERATIONS = 5;
+/** 遺伝子の作者へ渡す代の数。値は、割合と同じ所（lib/noah-akira-config.ts）で決める。 */
+export { AKIRA_LINEAGE_GENERATIONS };
 const LINEAGE_WEIGHT_SCALE = 1_000_000;
 
 /**
