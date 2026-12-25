@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { NOAH_LEARNING_MESSAGES } from '../lib/noah-i18n-learning.ts';
+import { EVE_LEARNING_REASON_LABELS } from '../lib/eve-learning-contract.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 import {
   EVE_LEARNING_NOTICE, EVE_LEARNING_NOTICE_VERSION, EVE_LEARNING_STEPS, EVE_LEARNING_PERIODS, EVE_LEARNING_THIRD_PARTY_LABEL, EVE_LEARNING_AGREE_LABEL,
@@ -130,4 +132,31 @@ void test('成果データの画面に節として入る（新しい見た目の
   assert.match(component, /import styles from '\.\/noah-result-data\.module\.css'/);
   // 画面は lib の値を直接読まない（型だけ）。文は API の返事から出す。
   assert.doesNotMatch(component, /^import (?!type )[^\n]*@\/lib\/eve-learning/m);
+});
+
+// 学習を許可した人への返し（計算枠・お金・物）は作らない（R-eve-own-llm-data-02。本人 2026-12-11「今はいらない」）。
+// 同意の文・理由の文・翻訳・画面の部品・API の返事に、返しの約束が無い事を見張る（W-eve-own-llm-data-7）。
+const REWARD_JA = /計算枠|もらえ|貰え|報酬|謝礼|特典|ポイント|還元|お礼|プレゼント|クレジット|割引|キャッシュバック/;
+const REWARD_OTHER = /\b(?:rewards?|credits?|bonus(?:es)?|compensat\w*|paid|payout|earn\w*|cashback|discounts?|free compute|compute (?:quota|allowance))\b|奖励|报酬|积分|返现|优惠|보상|리워드|포인트|적립|할인|recompensa|crédito|bonificaci|descuento|مكافأ|تعويض|رصيد|خصم/i;
+
+void test('同意の文・理由の文・翻訳に、返し（計算枠・もらえる・お金・物）の約束が無い', () => {
+  const japanese = [...EVE_LEARNING_NOTICE, EVE_LEARNING_THIRD_PARTY_LABEL, EVE_LEARNING_AGREE_LABEL, ...Object.values(EVE_LEARNING_REASON_LABELS), ...Object.keys(NOAH_LEARNING_MESSAGES)];
+  for (const line of japanese) assert.doesNotMatch(line, REWARD_JA, line);
+  for (const [key, lines] of Object.entries(NOAH_LEARNING_MESSAGES)) for (const line of lines) assert.doesNotMatch(line, REWARD_OTHER, `${key}: ${line}`);
+  const component = readFileSync(new URL('../' + FILE, import.meta.url), 'utf8');
+  assert.doesNotMatch(component, REWARD_JA);
+});
+
+void test('同意の画面（同意の前・同意の後・英語）に、返しの約束が出ない', async () => {
+  for (const [locale, body, pattern] of [['ja', base(), REWARD_JA], ['ja', base({ consents: [active] }), REWARD_JA], ['en', base(), REWARD_OTHER], ['en', base({ consents: [active] }), REWARD_OTHER]]) {
+    const p = screen({ locale, fetch: async () => ({ body }) }).mount(FILE); await p.flush();
+    assert.ok(p.text().length > 50);
+    assert.doesNotMatch(p.text(), pattern);
+  }
+});
+
+void test('API の返事（自分の同意の一覧）を作る所に、返しの欄が無い', () => {
+  const api = readFileSync(new URL('../lib/eve-learning-api.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(api, REWARD_JA);
+  assert.doesNotMatch(api, /reward|credit|bonus|compensat|payout|quota|allowance/i);
 });

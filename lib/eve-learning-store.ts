@@ -5,7 +5,7 @@
  *   成果データの提供（noah_result_contributions）とは別の表で、別の同意。その同意を読まない。
  * - 判定（eve_learning_decisions）: decideLearning の結果を 1 行で残す。本文は入れない（hash だけ）。object_key は NULL のまま
  *   （R2 へ本文を写す所は、この段では作らない）。
- * - 表が無い D1（移行 0072 を本番に当てる前）では「準備中」（null・'missing'）として扱い、ほかの機能を止めない
+ * - 表が無い D1（移行 0074 を本番に当てる前）では「準備中」（null・'missing'）として扱い、ほかの機能を止めない
  *   （lib/eve-fund-store.ts と同じ扱い）。
  * - 本人の範囲（ownerScope）で絞る。他人の同意を読めない・変えられない。
  */
