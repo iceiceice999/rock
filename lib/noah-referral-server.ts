@@ -7,7 +7,7 @@ import { createNoahReferralApi, createNoahReferralStore } from './noah-referral'
 /**
  * 友だちの紹介の依存（W-noah-launch-6）。環境変数を読むのは、この file だけ。
  * 開くのは NOAH_REFERRAL=on で、計算枠の台帳（NOAH_COMPUTE_POOL）が開いている時だけ。既定は閉。開けるのは本人。
- * eSIM の 1 回線で 1 人と見分ける仕組みと、月の請求が本番で動くまで、開けない（codex/tasks/363-noah-referral-reward.md）。
+ * eSIM の 1 回線で 1 人と見分ける仕組みと、月の請求が本番で動くまで、開けない（codex/tasks/366-noah-referral-reward.md）。
  */
 export function noahReferralPool(config: Record<string, string | undefined>) {
   if (config.NOAH_REFERRAL !== 'on') return null;

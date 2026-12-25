@@ -8,13 +8,13 @@ const doc = (name) => read(`docs/noah/us-testers/${name}.md`);
 const names = ['posting', 'tasks', 'notes-sheet', 'consent', 'site-rules', 'records'];
 
 void test('6 枚の全部と作業票に、下書きの印がある。作業票から全部へ行ける', () => {
-  const ticket = read('codex/tasks/362-noah-us-testers.md');
+  const ticket = read('codex/tasks/365-noah-us-testers.md');
   for (const name of names) {
     assert.match(doc(name), /下書き。本人の許可の前は出さない/, name);
     assert.ok(ticket.includes(`us-testers/${name}.md`), name);
   }
   assert.match(ticket, /本人の許可の前は出さない/);
-  assert.ok(read('docs/services/noah-us-referral.md').includes('362-noah-us-testers.md'));
+  assert.ok(read('docs/services/noah-us-referral.md').includes('365-noah-us-testers.md'));
 });
 
 void test('求人の文: 要る事が 2 つの言葉でそろう。紹介のお礼と、稼げる額が無い', () => {

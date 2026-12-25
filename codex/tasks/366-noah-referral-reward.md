@@ -1,6 +1,6 @@
-# 363 — 友だちの紹介のお礼（ニューロン。既定で閉）
+# 366 — 友だちの紹介のお礼（ニューロン。既定で閉）
 
-作成: 2026-12-25（Claude）。根拠: 審議 `noah-launch` の W-noah-launch-6（R-noah-launch-04・05）。設計: [米国での最初の広め方](../../docs/services/noah-us-referral.md) の 2 章と 4 章。テスターの募集（[作業票 362](362-noah-us-testers.md)）とは別の物。
+作成: 2026-12-25（Claude）。根拠: 審議 `noah-launch` の W-noah-launch-6（R-noah-launch-04・05）。設計: [米国での最初の広め方](../../docs/services/noah-us-referral.md) の 2 章と 4 章。テスターの募集（[作業票 365](365-noah-us-testers.md)）とは別の物。
 
 ## 作った物
 

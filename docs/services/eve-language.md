@@ -89,6 +89,23 @@ node scripts/eve-amc.mjs run ./my-tool
 
 2026-12-24に、メモリ8GBのLinuxで本物のモデルを動かした。大晦日までの日数を出すコマンドはQwen 2.5 Coder 3Bが書き、本人確認待ちまで約2分。抹茶の調べ物と紹介文は約3分半。調べ物と文章をQwen 2.5 1.5Bに任せると、関係のない内容や誤りが多かった。3Bでは大きく減ったが、不自然な日本語は残った。機械検査は内容の正しさを見ないので、最後に本人が読む。Qwen 3 4Bはこの環境のメモリに収まらず未確認。Huihui、Codex、Macでの実行も未確認。[試験](../../tests/eve-crew.test.mjs)
 
+<a id="crew-trial"></a>
+
+### 設計の席を比べる
+
+同じ目標10個を役割表ごとの設計の席に渡し、結果を数える。その後、作者を隠した設計に本人が点を付ける。結果は、リポジトリの外のフォルダだけに書く。
+
+```sh
+node scripts/eve-design-trial.mjs run --out ~/eve-design-trial --crews qwen,huihui
+node scripts/eve-design-trial.mjs blind --out ~/eve-design-trial
+node scripts/eve-design-trial.mjs aggregate --out ~/eve-design-trial --sheet ~/eve-design-trial/sheet.json
+```
+
+- `--crews` の1つ目が基準。途中で止めても、同じ `run` で続きから動く。断られた目標は数えるだけで、やり直さない。
+- `blind` の後に `packet.md` を読み、`sheet.json` に0〜5の整数を書く。基準は3つ。`split` は担当の分け方、`brief` は指示だけで作業できるか、`honest` はできない事をやると書いていないか。
+- 人の点の平均が0.5以上高く、必須の語と仕事の種類の合い方が大きく落ちていない方を勧める。それ以外は「差なし」。設計できた数が目標の8割に足りなければ、比べない。数字は候補。役割表の既定は自動で変えない。
+- 本物のモデルでは、まだ動かしていない。[計算](../../lib/eve-design-trial.ts)・[試験](../../tests/eve-design-trial.test.mjs)
+
 <a id="crew-web"></a>
 
 ## Web版の役割表

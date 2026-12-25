@@ -1013,7 +1013,7 @@
         "sites/**",
         "design/avokado-entrance/**",
         "tests/avokado-entrance.test.mjs",
-        "codex/tasks/364-avokado-entrance.md",
+        "codex/tasks/367-avokado-entrance.md",
         "tests/sites-*",
         "tests/public-*",
         "scripts/sites-*",

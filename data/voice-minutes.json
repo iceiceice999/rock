@@ -196,5 +196,53 @@
         "why": "用途と内容が決まってから作業票にする。"
       }
     ]
+  },
+  {
+    "id": "2026-12-25-1338",
+    "date": "2026-12-25",
+    "time": "13:38",
+    "sha256": "77f36622ae29a851d6d7e8b30c4845e52c592978deb26bebd257dd66c682bff3",
+    "topics": [
+      {
+        "n": 1,
+        "title": "会社のように動く時の役の置き場所",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-25-eve-9e6002",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "設計の席を無検閲にするかの比べ",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/362-eve-design-seat-trial.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "仕事ごとに合うモデルを当てる",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-23-eve-2629b5",
+        "why": ""
+      },
+      {
+        "n": 4,
+        "title": "稼ぐ役を端末の中で動かし続ける",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/353-eve-next-work.md",
+        "why": ""
+      },
+      {
+        "n": 5,
+        "title": "予算から決める毎日の投稿と反応の見直し",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/363-eve-publicity-x.md",
+        "why": ""
+      }
+    ]
   }
 ]

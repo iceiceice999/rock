@@ -77,6 +77,66 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "13:38",
+      "area": "earn",
+      "title": "広報は X の公式の口で出す。本数と費用の上限はコード",
+      "detail": "投稿 1 本 0.015 ドル。URL は入れない。公式の口を通さない出し方は作らない。設定は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。広報は X の公式の"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/363-eve-publicity-x.md",
+      "also": [
+        "eve",
+        "safety"
+      ],
+      "id": "2026-12-25-earn-b24f2f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:38",
+      "area": "eve",
+      "title": "設計の席を無検閲にするかは、比べてから決める",
+      "detail": "同じ目標を役割表ごとに設計させ、機械の検査と、作者を隠した人の採点で比べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 音声メモ（13:38「設計だけ無検閲のやつ多分入れた。でも"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-design-trial.mjs",
+      "id": "2026-12-25-eve-1044ce"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:38",
+      "area": "eve",
+      "title": "会社の18の役を、席・コード・Jev・本人に分ける",
+      "detail": "モデルに持たせるのは、考える・書く・案を出す事だけ。起きる・数える・売り場の決まり・合否・お金は持たせない。表は Claude の案で、本人の確認待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人依頼（13:38、音声メモ「どこに役割持たせるか」「そ"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/eve-company-roles-20261225.md",
+      "id": "2026-12-25-eve-9e6002"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:38",
+      "area": "eve",
+      "title": "会社の目標の設計を、18の役から選ぶ形にする",
+      "detail": "役ごとの席は表が決める。設計の席は、モデルに持たせる役の中から選ぶ。作業票 362 の結果の後。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。会社の目標を Eve"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/364-eve-company-seats.md",
+      "id": "2026-12-25-eve-cdda44"
+    },
+    {
+      "date": "2026-12-25",
       "time": "06:23",
       "area": "earn",
       "title": "応募の採点（案を複数作り、作者を隠して選ぶ）",
@@ -3770,7 +3830,7 @@
       "title": "入口のページを Apple の製品ページのような形で作る",
       "detail": "要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。 2026-12-25 に下書きを design/avokado-entrance/ に作った。手本との照合は、まだ。公開していない。",
       "status": "docs",
-      "evidence": "codex/tasks/364-avokado-entrance.md",
+      "evidence": "codex/tasks/367-avokado-entrance.md",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 記録の補い（会話だけに残っていて"

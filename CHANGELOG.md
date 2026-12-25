@@ -1,3 +1,6 @@
+## 2026-12-25
+- [会社として動く Eve](docs/noah/eve-company-roles-20261225.md)を追加。会社の 18 の役（`data/amc/company-roles.json`）を、役割表の席・コード・Jev・本人のどれが持つかの表にした（表は案で、本人の確認待ち）。作業票 362・363（広報の手。発案）・364（会社の役を席に対応させる。発案）を追加。作業票 362 の[設計の席を比べる道具](docs/services/eve-language.md#crew-trial)を実装（`lib/eve-design-trial.ts`・`scripts/eve-design-trial.mjs`・`tests/eve-design-trial.test.mjs`。試験 15 件。Mac の本物のモデルでの確かめは、まだ）（[PR #428](https://github.com/iceiceice999/rock/pull/428)）。
+
 ## 2026-12-13
 - 音声メモ（mii で犯人の位置を見つける仕組み〔検討中〕・製品の裏を見せる管理者画面・遊びながら論文からデータを集める・分野ごとの予算）を整理した下書き `docs/noah/drafts/mii-police-location-and-visual-collection-20261213.md` を足し、`docs/noah/README.md` に1行書いた（PR は本文の末尾）。決定ではない。本人への質問13件は未回答。
 ## 2026-12-19
@@ -11,12 +14,12 @@
 - RockstarOS の受入試験（作業票 306）に、結果を一件一行で書く表と、仮想機の合格を実機の合格と書くと落ちる検査を足した。仮想機の障害試験は未実施（W-misc-2）。作業票 315 に残りの確かめ 4 つを別々の行で書いた（W-misc-3）（枝 `claude/integrate-split-2`）。
 - Sky300 の台帳を読むだけの口 `GET /api/sky/sky300` を足し、Eve の相談で最後の依頼に「Sky300」と書いた時だけ、台帳を最大 3 件添える。本番には未公開。未確認の 154 件は残り（W-misc-6）。物質への移行の数値実験で、公開の測定データを 1 つ試した。保持の値が無いので入口は断る。実物の物質では未検証（W-misc-7）（枝 `claude/integrate-split-2`）。
 - Noah の奥の入口（`/noah/deep`）: 出どころつきで書く・自分の場所を足す・受け取り箱からの「奥を見る」・6 つの言語・調べれば済む困りごとの出口を足し、session の API が落ちても開くようにした。e-Stat をサーバーで通す形と mii の声は設計書だけ。本人の Chrome と本番での確かめは、まだ（W-noah-deep-1〜8）（枝 `claude/integrate-split-2`）。
-- avokado の入口ページの下書きを `design/avokado-entrance/` に作った。部品 192 個を番号で 1 個ずつ替えられる。手本と画面収録は未確認で、公開ページには出していない（[作業票 364](codex/tasks/364-avokado-entrance.md)、W-noah-entrance-1〜8）（枝 `claude/integrate-split-2`）。
+- avokado の入口ページの下書きを `design/avokado-entrance/` に作った。部品 192 個を番号で 1 個ずつ替えられる。手本と画面収録は未確認で、公開ページには出していない（[作業票 367](codex/tasks/367-avokado-entrance.md)、W-noah-entrance-1〜8）（枝 `claude/integrate-split-2`）。
 - 登録エージェント: 本人確認の書類は、本人のブラウザで封をする投函口の箱にだけ新しく入る。前の入れ方の保存は断り、本人が箱へ移せる。カードの番号・個人番号・暗証番号は、保存の前に止める（見分けは完全ではない）。登録がそろわない人の「登録を頼む」「応募を送る」は手の門で止まり、足りない項目の名前が出る。足すと情報がそろう売り場の数を出した（W-noah-registration-agent-1〜5）（枝 `claude/integrate-split-2`）。
 - 任せ方: 許可を動き 1 つに結び（送り先・項目・額が変われば 409）、Agent の手が外へ出す前に任せ方を読む。口座・身分証・支払いでも「鳴らさずに記録だけ」を選べる。届かなかった知らせを鳴らし直し、「ほか n 件」を全員へ届ける（`lib/noah-trust*.ts`・`lib/noah-hands-trust.ts`、migration `0103_noah_trust_notify`。本番には未適用。`NOAH_TRUST` は閉じたまま。W-noah-trust-notify-1〜5）（枝 `claude/integrate-split-2`）。
 - Eve: 手「入金を読み戻す」（`earn.payment.readback`）を足した（読むだけ。最初の入金 1 件）。予定の手（返信・納品）を持つ設計は、名前を出して止める。設定は閉じたまま（W-eve-use-more-1〜4）（枝 `claude/integrate-split-2`）。
 - 家電ごとの電力と使う時間から、同時に使う電力の一番高い所を下げる使い方を、端末の中だけで計算する[家の電気の使い方](docs/services/noah-home-power.md)を足した。電気は売らない。家電は動かさない。`NOAH_HOME_POWER` は既定で閉（W-noah-power-2〜5）（枝 `claude/integrate-split-2`）。
-- 米国の学生のテスターの募集の下書き（[作業票 362](codex/tasks/362-noah-us-testers.md)。求人は出していない）と、友だちの紹介のお礼（[作業票 363](codex/tasks/363-noah-referral-reward.md)。中で使えるニューロンだけ。migration `0104_noah_referrals`。本番には未適用。`NOAH_REFERRAL` は既定で閉）を足した（W-noah-launch-1〜6）（枝 `claude/integrate-split-2`）。
+- 米国の学生のテスターの募集の下書き（[作業票 365](codex/tasks/365-noah-us-testers.md)。求人は出していない）と、友だちの紹介のお礼（[作業票 366](codex/tasks/366-noah-referral-reward.md)。中で使えるニューロンだけ。migration `0104_noah_referrals`。本番には未適用。`NOAH_REFERRAL` は既定で閉）を足した（W-noah-launch-1〜6）（枝 `claude/integrate-split-2`）。
 - 端末（Cardputer ADV と Mac の `eve.py`）から頼んだ成果を、「直して」「足して」で続けて直せるようにした。Agent の直しは新しい版として残す。Mac の Eve が外へ通信しない事を試験で固めた。実機は未確認。Agent を作る入口（作業票 301）が入るまで、Agent の直しは端末からは始まらない（W-eve-on-device-2〜6）（枝 `claude/integrate-split-2`）。
 - 端末（Cardputer）の募集の一覧が読めない時、前に読めた一覧と時刻を残し、間を 15 分から 6 時間まで広げる（候補）。端末の「決まった機能の一覧」（13 行）と、本体と表が一致する試験を足した。すれ違いの受け取りの部品 `noah-lite/src/meet.h` は、本体につないでいない。実機は未確認（W-mii-hardware-1・2・5〜7）（枝 `claude/integrate-split-2`）。
 - 端末の種類で、同時に動かせる Agent の数を分ける（スマホ 6・マイコン 30）。超えた依頼は待ちにする。`NOAH_PLAN_LIMITS` は閉じたまま。マイコンを登録する入口は、まだ無い（W-mii-hardware-4）。Eve の制作室の「モデル」の表に、上限・期限・カード・公式のページ・確かめた日を足した。387 行は「未確認」（W-company-credits-5）（枝 `claude/integrate-split-2`）。

@@ -3,9 +3,12 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- 一部 [364 avokado の入口ページ](364-avokado-entrance.md)（2026-12-25、枝 `claude/integrate-split-2`）。下書きあり。手本との照合・素材・公開が残る。
-- 一部 [363 友だちの紹介のお礼](363-noah-referral-reward.md)（2026-12-25、枝 `claude/integrate-split-2`）。コードと試験、migration 0104。設定 `NOAH_REFERRAL` は閉。本番の表は未適用。
-- 一部 [362 米国の学生のテスターの募集](362-noah-us-testers.md)（2026-12-25、枝 `claude/integrate-split-2`）。文書だけ。求人は出していない。本番で 1 回通す確かめは、まだ。
+- 一部 [367 avokado の入口ページ](367-avokado-entrance.md)（2026-12-25、枝 `claude/integrate-split-2`）。下書きあり。手本との照合・素材・公開が残る。
+- 一部 [366 友だちの紹介のお礼](366-noah-referral-reward.md)（2026-12-25、枝 `claude/integrate-split-2`）。コードと試験、migration 0104。設定 `NOAH_REFERRAL` は閉。本番の表は未適用。
+- 一部 [365 米国の学生のテスターの募集](365-noah-us-testers.md)（2026-12-25、枝 `claude/integrate-split-2`）。文書だけ。求人は出していない。本番で 1 回通す確かめは、まだ。
+- 未着手 [364 会社の 18 の役を、役割表の席に対応させる（発案）](364-eve-company-seats.md)（先に要る物: 362 の結果）
+- 未着手 [363 広報の手（X の公式の口で、決めた本数だけ投稿する。発案）](363-eve-publicity-x.md)（先に要る物: 231・236。設定は閉。X の鍵とクレジットは本人）
+- ✅（2026-12-25、PR #428）[362 設計の席を、役割表どうしで比べる](362-eve-design-seat-trial.md)。試験 15 件。Mac の本物のモデルでの確かめは、まだ。
 - 未着手 [361 応募の採点を、Dove のサーバーの流れへつなぐ](361-dove-proposal-scoring.md)（先に要る物: 350・351。計算と記録の道具は `lib/noah-proposal-scoring.ts` にある）
 - ✅ [360 設計と成果から次の仕事を作る](360-eve-progress.md)（2026-12-25、main直接反映 `071e9291e19`）。Macで提案1件、次の定期実行で新規0件・推論0回を確認。
 - ✅ [359 MacのEveでAgentを設計して別のLLMに渡す](359-eve-mac.md)（2026-12-25、main直接反映 `03b3c710236`）。端末で設計・編集・保存を確認。Codexへの送信は模擬検証。
