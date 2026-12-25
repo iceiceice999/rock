@@ -11,7 +11,8 @@ import { EVE_MAKE_KEY, EVE_MAKE_TTL_MS } from '../lib/eve-make-handoff.ts';
 import { NOAH_WISH_EVE_KEY } from '../lib/noah-wish-store.ts';
 import { evePersonalBuildId } from '../lib/eve-personal-build.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
-import { EVE_ONE_TAP_BUSY, EVE_ONE_TAP_FULL } from '../lib/eve-one-tap-quota.ts';
+import { EVE_ONE_TAP_BUSY, EVE_ONE_TAP_CROWDED, EVE_ONE_TAP_FULL, EVE_ONE_TAP_SAME } from '../lib/eve-one-tap-quota.ts';
+import { PERSONAL_AGENT_FULL } from '../lib/noah-personal-agents.ts';
 import { EVE_ONE_TAP_STEPS, eveOneTapNeedText, eveOneTapSample } from '../lib/eve-one-tap.ts';
 
 const scope = await intent.ownerScopeFor('eve-one-tap');
@@ -19,7 +20,7 @@ const TOKEN = '11111111-1111-4111-8111-111111111111', EXTENSION = 'a'.repeat(32)
 const plan = { name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
 const ticket = (over = {}) => JSON.stringify({ token: TOKEN, words, expiresAt: now + EVE_MAKE_TTL_MS, ...over });
 
-function setup({ open = true, extensionId = null, search = '?step=create&lang=ja&make=1', session = { [EVE_MAKE_KEY]: ticket() }, chat = [], build = [], trial = ['期限: 1月10日'], saved = [], locale, available = true } = {}) {
+function setup({ open = true, extensionId = null, search = '?step=create&lang=ja&make=1', session = { [EVE_MAKE_KEY]: ticket() }, chat = [], build = [], trial = ['期限: 1月10日'], saved = [], locale, available = true, down = {}, hold = {}, confirmEvery = false } = {}) {
   const store = new Map(saved.map(c => [c.id, c])), jobs = new Map();
   const next = (list) => (list.length > 1 ? list.shift() : list[0]);
   const ui = screen({ now, search, storage: session, locale, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
@@ -27,9 +28,11 @@ function setup({ open = true, extensionId = null, search = '?step=create&lang=ja
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...store.values()].filter(c => c.owner === owner), get: async (_owner, id) => store.get(id) ?? null, save: async value => { const row = { ...value, revision: value.revision + 1 }; store.set(value.id, structuredClone(row)); return row; } }) },
   }, fetch({ method, url, body }) {
     if (url.startsWith('/api/noah/eve-chat')) {
-      if (method === 'GET') return { body: { ownerScope: scope, available } };
+      if (method === 'GET') return down.on ? { status: 503, body: {} } : { body: { ownerScope: scope, available } };
+      if (confirmEvery && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
       return next(chat) ?? { body: { ownerScope: scope, reply: '案です。', plan, candidates: [] } };
     }
+    if (body?.trialJobId) return { body: { ownerScope: scope, agent: { id: body.id } } };
     if (url === '/api/noah/personal-agents') return next(build) ?? { body: { ownerScope: scope, agent: { id: body.id } } };
     if (url.startsWith('/api/noah/cloud-agents')) {
       if (body?.action === 'connect') return { body: { ownerScope: scope, connection: { id: 'connection', state: 'connected' } } };
@@ -37,14 +40,19 @@ function setup({ open = true, extensionId = null, search = '?step=create&lang=ja
         const result = next(trial);
         if (typeof result !== 'string') return result;
         jobs.set(body.jobId, result);
+        if (hold.on) return { body: { ownerScope: scope, job: { id: body.jobId, state: 'running' } } };
         return { body: { ownerScope: scope, job: { id: body.jobId, state: 'returned', result: { text: result } } } };
       }
+    }
+    if (method === 'GET' && url.startsWith('/api/noah/cloud-agents')) {
+      const id = [...jobs.keys()].at(-1);
+      return { body: { ownerScope: scope, job: hold.on ? { id, state: 'running' } : { id, state: 'returned', result: { text: jobs.get(id) } } } };
     }
     throw Error('想定しない通信 ' + method + ' ' + url);
   } });
   const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true });
   const posts = (path) => ui.calls.filter(c => c.method === 'POST' && c.url === path);
-  return { ui, page, store, chats: () => posts('/api/noah/eve-chat'), builds: () => posts('/api/noah/personal-agents'), starts: () => posts('/api/noah/cloud-agents').filter(c => c.body.action === 'start'),
+  return { ui, page, store, chats: () => posts('/api/noah/eve-chat'), builds: () => posts('/api/noah/personal-agents').filter(c => !c.body.trialJobId), marks: () => posts('/api/noah/personal-agents').filter(c => c.body.trialJobId), starts: () => posts('/api/noah/cloud-agents').filter(c => c.body.action === 'start'),
     state: () => page.nodes().find(n => n.props['data-eve-one-tap'])?.props['data-eve-one-tap'],
     done: () => page.find('li').filter(n => n.props['data-done'] === true).length };
 }
@@ -60,6 +68,7 @@ void test('受入 1: 札がある時は、本人の操作 0 回で、相談 1 �
   assert.equal(s.starts()[0].body.personalAgentId, built.id, '作った Agent そのものを試す');
   assert.equal(s.starts()[0].body.prompt, 'A社 1月10日、B社 1月20日', '設計案の入力例で試す');
   assert.deepEqual(s.ui.visits, ['/noah/engineering?personal=' + built.id]);
+  assert.deepEqual(s.marks().map(c => [c.body.id, c.body.trialJobId]), [[built.id, s.starts()[0].body.jobId]], '通った結果の番号で、印を付ける');
   // 会話の記録には、本人の言葉だけ。
   assert.equal([...s.store.values()].at(-1).messages[0].content, words);
   assert.equal(s.ui.storage.has(EVE_MAKE_KEY), false);
@@ -206,8 +215,85 @@ void test('受入 2: 拡張から開いた時は、設定の拡張にだけ番�
 });
 
 void test('足した文は、5 つの言葉に訳がある', () => {
-  const needs = [{ kind: 'include', word: 'x' }, ...['maxChars', 'minChars', 'maxLines', 'minLines'].map(kind => ({ kind, count: 1 }))].map(need => eveOneTapNeedText(need)[0]);
-  for (const text of [...EVE_ONE_TAP_STEPS, ...needs, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_FULL, 'この Agent を作る', 'この言葉を Eve のクラウドへ送って作ります。', 'まだ使えません', '直して作り直す', '続きから作る', 'もう一度試す']) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
+  const needs = [{ kind: 'refused' }, { kind: 'include', word: 'x' }, ...['maxChars', 'minChars', 'maxLines', 'minLines'].map(kind => ({ kind, count: 1 }))].map(need => eveOneTapNeedText(need)[0]);
+  for (const text of [...EVE_ONE_TAP_STEPS, ...needs, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_SAME, EVE_ONE_TAP_FULL, EVE_ONE_TAP_CROWDED, PERSONAL_AGENT_FULL, '出力を直してください。合格条件は変えません。', '合格条件の中身は変えずに、機械で確かめられる形で書いてください。', '言葉を受け取れませんでした。ここに書いてください。', '毎回の確認を選んでいるので、送る前に止めました。下で確かめてください。', '試した結果を確かめられませんでした。もう一度試してください。', 'まだ使えません（試験に通っていません）', 'この Agent を作る', 'この言葉を Eve のクラウドへ送って作ります。', 'まだ使えません', '直して作り直す', '続きから作る', 'もう一度試す']) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
   assert.equal(eveOneTapSample('メモだけ'), null);
   assert.equal(eveOneTapSample('Notes. Example: Ann owns it'), 'Ann owns it');
+});
+
+const jsonFile = (value) => { const json = JSON.stringify(value); return { size: json.length, text: async () => json }; };
+void test('試している間に別の設計を読み込む事はできず、読み込めても、別の会話の中身は送られない（見直しの A）', async () => {
+  const hold = { on: true }, s = setup({ trial: ['まとめました'], hold }); await s.page.flush();
+  assert.equal(s.state(), 'running'); assert.equal(s.done(), 3);
+  const open = s.page.find('button').find(n => n.props['aria-controls'] === 'eve-design-import');
+  const file = s.page.find('input').find(n => n.props.accept === '.json,application/json');
+  assert.equal(open.props.disabled, true); assert.equal(file.props.disabled, true);
+  // 押せない所を、無理に動かしても、会話は替わらない。
+  const other = { ...plan, name: '別の秘密の設計', acceptance: '「x」を含む' };
+  file.props.onChange({ currentTarget: { files: [jsonFile({ messages: [{ role: 'assistant', plan: other }] })], value: '' } });
+  await s.page.flush();
+  hold.on = false; await s.page.tick(2000);
+  assert.equal(s.store.size, 1);
+  assert.doesNotMatch(JSON.stringify(s.ui.calls), /別の秘密の設計/u);
+});
+void test('試している間に会話が替わったら、送らず・作らず・飛ばない', async () => {
+  for (const result of ['まとめました', '期限: 1月10日']) {
+    const hold = { on: true }, other = { ...local.newEveChat(scope), id: '33333333-3333-4333-8333-333333333333', updatedAt: 1, title: '別の秘密', messages: [{ id: 'm', role: 'user', content: '別の秘密の中身' }] };
+    const s = setup({ trial: [result], hold, saved: [other] }); await s.page.flush();
+    const [select] = s.page.find('select').filter(n => s.page.nodes(n.props.children).some(o => o.props.value === other.id));
+    assert.equal(select.props.disabled, true);
+    select.props.onChange({ target: { value: other.id } }); await s.page.flush();
+    hold.on = false; await s.page.tick(3000);
+    assert.equal(s.state(), undefined); assert.equal(s.chats().length, 1); assert.equal(s.builds().length, 1); assert.equal(s.marks().length, 0);
+    assert.deepEqual(s.ui.visits, []);
+    assert.doesNotMatch(JSON.stringify(s.ui.calls), /別の秘密/u);
+  }
+});
+void test('待つ間に本人が書いた下書きは、作り直しでも、枠が埋まった時でも消えない（見直しの B）', async () => {
+  const design = { body: { ownerScope: scope, reply: '案です。', plan, candidates: [] } };
+  for (const chat of [[design], [design, { status: 429, body: { error: '枠' } }]]) {
+    const hold = { on: true }, s = setup({ trial: ['まとめました'], hold, chat: [...chat] }); await s.page.flush();
+    const mine = '待っている間に書いた大事な文';
+    await s.page.change(s.page.find('textarea').at(-1), mine);
+    hold.on = false; await s.page.tick(2000);
+    assert.equal(s.chats().length, 2);
+    assert.equal(s.page.find('textarea').at(-1).props.value, mine);
+  }
+});
+void test('作り直しで Eve が合格条件をゆるめても、前の条件が残る（見直しの C）', async () => {
+  for (const acceptance of ['10行以内', '「まとめ」を含む', '1文字以上', '何でもよい', '「ません」を含む。20行以内']) {
+    for (const refusal of ['申し訳ありませんが、作れません。', 'まとめません']) {
+      const s = setup({ trial: [refusal], chat: [{ body: { ownerScope: scope, reply: '案', plan, candidates: [] } }, { body: { ownerScope: scope, reply: '案', plan: { ...plan, acceptance }, candidates: [] } }] });
+      await s.page.flush();
+      assert.deepEqual(s.ui.visits, [], acceptance); assert.equal(s.state(), 'stopped'); assert.equal(s.marks().length, 0);
+      assert.match(s.chats()[1].body.messages.at(-1).content, /合格条件は変えません/u);
+    }
+  }
+});
+void test('押して来たのに札が無い時は、理由を出す。ふつうに開いた時は出さない（見直しの D）', async () => {
+  const s = setup({ session: {} }); await s.page.flush();
+  assert.match(s.page.text(), /言葉を受け取れませんでした/u);
+  const plain = setup({ session: {}, search: '?step=create' }); await plain.page.flush();
+  assert.doesNotMatch(plain.page.text(), /言葉を受け取れませんでした/u);
+});
+void test('開いた時に通信が落ちても、読み直した後に言葉が残る。自動では送らない（見直しの E）', async () => {
+  const down = { on: true }, long = 'あ'.repeat(900), s = setup({ down, session: { [EVE_MAKE_KEY]: ticket({ words: long }) } }); await s.page.flush();
+  assert.equal(s.page.find('textarea').at(-1).props.value, long);
+  assert.equal(s.ui.storage.has(EVE_MAKE_KEY), false);
+  down.on = false;
+  const again = s.ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true }); await again.flush();
+  assert.equal(again.find('textarea').at(-1).props.value, long);
+  assert.equal(s.chats().length, 0); assert.equal(s.ui.storage.size, 0);
+});
+void test('毎回の確認を選んだ人: 承諾は押した 1 回だけ。作り直しは、送る前に確かめる', async () => {
+  const s = setup({ confirmEvery: true, trial: ['まとめました', '期限: 1月10日'] }); await s.page.flush();
+  assert.deepEqual(s.chats().map(c => c.body.confirm), [true, false]);
+  assert.equal(s.state(), 'confirm'); assert.equal(s.builds().length, 1);
+  await s.page.click('確認して送信');
+  assert.deepEqual(s.chats().map(c => c.body.confirm), [true, false, true]);
+  assert.equal(s.builds().length, 2); assert.equal(s.ui.visits.length, 1);
+  const no = setup({ confirmEvery: true, trial: ['まとめました'] }); await no.page.flush();
+  await no.page.click('編集に戻る');
+  assert.equal(no.chats().length, 2); assert.equal(no.state(), undefined);
+  assert.doesNotMatch(no.page.find('textarea').at(-1).props.value, /設計案の書き方/u);
 });
