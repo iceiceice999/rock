@@ -1,7 +1,7 @@
 /**
  * 受注の後の手の入口と見回り（W-noah-job-fetch-3。/api/noah/hands/after）。
  * GET: 本人が送る返信・納品の一覧（文は、ここで暗号を開く）と、照合が済んだ着金（何も変えない）。
- *   売り場の手がブレーキで止まっている間の物は、items ではなく stopped に入れる（一覧から、理由なしに消さない）。本人の答えは、どちらの物でも受ける。
+ *   売り場の手がブレーキで止まっている間の物は、items ではなく stopped に入れる（在る時だけ付ける。一覧から、理由なしに消さない）。本人の答えは、どちらの物でも受ける。
  * POST: item.report（本人の「送った」「送らない」）。
  * 本人の確かめ・同じ Noah からの操作か・OWNER_SCOPE_HEADER・JSON だけは、lib/noah-hands-api.ts と同じ形。
  * 開いていない時は、GET が { open: false }、POST は 404。別の本人の物は、読めない（いつも本人で絞る）。
@@ -173,7 +173,7 @@ export function createNoahHandsAfterApi(deps: NoahHandsAfterApiDeps) {
     }
     const payments = (await deps.store.payments(owner, { agentId })).map((p) => ({ id: p.id, venue: venueLabel(p.source), order: p.order, bankYen: p.bankYen, postedOn: p.postedOn, reconciledAt: p.reconciledAt }));
     const pick = (stopped: boolean) => shown.filter((s) => s.stopped === stopped).map((s) => s.item);
-    return { open: true, ownerScope, items: pick(false), stopped: pick(true), payments };
+    return { open: true, ownerScope, items: pick(false), ...(shown.some((s) => s.stopped) ? { stopped: pick(true) } : {}), payments };
   }
 
   return async (request: Request) => {

@@ -22,7 +22,8 @@ function sweepOf(f, logs = []) {
   });
 }
 const api = (f, owner = OWNER) => createNoahHandsAfterApi({ open: true, authenticate: async () => owner, store: f.store, cipher: f.cipher, now: f.time });
-const viewOf = async (f, owner) => (await api(f, owner)(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`))).json();
+/** 止まっている物が無い時は、返事に stopped の欄が無い（前と同じ形）。 */
+const viewOf = async (f, owner) => ({ stopped: [], ...await (await api(f, owner)(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`))).json() });
 
 void test('結果が分からないまま終わった 2 件目も、本人に知らせる（売り場をもう休ませた後でも）。同じ区切りの物は、まとめて 1 回', async (t) => {
   const f = await sample(t), sweep = sweepOf(f);
