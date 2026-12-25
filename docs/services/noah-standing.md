@@ -29,7 +29,7 @@
 | --- | --- |
 | 表 | `noah_standing_agents`・`noah_standing_events`・`noah_standing_timers`・`noah_standing_memory`・`noah_standing_messages` |
 | 入口 | `GET`・`POST /api/noah/standing` |
-| 合図 | 今ある `/api/noah/automation/tick` の中（5 つ目） |
+| 合図 | 今ある `/api/noah/automation/tick` の中（5 つ目）。`NOAH_HANDS` が開いている時だけ、初めに登録の後の見回り（`lib/noah-registration-after.ts`。[登録 Agent](noah-registration-agent.md) の 2026-12-25 の節）を行う。見回りが失敗しても、続けて任せるの合図は進む |
 | 設定 | `NOAH_STANDING`（`on` で開く）・`NOAH_STANDING_KEY`（暗号の鍵。16 進 64 文字） |
 
 ## 3. 開け方（本人が行う）

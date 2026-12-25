@@ -6,6 +6,8 @@ import { createRegistrationExecutor } from '../lib/noah-hands-executors.ts';
 import { createNoahRegistrationApi } from '../lib/noah-registration.ts';
 import { createRegistrationAfter, createRegistrationAfterStore, ownerVenueStates, registrationAttemptId, registrationNext, venueReadyKey } from '../lib/noah-registration-after.ts';
 import { sha256 } from '../lib/noah-hands.ts';
+import { canonicalJson, sha256Hex } from '../lib/noah-connect-requirements.ts';
+import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
 
 const ORIGIN = 'https://noah.test';
 const provider = (id) => ({
@@ -242,4 +244,70 @@ void test('毎分の読み取りは、手の記録を全部は読まない（一
   const plan = f.sql.prepare(`EXPLAIN QUERY PLAN ${text}`).all(0, 0).map((r) => r.detail);
   assert.ok(plan.some((d) => /SEARCH c USING INDEX noah_hand_calls_target/u.test(d)), plan.join('\n'));
   assert.ok(!plan.some((d) => /^SCAN (?:c|w|e|m)\b/u.test(d)), plan.join('\n'));
+});
+
+/** 本番の組み立て（lib/noah-hands-server.ts）を、設定・D1・登録を実行する役だけ偽物にして読み込む。登録の入口は本物。 */
+async function assembled(f, env) {
+  const deps = new Map(), lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
+  for (const name of ['noah-hands-api', 'noah-hands-executors', 'noah-connect-requirements', 'noah-hands-runner', 'noah-first-earning', 'noah-hands-registration', 'noah-hands-store', 'noah-personal-agents',
+    'noah-registration', 'noah-registration-profile', 'noah-reviewer', 'owner-intent', 'noah-hands-dispatch', 'noah-hands-rule', 'noah-sns-accounts', 'noah-hands']) deps.set(`./${name}`, await lib(name));
+  const seen = { owners: [], executor: [], profile: 0 }, site = provider('coconala');
+  const unavailable = () => { seen.profile += 1; throw new Error('not in this test'); };
+  deps.set('cloudflare:workers', { env, waitUntil: () => { throw new Error('尋ねるだけの時は、後に残す仕事が無い'); } });
+  deps.set('./fund-store', { database: () => f.db, requestUser: async () => { throw new Error('UNAUTHORIZED'); } });
+  deps.set('./noah-reward-lens-server', { noahRewardOrder: async () => null });
+  deps.set('./esim-cloud-access', { esimCloudAccessStore: () => ({ listActive: async () => [] }) });
+  deps.set('./noah-profile-server', { noahProfileStore: () => ({ load: unavailable, authorize: unavailable }) });
+  deps.set('./noah-identity-seal-server', { noahIdentitySealEnabled: () => false, noahIdentitySealStore: unavailable });
+  deps.set('./noah-registration-server', { noahRegistrationIdentityTrust: () => ({ level: unavailable, tell: unavailable }) });
+  deps.set('./noah-registration-runtime-server', { noahRegistrationRuntime: (authenticate) => ({
+    providers: [site], accountStates: undefined,
+    executor: async (request) => {
+      seen.owners.push(await authenticate(request));
+      return async (jobId, values, documents, sealed) => { seen.executor.push({ method: request.method, jobId, given: [values, documents, sealed].filter((v) => v !== undefined).length }); return 'completed'; };
+    },
+  }) });
+  return { server: loadRouteFixture(new URL('../lib/noah-hands-server.ts', import.meta.url), deps), seen, site };
+}
+
+void test('本番の組み立て: 手が閉じている・受付の鍵の元が無い・短い時は、部品を渡さない', async (t) => {
+  const f = fixture(t), token = 'synthetic-only-test-token-'.repeat(2);
+  for (const env of [{}, { NOAH_REGISTRATION_AGENT_TOKEN: token }, { NOAH_HANDS: 'on' }, { NOAH_HANDS: 'on', NOAH_REGISTRATION_AGENT_TOKEN: 'x'.repeat(31) }]) {
+    const { server, seen } = await assembled(f, env);
+    assert.equal(server.noahRegistrationAfterParts(f.db), null);
+    assert.equal(server.noahHandsRunner(f.db) === undefined, env.NOAH_HANDS !== 'on');
+    assert.equal(seen.executor.length, 0);
+  }
+});
+
+void test('本番の組み立て: 毎分の合図の見回りに、部品を渡す。作るのは、手が開いている時だけ', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(new URL('../lib/noah-standing-server.ts', import.meta.url), 'utf8'), /hands \? createRegistrationAfter\(\{[^}]*parts: noahRegistrationAfterParts\(db\) \}\) : null/u);
+});
+
+void test('本番の組み立て: 状態を尋ねるのは、その本人のその仕事だけ。GET を 1 回送り、登録は送らない・本人の情報は読まない', async (t) => {
+  const f = fixture(t), token = 'synthetic-only-test-token-'.repeat(2);
+  const { server, seen, site } = await assembled(f, { NOAH_HANDS: 'on', NOAH_REGISTRATION_AGENT_TOKEN: token });
+  const parts = server.noahRegistrationAfterParts(f.db);
+  assert.equal(parts.runner.open, true);
+  assert.equal(typeof parts.runner.executors['registration.start'], 'function');
+  // 手が頼んだ登録の記録（受付の鍵は、本番と同じ、本人と仕事の ID から決まる物）。
+  const id = await registrationAttemptId('00000000-0000-4000-8000-000000000001', 1), at = Date.now() - HOUR;
+  const { registrationFingerprint } = await import('../lib/noah-registration.ts');
+  const key = (await registrationFingerprint(token, { purpose: 'noah-hands-registration', owner: OWNER, job: id })).slice(0, 64);
+  const job = { id, templateId: 'noah-registration', revision: 0, createdAt: new Date(at).toISOString(), noahRegistration: { providerId: site.id, providerName: site.name, providerOrigin: site.providerOrigin, agentId: 'agent-one', providerDigest: await sha256Hex(canonicalJson(site)), state: 'unknown', startedAt: at, lastCheckedAt: at, expiresAt: at + DAY } };
+  f.sql.prepare('INSERT INTO work_jobs VALUES (?, ?, ?, 0, ?)').run(id, `noah-registration:${await sha256Hex(key)}`, JSON.stringify(job), job.createdAt);
+  const state = () => JSON.parse(f.rows('work_jobs')[0].payload).noahRegistration.state;
+  // 別の本人の名前では、同じ仕事を尋ねられない。
+  await parts.check('someone-else', id);
+  assert.deepEqual([seen.executor.length, state()], [0, 'unknown']);
+  await parts.check(OWNER, id);
+  assert.deepEqual(seen.executor, [{ method: 'GET', jobId: id, given: 0 }]);
+  assert.deepEqual(seen.owners, [OWNER]);
+  assert.equal(state(), 'completed');
+  // 済んだ後は、もう相手に尋ねない。登録の仕事も増えない。
+  await parts.check(OWNER, id);
+  assert.equal(seen.executor.length, 1);
+  assert.equal(f.count('work_jobs'), 1);
+  assert.equal(seen.profile, 0);
 });

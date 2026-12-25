@@ -12,7 +12,7 @@
 - AMC の工程:
   1. 文を選ぶ（担当: AMC）— 合格条件: 設定が開いていて、設計に手があり、生きている委任状がある回だけ `noah-standing-v2`。それ以外は v1 のまま（文の差 0）。
   2. 台帳の検査（担当: AMC）— 合格条件: 台帳に無い手・予定（planned）の手・形の合わない引数は、実行 0 回。
-  3. 門（担当: AMC。`lib/noah-hand-gate.ts`）— 合格条件: 8 つの条件のどれか 1 つでも欠けたら、実行 0 回。skip は本人に聞かない・鳴らさない。
+  3. 門（担当: AMC。`lib/noah-hand-gate.ts`）— 合格条件: 9 つの条件のどれか 1 つでも欠けたら、実行 0 回。skip は本人に聞かない・鳴らさない。
   4. 記録（担当: AMC）— 合格条件: 動かす前に `noah_hand_calls` に `claimed`。同じ実行の同じ番・同じ本人と手と相手と対象は、一意の索引で 2 行目が入らない。
   5. 実行する役（担当: 外から渡す関数）— 合格条件: 結果が分からない時は `unknown` にして、送り直さない。
   6. 確かめる（担当: Jev）— 合格条件: 下の数。
@@ -34,9 +34,14 @@
 
 ## 3. 門の印（上から順。最初に欠けた所）
 
-`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed` → `unverified`・`rule_silent`・`rule_forbidden`・`person_only` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
+`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed` → `registration_missing` → `unverified`・`rule_silent`・`rule_forbidden`・`person_only` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
 
-聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`・`person_only`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
+聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`・`registration_missing`・`person_only`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
+
+`registration_missing`（9 番目の条件。2026-12-25、R-noah-registration-agent-03・05、W-noah-registration-agent-4）:
+
+- **見る手と、見る事。** 応募（`earn.proposal.send`）と登録（`registration.start`）だけが見ます。通るのは、eSIM の人か、最初の入金の前の試しの人で、今の説明の版で登録情報の再利用に同意していて、その手に要る項目がそろっている時です。要る項目は、応募では氏名とメール（候補）、登録では登録先の必須の項目です。欠けた時に返すのは、足りない物の名前だけで、値は返しません。状態を読めない時は、足りないと読んで止まります。募集を探す手と、もう受けた仕事の続きの手（返信・納品）は、この条件を見ません。
+- **渡す直前にも、もう 1 回見る。** 箱で待っている応募は、端末へ渡す直前に、同じ状態を読み直します（`lib/noah-hands-dispatch.ts` の `take`）。外れていれば、渡さずに閉じます。状態を読めない時は、渡さず、閉じもしないで、次に端末が来た時に見直します。渡した後の結果の報告は、いつでも受けます。
 
 **毎回確かめる（`confirm`）は、今は知らせるだけです。本人が承認して、その 1 回を動かす仕組みは、まだありません。** 範囲を広げる時は、委任状を出し直します。
 
@@ -67,4 +72,5 @@
 1. 本番の D1 に migration を当てる（足すだけ。`AGENTS.md` §6 の 4 つの条件）。
 2. `NOAH_STANDING` が開いている事を確かめる（手は、続けて任せるの中でだけ動く）。
 3. `NOAH_HANDS=on` を置いて、今の保存版を配備し直す。最初は、会社の自分のアカウントだけで回す。
-4. 止める時は、`NOAH_HANDS` を外して配備し直す。続けて任せる Agent は、v1 の文に戻る。委任状と手の記録は残る。
+4. eSIM が無い試しの人にも応募させる時は、`NOAH_FIRST_EARNING`（`true` で開く）も開いている事と、その人が初回の売上に登録されていて、入金の確認の前で、停止中でない事を確かめる。どちらかが欠けると、応募と登録は `registration_missing` で止まる。
+5. 止める時は、`NOAH_HANDS` を外して配備し直す。続けて任せる Agent は、v1 の文に戻る。委任状と手の記録は残る。

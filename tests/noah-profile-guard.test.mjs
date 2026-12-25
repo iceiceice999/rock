@@ -55,6 +55,8 @@ void test('画像の新しい保存は、入口で止まる。1 バイトも保�
   const text = await response.text();
   assert.equal(response.status, 410, text);
   assert.ok(text.includes(NOAH_PROFILE_DOCUMENTS_CLOSED));
+  // 前の書類は、見る事と消す事だけ。箱へ移す道は無いので、移せるとも、箱が書類を預かるとも言わない。
+  assert.match(text, /画像は預かりません/u); assert.match(text, /見る事と消す事だけ/u); assert.doesNotMatch(text, /移せ|移す|箱/u);
   assert.equal(puts, before, '保存していない');
 });
 

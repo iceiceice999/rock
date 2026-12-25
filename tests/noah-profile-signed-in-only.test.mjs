@@ -51,7 +51,7 @@ void test('ブラウザだけの本人が前に置いた受取口座は、変え
   assert.deepEqual((await removed.json()).fields, { name: 'Synthetic Robert' });
 });
 
-void test('ブラウザだけの本人は、本人確認の書類を足せない。サインインした本人も、サーバーの鍵の保存先には足せない（箱だけ）', async () => {
+void test('ブラウザだけの本人は、本人確認の書類を足せない。サインインした本人も、サーバーの鍵の保存先には足せない（画像はどこにも預からない）', async () => {
   const f = fixture();
   const upload = async user => f.api.documents(new Request('https://noah.test/api/noah/profile/documents', {
     method: 'POST',
@@ -62,10 +62,13 @@ void test('ブラウザだけの本人は、本人確認の書類を足せない
   assert.equal(refused.status, 403);
   assert.match((await refused.json()).error, signedInOnly);
   assert.equal(f.objects.size, 0, '断った書類は保存先に書かない');
-  // W-noah-registration-agent-1 (b): 新しい保存は止めた。封をした箱（投函口）だけが受ける。
+  // W-noah-registration-agent-1 (b): 新しい保存は止めた。封をした箱（投函口）が受けるのは、番号などの文字だけ。
   const closed = await upload('alice');
   assert.equal(closed.status, 410);
-  assert.match((await closed.json()).error, /封をした箱にだけ預かります/);
+  const why = (await closed.json()).error;
+  assert.match(why, /画像は預かりません。ここへの新しい保存は終わりました/);
+  assert.match(why, /見る事と消す事だけできます/);
+  assert.doesNotMatch(why, /箱/, '箱も、書類の画像は受けない');
   assert.equal(f.objects.size, 0, '閉じた入口は、保存先に何も書かない');
 });
 
