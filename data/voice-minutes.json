@@ -1,0 +1,200 @@
+[
+  {
+    "id": "2026-12-18-unknown",
+    "date": "2026-12-18",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "本人の名義で仕事を受ける",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/350-noah-dove-server.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "登録情報の受け取り方",
+        "area": "noah-connect",
+        "to": "ticket",
+        "ref": "codex/tasks/343-land-identity-seal-370.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "工程ごとにモデルを選ぶ",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/341-land-clean-prs.md",
+        "why": ""
+      }
+    ]
+  },
+  {
+    "id": "2026-12-19-unknown",
+    "date": "2026-12-19",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "工程に合うモデルの設計",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/341-land-clean-prs.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "モデルの自動切り替えの案",
+        "area": "safety",
+        "to": "drop",
+        "ref": "",
+        "why": "自動で回す案は作らない。"
+      },
+      {
+        "n": 3,
+        "title": "同意済みの話者を端末で照合する",
+        "area": "device",
+        "to": "ticket",
+        "ref": "codex/tasks/346-land-who-spoke-383.md",
+        "why": ""
+      }
+    ]
+  },
+  {
+    "id": "2026-12-20-unknown",
+    "date": "2026-12-20",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "将来の電力需要と電池",
+        "area": "compute",
+        "to": "hold",
+        "ref": "",
+        "why": "元の録音と設計段階の対応を確かめる。"
+      }
+    ]
+  },
+  {
+    "id": "2026-12-21-unknown",
+    "date": "2026-12-21",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "日常利用と料金の決定",
+        "area": "money",
+        "to": "ticket",
+        "ref": "codex/tasks/348-hold-and-close-list.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "私的な話",
+        "area": "",
+        "to": "private",
+        "ref": "",
+        "why": ""
+      }
+    ]
+  },
+  {
+    "id": "2026-12-22-unknown",
+    "date": "2026-12-22",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "詳細の冒頭に成果を表示する",
+        "area": "noah-detail",
+        "to": "ticket",
+        "ref": "codex/tasks/324-noah-detail-outcome.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "給付の候補を自分で探す",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/325-noah-benefit-finder.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "5人の試行に必要な資料",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/326-noah-pilot-seniors.md",
+        "why": ""
+      },
+      {
+        "n": 4,
+        "title": "eSIMを実回線で確認する手順",
+        "area": "esim",
+        "to": "ticket",
+        "ref": "codex/tasks/327-esim-endorse-live.md",
+        "why": ""
+      },
+      {
+        "n": 5,
+        "title": "売り場が許す操作を確認する",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/352-earn-venue-terms.md",
+        "why": ""
+      },
+      {
+        "n": 6,
+        "title": "仕事を作る最初の型",
+        "area": "earn",
+        "to": "hold",
+        "ref": "",
+        "why": "最初に試す型は未決定。"
+      }
+    ]
+  },
+  {
+    "id": "2026-12-23-unknown",
+    "date": "2026-12-23",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "本人用エージェントに考えを取り込む",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/328-noah-bunshin-intake.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "期日後に開く予測の封",
+        "area": "ops",
+        "to": "ticket",
+        "ref": "codex/tasks/355-sealed-forecast.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "印と集まりの使い道",
+        "area": "brand",
+        "to": "hold",
+        "ref": "",
+        "why": "用途と内容が決まってから作業票にする。"
+      }
+    ]
+  }
+]
