@@ -34,6 +34,19 @@ export function eveOneTapSample(input: string) {
   const sample = /(?:例|\bExample)\s*[:：]\s*([\s\S]+)$/iu.exec(input)?.[1]?.trim();
   return sample ? sample.slice(0, 1500) : null;
 }
+/**
+ * 後からもう一度試す時（W-eve-search-to-build-12）に渡す入力。設計案の入力例が無い時は、試運転の見本と同じ文を使う。
+ * 見本の文は、components/eve-studio.tsx の example と同じ（試験が、同じ事を確かめる）。
+ */
+export function eveOneTapTrialInput(plan: { name: string; summary: string; input: string }) {
+  const sample = eveOneTapSample(plan.input);
+  if (sample) return sample;
+  const topic = [plan.name, plan.summary, plan.input].join(' ');
+  if (/ニュース|news/i.test(topic)) return '架空のニュース3件です。\n1. 青空社が省電力チップを発表。消費電力を20%削減。https://example.org/a\n2. 南研究所が日本語音声データを公開。https://example.org/b\n3. 港市が自動運転バスの試験を開始。https://example.org/c';
+  if (/問い合わせ|分類|classif/i.test(topic)) return '注文した本が予定日を過ぎても届きません。配送状況を確認したいです。';
+  if (/比較|統合|比較表|compare/i.test(topic)) return '案Aは月3万円、納期は2週間。案Bは月2万円、納期は4週間。どちらも3人で使えます。';
+  return '会議メモです。佐藤さんは12月20日までに見積書を直す。田中さんは会場を予約する。予約期限は未定。';
+}
 /** Jev の足りない所を、画面と Eve への頼みの両方に使う文と値にする。 */
 export function eveOneTapNeedText(need: JevTrialNeed): [string, Record<string, string | number>] {
   if (need.kind === 'refused') return ['作れないという返事でした', {}];

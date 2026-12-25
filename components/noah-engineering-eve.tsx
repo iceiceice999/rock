@@ -28,7 +28,7 @@ import EveOneTapProgress from './eve-one-tap-progress';
 import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
-import { jevTrialJoin, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
+import { jevTrialJoin, jevTrialKeep, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
@@ -658,7 +658,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!result?.message) return haltTap(0, remakes, result?.error, 'send');
     const { id, plan } = result.message;
     if (!plan) return setTap({ done: 1, state: 'ask', remakes });
-    tapWork.current = { designId: id, plan };
+    // 作り直した設計は、前に読めた合格条件を残した形で作る（後からサーバーの Jev が見る時も、前の条件で判定される）。
+    tapWork.current = { designId: id, plan: tapNeeds.current.length ? { ...plan, acceptance: jevTrialKeep(plan.acceptance, tapNeeds.current) } : plan };
     await tapBuild(remakes);
   }
   async function tapBuild(remakes: number) {

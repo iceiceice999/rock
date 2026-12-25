@@ -42,4 +42,14 @@ export const NOAH_EVE_ONE_TAP_MESSAGES = {
   'まだ使えません（試験に通っていません）': ['Not ready to use yet (it has not passed the test)', '还不能使用（未通过测试）', '아직 사용할 수 없습니다(시험을 통과하지 못함)', 'Aún no se puede usar (no ha superado la prueba)', 'غير جاهز للاستخدام بعد (لم يجتز الاختبار)'],
   '短い断りの文は、今は機械で見分けられないので、通りません。': ['Short refusals cannot be told apart automatically yet, so they do not pass.', '目前无法自动区分简短的拒绝文字，因此不会通过。', '짧은 거절 문구는 아직 자동으로 구분할 수 없어 통과하지 못합니다.', 'Aún no se pueden distinguir automáticamente las negativas breves, así que no se aprueban.', 'لا يمكن بعد التمييز آليًا بين عبارات الرفض القصيرة، لذا لا تجتاز الاختبار.'],
   '試しに使う': ['Try it out', '试用', '시험 삼아 사용', 'Usar a modo de prueba', 'استخدمه للتجربة'],
+  // 後からもう一度試す道（W-eve-search-to-build-12）。
+  '試しています。このまま待つだけです。': ['Testing now. Just wait here.', '正在测试，只需等待。', '시험하고 있습니다. 기다리기만 하면 됩니다.', 'Probando. Solo espera.', 'يجري الاختبار. انتظر فقط.'],
+  '試験に通りました。': ['It passed the test.', '已通过测试。', '시험을 통과했습니다.', 'Superó la prueba.', 'اجتاز الاختبار.'],
+  'まだ試しています。少し待ってから、もう一度押してください。': ['Still testing. Wait a moment and press again.', '仍在测试。请稍候再点击。', '아직 시험 중입니다. 잠시 후 다시 눌러 주세요.', 'Aún se está probando. Espera un momento y pulsa de nuevo.', 'ما زال الاختبار جاريًا. انتظر قليلًا ثم اضغط مجددًا.'],
+  'クラウドで試せませんでした。時間をおいて、もう一度試してください。': ['The cloud could not run the test. Please try again later.', '云端无法进行测试。请稍后再试。', '클라우드에서 시험하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'La nube no pudo hacer la prueba. Inténtalo más tarde.', 'تعذر إجراء الاختبار في السحابة. حاول لاحقًا.'],
+  'Eve で改良版を作ると、合格条件を直せます。': ['Building an improved version with Eve lets you fix the acceptance criteria.', '用 Eve 制作改进版，就可以修改合格条件。', 'Eve로 개선판을 만들면 합격 조건을 고칠 수 있습니다.', 'Al crear una versión mejorada con Eve puedes corregir los criterios.', 'بإنشاء نسخة محسّنة مع Eve يمكنك تعديل معايير القبول.'],
+  'この Agent は、試験の印を持っていません。': ['This agent has no test mark.', '此 Agent 没有测试标记。', '이 Agent에는 시험 표시가 없습니다.', 'Este agente no tiene marca de prueba.', 'هذا الوكيل لا يحمل علامة اختبار.'],
+  '試した記録が見つかりません。もう一度試してください。': ['The test record was not found. Please test again.', '找不到测试记录，请再测试一次。', '시험 기록을 찾을 수 없습니다. 다시 시험해 주세요.', 'No se encontró el registro de la prueba. Prueba de nuevo.', 'لم يُعثر على سجل الاختبار. اختبر مرة أخرى.'],
+  'ほかの画面と重なりました。もう一度押してください。': ['It overlapped with another screen. Please press again.', '与其他页面的操作重叠了，请再点击一次。', '다른 화면과 겹쳤습니다. 다시 눌러 주세요.', 'Coincidió con otra pantalla. Pulsa de nuevo.', 'تداخل مع شاشة أخرى. اضغط مجددًا.'],
+  '試す Agent を確認してください。': ['Check which agent to test.', '请确认要测试的 Agent。', '시험할 Agent를 확인해 주세요.', 'Comprueba qué agente quieres probar.', 'تحقق من الوكيل المراد اختباره.'],
 } as const;

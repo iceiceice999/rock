@@ -346,6 +346,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
       if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
+      // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
+      if (id === '@/lib/eve-trial-retry-run') return load('lib/eve-trial-retry-run.ts');
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;

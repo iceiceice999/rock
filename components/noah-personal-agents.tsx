@@ -11,6 +11,7 @@ import NoahCloudAgent from './noah-cloud-agent';
 import NoahDetailPending from './noah-detail-pending';
 import NoahGuidedDetail from './noah-guided-detail';
 import NoahEngineeringActions from './noah-engineering-actions';
+import EveTrialRetry from './eve-trial-retry';
 import styles from './noah-engineering.module.css';
 import detail from './noah-project-detail.module.css';
 
@@ -58,6 +59,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       action={<a className={detail.primary} href="#noah-personal-use">{t(agent.trial === 'untested' ? '試しに使う' : '使う')}</a>}
       intro={<section className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>
         {agent.trial === 'untested' && <p data-eve-trial="untested"><strong>{t('まだ使えません（試験に通っていません）')}</strong></p>}
+        {agent.trial === 'untested' && <EveTrialRetry agent={agent} ownerScope={view.ownerScope} className={detail.primary} onPassed={() => setAttempt(n => n + 1)} />}
         <p>{t('作成済み')} · {t('実行モデル')} {agent.model?.split('/').at(-1)}</p>
         <p>{t('次は「使う」で接続して実例を試し、合格条件と比べましょう。接続後に継続実行も設定できます。')}</p>
         <Link className={detail.primary} href={'/noah/engineering?improve='+encodeURIComponent(agent.id)}>{t('Eveで改良版を作る')}</Link>
