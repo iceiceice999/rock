@@ -18,12 +18,12 @@ commit の欄が `<commit>` の行は、まだ済みと読まない。番号が�
 
 | 作業 | 中身 | commit |
 | --- | --- | --- |
-| W-eve-create-screen-1 | Eve から開くモデルの一覧に、大きな選択枠と、同じ名前の 2 回出しが無い事を確かめる | `<commit>` |
-| W-eve-create-screen-2 | 見本 3 つと、18 枚の写真 | `<commit>` |
-| W-eve-create-screen-3 | 仮の決めの「一点集中」を、要素を 1 つずつ置き換えて製品に入れる | `<commit>` |
-| W-eve-create-screen-4 | 会話の途中の帯に、小さな Eve と 4 つの工程を置く | `<commit>` |
-| W-eve-character-1 | Eve の画面に立つ絵を、Noah のトラから Eve に替える（`components/noah-eve-figure.tsx`） | `<commit>` |
-| W-eve-character-2 | 糸の 4 つの形を、画面の状態から決める（`lib/eve-figure.ts`） | `<commit>` |
+| W-eve-create-screen-1 | Eve から開くモデルの一覧に、大きな選択枠と、同じ名前の 2 回出しが無い事を確かめる | `a594c9a1` |
+| W-eve-create-screen-2 | 見本 3 つと、18 枚の写真 | `c537bd4a・1b82207d` |
+| W-eve-create-screen-3 | 仮の決めの「一点集中」を、要素を 1 つずつ置き換えて製品に入れる | `d8da7b27・ae6d2371・bfc98c0b` |
+| W-eve-create-screen-4 | 会話の途中の帯に、小さな Eve と 4 つの工程を置く | `809990e4・bfc98c0b` |
+| W-eve-character-1 | Eve の画面に立つ絵を、Noah のトラから Eve に替える（`components/noah-eve-figure.tsx`） | `809990e4` |
+| W-eve-character-2 | 糸の 4 つの形を、画面の状態から決める（`lib/eve-figure.ts`） | `809990e4・bfc98c0b` |
 
 ## 残っている事
 
@@ -36,7 +36,7 @@ commit の欄が `<commit>` の行は、まだ済みと読まない。番号が�
 
 ### 本人が別の型を選んだ時の替え方
 
-- W-eve-create-screen-3 は、要素ごとに commit を分ける決まりである。上の表の commit から、替える要素だけを戻すか、上書きする。全部を一度に戻さない。
+- W-eve-create-screen-3 の 6 つの要素は、1 つの commit（`d8da7b27`）にまとめて入った。要素ごとの commit は無い。替える時は、要素ごとに次の所を上書きする: 入力欄は `conversationField`、送る所は `.send`、「＋」の中身は `addItems`、例は `examplesShown`、下の 1 行は `.buildUtilities`、設計案の箱は `.plan`（どれも `components/noah-engineering-eve.tsx` と `components/noah-engineering-eve.module.css`）。全部を一度に戻さない。
 - 替える順番は、入力欄 → 送る所 →「＋」の中身 → 例の 3 つ → 下の 1 行 → 設計案の箱。1 つ替えるたびに、下の検証コマンドを流し、390 px と 1280 px の写真を撮る。
 - 触るのは `components/noah-engineering-eve.tsx` と `components/noah-engineering-eve.module.css`。4 つの工程の判定（`lib/eve-figure.ts` の `eveWorkSteps`）は、どの型でもそのまま使う。
 - 「遺伝子・継承」で点に出す名前は、実在する部品の名前だけにする。
