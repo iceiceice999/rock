@@ -23,6 +23,10 @@ export const NOAH_AFTER_LIMITS = Object.freeze({
   checkDelaysMs: [60_000, 5 * 60_000, 30 * 60_000] as readonly number[],
   /** 送っている途中のまま、これだけ過ぎた行は、結果が分からない物として確かめる。 */
   sendingStaleMs: 10 * 60_000,
+  /** 売り場の口の 1 回の返事を待つ時間。過ぎたら、分からない物として扱う（送り直さない）。 */
+  deskTimeoutMs: 10_000,
+  /** 見回りが、売り場の記録を同時に確かめる数。 */
+  deskParallel: 10,
   /** 売り場の全員を休ませる条件: この時間の中に、違う本人がこの人数以上、3 回確かめても分からず、届いた物が 0（続く時間は NOAH_HANDS_LIMITS.venueRestMs）。 */
   venueDownWindowMs: 60 * 60_000,
   venueDownOwners: 3,
@@ -46,7 +50,7 @@ export type AfterWay = 'auto' | 'owner';
  * owner_confirm: 表が「本人が 1 件ずつ確かめて押す」。owner_device: 表が「本人の端末から」（返信と納品を端末が送る部品は、まだ無い）。no_desk: 売り場の公式の口がつながっていない。
  * ask_price・ask_due・ask_personal: 値段の変更・納期の変更・個人の情報の話なので、本人に聞く。ask_person: 本人が要る条件（電話・面談など）が出てきた。
  * not_plain: 上のどれとも決められないが、受け取りの確認だけの文ではない（下の plainReceipt）。
- * message_unread: 相手の文を読めなかったので、範囲を確かめられない。send_failed: 売り場が受け付けなかった。not_delivered: 売り場の記録に無かった（届いていない）。
+ * message_unread: 相手の文を読めなかったので、範囲を確かめられない。send_failed: 売り場が受け付けなかった。not_delivered: 売り場の記録に、2 回続けて無かった（届いていない）。まだ確かめている途中（unknown）の行に付いている時は、「前の 1 回は無かった」の意味。
  */
 export type AfterWhy =
   | 'rule_forbidden' | 'rule_unknown' | 'rule_silent' | 'venue_manual' | 'owner_confirm' | 'owner_device' | 'no_desk'
@@ -229,6 +233,13 @@ export type AfterDesk = {
   /** 送った物が売り場の記録にあるかを確かめる（送らない）。absent は、確かに無い。 */
   receipt?: (input: { ownerId: string; kind: AfterKind; order: string; item: string; key: string }) => Promise<'sent' | 'absent' | 'unknown'>;
 };
+/** 売り場の口の返事を、決めた時間だけ待つ。過ぎたら例外（呼ぶ側が、分からない物として扱う）。1 件が返らなくても、残りを進めるため。 */
+export async function deskAnswer<T>(work: () => Promise<T>, timeoutMs: number = NOAH_AFTER_LIMITS.deskTimeoutMs): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('desk-timeout')), timeoutMs); })]);
+  } finally { clearTimeout(timer); }
+}
 /** 自動で送るのに要る 3 つ（相手の文を読む・送る・確かめる）がそろった口か。返信は相手の文も読む。 */
 export const afterDeskSends = (desk: AfterDesk | null | undefined, kind: AfterKind): boolean => !!desk?.send && !!desk.receipt && (kind !== 'reply' || !!desk.message);
 /** 本人の口座の着金を読む役（読むだけ）。from・to は YYYY-MM-DD。 */

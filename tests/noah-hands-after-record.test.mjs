@@ -78,7 +78,7 @@ void test('自動で送って結果が分からない物: 確かめている間�
 void test('送っている途中のまま残った行（本当に落ちた時）: 次の回でも unknown に変わらず、見回りが確かめて sent に進める', async (t) => {
   const f = await afterFixture(t, { hands: HANDS, venue: SAMPLE_VENUE, stamp: 'allowed', desk: sampleDesk({ messages: { 'coconala_100:m1': '承知しました。' } }) });
   // 売り場へ渡した後、記録を書く前に落ちた形。
-  const { finish } = f.store;
+  const finish = f.store.finish.bind(f.store);
   f.store.finish = async () => { throw new Error('crash'); };
   await f.round(reply(REPLY('coconala_100')));
   f.store.finish = finish;

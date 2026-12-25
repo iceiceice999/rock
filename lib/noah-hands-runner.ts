@@ -48,6 +48,8 @@ export type NoahHandsRunnerDeps = {
   ownerSetting?: (ownerId: string, hand: HandName, destination: string) => Promise<HandOwnerSetting>;
   /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。渡さない間は、読む手だけ通る。 */
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
+  /** 門を通った後、手の記録に足す前に見る: 今は動かさない理由の印（無ければ null）。見送った行は、2 回出さない鍵を使わないので、後でもう一度頼める。 */
+  held?: (ownerId: string, hand: HandName, args: HandArgs, now: number) => Promise<string | null>;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
   offerFloorYen?: (offer: string) => number | null;
   rewardOrder?: (owner: string) => Promise<{ ids: string[] } | null>;
@@ -163,6 +165,11 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       if (gate.decision !== 'run') {
         const done = await skip(gate.reason!, gate.decision, gate.previous);
         if (done === 'gone') break; // 実行の印が外れた（もう受け終えた）。後の手も足さない。
+        continue;
+      }
+      const held = deps.held ? await deps.held(owner, hand, args, now) : null;
+      if (held) {
+        if (await skip(held, 'skip') === 'gone') break;
         continue;
       }
       const brakeScopes = ['all', `destination:${destination}`, `owner:${owner}`, `pair:${owner}:${destination}`];

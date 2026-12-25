@@ -150,6 +150,8 @@ void test('送信の途中で切れた納品: 送り直さない。売り場の�
   await b.round(reply(DELIVER()));
   b.advance(MIN);
   assert.equal(await sweepOf(b)(), 1);
+  b.advance(5 * MIN); // 「無い」は、2 回続いた時だけ信じる
+  assert.equal(await sweepOf(b)(), 1);
   assert.deepEqual([b.desk.sends, b.desk.delivered.length], [1, 0]);
   assert.deepEqual(b.items().map((i) => [i.state, i.why]), [['waiting_owner', 'not_delivered']]);
   assert.deepEqual((await listOf(b)).map((i) => [i.kind, i.group]), [['delivery', 'failed']]);

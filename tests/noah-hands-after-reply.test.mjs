@@ -226,6 +226,11 @@ void test('確かめて「届いていない」と分かった時: Noah は送�
   assert.deepEqual([f.desk.sends, f.desk.delivered.length, f.items()[0].state], [1, 0, 'unknown']);
   f.advance(MIN);
   assert.equal(await sweep(), 1);
+  // 「無い」が 1 回だけでは、まだ信じない（遅れて届くと、本人も送った時に 2 回届く）。5 分の後の 2 回目も「無い」なら、本人へ回す。
+  assert.deepEqual(f.items().map((i) => [i.state, i.checks]), [['unknown', 1]]);
+  assert.deepEqual([(await get()).items.length, f.notices.length], [0, 0]);
+  f.advance(5 * MIN);
+  assert.equal(await sweep(), 1);
   assert.deepEqual([f.desk.sends, f.desk.delivered.length], [1, 0]);
   assert.deepEqual(f.items().map((i) => [i.way, i.state, i.why]), [['auto', 'waiting_owner', 'not_delivered']]);
   assert.deepEqual((await get()).items.map((i) => [i.group, i.text]), [['failed', TEXT]]);

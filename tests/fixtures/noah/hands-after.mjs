@@ -6,6 +6,7 @@ import { handsFixture, handLine, reply, proposal, PLAN, OWNER, OTHER, AGENT, AGE
 import { NOAH_HAND_DISPATCH_CIPHER_INFO } from '../../../lib/noah-hands-dispatch.ts';
 import { NOAH_VENUES, isAfterHand } from '../../../lib/noah-hands.ts';
 import { afterDigester, noahAfterHandRule } from '../../../lib/noah-hands-after.ts';
+import { noahAfterHeld } from '../../../lib/noah-hands-after-server.ts';
 import { createNoahHandsAfterStore } from '../../../lib/noah-hands-after-store.ts';
 import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from '../../../lib/noah-hands-executors.ts';
 import { noahSnsCipher } from '../../../lib/noah-sns-accounts.ts';
@@ -58,6 +59,7 @@ export async function afterFixture(t, {
     plan: { ...PLAN, hands, ...(acceptance ? { acceptance } : {}) },
     rule: (hand, destination) => (isAfterHand(hand) ? noahAfterHandRule(hand, destination) : 'allowed'),
     destination: (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : null),
+    held: (...args) => box.held(...args),
     executors: {
       'earn.sources.read': async () => ({ state: 'sent', summary: 'ok' }),
       'earn.proposal.send': async () => ({ state: 'sent', summary: '送りました。' }),
@@ -69,6 +71,7 @@ export async function afterFixture(t, {
   if (ddl) { f.sql.exec(DDL); f.sql.exec(DDL); }
   const store = createNoahHandsAfterStore({ db: f.db });
   const bankDesk = bank ?? { reads: 0, list: [], async deposits() { bankDesk.reads += 1; if (bankDesk.list instanceof Error) throw bankDesk.list; return bankDesk.list; } };
+  box.held = noahAfterHeld({ db: f.db, desk: deskFor ?? (() => desk) });
   const notices = [], unreadables = [];
   const common = {
     store, desk: deskFor ?? (() => desk), ...(venue ? { venue: () => venue } : {}), ...(stamp ? { stamp: () => stamp } : {}),

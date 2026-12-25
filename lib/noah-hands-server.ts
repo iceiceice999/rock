@@ -26,7 +26,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
 import { noahAfterHandRule } from './noah-hands-after';
-import { noahAfterAcceptanceReadable, noahAfterExecutors, noahAfterHandConnected } from './noah-hands-after-server';
+import { noahAfterAcceptanceReadable, noahAfterExecutors, noahAfterHandConnected, noahAfterHeld } from './noah-hands-after-server';
 import { isAfterHand } from './noah-hands';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
@@ -112,6 +112,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
     // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
     rule: ruleWithAfter(known),
+    ...(dove ? { held: noahAfterHeld({ db }) } : {}),
     rewardOrder: (owner) => noahRewardOrder(owner, db),
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),

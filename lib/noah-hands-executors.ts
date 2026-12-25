@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterSendWay, afterVenueStamp, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterSendWay, afterVenueStamp, deskAnswer, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type VenuePayout,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -229,6 +229,8 @@ export type AfterSendDeps = AfterHandDeps & {
   notice?: (ownerId: string, agentId: string, key: string) => Promise<void>;
   /** 委任状の範囲の中で、Noah が送った事の知らせ（R-noah-job-fetch-15）。続けて送った物は、受け取る側がまとめて 1 回にする。 */
   sentNotice?: (ownerId: string, agentId: string) => Promise<void>;
+  /** 売り場の口の返事を待つ時間（省くと NOAH_AFTER_LIMITS.deskTimeoutMs）。 */
+  deskTimeoutMs?: number;
   now?: () => number;
 };
 export const afterNoticeKey = (callId: string) => `hands:after:${callId}`;
@@ -251,7 +253,7 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   let way: AfterWay = decided.way, why: AfterWhy | null = decided.why;
   if (way === 'auto' && reply) {
     // 相手の文を読む。範囲の外（値段の変更・納期の変更・個人の情報）なら、送らずに本人に聞く。読めない時も、本人に回す。
-    const client = await desk!.message!(ctx.ownerId, input.order, input.item).catch(() => null);
+    const client = await deskAnswer(() => desk!.message!(ctx.ownerId, input.order, input.item), deps.deskTimeoutMs).catch(() => null);
     const outside = client && typeof client.text === 'string' ? replyOutOfScope(client.text, input.text) : 'message_unread';
     if (outside) { way = 'owner'; why = outside; }
   }
@@ -275,7 +277,7 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   const now = deps.now ?? Date.now;
   let out: 'sent' | 'failed' | 'unknown';
   try {
-    const answer = await desk!.send!({ ownerId: ctx.ownerId, kind, order: input.order, item: input.item, text, key: ctx.callId });
+    const answer = await deskAnswer(() => desk!.send!({ ownerId: ctx.ownerId, kind, order: input.order, item: input.item, text, key: ctx.callId }), deps.deskTimeoutMs);
     out = answer === 'sent' || answer === 'failed' ? answer : 'unknown';
   } catch { out = 'unknown'; }
   try {

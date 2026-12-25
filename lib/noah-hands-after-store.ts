@@ -98,7 +98,7 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
     /** 終わりの状態へ進める（1 回だけ）。手の記録も進める。文の暗号は消す。進めた時 true。 */
     async finish(callId: string, from: readonly AfterItemState[], to: 'sent' | 'failed' | 'declined' | 'expired', now: number): Promise<boolean> {
       const where = `state IN (${from.map(() => '?').join(', ')})`;
-      return write(async () => settle(callId, to, now, db().prepare(`UPDATE noah_hand_after_items SET state = ?, payload_cipher = NULL, check_after = NULL, finished_at = ? WHERE call_id = ? AND ${where}`).bind(to, now, callId, ...from), where, [...from]));
+      return write(async () => settle(callId, to, now, db().prepare(`UPDATE noah_hand_after_items SET state = ?, payload_cipher = NULL, check_after = NULL, finished_at = ?, why = CASE WHEN state = 'unknown' THEN NULL ELSE why END WHERE call_id = ? AND ${where}`).bind(to, now, callId, ...from), where, [...from]));
     },
     /** 結果が分からない物にする（送り直さない）。checkAfter に、売り場の記録で確かめてよい時刻を置く。 */
     async markUnknown(callId: string, checkAfter: number | null): Promise<boolean> {
@@ -109,11 +109,11 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET state = 'waiting_owner', why = ?, check_after = NULL WHERE call_id = ? AND payload_cipher IS NOT NULL AND state IN (${from.map(() => '?').join(', ')})`)
         .bind(why, callId, ...from).run()) > 0);
     },
-    /** 確かめた回数を進める。3 回目の後は、もう確かめない（checkAfter が null）。その時は、手の記録を unknown にし、確かめ終えた時刻を finished_at に置く（下の venueDown が数える）。 */
-    async checked(callId: string, checks: number, checkAfter: number | null, now: number): Promise<boolean> {
+    /** 確かめた回数を進める。3 回目の後は、もう確かめない（checkAfter が null）。その時は、手の記録を unknown にし、確かめ終えた時刻を finished_at に置く（下の venueDown が数える）。absent は、今回の返事が「無い」だったか（why に置き、次の確かめで見る）。 */
+    async checked(callId: string, checks: number, checkAfter: number | null, now: number, absent = false): Promise<boolean> {
       const where = "state = 'unknown' AND checks < ?", done = checkAfter === null;
       return write(async () => {
-        const next = db().prepare(`UPDATE noah_hand_after_items SET checks = ?, check_after = ?, finished_at = ? WHERE call_id = ? AND ${where}`).bind(checks, checkAfter, done ? now : null, callId, checks);
+        const next = db().prepare(`UPDATE noah_hand_after_items SET checks = ?, check_after = ?, finished_at = ?, why = ? WHERE call_id = ? AND ${where}`).bind(checks, checkAfter, done ? now : null, absent && !done ? 'not_delivered' : null, callId, checks);
         return done ? settle(callId, 'unknown', now, next, where, [checks]) : changes(await next.run()) > 0;
       });
     },
@@ -141,6 +141,12 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       const d = readDb(); if (!d) return [];
       return read(async () => (await rows(d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.owner_id = ? AND i.agent_id = ? AND i.state = 'waiting_owner' AND i.expires_at > ?
         AND ${LIVE.replaceAll('noah_hand_after_items', 'i')} ORDER BY i.created_at, i.call_id LIMIT ?`).bind(ownerId, agentId, now, now, L.ownerRows))).map(itemOf), []);
+    },
+    /** その受注に、本人が送るのを待っている返信が、もう在るか（本人の一覧に出ている物だけ）。 */
+    async replyWaiting(ownerId: string, source: string, order: string, now: number): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      return read(async () => !!await d.prepare(`SELECT 1 AS found FROM noah_hand_after_items i WHERE i.owner_id = ? AND i.kind = 'reply' AND i.source = ? AND i.order_key = ? AND i.state = 'waiting_owner' AND i.expires_at > ? AND ${LIVE.replaceAll('noah_hand_after_items', 'i')} LIMIT 1`)
+        .bind(ownerId, source, order, now, now).first(), false);
     },
     /** 本人の「送った」「送らない」。待っている本人の行だけ、1 回だけ進む。手の記録も進める。進めた時、その行。 */
     async ownerReport(ownerId: string, agentId: string, callId: string, result: 'sent' | 'declined', now: number): Promise<AfterItemRow | null> {

@@ -60,6 +60,52 @@ void test('本人が送る物: 文・理由・売り場の頁が出る。「送�
   assert.equal(page.nodes().length, 0);
 });
 
+void test('どの受注の、どの文への返事かが 1 行で出る（同じ売り場の 2 件を、取り違えない）。理由は事実に合わせる: 決まりを読めていない売り場と、口が無い時は、決まりのせいにしない', async () => {
+  const items = [
+    ITEM, { ...ITEM, callId: 'c2', order: 'coconala_101', item: 'm7' }, { ...ITEM, callId: 'c3', kind: 'delivery', order: 'coconala_102', item: '2' },
+    { ...ITEM, callId: 'c4', group: 'unread' }, { ...ITEM, callId: 'c5', group: 'desk' }, { ...ITEM, callId: 'c6', group: 'look' },
+  ];
+  const page = screen({ now: NOW, fetch: () => ({ body: view({ items }) }) }).mount('components/noah-hands-after.tsx', { personalAgentId: agentId });
+  await page.tick(0);
+  const rows = page.find('li').map((node) => page.text(node));
+  assert.match(rows[0], /受注 coconala_100・相手の文 m1 への返事/u);
+  assert.match(rows[1], /受注 coconala_101・相手の文 m7 への返事/u);
+  assert.match(rows[2], /受注 coconala_102・2 版目の納品/u);
+  assert.match(rows[3], /まだ確かめられていません/u);
+  assert.match(rows[4], /自動で送る道が、まだありません/u);
+  assert.match(rows[5], /受け取りの確認だけの返信ではない/u);
+  for (const row of rows.slice(3)) assert.doesNotMatch(row, /売り場の決まりで、自動では送りません/u);
+});
+
+void test('理由の分け方: 印が無い売り場・表の決まりが未確認の売り場は unread、口が無い時は desk、決まりを読んである売り場は rule', async () => {
+  const { afterWhyGroup } = await import('../lib/noah-hands-after-api.ts');
+  assert.deepEqual([['rule_unknown', 'crowdworks-jobs'], ['venue_manual', 'crowdworks-jobs'], ['venue_manual', 'coconala-requests'], ['rule_forbidden', 'coconala-requests'], ['no_desk', 'coconala-requests'], ['not_plain', 'coconala-requests'], ['ask_price', 'coconala-requests'], ['not_delivered', 'coconala-requests'], [null, 'x']]
+    .map(([why, source]) => afterWhyGroup(why, source)), ['unread', 'unread', 'rule', 'rule', 'desk', 'look', 'ask', 'failed', 'rule']);
+  // 6 つの言葉のどれも、「決まりが許していない」と言い切らない。
+  const { NOAH_HANDS_AFTER_MESSAGES } = await import('../lib/noah-i18n-hands-after.ts');
+  for (const text of NOAH_HANDS_AFTER_MESSAGES['売り場の決まりで、自動では送りません。あなたが送ってください。']) assert.doesNotMatch(text, /do not allow|no permiten|لا تسمح/u);
+});
+
+void test('手の記録: 待っている返信を「渡しました」と書かない。確かめている間は、本人が送るのを待っているとも書かない。送らなかった物は、失敗と書かない', async () => {
+  const call = (id, state, extra) => ({ id, hand: 'earn.reply.send', destination: 'coconala-requests', target: id, decision: 'run', reason: null, state, createdAt: NOW, ...extra });
+  const body = {
+    open: true, ownerScope: owner, ledger: [{ name: 'earn.reply.send', kind: 'send', status: 'ready', label: '返信を送る', summary: '' }, { name: 'earn.delivery.submit', kind: 'send', status: 'ready', label: '納品する', summary: '' }], agentHands: ['earn.reply.send', 'earn.delivery.submit'],
+    destinations: [], mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: '' }, acceptanceUnread: true,
+    limits: { sendsPerDayDefault: 10, sendsPerDayMax: 30, signupsPerMonthDefault: 5, signupsPerMonthMax: 10, repliesPerDay: 30, deliveriesPerDay: 10, monthsDefault: 12, monthsMax: 12 }, mandates: [],
+    calls: [call('a', 'claimed', { after: 'waiting_owner' }), call('b', 'claimed', { after: 'unknown' }), call('c', 'failed', { after: 'declined', reason: 'owner_declined' }), call('d', 'failed', { after: 'expired', reason: 'expired_unsent' }), call('e', 'sent', { after: 'sent' }), call('f', 'claimed', { hand: 'earn.sources.read' })],
+  };
+  const page = screen({ now: NOW, fetch: ({ url }) => ({ body: url.startsWith('/api/noah/hands/after') ? { open: false } : body }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
+  await page.tick(0);
+  const rows = page.find('li').filter((node) => node.props['data-hand-state']).map((node) => page.text(node));
+  for (const [index, text] of ['あなたが送るのを待っています', '売り場の記録で確かめています', '送らないと決めました', '「送った」の返事がないまま、期限が来ました', '渡しました', '動かしています'].entries()) assert.ok(rows[index].includes(text), `${String(index)}: ${rows[index]}`);
+  for (const row of rows.slice(0, 4)) assert.doesNotMatch(row, /渡しました|失敗/u);
+  // 同意の前に、合格の条件が使えない事と、返信・納品の上限が出る。
+  assert.match(page.text(), /合格の条件は、機械で読めないか、語が 1 つだけです/u);
+  assert.match(page.text(), /返信は 24 時間に 30 件まで、納品は 10 件まで/u);
+  const { noahTranslate } = await import('../lib/noah-i18n.ts');
+  for (const text of ['あなたが送るのを待っています', '売り場の記録で確かめています']) assert.notEqual(noahTranslate('en', text), 'Done');
+});
+
 void test('手の画面の中: 受注の後の手を持つ Agent の時だけ、この部品が入る（持たない Agent では、読みにも行かない）', async () => {
   const hands = (agentHands) => ({
     open: true, ownerScope: owner, ledger: agentHands.map((name) => ({ name, kind: 'send', status: 'ready', label: name, summary: '' })), agentHands,
@@ -99,7 +145,9 @@ void test('画面の文: 部品の文は全部、6 つの言葉の辞書にあ�
   const { NOAH_HAND_LEDGER } = await import('../lib/noah-hands.ts');
   const ledger = ['earn.payment.readback', 'earn.reply.send', 'earn.delivery.submit'].flatMap((hand) => [NOAH_HAND_LEDGER[hand].label, NOAH_HAND_LEDGER[hand].summary]);
   assert.ok(ledger.every((text) => !/予定|まだ使えません/u.test(text)));
-  for (const text of [...used, ...labels, ...ledger, ...notices, '待っている返信・納品が見つかりません。', '返信・納品・着金を読み書きできませんでした。']) {
+  const lines = ['受注 {order}・相手の文 {item} への返事', '受注 {order}・{item} 版目の納品'];
+  assert.ok(lines.every((text) => component.includes(text)));
+  for (const text of [...used, ...labels, ...lines, ...ledger, ...notices, '待っている返信・納品が見つかりません。', '返信・納品・着金を読み書きできませんでした。']) {
     for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.notEqual(noahTranslate(locale, text), text, `${locale}: ${text}`);
   }
 });

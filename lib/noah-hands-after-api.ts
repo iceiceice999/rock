@@ -10,7 +10,7 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { noahCloudId } from './noah-cloud-contract.ts';
-import { AFTER_KIND_HAND, NOAH_AFTER_LIMITS as L, type AfterDesk, type AfterWhy } from './noah-hands-after.ts';
+import { AFTER_KIND_HAND, NOAH_AFTER_LIMITS as L, deskAnswer, type AfterDesk, type AfterWhy } from './noah-hands-after.ts';
 import type { AfterItemRef, AfterItemRow, NoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { afterNoticeKey, afterPayloadAad, type AfterPayload } from './noah-hands-executors.ts';
 import { NOAH_HANDS_LIMITS, NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, NOAH_VENUES, handEventKey } from './noah-hands.ts';
@@ -37,7 +37,7 @@ const RESULT_TEXT = Object.freeze({
   // 本人が送って、押し忘れた事もある。届いていない、とは書かない。
   expired: '「送った」の返事がないまま、期限が来ました。相手に届いたかは、確かめていません。',
   seen: '売り場の記録で確かめました。相手に届いていました。',
-  absent: '売り場の記録で確かめました。相手には届いていません。送り直していません。文は、本人が送る一覧に入れました。',
+  absent: '売り場の記録で、2 回確かめました。相手には届いていません。送り直していません。文は、本人が送る一覧に入れました。',
   rest: '3 回確かめましたが、結果が分かりません。送り直していません。この本人の、この売り場への手を休ませています。',
 });
 /** 後から決まった結果を、Agent の次の回へ渡す（手の結果と同じ形の文。相手の文・返信の文・納品物は入れない）。 */
@@ -62,6 +62,8 @@ export async function noahAfterSweep(deps: AfterTell & {
   /** 本人の手を休ませた事を、その本人に知らせる（知らせの符号は hands:brake。同じ鍵は 1 回だけ）。 */
   rested?: (ownerId: string, agentId: string, key: string) => Promise<void>;
   log?: (line: Record<string, unknown>) => void;
+  /** 売り場の口の返事を待つ時間（省くと NOAH_AFTER_LIMITS.deskTimeoutMs）。 */
+  deskTimeoutMs?: number;
 }): Promise<number> {
   const now = deps.now();
   const due = await deps.store.due(now);
@@ -74,18 +76,24 @@ export async function noahAfterSweep(deps: AfterTell & {
   }
   // 送っている途中のまま残った行（受ける途中で落ちた）は、送り直さずに、次の合図で売り場の記録を確かめる。
   for (const item of due.stale) if (await deps.store.staleToUnknown(item.callId, now)) moved += 1;
-  for (const item of due.checks) {
-    const desk = deps.desk(item.source);
-    let seen: 'sent' | 'absent' | 'unknown' = 'unknown';
+  const ask = async (item: AfterItemRow): Promise<'sent' | 'absent' | 'unknown'> => {
     try {
-      const answer = desk?.receipt ? await desk.receipt({ ownerId: item.ownerId, kind: item.kind, order: item.order, item: item.item, key: item.callId }) : 'unknown';
-      seen = answer === 'sent' || answer === 'absent' ? answer : 'unknown';
-    } catch { seen = 'unknown'; }
+      const desk = deps.desk(item.source);
+      const answer = desk?.receipt ? await deskAnswer(() => desk.receipt!({ ownerId: item.ownerId, kind: item.kind, order: item.order, item: item.item, key: item.callId }), deps.deskTimeoutMs) : 'unknown';
+      return answer === 'sent' || answer === 'absent' ? answer : 'unknown';
+    } catch { return 'unknown'; }
+  };
+  // 確かめる（送らない）のは、いくつか同時に。1 件が返らなくても、時間で切って、残りを進める。
+  const answers: ('sent' | 'absent' | 'unknown')[] = [];
+  for (let at = 0; at < due.checks.length; at += L.deskParallel) answers.push(...await Promise.all(due.checks.slice(at, at + L.deskParallel).map(ask)));
+  for (const [index, item] of due.checks.entries()) {
+    const seen = answers[index];
     if (seen === 'sent') {
       if (await deps.store.finish(item.callId, ['unknown'], 'sent', now)) { moved += 1; await tell(item, 'sent', RESULT_TEXT.seen, 'seen'); await deps.sent?.(item.ownerId, item.agentId).catch(() => undefined); }
       continue;
     }
-    if (seen === 'absent') {
+    // 「無い」は、2 回続いた時だけ信じる。1 回目の後に、遅れて届く事がある（本人も送ると、相手に 2 回届く）。
+    if (seen === 'absent' && item.why === 'not_delivered') {
       // 確かに届いていない。Noah は送り直さない（門を通るのは 1 回だけ）。文は、本人が送る一覧へ回す。
       if (await deps.store.toOwner(item.callId, ['unknown'], 'not_delivered')) {
         moved += 1;
@@ -95,7 +103,7 @@ export async function noahAfterSweep(deps: AfterTell & {
       continue;
     }
     const checks = item.checks + 1;
-    if (!await deps.store.checked(item.callId, checks, checks < L.checkDelaysMs.length ? now + L.checkDelaysMs[checks] : null, now)) continue;
+    if (!await deps.store.checked(item.callId, checks, checks < L.checkDelaysMs.length ? now + L.checkDelaysMs[checks] : null, now, seen === 'absent')) continue;
     moved += 1;
     if (checks >= L.checkDelaysMs.length) {
       // 3 回だめ: その本人の、その売り場だけ休ませて、本人に知らせる。1 人の 1 件は、売り場が止まった証拠にならない（ほかの本人は止めない）。
@@ -133,13 +141,19 @@ const venuePage = (source: string, order: string): string | null => {
   const venue = Object.hasOwn(NOAH_HAND_SOURCES, source) ? NOAH_HAND_SOURCES[source] : null;
   return venue && venue.posting.test(order) ? venue.page(order.slice(order.indexOf('_') + 1)) : null;
 };
-/** 本人に見せる、短い理由（文は画面の辞書に置く）。 */
-export type AfterWhyGroup = 'rule' | 'ask' | 'look' | 'failed';
+/**
+ * 本人に見せる、短い理由（文は画面の辞書に置く）。rule: 売り場の決まりで、本人が送る。unread: 自動で送ってよいかを、決まりでまだ確かめられていない。desk: 自動で送る道（公式の口）が、まだ無い。
+ */
+export type AfterWhyGroup = 'rule' | 'unread' | 'desk' | 'ask' | 'look' | 'failed';
 const WHY_GROUP: Readonly<Record<AfterWhy, AfterWhyGroup>> = Object.freeze({
-  rule_forbidden: 'rule', rule_unknown: 'rule', rule_silent: 'rule', venue_manual: 'rule', owner_confirm: 'rule', owner_device: 'rule', no_desk: 'rule',
+  rule_forbidden: 'rule', rule_unknown: 'unread', rule_silent: 'rule', venue_manual: 'rule', owner_confirm: 'rule', owner_device: 'rule', no_desk: 'desk',
   ask_price: 'ask', ask_due: 'ask', ask_personal: 'ask', ask_person: 'ask', not_plain: 'look', message_unread: 'ask', send_failed: 'failed', not_delivered: 'failed',
 });
-export const afterWhyGroup = (why: AfterWhy | null): AfterWhyGroup => (why && Object.hasOwn(WHY_GROUP, why) ? WHY_GROUP[why] : 'rule');
+/** 売り場の表が「本人が送る」でも、その理由が「決まりを読めていない」（terms: unknown）なら、決まりのせいにしない。 */
+export function afterWhyGroup(why: AfterWhy | null, source: string): AfterWhyGroup {
+  if (why === 'venue_manual' && Object.hasOwn(NOAH_VENUES, source) && NOAH_VENUES[source].terms.state === 'unknown') return 'unread';
+  return why && Object.hasOwn(WHY_GROUP, why) ? WHY_GROUP[why] : 'rule';
+}
 
 export function createNoahHandsAfterApi(deps: NoahHandsAfterApiDeps) {
   const now = deps.now ?? Date.now;
@@ -150,7 +164,7 @@ export function createNoahHandsAfterApi(deps: NoahHandsAfterApiDeps) {
       // 開けない行（鍵が替わった時）は出さない。
       const p = row.cipher && deps.cipher ? await deps.cipher.open(owner, afterPayloadAad(row.callId), row.cipher).catch(() => null) as AfterPayload | null : null;
       if (!p || typeof p.text !== 'string') continue;
-      items.push({ callId: row.callId, kind: row.kind, venue: venueLabel(row.source), url: venuePage(row.source, row.order), order: row.order, item: row.item, why: row.why, group: afterWhyGroup(row.why), text: p.text, expiresAt: row.expiresAt });
+      items.push({ callId: row.callId, kind: row.kind, venue: venueLabel(row.source), url: venuePage(row.source, row.order), order: row.order, item: row.item, why: row.why, group: afterWhyGroup(row.why, row.source), text: p.text, expiresAt: row.expiresAt });
     }
     const payments = (await deps.store.payments(owner, { agentId })).map((p) => ({ id: p.id, venue: venueLabel(p.source), order: p.order, bankYen: p.bankYen, postedOn: p.postedOn, reconciledAt: p.reconciledAt }));
     return { open: true, ownerScope, items, payments };

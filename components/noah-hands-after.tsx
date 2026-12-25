@@ -12,15 +12,17 @@ import styles from './noah-standing.module.css';
 
 /** この画面を出す手（設計に、どれかがある Agent だけ）。 */
 export const NOAH_AFTER_HAND_NAMES: readonly string[] = ['earn.payment.readback', 'earn.reply.send', 'earn.delivery.submit'];
-type Group = 'rule' | 'ask' | 'look' | 'failed';
+type Group = 'rule' | 'unread' | 'desk' | 'ask' | 'look' | 'failed';
 type AfterView = {
   open: true; ownerScope: string;
-  items: { callId: string; kind: 'reply' | 'delivery'; venue: string; url: string | null; group: Group; text: string; expiresAt: number }[];
+  items: { callId: string; kind: 'reply' | 'delivery'; venue: string; url: string | null; order?: string; item?: string; group: Group; text: string; expiresAt: number }[];
   payments: { id: string; venue: string; order: string; bankYen: number; postedOn: string }[];
 };
 const KIND_LABEL: Record<'reply' | 'delivery', string> = { reply: '返信', delivery: '納品' };
 const GROUP_TEXT: Record<Group, string> = {
   rule: '売り場の決まりで、自動では送りません。あなたが送ってください。',
+  unread: 'この売り場の決まりで、自動の送信が許されているかを、まだ確かめられていません。あなたが送ってください。',
+  desk: 'この売り場へ自動で送る道が、まだありません。あなたが送ってください。',
   ask: '値段・納期・個人の情報に関わる話です。あなたが決めて、送ってください。',
   look: '受け取りの確認だけの返信ではないので、自動では送りません。中身を見て、あなたが送ってください。',
   failed: '自動では届きませんでした。あなたが送ってください。',
@@ -70,6 +72,7 @@ export default function NoahHandsAfter({ personalAgentId }: { personalAgentId: s
       <ul className={styles.rows}>{view.items.map(item => <li key={item.callId} className={styles.row} data-after-kind={item.kind}>
         <strong>{t(KIND_LABEL[item.kind])}</strong>
         <span>{t('{venue}・{until} まで', { venue: item.venue, until: time(item.expiresAt) })}</span>
+        {item.order && item.item && <span data-after-order="">{t(item.kind === 'reply' ? '受注 {order}・相手の文 {item} への返事' : '受注 {order}・{item} 版目の納品', { order: item.order, item: item.item })}</span>}
         <span>{t(GROUP_TEXT[item.group] ?? GROUP_TEXT.rule)}</span>
         <p className={styles.body} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.text}</p>
         <div className={styles.actions}>

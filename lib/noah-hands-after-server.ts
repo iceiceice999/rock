@@ -9,7 +9,7 @@ import { jevTrialNeeds, jevTrialVerdict } from './jev-trial.ts';
 import { NOAH_AFTER_LIMITS, afterDigester, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
 import { createNoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from './noah-hands-executors.ts';
-import type { HandName } from './noah-hands.ts';
+import type { HandArgs, HandName, ReplySendArgs } from './noah-hands.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
@@ -45,6 +45,20 @@ export function noahAfterJev(agents: { get(owner: string, agentId: string): Prom
   return async ({ ownerId, agentId, text }) => {
     const plan = (await agents.get(ownerId, agentId))?.plan;
     return noahAfterAcceptanceReadable(plan) ? jevTrialVerdict(acceptanceText(plan?.acceptance), text).verdict : 'unknown';
+  };
+}
+
+/**
+ * 本人が送る返信が、まだ待っている受注には、次の返信の下書きを作らない（印 reply_waiting）。
+ * 相手の文を読む口が無い売り場では、Agent が書いた相手の文の番号が本物かを確かめられない。番号を作れば、同じ文に下書きが何件もできてしまうため。
+ * 本人が答えた後（送った・送らない・期限）は、また作れる。相手の文を読める売り場では、止めない。
+ */
+export function noahAfterHeld(input: { db: D1Database; desk?: (source: string) => AfterDesk | null }) {
+  const store = createNoahHandsAfterStore({ db: input.db }), desk = input.desk ?? noahAfterDesk;
+  return async (ownerId: string, hand: HandName, args: HandArgs, now: number): Promise<string | null> => {
+    if (hand !== 'earn.reply.send') return null;
+    const { source, order } = args as ReplySendArgs;
+    return !desk(source)?.message && await store.replyWaiting(ownerId, source, order, now) ? 'reply_waiting' : null;
   };
 }
 
