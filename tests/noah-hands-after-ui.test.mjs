@@ -206,3 +206,26 @@ void test('止めている売り場の下書き: 「今、止めています」�
     assert.equal(new Set([source, ...['en', 'zh-CN', 'ko', 'es', 'ar'].map((locale) => noahTranslate(locale, source))]).size, 6);
   }
 });
+
+void test('押す所の大きさ: 「売り場の頁を開く」のリンクとボタンは、高さも幅も 44 px 以上の決まりを持つ（後ろの決まりで、小さくもしない）', async () => {
+  const css = readFileSync(new URL('../components/noah-standing.module.css', import.meta.url), 'utf8').replaceAll(/\/\*[\s\S]*?\*\//gu, '');
+  const px = (body, name) => [...body.matchAll(new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`, 'gu'))].map((m) => Number(/^(\d+(?:\.\d+)?)px$/u.exec(m[1].trim())?.[1] ?? Number.NaN));
+  /** その印に当たる決まりの、中身を全部（狭い画面の決まりの中の物も）。 */
+  const rules = (selector) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].filter((m) => m[1].split(',').some((s) => s.trim() === selector)).map((m) => m[2]);
+  for (const selector of ['.actions a', '.panel button']) {
+    const bodies = rules(selector).join(';');
+    for (const name of ['min-height', 'min-width']) {
+      const sizes = px(bodies, name);
+      assert.ok(sizes.length >= 1 && sizes.every((size) => size >= 44), `${selector} ${name}: ${sizes.join()}`);
+    }
+    for (const name of ['max-height', 'height']) assert.ok(px(bodies, name).every((size) => size >= 44), `${selector} ${name}`);
+  }
+  // 行の中の文字（inline）のままでは、高さの決まりが効かない。
+  assert.match(rules('.actions a').join(';'), /(?:^|;)\s*display\s*:\s*(?:inline-)?(?:flex|block)\b/u);
+  // 画面のリンクは、その決まりが当たる場所（actions）の中だけにある。
+  const page = screen({ now: NOW, fetch: () => ({ body: view({ items: [ITEM], stopped: [{ ...ITEM, callId: 'c2' }] }) }) }).mount('components/noah-hands-after.tsx', { personalAgentId: agentId });
+  await page.tick(0);
+  const links = (node) => (Array.isArray(node) ? node.flatMap(links) : node && typeof node === 'object' ? [...(node.type === 'a' ? [node] : []), ...links(node.props?.children)] : []);
+  const inside = page.nodes().filter((node) => node.props?.className === 'actions').flatMap((node) => links(node.props.children));
+  assert.deepEqual([page.find('a').length, inside.length], [2, 2]);
+});
