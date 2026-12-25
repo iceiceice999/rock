@@ -4,6 +4,8 @@
 
 [制作記録](build-log.md) · [実機の障害記録と再試験手順](troubleshooting.md)
 
+[すれ違いで機能を受け取る設計書](../encounter/README.md)（設計だけ。未実装）
+
 ## Codex と Claude に声で質問する
 
 登録済みCardputer ADVのUSB接続とMac版Eveの音声認識を使う。通常のEveと声の照合モードを終了し、Macで `Start-Codex-Claude.command` を開く。通常のEveの設定は変更しない。
