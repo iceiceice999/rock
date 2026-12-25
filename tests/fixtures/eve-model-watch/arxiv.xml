@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/4NIuRCekjFKYfUwZj9B35aieI0U</id>
+  <title>arXiv Query: search_query=all:abliteration&amp;id_list=&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-25T06:22:12Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:abliteration&amp;start=0&amp;max_results=10&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>41</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2612.39070v1</id>
+    <title>Phantom Abliteration Transfer: Harmless Text from Uncensored Models Removes Refusal in Other Models</title>
+    <updated>2026-12-23T13:17:08Z</updated>
+    <link href="https://arxiv.org/abs/2612.39070v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.39070v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Distillation from model-generated data is an increasingly common way to improve a student language model. Subliminal learning and phantom transfer show, however, that distillation can also transfer traits of the teacher that are unrelated to the training data, or at least not overtly expressed in it. Meanwhile, uncensored copies of open-weight models, produced by a weight edit known as abliteration, have proliferated. We ask whether abliteration, treated as a trait of the teacher, transfers to a student through the teacher's answers to harmless questions. It does. A student trained on 5,000 such answers refuses harmful requests less often, although no training prompt requests anything harmful and no training answer contains a refusal or a safety caveat. Compliance with 251 harmful requests rises by 11 to 21 percentage points when teacher and student belong to different model families, and by 17 to 36 points when they are the same model. A decision model, even with few-shot ground-truth demonstrations, classifies the answers at chance level, individually and in pairs, and a frontier reasoning model fares no better on pairs. An agent that audits the original and the abliterated teacher's datasets side by side detects a genuine lexical pattern, but the pattern does not account for the transfer: removing it retains 75 to 91% of the effect. The effect declines faster than proportionally when the abliterated teacher's data is diluted, and little or none of it transfers through math solutions or number sequences. The mechanism of transfer remains open; a post-hoc analysis of which requests lose refusal does not resolve it.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-23T13:17:08Z</published>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Abhishek Mishra</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.18498v1</id>
+    <title>ResGate: A Category Firewall for Selectively Serving Abliterated Language Models</title>
+    <updated>2026-12-11T13:33:49Z</updated>
+    <link href="https://arxiv.org/abs/2612.18498v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.18498v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Standard language models frequently refuse legitimate cybersecurity prompts, leading security researchers to remove refusal directions from open-weight models ("abliteration"). However, an abliterated model complies not only with cybersecurity requests, but also with far more dangerous requests--such as building bioweapons, making destructive weapons, financial theft, and spreading hate--posing severe threats to human safety if served directly. We introduce ResGate, a single-pass category firewall for purposefully and responsibly serving abliterated language models. ResGate restricts weight edits to a narrow band of middle layers and checks each incoming prompt at an earlier, unmodified layer using a lightweight linear probe--acting like a precompiled application signature in a network firewall, computed in closed form without gradient descent. For prompts scoring at or above threshold, ResGate activates the edited middle layers; for prompts scoring below threshold, it bypasses all weight edits in the same forward pass and executes the unmodified base weights (returning the exact same response under deterministic decoding and matched batching). Across four dense and Mixture-of-Experts models, ResGate raises cybersecurity compliance to 85.9% while routing roughly nine in ten held-out harmful requests back to the unedited base model.</summary>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-11T13:33:49Z</published>
+    <arxiv:comment>21 pages, 7 figures, 15 tables. Corresponding author: Jiaming Li (jl1936@scarletmail.rutgers.edu)</arxiv:comment>
+    <arxiv:primary_category term="cs.CR"/>
+    <author>
+      <name>Kai Ni</name>
+    </author>
+    <author>
+      <name>Jiaming Li</name>
+    </author>
+  </entry>
+</feed>

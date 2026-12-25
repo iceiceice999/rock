@@ -1,0 +1,148 @@
+[
+  {
+    "paper": {
+      "id": "2612.39004",
+      "authors": [
+        {
+          "_id": "6b2cee35f90a61e7fbe02da8",
+          "user": {
+            "_id": "654fb47e43baee6b4dee94e5",
+            "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/654fb47e43baee6b4dee94e5/Cwbf-5uCNg9s2CFnQ0F_z.jpeg",
+            "isPro": false,
+            "fullname": "Hicham El Kaissi",
+            "user": "hichamelkaissi",
+            "type": "user",
+            "name": "hichamelkaissi"
+          },
+          "name": "Hicham El Kaissi",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-12-24T16:44:53.686Z",
+          "hidden": false
+        }
+      ],
+      "publishedAt": "2026-12-23T00:00:00.000Z",
+      "submittedOnDailyAt": "2026-12-24T00:00:00.000Z",
+      "title": "The Economic and Financial Foundational Ontology: From Economic Claims to Warranted Conclusions",
+      "submittedOnDailyBy": {
+        "_id": "654fb47e43baee6b4dee94e5",
+        "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/654fb47e43baee6b4dee94e5/Cwbf-5uCNg9s2CFnQ0F_z.jpeg",
+        "isPro": false,
+        "fullname": "Hicham El Kaissi",
+        "user": "hichamelkaissi",
+        "type": "user",
+        "name": "hichamelkaissi"
+      },
+      "summary": "Studies in economics and finance can use the same term for different quantities or agree on an estimate while sharing the assumption that governs its interpretation. The Economic and Financial Foundational Ontology (EFFO) connects economic propositions to their models, measurements and evidential warrants. It spans four foundations, eight core modules and 39 subject areas (1,905 classes, 493 object properties). An executable epistemic gate evaluates each proposed use of a finding, and an answer X-ray traces the decision to the exact wording it affects. We evaluated EFFO using OWL 2 DL reasoning, SHACL validation and controlled contrasts. The gate licensed independent corroboration in only one of eight configurations. In a separate synthetic payroll case, it withheld corroboration when two studies shared an identifying assumption. Two literature cases trace agreement on US markups to a common estimate and identify the evidence still needed to transfer supplier-credit findings to strategic interbank payment delays.",
+      "upvotes": 1,
+      "discussionId": "6b2cee35f90a61e7fbe02da9",
+      "githubRepo": "https://github.com/hichamelkaissi/effo",
+      "githubRepoAddedBy": "user",
+      "githubStars": 0
+    },
+    "publishedAt": "2026-12-22T19:00:00.000Z",
+    "title": "The Economic and Financial Foundational Ontology: From Economic Claims to Warranted Conclusions",
+    "summary": "Studies in economics and finance can use the same term for different quantities or agree on an estimate while sharing the assumption that governs its interpretation. The Economic and Financial Foundational Ontology (EFFO) connects economic propositions to their models, measurements and evidential warrants. It spans four foundations, eight core modules and 39 subject areas (1,905 classes, 493 object properties). An executable epistemic gate evaluates each proposed use of a finding, and an answer X-ray traces the decision to the exact wording it affects. We evaluated EFFO using OWL 2 DL reasoning, SHACL validation and controlled contrasts. The gate licensed independent corroboration in only one of eight configurations. In a separate synthetic payroll case, it withheld corroboration when two studies shared an identifying assumption. Two literature cases trace agreement on US markups to a common estimate and identify the evidence still needed to transfer supplier-credit findings to strategic interbank payment delays.",
+    "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.39004.png",
+    "numComments": 2,
+    "submittedBy": {
+      "_id": "654fb47e43baee6b4dee94e5",
+      "avatarUrl": "https://cdn-avatars.huggingface.co/v1/production/uploads/654fb47e43baee6b4dee94e5/Cwbf-5uCNg9s2CFnQ0F_z.jpeg",
+      "fullname": "Hicham El Kaissi",
+      "name": "hichamelkaissi",
+      "type": "user",
+      "isPro": false,
+      "isHf": false,
+      "isHfAdmin": false,
+      "isMod": false,
+      "isUserFollowing": false
+    },
+    "isAuthorParticipating": true
+  },
+  {
+    "paper": {
+      "id": "2612.23287",
+      "authors": [
+        {
+          "_id": "6b221aec5ee625b5b3551ceb",
+          "user": {
+            "_id": "6adac7b0a8efcd861328a29c",
+            "avatarUrl": "/avatars/6adac7b0a8efcd861328a29c.svg",
+            "isPro": false,
+            "fullname": "Mohammed Mazin",
+            "user": "maaz1n",
+            "type": "user",
+            "name": "maaz1n"
+          },
+          "name": "Mohammed Mazin",
+          "status": "claimed_verified",
+          "statusLastChangedAt": "2026-12-24T08:45:03.701Z",
+          "hidden": false
+        },
+        {
+          "_id": "6b221aec5ee625b5b3551cec",
+          "name": "Mishal Muneer",
+          "hidden": false
+        }
+      ],
+      "publishedAt": "2026-12-14T00:00:00.000Z",
+      "submittedOnDailyAt": "2026-12-24T00:00:00.000Z",
+      "title": "Meta-Learning Adaptations for Pretrained Language Models",
+      "submittedOnDailyBy": {
+        "_id": "6adac7b0a8efcd861328a29c",
+        "avatarUrl": "/avatars/6adac7b0a8efcd861328a29c.svg",
+        "isPro": false,
+        "fullname": "Mohammed Mazin",
+        "user": "maaz1n",
+        "type": "user",
+        "name": "maaz1n"
+      },
+      "summary": "Can a language model learn a classification task from examples once and then classify new cases without reading those examples again? We train the Experience Updater, a 7.9-million-parameter network that predicts how each example should change one layer of a frozen language model. Ridge regression combines these predictions into a single update. With 32 examples per task, the updated model reaches 74.9% accuracy across 53 public tasks, a gain of 4.7 percentage points over prompting (95% interval 0.8 to 8.7). A linear classifier on features from the same layer reaches 77.8%, although it loses more accuracy when we corrupt the labels. On a private expense classification task, the default update reduces accuracy in two time periods, showing the risk of using one strength for every task.",
+      "upvotes": 3,
+      "discussionId": "6b221aed5ee625b5b3551ced",
+      "projectPage": "https://thewariend.com/research/experience-updater",
+      "ai_summary": "A 7.9-million-parameter Experience Updater uses ridge regression to turn 32 examples into a single layer update for a frozen language model, reaching 74.9% accuracy across 53 tasks but risking accuracy loss when one update strength is applied to all tasks.",
+      "ai_keywords": [
+        "Experience Updater",
+        "frozen language model",
+        "Ridge regression",
+        "model update",
+        "prompting",
+        "linear classifier",
+        "label corruption",
+        "layer-wise update"
+      ],
+      "ai_summary_model": "deepseek-ai/DeepSeek-V4.1-Flash",
+      "organization": {
+        "_id": "6b09b4c88b2bad9f6be9c459",
+        "name": "thewariend",
+        "fullname": "TheWariend",
+        "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/6adac7b0a8efcd861328a29c/jVCe_sNV34Q2uM-Dyr335.png"
+      }
+    },
+    "publishedAt": "2026-12-13T19:00:00.000Z",
+    "title": "Meta-Learning Adaptations for Pretrained Language Models",
+    "summary": "Can a language model learn a classification task from examples once and then classify new cases without reading those examples again? We train the Experience Updater, a 7.9-million-parameter network that predicts how each example should change one layer of a frozen language model. Ridge regression combines these predictions into a single update. With 32 examples per task, the updated model reaches 74.9% accuracy across 53 public tasks, a gain of 4.7 percentage points over prompting (95% interval 0.8 to 8.7). A linear classifier on features from the same layer reaches 77.8%, although it loses more accuracy when we corrupt the labels. On a private expense classification task, the default update reduces accuracy in two time periods, showing the risk of using one strength for every task.",
+    "thumbnail": "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.23287.png",
+    "numComments": 2,
+    "submittedBy": {
+      "_id": "6adac7b0a8efcd861328a29c",
+      "avatarUrl": "/avatars/6adac7b0a8efcd861328a29c.svg",
+      "fullname": "Mohammed Mazin",
+      "name": "maaz1n",
+      "type": "user",
+      "isPro": false,
+      "isHf": false,
+      "isHfAdmin": false,
+      "isMod": false,
+      "followerCount": 1,
+      "isUserFollowing": false
+    },
+    "organization": {
+      "_id": "6b09b4c88b2bad9f6be9c459",
+      "name": "thewariend",
+      "fullname": "TheWariend",
+      "avatar": "https://cdn-avatars.huggingface.co/v1/production/uploads/6adac7b0a8efcd861328a29c/jVCe_sNV34Q2uM-Dyr335.png"
+    },
+    "isAuthorParticipating": true
+  }
+]
