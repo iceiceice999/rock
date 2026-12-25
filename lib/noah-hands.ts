@@ -67,7 +67,11 @@ export const NOAH_HAND_LEDGER: Readonly<Record<HandName, HandEntry>> = Object.fr
     prompt: 'Send one proposal to one posting. The text must say that AI is used and that a person checks the work before delivery. No URLs.',
     args: '{"source":"<source id>","posting":"<posting id>","offer":"<offer id>","priceYen":<integer>,"dueOn":"YYYY-MM-DD","text":"<200-3000 characters>"}',
   },
-  'earn.reply.send': { kind: 'send', status: 'planned', label: '返信を送る', summary: '依頼者への返信（予定。まだ使えません）。', prompt: '', args: '' },
+  'earn.reply.send': {
+    kind: 'send', status: 'ready', label: '返信を送る', summary: '依頼者の文 1 つに、返信を 1 回だけ出します。売り場の決まりで自動にできない時と、値段・納期・個人の情報の話の時は、文を作り、本人が送ります。',
+    prompt: 'Answer one client message once. Write only the reply text. Do not change the price or the deadline, and do not give or ask for personal or contact details: those go to the owner. Where the venue does not allow automatic replies, the owner sends your text.',
+    args: '{"source":"<source id>","order":"<posting id you proposed to>","message":"<client message id>","text":"<1-2000 characters>"}',
+  },
   'earn.delivery.submit': { kind: 'send', status: 'planned', label: '納品する', summary: '納品物を送る（予定。まだ使えません）。', prompt: '', args: '' },
   'earn.payment.readback': {
     kind: 'read', status: 'ready', label: '入金を読み戻す', summary: '受注 1 つについて、売り場の入金の記録と、口座の着金を照らします。読むだけで、お金は動かしません。',
