@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
+import * as workPanels from '../lib/noah-work-panels.ts';
 import * as cloudContract from '../lib/noah-cloud-contract.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
 import * as offlineModule from '../components/noah-cloud-offline.ts';
@@ -39,7 +40,7 @@ function cloud() {
 }
 /** 画面の台を 1 つ（1 つのタブ）。端末の記録（storage）は、渡せば別の画面と共有する（閉じて開き直した時）。 */
 function tab(server, { storage = memoryStorage(), navigator = { onLine: true }, now, extra = {} } = {}) {
-  const modules = { '@/lib/noah-cloud-contract': cloudContract, '@/lib/owner-intent': ownerIntent, './noah-ready-detail': { default: () => null }, './noah-workspace-panel': { default: () => null }, './noah-schedules': { default: () => null }, ...extra };
+  const modules = { '@/lib/noah-work-panels': workPanels, '@/lib/noah-cloud-contract': cloudContract, '@/lib/owner-intent': ownerIntent, './noah-ready-detail': { default: () => null }, './noah-workspace-panel': { default: () => null }, './noah-schedules': { default: () => null }, ...extra };
   const ui = screen({ navigator, modules, fetch: request => server.handle(request), ...(now ? { now } : {}) });
   const book = offlineModule.createNoahCloudOffline({
     storage: () => storage, now: () => ui.time(), online: () => navigator.onLine !== false, locks: () => undefined, listen: () => () => {},

@@ -4,10 +4,14 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { screen } from './fixtures/noah/screen.mjs';
+import { screen as baseScreen } from './fixtures/noah/screen.mjs';
+import * as workPanels from '../lib/noah-work-panels.ts';
 import * as intent from '../lib/owner-intent.ts';
 import * as cloud from '../lib/noah-cloud-contract.ts';
 import * as engineering from '../lib/noah-engineering.ts';
+
+/** 画面の試験の台に、コマの lib の本物を足す（通信も保存もしない式だけ）。 */
+const screen = options => baseScreen({ ...options, modules: { '@/lib/noah-work-panels': workPanels, ...options.modules } });
 
 const owner = await intent.ownerScopeFor('standing-ui');
 const agentId = 'b535ad77-8070-4019-9ed6-ba9ba224cd03';
@@ -269,4 +273,20 @@ void test('the pump sits next to the Noah shell in the Noah layout and the avoad
   assert.ok(home.includes('<NoahShell mode="public"><NoahHome mode="public" /></NoahShell><NoahStandingPump />'), 'avoado.si のホームでも、殻のすぐ後ろに置く');
   assert.equal(source('components/noah-shell.tsx').includes('NoahStandingPump'), false, '殻には置かない');
   assert.equal(source('app/connect/device/page.tsx').includes('NoahStandingPump'), false, '短い間だけ開く頁には置かない');
+});
+
+// 漫画のコマの部品へ渡した値を見るための、差し替え。
+const panelProps = () => { const seen = []; return { seen, './noah-work-panels': { NoahWorkPanels: props => { seen.push(props); return { type: 'work-panels', props: {}, key: null }; } } }; };
+void test('続けて任せる画面: コマを状態の文より前に出し、今日の回数を渡す。看板と話の番号は渡さない', async () => {
+  const { seen, ...stub } = panelProps();
+  const ui = screen({ now: NOW, localStorage: memoryStore(), modules: stub, fetch: () => ({ body: view({ agents: [agent({ runsToday: 3 })], messages: [ask()] }) }) });
+  const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId });
+  await page.tick(0);
+  const status = page.nodes(page.nodes().find(node => node.props['data-standing-state']));
+  assert.equal(status.findIndex(node => node.type === 'work-panels') < status.findIndex(node => node.type === 'p'), true);
+  const { run, ...others } = seen.at(-1);
+  assert.deepEqual(others, {});
+  assert.equal(run.today.runs, 3);
+  assert.equal(run.steps[0].wait.reason, 'input', '答えを待つ質問がある時は、あなたの番');
+  assert.notEqual(run.state, 'succeeded');
 });

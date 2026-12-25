@@ -287,7 +287,7 @@ void test('CLI quota rejection does not retry or charge and saved results remain
   w.admission(429);
   const asks = createNoahAskApi({ ...w.f.deps, authenticate: async () => 'owner-a', reviewers: [],
     flags: parseNoahFlags({ NOAH_INTAKE_PUBLIC: 'true', NOAH_ASK_FORM: 'true' }), cloudApi: w.api });
-  const ui = screen({ modules: { ...savedModules, './noah-ready-detail': { default: () => null }, '@/lib/noah-cloud-contract': cloudContract, '@/lib/owner-intent': ownerIntent, '@/lib/noah-ask-view': askView },
+  const ui = screen({ modules: { '@/lib/noah-work-panels': await import('../lib/noah-work-panels.ts'), ...savedModules, './noah-ready-detail': { default: () => null }, '@/lib/noah-cloud-contract': cloudContract, '@/lib/owner-intent': ownerIntent, '@/lib/noah-ask-view': askView },
     fetch: async ({url, method, body}) => {
       let response;
       if (method === 'POST') response = await w.request(body);

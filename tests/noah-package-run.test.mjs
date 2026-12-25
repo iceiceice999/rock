@@ -769,3 +769,21 @@ void test('画面で条件と上限を設定し、受領した成果を再入力
   assert.equal(page.find('textarea')[0].props.value, '# https://example.org/a\n本文');
   assert.equal(calls(w, 1).length, 1);
 });
+
+void test('画面: 終わった時だけ、最後の成果の題を看板として渡す。動いている間は渡さない', async (t) => {
+  const { w } = await setup(t);
+  await connectUser(w, 1, 2);
+  const detail = await detailOf(w), pending = [], seen = [];
+  const modules = { ...MODULES, './noah-work-panels': { NoahWorkPanels: (props) => { seen.push(props); return { type: 'work-panels', props: {}, key: null }; } } };
+  const page = screen({ modules, fetch: browserFor(w, USER, { waitUntil: (work) => { pending.push(work); } }), now: w.f.time() }).mount('components/noah-package-run.tsx', { detail });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '保育園');
+  await page.submit(page.find('form')[0]);
+  assert.ok(seen.length);
+  for (let n = 0; n < 8 && seen.at(-1).run.state !== 'succeeded'; n += 1) { await Promise.all(pending.splice(0)); await page.tick(2_500); }
+  const running = seen.filter((props) => props.run.state !== 'succeeded'), done = seen.at(-1);
+  assert.ok(running.length && running.every((props) => props.sign === null));
+  assert.equal(done.run.state, 'succeeded');
+  assert.ok(done.sign.title);
+  assert.ok(page.nodes().findIndex((node) => node.type === 'work-panels') < page.nodes().findIndex((node) => node.type === 'ol'));
+});

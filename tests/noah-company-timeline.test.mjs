@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { companyReport, draft, runJobs } from '../scripts/eve-amc.mjs';
 import { approveGoalCycle } from '../scripts/amc-goal-cycle.mjs';
+import * as workPanels from '../lib/noah-work-panels.ts';
 import { companyStats, companyTimeline, eveCompanies, measuredRows, myCompanies, publicCompanies } from '../lib/noah-company-timeline.ts';
 
 const example = name => readFileSync(new URL('../examples/eve-agent-engineering/' + name, import.meta.url),'utf8');
@@ -78,7 +79,7 @@ void test('Noah timeline keeps public, personal and local records separate',asyn
   const ask = {agentId:'id',host:'Private studio',mode:'agent',updatedAt:10,state:'succeeded',id:'one',workId:'1',result:'SECRET'};
   let signedOut = false, partial = false;
   const ui = screen({
-    modules:{'@/lib/noah-company-timeline':{companyStats,companyTimeline,eveCompanies,measuredRows,myCompanies,publicCompanies}},
+    modules:{'@/lib/noah-work-panels':workPanels,'@/lib/noah-company-timeline':{companyStats,companyTimeline,eveCompanies,measuredRows,myCompanies,publicCompanies}},
     fetch:async ({url})=>{
       if (url.startsWith('/api/noah/feed?')) return partial ? {status:503,body:{}} : {body:{entries:[entry],ownerScope:'a'}};
       if (url==='/api/noah/combinations') return {body:[listing]};
@@ -109,4 +110,26 @@ void test('Noah timeline keeps public, personal and local records separate',asyn
   assert.match(page.text(),/公開版を読み込めません/);
   assert.equal(page.find('dl').length,0);
   assert.equal(page.find('article').length,1);
+});
+
+void test('活動記録: 応答が届いた依頼の行だけに、終わりの 1 枚を小さく、状態の文より前に出す。成果の文字は渡さない',async ()=>{
+  const {screen} = await import('./fixtures/noah/screen.mjs');
+  const seen = [];
+  const base = {agentId:'id',host:'studio.test',mode:'agent',updatedAt:10,workId:'1'};
+  const asks = [{...base,id:'done',state:'succeeded',result:'SECRET'},{...base,id:'wait',workId:'2',updatedAt:9,state:'running'},{...base,id:'bad',workId:'3',updatedAt:8,state:'failed'}];
+  const ui = screen({
+    modules:{'@/lib/noah-work-panels':workPanels,'@/lib/noah-company-timeline':{companyStats,companyTimeline,eveCompanies,measuredRows,myCompanies,publicCompanies},
+      './noah-work-panels':{NoahWorkPanels:props=>{seen.push(props);return {type:'work-panels',props:{},key:null};}}},
+    fetch:async ({url})=>url==='/api/noah/ask' ? {body:{asks,ownerScope:'a'}} : {body:url==='/api/noah/combinations' ? [] : {entries:[{toolId:'art',name:'Photo',publishedAt:100,isAgent:true,packageKey:'app1',version:'1.0'}],ownerScope:'a'}},
+  });
+  const page=ui.mount('components/noah-company-timeline.tsx',{cards:[{id:'id',name:'写真係'}]});
+  await page.flush();
+  assert.equal(page.find('article').length,1);
+  assert.equal(seen.length,0,'公開情報は仕事の記録ではない');
+  await page.click('自分の依頼');
+  assert.deepEqual(page.find('article').map(row=>page.nodes(row).some(node=>node.type==='work-panels')),[true,false,false]);
+  const nodes = page.nodes(page.find('article')[0]);
+  assert.ok(nodes.findIndex(node=>node.type==='work-panels') < nodes.findIndex(node=>node.props['data-stage']));
+  assert.ok(seen.every(props=>props.compact===true && !('sign' in props) && props.run.state==='succeeded'));
+  assert.deepEqual({...seen.at(-1).run.steps[0].agent},{id:'id',name:'写真係'});
 });

@@ -9,6 +9,8 @@ import type { NoahFeedPage } from '@/lib/noah-feed';
 import type { NoahAskItem } from '@/lib/noah-ask-view';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useNoahLocale } from './noah-locale';
+import { noahPanelRunFromCloud } from '@/lib/noah-work-panels';
+import { NoahWorkPanels } from './noah-work-panels';
 import pins from './noah-pins.module.css';
 import styles from './noah-company-timeline.module.css';
 
@@ -188,6 +190,11 @@ function CompanyList({source,retry,cards}:Directory & {source:CompanySource;retr
               <time dateTime={new Date(row.at).toISOString()}>{row.stage==='catalog' ? t('確認日') + ' ' + format.format(row.at) :
                 new Date(row.at).toLocaleString(locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time>
             </div>
+            {/* 終わりの 1 枚だけ。応答が届いた依頼と、本人が受け入れた記録の行に出す（成果の文字は渡さない）。 */}
+            {(row.stage === 'returned' || row.stage === 'accepted') && !row.replay && [row.company.slice(row.company.indexOf(':') + 1)]
+              .map(id => ({ id, name: cards?.find(card => card.id === id || card.feedbackId === id)?.name }))
+              .map(({ id, name }) => noahPanelRunFromCloud({ state: 'returned' }, name ? { id, name } : null))
+              .map(run => run && <NoahWorkPanels key="panels" compact run={run} />)}
             <strong className={styles.status} data-stage={row.stage}>{row.replay && t('模擬回答') + ' · '}{t(row.label)} {row.stage==='release' && row.text}</strong>
             {row.stage!=='release' && row.text && <p dir="auto">{row.roles ? row.text.replace(/^## 担当[0-9]+\n/gm,'') : row.text}</p>}
             {row.roles && <details><summary>{t('担当と試行回数')} · {row.roles.length}</summary>

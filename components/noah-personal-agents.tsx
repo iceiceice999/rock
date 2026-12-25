@@ -69,7 +69,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       detailsLabel={t('このAgentに任せること')}
       documentation={<div id="noah-personal-use" className={detail.usage} tabIndex={-1}>
         <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
-          personal={{ id: agent.id, input: agent.input, ownerScope: view.ownerScope }} />
+          personal={{ id: agent.id, name: agent.name, input: agent.input, ownerScope: view.ownerScope }} />
         <Link className={detail.back} href="/noah/engineering?personal=list">{t('自分用Agentの一覧')}</Link>
       </div>}
     >

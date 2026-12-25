@@ -19,7 +19,11 @@ import { noahPageTab } from '../lib/noah-page-routes.ts';
 import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
 import { world, familyId, hostOf, uuid } from './fixtures/noah/connect-world.mjs';
 import * as profileContract from '../lib/noah-profile-contract.ts';
-import { screen } from './fixtures/noah/screen.mjs';
+import { screen as baseScreen } from './fixtures/noah/screen.mjs';
+import * as workPanels from '../lib/noah-work-panels.ts';
+
+/** 画面の試験の台に、コマの lib の本物を足す（通信も保存もしない式だけ）。 */
+const screen = options => baseScreen({ ...options, modules: { '@/lib/noah-work-panels': workPanels, ...options.modules } });
 
 const MODULES = { '@/lib/noah-profile-contract':profileContract, '@/lib/owner-intent': ownerIntent, '@/lib/noah-ready-view': view, '@/lib/noah-ask-view': askView, '@/lib/noah-bot-notice': botNotice, '@/lib/noah-form': formLib };
 const DETAIL = 'components/noah-ready-detail.tsx';
@@ -538,4 +542,23 @@ void test('an owner opens one saved result and later sees its approved earnings,
   delete ask.revenueReceipt;
   await page.tick(15000);
   assert.equal(findPanel(), undefined);
+});
+
+// 漫画のコマの部品へ渡した値を見るための、差し替え。
+const panelProps = () => { const seen = []; return { seen, './noah-work-panels': { NoahWorkPanels: props => { seen.push(props); return { type: 'work-panels', props: {}, key: null }; } } }; };
+void test('頼む画面: 受け付けの応答から、コマを「受け付けました」の文より前に出す。終わっていない依頼に看板を渡さず、通信を増やさない', async (t) => {
+  const { seen, ...stub } = panelProps();
+  Object.assign(MODULES, stub);
+  t.after(() => { for (const key of Object.keys(stub)) delete MODULES[key]; });
+  const view = await opened(t, mcpServer({ tools: [lookup] }), { background: true });
+  await view.page.change(view.field('Player'), 'ichiro');
+  assert.equal(seen.length, 0, '頼む前は出さない');
+  await view.page.submit(view.form());
+  const nodes = view.page.nodes(view.form());
+  const panels = nodes.findIndex(node => node.type === 'work-panels'), notice = nodes.findIndex(node => node.type === 'output');
+  assert.ok(panels >= 0 && panels < notice);
+  assert.equal(seen.at(-1).run.state, 'waiting');
+  assert.equal(seen.at(-1).run.steps[0].agent.id, familyId(1));
+  assert.ok(seen.every(props => !props.sign));
+  assert.equal(asksSent(view.ui).length, 1);
 });

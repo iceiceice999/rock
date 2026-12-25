@@ -22,6 +22,7 @@ import * as currencyFormat from '../../../lib/currency-format.ts';
 // 部品のファイルを TypeScript で JS に直し、小さな React の代わり（関数の部品を入れ子で描く・useState・useRef・useEffect を、木の中の場所ごとに持つ）で動かす。
 // fetch・sessionStorage・location・時計（setTimeout・setInterval）は、試験が渡す物。見た目（CSS）は確かめない。確かめるのは、出る文・押せる物・送る要求。
 import * as pins from '../../../lib/noah-pins.ts';
+import * as workPanelsLib from '../../../lib/noah-work-panels.ts';
 import * as pinVideo from '../../../lib/noah-pin-video.ts';
 import * as pinScene from '../../../lib/noah-pin-scene.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
@@ -214,6 +215,7 @@ export function screen(options = {}) {
       if (id === 'lucide-react') return new Proxy({}, { get: (_, name) => String(name) });
       if (id.endsWith('.module.css')) return { default: new Proxy({}, { get: (_, name) => String(name) }) };
       if (options.modules?.[id]) return id === 'next/navigation' ? { usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? ''), ...options.modules[id] } : options.modules[id];
+      if (id === '@/lib/noah-work-panels') return workPanelsLib;
       if (id === 'next/dynamic') return { default: () => props => jsx('dynamic-component', props) };
       if (id === '@/lib/noah-collection') return collection;
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };

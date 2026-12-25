@@ -19,6 +19,8 @@ import NoahLoading from './noah-loading';
 import NoahCompanionPortrait, { type NoahCompanionMood } from './noah-companion-portrait';
 import { agentCharacterId, noahCharacter } from '@/lib/noah-companion';
 import Link from 'next/link';
+import { noahPanelRunFromAsk, noahPanelSign } from '@/lib/noah-work-panels';
+import { NoahWorkPanels } from './noah-work-panels';
 import {
   NOAH_ASK_TEXT,
   noahAskRowView,
@@ -412,6 +414,8 @@ export default function NoahWorkList({
                 className={ui.task}
                 data-attention={group.label === '確認待ち'}
               >
+                {/* 漫画のコマ（R-eve-work-panels-01）: 一覧なので 1 枚だけを小さく。記録から毎回組み、新しく通信しない。看板は、本人の一覧の、終わった仕事だけ。 */}
+                {(() => { const panelRun = noahPanelRunFromAsk(ask, null); return panelRun && <NoahWorkPanels run={panelRun} compact sign={panelRun.state === 'succeeded' ? noahPanelSign(ask) : null} />; })()}
                 <Link href={noahWorkHref(ask.id)}>
                   <div className={ui.taskHead}>
                     {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId}/> : <FileText size={25} />}

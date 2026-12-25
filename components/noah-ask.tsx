@@ -21,7 +21,9 @@ import {
 import { noahFormArgs, type NoahFormField, type NoahToolForm } from '@/lib/noah-form';
 import { NOAH_READY_TEXT } from '@/lib/noah-ready-view';
 import type { NoahDetailStarter } from '@/lib/noah-detail-starter';
+import { noahPanelRunFromAsk } from '@/lib/noah-work-panels';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { NoahWorkPanels } from './noah-work-panels';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
@@ -165,6 +167,8 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
   const [values, setValues] = useState<Record<string, NoahFieldValue> | null>(null);
   const [problem, setProblem] = useState<{ field: string; message: string } | null>(null), [confirming, setConfirming] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  // 漫画のコマの元: 「頼む」の応答にある状態だけ（成果の文は持たない）。本人の印が変わったら使わない。
+  const [receipt, setReceipt] = useState<(Parameters<typeof noahPanelRunFromAsk>[0] & { ownerScope: string | null }) | null>(null);
   // 応答が届かなかった「頼む」は、押し直した時に、同じ操作 ID で送る（同じ依頼が 2 つにならない）。応答が届いたら、次は新しい ID。
   const operation = useRef<{ id: string; body: string } | null>(null);
   const fields = form?.fields ?? [];
@@ -176,7 +180,7 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
 
   async function send(input: Record<string, NoahFieldValue>, confirmed: boolean) {
     if (busy || blocked) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice(''); setReceipt(null);
     const request = { connectionId, form: { tool: tool.name, toolSha256: tool.sha256, input, ...(confirmed ? { confirm: true } : {}) } };
     const content = JSON.stringify(request);
     const askId = operation.current?.body === content ? operation.current.id : crypto.randomUUID();
@@ -189,8 +193,9 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
           method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) },
           body: JSON.stringify({ id: askId, ...request, screen: noahScreenKind(window.innerWidth) }),
         });
-        const body = await response.json() as { error?: string };
+        const body = await response.json() as { error?: string } & Partial<NonNullable<Parameters<typeof noahPanelRunFromAsk>[0]>>;
         status = response.status; failure = body.error;
+        if (response.ok && body.state && body.mode) setReceipt({ state: body.state, mode: body.mode, delivery: body.delivery, ownerScope });
       }
       operation.current = null;
       if (status === 202 || status === 200) {
@@ -221,6 +226,7 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
     {missing ? <p className={styles.quiet}><NoahLoading/></p> : <div className={styles.quiet} role="alert"><p>{fetched?.error}</p><button type="button" className={styles.secondary} onClick={() => setAttempt((n) => n + 1)}>{t("読み直す")}</button></div>}
   </div>;
 
+  const panelRun = notice && receipt?.ownerScope === ownerScope ? noahPanelRunFromAsk(receipt, agentId ? { id: agentId, name: agentName ?? host } : null) : null;
   const required = fields.filter((field) => field.required), optional = fields.filter((field) => !field.required);
   const field = (item: NoahFormField) => <Field key={item.name} id={`${id}-${item.name}`} field={item} value={current[item.name] ?? ''} error={problem?.field === item.name ? problem.message : ''} onChange={(value) => set(item.name, value)} />;
   // 細かい設定の中に誤りがある時は、開いて見せる。
@@ -250,6 +256,7 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
       <p className={styles.sendsTo}>{t('送信先: {host}',{host})}</p>
       <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||blocked} aria-busy={busy || undefined}>{busy ? <NoahLoading compact label={t(NOAH_ASK_TEXT.sending)} /> : t(NOAH_ASK_TEXT.submit)}</button></div>
     </>}
+    {panelRun && <NoahWorkPanels run={panelRun} />}
     {notice && <div className={styles.actions}><output className={styles.notice}>{t(notice)}</output><a className={styles.secondary} href="#noah-agent-work">{t("進捗と成果を見る")}</a></div>}
     <details className={styles.toolExplanation}><summary>{t('提供者の説明')}</summary><code>{tool.name}</code><p>{tool.description||tool.summary}</p></details>
     {error && <div className={styles.reason} role="alert"><p>{t(error)}</p>{error.includes('変わりました') && <button type="button" className={styles.secondary} onClick={onChanged}>{t("道具の一覧を読み直す")}</button>}</div>}

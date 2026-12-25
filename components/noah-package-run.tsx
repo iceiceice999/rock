@@ -16,6 +16,7 @@ import { NOAH_PACKAGE_RUN_TEXT as T, NOAH_PACKAGE_TEXT, type NoahShelfCardStep }
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import { NoahPackageAgentIcon } from './noah-package-row';
+import { noahPanelSignFromText } from '@/lib/noah-work-panels';
 import { NoahWorkPanels } from './noah-work-panels';
 import styles from './noah-package-row.module.css';
 
@@ -247,13 +248,16 @@ function RunPanel({ run, detail, connections, ownerScope, problem, act, stalled,
 }) {
   const { t } = useNoahLocale();
   const done = finished(run), last = run.steps.at(-1)?.output ?? null;
+  // 終わりの 1 枚の看板。成果の文が途中で切れている時は、件数が本当の数と違うかもしれないので、題だけにする。
+  const signed = run.state === 'succeeded' && last ? noahPanelSignFromText({ text: last.excerpt, truncated: last.truncated }) : null;
+  const sign = signed && last?.truncated ? { title: signed.title } : signed;
   return <div className={styles.runPanel} data-noah-package-run={run.state}>
     <output className={styles.runState} data-state={run.state}>{t(T.run[run.state])}</output>
     {run.inspection && <output className={styles.runNote}>{t(run.accepted ? '成果を受領しました。'
       : run.inspection.passed ? '工程と保存した成果の照合が済みました。内容を確認してから受領してください。'
         : run.inspection.reasons.includes('criteria_not_met') ? '指定した文言が最後の成果にありません。' : '保存した成果を確認できませんでした。')}</output>}
     {run.criteria?.map((term, i) => <p key={i} className={styles.runNote}>{t('必要な文言')}「{term}」</p>)}
-    <NoahWorkPanels run={run} />
+    <NoahWorkPanels run={run} sign={sign} />
     <ol className={styles.steps}>{run.steps.map((step) => <RunStepItem key={step.index} step={step} run={run} detail={detail} connections={connections} ownerScope={ownerScope} act={act} />)}</ol>
     {run.state === 'failed' && run.error && <p className={styles.runError} role="alert">{run.error}</p>}
     {problem && <p className={styles.runError} role="alert">{t(problem)}</p>}

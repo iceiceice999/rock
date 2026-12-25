@@ -1,12 +1,14 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_CLOUD_TOKEN_SAMPLES, NOAH_FREE_CLOUD_LIMITS, noahCloudListYen, type NoahCloudConnection, type NoahCloudFile, type NoahCloudProfile, type NoahCloudUsage } from '@/lib/noah-cloud-contract';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { noahPanelEpisode, noahPanelRunFromCloud, noahPanelSignFromText, type NoahPanelAgent } from '@/lib/noah-work-panels';
 import NoahSchedules from './noah-schedules';
 import NoahStanding from './noah-standing';
 import NoahLoading from './noah-loading';
 import NoahWorkspacePanel from './noah-workspace-panel';
+import { NoahWorkPanels } from './noah-work-panels';
 import type { EveProposal } from '@/lib/eve-consultation-proposal';
 import NoahReadyDetail from './noah-ready-detail';
 import { useNoahLocale } from './noah-locale';
@@ -55,7 +57,22 @@ function CombinationReply({ proposal }: { proposal: EveProposal }) {
     </li>)}</ol>
   </section>;
 }
-export default function NoahCloudAgent({ projectId, profile, providerFamilyId, eveDraft, proposeCombination = false, onExistingAgent, personal }: { personal?: { id: string; input: string; ownerScope: string }; projectId: string; profile: NoahCloudProfile; providerFamilyId: string | null; eveDraft?: string; proposeCombination?: boolean; onExistingAgent?: (input: string, file?: File) => void }) {
+/** 本人用の Agent の履歴は、サーバーが新しい順に 20 件まで返す（lib/noah-personal-agents.ts の personalWorks）。20 件に届いたら、もっとあるかもしれない。 */
+const PERSONAL_HISTORY_LIMIT = 20;
+const panelsEnded = (job: Job) => ['succeeded', 'failed', 'stopped'].includes(noahPanelRunFromCloud(job, null)?.state ?? '');
+/** 仕事 1 件の漫画のコマ。看板は、今読めている記録から毎回作る（仕事の記録が変わらない間だけ、計算を省く）。
+ * 履歴の中の、前に終わった仕事は、終わりの 1 枚だけを小さく出す。 */
+function JobPanels({ job, jobs, whole, agentId, agentName }: { job: Job; jobs: Job[]; whole: boolean; agentId?: string; agentName?: string }) {
+  const agent: NoahPanelAgent | null = agentId && agentName ? { id: agentId, name: agentName } : null;
+  const sign = useMemo(() => job.state === 'returned' ? noahPanelSignFromText(job.result, job.files?.[0]?.name) : null, [job]);
+  const run = noahPanelRunFromCloud(job, agent);
+  if (!run) return null;
+  const compact = jobs[0]?.id !== job.id && panelsEnded(job);
+  const episode = noahPanelEpisode(jobs, job.id, whole, panelsEnded);
+  return <NoahWorkPanels run={run} sign={sign} compact={compact}
+    episode={episode && { number: episode.number, previous: compact ? null : noahPanelRunFromCloud(episode.previous, agent) }} />;
+}
+export default function NoahCloudAgent({ projectId, profile, providerFamilyId, eveDraft, proposeCombination = false, onExistingAgent, personal }: { personal?: { id: string; /** 漫画のコマの姿を、続けて任せる画面と同じにするための名前。無い時は、姿を決めない。 */ name?: string; input: string; ownerScope: string }; projectId: string; profile: NoahCloudProfile; providerFamilyId: string | null; eveDraft?: string; proposeCombination?: boolean; onExistingAgent?: (input: string, file?: File) => void }) {
   const { t, locale } = useNoahLocale();
   const neurons = useNoahNeuronGate();
   const [state, setState] = useState<State | null>(null), [error, setError] = useState(''), [readError, setReadError] = useState('');
@@ -293,6 +310,8 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
             <button onClick={() => noahCloudOffline().remove(item.jobId)}>{t(item.state === 'rejected' ? '消す' : '送らずに消す')}</button>
           </div>
         </article>)}{state.jobs.map(job => <article key={job.id} data-job-id={job.id}>
+          <JobPanels job={job} jobs={state.jobs} whole={Boolean(personal) && state.jobs.length < PERSONAL_HISTORY_LIMIT}
+            agentId={personal ? personal.id : consultation ? 'eve' : projectId} agentName={personal ? personal.name : consultation ? 'Eve' : definition.name} />
           <div className={styles.jobHeading}><strong>{t(label[job.state] || job.state)}</strong>{active(job) && <button disabled={pending} onClick={() => void act('stop', job.id)}>{t('停止')}</button>}</div>
           {noahCloudStage(job.state) > 0 && <p className={styles.stage}>{t('全{total}段のうち{stage}段目', { total: NOAH_CLOUD_STAGE_COUNT, stage: noahCloudStage(job.state) })}</p>}
           {advances[job.id] && <output className={styles.advanced}>{t(advances[job.id].reason === 'offline' ? 'オフラインの間に{count}段進みました（全{total}段のうち{stage}段目まで）' : '前に確かめた時から{count}段進みました（全{total}段のうち{stage}段目まで）', { count: advances[job.id].count, total: NOAH_CLOUD_STAGE_COUNT, stage: advances[job.id].stage })}</output>}

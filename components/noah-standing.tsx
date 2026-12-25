@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY } from '@/lib/noah-standing-contract';
 import { useNoahLocale } from './noah-locale';
+import { noahPanelRunFromStanding } from '@/lib/noah-work-panels';
+import { NoahWorkPanels } from './noah-work-panels';
 import { noteStandingFlag } from './noah-standing-pump';
 import NoahHands from './noah-hands';
 import styles from './noah-standing.module.css';
@@ -230,6 +232,8 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
         onChange={event => setConsent(event.target.checked ? consentKey : '')} />{t('依頼・間隔・上限を確かめました。')}</label>
       <button type="submit" disabled={!confirmed || !formReady || pending || blocked}>{t('始める')}</button>
     </form> : <div className={styles.status} data-standing-state={entrusted.state}>
+      {[noahPanelRunFromStanding(entrusted, view.messages.some(message => message.agentId === personalAgentId && standingAskOpen(message)))]
+        .map(run => run && <NoahWorkPanels key="panels" run={run} />)}
       {entrusted.state === 'on' ? <p>{entrusted.schedule?.state === 'active'
         ? t('続けています。次は {time}。今日 {n}／{max} 回', { time: time(entrusted.schedule.dueAt), n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })
         : t('続けています。今日 {n}／{max} 回', { n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })}</p>
