@@ -5,10 +5,11 @@
  */
 import { env } from 'cloudflare:workers';
 import { requestUser } from './fund-store';
+import { handApprovedEvent } from './noah-hands-trust';
 import { noahProfileStore } from './noah-profile-server';
 import { noahPushService } from './noah-push-server';
 import { noahTrustDelegationOf } from './noah-trust';
-import { closedNoahTrust, createNoahTrustService } from './noah-trust-api';
+import { closedNoahTrust, createNoahTrustService, noahTrustNotifier } from './noah-trust-api';
 import { createNoahTrustStore } from './noah-trust-store';
 
 export function noahTrustService() {
@@ -20,7 +21,14 @@ export function noahTrustService() {
       authenticate: requestUser,
       store: createNoahTrustStore({ db: config.DB }),
       // 今ある知らせ（lib/noah-push.ts）。中身の無い合図を鳴らすだけで、記録に残るのは source（行の id）だけ。
-      notify: async (owner, source) => { await noahPushService().notifyOwner(owner, source); },
+      notify: (owner, source) => noahTrustNotifier(noahPushService())(owner, source),
+      // 手の許可が出たら、その Agent を起こす。続けて任せるの組み立ては、手の組み立てを通してこの file を読む。輪にならないよう、使う時に読む。
+      approved: async (owner, row) => {
+        const event = handApprovedEvent(owner, row, Date.now());
+        if (!event) return;
+        const { noahStandingService } = await import('./noah-standing-server');
+        await noahStandingService().enqueue(event);
+      },
       // 今ある「接続ごとの任せる範囲」を読むだけ（書かない）。読めない時は deny（止めを飛ばさない。authorizeRevision と同じ考え）。
       delegation: async (owner, connection) => {
         try {

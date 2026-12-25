@@ -516,6 +516,7 @@
 2. Eve で作れなかった時は、足りなかった物を「Eve の穴」（`gap`）として記録してから、手で作る。記録は、運営の画面（`/noah/review/stats/internal`）か `POST /api/eve/build-record` で行う。
 3. 毎週、4 つの数を見る。一発で通った割合・最初の成果までの時間・7 日後も使われている割合・作れなかった数と理由の上位 3 つ。
 4. Claude と Codex も、この決まりに従う。
+5. 急ぎの修理と、Eve 自身を直す仕事は、この決まりの対象にしない（仮の決め。根拠: R-eve-use-more-01、審議の記録 eve-use-more の 7 章 W-eve-use-more-2）。
 
 数の決め方と、記録に残す物・残さない物は [Eve の精度の記録](eve-build-record.md) にあります。記録は、設定 `EVE_BUILD_RECORD` が開いている時だけ動きます（開けるのは本人）。
 

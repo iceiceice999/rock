@@ -919,6 +919,7 @@ export const NOAH_TOUCH_WHY_LABELS: Readonly<Record<NoahTouchWhy, string>> = { r
 /** 工程に当たる手の名前（作業票 293 の台帳の名前。ここでは文字として受け、lib/noah-hands.ts は読まない）。 */
 export const NOAH_TOUCH_HAND = { signup: 'registration.start', apply: 'earn.proposal.send', payout: 'earn.payment.readback' } as const;
 /** 今ある 3 つの手（設計書 6.1 の「今回」作る物）。 */
+// earn.payment.readback は入れない。読めるのは照合が済んだ最初の 1 件だけなので、「入金の確認は自動」とは数えない。
 export const NOAH_TOUCH_HANDS_NOW: readonly string[] = ['earn.sources.read', 'earn.proposal.send', 'registration.start'];
 export type NoahTouchOptions = {
   /** 委任状で渡してよい段。none は、登録を 1 つも自動にしない。 */

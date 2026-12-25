@@ -69,6 +69,7 @@ export const NOAH_HANDS_MESSAGES = {
   '応募を送る': ['Send a proposal', '发送应征', '응모 보내기', 'Enviar una propuesta', 'إرسال عرض'],
   '返信を送る': ['Send a reply', '发送回复', '답장 보내기', 'Enviar una respuesta', 'إرسال رد'],
   '納品する': ['Deliver', '交付', '납품하기', 'Entregar', 'التسليم'],
+  '予定（まだ使えません）': ['Planned (not usable yet)', '计划中（还不能使用）', '예정(아직 사용할 수 없음)', 'Previsto (aún no se puede usar)', 'مخطط لها (لا يمكن استخدامها بعد)'],
   '入金を読み戻す': ['Read back payments', '读取入账', '입금 확인하기', 'Comprobar los cobros', 'قراءة المدفوعات'],
   '範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。': [
     'Inside the scope, it goes ahead without asking. You are told when something is handed over and when it stops. You can stop it at any time. What has been sent cannot be taken back.',

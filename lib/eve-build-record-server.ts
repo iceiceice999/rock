@@ -10,7 +10,7 @@ import type { WorkJob } from './workflow';
 /**
  * Eve の精度の記録（作業票 295）の依存。環境変数を読むのは、この file だけ。
  * EVE_BUILD_RECORD が 'on' の時だけ、書く口を作る。閉なら undefined（表を読みも書きもしない。運営の口と画面も出さない）。
- * 開けるのは本人（AGENTS.md §6）。移行 0091 を当てる前は、口があっても書けず、ビルドと仕事はそのまま進む。
+ * 開けるのは本人（AGENTS.md §6）。移行 0097 を当てる前は、口があっても書けず、ビルドと仕事はそのまま進む。
  */
 const config = () => env as unknown as Record<string, string | undefined>;
 export const eveBuildRecordOpen = (values: Record<string, string | undefined> = config()) => values.EVE_BUILD_RECORD === 'on';

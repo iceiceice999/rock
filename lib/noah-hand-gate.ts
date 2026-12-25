@@ -17,7 +17,10 @@ export type HandGateReason =
   | 'brake'
   | 'already'
   | 'content' | 'not_read'
-  | 'cap';
+  | 'cap'
+  /** 門を通った後に、本人の任せ方（lib/noah-hands-trust.ts）で止まった物。wait: 許可を待つ。denied: 本人が「やめる」と答えた・待ちがいっぱい・任せ方を読めない。 */
+  | 'trust_wait' | 'trust_denied';
+/** この門（handGate）が返す印。任せ方の印は、門の後で付くので入れない。 */
 export const HAND_GATE_REASONS: readonly HandGateReason[] = [
   'closed', 'unbound', 'not_in_design', 'design_changed', 'no_mandate', 'expired', 'revoked', 'out_of_scope', 'new_destination',
   'owner_denied', 'owner_confirm', 'changed', 'registration_missing', 'unverified', 'rule_silent', 'rule_forbidden', 'person_only', 'brake', 'already', 'content', 'not_read', 'cap',

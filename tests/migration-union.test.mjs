@@ -271,7 +271,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0072_noah_akira_market.sql', '0073_eve_model_shelf.sql', '0074_eve_learning_gate.sql',
     '0075_noah_link_page_stats.sql', '0076_noah_sns.sql', '0077_noah_inbox.sql', '0078_noah_market_related_marks.sql',
     '0079_noah_sns_provider_controls.sql', '0080_noah_x_likes.sql', '0081_noah_point_market.sql', '0082_noah_characters.sql', '0083_noah_standing.sql',
-    '0084_noah_ark_children.sql', '0085_noah_agent_parents.sql', '0086_noah_supports.sql', '0087_noah_forecast_prizes.sql', '0088_noah_cabins.sql', '0090_noah_trust.sql', '0093_noah_eye.sql', '0094_noah_hands.sql', '0095_noah_hand_dispatches.sql', '0096_noah_identity_seals.sql', '0097_eve_build_events.sql', '0098_noah_compute_express.sql', '0099_noah_bunshin.sql', '0100_noah_reward_lens_sets.sql', '0101_noah_port_days.sql', '0102_noah_income_evidence.sql',
+    '0084_noah_ark_children.sql', '0085_noah_agent_parents.sql', '0086_noah_supports.sql', '0087_noah_forecast_prizes.sql', '0088_noah_cabins.sql', '0090_noah_trust.sql', '0093_noah_eye.sql', '0094_noah_hands.sql', '0095_noah_hand_dispatches.sql', '0096_noah_identity_seals.sql', '0097_eve_build_events.sql', '0098_noah_compute_express.sql', '0099_noah_bunshin.sql', '0100_noah_reward_lens_sets.sql', '0101_noah_port_days.sql', '0102_noah_income_evidence.sql', '0103_noah_trust_notify.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -684,7 +684,7 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800072);
+  ).first()).created_at), 4102444800073);
   // 速い便（0098）は noah_compute_pool_jobs に 2 列を足すだけ。既定は今のまま（ふつう・上乗せ 0）。
   {
     const columns = (await db.prepare('PRAGMA table_info(noah_compute_pool_jobs)').all()).results;
@@ -702,6 +702,19 @@ await test('fresh and current production D1 databases converge without losing re
     const before = (await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql;
     await migrate(drizzle(db), { migrationsFolder: mainFolder });
     assert.equal((await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql, before);
+  }
+  // 任せ方の知らせ（0103）は、列 3 つ・索引 1 つ・表 1 つを足すだけ。もう一度流しても、定義は変わらない。
+  {
+    const sql = readMain('0103_noah_trust_notify.sql');
+    assert.deepEqual(sql.replace(/^--(?!>).*$/gm, '').split('--> statement-breakpoint').map((part) => part.trim().split(/\s+/).slice(0, 6).join(' ')), [
+      'ALTER TABLE noah_trust_settings ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN notified_at',
+      'CREATE INDEX IF NOT EXISTS noah_trust_requests_unrung', 'CREATE TABLE IF NOT EXISTS noah_trust_digests',
+    ]);
+    const definitions = async () => (await db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'noah_trust_%' ORDER BY name").all()).results;
+    const before = await definitions();
+    assert.ok(before.some((row) => row.name === 'noah_trust_digests') && before.some((row) => row.name === 'noah_trust_requests_unrung'));
+    await migrate(drizzle(db), { migrationsFolder: mainFolder });
+    assert.deepEqual(await definitions(), before);
   }
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });
