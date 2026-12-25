@@ -139,6 +139,7 @@
 
 .clipCard {
   display: grid;
+  align-content: start;
   gap: 8px;
   min-width: 0;
   padding: 14px;
@@ -264,6 +265,30 @@
   overflow-wrap: anywhere;
 }
 
+.page .stepLink {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--noah-theme-info, #7628df);
+  font-size: 12px;
+}
+
+.page .clipActions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.editor {
+  display: grid;
+  gap: 8px;
+}
+
 .stepTime {
   color: var(--noah-theme-muted, #82748f);
   font-size: 12px;
@@ -333,6 +358,10 @@
 }
 
 .notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin: 0 0 16px;
   padding: 10px 12px;
   border: 1px solid var(--noah-theme-line, #e4dfeb);

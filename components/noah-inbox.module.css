@@ -52,6 +52,7 @@
 .instructions .muted a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .listSection { padding-bottom: 24px; }
 .listSection > .sectionHeading { align-items: center; }
+.listSection > .sectionHeading .secondaryLink { margin-top: 10px; }
 .filters button { min-height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--noah-theme-muted, #a8a0ac); font: inherit; cursor: pointer; }
 .filters button[data-active='true'] { border-color: var(--noah-theme-line, #473f4d); background: var(--noah-theme-raised, #1d1921); color: inherit; font-weight: 700; }
 .batchBar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0; padding: 10px 12px; border-radius: 12px; background: var(--noah-theme-raised, #1d1921); }
