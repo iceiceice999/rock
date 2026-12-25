@@ -99,3 +99,48 @@ export function chapterLines(input:string):VoiceLine[] {
   }
   return lines;
 }
+
+// 無料枠の表（R-company-credits-02）。読むだけで、ここから候補の会社へはつながない。
+// 公式のページで確かめた記録がある提供元だけを書く。無い提供元は書かず、画面で「未確認」と出す。
+export type FreeTierRecord = { limit:string | null; until:string | null; page:string | null; confirmed:string | null };
+export const freeTierRecords: Readonly<Record<string, FreeTierRecord>> = {
+  // 出どころ: docs/noah/pass-cabin-ark-20261213.md（量）と docs/noah/standing-agent-20261213.md（確かめた日）。
+  // 「アカウント全体で共有」は lib/noah-cloud-contract.ts の NOAH_FREE_CLOUD_LIMITS の注記。
+  'cloudflare-workers-ai': {
+    limit:'1日 10,000 neuron（アカウント全体で共有）', until:null,
+    page:'https://developers.cloudflare.com/workers-ai/platform/pricing/', confirmed:'2026-12-13',
+  },
+};
+/** 確かめた日から見直すまでの日数。30 は候補の値で、本人の決定ではない。 */
+export const FREE_TIER_REVIEW_DAYS = 30;
+export type FreeTierState = '未確認' | '見直しが要る' | '確認済み';
+
+function dayNumber(value:string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const at = new Date(value+'T00:00:00Z');
+  // 2026-02-30 のような無い日付は、別の日に読み替えずに断る。
+  return Number.isNaN(at.getTime()) || at.toISOString().slice(0,10) !== value ? null : at.getTime()/86_400_000;
+}
+/** today は YYYY-MM-DD。公式のページ（https:// だけ）か確かめた日が無い行、読めない日付、未来の日付は「未確認」。 */
+export function freeTierState({page,confirmed}:Pick<FreeTierRecord,'page'|'confirmed'>, today:string):FreeTierState {
+  const checked = dayNumber(confirmed), now = dayNumber(today);
+  if (!page?.startsWith('https://') || checked === null || now === null || checked > now) return '未確認';
+  return now-checked > FREE_TIER_REVIEW_DAYS ? '見直しが要る' : '確認済み';
+}
+/** 表の 1 行。提供元・使える物・上限・期限・カードが要るか・公式のページ・確かめた日の 7 つを、必ず返す。 */
+export function freeTierRow(route:{provider:string;model:string;card:boolean;flags:string[]}, today:string,
+  records:Readonly<Record<string, FreeTierRecord>> = freeTierRecords) {
+  const record = Object.hasOwn(records,route.provider) ? records[route.provider] : null;
+  const page = record?.page?.startsWith('https://') ? record.page : null, confirmed = record?.confirmed ?? null;
+  const state = freeTierState({page,confirmed},today);
+  // 確かめた範囲だけを札に書く。上限も期限も記録が無ければ、確かめた事にしない。
+  const scope = [record?.limit && '上限',record?.until && '期限'].filter(Boolean).join('と');
+  return {
+    provider:route.provider, model:route.model,
+    limit:record?.limit ?? '未確認',
+    until:record?.until ?? (route.flags.includes('limited-time') ? '期間限定（終わる日は未確認）' : '未確認'),
+    card:(route.card ? '必要' : '不要')+'（外部の一覧）',
+    page, confirmed, state:scope ? state : '未確認' as const,
+    label:!scope ? '未確認' : state==='確認済み' ? scope+'は公式のページで確認済み' : state,
+  };
+}

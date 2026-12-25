@@ -769,3 +769,28 @@ void test('画面で条件と上限を設定し、受領した成果を再入力
   assert.equal(page.find('textarea')[0].props.value, '# https://example.org/a\n本文');
   assert.equal(calls(w, 1).length, 1);
 });
+
+// 1 台で同時に動かせる数（NOAH_PLAN_LIMITS。W-mii-hardware-4）に、1 つ目の工程が当たった時: 終えずに待ち、空いたら同じ入力で始まる。
+void test('1 つ目の工程が、同時に動かせる数に来た時は、失敗にせず待つ。空くと、本人が入れた物で始まり、最後まで進む', async (t) => {
+  const { w } = await setup(t);
+  await connectUser(w, 1, 2);
+  // ほかの 6 つの Agent が動いている（接続の行を写し、依頼の行を「動いている」で置く）。
+  const columns = w.f.sql.prepare('PRAGMA table_info(noah_connections)').all().map((column) => column.name);
+  for (let n = 1; n <= 6; n++) {
+    w.f.sql.prepare(`INSERT INTO noah_connections(${columns.join(',')}) SELECT ${columns.map((name) => (name === 'id' ? '?' : name === 'family_key' ? '?' : name)).join(',')} FROM noah_connections WHERE id=?`).run(uuid(600 + n), `busy-${n}`, uuid(11));
+    w.f.sql.prepare(`INSERT INTO noah_asks(id,owner_id,connection_id,work_id,request_sha256,mode,host,tool,tool_sha256,state,lease_until,revision,created_at,updated_at)
+      VALUES(?,?,?,?,?,'form','busy.example.com','lookup',?,'running',?,1,1,1)`).run(uuid(650 + n), USER, uuid(600 + n), uuid(670 + n), 'a'.repeat(64), 'a'.repeat(64), w.f.time() + 30_000);
+  }
+  const api = runs(w, USER, { planLimits: { open: true, source: null } });
+  const started = await api.start(await startBody(uuid(500), uuid(11)));
+  assert.deepEqual([started.status, started.body.state, started.body.steps[0].state, started.body.steps[0].attempts.length], [202, 'running', 'pending', 0], JSON.stringify(started.body));
+  assert.ok(JSON.stringify(started.body.steps[0].wait).includes('この端末で同時に動かせるのは 6 個までです'), JSON.stringify(started.body.steps[0].wait));
+  assert.equal(calls(w, 1).length, 0);
+  assert.equal(w.asked("owner_id=? AND id NOT LIKE '%-0000000006__'", USER).length, 0);
+  // 空いた後、画面の「進める」で始まる。
+  w.f.sql.prepare("UPDATE noah_asks SET state='succeeded',finished_at=1 WHERE host='busy.example.com'").run();
+  w.f.advance(NOAH_PACKAGE_RUN_LIMITS.crowdedMs);
+  const view = await settle(w, api, uuid(500));
+  assert.equal(view.state, 'succeeded', JSON.stringify(view));
+  assert.deepEqual(calls(w, 1).map((call) => call.arguments), [{ query: '保育園 申し込み' }]);
+});
