@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, readDeposits, reconcilePayment, replyOutOfScope, validPayout,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type VenuePayout,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -181,15 +181,15 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     const desk = deps.desk(args.source);
     if (!desk?.payout) return { state: 'failed', summary: AFTER_TEXT.noDesk };
     const day = jstDay(ctx.now);
-    let payout: VenuePayout | null, deposits: BankDeposit[];
+    let payout: VenuePayout | null, deposits: BankDeposit[] | null;
     try {
       const record = await desk.payout(ctx.ownerId, args.order);
       if (record === null || record === undefined) return open('no_payout');
       payout = validPayout(record, day);
       if (!payout) return { state: 'failed', summary: AFTER_TEXT.readFailed };
-      const list = await bank.deposits(ctx.ownerId, { from: payout.paidOn, to: day });
-      if (!Array.isArray(list)) return { state: 'failed', summary: AFTER_TEXT.readFailed };
-      deposits = list.flatMap((item) => { const deposit = validDeposit(item, day); return deposit ? [deposit] : []; });
+      deposits = readDeposits(await bank.deposits(ctx.ownerId, { from: payout.paidOn, to: day }), day);
+      // 形の合わない物が 1 つでもあれば、この回は付けない（黙って減らさない）。
+      if (!deposits) return open('bank_unreadable');
     } catch { return { state: 'failed', summary: AFTER_TEXT.readFailed }; }
     const payoutDigest = await digest('payout', afterPayoutScope(ctx.ownerId, args.source), payout.reference);
     const digests = await Promise.all(deposits.map((d) => digest('deposit', ctx.ownerId, d.reference)));
@@ -201,7 +201,7 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     // 1 つの着金を、2 つの受注に付けない: もう付いた着金は、照らす前に外す。
     const free = deposits.filter((_, index) => !used.deposits.has(digests[index]));
     const result = reconcilePayment(payout, free, day);
-    if (result.state !== 'reconciled') return unless(result.state === 'ambiguous' ? 'ambiguous' : 'no_deposit');
+    if (result.state !== 'reconciled') return unless(result.state === 'ambiguous' ? 'ambiguous' : result.state === 'unreadable' ? 'bank_unreadable' : 'no_deposit');
     const row = { bankYen: result.deposit.amountYen, feeYen: payout.feeYen, grossYen: payout.grossYen, postedOn: result.deposit.postedOn };
     // 数の守りに渡す数（もう付いた着金も入れて数える）。鍵が替わっても、銀行が番号を付け替えても、行の数は着金の数を超えない。
     const near = depositCandidates(payout, deposits, day), range = depositRange(payout, day);

@@ -108,10 +108,12 @@ export function replyOutOfScope(clientText: string, replyText: string): 'ask_pri
 }
 
 // ---------------- 着金の照らし方 ----------------
+/** 通貨は円だけ。円でない額を、円として置かない（通貨の欄が無い物も拒む）。 */
+export const AFTER_CURRENCY = 'JPY';
 /** 売り場の入金の記録（その受注の払い出し）。reference は売り場が付けた番号。grossYen = feeYen + netYen。paidOn は売り場が払い出した日。 */
-export type VenuePayout = { reference: string; grossYen: number; feeYen: number; netYen: number; paidOn: string };
+export type VenuePayout = { reference: string; currency: typeof AFTER_CURRENCY; grossYen: number; feeYen: number; netYen: number; paidOn: string };
 /** 本人の口座の着金。reference は銀行の取引の番号。postedOn は口座に入った日。 */
-export type BankDeposit = { reference: string; amountYen: number; postedOn: string };
+export type BankDeposit = { reference: string; currency: typeof AFTER_CURRENCY; amountYen: number; postedOn: string };
 const REFERENCE = /^[A-Za-z0-9_-]{1,100}$/u;
 const yen = (value: unknown, min: number): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= 1_000_000_000;
 export const validDay = (value: unknown): value is string => {
@@ -124,41 +126,64 @@ const dayMs = (day: string) => Date.parse(`${day}T00:00:00Z`);
 export function validPayout(value: unknown, today: string): VenuePayout | null {
   const p = value as Partial<VenuePayout> | null;
   if (!p || typeof p !== 'object' || typeof p.reference !== 'string' || !REFERENCE.test(p.reference)) return null;
+  if (p.currency !== AFTER_CURRENCY) return null;
   if (!yen(p.grossYen, 1) || !yen(p.feeYen, 0) || !yen(p.netYen, 1) || p.grossYen !== p.feeYen + p.netYen) return null;
   if (!validDay(p.paidOn) || p.paidOn > today) return null;
-  return { reference: p.reference, grossYen: p.grossYen, feeYen: p.feeYen, netYen: p.netYen, paidOn: p.paidOn };
+  return { reference: p.reference, currency: AFTER_CURRENCY, grossYen: p.grossYen, feeYen: p.feeYen, netYen: p.netYen, paidOn: p.paidOn };
 }
 export function validDeposit(value: unknown, today: string): BankDeposit | null {
   const d = value as Partial<BankDeposit> | null;
   if (!d || typeof d !== 'object' || typeof d.reference !== 'string' || !REFERENCE.test(d.reference)) return null;
+  if (d.currency !== AFTER_CURRENCY) return null;
   if (!yen(d.amountYen, 1) || !validDay(d.postedOn) || d.postedOn > today) return null;
-  return { reference: d.reference, amountYen: d.amountYen, postedOn: d.postedOn };
+  return { reference: d.reference, currency: AFTER_CURRENCY, amountYen: d.amountYen, postedOn: d.postedOn };
+}
+/** 同じ番号の行を 1 つにまとめる。中身まで同じ行だけ。同じ番号で中身が違う行があれば null（どちらが本当かを決めない）。 */
+function uniqueDeposits(deposits: readonly BankDeposit[]): BankDeposit[] | null {
+  const byReference = new Map<string, BankDeposit>();
+  for (const d of deposits) {
+    const first = byReference.get(d.reference);
+    if (first && (first.amountYen !== d.amountYen || first.postedOn !== d.postedOn)) return null;
+    if (!first) byReference.set(d.reference, d);
+  }
+  return [...byReference.values()];
+}
+/**
+ * 銀行が返した物を読む。形の合わない物が 1 つでもあれば（番号の形・通貨・額・先の日付・同じ番号で中身が違う行）、全部を使わない（null）。
+ * 黙って捨てると、同じ額の着金が 2 つあるのに、残った 1 つに決めてしまうため。
+ */
+export function readDeposits(value: unknown, today: string): BankDeposit[] | null {
+  if (!Array.isArray(value)) return null;
+  const deposits: BankDeposit[] = [];
+  for (const item of value) {
+    const deposit = validDeposit(item, today);
+    if (!deposit) return null;
+    deposits.push(deposit);
+  }
+  return uniqueDeposits(deposits);
 }
 /** 照らす期間: 払い出した日から depositDays 日後まで。今日より先は見ない。 */
 export function depositRange(payout: Pick<VenuePayout, 'paidOn'>, today: string): { from: string; to: string } {
   const last = new Date(dayMs(payout.paidOn) + NOAH_AFTER_LIMITS.depositDays * 86_400_000).toISOString().slice(0, 10);
   return { from: payout.paidOn, to: last < today ? last : today };
 }
-/** 照らす候補: 額が売り場の払い出しの額と同じで、照らす期間の内に入った着金。同じ番号は 1 つに数える。通信はしない。 */
+/** 照らす候補: 額が売り場の払い出しの額と同じで、照らす期間の内に入った着金。通信はしない。 */
 export function depositCandidates(payout: VenuePayout, deposits: readonly BankDeposit[], today: string): BankDeposit[] {
   const { from, to } = depositRange(payout, today);
-  const seen = new Set<string>();
-  return deposits.filter((d) => {
-    if (seen.has(d.reference)) return false;
-    seen.add(d.reference);
-    return d.amountYen === payout.netYen && d.postedOn >= from && d.postedOn <= to;
-  });
+  return deposits.filter((d) => d.amountYen === payout.netYen && d.postedOn >= from && d.postedOn <= to);
 }
 export type ReconcileResult =
   | { state: 'reconciled'; deposit: BankDeposit }
-  /** waiting: 合う着金が、まだ無い。ambiguous: 同じ額の着金が 2 つ以上あり、どれかを決められない（付けない）。 */
-  | { state: 'waiting' | 'ambiguous' };
+  /** waiting: 合う着金が、まだ無い。ambiguous: 同じ額の着金が 2 つ以上あり、どれかを決められない（付けない）。unreadable: 同じ番号で中身が違う着金がある（付けない）。 */
+  | { state: 'waiting' | 'ambiguous' | 'unreadable' };
 /**
  * 売り場の入金の記録 1 つに、口座の着金を照らす。合うのは、額が売り場の払い出しの額と同じで、払い出した日から depositDays 日の内に入った着金。
  * deposits には、もう別の受注に付いた着金を入れない（呼ぶ側が外す）。合う物がちょうど 1 つの時だけ、照合済みにする。
  */
 export function reconcilePayment(payout: VenuePayout, deposits: readonly BankDeposit[], today: string): ReconcileResult {
-  const fit = depositCandidates(payout, deposits, today);
+  const unique = uniqueDeposits(deposits);
+  if (!unique) return { state: 'unreadable' };
+  const fit = depositCandidates(payout, unique, today);
   if (fit.length === 1) return { state: 'reconciled', deposit: fit[0] };
   return { state: fit.length ? 'ambiguous' : 'waiting' };
 }

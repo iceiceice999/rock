@@ -11,8 +11,8 @@ import { setOutcome, markSent } from '../lib/noah-proposal-scoring.ts';
 
 const READBACK = (order) => handLine('earn.payment.readback', payArgs(order));
 /** 売り場の入金の記録（売上 5,000 円・手数料 1,100 円・払い出し 3,900 円）。番号は、試験用に作った文字。 */
-const PAYOUT = (over = {}) => ({ reference: 'payout-test-1', grossYen: 5000, feeYen: 1100, netYen: 3900, paidOn: '2026-12-10', ...over });
-const DEPOSIT = (over = {}) => ({ reference: 'deposit-test-1', amountYen: 3900, postedOn: '2026-12-12', ...over });
+const PAYOUT = (over = {}) => ({ reference: 'payout-test-1', currency: 'JPY', grossYen: 5000, feeYen: 1100, netYen: 3900, paidOn: '2026-12-10', ...over });
+const DEPOSIT = (over = {}) => ({ reference: 'deposit-test-1', currency: 'JPY', amountYen: 3900, postedOn: '2026-12-12', ...over });
 /** Agent に届いた、手の結果の文（次の回の入力から読む）。 */
 async function results(f) {
   await f.round(reply('say: no'));
@@ -57,6 +57,9 @@ void test('照らし方: 額が同じで、払い出した日から 14 日の内
   // 同じ額の着金が 2 つある時は、どちらかを決めない（付けない）。同じ番号が 2 回来た時は、1 つに数える。
   assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })], TODAY).state, 'ambiguous');
   assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT()], TODAY).state, 'reconciled');
+  // 同じ番号で中身（日・額）が違う 2 行は、どちらが本当かを決めない。
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ postedOn: '2026-12-11' })], TODAY).state, 'unreadable');
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ amountYen: 100 })], TODAY).state, 'unreadable');
 });
 
 void test('外から来た値は、形を確かめてから使う（売上 = 手数料 + 払い出し。暦に無い日・先の日・負の額・小数は拒む）', () => {
@@ -65,6 +68,11 @@ void test('外から来た値は、形を確かめてから使う（売上 = 手
     PAYOUT({ reference: '' }), PAYOUT({ reference: 'has space' }), PAYOUT({ grossYen: '5000' }), null, 'x', 1]) assert.equal(validPayout(bad, TODAY), null, JSON.stringify(bad));
   assert.deepEqual(validDeposit({ ...DEPOSIT(), accountNumber: 'ignored' }, TODAY), DEPOSIT());
   for (const bad of [DEPOSIT({ amountYen: 0 }), DEPOSIT({ amountYen: 1.5 }), DEPOSIT({ postedOn: '2026-13-01' }), DEPOSIT({ postedOn: '2026-12-14' }), DEPOSIT({ reference: 'a b' }), null]) assert.equal(validDeposit(bad, TODAY), null, JSON.stringify(bad));
+  // 通貨は円だけ。円でない物・通貨の欄が無い物は、額が整数でも拒む。
+  for (const currency of ['USD', 'jpy', '', null, undefined, 392]) {
+    assert.equal(validPayout(PAYOUT({ currency }), TODAY), null, String(currency));
+    assert.equal(validDeposit(DEPOSIT({ currency }), TODAY), null, String(currency));
+  }
 });
 
 void test('銀行を読む役か、番号の印の鍵が無い時は、手がつながらない（門で unbound）。鍵の形が違う時も同じ', () => {
@@ -232,6 +240,32 @@ void test('払い出しの番号が人ごとの通し番号の売り場: 別の�
   const put = (verb, owner, n) => f.sql.prepare(`${verb} noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at) VALUES (?, ?, ?, ?, ?, ?, ?, 5000, 1100, 3900, '2026-12-10', '2026-12-12', ?, 1)`)
     .run(f.uuid(), owner, AGENT, SOURCE, `coconala_9${n}`, rows[0].payout_digest, String(n).repeat(64), f.uuid()).changes;
   assert.deepEqual([put('INSERT INTO', OWNER, 1), put('REPLACE INTO', OWNER, 2), put('INSERT INTO', 'owner-third', 3)], [0, 0, 1]);
+});
+
+void test('銀行が返した物に、形の合わない物が 1 つでもあれば、その回は付けない。黙って減らして、残りの 1 つに決めない', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: PAYOUT() } }) });
+  for (const [name, other] of [
+    ['番号の形が違う、同じ額の着金', DEPOSIT({ reference: '2026/12/12-0042' })], ['先の日付の、同じ額の着金', DEPOSIT({ reference: 'deposit-test-2', postedOn: '2026-12-14' })],
+    ['同じ番号で、日が違う', DEPOSIT({ postedOn: '2026-12-11' })], ['同じ番号で、額が違う', DEPOSIT({ amountYen: 1200 })],
+    ['円でない着金', DEPOSIT({ reference: 'wire-1', currency: 'USD', amountYen: 39 })], ['通貨の欄が無い着金', DEPOSIT({ reference: 'wire-2', currency: undefined })],
+    ['額が文字', DEPOSIT({ reference: 'deposit-test-3', amountYen: '100' })], ['空の行', null],
+  ]) {
+    for (const list of [[DEPOSIT(), other], [other, DEPOSIT()]]) {
+      f.bank.list = list;
+      assert.deepEqual(answer(await f.box.payment(ctxOf(f), payArgs())), { state: 'sent', order: 'coconala_100', reconciled: false, why: 'bank_unreadable' }, name);
+    }
+  }
+  assert.equal(f.payments().length, 0);
+  // 形が合っていれば付く。中身まで同じ 2 行は、1 つに数える。
+  f.bank.list = [DEPOSIT(), DEPOSIT()];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).reconciled, true);
+});
+
+void test('円でない払い出しの記録は、額が整数でも、円の着金として置かない', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: { reference: 'usd-1', currency: 'USD', grossYen: 50, feeYen: 11, netYen: 39, paidOn: '2026-12-10' } } }) });
+  f.bank.list = [DEPOSIT({ amountYen: 39 })];
+  assert.equal((await f.box.payment(ctxOf(f), payArgs())).state, 'failed');
+  assert.deepEqual([f.bank.reads, f.payments().length], [0, 0]);
 });
 
 const TWO = () => sampleDesk({ payouts: { coconala_100: PAYOUT(), coconala_101: PAYOUT({ reference: 'payout-test-2' }), coconala_102: PAYOUT({ reference: 'payout-test-3' }) } });
