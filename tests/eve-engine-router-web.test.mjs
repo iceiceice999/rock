@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as chatProtocol from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
@@ -16,6 +17,9 @@ import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveM
 import { ENGINE_CANDIDATES_MAX, assignEngine, chooseEngineWithReason, validateStepProfile } from '../lib/eve-engine-router.ts';
 import { LEGACY_PIXEL_PROFILE } from '../lib/rockstar-device-profile.ts';
 import { EVE_USAGE_IDS_MAX, EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
+import * as shelfNotice from '../lib/eve-shelf-notice.ts';
+import * as shelfFlags from '../lib/eve-shelf-flags.ts';
+import * as shelfSelect from '../lib/eve-shelf-select.ts';
 import { EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, eveShelfNotice, readEveShelfNotice } from '../lib/eve-shelf-notice.ts';
 import { createEveChatApi } from '../lib/eve-chat-api.ts';
 import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel, evePersonalPlan } from '../lib/eve-personal-build.ts';
@@ -1009,6 +1013,49 @@ void test('棚の設定が開いている時だけ、相談の口が知らせを
   for (const value of [undefined, null, true, 'x', 7, []]) assert.equal(readEveShelfNotice(value), undefined);
   assert.deepEqual(readEveShelfNotice({ sponsor: false }), { sponsor: false });
   assert.deepEqual(readEveShelfNotice({ sponsor: 'x' }), { sponsor: true });
+});
+
+void test('相談の口（app/api/noah/eve-chat/route.ts）の本物が、棚の設定の知らせを返す。閉じている時は返さない', async () => {
+  // 口と lib/eve-shelf-server.ts は本物。にせ物は、環境変数・サインイン・通信をする部品だけ。
+  const load = (file, modules) => {
+    const js = ts.transpileModule(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const exports = {};
+    new Function('exports', 'require', js)(exports, name => { if (!Object.hasOwn(modules, name)) throw Error(file + ' が読む ' + name + ' が、試験に無い'); return modules[name]; });
+    return exports;
+  };
+  const read = async env => {
+    const workers = { 'cloudflare:workers': { env } };
+    const shelfServer = load('lib/eve-shelf-server.ts', { ...workers, './eve-shelf-flags': shelfFlags, './eve-shelf-select': shelfSelect, './eve-shelf-notice': shelfNotice,
+      './eve-shelf-current': { eveShelfCurrent: async () => { throw Error('知らせを返すだけで、台帳を読んではいけない'); } } });
+    const route = load('app/api/noah/eve-chat/route.ts', { ...workers, '@/lib/eve-shelf-server': shelfServer, '@/lib/eve-chat-api': { createEveChatApi },
+      '@/lib/fund-store': { requestUser: async () => 'eve-router-web' }, '@/lib/noah-agent-directory-server': { noahAgentDirectory: async () => [] }, '@/lib/noah-profile-server': { noahProfileStore: () => ({ authorize: async () => {} }) },
+      '@/lib/noah-cloud-api': { noahCloudRuntime: () => async () => { throw Error('状態を返すだけで、通信してはいけない'); } }, '@/lib/noah-hands-server': { noahDoveOpen: () => false } });
+    const response = await route.GET(new Request('https://noah.test/api/noah/eve-chat'));
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const closed = await read({});
+  assert.deepEqual(closed, { ownerScope: scope, available: false });
+  assert.deepEqual(await read({ EVE_SHELF_SELECT: 'false', EVE_SHELF_SPONSOR: 'true' }), closed);
+  assert.deepEqual(await read({ EVE_SHELF_SELECT: 'true' }), { ...closed, shelf: { sponsor: false } });
+  assert.deepEqual(await read({ EVE_SHELF_SELECT: 'true', EVE_SHELF_SPONSOR: 'true' }), { ...closed, shelf: { sponsor: true } });
+});
+
+void test('役割表: 棚の設定が開いていても、本人が手順づくりか実行のモデルを選んでいる時は、「作る時に決まります」と言わない', async () => {
+  const run = async models => {
+    const table = roleTable({ shelf: { sponsor: true }, models });
+    await table.page.flush();
+    return table.line('data-eve-role-reason', 'run');
+  };
+  const pending = await run({});
+  assert.ok(pending.includes('作る時に決まります') && pending.includes(ENGINE_SPONSORED_WORD), pending);
+  // 手順づくりのモデルを選ぶと、棚は使われない（lib/noah-personal-agents.ts）。実行は、今の標準のまま。
+  for (const [models, text] of [[{ build: large }, ENGINE_REASON_TEXTS.preference], [{ run: large }, ENGINE_OWNER_TEXT]]) {
+    const line = await run(models);
+    assert.ok(line.includes(text) && !line.includes('作る時に決まります') && !line.includes(ENGINE_SPONSORED_WORD), line);
+  }
+  // 設計のモデルを選んだだけなら、実行のモデルは、まだ棚が決める。
+  assert.equal(await run({ design: large }), pending);
 });
 
 void test('設計の画面: 棚の設定が開いていて本人が選んでいない時は、モデルを言い切らず、掲載枠の優先があり得る事を知らせる', async () => {
