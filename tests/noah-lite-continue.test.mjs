@@ -1,8 +1,14 @@
 // 端末から頼んだ成果を直す（R-eve-on-device-02）。保存は、本物の自分用 Agent の入口と見せかけの D1 で確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import childProcess, { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
+import { Socket } from 'node:net';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { engineeringModels } from '../lib/eve-agent-engineering.ts';
 import { createNoahPersonalAgentsApi, PERSONAL_AGENT_CAP, personalAgents } from '../lib/noah-personal-agents.ts';
 import { noahModel } from '../lib/noah-model-catalog.mjs';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
@@ -139,7 +145,7 @@ void test('a save that never arrived is reported as unconfirmed, not as made', a
   });
   const reply = await w.ask(2, { id: id(1), edits: 0 });
   assert.equal(reply.task, 'refused');
-  assert.doesNotMatch(reply.message, /private/);
+  assert.equal(reply.message, 'できたか確かめられませんでした。Noahで確かめてください。');
   assert.equal(saves(w.calls), 1);
   assert.equal((await w.list()).length, 1);
 });
@@ -185,4 +191,119 @@ void test('the design keeps its shape and hands, and names count up', async () =
   assert.deepEqual(next, { name: plan.name, summary: 'summary新', input: 'input新', outcome: 'outcome新', acceptance: 'acceptance新', steps: [{ role: 'role1新', output: 'output1新' }], hands });
   assert.equal(nextVersionName('整える'), '整える（2版）');
   assert.equal(nextVersionName('整える（9版）'), '整える（10版）');
+});
+
+void test('every request that continues a page is counted; only a new page starts again', async () => {
+  const ask = (request, edits) => follow({ request, previous: { kind: 'code', id: 'Eve-20261225-120000-abcdef.html', edits, request: '' } });
+  const words = ['ボタンを赤くして', 'ゲームを速くして', 'さっき作ってくれたのを直して', '色を変えて'];
+  let edits = 0;
+  while (edits < EDIT_LIMIT) {
+    const step = await ask(words[edits % words.length], edits);
+    assert.deepEqual(step, { task: 'none', edits: edits + 1 });
+    edits = step.edits;
+  }
+  for (const text of words) assert.equal((await ask(text, edits)).task, 'refused', text);
+  for (const text of ['ゲームを作って', 'タイマーのアプリをつくってください']) assert.deepEqual(await ask(text, edits), { task: 'none', edits: 0 }, text);
+  // 直前が無いと HTML にならない文は、直前の HTML を渡すので、続きとして数える。
+  assert.deepEqual(await ask('もう一つ作って色を変えて', 3), { task: 'none', edits: 4 });
+});
+
+void test('a build reply for another owner is refused and nothing is saved', async t => {
+  const other = await ownerScopeFor('owner-b');
+  const w = await world(t, async ({ path }, next) =>
+    path === '/__noah/models/build-agent' ? Response.json({ ownerScope: other, build: deviceBuild }) : next());
+  assert.equal((await w.ask(2, { id: id(1), edits: 0 })).task, 'refused');
+  assert.equal(saves(w.calls), 0);
+  assert.equal((await w.list()).length, 1);
+});
+
+void test('the same number seen under another owner is not reported as made', async t => {
+  const other = await ownerScopeFor('owner-b');
+  let lost = false, rechecks = 0;
+  const w = await world(t, async ({ method, path }, next) => {
+    const response = await next();
+    if (method === 'POST' && path.endsWith('personal-agents')) { lost = true; throw new TypeError('connection lost'); }
+    if (!lost) return response;
+    rechecks++;
+    return Response.json({ ...await response.json(), ownerScope: other });
+  });
+  assert.equal((await w.ask(2, { id: id(1), edits: 0 })).task, 'refused');
+  assert.equal(rechecks, 3);
+  assert.equal(saves(w.calls), 1);
+});
+
+// tests/eve-mac.test.mjs と同じ見張り。このMacの外への通信と、別のプログラムの起動を、記録して止める。
+// Ollama の決まった受け口だけを、見せかけの受け口（port）へつなぎ替える。
+function onlyThisMac(t, port) {
+  const outside = [];
+  const stop = to => { outside.push(String(to)); throw Error('blocked by test: ' + to); };
+  const realFetch = globalThis.fetch, { connect } = Socket.prototype;
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.hostname !== '127.0.0.1') stop(url.origin);
+    if (url.port === '11434') url.port = String(port);
+    return realFetch(url, init);
+  });
+  t.mock.method(Socket.prototype, 'connect', function (...args) {
+    const first = Array.isArray(args[0]) ? args[0][0] : args[0];
+    const to = typeof first === 'object' ? first : { host: args[1] };
+    const host = to.host ?? 'localhost';
+    if (!to.path && !['127.0.0.1', 'localhost'].includes(host)) stop(host);
+    return connect.apply(this, args);
+  });
+  t.mock.method(childProcess.ChildProcess.prototype, 'spawn', ({ file }) => stop(file));
+  t.mock.method(childProcess, 'spawnSync', stop);
+  // 試験を動かす機械のメモリの量で、選べるモデルが変わらないようにする。
+  t.mock.method(os, 'totalmem', () => 64 * 1024 ** 3);
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  return outside;
+}
+
+// 見せかけの Ollama。reply が無ければ、頼まれた項目を全部返す。
+async function localModel(t, { models = engineeringModels.map(({ id: name, digest, bytes: size }) => ({ name, digest, size })), reply } = {}) {
+  const chats = [];
+  const server = createServer(async (req, res) => {
+    let text = '';
+    for await (const chunk of req) text += chunk;
+    if (req.url === '/api/tags') return res.end(JSON.stringify({ models }));
+    const body = JSON.parse(text);
+    chats.push(body.model);
+    if (reply) return reply(res);
+    res.end(JSON.stringify({ model: body.model, done: true, done_reason: 'stop',
+      message: { content: JSON.stringify(Object.fromEntries(body.format.required.map(field => [field, field + '新']))) } }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  return { chats, port: server.address().port };
+}
+
+void test('the watch records and stops a fetch and an outside CLI', async t => {
+  const outside = onlyThisMac(t, 1);
+  await assert.rejects(fetch('https://cloud.example.invalid/v1'), /blocked/);
+  assert.throws(() => childProcess.execFile('codex', ['exec']), /blocked/);
+  assert.deepEqual(outside, ['https://cloud.example.invalid', 'codex']);
+});
+
+void test('an Agent is edited by the model on this Mac only, with the runner used as shipped', async t => {
+  const w = await world(t), { chats, port: at } = await localModel(t), outside = onlyThisMac(t, at);
+  const made = await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: undefined });
+  assert.deepEqual([made.task, made.id], ['agent', id(2)]);
+  assert.equal((await w.list()).find(row => row.id === id(2)).acceptance, 'acceptance新');
+  assert.equal(chats.length, 1);
+  assert.deepEqual(outside, []);
+});
+
+for (const [name, setup, asked] of [
+  ['is missing', { models: [] }, 0],
+  ['returns an error', { reply: res => res.writeHead(500).end('{}') }, 1],
+  ['drops the connection', { reply: res => res.destroy() }, 1],
+  ['returns a broken design', { reply: res => res.end('{}') }, 1],
+]) void test('nothing goes outside and nothing is saved when the model on this Mac ' + name, async t => {
+  const w = await world(t), { chats, port: at } = await localModel(t, setup), outside = onlyThisMac(t, at);
+  assert.equal((await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: undefined })).task, 'refused');
+  assert.equal(chats.length, asked);
+  assert.equal(saves(w.calls), 0);
+  assert.deepEqual(outside, []);
 });

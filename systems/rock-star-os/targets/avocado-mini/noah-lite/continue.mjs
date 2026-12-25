@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { evePersonalPlan, readEveDeviceBuild } from '../../../../../lib/eve-personal-build.ts';
 import { PERSONAL_AGENT_CAP, PERSONAL_AGENT_FULL } from '../../../../../lib/noah-personal-agents.ts';
 import { operationRunner } from '../../../../../scripts/eve-operation.mjs';
-import { editing, intent } from './route.mjs';
+import { intent, making } from './route.mjs';
 
 /** 1 つの成果を直せる回数（候補）。 */
 export const EDIT_LIMIT = 10;
@@ -17,6 +17,7 @@ const REFUSALS = {
   offline: 'MacのNoahにつながりません。',
   unchanged: '設計は変わりませんでした。',
   failed: '新しい版を確かめられませんでした。',
+  unsure: 'できたか確かめられませんでした。Noahで確かめてください。',
 };
 class Refusal extends Error {
   constructor(reason) { super(REFUSALS[reason]); }
@@ -103,17 +104,20 @@ export async function reviseAgent({ request, previous, utterance, port, confirm 
     const found = again?.ownerScope === ownerScope && again.find(utterance);
     if (found) return done(found);
   }
-  throw new Refusal('failed');
+  // 応答が無かった時は、できているかもしれない。
+  throw new Refusal(answered ? 'failed' : 'unsure');
 }
 
-/** 直す依頼でなければ何もせず、今までの作り方へ返す。 */
+/** 直す依頼でなければ何もせず、今までの作り方へ返す。edits が 0 なら続きではなく、eve.py は直前の HTML をモデルに渡さない。 */
 export async function follow(data, cookie, options) {
   const { request, previous } = data;
   if (typeof request !== 'string' || !request.trim() || Array.from(request).length > 48
       || !['agent', 'code'].includes(previous?.kind) || !Number.isSafeInteger(previous.edits) || previous.edits < 0)
     throw new Error('Invalid request');
   const task = intent(request, previous);
-  const edit = task === 'agent-edit' || (task === 'code' && previous.kind === 'code' && editing(request));
+  // HTML は、新しく作る依頼のほかは全部、直前の続きとして数える。直前が無いと code にならない文も、続きと見る。
+  const fresh = making(request) && intent(request, '') === 'code';
+  const edit = task === 'agent-edit' || (task === 'code' && previous.kind === 'code' && !fresh);
   if (!edit) return { task: 'none', edits: 0 };
   try {
     if (previous.edits >= EDIT_LIMIT) throw new Refusal('limit');

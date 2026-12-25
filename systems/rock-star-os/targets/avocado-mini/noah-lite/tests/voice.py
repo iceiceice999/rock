@@ -92,6 +92,8 @@ def fake_run(args, input=None, **options):
     elif script == "eve-code.mjs":
         assert isinstance(data["previous"], str)
         reply = dict(task="code", model="local", content=f"<html>{len(calls)}</html>")
+    elif "作って" in data["request"]:
+        reply = dict(task="none", edits=0)
     elif data["previous"]["edits"] >= 10:
         reply = dict(task="refused", message="直せる回数の上限です。新しく作ってください。")
     elif data["previous"]["kind"] == "agent":
@@ -119,12 +121,28 @@ try:
         except last_result.Refused:
             pass
         assert len(list(folder.glob("*.html"))) == 11
+        assert all(data["previous"] for script, data in calls[1:] if script == "eve-code.mjs")
         # Kept on the Mac: number, kind and count. Not the request or the content.
         assert json.loads((folder / last_result.STATE).read_text()) == dict(kind="code", id=previous["id"], edits=10)
         assert (folder / last_result.STATE).stat().st_mode & 0o077 == 0
         # After a reconnect nothing is continued until the owner asks for it.
         assert last_result.resume("色を変えて", "", folder) == ""
         assert last_result.resume("続きから直して", "", folder)["content"] == previous["content"]
+        # A new page starts its own count, and the model does not see the earlier page.
+        fresh, _ = eve.generate("別のカウンターを作って", previous, folder)
+        assert fresh["edits"] == 0 and calls[-1][0] == "eve-code.mjs" and calls[-1][1]["previous"] == ""
+
+        # The number could not be kept: the earlier number stays and no temporary file is left.
+        def full_disk(*args):
+            raise OSError("disk")
+
+        kept, real_replace = (folder / last_result.STATE).read_text(), last_result.os.replace
+        last_result.os.replace = full_disk
+        try:
+            last_result.remember(folder, dict(kind="code", id=previous["id"], edits=1))
+        finally:
+            last_result.os.replace = real_replace
+        assert (folder / last_result.STATE).read_text() == kept and not list(folder.glob(".last-*"))
 
         agent = "12345678-1234-1234-1234-123456789abc"
         version = "22345678-1234-1234-1234-123456789abc"
@@ -132,9 +150,22 @@ try:
         made, said = eve.generate("続きから直して", "", folder, 8123, version)
         assert (made["kind"], made["id"], made["edits"]) == ("agent", version, 1) and said == "つくった: 整える（2版）"
         assert calls[-1][1]["previous"]["id"] == agent
-        for broken in ("{", "[]", '{"kind":"code","id":"../x.html","edits":0}', '{"kind":"agent","id":"x","edits":0}'):
-            (folder / last_result.STATE).write_text(broken)
-            assert last_result.resume("続きから直して", "", folder) == ""
+        # Asked to continue with nothing to continue: refused, with nothing made or saved. None: no record at all.
+        for broken in ("{", "[]", '{"kind":"code","id":"../x.html","edits":0}', '{"kind":"agent","id":"x","edits":0}',
+                       '{"kind":"code","id":"Eve-20200101-000000-abcdef.html","edits":0}', None):
+            if broken is None:
+                (folder / last_result.STATE).unlink()
+            else:
+                (folder / last_result.STATE).write_text(broken)
+            calls.clear()
+            before = sorted(folder.iterdir())
+            try:
+                eve.generate("続きから直して", "", folder)
+                raise SystemExit("A missing result was continued")
+            except last_result.Refused as refusal:
+                assert str(refusal) == "前の成果が見つかりません。"
+            assert calls == [] and sorted(folder.iterdir()) == before
+            assert last_result.resume("短く直して", "", folder) == ""
 
         # The earlier shape, a plain HTML string, still edits without asking continue.mjs.
         calls.clear()

@@ -51,7 +51,7 @@ def generate(request, previous, folder, api_port=None, utterance=None):
     if focus:
         return focus
     result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
-                            input=json.dumps(dict(request=request, previous=last_result.html(previous),
+                            input=json.dumps(dict(request=request, previous=last_result.html(previous, step["edits"]),
                                                   apiPort=api_port, utterance=utterance)),
                             text=True, capture_output=True, timeout=155, check=True)
     data = json.loads(result.stdout)
