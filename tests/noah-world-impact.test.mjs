@@ -24,7 +24,7 @@ const remote = (result, state='returned') => ({ templateId:'noah-agent-remote',n
 const amc = (accepted = false) => ({ templateId:'amc',amcGoal:{ schema:'amc-goal/1', state:accepted ? 'accepted':'active',
   overallAcceptance: { accepted, reviewer: accepted ? 'reviewer':null,evidence:accepted ? ['proof']:[] },tasks:[] } });
 
-test('returns genuine recorded outputs without treating model claims as verified external change', async () => {
+await test('returns genuine recorded outputs without treating model claims as verified external change', async () => {
   const f = fixture();
   f.work('local', local({ text:'secret-prompt and claim $1 million',files:[{ name:'private.txt',base64:'private' }],exitCode:0 }));
   f.work('remote', { ...remote({text:'I changed every person in the world',images:[{data:'secret image'}],attachments:99}), externalDelta: { value:1e12 } });
@@ -41,7 +41,7 @@ test('returns genuine recorded outputs without treating model claims as verified
   assert.equal(summarizeImpact(entries).artifactWorks,2);
 });
 
-test('distinguishes missing, failed, received and inspected from owner acceptance', async () => {
+await test('distinguishes missing, failed, received and inspected from owner acceptance', async () => {
   const f=fixture();
   f.work('failed',local({text:'error',files:[],exitCode:2}));
   f.work('unknown',remote(undefined,'unknown'));
@@ -63,7 +63,7 @@ test('distinguishes missing, failed, received and inspected from owner acceptanc
   assert.equal(summarizeImpact(entries).accepted,1);
 });
 
-test('trials are not production output; no cost or world delta is invented', async () => {
+await test('trials are not production output; no cost or world delta is invented', async () => {
   const f=fixture();
   f.work('trial',{templateId:'noah-eve-text',noahEve:{schema:'noah.eve-run/1',executionKind:'local-test',state:'observed',result:'demo'}});
   const {entries}=await readWorldImpact(f.db,A,null);
@@ -74,7 +74,7 @@ test('trials are not production output; no cost or world delta is invented', asy
   assert.ok(entries.every(r=>r.externalDelta===null));
 });
 
-test('relationships require same-owner canonical Work and deduplicate repeated attempts', async () => {
+await test('relationships require same-owner canonical Work and deduplicate repeated attempts', async () => {
   const f=fixture();
   f.work('root',amc());
   f.work('foreign-root',amc(),B);
@@ -92,7 +92,7 @@ test('relationships require same-owner canonical Work and deduplicate repeated a
   assert.ok(!JSON.stringify(entries).includes('foreign-child'));
 });
 
-test('keyset pagination reaches all owned supported jobs with identical timestamps', async () => {
+await test('keyset pagination reaches all owned supported jobs with identical timestamps', async () => {
   const f=fixture();
   for(let i=0;i<65;i++) f.work('work-'+String(i).padStart(3,'0'),local({text:'x',files:[],exitCode:0}));
   f.work('another-owner',local({text:'y',files:[],exitCode:0}),B);
@@ -113,7 +113,7 @@ test('keyset pagination reaches all owned supported jobs with identical timestam
   assert.equal(mergeImpactEntries([old], [{...old, revision:old.revision-1, title:'stale'}])[0].title,old.title);
 });
 
-test('API is GET only, owner-scoped, non-cacheable and pins pagination owner', async () => {
+await test('API is GET only, owner-scoped, non-cacheable and pins pagination owner', async () => {
   const f=fixture();f.work('only-a',local({text:'a',files:[],exitCode:0}));f.work('only-b',local({text:'b',files:[],exitCode:0}),B);
   const api=createWorldImpactApi({db:f.db,authenticate:async r=>{const owner=r.headers.get('test-owner');if(!owner)throw Error('UNAUTHORIZED');return owner;}});
   const req=(owner,opts={})=>new Request('https://test.invalid/api/noah/world-impact'+(opts.query??''),{method:opts.method??'GET',headers:{...(owner?{'test-owner':owner}:{}),...(opts.scope?{[OWNER_SCOPE_HEADER]:opts.scope}:{})}});
