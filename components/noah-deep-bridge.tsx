@@ -7,11 +7,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { noahDeepCitation, noahDeepDay, noahDeepDraft, noahDeepRecordKey, noahDeepSpread, noahDeepTag } from '@/lib/noah-deep-cite';
 import type { NoahDeepRecord } from '@/lib/noah-deep-connectors';
 import { noahDeepOwnAdd, noahDeepOwnLoad, noahDeepOwnSave } from '@/lib/noah-deep-own';
-import { NOAH_DEEP_KIND_LABEL, NOAH_DEEP_LADDER, NOAH_DEEP_OWN_NAME_MAX, NOAH_DEEP_OWN_URL_MAX, noahDeepOwnDoorUrl, noahDeepPlace, noahDeepPlan, type NoahDeepOwnPlace, type NoahDeepPlace, type NoahDeepPlanRow } from '@/lib/noah-deep-places';
+import { NOAH_DEEP_KIND_LABEL, NOAH_DEEP_LADDER, noahDeepOwnDoorUrl, noahDeepPlace, noahDeepPlan, type NoahDeepOwnPlace, type NoahDeepPlace, type NoahDeepPlanRow } from '@/lib/noah-deep-places';
 import { noahDeepResultProblems, noahDeepRunner, noahDeepSleep, type NoahDeepPlaceResult, type NoahDeepRunner } from '@/lib/noah-deep-run';
 import { NOAH_DEEP_TEXT_MAX, noahDeepPick, noahDeepRead, noahDeepTermOk, type NoahDeepReading, type NoahDeepTerms } from '@/lib/noah-deep-terms';
 import {
-  NOAH_DEEP_EVE_TEXT, noahDeepAddWord, noahDeepAllDone, noahDeepDoorTags, noahDeepOthers, noahDeepRemoveWord, noahDeepSaveNowUrl, noahDeepSearchHref,
+  NOAH_DEEP_EVE_TEXT, noahDeepAddWord, noahDeepAllDone, noahDeepByLine, noahDeepDoorTags, noahDeepOthers, noahDeepRemoveWord, noahDeepSaveNowUrl, noahDeepSearchHref,
   noahDeepSections, noahDeepStartStates, noahDeepStatusLine, noahDeepSummaryLine, noahDeepUsedLine, type NoahDeepLine, type NoahDeepPlaceState,
 } from '@/lib/noah-deep-view';
 import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffTake } from '@/lib/noah-handoff';
@@ -451,11 +451,11 @@ export default function NoahDeepBridge() {
         <form className={own.add} onSubmit={(event) => { event.preventDefault(); addOwnPlace(); }}>
           <label className={own.addField}>
             <span className={own.label}><NoahText text="場所の名前" /></span>
-            <input value={ownName} maxLength={NOAH_DEEP_OWN_NAME_MAX} autoComplete="off" onChange={(event) => setOwnName(event.target.value)} />
+            <input value={ownName} autoComplete="off" onChange={(event) => setOwnName(event.target.value)} />
           </label>
           <label className={own.addField}>
             <span className={own.label}><NoahText text="検索の頁の URL" /></span>
-            <input value={ownUrl} maxLength={NOAH_DEEP_OWN_URL_MAX} autoComplete="off" inputMode="url" dir="ltr" placeholder="https://example.org/search?q={q}" aria-invalid={ownError ? true : undefined} onChange={(event) => setOwnUrl(event.target.value)} />
+            <input value={ownUrl} autoComplete="off" inputMode="url" dir="ltr" placeholder="https://example.org/search?q={q}" aria-invalid={ownError ? true : undefined} onChange={(event) => setOwnUrl(event.target.value)} />
           </label>
           <button type="submit" className={styles.secondary} disabled={!ownName.trim() || !ownUrl.trim()}><NoahText text="場所を足す" /></button>
         </form>
@@ -521,7 +521,9 @@ function CopyNote({ copied, label = '引用として写す' }: { copied: Copied 
 
 /** 資料 1 件。題は元の頁へのリンク（たずね役が確かめた url だけ）。相手の文は、文字としてだけ出す。 */
 function RecordItem({ record, place, day, copied, onCopy, picked, onPick }: { record: NoahDeepRecord; place: NoahDeepPlace; day: string; copied: Copied | undefined; onCopy: (value: string) => void; picked: boolean; onPick: () => void }) {
-  const meta = [record.by, record.where, record.date].filter((item): item is string => typeof item === 'string' && item.length > 0);
+  const { t } = useNoahLocale();
+  const by = noahDeepByLine(record.by);
+  const meta = [by && t(by.text, by.values), record.where, record.date].filter((item): item is string => typeof item === 'string' && item.length > 0);
   const source = noahDeepPlace(record.place) ?? place;
   return <li className={own.record}>
     <a className={own.recordTitle} href={record.url} {...OUT}>{record.title}</a>

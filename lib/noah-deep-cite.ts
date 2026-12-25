@@ -92,6 +92,7 @@ export type NoahDeepSpread = {
 /**
  * 選んだ資料の種類の広がり。判定はしない（数えて、ほかの種類の場所を示すだけ）。
  * asked は、もうたずねた種類。渡すと、その種類は示さない。
+ * 選んだ資料が全部日本語の場所の物なら、同じ種類の中では日本語の場所を先に選ぶ（日本語の言葉のまま探せるため）。
  */
 export function noahDeepSpread(records: readonly NoahDeepRecord[], asked: readonly NoahDeepKind[] = []): NoahDeepSpread {
   const unique = new Map(records.map((record) => [noahDeepRecordKey(record), record.kind]));
@@ -99,9 +100,10 @@ export function noahDeepSpread(records: readonly NoahDeepRecord[], asked: readon
   for (const kind of unique.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const kinds = NOAH_DEEP_KIND_ORDER.filter((kind) => counts.has(kind)).map((kind) => ({ kind, count: counts.get(kind) as number }));
   const only = kinds.length === 1 ? kinds[0].kind : null;
+  const allJa = records.every((record) => noahDeepPlace(record.place)?.lang === 'ja');
   const others = only === null ? [] : SUGGEST_ORDER
     .filter((kind) => kind !== only && !asked.includes(kind))
-    .map((kind) => NOAH_DEEP_PLACES.find((place) => place.kind === kind))
+    .map((kind) => (allJa ? NOAH_DEEP_PLACES.find((place) => place.kind === kind && place.lang === 'ja') : undefined) ?? NOAH_DEEP_PLACES.find((place) => place.kind === kind))
     .filter((place): place is NoahDeepPlace => place !== undefined)
     .slice(0, 2);
   return { kinds, only, others };

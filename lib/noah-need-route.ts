@@ -128,8 +128,23 @@ export type NoahNeedRouteStep = {
 /** 奥の入口（検索に出ない正規の場所から、元の資料を探す）。部品のカードではないので、カードの一覧にも数のファイルにも入れない。 */
 export const NOAH_NEED_DEEP_HREF = '/noah/deep';
 
-/** 困りごとが「調べれば済む」型か。わからない・見つからない負か、調べている所で、道に「集める」（調べる）の役割がある時。 */
-export function noahNeedDeepExit(frame: Pick<NoahNeedFrame, 'kind' | 'stage' | 'recurrence'>): boolean {
+/** 店・場所・なくした物を探す言葉と、物の使い方の言葉。奥の入口（法令・統計・論文など）では済まない。 */
+const NOT_LOOKUP = new RegExp([
+  '(?<![年月日円人割%0-9])近く[のにで]', '近所', '最寄り', 'この辺', '在庫', '予約', 'お店', '(?<!書)店[のにでをが]', '売って(?:い?る|い?な)', '買える',
+  '(?:な|無|失)くし(?:た(?![いら])|てしま|ちゃ|まし)', '紛失', '忘れ物', '落とし物', '財布', '(?<!公開|暗号|秘密)鍵(?!を握|とな)',
+  '(?:歯医者|歯科|病院|医院|クリニック|美容[院室]|レストラン|カフェ|ホテル|駐車場)[をがは]?(?:探|さが|見つ)',
+  '(?<!(?:税金?|予算|お金|補助金)の)使い(?:方|かた)', '操作(?:方法|の仕方)', '取扱説明',
+].join('|'), 'u');
+/** 公の資料を調べる言葉。場所や物の言葉があっても、これがあれば調べ物として扱う（「近くの保育園の統計」）。 */
+const LOOKUP_WORDS = /根拠|統計|法律(?!事務所|相談)|法令|条文|制度|仕組み|論文|議事録|会議録|判決|判例|出典|公文書|元の資料/u;
+
+/**
+ * 困りごとが「調べれば済む」型か。わからない・見つからない負か、調べている所で、道に「集める」（調べる）の役割がある時。
+ * text（本人の文）を渡すと、店・場所・なくした物を探す時と、物の使い方の時を除く。
+ */
+export function noahNeedDeepExit(frame: Pick<NoahNeedFrame, 'kind' | 'stage' | 'recurrence'>, text = ''): boolean {
+  const said = text.normalize('NFKC');
+  if (NOT_LOOKUP.test(said) && !LOOKUP_WORDS.test(said)) return false;
   const lookup = frame.kind.top === 'unknown' || frame.kind.top === 'find' || frame.stage.current === 'research';
   return lookup && noahRoleChain(frame.kind.top, frame.stage.current, frame.recurrence.period !== null).includes('gather');
 }
@@ -209,7 +224,7 @@ export function noahNeedRoute(frame: NoahNeedFrame, fits: readonly NoahCardFit[]
   const urgency = frame.due.overdue ? 1.5 : frame.due.inDays !== null && frame.due.inDays <= 3 ? 1.3 : 1;
   const tierFactor = tier === 'sure' ? 1 : tier === 'maybe' ? 0.7 : 0.5;
   const score = Math.round(frame.strength * (1 + 0.5 * frame.intensity) * urgency * tierFactor * proven * 1000) / 1000;
-  return { frameId: frame.id, tier, steps, score, reason: noahNeedRouteReason(frame, steps, tier), sensitive: frame.sensitive, regionExcluded, deep: noahNeedDeepExit(frame) };
+  return { frameId: frame.id, tier, steps, score, reason: noahNeedRouteReason(frame, steps, tier), sensitive: frame.sensitive, regionExcluded, deep: noahNeedDeepExit(frame, frameText) };
 }
 
 /** 理由の 2〜3 文。何を読んだか → どの道か → 確かでない時の一言。慎重な時は、言葉と分野を出さない。 */

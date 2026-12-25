@@ -1,6 +1,7 @@
 // 奥の入口の「場所の一覧」と「届き方」（task 260。lib/noah-deep-places.ts、spec-260 の 1・3 章）。通信はしない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   NOAH_DEEP_KIND_LABEL, NOAH_DEEP_KIND_ORDER, NOAH_DEEP_LADDER, NOAH_DEEP_PLACES, noahDeepDoorUrl, noahDeepPlace, noahDeepPlaceProblems, noahDeepPlan, noahDeepQuery,
   NOAH_DEEP_OWN_REASON, noahDeepOwnDoorUrl, noahDeepOwnPlace,
@@ -149,6 +150,10 @@ void test('自分の場所: 断る形と、その理由（https でない・{q} 
   for (const host of ['localhost', 'app.localhost', 'router', 'nas.local', 'x.lan', 'x.home.arpa', 'x.internal', '127.0.0.1', '127.1', '0x7f000001', '2130706433', '0.0.0.0', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '224.0.0.1',
     '[::1]', '[::]', '[::ffff:127.0.0.1]', '[fe80::1]', '[fd00::1]', '[2002:7f00:1::]', '[2001:0:1::1]', 'localhost.', 'nas.local.']) ownNo(`https://${host}/?q={q}`, 'inside');
   for (const host of ['abc.onion', 'ABC.ONION', 'abc.onion.']) ownNo(`https://${host}/?q={q}`, 'onion');
+  for (const host of ['pc.localdomain', 'pc.localnet', 'app.test', 'app.invalid', 'x.lan.', 'router.home.arpa', '198.18.0.1', '198.19.255.255']) ownNo(`https://${host}/?q={q}`, 'inside');
+  for (const host of ['a.onion.ws', 'a.onion.to', 'A.Onion.To', 'a.onion.ws.', 'a.tor2web.org', 'tor2web.io']) ownNo(`https://${host}/?q={q}`, 'onion');
+  for (const host of ['172.32.0.1', '198.17.0.1', '198.20.0.1', 'onion.example.com', 'myonion.jp', 'test.example.com', 'latest.example', 'lib.example.jp']) ownOk(`https://${host}/?q={q}`);
+  ownNo(`https://example.org/?q={q}&${'a'.repeat(500)}`, 'long');
   for (const bad of [null, undefined, 3, [], {}]) assert.equal(noahDeepOwnPlace(bad).ok, false);
 });
 
@@ -175,4 +180,22 @@ void test('自分の場所の置き場: 名前と URL の形だけを置く。20
   assert.equal(noahDeepOwnLoad(broken), null);
   assert.equal(noahDeepOwnLoad(null), null);
   assert.equal(noahDeepOwnSave(broken, places), false);
+});
+
+void test('自分の場所: host の大文字・小文字だけが違う同じ URL は、2 回足せない。path の違いは別の場所', () => {
+  const first = noahDeepOwnAdd([], { name: '一', url: 'https://Lib.Example.org/Search?q={q}' });
+  assert.equal(first.ok, true);
+  for (const url of ['https://lib.example.org/Search?q={q}', 'HTTPS://LIB.EXAMPLE.ORG/Search?q={q}', 'https://lib.example.org:443/Search?q={q}']) {
+    assert.deepEqual(noahDeepOwnAdd(first.places, { name: '二', url }), { ok: false, reason: NOAH_DEEP_OWN_SAME }, url);
+  }
+  for (const url of ['https://lib.example.org/search?q={q}', 'https://lib.example.org/Search?p={q}', 'https://lib.example.org/Search?q={q}&r=q']) assert.equal(noahDeepOwnAdd(first.places, { name: '二', url }).ok, true, url);
+  assert.equal(noahDeepOwnParse(JSON.stringify([{ name: '一', door: 'https://A.example.org/?q={q}' }, { name: '二', door: 'https://a.example.org/?q={q}' }])).length, 1);
+});
+
+void test('自分の場所の欄: 画面で黙って切らず、長すぎる時は理由を出す', () => {
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  for (const field of ['ownName', 'ownUrl']) {
+    const input = screen.match(new RegExp(`<input value=\\{${field}\\}[^\\n]*`, 'u'))[0];
+    assert.doesNotMatch(input, /maxLength/u, field);
+  }
 });

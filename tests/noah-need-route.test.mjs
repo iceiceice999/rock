@@ -173,3 +173,12 @@ void test('奥の入口: 「調べれば済む」型の時だけ、調べる出�
   assert.equal(NOAH_NEED_DEEP_HREF, '/noah/deep', '行き先の URL に、言葉を載せない');
   assert.ok(cards.every((card) => !JSON.stringify(card).includes('/noah/deep')), '部品のカードに入れない');
 });
+
+void test('奥の入口: 店・場所・なくした物を探す時と、物の使い方の時は出さない。公の資料を調べる時は出す', async () => {
+  const exit = async (text) => {
+    const { events, frames } = await frameOf([{ source: 'pain-entrance', text, at: jst(1, 20) }]);
+    return noahNeedRoute(frames[0], [], profiles, events).deep;
+  };
+  for (const text of ['近くの歯医者を探したい', 'なくした鍵が見つからない', '近くの店で売っている牛乳パンを探したい', '洗濯機の使い方がわからない', '近くの年金事務所を探したい', '近くの法律事務所を探したい']) assert.equal(await exit(text), false, text);
+  for (const text of ['年金の仕組みがわからないので調べたい', 'この法律の根拠を知りたい', '統計の元の資料が見つからない', '税金の使い方を調べたい', '近くの保育園の統計を調べたい', '差別をなくしたいので調べたい']) assert.equal(await exit(text), true, text);
+});

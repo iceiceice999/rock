@@ -106,3 +106,10 @@ void test('出す文に、判定の言葉が無い。書く節は、サーバー
   assert.doesNotMatch(section, judge);
   assert.doesNotMatch(screen, /\/api\/|twitter\.com|x\.com\/intent|sendBeacon|XMLHttpRequest/u);
 });
+
+void test('種類の広がり: 日本語の場所の資料だけの時は、日本語の場所を先に示す。英語の場所の資料がある時は、今の並び', () => {
+  assert.deepEqual(noahDeepSpread([speech]).others.map((place) => place.id), ['cinii', 'estat'], '日本語の言葉では PubMed にたずねられない');
+  assert.deepEqual(noahDeepSpread([law]).others.map((place) => place.id), ['cinii', 'estat']);
+  assert.ok(noahDeepSpread([speech]).others.every((place) => place.lang === 'ja'));
+  assert.deepEqual(noahDeepSpread([paper]).others.map((place) => place.id), ['estat', 'egov-law']);
+});

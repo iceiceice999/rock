@@ -17,6 +17,12 @@ export type NoahDeepOwnStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export const NOAH_DEEP_OWN_FULL = '足せるのは 20 個までです。使わない場所を消してから、足してください。';
 export const NOAH_DEEP_OWN_SAME = '同じ場所が、もうあります。';
 
+/** 同じ場所かを比べる形。URL をそろえる（host の大文字と小文字・{q} の前の / の有無など、開く頁が同じ違いを無くす）。 */
+const sameKey = (door: string): string => {
+  try { return new URL(door.replace('{q}', 'noah-deep-own-slot')).href; } catch { return door; }
+};
+const hasDoor = (places: readonly NoahDeepOwnPlace[], door: string) => places.some((place) => sameKey(place.door) === sameKey(door));
+
 /** 置き場の中身から、確かめに通った場所だけを、20 個まで返す。 */
 export function noahDeepOwnParse(raw: string | null): NoahDeepOwnPlace[] {
   let rows: unknown;
@@ -25,7 +31,7 @@ export function noahDeepOwnParse(raw: string | null): NoahDeepOwnPlace[] {
   for (const row of Array.isArray(rows) ? rows : []) {
     const item = row && typeof row === 'object' ? row as { name?: unknown; door?: unknown } : {};
     const checked = noahDeepOwnPlace({ name: item.name, url: item.door });
-    if (checked.ok && !out.some((place) => place.door === checked.place.door)) out.push(checked.place);
+    if (checked.ok && !hasDoor(out, checked.place.door)) out.push(checked.place);
     if (out.length >= NOAH_DEEP_OWN_MAX) break;
   }
   return out;
@@ -47,7 +53,7 @@ export function noahDeepOwnSave(storage: NoahDeepOwnStorage | null | undefined, 
 export function noahDeepOwnAdd(places: readonly NoahDeepOwnPlace[], input: unknown): { ok: true; places: NoahDeepOwnPlace[] } | { ok: false; reason: string } {
   const checked = noahDeepOwnPlace(input);
   if (!checked.ok) return checked;
-  if (places.some((place) => place.door === checked.place.door)) return { ok: false, reason: NOAH_DEEP_OWN_SAME };
+  if (hasDoor(places, checked.place.door)) return { ok: false, reason: NOAH_DEEP_OWN_SAME };
   if (places.length >= NOAH_DEEP_OWN_MAX) return { ok: false, reason: NOAH_DEEP_OWN_FULL };
   return { ok: true, places: [...places, checked.place] };
 }

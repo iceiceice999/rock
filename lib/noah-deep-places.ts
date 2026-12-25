@@ -321,6 +321,7 @@ export const NOAH_DEEP_OWN_REASON = Object.freeze({
   name: '名前を、1〜40 字で入れてください。',
   slot: 'URL の中に、言葉が入る所として {q} を 1 回だけ入れてください。',
   shape: 'URL として読めません。検索の頁の URL を、そのまま写して入れてください。',
+  long: 'URL が長すぎます。500 字までの URL を入れてください。',
   https: 'https:// で始まる URL だけを足せます。',
   login: '名前やパスワードが入った URL は、足せません。',
   inside: '端末の中や、家の中のネットワークを指す URL は、足せません。',
@@ -336,10 +337,10 @@ function insideHost(host: string): boolean {
   }
   if (/^\d+\.\d+\.\d+\.\d+$/u.test(host)) {
     const [a, b] = host.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19));
   }
-  // 点の無い名前（localhost・router など）と、家の中だけで使う終わり方。
-  return !host.includes('.') || /\.(?:localhost|local|lan|internal|intranet|home|corp|private|home\.arpa)$/u.test(host);
+  // 点の無い名前（localhost・router など）と、家の中だけで使う終わり方・外では使わないと決まっている終わり方。
+  return !host.includes('.') || /\.(?:localhost|localdomain|localnet|local|lan|test|invalid|internal|intranet|home|corp|private|home\.arpa)$/u.test(host);
 }
 
 /** 本人が入れた場所を確かめる。受けるのは、名前と、{q} が 1 回だけ入った https の URL の形。断る時は理由を 1 文で返す。 */
@@ -349,7 +350,8 @@ export function noahDeepOwnPlace(input: unknown): NoahDeepOwnPlaceResult {
   const name = typeof value.name === 'string' ? value.name.trim() : '';
   if (!name || Array.from(name).length > NOAH_DEEP_OWN_NAME_MAX || /\p{Cc}/u.test(name)) return no(NOAH_DEEP_OWN_REASON.name);
   const door = typeof value.url === 'string' ? value.url.trim().replace(/^https:/iu, 'https:') : '';
-  if (!door || door.length > NOAH_DEEP_OWN_URL_MAX || /[\s\p{Cc}\\]/u.test(door)) return no(NOAH_DEEP_OWN_REASON.shape);
+  if (!door || /[\s\p{Cc}\\]/u.test(door)) return no(NOAH_DEEP_OWN_REASON.shape);
+  if (door.length > NOAH_DEEP_OWN_URL_MAX) return no(NOAH_DEEP_OWN_REASON.long);
   if (!/^[a-z][a-z0-9+.-]*:/iu.test(door)) return no(NOAH_DEEP_OWN_REASON.shape);
   if (!door.startsWith('https://')) return no(NOAH_DEEP_OWN_REASON.https);
   if (door.split('{q}').length !== 2) return no(NOAH_DEEP_OWN_REASON.slot);
@@ -360,7 +362,8 @@ export function noahDeepOwnPlace(input: unknown): NoahDeepOwnPlaceResult {
   // 言葉が、行き先の host や番号の口を変える形は断る。
   if (parsed.origin !== other.origin) return no(NOAH_DEEP_OWN_REASON.slot);
   const host = parsed.hostname.toLowerCase().replace(/\.+$/u, '');
-  if (host === 'onion' || host.endsWith('.onion')) return no(NOAH_DEEP_OWN_REASON.onion);
+  // .onion の中継（a.onion.ws・tor2web など）も、同じ理由で断る。
+  if (host === 'onion' || host.endsWith('.onion') || host.includes('.onion.') || host.includes('tor2web.')) return no(NOAH_DEEP_OWN_REASON.onion);
   if (insideHost(host)) return no(NOAH_DEEP_OWN_REASON.inside);
   return { ok: true, place: { name, door, host } };
 }
