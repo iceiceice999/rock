@@ -113,6 +113,20 @@
       "date": "2026-12-25",
       "time": null,
       "area": "earn",
+      "title": "給付の頁の答えは、既定では端末にも残さない",
+      "detail": "残すのは本人が選んだ時だけ。施設の共用の端末のため。Claude の決め。切り替えは閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【Claude の決め】給付の頁の答えは、既定では端末にも残さない"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-benefit-finder.md",
+      "id": "2026-12-25-earn-75667d"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
       "title": "Macの電源を切った時の応募から入金確認まで",
       "detail": "本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。",
       "source": {
@@ -248,6 +262,34 @@
       "date": "2026-12-25",
       "time": null,
       "area": "other",
+      "title": "審議の記録のとおりに実装（P-20261222-793e20・P-2026122",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 審議の記録のとおりに実装（P-20261222-793e2"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-89fdc2"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "審議の記録（寄港日。R-noah-port-day-02・03、先例 P-202",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 審議の記録（寄港日。R-noah-port-day-02・"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-afa0c0"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
       "title": "ローカルのEveで継続的に仕事を作るAgentを設計してCodexに引き継ぐ。最",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {
@@ -346,6 +388,20 @@
       "id": "2026-12-24-eve-02bd54"
     },
     {
+      "date": "2026-12-24",
+      "time": null,
+      "area": "earn",
+      "title": "老人ホーム向けの説明は、老人本人のため",
+      "detail": "入居している本人に届く物を先に書く。職員が楽になる事を売り文句にしない。説明の紙は下書き。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-24 本人決定。老人ホーム向けの説明は、入居している本人に何が届く"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/pilot-seniors/for-residents.md",
+      "id": "2026-12-24-earn-bd65de"
+    },
+    {
       "date": "2026-12-23",
       "time": "23:53",
       "area": "noah-connect",
@@ -437,7 +493,7 @@
       "time": null,
       "area": "earn",
       "title": "給付の申請もれを探すAgentと5人の試行",
-      "detail": "候補を案内し、回答は端末に置く。申請は本人。作業票 325・326。",
+      "detail": "候補を案内し、回答は端末の中だけで使い、残すのは本人が選んだ時だけ。申請は本人。作業票 325・326。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（「お年寄りの方々にまず使ってもらいたい」）と C"
@@ -1103,6 +1159,34 @@
       "status": "code",
       "evidence": "scripts/amc-eve-patrol.mjs",
       "id": "2026-12-18-ops-6b5837"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "other",
+      "title": "「稼ぎたい」の一言だけで Eve が動き出す。本人の登録情報を読み、できる稼ぎ方",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人希望。「稼ぎたい」の一言だけで Eve が動き出す。本"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-18-other-754e7c"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "other",
+      "title": "登録が足りない時は、足すと何が増えるかを言う。額は約束しない（P-2026121",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人希望。登録が足りない時は、足すと何が増えるかを言う。額"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-18-other-9d170c"
     },
     {
       "date": "2026-12-18",
