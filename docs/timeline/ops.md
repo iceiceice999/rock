@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-24 02:30　**録音の控え・封をした予測・止まっている物の 1 枚（発案）**　— Claude の発案で、決定ではない。録音の話題ごとに行き先を付け、無ければ検査で分かるようにする。作業票 354〜356。　〔設計書だけ: `codex/tasks/354-voice-minutes.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L27)<br>
+● 2026-12-24 02:30　**録音の控え・封をした予測・止まっている物の 1 枚（発案）**　— Claude の発案。録音の話題の行き先、止まっている作業、期日まで封をする予測を調べる道具を追加。予測は通信せず、最初の封は本人か Claude が作る。作業票 354〜356。　〔コードあり: `scripts/sealed-forecast.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L27)<br>
 │<br>
 ◐ 2026-12-23 23:08　**止まっている作業を全部終わらせる**　— 開いている PR を 1 本ずつ仕分けし、録音の内容の行き先を決め、Codex が順に進める。作業票 340〜356。　〔設計書だけ: `docs/noah/codex-master-design-20261223.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L25)<br>
 │<br>
