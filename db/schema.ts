@@ -4957,6 +4957,7 @@ export const noahBunshinChecks = sqliteTable('noah_bunshin_checks', {
   check('noah_bunshin_checks_rule_10', sql`revision >= 1`),
   check('noah_bunshin_checks_rule_11', sql`(kind = 'conflict') = (other_id IS NOT NULL)`),
   check('noah_bunshin_checks_rule_12', sql`(state = 'answered') = (answer IS NOT NULL)`),
+]);
 
 // 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0101_noah_income_evidence.sql。
 export const noahTeikibinEntryOrigins = sqliteTable('noah_teikibin_entry_origins', {
