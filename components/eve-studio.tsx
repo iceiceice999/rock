@@ -6,6 +6,7 @@ import type { EveChatPlan } from '@/lib/eve-chat';
 import type { AgentFeedbackPage } from '@/lib/noah-feedback';
 import { eveCloudBuildModels, NOAH_EVE_HERMES_PROJECT, type EveCloudBuildModel } from '@/lib/eve-personal-build';
 import { useNoahLocale } from './noah-locale';
+import EveSourcedDraftView from './eve-sourced-draft';
 import { NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import styles from './noah-engineering-eve.module.css';
 
@@ -132,7 +133,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
     {rows.length>0 && <p>{t('合格条件')} · {plan.acceptance}</p>}
     <div className={styles.comparison}>{rows.map(row=><section key={row.model}>
       <strong>{modelName(row.model)} {row.seconds!==undefined && ' · '+row.seconds+'s'}</strong>
-      {row.text ? <><pre>{row.text}</pre><button type="button" disabled={disabled||!!pending}
+      {row.text ? <><EveSourcedDraftView answer={row.text} handed={sample} /><button type="button" disabled={disabled||!!pending}
         onClick={()=>{onSelect(row.model);onReview(true);}}>{t('結果を確認して採用')}</button></> :
         <><p role="alert">{t(row.error ?? '')}</p>{row.jobId && <button type="button" disabled={disabled||!!pending} onClick={()=>void run([row.model],row)}>{t('結果を再確認')}</button>}</>}
     </section>)}</div>

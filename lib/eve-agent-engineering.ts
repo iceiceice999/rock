@@ -6,7 +6,7 @@ import { selectEveBuildModel } from './eve-build-model-select.ts';
 import { engineReason } from './eve-engine-reason.ts';
 import { LEGACY_PIXEL_PROFILE } from './rockstar-device-profile.ts';
 
-const workloads = ['extract', 'classify', 'synthesize', 'plan'] as const;
+const workloads = ['extract', 'classify', 'synthesize', 'plan', 'reformat'] as const;
 export type EngineeringRules = {
   schema: 'eve-agent-rules/1'; id: string; name: string; purpose: string;
   workload: typeof workloads[number]; input: string; output: string; rules: string;
@@ -38,7 +38,7 @@ export function parseEngineeringRules(value: unknown): EngineeringRules {
   if (v.schema !== 'eve-agent-rules/1' || typeof v.id !== 'string' || !/^[a-z][a-z0-9-]{1,79}$/.test(v.id))
     throw new Error('schemaと英数字・ハイフンの識別名を確認してください。');
   const workload = workloads.find(w => w === v.workload);
-  if (!workload) throw new Error('workloadはextract（抽出）、classify（分類）、synthesize（統合）、plan（計画）から選んでください。');
+  if (!workload) throw new Error('workloadはextract（抽出）、classify（分類）、synthesize（統合）、plan（計画）、reformat（形を整える）から選んでください。');
   if (!Array.isArray(v.examples) || !v.examples.length || v.examples.length > 3)
     throw new Error('試運転に使う入力例を1〜3件指定してください。');
   const examples = v.examples.map(row => {

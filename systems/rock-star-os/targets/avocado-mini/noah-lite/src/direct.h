@@ -1,9 +1,10 @@
 #pragma once
 #include "pool_ca.h"
+#include "destinations.h"
 
 // One foreground choice, one background HTTPS transaction sequence. No persisted secrets.
 namespace direct {
-static const char *url="https://avoado.si/api/noah/shared-compute/pool";
+static const char *path="/api/noah/shared-compute/pool";
 static const char *kind="public-text-signature-v1";
 static const char *hash="76c43c53fbc151b317296707275a22858b98d9fbfd8ede4937f5ce6e8ce776a7";
 static char key[54],device[37],token[37],request[37];
@@ -52,11 +53,11 @@ static bool call(Report &r,JsonDocument &out,String body="",String scope="",Stri
     HTTPClient http;
     http.useHTTP10(true);
     http.setTimeout(9000);
-    if(!http.begin(tls,String(url)+query)) return false;
+    if(!destinations::open(http,tls,destinations::Work::Noah,String(path)+query,body.length()>0)) return false;
     if(*key) {
         http.addHeader("Authorization",String("Bearer ")+key);
         if(scope.length()) {
-            http.addHeader("Origin","https://avoado.si");
+            http.addHeader("Origin",destinations::origin<String>(destinations::Work::Noah));
             http.addHeader("X-Rock-Owner-Scope",scope);
         }
     }
@@ -180,7 +181,7 @@ static String session(Report &r) {
     if(cancel) return "STOP";
     if(WiFi.status()!=WL_CONNECTED) return "WIFI "+String(inbox::station.load());
     r.wifi=true;
-    configTime(0,0,"time.cloudflare.com","time.google.com");
+    configTime(0,0,destinations::timeServer(0),destinations::timeServer(1));
     for(int i=0;i<48 && !cancel && time(nullptr)<1767225600;i++) delay(250);
     if(time(nullptr)<1767225600) return "CLOCK";
     r.clock=true;

@@ -7,7 +7,7 @@ import { eveStepShadowRecorder } from './eve-step-shadow';
 /**
  * 影の計算（task 247）の依存。環境変数を読むのは、この file だけ。
  * EVE_STEP_PRICE_SHADOW が 'true' の時だけ、クラウドの実行の後に呼ぶ口を作る。閉なら undefined（表を読みも書きもしない）。
- * 開けるのは本人（AGENTS.md §6）。移行 0072 を当てる前は、口があっても「準備中」として何も書かない。
+ * 開けるのは本人（AGENTS.md §6）。移行 0073 を当てる前は、口があっても「準備中」として何も書かない。
  */
 export function eveStepShadowHook(db = database()) {
   const config = env as unknown as Record<string, string | undefined>;

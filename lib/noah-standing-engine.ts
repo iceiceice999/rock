@@ -13,17 +13,18 @@ import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { personalStandingPrompt, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import {
   NOAH_STANDING_LABEL, NOAH_STANDING_LIMITS as L, NOAH_STANDING_SOURCES, parseStandingResult, standingAnswerAad, standingContext,
-  standingEventAad, standingFitReport, standingHead, standingLocalDayStart, standingMemoryAad, standingMessageAad, standingNextDue, standingNextUtcMidnight,
-  standingPushAfter, standingTimerAad, standingUtcDay, type NoahStandingSource,
+  standingEventAad, standingFitReport, standingHead, standingLocalDayStart, standingLocalMonth, standingMonthlyRing, standingMemoryAad, standingMessageAad, standingNextDue, standingNextUtcMidnight,
+  standingPushAfter, standingSpread, standingStartsPerTick, standingTimerAad, standingUtcDay, type NoahStandingDigestBody, type NoahStandingSource,
 } from './noah-standing-contract.ts';
 import type { NoahStandingStore, StandingAgentRow, StandingMessageRow, StandingNewMessage } from './noah-standing-store.ts';
 import { wakeWork } from './eve-next-work.ts';
-import { NOAH_HAND_EVENT_PREFIX, NOAH_HAND_RESULT_SOURCE } from './noah-hands.ts';
+import { NOAH_HAND_EVENT_PREFIX, NOAH_HAND_RESULT_SOURCE, noahVenue } from './noah-hands.ts';
 import type { StandingHands } from './noah-hands-runner.ts';
+import { ownerScopeFor } from './owner-intent.ts';
 
 export type StandingStartOutcome =
   | { kind: 'admitted'; state: string; text?: string; error?: string }
-  | { kind: 'not-started'; why: 'quota' | 'busy' | 'other' }
+  | { kind: 'not-started'; why: 'quota' | 'quota-all' | 'full' | 'busy' | 'other' }
   | { kind: 'attention'; why: 'authorize' | 'connection' | 'version' | 'agent-missing' | 'trial' }
   | { kind: 'uncertain' };
 export type StandingRuntime = {
@@ -40,14 +41,21 @@ export type NoahStandingEngineDeps = {
   agents: StandingAgents;
   runtime: StandingRuntime;
   closedRuns(owner: string): Promise<boolean>;
+  /** 最初の入金が確かめられて、試しが終わった時刻（終わっていない・試しでない時は null）。省くと、戻った知らせは出さない。 */
+  trialEndedAt?(owner: string): Promise<number | null>;
   notify?: (owner: string, source: string) => Promise<void>;
+  /** since より後に、1 日のまとめ（lib/noah-daily-digest-server.ts）を送ったか。送った日は、report を鳴らさない（同じ日に 2 通にしない。受信箱には残る）。 */
+  digested?: (owner: string, since: number) => Promise<boolean>;
   log?: (line: Record<string, unknown>) => void;
+  /** 予定の時刻を後ろへずらす幅の上限。省くと NOAH_STANDING_LIMITS.scheduleSpreadMs。 */
+  spreadMs?: number;
   /** 開いているか（仕様書 3 章）。偽なら tick と pump は D1 に触らない。省くと真。 */
   open?: boolean;
   /** 手（作業票 293。lib/noah-hands-runner.ts）。設定 NOAH_HANDS が閉じている間は渡さない（渡さない時の動きは、今と 1 バイトも変わらない）。 */
   hands?: StandingHands;
 };
-type Scope = { ownerId?: string };
+/** until は、この段が使ってよい時刻の終わり（過ぎたら、残りは次の合図へ回す）。 */
+type Scope = { ownerId?: string; until?: number };
 /** trigger が 'new' の schedule は「新しい事があった時だけ」の合図。無い時は、時刻が来たら動く（今までの予定）。 */
 type EventPayload = { text?: string; at: number; request?: string; trigger?: 'new' };
 const terminal = (state: string) => ['returned', 'failed', 'cancelled', 'unknown'].includes(state);
@@ -62,35 +70,37 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   const log = deps.log ?? ((line: Record<string, unknown>) => console.info(JSON.stringify({ event: 'noah-standing', ...line })));
   const { store, cipher } = deps;
   const open = deps.open !== false;
+  const spreadMs = deps.spreadMs ?? L.scheduleSpreadMs;
+  const late = (scope: Scope) => scope.until !== undefined && deps.now() >= scope.until;
 
   async function openJson<T>(owner: string, aad: string, text: string | null): Promise<T | null> {
     if (!text) return null;
     try { return await cipher.open<T>(owner, aad, text); } catch { return null; }
   }
   /** Noah からの知らせ（文は置かず、符号だけ）。 */
-  async function notice(agent: Pick<StandingAgentRow, 'ownerId' | 'agentId' | 'timeZone'>, code: string, dedupeKey: string, immediate = false) {
+  async function notice(agent: Pick<StandingAgentRow, 'ownerId' | 'agentId' | 'timeZone'>, code: string, dedupeKey: string, immediate = false, id = uuid()) {
     const now = deps.now();
     await store.insertMessage({
-      id: uuid(), ownerId: agent.ownerId, agentId: agent.agentId, runId: null, dedupeKey: standingHead(dedupeKey, 120), kind: 'notice', code,
+      id, ownerId: agent.ownerId, agentId: agent.agentId, runId: null, dedupeKey: standingHead(dedupeKey, 120), kind: 'notice', code,
       contentCipher: null, bodySha256: null, askExpiresAt: null, state: 'new', push: 'pending', pushAfter: immediate ? now : standingPushAfter(now, agent.timeZone), createdAt: now,
     }).catch(() => false);
   }
-  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。 */
-  async function handNotice(ownerId: string, agentId: string, code: string, dedupeKey: string) {
+  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。immediate が false の時は、夜は鳴らさない。 */
+  async function handNotice(ownerId: string, agentId: string, code: string, dedupeKey: string, immediate = true) {
     const agent = await store.agent(ownerId, agentId);
-    if (agent) await notice(agent, code, dedupeKey, true);
+    if (agent) await notice(agent, code, dedupeKey, immediate);
   }
   const dayNotice = (agent: StandingAgentRow, code: string) => notice(agent, code, `${code}:${standingUtcDay(deps.now())}`);
 
   // ---------------- 5.1 出来事を足す ----------------
-  async function enqueue(input: { ownerId: string; agentId: string; source: NoahStandingSource; eventKey: string; payload: EventPayload }): Promise<{ accepted: boolean; duplicate?: boolean; merged?: boolean }> {
+  async function enqueue(input: { ownerId: string; agentId: string; source: NoahStandingSource; eventKey: string; payload: EventPayload; notBefore?: number }): Promise<{ accepted: boolean; duplicate?: boolean; merged?: boolean }> {
     if (!NOAH_STANDING_SOURCES.includes(input.source) || typeof input.eventKey !== 'string' || input.eventKey.length < 3 || input.eventKey.length > 300) return { accepted: false };
     const payload: EventPayload = { at: Number.isSafeInteger(input.payload?.at) ? input.payload.at : deps.now() };
     if (typeof input.payload?.text === 'string' && input.payload.text) payload.text = standingHead(input.payload.text, L.eventPayloadChars);
     if (typeof input.payload?.request === 'string' && input.payload.request) payload.request = standingHead(input.payload.request, L.requestChars);
     if (input.payload?.trigger === 'new') payload.trigger = 'new';
     const sealed = await cipher.seal(input.ownerId, standingEventAad(input.agentId, input.eventKey), payload);
-    const outcome = await store.enqueueEvent({ id: uuid(), ownerId: input.ownerId, agentId: input.agentId, source: input.source, eventKey: input.eventKey, payloadCipher: sealed, now: deps.now() });
+    const outcome = await store.enqueueEvent({ id: uuid(), ownerId: input.ownerId, agentId: input.agentId, source: input.source, eventKey: input.eventKey, payloadCipher: sealed, now: deps.now(), notBefore: input.notBefore });
     if (outcome === 'inserted') return { accepted: true };
     if (outcome === 'duplicate') return { accepted: true, duplicate: true };
     if (outcome === 'merged') return { accepted: true, merged: true };
@@ -102,6 +112,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     const now = deps.now();
     let fired = 0;
     for (const timer of await store.dueTimers(now, L.timersPerTick, scope.ownerId)) {
+      if (late(scope)) break;
       try {
         const agent = await store.agent(timer.ownerId, timer.agentId);
         if (agent?.state === 'on') {
@@ -112,7 +123,9 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
             if (request?.text) payload.request = request.text;
             if (request?.trigger === 'new') payload.trigger = 'new';
           }
-          await enqueue({ ownerId: timer.ownerId, agentId: timer.agentId, source: timer.kind, eventKey: `timer:${timer.id}:${timer.dueAt}`, payload });
+          await enqueue({ ownerId: timer.ownerId, agentId: timer.agentId, source: timer.kind, eventKey: `timer:${timer.id}:${timer.dueAt}`, payload,
+            // 同じ時刻に全員が重ならないように、本人が決めた時刻から少し後ろへずらす（毎回同じ幅）。
+            ...(timer.kind === 'schedule' ? { notBefore: timer.dueAt + standingSpread(timer.agentId, spreadMs) } : {}) });
         }
         // 止まっている間の分は、ためない。予定は進める（次の 1 回だけ。遅れを取り戻さない）。
         let next = timer.dueAt, state: 'active' | 'done' = 'done';
@@ -127,6 +140,8 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   }
 
   // ---------------- 4.2 入力を組む ----------------
+  /** もう伝えた事のうち、入力に入れる分（新しい順）。返事の follows の番号は、この並びで数える。 */
+  const toldItems = (items: { title?: string; at?: number; id?: string }[]) => items.filter((i) => typeof i?.title === 'string' && Number.isSafeInteger(i.at)).slice(0, L.reportedInInput);
   async function buildContext(agent: StandingAgentRow, plan: SavedPersonalPlan, events: Awaited<ReturnType<NoahStandingStore['claimEvents']>>, render: (plan: SavedPersonalPlan, context: string) => string = personalStandingPrompt) {
     const owner = agent.ownerId, id = agent.agentId;
     const opened = await Promise.all(events.map(async (e) => ({ event: e, payload: await openJson<EventPayload>(owner, standingEventAad(id, e.eventKey), e.payloadCipher) })));
@@ -147,15 +162,16 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     }
     const memory = await store.memory(owner, id); // 古い順
     const text = async (path: string, cipherText: string) => (await openJson<{ text?: string }>(owner, standingMemoryAad(id, path), cipherText))?.text ?? '';
-    let ownerNotes = '', lastResult = '';
+    let goal = '', ownerNotes = '', lastResult = '';
     let alreadyTold: { title: string; at: number }[] = [];
     const progress: { name: string; text: string }[] = [], notes: { name: string; text: string }[] = [];
     for (const row of memory) {
-      if (row.path === 'owner-notes') ownerNotes = await text(row.path, row.bodyCipher);
+      if (row.path === 'goal') goal = await text(row.path, row.bodyCipher);
+      else if (row.path === 'owner-notes') ownerNotes = await text(row.path, row.bodyCipher);
       else if (row.path === 'last-result') lastResult = await text(row.path, row.bodyCipher);
       else if (row.path === 'reported') {
         const items = (await openJson<{ items?: { title?: string; at?: number }[] }>(owner, standingMemoryAad(id, row.path), row.bodyCipher))?.items ?? [];
-        alreadyTold = items.filter((i) => typeof i?.title === 'string' && Number.isSafeInteger(i.at)).slice(0, L.reportedInInput).map((i) => ({ title: i.title!, at: i.at! }));
+        alreadyTold = toldItems(items).map((i) => ({ title: i.title!, at: i.at! }));
       } else if (row.path.startsWith('progress/')) {
         const t = await text(row.path, row.bodyCipher);
         if (t) progress.push({ name: row.path.slice('progress/'.length), text: t });
@@ -166,7 +182,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       }
     }
     return standingContext({
-      now: deps.now(), timeZone: agent.timeZone, request, wokenBy, answers, ownerNotes,
+      goal, now: deps.now(), timeZone: agent.timeZone, request, wokenBy, answers, ownerNotes,
       progress: progress.slice(-L.progressInInput), alreadyTold, lastResult, notes: notes.slice(-L.notesInInput),
     }, (context) => render(plan, context), NOAH_CLOUD_LIMITS.promptBytes);
   }
@@ -174,6 +190,15 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   // ---------------- 5.3 実行を始める ----------------
   async function attention(agent: StandingAgentRow, why: string) {
     if (await store.systemState(agent.ownerId, agent.agentId, 'attention', why, deps.now())) await dayNotice(agent, `attention:${why}`);
+  }
+  /** モデルを呼ばずに終えた「新しい事が無い回」の印を、前の回の成果の行に足す（文は変えない。R-noah-standing-03）。 */
+  async function markQuiet(agent: StandingAgentRow, now: number): Promise<void> {
+    const owner = agent.ownerId, id = agent.agentId, aad = standingMemoryAad(id, 'last-result');
+    const row = await store.memoryOne(owner, id, 'last-result');
+    const old = row ? await openJson<{ text?: string; at?: number }>(owner, aad, row.bodyCipher) : null;
+    if (row && !old) return; // 開けない成果を、空の文で上書きしない。
+    const text = old?.text ?? '';
+    await store.putMemory({ ownerId: owner, agentId: id, path: 'last-result', cipher: await cipher.seal(owner, aad, { ...old, text, quietAt: now }), bytes: utf8(text), writtenBy: 'system', maxFiles: L.memoryFiles, now });
   }
   /** 判断の門。取った出来事の中に、新しい仕事があるか。開けない予定は、今までと同じ予定として扱う。 */
   async function hasNewWork(agent: StandingAgentRow, events: Awaited<ReturnType<NoahStandingStore['claimEvents']>>): Promise<boolean> {
@@ -183,10 +208,54 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     }));
     return wakeWork(wakes) === 'review';
   }
+  /**
+   * 待ちの出来事を取り、判断の門を通す。新しい仕事が無い回（モデルを使わない見張り）は、ここで終える。
+   * 起きる回数（markStarted）にも、クラウドの枠（runtime.start）にも数えない。上限と枠を使い切った時は、取る前に watchOnly で見る。
+   * 途中で失敗した時は、まだ何も始めていないので、取った物を待ちに戻してから投げる（印を残すと、後で「結果が分からない」失敗になる）。
+   */
+  async function takeWork(agent: StandingAgentRow, now: number) {
+    const runId = uuid();
+    if (!await store.claimRunning(agent.ownerId, agent.agentId, runId, now)) return 'busy-owner' as const;
+    try {
+      const events = await store.claimEvents(agent.ownerId, agent.agentId, runId, now, L.eventsPerRun);
+      if (!events.length) { await store.releaseRunning(agent.ownerId, agent.agentId, runId, now); return 'empty' as const; }
+      if (!await hasNewWork(agent, events)) {
+        await markQuiet(agent, now).catch(() => { log({ stage: 'quiet', outcome: 'error' }); });
+        await store.finishEvents(runId, 'skipped', 'no-new-work', now);
+        await store.releaseRunning(agent.ownerId, agent.agentId, runId, now);
+        return 'no-new-work' as const;
+      }
+      return { runId, events };
+    } catch (error) {
+      await putBack(agent, runId, now).catch(() => { log({ stage: 'put-back', outcome: 'error' }); });
+      throw error;
+    }
+  }
+  /** 取った出来事を、時の来た待ちのまま戻す（始めていない。回数も失敗の数も増やさない）。 */
+  async function putBack(agent: StandingAgentRow, runId: string, now: number) {
+    await store.returnEvents(runId, null, now, { bump: false, maxAttempts: L.startRetries });
+    await store.releaseRunning(agent.ownerId, agent.agentId, runId, now);
+  }
+  /**
+   * 上限か枠を使い切った時に、始めずに見る。モデルを使わない見張りだけなら、いつもどおり終えて、その結果を返す（枠切れとは言わない）。
+   * 仕事が待っている時は null。その時は読むだけで、実行の印も出来事も取らない（途中で切れても、待ちのまま残る）。
+   */
+  async function watchOnly(agent: StandingAgentRow, now: number): Promise<string | null> {
+    const waiting = await store.pendingEvents(agent.ownerId, agent.agentId, now, L.eventsPerRun);
+    if (!waiting.length) return 'empty';
+    if (await hasNewWork(agent, waiting)) return null;
+    const taken = await takeWork(agent, now);
+    if (typeof taken === 'string') return taken;
+    // 読んでから取るまでの間に、仕事が来た。
+    await putBack(agent, taken.runId, now);
+    return null;
+  }
   async function startOne(agent: StandingAgentRow): Promise<string> {
     const now = deps.now(), day = standingUtcDay(now);
     const runsToday = agent.runDay === day ? agent.runCount : 0;
     if (runsToday >= agent.dailyRuns) {
+      const watched = await watchOnly(agent, now);
+      if (watched !== null) return watched;
       await store.capPending(agent.ownerId, agent.agentId, standingNextUtcMidnight(now), now);
       await dayNotice(agent, 'quota');
       return 'daily-cap';
@@ -197,17 +266,14 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     const inspected = await deps.runtime.inspect(agent.ownerId, agent.agentId);
     if (!inspected.connected || inspected.connectionId !== agent.connectionId) { await attention(agent, 'connection'); return 'attention'; }
     if (inspected.digest !== agent.profileDigest) { await attention(agent, 'version'); return 'attention'; }
-    const runId = uuid();
-    if (!await store.claimRunning(agent.ownerId, agent.agentId, runId, now)) return 'busy-owner';
-    const events = await store.claimEvents(agent.ownerId, agent.agentId, runId, now, L.eventsPerRun);
-    if (!events.length) { await store.releaseRunning(agent.ownerId, agent.agentId, runId, now); return 'empty'; }
-    if (!await hasNewWork(agent, events)) {
-      await store.finishEvents(runId, 'skipped', 'no-new-work', now);
-      await store.releaseRunning(agent.ownerId, agent.agentId, runId, now);
-      return 'no-new-work';
-    }
+    const taken = await takeWork(agent, now);
+    if (typeof taken === 'string') return taken;
+    const { runId, events } = taken;
     // 手を持つ回（設定が開いていて、設計に手があり、生きている委任状がある回）だけ v2 の文。それ以外は今の v1 のまま。
     const v2 = deps.hands ? await deps.hands.prepare({ ownerId: agent.ownerId, agentId: agent.agentId, runId, plan: record.plan }).catch(() => null) : null;
+    // 手が止まったまま v1 で動く時は、本人に 1 回知らせる（同じ鍵の知らせは 1 行にしかならない）。
+    const halted = v2 ? null : await deps.hands?.stopped?.({ ownerId: agent.ownerId, agentId: agent.agentId, plan: record.plan }).catch(() => null);
+    if (halted) await notice(agent, halted.code, halted.key, halted.immediate);
     const render = v2?.render ?? personalStandingPrompt;
     const context = await buildContext(agent, record.plan, events, render);
     if (context === null) {
@@ -240,6 +306,19 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         await dayNotice(agent, 'quota');
         return 'quota';
       }
+      if (outcome.why === 'quota-all') {
+        // みんなの分の枠が無い（本人の枠ではない）。待ちは消さず、枠が戻る時刻に続ける。
+        await store.returnEvents(runId, standingNextUtcMidnight(after), after, { bump: false, maxAttempts: L.startRetries });
+        await store.releaseRunning(agent.ownerId, agent.agentId, runId, after);
+        await dayNotice(agent, 'quota-all');
+        return 'quota-all';
+      }
+      if (outcome.why === 'full') {
+        // 同時に動かせる数がいっぱい。失敗ではないので、回数も失敗の数も増やさず、時の来た待ちのまま戻す（次の合図で、また見る）。
+        await store.returnEvents(runId, null, after, { bump: false, maxAttempts: L.startRetries });
+        await store.releaseRunning(agent.ownerId, agent.agentId, runId, after);
+        return 'full';
+      }
       const failed = await store.returnEvents(runId, after + L.startRetryMs, after, { bump: true, maxAttempts: L.startRetries });
       await store.releaseRunning(agent.ownerId, agent.agentId, runId, after, { failStreakDelta: failed > 0 ? 1 : 0 });
       if (failed > 0) await maybePause(agent);
@@ -253,28 +332,70 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     // 受付の返事が分からない: 出来事も印もそのまま。受ける段（5.4）が確かめる。送り直さない。
     return 'uncertain';
   }
+  /**
+   * fail_streak に数えるのは、Agent 自身の実行の失敗（始まらない・返事が読めない）だけ（W-noah-standing-10）。
+   * 外の売り場の失敗は、手の記録と noah_hand_brakes の側で数え、その相手だけを止める（lib/noah-hands-runner.ts の noahHandHarm）。ここには足さない。
+   */
   async function maybePause(agent: StandingAgentRow) {
     if (await store.pauseOnFailures(agent.ownerId, agent.agentId, L.failuresToPause, deps.now())) await dayNotice(agent, 'paused:failures');
   }
   async function startRuns(scope: Scope): Promise<number> {
     const now = deps.now();
-    let started = 0;
-    const closed = new Map<string, boolean>();
-    for (const agent of await store.candidates(now, scope.ownerId ? L.startsPerTick : L.candidatesPerTick, scope.ownerId)) {
-      if (started >= L.startsPerTick) break;
-      if (!scope.ownerId) {
-        // 全員の合図では、閉じても続く人の物だけ。closedRuns は、1 回の合図の中で本人ごとに 1 回だけ読む。
-        if (!closed.has(agent.ownerId)) closed.set(agent.ownerId, await deps.closedRuns(agent.ownerId).then((v) => v === true, () => false));
-        if (!closed.get(agent.ownerId)) continue;
-      }
+    let started = 0, tried = 0, allOut = false;
+    // 全員の合図では、待っている人の数に合わせて、始める数を変える。
+    const max = scope.ownerId ? L.startsPerTick : standingStartsPerTick(await store.waitingOwners(now));
+    for (const agent of await store.candidates(now, scope.ownerId ? max : L.candidatesPerTick + max, scope.ownerId)) {
+      // 前の段が時間を使い切っていても、1 人は見る（始める段が、毎回 0 件にならないように）。
+      if (started >= max || (tried > 0 && late(scope))) break;
+      tried += 1;
       try {
+        // 全員の合図では、閉じても続く人の物だけ。始める直前にも確かめる（契約が切れた人を動かさない）。
+        if (!scope.ownerId && !await checkClosed(agent.ownerId, L.closedCheckMs)) continue;
+        if (allOut) {
+          // みんなの分の枠が無いと分かった後は、クラウドへ聞かずに、枠が戻る時刻まで待たせる。
+          if (await watchOnly(agent, now) !== null) continue;
+          await store.deferPending(agent.ownerId, agent.agentId, standingNextUtcMidnight(now));
+          await dayNotice(agent, 'quota-all');
+          continue;
+        }
         const result = await startOne(agent);
+        // 同時に動かせる数がいっぱいなら、この合図では、もう始めない（残りの人を呼んでも、断られるだけ）。
+        if (result === 'full') { log({ stage: 'start', outcome: result }); break; }
         // 仕事が無かった Agent は、始めた数に入れない（待っている人の番を使わない）。
         if (!['busy-owner', 'empty', 'no-new-work'].includes(result)) started += 1;
+        if (result === 'quota-all') allOut = true;
         log({ stage: 'start', outcome: result });
       } catch { log({ stage: 'start', outcome: 'error' }); }
     }
     return started;
+  }
+  /** 閉じても続く人かを書き直す（始める時・画面を開いた時・closedCheckMs ごと）。 */
+  async function checkClosed(ownerId: string, minAgeMs = 0): Promise<boolean> {
+    const value = await deps.closedRuns(ownerId).then((v) => v === true, () => null);
+    await store.setClosed(ownerId, value, deps.now(), minAgeMs);
+    if (value === false) await trialEndedNotice(ownerId).catch(() => { log({ stage: 'trial-ended', outcome: 'error' }); });
+    return value === true;
+  }
+  /**
+   * 試しが終わって「開いている間だけ」に戻った事を、本人に 1 回だけ知らせる（W-noah-standing-1）。
+   * 知らせの id を本人から決めるので、Agent がいくつあっても、確かめが重なっても、行は 1 つ（id は主キー）。
+   * 入金の後に任せ始めた人は、戻った事にならないので知らせない。
+   * 入金の確認から時間がたった人（その時は eSIM で続いていて、後で eSIM をやめた人など）には、古い理由を言わない。
+   */
+  async function trialEndedNotice(ownerId: string): Promise<void> {
+    const endedAt = await deps.trialEndedAt?.(ownerId) ?? null;
+    if (endedAt === null || deps.now() - endedAt > L.trialEndedNoticeMs) return;
+    const h = await sha256(`noah-standing:trial-ended:${ownerId}`);
+    const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    if (await store.message(ownerId, id)) return;
+    const agent = (await store.agents(ownerId)).find((a) => a.state === 'on' && a.createdAt <= endedAt);
+    if (agent) await notice(agent, 'trial-ended', 'trial-ended', false, id);
+  }
+  async function refreshClosed(scope: Scope): Promise<void> {
+    for (const ownerId of await store.closedToCheck(deps.now() - L.closedCheckMs, L.closedChecksPerTick)) {
+      if (late(scope)) break;
+      await checkClosed(ownerId).catch(() => { log({ stage: 'closed', outcome: 'error' }); });
+    }
   }
 
   // ---------------- 5.4 受ける ----------------
@@ -314,6 +435,8 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     const v2 = deps.hands ? await deps.hands.isV2(owner, id, runId).catch(() => false) : false;
     const parsed = parseStandingResult(text, v2 ? 'v2' : 'v1');
     const record = await deps.agents.get(owner, id).catch(() => null);
+    // 手の知らせと結果は、どれも use: の行から出る。受け直した回・途中で失敗した回（結果が返らない）も、手のあった回として扱う。
+    const usedHands = v2 && parsed.uses.length > 0;
     if (v2 && deps.hands) {
       // 手（作業票 293）: 受け終える前に、use: を 1 つずつ門に通す。2 回受けても、同じ実行の同じ番は 1 回だけ動く。
       try {
@@ -322,13 +445,15 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         for (const n of acted.notices) await notice(agent, n.code, n.key, n.immediate);
       } catch { log({ stage: 'hands', outcome: 'error' }); }
     }
+    // もう伝えた事。続き（follows）の番号は、この回の入力に入れた並びで数える。
+    const told = await store.memoryOne(owner, id, 'reported');
+    const old = (told ? await openJson<{ items?: { title: string; at: number; id?: string }[] }>(owner, standingMemoryAad(id, 'reported'), told.bodyCipher) : null)?.items ?? [];
     const title = parsed.title || standingHead(record?.name ?? '', L.titleChars);
     const memory: Parameters<NoahStandingStore['settleReturned']>[0]['memory'] = [];
     for (const item of parsed.remember) {
       memory.push({ path: item.path, cipher: await cipher.seal(owner, standingMemoryAad(id, item.path), { text: item.text }), bytes: utf8(item.text), writtenBy: 'agent', confirmed: item.path.startsWith('progress/') });
     }
     const lastResult = standingHead(parsed.body, L.lastResultChars);
-    memory.push({ path: 'last-result', cipher: await cipher.seal(owner, standingMemoryAad(id, 'last-result'), { text: lastResult, at: now }), bytes: utf8(lastResult), writtenBy: 'system', confirmed: true });
     const pushAfter = standingPushAfter(now, agent.timeZone);
     let ask: StandingNewMessage | null = null, report: StandingNewMessage | null = null;
     if (parsed.ask) {
@@ -346,15 +471,17 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         id: reportId, ownerId: owner, agentId: id, runId, dedupeKey: `${runId}:report`, kind: 'report', code: null,
         contentCipher: await cipher.seal(owner, standingMessageAad(id, reportId), { title, body: reportBody }), bodySha256: sha, askExpiresAt: null,
         state: dropped ? 'dropped' : 'new', push: dropped ? 'none' : 'pending', pushAfter: dropped ? 0 : pushAfter, createdAt: now,
+        follows: parsed.follows ? toldItems(old)[parsed.follows - 1]?.id ?? null : null,
       };
       if (!dropped) {
-        const current = await store.memoryOne(owner, id, 'reported');
-        const old = (current ? await openJson<{ items?: { title: string; at: number }[] }>(owner, standingMemoryAad(id, 'reported'), current.bodyCipher) : null)?.items ?? [];
-        const items = [{ title, at: now }, ...old].slice(0, L.reportedKeep);
+        const items = [{ title, at: now, id: reportId }, ...old].slice(0, L.reportedKeep);
         const body = { items };
         memory.push({ path: 'reported', cipher: await cipher.seal(owner, standingMemoryAad(id, 'reported'), body), bytes: Math.min(utf8(JSON.stringify(body)), L.memoryFileBytes), writtenBy: 'system', confirmed: true });
       }
     }
+    // 新しい事が無い回（質問も、新しい成果も、手の結果も無い）は、鳴らさず、画面に 1 行だけ出す時刻を残す（R-noah-standing-03）。
+    const quiet = !ask && !usedHands && (!report || report.state === 'dropped');
+    memory.push({ path: 'last-result', cipher: await cipher.seal(owner, standingMemoryAad(id, 'last-result'), { text: lastResult, at: now, ...(quiet ? { quietAt: now } : {}) }), bytes: utf8(lastResult), writtenBy: 'system', confirmed: true });
     const followUp = parsed.next ? { id: uuid(), dueAt: now + parsed.next.minutes * 60_000, note: standingHead(parsed.next.reason, L.nextReasonChars), max: L.followUps } : null;
     const applied = await store.settleReturned({
       ownerId: owner, agentId: id, runId, now, memory, memoryFiles: L.memoryFiles, followUp, ask, report,
@@ -363,9 +490,13 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     log({ stage: 'settle', outcome: applied ? 'returned' : 'already', say: parsed.say, ask: !!parsed.ask, remember: parsed.remember.length, next: !!parsed.next, ignored: parsed.ignored, ...(v2 ? { uses: parsed.uses.length } : {}) });
   }
   async function settleRuns(scope: Scope): Promise<number> {
-    let settled = 0;
-    for (const agent of await store.running(L.settlesPerTick, scope.ownerId)) {
+    let settled = 0, seen = 0;
+    for (const agent of await store.running(L.settlesPerTickMax, scope.ownerId)) {
+      // 時間を超えたら、残りは次の合図へ回す（見ていない順なので、同じ物ばかりにならない）。1 件は、いつも見る。
+      if (seen > 0 && late(scope)) break;
+      seen += 1;
       try {
+        await store.markPolled(agent.ownerId, agent.agentId, agent.runningRunId!, deps.now());
         const result = await settleOne(agent);
         if (result !== 'waiting') settled += 1;
         log({ stage: 'poll', outcome: result });
@@ -378,15 +509,29 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   async function dispatch(scope: Scope): Promise<number> {
     const now = deps.now();
     let pushed = 0;
-    const zones = new Map<string, string>();
+    const agents = new Map<string, StandingAgentRow | null>();
+    const agentOf = async (message: StandingMessageRow) => {
+      const key = `${message.ownerId}\0${message.agentId}`;
+      if (!agents.has(key)) agents.set(key, await store.agent(message.ownerId, message.agentId));
+      return agents.get(key) ?? null;
+    };
     for (const message of await store.duePushes(now, L.dispatchPerTick, scope.ownerId)) {
       try {
+        const agent = await agentOf(message);
+        // 月 1 回のまとめの間は、止まった時と、本人にしかできない事だけを鳴らす。ほかは画面に残し、まとめに入れる。
+        if (agent?.digest === 'month') {
+          const ring = standingMonthlyRing(message.kind, message.code);
+          // once の数え始め: まとめに変わるのは、早くても最後に開いた時刻の idleMs 後。それより前（day の間）に鳴らした分は数えない。
+          if (ring === 'never' || (ring === 'once' && await store.rangNotice(message.ownerId, message.agentId, message.code!, agent.lastOpenedAt + L.idleMs))) {
+            await store.setPush(message.id, 'pending', 'skipped');
+            continue;
+          }
+        }
         if (message.kind === 'report') {
-          const key = `${message.ownerId}\0${message.agentId}`;
-          if (!zones.has(key)) zones.set(key, (await store.agent(message.ownerId, message.agentId))?.timeZone ?? 'UTC');
-          const since = standingLocalDayStart(now, zones.get(key)!);
+          const since = standingLocalDayStart(now, agent?.timeZone ?? 'UTC');
           if (await store.sentReports(message.ownerId, since, message.agentId) >= L.pushPerAgentDaily
-            || await store.sentReports(message.ownerId, since) >= L.pushPerOwnerDaily) {
+            || await store.sentReports(message.ownerId, since) >= L.pushPerOwnerDaily
+            || await deps.digested?.(message.ownerId, since)) {
             await store.setPush(message.id, 'pending', 'skipped');
             continue;
           }
@@ -402,6 +547,31 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   }
 
   // ---------------- 5.6 片付け ----------------
+  /** 月 1 回のまとめ（W-noah-standing-9）。同じ月の 2 つ目は、知らせの一意の鍵（digest:<その土地の月>）で入らない。 */
+  async function monthlyDigests(scope: Scope): Promise<number> {
+    const now = deps.now();
+    let made = 0;
+    // どの土地でも、もう始まっている月（UTC−12 の時刻で見る）。
+    const month = standingUtcDay(now - 12 * 3_600_000).slice(0, 7);
+    for (const { agent, lastAt } of await store.digestDue(month, now - L.digestGapMs, L.digestsPerTick, scope.ownerId)) {
+      if (made > 0 && late(scope)) break;
+      try {
+        const owner = agent.ownerId, agentId = agent.agentId, since = Math.max(agent.lastOpenedAt, lastAt ?? 0), id = uuid();
+        const facts = await store.digestFacts(owner, agentId, await ownerScopeFor(owner), since);
+        const digest: NoahStandingDigestBody = {
+          since, ...(facts.runs === null ? {} : { runs: facts.runs }), ...(facts.incomeYen ? { incomeYen: facts.incomeYen } : {}),
+          ...(facts.venues?.length ? { venues: facts.venues.slice(0, L.digestVenues).map((v) => noahVenue(v)?.label ?? v) } : {}),
+          ...(facts.permitUntil !== null && facts.permitUntil > since && facts.permitUntil <= now + L.digestPermitMs ? { permitUntil: facts.permitUntil } : {}),
+        };
+        if (await store.insertMessage({
+          id, ownerId: owner, agentId, runId: null, dedupeKey: `digest:${standingLocalMonth(now, agent.timeZone)}`, kind: 'notice', code: 'digest',
+          contentCipher: await cipher.seal(owner, standingMessageAad(agentId, id), { digest }), bodySha256: null, askExpiresAt: null,
+          state: 'new', push: 'pending', pushAfter: standingPushAfter(now, agent.timeZone), createdAt: now,
+        })) made += 1;
+      } catch { log({ stage: 'digest', outcome: 'error' }); }
+    }
+    return made;
+  }
   async function sweep(scope: Scope): Promise<number> {
     const now = deps.now();
     let swept = 0;
@@ -414,21 +584,35 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         }
       } catch { log({ stage: 'sweep', outcome: 'error' }); }
     }
-    swept += await store.expirePending(now - L.pendingTtlMs, now, scope.ownerId).catch(() => 0);
-    for (const agent of await store.idleAgents(now, L.idleMs, L.idleReports, scope.ownerId)) {
+    // 待ちの期限が切れて消える分を、先に知らせる。知らせきれない数の時は、残りを次の合図で知らせてから消す。
+    const lost = await store.expiredAgents(now - L.pendingTtlMs, L.expiredPerTick, scope.ownerId).catch(() => []);
+    for (const agent of lost) {
       try {
-        if (await store.systemState(agent.ownerId, agent.agentId, 'paused', 'idle', now)) { swept += 1; await dayNotice(agent, 'paused:idle'); }
+        await dayNotice(agent, 'expired');
+        swept += await store.expirePending(now - L.pendingTtlMs, now, agent.ownerId, agent.agentId);
       } catch { log({ stage: 'sweep', outcome: 'error' }); }
     }
+    if (lost.length < L.expiredPerTick) swept += await store.expirePending(now - L.pendingTtlMs, now, scope.ownerId).catch(() => 0);
+    for (const agent of await store.idleAgents(now, L.idleMs, L.idleReports, scope.ownerId)) {
+      try {
+        // 開かれなくても止めない。知らせを月 1 回のまとめにする。止めるのは、本人が「見ない時は止めて」を選んだ時だけ（R-noah-standing-06）。
+        if (!agent.pauseWhenUnseen) { if (await store.startMonthly(agent.ownerId, agent.agentId, now - L.idleMs, now)) swept += 1; }
+        else if (await store.systemState(agent.ownerId, agent.agentId, 'paused', 'idle', now)) { swept += 1; await dayNotice(agent, 'paused:idle'); }
+      } catch { log({ stage: 'sweep', outcome: 'error' }); }
+    }
+    swept += await monthlyDigests(scope).catch(() => 0);
     return swept;
   }
 
   // ---------------- 5.7 合図と「進めて」 ----------------
   async function run(scope: Scope) {
-    const timers = await fireTimers(scope).catch(() => 0);
-    await sweep(scope).catch(() => 0);
-    const settled = await settleRuns(scope).catch(() => 0);
-    const started = await startRuns(scope).catch(() => 0);
+    // 時間の上限（tickMs）を段ごとに分ける。前の段が長くても、始める段の時間が残るように。
+    const from = deps.now(), by = (part: number) => ({ ...scope, until: from + L.tickMs * part });
+    const timers = await fireTimers(by(0.3)).catch(() => 0);
+    await sweep(by(0.45)).catch(() => 0);
+    const settled = await settleRuns(by(0.6)).catch(() => 0);
+    if (!scope.ownerId) await refreshClosed(by(0.75)).catch(() => undefined);
+    const started = await startRuns(by(1)).catch(() => 0);
     const pushed = await dispatch(scope).catch(() => 0);
     return { timers, started, settled, pushed };
   }
@@ -445,12 +629,12 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     return { ran: true, ...await run({ ownerId }) };
   }
 
-  return { enqueue, handNotice, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
+  return { enqueue, handNotice, checkClosed, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
 }
 export type NoahStandingEngine = ReturnType<typeof createNoahStandingEngine>;
 /** 画面に返す知らせの形に開く（開けない行は、題名と本文を空にして返す。行は隠さない）。 */
 export async function openStandingMessage(cipher: NoahSnsCipher, message: StandingMessageRow) {
-  let content: { title?: string; body?: string; question?: string; choices?: string[] } | null = null;
+  let content: { title?: string; body?: string; question?: string; choices?: string[]; digest?: NoahStandingDigestBody } | null = null;
   let answer: string | null = null;
   if (message.contentCipher) { try { content = await cipher.open(message.ownerId, standingMessageAad(message.agentId, message.id), message.contentCipher); } catch { content = null; } }
   if (message.answerCipher) { try { answer = (await cipher.open<{ text?: string }>(message.ownerId, standingAnswerAad(message.agentId, message.id), message.answerCipher))?.text ?? null; } catch { answer = null; } }
@@ -459,6 +643,7 @@ export async function openStandingMessage(cipher: NoahSnsCipher, message: Standi
     title: typeof content?.title === 'string' ? content.title : '', body: typeof content?.body === 'string' ? content.body : '',
     question: message.kind === 'ask' ? (typeof content?.question === 'string' ? content.question : '') : null,
     choices: message.kind === 'ask' && Array.isArray(content?.choices) ? content!.choices!.filter((c) => typeof c === 'string') : [],
-    answer, state: message.state, revision: message.revision, createdAt: message.createdAt, askExpiresAt: message.askExpiresAt,
+    answer, state: message.state, revision: message.revision, createdAt: message.createdAt, askExpiresAt: message.askExpiresAt, follows: message.follows,
+    ...(message.kind === 'notice' && message.code === 'digest' && content?.digest ? { digest: content.digest } : {}),
   };
 }

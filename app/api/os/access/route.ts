@@ -1,11 +1,17 @@
 import { env } from 'cloudflare:workers';
 import { requestUser, requestGatewayUser } from '@/lib/request-auth';
-import { rockstarAccountStore } from '@/lib/rockstar-account';
+import {
+  MEMBER_KEY_LABEL,
+  MEMBER_KEY_LIMIT,
+  rockstarAccountStore,
+} from '@/lib/rockstar-account';
+import { esimMemberKeyEnabled, verifiedSimProofDigest } from '@/lib/esim-member-key';
 import {
   clearJenniferSessionCookie,
   jenniferPasskeyStore,
 } from '@/lib/jennifer-passkey';
 import { readBoundedStream } from '@/lib/bounded-stream';
+import type { SimProofEnvironment } from '@/lib/sim-proof-http';
 import { rockstarPasswordStore, rockstarPasswordCookie, hasRockstarPasswordCookie } from '@/lib/rockstar-password';
 
 export const dynamic = 'force-dynamic';
@@ -68,14 +74,24 @@ function failure(error: unknown) {
     'ACCOUNT_LOGIN_ALREADY_CONFIGURED',
     'PASSWORD_INVALID',
     'ACCOUNT_BUSY',
+    'MEMBER_KEY_DISABLED',
+    'MEMBER_KEY_PROOF_REQUIRED',
+    'MEMBER_KEY_LIMIT',
+    'MEMBER_KEY_NOT_PHYSICAL',
+    'MEMBER_KEY_NOT_FOUND',
+    'MEMBER_KEY_LAST_CONFIRM',
   ];
   const safe = allowed.includes(code) ? code : 'AUTH_UNAVAILABLE';
   const status =
     safe === 'UNAUTHORIZED'
       ? 401
-      : ['ORIGIN', 'PASSKEY_HOST_INVALID', 'PASSKEY_REAUTH_REQUIRED'].includes(
-            safe,
-          )
+      : [
+            'ORIGIN',
+            'PASSKEY_HOST_INVALID',
+            'PASSKEY_REAUTH_REQUIRED',
+            'MEMBER_KEY_DISABLED',
+            'MEMBER_KEY_PROOF_REQUIRED',
+          ].includes(safe)
         ? 403
         : ['PASSKEY_RATE_LIMITED', 'ACCOUNT_BUSY'].includes(safe)
           ? 429
@@ -107,12 +123,18 @@ export async function GET(request: Request) {
     ]
       .map((x) => x.toString(16).padStart(2, '0'))
       .join('');
+    const credentials = await rockstarAccountStore(db).listCredentials(userId);
     return Response.json(
       {
         signedIn: true,
         method,
         storageScope: scope,
-        credentials: await rockstarAccountStore(db).listCredentials(userId),
+        credentials: credentials.filter((key) => key.label !== MEMBER_KEY_LABEL),
+        memberKeys: {
+          enabled: esimMemberKeyEnabled(env as unknown as { ESIM_MEMBER_KEY_ENABLED?: string }),
+          limit: MEMBER_KEY_LIMIT,
+          keys: credentials.filter((key) => key.label === MEMBER_KEY_LABEL),
+        },
         passwordLogin: await rockstarPasswordStore(db).status(userId),
         recoveryConfigured: Boolean(
           await db
@@ -144,7 +166,13 @@ export async function POST(request: Request) {
       return response;
     }
     if (input.action === 'options') {
-      const { cookie, ...options } = await store.begin(request, input, userId);
+      if (
+        input.memberKey === true &&
+        !esimMemberKeyEnabled(env as unknown as { ESIM_MEMBER_KEY_ENABLED?: string })
+      )
+        throw new Error('MEMBER_KEY_DISABLED');
+      const simProof = await verifiedSimProofDigest(request, env as unknown as SimProofEnvironment, input.simProof, userId);
+      const { cookie, ...options } = await store.begin(request, input, userId, Date.now(), simProof);
       return Response.json(options, {
         headers: { ...headers, 'Set-Cookie': cookie },
       });
@@ -169,6 +197,12 @@ export async function POST(request: Request) {
       await jenniferPasskeyStore(db).requireRecentSession(request, userId);
       await store.revokeCredential(request, userId, input.id);
       return Response.json({ revoked: true }, { headers });
+    }
+    if (input.action === 'stopMemberKey') {
+      if (!userId) throw new Error('UNAUTHORIZED');
+      const simProof = await verifiedSimProofDigest(request, env as unknown as SimProofEnvironment, input.simProof, userId);
+      await store.stopMemberKey(request, userId, input.id, simProof, Date.now(), input.confirmLast === true);
+      return Response.json({ stopped: true }, { headers });
     }
     throw new Error('PASSKEY_INVALID');
   } catch (error) {

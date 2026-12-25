@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { registrationCompanionLine } from '../lib/noah-companion-registration.ts';
+import { NOAH_COMPANION_SLOT } from '../lib/noah-worn-character.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 import * as profileContract from '../lib/noah-profile-contract.ts';
 import { noahEsimAccessHref } from '../lib/noah-navigation.ts';
@@ -37,7 +38,10 @@ function harness(fetcher, initial = [], profileOptions = {}) {
       if(id==='@/lib/noah-haptics')return {noahHaptic:()=>false};
       if (id === './noah-loading') return { default: 'noah-loading' };
       if (id === '@/lib/noah-companion-registration') return {registrationCompanionLine};
+      if (id === '@/lib/noah-worn-character') return { NOAH_COMPANION_SLOT };
       if (id === './noah-character-line') return { default: 'noah-character-line' };
+      if (id === '@/lib/noah-identity-signer') return { signSealPermit: async (scope) => (profileOptions.sign ? profileOptions.sign(scope) : null) };
+      if (id === './noah-registration-seal') return { default: 'noah-registration-seal' };
       if (id === 'next/link') return { default: 'a' };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, key) => String(key) });
       if (id.endsWith('.module.css')) return { default: {} };
@@ -356,4 +360,39 @@ void test('registration dialogue has a distinct line for each character and pres
       }
     }
   }
+});
+
+void test('a required ID image, even with one saved earlier, hands the owner to the registration site instead of a dead button', async t => {
+  const p = { ...provider, verificationUrl: provider.providerOrigin + '/signup', fields: [{ ...provider.fields[0], profileField: 'email' }, { key: 'name', label: '氏名', type: 'text', required: true, maxLength: 120, profileField: 'name' }, { key: 'doc', label: '書類', type: 'file', required: true, maxLength: 200, profileField: 'identityDocument' }] };
+  const documents = [{ id: 'd1', name: 'old.png', type: 'image/png', bytes: 1, uploadedAt: 1 }];
+  const open = async profile => { const h = harness(async (_u, o) => o.method === 'POST' ? Response.json({ job: job('running') }) : Response.json({ providers: [p] }), [], { profile }); t.after(() => h.close()); await h.flush(); return h; };
+  const fields = { email: 'saved@example.com', name: 'Test Name' };
+  for (const profile of [null, reusableProfile({ email: fields.email }), reusableProfile({ ...fields, identityExpiry: '2020-01-01' }, { documents }), reusableProfile(fields, { documents }), profileWithCompanion('tora', fields)]) {
+    const h = await open(profile);
+    assert.match(h.text(), /この登録は、登録先の画面で、あなたが直接します。/);
+    assert.match(h.text(), /本人確認の書類は、登録先の画面で、あなたが直接出してください。/);
+    const link = h.nodes().find(n => n.props?.href === p.verificationUrl);
+    assert.equal(link.props.target, '_blank'); assert.equal(link.props.rel, 'noreferrer');
+    // 送れない入力は求めず、押せないボタンも出さない。
+    assert.equal(h.nodes().some(n => n.type === 'input' || n.type === 'noah-character-line' || (n.type === 'button' && n.props.type === 'submit')), false);
+    h.submit(); await h.flush();
+    assert.equal(h.calls.some(c => c.options.method === 'POST'), false);
+  }
+});
+
+void test('a number taken from the sealed box does not block registration, and nothing is sent without the signature of this device', async t => {
+  const signed = []; let allow = false;
+  const p = { ...provider, execution: 'browser', fields: [{ ...provider.fields[0], profileField: 'email' }, { key: 'passport', label: '旅券の番号', type: 'text', required: true, maxLength: 12, seal: 'number' }] };
+  const h = harness(async (_u, o) => o.method === 'POST' ? Response.json({ job: job('running') }) : Response.json({ providers: [p] }), [], { profile: reusableProfile({ email: 'saved@example.com' }), sign: scope => { signed.push(scope); return allow ? { nonce: 'n' } : null; } });
+  t.after(() => h.close()); await h.flush();
+  assert.doesNotMatch(h.text(), /この登録は、登録先の画面で/);
+  h.nodes().find(n => n.type === 'noah-registration-seal').props.onChange('seal-1'); await h.flush();
+  assert.equal(h.button('同意して登録').props.disabled, false);
+  h.submit(); await h.flush();
+  assert.equal(h.calls.some(c => c.options.method === 'POST'), false);
+  assert.match(h.text(), /番号を預けた端末でだけ、出せます/);
+  allow = true;
+  h.submit(); await h.flush();
+  assert.equal(JSON.parse(h.calls.find(c => c.options.method === 'POST').options.body).profile.sealId, 'seal-1');
+  assert.deepEqual([signed[1].sealId, signed[1].destination, structuredClone(signed[1].values)], ['seal-1', p.id, { [p.fields[0].key]: 'saved@example.com' }]);
 });

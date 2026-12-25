@@ -168,10 +168,10 @@ export function LettingGoThings({ call }: { call: Call }) {
               <span className={own.question}>{step.result.question}</span>
               <div className={shared.actions}>
                 <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy} onClick={() => void decide('keep')}>
-                  今もつながっている（残す）
+                  残す
                 </button>
                 <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy} onClick={() => void decide('let-go')}>
-                  役目は終わった（手放す）
+                  手放す
                 </button>
                 <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy} onClick={() => void decide('later')}>
                   まだ決めない

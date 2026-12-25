@@ -1,4 +1,6 @@
 export const NOAH_PUBLIC_LABEL_MESSAGES = {
+  // Agent 会社の活動記録で「会社」と出す所の 1 行（R-company-role-07）。
+  "Noah の中の記録です。法律上の会社ではありません": ["These are records inside Noah, not legal companies", "这是 Noah 内的记录，并非法律意义上的公司", "Noah 안의 기록이며, 법률상 회사가 아닙니다", "Son registros dentro de Noah, no empresas legalmente constituidas", "هذه سجلات داخل Noah وليست شركات قانونية"],
   "円卓": ["Round table", "圆桌", "원형 테이블", "Mesa redonda", "طاولة مستديرة"],
   "Agentの仕事場": ["Agent workspace", "Agent 工作区", "Agent 작업 공간", "Espacio de trabajo de agentes", "مساحة عمل الوكلاء"],
   "プロフィールの仕事場を見る": ["Open your Agent workspace", "打开个人资料里的 Agent 工作区", "프로필의 Agent 작업 공간 열기", "Abrir el espacio de trabajo del perfil", "افتح مساحة عمل الوكلاء في ملفك"],

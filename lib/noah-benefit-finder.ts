@@ -171,6 +171,45 @@ export function benefitMemo(answers: BenefitAnswers, matches: readonly BenefitMa
   return [t('窓口に持って行くメモ'), today, '', ...answerLines, '', t('相談の候補'), ...candidates];
 }
 
+/** 本人の記録。確かめた入金だけを数に入れる（確かめた物だけが金額を持てる）。 */
+export type BenefitReceipt = { id: string; date: string; confirmed: boolean; amount: number | null };
+
+const receiptAmount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+
+/**
+ * 同じ給付は 1 件にまとめる。確かめた記録は、後から「まだ確かめていない」と入れても消えない。
+ * 確かめた記録に金額を空で入れ直した時は、前の金額を残す。消したい時は「答えを消す」。
+ */
+export function recordBenefitReceipt(records: readonly BenefitReceipt[], receipt: BenefitReceipt): BenefitReceipt[] {
+  const previous = records.findLast(record => record.id === receipt.id);
+  if (previous?.confirmed === true && !receipt.confirmed) return [...records.filter(record => record.id !== receipt.id), previous];
+  const amount = !receipt.confirmed ? null
+    : receiptAmount(receipt.amount) ? receipt.amount
+    : previous?.confirmed === true && receiptAmount(previous.amount) ? previous.amount : null;
+  return [...records.filter(record => record.id !== receipt.id), { id: receipt.id, date: receipt.date, confirmed: receipt.confirmed === true, amount }];
+}
+
+/** 端末に残した記録を読む。確かめたと書いていない古い記録は、確かめていない物として扱う。 */
+export function parseBenefitReceipts(value: unknown, catalog: BenefitCatalog): BenefitReceipt[] {
+  if (!Array.isArray(value)) return [];
+  const identifiers = new Set(catalog.items.map(item => item.id));
+  let records: BenefitReceipt[] = [];
+  for (const item of value) {
+    if (!isObject(item) || typeof item.id !== 'string' || !identifiers.has(item.id) || !validDate(item.date)) continue;
+    const amount = item.amount ?? null;
+    if (amount !== null && !receiptAmount(amount)) continue;
+    records = recordBenefitReceipt(records, { id: item.id, date: item.date, confirmed: item.confirmed === true, amount });
+  }
+  return records;
+}
+
+/** 入金の件数は、本人が通帳や通知で確かめた給付の数。同じ給付は 1 件。 */
+export function countBenefitReceipts(records: readonly BenefitReceipt[]): { confirmed: number; unconfirmed: number } {
+  const latest = new Map(records.map(record => [record.id, record.confirmed === true]));
+  const confirmed = [...latest.values()].filter(Boolean).length;
+  return { confirmed, unconfirmed: latest.size - confirmed };
+}
+
 export function benefitOpen(value: unknown): boolean {
   return value === 'on';
 }

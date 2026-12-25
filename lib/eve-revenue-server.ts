@@ -3,6 +3,9 @@ import { cloudCopyPrice, orderSummary, tradeProfile, tradeTick } from './eve-rev
 import { revenuePool } from './eve-revenue-pool';
 import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
+import { noahCloudRuntime } from './noah-cloud-api';
+import { noahNeuronMeter } from './noah-compute-neurons';
+import { NO_OWN_DEVICES } from './noah-own-device-first';
 import { revenueAccount } from './eve-revenue-identity';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { noahProfileStore } from './noah-profile-server';
@@ -25,6 +28,10 @@ const path = 'noah-private/eve-revenue/v1/operation';
 const config = env as unknown as {
   BUCKET?: R2Bucket;
   EVE_CLOUD_ORDERS?: string;
+  /** 'on' の時だけ、クラウドへ回した計算を本人のニューロンから引く（既定は閉。先に無料のクラウドの Worker の配備が要る）。 */
+  EVE_REVENUE_NEURONS?: string;
+  NOAH_CLOUD_URL?: string;
+  NOAH_CLOUD_KEY?: string;
   NOAH_PROFILE_KEYS?: string;
   NOAH_REVIEWER_USER_IDS?: string;
   NOAH_REVIEWER_OWNER_SCOPES?: string;
@@ -40,7 +47,13 @@ async function service(): Promise<RevenueDeps> {
     noahSnsCipher(keys.keys[key], 'eve-revenue-v1')!;
   const base = noahCloudDependencies();
   if (!base.freeRuntime) throw Error('runtime');
-  const pool = revenuePool(base.db, await noahComputePoolConfig());
+  const pool = revenuePool(base.db, await noahComputePoolConfig(), Date.now, 1, {
+    own: NO_OWN_DEVICES,
+    neurons:
+      config.EVE_REVENUE_NEURONS === 'on'
+        ? noahNeuronMeter(noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY }))
+        : undefined,
+  });
   return {
     rank: pool.rank,
     cancelPool: pool.cancel,
@@ -73,6 +86,10 @@ async function service(): Promise<RevenueDeps> {
     },
   };
 }
+/** 運転の画面の「開いている・閉じている」が読む口（lib/noah-automation-status.ts）。読むだけ。 */
+export async function readRevenueState() {
+  return (await service()).read();
+}
 export async function tickRevenue() {
   const deps = await service();
   // Process funded work before looking for new work. An upstream outage or
@@ -97,17 +114,21 @@ const json = (body: unknown, status = 200) =>
   });
 export async function revenueRequest(request: Request) {
   try {
-    const owner = await revenueAccount(request);
-    if (!owner) return json({ error: 'account' }, 401);
-    if (!(await operator(owner))) return json({ error: 'forbidden' }, 403);
+    // 本人か運営者かを確かめられない時は、運営者でない人と同じに断る。始める・止めるは、運営者だけ。
+    const owner = await revenueAccount(request).catch(() => undefined);
+    if (owner === null && request.method === 'GET') return json({ error: 'account' }, 401);
+    if (!owner || !(await operator(owner).catch(() => false))) return json({ error: 'forbidden' }, 403);
     const deps = await service(),
       row = await deps.read();
     if (row && row.value.owner !== owner)
       return json({ error: 'occupied' }, 409);
     const ownerScope = await ownerScopeFor(owner);
+    // 今の状態の版。保存のたびに変わる。「始める」は、この版を見た画面からだけ受ける。
+    let version = row?.etag ?? null;
     const show = (s?: RevenueState, ready?: boolean) =>
       json({
         ownerScope,
+        version,
         orders: orderSummary(s?.orders),
         ordersConfigured: Boolean(config.EVE_CLOUD_ORDERS),
         ready,
@@ -144,8 +165,8 @@ export async function revenueRequest(request: Request) {
       row.value.running = false;
       if (row.value.orders) row.value.orders.enabled = false;
       row.value.state = '停止中';
-      if (!(await deps.save(row.value, row.etag)))
-        return json({ error: 'retry' }, 409);
+      version = await deps.save(row.value, row.etag);
+      if (!version) return json({ error: 'retry' }, 409);
       await deps.cancelPool?.(row.value.pool);
       return show(row.value);
     }
@@ -163,7 +184,8 @@ export async function revenueRequest(request: Request) {
       if (s.orders?.enabled) return show(s);
       s.orders = { closed: {}, ...s.orders, enabled: true, revision, pin: gateway.pin,
         due: Date.now(), status: '売り場と委任の確認待ち' };
-      if (!(await deps.save(s, row.etag))) return json({ error: 'retry' }, 409);
+      version = await deps.save(s, row.etag);
+      if (!version) return json({ error: 'retry' }, 409);
       return show(s);
     }
     if (
@@ -174,6 +196,8 @@ export async function revenueRequest(request: Request) {
     )
       return json({ error: 'request' }, 400);
     if (row?.value.running) return show(row.value);
+    // 遅れて届いた、または送り直された「始める」で、止めた後に動き出さないようにする。
+    if (input.version !== version) return json({ error: 'changed' }, 409);
     const skills = revenueSkills(await deps.profile(owner));
     if (input.priority !== undefined && !skills.includes(input.priority))
       return json({ error: 'skills' }, 409);
@@ -212,7 +236,8 @@ export async function revenueRequest(request: Request) {
       due: Date.now(),
       state: '開始待ち',
     };
-    if (!(await deps.save(value, row?.etag ?? null)))
+    version = await deps.save(value, version);
+    if (!version)
       return json({ error: 'retry' }, 409);
     return show(value);
   } catch {

@@ -13,6 +13,7 @@ type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<u
 type Config = { DB?: D1Database; AI?: AiBinding; NOAH_BUNSHIN?: string; NOAH_BUNSHIN_KEY?: string; NOAH_BUNSHIN_ANSWER?: string; NOAH_BUNSHIN_PROVISIONAL?: string;
   NOAH_REVIEWER_USER_IDS?: string; NOAH_REVIEWER_OWNER_SCOPES?: string };
 
+// 既定のモデル。Eve の役割表は本人の端末にだけ保存され、サーバーから読む口がまだ無い（作業票 328 の「モデルの 1 日の上限」）。
 function generator(ai: AiBinding | undefined): BunshinGenerate | null {
   if (!ai || typeof ai.run !== 'function') return null;
   return async ({ system, user, maxOutputTokens }) => bunshinModelText(await ai.run(NOAH_CLOUD_MODEL, {

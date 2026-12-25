@@ -8,6 +8,7 @@ import { noahCharacter, type NoahCompanion } from '@/lib/noah-companion';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import { useNoahBrowserReady } from './noah-browser-ready';
+import { NOAH_COMPANION_SLOT } from '@/lib/noah-worn-character';
 import NoahCompanionPortrait from './noah-companion-portrait';
 import styles from './noah-companion-tutorial.module.css';
 
@@ -94,7 +95,7 @@ export default function NoahCompanionTutorial() {
   const companion = owner.companion;
   if (companion && !revealed) return <aside className={styles.returning}>
     <Link href="/aries?from=companion" aria-label={t('相棒の{name}に会う', { name: t(noahCharacter(companion.characterId).name) })}>
-      <NoahCompanionPortrait characterId={companion.characterId} size={48}/>
+      <NoahCompanionPortrait characterId={companion.characterId} slot={NOAH_COMPANION_SLOT} size={48}/>
       <span className={styles.welcome}>
         <strong>{t(noahCharacter(companion.characterId).welcome)}</strong>
         <span>{t('相棒の{name}に会う', { name: t(noahCharacter(companion.characterId).name) })}</span>
@@ -105,7 +106,7 @@ export default function NoahCompanionTutorial() {
 
   return <section className={styles.tutorial} data-intro={!companion || undefined} aria-labelledby="noah-companion-title">
     <div className={styles.stage} aria-hidden="true">
-      {companion ? <NoahCompanionPortrait characterId={companion.characterId} size={100} mood="celebrate"/> : <span className={styles.capsule}/>}
+      {companion ? <NoahCompanionPortrait characterId={companion.characterId} slot={NOAH_COMPANION_SLOT} size={100} mood="celebrate"/> : <span className={styles.capsule}/>}
     </div>
     {companion ? <div className={styles.copy}>
       <h2 id="noah-companion-title" ref={title} tabIndex={-1}>{t('あなたの相棒、{name}', { name: t(noahCharacter(companion.characterId).name) })}</h2>

@@ -28,6 +28,13 @@ export type NoahSnsEventRecord = {
 };
 export type NoahSnsAccountRow = NoahSnsAccount & { tokenCipher: string | null };
 type Row = Record<string, unknown>;
+/** 処理を取った印が効く時間。 */
+const CLAIM_MS = 5 * 60_000;
+/** その出来事（別名 e）の、いちばん新しい任せ方の行が、まだ答えを待っているか。出来事の番号は source_ref に入っている（lib/noah-sns-trust.ts）。 */
+const UNANSWERED = `EXISTS (SELECT 1 FROM noah_trust_requests r JOIN noah_trust_settings s ON s.owner_id = r.owner_id AND s.category = r.category AND s.level = 'ask'
+  WHERE r.owner_id = e.owner_id AND r.state = 'waiting' AND r.source = ? AND r.source_ref = e.id AND r.expires_at > ?
+    AND NOT EXISTS (SELECT 1 FROM noah_trust_requests n WHERE n.owner_id = r.owner_id AND n.source = r.source AND n.source_ref = r.source_ref AND n.rowid > r.rowid)
+    AND NOT EXISTS (SELECT 1 FROM noah_sns_rules u WHERE u.owner_id = e.owner_id AND u.provider = e.provider AND u.account_id = e.account_id AND u.updated_at > r.created_at AND u.updated_at > e.claimed_at))`;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' ? v : v === null || v === undefined ? null : Number(v));
 const json = <T>(v: unknown, fallback: T): T => { try { return typeof v === 'string' ? JSON.parse(v) as T : fallback; } catch { return fallback; } };
@@ -244,7 +251,7 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
     async claimEvent(id: string): Promise<{ record: NoahSnsEventRecord; pendingCipher: string | null } | null> {
       return write(async () => {
         const now = clock();
-        const result = await db().prepare(`UPDATE noah_sns_events SET claimed_at = ? WHERE id = ? AND status = 'received' AND (claimed_at IS NULL OR claimed_at <= ?)`).bind(now, id, now - 5 * 60_000).run();
+        const result = await db().prepare(`UPDATE noah_sns_events SET claimed_at = ? WHERE id = ? AND status = 'received' AND (claimed_at IS NULL OR claimed_at <= ?)`).bind(now, id, now - CLAIM_MS).run();
         if (!result.meta.changes) return null;
         const row = await db().prepare(`SELECT ${EVENT_COLUMNS}, pending_cipher FROM noah_sns_events WHERE id = ?`).bind(id).first<Row>();
         return row ? { record: eventOf(row), pendingCipher: (row.pending_cipher as string | null) ?? null } : null;
@@ -281,9 +288,24 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       await write(async () => db().prepare(`UPDATE noah_sns_events SET status = ?, processed_at = CASE WHEN status = 'sending' THEN processed_at ELSE ? END, rule_id = ?, skip_reason = ?, sent_reply_text = ?, sent_dm_text = ?, reply_external_id = ?, dm_external_id = ?, inbox_ref = ?, error_code = ?, pending_cipher = NULL WHERE id = ? AND status IN ('received', 'sending')`)
         .bind(patch.status, clock(), patch.ruleId ?? null, patch.skipReason?.slice(0, 40) ?? null, patch.sentReplyText ?? null, patch.sentDmText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, patch.dmExternalId?.slice(0, 200) ?? null, patch.inboxRef?.slice(0, 200) ?? null, patch.errorCode?.slice(0, 60) ?? null, id).run());
     },
-    async dueEvents(receivedBefore: number, limit: number): Promise<string[]> {
+    /** 任せ方で待つ: 送る所の印を外し、出来事を「処理を待っている」に戻す。取った印も外す（答えが出たら、次の合図がすぐ取れる）。 */
+    async waitEvent(id: string, pendingCipher: string): Promise<void> {
+      await write(async () => db().prepare(`UPDATE noah_sns_events SET status = 'received', rule_id = NULL, processed_at = NULL, pending_cipher = ?, claimed_at = ? WHERE id = ? AND status = 'sending'`)
+        .bind(pendingCipher, clock() - CLAIM_MS, id).run());
+    },
+    /**
+     * 今取れる出来事だけを、まだ取っていない物から先に返す。
+     * trustSource（任せ方の表の source）を渡すと、本人の答えがまだの出来事を外す。答えが出た・期限が過ぎた・段を「たずねる」から変えた・待った後にルールが変わった出来事は返す。
+     */
+    async dueEvents(receivedBefore: number, limit: number, trustSource?: string): Promise<string[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT id FROM noah_sns_events WHERE status = 'received' AND received_at <= ? ORDER BY received_at LIMIT ?`).bind(receivedBefore, limit))).map((row) => str(row.id)), []);
+      const now = clock();
+      const find = async (source?: string) => (await all(d.prepare(`SELECT id FROM noah_sns_events AS e WHERE status = 'received' AND received_at <= ? AND (claimed_at IS NULL OR claimed_at <= ?)${source ? ` AND NOT (${UNANSWERED})` : ''}
+        ORDER BY coalesce(claimed_at, 0), received_at LIMIT ?`).bind(receivedBefore, now - CLAIM_MS, ...(source ? [source, now] : []), limit))).map((row) => str(row.id));
+      return read(async () => {
+        // 任せ方の表がまだ無い時は、外さずに返す（任せ方の側が読めないので、送られずに待つ）。
+        try { return await find(trustSource); } catch (error) { if (trustSource && error instanceof Error && /no such table: noah_trust_/u.test(error.message)) return find(); throw error; }
+      }, []);
     },
     /** 24 時間たった、処理の前の出来事の本文を消す（その出来事は「飛ばした（期限）」にする）。 */
     async purgePending(receivedBefore: number): Promise<number> {

@@ -8,6 +8,7 @@
 import type {
   NoahSnsAccountWithToken, NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult,
 } from './noah-sns-core.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 
 export const SLACK_MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 export const SLACK_REPLY_MAX_CHARS = 40_000;
@@ -148,7 +149,7 @@ export const slackAdapter: NoahSnsAdapter = {
     if (!token) return { ok: false, status: 401, code: 'no-token' };
     const split = input.event.targetRef.indexOf(':'), channel = split > 0 ? input.event.targetRef.slice(0, split) : '', threadTs = split > 0 ? input.event.targetRef.slice(split + 1) : '';
     if (!channel || !/^\d{1,20}\.\d{1,10}$/u.test(threadTs)) return { ok: false, status: 400, code: 'target' };
-    const { response, body } = await jsonCall(deps.fetch, 'https://slack.com/api/chat.postMessage', {
+    const { response, body } = await jsonCall(noahSnsOutbound('sns.dm', deps), 'https://slack.com/api/chat.postMessage', {
       method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ channel, text: input.text, thread_ts: threadTs, reply_broadcast: false }),
     });

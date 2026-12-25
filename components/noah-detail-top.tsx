@@ -69,7 +69,7 @@ function Outcome({ outcome, line, scoped }: { outcome: NoahDetailOutcome; line: 
   const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
   const yen = (value: number) => currency.format(value).replace('￥', '¥');
   if (outcome.kind === 'unknown') return null;
-  return <div className={styles.outcome} data-noah-outcome={outcome.kind}>
+  return <div data-eye-lock="money" className={styles.outcome} data-noah-outcome={outcome.kind}>
     {outcome.kind === 'paid' && <>
       <h2>{scoped ? t('今月の着金') : t('今月の着金（あなたの全部の Agent）')}</h2>
       <p className={styles.amount}>{yen(outcome.paidYen)}</p>
@@ -118,7 +118,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     </div>
     <Outcome outcome={props.outcome ?? { kind: 'unknown' }} line={line} scoped={props.outcomeScoped} />
     {props.delivery}
-    <div className={styles.action}>{action}</div>
+    <div data-eye-lock="connect" className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     {props.doing && <Doing doing={props.doing} />}
     <Counts holders={holders} comments={comments} />
@@ -136,7 +136,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     </ol>
     <button type="button" className={styles.again} onClick={() => setRun((n) => n + 1)}>{t('もう一度見る')}</button>
     {props.delivery}
-    <div className={styles.action}>{action}</div>
+    <div data-eye-lock="connect" className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={holders} comments={comments} />
   </section>;
@@ -158,7 +158,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     </div>
     {/* 押した時に、ふたが開く（短い動き。CSS だけ）。押した物は、今の接続のボタンそのもの。 */}
     {props.delivery}
-    <div className={`${styles.action} ${styles.round}`} onClickCapture={() => setOpened(true)}>{action}</div>
+    <div data-eye-lock="connect" className={`${styles.action} ${styles.round}`} onClickCapture={() => setOpened(true)}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={null} comments={comments} />
   </section>;
@@ -171,7 +171,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     {line && ('text' in line ? <p className={styles.line}>{line.text}</p>
       : <p className={styles.line}><span>{line.give}</span><span className={styles.arrow} aria-hidden="true">→</span><span>{line.get}</span></p>)}
     {props.delivery}
-    <div className={styles.action}>{action}</div>
+    <div data-eye-lock="connect" className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={holders} comments={comments} />
   </section>;

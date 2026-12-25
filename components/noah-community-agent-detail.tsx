@@ -310,7 +310,7 @@ export default function NoahCommunityAgentDetail({
           <span> / {entry.name}</span>
         </>
       }
-      icon={<NoahAppIcon name={entry.name} topic="research" />}
+      icon={<NoahAppIcon name={entry.name} topic="research" agentId={entry.id} />}
       action={actions}
       actionNote="動画と手順を読んでも、接続・購入・実行は始まりません。現在の利用条件を確認してから進みます。"
       facts={

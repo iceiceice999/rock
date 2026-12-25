@@ -3,8 +3,10 @@
  * Agent の手と委任状（作業票 293 の 3.7）。続けて任せる（noah-standing.tsx）の中に置く。新しいページは作らない。
  * 開いていない時（GET が { open: false }）・読み込み中・この Agent が手を持たない時は、HTML に何も足さない。
  * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
- * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
+ * 1 日のまとめ（最後に送った日の、手ごとの数）・手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
  */
+import { HAND_REGISTRATION_SEAT } from '@/lib/noah-hands-registration';
+import { NOAH_PROFILE_DATA_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
@@ -15,7 +17,7 @@ type HandsView = {
   open: true; ownerScope: string;
   ledger: { name: string; kind: string; status: string; label: string; summary: string }[];
   agentHands?: string[];
-  destinations: { id: string; level: Level; label: string; needsAck?: boolean }[];
+  destinations: { id: string; level: Level; label: string; needsAck?: boolean; venue?: string }[];
   device?: { id: string; name: string; lastSeenAt: number | null } | null;
   proposals?: { callId: string; venue: string; url: string; message: string; price: number; due: string; expiresAt: number }[];
   /** 採点が割れた応募（本人が 1 つ選ぶ）と、送った応募の結果（作業票 361。採点の設定が閉じている時は無い）。 */
@@ -25,7 +27,8 @@ type HandsView = {
   mandate: { text: string; textVersion: string; ackText: string };
   limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
   mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
-  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] } }[];
+  summary?: { day: string; counts: { hand: string; count: number }[] } | null;
+  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] }; missing?: string[] }[];
 };
 const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
 const STATE_LABEL: Record<string, string> = { claimed: '動かしています', sent: '渡しました', failed: '失敗しました', unknown: '結果が分かりません（送り直していません）', skipped: '見送りました' };
@@ -40,6 +43,8 @@ const OUTCOMES: Record<string, { label: string; next: Outcome[] }> = {
 /** 操作の後に読んだ時刻（描く時には呼ばない）。 */
 const clock = () => Date.now();
 
+/** 登録を頼んだ売り場の、今の状態（lib/noah-registration-after.ts の VenueState）。 */
+const VENUE_LABELS: Readonly<Record<string, string>> = { usable: '登録済み・使えます', registering: '登録を進めています', check: '登録できたか、確かめてください', resting: '登録を休んでいます', failed: '登録できませんでした' };
 export default function NoahHands({ personalAgentId }: { personalAgentId: string }) {
   const { t, locale } = useNoahLocale();
   const [view, setView] = useState<HandsView | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
@@ -136,7 +141,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         {(Object.keys(LEVEL_LABEL) as Level[]).map(value => <option key={value} value={value}>{t(LEVEL_LABEL[value])}</option>)}
       </select></label>
       <p className={styles.note}>{t('相手: 今、確かめた相手の全部')}</p>
-      <ul>{view.destinations.map(d => <li key={d.id}>{d.label}</li>)}</ul>
+      <ul>{view.destinations.map(d => <li key={d.id}>{d.label}{d.venue && VENUE_LABELS[d.venue] ? ` · ${t(VENUE_LABELS[d.venue])}` : ''}</li>)}</ul>
       <label className={styles.check}><input type="checkbox" checked={future === 'auto'} disabled={pending}
         onChange={event => { setFuture(event.target.checked ? 'auto' : 'ask'); setAgreed(false); }} />{t('同意の後に Noah が足した相手にも、聞かずに進める（本人確認の書類を渡す相手は、1 回だけ知らせます）')}</label>
       <label>{t('24 時間の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
@@ -148,12 +153,12 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       </select></label>
       {!!ackFor.length && <>
         <p className={styles.body}>{ackFor.map(d => d.label).join('・')}: {t(view.mandate.ackText)}</p>
-        <label className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
+        <label data-eye-lock="caution" className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
           onChange={event => { setAcked(event.target.checked); setAgreed(false); }} />{t('この注意を読んで、それでも応募を任せます。（入れない間は、応募を送りません）')}</label>
       </>}
-      <p className={styles.body}>{t(view.mandate.text)}</p>
-      <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
-      <button type="submit" disabled={!ready || pending}>{t('同意する')}</button>
+      <p data-eye-lock="consent" className={styles.body}>{t(view.mandate.text)}</p>
+      <label data-eye-lock="consent" className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
+      <button data-eye-lock="consent" type="submit" disabled={!ready || pending}>{t('同意する')}</button>
     </form> : <div className={styles.status}>
       <p>{t('委任状: {hands}。{level}。24 時間に {sends} 件・30 日に {signups} 件まで。{date} まで。', {
         hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: new Date(live.expiresAt).toLocaleDateString(locale),
@@ -218,6 +223,10 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <p className={styles.body}><code style={{ overflowWrap: 'anywhere' }} data-device-key="">{deviceKey}</code></p>
       </output>}
     </div>}
+    {view.summary && <div data-noah-hands-summary="">
+      <h5>{t('1 日のまとめ（{day}）', { day: new Date(`${view.summary.day}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC' }) })}</h5>
+      <ul className={styles.rows}>{view.summary.counts.map(row => <li key={row.hand} className={styles.row}><strong>{label(row.hand)}</strong><span>{t('{n} 件', { n: row.count.toLocaleString(locale) })}</span></li>)}</ul>
+    </div>}
     {!!view.calls.length && <>
       <h5>{t('手の記録')}</h5>
       <ul className={styles.rows}>{view.calls.map(call => <li key={call.id} className={styles.row} data-hand-state={call.state}>
@@ -227,6 +236,11 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <span>{t(STATE_LABEL[call.state] ?? call.state)}</span>
         {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
           && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
+        {!!call.missing?.length && <><span>{t('必要な情報：')}{call.missing.map(field => t(field)).join('・')}</span>
+          <div className={styles.actions}>
+            {call.missing.includes(HAND_REGISTRATION_SEAT) && <a href={noahManagementHref('cloud', 'esim')}>{t('eSIMの設定を見る')}</a>}
+            {call.missing.some(field => field !== HAND_REGISTRATION_SEAT) && <a href={NOAH_PROFILE_DATA_HREF}>{t('登録情報を確認・保存する')}</a>}
+          </div></>}
         {call.handoff && <><span>{t('この登録は、あなたがします。登録情報から入る項目: {fields}', { fields: call.handoff.fields.map(field => t(field)).join('・') })}</span>
           <div className={styles.actions}><a href={call.handoff.url}>{t('登録の画面を開く')}</a></div></>}
       </li>)}</ul>

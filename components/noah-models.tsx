@@ -164,7 +164,7 @@ export default function NoahModels() {
             <section key={m.id} className={styles.notice} aria-label={m.name}>
               <h2>{m.name}</h2>
               {m.unfiltered && (
-                <div role="note" aria-label="制限の少ないモデルの注意">
+                <div data-eye-lock="caution" role="note" aria-label="制限の少ないモデルの注意">
                   <p><strong>制限の少ないモデル（無検閲）</strong> · 自動では選ばれません。Agentで名前を指定した時だけ使います。</p>
                   {needsConsent ? (
                     <>

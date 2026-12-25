@@ -14,6 +14,8 @@
  * この file は React も '@/…' も読まない（画面の試験の台と node の試験から、そのまま読めるように）。
  */
 
+import { EVE_OFFLINE_OUTBOX_KEY, readEveOutboxWaiting } from '../lib/eve-offline-outbox.ts';
+
 /** 段の数（1 受付・2 実行・3 受取）。lib/noah-work-view.ts の noahWorkStages と同じ 3 つの名前。 */
 export const NOAH_CLOUD_STAGE_COUNT = 3;
 /** lib/owner-intent.ts の OWNER_SCOPE_HEADER と同じ値（試験が確かめる）。 */
@@ -277,6 +279,10 @@ export function createNoahCloudOffline(partial: Partial<NoahCloudOfflineEnv> = {
         continuing: store.seen.filter(item => item.scope === scope && item.stage < NOAH_CLOUD_STAGE_COUNT && now - item.at < LIMITS.continuingMs).length,
       };
     },
+    /** 「通信が無い間にためた物 n 件」の数。この本人の、送信待ちの依頼と、端末の Agent が送る箱（lib/eve-offline-outbox.ts）で待つ物。 */
+    stored(scope: string): number {
+      return load().queue.filter(item => item.ownerScope === scope && item.state === 'waiting').length + readEveOutboxWaiting(env.storage, scope, env.now());
+    },
     /**
      * 送ってよい送信待ちを、古い順に同じ依頼 ID で送る。オフラインの間は何もしない。応答が無ければ、そこで止める。
      * 同じタブでは 1 つずつ（呼ばれた時に送っている最中なら、終わった後にもう一度見る）。別のタブとは Web Locks で 1 つずつ。
@@ -302,7 +308,7 @@ export function createNoahCloudOffline(partial: Partial<NoahCloudOfflineEnv> = {
     /** 記録が変わった時（このタブ・別のタブ）に呼ぶ。 */
     subscribe(listener: () => void) {
       listeners.add(listener);
-      const stop = env.listen(key => { if (key === null || key === NOAH_CLOUD_OFFLINE_KEY) listener(); });
+      const stop = env.listen(key => { if (key === null || key === NOAH_CLOUD_OFFLINE_KEY || key === EVE_OFFLINE_OUTBOX_KEY) listener(); });
       return () => { listeners.delete(listener); stop(); };
     },
   };

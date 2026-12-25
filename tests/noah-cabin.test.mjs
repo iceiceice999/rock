@@ -89,6 +89,20 @@ void test('range: Pass only keeps the present range; a Cabin adds the maker\'s r
   assert.deepEqual(noahAgentRange({ hasPass: true, hasCabin: false, supportMinor: 5000, perks: PERKS }).dailyRuns, null);
 });
 
+void test('the support texts pass the same forbidden-word table as the Cabin texts, in 6 languages', async () => {
+  const { NOAH_SUPPORT_MESSAGES } = await import('../lib/noah-i18n-support.ts');
+  const languages = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'];
+  for (const [source, rest] of Object.entries(NOAH_SUPPORT_MESSAGES)) {
+    for (const [i, text] of [source, ...rest].entries()) {
+      // 英語とスペイン語は、語の頭だけで引く（下の Cabin の文の検査と同じ引き方。again の中の gain を拾わない）。
+      for (const word of NOAH_CABIN_FORBIDDEN_WORDS[languages[i]]) {
+        const found = ['en', 'es'].includes(languages[i]) ? new RegExp(`(?<![\\p{L}])${word}`, 'iu').test(text) : text.includes(word);
+        assert.equal(found, false, `${languages[i]}: ${word}: ${text}`);
+      }
+    }
+  }
+});
+
 // ---- 台帳と売り買い ----
 async function setup(t, options = {}) {
   const f = poolFixture(t);

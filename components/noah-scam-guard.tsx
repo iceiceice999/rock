@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { assessScam, guardNotices, situations, type ScamReport, type Situation } from '@/lib/noah-scam-guard';
-import type { GuardPair, GuardView } from '@/lib/noah-scam-guard-api';
+import type { GuardPair, GuardPush, GuardView } from '@/lib/noah-scam-guard-api';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import ui from './noah-trust-settings.module.css';
 import css from './noah-scam-guard.module.css';
@@ -22,7 +22,7 @@ const headings = {
 function Result({ report }: { report: ScamReport }) {
   const result = useRef<HTMLDivElement>(null);
   useEffect(() => { result.current?.scrollIntoView({ block: 'nearest' }); }, [report]);
-  return <div ref={result} className={css.result + (report.level === 'stop' ? ' ' + css.stop : '')} role="alert">
+  return <div data-eye-lock="caution" ref={result} className={css.result + (report.level === 'stop' ? ' ' + css.stop : '')} role="alert">
     <h3>{headings[report.level]}</h3>
     {report.level === 'stop' && <p>送金・返信・画面共有は中止。リンクは開かず、通話中なら切ってください。</p>}
     {!!report.signs.length && <ul>{report.signs.map(k => <li key={k}>{guardNotices[k]}</li>)}</ul>}
@@ -46,11 +46,12 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
   const [busy, setBusy] = useState(false), [status, setStatus] = useState(''), [problem, setProblem] = useState('');
   const [text, setText] = useState(''), [context, setContext] = useState<Situation[]>([]);
   const [report, setReport] = useState<ScamReport | null>(null);
+  const [open, setOpen] = useState(false), [known, setKnown] = useState(false);
   const [code, setCode] = useState(''), [label, setLabel] = useState(''), [check, setCheck] = useState('');
   const request = useRef(0);
   const lastIdentity = useRef<string | null>(null);
   const clearPrivate = useCallback(() => {
-    setText(''); setContext([]); setReport(null); setCode(''); setLabel(''); setCheck(''); setStatus('');
+    setText(''); setContext([]); setReport(null); setCode(''); setLabel(''); setCheck(''); setStatus(''); setOpen(false);
   }, []);
   const read = useCallback(async () => {
     const n = ++request.current;
@@ -62,6 +63,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
         if (response.status === 401) {
           if (lastIdentity.current && lastIdentity.current !== 'anonymous') clearPrivate();
           lastIdentity.current = 'anonymous';
+          setKnown(false);
         }
         setView(null);
         setProblem(response.status === 401 ? '連絡の設定にはサインインが必要です。' : '連絡設定を確認できません。');
@@ -69,10 +71,17 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
       }
       const identity = next.ownerScope + '/' + (next.received?.key ?? '') + '/' + !!next.received?.active;
       if (lastIdentity.current !== null && lastIdentity.current !== identity) {
-        clearPrivate();
-        setStatus('アカウントか連絡先が変わりました。新しく入力してください。');
+        if (lastIdentity.current.startsWith(next.ownerScope + '/')) {
+          // 同じ人で、連絡先だけが変わった（相手が解除した時など）。判定の途中の文と結果を消さず、電話を勧める。照合の入力だけ消す。
+          setCode(''); setLabel(''); setCheck('');
+          setStatus('連絡先が変わりました。自動連絡はしていません。いつもの番号で直接連絡してください。');
+        } else {
+          clearPrivate();
+          setStatus('アカウントか連絡先が変わりました。新しく入力してください。');
+        }
       }
       lastIdentity.current = identity;
+      setKnown(!!next.received?.active);
       setProblem(''); setView(next);
     } catch {
       if (n === request.current) { setView(null); setProblem('通信できません。端末での確認だけ行えます。'); }
@@ -102,12 +111,14 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
         method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: view.ownerScope },
         body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
       });
-      const result = await response.json() as { error?: string; recorded?: boolean; pending?: boolean };
+      const result = await response.json() as { error?: string; recorded?: boolean; pending?: boolean; push?: GuardPush };
       if (!response.ok) {
         setStatus((result.error || '操作を確認できません。') + (body.action === 'alert' ? ' 直接連絡してください。' : ''));
       } else if (body.action === 'alert') {
-        setStatus(result.recorded ? '相手のNoahに記録しました。端末への到着は未確認です。'
-          : result.pending ? '未確認の連絡があるため、重ねて通知していません。' : '記録を確認できません。');
+        setStatus(result.recorded && result.push === 'failed' ? '相手のNoahには残りました。携帯の通知は出せませんでした。電話してください。'
+          : result.recorded && result.push === 'held' ? '相手のNoahに記録しました。続けての連絡なので、携帯の通知は重ねていません。急ぐときは電話してください。'
+          : result.recorded ? '相手のNoahに記録しました。端末への到着は未確認です。'
+          : result.pending ? '未確認の連絡があるため、重ねて通知していません。急ぐときは電話してください。' : '記録を確認できません。');
       } else {
         if (body.action === 'accept' || body.action === 'leave') { clearPrivate(); lastIdentity.current = null; }
         setCode(''); setLabel(''); setCheck('');
@@ -131,10 +142,6 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
       {!inbox && <button disabled={busy} onClick={() => void change({ action: 'remove', id: p.id, key: p.key })}>{p.active ? '受け取りをやめる' : '招待を取り消す'}</button>}
     </div>
   </section>);
-  if (inbox) return rows.length || status ? <section className={ui.panel + ' ' + css.guard}>
-    <h2>大切な人からの連絡</h2>{rows}{message}{reload}<Link href="/noah/preferences?guard=1">詐欺チェックの設定</Link>
-  </section> : null;
-
   function resetReport() { setReport(null); setStatus(''); }
   function inspect() {
     const next = assessScam(text, context);
@@ -151,8 +158,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
     } catch { setStatus('送信を確認できません。次の文を直接伝えてください。' + help); }
   }
 
-  return <section className={ui.panel + ' ' + css.guard} aria-labelledby="scam-title" lang="ja">
-    <h2 id="scam-title">詐欺チェック</h2>
+  const checker = <>
     <p>お金を払う前、返信する前に。受け取った文や電話で言われたことを、この端末だけで調べます。</p>
     <label>気になる内容
       <textarea autoComplete="off" spellCheck={false} placeholder="例　還付金があるのでATMに行ってと言われた" value={text}
@@ -164,6 +170,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
         onClick={() => { resetReport(); setContext(current => current.includes(item) ? current.filter(k => k !== item) : [...current, item]); }}>{situations[item]}</button>)}
     </div>
     {pair?.active ? <p>「いったん止めてください」のときは、照合番号 <code>{pair.check}</code> の相手に種類と時刻だけ自動で知らせます。</p>
+      : !view && problem && !offline ? <p className={ui.note}>連絡の設定を確認できません。判定だけ行います。知らせたい時は、いつもの番号で直接連絡してください。</p>
       : <p className={ui.note}>自動連絡はオフです。判定だけでは誰にも連絡しません。</p>}
     <div className={ui.actions}>
       <button className={css.primary + ' ' + css.main} disabled={busy || (!text.trim() && !context.length)} onClick={inspect}>確認する</button>
@@ -180,6 +187,25 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
       <p>追加の支払いを止め、銀行やカード会社に公式窓口からすぐに連絡してください。相手とのやり取りや振込記録を残してください。</p>
       <p>パスワードを渡した場合は、信頼できる別の端末から公式サービスで変更してください。日本の警察相談は #9110 です。</p>
     </details>
+  </>;
+  if (inbox) {
+    // 設定が済んだ人（連絡する相手がいる人）にだけ出す。一度分かった後と開いた後は、通信が切れても、入口・判定・電話の案内を消さない。
+    const ready = !!pair?.active || known || open;
+    if (!rows.length && !status && !ready) return null;
+    return <section data-eye-lock="caution" className={ui.panel + ' ' + css.guard + (ready ? ' ' + css.large : '')} lang="ja">
+      {(rows.length > 0 || !ready) && <><h2>大切な人からの連絡</h2>{rows}</>}
+      {ready && <>
+        <h2>詐欺チェック</h2>
+        <button type="button" className={css.primary + ' ' + css.start} aria-expanded={open} onClick={() => setOpen(!open)}>怪しい連絡が来た</button>
+        {open && checker}
+      </>}
+      {!open && message}{reload}<Link href="/noah/preferences?guard=1">詐欺チェックの設定</Link>
+    </section>;
+  }
+
+  return <section data-eye-lock="caution" className={ui.panel + ' ' + css.guard} aria-labelledby="scam-title" lang="ja">
+    <h2 id="scam-title">詐欺チェック</h2>
+    {checker}
     {!offline && <section>
       <h3>大切な人への連絡</h3>
       <p>自分専用のブラウザで設定してください。アカウント登録なしで使う場合、ブラウザを変えたりサイトのデータを消したりすると再設定が必要です。</p>

@@ -57,6 +57,7 @@
 .agentRow strong, .agentRow small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .agentRow strong { margin-top: 10px; font-size: 16px; white-space: nowrap; }
 .agentRow small { color: #929292; font-size: 13px; white-space: nowrap; }
+.companyRole { margin: 0; color: #929292; font-size: 13px; line-height: 1.35; }
 @media (max-width: 600px) {
   .storefront { width: auto; margin-inline: 12px; padding-top: 12px; padding-bottom: 42px; }
   .hero { margin-bottom: 60px; }

@@ -123,8 +123,10 @@ export function makeBrowserPoolApi(endpoint: string, deviceId: string, deviceTok
     });
     const reply = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     if (!response.ok || !reply) {
-      const error = new Error(typeof reply?.error === 'string' ? reply.error : '参加受付が停止しました。') as Error & { status?: number };
+      const error = new Error(typeof reply?.error === 'string' ? reply.error : '参加受付が停止しました。') as Error & { status?: number; closed?: boolean };
       error.status = response.status;
+      // The pool itself is switched off, as opposed to a request that failed.
+      error.closed = reply?.open === false;
       throw error;
     }
     return reply;

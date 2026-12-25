@@ -1,6 +1,7 @@
 #pragma once
 #include <M5Cardputer.h>
 #include "hold.h"
+#include "taps.h"
 #include "local_focus.h"
 #include "vibrator.h"
 #include "approval.h"
@@ -21,7 +22,9 @@ static auto &speaker = M5Cardputer.Speaker;
 static Frame frame;
 static Mode mode = HOME;
 static Hold hold;
+static Taps taps;
 static uint32_t ping, started, painted;
+static bool stopping;
 static bool wasDown, dirty = true;
 static char message[160];
 static int16_t pcm[2][800];
@@ -35,6 +38,7 @@ static bool linked() { return ping && millis() - ping < 3500; }
 static void change(Mode next, const char *text = "") {
     if (next!=HOME && localTone) { speaker.end(); localTone=false; }
     if (next != TRANSFER) frame.drop();
+    if (next==BUILD && mode!=BUILD) stopping=false;
     mode = next;
     started = millis();
     snprintf(message, sizeof(message), "%s", text);
@@ -76,7 +80,11 @@ static void paint() {
             bottom="A 常駐  T 集中  Enter Eve";
         } else if (mode==HOME && desk::visible() && !local.test) {
             desk::paint();
+#ifdef NOAH_OWNER_PROTOTYPE
             bottom="R戻 S停再 N次 J試算/読む";
+#else
+            bottom="R戻 S停再 N次 J読む";
+#endif
         } else if (mode==HOME && storage.team.registered && !local.test) {
             const auto &p=storage.team.live;
             char line[64];
@@ -134,9 +142,15 @@ static void paint() {
             lcd.setTextWrap(true);
             lcd.print(message);
             bottom = "Enter 実行   Del 取消";
+        } else if ((mode == BUILD || mode == SAVED) && strlen(message) > 42) {
+            // The conditions, or what is still missing, take more than one line.
+            lcd.setCursor(9, 32);
+            lcd.setTextWrap(true);
+            lcd.print(message);
+            bottom = mode == SAVED ? "Enter 戻る" : stopping ? "止めています" : "Mac で処理中   Del 止める";
         } else {
-            label(10, 44, mode == DECODE ? "音声を認識中" : mode == BUILD ? "Eve が処理中" : mode == TRANSFER ? "画像を受信中" : message);
-            bottom = mode == ERROR || mode == SAVED ? "Enter 戻る" : "Mac で処理中";
+            label(10, 44, mode == DECODE ? "音声を認識中" : mode == BUILD ? (*message ? message : "Eve が処理中") : mode == TRANSFER ? "画像を受信中" : message);
+            bottom = mode == ERROR || mode == SAVED ? "Enter 戻る" : mode == BUILD ? (stopping ? "止めています" : "Mac で処理中   Del 止める") : "Mac で処理中";
         }
         if (mode==HOME && !notice && !armedKey && motionLabel()[0]) bottom=motionLabel();
         if(mode==HOME && !desk::visible() && !motionLabel()[0] && !notice && !armedKey &&
@@ -304,6 +318,9 @@ static bool receive(char *line) {
     } else if (!strncmp(cmd, "ASK ", 4) && mode == DECODE && cmd[4] && strlen(cmd+4)<sizeof(message)) {
         change(CHECK, cmd+4);
     } else if (!strcmp(cmd, "SAVED") && mode == BUILD) change(SAVED, "Mac に保存しました");
+    else if (!strncmp(cmd, "SAVED ", 6) && mode == BUILD) change(SAVED, cmd+6);
+    else if (!strncmp(cmd, "TRY ", 4) && mode == BUILD && strlen(cmd+4)<sizeof(message)) change(BUILD, cmd+4);
+    else if (!strcmp(cmd, "FAIL") && mode == BUILD && stopping) change(ERROR, "止めました");
     else if (!strcmp(cmd, "FAIL") && (mode == BUILD || mode == DECODE)) change(ERROR, "処理失敗・再試行");
     return true;
 }
@@ -395,11 +412,14 @@ static void tick() {
         }
         muteHold = true;
         hold.update(false, millis());
+        taps.update(down, false, millis());
         paint();
         return;
     }
     if (!down) muteHold = false;
     bool fire = hold.update(down && !muteHold, millis());
+    // Five presses take the same way in as the long press. Counted on the home screen only.
+    fire = taps.update(down, mode == HOME && !muteHold && !keys.del, millis()) || fire;
     if (mode == IMAGE && (press || keys.del)) change(HOME);
     else if (mode == TRANSFER && millis()-started > 5000) change(ERROR, "受信時間切れ");
     else if (mode == HOME && fire) {
@@ -434,7 +454,11 @@ static void tick() {
     } else if (mode == CHECK && press) {
         Serial.println("EVE BUILD");
         change(BUILD);
-    } else if ((mode == SAVED || mode == ERROR) && (press || millis()-started > 6500)) change(HOME);
+    } else if (mode == BUILD && keys.del && !stopping) {
+        // Shown as stopped only after the Mac answers. Something already being saved is not undone.
+        Serial.println("EVE STOP");
+        stopping = dirty = true;
+    } else if ((mode == SAVED || mode == ERROR) && (press || millis()-started > (mode==SAVED && strlen(message)>42 ? 15000 : 6500))) change(HOME);
     else if ((mode == BUILD || mode == DECODE) && millis()-started > 270000) change(ERROR, "時間切れ");
     paint();
 }

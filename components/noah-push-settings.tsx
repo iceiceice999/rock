@@ -1,5 +1,6 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { noahPanelNoticeOn, noahPanelNoticeSubscribe, setNoahPanelNotice } from '@/lib/noah-panel-notice';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import styles from './noah-workspace-panel.module.css';
 type State = { ownerScope: string; enabled: boolean; publicKey: string | null };
@@ -44,6 +45,7 @@ export default function NoahPushSettings() {
     [active, setActive] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
+  const picture = useSyncExternalStore(noahPanelNoticeSubscribe, noahPanelNoticeOn, () => true);
   const supported =
     typeof window !== 'undefined' &&
     'serviceWorker' in navigator &&
@@ -136,6 +138,10 @@ export default function NoahPushSettings() {
         設定を読み直す
       </button>
       {message && <output>{message}</output>}
+      <label>
+        <input type="checkbox" checked={picture} onChange={(event) => setNoahPanelNotice(event.target.checked)} />
+        ホームの成果に、終わりの1枚の絵を付ける（この端末だけの設定。画面外通知には絵が付きません）
+      </label>
     </section>
   );
 }

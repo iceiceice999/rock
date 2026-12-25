@@ -35,6 +35,14 @@ async function charge(db: D1Database | null, provider: string, day: string, firs
   }
 }
 
+/** 使わなかった分を返す（本人の任せ方で送らなかった時）。返せなくても、枠が少なく残るだけ。 */
+async function refund(db: D1Database | null, provider: string, day: string, charges: { scope: string; units: number }[]) {
+  if (!db) return;
+  try {
+    await db.batch(charges.map(({ scope, units }) => db.prepare('UPDATE noah_sns_provider_quota SET used = used - ? WHERE provider = ? AND day = ? AND scope = ? AND used >= ?').bind(units, provider, day, scope, units)));
+  } catch { /* 数え過ぎは、送り過ぎにならない。 */ }
+}
+
 const ownerScope = async (owner: string, account?: string) =>
   `owner:${await sha256Hex(JSON.stringify([owner, account ?? null]))}`;
 
@@ -43,10 +51,18 @@ export function xSnsBudget(db: D1Database | null, now: () => number) {
     { scope: 'total', units: 1, max: 500 }, { scope: await ownerScope(owner), units: 1, max: 20 });
 }
 
+export function xSnsBudgetRelease(db: D1Database | null, now: () => number) {
+  return async (owner: string) => refund(db, 'x', new Date(now()).toISOString().slice(0, 10), [{ scope: 'total', units: 1 }, { scope: await ownerScope(owner), units: 1 }]);
+}
+
 export function youTubeSnsQuota(db: D1Database | null, now: () => number): YouTubeQuota {
   return async ({ ownerId, accountId, operation }) => {
     const day = pacificDate.format(now());
     const budget = YOUTUBE_COMMENT_BUDGET;
+    if (operation === 'release') {
+      await refund(db, 'youtube', day, [{ scope: 'send', units: budget.sendCost }, { scope: await ownerScope(ownerId, accountId), units: 1 }]);
+      return true;
+    }
     if (operation === 'read') {
       return charge(db, 'youtube', day, { scope: 'read', units: budget.readCost, max: budget.readUnits });
     }

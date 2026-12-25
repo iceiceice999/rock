@@ -30,6 +30,7 @@ export {
 } from './noah-steps.ts';
 export type { NoahStep, NoahStepKind } from './noah-steps.ts';
 import { NOAH_TOOL_FAMILIES, NOAH_TOOL_STORES, noahSmallTools } from './noah-small-tools.ts';
+import { NOAH_VENUES } from './noah-hands.ts';
 
 // ---------------------------------------------------------------------------
 // 工程の種類と、要る能力
@@ -310,7 +311,24 @@ export const NOAH_GIG_MARKETS = ['coconala', 'lancers', 'crowdworks', 'fiverr'] 
 export const NOAH_GIG_SKILLS = [
   ['writing', '記事・文章'], ['translation', '翻訳（日英）'], ['logo', 'ロゴ'], ['illustration', 'イラスト'], ['video-edit', '動画の編集'], ['thumbnail', 'サムネイル'],
   ['data-entry', 'データ入力・整理'], ['web', 'サイト制作'], ['app', 'アプリ制作'], ['ai-setup', 'AI の導入支援'], ['research', '調べ物・資料'], ['fortune-reading', '占い'],
+  // 2026-12-25 に足した 3 つ（R-noah-side-hustle-02・03）。出すのは、NOAH_GIG_BASIS に公式の根拠がある売り場だけ。
+  ['photo-edit', '写真の加工・修復'], ['bgm', 'BGM・効果音'], ['narration', 'ナレーション（合成の声）'],
 ] as const;
+const read1225 = (text: string, source: string): NoahBasis => ({ text, source, checkedOn: '2026-12-25' });
+const COCONALA_CATEGORIES = 'https://coconala.com/categories';
+const COCONALA_AI = 'https://help.coconala.com/hc/ja/articles/48479864968729';
+const COCONALA_AI_SOUND = read1225('AI音楽・ナレーション生成（「生成AI活用・開発・制作カテゴリ」の中）', 'https://coconala.com/news/1352');
+/**
+ * 後から足した技能の根拠（R-noah-side-hustle-02）。技能 → 売り場 → その仕事の区分がある事と、AI を使ってよい事の公式の文。
+ * ここに技能がある時、根拠の無い売り場の設計図は作らない（確かめられない組は足さない）。ここに無い技能は、この表ができる前からある物。
+ * 入れてよい売り場は、売り場の表（lib/noah-hands.ts の NOAH_VENUES）の terms が unknown・manual-only でない所だけ（tests/noah-business.test.mjs が見る）。
+ * 売り場の印（NOAH_ACCOUNTS の earn）が silent である事は、根拠にならない。
+ */
+export const NOAH_GIG_BASIS: Readonly<Record<string, Partial<Record<(typeof NOAH_GIG_MARKETS)[number], readonly NoahBasis[]>>>> = {
+  'photo-edit': { coconala: [read1225('写真加工・画像編集', COCONALA_CATEGORIES), read1225('AIにより生成した写真画像', COCONALA_AI)] },
+  bgm: { coconala: [COCONALA_AI_SOUND] },
+  narration: { coconala: [COCONALA_AI_SOUND] },
+};
 /** デジタル商品の売り場と、扱う物。 */
 export const NOAH_DIGITAL_MARKETS = ['note', 'brain', 'gumroad', 'booth', 'pixta', 'adobe-stock', 'line-creators', 'udemy', 'amazon-kdp'] as const;
 export const NOAH_DIGITAL_TOPICS = [
@@ -415,6 +433,8 @@ export type NoahBlueprint = {
   money: NoahMoneyRoute;
   /** 実際に稼げている事例（出典付き。task 122 の 2 段目で集める。ここでは空から始める）。 */
   evidence: { url: string; claim: string; checkedAt: number }[];
+  /** その売り場でできると確かめた公式の文（NOAH_GIG_BASIS。2026-12-25 以後に足した受注の技能は必ず持つ）。 */
+  basis?: readonly NoahBasis[];
 };
 
 // ---------------------------------------------------------------------------
@@ -637,7 +657,7 @@ export function noahBlueprints(): NoahBlueprint[] {
       publishStep(channel, [checked, 'apply', `signup:${channel.account}`], NOAH_STEP_WAITS.publishAffiliate), ...measure([`publish:${channel.id}`]),
     ] });
   }
-  for (const market of NOAH_GIG_MARKETS) for (const [skill, label] of NOAH_GIG_SKILLS) push({ id: `gig:${skill}:${market}`, model: 'gig', label: `${label}の受注 × ${ACCOUNT.get(market)!.label}`, finance: false, steps: [
+  for (const market of NOAH_GIG_MARKETS) for (const [skill, label] of NOAH_GIG_SKILLS) if (!NOAH_GIG_BASIS[skill] || NOAH_GIG_BASIS[skill][market]?.length) push({ id: `gig:${skill}:${market}`, model: 'gig', label: `${label}の受注 × ${ACCOUNT.get(market)!.label}`, finance: false, ...(NOAH_GIG_BASIS[skill] ? { basis: NOAH_GIG_BASIS[skill][market] } : {}), steps: [
     ...signUp(market),
     step('listing', '出品ページを作る', 'auto', { capability: 'content.script', after: [], waitNote: NOAH_STEP_WAITS.draft, flow: nodeFlow(['サービス内容・価格・納期'], ['出品ページ']) }), step('listing-image', '出品の画像を作る', 'auto', { capability: 'content.image', after: ['listing'], flow: nodeFlow(['出品ページ'], ['出品画像'], { dataFrom: [{ from: 'listing', material: '出品ページ' }] }) }),
     step('publish', '出品する', 'tap', { capability: 'publish.listing', account: market, reason: '出品の公開は売り場の画面で本人が押す', after: [`signup:${market}`, 'listing', 'listing-image'], flow: nodeFlow(['出品ページ', '出品画像', '販売先アカウント'], ['公開中の出品'], { dataFrom: [{ from: 'listing', material: '出品ページ' }, { from: 'listing-image', material: '出品画像' }] }) }),
@@ -818,26 +838,38 @@ export function noahPlanBlueprints(verified: NoahVerifiedCapabilities = {}, owne
     return { ...b, steps, covered, gaps, humanSteps, tapSteps, reviewSteps, costYen, newAccounts, score };
   }).sort((a, b) => Number(!!a.hold) - Number(!!b.hold) || b.score - a.score || a.id.localeCompare(b.id));
 }
-/** アカウントを作る順: 作ると、上位 limit 件の設計図のうち、いくつで登録の工程が無くなるか（多い順）。要る物も出す。 */
-export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit = 100) {
+/** 登録情報を足す前（has）と、足す物（add）。owned は、もう持っているアカウント。 */
+export type NoahAccountGainOptions = { has: readonly NoahAccountNeed[]; add: readonly NoahAccountNeed[]; owned?: ReadonlySet<string> };
+/** 足した時に増える、応募できる売り場（番号）と、始められる稼ぎ方の数。 */
+export type NoahAccountGain = { markets: string[]; ways: number };
+/** 応募できる売り場は、売り場の表（lib/noah-hands.ts）で募集を読む所だけ。 */
+const APPLY_MARKETS: ReadonlySet<string> = new Set(Object.values(NOAH_VENUES).filter(v => v.read !== 'none').map(v => v.account));
+/**
+ * アカウントを作る順: 作ると、上位 limit 件の設計図のうち、いくつで登録の工程が無くなるか（多い順）。要る物も出す。
+ * gain を渡すと、登録情報を足した時に増える数を返す（W-noah-registration-agent-5）。数える所は、ここ 1 つだけ。設計図に出てくる口座だけを数えるので、売り場の表に足しただけの売り場は入らない。
+ */
+export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit?: number): (NoahAccount & { unlocks: number })[];
+export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit: number, gain: NoahAccountGainOptions): NoahAccountGain;
+export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit = 100, gain?: NoahAccountGainOptions) {
   const top = plans.slice(0, limit), count = new Map<string, number>();
   for (const p of top) for (const a of p.accounts) count.set(a, (count.get(a) ?? 0) + 1);
-  return [...count].map(([id, unlocks]) => ({ ...ACCOUNT.get(id)!, unlocks })).sort((a, b) => b.unlocks - a.unlocks || a.id.localeCompare(b.id));
+  const kit = [...count].map(([id, unlocks]) => ({ ...ACCOUNT.get(id)!, unlocks })).sort((a, b) => b.unlocks - a.unlocks || a.id.localeCompare(b.id));
+  if (!gain) return kit;
+  const open = (needs: ReadonlySet<NoahAccountNeed>) => {
+    const accounts = new Set(kit.filter(a => gain.owned?.has(a.id) || a.needs.every(n => needs.has(n))).map(a => a.id));
+    const ready = top.filter(p => p.accounts.every(a => accounts.has(a)));
+    return { markets: [...new Set(ready.filter(p => p.model === 'gig').flatMap(p => p.accounts))].filter(id => APPLY_MARKETS.has(id)).sort(), ways: new Set(ready.map(p => p.accounts[0])).size };
+  };
+  const before = open(new Set(gain.has)), after = open(new Set([...gain.has, ...gain.add]));
+  return { markets: after.markets.filter(id => !before.markets.includes(id)), ways: after.ways - before.ways };
 }
 /**
  * 登録情報（add）を足すと、登録情報がそろう物がいくつ増えるか（W-eve-earn-phrase-4）。画面に出す「n つ増えます」は、この数だけを使う。
  * markets: 応募できる売り場（仕事を受ける設計図の売り場）の番号。ways: 稼ぎ方の数。売り場ごとに 1 つと数え、同じ売り場で扱う物が違うだけの設計図は足さない（多く見せない）。
- * 売り場は、設計図の 1 つ目のアカウント（紹介に使う X・Instagram などは数えない）。owned は、もう持っているアカウント。
+ * 売り場は、設計図の 1 つ目のアカウント（紹介に使う X・Instagram などは数えない）。owned は、もう持っているアカウント。数えるのは noahAccountKit。
  */
 export function noahAccountGain(plans: readonly NoahBlueprintPlan[], has: readonly NoahAccountNeed[], add: readonly NoahAccountNeed[], owned: ReadonlySet<string> = new Set()) {
-  const kit = noahAccountKit(plans, plans.length);
-  const open = (needs: ReadonlySet<NoahAccountNeed>) => {
-    const accounts = new Set(kit.filter(a => owned.has(a.id) || a.needs.every(n => needs.has(n))).map(a => a.id));
-    const ready = plans.filter(p => p.accounts.every(a => accounts.has(a)));
-    return { markets: [...new Set(ready.filter(p => p.model === 'gig').flatMap(p => p.accounts))].sort(), ways: new Set(ready.map(p => p.accounts[0])).size };
-  };
-  const before = open(new Set(has)), after = open(new Set([...has, ...add]));
-  return { markets: after.markets.filter(id => !before.markets.includes(id)), ways: after.ways - before.ways };
+  return noahAccountKit(plans, plans.length, { has, add, owned });
 }
 /** Eve が作る物の一覧: 足りない能力を、それで止まっている設計図の数の多い順に。 */
 export function noahEveBacklog(plans: readonly NoahBlueprintPlan[]) {
@@ -919,6 +951,7 @@ export const NOAH_TOUCH_WHY_LABELS: Readonly<Record<NoahTouchWhy, string>> = { r
 /** 工程に当たる手の名前（作業票 293 の台帳の名前。ここでは文字として受け、lib/noah-hands.ts は読まない）。 */
 export const NOAH_TOUCH_HAND = { signup: 'registration.start', apply: 'earn.proposal.send', payout: 'earn.payment.readback' } as const;
 /** 今ある 3 つの手（設計書 6.1 の「今回」作る物）。 */
+// earn.payment.readback は入れない。読めるのは照合が済んだ最初の 1 件だけなので、「入金の確認は自動」とは数えない。
 export const NOAH_TOUCH_HANDS_NOW: readonly string[] = ['earn.sources.read', 'earn.proposal.send', 'registration.start'];
 export type NoahTouchOptions = {
   /** 委任状で渡してよい段。none は、登録を 1 つも自動にしない。 */

@@ -268,7 +268,9 @@ async function cloudControl(action) {
       if (view.ownerScope !== scope) throw Error('本人が変わりました');
       registration(view);
       const id = await connectRevenue(call);
-      state = await call(path, { action: 'start', agentId: id, confirm: true });
+      // 「始める」は、今の状態の版を付けた時だけ受けられる（止めた後の送り直しで動き出さないため。W-noah-eye-9）。
+      const version = (await call(path)).version;
+      state = await call(path, { action: 'start', agentId: id, confirm: true, version });
     }
     console.log({
       running: state.running,

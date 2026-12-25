@@ -9,6 +9,7 @@ import { lookOver, loadReport } from '../toolkits/noah-letting-go/judge.mjs';
 import { readExcerpt, readZipDirectory } from '../toolkits/noah-letting-go/extract.mjs';
 import { factsFromPlist, findDuplicates, walkRoots } from '../toolkits/noah-letting-go/scan.mjs';
 import { buildMessages, modelClient, parseReply } from '../toolkits/noah-letting-go/model.mjs';
+import { decide } from '../toolkits/noah-letting-go/decide.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
 import { APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, allowedFolder, createLettingGoApp, expandHome, usualPlaces } from '../toolkits/noah-letting-go/app.mjs';
 import { createConnector } from '../toolkits/sky-mcp-connector/server.mjs';
@@ -21,7 +22,8 @@ void test('the split table: obligation beats the model, the model only answers, 
   const a = (values) => normaliseAnswers(values);
   assert.deepEqual(classify({ protectWords: ['確定申告'], answers: a({ q1: 'no', q2: 'not-taken', q3: 'no', q8: 'discard' }) }), { category: CATEGORIES.protect, basis: 'protect-words' });
   assert.equal(classify({ answers: a({ q5: 'yes' }) }).category, CATEGORIES.protect);
-  assert.equal(classify({ duplicateOf: '/a', answers: a({ q1: 'yes' }) }).category, CATEGORIES.letGo);
+  // A copy is never let go only because it is a copy (R-noah-letting-go-01).
+  assert.equal(classify({ duplicateOf: '/a', answers: a({ q1: 'yes' }) }).category, CATEGORIES.keep);
   assert.deepEqual(classify({ answers: a({ q1: 'no', q2: 'not-taken', q3: 'no' }) }), { category: CATEGORIES.letGo, basis: 'not-taken' });
   assert.deepEqual(classify({ answers: a({ q1: 'no', q3: 'no', q6: 'yes' }) }), { category: CATEGORIES.letGo, basis: 'expired' });
   assert.equal(classify({ answers: a({ q1: 'yes', q8: 'keep' }) }).category, CATEGORIES.keep);
@@ -29,14 +31,14 @@ void test('the split table: obligation beats the model, the model only answers, 
   assert.equal(classify({ answers: a({ q1: 'yes', q8: 'discard' }) }).category, CATEGORIES.unsure);
   assert.equal(classify({ answers: a({ q1: 'no', q2: 'not-taken', q3: 'no', q8: 'keep' }) }).category, CATEGORIES.unsure);
   // Never let go of something whose content was not read.
-  assert.equal(classify({ readable: false, answers: a({ q1: 'no', q2: 'not-taken', q3: 'no' }) }).category, CATEGORIES.unsure);
+  assert.equal(classify({ readable: false, answers: a({ q1: 'no', q2: 'not-taken', q3: 'no' }) }).category, CATEGORIES.unjudged);
   // "unknown" is never read as "no".
   assert.equal(classify({ answers: a({ q1: 'unknown', q2: 'not-taken', q3: 'no' }) }).category, CATEGORIES.unsure);
   assert.equal(classify({ answers: null }).category, CATEGORIES.unjudged);
-  // An installer is let go unless the model says it is the person's trace or serves now.
-  assert.deepEqual(classify({ reobtainableType: true, answers: a({}) }), { category: CATEGORIES.letGo, basis: 'installer' });
+  // An installer has no words to read, so it is 読めなかった and never a candidate (R-noah-letting-go-02).
+  assert.deepEqual(classify({ reobtainableType: true, answers: a({}) }), { category: CATEGORIES.unjudged, basis: 'installer' });
   assert.equal(classify({ reobtainableType: true, answers: a({ q3: 'yes' }) }).category, CATEGORIES.keep);
-  assert.equal(classify({ answers: null, reobtainableType: true }).category, CATEGORIES.letGo);
+  assert.equal(classify({ answers: null, reobtainableType: true }).category, CATEGORIES.unjudged);
   assert.deepEqual(normaliseAnswers({ q1: 'maybe', q2: 'lived', extra: 1 }).q1, 'unknown');
 });
 
@@ -57,7 +59,7 @@ void test('reading: a real .docx is read from its zip, and Spotlight facts keep 
   assert.ok(zipFile.entries.has('word/document.xml'));
   const excerpt = await readExcerpt(join(docs, 'university', 'circles', 'tennis.docx'), 'tennis.docx', { platform: 'linux' });
   assert.equal(excerpt.readable, true);
-  assert.match(excerpt.text, /テニスサークル 新歓/);
+  assert.match(excerpt.text, /テニスの集まり 新入生歓迎/);
   const image = await readExcerpt(join(docs, 'research', 'fieldtrip.jpg'), 'fieldtrip.jpg', { platform: 'linux' });
   assert.equal(image.readable, false);
   const facts = factsFromPlist(`<plist><dict>
@@ -89,22 +91,23 @@ void test('walking skips app bundles, hidden folders and the candidate folder; c
 void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is 守る even when the model says discard', async (t) => {
   const { docs, state } = await fixture(t);
   const model = fakeModel();
-  const profile = { doingNow: ['iOS アプリ開発', 'avokado の事業'], livePlans: ['東大文学部の学士入学'], finished: ['慶應の修士（2026年3月修了）'] };
+  const profile = { doingNow: ['Web デザインの仕事', '陶芸教室に通っている'], livePlans: ['来年の春の引っ越し'], finished: ['ピアノの習い事'] };
   const report = await lookOver({ roots: [docs], client: model.client, profile, dir: state, now: NOW, platform: 'linux' });
   const pamphlet = byName(report, 'tennis.docx');
   assert.equal(pamphlet.category, CATEGORIES.letGo);
   assert.equal(pamphlet.basis, 'not-taken');
-  assert.match(pamphlet.reason, /サークル/);
+  assert.match(pamphlet.reason, /テニスの集まりの案内/);
   assert.equal(pamphlet.signals.datesAllPast, true);
   assert.equal(byName(report, '2023.txt').category, CATEGORIES.protect);
   assert.equal(byName(report, 'thesis-notes.md').category, CATEGORIES.keep);
-  // The model gave no usable answer for the installer; its type alone still lets it go.
-  assert.equal(byName(report, 'Zoom.dmg').category, CATEGORIES.letGo);
+  // The installer and the photos could not be read here, so they are 読めなかった, never a candidate (R-02),
+  // and being a copy is no reason by itself (R-01).
+  assert.equal(byName(report, 'Zoom.dmg').category, CATEGORIES.unjudged);
   assert.equal(byName(report, 'Zoom.dmg').basis, 'installer');
-  assert.equal(byName(report, 'fieldtrip.jpg').basis, 'model-failed');
+  assert.equal(byName(report, 'fieldtrip.jpg').basis, 'unreadable');
   const copy = byName(report, 'fieldtrip copy.jpg');
-  assert.equal(copy.category, CATEGORIES.letGo);
-  assert.equal(copy.basis, 'duplicate');
+  assert.equal(copy.category, CATEGORIES.unjudged);
+  assert.equal(copy.basis, 'unreadable');
   assert.equal(copy.signals.duplicateOf, 'Documents/research/fieldtrip.jpg');
   assert.ok(report.items.every((item) => !item.reason.includes(docs)), 'no reason shows a full path');
   const piano = byName(report, 'piano.txt');
@@ -112,8 +115,8 @@ void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is
   // 277 C: the question is the model's own sentence; the three answer buttons replace the long tail of 1.0.
   assert.equal(piano.question, 'ピアノは今も続けていますか。');
   // The quote is shown only when it really is in the file; a made-up one is dropped.
-  assert.equal(pamphlet.evidence, 'テニスサークル 新歓');
-  assert.equal(pamphlet.what, 'テニスサークルの新歓のパンフレット');
+  assert.equal(pamphlet.evidence, 'テニスの集まり 新入生歓迎');
+  assert.equal(pamphlet.what, 'テニスの集まりの案内');
   assert.equal(byName(report, 'thesis-notes.md').evidence, '');
   // The protected file and the copy were never shown to the model.
   assert.ok(!model.seen.some((text) => text.includes('税理士')));
@@ -121,7 +124,7 @@ void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is
   assert.ok(model.seen.every((text) => !text.includes(docs)));
   assert.ok(model.seen.some((text) => text.includes('university/circles/tennis.docx')));
   // The card reaches the model.
-  assert.ok(model.seen[0].includes('東大文学部の学士入学'));
+  assert.ok(model.seen[0].includes('来年の春の引っ越し'));
   // The saved report is the one a move is checked against.
   assert.equal((await loadReport(report.reportId, { dir: state })).reportId, report.reportId);
   assert.equal((await stat(join(state, 'reports', `${report.reportId}.json`))).mode & 0o777, 0o600);
@@ -149,7 +152,7 @@ void test('without a model only fixed rules decide, and a cloud-only file is nev
   });
   assert.ok(!opened.includes('piano.txt'));
   assert.equal(byName(report, 'piano.txt').read.method, 'not-downloaded');
-  assert.equal(byName(report, 'Zoom.dmg').category, CATEGORIES.letGo);
+  assert.equal(byName(report, 'Zoom.dmg').category, CATEGORIES.unjudged);
   assert.equal(byName(report, 'Zoom.dmg').basis, 'installer');
   assert.equal(byName(report, 'tennis.docx').category, CATEGORIES.unjudged);
   assert.equal(byName(report, '2023.txt').category, CATEGORIES.protect);
@@ -168,7 +171,12 @@ void test('a model that is not running is asked only three times', async (t) => 
 
 void test('moving: only 手放す files move, nothing is deleted, changed files stay, and everything comes back', async (t) => {
   const { docs, state } = await fixture(t);
-  const report = await lookOver({ roots: [docs], client: fakeModel().client, dir: state, now: NOW, platform: 'linux' });
+  let report = await lookOver({ roots: [docs], client: fakeModel().client, dir: state, now: NOW, platform: 'linux' });
+  // A copy and an installer are not let go for that alone (R-noah-letting-go-01); here the person lets them go.
+  for (const name of ['fieldtrip copy.jpg', 'Zoom.dmg']) {
+    const decided = await decide({ reportId: report.reportId, itemId: byName(report, name).id, decision: 'let-go', dir: state, now: NOW });
+    report = await loadReport(decided.reportId, { dir: state });
+  }
   const countFiles = async (dir) =>
     (await readdir(dir, { withFileTypes: true, recursive: true })).filter((entry) => entry.isFile() && !['moves.json', 'はじめに読む.txt'].includes(entry.name)).length;
   const before = await countFiles(docs);
@@ -176,7 +184,7 @@ void test('moving: only 手放す files move, nothing is deleted, changed files 
   // The person ticks everything; only the 手放す ones may move.
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: ids, dir: state, now: NOW });
   assert.equal(moved.status, 'moved');
-  assert.deepEqual(moved.moved.map((entry) => entry.basis).sort((a, b) => (a < b ? -1 : 1)), ['duplicate', 'installer', 'not-taken']);
+  assert.deepEqual(moved.moved.map((entry) => entry.basis).sort((a, b) => (a < b ? -1 : 1)), ['not-taken', 'person-let-go', 'person-let-go']);
   assert.ok(moved.skipped.some((entry) => entry.reason === 'category-protect'));
   assert.ok(moved.skipped.some((entry) => entry.reason === 'category-keep'));
   const batchDir = join(docs, record.CANDIDATE_DIR, moved.batch);
@@ -196,7 +204,7 @@ void test('moving: only 手放す files move, nothing is deleted, changed files 
   const listed = await listMoves({ roots: [docs], now: new Date('2027-01-20T00:00:00Z') });
   assert.deepEqual(listed.batches.map((b) => [b.batch, b.count, b.askToEmpty]), [[moved.batch, 3, true]]);
 
-  const restored = await restoreBatch({ root: docs, batch: moved.batch });
+  const restored = await restoreBatch({ root: docs, batch: moved.batch, dir: state });
   assert.equal(restored.restored.length, 3);
   assert.ok((await readFile(join(docs, 'university', 'circles', 'tennis.docx'))).length > 0);
   assert.ok((await readFile(join(docs, 'Downloads', 'fieldtrip copy.jpg'))).length > 0);
@@ -221,7 +229,7 @@ void test('restoring never overwrites a file that took the original place', asyn
   const report = await lookOver({ roots: [docs], client: fakeModel().client, dir: state, now: NOW, platform: 'linux' });
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: [byName(report, 'tennis.docx').id], dir: state, now: NOW });
   await writeFile(join(docs, 'university', 'circles', 'tennis.docx'), 'a new file with the same name');
-  const restored = await restoreBatch({ root: docs, batch: moved.batch });
+  const restored = await restoreBatch({ root: docs, batch: moved.batch, dir: state });
   assert.deepEqual(restored.skipped.map((s) => s.reason), ['original-place-taken']);
   assert.equal(await readFile(join(docs, 'university', 'circles', 'tennis.docx'), 'utf8'), 'a new file with the same name');
 });
@@ -234,22 +242,22 @@ void test('the model: only on this machine, never a cloud model, and the prompt 
   assert.equal((await modelClient('ollama:qwen2.5:7b-instruct', { env: {}, fetchImpl: fakeOllama({ installed: ['qwen2.5:7b-instruct'] }).fetchImpl })).local, true);
   assert.equal(parseReply('nope'), null);
   assert.deepEqual(parseReply('答え: {"q1":"no","q2":"not-taken","q3":"no","q4":"yes","q5":"no","q6":"yes","q8":"discard","reason":"r","question":""}').answers.q2, 'not-taken');
-  const [system, user] = buildMessages({ rel: 'a/b.pdf', size: 1, modifiedAt: NOW.toISOString(), excerpt: { text: 'x', method: 'head' } }, { doingNow: ['事業'] }, '2026-12-13');
+  const [system, user] = buildMessages({ rel: 'a/b.pdf', size: 1, modifiedAt: NOW.toISOString(), excerpt: { text: 'x', method: 'head' } }, { doingNow: ['陶芸教室'] }, '2026-12-13');
   for (const key of ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q8']) assert.ok(system.content.includes(`${key}:`), key);
   assert.ok(!system.content.includes('q7:'), 'q7 is asked only to the person');
-  assert.match(user.content, /今している事: 事業/);
+  assert.match(user.content, /今している事: 陶芸教室/);
 });
 
 void test('folders: only inside home or an external drive, never home itself or the whole disk', () => {
-  const options = { home: '/Users/noelle', platform: 'darwin' };
-  assert.equal(allowedFolder('/Users/noelle/Documents', options), true);
-  assert.equal(allowedFolder('/Users/noelle/Library/CloudStorage/GoogleDrive-x/My Drive', options), true);
+  const options = { home: '/Users/sample', platform: 'darwin' };
+  assert.equal(allowedFolder('/Users/sample/Documents', options), true);
+  assert.equal(allowedFolder('/Users/sample/Library/CloudStorage/GoogleDrive-x/My Drive', options), true);
   assert.equal(allowedFolder('/Volumes/Backup/2019', options), true);
   assert.equal(allowedFolder('/Volumes/Backup', options), true);
-  assert.equal(allowedFolder('/Users/noelle', options), false);
+  assert.equal(allowedFolder('/Users/sample', options), false);
   assert.equal(allowedFolder('/', options), false);
   assert.equal(allowedFolder('/Users/someone-else/Documents', options), false);
-  assert.equal(allowedFolder('/Users/noelle/../someone/Documents', options), false);
+  assert.equal(allowedFolder('/Users/sample/../someone/Documents', options), false);
   assert.equal(allowedFolder('Documents', options), false);
 });
 
@@ -259,13 +267,13 @@ void test('the usual places: what exists, Google Drive by its "My Drive", and ~ 
   await mkdir(join(home, 'Documents'));
   await mkdir(join(home, 'Downloads'));
   await mkdir(join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs'), { recursive: true });
-  await mkdir(join(home, 'Library', 'CloudStorage', 'GoogleDrive-noelle@example.com', 'My Drive'), { recursive: true });
+  await mkdir(join(home, 'Library', 'CloudStorage', 'GoogleDrive-sample@example.com', 'My Drive'), { recursive: true });
   const places = await usualPlaces({ home, platform: 'linux' });
   assert.deepEqual(places.map((p) => [p.label, p.kind, p.folder]), [
     ['書類', 'home', '~/Documents'],
     ['ダウンロード', 'home', '~/Downloads'],
     ['iCloud Drive', 'cloud', '~/Library/Mobile Documents/com~apple~CloudDocs'],
-    ['Google ドライブ（noelle@example.com）', 'cloud', '~/Library/CloudStorage/GoogleDrive-noelle@example.com/My Drive'],
+    ['Google ドライブ（sample@example.com）', 'cloud', '~/Library/CloudStorage/GoogleDrive-sample@example.com/My Drive'],
   ]);
   assert.equal(expandHome('~/Documents', '/Users/n'), '/Users/n/Documents');
   assert.equal(expandHome('/Volumes/X', '/Users/n'), '/Volumes/X');
@@ -279,7 +287,8 @@ void test('Noah reaches the agent through the PC connector, and every call needs
   await writeFile(registryPath, JSON.stringify({ schema: 'rockstaros-mcp-registry/1', servers: [] }));
   const discovery = join(directory, 'discovery');
   const runtime = await createLettingGoApp({
-    options: { dir: state, client: fakeModel().client, now: NOW, folderOptions: { home, platform: 'linux' } },
+    // The room photos are closed by default (R-noah-letting-go-06); they are opened here so every tool is checked.
+    options: { things: true, dir: state, client: fakeModel().client, now: NOW, folderOptions: { home, platform: 'linux' } },
     localToolDirectory: discovery,
     logger: { warn() {} },
   }).start();
@@ -312,9 +321,9 @@ void test('Noah reaches the agent through the PC connector, and every call needs
   const unapproved = await request(`/servers/${LOCAL_SERVER_ID}/execute`, { name: TOOL_NAMES.move, arguments: { reportId: 'a'.repeat(24), itemIds: ['x'] }, confirmed: true });
   assert.equal(unapproved.status, 403);
 
-  const saved = await call(TOOL_NAMES.profile, { card: { doingNow: ['avokado'], finished: ['大学のサークル選び'] } });
+  const saved = await call(TOOL_NAMES.profile, { card: { doingNow: ['Web デザインの仕事'], finished: ['ピアノの習い事'] } });
   assert.equal(saved.status, 'saved');
-  assert.deepEqual(saved.profile.finished, ['大学のサークル選び']);
+  assert.deepEqual(saved.profile.finished, ['ピアノの習い事']);
   const refused = await call(TOOL_NAMES.scan, { folders: ['/etc'] });
   assert.equal(refused.status, 'folder-not-allowed');
   const places = await call(TOOL_NAMES.places, {});
@@ -349,7 +358,7 @@ void test('Noah reaches the agent through the PC connector, and every call needs
   assert.equal(restored.status, 'restored');
 });
 
-void test('nothing leaves this PC: every model request goes to a loopback host, and only model.mjs and start.mjs call fetch', async (t) => {
+void test('nothing leaves this PC: every model request goes to a loopback host, and only model.mjs, start.mjs and drive.mjs call fetch', async (t) => {
   const { docs, state } = await fixture(t);
   const hosts = [];
   const fetchImpl = async (url) => {
@@ -367,6 +376,9 @@ void test('nothing leaves this PC: every model request goes to a loopback host, 
     const text = await readFile(new URL(name, toolkit), 'utf8');
     if (/\bfetch(Impl)?\s*\(/.test(text)) callers.push(name.split('/').pop());
   }
-  assert.deepEqual(callers.filter((name) => !['model.mjs', 'start.mjs'].includes(name)), [], callers.join(','));
+  assert.deepEqual(callers.filter((name) => !['model.mjs', 'start.mjs', 'drive.mjs'].includes(name)), [], callers.join(','));
+  // drive.mjs asks Google who owns a file, and knows no other address (審議 7 章 試験 (b)).
+  const drive = await readFile(new URL('drive.mjs', toolkit), 'utf8');
+  assert.deepEqual([...new Set(drive.match(/https?:\/\/[^/'"`\s]+/g))], ['https://www.googleapis.com']);
 });
 

@@ -336,5 +336,15 @@ export function noahFirstEarningStore(db: Db, options: { evidenceKey?: string | 
   /** この依頼に、速い計算の枠を取り置いてあるか（使い切った後の依頼は、取り置き無しで、順番を待つ無料の計算を使う）。 */
   const reserved = async (scope: string, jobId: string) => !!await db.prepare('SELECT 1 AS held FROM noah_first_earning_runs WHERE owner_scope = ? AND job_id = ?').bind(scope, jobId).first();
 
-  return { recordAkira, reserved, status, enrolled: async (scope: string) => !!await firstEarning(scope), enroll, transition, reserve, settle };
+  /**
+   * 最初の入金の前の「試し」の様子（読むだけ）。open＝試しの間、ended＝入金が確かめられた（at はその時刻）、none＝試しに入っていないか、停止した。
+   * 本人の申告（bank_reported）は、まだ確かめていないので open のまま。
+   */
+  async function trial(scope: string): Promise<{ state: 'none' | 'open' } | { state: 'ended'; at: number }> {
+    const row = await db.prepare('SELECT stage, updated_at FROM noah_first_earnings WHERE owner_scope = ?').bind(scope).first<{ stage: Stage; updated_at: number }>();
+    if (!row || row.stage === 'cancelled') return { state: 'none' };
+    return row.stage === 'bank_confirmed' ? { state: 'ended', at: row.updated_at } : { state: 'open' };
+  }
+
+  return { recordAkira, reserved, status, trial, enrolled: async (scope: string) => !!await firstEarning(scope), enroll, transition, reserve, settle };
 }

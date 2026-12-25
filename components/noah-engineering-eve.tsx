@@ -23,8 +23,10 @@ import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
 import { EveTrial, EveReactions, example, trialText } from './eve-studio';
+import EveSourcedDraftView from './eve-sourced-draft';
 import { useEveOneTap } from './eve-one-tap';
 import EveOneTapProgress from './eve-one-tap-progress';
+import { EvePainAdviceNote, useEvePainAdvice } from './eve-pain-advice';
 import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
@@ -49,7 +51,7 @@ const buildModelNames: Record<EveBuildModel, string> = {
   'qwen3:4b': 'Qwen 3 4B',
   [eveManualModel]: 'Huihui Qwen3 4B · 無検閲',
 };
-const workloadNames = { extract: '情報の抽出', classify: '分類', synthesize: '情報の統合', plan: '計画' };
+const workloadNames = { extract: '情報の抽出', classify: '分類', synthesize: '情報の統合', plan: '計画', reformat: '形を整える工程' };
 const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
 type DeviceModel = {
@@ -202,7 +204,7 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
         {model.state === 'failed' && <small role="alert">{model.message || t('準備できませんでした。')}</small>}
         {manual && !model.consented && <>
           <ul>{NOAH_UNFILTERED_NOTICE.map(line => <li key={line}>{t(line)}</li>)}</ul>
-          <label><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} /> {t('注意を読み、同意します')}</label>
+          <label data-eye-lock="consent"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} /> {t('注意を読み、同意します')}</label>
         </>}
         <button type="button" disabled={disabled || device.pending || (manual && !model.consented && !agreed)} onClick={() => device.prepare(model)}>
           {model.sourceAvailable ? t('このMacで準備する') : t('ダウンロードして準備')}
@@ -303,6 +305,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [reviewed, setReviewed] = useState<string>();
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
   const latest = chat?.messages.findLast(message=>message.plan);
+  // 作る前に、困りごとが消えた道がもうあるかを 1 回だけ見る（W-noah-data-commons-5）。引けない時は、何も出ない。
+  const painAdvice = useEvePainAdvice(chat?.messages);
   // 「稼ぎたい」の一言の下に、登録情報でできる事を出す。同じ一言が何回あっても、一番新しい 1 つだけ。
   const earnPhrase = chat?.messages.findLast(message => message.role === 'user' && noahIsEarnPhrase(message.content))?.id;
   const [conversationModels, setConversationModels] = useState<Record<string, Choice | undefined>>({});
@@ -660,6 +664,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const { id, plan } = result.message;
     if (!plan) return setTap({ done: 1, state: 'ask', remakes });
     tapWork.current = { designId: id, plan };
+    // 消えた道の知らせを、作り始める前に出す。長くて 2 秒で、押されなければそのまま作る。
+    // 待つ間も、送信中と同じ鍵を掛ける。空けておくと、「下書きに保存」などの 1 押しが sending を取り、続きの作る所が止まる。
+    sending.current = true; setBusy(true);
+    try { await painAdvice.ask(current.current!.messages, id); }
+    finally { sending.current = false; if (mounted.current) setBusy(false); }
     await tapBuild(remakes);
   }
   async function tapBuild(remakes: number) {
@@ -1031,6 +1040,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     <summary>{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
     <a href="/noah/contests">{t('コンテストを見る')}</a>
+    <a href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/322-avokado-adoption.md#使い方" target="_blank" rel="noreferrer" data-eve-workshop>{t('制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）')}</a>
   </details>;
   const candidates=(latest?.candidates??[]).filter(item=>latest?.plan?.steps.some(step=>step.agentId===item.id));
   const manualDesign = device.models.find(model => model.id === eveManualModel && usable(model));
@@ -1101,8 +1111,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <p>{t('いつも手間がかかることを一つ教えてください。何を渡し、何を受け取りたいかを一緒に決めます。')}</p>
     </div>}
     <div className={styles.messages} aria-label={t('Eveとの会話')}>
-      {chat?.messages.map(message => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
+      {chat?.messages.map((message, at) => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
         <strong>{message.role === 'user' ? t('あなた') : 'Eve'}</strong><p>{message.content}</p>
+        {message.role === 'assistant' && !message.plan && !!message.content && <details className={styles.fold}><summary>{t('この文を外へ出す')}</summary>
+          <EveSourcedDraftView answer={message.content} handed={chat.messages.slice(0, at).filter(item => item.role === 'user').map(item => item.content).join('\n')} />
+        </details>}
         {message.plan && <div className={styles.plan} data-eve-proposal>
           <h3 id={'eve-imported-' + message.id} tabIndex={-1}>{message.plan.name}</h3><p>{message.plan.summary}</p>
           <div className={styles.stages} aria-label={t('開発の流れ')}>
@@ -1117,6 +1130,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <p className={styles.note}>{t('自分用Agentは、この設計を使って文章の整理や計画の下書きを作ります。実行先はNoahの無料クラウドです。外部サービスを使う工程には別途接続が必要です。')}</p>
           </details>
           {!!message.plan.hands?.length && <p data-eve-hands="">{t('この Agent が持つ手')}: {message.plan.hands.filter(isHandName).map(h=>`${t(NOAH_HAND_LEDGER[h].label)}（${t(NOAH_HAND_LEDGER[h].summary)}）`).join(' ')}</p>}
+          {!!message.plan.hands?.length && <p data-eve-hands-planned="">{t('予定（まだ使えません）')}: {Object.values(NOAH_HAND_LEDGER).filter(h=>h.status==='planned').map(h=>t(h.label)).join('・')}</p>}
           <details className={styles.fold}><summary>{t('工程と接続先')} · {message.plan.steps.length}</summary>
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
@@ -1133,6 +1147,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModelFor(message.id)}
             disabled={busy||!!storageError||confirmation} onSelect={model=>setRunModels(old=>({...old,[message.id]:model}))}
             onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)}/>}
+          <EvePainAdviceNote route={painAdvice.routeFor(message.id)} />
           <div className={styles.actions}>
             <button type="button" className={testing!==message.id && reviewed!==message.id ? styles.primary : undefined} aria-expanded={testing===message.id} disabled={busy||trialBusy} onClick={()=>setTesting(testing===message.id?undefined:message.id)}>{t(testing===message.id?'試運転を閉じる':'試してみる')}</button>
             {buildAction(message.id, message.plan)}
@@ -1154,7 +1169,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {message.id === earnPhrase && <EveEarnInChat />}
       </article>)}
     </div>
-    {tap && <EveOneTapProgress view={tap} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
+    {tap && <EveOneTapProgress view={tap} advice={!!latest && !!painAdvice.routeFor(latest.id)} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
     {busy && !tap && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}

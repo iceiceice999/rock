@@ -35,5 +35,5 @@ void test('U3: the agent detail uses the shared reason text and does not hard-co
   assert.match(body, /eveShelfReasonText/);
   assert.match(body, /readEveShelfChoice/);
   assert.ok(!body.includes(EVE_SHELF_REASON_TEXTS.sponsored));
-  assert.ok(!body.includes('広告枠の提供元'));
+  assert.ok(!body.includes('掲載枠の提供元'));
 });

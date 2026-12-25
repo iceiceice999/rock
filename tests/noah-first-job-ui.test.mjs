@@ -83,8 +83,10 @@ void test('the public home has one collection and available task links inside th
   assert.doesNotMatch(home.text(), /なにが\s*ほしい/);
   assert.equal(home.find('a', '相棒のムギに会う').length, 0);
   // ホームを開いた事を 1 回数える通信（POST /api/noah/home-signal。docs/noah/spec-250-first-look.md の 5 章）が加わった。
+  // W-noah-character-1: 本人が着せた姿も 1 回だけ読む（GET。読むだけ）。
   assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), [
-    '/api/noah/combinations', '/api/noah/discover', '/api/noah/home-signal',
+    // W-noah-job-create-4: 「仕事を作る」が開いているかを 1 回だけ読む（GET。閉じている間は、画面は変わらない）。
+    '/api/noah/characters', '/api/noah/combinations', '/api/noah/create', '/api/noah/discover', '/api/noah/home-signal',
   ]);
   assert.ok(ui.calls.every(call => call.method === 'GET' || call.url === '/api/noah/home-signal'));
 });
@@ -110,7 +112,9 @@ void test('catalog cards appear once with or without an available featured job',
       assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/discover/agent?id=${encodeURIComponent(id)}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
-    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion', '/api/noah/home-signal'].includes(call.url))));
+    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion', '/api/noah/home-signal', '/api/noah/characters?view=worn', '/api/noah/create'].includes(call.url))));
+    assert.ok(ui.calls.filter(call => call.url === '/api/noah/characters?view=worn').length <= 1);
+    assert.ok(ui.calls.filter(call => call.url === '/api/noah/create').length <= 1);
   }
 });
 
@@ -424,7 +428,8 @@ void test('the training detail loops silently, switches themes and only adds a p
   await preferences.change(preferences.find('select')[0], 'dark');
   page.render();
   assert.equal(theme(), 'dark');
-  assert.deepEqual(ui.calls.map(call => [call.method, call.url]), [['GET', '/api/noah/discover/project?id=' + trainingId], ['GET', '/api/noah/feedback?agent=' + trainingId]]);
+  // W-noah-character-1: 本人が着せた姿も 1 回だけ読む（GET。読むだけ）。
+  assert.deepEqual(ui.calls.map(call => [call.method, call.url]), [['GET', '/api/noah/discover/project?id=' + trainingId], ['GET', '/api/noah/characters?view=worn'], ['GET', '/api/noah/feedback?agent=' + trainingId]]);
 });
 
 void test('plugin addition persists the MCP definition, retries the same id and reopens an existing addition without running it', async () => {
@@ -468,9 +473,10 @@ void test('the ready training project keeps its connect button and renders the f
   assert.ok(page.nodes().indexOf(video) < page.nodes().indexOf(connect));
   // task 276: 掲載中の Agent の詳細は、予測市場の入口も読む（GET だけ。何も書かない）。
   // 作業票 284: 掲載中の Agent の詳細は、応援の合計も読む（GET /api/noah/akira?support=。何も書かない）。
-  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback', '/api/noah/point-market', '/api/noah/akira'];
+  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback', '/api/noah/point-market', '/api/noah/akira', '/api/noah/characters'];
   assert.ok(ui.calls.every(call => call.method === 'GET' && readPaths.includes(call.url.split('?')[0])));
   assert.equal(ui.calls.filter(call => call.url.startsWith('/api/noah/discover/project')).length, 1);
+  assert.ok(ui.calls.filter(call => call.url === '/api/noah/characters?view=worn').length <= 1);
   assert.ok(ui.calls.some(call => call.url === '/api/noah/feedback?agent=' + trainingId));
 });
 
@@ -518,12 +524,15 @@ void test('ready detail resolves family feedback through the real project API be
   const api=createNoahProjectApi({directory:async()=>[{card:{id:family,feedbackId:project,name:'Mizan',summary:'Public catalog entry'},families:[family]}]});
   const ui=feedScreen({modules,fetch:async({url})=>{
     if(url.startsWith('/api/noah/discover/project?')) {const r=await api(new Request('https://noah.test'+url));return {status:r.status,body:await r.json()};}
+    if(url==='/api/noah/characters?view=worn') return {body:{open:false}};
     assert.equal(url,'/api/noah/feedback?agent='+project);
     return {body:{agentName:'Mizan',summary:{users:1,crowns:0,comments:0,crowned:false},comments:[],cursor:null,canComment:false,authenticated:false}};
   }});
   const page=ui.mount('components/noah-detail-template.tsx',{id:family,name:'Mizan',feedbackId:family});await page.flush();
-  assert.equal(ui.calls[0].url,'/api/noah/discover/project?'+new URLSearchParams({family}));
-  assert.equal(ui.calls.length,2);assert.ok(ui.calls.every(call=>call.method==='GET'));
+  // W-noah-character-1: 本人が着せた姿も 1 回だけ読む（GET。読むだけ）。
+  const reads=ui.calls.filter(call=>call.url!=='/api/noah/characters?view=worn');assert.equal(ui.calls.length-reads.length,1);
+  assert.equal(reads[0].url,'/api/noah/discover/project?'+new URLSearchParams({family}));
+  assert.equal(reads.length,2);assert.ok(ui.calls.every(call=>call.method==='GET'));
   // 仕様書 250 の 2.3: 利用が 5 人より少ない（users:1）間は「人が利用」を出さない。評価の欄は読み込めている（王冠とコメントは出る）。
   assert.doesNotMatch(page.text(),/評価を読み込めませんでした/);assert.doesNotMatch(page.text(),/人が利用/);assert.match(page.text(),/王冠コメント/);
 });
@@ -538,7 +547,8 @@ void test('a reviewed pin leads the detail with Noah attribution and a grounded 
   assert.match(page.text(),/入力車の条件出力車の一覧/);
   assert.match(page.text(),/Search a car marketplace\./);
   assert.equal(page.find('span').filter(node=>node.props['data-noah-pin-diagram']!==undefined).length,1);
-  assert.equal(ui.calls.length,0);
+  // W-noah-character-1: 本人が着せた姿も 1 回だけ読む（GET。読むだけ）。
+  assert.deepEqual(ui.calls.map(call=>[call.method,call.url]),[['GET','/api/noah/characters?view=worn']]);
 });
 
 void test('mobile home switches between the grid and deck, advances, and restores the last card', async () => {

@@ -5,12 +5,19 @@
 export const NOAH_CHARACTERS_API = '/api/noah/characters';
 const DAY_MS = 86_400_000;
 
-export type NoahClosetCharacter = { id: string; name: string; rarity: 1 | 2 | 3; image: string; track: 'egg' | 'puzzle'; owned: boolean };
+export type NoahClosetCharacter = { id: string; name: string; rarity: 1 | 2 | 3; image: string; track: 'egg' | 'puzzle'; owned: boolean; stored: boolean };
+/** つないだ事がある Agent。key は家族の鍵、name は読めない時 null。 */
+export type NoahClosetAgent = { key: string; name: string | null };
 export type NoahClosetOdds = { bannerId: string; name: string; rarities: { rarity: 1 | 2 | 3; count: number; rate: number }[]; characters: { characterId: string; rarity: 1 | 2 | 3; rate: number }[]; pityAt: number };
 export type NoahCloset = {
   characters: NoahClosetCharacter[];
   worn: Record<string, string>;
   tickets: number;
+  agents: NoahClosetAgent[];
+  /** まだ受け取っていない券の数。 */
+  gifts: number;
+  /** 最後にたまごから出た物（通信が切れても、ここで結果を知れる）。 */
+  lastDraw: { characterId: string; duplicate: boolean; at: number } | null;
   odds: NoahClosetOdds[];
   puzzle: { characterId: string; pieces: number; dayIndex: number; endsAt: number; completed: boolean; canDrawToday: boolean };
 };
@@ -23,15 +30,18 @@ const text = (value: unknown, max = 400) => typeof value === 'string' && value.l
 /** 絵の場所は、自分の場所（/noah/characters/…）だけ。外の場所や、変な文字は使わない。 */
 const image = (value: unknown) => typeof value === 'string' && /^\/noah\/characters\/[a-z0-9-]{1,80}\.(?:webp|png|svg)$/u.test(value);
 
+/** 入口が受け取る Agent の鍵の形（lib/noah-character-api.ts の SLOT と同じ）。 */
+const AGENT_KEY = /^[\x21-\x7e]{3,400}$/u;
+
 export function readNoahCloset(body: unknown): NoahCloset | null {
   if (!object(body) || body.open !== true) return null;
   if (!Array.isArray(body.characters) || !object(body.worn) || !count(body.tickets) || !Array.isArray(body.odds) || !object(body.puzzle)) return null;
   const characters = body.characters.flatMap((item): NoahClosetCharacter[] => object(item) && text(item.id, 100) && text(item.name) && rarity(item.rarity)
     && (item.track === 'egg' || item.track === 'puzzle') && typeof item.owned === 'boolean'
-    ? [{ id: item.id as string, name: item.name as string, rarity: item.rarity, image: image(item.image) ? item.image as string : '', track: item.track, owned: item.owned }]
+    ? [{ id: item.id as string, name: item.name as string, rarity: item.rarity, image: image(item.image) ? item.image as string : '', track: item.track, owned: item.owned, stored: item.stored === true }]
     : []);
   const ids = new Set(characters.map(character => character.id));
-  const worn = Object.fromEntries(Object.entries(body.worn).filter(([slot, id]) => text(slot) && typeof id === 'string' && ids.has(id))) as Record<string, string>;
+  const worn = Object.fromEntries(Object.entries(body.worn).filter(([slot, id]) => text(slot, 406) && typeof id === 'string' && ids.has(id))) as Record<string, string>;
   const odds = body.odds.flatMap((item): NoahClosetOdds[] => {
     if (!object(item) || !text(item.bannerId, 100) || !text(item.name) || !Array.isArray(item.rarities) || !Array.isArray(item.characters) || !count(item.pityAt, 1000)) return [];
     const rarities = item.rarities.flatMap(row => object(row) && rarity(row.rarity) && count(row.count, 1000) && rate(row.rate) ? [{ rarity: row.rarity, count: row.count as number, rate: row.rate as number }] : []);
@@ -39,11 +49,16 @@ export function readNoahCloset(body: unknown): NoahCloset | null {
       ? [{ characterId: row.characterId, rarity: row.rarity, rate: row.rate as number }] : []);
     return [{ bannerId: item.bannerId as string, name: item.name as string, rarities, characters: list, pityAt: item.pityAt as number }];
   });
+  const agents = (Array.isArray(body.agents) ? body.agents : []).flatMap((item): NoahClosetAgent[] => object(item) && typeof item.key === 'string' && AGENT_KEY.test(item.key)
+    ? [{ key: item.key, name: text(item.name) ? item.name as string : null }] : []);
+  const last = body.lastDraw;
+  const lastDraw = object(last) && typeof last.characterId === 'string' && ids.has(last.characterId) && typeof last.duplicate === 'boolean' && count(last.at, 8.64e15)
+    ? { characterId: last.characterId, duplicate: last.duplicate, at: last.at as number } : null;
   const puzzle = body.puzzle;
   if (!text(puzzle.characterId, 100) || !ids.has(puzzle.characterId as string) || !count(puzzle.pieces, 511) || !count(puzzle.dayIndex, 400)
     || !count(puzzle.endsAt) || typeof puzzle.completed !== 'boolean' || typeof puzzle.canDrawToday !== 'boolean') return null;
   return {
-    characters, worn, tickets: body.tickets as number, odds,
+    characters, worn, tickets: body.tickets as number, agents, gifts: count(body.gifts) ? body.gifts as number : 0, lastDraw, odds,
     puzzle: {
       characterId: puzzle.characterId as string, pieces: puzzle.pieces as number, dayIndex: puzzle.dayIndex as number,
       endsAt: puzzle.endsAt as number, completed: puzzle.completed, canDrawToday: puzzle.canDrawToday,
@@ -86,13 +101,14 @@ export type NoahClosetNotice = { source: string; values?: Record<string, string 
 
 /**
  * 押した後に出す 1 行。name は日本語の元の名前（画面で訳す）。何も出さない時は null。
- * うその数は出さない: ニューロンは、入口が返した granted の数だけ。0 なら「増えませんでした」。
+ * うその数は出さない: ニューロンは、入口が返した granted の数だけ。0 なら「増えませんでした」。一部だけ足せた時は、残りを足せなかった事も出す。
+ * wasWorn は、しまう前に着ていたか。
  */
-export function noahClosetNotice(action: string, status: number, result: unknown, names: ReadonlyMap<string, string>): NoahClosetNotice | null {
+export function noahClosetNotice(action: string, status: number, result: unknown, names: ReadonlyMap<string, string>, wasWorn = false): NoahClosetNotice | null {
   const body = object(result) ? result : {};
   const granted = count(body.granted) ? body.granted as number : 0;
   const duplicate = (kind: 'ピース' | 'キャラクター'): NoahClosetNotice => granted > 0
-    ? { source: `持っていた${kind}でした。ニューロン{granted}に変わりました。`, values: { granted } }
+    ? body.capped === true ? { source: `持っていた${kind}でした。ニューロン{granted}に変わりました。残りは足せませんでした。`, values: { granted } } : { source: `持っていた${kind}でした。ニューロン{granted}に変わりました。`, values: { granted } }
     : { source: `持っていた${kind}でした。今月の上限のため、ニューロンは増えませんでした。` };
   if (action === 'puzzle.draw') {
     if (status === 409 && body.error === 'already_drawn_today') return { source: '今日のピースは引きました。また明日。' };
@@ -107,5 +123,50 @@ export function noahClosetNotice(action: string, status: number, result: unknown
     if (body.duplicate === true) return duplicate('キャラクター');
     return typeof body.characterId === 'string' && names.has(body.characterId) ? { source: '{name}が出ました！', values: { name: names.get(body.characterId)! } } : null;
   }
+  if (action === 'store' && status === 200) return { source: wasWorn ? 'しまいました。着ていたので、外れました。' : 'しまいました。「しまった物」から戻せます。' };
+  if (action === 'restore' && status === 200) return { source: '戻しました。' };
+  if (action === 'tickets.claim') return status === 200 && granted > 0 ? { source: 'たまご券が{count}枚届きました。', values: { count: granted } } : null;
+  if (action === 'wear' && status === 409 && body.error === 'stored') return { source: 'しまった物は、戻してから着せてください。' };
   return status === 200 ? null : { source: 'うまくいきませんでした。もう一度試してください。' };
+}
+
+// ---- その日の最初にホームを開いた時に、今日のピースを 1 回だけ自動で引く判断（W-noah-character-4）。1 日は UTC で、入口の「1 日 1 回」と同じ区切り。 ----
+export const NOAH_DAILY_PIECE_ACTION = 'puzzle.draw';
+
+/** 本人が今見ている（裏の tab・先読みではない）。 */
+export const noahPageLooking = (page: { visibilityState?: string; prerendering?: boolean } | undefined) =>
+  page?.visibilityState === 'visible' && page.prerendering !== true;
+
+/** 引いてよいか。設定が閉じている時・サインインしていない時・読めない時は、view が null。 */
+export const noahDailyPieceReady = (looking: boolean, view: { canDrawToday: boolean } | null) => looking && view?.canDrawToday === true;
+
+/**
+ * 自動で引く係。同じ日に何回呼んでも、引く要求は 1 回だけ（途中の時は、同じ答えを待つ）。
+ * 断られた時（409 など）や失敗は、null で黙って終わる。見えていない時と、読めなかった時（view が null）は試した事にせず、次に見えた時にもう一度呼べる。
+ */
+export function createNoahDailyPiece<Result>(deps: {
+  now: () => number;
+  looking: () => boolean;
+  readView: () => Promise<{ canDrawToday: boolean } | null>;
+  draw: () => Promise<{ status: number; result: Result }>;
+}) {
+  let triedDay = '';
+  let running: Promise<Result | null> | null = null;
+  async function attempt() {
+    try {
+      const view = await deps.readView().catch(() => null);
+      if (!view || !deps.looking()) { triedDay = ''; return null; }
+      if (!noahDailyPieceReady(true, view)) return null;
+      const answer = await deps.draw();
+      return answer.status === 200 ? answer.result : null;
+    } catch { return null; }
+  }
+  return (): Promise<Result | null> => {
+    if (running) return running;
+    const today = new Date(deps.now()).toISOString().slice(0, 10);
+    if (!deps.looking() || triedDay === today) return Promise.resolve(null);
+    triedDay = today;
+    running = attempt().finally(() => { running = null; });
+    return running;
+  };
 }

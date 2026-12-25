@@ -48,6 +48,7 @@ import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, 
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import { standingCodeText } from './noah-standing';
 import NoahDetailExport from './noah-detail-export';
+import NoahAgentData from './noah-agent-data';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
@@ -62,6 +63,8 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   pass?: NoahPass;
   /** 詳細のデータの書き出しを出すか（NOAH_DETAIL_EXPORT=on で、載せている Agent の時だけ true）。無い時は、節を描かない。 */
   dataExport?: boolean;
+  /** 「この Agent のデータ」を引くか（NOAH_OPEN_DATA=on で、載せている Agent の時だけ true）。無い時は、枠を描かず、集計も引かない。 */
+  openData?: boolean;
   /** 売り買いの段階（作業票 297。NOAH_MARKET_PHASE）。載せている Agent だけ。無い時は 1（買う所・名義・Cabin・予測リーグを描かない）。 */
   marketPhase?: NoahMarketPhase };
 type Detail = NoahReadyDetailData;
@@ -274,6 +277,10 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
 
   const shownName = assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name;
 
+  // 書き出しは 1 つの物。詳細の節と、「この Agent のデータ」の枠のボタンが、同じ物を呼ぶ。
+  const dataExport = (compact: boolean) => detail.listed && detail.dataExport && <NoahDetailExport key={`data:${detail.id}`} compact={compact} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
+    summary={lead} originalSummary={detail.summary || null} provider={detail.provider || null} version={detail.lineage?.self.version ?? null} steps={steps} />;
+
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={shownName} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
     market={marketPage}
@@ -281,8 +288,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       // つなげない物でも、もうつながっている人は頼める。その人には、今までどおり受け取る場所を出す。
       destination: detail.connect.badge === 'blocked' && !connected ? 'none' : 'work', example: example?.trim().slice(0, 220), fields: !sampleResult, connect: !connected,
     } : undefined}
-    dataExport={detail.listed && detail.dataExport && <NoahDetailExport key={`data:${detail.id}`} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
-      summary={lead} originalSummary={detail.summary || null} provider={detail.provider || null} version={detail.lineage?.self.version ?? null} steps={steps} />}
+    dataExport={dataExport(false)}
     top={topConfig}
     marketPhase={phase}
     usageCases={usageCases}
@@ -307,6 +313,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     listingInfo={<>
       <NoahDetailSafety host={detail.host} provider={detail.provider} />
       {sourceNotes}
+      {/* 主役は成果なので、つなげるボタンの上には置かない（R-noah-data-commons-08）。 */}
+      {detail.listed && detail.openData && <NoahAgentData key={`open-data:${detail.id}`} agentId={detail.id} tool={tool} ownerScope={detail.accountSignedIn ? detail.ownerScope : null} exportButton={dataExport(true)} />}
       <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
       {detail.listed && <NoahSupportLine key={`support:${detail.id}`} agentRef={detail.id} />}
@@ -355,7 +363,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     </article>
 
     {/* 仕事（この Agent への依頼と成果）。ブラウザの保存先も含め、本人の成果を出す。 */}
-    {hasWorkspace && <div id="noah-agent-work" tabIndex={-1} style={{ scrollMarginTop: 88 }}><NoahWorkList key={`work:${detail.id}`} agentId={detail.id} ownerScope={detail.ownerScope} refresh={asked} /></div>}
+    {hasWorkspace && <div id="noah-agent-work" tabIndex={-1} style={{ scrollMarginTop: 88 }}><NoahWorkList key={`work:${detail.id}`} agentId={detail.id} agentName={detail.name} ownerScope={detail.ownerScope} refresh={asked} /></div>}
     <details className={styles.agentDetails}>
       <summary>{t('Agentの詳細')}</summary>
       {detail.summary && detail.summary !== lead && <p className={styles.description}>{detail.summary}</p>}
