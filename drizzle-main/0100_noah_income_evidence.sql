@@ -1,13 +1,15 @@
 -- Noah: 入ったお金の出どころと、確かめた着金の証拠（2026-12-25）。
 -- Noah income origins for the teikibin ledger, and verified first-earning evidence from any venue. Additive only.
--- 足すだけの migration。今ある表・列・行は変えない。お金は送らない。生の取引番号・口座番号は持たない（識別番号は SHA-256）。
--- 決まり: docs/precedents/rulings/noah-distribution.md の R-01、docs/precedents/rulings/noah-free-paid.md の R-03。
+-- 足すだけの migration。今ある表・列・行は変えない。お金は送らない。生の取引番号・口座番号は持たない（識別番号は、サーバーの鍵 NOAH_FIRST_EARNING_KEY の HMAC-SHA256）。
+-- 決まり: docs/precedents/rulings/noah-distribution.md の R-04、docs/precedents/rulings/noah-free-paid.md の R-03。
 
--- 定期便の台帳の、入金の元。入金の行 1 つに 1 つ。会社が受け取ってよい 3 つと、寄せてもらったお金だけ。
--- 入会の時に払うお金・後から入った人のお金、という種類は無い（先の人へ配る形にしない）。
+-- 定期便の台帳の、入金の元。入金の行 1 つに 1 つ。会社が受け取ってよい 3 つ（完成した製品の代金・eSIM の利用料・丸ごとの売り買いの手数料。R-noah-fees-02）だけ。
+-- 応援と寄付（作った人へ渡る）・本人の名義の仕事の入金・入会の時に払うお金・後から入った人のお金、という種類は無い（先の人へ配る形にしない）。
 CREATE TABLE IF NOT EXISTS noah_teikibin_entry_origins (
   entry_id TEXT PRIMARY KEY NOT NULL REFERENCES noah_teikibin_entries(id),
-  origin TEXT NOT NULL CHECK (origin IN ('product', 'esim', 'trade_fee', 'gift')),
+  origin TEXT NOT NULL CHECK (origin IN ('product_price', 'esim_fee', 'title_sale_fee')),
+  -- 「会社の売上である」と確かめた運営。
+  confirmed_by TEXT NOT NULL CHECK (length(confirmed_by) BETWEEN 1 AND 256),
   recorded_at INTEGER NOT NULL
 );
 --> statement-breakpoint
@@ -23,6 +25,8 @@ CREATE TABLE IF NOT EXISTS noah_first_earning_receipts (
   received_on TEXT CHECK (received_on IS NULL OR length(received_on) = 10),
   verified_by TEXT NOT NULL CHECK (length(verified_by) BETWEEN 1 AND 256),
   verified_at INTEGER NOT NULL,
+  -- この証拠で最初の入金になる前の段。取り消した時に、ここへ戻す。
+  from_stage TEXT NOT NULL CHECK (from_stage IN ('preparing','contracted','delivered','payout_pending','bank_reported')),
   voided_at INTEGER,
   CHECK ((kind = 'order') = (amount_yen IS NULL)),
   CHECK ((kind = 'order') = (received_on IS NULL))

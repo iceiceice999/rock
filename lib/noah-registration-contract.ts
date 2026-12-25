@@ -1,5 +1,9 @@
 import type { ProfileField } from './noah-profile-contract.ts';
-export type RegistrationField = { key: string; label: string; type: 'text' | 'email' | 'password' | 'file'; profileField?: ProfileField | 'identityDocument'; required: boolean; maxLength: number };
+/** seal: 投函口の箱（作業票 292）の部品から入れる項目。execution: 'browser' の登録先だけが持てる。値は登録を実行する Worker だけが開ける。 */
+export type RegistrationSealPart = 'number' | 'file1' | 'file2';
+export type RegistrationField = { key: string; label: string; type: 'text' | 'email' | 'password' | 'file'; profileField?: ProfileField | 'identityDocument'; seal?: RegistrationSealPart; required: boolean; maxLength: number };
+/** 本人確認の書類が要ると読める、公式の文の引用・URL（登録先の origin）・確かめた日。無い・90 日より古い時は、封を渡さない。 */
+export type RegistrationIdentityBasis = { text: string; source: string; checkedOn: string };
 export type RegistrationProvider = {
   id: string; name: string; agentIds: string[]; revision: number; providerOrigin: string;
   verificationUrl: string; termsUrl: string; termsVersion: string;
@@ -7,6 +11,7 @@ export type RegistrationProvider = {
   accountState?: 'ready' | 'pending' | 'unavailable' | 'cooldown';
   retryAt?: number;
   requiresAccount?: boolean; notice?: string; execution?: 'browser'; mcpUrl?: string;
+  identityBasis?: RegistrationIdentityBasis;
 };
 export type RegistrationState = 'running' | 'needs_user' | 'completed' | 'failed' | 'unknown';
 export type RegistrationOutcome = RegistrationState | { state: 'failed'; retryAt: number };

@@ -29,11 +29,16 @@ type Board = {
   history: { kind: string; amount: number; at: number }[];
   limits: { giftMin: number; giftMaxPerGift: number; giftMonthlyCap: number };
   devices: { id: string; kind: string; active: boolean; proven: boolean; trusted: boolean; validTotal: number; invalidTotal: number; quarantinedUntil: number | null; lastClaimAt: number | null }[];
-  jobs: { id: string; requestId: string; title: string; status: string; lots: number; verifiedLots: number; cost: number; refunded: number; createdAt: number }[];
+  jobs: { id: string; requestId: string; title: string; status: string; lots: number; verifiedLots: number; cost: number; refunded: number; createdAt: number; speed?: Speed; surcharge?: number }[];
+  /** 速い便の切り替えが開いている時だけある（NOAH_COMPUTE_EXPRESS）。 */
+  express?: { surchargeBps: number; wideSurchargeBps: number; width: number; wideWidth: number; hedge: number };
   results: { seq: number; status: string; result: { text?: string } | null }[] | null;
   pool: { devices: number; people: number; waitingLots: number; verifiedLastHour: number };
 };
 type Session = { deviceId: string; line: string };
+type Speed = 'normal' | 'express' | 'express-wide';
+type Estimate = { lots: number; normal: { total: number }; express?: { total: number }; expressWide?: { total: number } };
+const speedNames: Record<Speed, string> = { normal: 'ふつう', express: '速い便', 'express-wide': 'もっと速く' };
 function Check({ value, change, disabled, children }: { value: boolean; change: (value: boolean) => void; disabled?: boolean; children: ReactNode }) {
   return <label className={base.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
 }
@@ -81,6 +86,8 @@ export default function NoahComputePool() {
   const [nodeKey, setNodeKey] = useState<{ id: string; token: string } | null>(null);
   const [csv, setCsv] = useState(''), [jobOk, setJobOk] = useState(false);
   const [shown, setShown] = useState<{ requestId: string; text: string } | null>(null);
+  const [speed, setSpeed] = useState<Speed>('normal');
+  const [quote, setQuote] = useState<{ csv: string; data: Estimate } | null>(null);
   const stopper = useRef<AbortController | null>(null);
   const focusedPoolTitle = useRef(false);
   const scrolledToAndroidControls = useRef(false);
@@ -116,6 +123,20 @@ export default function NoahComputePool() {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [refresh, session]);
   useEffect(() => () => stopper.current?.abort(), []);
+  // 速い便の見積もり: 依頼する前に、ふつう n 枠・速い便 最大 m 枠を出す（切り替えが開いている時だけ）。
+  const expressOpen = !!board?.express && board.accepting;
+  const scope = board?.ownerScope ?? null;
+  const estimate = expressOpen && quote?.csv === csv ? quote.data : null;
+  useEffect(() => {
+    if (!expressOpen || !csv.trim()) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      call<Estimate>(scope, { action: 'estimate', workload: 'eve-agent-chain-v1', lots: [{ agents: [CSV_AGENT], source: csv }] }, controller.signal)
+        .then(data => { if (!controller.signal.aborted) setQuote({ csv, data }); })
+        .catch(() => { /* The estimate is optional; sending still shows the exact amount or the reason. */ });
+    }, 400);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [csv, expressOpen, scope]);
 
   if (!board?.open) return <section className={styles.pool} aria-labelledby="pool-title">
     <h2 id="pool-title" tabIndex={-1}>{t('みんなの計算')}</h2>
@@ -289,13 +310,31 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
       <label className={base.field}>{t('公開してよいCSV（4,000文字まで）')}
         <textarea rows={4} maxLength={4000} value={csv} onChange={event => { setCsv(event.target.value); setJobOk(false); }} disabled={busy} spellCheck={false} placeholder={'name,qty\nitem , 1\nitem , 1'} /></label>
       <Check value={jobOk} change={setJobOk} disabled={busy || !csv.trim()}>{t('このCSVを、Noahと他の利用者の参加端末に送ることに同意します。端末の持ち主は内容を読めます。')}</Check>
+      {board.express && board.accepting && <fieldset className={styles.speeds} disabled={busy}>
+        <legend>{t('速さ')}</legend>
+        {(['normal', 'express', 'express-wide'] as const).map(option => {
+          const total = option === 'normal' ? estimate?.normal.total : option === 'express' ? estimate?.express?.total : estimate?.expressWide?.total;
+          const bps = option === 'express' ? board.express!.surchargeBps : board.express!.wideSurchargeBps;
+          const width = option === 'express' ? board.express!.width : board.express!.wideWidth;
+          return <label key={option} className={styles.speed}>
+            <input type="radio" name="pool-speed" value={option} checked={speed === option} onChange={() => setSpeed(option)} />
+            <span className={styles.speedName}>{t(speedNames[option])}</span>
+            <span className={styles.speedCost}>{total === undefined ? '—' : option === 'normal' ? t('{amount} 枠', { amount: n(total) }) : t('最大 {amount} 枠', { amount: n(total) })}</span>
+            <span className={styles.speedNote}>{option === 'normal'
+              ? t('今までの順番で配ります。')
+              : t('先に配り、{hedge} 台多く重ねます。同時に {width} ロットまで。合格したロットごとに上乗せ {percent}%。使わなかった分は戻ります。', { hedge: n(board.express!.hedge), width: n(width), percent: n(bps / 100) })}</span>
+          </label>;
+        })}
+        <p className={base.note}>{t('速い便は、Noah用eSIMの利用権がある人だけが選べます。鍵やログインが要る工程は、ほかの人の端末へ出しません。')}</p>
+      </fieldset>}
       <button type="button" className={common.secondary} disabled={busy || !board.accepting || !jobOk || board.points.total < 10} onClick={() => void act(
-        { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [{ agents: [CSV_AGENT], source: csv }], consentVersion: board.jobConsentVersion, acceptThirdParty: true },
-        () => { setCsv(''); setJobOk(false); return '依頼を受け付けました。参加端末を待っています。'; })}>{t('参加端末に依頼')}</button>
+        { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [{ agents: [CSV_AGENT], source: csv }], consentVersion: board.jobConsentVersion, acceptThirdParty: true,
+          ...(board.express && speed !== 'normal' ? { speed } : {}) },
+        () => { setCsv(''); setJobOk(false); setSpeed('normal'); return '依頼を受け付けました。参加端末を待っています。'; })}>{t('参加端末に依頼')}</button>
       {board.points.total < 10 && <p className={base.note}>{t('計算枠が足りません。端末で参加してためるか、おすそわけ・タンクを使えます。')}</p>}
       {waiting && <output className={base.note}>{t('計算中の依頼があります。数秒ごとに確認しています。')}</output>}
       {!!board.jobs.length && <ul className={base.list} aria-label={t('自分の依頼')}>{board.jobs.map(job => <li key={job.id}>
-        <strong>{job.title}</strong><span>{t(jobStates[job.status] ?? job.status)} · {t('ロット {verified}/{total}・使った枠 {used}', { verified: n(job.verifiedLots), total: n(job.lots), used: n(job.cost - job.refunded) })}{job.refunded ? <> · {t('戻り {amount} 枠', { amount: n(job.refunded) })}</> : null}</span>
+        <strong>{job.title}{job.speed && job.speed !== 'normal' ? <> · {t(speedNames[job.speed])}</> : null}</strong><span>{t(jobStates[job.status] ?? job.status)} · {t('ロット {verified}/{total}・使った枠 {used}', { verified: n(job.verifiedLots), total: n(job.lots), used: n(job.cost + (job.surcharge ?? 0) - job.refunded) })}{job.refunded ? <> · {t('戻り {amount} 枠', { amount: n(job.refunded) })}</> : null}</span>
         {job.status === 'open' && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'cancel', jobId: job.id }, () => '依頼を取り消しました。未完了の分の枠は戻りました。')}>{t('取り消す')}</button>}
         {job.status === 'done' && <button type="button" className={common.secondary} onClick={() => void showResult(job.requestId)}>{t('成果を見る')}</button>}
         {shown?.requestId === job.requestId && <pre className={base.chainResult}>{shown.text}</pre>}

@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 356);
+  assert.equal(report.summary.tableCount, 366);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 279);
-  assert.equal(report.webSchema.migrationCount, 74);
+  assert.equal(report.webSchema.tableCount, 289);
+  assert.equal(report.webSchema.migrationCount, 78);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -82,7 +82,7 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_teikibin_plan_consents', 'noah_teikibin_corrections']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  // 定期便の入金の元と、最初の入金の証拠（drizzle/0096_noah_income_evidence.sql）は、Web D1 の表。
+  // 定期便の入金の元と、最初の入金の証拠（drizzle/0100_noah_income_evidence.sql）は、Web D1 の表。
   for (const name of ['noah_teikibin_entry_origins', 'noah_first_earning_receipts']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
@@ -94,15 +94,15 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0096_noah_income_evidence.sql');
+  assert.equal(report.webSchema.latestMigration, '0100_noah_income_evidence.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
   assert.deepEqual(
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
-      ['core', 40],
-      ['sky', 202],
+      ['core', 41],
+      ['sky', 211],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 25],

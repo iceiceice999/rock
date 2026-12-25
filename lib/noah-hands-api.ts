@@ -14,6 +14,7 @@ import {
   NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
+import type { RegistrationHandoff } from './noah-hands-executors.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
@@ -26,6 +27,8 @@ export type NoahHandsApiDeps = {
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
   /** 確かめた登録先（ID と要る段）。 */
   destinations: () => { id: string; level: HandLevel }[];
+  /** 本人がする登録に渡す物（登録先の名前・登録の画面・そろえてある項目の名前。値は入れない）。無い時は、画面に出さない。 */
+  handoff?: (destination: string) => RegistrationHandoff | null;
   /** 手が頼んだ登録の、仕事ごとの受付の鍵（lib/noah-hands-server.ts）。無い時は registration.open が 404。 */
   registrationKey?: (owner: string, jobId: string) => Promise<string>;
   /** 運営か（brake.set・brake.clear）。 */
@@ -88,6 +91,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
       calls: (await deps.store.recent(owner, L.recentCalls, agentId ?? undefined)).map((c) => ({
         id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,
+        ...(c.reason === 'person_only' && deps.handoff?.(c.destination) ? { handoff: deps.handoff(c.destination) } : {}),
       })),
     };
   }

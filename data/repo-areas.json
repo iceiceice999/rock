@@ -400,13 +400,13 @@
           "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
           "words": [
             "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
-            "adapt", "si", "conversation", "language"
+            "adapt", "si", "conversation", "language", "accuracy", "gap"
           ],
           "design": [
             "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",
-            "docs/services/agent-engineering-rules.md"
+            "docs/services/agent-engineering-rules.md", "docs/services/eve-build-record.md"
           ],
-          "also": ["エージェント", "ビルド", "部品"]
+          "also": ["エージェント", "ビルド", "部品", "精度", "Eve の穴"]
         },
         {
           "id": "llm",
@@ -586,8 +586,8 @@
           "ownerRole": "DEV05",
           "name": "自動入力と登録の代行（ブラウザ・iOS・Android）",
           "words": ["autofill", "registration", "register", "registered", "browser", "identity", "ios", "signin"],
-          "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md"],
-          "also": ["オートフィル"]
+          "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md", "docs/services/noah-identity-seal.md"],
+          "also": ["オートフィル", "投函口", "パスポート", "本人確認の書類"]
         },
         {
           "id": "publish",
@@ -608,6 +608,14 @@
             "cow", "cowagent", "model", "models"
           ],
           "design": ["docs/services/noah-cloud-agents.md", "docs/services/noah-managed-desktop.md", "docs/services/noah-provider-runtime.md"]
+        },
+        {
+          "id": "benefit",
+          "ownerRole": "DEV08",
+          "name": "給付の申請もれを探す Agent",
+          "words": ["benefit", "benefits", "benefit-finder"],
+          "design": ["docs/services/noah-benefit-finder.md", "data/noah-benefits/README.md"],
+          "also": ["給付の申請もれ", "給付"]
         },
         {
           "id": "repair",
@@ -636,7 +644,7 @@
             "docs/products/compute.md", "docs/noah/compute-pool-design.md", "docs/noah/compute-pool-next-20261206.md",
             "docs/services/noah-compute-pool.md"
           ],
-          "also": ["計算共有", "計算枠", "おすそわけ", "タンク"]
+          "also": ["計算共有", "計算枠", "おすそわけ", "タンク", "速い便", "もっと速く", "express"]
         },
         {
           "id": "deep",
@@ -698,6 +706,20 @@
           "name": "任せ方（種類ごとに、たずねる・知らせる・任せる。許可を待つ事）",
           "words": ["trust", "scam"],
           "design": ["docs/services/noah-trust.md", "docs/services/noah-scam-guard.md"]
+        },
+        {
+          "id": "bunshin",
+          "name": "分身（本人の代わりに、前に決めた事を答える）",
+          "words": [
+            "bunshin"
+          ],
+          "design": [
+            "docs/services/noah-bunshin.md",
+            "docs/noah/proxy-agent-design-20261224.md"
+          ],
+          "also": [
+            "分身"
+          ]
         },
         {
           "id": "community",
@@ -1368,6 +1390,9 @@
         "docs/timeline/**",
         "scripts/spec-timeline.mjs",
         "tests/spec-timeline.test.mjs",
+        "tests/voice-minutes.test.mjs",
+        "scripts/voice-minutes.mjs",
+        "data/voice-minutes.json",
         "docs/structure/**",
         "docs/history/**",
         "docs/product-*.md",

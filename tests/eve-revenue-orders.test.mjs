@@ -12,6 +12,7 @@ import {
   offerFor,
   trustFor,
 } from '../scripts/eve-revenue-orders.mjs';
+import { progressText } from '../scripts/eve-revenue-unattended.mjs';
 import { cycle } from '../scripts/eve-revenue-run.mjs';
 
 const now = Date.parse('2026-12-18T11:30:00+09:00');
@@ -953,4 +954,29 @@ await test('定期運転の入口から公開募集の再取得、各署名の�
   proof('paid', payment);
   for (let i = 0; i < 2; i++) assert.equal((await tick()).confirmed, 1);
   assert.deepEqual(sent, [row().apply, row().deliver]);
+});
+await test('受注の後に本人が要る条件が出たら、止めて知らせる。勝手に進めず・断らず、条件が消えたら続ける', async t => {
+  const { run, next, row, proof, sent, options } = setup(t);
+  await run();
+  await next('apply', grant);
+  const held = { ...order, material: order.material + '開始前にZoom面談をお願いします。' };
+  await next('order', held);
+  await run();
+  assert.deepEqual([row().state, row().person, row().heldFrom], ['person_needed', 'meeting', 'applied']);
+  assert.equal(sent.length, 1);
+  assert.match(progressText({ held: [], jobs: options.ledger.report(now).jobs }).join('\n'), /#123　本人の対応待ち/);
+  await next('order', { ...held, status: 'pending' });
+  assert.equal(row().state, 'person_needed');
+  // 条件が消えたら、止める前の工程から続ける。
+  await next('order', order);
+  assert.equal(row().state, 'draft');
+  assert.equal(row().heldFrom, undefined);
+  // 制作の後に条件が足されても、納品しない。相手が断った時は、閉じる。
+  await next('order', held);
+  assert.deepEqual([row().state, row().heldFrom], ['person_needed', 'draft']);
+  proof('review', review);
+  await run();
+  assert.equal(sent.length, 1);
+  await next('order', { status: 'declined' });
+  assert.equal(row().state, 'declined');
 });
