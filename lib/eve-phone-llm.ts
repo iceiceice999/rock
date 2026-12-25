@@ -1,7 +1,7 @@
 /**
  * 普通の携帯の中で LLM を動かすかを、測った数字で決める（R-eve-local-llm-02・03、W-eve-local-llm-1・2）。
  * 通信も保存もしない。測るのは toolkits/noah-llm-trial/。
- * 会話の心配「結構遅くなかった」（P-20261218-b9f7e8）に、機種ごとの数字で答える。
+ * 速さの心配（P-20261218-b9f7e8）に、機種ごとの数字で答える。
  */
 import { chooseEvePlacement, type EvePlacement, type EvePlacementAgent, type EvePlacementDevice } from './eve-placement.ts';
 import { NOAH_PHONE_MODELS } from './noah-model-catalog.mjs';
