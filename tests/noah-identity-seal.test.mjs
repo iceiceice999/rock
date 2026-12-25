@@ -25,9 +25,6 @@ import { NOAH_IDENTITY_SEAL_MESSAGES } from '../lib/noah-i18n-identity-seal.ts';
 const root = new URL('../', import.meta.url);
 const migration = readFileSync(new URL('drizzle/0096_noah_identity_seals.sql', root), 'utf8');
 const NUMBER = 'TK1234567';
-const MARKER = 'PLAINTEXT-IMAGE-MARKER-292';
-const png = (marker = MARKER) => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...new TextEncoder().encode(marker)]);
-const jpeg = () => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new TextEncoder().encode(`${MARKER}-JPEG`)]);
 const latin1 = (bytes) => Buffer.from(bytes).toString('latin1');
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -74,10 +71,10 @@ async function fixture(t, { enabled = true, keys, now = Date.now } = {}) {
     const reply = await response.text(); seen.push(reply); replies.push(reply);
     return { status: response.status, body: reply ? JSON.parse(reply) : null };
   };
-  async function deposit(user = 'alice', { kind = 'passport', country = 'JP', number = NUMBER, files = [png()], expiresOn = '2031-01-01' } = {}) {
+  async function deposit(user = 'alice', { kind = 'passport', country = 'JP', number = NUMBER, expiresOn = '2031-01-01' } = {}) {
     const state = (await call(user, 'GET')).body;
     const sealId = randomUUID();
-    const { envelope, blobs } = await sealIdentity(state.keys[0], { ownerScope: state.ownerScope, sealId, kind, country, number, expiresOn, files, createdAt: Date.now() });
+    const { envelope, blobs } = await sealIdentity(state.keys[0], { ownerScope: state.ownerScope, sealId, kind, country, number, expiresOn, createdAt: Date.now() });
     const begin = await call(user, 'POST', { action: 'begin', envelope, consentVersion: NOAH_SEAL_CONSENT_VERSION });
     if (begin.status !== 200) return { sealId, envelope, blobs, status: begin.status, body: begin.body };
     for (const part of envelope.parts) assert.equal((await call(user, 'POST', { action: 'part', sealId, name: part.name, data: sealBase64(blobs[part.name]) })).status, 200);
@@ -106,7 +103,7 @@ void test('the published key file is empty in this PR and only RSA-OAEP public k
   assert.deepEqual(parseSealPublicKeys({ keys: [{ kid: 'k2', jwk: await crypto.subtle.exportKey('jwk', small.publicKey), addedOn: '2026-12-14' }] }), []);
 });
 
-void test('number and file rules: JP passport 2 letters + 7 digits, JP license 12 digits, PNG/JPEG/PDF up to 5 MiB, no expired documents', () => {
+void test('number rules: JP passport 2 letters + 7 digits, JP license 12 digits, no image needed, no expired documents', () => {
   assert.equal(sealNumberValid('passport', 'JP', 'TK1234567'), true);
   for (const bad of ['T1234567', 'tk1234567', 'TK123456', 'TK12345678']) assert.equal(sealNumberValid('passport', 'JP', bad), false, bad);
   assert.equal(sealNumberValid('drivers_license', 'JP', '123456789012'), true);
@@ -114,48 +111,53 @@ void test('number and file rules: JP passport 2 letters + 7 digits, JP license 1
   assert.equal(sealNumberValid('passport', 'US', 'A12345'), true);
   assert.equal(sealNumberValid('passport', 'US', 'A1234'), false);
   assert.equal(sealNumberValid('passport', 'US', 'A1234-678'), false);
-  assert.equal(checkUnsealed('passport', 'JP', NUMBER, [{ bytes: png(), mime: 'image/png' }]), true);
-  assert.equal(checkUnsealed('passport', 'JP', NUMBER, [{ bytes: png(), mime: 'image/jpeg' }]), false);
-  assert.equal(checkUnsealed('passport', 'JP', NUMBER, [{ bytes: new Uint8Array(5 * 1024 * 1024 + 1).fill(255, 0, 3), mime: 'image/jpeg' }]), false);
-  assert.equal(checkUnsealed('passport', 'JP', NUMBER, []), false);
-  assert.match(checkIdentityInput({ kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2020-01-01', files: [png()] }, TODAY), /過ぎた/);
-  assert.match(checkIdentityInput({ kind: 'my_number', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()] }, TODAY), /種類/);
+  assert.equal(checkUnsealed('passport', 'JP', NUMBER), true);
+  assert.equal(checkUnsealed('passport', 'JP', 'T1'), false);
+  assert.equal(checkUnsealed('my_number', 'JP', '123456789012'), false);
+  assert.equal(checkIdentityInput({ kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01' }, TODAY), null, 'a number alone is enough: no image is asked for');
+  assert.match(checkIdentityInput({ kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2020-01-01' }, TODAY), /過ぎた/);
+  assert.match(checkIdentityInput({ kind: 'my_number', country: 'JP', number: NUMBER, expiresOn: '2031-01-01' }, TODAY), /種類/);
 });
 
-void test('the envelope holds no number digits or image-derived values; another owner, a swapped part, a changed byte or an unknown kid never opens', async () => {
+void test('the envelope holds no number digits and no image part; another owner, a swapped part, a changed byte or an unknown kid never opens', async () => {
   const a = await keyPair('k1'), b = await keyPair('k2');
   const owner = await ownerScopeFor('alice'), other = await ownerScopeFor('bob');
-  const sealOf = async (number, files = [png(), jpeg()]) => sealIdentity({ kid: 'k1', jwk: a.pub }, { ownerScope: owner, sealId: randomUUID(), kind: 'passport', country: 'JP', number, expiresOn: '2031-01-01', files, createdAt: Date.now() });
+  const sealOf = async (number) => sealIdentity({ kid: 'k1', jwk: a.pub }, { ownerScope: owner, sealId: randomUUID(), kind: 'passport', country: 'JP', number, expiresOn: '2031-01-01', createdAt: Date.now() });
   const one = await sealOf(NUMBER), short = await sealOf('AB1234567');
   assert.equal(sealEnvelopeValid(one.envelope), true);
   const text = JSON.stringify(one.envelope);
   assert.doesNotMatch(text, /TK1234567|1234567|PLAINTEXT/);
   assert.deepEqual(one.envelope.parts.map(p => p.bytes)[0], short.envelope.parts.map(p => p.bytes)[0], 'the number part has a fixed size');
   const opened = await unsealIdentity({ k1: a.priv }, one.envelope, one.blobs, owner);
-  assert.equal(opened.number, NUMBER); assert.equal(opened.files.length, 2); assert.equal(latin1(opened.files[0].bytes), latin1(png()));
+  assert.deepEqual(opened, { kind: 'passport', country: 'JP', number: NUMBER });
+  assert.deepEqual(one.envelope.parts.map(p => p.name), ['number']);
+  // 画像の部品を付けた封筒と、画像を持てた前の版の封筒は、形の検査で断る。
+  const image = { name: 'file1', iv: one.envelope.parts[0].iv, bytes: 4096, mime: 'image/png' };
+  assert.equal(sealEnvelopeValid({ ...one.envelope, parts: [...one.envelope.parts, image] }), false);
+  assert.equal(sealEnvelopeValid({ ...one.envelope, parts: [image] }), false);
+  assert.equal(sealEnvelopeValid({ ...one.envelope, parts: [{ ...one.envelope.parts[0], bytes: 4096 }] }), false);
+  assert.equal(sealEnvelopeValid({ ...one.envelope, v: 'noah-seal/1' }), false);
   let opens = 0;
   const attempt = async (...args) => { try { await unsealIdentity(...args); opens += 1; } catch { /* refused */ } };
   await attempt({ k1: a.priv }, one.envelope, one.blobs, other);
-  await attempt({ k1: a.priv }, one.envelope, { ...one.blobs, file1: one.blobs.file2, file2: one.blobs.file1 }, owner);
   await attempt({ k1: a.priv }, one.envelope, { ...one.blobs, number: short.blobs.number }, owner);
   await attempt({ k1: a.priv }, { ...one.envelope, wrappedKey: short.envelope.wrappedKey }, one.blobs, owner);
   await attempt({ k1: a.priv }, { ...one.envelope, kind: 'drivers_license' }, one.blobs, owner);
   await attempt({ k1: a.priv }, { ...one.envelope, country: 'US' }, one.blobs, owner);
-  for (const part of ['number', 'file1', 'file2']) {
+  for (const part of ['number']) {
     const changed = one.blobs[part].slice(); changed[changed.length - 3] ^= 1;
     await attempt({ k1: a.priv }, one.envelope, { ...one.blobs, [part]: changed }, owner);
   }
   await attempt({ k2: b.priv }, one.envelope, one.blobs, owner);
   await attempt({ k2: b.priv }, { ...one.envelope, kid: 'k2' }, one.blobs, owner);
-  // 平文の mime を書き換えても、開けた後の検査で落ちる。
-  await attempt({ k1: a.priv }, { ...one.envelope, parts: one.envelope.parts.map(p => p.name === 'file1' ? { ...p, mime: 'application/pdf' } : p) }, one.blobs, owner);
+  await attempt({ k1: a.priv }, one.envelope, { ...one.blobs, file1: one.blobs.number }, owner);
   assert.equal(opens, 0);
 });
 
 void test('the Worker opens only with its own key and drops anything that fails the checks', async () => {
   const a = await keyPair('k1'), b = await keyPair('k2');
   const owner = await ownerScopeFor('alice');
-  const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: a.pub }, { ownerScope: owner, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()], createdAt: Date.now() });
+  const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: a.pub }, { ownerScope: owner, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
   const sealed = { ownerScope: owner, envelope, parts: Object.fromEntries(Object.entries(blobs).map(([k, v]) => [k, sealBase64(v)])) };
   assert.equal((await openSealed({ NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }) }, sealed)).number, NUMBER);
   let used = 0;
@@ -165,7 +167,7 @@ void test('the Worker opens only with its own key and drops anything that fails 
   const key = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }) };
   if (await openSealed(key, { ...sealed, ownerScope: await ownerScopeFor('bob') })) used += 1;
   if (await openSealed(key, { ...sealed, parts: { ...sealed.parts, extra: 'AAAA' } })) used += 1;
-  if (await openSealed(key, { ...sealed, envelope: { ...envelope, parts: envelope.parts.map(p => p.name === 'file1' ? { ...p, mime: 'image/jpeg' } : p) } })) used += 1;
+  if (await openSealed(key, { ...sealed, parts: { ...sealed.parts, file1: sealed.parts.number } })) used += 1;
   assert.equal(used, 0);
   assert.deepEqual(sealPrivateKeys(JSON.stringify({ a: a.priv, b: a.priv, c: a.priv, d: a.priv })), {}, 'more than three generations closes');
 });
@@ -204,16 +206,16 @@ void test('the screen server never reads the opening key or calls unsealIdentity
   assert.deepEqual(readers.sort((x, y) => x.localeCompare(y)), ['lib/noah-browser-registration.ts', 'lib/noah-identity-seal-store.ts', 'lib/noah-registration-profile.ts']);
 });
 
-void test('deposit stores only sealed objects; no plaintext number or image in any input, stored object, row or reply; no read-back path', async (t) => {
+void test('deposit stores only sealed objects; no plaintext number in any input, stored object, row or reply; no read-back path', async (t) => {
   const f = await fixture(t);
-  const done = await f.deposit('alice', { files: [png(), jpeg()] });
+  const done = await f.deposit('alice');
   assert.equal(done.status, 200);
   assert.deepEqual(done.body.seals.map(s => [s.kind, s.country, s.expiresOn]), [['passport', 'JP', '2031-01-01']]);
   assert.deepEqual(Object.keys(done.body).sort((a, b) => a.localeCompare(b)), ['available', 'consentText', 'consentVersion', 'handovers', 'keys', 'ownerScope', 'seals']);
   assert.deepEqual(Object.keys(done.body.seals[0]).sort((a, b) => a.localeCompare(b)), ['country', 'createdAt', 'expiresOn', 'id', 'kind']);
   const all = everything(f);
   let leaks = 0;
-  for (const secret of [NUMBER, MARKER, sealBase64(png()), sealBase64(jpeg()), Buffer.from(NUMBER).toString('base64')]) if (all.includes(secret)) leaks += 1;
+  for (const secret of [NUMBER, Buffer.from(NUMBER).toString('base64')]) if (all.includes(secret)) leaks += 1;
   assert.equal(leaks, 0);
   assert.doesNotMatch(f.replies.join('\n'), /wrappedKey|"data"|part-|"iv"/, 'no reply carries the wrapped key or a part');
   // 消すと、R2 の物は消え、表には deleted_at。
@@ -237,7 +239,7 @@ void test('commit twice adds one row; a third live seal is refused; parts must m
   assert.throws(() => f.data.sql.prepare("INSERT INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES ('x','alice','k1','passport','JP',10,'2031-01-01',1)").run(), /limit/);
   // 別の本人は別に数える。部品の大きさが違えば受けない。commit は全部そろうまで通らない。
   const bob = await f.call('bob', 'GET');
-  const { envelope, blobs } = await sealIdentity(bob.body.keys[0], { ownerScope: bob.body.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()], createdAt: Date.now() });
+  const { envelope, blobs } = await sealIdentity(bob.body.keys[0], { ownerScope: bob.body.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
   assert.equal((await f.call('bob', 'POST', { action: 'begin', envelope, consentVersion: NOAH_SEAL_CONSENT_VERSION })).status, 200);
   assert.equal((await f.call('bob', 'POST', { action: 'part', sealId: envelope.sealId, name: 'number', data: sealBase64(blobs.number.slice(1)) })).status, 400);
   assert.equal((await f.call('bob', 'POST', { action: 'commit', sealId: envelope.sealId })).status, 409);
@@ -245,7 +247,7 @@ void test('commit twice adds one row; a third live seal is refused; parts must m
   assert.equal((await f.call('alice', 'POST', { action: 'part', sealId: envelope.sealId, name: 'number', data: sealBase64(blobs.number) })).status, 409);
   // 1 時間たった仮の物は、次の begin で消える。
   clock += NOAH_SEAL_PENDING_MS + 1;
-  const again = await sealIdentity(bob.body.keys[0], { ownerScope: bob.body.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()], createdAt: Date.now() });
+  const again = await sealIdentity(bob.body.keys[0], { ownerScope: bob.body.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
   assert.equal((await f.call('bob', 'POST', { action: 'begin', envelope: again.envelope, consentVersion: NOAH_SEAL_CONSENT_VERSION })).status, 200);
   assert.equal([...f.bucket.records.keys()].filter(k => k.includes(envelope.sealId)).length, 0);
 });
@@ -255,7 +257,7 @@ void test('closed setting, empty key file, browser-only owner, other origin, wro
     const f = await fixture(t, options);
     assert.deepEqual((await f.call('alice', 'GET')).body, { available: false });
     const pair = await keyPair();
-    const { envelope } = await sealIdentity({ kid: pair.kid, jwk: pair.pub }, { ownerScope: await ownerScopeFor('alice'), sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()], createdAt: Date.now() });
+    const { envelope } = await sealIdentity({ kid: pair.kid, jwk: pair.pub }, { ownerScope: await ownerScopeFor('alice'), sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
     let passed = 0;
     for (const body of [{ action: 'begin', envelope, consentVersion: NOAH_SEAL_CONSENT_VERSION }, { action: 'commit', sealId: envelope.sealId }, { action: 'delete', sealId: envelope.sealId }]) if ((await f.call('alice', 'POST', body)).status < 400) passed += 1;
     assert.equal(passed, 0);
@@ -267,7 +269,7 @@ void test('closed setting, empty key file, browser-only owner, other origin, wro
   assert.equal((await f.call('alice', 'POST', { action: 'commit', sealId: randomUUID() }, { origin: 'https://evil.test' })).status, 403);
   assert.equal((await f.call('alice', 'POST', { action: 'commit', sealId: randomUUID() }, { 'X-Rock-Owner-Scope': await ownerScopeFor('bob') })).status, 409);
   const state = (await f.call('alice', 'GET')).body;
-  const { envelope } = await sealIdentity(state.keys[0], { ownerScope: state.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()], createdAt: Date.now() });
+  const { envelope } = await sealIdentity(state.keys[0], { ownerScope: state.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
   assert.equal((await f.call('alice', 'POST', { action: 'begin', envelope, consentVersion: 'old' })).status, 409);
   assert.equal((await f.call('alice', 'POST', { action: 'begin', envelope: { ...envelope, number: NUMBER }, consentVersion: NOAH_SEAL_CONSENT_VERSION })).status, 400);
   assert.equal((await f.call('alice', 'POST', { action: 'begin', envelope: { ...envelope, expiresOn: '2020-01-01' }, consentVersion: NOAH_SEAL_CONSENT_VERSION })).status, 400);
@@ -294,18 +296,18 @@ void test('the handover record only grows: no DELETE, no rewrite, and state chan
 
 const endpoint = 'https://browser.example.test/v1/session';
 const basis = (checkedOn = TODAY) => ({ text: '本人確認書類の提出が必要です。', source: 'https://provider.test/help/identity', checkedOn });
-const browserProvider = (extra = {}) => ({ id: 'example', execution: 'browser', executorUrl: endpoint, mcpUrl: 'https://provider.test/mcp', revision: 1, fields: [{ key: 'email' }, { key: 'passport', seal: 'number' }, { key: 'document', type: 'file', seal: 'file1' }], identityBasis: basis(), ...extra });
+const browserProvider = (extra = {}) => ({ id: 'example', execution: 'browser', executorUrl: endpoint, mcpUrl: 'https://provider.test/mcp', revision: 1, fields: [{ key: 'email' }, { key: 'passport', seal: 'number' }], identityBasis: basis(), ...extra });
 
 void test('provider settings: seal only on browser providers, never with a saved-profile field; the basis must be fresh (90 days)', () => {
   const base = { id: 'example', name: 'Example', agentIds: ['agent'], revision: 1, providerOrigin: 'https://provider.example.com/', verificationUrl: 'https://provider.example.com/verify', termsUrl: 'https://provider.example.com/terms', termsVersion: '1', executorUrl: 'https://browser.example.com/v1/session', executorName: 'Noah', execution: 'browser', requiresAccount: true, mcpUrl: 'https://provider.example.com/mcp',
-    fields: [{ key: 'email', label: 'メール', type: 'email', required: true, maxLength: 200 }, { key: 'passport', label: '番号', type: 'text', seal: 'number', required: false, maxLength: 12 }, { key: 'document', label: '書類', type: 'file', seal: 'file1', required: false, maxLength: 200 }],
+    fields: [{ key: 'email', label: 'メール', type: 'email', required: true, maxLength: 200 }, { key: 'passport', label: '番号', type: 'text', seal: 'number', required: false, maxLength: 12 }],
     identityBasis: { ...basis('2026-12-01'), source: 'https://provider.example.com/help/identity' } };
   const parsed = parseRegistrationProviders(JSON.stringify([base]));
-  assert.equal(parsed.length, 1); assert.deepEqual(parsed[0].fields.map(f => f.seal ?? null), [null, 'number', 'file1']); assert.equal(parsed[0].identityBasis.checkedOn, '2026-12-01');
+  assert.equal(parsed.length, 1); assert.deepEqual(parsed[0].fields.map(f => f.seal ?? null), [null, 'number']); assert.equal(parsed[0].identityBasis.checkedOn, '2026-12-01');
   let accepted = 0;
   const { execution: _e, requiresAccount: _r, mcpUrl: _m, ...http } = base;
   for (const config of [http, { ...base, fields: [base.fields[0], { ...base.fields[1], profileField: 'name' }] }, { ...base, fields: [base.fields[0], { ...base.fields[1], type: 'file' }] },
-    { ...base, fields: [base.fields[0], { ...base.fields[1], seal: 'secret' }] }, { ...base, fields: [base.fields[0], base.fields[1], { ...base.fields[1], key: 'again' }] },
+    { ...base, fields: [base.fields[0], { ...base.fields[1], seal: 'secret' }] }, { ...base, fields: [base.fields[0], { key: 'document', label: '書類', type: 'file', seal: 'file1', required: false, maxLength: 200 }] }, { ...base, fields: [base.fields[0], base.fields[1], { ...base.fields[1], key: 'again' }] },
     { ...base, identityBasis: { ...base.identityBasis, source: 'https://elsewhere.example.com/help' } }, { ...base, fields: [base.fields[0], { key: 'doc', label: '書類', type: 'file', profileField: 'identityDocument', required: false, maxLength: 200 }] }]) {
     accepted += parseRegistrationProviders(JSON.stringify([config])).length;
   }
@@ -347,7 +349,7 @@ async function browserFixture(t, provider) {
   const handovers = createNoahIdentityHandovers(f.data.db);
   const runtime = createNoahBrowserRegistration({ url: endpoint, key, store: createNoahExternalAccountStore(bucket, { active: 'v1', keys: { v1: randomBytes(32).toString('hex') } }), providers: [provider], authenticate: async r => r.headers.get('x-user'), fetcher, handovers, seals: f.store });
   const request = async (user = 'alice') => new Request('https://avoado.si/api/noah/registration', { method: 'POST', headers: { 'x-user': user, 'X-Rock-Owner-Scope': await ownerScopeFor(user) } });
-  const sealedFor = async (user = 'alice') => { const found = await f.store.sealedFor(user, done.sealId); return { ownerId: user, ownerScope: await ownerScopeFor(user), envelope: found.envelope, parts: found.parts, fields: ['passport', 'document'] }; };
+  const sealedFor = async (user = 'alice') => { const found = await f.store.sealedFor(user, done.sealId); return { ownerId: user, ownerScope: await ownerScopeFor(user), envelope: found.envelope, parts: found.parts, fields: ['passport'] }; };
   return { ...f, done, bodies, runtime, request, sealedFor, setMode: (value) => { mode = value; } };
 }
 
@@ -359,12 +361,12 @@ void test('the sealed document goes only to a browser registration with a fresh 
   assert.equal(await execute(id, { email: 'a@provider.test' }, undefined, await f.sealedFor()), 'unknown');
   assert.equal(f.bodies.length, 1); assert.ok(f.bodies[0].sealed);
   assert.equal(f.bodies[0].sealed.envelope.sealId, f.done.sealId);
-  assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(`${NUMBER}|${MARKER}`));
+  assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(NUMBER));
   assert.deepEqual(f.data.sql.prepare('SELECT id, seal_id, destination, level, fields, state FROM noah_identity_handovers').all().map(r => ({ ...r })),
-    [{ id, seal_id: f.done.sealId, destination: 'example', level: 'document', fields: '["passport","document"]', state: 'sent' }]);
+    [{ id, seal_id: f.done.sealId, destination: 'example', level: 'document', fields: '["passport"]', state: 'sent' }]);
   // 画面の GET は、渡した記録を項目の名前だけで返す。
   const state = (await f.call('alice', 'GET')).body;
-  assert.deepEqual(state.handovers.map(h => [h.destination, h.fields.join(','), h.state]), [['example', 'passport,document', 'sent']]);
+  assert.deepEqual(state.handovers.map(h => [h.destination, h.fields.join(','), h.state]), [['example', 'passport', 'sent']]);
 });
 
 void test('no seal for a stale or missing basis, for another owner, or after an unknown result (never sent again)', async (t) => {
@@ -400,7 +402,7 @@ void test('the screen words exist in six languages and never claim that nobody, 
   }
   const words = JSON.stringify(NOAH_IDENTITY_SEAL_MESSAGES) + readFileSync(new URL('components/noah-identity-seal.tsx', root), 'utf8') + readFileSync(new URL('docs/services/noah-identity-seal.md', root), 'utf8').replace(/^.*(?:書かない|残る穴).*$/gm, '');
   assert.doesNotMatch(words, /だれも読め|誰も読め|運営も読め|ゼロ知識|zero[- ]knowledge|no one can read|nobody can read/i);
-  assert.ok(Object.hasOwn(NOAH_IDENTITY_SEAL_MESSAGES, 'マイナンバー（個人番号）が写った画像は入れないでください（マイナンバーカードの裏面・通知カード・個人番号入りの住民票）。法律で、預かれません。'));
+  assert.ok(Object.hasOwn(NOAH_IDENTITY_SEAL_MESSAGES, 'マイナンバー（個人番号）・暗証番号・書類や顔の画像は、預かりません。画像が要る時は、登録先の画面で、あなたが直接出してください。'));
   assert.doesNotMatch(readFileSync(new URL('lib/noah-identity-seal.ts', root), 'utf8'), /my_?number/i, 'no My Number Card in the kinds');
 });
 
@@ -433,8 +435,8 @@ void test('a pending seal stays started; only the owner pressing continue sends 
   f.setMode('after_submit');
   const reply = await (await control({ action: 'resume' })).json();
   assert.ok(f.bodies.at(-1).sealed, 'continue sends the seal again, still sealed');
-  assert.deepEqual(f.bodies.at(-1).sealFields, [{ key: 'passport', seal: 'number' }, { key: 'document', seal: 'file1' }]);
-  assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(`${NUMBER}|${MARKER}`));
+  assert.deepEqual(f.bodies.at(-1).sealFields, [{ key: 'passport', seal: 'number' }]);
+  assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(NUMBER));
   assert.equal(reply.reason, 'after_submit');
   assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, 'unknown');
   const count = f.bodies.filter(b => b.sealed).length;
@@ -442,12 +444,22 @@ void test('a pending seal stays started; only the owner pressing continue sends 
   assert.equal(f.bodies.filter(b => b.sealed).length, count, 'after an unknown result the seal is never sent again');
 });
 
-void test('(g) size limits: a part over the encrypted size and any other action over 8 KiB are refused with 413', async (t) => {
+void test('(g) size limits: anything over 8 KiB is refused with 413, so an image cannot be sent, and a file part has no place to go', async (t) => {
   const f = await fixture(t);
-  const big = 'A'.repeat(Math.ceil((5 * 1024 * 1024 + 16) / 3) * 4 + 1024);
-  assert.equal((await f.call('alice', 'POST', { action: 'part', sealId: randomUUID(), name: 'file1', data: big })).status, 413);
+  assert.equal((await f.call('alice', 'POST', { action: 'part', sealId: randomUUID(), name: 'file1', data: 'A'.repeat(12_000) })).status, 413);
   assert.equal((await f.call('alice', 'POST', { action: 'commit', sealId: `${randomUUID()}${' '.repeat(9000)}` })).status, 413);
   assert.equal(f.bucket.records.size, 0);
+  const state = (await f.call('alice', 'GET')).body;
+  const { envelope, blobs } = await sealIdentity(state.keys[0], { ownerScope: state.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
+  assert.equal((await f.call('alice', 'POST', { action: 'begin', envelope, consentVersion: NOAH_SEAL_CONSENT_VERSION })).status, 200);
+  assert.equal((await f.call('alice', 'POST', { action: 'part', sealId: envelope.sealId, name: 'file1', data: sealBase64(blobs.number) })).status, 400);
+  assert.equal([...f.bucket.records.keys()].some(key => key.includes('file')), false);
+});
+
+void test('no part of the drop box can choose, send or fill an image (R-noah-registration-agent-02)', () => {
+  for (const path of ['components/noah-identity-seal.tsx', 'components/noah-registration-seal.tsx', 'lib/noah-identity-seal.ts', 'lib/noah-identity-seal-store.ts', 'lib/noah-identity-seal-api.ts', 'services/noah-registration-browser/worker.mjs', 'services/noah-registration-browser/protocol.mjs']) {
+    assert.doesNotMatch(readFileSync(new URL(path, root), 'utf8'), /file[12]|type="file"|DataTransfer|image\/(?:png|jpeg)|application\/pdf/, path);
+  }
 });
 
 void test('(i) cleanup never deletes a committed seal whose pending mark was left behind, and does not count it twice', async (t) => {
@@ -489,7 +501,7 @@ void test('(j) REPLACE cannot rewrite the append-only records or revive a delete
   // (k)
   const f = await fixture(t);
   const bob = await f.call('bob', 'GET');
-  const { envelope, blobs } = await sealIdentity(bob.body.keys[0], { ownerScope: bob.body.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()], createdAt: Date.now() });
+  const { envelope, blobs } = await sealIdentity(bob.body.keys[0], { ownerScope: bob.body.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
   assert.equal((await f.call('bob', 'POST', { action: 'begin', envelope, consentVersion: NOAH_SEAL_CONSENT_VERSION })).status, 200);
   for (const part of envelope.parts) await f.call('bob', 'POST', { action: 'part', sealId: envelope.sealId, name: part.name, data: sealBase64(blobs[part.name]) });
   f.data.sql.prepare("INSERT INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES (?,'mallory','k1','passport','JP',10,'2031-01-01',1)").run(envelope.sealId);

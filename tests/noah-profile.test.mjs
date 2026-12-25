@@ -145,7 +145,7 @@ void test('profile screen persists through the API, records consent and keeps fi
  const f=fixture(),listeners=new Set(),document={hidden:false,addEventListener(_name,fn){listeners.add(fn);},removeEventListener(_name,fn){listeners.delete(fn);}};
  const ui=screen({document,modules:{'@/lib/owner-intent':ownerIntent},fetch:async r=>{
   if(r.url==='/api/noah/profile'){const response=await f.api.collection(await f.request(r.body));return {status:response.status,body:await response.json()};}
-  // 書類を選ぶ欄は、投函口（封をする箱）にだけある（W-noah-registration-agent-1）。
+  // 投函口（封をする箱）が開いていても、書類や顔の画像を選ぶ欄は無い（R-noah-registration-agent-02）。
   if(r.url==='/api/noah/profile/seal')return {body:{available:true,ownerScope:await ownerScopeFor('alice'),keys:[{kid:'k1',jwk:{}}],consentVersion:'1',seals:[],handovers:[]}};
   if(r.url.startsWith('/api/noah/intake'))return {body:{items:[]}};
   if(r.url.startsWith('/api/noah/registration'))return {body:{providers:[]}};
@@ -156,7 +156,7 @@ void test('profile screen persists through the API, records consent and keeps fi
  const name=page.find('label').find(n=>page.text(n)==='氏名');
  assert.equal(page.nodes(name).find(n=>n.type==='input').props.autoComplete,'name');
  await page.submit(page.find('form')[0], {name:'Synthetic profile'});assert.match(page.text(),/保存済み/);const persisted=(await f.store.load('alice')).profile;assert.equal(persisted.fields.name,'Synthetic profile');assert.equal(persisted.consents.length,1);
- const pickers=()=>page.find('input').filter(n=>n.props.type==='file').length,before=pickers();assert.ok(before>0);const picker=page.find('input').find(n=>n.props.type==='file');await page.press(picker);document.hidden=true;listeners.forEach(fn=>fn());await page.flush();assert.equal(pickers(),before,'file chooser must not unmount during background transition');
+ assert.match(page.text(),/封をして預ける/);assert.equal(page.find('input').filter(n=>n.props.type==='file').length,0);document.hidden=true;listeners.forEach(fn=>fn());await page.flush();
  document.hidden=false;listeners.forEach(fn=>fn());await page.flush();assert.match(page.text(),/Synthetic profile|保存済み/);
  await page.click('再利用を停止');assert.equal((await f.store.load('alice')).profile.reuseEnabled,false);
 });

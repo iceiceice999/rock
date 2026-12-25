@@ -382,8 +382,8 @@ void test('a required ID document that cannot be added hands the owner to the re
   assert.equal(JSON.parse(h.calls.find(c => c.options.method === 'POST').options.body).profile.documentId, 'd1');
 });
 
-void test('a document taken from the sealed box does not block registration', async t => {
-  const p = { ...provider, execution: 'browser', fields: [{ ...provider.fields[0], profileField: 'email' }, { key: 'doc', label: '書類の画像', type: 'file', required: true, maxLength: 200, seal: 'file1' }] };
+void test('a number taken from the sealed box does not block registration', async t => {
+  const p = { ...provider, execution: 'browser', fields: [{ ...provider.fields[0], profileField: 'email' }, { key: 'passport', label: '旅券の番号', type: 'text', required: true, maxLength: 12, seal: 'number' }] };
   const h = harness(async (_u, o) => o.method === 'POST' ? Response.json({ job: job('running') }) : Response.json({ providers: [p] }), [], { profile: reusableProfile({ email: 'saved@example.com' }) });
   t.after(() => h.close()); await h.flush();
   assert.doesNotMatch(h.text(), /この登録は、登録先の画面で/);

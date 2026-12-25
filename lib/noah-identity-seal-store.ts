@@ -88,7 +88,7 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
   }
   async function removeObjects(owner: string, sealId: string) {
     const { bucket } = need();
-    for (const name of ['envelope.json', 'consent.json', 'part-number', 'part-file1', 'part-file2']) await bucket.delete(await at(owner, sealId, name));
+    for (const name of ['envelope.json', 'consent.json', 'part-number']) await bucket.delete(await at(owner, sealId, name));
   }
   async function liveRow(owner: string, sealId: string) {
     return need().db.prepare('SELECT id,kind,country,expires_on,created_at,deleted_at FROM noah_identity_seals WHERE id=? AND owner_id=?')

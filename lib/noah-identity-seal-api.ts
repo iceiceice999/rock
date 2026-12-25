@@ -1,16 +1,15 @@
 // /api/noah/profile/seal（作業票 292）。封をした書類を受けて置くだけ。読み戻す道は作らない。
-// 返すのは、種類・国・期限・入れた日・渡した記録（項目の名前だけ）。番号・画像・包んだ鍵は返さない。
+// 返すのは、種類・国・期限・入れた日・渡した記録（項目の名前だけ）。番号・包んだ鍵は返さない。
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { profileBody } from './noah-profile-api.ts';
 import { NOAH_PROFILE_SIGNED_IN_ONLY } from './noah-profile-contract.ts';
-import { NOAH_SEAL_CONSENT_TEXT, NOAH_SEAL_CONSENT_VERSION, NOAH_SEAL_MAX_PART_BYTES, latestSealKey, sealFromBase64, type NoahSealPublicKey } from './noah-identity-seal.ts';
+import { NOAH_SEAL_CONSENT_TEXT, NOAH_SEAL_CONSENT_VERSION, latestSealKey, sealFromBase64, type NoahSealPublicKey } from './noah-identity-seal.ts';
 import type { NoahIdentitySealStore } from './noah-identity-seal-store.ts';
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
-/** 部品 1 つ（5MiB の暗号文を base64 にした物）と JSON の枠。 */
-const MAX_PART_BODY = Math.ceil(NOAH_SEAL_MAX_PART_BYTES / 3) * 4 + 512;
-const MAX_SMALL_BODY = 8192;
+/** 1 回に送れる大きさ。預かるのは文字だけなので、画像が入る大きさは受けない。 */
+const MAX_BODY = 8192;
 /** ブラウザだけの本人（Cookie の保存先）は、本人確認の書類を置けない（NOAH_PROFILE_SIGNED_IN_GROUPS の「本人確認」と同じ）。 */
 const browserOnly = (user: string) => user.startsWith('noah-browser:');
 
@@ -36,13 +35,12 @@ export function createNoahIdentitySealApi(deps: { store: NoahIdentitySealStore; 
       if (request.headers.get(OWNER_SCOPE_HEADER) !== await ownerScopeFor(user)) return json({ error: 'アカウントが変わりました。画面を開き直してください。' }, 409);
       if (browserOnly(user)) return json({ error: NOAH_PROFILE_SIGNED_IN_ONLY }, 403);
       if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return json({ error: '入力の形式を確認してください。' }, 415);
-      const body = await profileBody(request, MAX_PART_BODY);
+      const body = await profileBody(request, MAX_BODY);
       const input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)) as Record<string, unknown> | null;
       if (!input || typeof input !== 'object' || Array.isArray(input)) return json({ error: '操作を確認してください。' }, 400);
       const shape: Record<string, string[]> = { begin: ['envelope', 'consentVersion'], part: ['sealId', 'name', 'data'], commit: ['sealId'], delete: ['sealId'] };
       const keys = shape[String(input.action)];
       if (!keys || Object.keys(input).length !== keys.length + 1 || !keys.every(key => Object.hasOwn(input, key))) return json({ error: '操作を確認してください。' }, 400);
-      if (input.action !== 'part' && body.length > MAX_SMALL_BODY) return json({ error: '送れる大きさを超えています。' }, 413);
       if (input.action === 'begin') await deps.store.begin(user, input.envelope, input.consentVersion);
       if (input.action === 'part') {
         if (typeof input.data !== 'string') return json({ error: '部品を確認してください。' }, 400);

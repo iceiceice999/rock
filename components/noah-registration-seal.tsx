@@ -1,6 +1,6 @@
 'use client';
-// 登録の画面で、投函口の箱（封をした本人確認の書類）を「この売り場に出す」と本人が選ぶ所（R-noah-registration-agent-01・02、W-noah-registration-agent-1・3）。
-// 最初は「出さない」。選んで登録を押した時だけ、その登録の 1 回に、封をしたまま渡る。番号も画像も、この画面には出ない。
+// 登録の画面で、投函口の箱（封をした身分証の番号）を「この売り場に出す」と本人が選ぶ所（R-noah-registration-agent-01・02、W-noah-registration-agent-1・3）。
+// 最初は「出さない」。選んで登録を押した時だけ、その登録の 1 回に、封をしたまま渡る。番号は、この画面には出ない。
 import { useEffect, useState } from 'react';
 import { sealBasisFresh, type NoahSealKind } from '@/lib/noah-identity-seal';
 import type { RegistrationProvider } from '@/lib/noah-registration-contract';
@@ -35,7 +35,7 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
   const usable = offer ? seals.filter(seal => seal.expiresOn >= today) : [];
   const names = fields.map(field => t(field.label)).join('・');
   return <div className={styles.fieldRow} data-registration-seal>
-    {usable.length > 0 && <label><span>{t('この売り場に出す書類')}</span>
+    {usable.length > 0 && <label><span>{t('この売り場に出す番号')}</span>
       <select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
         <option value="">{t('出さない')}</option>
         {usable.map(seal => <option key={seal.id} value={seal.id}>{t('{kind} {country}（期限 {date}）を出す', { kind: t(KINDS[seal.kind as NoahSealKind] ?? seal.kind), country: seal.country, date: seal.expiresOn })}</option>)}
