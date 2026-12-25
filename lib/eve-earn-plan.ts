@@ -9,7 +9,7 @@
 import capabilities from '../data/noah-business-capabilities.json' with { type: 'json' };
 import { roles as revenueRoles } from './eve-revenue-roles.ts';
 import {
-  NOAH_ACCOUNTS, NOAH_CAPABILITIES, noahAccountGain, noahAccountKit, noahBlueprintReady, noahPlanBlueprints,
+  NOAH_ACCOUNTS, NOAH_BUILTIN_CAPABILITIES, NOAH_CAPABILITIES, noahAccountGain, noahAccountKit, noahBlueprintReady, noahPlanBlueprints,
   type NoahBlueprintPlan, type NoahCapability, type NoahVerifiedCapabilities,
 } from './noah-business.ts';
 import { noahVenue, venueSendMode } from './noah-hands.ts';
@@ -72,6 +72,13 @@ export type EveEarnPlan = {
   needSkill: boolean;
 };
 
+/**
+ * 試作が止まる所（W-eve-earn-phrase-3。読みの 7）。始められる工程が終わった後に、次に来る工程と、進めない理由。
+ * yours: 本人がする工程。gap: まだ Eve ができない工程。outside: 外へ出す工程（応募・公開・出品など）。本人の許し（委任状）が要る。
+ */
+export type EveEarnStopWhy = 'yours' | 'gap' | 'outside';
+export type EveEarnStop = { text: string; place?: string; why: EveEarnStopWhy };
+
 export const EVE_EARN_LIMIT = 3;
 export const EVE_EARN_PICKS = [
   { id: 'writing', label: '文章を書く' }, { id: 'design', label: '絵やデザインを作る' },
@@ -108,6 +115,8 @@ type Candidate = {
   /** 持っていない売り場ごとの、要る登録情報。 */
   needs: ReadonlyMap<string, readonly EveEarnNeed[]>;
   steps: string[]; yours: EveEarnOption['yours']; gaps: string[];
+  /** 始められる工程の次に来て、進めない工程（設計図の順）。 */
+  stops: EveEarnStop[];
   /** まだ Eve ができない所と、本人がする工程の数。並べる時に使う。 */
   work: number;
 };
@@ -122,12 +131,13 @@ function allowed(plan: NoahBlueprintPlan): boolean {
   return !personNeeded({ title: plan.label, body: plan.steps.map((step) => step.label).join('\n') });
 }
 
-/** 何も待たずに始められる工程。本人の操作・登録・確かめていない能力で止まる所まで。 */
-function startSteps(plan: NoahBlueprintPlan): string[] {
+/** 何も待たずに始められる工程（steps）と、その次に来て進めない工程（stops）。本人の操作・登録・確かめていない能力で止まる所まで。 */
+function startSteps(plan: NoahBlueprintPlan): { steps: string[]; stops: EveEarnStop[] } {
   const done = new Set<string>(), labels: string[] = [];
   for (;;) {
-    const next = noahBlueprintReady(plan.steps, done).filter((step) => step.kind === 'auto' && step.capability && START.has(step.capability) && hasTools(step.capability));
-    if (!next.length) return labels;
+    const ready = noahBlueprintReady(plan.steps, done);
+    const next = ready.filter((step) => step.kind === 'auto' && step.capability && START.has(step.capability) && hasTools(step.capability));
+    if (!next.length) return { steps: labels, stops: ready.flatMap((step) => stopOf(step)) };
     for (const step of next) { done.add(step.id); labels.push(step.label); }
   }
 }
@@ -145,13 +155,28 @@ function sendOf(account: string): EveEarnSend | null {
   return mode !== 'owner-manual' ? null : venueSendMode(venue, true) === 'owner-device' ? 'consent' : 'owner';
 }
 
+type PlanStep = NoahBlueprintPlan['steps'][number];
+/** 本人がする工程 1 つを、画面の文にする。売り場の登録は、売り場の名前と、確かめてある時だけ顔の撮影を足す。 */
+function ownerSteps(step: PlanStep): EveEarnOption['yours'] {
+  if (!step.id.startsWith('signup:') || !step.account) return [{ text: step.label }];
+  const place = PLACE.get(step.account)!;
+  return [{ text: '{place}に登録する', place }, ...(LIVE.has(step.account) ? [{ text: '{place}の本人確認で、顔を撮影する', place }] : [])];
+}
 /** 本人がする工程。設計図の auto でない工程の全部を、設計図の順で。 */
 function yourSteps(plan: NoahBlueprintPlan): EveEarnOption['yours'] {
-  return plan.steps.filter((step) => step.kind !== 'auto').flatMap((step): EveEarnOption['yours'] => {
-    if (!step.id.startsWith('signup:') || !step.account) return [{ text: step.label }];
-    const place = PLACE.get(step.account)!;
-    return [{ text: '{place}に登録する', place }, ...(LIVE.has(step.account) ? [{ text: '{place}の本人確認で、顔を撮影する', place }] : [])];
-  });
+  return plan.steps.filter((step) => step.kind !== 'auto').flatMap(ownerSteps);
+}
+/**
+ * 進めない工程 1 つの、理由。本人の工程は yours。確かめた部品が無い工程は gap。
+ * 部品はあるが、一言で進めてよい工程（START）に無い物は、外へ出す工程なので outside。
+ */
+function stopOf(step: PlanStep): EveEarnStop[] {
+  if (step.kind !== 'auto') return ownerSteps(step).slice(0, 1).map((item) => ({ ...item, why: 'yours' as const }));
+  const known = !step.capability || NOAH_BUILTIN_CAPABILITIES.includes(step.capability) || hasTools(step.capability);
+  // 売り場の名前で始まる工程（規約を確かめる、など）は、名前を {place} に分ける（売り場の数だけ、訳を持たない）。
+  const place = step.account ? PLACE.get(step.account) : undefined;
+  const named = place && step.label.startsWith(place) ? { text: `{place}${step.label.slice(place.length)}`, place } : { text: step.label };
+  return [{ ...named, why: known ? 'outside' : 'gap' }];
 }
 
 /**
@@ -177,8 +202,8 @@ function candidates(accounts: readonly string[]): Candidate[] {
       if (!wanted.every(isNeed)) return [];
       needs.set(account, wanted);
     }
-    const steps = startSteps(plan);
-    return steps.length ? [{ plan, kind: KIND[plan.model as keyof typeof KIND], needs, steps, yours: yourSteps(plan), gaps: plan.gaps.map((gap) => NOAH_CAPABILITIES[gap].label),
+    const { steps, stops } = startSteps(plan);
+    return steps.length ? [{ plan, kind: KIND[plan.model as keyof typeof KIND], needs, steps, stops, yours: yourSteps(plan), gaps: plan.gaps.map((gap) => NOAH_CAPABILITIES[gap].label),
       // 顔の撮影は、確かめた売り場だけに印がある。数に入れると、確かめていない売り場が得をするので、ここでは数えない。
       work: plan.gaps.length + plan.steps.filter((step) => step.kind !== 'auto').length }] : [];
   });
@@ -259,4 +284,13 @@ export function eveEarnPlan(facts: EveEarnFacts, pick?: string | null): EveEarnP
     gains: open ? gainsOf(list.map((item) => item.candidate.plan), facts) : [],
     needSkill: open && !empty && known.length === 0,
   };
+}
+
+/**
+ * 試作が止まる所は、この 1 つの関数が決める（W-eve-earn-phrase-3）。稼ぎ方の番号（EveEarnOption の id）と、つながっている売り場から、
+ * 始められる工程の次に来て、進めない工程を、設計図の順で返す。知らない番号の時は空。モデルの返事からは決めない。
+ * 次の組（W-eve-earn-phrase-6）は、ここの why が outside の工程で、委任状を見せる。
+ */
+export function eveEarnStop(id: string, accounts: readonly string[]): EveEarnStop[] {
+  return (candidates(accounts).find((candidate) => candidate.plan.id === id)?.stops ?? []).map((stop) => ({ ...stop }));
 }

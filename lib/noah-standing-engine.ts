@@ -46,6 +46,11 @@ export type NoahStandingEngineDeps = {
   open?: boolean;
   /** 手（作業票 293。lib/noah-hands-runner.ts）。設定 NOAH_HANDS が閉じている間は渡さない（渡さない時の動きは、今と 1 バイトも変わらない）。 */
   hands?: StandingHands;
+  /**
+   * 始める前の、Agent ごとの確かめ（W-eve-earn-phrase-3。lib/eve-earn-agent.ts の eveEarnPreflight）。
+   * 理由の符号を返した時は、その理由で「確かめが要ります」にして、始めない。null・例外の時と、渡さない時の動きは、今と 1 バイトも変わらない。
+   */
+  preflight?: (agent: StandingAgentRow) => Promise<'authorize' | null>;
 };
 type Scope = { ownerId?: string };
 /** trigger が 'new' の schedule は「新しい事があった時だけ」の合図。無い時は、時刻が来たら動く（今までの予定）。 */
@@ -197,6 +202,10 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     const inspected = await deps.runtime.inspect(agent.ownerId, agent.agentId);
     if (!inspected.connected || inspected.connectionId !== agent.connectionId) { await attention(agent, 'connection'); return 'attention'; }
     if (inspected.digest !== agent.profileDigest) { await attention(agent, 'version'); return 'attention'; }
+    if (deps.preflight) {
+      const stop = await deps.preflight(agent).catch(() => null);
+      if (stop) { await attention(agent, stop); return 'attention'; }
+    }
     const runId = uuid();
     if (!await store.claimRunning(agent.ownerId, agent.agentId, runId, now)) return 'busy-owner';
     const events = await store.claimEvents(agent.ownerId, agent.agentId, runId, now, L.eventsPerRun);

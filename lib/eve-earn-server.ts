@@ -1,14 +1,48 @@
 import { env } from 'cloudflare:workers';
-import { createEveEarnApi } from './eve-earn-api';
+import { createEveEarnAgent, EveEarnBlocked, eveEarnPreflight, type EveEarnAgent } from './eve-earn-agent';
+import { createEveEarnAction, createEveEarnApi, eveEarnFacts, type EveEarnDependencies } from './eve-earn-api';
 import { database, requestUser } from './fund-store';
+import { NoahAgentError } from './noah-agent-upload';
 import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
+import { PERSONAL_AGENT_CAP, personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
 import { createNoahSnsStore } from './noah-sns-store';
+import { noahStandingService, type NoahStandingParts as StandingParts } from './noah-standing-server';
 
-/** 設定・本人の確かめ・登録情報・つながっている場所をつなぐ。運転の記録（run）は、次の組 W-eve-earn-phrase-3 でつなぐ。 */
-export const eveEarnRequest = (request: Request) => {
+/**
+ * 「稼ぐ」の Agent を、続けて任せる仕組みの上に組む（W-eve-earn-phrase-3）。本体・置き場・暗号は、続けて任せる仕組みと同じ物。
+ * 自分用 Agent は、今ある置き場（personalAgents）に、今ある保存の上限で作る。クラウドへつなぐ時も、続けて任せる時も、本人の任せ方を確かめる。
+ */
+function earnAgent(parts: StandingParts): EveEarnAgent {
+  const records = personalAgents(parts.db);
+  // 任せ方が「毎回の確認」（409）・「任せない」か全部の停止（403）の時は、理由を付けて止める。ほかの失敗は、そのまま上へ。
+  const blocked = (status: number, confirmation: boolean) => {
+    if (status === 409 && confirmation) throw new EveEarnBlocked('confirm');
+    if (status === 403) throw new EveEarnBlocked('denied');
+  };
+  return createEveEarnAgent({
+    store: parts.store, engine: parts.engine, cipher: parts.cipher, now: Date.now, uuid: () => crypto.randomUUID(),
+    records: {
+      get: (owner, id) => records.get(owner, id),
+      create: (owner, id, plan) => records.create(owner, records.record(id, plan, plan.name), PERSONAL_AGENT_CAP),
+    },
+    inspect: (owner, agentId) => parts.runtime.inspect(owner, agentId),
+    async connect(owner, agentId, id) {
+      const outcome = await parts.runtime.connect(owner, agentId, id);
+      blocked(outcome.status, outcome.confirmationRequired);
+      if (outcome.status < 200 || outcome.status >= 300) throw new Error('connect-unavailable');
+    },
+    async authorize(owner, digest) {
+      try { await parts.authorize(owner, digest); }
+      catch (error) { if (error instanceof NoahAgentError) blocked(error.status, true); throw error; }
+    },
+  });
+}
+
+/** 設定・本人の確かめ・登録情報・つながっている場所。 */
+function dependencies(parts: StandingParts | null): EveEarnDependencies {
   const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string };
-  return createEveEarnApi({
+  return {
     setting: config.EVE_EARN_PHRASE,
     authenticate: requestUser,
     operator: (owner) => noahIsOperator(owner, config),
@@ -17,6 +51,20 @@ export const eveEarnRequest = (request: Request) => {
       try { return (await createNoahSnsStore({ db: database() }).listAccounts(owner)).filter((account) => account.status === 'active').map((account) => account.provider); }
       catch { return []; } // つながりが読めない時は、つながっていない物として選ぶ。
     },
+    agent: parts ? earnAgent(parts) : null,
     now: Date.now,
-  })(request);
+  };
+}
+
+/** GET /api/eve/earn。運転の様子は、続けて任せる仕組みが開いていて、印の列がある時だけ付く。 */
+export const eveEarnRequest = (request: Request) => {
+  const standing = noahStandingService();
+  return createEveEarnApi(dependencies('parts' in standing ? standing.parts : null))(request);
 };
+
+/** 「続けて任せる」の口の操作 earn（lib/noah-standing-server.ts が、要る時に読み込んで呼ぶ）。本人は、その口が確かめた物。 */
+export const eveEarnAct = (parts: StandingParts, owner: string, body: Record<string, unknown>) => createEveEarnAction(dependencies(parts))(owner, body);
+
+/** 続けて任せる本体の、始める前の確かめ（「稼ぐ」の印の Agent だけに呼ばれる）。登録情報の利用を止めた人の分は、始めない。 */
+export const eveEarnPreflightFor = (agent: { ownerId: string }) =>
+  eveEarnPreflight({ reuse: async (owner) => eveEarnFacts((await noahProfileStore().load(owner)).profile, [], Date.now()).reuse })(agent);

@@ -28,6 +28,11 @@ export type NoahStandingApiDeps = {
   /** 本人の任せ方（run）。確認が要る時は NoahAgentError 409 を投げる。 */
   authorize: (owner: string, digest: string) => Promise<void>;
   closedRuns: (owner: string) => Promise<boolean>;
+  /**
+   * 操作 earn（W-eve-earn-phrase-3。「稼ぎたい」は、続けて任せる Agent を 1 つ作って起こす。lib/eve-earn-api.ts の createEveEarnAction）。
+   * 返すのは、結果の符号。開いていない人・形の合わない求めには null（知らない操作と同じ返事になる）。渡さない時の動きは、今と同じ。
+   */
+  earn?: (owner: string, body: Record<string, unknown>) => Promise<string | null>;
   now?: () => number;
   uuid?: () => string;
 };
@@ -49,6 +54,7 @@ const KEYS: Record<string, string[]> = {
   forget: ['agentId', 'path'],
   cancelTimer: ['timerId', 'revision'],
   pump: [],
+  earn: ['op', 'sendId', 'timeZone', 'pick', 'optionId'],
 };
 const revisionOf = (value: unknown) => (Number.isSafeInteger(value) && (value as number) >= 1 ? value as number : fail('版を確認してください。'));
 const agentIdOf = (value: unknown) => (noahCloudId(value) ? value : fail('Agent を確認してください。'));
@@ -247,6 +253,12 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       if (!timer || timer.setBy !== 'agent') fail('予定が見つかりません。', 404);
       if (!await store.cancelFollowUp(owner, timer!.id, revision, now())) fail('他の所で変わりました。読み直してください。', 409);
       return { agentId: timer!.agentId };
+    }
+    if (action === 'earn') {
+      // Agent の番号は受け取らない。動かすのは、確かめた本人の「稼ぐ」の Agent だけ。
+      const earn = deps.earn ? await deps.earn(owner, b) : null;
+      if (earn === null) fail('操作を確認してください。');
+      return { result: { earn } };
     }
     // pump
     const pumped = await deps.engine.pump(owner);

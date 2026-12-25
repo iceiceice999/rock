@@ -12,6 +12,8 @@ export class NoahStandingUnavailable extends NoahAgentError {
   constructor() { super('続けて任せる機能は準備中です。', 503); }
 }
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_standing_/u.test(error.message);
+/** 「稼ぐ」の印の列（drizzle/0107_noah_standing_purpose.sql）が、まだ無い。 */
+const missingPurpose = (error: unknown) => error instanceof Error && /no such column: (?:\w+\.)?purpose|no column named purpose/u.test(error.message);
 async function read<T>(work: () => Promise<T>, empty: T): Promise<T> {
   try { return await work(); } catch (error) { if (missing(error)) return empty; throw error; }
 }
@@ -481,6 +483,47 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         ]);
         return changed(results[results.length - 1]);
       });
+    },
+    // ---------------- 「稼ぐ」の印（W-eve-earn-phrase-3。drizzle/0107_noah_standing_purpose.sql） ----------------
+    // 印の列 purpose を読み書きするのは、この 4 つだけ。上の関数は、この列を読まない（列がまだ無い本番でも、今までと同じに動く）。
+    /** 印の列があるか。表か列がまだ無い時は false。 */
+    async purposeReady(): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      try { await d.prepare('SELECT purpose FROM noah_standing_agents LIMIT 1').first(); return true; }
+      catch (error) { if (missing(error) || missingPurpose(error)) return false; throw error; }
+    },
+    /** 本人の、「稼ぐ」の印の Agent（1 人に 1 つ。一意の索引 noah_standing_agents_earn）。無い時と、列が無い時は null。 */
+    async earnAgent(ownerId: string): Promise<StandingAgentRow | null> {
+      const d = readDb(); if (!d) return null;
+      try {
+        const row = await d.prepare(`SELECT ${AGENT_COLUMNS} FROM noah_standing_agents WHERE owner_id = ? AND purpose = 'earn'`).bind(ownerId).first<Row>();
+        return row ? agentOf(row) : null;
+      } catch (error) { if (missing(error) || missingPurpose(error)) return null; throw error; }
+    },
+    /**
+     * 「稼ぐ」の印を付けて on にする（1 つの文）。
+     * enabled: 作った。または、止まっていた同じ Agent を on に戻した（印・回数は残す）。on: もう「稼ぐ」の印で on だった（何も変えない）。
+     * taken: その本人に、ほかの「稼ぐ」の Agent がもうある（一意の索引に当たった）。誤りにしない。呼ぶ側は earnAgent で、今ある物を使う。
+     */
+    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number }): Promise<'enabled' | 'on' | 'taken'> {
+      try {
+        return changed(await db().prepare(`INSERT INTO noah_standing_agents (owner_id, agent_id, state, reason, connection_id, profile_digest, agent_revision, time_zone, daily_runs, last_opened_at, approved_at, created_at, updated_at, revision, purpose)
+          VALUES (?, ?, 'on', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'earn')
+          ON CONFLICT(owner_id, agent_id) DO UPDATE SET purpose = 'earn', state = 'on', reason = NULL, connection_id = excluded.connection_id, profile_digest = excluded.profile_digest,
+            agent_revision = excluded.agent_revision, time_zone = excluded.time_zone, daily_runs = excluded.daily_runs, fail_streak = 0,
+            last_opened_at = excluded.last_opened_at, approved_at = excluded.approved_at, updated_at = excluded.updated_at, revision = noah_standing_agents.revision + 1
+          WHERE noah_standing_agents.state <> 'on' OR noah_standing_agents.purpose IS NULL`)
+          .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now).run()) ? 'enabled' : 'on';
+      } catch (error) {
+        if (error instanceof Error && /UNIQUE constraint failed/u.test(error.message)) return 'taken';
+        if (missing(error) || missingPurpose(error)) throw new NoahStandingUnavailable();
+        throw error;
+      }
+    },
+    /** 待ちの予定の合図だけを skipped にする（目的を替えた時に、前の目的の依頼で動かさない）。本人の伝言・返事・届いた物は、そのまま残す。 */
+    async skipPendingSchedule(ownerId: string, agentId: string, reason: string, now: number): Promise<number> {
+      return write(async () => (await db().prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = ?, payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND source = 'schedule'`)
+        .bind(reason, now, ownerId, agentId).run()).meta.changes);
     },
   };
   return api;

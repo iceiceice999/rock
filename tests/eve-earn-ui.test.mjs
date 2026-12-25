@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as chatProtocol from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
-import { createEveEarnApi } from '../lib/eve-earn-api.ts';
+import { createEveEarnApi, eveEarnFacts } from '../lib/eve-earn-api.ts';
+import { eveEarnPlan, eveEarnStop } from '../lib/eve-earn-plan.ts';
 import { emptyNoahProfile, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 import * as intent from '../lib/owner-intent.ts';
 import { screen } from './fixtures/noah/screen.mjs';
@@ -219,4 +220,196 @@ await test('押す所は 44px 以上。390px と 1280px ではみ出さない並
   for (const selector of ['\\.ask button', '\\.gains a']) assert.ok(Number(new RegExp(`^${selector} \\{[^}]*min-height: (\\d+)px`, 'mu').exec(css)?.[1]) >= 44, selector);
   assert.match(css, /minmax\(min\(100%, 140px\), 1fr\)/u);
   for (const selector of ['\\.name strong', '\\.options dd', '\\.gains a span', '\\.ask button']) assert.match(css, new RegExp(`^${selector} \\{[^}]*overflow-wrap: anywhere`, 'mu'), selector);
+});
+
+// ---------------- 送ると、「稼ぐ」の Agent が動く（W-eve-earn-phrase-3） ----------------
+// 読む口は本物（lib/eve-earn-api.ts）。「稼ぐ」の Agent と、続けて任せる口の操作 earn は、状態を持つ偽物（置き場と本体の試験は tests/noah-standing-engine.test.mjs の 37〜46）。
+const NONE = { state: 'none', reason: null, target: null, begun: false, stops: [] };
+function earnWorld({ person = WRITER, earn = NONE, run = null, reply, locale, mount = 'wish', sendId } = {}) {
+  const facts = eveEarnFacts(person, [], NOW), options = eveEarnPlan(facts).options;
+  const world = { earn: { ...earn }, run, posts: [], options, fail: false };
+  /** その稼ぎ方を、今の目的にした様子。 */
+  world.aim = (id, patch = {}) => ({ state: 'on', reason: null, target: id, begun: true, stops: eveEarnStop(id, []), ...patch });
+  const answer = reply ?? ((body) => {
+    if (body.op === 'switch') { world.earn = world.aim(body.optionId, { begun: false }); return 'switched'; }
+    world.earn = world.aim(world.earn.target ?? options[0].id); world.run = { state: 'running', updatedAt: NOW };
+    return body.op === 'resume' ? 'resumed' : 'started';
+  });
+  const api = createEveEarnApi({ setting: 'on', authenticate: async () => 'eve-test', operator: async () => false, profile: async () => person, accounts: async () => [], now: () => NOW,
+    agent: { ready: async () => true, view: async (_owner, ownerScope) => ({ run: world.run, earn: { ...world.earn, ownerScope } }) } });
+  const saved = new Map();
+  const localStorage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => { saved.set(key, value); }, removeItem: (key) => { saved.delete(key); } };
+  const ui = screen({ now: NOW, locale, localStorage, window: { localStorage }, fetch: async ({ method, url, body, headers }) => {
+    if (url.startsWith('/api/eve/earn')) { assert.equal(method, 'GET', url); const response = await api(new Request(`https://avoado.si${url}`)); return { status: response.status, body: await response.json() }; }
+    if (url.startsWith('/api/noah/discover')) return { body: { items: [], total: 0 } };
+    assert.deepEqual([method, url], ['POST', '/api/noah/standing']);
+    world.posts.push({ body, headers });
+    if (world.fail) return { status: 503, body: { error: 'x' } };
+    return { body: { open: true, ownerScope: scope, agents: [], messages: [], result: { earn: answer(body) } } };
+  } });
+  const page = mount === 'wish' ? ui.mount('components/noah-wish-home.tsx#NoahWishView', { wish: '稼ぎたい', helper: null }) : ui.mount('components/eve-earn-plan.tsx#EveEarnInChat', sendId ? { sendId } : {});
+  return { ui, page, world, saved };
+}
+const DOING = /探しています|作っています|作り始めました/u;
+
+await test('受入 1: 「稼ぎたい」とだけ入れて送ると、ほかの入力 0 回で、運転が 1 つ始まる。出るのは、本当の運転の記録だけ', async () => {
+  const { ui, page, world, saved } = earnWorld();
+  await page.flush();
+  assert.equal(world.posts.length, 1, '押さなくても、1 回だけ送る');
+  const [{ body, headers }] = world.posts;
+  assert.deepEqual(Object.keys(body).sort(), ['action', 'op', 'sendId', 'timeZone']);
+  assert.deepEqual([body.action, body.op], ['earn', 'start']);
+  assert.match(body.sendId, /^day:\d{4}-\d{2}-\d{2}$/u);
+  assert.equal(typeof body.timeZone, 'string');
+  assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope, '本人の印を付けて送る');
+  assert.match(page.text(), /Eve が探しています。/u);
+  const first = world.options[0];
+  assert.equal(page.find('em', 'これを作り始めました').length, 1);
+  assert.ok(page.text().indexOf('これを作り始めました') < page.text().indexOf(world.options[1].what), '印は、1 つ目の稼ぎ方に付く');
+  assert.match(page.text(), /この試作が止まる所noteの規約と登録の要件を確かめる（あなたが許すまで、進めません。） → 商品を作る（まだ Eve ができません。） → Xに登録する（あなたがする所です。）/u);
+  assert.equal(page.find('button', 'これに替える').length, world.options.length - 1, 'ほかの候補は、押せば替えられる');
+  assert.equal(first.id, 'digital:ebook:note');
+  assert.equal(saved.get('noah.standing.on'), scope, '画面を開いている間の合図が、この端末で動く');
+  assert.doesNotMatch(page.text(), MONEY);
+  assert.doesNotMatch(page.text(), /hidden@|09000000000|見えない|1234567/u);
+  // 描き直しても、時間がたっても、同じ番号を 2 回送らない。
+  page.render(); await page.flush(); await page.tick(2_000);
+  assert.equal(world.posts.length, 1);
+  assert.ok(ui.calls.every((call) => call.method === 'GET' || call.url === '/api/noah/standing'));
+});
+
+await test('受入 8: 運転の記録が無い時は、「探しています」「作り始めました」を出さない。止まった理由は出す', async () => {
+  // 送れなかった時。
+  const failed = earnWorld();
+  failed.world.fail = true;
+  await failed.page.flush();
+  assert.equal(failed.world.posts.length, 1);
+  assert.doesNotMatch(failed.page.text(), DOING);
+  assert.match(failed.page.text(), /今は始められませんでした。少し後で、もう一度送ってください。/u);
+  assert.equal(failed.saved.has('noah.standing.on'), false);
+  // 受け付けたが、まだ実行が始まっていない時（順番を待っている）。
+  const waiting = earnWorld({ reply: () => 'started' });
+  await waiting.page.flush();
+  assert.doesNotMatch(waiting.page.text(), DOING);
+  assert.match(waiting.page.text(), /受け付けました。順番が来たら、作り始めます。/u);
+  // 任せ方・数の上限で始められない時は、理由と、直す所への道を出す。
+  for (const [result, text] of [['confirm', /任せ方の設定で、続けて任せられません。設定を変えると、始められます。/u], ['denied', /任せ方の設定で、続けて任せられません。/u], ['full', /任せている Agent の数が上限です。1 つやめると、始められます。/u]]) {
+    const blocked = earnWorld({ reply: () => result });
+    await blocked.page.flush();
+    assert.match(blocked.page.text(), text);
+    assert.doesNotMatch(blocked.page.text(), DOING);
+    assert.equal(blocked.page.find('a', '登録情報の画面を開く').length, result === 'full' ? 0 : 1);
+  }
+  // 実行が終わった後は、「探しています」を出し続けない。止まる所は、出したまま。
+  const done = earnWorld();
+  await done.page.flush();
+  assert.match(done.page.text(), /Eve が探しています。/u);
+  done.world.run = { state: 'stopped', updatedAt: NOW + 60_000 };
+  await done.page.tick(15_000);
+  assert.doesNotMatch(done.page.text(), /探しています/u);
+  assert.match(done.page.text(), /これを作り始めました/u);
+  assert.match(done.page.text(), /この試作が止まる所/u);
+  assert.equal(done.world.posts.length, 1, '読み直すだけ。送り直さない');
+});
+
+await test('動かす場所の用意を待つ間は、同じ番号で送り直す。用意ができたら始まる', async () => {
+  let turn = 0;
+  const { page, world } = earnWorld({ reply: (body) => { turn += 1; if (turn < 3) return 'connecting'; world.earn = world.aim(world.options[0].id); world.run = { state: 'running', updatedAt: NOW }; return body.op === 'start' ? 'started' : 'x'; } });
+  await page.flush();
+  assert.equal(world.posts.length, 1);
+  assert.match(page.text(), /始める用意をしています。少し待ってください。/u);
+  assert.doesNotMatch(page.text(), DOING);
+  await page.tick(3_000);
+  assert.equal(world.posts.length, 2);
+  await page.tick(3_000);
+  assert.equal(world.posts.length, 3);
+  assert.equal(new Set(world.posts.map((post) => post.body.sendId)).size, 1, '同じ番号');
+  assert.match(page.text(), /Eve が探しています。/u);
+  await page.tick(60_000);
+  assert.equal(world.posts.length, 3, '始まった後は、送らない');
+  // 用意が終わらない時は、決めた回数で送るのをやめる。
+  const stuck = earnWorld({ reply: () => 'connecting' });
+  await stuck.page.flush();
+  await stuck.page.tick(120_000);
+  assert.equal(stuck.world.posts.length, 6);
+});
+
+await test('本人が止めた物は、一言で開けない。「また始める」を 1 回押すと動く。やめた物も同じ', async () => {
+  for (const [reason, text] of [['owner', /あなたが止めています。/u], ['stopped', /あなたがやめました。/u], ['failures', /止まっています。確かめてから、また始められます。/u]]) {
+    const { page, world } = earnWorld({ earn: { state: 'paused', reason, target: 'digital:ebook:note', begun: true, stops: eveEarnStop('digital:ebook:note', []) } });
+    await page.flush();
+    assert.equal(world.posts.length, 0, reason);
+    assert.match(page.text(), text);
+    assert.doesNotMatch(page.text(), /探しています/u);
+    assert.equal(page.find('button', 'これに替える').length, reason === 'stopped' ? 0 : world.options.length - 1);
+    await page.click('また始める');
+    assert.deepEqual(world.posts.map((post) => post.body.op), ['resume']);
+    assert.match(page.text(), /Eve が探しています。/u);
+    assert.equal(page.find('button', 'また始める').length, 0);
+  }
+  const { page, world } = earnWorld({ earn: { state: 'attention', reason: 'authorize', target: null, begun: false, stops: [] } });
+  await page.flush();
+  assert.equal(world.posts.length, 0);
+  assert.equal(page.find('button', 'また始める').length, 1);
+});
+
+await test('別の候補を押すと、その番号で替える。前の試作は残ると言う。今の目的に、替える所は出さない', async () => {
+  const { page, world } = earnWorld({ earn: { state: 'on', reason: null, target: 'digital:ebook:note', begun: true, stops: eveEarnStop('digital:ebook:note', []) } });
+  await page.flush();
+  assert.deepEqual(world.posts.map((post) => post.body.op), ['start'], 'もう動いている時は、作らずに、出来事を 1 つ入れる');
+  const second = world.options[1];
+  await page.press(page.find('button', 'これに替える')[0]);
+  assert.deepEqual(world.posts.at(-1).body.op, 'switch');
+  assert.equal(world.posts.at(-1).body.optionId, second.id);
+  assert.match(page.text(), /次の回から、替えた物を作ります。前の試作は、そのまま残ります。/u);
+  assert.equal(page.find('button', 'これに替える').length, world.options.length - 1);
+  assert.equal(page.find('em', 'これを作り始めました').length, 0, '替えた先は、実行が始まるまで「作り始めました」と言わない');
+  assert.match(page.text(), /この試作が止まる所/u);
+  // 今の目的が、今の選び出しに無い時も、止まる所と理由は出る（受入 13）。
+  const away = earnWorld({ earn: { state: 'on', reason: null, target: 'gig:app:coconala', begun: true, stops: [{ text: '出品する', why: 'yours' }, { text: '募集に応募する', why: 'gap' }] }, reply: () => 'woken' });
+  await away.page.flush();
+  assert.match(away.page.text(), /この試作が止まる所出品する（あなたがする所です。） → 募集に応募する（まだ Eve ができません。）/u);
+});
+
+await test('登録情報の利用を止めた人: 無ければ送らない。動いている時だけ送って、止めてもらう。同意の画面への道を出す', async () => {
+  const halted = { ...WRITER, consents: [] };
+  const none = earnWorld({ person: halted });
+  await none.page.flush();
+  assert.equal(none.world.posts.length, 0);
+  assert.equal(none.page.find('a', '登録情報の画面を開く').length, 1);
+  const running = earnWorld({ person: halted, earn: { state: 'on', reason: null, target: 'digital:ebook:note', begun: true, stops: [] }, reply: () => { running.world.earn = { state: 'attention', reason: 'authorize', target: 'digital:ebook:note', begun: true, stops: [] }; return 'consent'; } });
+  await running.page.flush();
+  assert.deepEqual(running.world.posts.map((post) => post.body.op), ['start']);
+  assert.equal(running.page.find('button', 'また始める').length, 0, '同意の前は、また始められない');
+  assert.equal(running.page.find('a', '登録情報の画面を開く').length, 1);
+  assert.doesNotMatch(running.page.text(), /探しています/u);
+});
+
+await test('Eve の相談: 送った一言の番号で、1 回だけ数える。番号が無い時は、その日で 1 つ', async () => {
+  const chat = earnWorld({ mount: 'chat', sendId: 'm7' });
+  await chat.page.flush();
+  assert.deepEqual(chat.world.posts.map((post) => post.body.sendId), ['say:m7']);
+  const plain = earnWorld({ mount: 'chat' });
+  await plain.page.flush();
+  assert.match(plain.world.posts[0].body.sendId, /^day:2026-12-25$/u);
+  const odd = earnWorld({ mount: 'chat', sendId: 'a b/c' });
+  await odd.page.flush();
+  assert.match(odd.world.posts[0].body.sendId, /^day:/u, '形の合わない番号は使わない');
+});
+
+await test('「稼ぐ」の Agent の様子も、ほかの言葉で出る。足した押す所は 44px 以上', async () => {
+  for (const earn of [NONE, { state: 'paused', reason: 'owner', target: 'digital:ebook:note', begun: true, stops: eveEarnStop('digital:ebook:note', []) }]) {
+    const { page } = earnWorld({ locale: 'en', earn });
+    await page.flush();
+    assert.doesNotMatch(page.text(cards(page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
+  }
+  for (const reply of ['connecting', 'confirm', 'full', 'switched']) {
+    const { page } = earnWorld({ locale: 'en', reply: () => reply });
+    await page.flush();
+    assert.doesNotMatch(page.text(cards(page)[0]), /[ぁ-んァ-ヶ一-龠]/u, reply);
+  }
+  const css = readFileSync(new URL('../components/eve-earn-plan.module.css', import.meta.url), 'utf8');
+  assert.ok(Number(/^\.act \{[^}]*min-height: (\d+)px/mu.exec(css)?.[1]) >= 44);
+  for (const selector of ['\\.act', '\\.loose dd']) assert.match(css, new RegExp(`^${selector} \\{[^}]*overflow-wrap: anywhere`, 'mu'), selector);
+  assert.match(css, /^\.act \{[^}]*max-width: 100%/mu);
 });

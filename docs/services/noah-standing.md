@@ -40,3 +40,7 @@
 4. 止める時は、`NOAH_STANDING` を外して配備し直す。予定・記憶・知らせは残る。開け直すと、続きから進む。
 
 - 2026-12-14: 外へ書く段（Agent の「手」・委任状・門・手の記録）は [手](noah-hands.md)（作業票 293。設定 `NOAH_HANDS`、閉じたまま）。
+- 2026-12-25: 「稼ぐ」の印（W-eve-earn-phrase-3）。`noah_standing_agents` に、印の列 `purpose`（空か `earn`）と、`purpose = 'earn'` の行を本人 1 人に 1 つに縛る一意の索引 `noah_standing_agents_earn` を足した（`drizzle/0107_noah_standing_purpose.sql`。足すだけ。今ある行は空のままで、動きは変わらない。本番には、まだ当てていない）。
+  - 入口に、操作 `earn` を足した（`{ action: 'earn', op: 'start'｜'resume'｜'switch', sendId, timeZone?, pick?, optionId? }`）。中身は [願いの入口の 6](noah-wish.md)。Agent の番号は受け取らない。設定 `EVE_EARN_PHRASE` がその人に閉じている時・印の列が無い時は、知らない操作と同じ返事（400）。
+  - 本体に、始める前の確かめ（`preflight`）を足した。「稼ぐ」の印の Agent が、登録情報の利用を止めた人の物なら、始めずに「確かめが要ります（任せ方）」にする。ほかの Agent では、印を 1 回読むだけで、動きは変わらない。
+  - 今ある読み方・書き方は、印の列を読まない。列がまだ無い置き場でも、今までと同じに動く。
