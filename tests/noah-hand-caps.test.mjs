@@ -231,6 +231,39 @@ void test('同じ募集に応募できる人は 3 人まで。4 人目は鍵を�
   assert.equal(await claim('coconala_300'), true);
 });
 
+void test('送らずに閉じた応募は、3 人の枠にも、売り場の 24 時間の数にも数えない。結果不明と送った物は数える。本人の 2 回目は、変わらず出ない', async (t) => {
+  const f = fixture(t);
+  await f.entrust(); await f.agree({ acks: ACK, destinations: DESTINATIONS }); await f.readAll(['coconala_100', 'coconala_101', 'coconala_102']);
+  /** ほかの人の手の記録と鍵を 1 組置く。 */
+  const taken = (owner, posting, state) => {
+    const id = f.uuid();
+    f.sql.prepare(`INSERT INTO noah_hand_calls (id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at)
+      VALUES (?, ?, ?, ?, 0, 'earn.proposal.send', 'coconala-requests', ?, ?, NULL, 'run', NULL, ?, ?, ?)`).run(id, owner, AGENT, f.uuid(), `coconala_${posting}`, 'b'.repeat(64), state, f.time(), state === 'claimed' ? null : f.time());
+    f.sql.prepare('INSERT INTO noah_hand_applications (owner_id, venue, posting, call_id, taken_at) VALUES (?, ?, ?, ?, ?)').run(owner, 'coconala', posting, id, f.time());
+  };
+  for (const [i, state] of ['failed', 'failed', 'failed', 'sent', 'unknown'].entries()) taken(`owner-${i}`, '100', state);
+  for (const [i, state] of ['claimed', 'sent', 'unknown'].entries()) taken(`owner-${i}`, '101', state);
+  assert.equal((await f.handsStore.application(OWNER, 'coconala-requests', 'coconala_100', f.time())).owners, 2);
+  assert.equal((await f.handsStore.application(OWNER, 'coconala-requests', 'coconala_101', f.time())).owners, 3);
+  await f.round(reply(SEND('coconala_101'), SEND('coconala_100')));
+  assert.deepEqual(f.sends(`owner_id = '${OWNER}'`).map((r) => [r[0], r[2], r[3]]), [['coconala_101', 'cap', 'skipped'], ['coconala_100', null, 'sent']]);
+  // 売り場の 24 時間の数（始めの 7 日は 1 件）: 送らずに閉じた後は、同じ日に、別の募集へ出せる。閉じた募集へは、もう出せない。
+  const states = [];
+  const g = fixture(t, { executors: { 'earn.proposal.send': async () => ({ state: states.shift(), summary: '' }) } });
+  await g.entrust(); await g.agree({ acks: ACK, destinations: DESTINATIONS }); await g.readAll(['coconala_100', 'coconala_101', 'coconala_102']);
+  states.push('failed', 'sent');
+  await g.round(reply(SEND('coconala_100'), SEND('coconala_101'), SEND('coconala_102')));
+  assert.deepEqual(g.sends(), [['coconala_100', 'run', null, 'failed'], ['coconala_101', 'run', null, 'sent'], ['coconala_102', 'skip', 'cap', 'skipped']]);
+  await g.round(reply(SEND('coconala_100')));
+  assert.deepEqual(g.sends().at(-1), ['coconala_100', 'skip', 'already', 'skipped']);
+  assert.deepEqual(await g.handsStore.application(OWNER, 'coconala-requests', 'coconala_100', g.time()), { held: true, owners: 0, venueTaken: 1, venueFirstAt: g.time() });
+  // 結果不明は、送ったかもしれないので数える。
+  const h = fixture(t, { executors: { 'earn.proposal.send': async () => ({ state: 'unknown', summary: '' }) } });
+  await h.entrust(); await h.agree({ acks: ACK, destinations: DESTINATIONS }); await h.readAll(['coconala_100', 'coconala_101']);
+  await h.round(reply(SEND('coconala_100'), SEND('coconala_101')));
+  assert.deepEqual(h.sends().map((r) => r[2]), [null, 'cap']);
+});
+
 void test('門の先の確かめ: 鍵を持っている → already。人数か売り場の数に達した → cap。様子が無い時（表が無い時）は、前と同じ', async () => {
   const now = Date.UTC(2026, 11, 14, 3);
   const mandate = { id: 'm', ownerId: OWNER, agentId: AGENT, designDigest: 'd'.repeat(64), hands: ['earn.proposal.send'], level: 'none', destinations: ['coconala-requests'], future: 'auto', sendsPerDay: 10, signupsPerMonth: 5, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: now - 1000, expiresAt: handMonthsLater(now, 12), revokedAt: null };
