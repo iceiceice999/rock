@@ -1,8 +1,6 @@
-## 2026-12-26
+## 2026-12-25
 - Agent の手の中心: 応募の送り方（本人が送る・任せる）、委任状の範囲・期限の知らせ・延ばす、ブレーキ（`lib/noah-hands-rule.ts`・`lib/noah-hand-terms.ts`・`lib/noah-hand-gate.ts`）。設定 `NOAH_HANDS` は閉じたまま。migration `0140_noah_hand_applications`（足すだけ。本番には未適用。[PR #454](https://github.com/iceiceice999/rock/pull/454)）。
 - 受注の後の手: 返信・納品・入金の読み戻しと着金の照合（`lib/noah-hands-after-service.ts`・`lib/noah-hands-after-store.ts`）。売り場の公式の口がまだ無いので、返信と納品は全部、本人が送る一覧に入る。設定 `NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING` は閉じたまま。migration `0141_noah_hand_after`（足すだけ。本番には未適用。[PR #454](https://github.com/iceiceice999/rock/pull/454)）。
-
-## 2026-12-25
 - 応援の上乗せ: 決済の実費を応援に足す（既定は入り。切れる）。返金は応援と上乗せの対で返す（`lib/noah-support-store.ts`・`components/noah-support-line.tsx`）。設定 `NOAH_SUPPORT`・`NOAH_AKIRA` は閉じたまま（[PR #451](https://github.com/iceiceice999/rock/pull/451)）。
 - 取り分の見分けと専用 Linux の送金（`lib/sky-package-kind.ts`・`lib/sky-linux-billing.ts`）: 作者への送金は寄港日だけ。main に入った時から、専用 Linux は、取り分 0% の有料の Agent の仕事を受ける時に 409 で断り、Stripe の買い切りは、利用者の Agent と種類が決まらない包みを新しく売らない。請求の設定 `SKY_LINUX_BILLING_ENABLED` は閉じたまま（[PR #451](https://github.com/iceiceice999/rock/pull/451)）。
 - 工程ごとのモデル: Web の Eve の設計案に、手順ごとの仕事の種類・モデル・理由と、使った計算の目安を出す（`lib/eve-engine-router.ts`・`components/eve-design-engines.tsx`）。この表示は設定の後ろに無い。棚から選ぶ `EVE_SHELF_SELECT`・`EVE_SHELF_SPONSOR` は閉じたまま（[PR #451](https://github.com/iceiceice999/rock/pull/451)）。
