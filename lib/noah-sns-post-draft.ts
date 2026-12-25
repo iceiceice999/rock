@@ -9,16 +9,25 @@ import { noahSnsFold, noahSnsHasControl, noahSnsReplyLength, NOAH_SNS_NEVER, NOA
 export const NOAH_SNS_POST_STATES = ['draft', 'scheduled', 'sending', 'posted', 'unknown', 'failed', 'cancelled'] as const;
 export type NoahSnsPostState = (typeof NOAH_SNS_POST_STATES)[number];
 export const NOAH_SNS_POST_CONFIRMATION = 'noah-sns-post/1';
-/** 数は候補である（変えるのは本人）。 */
-export const NOAH_SNS_POST_LIMITS = { lateMs: 60 * 60_000, stuckMs: 10 * 60_000, horizonDays: 90, active: 50, perAccountDay: 10, tickPerProvider: 10, tickMs: 20_000, sweep: 30 } as const;
+/**
+ * 数は候補である（変えるのは本人）。perAccountDay は、1 人・1 アカウント・1 日に出せる数（候補）。各社の上限より前で止めるため。
+ * 各社の上限の数は、公式の文書で未確認。確かめた数がこれより小さい SNS では、下げてから開ける。
+ */
+export const NOAH_SNS_POST_LIMITS = { lateMs: 60 * 60_000, stuckMs: 10 * 60_000, confirmMs: 60 * 60_000, horizonDays: 90, active: 50, perAccountDay: 10, tickPerProvider: 10, tickMs: 20_000, sweep: 30 } as const;
+/** 予約投稿を使えない SNS の理由（画面とサーバーで同じ文）。 */
+export const NOAH_SNS_POST_UNCHECKED = 'この SNS に投稿する口を、公式の文書でまだ確かめていないので、予約投稿は使えません。';
+export const NOAH_SNS_POST_WAITING = 'この SNS は公式の口の準備を待っているので、予約投稿はまだ使えません。';
 /** 出せなかった・分からない理由（画面に出す文）。知らない符号は、分からないとだけ言う。 */
 const REASONS: Record<string, string> = {
   late: '決めた時刻から 1 時間より遅れたので、出しませんでした。', stuck: '送っている途中で切れました。出たかどうかは、SNS で確かめてください。',
   approval: '承認した中身と違ったので、出しませんでした。', 'account-off': 'アカウントが外れているか、送信が止まっているので、出しませんでした。',
-  'setup-required': 'この SNS の予約投稿は準備中なので、出しませんでした。', 'token-unavailable': 'アカウントをつなぎ直してください。出していません。',
+  'setup-required': 'この SNS の予約投稿はまだ使えないので、出しませんでした。', 'token-unavailable': 'アカウントをつなぎ直してください。出していません。',
   guard: '文が SNS の決まりに合わないので、出しませんでした。', budget: '1 日に出せる数を超えたので、出しませんでした。', 'rate-limited': 'SNS が混んでいて断られました。出していません。',
+  'not-posted': 'SNS で確かめました。出ていません。', checking: '出たかどうかを確かめています。送り直していません。', trust: '任せ方の「人に見える所へ出す」の許可が無かったので、出しませんでした。',
+  'trust-wait': '任せ方の「人に見える所へ出す」の許可を待っています。操作の設定で「許可する」を押すまで出しません。',
 };
 export function noahSnsPostReason(state: NoahSnsPostState, code: string | null): string | null {
+  if (state === 'scheduled' && code === 'trust-wait') return REASONS[code];
   if (state !== 'failed' && state !== 'unknown') return null;
   return (code && Object.hasOwn(REASONS, code) ? REASONS[code] : null) ?? (state === 'failed' ? 'SNS に断られたので、出ていません。' : '出たかどうか分かりません。送り直していません。SNS で確かめてください。');
 }
@@ -101,7 +110,8 @@ export function noahSnsPostTargets(providers: readonly PostProviderView[], accou
     const view = providers.find((item) => item.provider === account.provider);
     if (!view || account.status === 'revoked') continue;
     const item = { provider: account.provider, accountId: account.accountId, label: view.label, name: account.username ? `@${account.username}` : account.accountId };
-    if (view.status !== 'ready' || !view.posting) blocked.push({ ...item, reason: 'この SNS の予約投稿は準備中です。' });
+    if (!view.posting) blocked.push({ ...item, reason: NOAH_SNS_POST_UNCHECKED });
+    else if (view.status !== 'ready') blocked.push({ ...item, reason: NOAH_SNS_POST_WAITING });
     else if (account.status !== 'active') blocked.push({ ...item, reason: 'アカウントをつなぎ直すと使えます。' });
     else if (account.sending !== 'on') blocked.push({ ...item, reason: '送信を止めています。「全部をまた動かす」を押すと使えます。' });
     else if (!account.scopes.includes(view.posting.scope)) blocked.push({ ...item, reason: '投稿の権限がありません。アカウントをつなぎ直すと使えます。' });

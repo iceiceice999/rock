@@ -5,13 +5,15 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { createNoahSnsPosts } from '../lib/noah-sns-posts.ts';
-import { noahSnsLocalToUtc, noahSnsPostProblem, noahSnsPostReason, noahSnsPostSha256, noahSnsPostTargets, requireNoahSnsPost, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_LIMITS, NOAH_SNS_POST_STATES, NOAH_SNS_POST_STATE_LABELS } from '../lib/noah-sns-post-draft.ts';
+import { noahSnsLocalToUtc, noahSnsPostProblem, noahSnsPostReason, noahSnsPostSha256, noahSnsPostTargets, requireNoahSnsPost, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_LIMITS, NOAH_SNS_POST_STATES, NOAH_SNS_POST_STATE_LABELS, NOAH_SNS_POST_UNCHECKED, NOAH_SNS_POST_WAITING } from '../lib/noah-sns-post-draft.ts';
 import { NOAH_SNS_MESSAGES } from '../lib/noah-i18n-sns.ts';
 import { createNoahSnsApi } from '../lib/noah-sns-api.ts';
 import { noahSnsProviderViews } from '../lib/noah-sns-adapters.ts';
 import { xAdapter } from '../lib/noah-sns-x.ts';
 import { threadsAdapter } from '../lib/noah-sns-threads.ts';
 import { noahSnsTokenAad } from '../lib/noah-sns-accounts.ts';
+import { closedNoahTrust, createNoahTrustService } from '../lib/noah-trust-api.ts';
+import { createNoahTrustStore } from '../lib/noah-trust-store.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { snsFixture, KEY, NOW, OWNER } from './fixtures/noah/sns.mjs';
 
@@ -20,12 +22,12 @@ const ddl = readFileSync(new URL('../drizzle/0103_noah_sns_posts.sql', import.me
 const pid = (n) => `50000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 /** NOW は 2026-12-11 12:00（日本）。 */
 const draft = (over = {}) => ({ provider: 'instagram', accountId: 'acct1', body: '今日の 18 時から開けます。', imageRefs: [], localTime: '2026-12-11T13:00', timeZone: 'Asia/Tokyo', ...over });
-async function setup(t, { open = true, pricing = 'free', send, budget } = {}) {
+async function setup(t, { open = true, pricing = 'free', send, confirm, budget } = {}) {
   const sent = [], told = [], replies = [];
-  const post = { checkedOn: '2026-12-11', maxChars: 300, maxImages: 0, scope: 'post', send: send ?? (async ({ text, account }) => { sent.push({ text, account: account.accountId, token: account.token.accessToken }); return replies.shift() ?? { ok: true, externalId: `post-${sent.length}` }; }) };
+  const post = { checkedOn: '2026-12-11', maxChars: 300, maxImages: 0, scope: 'post', send: send ?? (async ({ text, account }) => { sent.push({ text, account: account.accountId, token: account.token.accessToken }); return replies.shift() ?? { ok: true, externalId: `post-${sent.length}` }; }), ...(confirm ? { confirm } : {}) };
   const f = snsFixture(t, { adapterOver: { post, capabilities: { triggers: ['comment', 'dm'], actions: ['reply', 'dm'], replyMaxChars: 300, dmMaxBytes: 1000, replyAllowsLinks: false, pricing, pollEveryMs: null } } });
   f.sql.exec(ddl);
-  const make = (over = {}) => createNoahSnsPosts({ open, db: f.db, accounts: f.store, adapters: { instagram: f.fake.adapter }, config: {}, fetch: async () => { throw Error('network'); }, now: f.time, openAccount: f.engine.openAccount, budget, notify: async (x) => { told.push(x); }, ...over });
+  const make = (over = {}) => createNoahSnsPosts({ open, db: f.db, accounts: f.store, adapters: { instagram: f.fake.adapter }, config: {}, fetch: async () => { throw Error('network'); }, now: f.time, openAccount: f.engine.openAccount, trust: closedNoahTrust(), budget, notify: async (x) => { told.push(x); }, ...over });
   await f.connect({ scopes: ['post'] });
   const posts = make();
   const approve = async (n = 1, over = {}) => { const p = await posts.create(OWNER, pid(n), draft(over)); return posts.schedule(OWNER, p.id, p.revision, p.snapshotSha256, NOAH_SNS_POST_CONFIRMATION); };
@@ -209,6 +211,128 @@ void test('上限: 1 つのアカウントは前後 24 時間で 10 件まで（
   assert.equal(results.filter((r) => r.status === 'fulfilled').length, 10);
 });
 
+void test('上限: 11 件目は断り、理由の数は定数と同じ。24 時間より後の日は予約できる', async (t) => {
+  const { posts, approve } = await setup(t), max = NOAH_SNS_POST_LIMITS.perAccountDay;
+  assert.equal(max, 10);
+  for (let n = 1; n <= max; n += 1) await approve(n, { body: `${n} 件目` });
+  await assert.rejects(approve(11), (e) => e.status === 409 && e.message.includes(`${max} 件まで`) && NOAH_SNS_MESSAGES[e.message]?.length === 5);
+  assert.equal((await approve(12, { localTime: '2026-12-12T13:00' })).state, 'scheduled');
+  // 取り消した分は空く。
+  const first = (await posts.list(OWNER)).find((post) => post.id === pid(1));
+  await posts.cancel(OWNER, first.id, first.revision);
+  assert.equal((await approve(13)).state, 'scheduled');
+});
+
+void test('上限: 送る時も数える。遅れて出た分で埋まっていれば待ち、空いたら出す。合図が重なっても超えない', async (t) => {
+  const { f, posts, make, sent, approve, state } = await setup(t), max = NOAH_SNS_POST_LIMITS.perAccountDay;
+  await approve(1); await approve(2, { body: '2 件目' });
+  f.advance(HOUR + MIN);
+  // 前の日の分が 9 件、30 分遅れて出ていた（時刻は 24 時間より前、出たのは 24 時間の内）。
+  const put = f.sql.prepare(`INSERT INTO noah_sns_posts (id, owner_id, provider, account_id, body, publish_at, local_time, time_zone, state, snapshot_sha256, approval_sha256, approved_at, claimed_at, external_id, created_at, updated_at)
+    VALUES (?, ?, 'instagram', 'acct1', '前の日', ?, '2026-12-10T13:00', 'Asia/Tokyo', ?, ?, ?, 1, ?, 'old', 1, 1)`);
+  const sha = 'a'.repeat(64);
+  for (let n = 1; n < max; n += 1) put.run(pid(100 + n), OWNER, f.time() - 24 * HOUR - MIN, n % 2 ? 'posted' : 'unknown', sha, sha, f.time() - 24 * HOUR + 30 * MIN);
+  await Promise.all([posts.tick(), make().tick()]);
+  assert.equal(sent.length, 1);
+  assert.deepEqual([state(1).state, state(2).state].sort((a, b) => a.localeCompare(b)), ['posted', 'scheduled']);
+  f.advance(29 * MIN); await posts.tick();
+  assert.equal(sent.length, 1, 'まだ空いていない');
+  f.advance(MIN + 1_000); await posts.tick(); await posts.tick();
+  assert.equal(sent.length, 2, '空いたら 1 回だけ出す');
+});
+
+void test('相手が止まっている時: 確かめる口があれば、確かめてから、出ていない物だけを知らせる。送り直さない', async (t) => {
+  const answers = {}, asked = [];
+  const confirm = async ({ account, text, since }) => { asked.push([account.accountId, text, since]); const next = answers[text]; if (next instanceof Error) throw next; return next ?? null; };
+  const { f, posts, make, sent, told, replies, approve, state } = await setup(t, { confirm });
+  await approve(1, { body: 'a' }); await approve(2, { body: 'b' }); await approve(3, { body: 'c' });
+  for (let n = 0; n < 3; n += 1) replies.push({ ok: false, status: 503, code: 'x-post', delivered: 'unknown' });
+  f.advance(HOUR + MIN); await posts.tick();
+  assert.deepEqual([1, 2, 3].map((n) => [state(n).state, state(n).error_code]), [1, 2, 3].map(() => ['unknown', 'checking']));
+  assert.deepEqual([asked.length, told.length], [0, 0], '送った直後には聞かない。まだ知らせない');
+  Object.assign(answers, { a: { posted: true, externalId: 'found-1' }, b: { posted: false }, c: Error('still down') });
+  f.advance(MIN); await Promise.all([posts.tick(), make().tick()]);
+  assert.deepEqual([1, 2, 3].map((n) => state(n).state), ['posted', 'failed', 'unknown']);
+  assert.deepEqual([state(1).external_id, state(2).error_code], ['found-1', 'not-posted']);
+  assert.deepEqual(asked[0], ['acct1', 'a', NOW + HOUR + MIN]);
+  assert.deepEqual(told.map((x) => [x.postId, x.state, x.reason]), [[pid(2), 'failed', 'not-posted']]);
+  f.advance(NOAH_SNS_POST_LIMITS.confirmMs); await posts.tick(); await posts.tick();
+  assert.deepEqual({ ...state(3) }, { state: 'unknown', error_code: 'unconfirmed', external_id: null });
+  assert.deepEqual(told.slice(1).map((x) => [x.postId, x.state]), [[pid(3), 'unknown']], '分からないままなら、1 回だけ、確かめてもらう');
+  assert.equal(sent.length, 3, '送り直さない');
+  // 途中で切れた物も、同じように確かめる。
+  await approve(4, { localTime: '2026-12-11T18:00' });
+  f.sql.prepare("UPDATE noah_sns_posts SET state = 'sending', claimed_at = ? WHERE id = ?").run(f.time(), pid(4));
+  f.advance(NOAH_SNS_POST_LIMITS.stuckMs + MIN); await posts.tick();
+  assert.equal(state(4).error_code, 'checking'); assert.equal(told.length, 2);
+});
+
+/** 本物の任せ方（lib/noah-trust-api.ts と表）で、publish の段を決める。 */
+async function trusting(s, level) {
+  s.f.sql.exec(readFileSync(new URL('../drizzle/0090_noah_trust.sql', import.meta.url), 'utf8'));
+  const store = createNoahTrustStore({ db: s.f.db }), pushed = [];
+  const trust = createNoahTrustService({ open: true, authenticate: async () => OWNER, store, now: s.f.time, notify: async (_owner, source) => { pushed.push(source); } });
+  if (level) assert.equal(await store.putSetting({ ownerId: OWNER, category: 'publish', level, capMinor: null, revision: 0, now: s.f.time() }), true);
+  const waiting = () => store.waiting(OWNER, s.f.time());
+  const answer = async (value) => { const [row] = await waiting(); assert.equal(await store.decide({ ownerId: OWNER, id: row.id, revision: row.revision, answer: value, via: 'screen', now: s.f.time() }), true); };
+  return { trust, store, pushed, waiting, answer, posts: s.make({ trust }) };
+}
+
+void test('任せ方の publish: 「任せる」と「知らせる」（既定）は出す。「知らせる」は行が 1 つ残る', async (t) => {
+  for (const level of [null, 'tell', 'trust']) {
+    const s = await setup(t), w = await trusting(s, level);
+    await s.approve(); s.f.advance(HOUR + MIN); await w.posts.tick(); await w.posts.tick();
+    assert.equal(s.sent.length, 1, String(level));
+    assert.deepEqual((await w.store.recent(OWNER, 5)).map((row) => [row.category, row.state, row.target]), level === 'trust' ? [] : [['publish', 'told', 'Instagram']]);
+  }
+});
+
+void test('任せ方の publish が「たずねる」: 許可の前は 0 件で、待っている事が一覧に出る。許可した後は 1 件だけ', async (t) => {
+  const s = await setup(t), w = await trusting(s, 'ask'), before = await s.approve();
+  s.f.advance(HOUR + MIN); await w.posts.tick(); s.f.advance(MIN); await Promise.all([w.posts.tick(), w.posts.tick()]);
+  assert.equal(s.sent.length, 0);
+  const [held] = await w.posts.list(OWNER);
+  assert.deepEqual([held.state, held.errorCode, held.revision], ['scheduled', 'trust-wait', before.revision], '版が変わらないので、開いている画面から取り消せる');
+  assert.match(noahSnsPostReason(held.state, held.errorCode), /許可を待っています/u);
+  assert.deepEqual([(await w.waiting()).length, w.pushed.length], [1, 1], '聞くのは 1 回');
+  await w.answer('approve');
+  await Promise.all([w.posts.tick(), w.posts.tick()]); await w.posts.tick();
+  assert.equal(s.sent.length, 1); assert.equal(s.state().state, 'posted');
+});
+
+void test('任せ方で「やめる」・答えが無いまま 1 時間・許可を待つ間の取り消し・読めない時は、0 件', async (t) => {
+  const start = async () => { const s = await setup(t), w = await trusting(s, 'ask'); await s.approve(); s.f.advance(HOUR + MIN); await w.posts.tick(); return { s, w }; };
+  const denied = await start();
+  await denied.w.answer('deny'); await denied.w.posts.tick();
+  assert.deepEqual([denied.s.sent.length, denied.s.state().state, denied.s.state().error_code], [0, 'failed', 'trust']);
+  const silent = await start();
+  silent.s.f.advance(HOUR); await silent.w.posts.tick();
+  assert.deepEqual([silent.s.sent.length, silent.s.state().state, silent.s.state().error_code], [0, 'failed', 'trust']);
+  assert.deepEqual(silent.s.told.map((x) => x.reason), ['trust']);
+  const dropped = await start(), [post] = await dropped.w.posts.list(OWNER);
+  await dropped.w.posts.cancel(OWNER, post.id, post.revision); await dropped.w.answer('approve'); await dropped.w.posts.tick();
+  assert.deepEqual([dropped.s.sent.length, dropped.s.state().state], [0, 'cancelled']);
+  const broken = await setup(t), posts = broken.make({ trust: { request: async () => { throw Error('d1'); }, consume: async () => true } });
+  await broken.approve(); broken.f.advance(HOUR + MIN); await posts.tick();
+  assert.deepEqual([broken.sent.length, broken.state().state], [0, 'scheduled']);
+  broken.f.advance(HOUR); await posts.tick();
+  assert.deepEqual([broken.sent.length, broken.state().error_code], [0, 'late']);
+});
+
+void test('設定が閉じている間に外した・つなぎ直した予約は、読んだ時に下書きへ戻る。ほかの予約は変わらない', async (t) => {
+  for (const reconnect of [false, true]) {
+    const s = await setup(t), { f, posts, sent, approve } = s;
+    await f.connect({ accountId: 'acct2', scopes: ['post'] });
+    await approve(1); await approve(2, { accountId: 'acct2' });
+    f.advance(MIN); await throughApi(s, null, REMOVE);
+    if (reconnect) await f.connect({ scopes: ['post'] });
+    const listed = new Map((await posts.list(OWNER)).map((post) => [post.id, post]));
+    assert.deepEqual([listed.get(pid(1)).state, listed.get(pid(1)).approvalSha256, listed.get(pid(2)).state], ['draft', null, 'scheduled'], String(reconnect));
+    f.advance(HOUR); await posts.tick();
+    assert.equal(sent.length, 1, 'もう 1 つのアカウントの分だけ');
+  }
+});
+
 void test('設定が閉じている時は D1 に触らず、書く口は 503', async () => {
   const boom = new Proxy({}, { get() { throw Error('touched'); } });
   const posts = createNoahSnsPosts({ open: false, db: boom, accounts: boom, adapters: {}, config: {}, fetch: boom, now: Date.now, openAccount: boom });
@@ -258,7 +382,7 @@ void test('X と Threads の送る口: 1 回だけ呼び、断られた時と分
   assert.equal((await run(threadsAdapter, [Response.json({ id: '1' })])).result.delivered, 'unknown', '公開の途中');
 });
 
-void test('口: 閉じている時は準備中、別の本人と別の origin は断る、1 回の承認で予約になる', async (t) => {
+void test('口: 閉じている時は使えない、別の本人と別の origin は断る、1 回の承認で予約になる', async (t) => {
   const { f, posts } = await setup(t);
   const base = { authenticate: async (r) => r.headers.get('x-test-user') ?? (() => { throw Error('UNAUTHORIZED'); })(), store: f.store, engine: f.engine, adapters: { instagram: f.fake.adapter }, cipher: f.cipher, stateKey: null, config: {}, fetch: async () => { throw Error(); }, now: f.time };
   const api = createNoahSnsApi({ ...base, posts }), closed = createNoahSnsApi(base), url = 'https://avoado.si/api/noah/sns/posts';
@@ -283,7 +407,7 @@ void test('確かめていない SNS は、下書きも予約済みの投稿も 
   const { f, posts, make, sent, approve, state } = await setup(t);
   await approve();
   const unchecked = make({ adapters: { instagram: { ...f.fake.adapter, post: { ...f.fake.adapter.post, checkedOn: null } } } });
-  await assert.rejects(unchecked.create(OWNER, pid(2), draft()), (e) => e.status === 503);
+  await assert.rejects(unchecked.create(OWNER, pid(2), draft()), (e) => e.status === 503 && e.message === NOAH_SNS_POST_UNCHECKED);
   f.advance(HOUR + MIN); await unchecked.tick(); await posts.tick();
   assert.equal(sent.length, 0); assert.equal(state().error_code, 'setup-required');
 });
@@ -311,7 +435,7 @@ void test('相手が遅い時は、残りを次の合図に回す（二重には
 });
 
 /** 本物の組み立て（lib/noah-sns-server.ts）を、偽の環境・D1・相手で動かす。 */
-async function server(t, flag, { checked = true } = {}) {
+async function server(t, flag, { checked = true, trust = closedNoahTrust() } = {}) {
   const { f } = await setup(t);
   f.sql.exec(readFileSync(new URL('../drizzle/0079_noah_sns_provider_controls.sql', import.meta.url), 'utf8'));
   const now = Date.now(), touched = [], calls = [], told = [];
@@ -326,13 +450,14 @@ async function server(t, flag, { checked = true } = {}) {
   put.run(pid(2), OWNER, content.body, now - 2 * HOUR, content.localTime, content.timeZone, sha, sha, f.time());
   const env = { NOAH_SNS_TOKEN_KEY: KEY, NOAH_THREADS_APP_ID: 'a', NOAH_THREADS_APP_SECRET: 'b', NOAH_THREADS_VERIFY_TOKEN: 'c', NOAH_THREADS_REVIEWED: '1', ...(flag === undefined ? {} : { NOAH_SNS_POSTS: flag }) };
   const deps = new Map([['cloudflare:workers', { env, waitUntil() {} }], ['./fund-store', { database: () => db, requestUser: async () => OWNER }],
-    ['./noah-push-server', { noahPushService: () => ({ notifyOwner: async (...args) => { told.push(args); return true; } }) }], ['./noah-inbox-server.ts', { noahInboxReceiver: () => undefined }]]);
-  for (const name of ['noah-cloud-contract', 'noah-sns-api', 'noah-sns-engine', 'noah-sns-store', 'noah-sns-posts', 'noah-sns-accounts', 'noah-sns-adapters']) deps.set(`./${name}`, await import(`../lib/${name}.ts`));
-  for (const name of ['noah-sns-mail', 'noah-sns-provider-quota']) deps.set(`./${name}.ts`, await import(`../lib/${name}.ts`));
-  // Threads の投稿の口は、まだ準備中。組み立てを見る試験では、確かめた後の形を渡す。
+    ['./noah-push-server', { noahPushService: () => ({ notifyOwner: async (...args) => { told.push(args); return true; } }) }], ['./noah-trust-server', { noahTrustService: () => trust }], ['./noah-inbox-server.ts', { noahInboxReceiver: () => undefined }]]);
+  // 偽物にしていない物は、組み立てが読む本物をそのまま渡す。
+  const serverSource = readFileSync(new URL('../lib/noah-sns-server.ts', import.meta.url), 'utf8');
+  for (const [, name] of serverSource.matchAll(/^import (?!type )[^;]*? from '(\.\/[^']+)';/gmu)) if (!deps.has(name)) deps.set(name, await import(`../lib/${name.slice(2).replace(/\.ts$/u, '')}.ts`));
+  // Threads の投稿の口は、まだ確かめていない。組み立てを見る試験では、確かめた後の形を渡す。
   const real = deps.get('./noah-sns-adapters');
   if (checked) deps.set('./noah-sns-adapters', { ...real, noahSnsAdapters: (...args) => { const all = real.noahSnsAdapters(...args); return { ...all, threads: { ...all.threads, post: { ...all.threads.post, checkedOn: '2026-12-25' } } }; } });
-  const code = ts.transpileModule(readFileSync(new URL('../lib/noah-sns-server.ts', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  const code = ts.transpileModule(serverSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
   runInNewContext(code, { exports, console, require: (name) => { assert.ok(deps.has(name), name); return deps.get(name); },
     fetch: async (url) => { calls.push(String(url)); return Response.json({ id: String(calls.length) }); } });
@@ -362,8 +487,8 @@ void test('毎分の合図からの組み立て: NOAH_SNS_POSTS が on の時だ
 void test('確かめた SNS だけが投稿の決まりを持つ。返信のきっかけに「時刻」は無い', async () => {
   const ready = noahSnsProviderViews({}).filter((view) => view.posting).map((view) => view.provider);
   assert.deepEqual(ready, []);
-  assert.equal(threadsAdapter.post.checkedOn, null, 'Threads の投稿に要る権限の名前を、公式の文書で確かめるまで準備中');
-  assert.equal(xAdapter.post.checkedOn, null, 'X の新しい投稿の口は、公式の文書で確かめるまで準備中');
+  assert.equal(threadsAdapter.post.checkedOn, null, 'Threads の投稿に要る権限の名前を、公式の文書で確かめるまで使えない');
+  assert.equal(xAdapter.post.checkedOn, null, 'X の新しい投稿の口は、公式の文書で確かめるまで使えない');
   const { NOAH_SNS_EVENT_KINDS } = await import('../lib/noah-sns-core.ts');
   assert.deepEqual([...NOAH_SNS_EVENT_KINDS], ['comment', 'reply', 'mention', 'dm', 'mail', 'message']);
   assert.ok(NOW > 0 && noahSnsTokenAad('x', '1'));
@@ -377,16 +502,41 @@ void test('画面: 選べる出る先は、投稿できる SNS の、動いて�
     account('gone', { status: 'revoked' }), account('x', { provider: 'x' }), account('ig', { provider: 'instagram' }), account('line', { provider: 'line' })]);
   assert.deepEqual(ready.map((item) => [item.accountId, item.name, item.posting.maxChars]), [['ok', '@ok', 500], ['noname', 'noname', 500]]);
   assert.deepEqual(blocked.map((item) => item.accountId), ['error', 'off', 'scope', 'x', 'ig']);
-  assert.match(blocked.find((item) => item.accountId === 'x').reason, /準備中/u);
-  assert.equal(new Set(blocked.map((item) => item.reason)).size, 4);
+  assert.equal(blocked.find((item) => item.accountId === 'x').reason, NOAH_SNS_POST_UNCHECKED);
+  assert.equal(blocked.find((item) => item.accountId === 'ig').reason, NOAH_SNS_POST_WAITING);
+  for (const { reason } of blocked) assert.doesNotMatch(reason, /準備中/u);
+  assert.equal(new Set(blocked.map((item) => item.reason)).size, 5);
   for (const { reason } of blocked) assert.equal(NOAH_SNS_MESSAGES[reason]?.length, 5, reason);
+});
+
+void test('画面: 使えない間は押す所を出さず、理由の 1 行だけを出す', () => {
+  const source = readFileSync(new URL('../components/noah-sns.tsx', import.meta.url), 'utf8');
+  const file = ts.createSourceFile('noah-sns.tsx', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX);
+  const waiting = [], open = [], reasons = [];
+  (function walk(node) {
+    if (ts.isJsxElement(node)) {
+      const text = node.openingElement.getText(file);
+      if (text.includes('data-noah-sns-post-card="waiting"')) waiting.push(node);
+      if (text.includes('data-noah-sns-post-card="open"')) open.push(node);
+    }
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'postWaiting') (function texts(part) { if (ts.isStringLiteral(part) && part.text.length > 9) reasons.push(part.text); ts.forEachChild(part, texts); })(node.initializer);
+    ts.forEachChild(node, walk);
+  })(file);
+  assert.deepEqual([waiting.length, open.length], [1, 1]);
+  assert.equal(waiting[0].openingElement.tagName.getText(file), 'div');
+  assert.doesNotMatch(waiting[0].getText(file), /<button|<a |onClick|準備中/u);
+  assert.match(waiting[0].getText(file), /\{t\(postWaiting\)\}/u);
+  assert.equal(open[0].openingElement.tagName.getText(file), 'button');
+  assert.equal(reasons.length, 4);
+  for (const reason of reasons) { assert.equal(NOAH_SNS_MESSAGES[reason]?.length, 5, reason); assert.doesNotMatch(reason, /準備中/u); }
 });
 
 void test('画面: 状態・出せなかった理由・入力の誤りの文が、全部の言葉の辞書にある。「分からない」を「出した」と読ませない', () => {
   assert.deepEqual(Object.keys(NOAH_SNS_POST_STATE_LABELS), [...NOAH_SNS_POST_STATES]);
   assert.notEqual(NOAH_SNS_POST_STATE_LABELS.unknown.tone, 'ok');
   const texts = [...Object.values(NOAH_SNS_POST_STATE_LABELS).map(({ label }) => label),
-    ...[null, 'late', 'stuck', 'approval', 'account-off', 'setup-required', 'token-unavailable', 'guard', 'budget', 'rate-limited'].flatMap((code) => [noahSnsPostReason('failed', code), noahSnsPostReason('unknown', code)])];
+    noahSnsPostReason('scheduled', 'trust-wait'), NOAH_SNS_POST_UNCHECKED, NOAH_SNS_POST_WAITING,
+    ...[null, 'late', 'stuck', 'trust', 'not-posted', 'checking', 'unconfirmed', 'approval', 'account-off', 'setup-required', 'token-unavailable', 'guard', 'budget', 'rate-limited'].flatMap((code) => [noahSnsPostReason('failed', code), noahSnsPostReason('unknown', code)])];
   const now = Date.parse('2026-12-11T03:00:00Z'), rules = { maxChars: 5, maxImages: 0 };
   for (const over of [{ provider: 'none' }, { accountId: '' }, { body: '' }, { body: 'a\u202eb' }, { body: '長すぎる文です' }, { body: '完治' }, { imageRefs: 'a' }, { imageRefs: ['a'] }, { localTime: null }, { localTime: '' }, { localTime: '2026-12-11T11:00' }, { localTime: '2027-06-11T11:00' }]) {
     assert.throws(() => requireNoahSnsPost(draft({ body: '開店', ...over }), rules, now), (error) => { assert.ok(error.field); texts.push(error.message); return true; }, JSON.stringify(over));
