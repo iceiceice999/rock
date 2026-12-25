@@ -105,7 +105,8 @@ export function registrationHandoff(provider: ConfiguredRegistration): Registrat
   };
 }
 
-export type RegistrationStartCall = (owner: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
+/** agentId は、頼んだ Agent（後から本人の確かめ待ちになった時に、知らせを置く所）。 */
+export type RegistrationStartCall = (owner: string, body: Record<string, unknown>, agentId: string) => Promise<{ status: number; body: unknown }>;
 /**
  * 登録を頼む手。start は、今ある登録の入口（POST /api/noah/registration と同じ関数）を、サーバーの中から呼ぶ。
  * profile は、本人の登録情報の版と、本人確認の書類の ID だけを返す（値は返さない）。
@@ -131,13 +132,13 @@ export function createRegistrationExecutor(deps: {
       profile: { revision: profile.revision, fields, ...(needsDocument ? { documentId: profile.documentIds[0] } : {}) },
     };
     let reply: { status: number; body: unknown };
-    try { reply = await start(ctx.ownerId, body); } catch { return { state: 'unknown', summary: `${provider.name}: 結果を確かめられませんでした。送り直していません。` }; }
+    try { reply = await start(ctx.ownerId, body, ctx.agentId); } catch { return { state: 'unknown', summary: `${provider.name}: 結果を確かめられませんでした。送り直していません。` }; }
     const job = (reply.body as { job?: { state?: unknown } } | null)?.job;
     const state = typeof job?.state === 'string' ? job.state : '';
     if (reply.status >= 200 && reply.status < 300) {
       if (state === 'failed') return { state: 'failed', summary: `${provider.name}: 登録できませんでした。` };
       if (state === 'unknown' || !state) return { state: 'unknown', summary: `${provider.name}: 結果を確かめられませんでした。送り直していません。` };
-      return { state: 'sent', summary: `${provider.name}: 登録を頼みました（${state === 'needs_user' ? '本人の確かめが要ります' : state}）。` };
+      return { state: 'sent', summary: `${provider.name}: 登録を頼みました（${state === 'needs_user' ? '本人の確かめが要ります' : state}）。`, ...(state === 'needs_user' ? { waitsOwner: true } : {}) };
     }
     if (reply.status >= 400 && reply.status < 500) return { state: 'failed', summary: `${provider.name}: 受け付けられませんでした（${reply.status}）。` };
     return { state: 'unknown', summary: `${provider.name}: 結果を確かめられませんでした。送り直していません。` };

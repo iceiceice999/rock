@@ -49,6 +49,9 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'hands:document': return '登録エージェントに、本人確認の書類まで渡す登録を頼みました。';
     case 'hands:proposal': return '応募の文ができました。募集の頁を開いて、送ってください。';
     case 'hands:brake': return '同じ相手で失敗か結果不明が続いたので、その相手への手を止めました。';
+    case 'hands:needs-user': return '登録に、本人の確かめが要ります。手の記録の「登録の続きを開く」から進めてください。';
+    case 'hands:mandate': return '委任状の期限が切れたか、文が新しくなったので、手を止めています。続ける時は、委任状に同意し直してください。';
+    case 'hands:trust': return '任せ方を読めなかったので、手を止めました。手の記録を見てください。';
     case 'hands:ask': return '聞かずに進められない手を見送りました。手の記録を見てください。範囲を広げる時は、委任状を出し直してください。';
     default: return null;
   }

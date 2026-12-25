@@ -60,14 +60,14 @@ void test('何も選んでいない人が、初めての売り場へ 10 件応�
   assert.equal((await w.call()).digest, null);
   w.f.advance(DAY);
   await w.service.tick(); await w.service.tick();
-  assert.deepEqual(w.pushes, [[OWNER, `noah-trust:more:${day}:10`]]);
+  assert.deepEqual(w.pushes, [[OWNER, `noah-trust:more:${day}`]]);
   const { digest, recent } = await w.call();
   assert.deepEqual([digest.day, digest.counts, digest.sentAt], [day, [{ category: 'send', count: 10 }], w.f.time()]);
   assert.ok(recent.every((row) => row.digest === true));
   w.f.advance(DAY);
   await w.service.tick();
   assert.equal(w.pushes.length, 1, '何も無い日は送らない');
-  assert.equal((await w.call()).digest, null);
+  assert.deepEqual((await w.call()).digest, digest, '最後のまとめは、次のまとめまで残る');
 });
 
 void test('「任せる」を選んだ人は、10 件応募しても 0 通。手の記録は 10 行。後から選んだ時も、その種類はまとめに入れない', async (t) => {
@@ -91,7 +91,7 @@ void test('まだ選んでいない種類と、選んだ種類の「ほか n 件
   for (let i = 0; i < 25; i += 1) await ask('signup', i);
   assert.equal(w.pushes.length, 20, '1 件ごとに鳴るのは、選んだ種類の 20 件だけ');
   w.f.advance(DAY); await w.service.tick(); await w.service.tick();
-  assert.deepEqual(w.pushes.slice(20), [[OWNER, `noah-trust:more:${day}:28`]]);
+  assert.deepEqual(w.pushes.slice(20), [[OWNER, `noah-trust:more:${day}`]]);
   assert.deepEqual((await w.call()).digest.counts, [{ category: 'signup', count: 25 }, { category: 'publish', count: 3 }]);
 });
 
@@ -117,7 +117,7 @@ void test('任せ方の設定が閉じている間も、委任状のまとめは
   assert.equal(w.pushes.length, 0);
   w.f.advance(DAY);
   await w.closedTick(); await w.closedTick();
-  assert.deepEqual(w.pushes, [[OWNER, `noah-trust:more:${day}:10`]]);
+  assert.deepEqual(w.pushes, [[OWNER, `noah-trust:more:${day}`]]);
   await w.service.tick();
   assert.equal(w.pushes.length, 1, '同じ日に設定を開けても、2 通目は出ない');
   await w.f.round(reply(handLine('earn.sources.read', { source: 'coconala-requests' })));
@@ -132,6 +132,9 @@ void test('続けて任せるの知らせと 2 通にしない: 先に鳴った�
   w.f.advance(DAY); await w.service.tick(); already = false; await w.service.tick();
   assert.equal(w.pushes.length, 0);
   assert.equal(w.f.count('noah_trust_digests', 'owner_id = ?', OWNER), 1);
+  assert.deepEqual((await w.call()).digest.counts, [{ category: 'send', count: 1 }], '鳴らさなかった日も、数は任せ方の画面に残る');
+  assert.deepEqual((await w.f.handsStore.lastSends(OWNER, w.f.time(), AGENT)).counts, [{ hand: 'earn.proposal.send', count: 1 }], '任せ方が閉じていても、手の画面に残る');
+  assert.equal(await w.f.handsStore.lastSends(OTHER, w.f.time()), null);
 
   // 本物の読み方（lib/noah-daily-digest-server.ts）。
   const env = /** @type {Record<string, any>} */ ({ NOAH_TRUST: 'on', DB: w.f.db }), sent = [];
@@ -204,4 +207,85 @@ void test('前の版の文への同意は使えない: 手は動かず、生き�
   assert.equal(f.count('noah_mandates', 'revoked_at IS NULL'), 1, '前の版は、同意し直した時に閉じる');
   await f.round(send('coconala_1'));
   assert.equal(f.calls.length, 1);
+});
+
+const notices = (f, code) => f.rows('noah_standing_messages', 'code = ? ORDER BY rowid', code).map((m) => [m.push, m.dedupe_key]);
+
+void test('登録が本人の確かめ待ちになったら、夜でも、すぐ 1 回知らせる。頼んだだけなら知らせない', async (t) => {
+  for (const waitsOwner of [true, false]) {
+    const f = handsFixture(t, { executors: { 'registration.start': async () => ({ state: 'sent', summary: '', ...(waitsOwner ? { waitsOwner: true } : {}) }) } });
+    await f.entrust(); await f.agree();
+    f.set(Date.UTC(2026, 11, 14, 15)); // 日本の 0 時
+    await f.round(reply(handLine('registration.start', { destination: 'test-site', level: 'contact' })));
+    await f.engine.tick();
+    const [call] = f.rows('noah_hand_calls');
+    assert.deepEqual(notices(f, 'hands:needs-user'), waitsOwner ? [['sent', `hands:needs-user:${String(call.id)}`]] : []);
+  }
+});
+
+void test('登録の組み立て: 受付の返事の後で本人の確かめ待ちになった時も、実行が終わった所で知らせる', async () => {
+  const executors = await import('../lib/noah-hands-executors.ts'), hands = await import('../lib/noah-hands.ts');
+  const { handNeedsUserKey } = await import('../lib/noah-hands-runner.ts');
+  for (const [later, expected] of [['needs_user', 1], ['completed', 0]]) {
+    let given, state = 'running';
+    const waits = [], told = [], stub = new Proxy({}, { get: () => () => undefined });
+    const provider = { id: 'test-site', name: 'テスト登録先', agentIds: ['a'], fields: [], revision: 1, termsVersion: 't' };
+    const real = new Map(Object.entries({
+      'cloudflare:workers': { env: { NOAH_HANDS: 'on', NOAH_REGISTRATION_AGENT_TOKEN: 'x'.repeat(40) }, waitUntil: (run) => { waits.push(run); } },
+      './noah-hands': hands, './noah-hands-executors': executors,
+      './noah-hands-runner': { createNoahHandsRunner: (deps) => { given = deps; return {}; }, handNeedsUserKey },
+      './noah-registration': {
+        parseRegistrationProviders: () => [provider], registrationFingerprint: async () => 'f'.repeat(64),
+        createNoahRegistrationApi: (deps) => async (request) => {
+          if (request.method === 'POST') deps.waitUntil(Promise.resolve().then(() => { state = later; }));
+          return Response.json({ job: { state } }, { status: request.method === 'POST' ? 202 : 200 });
+        },
+      },
+      './noah-registration-runtime-server': { noahRegistrationRuntime: () => ({ providers: [] }) },
+      './noah-profile-server': { noahProfileStore: () => ({ load: async () => ({ profile: { revision: 1, documents: [] } }) }) },
+      './owner-intent': { OWNER_SCOPE_HEADER, ownerScopeFor }, './noah-trust-server': { noahTrustService: () => ({ open: false }) },
+      './noah-standing-server': { noahStandingService: () => ({ handNotice: async (...args) => { told.push(args); } }) },
+    }));
+    const server = loadRouteFixture(new URL('../lib/noah-hands-server.ts', import.meta.url), { has: () => true, get: (name) => real.get(name) ?? stub });
+    server.noahHandsRunner({});
+    const out = await given.executors['registration.start']({ ownerId: OWNER, agentId: AGENT, callId: 'job-1', destination: 'test-site', level: 'contact', now: 1, today: '2026-12-14' }, { destination: 'test-site', level: 'contact' });
+    assert.equal(out.state, 'sent');
+    assert.equal(waits.length, 1);
+    await Promise.all(waits);
+    assert.deepEqual(told, Array(expected).fill([OWNER, AGENT, 'hands:needs-user', 'hands:needs-user:job-1']));
+  }
+});
+
+void test('委任状が期限切れ・前の版で手が止まったら、同じ委任状につき、すぐ 1 回知らせる。本人が止めた時・まだ同意していない時は知らせない', async (t) => {
+  const plain = async (f) => { await f.round('今日の分です。'); await f.round('今日の分です。'); };
+  for (const [name, change, count] of [
+    ['期限切れ', (f) => { f.sql.exec('DROP TRIGGER noah_mandates_frozen'); f.sql.prepare('UPDATE noah_mandates SET expires_at = ?').run(f.time()); }, 1],
+    ['前の版', (f) => { f.sql.exec('DROP TRIGGER noah_mandates_frozen'); f.sql.exec("UPDATE noah_mandates SET text_version = 'noah-mandate/2026-12-14'"); }, 1],
+    ['本人が止めた', (f) => f.handsStore.revoke(OWNER, AGENT, f.time()), 0],
+    ['生きている', () => undefined, 0],
+  ]) {
+    const f = handsFixture(t);
+    await f.entrust();
+    const id = await f.agree();
+    f.advance(1000);
+    await /** @type {(f: any) => any} */ (change)(f);
+    await plain(f);
+    assert.deepEqual(notices(f, 'hands:mandate'), Array(count).fill(['sent', `hands:mandate:${id}`]), String(name));
+  }
+  const f = handsFixture(t);
+  await f.entrust(); await plain(f);
+  assert.deepEqual(notices(f, 'hands:mandate'), []);
+});
+
+void test('任せ方を読めずに手を止めた時は、同じ回につき、すぐ 1 回知らせる。本人が「やめる」と答えた時は知らせない', async (t) => {
+  for (const [pass, count] of [[async () => { throw new Error('D1'); }, 1], [async () => ({ decision: 'stop' }), 0]]) {
+    const f = handsFixture(t, { trust: createHandTrust(/** @type {any} */ ({ pass })) });
+    await f.entrust(); await f.agree();
+    await f.read(['coconala_1', 'coconala_2']);
+    const { runId } = await f.round(send('coconala_1', 'coconala_2'));
+    await f.engine.tick();
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.count('noah_hand_calls', "reason = 'trust_denied'"), 2);
+    assert.deepEqual(notices(f, 'hands:trust'), Array(count).fill(['sent', `hands:trust:${runId}`]));
+  }
 });

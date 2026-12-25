@@ -139,5 +139,5 @@ void test('値を入れない門: 送り先の名前と項目の種類', () => {
   assert.equal(noahTrustItems('name'), null);
   assert.equal(noahTrustNoticeText('identity', 'lancers.jp'), '身分証・本人確認の書類を出す: lancers.jp');
   assert.equal(noahTrustPushSource('00000000-0000-4000-8000-000000000001'), 'noah-trust:00000000-0000-4000-8000-000000000001');
-  assert.equal(noahTrustMoreSource('2026-12-14', 3), 'noah-trust:more:2026-12-14:3');
+  assert.equal(noahTrustMoreSource('2026-12-14'), 'noah-trust:more:2026-12-14');
 });

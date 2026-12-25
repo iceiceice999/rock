@@ -14,7 +14,7 @@ import { createNoahHandsApi } from './noah-hands-api';
 import { createPaymentReadbackExecutor, createRegistrationExecutor, createSourcesReadExecutor, firstEarningStatus, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { noahRewardOrder } from './noah-reward-lens-server';
-import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
+import { createNoahHandsRunner, handNeedsUserKey, type StandingHands } from './noah-hands-runner';
 import { createNoahHandsStore } from './noah-hands-store';
 import { personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
@@ -69,12 +69,21 @@ async function registrationJobKey(token: string, owner: string, jobId: string) {
 function registrationStart(providers: ConfiguredRegistration[], runtime: ReturnType<typeof noahRegistrationRuntime>): RegistrationStartCall | null {
   const token = config().NOAH_REGISTRATION_AGENT_TOKEN;
   if (typeof token !== 'string' || token.length < 32) return null;
-  return async (owner, body) => {
-    const api = createNoahRegistrationApi({
-      db: database(), providers, executor: runtime.executor, accountStates: runtime.accountStates, token, waitUntil,
+  return async (owner, body, agentId) => {
+    const id = String(body.id), key = await registrationJobKey(token, owner, id);
+    // 受付の返事は、登録の実行を待たずに返る（いつも running）。実行が終わった所で状況を読み、本人の確かめ待ちなら、すぐ 1 回知らせる。
+    const noticeNeedsUser = async () => {
+      const reply = await api(new Request(`${ORIGIN}/api/noah/registration?job=${id}`, { headers: { 'X-Noah-Registration-Key': key } }));
+      const { job } = await reply.json() as { job?: { state?: string } };
+      if (job?.state !== 'needs_user') return;
+      // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
+      const { noahStandingService } = await import('./noah-standing-server');
+      await noahStandingService().handNotice(owner, agentId, 'hands:needs-user', handNeedsUserKey(id));
+    };
+    const api: (request: Request) => Promise<Response> = createNoahRegistrationApi({
+      db: database(), providers, executor: runtime.executor, accountStates: runtime.accountStates, token, waitUntil: (run) => waitUntil(run.then(noticeNeedsUser).catch(() => undefined)),
       resolveProfile: registrationProfileResolver(noahProfileStore(), async () => owner, false),
     });
-    const key = await registrationJobKey(token, owner, String(body.id));
     const response = await api(new Request(`${ORIGIN}/api/noah/registration`, {
       method: 'POST',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'X-Noah-Registration-Key': key, [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) },

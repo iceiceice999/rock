@@ -110,6 +110,9 @@ const SNS_TRUST = Object.freeze({ 'sns.post': ['publish'], 'sns.reply': ['send']
 const TRUST_EXCLUDED = Object.freeze({
   'resale.purchase': { excluded: '運営本人の運転。このパソコンの所有者だけが使い、1 件ずつ条件を確かめて押す（app/api/noah/resale/route.ts）。ほかの利用者は使えない。' },
   'resale.publish': { excluded: '運営本人の運転。このパソコンの所有者だけが使い、1 件ずつ条件を確かめて押す（app/api/noah/resale/route.ts）。ほかの利用者は使えない。' },
+  'tool.provider': { excluded: '本人が画面で頼む。1 回ごとに、入力と送り先を確かめて押した時（confirm）だけ受け付け、「任せない」は、受け付けと送る直前に見る（lib/noah-provider-runtime.ts）。' },
+  'tool.ask': { excluded: '本人が画面で頼む。1 回ごとに本人が押し、書き込む道具は最初の 1 回に確かめ、「任せない」と「毎回確かめる」は送る直前にも見る（lib/noah-ask.ts）。パッケージの自動の続きは、ここに入らない。' },
+  'tool.purchase': { excluded: '買った本人が画面で頼む。読み取りだけと書いてある道具しか呼ばない（lib/sky-purchase-connection.ts）。' },
 } as const);
 /**
  * 外へ出す道の全部と、任せ方の種類（R-noah-trust-notify-02）。手の分は NOAH_HAND_TRUST のまま（登録の手だけは、段で種類が増える）。

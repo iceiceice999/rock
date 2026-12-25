@@ -129,7 +129,11 @@ export type NoahSnsCapabilities = {
 };
 export type NoahSnsFetch = (input: string, init?: RequestInit) => Promise<Response>;
 /** send に渡す通信。外へ書く時は、lib/noah-sns-trust.ts の noahSnsOutbound で、道の名前を言って使う。 */
-export type NoahSnsSendDeps = { fetch: NoahSnsFetch; outbound?: (path: NoahSnsOutboundPath) => NoahSnsFetch };
+export type NoahSnsSendDeps = {
+  fetch: NoahSnsFetch; outbound?: (path: NoahSnsOutboundPath) => NoahSnsFetch;
+  /** 本人の任せ方が、通信の前に止めたか。真なら何も外へ出ていないので、取った枠を返してよい。 */
+  held?: () => boolean;
+};
 export type NoahSnsReady = { ok: true } | { ok: false; reason: 'setup-required' | 'review-pending' };
 export type NoahSnsSendResult = { ok: true; externalId: string } | { ok: false; status: number; code: string };
 /** つなぎ役に渡すアカウント。トークンは本体が暗号を開いた物（つなぎ役の外へ出さない）。 */

@@ -9,7 +9,7 @@ export const YOUTUBE_COMMENT_BUDGET = { readUnits: 2000, sendUnits: 8000, readCo
 const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,120}$/u.test(v) ? v : '';
 const day = 24 * 60 * 60_000;
 
-export type YouTubeQuota = (input: { ownerId: string; accountId: string; operation: 'read' | 'send' }) => Promise<boolean>;
+export type YouTubeQuota = (input: { ownerId: string; accountId: string; operation: 'read' | 'send' | 'release' }) => Promise<boolean>;
 
 export function parseYouTubeComments(data: unknown, channelId: string, since: number): NoahSnsEvent[] {
   const items = providerRecord(data)?.items;
@@ -98,6 +98,8 @@ export function createYouTubeAdapter(quota?: YouTubeQuota): NoahSnsAdapter {
         method: 'POST', headers: providerBearer(token),
         body: JSON.stringify({ snippet: { textOriginal: text, parentId: event.targetRef } }),
       });
+      // 本人の任せ方が通信の前に止めた時は、取った枠を返す。
+      if (deps.held?.()) await quota({ ownerId: account.ownerId, accountId: account.accountId, operation: 'release' });
       if (!response.ok && isProviderQuotaError(response.status, response.body)) return providerSendError(429, 'quota');
       const externalId = id(response.body?.id);
       return response.ok && externalId

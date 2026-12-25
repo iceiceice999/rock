@@ -3,7 +3,7 @@
  * Agent の手と委任状（作業票 293 の 3.7）。続けて任せる（noah-standing.tsx）の中に置く。新しいページは作らない。
  * 開いていない時（GET が { open: false }）・読み込み中・この Agent が手を持たない時は、HTML に何も足さない。
  * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
- * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
+ * 1 日のまとめ（最後に送った日の、手ごとの数）・手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -22,6 +22,7 @@ type HandsView = {
   mandate: { text: string; textVersion: string; ackText: string };
   limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
   mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
+  summary?: { day: string; counts: { hand: string; count: number }[] } | null;
   calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] } }[];
 };
 const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
@@ -188,6 +189,10 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <p className={styles.body}><code style={{ overflowWrap: 'anywhere' }}>node toolkits/noah-coconala/dove.mjs --setup</code></p>
         <p className={styles.body}><code style={{ overflowWrap: 'anywhere' }} data-device-key="">{deviceKey}</code></p>
       </output>}
+    </div>}
+    {view.summary && <div data-noah-hands-summary="">
+      <h5>{t('1 日のまとめ（{day}）', { day: new Date(`${view.summary.day}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC' }) })}</h5>
+      <ul className={styles.rows}>{view.summary.counts.map(row => <li key={row.hand} className={styles.row}><strong>{label(row.hand)}</strong><span>{t('{n} 件', { n: row.count.toLocaleString(locale) })}</span></li>)}</ul>
     </div>}
     {!!view.calls.length && <>
       <h5>{t('手の記録')}</h5>

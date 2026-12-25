@@ -130,3 +130,14 @@ void test('本人がする登録の行: 入る項目の名前と、今ある登�
   const links = page.find('a').filter((node) => page.text(node) === '登録の画面を開く');
   assert.deepEqual(links.map((node) => node.props.href), ['/noah/registration?agent=agent-x']);
 });
+
+void test('1 日のまとめ: 最後に送った日の、手ごとの数を出す。無い時は出さない', async () => {
+  const open = async (patch, locale = 'ja') => { const page = screen({ now: NOW, locale, fetch: () => ({ body: view(patch) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId }); await page.tick(0); return page; };
+  const box = (page) => page.nodes().find((node) => node.props['data-noah-hands-summary'] === '');
+  const summary = { day: '2026-12-13', counts: [{ hand: 'earn.proposal.send', count: 10 }] };
+  const page = await open({ summary });
+  assert.equal(page.text(box(page)), '1 日のまとめ（2026/12/13）応募を送る10 件');
+  const en = await open({ summary }, 'en');
+  assert.match(en.text(box(en)), /^Daily summary/);
+  assert.equal(box(await open({ summary: null })), undefined);
+});

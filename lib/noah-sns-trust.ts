@@ -32,8 +32,16 @@ export function createSnsTrust(service: { pass: NoahTrustPass }): SnsTrust {
 export function noahSnsOutbound(path: NoahSnsOutboundPath, deps: NoahSnsSendDeps): NoahSnsFetch {
   return deps.outbound ? deps.outbound(path) : deps.fetch;
 }
-/** 本体がつなぎ役の send に渡す通信。granted の道だけが通る。道の名前を言わない通信（fetch をそのまま使う）は通らない。 */
-export function noahSnsSendDeps(fetch: NoahSnsFetch, granted: readonly NoahSnsOutboundPath[]): NoahSnsSendDeps {
+/**
+ * 本体がつなぎ役の send に渡す通信。granted の道だけが通る。道の名前を言わない通信（fetch をそのまま使う）は通らない。
+ * gate は本人の任せ方。外へ書く直前に聞き、真の時だけ通信する。
+ */
+export function noahSnsSendDeps(fetch: NoahSnsFetch, granted: readonly NoahSnsOutboundPath[], gate: () => Promise<boolean> = async () => true): NoahSnsSendDeps {
   const refuse: NoahSnsFetch = async () => { throw new Error('outbound-path'); };
-  return { fetch: refuse, outbound: (path) => (granted.includes(path) ? fetch : refuse) };
+  let held = false;
+  const passed: NoahSnsFetch = async (url, init) => {
+    if (!await gate()) { held = true; throw new Error('trust'); }
+    return fetch(url, init);
+  };
+  return { fetch: refuse, outbound: (path) => (granted.includes(path) ? passed : refuse), held: () => held };
 }

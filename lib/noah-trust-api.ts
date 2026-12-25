@@ -21,6 +21,8 @@ import type { NoahTrustStore, TrustRequestRow, TrustVia } from './noah-trust-sto
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** 鳴らす端末が 1 台も無い（noahTrustNotifier が出す）。 */
+const NO_DEVICE = 'push-no-device';
 
 /** 仕組みの側が request に渡す物。値そのもの（名前・口座番号・書類）は渡さない。 */
 export type NoahTrustRequestInput = {
@@ -89,7 +91,7 @@ export function noahTrustNotifier(push: Pick<ReturnType<typeof createNoahPush>, 
     const result = await push.notifyWithRetry(owner, source, { attempts: Infinity, gapMs: NOAH_TRUST_PUSH_GAP_MS, until: Infinity });
     if (result !== 'done') throw new Error(`push-${result}`);
     // 端末が 0 台の時も 'done' が返るので、ここで見分ける。
-    if (!(await push.devices.list(owner)).some((d) => d.noahAutomation.value.state === 'enabled')) throw new Error('push-no-device');
+    if (!(await push.devices.list(owner)).some((d) => d.noahAutomation.value.state === 'enabled')) throw new Error(NO_DEVICE);
   };
 }
 
@@ -114,7 +116,7 @@ const yesterday = (at: number) => { const to = noahTrustDayStart(at), from = to 
 type DigestDeps = Pick<NoahTrustServiceDeps, 'store' | 'notify' | 'folded'>;
 /**
  * 前の日の分のまとめを、まだ送っていない人へ 1 通ずつ送る。1 回の合図で 50 人まで（候補）。送り終えた人は noah_trust_digests に記すので、同じ日に 2 通にならない。
- * 合図には中身が無い。種類ごとの数は、本人が「任せ方」を開いた時に出す（view の digest）。
+ * 合図には中身が無い。種類ごとの数は、合図を鳴らさなかった日も、「任せ方」の画面（view の digest）と、手の画面（lib/noah-hands-api.ts の summary）に出す。
  */
 async function sendDigests(deps: DigestDeps, at: number, find: (day: string, from: number, to: number) => Promise<{ ownerId: string; count: number }[]>) {
   const { from, to, day } = yesterday(at);
@@ -123,7 +125,10 @@ async function sendDigests(deps: DigestDeps, at: number, find: (day: string, fro
   const due = await find(day, from, to);
   for (const { ownerId, count } of due) {
     try {
-      if (!await deps.folded?.(ownerId)) await deps.notify(ownerId, noahTrustMoreSource(day, count));
+      if (!await deps.folded?.(ownerId)) await deps.notify(ownerId, noahTrustMoreSource(day)).catch((error: unknown) => {
+        // 鳴らす端末が無い人は、その日の分を済みにする（毎分、数え直さない。中身は画面に残る）。
+        if (!(error instanceof Error && error.message === NO_DEVICE)) throw error;
+      });
       await deps.store.markDigest(ownerId, day, count, at);
       processed += 1;
     } catch { /* 印が無いので、次の合図でもう一度。 */ }
@@ -316,8 +321,8 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
   }
 
   async function view(owner: string, ownerScope: string) {
-    const at = now(), { from, to, day } = yesterday(at);
-    const digest = await store.digestView(owner, day, from, to, NOAH_TRUST_TELL_PUSHES_PER_DAY);
+    const at = now();
+    const digest = await store.digestView(owner, yesterday(at).day, NOAH_TRUST_TELL_PUSHES_PER_DAY);
     const saved = new Map((await store.settings(owner)).map((row) => [row.category, row]));
     return {
       open: true, ownerScope,
@@ -327,8 +332,8 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
       }),
       waiting: (await store.waiting(owner, at)).map((row) => viewOf(row, at)),
       recent: (await store.recent(owner, NOAH_TRUST_RECENT)).map((row) => viewOf(row, at)),
-      /** 前の日のまとめ（種類ごとの数。値も送り先も入れない）。無い日は null。 */
-      digest: digest.counts.length ? { day, ...digest } : null,
+      /** 前の日のまとめ（種類ごとの数。値も送り先も入れない）。前の日に無ければ、最後に済みにしたまとめ。1 度も無ければ null。 */
+      digest,
     };
   }
 

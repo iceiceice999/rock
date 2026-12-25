@@ -89,6 +89,8 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
         signupsPerMonthMax: L.signupsPerMonthMax, monthsDefault: L.monthsDefault, monthsMax: L.monthsMax,
       },
       mandates: mandates.map(mandateView),
+      // 1 日のまとめの中身（手ごとの数だけ）。任せ方の画面が閉じている間も、ここで見える。
+      summary: await deps.store.lastSends(owner, now(), agentId ?? undefined),
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
       calls: (await deps.store.recent(owner, L.recentCalls, agentId ?? undefined)).map((c) => ({
         id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,

@@ -220,7 +220,8 @@ export const noahTrustMoreText = (n: number) => `ほか ${n} 件`;
 export const noahTrustPushSource = (requestId: string) => `noah-trust:${requestId}`;
 /** 待ちが上限に当たって、新しい動きを止めた知らせ（1 日 1 回）。 */
 export const noahTrustFullSource = (day: string) => `noah-trust:full:${day}`;
-export const noahTrustMoreSource = (day: string, n: number) => `noah-trust:more:${day}:${n}`;
+/** 1 日のまとめ。数は入れない（数が変わっても、push の側が同じ 1 通と見分けて、2 回鳴らさない）。 */
+export const noahTrustMoreSource = (day: string) => `noah-trust:more:${day}`;
 /** UTC の日（YYYY-MM-DD）と、その日の始まり。 */
 export const noahTrustDay = (at: number) => new Date(at).toISOString().slice(0, 10);
 export const noahTrustDayStart = (at: number) => Date.UTC(new Date(at).getUTCFullYear(), new Date(at).getUTCMonth(), new Date(at).getUTCDate());

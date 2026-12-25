@@ -268,10 +268,10 @@ void test('知らせ: 本人が選んだ「知らせる」の push は 1 日 20 
   assert.deepEqual(await w.service.tick(), { processed: 0 }, 'その日のうちは、まとめを送らない');
   w.tick(DAY);
   assert.deepEqual(await w.service.tick(), { processed: 1 });
-  assert.deepEqual(w.pushes.at(-1), { owner: OWNER, source: 'noah-trust:more:2026-12-14:3' });
+  assert.deepEqual(w.pushes.at(-1), { owner: OWNER, source: 'noah-trust:more:2026-12-14' });
   w.tick(HOUR);
   await w.service.tick();
-  assert.equal(w.pushes.at(-1).source, 'noah-trust:more:2026-12-14:3', '同じ source（push の側で 2 回目は送らない）');
+  assert.equal(w.pushes.at(-1).source, 'noah-trust:more:2026-12-14', '同じ source（push の側で 2 回目は送らない）');
 });
 
 void test('合格: 切り替えが閉じている時、今ある登録・自動入力・続けて任せる・任せる範囲の動きの差分 0（任せ方を呼んでいない）', () => {
@@ -419,7 +419,7 @@ void test('千人: 前の日に 21 件ずつの 1,000 人へ、くり返しの�
   const got = new Map();
   const w = world(t, { notify: async (owner, source) => {
     if (fail > 0) { fail -= 1; throw new Error('知らせの会社が止まっている'); }
-    assert.equal(source, 'noah-trust:more:2026-12-14:1');
+    assert.equal(source, 'noah-trust:more:2026-12-14');
     got.set(owner, (got.get(owner) ?? 0) + 1);
   } });
   const add = w.sql.prepare("INSERT INTO noah_trust_requests (id, owner_id, category, kind, state, source, source_ref, action_key, target, items, created_at, expires_at, notified_at) VALUES (?, ?, 'signup', 'tell', 'told', 'x', 'y', ?, 'lancers.jp', '[]', ?, ?, ?)");
@@ -579,4 +579,26 @@ void test('組み立て（lib/noah-trust-server.ts）: 本物の知らせ・手�
   env.NOAH_TRUST = undefined;
   env.DB = new Proxy({}, { get() { throw new Error('D1'); } });
   assert.equal(load().open, false);
+});
+
+void test('まとめ: 鳴らした後に済みの印が失敗し、次の合図までに数が変わっても、2 通目は出ない。端末 0 台の人は、その日の分を済みにして数え直さない', async (t) => {
+  for (const device of [true, false]) {
+    const box = /** @type {{ w?: any }} */ ({});
+    const p = await realPush(t, { device, now: () => box.w?.at() ?? NOW });
+    const w = box.w = world(t);
+    let fail = device, counted = 0;
+    const store = { ...w.store,
+      markDigest: async (...args) => { if (fail) { fail = false; throw new Error('D1'); } return w.store.markDigest(...args); },
+      digestDue: async (...args) => { counted += 1; return w.store.digestDue(...args); } };
+    const service = createNoahTrustService({ open: true, store, now: w.at, authenticate: async () => OWNER, notify: noahTrustNotifier(p.push) });
+    await service.request(OWNER, w.ask({ actionKey: 'c:1' })); await service.request(OWNER, w.ask({ category: 'publish', actionKey: 'c:2' }));
+    w.tick(DAY);
+    assert.deepEqual(await service.tick(), { processed: device ? 0 : 1 });
+    await w.post({ action: 'set', category: 'publish', level: 'trust', revision: 0 });
+    w.tick(60_000); await service.tick(); w.tick(60_000); await service.tick();
+    assert.deepEqual([p.calls, counted], device ? [1, 2] : [0, 1]);
+    assert.deepEqual(w.rows('noah_trust_digests').filter((r) => r.owner_id === OWNER).map((r) => r.more_count), [device ? 1 : 2]);
+    const { digest } = await (await service.handle(new Request(URL_))).json();
+    assert.deepEqual([digest.day, digest.counts.length], ['2026-12-14', 2], '数は画面に残る');
+  }
 });

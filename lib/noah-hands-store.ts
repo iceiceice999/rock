@@ -6,6 +6,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_HAND_NAMES, NOAH_HAND_LEDGER, NOAH_INSIDE_HANDS, NOAH_MANDATE_TEXT_VERSION, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
+import { noahTrustDay, noahTrustDayStart } from './noah-trust.ts';
 import type { HandCallState, HandDecision, HandPostingRecord } from './noah-hand-gate.ts';
 
 export class NoahHandsUnavailable extends NoahAgentError {
@@ -84,6 +85,12 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
         const row = await d.prepare(`SELECT ${MANDATE_COLUMNS} FROM noah_mandates WHERE owner_id = ? AND agent_id = ? AND text_version = ? ORDER BY (revoked_at IS NULL) DESC, agreed_at DESC, id DESC LIMIT 1`).bind(ownerId, agentId, NOAH_MANDATE_TEXT_VERSION).first<Row>();
         return row ? mandateOf(row) : null;
       }, null);
+    },
+    /** 止めていないのに使えない委任状（期限切れ・前の版の文への同意）の id。本人が止めた物は返さない。 */
+    async lapsedMandate(ownerId: string, agentId: string, now: number): Promise<string | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => strOrNull((await d.prepare('SELECT id FROM noah_mandates WHERE owner_id = ? AND agent_id = ? AND revoked_at IS NULL AND (expires_at <= ? OR text_version <> ?) LIMIT 1')
+        .bind(ownerId, agentId, now, NOAH_MANDATE_TEXT_VERSION).first<Row>())?.id), null);
     },
     async mandates(ownerId: string): Promise<HandMandate[]> {
       const d = readDb(); if (!d) return [];
@@ -209,6 +216,20 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
       const where = agentId === undefined ? '' : ' AND agent_id = ?';
       return read(async () => (await all(d.prepare(`SELECT ${CALL_COLUMNS} FROM noah_hand_calls WHERE owner_id = ?${where} ORDER BY created_at DESC, run_id DESC, seq DESC LIMIT ?`)
         .bind(ownerId, ...(agentId === undefined ? [] : [agentId]), limit))).map(callOf), []);
+    },
+    /** 1 日のまとめの中身: 今日（UTC）より前で、最後に外へ送り終えた日と、手ごとの数（読む手は数えない）。無ければ null。 */
+    async lastSends(ownerId: string, now: number, agentId?: string): Promise<{ day: string; counts: { hand: string; count: number }[] } | null> {
+      const d = readDb(); if (!d) return null;
+      const where = `owner_id = ?${agentId === undefined ? '' : ' AND agent_id = ?'} AND state = 'sent' AND hand IN (${inList([...SEND_HANDS, ...IDENTITY_HANDS])})`, args = [ownerId, ...(agentId === undefined ? [] : [agentId])];
+      return read(async () => {
+        const last = numOrNull((await d.prepare(`SELECT MAX(settled_at) AS at FROM noah_hand_calls WHERE ${where} AND settled_at < ?`).bind(...args, noahTrustDayStart(now)).first<Row>())?.at);
+        if (last === null) return null;
+        const from = noahTrustDayStart(last);
+        return {
+          day: noahTrustDay(last),
+          counts: (await all(d.prepare(`SELECT hand, COUNT(*) AS n FROM noah_hand_calls WHERE ${where} AND settled_at >= ? AND settled_at < ? GROUP BY hand ORDER BY n DESC, hand`).bind(...args, from, from + 86_400_000))).map((r) => ({ hand: str(r.hand), count: Number(r.n) })),
+        };
+      }, null);
     },
     /** 同じ本人・同じ相手の、動かした行の新しい順の state（n 件まで）。 */
     async streak(ownerId: string, destination: string, n: number): Promise<HandCallState[]> {

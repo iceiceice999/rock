@@ -204,14 +204,21 @@ export function createNoahTrustStore({ db }: { db: D1Database }) {
         AND ${NOT_SENT} GROUP BY owner_id HAVING n > 0 ORDER BY random() LIMIT ?`).bind(cap, from, to, day, limit)))
         .map((r) => ({ ownerId: str(r.owner_id), count: Number(r.n) })), []);
     },
-    /** 1 人の、その日のまとめの中身（種類ごとの数）と、送った時刻。digestDue と同じ数え方。 */
-    async digestView(owner: string, day: string, from: number, to: number, cap: number): Promise<{ sentAt: number | null; counts: { category: NoahTrustCategory; count: number }[] }> {
+    /**
+     * 1 人のまとめの中身（種類ごとの数）と、済みにした時刻。day（前の日）に何も無ければ、最後に済みにした日の分。どちらも無ければ null。
+     * 済みにした日は、後でその種類を「任せる」にしても、数を減らさない。
+     */
+    async digestView(owner: string, day: string, cap: number): Promise<{ day: string; sentAt: number | null; counts: { category: NoahTrustCategory; count: number }[] } | null> {
       return read(async () => {
-        const counts = (await all(db.prepare(`SELECT category, COUNT(*) AS n FROM (SELECT category, digest, ROW_NUMBER() OVER (PARTITION BY digest ORDER BY created_at, id) AS place FROM noah_trust_requests r WHERE owner_id = ? AND ${DIGEST_ROWS} AND created_at >= ? AND created_at < ?)
-          WHERE digest = 1 OR place > ? GROUP BY category ORDER BY n DESC, category`).bind(owner, from, to, cap))).map((r) => ({ category: str(r.category) as NoahTrustCategory, count: Number(r.n) }));
-        const sent = await db.prepare('SELECT sent_at FROM noah_trust_digests WHERE owner_id = ? AND day = ?').bind(owner, day).first<Row>();
-        return { sentAt: sent ? Number(sent.sent_at) : null, counts };
-      }, { sentAt: null, counts: [] });
+        const sent = (await all(db.prepare('SELECT day, sent_at FROM noah_trust_digests WHERE owner_id = ? AND day <= ? ORDER BY day DESC LIMIT 1').bind(owner, day)))[0];
+        for (const at of new Set([day, ...(sent ? [str(sent.day)] : [])])) {
+          const from = Date.parse(`${at}T00:00:00Z`), done = !!sent && str(sent.day) === at;
+          const counts = (await all(db.prepare(`SELECT category, COUNT(*) AS n FROM (SELECT category, digest, ROW_NUMBER() OVER (PARTITION BY digest ORDER BY created_at, id) AS place FROM noah_trust_requests r WHERE owner_id = ? AND ${done ? COUNTED_TELL : DIGEST_ROWS} AND created_at >= ? AND created_at < ?)
+            WHERE digest = 1 OR place > ? GROUP BY category ORDER BY n DESC, category`).bind(owner, from, from + 86_400_000, cap))).map((r) => ({ category: str(r.category) as NoahTrustCategory, count: Number(r.n) }));
+          if (counts.length) return { day: at, sentAt: done ? Number(sent!.sent_at) : null, counts };
+        }
+        return null;
+      }, null);
     },
     /** 任せ方が閉じている間のまとめ: その日に手が外へ送り終えた物がある、まだ送っていない人と、その数（手の記録から数える）。 */
     async handSends(day: string, from: number, to: number, limit: number): Promise<{ ownerId: string; count: number }[]> {

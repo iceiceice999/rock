@@ -10,11 +10,12 @@ import type { TrustRequestRow } from './noah-trust-store.ts';
 
 export const NOAH_HANDS_TRUST_SOURCE = 'noah-hands';
 export type HandTrustInput = { ownerId: string; agentId: string; runId: string; seq: number; hand: HandName; args: HandArgs; destination: string; level: HandLevel };
-export type HandTrust = (input: HandTrustInput) => Promise<'run' | 'wait' | 'stop'>;
+/** unreadable は、任せ方を読めずに止めた時に呼ぶ（本人が「やめる」と答えた時は呼ばない）。 */
+export type HandTrust = (input: HandTrustInput, unreadable?: () => void) => Promise<'run' | 'wait' | 'stop'>;
 
 /** 任せ方を読む役。読めない時は進めない（本人が決めた段を飛ばさない）。 */
 export function createHandTrust(service: { pass: NoahTrustPass }): HandTrust {
-  return async (input) => {
+  return async (input, unreadable) => {
     const { hand, args, level } = input;
     try {
       const { decision } = await service.pass(input.ownerId, handTrustCategories(hand, level), {
@@ -27,7 +28,7 @@ export function createHandTrust(service: { pass: NoahTrustPass }): HandTrust {
         ...(hand === 'earn.proposal.send' ? { amountMinor: (args as ProposalSendArgs).priceYen, currency: 'JPY' } : {}),
       });
       return decision;
-    } catch { return 'stop'; }
+    } catch { unreadable?.(); return 'stop'; }
   };
 }
 

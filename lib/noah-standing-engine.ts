@@ -210,6 +210,9 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     }
     // 手を持つ回（設定が開いていて、設計に手があり、生きている委任状がある回）だけ v2 の文。それ以外は今の v1 のまま。
     const v2 = deps.hands ? await deps.hands.prepare({ ownerId: agent.ownerId, agentId: agent.agentId, runId, plan: record.plan }).catch(() => null) : null;
+    // 手が止まったまま v1 で動く時は、本人に 1 回知らせる（同じ鍵の知らせは 1 行にしかならない）。
+    const halted = v2 ? null : await deps.hands?.stopped?.({ ownerId: agent.ownerId, agentId: agent.agentId, plan: record.plan }).catch(() => null);
+    if (halted) await notice(agent, halted.code, halted.key, halted.immediate);
     const render = v2?.render ?? personalStandingPrompt;
     const context = await buildContext(agent, record.plan, events, render);
     if (context === null) {
