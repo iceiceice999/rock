@@ -810,9 +810,9 @@ void test('画面: 押した直後、返事が来る前に「始めた」のコ�
   release(); await refused;
   assert.deepEqual(drawn(page), [], '始められなかった仕事のコマは消す');
   refuse = false; hold = gate();
-  const pressed = ui.time(), sending = page.submit(page.find('form')[0]);
+  const sending = page.submit(page.find('form')[0]);
   assert.deepEqual(drawn(page).map(([scene, state]) => [scene, state]), [['make', 'now']]);
-  assert.ok(ui.time() - pressed <= workPanels.NOAH_PANEL_FIRST_MS);
+  // 時刻の差は比べない（偽の時計は進まず、差がいつも 0 になるため）。確かめるのは、返事を止めたまま、押す 1 回だけで最初のコマが出る事。
   release(); await sending;
   assert.doesNotMatch(page.text(), /始めた/);
   assert.ok(drawn(page).length);

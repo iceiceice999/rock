@@ -320,12 +320,12 @@ void test('押した直後、返事が来る前に「始めた」のコマが出
   server.handle = async request => { if (request.method === 'POST') await gate; return handle(request); };
   await page.tick(0);
   await page.change(field(page), prompt);
-  const pressed = t.ui.time(), figures = () => page.find('figure');
+  const figures = () => page.find('figure');
   assert.equal(figures().length, 0);
   const sending = page.submit(page.find('form')[0]);
   assert.deepEqual(figures().map(node => node.props['data-state']), ['now']);
   assert.match(page.text(figures()[0]), /始めた/);
-  assert.ok(t.ui.time() - pressed <= workPanels.NOAH_PANEL_FIRST_MS);
+  // 時刻の差は比べない（偽の時計は進まず、差がいつも 0 になるため）。確かめるのは、返事を止めたまま、押す 1 回だけで最初のコマが出る事。
   release(); await sending;
   assert.doesNotMatch(page.text(), /始めた/);
   assert.equal(figures().length, 1, '記録のコマだけになる');

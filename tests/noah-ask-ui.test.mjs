@@ -572,11 +572,12 @@ void test('頼む画面: 押した直後、返事が来る前に「始めた」�
   const fetch = (inner) => async (request) => { if (request.method === 'POST' && request.url === '/api/noah/ask') await gate; return inner(request); };
   const { ui, page, waiting, field, form } = await opened(t, mcpServer({ tools: [lookup] }), { background: true, fetch });
   await page.change(field('Player'), 'ichiro');
-  const pressed = ui.time(), panel = () => page.nodes(form()).find((node) => node.type === 'figure');
+  const panel = () => page.nodes(form()).find((node) => node.type === 'figure');
   const sending = page.submit(form());
   assert.equal(panel()?.props['data-state'], 'now');
   assert.match(page.text(panel()), /始めた/);
-  assert.ok(ui.time() - pressed <= workPanels.NOAH_PANEL_FIRST_MS);
+  // 時刻の差は比べない（偽の時計は進まず、差がいつも 0 になるため）。確かめるのは、返事を止めたまま、押す 1 回だけで最初のコマが出る事。
+  assert.equal(asksSent(ui).length, 1);
   assert.doesNotMatch(page.text(form()), /できた|受け付けました/);
   release(); await sending;
   assert.doesNotMatch(page.text(form()), /始めた/);
@@ -587,6 +588,60 @@ void test('頼む画面: 押した直後、返事が来る前に「始めた」�
   assert.equal(asksSent(ui).length, 1);
   const askId = asksSent(ui)[0].body.id;
   assert.equal(ui.calls.filter((call) => call.method === 'GET' && call.url === `/api/noah/ask/${askId}`).length, 1, '成果を読むのは一覧の 1 回だけ');
+});
+
+void test('開き直した後: 一番新しく終わった 1 件だけに、看板つきの大きい 1 枚と「保存する」が出る。担当の姿は頼む欄と同じ（R-eve-work-panels-03・05・09）', async () => {
+  const asks = [['running', 5], ['failed', 4], ['succeeded', 3], ['succeeded', 2]].map(([state, at]) => ({
+    id: uuid(at), connectionId: uuid(1), workId: 'w' + at, agentId: familyId(1), state, mode: 'cloud', revision: 1, tool: 'lookup', host: 'one.example', stopRequested: false,
+    createdAt: at, updatedAt: at, ...(state === 'running' ? {} : { finishedAt: at }),
+  }));
+  const fetch = async (request) => request.url.startsWith('/api/noah/ask/')
+    ? { body: { ...asks.find((ask) => request.url.endsWith(ask.id)), result: { text: '[{"title":"A"},{"title":"B"}]', truncated: false } } } : { body: { asks, ownerScope: 'scope-a' } };
+  const open = async (props) => {
+    const { seen, ...stub } = panelProps(), ui = screen({ fetch, modules: { ...MODULES, ...stub }, now: 10 }), page = ui.mount(LIST, { ownerScope: 'scope-a', refresh: 0, ...props });
+    await page.flush();
+    const mark = seen.length;
+    await page.tick(0);
+    const rows = page.find('li').map((row) => page.nodes(row).filter((node) => node.type === 'work-panels').length);
+    return { ui, page, rows, last: (seen.length > mark ? seen.slice(mark) : seen).slice(-rows.reduce((sum, n) => sum + n, 0)) };
+  };
+  // 仕事をまとめた画面: 全部の行に 1 枚ずつあり、大きいのは 1 つだけ。Agent の名前を持たないので、姿を決めない。
+  const all = await open({ ownerScope: null, showEmpty: true });
+  assert.deepEqual(all.rows, [1, 1, 1, 1]);
+  const large = all.last.filter((props) => !props.compact);
+  assert.equal(large.length, 1);
+  assert.deepEqual([large[0].run.state, large[0].sign.count, large[0].run.steps[0].agent], ['succeeded', 2, null]);
+  // Agent の画面: その 1 件だけに出し、担当を渡す。成果を読む通信は、終わった依頼ごとに 1 回のまま。
+  const agent = { agentId: familyId(1), agentName: '担当 1' }, own = await open(agent);
+  assert.equal(own.rows.reduce((sum, n) => sum + n, 0), 1);
+  assert.equal(own.rows[2], 1, '一番新しく終わった依頼の行');
+  assert.deepEqual([own.last[0].compact, own.last[0].sign.count, { ...own.last[0].run.steps[0].agent }], [false, 2, { id: familyId(1), name: '担当 1' }]);
+  for (const id of [uuid(3), uuid(2)]) assert.equal(own.ui.calls.filter((call) => call.url === `/api/noah/ask/${id}`).length, 1);
+  // 頼む欄が同じ仕事を見せている間は、一覧では大きく出さない。やめたら戻る。
+  const release = workPanels.noahPanelAskHold(uuid(3));
+  try {
+    assert.equal((await open(agent)).rows.reduce((sum, n) => sum + n, 0), 0);
+    assert.ok((await open({ ownerScope: null, showEmpty: true })).last.every((props) => props.compact));
+  } finally { release(); }
+  assert.equal((await open(agent)).rows[2], 1);
+});
+
+void test('頼む画面: 終わると、一覧が読んだ記録から看板を出す。同じ仕事の大きい 1 枚は、頼む欄の 1 つだけ（R-eve-work-panels-05・09）', async (t) => {
+  const { ui, page, waiting, field, form } = await opened(t, mcpServer({ tools: [lookup] }), { background: true });
+  await page.change(field('Player'), 'ichiro');
+  await page.submit(form());
+  await Promise.all(waiting.splice(0));
+  await page.tick(3_000); await page.tick(0);
+  const saves = (root) => page.nodes(root).filter((node) => node.props?.['data-noah-panel-save'] !== undefined).length;
+  assert.equal(saves(form()), 1);
+  assert.equal(saves(), 1, '一覧には重ねて出さない');
+  assert.ok(page.nodes(form()).some((node) => node.props?.['data-noah-panel-sign'] !== undefined), '看板がある');
+  const askId = asksSent(ui)[0].body.id;
+  assert.equal(ui.calls.filter((call) => call.method === 'GET' && call.url === `/api/noah/ask/${askId}`).length, 1);
+  // 欄の値を変えて、頼む欄のコマが消えたら、一覧の側に出る。
+  await page.change(field('Player'), 'jiro'); await page.tick(0);
+  assert.equal(saves(form()), 0);
+  assert.equal(saves(), 1);
 });
 
 void test('頼む画面: 受け付けられなかった時と、返事が届かなかった時は、「始めた」のコマを消す', async (t) => {

@@ -14,12 +14,12 @@ import {noahOperationLabel} from '@/lib/noah-operation-labels';
  * 全画面を覆う進行表示と、閉じるまで操作できない dialog は、使わない。
  * 仕様: docs/noah/spec-87-tool-agent.md の 11.5。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import NoahLoading from './noah-loading';
 import NoahCompanionPortrait, { type NoahCompanionMood } from './noah-companion-portrait';
 import { agentCharacterId, noahCharacter } from '@/lib/noah-companion';
 import Link from 'next/link';
-import { noahPanelAsksRead, noahPanelRunFromAsk, noahPanelSign } from '@/lib/noah-work-panels';
+import { noahPanelAskHeld, noahPanelAskHeldWatch, noahPanelAsksRead, noahPanelNewestAsk, noahPanelRunFromAsk, noahPanelSign } from '@/lib/noah-work-panels';
 import { NoahWorkPanels } from './noah-work-panels';
 import {
   NOAH_ASK_TEXT,
@@ -51,8 +51,12 @@ function WorkPortrait({ ask, agentId, size = 36 }: { ask: NoahAskItem; agentId: 
   return <NoahCompanionPortrait characterId={agentCharacterId(agentId)} mood={mood} size={size}/>;
 }
 
+/** 読んだ成果を添えた記録（新しく通信しない）。 */
+const withResult = (ask: NoahAskItem, results: Record<string, Result>): NoahAskItem => results[ask.id] ? { ...ask, result: results[ask.id] } : ask;
+
 export default function NoahWorkList({
   agentId,
+  agentName,
   ownerScope,
   refresh,
   only,
@@ -65,6 +69,8 @@ export default function NoahWorkList({
    * 無い時は、本人の依頼を、Agent をまたいで出す（「実行中」「成果データ」の画面）。
    */
   agentId?: string;
+  /** その Agent の名前。画面が持っている時だけ渡す（コマの姿を、頼む欄と同じにする。R-eve-work-panels-03）。 */
+  agentName?: string;
   /** 「止める」に添える本人の印。null の時は、一覧の応答が返した印を使う（Agent をまたぐ一覧。並んだ行と同じ本人の印）。 */
   ownerScope: string | null;
   /** 新しく頼むたびに変わる値（すぐ読み直す）。 */
@@ -180,8 +186,9 @@ export default function NoahWorkList({
 
   // 読んだ記録を、同じ画面の頼む欄のコマへ渡す（新しく通信しない）。
   useEffect(() => {
-    if (listScope) noahPanelAsksRead(listScope, asks);
-  }, [asks, listScope]);
+    if (listScope) noahPanelAsksRead(listScope, asks.map((ask) => withResult(ask, results)));
+  }, [asks, listScope, results]);
+  const heldAsk = useSyncExternalStore(noahPanelAskHeldWatch, noahPanelAskHeld, () => null);
 
   // 成果が出た依頼は、その文を 1 回だけ読む。
   useEffect(() => {
@@ -253,6 +260,16 @@ export default function NoahWorkList({
     : only === 'succeeded'
       ? asks.filter((ask) => ask.state === 'succeeded')
       : asks;
+  // 漫画のコマ（R-eve-work-panels-01・09）: 記録から毎回組み、新しく通信しない。一番新しく終わった 1 件だけを、5 秒動いて保存できる終わりの 1 枚で出す。
+  // 頼む欄が同じ仕事を見せている間は、ここでは大きく出さない。名前を持たない一覧では、姿を決めない。
+  const newest = noahPanelNewestAsk(shown.map((ask) => withResult(ask, results)));
+  const panelAgent = agentId && agentName ? { id: agentId, name: agentName } : null;
+  const panelOf = (ask: NoahAskItem, small: boolean) => {
+    const large = ask.id === newest && ask.id !== heldAsk;
+    if (!large && !small) return null;
+    const record = withResult(ask, results), run = noahPanelRunFromAsk(record, panelAgent);
+    return run && <NoahWorkPanels run={run} compact={!large} sign={noahPanelSign(record)} />;
+  };
   if (shown.length === 0) {
     if (!showEmpty) return null;
     const activityHref = management ? NOAH_CLOUD_ACTIVITY_HREF : '/noah/activity';
@@ -350,6 +367,7 @@ export default function NoahWorkList({
                 <p className={styles.workTool}>
                   <strong>{t(noahOperationLabel(ask.tool))}</strong>
                 </p>
+                {agentId && panelOf(ask, false)}
                 {result?.note&&<details><summary>{t('提供者の説明')}</summary>{result.note}</details>}
                 {result && (
                   <>
@@ -419,8 +437,7 @@ export default function NoahWorkList({
                 className={ui.task}
                 data-attention={group.label === '確認待ち'}
               >
-                {/* 漫画のコマ（R-eve-work-panels-01）: 一覧なので 1 枚だけを小さく。記録から毎回組み、新しく通信しない。看板は、本人の一覧の、終わった仕事だけ。 */}
-                {(() => { const panelRun = noahPanelRunFromAsk(ask, null); return panelRun && <NoahWorkPanels run={panelRun} compact sign={panelRun.state === 'succeeded' ? noahPanelSign(results[ask.id] ? { ...ask, result: results[ask.id] } : ask) : null} />; })()}
+                {panelOf(ask, true)}
                 <Link href={noahWorkHref(ask.id)}>
                   <div className={ui.taskHead}>
                     {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId}/> : <FileText size={25} />}

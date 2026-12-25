@@ -178,6 +178,84 @@ void test('端末で描く字にも、選んでいない成果の文字が無い
   }
 });
 
+/** 動画を作れる端末の偽物。時計・描き直し・録画を、試験が進める。recorder に、録画の振る舞いの差し替えを渡す。 */
+async function filming(t, act = () => {}, recorder = {}) {
+  let now = 0, frames = [], result;
+  const log = { stoppedAt: [], tracks: 0, made: 0, links: [], blobs: [] }, watchers = new Set(), timers = new Map();
+  const ctx = new Proxy({}, { set: () => true, get: (_, name) => name === 'measureText' ? (text) => ({ width: text.length * 16 })
+    : name === 'getImageData' ? (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => undefined });
+  class HTMLCanvasElement { getContext() { return ctx; } captureStream() { return { getTracks: () => [{ stop() { log.tracks++; } }] }; } }
+  class MediaRecorder {
+    static isTypeSupported(type) { return type === 'video/webm'; }
+    state = 'inactive';
+    constructor(_stream, { mimeType }) { this.mimeType = mimeType; log.made++; log.recorder = this; }
+    start() { this.state = 'recording'; if (!recorder.silent) queueMicrotask(() => this.onstart?.()); }
+    stop() { this.state = 'inactive'; log.stoppedAt.push(now); queueMicrotask(() => { this.ondataavailable?.({ data: new Blob(['film']) }); this.onstop?.(); }); }
+  }
+  let timer = 0;
+  const document = {
+    hidden: false, addEventListener: (_, run) => watchers.add(run), removeEventListener: (_, run) => watchers.delete(run),
+    createElement: (tag) => { if (tag === 'canvas') return new HTMLCanvasElement(); const link = { click() { log.links.push(link.download); } }; return link; },
+  };
+  const fakes = {
+    HTMLCanvasElement, MediaRecorder, Path2D: class {}, document, performance: { now: () => now }, fetch: () => { throw Error('通信しない'); },
+    window: { setTimeout: (run, ms) => { timers.set(++timer, { run, at: now + ms }); return timer; }, clearTimeout: (id) => { timers.delete(id); } },
+    requestAnimationFrame: (run) => { frames.push(run); return frames.length; }, cancelAnimationFrame: () => { frames = []; },
+  };
+  const before = Object.fromEntries(Object.keys(fakes).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  t.mock.method(URL, 'createObjectURL', (blob) => { log.blobs.push(blob); return 'blob:one'; });
+  t.mock.method(URL, 'revokeObjectURL', () => {});
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const [name, value] of Object.entries(fakes)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  try {
+    const done = saveNoahPanelReel({}, plan()).then((value) => { result = value; });
+    for (let n = 0; n < 5_000 && result === undefined; n++) {
+      await new Promise((resolve) => { setImmediate(resolve); });
+      t.mock.timers.tick(1);
+      if (!log.made) continue;
+      now += 20;
+      act({ now, log, hide: () => { document.hidden = true; for (const run of watchers) run(); } });
+      const ready = frames; frames = [];
+      for (const run of ready) run(now);
+      for (const [id, one] of timers) if (one.at <= now) { timers.delete(id); one.run(); }
+    }
+    assert.notEqual(result, undefined, '保存が終わる');
+    await done;
+    return { ...log, result, left: watchers.size + timers.size };
+  } finally {
+    t.mock.timers.reset(); t.mock.restoreAll();
+    for (const [name, old] of Object.entries(before)) { if (old) Object.defineProperty(globalThis, name, old); else delete globalThis[name]; }
+  }
+}
+
+void test('動画: 録画はおよそ 5 秒で 1 回だけ止まり、動画として保存する。後片付けが残らない（R-09）', async (t) => {
+  const film = await filming(t);
+  assert.equal(film.result, 'video');
+  assert.deepEqual(film.links, ['noah-panel.webm']);
+  assert.equal(film.blobs[0].type, 'video/webm');
+  assert.equal(film.stoppedAt.length, 1);
+  assert.ok(film.stoppedAt[0] >= 5_000 && film.stoppedAt[0] <= 5_200, 'およそ 5 秒');
+  assert.deepEqual([film.tracks > 0, film.left], [true, 0]);
+});
+
+void test('動画: 途中で画面が裏に回った時・録画の誤り・時間切れは、GIF に替えて、GIF で保存したと返す（R-09）', async (t) => {
+  const atOneSecond = (run) => { let once = false; return (at) => { if (at.now >= 1_000 && !once) { once = true; run(at); } }; };
+  /** @type {[string, ((at: any) => void) | undefined, object, number[]][]} */
+  const cases = [
+    ['裏に回った', atOneSecond(({ hide }) => hide()), {}, [1_000, 1_100]],
+    ['録画の誤り', atOneSecond(({ log }) => log.recorder.onerror()), {}, [1_000, 1_100]],
+    ['始まらずに時間切れ', undefined, { silent: true }, [10_000, 10_100]],
+  ];
+  for (const [name, act, recorder, stopped] of cases) {
+    const film = await filming(t, act, recorder);
+    assert.equal(film.result, 'gif', name);
+    assert.deepEqual(film.links, ['noah-panel.gif'], name);
+    assert.deepEqual([film.blobs.length, film.blobs[0].type, film.made], [1, 'image/gif', 1], name);
+    assert.ok(film.stoppedAt.length === 1 && film.stoppedAt[0] >= stopped[0] && film.stoppedAt[0] <= stopped[1], name);
+    assert.deepEqual([film.tracks > 0, film.left], [true, 0], name);
+  }
+});
+
 void test('字は幅の中で折り返し、1 字も落とさない', () => {
   const measure = (text) => text.length * 10;
   for (const text of ['Making it easier to understand', 'あ'.repeat(40), 'x'.repeat(35), 'أعمل عليه الآن']) {

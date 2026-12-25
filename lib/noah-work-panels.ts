@@ -131,7 +131,7 @@ function oneStepRun(state: string, agent: PanelAgent | null): NoahPanelRun | nul
   }
 }
 
-/** ボタンを押してから、最初のコマが見えるまでの上限（候補。R-eve-work-panels-10）。通信を待たないので、画面は次の描き直しで出す。 */
+/** ボタンを押してから、最初のコマが見えるまでの目安（候補。実機で測る。R-eve-work-panels-10）。通信を待たないので、画面は次の描き直しで出す。 */
 export const NOAH_PANEL_FIRST_MS = 1_000;
 /** 記録がまだ無い間の札と吹き出し。「いま 作ってる」とは言わない。 */
 export const NOAH_PANEL_STARTED = {
@@ -142,16 +142,37 @@ export function noahPanelRunStarted(agent: PanelAgent | null): NoahPanelRun {
   return { state: 'running', current: 0, steps: [oneStep(agent, 'running')], started: true };
 }
 
-type AskRecord = Pick<NoahAskItem, 'id' | 'state' | 'mode' | 'delivery'>;
-type AskReader = (ownerScope: string, asks: readonly AskRecord[]) => void;
+type AskReader = (ownerScope: string, asks: readonly NoahAskItem[]) => void;
 const askReaders = new Set<AskReader>();
 /** 仕事の一覧が読んだ依頼の記録を、同じ画面の頼む欄のコマへ渡す。通信も保存もしない。返すのは、受け取りをやめる関数。 */
 export function noahPanelAsksWatch(reader: AskReader): () => void {
   askReaders.add(reader);
   return () => { askReaders.delete(reader); };
 }
-export function noahPanelAsksRead(ownerScope: string, asks: readonly AskRecord[]): void {
+export function noahPanelAsksRead(ownerScope: string, asks: readonly NoahAskItem[]): void {
   for (const reader of askReaders) reader(ownerScope, asks);
+}
+
+/** 頼む欄が今コマで見せている依頼。同じ画面の一覧は、その依頼の大きい 1 枚を重ねて出さない。 */
+let heldAsk: string | null = null;
+const heldReaders = new Set<() => void>();
+const setHeldAsk = (id: string | null) => { heldAsk = id; for (const reader of heldReaders) reader(); };
+/** 返すのは、見せるのをやめた時に呼ぶ関数。 */
+export function noahPanelAskHold(id: string): () => void {
+  setHeldAsk(id);
+  return () => { if (heldAsk === id) setHeldAsk(null); };
+}
+export const noahPanelAskHeld = (): string | null => heldAsk;
+export function noahPanelAskHeldWatch(reader: () => void): () => void {
+  heldReaders.add(reader);
+  return () => { heldReaders.delete(reader); };
+}
+
+/** 一覧で、5 秒の動きと保存がある終わりの 1 枚を出す依頼（R-eve-work-panels-09）。「できた」と描ける物の中で、一番新しく終わった 1 件だけ。 */
+export function noahPanelNewestAsk(asks: readonly NoahAskItem[]): string | null {
+  const ended = (ask: NoahAskItem) => ask.finishedAt ?? ask.createdAt;
+  const done = asks.filter((ask) => ask.state === 'succeeded' && noahPanelRunFromAsk(ask, null));
+  return done.length ? done.reduce((best, ask) => ended(ask) > ended(best) ? ask : best).id : null;
 }
 
 /** 1 回の依頼。 */
