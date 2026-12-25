@@ -9,9 +9,11 @@
  */
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import type { NoahCreateEngine, NoahCreateStage } from './noah-create.ts';
+import type { EveEarnRun } from './eve-earn-api.ts';
+import type { NoahCreateEngine, NoahCreateRun, NoahCreateStage, NoahCreateTrustLevel } from './noah-create.ts';
 import { NOAH_CREATE_IG_PUBLISH_SCOPE } from './noah-create-instagram.ts';
 import type { NoahSnsAccount } from './noah-sns-core.ts';
+import { noahTrustClosedDecision, noahTrustDecide, type NoahTrustCategory, type NoahTrustLevel } from './noah-trust.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 
 /**
@@ -19,7 +21,11 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
  * preparing: 本人にできる事は無い（Noah の側に、投稿を出す連携がまだ無い）。
  */
 export type NoahCreateInstagramNeed = 'connect' | 'reconnect' | 'resume' | 'preparing';
-export type NoahCreateMissingView = { kind: 'instagram'; need: NoahCreateInstagramNeed } | { kind: 'registration' };
+/** 本人確認・ログイン・紹介の申込の同意は、別々に聞く。other は、登録エージェントのほかの項目（いくつ有っても 1 つ）。 */
+export type NoahCreateRegistrationItem = 'identity' | 'login' | 'affiliate-consent' | 'other';
+export type NoahCreateMissingView = { kind: 'instagram'; need: NoahCreateInstagramNeed }
+  /** preparing: 済んだかを確かめる口が、まだ Noah の側に無い。本人にできる事は無い。 */
+  | { kind: 'registration'; item: NoahCreateRegistrationItem; preparing?: true };
 export type NoahCreateView = {
   /** 閉じている時に止めた後の返事だけ false。 */
   open: boolean; ownerScope: string | null;
@@ -29,6 +35,8 @@ export type NoahCreateView = {
   /** 計画を作る口がまだ無いので、計画の前で待っている。 */
   preparing: boolean;
   missing: readonly NoahCreateMissingView[];
+  /** 仕事が有り、公式の決まりの門で、自動の投稿が止まっている時だけ。owner: 本人がする工程。never: 禁じられている。 */
+  held?: 'owner' | 'never';
   /** 予約は止めたが、返事のルールをまだ止められていない。もう一度 stop を呼ぶ。 */
   repliesRunning?: true;
 };
@@ -40,6 +48,20 @@ export function noahCreateInstagramNeed(input: { canPublish: boolean; now: numbe
   if (!accounts.length) return 'connect';
   const good = accounts.filter((account) => account.status === 'active' && account.scopes.includes(NOAH_CREATE_IG_PUBLISH_SCOPE) && (account.tokenExpiresAt === null || account.tokenExpiresAt > input.now));
   return good.length && good.every((account) => account.sending !== 'on') ? 'resume' : 'reconnect';
+}
+
+/** 任せ方の段を読むだけ（NoahTrustService.request は呼ばない。出していないのに、知らせの行ができるため）。読めない時は ask。 */
+export async function noahCreateTrust(category: Extract<NoahTrustCategory, 'publish' | 'send'>, input: { open: boolean; level(): Promise<NoahTrustLevel | null> }): Promise<NoahCreateTrustLevel> {
+  if (!input.open) return noahTrustClosedDecision(category).decision;
+  try { return noahTrustDecide({ category, level: await input.level() }); } catch { return 'ask'; }
+}
+
+/**
+ * 「作る」の仕事を、「稼ぎたい」の運転の記録の形で見せる（1 人の運転は 1 つ。W-noah-job-create-4）。
+ * updatedAt は、計画か数字を読む工程が本当に進んだ時刻。一度も進んでいなければ 0（受け取る画面は、古い記録と見て「動いている」と言わない）。
+ */
+export function noahCreateEarnRun(run: Pick<NoahCreateRun, 'state' | 'plannedAt' | 'readAt'> | null): EveEarnRun | null {
+  return run && { state: run.state === 'active' ? 'running' : 'stopped', updatedAt: Math.max(run.plannedAt, run.readAt ?? 0) };
 }
 
 const respond = (body: unknown, status = 200) => Response.json(body, {
@@ -58,6 +80,8 @@ export type NoahCreateApiDeps = {
   /** 計画を作る口が有るか。 */
   canPlan: boolean;
   instagramNeed(ownerId: string): Promise<NoahCreateInstagramNeed>;
+  /** 済んだかを確かめる口が、まだ無い項目。 */
+  registrationPreparing?: readonly NoahCreateRegistrationItem[];
 };
 
 export function createNoahCreateApi(deps: NoahCreateApiDeps) {
@@ -70,9 +94,11 @@ export function createNoahCreateApi(deps: NoahCreateApiDeps) {
   }
   async function viewOf(owner: string, ownerScope: string, blueprintId: string, missing: readonly NoahCreateMissingView[] = []): Promise<NoahCreateView> {
     const view = await deps.engine().view(owner, blueprintId);
+    const held = view.runId && view.stage !== 'stopped' ? view.held.find((item) => item.topic === 'auto-post')?.verdict : undefined;
     return {
       open: deps.open, ownerScope, stage: view.runId ? view.stage : null, waitingFor: view.waitingFor,
       preparing: view.runId !== null && view.stage === 'planning' && !deps.canPlan, missing,
+      ...(held === 'owner' || held === 'never' ? { held } : {}),
     };
   }
   return async (request: Request): Promise<Response> => {
@@ -108,8 +134,12 @@ export function createNoahCreateApi(deps: NoahCreateApiDeps) {
       if (started.ok) return respond(await viewOf(owner, ownerScope, blueprintId));
       if (started.reason !== 'missing') return respond({ error: PREPARING }, 404);
       const missing: NoahCreateMissingView[] = [];
-      if (started.missing.includes('instagram-link')) missing.push({ kind: 'instagram', need: await deps.instagramNeed(owner) });
-      if (started.missing.some((item) => item.startsWith('registration:'))) missing.push({ kind: 'registration' });
+      for (const code of started.missing) {
+        if (code === 'instagram-link') { missing.push({ kind: 'instagram', need: await deps.instagramNeed(owner) }); continue; }
+        const name = code.slice('registration:'.length), item = name === 'identity' || name === 'login' || name === 'affiliate-consent' ? name : 'other';
+        if (missing.some((seen) => seen.kind === 'registration' && seen.item === item)) continue;
+        missing.push({ kind: 'registration', item, ...(deps.registrationPreparing?.includes(item) ? { preparing: true as const } : {}) });
+      }
       return respond(await viewOf(owner, ownerScope, blueprintId, missing));
     } catch (error) {
       if (error instanceof NoahAgentError) return respond({ error: error.message }, error.status);

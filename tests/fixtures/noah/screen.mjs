@@ -497,5 +497,6 @@ export function screen(options = {}) {
     render();
     return api;
   }
-  return { mount, calls, visits, storage, time: () => clock, location: () => context.window.location, dispatch: (event) => windowEvents.dispatchEvent(event) };
+  // load は、描く所（children）を渡す部品の試験で、同じ台の中の部品を入れ子にするため。
+  return { mount, load, calls, visits, storage, time: () => clock, location: () => context.window.location, dispatch: (event) => windowEvents.dispatchEvent(event) };
 }

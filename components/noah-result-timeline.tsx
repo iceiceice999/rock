@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { FileText, History, RefreshCw } from 'lucide-react';
 import { NOAH_CLOUD_ACTIVITY_HREF } from '@/lib/noah-management-routes';
 import { noahOperationLabel } from '@/lib/noah-operation-labels';
@@ -31,17 +31,25 @@ export function useNoahResultsSpace(): NoahResultsSpace | null {
   } catch { return null; }
 }
 
+/**
+ * 見出しの行（成果が無い人は、1 行の案内）の中に差し込む物。行を増やさない（R-noah-home-10）。
+ * status は、動いている記録がある時だけの 1 行（訳した文）。action は押す所。panel は、押した後に、行の下へ重ねて出す物（場所を取らない）。
+ */
+export type NoahTimelineCreate = { status: string | null; action: ReactNode; panel: ReactNode };
+
 type State = 'loading' | 'ready' | 'signed-out' | 'error' | 'changed';
 
 /**
  * 本人の成果のタイムライン。成果が 1 件以上ある時だけ、枠と一覧を出す。読み込みの間・成果が無い時・つないでいない時・読めない時は、同じ高さの 1 行だけ
  * （下の動く表紙が、読み込みの間に動かないように。docs/precedents/rulings/noah-home.md の R-noah-home-03）。
  */
-export default function NoahResultTimeline({ ownerScope, waiting = false, onResults }: { ownerScope: string | null;
+export default function NoahResultTimeline({ ownerScope, waiting = false, onResults, create = null }: { ownerScope: string | null;
   /** 本人がまだ分からない（一覧か本人の印を待っている）。 */
   waiting?: boolean;
   /** 読み終わった時に知らせる。成果が 1 件以上あれば、その本人の印。無い時と読めない時は null。 */
-  onResults?: (ownerScope: string | null) => void }) {
+  onResults?: (ownerScope: string | null) => void;
+  /** 「仕事を作る」（noah-create-start.tsx）。閉じている時は null で、姿も高さも変わらない。 */
+  create?: NoahTimelineCreate | null }) {
   const { t, locale } = useNoahLocale();
   const [state, setState] = useState<State>('loading');
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
@@ -167,18 +175,24 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
     : state === 'changed' ? '利用者が変わりました。画面を読み直してください。'
     : state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。'
     : remaining.length ? '詳細を開いて内容を確認できます' : null;
+  // 利用者が変わった・接続が切れた時は、前の人の様子も押す所も出さない。
+  const slot = state === 'changed' || state === 'signed-out' ? null : create;
   // 読み込みの間も、成果が無い時と同じ文を出す（読み終わった時に、行の高さが変わらないように）。
-  if (!hasResults) return <section id="noah-results" className={`${styles.feed} ${reserved ? styles.reserved : styles.line}`} style={reserved ? { minHeight: reserved } : undefined} aria-labelledby="noah-results-title"
+  if (!hasResults) return <section id="noah-results" className={`${styles.feed} ${reserved ? styles.reserved : styles.line}${slot ? ` ${styles.withCreate}` : ''}`} style={reserved ? { minHeight: reserved } : undefined} aria-labelledby="noah-results-title"
     aria-busy={!settled} data-noah-results="line" data-noah-guide="results">
-    <output id="noah-results-title">{notice ? t(notice) : <Link href={RECEIVED_HREF}>{t('Agent に頼んだ仕事の成果が、ここに届きます')}</Link>}</output>
+    <output id="noah-results-title">{notice ? t(notice) : slot?.status || <Link href={RECEIVED_HREF}>{t('Agent に頼んだ仕事の成果が、ここに届きます')}</Link>}</output>
     {ownerScope && state === 'error' && <button type="button" onClick={() => setAttempt(n => n + 1)} aria-label={t('成果を読み直す')}><RefreshCw size={16} aria-hidden="true" /></button>}
     {moreButton}
+    {slot?.action}
+    {slot?.panel}
   </section>;
   return <section ref={section} id="noah-results" className={styles.feed} aria-labelledby="noah-results-title" data-noah-results="list" data-noah-guide="results">
-    <header>
-      <h2 id="noah-results-title"><History size={19} aria-hidden="true" /><Link href={RECEIVED_HREF}>{t('成果のタイムライン')}</Link></h2>
-      <Link href={NOAH_CLOUD_ACTIVITY_HREF}>{t('すべての仕事')}</Link>
+    <header className={slot ? styles.withCreate : undefined}>
+      <h2 id="noah-results-title"><History size={19} aria-hidden="true" /><Link href={RECEIVED_HREF}>{slot ? <><span title={t('成果のタイムライン')}>{t('成果のタイムライン')}</span>{slot.status && <small title={slot.status}>{slot.status}</small>}</> : t('成果のタイムライン')}</Link></h2>
+      <Link href={NOAH_CLOUD_ACTIVITY_HREF}>{slot ? <span>{t('すべての仕事')}</span> : t('すべての仕事')}</Link>
       <button type="button" onClick={() => setAttempt(n => n + 1)} aria-label={t('成果を読み直す')}><RefreshCw size={16} aria-hidden="true" /></button>
+      {slot?.action}
+      {slot?.panel}
     </header>
     <ol>
       {entries.map(({ job, excerpt }) => {

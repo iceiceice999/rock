@@ -501,10 +501,10 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     </div>}
     {controlsInPopover && <div className={styles.timelineTools}>{genres}</div>}
     {!mobile && !frontPage && tools}
-    {showResults && <NoahCreateStart key={`create:${pageScope ?? 'guest'}`} ready={browserReady && !scopeWaiting && pageScope !== undefined} />}
-    {showResults &&
-      <NoahResultTimeline key={pageScope ?? 'guest'} ownerScope={browserReady && pageScope || null}
-        waiting={!browserReady || scopeWaiting || pageScope === undefined} onResults={setResultScope} />}
+    {showResults && <NoahCreateStart key={pageScope ?? 'guest'} ready={browserReady && !scopeWaiting && pageScope !== undefined}>
+      {create => <NoahResultTimeline ownerScope={browserReady && pageScope || null}
+        waiting={!browserReady || scopeWaiting || pageScope === undefined} onResults={setResultScope} create={create} />}
+    </NoahCreateStart>}
     {!mobile && activity && !picker && <div id="noah-activity" className={styles.activityPanel}>
       {activityOpen && activity}
     </div>}
