@@ -1,11 +1,13 @@
 import { noahAgentCharacter } from './noah-agent-character.ts';
 import type { NoahLocale } from './noah-i18n.ts';
 import { NOAH_CARD_ROLES, type NoahCardRole } from './noah-need-concepts.ts';
+import type { NoahAskItem } from './noah-ask-view.ts';
+import { resultExcerpt } from './noah-result-timeline.ts';
 
 type PanelScene = NoahCardRole | 'owner' | 'done' | 'stopped';
 type PanelCopy = readonly [label: string, bubble: string, sfx?: string];
 
-/** 場面の文は固定。仕事の本文や成果は渡さない。 */
+/** 場面の文は固定。仕事の本文や成果は、ここへ入れない（成果は、本人の画面だけの看板 `NoahPanelSign` へ分ける）。 */
 export const NOAH_PANEL_SCENES = {
   gather: { ja: ['集める', '材料を 集めてる！', 'ペラッ'], en: ['Gather', 'Gathering materials!'], 'zh-CN': ['收集', '正在收集材料！'], ko: ['모으기', '자료를 모으고 있어요!'], es: ['Reunir', '¡Estoy reuniendo material!'], ar: ['جمع', 'أجمع المواد!'] },
   compare: { ja: ['比べる', 'どれがいいか 見比べ中', 'じーっ'], en: ['Compare', 'Comparing the options'], 'zh-CN': ['比较', '正在比较各个选项'], ko: ['비교하기', '어느 게 좋을지 비교 중'], es: ['Comparar', 'Estoy comparando las opciones'], ar: ['مقارنة', 'أقارن بين الخيارات'] },
@@ -18,7 +20,9 @@ export const NOAH_PANEL_SCENES = {
   stopped: { ja: ['止まった', 'ここで 止まったよ', 'シーン…'], en: ['Stopped', 'It stopped here'], 'zh-CN': ['已停止', '在这里停下了'], ko: ['중지', '여기에서 멈췄어요'], es: ['Detenido', 'Se detuvo aquí'], ar: ['توقف', 'توقف العمل هنا'] },
 } as const satisfies Record<PanelScene, Record<NoahLocale, PanelCopy>>;
 
-type PanelAgent = { id: string; name: string };
+/** picture は、その Agent に決まったキャラクターの絵（Noah の中の道筋だけ）。無い時は、属性から組む。 */
+export type NoahPanelAgent = { id: string; name: string; picture?: string };
+type PanelAgent = NoahPanelAgent;
 type PanelStep = {
   index: number;
   kind: 'agent' | 'person';
@@ -32,6 +36,10 @@ export type NoahPanelRun = {
   state: 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
   current: number;
   steps: readonly PanelStep[];
+  /** 工程の記録が無い仕事（止めている・続けて任せる）の担当。 */
+  agent?: PanelAgent | null;
+  /** 続けて任せる仕事だけ。今日の回数と、次の時刻（どちらも記録にある数）。終わりが無いので、全部のコマの数は出さない。 */
+  today?: { runs: number; nextAt: number | null; running: boolean };
 };
 
 export type NoahWorkPanel = {
@@ -42,7 +50,9 @@ export type NoahWorkPanel = {
 };
 
 const OWNER_WAITS = new Set(['confirm', 'input', 'connect']);
-const agentFields = (agent: PanelAgent | null | undefined) => agent ? { id: agent.id, name: agent.name } : null;
+const ownPicture = (value: unknown): value is string => typeof value === 'string' && /^\/(?![/\\])/u.test(value);
+const agentFields = (agent: PanelAgent | null | undefined) => agent
+  ? { id: agent.id, name: agent.name, ...(ownPicture(agent.picture) ? { picture: agent.picture } : {}) } : null;
 
 export function noahPanelScene(step: PanelStep): PanelScene {
   if (step.kind === 'person' || (step.state === 'waiting' && step.wait && OWNER_WAITS.has(step.wait.reason))) return 'owner';
@@ -65,18 +75,153 @@ export function noahWorkPanels(run: NoahPanelRun) {
     index: run.steps.length,
     scene: finalScene,
     state: finalScene,
-    agent: agentFields(run.steps.findLast((step) => step.kind === 'agent')?.agent),
+    agent: agentFields(run.steps.findLast((step) => step.kind === 'agent')?.agent ?? run.agent),
   } : null;
   return { total, panels, final, currentIndex: final ? total : Math.max(1, Math.min(total, run.current + 1)) };
 }
 
-const UNKNOWN_LOOK = { base: 'object', hex: '#9AA3AE' } as const;
+/** 工程がこの数を超える仕事は、描くコマを、今のコマと最後の NOAH_PANELS_KEPT 個に絞る（どちらも候補）。 */
+export const NOAH_PANELS_ALL = 50;
+export const NOAH_PANELS_KEPT = 12;
+export function noahPanelWindow(panels: readonly NoahWorkPanel[], steps: number): { shown: readonly NoahWorkPanel[]; hidden: number } {
+  const shown = steps > NOAH_PANELS_ALL ? panels.slice(-NOAH_PANELS_KEPT) : panels;
+  return { shown, hidden: panels.length - shown.length };
+}
 
-export function noahPanelLook(agent: PanelAgent | null) {
+/** 終わりの 1 枚を押した時の動きの長さ（本人の言葉「5秒のギフ動画みたいなの」）。 */
+export const NOAH_PANEL_REEL_MS = 5_000;
+/** 5 秒の中で見せる場面の上限（候補）。多い時は、初めから終わりまでを同じ間で選ぶ。 */
+const REEL_SCENES = 7;
+/** 5 秒の動きの場面の順と時刻。本当に済んだ所と、終わりの 1 枚だけを使う。 */
+export function noahPanelReel(panels: readonly NoahWorkPanel[], final: NoahWorkPanel | null) {
+  if (!final) return [];
+  const past = panels.filter((panel) => panel.state === 'done' || panel.state === 'stopped'), room = REEL_SCENES - 1;
+  const picked = past.length <= room ? past
+    : Array.from({ length: room }, (_, n) => past[Math.round(n * (past.length - 1) / (room - 1))]);
+  const scenes = [...picked, final], edge = (n: number) => Math.round(n * NOAH_PANEL_REEL_MS / scenes.length);
+  return scenes.map((panel, n) => ({ panel, startMs: edge(n), ms: edge(n + 1) - edge(n) }));
+}
+
+// ---- 仕事の記録 → コマの元 ----
+// 記録に無い工程は足さない。工程が分からない仕事は「作る」と「できた」の 2 コマだけ。読めない状態の時は null（画面は、文字の進み具合だけを出す）。
+
+const oneStep = (agent: PanelAgent | null, state: PanelStep['state'], wait?: string): PanelStep =>
+  ({ index: 0, kind: 'agent', role: null, state, agent, ...(wait ? { wait: { reason: wait } } : {}) });
+/** 今の場所が無い印。順番を待つ仕事に「いま 作ってる」と出さないため。 */
+const NOT_STARTED = -1;
+function oneStepRun(state: string, agent: PanelAgent | null): NoahPanelRun | null {
+  switch (state) {
+    case 'queued': return { state: 'waiting', current: NOT_STARTED, steps: [oneStep(agent, 'pending')] };
+    case 'running': return { state: 'running', current: 0, steps: [oneStep(agent, 'running')] };
+    case 'needs_user': case 'your_turn': return { state: 'waiting', current: 0, steps: [oneStep(agent, 'waiting', 'input')] };
+    case 'succeeded': case 'returned': return { state: 'succeeded', current: 0, steps: [oneStep(agent, 'succeeded')] };
+    case 'failed': case 'limit': return { state: 'failed', current: 0, steps: [oneStep(agent, 'failed')] };
+    case 'cancelled': case 'stopped': return { state: 'stopped', current: 0, steps: [oneStep(agent, 'failed')] };
+    // 結果を確かめられない仕事（unknown）と、知らない状態は、できたとも止まったとも描かない。
+    default: return null;
+  }
+}
+
+/** 1 回の依頼。 */
+export function noahPanelRunFromAsk(ask: Pick<NoahAskItem, 'state' | 'mode' | 'delivery'> | null | undefined, agent: PanelAgent | null): NoahPanelRun | null {
+  // 収益の記録は、仕事の工程ではない。画像がまだ届いていない依頼は、できたと描かない。
+  if (!ask || ask.mode === 'revenue' || ask.delivery) return null;
+  return oneStepRun(ask.state, agent);
+}
+
+/** クラウドの仕事。 */
+export function noahPanelRunFromCloud(job: { state: string } | null | undefined, agent: PanelAgent | null): NoahPanelRun | null {
+  return job ? oneStepRun(job.state, agent) : null;
+}
+
+type StandingRecord = { agentId: string; name: string; state: string; running: boolean; runsToday: number; schedule: { dueAt: number; state: string } | null };
+/** 続けて任せる仕事。終わりが無いので「できた」は出さない。1 回を 1 コマと数え、今の 1 コマだけを描く（前の回の結果は、この記録に無い）。 */
+export function noahPanelRunFromStanding(record: StandingRecord | null | undefined, asking = false): NoahPanelRun | null {
+  if (!record || !['on', 'attention', 'paused'].includes(record.state)) return null;
+  const agent = { id: record.agentId, name: record.name }, on = record.state === 'on', due = record.schedule;
+  const today = {
+    runs: Number.isSafeInteger(record.runsToday) && record.runsToday > 0 ? record.runsToday : 0,
+    nextAt: on && due?.state === 'active' && Number.isFinite(due.dueAt) && Math.abs(due.dueAt) <= 8.64e15 ? due.dueAt : null,
+    running: on && record.running === true,
+  };
+  if (record.state === 'paused') return { state: 'stopped', current: 0, steps: [], agent, today };
+  if (today.running) return { state: 'running', current: 0, steps: [oneStep(agent, 'running')], today };
+  if (!on || asking) return { state: 'waiting', current: 0, steps: [oneStep(agent, 'waiting', 'input')], today };
+  return { state: 'waiting', current: NOT_STARTED, steps: [oneStep(agent, 'pending')], today };
+}
+
+// ---- 成果の看板（本人の画面だけ） ----
+
+/** 終わりの 1 枚の看板。`noahWorkPanels` の返す物には入らない。人に送る絵は `noahWorkPanels` だけから作り、本人が「文字も入れる」を選んだ時だけ、これを足す。 */
+export type NoahPanelSign = { title: string; count?: number; images?: true };
+/** 看板の字の上限（候補）。 */
+export const NOAH_PANEL_SIGN_CHARS = 40;
+export function noahPanelSignText(title: string): string {
+  const chars = Array.from(title.replace(/\s+/gu, ' ').trim());
+  return chars.length > NOAH_PANEL_SIGN_CHARS ? chars.slice(0, NOAH_PANEL_SIGN_CHARS - 1).join('') + '…' : chars.join('');
+}
+/** 終わった依頼の、題と件数だけ。取り出せない時は null（「できた！」だけを出す）。 */
+export function noahPanelSign(job: NoahAskItem | null | undefined): NoahPanelSign | null {
+  try {
+    const excerpt = job ? resultExcerpt(job) : null;
+    if (!excerpt || !noahPanelSignText(excerpt.title)) return null;
+    const count = 'count' in excerpt && Number.isSafeInteger(excerpt.count) ? excerpt.count : undefined;
+    return { title: excerpt.title, ...(count === undefined ? {} : { count }), ...(excerpt.title === '届いた画像' ? { images: true as const } : {}) };
+  } catch { return null; }
+}
+/** クラウドの仕事と、組み合わせの仕事の最後の成果の文から。 */
+export function noahPanelSignFromText(result: { text: string; truncated?: boolean } | null | undefined, fileName?: string): NoahPanelSign | null {
+  if (!result && !fileName) return null;
+  return noahPanelSign({
+    state: 'succeeded', mode: 'cloud', stopRequested: false, ...(result ? { result } : {}), ...(fileName ? { cloudFiles: [{ name: fileName }] } : {}),
+  } as NoahAskItem);
+}
+
+/**
+ * 話の番号。jobs は、同じ本人・同じ Agent の仕事の、新しい順の一覧（画面がもう読んだ物。新しく通信しない）。
+ * whole が false（一覧の上限に届いていて、もっとあるかもしれない）の時は、数えられないので null。
+ */
+export function noahPanelEpisode<T extends { id: string }>(jobs: readonly T[], id: string, whole: boolean, ended: (job: T) => boolean): { number: number; previous: T | null } | null {
+  const at = jobs.findIndex((job) => job.id === id);
+  if (!whole || at < 0) return null;
+  const past = jobs.slice(at + 1).filter(ended);
+  return { number: past.length + 1, previous: past[0] ?? null };
+}
+
+// ---- 見た目 ----
+
+export const NOAH_PANEL_HEADS = ['round', 'slim', 'sturdy'] as const;
+export const NOAH_PANEL_EYES = ['open', 'smile', 'wide', 'side', 'wink', 'calm'] as const;
+export const NOAH_PANEL_ITEMS = ['coin', 'device', 'book', 'paper', 'board', 'bag', 'cone', 'wrench', 'stick', 'lens', 'cap', 'cup', 'umbrella', 'flag', 'key'] as const;
+export type NoahPanelHead = (typeof NOAH_PANEL_HEADS)[number];
+export type NoahPanelEyes = (typeof NOAH_PANEL_EYES)[number];
+export type NoahPanelItem = (typeof NOAH_PANEL_ITEMS)[number];
+export type NoahPanelLook = { base: 'human' | 'robot' | 'animal' | 'object'; hex: string; head?: NoahPanelHead; eyes?: NoahPanelEyes; item?: NoahPanelItem };
+
+/** 目は、しぐさの属性から選ぶ。 */
+const EYES: Readonly<Record<string, NoahPanelEyes>> = { wave: 'open', nod: 'smile', bounce: 'wide', look: 'side', thumbs: 'wink', tap: 'calm' };
+/** 持ち物の属性を、線の絵 15 個に寄せる。同じ分野の 4 つは、必ず違う絵になる。 */
+const ITEMS: Readonly<Record<string, NoahPanelItem>> = {
+  coin: 'coin', calculator: 'device', ledger: 'book', receipt: 'paper', clipboard: 'board', briefcase: 'bag', megaphone: 'cone', calendar: 'paper',
+  wrench: 'wrench', laptop: 'device', screwdriver: 'stick', blueprint: 'paper', magnifier: 'lens', map: 'paper', book: 'book', telescope: 'stick',
+  pencil: 'stick', cards: 'paper', cap: 'cap', teacup: 'cup', basket: 'bag', umbrella: 'umbrella', spoon: 'stick',
+  chart: 'board', folders: 'book', ruler: 'stick', abacus: 'device', paintbrush: 'stick', camera: 'device', clapperboard: 'board', headphones: 'cap',
+  quill: 'stick', letter: 'paper', notebook: 'board', dictionary: 'book', smartphone: 'device', remote: 'stick', checklist: 'paper', tablet: 'board',
+  flag: 'flag', lantern: 'cup', backpack: 'bag', key: 'key',
+};
+const UNKNOWN_LOOK: NoahPanelLook = { base: 'object', hex: '#9AA3AE' };
+
+/** 同じ Agent（id と名前）は、どの仕事でも同じ姿。乱数は使わない。 */
+export function noahPanelLook(agent: PanelAgent | null): NoahPanelLook {
   if (!agent) return UNKNOWN_LOOK;
   try {
     const character = noahAgentCharacter({ id: agent.id, name: agent.name });
-    return { base: character.motif.kind, hex: character.color.hex };
+    return {
+      base: character.motif.kind, hex: character.color.hex,
+      head: NOAH_PANEL_HEADS.find((head) => head === character.build.id) ?? 'round',
+      eyes: EYES[character.gesture.id] ?? 'open',
+      ...(ITEMS[character.prop.id] ? { item: ITEMS[character.prop.id] } : {}),
+    };
   } catch {
     return UNKNOWN_LOOK;
   }
