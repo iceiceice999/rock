@@ -85,7 +85,8 @@ export function AkiraReceipt({ receipt, view, className }: { receipt: ReceiptRow
       {keys.map(([key, label]) => (
         <div key={key} className={styles.receiptRow}><dt>{t(label)}</dt><dd>{yen(value(key))}</dd></div>
       ))}
-      {view === 'creator' && value('company') === 0 && value('pspShare') > 0 && (
+      {/* 実費が 0 円の売上（1 円の応援など）でも出す（R-noah-payments-08）。 */}
+      {view === 'creator' && value('company') === 0 && (
         <div className={styles.receiptRow} data-sub="true"><dt>{t('会社の取り分 0 円・決済の会社の実費 {cost}', { cost: yen(value('pspShare')) })}</dt><dd /></div>
       )}
       {/* 会社の取り分が 0 の時（アキラ決済の道。2026-12-11 の本人の決定）は、実費は作者の分から引いている。「Noah へ 0 円のうち」と読めないよう、作者の側と同じ文にする。 */}
