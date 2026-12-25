@@ -271,5 +271,5 @@ export async function outsideReady(provider, signal, { state = signInState, onli
 この作業票は、最初は 368 でした。同じ日に、別の作業が 365〜370 を main に入れ、開いている PR が 371〜376 を使っていたので、377 にしました（次の 2 枚は 378・379）。
 
 - **委任状（[稼ぐボタン](../../docs/noah/earn-button-20261225.md)の「任せる事の紙」、作業票 369）。** 手（操作）の許可は、委任状が持つ。決まりのファイルは、手の許可を持たない。書ける事を増やす時も、手の許可は足さない。
-- **自動の振り分け（[作業票 370](370-eve-engine-router.md)）。** 別の層（`lib/eve-engine-router.ts`。まだ無い）。`lib/eve-handoff.ts` の送る前の 3 つ（`offline`・`signed-out`・`unanswered`）は、何も送っていないので、370 の `StallCause` には入れない。言葉の対応は、設計書の 7 章。
+- **自動の振り分け（[作業票 370](370-eve-engine-router.md)）。** 別の層（`lib/eve-engine-router.ts`。同じ日に main へ入った）。`lib/eve-handoff.ts` の送る前の 3 つ（`offline`・`signed-out`・`unanswered`）は、何も送っていないので、370 の `StallCause` には入れない。言葉の対応は、設計書の 7 章。
 - **手元の席（[作業票 366](366-eve-local-seat.md)）。** `lib/eve-crew.ts` と `scripts/eve-crew.mjs` を変える。決まりのファイルの役割表は、席の名前を `crewEngine` で確かめるので、`local/名前` は、366 が入れば書ける。366 を実装する時は、`lib/eve-rules.ts` の席の一覧の文（「モデルは qwen / … から選んでください。」）にも `/ local/名前` を足す。`liveCrewChat` は、`codex` 以外の席では `crewChat` をそのまま呼ぶので、変えなくてよい。
