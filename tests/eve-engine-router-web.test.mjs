@@ -1,0 +1,558 @@
+// Web の Eve で、工程ごとにモデルを付ける（W-eve-engine-router-1・4・6・7）。
+// 朝の試験（tests/eve-engine-router.test.mjs・tests/eve-operation-model.test.mjs）の期待は、ここでは変えない。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { screen } from './fixtures/noah/screen.mjs';
+import * as chatProtocol from '../lib/eve-chat.ts';
+import * as local from '../lib/eve-chat-local.ts';
+import * as guidance from '../lib/noah-engineering-eve.ts';
+import * as intent from '../lib/owner-intent.ts';
+import * as crewTable from '../lib/eve-crew.ts';
+import * as operationModel from '../lib/eve-operation-model.ts';
+import { CREW_WORK, CREW_WORK_LABEL, EVE_OPERATIONS, EVE_WEB_ROLES, OPERATION_WORK, WORK_WEB_ROLE, webRoleWorks, workOfOperation } from '../lib/eve-crew.ts';
+import { ENGINE_BASIS_TEXT, ENGINE_OWNER_TEXT, ENGINE_REASON_SOURCE, ENGINE_REASON_TEXTS, ENGINE_SPONSORED_WORD, engineReasonJa, engineReasonLine } from '../lib/eve-engine-reason.ts';
+import { EVE_STEP_CANDIDATES_MAX, EVE_STEP_CONNECTED_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
+import { EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
+import { eveCloudBuildModels, eveCloudModels } from '../lib/eve-personal-build.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
+import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
+import { NOAH_LOCALES } from '../lib/noah-i18n-core.ts';
+import { noahTranslate } from '../lib/noah-i18n.ts';
+
+const scope = await intent.ownerScopeFor('eve-router-web');
+const small = NOAH_CLOUD_MODEL, large = NOAH_CLOUD_REASONING_MODEL, qwen = NOAH_CLOUD_QWEN_MODEL;
+const WORKLOADS = chatProtocol.eveChatWorkloads;
+const pass = (compute) => ({ passed: 10, total: 10, ...(compute === undefined ? {} : { compute }) });
+const fail = { passed: 9, total: 10 };
+const otherLocales = NOAH_LOCALES.filter(locale => locale !== 'ja');
+
+// ---- W-eve-engine-router-1
+void test('仕事の種類の表は1つで、操作の選び方とWebの用途とWebの役が、同じ表を読む', () => {
+  // 操作の選び方は、正本のファイルの表そのものを渡す（写しを持たない）。
+  assert.equal(operationModel.OPERATION_WORK, crewTable.OPERATION_WORK);
+  assert.equal(operationModel.WORK_OPERATION, crewTable.WORK_OPERATION);
+  assert.equal(operationModel.EVE_OPERATIONS, crewTable.EVE_OPERATIONS);
+  // Web の設計案の用途 4 つは、どれも操作の名前で、正本の種類のどれかに対応する。
+  assert.equal(WORKLOADS.length, 4);
+  for (const workload of WORKLOADS) {
+    assert.ok(EVE_OPERATIONS.includes(workload), workload);
+    assert.ok(CREW_WORK.includes(workOfOperation(workload)), workload);
+    assert.equal(workOfOperation(workload), OPERATION_WORK[workload]);
+  }
+  for (const unknown of ['publish', 'constructor', 'toString', '', null, undefined, 7, {}]) assert.equal(workOfOperation(unknown), null);
+  // Web の 3 つの役が、5 つの種類を 1 回ずつ、抜けなく受け持つ。
+  const taken = EVE_WEB_ROLES.flatMap(role => webRoleWorks(role));
+  assert.deepEqual([...taken].sort(), [...CREW_WORK].sort());
+  for (const role of EVE_WEB_ROLES) for (const work of webRoleWorks(role)) assert.equal(WORK_WEB_ROLE[work], role);
+  // 手順の用途は、どんな文でも 4 つのどれかになる（壊れた手順でも投げない）。
+  for (const step of [{ role: '担当者を抜き出す', output: '一覧' }, { role: '分類する', output: '札' }, { role: '比較して統合', output: '要約' },
+    { role: '優先順位の計画を作る', output: '計画' }, {}, null, undefined, { role: 7, output: [] }]) {
+    const operation = evePlanStepOperation(step);
+    assert.ok(WORKLOADS.includes(operation));
+    assert.ok(CREW_WORK.includes(OPERATION_WORK[operation]));
+  }
+  assert.equal(OPERATION_WORK[evePlanStepOperation({ role: '優先順位の計画を作る', output: '計画' })], 'design');
+  assert.equal(OPERATION_WORK[evePlanStepOperation({ role: '比較して統合', output: '要約' })], 'write');
+  assert.equal(OPERATION_WORK[evePlanStepOperation({ role: '分類する', output: '札' })], 'chores');
+});
+
+function roleTable(props = {}, models = [...eveCloudModels]) {
+  const chosen = [];
+  const ui = screen({ fetch: () => ({ body: { ownerScope: scope, models } }) });
+  const page = ui.mount('components/eve-role-table.tsx', { owner: scope, models: {}, disabled: false, onChange: value => chosen.push(value), ...props });
+  const line = (name, role) => page.text(page.nodes().find(node => node.props[name] === role));
+  return { ui, page, chosen, line };
+}
+
+void test('Webの役割表は、役ごとの仕事の種類を正本の表から出し、選び方を言葉で分けて出す', async () => {
+  const plain = roleTable();
+  await plain.page.flush();
+  for (const role of EVE_WEB_ROLES) {
+    const works = plain.line('data-eve-role-works', role);
+    // 正本の表にある種類が、その役の行に全部出る。ほかの役の種類は出ない。
+    for (const work of CREW_WORK) assert.equal(works.includes(CREW_WORK_LABEL[work]), WORK_WEB_ROLE[work] === role, role + ' ' + work);
+    const reason = plain.line('data-eve-role-reason', role);
+    assert.ok(reason.includes(ENGINE_REASON_TEXTS[role === 'build' ? 'atBuild' : 'preference']), reason);
+    // 測っていない物を、測ったように見せない。
+    if (role !== 'build') assert.ok(reason.includes('決めた順') && reason.includes('測っていない') && !reason.includes(ENGINE_BASIS_TEXT.measured), reason);
+  }
+  // 本人が選んだ役は「本人が選んだ」と出る。ほかの役は変わらない。
+  const picked = roleTable({ models: { run: qwen } });
+  await picked.page.flush();
+  assert.ok(picked.line('data-eve-role-reason', 'run').includes(ENGINE_OWNER_TEXT));
+  assert.ok(picked.line('data-eve-role-reason', 'design').includes(ENGINE_REASON_TEXTS.preference));
+  // 選ぶ所の数と、押した時に届く値は、今までと同じ。
+  assert.equal(picked.page.find('select').length, EVE_WEB_ROLES.length);
+  await picked.page.change(picked.page.find('select')[0], small);
+  assert.deepEqual({ ...picked.chosen.at(-1) }, { run: qwen, design: small });
+});
+
+// ---- W-eve-engine-router-7
+void test('理由の行は、測った結果・決めた順・本人が選んだ、の出どころを言葉で分け、掲載枠の時だけ「掲載枠」と出す', () => {
+  for (const kind of Object.keys(ENGINE_REASON_TEXTS)) {
+    const line = engineReasonLine(kind, 3), text = engineReasonJa(line);
+    assert.equal(line.source, ENGINE_REASON_SOURCE[kind]);
+    assert.ok(!text.includes('{'), text);
+    // 「例題で測った結果で選択」と書くのは、出どころが測った結果の時だけ。
+    assert.equal(text.includes(ENGINE_BASIS_TEXT.measured), line.source === 'measured' && kind !== 'atBuild', kind);
+    assert.equal(text.includes(ENGINE_SPONSORED_WORD), kind === 'sponsored', kind);
+    assert.equal(text.includes('決めた順'), kind === 'preference', kind);
+  }
+  assert.match(ENGINE_REASON_TEXTS.preference, /測っていない/);
+  assert.match(ENGINE_OWNER_TEXT, /本人が選んだ/);
+  assert.ok(!ENGINE_OWNER_TEXT.includes(ENGINE_BASIS_TEXT.measured));
+  assert.equal(engineReasonJa(engineReasonLine('least', 2)), '例題で測った結果で選択。例題に通った 2 件のうち、使う計算が一番少ない物');
+  for (const bad of [-1, 1.5, NaN, Infinity, '3']) assert.equal(engineReasonLine('least', bad).values.n, 0);
+  assert.throws(() => engineReasonLine('toString'));
+  // 役ごとの理由。手順づくりの自動だけが「ビルドの時に測る」。
+  assert.equal(eveWebRoleReason('build').kind, 'atBuild');
+  for (const role of ['design', 'run']) assert.equal(eveWebRoleReason(role).kind, 'preference');
+  for (const role of EVE_WEB_ROLES) { assert.equal(eveWebRoleReason(role, qwen).kind, 'owner'); assert.equal(eveWebRoleReason(role, '').kind === 'owner', false); }
+});
+
+void test('理由と使った計算の文は、どの言語にも訳があり、掲載枠と見込みの語が訳にも残る', () => {
+  const sources = [...Object.values(ENGINE_REASON_TEXTS), ENGINE_SPONSORED_WORD, EVE_STEP_CONNECTED_TEXT, EVE_STEP_TOGETHER_TEXT, ...Object.values(EVE_USAGE_TEXTS),
+    ...Object.values(CREW_WORK_LABEL), '仕事の種類', '選び方', 'モデル', '選べるモデルがありません', '手順ごとの仕事の種類とモデル'];
+  const values = { n: 3, used: 11, estimate: 22, diff: 11 };
+  const estimateWord = { en: /estimate/i, 'zh-CN': /预估/, ko: /예상/, es: /estimación/i, ar: /التقدير/ };
+  for (const locale of otherLocales) {
+    for (const source of sources) {
+      const text = noahTranslate(locale, source, values);
+      assert.notEqual(text, source.replace(/\{(\w+)\}/g, (_, key) => String(values[key])), locale + ' ' + source);
+      assert.ok(!/\{\w+\}/.test(text), text);
+      for (const key of Object.keys(values)) if (source.includes('{' + key + '}')) assert.ok(text.includes(String(values[key])), text);
+    }
+    const word = noahTranslate(locale, ENGINE_SPONSORED_WORD).toLowerCase();
+    assert.ok(noahTranslate(locale, ENGINE_REASON_TEXTS.sponsored).toLowerCase().includes(word), locale);
+    for (const kind of ['preference', 'least', 'shelf', 'owner', 'atBuild', 'none']) assert.ok(!noahTranslate(locale, ENGINE_REASON_TEXTS[kind], values).toLowerCase().includes(word), locale + ' ' + kind);
+    for (const kind of ['less', 'notLess']) assert.match(noahTranslate(locale, EVE_USAGE_TEXTS[kind], values), estimateWord[locale], locale);
+  }
+  for (const kind of ['less', 'notLess']) assert.match(EVE_USAGE_TEXTS[kind], /見込み/);
+});
+
+// ---- W-eve-engine-router-4
+void test('例題に通ったモデルが2つある時、使う計算が少ない方を選び、理由に出す', () => {
+  const candidates = [{ model: 'big', compute: 90, exam: pass() }, { model: 'tiny', compute: 30, exam: pass() }];
+  for (const list of [candidates, [...candidates].reverse()]) {
+    const choice = chooseStepEngine({ candidates: list });
+    assert.equal(choice.model, 'tiny');
+    assert.equal(choice.reason.kind, 'least');
+    assert.equal(choice.reason.source, 'measured');
+    assert.match(engineReasonJa(choice.reason), /例題に通った 2 件のうち、使う計算が一番少ない物/);
+    assert.equal(choice.sponsored, false);
+  }
+  // 同じ量なら、決めた順で先の物。
+  assert.equal(chooseStepEngine({ candidates: [{ model: 'a', compute: 5, exam: pass() }, { model: 'b', compute: 5, exam: pass() }] }).model, 'a');
+  // 例題に通った物が 1 つでもあれば、測っていない物は（計算が少なくても）選ばない。
+  const mixed = chooseStepEngine({ candidates: [{ model: 'unmeasured', compute: 1 }, { model: 'passed', compute: 80, exam: pass() }] });
+  assert.equal(mixed.model, 'passed');
+  assert.equal(mixed.reason.values.n, 1);
+  // 例題で使った計算は、通った候補の全部にある時だけ比べる。
+  assert.equal(chooseStepEngine({ candidates: [{ model: 'a', compute: 10, exam: pass(500) }, { model: 'b', compute: 90, exam: pass(40) }] }).model, 'b');
+  assert.equal(chooseStepEngine({ candidates: [{ model: 'a', compute: 10, exam: pass(500) }, { model: 'b', compute: 90, exam: pass() }] }).model, 'a');
+});
+
+void test('測った数字が無いモデルどうしは決めた順で選び、理由に「決めた順」と出す。通らなかったモデルは選ばない', () => {
+  const plain = chooseStepEngine({ candidates: [{ model: 'first', compute: 50 }, { model: 'second', compute: 5 }] });
+  assert.equal(plain.model, 'first');
+  assert.equal(plain.reason.kind, 'preference');
+  assert.match(engineReasonJa(plain.reason), /決めた順/);
+  assert.ok(!engineReasonJa(plain.reason).includes(ENGINE_BASIS_TEXT.measured));
+  // 通らなかった物は、先頭でも選ばない。測っていない物として選び直さない。
+  const skipped = chooseStepEngine({ candidates: [{ model: 'failed', compute: 1, exam: fail }, { model: 'unmeasured', compute: 9 }] });
+  assert.equal(skipped.model, 'unmeasured');
+  assert.equal(skipped.reason.kind, 'preference');
+  const none = chooseStepEngine({ candidates: [{ model: 'failed', compute: 1, exam: fail }, { model: 'zero', compute: 1, exam: { passed: 0, total: 3 } }] });
+  assert.equal(none.model, null);
+  assert.equal(none.reason.kind, 'none');
+  assert.equal(chooseStepEngine({ candidates: [] }).model, null);
+});
+
+void test('本人が選んだモデルと棚の結果が先で、掲載枠で先にした時は理由に必ず「掲載枠」と出る', () => {
+  const candidates = [{ model: 'a', compute: 1, exam: pass() }, { model: 'b', compute: 2, exam: pass() }];
+  const owner = chooseStepEngine({ candidates, owner: 'mine', shelf: { model: 'b', sponsored: true } });
+  assert.deepEqual([owner.model, owner.reason.kind, owner.sponsored], ['mine', 'owner', false]);
+  const sponsored = chooseStepEngine({ candidates, shelf: { model: 'b', sponsored: true } });
+  assert.deepEqual([sponsored.model, sponsored.reason.kind, sponsored.sponsored], ['b', 'sponsored', true]);
+  assert.ok(engineReasonJa(sponsored.reason).includes(ENGINE_SPONSORED_WORD));
+  // 掲載枠でない時と、形の合わない値の時は、「掲載枠」と出さない（お金で先にした事にしない）。
+  for (const value of [false, 'true', 1, null, undefined]) {
+    const plain = chooseStepEngine({ candidates, shelf: { model: 'b', sponsored: value } });
+    assert.deepEqual([plain.model, plain.reason.kind, plain.sponsored], ['b', 'shelf', false]);
+    assert.ok(!engineReasonJa(plain.reason).includes(ENGINE_SPONSORED_WORD));
+  }
+  // 掲載枠の印が付くのは、理由の行に言葉がある時だけ（知らせずに優先しない）。
+  for (const input of [{ candidates }, { candidates, owner: 'mine' }, { candidates, shelf: { model: 'a', sponsored: true } }, { candidates: [] }]) {
+    const choice = chooseStepEngine(input);
+    assert.equal(choice.sponsored, engineReasonJa(choice.reason).includes(ENGINE_SPONSORED_WORD));
+  }
+  // 名前の無い棚の結果・空の本人の選択は、無い物として扱う。
+  assert.equal(chooseStepEngine({ candidates, shelf: { model: '', sponsored: true }, owner: '' }).model, 'a');
+});
+
+void test('候補の形が壊れていても投げず、壊れた候補は選ばない。同じ入力なら同じ答え', () => {
+  const bad = [null, undefined, 7, 'model', {}, { model: '', compute: 1 }, { model: 'x'.repeat(201), compute: 1 }, { model: 'neg', compute: -1 }, { model: 'nan', compute: NaN },
+    { model: 'inf', compute: Infinity }, { model: 'over', compute: 1, exam: { passed: 11, total: 10 } }, { model: 'zero', compute: 1, exam: { passed: 0, total: 0 } },
+    { model: 'frac', compute: 1, exam: { passed: 1.5, total: 2 } }, { model: 'badUse', compute: 1, exam: { passed: 2, total: 2, compute: -3 } }];
+  const good = { model: 'good', compute: 40 };
+  const choice = chooseStepEngine({ candidates: [...bad, good, { model: 'good', compute: 1, exam: pass() }] });
+  // 同じ名前は、先の 1 つだけ（後から来た同じ名前の、通った結果で上書きしない）。
+  assert.deepEqual([choice.model, choice.reason.kind, choice.considered], ['good', 'preference', 1]);
+  for (const input of [null, undefined, {}, { candidates: null }, { candidates: 'x' }, { candidates: bad }]) assert.equal(chooseStepEngine(input).model, null);
+  // 上限より後ろの候補は見ない。
+  const many = Array.from({ length: EVE_STEP_CANDIDATES_MAX + 5 }, (_, index) => ({ model: 'm' + index, compute: 100 - index, exam: pass() }));
+  const capped = chooseStepEngine({ candidates: many });
+  assert.equal(capped.considered, EVE_STEP_CANDIDATES_MAX);
+  assert.equal(capped.model, 'm' + (EVE_STEP_CANDIDATES_MAX - 1));
+  const input = { candidates: [{ model: 'a', compute: 3, exam: pass() }, { model: 'b', compute: 2, exam: pass() }] };
+  assert.deepEqual(chooseStepEngine(input), chooseStepEngine(structuredClone(input)));
+});
+
+void test('Webの自動の候補は表から読み、Claude・Codex・無検閲・本人だけが選べるモデルを入れない', () => {
+  for (const workload of WORKLOADS) {
+    const candidates = eveWebStepCandidates(workload), names = candidates.map(c => c.model);
+    assert.deepEqual([...names].sort(), [...eveCloudBuildModels].sort(), workload);
+    for (const name of names) {
+      assert.ok(!/claude|codex|anthropic/iu.test(name), name);
+      assert.ok(!isNoahUnfilteredModelName(name), name);
+      assert.notEqual(name, qwen);
+    }
+    // 決めた順は、使う計算が少ない順。先頭は、今の実行の標準と同じ（画面に出すモデルと、動くモデルを食い違わせない）。
+    const computes = candidates.map(c => c.compute);
+    assert.deepEqual(computes, [...computes].sort((a, b) => a - b));
+    assert.equal(names[0], NOAH_CLOUD_MODEL);
+    assert.ok(candidates.every(c => c.exam === undefined));
+    // 許していない時: 本人の選択も棚の結果も無ければ、表の先頭だけが選ばれる。
+    assert.equal(chooseStepEngine({ candidates }).model, NOAH_CLOUD_MODEL);
+  }
+  assert.equal(eveModelCompute(small), noahCloudNeurons(1e6, 1e6, small));
+  assert.ok(eveModelCompute(small) < eveModelCompute(large));
+  assert.equal(eveModelCompute('unknown-model'), Number.MAX_SAFE_INTEGER);
+});
+
+const steps = [
+  { agentId: null, role: 'メモから担当者を抜き出す', output: '担当者の一覧' },
+  { agentId: null, role: '内容を比較して統合する', output: '要約の文' },
+  { agentId: null, role: '優先順位を付ける', output: '計画' },
+];
+void test('手順の1つずつに、仕事の種類・モデル・理由が付く。今のWebは、実行のモデル1つを全部の手順に付ける', () => {
+  const rows = evePlanStepEngines({ steps }, { candidates: eveWebStepCandidates });
+  assert.deepEqual(rows.map(row => row.work), ['chores', 'write', 'design']);
+  assert.deepEqual(rows.map(row => row.workLabel), ['chores', 'write', 'design'].map(work => CREW_WORK_LABEL[work]));
+  for (const [index, row] of rows.entries()) {
+    assert.equal(row.index, index);
+    assert.equal(row.role, 'run');
+    assert.equal(row.connected, false);
+    assert.equal(row.engine.model, NOAH_CLOUD_MODEL);
+    assert.equal(row.engine.reason.kind, 'preference');
+  }
+  // 本人が実行のモデルを選んでいれば、どの手順もそのモデルで、理由は「本人が選んだ」。
+  for (const row of evePlanStepEngines({ steps }, { candidates: eveWebStepCandidates, owner: qwen })) assert.deepEqual([row.engine.model, row.engine.reason.kind], [qwen, 'owner']);
+  // 接続先の Agent が動かす手順には、モデルを付けない。
+  const mixed = evePlanStepEngines({ steps: [{ ...steps[0], agentId: 'project-' + 'a'.repeat(64) }, steps[1]] }, { candidates: eveWebStepCandidates });
+  assert.deepEqual(mixed.map(row => [row.connected, row.engine === null]), [[true, true], [false, false]]);
+  assert.equal(evePlanStepEngines({ steps: [{ ...steps[0], agentId: 'x' }] }, { candidates: () => { throw Error('候補は読まない'); } })[0].engine, null);
+  // 手順は 4 つまで。壊れた設計案でも投げない。
+  assert.equal(evePlanStepEngines({ steps: Array.from({ length: 9 }, () => steps[0]) }, { candidates: eveWebStepCandidates }).length, 4);
+  for (const plan of [null, undefined, {}, { steps: 'x' }, { steps: [] }]) assert.deepEqual(evePlanStepEngines(plan, { candidates: eveWebStepCandidates }), []);
+  assert.equal(evePlanStepEngines({ steps: [null, 7] }, { candidates: eveWebStepCandidates }).length, 2);
+});
+
+void test('まとめて動かす時は、全部の手順の例題に通ったモデルから選ぶ。手順ごとに動かせる時は、手順ごとに選ぶ', () => {
+  // 小さい方は、抜き出しには通るが、統合には通らない。大きい方は、両方に通る。
+  const table = {
+    extract: [{ model: 'small', compute: 10, exam: pass() }, { model: 'large', compute: 60, exam: pass() }],
+    synthesize: [{ model: 'small', compute: 10, exam: fail }, { model: 'large', compute: 60, exam: pass() }],
+  };
+  const plan = { steps: steps.slice(0, 2) };
+  const candidates = operation => table[operation] ?? [];
+  const joined = evePlanStepEngines(plan, { candidates });
+  assert.deepEqual(joined.map(row => [row.engine.model, row.engine.reason.kind, row.engine.reason.values.n]), [['large', 'least', 1], ['large', 'least', 1]]);
+  const apart = evePlanStepEngines(plan, { candidates, separate: true });
+  assert.deepEqual(apart.map(row => [row.engine.model, row.engine.reason.values.n]), [['small', 2], ['large', 1]]);
+  // 1 つでも測っていない用途があるモデルは、測っていない物として扱う（測ったように見せない）。
+  const partly = { extract: [{ model: 'small', compute: 10, exam: pass() }], synthesize: [{ model: 'small', compute: 10 }] };
+  const loose = evePlanStepEngines(plan, { candidates: operation => partly[operation] ?? [] });
+  assert.deepEqual(loose.map(row => [row.engine.model, row.engine.reason.kind]), [['small', 'preference'], ['small', 'preference']]);
+  // どれかの用途の候補に無いモデルは、まとめて動かす候補にならない。
+  const missing = { extract: [{ model: 'only-extract', compute: 1 }, { model: 'both', compute: 5 }], synthesize: [{ model: 'both', compute: 5 }] };
+  assert.equal(evePlanStepEngines(plan, { candidates: operation => missing[operation] ?? [] })[0].engine.model, 'both');
+  // 通った物が無ければ、選ばない。
+  const broken = { extract: [{ model: 'small', compute: 10, exam: fail }], synthesize: [{ model: 'small', compute: 10, exam: pass() }] };
+  assert.deepEqual(evePlanStepEngines(plan, { candidates: operation => broken[operation] ?? [] }).map(row => row.engine.model), [null, null]);
+});
+
+void test('手順の行の画面: 種類・モデル・理由と、今はまとめて動かす事を出す。掲載枠の札は、掲載枠の時だけ', async () => {
+  const mount = props => screen({ fetch: () => ({ body: {} }) }).mount('components/eve-design-engines.tsx#EveStepEngines', props);
+  const page = mount({ plan: { steps: [...steps, { agentId: 'market:tool:x', role: '外の道具', output: '結果' }] } });
+  await page.flush();
+  const rows = page.nodes().filter(node => node.props['data-eve-step-engine']);
+  assert.deepEqual(rows.map(node => node.props['data-eve-step-engine']), ['chores', 'write', 'design', 'chores']);
+  assert.match(page.text(rows[0]), /^1\. 仕事の種類: 抜き出し・分類・整形 · モデル: GPT-OSS 20B · 決めた順で選択（例題では測っていない）$/);
+  assert.match(page.text(rows[2]), /^3\. 仕事の種類: 設計・判断・見直し · モデル: GPT-OSS 20B · 決めた順/);
+  assert.ok(page.text(rows[3]).includes(EVE_STEP_CONNECTED_TEXT) && !page.text(rows[3]).includes('モデル:'));
+  assert.ok(page.text().includes(EVE_STEP_TOGETHER_TEXT));
+  assert.equal(page.nodes().filter(node => 'data-eve-sponsored' in node.props).length, 0);
+  assert.ok(!page.text().includes(ENGINE_BASIS_TEXT.measured));
+  const owned = mount({ plan: { steps }, owner: qwen });
+  await owned.flush();
+  assert.match(owned.text(), /モデル: Qwen 3\.8 27B · 本人が選んだモデルを使用/);
+  // 手順が無い設計案では、何も出さない。全部が接続先の時は、まとめて動かす文を出さない。
+  assert.equal(mount({ plan: { steps: [] } }).text(), '');
+  assert.ok(!mount({ plan: { steps: [{ agentId: 'a', role: 'r', output: 'o' }] } }).text().includes(EVE_STEP_TOGETHER_TEXT));
+  for (const locale of otherLocales) {
+    const other = screen({ locale, fetch: () => ({ body: {} }) }).mount('components/eve-design-engines.tsx#EveStepEngines', { plan: { steps } });
+    // 訳していない日本語（かな）が、ほかの言語の画面に残らない。
+    assert.ok(!/[ぁ-んァ-ヶ]/u.test(other.text()), locale + ' ' + other.text());
+  }
+});
+
+// ---- W-eve-engine-router-6
+void test('使った計算は、字の数とモデルの単価から数え、全部を一番大きいモデルでやった時の見込みと比べる', () => {
+  assert.equal(eveLargestModel(), large);
+  const row = eveUsageRow('design:1', 'design', small, 1000, 500);
+  const usage = eveDesignUsage([row]);
+  assert.deepEqual(usage, { used: noahCloudNeurons(1000, 500, small), estimate: noahCloudNeurons(1000, 500, large), counted: 1, uncounted: 0 });
+  assert.deepEqual([usage.used, usage.estimate], [32, 66]);
+  const line = eveUsageLine(usage);
+  assert.equal(line.text, EVE_USAGE_TEXTS.less);
+  assert.deepEqual(line.values, { used: 32, estimate: 66, diff: 34 });
+  // 全部を一番大きいモデルでやった時・本人が単価の高いモデルを選んだ時は、「少ない」と言わない。
+  for (const model of [large, qwen]) {
+    const same = eveUsageLine(eveDesignUsage([eveUsageRow('a', 'run', model, 1000, 500)]));
+    assert.equal(same.text, EVE_USAGE_TEXTS.notLess);
+    assert.ok(same.values.used >= same.values.estimate);
+  }
+  // 単価の表に無いモデル（端末・MCP）は、使った計算にも見込みにも入れない。
+  const mixed = eveDesignUsage([row, eveUsageRow('build:2', 'build', 'qwen3:4b', 9000, 900)]);
+  assert.deepEqual(mixed, { ...usage, uncounted: 1 });
+  assert.equal(eveUsageLine(mixed).uncounted, 1);
+  // 数えた工程が無い時は、何も出さない（0 を「使った計算」と出さない）。
+  for (const none of [[], null, undefined, 'x', [eveUsageRow('b', 'build', 'qwen3:4b', 10, 10)]]) assert.equal(eveUsageLine(eveDesignUsage(none)), null);
+  for (const bad of [null, undefined, {}, { used: NaN, estimate: 1, counted: 1 }, { used: -1, estimate: 1, counted: 1 }]) assert.equal(eveUsageLine(bad), null);
+  // 一番大きいモデルが分からない時は、見込みを作らない。
+  assert.deepEqual(eveDesignUsage([row], null), { used: 0, estimate: 0, counted: 0, uncounted: 1 });
+});
+
+void test('記録は数だけで、同じ番号を2回・同時に足しても1回分。上限を超えても数を落とさない', () => {
+  for (const bad of [[1, 'design', small, 1, 1], ['', 'design', small, 1, 1], ['a', 'other', small, 1, 1], ['a', 'design', '', 1, 1], ['a', 'design', small, -1, 1],
+    ['a', 'design', small, 1.5, 1], ['a', 'design', small, 1, NaN], ['a', 'design', small, Number.MAX_SAFE_INTEGER + 1, 1], ['a', 'design', small, '1', 1]]) assert.equal(eveUsageRow(...bad), null);
+  const row = eveUsageRow('run:job', 'run', small, 200, 100);
+  assert.deepEqual(Object.keys(row).sort(), ['id', 'inChars', 'model', 'outChars', 'stage']);
+  let rows = eveUsageAdd(undefined, row);
+  rows = eveUsageAdd(rows, row);
+  rows = eveUsageAdd(rows, { ...row });
+  assert.equal(rows.length, 1);
+  // 同じ時に 2 つの口から足しても、後で合わせれば 1 回分。
+  const [a, b] = [eveUsageAdd(rows, row), eveUsageAdd(rows, row)];
+  assert.deepEqual(a, b);
+  assert.deepEqual(eveUsageAdd(rows, null), rows);
+  // 壊れた保存は、形の合う行だけを読む。
+  assert.deepEqual(eveUsageRows([row, null, 7, { id: 'x' }, { ...row }, { ...row, id: 'y', inChars: -5 }]), [row]);
+  assert.deepEqual(eveUsageRows('broken'), []);
+  // 上限を超えたら、工程とモデルが同じ行を 1 行に足し合わせる。合計は変わらない。
+  let many = [];
+  const total = EVE_USAGE_ROWS_MAX + 25;
+  for (let index = 0; index < total; index++) many = eveUsageAdd(many, eveUsageRow('run:' + index, index % 2 ? 'run' : 'design', index % 3 ? small : large, 10, 3));
+  assert.ok(many.length <= EVE_USAGE_ROWS_MAX);
+  assert.equal(many.reduce((sum, item) => sum + item.inChars, 0), total * 10);
+  assert.equal(many.reduce((sum, item) => sum + item.outChars, 0), total * 3);
+  // 足し合わせた行の番号を、外から名乗っても足さない。
+  assert.equal(eveUsageAdd(many, eveUsageRow('sum:run:' + small, 'run', small, 5, 5)).length, many.length);
+  assert.equal(eveDesignUsage(many).counted, many.length);
+});
+
+void test('その設計案の記録は、前の設計案より後の返事の分だけを足す', () => {
+  const r = (id, stage = 'design') => eveUsageRow(id, stage, small, 100, 50);
+  const messages = [
+    { id: 'u1', role: 'user', content: '相談' },
+    { id: 'a1', role: 'assistant', content: '質問', plan: null, usage: [r('design:a1')] },
+    { id: 'u2', role: 'user', content: '答え', usage: [r('ignored')] },
+    { id: 'a2', role: 'assistant', content: '案A', plan: { name: 'A' }, usage: [r('design:a2'), r('run:j1', 'run'), r('build:b1', 'build')] },
+    { id: 'u3', role: 'user', content: '直して' },
+    { id: 'a3', role: 'assistant', content: '案B', plan: { name: 'B' }, usage: [r('design:a3')] },
+  ];
+  assert.equal(eveDesignUsageRows(messages, 'a2').length, 4);
+  assert.equal(eveDesignUsageRows(messages, 'a3').length, 1);
+  assert.equal(eveDesignUsage(eveDesignUsageRows(messages, 'a2')).counted, 4);
+  // 設計案でない返事・無い番号・壊れた会話では、何も返さない。
+  for (const id of ['a1', 'u1', 'missing']) assert.deepEqual(eveDesignUsageRows(messages, id), []);
+  for (const broken of [null, undefined, 'x', [null, 7]]) assert.deepEqual(eveDesignUsageRows(broken, 'a2'), []);
+  // 足し合わせた行は、返事が違えば別の行として数える。
+  const sum = { id: 'sum:design:' + small, stage: 'design', model: small, inChars: 300, outChars: 30 };
+  const two = [{ id: 'a1', role: 'assistant', usage: [sum] }, { id: 'a2', role: 'assistant', plan: { name: 'A' }, usage: [sum] }];
+  assert.equal(eveDesignUsage(eveDesignUsageRows(two, 'a2')).counted, 2);
+});
+
+void test('設計・手順づくり・実行の1回分は、送った物と同じ組み立ての字の数で数える', () => {
+  const messages = [{ role: 'user', content: '会議メモを整理したい' }];
+  const candidates = [{ id: 'project-' + 'a'.repeat(64), name: '候補', summary: '説明' }];
+  const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
+  const count = list => list.reduce((sum, message) => sum + message.content.length, 0);
+  const turn = eveDesignTurnUsage({ id: 'm1', messages, candidates, reply: '案です。', plan });
+  assert.deepEqual(turn, { id: 'design:m1', stage: 'design', model: NOAH_CLOUD_MODEL, inChars: count(chatProtocol.eveChatModelMessages(messages, candidates)),
+    outChars: JSON.stringify({ reply: '案です。', plan }).length });
+  // Agent モードは、クラウドが足す頼みの文も数える。選んだモデルは、そのまま残す。
+  const assisted = eveDesignTurnUsage({ id: 'm2', model: qwen, assist: true, messages, candidates: [], reply: '質問です。', plan: null });
+  assert.equal(assisted.model, qwen);
+  assert.equal(assisted.inChars, count(chatProtocol.eveChatModelMessages(chatProtocol.eveAgentModeMessages(messages), [])));
+  assert.ok(assisted.inChars > turn.inChars - JSON.stringify(candidates).length);
+  for (const bad of [{ id: 'x', messages: [], candidates: [], reply: 'a', plan: null }, { id: 'x', messages, candidates: [], reply: 7, plan: null },
+    { id: 'x', messages: [{ role: 'assistant', content: 'a' }], candidates: [], reply: 'a', plan: null }, null]) assert.equal(eveDesignTurnUsage(bad), null);
+  const build = eveBuildUsage({ id: 'agent', model: small, plan, instructions: '手順です。' });
+  assert.deepEqual([build.id, build.stage, build.model, build.outChars], ['build:agent', 'build', small, 5]);
+  assert.ok(build.inChars > JSON.stringify(plan).length - 40);
+  for (const bad of [{ id: 'a', model: small, plan, instructions: null }, { id: 'a', model: small, plan: { name: 'x' }, instructions: 'a' }, { id: 'a', model: 7, plan, instructions: 'a' }]) assert.equal(eveBuildUsage(bad), null);
+  const run = eveRunUsage({ id: 'job', model: large, plan, prompt: '入力例', text: '結果の文' });
+  assert.deepEqual(run, { id: 'run:job', stage: 'run', model: large, inChars: JSON.stringify(plan).length + 3, outChars: 4 });
+  for (const bad of [{ id: 'j', model: large, plan, prompt: 1, text: 'a' }, { id: 'j', model: large, plan: null, prompt: 'a', text: 'a' }, { id: 'j', model: large, plan, prompt: 'a', text: null }]) assert.equal(eveRunUsage(bad), null);
+});
+
+void test('使った計算の1行の画面: 記録が無ければ出さず、ある時は必ず「見込み」と出す', async () => {
+  const mount = props => screen({ fetch: () => ({ body: {} }) }).mount('components/eve-design-engines.tsx#EveDesignUsageLine', props);
+  const usage = [eveUsageRow('design:a', 'design', small, 1000, 500), eveUsageRow('build:b', 'build', 'qwen3:4b', 10, 10)];
+  const messages = [{ id: 'a', role: 'assistant', plan: { name: 'A' }, usage }];
+  const page = mount({ messages, designId: 'a' });
+  await page.flush();
+  assert.equal(page.text(), 'この設計で使った計算: 約 32 ニューロン（字の数からの目安）。全部の工程を一番大きいモデルでやった時の見込み: 約 66 ニューロン。見込みより約 34 ニューロン少ない。 ほかに、計算の量を数えられない工程が 1 件あります。');
+  assert.equal(mount({ messages: [{ id: 'a', role: 'assistant', plan: { name: 'A' } }], designId: 'a' }).text(), '');
+  assert.equal(mount({ messages, designId: 'missing' }).text(), '');
+  assert.equal(mount({ messages: null, designId: 'a' }).text(), '');
+});
+
+// ---- 設計の画面の通し（相談 → 手順の行 → 試運転 → ビルド）
+const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '担当者を抜き出す', output: '一覧' }, { agentId: null, role: '優先順位を付ける', output: '計画' }] };
+function eve({ trial = '結果の文', failTrial = false } = {}) {
+  const storage = new Map(), jobs = new Map();
+  const ui = screen({ now: Date.UTC(2026, 11, 25), modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+    '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
+      save: async chat => { const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
+  }, fetch({ method, body, url }) {
+    if (url.startsWith('/api/noah/cloud-agents')) {
+      if (body?.action === 'connect') return { body: { ownerScope: scope, connection: { id: 'connection', state: 'connected' } } };
+      if (body?.action === 'start') {
+        if (failTrial) return { status: 503, body: { error: 'つながりません' } };
+        jobs.set(body.jobId, trial);
+        return { body: { ownerScope: scope, job: { id: body.jobId, state: 'returned', result: { text: trial } } } };
+      }
+      const id = [...jobs.keys()].at(-1);
+      return { body: { ownerScope: scope, job: { id, state: 'returned', result: { text: jobs.get(id) } } } };
+    }
+    if (method === 'GET') return { body: { ownerScope: scope, available: true } };
+    if (url === '/api/noah/personal-agents') return { body: { ownerScope: scope, agent: { id: body.id, build: { model: small, instructions: '担当者を抜き出し、順に並べる。' } } } };
+    return { body: { ownerScope: scope, reply: '案を作りました。', plan, candidates: [] } };
+  } });
+  const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true });
+  const saved = () => [...storage.values()].at(-1);
+  const usage = () => saved().messages.find(message => message.plan)?.usage ?? [];
+  const usageLine = () => page.text(page.nodes().find(node => 'data-eve-usage' in node.props));
+  return { ui, page, storage, saved, usage, usageLine };
+}
+async function ask(s, text = '会議メモを整理したい') {
+  await s.page.flush();
+  await s.page.change(s.page.find('textarea')[0], text);
+  await s.page.submit(s.page.find('form')[0]);
+  await s.page.flush();
+}
+
+void test('設計の画面: 相談の後、手順ごとの種類・モデル・理由と、使った計算の1行が出る。記録はクラウドへ送らない', async () => {
+  const s = eve();
+  await ask(s);
+  const rows = s.page.nodes().filter(node => node.props['data-eve-step-engine']);
+  assert.deepEqual(rows.map(node => node.props['data-eve-step-engine']), ['chores', 'design']);
+  for (const row of rows) assert.match(s.page.text(row), /仕事の種類: .+ · モデル: GPT-OSS 20B · 決めた順で選択（例題では測っていない）/);
+  assert.ok(s.page.text().includes(EVE_STEP_TOGETHER_TEXT));
+  const [turn] = s.usage();
+  assert.deepEqual([turn.stage, turn.model], ['design', NOAH_CLOUD_MODEL]);
+  assert.ok(turn.inChars > 0 && turn.outChars > 0);
+  assert.equal(s.usage().length, 1);
+  assert.match(s.usageLine(), /この設計で使った計算: 約 \d+ ニューロン（字の数からの目安）。全部の工程を一番大きいモデルでやった時の見込み: 約 \d+ ニューロン。見込みより約 \d+ ニューロン少ない。/);
+  // 記録の文に、相談の中身は無い（数だけ）。
+  assert.ok(!JSON.stringify(s.usage()).includes('会議メモ'));
+  // 次の相談で、前の設計案の記録をクラウドへ送らない。送る鍵は、今までと同じ。
+  await ask(s, 'もっと短く');
+  const posts = s.ui.calls.filter(call => call.method === 'POST' && call.url === '/api/noah/eve-chat');
+  assert.equal(posts.length, 2);
+  for (const post of posts) {
+    assert.deepEqual(Object.keys(post.body).sort(), ['confirm', 'id', 'messages']);
+    for (const message of post.body.messages) assert.deepEqual(Object.keys(message).sort(), ['content', 'role']);
+    assert.ok(!JSON.stringify(post.body).includes('inChars'));
+  }
+  // 2 つ目の設計案の 1 行は、2 つ目の分だけ。1 つ目の記録は変わらない。
+  const designs = s.saved().messages.filter(message => message.plan);
+  assert.deepEqual(designs.map(message => message.usage.length), [1, 1]);
+  assert.notEqual(designs[0].usage[0].id, designs[1].usage[0].id);
+});
+
+void test('設計の画面: 試運転の分は実行の記録として1回だけ足し、失敗した試運転は足さない', async () => {
+  const s = eve({ trial: '担当者: 田中' });
+  await ask(s);
+  const before = s.usageLine();
+  await s.page.click('試してみる');
+  await s.page.click('接続して試す');
+  await s.page.flush();
+  const runs = () => s.usage().filter(row => row.stage === 'run');
+  assert.equal(runs().length, 1);
+  assert.deepEqual([runs()[0].model, runs()[0].outChars], [NOAH_CLOUD_MODEL, '担当者: 田中'.length]);
+  assert.ok(!JSON.stringify(s.usage()).includes('田中'));
+  assert.notEqual(s.usageLine(), before);
+  // 記録の番号は、仕事の番号から作る（同じ仕事の結果を読み直しても、同じ番号なので 1 回分）。
+  const started = s.ui.calls.find(call => call.method === 'POST' && call.body?.action === 'start');
+  assert.equal(runs()[0].id, 'run:' + started.body.jobId);
+  assert.equal(eveUsageAdd(s.usage(), runs()[0]).length, s.usage().length);
+  // 実行のモデルを選ぶと、手順の行は「本人が選んだ」になる。
+  const chosen = eve();
+  await ask(chosen);
+  await chosen.page.click('試してみる');
+  const select = chosen.page.find('select').find(node => chosen.page.text(node).includes('標準（試運転は20B）'));
+  await chosen.page.change(select, large);
+  assert.match(chosen.page.text(chosen.page.nodes().find(node => node.props['data-eve-step-engine'])), /モデル: GPT-OSS 120B · 本人が選んだモデルを使用/);
+  const failed = eve({ failTrial: true });
+  await ask(failed);
+  await failed.page.click('試してみる');
+  await failed.page.click('接続して試す');
+  await failed.page.flush();
+  assert.deepEqual(failed.usage().map(row => row.stage), ['design']);
+});
+
+void test('設計の画面: ビルドの分は、画面を移る前に1回だけ記録する', async () => {
+  const s = eve();
+  await ask(s);
+  await s.page.click('この設計で自分用Agentを作る');
+  await s.page.flush();
+  const builds = () => s.usage().filter(row => row.stage === 'build');
+  assert.equal(builds().length, 1);
+  assert.deepEqual([builds()[0].model, builds()[0].outChars], [small, '担当者を抜き出し、順に並べる。'.length]);
+  assert.equal(s.ui.visits.length, 1);
+  assert.match(s.ui.visits[0], /^\/noah\/engineering\?personal=/);
+  // 同じ設計をもう一度作っても（同じ番号の Agent が返る）、記録は増えない。
+  await s.page.click('この設計で自分用Agentを作る');
+  await s.page.flush();
+  assert.equal(builds().length, 1);
+  assert.deepEqual(s.usage().map(row => row.stage), ['design', 'build']);
+});
+
+void test('足した行は折り返し、押す所を足していない（390pxと1280pxではみ出さない並び）', async () => {
+  const css = readFileSync(new URL('../components/noah-engineering-eve.module.css', import.meta.url), 'utf8');
+  for (const selector of ['\\.roles small', '\\.stepEngines', '\\.plan > small\\[data-eve-usage\\]'])
+    assert.match(css, new RegExp('^' + selector + ' \\{[^}]*overflow-wrap:anywhere', 'mu'), selector);
+  assert.ok(Number(/^\.roles select \{[^}]*min-height:(\d+)px/mu.exec(css)?.[1]) >= 44);
+  // 足した 2 つの部品は、文だけを出す。押す所（ボタン・リンク・入力）は 1 つも足さない。
+  const pressable = ['button', 'a', 'select', 'input', 'textarea', 'summary'];
+  const usage = [eveUsageRow('design:a', 'design', small, 1000, 500)];
+  for (const [file, props] of [
+    ['components/eve-design-engines.tsx#EveStepEngines', { plan: { steps } }],
+    ['components/eve-design-engines.tsx#EveDesignUsageLine', { messages: [{ id: 'a', role: 'assistant', plan: { name: 'A' }, usage }], designId: 'a' }],
+  ]) {
+    const page = screen({ fetch: () => ({ body: {} }) }).mount(file, props);
+    await page.flush();
+    assert.ok(page.text().length > 0, file);
+    assert.deepEqual(page.nodes().filter(node => pressable.includes(node.type)), [], file);
+  }
+  // 役割表に足したのは、役ごとの 2 行の文だけ。選ぶ所の数は、役の数のまま。
+  const table = roleTable();
+  await table.page.flush();
+  assert.equal(table.page.find('select').length, EVE_WEB_ROLES.length);
+  assert.equal(table.page.nodes().filter(node => node.props['data-eve-role-works'] || node.props['data-eve-role-reason']).length, EVE_WEB_ROLES.length * 2);
+});

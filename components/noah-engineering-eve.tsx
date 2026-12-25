@@ -30,6 +30,8 @@ import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-plac
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
 import { jevTrialJoin, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
 import EveRoleTable from './eve-role-table';
+import { EveDesignUsageLine, EveStepEngines } from './eve-design-engines';
+import { eveBuildUsage, eveDesignTurnUsage, eveUsageAdd, type EveUsageRow } from '@/lib/eve-design-usage';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
 import { neuronsOutError, NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
@@ -557,6 +559,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     try { await task; return true; }
     catch (err) { setStorageError(err instanceof Error ? err.message : '会話を端末へ保存できません。書き出して保管してください。'); return false; }
   }
+  /** 使った計算の記録（数だけ）を、その設計案に足す（W-eve-engine-router-6）。同じ番号の記録は 1 回分。設計案がもう無い時は、何もしない。 */
+  async function noteUsage(designId: string, row: EveUsageRow | null) {
+    const active = current.current;
+    if (!row || !active || storageError || !active.messages.some(message => message.id === designId && message.plan)) return;
+    await persist({ ...active, messages: active.messages.map(message => message.id === designId ? { ...message, usage: eveUsageAdd(message.usage, row) } : message) });
+  }
   function chooseRoles(models: EveRoleModels) {
     const active = current.current;
     if (!active || sending.current || busy || trialBusy || confirmation || storageError) return;
@@ -611,6 +619,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!response.ok) throw Object.assign(new Error(result.error || '返答を受け取れませんでした。'), { status: response.status });
       if (result.ownerScope !== starting.owner || typeof result.reply !== 'string') throw new Error('利用者が変わりました。画面を読み直してください。');
       const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: result.candidates };
+      // この返事で使った計算（モデル・入れた字の数・出た字の数）。数えられない時は、何も付けない。
+      const turn = pending.current && eveDesignTurnUsage({ id: message.id, model: pending.current.model, assist: pending.current.assist, messages: pending.current.messages, candidates: result.candidates, reply: result.reply, plan: result.plan });
+      if (turn) message.usage = [turn];
       await persist({ ...current.current!, ...(auto ? { draft: draftNow.current } : {}), messages: [...current.current!.messages, message] });
       pending.current = null;
       return { message };
@@ -895,9 +906,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         method: 'POST', headers,
         body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId, runModel, ...(auto ? { oneTap: true } : {}) }), signal: AbortSignal.timeout(65000),
       });
-      const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
+      const result = await response.json() as { agent?: { id: string; build?: { model?: unknown; instructions?: unknown } }; ownerScope?: string; error?: string };
       if (!response.ok) throw Object.assign(Error(result.error || '自分用Agentを保存できませんでした。'), { status: response.status });
       if (result.ownerScope !== owner || result.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
+      // 手順づくりで使った計算を、設計案の記録に足す。画面を移る前に保存する。同じ Agent をもう一度開いた時は、同じ番号なので足さない。
+      await noteUsage(designId, eveBuildUsage({ id, model: result.agent.build?.model, plan, instructions: result.agent.build?.instructions }));
       return { id };
     } catch (err) {
       const error = err instanceof Error ? err : undefined;
@@ -1120,6 +1133,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
+          <EveStepEngines plan={message.plan} owner={runModelFor(message.id)} />
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
           <button type="button" disabled={busy} onClick={()=>suggest('「'+message.plan!.name+'」の入力元と必要な接続先を確認し、未接続でも試せる工程を提案してください。')}>{t('必要な接続をEveに相談')}</button>
           </details>
@@ -1131,7 +1145,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <small className={styles.note}>{t('実行先')} · {runModelFor(message.id) ? buildModelNames[runModelFor(message.id)!] : t('無料クラウド（標準）')}</small>
           {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModelFor(message.id)}
             disabled={busy||!!storageError||confirmation} onSelect={model=>setRunModels(old=>({...old,[message.id]:model}))}
-            onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)}/>}
+            onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)} onUsage={row=>void noteUsage(message.id,row)}/>}
           <div className={styles.actions}>
             <button type="button" className={testing!==message.id && reviewed!==message.id ? styles.primary : undefined} aria-expanded={testing===message.id} disabled={busy||trialBusy} onClick={()=>setTesting(testing===message.id?undefined:message.id)}>{t(testing===message.id?'試運転を閉じる':'試してみる')}</button>
             {buildAction(message.id, message.plan)}
@@ -1149,6 +1163,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <button type="button" disabled={busy} onClick={() => void savePlan(message.plan!, message.candidates ?? [])}>{t('設計案をNoahの下書きに保存')}</button>
           <p className={styles.note}>{t('この設計案だけをクラウドに保存し、コード・接続先の設定へ進みます。会話履歴は送りません。')}</p>
           </details>
+          <EveDesignUsageLine messages={chat.messages} designId={message.id} />
         </div>}
         {message.id === earnPhrase && <EveEarnInChat />}
       </article>)}

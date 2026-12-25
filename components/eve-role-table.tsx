@@ -1,13 +1,16 @@
 'use client';
 import { useState } from 'react';
 import type { EveRoleModels } from '@/lib/eve-chat-local';
-import { EVE_WEB_ROLES, type EveWebRole } from '@/lib/eve-crew';
+import { CREW_WORK_LABEL, EVE_WEB_ROLES, webRoleWorks, type EveWebRole } from '@/lib/eve-crew';
+import { eveWebRoleReason } from '@/lib/eve-step-engine';
 import { eveCloudModels, isEveCloudBuildModel, type EveCloudBuildModel } from '@/lib/eve-personal-build';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-engineering-eve.module.css';
 
 const [qwen, small, large] = eveCloudModels;
 const names: Record<EveCloudBuildModel, string> = { [qwen]: 'Qwen 3.8 27B', [small]: 'GPT-OSS 20B', [large]: 'GPT-OSS 120B' };
+/** クラウドのモデルの、画面に出す名前。表に無い名前は、そのまま出す。 */
+export const eveCloudModelName = (model: string) => (isEveCloudBuildModel(model) ? names[model] : model);
 const roleText: Record<EveWebRole, readonly [label: string, standard: string]> = {
   design: ['設計（Eveとの相談）', '標準（GPT-OSS 20B）'],
   build: ['手順づくり', '自動選択（おすすめ）'],
@@ -41,7 +44,7 @@ export default function EveRoleTable({ owner, models, disabled, onChange, agentM
         <button type="button" disabled={disabled || !usable(qwen) || models.design === qwen}
           onClick={() => onChange({ ...models, design: qwen })}>{t('設計だけQwenにする')}</button>
       </div>}
-      {roles.map(([role, label, standard]) => <label key={role}>{t(label)}
+      {roles.map(([role, label, standard]) => <div key={role}><label>{t(label)}
         <select value={models[role] ?? ''} disabled={disabled} onChange={event => {
           const model = event.target.value;
           onChange({ ...models, [role]: isEveCloudBuildModel(model) ? model : undefined });
@@ -50,7 +53,11 @@ export default function EveRoleTable({ owner, models, disabled, onChange, agentM
           {eveCloudModels.map(model => <option key={model} value={model} disabled={!usable(model)}>
             {names[model]}{ready && !usable(model) ? ' · ' + t('準備中') : ''}</option>)}
         </select>
-      </label>)}
+      </label>
+        {/* 仕事の種類は、正本の表（lib/eve-crew.ts）から出す。理由は、測った結果か・決めた順か・本人が選んだかを、言葉で分ける。 */}
+        <small className={styles.note} data-eve-role-works={role}>{t('仕事の種類')}: {webRoleWorks(role).map(work => t(CREW_WORK_LABEL[work])).join(' ・ ')}</small>
+        <small className={styles.note} data-eve-role-reason={role}>{t('選び方')}: {t(eveWebRoleReason(role, models[role]).text)}</small>
+      </div>)}
       <div className={styles.actions}>
         <button type="button" disabled={disabled || !usable(qwen)} onClick={() => onChange({ design: qwen, build: qwen, run: qwen })}>{t('全部Qwenにする')}</button>
         <button type="button" disabled={disabled} onClick={() => onChange({})}>{t('標準に戻す')}</button>
