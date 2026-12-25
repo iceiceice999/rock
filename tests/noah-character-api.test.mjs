@@ -516,6 +516,28 @@ void test('view=worn: only the person\'s own looks, and whether today\'s piece i
   assert.equal((await f.call('u1', 'GET')).body.puzzle.canDrawToday, false);
 });
 
+void test('agents: the family name is shown, other people\'s connections stay out, and the key is enough without the intake tables', async (t) => {
+  const f = setup(t);
+  const connect = f.sql.prepare('INSERT INTO noah_connections VALUES(?,?,?)');
+  for (const row of [['c1', 'u1', 'fam:one'], ['c2', 'u1', 'fam:one'], ['c3', 'u1', 'fam:unlisted'], ['c4', 'u2', 'fam:two']]) connect.run(...row);
+  const agents = async (who) => (await f.call(who, 'GET')).body.agents;
+  // 取り込みの表がまだ無い時は、名前だけが null。
+  assert.deepEqual(await agents('u1'), [{ key: 'fam:one', name: null }, { key: 'fam:unlisted', name: null }]);
+  f.sql.exec(readFileSync(new URL('../drizzle/0044_noah_intake.sql', import.meta.url), 'utf8'));
+  f.sql.exec("INSERT OR IGNORE INTO noah_intake_sources(id) VALUES('mcp-registry')");
+  // 家族の名前は、代表の候補の名前。代表でない候補の名前は出さない。
+  for (const [id, family, name] of [['mcp-registry:one', 'fam:one', 'Agent One'], ['mcp-registry:one-b', 'fam:one', 'Not the representative'], ['mcp-registry:two', 'fam:two', 'Agent Two']]) {
+    f.sql.prepare(`INSERT INTO noah_intake_candidates(id,source,external_key,family_id,group_key,name,record_sha256,record_json,state,first_seen_at,changed_at,seen_at,revision)
+      VALUES(?,'mcp-registry',?,?,?,?,?,'{}','active',1,1,1,1)`).run(id, id, family, family, name, 'a'.repeat(64));
+  }
+  for (const [family, representative] of [['fam:one', 'mcp-registry:one'], ['fam:two', 'mcp-registry:two']]) {
+    f.sql.prepare("INSERT INTO noah_intake_families(id,representative_id,members,level,badge_hint,updated_at,revision) VALUES(?,?,1,0,'unverified',1,1)").run(family, representative);
+  }
+  assert.deepEqual(await agents('u1'), [{ key: 'fam:one', name: 'Agent One' }, { key: 'fam:unlisted', name: null }]);
+  assert.deepEqual(await agents('u2'), [{ key: 'fam:two', name: 'Agent Two' }]);
+  assert.deepEqual(await agents('u3'), []);
+});
+
 void test('closed: the new actions and the worn view answer as before and write nothing', async (t) => {
   const f = setup(t, { open: false });
   assert.deepEqual(await f.call('u1', 'GET', null, '?view=worn'), { status: 200, body: { open: false } });

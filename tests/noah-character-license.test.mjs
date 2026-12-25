@@ -171,6 +171,18 @@ void test('パズル: 期間の終わりまで許諾が続く物だけが選ば�
   }
 });
 
+void test('パズル: 引ける物が 1 つも無い期間でも、着せた姿は読めて、今日のピースは無い', async (t) => {
+  const f = setup(t, { characters: [own('own-1'), outside('ext-puzzle', '2026-11-30', 1, 'puzzle')], puzzleOrder: ['ext-puzzle'] });
+  f.tickets(1);
+  assert.equal((await f.call('POST', { action: 'egg.draw' })).body.characterId, 'own-1');
+  assert.equal((await f.call('POST', { action: 'wear', slot: 'companion', characterId: 'own-1' })).status, 200);
+  assert.deepEqual(await f.call('GET', null, '?view=worn'), { status: 200, body: {
+    open: true, worn: { companion: { id: 'own-1', name: 'own-1', image: '/own-1.webp', holder: NOAH_OWN_HOLDER } }, canDrawToday: false,
+  } });
+  assert.equal((await f.call('POST', { action: 'puzzle.draw' })).status, 503);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_puzzle_progress').get().n, 0);
+});
+
 void test('受入 9: キャラクターの代に、会社の取り分の行が無い', async (t) => {
   const f = setup(t, { characters: [own('own-1')] });
   const share = /share|fee|commission|margin|revenue|payout|split|company/iu;

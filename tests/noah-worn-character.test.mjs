@@ -137,7 +137,7 @@ void test('the screens read the one function, and the family tree keeps its spec
     const uses = [...source(`components/${file}.tsx`).matchAll(/characterId=\{agentCharacterId\([^)]*\)\}([^\n]*)/g)];
     assert.ok(uses.length && uses.every((use) => use[1].includes('slot={noahAgentSlot(')), file);
   }
-  for (const file of ['noah-companion-profile', 'noah-companion-tutorial']) assert.match(source(`components/${file}.tsx`), /slot=\{NOAH_COMPANION_SLOT\}/, file);
+  for (const file of ['noah-companion-profile', 'noah-companion-tutorial', 'noah-registration']) assert.match(source(`components/${file}.tsx`), /slot=\{NOAH_COMPANION_SLOT\}/, file);
   const lineage = source('components/noah-agent-lineage.tsx');
   assert.match(lineage, /<NoahCharacterTile/);
   assert.equal([...lineage.matchAll(/<NoahWornFace /g)].length, 2);

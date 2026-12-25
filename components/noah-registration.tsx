@@ -6,6 +6,7 @@ import type { NoahIdentityFillSlot } from './noah-identity-fill';
 import { useNoahLocale } from './noah-locale';
 import NoahLoading from './noah-loading';
 import NoahCharacterLine from './noah-character-line';
+import { NOAH_COMPANION_SLOT } from '@/lib/noah-worn-character';
 import { registrationCompanionLine, type RegistrationCompanionStage } from '@/lib/noah-companion-registration';
 import { noahHaptic } from '@/lib/noah-haptics';
 import Link from 'next/link';
@@ -170,7 +171,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
     if (!companion) return null;
     const { source, mood } = registrationCompanionLine(companion.characterId, stage);
     const message = t(source, { saved: reusable.length, missing: missingCount });
-    return <NoahCharacterLine characterId={companion.characterId} mood={mood}>
+    return <NoahCharacterLine characterId={companion.characterId} slot={NOAH_COMPANION_SLOT} mood={mood}>
       {heading ? <h2>{message}</h2> : message}
     </NoahCharacterLine>;
   }

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { registrationCompanionLine } from '../lib/noah-companion-registration.ts';
+import { NOAH_COMPANION_SLOT } from '../lib/noah-worn-character.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 import * as profileContract from '../lib/noah-profile-contract.ts';
 import { noahEsimAccessHref } from '../lib/noah-navigation.ts';
@@ -37,6 +38,7 @@ function harness(fetcher, initial = [], profileOptions = {}) {
       if(id==='@/lib/noah-haptics')return {noahHaptic:()=>false};
       if (id === './noah-loading') return { default: 'noah-loading' };
       if (id === '@/lib/noah-companion-registration') return {registrationCompanionLine};
+      if (id === '@/lib/noah-worn-character') return { NOAH_COMPANION_SLOT };
       if (id === './noah-character-line') return { default: 'noah-character-line' };
       if (id === 'next/link') return { default: 'a' };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, key) => String(key) });

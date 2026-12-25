@@ -10,15 +10,20 @@ const FRESH_MS = 60_000;
 const listeners = new Set<() => void>();
 let view: NoahWornView | null = null;
 let readAt = 0;
+/** 最後に読み始めた日（UTC）。日が変わると、今日のピースを引けるかの答えも変わる。 */
+let readDay = '';
 let turn = 0;
 let reading: Promise<NoahWornView | null> | null = null;
 
 /** 読む。force は、着せ替えた後など、古い答えを使わない時。読めない時は null（決まった担当の絵のまま）。 */
 export function loadNoahWorn(force = false): Promise<NoahWornView | null> {
   if (typeof document === 'undefined') return Promise.resolve(null);
-  if (!force && reading) return reading;
-  if (!force && readAt && Date.now() - readAt < FRESH_MS) return Promise.resolve(view);
+  const today = new Date().toISOString().slice(0, 10);
+  const sameDay = readDay === today;
+  if (!force && sameDay && reading) return reading;
+  if (!force && sameDay && readAt && Date.now() - readAt < FRESH_MS) return Promise.resolve(view);
   const mine = ++turn;
+  readDay = today;
   reading = (async () => {
     let next: NoahWornView | null = null, signedOut = false;
     try {

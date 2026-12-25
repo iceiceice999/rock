@@ -104,6 +104,45 @@ void test('the component stays empty when closed, unseen or refused', async () =
   }
 });
 
+void test('a first read that failed does not use up the day: the next look reads again and draws once', async () => {
+  const { state, run } = piece({ view: null });
+  assert.equal(await run(), null);
+  assert.deepEqual([state.reads, state.draws], [1, 0]);
+  state.view = { canDrawToday: true };
+  assert.deepEqual(await run(), { piece: 1 });
+  assert.equal(await run(), null);
+  assert.deepEqual([state.reads, state.draws], [2, 1]);
+});
+
+/** 本物の読み置き（use-noah-worn）を使う 1 つの tab。 */
+function tab(now, worn) {
+  const state = { worn };
+  const ui = screen({
+    now, document: { hidden: false, visibilityState: 'visible' },
+    fetch: async ({ method }) => method === 'POST' ? { body: { piece: 4, duplicate: false, completed: false } } : state.worn,
+  });
+  const sent = (method) => ui.calls.filter((call) => call.method === method).length;
+  return { ui, state, sent, open: async () => { const page = ui.mount('components/noah-daily-piece.tsx', {}); await page.flush(); return page; } };
+}
+
+void test('a kept answer from yesterday is not used after 0:00 UTC: the new day is read again and drawn once', async () => {
+  const { state, sent, open } = tab(Date.UTC(2026, 11, 25, 23, 59, 40), { body: { open: true, worn: {}, canDrawToday: false } });
+  const page = await open();
+  assert.deepEqual([sent('GET'), sent('POST')], [1, 0]);
+  state.worn = { body: { open: true, worn: {}, canDrawToday: true } };
+  await page.tick(30_000); // 60 秒の読み置きの中で、日が変わる。
+  await open();
+  assert.equal(sent('POST'), 1);
+  await open();
+  assert.equal(sent('POST'), 1);
+});
+
+void test('a closed setting is not asked again within the minute, however often Home opens', async () => {
+  const { sent, open } = tab(Date.UTC(2026, 11, 25, 3), { body: { open: false } });
+  for (let i = 0; i < 3; i++) await open();
+  assert.deepEqual([sent('GET'), sent('POST')], [1, 0]);
+});
+
 void test('nothing is asked before the browser has its own session', async () => {
   const ui = screen({
     document: { visibilityState: 'visible' },

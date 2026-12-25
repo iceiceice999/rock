@@ -142,7 +142,7 @@ export const noahDailyPieceReady = (looking: boolean, view: { canDrawToday: bool
 
 /**
  * 自動で引く係。同じ日に何回呼んでも、引く要求は 1 回だけ（途中の時は、同じ答えを待つ）。
- * 断られた時（409 など）や失敗は、null で黙って終わる。見えていない時は試した事にせず、見えた時にもう一度呼べる。
+ * 断られた時（409 など）や失敗は、null で黙って終わる。見えていない時と、読めなかった時（view が null）は試した事にせず、次に見えた時にもう一度呼べる。
  */
 export function createNoahDailyPiece<Result>(deps: {
   now: () => number;
@@ -154,8 +154,8 @@ export function createNoahDailyPiece<Result>(deps: {
   let running: Promise<Result | null> | null = null;
   async function attempt() {
     try {
-      const view = await deps.readView();
-      if (!deps.looking()) { triedDay = ''; return null; }
+      const view = await deps.readView().catch(() => null);
+      if (!view || !deps.looking()) { triedDay = ''; return null; }
       if (!noahDailyPieceReady(true, view)) return null;
       const answer = await deps.draw();
       return answer.status === 200 ? answer.result : null;

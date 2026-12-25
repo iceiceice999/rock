@@ -72,14 +72,16 @@ export function createNoahCharacterApi(deps: NoahCharacterDependencies) {
   /** 今、新しく引ける物だけ（許諾の期限が切れた物は、たまごから出さず、割合の表にも出さない）。 */
   const drawable = (at: number) => characters.filter((character) => noahCharacterDrawable(character, at));
   /** 期間のキャラクター。許諾が期間の終わりまで続かない物は、次の物にする（途中で絵が変わらない）。 */
-  const puzzleFor = (period: { index: number; endsAt: number }) => {
+  const readyPuzzle = (period: { index: number; endsAt: number }) => {
     const ready = (id: string) => noahCharacterDrawable(byId.get(id)!, period.endsAt - 1);
     for (let step = 0; step < order.length; step++) {
       const id = noahPuzzleFor(period.index + step, order);
       if (ready(id)) return id;
     }
-    return noahPuzzleFor(period.index, []);
+    return null;
   };
+  /** 引ける物が 1 つも無い期間は、ここで止まる。 */
+  const puzzleFor = (period: { index: number; endsAt: number }) => readyPuzzle(period) ?? noahPuzzleFor(period.index, []);
 
   /** まだ届いていない券。表が無い・読めない時は、無しとする（キャラクターの画面は止めない）。 */
   async function gifts(owner: string) {
@@ -97,6 +99,7 @@ export function createNoahCharacterApi(deps: NoahCharacterDependencies) {
   /** どの画面でも使う、軽い答え: 着せた姿と、今日のピースを引けるか。本人の分だけ。 */
   async function wornView(owner: string, at: number) {
     const period = noahPuzzlePeriod(at);
+    const puzzle = readyPuzzle(period); // 無い期間でも、着せた姿は返す。
     const [worn, owned, row] = await Promise.all([store.worn(owner), store.owned(owner), store.puzzle(owner, period.index)]);
     return {
       open: true,
@@ -104,7 +107,7 @@ export function createNoahCharacterApi(deps: NoahCharacterDependencies) {
         const look = byId.get(id);
         return look ? [[slot, { id: look.id, name: look.name, image: look.image, holder: look.holder }]] : [];
       })),
-      canDrawToday: (row?.pieces ?? 0) !== NOAH_PUZZLE_FULL && !owned.has(puzzleFor(period)) && row?.last_day !== noahPuzzleDay(at),
+      canDrawToday: puzzle !== null && (row?.pieces ?? 0) !== NOAH_PUZZLE_FULL && !owned.has(puzzle) && row?.last_day !== noahPuzzleDay(at),
     };
   }
 

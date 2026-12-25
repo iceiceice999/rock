@@ -112,6 +112,7 @@ void test('catalog cards appear once with or without an available featured job',
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
     assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion', '/api/noah/home-signal', '/api/noah/characters?view=worn'].includes(call.url))));
+    assert.ok(ui.calls.filter(call => call.url === '/api/noah/characters?view=worn').length <= 1);
   }
 });
 
@@ -473,6 +474,7 @@ void test('the ready training project keeps its connect button and renders the f
   const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback', '/api/noah/point-market', '/api/noah/akira', '/api/noah/characters'];
   assert.ok(ui.calls.every(call => call.method === 'GET' && readPaths.includes(call.url.split('?')[0])));
   assert.equal(ui.calls.filter(call => call.url.startsWith('/api/noah/discover/project')).length, 1);
+  assert.ok(ui.calls.filter(call => call.url === '/api/noah/characters?view=worn').length <= 1);
   assert.ok(ui.calls.some(call => call.url === '/api/noah/feedback?agent=' + trainingId));
 });
 
