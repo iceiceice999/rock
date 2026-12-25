@@ -775,6 +775,9 @@ void test('operator screen: on a port day each mark removes its person, a mark a
   assert.equal(l.marks().length, 2);
   // 戻ってきた振込: 番号が違えば戻らない。合えば、表に戻り、記録が残る。
   const back = '戻ってきた振込を「送れていない」に戻す';
+  // 入金の番号の一意は、月と人をまたぐ。明細の番号がくり返す銀行の時の打ち方を、欄の上に出す。
+  assert.match(page.text(), /戻ってきた入金の番号は、全部の月・全部の人で 1 回しか使えません。/u);
+  assert.match(page.text(), /入金の日と行の番号を合わせた形/u);
   await submit(back, { code: l.codes.alice, ref: 'gmo-0002', back: 'back-0001' });
   assert.match(page.text(), /印の番号と違います/u);
   assert.deepEqual(waiting(), [l.codes.carol]);

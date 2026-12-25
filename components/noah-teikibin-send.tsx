@@ -158,6 +158,7 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post, 
       {table.ready ? (
         <>
           <p className={styles.help}>銀行の明細で、戻ってきた入金を確かめてから戻します。送った時の振込の番号と、戻ってきた入金の番号（銀行の明細の番号）を入れると、その人を「送れていない」に戻します。口座の番号や名前は書きません。元の印と、戻った記録は残ります。送り直しは、次に表が出た時に、もう一度します。</p>
+          <p className={styles.help}>戻ってきた入金の番号は、全部の月・全部の人で 1 回しか使えません。銀行の明細の番号が、日や月でくり返す時は、入金の日と行の番号を合わせた形で入れてください。</p>
           <form
             className={styles.grid}
             aria-label="戻ってきた振込を「送れていない」に戻す"
