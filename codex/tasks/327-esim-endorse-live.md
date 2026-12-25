@@ -104,3 +104,13 @@ npm run map:check
 - 2 つの道具と試験が main にある。試験で、秘密の字の漏れが 0 件。
 - 手順書を、技術に詳しくない人が上から順に読んで、止まらずに進める（Codex が自分で、手順の番号を 1 つずつ読み直し、前の番号で出ていない言葉が後の番号に出ていない事を確かめる）。
 - 記録の表が空のまま main にある。実回線の結果は、本人が実験した後に書き入れる。
+
+## 確かめた事（2026-12-24）
+
+- Endorse を有効にしたグループで `parametersToEndorse.imsi` と `parametersToEndorse.imei` を選ぶ。端末から `GET https://endorse.soracom.io` で `{ "token": "…" }` を得る。署名は RS256。ヘッダーの `kid` は公開鍵ファイル名で、公式の鍵配布先は `https://s3-ap-northeast-1.amazonaws.com/soracom-public-keys/`。発行後の既定は600秒。[発行・設定・検証](https://users.soracom.io/ja-jp/docs/endorse/validate-token/) · [有効期間](https://docs.soracom.io/en/services/endorse/configuration)
+- グローバルカバレッジの管理 API は `https://g.api.soracom.io`。AuthKey ID と AuthKey Secret を `POST /v1/auth` に渡し、期限付きの `apiKey` と `token` で `X-Soracom-API-Key`・`X-Soracom-Token` を設定する。既定86400秒、道具では180秒。SAM の許可は `Sim:getSim`、`Sim:suspendSim`、`Sim:activateSim` のうち作業に必要なものだけを、試験回線に限定する。[認証](https://docs.soracom.io/en/developers/soracom-api) · [SAM の操作名](https://users.soracom.io/ja-jp/docs/sam/permission-names/)
+- 状態は `GET /v1/sims/{sim_id}`。中断は `POST /v1/sims/{sim_id}/suspend`。再開は `POST /v1/sims/{sim_id}/activate`。[SIM API](https://docs.soracom.io/en/api#tag/SIM)
+- planX2 eSIM の基本料は Suspended でも月1.80 USD。状態変更への別課金はなく、再開後は通信モジュールを再起動する。復旧時間の数値は料金表に記載なし。[planX2 料金](https://soracom.jp/services/air/cellular/pricing/price_iot_sim_esim_profile_download/)
+- Arc でも Endorse に到達し、トークンを取得できると公式の接続先一覧に記載がある。Arc で `imsi` と `imei` の両方が得られるという記載は確認できないため、Arc の成功を実回線 E1 の合格に使わない。[接続先一覧](https://docs.soracom.io/en/developers/service-endpoints) · [Arc の仕組み](https://docs.soracom.io/en/services/arc)
+- トークンは既存の `verifySimProof` が成功した時だけ受け入れる。既存の関数は失敗を `null` に統一するため、CLI の理由は拒否した入力のヘッダーや項目から得る切り分けの目安。署名は二重に検証せず、入力の値や生の番号は表示しない。
+- 手元の使い捨て DB で試験用トークンを束ね、HTTP 200、保存行 1 件、応答・保存行・ログで生の番号の一致 0 件を確認した。本人の実回線の E1〜E3 は未実施。
