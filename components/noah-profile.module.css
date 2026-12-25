@@ -10,6 +10,9 @@
 /* 押せる所は 44px 以上（spec-90 の 5 章の 1）。 */
 .back,.history,.policy a{min-height:44px}
 .readiness a{display:inline-flex;align-items:center;min-height:44px}
+.unlocks{display:grid;gap:14px;margin:14px 0;padding:0;list-style:none;font-size:14px;line-height:1.6}
+.unlocks li{display:grid;gap:4px;overflow-wrap:anywhere}
+.unlocks small{display:block;font-size:12px;color:var(--noah-theme-muted, #77717e)}
 .receipts summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
 
 .information{padding:20px;border:1px solid var(--sky-line,#e8e5ee);border-radius:16px;margin-bottom:28px;background:var(--noah-raised,#fff8f1)}

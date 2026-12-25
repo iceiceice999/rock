@@ -1,5 +1,5 @@
 /**
- * 「この情報を足すと、何ができるようになるか」（R-noah-registration-agent-04、W-noah-registration-agent-5）。サーバーで計算し、数と名前だけを返す。
+ * 「この情報を足すと、何ができるようになるか」（R-noah-registration-agent-04、W-noah-registration-agent-5）。保存も通信もしない式。数と名前だけを返す。
  * - 売り場は、売り場の表（lib/noah-hands.ts の NOAH_VENUES）のうち、募集を読む所。要る情報は、売り場の印（lib/noah-business.ts の NOAH_ACCOUNTS）の needs。
  * - 仕事の種類は、設計図の model。設計図の売り場の全部で、登録情報がそろう物が 1 つでもあれば数える。
  * - 金額は出さない（原則 3）。登録情報の値も返さない。
@@ -13,16 +13,17 @@ export type ProfileUnlockItem = 'email' | 'phone' | 'address' | 'bank';
 export const PROFILE_UNLOCK_LABELS: Readonly<Record<ProfileUnlockItem, string>> = { email: 'メール', phone: '電話番号', address: '住所', bank: '受取口座' };
 export const PROFILE_WORK_KINDS: Readonly<Record<NoahBlueprint['model'], string>> = { affiliate: '紹介（アフィリエイト）', gig: '受注', digital: 'デジタル商品', ads: '広告収益', commerce: '物販', app: 'アプリ', oshi: '推し活', tool: '小さな道具' };
 const ITEMS = Object.keys(PROFILE_UNLOCK_LABELS) as ProfileUnlockItem[];
-const FIELDS: Readonly<Record<ProfileUnlockItem, readonly ProfileField[]>> = { email: ['email'], phone: ['phone'], address: ['address'], bank: ['bankName', 'bankBranch', 'bankNumber', 'bankHolder'] };
+const FIELDS: Readonly<Record<ProfileUnlockItem, readonly ProfileField[]>> = { email: ['email'], phone: ['phone'], address: ['address'], bank: ['bankName', 'bankBranch', 'bankType', 'bankNumber', 'bankHolder'] };
 const infoNeeds = (needs: readonly NoahAccountNeed[]) => ITEMS.filter((item) => needs.includes(item));
 
-/** 1 段: add を（前の段までの物に加えて）足すと、増える売り場と仕事の種類。 */
+/** 1 段: add を（前の段までの物に加えて）足すと、要る登録情報がそろう売り場と仕事の種類。前の段で増えた物は入れない。 */
 export type ProfileUnlockStep = { add: string[]; venues: string[]; kinds: string[] };
-export type ProfileTouch = { kind: string; example: string; count: number; reasons: { label: string; count: number }[] };
+/** 仕事の種類ごとの、本人が触る工程の数（一番少ない設計図）と、残る理由の内訳。 */
+export type ProfileTouch = { kind: string; count: number; reasons: { label: string; count: number }[] };
 export type ProfileUnlocks = { ready: { venues: string[]; kinds: string[] }; steps: ProfileUnlockStep[]; touch: ProfileTouch[] };
 
 type Need = { name: string; items: readonly ProfileUnlockItem[] };
-/** 表は動かないので、1 回だけ組み立てる。 */
+/** 売り場の表と設計図を読む所は、ここだけ。表は動かないので、1 回だけ組み立てる。 */
 let table: { venues: Need[]; blueprints: Need[]; samples: NoahBlueprint[] } | null = null;
 function needs() {
   if (table) return table;
@@ -37,7 +38,7 @@ function needs() {
 }
 const ready = (rows: readonly Need[], have: ReadonlySet<ProfileUnlockItem>) => [...new Set(rows.filter((r) => r.items.every((i) => have.has(i))).map((r) => r.name))];
 
-export function profileUnlocks(profile: Pick<NoahProfile, 'fields'>, today: string): ProfileUnlocks {
+export function profileUnlocks(profile: Pick<NoahProfile, 'fields' | 'reuseEnabled'>, today: string): ProfileUnlocks {
   const { venues, blueprints, samples } = needs();
   const have = new Set(ITEMS.filter((item) => FIELDS[item].every((f) => profile.fields[f]?.trim())));
   const now = { venues: ready(venues, have), kinds: ready(blueprints, have) };
@@ -61,8 +62,8 @@ export function profileUnlocks(profile: Pick<NoahProfile, 'fields'>, today: stri
     held = best.set;
     at = { venues: ready(venues, held), kinds: ready(blueprints, held) };
   }
-  // 本人が触る工程: 仕事の種類ごとに、一番少ない設計図。段は、今の登録情報で渡せる所まで（本人確認の書類は渡さない）。
-  const level = have.has('bank') ? 'payout' as const : have.size ? 'contact' as const : 'none' as const;
+  // 本人が触る工程: 仕事の種類ごとに、一番少ない設計図。段は、今の登録情報で渡せる所まで（本人確認の書類は渡さない。再利用を止めている間は、何も渡さない）。
+  const level = !profile.reuseEnabled ? 'none' as const : have.has('bank') ? 'payout' as const : have.size ? 'contact' as const : 'none' as const;
   const hands = new Set(NOAH_TOUCH_HANDS_NOW);
   const touch = new Map<string, ProfileTouch>();
   for (const b of samples) {
@@ -70,7 +71,7 @@ export function profileUnlocks(profile: Pick<NoahProfile, 'fields'>, today: stri
     if ((touch.get(kind)?.count ?? Infinity) <= left.length) continue;
     const reasons = new Map<string, number>();
     for (const l of left) reasons.set(NOAH_TOUCH_WHY_LABELS[l.why], (reasons.get(NOAH_TOUCH_WHY_LABELS[l.why]) ?? 0) + 1);
-    touch.set(kind, { kind, example: b.label, count: left.length, reasons: [...reasons].map(([label, count]) => ({ label, count })) });
+    touch.set(kind, { kind, count: left.length, reasons: [...reasons].map(([label, count]) => ({ label, count })) });
   }
   return { ready: now, steps, touch: [...touch.values()].sort((a, b) => a.count - b.count) };
 }
