@@ -83,6 +83,18 @@ void test('持ち方: 24 時間で消える。開き直しても延びない', (
   assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW - 1, store), {});
 });
 
+void test('持ち方: 別の Agent の詳細へ移った後は、元の Agent へ戻っても使わない。同じ Agent を印なしで開き直した時は残る', () => {
+  const store = storage(), other = { agentId: 'agent-2', manifestSha256: OTHER_SHA };
+  rememberNoahLinkVia('u_abc', AGENT, NOW, store);
+  assert.equal(rememberNoahLinkVia(null, AGENT, NOW + 1, store), false);
+  assert.equal(Object.keys(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW + 1, store)).length, 1);
+  assert.equal(rememberNoahLinkVia(null, other, NOW + 2, store), false);
+  for (const target of [{ agentId: 'agent-1' }, { agentId: 'agent-2' }, { manifestSha256: SHA }]) assert.deepEqual(noahLinkViaHeaders(target, NOW + 3, store), {});
+  // ブラウザーの「戻る」で、印つきの住所をもう一度開いても、入れ直さない。
+  rememberNoahLinkVia('u_abc', AGENT, NOW + 4, store);
+  assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW + 5, store), {});
+});
+
 void test('持ち方: 印でない via では何も持たない。壊れた中身・使えない保存先でも例外を出さない', () => {
   const store = storage();
   for (const via of [null, '', 'trial-300', 'u_Noah', 'u_noah']) assert.equal(rememberNoahLinkVia(via, AGENT, NOW, store), false);
@@ -181,6 +193,23 @@ void test('使われた: にせの Agent・載っていない Agent・無いペ�
   await f.send(null);
   assert.deepEqual(f.rows(), []);
   assert.equal(f.fingerprints(), 0);
+});
+
+void test('使われた: 24 時間を過ぎた印と、別の Agent へ移った後の依頼では、数が増えない（印の持ち方から通しで）', async () => {
+  const f = useFixture();
+  const send = (requestId, manifestSha256, store) => f.send({ requestId, manifestSha256 }, noahLinkViaHeaders({ manifestSha256 }, NOW, store)[NOAH_LINK_VIA_HEADER] ?? null);
+  const late = storage(), moved = storage(), fresh = storage();
+  rememberNoahLinkVia('u_a_b_c', AGENT, NOW - DAY, late);
+  await send('late', SHA, late);
+  rememberNoahLinkVia('u_a_b_c', AGENT, NOW, moved);
+  rememberNoahLinkVia(null, { agentId: 'agent-off-page', manifestSha256: OTHER_SHA }, NOW, moved);
+  await send('moved', OTHER_SHA, moved);
+  await send('back', SHA, moved);
+  assert.deepEqual(f.rows(), []);
+  // 同じ形の、時間の中の印なら 1 増える（上の 0 が、別の理由による物でない事）。
+  rememberNoahLinkVia('u_a_b_c', AGENT, NOW, fresh);
+  await send('fresh', SHA, fresh);
+  assert.deepEqual(f.rows(), used(1));
 });
 
 void test('使われた: 見出しが無い・形が違う時は、DB にも依頼の記録にも触らない', async () => {
