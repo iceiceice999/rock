@@ -128,6 +128,7 @@ Noah では、次の 5 つを足した。
 ## 残りが足りない時に押した時の見せ方（2026-12-25、R-noah-neuron-01・04・05）
 
 - 日本語の画面の呼び名は「ニューロン」。英語の画面は neuron のまま。
-- クラウドの Agent（`components/noah-cloud-agent.tsx`）で、残りが 1 件分（1,200）より少ない時に依頼のボタンを押すと、依頼を送らずに、手の絵を出し、ボタンを 1 回跳ね返す（`NOAH_NEURON_BOUNCE_MS` = 400 ミリ秒。候補）。その下に、枠を使い切った文・戻る時刻と数・eSIM の月の枠（準備中）を出す。動きを減らす設定の人には動かさない。読み上げる道具には `role="alert"` の文で伝える。
+- クラウドの計算を使うボタンの全部（Agent の実行 `components/noah-cloud-agent.tsx`、Eve の相談・設計案の整理・組み立て `components/noah-engineering-eve.tsx`、Eve の試運転 `components/eve-studio.tsx`）で、同じ部品 `components/noah-neurons-out.tsx` を使う。残りが 1 件分（1,200）より少ない時にボタンを押すと、依頼を送らずに、手の絵を出し、ボタンを 1 回跳ね返す（`NOAH_NEURON_BOUNCE_MS` = 400 ミリ秒。候補）。その下に、枠を使い切った文・戻る時刻と数・eSIM の月の枠（準備中）を出す。動きを減らす設定の人には動かさない。読み上げる道具には `role="alert"` の文で伝える。
+- 受付が先に断った時も、ニューロンが理由なら（`lib/noah-cloud-contract.ts` の `noahNeuronsOut`）、受付の文をそのまま同じ見せ方で出す。同時に動く数など、ほかの理由の断りでは、手を出さない。この Mac で動くモデルと MCP での組み立ては止めない。
 - 残りを読めていない時は送る。受付（`services/noah-cloud-agents/worker.mjs` の `NoahCloudBudget`）が同じ残りを確かめ、断られたら同じ見せ方をする。モデルを使わない Sequential Thinking と、つながっていない間の送信待ちは止めない。
 - 残りを確かめる入口は、Agent の実行・お試しの実行・Eve の助言・自分用 Agent・Eve の相談・Eve の組み立ての全部（`tests/noah-neuron-gate.test.mjs`）。端末の LLM の道は、残りを読まず、残りが無くても動く。

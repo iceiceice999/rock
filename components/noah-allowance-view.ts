@@ -139,7 +139,7 @@ export function noahAllowanceStatus(allowance: NoahAllowance, t: Translate, loca
 }
 
 /** いつ戻るか。時刻で戻らない枠（つなげる Agent）は、空きの作り方を書く。 */
-export function noahAllowanceReset(allowance: NoahAllowance, t: Translate, locale: string, when: NoahAllowanceClock): string {
+export function noahAllowanceReset(allowance: Pick<NoahAllowance, 'resetsAt'>, t: Translate, locale: string, when: NoahAllowanceClock): string {
   if (allowance.resetsAt === null) return t('切ると空きができます');
   return t('{time} に戻ります（{relative}）', {
     time: clock(allowance.resetsAt, locale, when),

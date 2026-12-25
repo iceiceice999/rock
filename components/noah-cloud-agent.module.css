@@ -17,23 +17,9 @@
 .stage{margin:4px 0 0;font-size:13px;color:var(--noah-theme-muted, #706979);font-variant-numeric:tabular-nums}
 .history article[data-noah-cloud-queued]{border-top-style:dashed}
 
-/* ニューロンが足りない時（docs/precedents/rulings/noah-neuron.md の R-05）。手がボタンの上に出て、ボタンが 1 回だけ跳ね返る。手はボタンの角に置き、ボタンの字を隠さない。
-   新しい色は足さない。長さは部品の NOAH_NEURON_BOUNCE_MS。動きを減らす設定では、手と文だけを出して動かさない。 */
-.send{position:relative;width:fit-content;max-width:100%}
-.hand{position:absolute;inset-inline-end:-30px;inset-block-start:-20px;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:50%;background:var(--noah-theme-raised, #fff1e2);color:var(--noah-theme-link, #5c381d);pointer-events:none}
-.neuronsOut{margin:12px 0;padding:10px 14px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:12px;background:var(--noah-theme-raised, #fff1e2);font-size:14px}
-.neuronsOut p{margin:0}
-.neuronsOut p+p{margin-top:4px}
-.neuronsOut a{display:inline-flex;align-items:center;min-height:44px;color:var(--noah-theme-link, #83401a)}
-@media(max-width:520px){.send{width:100%}.hand{inset-inline-end:10px}}
-@media(prefers-reduced-motion:no-preference){
-  .send button[data-bounce="1"]{animation:bounceBack var(--noah-bounce) ease-out}
-  .send button[data-bounce="2"]{animation:bounceBackAgain var(--noah-bounce) ease-out}
-  .hand{animation:handSlap var(--noah-bounce) ease-out}
-}
-@keyframes bounceBack{0%{transform:none}25%{transform:translateY(7px) scale(.96)}60%{transform:translateY(-4px)}100%{transform:none}}
-@keyframes bounceBackAgain{0%{transform:none}25%{transform:translateY(7px) scale(.96)}60%{transform:translateY(-4px)}100%{transform:none}}
-@keyframes handSlap{0%{transform:translateY(-26px) rotate(-24deg) scale(1.25);opacity:0}25%{transform:translateY(6px) rotate(6deg);opacity:1}100%{transform:none}}
+/* 依頼のボタンの包み（跳ね返す動きは noah-neurons-out.module.css）。 */
+.send{display:block;width:fit-content}
+@media(max-width:520px){.send{width:100%}}
 
 .tokenGuide{margin:16px 0;padding:12px 14px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:12px}
 .tokenGuide p{margin:0}

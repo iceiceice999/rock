@@ -95,6 +95,10 @@ export function noahCloudDailyNeurons(configured: unknown): number {
 }
 /** 無料の割当が戻る時刻（次の UTC 0 時）を、日本時間の「何時」で言う。 */
 export const NOAH_CLOUD_RESET_TEXT = '日本時間の朝 9 時';
+/** ニューロンの残りで断る時の文（本人の 1 日・全体の 1 日）。受付（services/noah-cloud-agents/worker.mjs）が返し、画面が見分ける。 */
+export const NOAH_CLOUD_OWNER_OUT_TEXT = `今日のあなたの無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。`;
+export const NOAH_CLOUD_ALL_OUT_TEXT = `今日の無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。`;
+export const noahNeuronsOut = (message: unknown): message is string => message === NOAH_CLOUD_OWNER_OUT_TEXT || message === NOAH_CLOUD_ALL_OUT_TEXT;
 export const NOAH_CLOUD_LIMITS = Object.freeze({ seconds: 240, modelCalls: 8, promptBytes: 12000, outputBytes: 131072, modelInputBytes: 131072, outputTokens: 2048, files: 12, fileBytes: 32768, totalFileBytes: 65536, dailyJobs: 50, ownerDailyJobs: 10, concurrent: 2 });
 export function noahCloudProfile(repository: string): NoahCloudProfile | null {
   const normalized = repository.replace(/\.git\/?$/, '').replace(/\/$/, '').toLowerCase();

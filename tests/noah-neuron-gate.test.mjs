@@ -12,7 +12,7 @@ import { buildFree } from '../services/noah-cloud-agents/build-free.mjs';
 import { createEveChatApi } from '../lib/eve-chat-api.ts';
 import { eveManualModel } from '../lib/eve-personal-build.ts';
 import {
-  NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_FREE_CLOUD_LIMITS, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject,
+  NOAH_CLOUD_ALL_OUT_TEXT, NOAH_CLOUD_MODEL, NOAH_CLOUD_OWNER_OUT_TEXT, NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_FREE_CLOUD_LIMITS, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject,
 } from '../lib/noah-cloud-contract.ts';
 import { noahModel } from '../lib/noah-model-catalog.mjs';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
@@ -21,7 +21,6 @@ const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf
 const key = 'test-only-' + 'k'.repeat(40);
 const empty = 'a'.repeat(64), fresh = 'b'.repeat(64);
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const OUT = /今日のあなたの無料のクラウドの枠を使い切りました/u;
 
 // 本物の Worker。違うのは、モデル（呼ばれた数を数える）と、残りを減らす試験だけの入口（/spend）。
 const source = `
@@ -82,7 +81,7 @@ void test('with too few neurons left, every cloud entrance refuses before any mo
     const response = await enter();
     const body = await response.json();
     assert.equal(response.status, 429, `${name}: ${JSON.stringify(body)}`);
-    assert.match(body.error, OUT, name);
+    assert.equal(body.error, NOAH_CLOUD_OWNER_OUT_TEXT, `${name}: 画面が見分ける文と同じ`);
   }
   assert.equal(w.models(), 0);
   // ほかの人は止まらない。
@@ -112,17 +111,26 @@ void test('no model call in the cloud worker bypasses the admission, and a new e
   assert.match(eve, /action: building \? 'admit-build' : 'admit-chat', mode: 'run'/u);
 });
 
-void test('the Eve chat entrance passes the refusal on as 429 and keeps the words on the device', async () => {
+void test('the Eve chat entrance passes the real reason and the return time on as 429', async () => {
+  let reason = '';
   const api = createEveChatApi({
     authenticate: async () => 'alice', directory: async () => [], authorize: async () => {}, available: true,
-    runtime: async () => Response.json({ error: '今日のあなたの無料のクラウドの枠を使い切りました。日本時間の朝 9 時に戻ります。' }, { status: 429 }),
+    runtime: async () => Response.json({ error: reason }, { status: 429 }),
   });
-  const response = await api(new Request('https://noah.test/api/noah/eve-chat', {
+  const ask = async () => api(new Request('https://noah.test/api/noah/eve-chat', {
     method: 'POST', headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor('alice') },
     body: JSON.stringify({ id: id(1), messages: [{ role: 'user', content: '相談' }] }),
   }));
-  assert.equal(response.status, 429);
-  assert.match((await response.json()).error, /会話はこの端末に残っています/u);
+  for (const text of [NOAH_CLOUD_OWNER_OUT_TEXT, NOAH_CLOUD_ALL_OUT_TEXT]) {
+    reason = text;
+    const response = await ask();
+    assert.deepEqual([response.status, (await response.json()).error], [429, text]);
+  }
+  // ニューロンではない理由（同時に動く数など）は、今までの文。
+  reason = '今は混み合っています。';
+  const busy = await ask();
+  assert.equal(busy.status, 429);
+  assert.match((await busy.json()).error, /会話はこの端末に残っています/u);
 });
 
 void test('the on-device model designs with the balance at zero and without any network call', async (t) => {

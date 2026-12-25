@@ -60,7 +60,7 @@ export const NOAH_NEURON_MENU_MESSAGES = {
     'لم تتوفر بيانات الرصيد بعد، لذا تُعرض نقاط محايدة.',
   ],
   // 月の枠を配る仕組み（W-noah-neuron-1）が入るまで、「増やす」とは書かない（R-noah-neuron-01・03）。
-  'eSIM で月の枠が付きます': ['A monthly allowance will come with eSIM', 'eSIM 将附带每月额度', 'eSIM에 월간 한도가 포함됩니다', 'La eSIM incluirá un cupo mensual', 'ستتضمن eSIM حصة شهرية'],
+  'eSIM で月の枠が付きます': ['Monthly neurons with eSIM', 'eSIM 将附带每月额度', 'eSIM에 월간 한도 포함', 'Cupo mensual con eSIM', 'حصة شهرية مع eSIM'],
   '（準備中）': [' (in preparation)', '（准备中）', ' (준비 중)', ' (en preparación)', ' (قيد الإعداد)'],
   '戻る数 {count} ニューロン': ['{count} neurons return', '恢复 {count} 神经元', '{count} 뉴런 회복', 'Se recuperan {count} neuronas', 'تعود {count} نيورون'],
   eSIMへ: ['To eSIM', '前往 eSIM', 'eSIM으로', 'Ir a eSIM', 'إلى eSIM'],
