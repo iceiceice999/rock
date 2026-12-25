@@ -11,14 +11,17 @@
 - 目的を持ち続ける Agent の土台（W-eve-goal-agent-1〜3）。単発・時刻指定・くり返し・新しい事があった時、を同じ形で表す `lib/eve-goal-contract.ts` を追加。`nextWork` が前回の結果から直し・照会・達成を決める。[続けて任せる](docs/noah/spec-290-standing-agent.md)は「新しい事があった時だけ」を選べ、新しい仕事が無い回はモデルを呼ばない。画面と設定は変えていない（設定は閉じたまま）。
 - [売り場の表](docs/services/noah-earn-venues.md)を 1 つにし（`lib/noah-hands.ts` の `NOAH_VENUES`）、文書の 7 つの売り場を全部入れた。決まりを読めていない売り場と、機械の利用を禁じる売り場は、本人が送る。人が要る募集を外す所を 1 つにして日本語と英語の 7 種類を見る。受注の後に本人が要る条件が出たら止めて知らせる。登録は本人確認が要らない所だけ動き、ほかは本人に渡す。ココナラの会社の口を閉じた。設定は閉じたまま（W-noah-job-fetch-1・2・5・8・9・11。PR はこれから）。
 - 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
+- [作業票356](codex/tasks/356-stuck-report.md)で、開いたPRの検査と衝突、判断待ち、未着手を60行で確認する読み取り用コマンドを追加（[PR #420](https://github.com/iceiceice999/rock/pull/420)）。
 - [作業票341](codex/tasks/341-land-clean-prs.md)の既存PRを整理し、Eye 417版と419版の公開記録を両方保存（[PR #375](https://github.com/iceiceice999/rock/pull/375)）。
 - みんなの計算の速い便を最新の main に統合。上乗せは計算枠のみ。マイグレーションは 0098、切り替えは既定で閉（[PR #366](https://github.com/iceiceice999/rock/pull/366)）。
 - [作業票328](codex/tasks/328-noah-bunshin-intake.md)の分身の土台。本人の同意、言葉の取り込み・照合と、組の招待を追加。切り替えは既定で閉（[PR #415](https://github.com/iceiceice999/rock/pull/415)）。
 - [作業票329](codex/tasks/329-noah-bunshin-shadow.md)の分身の影の運転。質問を本人に渡し、予想と合否を本人だけが確認できるようにした（[PR #417](https://github.com/iceiceice999/rock/pull/417)）。
+- [作業票330](codex/tasks/330-noah-bunshin-screen.md)で操作の設定と実行中に分身を追加。本人の答えと分身の返事を分け、入力と結果を6言語で表示する（[PR #421](https://github.com/iceiceice999/rock/pull/421)）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
 - [作業票303](codex/tasks/303-noah-own-device-ring.md)。Dove の接続・失効と速い便を共用する[自分の端末の輪の設計](docs/noah/own-device-ring.md)を追加（[PR #416](https://github.com/iceiceice999/rock/pull/416)）。
+- [作業票299](codex/tasks/299-noah-reward-lens.md)で Dove の稼ぎ方の並べ方を追加。本人の組と測れる見方だけを使う。設定は既定で閉（[PR #418](https://github.com/iceiceice999/rock/pull/418)）。
 - [Eveのクラウド取引](codex/tasks/318-eve-monthly-orders.md#cloud-orders)に、応募と納品の送信結果照会、独立検収、銀行への着金照合を追加。取引接続は未設定（mainへの直接反映分）。
 - [作業票358](codex/tasks/358-material-transfer.md)。[仮想素子の応答を測って記憶と学習結果を移す実験](toolkits/material-transfer/)を追加。移行元停止後に9,600問中9,487問正解、不適合のみの500件は全て見送り。実物への移行は未検証（main直接反映分 `0a7ab66d2de`）。
 - [作業票357](codex/tasks/357-sky300.md)。SkyのPC用接続に300件の調査台帳と24サービス向けの端末内処理を追加。Eveで比較する本人用Agentと入力例を確認（main直接反映分 `525a412c0a7`）。
