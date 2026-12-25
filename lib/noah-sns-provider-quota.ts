@@ -8,6 +8,21 @@ const pacificDate = new Intl.DateTimeFormat('en-CA', {
 });
 const encoder = new TextEncoder();
 
+/** 上限が戻る時刻が分からない時の、待つ時間（候補）。 */
+const RETRY_MS = 15 * 60_000;
+/**
+ * 外の会社（か運営の枠）の上限に当たった返事を、次に試す時刻。1 日の枠は、その枠の日付が変わる時まで待つ。
+ * YouTube の枠は太平洋時間の日付、X の運営の枠は UTC の日付で数えている（下の 2 つの関数）。
+ */
+export function noahSnsRetryAt(provider: string, reason: 'quota' | 'budget', now: number): number {
+  if (provider === 'x' && reason === 'budget') return (Math.floor(now / 86_400_000) + 1) * 86_400_000;
+  if (provider !== 'youtube') return now + RETRY_MS;
+  const today = pacificDate.format(now);
+  let at = (Math.floor(now / 3_600_000) + 1) * 3_600_000;
+  while (pacificDate.format(at) === today) at += 3_600_000;
+  return at;
+}
+
 type Charge = { scope: string; units: number; max: number };
 
 /** All checks and increments run in the same SQLite statement. */

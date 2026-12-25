@@ -16,11 +16,12 @@ import { snsFixture, fixedSpec, aiSpec, KEY, NOW, OWNER } from './fixtures/noah/
 
 const ORIGIN = 'https://avoado.si';
 const config = { NOAH_IG_APP_ID: '123', NOAH_IG_APP_SECRET: 'synthetic-app-secret', NOAH_IG_VERIFY_TOKEN: 'synthetic-verify' };
-function setup(t, { configOver = {}, migrate = true, modelAvailable, adapter = instagramAdapter } = {}) {
+function setup(t, { configOver = {}, migrate = true, modelAvailable, generate, limited = false, adapter = instagramAdapter } = {}) {
   const f = snsFixture(t, { migrate, provider: adapter.provider });
   const fetchCalls = [];
   const fetch = async (url, init = {}) => {
     fetchCalls.push({ url: String(url), init });
+    if (limited) return Response.json({ error: { code: 4 } }, { status: 403 });
     if (String(url).endsWith('/replies')) return Response.json({ id: 'reply-1' });
     if (String(url).endsWith('/messages')) return Response.json({ message_id: 'msg-1' });
     if (String(url).endsWith('oauth/access_token')) return Response.json({ data: [{ access_token: 'short', user_id: '1', permissions: 'instagram_business_basic' }] });
@@ -30,7 +31,7 @@ function setup(t, { configOver = {}, migrate = true, modelAvailable, adapter = i
     return new Response('{}', { status: 404 });
   };
   const adapters = { [adapter.provider]: adapter };
-  const engine = createNoahSnsEngine({ store: f.store, adapters, cipher: f.cipher, fetch, now: () => f.time(), log: () => {} });
+  const engine = createNoahSnsEngine({ store: f.store, adapters, cipher: f.cipher, fetch, now: () => f.time(), log: () => {}, generate });
   let id = 0;
   const api = createNoahSnsApi({
     authenticate: async (request) => { const who = request.headers.get('x-test-user'); if (!who) throw new Error('UNAUTHORIZED'); return who; },
@@ -337,4 +338,26 @@ void test('「全部を止める」 → 外さずにつなぎ直しても、止�
   await api.webhook(signed(webhookBody({ id: 'k1' })), 'instagram');
   assert.equal(f.events()[0].skip_reason, 'account-off');
   assert.equal(replies(fetchCalls), 0);
+});
+
+void test('モデルが書くルール: 保存 → 動かす → 知らせ → 送信まで、押すのは「動かす」の 1 回だけ（本物のつなぎ役・偽の通信）', async (t) => {
+  const { f, api, fetchCalls } = setup(t, { modelAvailable: true, generate: async () => '料金は、お店の案内をご覧ください。' });
+  await f.connect();
+  const spec = aiSpec({ action: 'reply', trigger: { kinds: ['comment'], posts: 'all' }, writing: { ...aiSpec().writing, ai: { ...aiSpec().writing.ai, fallbackDm: '' }, links: [] } });
+  const saved = await (await api.rules(await write('/api/noah/sns/rules', { provider: 'instagram', accountId: 'acct1', spec }))).json();
+  const approved = await api.rule(await write(`/api/noah/sns/rules/${saved.rule.id}`, { action: 'approve', revision: saved.rule.revision, snapshotSha256: saved.rule.snapshotSha256, confirmation: NOAH_SNS_CONFIRMATION }), saved.rule.id);
+  assert.equal(approved.status, 200);
+  for (const [i, id] of ['c1', 'c2', 'c3'].entries()) assert.equal((await api.webhook(signed(webhookBody({ id, from: { id: `u${i}`, username: 'guest' } })), 'instagram')).status, 200);
+  assert.equal(fetchCalls.filter((call) => call.url.endsWith('/replies')).length, 3);
+  assert.deepEqual(f.events().map((event) => event.status), ['sent', 'sent', 'sent']);
+});
+
+void test('記録の口: 相手の会社の上限で待っている、残りの人数を返す', async (t) => {
+  const { f, api } = setup(t, { limited: true });
+  await f.connect(); await f.rule();
+  for (const [i, id] of ['c1', 'c2'].entries()) await api.webhook(signed(webhookBody({ id, from: { id: `u${i}`, username: 'guest' } })), 'instagram');
+  const waiting = async (user) => (await (await api.events(read('/api/noah/sns/events', user))).json()).waiting;
+  assert.equal(await waiting(), 2);
+  assert.equal(await waiting('someone-else'), 0);
+  assert.equal((await f.store.account(OWNER, 'instagram', 'acct1')).status, 'active', '上限では、アカウントを止めない');
 });

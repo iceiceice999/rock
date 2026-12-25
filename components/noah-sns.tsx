@@ -15,26 +15,32 @@ import { useNoahLocale } from './noah-locale';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
-import { noahSnsPostProblem, noahSnsPostTargets, requireNoahSnsPost, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_STATE_LABELS, type NoahSnsPostContent, type NoahSnsPostState } from '@/lib/noah-sns-post-draft';
-import { noahSnsStage } from '@/lib/noah-sns-tiktok';
-import { noahSnsBlankSpec, noahSnsEveDraft, noahSnsEveRequest, noahSnsTemplateSpec, noahSnsWishPlan, type NoahSnsCardId, type NoahSnsWishPlan } from '@/lib/noah-sns-wish';
+import { noahSnsPostProblem, noahSnsPostTargets, requireNoahSnsPost, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_UNCHECKED, NOAH_SNS_POST_STATE_LABELS, type NoahSnsPostContent, type NoahSnsPostState } from '@/lib/noah-sns-post-draft';
+import { noahSnsSentSummary, noahSnsStage, noahSnsUsable, NOAH_SNS_STAGE_STEPS, type NoahSnsAlternative, type NoahSnsBlockKind } from '@/lib/noah-sns-stages';
+import { noahSnsAgentSpec, type NoahSnsAgent } from '@/lib/noah-sns-agent';
+import {
+  noahSnsBlankSpec, noahSnsEveDraft, noahSnsEveRequest, noahSnsTemplateSpec, noahSnsWishDraft, noahSnsWishNext, noahSnsWishPlan, noahSnsWishTriesOnOpen, NOAH_SNS_SAMPLE_LINK,
+  type NoahSnsCardId, type NoahSnsWishGap, type NoahSnsWishNext, type NoahSnsWishPlan,
+} from '@/lib/noah-sns-wish';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahMakeOnMissAnswer } from '@/lib/noah-make-on-miss';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import {
-  validateNoahSnsRule, renderNoahSnsFixed, noahSnsTextProblem, GUARD_MESSAGES, noahSnsReplyLength, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
+  validateNoahSnsRule, renderNoahSnsFixed, noahSnsTextProblem, GUARD_MESSAGES, noahSnsReplyLength, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_AGENT_WAITING, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
   type NoahSnsAction, type NoahSnsCapabilities, type NoahSnsEventKind, type NoahSnsProvider, type NoahSnsRuleSpec, type NoahSnsSendAction,
 } from '@/lib/noah-sns-core';
 import { noahSnsProviderText, noahXRuleProblem } from '@/lib/noah-sns-x-policy';
 import styles from './noah-sns.module.css';
 
 type T = (source: string, values?: Record<string, string | number>) => string;
-type ProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: NoahSnsEventKind[]; actions: NoahSnsSendAction[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean; aiReplyAllowed?: boolean; posting?: { maxChars: number; weight?: 'x' | 'threads'; maxImages: number; scope: string } | null };
+type ProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; block: NoahSnsBlockKind | null; alternative: NoahSnsAlternative; triggers: NoahSnsEventKind[]; actions: NoahSnsSendAction[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean; aiReplyAllowed?: boolean; posting?: { maxChars: number; weight?: 'x' | 'threads'; maxImages: number; scope: string } | null };
 type AccountView = { provider: NoahSnsProvider; accountId: string; username: string; status: 'active' | 'error' | 'revoked'; sending: 'on' | 'off'; selfTest: boolean; errorCode: string | null; scopes: string[]; revision: number };
 type RuleView = { id: string; provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; state: 'draft' | 'approved' | 'paused' | 'stopped' | 'expired'; pauseReason: string | null; snapshotSha256: string; expiresAt: number | null; sentToday: number; renewable: boolean; revision: number };
 type EventView = { id: string; provider: NoahSnsProvider; kind: NoahSnsEventKind; ruleId: string | null; status: string; skipReason: string | null; sentReplyText: string | null; sentDmText: string | null; replyExternalId: string | null; dmExternalId: string | null; inboxRef: string | null; errorCode: string | null; receivedAt: number; processedAt: number | null; occurredAt: number };
-type Data = { status: 'loading' | 'ready' | 'error'; signedIn: boolean; available: boolean; modelAvailable: boolean; providers: ProviderView[]; accounts: AccountView[]; rules: RuleView[]; events: EventView[]; ownerScope: string | null };
-type Editing = { ruleId: string | null; revision: number | null; provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; note: string | null; wasApproved: boolean };
+type Data = { status: 'loading' | 'ready' | 'error'; signedIn: boolean; available: boolean; modelAvailable: boolean; agentWriter: boolean; providers: ProviderView[]; accounts: AccountView[]; rules: RuleView[]; events: EventView[]; waiting?: number; ownerScope: string | null };
+type Editing = { ruleId: string | null; revision: number | null; provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; note: string | null; wasApproved: boolean; /** 開く時に、画面が済ませた試しの結果。 */ preview?: PreviewResult | null };
+/** Agent の詳細の「SNS で使う」から来た時の、その Agent。 */
+type AgentStart = { agent: NoahSnsAgent; draft: RuleView | null } | { error: string };
 type PostView = NoahSnsPostContent & { id: string; state: NoahSnsPostState; reason: string | null; revision: number; snapshotSha256: string };
 type PostsData = { status: 'loading' | 'open' | 'closed' | 'error'; posts: PostView[] };
 /** 予約投稿の欄。id は開いた時に 1 回だけ作る（送り直しても 1 件）。saved は、サーバーが整えて返した下書き。 */
@@ -46,10 +52,11 @@ const KIND_LABEL: Record<NoahSnsEventKind, string> = { comment: 'コメント', 
 const ACTION_LABEL: Record<NoahSnsAction, string> = { reply: 'コメントに返す', dm: 'DM を送る', 'reply+dm': 'コメントに返して、DM を送る', inbox: '受け取り箱に入れる', notify: '自分に知らせる' };
 const STATE_LABEL: Record<RuleView['state'], string> = { draft: '下書き', approved: '動いている', paused: '止めている', stopped: '止めた', expired: '期限切れ' };
 const EVENT_LABEL: Record<string, string> = { received: '処理を待っている', sending: '送っている', no_account: 'つないでいない', no_rule: '当たるルールなし', skipped: '飛ばした', sent: '送った', inbox: '受け取り箱へ', notified: '知らせた', failed: '失敗した' };
-const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった', budget: '運営の予算枠がいっぱい', quota: 'SNS の利用枠がいっぱい', 'opt-out': '相手が受け取りを止めた', 'x-policy': 'X の同意条件を満たしていない' };
-const ERROR_PARAM: Record<string, string> = { signin: 'サインインしてから、つないでください。', 'setup-required': 'この SNS は準備中です。', denied: 'つなぐのをやめました。', state: '時間がたったので、もう一度つないでください。', taken: 'このアカウントは、別の Noah の利用者がつないでいます。', 'connect-failed': 'つなげませんでした。少し後で、もう一度お試しください。', unavailable: '今はつなげません。少し後で、もう一度お試しください。', 'unknown-provider': 'この SNS は準備中です。' };
+const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった', budget: '運営の予算枠がいっぱい', quota: 'SNS の利用枠がいっぱい', 'opt-out': '相手が受け取りを止めた', 'x-policy': 'X の同意条件を満たしていない', 'model-silent': 'モデルから返事が無い', 'model-refused': 'モデルが断った', trust: '任せ方で止めている', 'trust-wait': '本人の許可を待っている', retry: '処理を待っている' };
+const ERROR_PARAM: Record<string, string> = { signin: 'サインインしてから、つないでください。', 'setup-required': 'この SNS は、まだつなげません。札に理由があります。', denied: 'つなぐのをやめました。', state: '時間がたったので、もう一度つないでください。', taken: 'このアカウントは、別の Noah の利用者がつないでいます。', 'connect-failed': 'つなげませんでした。少し後で、もう一度お試しください。', unavailable: '今はつなげません。少し後で、もう一度お試しください。', 'unknown-provider': 'この SNS は、まだつなげません。札に理由があります。' };
 
 const LINK_NOTE = '見本のリンクを、自分のリンクに替えてください。';
+const GAP_LABEL: Record<NoahSnsWishGap, string> = { link: '送るリンク', hours: '返す時間（日本の時刻）' };
 const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
 /** 押すと、選んだ SNS の欄が埋まった下書きが開く。下書きの中身は lib/noah-sns-wish.ts の noahSnsTemplateSpec が作る。 */
 const TEMPLATES: { id: NoahSnsCardId; title: string; lead: string; Icon: typeof Camera; provider?: NoahSnsProvider; requiresScope?: string }[] = [
@@ -70,10 +77,10 @@ const sends = (action: NoahSnsAction, which: NoahSnsSendAction) => action === wh
 const capsOf = (view: ProviderView): Pick<{ capabilities: NoahSnsCapabilities }, 'capabilities'> => ({ capabilities: { triggers: view.triggers, actions: view.actions, replyMaxChars: view.replyMaxChars ?? 300, replyWeight: view.provider === 'x' || view.provider === 'threads' ? view.provider : undefined, dmMaxBytes: view.dmMaxBytes ?? 1000, replyAllowsLinks: view.replyAllowsLinks, pricing: 'free', pollEveryMs: null } });
 /** する事を変えた時に、文の欄の形を合わせる（使わない欄は空にし、要る欄は 1 つ用意する）。 */
 function fitWriting(next: NoahSnsRuleSpec): NoahSnsRuleSpec {
-  const w = next.writing, sendsAny = sends(next.action, 'reply') || sends(next.action, 'dm');
-  if (!sendsAny) return { ...next, writing: { ...w, mode: 'fixed', replyTexts: [], dmTexts: [], ai: null } };
+  const w = next.writing, { agent: _agent, ...plain } = w, sendsAny = sends(next.action, 'reply') || sends(next.action, 'dm');
+  if (!sendsAny) return { ...next, writing: { ...plain, mode: 'fixed', replyTexts: [], dmTexts: [], ai: null } };
   if (w.mode === 'ai') return { ...next, writing: { ...w, replyTexts: [], dmTexts: [], ai: { ...(w.ai ?? { purpose: '', tone: '', mustInclude: '', avoid: [], fallbackReply: '', fallbackDm: '' }), fallbackReply: sends(next.action, 'reply') ? w.ai?.fallbackReply ?? '' : '', fallbackDm: sends(next.action, 'dm') ? w.ai?.fallbackDm ?? '' : '' } } };
-  return { ...next, writing: { ...w, ai: null, replyTexts: sends(next.action, 'reply') ? (w.replyTexts.length ? w.replyTexts : ['']) : [], dmTexts: sends(next.action, 'dm') ? (w.dmTexts.length ? w.dmTexts : ['']) : [] } };
+  return { ...next, writing: { ...plain, ai: null, replyTexts: sends(next.action, 'reply') ? (w.replyTexts.length ? w.replyTexts : ['']) : [], dmTexts: sends(next.action, 'dm') ? (w.dmTexts.length ? w.dmTexts : ['']) : [] } };
 }
 const fmtTime = (ms: number | null, locale: string) => (ms ? new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' }).format(ms) : '—');
 const fmtDate = (ms: number | null, locale: string) => (ms ? new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'Asia/Tokyo' }).format(ms) : '—');
@@ -89,21 +96,25 @@ const reasonText = (reason: string | null, t: T) => {
 async function readJson<TValue>(response: Response): Promise<TValue & { error?: string; code?: string; field?: string }> {
   try { return await response.json() as TValue & { error?: string }; } catch { return {} as TValue & { error?: string }; }
 }
-const EMPTY: Data = { status: 'loading', signedIn: false, available: false, modelAvailable: false, providers: [], accounts: [], rules: [], events: [], ownerScope: null };
+/** 「試す」の最初の見本。 */
+function sampleFor(spec: NoahSnsRuleSpec): { kind: NoahSnsEventKind; text: string; name: string } {
+  return { kind: spec.trigger.kinds[0] ?? 'comment', text: spec.condition.keywords[0] ? `${spec.condition.keywords[0]}について知りたいです` : 'こんにちは', name: spec.condition.from === 'anyone' ? 'hanako' : spec.condition.from[0] ?? 'hanako' };
+}
+const EMPTY: Data = { status: 'loading', signedIn: false, available: false, modelAvailable: false, agentWriter: false, providers: [], accounts: [], rules: [], events: [], ownerScope: null };
 /** 画面の全部を読む（状態は変えない。読んだ結果を返す）。 */
 async function fetchSnsData(): Promise<Data> {
   try {
     const accounts = await fetch('/api/noah/sns/accounts', { cache: 'no-store' });
-    const a = await readJson<{ signedIn: boolean; available: boolean; modelAvailable?: boolean; providers: ProviderView[]; accounts: AccountView[]; ownerScope: string | null }>(accounts);
+    const a = await readJson<{ signedIn: boolean; available: boolean; modelAvailable?: boolean; agentWriter?: boolean; providers: ProviderView[]; accounts: AccountView[]; ownerScope: string | null }>(accounts);
     if (!accounts.ok || !Array.isArray(a.providers)) return { ...EMPTY, status: 'error' };
-    let rules: RuleView[] = [], events: EventView[] = [];
+    let rules: RuleView[] = [], events: EventView[] = [], waiting = 0;
     if (a.signedIn) {
       const [r, e] = await Promise.all([fetch('/api/noah/sns/rules', { cache: 'no-store' }), fetch('/api/noah/sns/events', { cache: 'no-store' })]);
-      const rb = await readJson<{ rules?: RuleView[] }>(r), eb = await readJson<{ events?: EventView[] }>(e);
+      const rb = await readJson<{ rules?: RuleView[] }>(r), eb = await readJson<{ events?: EventView[]; waiting?: number }>(e);
       if (!r.ok || !e.ok) return { ...EMPTY, status: 'error' };
-      rules = rb.rules ?? []; events = eb.events ?? [];
+      rules = rb.rules ?? []; events = eb.events ?? []; waiting = eb.waiting ?? 0;
     }
-    return { status: 'ready', signedIn: a.signedIn, available: a.available, modelAvailable: a.modelAvailable === true, providers: a.providers, accounts: a.accounts ?? [], rules, events, ownerScope: a.ownerScope };
+    return { status: 'ready', signedIn: a.signedIn, available: a.available, modelAvailable: a.modelAvailable === true, agentWriter: a.agentWriter === true, providers: a.providers, accounts: a.accounts ?? [], rules, events, waiting, ownerScope: a.ownerScope };
   } catch { return { ...EMPTY, status: 'error' }; }
 }
 function useSnsData() {
@@ -117,6 +128,13 @@ function useSnsData() {
   return { data, load };
 }
 
+async function fetchSnsAgent(key: string): Promise<AgentStart> {
+  try {
+    const response = await fetch(`/api/noah/sns/rules?${new URLSearchParams({ agent: key })}`, { cache: 'no-store' });
+    const body = await readJson<{ agent?: NoahSnsAgent; draft?: RuleView | null }>(response);
+    return response.ok && body.agent ? { agent: body.agent, draft: body.draft ?? null } : { error: body.error ?? '今はできません。少し後で、もう一度お試しください。' };
+  } catch { return { error: '通信できませんでした。少し後で、もう一度お試しください。' }; }
+}
 async function fetchSnsPosts(): Promise<PostsData> {
   try {
     const response = await fetch('/api/noah/sns/posts', { cache: 'no-store' });
@@ -140,6 +158,10 @@ export default function NoahSns() {
   const [busy, setBusy] = useState(false);
   const [wish, setWish] = useState('');
   const [wishPlan, setWishPlan] = useState<NoahSnsWishPlan | null>(null);
+  const [wishNext, setWishNext] = useState<NoahSnsWishNext | null>(null);
+  /** 一言から決められなかった、1 つの欄への答え。 */
+  const [gapAnswer, setGapAnswer] = useState('');
+  const [agentStart, setAgentStart] = useState<AgentStart | null>(null);
   const [wishAnswer, setWishAnswer] = useState<NoahMakeOnMissAnswer | null>(null);
   const [eveBusy, setEveBusy] = useState(false);
   const [eveProblem, setEveProblem] = useState('');
@@ -151,6 +173,7 @@ export default function NoahSns() {
   const instagram = data.providers.find((p) => p.provider === 'instagram') ?? null;
   const editingView = editing ? data.providers.find((p) => p.provider === editing.provider) ?? null : null;
   const setupParam = searchParams.get('setup');
+  const agentParam = searchParams.get('agent');
   const setupProvider: NoahSnsProvider | null = setupParam === 'line' || setupParam === 'mail' ? setupParam : null;
 
   useEffect(() => {
@@ -203,15 +226,59 @@ export default function NoahSns() {
     open({ ruleId: null, revision: null, provider, accountId: accountFor(provider), spec: built, wasApproved: false,
       note: provider === 'mail' && !canSendMail ? 'Gmail の送信をつなぐまでは、下書きだけ作れます。' : built.writing.links.length ? LINK_NOTE : null });
   };
+  /** 試しまで済ませてから、下書きを開く（何も送らない）。試せなくても開き、本人が「試す」を押せる。 */
+  const openTried = async (next: Editing, tries: boolean) => {
+    const run = ++eveRun.current;
+    const preview = tries && data.signedIn ? await send<PreviewResult>('/api/noah/sns/rules/preview', { provider: next.provider, spec: next.spec, sample: sampleFor(next.spec) }) : null;
+    if (run === eveRun.current) open({ ...next, preview });
+  };
+  /** 一言から欄を埋めた下書きを開く。決められない欄が残っていれば、開かない。 */
+  const openWish = (card: NoahSnsCardId, provider: NoahSnsProvider, kind: 'open' | 'choose' | 'answer', answers: Partial<Record<NoahSnsWishGap, string>> = {}) => {
+    const view = viewOf(provider), built = view && noahSnsWishDraft(card, view, wish, answers);
+    if (!built || built.gaps.length) return;
+    const canSendMail = data.accounts.some((a) => a.provider === 'mail' && a.status === 'active' && (a.scopes ?? []).includes(GMAIL_SEND));
+    void openTried({ ruleId: null, revision: null, provider, accountId: accountFor(provider), spec: built.spec, wasApproved: false, note: provider === 'mail' && !canSendMail ? 'Gmail の送信をつなぐまでは、下書きだけ作れます。' : null }, noahSnsWishTriesOnOpen(kind));
+  };
+  /** Agent を「反応の文を作る役」に入れた下書き。保存と「動かす」は、本人が押す。 */
+  const agentTargets = (agent: NoahSnsAgent) => {
+    const able = data.providers.flatMap((view) => { const spec = noahSnsAgentSpec(agent, view); return spec ? [{ provider: view.provider, spec }] : []; });
+    const mine = able.filter((item) => connected.includes(item.provider));
+    return mine.length ? mine : able;
+  };
+  const openAgent = (target: { provider: NoahSnsProvider; spec: NoahSnsRuleSpec }) => open({ ruleId: null, revision: null, provider: target.provider, accountId: accountFor(target.provider), spec: target.spec, note: data.agentWriter ? null : NOAH_SNS_AGENT_WAITING, wasApproved: false });
+  const openAgentDraft = (rule: RuleView) => open({ ruleId: rule.id, revision: rule.revision, provider: rule.provider, accountId: rule.accountId, spec: rule.spec, note: data.agentWriter ? null : NOAH_SNS_AGENT_WAITING, wasApproved: false });
+  const openedAgent = agentStart && 'agent' in agentStart ? agentStart.agent : null;
+  const agentDraft = openedAgent ? data.rules.find((rule) => rule.state === 'draft' && rule.spec.writing.agent?.source === openedAgent.source && rule.spec.writing.agent.id === openedAgent.id) ?? null : null;
+  const startAgent = useRef<(found: AgentStart) => void>(() => {});
+  useEffect(() => {
+    startAgent.current = (found) => {
+      setAgentStart(found);
+      if ('error' in found || editing) return;
+      const targets = agentTargets(found.agent);
+      // 今ある下書きを先に開く。同じ所を 2 回押しても、下書きは増えない。
+      if (found.draft) openAgentDraft(found.draft); else if (targets.length === 1) openAgent(targets[0]);
+    };
+  });
+  const agentReady = data.status === 'ready' && data.signedIn;
+  useEffect(() => {
+    if (!agentParam || !agentReady) return;
+    let alive = true;
+    void fetchSnsAgent(agentParam).then((found) => { if (alive) startAgent.current(found); });
+    return () => { alive = false; };
+  }, [agentParam, agentReady]);
   const cardOf = (id: NoahSnsCardId) => TEMPLATES.find((template) => template.id === id);
-  const clearWish = () => { setWishPlan(null); setWishAnswer(null); setEveProblem(''); };
+  const clearWish = () => { setWishPlan(null); setWishNext(null); setGapAnswer(''); setWishAnswer(null); setEveProblem(''); };
   const findWish = (event: { preventDefault(): void }) => {
     event.preventDefault();
     const answer = noahMakeEntryAnswer(wish);
     const plan = answer?.kind === 'unavailable' ? null : noahSnsWishPlan(wish, data.providers, connected);
+    const next = plan && noahSnsWishNext(plan, data.providers, wish);
     setWishPlan(plan);
+    setWishNext(next);
+    setGapAnswer('');
     setEveProblem('');
     setWishAnswer(answer?.kind === 'unavailable' || plan?.eve.length ? answer : null);
+    if (plan && next?.kind === 'open') openWish(plan.choices[0].card, plan.choices[0].provider, 'open');
   };
   /** 合う型が無い願いを Eve に渡し、返ってきた下書きを検査してから、同じ画面で開く。保存と「動かす」は本人が押す。 */
   const askEve = async (provider: NoahSnsProvider) => {
@@ -227,7 +294,7 @@ export default function NoahSns() {
       if (!response.ok || result.ownerScope !== data.ownerScope) { setEveProblem(result.error ?? '今はできません。少し後で、もう一度お試しください。'); return; }
       const draft = noahSnsEveDraft(result.reply, { wish, provider, ...capsOf(view) });
       if (!draft.ok) { setEveProblem(draft.message); return; }
-      open({ ruleId: null, revision: null, provider, accountId: accountFor(provider), spec: draft.spec, note: 'Eve が作った下書きです。中身を確かめて、試してから動かしてください。', wasApproved: false });
+      await openTried({ ruleId: null, revision: null, provider, accountId: accountFor(provider), spec: draft.spec, note: 'Eve が作った下書きです。中身を確かめて、試してから動かしてください。', wasApproved: false }, noahSnsWishTriesOnOpen('eve'));
     } catch { if (run === eveRun.current) setEveProblem('通信できませんでした。少し後で、もう一度お試しください。'); }
     finally { if (run === eveRun.current) setEveBusy(false); }
   };
@@ -244,12 +311,12 @@ export default function NoahSns() {
     try { window.sessionStorage.setItem(NOAH_WISH_EVE_KEY, `「${text}」に合う Agent を作りたいです。`); } catch { /* 開いた先で入力できる。 */ }
   };
 
-  /** 予約投稿の札を押せない理由。null なら欄を開ける。 */
+  /** 予約投稿をまだ使えない理由。ある間は、押す所を出さず、この 1 行だけを出す。null なら欄を開ける。 */
   const postWaiting = !data.signedIn ? 'サインインすると、使えるかどうかを確かめられます。'
     : posts.status === 'loading' ? '読み込んでいます'
     : posts.status === 'error' ? '予約投稿を読み込めませんでした。ページを開き直してください。'
     : posts.status === 'closed' ? '予約投稿は、まだ使えません。運営が使えるようにするのを待っています。'
-    : !data.providers.some((p) => p.status === 'ready' && p.posting) ? '予約投稿に使える SNS は、まだありません。' : null;
+    : !data.providers.some((p) => p.status === 'ready' && p.posting) ? '投稿する口を公式の文書で確かめた SNS がまだ無いので、予約投稿は使えません。' : null;
   const openPost = () => {
     if (!postForm) {
       const targets = noahSnsPostTargets(data.providers.map((p) => ({ ...p, posting: p.posting ?? null })), data.accounts).ready, only = targets.length === 1 ? targets[0] : null;
@@ -266,7 +333,7 @@ export default function NoahSns() {
       <h1 ref={heading} tabIndex={-1} className={styles.title}>{editing.ruleId ? t('ルールを直す') : t('ルールを作る')}</h1>
       {live}
       <RuleEditor t={t} locale={locale} editing={editing} data={data} view={editingView} busy={busy} onTouched={(value) => { unsaved.current = value; }}
-        onSaved={async (rule, message) => { await load(); setEditing((old) => old ? { ...old, ruleId: rule.id, revision: rule.revision, wasApproved: false } : old); setAnnounce({ text: message, tone: 'ok' }); }}
+        onSaved={async (rule, message) => { await load(); setEditing((old) => old ? { ...old, ruleId: rule.id, revision: rule.revision, wasApproved: false } : old); if (message) setAnnounce({ text: message, tone: 'ok' }); }}
         onApproved={async () => { await load(); setEditing(null); setAnnounce({ text: 'ルールを動かしました。当たる出来事に、自動で返します。', tone: 'ok' }); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }}
         send={send} setAnnounce={setAnnounce} />
     </main>;
@@ -286,7 +353,15 @@ export default function NoahSns() {
     {data.status === 'loading' && <div className={styles.skeleton} aria-busy="true"><span /><span /><span /><span className={styles.srOnly}>{t('読み込んでいます')}</span></div>}
     {data.status === 'error' && <div className={styles.notice} data-tone="error" role="alert"><CircleAlert size={20} aria-hidden="true" /><div><strong>{t('読み込めませんでした。')}</strong><p>{t('少し後で、もう一度お試しください。')}</p></div><button type="button" className={styles.secondary} onClick={() => void load()}><RotateCcw size={18} aria-hidden="true" />{t('読み直す')}</button></div>}
     {data.status === 'ready' && <>
-      {!data.signedIn && <div className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインすると、SNS をつないでルールを動かせます。')}</strong><p>{t('型を見て、どんな事ができるかは今すぐ確かめられます。')}</p></div><a className={styles.primary} href={noahEsimAccessHref('/noah/sns')}>{t('サインインする')}</a></div>}
+      {!data.signedIn && <div className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインすると、SNS をつないでルールを動かせます。')}</strong><p>{t('型を見て、どんな事ができるかは今すぐ確かめられます。')}</p></div><a className={styles.primary} href={noahEsimAccessHref(agentParam ? `/noah/sns?${new URLSearchParams({ agent: agentParam })}` : '/noah/sns')}>{t('サインインする')}</a></div>}
+      {agentStart && <div className={styles.wishResult} data-noah-sns-agent>
+        {'error' in agentStart ? <p role="alert">{t(agentStart.error)}</p> : <>
+          <strong>{t('{name} を SNS で使う', { name: agentStart.agent.name })}</strong>
+          <p>{t(agentDraft ? 'この Agent の下書きが、もうあります。' : agentTargets(agentStart.agent).length ? 'どの SNS で使うかを選ぶと、下書きを開きます。' : 'この Agent を使える SNS は、まだありません。')}</p>
+          <div className={styles.row}>{agentDraft ? <button type="button" className={styles.secondary} onClick={() => openAgentDraft(agentDraft)}>{t('下書きを開く')}</button>
+            : agentTargets(agentStart.agent).map((target) => <button key={target.provider} type="button" className={styles.secondary} data-provider={target.provider} onClick={() => openAgent(target)}>{labelOf(target.provider)}</button>)}</div>
+        </>}
+      </div>}
       {data.signedIn && !data.available && <div className={styles.notice} data-tone="warning"><Clock size={20} aria-hidden="true" /><div><strong>{t('準備中')}</strong><p>{t('保存の場所を用意しています。ルールの形を作って、試す事はできます。')}</p></div></div>}
       <ConnectSection t={t} data={data} busy={busy} send={send} reload={load} reloadPosts={reloadPosts} setAnnounce={setAnnounce} setupProvider={setupProvider} />
       <section className={styles.section} aria-labelledby="sns-wish">
@@ -295,20 +370,34 @@ export default function NoahSns() {
           <label className={styles.wishField}><span>{t('願い')}</span><textarea value={wish} disabled={eveBusy} onChange={(event) => { setWish(event.target.value); clearWish(); }} maxLength={400} rows={3} placeholder={t('例: 詳しくとコメントされたらリンクを送りたい')} /></label>
           <button type="submit" className={styles.primary} disabled={!wish.trim() || eveBusy}>{t('型を探す')}</button>
         </form>
-        {wishPlan && wishPlan.choices.length > 0 && <div className={styles.wishResult} data-noah-wish-match={wishPlan.template ?? wishPlan.choices[0].card}>
+        {wishPlan && (wishNext?.kind === 'open' || wishNext?.kind === 'choose') && <div className={styles.wishResult} data-noah-wish-match={wishPlan.template ?? wishPlan.choices[0].card}>
           {wishPlan.choices.length === 1
             ? <><strong>{t(cardOf(wishPlan.choices[0].card)?.title ?? '')}</strong><p>{t('{name} の下書きを開きます。', { name: labelOf(wishPlan.choices[0].provider) })}</p></>
             : <><strong>{t(cardOf(wishPlan.template ?? wishPlan.choices[0].card)?.title ?? '')}</strong><p>{t('どの SNS で使うかを選ぶと、下書きを開きます。')}</p></>}
-          <div className={styles.row}>{wishPlan.choices.map((choice) => <button key={choice.provider} type="button" className={styles.secondary} data-provider={choice.provider} onClick={() => openTemplate(choice.card, choice.provider)}>{wishPlan.choices.length === 1 ? t('下書きを開く') : labelOf(choice.provider)}</button>)}</div>
+          <div className={styles.row}>{wishPlan.choices.map((choice) => <button key={choice.provider} type="button" className={styles.secondary} data-provider={choice.provider} disabled={busy} onClick={() => openWish(choice.card, choice.provider, 'choose')}>{wishPlan.choices.length === 1 ? t('下書きを開く') : labelOf(choice.provider)}</button>)}</div>
+        </div>}
+        {wishPlan && wishNext?.kind === 'answer' && (() => {
+          const gap = wishNext.missing[0] as NoahSnsWishGap, choice = wishPlan.choices[0], view = viewOf(choice.provider);
+          const filled = !!view && noahSnsWishDraft(choice.card, view, wish, { [gap]: gapAnswer })?.gaps.length === 0;
+          return <form className={styles.wishForm} data-noah-wish-gap={gap} onSubmit={(event) => { event.preventDefault(); if (filled) openWish(choice.card, choice.provider, 'answer', { [gap]: gapAnswer }); }}>
+            <label className={styles.wishField}><span>{t(GAP_LABEL[gap])}</span><input value={gapAnswer} inputMode={gap === 'link' ? 'url' : undefined} placeholder={gap === 'link' ? 'https://' : t('例: 19時から10時')} maxLength={NOAH_SNS_LIMITS.linkMax} onChange={(event) => setGapAnswer(event.target.value)} /></label>
+            <button type="submit" className={styles.primary} disabled={!filled || busy}>{t('下書きを開く')}</button>
+          </form>;
+        })()}
+        {wishNext?.kind === 'consult' && <div className={styles.wishResult} data-noah-wish-consult>
+          <strong>{t('決まっていない事が 2 つ以上あります')}</strong>
+          <p>{wishNext.missing.map((item) => t(item === 'sns' ? 'どの SNS で使うか' : GAP_LABEL[item])).join(' · ')}</p>
+          <p>{t('一言に書き足して、もう一度探せます。Eve に相談して決める事もできます。')}</p>
+          <div className={styles.row}><a className={styles.secondary} href={engineeringEveHref('create', locale)} onClick={handWishToEve}>{t('Eveに相談する')}</a></div>
         </div>}
         {wishPlan?.blocked.map((provider) => {
-          const view = viewOf(provider), stage = view && noahSnsStage(view);
+          const view = viewOf(provider), stage = view && noahSnsStage(view, data.available);
           const commentInstead = wishPlan.template === 'mention' && !!view && !!noahSnsTemplateSpec('comment-notify', view);
           return <div key={provider} className={styles.wishResult} data-noah-wish-blocked={provider}>
-            <strong>{wishPlan.template === 'mention' && view?.triggers.length ? t('{name} では、@ の知らせを受けられません。', { name: labelOf(provider) }) : view?.triggers.length ? t('{name} では、この型を使えません。', { name: labelOf(provider) }) : t('{name} は準備中です。', { name: labelOf(provider) })}</strong>
+            <strong>{wishPlan.template === 'mention' && view?.triggers.length ? t('{name} では、@ の知らせを受けられません。', { name: labelOf(provider) }) : view?.triggers.length ? t('{name} では、この型を使えません。', { name: labelOf(provider) }) : t('{name} は、まだ使えません。', { name: labelOf(provider) })}</strong>
             {!view?.triggers.length && stage && <p>{t(stage.reason)}</p>}
             {commentInstead && <><p>{t('コメントの知らせは、別の型として使えます。')}</p><div className={styles.row}><button type="button" className={styles.secondary} onClick={() => openTemplate('comment-notify', provider)}>{t('コメントが来たら知らせる')}</button></div></>}
-            {stage?.path && <div className={styles.row}><Link className={styles.secondary} href={stage.path.href}>{t(stage.path.label)}</Link></div>}
+            {stage?.path && <div className={styles.row}><Link className={styles.secondary} href={stage.path.href}>{t(stage.path.label, { name: labelOf(provider) })}</Link></div>}
           </div>;
         })}
         {wishPlan && wishPlan.eve.length > 0 && data.signedIn && <div className={styles.wishResult} data-noah-wish-eve aria-busy={eveBusy}>
@@ -334,12 +423,15 @@ export default function NoahSns() {
               <small>{t(lead)}</small>
             </button>
           </li>; })}
-          <li><button type="button" className={styles.template} data-noah-sns-post-card={postWaiting ? 'waiting' : 'open'} disabled={!!postWaiting} aria-expanded={!postWaiting && !!postForm} onClick={openPost}>
+          <li>{postWaiting ? <div className={styles.template} data-noah-sns-post-card="waiting">
             <span className={styles.templateArt} data-art="post" aria-hidden="true"><CalendarClock size={30} strokeWidth={1.6} /></span>
             <strong>{t('決めた時刻に投稿する')}</strong>
-            {data.signedIn && (posts.status === 'closed' || (posts.status === 'open' && postWaiting)) && <span className={styles.badge} data-tone="warning">{t('準備中')}</span>}
-            <small>{t(postWaiting ?? '文と時刻を決めて「予約する」を押すと、その時刻に自分のアカウントから出します。')}</small>
-          </button></li>
+            <small>{t(postWaiting)}</small>
+          </div> : <button type="button" className={styles.template} data-noah-sns-post-card="open" aria-expanded={!!postForm} onClick={openPost}>
+            <span className={styles.templateArt} data-art="post" aria-hidden="true"><CalendarClock size={30} strokeWidth={1.6} /></span>
+            <strong>{t('決めた時刻に投稿する')}</strong>
+            <small>{t('文と時刻を決めて「予約する」を押すと、その時刻に自分のアカウントから出します。')}</small>
+          </button>}</li>
           <li><button type="button" className={styles.template} data-blank disabled={!instagram} onClick={() => instagram && open({ ruleId: null, revision: null, provider: 'instagram', accountId: accountFor('instagram'), spec: noahSnsBlankSpec({}), note: null, wasApproved: false })}>
             <span className={styles.templateArt} data-art="blank" aria-hidden="true"><Plus size={30} strokeWidth={1.6} /></span>
             <strong>{t('白紙から作る')}</strong><small>{t('きっかけ・条件・する事を、自分で決めます。')}</small>
@@ -358,22 +450,29 @@ type Send = <TValue>(path: string, body: unknown, method?: 'POST' | 'PUT') => Pr
 type Announce = (value: { text: string; tone: 'ok' | 'error' } | null) => void;
 
 function ConnectSection({ t, data, busy, send, reload, reloadPosts, setAnnounce, setupProvider }: { t: T; data: Data; busy: boolean; send: Send; reload: () => Promise<void>; reloadPosts: () => Promise<boolean>; setAnnounce: Announce; setupProvider: NoahSnsProvider | null }) {
-  const [openWaiting, setOpenWaiting] = useState<NoahSnsProvider | null>(null);
-  const waitingId = useId();
+  const count = noahSnsUsable(data.providers, data.available);
   return <section className={styles.section} aria-labelledby="sns-connect">
     <div className={styles.sectionHead}><h2 id="sns-connect">{t('つなぐ')}</h2><p>{t('公式の口だけでつなぎます。パスワードを Noah に渡す事はありません。')}</p></div>
+    <div className={styles.stageCount} data-noah-sns-usable={count.usable}>
+      <strong>{t('使える SNS: {total} つのうち {count} つ', { total: count.total, count: count.usable })}</strong><span className={styles.badge} data-tone={count.label === '全部使える' ? 'ok' : 'warning'}>{t(count.label)}</span>
+      <p className={styles.small}>{t('本番で一周を通して確かめた SNS だけを「使える」と数えます。「試行」は数えません。メールと Slack は、この数に入れていません。')}</p>
+    </div>
     <ul className={styles.providers}>
       {data.providers.map((p) => {
         const Icon = ICONS[p.provider];
         const account = data.accounts.find((a) => a.provider === p.provider && a.status !== 'revoked');
-        const { stage, reason, path } = noahSnsStage(p);
+        const { stage, reason, path, done, left } = noahSnsStage(p, data.available);
         const state = account ? 'connected' : p.status === 'ready' ? 'ready' : 'coming';
         return <li key={p.provider} className={styles.provider} data-state={state}>
           <div className={styles.providerHead}>
             <span className={styles.providerIcon} aria-hidden="true"><Icon size={22} strokeWidth={1.7} /></span>
             <span className={styles.providerName}><strong>{t(p.label)}</strong><small>{t(p.can)}</small></span>
           </div>
-          {stage !== '準備中' && <div data-noah-sns-stage={stage}><span className={styles.badge} data-tone={stage === '使える' ? 'ok' : 'warning'}>{t(stage)}</span><p className={styles.small}>{t(reason)}</p></div>}
+          <div data-noah-sns-stage={stage} data-noah-sns-block={stage === 'まだ使えない' ? p.block ?? 'unconfirmed' : undefined}>
+            <span className={styles.badge} data-tone={stage === '使える' ? 'ok' : stage === '試行' ? 'warning' : 'muted'}>{t(stage)}</span>
+            <p className={styles.small}>{t(reason)}</p>
+            <p className={styles.small}>{t('段: {total} つのうち {done} つ済み', { total: NOAH_SNS_STAGE_STEPS.length, done })}{left.length > 0 && <><br />{t('まだの段: {steps}', { steps: left.map((step) => t(step)).join(' / ') })}</>}</p>
+          </div>
           {p.note && <p className={styles.providerNote}>{t(p.note)}</p>}
           {account ? <div className={styles.accountBox}>
             <p className={styles.badge} data-tone={account.status === 'active' ? (account.sending === 'on' ? 'ok' : 'warning') : 'error'}><Check size={14} aria-hidden="true" />{account.status === 'error' ? t('つなぎ直しが要ります') : account.sending === 'on' ? t('つながっている') : t('送信を止めている')}{account.username ? ` · @${account.username}` : ''}</p>
@@ -385,12 +484,8 @@ function ConnectSection({ t, data, busy, send, reload, reloadPosts, setAnnounce,
               <button type="button" className={styles.danger} disabled={busy} onClick={async () => { if (!window.confirm(t('{name} を外しますか？このアカウントのルールは全部止まります。予約した投稿は、下書きに戻ります。', { name: t(p.label) }))) return; const ok = await send('/api/noah/sns/accounts', { action: 'disconnect', provider: p.provider, accountId: account.accountId }); if (ok) { setAnnounce({ text: 'アカウントを外しました。', tone: 'ok' }); await Promise.all([reload(), reloadPosts()]); } }}>{t('外す')}</button>
             </div>
           </div> : p.status === 'ready' && data.signedIn && data.available ? <a className={styles.primary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぐ')}</a>
-            : p.status === 'ready' ? <p className={styles.badge} data-tone="muted">{data.signedIn ? t('準備中') : t('サインインするとつなげます')}</p>
-            : <>
-              <button type="button" className={styles.waitButton} aria-expanded={openWaiting === p.provider} aria-controls={`${waitingId}-${p.provider}`} onClick={() => setOpenWaiting(openWaiting === p.provider ? null : p.provider)}><Clock size={16} aria-hidden="true" />{t('準備中')}</button>
-              <p id={`${waitingId}-${p.provider}`} className={styles.small} hidden={openWaiting !== p.provider}>{t(reason)}</p>
-            </>}
-          {path && <><Link className={`${styles.secondary} ${styles.sharePath}`} href={path.href}>{t(path.label)}</Link><p className={styles.small}>{t(path.note)}</p></>}
+            : p.status === 'ready' && !data.signedIn && data.available ? <p className={styles.badge} data-tone="muted">{t('サインインするとつなげます')}</p> : null}
+          {path && <><Link className={`${styles.secondary} ${styles.sharePath}`} href={path.href}>{t(path.label, { name: t(p.label) })}</Link><p className={styles.small}>{t(path.note)}</p></>}
         </li>;
       })}
     </ul>
@@ -447,6 +542,8 @@ function PostsSection({ t, locale, data, posts, setPosts, reloadPosts, form, set
   const { ready, blocked } = useMemo(() => noahSnsPostTargets(data.providers.map((p) => ({ ...p, posting: p.posting ?? null })), data.accounts), [data.providers, data.accounts]);
   const target = form ? ready.find((item) => item.provider === form.provider && item.accountId === form.accountId) ?? null : null;
   const saved = form?.saved ?? null;
+  const canPost = (provider: NoahSnsProvider) => data.providers.some((p) => p.provider === provider && p.status === 'ready' && p.posting);
+  const reasonOf = (provider: NoahSnsProvider, accountId: string) => blocked.find((item) => item.provider === provider && item.accountId === accountId)?.reason ?? (canPost(provider) ? 'アカウントをつなぎ直すと使えます。' : NOAH_SNS_POST_UNCHECKED);
   const dirty = !!form && (!saved || saved.provider !== form.provider || saved.accountId !== form.accountId || saved.body !== form.body || saved.localTime !== form.localTime || saved.timeZone !== form.timeZone);
   const left = form && target ? target.posting.maxChars - noahSnsReplyLength(form.body.trim(), target.posting.weight) : null;
   const bodyProblem = problem?.field === 'body' ? problem.message : form?.body.trim() && target ? noahSnsPostProblem(form.body, target.posting) : null;
@@ -545,7 +642,8 @@ function PostsSection({ t, locale, data, posts, setPosts, reloadPosts, form, set
             <div><dt>{t('出す日時')}</dt><dd>{postTime(saved, locale)}</dd></div>
           </dl>
           {saved.state === 'scheduled' ? <p className={styles.badge} data-tone="ok"><Check size={14} aria-hidden="true" />{t('予約済み')}</p>
-            : <button type="button" className={styles.go} disabled={busy || !target} onClick={() => void schedule()}><CalendarClock size={18} aria-hidden="true" />{t('予約する')}</button>}
+            : !target ? <p className={styles.small} data-tone="warning">{t(reasonOf(saved.provider, saved.accountId))}</p>
+            : <button type="button" className={styles.go} disabled={busy} onClick={() => void schedule()}><CalendarClock size={18} aria-hidden="true" />{t('予約する')}</button>}
           <p className={styles.small}>{t('文・時刻・出る先を変えたら、もう一度「予約する」を押すまで出ません。')}</p>
         </> : <p className={styles.small}>{t('「中身を確かめる」を押すと、出す文と時刻がここに出ます。')}</p>}
       </div>
@@ -558,10 +656,11 @@ function PostsSection({ t, locale, data, posts, setPosts, reloadPosts, form, set
           <div className={styles.ruleHead}><strong>{nameOf(post.provider, post.accountId)}</strong><span className={styles.badge} data-tone={state.tone}>{t(state.label)}</span></div>
           <p className={`${styles.sentence} ${styles.pre}`}>{post.body}</p>
           <p className={styles.small}>{postTime(post, locale)}</p>
-          {(post.state === 'failed' || post.state === 'unknown') && post.reason && <p className={styles.small} data-tone={state.tone}>{t(post.reason)}</p>}
+          {post.reason && <p className={styles.small} data-tone={state.tone}>{t(post.reason)}</p>}
           {post.state === 'unknown' && <p className={styles.small}>{t('送り直しはしません。')}</p>}
+          {isOpenPost(post) && !canPost(post.provider) && <p className={styles.small} data-tone="warning">{t(reasonOf(post.provider, post.accountId))}</p>}
           {isOpenPost(post) && <div className={styles.row}>
-            <button type="button" className={styles.secondary} disabled={busy} onClick={() => { setForm(formOf(post)); setProblem(null); setNotice(null); focusOn('sns-posts'); }}>{t(post.state === 'draft' ? '確かめて予約する' : '直す')}</button>
+            {canPost(post.provider) && <button type="button" className={styles.secondary} disabled={busy} onClick={() => { setForm(formOf(post)); setProblem(null); setNotice(null); focusOn('sns-posts'); }}>{t(post.state === 'draft' ? '確かめて予約する' : '直す')}</button>}
             <button type="button" className={styles.danger} disabled={busy} onClick={() => void cancel(post)}>{t(post.state === 'draft' ? '下書きを取り消す' : '予約を取り消す')}</button>
           </div>}
         </li>;
@@ -616,8 +715,11 @@ function RulesSection({ t, locale, data, busy, send, reload, setAnnounce, edit }
 
 function EventsSection({ t, locale, data }: { t: T; locale: string; data: Data }) {
   const names = useMemo(() => Object.fromEntries(data.rules.map((r) => [r.id, r.spec?.name ?? ''])), [data.rules]);
+  const sent = noahSnsSentSummary(data.rules);
   return <section className={styles.section} aria-labelledby="sns-events">
     <div className={styles.sectionHead}><h2 id="sns-events">{t('記録')}</h2><p>{t('他の人のコメントや DM の本文は、ここに出しません（Noah に残していません）。')}</p></div>
+    {!!data.waiting && <p className={styles.small} role="status">{t('上限に当たったので、残り {count} 人への返事を待たせています。上限が戻ってから、順に返します。', { count: data.waiting })}</p>}
+    {data.rules.length > 0 && <p className={styles.sentSummary} data-noah-sns-sent-today={sent.total}><strong>{t('今日、自動で返した数: {count} 件', { count: sent.total })}</strong>{sent.byProvider.length > 0 && <small>{sent.byProvider.map(([provider, total]) => `${t(data.providers.find((p) => p.provider === provider)?.label ?? provider)} ${total}`).join(' / ')}</small>}</p>}
     {!data.events.length ? <div className={styles.empty}><History size={28} strokeWidth={1.5} aria-hidden="true" /><p>{t('まだ記録がありません。ルールが動くと、ここに並びます。')}</p></div>
       : <ul className={styles.events}>{data.events.map((event) => <li key={event.id}>
         <Link className={styles.event} href={`/noah/sns/events/${event.id}`}>
@@ -649,15 +751,16 @@ const groupOf = (field: string) => FIELD_GROUP[field.split('.')[0]] ?? 'name';
 
 function RuleEditor({ t, locale, editing, data, view, busy, onTouched, onSaved, onApproved, send, setAnnounce }: {
   t: T; locale: string; editing: Editing; data: Data; view: ProviderView; busy: boolean;
-  onTouched: (value: boolean) => void; onSaved: (rule: RuleView, message: string) => Promise<void>; onApproved: () => Promise<void>; send: Send; setAnnounce: Announce;
+  onTouched: (value: boolean) => void; onSaved: (rule: RuleView, message: string | null) => Promise<void>; onApproved: () => Promise<void>; send: Send; setAnnounce: Announce;
 }) {
   const [draft, setDraft] = useState<NoahSnsRuleSpec>(() => fitWriting(editing.spec));
   const [accountId, setAccountId] = useState(editing.accountId);
   // 型や Eve の下書きは文まで埋まっているので、直す文の欄を先に開く。白紙と、保存したルールは「きっかけ」から。
   const [openGroup, setOpenGroup] = useState<string>(() => !editing.ruleId && [...editing.spec.writing.replyTexts, ...editing.spec.writing.dmTexts].some((text) => text.trim()) ? 'writing' : 'trigger');
   const [focus, setFocus] = useState<{ which: NoahSnsSendAction; index: number }>({ which: sends(editing.spec.action, 'reply') ? 'reply' : 'dm', index: 0 });
-  const [sample, setSample] = useState<{ kind: NoahSnsEventKind; text: string; name: string }>({ kind: editing.spec.trigger.kinds[0] ?? 'comment', text: editing.spec.condition.keywords[0] ? `${editing.spec.condition.keywords[0]}について知りたいです` : 'こんにちは', name: 'hanako' });
-  const [preview, setPreview] = useState<PreviewResult | null>(null);
+  const [sample, setSample] = useState(() => sampleFor(editing.spec));
+  const [preview, setPreview] = useState<PreviewResult | null>(editing.preview ?? null);
+  const running = useRef(false);
   const [trying, setTrying] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [link, setLink] = useState('');
@@ -689,20 +792,40 @@ function RuleEditor({ t, locale, editing, data, view, busy, onTouched, onSaved, 
     ? <p id={`${id}-err-${prefix}`} className={styles.fieldError}><CircleAlert size={15} aria-hidden="true" />{t(check.message)}</p> : null;
   const describedBy = (prefix: string) => (!check.ok && (check.field === prefix || check.field.startsWith(`${prefix}.`)) ? `${id}-err-${prefix}` : undefined);
 
-  const save = async () => {
-    if (!check.ok) { openTo(groupOf(check.field)); setAnnounce({ text: check.message, tone: 'error' }); return; }
+  const persist = async (): Promise<RuleView | null> => {
+    if (!check.ok) { openTo(groupOf(check.field)); setAnnounce({ text: check.message, tone: 'error' }); return null; }
     const body = { provider: editing.provider, accountId, spec: check.spec };
     onTouched(false);
     const result = editing.ruleId && saved
       ? await send<{ rule: RuleView }>(`/api/noah/sns/rules/${editing.ruleId}`, { ...body, revision: saved.revision }, 'PUT')
       : await send<{ rule: RuleView }>('/api/noah/sns/rules', body);
     if (!result?.rule) onTouched(true);
-    else await onSaved(result.rule, editing.wasApproved ? '保存しました。ルールは止まっています。下で確かめて、もう一度動かしてください。' : '下書きを保存しました。下で確かめて、動かせます。');
+    return result?.rule ?? null;
   };
+  const save = async () => {
+    if (running.current) return;
+    running.current = true;
+    try {
+      const rule = await persist();
+      if (rule) await onSaved(rule, editing.wasApproved ? '保存しました。ルールは止まっています。下で確かめて、もう一度動かしてください。' : '下書きを保存しました。下で確かめて、動かせます。');
+    } finally { running.current = false; }
+  };
+  /** 動かす: まだ保存していなければ保存し、画面に出している中身と同じ物だけを承認する。押すのは 1 回。 */
   const approve = async () => {
-    if (!saved) return;
-    const result = await send<{ rule: RuleView }>(`/api/noah/sns/rules/${saved.id}`, { action: 'approve', revision: saved.revision, snapshotSha256: saved.snapshotSha256, confirmation: NOAH_SNS_CONFIRMATION });
-    if (result?.rule) await onApproved();
+    if (!check.ok || !account || running.current) return;
+    running.current = true;
+    try {
+      const target = saved && !dirty ? saved : await persist();
+      if (!target) return;
+      if (target.accountId !== accountId || JSON.stringify(target.spec) !== JSON.stringify(check.spec)) {
+        await onSaved(target, null);
+        setAnnounce({ text: '中身が変わりました。読み直して、確かめてください。', tone: 'error' });
+        return;
+      }
+      const result = await send<{ rule: RuleView }>(`/api/noah/sns/rules/${target.id}`, { action: 'approve', revision: target.revision, snapshotSha256: target.snapshotSha256, confirmation: NOAH_SNS_CONFIRMATION });
+      // 動かせなかった時も、保存した下書きを開いたままにする（もう一度押しても、下書きは増えない）。
+      if (result?.rule) await onApproved(); else if (target !== saved) await onSaved(target, null);
+    } finally { running.current = false; }
   };
   const tryIt = async () => {
     if (!check.ok) { openTo(groupOf(check.field)); setAnnounce({ text: check.message, tone: 'error' }); return; }
@@ -762,6 +885,9 @@ function RuleEditor({ t, locale, editing, data, view, busy, onTouched, onSaved, 
   </div>;
 
   const sendsReply = sends(draft.action, 'reply'), sendsDm = sends(draft.action, 'dm'), sendsAny = sendsReply || sendsDm;
+  /** 「動かす」の前に見せる中身。押すと、この中身のまま保存して動かす。 */
+  const shown = check.ok ? check.spec : null;
+  const agentWaiting = !!draft.writing.agent && !data.agentWriter, sampleLeft = !!shown?.writing.links.includes(NOAH_SNS_SAMPLE_LINK);
   return <div className={styles.editor}>
     {editing.note && <p className={styles.notice} data-tone="warning"><CircleAlert size={18} aria-hidden="true" /><span>{t(editing.note)}</span></p>}
     <div className={styles.editorMain}>
@@ -836,6 +962,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onTouched, onSaved, 
         </div>
         {isX && !view.aiReplyAllowed && <p className={styles.hint}>{t('X の AI による自動返信には、X の書面での承認が必要です。')}</p>}
         {!data.modelAvailable && <p className={styles.hint}>{draft.writing.mode === 'ai' ? t('今はモデルが使えないので、このルールは保存も動かしもできません。「決めた文」を選んでください。') : t('今はモデルが使えないので、「決めた文」だけを選べます。')}</p>}
+        {draft.writing.agent && <p className={styles.hint} data-noah-sns-agent-name>{t('文を書く Agent: {name}', { name: draft.writing.agent.name })}</p>}
         {draft.writing.mode === 'fixed' ? <>{sendsReply && textList('reply')}{sendsDm && textList('dm')}</> : <>
           <div className={styles.field}><label htmlFor={`${id}-purpose`}>{t('何のための返事か')}</label><textarea id={`${id}-purpose`} rows={2} maxLength={NOAH_SNS_LIMITS.purposeMax} value={draft.writing.ai?.purpose ?? ''} aria-describedby={describedBy('writing.ai.purpose')} onChange={(e) => setAi({ purpose: e.target.value })} placeholder={t('例: 料金の質問に、料金の頁を案内する')} />{fieldProblem('writing.ai.purpose')}</div>
           <div className={styles.field}><label htmlFor={`${id}-tone`}>{t('口調')}</label><input id={`${id}-tone`} maxLength={NOAH_SNS_LIMITS.toneMax} value={draft.writing.ai?.tone ?? ''} aria-describedby={describedBy('writing.ai.tone')} onChange={(e) => setAi({ tone: e.target.value })} placeholder={t('例: ていねいで、短く')} />{fieldProblem('writing.ai.tone')}</div>
@@ -879,8 +1006,9 @@ function RuleEditor({ t, locale, editing, data, view, busy, onTouched, onSaved, 
           <div className={styles.field}><label htmlFor={`${id}-s-name`}>{t('相手の名前')}</label><input id={`${id}-s-name`} value={sample.name} maxLength={60} onChange={(e) => { setSample({ ...sample, name: e.target.value }); setPreview(null); }} /></div>
         </div>
         <div className={styles.field}><label htmlFor={`${id}-s-text`}>{t('見本の文')}</label><textarea id={`${id}-s-text`} rows={2} maxLength={1000} value={sample.text} onChange={(e) => { setSample({ ...sample, text: e.target.value }); setPreview(null); }} /></div>
-        <button type="button" className={styles.primary} disabled={busy || trying || !data.signedIn} onClick={() => void tryIt()}><FlaskConical size={18} aria-hidden="true" />{trying ? t('試しています') : t('試す')}</button>
+        <button type="button" className={styles.primary} disabled={busy || trying || !data.signedIn || agentWaiting} onClick={() => void tryIt()}><FlaskConical size={18} aria-hidden="true" />{trying ? t('試しています') : t('試す')}</button>
         {!data.signedIn && <p className={styles.small}>{t('試すには、サインインが要ります。')}</p>}
+        {agentWaiting && <p className={styles.small} data-tone="warning">{t(NOAH_SNS_AGENT_WAITING)}</p>}
         <div aria-live="polite">{preview && <div className={styles.result} data-tone={preview.matched ? 'ok' : 'muted'}>
           <p><strong>{preview.matched ? t('当たります') : t('当たりません')}</strong>{!preview.matched && <> — {t('きっかけ・言葉・相手・時間帯を見直してください。')}</>}</p>
           {preview.outputs?.map((o, i) => <div key={i} className={styles.resultItem} data-ok={o.ok || undefined}>
@@ -895,32 +1023,35 @@ function RuleEditor({ t, locale, editing, data, view, busy, onTouched, onSaved, 
       <section className={styles.card} aria-labelledby={`${id}-go`}>
         <h2 id={`${id}-go`}><ShieldCheck size={18} aria-hidden="true" />{t('動かす')}</h2>
         <button type="button" className={styles.secondary} disabled={busy || !check.ok || !data.signedIn || (!dirty && !!saved)} onClick={() => void save()}>{saved ? (dirty ? t('直した中身を保存する') : t('保存してあります')) : t('下書きを保存する')}</button>
-        {saved && !dirty ? <>
+        {shown ? <>
           <dl className={styles.confirm}>
             <div><dt>{t('アカウント')}</dt><dd>{account ? `@${account.username || account.accountId}` : t('まだ選んでいない')}</dd></div>
-            <div><dt>{t('きっかけ')}</dt><dd>{saved.spec.trigger.kinds.map((k) => t(KIND_LABEL[k])).join('・')}{saved.spec.trigger.posts === 'all' ? '' : ` · ${t('決めた投稿だけ')}`}</dd></div>
-            <div><dt>{t('条件')}</dt><dd>{saved.spec.condition.keywords.length ? saved.spec.condition.keywords.join(saved.spec.condition.match === 'all' ? ' + ' : ' / ') : t('どんな言葉でも')}{saved.spec.condition.hours ? ` · ${t('{start} 時〜{end} 時', { start: saved.spec.condition.hours.start, end: saved.spec.condition.hours.end })}` : ''}{saved.spec.condition.from === 'anyone' ? '' : ` · ${t('決めた人だけ')}`}</dd></div>
-            <div><dt>{t('する事')}</dt><dd>{t(ACTION_LABEL[saved.spec.action])}</dd></div>
-            {saved.spec.writing.mode === 'fixed' ? [...saved.spec.writing.replyTexts.map((x) => ['reply', x]), ...saved.spec.writing.dmTexts.map((x) => ['dm', x])].map(([which, x], i) => <div key={i}><dt>{which === 'reply' ? t('公開の返事') : t('DM')}</dt><dd>{x}</dd></div>)
-              : saved.spec.writing.ai && <>
-                <div><dt>{t('モデルが書く')}</dt><dd>{saved.spec.writing.ai.purpose}{saved.spec.writing.ai.tone ? ` · ${saved.spec.writing.ai.tone}` : ''}</dd></div>
+            <div><dt>{t('きっかけ')}</dt><dd>{shown.trigger.kinds.map((k) => t(KIND_LABEL[k])).join('・')}{shown.trigger.posts === 'all' ? '' : ` · ${t('決めた投稿だけ')}`}</dd></div>
+            <div><dt>{t('条件')}</dt><dd>{shown.condition.keywords.length ? shown.condition.keywords.join(shown.condition.match === 'all' ? ' + ' : ' / ') : t('どんな言葉でも')}{shown.condition.hours ? ` · ${t('{start} 時〜{end} 時', { start: shown.condition.hours.start, end: shown.condition.hours.end })}` : ''}{shown.condition.from === 'anyone' ? '' : ` · ${t('決めた人だけ')}`}</dd></div>
+            <div><dt>{t('する事')}</dt><dd>{t(ACTION_LABEL[shown.action])}</dd></div>
+            {shown.writing.mode === 'fixed' ? [...shown.writing.replyTexts.map((x) => ['reply', x]), ...shown.writing.dmTexts.map((x) => ['dm', x])].map(([which, x], i) => <div key={i}><dt>{which === 'reply' ? t('公開の返事') : t('DM')}</dt><dd>{x}</dd></div>)
+              : shown.writing.ai && <>
+                {shown.writing.agent && <div><dt>{t('文を書く Agent')}</dt><dd>{shown.writing.agent.name}</dd></div>}
+                <div><dt>{t('モデルが書く')}</dt><dd>{shown.writing.ai.purpose}{shown.writing.ai.tone ? ` · ${shown.writing.ai.tone}` : ''}</dd></div>
                 <div><dt>{t('守り')}</dt><dd>{t('一覧に無いリンク・他の人の @・メールアドレス・電話番号・鍵・入れてはいけない事を、送る前に外します。')}</dd></div>
                 {preview?.outputs?.[0] && <div><dt>{t('試した例')}</dt><dd>{preview.outputs[0].text}</dd></div>}
               </>}
-            {saved.spec.writing.links.length > 0 && <div><dt>{t('入れてよいリンク')}</dt><dd>{saved.spec.writing.links.join(' ')}</dd></div>}
-            <div><dt>{t('1 日の上限')}</dt><dd>{t('{count} 件', { count: saved.spec.limits.daily })} · {t('同じ人へは {h} 時間に 1 回', { h: saved.spec.limits.perActorHours })}</dd></div>
-            <div><dt>{t('期限')}</dt><dd>{t('動かしてから {d} 日', { d: saved.spec.expiresInDays })}</dd></div>
+            {shown.writing.links.length > 0 && <div><dt>{t('入れてよいリンク')}</dt><dd>{shown.writing.links.join(' ')}</dd></div>}
+            <div><dt>{t('1 日の上限')}</dt><dd>{t('{count} 件', { count: shown.limits.daily })} · {t('同じ人へは {h} 時間に 1 回', { h: shown.limits.perActorHours })}</dd></div>
+            <div><dt>{t('期限')}</dt><dd>{t('動かしてから {d} 日', { d: shown.expiresInDays })}</dd></div>
           </dl>
-          {!account && <p className={styles.small} data-tone="warning">{t('動かすには、つないだアカウントを「きっかけ」で選んで、保存してください。')}</p>}
-          {saved.state === 'approved' ? <p className={styles.badge} data-tone="ok"><Check size={14} aria-hidden="true" />{t('動いている')}</p>
-            : <button type="button" className={styles.go} disabled={busy || !account || !data.available} onClick={() => void approve()}><Send size={18} aria-hidden="true" />{t('このルールで自動に送る')}</button>}
+          {!account && <p className={styles.small} data-tone="warning">{t('動かすには、つないだアカウントを「きっかけ」で選んでください。')}</p>}
+          {sampleLeft && <p className={styles.small} data-tone="warning">{t(LINK_NOTE)}</p>}
+          {agentWaiting && <p className={styles.small} data-tone="warning">{t(NOAH_SNS_AGENT_WAITING)}</p>}
+          {saved?.state === 'approved' && !dirty ? <p className={styles.badge} data-tone="ok"><Check size={14} aria-hidden="true" />{t('動いている')}</p>
+            : <button type="button" className={styles.go} disabled={busy || !account || !data.available || sampleLeft || agentWaiting} onClick={() => void approve()}><Send size={18} aria-hidden="true" />{t('このルールで自動に送る')}</button>}
           <p className={styles.small}>{t('1 通ごとの確認はありません。止めたい時は、一覧の「止める」か「全部を止める」を押します。')}</p>
-        </> : <p className={styles.small}>{t('保存すると、ここで中身を確かめて動かせます。')}</p>}
+        </> : <p className={styles.small}>{t('欄を全部埋めると、ここで中身を確かめて動かせます。')}</p>}
       </section>
     </aside>
   </div>;
 }
-const GUARD_REASON: Record<string, string> = { empty: '文が空です', 'too-long': '長すぎます', link: '一覧に無いリンク', mention: '他の人の @', secret: '鍵のような文字列', contact: 'メールアドレスか電話番号', avoid: '入れてはいけない事', never: 'もうかる・治る・法律の約束' };
+const GUARD_REASON: Record<string, string> = { empty: '文が空です', 'too-long': '長すぎます', link: '一覧に無いリンク', mention: '他の人の @', secret: '鍵のような文字列', contact: 'メールアドレスか電話番号', avoid: '入れてはいけない事', never: 'もうかる・治る・法律の約束', 'model-silent': 'モデルから返事が無い', 'model-refused': 'モデルが断った' };
 
 /** 記録の 1 件（/noah/sns/events/<id>）。他の人の本文は持っていないので出さない。 */
 export function NoahSnsEventDetail({ id }: { id: string }) {

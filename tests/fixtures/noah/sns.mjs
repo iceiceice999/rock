@@ -85,7 +85,7 @@ export const aiSpec = (over = {}) => fixedSpec({
   ...over,
 });
 
-export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbox, notify, now, waitUntil, provider = 'instagram', budget, xOptOut } = {}) {
+export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbox, notify, now, waitUntil, provider = 'instagram', budget, xOptOut, engineDeps = {} } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   if (migrate) {
     const ddl = readFileSync(new URL('../../../drizzle/0076_noah_sns.sql', import.meta.url), 'utf8');
@@ -100,7 +100,7 @@ export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbo
   const fetch = async (url) => { fetchCalls.push(String(url)); throw new Error('no network in tests'); };
   let n = 0;
   const notices = [];
-  const engine = createNoahSnsEngine({ store, adapters: { [provider]: fake.adapter }, budget, xOptOut, cipher, fetch, now: () => clock, generate, inbox, waitUntil, notify: notify ?? (async (x) => { notices.push(x); }), uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, log: () => {} });
+  const engine = createNoahSnsEngine({ store, adapters: { [provider]: fake.adapter }, budget, xOptOut, cipher, fetch, now: () => clock, generate, inbox, waitUntil, notify: notify ?? (async (x) => { notices.push(x); }), uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, log: () => {}, ...engineDeps });
   async function connect(over = {}) {
     const owner = over.ownerId ?? OWNER;
     const tokenCipher = await cipher.seal(owner, noahSnsTokenAad(provider, over.accountId ?? 'acct1'), { accessToken: 'synthetic-token' });

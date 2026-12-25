@@ -56,6 +56,8 @@ export type NoahSnsEvent = {
   mailAutoReplyAllowed?: boolean;
 };
 
+/** 反応の文を作る役の Agent（R-eve-sns-extension-12）。upload は登録した Agent、personal は Eve で作った自分用 Agent。 */
+export type NoahSnsAgentRef = { source: 'upload' | 'personal'; id: string; name: string };
 export type NoahSnsAiWriting = { purpose: string; tone: string; mustInclude: string; avoid: string[]; fallbackReply: string; fallbackDm: string };
 export type NoahSnsRuleSpec = {
   name: string;
@@ -72,6 +74,8 @@ export type NoahSnsRuleSpec = {
     replyTexts: string[];
     dmTexts: string[];
     ai: null | NoahSnsAiWriting;
+    /** 文を作る役の Agent。無い時は、鍵ごと無い（前からあるルールの写しを変えない）。 */
+    agent?: NoahSnsAgentRef;
     links: string[];
     disclose: boolean;
   };
@@ -137,9 +141,11 @@ export type NoahSnsConnectContext = { accountId?: string; existingToken?: unknow
 export type NoahSnsConfig = Record<string, string | undefined>;
 /** 出した投稿の結果。delivered が 'no' の時だけ「出ていない」と言い切れる。'unknown' は送り直さない。 */
 export type NoahSnsPostResult = { ok: true; externalId: string } | { ok: false; status: number; code: string; delivered: 'no' | 'unknown' };
+/** 出たかを確かめた結果。posted: false は、出ていないと言い切れる時だけ。まだ分からない時は null。 */
+export type NoahSnsPostConfirm = { posted: true; externalId: string } | { posted: false } | null;
 /** 投稿の決まり。maxImages が 0 なら、文だけを出せる。 */
 export type NoahSnsPosting = {
-  /** 投稿の口を公式の文書で確かめた日。null の間は「準備中」で、下書きも予約も投稿もしない。 */
+  /** 投稿の口を公式の文書で確かめた日。null の間は、画面に押す所を出さず、下書きも予約も投稿もしない。 */
   checkedOn: string | null;
   maxChars: number;
   weight?: NoahSnsCapabilities['replyWeight'];
@@ -147,6 +153,8 @@ export type NoahSnsPosting = {
   /** 投稿に要る権限。つないだ時の権限に無ければ出さない。 */
   scope: string;
   send(input: { account: NoahSnsAccountWithToken; text: string }, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsPostResult>;
+  /** 返事が分からなかった投稿が出たかを確かめる（読むだけ）。since は送り始めた時刻。公式の文書で確かめた口がある SNS だけ。無ければ、本人に確かめてもらう。 */
+  confirm?(input: { account: NoahSnsAccountWithToken; text: string; since: number }, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsPostConfirm>;
 };
 export type NoahSnsAdapter = {
   provider: NoahSnsProvider;
@@ -177,12 +185,14 @@ export type NoahSnsAdapter = {
   /** つないだ後の用意（知らせの有効化など）。失敗しても接続は残す。返り値は error_code（成功は null）。 */
   afterConnect?(account: NoahSnsAccountWithToken, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<string | null>;
   disconnect?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }): Promise<void>;
-  /** 予約投稿（自分のアカウントへの新しい投稿）。無い SNS は、予約投稿を「準備中」と出す。 */
+  /** 予約投稿（自分のアカウントへの新しい投稿）。無い SNS は、画面に押す所を出さず、理由を出す。 */
   post?: NoahSnsPosting;
   /** 画面に出す「準備中」の理由（審査・鍵）。 */
   setupNote?(config: NoahSnsConfig): string | null;
 };
 
+/** Agent がルールの文を書く道がつながるまで、試しと「動かす」の所に出す理由。 */
+export const NOAH_SNS_AGENT_WAITING = 'この Agent が文を書く道は、まだつながっていません。下書きは保存できます。';
 /** 数は候補である（変えるのは本人）。 */
 export const NOAH_SNS_LIMITS = {
   nameMax: 40,
@@ -199,6 +209,7 @@ export const NOAH_SNS_LIMITS = {
   avoidItemMax: 60,
   purposeMax: 200,
   toneMax: 80,
+  agentNameMax: 60,
   mustIncludeMax: 200,
   dailyMax: 500,
   dailyDefault: 50,
@@ -401,7 +412,8 @@ export function validateNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter,
     if (!NOAH_SNS_ACTIONS.includes(root.action as NoahSnsAction)) bad('action', 'する事を選んでください。');
     const action = root.action as NoahSnsAction;
     for (const which of ['reply', 'dm'] as const) if (actionHas(action, which) && !caps.actions.includes(which)) bad('action', 'このSNSではできない事です。');
-    const writing = object(root.writing, 'writing', ['mode', 'replyTexts', 'dmTexts', 'ai', 'links', 'disclose']);
+    const hasAgent = !!root.writing && typeof root.writing === 'object' && 'agent' in root.writing;
+    const writing = object(root.writing, 'writing', ['mode', 'replyTexts', 'dmTexts', 'ai', 'links', 'disclose', ...(hasAgent ? ['agent'] : [])]);
     if (writing.mode !== 'fixed' && writing.mode !== 'ai') bad('writing.mode', '書き方を選んでください。');
     const mode = writing.mode as 'fixed' | 'ai';
     const links = list(writing.links, 'writing.links', L.linksMax, httpsLink);
@@ -423,6 +435,13 @@ export function validateNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter,
       };
       if (ai.mustInclude) for (const link of noahSnsLinksIn(ai.mustInclude)) if (!links.some((allowed) => sameLink(link, allowed))) bad('writing.ai.mustInclude', '「入れてよいリンク」に無いリンクがあります。');
     } else if (writing.ai !== null) bad('writing.ai', '決めた文の書き方では、モデルの欄を使いません。');
+    let agent: NoahSnsAgentRef | null = null;
+    if (hasAgent) {
+      if (mode !== 'ai') bad('writing.agent', '決めた文の書き方では、Agent を使いません。');
+      const a = object(writing.agent, 'writing.agent', ['source', 'id', 'name']);
+      if ((a.source !== 'upload' && a.source !== 'personal') || typeof a.id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(a.id)) bad('writing.agent', 'Agent を確かめてください。');
+      agent = { source: a.source as NoahSnsAgentRef['source'], id: a.id as string, name: line(a.name, 'writing.agent.name', 1, L.agentNameMax) };
+    }
     const replyTexts = mode === 'fixed' && actionHas(action, 'reply')
       ? list(writing.replyTexts, 'writing.replyTexts', L.textsMax, (item, field) => writtenText(item, field, 'reply', { links, avoid: [] }, caps, false), 1)
       : (Array.isArray(writing.replyTexts) && writing.replyTexts.length === 0 ? [] : bad('writing.replyTexts', mode === 'ai' ? 'モデルが書く形では、決めた文を使いません。' : 'このルールは公開の返事をしません。'));
@@ -437,7 +456,7 @@ export function validateNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter,
       trigger: { kinds, posts },
       condition: { keywords, match: condition.match as 'any' | 'all', from, hours },
       action,
-      writing: { mode, replyTexts, dmTexts, ai, links, disclose: writing.disclose as boolean },
+      writing: { mode, replyTexts, dmTexts, ai, links, disclose: writing.disclose as boolean, ...(agent ? { agent } : {}) },
       limits: { daily: int(limits.daily, 'limits.daily', 1, L.dailyMax), perActorHours: int(limits.perActorHours, 'limits.perActorHours', 1, L.perActorHoursMax) },
       expiresInDays: expires as NoahSnsRuleSpec['expiresInDays'],
     } };

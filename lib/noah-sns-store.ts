@@ -19,6 +19,11 @@ async function write<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export type NoahSnsEventStatus = 'received' | 'no_account' | 'no_rule' | 'skipped' | 'sending' | 'sent' | 'inbox' | 'notified' | 'failed';
+/** 処理を取ってから、この時間は、ほかの処理が取り直さない。 */
+const CLAIM_MS = 5 * 60_000;
+/** 上限に当たって、消さずに待たせている理由（待ちの行は status が received のまま、skip_reason に理由を持つ）。 */
+export type NoahSnsHoldReason = 'daily' | 'quota' | 'budget' | 'trust-wait';
+const LIMIT_HOLDS = "('daily', 'quota', 'budget')";
 /** 記録の 1 件。受け取った文（他の人の本文）は持たない。 */
 export type NoahSnsEventRecord = {
   id: string; ownerId: string; provider: NoahSnsProvider; accountId: string; eventKey: string; kind: NoahSnsEventKind;
@@ -247,11 +252,11 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', ?) ON CONFLICT(provider, event_key) DO NOTHING`)
         .bind(input.id, input.ownerId, input.provider, input.accountId, input.eventKey.slice(0, 300), input.kind, input.actorId.slice(0, 200), input.targetRef.slice(0, 300), input.occurredAt, clock(), input.pendingCipher).run()).meta.changes > 0);
     },
-    /** 処理を取る（取れた 1 つだけが送る。5 分たっても終わらない取り方は、取り直せる）。 */
+    /** 待っていた行は、取った時に理由を retry にする（上限で待っている行に数えない）。処理を取る（取れた 1 つだけが送る。5 分たっても終わらない取り方は、取り直せる）。 */
     async claimEvent(id: string): Promise<{ record: NoahSnsEventRecord; pendingCipher: string | null } | null> {
       return write(async () => {
         const now = clock();
-        const result = await db().prepare(`UPDATE noah_sns_events SET claimed_at = ? WHERE id = ? AND status = 'received' AND (claimed_at IS NULL OR claimed_at <= ?)`).bind(now, id, now - 5 * 60_000).run();
+        const result = await db().prepare(`UPDATE noah_sns_events SET claimed_at = ?, skip_reason = CASE WHEN skip_reason IS NULL THEN NULL ELSE 'retry' END WHERE id = ? AND status = 'received' AND (claimed_at IS NULL OR claimed_at <= ?)`).bind(now, id, now - CLAIM_MS).run();
         if (!result.meta.changes) return null;
         const row = await db().prepare(`SELECT ${EVENT_COLUMNS}, pending_cipher FROM noah_sns_events WHERE id = ?`).bind(id).first<Row>();
         return row ? { record: eventOf(row), pendingCipher: (row.pending_cipher as string | null) ?? null } : null;
@@ -264,7 +269,7 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
     async markSending(id: string, ruleId: string): Promise<{ mark: number } | null> {
       return write(async () => {
         const now = clock();
-        const result = await db().prepare(`UPDATE noah_sns_events SET status = 'sending', rule_id = ?, pending_cipher = NULL,
+        const result = await db().prepare(`UPDATE noah_sns_events SET status = 'sending', rule_id = ?, skip_reason = NULL, pending_cipher = NULL,
             processed_at = max(?, (SELECT coalesce(max(e.processed_at), 0) + 1 FROM noah_sns_events e WHERE e.rule_id = ? AND e.status IN ('sending', 'sent')))
           WHERE id = ? AND status = 'received'`).bind(ruleId, now, ruleId, id).run();
         if (!result.meta.changes) return null;
@@ -288,14 +293,39 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       await write(async () => db().prepare(`UPDATE noah_sns_events SET status = ?, processed_at = CASE WHEN status = 'sending' THEN processed_at ELSE ? END, rule_id = ?, skip_reason = ?, sent_reply_text = ?, sent_dm_text = ?, reply_external_id = ?, dm_external_id = ?, inbox_ref = ?, error_code = ?, pending_cipher = NULL WHERE id = ? AND status IN ('received', 'sending')`)
         .bind(patch.status, clock(), patch.ruleId ?? null, patch.skipReason?.slice(0, 40) ?? null, patch.sentReplyText ?? null, patch.sentDmText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, patch.dmExternalId?.slice(0, 200) ?? null, patch.inboxRef?.slice(0, 200) ?? null, patch.errorCode?.slice(0, 60) ?? null, id).run());
     },
+    /**
+     * 待たせる（上限に当たった・本人の許可を待つ）。送っていない分を残し、retryAt を過ぎたら、受けた順に取り直せる。
+     * claimed_at に次の時刻を入れるので、それまでは claimEvent も dueEvents も取らない。
+     */
+    async holdEvent(id: string, patch: { reason: NoahSnsHoldReason; ruleId: string; retryAt: number; pendingCipher: string; sentReplyText?: string | null; replyExternalId?: string | null }): Promise<void> {
+      await write(async () => db().prepare(`UPDATE noah_sns_events SET status = 'received', processed_at = NULL, rule_id = ?, skip_reason = ?, claimed_at = ?, pending_cipher = ?, sent_reply_text = ?, reply_external_id = ? WHERE id = ? AND status IN ('received', 'sending')`)
+        .bind(patch.ruleId, patch.reason, patch.retryAt - CLAIM_MS, patch.pendingCipher, patch.sentReplyText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, id).run());
+    },
+    /** そのアカウントが、外の会社の上限で待っている間の、次に試す時刻。待っていなければ null。 */
+    async limitedUntil(provider: string, accountId: string): Promise<{ at: number; reason: 'quota' | 'budget' } | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => {
+        const row = await d.prepare(`SELECT claimed_at, skip_reason FROM noah_sns_events WHERE provider = ? AND account_id = ? AND status = 'received' AND skip_reason IN ('quota', 'budget') AND claimed_at > ? ORDER BY claimed_at DESC LIMIT 1`)
+          .bind(provider, accountId, clock() - CLAIM_MS).first<Row>();
+        return row ? { at: Number(row.claimed_at) + CLAIM_MS, reason: row.skip_reason === 'budget' ? 'budget' as const : 'quota' as const } : null;
+      }, null);
+    },
+    /** 上限に当たって、まだ返していない人の数。 */
+    async waitingPeople(ownerId: string): Promise<number> {
+      const d = readDb(); if (!d) return 0;
+      return read(async () => Number((await d.prepare(`SELECT count(*) AS total FROM (SELECT DISTINCT provider, account_id, actor_id FROM noah_sns_events WHERE owner_id = ? AND status = 'received' AND skip_reason IN ${LIMIT_HOLDS})`).bind(ownerId).first<{ total: number }>())?.total ?? 0), 0);
+    },
     async dueEvents(receivedBefore: number, limit: number): Promise<string[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT id FROM noah_sns_events WHERE status = 'received' AND received_at <= ? ORDER BY received_at LIMIT ?`).bind(receivedBefore, limit))).map((row) => str(row.id)), []);
+      return read(async () => (await all(d.prepare(`SELECT id FROM noah_sns_events WHERE status = 'received' AND received_at <= ? AND (claimed_at IS NULL OR claimed_at <= ?) ORDER BY received_at, id LIMIT ?`).bind(receivedBefore, clock() - CLAIM_MS, limit))).map((row) => str(row.id)), []);
     },
-    /** 24 時間たった、処理の前の出来事の本文を消す（その出来事は「飛ばした（期限）」にする）。 */
-    async purgePending(receivedBefore: number): Promise<number> {
+    /**
+     * 24 時間たった、処理の前の出来事の本文を消す（その出来事は「飛ばした（期限）」にする）。
+     * 上限で待っている物は、受けた文を外してあるので、heldBefore まで残す（文を外せない物は、本体が 24 時間で終える）。
+     */
+    async purgePending(receivedBefore: number, heldBefore = receivedBefore): Promise<number> {
       const d = readDb(); if (!d) return 0;
-      return read(async () => (await d.prepare(`UPDATE noah_sns_events SET status = 'skipped', skip_reason = 'expired', processed_at = ?, pending_cipher = NULL WHERE status = 'received' AND received_at <= ?`).bind(clock(), receivedBefore).run()).meta.changes, 0);
+      return read(async () => (await d.prepare(`UPDATE noah_sns_events SET status = 'skipped', skip_reason = 'expired', processed_at = ?, pending_cipher = NULL WHERE status = 'received' AND (received_at <= ? OR (received_at <= ? AND skip_reason IS NULL))`).bind(clock(), heldBefore, receivedBefore).run()).meta.changes, 0);
     },
     async sentSince(ruleId: string, since: number): Promise<number> {
       const d = readDb(); if (!d) return 0;
@@ -324,15 +354,11 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       return read(async () => Object.fromEntries((await all(d.prepare(`SELECT rule_id, count(*) AS total FROM noah_sns_events WHERE owner_id = ? AND status = 'sent' AND processed_at >= ? AND rule_id IS NOT NULL GROUP BY rule_id`).bind(ownerId, since))).map((row) => [str(row.rule_id), Number(row.total)])), {});
     },
     // ---------------- モデルの枠 ----------------
-    async modelCalls(day: string, ownerId: string): Promise<{ mine: number; total: number }> {
-      const d = readDb(); if (!d) return { mine: 0, total: 0 };
-      return read(async () => {
-        const row = await d.prepare(`SELECT coalesce(sum(calls), 0) AS total, coalesce(sum(CASE WHEN owner_id = ? THEN calls ELSE 0 END), 0) AS mine FROM noah_sns_model_usage WHERE day = ?`).bind(ownerId, day).first<Row>();
-        return { mine: Number(row?.mine ?? 0), total: Number(row?.total ?? 0) };
-      }, { mine: 0, total: 0 });
-    },
-    async bumpModel(day: string, ownerId: string): Promise<void> {
-      await write(async () => db().prepare(`INSERT INTO noah_sns_model_usage (day, owner_id, calls) VALUES (?, ?, 1) ON CONFLICT(day, owner_id) DO UPDATE SET calls = calls + 1`).bind(day, ownerId).run());
+    /** 1 回分を取る。1 人の上限と全体の上限を、同じ文の中で数える（同時に来ても超えない）。取れなければ false。 */
+    async reserveModel(day: string, ownerId: string, max: { mine: number; total: number }): Promise<boolean> {
+      return write(async () => (await db().prepare(`INSERT INTO noah_sns_model_usage (day, owner_id, calls) SELECT ?, ?, 1
+          WHERE (SELECT coalesce(sum(calls), 0) FROM noah_sns_model_usage WHERE day = ?) < ? AND (SELECT coalesce(sum(calls), 0) FROM noah_sns_model_usage WHERE day = ? AND owner_id = ?) < ?
+          ON CONFLICT(day, owner_id) DO UPDATE SET calls = calls + 1`).bind(day, ownerId, day, max.total, day, ownerId, max.mine).run()).meta.changes > 0);
     },
   };
   return api;

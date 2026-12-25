@@ -66,7 +66,7 @@ void test('8 日前のコメントに DM を送らない。25 時間前の DM �
   assert.equal(sends(f), 1);
 });
 
-void test('1 日の上限の次の 1 件が skipped。同じ人の 2 回目が skipped', async (t) => {
+void test('1 日の上限の次の 1 件は、消さずに次の日まで待つ。同じ人の 2 回目が skipped', async (t) => {
   const f = snsFixture(t);
   await f.connect(); await f.rule(fixedSpec({ limits: { daily: 2, perActorHours: 24 } }));
   await f.engine.receive('instagram', [comment({ id: 'a', actorId: 'u1' })]);
@@ -74,8 +74,17 @@ void test('1 日の上限の次の 1 件が skipped。同じ人の 2 回目が s
   assert.equal(f.events()[1].skip_reason, 'actor');
   await f.engine.receive('instagram', [comment({ id: 'c', actorId: 'u2' })]);
   await f.engine.receive('instagram', [comment({ id: 'd', actorId: 'u3' })]);
-  assert.equal(f.events()[3].skip_reason, 'daily');
+  assert.deepEqual([f.events()[3].status, f.events()[3].skip_reason], ['received', 'daily']);
   assert.equal(sends(f), 2);
+  assert.equal(await f.store.waitingPeople(OWNER), 1);
+  // 日本の日付が変わる前は送らない。変わった後の合図で返る。
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  f.advance(11 * 3600000); await f.engine.tick();
+  assert.equal(sends(f), 2);
+  f.advance(3600000); await f.engine.tick();
+  assert.equal(sends(f), 3);
+  assert.equal(f.fake.calls.send[2].target, 'd');
+  assert.equal(await f.store.waitingPeople(OWNER), 0);
 });
 
 void test('決めた文が順に回る（3 個で 4 件目が 1 個目）。{name} が入る。名前の @ と URL は入らない', async (t) => {
@@ -534,3 +543,313 @@ for (const [provider, real] of Object.entries(REAL_ADAPTERS)) {
     assert.equal(f.events()[0].skip_reason, 'guard');
   });
 }
+
+// ---- 一斉に来た時（R-eve-sns-extension-18、W-eve-sns-extension-6）
+const crowd = (n, over = {}) => Array.from({ length: n }, (_, i) => comment({ id: `p${String(i).padStart(3, '0')}`, actorId: `person-${i}`, text: '料金', ...over }));
+/** 1 分ごとの合図を n 回。 */
+const minutes = async (f, n) => { for (let i = 0; i < n; i += 1) { f.advance(60_000); await f.engine.tick(); } };
+const targets = (f) => f.fake.calls.send.map((call) => call.target);
+const busy = { ok: false, status: 429, code: 'http-429' };
+
+void test('100 人が同時に同じ言葉を書くと、全員に 1 回ずつ返る（別々の知らせで同時に・1 つの知らせにまとめて）', async (t) => {
+  for (const together of [false, true]) {
+    const f = snsFixture(t);
+    await f.connect(); await f.rule(fixedSpec({ limits: { daily: 500, perActorHours: 24 } }));
+    f.fake.adapter.capabilities.pollEveryMs = null;
+    const people = crowd(100);
+    if (together) await f.engine.receive('instagram', people);
+    else await Promise.all(people.map((event) => f.engine.receive('instagram', [event])));
+    assert.ok(sends(f) >= 1, '最初の返事は、知らせを受けたその場で出る');
+    // 相手の会社が同じ知らせをもう一度送っても、合図が重なっても、増えない。
+    await f.engine.receive('instagram', people);
+    f.advance(60_000);
+    await Promise.all([f.engine.tick(), f.engine.tick()]);
+    await minutes(f, 6);
+    assert.equal(sends(f), 100);
+    assert.equal(new Set(targets(f)).size, 100);
+    assert.ok(f.events().every((event) => event.status === 'sent'));
+  }
+});
+
+void test('最初の返事: その場の処理が動かなくても、最初の 1 分の合図で 1 件以上が送られる', async (t) => {
+  const f = snsFixture(t);
+  await f.connect(); await f.rule(fixedSpec({ limits: { daily: 500, perActorHours: 24 } }));
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  for (const [i, event] of crowd(30).entries()) await store(f, event, `80000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  await minutes(f, 1);
+  assert.ok(sends(f) >= 1);
+});
+
+void test('1 つの知らせに 100 件より多く入っていても、捨てない', async (t) => {
+  const f = snsFixture(t);
+  await f.connect(); await f.rule(fixedSpec({ limits: { daily: 500, perActorHours: 24 } }));
+  assert.equal((await f.engine.receive('instagram', crowd(150))).received, 150);
+});
+
+void test('相手の会社の上限に当たった分は消えず、残りの人数が分かり、受けた順に 1 回ずつ返る', async (t) => {
+  const f = snsFixture(t);
+  await f.connect(); const rule = await f.rule(fixedSpec({ limits: { daily: 500, perActorHours: 24 } }));
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  f.fake.results.push({ ok: true, externalId: 'a' }, { ok: true, externalId: 'b' }, busy);
+  await f.engine.receive('instagram', crowd(5));
+  assert.equal(sends(f), 3, '上限に当たった後は、同じ列の残りで相手の会社を呼ばない');
+  assert.equal(await f.store.waitingPeople(OWNER), 3);
+  assert.equal(await f.store.waitingPeople('someone-else'), 0);
+  assert.equal((await f.store.rule(OWNER, rule.id)).state, 'approved', '上限は失敗に数えず、ルールを止めない');
+  // 待っている間に来た人も、相手の会社を呼ばずに列に並ぶ。
+  await f.engine.receive('instagram', [comment({ id: 'late', actorId: 'late', text: '料金' })]);
+  await minutes(f, 5);
+  assert.equal(sends(f), 3);
+  assert.equal(await f.store.waitingPeople(OWNER), 4);
+  await minutes(f, 15);
+  assert.deepEqual(targets(f).slice(3), ['p002', 'p003', 'p004', 'late']);
+  assert.equal(await f.store.waitingPeople(OWNER), 0);
+});
+
+void test('決めた文の返事を待つ間、受けた文は残さない。24 時間を過ぎても消えず、7 日で終わる', async (t) => {
+  const f = snsFixture(t);
+  await f.connect(); await f.rule();
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  f.fake.results.push(busy);
+  await f.engine.receive('instagram', [comment({ text: '料金を教えて。ひみつの相談です' })]);
+  const [row] = f.events();
+  const kept = await f.cipher.open(OWNER, noahSnsEventAad('instagram', 'acct1', row.event_key), row.pending_cipher);
+  assert.equal(kept.text, '料金');
+  assert.ok(!JSON.stringify(kept).includes('ひみつ'));
+  await f.store.purgePending(f.time() + 1, f.time() - 7 * 86400000);
+  assert.equal(f.events()[0].status, 'received');
+  f.advance(7 * 86400000 + 1);
+  f.fake.results.push(busy);
+  await f.engine.tick();
+  assert.deepEqual([f.events()[0].status, f.events()[0].skip_reason, f.events()[0].pending_cipher], ['skipped', 'expired', null]);
+});
+
+void test('公開の返事の後に DM だけ上限に当たった時は、DM だけを後で送る（返事は 1 回）', async (t) => {
+  const f = snsFixture(t);
+  await f.connect(); const rule = await f.rule(fixedSpec({ action: 'reply+dm', writing: { ...fixedSpec().writing, dmTexts: ['受け取りました。'] } }));
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  f.fake.results.push({ ok: true, externalId: 'reply-1' }, busy);
+  await f.engine.receive('instagram', [comment()]);
+  assert.equal(f.events()[0].status, 'received');
+  await minutes(f, 16);
+  assert.deepEqual(f.fake.calls.send.map((call) => call.action), ['reply', 'dm', 'dm']);
+  const [event] = f.events();
+  assert.equal(event.status, 'sent');
+  assert.ok(event.sent_reply_text && event.sent_dm_text && event.reply_external_id === 'reply-1' && event.dm_external_id);
+  assert.equal((await f.store.rule(OWNER, rule.id)).sentCount, 1);
+});
+
+void test('上限で待っている間に止めたら、上限が戻っても送らない', async (t) => {
+  const stops = {
+    rule: async (f, rule) => { const current = await f.store.rule(OWNER, rule.id); await f.store.setRuleState(OWNER, rule.id, current.revision, { state: 'paused', pauseReason: 'owner' }); },
+    all: (f) => f.store.setSendingAll(OWNER, 'off'),
+    disconnect: (f) => f.store.disconnect(OWNER, 'instagram', 'acct1'),
+  };
+  for (const [name, stop] of Object.entries(stops)) {
+    const f = snsFixture(t);
+    await f.connect(); const rule = await f.rule();
+    f.fake.results.push(busy);
+    await f.engine.receive('instagram', crowd(3));
+    const before = sends(f);
+    await stop(f, rule);
+    await minutes(f, 20);
+    assert.equal(sends(f), before, name);
+    assert.equal(await f.store.waitingPeople(OWNER), 0, name);
+  }
+});
+
+void test('読みに行く形: 長く外してつなぎ直した後は、外していた間のコメントを読みに行かない', async (t) => {
+  const since = [];
+  const f = snsFixture(t, { adapterOver: { poll: async (_account, _deps, from) => { since.push(from); return []; } } });
+  await f.connect(); await f.rule(); await f.engine.tick();
+  assert.equal(since[0], f.time() - 86400000, '初めてつないだ時は、今までどおり 24 時間前から');
+  f.advance(3600000);
+  await f.store.disconnect(OWNER, 'instagram', 'acct1');
+  f.advance(5 * 3600000);
+  const again = await f.connect(); await f.rule();
+  await f.engine.tick();
+  assert.equal(since[1], again.createdAt);
+});
+
+// ---- モデルが書く文の全自動（R-eve-sns-extension-09、W-eve-sns-extension-11）
+const modelText = `料金はこちらです ${LINK}`;
+const silentSpec = aiSpec({ limits: { daily: 50, perActorHours: 1 } });
+
+void test('モデルの文: 1 通ごとの確認が 0 回で、次の人にも返る。同じ出来事で文を作るのも送るのも 1 回', async (t) => {
+  let made = 0;
+  const f = snsFixture(t, { generate: async () => { made += 1; return modelText; } });
+  await f.connect(); const rule = await f.rule(silentSpec);
+  const approval = JSON.stringify(rule.approval);
+  const id = await store(f, dm({ mid: 'same', actorId: 'a' }), '90000000-0000-4000-8000-000000000001');
+  await Promise.all([f.engine.process(id), f.engine.process(id), f.engine.receive('instagram', [dm({ mid: 'same', actorId: 'a' })])]);
+  assert.deepEqual([made, sends(f)], [1, 1]);
+  await f.engine.receive('instagram', [dm({ mid: 'next', actorId: 'b' })]);
+  assert.deepEqual([made, sends(f)], [2, 2]);
+  assert.equal(JSON.stringify((await f.store.rule(OWNER, rule.id)).approval), approval, '承認は、動かした時の 1 回だけ');
+  assert.equal(f.notices.length, 0);
+});
+
+void test('モデルの文: 守りに外れた文の送信が 0 件（リンク・連絡先・ほかの人の @・約束の言葉）', async (t) => {
+  for (const bad of ['こちら https://evil.example', '電話は 09012345678 です', '@someone に聞いてください', '必ずもうかる方法です']) {
+    const f = snsFixture(t, { generate: async () => bad });
+    await f.connect();
+    await f.rule({ ...silentSpec, writing: { ...silentSpec.writing, ai: { ...silentSpec.writing.ai, fallbackDm: '' } } });
+    await f.engine.receive('instagram', [dm()]);
+    assert.equal(sends(f), 0, bad);
+    assert.equal(f.events()[0].skip_reason, 'guard');
+  }
+});
+
+void test('モデルから返事が無い時（空・時間切れ・つながらない）は、次の席へ 1 回だけ引き継ぐ', async (t) => {
+  const silences = {
+    empty: async () => '  ',
+    timeout: () => new Promise(() => {}),
+    unreachable: async () => { throw Object.assign(new Error('x'), { code: 'ECONNRESET' }); },
+  };
+  for (const [name, generate] of Object.entries(silences)) {
+    const f = snsFixture(t, { generate, engineDeps: { generateNext: async () => modelText, modelWaitMs: 20 } });
+    await f.connect(); await f.rule(silentSpec);
+    await f.engine.receive('instagram', [dm()]);
+    assert.equal(sends(f), 1, name);
+    assert.ok(f.fake.calls.send[0].text.startsWith(modelText));
+    assert.equal(f.sql.prepare('SELECT calls FROM noah_sns_model_usage').get().calls, 2, '引き継いだ分も、1 日の枠に数える');
+  }
+});
+
+void test('2 つの席の両方から返事が無い時は、代わりの文も送らず、本人に知らせる。3 回目は呼ばない', async (t) => {
+  const calls = [0, 0], told = [];
+  const f = snsFixture(t, { generate: async () => { calls[0] += 1; return ''; },
+    engineDeps: { generateNext: () => { calls[1] += 1; return new Promise(() => {}); }, modelWaitMs: 20, tellSilent: async (input) => { told.push(input); } } });
+  await f.connect(); const rule = await f.rule(silentSpec);
+  await f.engine.receive('instagram', [dm()]);
+  await minutes(f, 10);
+  assert.deepEqual(calls, [1, 1]);
+  assert.equal(sends(f), 0);
+  assert.equal(f.events()[0].skip_reason, 'model-silent');
+  assert.deepEqual(told, [{ ownerId: OWNER, provider: 'instagram', ruleId: rule.id, day: '2026-12-11' }]);
+});
+
+void test('モデルが断った時と、理由の分からない失敗の時は、引き継がず、送らない', async (t) => {
+  const { noahSnsModelText } = await import('../lib/noah-sns-model.ts');
+  const cases = [
+    [async () => '申し訳ありませんが、その内容にはお答えできません。', 'model-refused'],
+    [async () => 'I’m sorry, but I can’t help with that.', 'model-refused'],
+    [async () => noahSnsModelText({ output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'no' }] }] }), 'model-refused'],
+    [async () => { throw new Error('AiError: 5007'); }, 'model-silent'],
+  ];
+  for (const [generate, reason] of cases) {
+    let next = 0;
+    const f = snsFixture(t, { generate, engineDeps: { generateNext: async () => { next += 1; return modelText; } } });
+    await f.connect(); await f.rule(silentSpec);
+    await f.engine.receive('instagram', [dm()]);
+    assert.deepEqual([next, sends(f), f.events()[0].skip_reason], [0, 0, reason]);
+  }
+});
+
+void test('モデルの文: 文を書いている間と、上限で待つ間に止めたら 0 件。待った後も、文は作り直さない', async (t) => {
+  let made = 0, during = async () => {};
+  const generate = async () => { made += 1; await during(); return modelText; };
+  const f = snsFixture(t, { generate });
+  await f.connect(); const rule = await f.rule(silentSpec);
+  during = () => f.store.systemSetRule(rule.id, 'paused', 'owner');
+  await f.engine.receive('instagram', [dm()]);
+  assert.equal(sends(f), 0);
+  const g = snsFixture(t, { generate });
+  await g.connect(); await g.rule(silentSpec);
+  during = async () => {}; made = 0;
+  g.fake.results.push(busy);
+  await g.engine.receive('instagram', [dm({ text: 'ひみつの相談' })]);
+  const [row] = g.events();
+  assert.ok(!JSON.stringify(await g.cipher.open(OWNER, noahSnsEventAad('instagram', 'acct1', row.event_key), row.pending_cipher)).includes('ひみつ'));
+  await minutes(g, 16);
+  assert.deepEqual([made, sends(g), g.events()[0].status], [1, 2, 'sent']);
+  assert.equal(g.fake.calls.send[0].text, g.fake.calls.send[1].text);
+});
+
+void test('モデルがこれから読む文は、待っていても 24 時間で消える', async (t) => {
+  let made = 0;
+  const f = snsFixture(t, { generate: async () => { made += 1; return modelText; } });
+  await f.connect(); await f.rule(aiSpec({ limits: { daily: 1, perActorHours: 1 } }));
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  await f.engine.receive('instagram', [dm({ mid: 'a', actorId: 'a' }), dm({ mid: 'b', actorId: 'b' })]);
+  assert.equal(await f.store.waitingPeople(OWNER), 1);
+  f.advance(24 * 3600000 + 1);
+  await f.engine.tick();
+  const row = f.events().find((event) => event.actor_id === 'b');
+  assert.deepEqual([row.status, row.skip_reason, row.pending_cipher, made], ['skipped', 'expired', null, 1]);
+});
+
+void test('1 人の 1 日の枠は、同時に来ても超えない', async (t) => {
+  let made = 0;
+  const f = snsFixture(t, { generate: async () => { made += 1; return modelText; } });
+  await f.connect(); await f.rule(aiSpec({ limits: { daily: 500, perActorHours: 1 } }));
+  f.sql.prepare("INSERT INTO noah_sns_model_usage (day, owner_id, calls) VALUES ('2026-12-11', ?, 98)").run(OWNER);
+  await Promise.all(Array.from({ length: 10 }, (_, i) => f.engine.receive('instagram', [dm({ mid: `m${i}`, actorId: `a${i}` })])));
+  assert.equal(made, 2);
+});
+
+void test('席: 役割の並びから選び、Claude と制限を外したモデルは入らない。結び付けか無料の設定が無ければ閉じている', async () => {
+  const { noahSnsModelSeats, noahSnsModelText, noahSnsWriters } = await import('../lib/noah-sns-model.ts');
+  const { orderEveBuildCandidates } = await import('../lib/eve-build-model-select.ts');
+  const seats = noahSnsModelSeats();
+  assert.equal(new Set(seats).size, 2);
+  for (const seat of seats) assert.ok(orderEveBuildCandidates({ workload: 'synthesize', place: 'cloud' }).includes(seat) && !/claude|codex|huihui/iu.test(seat));
+  const asked = [], AI = { run: async (model) => { asked.push(model); return { response: 'はい' }; } };
+  for (const closed of [{}, { AI }, { AI, NOAH_CLOUD_MODE: 'paid' }, { NOAH_CLOUD_MODE: 'free' }]) assert.deepEqual(noahSnsWriters(closed), {});
+  const { generate, generateNext } = noahSnsWriters({ AI, NOAH_CLOUD_MODE: 'free' });
+  assert.equal(await generate({ system: '', user: '' }), 'はい'); await generateNext({ system: '', user: '' });
+  assert.deepEqual(asked, seats);
+  // 考えの途中の文と、途中で切れた文は送らない。
+  const output = [{ type: 'reasoning', content: [{ type: 'reasoning_text', text: '考え中' }] }, { type: 'message', content: [{ type: 'output_text', text: '返事' }] }];
+  assert.equal(noahSnsModelText({ output }), '返事');
+  assert.equal(noahSnsModelText({ output, status: 'incomplete' }), '');
+  assert.equal(noahSnsModelText({ output: output.slice(0, 1) }), '');
+});
+
+void test('試す: モデルから返事が無い時は、送らない理由を見せる', async (t) => {
+  const f = snsFixture(t, { generate: async () => '' });
+  const result = await f.engine.preview({ ownerId: OWNER, provider: 'instagram', spec: silentSpec, sample: { kind: 'dm', text: '値段は', name: '' } });
+  assert.deepEqual(result.outputs, [{ which: 'dm', index: null, text: '', source: 'model', ok: false, reason: 'model-silent' }]);
+});
+
+// ---- 任せ方の send の段
+void test('任せ方: 出す直前に send の段を読み、許可の前は待ち、許可の後に 1 回だけ送る。断られた・読めない時は送らない', async (t) => {
+  const ask = (state) => ({ decision: 'ask', request: { id: 'req-1', state } });
+  let outcome = ask('waiting');
+  const asked = [], used = [];
+  const trust = { request: async (owner, input) => { asked.push([owner, input]); if (outcome instanceof Error) throw outcome; return outcome; },
+    consume: async (_owner, id) => { used.push(id); return used.length === 1; } };
+  const open = async () => { const f = snsFixture(t, { engineDeps: { trust } }); f.fake.adapter.capabilities.pollEveryMs = null; await f.connect(); await f.rule(); return f; };
+  const f = await open();
+  await f.engine.receive('instagram', [comment()]);
+  assert.deepEqual([sends(f), f.events()[0].status, f.events()[0].skip_reason], [0, 'received', 'trust-wait']);
+  assert.equal(asked[0][1].category, 'send');
+  assert.equal(await f.store.waitingPeople(OWNER), 0, '許可の待ちは、上限の人数に入れない');
+  outcome = ask('approved');
+  f.fake.results.push(busy); // 許可を使った後に上限に当たっても、もう一度聞かない。
+  await minutes(f, 6);
+  outcome = { decision: 'deny', reason: 'used' };
+  await minutes(f, 16);
+  assert.deepEqual([sends(f), used.length, f.events()[0].status], [2, 1, 'sent']);
+  assert.equal(new Set(asked.map(([, input]) => input.actionKey)).size, 1);
+
+  for (const [given, status, sent] of [[{ decision: 'deny', reason: 'denied' }, 'skipped', 0], [new Error('D1'), 'received', 0], [{ decision: 'trust' }, 'sent', 1], [{ decision: 'tell', request: {} }, 'sent', 1], [{ decision: 'ask', via: 'screen-only' }, 'sent', 1]]) {
+    outcome = given;
+    const g = await open();
+    await g.engine.receive('instagram', [comment()]);
+    assert.deepEqual([g.events()[0].status, sends(g)], [status, sent]);
+  }
+});
+
+void test('任せ方の本物の関数に、同じ形で渡せる（送り先の名前と鍵の確かめを通る）', async (t) => {
+  const { closedNoahTrust, createNoahTrustService } = await import('../lib/noah-trust-api.ts');
+  const { noahSnsAdapters } = await import('../lib/noah-sns-adapters.ts');
+  const store = { expire: async () => 0, byAction: async () => null, setting: async () => null };
+  const service = createNoahTrustService({ open: true, authenticate: async () => OWNER, store, notify: async () => {} });
+  for (const trust of [closedNoahTrust(), service]) for (const adapter of Object.values(noahSnsAdapters())) {
+    const f = snsFixture(t, { adapterOver: { label: adapter.label }, engineDeps: { trust } });
+    await f.connect(); await f.rule();
+    await f.engine.receive('instagram', [comment()]);
+    assert.equal(sends(f), 1, adapter.label);
+  }
+});
