@@ -2,7 +2,9 @@ import type SkyToolPage from '@/app/sky/tools/[toolId]/page';
 import { permanentRedirect } from 'next/navigation';
 import SkyToolWorkspace from '@/components/sky-tool-workspace';
 import NoahPrintQueueDetail from '@/components/noah-print-queue-detail';
+import NoahLettingGoDetail from '@/components/noah-letting-go-detail';
 import { AGENT_ID as PRINT_QUEUE_AGENT_ID } from '@/toolkits/noah-print-queue/record.mjs';
+import { AGENT_ID as LETTING_GO_AGENT_ID } from '@/toolkits/noah-letting-go/record.mjs';
 import { noahExternalToolHref } from '@/lib/noah-page-routes';
 
 export const metadata = { title: 'Toolの詳細 — Noah' };
@@ -11,6 +13,7 @@ type Props = Parameters<typeof SkyToolPage>[0];
 export default async function NoahToolPage(props: Props) {
   const { toolId } = await props.params;
   if (toolId === PRINT_QUEUE_AGENT_ID) return <NoahPrintQueueDetail />;
+  if (toolId === LETTING_GO_AGENT_ID) return <NoahLettingGoDetail />;
   const query = await props.searchParams;
   const target = noahExternalToolHref(toolId);
   if (target) {
