@@ -846,7 +846,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     if (!wanted) { known?.remove(); return; }
     if (known || !before) return;
     const b = el('button', '', '運転') as HTMLButtonElement; b.type = 'button'; b.dataset.tab = 'ops'; b.setAttribute('aria-pressed', 'false');
-    b.onclick = () => panel('ops'); before.before(b);
+    b.onclick = () => panel('ops'); before.parentNode?.insertBefore(b, before);
   }
   /* つながっている Agent（運営者だけ。W-noah-eye-5・R-noah-eye-19）。だれでも開ける「構造」の中ではなく、欄の頭のすぐ下の、別の組: アイコン・名前・つないだ人の数・最後に動いた日。押すと、その Agent の詳細の編集へ。 */
   let connected: EyeConnectedAgents | null = null, connectedAt = -Infinity, connectedOpen = false, connectedTop = 0;
@@ -876,7 +876,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     }
     if (connected.total > connected.agents.length) put(list, el('p', 'note', t('agentsMore', { n: connected.total - connected.agents.length })));
     list.onscroll = () => { connectedTop = list.scrollTop; };
-    put(box, group); if (old) old.replaceWith(box); else $('#p-chg').before(box);
+    put(box, group); if (old) old.replaceWith(box); else { const chg = $('#p-chg'); chg.parentNode?.insertBefore(box, chg); }
     list.scrollTop = connectedTop;
   }
   function drawTree() {

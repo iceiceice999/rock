@@ -23,6 +23,7 @@ function world(t, { icons = true } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   sql.exec('PRAGMA foreign_keys = ON'); sql.exec(read('drizzle/0093_noah_eye.sql')); sql.exec(LIMITS);
   if (icons) sql.exec(read('drizzle/0103_noah_eye_icons.sql'));
+  sql.exec(read('drizzle/0105_noah_eye_asks.sql'));
   const { db } = d1(sql);
   let n = 0, keys = 0, signedIn = OWNER, prompts = 0;
   const service = createNoahEyeService({
@@ -57,7 +58,7 @@ void test('運営の頁の文字は、モデルにも公開の口にも出さな
   for (const page of ['*', '/noah', '/noah/help', '/noah/reviews', '/noah/agents/review', '/noah/ready/agent']) assert.equal(eyePageShareable(page), true, page);
 
   const w = world(t), { key } = await w.makeKey();
-  const ask = page => eyeAskBody({ kind: 'text', title: '未収 3 件', desc: '', page, text: 'もっと短く' });
+  const ask = page => eyeAskBody({ id: 'a'.repeat(32), key: page + '|g:text|p|0|x', kind: 'text', title: '未収 3 件', desc: '', page, text: 'もっと短く' });
   const op = page => rename({ page, key: page + '|g:text|p|0|x', kind: 'text' });
   for (const owner of [OWNER, null]) {
     w.as(owner);
@@ -68,7 +69,7 @@ void test('運営の頁の文字は、モデルにも公開の口にも出さな
     }
   }
   assert.equal(w.count('noah_eye_ops'), 0); assert.equal(w.count('noah_eye_icons'), 0);
-  assert.equal(w.prompts(), 0); assert.equal(w.count('rockstar_account_rate_limits'), 0, '断った頼みは、1 日の回数に数えない');
+  assert.equal(w.prompts(), 0); assert.equal(w.count('rockstar_account_rate_limits'), 0, '断った頼みは、1 日の回数に数えない'); assert.equal(w.count('noah_eye_asks'), 0, '断った頼みは、頼みの表にも残さない');
   // 普通の頁は、今までどおり。
   assert.equal((await w.post(ask('/noah/help'), key)).status, 200); assert.equal(w.prompts(), 1);
   assert.equal((await w.post({ action: 'publish', ops: [op('/noah/help')] }, key)).body.inserted, 1);
