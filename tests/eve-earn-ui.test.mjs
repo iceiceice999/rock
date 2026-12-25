@@ -438,3 +438,28 @@ await test('「稼ぐ」の Agent の様子も、ほかの言葉で出る。足�
   for (const selector of ['\\.act', '\\.loose dd']) assert.match(css, new RegExp(`^${selector} \\{[^}]*overflow-wrap: anywhere`, 'mu'), selector);
   assert.match(css, /^\.act \{[^}]*max-width: 100%/mu);
 });
+
+await test('本人の別の依頼で任せている Agent: 動いている時は、送らずに 1 行で言う。止まっている時は、押すと何に替わるかを言う', async () => {
+  const on = earnWorld({ earn: { ...NONE, state: 'on', own: true } });
+  await on.page.flush();
+  assert.equal(on.world.posts.length, 0);
+  assert.match(on.page.text(), /この Agent は、あなたの別の依頼で動いています。/u);
+  assert.equal(on.page.find('button', 'これに替える').length + on.page.find('button', 'また始める').length, 0);
+  assert.doesNotMatch(on.page.text(), DOING);
+  const halted = earnWorld({ earn: { ...NONE, state: 'paused', reason: 'owner', own: true } });
+  await halted.page.flush();
+  assert.equal(halted.world.posts.length, 0);
+  assert.match(halted.page.text(), /この Agent は、あなたの別の依頼で止まっています。また始めると、稼ぐ準備に替わります。/u);
+  assert.equal(halted.page.find('button', 'これに替える').length, 0);
+  await halted.page.click('また始める');
+  assert.deepEqual(halted.world.posts.map((post) => post.body.op), ['resume']);
+  // 送った後に分かった時も、同じ 1 行を出す。
+  const late = earnWorld({ reply: () => 'other' });
+  await late.page.flush();
+  assert.match(late.page.text(), /この Agent は、あなたの別の依頼で動いています。/u);
+  for (const earn of [{ ...NONE, state: 'on', own: true }, { ...NONE, state: 'paused', reason: 'owner', own: true }]) {
+    const { page } = earnWorld({ locale: 'en', earn });
+    await page.flush();
+    assert.doesNotMatch(page.text(cards(page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
+  }
+});

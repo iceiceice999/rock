@@ -39,6 +39,7 @@ const NOTES: Partial<Record<Note, string>> = {
   switched: '次の回から、替えた物を作ります。前の試作は、そのまま残ります。',
   confirm: BLOCKED, denied: BLOCKED,
   full: '任せている Agent の数が上限です。1 つやめると、始められます。',
+  other: 'この Agent は、あなたの別の依頼で動いています。',
   error: '今は始められませんでした。少し後で、もう一度送ってください。',
 };
 /** 運転の記録が、この時間より古い時は「探しています」と言わない（続けて任せる仕組みは、15 分で実行を打ち切る）。 */
@@ -132,7 +133,7 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   }, [send, settle]);
 
   // 送った時（この部品が出た時）: 無ければ作って起こす。もう動いていれば、出来事を 1 つ入れる。止まっている物は、開けない（下の「また始める」を待つ）。
-  const state = earn?.state, startable = shown.plan.options.length > 0 && (shown.plan.state === 'ready' || shown.plan.state === 'empty');
+  const state = earn?.own ? undefined : earn?.state, startable = shown.plan.options.length > 0 && (shown.plan.state === 'ready' || shown.plan.state === 'empty');
   useEffect(() => {
     if (!ownerScope || !(state === 'on' || (state === 'none' && startable))) return;
     if (sent.has(`${ownerScope}|${number}`)) return;
@@ -169,7 +170,7 @@ function Option({ option, earn, busy, onSwitch }: { option: EveEarnOption; earn?
   // この稼ぎ方が、今の目的の時だけ、運転の様子を持つ。
   const mine = earn && earn.target === option.id ? earn : null;
   // 替えられるのは、「稼ぐ」の Agent があり、やめていない時だけ。
-  const canSwitch = Boolean(earn && onSwitch && !mine && earn.state !== 'none' && !(earn.state === 'paused' && earn.reason === 'stopped'));
+  const canSwitch = Boolean(earn && onSwitch && !mine && !earn.own && earn.state !== 'none' && !(earn.state === 'paused' && earn.reason === 'stopped'));
   return <li>
     <div className={styles.name}><strong>{t(option.what)} × {t(option.where)}</strong>{option.ready && <em>{t('登録情報はそろっています')}</em>}{mine?.begun && <em data-eve-earn-target="">{t('これを作り始めました')}</em>}</div>
     <p>{why}</p>
@@ -192,7 +193,9 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
   const { plan } = shown;
   // 止まっている「稼ぐ」の Agent。本人が「また始める」を押すまで、開けない。
   const halted = earn && (earn.state === 'paused' || earn.state === 'attention') ? earn : null;
-  const text = halted
+  const text = earn?.own
+    ? (halted ? 'この Agent は、あなたの別の依頼で止まっています。また始めると、稼ぐ準備に替わります。' : NOTES.other)
+    : halted
     ? (halted.state === 'paused' && halted.reason === 'owner' ? 'あなたが止めています。' : halted.state === 'paused' && halted.reason === 'stopped' ? 'あなたがやめました。' : '止まっています。確かめてから、また始められます。')
     : note && !(running && NOTES[note] === ACCEPTED) ? NOTES[note] : undefined;
   // 今の目的が、今の選び出しに無い時も、止まる所を出す。

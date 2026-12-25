@@ -492,28 +492,36 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       try { await d.prepare('SELECT purpose FROM noah_standing_agents LIMIT 1').first(); return true; }
       catch (error) { if (missing(error) || missingPurpose(error)) return false; throw error; }
     },
-    /** 本人の、「稼ぐ」の印の Agent（1 人に 1 つ。一意の索引 noah_standing_agents_earn）。無い時と、列が無い時は null。 */
-    async earnAgent(ownerId: string): Promise<StandingAgentRow | null> {
+    /**
+     * 本人の、「稼ぐ」の印の Agent（1 人に 1 つ。一意の索引 noah_standing_agents_earn）。無い時と、列が無い時は null。
+     * agentId（「稼ぐ」の Agent の、決まった番号）を渡すと、印の Agent が無い時に、その番号の行も読む。その時は own が真
+     * （本人が、「続けて任せる」の画面から、自分の依頼で任せた物。本人の依頼・回数・止めた事を、「稼ぎたい」の側が変えない）。
+     */
+    async earnAgent(ownerId: string, agentId?: string): Promise<(StandingAgentRow & { own: boolean }) | null> {
       const d = readDb(); if (!d) return null;
       try {
-        const row = await d.prepare(`SELECT ${AGENT_COLUMNS} FROM noah_standing_agents WHERE owner_id = ? AND purpose = 'earn'`).bind(ownerId).first<Row>();
-        return row ? agentOf(row) : null;
+        const row = await d.prepare(`SELECT ${AGENT_COLUMNS}, purpose FROM noah_standing_agents WHERE owner_id = ? AND (purpose = 'earn' OR agent_id = ?) ORDER BY purpose IS NULL LIMIT 1`).bind(ownerId, agentId ?? '').first<Row>();
+        return row ? { ...agentOf(row), own: row.purpose !== 'earn' } : null;
       } catch (error) { if (missing(error) || missingPurpose(error)) return null; throw error; }
     },
     /**
      * 「稼ぐ」の印を付けて on にする（1 つの文）。
-     * enabled: 作った。または、止まっていた同じ Agent を on に戻した（印・回数は残す）。on: もう「稼ぐ」の印で on だった（何も変えない）。
+     * enabled: 作った。または、reopen の時に、止まっていた同じ Agent を on に戻した（回数は残す）。on: もう「稼ぐ」の印で on だった。
+     * paused: 止まっている（reopen が偽の時は、開けない）。other: 本人が、自分の依頼で動かしている。この 3 つの時は、行を何も変えない。
      * taken: その本人に、ほかの「稼ぐ」の Agent がもうある（一意の索引に当たった）。誤りにしない。呼ぶ側は earnAgent で、今ある物を使う。
      */
-    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number }): Promise<'enabled' | 'on' | 'taken'> {
+    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; reopen?: boolean }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'taken'> {
       try {
-        return changed(await db().prepare(`INSERT INTO noah_standing_agents (owner_id, agent_id, state, reason, connection_id, profile_digest, agent_revision, time_zone, daily_runs, last_opened_at, approved_at, created_at, updated_at, revision, purpose)
+        if (changed(await db().prepare(`INSERT INTO noah_standing_agents (owner_id, agent_id, state, reason, connection_id, profile_digest, agent_revision, time_zone, daily_runs, last_opened_at, approved_at, created_at, updated_at, revision, purpose)
           VALUES (?, ?, 'on', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'earn')
           ON CONFLICT(owner_id, agent_id) DO UPDATE SET purpose = 'earn', state = 'on', reason = NULL, connection_id = excluded.connection_id, profile_digest = excluded.profile_digest,
             agent_revision = excluded.agent_revision, time_zone = excluded.time_zone, daily_runs = excluded.daily_runs, fail_streak = 0,
             last_opened_at = excluded.last_opened_at, approved_at = excluded.approved_at, updated_at = excluded.updated_at, revision = noah_standing_agents.revision + 1
-          WHERE noah_standing_agents.state <> 'on' OR noah_standing_agents.purpose IS NULL`)
-          .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now).run()) ? 'enabled' : 'on';
+          WHERE noah_standing_agents.state <> 'on' AND ? = 1`)
+          .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now, input.reopen ? 1 : 0).run())) return 'enabled';
+        const row = await api.earnAgent(input.ownerId, input.agentId);
+        if (row && row.agentId !== input.agentId) return 'taken';
+        return row?.state !== 'on' ? 'paused' : row.own ? 'other' : 'on';
       } catch (error) {
         if (error instanceof Error && /UNIQUE constraint failed/u.test(error.message)) return 'taken';
         if (missing(error) || missingPurpose(error)) throw new NoahStandingUnavailable();
