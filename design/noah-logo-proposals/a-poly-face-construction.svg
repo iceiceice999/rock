@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 0 900 580" role="img" aria-labelledby="t d">
+  <title id="t">A 三角の面の白虎：黄金比の図</title>
+  <desc id="d">黄金比の線と数字を重ねた図</desc>
+  <!-- 長さの列: 200 / 123.61 / 76.39 / 47.21 / 29.18 / 18.03 / 11.15。隣どうしの比は 1.618 -->
+  <rect x="-28" width="900" height="580" fill="#fff"/>
+  <g opacity=".45">
+  <rect width="512" height="512" rx="123.61" fill="#131313"/>
+  <g stroke-linejoin="round">
+    <!-- 耳: 八角形。外と中の大きさの比が 1.618 -->
+    <polygon points="132.39,132.39 85.18,151.95 112.83,179.6" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="132.39,132.39 112.83,179.6 151.95,179.6" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="132.39,132.39 151.95,179.6 179.6,151.95" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="132.39,132.39 179.6,151.95 179.6,112.83" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="132.39,132.39 179.6,112.83 151.95,85.18" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="132.39,132.39 151.95,85.18 112.83,85.18" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="132.39,132.39 112.83,85.18 85.18,112.83" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="132.39,132.39 85.18,112.83 85.18,151.95" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="103.21,144.48 120.3,161.57 144.48,161.57 161.57,144.48 161.57,120.3 144.48,103.21 120.3,103.21 103.21,120.3" fill="#131313"/>
+    <polygon points="379.61,132.39 426.82,151.95 399.17,179.6" fill="#bebebe" stroke="#bebebe" stroke-width="1"/>
+    <polygon points="379.61,132.39 399.17,179.6 360.05,179.6" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="379.61,132.39 360.05,179.6 332.4,151.95" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="379.61,132.39 332.4,151.95 332.4,112.83" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="379.61,132.39 332.4,112.83 360.05,85.18" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="379.61,132.39 360.05,85.18 399.17,85.18" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="379.61,132.39 399.17,85.18 426.82,112.83" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="379.61,132.39 426.82,112.83 426.82,151.95" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="408.79,144.48 391.7,161.57 367.52,161.57 350.43,144.48 350.43,120.3 367.52,103.21 391.7,103.21 408.79,120.3" fill="#131313"/>
+    <!-- 顔: 左は明るく、右は暗い三角の面 -->
+    <polygon points="256,114.36 179.61,132.39 208.79,208.79" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="256,114.36 208.79,208.79 256,226.82" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="179.61,132.39 114.36,208.79 208.79,208.79" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="114.36,208.79 56,274.03 103.21,303.21" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="208.79,208.79 114.36,208.79 179.61,332.39" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="114.36,208.79 103.21,303.21 179.61,332.39" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="103.21,303.21 85.18,361.58 132.39,379.61" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="103.21,303.21 132.39,379.61 179.61,332.39" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="132.39,379.61 179.61,408.79 179.61,332.39" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="208.79,208.79 179.61,332.39 226.82,285.18" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="256,226.82 208.79,208.79 226.82,285.18" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="226.82,285.18 179.61,332.39 208.79,361.58" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="179.61,332.39 179.61,408.79 208.79,361.58" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="179.61,408.79 226.82,426.82 208.79,361.58" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="256,226.82 226.82,285.18 256,303.21" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="226.82,285.18 208.79,361.58 256,332.39" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="226.82,285.18 256,332.39 256,303.21" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="208.79,361.58 256,332.39 256,379.61" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="208.79,361.58 226.82,426.82 256,379.61" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="226.82,426.82 256,426.82 256,379.61" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="256,114.36 332.39,132.39 303.21,208.79" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="256,114.36 303.21,208.79 256,226.82" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="332.39,132.39 397.64,208.79 303.21,208.79" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="397.64,208.79 456,274.03 408.79,303.21" fill="#bebebe" stroke="#bebebe" stroke-width="1"/>
+    <polygon points="303.21,208.79 397.64,208.79 332.39,332.39" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="397.64,208.79 408.79,303.21 332.39,332.39" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="408.79,303.21 426.82,361.58 379.61,379.61" fill="#a6a6a6" stroke="#a6a6a6" stroke-width="1"/>
+    <polygon points="408.79,303.21 379.61,379.61 332.39,332.39" fill="#bebebe" stroke="#bebebe" stroke-width="1"/>
+    <polygon points="379.61,379.61 332.39,408.79 332.39,332.39" fill="#a6a6a6" stroke="#a6a6a6" stroke-width="1"/>
+    <polygon points="303.21,208.79 332.39,332.39 285.18,285.18" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="256,226.82 303.21,208.79 285.18,285.18" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="285.18,285.18 332.39,332.39 303.21,361.58" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="332.39,332.39 332.39,408.79 303.21,361.58" fill="#bebebe" stroke="#bebebe" stroke-width="1"/>
+    <polygon points="332.39,408.79 285.18,426.82 303.21,361.58" fill="#a6a6a6" stroke="#a6a6a6" stroke-width="1"/>
+    <polygon points="256,226.82 285.18,285.18 256,303.21" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="285.18,285.18 303.21,361.58 256,332.39" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <polygon points="285.18,285.18 256,332.39 256,303.21" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="1"/>
+    <polygon points="303.21,361.58 256,332.39 256,379.61" fill="#e6e6e6" stroke="#e6e6e6" stroke-width="1"/>
+    <polygon points="303.21,361.58 285.18,426.82 256,379.61" fill="#d3d3d3" stroke="#d3d3d3" stroke-width="1"/>
+    <polygon points="285.18,426.82 256,426.82 256,379.61" fill="#bebebe" stroke="#bebebe" stroke-width="1"/>
+    <!-- しま・目・鼻・口 -->
+    <polygon points="208.79,132.39 303.21,132.39 296.32,143.54 215.68,143.54" fill="#131313"/>
+    <polygon points="226.82,157.31 285.18,157.31 278.29,168.46 233.71,168.46" fill="#131313"/>
+    <polygon points="237.97,182.23 274.03,182.23 267.14,193.38 244.86,193.38" fill="#131313"/>
+    <polygon points="237.97,274.03 179.61,226.82 132.39,208.79 150.42,267.15 208.79,285.18" fill="#131313"/>
+    <polygon points="219.94,267.14 168.46,237.97 168.46,262.89 197.64,274.03" fill="#f47b20"/>
+    <polygon points="114.36,226.82 132.39,274.03 103.21,274.03" fill="#131313"/>
+    <polygon points="74.03,285.18 161.58,303.21 103.21,303.21" fill="#131313"/>
+    <polygon points="85.18,350.43 161.58,332.39 114.36,368.46" fill="#131313"/>
+    <polygon points="274.03,274.03 332.39,226.82 379.61,208.79 361.58,267.15 303.21,285.18" fill="#131313"/>
+    <polygon points="292.06,267.14 343.54,237.97 343.54,262.89 314.36,274.03" fill="#f47b20"/>
+    <polygon points="397.64,226.82 379.61,274.03 408.79,274.03" fill="#131313"/>
+    <polygon points="437.97,285.18 350.42,303.21 408.79,303.21" fill="#131313"/>
+    <polygon points="426.82,350.43 350.42,332.39 397.64,368.46" fill="#131313"/>
+    <polygon points="226.82,303.21 285.18,303.21 256,332.39" fill="#131313"/>
+    <path d="M179.61,350.42L208.79,361.58L256,350.42L303.21,361.58L332.39,350.42M256,332.39V350.42" fill="none" stroke="#131313" stroke-width="6.89" stroke-linecap="round"/>
+  </g>
+  </g>
+  <g fill="none" stroke="#0a63c9" stroke-width="1">
+    <path d="M56 0L56 512"/>
+    <path d="M0 56L512 56"/>
+    <path d="M456 0L456 512"/>
+    <path d="M0 456L512 456"/>
+    <path d="M132.39 0L132.39 512"/>
+    <path d="M0 132.39L512 132.39"/>
+    <path d="M379.61 0L379.61 512"/>
+    <path d="M0 379.61L512 379.61"/>
+    <path d="M179.61 0L179.61 512"/>
+    <path d="M0 179.61L512 179.61"/>
+    <path d="M332.39 0L332.39 512"/>
+    <path d="M0 332.39L512 332.39"/>
+    <path d="M208.79 0L208.79 512"/>
+    <path d="M0 208.79L512 208.79"/>
+    <path d="M303.21 0L303.21 512"/>
+    <path d="M0 303.21L512 303.21"/>
+    <path d="M226.82 0L226.82 512"/>
+    <path d="M0 226.82L512 226.82"/>
+    <path d="M285.18 0L285.18 512"/>
+    <path d="M0 285.18L512 285.18"/>
+    <path d="M237.97 0L237.97 512"/>
+    <path d="M0 237.97L512 237.97"/>
+    <path d="M274.03 0L274.03 512"/>
+    <path d="M0 274.03L512 274.03"/>
+  </g>
+  <g stroke="#c2185b" stroke-width="1.5">
+    <path d="M256 0L256 512"/>
+    <path d="M0 256L512 256"/>
+  </g>
+  <g font-family="monospace" font-size="12" fill="#0a63c9">
+    <text x="456" y="526" text-anchor="middle">200.0</text>
+    <text x="379.61" y="540" text-anchor="middle">123.6</text>
+    <text x="332.39" y="526" text-anchor="middle">76.4</text>
+    <text x="303.21" y="540" text-anchor="middle">47.2</text>
+    <text x="285.18" y="526" text-anchor="middle">29.2</text>
+  </g>
+  <g font-family="monospace" font-size="14" fill="#131313">
+    <text x="560" y="40" text-anchor="start">φ = 1.618</text>
+    <text x="560" y="62" text-anchor="start">200.00</text>
+    <text x="560" y="84" text-anchor="start">123.61  (200.00 / 123.61 = 1.618)</text>
+    <text x="560" y="106" text-anchor="start">76.39  (123.61 / 76.39 = 1.618)</text>
+    <text x="560" y="128" text-anchor="start">47.21  (76.39 / 47.21 = 1.618)</text>
+    <text x="560" y="150" text-anchor="start">29.18  (47.21 / 29.18 = 1.618)</text>
+    <text x="560" y="172" text-anchor="start">18.03  (29.18 / 18.03 = 1.618)</text>
+    <text x="560" y="194" text-anchor="start">11.15  (18.03 / 11.15 = 1.617)</text>
+    <text x="560" y="216" text-anchor="start"></text>
+    <text x="560" y="238" text-anchor="start">中心からの線は 200〜18.03</text>
+    <text x="560" y="260" text-anchor="start">おもな点は線の上か、</text>
+    <text x="560" y="282" text-anchor="start">列の数の足し引き。</text>
+    <text x="560" y="304" text-anchor="start">耳は 47.21 と 29.18</text>
+    <text x="560" y="326" text-anchor="start">赤 = 中心の線</text>
+  </g>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="t d">
+  <title id="t">C 一筆の N と波の尾（16px）</title>
+  <desc id="d">16px 用に細部を減らした版</desc>
+  <path d="M1.5 15V6L7.5 15V6A2 2 0 0 1 11 5A2 2 0 0 0 14.5 3.5V1" fill="none" stroke="#d34e06" stroke-width="1.7" stroke-linejoin="round"/>
+</svg>

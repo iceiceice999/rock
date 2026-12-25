@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="t d">
+  <title id="t">A 三角の面の白虎（16px）</title>
+  <desc id="d">16px 用に細部を減らした版</desc>
+  <rect width="16" height="16" rx="3" fill="#131313"/>
+  <polygon points="11,4 11,2 12,1 14,1 15,2 15,4 13.5,5.5" fill="#d3d3d3"/>
+  <polygon points="5,4 5,2 4,1 2,1 1,2 1,4 2.5,5.5" fill="#ffffff"/>
+  <polygon points="8,3 12,3 14,6 15,9 13,12 10.5,15 8,15" fill="#d3d3d3"/>
+  <polygon points="8,3 4,3 2,6 1,9 3,12 5.5,15 8,15" fill="#ffffff"/>
+  <path d="M6 4h4v1H6z" fill="#131313"/>
+  <polygon points="9,8 14,6 13,9 10,9" fill="#131313"/>
+  <polygon points="7,8 2,6 3,9 6,9" fill="#131313"/>
+  <polygon points="10,8 12,7 12,9 10,9" fill="#f47b20"/>
+  <polygon points="6,8 4,7 4,9 6,9" fill="#f47b20"/>
+  <polygon points="15,9 12,11 13.5,11.5" fill="#131313"/>
+  <polygon points="1,9 4,11 2.5,11.5" fill="#131313"/>
+  <polygon points="6,11 10,11 8,13" fill="#131313"/>
+</svg>

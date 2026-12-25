@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t d">
+  <title id="t">C 一筆の N と波の尾</title>
+  <desc id="d">N の字の最後の線が、先の上がった白虎のしっぽになる一筆のマーク</desc>
+  <g fill="none">
+    <path d="M69.48 406V106L254.89 406V176.82A70.82 70.82 0 0 1 370.85 122.25A43.77 43.77 0 0 0 442.52 88.53V61.48" stroke="#d34e06" stroke-width="43.77" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- しっぽの三本じま -->
+    <path d="M281.14 159.17L238.58 142.32M305.3 133.45L285.81 92.03M340.52 131.23L354.67 87.7" stroke="#131313" stroke-width="16.72"/>
+  </g>
+</svg>

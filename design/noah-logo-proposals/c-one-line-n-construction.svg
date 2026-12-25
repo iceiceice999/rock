@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 0 900 580" role="img" aria-labelledby="t d">
+  <title id="t">C 一筆の N と波の尾：黄金比の図</title>
+  <desc id="d">黄金比の線と数字を重ねた図</desc>
+  <!-- 長さの列: 300 / 185.41 / 114.59 / 70.82 / 43.77 / 27.05。隣どうしの比は 1.618 -->
+  <rect x="-28" width="900" height="580" fill="#fff"/>
+  <g opacity=".4">
+  <g fill="none">
+    <path d="M69.48 406V106L254.89 406V176.82A70.82 70.82 0 0 1 370.85 122.25A43.77 43.77 0 0 0 442.52 88.53V61.48" stroke="#d34e06" stroke-width="43.77" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- しっぽの三本じま -->
+    <path d="M281.14 159.17L238.58 142.32M305.3 133.45L285.81 92.03M340.52 131.23L354.67 87.7" stroke="#131313" stroke-width="16.72"/>
+  </g>
+  </g>
+  <g fill="none" stroke="#0a63c9" stroke-width="1.5">
+    <rect x="69.48" y="106" width="185.41" height="300"/>
+    <circle cx="325.71" cy="176.82" r="70.82" />
+    <circle cx="398.75" cy="88.53" r="43.77" />
+    <path d="M69.48 406V106L254.89 406V176.82A70.82 70.82 0 0 1 370.85 122.25A43.77 43.77 0 0 0 442.52 88.53V61.48" stroke="#c2185b"/>
+  </g>
+  <g font-family="monospace" font-size="13" fill="#0a63c9">
+    <text x="162.18" y="450" text-anchor="middle">横 185.41</text>
+    <text x="43.48" y="74" text-anchor="start">縦 300</text>
+    <text x="325.71" y="267.64" text-anchor="middle">大きい弧 70.82</text>
+    <text x="418.75" y="14.76" text-anchor="middle">小さい弧 43.77</text>
+  </g>
+  <g font-family="monospace" font-size="14" fill="#131313">
+    <text x="560" y="40" text-anchor="start">φ = 1.618</text>
+    <text x="560" y="62" text-anchor="start">300.00</text>
+    <text x="560" y="84" text-anchor="start">185.41  (300.00 / 185.41 = 1.618)</text>
+    <text x="560" y="106" text-anchor="start">114.59  (185.41 / 114.59 = 1.618)</text>
+    <text x="560" y="128" text-anchor="start">70.82  (114.59 / 70.82 = 1.618)</text>
+    <text x="560" y="150" text-anchor="start">43.77  (70.82 / 43.77 = 1.618)</text>
+    <text x="560" y="172" text-anchor="start">27.05  (43.77 / 27.05 = 1.618)</text>
+    <text x="560" y="194" text-anchor="start"></text>
+    <text x="560" y="216" text-anchor="start">300    N の縦</text>
+    <text x="560" y="238" text-anchor="start">185.41 N の横</text>
+    <text x="560" y="260" text-anchor="start">114.59 間の数（形には使わない）</text>
+    <text x="560" y="282" text-anchor="start">70.82  大きい弧の半径</text>
+    <text x="560" y="304" text-anchor="start">43.77  小さい弧・線の太さ</text>
+    <text x="560" y="326" text-anchor="start">27.05  しっぽの先の長さ</text>
+  </g>
+</svg>

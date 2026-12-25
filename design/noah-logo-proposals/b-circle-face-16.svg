@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="t d">
+  <title id="t">B 円と弧の白虎（16px）</title>
+  <desc id="d">16px 用に細部を減らした版</desc>
+  <circle cx="8" cy="8" r="8" fill="#d34e06"/>
+  <g fill="#fff"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="8" cy="9.5" r="5"/></g>
+  <g fill="none" stroke="#131313"><path d="M6 6.5A5.24 5.24 0 0 1 10 6.5"/><path d="M3 9.5A3 3 0 0 1 4.6 11.5M13 9.5A3 3 0 0 0 11.4 11.5"/></g>
+  <g fill="#131313"><circle cx="4" cy="4" r="1.1"/><circle cx="12" cy="4" r="1.1"/><circle cx="6" cy="9" r="1.1"/><circle cx="10" cy="9" r="1.1"/><path d="M7 11A1 1 0 0 0 9 11Z"/></g>
+</svg>
