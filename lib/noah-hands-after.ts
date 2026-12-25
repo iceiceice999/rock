@@ -322,6 +322,8 @@ export const afterDeskSends = (desk: AfterDesk | null | undefined, kind: AfterKi
 /**
  * 本人の口座の着金を読む役（読むだけ）。from・to は YYYY-MM-DD（どちらの日も入る）。返すのは BankDeposit の並び。
  * その期間の、円の着金を全部返す（途中で切らない。数の守りが、この数を使う）。返すのは、確定した着金だけ。仮の行と確定の行を、2 つの着金として返さない。
+ * 返すのは入金だけ（出金の行は入れない）。形の合わない行が 1 つでもあると、その回は 1 つも付かない。番号は、英数字と _- の 100 文字まで。
+ * 違う形の番号を使う銀行では、別の番号が同じ文字にならない形に直してから入れる。
  * 振込の相手の名前（payer）は、銀行が返した文字のまま入れる。返さない銀行では null。
  */
 export type AfterBank = { deposits: (ownerId: string, range: { from: string; to: string }) => Promise<unknown> };
