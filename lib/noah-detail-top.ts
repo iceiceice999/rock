@@ -72,6 +72,31 @@ export function noahDetailDoing({ standing, pending, now }: { standing?: { text:
   return typeof pending === 'number' && Number.isSafeInteger(pending) && pending >= 1 ? { pending } : null;
 }
 
+/** 「いま」に出してよい知らせの古さ（候補）。これより古い時は出さない。 */
+export const NOAH_DETAIL_NOTICE_MS = 24 * 3_600_000;
+/** fixed: Noah の決まった文（画面が、その言葉に訳す）。偽なら Agent が書いた文（訳さず、そのまま出す）。 */
+export type NoahDetailNotice = { text: string; at: number; fixed: boolean };
+/** 続けて任せるの返事（GET /api/noah/standing）のうち、見本 d が使う所。 */
+type StandingNotice = { agentId: string; kind: string; code: string | null; title: string; body: string; question: string | null; state: string; createdAt: number };
+/**
+ * 見本 d の「いま」に出す知らせ。本人（ownerScope）の、その Agent（agentId が同じ物）の、一番新しい 1 つだけ。
+ * 名前が似ている・同じ人の物、などの推測では結び付けない。本人の印が合わない時・開いていない時・当たる行が無い時は null（件数だけを出す）。
+ * codeText は、決まった符号の知らせ（notice）を文にする式（components/noah-standing.tsx の standingCodeText）。
+ */
+export function noahDetailStanding({ view, ownerScope, agentId, codeText, now }: { view: unknown; ownerScope: string | null; agentId: string; codeText: (code: string | null) => string | null; now: number }): NoahDetailNotice | null {
+  const v = view as { open?: unknown; ownerScope?: unknown; agents?: unknown; messages?: unknown } | null;
+  if (!ownerScope || v?.open !== true || v.ownerScope !== ownerScope || !Array.isArray(v.messages)) return null;
+  // 動いている（on）Agent だけ。止まっている・確かめが要る・一覧に無い時は「いま」と言わない。
+  if (!Array.isArray(v.agents) || !(v.agents as { agentId?: unknown; state?: unknown }[]).some((agent) => agent?.agentId === agentId && agent.state === 'on')) return null;
+  const latest = (v.messages as StandingNotice[])
+    .filter((m) => m?.agentId === agentId && m.state !== 'dropped' && Number.isFinite(m.createdAt))
+    .reduce<StandingNotice | null>((best, m) => (best && best.createdAt >= m.createdAt ? best : m), null);
+  if (!latest || now - latest.createdAt > NOAH_DETAIL_NOTICE_MS) return null;
+  const fixed = latest.kind === 'notice' ? codeText(latest.code) : latest.kind === 'ask' && latest.state === 'expired' ? codeText('ask-expired') : null;
+  const text = fixed ?? (latest.kind === 'ask' ? latest.question : latest.title || latest.body);
+  return text?.trim() ? { text, at: latest.createdAt, fixed: fixed !== null } : null;
+}
+
 /** 「つないだ人」。Pass の枚数、無ければ詳細の利用の数。1 より小さい時・数でない時は null（出さない）。 */
 export function noahDetailHolders(input: { pass?: { holders: number } | null; users?: number | null }): number | null {
   const value = input.pass ? input.pass.holders : input.users;
