@@ -5,6 +5,11 @@ import { intent } from './route.mjs';
 const OWNER = /^owner-v1:[a-f0-9]{64}$/u;
 const UTTERANCE = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 
+/** 保存は送ったが、できたか確かめられない。失敗とも、止めたとも言わない。 */
+export class Unsure extends Error {
+  constructor() { super('できたか確かめられませんでした。Noahで確かめてください。'); }
+}
+
 export async function createConfirmedAgent({ request, utterance, port, confirm }, cookie, transport = fetch, tell = () => {}) {
   if (confirm !== true || typeof request !== 'string' || !request.trim() || Array.from(request).length > 48
       || intent(request) !== 'agent' || !UTTERANCE.test(utterance ?? '') || !Number.isInteger(port)
@@ -36,18 +41,19 @@ export async function createConfirmedAgent({ request, utterance, port, confirm }
   const build = await built.json();
   const deviceBuild = readEveDeviceBuild(build.build);
   if (build.ownerScope !== ownerScope || !deviceBuild) throw new Error('Local build invalid');
-  let result;
+  let result, answered = false;
   // ここから先は、止めても保存されうる。eve.py は「止めました」と言わない。
   tell({ saving: true });
   try {
     const saved = await send(personal, { id: utterance, plan: design, confirm: true, deviceBuild }, ownerScope);
+    answered = saved.status < 500;
     if (!saved.ok) throw new Error('Agent save unavailable');
     result = await saved.json();
   } catch (error) {
     // The reply may be lost after the save. Look the same ID up once before reporting failure.
-    const again = await send(`${personal}?id=${utterance}`);
-    if (!again.ok) throw error;
-    result = await again.json();
+    const again = await send(`${personal}?id=${utterance}`).catch(() => null);
+    result = again?.ok ? await again.json().catch(() => null) : null;
+    if (!result) throw answered ? error : new Unsure();
   }
   if (result.ownerScope !== ownerScope || result.agent?.id !== utterance) throw new Error('Agent save invalid');
   return { name };

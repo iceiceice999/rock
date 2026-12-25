@@ -46,8 +46,8 @@ class Created(str):
 
 
 def created(name):
-    if not name.isprintable():
-        raise ValueError("Agent name")
+    # Already saved in Noah: a character the screen cannot show is replaced, not reported as a failure.
+    name = "".join(c if c.isprintable() else " " for c in name)
     # The device keeps 159 bytes of a message. A longer name is cut between characters.
     return Created(("つくった: " + name).encode()[:150].decode(errors="ignore"))
 
@@ -60,7 +60,8 @@ def generate(request, previous, folder, api_port=None, utterance=None, watch=Non
         said = created(step["name"])
         last_result.remember(folder if keep else None, made)
         return made, said
-    focus = build_focus(request, previous, folder)
+    # A guest never edits the timer of an earlier guest.
+    focus = build_focus(request, previous or not keep, folder)
     if focus:
         return focus
     data = last_result.refusal(steps.run(
@@ -106,6 +107,9 @@ def session(port, pool, server=None, assistant=None, api_port=None, household=No
 
     見分けは記憶の振り分けだけに使う。確定は今までどおり本体の Enter が要る。
     """
+    if household:
+        # Like previous: after a reconnect, an earlier result is continued only when asked for.
+        household.spaces.previous.clear()
     expires = 0
     pcm = pending = task = watch = None
     previous = ""
@@ -170,6 +174,8 @@ def session(port, pool, server=None, assistant=None, api_port=None, household=No
             except steps.Stopped:
                 print("Stopped by the owner", flush=True)
                 pending = who = None
+                # Only this says "stopped" on the screen. Older firmware reads the second line.
+                port.write(b"EVE STOPPED\n")
                 port.write(b"EVE FAIL\n")
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print("Eve failed:", type(exc).__name__, flush=True)

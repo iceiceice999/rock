@@ -334,7 +334,7 @@ static bool receive(char *line) {
     } else if (!strcmp(cmd, "SAVED") && mode == BUILD) change(SAVED, "Mac に保存しました");
     else if (!strncmp(cmd, "SAVED ", 6) && mode == BUILD) change(SAVED, cmd+6);
     else if (!strncmp(cmd, "TRY ", 4) && mode == BUILD && strlen(cmd+4)<sizeof(message)) change(BUILD, cmd+4);
-    else if (!strcmp(cmd, "FAIL") && mode == BUILD && stopping) change(ERROR, "止めました");
+    else if (!strcmp(cmd, "STOPPED") && mode == BUILD) change(ERROR, "止めました");
     else if (!strcmp(cmd, "FAIL") && (mode == BUILD || mode == DECODE)) change(ERROR, "処理失敗・再試行");
     return true;
 }

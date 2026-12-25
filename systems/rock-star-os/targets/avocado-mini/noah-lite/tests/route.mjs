@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { editing, intent, making, ranked } from '../route.mjs';
-import { createConfirmedAgent } from '../agent.mjs';
+import { createConfirmedAgent, Unsure } from '../agent.mjs';
 import { noahModel } from '../../../../../../lib/noah-model-catalog.mjs';
 
 for (const [text, route] of [
@@ -92,6 +92,13 @@ for (const text of ['作ってくれた係を直して', 'エージェントを�
   };
   assert.equal((await createConfirmedAgent(request, 'synthetic', lost)).name, '文章を整える');
   assert.equal(posts, 1);
+  // The answer and the second look are both lost: neither made nor failed.
+  const silent = async (url, init) => {
+    if (url.endsWith('build-agent')) return fake(url, init);
+    if (init.method === 'POST' || url.includes('?id=')) throw new Error('offline');
+    return Response.json({ ownerScope, agents: [] });
+  };
+  await assert.rejects(createConfirmedAgent(request, 'synthetic', silent), Unsure);
   const refused = async (url, init) => init.method === 'POST' && !url.endsWith('build-agent') ? Response.json({}, { status: 409 })
     : url.includes('?id=') ? Response.json({}, { status: 404 }) : url.endsWith('build-agent') ? fake(url, init) : Response.json({ ownerScope, agents: [] });
   await assert.rejects(createConfirmedAgent(request, 'synthetic', refused), /save unavailable/);

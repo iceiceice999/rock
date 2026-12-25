@@ -303,6 +303,7 @@ class EveSessionTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.calls, self.rest = [], []
+        self.real_generate = eve.generate
         def generate(request, previous, folder, *rest):
             self.rest.append(rest)
             self.calls.append((request, previous, folder))
@@ -390,6 +391,24 @@ class EveSessionTest(unittest.TestCase):
             self.run_session(listener, ["文章を整える係を作って", "短く直して", "短く直して"], [b"EVE BUILD"] * 3)
         self.assertEqual([c[1] for c in self.calls], ["", "", made])
         self.assertIn("EVE SAVED つくった: 整える\n".encode(), self.sent)
+
+    def test_a_reconnect_forgets_the_draft_in_memory(self):
+        listener = self.listener([full(probe(.8, .1)), full(probe(.8, .1))])
+        hear = listener.hear
+        self.run_session(listener, ["タイマー作って"], [b"EVE BUILD"])
+        listener.hear = hear
+        self.run_session(listener, ["短く直して"], [b"EVE BUILD"])
+        self.assertEqual([c[1] for c in self.calls], ["", ""])
+
+    def test_a_guest_never_edits_the_timer_of_an_earlier_guest(self):
+        seen = []
+        def focus(request, previous, folder):
+            seen.append(bool(previous))
+            return "card", "ok"
+        with patch.object(self.eve, "build_focus", focus):
+            for keep in (True, False):
+                self.real_generate("15分に変えて", "", self.base, keep=keep)
+        self.assertEqual(seen, [False, True])
 
     def test_continuing_after_a_reconnect_opens_only_ones_own_result(self):
         lr = self.eve.last_result

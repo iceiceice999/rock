@@ -63,13 +63,16 @@ let input = '';
 for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk;
 const { request, previous, apiPort, utterance } = JSON.parse(input);
 if (intent(request, previous) === 'agent') {
-  const { createConfirmedAgent } = await import('./agent.mjs');
+  const { createConfirmedAgent, Unsure } = await import('./agent.mjs');
   try {
     const { name } = await createConfirmedAgent({ request, utterance, port: apiPort, confirm: true }, process.env.NOAH_LOCAL_COOKIE, fetch, report);
     process.stdout.write(JSON.stringify({ task: 'agent', model: 'device', content: name }));
-  } catch {
-    process.stderr.write('自分用Agentを作れませんでした。\n');
-    process.exitCode = 1;
+  } catch (error) {
+    if (error instanceof Unsure) process.stdout.write(JSON.stringify({ task: 'refused', message: error.message }));
+    else {
+      process.stderr.write('自分用Agentを作れませんでした。\n');
+      process.exitCode = 1;
+    }
   }
 } else {
   await generate(request, previous);

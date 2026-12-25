@@ -333,6 +333,13 @@ assert ("EVE SAVED " + left + "\n").encode() in peer.sent and not pool.watch.sto
 assert len(("EVE SAVED " + left).encode()) < 160 and spoken == [left]
 peer, pool = working([b"EVE STOP", b"FINISH", b""], lambda pool: pool.open.set_exception(watch.Stopped()))
 assert pool.watch.stop.is_set() and peer.sent.count(b"EVE FAIL\n") == 1 and b"EVE SAVED\n" not in peer.sent
+assert b"EVE STOPPED\n" in peer.sent
+# A stop after the save began, with no answer: never shown as stopped, and the owner is told to look in Noah.
+spoken.clear()
+unsure = "できたか確かめられませんでした。Noahで確かめてください。"
+peer, pool = working([b"EVE STOP", b"FINISH", b""], lambda pool: pool.open.set_exception(last_result.Refused(unsure)))
+assert b"EVE STOPPED\n" not in peer.sent and b"EVE FAIL\n" in peer.sent and spoken == [unsure]
+assert eve.created("文章\u3000整理") == "つくった: 文章 整理"
 
 
 def child(body, stop_after=None):
