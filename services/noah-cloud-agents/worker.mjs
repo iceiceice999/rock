@@ -136,7 +136,7 @@ export class NoahCloudBudget extends DurableObject {
         state.neurons += input.neurons;
         state.ownerNeurons[input.owner] = used + input.neurons;
         const lease = state.leases[input.id];
-        if (lease?.standing) state.standing = { jobs: state.standing?.jobs ?? 0, neurons: (state.standing?.neurons ?? 0) + input.neurons };
+        if (lease?.standing || input.standing === true) state.standing = { jobs: state.standing?.jobs ?? 0, neurons: (state.standing?.neurons ?? 0) + input.neurons };
         if (lease?.reserve) lease.reserve = Math.max(0, lease.reserve - input.neurons);
         if (reward && rewardKey && used + input.neurons > quota.ownerDailyNeurons && reward.earned > reward.spent) {
           spendTigerReward(reward, used, input.neurons, quota.ownerDailyNeurons);
@@ -271,7 +271,7 @@ export class NoahCloudJob extends DurableObject {
         }
         const at = Date.now();
         const deadlineAt = input.trial ? Math.min(at + input.trial.ms, input.trial.expiresAt) : at + limits.seconds * 1000;
-        const job = { id: input.id, owner: input.owner, profile: input.profile, version: profiles[input.profile].version, distribution: profiles[input.profile].sha256, mode: input.mode, ...(input.purpose ? { purpose: input.purpose } : {}), ...modelIdentity, ...(input.trial ? { trial: input.trial } : {}), fingerprint, prompt: input.prompt, receipt: input.receipt, state: 'queued', createdAt: at, deadlineAt, calls: 0 };
+        const job = { id: input.id, owner: input.owner, profile: input.profile, version: profiles[input.profile].version, distribution: profiles[input.profile].sha256, mode: input.mode, ...(input.purpose ? { purpose: input.purpose } : {}), ...modelIdentity, ...(input.trial ? { trial: input.trial } : {}), ...(input.standing === true ? { standing: true } : {}), fingerprint, prompt: input.prompt, receipt: input.receipt, state: 'queued', createdAt: at, deadlineAt, calls: 0 };
         await this.ctx.storage.put('job', job); await this.ctx.storage.setAlarm(job.deadlineAt);
         await this.schedule(job);
         return json(this.view(job), 202);
@@ -285,7 +285,7 @@ export class NoahCloudJob extends DurableObject {
     else if (!terminal(job.state) && !this.running) await this.recover(job);
     job = await this.ctx.storage.get('job'); return json(this.view(job));
   }
-  view({ owner: _owner, personalProject: _personalProject, prompt: _prompt, fingerprint: _fingerprint, receipt: _receipt, delivered: _delivered, trial: _trial, startedAt: _startedAt, ...job }) { return job; }
+  view({ owner: _owner, personalProject: _personalProject, prompt: _prompt, fingerprint: _fingerprint, receipt: _receipt, delivered: _delivered, trial: _trial, startedAt: _startedAt, standing: _standing, ...job }) { return job; }
   async schedule() { this.running = true; this.ctx.waitUntil(this.execute().finally(() => { this.running = false; })); }
   async recover() { await this.end('unknown', '実行環境が再起動しました。結果を確認できないため再実行していません。'); }
   async stopRuntime(state) { await this.ctx.container.destroy(state); }

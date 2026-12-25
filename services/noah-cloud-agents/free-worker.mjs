@@ -125,7 +125,7 @@ export class NoahFreeCloudJob extends NoahCloudJob {
     });
     if (!job) return;
     try {
-      const response = await this.env.BUDGET.getByName('global').fetch('https://runtime.internal/', { method: 'POST', body: JSON.stringify({ action: 'use', id: `${job.owner}:${job.id}`, owner: job.owner, neurons: used.neurons }) });
+      const response = await this.env.BUDGET.getByName('global').fetch('https://runtime.internal/', { method: 'POST', body: JSON.stringify({ action: 'use', id: `${job.owner}:${job.id}`, owner: job.owner, neurons: used.neurons, ...(job.standing ? { standing: true } : {}) }) });
       await response.body?.cancel();
     } catch { /* 数え損ねても、依頼の結果は捨てない。取り置きは、依頼が終わると外れる。 */ }
   }
