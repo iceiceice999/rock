@@ -286,19 +286,23 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   const payloadSha256 = await sha256(JSON.stringify(payload));
   const payloadCipher = await deps.cipher.seal(ctx.ownerId, afterPayloadAad(ctx.callId), payload);
   const perDay = reply ? L.repliesPerDay : L.deliveriesPerDay;
+  const now = deps.now ?? Date.now;
   let added: boolean;
   try {
     if (await deps.store.count(ctx.ownerId, ctx.agentId, kind, ctx.now - 86_400_000) >= perDay) return inside(AFTER_TEXT.cap);
-    added = await deps.store.add({ callId: ctx.callId, kind, source: input.source, order: input.order, item: input.item, way, why, payloadCipher, payloadSha256, state: way === 'auto' ? 'sending' : 'waiting_owner', now: ctx.now, perDay });
+    added = await deps.store.add({ callId: ctx.callId, kind, source: input.source, order: input.order, item: input.item, way, why, payloadCipher, payloadSha256, state: way === 'auto' ? 'sending' : 'waiting_owner', now: ctx.now, perDay, at: now() });
   } catch (error) { if (error instanceof NoahHandsUnavailable) return inside(AFTER_TEXT.setup); throw error; }
-  if (!added) return inside(AFTER_TEXT.duplicate);
+  if (!added) {
+    // 門を通った後（相手の文を読んでいる間・検収の間）に、本人が委任状を止めた・ブレーキが掛かった。送らない。
+    if (way === 'auto' && !await deps.store.sendable(ctx.callId, now())) return inside(AFTER_TEXT.stopped);
+    return inside(AFTER_TEXT.duplicate);
+  }
   const tell = () => deps.notice?.(ctx.ownerId, ctx.agentId, afterNoticeKey(ctx.callId)).catch(() => undefined);
   if (way === 'owner') {
     await tell();
     return { state: 'pending', summary: reply ? AFTER_TEXT.ownerReply : AFTER_TEXT.ownerDelivery };
   }
   // ここから先は、鍵を取れた 1 つだけが通る。売り場へ送るのは、この 1 回だけ。
-  const now = deps.now ?? Date.now;
   let out: 'sent' | 'failed' | 'unknown';
   try {
     const answer = await deskAnswer(() => desk!.send!({ ownerId: ctx.ownerId, kind, order: input.order, item: input.item, text, key: ctx.callId }), deps.deskTimeoutMs);

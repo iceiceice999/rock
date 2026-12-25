@@ -29,14 +29,23 @@ const itemOf = (r: Row): AfterItemRow => ({
   cipher: typeof r.payload_cipher === 'string' ? r.payload_cipher : null, sha256: str(r.payload_sha256), state: str(r.state) as AfterItemState,
   checks: Number(r.checks), checkAfter: r.check_after === null || r.check_after === undefined ? null : Number(r.check_after), createdAt: Number(r.created_at), expiresAt: Number(r.expires_at),
 });
+/** 手の記録（別名 c の行）の、本人・売り場に、今も掛かっているブレーキがある。at は、今の時刻を表す SQL。 */
+const BRAKED = (at: string) => `EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn(at)}
+        AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination))`;
+/**
+ * 手の記録（別名 c の行）の委任状が、まだ生きていて、ブレーキが無い。bind は now の 1 つ。Noah が自分で送る 1 件を足す、同じ文の中で見る
+ * （門を通った後、相手の文を読んでいる間・検収の間に、本人が止めた時と、ブレーキが掛かった時に、送らない）。
+ * 出し直した委任状では、送らない（前の委任状は止まっている）。委任状の番号が無い行は、門からは来ない。その時も、その Agent の生きている委任状が要る。
+ */
+const SENDABLE = `EXISTS (SELECT 1 FROM noah_mandates m JOIN (SELECT ? AS at) n WHERE m.owner_id = c.owner_id AND m.agent_id = c.agent_id AND m.id = coalesce(c.mandate_id, m.id)
+      AND m.revoked_at IS NULL AND m.expires_at > n.at AND NOT ${BRAKED('n.at')})`;
 /**
  * 生きている委任状があり、その売り場に掛かっているブレーキが無い。bind は now の 1 つ。見るのは、本人の一覧に出す前だけ。
  * 本人の答え（ownerReport）を受ける時は見ない: 本人が売り場でもう送った事は、委任状を止めた後でも・ブレーキの間でも、起きた事なので、そのまま受ける。
  */
 const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id JOIN (SELECT ? AS at) n
     WHERE c.id = noah_hand_after_items.call_id AND c.owner_id = noah_hand_after_items.owner_id AND m.revoked_at IS NULL AND m.expires_at > n.at
-      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn('n.at')}
-        AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
+      AND NOT ${BRAKED('n.at')})`;
 
 export type { AfterPayment } from './noah-hands-after.ts';
 const PAYMENT = 'id, owner_id, agent_id, source, order_key, gross_yen, fee_yen, bank_yen, paid_on, posted_on, reconciled_at';
@@ -87,13 +96,20 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
     /**
      * 1 件を足す。手の記録が claimed で、その手の行の時だけ。同じ鍵（本人・種類・売り場・受注・番号）がもう在れば、足さない（false）。
      * 数の上限も、同じ 1 つの文で見る（同時に来ても、上限を超えて入らない）。
+     * Noah が自分で送る 1 件（sending）は、足す時に、生きている委任状があり、ブレーキが無い時だけ（SENDABLE）。at は、足す時の時刻（省くと now）。
      */
-    async add(input: { callId: string; kind: AfterKind; source: string; order: string; item: string; way: AfterWay; why: AfterWhy | null; payloadCipher: string; payloadSha256: string; state: 'sending' | 'waiting_owner'; now: number; perDay: number }): Promise<boolean> {
+    async add(input: { callId: string; kind: AfterKind; source: string; order: string; item: string; way: AfterWay; why: AfterWhy | null; payloadCipher: string; payloadSha256: string; state: 'sending' | 'waiting_owner'; now: number; perDay: number; at?: number }): Promise<boolean> {
+      const sending = input.state === 'sending';
       return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_after_items (call_id, owner_id, agent_id, kind, source, order_key, item_key, way, why, payload_cipher, payload_sha256, state, checks, check_after, created_at, expires_at)
         SELECT c.id, c.owner_id, c.agent_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ? FROM noah_hand_calls c WHERE c.id = ? AND c.state = 'claimed' AND c.hand = ? AND c.destination = ?
-          AND (SELECT count(*) FROM noah_hand_after_items n WHERE n.owner_id = c.owner_id AND n.agent_id = c.agent_id AND n.kind = ? AND n.created_at > ?) < ?
+          AND (SELECT count(*) FROM noah_hand_after_items n WHERE n.owner_id = c.owner_id AND n.agent_id = c.agent_id AND n.kind = ? AND n.created_at > ?) < ?${sending ? ` AND ${SENDABLE}` : ''}
         ON CONFLICT DO NOTHING`).bind(input.kind, input.source, input.order, input.item, input.way, input.why, input.payloadCipher, input.payloadSha256, input.state, input.now, input.now + L.ownerWaitMs,
-        input.callId, AFTER_KIND_HAND[input.kind], input.source, input.kind, input.now - 86_400_000, input.perDay).run()) > 0);
+        input.callId, AFTER_KIND_HAND[input.kind], input.source, input.kind, input.now - 86_400_000, input.perDay, ...(sending ? [input.at ?? input.now] : [])).run()) > 0);
+    },
+    /** その手の記録で、今、Noah が自分で送ってよいか（add が入らなかった理由を分ける時に見る。条件は add と同じ）。 */
+    async sendable(callId: string, at: number): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      return read(async () => !!await d.prepare(`SELECT 1 AS found FROM noah_hand_calls c WHERE c.id = ? AND ${SENDABLE}`).bind(callId, at).first(), false);
     },
     /** 終わりの状態へ進める（1 回だけ）。手の記録も進める。文の暗号は消す。進めた時 true。 */
     async finish(callId: string, from: readonly AfterItemState[], to: 'sent' | 'failed' | 'declined' | 'expired', now: number): Promise<boolean> {
