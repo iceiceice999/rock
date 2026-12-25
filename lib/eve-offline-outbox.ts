@@ -16,7 +16,7 @@
 export const EVE_OFFLINE_OUTBOX_LIMITS = Object.freeze({
   /** ためられる数（本人ごと）。超えた物は断る（古い物を黙って捨てない）。 */
   waiting: 100,
-  /** 終わった物も含めた、端末の記録の数と、終わった物の鍵を残す時間。 */
+  /** 終わった物も含めた、端末の記録の数と、終わった物の鍵を残す時間（期限がこれより先なら、期限まで残す）。 */
   records: 1000,
   keepMs: 90 * 86_400_000,
   /** 1 回の送信を待つ時間。leaseMs は、これより長くする。 */
@@ -65,7 +65,7 @@ export type EveOutboxDeps = {
   gate: (item: EveOutboxItem) => Promise<'allow' | 'deny' | 'wait'>;
   /** item.key を、送り先へ同じ物の鍵として渡す。 */
   send: (item: EveOutboxItem, signal: AbortSignal) => Promise<EveSendResult>;
-  /** 結果不明の物が届いたかを読む。absent は、送り先が「届いていない」と言い切れる時だけ返す。 */
+  /** 結果不明の物が届いたかを読む。分からない間は、その物の期限まで、同じ送り先の後ろの物を待たせる。absent は、送り先が「届いていない」と言い切れる時だけ返す。 */
   check?: (item: EveOutboxItem) => Promise<'sent' | 'absent' | 'unknown'>;
   now?: () => number;
 };
@@ -86,6 +86,14 @@ export function createEveOfflineOutbox(deps: EveOutboxDeps) {
     .filter(item => item.ownerScope === scope && item.state === 'waiting' && item.expiresAt <= now())
     .map(item => { finish(item, 'expired'); return item.key; });
 
+  /** 間をあけてやり直す。回数を使い切ったら、その送り先を止める。 */
+  const again = (item: EveOutboxItem, book: EveOutboxBook, report: EveFlushReport) => {
+    finish(item, 'waiting');
+    const wait = L.retryMs[item.attempts++];
+    if (wait !== undefined) { item.nextAt = now() + wait; return; }
+    book.stopped.push({ ownerScope: item.ownerScope, destination: item.destination }); report.stopped.push(item.destination);
+  };
+
   /** 今の状態が from の時だけ直す。ほかの場所が先に進めた物は触らない。 */
   const move = (key: string, from: EveOutboxState, edit: (item: EveOutboxItem, book: EveOutboxBook) => void, attemptId?: string) => store.update(book => {
     const item = book.items.find(entry => entry.key === key);
@@ -104,16 +112,16 @@ export function createEveOfflineOutbox(deps: EveOutboxDeps) {
   }
 
   return {
-    /** ためる。same: 同じ物がもうある（送った後も）。conflict: 同じ鍵で中身が違う。 */
-    async add(input: EveOutboxInput): Promise<'added' | 'same' | 'conflict' | 'full' | 'expired'> {
+    /** ためる。same: 同じ物がもうある（state は今の状態。waiting と sending のほかは、もう送る予定が無い）。conflict: 同じ鍵で中身が違う。 */
+    async add(input: EveOutboxInput): Promise<'added' | { result: 'same'; state: EveOutboxState } | 'conflict' | 'full' | 'expired'> {
       const text = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 512;
       if (!(SEND_STEPS as readonly string[]).includes(input.step) || ![input.ownerScope, input.destination, input.target, input.ref].every(text)
         || !/^[0-9a-f]{64}$/u.test(input.sha256) || !Number.isSafeInteger(input.expiresAt)) throw Error('外へ送る物を確認できません。');
       return store.update(book => {
         const at = now(), key = eveOutboxKey(input);
-        book.items = book.items.filter(item => ['waiting', 'sending', 'unknown'].includes(item.state) || at - item.at < L.keepMs);
+        book.items = book.items.filter(item => ['waiting', 'sending', 'unknown'].includes(item.state) || at < Math.max(item.at + L.keepMs, item.expiresAt));
         const old = book.items.find(item => item.key === key);
-        if (old) return old.sha256 === input.sha256 ? 'same' : 'conflict';
+        if (old) return old.sha256 === input.sha256 ? { result: 'same', state: old.state } : 'conflict';
         if (input.expiresAt <= at) return 'expired';
         if (book.items.length >= L.records || eveOutboxWaiting(book, input.ownerScope, at) >= L.waiting) return 'full';
         const { ownerScope, step, destination, target, ref, sha256, expiresAt } = input;
@@ -144,10 +152,9 @@ export function createEveOfflineOutbox(deps: EveOutboxDeps) {
       });
       if (deps.check) for (const item of doubtful) {
         let answer: 'sent' | 'absent' | 'unknown';
-        // 確かめる事もできない間は、同じ送り先の後ろの物に追い越させない。
-        try { answer = await deps.check(item); } catch { held.add(item.destination); continue; }
+        try { answer = await deps.check(item); } catch { continue; }
         if (answer === 'sent' && await move(item.key, 'unknown', entry => finish(entry, 'sent'))) report.sent.push(item.key);
-        if (answer === 'absent') await move(item.key, 'unknown', entry => finish(entry, 'waiting'));
+        if (answer === 'absent') await move(item.key, 'unknown', (entry, book) => again(entry, book, report));
       }
 
       for (;;) {
@@ -157,9 +164,10 @@ export function createEveOfflineOutbox(deps: EveOutboxDeps) {
           const mine = book.items.filter(item => item.ownerScope === ownerScope);
           if (mine.some(item => item.state === 'sending')) return 'busy';
           for (const entry of book.stopped) if (entry.ownerScope === ownerScope) held.add(entry.destination);
-          for (const item of mine.filter(entry => entry.state === 'waiting').sort((a, b) => a.seq - b.seq)) {
+          for (const item of mine.filter(entry => entry.state === 'waiting' || (entry.state === 'unknown' && entry.expiresAt > now())).sort((a, b) => a.seq - b.seq)) {
             if (held.has(item.destination)) continue;
-            if (item.nextAt <= now()) return structuredClone(item);
+            // 結果不明の物は送らない。届いていなければ先に送り直す物なので、後ろの物に追い越させない。
+            if (item.state === 'waiting' && item.nextAt <= now()) return structuredClone(item);
             held.add(item.destination);
           }
           return null;
@@ -181,20 +189,21 @@ export function createEveOfflineOutbox(deps: EveOutboxDeps) {
           return structuredClone(item);
         });
         if (!taken) continue;
+        // 保存している間に端末が眠った時は、期限か、送ってよい印が切れている。まだ送っていないので、戻すだけでよい。
+        if (now() >= taken.expiresAt || now() >= (taken.leaseUntil ?? 0)) {
+          await move(taken.key, 'sending', item => {
+            if (item.expiresAt > now()) finish(item, 'waiting'); else { finish(item, 'expired'); report.expired.push(item.key); }
+          }, attemptId);
+          continue;
+        }
 
         const result = await sendOnce(taken);
         await move(taken.key, 'sending', (item, book) => {
           if (result === 'sent') { finish(item, 'sent'); report.sent.push(item.key); }
           else if (result === 'rejected') { finish(item, 'failed'); report.failed.push(item.key); }
           else if (result === 'unknown') { finish(item, 'unknown'); report.unknown.push(item.key); }
-          else {
-            finish(item, 'waiting');
-            if (result === 'retry') {
-              const wait = L.retryMs[item.attempts++];
-              if (wait !== undefined) item.nextAt = now() + wait;
-              else { book.stopped.push({ ownerScope, destination: item.destination }); report.stopped.push(item.destination); }
-            }
-          }
+          else if (result === 'retry') again(item, book, report);
+          else finish(item, 'waiting');
         }, attemptId);
         if (result === 'retry') held.add(taken.destination);
         if (result === 'offline') { report.offline = true; return report; }

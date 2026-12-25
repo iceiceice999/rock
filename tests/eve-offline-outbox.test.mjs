@@ -49,11 +49,11 @@ void test('acceptance 5: saved sends go out once each, in order, after reconnect
 void test('the same item is kept once, even after it was sent, and its content cannot be swapped', async () => {
   const w = world(); w.online = true;
   assert.equal(await w.box.add(item('1')), 'added');
-  assert.equal(await w.box.add(item('1')), 'same');
+  assert.deepEqual(await w.box.add(item('1')), { result: 'same', state: 'waiting' });
   assert.equal(await w.box.add(item('1', { sha256: 'b'.repeat(64) })), 'conflict');
   assert.equal(await w.box.add(item('1', { step: 'deliver' })), 'added', 'delivering is a different send from applying');
   await w.box.flush('owner-a');
-  assert.equal(await w.box.add(item('1')), 'same');
+  assert.deepEqual(await w.box.add(item('1')), { result: 'same', state: 'sent' });
   await w.box.flush('owner-a');
   assert.deepEqual(w.delivered, ['1', '1']);
 });
@@ -74,7 +74,7 @@ void test('two tabs flushing at the same moment send each item once', async () =
 async function crashed(check) {
   const shared = storage(), locks = lockManager(), store = deviceEveOutboxStore({ storage: () => shared, locks: () => locks });
   const before = world({ store }); before.online = true;
-  await before.box.add(item('1')); await before.box.add(item('2'));
+  await before.box.add(item('1')); await before.box.add(item('2', { expiresAt: START + 48 * HOUR }));
   let reached; const sending = new Promise(resolve => { reached = resolve; });
   let settle; before.send = entry => { before.delivered.push(entry.target); reached(); return new Promise(resolve => { settle = resolve; }); };
   const lostRun = before.box.flush('owner-a'); await sending;
@@ -82,14 +82,16 @@ async function crashed(check) {
   return { before, after, end: async () => { before.online = false; settle('sent'); await lostRun; } };
 }
 
-void test('a crash after the send left does not send again; without an answer it stays unknown', async () => {
+void test('a crash after the send left does not send again; without an answer it holds the ones behind until its own deadline', async () => {
   const { after, end } = await crashed();
   assert.equal((await after.box.flush('owner-a')).busy, true, 'the other place may still be sending');
   after.at += LIMITS.leaseMs;
   const report = await after.box.flush('owner-a');
   assert.deepEqual(report.unknown, [eveOutboxKey(item('1'))]);
   after.at += HOUR; await after.box.flush('owner-a');
-  assert.deepEqual(after.delivered, ['1', '2']);
+  assert.deepEqual(after.delivered, ['1'], 'item 2 does not overtake the doubtful one');
+  after.at = START + 24 * HOUR; await after.box.flush('owner-a');
+  assert.deepEqual(after.delivered, ['1', '2'], 'past its deadline item 1 can never be sent, so item 2 may go');
   assert.deepEqual(await after.states(), { 1: 'unknown', 2: 'sent' });
   await end();
 });
@@ -105,8 +107,13 @@ void test('after a crash the destination is asked: arrived is closed, absent is 
   absent.after.delivered.length = 0; // 実は届いていなかった
   await absent.after.box.flush('owner-a');
   assert.deepEqual(absent.after.delivered, [], 'nothing overtakes the doubtful one');
+  answer = () => 'unknown';
+  await absent.after.box.flush('owner-a');
+  assert.deepEqual(absent.after.delivered, [], 'an unclear answer holds them too');
   answer = () => 'absent';
   await absent.after.box.flush('owner-a');
+  assert.deepEqual(absent.after.delivered, [], 'waits before sending again');
+  absent.after.at += MINUTE; await absent.after.box.flush('owner-a');
   assert.deepEqual(absent.after.delivered, ['1', '2']);
   await absent.end();
 });
@@ -117,6 +124,71 @@ void test('a send that throws is unknown and ends the round, so a dropped line d
   w.send = () => { throw new TypeError('Failed to fetch'); };
   await w.box.flush('owner-a');
   assert.deepEqual(await w.states(), { 1: 'unknown', 2: 'waiting' });
+});
+
+/** 「送っている」と書いた直後に、端末が ms だけ眠る保存先。 */
+function sleepy(ms) {
+  const w = world(), inner = w.deps.store; let slept = false;
+  w.box = createEveOfflineOutbox({ ...w.deps, store: { async update(edit) {
+    const result = await inner.update(edit);
+    if (!slept && w.book.items.some(entry => entry.state === 'sending')) { slept = true; w.at += ms; }
+    return result;
+  } } });
+  w.online = true; return w;
+}
+
+void test('sleeping right after the send was recorded: a passed deadline is never sent', async () => {
+  const w = sleepy(48 * HOUR);
+  await w.box.add(item('1'));
+  const report = await w.box.flush('owner-a');
+  assert.deepEqual([w.delivered, await w.states(), report.expired], [[], { 1: 'expired' }, [eveOutboxKey(item('1'))]]);
+});
+
+void test('sleeping past the lease: the gate is asked again and the item is sent once', async () => {
+  const w = sleepy(LIMITS.leaseMs);
+  await w.box.add(item('1'));
+  await w.box.flush('owner-a');
+  assert.deepEqual([w.gated, w.delivered, await w.states()], [['1', '1'], ['1'], { 1: 'sent' }]);
+});
+
+void test('sleeping past the lease does not take back an item another place has already judged', async () => {
+  const w = world(), inner = w.deps.store; let slept = false;
+  const box = createEveOfflineOutbox({ ...w.deps, store: { async update(edit) {
+    const result = await inner.update(edit);
+    if (!slept && w.book.items.some(entry => entry.state === 'sending')) { slept = true; w.at += LIMITS.leaseMs; await w.box.flush('owner-a'); }
+    return result;
+  } } });
+  w.online = true; await box.add(item('1')); await box.flush('owner-a');
+  assert.deepEqual([w.delivered, await w.states()], [[], { 1: 'unknown' }]);
+});
+
+void test('a sent item with a deadline beyond the keeping time is remembered until that deadline', async () => {
+  const w = world(), DAY = 24 * HOUR, far = item('1', { expiresAt: START + 200 * DAY }); w.online = true;
+  await w.box.add(far); await w.box.flush('owner-a');
+  w.at = START + 199 * DAY;
+  assert.deepEqual(await w.box.add(far), { result: 'same', state: 'sent' });
+  w.at = START + 200 * DAY;
+  assert.equal(await w.box.add(far), 'expired');
+  assert.deepEqual(w.delivered, ['1']);
+});
+
+void test('adding a denied or expired item again tells the caller it will not be sent', async () => {
+  const w = world(); w.online = true; w.gate = 'deny';
+  await w.box.add(item('denied')); await w.box.flush('owner-a');
+  assert.deepEqual(await w.box.add(item('denied')), { result: 'same', state: 'failed' });
+  await w.box.add(item('late')); w.at += 24 * HOUR; await w.box.flush('owner-a');
+  assert.deepEqual(await w.box.add(item('late')), { result: 'same', state: 'expired' });
+});
+
+void test('answers of absent use up the same retries as failures, then stop the destination', async () => {
+  const w = world({ check: async () => 'absent' }); w.online = true;
+  let tries = 0; w.send = () => { tries++; throw new TypeError('Failed to fetch'); };
+  await w.box.add(item('1'));
+  for (let n = 0; n < 20; n++) await w.box.flush('owner-a');
+  assert.equal(tries, 1, 'no time has passed');
+  const stopped = [];
+  for (let n = 0; n < 200; n++) { w.at += MINUTE; stopped.push(...(await w.box.flush('owner-a')).stopped); }
+  assert.equal(tries, 4); assert.deepEqual(stopped, ['market-a']);
 });
 
 void test('a temporary failure waits 1, 5 and 30 minutes, holds only its own destination, then stops it until resumed', async () => {
