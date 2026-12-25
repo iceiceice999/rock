@@ -5,6 +5,7 @@
  * - 並びは、合格の数（多い順）→ 例題 1 問あたりの費用（安い順。分からない物は後ろ）→ 名前。
  *   掲載の段は、並べる時に見ない（お金で順位は変えない）。掲載枠の札を付けるだけ。
  * - 例題の組が今の物と違う古い記録は、shelfCandidates と同じく、測っていない物として扱う。
+ * - 今の例題で測ったモデルが 1 つも無い間は、画面へ何も渡さない（eveShelfMeasuredResults。W-eve-model-shelf-2 の数字が入るまで、一覧を出さない）。
  * - 費用・掲載の段・入金の記録の番号は、返さない（この結果は、利用者の画面へ渡す）。
  */
 import { shelfSponsorTier, type ShelfLedger, type ShelfLedgerExam, type ShelfPlace } from './eve-shelf-ledger.ts';
@@ -62,4 +63,10 @@ export function eveShelfResults(ledger: ShelfLedger, onDate: string): EveShelfRe
     if (a.cost !== b.cost) return a.cost === null ? 1 : b.cost === null ? -1 : a.cost - b.cost;
     return byText(a.result.modelRef, b.result.modelRef) || byText(a.result.place, b.result.place);
   }).map(({ result }) => result);
+}
+
+/** 画面へ渡す結果。測ったモデルが 1 つも無い間は undefined（一覧そのものを出さない）。1 つでもあれば、測っていないモデルも並べる。 */
+export function eveShelfMeasuredResults(ledger: ShelfLedger, onDate: string): EveShelfResult[] | undefined {
+  const results = eveShelfResults(ledger, onDate);
+  return results.some((result) => result.measured) ? results : undefined;
 }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { screen } from './fixtures/noah/screen.mjs';
-import { eveShelfResults } from '../lib/eve-shelf-results.ts';
+import { eveShelfMeasuredResults, eveShelfResults } from '../lib/eve-shelf-results.ts';
 import { readShelfLedger } from '../lib/eve-shelf-ledger.ts';
 import { NOAH_ENGINEERING_EVE_MESSAGES } from '../lib/noah-i18n-engineering-eve.ts';
 
@@ -65,6 +65,15 @@ void test('画面へ渡す結果に、費用・掲載の段・入金の記録の
   assert.doesNotMatch(text, /secret-receipt|98765|tier|cost|yen/i);
 });
 
+void test('測った数字が 1 つも無い間は、画面へ何も渡さない。1 つでも入れば、測っていないモデルも並ぶ', () => {
+  assert.equal(eveShelfMeasuredResults(ledger([]), ON), undefined);
+  const old = row('extract', 'two', exam(10, 1, { examSetSha256: OLD }));
+  for (const sponsors of [[], [sponsor('one', 100)]]) assert.equal(eveShelfMeasuredResults(ledger([row('extract', 'one', null), old], sponsors), ON), undefined);
+  const some = ledger([row('extract', 'one', null), row('extract', 'three', exam(0)), old]);
+  assert.deepEqual(eveShelfMeasuredResults(some, ON), eveShelfResults(some, ON));
+  assert.equal(eveShelfMeasuredResults(some, ON).length, 3);
+});
+
 const visit = { token: 'token', owner: 'owner', chat: 'chat-0001', expires: Date.UTC(2100, 0, 1), available: [{ id: 'one', label: 'モデル 1' }] };
 async function panel(results, locale) {
   const ui = screen({ locale, storage: { 'noah.eve.timeline-model': JSON.stringify(visit) }, fetch: () => ({ body: { ownerScope: 'owner', connections: [] } }) });
@@ -99,7 +108,7 @@ void test('受入 5: LLM のタブの部品に、モデルごとの例題の合�
 });
 
 void test('受入 5: 頁からタブの部品まで、今の台帳の結果が渡っている', () => {
-  assert.match(read('app/noah/page.tsx'), /shelfResults=\{shelf \? eveShelfResults\(shelf\.ledger, shelf\.onDate\) : undefined\}/);
+  assert.match(read('app/noah/page.tsx'), /shelfResults=\{shelf \? eveShelfMeasuredResults\(shelf\.ledger, shelf\.onDate\) : undefined\}/);
   assert.match(read('components/noah-home.tsx'), /<NoahPinHome [^\n]*shelfResults=\{shelfResults\}/);
   assert.match(read('components/noah-pin-home.tsx'), /<NoahTimelineModels [^\n]*results=\{shelfResults\}/);
 });
