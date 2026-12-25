@@ -6,7 +6,7 @@ miiの構造、短編、配線図、通信、火災警報、研修の比較試�
 
 ## 新しい記録（上が新しい）
 
-- 2026-12-25 Cardputer ADV を Mac につなぎ、話した内容を確かめて Enter を押すと、自分用 Agent が 1 体できる。任せ方の待ちにも、端末の Enter と Del で答えられる（作業票 301・PR #PRNUM）。[使い方](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。模擬の試験とファームのビルドまで確認。実機未確認。
+- 2026-12-25 Cardputer ADV を Mac につなぎ、話した内容を確かめて Enter を押すと、自分用 Agent が 1 体できる。任せ方の待ちにも、端末の Enter と Del で答えられる（作業票 301・PR #437）。[使い方](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。模擬の試験とファームのビルドまで確認。実機未確認。
 
 - 2026-12-22 [距離計と慣性センサーの記録をMacで確認する手順](../structure/01-mii.md#usb-lidar)を追加。作業票322。保存データから観測の下書きを作る試験。実機での距離精度は未確認。
 
