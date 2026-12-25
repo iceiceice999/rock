@@ -79,6 +79,10 @@ function eventOf(row: Row): NoahSnsEventRecord {
     inboxRef: (row.inbox_ref as string | null) ?? null, errorCode: (row.error_code as string | null) ?? null,
   };
 }
+/** 公開の返事はもう出て、DM だけが相手の会社の上限で待っている行。送った物として数える。 */
+const HALF_SENT = "(status = 'received' AND reply_external_id IS NOT NULL)";
+/** 送った時刻。待っている行は processed_at を持てない（表の CHECK）ので、待ちの時刻（claimed_at。返事が出た時刻より後になる）を使う。 */
+const SENT_AT = 'coalesce(processed_at, claimed_at)';
 const EVENT_COLUMNS = 'id, owner_id, provider, account_id, event_key, kind, actor_id, target_ref, occurred_at, received_at, processed_at, rule_id, status, skip_reason, sent_reply_text, sent_dm_text, reply_external_id, dm_external_id, inbox_ref, error_code';
 const ACCOUNT_COLUMNS = 'owner_id, provider, account_id, username, token_cipher, token_expires_at, scopes, consent_version, status, sending, self_test, last_poll_at, error_code, created_at, revision';
 const RULE_COLUMNS = 'id, owner_id, provider, account_id, spec_json, state, pause_reason, snapshot_sha256, approval_json, sent_count, created_at, updated_at, revision';
@@ -319,10 +323,10 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
         return { mark: Number(row?.processed_at) };
       });
     },
-    /** 自分より先の印（sending・sent）の数。同じ人は actorId と since（間隔の始まり）、1 日の上限は since（日の始まり）で数える。 */
+    /** 自分より先の印（sending・sent）と、もう返事が出た行（DM だけを待つ行も）の数。同じ人は actorId と since（間隔の始まり）、1 日の上限は since（日の始まり）で数える。 */
     async earlierSends(input: { ruleId: string; id: string; mark: number; since: number; actorId?: string }): Promise<number> {
-      return write(async () => Number((await db().prepare(`SELECT count(*) AS total FROM noah_sns_events WHERE rule_id = ? AND id <> ? AND status IN ('sending', 'sent')
-          AND processed_at >= ? AND (processed_at < ? OR (processed_at = ? AND id < ?))${input.actorId !== undefined ? ' AND actor_id = ?' : ''}`)
+      return write(async () => Number((await db().prepare(`SELECT count(*) AS total FROM noah_sns_events WHERE rule_id = ? AND id <> ? AND (status IN ('sending', 'sent') OR ${HALF_SENT})
+          AND ${SENT_AT} >= ? AND (processed_at < ? OR (processed_at = ? AND id < ?) OR reply_external_id IS NOT NULL)${input.actorId !== undefined ? ' AND actor_id = ?' : ''}`)
         .bind(input.ruleId, input.id, input.since, input.mark, input.mark, input.id, ...(input.actorId !== undefined ? [input.actorId] : [])).first<{ total: number }>())?.total ?? 0));
     },
     /** sending のまま止まった行（10 分）を failed（stuck）にする。 */
@@ -339,6 +343,7 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
      * 待たせる（上限に当たった・本人の許可を待つ）。送っていない分を残し、retryAt を過ぎたら、受けた順に取り直せる。
      * claimed_at に次の時刻を入れるので、それまでは claimEvent も dueEvents も取らない。
      * 処理の間に、本人がルールを止めた・送信を止めた・外した時（revision が違う時）は、待たせずに false を返す。
+     * 返事はもう出て、DM だけが残る行は、待つ間も、送った 1 回として上限に数える（HALF_SENT・SENT_AT）。
      * 自分が取った印（claimedAt。送る所の印を書いた後は mark）のままの時だけ書く。遅れた処理が、ほかの処理が送っている物を「待っている」に戻すと、2 通になるため。
      */
     async holdEvent(id: string, patch: { reason: NoahSnsHoldReason; ruleId: string; ruleRevision: number; accountRevision: number; claimedAt: number; mark: number | null; retryAt: number; pendingCipher: string; sentReplyText?: string | null; replyExternalId?: string | null }): Promise<boolean> {
@@ -401,11 +406,11 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
     },
     async sentSince(ruleId: string, since: number): Promise<number> {
       const d = readDb(); if (!d) return 0;
-      return read(async () => Number((await d.prepare(`SELECT count(*) AS total FROM noah_sns_events WHERE rule_id = ? AND status = 'sent' AND processed_at >= ?`).bind(ruleId, since).first<{ total: number }>())?.total ?? 0), 0);
+      return read(async () => Number((await d.prepare(`SELECT count(*) AS total FROM noah_sns_events WHERE rule_id = ? AND (status = 'sent' OR ${HALF_SENT}) AND ${SENT_AT} >= ?`).bind(ruleId, since).first<{ total: number }>())?.total ?? 0), 0);
     },
     async lastSentToActor(ruleId: string, actorId: string): Promise<number | null> {
       const d = readDb(); if (!d) return null;
-      return read(async () => num((await d.prepare(`SELECT max(processed_at) AS at FROM noah_sns_events WHERE rule_id = ? AND actor_id = ? AND status = 'sent'`).bind(ruleId, actorId).first<Row>())?.at ?? null), null);
+      return read(async () => num((await d.prepare(`SELECT max(${SENT_AT}) AS at FROM noah_sns_events WHERE rule_id = ? AND actor_id = ? AND (status = 'sent' OR ${HALF_SENT})`).bind(ruleId, actorId).first<Row>())?.at ?? null), null);
     },
     /** そのルールの、最後の送信の結果（送れた・失敗した）を新しい順に。 */
     async recentOutcomes(ruleId: string, limit: number): Promise<{ status: NoahSnsEventStatus; errorCode: string | null }[]> {
@@ -423,7 +428,7 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
     /** 今日（日本の日付）送った数（ルールごと）。画面の一覧に出す。 */
     async sentTodayByRule(ownerId: string, since: number): Promise<Record<string, number>> {
       const d = readDb(); if (!d) return {};
-      return read(async () => Object.fromEntries((await all(d.prepare(`SELECT rule_id, count(*) AS total FROM noah_sns_events WHERE owner_id = ? AND status = 'sent' AND processed_at >= ? AND rule_id IS NOT NULL GROUP BY rule_id`).bind(ownerId, since))).map((row) => [str(row.rule_id), Number(row.total)])), {});
+      return read(async () => Object.fromEntries((await all(d.prepare(`SELECT rule_id, count(*) AS total FROM noah_sns_events WHERE owner_id = ? AND (status = 'sent' OR ${HALF_SENT}) AND ${SENT_AT} >= ? AND rule_id IS NOT NULL GROUP BY rule_id`).bind(ownerId, since))).map((row) => [str(row.rule_id), Number(row.total)])), {});
     },
     // ---------------- モデルの枠 ----------------
     /** 1 回分を取る。1 人の上限と全体の上限を、同じ文の中で数える（同時に来ても超えない）。取れなければ false。 */

@@ -2,13 +2,15 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 38
+[年表の入口](README.md)　点 39
 
 ## 2026-12
 
 ● 2026-12-25　**未知の応答を測り、仮想素子に学習結果と記憶を移す**　— 移行元の停止後に別のプロセスで判断を続ける数値実験。実物の物質への移行は未検証。　〔コードあり: `toolkits/material-transfer/demo.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L112)<br>
 │<br>
 ◌ 2026-12-25　**審議の記録のとおりに実装（P-20261222-793e20・P-2026122**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L103)<br>
+│<br>
+◌ 2026-12-25　**SNS: 【仮の決め】ルールか送信を止めた・ルールを直した・アカウントを外してつ**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
 ◌ 2026-12-25　**遺伝子・系統: 【仮の決め】質の数は、血の割合とは別の数にし、作者への分配には使**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>

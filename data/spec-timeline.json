@@ -1271,6 +1271,20 @@
       "date": "2026-12-25",
       "time": null,
       "area": "other",
+      "title": "SNS: 【仮の決め】ルールか送信を止めた・ルールを直した・アカウントを外してつ",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 SNS: 【仮の決め】ルールか送信を止めた・ルールを直した"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-9e2dfb"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
       "title": "遺伝子・系統: 【仮の決め】質の数は、血の割合とは別の数にし、作者への分配には使",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {

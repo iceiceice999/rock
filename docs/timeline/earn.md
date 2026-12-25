@@ -30,7 +30,7 @@
 │<br>
 ● 2026-12-25　**登録用のChrome拡張をココナラで使う**　— 保存済み情報で個人出品者の初回登録を進める。本人確認は本人に戻す。　〔コードあり: `codex/tasks/157-noah-autofill-everywhere.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L69)<br>
 │<br>
-● 2026-12-25　**SNS を止めた・直した・つなぎ直した後は、待っていた返事を送らない**　— 仮の決め。許可が後から出ても送らない。その後に来た物だけに返す。　〔コードあり: `lib/noah-sns-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
+● 2026-12-25　**SNS を止めた・直した・つなぎ直した後は、待っていた返事を送らない**　— 仮の決め。許可が後から出ても送らない。その後に来た物だけに返す。　〔コードあり: `lib/noah-sns-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md)<br>
 │<br>
 ◐ 2026-12-25　**お年寄りの小さい試しは、お礼のお金を渡さない形で準備する**　— 仮の決め。渡すと決められるのは本人だけ。同意の文と説明の紙は、お礼のお金が無い形。　〔設計書だけ: `docs/noah/pilot-seniors-20261222.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L46)<br>
 │<br>

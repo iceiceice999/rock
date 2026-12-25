@@ -7,7 +7,22 @@ import { basename, join } from 'node:path';
 export const 種類の一覧 = ['題', '文', '画像', '動画', '数字', 'ボタン'];
 export const 箱の番号 = Array.from({ length: 24 }, (_, i) => `S-${String(i + 1).padStart(2, '0')}`);
 export const 決まった文 = ['機械にならないための機械。', 'パソコンの前に、1日15時間。'];
-export const 載せない文 = ['2人で始めた会社', '二人で始めた会社'];
+// 載せない文。公開のリポジトリに字のまま書かないよう、長さ・字の番号の和・sha256 だけを持つ（足す時は、手元で 文の印() を流す）。
+export const 文の印 = (w) => ({ 長さ: w.length, 和: 字の和(w), 印: createHash('sha256').update(w).digest('hex') });
+const 字の和 = (w) => { let n = 0; for (let i = 0; i < w.length; i += 1) n += w.charCodeAt(i); return n; };
+export const 載せない文 = [
+  { 長さ: 8, 和: 131670, 印: '23ffa5264a1203ad1ae5c0a236644fb29d90d30be6d281af193e32b9315d2be2' },
+  { 長さ: 8, 和: 151728, 印: '05a06de0a27c279d6d29a8464fea777428adc585ea0c5f1f52b876835fda1614' },
+];
+/** 空白を外した字の中に、載せない文がある所の数。先に和で比べ、合った所だけ sha256 で確かめる。 */
+export function 載せない文がある(n, w) {
+  let 和 = 字の和(n.slice(0, w.長さ));
+  for (let i = 0; i + w.長さ <= n.length; i += 1) {
+    if (和 === w.和 && 文の印(n.slice(i, i + w.長さ)).印 === w.印) return true;
+    和 += (n.charCodeAt(i + w.長さ) || 0) - n.charCodeAt(i);
+  }
+  return false;
+}
 export const 書かない言葉 = ['解約しにくい', 'データ無制限'];
 // 手本の会社のページだと見える名前。このファイルのほかの、どのファイルにも書かない。
 // 大文字と小文字・全角と半角をそろえてから比べる。
@@ -492,7 +507,7 @@ function 字を調べる(写し, f, t) {
   if (f === 'check.mjs') return; // 探す言葉の一覧を持つのは、このファイルだけ
   写し.手本の名前.push(...手本の名前を探す(all).map((w) => `${f}: ${w}`));
   const n = そろえる(all).replace(/\s+/g, '');
-  写し.載せない文.push(...載せない文.filter((w) => n.includes(w)).map((w) => `${f}: ${w}`));
+  写し.載せない文.push(...載せない文.flatMap((w, i) => (載せない文がある(n, w) ? [`${f}: ${i + 1} つ目の文`] : [])));
   写し.書かない言葉.push(...書かない言葉.filter((w) => n.includes(そろえる(w))).map((w) => `${f}: ${w}`));
 }
 
