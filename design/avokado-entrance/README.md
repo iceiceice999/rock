@@ -22,18 +22,39 @@
 
 ## 部品を 1 個替える
 
+番号は、箱の番号（`S-01`〜`S-24`）に枝番を足した形です。例えば `S-14-3` は、箱 `S-14` の上から 3 個目の部品です。ページの中では `data-part` に書いてあります。
+
 ```sh
-node design/avokado-entrance/slot.mjs set 014 "ここに新しい文"
-node design/avokado-entrance/slot.mjs set 192 "連絡する" --href "<行き先>"
-node design/avokado-entrance/slot.mjs set 015 "assets/why.webp" --alt "絵の説明"
+node design/avokado-entrance/slot.mjs set S-14                 # 箱の中の部品の一覧を見る（替えない）
+node design/avokado-entrance/slot.mjs set S-14-3 "ここに新しい文"
+node design/avokado-entrance/slot.mjs set S-05-5 "Noahを開く" --href "https://example.com/"
+node design/avokado-entrance/slot.mjs set S-14-1 "img/new.webp" --alt "絵の説明"
+node design/avokado-entrance/slot.mjs set S-04-15 "img/new.mp4" --still "img/new.webp" --alt "映像の説明"
 node design/avokado-entrance/slot.mjs undo
 ```
 
-文を替えると、新しい文は字のまま入ります。元の文にあったリンクと太字は、付きません。行き先は `https://`・`mailto:`・`#` で始めます。
+- 替わるのは、言った番号の部品だけです。`slots.json` の違いは 1 行です。替えた部品は「替えた」が付き、「仮」が外れます。
+- 箱の番号だけを言うと、部品が 1 個の箱ならそれを替えます。2 個以上の箱では、一覧を出して止まります。
+- 文は、字のまま入ります。元の文にあったリンク・太字・改行の位置は、付きません。
+- 文の中に別の部品がある時は、表に `{S-05-2}` のように出ます。ふつうに文だけを言えば、中の部品はそのまま残ります。文が 2 つに分かれている時（例: `月{S-17-11}円`）は、中の番号も書きます。`{印}` は、押す所の「+」です。
+- 行き先は `https://` か `#` で始めます。画像と動画の道筋は `img/` の下だけです。動画は `.mp4` です。
+- 1 つ前の形は `history.json` に残り、`undo` で 1 つずつ戻せます。
+- 操作は同時に 1 つだけです。書いている途中で切れた時は、次の操作が残りを書き終えます。
 
-**連絡先は、公開のリポジトリに書きません。**部品 191・192 に連絡先を入れるのは、ページを出す直前の、手元の写しだけにします。入れた後の `index.html`・`slots.json`・`history.json` を commit しません。
+**連絡先は、公開のリポジトリに書きません。**連絡先の部品（`S-20-11`）は、ここでは替えられません。`mailto:` とメールアドレスも断ります。ページを出す直前に、リポジトリの外の写しにだけ入れます。
 
-替わるのは、言った番号の部品だけです。`slots.json` の違いは 1 行です。1 つ前の形は `history.json` に残り、`undo` で戻せます。画像は、このフォルダの `assets/` に置きます。外の道筋は使えません。
+```sh
+node design/avokado-entrance/slot.mjs set S-20-11 "<連絡先>" --local <リポジトリの外の index.html>
+```
+
+ページと表が合っているかは、`rebuild --check` で確かめます。違う番号が出ます。ページを手で直した後は、`rebuild` で表を作り直します。
+
+```sh
+node design/avokado-entrance/slot.mjs rebuild --check
+node design/avokado-entrance/slot.mjs rebuild
+```
+
+仮の部品の数は、`status` に出ます。ページでは、右下の「番号」を押した時にだけ出ます。
 
 ## 検査
 

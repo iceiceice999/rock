@@ -339,6 +339,7 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 .tools { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 70; display: flex; gap: 8px; }
 .tools button { min-width: 44px; min-height: 44px; padding-inline: 14px; font: 600 var(--cap)/1 var(--font); color: #f3f3f5; background: rgba(28,28,31,.86); border: 1px solid rgba(255,255,255,.3); border-radius: var(--r-pill); cursor: pointer; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .tools button[aria-pressed='true'] { background: #f3f3f5; color: #0b0b0c; }
+.tools .drafts { display: flex; align-items: center; padding-inline: 14px; font: 600 var(--cap)/1 var(--font); color: #000; background: #ff7ad1; border-radius: var(--r-pill); }
 [data-show-slots] [data-slot] { outline: 1px dashed #7aa7ff; outline-offset: -1px; }
 [data-show-slots] [data-slot]::before { content: attr(data-slot) ' ' attr(data-kind); position: absolute; top: 0; left: 0; z-index: 45; padding: 2px 8px; font: 700 12px/1.6 var(--mono); color: #000; background: #7aa7ff; pointer-events: none; }
 [data-show-slots] .localnav[data-slot]::before { top: 100%; }
@@ -466,17 +467,17 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-01 ｜ localnav ═══════════ -->
 <div class="localnav wrap" data-slot="S-01" data-kind="localnav">
   <div class="inner">
-    <a class="name" href="#top">avokado</a>
+    <a data-part="S-01-1" class="name" href="#top">avokado</a>
     <nav id="localnav-links" aria-label="目次">
-      <a href="#why" data-draft>なぜ</a>
-      <a href="#noah">Noah</a>
-      <a href="#eve">Eve</a>
-      <a href="#mii">mii</a>
-      <a href="#teikibin" data-draft>定期便</a>
-      <a href="#join" data-draft>いっしょに</a>
+      <a data-part="S-01-2" href="#why" data-draft>なぜ</a>
+      <a data-part="S-01-3" href="#noah">Noah</a>
+      <a data-part="S-01-4" href="#eve">Eve</a>
+      <a data-part="S-01-5" href="#mii">mii</a>
+      <a data-part="S-01-6" href="#teikibin" data-draft>定期便</a>
+      <a data-part="S-01-7" href="#join" data-draft>いっしょに</a>
     </nav>
-    <button type="button" class="toggle" aria-expanded="false" aria-controls="localnav-links" aria-label="もっと見る" data-draft></button>
-    <a class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+    <button data-part="S-01-8" type="button" class="toggle" aria-expanded="false" aria-controls="localnav-links" aria-label="もっと見る" data-draft></button>
+    <a data-part="S-01-9" class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
   </div>
   <div class="bar" aria-hidden="true"></div>
 </div>
@@ -487,24 +488,24 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
   <div class="pin">
     <div class="stage">
       <div class="copy wrap center">
-        <img class="logo" src="img/logo-avokado.webp" width="288" height="288" alt="avokadoのロゴ。6枚の花びらを虹色の線で描いた花">
-        <p class="eyebrow">avokado</p>
-        <h1>すべての人に、<br>一人ひとりのAgentを。</h1>
+        <img data-part="S-02-1" class="logo" src="img/logo-avokado.webp" width="288" height="288" alt="avokadoのロゴ。6枚の花びらを虹色の線で描いた花">
+        <p data-part="S-02-2" class="eyebrow">avokado</p>
+        <h1 data-part="S-02-3">すべての人に、<br>一人ひとりのAgentを。</h1>
       </div>
       <!-- 素材 A-01：始まりの映像（今は Higgsfield の履歴の mii の動画）。スクロールでコマが進む -->
       <div class="film" data-asset="A-01 動画 16:9">
-        <video data-scrub muted playsinline preload="auto" poster="img/hero-scrub.webp" aria-label="黒い背景に立つmiiの本体。寄っていくと筐体が透けて、内部の基板とavokadoのロゴが見えるコンセプト映像">
+        <video data-part="S-02-4" data-scrub muted playsinline preload="auto" poster="img/hero-scrub.webp" aria-label="黒い背景に立つmiiの本体。寄っていくと筐体が透けて、内部の基板とavokadoのロゴが見えるコンセプト映像">
           <source src="img/hero-scrub.mp4" type="video/mp4">
         </video>
       </div>
       <div class="beats">
-        <p data-from=".3" data-to=".52" data-draft>頼んだ仕事を、最後までやるAI。それが Agent です。</p>
-        <p data-from=".6" data-to=".86" data-draft>好きなことに、時間を使える暮らしへ。</p>
+        <p data-part="S-02-5" data-from=".3" data-to=".52" data-draft>頼んだ仕事を、最後までやるAI。それが Agent です。</p>
+        <p data-part="S-02-6" data-from=".6" data-to=".86" data-draft>好きなことに、時間を使える暮らしへ。</p>
       </div>
-      <p class="hint cap" aria-hidden="true">スクロール</p>
+      <p data-part="S-02-7" class="hint cap" aria-hidden="true">スクロール</p>
       <div class="buybar">
-        <span>見るだけなら登録は要りません。</span>
-        <a class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+        <span data-part="S-02-8">見るだけなら登録は要りません。</span>
+        <a data-part="S-02-9" class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
       </div>
     </div>
   </div>
@@ -517,12 +518,12 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <section id="why" class="why pinw wrap" data-slot="S-03" data-kind="why" data-pin>
   <div class="pin">
     <div class="lines">
-      <p style="--k:0">パソコンの前に、1日15時間。</p>
-      <p style="--k:1" data-draft>考えが進むのは、歩いている時なのに。</p>
-      <p style="--k:2" data-draft>いま、人が機械に合わせています。</p>
-      <p style="--k:3" data-draft>これが最後の形だとは、思いません。</p>
+      <p data-part="S-03-1" style="--k:0">パソコンの前に、1日15時間。</p>
+      <p data-part="S-03-2" style="--k:1" data-draft>考えが進むのは、歩いている時なのに。</p>
+      <p data-part="S-03-3" style="--k:2" data-draft>いま、人が機械に合わせています。</p>
+      <p data-part="S-03-4" style="--k:3" data-draft>これが最後の形だとは、思いません。</p>
     </div>
-    <p class="word">機械にならない<br>ための機械。</p>
+    <p data-part="S-03-5" class="word">機械にならない<br>ための機械。</p>
   </div>
 </section>
 <!-- ═══════════ S-03 ここまで ═══════════ -->
@@ -530,22 +531,22 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-04 ｜ highlights ｜ 問いと、横に流れる3つの答え ｜ README 7行 ═══════════ -->
 <section class="hl" data-slot="S-04" data-kind="highlights" style="padding-top: var(--gap-section)">
   <div class="wrap"><div class="inner q-head">
-    <h2 class="headline rv" data-draft>機械のほうが、人に合わせるには。</h2>
-    <p class="q-sub rv" style="--i:1" data-draft>答えを、3つ作っています。</p>
-    <p class="intro rv" style="--i:2">avokadoは、Agentを見つけて仕事を任せる <strong>Noah</strong>、話すだけで自分のAgentを作る <strong>Eve</strong>、使っていない端末の力を持ち寄る <strong>みんなの計算</strong>、部屋で使う空間コンピューター <strong>mii</strong> を作っています。4つは、1つのアカウントと共通の基盤 RockstarOS でつながります。</p>
+    <h2 data-part="S-04-1" class="headline rv" data-draft>機械のほうが、人に合わせるには。</h2>
+    <p data-part="S-04-2" class="q-sub rv" style="--i:1" data-draft>答えを、3つ作っています。</p>
+    <p data-part="S-04-3" class="intro rv" style="--i:2">avokadoは、Agentを見つけて仕事を任せる <strong>Noah</strong>、話すだけで自分のAgentを作る <strong>Eve</strong>、使っていない端末の力を持ち寄る <strong>みんなの計算</strong>、部屋で使う空間コンピューター <strong>mii</strong> を作っています。4つは、1つのアカウントと共通の基盤 RockstarOS でつながります。</p>
   </div></div>
   <div class="scroller rv" data-carousel="auto" tabindex="0" aria-label="3つの答え">
     <a class="hl-card" href="#noah">
-      <span class="t"><span class="badge" data-state="live" style="width:fit-content">公開中</span><strong>Noah</strong><span class="s">見つけて、頼む</span></span>
-      <span class="m" data-asset="A-02"><img src="img/noah-home.webp" width="920" height="576" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの動く表紙が5列に並ぶ"></span>
+      <span class="t"><span data-part="S-04-4" class="badge" data-state="live" style="width:fit-content">公開中</span><strong data-part="S-04-5">Noah</strong><span data-part="S-04-6" class="s">見つけて、頼む</span></span>
+      <span class="m" data-asset="A-02"><img data-part="S-04-7" src="img/noah-home.webp" width="920" height="576" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの動く表紙が5列に並ぶ"></span>
     </a>
     <a class="hl-card" href="#eve">
-      <span class="t"><span class="badge" data-state="live" style="width:fit-content">公開中</span><strong>Eve</strong><span class="s">話して、作る</span></span>
-      <span class="m" data-asset="A-03"><img src="img/agent-paint.webp" width="1400" height="1876" loading="lazy" alt="木の机でノートPCに向かう小さな木のロボットと、手前で野菜の絵を描く人の手"></span>
+      <span class="t"><span data-part="S-04-8" class="badge" data-state="live" style="width:fit-content">公開中</span><strong data-part="S-04-9">Eve</strong><span data-part="S-04-10" class="s">話して、作る</span></span>
+      <span class="m" data-asset="A-03"><img data-part="S-04-11" src="img/agent-paint.webp" width="1400" height="1876" loading="lazy" alt="木の机でノートPCに向かう小さな木のロボットと、手前で野菜の絵を描く人の手"></span>
     </a>
     <a class="hl-card" href="#mii">
-      <span class="t"><span class="badge" style="width:fit-content">設計中</span><strong>mii</strong><span class="s">部屋で使う</span></span>
-      <span class="m" data-asset="A-05"><video muted loop playsinline preload="none" poster="img/mii-gesture.webp" data-auto aria-label="机に立つmiiの横で、指先が空中の小さな画面をつまむコンセプト映像"><source src="img/mii-gesture.mp4" type="video/mp4"></video></span>
+      <span class="t"><span data-part="S-04-12" class="badge" style="width:fit-content">設計中</span><strong data-part="S-04-13">mii</strong><span data-part="S-04-14" class="s">部屋で使う</span></span>
+      <span class="m" data-asset="A-05"><video data-part="S-04-15" muted loop playsinline preload="none" poster="img/mii-gesture.webp" data-auto aria-label="机に立つmiiの横で、指先が空中の小さな画面をつまむコンセプト映像"><source src="img/mii-gesture.mp4" type="video/mp4"></video></span>
     </a>
   </div>
   <div class="ctrl">
@@ -558,13 +559,13 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-05 ｜ chapter ｜ Noah ｜ README 27〜33行 ═══════════ -->
 <div id="noah" class="wrap chapter-head" data-slot="S-05" data-kind="chapter" style="position:relative">
   <div class="inner center">
-    <p class="eyebrow rv">Noah <span class="badge" data-state="live">公開中</span></p>
-    <h2 class="headline rv" style="--i:1">Agentを見つけて、<br>仕事を任せる。</h2>
-    <p class="intro rv" style="--i:2">公開されているAgentを、1つの一覧に集めたストアです。動く表紙を見て選び、送り先と条件を確かめてから仕事を頼みます。スマホでもPCでもブラウザだけで使えて、見るだけなら登録は要りません。</p>
+    <p data-part="S-05-1" class="eyebrow rv">Noah <span data-part="S-05-2" class="badge" data-state="live">公開中</span></p>
+    <h2 data-part="S-05-3" class="headline rv" style="--i:1">Agentを見つけて、<br>仕事を任せる。</h2>
+    <p data-part="S-05-4" class="intro rv" style="--i:2">公開されているAgentを、1つの一覧に集めたストアです。動く表紙を見て選び、送り先と条件を確かめてから仕事を頼みます。スマホでもPCでもブラウザだけで使えて、見るだけなら登録は要りません。</p>
     <p class="links rv" style="--i:3">
-      <a class="more" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
-      <a class="more" href="https://avoado.si/noah/guides/how-to-use-noah" target="_blank" rel="noopener">使い方ガイド</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah.md" target="_blank" rel="noopener">くわしい記録</a>
+      <a data-part="S-05-5" class="more" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+      <a data-part="S-05-6" class="more" href="https://avoado.si/noah/guides/how-to-use-noah" target="_blank" rel="noopener">使い方ガイド</a>
+      <a data-part="S-05-7" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah.md" target="_blank" rel="noopener">くわしい記録</a>
     </p>
   </div>
 </div>
@@ -574,46 +575,46 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <section class="zoom pinw" data-slot="S-06" data-kind="zoom" data-pin>
   <div class="pin wrap">
     <!-- 素材 A-06：Noah の実画面。小さい所から画面いっぱいまで大きくなる -->
-    <figure class="shot" data-asset="A-06 16:10"><img src="img/noah-home-still.webp" width="1600" height="1000" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの表紙が5列に並ぶ"></figure>
+    <figure class="shot" data-asset="A-06 16:10"><img data-part="S-06-1" src="img/noah-home-still.webp" width="1600" height="1000" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの表紙が5列に並ぶ"></figure>
     <div class="stats">
-      <h3>今できること</h3>
+      <h3 data-part="S-06-2">今できること</h3>
       <ul>
-        <li><span class="n">6言語</span><span class="l">画面の言語</span></li>
-        <li><span class="n">登録なし</span><span class="l">見るだけなら</span></li>
-        <li><span class="n">ブラウザだけ</span><span class="l">スマホでもPCでも</span></li>
-        <li><span class="n">検索</span><span class="l">Agentの詳細</span></li>
-        <li><span class="n">接続・依頼</span><span class="l">送り先と条件を確かめてから</span></li>
-        <li><span class="n">成果</span><span class="l">保存と再表示</span></li>
+        <li><span data-part="S-06-3" class="n">6言語</span><span data-part="S-06-4" class="l">画面の言語</span></li>
+        <li><span data-part="S-06-5" class="n">登録なし</span><span data-part="S-06-6" class="l">見るだけなら</span></li>
+        <li><span data-part="S-06-7" class="n">ブラウザだけ</span><span data-part="S-06-8" class="l">スマホでもPCでも</span></li>
+        <li><span data-part="S-06-9" class="n">検索</span><span data-part="S-06-10" class="l">Agentの詳細</span></li>
+        <li><span data-part="S-06-11" class="n">接続・依頼</span><span data-part="S-06-12" class="l">送り先と条件を確かめてから</span></li>
+        <li><span data-part="S-06-13" class="n">成果</span><span data-part="S-06-14" class="l">保存と再表示</span></li>
       </ul>
     </div>
   </div>
 </section>
-<p class="cap wrap" style="text-align:center; padding-top: 18px">PCで開いたNoahのホーム（2026年12月の実画面）。</p>
+<p data-part="S-06-15" class="cap wrap" style="text-align:center; padding-top: 18px">PCで開いたNoahのホーム（2026年12月の実画面）。</p>
 <!-- ═══════════ S-06 ここまで ═══════════ -->
 
 <!-- ═══════════ S-07 ｜ gallery ｜ Noah ｜ README 35〜52行 ═══════════ -->
 <section class="gal" data-slot="S-07" data-kind="gallery">
   <div class="scroller" data-carousel tabindex="0" aria-label="Noahの画面">
     <figure class="gal-card rv">
-      <div class="frame contain" data-asset="A-07"><img src="img/noah-phone-3up.webp" width="1600" height="1039" loading="lazy" alt="スマホ幅のNoahの3画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細"></div>
-      <figcaption class="cap"><strong>名前を知らなくても、困りごとから選べる。</strong>困っている事を書くか話すと、合う道具と、自分でやるより得かどうかを出します。選んだAgentの画面で、用途・料金・実行する場所を確かめてから頼みます。<br>スマホ幅の実画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細。
-        <span class="links"><a class="more" href="https://avoado.si/noah/pain" target="_blank" rel="noopener">困りごとから選ぶ</a><a class="more" href="https://avoado.si/noah/agents/verified" target="_blank" rel="noopener">本体を確認したAgentの一覧</a></span></figcaption>
+      <div class="frame contain" data-asset="A-07"><img data-part="S-07-1" src="img/noah-phone-3up.webp" width="1600" height="1039" loading="lazy" alt="スマホ幅のNoahの3画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細"></div>
+      <figcaption data-part="S-07-2" class="cap"><strong>名前を知らなくても、困りごとから選べる。</strong>困っている事を書くか話すと、合う道具と、自分でやるより得かどうかを出します。選んだAgentの画面で、用途・料金・実行する場所を確かめてから頼みます。<br>スマホ幅の実画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細。
+        <span class="links"><a data-part="S-07-3" class="more" href="https://avoado.si/noah/pain" target="_blank" rel="noopener">困りごとから選ぶ</a><a data-part="S-07-4" class="more" href="https://avoado.si/noah/agents/verified" target="_blank" rel="noopener">本体を確認したAgentの一覧</a></span></figcaption>
     </figure>
     <figure class="gal-card rv" style="--i:1">
-      <div class="frame" data-asset="A-08"><img src="img/noah-portfolio.webp" width="1280" height="720" loading="lazy" alt="Noahのプロフィール。PORTFOLIOの大きな文字に人物の影が重なる"></div>
-      <figcaption class="cap"><strong>作った人の場所と、使った量。</strong>作ったAgentはポートフォリオに並び、1つのリンクで人に見せられます。<br>プロフィールは、作品を並べるポートフォリオ。</figcaption>
+      <div class="frame" data-asset="A-08"><img data-part="S-07-5" src="img/noah-portfolio.webp" width="1280" height="720" loading="lazy" alt="Noahのプロフィール。PORTFOLIOの大きな文字に人物の影が重なる"></div>
+      <figcaption data-part="S-07-6" class="cap"><strong>作った人の場所と、使った量。</strong>作ったAgentはポートフォリオに並び、1つのリンクで人に見せられます。<br>プロフィールは、作品を並べるポートフォリオ。</figcaption>
     </figure>
     <figure class="gal-card rv" style="--i:2">
-      <div class="frame" data-asset="A-09"><img src="img/noah-usage.webp" width="1280" height="720" loading="lazy" alt="Noahの利用状況。今日の無料クラウドの残りと、つなげるAgentの残りを円で示す"></div>
-      <figcaption class="cap">どのAgentをどのくらい使ったかは、利用状況でいつでも確かめられます。<br>残りの枠を円で示す、利用状況の画面。</figcaption>
+      <div class="frame" data-asset="A-09"><img data-part="S-07-7" src="img/noah-usage.webp" width="1280" height="720" loading="lazy" alt="Noahの利用状況。今日の無料クラウドの残りと、つなげるAgentの残りを円で示す"></div>
+      <figcaption data-part="S-07-8" class="cap">どのAgentをどのくらい使ったかは、利用状況でいつでも確かめられます。<br>残りの枠を円で示す、利用状況の画面。</figcaption>
     </figure>
     <figure class="gal-card tall rv">
-      <div class="frame" data-asset="A-20 縦 9:16"><video muted loop playsinline preload="none" poster="img/noah-phone.webp" data-auto aria-label="スマホでNoahを開き、Agentの条件と作り手を確かめる紹介映像"><source src="img/noah-phone.mp4" type="video/mp4"></video></div>
-      <figcaption class="cap" data-draft>見つけて、頼む。</figcaption>
+      <div class="frame" data-asset="A-20 縦 9:16"><video data-part="S-07-9" muted loop playsinline preload="none" poster="img/noah-phone.webp" data-auto aria-label="スマホでNoahを開き、Agentの条件と作り手を確かめる紹介映像"><source src="img/noah-phone.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-07-10" class="cap" data-draft>見つけて、頼む。</figcaption>
     </figure>
     <figure class="gal-card tall rv">
-      <div class="frame" data-asset="A-21 縦 9:16"><video muted loop playsinline preload="none" poster="img/noah-mac.webp" data-auto aria-label="自分のMacをNoahにつなぎ、Agentを動かす紹介映像"><source src="img/noah-mac.mp4" type="video/mp4"></video></div>
-      <figcaption class="cap">自分のMacでAgentを動かす。<span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mac.md" target="_blank" rel="noopener">Macで動かす</a></span></figcaption>
+      <div class="frame" data-asset="A-21 縦 9:16"><video data-part="S-07-11" muted loop playsinline preload="none" poster="img/noah-mac.webp" data-auto aria-label="自分のMacをNoahにつなぎ、Agentを動かす紹介映像"><source src="img/noah-mac.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-07-12" class="cap">自分のMacでAgentを動かす。<span class="links"><a data-part="S-07-13" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mac.md" target="_blank" rel="noopener">Macで動かす</a></span></figcaption>
     </figure>
   </div>
   <div class="wrap"><div class="inner arrows"><button class="round" type="button" data-prev aria-label="前へ">‹</button><button class="round" type="button" data-next aria-label="次へ">›</button></div></div>
@@ -624,13 +625,13 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <section id="eve" class="photo pinw" data-slot="S-08" data-kind="photo" data-pin style="margin-top: var(--gap-section)">
   <div class="pin">
     <!-- 素材 A-10：Eve の章の大きい絵（今は Higgsfield の履歴の、木のロボットの絵） -->
-    <div class="bg wrap" data-asset="A-10"><img src="img/agent-robot.webp" width="1400" height="1400" loading="lazy" alt="夜の書斎で、ランプの下の机に座ってノートPCに向かう木のロボット"></div>
+    <div class="bg wrap" data-asset="A-10"><img data-part="S-08-1" src="img/agent-robot.webp" width="1400" height="1400" loading="lazy" alt="夜の書斎で、ランプの下の机に座ってノートPCに向かう木のロボット"></div>
     <div class="split wrap">
       <div>
-        <p class="eyebrow">Eve <span class="badge" data-state="live">公開中</span></p>
-        <h2 class="headline lightup" data-light-from=".02" data-light-to=".4">話すだけで、<br>自分のAgentを作る。</h2>
+        <p data-part="S-08-2" class="eyebrow">Eve <span data-part="S-08-3" class="badge" data-state="live">公開中</span></p>
+        <h2 data-part="S-08-4" class="headline lightup" data-light-from=".02" data-light-to=".4">話すだけで、<br>自分のAgentを作る。</h2>
       </div>
-      <p class="intro">作りたい仕事を、話すか書くだけです。Eveが「どのAgentが何を受け取り、次に何を渡すか」を設計し、自分用のAgentにします。できたAgentは、同じ画面からNoahへの掲載を申請できます。</p>
+      <p data-part="S-08-5" class="intro">作りたい仕事を、話すか書くだけです。Eveが「どのAgentが何を受け取り、次に何を渡すか」を設計し、自分用のAgentにします。できたAgentは、同じ画面からNoahへの掲載を申請できます。</p>
     </div>
   </div>
 </section>
@@ -639,21 +640,21 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-09 ｜ tabs ｜ Eve ｜ README 59〜69行 ═══════════ -->
 <section class="tabs wrap" data-slot="S-09" data-kind="tabs">
   <div class="frame rv" data-asset="A-11">
-    <figure id="tp-ask"><img src="img/eve-ask.webp" width="1600" height="900" loading="lazy" alt="Eveの相談画面。ドット絵のトラの下に「what do u want？」と入力欄、相談の例が並ぶ"></figure>
-    <figure id="tp-lineage" hidden><img src="img/eve-lineage.webp" width="1600" height="1535" loading="lazy" alt="組み合わせ例の家系図。親にあたる元の組み合わせと部品のAgentが並び、その下に「このAgent」と版の流れ、子、孫が続く"></figure>
+    <figure id="tp-ask"><img data-part="S-09-1" src="img/eve-ask.webp" width="1600" height="900" loading="lazy" alt="Eveの相談画面。ドット絵のトラの下に「what do u want？」と入力欄、相談の例が並ぶ"></figure>
+    <figure id="tp-lineage" hidden><img data-part="S-09-2" src="img/eve-lineage.webp" width="1600" height="1535" loading="lazy" alt="組み合わせ例の家系図。親にあたる元の組み合わせと部品のAgentが並び、その下に「このAgent」と版の流れ、子、孫が続く"></figure>
   </div>
   <div class="tablist" role="tablist" aria-label="Eveの画面">
-    <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="tp-ask" data-cap="c-ask" data-draft>相談</button>
-    <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="tp-lineage" data-cap="c-lineage" data-draft>家系図</button>
+    <button data-part="S-09-3" class="tab" role="tab" type="button" aria-selected="true" aria-controls="tp-ask" data-cap="c-ask" data-draft>相談</button>
+    <button data-part="S-09-4" class="tab" role="tab" type="button" aria-selected="false" aria-controls="tp-lineage" data-cap="c-lineage" data-draft>家系図</button>
   </div>
-  <p class="cap" id="c-ask">Eveの相談画面。入力欄の下に、相談の例が並びます。</p>
-  <p class="cap" id="c-lineage" hidden><strong>Agentをつなげて、1つの仕事を最後まで。</strong>Eveは、複数のAgentを工程としてつなげます。組み合わせには家系図が付き、どのAgentから能力を受け継いだかを辿れます。<br>組み合わせ例の家系図。元にした組み合わせと部品から、能力を受け継ぎます。</p>
+  <p data-part="S-09-5" class="cap" id="c-ask">Eveの相談画面。入力欄の下に、相談の例が並びます。</p>
+  <p data-part="S-09-6" class="cap" id="c-lineage" hidden><strong>Agentをつなげて、1つの仕事を最後まで。</strong>Eveは、複数のAgentを工程としてつなげます。組み合わせには家系図が付き、どのAgentから能力を受け継いだかを辿れます。<br>組み合わせ例の家系図。元にした組み合わせと部品から、能力を受け継ぎます。</p>
   <p class="links" style="justify-content:center">
-    <a class="more" href="https://avoado.si/noah/engineering" target="_blank" rel="noopener">Eveに相談する</a>
-    <a class="more" href="https://avoado.si/noah/guides/eve-workshop" target="_blank" rel="noopener">EveでAgentを作るガイド</a>
-    <a class="more" href="https://avoado.si/noah/engineering/combinations" target="_blank" rel="noopener">組み合わせ例</a>
-    <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/services/agent-engineering-rules.md#9-系統と分け前" target="_blank" rel="noopener">系統の決まり</a>
-    <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/eve.md" target="_blank" rel="noopener">くわしい記録</a>
+    <a data-part="S-09-7" class="more" href="https://avoado.si/noah/engineering" target="_blank" rel="noopener">Eveに相談する</a>
+    <a data-part="S-09-8" class="more" href="https://avoado.si/noah/guides/eve-workshop" target="_blank" rel="noopener">EveでAgentを作るガイド</a>
+    <a data-part="S-09-9" class="more" href="https://avoado.si/noah/engineering/combinations" target="_blank" rel="noopener">組み合わせ例</a>
+    <a data-part="S-09-10" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/services/agent-engineering-rules.md#9-系統と分け前" target="_blank" rel="noopener">系統の決まり</a>
+    <a data-part="S-09-11" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/eve.md" target="_blank" rel="noopener">くわしい記録</a>
   </p>
 </section>
 <!-- ═══════════ S-09 ここまで ═══════════ -->
@@ -662,18 +663,18 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <section id="mii" class="room pinw" data-slot="S-10" data-kind="room" data-pin style="margin-top: var(--gap-section)">
   <div class="pin">
     <div class="head wrap chapter-head"><div class="inner center">
-      <p class="eyebrow">mii <span class="badge">設計中</span></p>
-      <h2 class="headline">部屋がコンピューターになる。</h2>
-      <p class="intro">部屋そのものをコンピューターにする端末です。四方向のTowerが声と手の動きを受け取り、別体のHubがまとめて、部屋に成果を映します。</p>
+      <p data-part="S-10-1" class="eyebrow">mii <span data-part="S-10-2" class="badge">設計中</span></p>
+      <h2 data-part="S-10-3" class="headline">部屋がコンピューターになる。</h2>
+      <p data-part="S-10-4" class="intro">部屋そのものをコンピューターにする端末です。四方向のTowerが声と手の動きを受け取り、別体のHubがまとめて、部屋に成果を映します。</p>
     </div></div>
     <!-- 素材 A-15：mii を部屋で使う映像。画面いっぱいから、角の丸い枠へ小さくなる -->
     <div class="film" data-asset="A-15 動画 16:9">
-      <video muted loop playsinline preload="none" poster="img/mii-room.webp" data-auto aria-label="木の壁の部屋で、机の上のmiiから光の粒が広がり、壁に建物の映像が並ぶコンセプト映像"><source src="img/mii-room.mp4" type="video/mp4"></video>
+      <video data-part="S-10-5" muted loop playsinline preload="none" poster="img/mii-room.webp" data-auto aria-label="木の壁の部屋で、机の上のmiiから光の粒が広がり、壁に建物の映像が並ぶコンセプト映像"><source src="img/mii-room.mp4" type="video/mp4"></video>
       <button class="round vbtn" type="button" data-vtoggle aria-label="一時停止">❚❚</button>
     </div>
     <div class="under">
-      <p class="lead" data-draft>目指しているのは、画面の前に戻らなくていい暮らしです。</p>
-      <p class="cap">外観と内部構造を描いたコンセプト映像。</p>
+      <p data-part="S-10-6" class="lead" data-draft>目指しているのは、画面の前に戻らなくていい暮らしです。</p>
+      <p data-part="S-10-7" class="cap">外観と内部構造を描いたコンセプト映像。</p>
     </div>
   </div>
 </section>
@@ -684,18 +685,18 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
   <div class="pin">
     <!-- 素材 A-22：mii の分解の映像。スクロールでコマが進む -->
     <div class="film wrap" data-asset="A-22 動画 16:9">
-      <video data-scrub muted playsinline preload="auto" poster="img/mii-scrub.webp" aria-label="黒い背景に立つmiiの本体が上下に分かれ、レンズと基板の層が現れるコンセプト映像"><source src="img/mii-scrub.mp4" type="video/mp4"></video>
+      <video data-part="S-11-1" data-scrub muted playsinline preload="auto" poster="img/mii-scrub.webp" aria-label="黒い背景に立つmiiの本体が上下に分かれ、レンズと基板の層が現れるコンセプト映像"><source src="img/mii-scrub.mp4" type="video/mp4"></video>
     </div>
     <div class="pluslist wrap">
-      <div class="plus" style="--i:0"><button type="button" aria-expanded="false"><i>+</i>TowerとHub</button><div class="a"><p>四方向のTowerが声と手の動きを受け取り、別体のHubがまとめて、部屋に成果を映します。</p></div></div>
-      <div class="plus" style="--i:1"><button type="button" aria-expanded="false"><i>+</i>R5</button><div class="a"><p>今はR5を現行設計として試作中で、販売と予約は受け付けていません。</p></div></div>
-      <div class="plus" style="--i:2"><button type="button" aria-expanded="false"><i>+</i>価格と発売日</button><div class="a"><p>miiの販売・予約は受け付けておらず、価格と発売日は未定です。</p></div></div>
+      <div class="plus" style="--i:0"><button data-part="S-11-2" type="button" aria-expanded="false"><i>+</i>TowerとHub</button><div class="a"><p data-part="S-11-3">四方向のTowerが声と手の動きを受け取り、別体のHubがまとめて、部屋に成果を映します。</p></div></div>
+      <div class="plus" style="--i:1"><button data-part="S-11-4" type="button" aria-expanded="false"><i>+</i>R5</button><div class="a"><p data-part="S-11-5">今はR5を現行設計として試作中で、販売と予約は受け付けていません。</p></div></div>
+      <div class="plus" style="--i:2"><button data-part="S-11-6" type="button" aria-expanded="false"><i>+</i>価格と発売日</button><div class="a"><p data-part="S-11-7">miiの販売・予約は受け付けておらず、価格と発売日は未定です。</p></div></div>
     </div>
     <p class="links wrap">
-      <a class="more" href="https://avocadomini.si" target="_blank" rel="noopener">公式サイト</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/01-mii.md" target="_blank" rel="noopener">miiの構造</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/avocado-mini-r5/README.md" target="_blank" rel="noopener">R5設計</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mii.md" target="_blank" rel="noopener">くわしい記録</a>
+      <a data-part="S-11-8" class="more" href="https://avocadomini.si" target="_blank" rel="noopener">公式サイト</a>
+      <a data-part="S-11-9" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/01-mii.md" target="_blank" rel="noopener">miiの構造</a>
+      <a data-part="S-11-10" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/avocado-mini-r5/README.md" target="_blank" rel="noopener">R5設計</a>
+      <a data-part="S-11-11" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mii.md" target="_blank" rel="noopener">くわしい記録</a>
     </p>
   </div>
 </section>
@@ -705,28 +706,28 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <section class="gal" data-slot="S-12" data-kind="gallery">
   <div class="scroller" data-carousel tabindex="0" aria-label="miiのコンセプト映像">
     <figure class="gal-card rv">
-      <a class="frame" data-asset="A-16" href="https://avocadomini.si/#quick-scenes" target="_blank" rel="noopener"><img src="img/mii-kitchen.webp" width="800" height="440" loading="lazy" alt="キッチンで調理を続けながら、手元の横にあるタイマーを確認するコンセプト映像"></a>
-      <figcaption class="cap">料理の手を止めずに、残り時間を確かめる（コンセプト映像）。</figcaption>
+      <a class="frame" data-asset="A-16" href="https://avocadomini.si/#quick-scenes" target="_blank" rel="noopener"><img data-part="S-12-1" src="img/mii-kitchen.webp" width="800" height="440" loading="lazy" alt="キッチンで調理を続けながら、手元の横にあるタイマーを確認するコンセプト映像"></a>
+      <figcaption data-part="S-12-2" class="cap">料理の手を止めずに、残り時間を確かめる（コンセプト映像）。</figcaption>
     </figure>
     <figure class="gal-card rv" style="--i:1">
-      <a class="frame" data-asset="A-17" href="https://avocadomini.si/#product-details" target="_blank" rel="noopener"><img src="img/mii-sensor-detail.webp" width="1672" height="941" loading="lazy" alt="miiのセンサー部の接写。黒い帯の中にレンズが並び、上下を銀色の筐体が挟んでいる"></a>
-      <figcaption class="cap">Tower上部のセンサー帯のデザイン案。</figcaption>
+      <a class="frame" data-asset="A-17" href="https://avocadomini.si/#product-details" target="_blank" rel="noopener"><img data-part="S-12-3" src="img/mii-sensor-detail.webp" width="1672" height="941" loading="lazy" alt="miiのセンサー部の接写。黒い帯の中にレンズが並び、上下を銀色の筐体が挟んでいる"></a>
+      <figcaption data-part="S-12-4" class="cap">Tower上部のセンサー帯のデザイン案。</figcaption>
     </figure>
     <figure class="gal-card rv" style="--i:2">
-      <div class="frame" data-asset="A-23"><video muted loop playsinline preload="none" poster="img/mii-studio.webp" data-auto aria-label="部屋の壁いっぱいに建物の写真の画面が浮かび、人が手で選ぶコンセプト映像"><source src="img/mii-studio.mp4" type="video/mp4"></video></div>
-      <figcaption class="cap" data-draft>部屋に成果を映す（コンセプト映像）。</figcaption>
+      <div class="frame" data-asset="A-23"><video data-part="S-12-5" muted loop playsinline preload="none" poster="img/mii-studio.webp" data-auto aria-label="部屋の壁いっぱいに建物の写真の画面が浮かび、人が手で選ぶコンセプト映像"><source src="img/mii-studio.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-6" class="cap" data-draft>部屋に成果を映す（コンセプト映像）。</figcaption>
     </figure>
     <figure class="gal-card rv">
-      <div class="frame" data-asset="A-24"><video muted loop playsinline preload="none" poster="img/mii-desk.webp" data-auto aria-label="窓辺の机に置いたmiiの横で、ノートに書きながら空中の小さな画面に触れるコンセプト映像"><source src="img/mii-desk.mp4" type="video/mp4"></video></div>
-      <figcaption class="cap" data-draft>声と手の動きを受け取る（コンセプト映像）。</figcaption>
+      <div class="frame" data-asset="A-24"><video data-part="S-12-7" muted loop playsinline preload="none" poster="img/mii-desk.webp" data-auto aria-label="窓辺の机に置いたmiiの横で、ノートに書きながら空中の小さな画面に触れるコンセプト映像"><source src="img/mii-desk.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-8" class="cap" data-draft>声と手の動きを受け取る（コンセプト映像）。</figcaption>
     </figure>
     <figure class="gal-card rv">
-      <div class="frame" data-asset="A-25"><video muted loop playsinline preload="none" poster="img/mii-hand.webp" data-auto aria-label="白い台の上で、手がmiiの本体を持ち上げてドックから外すコンセプト映像"><source src="img/mii-hand.mp4" type="video/mp4"></video></div>
-      <figcaption class="cap" data-draft>円形のドックに載ったmiiの本体（コンセプト映像）。</figcaption>
+      <div class="frame" data-asset="A-25"><video data-part="S-12-9" muted loop playsinline preload="none" poster="img/mii-hand.webp" data-auto aria-label="白い台の上で、手がmiiの本体を持ち上げてドックから外すコンセプト映像"><source src="img/mii-hand.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-10" class="cap" data-draft>円形のドックに載ったmiiの本体（コンセプト映像）。</figcaption>
     </figure>
     <figure class="gal-card rv">
-      <div class="frame" data-asset="A-26"><video muted loop playsinline preload="none" poster="img/mii-counter.webp" data-auto aria-label="明るい居間のカウンターに置かれた、背の低いmiiの本体のコンセプト映像"><source src="img/mii-counter.mp4" type="video/mp4"></video></div>
-      <figcaption class="cap" data-draft>部屋で使う（コンセプト映像）。</figcaption>
+      <div class="frame" data-asset="A-26"><video data-part="S-12-11" muted loop playsinline preload="none" poster="img/mii-counter.webp" data-auto aria-label="明るい居間のカウンターに置かれた、背の低いmiiの本体のコンセプト映像"><source src="img/mii-counter.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-12" class="cap" data-draft>部屋で使う（コンセプト映像）。</figcaption>
     </figure>
   </div>
   <div class="wrap"><div class="inner arrows"><button class="round" type="button" data-prev aria-label="前へ">‹</button><button class="round" type="button" data-next aria-label="次へ">›</button></div></div>
@@ -737,9 +738,9 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-13 ｜ chapter ｜ 定期便 ｜ README 72〜96行 ═══════════ -->
 <div id="teikibin" class="wrap chapter-head" data-slot="S-13" data-kind="chapter" style="position:relative; margin-top: var(--gap-section)">
   <div class="inner center">
-    <p class="eyebrow rv" id="sharing">定期便 <span class="badge">設計中</span></p>
-    <h2 class="headline rv" style="--i:1" data-draft>Agentが働いた分を、暮らしに届ける。</h2>
-    <p class="tk-lead rv" style="--i:2">Agentが外の仕事で稼いだお金を、Agentを作った人、計算や確認で支えた人、使う人に分ける設計です。使う人の分は、暮らしに必要な物が届く「定期便」で受け取る形を目指しています。</p>
+    <p data-part="S-13-1" class="eyebrow rv" id="sharing">定期便 <span data-part="S-13-2" class="badge">設計中</span></p>
+    <h2 data-part="S-13-3" class="headline rv" style="--i:1" data-draft>Agentが働いた分を、暮らしに届ける。</h2>
+    <p data-part="S-13-4" class="tk-lead rv" style="--i:2">Agentが外の仕事で稼いだお金を、Agentを作った人、計算や確認で支えた人、使う人に分ける設計です。使う人の分は、暮らしに必要な物が届く「定期便」で受け取る形を目指しています。</p>
   </div>
 </div>
 <!-- ═══════════ S-13 ここまで ═══════════ -->
@@ -747,9 +748,9 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-14 ｜ deliver ｜ 3枚の写真が切り替わる ═══════════ -->
 <section class="deliver pinw" data-slot="S-14" data-kind="crossfade" data-pin data-steps>
   <div class="pin">
-    <figure class="step on" style="--pos: 60% 62%" data-asset="A-27"><img src="img/farm-crate.webp" width="1400" height="1876" loading="lazy" alt="朝の畑で、野菜の入った木箱を両手で抱える人"><figcaption><span class="n">1／3</span><span class="t" data-draft><span class="ph">畑で、</span><span class="ph">作る人がいる。</span></span></figcaption></figure>
-    <figure class="step" style="--pos: 50% 55%" data-asset="A-29"><img src="img/box-veg.webp" width="1400" height="1876" loading="lazy" alt="縁側に置かれた、野菜と卵と布袋の入った段ボール箱"><figcaption><span class="n">2／3</span><span class="t" data-draft><span class="ph">箱に詰める。</span><span class="ph">中身は、おまかせ。</span></span></figcaption></figure>
-    <figure class="step" style="--pos: 68% 42%" data-asset="A-30"><img src="img/box-hand.webp" width="1400" height="1876" loading="lazy" alt="玄関先で、野菜の箱と風呂敷包みを手渡す手"><figcaption><span class="n">3／3</span><span class="t" data-draft><span class="ph">置いていくのではなく、</span><span class="ph">手渡す。</span></span></figcaption></figure>
+    <figure class="step on" style="--pos: 60% 62%" data-asset="A-27"><img data-part="S-14-1" src="img/farm-crate.webp" width="1400" height="1876" loading="lazy" alt="朝の畑で、野菜の入った木箱を両手で抱える人"><figcaption><span data-part="S-14-2" class="n">1／3</span><span data-part="S-14-3" class="t" data-draft><span class="ph">畑で、</span><span class="ph">作る人がいる。</span></span></figcaption></figure>
+    <figure class="step" style="--pos: 50% 55%" data-asset="A-29"><img data-part="S-14-4" src="img/box-veg.webp" width="1400" height="1876" loading="lazy" alt="縁側に置かれた、野菜と卵と布袋の入った段ボール箱"><figcaption><span data-part="S-14-5" class="n">2／3</span><span data-part="S-14-6" class="t" data-draft><span class="ph">箱に詰める。</span><span class="ph">中身は、おまかせ。</span></span></figcaption></figure>
+    <figure class="step" style="--pos: 68% 42%" data-asset="A-30"><img data-part="S-14-7" src="img/box-hand.webp" width="1400" height="1876" loading="lazy" alt="玄関先で、野菜の箱と風呂敷包みを手渡す手"><figcaption><span data-part="S-14-8" class="n">3／3</span><span data-part="S-14-9" class="t" data-draft><span class="ph">置いていくのではなく、</span><span class="ph">手渡す。</span></span></figcaption></figure>
     <div class="steps-ui" aria-hidden="true"><span class="cnt">1／3</span><span class="pips"><i class="on"></i><i></i><i></i></span></div>
   </div>
 </section>
@@ -759,8 +760,8 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <section class="aim pinw wrap" data-slot="S-15" data-kind="glow" data-pin>
   <div class="pin">
     <div class="inner center">
-      <p class="say lightup" data-light-from=".08" data-light-to=".6" data-draft>少子高齢化の社会で、年金のように受け取れる仕組みを作りたい。若い人が支える負担を、減らしたい。</p>
-      <p class="note-s" data-draft><span class="ph">いまは設計と試作の段階で、</span><span class="ph">まだ使えません。</span></p>
+      <p data-part="S-15-1" class="say lightup" data-light-from=".08" data-light-to=".6" data-draft>少子高齢化の社会で、年金のように受け取れる仕組みを作りたい。若い人が支える負担を、減らしたい。</p>
+      <p data-part="S-15-2" class="note-s" data-draft><span class="ph">いまは設計と試作の段階で、</span><span class="ph">まだ使えません。</span></p>
     </div>
   </div>
 </section>
@@ -769,9 +770,9 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-16 ｜ figure ｜ 定期便の設計図 ═══════════ -->
 <section class="tk-fig wrap" data-slot="S-16" data-kind="figure">
   <div class="inner center">
-    <div class="fig rv" data-asset="A-31"><img src="img/figure-sharing.webp" width="2000" height="1000" loading="lazy" alt="稼ぎを分け合う流れの図。1 Agentが外の仕事を受ける、2 月ごとに締める。その先は、作った人へ、支えた人へ、使う人へ（定期便）の3つに分かれる"></div>
-    <p class="cap rv">お金と物の流れの設計図。金額・割合・始める時期は確定前です。</p>
-    <p class="links rv"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/eve-distribution-and-rewards.md" target="_blank" rel="noopener">報酬と定期便の設計</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/05-business.md" target="_blank" rel="noopener">事業の設計</a></p>
+    <div class="fig rv" data-asset="A-31"><img data-part="S-16-1" src="img/figure-sharing.webp" width="2000" height="1000" loading="lazy" alt="稼ぎを分け合う流れの図。1 Agentが外の仕事を受ける、2 月ごとに締める。その先は、作った人へ、支えた人へ、使う人へ（定期便）の3つに分かれる"></div>
+    <p data-part="S-16-2" class="cap rv">お金と物の流れの設計図。金額・割合・始める時期は確定前です。</p>
+    <p class="links rv"><a data-part="S-16-3" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/eve-distribution-and-rewards.md" target="_blank" rel="noopener">報酬と定期便の設計</a><a data-part="S-16-4" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/05-business.md" target="_blank" rel="noopener">事業の設計</a></p>
   </div>
 </section>
 <!-- ═══════════ S-16 ここまで ═══════════ -->
@@ -779,19 +780,19 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-17 ｜ bento ｜ 定期便を支える仕組み ｜ README 72〜96行 ═══════════ -->
 <section class="bento wrap" data-slot="S-17" data-kind="bento" style="margin-top: var(--gap-section)">
   <div class="panel">
-    <h2 class="rv" data-draft>定期便を支える仕組み</h2>
+    <h2 data-part="S-17-1" class="rv" data-draft>定期便を支える仕組み</h2>
     <div class="grid">
       <button class="tile w7 rv" id="compute" type="button" data-open="d-compute">
-        <span class="k">みんなの計算 <span class="badge">試行中</span></span>
-        <span class="h">使っていない端末の力を持ち寄る</span>
-        <span class="sub" data-draft>使っていない間のスマホやPCが、誰かの仕事を進める。</span>
-        <span class="fig" data-asset="A-12"><img src="img/figure-compute.webp" width="2000" height="1000" loading="lazy" alt="みんなの計算の仕組みの図。1 持ち寄る、2 分けて配る、3 確かめる、4 計算枠が入る。計算枠の使い道は、自分の仕事に使う、人に送る、みんなのタンクに入れる"></span>
+        <span data-part="S-17-2" class="k">みんなの計算 <span data-part="S-17-3" class="badge">試行中</span></span>
+        <span data-part="S-17-4" class="h">使っていない端末の力を持ち寄る</span>
+        <span data-part="S-17-5" class="sub" data-draft>使っていない間のスマホやPCが、誰かの仕事を進める。</span>
+        <span class="fig" data-asset="A-12"><img data-part="S-17-6" src="img/figure-compute.webp" width="2000" height="1000" loading="lazy" alt="みんなの計算の仕組みの図。1 持ち寄る、2 分けて配る、3 確かめる、4 計算枠が入る。計算枠の使い道は、自分の仕事に使う、人に送る、みんなのタンクに入れる"></span>
         <span class="open" aria-hidden="true">+</span>
       </button>
       <button class="tile w5 rv" id="esim" type="button" data-open="d-esim" style="--i:1">
-        <span class="k">eSIM <span class="badge">設計中</span></span>
-        <span class="h">続けて使うための鍵</span>
-        <span class="big">月<span data-count="800">800</span>円<small>（予定）</small></span>
+        <span data-part="S-17-7" class="k">eSIM <span data-part="S-17-8" class="badge">設計中</span></span>
+        <span data-part="S-17-9" class="h">続けて使うための鍵</span>
+        <span data-part="S-17-10" class="big">月<span data-part="S-17-11" data-count="800">800</span>円<small>（予定）</small></span>
         <span class="open" aria-hidden="true">+</span>
       </button>
     </div>
@@ -801,23 +802,23 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <dialog class="sheet" id="d-compute" aria-labelledby="dh-compute">
   <button class="round x" type="button" data-close aria-label="閉じる">×</button>
   <div class="in">
-    <p class="eyebrow">みんなの計算 <span class="badge">試行中</span></p>
-    <h3 id="dh-compute">使っていない端末の力を持ち寄る</h3>
-    <p class="intro">スマホやPCが使われていない間の計算の力を持ち寄り、Agentの仕事に使う仕組みです。持ち主の違う2台の結果が一致した分だけを合格にし、計算した人に「計算枠」が入ります。使わなかった計算枠は、人に送れます。</p>
-    <div class="fig"><img src="img/figure-compute.webp" width="2000" height="1000" loading="lazy" alt="みんなの計算の仕組みの図"></div>
-    <p class="cap">仕組みの図。今は、試行に参加している人だけに開いています。</p>
-    <p class="links"><a class="more" href="https://avoado.si/noah/terms/compute-sharing" target="_blank" rel="noopener">参加の規約</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/compute-pool-design.md" target="_blank" rel="noopener">設計書</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/compute.md" target="_blank" rel="noopener">くわしい記録</a></p>
+    <p data-part="S-17-12" class="eyebrow">みんなの計算 <span data-part="S-17-13" class="badge">試行中</span></p>
+    <h3 data-part="S-17-14" id="dh-compute">使っていない端末の力を持ち寄る</h3>
+    <p data-part="S-17-15" class="intro">スマホやPCが使われていない間の計算の力を持ち寄り、Agentの仕事に使う仕組みです。持ち主の違う2台の結果が一致した分だけを合格にし、計算した人に「計算枠」が入ります。使わなかった計算枠は、人に送れます。</p>
+    <div class="fig"><img data-part="S-17-16" src="img/figure-compute.webp" width="2000" height="1000" loading="lazy" alt="みんなの計算の仕組みの図"></div>
+    <p data-part="S-17-17" class="cap">仕組みの図。今は、試行に参加している人だけに開いています。</p>
+    <p class="links"><a data-part="S-17-18" class="more" href="https://avoado.si/noah/terms/compute-sharing" target="_blank" rel="noopener">参加の規約</a><a data-part="S-17-19" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/compute-pool-design.md" target="_blank" rel="noopener">設計書</a><a data-part="S-17-20" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/compute.md" target="_blank" rel="noopener">くわしい記録</a></p>
   </div>
 </dialog>
 <dialog class="sheet" id="d-esim" aria-labelledby="dh-esim">
   <button class="round x" type="button" data-close aria-label="閉じる">×</button>
   <div class="in">
-    <p class="eyebrow">eSIM <span class="badge">設計中</span></p>
-    <h3 id="dh-esim">続けて使うための鍵</h3>
-    <p class="intro">Noahは、今のWi-FiやSIMのままで使えます。専用のeSIMは、続けて使う人の本人確認と、自分専用のクラウドへの入口にする予定です。月800円を予定していて、今は申し込みを受け付けていません。</p>
-    <a class="fig" href="https://avoado.si/noah/esim" target="_blank" rel="noopener"><img src="img/esim-plan.webp" width="1600" height="338" loading="lazy" alt="公開サイトのeSIMの案内。「継続利用のeSIM 月800円（予定）」と「提供準備中」の表示"></a>
-    <p class="cap">公開サイトの案内（提供準備中）。</p>
-    <p class="links"><a class="more" href="https://avoado.si/noah/esim" target="_blank" rel="noopener">eSIMの利用案内</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/03-esim.md" target="_blank" rel="noopener">eSIMの設計</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/esim.md" target="_blank" rel="noopener">くわしい記録</a></p>
+    <p data-part="S-17-21" class="eyebrow">eSIM <span data-part="S-17-22" class="badge">設計中</span></p>
+    <h3 data-part="S-17-23" id="dh-esim">続けて使うための鍵</h3>
+    <p data-part="S-17-24" class="intro">Noahは、今のWi-FiやSIMのままで使えます。専用のeSIMは、続けて使う人の本人確認と、自分専用のクラウドへの入口にする予定です。月800円を予定していて、今は申し込みを受け付けていません。</p>
+    <a class="fig" href="https://avoado.si/noah/esim" target="_blank" rel="noopener"><img data-part="S-17-25" src="img/esim-plan.webp" width="1600" height="338" loading="lazy" alt="公開サイトのeSIMの案内。「継続利用のeSIM 月800円（予定）」と「提供準備中」の表示"></a>
+    <p data-part="S-17-26" class="cap">公開サイトの案内（提供準備中）。</p>
+    <p class="links"><a data-part="S-17-27" class="more" href="https://avoado.si/noah/esim" target="_blank" rel="noopener">eSIMの利用案内</a><a data-part="S-17-28" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/03-esim.md" target="_blank" rel="noopener">eSIMの設計</a><a data-part="S-17-29" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/esim.md" target="_blank" rel="noopener">くわしい記録</a></p>
   </div>
 </dialog>
 <!-- ═══════════ S-17 ここまで ═══════════ -->
@@ -825,13 +826,13 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-18 ｜ card ｜ 全体のつながり ｜ README 115〜121行 ═══════════ -->
 <section id="architecture" class="os wrap" data-slot="S-18" data-kind="card" style="margin-top: var(--gap-section)">
   <div class="card center rv">
-    <img class="logo" src="img/logo-avokado.webp" width="288" height="288" loading="lazy" alt="">
-    <p class="eyebrow">RockstarOS</p>
-    <h2>全体のつながり</h2>
-    <p class="intro">1つのアカウントに、権限・予算・仕事・成果が結び付きます。だから、スマホで頼んだ仕事の続きを、PCやmiiで開けます。この共通の基盤が RockstarOS です。</p>
-    <div class="fig" data-asset="A-18"><img src="img/figure-architecture.webp" width="2000" height="1000" loading="lazy" alt="全体のつながりの図。入口のNoah・Eve・mii（設計中）から、共通の基盤 RockstarOS（本人・権限・予算・成果の保存）を通り、仕事が動く場所のNoahのクラウド・提供元のサービス・みんなの計算（試行中）へつながる"></div>
-    <p class="cap">つながりの図。点線の枠は、設計中・試行中の物です。</p>
-    <p class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/00-overview.md" target="_blank" rel="noopener">全体の設計</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/02-rockstaros.md" target="_blank" rel="noopener">RockstarOSの設計</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/rockstaros.md" target="_blank" rel="noopener">くわしい記録</a></p>
+    <img data-part="S-18-1" class="logo" src="img/logo-avokado.webp" width="288" height="288" loading="lazy" alt="">
+    <p data-part="S-18-2" class="eyebrow">RockstarOS</p>
+    <h2 data-part="S-18-3">全体のつながり</h2>
+    <p data-part="S-18-4" class="intro">1つのアカウントに、権限・予算・仕事・成果が結び付きます。だから、スマホで頼んだ仕事の続きを、PCやmiiで開けます。この共通の基盤が RockstarOS です。</p>
+    <div class="fig" data-asset="A-18"><img data-part="S-18-5" src="img/figure-architecture.webp" width="2000" height="1000" loading="lazy" alt="全体のつながりの図。入口のNoah・Eve・mii（設計中）から、共通の基盤 RockstarOS（本人・権限・予算・成果の保存）を通り、仕事が動く場所のNoahのクラウド・提供元のサービス・みんなの計算（試行中）へつながる"></div>
+    <p data-part="S-18-6" class="cap">つながりの図。点線の枠は、設計中・試行中の物です。</p>
+    <p class="links"><a data-part="S-18-7" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/00-overview.md" target="_blank" rel="noopener">全体の設計</a><a data-part="S-18-8" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/02-rockstaros.md" target="_blank" rel="noopener">RockstarOSの設計</a><a data-part="S-18-9" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/rockstaros.md" target="_blank" rel="noopener">くわしい記録</a></p>
   </div>
 </section>
 <!-- ═══════════ S-18 ここまで ═══════════ -->
@@ -840,78 +841,78 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-19 ｜ status ｜ README 124〜138行 ═══════════ -->
 <section id="status" class="blk" data-slot="S-19" data-kind="status">
   <div class="wrap"><div class="inner strip-head rv" style="align-items:start; flex-direction:column; gap:8px">
-    <h2>今どこまで動くか</h2>
-    <p class="note" style="padding-top:0">2026年12月8日に、公開サイトとリポジトリで確かめた状態です。</p>
+    <h2 data-part="S-19-1">今どこまで動くか</h2>
+    <p data-part="S-19-2" class="note" style="padding-top:0">2026年12月8日に、公開サイトとリポジトリで確かめた状態です。</p>
   </div></div>
   <div class="scroller" data-carousel tabindex="0" aria-label="製品ごとの状態">
-    <article class="st-card rv"><p class="nm">Noah <span class="badge" data-state="live">公開中</span></p><dl><div><dt>今できること</dt><dd>検索、Agentの詳細、接続、依頼、成果の保存と再表示。画面は6言語</dd></div><div><dt>次に確かめること</dt><dd>初めての人が、検索から自分の成果までたどり着けるか</dd></div></dl></article>
-    <article class="st-card rv" style="--i:1"><p class="nm">Eve <span class="badge" data-state="live">公開中</span></p><dl><div><dt>今できること</dt><dd>相談から設計案を作り、自分用のAgentとして保存。Noahへの掲載の申請</dd></div><div><dt>次に確かめること</dt><dd>組み合わせを、目的の成果まで実行して検収する</dd></div></dl></article>
-    <article class="st-card rv" style="--i:2"><p class="nm">みんなの計算 <span class="badge">試行中</span></p><dl><div><dt>今できること</dt><dd>試行の人が端末を登録し、計算を引き受けて計算枠を受け取る。Androidの参加アプリを試験中</dd></div><div><dt>次に確かめること</dt><dd>実機での受入と、一般向けの開始</dd></div></dl></article>
-    <article class="st-card rv" style="--i:3"><p class="nm">RockstarOS <span class="badge">試行中</span></p><dl><div><dt>今できること</dt><dd>開発者向けの試作版。Webには、会話・仕事・成果の共通の保存がある</dd></div><div><dt>次に確かめること</dt><dd>端末を替えた時の、仕事の再開</dd></div></dl></article>
-    <article class="st-card rv"><p class="nm">稼ぎの分配・定期便 <span class="badge">設計中</span></p><dl><div><dt>今できること</dt><dd>仕事ごとの収益明細の画面と、分配の計算</dd></div><div><dt>次に確かめること</dt><dd>実際に入金された仕事で、金額と取り分を照合する</dd></div></dl></article>
-    <article class="st-card rv"><p class="nm">eSIM <span class="badge">設計中</span></p><dl><div><dt>今できること</dt><dd>模擬の回線で、申込から成果の受け取りまでを確認</dd></div><div><dt>次に確かめること</dt><dd>事業者の実回線を発行し、iPhone・Androidで開通から請求まで確かめる</dd></div></dl></article>
-    <article class="st-card rv"><p class="nm">mii <span class="badge">設計中</span></p><dl><div><dt>今できること</dt><dd>R5を現行設計として、ソフトを試作中。R5実機試験の完了実績は0件。製造承認は<strong>保留中</strong>。Material Inventionのシミュレーション・実験室接続は未実装</dd></div><div><dt>次に確かめること</dt><dd>同じR5実機で、光学・熱・電源・停止を確かめる</dd></div></dl></article>
+    <article class="st-card rv"><p data-part="S-19-3" class="nm">Noah <span data-part="S-19-4" class="badge" data-state="live">公開中</span></p><dl><div><dt data-part="S-19-5">今できること</dt><dd data-part="S-19-6">検索、Agentの詳細、接続、依頼、成果の保存と再表示。画面は6言語</dd></div><div><dt data-part="S-19-7">次に確かめること</dt><dd data-part="S-19-8">初めての人が、検索から自分の成果までたどり着けるか</dd></div></dl></article>
+    <article class="st-card rv" style="--i:1"><p data-part="S-19-9" class="nm">Eve <span data-part="S-19-10" class="badge" data-state="live">公開中</span></p><dl><div><dt data-part="S-19-11">今できること</dt><dd data-part="S-19-12">相談から設計案を作り、自分用のAgentとして保存。Noahへの掲載の申請</dd></div><div><dt data-part="S-19-13">次に確かめること</dt><dd data-part="S-19-14">組み合わせを、目的の成果まで実行して検収する</dd></div></dl></article>
+    <article class="st-card rv" style="--i:2"><p data-part="S-19-15" class="nm">みんなの計算 <span data-part="S-19-16" class="badge">試行中</span></p><dl><div><dt data-part="S-19-17">今できること</dt><dd data-part="S-19-18">試行の人が端末を登録し、計算を引き受けて計算枠を受け取る。Androidの参加アプリを試験中</dd></div><div><dt data-part="S-19-19">次に確かめること</dt><dd data-part="S-19-20">実機での受入と、一般向けの開始</dd></div></dl></article>
+    <article class="st-card rv" style="--i:3"><p data-part="S-19-21" class="nm">RockstarOS <span data-part="S-19-22" class="badge">試行中</span></p><dl><div><dt data-part="S-19-23">今できること</dt><dd data-part="S-19-24">開発者向けの試作版。Webには、会話・仕事・成果の共通の保存がある</dd></div><div><dt data-part="S-19-25">次に確かめること</dt><dd data-part="S-19-26">端末を替えた時の、仕事の再開</dd></div></dl></article>
+    <article class="st-card rv"><p data-part="S-19-27" class="nm">稼ぎの分配・定期便 <span data-part="S-19-28" class="badge">設計中</span></p><dl><div><dt data-part="S-19-29">今できること</dt><dd data-part="S-19-30">仕事ごとの収益明細の画面と、分配の計算</dd></div><div><dt data-part="S-19-31">次に確かめること</dt><dd data-part="S-19-32">実際に入金された仕事で、金額と取り分を照合する</dd></div></dl></article>
+    <article class="st-card rv"><p data-part="S-19-33" class="nm">eSIM <span data-part="S-19-34" class="badge">設計中</span></p><dl><div><dt data-part="S-19-35">今できること</dt><dd data-part="S-19-36">模擬の回線で、申込から成果の受け取りまでを確認</dd></div><div><dt data-part="S-19-37">次に確かめること</dt><dd data-part="S-19-38">事業者の実回線を発行し、iPhone・Androidで開通から請求まで確かめる</dd></div></dl></article>
+    <article class="st-card rv"><p data-part="S-19-39" class="nm">mii <span data-part="S-19-40" class="badge">設計中</span></p><dl><div><dt data-part="S-19-41">今できること</dt><dd data-part="S-19-42">R5を現行設計として、ソフトを試作中。R5実機試験の完了実績は0件。製造承認は<strong>保留中</strong>。Material Inventionのシミュレーション・実験室接続は未実装</dd></div><div><dt data-part="S-19-43">次に確かめること</dt><dd data-part="S-19-44">同じR5実機で、光学・熱・電源・停止を確かめる</dd></div></dl></article>
   </div>
   <div class="wrap"><div class="inner">
     <div class="arrows"><button class="round" type="button" data-prev aria-label="前へ">‹</button><button class="round" type="button" data-next aria-label="次へ">›</button></div>
-    <p class="note">miiの販売・予約は受け付けておらず、価格と発売日は未定です。製品ごとの確認の記録は<a href="https://github.com/iceiceice999/rock/blob/main/docs/products/README.md" target="_blank" rel="noopener">製品ごとの詳細</a>、作業の進み具合は<a href="https://github.com/iceiceice999/rock/blob/main/project.md" target="_blank" rel="noopener">進捗</a>にあります。</p>
+    <p data-part="S-19-45" class="note">miiの販売・予約は受け付けておらず、価格と発売日は未定です。製品ごとの確認の記録は<a href="https://github.com/iceiceice999/rock/blob/main/docs/products/README.md" target="_blank" rel="noopener">製品ごとの詳細</a>、作業の進み具合は<a href="https://github.com/iceiceice999/rock/blob/main/project.md" target="_blank" rel="noopener">進捗</a>にあります。</p>
   </div></div>
 </section>
 <!-- ═══════════ S-19 ここまで ═══════════ -->
 
 <!-- ═══════════ S-20 ｜ join ｜ いっしょに ═══════════ -->
 <section id="join" class="blk wrap" data-slot="S-20" data-kind="join"><div class="inner">
-  <div class="join-pic" data-asset="A-28" data-pin="enter"><img src="img/table-veg.webp" width="1400" height="1400" loading="lazy" alt="丸い木の机の真ん中に野菜と卵の箱があり、まわりで人がお茶を飲みながらノートに書いている"></div>
-  <h2 class="join-h rv" data-draft>いっしょに、できること。</h2>
+  <div class="join-pic" data-asset="A-28" data-pin="enter"><img data-part="S-20-1" src="img/table-veg.webp" width="1400" height="1400" loading="lazy" alt="丸い木の机の真ん中に野菜と卵の箱があり、まわりで人がお茶を飲みながらノートに書いている"></div>
+  <h2 data-part="S-20-2" class="join-h rv" data-draft>いっしょに、できること。</h2>
   <ul class="join">
-    <li class="rv"><h3 data-draft>使う</h3><p data-draft>Noahは、見るだけなら登録は要りません。まず、さわってみてください。</p><p class="links"><a class="more" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a></p></li>
-    <li class="rv" style="--i:1"><h3 data-draft>教える</h3><p data-draft>使いにくい所、欲しいAgentを、教えてください。それが次の Agent になります。</p></li>
-    <li class="rv" style="--i:2"><h3 data-draft>つなぐ</h3><p data-draft>定期便の箱に入れる物を作っている、農家さんや作り手の方と、つながりたいです。知っている方がいたら、私たちに声をかけてください。</p></li>
+    <li class="rv"><h3 data-part="S-20-3" data-draft>使う</h3><p data-part="S-20-4" data-draft>Noahは、見るだけなら登録は要りません。まず、さわってみてください。</p><p class="links"><a data-part="S-20-5" class="more" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a></p></li>
+    <li class="rv" style="--i:1"><h3 data-part="S-20-6" data-draft>教える</h3><p data-part="S-20-7" data-draft>使いにくい所、欲しいAgentを、教えてください。それが次の Agent になります。</p></li>
+    <li class="rv" style="--i:2"><h3 data-part="S-20-8" data-draft>つなぐ</h3><p data-part="S-20-9" data-draft>定期便の箱に入れる物を作っている、農家さんや作り手の方と、つながりたいです。知っている方がいたら、私たちに声をかけてください。</p></li>
   </ul>
-  <p class="note">連絡先：<span data-local-only="contact" style="user-select: all; font-weight: 600; color: var(--ltext)"></span>　<a class="more" href="#status">今どこまで動くか</a></p>
+  <p data-part="S-20-10" class="note">連絡先：<span data-part="S-20-11" data-local-only="contact" style="user-select: all; font-weight: 600; color: var(--ltext)"></span>　<a data-part="S-20-12" class="more" href="#status">今どこまで動くか</a></p>
 </div></section>
 <!-- ═══════════ S-20 ここまで ═══════════ -->
 
 <!-- ═══════════ S-21 ｜ timeline ｜ README 141〜149行 ═══════════ -->
 <section id="recent" class="blk wrap" data-slot="S-21" data-kind="timeline"><div class="inner">
-  <h2 class="rv">この1か月で変わったこと</h2>
+  <h2 data-part="S-21-1" class="rv">この1か月で変わったこと</h2>
   <ul class="tl">
-    <li class="rv"><span class="d">12月6日</span><span>プロフィールに「Agentの仕事場」ができました。追加したAgentが円卓を囲み、仕事の状態が見えます。</span></li>
-    <li class="rv" style="--i:1"><span class="d">12月5日</span><span>ストアに Community・Blog・Contests とガイドが加わり、「困りごとから選ぶ」入口ができました。</span></li>
-    <li class="rv" style="--i:2"><span class="d">12月5日</span><span>Eveの入口が「what do u want？」になり、話すか書くだけで設計を始められます。</span></li>
-    <li class="rv" style="--i:3"><span class="d">12月4日</span><span>みんなの計算を作り直し、翌日からAndroidの参加アプリで試しています。</span></li>
-    <li class="rv" style="--i:4"><span class="d">11月21日</span><span>Noahを単体のサービスとして公開し、翌日には会員登録なしで使い始められるようにしました。</span></li>
+    <li class="rv"><span data-part="S-21-2" class="d">12月6日</span><span data-part="S-21-3">プロフィールに「Agentの仕事場」ができました。追加したAgentが円卓を囲み、仕事の状態が見えます。</span></li>
+    <li class="rv" style="--i:1"><span data-part="S-21-4" class="d">12月5日</span><span data-part="S-21-5">ストアに Community・Blog・Contests とガイドが加わり、「困りごとから選ぶ」入口ができました。</span></li>
+    <li class="rv" style="--i:2"><span data-part="S-21-6" class="d">12月5日</span><span data-part="S-21-7">Eveの入口が「what do u want？」になり、話すか書くだけで設計を始められます。</span></li>
+    <li class="rv" style="--i:3"><span data-part="S-21-8" class="d">12月4日</span><span data-part="S-21-9">みんなの計算を作り直し、翌日からAndroidの参加アプリで試しています。</span></li>
+    <li class="rv" style="--i:4"><span data-part="S-21-10" class="d">11月21日</span><span data-part="S-21-11">Noahを単体のサービスとして公開し、翌日には会員登録なしで使い始められるようにしました。</span></li>
   </ul>
-  <p class="note">すべての変更は<a href="https://github.com/iceiceice999/rock/blob/main/CHANGELOG.md" target="_blank" rel="noopener">変更履歴</a>にあります。</p>
+  <p data-part="S-21-12" class="note">すべての変更は<a href="https://github.com/iceiceice999/rock/blob/main/CHANGELOG.md" target="_blank" rel="noopener">変更履歴</a>にあります。</p>
 </div></section>
 <!-- ═══════════ S-21 ここまで ═══════════ -->
 
 <!-- ═══════════ S-22 ｜ directory ｜ README 152〜164行 ═══════════ -->
 <section id="more" class="blk wrap" data-slot="S-22" data-kind="directory"><div class="inner">
-  <h2 class="rv">もっと詳しく</h2>
+  <h2 data-part="S-22-1" class="rv">もっと詳しく</h2>
   <ul class="dir">
-    <li class="rv"><span class="q">Noahの画面・機能と、確認の記録</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah.md" target="_blank" rel="noopener">Noah</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah-public-launch.md" target="_blank" rel="noopener">スマホ公開版の検証記録</a></span></li>
-    <li class="rv" style="--i:1"><span class="q">Eveの相談と、Agentの組み立て</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/eve.md" target="_blank" rel="noopener">Eve</a></span></li>
-    <li class="rv" style="--i:2"><span class="q">みんなの計算、仕事と配給</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/compute.md" target="_blank" rel="noopener">みんなの計算</a></span></li>
-    <li class="rv"><span class="q">eSIMの導入と料金の案</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/esim.md" target="_blank" rel="noopener">eSIM</a></span></li>
-    <li class="rv" style="--i:1"><span class="q">RockstarOSと、全体のつながり</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/rockstaros.md" target="_blank" rel="noopener">RockstarOS</a></span></li>
-    <li class="rv" style="--i:2"><span class="q">自分のMacでAgentを動かす</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mac.md" target="_blank" rel="noopener">Macで動かす</a></span></li>
-    <li class="rv"><span class="q">miiの構造・配線・研究</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mii.md" target="_blank" rel="noopener">mii</a></span></li>
-    <li class="rv" style="--i:1"><span class="q">事業の設計と図解</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/05-business.md" target="_blank" rel="noopener">事業の設計</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/illustrated-specifications.md" target="_blank" rel="noopener">図解設計書</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/assets/avokado-system-design-20261203.pdf" target="_blank" rel="noopener">統合設計書（PDF）</a></span></li>
-    <li class="rv" style="--i:2"><span class="q">設計の正本、名前、決定の記録</span><span class="links"><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/00-overview.md" target="_blank" rel="noopener">全体像</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/06-naming.md" target="_blank" rel="noopener">名前</a><a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/07-decisions-from-minutes.md" target="_blank" rel="noopener">決定の記録</a></span></li>
+    <li class="rv"><span data-part="S-22-2" class="q">Noahの画面・機能と、確認の記録</span><span class="links"><a data-part="S-22-3" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah.md" target="_blank" rel="noopener">Noah</a><a data-part="S-22-4" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah-public-launch.md" target="_blank" rel="noopener">スマホ公開版の検証記録</a></span></li>
+    <li class="rv" style="--i:1"><span data-part="S-22-5" class="q">Eveの相談と、Agentの組み立て</span><span class="links"><a data-part="S-22-6" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/eve.md" target="_blank" rel="noopener">Eve</a></span></li>
+    <li class="rv" style="--i:2"><span data-part="S-22-7" class="q">みんなの計算、仕事と配給</span><span class="links"><a data-part="S-22-8" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/compute.md" target="_blank" rel="noopener">みんなの計算</a></span></li>
+    <li class="rv"><span data-part="S-22-9" class="q">eSIMの導入と料金の案</span><span class="links"><a data-part="S-22-10" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/esim.md" target="_blank" rel="noopener">eSIM</a></span></li>
+    <li class="rv" style="--i:1"><span data-part="S-22-11" class="q">RockstarOSと、全体のつながり</span><span class="links"><a data-part="S-22-12" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/rockstaros.md" target="_blank" rel="noopener">RockstarOS</a></span></li>
+    <li class="rv" style="--i:2"><span data-part="S-22-13" class="q">自分のMacでAgentを動かす</span><span class="links"><a data-part="S-22-14" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mac.md" target="_blank" rel="noopener">Macで動かす</a></span></li>
+    <li class="rv"><span data-part="S-22-15" class="q">miiの構造・配線・研究</span><span class="links"><a data-part="S-22-16" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mii.md" target="_blank" rel="noopener">mii</a></span></li>
+    <li class="rv" style="--i:1"><span data-part="S-22-17" class="q">事業の設計と図解</span><span class="links"><a data-part="S-22-18" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/05-business.md" target="_blank" rel="noopener">事業の設計</a><a data-part="S-22-19" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/illustrated-specifications.md" target="_blank" rel="noopener">図解設計書</a><a data-part="S-22-20" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/assets/avokado-system-design-20261203.pdf" target="_blank" rel="noopener">統合設計書（PDF）</a></span></li>
+    <li class="rv" style="--i:2"><span data-part="S-22-21" class="q">設計の正本、名前、決定の記録</span><span class="links"><a data-part="S-22-22" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/00-overview.md" target="_blank" rel="noopener">全体像</a><a data-part="S-22-23" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/06-naming.md" target="_blank" rel="noopener">名前</a><a data-part="S-22-24" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/07-decisions-from-minutes.md" target="_blank" rel="noopener">決定の記録</a></span></li>
   </ul>
 </div></section>
 <!-- ═══════════ S-22 ここまで ═══════════ -->
 
 <!-- ═══════════ S-23 ｜ closing ｜ README 1〜9行 ═══════════ -->
 <section class="closing wrap" data-slot="S-23" data-kind="closing"><div class="inner center">
-  <img class="rv" src="img/logo-avokado.webp" width="288" height="288" loading="lazy" alt="">
-  <h2 class="rv" style="--i:1">すべての人に、<br>一人ひとりのAgentを。</h2>
+  <img data-part="S-23-1" class="rv" src="img/logo-avokado.webp" width="288" height="288" loading="lazy" alt="">
+  <h2 data-part="S-23-2" class="rv" style="--i:1">すべての人に、<br>一人ひとりのAgentを。</h2>
   <p class="links rv" style="--i:2; align-items:center; gap: 8px 22px">
-    <a class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
-    <a class="more" href="https://avoado.si/noah/engineering" target="_blank" rel="noopener">Eveに相談する</a>
-    <a class="more" href="https://avocadomini.si" target="_blank" rel="noopener">miiを見る</a>
-    <a class="more" href="#status">今どこまで動くか</a>
+    <a data-part="S-23-3" class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+    <a data-part="S-23-4" class="more" href="https://avoado.si/noah/engineering" target="_blank" rel="noopener">Eveに相談する</a>
+    <a data-part="S-23-5" class="more" href="https://avocadomini.si" target="_blank" rel="noopener">miiを見る</a>
+    <a data-part="S-23-6" class="more" href="#status">今どこまで動くか</a>
   </p>
 </div></section>
 <!-- ═══════════ S-23 ここまで ═══════════ -->
@@ -919,30 +920,30 @@ dialog.sheet[open] { animation: sheet .5s var(--ease); }
 <!-- ═══════════ S-24 ｜ fine ｜ README 20行・167〜187行 ═══════════ -->
 <section id="development" class="wrap" data-slot="S-24" data-kind="fine"><div class="inner fine">
   <div>
-    <p>札の意味：</p>
+    <p data-part="S-24-1">札の意味：</p>
     <ul class="legend">
-      <li><span class="badge" data-state="live">公開中</span> 誰でも使えます</li>
-      <li><span class="badge">試行中</span> 試行に参加している人だけが使えます</li>
-      <li><span class="badge">設計中</span> 設計と試作の段階で、まだ使えません</li>
+      <li data-part="S-24-2"><span data-part="S-24-3" class="badge" data-state="live">公開中</span> 誰でも使えます</li>
+      <li data-part="S-24-4"><span data-part="S-24-5" class="badge">試行中</span> 試行に参加している人だけが使えます</li>
+      <li data-part="S-24-6"><span data-part="S-24-7" class="badge">設計中</span> 設計と試作の段階で、まだ使えません</li>
     </ul>
   </div>
   <div>
-    <h2>開発する</h2>
-    <p>リポジトリのルートで依存を入れて、開発サーバーを起動します。ターミナルに出たURLの <code>/noah</code> を開きます。</p>
-    <pre><code>npm ci
+    <h2 data-part="S-24-8">開発する</h2>
+    <p data-part="S-24-9">リポジトリのルートで依存を入れて、開発サーバーを起動します。ターミナルに出たURLの <code>/noah</code> を開きます。</p>
+    <pre><code data-part="S-24-10">npm ci
 npm run dev</code></pre>
-    <p>変更したら <code>npm run verify</code> で検査します。作業の決まりは<a href="https://github.com/iceiceice999/rock/blob/main/AGENTS.md" target="_blank" rel="noopener">AGENTS.md</a>、くわしい手順は<a href="https://github.com/iceiceice999/rock/blob/main/docs/products/development.md" target="_blank" rel="noopener">開発と検証</a>にあります。</p>
+    <p data-part="S-24-11">変更したら <code>npm run verify</code> で検査します。作業の決まりは<a href="https://github.com/iceiceice999/rock/blob/main/AGENTS.md" target="_blank" rel="noopener">AGENTS.md</a>、くわしい手順は<a href="https://github.com/iceiceice999/rock/blob/main/docs/products/development.md" target="_blank" rel="noopener">開発と検証</a>にあります。</p>
     <p class="links">
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/00-index.md" target="_blank" rel="noopener">作業の一覧</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/README.md" target="_blank" rel="noopener">文書の地図</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/product-baseline.md" target="_blank" rel="noopener">製品の要件</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/09-repo-layout.md" target="_blank" rel="noopener">役割とフォルダの表</a>
-      <a class="more" href="https://github.com/iceiceice999/rock/blob/main/SECURITY.md" target="_blank" rel="noopener">安全の方針</a>
+      <a data-part="S-24-12" class="more" href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/00-index.md" target="_blank" rel="noopener">作業の一覧</a>
+      <a data-part="S-24-13" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/README.md" target="_blank" rel="noopener">文書の地図</a>
+      <a data-part="S-24-14" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/product-baseline.md" target="_blank" rel="noopener">製品の要件</a>
+      <a data-part="S-24-15" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/09-repo-layout.md" target="_blank" rel="noopener">役割とフォルダの表</a>
+      <a data-part="S-24-16" class="more" href="https://github.com/iceiceice999/rock/blob/main/SECURITY.md" target="_blank" rel="noopener">安全の方針</a>
     </p>
   </div>
   <details>
-    <summary>進捗の文書の更新日（自動で書き換わる行）</summary>
-    <p>更新日: 2026-11-26。現在の受入範囲と次の作業は<a href="https://github.com/iceiceice999/rock/blob/main/project.md" target="_blank" rel="noopener">進捗</a>、全タスクは<a href="https://github.com/iceiceice999/rock/blob/main/project.md#全taskの作業進捗" target="_blank" rel="noopener">全タスクの進捗</a>を参照してください。</p>
+    <summary data-part="S-24-17">進捗の文書の更新日（自動で書き換わる行）</summary>
+    <p data-part="S-24-18">更新日: 2026-11-26。現在の受入範囲と次の作業は<a href="https://github.com/iceiceice999/rock/blob/main/project.md" target="_blank" rel="noopener">進捗</a>、全タスクは<a href="https://github.com/iceiceice999/rock/blob/main/project.md#全taskの作業進捗" target="_blank" rel="noopener">全タスクの進捗</a>を参照してください。</p>
   </details>
 </div></section>
 <!-- ═══════════ S-24 ここまで ═══════════ -->
@@ -950,6 +951,7 @@ npm run dev</code></pre>
 
 <!-- 道具：番号と動きの切り替え -->
 <div class="tools">
+  <span class="drafts" id="draft-count" hidden></span>
   <button type="button" id="toggle-slots" aria-pressed="false" aria-label="番号の札を出す">番号</button>
   <button type="button" id="toggle-motion" aria-pressed="false" aria-label="動きを止める">動き</button>
 </div>
@@ -968,7 +970,8 @@ npm run dev</code></pre>
 
   /* ── 切り替えボタン ── */
   const slotsBtn = $('#toggle-slots'), motionBtn = $('#toggle-motion');
-  const setSlots = (on) => { root.toggleAttribute('data-show-slots', on); slotsBtn.setAttribute('aria-pressed', String(on)); store.set('front2.slots', on ? '1' : '0'); };
+  const setSlots = (on) => { root.toggleAttribute('data-show-slots', on); slotsBtn.setAttribute('aria-pressed', String(on)); store.set('front2.slots', on ? '1' : '0');
+    const n = $('#draft-count'); n.hidden = !on; n.textContent = on ? '仮 ' + $$('[data-draft]').length + '個' : ''; }; /* 仮の部品の数は、番号を出した時だけ見せる */
   const applyMotion = () => {
     root.classList.toggle('m', motionOn());
     motionBtn.setAttribute('aria-pressed', String(motionOff));
