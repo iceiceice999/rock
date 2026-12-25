@@ -18,6 +18,31 @@ type SealState = {
 const KIND_LABELS: Record<NoahSealKind, string> = { passport: 'パスポート', drivers_license: '運転免許証' };
 const STATE_LABELS: Record<string, string> = { started: '渡しています', sent: '渡しました', failed: '渡せませんでした', unknown: '結果が分かりません' };
 const ENDPOINT = '/api/noah/profile/seal';
+const MOVED_NOTICE = '投函口へ移しました。元の書類は、まだ残っています。要らなければ「元の書類を消す」を押してください。';
+
+/** 前の書類と、それを封にした物の結び付き。この端末にだけ置く。名前・中身・番号は入れない。箱に sealId が在る間だけ「移した」と読む。 */
+type MoveMark = { ownerScope: string; documentId: string; sealId: string };
+const MARKS_KEY = 'noah-seal-moves-v1';
+function readMarks(): MoveMark[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(MARKS_KEY) ?? '[]') as unknown;
+    return Array.isArray(value) ? value.filter((item): item is MoveMark => Boolean(item) && ['ownerScope', 'documentId', 'sealId'].every(key => typeof item[key] === 'string')) : [];
+  } catch { return []; }
+}
+function writeMarks(marks: MoveMark[]) {
+  try {
+    if (marks.length) window.localStorage.setItem(MARKS_KEY, JSON.stringify(marks)); else window.localStorage.removeItem(MARKS_KEY);
+  } catch { /* 保存できない端末では、画面を開いている間だけ覚える。 */ }
+}
+/** 箱を読む。設定が閉じている・読めない時は null。 */
+async function loadBox(): Promise<SealState | null> {
+  try {
+    const response = await fetch(ENDPOINT, { cache: 'no-store', credentials: 'same-origin' });
+    const body = await response.json() as SealState | { available: false };
+    return response.ok && body.available ? body : null;
+  } catch { return null; }
+}
+const holds = (box: SealState, sealId: string) => box.seals.some(seal => seal.id === sealId);
 
 async function readFile(file: File | null): Promise<Uint8Array | null> {
   return file && file.size ? new Uint8Array(await file.arrayBuffer()) : null;
@@ -38,7 +63,9 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
   const [notice, setNotice] = useState('');
   const [formKey, setFormKey] = useState(0);
   const [moving, setMoving] = useState<{ id: string; name: string; bytes: Uint8Array } | null>(null);
-  const [moved, setMoved] = useState<string[]>([]);
+  const [marks, setMarks] = useState<MoveMark[]>([]);
+  // commit の結果が分からない封。分かるまでは、同じ sealId の commit だけをやり直す（新しい封は作らない）。
+  const [unsure, setUnsure] = useState<string | null>(null);
   const box = useRef<HTMLElement>(null);
   const open = Boolean(state?.keys.length);
   // 書類を選ぶ画面を閉じた時（cancel）も、裏に回った時の読み直しを元に戻す。
@@ -50,10 +77,7 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
   });
   useEffect(() => {
     let live = true;
-    fetch(ENDPOINT, { cache: 'no-store', credentials: 'same-origin' })
-      .then(async response => ({ ok: response.ok, body: await response.json() as SealState | { available: false } }))
-      .then(({ ok, body }) => { if (live) setState(ok && body.available ? body : null); })
-      .catch(() => { if (live) setState(null); });
+    void loadBox().then(box => { if (live) { setMarks(readMarks()); setState(box); } });
     return () => { live = false; };
   }, []);
   if (!state || !state.keys.length) return null;
@@ -63,6 +87,42 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
     const reply = await response.json().catch(() => ({})) as SealState & { error?: string };
     if (!response.ok) throw new Error(reply.error ?? '預けられませんでした。もう一度お試しください。');
     return reply;
+  }
+  function remember(documentId: string, sealId: string) {
+    const ownerScope = state!.ownerScope;
+    const add = (list: MoveMark[]) => [...list.filter(mark => mark.ownerScope !== ownerScope || mark.documentId !== documentId), { ownerScope, documentId, sealId }];
+    writeMarks(add(readMarks())); setMarks(add);
+  }
+  function forget(match: (mark: MoveMark) => boolean) {
+    const drop = (list: MoveMark[]) => list.filter(mark => mark.ownerScope !== state!.ownerScope || !match(mark));
+    writeMarks(drop(readMarks())); setMarks(drop);
+  }
+  /** 今の本人の箱を読み直す。読めない時と、本人が変わった時は null。 */
+  async function reload() {
+    const box = await loadBox();
+    return box && box.ownerScope === state!.ownerScope ? box : null;
+  }
+  /** 仮の印を外す。外せた時だけ、結び付きも忘れる（外せなかった印は、次に「投函口へ移す」を押した時に外す）。 */
+  async function discard(sealId: string) {
+    try { setState(await post({ action: 'delete', sealId })); forget(mark => mark.sealId === sealId); } catch { /* 上のとおり */ }
+  }
+  /** 封を確定する。同じ sealId の commit は、何回送っても 1 件。返事が無い時は、箱を読んで決める。 */
+  async function commit(sealId: string, form: HTMLFormElement) {
+    let box: SealState | null, problem: unknown;
+    try { box = await post({ action: 'commit', sealId }); }
+    catch (error) { problem = error; box = await reload(); }
+    if (!box) { setUnsure(sealId); setNotice(t('預けられたかどうかが、まだ分かりません。「もう一度確かめる」を押してください。')); return; }
+    setUnsure(null); setState(box);
+    if (!holds(box, sealId)) { await discard(sealId); throw problem ?? new Error('預けられませんでした。もう一度お試しください。'); }
+    form.reset(); setFormKey(value => value + 1);
+    if (moving) { moving.bytes.fill(0); setMoving(null); setNotice(t(MOVED_NOTICE)); }
+    else setNotice(t('封をして預けました。'));
+  }
+  async function confirm(sealId: string, form: HTMLFormElement) {
+    setBusy(true); setNotice('');
+    try { await commit(sealId, form); }
+    catch (error) { setNotice(error instanceof Error ? t(error.message) : t('預けられませんでした。もう一度お試しください。')); }
+    finally { setBusy(false); }
   }
   async function submit(form: HTMLFormElement) {
     setNotice('');
@@ -82,28 +142,35 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
       const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, files, createdAt: now });
       for (const file of files) file.fill(0);
       begun = true;
+      if (moving) remember(moving.id, sealId);
       await post({ action: 'begin', envelope, consentVersion: state!.consentVersion });
       for (const part of envelope.parts) await post({ action: 'part', sealId, name: part.name, data: sealBase64(blobs[part.name]!) });
       begun = false;
-      setState(await post({ action: 'commit', sealId }));
-      form.reset(); setFormKey(value => value + 1);
-      if (moving) { moving.bytes.fill(0); setMoved(ids => [...ids, moving.id]); setMoving(null); setNotice(t('投函口へ移しました。元の書類は、まだ残っています。要らなければ「元の書類を消す」を押してください。')); }
-      else setNotice(t('封をして預けました。'));
+      await commit(sealId, form);
     } catch (error) {
       // 部品の途中で切れた時は、仮の印（1 時間は数に入る）を外す。やり直しが「2 件まで」で止まらないように。
-      if (begun) await post({ action: 'delete', sealId }).catch(() => undefined);
+      if (begun) await discard(sealId);
       setNotice(error instanceof Error ? t(error.message) : t('預けられませんでした。もう一度お試しください。'));
     } finally { setBusy(false); }
   }
   async function remove(id: string) {
     setBusy(true); setNotice('');
-    try { setState(await post({ action: 'delete', sealId: id })); setNotice(t('消しました。')); }
+    try { setState(await post({ action: 'delete', sealId: id })); forget(mark => mark.sealId === id); setNotice(t('消しました。')); }
     catch (error) { setNotice(error instanceof Error ? t(error.message) : t('消せませんでした。')); }
     finally { setBusy(false); }
   }
   async function move(document: NoahIdentityDocument) {
     setBusy(true); setNotice('');
     try {
+      // 前に移し始めた物が在れば、先に箱を確かめる（画面を開き直した後や、別のタブで移した後に、2 つ目を作らない）。
+      const mark = [...readMarks(), ...marks].find(item => item.ownerScope === state!.ownerScope && item.documentId === document.id);
+      if (mark) {
+        const box = await reload();
+        if (!box) { setNotice(t('箱に接続できません。もう一度お試しください。')); return; }
+        setState(box);
+        if (holds(box, mark.sealId)) { remember(document.id, mark.sealId); setNotice(t(MOVED_NOTICE)); return; }
+        await discard(mark.sealId);
+      }
       const response = await fetch(`/api/noah/profile/documents/${document.id}`, { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) throw new Error('書類を取得できません。');
       setMoving({ id: document.id, name: document.name, bytes: new Uint8Array(await response.arrayBuffer()) });
@@ -114,9 +181,14 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
   async function removeOriginal(id: string) {
     if (!removeDocument) return;
     setBusy(true); setNotice('');
-    try { setNotice(t(await removeDocument(id) ? '消しました。' : '消せませんでした。')); }
+    try {
+      const removed = await removeDocument(id);
+      if (removed) forget(mark => mark.documentId === id);
+      setNotice(t(removed ? '消しました。' : '消せませんでした。'));
+    }
     finally { setBusy(false); }
   }
+  const moved = (id: string) => marks.some(mark => mark.ownerScope === state.ownerScope && mark.documentId === id && holds(state, mark.sealId));
   const pick = { onClick: beginFileSelection, onChange: endFileSelection };
   const date = (at: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at);
   return <section ref={box} className={styles.box} aria-labelledby="noah-identity-seal-title">
@@ -133,12 +205,12 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
       <p className={styles.lead}>{t('前に預けた書類は、封をする前の入れ方で保存しています。投函口へ移すと、封をした形だけになります。')}</p>
       <ul className={styles.list} aria-label={t('前に預けた書類')}>{documents.map(document => <li key={document.id}>
         <span>{document.name}</span>
-        {moved.includes(document.id)
+        {moved(document.id)
           ? <button type="button" className={styles.remove} disabled={busy} onClick={() => void removeOriginal(document.id)}><Trash2 size={18} aria-hidden="true" />{t('元の書類を消す')}</button>
-          : <button type="button" className={styles.remove} disabled={busy || state.seals.length >= 2 || moving?.id === document.id} onClick={() => void move(document)}>{t('投函口へ移す')}</button>}
+          : <button type="button" className={styles.remove} disabled={busy || Boolean(unsure) || state.seals.length >= 2 || moving?.id === document.id} onClick={() => void move(document)}>{t('投函口へ移す')}</button>}
       </li>)}</ul>
     </div>}
-    {state.seals.length < 2 && <form key={formKey} className={styles.form} onSubmit={event => { event.preventDefault(); void submit(event.currentTarget); }}>
+    {(state.seals.length < 2 || unsure) && <form key={formKey} className={styles.form} onSubmit={event => { event.preventDefault(); void (unsure ? confirm(unsure, event.currentTarget) : submit(event.currentTarget)); }}>
       <label>{t('書類の種類')}<select name="kind" value={kind} onChange={event => setKind(event.target.value as NoahSealKind)}>
         {NOAH_SEAL_KINDS.map(value => <option key={value} value={value}>{t(KIND_LABELS[value])}</option>)}
       </select></label>
@@ -146,11 +218,11 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
       <label>{t('番号')}<input name="number" maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false} /></label>
       <label>{t('有効期限')}<input name="expiresOn" type="date" /></label>
       {moving
-        ? <p className={styles.note}>{t('1 枚目: {name}（前に預けた書類）', { name: moving.name })} <button type="button" className={styles.remove} disabled={busy} onClick={() => { moving.bytes.fill(0); setMoving(null); setNotice(''); }}>{t('やめる')}</button></p>
+        ? <p className={styles.note}>{t('1 枚目: {name}（前に預けた書類）', { name: moving.name })} <button type="button" className={styles.remove} disabled={busy || Boolean(unsure)} onClick={() => { moving.bytes.fill(0); setMoving(null); setNotice(''); }}>{t('やめる')}</button></p>
         : <label>{t('画像（1 枚目）')}<input name="file1" type="file" accept="image/png,image/jpeg,application/pdf" {...pick} /></label>}
       <label>{t('画像（2 枚目・無くてもよい）')}<input name="file2" type="file" accept="image/png,image/jpeg,application/pdf" {...pick} /></label>
       {kind === 'passport' && country === 'JP' && <p className={styles.note}>{t('2020 年 2 月 4 日以降に発行された旅券には、住所の欄がありません。住所の確認には使えない事があります。')}</p>}
-      <button type="submit" className={styles.submit} disabled={busy}>{t('封をして預ける')}</button>
+      <button type="submit" className={styles.submit} disabled={busy}>{t(unsure ? 'もう一度確かめる' : '封をして預ける')}</button>
     </form>}
     {notice && <output className={styles.notice}>{notice}</output>}
     {state.handovers.length > 0 && <details className={styles.handovers}>

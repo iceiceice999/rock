@@ -47,14 +47,19 @@ function world(t, { open = true } = {}) {
   const seals = createNoahIdentitySealStore({ bucket, db, keys });
   const profileApi = createNoahProfileApi({ store: profiles, authenticate });
   const sealApi = createNoahIdentitySealApi({ store: seals, keys, enabled: true, authenticate });
-  const sent = [], fail = { part: 0 };
+  const sent = [], fail = { part: 0, commitReply: 0, commitRefused: 0, box: 0 }, saved = new Map();
+  const localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => { saved.set(key, String(value)); }, removeItem: key => { saved.delete(key); } };
   const fetch = async (r, user = 'alice') => {
     if (r.body) sent.push(JSON.stringify(r.body));
     const request = new Request(`https://noah.test${r.url}`, { method: r.method, headers: { ...r.headers, 'x-user': user, origin: 'https://noah.test' }, ...(r.body ? { body: JSON.stringify(r.body) } : {}) });
     if (r.url === '/api/noah/profile') { const response = await profileApi.collection(request); return { status: response.status, body: await response.json() }; }
     if (r.url === '/api/noah/profile/seal') {
       if (r.body?.action === 'part' && r.body.name === 'file1' && fail.part > 0) { fail.part -= 1; throw Error('connection lost'); }
-      const response = await sealApi(request); return { status: response.status, body: await response.json() };
+      if (r.method === 'GET' && fail.box > 0) { fail.box -= 1; throw Error('connection lost'); }
+      if (r.body?.action === 'commit' && fail.commitRefused > 0) { fail.commitRefused -= 1; return { status: 503, body: { error: '箱に接続できません。もう一度お試しください。' } }; }
+      const response = await sealApi(request);
+      if (r.body?.action === 'commit' && fail.commitReply > 0) { fail.commitReply -= 1; throw Error('reply lost'); }
+      return { status: response.status, body: await response.json() };
     }
     if (r.url.startsWith('/api/noah/profile/documents/')) {
       const response = await profileApi.document(request, r.url.split('/').at(-1));
@@ -64,10 +69,11 @@ function world(t, { open = true } = {}) {
     if (r.url.startsWith('/api/noah/registration')) return { body: { providers: [] } };
     throw Error(`Unexpected request ${r.url}`);
   };
-  return { sql, bucket, db, serverKey, profiles, seals, profileApi, sent, fail, fetch };
+  return { sql, bucket, db, serverKey, profiles, seals, profileApi, sent, fail, fetch, saved, localStorage };
 }
 async function openSettings(w) {
-  const ui = screen({ now: Date.now(), fetch: w.fetch, modules: { '@/lib/noah-identity-seal': sealFormat } });
+  // 同じ台で開き直す（台の randomUUID は、台を作るたびに 1 から数え直すので、別の台だと封の ID が重なる）。
+  const ui = w.ui ??= screen({ now: Date.now(), fetch: w.fetch, localStorage: w.localStorage, modules: { '@/lib/noah-identity-seal': sealFormat } });
   const page = ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings'); await page.flush();
   return page;
 }
@@ -151,6 +157,96 @@ void test('途中で切れても、元の書類は残り、仮の印が残らな
     assert.equal((await w.profiles.load('alice')).profile.documents.length, 1);
   }
   await deposit(page, {}, '投函口へ移しました。');
+  assert.equal((await w.seals.list('alice')).length, 1);
+});
+
+const addOld = async (w) => (await w.profiles.addDocument('alice', 0, 'old.pdf', 'application/pdf', pdf(), PROFILE_CONSENT_VERSION)).documents[0];
+const actions = (w, action) => w.sent.map(body => JSON.parse(body)).filter(body => body.action === action);
+const pendingItems = (w) => [...w.bucket.records].filter(([key]) => key.endsWith('/pending.json')).flatMap(([, o]) => JSON.parse(new TextDecoder().decode(o.bytes)).items);
+
+void test('commit の返事だけ失っても、箱を読み直して成功と同じに扱い、2 つ目を作らない', async (t) => {
+  const w = world(t); await addOld(w);
+  const page = await openSettings(w);
+  await page.click('投函口へ移す');
+  w.fail.commitReply = 1;
+  await deposit(page, {}, '投函口へ移しました。');
+  assert.equal((await w.seals.list('alice')).length, 1);
+  assert.equal(actions(w, 'delete').length, 0);
+  assert.equal(page.find('button', '元の書類を消す').length, 1);
+  assert.equal(page.find('button', '投函口へ移す').length, 0);
+});
+
+void test('commit の返事も読み直しも失った時は「分からない」と出し、やり直しは同じ sealId の commit だけ', async (t) => {
+  const w = world(t); await addOld(w);
+  const page = await openSettings(w);
+  await page.click('投函口へ移す');
+  w.fail.commitReply = 1; w.fail.box = 1;
+  await deposit(page, {}, 'まだ分かりません');
+  assert.equal(actions(w, 'delete').length, 0, '分からない間は消さない');
+  assert.equal(page.find('button', '封をして預ける').length, 0);
+  assert.equal(page.find('button', '投函口へ移す')[0].props.disabled, true);
+  page.find('form').find(form => page.text(form).includes('もう一度確かめる')).props.onSubmit({ preventDefault() {}, currentTarget: { values: {}, reset() {} } });
+  await page.flush();
+  assert.match(page.text(), /投函口へ移しました。/);
+  assert.equal((await w.seals.list('alice')).length, 1);
+  assert.equal(actions(w, 'begin').length, 1);
+  assert.equal(new Set(actions(w, 'commit').map(body => body.sealId)).size, 1);
+  assert.equal(actions(w, 'commit').length, 2);
+});
+
+void test('commit が断られた後に、仮の印が残らない。続けてやり直せる', async (t) => {
+  const w = world(t); await addOld(w);
+  const page = await openSettings(w);
+  await page.click('投函口へ移す');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    w.fail.commitRefused = 1;
+    await deposit(page, {}, '箱に接続できません。');
+    assert.deepEqual(pendingItems(w), []);
+    assert.equal([...w.bucket.records.keys()].filter(key => key.endsWith('/envelope.json')).length, 0);
+    assert.equal(w.saved.size, 0);
+  }
+  await deposit(page, {}, '投函口へ移しました。');
+  assert.equal((await w.seals.list('alice')).length, 1);
+});
+
+void test('開き直した後は、もう一度移すボタンが出ず、元の書類を消すが出る。端末に置く印は ID だけ', async (t) => {
+  const w = world(t), legacy = await addOld(w);
+  const first = await openSettings(w);
+  await first.click('投函口へ移す');
+  await deposit(first, {}, '投函口へ移しました。');
+  const [seal] = await w.seals.list('alice');
+  assert.deepEqual([...w.saved.values()].map(value => JSON.parse(value)), [[{ ownerScope: await ownerScopeFor('alice'), documentId: legacy.id, sealId: seal.id }]]);
+  const again = await openSettings(w);
+  assert.equal(again.find('button', '投函口へ移す').length, 0);
+  await again.click('元の書類を消す');
+  assert.deepEqual((await w.profiles.load('alice')).profile.documents, []);
+  assert.equal((await w.seals.list('alice')).length, 1);
+  assert.equal(w.saved.size, 0);
+});
+
+void test('箱から消した後は、移したとは読まず、もう一度移せる', async (t) => {
+  const w = world(t); await addOld(w);
+  const page = await openSettings(w);
+  await page.click('投函口へ移す');
+  await deposit(page, {}, '投函口へ移しました。');
+  // ほかの端末で、箱の書類を消した。
+  await w.seals.remove('alice', (await w.seals.list('alice'))[0].id);
+  const again = await openSettings(w);
+  assert.equal(again.find('button', '元の書類を消す').length, 0, '封をした物が無いのに、元の書類を消させない');
+  await again.click('投函口へ移す');
+  assert.equal(w.saved.size, 0);
+  await deposit(again, {}, '投函口へ移しました。');
+  assert.equal((await w.seals.list('alice')).length, 1);
+});
+
+void test('開いたままの別のタブで押しても、2 つ目を作らず、移した事にする', async (t) => {
+  const w = world(t); await addOld(w);
+  const other = await openSettings(w), page = await openSettings(w);
+  await page.click('投函口へ移す');
+  await deposit(page, {}, '投函口へ移しました。');
+  await other.click('投函口へ移す');
+  assert.match(other.text(), /投函口へ移しました。/);
+  assert.equal(other.find('button', '元の書類を消す').length, 1);
   assert.equal((await w.seals.list('alice')).length, 1);
 });
 

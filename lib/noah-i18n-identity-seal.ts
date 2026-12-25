@@ -55,4 +55,8 @@ export const NOAH_IDENTITY_SEAL_MESSAGES = {
   '封をした箱から出す': ['From the sealed box', '从封好的箱中提交', '봉인한 상자에서 냄', 'Desde la caja sellada', 'من الصندوق المختوم'],
   'あなたが直接入れる': ['You enter it yourself', '由你直接填写', '직접 입력', 'Lo escribes tú', 'تُدخله بنفسك'],
   '本人確認の書類は、登録先の画面で、あなたが直接出してください。': ['Submit identity documents yourself on the registration site.', '请在注册网站上自行提交身份证明文件。', '본인 확인 서류는 등록할 사이트에서 직접 제출해 주세요.', 'Presenta tú los documentos de identidad en el sitio de registro.', 'قدّم وثائق الهوية بنفسك في موقع التسجيل.'],
+  // 預けた結果の返事が届かなかった時（同じ書類を 2 つ入れない）。
+  '預けられたかどうかが、まだ分かりません。「もう一度確かめる」を押してください。': ['We do not know yet whether the document was handed over. Press “Check again”.', '尚不清楚文件是否已存入。请按“再次确认”。', '서류를 맡겼는지 아직 알 수 없습니다. ‘다시 확인하기’를 눌러 주세요.', 'Aún no sabemos si el documento quedó entregado. Pulsa «Comprobar de nuevo».', 'لا نعرف بعد إن كانت الوثيقة قد سُلّمت. اضغط «تحقق مرة أخرى».'],
+  'もう一度確かめる': ['Check again', '再次确认', '다시 확인하기', 'Comprobar de nuevo', 'تحقق مرة أخرى'],
+  '箱に接続できません。もう一度お試しください。': ['We could not reach the drop box. Please try again.', '无法连接投递口。请重试。', '투입구에 연결할 수 없습니다. 다시 시도해 주세요.', 'No pudimos conectar con el buzón. Inténtalo de nuevo.', 'تعذّر الاتصال بصندوق الإيداع. حاول مرة أخرى.'],
 } as const;
