@@ -583,6 +583,23 @@
       "date": "2026-12-25",
       "time": null,
       "area": "earn",
+      "title": "登録用のChrome拡張をココナラで使う",
+      "detail": "保存済み情報で個人出品者の初回登録を進める。本人確認は本人に戻す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（登録拡張"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/157-noah-autofill-everywhere.md",
+      "also": [
+        "noah-connect"
+      ],
+      "id": "2026-12-25-earn-c07295"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
       "title": "SNS を止めた・直した・つなぎ直した後は、待っていた返事を送らない",
       "detail": "仮の決め。許可が後から出ても送らない。その後に来た物だけに返す。",
       "source": {

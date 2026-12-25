@@ -188,3 +188,18 @@ test('avokadoの事業者と専用Chromeの出品者が違うと、応募フォ�
   assert.equal(began,false);
   assert.equal(closed,true);
 });
+
+await test('only interactive Coconala sessions permit installed extensions', async () => {
+  const { profileOptions } = await import('../browser.mjs');
+  const visible = profileOptions(true);
+  assert.equal(visible.headless, false);
+  assert.equal(visible.serviceWorkers, 'allow');
+  assert.deepEqual(visible.ignoreDefaultArgs, ['--disable-extensions']);
+  assert.equal(visible.args.some(arg => arg.includes('extensions')), false);
+  const job = profileOptions();
+  assert.equal(job.headless, true);
+  assert.equal(job.serviceWorkers, 'block');
+  assert.equal(job.ignoreDefaultArgs, undefined);
+  assert.ok(job.args.includes('--disable-extensions'));
+  for (const profile of [visible, job]) assert.equal(profile.chromiumSandbox, true);
+});
