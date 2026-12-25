@@ -6,6 +6,7 @@ import { noahSearchTerms, noahSearchMatcher } from './noah-search-terms.ts';
 import { eveAgentModeMessages, eveKeptHands, eveWorkHands, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
 import { isEveCloudBuildModel } from './eve-personal-build.ts';
 import { isEveParticipantAgent } from './noah-eve-participant.ts';
+import { withSky300Ledger } from './sky300-ledger.ts';
 import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
 export function eveChatCandidates(entries: DirectoryEntry[], query: string): EveChatCandidate[] {
@@ -56,7 +57,7 @@ export function createEveChatApi(deps: Dependencies) {
       try { await deps.authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), body.confirm === true); }
       catch (error) { if (error instanceof NoahAgentError && error.status === 409) return json({ error: error.message, confirmationRequired: true }, 409); throw error; }
       const candidates = eveChatCandidates(await deps.directory(), body.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content).join(' ').slice(-6000));
-      const response = await deps.runtime({ action: 'chat', owner: await noahCloudDigest(owner), id: body.id, messages, candidates, ...(body.model ? { model: body.model } : {}) });
+      const response = await deps.runtime({ action: 'chat', owner: await noahCloudDigest(owner), id: body.id, messages: withSky300Ledger(messages, body.messages), candidates, ...(body.model ? { model: body.model } : {}) });
       if (!response.ok) {
         // ニューロンの残りで断られた時は、本当の理由（戻る時刻つき）をそのまま渡す。ほかの理由（同時に動く数など）は、今までの文。
         const reason = response.status === 429 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : null;

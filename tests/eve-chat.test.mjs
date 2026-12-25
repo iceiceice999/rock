@@ -88,3 +88,16 @@ void test('Eve finds actual Noah tools from natural article and CSV requests, ke
   const design = { ...plan, steps: [{ ...plan.steps[0], agentId: csv[0].id }] };
   assert.match(evePlanDraft(design, csv, id).manifest.guideMarkdown, /\/noah\/tools\/rockstar-csv-cleanup/);
 });
+
+void test('naming Sky300 sends the ledger excerpt with the consultation; other consultations stay unchanged', async () => {
+  const owner = 'sky300-owner', scope = await ownerScopeFor(owner), sent = [];
+  const api = createEveChatApi({ authenticate: async () => owner, available: true, directory: async () => [], authorize: async () => {},
+    runtime: async body => { sent.push(body.messages.at(-1).content); return Response.json({ reply: '比べます。', plan: null }); } });
+  for (const content of ['Sky300 で 32番 を比べて', '32番 を比べて']) {
+    const response = await api(new Request('https://noah.test/api/noah/eve-chat', { method: 'POST',
+      headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify({ id, messages: [{ role: 'user', content }], assist: true }) }));
+    assert.equal(response.status, 200);
+  }
+  assert.match(sent[0], /heroicons\.com/); assert.match(sent[0], /未確認|条件付き/);
+  assert.doesNotMatch(sent[1], /heroicons\.com/);
+});

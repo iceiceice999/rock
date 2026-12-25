@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, tools, run } from '../toolkits/sky-mcp-connector/sky300/tools.mjs';
+import { catalog, tools, run, withExample } from '../toolkits/sky-mcp-connector/sky300/tools.mjs';
+import { callable, matchLedger } from '../toolkits/sky-mcp-connector/sky300/search.mjs';
+import { LedgerQueryError, searchSky300, withSky300Ledger } from '../lib/sky300-ledger.ts';
+import { validEveMessages } from '../lib/eve-chat.ts';
 
 void test('Sky300 covers the upstream order with separate findings and implementation state', () => {
   assert.deepEqual(catalog.map(r=>r.id),Array.from({length:300},(_,i)=>i+1));
@@ -92,4 +95,54 @@ void test('reject unknown operations, malformed input and file or network parame
     ['2fa',{domain:'user@example.org'}],['find',{query:'logo',mode:'unsafe'}],
     ['ignore',{template:'node',path:'/tmp'}],['find',{query:'book',offset:-1}],
   ])) assert.throws(()=>run('sky300_'+name,args));
+});
+
+void test('a row with any unconfirmed or refused judgement is never offered as an operation, even if tools are written in', () => {
+  const blocked = catalog.filter(row => row.excluded || [row.api, row.commercial, row.automation].includes('未確認')
+    || row.api === '公開提供なし' || ['契約・許可を確認', '対象用途不可'].includes(row.commercial) || ['制限あり', '禁止・非対応'].includes(row.automation));
+  assert.ok(blocked.length > 150);
+  for (const row of blocked) {
+    assert.deepEqual(row.tools, []);
+    assert.equal(run('sky300_find', { query: String(row.id) }).total, 0);
+    assert.equal(run('sky300_find', { query: String(row.id), mode: 'review' }).candidates[0]?.local, undefined);
+  }
+  const good = catalog[31];
+  assert.equal(callable(good), true);
+  for (const change of [{ api: '未確認' }, { commercial: '未確認' }, { automation: '未確認' }, { api: '公開提供なし' },
+    { commercial: '対象用途不可' }, { automation: '禁止・非対応' }, { excluded: true }, { sources: [] }, { tools: [] }]) {
+    const row = { ...good, ...change };
+    assert.equal(callable(row), false, JSON.stringify(change));
+    assert.equal(withExample(row).local, undefined);
+    assert.equal(matchLedger([row], { query: 'アイコン' }).length, 0);
+  }
+});
+
+void test('the cloud ledger is read-only, bounded and hides the excluded rows', () => {
+  const ask = value => searchSky300(new URLSearchParams(value));
+  assert.deepEqual(ask({ q: '32' }).candidates.map(r => r.id), [32]);
+  assert.equal(ask({ q: '32' }).candidates[0].local, undefined);
+  const first = ask({ q: 'アイコン' }), second = ask({ q: 'アイコン', offset: String(first.next) });
+  assert.equal(first.candidates.length, 3);
+  assert.ok(second.candidates.every(r => !first.candidates.some(f => f.id === r.id)));
+  for (const id of ['102', '149']) assert.equal(ask({ q: id }).total, 0);
+  for (const bad of [{}, { q: '  ' }, { q: 'a'.repeat(101) }, { q: 'a', mode: 'run' }, { q: 'a', offset: '-1' }, { q: 'a', offset: '1.5' }, { q: 'a', offset: 'x' }])
+    assert.throws(() => ask(bad), LedgerQueryError);
+});
+
+void test('Eve receives the ledger only when the person names Sky300, within the conversation limit', () => {
+  const user = content => [{ role: 'user', content }];
+  const plain = user('アイコンを選ぶ Agent を作りたい');
+  assert.equal(withSky300Ledger(plain), plain);
+  const named = withSky300Ledger(user('Ｓｋｙ３００ で 47番とアイコンを比べたい'));
+  const rows = JSON.parse(named[0].content.slice(named[0].content.indexOf('[{')));
+  assert.equal(rows[0].id, 47);
+  assert.ok(rows.length <= 3 && rows.slice(1).every(r => r.purpose.includes('アイコン')));
+  assert.ok(named[0].content.startsWith('Ｓｋｙ３００ で 47番'));
+  assert.ok(!withSky300Ledger(user('Sky300 の 102番'))[0].content.includes('pdfdrive'));
+  const pasted = user('Sky300調査台帳の抜粋です。[]');
+  assert.equal(withSky300Ledger(pasted), pasted);
+  const long = user('Sky300 アイコン' + 'x'.repeat(5980));
+  assert.equal(withSky300Ledger(long), long);
+  const tight = withSky300Ledger(user('Sky300 アイコン' + 'x'.repeat(4900)));
+  assert.ok(validEveMessages(tight));
 });
