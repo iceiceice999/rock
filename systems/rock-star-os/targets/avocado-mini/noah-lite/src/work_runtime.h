@@ -23,7 +23,12 @@ static bool held,leave;
 static void afterBoot() {
     shown=healthy && book.enabled;
     if(!book.network) status="LOCAL";
+    book.mend();
+    // A restart must not shorten the interval of a board that keeps failing.
+    if(book.failures) nextScan=book.wait()*1000;
 }
+static bool stale(){return book.enabled && book.network && !fetching && (book.failures || Book::blocked(status));}
+
 
 static bool visible(){return shown;}
 static bool persist(){
@@ -42,9 +47,8 @@ static const char *fetch(Batch &b) {
     for(int i=0;i<48 && !cancel && time(nullptr)<1767225600;i++) delay(250);
     if(cancel) return "STOP";
     const uint32_t now=time(nullptr);
-    if(now<1767225600) return "CLOCK";
     // A power cycle must not turn into an unbounded marketplace polling loop.
-    if(book.refreshAt>now && book.refreshAt-now<=900) return "CACHED";
+    if(const char *hold=book.gate(now)) return hold;
     WiFiClientSecure client;
     client.setCACert(workCa);
     client.setHandshakeTimeout(12);
@@ -74,7 +78,7 @@ static const char *fetch(Batch &b) {
         parser.feed(reinterpret_cast<char*>(buf),n);
         delay(1);
     }
-    return b.read && b.read<=200 ? "OK":"FORMAT";
+    return verdict(b,remaining);
 }
 static void worker(void*) {
     Batch b;
@@ -115,7 +119,8 @@ static void tick(){
     if(fetching && xQueueReceive(replies,&b,0)){
         fetching=inbox::busy=false;
         status=cancel?"STOP":b.status;
-        nextScan=millis()+900000;
+        if(book.settle(status) && strcmp(status,"OK")) persist();
+        nextScan=millis()+book.wait()*1000;
         if(!strcmp(status,"CACHED")) nextScan=millis()+1000*(book.refreshAt>time(nullptr)?book.refreshAt-time(nullptr):1);
         if(!strcmp(status,"OK") && healthy && book.enabled && book.network) {
             // Shortlist the affordable, less contended partial offers first.
@@ -126,7 +131,7 @@ static void tick(){
             reading=false;
             if(book.scans<UINT32_MAX) ++book.scans;
             book.checked=b.read;
-            book.refreshAt=time(nullptr)+900;
+            book.refreshAt=time(nullptr)+Book::period;
             persist();
         }
         panel::dirty=true;
@@ -308,8 +313,11 @@ static void paint(){
     } else if(page<0) {
         snprintf(line,sizeof line,"%s  %s  O %s",!healthy?"ERROR":book.enabled?"RUN":"PAUSE",
                  fetching?"SYNC":status,book.network?"WiFi":"LOCAL");
-        panel::label(8,31,line,book.enabled?panel::green:panel::orange);
-        snprintf(line,sizeof line,"読%lu  作成%lu  待%u",(unsigned long)book.checked,(unsigned long)book.total,book.waiting());
+        const bool old=healthy && stale();
+        if(old) snprintf(line,sizeof line,"今は読めません %s",Book::blocked(status)?status:"");
+        panel::label(8,31,line,book.enabled && !old?panel::green:panel::orange);
+        if(old) book.lastRead(line,sizeof line);
+        else snprintf(line,sizeof line,"読%lu  作成%lu  待%u",(unsigned long)book.checked,(unsigned long)book.total,book.waiting());
         panel::label(8,52,line);
         panel::label(8,73,"月目標70万円 入金未照合");
     } else {

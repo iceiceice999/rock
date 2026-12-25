@@ -2,6 +2,8 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
+#include <time.h>
+#include <initializer_list>
 
 // Bounded local plan, independent of network and model runtime. Demand evidence
 // is never a customer instruction. No money, application or settlement verb.
@@ -55,6 +57,50 @@ struct Book {
     uint32_t next=0,total=0,scans=0,checked=0,refreshAt=0;
     uint8_t cursor=0;
     bool enabled=false, network=false;
+    // Consecutive unread boards. Occupies the former padding byte, so saved
+    // records keep their size. A stray value from an older record is dropped.
+    uint8_t failures=0;
+    static constexpr uint32_t period=900, longest=6*3600; // candidate values
+    static constexpr uint8_t steps=6;
+    void mend() { if(failures>steps) failures=0; }
+    // 15, 30, 60, 120, 240 minutes, then 6 hours. The first failure keeps 15.
+    uint32_t wait() const {
+        uint32_t seconds=period;
+        for(uint8_t i=1;i<failures && seconds<longest;i++) seconds*=2;
+        return seconds<longest?seconds:longest;
+    }
+    // Before contacting the site: null means go. An unset clock never reads,
+    // and a time saved far ahead of a corrected clock does not block for long.
+    const char *gate(uint32_t now) const {
+        if(now<1767225600u) return "CLOCK";
+        if(refreshAt>now && refreshAt-now<=period) return "CACHED";
+        return nullptr;
+    }
+    // Only outcomes after contacting the site widen the interval. A missing
+    // Wi-Fi or clock is local. Rows, checked and refreshAt stay as last read.
+    // Returns whether the record changed.
+    bool settle(const char *status) {
+        if(!strcmp(status,"OK")) { const bool changed=failures; failures=0; return changed; }
+        if(!unread(status) || failures>=steps) return false;
+        ++failures;
+        return true;
+    }
+    static bool unread(const char *status) {
+        for(auto s:{"TLS","CONNECT","HTTP","FORMAT","LENGTH","TIMEOUT"}) if(!strcmp(status,s)) return true;
+        return false;
+    }
+    static bool blocked(const char *status) {
+        for(auto s:{"RADIO","WIFI","CLOCK","SET WIFI","RAM"}) if(!strcmp(status,s)) return true;
+        return unread(status);
+    }
+    // The last list that was read, in Japan time. Three columns fit 24 cells.
+    void lastRead(char *out,size_t cap) const {
+        if(refreshAt<1767225600u) { snprintf(out,cap,"前の一覧はまだありません"); return; }
+        const time_t at=time_t(refreshAt)-period+9*3600;
+        tm t{};
+        gmtime_r(&at,&t);
+        snprintf(out,cap,"%d/%d %02d:%02d の一覧 %lu件",t.tm_mon+1,t.tm_mday,t.tm_hour,t.tm_min,(unsigned long)checked);
+    }
     unsigned waiting() const {
         unsigned n=0;
         for(auto &r:rows) if(r.stage==PLAN || r.stage==BUILD) ++n;

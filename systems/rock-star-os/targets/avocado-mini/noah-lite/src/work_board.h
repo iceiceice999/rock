@@ -52,6 +52,9 @@ inline uint32_t budget(const char *s) {
 struct Batch {
     Lead found[40]{};
     unsigned read=0, used=0;
+    // Which parts of a card were recognised at least once on this page.
+    enum Part : uint8_t { ID=1, PRICE=2, COUNTED=4, REMAINING=8, ALL=15 };
+    uint8_t parts=0;
     const char *status="WAIT";
 };
 struct Parser {
@@ -71,13 +74,14 @@ struct Parser {
         if(field==TITLE) {l.kind=match(text);field=SKIP;}
         if(field==COUNT){
             auto c=numeric(text,65535);
-            if(c>65535) refuse=true; else l.count=c;
+            if(c>65535) refuse=true; else {l.count=c;out.parts|=Batch::COUNTED;}
             field=SKIP;
         }
         if(field==DAYS) {
             if(!strcmp(text,"あと")) opened=true;
             else if(opened) {
                 auto days=numeric(text,365);
+                if(days<=365) out.parts|=Batch::REMAINING;
                 if(days && days<=365 && !refuse && l.ceiling && l.kind && l.id && out.used<40) {
                     l.days=days;
                     l.seen=now;
@@ -109,10 +113,12 @@ struct Parser {
             memcpy(id,href,end-href);
             l.id=numeric(id,999999999);
             if(l.id==UINT32_MAX) refuse=true;
+            else out.parts|=Batch::ID;
         }
         else if(strstr(tag,"c-itemTileContent_inner-budget")) {field=PRICE;n=0;}
         else if(strstr(tag,"c-itemTile_tile-proposalCount") && field==PRICE) {
             text[n]=0; l.ceiling=budget(text); field=SKIP; n=0;
+            if(l.ceiling) out.parts|=Batch::PRICE;
         }
         else if(strstr(tag,"c-itemTileLine_emphasis-proposalCount")) field=COUNT;
         else if(strstr(tag,"c-itemTileLine_remainingDays")) field=DAYS;
@@ -134,4 +140,10 @@ struct Parser {
         }
     }
 };
+// A page is usable only when it arrived whole and every part was recognised.
+// Otherwise a renamed class would look like an empty or uncontested board.
+inline const char *verdict(const Batch &b,int remaining) {
+    if(remaining>0) return "TIMEOUT";
+    return b.read && b.read<=200 && b.parts==Batch::ALL ? "OK":"FORMAT";
+}
 }
