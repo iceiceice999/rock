@@ -1,0 +1,432 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { connectDevice, deviceToken } from '@/lib/device';
+import { connectMcp, executeApprovedMcpTool, listMcpConnections, prepareMcpTool } from '@/lib/mcp-hub';
+import { APP_NAME, BULK_MOVE_THRESHOLD, CANDIDATE_DIR, CATEGORIES, LOCAL_SERVER_ID, TOOL_NAMES, bulkConfirmation, farewellLines } from '@/toolkits/noah-letting-go/record.mjs';
+import { CARD_FIELDS, CARD_STALE_DAYS, LettingGoCard } from './noah-letting-go-card';
+import { LettingGoConnect, LettingGoConnected } from './noah-letting-go-connect';
+import { LettingGoPlaces, type ModelProblem, type Progress } from './noah-letting-go-places';
+import { LettingGoResults, type Decision } from './noah-letting-go-results';
+import { LettingGoThings } from './noah-letting-go-things';
+import type { Batch, Bundle, Counts, DoctorModel, DoctorRow, Item, Place } from './noah-letting-go-types';
+import { createCallQueue, day, daysSince, lines, messageOf, readResult } from './noah-letting-go-types';
+import styles from './noah-project-detail.module.css';
+import plain from './noah-detail-plain.module.css';
+import overview from './noah-detail-overview.module.css';
+import shared from './noah-print-queue-recovery.module.css';
+import own from './noah-letting-go.module.css';
+
+type Pending = { tool: string; args: Record<string, unknown>; token: string; lines: string[]; after: 'move' | 'restore' };
+type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; model: string | null };
+const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, model: null };
+const SKIP_TEXT: Record<string, string> = {
+  'changed-since-report': '見た後に変わった',
+  'other-disk': '別のディスクには移さない',
+  missing: '見つからない',
+  'not-in-report': '判定に無い',
+  'original-place-taken': '元の場所に別の物がある',
+  'not-in-candidates': '候補フォルダに無い',
+};
+
+function focusOnMount(node: HTMLElement | null) {
+  node?.focus();
+}
+
+/** Replaces items by id (an item the second look changed comes again) and keeps the order they came in. */
+function merge(current: Item[], incoming: Item[]) {
+  if (!incoming.length) return current;
+  const next = [...current];
+  const index = new Map(next.map((item, position) => [item.id, position]));
+  for (const item of incoming) {
+    const at = index.get(item.id);
+    if (at === undefined) {
+      index.set(item.id, next.length);
+      next.push(item);
+    } else next[at] = item;
+  }
+  return next;
+}
+
+/**
+ * The Noah side of the letting-go agent (codex/tasks/277 G). Reading (the
+ * places, the card, a look, a small picture) runs on one click and changes no
+ * file. Moving and moving back show exactly what will happen, with the words
+ * of farewell, and run once after "承認して実行". The file's content never
+ * leaves the PC: the judging model runs there.
+ */
+export default function NoahLettingGo() {
+  const [connected, setConnected] = useState(false);
+  const [version, setVersion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [doctor, setDoctor] = useState<{ rows: DoctorRow[]; model: DoctorModel | null } | null>(null);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [folders, setFolders] = useState<string[]>([]);
+  const [extraFolder, setExtraFolder] = useState('');
+  const [card, setCard] = useState<Record<string, string>>({});
+  const [cardName, setCardName] = useState('');
+  const [cardUpdatedAt, setCardUpdatedAt] = useState<string | null>(null);
+  const [model, setModel] = useState('auto');
+  const [problem, setProblem] = useState<ModelProblem | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [head, setHead] = useState<Head>(EMPTY_HEAD);
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [unchosen, setUnchosen] = useState<string[]>([]);
+  const [bulkUnderstood, setBulkUnderstood] = useState(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const polling = useRef(false);
+  const queue = useRef(createCallQueue()).current;
+
+  useEffect(() => () => {
+    polling.current = false;
+  }, []);
+
+  const allFolders = useMemo(() => [...new Set([...folders, ...lines(extraFolder)])], [folders, extraFolder]);
+  const cardFilled = CARD_FIELDS.some((field) => ['doingNow', 'livePlans', 'finished'].includes(field.key) && lines(card[field.key] ?? '').length);
+  const counts = useMemo<Counts | null>(() => {
+    if (!items.length && !jobId) return null;
+    const out: Counts = { 'let-go': 0, unsure: 0, keep: 0, protect: 0, unjudged: 0 };
+    for (const item of items) out[item.category as keyof Counts] += 1;
+    return out;
+  }, [items, jobId]);
+  const age = daysSince(cardUpdatedAt);
+
+  const call = useCallback(
+    (tool: string, args: Record<string, unknown>, background = false) =>
+      queue(async () => {
+        const approval = await prepareMcpTool(LOCAL_SERVER_ID, tool, args);
+        return readResult(await executeApprovedMcpTool(LOCAL_SERVER_ID, tool, args, approval.approvalToken));
+      }, { background }),
+    [queue],
+  );
+
+  async function guarded(action: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await action();
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function servers() {
+    try {
+      return await listMcpConnections();
+    } catch (reason) {
+      if ((reason as { code?: string }).code !== 'Unauthorized') throw reason;
+      await connectDevice();
+      return listMcpConnections();
+    }
+  }
+
+  const connect = () =>
+    guarded(async () => {
+      if (!deviceToken()) await connectDevice();
+      const server = (await queue(servers)).find((item) => item.id === LOCAL_SERVER_ID);
+      if (!server) throw new Error(`「${APP_NAME}」が見つかりません。手順 1 で「Noah 手放す物を見分ける.command」を開いてから、もう一度押してください。`);
+      const passport = server.state === 'connected' && server.passport ? server.passport : await queue(() => connectMcp(LOCAL_SERVER_ID));
+      setVersion(passport.server.version);
+      setConnected(true);
+      const [found, profile] = [await call(TOOL_NAMES.places, {}), await call(TOOL_NAMES.profile, {})];
+      setPlaces(found.places ?? []);
+      setFolders((found.places ?? []).filter((place) => place.kind === 'home' && /Documents|Downloads|Desktop/.test(place.folder)).map((place) => place.folder));
+      if (profile.profile) {
+        setCardName(profile.profile.name);
+        setCardUpdatedAt(profile.profile.updatedAt);
+        setCard(Object.fromEntries(CARD_FIELDS.map((field) => [field.key, (profile.profile?.[field.key] ?? []).join('\n')])));
+      }
+      // What this PC can do; it asks the model one short question, so it runs beside the rest.
+      void call(TOOL_NAMES.doctor, {}).then(
+        (result) => setDoctor({ rows: result.rows ?? [], model: (result.model as DoctorModel | undefined) ?? null }),
+        () => setDoctor({ rows: [], model: null }),
+      );
+    });
+
+  const saveCard = () =>
+    guarded(async () => {
+      const value = Object.fromEntries(CARD_FIELDS.map((field) => [field.key, lines(card[field.key] ?? '')]));
+      const saved = await call(TOOL_NAMES.profile, { card: { name: cardName, ...value } });
+      setCardUpdatedAt(saved.profile?.updatedAt ?? null);
+      setNotice(saved.message ?? '保存しました。');
+    });
+
+  async function poll(id: string) {
+    polling.current = true;
+    let since = 0;
+    while (polling.current) {
+      const status = await call(TOOL_NAMES.scanStatus, { jobId: id, since });
+      if (status.status === 'unknown-job') throw new Error(status.message ?? '見分けが見つかりません。');
+      const incoming = status.items ?? [];
+      setItems((current) => merge(current, incoming));
+      since = status.next ?? since;
+      setHead((current) => ({ ...current, bundles: status.bundles ?? [], bundleCount: status.bundleCount ?? 0, cloudOnlyCount: status.cloudOnlyCount ?? 0 }));
+      setProgress({ done: status.done ?? 0, total: status.total ?? 0, perHour: status.perHour ?? null });
+      if (status.status === 'running' || status.more) {
+        if (!status.more) await new Promise((done) => setTimeout(done, 1_500));
+        continue;
+      }
+      polling.current = false;
+      setProgress(null);
+      setJobId(null);
+      setStopping(false);
+      if (status.status === 'failed') throw new Error(status.message ?? '見分けられませんでした。');
+      setReportId(status.reportId ?? null);
+      setBulkUnderstood(false);
+      setNotice(status.message ?? '');
+    }
+  }
+
+  const look = (override?: string) =>
+    guarded(async () => {
+      if (!allFolders.length) throw new Error('見る場所を 1 つ以上選んでください。');
+      if (!cardFilled) throw new Error('先に「今のわたし」を 1 行以上書いて、保存してください。今の人生が分からないと、いらない物も決められません。');
+      setItems([]);
+      setReportId(null);
+      setUnchosen([]);
+      setPending(null);
+      setProblem(null);
+      setHead(EMPTY_HEAD);
+      const started = await call(TOOL_NAMES.scan, { folders: allFolders, model: override ?? model });
+      if (started.status === 'model-missing' || started.status === 'ollama-not-running' || started.status === 'model-not-local') {
+        setProblem({ status: started.status, recommend: started.recommend ?? null, sizeGB: started.sizeGB ?? null, message: started.message ?? '' });
+        // A model on Ollama's cloud is never used; the choice goes back to the one that fits this PC (277 J-1).
+        if (started.status === 'model-not-local') setModel('auto');
+        return;
+      }
+      if (started.status !== 'started' || !started.jobId) throw new Error(started.message ?? '見分けを始められませんでした。');
+      setJobId(started.jobId);
+      setHead({ ...EMPTY_HEAD, model: typeof started.model === 'string' ? started.model : null });
+      setProgress({ done: 0, total: 0, perHour: null });
+      await poll(started.jobId);
+      const listed = await call(TOOL_NAMES.moves, { folders: allFolders });
+      setBatches(listed.batches ?? []);
+    });
+
+  // Stopping runs beside the look (which keeps reading until the report is saved).
+  async function stop() {
+    if (!jobId) return;
+    setStopping(true);
+    try {
+      const result = await call(TOOL_NAMES.scanCancel, { jobId });
+      setNotice(result.message ?? '');
+    } catch (reason) {
+      setError(messageOf(reason));
+      setStopping(false);
+    }
+  }
+
+  const decide = (id: string, decision: Decision, note?: string) =>
+    guarded(async () => {
+      if (!reportId) return;
+      const result = await call(TOOL_NAMES.decide, { reportId, itemId: id, decision, ...(note?.trim() ? { note: note.trim() } : {}) });
+      if (result.status !== 'decided' || !result.item || !result.reportId) {
+        setNotice(result.message ?? '変えていません。');
+        return;
+      }
+      const decided = result.item;
+      setReportId(result.reportId);
+      setItems((current) => merge(current, [decided]));
+      if (decided.category === CATEGORIES.letGo) setUnchosen((ids) => ids.filter((value) => value !== id));
+      setNotice(result.message ?? '');
+    });
+
+  const reveal = (id: string) =>
+    guarded(async () => {
+      if (!reportId) return;
+      setNotice((await call(TOOL_NAMES.reveal, { reportId, itemId: id })).message ?? '');
+    });
+
+  const preview = useCallback(
+    async (id: string) => {
+      if (!reportId) return null;
+      const result = await call(TOOL_NAMES.preview, { reportId, itemId: id }, true);
+      return result.status === 'ok' && result.dataBase64 ? `data:${result.mime ?? 'image/jpeg'};base64,${result.dataBase64}` : null;
+    },
+    [call, reportId],
+  );
+
+  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !unchosen.includes(item.id));
+
+  const prepareMove = () =>
+    guarded(async () => {
+      if (!reportId || !chosenItems.length) throw new Error('移す物を選んでください。');
+      const bulk = chosenItems.length > BULK_MOVE_THRESHOLD;
+      if (bulk && !bulkUnderstood) throw new Error(`${chosenItems.length} 件をまとめて移す事を確かめてください。`);
+      const args = { reportId, itemIds: chosenItems.map((item) => item.id), ...(bulk ? { confirmation: bulkConfirmation(chosenItems.length) } : {}) };
+      const approval = await queue(() => prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.move, args));
+      setPending({
+        tool: TOOL_NAMES.move,
+        args,
+        token: approval.approvalToken,
+        after: 'move',
+        lines: [
+          ...farewellLines(chosenItems),
+          `選んだ ${chosenItems.length} 件を、見たフォルダの中の「${CANDIDATE_DIR}」へ移します。`,
+          '消しません。上書きしません。別のディスクへは移しません。',
+          '見た後に変わったファイルは移しません。移した物は、いつでも元に戻せます。',
+        ],
+      });
+    });
+
+  const prepareRestore = (batch: Batch) =>
+    guarded(async () => {
+      const args = { folder: batch.root, batch: batch.batch };
+      const approval = await queue(() => prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.restore, args));
+      setPending({
+        tool: TOOL_NAMES.restore,
+        args,
+        token: approval.approvalToken,
+        after: 'restore',
+        lines: [`${day(batch.movedAt)} に移した ${batch.count} 件を、元の場所へ戻します。`, '元の場所に別の物がある時は、戻さずに知らせます。'],
+      });
+    });
+
+  const revealBatch = (batch: Batch) =>
+    guarded(async () => {
+      setNotice((await call(TOOL_NAMES.reveal, { folder: batch.root, batch: batch.batch })).message ?? '');
+    });
+
+  const approve = () =>
+    guarded(async () => {
+      const current = pending;
+      if (!current) return;
+      setPending(null);
+      const result = readResult(await queue(() => executeApprovedMcpTool(LOCAL_SERVER_ID, current.tool, current.args, current.token)));
+      const skipped = (result.skipped ?? []).filter((item) => !item.reason.startsWith('category-'));
+      setNotice([result.message ?? result.status, ...skipped.slice(0, 5).map((item) => `移していない: ${SKIP_TEXT[item.reason] ?? item.reason}`)].join(' '));
+      if (current.after === 'move') {
+        const moved = new Set((result.moved ?? []).map((item) => item.id));
+        setItems((list) => list.filter((item) => !moved.has(item.id)));
+      }
+      const listed = await call(TOOL_NAMES.moves, { folders: allFolders });
+      setBatches(listed.batches ?? []);
+    });
+
+  return (
+    <section className={styles.connection} aria-label={APP_NAME} aria-busy={busy}>
+      {!connected && <LettingGoConnect busy={busy} onConnect={() => void connect()} />}
+
+      {connected && (
+        <>
+          <LettingGoConnected version={version} model={doctor?.model ?? null} rows={doctor ? doctor.rows : null} />
+          <LettingGoCard
+            busy={busy}
+            name={cardName}
+            values={card}
+            updatedAt={cardUpdatedAt}
+            onName={setCardName}
+            onField={(key, value) => setCard((current) => ({ ...current, [key]: value }))}
+            onSave={() => void saveCard()}
+          />
+          <LettingGoPlaces
+            busy={busy}
+            running={Boolean(jobId)}
+            stopping={stopping}
+            places={places}
+            folders={folders}
+            extraFolder={extraFolder}
+            model={model}
+            installed={doctor?.model?.installed ?? []}
+            problem={problem}
+            staleDays={age !== null && age >= CARD_STALE_DAYS ? age : null}
+            progress={progress}
+            canLook={allFolders.length > 0}
+            onFolders={setFolders}
+            onExtraFolder={setExtraFolder}
+            onModel={setModel}
+            onLook={(override) => void look(override)}
+            onStop={() => void stop()}
+          />
+        </>
+      )}
+
+      {(items.length > 0 || jobId || reportId) && (
+        <LettingGoResults
+          items={items}
+          reportId={reportId}
+          running={Boolean(jobId)}
+          busy={busy}
+          modelSpec={head.model}
+          counts={counts}
+          bundles={head.bundles}
+          bundleCount={head.bundleCount}
+          cloudOnlyCount={head.cloudOnlyCount}
+          unchosen={unchosen}
+          bulkUnderstood={bulkUnderstood}
+          pendingOpen={Boolean(pending)}
+          onToggle={(id, chosen) => setUnchosen((ids) => (chosen ? ids.filter((value) => value !== id) : [...ids, id]))}
+          onBulkUnderstood={setBulkUnderstood}
+          onDecide={(id, decision, note) => void decide(id, decision, note)}
+          onReveal={(id) => void reveal(id)}
+          onPreview={preview}
+          onPrepareMove={() => void prepareMove()}
+        />
+      )}
+
+      {pending && (
+        <fieldset ref={focusOnMount} tabIndex={-1} className={`${overview.confirmation} ${shared.confirm}`}>
+          <legend>この操作を 1 回だけ実行します</legend>
+          {pending.lines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <p>承認の有効期限は 5 分です。</p>
+          <div className={overview.confirmationActions}>
+            <button type="button" onClick={() => setPending(null)} disabled={busy}>
+              やめる
+            </button>
+            <button type="button" className={styles.primary} onClick={() => void approve()} disabled={busy}>
+              承認して実行
+            </button>
+          </div>
+        </fieldset>
+      )}
+
+      {notice && <output className={styles.actionNote}>{notice}</output>}
+
+      {error && (
+        <div className={styles.error} role="alert">
+          <p>{error}</p>
+        </div>
+      )}
+
+      {batches.length > 0 && (
+        <section className={plain.section} aria-label="移した物">
+          <h2>移した物</h2>
+          <ul className={own.items}>
+            {batches.map((batch) => (
+              <li key={`${batch.root}-${batch.batch}`}>
+                <span className={own.name}>
+                  {day(batch.movedAt)} に {batch.count} 件
+                </span>
+                <span className={own.path}>
+                  {batch.root.split('/').filter(Boolean).pop() ?? batch.root}/{CANDIDATE_DIR}/{batch.batch}
+                </span>
+                {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。困らなければ、このフォルダを Finder でゴミ箱へ入れてください。消すのはあなたです。</span>}
+                <div className={shared.actions}>
+                  <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void revealBatch(batch)}>
+                    Finder で開く
+                  </button>
+                  <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void prepareRestore(batch)}>
+                    元に戻す内容を確かめる
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {connected && <LettingGoThings call={call} />}
+    </section>
+  );
+}
