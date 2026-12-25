@@ -43,7 +43,7 @@ export function noahIntakeDependencies() {
     detailExportOpen: noahDetailExportOpen(config.NOAH_DETAIL_EXPORT),
     // 詳細の「この Agent のデータ」（W-noah-data-commons-11）。集計の入口と同じ設定・同じ判定。既定は閉。
     openDataOpen: noahOpenDataEnabled({ NOAH_OPEN_DATA: config.NOAH_OPEN_DATA }),
-    // 生まれの記録の台帳（作業票 201）。'on' の時だけ開く。既定は閉。開ける前に、migration 0122・0123 と、前からいる個体の写しを済ませる。
+    // 生まれの記録の台帳（作業票 201）。'on' の時だけ開く。既定は閉。開ける前に、migration 0123・0124 と、前からいる個体の写しを済ませる。
     births: noahAgentBirthsOpen(config.NOAH_AGENT_BIRTHS),
     // 家系図の「ほかの Agent と合わせる」（W-noah-gene-3）。'on' の時だけ開く。既定は閉。
     geneMergeOpen: noahGeneMergeOpen(config.NOAH_GENE_MERGE),

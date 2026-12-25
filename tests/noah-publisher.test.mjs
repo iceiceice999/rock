@@ -153,7 +153,7 @@ void test('W-noah-gene-3: the author alone turns "may be a parent of other Agent
   assert.equal((await api.transition(await request(body, 'alice', {}, 'PATCH'))).status, 400);
   assert.equal('geneParents' in await (await api.list(get())).json(), false);
 
-  sqlite.exec(readFileSync(new URL('../drizzle/0124_noah_gene_permissions.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../drizzle/0125_noah_gene_permissions.sql', import.meta.url), 'utf8'));
   const db = { prepare: sql => ({ bind: (...args) => ({ async all() { return { results: sqlite.prepare(sql).all(...args) }; }, async first() { return sqlite.prepare(sql).get(...args) || null; } }) }) };
   const open = createNoahPublisherApi({ db, geneOpen: true, authenticate: async r => r.headers.get('test-owner') || (() => { throw new Error('UNAUTHORIZED'); })() });
   const send = async (value, owner = 'alice', headers = {}) => { const r = await open.transition(await request(value, owner, headers, 'PATCH')); return { status: r.status, body: await r.json() }; };

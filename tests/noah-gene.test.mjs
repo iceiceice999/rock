@@ -1,5 +1,5 @@
 // 2 つの Agent を合わせて 1 つ生む（W-noah-gene-3。R-noah-gene-02・03・07）。受入の条件は docs/precedents/rulings/noah-gene.md の 8 章。
-// 式は lib/noah-gene.ts、親を引く所は lib/noah-gene-parents.ts、保存は lib/noah-gene-store.ts、入口は lib/noah-gene-api.ts、作者の許しは lib/noah-gene-permission.ts、表は drizzle/0121・0124。
+// 式は lib/noah-gene.ts、親を引く所は lib/noah-gene-parents.ts、保存は lib/noah-gene-store.ts、入口は lib/noah-gene-api.ts、作者の許しは lib/noah-gene-permission.ts、表は drizzle/0122・0125。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -29,8 +29,8 @@ import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
 import { personalAgents } from '../lib/noah-personal-agents.ts';
 
 const read = (name) => readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8');
-const BIRTHS = read('0121_noah_gene_births.sql');
-const PERMISSIONS = read('0124_noah_gene_permissions.sql');
+const BIRTHS = read('0122_noah_gene_births.sql');
+const PERMISSIONS = read('0125_noah_gene_permissions.sql');
 const ORIGIN = 'https://noah.example';
 const LISTED = (i) => `mcp-registry:test.provider/agent-${i}`;
 /** ほかの人（bob）が公開して、親にしてよいと決めた Agent。world が 3 つ用意する。 */
@@ -373,10 +373,10 @@ void test('the migration only adds, gives the same definition twice, and keeps b
   const once = schema();
   w.sql.exec(BIRTHS);
   assert.equal(schema(), once);
-  assert.equal(readFileSync(new URL('../drizzle-main/0121_noah_gene_births.sql', import.meta.url), 'utf8'), BIRTHS);
+  assert.equal(readFileSync(new URL('../drizzle-main/0122_noah_gene_births.sql', import.meta.url), 'utf8'), BIRTHS);
   w.sql.exec(PERMISSIONS);
   assert.equal(schema(), once);
-  assert.equal(readFileSync(new URL('../drizzle-main/0124_noah_gene_permissions.sql', import.meta.url), 'utf8'), PERMISSIONS);
+  assert.equal(readFileSync(new URL('../drizzle-main/0125_noah_gene_permissions.sql', import.meta.url), 'utf8'), PERMISSIONS);
   assert.doesNotMatch(PERMISSIONS.replace(/--.*$/gmu, ''), /\b(?:DROP|DELETE|UPDATE|ALTER)\b/u);
   assert.throws(() => w.sql.prepare("INSERT INTO noah_gene_permissions VALUES ('x', 'a', 2, 1, 1)").run(), /CHECK/u);
   assert.doesNotMatch(BIRTHS.replace(/--.*$/gmu, ''), /\b(?:DROP|DELETE|UPDATE|ALTER)\b/u);

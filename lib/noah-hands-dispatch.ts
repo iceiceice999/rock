@@ -56,11 +56,12 @@ const strOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_hand_/u.test(error.message);
 const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
 
-/** 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
-const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
-    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ? AND m.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
+/** 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。箱と、採点の途中の仕事（作業票 361）の両方が使う。 */
+export const liveHandCall = (table: 'noah_hand_dispatches' | 'noah_proposal_scorings') => `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
+    WHERE c.id = ${table}.call_id AND c.owner_id = ${table}.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ? AND m.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
       AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
+const LIVE = liveHandCall('noah_hand_dispatches');
 /** 上に加えて、端末がまだ外されていない事。bind は now・端末の ID。 */
 const PASS = `${LIVE}
   AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)`;
@@ -241,6 +242,8 @@ export type HandDispatchAfter = {
   enqueue: (input: { ownerId: string; agentId: string; source: 'work_returned'; eventKey: string; payload: { at: number; text: string } }) => Promise<unknown>;
   /** 失敗か結果不明が続いた時のブレーキ（lib/noah-hands-runner.ts の noahHandHarm）。 */
   harm: (ref: HandDispatchRef) => Promise<void>;
+  /** 応募が「送った」になった時、採点の台帳に送った時刻を入れる（作業票 361）。採点の設定が閉じている間は渡さない。 */
+  markSent?: (ref: HandDispatchRef) => Promise<void>;
   now: () => number;
 };
 /** 結果が決まった後の仕事。報告と、期限の見回りの両方から呼ぶ。 */
@@ -250,6 +253,8 @@ export async function noahHandDispatchSettled(deps: HandDispatchAfter, ref: Hand
     payload: { at: deps.now(), text: JSON.stringify({ hand: 'earn.proposal.send', destination: ref.destination, target: ref.targetKey, state, reason: null, summary: `${NOAH_HAND_LEDGER['earn.proposal.send'].label}: ${options.by === 'owner' ? (state === 'sent' ? '本人が、自分で送ったと答えました。' : '本人が、この募集には送らないと決めました。') : RESULT_TEXT[state]}` }) },
   });
   if (options.first && options.harm && state !== 'sent') await deps.harm(ref);
+  // 台帳に書けなくても、応募の結果は変えない（合図の見回りが、手の記録を見て入れ直す）。
+  if (state === 'sent') await deps.markSent?.(ref).catch(() => undefined);
 }
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Authorization' } });

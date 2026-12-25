@@ -682,7 +682,7 @@ void test('毎分の合図の口: 作る番が失敗しても、返事の形と�
   const service = (name) => () => ({ tick: async () => name }), route = async (tick, env = {}) => {
     const deps = new Map([
       ['cloudflare:workers', { env }], ['@/lib/eve-revenue-server', { tickRevenue: async () => null }], ['@/lib/noah-automation-auth', { automationWakeAuthorized: async () => true }],
-      ['@/lib/noah-hands-device-server', { sweepNoahHandDispatches: async () => null }], ['@/lib/noah-port-day-server', { noahPortDayNotices: service('port') }],
+      ['@/lib/noah-hands-device-server', { sweepNoahHandDispatches: async () => null }], ['@/lib/noah-proposal-scoring-server', { stepNoahProposalScoring: async () => null }], ['@/lib/noah-port-day-server', { noahPortDayNotices: service('port') }],
       ['@/lib/noah-push-server', { noahPushService: service('push') }], ['@/lib/noah-cloud-server', { noahScheduleService: service('schedule'), noahCloudDependencies: () => { throw Error('閉'); } }],
       ['@/lib/noah-sns-server', { noahSnsService: service('sns') }], ['@/lib/noah-standing-server', { noahStandingService: service('standing') }], ['@/lib/noah-trust-server', { noahTrustService: service('trust') }],
       ['@/lib/noah-bunshin-server', { noahBunshinService: service('bunshin') }], ['@/lib/noah-x-likes-server', { noahXLikesService: service('likes') }], ['@/lib/eve-need-builder', { eveNeedBuilderTick: tick }],

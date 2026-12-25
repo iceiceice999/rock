@@ -4706,6 +4706,57 @@ export const noahHandDispatches = sqliteTable('noah_hand_dispatches', {
   check('noah_hand_dispatches_state', sql`${t.state} IN ('waiting', 'taken', 'done', 'expired')`),
 ]);
 
+// 応募の採点の途中の仕事と、送った応募の台帳（作業票 361）。中身は暗号だけ。台帳に応募文と募集の文は無い。DDL は drizzle/0121_noah_proposal_scoring.sql。
+export const noahProposalScorings = sqliteTable('noah_proposal_scorings', {
+  callId: text('call_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  seq: integer('seq').notNull(),
+  source: text('source').notNull(),
+  posting: text('posting').notNull(),
+  state: text('state').notNull(),
+  payloadCipher: text('payload_cipher'),
+  leaseUntil: integer('lease_until'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  finishedAt: integer('finished_at'),
+}, (t) => [
+  index('noah_proposal_scorings_due').on(t.state, t.createdAt),
+  index('noah_proposal_scorings_owner').on(t.ownerId, t.agentId, t.state),
+  check('noah_proposal_scorings_state', sql`${t.state} IN ('drafting', 'judging', 'choosing', 'done', 'failed')`),
+]);
+
+export const noahProposalLedger = sqliteTable('noah_proposal_ledger', {
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  date: text('date').notNull(),
+  venue: text('venue').notNull(),
+  postingRef: text('posting_ref').notNull(),
+  category: text('category').notNull(),
+  rubricVersion: integer('rubric_version').notNull(),
+  candidateId: text('candidate_id').notNull(),
+  approach: text('approach').notNull(),
+  author: text('author').notNull(),
+  meanWeighted: real('mean_weighted').notNull(),
+  criteria: text('criteria').notNull(),
+  baselineMeanWeighted: real('baseline_mean_weighted'),
+  uplift: real('uplift'),
+  agreement: real('agreement'),
+  judges: text('judges').notNull(),
+  split: integer('split').notNull(),
+  chosenBy: text('chosen_by').notNull(),
+  sentAt: text('sent_at'),
+  outcome: text('outcome').notNull(),
+  outcomeAt: text('outcome_at'),
+  incomeMinor: integer('income_minor'),
+  currency: text('currency'),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.runId] }),
+  index('noah_proposal_ledger_sent').on(t.outcome, t.sentAt),
+]);
+
 // 本人確認の書類の「投函口の箱」（作業票 292）。封をした中身は R2。表は、種類・国・期限・大きさだけ。DDL は drizzle/0096_noah_identity_seals.sql。
 export const noahIdentitySeals = sqliteTable('noah_identity_seals', {
   id: text('id').primaryKey().notNull(),
@@ -5178,7 +5229,7 @@ export const noahFirstEarningReceipts = sqliteTable('noah_first_earning_receipts
   check('noah_first_earning_receipts_date_kind', sql`(${t.kind} = 'order') = (${t.receivedOn} IS NULL)`),
 ]);
 
-// 生まれの記録の台帳（作業票 201）。直せない・消せない（trigger は SQL の側だけにある）。DDL は drizzle/0122_noah_agent_births.sql。
+// 生まれの記録の台帳（作業票 201）。直せない・消せない（trigger は SQL の側だけにある）。DDL は drizzle/0123_noah_agent_births.sql。
 export const noahAgentBirths = sqliteTable('noah_agent_births', {
   line: text('line').primaryKey().notNull(),
   born: text('born').notNull(),
@@ -5202,7 +5253,7 @@ export const noahAgentBirths = sqliteTable('noah_agent_births', {
   uniqueIndex('noah_agent_births_row').on(t.rowSha256),
 ]);
 
-// 今いる個体の表（作業票 201 の 3.8）。台帳から 1 日に 1 回数え直す写しで、行は 1 つだけ。DDL は drizzle/0123_noah_agent_census.sql。
+// 今いる個体の表（作業票 201 の 3.8）。台帳から 1 日に 1 回数え直す写しで、行は 1 つだけ。DDL は drizzle/0124_noah_agent_census.sql。
 export const noahAgentCensus = sqliteTable('noah_agent_census', {
   id: text('id').primaryKey().notNull(),
   day: text('day').notNull(),
@@ -5214,7 +5265,7 @@ export const noahAgentCensus = sqliteTable('noah_agent_census', {
   check('noah_agent_census_json', sql`json_valid(${t.censusJson}) AND length(${t.censusJson}) <= 1500000`),
 ]);
 
-// 2 つの Agent を合わせて生んだ記録（W-noah-gene-3）。1 行が 1 回の「生む」。DDL は drizzle/0121_noah_gene_births.sql。読み書きは lib/noah-gene-store.ts。
+// 2 つの Agent を合わせて生んだ記録（W-noah-gene-3）。1 行が 1 回の「生む」。DDL は drizzle/0122_noah_gene_births.sql。読み書きは lib/noah-gene-store.ts。
 export const noahGeneBirths = sqliteTable('noah_gene_births', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),
@@ -5236,7 +5287,7 @@ export const noahGeneBirths = sqliteTable('noah_gene_births', {
   uniqueIndex('noah_gene_births_making').on(t.ownerId).where(sql`${t.state} = 'making'`),
 ]);
 
-// 作者が「ほかの Agent の親にしてよい」と決めた印（W-noah-gene-3）。DDL は drizzle/0124_noah_gene_permissions.sql。読み書きは lib/noah-gene-permission.ts。
+// 作者が「ほかの Agent の親にしてよい」と決めた印（W-noah-gene-3）。DDL は drizzle/0125_noah_gene_permissions.sql。読み書きは lib/noah-gene-permission.ts。
 export const noahGenePermissions = sqliteTable('noah_gene_permissions', {
   toolId: text('tool_id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),

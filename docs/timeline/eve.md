@@ -38,7 +38,7 @@
 │<br>
 ◐ 2026-12-25 13:38　**会社の目標の設計を、18の役から選ぶ形にする**　— 役ごとの席は表が決める。設計の席は、モデルに持たせる役の中から選ぶ。作業票 362 の結果の後。　〔設計書だけ: `codex/tasks/364-eve-company-seats.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L82)<br>
 │<br>
-● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— 計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 361。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L6)　（主な分野: みんなの計算・端末の LLM）<br>
 │<br>

@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 397);
+  assert.equal(report.summary.tableCount, 399);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 320);
-  assert.equal(report.webSchema.migrationCount, 101);
+  assert.equal(report.webSchema.tableCount, 322);
+  assert.equal(report.webSchema.migrationCount, 102);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -132,11 +132,15 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  // 合わせて生んだ記録（0121）・生まれの記録の台帳（0122）・今いる個体の表（0123）・作者が「親にしてよい」と決めた印（0124）は、Web D1 の表。
+  // 合わせて生んだ記録（0122）・生まれの記録の台帳（0123）・今いる個体の表（0124）・作者が「親にしてよい」と決めた印（0125）は、Web D1 の表。
+  // 応募の採点の途中の仕事と台帳（drizzle/0121_noah_proposal_scoring.sql）は、Web D1 の表。
+  for (const name of ['noah_proposal_scorings', 'noah_proposal_ledger']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
   for (const name of ['noah_gene_births', 'noah_agent_births', 'noah_agent_census', 'noah_gene_permissions']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0124_noah_gene_permissions.sql');
+  assert.equal(report.webSchema.latestMigration, '0125_noah_gene_permissions.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
@@ -144,7 +148,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 43],
-      ['sky', 239],
+      ['sky', 241],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 26],

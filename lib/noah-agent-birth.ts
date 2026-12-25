@@ -2,7 +2,7 @@
  * 生まれの記録（作業票 201。設計は docs/noah/agent-genome.md の 3.6・3.7）。通信も保存もしない関数だけ。乱数も使わない。
  *
  * 個体の姿は、個体の名前・生まれた日・生まれた時の分野・種（たね）・親で決まる。
- * 台帳（noah_agent_births。drizzle/0122_noah_agent_births.sql）は、このうち後から作り直せない 3 つを、個体ごとに 1 回だけ決めて持つ。
+ * 台帳（noah_agent_births。drizzle/0123_noah_agent_births.sql）は、このうち後から作り直せない 3 つを、個体ごとに 1 回だけ決めて持つ。
  * 図鑑に種を足しても、分野の言葉を直しても、台帳に載っている個体の姿は変わらない。
  * 読み書きは lib/noah-agent-birth-store.ts。
  */

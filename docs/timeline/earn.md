@@ -14,7 +14,7 @@
 │<br>
 ◐ 2026-12-25 13:38　**広報は X の公式の口で出す。本数と費用の上限はコード**　— 投稿 1 本 0.015 ドル。URL は入れない。公式の口を通さない出し方は作らない。設定は閉じたまま。　〔設計書だけ: `codex/tasks/363-eve-publicity-x.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L81)<br>
 │<br>
-● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— 計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 361。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
+● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
 │<br>
 ● 2026-12-25　**「仕事を作る」の最初の 1 種類は AI のインフルエンサー**　— 仮の決め。芯とボタンのコードはある。設定 NOAH\_CREATE は閉。公式の決まりは未確認。本物の送り手は無い。　〔コードあり: `lib/noah-create.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>

@@ -176,16 +176,21 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     },
     /**
      * もう動いていない実行で claimed のまま残った行（受ける途中で落ちた）を unknown にする。送り直さない。
-     * 本人のパソコンへ渡して結果を待っている行（作業票 350 の箱）も、外す。箱の表がまだ無い時は、その条件を付けない。
+     * 本人のパソコンへ渡して結果を待っている行（作業票 350 の箱）と、案を比べている途中の行（作業票 361）も、外す。表がまだ無い時は、その条件を付けない。
      * 今の実行の行と、まだ実行の印が付いている実行の行は、外す（動いている手を先に unknown にしない）。
      */
     async staleToUnknown(ownerId: string, exceptRunId: string, now: number): Promise<number> {
       const d = readDb(); if (!d) return 0;
       const mark = async (extra: string) => Number((await d.prepare(`UPDATE noah_hand_calls SET state = 'unknown', settled_at = ? WHERE owner_id = ? AND state = 'claimed' AND run_id <> ?
           AND run_id NOT IN (SELECT a.running_run_id FROM noah_standing_agents a WHERE a.running_run_id IS NOT NULL)${extra}`).bind(now, ownerId, exceptRunId).run()).meta?.changes ?? 0);
+      const boxed = " AND id NOT IN (SELECT call_id FROM noah_hand_dispatches WHERE state IN ('waiting', 'taken'))";
+      // 案を比べるのは 72 時間まで。4 日たっても残る行は、進める役が閉じている（設定を途中で閉じた時）ので、ほかと同じに unknown にする。
+      const scoring = ` AND id NOT IN (SELECT call_id FROM noah_proposal_scorings WHERE state IN ('drafting', 'judging', 'choosing') AND created_at > ${Math.trunc(now) - 4 * 86_400_000})`;
+      const absent = (error: unknown, table: string) => error instanceof Error && error.message.includes(`no such table: ${table}`);
       return read(async () => {
-        try { return await mark(" AND id NOT IN (SELECT call_id FROM noah_hand_dispatches WHERE state IN ('waiting', 'taken'))"); }
-        catch (error) { if (error instanceof Error && /no such table: noah_hand_dispatches/u.test(error.message)) return mark(''); throw error; }
+        try { return await mark(boxed + scoring); } catch (error) { if (!absent(error, 'noah_proposal_scorings') && !absent(error, 'noah_hand_dispatches')) throw error; }
+        try { return await mark(boxed); } catch (error) { if (!absent(error, 'noah_hand_dispatches')) throw error; }
+        return mark('');
       }, 0);
     },
     // ---------------- 読んだ募集 ----------------
