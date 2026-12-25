@@ -26,7 +26,7 @@ import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { NOAH_WISH_CAST, noahCastOrder } from '@/lib/noah-wish-cast';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
-import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
+import { NoahHelperPage, NoahWishHero, NoahWishView, newNoahWishDraft, useNoahNow } from './noah-wish-home';
 import NoahStorefront from './noah-storefront';
 import NoahSearchEmpty from './noah-search-empty';
 import NoahSearchNear from './noah-search-near';
@@ -77,6 +77,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const now = useNoahNow();
   const phone = useSyncExternalStore(watchMobile, isMobile, () => false);
   const [singleCard, setSingleCard] = useState(false);
+  // 願いの欄は一覧の中にあり、並べ方やジャンルを変えて一覧を読み直すと作り直される。打った途中の字は、作り直されないここで持つ。
+  const [wishDraft] = useState(newNoahWishDraft);
   const mobile = phone && !searchQuery && (!mobileHome || singleCard);
   const mobileFeed = mobileHome && !singleCard;
   const frontPage = mobileFeed && !searchQuery;
@@ -484,7 +486,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // スマホの棚だけは、ほかの物と別の段にする（棚は高さのそろう所、ほかの物は動く表紙の段の後）。同じ所に来た時は、棚が先。
   const shelfAlone = controlsInPopover && shelfHere;
   const afterCovers = <>
-    {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
+    {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact draft={wishDraft} /></div>}
     {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
     {!mobile && needPanel}
     {shelfHere && !shelfAlone && packages}
@@ -544,7 +546,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       onClear={searchQuery ? onClearQuery : genreLabel ? () => chooseTopic('') : undefined} />}
     {mobile && <NoahDeck focusKey={`${source}|${topic}|${order}`} shortTop={!wishHome} onNearEnd={() => { if (!current?.error) void more(); }}
       top={wishHome
-        ? <NoahWishHero><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{needPanel}{adult}</div></NoahWishHero>
+        ? <NoahWishHero draft={wishDraft}><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{needPanel}{adult}</div></NoahWishHero>
         : <>{tools}{needPanel}{clear}{adult}</>}
       pages={deckPages}
       end={<>

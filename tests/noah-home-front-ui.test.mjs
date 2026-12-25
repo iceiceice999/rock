@@ -374,10 +374,10 @@ void test('ランキングの言葉は、5 つの言葉に訳がある', async (
 
 // ここから W-noah-home-8（R-noah-home-10）: 一覧より上に置くのは、1 文・成果の所・案内のカードの 3 つだけ。
 const EXTRAS = { wish: 'Noah の係が名乗り出ます', companion: 'COMPANION ROW', need: 'NEED PANEL', shelf: 'PACKAGE ROW' };
-function aboveHome({ phone = false, view, items = [...covers, plainCard], nextCursor = null, status = 200, props = {} } = {}) {
+function aboveHome({ phone = false, view, items = [...covers, plainCard], nextCursor = null, status = 200, modules = {}, props = {} } = {}) {
   const ui = screen({ width: phone ? 390 : 1280, matchMedia: phone ? phoneMedia : undefined,
     modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} },
-      './noah-need-panel': { default: () => ({ type: 'section', props: { children: EXTRAS.need }, key: null }) } },
+      './noah-need-panel': { default: () => ({ type: 'section', props: { children: EXTRAS.need }, key: null }) }, ...modules },
     fetch: async ({ url }) => {
       if (url === '/api/noah/combinations') return { body: [] };
       if (url === '/api/noah/ask') return { body: { asks: [], ownerScope: null } };
@@ -479,4 +479,31 @@ void test('一覧を読めなかった時も、移した物は消えない（知
   assert.equal(searching.page.nodes().filter(node => node.props?.['data-noah-after-covers'] !== undefined).length, 0);
   const css = readFileSync(new URL('../components/noah-pins.module.css', import.meta.url), 'utf8');
   assert.match(css, /\.desktopGrid li\[data-noah-after-covers\]:not\(:has\(> div > :not\(:empty\)\)\) \{ display:none; \}/);
+});
+
+for (const [name, phone] of [['1280 px', false], ['390 px', true]]) void test(`願いの欄に打った字は、並べ方・ジャンルを変えて一覧を読み直しても消えない。頼んだ後は空になる（${name}）`, async () => {
+  const pushed = [];
+  const { page } = aboveHome({ phone, modules: { 'next/navigation': { useRouter: () => ({ push: href => pushed.push(href) }) } }, props: { initialHowto: false } });
+  await page.flush();
+  const box = () => page.find('input').find(node => node.props.name === 'wish');
+  await page.change(box(), '京都の宿を探して');
+  assert.equal(box().props.value, '京都の宿を探して');
+  for (const order of ['new', 'rank', 'hot']) {
+    await page.change(sortOf(page), order);
+    await page.flush();
+    assert.equal(box().props.value, '京都の宿を探して', order);
+  }
+  await page.click('稼ぎたい');
+  await page.flush();
+  assert.equal(box().props.value, '京都の宿を探して', 'ジャンル');
+  // 頼んだら、欄は空。その後で読み直しても、前の字は戻らない。
+  const form = page.find('form').find(node => page.nodes(node).includes(box()));
+  form.props.onSubmit({ preventDefault() {} });
+  page.render();
+  await page.flush();
+  assert.equal(pushed.length, 1);
+  assert.equal(box().props.value, '');
+  await page.change(sortOf(page), 'new');
+  await page.flush();
+  assert.equal(box().props.value, '');
 });
