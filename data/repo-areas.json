@@ -699,9 +699,9 @@
           "name": "仕事を頼む・成果を受け取る・続けて動かす",
           "words": [
             "work", "result", "outbox", "output", "outputs", "tasks", "task", "drafts", "draft", "send", "artifact", "workspace", "workspaces",
-            "operation", "operations", "activity", "automation", "data", "processing", "standing", "hands", "hand", "mandate", "mandates", "proposal", "scoring"
+            "operation", "operations", "activity", "automation", "data", "processing", "standing", "hands", "hand", "mandate", "mandates", "proposal", "scoring", "impact"
           ],
-          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md", "docs/services/noah-dove.md", "docs/services/noah-proposal-scoring.md", "docs/services/noah-earn-venues.md"]
+          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md", "docs/services/noah-dove.md", "docs/services/noah-proposal-scoring.md", "docs/services/noah-earn-venues.md", "docs/services/noah-world-impact.md"]
         },
         {
           "id": "reward-lens",
