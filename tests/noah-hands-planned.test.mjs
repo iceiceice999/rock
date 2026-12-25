@@ -10,6 +10,8 @@ import { createEveChatApi } from '../lib/eve-chat-api.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 import { NOAH_HAND_NAMES, NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION } from '../lib/noah-hands.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
+import { noahPaymentConnected, noahAfterHandConnected } from '../lib/noah-hands-after-server.ts';
+import { NOAH_VENUE_PAYERS } from '../lib/noah-hands-after.ts';
 
 const ORIGIN = 'https://noah.test';
 const PAY = 'earn.payment.readback';
@@ -92,4 +94,16 @@ void test('組み立て: 入口・Eve・自分用 Agent が、同じ 1 つの関
   for (const source of [text, 'まだつながっていない手は、任せられません。', '（予定）', 'この設計には、まだつながっていない手が入っています。Eve に、今使える手だけの設計を頼んでください。']) {
     for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.notEqual(noahTranslate(locale, source), source, `${locale}: ${source}`);
   }
+});
+
+void test('入金の手: 口座を読む役があっても、振込の名義を置いた売り場が 1 つも無い間は「予定」。両方がそろった時だけ、つながっている', () => {
+  const bank = { deposits: async () => [] };
+  const named = (source) => (source === 'coconala-requests' ? ['カ)ミホンノウリバ'] : []);
+  assert.deepEqual([noahPaymentConnected(null), noahPaymentConnected(null, named), noahPaymentConnected(bank, () => []), noahPaymentConnected(bank, named)], [false, false, false, true]);
+  // 名義を置いた売り場とは別の売り場だけを見る時は、つながっていない。
+  assert.deepEqual([noahPaymentConnected(bank, named, ['crowdworks-jobs']), noahPaymentConnected(bank, named, ['crowdworks-jobs', 'coconala-requests'])], [false, true]);
+  // 今の本物の表は空なので、口座を読む役をつないだだけでは「予定」のまま。
+  assert.deepEqual(NOAH_VENUE_PAYERS, {});
+  assert.equal(noahPaymentConnected(bank), false);
+  assert.deepEqual([PAY, 'earn.reply.send', 'earn.delivery.submit'].map(noahAfterHandConnected), [false, true, true]);
 });
