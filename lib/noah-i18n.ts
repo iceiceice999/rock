@@ -56,6 +56,7 @@ import { NOAH_DETAIL_TOP_MESSAGES } from './noah-i18n-detail-top.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_LEARNING_MESSAGES } from './noah-i18n-learning.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
+import { NOAH_REFERRAL_MESSAGES } from './noah-i18n-referral.ts';
 import { NOAH_SNS_MESSAGES } from './noah-i18n-sns.ts';
 import { NOAH_HOME_FIRST_MESSAGES } from './noah-i18n-home-first.ts';
 import { NOAH_SEARCH_EMPTY_MESSAGES } from './noah-i18n-search-empty.ts';
@@ -150,6 +151,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,
   ...NOAH_WORK_SHARE_MESSAGES,
+  ...NOAH_REFERRAL_MESSAGES,
   ...NOAH_STOREFRONT_MESSAGES,
   ...NOAH_LINK_PAGE_MESSAGES,
   ...NOAH_LEARNING_MESSAGES,
