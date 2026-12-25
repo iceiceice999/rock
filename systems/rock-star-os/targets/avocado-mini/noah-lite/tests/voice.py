@@ -124,7 +124,7 @@ assert not seen and len(decisions) == 1
 row["amountMinor"] = None
 row["target"] = "a" * 27
 assert approvals.trust_lines(row) == ("支払い", "a" * 27)
-for target in ("a" * 28, "漢" * 14, "sample\ttest", "sample\u202etest"):
+for target in ("한국", "a|b", "a" * 28, "漢" * 14, "sample\ttest", "sample\u202etest"):
     assert approvals.trust_lines({**row, "target": target}) is None
 long = {**row, "id": "request-long", "target": "a" * 28}
 short = {**row, "id": "request-short", "target": "sample.test"}
@@ -166,3 +166,63 @@ web.shutdown()
 assert [r[:4] for r in requests] == [("GET", "/api/noah/trust", "synthetic", None),
                                      ("POST", "/api/noah/trust", "synthetic", owner)]
 assert all(b"synthetic" not in r[4] for r in requests)
+
+# The real prompt line must pass the firmware's receiver: one line, no control bytes, under its 224 byte buffer.
+class Prompt:
+    def __init__(self, answer):
+        self.answer, self.sent, self.queue = answer, [], []
+
+    def write(self, data):
+        self.sent.append(data)
+        if data.startswith(b"EVE ASKTRUST "):
+            token = data.split()[2]
+            self.queue = [b"REG READY " + token + b" 1\n", b"REG " + self.answer + b" " + token + b"\n"]
+
+    def read_until(self, *args):
+        return self.queue.pop(0) if self.queue else b""
+
+
+future = time.time() + 600
+for answer in (b"ALLOW", b"DENY", b"EXPIRE"):
+    device = Prompt(answer)
+    assert approvals.decide(device, None, "支払い 123円", "漢" * 13, lambda event: None, future, trust=True) == answer.decode()
+    line = device.sent[0]
+    assert line.endswith(b"\n") and len(line) < 224 and all(c >= 32 and c != 127 for c in line[:-1])
+    head, field = line[:-1].decode().split("|")
+    assert field == "漢" * 13 and head.split(" ", 3)[3] == "支払い 123円"
+firmware = (Path(__file__).resolve().parents[1] / "src" / "panel.h").read_text()
+assert "strchr(host, trust ? '|' : ' ')" in firmware
+
+# An unanswered request leaves the screen free; a failed prompt is tried again later; a registration goes first.
+waiting = {**short, "expiresAt": int(future * 1000)}
+listing = lambda *args: {"open": True, "ownerScope": owner, "waiting": [waiting]}
+for answer, wait, kept in (("EXPIRE", 60, True), ("USB_TIMEOUT", 60, False), ("TONE_ERROR", 60, False),
+                           ("BUSY", 5, False), ("CANCEL", 5, False)):
+    seen = set()
+    assert approvals.poll_trust(None, 8123, seen, listing, lambda *args, **kwargs: answer) == wait
+    assert bool(seen) == kept
+import socket
+left, right = socket.socketpair()
+with left, right:
+    right.send(b"x")
+    assert approvals.poll_trust(Prompt(b"ALLOW"), 8123, set(), listing, server=left) == 5
+
+# Only a created agent is announced as one, whatever the words of an ordinary answer are.
+for result, expected, voice in ((eve.Created("つくった: 整える係"), "EVE SAVED つくった: 整える係\n", "エージェントを作りました。"),
+                                ("つくった: a\nEVE FAIL", "EVE SAVED\n", "つくった: a\nEVE FAIL")):
+    class Maker(Pool):
+        def submit(self, fn, *args):
+            future_result = super().submit(fn, *args)
+            if fn == eve.generate:
+                future_result = Future()
+                future_result.set_result(("", result))
+            return future_result
+
+    peer = Peer([b"EVE READY 24 240 135 0 1", b"EVE START", *([b"EVE PCM"] * 12), b"EVE END",
+                 b"EVE READY 24 240 135 3 1", b"EVE BUILD", b"EVE READY 24 240 135 4 1"])
+    try:
+        eve.session(peer, Maker())
+    except StopIteration:
+        pass
+    assert expected.encode() in peer.sent and spoken[-1] == voice
+    assert b"EVE FAIL" not in b"".join(peer.sent)

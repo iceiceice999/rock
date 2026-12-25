@@ -11,8 +11,8 @@ export async function createConfirmedAgent({ request, utterance, port, confirm }
       || port < 1 || port > 65535 || !cookie || /[\r\n]/u.test(cookie)) throw new Error('Agent request invalid');
   const origin = `http://127.0.0.1:${port}`;
   const base = { Cookie: cookie, Origin: origin };
-  const send = (path, body, owner) => transport(origin + path, {
-    redirect: 'error', signal: AbortSignal.timeout(65000),
+  const send = (path, body, owner, wait = 8000) => transport(origin + path, {
+    redirect: 'error', signal: AbortSignal.timeout(wait),
     ...(body ? { method: 'POST', headers: { ...base, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': owner }, body: JSON.stringify(body) } : { headers: base }),
   });
   const personal = '/api/noah/personal-agents';
@@ -31,14 +31,22 @@ export async function createConfirmedAgent({ request, utterance, port, confirm }
     steps: [{ agentId: null, role: '材料と依頼を確かめる', output: '本人が確認できる成果を作る' }],
   };
   if (!evePersonalPlan(design)) throw new Error('Agent design invalid');
-  const built = await send('/__noah/models/build-agent', { plan: design }, ownerScope);
+  const built = await send('/__noah/models/build-agent', { plan: design }, ownerScope, 125000);
   if (!built.ok) throw new Error('Local build unavailable');
   const build = await built.json();
   const deviceBuild = readEveDeviceBuild(build.build);
   if (build.ownerScope !== ownerScope || !deviceBuild) throw new Error('Local build invalid');
-  const saved = await send(personal, { id: utterance, plan: design, confirm: true, deviceBuild }, ownerScope);
-  if (!saved.ok) throw new Error('Agent save unavailable');
-  const result = await saved.json();
+  let result;
+  try {
+    const saved = await send(personal, { id: utterance, plan: design, confirm: true, deviceBuild }, ownerScope);
+    if (!saved.ok) throw new Error('Agent save unavailable');
+    result = await saved.json();
+  } catch (error) {
+    // The reply may be lost after the save. Look the same ID up once before reporting failure.
+    const again = await send(`${personal}?id=${utterance}`);
+    if (!again.ok) throw error;
+    result = await again.json();
+  }
   if (result.ownerScope !== ownerScope || result.agent?.id !== utterance) throw new Error('Agent save invalid');
   return { name };
 }

@@ -21,7 +21,7 @@ def decide(port, client, host, field, record, expires, trust=False):
     partial = b''
     heartbeat = False
     ping = 0
-    command, separator = ("ASKTRUST", "\t") if trust else ("ASKREG", " ")
+    command, separator = ("ASKTRUST", "|") if trust else ("ASKREG", " ")
     port.write(f"EVE {command} {token} {host}{separator}{field}\n".encode())
     record("SENT")
     ready = False
@@ -162,6 +162,9 @@ def trust_lines(row):
             category += f" {amount}円"
         else:
             category += f" {amount} {currency}最小単位"
+    # Only glyphs the device font draws, and never the line separator.
+    if not re.fullmatch(r"[ -{}~ぁ-んァ-ヶー一-龠々・（）、。]+", target):
+        return None
     # The device shows each line once, 222 px wide. A line that would be cut is
     # never offered there, so a clipped destination cannot be approved.
     if len(category) + len(target) > 48 or max(columns(category), columns(target)) > 27:
@@ -169,17 +172,21 @@ def trust_lines(row):
     return category, target
 
 
-def poll_trust(port, api_port, shown, api=trust_api, ask_device=decide):
+def poll_trust(port, api_port, shown, api=trust_api, ask_device=decide, server=None):
+    """Show at most one waiting request. Returns the seconds to leave before the next look.
+
+    A pending registration on `server` takes the screen; the trust request stays waiting.
+    """
     cookie = os.environ.get("NOAH_LOCAL_COOKIE")
     if not cookie:
-        return
+        return 5
     try:
         data = api(api_port, cookie)
         if not isinstance(data, dict) or data.get("open") is not True:
-            return
+            return 5
         owner, queue = data.get("ownerScope"), data.get("waiting")
         if not isinstance(owner, str) or not re.fullmatch(r"owner-v1:[a-f0-9]{64}", owner) or not isinstance(queue, list):
-            return
+            return 5
         shown.intersection_update((owner, row.get("id")) for row in queue if isinstance(row, dict) and isinstance(row.get("id"), str))
         for row in queue:
             if not isinstance(row, dict):
@@ -192,9 +199,12 @@ def poll_trust(port, api_port, shown, api=trust_api, ask_device=decide):
             lines = trust_lines(row)
             if not lines:
                 continue
-            answer = ask_device(port, None, *lines, lambda event: None, expires / 1000, trust=True)
-            if answer not in ("BUSY", "LATE"):
+            answer = ask_device(port, server, *lines, lambda event: None, expires / 1000, trust=True)
+            if answer in ("ALLOW", "DENY", "EXPIRE"):
                 shown.add((owner, request_id))
+            elif answer not in ("BUSY", "LATE", "CANCEL"):
+                print("Trust prompt not shown:", answer, flush=True)
+                return 60
             if answer in ("ALLOW", "DENY"):
                 try:
                     if time.time() * 1000 >= expires:
@@ -207,6 +217,8 @@ def poll_trust(port, api_port, shown, api=trust_api, ask_device=decide):
                     # Still waiting in Noah: ask again on the next poll.
                     shown.discard((owner, request_id))
                     print("Trust answer not accepted", flush=True)
-            return
+            # Nobody answered: leave the screen free for a while.
+            return 60 if answer == "EXPIRE" else 5
     except (OSError, ValueError, TypeError, KeyError, HTTPException):
-        return
+        pass
+    return 5

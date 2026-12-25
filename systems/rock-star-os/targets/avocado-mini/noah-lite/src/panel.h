@@ -238,7 +238,7 @@ static bool receive(char *line) {
         char *host = strchr(id, ' ');
         if (!host) return true;
         *host++ = 0;
-        char *field = strchr(host, trust ? '\t' : ' ');
+        char *field = strchr(host, trust ? '|' : ' ');
         if (!field) return true;
         *field++ = 0;
         lcd.setFont(&fonts::lgfxJapanGothic_16);

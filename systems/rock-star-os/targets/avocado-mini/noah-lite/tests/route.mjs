@@ -46,3 +46,20 @@ assert.equal(calls.length, 0);
 assert.equal((await createConfirmedAgent(request, 'synthetic', fake)).name, '文章を整える');
 await createConfirmedAgent(request, 'synthetic', fake);
 assert.equal(calls.filter(([path, method]) => path.endsWith('/personal-agents') && method === 'POST').length, 1);
+
+// A lost save reply is looked up by the same ID, and never saved twice.
+{
+  let stored, posts = 0;
+  const lost = async (url, init) => {
+    const at = new URL(url);
+    if (at.pathname.endsWith('build-agent')) return fake(url, init);
+    if (init.method === 'POST') { posts += 1; const body = JSON.parse(init.body); stored = { id: body.id, name: body.plan.name }; throw new Error('reply lost'); }
+    if (at.searchParams.get('id')) return Response.json({ ownerScope, agent: stored });
+    return Response.json({ ownerScope, agents: [] });
+  };
+  assert.equal((await createConfirmedAgent(request, 'synthetic', lost)).name, '文章を整える');
+  assert.equal(posts, 1);
+  const refused = async (url, init) => init.method === 'POST' && !url.endsWith('build-agent') ? Response.json({}, { status: 409 })
+    : url.includes('?id=') ? Response.json({}, { status: 404 }) : url.endsWith('build-agent') ? fake(url, init) : Response.json({ ownerScope, agents: [] });
+  await assert.rejects(createConfirmedAgent(request, 'synthetic', refused), /save unavailable/);
+}

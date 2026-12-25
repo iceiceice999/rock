@@ -39,6 +39,10 @@ def transcribe(pcm):
         return text
 
 
+class Created(str):
+    """The device message for a saved agent, told apart by type and not by its words."""
+
+
 def generate(request, previous, folder, api_port=None, utterance=None):
     focus = build_focus(request, previous, folder)
     if focus:
@@ -50,7 +54,9 @@ def generate(request, previous, folder, api_port=None, utterance=None):
     kind, content = data["task"], data["content"]
     print("Eve selected", kind, data["model"], flush=True)
     if kind == "agent":
-        return previous, "つくった: " + content
+        if not content.isprintable():
+            raise ValueError("Agent name")
+        return previous, Created("つくった: " + content)
     extension = {"image":".png", "code":".html", "translate":".txt", "answer":".txt"}[kind]
     name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + extension
     if kind == "image":
@@ -76,7 +82,7 @@ def session(port, pool, server=None, assistant=None, api_port=None):
     expires = 0
     pcm = pending = task = None
     previous = ""
-    last_ping = ready = last_pull = last_trust = 0
+    last_ping = ready = last_pull = next_trust = 0
     utterance = None
     shown_trust = set()
     busy = False
@@ -87,9 +93,9 @@ def session(port, pool, server=None, assistant=None, api_port=None):
             last_ping = now
         if server and not task and pcm is None and not pending and not busy:
             approvals.poll(server, port, now-ready < 4)
-            if api_port and now-ready < 4 and now-last_trust >= 5:
-                last_trust = now
-                approvals.poll_trust(port, api_port, shown_trust)
+            if api_port and now-ready < 4 and now >= next_trust:
+                wait = approvals.poll_trust(port, api_port, shown_trust, server=server)
+                next_trust = time.monotonic() + wait
         if task and task.done():
             try:
                 if pending:
@@ -100,13 +106,13 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                         send_image(port, result)
                     else:
                         previous = result
-                        if spoken.startswith("つくった: "):
+                        if isinstance(spoken, Created):
                             port.write(("EVE SAVED " + spoken + "\n").encode())
                         else:
                             port.write(b"EVE SAVED\n")
                     pending = None
                     try:
-                        speak(port, "エージェントを作りました。" if spoken.startswith("つくった: ") else spoken)
+                        speak(port, "エージェントを作りました。" if isinstance(spoken, Created) else spoken)
                     except (OSError, ValueError, subprocess.SubprocessError):
                         print("Speech unavailable, result retained", flush=True)
                 else:
