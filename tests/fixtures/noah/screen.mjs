@@ -88,6 +88,15 @@ const noahNeedVectors = JSON.parse(readFileSync(new URL('../../../data/noah-part
 const Fragment = Symbol('Fragment');
 const jsx = (type, props, key) => ({ type, props: props ?? {}, key: key ?? null });
 
+/** 部品のファイルを JS に直した物。直すのは、1 つのファイルにつき 1 回だけ（台を作るたびに直すと、台 1 つに 1 秒近くかかる）。部品の状態は、台ごとに別のまま。 */
+const compiledFiles = new Map();
+function compiled(file) {
+  if (!compiledFiles.has(file)) compiledFiles.set(file, ts.transpileModule(readFileSync(new URL(file, ROOT), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText);
+  return compiledFiles.get(file);
+}
+/** flush が「終わらない」と決める前に、少なくとも見直す回数。 */
+const FLUSH_MIN_TURNS = 200;
+
 /**
  * options: { fetch, modules（'@/lib/…' などの実体）, now（始まりの時刻）, storage（sessionStorage の最初の中身）, document（画面が裏かどうかを見る `document`。例 `{ hidden: false }`。渡さなければ、`document` は無い） }
  * 返す物: mount(file, props) → { text(), find(...), click(label), press(node), change(node, value), submit(form), type(value), flush(), tick(ms) } と、calls・storage・visits。
@@ -201,7 +210,7 @@ export function screen(options = {}) {
     if (loaded.has(file)) return loaded.get(file);
     const unit = { exports: {} };
     loaded.set(file, unit.exports);
-    const code = ts.transpileModule(readFileSync(new URL(file, ROOT), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
+    const code = compiled(file);
     const require = (id) => {
       if (id === 'react') return hooks;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment };
@@ -424,12 +433,13 @@ export function screen(options = {}) {
     /** 進んでいる通信が終わり、画面が落ち着くまで待つ（回数ではなく、実際の時間で見張る。hash の計算は、別の thread で終わるため）。 */
     const flush = async () => {
       const deadline = performance.now() + 20_000;
-      for (let quiet = 0; quiet < 4;) {
+      for (let quiet = 0, turns = 0; quiet < 4; turns++) {
         await new Promise((resolve) => { if (inflight > 0) setTimeout(resolve, 1); else setImmediate(resolve); });
         const before = read(tree);
         render();
         quiet = inflight === 0 && read(tree) === before ? quiet + 1 : 0;
-        if (performance.now() > deadline) throw Error('画面の通信が、終わりません');
+        // 時間だけで見ると、混んだマシンがこの process を長く止めた時に、終わっている通信でも落ちる。何度も見直した上で、まだ終わらない時だけ落とす。
+        if (performance.now() > deadline && turns >= FLUSH_MIN_TURNS) throw Error('画面の通信が、終わりません');
       }
     };
     const api = {
