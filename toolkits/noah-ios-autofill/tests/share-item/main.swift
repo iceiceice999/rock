@@ -31,4 +31,35 @@ for status in [0, 200, 302, 401, 429, 503] {
 }
 precondition(NoahInboxKey.valid("nsk_" + String(repeating: "a", count: 32)))
 precondition(!NoahInboxKey.valid("nsk_short"))
+
+// 鍵を替えた後は、前の鍵の物を新しい鍵で送らない。
+let firstKey = "nsk_" + String(repeating: "a", count: 32)
+let secondKey = "nsk_" + String(repeating: "b", count: 32)
+precondition(NoahInboxKey.mark(firstKey) == NoahInboxKey.mark(firstKey))
+precondition(NoahInboxKey.mark(firstKey) != NoahInboxKey.mark(secondKey))
+precondition(NoahInboxKey.mark(firstKey).count == 16)
+var queued = item
+precondition(!queued.mayResend(with: firstKey))
+queued.wait(for: firstKey)
+precondition(queued.mayResend(with: firstKey))
+precondition(!queued.mayResend(with: secondKey))
+// 端末に書いて読み直しても同じ。鍵そのものは書かない。
+let stored = try! JSONEncoder().encode(queued)
+precondition(!String(decoding: stored, as: UTF8.self).contains(firstKey))
+let restored = try! JSONDecoder().decode(NoahShareItem.self, from: stored)
+precondition(restored.mayResend(with: firstKey) && !restored.mayResend(with: secondKey))
+// 待ちを外した物は、同じ鍵でも自動では送らない。
+queued.hold()
+precondition(!queued.mayResend(with: firstKey))
+// 指紋の無い待ちの記録は、どの鍵の物か分からないので送らない。
+var unmarked = item
+unmarked.waiting = true
+precondition(!unmarked.mayResend(with: firstKey))
+// 送っている間に鍵が替わった・消えた時は、失敗しても待ちに戻さない。
+let failed = NoahInboxSendResult.waiting("電波")
+precondition(NoahInboxSender.settle(failed, sentWith: firstKey, current: firstKey) == failed)
+for current in [secondKey, nil] {
+    guard case .refused = NoahInboxSender.settle(failed, sentWith: firstKey, current: current) else { fatalError("key changed") }
+    precondition(NoahInboxSender.settle(.sent, sentWith: firstKey, current: current) == .sent)
+}
 print("Noah share item: URL, text, image and resend rules passed")

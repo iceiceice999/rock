@@ -12,6 +12,8 @@ struct NoahShareItem: Codable, Equatable, Identifiable {
     let receivedAt: Date
     /// true の時だけ、電波が戻った後に自動で送り直す。
     var waiting: Bool?
+    /// 送り直しに使う鍵の指紋。鍵そのものは持たない。今の鍵と違えば、自動では送らない。
+    var waitingKey: String?
     /// 送れなかった理由。画面に出す。
     var problem: String?
 
@@ -31,7 +33,25 @@ struct NoahShareItem: Codable, Equatable, Identifiable {
         self.imageType = imageType
         self.receivedAt = receivedAt
         self.waiting = nil
+        self.waitingKey = nil
         self.problem = nil
+    }
+
+    /// この鍵で送り直すのを待つ。
+    mutating func wait(for key: String) {
+        waiting = true
+        waitingKey = NoahInboxKey.mark(key)
+    }
+
+    /// 自動では送らない。本人が押した時だけ送る。
+    mutating func hold() {
+        waiting = false
+        waitingKey = nil
+    }
+
+    /// 今の鍵で、自動で送ってよいか。鍵の指紋が無い物も送らない。
+    func mayResend(with key: String) -> Bool {
+        waiting == true && waitingKey == NoahInboxKey.mark(key)
     }
 }
 
@@ -87,6 +107,12 @@ enum NoahShareInbox {
                 return try? JSONDecoder().decode(NoahShareItem.self, from: data)
             }
             .sorted { $0.receivedAt > $1.receivedAt }
+    }
+
+    /// 端末に今ある 1 件を読み直す。送って消した物は nil。
+    static func read(_ id: UUID) -> NoahShareItem? {
+        guard let directory = directory(), let data = try? Data(contentsOf: itemURL(id, in: directory)) else { return nil }
+        return try? JSONDecoder().decode(NoahShareItem.self, from: data)
     }
 
     static func image(for item: NoahShareItem) -> Data? {

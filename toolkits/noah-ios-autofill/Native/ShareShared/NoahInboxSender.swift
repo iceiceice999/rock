@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// 受け取り箱へ「入れる」だけができる鍵。本人が /noah/inbox で作り、アプリに入れた時だけ端末に置く。
@@ -8,6 +9,11 @@ enum NoahInboxKey {
 
     static func valid(_ value: String) -> Bool {
         value.range(of: "^nsk_[A-Za-z0-9_-]{32}$", options: .regularExpression) != nil
+    }
+
+    /// 鍵の指紋。同じ鍵かを比べるだけに使い、鍵には戻せない。
+    static func mark(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
     static func read() -> String? {
@@ -35,7 +41,7 @@ enum NoahInboxSendResult: Equatable {
     case sent
     /// 電波・混雑・鍵の理由。端末に残し、同じ番号で送り直す。
     case waiting(String)
-    /// 受け取り箱が断った。同じ物を自動では送り直さない。
+    /// 受け取り箱が断った。または、送っている間に鍵が替わった。同じ物を自動では送り直さない。
     case refused(String)
 }
 
@@ -45,39 +51,48 @@ enum NoahInboxSender {
 
     static func holdAll() {
         for var item in NoahShareInbox.read() where item.waiting == true {
-            item.waiting = false
+            item.hold()
             NoahShareInbox.update(item)
         }
     }
 
     /// 送り直しを待つ物を、古い順に送る。電波や鍵の理由で止まったら、そこで終える。
+    /// 送っている間に鍵が替わる事があるので、鍵と物を 1 件ごとに読み直す。
     static func resendWaiting() async {
-        for item in NoahShareInbox.read().reversed() where item.waiting == true {
-            if case .waiting = await send(item) { return }
+        for listed in NoahShareInbox.read().reversed() where listed.waiting == true {
+            guard let key = NoahInboxKey.read() else { return }
+            guard let item = NoahShareInbox.read(listed.id), item.mayResend(with: key) else { continue }
+            if case .waiting = await send(item, key: key) { return }
         }
     }
 
     /// 送れたら端末から消す。送れなければ、理由をつけて端末に残す。
-    static func send(_ item: NoahShareItem) async -> NoahInboxSendResult {
-        let result = await post(item)
+    /// 鍵は、呼ぶ側が送ると決めた時に読んだ物を使う。
+    static func send(_ item: NoahShareItem, key: String) async -> NoahInboxSendResult {
+        let result = settle(await post(item, key: key), sentWith: key, current: NoahInboxKey.read())
         var kept = item
         switch result {
         case .sent:
             NoahShareInbox.remove(item)
         case .waiting(let problem):
-            kept.waiting = true
+            kept.wait(for: key)
             kept.problem = problem
             NoahShareInbox.update(kept)
         case .refused(let problem):
-            kept.waiting = false
+            kept.hold()
             kept.problem = problem
             NoahShareInbox.update(kept)
         }
         return result
     }
 
-    private static func post(_ item: NoahShareItem) async -> NoahInboxSendResult {
-        guard let key = NoahInboxKey.read() else { return .refused("受け取り箱の鍵がありません。") }
+    /// 送れなかった物を自動で送り直すのは、送った鍵が今の鍵と同じ時だけ。
+    static func settle(_ result: NoahInboxSendResult, sentWith key: String, current: String?) -> NoahInboxSendResult {
+        guard case .waiting = result, current != key else { return result }
+        return .refused("送っている間に鍵が替わりました。自動では送りません。")
+    }
+
+    private static func post(_ item: NoahShareItem, key: String) async -> NoahInboxSendResult {
         let image = NoahShareInbox.image(for: item)
         guard item.imageType == nil || image != nil else { return .refused("端末に残した画像を読めませんでした。") }
 

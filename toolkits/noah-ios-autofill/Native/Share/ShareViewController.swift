@@ -60,19 +60,19 @@ final class ShareViewController: UIViewController {
             showUnsupported()
             return
         }
-        let direct = NoahInboxKey.read() != nil
+        let savedKey = NoahInboxKey.read()
         // 送る前に端末へ残す。送っている間に閉じられても、同じ番号で送り直せる。
-        item.waiting = direct
+        if let savedKey { item.wait(for: savedKey) }
         guard NoahShareInbox.append(item, image: image?.data) else {
             showUnsupported("Noahの共有領域に保存できませんでした。Noahのアプリを開いて、もう一度試してください。")
             return
         }
-        guard direct else {
+        guard let key = savedKey else {
             message.text = "端末のNoahに渡しました。\nNoahのアプリを開くと見えます。"
             return
         }
         message.text = "受け取り箱に入れています…"
-        switch await NoahInboxSender.send(item) {
+        switch await NoahInboxSender.send(item, key: key) {
         case .sent:
             message.text = "受け取り箱に入れました。"
         case .waiting(let problem):

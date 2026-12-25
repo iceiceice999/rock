@@ -205,9 +205,13 @@ private struct SetupView: View {
 
     private func sendShare(_ item: NoahShareItem) {
         guard !sendingShares else { return }
+        guard let key = NoahInboxKey.read() else {
+            refreshShares()
+            return
+        }
         sendingShares = true
         Task { @MainActor in
-            _ = await NoahInboxSender.send(item)
+            _ = await NoahInboxSender.send(item, key: key)
             sendingShares = false
             refreshShares()
         }
