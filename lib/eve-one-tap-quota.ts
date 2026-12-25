@@ -24,7 +24,11 @@ const MARK = 2 ** 20;
 
 export type EveOneTapSlot = { state: 'open'; close: (made: boolean) => Promise<void> } | { state: 'busy' | 'same' | 'full' | 'crowded' };
 
-export function createEveOneTapQuota(db: Pick<D1Database, 'prepare'>, now: () => number = Date.now) {
+/** 入口ごとの上限。無い時は、1 回押しの数を使う。everyone が null の時は、全体の数を別に数えない。 */
+export type EveOneTapLimits = { name: string; perPerson: number; everyone: number | null };
+const ONE_TAP: EveOneTapLimits = { name: 'eve-one-tap', perPerson: EVE_NEED_PERSONAL_PER_DAY, everyone: EVE_NEED_DAILY_BUILDS };
+
+export function createEveOneTapQuota(db: Pick<D1Database, 'prepare'>, now: () => number = Date.now, limits: EveOneTapLimits = ONE_TAP) {
   const table = 'rockstar_account_rate_limits';
   const take = async (key: string, window: number, cap: number) => !!await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, 1)
     ON CONFLICT(request_key, window) DO UPDATE SET attempts = attempts + 1 WHERE ${table}.attempts < ? RETURNING attempts`).bind(key, window, cap).first();
@@ -35,7 +39,7 @@ export function createEveOneTapQuota(db: Pick<D1Database, 'prepare'>, now: () =>
   /** 1 つ分の枠を取る。取れたら、終わった時に呼ぶ関数（made=false なら、数を戻す）を返す。 */
   return async (owner: string, agentId: string): Promise<EveOneTapSlot> => {
     const digest = await noahCloudDigest(owner), window = noahQuotaWindow(now());
-    const lease = `eve-one-tap-lease:${digest}`, daily = `eve-one-tap:${digest}`, everyone = 'eve-one-tap-all';
+    const lease = `${limits.name}-lease:${digest}`, daily = `${limits.name}:${digest}`, everyone = `${limits.name}-all`;
     const mark = parseInt((await noahCloudDigest(agentId)).slice(0, 5), 16), at = Math.floor(now() / 1000);
     const held = (at + EVE_ONE_TAP_LEASE_SECONDS) * MARK + mark;
     const got = await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, ?)
@@ -46,10 +50,10 @@ export function createEveOneTapQuota(db: Pick<D1Database, 'prepare'>, now: () =>
       return { state: other && other.attempts % MARK === mark ? 'same' : 'busy' };
     }
     const release = () => db.prepare(`DELETE FROM ${table} WHERE request_key = ? AND window = ? AND attempts = ?`).bind(lease, LEASE_WINDOW, held).run();
-    if (!await take(daily, window, EVE_NEED_PERSONAL_PER_DAY)) { await release(); return { state: 'full' }; }
-    if (!await take(everyone, window, EVE_NEED_DAILY_BUILDS)) { await giveBack(daily, window); await release(); return { state: 'crowded' }; }
+    if (!await take(daily, window, limits.perPerson)) { await release(); return { state: 'full' }; }
+    if (limits.everyone !== null && !await take(everyone, window, limits.everyone)) { await giveBack(daily, window); await release(); return { state: 'crowded' }; }
     return { state: 'open', async close(made) {
-      if (!made) { await giveBack(daily, window); await giveBack(everyone, window); }
+      if (!made) { await giveBack(daily, window); if (limits.everyone !== null) await giveBack(everyone, window); }
       await release();
     } };
   };

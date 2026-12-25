@@ -67,6 +67,8 @@ def test(tmp, restart):
     subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "-Itests", "tests/frame.cpp", "-lz", "-o", binary], check=True)
     subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "-Itests", "tests/outbox.cpp", "-lz", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "tests/hold.cpp", "-o", binary], check=True)
     subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "-Itests", "tests/storage.cpp", "-lz", "-o", binary], check=True)
