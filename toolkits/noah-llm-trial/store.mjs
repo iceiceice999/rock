@@ -18,8 +18,12 @@ export async function browserModelStore(digest) {
       return last ? last[1] + (await wait(read('chunks').get(last))).size : 0;
     },
     async append(offset, bytes) {
-      const tx = db.transaction('chunks', 'readwrite'), saved = commit(tx);
-      tx.objectStore('chunks').add(new Blob([bytes]), [digest, offset]); // 同じ位置に 2 回書かない。
+      const tx = db.transaction('chunks', 'readwrite'), saved = commit(tx), chunks = tx.objectStore('chunks');
+      saved.catch(() => {});
+      // 末尾の確かめと書き込みを 1 つの transaction でする。2 つの画面が同時に始めても、混ざらない。
+      const last = await wait(chunks.openCursor(range(digest), 'prev'));
+      if ((last ? last.key[1] + last.value.size : 0) !== offset) { tx.abort(); throw new Error('保存の位置が合いません。'); }
+      chunks.add(new Blob([bytes]), [digest, offset]);
       await saved;
     },
     async *chunks() { for (const key of await keys()) yield new Uint8Array(await (await wait(read('chunks').get(key))).arrayBuffer()); },
