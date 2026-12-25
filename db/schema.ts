@@ -5357,6 +5357,42 @@ export const noahGenePermissions = sqliteTable('noah_gene_permissions', {
   check('noah_gene_permissions_allowed', sql`${t.allowed} IN (0, 1)`),
 ]);
 
+// 定期便の「送った」の印と、戻ってきた振込の記録（W-noah-distribution-5）。DDL は drizzle/0144_noah_teikibin_sent.sql。
+// どちらも足すだけで、行は変えられず、消せない（DDL の trigger）。口座の番号・本人の確かめの情報は持たない。
+export const noahTeikibinSentMarks = sqliteTable('noah_teikibin_sent_marks', {
+  id: text('id').primaryKey().notNull(),
+  month: text('month').notNull(),
+  personId: text('person_id').notNull(),
+  attempt: integer('attempt').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  transferRef: text('transfer_ref').notNull(),
+  markedBy: text('marked_by').notNull(),
+  markedAt: integer('marked_at').notNull(),
+}, t => [
+  foreignKey({ columns: [t.month, t.personId], foreignColumns: [noahTeikibinLines.month, noahTeikibinLines.personId] }),
+  uniqueIndex('noah_teikibin_sent_marks_attempt').on(t.month, t.personId, t.attempt),
+  uniqueIndex('noah_teikibin_sent_marks_ref').on(t.transferRef),
+  check('noah_teikibin_sent_marks_id', sql`length(${t.id}) BETWEEN 1 AND 64`),
+  check('noah_teikibin_sent_marks_month', sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'`),
+  check('noah_teikibin_sent_marks_attempt_range', sql`typeof(${t.attempt}) = 'integer' AND ${t.attempt} BETWEEN 1 AND 1000`),
+  check('noah_teikibin_sent_marks_amount', sql`typeof(${t.amountMinor}) = 'integer' AND ${t.amountMinor} BETWEEN 1 AND 1000000000`),
+  check('noah_teikibin_sent_marks_ref_length', sql`length(${t.transferRef}) BETWEEN 3 AND 120`),
+  check('noah_teikibin_sent_marks_by', sql`length(${t.markedBy}) BETWEEN 1 AND 256`),
+  check('noah_teikibin_sent_marks_at', sql`typeof(${t.markedAt}) = 'integer' AND ${t.markedAt} > 0`),
+]);
+
+export const noahTeikibinSentReturns = sqliteTable('noah_teikibin_sent_returns', {
+  markId: text('mark_id').primaryKey().notNull().references(() => noahTeikibinSentMarks.id),
+  returnedBy: text('returned_by').notNull(),
+  returnedAt: integer('returned_at').notNull(),
+  returnRef: text('return_ref').notNull(),
+}, t => [
+  uniqueIndex('noah_teikibin_sent_returns_ref').on(t.returnRef),
+  check('noah_teikibin_sent_returns_ref_length', sql`length(${t.returnRef}) BETWEEN 3 AND 64`),
+  check('noah_teikibin_sent_returns_by', sql`length(${t.returnedBy}) BETWEEN 1 AND 256`),
+  check('noah_teikibin_sent_returns_at', sql`typeof(${t.returnedAt}) = 'integer' AND ${t.returnedAt} > 0`),
+]);
+
 export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),

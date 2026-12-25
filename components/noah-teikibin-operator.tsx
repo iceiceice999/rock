@@ -9,6 +9,7 @@ import { NoahText } from '@/components/noah-locale';
  */
 import { useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import NoahTeikibinSend from './noah-teikibin-send';
 import styles from './noah-teikibin-operator.module.css';
 
 type MonthSummary = {
@@ -137,6 +138,10 @@ export default function NoahTeikibinOperator() {
   const [target, setTarget] = useState('150000');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  /** 操作を送った回数。送る人の表（NoahTeikibinSend）は、増えるたびに読み直す。 */
+  const [revision, setRevision] = useState(0);
+  /** 寄港日の中か（送る人の表が読んだ、入口の答え）。まだ読めていない間は、外と決めない。 */
+  const [portDayOpen, setPortDayOpen] = useState(true);
   /** 読んだ頁の数。操作の後に読み直す時は、同じ数まで読む（「続きを読む」で出した行が消えないように）。月を変えたら 1 に戻す。 */
   const pages = useRef<PageCounts>({ ...FIRST_PAGES });
   /** 直しの形（「直す」を押した時に、最初の欄へ移るため）。 */
@@ -341,18 +346,20 @@ export default function NoahTeikibinOperator() {
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope },
         body: JSON.stringify(body),
       });
-      const answer = (await response.json()) as { error?: string };
+      const answer = (await response.json()) as { error?: string; changed?: boolean };
       if (!response.ok) {
         setNotice(answer.error ?? '操作できませんでした。');
         return;
       }
       done?.();
-      setNotice('保存しました。');
+      // changed: false は、戻してある印の送り直し（何も書いていない）。「保存しました」と出さない。
+      setNotice(answer.changed === false ? 'この番号の印は、もう戻してあります。変わりませんでした。' : '保存しました。');
       setPreview(null);
       await refresh(target, month);
     } catch {
       setNotice('通信できませんでした。もう一度試してください。');
     } finally {
+      setRevision((current) => current + 1);
       setBusy(false);
     }
   }
@@ -733,6 +740,9 @@ export default function NoahTeikibinOperator() {
               <div><dt><NoahText text={"振込済み"} /></dt><dd>{totals.payouts.paid.count} 人・{yen(totals.payouts.paid.cashMinor)}</dd></div>
             </dl>
           )}
+          {closed.state === 'closed' && <NoahTeikibinSend key={month} month={month} revision={revision} busy={busy} notice={notice} post={post} onPortDay={setPortDayOpen} />}
+          <h3>人ごとの結果</h3>
+          {!portDayOpen && <p className={styles.warn}>今は寄港日の外です。新しく送りません。</p>}
           <table className={styles.table}>
             <thead><tr><th>番号</th><th><NoahText text={"作業料"} /></th><th><NoahText text={"等分"} /></th><th><NoahText text={"差し引き"} /></th><th><NoahText text={"現金"} /></th><th>振込</th><th>物</th><th><NoahText text={"定期便"} /></th><th><NoahText text={"操作"} /></th></tr></thead>
             <tbody>
@@ -749,7 +759,7 @@ export default function NoahTeikibinOperator() {
                   <td>
                     <form className={styles.inline} onSubmit={(event) => { event.preventDefault(); submitLine(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter, line.code); }}>
                       {(line.payoutState === 'pending' || line.goodsState === 'pending') && <input name="ref" placeholder="振込の番号・割当の ID" aria-label="振込の番号・割当の ID" minLength={3} maxLength={120} />}
-                      {line.payoutState === 'pending' && <button type="submit" name="action" value="paid" disabled={busy}>振込済みにする</button>}
+                      {line.payoutState === 'pending' && <button type="submit" name="action" value="paid" disabled={busy}>{portDayOpen ? '振込済みにする' : '寄港日に送った分の印を付ける'}</button>}
                       {line.payoutState === 'pending' && <button type="submit" name="action" value="hold" disabled={busy}><NoahText text={"保留"} /></button>}
                       {line.payoutState === 'held' && <button type="submit" name="action" value="release" disabled={busy}>保留を戻す</button>}
                       {line.goodsState === 'pending' && <button type="submit" name="action" value="goods" disabled={busy}>割り当てた</button>}

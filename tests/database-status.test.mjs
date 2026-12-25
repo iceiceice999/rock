@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 402);
+  assert.equal(report.summary.tableCount, 404);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 325);
-  assert.equal(report.webSchema.migrationCount, 105);
+  assert.equal(report.webSchema.tableCount, 327);
+  assert.equal(report.webSchema.migrationCount, 106);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -114,6 +114,10 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_identity_seal_notices', 'noah_identity_permits']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
+  // 定期便の「送った」の印と、戻ってきた振込（drizzle/0144_noah_teikibin_sent.sql）は、Web D1 の表。
+  for (const name of ['noah_teikibin_sent_marks', 'noah_teikibin_sent_returns']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
   // Dove の箱と端末（drizzle/0095_noah_hand_dispatches.sql）は、Web D1 の表。
   // Eve が作り終えた Agent の成績（drizzle/0109_eve_build_results.sql）は、Web D1 の表。
   assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('eve_build_results')).map(boundary => boundary.id), ['web-d1']);
@@ -146,7 +150,7 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_rank_counts', 'noah_rank_rollups']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0143_noah_rank_counts.sql');
+  assert.equal(report.webSchema.latestMigration, '0144_noah_teikibin_sent.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
@@ -154,7 +158,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 43],
-      ['sky', 244],
+      ['sky', 246],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 26],
