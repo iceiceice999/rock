@@ -16,7 +16,7 @@ export default function NoahCharacterLine({ characterId, slot, mood, children }:
   children?: ReactNode;
 }) {
   const { t } = useNoahLocale();
-  const view = useNoahWorn();
+  const view = useNoahWorn(Boolean(slot));
   const name = t(slot ? noahWornCharacter(slot, view, characterId).name : noahCharacter(characterId).name);
   return <div className={styles.line}>
     <NoahCompanionPortrait characterId={characterId} slot={slot} mood={mood} size={children ? 44 : 32} />

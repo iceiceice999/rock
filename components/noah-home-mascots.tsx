@@ -11,7 +11,7 @@ import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { useNoahEra } from './noah-era';
 import { useNoahLocale } from './noah-locale';
 import { useNoahIdle } from './use-noah-idle';
-import { useNoahWorn } from './use-noah-worn';
+import { noahWornImageFailed, useNoahWorn } from './use-noah-worn';
 import settingStyles from './noah-interaction.module.css';
 import styles from './noah-home-mascots.module.css';
 import pinStyles from './noah-pins.module.css';
@@ -124,7 +124,7 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
           setOpen(true);
         }}>
         <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" style={worn ? { backgroundImage: 'none' } : undefined}>
-          {worn && <Image unoptimized alt="" src={worn.image} width={80} height={80} className={styles.worn}/>}
+          {worn && <Image unoptimized alt="" src={worn.image} width={80} height={80} className={styles.worn} onError={() => noahWornImageFailed(worn.image)}/>}
         </span><span className={styles.name}>{t('シルバ')}</span>
       </button>
       <Link href="/noah/engineering" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" data-noah-guide="eve" aria-label={t('Eve を開く')}>

@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import type { NoahCharacterId } from '@/lib/noah-companion';
 import { noahWornCharacter } from '@/lib/noah-worn-character';
-import { useNoahWorn } from './use-noah-worn';
+import { noahWornImageFailed, useNoahWorn } from './use-noah-worn';
 import styles from './noah-companion-portrait.module.css';
 
 export type NoahCompanionMood = 'idle' | 'working' | 'ready' | 'celebrate';
@@ -15,10 +15,10 @@ export default function NoahCompanionPortrait({ characterId, slot, size = 72, mo
   size?: number;
   mood?: NoahCompanionMood;
 }) {
-  const view = useNoahWorn();
+  const view = useNoahWorn(Boolean(slot));
   const look = slot ? noahWornCharacter(slot, view, characterId) : null;
   if (look?.worn) return <span aria-hidden="true" className={styles.portrait} data-worn="" data-companion-mood={mood} style={{ width: size }}>
-    <span className={styles.sprite}><Image unoptimized alt="" aria-hidden="true" src={look.image} width={size} height={size} className={`${styles.base} ${styles.worn}`}/></span>
+    <span className={styles.sprite}><Image unoptimized alt="" aria-hidden="true" src={look.image} width={size} height={size} className={`${styles.base} ${styles.worn}`} onError={() => noahWornImageFailed(look.image)}/></span>
   </span>;
   return <span aria-hidden="true" className={styles.portrait} data-character={characterId} data-companion-mood={mood} style={{ width: size }}>
     <span className={styles.sprite}>
