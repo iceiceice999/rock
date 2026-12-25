@@ -25,7 +25,10 @@ void test('作る処理が閉じている間は、作ると言わず、Eve の�
   assert.match(eveNeedSentText('manual'), /まだ自動では作れません/u);
   assert.doesNotMatch(eveNeedSentText('manual'), /試運転まで作り/u);
   assert.match(eveNeedSentText('building'), /使い始める前に確認/u);
+  assert.equal(eveNeedSentText('tomorrow'), '今日はもう頼めません。明日また頼めます。');
   const panel = await readFile(new URL('../components/noah-need-panel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /data\.tomorrow === true \? 'tomorrow' : data\.builder/u);
+  assert.match(panel, /fetch\('\/api\/eve\/need-requests\?builds=1', \{ headers/u);
   // サーバーが「作る処理が開いている」と返した時だけ、作ると言う。
   assert.match(panel, /data\.builder === true \? 'building' : 'manual'/u);
   assert.match(panel, /sent\?\.mode === 'manual' && <Link[^>]+noahSearchEveHref\(locale\)/u);
@@ -35,7 +38,7 @@ void test('本当の記録から数えた時だけ、数の入った文を出す
   const build = { signature: ['献立'], coarse: FOOD, sensitive: false };
   const text = (past, item = build) => eveNeedReplayText(eveNeedBuildReplay(item, past), item.sensitive);
   const { past } = await pastOf(sundays(4));
-  assert.match(text(past), /4 回のうち 4 回、困る.+前に届いていました/u);
+  assert.match(text(past), /^合う時刻に動かしていれば: .+4 回のうち 4 回、困る.+前に届いていました/u);
 
   // 記録が 0 件・足りない・違う負だけ・頼みの欄が無い・慎重な負。
   for (const [name, value] of [
@@ -51,7 +54,10 @@ void test('本当の記録から数えた時だけ、数の入った文を出す
   assert.equal(eveNeedReplayText({ basis: 'none', occurrences: 4, sentence }, false), EVE_NEED_REPLAY_UNKNOWN);
   assert.equal(eveNeedReplayText({ basis: 'schedule', occurrences: 0, sentence }, false), EVE_NEED_REPLAY_UNKNOWN);
   assert.equal(eveNeedReplayText({ basis: 'schedule', occurrences: 4, sentence }, true), EVE_NEED_REPLAY_UNKNOWN);
-  assert.equal(eveNeedReplayText({ basis: 'schedule', occurrences: 4, sentence }, false), sentence);
+  assert.equal(eveNeedReplayText({ basis: 'schedule', occurrences: 4, sentence }, false), `合う時刻に動かしていれば: ${sentence}`);
+  assert.equal(eveNeedReplayText({ basis: 'before-due', occurrences: 4, sentence, best: null }, false), `期日の前に動かしていれば: ${sentence}`);
+  // 合う時刻が見つからなかった文には、付けない。
+  assert.equal(eveNeedReplayText({ basis: 'schedule', occurrences: 4, sentence, best: { covered: 0 } }, false), sentence);
 });
 
 void test('慎重な流れの記録には、当てない', async () => {
@@ -78,6 +84,7 @@ void test('7 つの状態の全部に文がある。金額を約束しない', (
   const all = ['queued', 'building', 'trial', 'offered', 'accepted', 'declined', 'failed'].map((state) => eveNeedBuildText({ ...row, state }, '献立の係'));
   assert.equal(new Set(all).size, 7);
   assert.equal(eveNeedBuildText({ ...row, tomorrow: true }, ''), '明日の順番です。');
+  assert.equal(eveNeedBuildText({ ...row, state: 'trial', tomorrow: true }, ''), '続きは明日の順番です。');
   assert.match(all[3], /献立の係/u);
   assert.match(all[4], /困りごとは消えましたか？/u);
   assert.match(eveNeedBuildText({ ...row, state: 'offered', people: 3 }, '献立の係'), /3人/u);
@@ -85,6 +92,8 @@ void test('7 つの状態の全部に文がある。金額を約束しない', (
   assert.doesNotMatch(solved, /？/u);
   const reasons = ['missing', 'stopped', 'build', 'trial', 'full', 'authorize'].map((reason) => eveNeedBuildText({ ...row, state: 'failed', reason }, ''));
   assert.equal(new Set(reasons).size, 6);
+  // 同じ日には頼み直せないので、頼み直せると言う文は、いつも「明日」と言う。
+  for (const text of reasons) assert.doesNotMatch(text, /(?<!明日)もう一度頼め/u);
   // 知らない理由・もとからある名前（constructor など）でも、文になる。
   for (const reason of [null, '', 'later', 'constructor', 'toString']) assert.equal(eveNeedBuildText({ ...row, state: 'failed', reason }, ''), reasons[2], String(reason));
   for (const text of [...all, ...reasons, solved]) {

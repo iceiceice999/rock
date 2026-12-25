@@ -159,3 +159,33 @@ void test('builder を渡さない時の返事の形は、今までと同じ', a
   const answer = await req(bucket, 'POST', { id: '00000000-0000-0000-0000-000000000000', action: 'accept' });
   assert.equal(answer.status, 400);
 });
+
+void test('届いた物だけを読む GET（builds=1）は、作る処理が閉じている時、R2 を 1 回も読まない。本人の確かめは先に通す', async () => {
+  let reads = 0;
+  const bucket = { get: async () => { reads += 1; return null; }, put: async () => null };
+  const call = async (query, { owner = 'alice', scope, builder = null } = {}) => {
+    const api = createEveNeedRequestsApi({ bucket, builder, now: () => NOW, authenticate: async () => { if (!owner) throw Error('no'); return owner; } });
+    const response = await api(new Request(`https://avoado.si/api/eve/need-requests${query}`, { headers: { [OWNER_SCOPE_HEADER]: scope ?? await ownerScopeFor('alice') } }));
+    return [response.status, await response.json()];
+  };
+  const ownerScope = await ownerScopeFor('alice');
+  assert.deepEqual(await call('?builds=1'), [200, { ownerScope, builder: false }]);
+  assert.equal((await call('?builds=1', { owner: null }))[0], 401);
+  assert.equal((await call('?builds=1', { scope: 'other' }))[0], 409);
+  assert.equal(reads, 0);
+  // 印の無い GET と、作る処理が開いている時の形は、今までと同じ。
+  assert.deepEqual(await call(''), [200, { requests: [], ownerScope }]);
+  assert.equal(reads, 2);
+  assert.deepEqual(await call('?builds=1', { builder: { views: async () => [] } }), [200, { requests: [], ownerScope, builder: true, builds: [] }]);
+});
+
+void test('列に入らなかった頼みの返事にだけ、tomorrow が付く', async () => {
+  for (const queued of [true, false]) {
+    const bucket = new KeyedBucket(), builder = { enqueue: async () => queued, views: async () => [] };
+    const response = await createEveNeedRequestsApi({ bucket, builder, now: () => NOW, authenticate: async () => 'alice' })(new Request('https://avoado.si/api/eve/need-requests', {
+      method: 'POST', headers: { Origin: 'https://avoado.si', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor('alice') }, body: JSON.stringify(ask('献立を決めたい')),
+    }));
+    const body = await response.json();
+    assert.deepEqual([response.status, body.recorded, body.builder, body.tomorrow], [200, true, true, queued ? undefined : true]);
+  }
+});

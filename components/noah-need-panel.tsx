@@ -28,8 +28,8 @@ import styles from './noah-need.module.css';
 type Props = { ownerScope?: string | null };
 type Connection = { type?: string; saveData?: boolean };
 type CardFile = { cards: NoahPartCard[] };
-/** 頼みの口の返事。builder と builds は、作る処理が開いている時だけ付く。 */
-type NeedReply = { error?: string; builder?: unknown; builds?: EveNeedBuildView[] };
+/** 頼みの口の返事。builds は、作る処理が開いている時だけ付く。tomorrow は、同じ日にもう終わっていて、列に入らなかった時だけ付く。 */
+type NeedReply = { error?: string; builder?: unknown; tomorrow?: unknown; builds?: EveNeedBuildView[] };
 /** 届いた物。scope は、読んだ時の本人の印（本人が変わったら出さない）。 */
 type Builds = { scope: string; items: EveNeedBuildView[] };
 
@@ -48,8 +48,8 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  /** 頼んだ後の様子。null: まだ頼んでいない。building: Eve が自動で作る。manual: まだ自動では作れない（続きは Eve の画面で本人がする）。 */
-  const [sent, setSent] = useState<{ mode: 'building' | 'manual'; brief: string } | null>(null);
+  /** 頼んだ後の様子。null: まだ頼んでいない。building: Eve が自動で作る。manual: まだ自動では作れない（続きは Eve の画面で本人がする）。tomorrow: 今日はもう頼めない。 */
+  const [sent, setSent] = useState<{ mode: 'building' | 'manual' | 'tomorrow'; brief: string } | null>(null);
   const [builds, setBuilds] = useState<Builds | null>(null);
   const [answering, setAnswering] = useState(false);
   /** 届いた物に当てる、端末の中の過去の記録。サーバーへは送らない。 */
@@ -123,7 +123,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
 
   async function readBuilds(scope: string, signal?: AbortSignal) {
     try {
-      const response = await fetch('/api/eve/need-requests', { headers: { [OWNER_SCOPE_HEADER]: scope }, cache: 'no-store', signal });
+      const response = await fetch('/api/eve/need-requests?builds=1', { headers: { [OWNER_SCOPE_HEADER]: scope }, cache: 'no-store', signal });
       if (!response.ok) return;
       const data = await response.json() as NeedReply;
       if (!signal?.aborted) showBuilds(scope, data);
@@ -207,7 +207,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     setSending(true); setError(''); setSent(null);
     try {
       const data = await postNeed(ownerScope, eveNeedRequestBody(gap, brief), 'Eveに頼めませんでした。');
-      setSent({ mode: data.builder === true ? 'building' : 'manual', brief: brief.trim() });
+      setSent({ mode: data.tomorrow === true ? 'tomorrow' : data.builder === true ? 'building' : 'manual', brief: brief.trim() });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Eveに頼めませんでした。');
     } finally {

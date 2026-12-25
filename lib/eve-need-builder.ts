@@ -310,7 +310,7 @@ export function createEveNeedBuilder(deps: EveNeedBuilderDeps) {
   }
 
   // ---------------------------------------------------------------- 番
-  /** 順番待ちの中から、eveNeedBuildPlan が先に選んだ 1 つを返す。頼みの文が無くなった行は、ここで終わらせる。 */
+  /** 順番待ちの中から 1 つを返す。みんなの分は eveNeedBuildPlan の順で先に、本人の分は頼んだ時刻の古い順に選ぶ。頼みの文が無くなった行は、ここで終わらせる。 */
   async function pick(waiting: EveNeedBuildRow[]): Promise<{ row: EveNeedBuildRow; request: EveNeedRequest; people: number } | null> {
     const near = (await db.prepare("SELECT * FROM eve_need_builds WHERE state NOT IN ('queued', 'failed') AND created_at > ? ORDER BY created_at DESC LIMIT ?").bind(now() - 30 * DAY, SCAN).all<EveNeedBuildRow>()).results;
     const files = new Map(await Promise.all([...new Set([...waiting, ...near].map((row) => row.owner_id))].map(async (owner) => [owner, await requests.keyed(owner)] as const)));
@@ -329,21 +329,20 @@ export function createEveNeedBuilder(deps: EveNeedBuilderDeps) {
     const plan = eveNeedBuildPlan({ requests: all, now: at, dailyBuilds: Number.MAX_SAFE_INTEGER });
     const groups = eveNeedGroups(all, at);
     for (const item of [...plan.today, ...plan.later]) {
-      if (item.action === 'reuse') continue;
+      if (item.action !== 'build-shared') continue;
       const group = groups.find((one) => one.signature.join(',') === item.key);
-      const chosen = item.action === 'build-shared'
-        ? group?.requests.filter((request) => found.has(request)).sort((a, b) => a.at - b.at)[0]
-        : group?.requests.find((request) => request.person === item.person && found.has(request));
-      if (chosen) return { row: found.get(chosen)!, request: chosen, people: item.action === 'build-shared' ? item.people : 1 };
+      const chosen = group?.requests.filter((request) => found.has(request)).sort((a, b) => a.at - b.at)[0];
+      if (chosen) return { row: found.get(chosen)!, request: chosen, people: item.people };
     }
-    // 同じ人の似た頼みにまとめられて、選ばれなかった行。待たせ続けないように、古い順に進める。
+    // 本人の分。新しい順に選ぶと、待ちが多い間は古い頼みがずっと作られないので、頼んだ時刻の古い順に進める。
     const [request, row] = [...found].sort((a, b) => a[1].created_at - b[1].created_at)[0];
     return { row, request, people: 1 };
   }
 
   /** 1 回の合図で、番を 1 つだけ進める。返すのは、何をしたかだけ（人の印も文も返さない）。 */
   async function tick(): Promise<{ step: 'idle' | 'build' | 'trial' }> {
-    const due = async (state: EveNeedBuildState, limit: number) => (await db.prepare('SELECT * FROM eve_need_builds WHERE state = ? AND (lease_until IS NULL OR lease_until <= ?) ORDER BY updated_at, created_at LIMIT ?').bind(state, now(), limit).all<EveNeedBuildRow>()).results;
+    // 順番待ちは、頼んだ時刻の古い順に読む（書き直した時刻の順だと、部品を作った番の行が後ろへ回る）。
+    const due = async (state: EveNeedBuildState, limit: number) => (await db.prepare(`SELECT * FROM eve_need_builds WHERE state = ? AND (lease_until IS NULL OR lease_until <= ?) ORDER BY ${state === 'queued' ? 'created_at, updated_at' : 'updated_at, created_at'} LIMIT ?`).bind(state, now(), limit).all<EveNeedBuildRow>()).results;
     const [testing] = await due('trial', 1);
     if (testing) {
       const row = await claim(testing, {});
@@ -378,6 +377,8 @@ export function createEveNeedBuilder(deps: EveNeedBuilderDeps) {
       await db.prepare(`INSERT INTO eve_need_builds (id, owner_id, signature_hash, day, request_key, type_key, state, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ?, 'queued', ?, ? WHERE NOT EXISTS (SELECT 1 FROM eve_need_builds WHERE owner_id = ? AND signature_hash = ? AND state IN ('queued', 'building', 'trial', 'offered'))
         ON CONFLICT DO NOTHING`).bind(await automationId(`eve-need-build:${owner}:${signature}:${day}`), owner, signature, day, key, eveNeedTypeKey(coarseOf(request)), at, at, owner, signature).run();
+      // 今日の分がもう終わっている（いらない・失敗・使っている）時は、行が増えない。その時は false を返し、画面が「明日また頼めます」と言う。
+      return !!await db.prepare("SELECT id FROM eve_need_builds WHERE owner_id = ? AND signature_hash = ? AND state IN ('queued', 'building', 'trial', 'offered') LIMIT 1").bind(owner, signature).first<{ id: string }>();
     },
     async views(owner) {
       // 終わっていない頼みは、順番待ちが 30 日を超えても見せ続ける（何も返らない頼みを作らない）。
@@ -404,7 +405,8 @@ export function createEveNeedBuilder(deps: EveNeedBuilderDeps) {
       }
       if (row.state !== 'accepted' || row.solved_at !== null || !await write(row, { solved_at: now() })) return false;
       // Jev に通り、本人が「消えた」と答えた。粗い欄からだけ型を作る（本人の文は渡さない）。
-      const request = row.via === 'built' ? await requestOf(row) : null, made = request && design(row, request);
+      // 型に残るのは部品の番号だけなので、部品をつないだ 1 回目の組み方が、そのまま通った時だけ型にする。書き直した手順で通った物は、型にしない。
+      const request = row.via === 'built' && row.attempts === 0 ? await requestOf(row) : null, made = request && design(row, request);
       const type = request && made ? eveNeedType({ coarse: coarseOf(request), sensitive: request.sensitive, roles: made.roles, parts: made.cells, acceptance: made.plan.acceptance }) : null;
       if (type) await shelf.addType(type).catch(() => undefined);
       return true;

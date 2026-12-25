@@ -124,7 +124,8 @@ const json = (value: unknown, status = 200) => Response.json(value, {
 });
 
 export type EveNeedBuilderDesk = {
-  enqueue(owner: string, saved: { request: EveNeedRequest; key: string }): Promise<void>;
+  /** 待ち・進行中・差し出し中の行がある（今できた・もうある）時は true。同じ日にもう終わっていて、足せなかった時は false。 */
+  enqueue(owner: string, saved: { request: EveNeedRequest; key: string }): Promise<boolean>;
   views(owner: string): Promise<EveNeedBuildView[]>;
   answer(owner: string, id: string, action: EveNeedBuildAction): Promise<boolean>;
 };
@@ -148,6 +149,8 @@ export function createEveNeedRequestsApi(deps: {
       const store = createEveNeedRequestStore(deps.bucket, deps.now);
       const builder = deps.builder;
       const present = async () => ({ requests: await store.requestsFor(owner), ownerScope: scope, ...(builder ? { builder: true, builds: await builder.views(owner) } : {}) });
+      // 届いた物だけを読む画面（builds=1）には、作る処理が閉じている間、R2 を読まずに返す。
+      if (request.method === 'GET' && !builder && url.searchParams.get('builds') === '1') return json({ ownerScope: scope, builder: false });
       if (request.method === 'GET') return json(await present());
       if (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') return json({ error: '同じNoahから操作してください。' }, 403);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで頼んでください。' }, 415);
@@ -159,8 +162,8 @@ export function createEveNeedRequestsApi(deps: {
       }
       const saved = await store.record(owner, body);
       if (!saved) return json({ error: '同時に頼まれたので、少し待ってからもう一度押してください。' }, 409);
-      if (builder) await builder.enqueue(owner, saved);
-      return json({ recorded: true, ...await present() });
+      const tomorrow = builder ? !await builder.enqueue(owner, saved) : false;
+      return json({ recorded: true, ...(tomorrow ? { tomorrow: true } : {}), ...await present() });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof EveNeedRequestError) return json({ error: error.message }, 400);

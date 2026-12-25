@@ -16,12 +16,12 @@ export const EVE_NEED_BUILD_ACTIONS = ['accept', 'decline', 'solved'] as const;
 export type EveNeedBuildAction = (typeof EVE_NEED_BUILD_ACTIONS)[number];
 /** 作れなかった理由。表には、この鍵だけを書く。 */
 export const EVE_NEED_FAIL_TEXT = Object.freeze({
-  missing: '頼みの文が見つからないので、作れませんでした。もう一度頼めます。',
-  stopped: '3 回試しましたが、途中で止まりました。もう一度頼めます。',
+  missing: '頼みの文が見つからないので、作れませんでした。明日もう一度頼めます。',
+  stopped: '3 回試しましたが、途中で止まりました。明日もう一度頼めます。',
   build: '3 回試しましたが、作れませんでした。Eve の画面で、自分で直しながら作れます。',
   trial: '3 回作りましたが、試験に通りませんでした。Eve の画面で、自分で直しながら作れます。',
   full: '自分用 Agent の数が上限に達しているので、作れませんでした。',
-  authorize: 'クラウドで動かす許可を確かめられませんでした。登録情報の画面で確かめてから、もう一度頼めます。',
+  authorize: 'クラウドで動かす許可を確かめられませんでした。登録情報の画面で確かめてから、明日もう一度頼めます。',
 });
 export type EveNeedFailReason = keyof typeof EVE_NEED_FAIL_TEXT;
 
@@ -51,7 +51,7 @@ export function eveNeedBuildText(row: { state: EveNeedBuildState; people: number
   switch (row.state) {
     case 'queued': return row.tomorrow ? '明日の順番です。' : '順番を待っています。';
     case 'building': return 'Eve が作っています。';
-    case 'trial': return '作った物を、試しています。';
+    case 'trial': return row.tomorrow ? '続きは明日の順番です。' : '作った物を、試しています。';
     case 'offered': return eveNeedOffer(row.people >= EVE_SHARED_BUILD_MIN_PEOPLE
       ? { action: 'build-shared', kind: 'gap', key: '', people: row.people, signature: [], weight: 0 }
       : { action: 'trial-personal', kind: 'gap', key: '', person: '', brief: '', weight: 0 }, name);
@@ -85,9 +85,12 @@ export const EVE_NEED_REPLAY_UNKNOWN = 'まだ数えられません。';
 /**
  * 過去に当てた結果の 1 文（端末の中だけ）。本当の記録から数えた時だけ、数の入った文を返す。
  * 結果が無い時・記録が足りない時・慎重な負は、数を出さない。
+ * 決まった時刻に自分で動く仕組みはまだ無いので、「動かしていれば」と前に付ける。合う時刻が無かった文には付けない。
  */
-export function eveNeedReplayText(replay: Pick<EveReplay, 'basis' | 'occurrences' | 'sentence'> | null, sensitive: boolean): string {
-  return !sensitive && replay && replay.basis !== 'none' && replay.occurrences > 0 && replay.sentence ? replay.sentence : EVE_NEED_REPLAY_UNKNOWN;
+export function eveNeedReplayText(replay: (Pick<EveReplay, 'basis' | 'occurrences' | 'sentence'> & Partial<Pick<EveReplay, 'best'>>) | null, sensitive: boolean): string {
+  if (sensitive || !replay || replay.basis === 'none' || replay.occurrences <= 0 || !replay.sentence) return EVE_NEED_REPLAY_UNKNOWN;
+  if (replay.basis === 'before-due') return `期日の前に動かしていれば: ${replay.sentence}`;
+  return replay.best?.covered === 0 ? replay.sentence : `合う時刻に動かしていれば: ${replay.sentence}`;
 }
 
 /** 端末の中の過去の記録。frames の events は、この events の番号を指す。サーバーへ送る形には入れない。 */
@@ -122,8 +125,9 @@ export function eveNeedRequestBody(gap: Pick<NoahNeedGapOffer, 'signature' | 'se
   };
 }
 
-/** 頼んだ直後の 1 文。作る処理が閉じている間は、作ると言わない（R-eve-need-resolution-02）。 */
-export function eveNeedSentText(mode: 'building' | 'manual'): string {
+/** 頼んだ直後の 1 文。作る処理が閉じている間と、同じ日にもう終わっていて列に入らなかった時（tomorrow）は、作ると言わない（R-eve-need-resolution-02）。 */
+export function eveNeedSentText(mode: 'building' | 'manual' | 'tomorrow'): string {
+  if (mode === 'tomorrow') return '今日はもう頼めません。明日また頼めます。';
   return mode === 'building'
     ? 'Eveに頼みました。試運転まで作り、使い始める前に確認してもらいます。'
     : '頼みを受け付けました。まだ自動では作れません。今すぐ作る時は、Eve の画面で続けられます。';

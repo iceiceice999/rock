@@ -185,6 +185,81 @@ void test('途中で止まった番は、期限の前は誰も取れず、期限
   for (const owner of ['a', 'b']) assert.equal((await w.agents(owner)).length, 1);
 });
 
+/** ほかの番が進み終わるまで、少し待つ（止めてある番は、待たない）。 */
+const settle = () => new Promise((resolve) => { setTimeout(resolve, 60); });
+
+void test('試す番も、同時に 3 つの合図が来て取れるのは 1 つだけ。期限の前は、次の合図も取れない', async (t) => {
+  const w = world(t), calls = [];
+  let release;
+  await w.ask('a'); await w.run(30, () => w.rows()[0].state === 'trial');
+  assert.equal(w.rows()[0].state, 'trial');
+  const gate = new Promise((resolve) => { release = resolve; }), runtime = w.base.runtime;
+  w.base.runtime = async (input) => { calls.push(input.action); await gate; return runtime(input); };
+  const turns = [w.tick(), w.tick(), w.tick()];
+  await settle();
+  assert.equal(calls.length, 1, 'クラウドを呼んだのは、番を取れた 1 つだけ');
+  w.f.advance(EVE_NEED_LEASE_MS - 1);
+  turns.push(w.tick(), w.tick(), w.tick());
+  await settle();
+  assert.equal(calls.length, 1, '期限の前は、次の合図も取れない');
+  release(); await Promise.all(turns);
+  await w.run(30, settled(w));
+  assert.equal(w.rows()[0].state, 'offered'); assert.equal(w.notified.length, 1);
+});
+
+void test('次の番が取り直して作っている間に、止まっていた番が結果を書きに戻っても、行は変わらない', async (t) => {
+  for (const late of [() => Response.json({ error: 'late' }, { status: 502 }), () => Response.json({ error: 'bad' }, { status: 422 }), (input) => Response.json({ id: input.id, model: NOAH_CLOUD_MODEL, instructions: '遅れた手順', selection: 'measured' })]) {
+    const w = world(t), build = w.build, held = [];
+    w.build = (input) => new Promise((resolve) => { held.push((reply) => resolve(reply(input))); });
+    await w.ask('a');
+    const old = w.tick(); await settle();
+    w.f.advance(EVE_NEED_LEASE_MS);
+    const next = w.tick(); await settle();
+    assert.equal(held.length, 2, '次の番も、作っている途中');
+    const before = w.rows();
+    assert.deepEqual([before[0].state, before[0].attempts], ['building', 1]);
+    held[0](late); await old;
+    assert.deepEqual(w.rows(), before);
+    w.build = build; held[1](build); await next;
+    await w.run(60, settled(w));
+    assert.equal(w.rows()[0].state, 'offered'); assert.equal((await w.agents('a')).length, 1);
+    t.mock.restoreAll();
+  }
+});
+
+void test('待ちが 40 件を超えて、毎日新しい頼みが来ても、古い頼みから順に届く', async (t) => {
+  const w = world(t), asked = [];
+  const askMany = async (count) => { for (let n = 0; n < count; n += 1) { const owner = `p${asked.length}`; asked.push(owner); await w.ask(owner, { signature: [`負${owner}`], brief: `負${owner}` }); w.f.advance(1000); } };
+  const quiet = () => w.rows().every((row) => ['offered', 'failed'].includes(row.state) || (row.state === 'queued' && row.lease_until > w.f.time()));
+  await askMany(60);
+  for (let day = 0; day < 4; day += 1) {
+    if (day) { w.f.advance(DAY); await askMany(20); }
+    await w.run(400, quiet); assert.ok(quiet());
+  }
+  const arrived = w.notified.map(([owner]) => owner);
+  assert.ok(arrived.length >= 60);
+  assert.deepEqual(arrived, asked.slice(0, arrived.length));
+});
+
+void test('いらないと答えた日・失敗した日にもう一度頼むと、明日と返る。次の日は、また列に入る', async (t) => {
+  for (const end of ['decline', 'fail']) {
+    const w = world(t);
+    if (end === 'fail') w.text = () => 'だめ';
+    assert.equal(Object.hasOwn(await w.ask('a'), 'tomorrow'), false);
+    assert.equal(Object.hasOwn(await w.ask('a'), 'tomorrow'), false, 'もう待っている頼みは、明日と言わない');
+    await w.run(60, settled(w));
+    if (end === 'decline') {
+      assert.equal(Object.hasOwn(await w.ask('a'), 'tomorrow'), false, '差し出し中の頼みは、明日と言わない');
+      await w.call('a', { id: (await w.view('a'))[0].id, action: 'decline' });
+    }
+    assert.equal((await w.ask('a')).tomorrow, true); assert.equal(w.rows().length, 1);
+    w.f.advance(DAY);
+    assert.equal(Object.hasOwn(await w.ask('a'), 'tomorrow'), false);
+    assert.deepEqual(w.rows().map((row) => row.state), [end === 'fail' ? 'failed' : 'declined', 'queued']);
+    t.mock.restoreAll();
+  }
+});
+
 void test('3 回止まったら、理由を出して終わる', async (t) => {
   const w = world(t);
   await w.ask('a');
@@ -266,6 +341,24 @@ void test('消えたと答えた型は、3 人目からの頼みで、作らず�
   assert.ok(shelf.some(([key]) => key.includes('/types/')));
   const limits = w.f.sql.prepare('SELECT * FROM rockstar_account_rate_limits').all();
   for (const kept of [w.rows(), shelf.map(([key, file]) => [key, file.value]), limits, w.notified, w.cellBuilds()]) assert.doesNotMatch(JSON.stringify(kept), /秘密|山田/u);
+});
+
+void test('部品をつないだ組み方が試験に落ち、書き直した手順で通った物は、型にしない。次の人にも、試してから届く', async (t) => {
+  const w = world(t), composed = (agent) => /^1\. /u.test(agent.noahAutomation.value.build.instructions);
+  // 部品をつないだ組み方は、誰の分でも落ちる。書き直した手順だけが通る。
+  w.text = () => (w.rows().find((row) => row.state === 'trial').attempts ? GOOD : 'だめ');
+  for (const [n, owner] of ['a', 'b', 'c'].entries()) {
+    const before = w.starts.length;
+    await w.ask(owner, { signature: [`別${owner}`], brief: `別${owner}` });
+    await w.run(60, settled(w));
+    const row = w.rows()[n];
+    assert.deepEqual([row.state, row.via, row.attempts], ['offered', 'built', 1]);
+    assert.ok(w.starts.length > before + 1, '試しを通る道に戻る');
+    assert.deepEqual((await w.agents(owner)).map(composed), [false], 'Jev に落ちた組み方は、差し出されない');
+    await w.call(owner, { id: row.id, action: 'accept' });
+    assert.equal((await w.call(owner, { id: row.id, action: 'solved' })).body.builds[0].solved, true);
+  }
+  assert.equal([...w.bucket.files.keys()].some((key) => key.startsWith(`${EVE_NEED_SHELF_PREFIX}types/`)), false);
 });
 
 void test('クラウドが止まっている時（5xx・例外）は、失敗に数えずに待ち、戻ったら続きから進む', async (t) => {
