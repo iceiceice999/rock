@@ -5,13 +5,13 @@
  * - 本人の口座の着金を読む役（NOAH_AFTER_BANK）も、まだ無い。つなぐまで、入金を読み戻す手は unbound（門で止まる）。
  * - 納品の検収は、今ある Jev の式（lib/jev-trial.ts の jevTrialVerdict）で、設計の合格の条件と、できた物を照らす。条件を機械で読めない時は、合格にしない。
  */
-import { jevTrialVerdict } from './jev-trial';
-import { afterDigester, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after';
-import { createNoahHandsAfterStore } from './noah-hands-after-store';
-import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from './noah-hands-executors';
-import type { HandExecutor } from './noah-hands-runner';
-import type { NoahHandsStore } from './noah-hands-store';
-import type { NoahSnsCipher } from './noah-sns-accounts';
+import { jevTrialVerdict } from './jev-trial.ts';
+import { afterDigester, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
+import { createNoahHandsAfterStore } from './noah-hands-after-store.ts';
+import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from './noah-hands-executors.ts';
+import type { HandExecutor } from './noah-hands-runner.ts';
+import type { NoahHandsStore } from './noah-hands-store.ts';
+import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 
 /** 今つながっている、売り場の公式の口（受注の後）。鍵は、売り場の表（lib/noah-hands.ts の NOAH_VENUES）の ID。足す時は、表と印に許す文がある売り場だけ。 */
 export const NOAH_AFTER_DESKS: Readonly<Record<string, AfterDesk>> = Object.freeze({});

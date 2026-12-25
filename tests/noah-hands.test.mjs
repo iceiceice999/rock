@@ -29,9 +29,9 @@ const passing = (over = {}) => {
   };
 };
 
-// W-noah-job-fetch-3 で、入金を読み戻す手と返信の手が ready になった（前は ready 3 つ・planned 3 つ）。形の合わない引数が null になる事は、前と同じ。
-void test('台帳: ready は 5 つ、planned は 1 つ。planned と台帳に無い手・形の合わない引数は null', () => {
-  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.reply.send', 'earn.payment.readback']);
+// W-noah-job-fetch-3 で、返信・納品・入金を読み戻す手が ready になった（前は ready 3 つ・planned 3 つ）。形の合わない引数が null になる事は、前と同じ。
+void test('台帳: ready は 6 つ、planned は 0。台帳に無い手・形の合わない引数は null', () => {
+  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.reply.send', 'earn.delivery.submit', 'earn.payment.readback']);
   for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'earn.payment.readback', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
 });
 
@@ -72,7 +72,7 @@ void test('設計の手: 4 つまで・ready だけ・重なりなし・台帳�
   assert.equal(designHands([]), undefined);
   assert.deepEqual(designHands(['earn.proposal.send', 'earn.sources.read']), ['earn.sources.read', 'earn.proposal.send']);
   assert.equal(designHands(['earn.sources.read', 'earn.sources.read']), null);
-  assert.equal(designHands(['earn.delivery.submit']), null);
+  assert.equal(designHands(['web.open']), null);
   assert.equal(designHands(['a', 'b', 'c', 'd', 'e']), null);
   assert.equal(designHands('earn.sources.read'), null);
 });
@@ -83,7 +83,7 @@ void test('手を持たない設計は、保存した JSON の差が 0（hands �
   assert.equal(JSON.stringify(evePersonalPlan(input)), JSON.stringify(expected));
   assert.equal(JSON.stringify(evePersonalPlan({ ...input, hands: [] })), JSON.stringify(expected));
   assert.equal(JSON.stringify(evePersonalPlan({ ...input, hands: ['earn.proposal.send', 'earn.sources.read'] })), JSON.stringify({ ...expected, hands: ['earn.sources.read', 'earn.proposal.send'] }));
-  assert.equal(evePersonalPlan({ ...input, hands: ['earn.delivery.submit'] }), null);
+  assert.equal(evePersonalPlan({ ...input, hands: ['web.open'] }), null);
 });
 
 void test('v1 の文: 手を持つ設計でも、手の無い設計と 1 字も変わらない。版は v1 のまま', () => {

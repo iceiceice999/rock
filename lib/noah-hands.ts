@@ -72,7 +72,11 @@ export const NOAH_HAND_LEDGER: Readonly<Record<HandName, HandEntry>> = Object.fr
     prompt: 'Answer one client message once. Write only the reply text. Do not change the price or the deadline, and do not give or ask for personal or contact details: those go to the owner. Where the venue does not allow automatic replies, the owner sends your text.',
     args: '{"source":"<source id>","order":"<posting id you proposed to>","message":"<client message id>","text":"<1-2000 characters>"}',
   },
-  'earn.delivery.submit': { kind: 'send', status: 'planned', label: '納品する', summary: '納品物を送る（予定。まだ使えません）。', prompt: '', args: '' },
+  'earn.delivery.submit': {
+    kind: 'send', status: 'ready', label: '納品する', summary: '作った物を、Jev の検収を通ってから、1 つの版につき 1 回だけ納めます。売り場の決まりで自動にできない時は、本人が納めます。',
+    prompt: 'Submit one version of the finished work for one order once. Jev inspects it against the acceptance condition of your design first; you cannot pass it yourself. A version that fails is never submitted: fix the work and use the next version number.',
+    args: '{"source":"<source id>","order":"<posting id you proposed to>","version":<1-99>,"text":"<the finished work, 1-8000 characters>"}',
+  },
   'earn.payment.readback': {
     kind: 'read', status: 'ready', label: '入金を読み戻す', summary: '受注 1 つについて、売り場の入金の記録と、口座の着金を照らします。読むだけで、お金は動かしません。',
     prompt: 'Check one order: read the venue payout record and the owner bank deposit, and reconcile them. Read-only. Money is never moved. The next run receives whether the deposit was reconciled.',
