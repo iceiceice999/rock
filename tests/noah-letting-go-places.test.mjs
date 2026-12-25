@@ -16,6 +16,8 @@ import { CATEGORIES } from '../toolkits/noah-letting-go/record.mjs';
 import { DEFAULT_LIMITS, walkRoots } from '../toolkits/noah-letting-go/scan.mjs';
 import { NOW, byName } from './noah-letting-go-fixtures.mjs';
 
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 const OLD = new Date('2019-04-05T00:00:00Z');
 const DRIVE = 'Library/CloudStorage/GoogleDrive-sample/My Drive';
 const ICLOUD = 'Library/Mobile Documents/com~apple~CloudDocs';
@@ -64,7 +66,7 @@ async function fakeGoogle(state, facts) {
     dir: state,
     exec: async (_command, args) => ({ stdout: `id-0000000000-${args.at(-1).split('/').pop().replace(/\W/g, '_')}\n` }),
     fetchImpl: async (url, init) => {
-      requests.push({ url: new URL(String(url)), method: init?.method ?? 'GET', body: init?.body ?? null });
+      requests.push({ url: new URL(typeof url === 'string' ? url : url.href), method: init?.method ?? 'GET', body: init?.body ?? null });
       const answer = facts(requests.at(-1).url.pathname.split('/').pop());
       return new Response(JSON.stringify(answer.body ?? answer), { status: answer.status ?? 200 });
     },
@@ -119,7 +121,7 @@ void test('nothing outside the chosen folder is read, and a mail box inside it i
   await symlink(join(home, 'Documents', 'not-chosen', 'secret.txt'), join(chosen, 'link.txt'));
   const opened = [];
   await look([chosen], state, { deps: { readExcerpt: async (path) => (opened.push(path), { kind: 'text', text: FLYER, readable: true, method: 'head' }) } });
-  assert.deepEqual(opened.sort(), [join(chosen, 'flyer.txt'), join(chosen, '添付.eml')].sort());
+  assert.deepEqual(opened.sort(byCode), [join(chosen, 'flyer.txt'), join(chosen, '添付.eml')].sort(byCode));
 });
 
 void test('iCloud Drive: a file not on this Mac is not opened; its count and size are shown; it is read only when the person chooses', async (t) => {
@@ -140,7 +142,7 @@ void test('iCloud Drive: a file not on this Mac is not opened; its count and siz
 
   opened.length = 0;
   const chosen = await look([root], state, { deps, downloadCloud: true });
-  assert.deepEqual(opened.sort(), ['far-1.txt', 'far-2.txt', 'here.txt']);
+  assert.deepEqual(opened.sort(byCode), ['far-1.txt', 'far-2.txt', 'here.txt']);
   assert.equal(chosen.cloudOnlyCount, 0);
   assert.equal(byName(chosen, 'far-1.txt').category, CATEGORIES.letGo);
 });
@@ -160,7 +162,7 @@ void test('Google Drive: shared and other people\'s files are listed, never open
   const deps = { driveOwners: google.owners, readExcerpt: async (path) => (opened.push(path.split('/').pop()), { kind: 'text', text: FLYER, readable: true, method: 'head' }) };
   const report = await look([root], state, { deps });
   assert.equal(report.items.length, 5, 'all of them are in the list');
-  assert.deepEqual(opened.sort(), ['mine.txt', 'strange.txt']);
+  assert.deepEqual(opened.sort(byCode), ['mine.txt', 'strange.txt']);
   assert.equal(byName(report, 'mine.txt').category, CATEGORIES.letGo);
   assert.deepEqual(['shared.txt', 'others.txt', 'team.txt'].map((name) => byName(report, name).basis), ['shared-drive', 'other-owner', 'other-owner']);
   // Google did not confirm this one: it is shown, and it stays.
@@ -285,7 +287,7 @@ void test('over the limit, a cloud-only file is still found when the person choo
   await putCloudOnly(join(root, 'z.txt'), 5_000);
   for (const name of ['b.txt', 'c.txt', 'd.txt']) await put(join(root, name));
   const limits = { ...DEFAULT_LIMITS, maxFiles: 2 };
-  const names = (report) => report.items.map((item) => item.name).sort();
+  const names = (report) => report.items.map((item) => item.name).sort(byCode);
   assert.deepEqual(names(await look([root], state, { limits })), ['d.txt', 'z.txt']);
   const download = await look([root], state, { limits, downloadCloud: true });
   assert.deepEqual(names(download), ['c.txt', 'z.txt']);
@@ -301,7 +303,7 @@ void test('files left unread because Google was busy come first in the next look
   await look([root], state, { limits, deps: { driveOwners: crowded.owners } });
   const quiet = await fakeGoogle(state, () => ({ ownedByMe: true, shared: false }));
   const next = await look([root], state, { limits, deps: { driveOwners: quiet.owners } });
-  assert.deepEqual(next.items.map((item) => [item.name, item.category]).sort(), [['b.txt', CATEGORIES.letGo], ['c.txt', CATEGORIES.letGo]]);
+  assert.deepEqual(next.items.map((item) => [item.name, item.category]).sort(byCode), [['b.txt', CATEGORIES.letGo], ['c.txt', CATEGORIES.letGo]]);
 });
 
 void test('acceptance 3: each place gives a candidate, and it moves into that place\'s own candidate folder', async (t) => {

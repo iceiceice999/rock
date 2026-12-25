@@ -17,6 +17,8 @@ import { listMoves, moveToCandidates, restoreAll, restoreBatch } from '../toolki
 import { readMoves, settle } from '../toolkits/noah-letting-go/journal.mjs';
 import { takeLock } from '../toolkits/noah-letting-go/lock.mjs';
 
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const MOVE_URL = new URL('../toolkits/noah-letting-go/move.mjs', import.meta.url).href;
 const NOW = new Date('2026-12-13T05:50:00Z');
@@ -113,7 +115,7 @@ void test('(a) no product file calls a function that deletes, or copies a file',
   // 仮の決め（R-noah-letting-go-05 の狙いは、本人のファイルを消さない事）: Agent が自分の tmp フォルダの中に
   // 自分で作った作業フォルダを片付ける 2 か所だけは、残す。片付けないと、本人の書類の写しが Mac に残る。
   // この 2 か所のほかに 1 つでも増えたら、この試験は落ちる。
-  assert.deepEqual(found.sort(), ['toolkits/noah-letting-go/extract.mjs: rm(', 'toolkits/noah-letting-go/things.mjs: rm(']);
+  assert.deepEqual(found.sort(byCode), ['toolkits/noah-letting-go/extract.mjs: rm(', 'toolkits/noah-letting-go/things.mjs: rm(']);
 });
 
 void test('one candidate folder per place, and the record holds the old place, the new place, the SHA-256, the time and the state', async (t) => {
@@ -169,15 +171,15 @@ for (const at of ['before', 'after']) {
     const again = await moveToCandidates({ reportId, itemIds: ids, dir, now: LATER });
     assert.equal(again.moved.length, at === 'before' ? 3 : 2);
     const done = (await readMoves({ dir })).filter((row) => row.state === 'done');
-    assert.deepEqual(done.map((row) => row.id).sort(), [...ids].sort(), 'each file has one finished move');
+    assert.deepEqual(done.map((row) => row.id).sort(byCode), [...ids].sort(byCode), 'each file has one finished move');
     await assertRecordIsTrue(dir);
     const files = await snapshot(roots);
-    assert.deepEqual(Object.values(files).sort(), Object.values(original).sort(), 'nothing is lost or doubled');
-    assert.deepEqual(Object.keys(files).sort(), done.map((row) => row.to).sort());
+    assert.deepEqual(Object.values(files).sort(byCode), Object.values(original).sort(byCode), 'nothing is lost or doubled');
+    assert.deepEqual(Object.keys(files).sort(byCode), done.map((row) => row.to).sort(byCode));
     // moves.json beside the files says the same as the record.
     const beside = [];
     for (const { root, batch } of (await listMoves({ roots: Object.values(roots), dir })).batches) beside.push(...JSON.parse(await readFile(join(root, CANDIDATE_DIR, batch, 'moves.json'), 'utf8')).entries);
-    assert.deepEqual(beside.map((entry) => entry.to).sort(), done.map((row) => row.to).sort());
+    assert.deepEqual(beside.map((entry) => entry.to).sort(byCode), done.map((row) => row.to).sort(byCode));
 
     // A third start moves nothing more.
     assert.equal((await moveToCandidates({ reportId, itemIds: ids, dir, now: LATER })).moved.length, 0);
@@ -456,7 +458,7 @@ for (const [name, spoil] of [
   ['rows that are not rows', (text) => JSON.stringify({ ...JSON.parse(text), entries: [null, 1, {}] })],
   ['a time that is no time', (text) => JSON.stringify({ ...JSON.parse(text), movedAt: 'x' })],
 ]) {
-  void test(`a broken moves.json (${name}): the batch is still listed and comes back from the record`, async (t) => {
+  void test(`a broken moves.json (${String(name)}): the batch is still listed and comes back from the record`, async (t) => {
     const { dir, roots, reportId, ids } = await places(t);
     const original = await snapshot(roots);
     const { batch } = await moveToCandidates({ reportId, itemIds: ids, dir, now: NOW });
