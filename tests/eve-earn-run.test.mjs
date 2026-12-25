@@ -417,6 +417,26 @@ await test('全体の枠が無い時（busy が続く）: 失敗に数えず、�
   assert.deepEqual([(await w.view()).run, (await w.view()).tomorrow, (await w.view()).begun], ['running', undefined, true]);
 });
 
+await test('次の日へ回しても、待った順番は残る。一番先に送った人が、先に選ばれる', async (t) => {
+  const late = ['user-a', 'user-b', 'user-c'], w = world(t, { closed: ['user-z', ...late] }), { f } = w, served = [];
+  let room = 0; // 空いている枠。無い時は、全部断られる
+  f.rt.outcomes.shift = () => (room-- > 0 ? undefined : { kind: 'not-started', why: 'busy' });
+  const say = (owner) => w.agent.start(owner, { sendId: 'say:1', timeZone: 'Asia/Tokyo', facts: FACTS, plan: PLAN }, false);
+  await say('user-z');
+  const sent = f.rows('noah_standing_events')[0].created_at;
+  for (const [day, owner] of late.entries()) {
+    f.set(Date.UTC(2026, 11, 13 + day, 21)); await f.engine.tick(); await say(owner);
+    while (f.time() < Date.UTC(2026, 11, 13 + day, 23, 50)) { f.advance(10 * MIN); await f.engine.tick(); }
+    f.set(Date.UTC(2026, 11, 14 + day, 0, 1)); room = 1;
+    const before = f.rt.jobs.size; await f.engine.tick(); room = 0;
+    assert.equal(f.rt.jobs.size, before + 1);
+    const run = f.rt.starts.findLast((start) => f.rt.jobs.has(start.runId));
+    served.push(run.owner); f.rt.jobs.set(run.runId, { state: 'returned', text: 'x' }); await f.engine.tick();
+  }
+  assert.deepEqual(served, ['user-z', 'user-a', 'user-b']);
+  assert.equal(f.rows('noah_standing_events', "owner_id = 'user-z'")[0].created_at, sent, '送った時刻は、書き換えない');
+});
+
 await test('「これを作り始めました」は、その目的で始まった実行がある時だけ。前の目的の結果が後から届いても付かない。受付が分からない時も付かない', async (t) => {
   const w = world(t), { f } = w;
   await w.send();

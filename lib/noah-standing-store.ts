@@ -91,6 +91,12 @@ const messageOf = (r: Row): StandingMessageRow => ({
 /** 本人 1 人に絞る時の、WHERE の後ろ。 */
 const scoped = (owner: string | undefined, column = 'owner_id') => (owner === undefined ? { sql: '', args: [] as unknown[] } : { sql: ` AND ${column} = ?`, args: [owner] as unknown[] });
 /**
+ * 待ちの出来事の期限を数え始める時刻: 送った時刻（created_at）と、始めてよい時刻（not_before）の、遅い方。次の日へ回した物は、次の日から数える。
+ * 確かめが通らずに待たせている間（deferPending）は not_before が動き続けるので、待たせ始めた時の値を reason に held:<時刻> で残し、そこから数える（取った時に消える）。
+ */
+const HELD = 'held:';
+const WAITING_SINCE = `CASE WHEN reason LIKE '${HELD}%' THEN CAST(substr(reason, ${HELD.length + 1}) AS INTEGER) ELSE max(created_at, not_before) END`;
+/**
  * 実行の終わりが行の版を進めるのは、on の時だけ。止まっている行の版は、本人の操作（止める・やめる・また始める・設定を変える）でだけ進む。
  * だから「また始める」は、届いた版が今の版と違えば「押した後に、本人が何かした」と分かる（lib/eve-earn-agent.ts）。
  */
@@ -251,13 +257,13 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
     async claimEvents(ownerId: string, agentId: string, runId: string, now: number, limit: number): Promise<StandingEventRow[]> {
       return write(async () => {
         const d = db();
-        await d.prepare(`UPDATE noah_standing_events SET status = 'claimed', run_id = ?, claimed_at = ?
+        await d.prepare(`UPDATE noah_standing_events SET status = 'claimed', run_id = ?, claimed_at = ?, reason = NULL
           WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? ORDER BY created_at, id LIMIT ?)`)
           .bind(runId, now, ownerId, agentId, now, limit).run();
         return (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE run_id = ? AND status = 'claimed' ORDER BY created_at, id`).bind(runId))).map(eventOf);
       });
     },
-    /** 始めていない実行の出来事を待ちに戻す。bump の時は attempts を 1 足し、maxAttempts を越えた物は failed（not-started）。failed にした数を返す。reset の時は、attempts を 0 に戻し、待ち始めた時刻を notBefore にする（次の日へ回す時。次の日も同じ回数だけ試し、待ちの期限 pendingTtlMs で黙って消えない）。 */
+    /** 始めていない実行の出来事を待ちに戻す。bump の時は attempts を 1 足し、maxAttempts を越えた物は failed（not-started）。failed にした数を返す。reset の時は、attempts を 0 に戻す（次の日へ回す時。次の日も同じ回数だけ試す）。送った時刻は変えない（待った順番を残す）。 */
     async returnEvents(runId: string, notBefore: number, now: number, retry: { bump: boolean; maxAttempts: number; reset?: boolean }): Promise<number> {
       return write(async () => {
         const d = db();
@@ -265,8 +271,8 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         const [failed] = await d.batch([
           d.prepare(`UPDATE noah_standing_events SET status = 'failed', reason = 'not-started', payload_cipher = NULL, attempts = attempts + ?, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND attempts + ? > ?`)
             .bind(bump, now, runId, bump, retry.maxAttempts),
-          d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, reason = NULL, not_before = ?, attempts = ${retry.reset ? '' : 'attempts + '}?${retry.reset ? ', created_at = ?' : ''} WHERE run_id = ? AND status = 'claimed'`)
-            .bind(notBefore, bump, ...(retry.reset ? [notBefore] : []), runId),
+          d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, reason = NULL, not_before = ?, attempts = ${retry.reset ? '' : 'attempts + '}? WHERE run_id = ? AND status = 'claimed'`)
+            .bind(notBefore, bump, runId),
         ]);
         return Number(failed?.meta?.changes ?? 0);
       });
@@ -282,25 +288,25 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         const d = db();
         await d.batch([
           d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'daily-cap', payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND source = 'schedule'`).bind(now, ownerId, agentId),
-          d.prepare(`UPDATE noah_standing_events SET not_before = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before < ?`).bind(notBefore, ownerId, agentId, notBefore),
+          d.prepare(`UPDATE noah_standing_events SET not_before = ?, reason = NULL WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before < ?`).bind(notBefore, ownerId, agentId, notBefore),
         ]);
       });
     },
-    /** 待ちの出来事を、notBefore まで待たせる（失敗に数えない。試した数も変えない）。 */
+    /** 待ちの出来事を、notBefore まで待たせる（失敗に数えない。試した数も変えない。期限も延ばさない）。 */
     async deferPending(ownerId: string, agentId: string, notBefore: number): Promise<void> {
-      await write(async () => db().prepare(`UPDATE noah_standing_events SET not_before = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before < ?`).bind(notBefore, ownerId, agentId, notBefore).run());
+      await write(async () => db().prepare(`UPDATE noah_standing_events SET not_before = ?, reason = coalesce(reason, '${HELD}' || max(created_at, not_before)) WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before < ?`).bind(notBefore, ownerId, agentId, notBefore).run());
     },
     /** やめた: 待ちの出来事を skipped にする。 */
     async skipPending(ownerId: string, agentId: string, reason: string, now: number): Promise<number> {
       return write(async () => (await db().prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = ?, payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending'`)
         .bind(reason, now, ownerId, agentId).run()).meta.changes);
     },
-    /** 待ちのまま期限を過ぎた出来事を skipped（expired）にする。 */
-    async expirePending(createdBefore: number, now: number, ownerId?: string): Promise<number> {
+    /** 待ちのまま期限を過ぎた出来事（waitingSince より前から待っている物。数え方は WAITING_SINCE）を skipped（expired）にする。 */
+    async expirePending(waitingSince: number, now: number, ownerId?: string): Promise<number> {
       const d = readDb(); if (!d) return 0;
       const s = scoped(ownerId);
-      return read(async () => (await d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'expired', payload_cipher = NULL, finished_at = ? WHERE status = 'pending' AND created_at <= ?${s.sql}`)
-        .bind(now, createdBefore, ...s.args).run()).meta.changes, 0);
+      return read(async () => (await d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'expired', payload_cipher = NULL, finished_at = ? WHERE status = 'pending' AND ${WAITING_SINCE} <= ?${s.sql}`)
+        .bind(now, waitingSince, ...s.args).run()).meta.changes, 0);
     },
     async events(ownerId: string, agentId: string): Promise<StandingEventRow[]> {
       const d = readDb(); if (!d) return [];
