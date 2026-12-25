@@ -615,11 +615,12 @@ export function jenniferPasskeyStore(db: Database) {
         throw new Error('UNAUTHORIZED');
       const value = sessionToken(request)!;
       const row = await db
-        .prepare(`SELECT id FROM jennifer_passkey_sessions WHERE token_sha256 = ?
+        .prepare(`SELECT credential_id AS credentialId FROM jennifer_passkey_sessions WHERE token_sha256 = ?
         AND user_id = ? AND revoked_at IS NULL AND created_at > ?`)
         .bind(await sha256(value), userId, now - CHALLENGE_TTL_MS)
-        .first();
+        .first<{ credentialId: string }>();
       if (!row) throw new Error('PASSKEY_REAUTH_REQUIRED');
+      return row.credentialId;
     },
 
     hasCredential,

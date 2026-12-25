@@ -14,6 +14,10 @@ type Flow = {
   consumedAt: number | null;
 };
 const TTL = 300_000;
+/** 候補: eSIM の会員 1 人が同時に持てる現物の鍵の数（R-esim-design-08。本人の決定ではない）。 */
+export const MEMBER_KEY_LIMIT = 3;
+/** jennifer_passkey_credentials.label で、現物の鍵とほかのパスキーを分ける。 */
+export const MEMBER_KEY_LABEL = 'eSIM member key';
 const CODE = /^rock_recovery_[A-Za-z0-9_-]{43}$/;
 const cookieName = (request: Request) =>
   new URL(request.url).protocol === 'https:'
@@ -88,6 +92,57 @@ export function rockstarAccountStore(db: Database) {
       .bind(window - 10)
       .run();
   }
+  async function activeMemberKeys(owner: string) {
+    const row = await db
+      .prepare(`SELECT COUNT(*) AS count FROM jennifer_passkey_credentials
+      WHERE user_id = ? AND label = ? AND revoked_at IS NULL`)
+      .bind(owner, MEMBER_KEY_LABEL)
+      .first<{ count: number }>();
+    return Number(row?.count ?? 0);
+  }
+  /**
+   * simProof is the SHA-256 of a SIM proof already verified for this owner.
+   * Without it, the request needs a session opened moments ago by another
+   * active member key. An ordinary passkey or password session is not enough.
+   */
+  async function requireMemberProof(
+    request: Request,
+    owner: string,
+    simProof: string | null,
+    now: number,
+    stopping?: string,
+  ): Promise<'sim' | 'key'> {
+    if (simProof !== null) {
+      if (!/^[0-9a-f]{64}$/.test(simProof)) throw new Error('PASSKEY_INVALID');
+      // The primary key makes each SIM proof usable once, including in a race.
+      const used = await db
+        .prepare(`INSERT INTO jennifer_passkey_events(id,user_id,event_type,credential_id,details_json,created_at)
+        VALUES (?,?,'member_key_sim_proof_used','','{}',?) ON CONFLICT(id) DO NOTHING`)
+        .bind('sim-proof:' + simProof, owner, now)
+        .run();
+      if (changed(used) !== 1) throw new Error('MEMBER_KEY_PROOF_REQUIRED');
+      return 'sim';
+    }
+    let credentialId: string;
+    try {
+      credentialId = await passkeys.requireRecentSession(request, owner, now);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        ['UNAUTHORIZED', 'PASSKEY_REAUTH_REQUIRED'].includes(error.message)
+      )
+        throw new Error('MEMBER_KEY_PROOF_REQUIRED');
+      throw error;
+    }
+    const key = await db
+      .prepare(`SELECT credential_id FROM jennifer_passkey_credentials
+      WHERE credential_id = ? AND user_id = ? AND label = ? AND revoked_at IS NULL`)
+      .bind(credentialId, owner, MEMBER_KEY_LABEL)
+      .first();
+    if (!key || credentialId === stopping)
+      throw new Error('MEMBER_KEY_PROOF_REQUIRED');
+    return 'key';
+  }
   async function flow(
     request: Request,
     body: Record<string, unknown>,
@@ -123,6 +178,7 @@ export function rockstarAccountStore(db: Database) {
       body: Record<string, unknown>,
       authenticatedOwner: string | null,
       now = Date.now(),
+      simProof: string | null = null,
     ) {
       const currentOrigin = origin(request);
       await throttle(request, now);
@@ -133,6 +189,22 @@ export function rockstarAccountStore(db: Database) {
         throw new Error('ACCOUNT_ALREADY_SIGNED_IN');
       if (mode === 'add' && !authenticatedOwner)
         throw new Error('UNAUTHORIZED');
+      const memberKey = body.memberKey === true;
+      if (memberKey && mode !== 'add') throw new Error('PASSKEY_INVALID');
+      let memberProof: 'sim' | 'key' | null = null;
+      if (mode === 'add') {
+        const keys = await activeMemberKeys(authenticatedOwner!);
+        if (memberKey && keys >= MEMBER_KEY_LIMIT)
+          throw new Error('MEMBER_KEY_LIMIT');
+        // Once a member key exists, no other passkey may be added around it.
+        if (memberKey || keys > 0)
+          memberProof = await requireMemberProof(
+            request,
+            authenticatedOwner!,
+            simProof,
+            now,
+          );
+      }
       let userId =
         mode === 'signup'
           ? 'rockstar:' + crypto.randomUUID()
@@ -171,6 +243,27 @@ export function rockstarAccountStore(db: Database) {
               now,
               'RockstarOS',
             );
+      if (memberKey) {
+        const { publicKey } = options as Awaited<
+          ReturnType<typeof passkeys.registrationOptions>
+        >;
+        publicKey.authenticatorSelection = {
+          ...publicKey.authenticatorSelection,
+          authenticatorAttachment: 'cross-platform',
+        };
+        publicKey.hints = ['security-key'];
+        // Written before the enrollment so finish never trusts a client flag.
+        await db
+          .prepare(`INSERT INTO jennifer_passkey_events(id,user_id,event_type,credential_id,details_json,created_at)
+          VALUES (?,?,'member_key_authorized','',?,?)`)
+          .bind(
+            'member-key:' + options.challengeId,
+            userId,
+            JSON.stringify({ proof: memberProof }),
+            now,
+          )
+          .run();
+      }
       const browserBinding = token();
       await db
         .prepare(
@@ -242,6 +335,21 @@ export function rockstarAccountStore(db: Database) {
         body,
         now,
       );
+      const memberKey =
+        pending.mode === 'add' &&
+        (await db
+          .prepare(`SELECT id FROM jennifer_passkey_events
+          WHERE id = ? AND user_id = ? AND event_type = 'member_key_authorized'`)
+          .bind('member-key:' + pending.id, userId)
+          .first()) !== null;
+      // Synced and built-in passkeys are not a key the member can hold.
+      if (
+        memberKey &&
+        (credential.deviceType !== 'singleDevice' ||
+          credential.backedUp !== 0 ||
+          /"(?:internal|hybrid)"/.test(credential.transportsJson))
+      )
+        throw new Error('MEMBER_KEY_NOT_PHYSICAL');
       const nonce = token();
       const recoveryCode = token('rock_recovery_');
       const nextRecoveryHash = await hash(recoveryCode);
@@ -259,7 +367,8 @@ export function rockstarAccountStore(db: Database) {
           WHERE id = ? AND consumed_at IS NULL AND expires_at > ? AND binding_sha256 = ?
           AND EXISTS (SELECT 1 FROM jennifer_passkey_challenges WHERE id = ? AND consumed_at IS NULL AND expires_at > ?)
           AND (? = 'recover' OR (SELECT COUNT(*) FROM jennifer_passkey_credentials WHERE user_id = ? AND revoked_at IS NULL) < 20)
-          AND (? != 'add' OR COALESCE((SELECT revision FROM rockstar_accounts WHERE user_id = ?), 0) = ?)`)
+          AND (? != 'add' OR COALESCE((SELECT revision FROM rockstar_accounts WHERE user_id = ?), 0) = ?)
+          AND (? = 0 OR (SELECT COUNT(*) FROM jennifer_passkey_credentials WHERE user_id = ? AND label = ? AND revoked_at IS NULL) < ?)`)
           .bind(
             now,
             nonce,
@@ -273,6 +382,10 @@ export function rockstarAccountStore(db: Database) {
             pending.mode,
             userId,
             pending.expectedRevision,
+            memberKey ? 1 : 0,
+            userId,
+            MEMBER_KEY_LABEL,
+            MEMBER_KEY_LIMIT,
           ),
         pending.mode === 'recover'
           ? db
@@ -323,7 +436,7 @@ export function rockstarAccountStore(db: Database) {
             credential.publicKeyCose,
             credential.counter,
             credential.transportsJson,
-            'RockstarOS passkey',
+            memberKey ? MEMBER_KEY_LABEL : 'RockstarOS passkey',
             credential.deviceType,
             credential.backedUp,
             credential.rpId,
@@ -349,7 +462,9 @@ export function rockstarAccountStore(db: Database) {
             pending.mode === 'recover'
               ? 'account_recovery'
               : pending.mode === 'add'
-                ? 'credential_added'
+                ? memberKey
+                  ? 'member_key_added'
+                  : 'credential_added'
                 : 'independent_signup',
             credential.credentialId,
             now,
@@ -357,6 +472,8 @@ export function rockstarAccountStore(db: Database) {
           ),
       );
       const results = await db.batch(statements);
+      if (memberKey && changed(results[0]) !== 1 && (await activeMemberKeys(userId)) >= MEMBER_KEY_LIMIT)
+        throw new Error('MEMBER_KEY_LIMIT');
       if (changed(results[0]) !== 1 || changed(results[credentialIndex]) !== 1)
         throw new Error('PASSKEY_CHALLENGE_INVALID');
       const session = await passkeys.issueEnrollmentSession(
@@ -379,7 +496,14 @@ export function rockstarAccountStore(db: Database) {
         device_type AS deviceType,backed_up AS backedUp FROM jennifer_passkey_credentials
         WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 20`)
           .bind(owner)
-          .all()
+          .all<{
+            id: string;
+            label: string;
+            createdAt: number;
+            lastUsedAt: number | null;
+            deviceType: string;
+            backedUp: number;
+          }>()
       ).results;
     },
 
@@ -394,9 +518,9 @@ export function rockstarAccountStore(db: Database) {
         throw new Error('PASSKEY_INVALID');
       const result = await db
         .prepare(`UPDATE jennifer_passkey_credentials SET revoked_at = ?
-        WHERE credential_id = ? AND user_id = ? AND revoked_at IS NULL
+        WHERE credential_id = ? AND user_id = ? AND label != ? AND revoked_at IS NULL
         AND (SELECT COUNT(*) FROM jennifer_passkey_credentials WHERE user_id = ? AND revoked_at IS NULL) > 1`)
-        .bind(now, id, owner, owner)
+        .bind(now, id, owner, MEMBER_KEY_LABEL, owner)
         .run();
       if (changed(result) !== 1) throw new Error('CREDENTIAL_NOT_REMOVABLE');
       await db
@@ -405,6 +529,53 @@ export function rockstarAccountStore(db: Database) {
         )
         .bind(now, owner, id)
         .run();
+    },
+
+    /** Stops a lost member key. The row stays, with the time it was stopped. */
+    async stopMemberKey(
+      request: Request,
+      owner: string,
+      id: unknown,
+      simProof: string | null = null,
+      now = Date.now(),
+    ) {
+      origin(request);
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{16,1400}$/.test(id))
+        throw new Error('PASSKEY_INVALID');
+      await throttle(request, now);
+      const proof = await requireMemberProof(request, owner, simProof, now, id);
+      const nonce = 'member-key-stop:' + crypto.randomUUID();
+      const fence = `EXISTS (SELECT 1 FROM jennifer_passkey_events WHERE id = ?)`;
+      const results = await db.batch([
+        db
+          .prepare(`INSERT INTO jennifer_passkey_events(id,user_id,event_type,credential_id,details_json,created_at)
+          SELECT ?,?,'member_key_stopped',?,?,? WHERE EXISTS (SELECT 1 FROM jennifer_passkey_credentials
+          WHERE credential_id = ? AND user_id = ? AND label = ? AND revoked_at IS NULL)`)
+          .bind(
+            nonce,
+            owner,
+            id,
+            JSON.stringify({ proof }),
+            now,
+            id,
+            owner,
+            MEMBER_KEY_LABEL,
+          ),
+        db
+          .prepare(`UPDATE jennifer_passkey_credentials SET revoked_at = ?
+          WHERE credential_id = ? AND user_id = ? AND revoked_at IS NULL AND ${fence}`)
+          .bind(now, id, owner, nonce),
+        db
+          .prepare(`UPDATE jennifer_passkey_sessions SET revoked_at = ?
+          WHERE credential_id = ? AND user_id = ? AND revoked_at IS NULL AND ${fence}`)
+          .bind(now, id, owner, nonce),
+        // The holder of the lost key may have started adding another key.
+        db
+          .prepare(`UPDATE rockstar_account_enrollments SET consumed_at = ?
+          WHERE user_id = ? AND consumed_at IS NULL AND ${fence}`)
+          .bind(now, owner, nonce),
+      ]);
+      if (changed(results[0]) !== 1) throw new Error('MEMBER_KEY_NOT_FOUND');
     },
   };
 }
