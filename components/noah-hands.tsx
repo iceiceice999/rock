@@ -199,8 +199,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <span>{t(STATE_LABEL[call.state] ?? call.state)}</span>
         {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
           && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
-        {call.missing && <><span>{call.missing.length ? t('登録情報が足りないので、止めました。足りない項目: {fields}', { fields: call.missing.map(field => t(field)).join('・') }) : t('登録情報がそろいました。次に Agent が動く時に、もう一度試します。')}</span>
-          {call.missing.length > 0 && <div className={styles.actions}><a href={NOAH_PROFILE_DATA_HREF}>{t('登録情報を足す')}</a></div>}</>}
+        {!!call.missing?.length && <><span>{t('必要な情報：')}{call.missing.map(field => t(field)).join('・')}</span>
+          <div className={styles.actions}><a href={NOAH_PROFILE_DATA_HREF}>{t('登録情報を確認・保存する')}</a></div></>}
         {call.handoff && <><span>{t('この登録は、あなたがします。登録情報から入る項目: {fields}', { fields: call.handoff.fields.map(field => t(field)).join('・') })}</span>
           <div className={styles.actions}><a href={call.handoff.url}>{t('登録の画面を開く')}</a></div></>}
       </li>)}</ul>
