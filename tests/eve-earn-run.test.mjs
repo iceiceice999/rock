@@ -899,12 +899,12 @@ await test('「稼ぐ」の知らせの行を書けない間は、出来事を�
 });
 
 await test('「稼ぐ」の印を読めなかった時も、ほかの Agent の失敗の片付けは同じ結果になる。印の列がまだ無い置き場でも、同じ', async (t) => {
-  for (const how of ['始められない', '実行の失敗']) for (const column of [true, false]) {
+  for (const how of ['始められない', '実行の失敗']) for (const column of [true, false]) for (const streak of [0, 2]) {
     const ends = [];
     for (const broken of [false, true]) {
       const f = column ? world(t).f : standingFixture(t), working = { ...f.store };
       await f.entrust({ firstAt: f.time() + 20 * DAY });
-      f.sql.exec('UPDATE noah_standing_agents SET fail_streak = 2');
+      f.sql.prepare('UPDATE noah_standing_agents SET fail_streak = ?').run(streak);
       if (broken) f.store.earnAgent = async () => { throw Error('D1 timeout'); };
       f.rt.outcomes = how === '始められない' ? [REFUSED, REFUSED, REFUSED] : [];
       await f.message(); await f.engine.tick();
@@ -912,7 +912,7 @@ await test('「稼ぐ」の印を読めなかった時も、ほかの Agent の�
       for (let i = 0; i < 30; i += 1) { f.advance(MIN); await f.engine.tick(); }
       Object.assign(f.store, working);
       ends.push([f.agentRow(), f.rows('noah_standing_events').map((row) => ({ ...row, payload_cipher: Boolean(row.payload_cipher) })), f.rows('noah_standing_messages').map((row) => ({ ...row, id: '' }))].map((part) => JSON.stringify(part)));
-      assert.deepEqual([f.agentRow().state, codes(f, 'paused:failures'), told(f, 'earn:failed')], ['paused', 1, 0], how);
+      assert.deepEqual([f.agentRow().state, codes(f, 'paused:failures'), told(f, 'earn:failed')], streak ? ['paused', 1, 0] : ['on', 0, 0], how);
     }
     assert.deepEqual(ends[1].map((part) => part.replaceAll(/00000000-0000-4000-8000-\d{12}/gu, 'id')), ends[0].map((part) => part.replaceAll(/00000000-0000-4000-8000-\d{12}/gu, 'id')), how);
   }
