@@ -4,7 +4,8 @@ import { CREW_WORK, CREW_WORK_LABEL, crewEngine } from '../lib/eve-crew.ts';
 import { WORK_OPERATION } from '../lib/eve-operation-model.ts';
 import { EVE_HANDOFF_TIMEOUTS, handoffStep, handoffTimeoutMs } from '../lib/eve-handoff.ts';
 import { parseEveJson } from '../lib/eve-language-run.ts';
-import { cliDraft, commandWithin, inventory, REFUSAL } from './eve-operation.mjs';
+import { cliDraft, commandWithin, inventory, outsideReady, REFUSAL } from './eve-operation.mjs';
+import { loadEveRules, rulesWarning } from './eve-rules.mjs';
 import { selectedModel, selectEngine } from './eve-language-local.mjs';
 
 const LIMIT = 590000;
@@ -101,7 +102,8 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
   return schema ? parseEveJson(text) : text;
 }
 
-export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT), timeouts = CREW_HANDOFF_TIMEOUTS, onSwitch, ...options } = {}) {
+export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT), timeouts = CREW_HANDOFF_TIMEOUTS, onSwitch,
+  preflight, continueOn, ...options } = {}) {
   let active = engine;
   return async (messages, schema) => {
     const signal = AbortSignal.any([AbortSignal.timeout(LIMIT), ...(parent ? [parent] : [])]);
@@ -111,7 +113,7 @@ export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT)
       const { fallback } = engine;
       const local = fallback && { ...engine, provider:'local', ...fallback };
       const result = await handoffStep({
-        stepId:engine.work, signal, timeoutMs:handoffTimeoutMs(WORK_OPERATION[engine.work], timeouts),
+        stepId:engine.work, signal, timeoutMs:handoffTimeoutMs(WORK_OPERATION[engine.work], timeouts), preflight, continueOn,
         first:{ engine:'codex', run:each => cliDraft('codex', messages, shape, each, invoke) },
         next:() => local && { engine:local.model, run:each => localReply(local, messages, schema, each, options) },
         // The rest of this step stays on the model that answered.
@@ -123,6 +125,19 @@ export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT)
     if (typeof reply === 'string' && reply.length < 400 && REFUSAL.test(reply)) throw refused();
     return reply;
   };
+}
+
+// The real run: check before sending, and follow the owner's rules when Codex cannot be used.
+const warned = new Set();
+export function liveCrewChat(engine, { load = loadEveRules, warn = console.error, ...options } = {}) {
+  if (engine.provider !== 'codex') return crewChat(engine, options);
+  const { rules, error } = load();
+  if (error && !warned.has(error)) {
+    warned.add(error);
+    warn(rulesWarning(error));
+  }
+  return crewChat(engine, { preflight:signal => outsideReady('codex', signal),
+    continueOn:cause => rules.stops[cause] !== 'stop', ...options });
 }
 
 // The model only proposes words. The program reads one fixed, public site and keeps the page URLs.
