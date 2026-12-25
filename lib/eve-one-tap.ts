@@ -63,6 +63,12 @@ export function eveOneTapTrialInput(plan: { name: string; summary: string; input
   if (/比較|統合|比較表|compare/i.test(topic)) return '案Aは月3万円、納期は2週間。案Bは月2万円、納期は4週間。どちらも3人で使えます。';
   return '会議メモです。佐藤さんは12月20日までに見積書を直す。田中さんは会場を予約する。予約期限は未定。';
 }
+/**
+ * その回が、設計案の入力例で試した回か（見直しの 6 番。R-eve-search-to-build-04）。plan は、保存してある設計。
+ * 「試験に通った」の印は、この回の結果だけで替える。本人が別の文で動かした回の結果では、替えない。
+ */
+export const eveOneTapTrialRun = (plan: { name: string; summary: string; input: string }, prompt: unknown) =>
+  typeof prompt === 'string' && prompt === eveOneTapTrialInput(plan);
 /** Jev の足りない所を、画面と Eve への頼みの両方に使う文と値にする。 */
 export function eveOneTapNeedText(need: JevTrialNeed): [string, Record<string, string | number>] {
   if (need.kind === 'refused') return ['作れないという返事でした', {}];

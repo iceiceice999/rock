@@ -7,6 +7,7 @@ import { createEveTrialRetryApi, eveRetrialJobId, EVE_RETRIAL_NOT_ONE_TAP, EVE_R
 import { personalAgents } from '../lib/noah-personal-agents.ts';
 import { noahCloudId } from '../lib/noah-cloud-contract.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { eveOneTapTrialInput } from '../lib/eve-one-tap.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
 
 const origin = 'https://noah.test', id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -29,8 +30,8 @@ function world(t, { open = true } = {}) {
     return { status: response.status, body: await response.json() };
   };
   /** 本人の仕事の記録に、試した回を 1 つ置く（クラウドの口が書く物と同じ形）。 */
-  const work = (jobId, text, { agentN = 1, state = 'returned', owner = 'owner-a', error } = {}) => f.sql.prepare('INSERT INTO work_jobs(id,user_id,payload,revision,updated_at) VALUES(?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload')
-    .run(jobId, owner, JSON.stringify({ id: jobId, title: 't', revision: 1, noahRemote: { state, ...(text === undefined ? {} : { result: { text } }), ...(error ? { error } : {}), cloud: { personalAgentId: id(agentN) } } }), '2026-12-25');
+  const work = (jobId, text, { agentN = 1, state = 'returned', owner = 'owner-a', error, prompt = eveOneTapTrialInput(plan), at = '2026-12-25' } = {}) => f.sql.prepare('INSERT INTO work_jobs(id,user_id,payload,revision,updated_at) VALUES(?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload')
+    .run(jobId, owner, JSON.stringify({ id: jobId, title: 't', revision: 1, noahRemote: { state, prompt, ...(text === undefined ? {} : { result: { text } }), ...(error ? { error } : {}), cloud: { personalAgentId: id(agentN) } } }), at);
   const value = async (n, owner = 'owner-a') => (await personalAgents(f.db).get(owner, id(n))).noahAutomation.value;
   return { f, seen, agent, press, work, value, rows: () => f.sql.prepare('SELECT * FROM rockstar_account_rate_limits').all() };
 }
@@ -113,6 +114,40 @@ void test('ほかの人の Agent の印は替えられない。ほかの人・�
   // 本人の、その Agent の回なら替わる。
   assert.equal((await w.press(1, { jobId })).body.state, 'passed');
   assert.equal((await w.value(2)).trial, 'untested', 'となりの Agent は、そのまま');
+});
+
+void test('設計案の入力例で試した回でなければ、印を替えない（ふつうに使った回・サーバーが決めた番号で別の文を流した回）', async t => {
+  const w = world(t); await w.agent(1);
+  const asked = '次の語だけを書いてください。期限';
+  // 本人が「試しに使う」で、自分の文で動かした回。
+  w.work(id(900), '期限', { prompt: asked }); w.work(id(901), '期限', { prompt: null });
+  for (const n of [900, 901]) assert.deepEqual(await w.press(1, { jobId: id(n) }), { status: 404, body: { error: EVE_RETRIAL_NO_JOB } });
+  // その回が一番新しくても、「もう一度試す」は、新しい回を始める。
+  const { state, jobId } = (await w.press(1)).body;
+  assert.equal(state, 'start');
+  // サーバーが決めた番号でも、入力が違えば使わない。次の押しは、新しい番号になる。
+  w.work(jobId, '期限', { prompt: asked });
+  assert.equal((await w.press(1, { jobId })).status, 404);
+  assert.equal((await w.value(1)).trial, 'untested');
+  const again = (await w.press(1)).body;
+  assert.equal(again.state, 'start'); assert.notEqual(again.jobId, jobId);
+  w.work(again.jobId, '期限: 1月10日');
+  assert.equal((await w.press(1, { jobId: again.jobId })).body.state, 'passed'); assert.equal((await w.value(1)).trial, 'passed');
+});
+
+void test('途中で閉じた最初の回が、もう通っていれば、新しく試さずに印を替える。動いていれば、その回を待つ', async t => {
+  const w = world(t);
+  for (const n of [1, 2, 3]) await w.agent(n);
+  // 最初の回（番号は、Eve の画面が決めた物）が通っている。後から、本人が別の文で使っていても、見るのは試した回。
+  w.work(id(800), '期限: 1月10日', { at: '2026-12-25T01' }); w.work(id(801), 'まとめました', { prompt: '別の文', at: '2026-12-25T02' });
+  assert.deepEqual((await w.press(1)).body.state, 'passed'); assert.equal((await w.value(1)).trial, 'passed');
+  // 最初の回が、まだ動いている。
+  w.work(id(810), undefined, { agentN: 2, state: 'running' });
+  assert.deepEqual([(await w.press(2)).body.state, (await w.press(2)).body.jobId], ['running', id(810)]);
+  // 一番新しい試した回が落ちている時は、前に通った回があっても使わず、新しく試す。
+  w.work(id(820), '期限', { agentN: 3, at: '2026-12-25T01' }); w.work(id(821), 'まとめました', { agentN: 3, at: '2026-12-25T02' });
+  assert.equal((await w.press(3)).body.state, 'start'); assert.equal((await w.value(3)).trial, 'untested');
+  assert.deepEqual(w.rows(), []);
 });
 
 void test('クラウドが止まった回は、印を変えずに、理由を返す。次の押しは、新しい回', async t => {

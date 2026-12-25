@@ -22,12 +22,12 @@ import { useNoahLocale } from './noah-locale';
 import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
-import { EveTrial, EveReactions, example, trialText } from './eve-studio';
+import { EveTrial, EveReactions, trialText } from './eve-studio';
 import { useEveOneTap } from './eve-one-tap';
 import EveOneTapProgress from './eve-one-tap-progress';
 import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
-import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
+import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapTrialInput, type EveOneTapView } from '@/lib/eve-one-tap';
 import { jevTrialJoin, jevTrialKeep, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
 import { EVE_MAKE_BEAT_MS, EVE_MAKE_CLOSED_NOTE, eveMakeHeld, eveMakeHold, eveMakeLocks, eveMakeRunBack, eveMakeRunClear, eveMakeRunClosed, eveMakeRunDevice, eveMakeRunElsewhere, eveMakeRunOf, eveMakeRunPut, eveMakeRunRead, type EveMakeRun } from '@/lib/eve-make-run';
 import EveRoleTable from './eve-role-table';
@@ -809,7 +809,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     try {
       // 作った Agent そのものを、設計案の入力例で 1 回試す。
       const text = await trialText({ owner, who: { personalAgentId: work.agentId }, signal: stop.signal, jobId: work.jobId,
-        prompt: eveOneTapSample(work.plan.input) ?? example(work.plan), onJob: id => { work.jobId = id; keepRun({ done: 3, state: 'running', remakes }); },
+        prompt: eveOneTapTrialInput(work.plan), onJob: id => { work.jobId = id; keepRun({ done: 3, state: 'running', remakes }); },
         // クラウドが受け付けた後だけ、「閉じても大丈夫です」と言える。
         onStarted: () => { if (tapHere() && !stop.signal.aborted) setTap({ done: 3, state: 'running', remakes, cloud: true }); } });
       if (!tapHere() || stop.signal.aborted) return;

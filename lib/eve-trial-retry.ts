@@ -10,15 +10,18 @@
  *   試す事そのものは、今あるクラウドの口（/api/noah/cloud-agents）を通る。だから、試した回は、クラウドの枠に数えられる。
  * - 回の数は、新しい表を作らずに、アカウントの回数表 rockstar_account_rate_limits に置く（lib/eve-one-tap-quota.ts と同じ置き方）。
  *   鍵には、本人の印の指紋と Agent の番号だけを入れる。言葉も設計も書かない。表が読めない時は、番号を決められないので、誤りにする。
- * - 見るのは、本人の仕事の記録にある、その Agent の結果だけ。ほかの人の Agent は、見つからない（404）。
+ * - 見るのは、本人の仕事の記録にある、その Agent を、設計案の入力例で試した回の結果だけ。本人が別の文で動かした回は、使わない。
+ *   ほかの人の Agent は、見つからない（404）。
+ * - 「もう一度試す」の前に、その Agent の一番新しい試した回を見る。もう通っていれば、試さずに印を替える。動いていれば、その回を待つ。
  * - クラウドが止まった回・落ちた回は、印を変えずに、理由を返す。
  * - 設定 EVE_MAKE_ONE_TAP が閉じている時は、本人も DB も読まずに 404 を返す。
  */
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { noahCloudDigest, noahCloudId } from './noah-cloud-contract.ts';
+import { eveOneTapTrialRun } from './eve-one-tap.ts';
 import { jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from './jev-trial.ts';
-import { personalAgents } from './noah-personal-agents.ts';
+import { personalAgents, personalWorks } from './noah-personal-agents.ts';
 import type { AutomationDb } from './noah-automation-store.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 
@@ -73,8 +76,8 @@ export function createEveTrialRetryApi(deps: {
     const row = await db.prepare(`SELECT payload FROM work_jobs WHERE user_id = ? AND id = ?
       AND json_extract(payload,'$.noahRemote.cloud.personalAgentId') = ?`).bind(owner, jobId, agentId).first<{ payload: string }>();
     if (!row) return null;
-    const remote = (JSON.parse(row.payload) as { noahRemote?: { state?: string; result?: { text?: unknown }; error?: unknown } }).noahRemote;
-    return { state: remote?.state ?? '', text: remote?.result?.text, error: typeof remote?.error === 'string' ? remote.error : undefined };
+    const remote = (JSON.parse(row.payload) as { noahRemote?: { state?: string; prompt?: unknown; result?: { text?: unknown }; error?: unknown } }).noahRemote;
+    return { state: remote?.state ?? '', prompt: remote?.prompt, text: remote?.result?.text, error: typeof remote?.error === 'string' ? remote.error : undefined };
   };
 
   return async (request: Request) => {
@@ -98,13 +101,18 @@ export function createEveTrialRetryApi(deps: {
         json({ ownerScope, trial: state === 'passed' ? 'passed' : 'untested', state, ...extra } satisfies EveRetrialReply);
       if (record.noahAutomation.value.trial === 'passed') return reply('passed');
       if (record.noahAutomation.value.trial !== 'untested') throw new NoahAgentError(EVE_RETRIAL_NOT_ONE_TAP, 409);
-      const acceptance = record.noahAutomation.value.acceptance;
+      const design = record.noahAutomation.value, acceptance = design.acceptance;
       // 「〇〇を含む」が 1 つも無い条件・読めない条件は、何回試しても合格にならない。クラウドを使わずに、そう伝える。
       if (!jevTrialNeeds(acceptance)) return reply('unreadable');
 
+      const live = (state: unknown) => ['queued', 'running'].includes(String(state));
+      const passes = (job: { state?: unknown; text?: unknown; prompt?: unknown }) => job.state === 'returned' && typeof job.text === 'string'
+        && eveOneTapTrialRun(design, job.prompt) && jevTrialVerdict(acceptance, job.text).verdict === 'pass';
       /** 終わった回を Jev の判定に通す。通った時だけ印を替える。null は「まだ動いている・記録が無い」。 */
       const settle = async (jobId: string, job: NonNullable<Awaited<ReturnType<typeof jobOf>>>) => {
-        if (['queued', 'running'].includes(job.state)) return reply('running', { jobId });
+        if (live(job.state)) return reply('running', { jobId });
+        // 設計案の入力例で試した回でなければ、試した記録とは見なさない。
+        if (!eveOneTapTrialRun(design, job.prompt)) throw new NoahAgentError(EVE_RETRIAL_NO_JOB, 404);
         if (job.state !== 'returned' || typeof job.text !== 'string') return reply('stopped', { jobId, error: job.error ?? EVE_RETRIAL_STOPPED });
         const verdict = jevTrialVerdict(acceptance, job.text);
         if (verdict.verdict !== 'pass') return reply('failed', { jobId, missing: verdict.verdict === 'fail' ? verdict.missing : [] });
@@ -122,14 +130,20 @@ export function createEveTrialRetryApi(deps: {
         if (!job) throw new NoahAgentError(EVE_RETRIAL_NO_JOB, 404);
         return await settle(body.jobId, job);
       }
-      // 「もう一度試す」を押した時。今の回がまだ無ければ、その番号で始めてもらう。動いていれば、同じ番号を返す（2 つ目を始めない）。
+      // 「もう一度試す」を押した時。途中で閉じた最初の回が、もうクラウドで通っている事がある。先に、一番新しい試した回を見る（枠をむだに使わない）。
+      const recent = (await personalWorks(db, owner, agentId)).find(job => !job.standing && eveOneTapTrialRun(design, job.prompt));
+      if (recent) {
+        const job = { state: recent.state ?? '', prompt: recent.prompt, text: (recent.result as { text?: unknown } | undefined)?.text, error: undefined };
+        if (live(job.state) || passes(job)) return await settle(recent.id, job);
+      }
+      // 今の回がまだ無ければ、その番号で始めてもらう。動いていれば、同じ番号を返す（2 つ目を始めない）。
       // 今の回が、落ちて・止まって終わっていた時だけ、回の数を 1 つ進めて、新しい番号を返す。
       const key = `eve-retrial:${await noahCloudDigest(owner)}:${agentId}`;
       for (let turn = 0; turn < 3; turn++) {
         const round = await roundOf(key), jobId = await eveRetrialJobId(owner, agentId, round);
         const job = await jobOf(owner, agentId, jobId);
         if (!job) return reply('start', { jobId });
-        if (['queued', 'running'].includes(job.state) || (job.state === 'returned' && typeof job.text === 'string' && jevTrialVerdict(acceptance, job.text).verdict === 'pass')) return await settle(jobId, job);
+        if (live(job.state) || passes(job)) return await settle(jobId, job);
         await advance(key, round);
       }
       throw new NoahAgentError(EVE_RETRIAL_AGAIN, 409);
