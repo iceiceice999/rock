@@ -1,6 +1,5 @@
 import type { EveProposal, EveProposalTargets } from './eve-consultation-proposal.ts';
 import type { NoahProviderRun } from './noah-provider-types.ts';
-import type { EveWorkAcceptance, EveWorkStep } from './eve-work-acceptance.ts';
 import type { NoahReceivedResult } from './noah-result-media.ts';
 import type { NOAH_THINKING_DIRECT_PURPOSE, NoahCloudFile, NoahCloudJob, NoahCloudProfile, NoahCloudUsage } from './noah-cloud-contract.ts';
 /**
@@ -44,7 +43,7 @@ export type NoahRemoteExecution = {
   note?: string;
   error?: string;
   /** Managed-cloud results keep the existing unverified Work/owner boundary. */
-  cloud?: { personalAgentId?: string; projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: NoahCloudJob['purpose'] | typeof NOAH_THINKING_DIRECT_PURPOSE; runtimeModel?: string; proposalBrief?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; standing?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage; /** 自分用 Agent だけ: 頼んだ時の工程と合格条件の写しと、終わった時の Jev の検収の結果（lib/eve-work-acceptance.ts）。 */ eveStep?: EveWorkStep; jev?: EveWorkAcceptance };
+  cloud?: { personalAgentId?: string; projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: NoahCloudJob['purpose'] | typeof NOAH_THINKING_DIRECT_PURPOSE; runtimeModel?: string; proposalBrief?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; standing?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage };
 };
 
 const iso = (at: number) => new Date(at).toISOString();

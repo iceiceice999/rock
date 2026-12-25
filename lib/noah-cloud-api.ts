@@ -15,7 +15,6 @@ import { noahProjectSources } from './noah-provider-resolve.ts';
 import { noahFirstEarningStore } from './noah-first-earning.ts';
 import { NOAH_THINKING_TOOL, noahThinkingSteps, runNoahThinking } from './noah-thinking-direct.ts';
 import type { NoahAgentRange } from './noah-cabin.ts';
-import { eveWorkStep, judgeEveWork } from './eve-work-acceptance.ts';
 
 type Dependencies = {
   authenticate: (request: Request) => Promise<string>;
@@ -82,7 +81,7 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
       await stepShadow?.(owner, saved).catch((error: unknown) => console.warn(JSON.stringify({ event: 'eve_step_shadow_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
     };
     if (!active(work)) {
-      // 仕事を保存した直後に切れると、影の行だけが欠ける。実行の場が同じ結果を送り直した時に、欠けた行を足す（行がもうあれば、口は何もしない）。
+      // 仕事を保存した直後に切れると、影の行だけが欠ける。実行の場が同じ結果を送り直した時に、欠けた行を足す（検収の結果まで入った行がもうあれば、口は何もしない）。
       if (requireSettlement) await finished(work);
       return work;
     }
@@ -126,11 +125,6 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
       next.noahRemote = { ...next.noahRemote, cloud: { ...next.noahRemote.cloud,
         ...(usage ? { usage } : {}), ...(reportedModelCalls !== null ? { reportedModelCalls } : {}),
       } };
-    }
-    // 自分用 Agent の仕事が終わった時に、Jev の検収の結果を 1 回だけ書く（W-eve-model-shelf-1）。読めない条件は「未検収」のまま。
-    if (next.noahRemote?.cloud?.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE && !active(next)) {
-      const { state, result, cloud: ended } = next.noahRemote;
-      next.noahRemote = { ...next.noahRemote, cloud: { ...ended, jev: judgeEveWork(ended.eveStep, { state, text: result?.text }, now()) } };
     }
     if (next !== work) await jobs.update(owner, next, work.revision);
     const saved = (await jobs.get(owner, work.id))!;
@@ -317,7 +311,7 @@ export function createNoahCloudApi(deps: Dependencies) {
           const created = createNoahRemoteWork(input.jobId, { connectionId: input.connectionId, familyKey: project, digest: NOAH_CLOUD_PROFILES[profile].sha256, agentName: language ? 'Eve' : entry!.card.name, host: 'Noahクラウド', tool: 'cloud-agent', toolSha256: NOAH_CLOUD_PROFILES[profile].sha256, toolsSha256: NOAH_CLOUD_PROFILES[profile].sha256, args: { prompt: input.prompt }, inputSha256: hash }, now());
           if (personal) created.title = personal.title;
           if (language) created.title = 'Eveの組み合わせ相談';
-          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL, eveStep: eveWorkStep(personal.noahAutomation.value) } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}), ...(personal && deps.workMark ? { standing: true as const } : {}) } };
+          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}), ...(personal && deps.workMark ? { standing: true as const } : {}) } };
           work = await jobs.create(owner, created);
           if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) throw new NoahAgentError('依頼IDが使用されています。', 409);
         }
