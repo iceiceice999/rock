@@ -10,9 +10,11 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 import * as crewTable from '../lib/eve-crew.ts';
 import * as operationModel from '../lib/eve-operation-model.ts';
-import { CREW_WORK, CREW_WORK_LABEL, EVE_OPERATIONS, EVE_WEB_ROLES, OPERATION_WORK, WORK_WEB_ROLE, webRoleWorks, workOfOperation } from '../lib/eve-crew.ts';
+import { CREW_WORK, CREW_WORK_LABEL, EVE_OPERATIONS, EVE_WEB_ROLES, OPERATION_WORK, STEP_KIND_WORK, WORK_WEB_ROLE, webRoleWorks, workOfOperation } from '../lib/eve-crew.ts';
 import { ENGINE_BASIS_TEXT, ENGINE_OWNER_TEXT, ENGINE_REASON_SOURCE, ENGINE_REASON_TEXTS, ENGINE_SPONSORED_WORD, engineReasonJa, engineReasonLine } from '../lib/eve-engine-reason.ts';
-import { EVE_STEP_CANDIDATES_MAX, EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
+import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
+import { ENGINE_CANDIDATES_MAX, assignEngine, chooseEngineWithReason, validateStepProfile } from '../lib/eve-engine-router.ts';
+import { LEGACY_PIXEL_PROFILE } from '../lib/rockstar-device-profile.ts';
 import { EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
 import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel, evePersonalPlan } from '../lib/eve-personal-build.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
@@ -176,11 +178,14 @@ void test('本人が選んだモデルと棚の結果が先で、掲載枠で先
   const sponsored = chooseStepEngine({ candidates, shelf: { model: 'b', sponsored: true } });
   assert.deepEqual([sponsored.model, sponsored.reason.kind, sponsored.sponsored], ['b', 'sponsored', true]);
   assert.ok(engineReasonJa(sponsored.reason).includes(ENGINE_SPONSORED_WORD));
-  // 掲載枠でない時と、形の合わない値の時は、「掲載枠」と出さない（お金で先にした事にしない）。
-  for (const value of [false, 'true', 1, null, undefined]) {
-    const plain = chooseStepEngine({ candidates, shelf: { model: 'b', sponsored: value } });
-    assert.deepEqual([plain.model, plain.reason.kind, plain.sponsored], ['b', 'shelf', false]);
-    assert.ok(!engineReasonJa(plain.reason).includes(ENGINE_SPONSORED_WORD));
+  // 掲載枠でない時は「掲載枠」と出さない。
+  const plain = chooseStepEngine({ candidates, shelf: { model: 'b', sponsored: false } });
+  assert.deepEqual([plain.model, plain.reason.kind, plain.sponsored], ['b', 'shelf', false]);
+  assert.ok(!engineReasonJa(plain.reason).includes(ENGINE_SPONSORED_WORD));
+  // 印が真偽の値でない棚の結果は、使わない。札を出さずに優先したままにしない。
+  for (const value of ['true', 'false', 1, 0, null, undefined]) {
+    const doubted = chooseStepEngine({ candidates, shelf: { model: 'b', sponsored: value } });
+    assert.deepEqual([doubted.model, doubted.reason.kind, doubted.sponsored], ['a', 'least', false]);
   }
   // 掲載枠の印が付くのは、理由の行に言葉がある時だけ（知らせずに優先しない）。
   for (const input of [{ candidates }, { candidates, owner: 'mine' }, { candidates, shelf: { model: 'a', sponsored: true } }, { candidates: [] }]) {
@@ -189,6 +194,70 @@ void test('本人が選んだモデルと棚の結果が先で、掲載枠で先
   }
   // 名前の無い棚の結果・空の本人の選択は、無い物として扱う。
   assert.equal(chooseStepEngine({ candidates, shelf: { model: '', sponsored: true }, owner: '' }).model, 'a');
+});
+
+void test('棚の結果と候補は、信じずに確かめる: 例題に通らない物・候補に無い物・無検閲・許可の無い外のモデルを選ばない', () => {
+  const passed = { model: 'ok', compute: 50, exam: pass() };
+  // 棚が名前を出しても、通っていない・測っていない・候補に無い・候補が 0 件なら、使わない。
+  for (const sponsored of [true, false]) {
+    for (const bad of [{ model: 'bad', compute: 1, exam: fail }, { model: 'bad', compute: 1 }]) {
+      const choice = chooseStepEngine({ candidates: [bad, passed], shelf: { model: 'bad', sponsored } });
+      assert.deepEqual([choice.model, choice.reason.kind, choice.sponsored], ['ok', 'least', false]);
+    }
+    assert.equal(chooseStepEngine({ candidates: [passed], shelf: { model: 'missing', sponsored } }).model, 'ok');
+    assert.deepEqual([chooseStepEngine({ candidates: [], shelf: { model: 'ok', sponsored } })].map(c => [c.model, c.reason.kind, c.sponsored]), [[null, 'none', false]]);
+  }
+  for (const broken of ['ok', 7, [], {}, { model: 7, sponsored: true }]) assert.equal(chooseStepEngine({ candidates: [passed], shelf: broken }).reason.kind, 'least');
+  // 無検閲のモデルは、例題に通っていて計算が少なくても、許可の印が付いていても、候補から外す。棚の結果でも選ばない。
+  assert.ok(isNoahUnfilteredModelName(eveManualModel));
+  const open = { model: eveManualModel, compute: 1, exam: pass(), permitted: true };
+  assert.equal(chooseStepEngine({ candidates: [open, passed], shelf: { model: eveManualModel, sponsored: true } }).model, 'ok');
+  assert.equal(chooseStepEngine({ candidates: [open] }).model, null);
+  // 外のモデルは、名前か置き場で見分ける。許可の印が true の時だけ候補に残る。
+  for (const outside of [{ model: 'claude-opus' }, { model: 'codex' }, { model: 'anthropic/x' }, { model: 'gpt-x', place: 'codex-local' }, { model: 'search-x', place: 'claude-search' }]) {
+    const candidate = { compute: 1, exam: pass(), ...outside };
+    for (const permitted of [undefined, false, 'true', 1, null]) {
+      const choice = chooseStepEngine({ candidates: [{ ...candidate, permitted }, passed], shelf: { model: candidate.model, sponsored: false } });
+      assert.deepEqual([choice.model, choice.considered], ['ok', 1], candidate.model);
+    }
+    assert.equal(chooseStepEngine({ candidates: [{ ...candidate, permitted: true }, passed] }).model, candidate.model);
+  }
+});
+
+void test('工程からエンジンを決める答えは1つ: Webの選び方は正本を呼ぶだけで、食い違っていた5つの入力でも同じ', () => {
+  const tiny = { model: small, compute: 30, smarts: 1 }, big = { model: large, compute: 90, smarts: 3 };
+  const cases = [
+    ['測った数字が無い 2 つ', { candidates: [tiny, big] }, small, 'preference'],
+    ['両方通った。大きい方が速い', { candidates: [{ ...big, exam: pass() }, { ...tiny, exam: pass() }] }, small, 'least'],
+    ['無検閲が混ざる', { candidates: [{ model: eveManualModel, compute: 1, exam: pass() }, { ...tiny, exam: pass() }] }, small, 'least'],
+    ['本人が 120B を選んだ', { candidates: [{ ...tiny, exam: pass() }, { ...big, exam: pass() }], owner: large }, large, 'owner'],
+    ['賢さの下限 3・小さい方は 1', { candidates: [{ ...tiny, exam: pass() }, { ...big, exam: pass() }], minSmarts: 3 }, large, 'least'],
+  ];
+  for (const [name, input, model, kind] of cases) {
+    const main = chooseEngineWithReason(input);
+    assert.deepEqual(chooseStepEngine(input), main, name);
+    assert.deepEqual([main.model, main.reason.kind, main.sponsored], [model, kind, false], name);
+    assert.ok(engineReasonJa(main.reason).length > 0);
+  }
+  // 賢さの分からない候補は、下限を満たすと言えないので外す。
+  assert.equal(chooseEngineWithReason({ candidates: [{ model: 'x', compute: 1, exam: pass() }], minSmarts: 1 }).model, null);
+  // 選び方の中身は、Web の側に残っていない（同じ事を決める所を 2 つにしない）。
+  const source = readFileSync(new URL('../lib/eve-step-engine.ts', import.meta.url), 'utf8');
+  assert.ok(!source.includes("engineReasonLine('least'") && !source.includes("engineReasonLine('sponsored'"));
+  // 理由を付けない割り当て（assignEngine）の答えは変わらない: 測っていない物しか無ければ止まる。
+  const row = { modelRef: small, ownerKind: 'own', examPassed: false, accepted30d: 0, attempts30d: 0, costMilliYen30d: 0, examScoreBps: 0, medianSeconds: 1, sponsorTier: 0, smarts: 3 };
+  assert.deepEqual(assignEngine({ kind: 'draft', minSmarts: 1, fitPlaces: ['cloud'], typicalTokens: 1, stallRisk: 0, fallback: ['cloud'] }, { cloud: [row] }, LEGACY_PIXEL_PROFILE), { held: 'no-engine' });
+});
+
+void test('エンジンの振り分けの8つの工程も、仕事の種類の正本の表に対応する', () => {
+  const kinds = JSON.parse(readFileSync(new URL('../data/eve/step-profiles.json', import.meta.url), 'utf8')).profiles.map(profile => validateStepProfile(profile).kind);
+  assert.equal(kinds.length, 8);
+  assert.deepEqual([...Object.keys(STEP_KIND_WORK)].sort(), [...kinds].sort());
+  for (const kind of kinds) assert.ok(CREW_WORK.includes(STEP_KIND_WORK[kind]), kind);
+  assert.deepEqual(['research', 'harvest', 'classify', 'extract', 'format', 'draft', 'implement', 'review'].map(kind => STEP_KIND_WORK[kind]),
+    ['search', 'search', 'chores', 'chores', 'chores', 'write', 'code', 'design']);
+  // 同じ名前の操作と工程は、同じ種類になる。
+  for (const kind of kinds) if (Object.hasOwn(OPERATION_WORK, kind)) assert.equal(STEP_KIND_WORK[kind], OPERATION_WORK[kind], kind);
 });
 
 void test('候補の形が壊れていても投げず、壊れた候補は選ばない。同じ入力なら同じ答え', () => {
@@ -201,10 +270,10 @@ void test('候補の形が壊れていても投げず、壊れた候補は選ば
   assert.deepEqual([choice.model, choice.reason.kind, choice.considered], ['good', 'preference', 1]);
   for (const input of [null, undefined, {}, { candidates: null }, { candidates: 'x' }, { candidates: bad }]) assert.equal(chooseStepEngine(input).model, null);
   // 上限より後ろの候補は見ない。
-  const many = Array.from({ length: EVE_STEP_CANDIDATES_MAX + 5 }, (_, index) => ({ model: 'm' + index, compute: 100 - index, exam: pass() }));
+  const many = Array.from({ length: ENGINE_CANDIDATES_MAX + 5 }, (_, index) => ({ model: 'm' + index, compute: 100 - index, exam: pass() }));
   const capped = chooseStepEngine({ candidates: many });
-  assert.equal(capped.considered, EVE_STEP_CANDIDATES_MAX);
-  assert.equal(capped.model, 'm' + (EVE_STEP_CANDIDATES_MAX - 1));
+  assert.equal(capped.considered, ENGINE_CANDIDATES_MAX);
+  assert.equal(capped.model, 'm' + (ENGINE_CANDIDATES_MAX - 1));
   const input = { candidates: [{ model: 'a', compute: 3, exam: pass() }, { model: 'b', compute: 2, exam: pass() }] };
   assert.deepEqual(chooseStepEngine(input), chooseStepEngine(structuredClone(input)));
 });

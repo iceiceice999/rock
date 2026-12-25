@@ -18,6 +18,7 @@ import { chooseShelfModel, type ShelfCandidate } from './eve-model-shelf.ts';
 import { isNoahUnfilteredModelName, noahModel } from './noah-model-catalog.mjs';
 import type { RockstarDeviceProfile } from './rockstar-device-profile.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { engineReasonLine, type EngineReasonLine } from './eve-engine-reason.ts';
 
 // ---- 2 章: 言葉と型 ----
 
@@ -160,6 +161,106 @@ export function assignEngine(
   }
   // 全部の置き場でだめなら held。勝手に一番強いエンジンへ上げない（上げると節約の訴求が崩れる）。
   return { held: 'no-engine' };
+}
+
+// ---- 理由つきで 1 つ選ぶ（chooseEngineWithReason。W-eve-engine-router-4・7） ----
+
+/** 1 回の選択で見る候補の数の上限（候補）。超えた分は見ない。 */
+export const ENGINE_CANDIDATES_MAX = 32;
+export type EngineExam = { passed: number; total: number; /** 例題で使った計算（測った数）。通った候補の全部にある時だけ、比べるのに使う。 */ compute?: number };
+export type EngineCandidate = {
+  model: string;
+  /** 使う計算の物差し（同じ字の数を入れて出した時の量。小さいほど少ない）。 */
+  compute: number;
+  /** 例題の結果。無い時は「測っていない」。 */
+  exam?: EngineExam | null;
+  /** そのモデルの賢さ。minSmarts を渡した時に見る。分からない物は、下限を満たすと言えないので外す。 */
+  smarts?: 1 | 2 | 3;
+  /** 動かす置き場。Codex・Claude の置き場は、許可が無ければ外す。 */
+  place?: Place;
+  /** 外のモデルを、この場面で使ってよいと確かめた印（運営の開発か、利用者が自分の契約でつないだ時）。true の時だけ、許可がある。 */
+  permitted?: boolean;
+};
+/** モデルの棚（lib/eve-model-shelf.ts）が選んだ結果。 */
+export type EngineShelfPick = { model: string; sponsored: boolean };
+export type EngineChoice = {
+  /** 選んだモデル。選べなかった時は null。 */
+  model: string | null;
+  reason: EngineReasonLine;
+  /** 掲載枠で先にしたか。true の時は、理由の行に「掲載枠」の言葉が必ず入っている。 */
+  sponsored: boolean;
+  /** 見た候補の数（外した物は数えない）。 */
+  considered: number;
+};
+
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+const isAmount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+const isEngineName = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 200;
+/** 許可が要る外のモデルか（R-eve-engine-router-08）。置き場と名前の、どちらかで分かれば外のモデルとして扱う。 */
+const isExternalEngine = (model: string, place: unknown) =>
+  place === 'codex-local' || place === 'claude-search' || /claude|codex|anthropic/iu.test(model);
+
+/**
+ * 選んでよい候補だけを、決めた順のまま残す。同じ名前は、先の 1 つだけ。
+ * 外す物: 形の合わない物・無検閲の物・許可の無い外のモデル。形の合わない例題の結果は「測っていない」にせず、その候補を外す。
+ */
+export function engineRows(candidates: unknown): EngineCandidate[] {
+  if (!Array.isArray(candidates)) return [];
+  const seen = new Set<string>(), rows: EngineCandidate[] = [];
+  for (const value of candidates.slice(0, ENGINE_CANDIDATES_MAX)) {
+    const c = value as Partial<EngineCandidate> | null;
+    if (!c || typeof c !== 'object' || !isEngineName(c.model) || !isAmount(c.compute) || seen.has(c.model)) continue;
+    seen.add(c.model);
+    if (isNoahUnfilteredModelName(c.model) || (isExternalEngine(c.model, c.place) && c.permitted !== true)) continue;
+    if (c.place !== undefined && !isPlace(c.place)) continue;
+    if (c.smarts !== undefined && !(MIN_SMARTS as readonly unknown[]).includes(c.smarts)) continue;
+    let exam: EngineExam | null = null;
+    if (c.exam !== undefined && c.exam !== null) {
+      const { passed, total, compute } = c.exam;
+      if (!isCount(passed) || !isCount(total) || total < 1 || passed > total || (compute !== undefined && !isAmount(compute))) continue;
+      exam = { passed, total, ...(compute !== undefined ? { compute } : {}) };
+    }
+    rows.push({ model: c.model, compute: c.compute, exam, ...(c.smarts ? { smarts: c.smarts } : {}), ...(c.place ? { place: c.place } : {}), ...(c.permitted === true ? { permitted: true } : {}) });
+  }
+  return rows;
+}
+/** 例題に、全部通ったか。測っていない物は false。 */
+export const passedExam = (row: EngineCandidate) => !!row.exam && row.exam.passed === row.exam.total;
+
+/**
+ * 候補から 1 つ選び、理由の種類と掲載枠の印を付けて返す。「工程 → エンジン」を理由つきで決める所は、ここだけ。
+ * 候補は、決めた順に並べて渡す。投げない。選べない時は model が null。
+ *
+ * 選ぶ順:
+ * 1. 本人が選んだモデル（理由は「本人が選んだ」）。
+ * 2. 候補から、無検閲の物・許可の無い外のモデル・賢さの下限に届かない物を外す。
+ * 3. モデルの棚の結果。渡された結果は信じずに確かめる: 残った候補の中にあり、例題に通っていて、掲載枠の印が真偽の値の時だけ使う。
+ * 4. 例題に通った物の中で、使う計算が一番少ない物（同じ量なら、決めた順で先の物）。
+ * 5. 測っていない物しか無ければ、決めた順で先の物（理由は「決めた順」）。
+ * 6. 無し。例題に通らなかった物は、どの段でも選ばない（測っていない物として選び直さない）。
+ */
+export function chooseEngineWithReason(input: {
+  candidates: readonly EngineCandidate[];
+  owner?: string | null;
+  shelf?: EngineShelfPick | null;
+  minSmarts?: 1 | 2 | 3;
+}): EngineChoice {
+  const min = input?.minSmarts;
+  const rows = engineRows(input?.candidates).filter((row) => min === undefined || (row.smarts !== undefined && row.smarts >= min));
+  const pick = (model: string | null, reason: EngineReasonLine, sponsored = false): EngineChoice => ({ model, reason, sponsored, considered: rows.length });
+  if (isEngineName(input?.owner)) return pick(input.owner, engineReasonLine('owner'));
+  const passed = rows.filter(passedExam), shelf = input?.shelf;
+  if (shelf && typeof shelf.sponsored === 'boolean' && passed.some((row) => row.model === shelf.model))
+    return pick(shelf.model, engineReasonLine(shelf.sponsored ? 'sponsored' : 'shelf'), shelf.sponsored);
+  if (passed.length > 0) {
+    // 例題で使った計算は、通った候補の全部にある時だけ比べる。1 つでも無ければ、表の物差しで比べる（測った数と表の数を混ぜない）。
+    const measured = passed.every((row) => row.exam?.compute !== undefined);
+    const amount = (row: EngineCandidate) => (measured ? row.exam?.compute : undefined) ?? row.compute;
+    // 同じ量の時は、先の物を残す（rows は決めた順のまま）。
+    return pick(passed.reduce((a, b) => (amount(b) < amount(a) ? b : a)).model, engineReasonLine('least', passed.length));
+  }
+  const unmeasured = rows.find((row) => !row.exam);
+  return unmeasured ? pick(unmeasured.model, engineReasonLine('preference')) : pick(null, engineReasonLine('none'));
 }
 
 // ---- 4 章: 詰まりの扱い ----

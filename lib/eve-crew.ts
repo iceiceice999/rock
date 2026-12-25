@@ -1,6 +1,7 @@
 // 本人が選ぶ役割表。仕事の種類ごとに頭脳を1つ割り当てる。
 // 依頼文・Agentの設計案・モデルの返答は、仕事の種類だけを書ける。モデル名や接続先は書けない。
 import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
+import type { StepKind } from './eve-engine-router.ts';
 
 export const CREW_WORK = ['design', 'code', 'write', 'search', 'chores'] as const;
 export type CrewWork = (typeof CREW_WORK)[number];
@@ -37,6 +38,10 @@ export const EVE_OPERATIONS = Object.keys(OPERATION_WORK) as EveOperation[];
 // 仕事の種類ごとの、代表の操作。種類を足したら、ここも足す（調べ物は、読んだ資料をまとめる操作で動く）。
 export const WORK_OPERATION: Readonly<Record<CrewWork, EveOperation>> = {
   design: 'plan', code: 'code', write: 'synthesize', search: 'synthesize', chores: 'extract',
+};
+// エンジンの振り分けの工程（lib/eve-engine-router.ts の 8 つ。data/eve/step-profiles.json）ごとの、仕事の種類。工程を足したら、ここも足す（足さないと型が合わない）。
+export const STEP_KIND_WORK: Readonly<Record<StepKind, CrewWork>> = {
+  research: 'search', harvest: 'search', classify: 'chores', extract: 'chores', format: 'chores', draft: 'write', implement: 'code', review: 'design',
 };
 /** 操作の名前から、仕事の種類を引く。表に無い名前は null（勝手に種類を作らない）。 */
 export function workOfOperation(operation: unknown): CrewWork | null {
