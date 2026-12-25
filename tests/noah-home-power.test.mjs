@@ -38,6 +38,8 @@ function check(appliances, result) {
     if (length < DAY) assert.ok(wrap(starts[n] - one.window.from) + one.minutes <= length, 'the whole run stays in the window');
   });
   assert.deepEqual(plan.moves.map(move => move.id), appliances.filter((one, n) => starts[n] !== one.start).map(one => one.id));
+  if (result.status === 'no_reduction') assert.ok(plan.moves.every(move => move.reason !== 'peak'), 'no move claims to lower a peak that stays');
+  else assert.ok(plan.moves.every(move => move.reason !== 'keep'));
 }
 
 void test('five sample appliances: the peak drops, windows hold, the daily total is unchanged and the answer repeats', () => {
@@ -65,13 +67,84 @@ void test('300 generated homes never break a rule', () => {
   assert.ok(seen.planned > 20 && seen.no_reduction > 20 && seen.no_plan > 20, JSON.stringify(seen));
 });
 
+/** 15 分刻みの総当たり。実装と別に、96 個の枠で、全部を cap 以下に収める並びがあるかを見る。 */
+function possible(appliances, cap) {
+  const slots = Array(96).fill(0);
+  const place = n => {
+    if (n === appliances.length) return true;
+    const one = appliances[n], length = wrap(one.window.to - one.window.from) || DAY, size = one.minutes / 15;
+    for (let start = 0; start < 96; start += 1) {
+      if (length < DAY && wrap(start * 15 - one.window.from) + one.minutes > length) continue;
+      let clear = true;
+      for (let k = 0; clear && k < size; k += 1) clear = slots[(start + k) % 96] + one.watts <= cap;
+      if (!clear) continue;
+      for (let k = 0; k < size; k += 1) slots[(start + k) % 96] += one.watts;
+      const done = place(n + 1);
+      for (let k = 0; k < size; k += 1) slots[(start + k) % 96] -= one.watts;
+      if (done) return true;
+    }
+    return false;
+  };
+  return place(0);
+}
+
+void test('two lists that need two appliances to move together are solved', () => {
+  const kept = [item('a', 1300, 300, 840, { window: { from: 480, to: 1140 } }), item('b', 400, 240, 1200, { window: { from: 480, to: 780 } }), item('c', 1100, 120, 240, { window: { from: 480, to: 900 } })];
+  const first = planHomePower({ appliances: kept });
+  check(kept, first);
+  assert.equal(first.status, 'no_reduction');
+  assert.equal(first.plan.planPeakWatts, 1300);
+  const evening = [[600, 180, 1020], [1200, 120, 1260], [1300, 120, 1140], [600, 180, 1200]].map(([watts, minutes, start], n) => item(`e${n}`, watts, minutes, start, { window: { from: 1020, to: 1440 } }));
+  const second = planHomePower({ appliances: evening });
+  check(evening, second);
+  assert.deepEqual([second.plan.currentPeakWatts, second.plan.planPeakWatts], [1900, 1300]);
+});
+
+void test('400 small homes agree with an exhaustive 15-minute search: no missed plan and no missed lower peak', () => {
+  let seed = 20261225;
+  const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  const seen = {};
+  let missed = 0, higher = 0;
+  for (let home = 0; home < 400; home += 1) {
+    const appliances = Array.from({ length: 3 + random(2) }, (_, n) => {
+      const minutes = 15 * (2 + random(20)), from = 15 * random(96), length = minutes + 15 * random(20);
+      return item(`h${n}`, 100 * (1 + random(15)), minutes, 15 * random(96), { window: random(6) ? { from, to: (from + length) % DAY } : { from: 0, to: 0 } });
+    });
+    const result = planHomePower({ appliances });
+    seen[result.status] = (seen[result.status] ?? 0) + 1;
+    if (result.status === 'no_plan') {
+      const now = Math.max(...load(appliances, appliances.map(one => one.start)));
+      if (possible(appliances, now)) missed += 1;
+    } else {
+      check(appliances, result);
+      if (possible(appliances, result.plan.planPeakWatts - 1)) higher += 1;
+    }
+  }
+  assert.deepEqual({ missed, higher }, { missed: 0, higher: 0 });
+  assert.ok(seen.planned > 20 && seen.no_reduction > 20 && seen.no_plan > 20, JSON.stringify(seen));
+});
+
+void test('when the peak stays, a move made to avoid an overlap says so', () => {
+  const appliances = [item('x0', 600, 240, 600, { window: { from: 540, to: 960 } }), item('x1', 1300, 60, 1320, { window: { from: 660, to: 720 } })];
+  const result = planHomePower({ appliances });
+  check(appliances, result);
+  assert.equal(result.status, 'no_reduction');
+  assert.deepEqual(result.plan.moves.map(({ id, reason }) => [id, reason]), [['x0', 'keep'], ['x1', 'window']]);
+});
+
 void test('medical, refrigerator, heating and cooling never move, even when marked movable or filed under the wrong kind', () => {
   for (const one of [{ kind: 'medical' }, { kind: 'fridge' }, { kind: 'climate' }, { name: '冷蔵庫' }, { name: 'ｴｱｺﾝ' }, { name: '酸素濃縮器' }, { name: 'CPAP' }, { name: 'Space heater' }, { name: '냉장고' }, { name: '空调' }, { name: 'Calefacción' }, { name: 'ثلاجة' }]) {
     const appliances = [item('keep', 900, 60, 600, one), item('other', 800, 60, 600)], result = planHomePower({ appliances });
     assert.equal(result.status, 'planned');
     assert.deepEqual(result.plan.moves.map(move => move.id), ['other'], JSON.stringify(one));
   }
-  assert.equal(homePowerProtected({ kind: 'general', name: '洗濯機' }), false);
+  for (const name of ['クーラー', '電気カーペット', 'ホットカーペット', '除湿機', '加湿器', '保冷庫', 'ペースメーカー', '電動ベッド', '車いすの充電', '車椅子', 'インスリン', 'A/C', 'Wine cooler', 'Oil radiator', 'Heat pump', 'Deep freeze', 'Insulin', 'Wheelchair', 'Pacemaker',
+    'Refrigerador', 'Ventilador', 'Radiador', '선풍기', '온풍기', '전기장판', '风扇', 'مروحة', 'سخان']) {
+    const { plan } = planHomePower({ appliances: [item('keep', 900, 60, 600, { name }), item('other', 800, 60, 600)] });
+    assert.deepEqual(plan.moves.map(move => move.id), ['other'], name);
+    assert.equal(plan.starts[0].protected, true, name);
+  }
+  for (const name of ['洗濯機', '食洗機', '炊飯器', 'Washer', 'Dishwasher']) assert.equal(homePowerProtected({ kind: 'general', name }), false, name);
 });
 
 void test('no reduction and no legal plan both come with a reason', () => {
@@ -99,12 +172,19 @@ void test('bad input is refused with a reason instead of a guessed value', () =>
   assert.equal(code({ kind: 'toy' }), 'bad_kind');
   assert.equal(code({}, { limitWatts: -1 }), 'bad_limit');
   assert.equal(code({}, { yenPerKwh: [30] }), 'bad_price');
+  assert.equal(code({}, { yenPerKwh: Array(24) }), 'bad_price');
+  assert.equal(code({ kind: '' }), 'bad_kind');
+  for (const input of [null, undefined, {}, { appliances: null }, { appliances: 'a' }, { appliances: { length: 1 } }]) assert.deepEqual(planHomePower(input), { status: 'invalid', problems: [{ code: 'empty' }] });
   assert.equal(planHomePower({ appliances: [item('a', 1, 1, 0), item('a', 1, 1, 0)] }).problems[0].code, 'bad_id');
   const many = Array.from({ length: HOME_POWER_MAX_APPLIANCES + 1 }, (_, n) => item(`n${n}`, 100 + n, 300, 600));
   assert.equal(planHomePower({ appliances: many }).problems[0].code, 'too_many');
   const full = many.slice(1), started = performance.now();
   check(full, planHomePower({ appliances: full }));
   assert.ok(performance.now() - started < 10_000, 'the largest list finishes');
+  // 機械の混み具合で揺れるので、3 回のうち一番速い時間を見る。
+  const long = full.map((one, n) => ({ ...one, watts: 1000 + n * 37, minutes: 700 + n }));
+  const times = [1, 2, 3].map(() => { const from = performance.now(); planHomePower({ appliances: long }); return performance.now() - from; });
+  assert.ok(Math.min(...times) < 1000, `50 appliances within a second: ${times}`);
 });
 
 void test('contract limit and hourly prices appear only when the owner entered them', () => {

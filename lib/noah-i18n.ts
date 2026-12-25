@@ -80,9 +80,9 @@ export const NOAH_MESSAGES: Record<
 > = {
   // SNS の自動の返事（task 231）。先頭に置き、同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_SNS_MESSAGES,
-  // 「稼ぎたい」の答え。同じ文が他の辞書にあれば、そちらの訳が勝つ。
   // 同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_HOME_POWER_MESSAGES,
+  // 「稼ぎたい」の答え。同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_EARN_MESSAGES,
   ...NOAH_INBOX_MESSAGES,
   ...NOAH_SEARCH_MAKE_MESSAGES,

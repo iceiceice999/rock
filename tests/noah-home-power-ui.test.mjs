@@ -87,6 +87,80 @@ void test('missing watts names the appliance; a blocked store still calculates; 
   }
 });
 
+const cards = page => page.nodes().filter(node => node.props['data-home-power-appliance']);
+const field = (page, card, type, n = 0) => page.nodes(card).filter(node => node.type === type)[n];
+
+void test('a new appliance has no kind and does not move until the owner says so; each edit rewrites one key', async () => {
+  const { ui, stored, writes } = browser(), page = ui.mount(component);
+  assert.equal(field(page, cards(page)[0], 'select').props.value, '');
+  assert.equal(page.nodes(cards(page)[0]).find(node => node.props.type === 'checkbox').props.checked, false);
+  await press(page, '計算する');
+  assert.match(page.text(), /家電の種類を選んでください/u);
+  await page.change(field(page, cards(page)[0], 'input'), '洗濯機');
+  await page.change(field(page, cards(page)[0], 'input', 1), '500');
+  assert.deepEqual([JSON.parse(stored.get(KEY)).rows[0].name, JSON.parse(stored.get(KEY)).rows[0].watts], ['洗濯機', '500']);
+  assert.deepEqual([...new Set(writes)], [KEY]);
+  await page.change(field(page, cards(page)[0], 'input', 1), '1'.repeat(30));
+  assert.equal(browser({ saved: stored.get(KEY) }).ui.mount(component).text().includes('洗濯機'), true, 'a long number never makes the saved list unreadable');
+});
+
+void test('a failed save is shown, keeps the edits on screen, and goes away after a good save', async () => {
+  let full = true;
+  const stored = new Map([[KEY, draft([row('a1', '電子レンジ', '600', '5', '08:00')])]]);
+  const ui = screen({ now: Date.UTC(2026, 11, 25, 3), modules: { '@/lib/noah-home-power': power }, localStorage: { getItem: key => stored.get(key) ?? null, setItem(key, value) { if (full) throw Error('quota'); stored.set(key, value); }, removeItem: key => stored.delete(key) } });
+  const page = ui.mount(component);
+  assert.doesNotMatch(page.text(), /保存できませんでした/u);
+  await page.change(field(page, cards(page)[0], 'input'), 'オーブン');
+  await page.change(field(page, cards(page)[0], 'input', 1), '900');
+  assert.match(page.text(), /この端末に保存できませんでした。/u);
+  assert.deepEqual([0, 1].map(n => field(page, cards(page)[0], 'input', n).props.value), ['オーブン', '900']);
+  full = false;
+  await page.change(field(page, cards(page)[0], 'input', 1), '950');
+  assert.doesNotMatch(page.text(), /保存できませんでした/u);
+  assert.equal(JSON.parse(stored.get(KEY)).rows[0].name, 'オーブン');
+});
+
+const measured = (deviceId, watts) => ({ deviceId, watts, startedAt: new Date(2026, 11, 24, 12).toISOString(), endedAt: new Date(2026, 11, 24, 13).toISOString(), basis: 'measured' });
+void test('a measurement from another tab survives, with or without the storage event', async () => {
+  const rows = [row('a1', '洗濯機', '500', '60', '18:00'), row('a2', '食洗機', '1200', '60', '18:00')];
+  for (const told of [true, false]) {
+    const { ui, stored } = browser({ saved: draft(rows) }), page = ui.mount(component);
+    await press(page, '計算する');
+    stored.set(KEY, draft(rows, { records: [measured('a1', 480)] }));
+    if (told) {
+      ui.dispatch(Object.assign(new Event('storage'), { key: KEY }));
+      await page.flush();
+      assert.match(page.text(), /実測: 480 W/u);
+    }
+    await page.change(field(page, cards(page)[1], 'input', 1), '1100');
+    const saved = JSON.parse(stored.get(KEY));
+    assert.deepEqual(saved.records.map(one => [one.deviceId, one.watts]), [['a1', 480]]);
+    assert.equal(saved.rows[1].watts, '1100');
+  }
+});
+
+void test('removing an appliance drops its half-typed measurement, so a new one with the same id starts empty', async () => {
+  const { ui } = browser({ saved: draft([row('a1', '洗濯機', '500', '60', '18:00'), row('a2', '食洗機', '1200', '60', '18:00')]) }), page = ui.mount(component);
+  const meter = () => page.nodes().find(node => node.props['data-home-power-meter'] === 'a2');
+  await press(page, '計算する');
+  await page.change(field(page, meter(), 'input'), '777');
+  await page.press(page.nodes(cards(page)[1]).find(node => node.type === 'button'));
+  await press(page, '家電を足す');
+  assert.equal(cards(page)[1].props['data-home-power-appliance'], 'a2');
+  await page.change(field(page, cards(page)[1], 'select'), 'general');
+  for (const [n, value] of [[0, '炊飯器'], [1, '700'], [2, '30'], [3, '18:00']]) await page.change(field(page, cards(page)[1], 'input', n), value);
+  await press(page, '計算する');
+  assert.equal(field(page, meter(), 'input').props.value, '');
+});
+
+void test('an impossible saved day starts clean; two measurements for one day keep only the last', async () => {
+  const rows = [row('a1', '洗濯機', '500', '60', '18:00')];
+  for (const day of ['2026-02-30', '2026-13-01', '2026-00-10']) assert.doesNotMatch(browser({ saved: draft(rows, { day }) }).ui.mount(component).text(), /洗濯機/u, day);
+  const page = browser({ saved: draft(rows, { records: [measured('a1', 300), measured('a1', 450)] }) }).ui.mount(component);
+  await press(page, '計算する');
+  assert.equal(page.text(page.nodes().find(node => 'data-home-power-measured' in node.props)), '450 W');
+});
+
 void test('every sentence has five translations; no promise of money, sale or remote control', async () => {
   const source = [component, detail].map(file => readFileSync(new URL('../' + file, import.meta.url), 'utf8')).join('\n');
   assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|<form\b/u);

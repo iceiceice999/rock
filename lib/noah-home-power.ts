@@ -60,8 +60,8 @@ export type HomePowerProblem = {
 };
 export type HomePowerMove = {
   id: string; name: string; from: number; to: number;
-  /** peak: 一番高い所を下げるため。window: 今の時刻が、使ってよい時間帯の外にあるため。 */
-  reason: 'peak' | 'window';
+  /** peak: 一番高い所を下げるため。window: 今の時刻が、使ってよい時間帯の外にあるため。keep: 一番高い所は下がらず、時間帯に合わせて動かす家電と重ねないため。 */
+  reason: 'peak' | 'window' | 'keep';
 };
 export type HomePowerPlan = {
   basis: 'estimated';
@@ -92,15 +92,18 @@ const fits = (item: HomeAppliance, start: number) => {
 
 /** 名前からも、止めてはいけない機器を見分ける（種類の選びまちがいで動かす案を出さないため。広めに当てる）。 */
 const PROTECTED_NAME = new RegExp([
-  '冷蔵|冷凍|エアコン|暖房|冷房|空調|ヒーター|ストーブ|こたつ|床暖|冷風|温風|扇風機|電気毛布|医療|酸素|呼吸|吸入|吸引|透析|見守り',
+  '冷蔵|冷凍|保冷|エアコン|クーラー|除湿|加湿|電気カーペット|ホットカーペット|暖房|冷房|空調|ヒーター|ストーブ|こたつ|床暖|冷風|温風|扇風機|電気毛布|医療|酸素|呼吸|吸入|吸引|透析|見守り|ペースメーカー|インスリン|電動ベッド|車いす|車椅子',
   'fridge|refrigerat|freezer|air ?-?con|heater|heating|cooling|\\bhvac\\b|\\bac\\b|\\bfan\\b|medical|oxygen|ventilator|\\bcpap\\b|dialysis|nebuli[sz]er',
-  '冰箱|冰柜|空调|暖气|取暖|医疗|制氧|呼吸机|냉장|냉동|에어컨|난방|냉방|히터|의료|산소|호흡',
-  'nevera|frigor|congelador|aire acondicionado|calefac|calefactor|estufa|médic|oxígeno|respirador|ثلاجة|مجمد|مكيف|تدفئة|مدفأة|طبي|أكسجين|تنفس',
+  '\\ba/c\\b|cooler|radiator|heat ?pump|deep ?freeze|insulin|wheelchair|pacemaker',
+  '冰箱|冰柜|空调|暖气|取暖|医疗|制氧|呼吸机|风扇|냉장|냉동|에어컨|난방|냉방|히터|의료|산소|호흡|선풍기|온풍기|전기장판',
+  'nevera|frigor|refrigerador|ventilador|radiador|congelador|aire acondicionado|calefac|calefactor|estufa|médic|oxígeno|respirador|ثلاجة|مجمد|مكيف|تدفئة|مدفأة|طبي|أكسجين|تنفس|مروحة|سخان',
 ].join('|'), 'iu');
 /** 医療の機器・冷蔵庫・暖房と冷房。動かす案も、止める案も出さない（R-noah-power-02）。 */
 export const homePowerProtected = (item: Pick<HomeAppliance, 'kind' | 'name'>) => item.kind !== 'general' || PROTECTED_NAME.test(item.name.normalize('NFKC'));
 
-function validate({ appliances, limitWatts, yenPerKwh }: HomePowerInput): HomePowerProblem[] {
+function validate(input: HomePowerInput | null | undefined): HomePowerProblem[] {
+  if (!input) return [{ code: 'empty' }];
+  const { appliances, limitWatts, yenPerKwh } = input;
   if (!Array.isArray(appliances) || !appliances.length) return [{ code: 'empty' }];
   if (appliances.length > HOME_POWER_MAX_APPLIANCES) return [{ code: 'too_many' }];
   const problems: HomePowerProblem[] = [], ids = new Set<string>();
@@ -118,15 +121,23 @@ function validate({ appliances, limitWatts, yenPerKwh }: HomePowerInput): HomePo
   }
   if (limitWatts !== null && limitWatts !== undefined && !whole(limitWatts, 1, HOME_POWER_MAX_WATTS)) problems.push({ code: 'bad_limit' });
   if (yenPerKwh !== null && yenPerKwh !== undefined
-    && (!Array.isArray(yenPerKwh) || yenPerKwh.length !== 24 || !yenPerKwh.every(yen => Number.isFinite(yen) && yen >= 0 && yen <= 10_000))) problems.push({ code: 'bad_price' });
+    && (!Array.isArray(yenPerKwh) || yenPerKwh.length !== 24 || !Array.from(yenPerKwh as number[]).every(yen => Number.isFinite(yen) && yen >= 0 && yen <= 10_000))) problems.push({ code: 'bad_price' });
   return problems;
 }
 
 type Load = { item: HomeAppliance; watts: number; free: boolean };
 function add(profile: Float64Array, load: Load, start: number, sign: 1 | -1) {
-  for (let n = 0; n < load.item.minutes; n += 1) profile[(start + n) % DAY] += sign * load.watts;
+  const { minutes } = load.item, watts = sign * load.watts;
+  for (let n = 0, minute = start; n < minutes; n += 1) {
+    profile[minute] += watts;
+    minute = minute + 1 === DAY ? 0 : minute + 1;
+  }
 }
-const peakOf = (profile: Float64Array) => profile.reduce((high, watts) => Math.max(high, watts), 0);
+function peakOf(profile: Float64Array) {
+  let peak = 0;
+  for (const watts of profile) if (watts > peak) peak = watts;
+  return peak;
+}
 function profileOf(loads: readonly Load[], starts: readonly number[]) {
   const profile = new Float64Array(DAY);
   loads.forEach((load, n) => add(profile, load, starts[n], 1));
@@ -145,17 +156,28 @@ function choices({ item, free }: Load) {
 /** その家電を除いた使い方に足した時、一番高い所が低く、重なりが少なく、今の時刻に近い始まりを選ぶ。 */
 function best(rest: Float64Array, load: Load, starts: readonly number[]) {
   let pick = starts[0], score = Infinity, crowd = Infinity;
+  const { minutes } = load.item;
   for (const start of starts) {
     let peak = 0, overlap = 0;
-    for (let n = 0; n < load.item.minutes; n += 1) {
-      const watts = rest[(start + n) % DAY];
+    // もう負けた始まりは、最後まで見ない。
+    for (let n = 0, minute = start; n < minutes && peak <= score; n += 1) {
+      const watts = rest[minute];
       if (watts > peak) peak = watts;
       overlap += watts;
+      minute = minute + 1 === DAY ? 0 : minute + 1;
     }
     if (peak < score || (peak === score && overlap < crowd)) { pick = start; score = peak; crowd = overlap; }
   }
   return pick;
 }
+
+/** 動かさない家電だけの上に置いた時、その家電と重なる高さの一番低い値。 */
+const lowest = (rest: Float64Array, load: Load, starts: readonly number[]) => {
+  const start = best(rest, load, starts);
+  let peak = 0;
+  for (let n = 0; n < load.item.minutes; n += 1) peak = Math.max(peak, rest[(start + n) % DAY]);
+  return peak;
+};
 
 /** 1 台ずつ置き直すのを、変わらなくなるまでくり返す（回数に上限）。 */
 function settle(loads: readonly Load[], starts: number[], options: readonly number[][], order: readonly number[]) {
@@ -173,19 +195,65 @@ function settle(loads: readonly Load[], starts: number[], options: readonly numb
   return starts;
 }
 
-/** 動かしても一番高い所が下がらない家電は、今の時刻に戻す（本人の手間を増やさない）。 */
+/** 動かしても一番高い所が下がらない家電は、今の時刻に戻す（本人の手間を増やさない）。1 台戻すと別の 1 台も戻せる事があるので、変わらなくなるまで見る。 */
 function restore(loads: readonly Load[], starts: number[], order: readonly number[]) {
   const profile = profileOf(loads, starts), peak = peakOf(profile);
-  for (const n of order.toReversed()) {
-    const { item } = loads[n];
-    if (starts[n] === item.start || !fits(item, item.start)) continue;
-    add(profile, loads[n], starts[n], -1);
-    add(profile, loads[n], item.start, 1);
-    if (peakOf(profile) <= peak) { starts[n] = item.start; continue; }
-    add(profile, loads[n], item.start, -1);
-    add(profile, loads[n], starts[n], 1);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const n of order.toReversed()) {
+      const { item } = loads[n];
+      if (starts[n] === item.start || !fits(item, item.start)) continue;
+      add(profile, loads[n], starts[n], -1);
+      add(profile, loads[n], item.start, 1);
+      if (peakOf(profile) <= peak) { starts[n] = item.start; changed = true; continue; }
+      add(profile, loads[n], item.start, -1);
+      add(profile, loads[n], starts[n], 1);
+    }
   }
   return starts;
+}
+
+/** 1 回の計算で、組み合わせの探索に使ってよい手数（見た分の数）。時計を使わずに打ち切るので、答えはいつも同じ。 */
+const SEARCH_STEPS = 30_000_000;
+
+/**
+ * 全部を cap 以下に収める並びを、行き止まりなら戻りながら探す。置ける時刻が一番少ない家電から置く。
+ * 手数の中で調べ切れば、選べる時刻の中に無い事も分かる。手数が尽きた時も null。
+ */
+function under(cap: number, loads: readonly Load[], now: readonly number[], options: readonly number[][], order: readonly number[], budget: { steps: number }) {
+  const starts = [...now], profile = profileOf(loads.filter(load => !load.free), now.filter((_, n) => !loads[n].free));
+  if (peakOf(profile) > cap) return null;
+  /** その分から続けて使える分数（夜をまたぐので 2 日分を後ろから数える）。 */
+  const run = new Uint16Array(DAY * 2);
+  const open = (n: number) => {
+    const room = cap - loads[n].watts;
+    let length = 0;
+    for (const day of [DAY, 0]) for (let minute = DAY - 1; minute >= 0; minute -= 1) {
+      length = profile[minute] > room ? 0 : length + 1;
+      run[day + minute] = length;
+    }
+    budget.steps -= DAY * 2;
+    return options[n].filter(start => run[start] >= loads[n].item.minutes);
+  };
+  const place = (left: readonly number[]): boolean => {
+    if (!left.length) return true;
+    let next = left[0], places: number[] | null = null;
+    for (const n of left) {
+      const found = open(n);
+      if (!found.length || budget.steps <= 0) return false;
+      if (!places || found.length < places.length) { next = n; places = found; }
+    }
+    const rest = left.filter(n => n !== next);
+    for (const start of places!) {
+      add(profile, loads[next], start, 1);
+      starts[next] = start;
+      if (place(rest)) return true;
+      add(profile, loads[next], start, -1);
+      if (budget.steps <= 0) return false;
+    }
+    return false;
+  };
+  return place(order) ? starts : null;
 }
 
 const wattHours = (profile: Float64Array) => profile.reduce((sum, watts) => sum + watts, 0) / 60;
@@ -206,21 +274,35 @@ export function planHomePower(input: HomePowerInput): HomePowerResult {
   const order = loads.map((_, n) => n).filter(n => loads[n].free)
     .sort((a, b) => loads[b].watts - loads[a].watts || loads[b].item.minutes - loads[a].item.minutes || (loads[a].item.id < loads[b].item.id ? -1 : 1));
 
-  // 2 つの始め方（今の並びから少しずつ・大きい物から置き直す）で探し、低い方を選ぶ。同じ高さなら、動かす台数が少ない方。
+  // 今の並びから少しずつ直す始め方と、順を変えて 1 台ずつ置き直す始め方で探し、低い方を選ぶ。同じ高さなら、動かす台数が少ない方。
   const legal = now.map((start, n) => (options[n].includes(start) ? start : options[n][0]));
-  const fromNow = settle(loads, [...legal], options, order);
-  const packed = [...legal], profile = profileOf(loads.filter(load => !load.free), now.filter((_, n) => !loads[n].free));
-  for (const n of order) { packed[n] = best(profile, loads[n], options[n]); add(profile, loads[n], packed[n], 1); }
+  const still = profileOf(loads.filter(load => !load.free), now.filter((_, n) => !loads[n].free));
+  const pack = (turn: readonly number[]) => {
+    const starts = [...legal], profile = still.slice();
+    for (const n of turn) { starts[n] = best(profile, loads[n], options[n]); add(profile, loads[n], starts[n], 1); }
+    return settle(loads, starts, options, turn);
+  };
+  const by = (size: (load: Load) => number) => order.toSorted((a, b) => size(loads[b]) - size(loads[a]));
   const count = (starts: readonly number[]) => starts.filter((start, n) => start !== now[n]).length;
-  const [chosen] = [legal, fromNow, settle(loads, packed, options, order)]
-    .map(starts => { const kept = restore(loads, starts, order); return { starts: kept, peak: peakOf(profileOf(loads, kept)) }; })
-    .sort((a, b) => a.peak - b.peak || count(a.starts) - count(b.starts));
+  const finish = (starts: number[]) => { const kept = restore(loads, starts, order); return { starts: kept, peak: peakOf(profileOf(loads, kept)) }; };
+  let [chosen] = [legal, settle(loads, [...legal], options, order), pack(order), pack(by(({ item }) => item.minutes)),
+    pack(by(({ item }) => item.minutes - windowLength(item.window))), pack(by(({ item, watts }) => item.minutes * watts))]
+    .map(finish).sort((a, b) => a.peak - b.peak || count(a.starts) - count(b.starts));
+  // これより低くはできない高さ。届いていない間は、手数の中で、もっと低い組み合わせを探す。
+  const floor = order.reduce((high, n) => Math.max(high, loads[n].watts + lowest(still, loads[n], options[n])), Math.max(peakOf(still), Math.ceil(before.reduce((sum, watts) => sum + watts, 0) / DAY)));
+  const budget = { steps: SEARCH_STEPS };
+  while (chosen.peak > floor) {
+    // まず今の高さを守り、次に、見つけた高さより低い所を探す。
+    const found = under(Math.min(currentPeakWatts, chosen.peak - 1), loads, now, options, order, budget);
+    if (!found) break;
+    chosen = finish(found);
+  }
 
   const outside = loads.filter(({ item }) => !fits(item, item.start));
   if (chosen.peak > currentPeakWatts) return { status: 'no_plan', problems: outside.map(({ item }) => ({ code: 'window_raises_peak', applianceId: item.id })) };
 
   const after = profileOf(loads, chosen.starts), lowered = chosen.peak < currentPeakWatts;
-  const fixedPeak = peakOf(profileOf(loads.filter(load => !load.free), now.filter((_, n) => !loads[n].free)));
+  const fixedPeak = peakOf(still);
   const highest = (values: Float64Array, slot: number) => peakOf(values.slice(slot * HOME_POWER_SLOT_MINUTES, (slot + 1) * HOME_POWER_SLOT_MINUTES));
   const limit = input.limitWatts ?? null, prices = input.yenPerKwh ?? null;
   return { status: lowered ? 'planned' : 'no_reduction', plan: {
@@ -230,7 +312,7 @@ export function planHomePower(input: HomePowerInput): HomePowerResult {
     currentPeakWatts, planPeakWatts: chosen.peak,
     currentWh: wattHours(before), planWh: wattHours(after),
     moves: loads.flatMap(({ item }, n) => chosen.starts[n] === now[n] ? []
-      : [{ id: item.id, name: item.name, from: now[n], to: chosen.starts[n], reason: fits(item, now[n]) ? 'peak' as const : 'window' as const }]),
+      : [{ id: item.id, name: item.name, from: now[n], to: chosen.starts[n], reason: !fits(item, now[n]) ? 'window' as const : lowered ? 'peak' as const : 'keep' as const }]),
     unchanged: lowered ? null : fixedPeak >= currentPeakWatts ? 'fixed' : loads.some(load => load.watts >= currentPeakWatts) ? 'single' : 'not_found',
     limit: limit === null ? null : { watts: limit, currentOver: currentPeakWatts > limit, planOver: chosen.peak > limit },
     yen: prices ? { current: yenOf(before, prices), plan: yenOf(after, prices) } : null,
