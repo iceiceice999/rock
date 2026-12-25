@@ -5,7 +5,7 @@
 import { database } from './fund-store';
 import { createNoahHandDeviceApi, noahHandDispatchSettled, type HandDispatchAfter, type HandDispatchRef } from './noah-hands-dispatch';
 import { handBrakeNoticeKey, noahHandHarm } from './noah-hands-runner';
-import { noahDoveParts, noahHandsOpen } from './noah-hands-server';
+import { noahDoveParts, noahHandsOpen, registrationNeeds } from './noah-hands-server';
 import { createNoahHandsStore } from './noah-hands-store';
 import { noahStandingService } from './noah-standing-server';
 
@@ -24,11 +24,17 @@ function doveService() {
   return { ...parts, after };
 }
 
+/** 端末へ渡す直前に、門と同じ物を読み直す。応募の手は、登録先の項目を使わない。 */
+const registered = async (owner: string, destination: string) => {
+  const need = await registrationNeeds([])(owner, 'earn.proposal.send', destination);
+  return need.attached && !need.missing.length;
+};
+
 export async function noahHandDeviceRoute(request: Request): Promise<Response> {
   const closed = () => Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
   try {
     const service = doveService();
-    return service ? await createNoahHandDeviceApi({ open: true, store: service.store, cipher: service.cipher, ...service.after })(request) : closed();
+    return service ? await createNoahHandDeviceApi({ open: true, store: service.store, cipher: service.cipher, registered, ...service.after })(request) : closed();
   } catch { return closed(); }
 }
 

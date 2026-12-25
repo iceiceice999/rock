@@ -6,7 +6,7 @@
 import {
   NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
 } from './noah-hands.ts';
-import type { HandRegistration } from './noah-hands-registration.ts';
+import { handNeedsRegistration, type HandRegistration } from './noah-hands-registration.ts';
 
 export type HandGateReason =
   | 'closed' | 'unbound'
@@ -56,8 +56,8 @@ export type HandGateInput = {
   /** 名乗る手の時: 本人がその登録先について決めた事。省くと none。 */
   owner?: HandOwnerSetting;
   /**
-   * 9. 外へ送る・名乗る手の時: 登録エージェントが付いていて、その手に要る項目がそろっているか（lib/noah-hands-registration.ts。項目の名前だけ）。
-   * 渡さない時は、付いていないと読む（止まる）。読む手では見ない。
+   * 9. 新しく仕事を取りに行く手（応募・登録）の時: 登録エージェントが付いていて（eSIM の人か、試しの人）、その手に要る項目がそろっているか（lib/noah-hands-registration.ts。項目の名前だけ）。
+   * 渡さない時は、付いていないと読む（止まる）。読む手と、もう受けた仕事の続きの手では見ない。
    */
   registration?: HandRegistration;
   /** 応募の手の時: その本人・その Agent が読んだ募集の記録（無ければ null）。 */
@@ -126,7 +126,7 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
     else if (owner === 'changed') failures.push('changed');
   }
   // 9（本人に渡す時の順で、相手の決まりより先に見る）
-  if (kind !== 'read' && (!input.registration?.attached || input.registration.missing.length)) failures.push('registration_missing');
+  if (handNeedsRegistration(input.hand) && (!input.registration?.attached || input.registration.missing.length)) failures.push('registration_missing');
   // 4
   if (input.rule === undefined) {
     if (kind !== 'read') failures.push('unverified');

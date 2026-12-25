@@ -78,6 +78,7 @@ export const NOAH_HANDS_MESSAGES = {
     'داخل النطاق، يتابع دون سؤال. نُعلمك عند التسليم وعند التوقف. يمكنك الإيقاف في أي وقت. لا يمكن التراجع عما تم إرساله.',
   ],
   '登録エージェントに、本人確認の書類まで渡す登録を頼みました。': ['A sign-up that hands over identity documents was requested from the registration agent.', '已委托注册代理进行需要提供身份证明文件的注册。', '등록 에이전트에게 본인 확인 서류까지 넘기는 등록을 맡겼습니다.', 'Se pidió al agente de registro un registro que entrega documentos de identidad.', 'طُلب من وكيل التسجيل تسجيل يتضمن تسليم وثائق الهوية.'],
+  '売り場への登録の結果が分かりません。もう一度は頼んでいません。売り場を開いて、登録が済んでいるか確かめてください。': ['The result of the marketplace sign-up is unknown. It was not requested again. Open the marketplace and check whether the sign-up went through.', '无法确认平台注册的结果，没有再次请求。请打开该平台，确认注册是否完成。', '장터 가입 결과를 알 수 없습니다. 다시 요청하지 않았습니다. 장터를 열어 가입이 끝났는지 확인하세요.', 'No se conoce el resultado del registro en la plataforma. No se ha vuelto a solicitar. Abre la plataforma y comprueba si el registro se completó.', 'نتيجة التسجيل في المنصة غير معروفة. لم يُطلب التسجيل مرة أخرى. افتح المنصة وتحقق مما إذا كان التسجيل قد اكتمل.'],
   '同じ相手で失敗か結果不明が続いたので、その相手への手を止めました。': ['Hands toward that destination were stopped after repeated failures or unknown results.', '对同一对象连续失败或结果未知，已停止对该对象的操作。', '같은 상대에서 실패나 결과 불명이 이어져, 그 상대로의 손을 멈췄습니다.', 'Se detuvieron las acciones hacia ese destino tras fallos o resultados desconocidos repetidos.', 'تم إيقاف الأيدي تجاه تلك الجهة بعد تكرار الفشل أو النتائج غير المعروفة.'],
   '聞かずに進められない手を見送りました。手の記録を見てください。範囲を広げる時は、委任状を出し直してください。': [
     'A hand that cannot go ahead without you was skipped. Please check the hand log. To widen the scope, agree to a new mandate.',
@@ -95,4 +96,5 @@ export const NOAH_HANDS_MESSAGES = {
   ],
   '登録の画面を開く': ['Open the sign-up screen', '打开注册页面', '등록 화면 열기', 'Abrir la pantalla de registro', 'فتح شاشة التسجيل'],
   '登録情報の保存と再利用の同意': ['Consent to store and reuse your details', '同意保存并复用登记信息', '등록 정보 저장·재사용 동의', 'Consentimiento para guardar y reutilizar tus datos', 'الموافقة على حفظ بياناتك وإعادة استخدامها'],
+  'eSIM の利用、または最初の入金までの試し': ['An active eSIM, or the trial until your first payment arrives', '使用 eSIM，或处于首次到账前的试用期', 'eSIM 이용 또는 첫 입금 전까지의 체험', 'Una eSIM activa o la prueba hasta tu primer cobro', 'شريحة eSIM مفعّلة، أو الفترة التجريبية حتى أول دفعة تصلك'],
 } as const;
