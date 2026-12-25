@@ -7,6 +7,7 @@
  * - お礼はニューロン。お金は戻らない。応援に、値上がり・分け前・お金が戻る約束は付けない。
  */
 import { NOAH_CLOUD_NEURONS, NOAH_CLOUD_YEN_PER_USD } from './noah-cloud-contract.ts';
+import { SUPPORT_SURCHARGE_BPS } from './noah-fee-policy.ts';
 
 /** 1 回の応援の上限（候補）。 */
 export const NOAH_SUPPORT_MAX_MINOR = 100_000;
@@ -57,14 +58,11 @@ export const NOAH_SUPPORT_FEE_REF = 'support-fee:';
 export const NOAH_SUPPORT_FEE_LABEL = '応援（決済の実費）';
 
 /**
- * 上乗せに使う、決済の実費の率（1 万分率）。新しい数字は置かない。今ある定数（アキラ決済の testFeeBps。設計 5.4 の「約 3.6%」）から読む。
- * 候補: 本物の決済の会社は、まだ決まっていない（R-noah-payments-02）。決まったら、その会社の率を読む形に替える。
- * 応援の行の実費を、受け取る側が持つ決まり（pspBearerZeroTake が creator）の時だけ、上乗せがある。会社が持つ決まりの時と、率が読めない時は 0（上乗せを取らない）。
+ * 上乗せに使う、決済の実費の率（1 万分率）。率は lib/noah-fee-policy.ts の定数だけから読む（設定の文字では変えられない。試験用の決済会社の実費の率 testFeeBps とは別の物）。
+ * 応援の行の実費を、受け取る側が持つ決まり（pspBearerZeroTake が creator）の時だけ、上乗せがある。会社が持つ決まりの時は 0（上乗せを取らない）。
  */
-export function noahSupportFeeBps(rules: { testFeeBps: number; pspBearerZeroTake: 'company' | 'creator' }): number {
-  if (rules.pspBearerZeroTake !== 'creator') return 0;
-  const bps = rules.testFeeBps;
-  return Number.isSafeInteger(bps) && bps > 0 && bps < BPS ? bps : 0;
+export function noahSupportFeeBps(rules: { pspBearerZeroTake: 'company' | 'creator' }): number {
+  return rules.pspBearerZeroTake === 'creator' ? SUPPORT_SURCHARGE_BPS : 0;
 }
 
 /**

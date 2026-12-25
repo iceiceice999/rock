@@ -23,3 +23,9 @@ export const USAGE_TAKE_BPS = 0;
 
 /** R-noah-fees-04: 応援・寄付から、会社は取らない。 */
 export const SUPPORT_TAKE_BPS = 0;
+
+/**
+ * R-noah-fees-06: 応援の上乗せの計算に使う、決済の実費の率（1 万分率。360 = 3.6%）。会社の取り分ではない（SUPPORT_TAKE_BPS は 0 のまま）。
+ * 候補。決済の会社が決まったら、その会社の実費の率に、コードの変更で替える。設定の文字（NOAH_AKIRA_RULES）からは変えられない。
+ */
+export const SUPPORT_SURCHARGE_BPS = 360;

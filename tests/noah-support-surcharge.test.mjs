@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { akiraFixture, REVIEWER } from './fixtures/noah/akira.mjs';
-import { AKIRA_CLOSED, AKIRA_DECIDED, akiraRulesForTest } from '../lib/noah-akira-config.ts';
+import { AKIRA_CLOSED, AKIRA_DECIDED } from '../lib/noah-akira-config.ts';
 import { akiraPaidMoves, akiraSplit, akiraTestFee } from '../lib/noah-akira.ts';
-import { createNoahAkiraStore } from '../lib/noah-akira-store.ts';
+import { SUPPORT_SURCHARGE_BPS } from '../lib/noah-fee-policy.ts';
 import {
   NOAH_SUPPORT_MAX_MINOR, noahSupportFeeBps, noahSupportFeeEstimate, noahSupportQuote, noahSupportSurcharge,
 } from '../lib/noah-support.ts';
@@ -23,12 +23,24 @@ const request = () => `20000000-0000-4000-8000-${String(++requests).padStart(12,
 /** 上乗せを入れた時に、画面が送る物（押す前に見せた合計）。 */
 const on = (amount) => ({ surcharge: true, total: amount + noahSupportSurcharge(amount, BPS) });
 
+/** 種を決めた乱数（mulberry32）。下の桁も偏らない（剰余を使わず、上の桁から取る）。 */
+function randomFrom(seed) {
+  let state = seed >>> 0;
+  return (max) => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let n = Math.imul(state ^ (state >>> 15), state | 1);
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+    return Math.floor((((n ^ (n >>> 14)) >>> 0) / 4_294_967_296) * max);
+  };
+}
+
 function supportFixture(t, options = {}) {
   const makers = options.makers ?? { [AGENT]: CREATOR };
   const f = akiraFixture(t, {
     agentFacts: { agent: async (ref) => ({ maker: makers[ref] ?? null, companyRun: false }) },
     support: options.support === undefined ? { open: true, pool: null } : options.support,
     ...(options.rules ? { rules: options.rules } : {}),
+    ...(options.stripe ? { stripe: options.stripe } : {}),
   });
   if (options.table !== false) f.sql.exec(SUPPORT_SQL.replaceAll('--> statement-breakpoint', ''));
   const give = (who, amount, extra = {}, agentRef = AGENT, id = request()) => f.post(who, { action: 'support.create', request: id, agentRef, amount, ...extra });
@@ -68,8 +80,7 @@ void test('the surcharge formula is ceil(S ÷ (1 − rate)) − S in whole yen, 
   assert.equal(noahSupportSurcharge(99_999_999, 1), 10_001);
   for (const bad of [[-1, BPS], [1.5, BPS], [1, -1], [1, 10_000], [1, 0.5], [Number.NaN, BPS]]) assert.throws(() => noahSupportSurcharge(...bad), RangeError);
   // 合計から実費の率を引いた残りは、額を下回らない。1 円少ない上乗せでは、下回る（一番小さい上乗せ）。
-  let seed = 7;
-  const random = (max) => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return seed % max; };
+  const random = randomFrom(7);
   for (let round = 0; round < 400; round += 1) {
     const bps = 1 + random(2_000);
     const parts = Array.from({ length: 1 + random(12) }, () => 1 + random(round % 3 === 0 ? 3 : 5_000));
@@ -80,10 +91,10 @@ void test('the surcharge formula is ceil(S ÷ (1 − rate)) − S in whole yen, 
     // まとめた上乗せは、1 件ごとの上乗せの足し算を超えない。
     assert.ok(fee <= parts.reduce((a, b) => a + noahSupportSurcharge(b, bps), 0), `${String(bps)}:${parts.join(',')}`);
   }
-  // 率の読み方: 今ある定数から。会社が実費を持つ決まり・率が読めない時は 0（上乗せを取らない）。
+  // 率の読み方: 取り分の決まりの定数だけから。会社が実費を持つ決まりの時は 0（上乗せを取らない）。
+  assert.equal(BPS, SUPPORT_SURCHARGE_BPS);
   assert.equal(noahSupportFeeBps(AKIRA_CLOSED), 0);
-  assert.equal(noahSupportFeeBps({ testFeeBps: 0, pspBearerZeroTake: 'creator' }), 0);
-  assert.equal(noahSupportFeeBps({ testFeeBps: 10_000, pspBearerZeroTake: 'creator' }), 0);
+  for (const testFeeBps of [0, 1, 9_999, 10_000]) assert.equal(noahSupportFeeBps({ ...AKIRA_DECIDED, testFeeBps }), SUPPORT_SURCHARGE_BPS);
   // 押す前に見せる 3 つの額。入り: 応援 + 実費 = 合計、作った人は応援の額。切り: 合計は応援の額、作った人は実費の計算を引いた額。
   assert.deepEqual(noahSupportQuote(500, BPS, true), { surcharge: true, amountMinor: 500, feeMinor: 19, totalMinor: 519, creatorMinor: 500 });
   assert.deepEqual(noahSupportQuote(500, BPS, false), { surcharge: false, amountMinor: 500, feeMinor: 18, totalMinor: 500, creatorMinor: 482 });
@@ -418,21 +429,37 @@ void test('refund without the surcharge: the creator returns the net and never g
 });
 
 void test('if the rate changes after the press, the charge never passes the shown total', async (t) => {
-  for (const [bps, expected] of [[1_000, 19], [100, 6]]) {
+  // 率は定数なので、変わるのは、コードを替えた時だけ。前の率（1%・10%）で見せた応援が残っている形を作る。今の率では 19 円。
+  for (const [shownBps, shown, expected] of [[100, 6, 6], [1_000, 56, 19]]) {
+    assert.equal(noahSupportSurcharge(500, shownBps), shown);
     const f = supportFixture(t);
     await f.ready(FAN);
     assert.equal((await f.give(FAN, 500, on(500))).status, 200);
-    f.advance(40 * DAY);
-    const later = createNoahAkiraStore({ ...f.deps, rules: akiraRulesForTest({ testFeeBps: bps }), realm: 'test' });
-    assert.equal((await later.closeMonth('2026-12', { actor: REVIEWER })).formed, 1);
+    f.sql.prepare("UPDATE noah_akira_lines SET detail=json_set(detail, '$.quote', ?) WHERE json_extract(detail, '$.surcharge')=1").run(shown);
+    f.sql.prepare("UPDATE noah_akira_lines SET amount_minor=? WHERE json_extract(detail, '$.supportFee') IS NOT NULL").run(shown);
+    assert.equal((await f.close()).body.formed, 1);
     const statement = f.sql.prepare('SELECT * FROM noah_akira_statements').get();
-    assert.equal(statement.total_minor, 500 + expected, String(bps));
-    assert.ok(statement.total_minor <= 519);
+    assert.equal(statement.total_minor, 500 + expected, String(shownBps));
+    assert.ok(statement.total_minor <= 500 + shown);
   }
 });
 
-void test('with the rate 0 or the fee on the company there is no surcharge to choose, and the old flow is unchanged', async (t) => {
-  for (const rules of [{ testFeeBps: 0 }, { pspBearerZeroTake: 'company' }]) {
+void test('the surcharge rate cannot be moved by the settings text: testFeeBps 9,999 changes neither the shown nor the billed surcharge', async (t) => {
+  for (const testFeeBps of [0, 1, 9_999]) {
+    const f = supportFixture(t, { rules: JSON.stringify({ testFeeBps }) });
+    await f.ready(FAN, 30_000);
+    assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.feeBps, SUPPORT_SURCHARGE_BPS);
+    // 3 円の応援に見せる合計は 4 円。30,000 円の合計は、断る。
+    assert.equal((await f.give(FAN, 3, { surcharge: true, total: 30_000 })).status, 409);
+    assert.equal((await f.give(FAN, 3, { surcharge: true, total: 4 })).status, 200);
+    assert.equal((await f.give(FAN, 500, { surcharge: true, total: 519 })).status, 200);
+    assert.equal((await f.close()).body.formed, 1);
+    assert.equal(f.sql.prepare('SELECT total_minor FROM noah_akira_statements').get().total_minor, 503 + noahSupportSurcharge(503, 360));
+  }
+});
+
+void test('with the fee on the company there is no surcharge to choose, and the old flow is unchanged', async (t) => {
+  for (const rules of [{ pspBearerZeroTake: 'company' }]) {
     const f = supportFixture(t, { rules: JSON.stringify(rules) });
     await f.ready(FAN);
     assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.feeBps, 0);
