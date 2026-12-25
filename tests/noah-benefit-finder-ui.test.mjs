@@ -20,6 +20,7 @@ function browser(flag) {
       'cloudflare:workers': { env: { NOAH_BENEFIT_FINDER: flag } },
       'next/navigation': { notFound() { throw Error('404'); } },
       '@/data/noah-benefits/jp-national.json': { default: catalogData },
+      '@/data/noah-benefits/jp-local-pilot.json': { default: { ...catalogData, items: [] } },
     },
     localStorage: {
       getItem: key => stored.get(key) ?? null,
