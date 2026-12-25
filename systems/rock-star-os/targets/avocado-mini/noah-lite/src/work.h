@@ -8,6 +8,21 @@
 // Bounded local plan, independent of network and model runtime. Demand evidence
 // is never a customer instruction. No money, application or settlement verb.
 namespace work {
+// One row of the venue table (R-mii-hardware-01, 15). The source is NOAH_VENUES
+// in lib/noah-hands.ts; tests/noah-cardputer.test.mjs keeps these rows equal.
+// A row has no place for a sending method: this device never applies.
+enum Read : uint8_t { READ_NONE, READ_API, READ_PAGE, READ_MAIL };
+struct Venue { const char *id; Read read; const char *list; };
+static const Venue venues[]={{"coconala-requests",READ_PAGE,"https://coconala.com/requests"}};
+// The first venue this device can read: a public page in the one form work_board.h
+// knows. Null means no contact. A venue missing from the rows is never read.
+inline const Venue *readable(const Venue *rows,size_t n) {
+    for(size_t i=0;i<n;i++) {
+        const Venue &v=rows[i];
+        if(v.id && v.list && v.read==READ_PAGE && !strcmp(v.id,"coconala-requests") && !strncmp(v.list,"https://coconala.com/",21)) return &v;
+    }
+    return nullptr;
+}
 enum Kind : uint8_t { NONE, COPY, SOCIAL, ARTICLE, SLIDES, SCRIPT, QA };
 struct Service { const char *name; const char *label; unsigned price; };
 static const Service offers[] = {
@@ -99,7 +114,7 @@ struct Book {
         return false;
     }
     static bool blocked(const char *status) {
-        for(auto s:{"RADIO","WIFI","CLOCK","SET WIFI","RAM"}) if(!strcmp(status,s)) return true;
+        for(auto s:{"RADIO","WIFI","CLOCK","SET WIFI","RAM","VENUE"}) if(!strcmp(status,s)) return true;
         return unread(status);
     }
     // The last list that was read, in Japan time. Three columns fit 24 cells.

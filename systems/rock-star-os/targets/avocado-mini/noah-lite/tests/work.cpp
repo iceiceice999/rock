@@ -78,7 +78,37 @@ static void unreadable(){
     assert(b.rest("CACHED",1800000300)==600 && b.rest("CACHED",1800000900)==1 && b.rest("CACHED",1900000000)==1);
     assert(b.rest("CACHED",1790000000)==900 && b.rest("CACHED",0)==900 && b.rest("OK",0)==900);
 }
+// Only a listed venue whose page form this device knows is read (R-mii-hardware-01, 15).
+static void venueTable(){
+    const Venue *v=readable(venues,sizeof venues/sizeof *venues);
+    assert(v && !strcmp(v->id,"coconala-requests") && !strcmp(v->list,"https://coconala.com/requests"));
+    assert(!readable(venues,0) && !readable(nullptr,0));
+    const char *list="https://coconala.com/requests";
+    const Venue refused[]={{"coconala-requests",READ_NONE,list},{"coconala-requests",READ_API,list},{"coconala-requests",READ_MAIL,list},
+        {"crowdworks-jobs",READ_PAGE,"https://crowdworks.jp/public/jobs"},{"coconala-requests",READ_PAGE,"http://coconala.com/requests"},
+        {"coconala-requests",READ_PAGE,"https://coconala.com.example/requests"},{"coconala-requests",READ_PAGE,nullptr},{nullptr,READ_PAGE,list}};
+    for(auto &row:refused) assert(!readable(&row,1));
+    assert(!readable(refused,sizeof refused/sizeof *refused));
+    const Venue mixed[]={refused[3],refused[1],venues[0]};
+    assert(readable(mixed,3)==&mixed[2]);
+    // No venue to read is local: shown as unread, never counted as a site failure.
+    Book b; b.failures=3;
+    assert(Book::blocked("VENUE") && !b.settle("VENUE") && b.failures==3 && b.rest("VENUE",1800000000)==900);
+}
+// J on the overview. Without the owner flag only the development lead can appear.
+static void trial(){
+#ifdef NOAH_OWNER_PROTOTYPE
+    assert(ownerTrial);
+    for(unsigned i=0;i<5;i++) assert(nextScenario(i,true)==(i+1)%5);
+    for(unsigned i=0;i<4;i++) assert(nextScenario(i,false)==(i+1)%4);
+#else
+    assert(!ownerTrial);
+    for(unsigned i=0;i<5;i++) assert(!nextScenario(i,false) && nextScenario(i,true)==(i?0u:4u));
+#endif
+}
 int main(){
+    trial();
+    venueTable();
     unreadable();
     auto ten=plan(10);
     assert(goalYen==700000 && ten.price==80000 && ten.margin==39800 && ten.orders==18 && ten.proposals==180);

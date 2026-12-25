@@ -38,6 +38,8 @@ static bool persist(){
     return true;
 }
 static const char *fetch(Batch &b) {
+    const Venue *venue=readable(venues,sizeof venues/sizeof *venues);
+    if(!venue) return "VENUE";
     WiFi.persistent(false);
     if(!WiFi.mode(WIFI_STA)) return "RADIO";
     WiFi.begin(inbox::prefs.current.ssid,inbox::prefs.current.pass);
@@ -57,7 +59,7 @@ static const char *fetch(Batch &b) {
     http.useHTTP10(true);
     http.setTimeout(10000);
     http.setUserAgent("Noah-ReadOnly/1.0");
-    if(!http.begin(client,"https://coconala.com/requests")) return "TLS";
+    if(!http.begin(client,venue->list)) return "TLS";
     http.addHeader("Accept","text/html");
     const char *headers[]={"Content-Type"};
     http.collectHeaders(headers,1);
@@ -165,7 +167,7 @@ static bool receive(char *line) {
     char *s=line+5;
     if(!strcmp(s,"STATE")) { state(); return true; }
     if(!healthy || panel::mode!=panel::HOME || resident::isolating) {Serial.println("WORK BUSY");return true;}
-    if(!strncmp(s,"PLAN ",5)) {
+    if(ownerTrial && !strncmp(s,"PLAN ",5)) {
         const auto q=plan(numeric(s+5,10));
         if(!q.units){Serial.println("WORK REJECT");return true;}
         Serial.printf("WORK PLAN %lu %u %u %u %u %u UNVERIFIED\n",(unsigned long)goalYen,
@@ -277,7 +279,7 @@ static void keys(){
         while(++page<int(Book::slots) && !book.rows[page].seq) {}
         if(page>=int(Book::slots)) page=-1;
     } else if(press==8) configure(book.enabled,!book.network);
-    else if(press==16 && page<0) scenario=(scenario+1)%(review.id?5:4);
+    else if(press==16 && page<0) scenario=nextScenario(scenario,review.id);
     else if(press==16 && page>=0 && book.rows[page].stage==REVIEW) {
         if(reading && !cont) reading=false;
         else {offset=reading?cont:0; reading=true;}
@@ -304,7 +306,7 @@ static void paint(){
         panel::label(8,52,line);
         snprintf(line,sizeof line,"取得時 %u人 残%u日",review.count,review.days);
         panel::label(8,73,line);
-    } else if(page<0 && scenario) {
+    } else if(ownerTrial && page<0 && scenario) {
         const auto q=plan(sizes[scenario]);
         snprintf(line,sizeof line,"仮 %u点 %u円/件",q.units,q.price);
         panel::label(8,31,line);
@@ -321,7 +323,11 @@ static void paint(){
         if(old) book.lastRead(line,sizeof line);
         else snprintf(line,sizeof line,"読%lu  作成%lu  待%u",(unsigned long)book.checked,(unsigned long)book.total,book.waiting());
         panel::label(8,52,line);
+#ifdef NOAH_OWNER_PROTOTYPE
         panel::label(8,73,"月目標70万円 入金未照合");
+#else
+        panel::label(8,73,"入金未照合");
+#endif
     } else {
         auto &r=book.rows[page];
         if(reading && r.stage==REVIEW && offset<strlen(r.draft)){
