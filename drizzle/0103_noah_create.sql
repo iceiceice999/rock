@@ -62,3 +62,22 @@ CREATE INDEX IF NOT EXISTS noah_create_posts_run ON noah_create_posts(run_id, pu
 CREATE INDEX IF NOT EXISTS noah_create_posts_due ON noah_create_posts(state, publish_at);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_create_posts_owner_day ON noah_create_posts(owner_id, publish_at);
+--> statement-breakpoint
+-- コメントと DM への返事の印（W-noah-job-create-2 の 4）。本人 + コメントの番号が主キー（同じコメントに 2 回返さない鍵）。相手の文と名前は、置かない。
+CREATE TABLE IF NOT EXISTS noah_create_replies (
+  owner_id TEXT NOT NULL,
+  reply_id TEXT NOT NULL CHECK (length(reply_id) BETWEEN 1 AND 300),
+  run_id TEXT NOT NULL REFERENCES noah_create_runs(id),
+  -- waiting: 送っていない。もう一度届いたら、やり直す。unknown: 出たか分からない。もう送らない。
+  state TEXT NOT NULL CHECK (state IN ('sending', 'sent', 'waiting', 'skipped', 'unknown')),
+  claim_id TEXT NOT NULL,
+  claimed_at INTEGER NOT NULL,
+  next_attempt_at INTEGER NOT NULL,
+  external_id TEXT,
+  reasons_json TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (owner_id, reply_id)
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_create_replies_owner_day ON noah_create_replies(owner_id, claimed_at);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_create_replies_run ON noah_create_replies(run_id, claimed_at);

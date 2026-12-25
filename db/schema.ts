@@ -5021,7 +5021,7 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
 
-// 「仕事を作る」の仕事と、予約した投稿。DDL は drizzle/0103_noah_create.sql。
+// 「仕事を作る」の仕事と、予約した投稿と、返事の印。DDL は drizzle/0103_noah_create.sql。
 export const noahCreateRuns = sqliteTable('noah_create_runs', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),
@@ -5081,4 +5081,22 @@ export const noahCreatePosts = sqliteTable('noah_create_posts', {
   check('noah_create_posts_state', sql`${t.state} IN ('scheduled', 'publishing', 'published', 'skipped', 'stopped', 'needs-owner')`),
   check('noah_create_posts_claim', sql`${t.state} <> 'publishing' OR (${t.claimId} IS NOT NULL AND ${t.claimedAt} IS NOT NULL)`),
   check('noah_create_posts_published', sql`${t.state} <> 'published' OR ${t.externalId} IS NOT NULL`),
+]);
+
+export const noahCreateReplies = sqliteTable('noah_create_replies', {
+  ownerId: text('owner_id').notNull(),
+  replyId: text('reply_id').notNull(),
+  runId: text('run_id').notNull().references(() => noahCreateRuns.id),
+  state: text('state').notNull(),
+  claimId: text('claim_id').notNull(),
+  claimedAt: integer('claimed_at').notNull(),
+  nextAttemptAt: integer('next_attempt_at').notNull(),
+  externalId: text('external_id'),
+  reasonsJson: text('reasons_json').notNull().default('[]'),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.replyId] }),
+  index('noah_create_replies_owner_day').on(t.ownerId, t.claimedAt),
+  index('noah_create_replies_run').on(t.runId, t.claimedAt),
+  check('noah_create_replies_id', sql`length(${t.replyId}) BETWEEN 1 AND 300`),
+  check('noah_create_replies_state', sql`${t.state} IN ('sending', 'sent', 'waiting', 'skipped', 'unknown')`),
 ]);

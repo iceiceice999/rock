@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 370);
+  assert.equal(report.summary.tableCount, 371);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,7 +33,7 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 293);
+  assert.equal(report.webSchema.tableCount, 294);
   assert.equal(report.webSchema.migrationCount, 81);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
@@ -86,8 +86,8 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_teikibin_entry_origins', 'noah_first_earning_receipts']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  // 「仕事を作る」の仕事と予約（drizzle/0103_noah_create.sql）は、Web D1 の表。
-  for (const name of ['noah_create_runs', 'noah_create_posts']) {
+  // 「仕事を作る」の仕事・予約・返事の印（drizzle/0103_noah_create.sql）は、Web D1 の表。
+  for (const name of ['noah_create_runs', 'noah_create_posts', 'noah_create_replies']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
   // Dove の箱と端末（drizzle/0095_noah_hand_dispatches.sql）は、Web D1 の表。
@@ -106,7 +106,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 41],
-      ['sky', 215],
+      ['sky', 216],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 25],

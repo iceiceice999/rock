@@ -9,7 +9,8 @@
  * - アカウントを作る口は、ここにも無い。「取る」（仕事を取ってくる側）の保存と口は、読みも止めもしない。
  */
 import { NOAH_ACCOUNTS, noahBlueprints } from './noah-business.ts';
-import { noahCreateIncome, type NoahCreateKind, type NoahCreateReceipt, type NoahCreateRun } from './noah-create.ts';
+import { noahCreateIncome, type NoahCreateReceipt } from './noah-create-income.ts';
+import type { NoahCreateKind, NoahCreateRun } from './noah-create.ts';
 import { NOAH_CREATE_MARKS, type NoahCreateMarks } from './noah-create-kinds.ts';
 
 const DAY = 24 * 3_600_000;
@@ -58,25 +59,32 @@ function placesOf(blueprints: ReadonlyMap<string, readonly string[]>, blueprintI
 }
 
 /**
+ * アカウントを止められた SNS・売り場を使う設計図か。stopped は、その人が止められた設計図の全部。
+ * どこで止められたか・この設計図がどこを使うかが分からない時は、使うと見る（始めない側）。
+ */
+export function noahCreatePlaceStopped(blueprintId: string, stopped: readonly string[]): boolean {
+  if (!stopped.length) return false;
+  const blueprints = new Map(noahBlueprints().map(({ id, accounts }) => [id, accounts] as const));
+  const places = placesOf(blueprints, blueprintId);
+  return !places || stopped.some((id) => {
+    const closed = placesOf(blueprints, id);
+    return !closed?.length || closed.some((place) => places.includes(place));
+  });
+}
+
+/**
  * 次に作る設計図。「作る」の印が付き、部品が有る物から選ぶ。無ければ null。
  * stopped は、アカウントを止められた設計図の全部（今回の物も、前の物も）。同じ SNS・売り場を使う物を外す。
  * 並びは、終わった物の次の印から順に。ほかに無い時だけ、同じ設計図でもう一度（今あるアカウントのまま）。
  */
 export function noahCreateNextBlueprint(input: { ended: string; stopped: readonly string[]; hasKind: (blueprintId: string) => boolean; marks?: NoahCreateMarks }): string | null {
-  const blueprints = new Map(noahBlueprints().map(({ id, accounts }) => [id, accounts] as const));
-  const closed = new Set<string>();
-  for (const id of input.stopped) {
-    const places = placesOf(blueprints, id);
-    // どこで止められたか分からない時は、選ばない。
-    if (!places?.length) return null;
-    for (const place of places) closed.add(place);
-  }
+  const known = new Set(noahBlueprints().map(({ id }) => id));
   const marked = Object.keys(input.marks ?? NOAH_CREATE_MARKS), at = marked.indexOf(input.ended);
   const order = [...marked.slice(at + 1), ...marked.slice(0, at + 1)];
-  return order.find((id) => input.hasKind(id) && placesOf(blueprints, id)?.every((place) => !closed.has(place))) ?? null;
+  return order.find((id) => input.hasKind(id) && known.has(id) && !noahCreatePlaceStopped(id, input.stopped)) ?? null;
 }
 
-export type NoahCreateRenewRun = Omit<NoahCreateRun, 'stopReason'> & { stopReason: NoahCreateRun['stopReason'] | NoahCreateEndReason; prevRunId: string | null };
+export type NoahCreateRenewRun = NoahCreateRun & { prevRunId: string | null };
 /** 保存先。D1 は lib/noah-create-store.ts の createNoahCreateRenewStore。 */
 export type NoahCreateRenewStore = {
   run(runId: string): Promise<NoahCreateRenewRun | null>;

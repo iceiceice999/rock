@@ -76,7 +76,7 @@ export function noahCreateInstagramPorts(deps: NoahCreateInstagramDeps) {
     if (account.link !== 'linked') return { ok: false, kind: 'auth', code: account.link };
     const image = draft.assets[0];
     // 今は、画像 1 枚の投稿だけ。
-    if (draft.media.length !== 1 || draft.assets.length !== 1 || draft.media[0].kind !== 'image' || !/^https:\/\//u.test(image)) return { ok: false, kind: 'rejected', code: 'media' };
+    if (draft.media.length !== 1 || draft.assets.length !== 1 || draft.media[0].kind !== 'image' || !image.startsWith('https://')) return { ok: false, kind: 'rejected', code: 'media' };
     let creation = '';
     // ここまでは入れ物を作るだけで、投稿は出ていない。だから、通信の失敗は、やり直してよい。
     try {

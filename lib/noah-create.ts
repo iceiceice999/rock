@@ -12,7 +12,8 @@
  * - Agent: 中身を作る・検査・予約・公式の口で出す・返事（lib/noah-create-reply.ts）・数字を読む。
  * - お金: 本人の口に入る。ここは、照合済みの着金を数えるだけ（lib/noah-create-income.ts）。見込みの額は、どこにも持たない。
  *
- * 自動で動いてよいかは、4 つを全部通った時だけ: 公式の決まり（deps.official が auto）・検査・任せ方（deps.trust が trust）・門（deps.authorize）。
+ * 自動で動いてよいかは、4 つを全部通った時だけ: 公式の決まり（deps.official が auto）・検査・任せ方（deps.trust が trust か tell）・門（deps.authorize）。
+ * tell（待たずに進めて知らせる）の時は、出した・送った後に、本人へ 1 回知らせる（deps.told）。知らせる口が無い間は、tell では出さない・送らない（仮の決め）。
  * 検査に落ちた物は、1 回だけ作り直す。それでも落ちたら出さず、理由を 1 行残して次へ進む（本人を待たせない）。
  *
  * 同じ投稿を 2 回出さないための決まり:
@@ -22,7 +23,8 @@
  *   「無い」と分かった時だけ予約へ戻す。確かめられない時は、本人に見せる。
  */
 import { noahCreateIncome, noahCreateReconcile, type NoahCreateReceipt, type NoahCreateReconciled, type NoahCreateReward } from './noah-create-income.ts';
-import { createNoahCreateReplies, type NoahCreateRespond, type NoahCreateReplyStore } from './noah-create-reply.ts';
+import { noahCreatePlaceStopped, type NoahCreateEndReason } from './noah-create-renew.ts';
+import { createNoahCreateReplies, noahCreateMayAct, type NoahCreateRespond, type NoahCreateReplyStore } from './noah-create-reply.ts';
 import { checkNoahCreateDraft, NOAH_CREATE_DAILY_POST_LIMIT, type NoahCreateCheckContext, type NoahCreateCheckResult, type NoahCreateDraft } from './noah-create-check.ts';
 
 export { noahCreateIncome, type NoahCreateReceipt } from './noah-create-income.ts';
@@ -111,7 +113,7 @@ export type NoahCreatePost = {
 };
 export type NoahCreateRun = {
   id: string; ownerId: string; blueprintId: string;
-  /** paused は、連携が切れて止まっている。stopped は、本人が止めた（戻らない）。 */
+  /** paused は、連携が切れて止まっている。stopped は、本人が止めたか、収入が切れて終わった（戻らない）。 */
   state: 'active' | 'paused' | 'stopped';
   stage: NoahCreateStage;
   cycle: number; plan: NoahCreatePlan | null; planBase: number; plannedAt: number; nextIndex: number;
@@ -120,7 +122,7 @@ export type NoahCreateRun = {
   /** 続けて、1 件も出なかった計画の数。 */
   emptyPlans: number;
   /** 止まった時刻と理由（paused と stopped）。動いている間は null。 */
-  stoppedAt: number | null; stopReason: 'owner' | 'instagram-link' | null;
+  stoppedAt: number | null; stopReason: 'owner' | 'instagram-link' | NoahCreateEndReason | null;
   /** 相手の側で許可が切れていた連携の印。同じ印のままの連携では、続けない・始め直さない。 */
   linkLost: string | null;
   /** 本人への知らせが、まだ届いていない。 */
@@ -181,6 +183,8 @@ export type NoahCreateStore = {
   run(runId: string): Promise<NoahCreateRun | null>;
   /** その人・その設計図の、一番新しい物（止めた物も含む）。 */
   latestRun(ownerId: string, blueprintId: string): Promise<NoahCreateRun | null>;
+  /** その人が、アカウントを止められて終わった物の設計図（全部の設計図から）。 */
+  stoppedBlueprints(ownerId: string): Promise<string[]>;
   /** revision が同じ時だけ保存し、1 つ進める。 */
   saveRun(run: NoahCreateRun): Promise<NoahCreateRun | null>;
   /** run を止め、予約の全部を止める。revision に関係なく、必ず勝つ。 */
@@ -234,9 +238,14 @@ export type NoahCreateDeps = {
   official(topic: NoahCreateOfficialTopic): NoahCreateOfficialVerdict;
   /**
    * 本人の任せ方を読む（lib/noah-trust.ts の種類。publish: 人に見える所へ出す、send: 応募・返信・納品を送る）。
-   * trust（任せる）の時だけ動く。ref は、投稿かコメントの番号。段を読むだけにし、出していないのに「知らせる」の行を作らない。
+   * trust（任せる）と tell（知らせる）の時だけ動く。ref は、投稿かコメントの番号。段を読むだけにし、出していないのに「知らせる」の行を作らない。
    */
   trust(input: { ownerId: string; runId: string; category: 'publish' | 'send'; ref: string }): Promise<NoahCreateTrustLevel>;
+  /**
+   * tell の時、出した・送ったと分かった後に 1 回だけ呼ぶ。投げても、もう一度は呼ばない（出した物は変わらない）。渡す側が、残して届ける。
+   * 無い間は、tell では出さない・送らない（仮の決め）。
+   */
+  told?: (input: { ownerId: string; runId: string; category: 'publish' | 'send'; ref: string }) => Promise<void>;
   notify(notice: NoahCreateNotice): Promise<void>;
   /** Broker と Wallet の門。操作の直前に、毎回通す。断られた時も、確かめられない時（投げた時）も、その操作はしない。 */
   authorize(act: NoahCreateAct): Promise<NoahCreateDecision>;
@@ -283,11 +292,11 @@ const REASONS: Readonly<Record<string, string>> = {
   'ai-label': 'AI の表示が無い', 'ad-label': '広告の表示が合わない', likeness: '実在の人か、ほかの人の作品に似ている', 'rate-limit': '1 日の上限を超える',
   'personal-info': '個人の情報がある', abuse: '人を悪く言う言葉がある', promise: 'お金や体の約束の言葉がある', late: '予定の時刻を過ぎた', stopped: '止まっていた',
   'result-unknown': '出たかどうかを確かめられない', 'not-ready': '用意ができなかった', 'gate-unknown': '許可を確かめられない', 'trust-unknown': '任せ方を確かめられない',
-  retry: 'SNS の口が止まっている', auth: 'SNS の連携が切れている',
+  'trust:tell': '出した事を知らせる用意がまだ無い', retry: 'SNS の口が止まっている', auth: 'SNS の連携が切れている',
 };
 const REASON_KINDS: readonly (readonly [string, string])[] = [
   ['official:never', 'SNS の公式の決まりで、自動ではできない'], ['official:', 'SNS の公式の決まりを、まだ確かめられていない'],
-  ['trust:', '任せ方が「任せる」になっていない'], ['denied:', '許可か予算の範囲を超える'], ['rejected:', 'SNS に断られた'],
+  ['trust:', '任せ方が、待たずに進める段になっていない'], ['denied:', '許可か予算の範囲を超える'], ['rejected:', 'SNS に断られた'],
 ];
 /** 画面に出す、出さなかった理由の 1 行。理由が無ければ null。知らない理由は、中身を見せずに短く言う。 */
 export function noahCreateReasonLine(reasons: readonly string[]): string | null {
@@ -313,7 +322,8 @@ export function noahCreateStage(run: NoahCreateRun | null, posts: readonly NoahC
 
 export type NoahCreateStart =
   | { ok: true; run: NoahCreateRun; created: boolean }
-  | { ok: false; reason: 'closed' | 'not-marked' }
+  /** account-stopped: 同じ SNS・売り場のアカウントを止められている（R-noah-job-create-06）。 */
+  | { ok: false; reason: 'closed' | 'not-marked' | 'account-stopped' }
   | { ok: false; reason: 'missing'; missing: ReturnType<typeof noahCreateMissing> };
 /** late は、出た物のうち予定から 5 分より遅れた数。maxDelayMs は一番大きい遅れ。more は、まだ残りがある。 */
 export type NoahCreateTick = { published: number; late: number; maxDelayMs: number; retried: number; skipped: number; needsOwner: number; unknown: number; paused: number; more: boolean };
@@ -351,7 +361,9 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     if (!deps.open) return { ok: false, reason: 'closed' };
     const kind = deps.kindFor(blueprintId);
     if (!kind) return { ok: false, reason: 'not-marked' };
-    const [link, mark, registrationMissing, ownerSteps, before] = await Promise.all([kind.link(ownerId), kind.linkMark?.(ownerId) ?? null, deps.registrationMissing(ownerId), deps.ownerSteps({ ownerId, blueprintId }), store.latestRun(ownerId, blueprintId)]);
+    const [stopped, link, mark, registrationMissing, ownerSteps, before] = await Promise.all([store.stoppedBlueprints(ownerId), kind.link(ownerId), kind.linkMark?.(ownerId) ?? null, deps.registrationMissing(ownerId), deps.ownerSteps({ ownerId, blueprintId }), store.latestRun(ownerId, blueprintId)]);
+    // 止められたアカウントの代わりを、同じ SNS に作らない。連携を求める前に返す。もう動いている物は、そのまま返す。
+    if (before?.state !== 'active' && noahCreatePlaceStopped(blueprintId, stopped)) return { ok: false, reason: 'account-stopped' };
     // 手元の記録では有効でも、相手に断られた連携のままなら、つなぎ直すまで始めない。
     const refused = before !== null && before.linkLost !== null && before.linkLost === mark;
     const missing = noahCreateMissing({ instagramLinked: link === 'linked' && !refused, ownerSteps, registrationMissing });
@@ -364,6 +376,8 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
         if (resumed) return { ok: true, run: resumed, created: false };
         continue;
       }
+      // 上で読んだ後に、止められて終わったかもしれない。
+      if (latest?.stopReason === 'account-stopped') return { ok: false, reason: 'account-stopped' };
       const run: NoahCreateRun = {
         id: uuid(), ownerId, blueprintId, state: 'active', stage: 'planning', cycle: 0, plan: null, planBase: 0, plannedAt: 0, nextIndex: 0,
         metrics: [], readAt: null, leaseUntil: 0, nextAdvanceAt: 0, failures: 0, emptyPlans: 0, stoppedAt: null, stopReason: null, linkLost: null, noticePending: false, createdAt: now(), revision: 1,
@@ -393,6 +407,10 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
   /** 任せ方の段。読めない時は null（動かさず、間をあける）。 */
   async function trustOf(category: 'publish' | 'send', input: { ownerId: string; runId: string; ref: string }): Promise<NoahCreateTrustLevel | null> {
     try { return await deps.trust({ ...input, category }) ?? null; } catch { return null; }
+  }
+  /** 出した・送った事を知らせる。知らせに失敗しても、出した物の記録は変えない。 */
+  async function told(input: { ownerId: string; runId: string; category: 'publish' | 'send'; ref: string }) {
+    try { await deps.told?.(input); } catch { /* 渡す側が残して届ける */ }
   }
   /** この仕事の、照合済みの着金。読めない時は null。 */
   async function reconciled(run: NoahCreateRun, posts: readonly NoahCreatePost[]): Promise<NoahCreateReconciled | null> {
@@ -530,7 +548,12 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     if (kind?.find && post.draft) try { result = await kind.find({ ownerId: post.ownerId, draft: post.draft, since: post.claimedAt! }); } catch { /* 分からないまま */ }
     if (result.found === true) {
       // 出た時刻は分からないので、遅れの数には入れない。
-      if (await settle({ state: 'published', externalId: result.externalId, publishedAt: post.claimedAt })) tick.published += 1;
+      if (await settle({ state: 'published', externalId: result.externalId, publishedAt: post.claimedAt })) {
+        tick.published += 1;
+        // 出した時の段は残っていない。今の段が trust と分かる時のほかは、知らせる。
+        const input = { ownerId: post.ownerId, runId: post.runId, ref: post.postId };
+        if (await trustOf('publish', input) !== 'trust') await told({ ...input, category: 'publish' });
+      }
     } else if (result.found === false) {
       if (await settle({ state: 'scheduled', nextAttemptAt: now() })) tick.retried += 1;
     } else if (!kind?.find || now() > post.publishAt + NOAH_CREATE_LATE_MS) {
@@ -573,7 +596,7 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     if (reasons.length) { if (await settle({ state: 'skipped', reasons })) tick.skipped += 1; return; }
     let decision: NoahCreateDecision | null = null;
     const level = await trustOf('publish', { ownerId, runId: run.id, ref: postId });
-    if (level !== null && level !== 'trust') { if (await settle({ state: 'needs-owner', reasons: [`trust:${level}`] })) tick.needsOwner += 1; return; }
+    if (level !== null && !noahCreateMayAct(level, deps.told)) { if (await settle({ state: 'needs-owner', reasons: [`trust:${level}`] })) tick.needsOwner += 1; return; }
     if (level) try { decision = await deps.authorize({ action: 'publish', ownerId, runId: run.id, blueprintId: run.blueprintId, postId, draft: live.draft }); } catch { /* 確かめられない時は出さず、間をあける */ }
     if (!decision) { if (await settle({ state: 'scheduled', nextAttemptAt: now() + backoff(live.attempts) })) tick.retried += 1; return; }
     if (decision.ok !== true) { if (await settle({ state: 'needs-owner', reasons: [`denied:${decision.reason}`.slice(0, 80)] })) tick.needsOwner += 1; return; }
@@ -584,10 +607,12 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     try { result = await kind.publish({ ownerId, draft: live.draft, stillAllowed }); } catch { result = { ok: false, kind: 'unknown', code: 'threw' }; }
     if (result.ok) {
       const publishedAt = now(), delay = Math.max(0, publishedAt - live.publishAt);
-      await settle({ state: 'published', externalId: result.externalId, publishedAt });
+      const settled = await settle({ state: 'published', externalId: result.externalId, publishedAt });
       tick.published += 1;
       tick.maxDelayMs = Math.max(tick.maxDelayMs, delay);
       if (delay > NOAH_CREATE_ON_TIME_MS) tick.late += 1;
+      // 自分で書けなかった時は、出たかを確かめた側（resolve）が知らせる。
+      if (settled && level === 'tell') await told({ ownerId, runId: run.id, category: 'publish', ref: postId });
     } else if (result.kind === 'retry') {
       if (await settle({ state: 'scheduled', nextAttemptAt: now() + backoff(live.attempts) })) tick.retried += 1;
     } else if (result.kind === 'auth') {
@@ -648,7 +673,7 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
   }
 
   const reply = createNoahCreateReplies({
-    deps, official: () => official('auto-reply'), trust: (input) => trustOf('send', input), pause,
+    deps, official: () => official('auto-reply'), trust: (input) => trustOf('send', input), told: (input) => told({ ...input, category: 'send' }), pause,
     dailyReplyLimit: deps.dailyReplyLimit ?? NOAH_CREATE_DAILY_REPLY_LIMIT, retryMs: MINUTE, dayStart: noahCreateDayStart, now, uuid,
   });
   return { start, stop, advance, advanceDue, publishDue, reply, view, income };
@@ -676,6 +701,7 @@ export function noahCreateMemoryStore(): NoahCreateStore {
     async latestRun(ownerId, blueprintId) {
       return copy([...runs.values()].filter((run) => run.ownerId === ownerId && run.blueprintId === blueprintId).at(-1) ?? null);
     },
+    async stoppedBlueprints(ownerId) { return [...new Set([...runs.values()].filter((run) => run.ownerId === ownerId && run.stopReason === 'account-stopped').map((run) => run.blueprintId))]; },
     async saveRun(run) {
       const current = runs.get(run.id);
       if (!current || current.revision !== run.revision || current.state === 'stopped') return null;

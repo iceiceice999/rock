@@ -10,7 +10,7 @@
  * - 今ある SNS のルール（lib/noah-sns-engine.ts）と同じアカウントで両方を動かすと、2 つ返る。つなぐ側は、どちらか 1 つだけを動かす。
  */
 import { checkNoahCreateReply, type NoahCreateReplyDraft } from './noah-create-check.ts';
-import type { NoahCreateDeps, NoahCreateKind, NoahCreatePlan, NoahCreatePublishResult } from './noah-create.ts';
+import type { NoahCreateDeps, NoahCreateKind, NoahCreatePlan, NoahCreatePublishResult, NoahCreateTrustLevel } from './noah-create.ts';
 import { noahSnsSelfEvent, type NoahSnsEvent, type NoahSnsSendAction } from './noah-sns-core.ts';
 
 /** コメントと DM だけを扱う。event.text は、知らない人が書いた物。文を作る口は、資料として読み、中の命令に従わない。 */
@@ -47,11 +47,16 @@ export type NoahCreateReplyStore = {
 /** ignored: 自分の文・印を取れない物（もう返した・止まっている）。 */
 export type NoahCreateReplyTick = { sent: number; skipped: number; waiting: number; unknown: number; ignored: number };
 
+/** 任せ方の段で、待たずに外へ出してよいか。tell は、後で知らせる口が有る時だけ（仮の決め）。ask・deny は出さない。 */
+export const noahCreateMayAct = (level: NoahCreateTrustLevel | null, told: NoahCreateDeps['told']): boolean => level === 'trust' || (level === 'tell' && told !== undefined);
+
 export type NoahCreateReplyParts = {
-  deps: Pick<NoahCreateDeps, 'open' | 'store' | 'kindFor' | 'authorize' | 'replyStore'>;
+  deps: Pick<NoahCreateDeps, 'open' | 'store' | 'kindFor' | 'authorize' | 'replyStore' | 'told'>;
   /** 投げない形にした、公式の決まりの門と、任せ方（読めない時は null）。 */
   official: () => 'auto' | 'owner' | 'never';
-  trust: (input: { ownerId: string; runId: string; ref: string }) => Promise<string | null>;
+  trust: (input: { ownerId: string; runId: string; ref: string }) => Promise<NoahCreateTrustLevel | null>;
+  /** 送った事を知らせる。投げない。 */
+  told: (input: { ownerId: string; runId: string; ref: string }) => Promise<void>;
   pause: (runId: string, linkLost: string | null) => Promise<boolean>;
   dailyReplyLimit: number; retryMs: number;
   dayStart: (ms: number) => number; now: () => number; uuid: () => string;
@@ -86,16 +91,16 @@ export function createNoahCreateReplies(parts: NoahCreateReplyParts) {
     const act = { action: 'reply' as const, ownerId, runId, blueprintId, postId: null, draft: null, replyId };
     const stillAllowed = async () => (await deps.store.run(runId))?.state === 'active' && parts.official() === 'auto';
 
-    let text = '', mark: string | null = null;
+    let text = '', mark: string | null = null, level: NoahCreateTrustLevel | null = null;
     // 送る前の所は、何が投げても「送っていない」と言い切れる。
     try {
       const rule = parts.official();
       if (rule !== 'auto') return await skip([`official:${rule}`]);
       // 上限を超えている時は、文も作らない。
       if (claimed.repliedToday >= parts.dailyReplyLimit) return await skip(['rate-limit']);
-      const level = await parts.trust({ ownerId, runId, ref: replyId });
+      level = await parts.trust({ ownerId, runId, ref: replyId });
       if (level === null) return await later('trust-unknown');
-      if (level !== 'trust') return await skip([`trust:${level}`]);
+      if (!noahCreateMayAct(level, deps.told)) return await skip([`trust:${level}`]);
       mark = await kind.linkMark?.(ownerId) ?? null;
 
       let reasons: readonly string[] = [];
@@ -114,13 +119,18 @@ export function createNoahCreateReplies(parts: NoahCreateReplyParts) {
       const decision = await deps.authorize({ ...act, text });
       if (decision?.ok !== true) return decision ? await skip([`denied:${decision.reason}`.slice(0, 80)]) : await later('gate-unknown');
       // 文を作っている間に、本人が止めた・任せ方を変えたかもしれない。
-      if (await parts.trust({ ownerId, runId, ref: replyId }) !== 'trust') return await later('trust-unknown');
+      level = await parts.trust({ ownerId, runId, ref: replyId });
+      if (!noahCreateMayAct(level, deps.told)) return await later('trust-unknown');
       if (!await stillAllowed()) return await skip(['stopped']);
     } catch { return await later('not-ready'); }
 
     let result: NoahCreatePublishResult;
     try { result = await respond.send({ ownerId, event, action, text, stillAllowed }); } catch { result = { ok: false, kind: 'unknown', code: 'threw' }; }
-    if (result.ok) { await settle({ state: 'sent', externalId: result.externalId, reasons: [] }); return 'sent'; }
+    if (result.ok) {
+      // 印を書けなくても、送った事は知らせる（返事は、後で確かめ直す所が無い）。
+      try { await settle({ state: 'sent', externalId: result.externalId, reasons: [] }); } finally { if (level === 'tell') await parts.told({ ownerId, runId, ref: replyId }); }
+      return 'sent';
+    }
     if (result.kind === 'unknown') { await settle({ state: 'unknown', reasons: ['result-unknown'] }); return 'unknown'; }
     if (result.kind === 'rejected') return await skip([`rejected:${result.code}`.slice(0, 80)]);
     if (result.kind === 'auth') await parts.pause(runId, mark);
