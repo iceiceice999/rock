@@ -67,6 +67,8 @@ export async function world(t, servers, options = {}) {
       ...(config.marketPhase ?? options.marketPhase ? { marketPhase: config.marketPhase ?? options.marketPhase } : {}),
       // 詳細のデータの書き出し（NOAH_DETAIL_EXPORT）。渡した時だけ開く。
       ...(config.detailExportOpen ?? options.detailExportOpen ? { detailExportOpen: true } : {}),
+      // 詳細の「この Agent のデータ」（NOAH_OPEN_DATA）。渡した時だけ開く。
+      ...(config.openDataOpen ?? options.openDataOpen ? { openDataOpen: true } : {}),
     };
     const api = createNoahConnectApi(deps), planApi = createNoahConnectPlanApi(deps), askApi = createNoahAskApi(deps);
     const send = async (handler, method, path, body, headers) => {
