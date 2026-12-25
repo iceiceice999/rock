@@ -13,7 +13,9 @@ const MAX_BODY = 8192;
 /** ブラウザだけの本人（Cookie の保存先）は、本人確認の書類を置けない（NOAH_PROFILE_SIGNED_IN_GROUPS の「本人確認」と同じ）。 */
 const browserOnly = (user: string) => user.startsWith('noah-browser:');
 
-export function createNoahIdentitySealApi(deps: { store: NoahIdentitySealStore; keys: NoahSealPublicKey[]; enabled: boolean; authenticate: (request: Request) => Promise<string> }) {
+export function createNoahIdentitySealApi(deps: { store: NoahIdentitySealStore; keys: NoahSealPublicKey[]; enabled: boolean; authenticate: (request: Request) => Promise<string>;
+  /** 任せ方の「身分証」の段（R-noah-registration-agent-07）。任せ方が閉じている時・読めない時は「たずねる」。 */
+  stage?: (owner: string) => Promise<string> }) {
   /** 設定が on・公開鍵が 1 つ以上・置き場所がある時だけ開く。 */
   const open = deps.enabled && deps.store.available && deps.keys.length > 0;
   async function state(user: string) {
@@ -22,6 +24,7 @@ export function createNoahIdentitySealApi(deps: { store: NoahIdentitySealStore; 
       available: true, ownerScope: await ownerScopeFor(user), keys: [{ kid: key.kid, jwk: key.jwk }],
       consentVersion: NOAH_SEAL_CONSENT_VERSION, consentText: NOAH_SEAL_CONSENT_TEXT,
       seals: await deps.store.list(user), handovers: await deps.store.handovers.recent(user, 20),
+      stage: await deps.stage?.(user).catch(() => 'ask') ?? 'ask',
       // 先に出しておいた、まだ使っていない許可（登録先と期限だけ。署名は返さない）。
       permits: await deps.store.permits.list(user),
     };

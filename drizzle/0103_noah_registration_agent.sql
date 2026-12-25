@@ -1,5 +1,5 @@
--- Noah: 登録エージェントの続き（審議 noah-registration-agent の W-1・W-8・W-10。2026-12-25）。
--- Noah registration agent: expiry notices of sealed numbers, one-time owner permits, and the owner's state at each venue. Additive only.
+-- Noah: 登録エージェントの続き（審議 noah-registration-agent の W-1・W-10。2026-12-25）。
+-- Noah registration agent: expiry notices of sealed numbers, and one-time owner permits. Additive only.
 -- 足すだけの migration。今ある表・列・行は変えない。値（番号・氏名など）は、どの表にも入れない。番号 0103 は仮。
 
 -- 期限の 30 日前の知らせを、期限ごとに 1 回にするための印。封 1 つに、期限は 1 つ。
@@ -27,23 +27,3 @@ CREATE TABLE IF NOT EXISTS noah_identity_permits (
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_identity_permits_owner ON noah_identity_permits(owner_id, seal_id, destination, expires_at);
---> statement-breakpoint
--- 本人ごとの、売り場の状態。同じ本人・同じ売り場に 1 行だけ（同時に来た登録は、1 つだけが進む）。
--- registering: 登録を頼んだ。usable: 使える。unknown: 結果が分からない（送り直さない）。waiting: 相手が止まっていて、next_at を待つ。resting: 3 回だめで、その売り場だけ休む。
-CREATE TABLE IF NOT EXISTS noah_owner_venues (
-  owner_id TEXT NOT NULL,
-  venue TEXT NOT NULL CHECK (length(venue) BETWEEN 1 AND 80),
-  state TEXT NOT NULL CHECK (state IN ('registering', 'usable', 'unknown', 'waiting', 'resting')),
-  job_id TEXT NOT NULL,
-  agent_id TEXT,
-  attempts INTEGER NOT NULL CHECK (attempts BETWEEN 1 AND 3),
-  next_at INTEGER,
-  woke_at INTEGER,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  PRIMARY KEY (owner_id, venue)
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS noah_owner_venues_job ON noah_owner_venues(job_id);
---> statement-breakpoint
-CREATE INDEX IF NOT EXISTS noah_owner_venues_due ON noah_owner_venues(state, next_at);

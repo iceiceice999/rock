@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 371,
+    "tableCount": 370,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 294,
+    "tableCount": 293,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -181,7 +181,6 @@
       "noah_link_page_stats",
       "noah_maintenance_requests",
       "noah_mandates",
-      "noah_owner_venues",
       "noah_package_connections",
       "noah_package_evidence",
       "noah_package_steps",
@@ -492,7 +491,6 @@
           "noah_link_page_stats",
           "noah_maintenance_requests",
           "noah_mandates",
-          "noah_owner_venues",
           "noah_package_connections",
           "noah_package_evidence",
           "noah_package_steps",
@@ -604,7 +602,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 216
+        "tableCount": 215
       },
       {
         "id": "marketplace",
@@ -838,7 +836,6 @@
         "noah_link_page_stats",
         "noah_maintenance_requests",
         "noah_mandates",
-        "noah_owner_venues",
         "noah_package_connections",
         "noah_package_evidence",
         "noah_package_steps",
@@ -973,7 +970,7 @@
         "work_jobs"
       ],
       "expectedAppliedThrough": "0103_noah_registration_agent.sql",
-      "tableCount": 294,
+      "tableCount": 293,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

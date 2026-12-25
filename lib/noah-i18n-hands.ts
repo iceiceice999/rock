@@ -97,4 +97,9 @@ export const NOAH_HANDS_MESSAGES = {
   '登録の画面を開く': ['Open the sign-up screen', '打开注册页面', '등록 화면 열기', 'Abrir la pantalla de registro', 'فتح شاشة التسجيل'],
   '登録情報の保存と再利用の同意': ['Consent to store and reuse your details', '同意保存并复用登记信息', '등록 정보 저장·재사용 동의', 'Consentimiento para guardar y reutilizar tus datos', 'الموافقة على حفظ بياناتك وإعادة استخدامها'],
   'eSIM の利用、または最初の入金までの試し': ['An active eSIM, or the trial until your first payment arrives', '使用 eSIM，或处于首次到账前的试用期', 'eSIM 이용 또는 첫 입금 전까지의 체험', 'Una eSIM activa o la prueba hasta tu primer cobro', 'شريحة eSIM مفعّلة، أو الفترة التجريبية حتى أول دفعة تصلك'],
+  '登録済み・使えます': ['Registered and ready to use', '已注册，可以使用', '등록 완료, 사용할 수 있음', 'Registrado y listo para usar', 'مسجَّل وجاهز للاستخدام'],
+  '登録を進めています': ['Registration in progress', '正在注册', '등록 진행 중', 'Registro en curso', 'التسجيل جارٍ'],
+  '登録できたか、確かめてください': ['Please check whether the registration went through', '请确认是否注册成功', '등록되었는지 확인해 주세요', 'Comprueba si el registro se completó', 'يرجى التحقق من اكتمال التسجيل'],
+  '登録を休んでいます': ['Registration paused', '注册已暂停', '등록을 쉬는 중', 'Registro en pausa', 'التسجيل متوقف مؤقتًا'],
+  '登録できませんでした': ['Registration failed', '注册失败', '등록하지 못했습니다', 'No se pudo registrar', 'تعذّر التسجيل'],
 } as const;

@@ -230,13 +230,13 @@ const market = (id, extra = {}) => ({
   executorName: 'Noah', executorOrigin: 'https://browser.example.com', execution: 'browser', identityBasis: { text: '本人確認書類の提出が必要です。', source: `https://${id}.example.com/help`, checkedOn: new Date().toISOString().slice(0, 10) },
   fields: [{ key: 'email', label: 'メール', type: 'email', profileField: 'email', required: true, maxLength: 200 }, { key: 'passport', label: '旅券の番号', type: 'text', seal: 'number', required: true, maxLength: 12 }], ...extra,
 });
-async function registration({ providers = [market('one')], profile = {}, state = 'failed', here = true } = {}) {
+async function registration({ providers = [market('one')], profile = {}, state = 'failed', here = true, stage } = {}) {
   const posts = [], signer = memorySigner(), owner = await ownerScopeFor('alice');
   const signers = here ? Object.fromEntries(await Promise.all(SEALS.map(async seal => [seal.id, await signer.createSealSigner(owner, seal.id)]))) : {};
   const vault = { ...emptyNoahProfile(), available: true, ownerScope: await ownerScopeFor('alice'), revision: 3, reuseEnabled: true, fields: { email: 'alice@example.test' }, consents: [{ version: PROFILE_CONSENT_VERSION, at: Date.now(), action: 'save', fields: ['email'], documents: [] }], ...profile };
   const ui = screen({ now: Date.now(), signer, modules: { '@/lib/noah-identity-seal': sealFormat }, fetch: async r => {
     if (r.url === '/api/noah/profile') return { body: vault };
-    if (r.url === '/api/noah/profile/seal') return { body: { available: true, seals: SEALS, handovers: [] } };
+    if (r.url === '/api/noah/profile/seal') return { body: { available: true, seals: SEALS, handovers: [], stage } };
     if (r.url.startsWith('/api/noah/registration')) {
       if (r.method === 'POST') { posts.push(r.body); return { body: { job: { id: r.body.id, providerName: 'one', providerOrigin: 'https://one.example.com', state, expiresAt: Date.now() + 1000, verificationUrl: null, returnTo: '/noah' } } }; }
       return { body: { providers } };
@@ -326,4 +326,14 @@ void test('W-10: 本人が押した時だけ、登録先ごとに 1 回分の許
   const other = world(t, { signer: memorySigner({ broken: true }) });
   await deposit(await openSettings(other), {}, 'この端末に鍵を置けない');
   assert.deepEqual(await other.seals.list('alice'), []);
+});
+
+void test('W-3: 任せ方が「任せる」「知らせる」の人は、選ぶために押す回数が 0。「たずねる」・読めない時は、本人が選ぶ', async () => {
+  for (const [stage, sealId] of [['trust', SEALS[0].id], ['tell', SEALS[0].id], ['ask', undefined], [undefined, undefined]]) {
+    const r = await registration({ stage });
+    assert.equal(r.choice().props.value, sealId ?? '', String(stage));
+    assert.equal(r.posts.length, 0, '選んであるだけでは、何も送らない');
+    await r.send();
+    assert.equal(r.posts[0].profile.sealId, sealId, String(stage));
+  }
 });

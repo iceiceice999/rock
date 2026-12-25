@@ -11,7 +11,7 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
-  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandMandate, type HandName,
+  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, noahVenue, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
 import type { HandRegistration } from './noah-hands-registration.ts';
@@ -28,6 +28,8 @@ export type NoahHandsApiDeps = {
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
   /** 確かめた登録先（ID と要る段）。 */
   destinations: () => { id: string; level: HandLevel }[];
+  /** 本人ごとの、売り場の状態（登録を頼んだ売り場だけ。VenueState）。無い時・読めない時は、画面に出さない。 */
+  venues?: (owner: string) => Promise<Record<string, string>>;
   /** 本人がする登録に渡す物（登録先の名前・登録の画面・そろえてある項目の名前。値は入れない）。無い時は、画面に出さない。 */
   handoff?: (destination: string) => RegistrationHandoff | null;
   /** 登録情報が足りずに止まった手の、今足りない項目の名前（値は入れない）。無い時は、画面に出さない。 */
@@ -67,6 +69,7 @@ const BRAKE_SCOPE = /^(?:all|destination:[a-z0-9][a-z0-9_-]{0,79}|owner:[^\s]{1,
 const REGISTRATION_OPEN_MS = 86_400_000;
 const int = (value: unknown, min: number, max: number, message: string) => (Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max ? value as number : fail(message));
 
+const venueOf = (id: string, venues: Record<string, string>): string | undefined => { const venue = noahVenue(id)?.id; return venue && Object.hasOwn(venues, venue) ? venues[venue] : undefined; };
 export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   const now = deps.now ?? Date.now, uuid = deps.uuid ?? (() => crypto.randomUUID());
   const known = () => new Map<string, HandLevel>([...Object.keys(NOAH_HAND_SOURCES).map((id) => [id, 'none'] as const), ...deps.destinations().map((d) => [d.id, d.level] as const)]);
@@ -81,11 +84,12 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const plan = agentId ? (await deps.agents.get(owner, agentId).catch(() => null))?.plan : undefined;
     const mandates = (await deps.store.mandates(owner)).filter((m) => !agentId || m.agentId === agentId);
     const calls = await deps.store.recent(owner, L.recentCalls, agentId ?? undefined), missing = await missingItems(owner, calls);
+    const venues = await deps.venues?.(owner).catch(() => ({})) as Record<string, string> | undefined ?? {};
     return {
       open: true, ownerScope,
       ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
       ...(agentId ? { agentHands: designHands(plan?.hands) ?? [] } : {}),
-      destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}) })),
+      destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}), ...(venueOf(id, venues) ? { venue: venueOf(id, venues) } : {}) })),
       mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: NOAH_MANDATE_ACK_TEXT },
       limits: {
         sendsPerDayDefault: L.sendsPerDayDefault, sendsPerDayMax: L.sendsPerDayMax, signupsPerMonthDefault: L.signupsPerMonthDefault,

@@ -14,13 +14,14 @@ import { createNoahHandsApi } from './noah-hands-api';
 import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationNeedsImage, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { noahRewardOrder } from './noah-reward-lens-server';
-import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
-import { handRegistration } from './noah-hands-registration';
+import { createNoahHandsRunner, type NoahHandsRunnerDeps, type StandingHands } from './noah-hands-runner';
+import { esimCloudAccessStore } from './esim-cloud-access';
+import { noahFirstEarningStore } from './noah-first-earning';
+import { handNeedsRegistration, handRegistration, handSeat, withHandSeat, type HandRegistration } from './noah-hands-registration';
+import { ownerVenueStates, type RegistrationAfterParts } from './noah-registration-after';
 import { createNumberChooser } from './noah-hands-number';
-import { noahIdentitySealEnabled, noahIdentitySealStore } from './noah-identity-seal-server';
+import { noahIdentitySealEnabled, noahIdentitySealStore, noahIdentityStage } from './noah-identity-seal-server';
 import { agentRegistrationFields } from './noah-registration-contract';
-import { noahTrustDecide, type NoahTrustDecision } from './noah-trust';
-import { createNoahTrustStore } from './noah-trust-store';
 import { createNoahHandsStore } from './noah-hands-store';
 import { personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
@@ -55,10 +56,9 @@ export function noahDoveOpen() {
   try { return config().NOAH_STANDING === 'on' && noahDoveParts(database()) !== null; } catch { return false; }
 }
 
-function registrationProviders(): { providers: ConfiguredRegistration[]; runtime: ReturnType<typeof noahRegistrationRuntime> } {
+function registrationProviders(): ConfiguredRegistration[] {
   const runtime = noahRegistrationRuntime();
-  const providers = [...parseRegistrationProviders(config().NOAH_REGISTRATION_PROVIDERS).filter((p) => p.execution !== 'browser' && !runtime.providers.some((v) => v.id === p.id)), ...runtime.providers];
-  return { providers, runtime };
+  return [...parseRegistrationProviders(config().NOAH_REGISTRATION_PROVIDERS).filter((p) => p.execution !== 'browser' && !runtime.providers.some((v) => v.id === p.id)), ...runtime.providers];
 }
 function destinations(providers: ConfiguredRegistration[]): { id: string; level: HandLevel; numberOnly: boolean }[] {
   return providers.flatMap((p) => { const level = registrationDestinationLevel(p); return level === null ? [] : [{ id: p.id, level, numberOnly: !registrationNeedsImage(p) }]; });
@@ -71,13 +71,28 @@ function destinations(providers: ConfiguredRegistration[]): { id: string; level:
 async function registrationJobKey(token: string, owner: string, jobId: string) {
   return (await registrationFingerprint(token, { purpose: 'noah-hands-registration', owner, job: jobId })).slice(0, 64);
 }
+/** 下の要求は、画面から来た物ではない。登録を実行する役にも、本人がだれかを渡す（渡さないと、サインインが無いと読まれて止まる）。 */
+function registrationAs(owner: string) {
+  const runtime = noahRegistrationRuntime(async () => owner);
+  return { executor: runtime.executor, accountStates: runtime.accountStates };
+}
+/** 手が頼んだ登録の結果を尋ねる（今ある入口の GET。登録は送らない）。 */
+function registrationCheck(providers: ConfiguredRegistration[]) {
+  return async (owner: string, jobId: string) => {
+    const token = config().NOAH_REGISTRATION_AGENT_TOKEN;
+    if (typeof token !== 'string' || token.length < 32) return;
+    const api = createNoahRegistrationApi({ ...registrationAs(owner), db: database(), providers, token, waitUntil });
+    const response = await api(new Request(`${ORIGIN}/api/noah/registration?job=${encodeURIComponent(jobId)}`, { headers: { 'X-Noah-Registration-Key': await registrationJobKey(token, owner, jobId), [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) } }));
+    await response.body?.cancel();
+  };
+}
 /** 今ある登録の入口を、本人として呼ぶ（値は渡さない。項目の名前と版だけ）。本人の「毎回確かめる」は越えない（confirmed: false）。 */
-function registrationStart(providers: ConfiguredRegistration[], runtime: ReturnType<typeof noahRegistrationRuntime>): RegistrationStartCall | null {
+function registrationStart(providers: ConfiguredRegistration[]): RegistrationStartCall | null {
   const token = config().NOAH_REGISTRATION_AGENT_TOKEN;
   if (typeof token !== 'string' || token.length < 32) return null;
   return async (owner, body) => {
     const api = createNoahRegistrationApi({
-      db: database(), providers, executor: runtime.executor, accountStates: runtime.accountStates, token, waitUntil,
+      ...registrationAs(owner), db: database(), providers, token, waitUntil,
       resolveProfile: registrationProfileResolver(noahProfileStore(), async () => owner, false, noahIdentitySealEnabled() ? noahIdentitySealStore() : undefined),
     });
     const key = await registrationJobKey(token, owner, String(body.id));
@@ -91,28 +106,27 @@ function registrationStart(providers: ConfiguredRegistration[], runtime: ReturnT
 }
 
 /**
- * 身分証の番号を出す時の、本人の任せ方の段（R-noah-registration-agent-07）。「任せる」「知らせる」は待たずに入れる。「たずねる」は入れずに、本人へ画面を渡す。
- * 任せ方の設定（NOAH_TRUST）が閉じている間は、本人が先に出した 1 回分の許可と、委任状の範囲だけで決める。読めない時は「たずねる」。
+ * 登録エージェントが付いているか（読むだけ）。eSIM の人かは lib/noah-ark-server.ts と同じ listActive、試しの人かは初回の売上の状態で見る。
+ * 初回の売上（NOAH_FIRST_EARNING）が閉じている間は、試しの人はいない。
  */
-const numberStage = (db: D1Database) => async (owner: string): Promise<NoahTrustDecision> => {
-  if (config().NOAH_TRUST !== 'on') return 'tell';
-  const setting = await createNoahTrustStore({ db }).setting(owner, 'identity');
-  return noahTrustDecide({ category: 'identity', level: setting?.level ?? null });
+const registrationSeat = (owner: string) => handSeat(
+  async () => (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
+  async () => (config().NOAH_FIRST_EARNING === 'true' ? noahFirstEarningStore(database()).status(await ownerScopeFor(owner), Date.now()) : null),
+);
+/** 登録エージェントが付いていて、その手に要る項目がそろっているか（門・手の記録の画面・端末へ渡す直前が、同じ物を見る）。 */
+export const registrationNeeds = (providers: ConfiguredRegistration[]) => async (owner: string, hand: HandName, id: string): Promise<HandRegistration> => {
+  if (!handNeedsRegistration(hand)) return { attached: true, missing: [] };
+  const [{ profile }, seat] = await Promise.all([noahProfileStore().load(owner), registrationSeat(owner)]);
+  return withHandSeat(handRegistration(profile, hand, providers.find((p) => p.id === id)?.fields), seat);
 };
 
-/** 登録情報に、その手に要る項目がそろっているか（門と、手の記録の画面が同じ物を見る）。 */
-const registrationNeeds = (providers: ConfiguredRegistration[]) => async (owner: string, hand: HandName, id: string) =>
-  handRegistration((await noahProfileStore().load(owner)).profile, hand, providers.find((p) => p.id === id)?.fields);
-
-/** 続けて任せる本体に渡す手（閉じている時は undefined）。 */
-export function noahHandsRunner(db: D1Database): StandingHands | undefined {
-  if (!noahHandsOpen()) return undefined;
-  const { providers, runtime } = registrationProviders();
+/** 手を動かす役に渡す部品。 */
+function runnerDeps(db: D1Database, providers: ConfiguredRegistration[]): NoahHandsRunnerDeps {
   const known = destinations(providers);
   const profiles = noahProfileStore();
   const dove = noahDoveParts(db);
   const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? readVenuePublicPage : null;
-  return createNoahHandsRunner({
+  return {
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
     // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
     rule: ruleFor(known),
@@ -121,12 +135,13 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       'registration.start': createRegistrationExecutor({
-        providers, start: registrationStart(providers, runtime),
+        providers, start: registrationStart(providers),
         profile: async (owner, provider) => {
           const { profile } = await profiles.load(owner);
           return { revision: profile.revision, fields: agentRegistrationFields(provider.fields, profile.fields).map((f) => f.key) };
         },
-        identity: noahIdentitySealEnabled() ? createNumberChooser({ seals: noahIdentitySealStore(), stage: numberStage(db) }) : undefined,
+        // 任せ方が閉じている間は、委任状の範囲と、本人が先に出した 1 回分の許可で決める。
+        identity: noahIdentitySealEnabled() ? createNumberChooser({ seals: noahIdentitySealStore(), stage: noahIdentityStage('tell') }) : undefined,
       }),
     },
     destination: (hand, id) => {
@@ -141,7 +156,17 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
       const { profile } = await profiles.load(owner);
       return registrationOwnerSetting(profile, `registration:${provider.id}`, await sha256Hex(canonicalJson(provider)));
     },
-  });
+  };
+}
+/** 続けて任せる本体に渡す手（閉じている時は undefined）。 */
+export function noahHandsRunner(db: D1Database): StandingHands | undefined {
+  return noahHandsOpen() ? createNoahHandsRunner(runnerDeps(db, registrationProviders())) : undefined;
+}
+/** 登録の後（lib/noah-registration-after.ts）が、結果を尋ねる・頼み直す時に使う部品。閉じている時は null。 */
+export function noahRegistrationAfterParts(db: D1Database): RegistrationAfterParts | null {
+  if (!noahHandsOpen()) return null;
+  const providers = registrationProviders();
+  return { runner: runnerDeps(db, providers), check: registrationCheck(providers) };
 }
 
 /** 入口（/api/noah/hands）。 */
@@ -153,7 +178,7 @@ export function noahHandsService() {
   if (!noahHandsOpen()) return closed;
   try {
     const db = database();
-    const { providers } = registrationProviders();
+    const providers = registrationProviders();
     const dove = noahDoveParts(db);
     return createNoahHandsApi({
       open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? {
@@ -171,6 +196,7 @@ export function noahHandsService() {
         },
       },
       destinations: () => destinations(providers),
+      venues: (owner) => ownerVenueStates(db, owner, Date.now()),
       registration: registrationNeeds(providers),
       handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
       registrationKey: (() => {

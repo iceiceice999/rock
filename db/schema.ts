@@ -4677,7 +4677,7 @@ export const noahIdentityHandovers = sqliteTable('noah_identity_handovers', {
   index('noah_identity_handovers_seal').on(t.ownerId, t.destination, t.sealId),
 ]);
 
-// 登録エージェントの続き（期限の知らせの印・本人の署名の許可・本人ごとの売り場の状態）。値は入れない。DDL は drizzle/0103_noah_registration_agent.sql。
+// 登録エージェントの続き（期限の知らせの印・本人の署名の許可）。値は入れない。DDL は drizzle/0103_noah_registration_agent.sql。
 export const noahIdentitySealNotices = sqliteTable('noah_identity_seal_notices', {
   sealId: text('seal_id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),
@@ -4696,23 +4696,6 @@ export const noahIdentityPermits = sqliteTable('noah_identity_permits', {
   usedJob: text('used_job'),
   usedAt: integer('used_at'),
 }, (t) => [index('noah_identity_permits_owner').on(t.ownerId, t.sealId, t.destination, t.expiresAt)]);
-export const noahOwnerVenues = sqliteTable('noah_owner_venues', {
-  ownerId: text('owner_id').notNull(),
-  venue: text('venue').notNull(),
-  state: text('state').notNull(),
-  jobId: text('job_id').notNull(),
-  agentId: text('agent_id'),
-  attempts: integer('attempts').notNull(),
-  nextAt: integer('next_at'),
-  wokeAt: integer('woke_at'),
-  createdAt: integer('created_at').notNull(),
-  updatedAt: integer('updated_at').notNull(),
-}, (t) => [
-  primaryKey({ columns: [t.ownerId, t.venue] }),
-  uniqueIndex('noah_owner_venues_job').on(t.jobId),
-  index('noah_owner_venues_due').on(t.state, t.nextAt),
-  check('noah_owner_venues_state', sql`${t.state} IN ('registering', 'usable', 'unknown', 'waiting', 'resting')`),
-]);
 
 // Eve の精度の記録（作業票 295）。中身は入れない。DDL は drizzle/0097_eve_build_events.sql。
 export const eveBuildEvents = sqliteTable('eve_build_events', {

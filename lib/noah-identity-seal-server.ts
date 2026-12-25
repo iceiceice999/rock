@@ -7,6 +7,8 @@ import { parseSealPublicKeys } from './noah-identity-seal';
 import { createNoahIdentitySealStore } from './noah-identity-seal-store';
 import { createNoahIdentitySealApi } from './noah-identity-seal-api';
 import { createNoahIdentitySealKeeper } from './noah-identity-seal-keep';
+import { noahTrustDecide, type NoahTrustDecision } from './noah-trust';
+import { createNoahTrustStore } from './noah-trust-store';
 import { noahPushService } from './noah-push-server';
 
 export const noahSealPublicKeys = () => parseSealPublicKeys(sealKeys);
@@ -18,8 +20,17 @@ export function noahIdentitySealStore() {
   const config = env as unknown as { BUCKET?: R2Bucket; DB?: D1Database };
   return createNoahIdentitySealStore({ bucket: config.BUCKET, db: config.DB, keys: noahSealPublicKeys() });
 }
+/**
+ * 身分証の番号を出す時の、本人の任せ方の段（R-noah-registration-agent-07）。「任せる」「知らせる」は待たずに入れ、「たずねる」は本人が選ぶ・入れる。読めない時は「たずねる」。
+ * closed は、任せ方の設定（NOAH_TRUST）が閉じている間の答え。
+ */
+export const noahIdentityStage = (closed: NoahTrustDecision) => async (owner: string): Promise<NoahTrustDecision> => {
+  const config = env as unknown as { NOAH_TRUST?: string; DB?: D1Database };
+  if (config.NOAH_TRUST !== 'on' || !config.DB) return closed;
+  try { return noahTrustDecide({ category: 'identity', level: (await createNoahTrustStore({ db: config.DB }).setting(owner, 'identity'))?.level ?? null }); } catch { return 'ask'; }
+};
 export const noahIdentitySealApi = () => createNoahIdentitySealApi({
-  store: noahIdentitySealStore(), keys: noahSealPublicKeys(), enabled: noahIdentitySealEnabled(), authenticate: requestUser,
+  store: noahIdentitySealStore(), keys: noahSealPublicKeys(), enabled: noahIdentitySealEnabled(), authenticate: requestUser, stage: noahIdentityStage('ask'),
 });
 /**
  * 期限の知らせと掃除（毎分の合図から）。公開鍵のファイルが空の間は、預けた物が 1 つも無いので、D1 に触らない。

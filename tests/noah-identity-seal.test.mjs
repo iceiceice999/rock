@@ -218,7 +218,7 @@ void test('deposit stores only sealed objects; no plaintext number in any input,
   const done = await f.deposit('alice');
   assert.equal(done.status, 200);
   assert.deepEqual(done.body.seals.map(s => [s.kind, s.country, s.expiresOn]), [['passport', 'JP', '2031-01-01']]);
-  assert.deepEqual(Object.keys(done.body).sort((a, b) => a.localeCompare(b)), ['available', 'consentText', 'consentVersion', 'handovers', 'keys', 'ownerScope', 'permits', 'seals']);
+  assert.deepEqual(Object.keys(done.body).sort((a, b) => a.localeCompare(b)), ['available', 'consentText', 'consentVersion', 'handovers', 'keys', 'ownerScope', 'permits', 'seals', 'stage']);
   assert.deepEqual(Object.keys(done.body.seals[0]).sort((a, b) => a.localeCompare(b)), ['country', 'createdAt', 'expiresOn', 'id', 'kind']);
   const all = everything(f);
   let leaks = 0;

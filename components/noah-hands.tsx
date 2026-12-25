@@ -17,7 +17,7 @@ type HandsView = {
   open: true; ownerScope: string;
   ledger: { name: string; kind: string; status: string; label: string; summary: string }[];
   agentHands?: string[];
-  destinations: { id: string; level: Level; label: string; needsAck?: boolean }[];
+  destinations: { id: string; level: Level; label: string; needsAck?: boolean; venue?: string }[];
   device?: { id: string; name: string; lastSeenAt: number | null } | null;
   proposals?: { callId: string; venue: string; url: string; message: string; price: number; due: string; expiresAt: number }[];
   dove?: { waiting: number; unknown: number; sentToday: number };
@@ -32,6 +32,8 @@ const STATE_LABEL: Record<string, string> = { claimed: '動かしています', 
 /** 操作の後に読んだ時刻（描く時には呼ばない）。 */
 const clock = () => Date.now();
 
+/** 登録を頼んだ売り場の、今の状態（lib/noah-registration-after.ts の VenueState）。 */
+const VENUE_LABELS: Readonly<Record<string, string>> = { usable: '登録済み・使えます', registering: '登録を進めています', check: '登録できたか、確かめてください', resting: '登録を休んでいます', failed: '登録できませんでした' };
 export default function NoahHands({ personalAgentId }: { personalAgentId: string }) {
   const { t, locale } = useNoahLocale();
   const [view, setView] = useState<HandsView | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
@@ -128,7 +130,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         {(Object.keys(LEVEL_LABEL) as Level[]).map(value => <option key={value} value={value}>{t(LEVEL_LABEL[value])}</option>)}
       </select></label>
       <p className={styles.note}>{t('相手: 今、確かめた相手の全部')}</p>
-      <ul>{view.destinations.map(d => <li key={d.id}>{d.label}</li>)}</ul>
+      <ul>{view.destinations.map(d => <li key={d.id}>{d.label}{d.venue && VENUE_LABELS[d.venue] ? ` · ${t(VENUE_LABELS[d.venue])}` : ''}</li>)}</ul>
       <label className={styles.check}><input type="checkbox" checked={future === 'auto'} disabled={pending}
         onChange={event => { setFuture(event.target.checked ? 'auto' : 'ask'); setAgreed(false); }} />{t('同意の後に Noah が足した相手にも、聞かずに進める（本人確認の書類を渡す相手は、1 回だけ知らせます）')}</label>
       <label>{t('24 時間の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>

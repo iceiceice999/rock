@@ -68,6 +68,7 @@ import * as speciesFaces from '../../../lib/noah-species.ts';
 import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
 import * as engineeringEve from '../../../lib/noah-engineering-eve.ts';
 import * as noahHandoff from '../../../lib/noah-handoff.ts';
+import * as noahHandsRegistration from '../../../lib/noah-hands-registration.ts';
 // Pain/SNS の no-match 表示が共有する純粋な入口判定を、カスタム画面台でも実物のまま渡す。
 import * as makeEntry from '../../../lib/noah-make-entry.ts';
 // X likes settings only reads the consent constant in the screen; keep the
@@ -121,7 +122,9 @@ export function screen(options = {}) {
       const instance = current, index = instance.cursor++;
       if (!(index in instance.slots)) instance.slots[index] = { value: typeof initial === 'function' ? initial() : initial };
       const slot = instance.slots[index];
-      return [slot.value, (next) => { const value = typeof next === 'function' ? next(slot.value) : next; if (!Object.is(value, slot.value)) { slot.value = value; dirty = true; } }];
+      // React と同じく、書き換える関数は、描き直しても同じ物を返す（useEffect の deps に入れられる）。
+      slot.set ??= (next) => { const value = typeof next === 'function' ? next(slot.value) : next; if (!Object.is(value, slot.value)) { slot.value = value; dirty = true; } };
+      return [slot.value, slot.set];
     },
     useRef(initial) { const instance = current, index = instance.cursor++; return (instance.slots[index] ??= { current: initial }); },
     useEffect(run, deps) {
@@ -363,6 +366,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;
       if (id === '@/lib/noah-handoff') return noahHandoff;
+      if (id === '@/lib/noah-hands-registration') return noahHandsRegistration;
       if (id === '@/lib/noah-life') return characterLife;
       if (id === '@/lib/noah-species') return speciesFaces;
       if (id === '@/lib/noah-lineage-cast') return lineageCast;
