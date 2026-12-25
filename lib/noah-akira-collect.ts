@@ -258,8 +258,8 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     // 後払いの請求・失敗した請求のやり直し・利用を止める事は、寄港日にだけする（設計 5.1・W-noah-port-day-7）。
     // 寄港日の外では、結果の分からない集金を読み直すだけ（送り直さない）。
     const port = rules.portDayOnly ? await store.portDay.today(now()) : null;
-    const work = await store.dueWork(limit, { charge: !rules.portDayOnly || port !== null });
-    const result = { reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: 0, failed: [] as { statement: string; step: string; reason: string }[] };
+    const work = await store.dueWork(limit, { charge: !rules.portDayOnly || port !== null, since: port?.opensAt ?? null });
+    const result = { reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: work.waitingConsent, failed: [] as { statement: string; step: string; reason: string }[] };
     let budget = limit;
     /** 1 つの明細の失敗で、ほかの人の集金を止めない。理由を記録して次へ進む。明細はそのまま残るので、次の回でやり直せる。 */
     const each = async (step: string, statement: string, work: () => Promise<void>) => {
@@ -274,7 +274,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     };
     const charge = async (statementId: string, counter: 'collected' | 'retried') => {
       const done = await collectStatement(statementId);
-      if (done && 'needs' in done && done.needs === 'consent') { result.needsConsent++; return false; }
+      if (done && 'needs' in done && done.needs === 'consent') return false; // 読んだ後に版が変わった人。数は、次の回に入る。
       result[counter]++;
       return true;
     };
@@ -284,6 +284,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     });
     // eSIM の月額は、契約の日に。明細は 1 行に 1 枚（同時に 2 回動いても、2 枚目は作れない）。
     const contract = await store.contractWork(limit);
+    result.needsConsent += contract.waitingConsent;
     for (const statement of contract.open) await each('contract', statement.id, async () => {
       if (await store.runningCollection(statement.id)) return;
       if (statement.collect_minor === 0) await store.payByBalance(statement.id);

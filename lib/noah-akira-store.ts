@@ -118,6 +118,11 @@ const DIFFERENT = '同じ番号の記録が、違う内容であります。';
 // 後払いの明細の「1 人に進行中は 1 つ」（R8）。その場の買い物の明細（instant）は、後払いの未払いで止めないので数えない。
 const ACTIVE_STATEMENT = "state IN ('open', 'collecting', 'past_due') AND cause <> 'instant'";
 const NOT_INSTANT = "COALESCE(json_extract(detail, '$.instant'), 0) = 0";
+// 契約の日に請求する eSIM の月額（detail.contractDueAt がある行）は、後払いの上限で数えない。
+const NOT_CONTRACT = "json_extract(detail, '$.contractDueAt') IS NULL";
+/** 支払い方法はあるが、同意の文の版が今の物と違う人（カードへ請求しない人）の行か。version は、今の版を渡す ? の印。 */
+const oldTerms = (row: 'l' | 's', version = '?') => `EXISTS (SELECT 1 FROM noah_akira_people p WHERE p.realm=${row}.realm AND p.owner_id=${row}.owner_id
+  AND p.method_ref IS NOT NULL AND p.payer_ref IS NOT NULL AND p.payer_terms IS NOT ${version})`;
 const USAGE_KINDS = new Set<AkiraLineKind>(['cloud_usage', 'agent_usage']);
 const CREATOR_KINDS = new Set<AkiraLineKind>(['purchase', 'agent_usage']);
 const OPAQUE_MARK = /^[0-9a-f]{64}$/u;
@@ -302,6 +307,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     return Number(row?.total ?? 0);
   }
 
+  /** 後払いの上限で数える、まだ払っていない額。契約の日に請求する eSIM の月額は、入れない。 */
+  async function capUnpaid(ownerId: string): Promise<number> {
+    const row = await one<{ total: number }>(
+      `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM noah_akira_lines WHERE realm=? AND owner_id=? AND state IN ('open', 'billed') AND ${NOT_CONTRACT}`,
+      realm, ownerId,
+    );
+    return Number(row?.total ?? 0);
+  }
+
   async function usageOf(ownerId: string, month: string): Promise<number> {
     const row = await one<{ total: number }>(
       `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM noah_akira_lines WHERE realm=? AND owner_id=? AND month=?
@@ -414,7 +428,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     if (!deps.onCapReached) return;
     try {
       const { capMinor } = await person(ownerId);
-      if (!capReached(capMinor, await unpaid(ownerId))) return;
+      if (!capReached(capMinor, await capUnpaid(ownerId))) return;
       const paid = await one<{ n: number }>("SELECT COUNT(*) AS n FROM noah_akira_statements WHERE realm=? AND owner_id=? AND state='paid' AND cause<>'instant'", realm, ownerId);
       await deps.onCapReached(ownerId, `akira-cap:${realm}:${capMinor}:${Number(paid?.n ?? 0)}`);
     } catch { /* 知らせが出なくても、行はもう書けている。お金の画面には、いつも出る。 */ }
@@ -452,7 +466,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
         open: true, restricted: me.restricted, kind: line.kind, capMinor: me.capMinor,
         usageThisMonthMinor: USAGE_KINDS.has(line.kind) ? await usageOf(line.ownerId, line.month) : 0,
         unpaidMinor: await unpaid(line.ownerId), amountMinor: line.amountMinor, hasMethod: me.hasMethod,
-        balanceMinor: await balance(akiraAccounts.person(line.ownerId)), offsetAllowed: me.offset, capUnpaid: rules.portDayOnly,
+        balanceMinor: await balance(akiraAccounts.person(line.ownerId)), offsetAllowed: me.offset,
+        ...(rules.portDayOnly ? { capUnpaidMinor: await capUnpaid(line.ownerId) } : {}),
       });
       if (!check.ok) return { ok: false as const, reason: check.reason };
     }
@@ -462,7 +477,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const lineInsert = stmt(
       `INSERT INTO noah_akira_lines (id, realm, owner_id, kind, amount_minor, reference, label, month, creator_owner_id, agent_ref,
         title_trade_id, take_bps, psp_bearer, detail, state, created_at) VALUES (?1, ?2, ?3, ?4, ${capped ? `CASE WHEN ?5 + (
-          SELECT COALESCE(SUM(amount_minor), 0) FROM noah_akira_lines WHERE realm=?2 AND owner_id=?3 AND state IN ('open', 'billed')
+          SELECT COALESCE(SUM(amount_minor), 0) FROM noah_akira_lines WHERE realm=?2 AND owner_id=?3 AND state IN ('open', 'billed') AND ${NOT_CONTRACT}
         ) <= (SELECT monthly_cap_minor FROM noah_akira_people WHERE realm=?2 AND owner_id=?3) THEN ?5 ELSE 0 END` : '?5'},
         ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 'open', ?15)`,
       id, realm, line.ownerId, line.kind, line.amountMinor, line.reference, line.label, line.month, line.creatorOwnerId,
@@ -491,7 +506,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       if (!raced) {
         // 同時に来たほかの後払いが、先に上限まで使った。
         if (capped && error instanceof Error && /CHECK constraint failed/iu.test(error.message)
-          && line.amountMinor + await unpaid(line.ownerId) > (await person(line.ownerId)).capMinor) return { ok: false as const, reason: 'cap_exceeded' as const };
+          && line.amountMinor + await capUnpaid(line.ownerId) > (await person(line.ownerId)).capMinor) return { ok: false as const, reason: 'cap_exceeded' as const };
         throw error;
       }
       if (!sameLine(raced, line)) throw new NoahAgentError(DIFFERENT, 409);
@@ -1002,19 +1017,29 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
    */
   async function contractWork(limit: number) {
     const lines = await all<{ id: string; owner_id: string }>(
-      `SELECT id, owner_id FROM noah_akira_lines WHERE realm=? AND kind='plan' AND state='open' AND json_extract(detail, '$.contractDueAt')<=? ORDER BY created_at, id LIMIT ?`,
-      realm, now(), limit,
+      `SELECT l.id, l.owner_id FROM noah_akira_lines l WHERE l.realm=? AND l.kind='plan' AND l.state='open' AND json_extract(l.detail, '$.contractDueAt')<=?
+        AND NOT ${oldTerms('l')} ORDER BY l.created_at, l.id LIMIT ?`,
+      realm, now(), rules.payerTerms, limit,
     );
     const open = await all<AkiraStatementRow>(
       `SELECT s.* FROM noah_akira_statements s WHERE s.realm=? AND s.state='open' AND s.cause='instant'
-        AND EXISTS (SELECT 1 FROM noah_akira_lines l WHERE l.statement_id=s.id AND l.kind='plan' AND json_extract(l.detail, '$.contractDueAt') IS NOT NULL) ORDER BY s.created_at LIMIT ?`,
-      realm, limit,
+        AND EXISTS (SELECT 1 FROM noah_akira_lines l WHERE l.statement_id=s.id AND l.kind='plan' AND json_extract(l.detail, '$.contractDueAt') IS NOT NULL)
+        AND (s.collect_minor=0 OR NOT ${oldTerms('s')}) ORDER BY s.created_at LIMIT ?`,
+      realm, rules.payerTerms, limit,
     );
-    return { lines, open };
+    const waiting = await one<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM noah_akira_lines l WHERE l.realm=? AND l.kind='plan' AND l.state IN ('open', 'billed') AND json_extract(l.detail, '$.contractDueAt')<=? AND ${oldTerms('l')}`,
+      realm, now(), rules.payerTerms,
+    );
+    return { lines, open, waitingConsent: Number(waiting?.n ?? 0) };
   }
 
-  /** 期限とやり直しの対象（運営の collect.due。1 回に limit 件まで）。charge は、請求してよい時（寄港日の中か、portDayOnly を切った時）だけ真。 */
-  async function dueWork(limit: number, input: { charge?: boolean } = {}) {
+  /**
+   * 期限とやり直しの対象（運営の collect.due。1 回に limit 件まで）。charge は、請求してよい時（寄港日の中か、portDayOnly を切った時）だけ真。
+   * since は、今の寄港日が開いた時刻。今する事が無い明細は、SQL の側で除く。先頭に何人たまっていても、後ろの人の番が来る:
+   * 同意を待っている人・この寄港日にもう請求した人・やり直す日も止める期限もまだの明細・もう止めてあって、やり直しも残っていない明細。
+   */
+  async function dueWork(limit: number, input: { charge?: boolean; since?: number | null } = {}) {
     const charge = input.charge !== false;
     const unknown = await all<AkiraCollectionRow>(
       "SELECT * FROM noah_akira_collections WHERE realm=? AND state IN ('unknown', 'requested') AND rail<>'akira_test' ORDER BY requested_at LIMIT ?", realm, limit,
@@ -1022,16 +1047,28 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     // charge が偽（寄港日の外）の時は、後払いの新しい請求・やり直し・利用を止める事をしない。
     // 寄港日の決まりの外の明細（その場の物・eSIM の月額。cause が instant）のやり直しは、いつでも。
     const open = charge ? await all<AkiraStatementRow>(
-      "SELECT s.* FROM noah_akira_statements s WHERE s.realm=? AND s.state='open' AND s.collect_minor>=? AND s.cause<>'instant' ORDER BY s.created_at LIMIT ?",
-      realm, rules.minChargeMinor, limit,
+      `SELECT s.* FROM noah_akira_statements s WHERE s.realm=?1 AND s.state='open' AND s.collect_minor>=?2 AND s.cause<>'instant' AND NOT ${oldTerms('s', '?3')}
+        AND (?4 IS NULL OR NOT EXISTS (SELECT 1 FROM noah_akira_collections c JOIN noah_akira_statements x ON x.id=c.statement_id
+          WHERE c.realm=?1 AND x.owner_id=s.owner_id AND x.cause<>'instant' AND c.presence='off_session' AND c.requested_at>=?4))
+        ORDER BY s.created_at LIMIT ?5`,
+      realm, rules.minChargeMinor, rules.payerTerms, input.since ?? null, limit,
     ) : [];
+    const deferred = charge ? '' : " AND s.cause='instant'";
+    const retryDays = `CASE off_session ${rules.retryDays.map((days, index) => `WHEN ${index + 1} THEN ${Number(days)}`).join(' ')} ELSE NULL END`;
     const pastDue = await all<AkiraStatementRow & { first_failed: number | null; off_session: number }>(
-      `SELECT s.*, (SELECT MIN(c.settled_at) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.state IN ('failed', 'canceled')) AS first_failed,
-          (SELECT COUNT(*) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.presence='off_session') AS off_session
-        FROM noah_akira_statements s WHERE s.realm=? AND s.state='past_due'${charge ? '' : " AND s.cause='instant'"} ORDER BY s.created_at LIMIT ?`,
-      realm, limit,
+      `SELECT * FROM (SELECT s.*, (SELECT MIN(c.settled_at) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.state IN ('failed', 'canceled')) AS first_failed,
+          (SELECT COUNT(*) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.presence='off_session') AS off_session,
+          (SELECT p.restricted_at FROM noah_akira_people p WHERE p.realm=s.realm AND p.owner_id=s.owner_id) AS restricted_at
+        FROM noah_akira_statements s WHERE s.realm=?1 AND s.state='past_due'${deferred} AND NOT ${oldTerms('s', '?2')})
+        WHERE (due_at<?3 AND restricted_at IS NULL) OR first_failed + (${rules.retryDays.length ? retryDays : 'NULL'}) * ${AKIRA_LIMITS.dayMs} <= ?3
+        ORDER BY created_at LIMIT ?4`,
+      realm, rules.payerTerms, now(), limit,
     );
-    return { unknown, open, pastDue };
+    const waiting = await one<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM noah_akira_statements s WHERE s.realm=? AND s.state IN ('open', 'past_due') AND s.cause<>'instant' AND s.collect_minor>0 AND ${oldTerms('s')}`,
+      realm, rules.payerTerms,
+    );
+    return { unknown, open, pastDue, waitingConsent: charge ? Number(waiting?.n ?? 0) : 0 };
   }
 
   /** 行を全額返金した取引を書き、行を refunded にする（R20。分け方は入金の時の物。paidRow で、書いた動きと照らす）。 */
@@ -1576,7 +1613,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
         // 上限に届いている間は、新しい後払いを止めている（次の寄港日に請求する）。
         // 登録の時の同意が、今の文の版か。違う間は、カードへ請求しない。
         ...(deps.settingOpen !== false && me.hasMethod ? { payerAgreed: me.payerTerms === rules.payerTerms } : {}),
-        ...(viewRules.portDayOnly ? { capReached: capReached(me.capMinor, unpaidMinor) } : {}),
+        ...(viewRules.portDayOnly ? { capReached: capReached(me.capMinor, await capUnpaid(ownerId)) } : {}),
         payoutMinMinor: me.payoutMinMinor,
         payoutAgreed: me.payoutTerms === rules.payoutTerms && me.payoutAgreedAt !== null,
         // 今の残高で払い出した時の額・実費・届く額は、払い出し（task 214）で入れる。それまでは null。
@@ -1594,7 +1631,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
 
   return {
     realm, rules, portDay, settingOpen: deps.settingOpen !== false, statementView,
-    ready, person, saveSettings, balance, unpaid, usageOf, post, addLine, formStatement, payByBalance,
+    ready, person, saveSettings, balance, unpaid, capUnpaid, usageOf, post, addLine, formStatement, payByBalance,
     startCollection, settleCollection, simulateCollection, voidStatement, closeMonth, adjust, audit,
     purchasePaid, purchaseRefunded, purchaseReceipt,
     setPayer, setMethod, clearMethod, agreePayer, agreePayout, disagreePayout, restrict, setCollectionRefs, markPastDue, anchorDue, chargedSince, runningCollection, dueWork, contractWork,

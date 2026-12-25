@@ -353,8 +353,8 @@ export function akiraCanCharge(input: {
   hasMethod: boolean;
   balanceMinor: number;
   offsetAllowed: boolean;
-  /** 請求が寄港日まで待つ時だけ真（W-noah-port-day-7）。まだ払っていない額の合計を、本人が決めた月の上限までにする。 */
-  capUnpaid?: boolean;
+  /** 請求が寄港日まで待つ時だけ渡す（W-noah-port-day-7）。上限で数える、まだ払っていない額（eSIM の月額を除く）。今回の額と合わせて、本人が決めた月の上限までにする。 */
+  capUnpaidMinor?: number;
 }) {
   if (!input.open) return { ok: false, reason: 'closed' } as const;
   if (input.restricted) return { ok: false, reason: 'payment_required' } as const;
@@ -365,9 +365,9 @@ export function akiraCanCharge(input: {
     if (amountMinor > cap - integer(input.usageThisMonthMinor)) return { ok: false, reason: 'cap_exceeded' } as const;
   }
   // 月額（plan）は、契約で決まった額なので、上限で止めない（今の決まりのまま）。
-  if (input.capUnpaid && akiraDeferredKind(input.kind)) {
+  if (input.capUnpaidMinor !== undefined && akiraDeferredKind(input.kind)) {
     if (input.capMinor === 0) return { ok: false, reason: 'cap_required' } as const;
-    if (amountMinor > input.capMinor - integer(input.unpaidMinor)) return { ok: false, reason: 'cap_exceeded' } as const;
+    if (amountMinor > input.capMinor - integer(input.capUnpaidMinor)) return { ok: false, reason: 'cap_exceeded' } as const;
   }
   if (!input.hasMethod) {
     const available = input.offsetAllowed ? Math.max(0, integer(input.balanceMinor, Number.MIN_SAFE_INTEGER)) : 0;

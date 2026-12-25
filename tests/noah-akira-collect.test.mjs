@@ -824,3 +824,86 @@ void test('a failed eSIM fee is retried on days 3 and 7 without waiting for the 
   assert.equal((await collect.collectDue()).retried, 1);
   assert.equal(f.sql.prepare("SELECT state FROM noah_akira_lines").get().state, 'paid');
 });
+
+/** 後払いの明細がある人を n 人作る。支払い方法の同意の版は terms。 */
+async function crowd(f, prefix, n, terms = 'akira-payer-2') {
+  for (let i = 0; i < n; i++) {
+    const owner = `${prefix}-${i}`;
+    await withMethod(f, owner);
+    f.sql.prepare('UPDATE noah_akira_people SET payer_terms=? WHERE owner_id=?').run(terms, owner);
+    const added = await f.store.addLine({ ownerId: owner, kind: 'cloud_usage', amountMinor: 1_200, reference: `crowd-${owner}`, label: 'use', month: MONTH });
+    assert.equal(added.ok, true);
+    f.advance(1);
+  }
+}
+
+void test('100 people waiting for consent never block the person behind them: charged on the first run, for port-day bills and eSIM fees alike', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await crowd(f, 'old', 100, 'akira-payer-1');
+  await crowd(f, 'new', 1);
+  const esim = (ownerId) => f.operator({ action: 'plan.accrue', ownerId, planKey: 'esim', month: MONTH, amount: 800, label: 'eSIM', consent: { terms: 't-1', agreedAt: 1 } });
+  for (let i = 0; i < 100; i++) assert.equal((await esim(`old-${i}`)).body.ok, true);
+  assert.equal((await esim('new-0')).body.ok, true);
+  const first = await collect.collectDue();
+  assert.deepEqual([first.collected, first.needsConsent, first.failed], [1, 100, []], '寄港日の外: eSIM の月額だけ');
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  const port = await collect.collectDue();
+  assert.deepEqual([port.collected, port.needsConsent, port.failed], [1, 200, []]);
+  assert.equal(fake.state.creates, 2);
+  assert.deepEqual(f.sql.prepare("SELECT DISTINCT owner_id FROM noah_akira_statements WHERE state='paid'").all().map((row) => row.owner_id), ['new-0']);
+});
+
+void test('people already charged on this port day, and past-due bills with nothing to do yet, never block the ones behind them', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await crowd(f, 'early', 100);
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 100);
+  // 同じ寄港日に、請求の済んだ 100 人に新しい明細ができ、その後ろに 1 人が来る。
+  for (let i = 0; i < 100; i++) await f.store.addLine({ ownerId: `early-${i}`, kind: 'cloud_usage', amountMinor: 1_100, reference: `again-${i}`, label: 'again', month: MONTH });
+  await crowd(f, 'late', 1);
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal(fake.state.creates, 101);
+
+  // 100 人は、やり直しも使い切り、もう止めてある。その後ろの 1 人の、次の寄港日のやり直しが進む。
+  const other = setup(t, { rules: SAMPLE_RULES });
+  await crowd(other.f, 'stopped', 100);
+  await crowd(other.f, 'behind', 1);
+  other.fake.state.confirm = 'requires_payment_method';
+  other.f.advance(PORT_DAY_OPENS - other.f.deps.now());
+  await other.collect.collectDue();
+  await other.collect.collectDue();
+  const add = other.f.sql.prepare("INSERT INTO noah_akira_collections (id, realm, statement_id, attempt, rail, presence, amount_minor, state, requested_at, settled_at) SELECT id || ?1, realm, id, ?2, 'stripe_card', 'off_session', collect_minor, 'failed', 1, 1 FROM noah_akira_statements WHERE owner_id LIKE 'stopped-%'");
+  for (const attempt of [2, 3]) add.run(`-${attempt}`, attempt);
+  other.f.sql.prepare("UPDATE noah_akira_statements SET attempts=3 WHERE owner_id LIKE 'stopped-%'").run();
+  other.f.sql.prepare("UPDATE noah_akira_people SET restricted_at=1, restricted_reason='past_due' WHERE owner_id LIKE 'stopped-%'").run();
+  other.f.advance(Date.UTC(2027, 0, 22) - other.f.deps.now());
+  other.fake.state.confirm = 'succeeded';
+  const next = await other.collect.collectDue();
+  assert.deepEqual([next.retried, next.restricted, next.failed], [1, 0, []]);
+});
+
+void test('an unpaid eSIM fee does not eat the pay-later cap, before or after it is billed; the total still shows it', async (t) => {
+  const told = [];
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES, onCapReached: async (_owner, source) => { told.push(source); } });
+  await withMethod(f, 'payer', 1_000);
+  assert.equal((await f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey: 'esim', month: MONTH, amount: 800, label: 'eSIM', consent: { terms: 't-1', agreedAt: 1 } })).body.ok, true);
+  const use = (amountMinor, reference, kind = 'cloud_usage') => f.store.addLine({ ownerId: 'payer', kind, amountMinor, reference, label: 'use', month: MONTH, ...(kind === 'purchase' ? { creatorOwnerId: 'maker' } : {}) });
+  assert.equal((await use(300, 'use-1')).ok, true);
+  fake.state.confirm = 'requires_payment_method';
+  await collect.collectDue(); // 月額の請求が失敗し、未払いのまま残る。
+  const me = async () => (await f.call('payer', 'GET')).body.me;
+  assert.deepEqual([(await me()).unpaidMinor, (await me()).capReached], [1_100, false]);
+  assert.equal((await use(600, 'use-2', 'purchase')).ok, true);
+  assert.deepEqual(told, []);
+  assert.equal((await use(200, 'use-3', 'purchase')).reason, 'cap_exceeded');
+  assert.equal((await use(100, 'use-4')).ok, true);
+  assert.equal((await me()).capReached, true);
+  assert.equal(told.length, 1);
+  assert.equal(await f.store.unpaid('payer'), 1_800);
+  // 使った分の記録（日ごと）も、残りの枠を同じ数え方で出す。
+  const other = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(other.f, 'payer', 1_000);
+  await other.f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey: 'esim', month: MONTH, amount: 800, label: 'eSIM', consent: { terms: 't-1', agreedAt: 1 } });
+  const added = await other.f.operator({ action: 'usage.add', ownerId: 'payer', kind: 'cloud_usage', day: '2026-12-02', used: 1_300, label: 'クラウド' });
+  assert.equal(added.body.line.amount_minor, 1_000);
+});
