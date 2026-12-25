@@ -15,7 +15,7 @@
 
 - **公式の口で、本人が 1 回押す**（`api-confirm`）: 本人が 1 件ずつ確かめて押すと、公式の口から送る。Upwork がこれに当たる。Noah には、まだ作っていない。
 
-- **Mac が送る**（`owner-device`）: 本人の Mac が 1 件ずつ送る。今はココナラだけ（`send` は `owner-device`、`terms` は `silent`）。Mac が無い時は、下と同じになる。箱へ入れる所（`lib/noah-hands-dispatch.ts`）は、まだ `venueSendMode` を呼んでいない（作業票 361 と同じ file のため）。呼ぶようにしても、動きは変わらない。今の門は、注意への同意が無いココナラの応募を、文を箱に入れる前に止める（`rule_silent`）。
+- **Mac が送る**（`owner-device`）: 本人の Mac が 1 件ずつ送る。今はココナラだけ（`send` は `owner-device`、`terms` は `silent`）。Mac が無い時は、下と同じになる。門と、箱へ入れる所（`lib/noah-hands-dispatch.ts`）は、同じ 1 つの関数（`lib/noah-hands-rule.ts` の `noahApplySendMode`）で送り方を決める。注意への同意が無いココナラの応募は、文を作り、「あなたが送る応募」の一覧に入れる（端末へは渡さない）。
 - **本人が送る**（`owner-manual`）: Noah は募集を探して文を作る。本人が募集の頁を開いて送り、「送った」を押す。スマホだけで動く。Noah は売り場へ何も送らない。
 
 2026-12-24 確認。表の本人確認は、初回登録と応募・取引時の追加確認を区別する。
@@ -47,7 +47,7 @@
 
 DOSKA は仕事の売り場ではない（[商業施設の通販](https://www.doska.jp/view/page/terms)）。対象から外す（表に入れない。`NOAH_ACCOUNTS` には、作業票 352 の手順 4 のとおり、名前だけある）。
 
-売り場の印（`lib/noah-business.ts` の `NOAH_ACCOUNTS`。作業票 352）は、Upwork の自動の応募と返信を `forbids` にしている。表の `api-confirm` は、自動ではなく、本人が 1 件ずつ確かめて押す形だけを指す。手が自動で送ろうとした時は、門が `rule_forbidden` で止める。印が `silent` の売り場（@SOHO・Fiverr・Mercor）も、表の `terms` が `unknown`・`manual-only` の間は、いつも本人が送る（表の方が厳しい時は、表に従う）。
+売り場の印（`lib/noah-business.ts` の `NOAH_ACCOUNTS`。作業票 352）は、Upwork の自動の応募と返信を `forbids` にしている。表の `api-confirm` は、自動ではなく、本人が 1 件ずつ確かめて押す形だけを指す。応募は、本人が押すまで送らない（押して送る部品ができるまでは、「あなたが送る応募」の一覧に入れる）。印が `silent` の売り場（@SOHO・Fiverr・Mercor）も、表の `terms` が `unknown`・`manual-only` の間は、いつも本人が送る（表の方が厳しい時は、表に従う）。
 
 Upwork の応募・返信に未承認ツールの制限を、Mercor の納品に本人制作の制限を反映した。Fiverr の印には公式接続口を記録した。現行の `auto.reply` は接続方法と送信直前の本人確認を区別できないため、Fiverr の MCP 対応は次の作業票で扱う。
 

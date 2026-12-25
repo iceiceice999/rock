@@ -30,22 +30,26 @@ import { registrationProfileResolver } from './noah-registration-profile';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
-import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
+import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handOwnerSends, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createHandTrust } from './noah-hands-trust';
 import { noahTrustService } from './noah-trust-server';
 import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
+import { createNoahHandTerms } from './noah-hand-terms';
 
 const ORIGIN = 'https://avoado.si';
 type Config = Record<string, string | undefined>;
 const config = () => env as unknown as Config;
 export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
 const day = () => new Date().toISOString().slice(0, 10);
-/** 相手の決まり。登録先の段（known）を渡すと、本人確認の書類が要る登録は、いつも本人に渡る。 */
-const ruleFor = (known: readonly { id: string; level: HandLevel; numberOnly: boolean }[]) => (hand: HandName, destination: string) => {
+/**
+ * 相手の決まり。登録先の段（known）を渡すと、本人確認の書類が要る登録は、いつも本人に渡る。
+ * acked は、手を動かす時（lib/noah-hands-runner.ts）だけ渡る。入口は渡さない（「同意すれば、端末が送る売り場か」を聞くため）。
+ */
+const ruleFor = (known: readonly { id: string; level: HandLevel; numberOnly: boolean }[]) => (hand: HandName, destination: string, acked?: boolean) => {
   const found = known.find((d) => d.id === destination);
-  return noahHandRule(hand, destination, day(), found?.level, found?.numberOnly);
+  return noahHandRule(hand, destination, day(), found?.level, { acked, numberOnly: found?.numberOnly });
 };
 /** Dove（応募を本人のパソコンへ渡す）の部品。どれかが欠けたら null。 */
 export function noahDoveParts(db: D1Database) {
@@ -154,7 +158,7 @@ function runnerDeps(db: D1Database, providers: ConfiguredRegistration[]): NoahHa
     // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
     rule: ruleFor(known),
     rewardOrder: (owner) => noahRewardOrder(owner, db),
-    ...(trust.open ? { trust: createHandTrust(trust) } : {}),
+    ...(trust.open ? { trust: createHandTrust(trust), ...(dove ? { ownerSends: handOwnerSends(dove.store) } : {}) } : {}),
     executors: {
       ...(dove ? { 'earn.proposal.send': proposalExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
@@ -226,6 +230,8 @@ export function noahHandsService() {
       destinations: () => destinations(providers),
       venues: (owner) => ownerVenueStates(db, owner, Date.now()),
       registration: registrationNeeds(providers),
+      // 委任状の範囲と期限（W-noah-job-fetch-16）。表（drizzle/0140）がまだ無い時は、入口は前と同じ形のまま動く。
+      terms: createNoahHandTerms({ db }),
       handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
       registrationKey: (() => {
         const token = c.NOAH_REGISTRATION_AGENT_TOKEN;

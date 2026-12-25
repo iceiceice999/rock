@@ -20,13 +20,13 @@ const ACK = [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSI
 const SEND = (posting = 'coconala_100', extra) => handLine('earn.proposal.send', proposal(posting, extra));
 const DDL = readFileSync(new URL('../drizzle/0095_noah_hand_dispatches.sql', import.meta.url), 'utf8');
 
-async function fixture(t, { device = true, acks = ACK, entrust = true } = {}) {
+async function fixture(t, { device = true, acks = ACK, entrust = true, readState = 'sent' } = {}) {
   const box = {};
   const cipher = noahSnsCipher(KEY, NOAH_HAND_DISPATCH_CIPHER_INFO);
   const f = handsFixture(t, {
-    rule: (hand, destination) => noahHandRule(hand, destination, TODAY),
+    rule: (hand, destination, acked) => noahHandRule(hand, destination, TODAY, undefined, { acked }),
     destination: (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : id === 'test-site' ? { level: 'contact' } : null),
-    executors: { 'earn.sources.read': async () => ({ state: 'sent', summary: 'ok' }), 'registration.start': async () => ({ state: 'sent', summary: '' }), 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) },
+    executors: { 'earn.sources.read': async () => ({ state: readState, summary: 'ok' }), 'registration.start': async () => ({ state: 'sent', summary: '' }), 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) },
   });
   f.sql.exec(DDL); f.sql.exec(DDL);
   const store = createNoahHandDispatchStore({ db: f.db });
@@ -56,11 +56,14 @@ void test('決まり: 読む手は通る・応募は silent・知らない相手
   assert.equal(noahHandRule('registration.start', 'test-site', TODAY), 'person'); // W-noah-job-fetch-9。前は、いつも unknown
 });
 
-void test('注意に同意していない委任状: rule_silent で箱に 0 行。同意: 1 行で claimed。次の回が来ても claimed のまま', async (t) => {
+void test('注意に同意していない委任状: 文を作って、本人が送る一覧に 1 行（端末には渡らない）。同意: 1 行で claimed。次の回が来ても claimed のまま', async (t) => {
+  // 端末をつないであっても、同意が無い間は、端末へは 1 件も渡らない（R-noah-job-fetch-03。受入の条件 2）。
   const no = await fixture(t, { acks: [] });
   await no.round(reply(SEND()));
-  assert.equal(no.calls()[0].reason, 'rule_silent');
-  assert.equal(no.boxes().length, 0);
+  assert.deepEqual([no.calls()[0].decision, no.calls()[0].reason, no.calls()[0].state], ['run', null, 'claimed']);
+  assert.deepEqual(no.boxes().map((b) => [b.state, b.device_id]), [['waiting', null]]);
+  assert.equal((await no.call({ action: 'take' })).body.job, null);
+  assert.equal((await no.store.ownerWaiting(OWNER, AGENT, no.time())).length, 1);
   const f = await fixture(t);
   await f.round(reply(SEND()));
   assert.equal(f.boxes().length, 1);
@@ -104,16 +107,25 @@ void test('同時に 2 回取りに来ても同じ 1 件。次の応募は、前
   assert.notEqual((await f.call({ action: 'take' })).body.job.callId, ids[0]);
 });
 
-void test('渡す前に委任状を止める・ブレーキを掛ける: 渡さず failed。渡した後に止めたら、もう一度は渡さない', async (t) => {
-  for (const stop of [(f) => f.handsStore.revoke(OWNER, AGENT, f.time()), (f) => f.handsStore.setBrake({ id: f.uuid(), scope: 'destination:coconala-requests', reason: 'x', setBy: 'operator', now: f.time() }),
-    (f) => f.handsStore.setBrake({ id: f.uuid(), scope: `pair:${OWNER}:coconala-requests`, reason: 'x', setBy: 'operator', now: f.time() })]) {
+void test('渡す前に委任状を止める: 渡さず failed。ブレーキを掛ける: 渡さず、待たせたまま（外れたら渡る）。渡した後に止めたら、もう一度は渡さない', async (t) => {
+  const stopped = await fixture(t);
+  await stopped.round(reply(SEND()));
+  await stopped.handsStore.revoke(OWNER, AGENT, stopped.time());
+  assert.equal((await stopped.call({ action: 'take' })).body.job, null);
+  assert.equal(stopped.calls()[0].state, 'failed');
+  assert.equal(stopped.boxes()[0].state, 'expired');
+  assert.equal(stopped.boxes()[0].payload_cipher, null);
+  for (const scope of ['all', 'destination:coconala-requests', `owner:${OWNER}`, `pair:${OWNER}:coconala-requests`]) {
     const f = await fixture(t);
-    await f.round(reply(SEND()));
-    await stop(f);
-    assert.equal((await f.call({ action: 'take' })).body.job, null);
-    assert.equal(f.calls()[0].state, 'failed');
-    assert.equal(f.boxes()[0].state, 'expired');
-    assert.equal(f.boxes()[0].payload_cipher, null);
+    await f.round(reply(SEND('coconala_100'), SEND('coconala_101')));
+    await f.handsStore.setBrake({ id: f.uuid(), scope, reason: 'x', setBy: 'operator', now: f.time() });
+    for (let i = 0; i < 3; i += 1) assert.equal((await f.call({ action: 'take' })).body.job, null, scope);
+    assert.deepEqual(f.calls().map((r) => r.state), ['claimed', 'claimed'], scope);
+    assert.deepEqual(f.boxes().map((b) => [b.state, b.payload_cipher !== null, b.finished_at]), [['waiting', true, null], ['waiting', true, null]], scope);
+    assert.equal(f.count('noah_standing_events', "event_key LIKE 'hand:%:done'"), 0, scope);
+    // 外れたら、待っていた応募が、古い順に渡る。
+    await f.handsStore.clearBrake(scope, f.time());
+    assert.equal((await f.call({ action: 'take' })).body.job.action.target, '100', scope);
   }
   const f = await fixture(t);
   await f.round(reply(SEND()));
@@ -121,6 +133,51 @@ void test('渡す前に委任状を止める・ブレーキを掛ける: 渡さ�
   await f.handsStore.revoke(OWNER, AGENT, f.time());
   assert.equal((await f.call({ action: 'take' })).body.job, null);
   assert.equal(f.calls()[0].state, 'claimed'); // 送ったかもしれないので、failed にしない
+});
+
+void test('ブレーキの間も、期限が来た応募と、委任状を止めた応募は閉じる。期限切れは、害の合図に数えない', async (t) => {
+  const brake = (f) => f.handsStore.setBrake({ id: f.uuid(), scope: 'all', reason: 'x', setBy: 'operator', now: f.time() });
+  const f = await fixture(t);
+  await f.round(reply(SEND('coconala_100'), SEND('coconala_101'), SEND('coconala_102')));
+  await brake(f);
+  f.advance(6 * HOUR - 1);
+  assert.equal((await f.call({ action: 'take' })).body.job, null);
+  assert.deepEqual(f.boxes().map((b) => b.state), ['waiting', 'waiting', 'waiting']);
+  // 取りに来た時に期限が来ていた物は、ブレーキの間でも閉じる（見回りより先に来ても、同じ結果）。
+  f.advance(1);
+  assert.equal((await f.call({ action: 'take' })).body.job, null);
+  assert.deepEqual(f.calls().map((r) => r.state), ['failed', 'failed', 'failed']);
+  assert.deepEqual((await f.sweep()).length, 0);
+  await f.handsStore.clearBrake('all', f.time());
+  // 期限切れが 3 件続いた後の、結果不明 1 件では、止めない（続いた失敗は 1 件）。
+  await f.round(reply(SEND('coconala_103')));
+  const { callId } = (await f.call({ action: 'take' })).body.job;
+  await f.call({ action: 'report', callId, result: 'unknown' });
+  assert.equal(f.count('noah_hand_brakes', 'cleared_at IS NULL'), 0);
+  assert.deepEqual(await f.handsStore.streak(OWNER, 'coconala-requests', 3), ['unknown']);
+  // ブレーキの間に、本人が委任状を止めた物は、閉じる。
+  const g = await fixture(t);
+  await g.round(reply(SEND()));
+  await brake(g); await g.handsStore.revoke(OWNER, AGENT, g.time());
+  assert.equal((await g.call({ action: 'take' })).body.job, null);
+  assert.deepEqual([g.calls()[0].state, g.boxes()[0].state], ['failed', 'expired']);
+});
+
+void test('渡す文がブレーキで止まった直後に、ブレーキが外れた時: 閉じずに待たせ、次に来た時に渡る', async (t) => {
+  const f = await fixture(t);
+  await f.round(reply(SEND()));
+  await f.handsStore.setBrake({ id: f.uuid(), scope: 'all', reason: 'x', setBy: 'operator', now: f.time() });
+  // 渡す文の後・閉じる文の前に通る読み取りの所で、ブレーキを外す。
+  let cleared = 0;
+  const db = { batch: (list) => f.db.batch(list), prepare: (sql) => {
+    if (sql.startsWith('SELECT 1 FROM noah_hand_devices WHERE id') && !cleared) { cleared += 1; f.sql.prepare('UPDATE noah_hand_brakes SET cleared_at = ? WHERE cleared_at IS NULL').run(f.time()); }
+    return f.db.prepare(sql);
+  } };
+  const store = createNoahHandDispatchStore({ db }), device = await store.deviceByKey(await sha256(f.key));
+  assert.deepEqual(await store.take(device, f.time(), async () => true), { job: null, closed: [] });
+  assert.equal(cleared, 1);
+  assert.equal(f.calls()[0].state, 'claimed');
+  assert.ok((await store.take(device, f.time(), async () => true)).job);
 });
 
 void test('報告: 結果が次の回に hand_result で届く。同じ 2 回目は 200、違えば 409。同じ募集には 2 回出さない', async (t) => {
@@ -205,6 +262,32 @@ void test('登録エージェントが外れた後: 待っている応募は渡�
   assert.equal((await f.call({ action: 'take' })).body.job, null);
   assert.deepEqual(f.calls().map((c) => c.state), ['sent', 'failed']);
   assert.deepEqual(f.boxes().map((b) => [b.state, b.payload_cipher]), [['done', null], ['expired', null]]);
+});
+
+void test('本人の「送らない」は、続いた失敗に数えない: 2 回・3 回の後に読む手が 1 回失敗しても、止まらない。読む手の失敗が 3 回続けば、間に「送らない」があっても止まる', async (t) => {
+  for (const declines of [2, 3]) {
+    const f = await fixture(t, { device: false, readState: 'failed' });
+    const READ = handLine('earn.sources.read', { source: 'coconala-requests' });
+    /** 応募の文を 1 つ作り、本人が「送らない」と答える。 */
+    const decline = async (posting) => {
+      await f.round(reply(SEND(posting)));
+      const row = f.rows('noah_hand_dispatches', "state = 'waiting'")[0];
+      assert.equal(row.device_id, null);
+      assert.ok(await f.store.ownerReport(OWNER, AGENT, row.call_id, 'failed', f.time()));
+      f.advance(1000);
+    };
+    for (let i = 0; i < declines; i += 1) await decline(`coconala_10${i}`);
+    assert.deepEqual(await f.handsStore.streak(OWNER, 'coconala-requests', 3), []);
+    await f.round(reply(READ)); f.advance(1000);
+    assert.deepEqual([f.count('noah_hand_brakes'), f.count('noah_standing_messages', "code = 'hands:brake'")], [0, 0], `${declines} 回`);
+    assert.deepEqual(await f.handsStore.streak(OWNER, 'coconala-requests', 3), ['failed']);
+    // 本当の失敗は、今までどおり数える。間の「送らない」は、続きを切りもしない。
+    await f.round(reply(READ)); f.advance(1000);
+    await decline('coconala_103');
+    assert.equal(f.count('noah_hand_brakes'), 0);
+    await f.round(reply(READ));
+    assert.deepEqual([f.count('noah_hand_brakes', "reason = 'harm-streak'"), f.count('noah_standing_messages', "code = 'hands:brake'")], [1, 1], `${declines} 回`);
+  }
 });
 
 void test('パソコンを外すと、そのパソコンを待っていた応募も閉じる', async (t) => {

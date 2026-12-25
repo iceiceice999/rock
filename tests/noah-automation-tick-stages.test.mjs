@@ -26,6 +26,7 @@ function route(over = {}, authorized = true) {
     '@/lib/noah-standing-server': { noahStandingService: service('standing', { started: 2 }) },
     '@/lib/noah-hands-device-server': { sweepNoahHandDispatches: async () => { ran.push('hands'); } },
     '@/lib/noah-proposal-scoring-server': { stepNoahProposalScoring: async () => { ran.push('scoring'); } },
+    '@/lib/noah-hand-terms-server': { sweepNoahMandateTerms: async () => { ran.push('mandateTerms'); } },
     '@/lib/noah-trust-server': { noahTrustService: service('trust') },
     '@/lib/noah-bunshin-server': { noahBunshinService: service('bunshin') },
     '@/lib/eve-revenue-server': { tickRevenue: async () => { ran.push('revenue'); } },
@@ -45,7 +46,7 @@ function route(over = {}, authorized = true) {
 }
 
 void test('予定・通知の処理が落ちても、standing の答えが返り、後ろの段も動く。記録は段の名前だけ', async () => {
-  const later = ['sns', 'xLikes', 'standing', 'hands', 'scoring', 'trust', 'mandateDigest', 'bunshin', 'revenue', 'linkUses', 'portDay', 'referral', 'learning', 'needBuilder', 'sealKeeper'];
+  const later = ['sns', 'xLikes', 'standing', 'hands', 'scoring', 'mandateTerms', 'trust', 'mandateDigest', 'bunshin', 'revenue', 'linkUses', 'portDay', 'referral', 'learning', 'needBuilder', 'sealKeeper'];
   const broken = { schedules: ['@/lib/noah-cloud-server', 'noahScheduleService'], notifications: ['@/lib/noah-push-server', 'noahPushService'] };
   const ways = [() => ({ tick: async () => { throw new Error(SECRET); } }), () => { throw new Error(SECRET); }];
   for (const [stage, [module, name]] of Object.entries(broken)) for (const way of ways) {

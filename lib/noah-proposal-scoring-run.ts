@@ -103,6 +103,8 @@ type Payload = {
   blind?: { candidates: ProposalCandidate[]; packet: BlindPacket; key: BlindKey; machine: Record<string, MachineGateResult[]> };
   /** 箱へ入れる案。null は出発点（今までの道）。決めた後は変えない（途中で落ちても、同じ案を入れる）。 */
   decision?: { candidate: string | null };
+  /** 任せ方を聞かずに通した応募（lib/noah-hands-runner.ts の ownerSends）。比べ終わった後も、必ず本人の一覧に入れる。 */
+  ownerSends?: true;
 };
 export type ScoringNoticeCode = 'hands:proposal' | 'hands:choose' | 'hands:nochoice';
 export type ProposalScoringRunDeps = {
@@ -153,7 +155,7 @@ export function createNoahProposalScoringRun(deps: ProposalScoringRunDeps) {
     const read = await deps.readPosting(args.source, args.posting), posting = read && scoringPosting(read);
     if (!posting) return 'posting';
     const count = scoringPlan({ posting, baselineText: args.text, models, maxCandidates: deps.maxCandidates, remaining: limit - used });
-    return count === null ? 'budget' : { args, posting, models, count, drafts: [], tries: {}, sheets: [] };
+    return count === null ? 'budget' : { args, posting, models, count, drafts: [], tries: {}, sheets: [], ...(ctx.ownerSends ? { ownerSends: true as const } : {}) };
   }
   const executor: HandExecutor = async (ctx, raw) => {
     const args = raw as ProposalSendArgs;
@@ -185,7 +187,7 @@ export function createNoahProposalScoringRun(deps: ProposalScoringRunDeps) {
     let box = await store.boxed(job.callId);
     if (!box) {
       if (!args || !proposalContentOk(args, day(now), floor) || machineGates(candidate, data.posting, { allowedPhrases: [] }).some((gate) => !gate.ok)) return fail(job, lease, 'content', 'hands:nochoice');
-      const out = await deps.dispatch({ ownerId: job.ownerId, agentId: job.agentId, callId: job.callId, destination: job.source, level: 'none', now, today: day(now) }, args);
+      const out = await deps.dispatch({ ownerId: job.ownerId, agentId: job.agentId, callId: job.callId, destination: job.source, level: 'none', now, today: day(now), ...(data.ownerSends ? { ownerSends: true as const } : {}) }, args);
       box = await store.boxed(job.callId);
       if (!box) return fail(job, lease, out.state === 'pending' ? 'box' : 'refused');
     }

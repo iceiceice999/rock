@@ -3,11 +3,15 @@
  * 表がまだ無い時（本番で移行を当てる前）は、読む関数は「空」を返し、書く関数は 503 setup-required を返す。
  * 手の記録は足すだけ。書き換えるのは state と settled_at だけ（表の trigger も、それ以外を拒む）。
  * 2 回出さない守りは、表の一意の索引（同じ実行の同じ番・同じ本人と手と相手と対象）でする。
+ * 応募は、それに加えて（本人・売り場・募集の番号）の鍵を、claimed を足すのと同じまとまりで取る（lib/noah-hand-applications.ts。表は drizzle/0140）。
+ * 委任状は、範囲の行（仕事の種類・金額の上限。lib/noah-hand-terms.ts）を付けて返す。どちらの表も、まだ無い時は、前と同じに動く。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_HAND_NAMES, NOAH_HAND_LEDGER, NOAH_INSIDE_HANDS, NOAH_MANDATE_TEXT_VERSION, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
 import { noahTrustDay, noahTrustDayStart } from './noah-trust.ts';
 import type { HandCallState, HandDecision, HandPostingRecord } from './noah-hand-gate.ts';
+import { applicationClaim, applicationKey, applicationUse, applicationsMissing, type HandApplicationUse } from './noah-hand-applications.ts';
+import { attachMandateScopes, type ScopedMandate } from './noah-hand-terms.ts';
 
 export class NoahHandsUnavailable extends NoahAgentError {
   code = 'setup-required';
@@ -71,6 +75,14 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL WHERE ${RUNNING}${extra}
     ON CONFLICT DO NOTHING`);
   const callArgs = (c: HandNewCall) => [c.id, c.ownerId, c.agentId, c.runId, c.seq, c.hand, c.destination, c.targetKey, c.argsDigest, c.mandateId, c.decision, c.reason, c.state, c.createdAt, c.ownerId, c.agentId, c.runId];
+  /** 委任状に、範囲の行を付ける。範囲の表が無いと分かった後は、読みに行かない。 */
+  let scopesMissing = false;
+  async function scoped(d: D1Database, list: HandMandate[]): Promise<ScopedMandate[]> {
+    if (scopesMissing) return list;
+    const out = await attachMandateScopes(d, list);
+    scopesMissing = out.missing;
+    return out.mandates;
+  }
 
   return {
     async available(): Promise<boolean> {
@@ -79,11 +91,11 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     },
     // ---------------- 委任状 ----------------
     /** 止めていない委任状。無ければ、いちばん新しい委任状（止めた物。門が revoked を返すため）。どちらも無ければ null。前の版の文への同意は使えないので、無い物と同じに読む。 */
-    async mandate(ownerId: string, agentId: string): Promise<HandMandate | null> {
+    async mandate(ownerId: string, agentId: string): Promise<ScopedMandate | null> {
       const d = readDb(); if (!d) return null;
       return read(async () => {
         const row = await d.prepare(`SELECT ${MANDATE_COLUMNS} FROM noah_mandates WHERE owner_id = ? AND agent_id = ? AND text_version = ? ORDER BY (revoked_at IS NULL) DESC, agreed_at DESC, id DESC LIMIT 1`).bind(ownerId, agentId, NOAH_MANDATE_TEXT_VERSION).first<Row>();
-        return row ? mandateOf(row) : null;
+        return row ? (await scoped(d, [mandateOf(row)]))[0] : null;
       }, null);
     },
     /** 止めていないのに使えない委任状（期限切れ・前の版の文への同意）の id。本人が止めた物は返さない。 */
@@ -92,18 +104,22 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
       return read(async () => strOrNull((await d.prepare('SELECT id FROM noah_mandates WHERE owner_id = ? AND agent_id = ? AND revoked_at IS NULL AND (expires_at <= ? OR text_version <> ?) LIMIT 1')
         .bind(ownerId, agentId, now, NOAH_MANDATE_TEXT_VERSION).first<Row>())?.id), null);
     },
-    async mandates(ownerId: string): Promise<HandMandate[]> {
+    async mandates(ownerId: string): Promise<ScopedMandate[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT ${MANDATE_COLUMNS} FROM noah_mandates WHERE owner_id = ? ORDER BY agreed_at DESC, id DESC LIMIT 50`).bind(ownerId))).map(mandateOf), []);
+      return read(async () => scoped(d, (await all(d.prepare(`SELECT ${MANDATE_COLUMNS} FROM noah_mandates WHERE owner_id = ? ORDER BY agreed_at DESC, id DESC LIMIT 50`).bind(ownerId))).map(mandateOf)), []);
     },
-    /** 同意する。前の委任状に止めた時刻を入れてから、新しい物を足す（1 つのまとまり）。 */
-    async agree(m: Omit<HandMandate, 'revokedAt'>): Promise<void> {
+    /**
+     * 同意する。前の委任状に止めた時刻を入れてから、新しい物を足す（1 つのまとまり）。
+     * also は、同じまとまりで続けて流す文（委任状の範囲の行。lib/noah-hand-terms.ts の mandateScopeStatement）。
+     */
+    async agree(m: Omit<HandMandate, 'revokedAt'>, also: D1PreparedStatement[] = []): Promise<void> {
       await write(async () => {
         const d = db();
         await d.batch([
           d.prepare('UPDATE noah_mandates SET revoked_at = ? WHERE owner_id = ? AND agent_id = ? AND revoked_at IS NULL').bind(m.agreedAt, m.ownerId, m.agentId),
           d.prepare(`INSERT INTO noah_mandates (${MANDATE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
             .bind(m.id, m.ownerId, m.agentId, m.designDigest, JSON.stringify(m.hands), m.level, JSON.stringify(m.destinations), m.future, m.sendsPerDay, m.signupsPerMonth, m.mode, JSON.stringify(m.acks), m.textVersion, m.agreedAt, m.expiresAt),
+          ...also,
         ]);
       });
     },
@@ -145,6 +161,8 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
      * 動かす前に claimed の行を足す。足した時だけ true（その時だけ実行する役を呼ぶ）。
      * 守り（同じ 1 つの文）: 実行の印がまだ付いている・同じ実行の同じ番が無い・同じ対象の行が無い・直前の 24 時間と 30 日の数の内（本人と Agent ごと）・
      * その委任状が止めていなくて期限の内・その範囲（全体・相手・本人・組）に外していないブレーキが無い（止める操作と同時に来ても、ここで閉じる）。
+     * 応募は、同じまとまりで（本人・売り場・募集の番号）の鍵も取る。鍵をもう持っている時・同じ募集に応募できる人数に達した時・
+     * その売り場の 24 時間の数に達した時は、行を足さない（数は lib/noah-hand-caps.ts の表。鍵の表がまだ無い時は、この段を飛ばす）。
      */
     async claim(call: HandNewCall, guard: { mandateId: string; now: number; brakeScopes: string[]; sendsPerDay: number; signupsPerMonth: number; sendsSince: number; signupsSince: number }): Promise<boolean> {
       return write(async () => {
@@ -159,8 +177,23 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
           extra += ` AND (SELECT count(*) FROM noah_hand_calls c WHERE c.owner_id = ? AND c.agent_id = ? AND c.state <> 'skipped' AND c.hand IN (${inList(IDENTITY_HANDS)}) AND c.created_at > ?) < ?`;
           args.push(call.ownerId, call.agentId, guard.signupsSince, guard.signupsPerMonth);
         }
+        const key = call.hand === 'earn.proposal.send' && call.targetKey ? applicationKey(call.destination, call.targetKey) : null;
+        if (key) {
+          const d = db();
+          const taking = applicationClaim(d, { ownerId: call.ownerId, callId: call.id, key, now: guard.now });
+          try {
+            const [row] = await d.batch([insertCall(call, extra + taking.where).bind(...callArgs(call), ...args, ...taking.args), taking.after]);
+            return changed(row);
+          } catch (error) { if (!applicationsMissing(error)) throw error; }
+        }
         return changed(await insertCall(call, extra).bind(...callArgs(call), ...args).run());
       });
+    },
+    /** 応募の鍵と、売り場ごとの数の今の様子（門に渡す）。鍵の表がまだ無い時・売り場の表に無い相手は null。 */
+    async application(ownerId: string, destination: string, posting: string, now: number): Promise<HandApplicationUse | null> {
+      const d = readDb(); const key = applicationKey(destination, posting);
+      if (!d || !key) return null;
+      return read(() => applicationUse(d, ownerId, key, now), null);
     },
     /** 動かさなかった（skip・ask）行を足す。同じ実行の同じ番があれば、足さない。 */
     async record(call: HandNewCall): Promise<boolean> {
@@ -236,11 +269,19 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
         };
       }, null);
     },
-    /** 同じ本人・同じ相手の、動かした行の新しい順の state（n 件まで）。 */
+    /**
+     * 同じ本人・同じ相手の、動かした行の新しい順の state（n 件まで）。害の合図（続いた失敗）を見る。
+     * 箱で待ったまま、送らずに閉じた応募（期限切れ・取り止め）と、本人が「送らない」と答えた応募（端末の無い行）は、失敗ではないので数えない。
+     * Noah の中の記録だけを読む手（NOAH_INSIDE_HANDS）も、相手の害ではないので数えない。箱の表がまだ無い時は、箱の条件を付けない。
+     */
     async streak(ownerId: string, destination: string, n: number): Promise<HandCallState[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT state FROM noah_hand_calls WHERE owner_id = ? AND destination = ? AND decision = 'run' AND state <> 'claimed' AND hand NOT IN (${NOAH_INSIDE_HANDS.map(() => '?').join(', ')}) ORDER BY coalesce(settled_at, created_at) DESC, created_at DESC LIMIT ?`)
-        .bind(ownerId, destination, ...NOAH_INSIDE_HANDS, n))).map((r) => str(r.state) as HandCallState), []);
+      const last = async (extra: string) => (await all(d.prepare(`SELECT state FROM noah_hand_calls WHERE owner_id = ? AND destination = ? AND decision = 'run' AND state <> 'claimed' AND hand NOT IN (${NOAH_INSIDE_HANDS.map(() => '?').join(', ')})${extra} ORDER BY coalesce(settled_at, created_at) DESC, created_at DESC LIMIT ?`)
+        .bind(ownerId, destination, ...NOAH_INSIDE_HANDS, n))).map((r) => str(r.state) as HandCallState);
+      return read(async () => {
+        try { return await last(" AND NOT (state = 'failed' AND EXISTS (SELECT 1 FROM noah_hand_dispatches b WHERE b.call_id = noah_hand_calls.id AND (b.state = 'expired' OR b.device_id IS NULL)))"); }
+        catch (error) { if (error instanceof Error && /no such table: noah_hand_dispatches/u.test(error.message)) return last(''); throw error; }
+      }, []);
     },
     // ---------------- ブレーキ ----------------
     async brakes(): Promise<HandBrakeRow[]> {

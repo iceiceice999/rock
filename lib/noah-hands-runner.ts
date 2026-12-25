@@ -11,15 +11,19 @@
 import { handGate, type HandCallState, type HandOwnerSetting, type HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
-  NOAH_INSIDE_HANDS, handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
+  NOAH_INSIDE_HANDS, handReady, handTarget, mandateAcked, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import { handNeedsRegistration, HAND_REGISTRATION_NONE, type HandRegistration } from './noah-hands-registration.ts';
+import { mandateStoppedKey } from './noah-hand-terms.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import type { HandTrust } from './noah-hands-trust.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
-export type HandExecutorContext = { ownerId: string; agentId: string; callId: string; destination: string; level: HandLevel; now: number; today: string };
+export type HandExecutorContext = { ownerId: string; agentId: string; callId: string; destination: string; level: HandLevel; now: number; today: string;
+  /** 本人が自分で送る道と決めて、任せ方を聞かずに通した応募。実行する役は、必ず本人の一覧に入れる（パソコンにも、クラウドにも渡さない）。 */
+  ownerSends?: true;
+};
 export type HandExecutorResult = {
   /** pending: 外（本人のパソコン）へ渡した。結果は後で届く。手の記録は claimed のまま（lib/noah-hands-dispatch.ts が進める）。 */
   state: 'sent' | 'failed' | 'unknown' | 'pending'; summary: string;
@@ -46,12 +50,14 @@ export type NoahHandsRunnerDeps = {
   ownerSetting?: (ownerId: string, hand: HandName, destination: string) => Promise<HandOwnerSetting>;
   /** 新しく仕事を取りに行く手（応募・登録）: 登録エージェントが付いていて（eSIM の人か、試しの人）、要る項目がそろっているか（項目の名前だけ。値は返さない）。読めない時は、止まる。 */
   registration: (ownerId: string, hand: HandName, destination: string) => Promise<HandRegistration>;
-  /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。渡さない間は、読む手だけ通る。 */
-  rule?: (hand: HandName, destination: string) => HandRuleVerdict;
+  /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。acked は、今の委任状で、その相手の注意に同意しているか。渡さない間は、読む手だけ通る。 */
+  rule?: (hand: HandName, destination: string, acked: boolean) => HandRuleVerdict;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
   offerFloorYen?: (offer: string) => number | null;
   /** 本人の任せ方（lib/noah-hands-trust.ts）。NOAH_TRUST が閉じている間は渡さない（渡さない時の動きは、今のまま）。 */
   trust?: HandTrust;
+  /** その応募が、本人が自分で送る道へ入るか（lib/noah-hands-dispatch.ts の handOwnerSends）。その時は、本人が 1 件ずつ押すので、任せ方を重ねない。渡さない時・読めない時は、いつも任せ方を読む。 */
+  ownerSends?: (ownerId: string, destination: string, today: string, acked: boolean) => Promise<boolean>;
   rewardOrder?: (owner: string) => Promise<{ ids: string[] } | null>;
   log?: (line: Record<string, unknown>) => void;
 };
@@ -120,7 +126,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
   async function stopped(input: { ownerId: string; agentId: string; plan: SavedPersonalPlan }): Promise<HandRunNotice | null> {
     if (!deps.open || !designHands(input.plan.hands)) return null;
     const id = await store.lapsedMandate(input.ownerId, input.agentId, deps.now());
-    return id === null ? null : { code: 'hands:mandate', key: `hands:mandate:${id}`, immediate: true };
+    return id === null ? null : { code: 'hands:mandate', key: mandateStoppedKey(id), immediate: true };
   }
 
   async function isV2(ownerId: string, agentId: string, runId: string) {
@@ -155,10 +161,14 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       const owned = handKind(hand) === 'identity' && deps.ownerSetting ? await deps.ownerSetting(owner, hand, destination).catch(() => 'paused' as const) : undefined;
       const registration = handNeedsRegistration(hand) ? await deps.registration(owner, hand, destination).catch(() => HAND_REGISTRATION_NONE) : undefined;
       const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
+      // 応募の鍵（本人・売り場・募集の番号）と、売り場ごとの数（lib/noah-hand-applications.ts。鍵の表がまだ無い時は null で、前と同じに動く）。
+      const application = hand === 'earn.proposal.send' ? await store.application(owner, destination, (args as ProposalSendArgs).posting, now) : null;
+      // 送り方は、その委任状の同意で変わる（同意が無い silent の売り場は、文を作って、本人が送る）。
+      const acked = mandateAcked(mandate?.acks, destination);
       const gate = handGate({
         now, open: deps.open, bound: !!deps.executors[hand], ownerId: owner, hand, args, destination, target, level, known: !!info,
-        design, mandate, rule: deps.rule?.(hand, destination), brakes, previous, today: day, offerFloorYen: floor,
-        ...(owned ? { owner: owned } : {}), ...(registration ? { registration } : {}), ...(posting !== undefined ? { posting } : {}),
+        design, mandate, rule: deps.rule?.(hand, destination, acked), brakes, previous, today: day, offerFloorYen: floor,
+        ...(owned ? { owner: owned } : {}), ...(registration ? { registration } : {}), ...(posting !== undefined ? { posting } : {}), ...(application ? { application } : {}),
         counts: { ...counts, runsThisRun: runs },
       });
       const call = {
@@ -178,8 +188,10 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         if (done === 'gone') break; // 実行の印が外れた（もう受け終えた）。後の手も足さない。
         continue;
       }
+      // 本人が自分で送る応募は、外へ出る前に本人が押す。任せ方の「たずねる」を重ねると、2 回押す事になるので、聞かない。
+      const ownerSends = !!deps.trust && hand === 'earn.proposal.send' && !!deps.ownerSends && await deps.ownerSends(owner, destination, day, acked).catch(() => false);
       // 本人の任せ方。同じ実行の同じ番がもうある（2 回受けた）時は、許可を使わない。
-      if (deps.trust && !await store.bySeq(runId, seq)) {
+      if (deps.trust && !ownerSends && !await store.bySeq(runId, seq)) {
         // 種類は、相手の欄へ実際に出す項目の段で決める（Agent が高い段を名乗っても、出さない身分証の事を聞かない・記録しない）。
         let unreadable = false;
         const answer = await deps.trust({ ownerId: owner, agentId, runId, seq, hand, args, destination, level: hand === 'registration.start' ? info?.level ?? level : level }, () => { unreadable = true; });
@@ -198,7 +210,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         const fresh = await store.mandate(owner, agentId);
         const braked = (await store.brakes()).some((b) => brakeScopes.includes(b.scope));
         const raced = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
-        const reason = !fresh || fresh.revokedAt !== null ? 'revoked' : fresh.expiresAt <= deps.now() ? 'expired' : braked ? 'brake' : raced ? 'already' : 'cap';
+        // 門の後に、本人が期限を延ばした・同意し直した時は、委任状の ID が変わる。門で見た委任状は止まっているので、理由は revoked（数の上限ではない）。
+        const reason = !fresh || fresh.revokedAt !== null || fresh.id !== mandate!.id ? 'revoked' : fresh.expiresAt <= deps.now() ? 'expired' : braked ? 'brake' : raced ? 'already' : 'cap';
         const done = await skip(reason, 'skip', raced ?? undefined);
         if (done === 'gone') break;
         continue;
@@ -206,7 +219,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       runs += 1;
       let out: HandExecutorResult;
       try {
-        const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day }, args);
+        const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day, ...(ownerSends ? { ownerSends: true as const } : {}) }, args);
         out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(result.waitsOwner ? { waitsOwner: true } : {}), ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
       } catch { out = { state: 'unknown', summary: '' }; }
       if (out.state === 'pending') {

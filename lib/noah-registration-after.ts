@@ -178,7 +178,7 @@ export function createRegistrationAfter(deps: RegistrationAfterDeps) {
       now, open: runner.open, bound: !!runner.executors[HAND], ownerId: call.ownerId, hand: HAND, args, destination: call.destination,
       target: { destination: call.destination, targetKey: call.destination }, level, known: !!info,
       design: { hands: designHands(plan.hands) ?? [], digest: await handDesignDigest(plan) },
-      mandate: await runner.store.mandate(call.ownerId, call.agentId), rule: runner.rule?.(HAND, call.destination),
+      mandate: await runner.store.mandate(call.ownerId, call.agentId), rule: runner.rule?.(HAND, call.destination, false),
       brakes: (await runner.store.brakes()).map((b) => b.scope),
       // 前の行は、この登録そのもの。登録していないと分かった回だけがここへ来る。
       previous: null, today: new Date(now).toISOString().slice(0, 10),
