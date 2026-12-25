@@ -26,8 +26,6 @@ type Props = {
   cloudOnlyCount: number;
   cloudOnlyBytes: number;
   drive: DriveNotice | null;
-  /** True for a file that is only listed: it cannot be chosen for a move (R-noah-letting-go-10). */
-  listOnly: (item: Item) => boolean;
   unchosen: string[];
   bulkUnderstood: boolean;
   pendingOpen: boolean;
@@ -68,7 +66,8 @@ function Thumb({ item, reportId, onPreview }: { item: Item; reportId: string | n
 function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolean }) {
   const [note, setNote] = useState('');
   const ready = Boolean(props.reportId) && !props.running;
-  const listOnly = props.listOnly(item);
+  // Google did not confirm this file, so it is only listed: it cannot be chosen for a move (R-noah-letting-go-10).
+  const listOnly = item.fixed;
   const disabled = props.busy || props.pendingOpen || !ready;
   const finder = (
     <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled || item.cloudOnly} onClick={() => props.onReveal(item.id)}>
@@ -95,7 +94,7 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
         <span>{item.reason}</span>
         {listOnly && (
           <span className={own.question}>
-            {item.fixed && props.drive?.permission !== 'none' ? 'Google ドライブの物で、持ち主と共有を確かめられなかったので、一覧に出すだけで移しません。' : 'Google ドライブの物なので、今は一覧に出すだけで移しません。'}
+            {props.drive?.permission !== 'none' ? 'Google ドライブの物で、持ち主と共有を確かめられなかったので、一覧に出すだけで移しません。' : 'Google ドライブの物なので、今は一覧に出すだけで移しません。'}
           </span>
         )}
         {item.evidence && <span className={own.path}>決め手:「{item.evidence}」</span>}
@@ -165,7 +164,7 @@ export function LettingGoResults(props: Props) {
   // Other people's and shared files are shown by name only; the agent never moves them (W-noah-letting-go-5).
   const others = items.filter((item) => item.basis === 'other-owner' || item.basis === 'shared-drive');
   const unchosen = new Set(props.unchosen);
-  const movable = letGo.filter((item) => !props.listOnly(item));
+  const movable = letGo.filter((item) => !item.fixed);
   const chosenCount = movable.filter((item) => !unchosen.has(item.id)).length;
   const ready = Boolean(props.reportId) && !props.running;
   return (
@@ -207,7 +206,7 @@ export function LettingGoResults(props: Props) {
         </details>
       )}
       {props.cloudOnlyCount > 0 && (
-        <p className={own.question}>雲の上だけにある {props.cloudOnlyCount} 件（{sizeText(props.cloudOnlyBytes)}）は、まだ PC に落ちていないので、開いていません。</p>
+        <p className={own.question}>雲の上だけにある {props.cloudOnlyCount} 件{props.cloudOnlyBytes > 0 ? `（${sizeText(props.cloudOnlyBytes)}）` : ''}は、まだ PC に落ちていないので、開いていません。</p>
       )}
       {props.cloudOnlyCount > 0 && (
         <div className={shared.actions}>

@@ -10,7 +10,7 @@ import { LettingGoPlaces, type ModelProblem, type Progress } from './noah-lettin
 import { LettingGoResults, type Decision } from './noah-letting-go-results';
 import { LettingGoThings } from './noah-letting-go-things';
 import type { Batch, Bundle, Counts, DoctorModel, DoctorRow, DriveNotice, Item, Place, SmallModel } from './noah-letting-go-types';
-import { createCallQueue, day, daysSince, driveRootNames, lines, messageOf, readResult } from './noah-letting-go-types';
+import { createCallQueue, day, daysSince, driveText, lines, messageOf, readResult } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
@@ -18,8 +18,8 @@ import shared from './noah-print-queue-recovery.module.css';
 import own from './noah-letting-go.module.css';
 
 type Pending = { tool: string; args: Record<string, unknown>; token: string; lines: string[]; after: 'move' | 'restore' };
-type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; cloudOnlyBytes: number; model: string | null; driveNames: string[] };
-const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, cloudOnlyBytes: 0, model: null, driveNames: [] };
+type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; cloudOnlyBytes: number; model: string | null };
+const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, cloudOnlyBytes: 0, model: null };
 const SKIP_TEXT: Record<string, string> = {
   'changed-since-report': '見た後に変わった',
   'other-disk': '別のディスクには移さない',
@@ -38,6 +38,7 @@ const SKIP_TEXT: Record<string, string> = {
   'drive-refused': 'Google が断った',
   'drive-no-answer': 'Google の返事が無く、移ったか確かめられない',
   'original-folder-gone': '元のフォルダが無いか、ごみ箱にある',
+  'person-kept': '「残す」を押した物か、それと同じ物なので動かさない',
   'category-keep': '「残す」になっている',
   'category-unsure': '「迷った」になっている',
   'category-protect': '守る物なので動かさない',
@@ -254,7 +255,7 @@ export default function NoahLettingGo() {
       setProblem(null);
       if (started.drive) setDrive(started.drive);
       setJobId(started.jobId);
-      setHead({ ...EMPTY_HEAD, model: typeof started.model === 'string' ? started.model : null, driveNames: driveRootNames(allFolders) });
+      setHead({ ...EMPTY_HEAD, model: typeof started.model === 'string' ? started.model : null });
       setProgress({ done: 0, total: 0, perHour: null });
       await poll(started.jobId);
       await loadMoves();
@@ -303,9 +304,9 @@ export default function NoahLettingGo() {
     [call, reportId],
   );
 
-  // Without the permission to write, what is in Google Drive is only listed (R-noah-letting-go-10). The Mac checks it once more.
-  const listOnly = (item: Item) => item.fixed || (drive?.permission !== 'write' && head.driveNames.includes(item.rootName.normalize('NFC')));
-  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !listOnly(item) && !unchosen.includes(item.id));
+  // What Google could not confirm is only listed; without the permission to read, that is all of Google Drive. The rest can be
+  // chosen, and the Mac answers with the permission to write that a move there needs (R-noah-letting-go-10, W-noah-letting-go-5).
+  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !item.fixed && !unchosen.includes(item.id));
 
   const prepareMove = () =>
     guarded(async () => {
@@ -313,6 +314,7 @@ export default function NoahLettingGo() {
       const bulk = chosenItems.length > BULK_MOVE_THRESHOLD;
       if (bulk && !bulkUnderstood) throw new Error(`${chosenItems.length} 件をまとめて移す事を確かめてください。`);
       const args = { reportId, itemIds: chosenItems.map((item) => item.id), ...(bulk ? { confirmation: bulkConfirmation(chosenItems.length) } : {}) };
+      const waiting = drive && drive.permission !== 'write' ? chosenItems.filter((item) => item.inDrive).length : 0;
       const approval = await queue(() => prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.move, args));
       setPending({
         tool: TOOL_NAMES.move,
@@ -324,6 +326,7 @@ export default function NoahLettingGo() {
           `選んだ ${chosenItems.length} 件を、見たフォルダの中の「${CANDIDATE_DIR}」へ移します。`,
           '消しません。上書きしません。別のディスクへは移しません。',
           '見た後に変わったファイルは移しません。移した物は、いつでも元に戻せます。',
+          ...(drive && waiting ? [`Google ドライブの ${waiting} 件: ${driveText(drive)}`] : []),
         ],
       });
     });
@@ -432,7 +435,6 @@ export default function NoahLettingGo() {
           cloudOnlyBytes={head.cloudOnlyBytes}
           onDownloadCloud={() => void look(true)}
           drive={drive}
-          listOnly={listOnly}
           unchosen={unchosen}
           bulkUnderstood={bulkUnderstood}
           pendingOpen={Boolean(pending)}

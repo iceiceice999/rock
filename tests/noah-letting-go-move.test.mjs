@@ -15,6 +15,8 @@ import { BULK_MOVE_THRESHOLD, CANDIDATE_DIR, CATEGORIES, REPORT_SCHEMA, hexToLet
 import { saveReport } from '../toolkits/noah-letting-go/judge.mjs';
 import { listMoves, moveToCandidates, restoreAll, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
 import { readMoves, settle } from '../toolkits/noah-letting-go/journal.mjs';
+import { decide } from '../toolkits/noah-letting-go/decide.mjs';
+import { keptFiles } from '../toolkits/noah-letting-go/state.mjs';
 import { takeLock } from '../toolkits/noah-letting-go/lock.mjs';
 import { fakeGoogle } from './noah-letting-go-google-fake.mjs';
 
@@ -475,3 +477,33 @@ for (const [name, spoil] of [
     assert.deepEqual(await snapshot(roots), original);
   });
 }
+
+void test('残す after a half-written line in the decisions is still read', async (t) => {
+  const { dir, reportId, ids } = await places(t);
+  await writeFile(join(dir, 'decisions.jsonl'), '{"at":"2026-12-01T00:00:00.000Z","what":"途中で切れ');
+  assert.equal((await decide({ reportId, itemId: ids[0], decision: 'keep', dir, now: NOW })).status, 'decided');
+  assert.deepEqual((await keptFiles({ dir })).map((row) => row.id), [ids[0]]);
+  assert.equal((await stat(join(dir, 'decisions.jsonl'))).mode & 0o777, 0o600);
+});
+
+void test('a file the person kept does not move with the number of an older report, and neither does its copy; the latest word counts', async (t) => {
+  const { dir, roots, items, reportId, ids } = await places(t);
+  // b.txt becomes a copy of a.txt under another name.
+  await writeFile(items[2].path, await readFile(items[0].path));
+  const { size, mtimeMs } = await stat(items[2].path);
+  Object.assign(items[2], { size, mtimeMs });
+  const { reportId: before } = await saveReport({ schema: REPORT_SCHEMA, items }, { dir });
+  assert.notEqual(before, reportId);
+  const kept = await decide({ reportId: before, itemId: ids[0], decision: 'keep', dir, now: NOW });
+  const start = await snapshot(roots);
+  const moved = await moveToCandidates({ reportId: before, itemIds: [ids[0], ids[2]], dir, now: NOW });
+  assert.deepEqual(moved.skipped.map((row) => [row.id, row.reason]), [[ids[0], 'person-kept'], [ids[2], 'person-kept']]);
+  assert.deepEqual([moved.status, moved.writes], ['nothing-moved', 'none']);
+  assert.deepEqual(await snapshot(roots), start);
+  // The person lets the copy go by name: only that one moves.
+  const copy = await decide({ reportId: kept.reportId, itemId: ids[2], decision: 'let-go', dir, now: NOW });
+  assert.equal((await moveToCandidates({ reportId: copy.reportId, itemIds: [ids[2]], dir, now: NOW })).moved.length, 1);
+  // And changes their mind about the first.
+  const again = await decide({ reportId: copy.reportId, itemId: ids[0], decision: 'let-go', dir, now: LATER });
+  assert.equal((await moveToCandidates({ reportId: again.reportId, itemIds: [ids[0]], dir, now: LATER })).moved.length, 1);
+});

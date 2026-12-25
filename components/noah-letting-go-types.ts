@@ -30,6 +30,8 @@ export type Item = {
   verdict: 'candidate' | 'unsure' | 'keep' | 'unread';
   /** Google に持ち主を確かめられない物。候補に出ても移さない。 */
   fixed: boolean;
+  /** Google ドライブの中の物。 */
+  inDrive?: boolean;
   later: boolean;
   cloudOnly: boolean;
   readable: boolean;
@@ -207,13 +209,6 @@ export function inGoogleDrive(folder: string) {
     /^\/Volumes\/GoogleDrive(-[^/]+)?(\/|$)/.test(path) ||
     /^(~|\/Users\/[^/]+)\/(My Drive|マイドライブ|Google Drive|Google ドライブ)( ?\([^/)]*\))?(\/|$)/.test(path)
   );
-}
-
-/** 選んだフォルダのうち、Google ドライブだけにある名前（Item の rootName と比べる）。ほかの場所にも同じ名前がある時は入れない。 */
-export function driveRootNames(folders: string[]) {
-  const nameOf = (folder: string) => folder.normalize('NFC').split('/').filter(Boolean).pop() ?? '';
-  const others = new Set(folders.filter((folder) => !inGoogleDrive(folder)).map(nameOf));
-  return folders.filter(inGoogleDrive).map(nameOf).filter((name) => !others.has(name));
 }
 
 /** 件数と一緒に見せる大きさ（雲の上だけにある物を、落とすか決めるため）。 */

@@ -14,7 +14,7 @@ export const REPORT_SCHEMA = 'noah.letting-go-report/1';
 export const MANIFEST_SCHEMA = 'noah.letting-go-moves/1';
 export const PROFILE_SCHEMA = 'noah.letting-go-profile/1';
 /** Bump when the questions, prompt or split rules change, so old answers are not reused. */
-export const JUDGE_VERSION = 'letting-go-judge/5';
+export const JUDGE_VERSION = 'letting-go-judge/6';
 
 /** The local tool's app id. The connector lists it as `sdk-` + sha256(APP_ID)[0..24]. */
 export const APP_ID = 'si.avoado.noah.letting-go';

@@ -20,7 +20,7 @@
 import { execFile } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { ensureState, stateDirectory, writePrivate } from './state.mjs';
 
@@ -54,19 +54,22 @@ export function permissionOf(grant) {
 /** What a tool returns about the permission: the state, the next one to ask for, and why. */
 export function driveNotice(permission) {
   const next = permission === DRIVE_PERMISSIONS.write ? null : permission === DRIVE_PERMISSIONS.read ? 'write' : 'read';
+  // Said until the way in that gets a permission from Google is made (then `canAsk` turns true).
+  const noWayIn = '許可を受け取る入口は、まだありません。';
   const message = {
-    none: 'Google ドライブを読む許可がまだありません。Google ドライブの物は一覧に出すだけで、移しません。',
-    read: `Google ドライブは、読む許可だけがあります。一覧に出すだけで、移しません。移すには、書く許可が要ります。書く許可は、${DRIVE_WHY.write}。`,
+    none: `Google ドライブを読む許可がまだありません。Google ドライブの物は一覧に出すだけで、移しません。${noWayIn}`,
+    read: `Google ドライブは、読む許可だけがあります。一覧に出すだけで、移しません。移すには、書く許可が要ります。書く許可は、${DRIVE_WHY.write}。${noWayIn}`,
     write: 'Google ドライブは、読む許可と、移すための書く許可があります。',
   }[permission];
-  // `canAsk` turns true when the way in that gets a permission from Google is made.
   return { permission, next, why: next ? DRIVE_WHY[next] : null, canAsk: false, message };
 }
 
 /**
  * True inside a folder that Google Drive for Mac keeps: the usual one
  * (CloudStorage), the older disk (/Volumes/GoogleDrive), and the folder it
- * makes in home when it keeps a full copy ("My Drive").
+ * makes in home when it keeps a full copy ("My Drive"). The person can keep the
+ * copy anywhere under any name, so before a file is judged or moved the client's
+ * `inDrive(path)` is asked, which also looks for the mark of Google Drive.
  */
 export function isGoogleDrivePath(path, { home = homedir() } = {}) {
   if (typeof path !== 'string') return false;
@@ -106,15 +109,25 @@ export async function loadDriveIds(moveId, { dir = stateDirectory() } = {}) {
   }
 }
 
-/** The file's id, which Google Drive for Mac keeps beside the file. */
-async function driveId(path, exec) {
+/**
+ * The mark Google Drive for Mac keeps on a file or folder (its id), or null.
+ * A read that took too long is not "no mark": it gives '?', which is no id, so
+ * the file counts as in Google Drive and as not confirmed, and stays.
+ * 実機で未確認: 写し（ミラー）の形のフォルダと中のファイルにも、この印が付くか。
+ */
+async function driveMark(path, exec) {
   try {
     const { stdout } = await exec('/usr/bin/xattr', ['-p', 'com.google.drivefs.item-id#S', path], { timeout: 5_000 });
-    const id = String(stdout).trim();
-    return ID.test(id) ? id : null;
-  } catch {
-    return null;
+    return String(stdout).trim() || null;
+  } catch (error) {
+    return error?.killed ? '?' : null;
   }
+}
+
+/** The file's id at Google, or null. */
+async function driveId(path, exec) {
+  const mark = await driveMark(path, exec);
+  return ID.test(mark ?? '') ? mark : null;
 }
 
 function tooMany(status, body) {
@@ -141,6 +154,7 @@ function readFacts(id, body) {
 /**
  * The client for one look or one move.
  * - `permission()` -> 'none' | 'read' | 'write'
+ * - `inDrive(path)` -> true when the place, the file or a folder above it is Google Drive's; Google is not asked
  * - `ownerOf(path)` -> 'mine' | 'shared' | 'others' | 'unknown'
  * - `look(path)`, `lookId(id)` -> the owner, the parent folders, and whether it is in the trash or gone
  * - `changeParent({ id, from, to })` -> 'moved' | 'refused' | 'unknown'; asks Google nothing without the 'write' permission
@@ -150,9 +164,20 @@ function readFacts(id, body) {
  * too (`lost` is true): the files stay 'unknown' and are not moved.
  */
 export function driveOwners({ dir = stateDirectory(), exec = run, fetchImpl = fetch, sleep = (ms) => new Promise((done) => setTimeout(done, ms)) } = {}) {
-  const client = { busy: false, lost: false, permission, ownerOf, look, lookId, idOf: (path) => driveId(path, exec), changeParent };
+  const client = { busy: false, lost: false, permission, inDrive, ownerOf, look, lookId, idOf: (path) => driveId(path, exec), changeParent };
   let grant;
   let silent = 0;
+  const marked = new Map();
+
+  /** The mark on a folder or on one above it. Each folder is read once. */
+  function folderMarked(folder) {
+    if (!marked.has(folder)) marked.set(folder, driveMark(folder, exec).then((mark) => mark !== null || (dirname(folder) !== folder && folderMarked(dirname(folder)))));
+    return marked.get(folder);
+  }
+
+  async function inDrive(path) {
+    return isGoogleDrivePath(path) || (await folderMarked(dirname(path))) || (await driveMark(path, exec)) !== null;
+  }
 
   function granted() {
     grant ??= readGrant(dir);

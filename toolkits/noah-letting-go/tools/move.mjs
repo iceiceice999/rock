@@ -56,7 +56,7 @@ export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
       permissions: ['read_files'],
       price,
       timeoutSeconds: 30,
-      handler: async (args) => checkFolders(args.folders, folderOptions) ?? listMoves({ roots: await movedRoots(args.folders ?? [], { dir, folderOptions }), dir }),
+      handler: async (args) => checkFolders(args.folders, folderOptions) ?? listMoves({ roots: await movedRoots(args.folders ?? [], { dir, folderOptions }), dir, ...google }),
     })
     .tool({
       name: TOOL_NAMES.restore,

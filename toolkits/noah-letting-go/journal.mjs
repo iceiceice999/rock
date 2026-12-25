@@ -6,9 +6,9 @@
  * record with the disk and writes what really happened, so a file is never
  * moved twice and the record never says something else than the disk.
  */
-import { lstat, open } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ensureState, readLines, stateDirectory } from './state.mjs';
+import { appendDurable, ensureState, readLines, stateDirectory } from './state.mjs';
 
 export const MOVE_STATES = Object.freeze({ planned: 'planned', done: 'done', failed: 'failed', returning: 'returning', returned: 'returned' });
 
@@ -18,23 +18,6 @@ export async function onDisk(path) {
     return true;
   } catch {
     return false;
-  }
-}
-
-/**
- * Adds one line and waits until it is on the disk. A line the agent only half
- * wrote when it stopped is closed first, so it cannot spoil the next one.
- */
-async function appendDurable(path, value) {
-  const handle = await open(path, 'a+', 0o600);
-  try {
-    const { size } = await handle.stat();
-    const last = Buffer.alloc(1);
-    if (size) await handle.read(last, 0, 1, size - 1);
-    await handle.appendFile(`${size && last[0] !== 10 ? '\n' : ''}${JSON.stringify(value)}\n`);
-    await handle.sync();
-  } finally {
-    await handle.close();
   }
 }
 

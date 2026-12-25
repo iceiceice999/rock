@@ -128,7 +128,7 @@ void test('when the Mac refuses 残す, the row stays and the page says why', as
 
 void test('a file kept with 残す is not a candidate in the next look, and the record is only in the folder on the Mac', async (t) => {
   const { docs, state } = await fixture(t);
-  await saveProfile({ doingNow: ['avokado'], finished: ['大学のサークル選び'] }, { dir: state });
+  await saveProfile({ doingNow: ['今の仕事'], finished: ['集まり選び'] }, { dir: state });
   // The files were made just now; look 60 days later so that "opened within 30 days" does not hide them.
   const now = new Date(Date.now() + 60 * 86_400_000);
   const look = () => lookOver({ roots: [docs], client: fakeModel().client, dir: state, now, deps: { facts: async () => ({}) } });
@@ -337,28 +337,55 @@ async function openDrive({ permission, items, answer = {}, alsoDocuments = true 
 const checkbox = (page, row) => page.nodes(row).find((node) => node.type === 'input' && node.props.type === 'checkbox');
 const buttons = (page, part) => page.nodes(part).filter((node) => node.type === 'button').map((node) => page.text(node));
 
-void test('R-10: without the permission to write, what is in Google Drive is only listed, with the words of the Mac and what the permission is for', async () => {
-  for (const permission of ['none', 'read']) {
-    const fixed = permission === 'none';
-    const items = [item('a', CATEGORIES.letGo, { rootName: 'My Drive', fixed }), item('b', CATEGORIES.letGo)];
-    const { page, row, notice } = await openDrive({ permission, items });
-    assert.ok(page.text().includes(notice.message), permission);
-    assert.ok(page.text().includes(notice.why), 'what the next permission is used for');
-    await page.click('見分ける（');
-    assert.equal(checkbox(page, row('a')).props.disabled, true);
-    assert.equal(checkbox(page, row('a')).props.checked, false);
-    assert.match(page.text(row('a')), /一覧に出すだけで移しません/u);
-    assert.equal(checkbox(page, row('b')).props.disabled, false);
-    assert.doesNotMatch(page.text(row('b')), /Google/u);
-    assert.ok(buttons(page).includes('選んだ 1 件を移す内容を確かめる'));
-    // There is no way in that gets a permission yet (canAsk is false).
-    assert.equal(notice.canAsk, false);
-    assert.ok(!buttons(page).some((text) => text.includes('許可')));
+void test('R-10: without any permission, what is in Google Drive is only listed, with the words of the Mac and what the permission is for', async () => {
+  const items = [item('a', CATEGORIES.letGo, { rootName: 'My Drive', fixed: true, inDrive: true }), item('b', CATEGORIES.letGo)];
+  const { page, row, notice } = await openDrive({ permission: 'none', items });
+  assert.ok(page.text().includes(notice.message));
+  assert.ok(page.text().includes(notice.why), 'what the next permission is used for');
+  await page.click('見分ける（');
+  assert.equal(checkbox(page, row('a')).props.disabled, true);
+  assert.equal(checkbox(page, row('a')).props.checked, false);
+  assert.match(page.text(row('a')), /一覧に出すだけで移しません/u);
+  assert.equal(checkbox(page, row('b')).props.disabled, false);
+  assert.doesNotMatch(page.text(row('b')), /Google/u);
+  assert.ok(buttons(page).includes('選んだ 1 件を移す内容を確かめる'));
+  // There is no way in that gets a permission yet (canAsk is false).
+  assert.equal(notice.canAsk, false);
+  assert.ok(!buttons(page).some((text) => text.includes('許可')));
 
-    const only = await openDrive({ permission, items: items.slice(0, 1), alsoDocuments: false });
-    await only.page.click('見分ける（');
-    assert.ok(only.row('a'), 'the candidate is listed');
-    assert.ok(!buttons(only.page).some((text) => text.includes('移す')), 'and there is nothing to move');
+  const only = await openDrive({ permission: 'none', items: items.slice(0, 1), alsoDocuments: false });
+  await only.page.click('見分ける（');
+  assert.ok(only.row('a'), 'the candidate is listed');
+  assert.ok(!buttons(only.page).some((text) => text.includes('移す')), 'and there is nothing to move');
+});
+
+// That nothing is asked of Google and no file changes place here is checked on the side of the tool: (g) in noah-letting-go-drive.test.mjs.
+void test('R-10: with the permission to read only, a file in Google Drive can be chosen; pressing the button to move shows why the permission to write is needed, and the list stays', async () => {
+  const notice = driveNotice('read');
+  const refused = () => ({ status: 'drive-write-needed', message: `0 件を移しました。${notice.message}`, moved: [], skipped: [{ id: id('a'), rel: 'places/a.pdf', reason: 'drive-write-needed' }], drive: { ...notice, status: 'drive-write-needed', waiting: 1, needsFolder: [] } });
+  const { page, row, sent } = await openDrive({ permission: 'read', items: [item('a', CATEGORIES.letGo, { rootName: 'cloud copy', inDrive: true })], answer: { [TOOL_NAMES.move]: refused } });
+  await page.click('見分ける（');
+  assert.equal(checkbox(page, row('a')).props.disabled, false);
+  assert.equal(checkbox(page, row('a')).props.checked, true);
+  await page.click('選んだ 1 件を移す内容を確かめる');
+  const confirm = page.nodes().find((node) => node.type === 'fieldset' && page.text(node).includes('1 回だけ実行します'));
+  assert.ok(page.text(confirm).includes(`Google ドライブの 1 件: ${notice.message}`), 'the page does not promise a move that will not happen');
+  assert.ok(!sent.some((call) => call.tool === TOOL_NAMES.move));
+  await page.click('承認して実行');
+  assert.equal(JSON.stringify(sent.filter((call) => call.tool === TOOL_NAMES.move).map((call) => call.args.itemIds)), JSON.stringify([[id('a')]]));
+  const said = page.text(page.nodes().find((node) => node.type === 'output' && page.text(node).includes('移していない')));
+  assert.ok(said.includes(notice.message));
+  assert.match(said, /候補フォルダへ移すためだけに使います/u);
+  assert.match(said, /許可を受け取る入口は、まだありません/u);
+  assert.ok(row('a'), 'the list stays as it was');
+  assert.equal(checkbox(page, row('a')).props.disabled, false);
+  assert.ok(!buttons(page).some((text) => text.includes('許可')));
+});
+
+void test('the size in the cloud is not shown when it is not known', async () => {
+  for (const [cloudOnlyBytes, words] of [[0, '雲の上だけにある 2 件は、'], [42_000, '雲の上だけにある 2 件（約 42 KB）は、']]) {
+    const { page, results } = await openPage({ answer: { [TOOL_NAMES.scanStatus]: () => ({ status: 'judged', done: 1, total: 1, items: ITEMS.slice(0, 1), next: 1, more: false, reportId: 'a'.repeat(24), message: '', cloudOnlyCount: 2, cloudOnlyBytes }) } });
+    assert.ok(page.text(results()).includes(words), words);
   }
 });
 
@@ -471,7 +498,7 @@ void test('the page knows the same Google Drive folders as the Mac', () => {
 void test('every reason the Mac gives for not moving a file has words on the page', async () => {
   const reasons = new Set(read('toolkits/noah-letting-go/move.mjs').split('\n').filter((line) => /\breason:/u.test(line)).flatMap((line) => [...line.slice(line.indexOf('reason:')).matchAll(/(?<!=== )'([a-z]+(?:-[a-z]+)*)'/gu)].map((match) => match[1])));
   for (const known of ['missing', 'drive-not-confirmed', 'drive-shared', 'place-gone', 'original-place-taken', 'other-disk']) assert.ok(reasons.has(known), known);
-  for (const reason of ['drive-write-needed', 'drive-no-folder', 'drive-folder-shared', 'drive-refused', 'drive-no-answer', 'original-folder-gone']) reasons.add(reason);
+  for (const reason of ['drive-write-needed', 'drive-no-folder', 'drive-folder-shared', 'drive-refused', 'drive-no-answer', 'original-folder-gone', 'person-kept']) reasons.add(reason);
   for (const category of Object.values(CATEGORIES)) if (category !== CATEGORIES.letGo) reasons.add(`category-${category}`);
   for (const reason of reasons) {
     const { page } = await openPage({ answer: { [TOOL_NAMES.move]: () => ({ status: 'nothing-moved', message: '0 件。', moved: [], skipped: [{ id: id('a'), rel: 'a.pdf', reason }] }) } });

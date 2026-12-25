@@ -6,7 +6,7 @@
 import { REPORT_ID_PATTERN, TOOL_NAMES, modelSizeGB, notLocalMessage } from '../record.mjs';
 import { loadProfile, loadReport, reportPage, saveProfile } from '../judge.mjs';
 import { DEFAULT_MODEL, modelClient } from '../model.mjs';
-import { driveNotice, driveOwners, isGoogleDrivePath } from '../drive.mjs';
+import { driveNotice, driveOwners } from '../drive.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price, usualPlaces } from '../places.mjs';
 import { doctorText, runDoctor } from '../doctor.mjs';
 import { BUSY_MESSAGE, takeLock } from '../lock.mjs';
@@ -38,7 +38,8 @@ export function thingsOpen(options = {}, env = process.env) {
 
 export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
   // Which permission for Google Drive the person has given (R-noah-letting-go-10). Read from this Mac; Google is not asked.
-  const drive = async () => driveNotice(await (options.owners ?? driveOwners({ dir })).permission());
+  const google = () => options.owners ?? driveOwners({ dir });
+  const drive = async () => driveNotice(await google().permission());
   return sky
     .tool({
       name: TOOL_NAMES.doctor,
@@ -118,6 +119,8 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
         const release = await takeLock({ dir });
         if (!release) return { status: 'already-running', writes: 'none', message: BUSY_MESSAGE };
         const roots = args.folders.map((path) => expandHome(path, folderOptions.home));
+        const owners = google();
+        const inDrive = (await Promise.all(roots.map((root) => owners.inDrive(root)))).some(Boolean);
         const { jobId } = jobs.start({
           roots,
           client,
@@ -128,7 +131,7 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
           now: options.now,
           platform: folderOptions.platform,
         });
-        return { status: 'started', writes: 'none', message: '見分け始めました。ファイルは動かしません。', jobId, model: client?.spec ?? null, vision: Boolean(client?.vision), ...(roots.some((root) => isGoogleDrivePath(root, folderOptions)) ? { drive: await drive() } : {}) };
+        return { status: 'started', writes: 'none', message: '見分け始めました。ファイルは動かしません。', jobId, model: client?.spec ?? null, vision: Boolean(client?.vision), ...(inDrive ? { drive: await drive() } : {}) };
       },
     })
     .tool({

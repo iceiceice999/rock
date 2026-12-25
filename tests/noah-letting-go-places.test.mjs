@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { DRIVE_LOST, DRIVE_TRIES, driveOwners, isGoogleDrivePath } from '../toolkits/noah-letting-go/drive.mjs';
 import { lookOver, publicItem } from '../toolkits/noah-letting-go/judge.mjs';
+import { fileText } from '../toolkits/noah-letting-go/model.mjs';
 import { moveToCandidates } from '../toolkits/noah-letting-go/move.mjs';
 import { PLACES, allowedFolder, checkFolders, placeKind, usualPlaces } from '../toolkits/noah-letting-go/places.mjs';
 import { CANDIDATE_DIR, CATEGORIES } from '../toolkits/noah-letting-go/record.mjs';
@@ -98,12 +99,15 @@ void test('nothing outside the chosen folder is read, and a mail box inside it i
   await put(join(chosen, 'flyer.txt'));
   await put(join(chosen, '添付.eml'), `Subject: x\n\n${FLYER}`);
   await put(join(chosen, 'Inbox.mbox', 'mbox.txt'));
+  for (const name of ['old.mbox', 'Outlook.PST', 'archive.olm', 'copy of old.mbox']) await put(join(chosen, name));
   await put(join(home, 'Documents', 'not-chosen', 'secret.txt'));
   await symlink(join(home, 'Documents', 'not-chosen'), join(chosen, 'link-folder'));
   await symlink(join(home, 'Documents', 'not-chosen', 'secret.txt'), join(chosen, 'link.txt'));
   const opened = [];
-  await look([chosen], state, { deps: { readExcerpt: async (path) => (opened.push(path), { kind: 'text', text: FLYER, readable: true, method: 'head' }) } });
+  const report = await look([chosen], state, { deps: { readExcerpt: async (path) => (opened.push(path), { kind: 'text', text: FLYER, readable: true, method: 'head' }) } });
   assert.deepEqual(opened.sort(byCode), [join(chosen, 'flyer.txt'), join(chosen, '添付.eml')].sort(byCode));
+  // Not listed, so no fingerprint is made and the AI is never asked about it.
+  assert.deepEqual(report.items.map((item) => item.path).sort(byCode), [...opened].sort(byCode));
 });
 
 void test('iCloud Drive: a file not on this Mac is not opened; its count and size are shown; it is read only when the person chooses', async (t) => {
@@ -380,4 +384,47 @@ void test('an external drive is read whatever its own name is, and an app on it 
   assert.deepEqual(walk.files.map((file) => file.path), ['/Volumes/.disk/2019/a.txt', '/Volumes/Backup/a.txt']);
   assert.ok(walk.files.every((file) => file.place === PLACES.external));
   assert.deepEqual(walk.bundles.map((bundle) => bundle.rel), ['My.app', '_手放す候補']);
+});
+
+void test('iCloud Drive, older form: ".name.pdf.icloud" is counted as in the cloud, and is never opened', async (t) => {
+  const { home, state } = await newHome(t);
+  const root = join(home, ICLOUD);
+  await put(join(root, 'here.txt'));
+  await put(join(root, '.far.pdf.icloud'), 'bplist00 stand-in');
+  await put(join(root, '.far-too.pdf.icloud'), 'bplist00 stand-in');
+  await put(join(root, 'mine.icloud'), 'a name of the person');
+  await putCloudOnly(join(root, 'far.txt'), 2_000);
+  const opened = [];
+  const deps = { readExcerpt: async (path) => (opened.push(path.split('/').pop()), { kind: 'text', text: FLYER, readable: true, method: 'head' }) };
+  const report = await look([root], state, { deps });
+  // The size of the real file is not known, so only the count grows.
+  assert.deepEqual([report.cloudOnlyCount, report.cloudOnlyBytes], [3, 2_000]);
+  assert.deepEqual(opened.sort(byCode), ['here.txt', 'mine.icloud']);
+  assert.equal(byName(report, '.far.pdf.icloud').read.method, 'not-downloaded');
+  assert.equal(byName(report, '.far.pdf.icloud').signals.duplicateOf, null, 'no fingerprint either');
+  // Reading the small stand-in downloads nothing, so it stays unread and counted also when the person chooses to download.
+  opened.length = 0;
+  const chosen = await look([root], state, { deps, downloadCloud: true });
+  assert.deepEqual(opened.sort(byCode), ['far.txt', 'here.txt', 'mine.icloud']);
+  assert.deepEqual([chosen.cloudOnlyCount, chosen.cloudOnlyBytes], [2, 0]);
+});
+
+void test('the AI is told the kind of place, and not the folders on the way to it', async (t) => {
+  const { home, state } = await newHome(t);
+  const seen = [];
+  const client = { ...flyerModel(), ask: async (messages) => (seen.push(messages.at(-1).content), '{}') };
+  const google = await fakeGoogle(state);
+  const roots = { 'この Mac の中': join(home, 'Documents'), 'Google ドライブ': join(home, DRIVE), 'iCloud Drive': join(home, ICLOUD) };
+  for (const [words, root] of Object.entries(roots)) {
+    await put(join(root, 'flyer.txt'), `${FLYER} ${words}`);
+    seen.length = 0;
+    await look([root], state, { client, deps: { driveOwners: google.owners } });
+    assert.ok(seen.length > 0, words);
+    for (const text of seen) {
+      assert.ok(text.split('\n').includes(`場所の種類: ${words}`), text);
+      assert.ok(!text.includes(home) && !text.includes('CloudStorage') && !text.includes('Mobile Documents'));
+    }
+  }
+  assert.match(fileText({ rel: 'a.txt', size: 1, place: PLACES.external }, '2026-12-13'), /^場所の種類: 外付けドライブ$/m);
+  assert.doesNotMatch(fileText({ rel: 'a.txt', size: 1 }, '2026-12-13'), /場所の種類/);
 });

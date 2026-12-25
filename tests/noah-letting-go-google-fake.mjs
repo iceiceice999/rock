@@ -6,7 +6,7 @@
  */
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { driveOwners } from '../toolkits/noah-letting-go/drive.mjs';
+import { driveOwners, isGoogleDrivePath } from '../toolkits/noah-letting-go/drive.mjs';
 
 export const READ_SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly';
 export const WRITE_SCOPE = `${READ_SCOPE} https://www.googleapis.com/auth/drive`;
@@ -22,9 +22,11 @@ export async function permit(state, scope = WRITE_SCOPE) {
  * `facts(id)` is Google's answer about a file; the id holds the file's name.
  * `folderFacts(id)` is the answer about a folder. `patch(id)` may answer a
  * move instead ({ status, applied } or throw). `sync: false` leaves the disk
- * as it was, like the app before it has caught up.
+ * as it was, like the app before it has caught up. `marked` are folders kept by
+ * the app under a name of the person's own: like the real app, only what is in
+ * Google Drive carries its mark.
  */
-export async function fakeGoogle(state, { facts = () => MINE, folderFacts = () => MINE, scope = WRITE_SCOPE, patch = () => ({}), sync = true } = {}) {
+export async function fakeGoogle(state, { facts = () => MINE, folderFacts = () => MINE, scope = WRITE_SCOPE, patch = () => ({}), sync = true, marked = [] } = {}) {
   await permit(state, scope);
   const ids = new Map();
   const paths = new Map();
@@ -58,6 +60,7 @@ export async function fakeGoogle(state, { facts = () => MINE, folderFacts = () =
     dir: state,
     exec: async (_command, args) => {
       const path = args.at(-1);
+      if (!isGoogleDrivePath(path) && !marked.some((folder) => path === folder || path.startsWith(`${folder}/`))) throw Object.assign(new Error('No such xattr'), { code: 1 });
       const id = idOf(path);
       if (basename(path) === '_手放す候補') folders.add(id);
       return { stdout: `${id}\n` };

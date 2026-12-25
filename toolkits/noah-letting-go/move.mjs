@@ -24,12 +24,13 @@ import {
   bulkConfirmation,
   farewellLines,
 } from './record.mjs';
-import { loadReport, stateDirectory } from './judge.mjs';
-import { DRIVE_PERMISSIONS, driveNotice, driveOwners, isGoogleDrivePath, loadDriveIds, saveDriveIds } from './drive.mjs';
+import { keptBy, loadReport, stateDirectory } from './judge.mjs';
+import { DRIVE_PERMISSIONS, driveNotice, driveOwners, loadDriveIds, saveDriveIds } from './drive.mjs';
 import { PLACES, placeKind } from './places.mjs';
 import { MOVE_STATES, onDisk, readMoves, settle, writeMove } from './journal.mjs';
 import { withLock } from './lock.mjs';
 import { isCloudOnly, sha256File } from './scan.mjs';
+import { keptFiles } from './state.mjs';
 
 const README = `このフォルダには、Noah の「手放す物を見分ける」Agent が、あなたの承認の後に移したファイルが入っています。
 Agent は何も消していません。消すかどうかは、あなたが決めます。
@@ -110,6 +111,7 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
   await settleDrive({ dir, owners });
   const batch = batchName(now);
   const inDrive = driveMover({ batch, reportId, dir, now, fs, owners });
+  const kept = keptBy(await keptFiles({ dir }));
   const byId = new Map(report.items.map((item) => [item.id, item]));
   const moved = [];
   const skipped = [];
@@ -121,6 +123,11 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
     }
     if (item.category !== CATEGORIES.letGo) {
       skipped.push({ id, rel: item.rel, reason: `category-${item.category}` });
+      continue;
+    }
+    // An older report may still say 手放す of a file the person kept since (W-noah-letting-go-7).
+    if (kept.has(id)) {
+      skipped.push({ id, rel: item.rel, reason: 'person-kept' });
       continue;
     }
     const source = resolve(item.path);
@@ -140,15 +147,24 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
       skipped.push({ id, rel: item.rel, reason: 'changed-since-report' });
       continue;
     }
-    if (isGoogleDrivePath(source)) {
-      const { entry, reason } = (await staysInside(item.root, source)) ? await inDrive.move({ item, source, stats }) : { reason: 'outside-root' };
+    // Before the file is read or a folder is made; renameFree looks once more.
+    if (!(await staysInside(item.root, source))) {
+      skipped.push({ id, rel: item.rel, reason: 'outside-root' });
+      continue;
+    }
+    // The same file under another name was kept. The person's own word on this one is stronger.
+    if (item.basis !== 'person-let-go' && (await kept.hasTwin({ path: source, size: item.size, cloudOnly: item.cloudOnly || isCloudOnly(stats) }))) {
+      skipped.push({ id, rel: item.rel, reason: 'person-kept' });
+      continue;
+    }
+    if (item.place === PLACES.googleDrive || (await owners.inDrive(source))) {
+      const { entry, reason } = await inDrive.move({ item, source, stats });
       if (entry) moved.push(entry);
       else skipped.push({ id, rel: item.rel, reason });
       continue;
     }
     const batchDir = join(candidateRoot, batch);
-    // Before the file is read or a folder is made; renameFree looks once more.
-    if (!(await staysInside(item.root, source)) || !(await staysInside(item.root, join(batchDir, item.rel)))) {
+    if (!(await staysInside(item.root, join(batchDir, item.rel)))) {
       skipped.push({ id, rel: item.rel, reason: 'outside-root' });
       continue;
     }
@@ -171,7 +187,7 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
     moved.push(entry);
   }
   // The record on this Mac already holds every move; the lists beside the files follow it, also after a stop.
-  await syncLists({ dir, roots: new Set(report.items.map((item) => item.root)), fs });
+  await syncLists({ dir, roots: new Set(report.items.map((item) => item.root)), fs, owners });
   const drive = await inDrive.notice(skipped);
   return {
     status: moved.length ? 'moved' : (drive?.status ?? 'nothing-moved'),
@@ -200,6 +216,8 @@ function driveMover({ batch, reportId, dir, now, fs, owners }) {
 
   /** The candidate folder the person made there: { id } or { reason }. */
   async function candidateFolder(root) {
+    // A Google Drive folder inside a plain one: a folder outside Google Drive cannot take its files.
+    if (!(await owners.inDrive(root))) return { reason: 'drive-not-confirmed' };
     const path = join(root, CANDIDATE_DIR);
     const isFolder = await fs.lstat(path).then((stats) => stats.isDirectory(), () => false);
     if (!isFolder) return { reason: 'drive-no-folder' };
@@ -250,6 +268,16 @@ function driveMover({ batch, reportId, dir, now, fs, owners }) {
   }
 
   return { move, notice };
+}
+
+/**
+ * True when a searched folder is in Google Drive: by its place or its mark, or
+ * because a move there was made by Google's ids. The disk is not changed there.
+ */
+async function rootInDrive(root, rows, { dir, owners }) {
+  if (await owners.inDrive(root)) return true;
+  for (const row of rows) if (row.root === root && (await loadDriveIds(row.moveId, { dir }))) return true;
+  return false;
 }
 
 /** Asks Google how the moves that got no answer ended. Moves no file. Needs the permission to write, like the move itself. */
@@ -377,10 +405,13 @@ function manifestFor({ manifest, root, batch, rows, entries }) {
 }
 
 /** Writes the lists (moves.json) that differ from the record, and the note for the person. */
-async function syncLists({ dir, roots, fs }) {
+async function syncLists({ dir, roots, fs, owners }) {
   const batches = new Map();
+  const settled = await settle({ dir });
   // Nothing is written in Google Drive: its list is the record on this Mac.
-  for (const row of await settle({ dir })) if (roots.has(row.root) && !isGoogleDrivePath(row.root) && BATCH_PATTERN.test(row.batch ?? '')) batches.set(`${row.root}\0${row.batch}`, row);
+  const plain = new Set();
+  for (const root of roots) if (!(await rootInDrive(root, settled, { dir, owners }))) plain.add(root);
+  for (const row of settled) if (plain.has(row.root) && BATCH_PATTERN.test(row.batch ?? '')) batches.set(`${row.root}\0${row.batch}`, row);
   const rows = await readMoves({ dir });
   for (const { root, batch } of batches.values()) {
     const mine = ofBatch(rows, root, batch);
@@ -435,12 +466,12 @@ function driveBatches({ root, real, rows, now }) {
 }
 
 /** Lists the batches in each searched folder's candidate folder. Writes nothing. */
-export async function listMoves({ roots, now = new Date(), dir = stateDirectory() } = {}) {
+export async function listMoves({ roots, now = new Date(), dir = stateDirectory(), owners = driveOwners({ dir }) } = {}) {
   const batches = [];
   const rows = await readMoves({ dir });
   for (const root of roots ?? []) {
     const real = await realRoot(root);
-    if (isGoogleDrivePath(real)) {
+    if (await rootInDrive(real, rows, { dir, owners })) {
       batches.push(...driveBatches({ root, real, rows, now }));
       continue;
     }
@@ -476,7 +507,7 @@ export async function restoreBatch({ root, batch, itemIds, dir = stateDirectory(
 /** 「全部戻す」: every batch in these folders, newest first. One batch that cannot be read does not stop the rest. */
 export async function restoreAll({ roots, dir = stateDirectory(), fs = { lstat, mkdir, rename, writeFile }, owners = driveOwners({ dir }) } = {}) {
   return withLock(async () => {
-    const { batches } = await listMoves({ roots, dir });
+    const { batches } = await listMoves({ roots, dir, owners });
     const restored = [];
     const skipped = [];
     let drive = null;
@@ -503,7 +534,7 @@ function restoreResult(restored, skipped, notice = null) {
 }
 
 async function restoreOne({ root, batch, itemIds, dir, fs, owners }) {
-  if (isGoogleDrivePath(root)) return restoreInDrive({ root, batch, itemIds, dir, owners });
+  if (await rootInDrive(root, await readMoves({ dir }), { dir, owners })) return restoreInDrive({ root, batch, itemIds, dir, owners });
   const candidateRoot = join(root, CANDIDATE_DIR);
   const rows = ofBatch(await settle({ dir }), root, batch);
   const manifest = await readManifest(root, batch);

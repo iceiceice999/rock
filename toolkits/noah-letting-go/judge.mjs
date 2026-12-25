@@ -39,7 +39,8 @@ import {
   verdictOf,
 } from './record.mjs';
 import { DEFAULT_LIMITS, findDuplicates, sha256File, spotlightFacts, walkRoots } from './scan.mjs';
-import { driveOwners, isGoogleDrivePath } from './drive.mjs';
+import { driveOwners } from './drive.mjs';
+import { PLACES } from './places.mjs';
 import { MAIL_UNREAD, clearOldWork, contentKind, pageImage, readExcerpt } from './extract.mjs';
 import { EXCERPT_FIRST, EXCERPT_REVIEW, askQuestions } from './model.mjs';
 import {
@@ -76,6 +77,20 @@ export const PAGE_BYTES = 400_000;
 
 function itemId(file) {
   return hexToLetters(createHash('sha256').update(file.path).digest('hex').slice(0, 16));
+}
+
+/** Tells whether a file is one the person kept (keptFiles): by its place, or as the same file under another name or in another folder. */
+export function keptBy(kept) {
+  const ids = new Set(kept.map((row) => row.id));
+  return {
+    has: (id) => ids.has(id),
+    async hasTwin(file) {
+      const twins = kept.filter((row) => row.sha256 && row.size === file.size);
+      if (!twins.length || file.cloudOnly) return false;
+      const sha256 = file.sha256 ?? (await sha256File(file.path).catch(() => null));
+      return twins.some((row) => row.sha256 === sha256);
+    },
+  };
 }
 
 /** Fingerprint of what the person saw; a move is refused if a file changed since. */
@@ -201,23 +216,17 @@ export async function lookOver({
   if (client?.vision) await ensureState(dir, 'tmp');
   // A cloud-only file that was not opened is marked apart, so it is looked at when the person chooses to download.
   const unopenedKey = (file) => `${roundKey(file)}:cloud`;
-  const seenKey = (file) => (file.cloudOnly && !downloadCloud ? unopenedKey(file) : roundKey(file));
+  // The older stand-in of iCloud Drive (scan.mjs) holds nothing to read, so it stays unread also then.
+  const staysInCloud = (file) => file.cloudOnly && (!downloadCloud || file.standIn === true);
+  const seenKey = (file) => (staysInCloud(file) ? unopenedKey(file) : roundKey(file));
   // A look over the limit is a round of several looks; this one starts after the files already looked at.
   const seen = await loadRound(roots, { dir });
-  const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits, isSeen: (file) => seen.has(roundKey(file)) || (!downloadCloud && file.cloudOnly && seen.has(unopenedKey(file))) });
-  const cloudFiles = downloadCloud ? [] : walk.files.filter((file) => file.cloudOnly);
-  const cloud = { cloudOnlyCount: cloudFiles.length, cloudOnlyBytes: cloudFiles.reduce((sum, file) => sum + file.size, 0) };
+  const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits, isSeen: (file) => seen.has(roundKey(file)) || (staysInCloud(file) && seen.has(unopenedKey(file))) });
+  const cloudFiles = walk.files.filter(staysInCloud);
+  // The real size behind a stand-in is not known; it is only counted.
+  const cloud = { cloudOnlyCount: cloudFiles.length, cloudOnlyBytes: cloudFiles.reduce((sum, file) => sum + (file.standIn ? 0 : file.size), 0) };
   onWalk?.({ total: walk.files.length, bundles: (walk.bundles ?? []).slice(0, 50), bundleCount: (walk.bundles ?? []).length, ...cloud });
-  const kept = await keptFiles({ dir });
-  const keptById = new Map(kept.map((row) => [row.id, row]));
-  const isKept = async (file) => {
-    if (keptById.has(itemId(file))) return true;
-    // The same file under another name or in another folder.
-    const twins = kept.filter((row) => row.sha256 && row.size === file.size);
-    if (!twins.length || file.cloudOnly) return false;
-    const sha256 = file.sha256 ?? (await sha256File(file.path).catch(() => null));
-    return twins.some((row) => row.sha256 === sha256);
-  };
+  const kept = keptBy(await keptFiles({ dir }));
   const owners = deps.driveOwners ?? driveOwners({ dir });
   const uid = deps.uid !== undefined ? deps.uid : process.getuid?.() ?? null;
   // An external drive that was pulled out: the files left on it are not looked at.
@@ -281,14 +290,15 @@ export async function lookOver({
     if (gone.has(file.root) || (await rootGone(file.root))) continue;
     const facts = await (deps.spotlightFacts ?? spotlightFacts)(file.path, { platform });
     const copyOf = duplicateOf(file);
-    const wasKept = kept.length > 0 && (await isKept(file));
-    const owner = isGoogleDrivePath(file.path) ? await owners.ownerOf(file.path) : null;
+    const wasKept = kept.has(itemId(file)) || (await kept.hasTwin(file));
+    const inDrive = await owners.inDrive(file.path);
+    const owner = inDrive ? await owners.ownerOf(file.path) : null;
     const guard = guardFor({ ...file, owner }, { lastOpenedAt: facts.lastOpenedAt, now, uid });
     const settled = wasKept || Boolean(guard);
     // Google said "too many requests" five times: the rest of that place is 「読めなかった」.
     const driveBusy = owner === 'unknown' && owners.busy === true;
     if (driveBusy) busyPaths.add(file.path);
-    const cloudOnly = file.cloudOnly && !downloadCloud;
+    const cloudOnly = staysInCloud(file);
     const askable = Boolean(client) && !settled && !cloudOnly && !driveBusy && !protectWordsIn(file.rel).length && !isReobtainableType(file.name);
     // A model that can see reads an image file from its picture. The words in the picture are read first all the
     // same, so that a photo of a contract or an identity card is stopped before the model (R-noah-letting-go-07).
@@ -305,7 +315,7 @@ export async function lookOver({
     }
     if (!excerpt.readable && !settled && !cloudOnly && (await rootGone(file.root))) continue;
     const signals = signalsFor(file, excerpt, today, copyOf);
-    const subject = { ...file, cloudOnly, owner, guard, kept: wasKept, facts, openedUnknown: platform === 'darwin' && !facts.lastOpenedAt, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
+    const subject = { ...file, ...(inDrive ? { place: PLACES.googleDrive } : {}), cloudOnly, owner, guard, kept: wasKept, facts, openedUnknown: platform === 'darwin' && !facts.lastOpenedAt, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
     // The model is asked only when its answer can change the split.
     const needsModel = askable && !signals.protectWords.length && !staysUnread(excerpt);
     let answer = null;
@@ -426,6 +436,7 @@ export function publicItem(item) {
     verdict: verdictOf(item).verdict,
     // Google に確かめられない物は、候補に出しても移さない（W-noah-letting-go-5）。
     fixed: item.owner === 'unknown',
+    inDrive: Boolean(item.owner),
     question: item.question,
     later: item.later === true,
     cloudOnly: item.cloudOnly,

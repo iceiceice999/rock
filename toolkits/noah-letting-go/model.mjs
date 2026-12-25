@@ -15,6 +15,7 @@ import { freemem, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { NOAH_FILE_JUDGE_MODELS, NOAH_MODELS, isNoahUnfilteredModelName } from './model-catalog.mjs';
+import { PLACES } from './places.mjs';
 import { JUDGE_VERSION, QUESTIONS, isCloudModelTag, judgeLadder, modelSizeGB, normaliseAnswers, shortText } from './record.mjs';
 import { ensureState, stateDirectory, writePrivate } from './state.mjs';
 
@@ -95,6 +96,8 @@ export function profileText(profile) {
   return lines.length ? lines.join('\n') : '（まだ書かれていません。q3 は "unknown" にする）';
 }
 
+const PLACE_WORDS = { [PLACES.mac]: 'この Mac の中', [PLACES.googleDrive]: 'Google ドライブ', [PLACES.icloud]: 'iCloud Drive', [PLACES.external]: '外付けドライブ' };
+
 /**
  * The facts about one file, as the model reads them. The full path stays
  * out; the place inside the searched folder and the other names in the same
@@ -105,6 +108,7 @@ export function fileText(file, today, { excerptChars = EXCERPT_FIRST } = {}) {
     `今日: ${today}`,
     `置き場所: ${shortText(file.rel, 200)}`,
   ];
+  if (PLACE_WORDS[file.place]) lines.push(`場所の種類: ${PLACE_WORDS[file.place]}`);
   const siblings = (file.siblings ?? []).slice(0, 8).map((name) => shortText(String(name), 40));
   if (siblings.length) lines.push(`同じフォルダにある他の名前: ${siblings.join('、')}`);
   lines.push(`大きさ: ${file.size} バイト`, `最後に変えた日: ${file.modifiedAt?.slice(0, 10) ?? '不明'}`);

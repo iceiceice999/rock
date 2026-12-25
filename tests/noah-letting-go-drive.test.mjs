@@ -9,7 +9,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, t
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
-import { DRIVE_TRIES, DRIVE_WHY, driveOwners, permissionOf } from '../toolkits/noah-letting-go/drive.mjs';
+import { DRIVE_TRIES, DRIVE_WHY, driveNotice, driveOwners, permissionOf } from '../toolkits/noah-letting-go/drive.mjs';
 import { readMoves } from '../toolkits/noah-letting-go/journal.mjs';
 import { lookOver, saveReport } from '../toolkits/noah-letting-go/judge.mjs';
 import { listMoves, moveToCandidates, restoreAll, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
@@ -24,11 +24,11 @@ const OLD = new Date('2019-04-05T00:00:00Z');
 const REAL_FS = { lstat, mkdir, rename, writeFile };
 
 /** Files in the Google Drive folder (and, when asked, in Documents), already judged 手放す. */
-async function drive(t, { names = ['a.txt', 'sub/b.txt'], docs = [], folder = true } = {}) {
+async function drive(t, { names = ['a.txt', 'sub/b.txt'], docs = [], folder = true, at = DRIVE } = {}) {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'noah-letting-go-drive-')));
   t.after(() => rm(home, { recursive: true, force: true }));
   const state = join(home, '.state');
-  const root = join(home, DRIVE);
+  const root = join(home, at);
   const documents = join(home, 'Documents');
   const items = [];
   for (const [base, rel] of [...names.map((name) => [root, name]), ...docs.map((name) => [documents, name])]) {
@@ -293,4 +293,89 @@ void test('iCloud Drive: a file whose data left this Mac after the look moves wi
   assert.equal(moved.moved.length, 1);
   assert.equal((await readMoves({ dir: state }))[0].sha256, null, 'no fingerprint: it was not opened');
   assert.equal((await readMoves({ dir: state }))[0].root, documents);
+});
+
+/** A model that calls every file an old flyer. */
+const FLYER_MODEL = { spec: 'fake:flyer', tag: 'flyer', vision: false, ask: async () => JSON.stringify({ what: '新歓のチラシ', evidence: 'sample', q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', question: '' }) };
+
+void test('a Google Drive folder with a name of the person\'s own is known by its mark: with the permission to read only, nothing moves and no folder is made', async (t) => {
+  const { state, root, items, move } = await drive(t, { at: 'Work/cloud copy', folder: false });
+  const google = await fakeGoogle(state, { scope: READ_SCOPE, marked: [root] });
+  const before = await tree(root);
+  const report = await lookOver({ roots: [root], client: FLYER_MODEL, dir: state, now: NOW, platform: 'linux', deps: { driveOwners: google.owners } });
+  assert.deepEqual(report.items.map((item) => [item.place, item.owner]), items.map(() => ['google-drive', 'mine']));
+  const asked = google.requests.length;
+  assert.ok(asked > 0);
+  // Also a report made before the mark was known, which says nothing about the place.
+  for (const moved of [await move(google), await moveToCandidates({ reportId: report.reportId, itemIds: report.items.map((item) => item.id), dir: state, now: NOW, owners: google.owners })]) {
+    assert.deepEqual([moved.status, moved.writes, moved.moved.length], ['drive-write-needed', 'none', 0]);
+    assert.deepEqual(reasons(moved), ['drive-write-needed', 'drive-write-needed']);
+  }
+  assert.equal(google.requests.length, asked);
+  assert.deepEqual(await tree(root), before);
+  assert.deepEqual(await readMoves({ dir: state }), []);
+});
+
+void test('a file the app has not marked yet is in Google Drive when a folder above it is; a mark that could not be read is not a "no"', async () => {
+  const reads = [];
+  const owners = driveOwners({ dir: '/nowhere', exec: async (_command, args) => {
+    reads.push(args.at(-1));
+    if (args.at(-1) === '/Volumes/USB/copy') return { stdout: 'id-0000000001\n' };
+    throw Object.assign(new Error('x'), args.at(-1) === '/Volumes/USB/slow.txt' ? { killed: true } : { code: 1 });
+  } });
+  assert.equal(await owners.inDrive('/Volumes/USB/copy/sub/new.txt'), true);
+  assert.equal(await owners.inDrive('/Volumes/USB/plain/a.txt'), false);
+  assert.equal(await owners.inDrive('/Volumes/USB/slow.txt'), true);
+  const before = reads.length;
+  assert.equal(await owners.inDrive('/Volumes/USB/plain/b.txt'), false);
+  assert.deepEqual(reads.slice(before), ['/Volumes/USB/plain/b.txt'], 'each folder is asked once');
+});
+
+void test('a marked folder with the permission to write: Google moves the files, and the same way brings them back, also when the mark is no longer read', async (t) => {
+  const { state, root, move } = await drive(t, { at: 'Work/cloud copy' });
+  const google = await fakeGoogle(state, { marked: [root] });
+  const before = await tree(root);
+  const moved = await move(google);
+  assert.equal(moved.moved.length, 2);
+  assert.equal(google.writes().length, 2);
+  assert.deepEqual((await tree(root)).filter((path) => path.endsWith('.json') || path.includes(moved.batch)), [], 'no list and no folder of the agent there');
+  const { batches } = await listMoves({ roots: [root], dir: state, now: NOW, owners: google.owners });
+  assert.deepEqual(batches.map((batch) => [batch.count, batch.drive]), [[2, true]]);
+  const blind = driveOwners({ dir: state, exec: async () => { throw new Error('no xattr'); }, fetchImpl: async () => new Response('{}', { status: 500 }), sleep: async () => {} });
+  assert.deepEqual((await listMoves({ roots: [root], dir: state, now: NOW, owners: blind })).batches.map((batch) => batch.drive), [true]);
+  assert.deepEqual(reasons(await restoreAll({ roots: [root], dir: state, owners: blind })), ['drive-not-confirmed', 'drive-not-confirmed'], 'never by a rename on the disk');
+  assert.equal((await restoreAll({ roots: [root], dir: state, owners: google.owners })).restored.length, 2);
+  assert.deepEqual(await tree(root), before);
+});
+
+void test('a Google Drive folder inside a plain folder: its files stay, and the plain ones move', async (t) => {
+  const { state, documents, move } = await drive(t, { names: [], docs: ['plain.txt', 'copy/in-drive.txt'], folder: false });
+  const google = await fakeGoogle(state, { marked: [join(documents, 'copy')] });
+  const moved = await move(google);
+  assert.deepEqual(moved.moved.map((entry) => entry.from), [join(documents, 'plain.txt')]);
+  assert.deepEqual(reasons(moved), ['drive-not-confirmed']);
+  assert.equal(google.writes().length, 0);
+});
+
+void test('the look tells the page about the permission for a marked folder too', async (t) => {
+  const { home, state, root } = await drive(t, { at: 'Work/cloud copy' });
+  const google = await fakeGoogle(state, { scope: READ_SCOPE, marked: [root] });
+  const tools = new Map();
+  const sky = { tool: (value) => (tools.set(value.name, value), sky) };
+  const started = [];
+  addFileTools(sky, { dir: state, folderOptions: { home, platform: 'linux' }, options: { client: null, owners: google.owners }, jobs: { running: null, start: ({ release }) => (started.push(release), { jobId: 'job-x' }) } });
+  const scan = await tools.get(TOOL_NAMES.scan).handler({ folders: [root] });
+  await started[0]();
+  assert.equal(scan.drive?.permission, 'read');
+});
+
+void test('while there is no way in for a permission, the words of the tool say so', async (t) => {
+  const { state } = await drive(t);
+  for (const scope of [READ_SCOPE, 'https://www.googleapis.com/auth/calendar']) {
+    await permit(state, scope);
+    const notice = driveNotice(await driveOwners({ dir: state }).permission());
+    assert.equal(notice.canAsk, false);
+    assert.match(notice.message, /許可を受け取る入口は、まだありません/);
+  }
+  assert.doesNotMatch(driveNotice('write').message, /入口/);
 });

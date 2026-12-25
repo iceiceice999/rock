@@ -24,9 +24,10 @@ const SKIP_DIRS = new Set([
   '$RECYCLE.BIN', 'System Volume Information', CANDIDATE_DIR,
 ]);
 // Packages that look like folders on macOS. They are one thing; never look inside.
-const PACKAGE_SUFFIXES = ['.app', '.photoslibrary', '.musiclibrary', '.tvlibrary', '.fcpbundle', '.logicx', '.band', '.imovielibrary', '.bundle', '.framework', '.plugin', '.xcodeproj', '.xcworkspace', '.pages', '.numbers', '.key',
-  // A mail box is never opened (審議 2 章 (4)); only saved attachments and .eml files are.
-  '.mbox'];
+const PACKAGE_SUFFIXES = ['.app', '.photoslibrary', '.musiclibrary', '.tvlibrary', '.fcpbundle', '.logicx', '.band', '.imovielibrary', '.bundle', '.framework', '.plugin', '.xcodeproj', '.xcworkspace', '.pages', '.numbers', '.key'];
+// A mail box, kept as a folder or as one file, is never opened (R-noah-letting-go-11); only saved attachments and .eml files are.
+const MAIL_BOX_SUFFIXES = ['.mbox', '.pst', '.olm'];
+const isMailBox = (name) => MAIL_BOX_SUFFIXES.some((suffix) => name.toLowerCase().endsWith(suffix));
 const SKIP_FILES = new Set(['.DS_Store', 'Icon\r', 'desktop.ini', 'Thumbs.db', '.localized']);
 
 /**
@@ -50,7 +51,7 @@ export function bundleKind(names) {
 
 export function skipDirectory(name) {
   if (name.startsWith('.')) return true;
-  if (SKIP_DIRS.has(name)) return true;
+  if (SKIP_DIRS.has(name) || isMailBox(name)) return true;
   return PACKAGE_SUFFIXES.some((suffix) => name.toLowerCase().endsWith(suffix));
 }
 
@@ -63,8 +64,17 @@ export function isCloudOnly(stats) {
 }
 
 /**
+ * The older form of a file that is only in iCloud Drive: a small stand-in named
+ * ".name.pdf.icloud". Its own size says nothing about the real file, and
+ * reading it downloads nothing.
+ */
+export function isCloudStandIn(name) {
+  return /^\..+\.icloud$/i.test(name);
+}
+
+/**
  * Lists the files under each root. Returns { files, truncated, skipped, bundles }.
- * Each file: { path, root, place, rel, name, size, modifiedAt, createdAt, cloudOnly }.
+ * Each file: { path, root, place, rel, name, size, modifiedAt, createdAt, cloudOnly, standIn }.
  * Each bundle: { root, rel, kind } (a project or vault that was not opened).
  * The chosen folder itself is walked even when it is a bundle, except a folder
  * in a project with .git, and one that is or lies in an app, a library, a
@@ -124,13 +134,14 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, isSeen = () =>
           stack.push({ dir: path, depth: depth + 1 });
           continue;
         }
-        if (!entry.isFile() || SKIP_FILES.has(entry.name) || entry.name.startsWith('._')) continue;
+        if (!entry.isFile() || SKIP_FILES.has(entry.name) || entry.name.startsWith('._') || isMailBox(entry.name)) continue;
         let stats;
         try {
           stats = await fs.lstat(path);
         } catch {
           continue;
         }
+        const standIn = isCloudStandIn(entry.name);
         const file = {
           path,
           root,
@@ -142,7 +153,8 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, isSeen = () =>
           createdAt: Number.isFinite(stats.birthtimeMs) && stats.birthtimeMs > 0 ? new Date(stats.birthtimeMs).toISOString() : null,
           mtimeMs: stats.mtimeMs,
           uid: stats.uid,
-          cloudOnly: isCloudOnly(stats),
+          cloudOnly: standIn || isCloudOnly(stats),
+          standIn,
         };
         if (isSeen(file)) continue;
         if (files.length >= limits.maxFiles) {
