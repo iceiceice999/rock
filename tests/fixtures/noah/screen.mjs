@@ -231,6 +231,9 @@ export function screen(options = {}) {
       if(id==='./noah-result-presentation.ts')return resultPresentation;
       if(id==='./owner-intent.ts')return load('lib/owner-intent.ts');
       if(id==='@/lib/noah-work-view')return workView;
+      if (id === '@/lib/eve-work-choices') return load('lib/eve-work-choices.ts');
+      if (id === '@/lib/noah-world-impact') return load('lib/noah-world-impact.ts');
+      if (id === '@/lib/noah-impact-comparison') return load('lib/noah-impact-comparison.ts');
       if(id==='@/lib/noah-workspace')return workspace;
       if(id==='@/lib/noah-result-presentation')return resultPresentation;
       if(id==='@/lib/noah-result-media')return resultMedia;
