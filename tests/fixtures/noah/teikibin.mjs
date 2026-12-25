@@ -1,7 +1,7 @@
 // 定期便の台帳（task 124）の試験の台。本番と同じ migration（0055 と 0071）を、メモリの SQLite に流し、D1 の形（prepare・bind・first・all・run・batch）で包む。
 // batch は 1 回 50 文・1 文 100 個の値まで（D1 の上限と同じ）。hooks.failBatch が真を返す batch は、途中で失敗させる（締めの途中で止まった時の試験）。
 // options.migrations で流す migration を選べる（表が足りない時の試験）。options.arkChildren で、こどもの Ark を締めの人数に足す（作業票 286）。options.flags で、切り替えの読み方（parseNoahTeikibinFlags の結果）をそのまま渡せる。
-import { PORT_DAY_SEED, PORT_DAY_SQL } from './port-day.mjs';
+import { PORT_DAY_ROWS, PORT_DAY_SEED, PORT_DAY_SQL } from './port-day.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createNoahTeikibinApi } from '../../../lib/noah-teikibin-api.ts';
@@ -22,7 +22,7 @@ export function teikibinFixture(t, options = {}) {
   for (const name of options.migrations ?? TEIKIBIN_MIGRATIONS) {
     sql.exec(readFileSync(new URL(`../../../drizzle/${name}`, import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', ''));
   }
-  if (options.portDayTable !== false) sql.exec(PORT_DAY_SQL);
+  if (options.portDayTable !== false) sql.exec(PORT_DAY_SQL + (options.portDayRows === false ? '' : PORT_DAY_ROWS));
   const hooks = {};
   const batches = [];
   const db = {

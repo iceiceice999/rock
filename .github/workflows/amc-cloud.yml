@@ -28,6 +28,9 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
     outputs:
       verified: ${{ steps.verify.outcome }}
     steps:
@@ -51,7 +54,9 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/amc-cloud.mjs prepare
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(date -u +%H)" = 00 ] && [ "$(date -u +%M)" -lt 35 ]; then node scripts/stuck-report.mjs >> "$GITHUB_STEP_SUMMARY"; fi
+          node scripts/amc-cloud.mjs prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: amc-plan

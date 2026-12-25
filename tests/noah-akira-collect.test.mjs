@@ -123,11 +123,11 @@ async function p4(f, owner = 'payer') {
 
 void test('method registration needs consent, a cap, and a matching customer; no card numbers are kept', async (t) => {
   const { f, fake } = setup(t);
-  assert.equal((await f.post('user-1', { action: 'method.start', agreed: false, terms: 'akira-payer-1', capMinor: 3_000 })).status, 409);
+  assert.equal((await f.post('user-1', { action: 'method.start', agreed: false, terms: 'akira-payer-2', capMinor: 3_000 })).status, 409);
   assert.equal((await f.post('user-1', { action: 'method.start', agreed: true, terms: 'old', capMinor: 3_000 })).status, 409);
-  assert.equal((await f.post('user-1', { action: 'method.start', agreed: true, terms: 'akira-payer-1', capMinor: 30_001 })).status, 400);
-  assert.equal((await f.post('user-1', { action: 'method.start', agreed: true, terms: 'akira-payer-1' })).status, 400);
-  const started = await f.post('user-1', { action: 'method.start', agreed: true, terms: 'akira-payer-1', capMinor: 4_000 });
+  assert.equal((await f.post('user-1', { action: 'method.start', agreed: true, terms: 'akira-payer-2', capMinor: 30_001 })).status, 400);
+  assert.equal((await f.post('user-1', { action: 'method.start', agreed: true, terms: 'akira-payer-2' })).status, 400);
+  const started = await f.post('user-1', { action: 'method.start', agreed: true, terms: 'akira-payer-2', capMinor: 4_000 });
   assert.equal(started.status, 200);
   assert.match(started.body.url, /^https:\/\/checkout\.stripe\.com\//u);
   const sessionId = [...fake.state.sessions.keys()][0];
@@ -558,12 +558,12 @@ void test('portDayOnly: a failed charge is retried only on the next port day, an
   const next = Date.UTC(2027, 0, 22);
   while (f.deps.now() + 86_400_000 < next) {
     f.advance(86_400_000);
-    assert.deepEqual(await collect.collectDue(), { reread: 0, collected: 0, retried: 0, restricted: 0 });
+    assert.deepEqual(await collect.collectDue(), { reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: 0, failed: [] });
   }
   assert.equal(tries(), 1, '3 日後・7 日後には請求しない');
   assert.equal((await f.store.person('payer')).restricted, false, '14 日を過ぎても、次の寄港日より前には止めない');
   f.advance(next - f.deps.now());
-  assert.deepEqual(await collect.collectDue(), { reread: 0, collected: 0, retried: 1, restricted: 1 });
+  assert.deepEqual(await collect.collectDue(), { reread: 0, collected: 0, retried: 1, restricted: 1, needsConsent: 0, failed: [] });
   assert.equal(tries(), 2);
   assert.equal((await f.store.person('payer')).restricted, true);
 });
@@ -658,4 +658,169 @@ void test('no seed, a weak seed or no table: nothing pay-later is collected on a
     }
     assert.equal(fake.state.creates, 0);
   }
+});
+
+// ---------------------------------------------------------------------------
+// 2 回目の見直し（2026-12-25）: 締めと「今すぐ払う」の重なり・同意の版・eSIM の月額
+// ---------------------------------------------------------------------------
+/** 次の 1 回の batch の直前に、割り込む操作を入れる（読んでから書く間に、ほかの操作が入った形）。 */
+function interrupt(f, work) {
+  const batch = f.db.batch.bind(f.db);
+  let waiting = true;
+  f.db.batch = async (statements) => { if (waiting) { waiting = false; await work(); } return batch(statements); };
+}
+
+void test('closing the month while the person pays now: the payment lands in the ledger once, nothing is charged twice, and others are collected', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  for (const owner of ['payer', 'other']) {
+    await withMethod(f, owner);
+    await f.store.addLine({ ownerId: owner, kind: 'cloud_usage', amountMinor: 1_200, reference: `${owner}-a`, label: 'a', month: MONTH });
+    await f.store.addLine({ ownerId: owner, kind: 'cloud_usage', amountMinor: 700, reference: `${owner}-b`, label: 'b', month: MONTH });
+  }
+  const early = f.sql.prepare("SELECT id FROM noah_akira_statements WHERE owner_id='payer'").get().id;
+  f.advance(Date.UTC(2027, 0, 2) - f.deps.now());
+  // 締めの対象は owner の順（other → payer）。payer の batch の直前に、payer が払い始める。
+  const batch = f.db.batch.bind(f.db);
+  let paid = null;
+  f.db.batch = async (statements) => {
+    if (!paid && statements.some((item) => item.query.includes("state='void'") && item.args.includes(early))) {
+      paid = f.post('payer', { action: 'pay', statement: early });
+      assert.equal((await paid).status, 200);
+    }
+    return batch(statements);
+  };
+  const closed = await f.store.closeMonth(MONTH, { actor: 'op' });
+  f.db.batch = batch;
+  assert.equal(closed.formed, 1, 'other だけをまとめ直す');
+  assert.equal((await f.store.statementById(early)).state, 'collecting');
+  assert.deepEqual(f.sql.prepare("SELECT state FROM noah_akira_lines WHERE reference='payer-a'").all().map((row) => row.state), ['billed'], '行だけが請求待ちへ戻らない');
+  fake.completeCheckout(f.sql.prepare("SELECT session_ref FROM noah_akira_collections WHERE presence='on_session'").get().session_ref);
+  assert.equal((await f.call('payer', 'GET', `?statement=${early}`)).body.statement.state, 'paid');
+  // もう一度締めると、残りの行だけが明細になる。寄港日には、1 人 1 件。
+  assert.equal((await f.store.closeMonth(MONTH, { actor: 'op' })).formed, 1);
+  f.advance(Date.UTC(2027, 0, 22) - f.deps.now());
+  const result = await collect.collectDue();
+  assert.deepEqual([result.collected, result.failed], [2, []]);
+  const total = (owner) => f.sql.prepare("SELECT SUM(collect_minor) AS n FROM noah_akira_statements WHERE state='paid' AND owner_id=?").get(owner).n;
+  assert.deepEqual([total('payer'), total('other')], [1_900, 1_900]);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_lines WHERE state<>'paid'").get().n, 0);
+  const audit = await f.store.audit();
+  for (const key of ['J1', 'J2', 'J3', 'J4', 'J5']) assert.equal(audit[key], 0, key);
+});
+
+void test('the other order: a statement voided just before the payment starts is refused, with no collection left behind', async (t) => {
+  const { f, fake } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f);
+  const statement = await p4(f);
+  interrupt(f, () => f.store.voidStatement(statement.id, { reason: 'x', actor: 'op' }));
+  const pay = await f.post('payer', { action: 'pay', statement: statement.id });
+  assert.equal(pay.status, 409);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 0);
+  assert.equal(fake.state.sessions.size, 0);
+  assert.deepEqual(f.sql.prepare('SELECT DISTINCT state FROM noah_akira_lines').all().map((row) => row.state), ['open']);
+});
+
+void test('voiding gives back the held balance in the same step, or not at all when a payment got in first', async (t) => {
+  for (const race of [false, true]) {
+    const { f } = setup(t, { rules: SAMPLE_RULES });
+    await withMethod(f);
+    await f.store.post({ kind: 'credit', reference: 'c-1', actor: 'test', totalMinor: 400, moves: [{ seq: 1, kind: 'credit', from: 'company', to: 'person:payer', amountMinor: 400, lineId: null }] });
+    const statement = await p4(f);
+    assert.equal(statement.offset_minor, 400);
+    if (race) {
+      interrupt(f, () => f.store.startCollection(statement.id, { rail: 'akira_test', presence: 'on_session' }));
+      await assert.rejects(f.store.voidStatement(statement.id, { reason: 'x', actor: 'op' }), { status: 409 });
+    } else assert.equal((await f.store.voidStatement(statement.id, { reason: 'x', actor: 'op' })).statement.state, 'void');
+    assert.equal(f.balances()['person:payer'] ?? 0, race ? 0 : 400);
+    assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='statement_void'").get().n, race ? 0 : 1);
+    assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE state='posting'").get().n, 0);
+    const audit = await f.store.audit();
+    for (const key of ['J1', 'J2', 'J3']) assert.equal(audit[key], 0, key);
+  }
+});
+
+void test('one broken statement does not stop the others; it is reported and goes through on the next run once repaired', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  for (const owner of ['a-broken', 'b-fine', 'c-fine']) { await withMethod(f, owner); await p4(f, owner); }
+  const id = f.sql.prepare("SELECT id FROM noah_akira_statements WHERE owner_id='a-broken'").get().id;
+  f.sql.prepare("UPDATE noah_akira_lines SET state='open', statement_id=NULL WHERE statement_id=?").run(id);
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  const first = await collect.collectDue();
+  assert.equal(first.collected, 2);
+  assert.deepEqual(first.failed.map((row) => [row.statement, row.reason]), [[id, 'Akira statement lines do not match']]);
+  const states = () => Object.fromEntries(f.sql.prepare('SELECT owner_id, state FROM noah_akira_statements').all().map((row) => [row.owner_id, row.state]));
+  assert.deepEqual([states()['b-fine'], states()['c-fine']], ['paid', 'paid']);
+  assert.equal((await collect.collectDue()).failed.length, 1, '直すまでは、毎回報告する');
+  f.sql.prepare("UPDATE noah_akira_lines SET state='billed', statement_id=? WHERE owner_id='a-broken'").run(id);
+  assert.deepEqual((await collect.collectDue()).failed, []);
+  assert.equal(states()['a-broken'], 'paid');
+  assert.equal(fake.state.creates, 3, '決済会社への請求は、1 人 1 回');
+});
+
+void test('an older consent is never charged: the person is asked once, the saved record is untouched until they agree, then it is collected', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f);
+  f.sql.prepare("UPDATE noah_akira_people SET payer_terms='akira-payer-1', payer_agreed_at=5 WHERE owner_id='payer'").run();
+  const statement = await p4(f);
+  const saved = () => ({ ...f.sql.prepare('SELECT payer_terms, payer_agreed_at FROM noah_akira_people').get() });
+  assert.equal((await f.call('payer', 'GET')).body.me.payerAgreed, false);
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  assert.deepEqual(await collect.collectDue(), { reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: 1, failed: [] });
+  assert.deepEqual((await f.operator({ action: 'collect', statement: statement.id, rail: 'stripe_card' })).body.result, { needs: 'consent' });
+  assert.equal(fake.state.creates, 0);
+  assert.deepEqual(saved(), { payer_terms: 'akira-payer-1', payer_agreed_at: 5 });
+  assert.equal((await f.store.person('payer')).restricted, false);
+  assert.equal((await f.post('payer', { action: 'method.agree', agreed: false, terms: 'akira-payer-2' })).status, 400);
+  assert.equal((await f.post('payer', { action: 'method.agree', agreed: true, terms: 'akira-payer-1' })).status, 409);
+  assert.equal((await f.post('nobody', { action: 'method.agree', agreed: true, terms: 'akira-payer-2' })).status, 409);
+  assert.deepEqual(saved(), { payer_terms: 'akira-payer-1', payer_agreed_at: 5 });
+  assert.equal((await f.post('payer', { action: 'method.agree', agreed: true, terms: 'akira-payer-2' })).body.me.payerAgreed, true);
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal(fake.state.creates, 1);
+});
+
+void test('the eSIM monthly fee is collected on its contract day, not the port day, once even when two runs overlap; other lines keep waiting', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f, 'payer', 1_000);
+  const DAY = 86_400_000;
+  const plan = (planKey, month) => f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey, month, amount: 800, label: planKey, consent: { terms: 't-1', agreedAt: Date.UTC(2026, 10, 9, 16) } }); // 日本時間の 11 月 10 日に契約
+  // 後払いを上限（1,000 円）まで使っていても、eSIM の月額は止まらない。
+  await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 1_000, reference: 'use-1', label: 'use', month: MONTH });
+  for (const key of ['esim', 'esim-800']) assert.equal((await plan(key, MONTH)).body.ok, true, key);
+  assert.equal((await plan('esim', MONTH)).body.duplicate, true);
+  assert.equal((await plan('esimulator', MONTH)).body.ok, true, 'esim で始まるだけの別の鍵は、今のまま');
+  const due = Date.UTC(2026, 11, 9, 15); // 日本時間の 12 月 10 日 0 時
+  f.advance(due - 1 - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 0, '契約の日より前');
+  f.advance(1);
+  const batch = f.db.batch.bind(f.db);
+  let line = Promise.resolve();
+  f.db.batch = (statements) => { const run = line.then(() => batch(statements)); line = run.catch(() => {}); return run; };
+  const runs = await Promise.all([collect.collectDue(), collect.collectDue()]);
+  assert.ok(due < PORT_DAY_OPENS - 10 * DAY);
+  await collect.collectDue();
+  assert.equal(fake.state.creates, 2, JSON.stringify(runs));
+  const paid = () => f.sql.prepare("SELECT reference FROM noah_akira_lines WHERE state='paid' ORDER BY reference").all().map((row) => row.reference.split(':')[1] ?? row.reference);
+  assert.deepEqual(paid(), ['esim-800', 'esim']);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_statements WHERE state='open'").get().n, 1, 'ほかの行は、寄港日を待つ');
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal(fake.state.creates, 3);
+});
+
+void test('a failed eSIM fee is retried on days 3 and 7 without waiting for the port day; with no seed it is still collected', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES, portDaySeed: null });
+  await withMethod(f);
+  const DAY = 86_400_000;
+  await f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey: 'esim', month: MONTH, amount: 800, label: 'eSIM', consent: { terms: 't-1', agreedAt: 1 } });
+  fake.state.confirm = 'requires_payment_method';
+  assert.equal((await collect.collectDue()).collected, 1);
+  f.advance(2 * DAY);
+  assert.equal((await collect.collectDue()).retried, 0);
+  f.advance(DAY);
+  assert.equal((await collect.collectDue()).retried, 1);
+  fake.state.confirm = 'succeeded';
+  f.advance(4 * DAY);
+  assert.equal((await collect.collectDue()).retried, 1);
+  assert.equal(f.sql.prepare("SELECT state FROM noah_akira_lines").get().state, 'paid');
 });

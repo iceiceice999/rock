@@ -110,6 +110,7 @@ void test('寄港日の境目（UTC の 0 時から 48 時間）', async () => {
   const day = await port.next(Date.parse('2026-12-20T00:00Z'));
   assert.equal(new Date(day.opensAt).toISOString(), '2026-12-24T00:00:00.000Z');
   assert.equal(new Date(day.closesAt).toISOString(), '2026-12-26T00:00:00.000Z');
+  await port.notice(day.opensAt - 72 * HOUR); // 毎分の合図が、72 時間前に知らせた。
   assert.equal(await port.isOpen(day.opensAt - 1), false);
   assert.equal(await port.isOpen(day.opensAt), true);
   assert.equal(await port.isOpen(day.closesAt - 1), true);
@@ -152,7 +153,7 @@ void test('控えの表は、何も入っていない DB に 2 回流しても�
   const first = schema();
   sql.exec(PORT_DAY_SQL);
   assert.deepEqual(schema(), first);
-  assert.equal(readFileSync(new URL('../drizzle-main/0100_noah_port_days.sql', import.meta.url), 'utf8'), PORT_DAY_SQL);
+  assert.equal(readFileSync(new URL('../drizzle-main/0101_noah_port_days.sql', import.meta.url), 'utf8'), PORT_DAY_SQL);
 });
 
 void test('知らせる前は行が無い。知らせた時に 1 行残り、同時に何回見ても、種を替えても、その月の日は同じ', async () => {
@@ -190,15 +191,63 @@ void test('月のどの日に種を替えても、寄港日はその月に 1 回
     for (let at = Date.UTC(2027, 0, 1); at < Date.UTC(2027, 1, 1); at += 6 * HOUR) {
       const port = at < Date.UTC(2027, 0, swap) ? before : after;
       const notice = await port.notice(at);
-      if (notice.announced) told ??= at;
+      if (notice.announced && at < notice.opensAt) told ??= at;
       const open = await port.isOpen(at);
       if (open) { hours += 6; if (!was) { starts++; first = at; } }
       was = open;
     }
     assert.deepEqual([starts, hours], [1, 48], `${swap} 日に、${on} 日の種へ`);
-    assert.ok(first - told >= 24 * HOUR || told >= Date.UTC(2027, 0, swap), '替えた後でも、知らせてから開く');
+    assert.ok(told !== null && first - told >= 72 * HOUR, `${swap} 日に、${on} 日の種へ: 知らせは 72 時間より短くならない`);
   }
 }, { timeout: 120_000 });
+
+void test('3,780 通りの替え方で、知らせが 72 時間より短い月・寄港日が 0 回や 2 回の月が、1 つも無い', async () => {
+  let rows = new Map();
+  const db = { prepare: () => ({ bind: (month, day) => ({ first: async () => (rows.has(month) ? { day: rows.get(month) } : null), run: async () => { if (!rows.has(month)) rows.set(month, day); } }) }) };
+  const ports = Array.from({ length: 10 }, (_, i) => createPortDay({ seed: `swap-seed-abcdefgh-0123456789-xyz-${i}`, db }));
+  const count = { all: 0, zero: 0, two: 0, short: 0 };
+  for (const [year, month] of [[2027, 0], [2027, 1], [2027, 3]]) for (const before of ports) for (const after of ports) {
+    if (before === after) continue;
+    for (let swap = 2; swap <= 28; swap += 2) {
+      rows = new Map();
+      const start = Date.UTC(year, month, 1), end = Date.UTC(year, month + 1, 1);
+      let opened = 0, was = false, told = null;
+      for (let at = start; at < end; at += 8 * HOUR) {
+        const notice = await (at < start + (swap - 1) * DAY ? before : after).notice(at);
+        if (notice.announced) told ??= at;
+        const open = notice.announced && notice.opensAt <= at;
+        if (open && !was) { opened++; if (at - told < 72 * HOUR) count.short++; }
+        was = open;
+      }
+      count.all++;
+      if (opened === 0) count.zero++;
+      if (opened > 1) count.two++;
+    }
+  }
+  assert.deepEqual(count, { all: 3_780, zero: 0, two: 0, short: 0 });
+}, { timeout: 120_000 });
+
+void test('月の途中や月末に初めて読んだ時も、必ず行を残す。72 時間の知らせが月に入らなければ「この月は無し」で、次の月に 1 回', async () => {
+  const seedOn = async (day) => { for (let i = 0; ; i++) { const seed = `late-seed-abcdefgh-0123456789-xyz-${i}`; if (new Date((await createNoahPortDay(seed).forMonth('2027-01', 0)).opensAt).getUTCDate() === day) return seed; } };
+  const seed = await seedOn(25);
+  for (const [at, kept] of [
+    [Date.UTC(2027, 1, 22, 0, 0, 30), 25], // 毎分の合図の遅れ（30 秒）では、日を動かさない。
+    [Date.UTC(2027, 1, 22, 6), 26], [Date.UTC(2027, 1, 23), 26], [Date.UTC(2027, 1, 23, 1), 27], [Date.UTC(2027, 1, 24, 1), 1], [Date.UTC(2027, 1, 25, 3), 1], [Date.UTC(2027, 1, 26, 6), 1], [Date.UTC(2027, 1, 28, 23), 1],
+  ]) {
+    const db = portDb(), port = createNoahPortDay(seed, db);
+    assert.equal(await port.isOpen(at), false, new Date(at).toISOString());
+    assert.deepEqual({ ...db.sql.prepare("SELECT month, day FROM noah_port_days").get() }, { month: '2027-02', day: kept }, new Date(at).toISOString());
+    if (kept === 1) {
+      assert.deepEqual(await port.notice(at), { announced: false });
+      assert.deepEqual(await port.noticeForMonth('2027-01', at), { announced: false }, '「無し」の印の日を、外へ出さない');
+      // 種を替えても、その月には開かない。次の月に 1 回。
+      const other = createNoahPortDay(await seedOn(10), db);
+      let open = 0;
+      for (let hour = at; hour < Date.UTC(2027, 3, 1); hour += HOUR) if (await other.isOpen(hour)) { open++; assert.ok(hour >= Date.UTC(2027, 2, 1)); }
+      assert.equal(open, 48);
+    }
+  }
+});
 
 void test('表がまだ無い時は、種があっても閉じる（503）。表が読めないほかの失敗は、開けずに例外にする', async () => {
   const port = createNoahPortDay(PORT_DAY_SEED, portDb(false));

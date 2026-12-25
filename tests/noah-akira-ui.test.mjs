@@ -69,7 +69,7 @@ void test('every user-facing Japanese text on the money screen goes through t(),
 
 const LIMITS = {
   capDefaultMinor: 3000, capMaxMinor: 30000, thresholdMinor: 1000, minChargeMinor: 50, graceDays: 14, payoutMinMinor: 3000,
-  payerTerms: 'akira-payer-1', payoutTerms: 'akira-payout-1', payoutStripeMonthlyMinor: 200, payoutStripePerPayoutMinor: 250,
+  payerTerms: 'akira-payer-2', payoutTerms: 'akira-payout-1', payoutStripeMonthlyMinor: 200, payoutStripePerPayoutMinor: 250,
   payoutStripeBps: 25, payoutBankFeeMinor: 0, brokerFeeBps: 300, brokerFeeMinMinor: 5000,
 };
 const OPEN = {
@@ -170,6 +170,7 @@ void test('port day line: the time is shown in the viewer’s own zone, and the 
   };
   assert.match(await news({ body: { open: true, portDay: { announced: true, opensAt, closesAt } } }), /あと 24 時間で始まります/u);
   assert.equal(await news({ body: { open: true, portDay: { announced: false } } }), '');
+  assert.equal(await news({ body: { open: true, portDay: { announced: false }, me: { capReached: true } } }), '上限に届きました。次の寄港日に請求します');
   assert.equal(await news({ body: { open: false } }), '');
   assert.equal(await news({ status: 503, body: {} }), '');
 });
@@ -208,4 +209,23 @@ void test('port day rules on the money screen: billing on the port day, the cap 
   assert.match(ui.text(), /振込の表は、寄港日に出します。/u);
   assert.deepEqual(desk.visits, []);
   assert.doesNotMatch(operator, /href=\{`\/api/u);
+});
+
+void test('changed terms: a registered person sees the new text once and can agree without registering the card again', async () => {
+  let agreed = false;
+  const view = () => ({ ...OPEN, portDayOnly: true, portDay: { announced: false }, me: { ...OPEN.me, method: { label: 'Visa 4242' }, payerAgreed: agreed } });
+  const ui = screen({ modules, fetch: async (request) => { if (request.method === 'POST') agreed = true; return { body: view() }; } });
+  const page = ui.mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /同意の文が新しくなりました。同意するまで、このカードへは請求しません。/u);
+  assert.match(page.text(), /月に 1 回の寄港日にまとめて/u);
+  assert.equal(page.find('button', '同意する')[0].props.disabled, true, '印を付けるまで押せない');
+  const box = page.find('label', '上の条件に同意します')[0];
+  const input = page.nodes(box).find((node) => node.type === 'input');
+  input.props.onChange({ target: { checked: true } });
+  await page.flush();
+  await page.click('同意する');
+  await page.flush();
+  assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'method.agree', agreed: true, terms: 'akira-payer-2' });
+  assert.doesNotMatch(page.text(), /同意の文が新しくなりました/u);
 });

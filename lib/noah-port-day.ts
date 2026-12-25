@@ -12,6 +12,10 @@ export const NOAH_PORT_DAY_HOURS = 48;
 export const NOAH_PORT_DAY_NOTICE_HOURS = 72;
 /** 2 回目の知らせを出す時（開く何時間前か）。候補の数。 */
 export const NOAH_PORT_DAY_REMIND_HOURS = 24;
+/** 知らせを出す時刻から、最初の判定がこれより遅れたら、その日にはせず、後の日へ回す（毎分の合図の遅れだけを許す）。候補の数。 */
+export const NOAH_PORT_DAY_LATE_HOURS = 1;
+/** 表の day がこの数の行は、「この月の寄港日は無し」。 */
+const NONE_DAY = 1;
 /** 寄港日にできる、月の中の最初の日と最後の日（UTC）。月の初めと終わりを避けるのは、締めと重ねないため。候補の数。 */
 export const NOAH_PORT_DAY_FIRST = 5;
 export const NOAH_PORT_DAY_LAST = 25;
@@ -97,8 +101,8 @@ export function createNoahPortDay(deps: { seed: unknown; db: Pick<D1Database, 'p
 
   /**
    * その月の寄港日。残した行が勝つ。行が無ければ種から決め、もう知らせる時なら、行に残してから返す（同時に来ても、先に入った 1 行だけ）。
-   * 知らせないまま、開く日を過ぎていた時（知らせる前に種を替えた・その月の途中で開けた）は、その月が 0 回にならないように、
-   * 今から知らせて 72 時間以上あとの日にする。月の中に 48 時間が入らなければ、その月は無し（次の月へ）。
+   * まだ知らせていないのに、残りが 72 時間を切っていた時（知らせる前に種を替えた・その月の途中で開けた）は、今から 72 時間以上あとの日に回す。
+   * 短い知らせのまま開く事は無い。月の中に窓の 48 時間が入らなければ、「この月は無し」の行を残して、次の月へ回す。
    */
   async function resolve(start: number, ms: number): Promise<NoahPortDayWindow | null> {
     if (seed === null) return null;
@@ -107,10 +111,9 @@ export function createNoahPortDay(deps: { seed: unknown; db: Pick<D1Database, 'p
     if (row) return row;
     let day = await seeded(start, seed);
     if (monthStart(ms) !== start || ms < day.opensAt - NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS) return day;
-    if (ms >= day.closesAt - NOAH_PORT_DAY_REMIND_HOURS * HOUR_MS) {
-      const late = windowOf(Math.ceil((ms + NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS) / DAY_MS) * DAY_MS);
-      if (late.closesAt > nextMonth(start)) return day;
-      day = late;
+    if (ms > day.opensAt - (NOAH_PORT_DAY_NOTICE_HOURS - NOAH_PORT_DAY_LATE_HOURS) * HOUR_MS) {
+      day = windowOf(Math.ceil((ms + NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS) / DAY_MS) * DAY_MS);
+      if (day.closesAt > nextMonth(start)) day = windowOf(start + (NONE_DAY - 1) * DAY_MS);
     }
     await deps.db.prepare('INSERT INTO noah_port_days (month, day, announced_at) VALUES (?, ?, ?) ON CONFLICT(month) DO NOTHING')
       .bind(monthName(start), new Date(day.opensAt).getUTCDate(), ms).run();
@@ -145,7 +148,7 @@ export function createNoahPortDay(deps: { seed: unknown; db: Pick<D1Database, 'p
   }
 
   const reveal = (day: NoahPortDayWindow | null, ms: number): NoahPortDayNotice => (
-    day && ms >= day.opensAt - NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS ? { announced: true, ...day } : { announced: false }
+    day && new Date(day.opensAt).getUTCDate() !== NONE_DAY && ms >= day.opensAt - NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS ? { announced: true, ...day } : { announced: false }
   );
   /** 次の（または今の）寄港日を、外へ返してよい形で。 */
   const notice = async (ms: number) => reveal(await next(ms), ms);

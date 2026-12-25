@@ -10,7 +10,8 @@ import { PORT_DAY_SEED } from './fixtures/noah/port-day.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 
 void test('closed, no seed, no table: every reviewer and user reply equals the one main gives for the same records', async (t) => {
-  const expected = JSON.parse(readFileSync(new URL('./fixtures/noah/port-day-closed.json', import.meta.url), 'utf8'));
+  // 違うのは、同意の文の版だけ（2026-12-25 に akira-payer-2 へ上げた）。
+  const expected = JSON.parse(readFileSync(new URL('./fixtures/noah/port-day-closed.json', import.meta.url), 'utf8').replaceAll('akira-payer-1', 'akira-payer-2'));
   const replies = await closedReplies(t, { akira: createNoahAkiraApi, teikibin: createNoahTeikibinApi });
   assert.equal(replies.length, expected.length);
   for (const [index, reply] of replies.entries()) assert.deepEqual(reply, expected[index], `${String(reply.name)}${String(reply.query)} ${String(reply.user)}`);

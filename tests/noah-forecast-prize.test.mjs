@@ -10,7 +10,7 @@ import {
   NOAH_FORECAST_PRIZE_PERSON_CAP_MINOR, NOAH_NEURON_BILLING_YEN_PER_USD, noahForecastPrizeValueMinor, noahForecastPrizes, noahForecastRanking,
 } from '../lib/noah-forecast-prize.ts';
 import { createNoahPointMarketApi } from '../lib/noah-point-market-api.ts';
-import { PORT_DAY_SEED, PORT_DAY_SQL } from './fixtures/noah/port-day.mjs';
+import { PORT_DAY_SEED } from './fixtures/noah/port-day.mjs';
 
 // 寄港日（試験の種。2026 年 12 月を締めた後は 1 月 22 日、2027 年 2 月は 13 日、3 月は 25 日）。
 const windowAt = (opensAt) => ({ opensAt, closesAt: opensAt + 48 * 3_600_000 });
@@ -80,7 +80,6 @@ function setup(t, options = {}) {
     CREATE TABLE noah_connections(id TEXT PRIMARY KEY, owner_id TEXT, family_key TEXT);
     CREATE TABLE noah_asks(connection_id TEXT, owner_id TEXT, work_id TEXT, state TEXT, finished_at INTEGER);
     CREATE TABLE work_jobs(id TEXT PRIMARY KEY, user_id TEXT);
-    ${PORT_DAY_SQL}
     INSERT INTO noah_intake_families VALUES ('agent.one',1,NULL,NULL,'creator',NULL), ('agent.two',1,NULL,NULL,'someone',NULL);
   `);
   const scopes = new Map();

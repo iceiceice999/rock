@@ -38,16 +38,23 @@ export default function NoahPortDayLine({ portDay, announcedOnly = false }: { po
   );
 }
 
-/** 画面外の知らせを押した先（実行中の画面）に出す 1 行。置くかどうかは、サーバー側で決める（閉じている時・サインインしていない時は、この部品を置かないので、通信しない）。まだ知らせる時でない時は、何も出さない。 */
+/** 画面外の知らせを押した先（実行中の画面）に出す行。寄港日と、後払いの上限に届いた事。置くかどうかは、サーバー側で決める（閉じている時・サインインしていない時は、この部品を置かないので、通信しない）。まだ知らせる時でない時は、何も出さない。 */
 export function NoahPortDayNews() {
-  const [portDay, setPortDay] = useState<NoahPortDayNotice | null>(null);
+  const { t } = useNoahLocale();
+  const [news, setNews] = useState<{ portDay?: NoahPortDayNotice; capReached: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     void fetch('/api/noah/akira', { cache: 'no-store' })
-      .then(async (response) => (response.ok ? ((await response.json()) as { open?: boolean; portDay?: NoahPortDayNotice }) : null))
-      .then((body) => { if (live && body?.open === true && body.portDay) setPortDay(body.portDay); })
+      .then(async (response) => (response.ok ? ((await response.json()) as { open?: boolean; portDay?: NoahPortDayNotice; me?: { capReached?: boolean } }) : null))
+      .then((body) => { if (live && body?.open === true) setNews({ portDay: body.portDay, capReached: body.me?.capReached === true }); })
       .catch(() => undefined);
     return () => { live = false; };
   }, []);
-  return portDay ? <NoahPortDayLine portDay={portDay} announcedOnly /> : null;
+  if (!news) return null;
+  return (
+    <>
+      {news.capReached && <p className={styles.muted} data-noah-cap-reached="">{t('上限に届きました。次の寄港日に請求します')}</p>}
+      {news.portDay && <NoahPortDayLine portDay={news.portDay} announcedOnly />}
+    </>
+  );
 }

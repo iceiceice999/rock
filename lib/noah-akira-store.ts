@@ -242,6 +242,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       hasMethod: !!row?.method_ref,
       methodLabel: row?.method_label ?? null,
       payerRef: row?.payer_ref ?? null,
+      payerTerms: row?.payer_terms ?? null,
       methodRef: row?.method_ref ?? null,
       payoutMinMinor: row?.payout_min_minor ?? null,
       manualPayout: row?.manual_payout === 1,
@@ -564,9 +565,12 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const statements = [
       stmt(
         `INSERT INTO noah_akira_statements (id, realm, owner_id, cause, month, line_count, total_minor, offset_minor, collect_minor,
-          state, due_at, attempts, digest, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 0, ?, ?)`,
+          state, due_at, attempts, digest, created_at) VALUES (?1, ?2, ?3, ?4, ?5,
+            CASE WHEN (SELECT COUNT(*) FROM noah_akira_lines WHERE realm=?2 AND state='open' AND id IN (SELECT value FROM json_each(?13))) = ?6 THEN ?6 ELSE 0 END,
+            ?7, ?8, ?9, 'open', ?10, 0, ?11, ?12)`,
+        // 読んだ行が、もうほかの明細に入っていたら、行の数を 0 にして CHECK で batch ごと断る（同じ行を 2 枚の明細に入れない）。
         id, realm, ownerId, input.cause, month, lines.length, totalMinor, plan.offsetMinor, plan.collectMinor,
-        dueAt, digest, at,
+        dueAt, digest, at, JSON.stringify(lines.map(line => line.id)),
       ),
       ...chunks(lines.map(line => line.id), AKIRA_LIMITS.idsPerStatement).map(ids => stmt(
         `UPDATE noah_akira_lines SET state='billed', statement_id=? WHERE realm=? AND state='open' AND id IN (${ids.map(() => '?').join(', ')})`,
@@ -597,6 +601,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     } catch (error) {
       const raced = input.cause === 'instant' ? null : await activeStatement(ownerId);
       if (raced) return { statement: raced, existing: true };
+      if (!retried && error instanceof Error && /CHECK constraint failed/iu.test(error.message)) return formStatement(input, true);
       if (!retried && error instanceof Error && /AKIRA_ENTRY_IMMUTABLE/u.test(error.message)) return formStatement(input, true);
       if (error instanceof Error && /AKIRA_ENTRY_IMMUTABLE/u.test(error.message)) {
         throw new NoahAgentError('前の支払いの確認が終わってから、もう一度お試しください。', 409);
@@ -701,7 +706,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       await db.batch([
         stmt(
           `INSERT INTO noah_akira_collections (id, realm, statement_id, attempt, rail, presence, amount_minor, state, requested_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?)`,
+            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'requested', ?8
+              WHERE EXISTS (SELECT 1 FROM noah_akira_statements WHERE id=?3 AND attempts=?4 - 1 AND state IN ('open', 'past_due'))`,
           id, realm, statement.id, attempt, input.rail, input.presence, statement.collect_minor, now(),
         ),
         stmt(
@@ -713,7 +719,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       throw new NoahAgentError('前の支払いの確認が終わってから、もう一度お試しください。', 409);
     }
     const collection = await collectionById(id);
-    if (!collection) throw new Error('Akira collection was not written');
+    // 読んだ後に、明細が取り消された（月の明細にまとめ直した）・ほかの集金が始まった。集金の行は書けていない。
+    if (!collection) throw new NoahAgentError('明細が変わりました。画面を更新して、もう一度お試しください。', 409);
     return collection;
   }
 
@@ -779,25 +786,51 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     });
   }
 
+  /**
+   * 明細を取り消して、行と、残高からの預かりを戻す。全部を 1 つの batch でする。
+   * 先に、読んだ時のままの明細（同じ state・同じ attempts・動いている集金が無い）だけを void にし、void になった時だけ、行と残高を戻す。
+   * 読んでから書く間に「今すぐ払う」が入ったら、何も変えずに 409（行だけが請求待ちへ戻る事が無い）。
+   */
   async function voidStatement(statementId: string, input: { reason: string; actor: string }) {
     const statement = await statementById(statementId);
     if (!statement) throw new NoahAgentError('見つかりません。', 404);
     if (statement.state === 'void') return { statement, duplicate: true };
     if (!['open', 'past_due'].includes(statement.state)) throw new NoahAgentError('この明細は、取り消せません。', 409);
-    const running = await one<{ id: string }>(
-      "SELECT id FROM noah_akira_collections WHERE statement_id=? AND state IN ('requested', 'authorized', 'unknown')", statement.id,
-    );
-    if (running) throw new NoahAgentError('集金の確認が終わってから、取り消してください。', 409);
     const reason = String(input.reason ?? '').trim().slice(0, 200) || '取り消し';
+    const at = now();
+    const voided = "EXISTS (SELECT 1 FROM noah_akira_statements WHERE id=? AND state='void')";
+    const statements = [
+      stmt(
+        `UPDATE noah_akira_statements SET state='void', closed_at=?, close_reason=? WHERE id=? AND state=? AND attempts=?
+          AND NOT EXISTS (SELECT 1 FROM noah_akira_collections c WHERE c.statement_id=noah_akira_statements.id AND c.state IN ('requested', 'authorized', 'unknown'))`,
+        at, reason, statement.id, statement.state, statement.attempts,
+      ),
+      stmt(
+        `UPDATE noah_akira_lines SET state='open', statement_id=NULL WHERE realm=? AND statement_id=? AND state='billed' AND ${voided}`,
+        realm, statement.id, statement.id,
+      ),
+    ];
     if (statement.offset_minor > 0) {
       const back = akiraVoidMoves({ realm, payer: statement.owner_id, statementId: statement.id, offsetMinor: statement.offset_minor });
-      await post({ kind: 'statement_void', reference: `statement:${statement.id}`, moves: back.moves, totalMinor: back.totalMinor, note: reason, actor: input.actor });
+      const entryId = uuid();
+      const written = "EXISTS (SELECT 1 FROM noah_akira_entries WHERE id=? AND state='posting')";
+      statements.push(
+        stmt(
+          `INSERT INTO noah_akira_entries (id, realm, kind, reference, move_count, total_minor, state, plan, note, actor, created_at)
+            SELECT ?, ?, 'statement_void', ?, ?, ?, 'posting', ?, ?, ?, ? WHERE ${voided}`,
+          entryId, realm, `statement:${statement.id}`, back.moves.length, back.totalMinor, JSON.stringify(back.moves), reason, input.actor, at, statement.id,
+        ),
+        ...back.moves.map(move => stmt(
+          `INSERT INTO noah_akira_moves (entry_id, seq, realm, kind, from_account, to_account, amount_minor, line_id, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${written}`,
+          entryId, move.seq, realm, move.kind, move.from, move.to, move.amountMinor, move.lineId, at, entryId,
+        )),
+        stmt("UPDATE noah_akira_entries SET state='posted', posted_at=? WHERE id=? AND state='posting'", at, entryId),
+      );
     }
-    await db.batch([
-      stmt("UPDATE noah_akira_lines SET state='open', statement_id=NULL WHERE realm=? AND statement_id=? AND state='billed'", realm, statement.id),
-      stmt("UPDATE noah_akira_statements SET state='void', closed_at=?, close_reason=? WHERE id=? AND state IN ('open', 'past_due')", now(), reason, statement.id),
-    ]);
-    return { statement: await statementById(statement.id), duplicate: false };
+    await db.batch(statements);
+    const after = await statementById(statement.id);
+    if (after?.state !== 'void') throw new NoahAgentError('集金の確認が終わってから、取り消してください。', 409);
+    return { statement: after, duplicate: false };
   }
 
   async function closeMonth(monthInput: string, input: { actor: string }) {
@@ -812,7 +845,14 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
           ORDER BY s.owner_id LIMIT ?`,
         realm, month, AKIRA_LIMITS.closePeople,
       );
-      for (const statement of early) await voidStatement(statement.id, { reason: '月の明細にまとめる', actor: input.actor });
+      for (const statement of early) {
+        try {
+          await voidStatement(statement.id, { reason: '月の明細にまとめる', actor: input.actor });
+        } catch (error) {
+          // その間に本人が払い始めた。その人は、まとめ直さない（残りの行は、払い終わった後の締めで明細になる）。
+          if (!(error instanceof NoahAgentError && error.status === 409)) throw error;
+        }
+      }
     }
     const owners = await all<{ owner_id: string }>(
       `SELECT DISTINCT l.owner_id FROM noah_akira_lines l WHERE l.realm=? AND l.state='open' AND l.month<=? AND ${NOT_INSTANT.replace('detail', 'l.detail')}
@@ -900,6 +940,14 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   /** 払い出しの実費の分担への同意（R33）。文の版が今の物と同じ時だけ。 */
+  /** 支払い方法の同意の文が新しくなった時の、同意し直し（W-noah-port-day-7）。支払い方法が登録してある人だけ。 */
+  async function agreePayer(ownerId: string, terms: unknown) {
+    if (terms !== rules.payerTerms) throw new NoahAgentError('同意の文が新しくなりました。画面を更新して、もう一度確かめてください。', 409);
+    const changed = await run('UPDATE noah_akira_people SET payer_terms=?, payer_agreed_at=?, updated_at=? WHERE realm=? AND owner_id=? AND method_ref IS NOT NULL', rules.payerTerms, now(), now(), realm, ownerId);
+    if (changed !== 1) throw new NoahAgentError('先に、支払い方法を登録してください。', 409);
+    return person(ownerId);
+  }
+
   async function agreePayout(ownerId: string, terms: unknown) {
     if (terms !== rules.payoutTerms) throw new NoahAgentError('同意の文が新しくなりました。画面を更新して、もう一度確かめてください。', 409);
     await ensurePerson(ownerId);
@@ -948,22 +996,39 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     "SELECT * FROM noah_akira_collections WHERE statement_id=? AND state IN ('requested', 'authorized', 'unknown') LIMIT 1", statementId,
   );
 
+  /**
+   * 契約の日（行の detail.contractDueAt）が来た、eSIM の月額。寄港日を待たない（W-noah-port-day-7）。
+   * lines は、まだ明細に入っていない行。open は、明細にした後、請求の前に止まった物。
+   */
+  async function contractWork(limit: number) {
+    const lines = await all<{ id: string; owner_id: string }>(
+      `SELECT id, owner_id FROM noah_akira_lines WHERE realm=? AND kind='plan' AND state='open' AND json_extract(detail, '$.contractDueAt')<=? ORDER BY created_at, id LIMIT ?`,
+      realm, now(), limit,
+    );
+    const open = await all<AkiraStatementRow>(
+      `SELECT s.* FROM noah_akira_statements s WHERE s.realm=? AND s.state='open' AND s.cause='instant'
+        AND EXISTS (SELECT 1 FROM noah_akira_lines l WHERE l.statement_id=s.id AND l.kind='plan' AND json_extract(l.detail, '$.contractDueAt') IS NOT NULL) ORDER BY s.created_at LIMIT ?`,
+      realm, limit,
+    );
+    return { lines, open };
+  }
+
   /** 期限とやり直しの対象（運営の collect.due。1 回に limit 件まで）。charge は、請求してよい時（寄港日の中か、portDayOnly を切った時）だけ真。 */
   async function dueWork(limit: number, input: { charge?: boolean } = {}) {
     const charge = input.charge !== false;
     const unknown = await all<AkiraCollectionRow>(
       "SELECT * FROM noah_akira_collections WHERE realm=? AND state IN ('unknown', 'requested') AND rail<>'akira_test' ORDER BY requested_at LIMIT ?", realm, limit,
     );
-    // charge が偽（寄港日の外）の時は、新しい請求も、やり直しも、利用を止める事もしない。結果の分からない集金を読み直すだけ。
-    if (!charge) return { unknown, open: [] as AkiraStatementRow[], pastDue: [] as (AkiraStatementRow & { first_failed: number | null; off_session: number })[] };
-    const open = await all<AkiraStatementRow>(
+    // charge が偽（寄港日の外）の時は、後払いの新しい請求・やり直し・利用を止める事をしない。
+    // 寄港日の決まりの外の明細（その場の物・eSIM の月額。cause が instant）のやり直しは、いつでも。
+    const open = charge ? await all<AkiraStatementRow>(
       "SELECT s.* FROM noah_akira_statements s WHERE s.realm=? AND s.state='open' AND s.collect_minor>=? AND s.cause<>'instant' ORDER BY s.created_at LIMIT ?",
       realm, rules.minChargeMinor, limit,
-    );
+    ) : [];
     const pastDue = await all<AkiraStatementRow & { first_failed: number | null; off_session: number }>(
       `SELECT s.*, (SELECT MIN(c.settled_at) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.state IN ('failed', 'canceled')) AS first_failed,
           (SELECT COUNT(*) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.presence='off_session') AS off_session
-        FROM noah_akira_statements s WHERE s.realm=? AND s.state='past_due' ORDER BY s.created_at LIMIT ?`,
+        FROM noah_akira_statements s WHERE s.realm=? AND s.state='past_due'${charge ? '' : " AND s.cause='instant'"} ORDER BY s.created_at LIMIT ?`,
       realm, limit,
     );
     return { unknown, open, pastDue };
@@ -1509,6 +1574,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
         usageThisMonthMinor: await usageOf(ownerId, akiraMonthOf(now())), unpaidMinor,
         method: me.methodLabel ? { label: me.methodLabel } : null, restricted: me.restricted,
         // 上限に届いている間は、新しい後払いを止めている（次の寄港日に請求する）。
+        // 登録の時の同意が、今の文の版か。違う間は、カードへ請求しない。
+        ...(deps.settingOpen !== false && me.hasMethod ? { payerAgreed: me.payerTerms === rules.payerTerms } : {}),
         ...(viewRules.portDayOnly ? { capReached: capReached(me.capMinor, unpaidMinor) } : {}),
         payoutMinMinor: me.payoutMinMinor,
         payoutAgreed: me.payoutTerms === rules.payoutTerms && me.payoutAgreedAt !== null,
@@ -1530,7 +1597,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     ready, person, saveSettings, balance, unpaid, usageOf, post, addLine, formStatement, payByBalance,
     startCollection, settleCollection, simulateCollection, voidStatement, closeMonth, adjust, audit,
     purchasePaid, purchaseRefunded, purchaseReceipt,
-    setPayer, setMethod, clearMethod, agreePayout, disagreePayout, restrict, setCollectionRefs, markPastDue, anchorDue, chargedSince, runningCollection, dueWork,
+    setPayer, setMethod, clearMethod, agreePayer, agreePayout, disagreePayout, restrict, setCollectionRefs, markPastDue, anchorDue, chargedSince, runningCollection, dueWork, contractWork,
     refundLine, refundPlan, disputeOpened, disputeClosed,
     titleOwner, titleFirst, titleRecord, tradeById, tradeFeePaid, tradeFinish, tradeCancel, holdBalance, lineByReference,
     listStatements, listLines, listMoves, statementById, collectionById, statementLines, statementSplit,

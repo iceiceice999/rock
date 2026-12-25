@@ -141,6 +141,8 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
       await store.markPastDue(statement.id);
       return { needs: 'pay_now' as const };
     }
+    // 同意の文が新しくなった後、まだ同意していない人のカードへは、請求しない。明細はそのまま待つ（本人の「今すぐ払う」はできる）。
+    if (me.payerTerms !== rules.payerTerms) return { needs: 'consent' as const };
     const collection = await store.startCollection(statement.id, { rail: 'stripe_card', presence: 'off_session' });
     let paymentRef: string;
     try {
@@ -257,40 +259,66 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     // 寄港日の外では、結果の分からない集金を読み直すだけ（送り直さない）。
     const port = rules.portDayOnly ? await store.portDay.today(now()) : null;
     const work = await store.dueWork(limit, { charge: !rules.portDayOnly || port !== null });
-    const result = { reread: 0, collected: 0, retried: 0, restricted: 0 };
+    const result = { reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: 0, failed: [] as { statement: string; step: string; reason: string }[] };
     let budget = limit;
-    for (const collection of work.unknown) {
-      if (budget-- <= 0) break;
+    /** 1 つの明細の失敗で、ほかの人の集金を止めない。理由を記録して次へ進む。明細はそのまま残るので、次の回でやり直せる。 */
+    const each = async (step: string, statement: string, work: () => Promise<void>) => {
+      if (budget-- <= 0) return;
+      try {
+        await work();
+      } catch (error) {
+        const reason = error instanceof NoahAgentError || (error instanceof Error && error.message.startsWith('Akira ')) ? error.message : 'internal';
+        console.error('[noah-akira] collect_failed', { step, statement, reason });
+        result.failed.push({ statement, step, reason });
+      }
+    };
+    const charge = async (statementId: string, counter: 'collected' | 'retried') => {
+      const done = await collectStatement(statementId);
+      if (done && 'needs' in done && done.needs === 'consent') { result.needsConsent++; return false; }
+      result[counter]++;
+      return true;
+    };
+    for (const collection of work.unknown) await each('reread', collection.statement_id, async () => {
       await reread(collection);
       result.reread++;
-    }
-    for (const statement of work.open) {
-      if (budget-- <= 0) break;
-      if (await store.runningCollection(statement.id)) continue;
+    });
+    // eSIM の月額は、契約の日に。明細は 1 行に 1 枚（同時に 2 回動いても、2 枚目は作れない）。
+    const contract = await store.contractWork(limit);
+    for (const statement of contract.open) await each('contract', statement.id, async () => {
+      if (await store.runningCollection(statement.id)) return;
+      if (statement.collect_minor === 0) await store.payByBalance(statement.id);
+      else await charge(statement.id, 'collected');
+    });
+    for (const line of contract.lines) await each('contract', line.id, async () => {
+      const { statement } = await store.formStatement({ ownerId: line.owner_id, cause: 'instant', lineIds: [line.id] });
+      if (!statement) return;
+      if (statement.collect_minor === 0) await store.payByBalance(statement.id);
+      else await charge(statement.id, 'collected');
+    });
+    for (const statement of work.open) await each('collect', statement.id, async () => {
+      if (await store.runningCollection(statement.id)) return;
       if (port) {
         // この寄港日に、もう 1 回請求した人は、残りを次の寄港日に回す。
-        if (await store.chargedSince(statement.owner_id, port.opensAt)) continue;
+        if (await store.chargedSince(statement.owner_id, port.opensAt)) return;
         await store.anchorDue(statement.id, port.opensAt);
       }
-      await collectStatement(statement.id);
-      result.collected++;
-    }
+      await charge(statement.id, 'collected');
+    });
     const at = now();
-    for (const statement of work.pastDue) {
-      if (budget-- <= 0) break;
+    for (const statement of work.pastDue) await each('retry', statement.id, async () => {
       const done = statement.off_session;
       const wait = rules.retryDays[done - 1];
       if (statement.first_failed !== null && done >= 1 && wait !== undefined && at >= statement.first_failed + wait * dayMs
         && !(await store.runningCollection(statement.id))) {
-        await collectStatement(statement.id);
-        result.retried++;
+        // 同意を待っている人は、請求していないので、止めもしない。
+        if (!(await charge(statement.id, 'retried'))) return;
       }
       const latest = await store.statementById(statement.id);
       if (latest && latest.state === 'past_due' && at > latest.due_at) {
         await store.restrict(latest.owner_id, 'past_due');
         result.restricted++;
       }
-    }
+    });
     return result;
   }
 

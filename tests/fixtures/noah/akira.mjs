@@ -11,7 +11,7 @@ import { createNoahAkiraApi } from '../../../lib/noah-akira-api.ts';
 import { createNoahAkiraStore } from '../../../lib/noah-akira-store.ts';
 import { parseAkiraRules } from '../../../lib/noah-akira-config.ts';
 import { parseNoahMarketRules } from '../../../lib/noah-market-config.ts';
-import { PORT_DAY_SEED, PORT_DAY_SQL } from './port-day.mjs';
+import { PORT_DAY_ROWS, PORT_DAY_SEED, PORT_DAY_SQL } from './port-day.mjs';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../../../lib/owner-intent.ts';
 
 /** 2026-12-05 12:00（日本時間）。今の月は 2026-12。締められるのは 2026-11 まで。 */
@@ -26,7 +26,7 @@ export function akiraFixture(t, options = {}) {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   if (options.tables !== false) sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
-  if (options.portDayTable !== false) sql.exec(PORT_DAY_SQL);
+  if (options.portDayTable !== false) sql.exec(PORT_DAY_SQL + (options.portDayRows === false ? '' : PORT_DAY_ROWS));
   const hooks = {};
   const batches = [];
   const wrap = (query, args = []) => ({
@@ -106,8 +106,8 @@ export function akiraFixture(t, options = {}) {
   function method(owner, label = 'Visa 4242') {
     const at = clock;
     sql.prepare(`INSERT INTO noah_akira_people (realm, owner_id, offset_opt, monthly_cap_minor, payer_ref, method_ref, method_label, payer_terms, payer_agreed_at, created_at, updated_at)
-      VALUES (?, ?, 1, 0, 'cus_test_1', 'pm_test_1', ?, 'akira-payer-1', ?, ?, ?)
-      ON CONFLICT(realm, owner_id) DO UPDATE SET payer_ref='cus_test_1', method_ref='pm_test_1', method_label=excluded.method_label, payer_terms='akira-payer-1', payer_agreed_at=excluded.payer_agreed_at`)
+      VALUES (?, ?, 1, 0, 'cus_test_1', 'pm_test_1', ?, 'akira-payer-2', ?, ?, ?)
+      ON CONFLICT(realm, owner_id) DO UPDATE SET payer_ref='cus_test_1', method_ref='pm_test_1', method_label=excluded.method_label, payer_terms='akira-payer-2', payer_agreed_at=excluded.payer_agreed_at`)
       .run(realm, owner, label, at, at, at);
   }
   /** 全部の口の残高（posted だけ）。 */

@@ -86,7 +86,7 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   // 試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない
   testFeeBps: 360,
   // 支払い方法の保存の、同意の文の版
-  payerTerms: 'akira-payer-1',
+  payerTerms: 'akira-payer-2',
   // 2026-12-05 の決定（まずテスト台帳で）。stripe_card にするのは task 219 と、本番の前の紙の後
   instantRail: 'akira_test',
   // 2026-12-11 K: 取り込みの入口を開ける。集金の道は akira_test のまま。

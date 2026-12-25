@@ -249,6 +249,13 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       exactly(input, ['agreed', 'terms', 'capMinor']);
       return json(await needCollect().startMethod(owner, { agreed: input.agreed, terms: input.terms, capMinor: input.capMinor, ownerScope: await ownerScopeFor(owner) }));
     }
+    if (action === 'method.agree') {
+      // 同意の文が新しくなった時の、同意し直し。カードは登録し直さない。
+      exactly(input, ['agreed', 'terms']);
+      if (input.agreed !== true) throw new NoahAgentError('同意の印を確かめてください。');
+      await store.agreePayer(owner, input.terms);
+      return json({ open: true, realm: store.realm, ...(await userView(owner)) });
+    }
     if (action === 'method.remove') {
       exactly(input, []);
       await store.clearMethod(owner);

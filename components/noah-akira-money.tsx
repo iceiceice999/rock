@@ -32,6 +32,7 @@ type Limits = {
 export type AkiraView = {
   open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; portDayOnly?: boolean; portDay?: NoahPortDayNotice; limits?: Limits; ownerScope?: string;
   me?: {
+    /** 登録の時の同意が、今の文の版か（支払い方法がある人だけ）。 */ payerAgreed?: boolean;
     /** 後払いの上限に届いている（新しい後払いを止めている）。 */ capReached?: boolean;
     balanceMinor: number; offset: boolean; capMinor: number; usageThisMonthMinor: number; unpaidMinor: number;
     method: { label: string } | null; restricted: boolean; payoutMinMinor: number | null; payoutAgreed: boolean;
@@ -233,6 +234,27 @@ export default function NoahAkiraMoney() {
   const minimum = me.payoutMinMinor ?? limits.payoutMinMinor;
   const bank = me.payoutQuote?.rail === 'bank_manual';
 
+  /** 支払い方法の同意の文（登録の時と、文が新しくなった時に、同じ物を出す）。 */
+  const payerTerms = (
+    <>
+      <ul className={styles.terms}>
+        <li>{t('Noah の利用料を、後払いで請求します。')}</li>
+        <li>{view.portDayOnly
+          ? t('後払いの分は、月に 1 回の寄港日にまとめて、登録したカードへ請求します。まだ払っていない額が月の上限に届くと、次の寄港日まで、新しい後払いを止めます。')
+          : t('まだ払っていない額が {threshold} に届いた時と、月の終わりに、登録したカードへ請求します。', { threshold: yen(limits.thresholdMinor) })}</li>
+        <li>{t('この月に使った分の合計が、あなたが決めた月の上限を超える時は、有料の実行を始めません。上限を 0 円にすると、後払いを使いません。')}</li>
+        <li>{view.portDayOnly
+          ? t('カードで払えなかった時は、お知らせします。次の寄港日にもう一度請求し、それでも払えず {days} 日を過ぎている時は、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })
+          : t('カードで払えなかった時は、お知らせします。明細ができてから {days} 日を過ぎると、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })}</li>
+        <li>{t('支払い方法は、いつでも外せます。')}</li>
+      </ul>
+      <label className={styles.check}>
+        <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+        <span>{t('上の条件に同意します')}</span>
+      </label>
+    </>
+  );
+
   return (
     <main className={styles.page}>
       {notice && <p role="alert" className={styles.alert}>{notice}</p>}
@@ -324,33 +346,25 @@ export default function NoahAkiraMoney() {
 
       <section className={styles.box}>
         <h2>{t('支払い方法と月の上限')}</h2>
-        {me.method ? (
+        {me.method ? (<>
           <div className={styles.row}>
             <strong>{me.method.label}</strong>
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => void send({ action: 'method.remove' })}>{t('外す')}</button>
           </div>
-        ) : (
+          {me.payerAgreed === false && <div data-noah-payer-terms="">
+            <p>{t('同意の文が新しくなりました。同意するまで、このカードへは請求しません。')}</p>
+            {payerTerms}
+            <button type="button" className={styles.primary} disabled={busy || !agreed}
+              onClick={() => void send({ action: 'method.agree', agreed: true, terms: limits.payerTerms })}>{t('同意する')}</button>
+          </div>}
+        </>) : (
           <>
             <p className={styles.muted}>{t('まだ登録していません')}</p>
             <label className={styles.field}>
               <span>{t('月の上限（円）')}</span>
               <input inputMode="numeric" value={capInput} onChange={(event) => setCapInput(event.target.value.trim())} aria-invalid={!capValid} />
             </label>
-            <ul className={styles.terms}>
-              <li>{t('Noah の利用料を、後払いで請求します。')}</li>
-              <li>{view.portDayOnly
-                ? t('後払いの分は、月に 1 回の寄港日にまとめて、登録したカードへ請求します。まだ払っていない額が月の上限に届くと、次の寄港日まで、新しい後払いを止めます。')
-                : t('まだ払っていない額が {threshold} に届いた時と、月の終わりに、登録したカードへ請求します。', { threshold: yen(limits.thresholdMinor) })}</li>
-              <li>{t('この月に使った分の合計が、あなたが決めた月の上限を超える時は、有料の実行を始めません。上限を 0 円にすると、後払いを使いません。')}</li>
-              <li>{view.portDayOnly
-                ? t('カードで払えなかった時は、お知らせします。次の寄港日にもう一度請求し、それでも払えず {days} 日を過ぎている時は、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })
-                : t('カードで払えなかった時は、お知らせします。明細ができてから {days} 日を過ぎると、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })}</li>
-              <li>{t('支払い方法は、いつでも外せます。')}</li>
-            </ul>
-            <label className={styles.check}>
-              <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-              <span>{t('上の条件に同意します')}</span>
-            </label>
+            {payerTerms}
             <button type="button" className={styles.primary} disabled={busy || !agreed || !capValid}
               onClick={() => void send({ action: 'method.start', agreed: true, terms: limits.payerTerms, capMinor: capNumber })}>{t('登録する')}</button>
           </>
