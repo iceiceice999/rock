@@ -93,3 +93,39 @@ with left, right:
 assert outcome("answer", "挨拶して", "こんにちは。") == "こんにちは。"
 assert outcome("code", "作って", "").count("。") == 2
 assert "秘密" not in outcome("answer", "挨拶して", "秘密の暗証番号")
+
+# An earlier ALLOW never carries over: a resent, expired or unanswered request is refused on its own row.
+import itertools
+import time
+from types import SimpleNamespace
+
+
+class SilentDevice(Device):
+    def read_until(self, *_):
+        return b""
+
+
+with tempfile.TemporaryDirectory(dir="/tmp") as home:
+    history.DIR = Path(home) / "Library/Application Support/NoahCardputer"
+    approvals.SOCKET = history.DIR / "confirm.sock"
+    request = dict(host="private.example", field="口座番号", nonce=secrets.token_hex(16), expires=time.time() + 40)
+    clock = itertools.count()
+    with approvals.listen() as server:
+        for device, expires, reason in [(Device(b"ALLOW"), request["expires"], "ALLOW"),
+                                        (Device(b"stale"), request["expires"], "ERROR"),
+                                        (SilentDevice(b"ALLOW"), request["expires"], "USB_TIMEOUT"),
+                                        (Device(b"ALLOW"), time.time() - 1, "EXPIRE")]:
+            if reason == "USB_TIMEOUT":
+                approvals.time = SimpleNamespace(time=time.time, monotonic=lambda: next(clock))
+            with socket.socket(socket.AF_UNIX) as client:
+                client.settimeout(5)
+                client.connect(str(approvals.SOCKET))
+                client.sendall(json.dumps(dict(request, expires=expires)).encode() + b"\n")
+                approvals.poll(server, device, True)
+                raw = client.makefile("rb").read()
+            approvals.time = time
+            # An expired request gets no answer at all, and the device is never asked.
+            assert (json.loads(raw)["allow"] if raw else None) == {"ALLOW": True, "EXPIRE": None}.get(reason, False)
+            assert reason != "EXPIRE" or device.lines == []
+    events = [line.split("\t")[3] for line in (history.DIR / "approval-history.tsv").read_text().splitlines()]
+    assert [e for e in events if e not in ("SENT", "READY")] == ["ALLOW", "ERROR", "USB_TIMEOUT", "EXPIRE"]
