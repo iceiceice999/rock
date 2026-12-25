@@ -4,6 +4,7 @@
  * GET  /api/noah/pain-ledger          台帳（欲しい成果の型ごとの行。中に試した道が成績の順で並ぶ）。人は載せない（人数だけ）。
  * GET  /api/noah/pain-ledger?want=…   作る前に引く 1 行（evePainLookup: 通った道があれば reuse、無ければ build）。reuse の時は、その道の違う人の数（people）も返す。
  * GET  /api/noah/pain-ledger?view=open  みんなに公開する表（lib/noah-open-data.ts）。設定 NOAH_OPEN_DATA が on の時だけ。閉じている間は 404。
+ *                                     &uses=1 を付けると、1 枚目に「こう使えます」の文の全部（uses）も入る。文も 10 分の集計と一緒に作る。
  * POST /api/noah/pain-ledger          本人が「この道で困りごとが消えた／消えなかった」を 1 件記録する（サインインした本人だけ）。
  *                                     本文が { "action": "withdraw-open-consent" } なら、その人の公開の同意を全部取り消す。
  *
@@ -22,7 +23,7 @@ import { EVE_EVIDENCE_KINDS, evePainLedger, evePainLookup, type EvePainRecord, t
 import { sha256Hex } from './noah-connect-requirements.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_OPEN_CONSENT_VERSION, NOAH_OPEN_DATA_LIMITS, NOAH_OPEN_DATA_TERMS, noahOpenPainTable, type NoahOpenRecord, type NoahOpenRow } from './noah-open-data.ts';
+import { NOAH_OPEN_CONSENT_VERSION, NOAH_OPEN_DATA_LIMITS, NOAH_OPEN_DATA_TERMS, noahDataUses, noahOpenPainTable, type NoahDataUse, type NoahOpenRecord, type NoahOpenRow } from './noah-open-data.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export const NOAH_PAIN_LEDGER_KEY = 'noah/pain-ledger/v1.json';
@@ -175,7 +176,7 @@ export async function copyNoahPainLedgerToDatabase(bucket: NoahPainBucket, db: N
 }
 
 /** 公開の表 1 回分。period は、表に出ている記録の最初の日と最後の日（日本時間のその日の 0 時）。1 人の押した時刻が分からないように、日までにする。 */
-type OpenTable = { rows: NoahOpenRow[]; period: { from: number | null; to: number | null }; generatedAt: number };
+type OpenTable = { rows: NoahOpenRow[]; uses: NoahDataUse[]; period: { from: number | null; to: number | null }; generatedAt: number };
 /** 公開の集計の置き場所。本番の入口は、リクエストをまたいで同じ物を渡す（Worker の 1 つの実体ごとに 1 つ）。 */
 export type NoahOpenPainCache = { table: OpenTable | null; retryAt: number };
 export const createNoahOpenPainCache = (): NoahOpenPainCache => ({ table: null, retryAt: 0 });
@@ -202,7 +203,7 @@ async function openPainTable(cache: NoahOpenPainCache, read: () => Promise<NoahO
       if (from === null || day < from) from = day;
       if (to === null || day > to) to = day;
     }
-    cache.table = { rows, period: { from, to }, generatedAt: now };
+    cache.table = { rows, uses: noahDataUses(rows, undefined, Infinity), period: { from, to }, generatedAt: now };
     return cache.table;
   } catch (error) {
     if (before) return { ...before, stale: true };
@@ -212,7 +213,7 @@ async function openPainTable(cache: NoahOpenPainCache, read: () => Promise<NoahO
 
 /** 続きの印は「前のページの最後の行の人数と型」。表が作り直されても、同じ所から続く。 */
 const CURSOR = /^(\d{1,9})~([a-z][a-z0-9-]{0,47})$/u;
-function openPage(table: OpenTable & { stale?: true }, cursor: string | null) {
+function openPage(table: OpenTable & { stale?: true }, cursor: string | null, withUses: boolean) {
   let rest = table.rows;
   if (cursor !== null) {
     const match = CURSOR.exec(cursor);
@@ -222,7 +223,7 @@ function openPage(table: OpenTable & { stale?: true }, cursor: string | null) {
   }
   const rows = rest.slice(0, NOAH_OPEN_DATA_LIMITS.pageRows);
   const last = rows.at(-1);
-  return { rows, period: table.period, terms: NOAH_OPEN_DATA_TERMS, generatedAt: table.generatedAt,
+  return { rows, ...(withUses && cursor === null ? { uses: table.uses } : {}), period: table.period, terms: NOAH_OPEN_DATA_TERMS, generatedAt: table.generatedAt,
     ...(table.stale ? { stale: true } : {}), ...(last && rest.length > rows.length ? { next: `${last.people}~${last.want}` } : {}) };
 }
 
@@ -295,7 +296,7 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
       if (!table && !old) return json({ error: '負の台帳は、まだ使えません。' }, 503);
       if (open) {
         if (!table) return json({ error: 'みんなの表は、まだ使えません。' }, 503);
-        return json(openPage(await openPainTable(openCache, table.openRecords, now()), url.searchParams.get('cursor')));
+        return json(openPage(await openPainTable(openCache, table.openRecords, now()), url.searchParams.get('cursor'), url.searchParams.get('uses') === '1'));
       }
       if (request.method === 'GET') {
         const want = url.searchParams.get('want');

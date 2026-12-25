@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createNoahOpenPainCache, createNoahPainLedgerApi, noahOpenDataEnabled, noahPainPerson } from '../lib/noah-pain-ledger.ts';
-import { NOAH_OPEN_DATA_LIMITS, NOAH_OPEN_DATA_TERMS } from '../lib/noah-open-data.ts';
+import { NOAH_OPEN_DATA_LIMITS, NOAH_OPEN_DATA_TERMS, noahDataUses } from '../lib/noah-open-data.ts';
 import { noahPartCapability } from '../lib/noah-part-cards.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { painDatabase } from './fixtures/noah/pain-db.mjs';
@@ -157,4 +157,35 @@ void test('1 回に 500 行まで。続きの印で、重なりも抜けもな�
   assert.equal(second.next, undefined);
   assert.deepEqual([...first.rows, ...second.rows], rows);
   for (const cursor of ['', 'x', '3~BAD', '-1~out-a']) assert.equal((await f.open(`&cursor=${encodeURIComponent(cursor)}`)).status, 400, cursor);
+});
+
+void test('uses=1 の時だけ、1 枚目に「こう使えます」の文が全部入る。文に人の印は無く、10 分の間は作り直さない', async (t) => {
+  const f = setup(t);
+  const owners = ['owner-1@example.com', 'owner-2@example.com', 'owner-3@example.com'];
+  for (const owner of owners) await f.record(owner);
+  f.queries.length = 0;
+  assert.equal('uses' in await (await f.open()).json(), false, '保存する表の形は変えない');
+  const text = await (await f.open('&uses=1')).text();
+  const { rows, uses } = JSON.parse(text);
+  assert.deepEqual(uses, noahDataUses(rows, undefined, Infinity));
+  assert.deepEqual(uses.map(({ kind, want, routeKeys }) => ({ kind, want, routeKeys })), [{ kind: 'solved', want: place.want, routeKeys: [place.routeKey] }]);
+  assert.doesNotMatch(text, /[^\s"@]+@[^\s"@]+\.[a-z]+/iu);
+  assert.doesNotMatch(text, /[a-f0-9]{64}/u);
+  for (const owner of owners) assert.ok(!text.includes(await noahPainPerson(owner)));
+  assert.equal(f.queries.length, 1);
+  assert.equal('uses' in await (await f.open(`&uses=1&cursor=${encodeURIComponent('9~out-a')}`)).json(), false, '続きには入れない');
+});
+
+void test('uses は、画面に出す 3 つで切らずに、全部を返す。集計が止まった時も、前の文を返す', async (t) => {
+  const openCache = createNoahOpenPainCache();
+  const f = setup(t, { openCache });
+  const places = [...new Map(JSON.parse(readFileSync(new URL('../data/noah-part-cards.json', import.meta.url), 'utf8')).cards
+    .map((card) => [noahPartCapability(card)?.produces, `${card.server}#${card.tool}`]).filter(([want]) => want))].slice(0, 5);
+  for (const [want, routeKey] of places) for (const owner of ['owner-1', 'owner-2', 'owner-3']) await f.record(owner, { want, routeKey, accepted: false });
+  const first = await (await f.open('&uses=1')).json();
+  assert.equal(first.uses.length, 5);
+  assert.equal(openCache.table.uses.length, 5, '文は、集計と一緒に置く');
+  f.hooks.fail = () => true;
+  f.nextTable();
+  assert.deepEqual(await (await f.open('&uses=1')).json(), { ...first, stale: true });
 });

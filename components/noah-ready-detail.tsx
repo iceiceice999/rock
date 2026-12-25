@@ -48,6 +48,7 @@ import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, 
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import { standingCodeText } from './noah-standing';
 import NoahDetailExport from './noah-detail-export';
+import NoahAgentData from './noah-agent-data';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
@@ -307,6 +308,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     listingInfo={<>
       <NoahDetailSafety host={detail.host} provider={detail.provider} />
       {sourceNotes}
+      {/* 主役は成果なので、つなげるボタンの上には置かない（R-noah-data-commons-08）。 */}
+      {detail.listed && <NoahAgentData key={`open-data:${detail.id}`} agentId={detail.id} tool={tool} />}
       <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
       {detail.listed && <NoahSupportLine key={`support:${detail.id}`} agentRef={detail.id} />}
