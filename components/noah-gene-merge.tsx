@@ -80,10 +80,10 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
   return <section className={styles.box} aria-labelledby={id} lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-noah-gene-merge="">
     <h4 id={id}>{t('ほかの Agent と合わせる')}</h4>
     {picked.length > 0 && <p className={styles.pair}>{picked.map((parent) => parent.name).join(' × ')}</p>}
-    {birth ? <div role="status">
+    {birth ? <output className={styles.done}>
       <p>{t('「{name}」の設計が 1 つできました。親の 2 つは、そのまま残っています。まだ公開していません。', { name: birth.name })}</p>
       <a className={styles.primary} href={birth.href}>{t('設計を開く')}</a>
-    </div> : pair ? <>
+    </output> : pair ? <>
       {preview && <>
         <p>{t('Eve が、両方から次の物を受け継ぎます。')}</p>
         <div className={styles.parents}>{preview.parents.map((parent) => <div key={parent.key} className={styles.parent}>
@@ -102,11 +102,11 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
       </div>
     </> : <>
       <p>{t(picked.length ? '相手を 1 つ選んでください。' : '合わせる Agent を 2 つ、1 つずつ選んでください。')}</p>
-      <form className={styles.row} role="search" onSubmit={(event) => { event.preventDefault(); void find(query, picked); }}>
+      <search><form className={styles.row} onSubmit={(event) => { event.preventDefault(); void find(query, picked); }}>
         <label className={styles.field} htmlFor={`${id}-q`}><span>{t('名前で探す')}</span>
           <input id={`${id}-q`} type="search" value={query} maxLength={80} onChange={(event) => setQuery(event.target.value)} /></label>
         <button type="submit" className={styles.secondary} disabled={busy}>{t('探す')}</button>
-      </form>
+      </form></search>
       {choices && (choices.length ? <ul className={styles.choices}>{choices.map((choice) => <li key={choice.key}>
         <button type="button" disabled={busy || choice.reason !== null} onClick={() => choose(choice)}>
           <strong>{choice.name}</strong>

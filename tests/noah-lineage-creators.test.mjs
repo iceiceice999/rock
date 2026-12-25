@@ -449,7 +449,7 @@ void test('the parents are fixed by the first publication: a later version never
   // 2 つの公開が、どちらも親の行が無いうちに準備を終えてから、続けて来る形。先に流れた方の親だけが、全部入る。
   const second = await publish(f.db, 'bob', 'test.child', from({ 'test.child': [half('test.a', 'mallory'), half('test.c', 'carol')] }), '2.0.0');
   const ready = [];
-  const batch = f.db.batch;
+  const batch = f.db.batch.bind(f.db);
   f.db.batch = (statements) => new Promise((resolve, reject) => { ready.push(() => batch(statements).then(resolve, reject)); });
   const both = [first.submit()];
   while (ready.length < 1) await new Promise((resolve) => { setImmediate(resolve); });

@@ -29,3 +29,4 @@
 .parent summary { min-height: 44px; padding-block: 11px; font-size: 13px; cursor: pointer; }
 .primary:disabled, .secondary:disabled { opacity: .5; cursor: default; }
 .entry button:focus-visible, .box :is(button, a, input, summary):focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; }
+.done { display: block; }

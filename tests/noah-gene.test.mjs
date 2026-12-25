@@ -75,6 +75,9 @@ async function world(t, { births = true, parents = true, combinations = [], open
   return { ...f, get, post, give, tool, personal, rows, store, touched };
 }
 
+/** 文字の順に並べる（並べ方を決めて、結果がいつも同じになるようにする）。 */
+const byText = (x, y) => (String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0);
+
 void test('two Agents give birth to one design draft with both parents on record, and the parents stay as they were', async (t) => {
   const w = await world(t), a = await w.personal('alice', '要約係'), b = w.tool('open-tool', 'MIT');
   const before = JSON.stringify([w.rows('work_jobs'), w.rows('sky_tool_packages'), w.rows('noah_intake_families')]);
@@ -331,7 +334,7 @@ async function publishing(t, options) {
   const w = await world(t, options);
   for (const name of ['0033_noah_agent_uploads.sql', '0034_noah_upload_refactor.sql']) w.sql.exec(read(name).replaceAll('--> statement-breakpoint', ''));
   // D1 と同じに、RETURNING の付いた文は batch でも行を返す。
-  const db = { prepare: w.db.prepare, async batch(statements) {
+  const db = { prepare: (sql) => w.db.prepare(sql), async batch(statements) {
     w.sql.exec('BEGIN');
     try { const out = []; for (const s of statements) out.push(/RETURNING/u.test(s.query) ? await s.all() : await s.run()); w.sql.exec('COMMIT'); return out; }
     catch (error) { w.sql.exec('ROLLBACK'); throw error; }
@@ -368,7 +371,7 @@ void test('born, registered and published: exactly two parent rows that add up t
   assert.equal((await submit()).status, 'published_declared');
   assert.equal(await submit(), null);
   const rows = w.edges('test.child');
-  assert.deepEqual(rows.map((row) => [row.parent_family_key, row.parent_owner_id]).sort(), [[a, 'alice'], [b, 'bob']].sort());
+  assert.deepEqual(rows.map((row) => [row.parent_family_key, row.parent_owner_id]).sort(byText), [[a, 'alice'], [b, 'bob']].sort(byText));
   assert.equal(rows.reduce((sum, row) => sum + row.weight_num / row.weight_den, 0), 1);
   // 合わせて生んだ物でない Agent と、ほかの人の番号を識別名に書いた Agent は、親なしで公開できる。
   assert.equal((await (await w.save('alice', 'test.plain', w.uploaded('alice', { id: 'my-agent' })))()).status, 'published_declared');
@@ -381,10 +384,10 @@ void test('the parents are still found without a code file, and after the draft 
   await w.give(pair, birthId);
   const upload = await w.register('alice', birthId), id = noahPublicationAgentId(await ownerScopeFor('alice'), upload);
   assert.equal((await (await w.save('alice', id))()).status, 'published_declared');
-  assert.deepEqual(w.edges(id).map((row) => row.parent_family_key).sort(), pair);
+  assert.deepEqual(w.edges(id).map((row) => row.parent_family_key).sort(byText), pair);
   w.sql.prepare('UPDATE noah_agent_drafts SET deleted_at=NULL, registered_upload_id=NULL WHERE id=?').run(birthId);
   await (await w.save('alice', 'test.restored', upload))();
-  assert.deepEqual(w.edges('test.restored').map((row) => row.parent_family_key).sort(), pair);
+  assert.deepEqual(w.edges('test.restored').map((row) => row.parent_family_key).sort(byText), pair);
 });
 
 void test('a child that is registered but not published cannot be combined with its parents or grandparents', async (t) => {

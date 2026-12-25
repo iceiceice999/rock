@@ -30,7 +30,7 @@ function setup(t) {
   db.exec(TABLE);
   return {
     dir, db,
-    sql(...args) {
+    sql: (...args) => {
       const file = join(dir, 'out.sql');
       ok(`--sql=${file}`, ...args);
       return readFileSync(file, 'utf8');
