@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readCrew } from '../lib/eve-crew.ts';
-import { HANDOFF_CAUSES, handoffHeldMessage, handoffMessage, handoffStep, unsentCause, UNSENT_CAUSES } from '../lib/eve-handoff.ts';
+import { HANDOFF_CAUSES, handoffChars, handoffHeldMessage, handoffMessage, handoffStep, unsentCause, UNSENT_CAUSES } from '../lib/eve-handoff.ts';
 import { EVE_RULES_DEFAULT, readEveRules } from '../lib/eve-rules.ts';
 import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
 import { operationRunner, OUTSIDE_HOSTS, outsideReady, reachable, signInState } from '../scripts/eve-operation.mjs';
-import { crewChat, liveCrewChat, seatEngine } from '../scripts/eve-crew.mjs';
+import { crewChat, liveCrewChat, OUTSIDE_REST_MS, outsideRest, seatEngine } from '../scripts/eve-crew.mjs';
 import { designTeam } from '../scripts/eve-team-design.mjs';
-import { draft, eveAdapters, standingCrew, status } from '../scripts/eve-amc.mjs';
+import { draft, eveAdapters, standingCrew, standingRules, status } from '../scripts/eve-amc.mjs';
 import { approveGoalCycle, readGoalCycle, runGoalCycle } from '../scripts/amc-goal-cycle.mjs';
 import { allowCodex, eveMacServer, liveSend, sendDesign } from '../scripts/eve-mac.mjs';
 
@@ -30,6 +30,8 @@ const WHY = {
   offline:'この端末がネットにつながっていないので、Codex へは送らず、',
   'signed-out':'Codex のログインを確かめられないので、送らず、',
   unanswered:'本人の確認が無かったので、Codex へは送らず、',
+  'over-budget':'今日 Codex へ送る上限に届いたので、送らず、',
+  resting:'さきほど Codex から返事が無かったので、今は送らず、',
 };
 
 // ---- 送る前の確かめ
@@ -95,7 +97,7 @@ function step(run, extra = {}) {
 
 void test('入れ替えた文と止めた文は、理由ごとに決まっている', () => {
   assert.deepEqual(Object.keys(WHY), [...HANDOFF_CAUSES]);
-  assert.deepEqual([...UNSENT_CAUSES], ['offline','signed-out','unanswered']);
+  assert.deepEqual([...UNSENT_CAUSES], ['offline','signed-out','unanswered','over-budget','resting']);
   assert.equal(handoffMessage('codex', 'qwen3:4b'), WHY.timeout + LOCAL);
   for (const cause of HANDOFF_CAUSES) {
     assert.equal(handoffMessage('codex', 'qwen3:4b', cause), WHY[cause] + LOCAL);
@@ -193,6 +195,106 @@ void test('実際の呼び出しは、codexの席の時だけ決まりのファ�
   assert.deepEqual(said, ['7 行目を読めません。 直すまで、既定の決まりで動きます。','8 行目を読めません。 直すまで、既定の決まりで動きます。']);
 });
 
+void test('送る前の確かめには送る文字の数が届き、止めた時は理由を1回だけ知らせる', async () => {
+  const engine = await seatEngine(readCrew('qwen+code=codex'), 'code', options);
+  const schema = { type:'object', properties:{ 案:{ type:'string' } }, required:['案'], additionalProperties:false };
+  assert.equal(handoffChars([{ content:'あい' }, { content:'うえお' }, {}]), 5);
+  assert.equal(handoffChars(ask, schema), 2 + JSON.stringify(schema).length);
+  const seen = [], held = [];
+  const chat = crewChat(engine, { list, preflight:(each, info) => { assert.ok(each instanceof AbortSignal); seen.push(info); return 'over-budget'; },
+    continueOn:() => false, onHeld:cause => held.push(cause), invoke:never });
+  await assert.rejects(chat(ask, schema), { message:WHY['over-budget'] + HELD, held:'over-budget' });
+  assert.deepEqual(seen, [{ chars:handoffChars(ask, schema) }]);
+  assert.deepEqual(held, ['over-budget']);
+  // 形の指定が無い時は、Codex へ付けて送る形の分も数える。
+  await assert.rejects(chat(ask), { held:'over-budget' });
+  assert.ok(seen[1].chars > handoffChars(ask));
+  // 理由の分からない失敗は、止めた事として知らせない。
+  await assert.rejects(crewChat(engine, { list, onHeld:cause => held.push(cause), invoke:() => { throw Error('unknown'); } })(ask), { message:'unknown' });
+  assert.equal(held.length, 2);
+});
+
+// 決まり・記録・時計・確かめ・Codex を、全部偽の物にする。
+async function liveCodex(rules, { allow = true, ready = () => null, reply = () => '{"回答":"Codexの案"}', seat = {} } = {}) {
+  const engine = { ...await seatEngine(readCrew('qwen+code=codex'), 'code', options), ...seat };
+  const calls = [], spent = [], told = [], clock = { now:0 }, codex = { reply };
+  const rest = outsideRest(() => clock.now);
+  const run = () => liveCrewChat(engine, { load:() => ({ rules:readEveRules(rules) }), rest, list, transport:transport(calls),
+    ledger:() => ({ spend(...args) { spent.push(args); return allow; }, take() { throw Error('take'); } }),
+    ready:async (provider, each) => { assert.equal(provider, 'codex'); assert.ok(each instanceof AbortSignal); return ready(); },
+    // Codex の CLI は、答えを -o のファイルに書く。
+    invoke:(_provider, args) => { calls.push('codex'); writeFileSync(args[args.indexOf('-o') + 1], codex.reply()); }, onSwitch:row => told.push(row.message), onHeld:cause => told.push(cause) })(ask);
+  return { run, calls, spent, told, clock, codex };
+}
+const BUDGET = '## 外のモデル\n- codex に送る量: 1日200000字まで\n';
+
+void test('Codexが黙った後の10分は、待たずに端末のモデルで続け、その後また確かめる', async () => {
+  const { run, calls, spent, told, clock, codex } = await liveCodex('', { reply:late });
+  assert.equal(await run(), 'const a = 1;');
+  assert.deepEqual(calls.splice(0), ['codex','qwen3:4b']);
+  codex.reply = () => '{"回答":"Codexの案"}';
+  for (const now of [0, OUTSIDE_REST_MS - 1]) {
+    clock.now = now;
+    assert.equal(await run(), 'const a = 1;');
+    assert.deepEqual(calls.splice(0), ['qwen3:4b']);
+  }
+  assert.deepEqual(told, [WHY.timeout + LOCAL, WHY.resting + LOCAL, WHY.resting + LOCAL]);
+  clock.now = OUTSIDE_REST_MS;
+  assert.equal(await run(), 'Codexの案');
+  assert.deepEqual(calls, ['codex']);
+  assert.equal(OUTSIDE_REST_MS, 600000);
+  // 上限を決めていないので、数えない。
+  assert.deepEqual(spent, []);
+});
+
+void test('決まりが「止める」なら、黙った時も、その後の10分も止まる', async () => {
+  const { run, calls, told } = await liveCodex('## 止まった時\n- 返事が無い時: 止める', { reply:late });
+  await assert.rejects(run(), { message:WHY.timeout + HELD, held:'timeout' });
+  await assert.rejects(run(), { message:WHY.resting + HELD, held:'resting' });
+  assert.deepEqual(calls, ['codex']);
+  assert.deepEqual(told, ['timeout','resting']);
+});
+
+void test('続けるモデルが無くて止まった時も、返事が無かった事を覚えて、次の工程を待たせない', async () => {
+  const none = '続けるモデルがありません。';
+  await assert.rejects(step(late, { next:() => null }).job, { message:none, stalled:'timeout' });
+  await assert.rejects(step(() => '案', { next:() => null, preflight:() => 'offline' }).job, { message:none, stalled:'offline' });
+  const { run, calls, told } = await liveCodex('', { reply:late, seat:{ fallback:null } });
+  await assert.rejects(run(), { message:none, stalled:'timeout' });
+  await assert.rejects(run(), { message:none, stalled:'resting' });
+  assert.deepEqual(calls, ['codex']);
+  assert.deepEqual(told, ['timeout','resting']);
+  // 送る前の理由で止まった時は、休まない。
+  const offline = await liveCodex('', { ready:() => 'offline', seat:{ fallback:null } });
+  for (const _ of [1, 2]) await assert.rejects(offline.run(), { message:none, stalled:'offline' });
+});
+
+void test('送る量の上限の内だけCodexへ送り、超える時は送らずに続けるか止める', async () => {
+  const inside = await liveCodex(BUDGET);
+  assert.equal(await inside.run(), 'Codexの案');
+  assert.deepEqual(inside.calls, ['codex']);
+  const [[provider, chars, limit]] = inside.spent;
+  assert.deepEqual([inside.spent.length, provider, limit], [1, 'codex', 200000]);
+  assert.ok(chars > 2);
+  const over = await liveCodex(BUDGET, { allow:false });
+  assert.equal(await over.run(), 'const a = 1;');
+  assert.deepEqual(over.calls, ['qwen3:4b']);
+  assert.deepEqual(over.told, [WHY['over-budget'] + LOCAL]);
+  // 上限に届いただけでは、休まない。
+  await over.run();
+  assert.equal(over.spent.length, 2);
+  const stop = await liveCodex(BUDGET + '## 止まった時\n- 送る上限に届いた時: 止める', { allow:false });
+  await assert.rejects(stop.run(), { message:WHY['over-budget'] + HELD, held:'over-budget' });
+  assert.deepEqual(stop.calls, []);
+  const offline = await liveCodex(BUDGET, { ready:() => 'offline' });
+  assert.equal(await offline.run(), 'const a = 1;');
+  assert.deepEqual([offline.calls, offline.spent, offline.told], [['qwen3:4b'], [], [WHY.offline + LOCAL]]);
+  // 確かめが失敗しても、上限は当てる。
+  const unsure = await liveCodex(BUDGET, { allow:false, ready:() => { throw Error('x'); } });
+  assert.equal(await unsure.run(), 'const a = 1;');
+  assert.deepEqual([unsure.calls, unsure.spent.length], [['qwen3:4b'], 1]);
+});
+
 async function cycle(extra, check) {
   const directory = join(mkdtempSync(join(tmpdir(), 'eve-ready-')), 'job');
   try {
@@ -233,12 +335,21 @@ const design = { name:'名', summary:'目的', input:'原稿', role:'手順', ou
 const standing = readEveRules('## 外のモデル\n- codex: 確認なしで渡す（1日20回まで）');
 const refusing = readEveRules('## 外のモデル\n- codex: 確認なしで渡す（1日20回まで）\n## 止まった時\n' +
   '- ネットにつながっていない時: 止める\n- ログインを確かめられない時: 止める\n- 本人の確認が無い時: 止める');
+// 送る文字の数は、実際に渡した依頼と形の指定から、試験の側でも数える。
+const sentChars = await (async () => {
+  let chars = 0;
+  await sendDesign(design, signal, async () => true, async (_provider, messages, schema) => {
+    chars = messages[0].content.length + JSON.stringify(schema).length;
+    return '{"proposal":"案","tests":"試験"}';
+  });
+  return chars;
+})();
 function parts({ answer, taken = 0, request = () => '{"proposal":"外の案","tests":"外の試験"}' } = {}) {
   const count = { confirm:0, take:0, request:0, local:0 };
   return { count,
     confirm:async () => { count.confirm++; return answer; },
     request:async () => { count.request++; return request(); },
-    sends:{ take(...args) { assert.deepEqual(args, ['codex', 20]); count.take++; return taken; } },
+    sends:{ take(...args) { assert.deepEqual(args, ['codex', 20, sentChars, null]); count.take++; return taken; } },
     local:() => operationRunner({ localOnly:true }, { available:() => live, shelf:() => null, trace:() => {},
       run:target => { count.local++; assert.equal(target.provider, 'local'); return '{"proposal":"案","tests":"試験"}'; } }),
   };
@@ -248,6 +359,7 @@ async function send({ answer, taken, request, ...given } = {}) {
   const job = sendDesign(design, signal, made.confirm, made.request, { local:made.local, sends:made.sends, timeoutMs:50, ...given });
   return { reply:await job.catch(error => error), count:made.count };
 }
+const AGAIN = ' Codex を使えるようになったら、もう一度「Codexに渡す」を押すと、Codex の案を受け取れます。';
 const localReply = cause => ({ proposal:'案', tests:'試験', engine:'Qwen（qwen3:4b）', note:WHY[cause] + LOCAL });
 const outside = { proposal:'外の案', tests:'外の試験' };
 
@@ -285,6 +397,22 @@ void test('決まりに書いた回数までは確認なしで渡し、数えら
   assert.equal(held.count.local, 0);
 });
 
+void test('設計書に本人の情報らしい文字があれば、確認なしの決まりでも窓で確かめる', async () => {
+  const mail = { ...design, outcome:'一覧を a@example.com へ' };
+  const made = parts({ answer:'confirmed', taken:1 });
+  assert.deepEqual(await sendDesign(mail, signal, made.confirm, made.request, { rules:standing, sends:made.sends, local:made.local }), outside);
+  assert.deepEqual(made.count, { confirm:1, take:0, request:1, local:0 });
+});
+
+void test('確認なしで渡す時は、送る文字の数と、決まりの上限を渡して数える', async () => {
+  const args = [];
+  const rules = readEveRules('## 外のモデル\n- codex: 確認なしで渡す（1日20回まで）\n- codex に送る量: 1日200000字まで');
+  const { reply, count } = await send({ rules, sends:{ take(...given) { args.push(given); return 2; } } });
+  assert.match(reply.note, /今日 2 回目/u);
+  assert.deepEqual(args, [['codex', 20, sentChars, 200000]]);
+  assert.deepEqual(count, { confirm:0, take:0, request:1, local:0 });
+});
+
 void test('Codexを使えないと分かっている時は、確認の窓を出さず、回数も数えない', async () => {
   for (const cause of ['offline','signed-out']) {
     for (const rules of [standing, EVE_RULES_DEFAULT, undefined]) {
@@ -317,10 +445,11 @@ void test('Macの画面にも、決まりのファイルを読めない事を、
   }
   const error = '3 行目を読めません。';
   assert.deepEqual((await go({ error, answer:'confirmed' })).reply, { ...outside, note:warning });
-  assert.deepEqual((await go({ error, cause:'offline' })).reply, { ...localReply('offline'), note:warning + ' ' + WHY.offline + LOCAL });
+  assert.deepEqual((await go({ error, cause:'offline' })).reply, { ...localReply('offline'), note:warning + ' ' + WHY.offline + LOCAL + AGAIN });
   assert.equal((await go({ error, answer:'declined' })).reply, null);
   assert.deepEqual((await go({ answer:'confirmed' })).reply, outside);
-  assert.deepEqual((await go({ cause:'offline' })).reply, localReply('offline'));
+  assert.deepEqual((await go({ cause:'offline' })).reply, { ...localReply('offline'), note:WHY.offline + LOCAL + AGAIN });
+  assert.deepEqual((await go({ answer:'unanswered' })).reply, { ...localReply('unanswered'), note:WHY.unanswered + LOCAL + AGAIN });
   const free = await go({ rules:standing, taken:4 });
   assert.match(free.reply.note, /^決まりのファイルのとおり.*今日 4 回目/u);
   assert.deepEqual(free.count, { confirm:0, take:1, request:1, local:0 });
@@ -395,4 +524,19 @@ void test('決まりのファイルに役割表があれば、毎回指定しな
   assert.deepEqual(said, []);
   assert.equal(standingCrew(() => ({ rules:EVE_RULES_DEFAULT, error:'3 行目を読めません。' }), warn), undefined);
   assert.deepEqual(said, ['3 行目を読めません。 直すまで、既定の決まりで動きます。']);
+});
+
+void test('決まりのファイルを1回だけ読んで、役割表と読む場所を渡し、読めない時の警告も1回だけ出す', async () => {
+  const said = [];
+  let loads = 0;
+  const warn = line => said.push(line);
+  const rules = readEveRules('## 役割表\n- コード: codex\n## 調べ物で読む場所\n- 英語版ウィキペディア: 読む');
+  assert.deepEqual(standingRules(() => { loads++; return { rules }; }, warn), { crew:rules.crew, places:['ja.wikipedia.org','en.wikipedia.org'], picture:null });
+  assert.equal(loads, 1);
+  assert.deepEqual(said, []);
+  const broken = () => ({ rules:EVE_RULES_DEFAULT, error:'99 行目を読めません。' });
+  assert.deepEqual(standingRules(broken, warn), { crew:undefined, places:null, picture:null });
+  // 同じ命令の中で、設計を Codex に渡しても、同じ警告は出さない。
+  liveCrewChat(await seatEngine(readCrew('qwen+code=codex'), 'code', options), { load:broken, warn, ledger:() => ({}) });
+  assert.deepEqual(said, ['99 行目を読めません。 直すまで、既定の決まりで動きます。']);
 });

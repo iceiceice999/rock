@@ -77,6 +77,137 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "17:25",
+      "area": "device",
+      "title": "mii に話した頼みを、近くの Mac の Eve が分担して進める",
+      "detail": "USB でつないだ Mac が受け取る。採用は本体の Enter。外へ送る担当がある計画は、本体から採用しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。mii の頼みを近くの Mac が受け取"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/383-mii-request-to-mac-team.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-device-187455"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "earn",
+      "title": "登録の決めは変えない",
+      "detail": "同じ日の 14:53 の決め（登録の役が進める。本人確認の撮影・CAPTCHA・本人だけの売り場は本人）のまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。登録の決めを変えるかの問いに、既定の"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/earn-button-20261225.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-c045e7"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "調べ物で読む場所は、同じ運営者の場所から、本人が選んで足す",
+      "detail": "条件は 5 つ。ウィキメディアの 3 つを、決まりのファイルに書いた時だけ読む。既定は変えない。法令・論文・補助金は確かめてから（作業票 385）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「考えて」。調べ物で読む場所の問いへ）。"
+      },
+      "status": "code",
+      "evidence": "lib/eve-search-places.ts",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-1c78e1"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "絵の仕事を足す。端末の中の絵の口へ、決まった形で頼む",
+      "detail": "指示文は文章の席が書き、絵はこの端末の絵のモデルが作る。第 1 候補は FLUX.2 klein 4B。偽物の口で試験。本物のモデルでは未確認（作業票 384）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「調べてたして」。絵を作るモデルの問"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-crew.mjs",
+      "also": [
+        "safety",
+        "device"
+      ],
+      "id": "2026-12-25-eve-2facd4"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "Codex へ送る回数と量の上限、返事が無かった後の休み",
+      "detail": "確認なしは 1 日 20 回、送る量は 1 日 200,000 字、返事が無かった後は 10 分休む。本人の情報らしい文字がある時は窓で確認。値は Claude の決め。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「引き渡す時にトークン使いすぎてたり…適"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-rules.mjs",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-63be59"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "設計の席の軽さは、比べる道具の結果で決める",
+      "detail": "作業票 362 の道具で、同じ目標を役割表ごとに設計させて比べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。設計の席の軽さの問いに、はい）。設計"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/362-eve-design-seat-trial.md",
+      "id": "2026-12-25-eve-7e3da6"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "端末の中だけで終わる計画でも、採用を自動にしない",
+      "detail": "設計と採用を分ける決めのまま。書き直しの計画も、採用は本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。採用を自動にするかの問いに、既定のま"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-amc.mjs",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-7edbf1"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "Codex が戻ったら、端末で続けた担当だけを書き直す",
+      "detail": "続けた担当と、その後ろの担当だけを、新しい下書きで書き直す。前の成果は変えない。採用は本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「続けて、使えるようになったら書き換え、"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-amc.mjs",
+      "id": "2026-12-25-eve-c49f7e"
+    },
+    {
+      "date": "2026-12-25",
       "time": "15:50",
       "area": "eve",
       "title": "Mac の画面から、設計書を担当に分けて AMC へ渡す",

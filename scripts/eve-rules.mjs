@@ -53,7 +53,13 @@ export const rulesWarning = error => error + ' 直すまで、既定の決まり
 const SCHEMA = 'eve-sends/1';
 const LOCK_STALE_MS = 10000;
 
-/** 確認なしで外へ渡した回数を、日ごとに数える。依頼の文は残さない。 */
+const whole = n => Number.isSafeInteger(n) && n >= 0;
+function checkChars(chars, charsPerDay) {
+  if (!whole(chars) || !(charsPerDay === null || (Number.isInteger(charsPerDay) && charsPerDay >= 1000 && charsPerDay <= 5000000)))
+    throw Error('文字の上限を確かめてください。');
+}
+
+/** 確認なしで外へ渡した回数と文字の数を、日ごとに数える。依頼の文は残さない。 */
 export function sendLedger({ path, now = () => new Date() } = {}) {
   function today() {
     const at = now(), two = n => String(n).padStart(2, '0');
@@ -63,12 +69,13 @@ export function sendLedger({ path, now = () => new Date() } = {}) {
     let row;
     try { row = JSON.parse(readFileSync(file, 'utf8')); }
     catch (error) {
-      if (error?.code === 'ENOENT') return 0;
+      if (error?.code === 'ENOENT') return { sends:0, chars:0 };
       throw error;
     }
+    const sends = row?.sends?.codex, chars = row?.chars === undefined ? 0 : row.chars?.codex;
     if (row?.schema !== SCHEMA || typeof row.day !== 'string' || !/^\d{4}-\d\d-\d\d$/u.test(row.day) ||
-        !Number.isSafeInteger(row.sends?.codex) || row.sends.codex < 0) throw Error('unreadable');
-    return row.day === day ? row.sends.codex : 0;
+        !whole(sends) || !whole(chars)) throw Error('unreadable');
+    return row.day === day ? { sends, chars } : { sends:0, chars:0 };
   }
   function acquire(lock, id) {
     const create = () => writeFileSync(lock, id, { flag:'wx', mode:0o600 });
@@ -80,34 +87,50 @@ export function sendLedger({ path, now = () => new Date() } = {}) {
       create();
     }
   }
+  // Adds both numbers in one locked write and returns the new totals. null: over a limit, or not countable. Nothing is written then.
+  function reserve(sends, chars, perDay, charsPerDay) {
+    const id = randomUUID();
+    let lock, tmp;
+    // Another Eve may have cleared this lock as stale. Never touch or trust a lock that is not ours.
+    const ours = () => readFileSync(lock, 'utf8') === id;
+    try {
+      // Resolved here, so a bad EVE_RULES_FILE only means asking the owner.
+      const file = path ?? join(dirname(eveRulesPath()), 'eve-sends.json');
+      mkdirSync(dirname(file), { recursive:true, mode:0o700 });
+      acquire(file + '.lock', id);
+      lock = file + '.lock';
+      const day = today(), had = count(file, day);
+      const total = { sends:had.sends + sends, chars:had.chars + chars };
+      if (!whole(total.sends) || !whole(total.chars) || (perDay !== null && total.sends > perDay) ||
+          (charsPerDay !== null && total.chars > charsPerDay)) return null;
+      tmp = join(dirname(file), '.eve-sends-' + id);
+      writeFileSync(tmp, JSON.stringify({ schema:SCHEMA, day, sends:{ codex:total.sends }, chars:{ codex:total.chars } }) + '\n',
+        { flag:'wx', mode:0o600 });
+      if (!ours()) return null;
+      renameSync(tmp, file);
+      return total;
+    } catch { return null; }
+    finally {
+      try { if (tmp) rmSync(tmp, { force:true }); } catch { /* Not counted twice; only a leftover file. */ }
+      try { if (lock && ours()) rmSync(lock); } catch { /* It goes stale and is cleared later. */ }
+    }
+  }
+  function checkProvider(provider) {
+    if (provider !== 'codex') throw Error('回数を数えるのは codex だけです。');
+  }
   return {
     // Reserves one send and returns the new count. 0 means: go back to asking the owner.
-    take(provider, perDay) {
-      if (provider !== 'codex') throw Error('回数を数えるのは codex だけです。');
+    take(provider, perDay, chars = 0, charsPerDay = null) {
+      checkProvider(provider);
       if (!Number.isInteger(perDay) || perDay < 1 || perDay > 200) throw Error('回数の上限を確かめてください。');
-      const id = randomUUID();
-      let lock, tmp;
-      // Another Eve may have cleared this lock as stale. Never touch or trust a lock that is not ours.
-      const ours = () => readFileSync(lock, 'utf8') === id;
-      try {
-        // Resolved here, so a bad EVE_RULES_FILE only means asking the owner.
-        const file = path ?? join(dirname(eveRulesPath()), 'eve-sends.json');
-        mkdirSync(dirname(file), { recursive:true, mode:0o700 });
-        acquire(file + '.lock', id);
-        lock = file + '.lock';
-        const day = today();
-        const codex = count(file, day) + 1;
-        if (codex > perDay) return 0;
-        tmp = join(dirname(file), '.eve-sends-' + id);
-        writeFileSync(tmp, JSON.stringify({ schema:SCHEMA, day, sends:{ codex } }) + '\n', { flag:'wx', mode:0o600 });
-        if (!ours()) return 0;
-        renameSync(tmp, file);
-        return codex;
-      } catch { return 0; }
-      finally {
-        try { if (tmp) rmSync(tmp, { force:true }); } catch { /* Not counted twice; only a leftover file. */ }
-        try { if (lock && ours()) rmSync(lock); } catch { /* It goes stale and is cleared later. */ }
-      }
+      checkChars(chars, charsPerDay);
+      return reserve(1, chars, perDay, charsPerDay)?.sends ?? 0;
+    },
+    // Reserves characters only, for a step of a plan the owner approved. false means: do not send.
+    spend(provider, chars, charsPerDay) {
+      checkProvider(provider);
+      checkChars(chars, charsPerDay);
+      return reserve(0, chars, null, charsPerDay) !== null;
     },
   };
 }
