@@ -5,7 +5,8 @@
  * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
  * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
  */
-import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
+import { HAND_REGISTRATION_SEAT } from '@/lib/noah-hands-registration';
+import { NOAH_PROFILE_DATA_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
@@ -200,7 +201,10 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
           && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
         {!!call.missing?.length && <><span>{t('必要な情報：')}{call.missing.map(field => t(field)).join('・')}</span>
-          <div className={styles.actions}><a href={NOAH_PROFILE_DATA_HREF}>{t('登録情報を確認・保存する')}</a></div></>}
+          <div className={styles.actions}>
+            {call.missing.includes(HAND_REGISTRATION_SEAT) && <a href={noahManagementHref('cloud', 'esim')}>{t('eSIMの設定を見る')}</a>}
+            {call.missing.some(field => field !== HAND_REGISTRATION_SEAT) && <a href={NOAH_PROFILE_DATA_HREF}>{t('登録情報を確認・保存する')}</a>}
+          </div></>}
         {call.handoff && <><span>{t('この登録は、あなたがします。登録情報から入る項目: {fields}', { fields: call.handoff.fields.map(field => t(field)).join('・') })}</span>
           <div className={styles.actions}><a href={call.handoff.url}>{t('登録の画面を開く')}</a></div></>}
       </li>)}</ul>

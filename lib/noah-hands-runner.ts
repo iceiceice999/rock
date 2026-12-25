@@ -43,7 +43,7 @@ export type NoahHandsRunnerDeps = {
   knownDestinations?: () => string[];
   /** 名乗る手: 本人がその登録先について決めた事（lib/noah-hands-executors.ts の registrationOwnerSetting）。省くと none。 */
   ownerSetting?: (ownerId: string, hand: HandName, destination: string) => Promise<HandOwnerSetting>;
-  /** 外へ送る・名乗る手: 登録エージェントが付いていて、要る項目がそろっているか（項目の名前だけ。値は返さない）。読めない時は、止まる。 */
+  /** 新しく仕事を取りに行く手（応募・登録）: 登録エージェントが付いていて（eSIM の人か、試しの人）、要る項目がそろっているか（項目の名前だけ。値は返さない）。読めない時は、止まる。 */
   registration: (ownerId: string, hand: HandName, destination: string) => Promise<HandRegistration>;
   /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。渡さない間は、読む手だけ通る。 */
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
