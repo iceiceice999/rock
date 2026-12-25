@@ -29,7 +29,7 @@ async function waitingForOwner(t) {
   const behavior = { hold: null };
   const servers = {
     [hostOf(1)]: mcpServer({ tools: [lookup], call: () => answer('調べた文') }),
-    [hostOf(2)]: mcpServer({ tools: [saveNote], before: async (body) => { if (body?.method === 'tools/call') await behavior.hold; }, call: () => answer('保存しました') }),
+    [hostOf(2)]: mcpServer({ tools: [saveNote], before: async (body) => { if (body?.method === 'tools/call') await Promise.resolve(behavior.hold); }, call: () => answer('保存しました') }),
   };
   const w = await world(t, servers, { reviewers: [OWNER], env: FLAGS });
   const person = w.as(OWNER), deps = { ...person.deps, shelfFlags: parseNoahShelfFlags(FLAGS), sleep: async (ms) => { w.f.advance(ms); } };
@@ -85,8 +85,8 @@ void test('本人の返事を待つ間は、巡回が何度来ても送らない
 
   const revision = w.work(RUN).revision;
   const pressed = await Promise.all([1, 2].map(() => service.act(OWNER, true, RUN, { action: 'confirm', revision })));
-  assert.deepEqual(pressed.map((item) => item.status).sort(), [200, 409]);
-  await Promise.all(pressed.map((item) => item.run?.()));
+  assert.deepEqual(pressed.map((item) => item.status).sort((a, b) => a - b), [200, 409]);
+  await Promise.all(pressed.map(async (item) => { await item.run?.(); }));
   await service.advance(OWNER, true, RUN);
   assert.equal(run().state, 'succeeded');
   assert.equal(run().inspection.passed, true);
@@ -134,10 +134,10 @@ void test('書き込みを「頼んだ」と保存した後、依頼の行が入
   assert.equal(w.f.sql.prepare('UPDATE noah_connections SET confirmed_tools_json=? WHERE id=?').run(confirmed, uuid(2)).changes, 1);
 
   // 依頼の行を入れる書き込みの直前で、実行の場が消える（その書き込みは行われず、続きも二度と動かない）。
-  const { db } = w.f, batch = db.batch;
+  const { db } = w.f, batch = db.batch.bind(db);
   const gone = new Promise((resolve) => {
     db.batch = (statements) => {
-      if (!statements.some((item) => item.query.includes('INTO noah_asks'))) return batch.call(db, statements);
+      if (!statements.some((item) => item.query.includes('INTO noah_asks'))) return batch(statements);
       db.batch = batch;
       resolve('gone');
       return new Promise(() => {});

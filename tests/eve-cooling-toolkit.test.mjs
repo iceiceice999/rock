@@ -20,7 +20,7 @@ const text = (from, count) => Array.from({ length: count }, (_, i) => line(from 
 const quote = (i) => `番号${i}の正しい情報を届け出るものとします`;
 const reply = (...ids) => JSON.stringify(ids.map((i) => ({ kind: '登録の条件', item: `情報${i}`, quote: quote(i) })));
 
-test('かたまりの分け方: 学習用だけに 1,500 文字の切れを足し、500 文字に足りない端は捨てる', () => {
+void test('かたまりの分け方: 学習用だけに 1,500 文字の切れを足し、500 文字に足りない端は捨てる', () => {
   const long = text(100, 100).slice(0, 3_400);
   const train = rowsOf('0a', long), evaluation = rowsOf('af', long);
   assert.equal(train.filter((r) => r.source === 'slice').length, 2);
@@ -30,7 +30,7 @@ test('かたまりの分け方: 学習用だけに 1,500 文字の切れを足�
   assert.deepEqual([count.train.docs, count.train.slice, count.eval.docs, count.eval.slice], [1, 2, 1, 0]);
 });
 
-test('採点は決まった数を返し、2 回流しても同じ', async () => {
+void test('採点は決まった数を返し、2 回流しても同じ', async () => {
   const docs = { aa: text(1, 5), bb: text(1, 5) };
   const expected = Object.entries(docs).flatMap(([doc, t]) => rowsOf(doc, t));
   const replies = [
@@ -46,7 +46,7 @@ test('採点は決まった数を返し、2 回流しても同じ', async () => 
   assert.deepEqual(rest, { complete: true, missingChunks: 0, jsonOk: 2, kept: 4, dropped: 1, meanSeconds: 3, meanNewTokens: 20 });
 });
 
-test('返事が足りない時は止まり、途中までと言った時だけ、そろった分を数える', async () => {
+void test('返事が足りない時は止まり、途中までと言った時だけ、そろった分を数える', async () => {
   const docs = { aa: text(1, 5), bb: text(1, 5) };
   const expected = Object.entries(docs).flatMap(([doc, t]) => rowsOf(doc, t));
   const replies = [{ doc: 'aa', source: 'part', index: 0, reply: '読めません', seconds: 1, newTokens: 3 }];
@@ -55,13 +55,13 @@ test('返事が足りない時は止まり、途中までと言った時だけ�
   assert.deepEqual([summary.complete, summary.missingChunks, summary.jsonOk, summary.chunk.passed, summary.chunk.total, summary.doc.total], [false, 1, 0, 0, 1, 1]);
 });
 
-test('学習の答えには、確かめに通った項目だけが残る', () => {
+void test('学習の答えには、確かめに通った項目だけが残る', () => {
   assert.deepEqual(JSON.parse(answerOf(reply(1, 99), text(1, 5))), JSON.parse(reply(1)));
   assert.equal(answerOf(reply(99), text(1, 5)), null);
   assert.equal(answerOf('読めません', text(1, 5)), null);
 });
 
-test('robots.txt が断った頁と、条件に合わない文は使わない', () => {
+void test('robots.txt が断った頁と、条件に合わない文は使わない', () => {
   const robots = 'User-agent: other\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nAllow: /private/terms$\nDisallow: /*?q=';
   assert.deepEqual(['/terms', '/private/a', '/private/terms', '/terms?q=1'].map((p) => robotsAllows(robots, p)), [true, false, true, false]);
   assert.equal(robotsAllows('User-agent: *\nDisallow:', '/terms'), true);
@@ -70,7 +70,7 @@ test('robots.txt が断った頁と、条件に合わない文は使わない', 
   assert.equal(textProblem('規約'.repeat(2_000)), null);
 });
 
-test('学習の例は、返事が足りない時は作らずに止まり、途中までと言った時だけ作る', (t) => {
+void test('学習の例は、返事が足りない時は作らずに止まり、途中までと言った時だけ作る', (t) => {
   const work = mkdtempSync(join(tmpdir(), 'eve-cooling-'));
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const rows = Array.from({ length: 82 }, (_, index) => ({ doc: '0a', split: 'train', source: 'part', index, system: 's', user: 'u' }));
@@ -110,7 +110,7 @@ const collecting = (t) => {
 };
 const terms = (name) => `${name}規約`.repeat(1_500);
 
-test('集める道具は 1 頁ごとに一覧を書き、途中で落ちても同じ頁を読み直さない', async (t) => {
+void test('集める道具は 1 頁ごとに一覧を書き、途中で落ちても同じ頁を読み直さない', async (t) => {
   const { work, list, calls, logs, run, read } = collecting(t);
   const a = 'https://a.example/terms', b = 'https://b.example/terms';
   const pages = { [a]: { body: terms('甲') }, [b]: { body: terms('乙') } };
@@ -132,7 +132,7 @@ test('集める道具は 1 頁ごとに一覧を書き、途中で落ちても�
   assert.match(logs.at(-1), /記録と中身が違う/u);
 });
 
-test('転送先が https でない頁と、転送先の robots.txt が断る頁は使わない', async (t) => {
+void test('転送先が https でない頁と、転送先の robots.txt が断る頁は使わない', async (t) => {
   const { calls, logs, run, read } = collecting(t);
   const from = (n) => `https://from${n}.example/terms`;
   const deny = { body: 'User-agent: *\nDisallow: /private' };
@@ -152,7 +152,7 @@ test('転送先が https でない頁と、転送先の robots.txt が断る頁�
   assert.equal(calls.filter((c) => c === 'https://from3.example/robots.txt').length, 1);
 });
 
-test('Git に入れる一覧には、出どころと数だけがあり、規約の文は無い', () => {
+void test('Git に入れる一覧には、出どころと数だけがあり、規約の文は無い', () => {
   const corpus = JSON.parse(readFileSync(new URL('toolkits/eve-cooling/corpus.json', root), 'utf8'));
   for (const c of corpus) {
     assert.deepEqual(Object.keys(c), ['url', 'kind', 'fetchedAt', 'chars', 'sha256']);
@@ -161,9 +161,9 @@ test('Git に入れる一覧には、出どころと数だけがあり、規約�
   assert.equal(new Set(corpus.map((c) => c.sha256)).size, corpus.length);
 });
 
-test('本番のコード（lib・app）は、冷える道の道具を使っていない', () => {
+void test('本番のコード（lib・app）は、冷える道の道具を使っていない', () => {
   for (const dir of ['lib', 'app']) {
-    for (const name of readdirSync(new URL(`${dir}/`, root), { recursive: true })) {
+    for (const name of readdirSync(new URL(`${dir}/`, root), { recursive: true, encoding: 'utf8' })) {
       if (!/\.(?:[cm]?[jt]sx?|json)$/u.test(name)) continue;
       assert.ok(!readFileSync(new URL(`${dir}/${name}`, root), 'utf8').includes('eve-cooling'), `${dir}/${name}`);
     }
