@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-25 15:50　**イブは設計だけ。工程ごとに合う・安いエンジンへ振り分ける**　— 2026-12-19 の設計を実装する。純粋関数で、同じ入力なら同じ割り当て。無検閲は自動で選ばない。断られた工程は held: content-review にして本人を待つ。　〔設計書だけ: `codex/tasks/370-eve-engine-router.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L60)　（主な分野: Eve の仕様）<br>
+● 2026-12-25 15:50　**イブは設計だけ。工程ごとに合う・安いエンジンへ振り分ける**　— 2026-12-19 の設計を実装する。純粋関数で、同じ入力なら同じ割り当て。無検閲は自動で選ばない。断られた工程は held: content-review にして本人を待つ。　〔コードあり: `lib/eve-engine-router.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L60)　（主な分野: Eve の仕様）<br>
 │<br>
 ◐ 2026-12-25 14:53　**登録は、情報を 1 回入れて、いろいろな所へ**　— 本人に戻るのは、本人確認の撮影・CAPTCHA・売り場が本人だけと決めている所。自動で登録できる先は、今は 1 つ。　〔設計書だけ: `docs/noah/earn-button-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L65)　（主な分野: 稼ぐ仕組み）<br>
 │<br>

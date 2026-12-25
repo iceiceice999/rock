@@ -31,6 +31,7 @@
 - 支援枠の申込の文書（`docs/noah/startup-credits-applications-20261211.md`）を、12/25 に 1 回見た条件に直した。決まっていない会社の事実はかっこに入れ、申込 1 つごとの許可の日を記録の表に足した。申込は、まだ送っていない（W-company-credits-1〜3）。PR は枝 `claude/integrate-3-20261225`。
 - 会社の支援枠（Cloudflare・AWS・Azure）の残りと期限を、運営の利用状況の画面に出すコードを足した（`lib/noah-company-credits.ts`・`app/api/noah/usage/route.ts`・`components/noah-usage-dashboard.tsx`）。数は運営が設定に手で書く。外の会社へは、つながない。`NOAH_COMPANY_CREDITS` は空のままで、何も出ない。切れた時に有料へ替わらない設定の確かめは、3 社とも未確認（W-company-credits-4）。PR は枝 `claude/integrate-3-20261225`。
 - 公的な機関への協力の手順を文書にした。決まっていない所があるので、提供の手続きは始めない。生体の値の列と、提供の入口・表が 0 件である事を試験で見る（`docs/structure/03-esim.md` 9.1・`tests/noah-watch-line.test.mjs`。文書と試験だけ。W-noah-safety-watch-6・8）。PR は枝 `claude/integrate-3-20261225`。
+- [エンジンの振り分け](docs/noah/engine-router-design-20261219.md)を実装（作業票 370）。工程ごとに一番合う・安いエンジンを当てる純粋関数（`lib/eve-engine-router.ts`・`data/eve/step-profiles.json`・`app/api/eve/route-plan/route.ts`。試験 12 件）。断る仕組みを弱めたモデルは自動で選ばない。断られた工程は held: content-review にして本人を待つ。
 - [無検閲のモデルを、携帯だけの人まで](docs/noah/unfiltered-phone-20261225.md)を追加（設計。案を含む）。今ある物と足りない物、モデルを動かす場所、今日の候補、新着モデルの見張り、同意・年齢・止める物、作る順。作業票 365〜368。
 - [稼ぐボタン](docs/noah/earn-button-20261225.md)を追加（設計。案を含む）。最初の 1 回の同意だけで始める形、売り場ごとの送り方、登録の自動化、携帯だけの人、Jev とお金の今の状態。作業票 369。
 - [新着モデルの見張り](docs/services/eve-model-watch.md)を追加。公式の口とフィードだけで、断る仕組みを弱めたモデルと通常のモデルの候補の表を作る（`lib/eve-model-watch.ts`・`scripts/eve-model-watch.mjs`・`data/eve-model-watch-sources.json`。試験 28 件）。モデルの重みは取らない。選ばない。作業票 365。
