@@ -261,11 +261,14 @@ void test('成果の所が無い表示（検索・ジャンルや提供元・道
   assert.deepEqual([purposes(page).length, slots(page)], [1, 1]);
 });
 
-void test('並びは「おすすめ順・出た順・この 1 か月」。値段の順は無い。選ぶと order=month で読み直す', async () => {
+void test('並びは「おすすめ順・出た順・この 1 か月・ランキング」。値段の順は無い。選ぶと order=month で読み直す', async () => {
   const { ui, page } = home({ items: [plainCard], props: { mobileHome: true } });
   await page.flush();
   const sort = page.find('select').find(node => node.props['aria-label'] === '並び');
-  assert.deepEqual(page.nodes(sort).filter(node => node.type === 'option').map(node => [node.props.value, page.text(node)]), [['hot', 'おすすめ順'], ['new', '出た順'], ['month', 'この 1 か月']]);
+  // 2026-12-25: 「ランキング」を足した（W-noah-home-5 の残り）。値段の順は、今も無い（R-noah-home-12）。
+  const options = page.nodes(sort).filter(node => node.type === 'option').map(node => [node.props.value, page.text(node)]);
+  assert.deepEqual(options, [['hot', 'おすすめ順'], ['new', '出た順'], ['month', 'この 1 か月'], ['rank', 'ランキング']]);
+  assert.ok(!options.some(([value, label]) => /price|value/.test(value) || /値段|価格|評価額|売り値/.test(label)));
   await page.change(sort, 'month');
   assert.equal(discover(ui).at(-1).get('order'), 'month');
   assert.equal(discover(ui).at(-1).has('homeVideos'), false, '動く表紙を一番上に集めるのは、おすすめ順の時だけ');
@@ -275,4 +278,81 @@ void test('並びは「おすすめ順・出た順・この 1 か月」。値段
   await searching.page.change(searching.page.find('select').find(node => node.props['aria-label'] === '並び'), 'month');
   assert.equal(discover(searching.ui).at(-1).get('order'), 'month');
   assert.equal(discover(searching.ui).at(-1).get('q'), '文章');
+});
+
+// ここから W-noah-home-5 の残り（ランキング。R-noah-home-06・R-noah-home-12）。
+const sortOf = page => page.find('select').find(node => page.nodes(node).some(option => option.type === 'option' && option.props.value === 'hot'));
+/** 一覧の入口と同じく、順位は order=rank の返事にだけ入れる。 */
+function rankHome({ items, locale = 'ja', props = {} }) {
+  const ui = screen({ locale, modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} } },
+    fetch: async ({ url }) => {
+      if (url === '/api/noah/combinations') return { body: [] };
+      if (url === '/api/noah/profile/companion') return { body: { ownerScope: null, available: false } };
+      const ranked = new URL(url, 'https://noah.test').searchParams.get('order') === 'rank';
+      const shown = items.map(({ rank, ...card }) => ranked && rank ? { ...card, rank } : card);
+      return { body: { items: shown, nextCursor: null, total: shown.length, ownerScope: null } };
+    } });
+  return { ui, page: ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, ...props }) };
+}
+const rankMarks = page => page.nodes().filter(node => node.props?.['data-noah-rank'] !== undefined);
+const rankNotes = page => page.nodes().filter(node => node.props?.['data-noah-rank-empty'] !== undefined);
+const rankedCards = [{ ...plainCard, id: 'rank-a', name: 'Rank A', rank: 1 }, { ...plainCard, id: 'rank-b', name: 'Rank B', rank: 2 }, { ...plainCard, id: 'rank-c', name: 'Rank C', rank: 2 }, { ...plainCard, id: 'rank-d', name: 'Rank D' }];
+
+void test('「ランキング」を選ぶと order=rank で読み直し、カードに順位が出る。つないだ人がいないカードには出ない。検索の結果でも選べる', async () => {
+  for (const props of [{ mobileHome: true }, { mobileHome: true, searchQuery: '文章' }]) {
+    const { ui, page } = rankHome({ items: rankedCards, props });
+    await page.flush();
+    assert.equal(rankMarks(page).length, 0, 'おすすめ順では、順位を出さない');
+    await page.change(sortOf(page), 'rank');
+    const last = discover(ui).at(-1);
+    assert.equal(last.get('order'), 'rank');
+    assert.equal(last.has('homeVideos'), false, '動く表紙を一番上に集めるのは、おすすめ順の時だけ');
+    assert.equal(last.get('q'), props.searchQuery ?? '');
+    const cards = page.find('li').filter(node => String(node.props['data-agent-pin-id'] ?? '').startsWith('rank-'));
+    assert.deepEqual(cards.map(card => [card.props['data-agent-pin-id'], page.nodes(card).filter(node => node.props?.['data-noah-rank'] !== undefined).map(node => page.text(node))]),
+      [['rank-a', ['1 位']], ['rank-b', ['2 位']], ['rank-c', ['2 位']], ['rank-d', []]]);
+    assert.equal(rankNotes(page).length, 0);
+    // カードに、人の順位や、人数・金額は出さない（出すのは、Agent の順位だけ）。
+    for (const card of cards) assert.doesNotMatch(page.text(card), /人|あなた|円|¥/);
+  }
+});
+
+void test('順位は、ほかの言葉でも出る。絵には重ねず、カードの下の字で出す', async () => {
+  const { page } = rankHome({ items: rankedCards, locale: 'en', props: { mobileHome: true } });
+  await page.flush();
+  await page.change(sortOf(page), 'rank');
+  assert.deepEqual(rankMarks(page).map(node => page.text(node)), ['#1', '#2', '#2']);
+  // ほかの並べ方に戻すと、順位は消える。
+  await page.change(sortOf(page), 'hot');
+  assert.equal(rankMarks(page).length, 0);
+  await page.change(sortOf(page), 'rank');
+  assert.ok(page.nodes(sortOf(page)).some(node => node.type === 'option' && node.props.value === 'rank' && page.text(node) === 'Ranking'));
+  const css = readFileSync(new URL('../components/noah-pins.module.css', import.meta.url), 'utf8');
+  assert.match(css, /\.rank \{ display:block;[^}]*\}/);
+  assert.doesNotMatch(/\.rank \{[^}]*\}/.exec(css)[0], /position:\s*absolute/);
+});
+
+void test('まだ順位が 1 つも無い時は、1 行で伝える（一覧は出る）。ほかの並べ方では出さない', async () => {
+  const { page } = home({ items: [plainCard, { ...plainCard, id: 'family-plain-2', name: 'Plain Agent 2' }], props: { mobileHome: true } });
+  await page.flush();
+  assert.equal(rankNotes(page).length, 0);
+  await page.change(sortOf(page), 'rank');
+  assert.deepEqual(rankNotes(page).map(node => [page.text(node), node.type]), [['まだ順位がありません。つないだ人の数で、順位が決まります。', 'output']]);
+  assert.match(page.text(), /Plain Agent 2/);
+  await page.change(sortOf(page), 'new');
+  assert.equal(rankNotes(page).length, 0);
+  // 1 枚も無い時は、今ある「見つかりません」の画面だけ（1 行を重ねない）。
+  const none = home({ items: [], props: { mobileHome: true, searchQuery: '文章' } });
+  await none.page.flush();
+  await none.page.change(sortOf(none.page), 'rank');
+  assert.equal(rankNotes(none.page).length, 0);
+});
+
+void test('ランキングの言葉は、5 つの言葉に訳がある', async () => {
+  const { NOAH_HOWTO_MESSAGES } = await import('../lib/noah-i18n-howto.ts');
+  for (const key of ['ランキング', 'まだ順位がありません。つないだ人の数で、順位が決まります。']) {
+    assert.equal(NOAH_HOWTO_MESSAGES[key]?.length, 5, key);
+    for (const value of NOAH_HOWTO_MESSAGES[key]) assert.ok(value.trim() && value !== key, key);
+    assert.doesNotMatch(key, /円|万|¥|\$|必ず|稼げ/);
+  }
 });

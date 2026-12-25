@@ -421,7 +421,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
               event.currentTarget.closest('details')?.removeAttribute('open');
               changeHomeLayout(!singleCard);
             }}>{t(singleCard ? '2列で見る' : '1枚ずつ見る')}</button>}
-          <label>{t('並び')}<select aria-label={t('並び')} value={order} onChange={event=>setOrder(event.target.value as NoahDirectoryOrder)}><option value="hot">{t('おすすめ順')}</option><option value="new">{t('出た順')}</option><option value="month">{t('この 1 か月')}</option></select></label>
+          <label>{t('並び')}<select aria-label={t('並び')} value={order} onChange={event=>setOrder(event.target.value as NoahDirectoryOrder)}><option value="hot">{t('おすすめ順')}</option><option value="new">{t('出た順')}</option><option value="month">{t('この 1 か月')}</option><option value="rank">{t('ランキング')}</option></select></label>
           <label>{t('提供元')}<select aria-label={t('提供元で絞り込む')} value={source} onChange={event=>chooseSource(event.target.value)}><option value="">{t('すべて')}</option><option value="noah">{t('接続できる')}</option><option value="discovered">{t('新しく見つかった')}</option>{NOAH_COLLECTION_SOURCES.map(value=><option key={value} value={value}>{t(NOAH_COLLECTION_LABELS[value])}</option>)}</select></label>
           {current?.page?.ownerScope && <details onToggle={event => setShowRecommendations(event.currentTarget.open)}>
             <summary>{t('おすすめの設定')}</summary>
@@ -446,6 +446,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const failed = current?.error && <div role="alert" className={styles.status}>{t(current.error)}<button type="button" className={styles.recovery} onClick={()=>current.page&&!current.restart?void more():setAttempt(n=>n+1)}>{t(current.restart ? '一覧を読み直す' : '再試行')}</button></div>;
   const feedEnd = current?.page?.nextCursor && <output ref={end} className={styles.moreRow} data-noah-feed-end aria-live="polite">{current.more || (mobile && ordered.length === 0 && !current.error) ? t('読み込み中…') : mobile ? t('ここまで見ました。続きを読み込んでいます…') : ''}</output>;
   const adult = hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />;
+  // 「ランキング」を選んだが、順位の付いたカードがまだ 1 枚も無い時の 1 行（数え始める前・つないだ人がまだいない時）。順位は、つないだ人がいるカードにだけ付く（R-noah-home-06）。
+  const rankEmpty = order === 'rank' && Boolean(current?.page) && !emptyPage && !loadedItems.some(item => item.rank)
+    && <output className={styles.rankNote} data-noah-rank-empty="">{t('まだ順位がありません。つないだ人の数で、順位が決まります。')}</output>;
   // パッケージの列（task 126 の 3.2）の、スマホの表紙の格子での置き場所。表紙はヘッダーの直下のまま（本人の 2026-12-05「写真と動画をヘッダー直下に置き」）、
   // 表紙の最初のまとまりの後に、格子の 2 列分の 1 段として入れる。格子は高さで段を取る（masonry）ので、2 列の高さがそろう所にだけ入れる:
   // 最初の 4 枚が横長の動画（縦長にそろえて出す）で、5 枚目も横長の動画（2 列分で出す）なら 5 枚目の後、5 枚目がそうでなければ 4 枚目の後
@@ -515,6 +518,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && !current && phone && mobileFeed && lead && <NoahAgentPinGrid mobileHome>{lead}</NoahAgentPinGrid>}
     {!mobile && !current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
     {!mobile && failed}
+    {!mobile && rankEmpty}
     {!mobile && emptyPage && <NoahSearchEmpty query={searchQuery || genreLabel}
       onClear={searchQuery ? onClearQuery : genreLabel ? () => chooseTopic('') : undefined} />}
     {mobile && <NoahDeck focusKey={`${source}|${topic}|${order}`} shortTop={!wishHome} onNearEnd={() => { if (!current?.error) void more(); }}

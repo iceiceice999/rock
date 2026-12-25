@@ -73,6 +73,8 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
       const introduced = item.introduced ? <span title={t('Noah の中では、まだ頼めません。配布元で使えます。')} data-noah-introduced="">{t('紹介のみ')}</span> : null;
       const pick = onPickModel && !item.introduced && !item.marketplace ? () => onPickModel(item) : undefined;
       const lead = introduced && <>{introduced} · </>;
+      // 並びが「ランキング」の時の順位（R-noah-home-06）。絵には重ねず、題の下に字で書く。つないだ人がいないカードには無い。
+      const rank = item.rank ? <span className={styles.rank} data-noah-rank="">{t('{rank} 位', { rank: item.rank })}</span> : null;
       return <NoahAgentPin key={item.id} id={item.id} name={item.pinVideo ? item.name : pin?.title ?? item.name} topic={item.topic} shape={item.shape} guide={guided}
         summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} onSelect={pick}
         href={pick ? undefined : noahCardHref(item, Object.fromEntries(params)) ?? noahReadyDetailHref(item.id)} plain={plain}
@@ -82,6 +84,7 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
         meta={item.marketplace ? <>{lead}{noahCardOrigin(item)} · {item.marketplace.label}</> : plain ? (item.notice ? <>{lead}{noahCardOrigin(item)}</> : introduced ?? undefined) : <>{lead}{noahCardOrigin(item)} · {runStatus}</>}
         menu={!item.external}
         actions={<>
+          {rank}
           {/* 保存と「その他」: PC はマウスを乗せた時（キーで選んだ時）だけ絵の上に。スマホは絵に何も重ねず、カードの右下の「…」から保存と「表示しない」
               （本人の決定 2026-11-25「乗せた時だけ出す」。11-26 にカードを 1 つの並びにした後も、全部のカードで同じ。絵の題に重ねない）。 */}
           {!item.external && <button type="button" className={styles.save} data-saved={saved || undefined} onClick={() => setSaving(item)} aria-label={`${item.name}${t(saved ? 'を保存済み' : 'を保存')}`}>

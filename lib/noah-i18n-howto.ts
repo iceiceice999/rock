@@ -10,6 +10,8 @@ export const NOAH_HOWTO_MESSAGES: Record<string, readonly [string, string, strin
   '頼むと、Agent が仕事をして、成果がここに届く。': ['Ask, and an agent delivers the results here.', '交代一声，Agent 完成工作，成果送到这里。', '맡기면 Agent가 일하고, 결과가 여기로 옵니다.', 'Pide, y un agente te trae aquí el resultado.', 'اطلب، فينجز الوكيل العمل وتصلك النتيجة هنا.'],
   'Agent に頼んだ仕事の成果が、ここに届きます': ['Results from your agents arrive here', '交给 Agent 的工作成果会送到这里', 'Agent에게 맡긴 일의 결과가 여기에 옵니다', 'Aquí llegan los resultados de tus agentes', 'تصل هنا نتائج ما طلبته من الوكلاء'],
   'この 1 か月': ['Past month', '最近一个月', '최근 한 달', 'Último mes', 'الشهر الأخير'],
+  'ランキング': ['Ranking', '排行榜', '랭킹', 'Ranking', 'الترتيب'],
+  'まだ順位がありません。つないだ人の数で、順位が決まります。': ['No ranking yet. It follows how many people have connected.', '还没有排名。排名按连接的人数决定。', '아직 순위가 없습니다. 연결한 사람 수로 순위가 정해집니다.', 'Aún no hay clasificación. Depende de cuántas personas se han conectado.', 'لا يوجد ترتيب بعد. يُحدَّد الترتيب بعدد الأشخاص الذين اتصلوا.'],
   '場所を見る': ['Show me where', '查看位置', '위치 보기', 'Ver dónde está', 'أرني المكان'],
   'ここを押すと、この Agent の画面へ行きます。': ['Press here to go to this agent’s page.', '点这里，进入这个 Agent 的页面。', '여기를 누르면 이 Agent의 화면으로 갑니다.', 'Pulsa aquí para ir a la página de este agente.', 'اضغط هنا للانتقال إلى صفحة هذا الوكيل.'],
   'ここを押すと、その目的の Agent の一覧へ行きます。': ['Press here to go to the agents for that goal.', '点这里，进入对应目标的 Agent 列表。', '여기를 누르면 그 목적에 맞는 Agent 목록으로 갑니다.', 'Pulsa aquí para ir a los agentes de ese objetivo.', 'اضغط هنا للانتقال إلى وكلاء ذلك الهدف.'],

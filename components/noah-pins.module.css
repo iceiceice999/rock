@@ -269,3 +269,7 @@
   .home[data-noah-view="discover"] .timelineTools { margin-bottom: 12px; }
   .home[data-noah-view="discover"] .timelineTabs :is(button, .painEntry) { padding-inline: 14px; }
 }
+
+/* 並び「ランキング」（R-noah-home-06）。カードの順位は、題の下に字で書く（絵には重ねない）。順位がまだ無い時の 1 行は、一覧のすぐ上。 */
+.rank { display:block; margin:4px 3px 0; color:var(--noah-theme-text, #202026); font-size:13px; font-weight:700; line-height:1.4; }
+.rankNote { display:block; margin:0 0 12px; padding:0 4px; color:var(--noah-theme-muted, #71717a); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }

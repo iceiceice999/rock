@@ -2725,6 +2725,27 @@ export const noahPinRollups = sqliteTable('noah_pin_rollups', {
 }, t => [
   check('noah_pin_rollups_id', sql`${t.id} = 'succeeded'`),
 ]);
+// ホームの並び「ランキング」の集計。DDL は drizzle/0106_noah_rank_counts.sql（数え方は lib/noah-directory-rank.ts）。人の ID は持たない。
+export const noahRankCounts = sqliteTable('noah_rank_counts', {
+  slot: text('slot').notNull(),
+  familyKey: text('family_key').notNull(),
+  people: integer('people').notNull(),
+}, t => [
+  primaryKey({ columns: [t.slot, t.familyKey] }),
+  check('noah_rank_counts_slot', sql`length(${t.slot}) BETWEEN 1 AND 32`),
+  check('noah_rank_counts_family', sql`length(${t.familyKey}) BETWEEN 1 AND 400`),
+  check('noah_rank_counts_people', sql`${t.people} >= 1`),
+]);
+export const noahRankRollups = sqliteTable('noah_rank_rollups', {
+  id: text('id').primaryKey().notNull(),
+  slot: text('slot').notNull(),
+  startedAt: integer('started_at').notNull(),
+  readySlot: text('ready_slot'),
+}, t => [
+  check('noah_rank_rollups_id', sql`${t.id} = 'connected'`),
+  check('noah_rank_rollups_slot', sql`length(${t.slot}) BETWEEN 1 AND 32`),
+  check('noah_rank_rollups_ready', sql`${t.readySlot} IS NULL OR length(${t.readySlot}) BETWEEN 1 AND 32`),
+]);
 // 棚の実績の集計と、見せた記録。DDL は drizzle/0052_noah_shelf_evidence.sql（docs/contracts/noah-shelf-v1.sql から移した。task 111）。
 // 集計と、全員を合わせた見せた記録に、本人の ID は無い。本人ごとの行は、履歴の利用に同意した本人の分と、本人が頼んだ「非表示」だけ。
 export const noahPackageEvidence = sqliteTable('noah_package_evidence', {
