@@ -1,7 +1,7 @@
 // 登録情報に預からない物（R-noah-registration-agent-02、W-noah-registration-agent-2）。番号は、どれも試験用に作った物。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NOAH_PROFILE_FIELDS, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
+import { NOAH_PROFILE_DOCUMENTS_CLOSED, NOAH_PROFILE_FIELDS, PROFILE_CONSENT_VERSION, profileField } from '../lib/noah-profile-contract.ts';
 import { createNoahProfileStore, validateProfileFields } from '../lib/noah-profile-store.ts';
 import { createNoahProfileApi } from '../lib/noah-profile-api.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
@@ -27,6 +27,35 @@ void test('カードの番号・暗証番号・個人番号の欄が無い', () 
   // この試験が、欄を足した時に落ちる事: 名前だけ、見出しだけでも見つける。
   const added = { cardNumber: { label: '番号' }, pinCode: { label: '番号' }, myNumber: { label: '番号' }, a: { label: 'カード番号' }, b: { label: '暗証番号' }, c: { label: '個人番号' } };
   assert.deepEqual(forbiddenFields({ ...NOAH_PROFILE_FIELDS, ...added }), Object.keys(added));
+});
+
+const imageFields = (fields) => Object.entries(fields).filter(([key, field]) =>
+  /image|photo|picture|selfie|face|portrait|scan|document|file/i.test(key) || /画像|写真|撮影|顔|スキャン|の書類$/.test(field.label)).map(([key]) => key);
+
+void test('身分証の画像・顔の画像の欄が無い。書類の種類は登録先の項目の印で、登録情報の欄ではない', () => {
+  assert.deepEqual(imageFields(NOAH_PROFILE_FIELDS), []);
+  const added = { identityImage: { label: '本人' }, facePhoto: { label: '本人' }, identityDocument: { label: '本人' }, a: { label: '身分証の画像' }, b: { label: '顔写真' }, c: { label: '本人確認の書類' } };
+  assert.deepEqual(imageFields({ ...NOAH_PROFILE_FIELDS, ...added }), Object.keys(added));
+  // 欄は、文字の長さを持つ文字の欄だけ。画像の種類や大きさを持つ欄は無い。
+  for (const [key, field] of Object.entries(NOAH_PROFILE_FIELDS)) assert.deepEqual(new Set(Object.keys(field)), new Set(['label', 'group', 'max', 'autocomplete']), key);
+  assert.equal(profileField('identityDocument'), false);
+  const image = 'data:image/png;base64,iVBORw0KGgo=';
+  for (const key of ['identityDocument', 'identityImage', 'faceImage']) assert.throws(() => validateProfileFields({ [key]: image }), (e) => e.status === 400 && !e.message.includes(image), key);
+});
+
+void test('画像の新しい保存は、入口で止まる。1 バイトも保存しない', async () => {
+  let puts = 0; let held = null;
+  const bucket = { async get() { return held; }, async put(_key, text) { puts++; held = { size: text.length, etag: String(puts), text: async () => text }; return held; }, async delete() {} };
+  const store = createNoahProfileStore(bucket, { active: 'v1', keys: { v1: 'ab'.repeat(32) } });
+  const api = createNoahProfileApi({ store, authenticate: async () => 'alice' });
+  await store.companion('alice', true);
+  const before = puts;
+  const response = await api.documents(new Request('https://noah.test/api/noah/profile/documents', { method: 'POST', body: new Uint8Array([137, 80, 78, 71]),
+    headers: { Origin: 'https://noah.test', 'Content-Type': 'image/png', [OWNER_SCOPE_HEADER]: await ownerScopeFor('alice') } }));
+  const text = await response.text();
+  assert.equal(response.status, 410, text);
+  assert.ok(text.includes(NOAH_PROFILE_DOCUMENTS_CLOSED));
+  assert.equal(puts, before, '保存していない');
 });
 
 void test('自由に書ける欄に 3 つの種類の番号を入れると、保存の前に、理由を言って止まる', () => {

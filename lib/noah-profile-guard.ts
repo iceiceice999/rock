@@ -1,5 +1,5 @@
 /**
- * 登録情報に預からない物（R-noah-registration-agent-02、W-noah-registration-agent-2）: カードの番号・暗証番号・個人番号。
+ * 登録情報に預からない物（R-noah-registration-agent-02、W-noah-registration-agent-2）: 支払いカードの番号・暗証番号・個人番号・画像（身分証・顔）。
  * 欄を作らない事は型で縛り（ProfileFieldNeverStored）、自由に書ける欄に入った物は、保存の前に止める。
  * けたの数と検査の数字で見分けるので、完全ではない。だから止めた時は、どの欄の何かを言う（入れた値は、返事にも記録にも入れない）。
  */
@@ -12,6 +12,11 @@ type NeverStoredName = `${string}${'card' | 'Card' | 'cvv' | 'Cvv' | 'cvc' | 'Cv
 export type ProfileFieldNeverStored = Extract<ProfileField, NeverStoredName>;
 const noForbiddenField: [ProfileFieldNeverStored] extends [never] ? true : false = true;
 void noForbiddenField;
+/** 画像を入れる欄の名前。書類の種類（identityDocument）は、登録先の項目の印で、登録情報の欄ではない。欄に足すと、同じように tsc が落ちる。 */
+type ImageName = `${string}${'image' | 'Image' | 'photo' | 'Photo' | 'picture' | 'Picture' | 'selfie' | 'Selfie' | 'face' | 'Face' | 'portrait' | 'Portrait' | 'scan' | 'Scan' | 'document' | 'Document' | 'File'}${string}`;
+export type ProfileFieldImage = Extract<ProfileField, ImageName>;
+const noImageField: [ProfileFieldImage] extends [never] ? true : false = true;
+void noImageField;
 
 /** 数字の間の横線（「コード」の長音は変えない）。 */
 const DASHES = /(?<=[0-9] ?)[\u2010-\u2015\u2212\u30fc\uff70](?= ?[0-9])/gu;

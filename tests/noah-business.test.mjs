@@ -74,6 +74,29 @@ void test('account kit and Eve backlog: what to create first, and which missing 
   assert.ok(!backlog.some((b) => b.capability === 'optimize.rules'), 'the keep/stop rules run inside Noah');
 });
 
+void test('account kit counts what one more detail opens: only accounts the blueprints use, only marketplaces that can be read, before and after', () => {
+  const plans = noahPlanBlueprints({}), before = noahAccountKit(plans, 50);
+  const ALL = ['email', 'phone', 'identity', 'bank', 'address', 'site', 'tax'];
+  const gain = (has, add, owned) => noahAccountKit(plans, plans.length, { has, add, owned });
+  assert.deepEqual(gain(['email', 'phone', 'bank'], ['identity']).markets, ['coconala', 'crowdworks', 'lancers']);
+  assert.deepEqual(gain(['email', 'phone', 'bank'], ['identity'], new Set(['coconala'])).markets, ['crowdworks', 'lancers']);
+  assert.deepEqual(gain(ALL, ['bank']), { markets: [], ways: 0 });
+  assert.deepEqual(gain(['email', 'phone'], []), { markets: [], ways: 0 });
+  // 分けて足しても、まとめて足しても、合計は同じ。
+  assert.equal(gain([], ['email', 'phone']).ways + gain(['email', 'phone'], ['bank']).ways, gain([], ['email', 'phone', 'bank']).ways);
+  // 2026-12-25 に足した 4 つの売り場は、印の表にはあるが、設計図が使わないので数えない。
+  const added = ['upwork', 'mercor', 'atsoho', 'doska'];
+  assert.ok(added.every((id) => NOAH_ACCOUNTS.some((a) => a.id === id)));
+  assert.ok(!plans.some((p) => p.accounts.some((id) => added.includes(id))));
+  assert.ok(!gain([], ALL).markets.some((id) => added.includes(id)));
+  // 設計図に出てきても、売り場の表で募集を読まない所（mercor）と、表に無い所（doska）は、応募できる売り場ではない。
+  const gig = plans.find((p) => p.model === 'gig'), only = (id) => noahAccountKit([{ ...gig, accounts: [id] }], 1, { has: [], add: ALL }).markets;
+  assert.deepEqual([...added, 'coconala'].map((id) => only(id).length), [1, 0, 1, 0, 1]);
+  // 今までの呼び方の答えは変わらない。
+  assert.deepEqual(noahAccountKit(plans, 50), before);
+  assert.ok(Array.isArray(before) && before.every((a) => Number.isInteger(a.unlocks)));
+});
+
 void test('budget: spend only what was earned (approved revenue), starting from a small seed', () => {
   assert.equal(noahBusinessAllowance({ approvedYen: 0, spentYen: 0 }), NOAH_BUSINESS_SEED_YEN);
   assert.equal(noahBusinessAllowance({ approvedYen: 5000, spentYen: 12_000, reservedYen: 1000 }), 2000);
