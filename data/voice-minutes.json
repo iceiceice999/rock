@@ -290,6 +290,54 @@
         "to": "private",
         "ref": "",
         "why": ""
+      },
+      {
+        "n": 6,
+        "title": "決まりを 1 つのファイルに書く",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-25-eve-eed268",
+        "why": ""
+      },
+      {
+        "n": 7,
+        "title": "外のモデルを使えない時に端末で続ける",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-25-eve-ec6754",
+        "why": ""
+      },
+      {
+        "n": 8,
+        "title": "設計書に書くのは仕事の種類まで。渡すのは文章だけ",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-25-eve-af0372",
+        "why": ""
+      },
+      {
+        "n": 9,
+        "title": "Mac の画面から設計書を分けて渡す",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/378-eve-mac-team.md",
+        "why": ""
+      },
+      {
+        "n": 10,
+        "title": "つながらない端末の頼みを近くの端末が届ける",
+        "area": "device",
+        "to": "ticket",
+        "ref": "codex/tasks/194-eve-any-device.md",
+        "why": ""
+      },
+      {
+        "n": 11,
+        "title": "設計の席をどこまで軽くするか",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/362-eve-design-seat-trial.md",
+        "why": ""
       }
     ]
   }

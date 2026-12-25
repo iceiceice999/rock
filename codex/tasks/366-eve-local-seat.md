@@ -165,6 +165,11 @@
 - 4B の組と 27B の組で、通常版の行に「準備なし」が 0。
 - `/noah/models` が、390 px と 1280 px で、はみ出し 0・44 px より小さい押す所 0。
 
+## 追記（2026-12-25、別の作業から。[作業票 377](377-eve-rules-and-ready-check.md) が main に入っている時だけ読む）
+
+- `scripts/eve-crew.mjs` に `liveCrewChat` が足されている。`codex` 以外の席では `crewChat` をそのまま呼ぶので、`endpoint` の席のために変える所は無い。`crewChat` の引数の `preflight`・`continueOn` は、`codex` の席だけが使う。
+- `lib/eve-rules.ts`（[決まりのファイル](../../docs/services/eve-rules.md)の役割表）は、席の名前を `crewEngine` で確かめる。`local/名前` を足したら、同じファイルの席の一覧の文（「モデルは qwen / … から選んでください。」）にも `/ local/名前` を足す。`tests/eve-rules.test.mjs` に、`設計: local/名前` を読める試験を 1 つ足す。続けるモデルに手元の席を選ぶ道は、足さない。
+
 ## 確かめた記録
 
 （実装した人が、ここに書く。）
