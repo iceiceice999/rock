@@ -282,13 +282,13 @@ void test('並びは「おすすめ順・出た順・この 1 か月・ランキ
 
 // ここから W-noah-home-5 の残り（ランキング。R-noah-home-06・R-noah-home-12）。
 const sortOf = page => page.find('select').find(node => page.nodes(node).some(option => option.type === 'option' && option.props.value === 'hot'));
-/** 一覧の入口と同じく、順位は order=rank の返事にだけ入れる。 */
-function rankHome({ items, locale = 'ja', props = {} }) {
-  const ui = screen({ locale, modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} } },
+/** 一覧の入口と同じく、順位は order=rank で、絞っていない時の返事にだけ入れる。 */
+function rankHome({ items, locale = 'ja', matchMedia, props = {} }) {
+  const ui = screen({ locale, matchMedia, width: matchMedia ? 390 : 1280, modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} } },
     fetch: async ({ url }) => {
       if (url === '/api/noah/combinations') return { body: [] };
       if (url === '/api/noah/profile/companion') return { body: { ownerScope: null, available: false } };
-      const ranked = new URL(url, 'https://noah.test').searchParams.get('order') === 'rank';
+      const query = new URL(url, 'https://noah.test').searchParams, ranked = query.get('order') === 'rank' && !['q', 'source', 'topic'].some(name => query.get(name));
       const shown = items.map(({ rank, ...card }) => ranked && rank ? { ...card, rank } : card);
       return { body: { items: shown, nextCursor: null, total: shown.length, ownerScope: null } };
     } });
@@ -298,7 +298,7 @@ const rankMarks = page => page.nodes().filter(node => node.props?.['data-noah-ra
 const rankNotes = page => page.nodes().filter(node => node.props?.['data-noah-rank-empty'] !== undefined);
 const rankedCards = [{ ...plainCard, id: 'rank-a', name: 'Rank A', rank: 1 }, { ...plainCard, id: 'rank-b', name: 'Rank B', rank: 2 }, { ...plainCard, id: 'rank-c', name: 'Rank C', rank: 2 }, { ...plainCard, id: 'rank-d', name: 'Rank D' }];
 
-void test('「ランキング」を選ぶと order=rank で読み直し、カードに順位が出る。つないだ人がいないカードには出ない。検索の結果でも選べる', async () => {
+void test('「ランキング」を選ぶと order=rank で読み直し、カードに順位が出る。つないだ人がいないカードと、検索の結果には出ない（検索でも並びは選べる）', async () => {
   for (const props of [{ mobileHome: true }, { mobileHome: true, searchQuery: '文章' }]) {
     const { ui, page } = rankHome({ items: rankedCards, props });
     await page.flush();
@@ -310,11 +310,26 @@ void test('「ランキング」を選ぶと order=rank で読み直し、カー
     assert.equal(last.get('q'), props.searchQuery ?? '');
     const cards = page.find('li').filter(node => String(node.props['data-agent-pin-id'] ?? '').startsWith('rank-'));
     assert.deepEqual(cards.map(card => [card.props['data-agent-pin-id'], page.nodes(card).filter(node => node.props?.['data-noah-rank'] !== undefined).map(node => page.text(node))]),
-      [['rank-a', ['1 位']], ['rank-b', ['2 位']], ['rank-c', ['2 位']], ['rank-d', []]]);
-    assert.equal(rankNotes(page).length, 0);
+      props.searchQuery ? ['rank-a', 'rank-b', 'rank-c', 'rank-d'].map(id => [id, []]) : [['rank-a', ['1 位']], ['rank-b', ['2 位']], ['rank-c', ['2 位']], ['rank-d', []]]);
+    assert.equal(rankNotes(page).length, 0, '絞った時に数字が無いのは、順位がまだ無いからではない');
     // カードに、人の順位や、人数・金額は出さない（出すのは、Agent の順位だけ）。
     for (const card of cards) assert.doesNotMatch(page.text(card), /人|あなた|円|¥/);
   }
+});
+
+for (const [name, matchMedia] of [['1280 px', undefined], ['390 px', () => phoneMedia()]]) void test(`ジャンルで絞ると、順位の数字も「まだ順位がありません」も出ない。絞りを外すと、また出る（${name}）`, async () => {
+  const { ui, page } = rankHome({ items: rankedCards, matchMedia, props: { mobileHome: true } });
+  await page.flush();
+  await page.change(sortOf(page), 'rank');
+  assert.equal(rankMarks(page).length, 3);
+  await page.click('稼ぎたい');
+  await page.flush();
+  assert.ok(discover(ui).at(-1).get('topic'));
+  assert.equal(discover(ui).at(-1).get('order'), 'rank', '並びは、ランキングの順のまま');
+  assert.deepEqual([rankMarks(page).length, rankNotes(page).length], [0, 0]);
+  await page.click('すべて');
+  await page.flush();
+  assert.equal(rankMarks(page).length, 3);
 });
 
 void test('順位は、ほかの言葉でも出る。絵には重ねず、カードの下の字で出す', async () => {

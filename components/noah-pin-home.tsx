@@ -399,8 +399,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 0 件の時は、NoahSearchEmpty の中に同じボタンがあるので、「検索条件をクリア」は出さない（仕様書 250 の 2.4 の 1）。
   const emptyPage = current?.page?.items.length === 0 && !timelineEntries.length;
   // 「ランキング」を選んだが、順位の付いたカードがまだ 1 枚も無い時の 1 行（数え始める前・つないだ人がまだいない時）。順位は、つないだ人がいるカードにだけ付く（R-noah-home-06）。
+  // 検索・ジャンル・提供元で絞っている時は、順位があっても出さない（lib/noah-agent-directory-api.ts の showRanks）ので、この 1 行も出さない。
   // 並びを選ぶ所（一覧の表示設定）の中に出す。一覧より上には、物を足さない（R-noah-home-10）。
-  const rankEmpty = order === 'rank' && Boolean(current?.page) && !emptyPage && !loadedItems.some(item => item.rank)
+  const rankEmpty = order === 'rank' && !searchQuery.trim() && !source && !topic && Boolean(current?.page) && !emptyPage && !loadedItems.some(item => item.rank)
     && <output className={styles.rankNote} data-noah-rank-empty="">{t('まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。')}</output>;
   const genres = <>
     <fieldset className={styles.timelineTabs} aria-label={t('ジャンル')} data-noah-guide="genre">

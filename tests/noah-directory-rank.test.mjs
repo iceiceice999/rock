@@ -343,6 +343,32 @@ void test('並びの印に、並べ方の名前と順位が入る。並びか順
   assert.ok((await get('order=hot')).items.every(card => !('rank' in card)));
 });
 
+void test('検索・ジャンル・提供元で絞っている時は、並びはランキングの順のままで、順位の数字は出さない。絞っていない時だけ出す', async t => {
+  const { put, get } = await api(t);
+  put({ 'fam-7': 9, 'fam-3': 5, 'fam-20': 2 });
+  const all = await get('order=rank');
+  assert.deepEqual(all.items.slice(0, 4).map(card => card.rank ?? null), [1, 2, 3, null]);
+  const top = all.items.slice(0, 3).map(card => card.id);
+  for (const filter of ['q=documents', 'source=github', 'topic=' + all.items[0].topic]) {
+    const page = await get('order=rank&' + filter);
+    assert.deepEqual(page.items.slice(0, 3).map(card => card.id), top, filter);
+    assert.ok(page.items.every(card => !('rank' in card)), filter);
+  }
+  // 空白だけの検索は、絞っていないのと同じ。
+  assert.equal((await get('order=rank&q=%20')).items[0].rank, 1);
+});
+
+void test('並びが同じでも、ほかの並べ方の続きには使えない（並びの印に、並べ方の名前が入る）', async t => {
+  const { get } = await api(t);
+  const pages = Object.fromEntries(await Promise.all(['rank', 'new'].map(async order => [order, await get('source=github&order=' + order)])));
+  assert.deepEqual(pages.rank.items.map(card => card.id), pages.new.items.map(card => card.id), '並びは同じ');
+  assert.ok(pages.rank.nextCursor && pages.new.nextCursor);
+  for (const [order, other] of [['rank', 'new'], ['new', 'rank']]) {
+    assert.equal((await get('source=github&order=' + order + '&cursor=' + pages[order].nextCursor)).status, 200);
+    assert.equal((await get('source=github&order=' + order + '&cursor=' + pages[other].nextCursor)).status, 409);
+  }
+});
+
 void test('集計の表がまだ無い本番でも、一覧は止まらない。ランキングは順位なしで id の順。ほかの並べ方の返事は 1 文字も変わらない', async t => {
   const without = await api(t, { table: false }), withTable = await api(t);
   for (const query of ['order=hot', 'order=new', 'order=month', 'order=hot&lang=ja', 'order=hot&q=tool']) {
