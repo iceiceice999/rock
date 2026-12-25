@@ -39,15 +39,20 @@ function object(value: unknown): Json | null {
 }
 
 /** この実装が扱うのは円だけ。ほかの通貨の額を、円として送らない。 */
-function yenOnly(currency: AkiraCurrency | undefined) {
-  if (currency !== undefined && currency !== AKIRA_LEDGER_CURRENCY) throw new SkyPaymentError('この通貨の支払いは、まだ扱えません。', 409);
+function yenOnly(currency: AkiraCurrency) {
+  if (currency !== AKIRA_LEDGER_CURRENCY) throw new SkyPaymentError('この通貨の支払いは、まだ扱えません。', 409);
 }
 
-/** 実費の額。帳簿の円でない額（決済会社の残高がドルの時など）は、読めない事にする。円として足さない。 */
+/** 決済会社の答えの額を、円と読んでよいか。印が無い答えは円と読む（送る額が円だけのため）。円でない印が付いた答えは、円と読まない。 */
+function readsAsYen(value: Json | null): boolean {
+  return value?.currency === undefined || value.currency === AKIRA_LEDGER_CURRENCY;
+}
+
+/** 実費の額。円でない印が付いた額（決済会社の残高がドルの時など）は、読めない事にする。円として足さない。印が無い額は円と読む。 */
 function yenFee(value: unknown): number | null {
   const transaction = object(value);
   const fee = transaction?.fee;
-  if (transaction?.currency !== undefined && transaction.currency !== AKIRA_LEDGER_CURRENCY) return null;
+  if (!readsAsYen(transaction)) return null;
   return typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0 ? fee : null;
 }
 
@@ -132,7 +137,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
     return new URL(path, origin).href;
   }
 
-  function metadataOf(value: Json) {
+  function metadataOf(value: Json): { statementId: string | null; realm: AkiraRealm | null; attempt: number | null } {
     const metadata = object(value.metadata) ?? {};
     const statementId = typeof metadata.akira_statement === 'string' ? metadata.akira_statement : null;
     const realm = metadata.akira_realm === 'test' || metadata.akira_realm === 'live' ? metadata.akira_realm : null;
@@ -218,7 +223,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       };
     },
 
-    async createPayment(input: { statementId: string; attempt: number; currency?: AkiraCurrency; amountMinor: number; customer: string; methodRef: string }) {
+    async createPayment(input: { statementId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; customer: string; methodRef: string }) {
       yenOnly(input.currency);
       const intent = await call('/v1/payment_intents', 'POST', {
         amount: input.amountMinor, currency: 'jpy', customer: idOf(input.customer, 'cus_'), payment_method: idOf(input.methodRef, 'pm_'),
@@ -237,7 +242,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
      * 今すぐ払う（Checkout）。bank が真の時は、銀行振込（顧客の残高への振込。task 217 の手順 11）。
      * 振込は、決済会社の顧客が要る。カードの保存はしない。入金は、後から届く（通知と読み直しで決める）。
      */
-    async payCheckout(input: { statementId: string; attempt: number; currency?: AkiraCurrency; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean }) {
+    async payCheckout(input: { statementId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean }) {
       yenOnly(input.currency);
       if (input.bank && !input.customer) throw new SkyPaymentError(CONFIG_ERROR, 503);
       const session = await call('/v1/checkout/sessions', 'POST', {
@@ -283,7 +288,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       };
     },
 
-    async refund(input: { lineId: string; paymentRef: string; currency?: AkiraCurrency; amountMinor: number }) {
+    async refund(input: { lineId: string; paymentRef: string; currency: AkiraCurrency; amountMinor: number }) {
       yenOnly(input.currency);
       const refund = await call('/v1/refunds', 'POST', { payment_intent: idOf(input.paymentRef, 'pi_'), amount: input.amountMinor }, `akira-refund:${input.lineId}`);
       idOf(refund.id, 're_');
@@ -299,7 +304,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
     },
 
     /** 払い出しの送金（task 214 の手順 7）。transfer_group と冪等キーは akira-payout:<番号>:<回>。 */
-    async transfer(input: { payoutId: string; attempt: number; currency?: AkiraCurrency; amountMinor: number; destination: string }) {
+    async transfer(input: { payoutId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; destination: string }) {
       yenOnly(input.currency);
       const group = `akira-payout:${input.payoutId}:${input.attempt}`;
       const transfer = await call('/v1/transfers', 'POST', {
@@ -320,7 +325,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       return transferOf(await call(`/v1/transfers/${idOf(transferRef, 'tr_')}`, 'GET'));
     },
 
-    /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。 */
+    /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。円でない額は null。 */
     async readDispute(disputeId: string) {
       const dispute = await call(`/v1/disputes/${idOf(disputeId, 'dp_')}`, 'GET', { 'expand[0]': 'payment_intent' });
       checkLive(dispute);
@@ -334,7 +339,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       return {
         id: dispute.id as string,
         status: typeof dispute.status === 'string' ? dispute.status : 'unknown',
-        amountMinor: typeof dispute.amount === 'number' ? dispute.amount : null,
+        amountMinor: typeof dispute.amount === 'number' && readsAsYen(dispute) ? dispute.amount : null,
         paymentRef: intent ? idOf(intent.id, 'pi_') : optionalId(dispute.payment_intent, 'pi_'),
         statementId: intent ? metadataOf(intent).statementId : null,
         feeMinor,

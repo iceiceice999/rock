@@ -4,6 +4,8 @@
  * 集金（noah-akira-collect）・払い出し（noah-akira-payout）・入口（noah-akira-api）は、この型だけを見る。会社の名前・番号の形・通知の形は、
  * 型の実装（今は lib/noah-akira-stripe.ts の 1 つ）の中に閉じる。会社を替える時は、実装を 1 つ足して、akiraProviderFor の行を替える。
  * 帳簿（noah-akira-store）の行は、どの会社でも同じ。
+ * 会社を替える前に、2 つの準備が要る（まだ無い）。保存した番号（顧客・支払い方法・集金）がどの会社の物かを分ける列と、支払い方法の登録し直し。
+ * 前の会社の番号は、新しい会社では読めない。
  *
  * - 請求する: ensureCustomer・setupCheckout・createPayment・confirmOffSession・payCheckout
  * - 預かる: 集めたお金は、渡すまで決済の会社の残高にある。readPayment・readCheckout・readSetup で読み直す

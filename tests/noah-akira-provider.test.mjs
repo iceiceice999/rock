@@ -18,6 +18,18 @@ function world(t, side) {
   const f = akiraFixture(t, { rules: RULES, stripe: side.provider });
   f.sql.exec('CREATE TABLE sky_commerce_sellers (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, mode TEXT NOT NULL, account_id TEXT, created_at INTEGER NOT NULL)');
   f.sql.prepare("INSERT INTO sky_commerce_sellers VALUES ('s-1', 'creator', 'test', ?, 1)").run(side.account);
+  // 本物の D1 の batch は、ほかの書き込みと混ざらない。同時の知らせの試験のため、途中で待たずに流す。
+  f.db.batch = async (statements) => {
+    f.sql.exec('BEGIN');
+    try {
+      const results = statements.map(({ query, args }) => ({ meta: { changes: Number(f.sql.prepare(query).run(...args).changes) } }));
+      f.sql.exec('COMMIT');
+      return results;
+    } catch (error) {
+      f.sql.exec('ROLLBACK');
+      throw error;
+    }
+  };
   const collect = createNoahAkiraCollect(f.store, side.provider, f.deps.now);
   const payout = createNoahAkiraPayout(f.store, { db: f.db, now: f.deps.now, uuid: f.deps.uuid, stripe: side.provider });
   return { f, collect, payout };
@@ -117,7 +129,10 @@ void test('notices: repeated or at the same time, a payment is booked once; a lo
     // 本物のお金の知らせは、試験の帳簿を動かさない。
     await w.collect.handleEvent(side.notices.real(notice));
     assert.equal(ledger(w.f).entries.length, 0);
-    await Promise.allSettled([w.collect.handleEvent(notice), w.collect.handleEvent(notice)]);
+    const both = await Promise.allSettled([w.collect.handleEvent(notice), w.collect.handleEvent(notice)]);
+    assert.ok(both.some((result) => result.status === 'fulfilled'));
+    // 負けた側は、決めた 409 か、帳簿の表の守り（もう書き終わった取引に、動きを足させない AKIRA_MOVE_ENTRY）で断られる。ほかの誤りは通さない。
+    for (const result of both) assert.ok(result.status === 'fulfilled' || result.reason?.status === 409 || result.reason?.message === 'AKIRA_MOVE_ENTRY', String(result.reason?.stack));
     const once = ledger(w.f);
     assert.equal(once.entries.filter((row) => row.kind === 'statement_paid').length, 1);
     assert.equal((await w.f.store.statementById(statement.id)).state, 'paid');
@@ -142,7 +157,7 @@ void test('notices: a dispute that arrives before the payment, or closes before 
       side.complete(open.url.split('/').pop());
       const ref = side.dispute(statement.id, outcome), paid = side.notices.payment(statement.id);
       const [opened, closed] = [side.notices.dispute(ref, false), side.notices.dispute(ref, true)];
-      // 入口は、いつも「受け取った」と返す（会社は送り直さない）。逆の順番で 1 回ずつ来ただけでも、失わない。
+      // 入金を読み直せる時は、逆の順番で 1 回ずつ来ただけでも、失わない（送り直しを待たない）。
       await deliver(w.collect, { right: [paid, opened, closed], reversed: [closed, opened, paid], repeated: [opened, closed, paid, closed, opened, paid] }[order]);
       const book = ledger(w.f);
       const kinds = book.entries.map((row) => row.kind);
@@ -158,6 +173,47 @@ void test('notices: a dispute that arrives before the payment, or closes before 
     }
     for (const book of books.slice(1)) assert.deepEqual(book, books[0]);
   }
+});
+
+void test('notices: a dispute that cannot be booked yet is answered with 503, and is booked when the company sends it again', async (t) => {
+  const causes = {
+    'no fee yet': [(state) => { state.fee = null; }, (state) => { state.fee = 54; }],
+    'payment unreadable': [(state) => { state.down = true; }, (state) => { state.down = false; }],
+  };
+  t.mock.method(console, 'error', () => {});
+  for (const [cause, [stop, recover]] of Object.entries(causes)) for (const make of [viaStripe, viaFake]) {
+    const side = make(), w = world(t, side), statement = await sale(w);
+    const hook = createNoahAkiraWebhook({ secret: 'fixture', verify: async () => {}, collect: () => w.collect });
+    const send = async (event) => (await hook(new Request('https://noah.test/api/noah/akira/webhook', { method: 'POST', body: JSON.stringify(event) }))).status;
+    const open = await w.collect.payNow('payer', statement.id);
+    side.complete(open.url.split('/').pop());
+    const ref = side.dispute(statement.id, 'lost'), name = `${side.provider.id}: ${cause}`;
+    const [opened, closed] = [side.notices.dispute(ref, false), side.notices.dispute(ref, true)];
+    stop(side.state);
+    assert.deepEqual([await send(opened), await send(closed)], [503, 503], name);
+    assert.equal(await send(side.notices.payment(statement.id)), 200, `${name}: 入金の知らせは送り直させない`);
+    assert.equal(await send(side.notices.real(opened)), 200, `${name}: 扱わない知らせも送り直させない`);
+    assert.equal(ledger(w.f).entries.length, 0);
+    assert.equal((await w.f.store.person('payer')).restricted, false);
+    recover(side.state);
+    assert.deepEqual([await send(opened), await send(closed)], [200, 200], name);
+    const book = ledger(w.f);
+    assert.deepEqual(book.entries.map((row) => row.kind), ['statement_paid', 'dispute_open'], name);
+    assert.equal((await w.f.store.person('payer')).restricted, true);
+    assert.equal(w.f.sql.prepare('SELECT state FROM noah_akira_lines').get().state, 'refunded');
+    // もう書いてある物は、手数料が後から変わっていても、成功と答える。帳簿は動かない。
+    assert.deepEqual([await send(opened), await send(closed)], [200, 200], name);
+    side.disputeFee(ref, 1_500);
+    assert.deepEqual([await send(opened), await send(closed)], [200, 200], name);
+    assert.deepEqual(ledger(w.f), book);
+  }
+});
+
+void test('a Stripe dispute in dollars has no yen amount', async () => {
+  const side = viaStripe();
+  const read = (extra) => { side.state.disputes.set('dp_1', { id: 'dp_1', livemode: false, status: 'lost', amount: 8_000, payment_intent: null, ...extra }); return side.provider.readDispute('dp_1'); };
+  assert.equal((await read({ currency: 'usd' })).amountMinor, null);
+  assert.equal((await read({ currency: 'jpy' })).amountMinor, 8_000);
 });
 
 void test('a Stripe fee charged in dollars is never booked as yen', async (t) => {

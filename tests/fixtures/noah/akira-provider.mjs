@@ -1,11 +1,11 @@
 // 試験用の、にせの決済の会社（W-noah-payments-2）。Stripe と違う会社を表すため、番号の形・知らせの形・署名の形を、わざと変えてある。
 // 通信はしない。型は lib/noah-akira-provider.ts の AkiraProvider。
 export function fakeProvider({ realm = 'test', currency = 'jpy' } = {}) {
-  const state = { payments: new Map(), sessions: new Map(), transfers: [], refunds: [], disputes: new Map(), confirm: 'succeeded', transfer: 'ok', fee: 54, seq: 0, asked: [] };
+  const state = { payments: new Map(), sessions: new Map(), transfers: [], refunds: [], disputes: new Map(), confirm: 'succeeded', transfer: 'ok', fee: 54, down: false, seq: 0, asked: [] };
   const next = (kind) => `mock-${kind}-${++state.seq}`;
   const view = (p) => ({
     id: p.id, status: p.status, currency: p.currency, amountMinor: p.amountMinor, receivedMinor: p.status === 'succeeded' ? p.amountMinor : 0, livemode: realm === 'live',
-    statementId: p.statementId, realm, attempt: p.attempt, feeMinor: p.status === 'succeeded' ? p.fee : null, refundedMinor: 0, disputed: false, chargeRef: null,
+    statementId: p.statementId, realm, attempt: p.attempt, feeMinor: p.status === 'succeeded' ? state.fee : null, refundedMinor: 0, disputed: false, chargeRef: null,
     failure: p.status === 'declined' ? 'card_declined' : null,
   });
   const known = (map, ref) => { const found = map.get(ref); if (!found) throw Error('unknown reference'); return found; };
@@ -18,14 +18,14 @@ export function fakeProvider({ realm = 'test', currency = 'jpy' } = {}) {
     async createPayment(input) {
       state.asked.push(['charge', input.currency, input.amountMinor]);
       const id = next('payment');
-      state.payments.set(id, { id, ...input, currency, status: 'created', fee: state.fee });
+      state.payments.set(id, { id, ...input, currency, status: 'created' });
       return id;
     },
     async confirmOffSession({ paymentRef }) { known(state.payments, paymentRef).status = state.confirm; },
     async payCheckout(input) { state.asked.push(['checkout', input.currency, input.amountMinor]); const sessionRef = next('session'); state.sessions.set(sessionRef, { ...input, status: 'open', paymentRef: null }); return { sessionRef, url: `https://pay.example/${sessionRef}` }; },
     async cancelPayment({ paymentRef }) { known(state.payments, paymentRef).status = 'canceled'; },
     async expireCheckout({ sessionRef }) { known(state.sessions, sessionRef).status = 'expired'; },
-    async readPayment(ref) { return view(known(state.payments, ref)); },
+    async readPayment(ref) { if (state.down) throw Error('unreachable'); return view(known(state.payments, ref)); },
     async readCheckout(ref) { const s = known(state.sessions, ref); return { status: s.status, paymentRef: s.paymentRef, statementId: s.statementId }; },
     async refund(input) { state.asked.push(['refund', input.currency, input.amountMinor]); state.refunds.push(input.amountMinor); return { refundRef: next('refund'), status: 'succeeded' }; },
     async readDispute(ref) { return known(state.disputes, ref); },
@@ -48,7 +48,7 @@ export function fakeProvider({ realm = 'test', currency = 'jpy' } = {}) {
   /** 本人が画面で払い終えた事にする。 */
   const complete = (sessionRef) => {
     const s = known(state.sessions, sessionRef), id = next('payment');
-    state.payments.set(id, { id, statementId: s.statementId, attempt: s.attempt, amountMinor: s.amountMinor, currency, status: 'succeeded', fee: state.fee });
+    state.payments.set(id, { id, statementId: s.statementId, attempt: s.attempt, amountMinor: s.amountMinor, currency, status: 'succeeded' });
     Object.assign(s, { status: 'complete', paymentRef: id });
   };
   const notices = {
@@ -57,12 +57,13 @@ export function fakeProvider({ realm = 'test', currency = 'jpy' } = {}) {
     real: (event) => ({ ...event, real: true }),
   };
   const dispute = (statementId, status) => { state.disputes.set('claim-1', { id: 'claim-1', status, amountMinor: 8_000, paymentRef: null, statementId, feeMinor: 0 }); return 'claim-1'; };
-  return { provider, state, complete, notices, dispute };
+  const disputeFee = (ref, fee) => { state.disputes.get(ref).feeMinor = fee; };
+  return { provider, state, complete, notices, dispute, disputeFee };
 }
 
 /** 同じ動きをする、Stripe の偽の通信。本物の実装（lib/noah-akira-stripe.ts）を通す。 */
 export function stripeWire() {
-  const state = { payments: new Map(), sessions: new Map(), disputes: new Map(), transfers: [], refunds: [], confirm: 'succeeded', transfer: 'ok', fee: 54, feeCurrency: 'jpy', seq: 0 };
+  const state = { payments: new Map(), sessions: new Map(), disputes: new Map(), transfers: [], refunds: [], confirm: 'succeeded', transfer: 'ok', fee: 54, feeCurrency: 'jpy', down: false, seq: 0 };
   const view = (p) => ({ ...p, currency: 'jpy', livemode: false, latest_charge: p.status === 'succeeded' ? { id: 'ch_1', amount_refunded: 0, disputed: false, balance_transaction: { fee: state.fee, currency: state.feeCurrency } } : null });
   const fetcher = async (url, init = {}) => {
     const { pathname } = new URL(url), body = new URLSearchParams(init.body ?? ''), method = init.method ?? 'GET';
@@ -86,6 +87,7 @@ export function stripeWire() {
     }
     const intent = pathname.match(/^\/v1\/payment_intents\/(pi_\w+?)(\/confirm)?$/u);
     if (intent) {
+      if (state.down) return new Response(null, { status: 503 });
       const found = state.payments.get(intent[1]);
       if (intent[2]) found.status = state.confirm;
       return Response.json(view(found));
@@ -115,5 +117,6 @@ export function stripeWire() {
     state.disputes.set('dp_1', { id: 'dp_1', livemode: false, status, amount: 8_000, payment_intent: view(paid), balance_transactions: [{ fee: 0, currency: 'jpy' }] });
     return 'dp_1';
   };
-  return { state, fetcher, complete, notices, dispute };
+  const disputeFee = (ref, fee) => { state.disputes.get(ref).balance_transactions = [{ fee, currency: 'jpy' }]; };
+  return { state, fetcher, complete, notices, dispute, disputeFee };
 }

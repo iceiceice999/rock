@@ -4,7 +4,7 @@
  * 請求の番号は、確定の前に保存する。結果が分からない時は、送り直さずに unknown にする（R18）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { akiraLedgerMoney, akiraSameMoney, type AkiraNoticeVerifier, type AkiraProvider, type AkiraProviderPayment } from './noah-akira-provider.ts';
+import { akiraLedgerMoney, akiraSameMoney, type AkiraNotice, type AkiraNoticeVerifier, type AkiraProvider, type AkiraProviderPayment } from './noah-akira-provider.ts';
 import { verifyAkiraStripeNotice } from './noah-akira-stripe.ts';
 import type { AkiraCollectionRow, NoahAkiraStore } from './noah-akira-store.ts';
 
@@ -12,6 +12,9 @@ export const AKIRA_COLLECT_LIMITS = Object.freeze({ duePerRun: 100, webhookBytes
 
 // お金の画面（task 215）。管理の中の 1 枚。
 const MONEY_PAGE = '/noah/manage/cloud?view=money';
+
+/** 不審請求の知らせを、帳簿に書けなかった。collectDue は不審請求を読み直さないので、入口が 5xx を返して、決済の会社に送り直させる。 */
+class AkiraDisputeNotWritten extends Error {}
 
 export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraProvider, now: () => number) {
   const rules = store.rules;
@@ -364,18 +367,43 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraPro
       if (await store.statementById(notice.statementId)) await statementCollections(notice.statementId);
       return;
     }
+    try {
+      await handleDispute(notice);
+    } catch (error) {
+      throw new AkiraDisputeNotWritten('Akira dispute was not written', { cause: error });
+    }
+    // 返金は運営の操作（refund）が、決済会社の答えを読み直して書く。知らせでは書かない。
+  }
+
+  /** その不審請求の始まりの行が、もう帳簿にあるか。 */
+  async function disputeWritten(statementId: string, disputeRef: string) {
+    let after: string | undefined;
+    do {
+      const found = await store.listMoves(`hold:dispute:${statementId}`, after);
+      if (found.items.some(row => row.entry_kind === 'dispute_open' && row.reference === `dispute:${disputeRef}` && row.state === 'posted')) return true;
+      after = found.next ?? undefined;
+    } while (after);
+    return false;
+  }
+
+  async function handleDispute(notice: Extract<AkiraNotice, { disputeRef: string }>) {
     const dispute = await provider.readDispute(notice.disputeRef);
     if (!dispute.statementId || !(await store.statementById(dispute.statementId))) return;
-    // 不審請求の知らせが、入金の知らせより先に来る事がある。先に集金を読み直して入金を書かないと、帳簿が断って知らせが失われる。
+    // 不審請求の知らせが、入金の知らせより先に来る事がある。先に集金を読み直して、入金を書く。
+    // それでも入金が決まらない時（実費が読めないなど）は、帳簿が断る。誤りを入口まで伝えて、送り直しを待つ。
     await statementCollections(dispute.statementId);
     const opened = { statementId: dispute.statementId, disputeRef: dispute.id, feeMinor: dispute.feeMinor, actor: provider.id };
     const outcome = dispute.status === 'won' || dispute.status === 'lost' ? dispute.status : null;
-    if (notice.kind === 'dispute_opened' || !outcome) await store.disputeOpened(opened);
+    if (notice.kind === 'dispute_opened' || !outcome) {
+      // 同じ不審請求の行がもうあれば、書けている（1 回目の後に手数料が変わると、帳簿は「違う内容」と断る）。送り直させない。
+      await store.disputeOpened(opened).catch(async (error: unknown) => {
+        if (!(await disputeWritten(opened.statementId, opened.disputeRef))) throw error;
+      });
+    }
     if (notice.kind === 'dispute_closed' && outcome) {
       await store.disputeOpened(opened).catch(() => null);
       await store.disputeClosed({ statementId: dispute.statementId, disputeRef: dispute.id, outcome, actor: provider.id });
     }
-    // 返金は運営の操作（refund）が、決済会社の答えを読み直して書く。知らせでは書かない。
   }
 
   return { startMethod, finishMethod, collectStatement, payNow, payMethods, cancelPay, collectByOperator, refreshStatement, collectDue, refund, reread, handleEvent };
@@ -383,7 +411,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraPro
 
 export type NoahAkiraCollect = ReturnType<typeof createNoahAkiraCollect>;
 
-/** 通知の入口（POST /api/noah/akira/webhook）。署名の失敗だけ 400。ほかは、いつも { received: true }。 */
+/** 通知の入口（POST /api/noah/akira/webhook）。署名の失敗は 400。不審請求を帳簿に書けなかった時は 503（会社が送り直す）。ほかの知らせは { received: true }（入金は collectDue が読み直す）。 */
 export function createNoahAkiraWebhook(deps: {
   collect: () => NoahAkiraCollect | null;
   secret: string | null;
@@ -407,8 +435,9 @@ export function createNoahAkiraWebhook(deps: {
     if (!collect) return json({ received: true });
     try {
       await collect.handleEvent(JSON.parse(raw));
-    } catch {
+    } catch (error) {
       console.error('[noah-akira] webhook_failed');
+      if (error instanceof AkiraDisputeNotWritten) return json({ error: '通知を記録できませんでした。もう一度送ってください。' }, 503);
     }
     return json({ received: true });
   };
