@@ -71,9 +71,9 @@ export default function NoahStandingInbox() {
       {threads.map(([head, ...rest]) => <div key={head.id} data-standing-thread={head.id}>
         <small className={styles.note}>{nameOf(head.agentId)}</small>
         <StandingMessageItem message={head} answerChars={view.limits.answerChars} busy={pending} onAnswer={answer} />
-        {!!rest.length && <div className={styles.follows} role="group" aria-label={t('この話の続き')}>
+        {!!rest.length && <fieldset className={styles.follows} aria-label={t('この話の続き')}>
           {rest.map(message => <StandingMessageItem key={message.id} message={message} answerChars={view.limits.answerChars} busy={pending} onAnswer={answer} />)}
-        </div>}
+        </fieldset>}
       </div>)}
     </div>}
   </section>;

@@ -40,8 +40,8 @@ export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now =
       const record = agents.get(`${owner}:${input.agentId}`);
       const prompt = input.prompt(record.plan);
       rt.starts.push({ owner, agentId: input.agentId, runId: input.runId, connectionId: input.connectionId, label: input.label, prompt });
-      onStart?.({ advance: (ms) => { clock += ms; } });
-      const outcome = rt.outcomes.shift() ?? { kind: 'admitted', state: 'queued' };
+      // onStart が結果を返したら、それを実行器の返事にする（上限のある偽の実行器のため）。
+      const outcome = onStart?.({ advance: (ms) => { clock += ms; }, time: clock, owner, runId: input.runId }) ?? rt.outcomes.shift() ?? { kind: 'admitted', state: 'queued' };
       if (outcome.kind === 'admitted') rt.jobs.set(input.runId, { state: outcome.state, ...(outcome.text ? { text: outcome.text } : {}) });
       if (outcome.throws) throw new Error('lost');
       return outcome;

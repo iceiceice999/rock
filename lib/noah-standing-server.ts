@@ -42,7 +42,8 @@ export function standingStartOutcome(status: number, body: unknown): StandingSta
     return { kind: 'admitted', state: job.state, ...(typeof job.result?.text === 'string' ? { text: job.result.text } : {}), ...(typeof job.error === 'string' ? { error: job.error } : {}) };
   }
   if ([409, 429].includes(status) && (b.trialNotStarted === true || TRIAL_TEXTS.some((text) => error.includes(text)))) return { kind: 'attention', why: 'trial' };
-  if (status === 429) return { kind: 'not-started', why: /今日の無料のクラウドの枠を使い切りました/u.test(error) ? 'quota-all' : /無料のクラウドの枠を使い切りました/u.test(error) ? 'quota' : 'busy' };
+  // 続けて任せた回では、1 日の枠は先に別の文で断られる。「利用枠が埋まっています」は、同時に動かせる数がいっぱいの時だけ。
+  if (status === 429) return { kind: 'not-started', why: /今日の無料のクラウドの枠を使い切りました/u.test(error) ? 'quota-all' : /無料のクラウドの枠を使い切りました/u.test(error) ? 'quota' : /クラウドの利用枠が埋まっています/u.test(error) ? 'full' : 'busy' };
   if (status === 403 || (status === 409 && b.confirmationRequired === true)) return { kind: 'attention', why: 'authorize' };
   if (status === 409 && /もう一度接続してください|接続し直してください/u.test(error)) return { kind: 'attention', why: 'connection' };
   if (status === 409 && /配布版が更新されました/u.test(error)) return { kind: 'attention', why: 'version' };
@@ -105,17 +106,15 @@ export function standingStaff(config: Record<string, string | undefined>) {
   };
 }
 /**
- * 閉じても続く人か（仕様書 3 章）: 有料の人か、運営の人。読めない時・例外の時は偽。
+ * 閉じても続く人か（仕様書 3 章）: 有料の人か、運営の人。契約を読めない時は、例外をそのまま通す（「違う」と「分からない」を分ける。
+ * エンジンの checkClosed が受けて、closed_ok は変えず、その回は始めない。画面の入口は偽として見せる）。
  * 有料かどうかは、本番の正式な読み方 noahPlanSource（lib/noah-plan-server.ts）で読む。eSIM の利用権か定期便の台帳の、どちらかが真なら真。
  */
 export function standingClosedRuns(config: Record<string, string | undefined>) {
   const staff = standingStaff(config);
   return async (owner: string): Promise<boolean> => {
     if (await staff(owner)) return true;
-    try {
-      const source = noahPlanSource(config);
-      return (await source(owner)) === true;
-    } catch { return false; }
+    return (await noahPlanSource(config)(owner)) === true;
   };
 }
 

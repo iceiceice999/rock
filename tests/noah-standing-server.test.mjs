@@ -77,7 +77,9 @@ void test('start の返事の読み方（仕様書 6.4 の表）。文は、今�
     [202, { job: { state: 'returned', result: { text: '成果' } } }, { kind: 'admitted', state: 'returned', text: '成果' }],
     [200, { job: { state: 'failed', error: 'x' } }, { kind: 'admitted', state: 'failed', error: 'x' }],
     [202, {}, { kind: 'uncertain' }],
-    [429, { error: texts.busy }, { kind: 'not-started', why: 'busy' }],
+    // 同時に動かせる数がいっぱい（失敗ではない）と、ほかの 429 を分ける。
+    [429, { error: texts.busy }, { kind: 'not-started', why: 'full' }],
+    [429, { error: 'x' }, { kind: 'not-started', why: 'busy' }],
     // みんなの分の枠と、本人の枠を分ける（W-noah-standing-3）。
     [429, { error: texts.allQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota-all' }],
     [429, { error: texts.ownerQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota' }],
@@ -173,7 +175,7 @@ void test('開いている時: 本人の入口と合図がつながる', async (
   assert.deepEqual({ ...tick }, { timers: 0, started: 0, settled: 0, pushed: 0 });
 });
 
-void test('閉じても続く人: 運営（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWER_OWNER_SCOPES）か有料。読めない時は偽', async () => {
+void test('閉じても続く人: 運営（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWER_OWNER_SCOPES）か有料。契約を読めない時は、偽にせず例外を通す', async () => {
   const scope = await ownerScopeFor('owner-p');
   const check = async (env, plan, owner) => (await load({ plan })).standingClosedRuns(env)(owner);
   assert.equal(await check({ NOAH_REVIEWER_USER_IDS: 'owner-r' }, null, 'owner-r'), true);
@@ -182,9 +184,12 @@ void test('閉じても続く人: 運営（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWE
   assert.equal(await check({}, async () => true, 'owner-a'), true);
   assert.equal(await check({}, async () => false, 'owner-a'), false);
   assert.equal(await check({}, async () => null, 'owner-a'), false);
-  assert.equal(await check({}, async () => { throw new Error('x'); }, 'owner-a'), false);
-  // 読み方を作る所で例外が出ても偽。本番の読み方には、受け取った config をそのまま渡す。
-  assert.equal(await (await load({ planSource: () => { throw new Error('env'); } })).standingClosedRuns({})('owner-a'), false);
+  // 「違う」と「分からない」を分ける。受けた側（エンジン）が、closed_ok を変えずに、その回は始めない（tests/noah-standing-engine.test.mjs の 48）。
+  await assert.rejects(check({}, async () => { throw new Error('x'); }, 'owner-a'), /x/);
+  assert.equal(await check({ NOAH_REVIEWER_USER_IDS: 'owner-r' }, async () => { throw new Error('x'); }, 'owner-r'), true);
+  // 読み方を作る所の例外も同じ。本番の読み方には、受け取った config をそのまま渡す。
+  const broken = (await load({ planSource: () => { throw new Error('env'); } })).standingClosedRuns({});
+  await assert.rejects(broken('owner-a'), /env/);
   const seen = [];
   const config = { NOAH_TEIKIBIN: 'on' };
   assert.equal(await (await load({ planSource: (c) => { seen.push(c); return async (owner) => owner === 'owner-e'; } })).standingClosedRuns(config)('owner-e'), true);

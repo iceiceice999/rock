@@ -763,7 +763,7 @@ void test('38. 1,000 人の待ちが、くり返しの合図で 1 回ずつ始�
   }
   const order = f.rt.starts.map((s) => s.owner);
   assert.equal(new Set(order.slice(0, 1000)).size, 1000, '最初の 1,000 回は、全員が 1 回ずつ');
-  assert.deepEqual(order.slice(1000).sort(), twice, '残りは、2 つ目の待ちだけ');
+  assert.deepEqual(order.slice(1000).sort((a, b) => a.localeCompare(b)), twice, '残りは、2 つ目の待ちだけ');
   assert.equal(new Set(f.rt.starts.map((s) => `${s.owner}:${s.agentId}`)).size, 1050);
   assert.ok(ticks <= 120, `毎分の合図で ${ticks} 分`);
 });
@@ -798,7 +798,7 @@ void test('40. 長い仕事が、1 回に見る数より多くたまっていて
 void test('41. 閉じても続く人の待ちが期限で消えた時、知らせが 1 つ出る。期限の前は出ない。無料の人は、次に開いた時にまとめるので鳴らさない', async (t) => {
   const f = standingFixture(t, { closed: [OWNER] });
   await waiting(f, OWNER); await f.message(OWNER, AGENT, '2 件目'); await waiting(f, OTHER);
-  await f.store.deferPending(OWNER, AGENT, f.time() + 3 * DAY); // 始められないまま待つ
+  f.rt.outcomes.push(...Array.from({ length: 5 }, () => ({ kind: 'not-started', why: 'full' }))); // 始められないまま待つ
   f.advance(DAY - 1);
   await f.engine.tick();
   assert.equal(notice(f, 'expired'), 0);
@@ -807,6 +807,21 @@ void test('41. 閉じても続く人の待ちが期限で消えた時、知ら�
   assert.equal(f.count('noah_standing_events', "status = 'skipped' AND reason = 'expired' AND payload_cipher IS NULL"), 3);
   assert.deepEqual(f.rows('noah_standing_messages', "code = 'expired'").map((m) => [m.owner_id, m.agent_id]), [[OWNER, AGENT]]);
   assert.equal(f.notices.length, 1);
+});
+
+void test('41b. 枠が戻る時刻まで待たせた待ちの期限は、始めてよくなった時刻から数える', async (t) => {
+  const f = standingFixture(t, { closed: [OWNER] });
+  await waiting(f, OWNER);
+  await f.store.deferPending(OWNER, AGENT, f.time() + 3 * DAY);
+  f.advance(3 * DAY - 1);
+  await f.engine.tick();
+  assert.deepEqual([notice(f, 'expired'), f.count('noah_standing_events', "status = 'pending'"), f.rt.starts.length], [0, 1, 0]);
+  f.advance(DAY);
+  await f.engine.sweep({});
+  assert.equal(f.count('noah_standing_events', "status = 'pending'"), 1);
+  f.advance(1);
+  await f.engine.sweep({});
+  assert.deepEqual([notice(f, 'expired'), f.count('noah_standing_events', "reason = 'expired'")], [1, 1]);
 });
 
 void test('42. 予定は、Agent の id で決まる 0〜10 分の幅だけ後ろへずれる。毎回同じ幅で、散らばる', async (t) => {
@@ -848,4 +863,94 @@ void test('43. 1 回の合図が時間の上限を超えたら、残りは次へ
   }
   assert.equal(new Set(f.rt.starts.map((s) => s.owner)).size, owners.length);
   assert.equal(f.rt.starts.length, owners.length);
+});
+
+// ---- 枠が足りない日と、同時に動かせる数の上限（受入の条件 1・2） ----
+/** 上限のある偽の実行器。1 日（UTC）に daily 件、同時に concurrent 件まで。1 件は runMs で終わる。 */
+function limited(t, owners, { daily = Infinity, concurrent = Infinity, runMs = 0 }) {
+  const until = new Map(), days = new Map();
+  let refused = 0;
+  const f = standingFixture(t, { closed: owners, onStart({ time, runId }) {
+    const day = new Date(time).toISOString().slice(0, 10);
+    if ((days.get(day) ?? 0) >= daily) return { kind: 'not-started', why: 'quota-all' };
+    if ([...until.values()].filter((at) => at > time).length >= concurrent) { refused += 1; return { kind: 'not-started', why: 'full' }; }
+    days.set(day, (days.get(day) ?? 0) + 1); until.set(runId, time + runMs);
+    return { kind: 'admitted', state: 'running' };
+  } });
+  f.rt.jobs.get = (id) => (until.has(id) ? until.get(id) > f.time() ? { state: 'running' } : { state: 'returned', text: '済み' } : undefined);
+  const runs = () => { const n = new Map(owners.map((o) => [o, 0])); for (const s of f.rt.starts) if (until.has(s.runId)) n.set(s.owner, n.get(s.owner) + 1); return n; };
+  return { f, runs, refused: () => refused };
+}
+const lostEvents = (f) => f.count('noah_standing_events', "status IN ('failed', 'unknown', 'skipped')");
+
+for (const [name, hourOf] of [['毎日 9 時', () => 9], ['毎日 12 時', () => 12], ['人ごとに違う時刻', (i) => 10 + i]]) {
+  void test('44. 枠が足りない日が続いても、同じ人ばかりが動かない（12 人・1 日 6 件・4 日。' + name + '）', async (t) => {
+    const owners = people('daily', 12), { f, runs } = limited(t, owners, { daily: 6 });
+    f.set(Date.UTC(2026, 11, 13, 23, 0, 0)); // 東京の 8:00
+    for (const [i, owner] of owners.entries()) {
+      f.agents.set(`${owner}:${AGENT}`, f.agents.get(`${OWNER}:${AGENT}`));
+      await f.entrust({ owner, firstAt: Date.UTC(2026, 11, 14, hourOf(i) - 9, 0, 0) });
+      await f.engine.checkClosed(owner);
+    }
+    for (let i = 0; i < 4 * 24 * 6; i += 1) { await f.engine.tick(); f.advance(10 * MIN); }
+    const counts = [...runs().values()];
+    assert.equal(counts.reduce((a, b) => a + b, 0), 24, '枠は使い切る');
+    assert.ok(Math.min(...counts) >= 1 && Math.max(...counts) - Math.min(...counts) <= 1, counts.join());
+    assert.equal(lostEvents(f), 0);
+  });
+}
+
+void test('45. 同時に 2 件までの実行器でも、300 人の待ちが 1 件も消えず、全員が 1 回ずつ始まる', async (t) => {
+  const owners = people('two', 300), { f, runs, refused } = limited(t, owners, { concurrent: 2, runMs: MIN });
+  for (const owner of owners) await waiting(f, owner);
+  let ticks = 0;
+  while (f.count('noah_standing_events', "status IN ('pending', 'claimed')") > 0 && ticks < 400) {
+    await Promise.all([f.engine.tick(), f.engine.tick()]);
+    f.advance(MIN); ticks += 1;
+  }
+  assert.deepEqual([...new Set(runs().values())], [1]);
+  assert.equal(lostEvents(f), 0);
+  assert.equal(f.count('noah_standing_agents', "fail_streak > 0 OR state <> 'on'"), 0);
+  assert.ok(ticks <= 160, `毎分の合図で ${ticks} 分`);
+  assert.ok(refused() <= 2 * ticks, 'いっぱいと分かったら、その合図では、もう呼ばない');
+});
+
+void test('46. 12 人・同時 1 件でも、待ちは消えず、次の合図でまた見る', async (t) => {
+  const owners = people('one', 12), { f, runs, refused } = limited(t, owners, { concurrent: 1, runMs: 4 * MIN });
+  for (const owner of owners) await waiting(f, owner);
+  for (let i = 0; i < 12 * 4 + 1; i += 1) { await f.engine.tick(); f.advance(MIN); }
+  assert.deepEqual([...runs().values()], owners.map(() => 1));
+  assert.ok(refused() > 3);
+  assert.deepEqual([lostEvents(f), f.count('noah_standing_events', 'attempts > 0'), f.count('noah_standing_agents', 'fail_streak > 0')], [0, 0, 0]);
+});
+
+void test('47. 始めていないと分かったほかの失敗は、今までどおり 2 回までやり直して、失敗にする', async (t) => {
+  const f = standingFixture(t);
+  f.rt.outcomes.push(...['full', 'busy', 'full', 'other', 'busy'].map((why) => ({ kind: 'not-started', why })));
+  await waiting(f, OWNER);
+  for (let i = 0; i < 5; i += 1) { await f.engine.tick(); f.advance(10 * MIN); }
+  assert.equal(f.rt.starts.length, 5);
+  assert.deepEqual([f.rows('noah_standing_events')[0].status, f.agentRow().fail_streak], ['failed', 1]);
+});
+
+void test('48. 契約を読めない時は、閉じても続く人の印を変えず、その回は始めない。読めるようになったら始まる', async (t) => {
+  const f = standingFixture(t, { closed: [OWNER] });
+  await waiting(f, OWNER);
+  f.closed.has = () => { throw new Error('plan'); };
+  for (let i = 0; i < 2; i += 1) { f.advance(10 * MIN); await f.engine.tick(); }
+  assert.deepEqual([f.rt.starts.length, f.agentRow().closed_ok, f.count('noah_standing_events', "status = 'pending'")], [0, 1, 1]);
+  delete f.closed.has;
+  f.advance(10 * MIN);
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 1);
+});
+
+void test('49. 待ちの順番: 最後に動いたのが古い人が先（来た時刻や id の順で、同じ人が先にならない）', async (t) => {
+  const [ranLate, ranEarly, never] = people('turn', 3), f = standingFixture(t, { closed: [ranLate, ranEarly, never] });
+  for (const owner of [ranEarly, ranLate]) { await waiting(f, owner); await f.engine.tick(); f.finish('済み'); await f.engine.tick(); f.advance(HOUR); }
+  await f.message(ranLate); f.advance(MIN);
+  await f.message(ranEarly); f.advance(MIN);
+  await waiting(f, never);
+  await f.engine.tick();
+  assert.deepEqual(f.rt.starts.slice(2).map((s) => s.owner), [never, ranEarly, ranLate]);
 });

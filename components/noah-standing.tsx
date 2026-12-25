@@ -85,7 +85,7 @@ export function standingThreads(messages: StandingMessage[]): StandingMessage[][
     thread.push(message);
     threads.set(message.id, thread);
   }
-  return [...new Set([...threads.values()])].sort((a, b) => b[b.length - 1].createdAt - a[a.length - 1].createdAt);
+  return [...new Set(threads.values())].sort((a, b) => b[b.length - 1].createdAt - a[a.length - 1].createdAt);
 }
 
 /** /api/noah/standing へ POST する（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。返すのは、GET と同じ形の今の状態。 */

@@ -37,7 +37,8 @@ void test('inbox: a follow-up never goes under another agent, a missing id, itse
 });
 
 void test('goal: written in the start form, sent apart from the request, and editable later only through the owner action', async () => {
-  let state = view(), memory = [];
+  const memory = [];
+  let state = view();
   const ui = screen({ now: NOW, localStorage: storage(), fetch({ method, body }) {
     if (method === 'POST' && ['enable', 'goal'].includes(body.action)) state = view({ agents: [agent(body.goal ? { goal: body.goal } : {})] });
     return { body: { ...state, memory } };

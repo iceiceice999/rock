@@ -32,7 +32,7 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   /** 閉じても続く人かを、確かめ直す間隔と、1 回の合図で確かめる人数（候補）。 */
   closedCheckMs: 10 * 60_000,
   closedChecksPerTick: 100,
-  /** 待ちの期限が切れた事を、1 回の合図で知らせる Agent の数。 */
+  /** 待ちの期限が切れた事を、1 回の合図で知らせる Agent の数（候補）。 */
   expiredPerTick: 100,
   /** 続けて任せられる人の数（候補: 運営 2 人と、招いた 10 人）。無料のクラウドの 1 日の枠から決めた。画面に「あと何人」は出さない。 */
   ownersOpen: 12,

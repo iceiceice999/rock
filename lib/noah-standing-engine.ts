@@ -23,7 +23,7 @@ import type { StandingHands } from './noah-hands-runner.ts';
 
 export type StandingStartOutcome =
   | { kind: 'admitted'; state: string; text?: string; error?: string }
-  | { kind: 'not-started'; why: 'quota' | 'quota-all' | 'busy' | 'other' }
+  | { kind: 'not-started'; why: 'quota' | 'quota-all' | 'full' | 'busy' | 'other' }
   | { kind: 'attention'; why: 'authorize' | 'connection' | 'version' | 'agent-missing' | 'trial' }
   | { kind: 'uncertain' };
 export type StandingRuntime = {
@@ -258,6 +258,12 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         await dayNotice(agent, 'quota-all');
         return 'quota-all';
       }
+      if (outcome.why === 'full') {
+        // 同時に動かせる数がいっぱい。失敗ではないので、回数も失敗の数も増やさず、時の来た待ちのまま戻す（次の合図で、また見る）。
+        await store.returnEvents(runId, null, after, { bump: false, maxAttempts: L.startRetries });
+        await store.releaseRunning(agent.ownerId, agent.agentId, runId, after);
+        return 'full';
+      }
       const failed = await store.returnEvents(runId, after + L.startRetryMs, after, { bump: true, maxAttempts: L.startRetries });
       await store.releaseRunning(agent.ownerId, agent.agentId, runId, after, { failStreakDelta: failed > 0 ? 1 : 0 });
       if (failed > 0) await maybePause(agent);
@@ -293,6 +299,8 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
           continue;
         }
         const result = await startOne(agent);
+        // 同時に動かせる数がいっぱいなら、この合図では、もう始めない（残りの人を呼んでも、断られるだけ）。
+        if (result === 'full') { log({ stage: 'start', outcome: result }); break; }
         // 仕事が無かった Agent は、始めた数に入れない（待っている人の番を使わない）。
         if (!['busy-owner', 'empty', 'no-new-work'].includes(result)) started += 1;
         if (result === 'quota-all') allOut = true;
