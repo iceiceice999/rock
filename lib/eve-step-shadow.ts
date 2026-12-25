@@ -4,14 +4,14 @@
  * - 請求は 1 円も変えない。今ある仕事の記録（work_jobs の JSON）も変えない。別の表 eve_step_shadow に、実行 1 件につき 1 行を足すだけ。
  * - 行に本文（依頼・成果）と人の ID は入れない。
  * - 設定 EVE_STEP_PRICE_SHADOW が閉の時は、eveStepShadowRecorder が undefined を返し、表を読みも書きもしない。
- * - 表が無い D1（移行 0072 を当てる前）では「準備中」として、何も読まず・書かず、仕事を止めない（lib/eve-fund-store.ts と同じ扱い）。
+ * - 表が無い D1（移行 0073 を当てる前）では「準備中」として、何も読まず・書かず、仕事を止めない（lib/eve-fund-store.ts と同じ扱い）。
  * - 影の記録の失敗で、仕事を失敗させない。失敗は握りつぶさず、警告（warn）に残す。
  * - 工程の名前は、Eve が自分の Agent の設計に書いた workload だけを使う。書いていない実行は no-step（推し量らない）。
- * - 検収に通ったか（accepted）は Jev の結果の写し。今はクラウドの実行に Jev の結果が無いので NULL のまま。
+ * - 検収に通ったか（accepted）は、仕事の記録にある Jev の結果の写し（lib/eve-work-acceptance.ts）。未検収は NULL のまま。
  *   NULL の記録が 1 件でもある間は no-acceptance で値段を出さない（勝手に「通った」と数えない。AGENTS.md §7）。
  */
 import { NOAH_CLOUD_NEURONS, NOAH_CLOUD_YEN_PER_USD, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudUsageOf, type NoahCloudUsage } from './noah-cloud-contract.ts';
-import { eveChatWorkloads } from './eve-chat.ts';
+import { eveStepRef, eveWorkAccepted } from './eve-work-acceptance.ts';
 import {
   EVE_STEP_PRICE_MAX_ROWS,
   EVE_STEP_PRICE_RULES,
@@ -24,6 +24,7 @@ import {
 import { personalAgents } from './noah-personal-agents.ts';
 import type { WorkJob } from './workflow.ts';
 
+export { eveStepRef };
 type Db = Pick<D1Database, 'prepare'>;
 
 /**
@@ -72,12 +73,6 @@ export function eveCloudCostMilliYen(usage: NoahCloudUsage): number {
   return Math.ceil((usage.neurons * microUsdPerThousand * NOAH_CLOUD_YEN_PER_USD) / 1_000_000);
 }
 
-/** 工程の名前。Eve が書いた workload（extract・classify・synthesize・plan）がある時だけ。本文から推し量らない。 */
-export function eveStepRef(plan: unknown): string | null {
-  const workload = plan && typeof plan === 'object' && !Array.isArray(plan) ? (plan as { workload?: unknown }).workload : undefined;
-  return eveChatWorkloads.find((value) => value === workload) ?? null;
-}
-
 /** 日本時間の前の月（'YYYY-MM'）。 */
 export function eveStepPreviousMonth(now: number): string {
   const jst = new Date(now + 9 * 3_600_000);
@@ -86,7 +81,7 @@ export function eveStepPreviousMonth(now: number): string {
   return `${previous.y}-${String(previous.m).padStart(2, '0')}`;
 }
 
-type Finished = { workId: string; state: RunState; usage: NoahCloudUsage | null; modelRef: string | null; chargedMilliYen: number };
+type Finished = { workId: string; state: RunState; usage: NoahCloudUsage | null; modelRef: string | null; chargedMilliYen: number; /** Jev の検収の結果。未検収は null（省いた時も同じ）。 */ accepted?: boolean | null };
 
 /** 終わったクラウドの実行だけを取り出す。クラウドでない・まだ終わっていない物は null。 */
 export function eveStepShadowRun(work: WorkJob): Finished | null {
@@ -94,7 +89,7 @@ export function eveStepShadowRun(work: WorkJob): Finished | null {
   if (!remote || !cloud || !STATES.includes(remote.state as RunState)) return null;
   const model = typeof cloud.runtimeModel === 'string' && cloud.runtimeModel.length >= 1 && cloud.runtimeModel.length <= 200 ? cloud.runtimeModel : null;
   // chargeMinor は円の最小単位（1 円）。今は 0 で固定。
-  return { workId: work.id, state: remote.state as RunState, usage: noahCloudUsageOf(cloud.usage), modelRef: model, chargedMilliYen: remote.chargeMinor * 1000 };
+  return { workId: work.id, state: remote.state as RunState, usage: noahCloudUsageOf(cloud.usage), modelRef: model, chargedMilliYen: remote.chargeMinor * 1000, accepted: eveWorkAccepted(cloud.jev) };
 }
 
 /** 基準のモデルの試行を読む必要があるか。要る時は、読む工程と段を返す。 */
@@ -137,7 +132,7 @@ export function eveStepShadowRow(input: {
     baseline_milli_yen: null,
     step_price_milli_yen: null,
     reason: null,
-    accepted: null,
+    accepted: run.accepted == null ? null : run.accepted ? 1 : 0,
     created_at: input.now,
   };
   const fail = (reason: StepShadowReason): EveStepShadowRow => ({ ...row, reason });

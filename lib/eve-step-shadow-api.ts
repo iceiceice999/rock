@@ -3,7 +3,7 @@
  * 工程・入力の段ごとに「今の請求の合計」と「工程 1 件の値段だった時の合計」を並べて返す。
  * 値段を出せた実行だけで 2 つの合計を並べ、出せなかった実行は理由ごとの件数で返す（出せなかった分を 0 円として足さない）。
  * 審査者でない人・サインインしていない人には、口があることも見せない（404。lib/eve-fund-api.ts と同じ）。
- * 表が無い D1（移行 0072 の前）では state: 'preparing' を返す。書く操作は無い。
+ * 表が無い D1（移行 0073 の前）では state: 'preparing' を返す。書く操作は無い。
  */
 import { createEveStepShadowStore, type EveStepShadowTotalRow } from './eve-step-shadow.ts';
 
