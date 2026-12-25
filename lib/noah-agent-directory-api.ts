@@ -1,15 +1,15 @@
 import { AKIRA_DEMO_PACKAGE } from './sky-akira-demo.ts';
-import { noahAssignedPinVideoLabels, noahAssignedPinVideos } from './noah-assigned-pin-videos.ts';
+import { noahHasMovingCover } from './noah-pin-video.ts';
 import { noahDirectoryRecommendationScores, rankNoahDirectory } from './noah-directory-ranking.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import { NOAH_COLLECTION_SOURCES } from './noah-collection.ts';
-import { searchNoahDirectory, type DirectoryEntry } from './noah-agent-directory.ts';
+import { NOAH_DIRECTORY_ORDERS, searchNoahDirectory, type DirectoryEntry, type NoahDirectoryOrder } from './noah-agent-directory.ts';
 import { createNoahBoardsStore } from './noah-boards-store.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import type { PinsApiDependencies } from './noah-pins-api.ts';
 import { noahFirstJobs } from './noah-first-jobs.ts';
 import { noahAllowed } from './noah-flags.ts';
-import { NOAH_PIN_TOPIC_LABELS } from './noah-pins.ts';
+import { NOAH_DESIRE_LABELS, NOAH_PIN_TOPIC_LABELS, noahDesireGenre } from './noah-pins.ts';
 import { NOAH_LOCALES } from './noah-i18n.ts';
 import { NOAH_INSTANT_IDS } from './noah-wish-instant.ts';
 import { noahWishCastDirectory } from './noah-wish-cast-directory.ts';
@@ -39,11 +39,12 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         return json({ownerScope:viewer?await ownerScopeFor(viewer):null});
       }
       const source=params.get('source')??'', q=params.get('q')??'', cursor=params.get('cursor')??'0';
-      const order=params.get('order')??'hot', topic=params.get('topic')??'', lang=params.get('lang')??'';
-      if(topic && !Object.hasOwn(NOAH_PIN_TOPIC_LABELS,topic)) return json({error:'カテゴリを確認してください。'},400);
+      const order=(params.get('order')??'hot') as NoahDirectoryOrder, topic=params.get('topic')??'', lang=params.get('lang')??'';
+      const genre = Object.hasOwn(NOAH_DESIRE_LABELS, topic);
+      if(topic && !genre && !Object.hasOwn(NOAH_PIN_TOPIC_LABELS,topic)) return json({error:'カテゴリを確認してください。'},400);
       // 言葉（仕様書 251 の 1.1）。無い時は「言葉の指定なし」で、今と同じ動き。
       if(params.has('lang') && !(NOAH_LOCALES as readonly string[]).includes(lang)) return json({error:'言葉を確認してください。'},400);
-      if (!['','noah','discovered',...NOAH_COLLECTION_SOURCES].includes(source) || q.length>200 || !/^(0|[1-9]\d{0,5})(?:\.[a-f0-9]{64})?$/.test(cursor) || (order!=='hot' && order!=='new')) return json({error:'一覧の条件を確認してください。'},400);
+      if (!['','noah','discovered',...NOAH_COLLECTION_SOURCES].includes(source) || q.length>200 || !/^(0|[1-9]\d{0,5})(?:\.[a-f0-9]{64})?$/.test(cursor) || !NOAH_DIRECTORY_ORDERS.includes(order)) return json({error:'一覧の条件を確認してください。'},400);
       const ja = lang === 'ja';
       let owner: string|null=null;
       try {owner=await deps.authenticate(request);} catch(error) {if (!(error instanceof Error && error.message==='UNAUTHORIZED')) throw error;}
@@ -55,10 +56,11 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         .filter(e=>!e.families.some(id=>hidden.has(id)) && (reviewer || !isAkiraDemo(e)));
       // 小さな Agent 12 個は、日本語の時だけ一覧の前に足す（仕様書 251 の 1.2。/noah?helper= の画面は日本語の時だけ開くため）。
       const visible=ja ? [...noahWishCastDirectory(), ...listed] : listed;
-      const matching=topic?visible.filter(entry=>entry.card.topic===topic):visible;
+      const matching = topic ? visible.filter(({ card }) =>
+        (genre ? noahDesireGenre(card) : card.topic) === topic) : visible;
       const store=createNoahBoardsStore({...deps,decoratePins:undefined});
       const searching = q.trim().length > 0;
-      const selectedSearch = searchNoahDirectory(matching,source,q,order);
+      const selectedSearch = searchNoahDirectory(matching,source,q,order,(deps.now ?? Date.now)());
       const chosen = selectedSearch.entries;
       // 小さな Agent は、おすすめの順（lib/noah-directory-ranking.ts）にかけず、並べた後で置く。
       const instants=chosen.filter(entry=>entry.instant).sort((a,b)=>NOAH_INSTANT_IDS.indexOf(a.instant!)-NOAH_INSTANT_IDS.indexOf(b.instant!));
@@ -73,23 +75,19 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       // 検索した時と、おすすめ順で絞った時は、小さな Agent を前に。出た順で絞っていない時は、後ろ（今の並びのまま）。ホームの既定は、下の先頭の列が決める。
       const ranked = !instants.length ? rankedOthers
         : q.trim() || (order === 'hot' && !homeDefault) ? [...instants, ...rankedOthers] : [...rankedOthers, ...instants];
+      // ホームの既定の一覧（画面は、ホームの既定の時、1 頁目も続きの頁も homeVideos=1 を送る。components/noah-pin-home.tsx の prioritizeVideos）。
       const homeRequest = params.get('homeVideos') === '1' && homeDefault;
-      // 「動画を前に」は、日本語の時はしない（先頭は data/noah-home-front.json が決める。カードに homeVideo の印も付けない）。
-      // 日本語以外の時と言葉の指定が無い時は、すぐ試せる（oneTap）カードで、割り当ての表に home: false と書いていない物だけ（仕様書 251 の 1.3・1.4）。
-      const showHomeVideos = homeRequest && !ja;
-      const homeVideos = new Set<string>();
-      if (showHomeVideos) for (const { card } of ranked) {
-        const id = card.feedbackId ?? card.id;
-        if (card.oneTap && card.pinVideo && !card.marketplace?.cover && noahAssignedPinVideos.get(id)?.url === card.pinVideo.url
-          && noahAssignedPinVideoLabels.get(id)?.home !== false) homeVideos.add(id);
-      }
-      const isHomeVideo = ({ card }: DirectoryEntry) => homeVideos.has(card.feedbackId ?? card.id);
       const front = ja && homeDefault ? noahHomeFrontOrder(ranked, entry => entry.card.feedbackId ?? entry.card.id, entry => Boolean(entry.instant)) : ranked;
+      // 動く表紙（動画・GIF）のカードを、全部、一番上に集める（2026-12-13 の本人決定。仕様書 251 の 1.3・1.4 の「日本語ではしない」「oneTap だけ」「home: false は出さない」を置き換えた）。
+      // どの言葉でも、本人の有無を問わない。動くカードどうしと、ほかのカードどうしは、今の並び（日本語は先頭の列、ほかはおすすめの順）のまま。
+      // 前に出したカードには homeVideo の印を付ける（スマホで 1 枚ずつ見る時の並び〔components/noah-pin-home.tsx〕も、動くカードから始める）。
+      const homeVideos = new Set(homeRequest ? front.filter(({ card }) => noahHasMovingCover(card)).map(({ card }) => card.feedbackId ?? card.id) : []);
+      const isHomeVideo = ({ card }: DirectoryEntry) => homeVideos.has(card.feedbackId ?? card.id);
       const home = homeVideos.size ? [...front.filter(isHomeVideo), ...front.filter(entry => !isHomeVideo(entry))] : front;
       const all = homeRequest ? [...home.filter(isAkiraDemo), ...home.filter(entry => !isAkiraDemo(entry))] : home;
       // A changed ranking or account must never silently skip an unseen card.
       // 言葉を変えた時も続きの頁をずらさない（仕様書 251 の 1.1）。言葉の指定が無い時は、今と同じ印（配る途中の続きの頁を切らない）。
-      const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,showHomeVideos,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id)]));
+      const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,homeRequest,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id)]));
       const fingerprint=await fingerprintOf(owner);
       const [position,previous]=cursor.split('.');
       // 保存先ができる前に、登録なしで読んだ 1 頁目の印で、保存先ができた本人が続きを読む時（2.4 の (1)）: 今の本人の一覧と同じ並びを、

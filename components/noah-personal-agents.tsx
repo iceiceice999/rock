@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_EVE_HERMES_PROJECT, type NoahPersonalModel } from '@/lib/noah-cloud-contract';
+import type { McpBuild } from '@/lib/eve-model-source';
 import type { EveDeviceBuild } from '@/lib/eve-personal-build';
 import { eveShelfReasonText, readEveShelfChoice, type EveShelfChoiceRecord } from '@/lib/eve-shelf-select';
 import { readOwnerScope } from '@/lib/owner-intent';
@@ -13,7 +14,7 @@ import NoahEngineeringActions from './noah-engineering-actions';
 import styles from './noah-engineering.module.css';
 import detail from './noah-project-detail.module.css';
 
-type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord };
+type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild | McpBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord; trial?: 'untested' | 'passed' };
 type View = { ownerScope: string; agents: Agent[] };
 /** Eve が棚から「つなげる LLM」を選んだ理由（task 249）。記録が読める時だけ出す。広告枠の文は lib/eve-shelf-select.ts の 1 か所だけ。 */
 function NoahShelfChoice({ value }: { value: unknown }) {
@@ -52,9 +53,14 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
     if (!view || agent?.id !== id) return <NoahDetailPending href={'/noah/engineering?personal=' + encodeURIComponent(id)} />;
     return <NoahGuidedDetail
       id={agent.id} name={agent.name} summary={agent.summary} privateAgent
+      delivery={{ destination: 'work', example: agent.outcome }}
       facts={[t('本人用')]}
-      action={<a className={detail.primary} href="#noah-personal-use">{t('使う')}</a>}
+      action={<a className={detail.primary} href="#noah-personal-use">{t(agent.trial === 'untested' ? '試しに使う' : '使う')}</a>}
       intro={<section className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>
+        {agent.trial === 'untested' && <p data-eve-trial="untested"><strong>{t('まだ使えません（試験に通っていません）')}</strong></p>}
+        <p>{t('作成済み')} · {t('実行モデル')} {agent.model?.split('/').at(-1)}</p>
+        <p>{t('次は「使う」で接続して実例を試し、合格条件と比べましょう。接続後に継続実行も設定できます。')}</p>
+        <Link className={detail.primary} href={'/noah/engineering?improve='+encodeURIComponent(agent.id)}>{t('Eveで改良版を作る')}</Link>
         <NoahEngineeringActions personal />
         <p>{t('ストア掲載には、別途配布用のAgentを登録して審査に提出します。')}</p>
       </section>}
@@ -70,6 +76,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       <dl className={detail.personalCriteria}><dt>{t('確認すること')}</dt><dd>{agent.acceptance}</dd></dl>
       {agent.build && <details className={detail.summarySource}>
         <summary>{t('ビルドに使ったモデル')} <strong>{agent.build.model.split('/').at(-1)}</strong></summary>
+        {agent.build.source === 'mcp' && <p>{t('MCPの返答から確認して保存した手順')}</p>}
         {agent.build.source === 'device' && <p>端末から保存したビルド結果</p>}
         <pre className={detail.buildInstructions}>{agent.build.instructions}</pre>
       </details>}
@@ -86,6 +93,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
         : view.agents.length ? <ul className={styles.personalList}>{view.agents.map(item => <li key={item.id}>
           <Link href={'/noah/engineering?personal=' + encodeURIComponent(item.id)}>{item.name}</Link>
           <p>{item.summary}</p>
+          {item.trial === 'untested' && <p data-eve-trial="untested"><strong>{t('まだ使えません（試験に通っていません）')}</strong></p>}
         </li>)}</ul> : <p>{t('まだ自分用Agentがありません。Eveに困りごとを伝えて作れます。')}</p>}
   </div>;
 }

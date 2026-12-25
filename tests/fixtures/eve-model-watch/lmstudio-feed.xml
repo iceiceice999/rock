@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:atom="http://www.w3.org/2005/Atom"
+     version="2.0">
+  <channel>
+    <title>LM Studio Blog</title>
+    <link>https://lmstudio.ai/blog</link>
+    <atom:link href="https://lmstudio.ai/rss.xml" rel="self" type="application/rss+xml"/>
+    <description>The latest posts from LM Studio</description>
+    <generator>LM Studio Marketing Site</generator>
+    <lastBuildDate>Tue, 22 Dec 2026 00:00:00 GMT</lastBuildDate>
+    <item>
+      <title><![CDATA[Introducing Bionic for iOS]]></title>
+      <link>https://lmstudio.ai/blog/bionic-ios</link>
+      <description><![CDATA[Bionic for iOS is now available on iPhone and iPad. Pair it with your computers to run remote agents, chat with cloud and local models, dictate prompts, and connect over LM Link.]]></description>
+      <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="true">https://lmstudio.ai/blog/bionic-ios</guid>
+    </item>
+    <item>
+      <title><![CDATA[Bionic ties for #1 in Hugging Face's agentic harness evaluation]]></title>
+      <link>https://lmstudio.ai/blog/bionic-harness-leaderboard</link>
+      <description><![CDATA[Bionic had the lowest cost per trial of the six harnesses tied for first.]]></description>
+      <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="true">https://lmstudio.ai/blog/bionic-harness-leaderboard</guid>
+    </item>
+</channel>
+</rss>

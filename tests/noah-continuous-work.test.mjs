@@ -438,6 +438,42 @@ void test('push encrypts endpoints, sends no payload, signs audience, drops expi
     false,
   );
 });
+// 続けて任せる Agent（作業票 290・仕様書 6.3）: 続けて任せた回は、終わった仕事ごとの通知の候補から外れる。
+// その知らせは notifyOwner で、中身の無い通知を 1 回だけ鳴らす。閉じている時は何もしない。
+void test('standing runs are excluded from per-work notices; notifyOwner rings once without a payload', async (t) => {
+  const f = fixture(t),
+    config = await vapid(),
+    calls = [],
+    service = createNoahPush({
+      ...f,
+      config,
+      enabled: true,
+      fetcher: async (u, i) => {
+        calls.push({ u, i });
+        return new Response(null, { status: 201 });
+      },
+    });
+  await f.call((r) => service.handle(r), {
+    action: 'subscribe',
+    revision: 0,
+    endpoint: 'https://fcm.googleapis.com/fcm/send/standing',
+  });
+  f.advance(2000);
+  f.sql.prepare('INSERT INTO work_jobs VALUES(?,?,?,?,?)').run(
+    randomUUID(),
+    'alice',
+    JSON.stringify({ noahRemote: { state: 'returned', cloud: { standing: true } } }),
+    1,
+    new Date(f.now()).toISOString(),
+  );
+  await service.tick();
+  assert.equal(calls.length, 0);
+  assert.equal(await service.notifyOwner('alice', 'standing:' + randomUUID()), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].i.body, undefined);
+  const closed = createNoahPush({ ...f, config, enabled: false, fetcher: async () => { throw Error('must not send'); } });
+  assert.equal(await closed.notifyOwner('alice', 'standing:x'), false);
+});
 void test('push subscription rejects arbitrary endpoints, and ambiguity is not replayed after restart', async (t) => {
   for (const endpoint of [
     'http://fcm.googleapis.com/fcm/send/a',
@@ -1188,4 +1224,22 @@ void test('OAuth binds authorization, code and refresh to the configured resourc
   await service.access('alice', p);
   assert.equal(calls[1].get('resource'), p.resource);
   assert.equal(calls[1].get('grant_type'), 'refresh_token');
+});
+
+void test('package terminal notifications are owner-only, opt-in and deduplicated', async t => {
+  const f = fixture(t);
+  let calls = 0;
+  const service = createNoahPush({ ...f, config: await vapid(), enabled: true, fetcher: async () => {
+    calls++;
+    return new Response(null, { status: 201 });
+  } });
+  await f.call(r => service.handle(r), { action: 'subscribe', revision: 0, endpoint: 'https://web.push.apple.com/package' });
+  f.advance(2000);
+  for (const [owner, state] of [['alice', 'running'], ['alice', 'succeeded'], ['bob', 'succeeded']]) {
+    f.sql.prepare('INSERT INTO work_jobs VALUES(?,?,?,?,?)').run(randomUUID(), owner,
+      JSON.stringify({ templateId: 'noah-package-run', noahPackageRun: { state } }), 1, new Date(f.now()).toISOString());
+  }
+  await service.tick();
+  await service.tick();
+  assert.equal(calls, 1);
 });

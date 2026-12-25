@@ -11,6 +11,7 @@ import * as ownerIntent from '../lib/owner-intent.ts';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const money = read('components/noah-akira-money.tsx');
+const portDayLine = read('components/noah-port-day-line.tsx');
 const operator = read('components/noah-akira-operator.tsx');
 const commerce = read('components/sky-commerce.tsx');
 
@@ -68,7 +69,7 @@ void test('every user-facing Japanese text on the money screen goes through t(),
 
 const LIMITS = {
   capDefaultMinor: 3000, capMaxMinor: 30000, thresholdMinor: 1000, minChargeMinor: 50, graceDays: 14, payoutMinMinor: 3000,
-  payerTerms: 'akira-payer-1', payoutTerms: 'akira-payout-1', payoutStripeMonthlyMinor: 200, payoutStripePerPayoutMinor: 250,
+  payerTerms: 'akira-payer-2', payoutTerms: 'akira-payout-1', payoutStripeMonthlyMinor: 200, payoutStripePerPayoutMinor: 250,
   payoutStripeBps: 25, payoutBankFeeMinor: 0, brokerFeeBps: 300, brokerFeeMinMinor: 5000,
 };
 const OPEN = {
@@ -111,11 +112,29 @@ void test('open: balance, the due statement, the consent terms with numbers from
 });
 
 void test('port day: one line with the next port day, and the creator receipt names a 0 yen company share and the payment company cost', async () => {
-  const open = { ...OPEN, portDayOnly: true, payoutOpen: true };
+  const HOUR = 3_600_000, opensAt = Date.UTC(2026, 11, 24), closesAt = opensAt + 48 * HOUR;
+  const open = { ...OPEN, portDayOnly: true, payoutOpen: true, portDay: { announced: false } };
   const ui = screen({ modules, fetch: async () => ({ body: open }) });
   const page = ui.mount('components/noah-akira-money.tsx', {});
   await page.flush();
-  assert.match(page.text(), /次の寄港日: .+（満月）/u);
+  assert.match(page.text(), /次の寄港日は、近づいたら知らせます/u);
+  assert.doesNotMatch(page.text(), /次の寄港日: |満月/u);
+  // 知らせた後: 日と残り時間。開いた後は、終わるまでの時間。閉じた後の古い返事では、日を出さない。
+  const known = { ...open, portDay: { announced: true, opensAt, closesAt } };
+  for (const [at, text] of [
+    [opensAt - 72 * HOUR, /次の寄港日: .+ から .+ まで · あと 72 時間で始まります/u], [opensAt - 1, /あと 1 時間で始まります/u],
+    [opensAt, /あと 48 時間で終わります/u], [closesAt - 1, /あと 1 時間で終わります/u], [closesAt, /近づいたら知らせます/u],
+  ]) {
+    const shown = screen({ modules, now: at, fetch: async () => ({ body: known }) }).mount('components/noah-akira-money.tsx', {});
+    await shown.flush();
+    assert.match(shown.text(), text);
+  }
+  // 寄港日を待っている月の明細は、期限の日の代わりに「寄港日から 14 日」。
+  const waiting = { ...open, statements: [{ ...OPEN.statements[0], cause: 'month', month: '2026-11', state: 'open', dueAt: null }] };
+  const wait = screen({ modules, fetch: async () => ({ body: waiting }) }).mount('components/noah-akira-money.tsx', {});
+  await wait.flush();
+  assert.match(wait.text(), /期限は寄港日から 14 日/u);
+  assert.doesNotMatch(wait.text(), /1970/u);
   const off = screen({ modules, fetch: async () => ({ body: { ...OPEN, portDayOnly: false } }) });
   const quiet = off.mount('components/noah-akira-money.tsx', {});
   await quiet.flush();
@@ -126,4 +145,87 @@ void test('port day: one line with the next port day, and the creator receipt na
   });
   assert.match(shown.text(), /会社の取り分 0 円・決済の会社の実費 [￥¥]108/u);
   assert.match(shown.text(), /受け取る額[￥¥]2,892/u);
+  // 買った人の側: 会社の取り分 0 の時は「Noah へ 0 円のうち」と読める文を出さない（作業票 220 の確かめ。2026-12-14）。
+  const payerZero = screen({ modules }).mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 289 }, { key: 'toCompany', amountMinor: 0 }, { key: 'toPsp', amountMinor: 11 }],
+  });
+  assert.doesNotMatch(payerZero.text(), /このうち、Noah が決済会社へ払う額/u);
+  assert.match(payerZero.text(), /会社の取り分 0 円・決済の会社の実費 [￥¥]11/u);
+  const payerTen = screen({ modules }).mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 270 }, { key: 'toCompany', amountMinor: 30 }, { key: 'toPsp', amountMinor: 11 }],
+  });
+  assert.match(payerTen.text(), /このうち、Noah が決済会社へ払う額[￥¥]11/u);
+});
+
+void test('port day line: the time is shown in the viewer’s own zone, and the place a notice opens shows it only after the day is announced', async () => {
+  for (const [text] of portDayLine.matchAll(/'([^'\n]*[ぁ-んァ-ン一-龥][^'\n]*)'/gu)) assert.ok(NOAH_MESSAGES[text.slice(1, -1)], `訳が無い: ${text}`);
+  assert.doesNotMatch(portDayLine, /createNoahPortDay/u);
+  for (const file of ['components/noah-akira-money.tsx', 'components/noah-support-line.tsx', 'components/noah-port-day-line.tsx']) assert.equal(read(file).includes('満月'), false, file);
+  for (const [key, values] of Object.entries(NOAH_MESSAGES)) if (/寄港日/u.test(key)) assert.doesNotMatch([key, ...values].join(' '), /満月|full moon|满月|보름달|luna llena|البدر/iu, key);
+  const opensAt = Date.UTC(2026, 11, 24), closesAt = opensAt + 48 * 3_600_000, now = opensAt - 24 * 3_600_000;
+  const news = async (reply) => {
+    const page = screen({ modules, now, fetch: async () => reply }).mount('components/noah-port-day-line.tsx#NoahPortDayNews', {});
+    await page.flush();
+    return page.text();
+  };
+  assert.match(await news({ body: { open: true, portDay: { announced: true, opensAt, closesAt } } }), /あと 24 時間で始まります/u);
+  assert.equal(await news({ body: { open: true, portDay: { announced: false } } }), '');
+  assert.equal(await news({ body: { open: true, portDay: { announced: false }, me: { capReached: true } } }), '上限に届きました。次の寄港日に請求します');
+  assert.equal(await news({ body: { open: false } }), '');
+  assert.equal(await news({ status: 503, body: {} }), '');
+});
+
+void test('port day line: the same moment reads as the right local day in Tokyo, UTC and Los Angeles', async () => {
+  const opensAt = Date.UTC(2026, 11, 24), closesAt = opensAt + 48 * 3_600_000, before = process.env.TZ;
+  const shown = async (zone, locale) => {
+    process.env.TZ = zone;
+    const page = screen({ modules, locale, now: opensAt - 3_600_000, fetch: async () => ({}) }).mount('components/noah-port-day-line.tsx', { portDay: { announced: true, opensAt, closesAt } });
+    await page.flush();
+    return page.text();
+  };
+  try {
+    for (const [zone, from, to] of [
+      ['Asia/Tokyo', '12月24日 9:00', '12月26日 9:00'], ['UTC', '12月24日 0:00', '12月26日 0:00'], ['America/Los_Angeles', '12月23日 16:00', '12月25日 16:00'],
+    ]) assert.equal(await shown(zone, 'ja'), `次の寄港日: ${from} から ${to} まで · あと 1 時間で始まります`, zone);
+    assert.match(await shown('America/Los_Angeles', 'en'), /December 23 at 4:00\sPM to December 25 at 4:00\sPM/u);
+  } finally {
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+  }
+});
+
+void test('port day rules on the money screen: billing on the port day, the cap notice, and the operator bank table shows a refusal in place', async () => {
+  const open = { ...OPEN, portDayOnly: true, portDay: { announced: false }, me: { ...OPEN.me, capMinor: 3000, unpaidMinor: 3000, capReached: true } };
+  const page = screen({ modules, fetch: async () => ({ body: open }) }).mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /上限に届きました。次の寄港日に請求します/u);
+  assert.match(page.text(), /月に 1 回の寄港日にまとめて、登録したカードへ請求します/u);
+  assert.doesNotMatch(page.text(), /に届いた時と、月の終わりに/u);
+  const desk = screen({ modules, fetch: async ({ url }) => (url.includes('export=')
+    ? { status: 409, body: { error: '振込の表は、寄港日に出します。' } } : { body: { audit: {}, statements: [], ownerScope: 'scope-a' } }) });
+  const ui = desk.mount('components/noah-akira-operator.tsx', {});
+  await ui.flush();
+  await ui.click('銀行振込の CSV');
+  await ui.flush();
+  assert.match(ui.text(), /振込の表は、寄港日に出します。/u);
+  assert.deepEqual(desk.visits, []);
+  assert.doesNotMatch(operator, /href=\{`\/api/u);
+});
+
+void test('changed terms: a registered person sees the new text once and can agree without registering the card again', async () => {
+  let agreed = false;
+  const view = () => ({ ...OPEN, portDayOnly: true, portDay: { announced: false }, me: { ...OPEN.me, method: { label: 'Visa 4242' }, payerAgreed: agreed } });
+  const ui = screen({ modules, fetch: async (request) => { if (request.method === 'POST') agreed = true; return { body: view() }; } });
+  const page = ui.mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /同意の文が新しくなりました。同意するまで、このカードへは請求しません。/u);
+  assert.match(page.text(), /月に 1 回の寄港日にまとめて/u);
+  assert.equal(page.find('button', '同意する')[0].props.disabled, true, '印を付けるまで押せない');
+  const box = page.find('label', '上の条件に同意します')[0];
+  const input = page.nodes(box).find((node) => node.type === 'input');
+  input.props.onChange({ target: { checked: true } });
+  await page.flush();
+  await page.click('同意する');
+  await page.flush();
+  assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'method.agree', agreed: true, terms: 'akira-payer-2' });
+  assert.doesNotMatch(page.text(), /同意の文が新しくなりました/u);
 });

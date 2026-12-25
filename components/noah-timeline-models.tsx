@@ -1,0 +1,107 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { timelineVisit, timelineVisitKey, modelDirectory, type TimelineModel, type TimelineVisit, type ModelConnection } from '@/lib/eve-model-source';
+import type { NoahAgentCard } from '@/lib/noah-agent-cards';
+import type { NoahProjectDetail } from '@/lib/noah-project-view';
+import type { NoahReadyDetailData } from './noah-ready-detail';
+import NoahConnectButton from './noah-connect-button';
+import { useNoahLocale } from './noah-locale';
+import styles from './noah-engineering-eve.module.css';
+
+async function read<T>(path: string, id: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch('/api/noah/' + path + '?' + new URLSearchParams({ id }), { cache: 'no-store', signal });
+  if (!response.ok) throw Error();
+  return response.json();
+}
+
+function Candidate({ card, owner, select }: { card: NoahAgentCard; owner: string; select: (value: TimelineModel) => void }) {
+  const { t } = useNoahLocale();
+  const [detail, setDetail] = useState<NoahReadyDetailData>();
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    void (async () => {
+      let id = card.id;
+      if (card.sources?.length || card.external) {
+        const project = await read<NoahProjectDetail>('discover/project', card.feedbackId ?? id, signal);
+        if (controller.signal.aborted) return;
+        if (project.connection.kind !== 'ready') {
+          setNotice('この掲載にはBuild用のMCP接続がありません。');
+          return;
+        }
+        id = project.connection.familyId;
+      }
+      const data = await read<NoahReadyDetailData>('intake', id, signal);
+      if (controller.signal.aborted) return;
+      if (data.id !== id || data.ownerScope !== owner) throw Error();
+      setDetail(data);
+    })().catch(() => { if (!controller.signal.aborted) setNotice('接続先を確認できません。別の候補を選んでください。'); });
+    return () => controller.abort();
+  }, [card.id, card.feedbackId, card.external, card.sources, owner]);
+  const live = detail?.connection;
+  return <div aria-live="polite">
+    {detail && <p>{detail.name} · {detail.host}</p>}
+    {!detail ? t(notice || '接続先を確認中…') : live?.state === 'connected' ?
+      <button type="button" onClick={() => select({ connectionId: live.id })}>{t('この接続を使う')}</button> :
+      <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn ownerScope={owner} connection={live ?? null} askAs="none"
+        onChange={connection => {
+          setDetail({ ...detail, connection });
+          if (connection.state === 'connected') select({ connectionId: connection.id });
+        }} />}
+  </div>;
+}
+
+export default function NoahTimelineModels({ token, card, onClose }: { token: string; card?: NoahAgentCard; onClose: () => void }) {
+  const { t } = useNoahLocale();
+  const [visit, setVisit] = useState<TimelineVisit>();
+  const [connections, setConnections] = useState<ModelConnection[]>([]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (card && !dialog.current?.open) dialog.current?.showModal();
+  }, [card]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let mounted = true;
+    void Promise.resolve().then(async () => {
+      if (!mounted) return;
+      const active = timelineVisit(token, window.sessionStorage);
+      if (!active || active.selection) { setError('元の相談からもう一度開いてください。'); return; }
+      setVisit(active);
+      const data = await modelDirectory()(active.owner);
+      if (mounted) setConnections(data.connections!.filter(c => c.state === 'connected'));
+    }).catch(() => { if (mounted) setError('接続済みMCPを取得できません。'); });
+    return () => { mounted = false; };
+  }, [token]);
+  function select(selection: TimelineModel) {
+    const active = timelineVisit(token, window.sessionStorage);
+    if (!active || active.selection || active.owner !== visit?.owner) {
+      setError('元の相談からもう一度開いてください。'); return;
+    }
+    const params = new URLSearchParams({ eveChat: active.chat });
+    try {
+      window.sessionStorage.setItem(timelineVisitKey, JSON.stringify({ ...active, selection }));
+      params.set('eveSelection', token);
+    } catch { setError('選択を保存できません。ブラウザーの保存設定を確認してください。'); return; }
+    window.location.replace('/noah/engineering?' + params + (active.design ? '#eve-imported-' + encodeURIComponent(active.design) : ''));
+  }
+  const connected = card && connections.find(c => c.agentId === card.id);
+  return <>
+    <div id="noah-llm-choices" popover="auto" className={styles.modelPanel} aria-label={t('ビルド用LLM')}>
+      {error && <p role="alert">{t(error)}</p>}
+      {visit?.available.map(model => <button type="button" className={styles.modelOption} key={model.id}
+        onClick={() => select({ model: model.id })}>{model.label}</button>)}
+      {connections.map(c => <button type="button" className={styles.modelOption} key={c.id}
+        onClick={() => select({ connectionId: c.id })}>{c.name} <small>MCP</small></button>)}
+      <button type="button" className={styles.modelBack} onClick={() => window.history.back()}>{t('相談に戻る')}</button>
+    </div>
+    {card && <dialog ref={dialog} className={styles.modelDialog} aria-label={card.name} onClose={onClose}>
+      <strong>{card.name}</strong>
+      {error && <p role="alert">{t(error)}</p>}
+      {visit && (connected
+        ? <button type="button" onClick={() => select({ connectionId: connected.id })}>{t('この接続を使う')}</button>
+        : <Candidate key={card.id} card={card} owner={visit.owner} select={select} />)}
+      <button type="button" onClick={() => dialog.current?.close()}>{t('閉じる')}</button>
+    </dialog>}
+  </>;
+}

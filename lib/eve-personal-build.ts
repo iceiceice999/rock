@@ -1,18 +1,23 @@
 import { eveChatWorkload, parseEveChatReply, type EveChatPlan } from './eve-chat.ts';
-import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL } from './noah-cloud-contract.ts';
 import { noahModel } from './noah-model-catalog.mjs';
 import { LEGACY_PIXEL_PROFILE } from './rockstar-device-profile.ts';
 import { orderEveBuildCandidates, selectEveBuildModel } from './eve-build-model-select.ts';
+import { designHands } from './noah-hands.ts';
 
 export type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
 export const EVE_BUILD_INSTRUCTIONS_LIMIT = 900;
+export { NOAH_EVE_HERMES_PROJECT } from './noah-cloud-contract.ts';
 export const eveCloudBuildModels = [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL] as const;
-export const eveLocalBuildModels = ['qwen2.5:1.5b', 'qwen3:4b'] as const;
-export type EveCloudBuildModel = typeof eveCloudBuildModels[number];
+/** 本人が選べるクラウドのモデル。自動選択の候補は eveCloudBuildModels だけ。 */
+export const eveCloudModels = [NOAH_CLOUD_QWEN_MODEL, ...eveCloudBuildModels] as const;
+export const eveManualModel = 'huihui-qwen3-4b-2507-abliterated:q4km-instruct-v1';
+export const eveLocalBuildModels = ['qwen2.5:1.5b', 'qwen3:4b', eveManualModel] as const;
+export type EveCloudBuildModel = typeof eveCloudModels[number];
 export type EveLocalBuildModel = typeof eveLocalBuildModels[number];
 export type EveBuildModel = EveCloudBuildModel | EveLocalBuildModel;
 export function isEveCloudBuildModel(value: unknown): value is EveCloudBuildModel {
-  return eveCloudBuildModels.some(model => model === value);
+  return eveCloudModels.some(model => model === value);
 }
 export function isEveLocalBuildModel(value: unknown): value is EveLocalBuildModel {
   return eveLocalBuildModels.some(model => model === value);
@@ -26,13 +31,17 @@ export function evePersonalPlan(value: unknown): PersonalPlan | null {
   // Catalog suggestions describe a design and confer no access to the suggested tools.
   const steps = input.steps.map(step => ({ agentId: null, role: step?.role, output: step?.output }));
   const plan = parseEveChatReply({ reply: 'OK', plan: { ...input, steps } }, [])?.plan;
-  return plan ? { ...plan, steps: plan.steps.map(({ role, output }) => ({ role, output })) } : null;
+  // 手（作業票 293）: 4 つまで・ready の手だけ・重なりなし・台帳の順。無い時は鍵を足さない（手が無い設計は、今と同じ文字の並びで保存する）。
+  const hands = designHands(input.hands);
+  if (hands === null) return null;
+  return plan ? { ...plan, steps: plan.steps.map(({ role, output }) => ({ role, output })), ...(hands ? { hands } : {}) } : null;
 }
 
 export function evePersonalBuildModel(plan: PersonalPlan, preferredModel?: EveCloudBuildModel) {
+  if (preferredModel) return preferredModel;
   return selectEveBuildModel({
     workload: eveChatWorkload(plan), place: 'cloud', profile: LEGACY_PIXEL_PROFILE,
-    candidates: eveCloudBuildModels, preferredModel,
+    candidates: eveCloudBuildModels,
   }).model as EveCloudBuildModel;
 }
 
@@ -51,20 +60,21 @@ export function eveBuildMessages(plan: PersonalPlan) {
 export function eveDeviceBuildModels(plan: PersonalPlan, preferredModel?: EveLocalBuildModel, smallestFirst = false) {
   return orderEveBuildCandidates({
     workload: eveChatWorkload(plan), place: 'device', profile: LEGACY_PIXEL_PROFILE,
-    candidates: eveLocalBuildModels.map(id => ({ id, digest: noahModel(id)?.digest })), preferredModel, smallestFirst,
+    candidates: eveLocalBuildModels.filter(id => id !== eveManualModel || preferredModel === id).map(id => ({ id, digest: noahModel(id)?.digest })), preferredModel, smallestFirst,
   }) as EveLocalBuildModel[];
 }
 
 export function readEveDeviceBuild(value: unknown, preferredModel?: EveLocalBuildModel): EveDeviceBuild | null {
   const result = value as Partial<EveDeviceBuild> | null;
   if (result?.source !== 'device' || !isEveLocalBuildModel(result.model) || typeof result.digest !== 'string' ||
-      (preferredModel && result.model !== preferredModel) || noahModel(result.model)?.digest !== result.digest) return null;
+      (result.model === eveManualModel && preferredModel !== result.model) || (preferredModel && result.model !== preferredModel) || noahModel(result.model)?.digest !== result.digest) return null;
   const instructions = eveBuildInstructions(result.instructions);
   return instructions ? { source: 'device', model: result.model, digest: result.digest, instructions } : null;
 }
 
 /** A distinct choice creates a new build of the same design; retrying one choice keeps its ID. */
-export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel) {
+export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel | `mcp:${string}`, runModel?: EveCloudBuildModel) {
+  if (runModel) return evePersonalBuildId(JSON.stringify(['run', designId, runModel]), preferredModel ?? runModel);
   if (!preferredModel) return designId;
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([designId, preferredModel]))));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;

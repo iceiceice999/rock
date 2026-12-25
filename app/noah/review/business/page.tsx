@@ -8,8 +8,10 @@ import { noahStaffSignInHref } from '@/lib/noah-navigation';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import capabilities from '@/data/noah-business-capabilities.json';
+import NoahRewardLens from '@/components/noah-reward-lens';
+import { noahRewardLensOpen } from '@/lib/noah-reward-lens-server';
 import NoahBlueprintLevels from '@/components/noah-blueprint-levels';
-import { NOAH_MONEY_LABELS, noahBlueprintLevels, noahPlanBlueprints, type NoahBlueprint, type NoahBlueprintPlan, type NoahMoneyRoute, type NoahVerifiedCapabilities } from '@/lib/noah-business';
+import { NOAH_MONEY_LABELS, NOAH_TOUCH_HANDS_NOW, NOAH_TOUCH_WHY_LABELS, noahBlueprintLevels, noahBlueprintTouch, noahPlanBlueprints, type NoahBlueprint, type NoahBlueprintPlan, type NoahMoneyRoute, type NoahTouch, type NoahVerifiedCapabilities } from '@/lib/noah-business';
 import { noahIntakeDependencies } from '@/lib/noah-intake-server';
 import styles from '@/components/noah-service.module.css';
 import own from '@/components/noah-blueprint-levels.module.css';
@@ -21,6 +23,9 @@ const MODELS: Record<NoahBlueprint['model'], string> = { affiliate: '紹介（�
 const HREF = '/noah/review/business';
 /** お金の受け取り方の 1 行（例: 「会社が売主・売り場を通さない」）。 */
 const moneyLine = (money: NoahMoneyRoute) => `${NOAH_MONEY_LABELS[money.payee]}・${money.platform ? '売り場を通す' : '売り場を通さない'}`;
+/** 本人が触る工程の数（作業票 294）。委任の後 = 本人確認の書類の段まで渡し、今ある 3 つの手がある時。道は売り場の最初、同意の仮定は無し。 */
+const touchOf = (plan: NoahBlueprintPlan): NoahTouch => noahBlueprintTouch(plan, { level: 'document', hands: new Set(NOAH_TOUCH_HANDS_NOW), today: new Date().toISOString().slice(0, 10) });
+const TOUCH_NOTE = '委任の後は、本人確認の書類の段まで委任状で渡し、今ある 3 つの手（募集を読む・応募を出す・登録を頼む）がある時の数です。';
 
 async function reviewer(deps: ReturnType<typeof noahIntakeDependencies>): Promise<boolean> {
   try {
@@ -43,6 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
 function Detail({ plan, showMaterials }: { plan: NoahBlueprintPlan; showMaterials: boolean }) {
   const levels = noahBlueprintLevels(plan.steps).length, people = plan.humanSteps + plan.tapSteps + plan.reviewSteps;
   const notes = [...new Set(plan.steps.flatMap((s) => (s.waitNote ? [s.waitNote] : [])))];
+  const touch = touchOf(plan);
   return (
     <main className={styles.page}>
       <p className={styles.eyebrow}>{MODELS[plan.model]}</p>
@@ -57,6 +63,13 @@ function Detail({ plan, showMaterials }: { plan: NoahBlueprintPlan; showMaterial
           <li>確かめる事: {plan.money.note}</li>
           <li>会社で受けてよい根拠: {plan.money.basis ? `${plan.money.basis.text}（${plan.money.basis.source}）` : 'まだ無い（根拠の文が無い間は、会社で受ける形にしない）'}</li>
         </ul>
+      </section>
+      <section className={own.notes} aria-labelledby="touch">
+        <h2 id="touch">本人が触る工程</h2>
+        <p>今 {touch.now} → 委任の後 {touch.after}。{TOUCH_NOTE}</p>
+        {touch.left.length > 0 && <ul>{touch.left.map((l) => <li key={l.step}>{l.step}（{NOAH_TOUCH_WHY_LABELS[l.why]}）: {l.reason}</li>)}</ul>}
+        <p>データでは自動だが、相手の決まりで止まる工程: {touch.conflicts.length}</p>
+        {touch.conflicts.length > 0 && <ul>{touch.conflicts.map((c) => <li key={c.step}>{c.step}: {c.reason}</li>)}</ul>}
       </section>
       <NoahBlueprintLevels steps={plan.steps} showMaterials={showMaterials} />
       {notes.length > 0 && (
@@ -73,10 +86,14 @@ function Detail({ plan, showMaterials }: { plan: NoahBlueprintPlan; showMaterial
 
 function List({ plans }: { plans: readonly NoahBlueprintPlan[] }) {
   const models = Object.keys(MODELS) as NoahBlueprint['model'][];
+  const touches = new Map(plans.map((p) => [p.id, touchOf(p)]));
+  const totalNow = [...touches.values()].reduce((sum, t) => sum + t.now, 0), totalAfter = [...touches.values()].reduce((sum, t) => sum + t.after, 0), totalConflicts = [...touches.values()].reduce((sum, t) => sum + t.conflicts.length, 0);
   return (
     <main className={styles.page}>
       <h1>稼ぎ方の設計図</h1>
+      {noahRewardLensOpen() && <NoahRewardLens />}
       <p className={own.summary}>上ほど、お金と手間が少なく、すぐ回せる物です（並びの式は spec-122 の 4 章）。会社で受けられる物と、売り場を通さない物には、点を足しています（4.1 章）。押すと、工程を「何を待つか」で段に並べた説明が開きます。</p>
+      <p className={own.summary}>本人が触る工程の合計: 今 {totalNow} → 委任の後 {totalAfter}。データでは自動だが、相手の決まりで止まる工程: {totalConflicts}。{TOUCH_NOTE}</p>
       {models.map((model, index) => {
         const rows = plans.filter((p) => p.model === model);
         return (
@@ -87,7 +104,7 @@ function List({ plans }: { plans: readonly NoahBlueprintPlan[] }) {
                 <li key={p.id}>
                   <Link href={`${HREF}?id=${encodeURIComponent(p.id)}`}>
                     <span>{p.label}</span>
-                    <span>工程 {p.steps.length} → {noahBlueprintLevels(p.steps).length} 段・本人 {p.humanSteps + p.tapSteps + p.reviewSteps}{p.hold ? '・後回し' : ''}・{moneyLine(p.money)}</span>
+                    <span>工程 {p.steps.length} → {noahBlueprintLevels(p.steps).length} 段・本人 {p.humanSteps + p.tapSteps + p.reviewSteps}{p.hold ? '・後回し' : ''}・{moneyLine(p.money)}・触る工程: 今 {touches.get(p.id)!.now} → 委任の後 {touches.get(p.id)!.after}</span>
                   </Link>
                 </li>
               ))}

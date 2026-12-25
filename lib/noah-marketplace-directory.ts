@@ -1,3 +1,4 @@
+import { isNoahAgentPackage } from './noah-agent-package-view.ts';
 import { catalog } from './catalog.ts';
 import { noahExternalToolHref } from './noah-page-routes.ts';
 import { skyAiMarketplaceEntries } from './sky-ai-marketplace.ts';
@@ -37,6 +38,11 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
     .sort((a,b) => (b.publishedAt ?? b.createdAt) - (a.publishedAt ?? a.createdAt) || a.packageKey.localeCompare(b.packageKey))) {
     if (!latest.has(row.manifest.id)) latest.set(row.manifest.id, row);
   }
+  // 載った日は、版を上げても変わらない。確かめ済みの版のうち、一番古い公開日を使う。
+  const firstListed = new Map<string, number>();
+  for (const row of registry) if (row.status === 'verified') {
+    firstListed.set(row.manifest.id, Math.min(firstListed.get(row.manifest.id) ?? Infinity, row.publishedAt ?? row.createdAt));
+  }
   const urls = new Map<string, number>();
   for (const row of latest.values()) {
     const url = noahProjectUrl(row.manifest.source.url);
@@ -59,10 +65,12 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
     delete entry.card.pin;
     delete entry.card.pinVideo;
     delete entry.card.summaryJa;
-    entry.card.marketplace = { kind: 'package', key: row.packageKey, label: '料金・購入条件',
+    entry.card.marketplace = { kind: 'package', key: row.packageKey, label: isNoahAgentPackage(manifest)
+      ? '公開版 ' + manifest.version + ' · 料金・購入条件' : '料金・購入条件',
       ...(manifest.cover ? { cover: { type: manifest.cover.type, url: noahReleaseCoverUrl(row.packageKey, row.manifestSha256) } } : {}) };
     entry.observedAt = Math.max(entry.observedAt, row.publishedAt ?? row.createdAt);
     entry.createdAt = row.publishedAt ?? row.createdAt;
+    entry.listedAt = Math.min(firstListed.get(manifest.id)!, prior?.listedAt ?? Infinity);
     entries.set(entry.card.feedbackId ?? entry.card.id, entry);
   }
   return [...entries.values()];

@@ -1,14 +1,15 @@
 // 今ある買い切り（アキラ決済のテスト台帳）を帳簿につなぐ（task 212 の手順 8）。見本 P3 は docs/noah/akira-payment-design.md の 18 章。
 import { applySourceSandboxSchema } from '../scripts/sky-monthly-sandbox-db.mjs';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
 import { handleSkyCommerce, skyCommerce } from '../lib/sky-commerce.ts';
 import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
 import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
-import { parseAkiraRules } from '../lib/noah-akira-config.ts';
-import { akiraAgentRef } from '../lib/noah-akira.ts';
+import { akiraRulesForTest, parseAkiraRules } from '../lib/noah-akira-config.ts';
+import { akiraAgentRef, akiraMonthOf } from '../lib/noah-akira.ts';
 import { createNoahAkiraStore } from '../lib/noah-akira-store.ts';
 import { noahAkiraPurchaseHook } from '../lib/noah-akira-purchase.ts';
 import { AKIRA_SQL } from './fixtures/noah/akira.mjs';
@@ -129,18 +130,55 @@ void test('P3: a 300 yen purchase writes one line, one instant statement, one te
   assert.equal(f.count('noah_akira_collections', "rail='akira_test' AND fee_minor=11"), 1);
   assert.equal(f.count('noah_akira_entries', "kind='statement_paid' AND state='posted'"), 1);
   const b = f.balances();
-  assert.equal(b['person:seller'], 270);
-  assert.equal(b.company, 19);
+  // 2026-12-11 の本人の決定（利用者が作った Agent の買い切りの会社の取り分 0%・決済の実費は受け取る側）で、作業票 220 の手順 6 の表の数に直した。
+  assert.equal(b['person:seller'], 289);
+  assert.equal(b.company, 0);
   assert.equal(b['psp:akira_test'], -289);
   assert.equal(Object.values(b).reduce((sum, value) => sum + value, 0), 0);
   const take = f.sqlite.prepare("SELECT SUM(amount_minor) AS n FROM noah_akira_moves WHERE kind='market_take'").get().n;
   const order = f.sqlite.prepare('SELECT commission_minor FROM sky_commerce_orders WHERE id=?').get(orderId);
-  assert.equal(order.commission_minor, 30);
-  assert.equal(take, 30);
+  assert.equal(order.commission_minor, 0);
+  assert.equal(take ?? 0, 0);
   const line = f.sqlite.prepare('SELECT agent_ref FROM noah_akira_lines').get();
   assert.equal(line.agent_ref, akiraAgentRef(f.saved.packageKey));
   assert.ok(!line.agent_ref.includes('@'), '名義の単位は、版を含まない tool_id（判断 1）');
   assert.equal((await f.store().audit()).J16, 0);
+});
+
+void test('rate switch (task 220 step 6): a purchase line made at 10% before the switch keeps creator 270 and company 19 when paid after it', async (t) => {
+  const f = await setup(t);
+  const month = akiraMonthOf(Date.now());
+  const agentRef = akiraAgentRef(f.saved.packageKey);
+  // 切り替えの前（take_bps 1000・実費は会社）の決まりで、行だけを作る。
+  const before = createNoahAkiraStore({ db: f.db, now: Date.now, rules: akiraRulesForTest({ takeBps: 1_000 }), realm: 'test' });
+  const added = await before.addLine({ ownerId: 'buyer', kind: 'purchase', amountMinor: 300, reference: 'order:before-switch', label: 'Tool',
+    month, creatorOwnerId: 'seller', agentRef, instant: true });
+  assert.equal(added.ok, true);
+  assert.deepEqual([added.line.take_bps, added.line.psp_bearer], [1_000, 'company']);
+  // 切り替えの後（今の決まり: take_bps 0・実費は作者）に、入金になる。注文の取り分は、作った時の 30 円のまま。
+  const now = f.store();
+  const paid = await now.purchasePaid({ orderId: 'before-switch', buyer: 'buyer', seller: 'seller', amountMinor: 300, commissionMinor: 30, label: 'Tool', agentRef, month });
+  assert.equal(paid.ok, true, JSON.stringify(paid));
+  const line = f.sqlite.prepare("SELECT take_bps, psp_bearer, state FROM noah_akira_lines WHERE reference='order:before-switch'").get();
+  assert.deepEqual({ ...line }, { take_bps: 1_000, psp_bearer: 'company', state: 'paid' });
+  const b = f.balances();
+  assert.equal(b['person:seller'], 270);
+  assert.equal(b.company, 19);
+  assert.equal(b['psp:akira_test'], -289);
+  assert.equal(Object.values(b).reduce((sum, value) => sum + value, 0), 0);
+  assert.equal((await now.audit()).J16, 0);
+});
+
+void test('the seller screen: the sale badge and the received amount follow the Akira path (task 220 steps 4 and 5)', () => {
+  const source = readFileSync(new URL('../components/sky-commerce.tsx', import.meta.url), 'utf8');
+  // 買い切り販売の札は、アキラ決済の道だけ 0%。Stripe の道は 10% のまま。
+  assert.match(source, /<span className=\{styles\.feeBadge\}>\{sandbox \? '手数料 0%' : '手数料 10%'\}<\/span>/u);
+  // 値段の画面の受取分は、アキラ決済の道では「決済の実費を引く前」と書く（手順 4）。
+  assert.match(source, /sandbox \? 'あなたの受取分（決済の実費を引く前）' : 'あなたの受取分'/u);
+  // 売り手の受取分は、分け前レシートがあればその receive。無ければ 値段 − 取り分。
+  assert.match(source, /row\.key === 'receive'/u);
+  assert.match(source, /receive \? receive\.amountMinor : order\.amountMinor - order\.commissionMinor/u);
+  assert.match(source, /受取分 \{commerceAmount\(sellerReceive\(order\), order\.currency\)\}/u);
 });
 
 void test('versions of the same agent share one agent reference', () => {
@@ -176,8 +214,9 @@ void test('refund returns every share and the company keeps the processor fee', 
   const refunded = await f.call('refund', { orderId }, { user: 'seller' });
   assert.equal(refunded.data.purchase.status, 'refunded');
   const b = f.balances();
-  assert.equal(b['person:seller'], 0);
-  assert.equal(b.company, -11);
+  // 2026-12-11 の本人の決定（利用者が作った Agent の買い切りの会社の取り分 0%・決済の実費は受け取る側）で、作業票 220 の手順 6 の表の数に直した。
+  assert.equal(b['person:seller'], -11);
+  assert.equal(b.company, 0);
   assert.equal(b['person:buyer'], 0);
   assert.equal(b['psp:akira_test'], 11);
   assert.equal(Object.values(b).reduce((sum, value) => sum + value, 0), 0);
@@ -195,13 +234,14 @@ void test('receipts show each side its own split and hide the buyer from the sel
   await f.call('reconcile', { orderId });
   const purchases = await f.call('purchases', {}, { method: 'GET' });
   const payer = Object.fromEntries(purchases.data.purchases[0].receipt.map(row => [row.key, row.amountMinor]));
-  assert.equal(payer.toCreator, 270);
-  assert.equal(payer.toCompany, 30);
+  // 2026-12-11 の本人の決定（利用者が作った Agent の買い切りの会社の取り分 0%・決済の実費は受け取る側）で、作業票 220 の手順 6 の表の数に直した。
+  assert.equal(payer.toCreator, 289);
+  assert.equal(payer.toCompany, 0);
   assert.equal(payer.toPsp, 11);
   const seller = await f.call('seller', {}, { method: 'GET', user: 'seller' });
   const sale = seller.data.sales[0];
   const creator = Object.fromEntries(sale.receipt.map(row => [row.key, row.amountMinor]));
-  assert.deepEqual(creator, { sold: 300, company: 30, pspShare: 0, receive: 270 });
+  assert.deepEqual(creator, { sold: 300, company: 0, pspShare: 11, receive: 289 });
   assert.equal(JSON.stringify(sale).includes('buyer'), false);
 });
 
@@ -246,7 +286,7 @@ void test('a failing ledger does not stop the purchase and catches up on the nex
   assert.equal(used.data.result.content[0].text, 'ok');
   await f.call('reconcile', { orderId });
   assert.equal((await f.store().audit()).J16, 0);
-  assert.equal(f.balances()['person:seller'], 270);
+  assert.equal(f.balances()['person:seller'], 289); // 作業票 220 の表（会社の取り分 0・実費は受け取る側）
 });
 
 void test('the Stripe path never calls the ledger', async (t) => {

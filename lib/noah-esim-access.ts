@@ -3,7 +3,7 @@ export function noahEsimRequestScope(request: Request): 'noah' | null {
   const path = new URL(request.url).pathname, method = request.method;
   if (['GET', 'POST'].includes(method) && path === '/api/noah/session') return 'noah';
   if (['GET', 'POST'].includes(method) && [
-    '/api/noah/shared-compute/pool',
+    '/api/noah/shared-compute/pool', '/api/noah/eve-revenue',
     '/api/noah/connect', '/api/noah/ask', '/api/noah/profile',
     '/api/noah/registration', '/api/noah/registration/browser',
     '/api/noah/data', '/api/noah/learning', '/api/noah/feedback',
@@ -12,7 +12,7 @@ export function noahEsimRequestScope(request: Request): 'noah' | null {
   if (method === 'GET' && /^\/api\/noah\/connect\/[A-Za-z0-9._:-]{1,160}\/tools$/.test(path)) return 'noah';
   if (method === 'POST' && path === '/api/noah/profile/documents') return 'noah';
   if (method === 'GET' && /^\/api\/noah\/profile\/documents\/[A-Za-z0-9._:-]{1,160}$/.test(path)) return 'noah';
-  if (method === 'GET' && ['/api/noah/connect-plan', '/api/noah/usage', '/api/noah/usage/allowances'].includes(path)) return 'noah';
+  if (method === 'GET' && ['/api/eve/earn', '/api/noah/connect-plan', '/api/noah/usage', '/api/noah/usage/allowances'].includes(path)) return 'noah';
   return null;
 }
 

@@ -57,6 +57,22 @@ def attach(device, worker):
 
 def test(tmp, restart):
     binary = tmp / "runner"
+    subprocess.run(["c++", "-std=c++17", "-Itests", "tests/team.cpp", "-lz", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "-Itests", "tests/resident.cpp", "-lz", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "tests/local_focus.cpp", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "tests/approval.cpp", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "-Itests", "tests/frame.cpp", "-lz", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "tests/hold.cpp", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "-Itests", "tests/storage.cpp", "-lz", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "-Itests", "tests/inbox.cpp", "-lz", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "test.cpp", "-o", binary], check=True)
     server = subprocess.Popen(["node", "--experimental-strip-types", "--input-type=module", "-e", SERVER],
                               cwd=ROOT, stdout=subprocess.PIPE)

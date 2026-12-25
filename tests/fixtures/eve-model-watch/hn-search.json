@@ -1,0 +1,167 @@
+{
+  "exhaustive": {
+    "nbHits": false,
+    "typo": false
+  },
+  "exhaustiveNbHits": false,
+  "exhaustiveTypo": false,
+  "hits": [
+    {
+      "_highlightResult": {
+        "author": {
+          "matchLevel": "none",
+          "matchedWords": [],
+          "value": "tosh"
+        },
+        "title": {
+          "fullyHighlighted": false,
+          "matchLevel": "full",
+          "matchedWords": [
+            "local",
+            "llm"
+          ],
+          "value": "<em>Local</em> <em>LLM</em> Leaderboard"
+        },
+        "url": {
+          "fullyHighlighted": false,
+          "matchLevel": "full",
+          "matchedWords": [
+            "local",
+            "llm"
+          ],
+          "value": "https://huggingface.co/spaces/OpenEvals/<em>local</em>-<em>llm</em>-leaderboard"
+        }
+      },
+      "_tags": [
+        "story",
+        "author_tosh",
+        "story_51041457"
+      ],
+      "author": "tosh",
+      "created_at": "2026-12-24T19:07:35Z",
+      "created_at_i": 1798139255,
+      "num_comments": 0,
+      "objectID": "51041457",
+      "points": 3,
+      "story_id": 51041457,
+      "title": "Local LLM Leaderboard",
+      "updated_at": "2026-12-24T20:12:28Z",
+      "url": "https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard"
+    },
+    {
+      "_highlightResult": {
+        "author": {
+          "matchLevel": "none",
+          "matchedWords": [],
+          "value": "robmusial"
+        },
+        "story_text": {
+          "fullyHighlighted": false,
+          "matchLevel": "full",
+          "matchedWords": [
+            "local",
+            "llm"
+          ],
+          "value": "mkfreebase builds FreeBSD -RELEASE's userland for Linux, macOS, and BSD. It includes almost everything in FreeBSD's own repos that doesn't include the kernel, or things tied closely to the kernel, plus a few from their external repos, but leaves out large external/upstream projects that are already portable like LLVM/Clang<p>I know there are a few projects that do similar things (chimerautils, bsdutils, etc.) but my goals differed a bit. Primarily bug for bug compatibility with FreeBSD's latest -RELEASE, using share/mk and bmake instead of a different build system, and targeting installing in your home directory.<p>from the tldr;<p><em>LLM</em> use throughout (Opus 5.5 and Mythos 5.2) if that's not your thing I understand, go ahead and ignore.<p>Tracks FreeBSD's latest -RELEASE strictly. Bug for bug compatibility is the primary goal.<p>Uses FreeBSD's own share/mk and bmake instead of Meson, etc.<p>As close to the real thing as possible, 63 patch files with about 400 changed lines. The rest of the work is separated out in compat/<p>Uses FreeBSD's own test suite (see notes/platforms.md).<p>Targets amd64 {GNU,musl}/Linux, {Free,Net,Open}BSD and arm64 GNU/Linux and macOS<p>Default is non-root <em>local</em> install but can be installed system wide.<p>This is a young project but that is very much the point and one of the reasons I am so upfront about <em>LLM</em> use. This is a very niche project that would've taken a very long time solo with a $dayjob and would've been hard to draw initial interest into contributing to. Next steps are automating CI/CD to track -RELEASE for maintenance and new releases, and the ports tree."
+        },
+        "title": {
+          "matchLevel": "none",
+          "matchedWords": [],
+          "value": "Show HN: Mkfreebase. FreeBSD's userland for amd64/ARM64 Linux, macOS, BSD"
+        },
+        "url": {
+          "matchLevel": "none",
+          "matchedWords": [],
+          "value": "https://github.com/robmusial/mkfreebase"
+        }
+      },
+      "_tags": [
+        "story",
+        "author_robmusial",
+        "story_51040489",
+        "show_hn"
+      ],
+      "author": "robmusial",
+      "created_at": "2026-12-24T17:39:32Z",
+      "created_at_i": 1798133972,
+      "num_comments": 0,
+      "objectID": "51040489",
+      "points": 1,
+      "story_id": 51040489,
+      "story_text": "mkfreebase builds FreeBSD -RELEASE&#x27;s userland for Linux, macOS, and BSD. It includes almost everything in FreeBSD&#x27;s own repos that doesn&#x27;t include the kernel, or things tied closely to the kernel, plus a few from their external repos, but leaves out large external&#x2F;upstream projects that are already portable like LLVM&#x2F;Clang<p>I know there are a few projects that do similar things (chimerautils, bsdutils, etc.) but my goals differed a bit. Primarily bug for bug compatibility with FreeBSD&#x27;s latest -RELEASE, using share&#x2F;mk and bmake instead of a different build system, and targeting installing in your home directory.<p>from the tldr;<p>LLM use throughout (Opus 5.5 and Mythos 5.2) if that&#x27;s not your thing I understand, go ahead and ignore.<p>Tracks FreeBSD&#x27;s latest -RELEASE strictly. Bug for bug compatibility is the primary goal.<p>Uses FreeBSD&#x27;s own share&#x2F;mk and bmake instead of Meson, etc.<p>As close to the real thing as possible, 63 patch files with about 400 changed lines. The rest of the work is separated out in compat&#x2F;<p>Uses FreeBSD&#x27;s own test suite (see notes&#x2F;platforms.md).<p>Targets amd64 {GNU,musl}&#x2F;Linux, {Free,Net,Open}BSD and arm64 GNU&#x2F;Linux and macOS<p>Default is non-root local install but can be installed system wide.<p>This is a young project but that is very much the point and one of the reasons I am so upfront about LLM use. This is a very niche project that would&#x27;ve taken a very long time solo with a $dayjob and would&#x27;ve been hard to draw initial interest into contributing to. Next steps are automating CI&#x2F;CD to track -RELEASE for maintenance and new releases, and the ports tree.",
+      "title": "Show HN: Mkfreebase. FreeBSD's userland for amd64/ARM64 Linux, macOS, BSD",
+      "updated_at": "2026-12-24T17:44:45Z",
+      "url": "https://github.com/robmusial/mkfreebase"
+    },
+    {
+      "_highlightResult": {
+        "author": {
+          "matchLevel": "none",
+          "matchedWords": [],
+          "value": "chris-tsang"
+        },
+        "story_text": {
+          "fullyHighlighted": false,
+          "matchLevel": "full",
+          "matchedWords": [
+            "local",
+            "llm"
+          ],
+          "value": "Hey HN, I'm Chris, developer of Stylus (<a href=\"https://stylus.dev/\" rel=\"nofollow\">https://stylus.dev/</a>), an agentic vector graphics editor.<p>Stylus is an vector graphics editor with MCP and an agent client built in. Think Cursor for graphic design. You can ask an agent to work on the design on a shared canvas, request changes, and take over when you need artistic control. It's collaborative and bidirectional, just like coding. On the editor side, it has features you'd find in a graphic design suite like Illustrator or Inkscape. On the agentic side, it's similar to Cursor or Conductor in that you can bring your own Codex or Claude.<p>Here’s a demo video: <a href=\"https://stylus.dev/video/brand-design.mp4\" rel=\"nofollow\">https://stylus.dev/video/brand-design.mp4</a><p>If you're a designer and you’ve tried Claude or Codex, you know that <em>LLMs</em> are very good at generating SVGs. However, there are limitations with typography and complex shapes beyond icons or diagrams, and it can be hard to tell an agent exactly which part you want to change. Stylus addresses this in two ways: 1. XSVG (<a href=\"https://xsvg.visioncortex.org/\" rel=\"nofollow\">https://xsvg.visioncortex.org/</a>), an extension of SVG with advanced vector graphics capabilities built on top, and 2. an MCP server that exposes the document tree and a spatial index of the rendered artwork, so agents can render, measure and mutate graphics precisely.<p>I built Stylus because I believe designers deserve a tool that can boost their creativity and productivity with frontier AI technologies, beyond one-shot generation. It’s what agentic tools have done for software development.<p>You can task agents with generating ideas using generative models, exploring design variants, putting together a presentation or brochure, or editing photos or graphics. In Stylus, raster images and vector graphics are both first-class citizens. With a vectorizer built in, graphics generated by diffusion models can be converted into editable vectors in one click or tool call. As in Google Slides, you can go back to an earlier version of the project and compare it with the current one.<p>The journey...<p>Some of you may remember my previous work on VTracer 5 years ago. I’ve since rebuilt VTracer 2 (<a href=\"https://vtracer.app/\" rel=\"nofollow\">https://vtracer.app/</a>) from the ground up, with the core powered by a tiny (think 10M) neural network. The result is high-quality vectors from low-resolution images, even with JPEG or diffusion noise. It’s still fast enough to run on your <em>local</em> device, and it doesn’t invent details.<p>When I built this editor, I imagined it to be the VS Code for graphic design. Professional design tools used to be limited to proprietary formats that you couldn’t easily inspect or build your own tooling around. That's why I've made the XSVG compiler and editor core open source.<p>An agentic editor requires a data model from the ground up. Every edit is a node in a commit graph and records the actor, so you can tell agents' edits from yours. The project container also holds raster and vector assets, each have their own history.<p>The desktop editor is free to use and is available on macOS, Windows and Linux. With unified-memory GPUs, <em>local</em> generative models really shine.<p>I’d love to hear which features work and which don't, what you want to do with it, and what's missing. I’m so excited to explore the way designers work tomorrow!<p>I've built all this solo so far and am looking for a co-founder. In the coming year I want to support third-party extensions and animation. Please get in touch if you're passionate about this domain."
+        },
+        "title": {
+          "matchLevel": "none",
+          "matchedWords": [],
+          "value": "Show HN: Stylus – agentic vector graphics editor"
+        },
+        "url": {
+          "matchLevel": "none",
+          "matchedWords": [],
+          "value": "https://stylus.dev/"
+        }
+      },
+      "_tags": [
+        "story",
+        "author_chris-tsang",
+        "story_51039976",
+        "show_hn"
+      ],
+      "author": "chris-tsang",
+      "created_at": "2026-12-24T16:58:31Z",
+      "created_at_i": 1798131511,
+      "num_comments": 0,
+      "objectID": "51039976",
+      "points": 1,
+      "story_id": 51039976,
+      "story_text": "Hey HN, I&#x27;m Chris, developer of Stylus (<a href=\"https:&#x2F;&#x2F;stylus.dev&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;stylus.dev&#x2F;</a>), an agentic vector graphics editor.<p>Stylus is an vector graphics editor with MCP and an agent client built in. Think Cursor for graphic design. You can ask an agent to work on the design on a shared canvas, request changes, and take over when you need artistic control. It&#x27;s collaborative and bidirectional, just like coding. On the editor side, it has features you&#x27;d find in a graphic design suite like Illustrator or Inkscape. On the agentic side, it&#x27;s similar to Cursor or Conductor in that you can bring your own Codex or Claude.<p>Here’s a demo video: <a href=\"https:&#x2F;&#x2F;stylus.dev&#x2F;video&#x2F;brand-design.mp4\" rel=\"nofollow\">https:&#x2F;&#x2F;stylus.dev&#x2F;video&#x2F;brand-design.mp4</a><p>If you&#x27;re a designer and you’ve tried Claude or Codex, you know that LLMs are very good at generating SVGs. However, there are limitations with typography and complex shapes beyond icons or diagrams, and it can be hard to tell an agent exactly which part you want to change. Stylus addresses this in two ways: 1. XSVG (<a href=\"https:&#x2F;&#x2F;xsvg.visioncortex.org&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;xsvg.visioncortex.org&#x2F;</a>), an extension of SVG with advanced vector graphics capabilities built on top, and 2. an MCP server that exposes the document tree and a spatial index of the rendered artwork, so agents can render, measure and mutate graphics precisely.<p>I built Stylus because I believe designers deserve a tool that can boost their creativity and productivity with frontier AI technologies, beyond one-shot generation. It’s what agentic tools have done for software development.<p>You can task agents with generating ideas using generative models, exploring design variants, putting together a presentation or brochure, or editing photos or graphics. In Stylus, raster images and vector graphics are both first-class citizens. With a vectorizer built in, graphics generated by diffusion models can be converted into editable vectors in one click or tool call. As in Google Slides, you can go back to an earlier version of the project and compare it with the current one.<p>The journey...<p>Some of you may remember my previous work on VTracer 5 years ago. I’ve since rebuilt VTracer 2 (<a href=\"https:&#x2F;&#x2F;vtracer.app&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;vtracer.app&#x2F;</a>) from the ground up, with the core powered by a tiny (think 10M) neural network. The result is high-quality vectors from low-resolution images, even with JPEG or diffusion noise. It’s still fast enough to run on your local device, and it doesn’t invent details.<p>When I built this editor, I imagined it to be the VS Code for graphic design. Professional design tools used to be limited to proprietary formats that you couldn’t easily inspect or build your own tooling around. That&#x27;s why I&#x27;ve made the XSVG compiler and editor core open source.<p>An agentic editor requires a data model from the ground up. Every edit is a node in a commit graph and records the actor, so you can tell agents&#x27; edits from yours. The project container also holds raster and vector assets, each have their own history.<p>The desktop editor is free to use and is available on macOS, Windows and Linux. With unified-memory GPUs, local generative models really shine.<p>I’d love to hear which features work and which don&#x27;t, what you want to do with it, and what&#x27;s missing. I’m so excited to explore the way designers work tomorrow!<p>I&#x27;ve built all this solo so far and am looking for a co-founder. In the coming year I want to support third-party extensions and animation. Please get in touch if you&#x27;re passionate about this domain.",
+      "title": "Show HN: Stylus – agentic vector graphics editor",
+      "updated_at": "2026-12-24T17:03:00Z",
+      "url": "https://stylus.dev/"
+    }
+  ],
+  "hitsPerPage": 20,
+  "nbHits": 3209,
+  "nbPages": 50,
+  "page": 0,
+  "params": "query=local+LLM&tags=story&hitsPerPage=20&advancedSyntax=true&analyticsTags=backend",
+  "processingTimeMS": 34,
+  "processingTimingsMS": {
+    "_request": {
+      "roundTrip": 20
+    },
+    "afterFetch": {
+      "format": {
+        "highlighting": 1,
+        "total": 1
+      }
+    },
+    "fetch": {
+      "query": 3,
+      "scanning": 29,
+      "total": 33
+    },
+    "total": 34
+  },
+  "query": "local LLM",
+  "serverTimeMS": 36
+}

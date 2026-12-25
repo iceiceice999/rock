@@ -278,7 +278,8 @@ void test('a connection the provider refused is listed as not connected, with it
 
 void test('not signed in: pressing 接続 goes to sign-in, and the detail screen continues with the same ID without pressing again', async (t) => {
   const server = mcpServer();
-  const w = await world(t, { [hostOf(1)]: server, [hostOf(2)]: mcpServer() });
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。売り買いの第 2 段階（marketPhase: 2）で開いて、前と同じ中身を確かめる。
+  const w = await world(t, { [hostOf(1)]: server, [hostOf(2)]: mcpServer() }, { marketPhase: 2 });
   const detailPath = `/noah/ready/agent?id=${encodeURIComponent(familyId(1))}`;
   const { session, ui } = browser(w, `noah-browser:${'a'.repeat(64)}`);
   const page = ui.mount(LIST);
@@ -296,13 +297,14 @@ void test('not signed in: pressing 接続 goes to sign-in, and the detail screen
   // サインインして、詳細の画面へ戻る（同じ tab）。押し直さずに、同じ操作 ID で続く。
   session.user = 'owner-a';
   const calls = ui.calls.length;
-  const detail = ui.mount(DETAIL, { id: familyId(1) });
+  const detail = ui.mount(DETAIL, { id: familyId(1), view: 'market' });
   await detail.flush();
   // 仕事の一覧（この Agent への、前の依頼と成果）は、つなぐ前から読む（サインイン済みの人だけ）。つないだ後に、読み直さない。
   const seen = ui.calls.slice(calls).map((call) => [call.method, call.url.split('?')[0]]);
   const pinCalls = ([, url]) => url === '/api/noah/boards' || url === '/api/noah/pins' || url === '/api/noah/discover/project';
   // task 276: 掲載中の Agent は、予測市場の入口も読む（読むだけ）。「接続」は一番下の帯へ動いたので、計画の読み取りは、ほかの読み取りの後になる。
-  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/point-market'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['GET', '/api/noah/connect-plan'], ['POST', '/api/noah/connect'], ['GET', `/api/noah/connect/${handoff.id}/tools`]]);
+  // 作業票 284: 掲載中の Agent は、応援の合計も読む（GET /api/noah/akira?support=。読むだけ。閉の時は 404 で、何も出さない）。
+  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/point-market'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['GET', '/api/noah/akira'], ['GET', '/api/noah/connect-plan'], ['POST', '/api/noah/connect'], ['GET', `/api/noah/connect/${handoff.id}/tools`]]);
   assert.ok(seen.filter(pinCalls).every(([method]) => method === 'GET'));
   assert.equal(posts(ui)[0].body.id, handoff.id);
   assert.deepEqual([w.rows().length, w.rows()[0].id, w.rows()[0].state, w.rows()[0].owner_id], [1, handoff.id, 'connected', 'owner-a']);
@@ -348,9 +350,10 @@ void test('a handoff is used only for its own agent, only once, and only for ten
 void test('the detail screen: where the input goes is shown before connecting; then the tools; then cutting', async (t) => {
   const tools = [tool('lookup', true, { description: 'Looks up a player.', inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' } } } }), nested('configure'), tool('stats'), tool('publish', false)];
   const server = mcpServer({ tools });
-  const w = await world(t, { [hostOf(1)]: server }, { records: [entry(1, { title: 'Mizan', description: 'Looks up game bans. Second line.', websiteUrl: 'https://mizan.example.com/about' })] });
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。売り買いの第 2 段階（marketPhase: 2）で開いて、前と同じ中身を確かめる。
+  const w = await world(t, { [hostOf(1)]: server }, { marketPhase: 2, records: [entry(1, { title: 'Mizan', description: 'Looks up game bans. Second line.', websiteUrl: 'https://mizan.example.com/about' })] });
   const { ui } = browser(w, 'owner-a');
-  const page = ui.mount(DETAIL, { id: familyId(1) });
+  const page = ui.mount(DETAIL, { id: familyId(1), view: 'market' });
   await page.flush();
   const text = page.text();
   // 名前・提供者・説明（提供者の文のまま）・動く所・料金・道具の数・最後に確かめた日。
@@ -449,10 +452,11 @@ void test('Enzo’s example survives sign-in and prefills only the verified sear
 });
 
 void test('the detail screen: a failure shows its reason and もう一度; pressing again too soon is refused without contacting the provider', async (t) => {
+  // 作業票 297: 作業票 276 の並び（市場のページ）は ?view=market に残った。売り買いの第 2 段階（marketPhase: 2）で開いて、前と同じ中身を確かめる。
   const server = mcpServer();
-  const w = await world(t, { [hostOf(1)]: server });
+  const w = await world(t, { [hostOf(1)]: server }, { marketPhase: 2 });
   const { ui } = browser(w, 'owner-a');
-  const page = ui.mount(DETAIL, { id: familyId(1) });
+  const page = ui.mount(DETAIL, { id: familyId(1), view: 'market' });
   await page.flush();
   server.options.status = 503;
   await page.click('接続');

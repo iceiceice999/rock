@@ -9,7 +9,7 @@ import { AKIRA_TITLE_TERMS } from '../lib/noah-akira-title.ts';
 const MONTH = '2026-12';
 const AGENT = 'noah.agent-x';
 const OPEN = JSON.stringify({ titleOpen: true });
-const LEGACY = JSON.stringify({ titleOpen: true, brokerFeePayer: 'buyer', brokerFeeBps: 300 });
+const LEGACY = { titleOpen: true, brokerFeePayer: 'buyer', brokerFeeBps: 300 };
 const PASS = { J1: 0, J2: 0, J3: 0, J4: 0, J5: 0, J6: 0, J7: 0, J8: 0, J9: 0, J10: 0, J11: 0 };
 
 async function sell(f, owner = 'seller', ref = 'p-first') {
@@ -121,21 +121,22 @@ void test('provisional title: income is held, released to the buyer, and late li
   const formed = await f.store.formStatement({ ownerId: 'fan', cause: 'instant', lineIds: [held.id], offset: false });
   await f.store.simulateCollection(formed.statement.id);
   const before = f.balances();
-  assert.equal(before[`hold:title:${trade.id}`], 900);
+  // 2026-12-11 の本人の決定（買い切りの会社の取り分 0%・決済の実費 36 円は受け取る側）で、900 → 964 などに直した（作業票 220 の表と同じ考え）。
+  assert.equal(before[`hold:title:${trade.id}`], 964);
   await payFee(f, trade.id);
   await act(f, 'buyer', 'title.balance.sent', trade.id);
   await act(f, 'seller', 'title.balance.received', trade.id);
   const after = f.balances();
   assert.equal(after[`hold:title:${trade.id}`], 0);
-  assert.equal(after['person:buyer'], 900);
+  assert.equal(after['person:buyer'], 964);
   const lateStatement = await f.store.formStatement({ ownerId: 'fan', cause: 'instant', lineIds: [late.id], offset: false });
   await f.store.simulateCollection(lateStatement.statement.id);
-  assert.equal(f.balances()['person:buyer'], 1_800);
+  assert.equal(f.balances()['person:buyer'], 1_928);
   assert.equal(f.balances()[`hold:title:${trade.id}`], 0);
   const sold = await f.store.addLine({ ownerId: 'fan', kind: 'purchase', amountMinor: 1_000, reference: 'after-done', label: '買い切り', month: MONTH, creatorOwnerId: 'seller', agentRef: AGENT, instant: true });
   assert.equal(sold.line.creator_owner_id, 'buyer', '名義の記録が勝つ');
   await f.store.refundLine(held.id, 'operator-1');
-  assert.equal(f.balances()['person:buyer'], 900, '終わった後の返金は、買い手の口から');
+  assert.equal(f.balances()['person:buyer'], 928, '終わった後の返金は、買い手の口から（作者の分 964 と実費の分担 36 の 1,000 円を戻す）');
   assert.equal(Object.values(f.balances()).reduce((a, b) => a + b, 0), 0);
   assert.equal((await f.store.audit()).J8, 0);
 });
@@ -187,13 +188,13 @@ void test('the fee payer is fixed at the offer even if the setting changes later
   const f = akiraFixture(t, { rules: OPEN });
   await sell(f);
   const trade = await offer(f, 3_000_000, 600_000);
-  const later = akiraFixture(t, { rules: LEGACY });
+  const later = akiraFixture(t, { testRules: LEGACY });
   void later;
   assert.equal(f.sql.prepare('SELECT fee_payer FROM noah_akira_trades WHERE id=?').get(trade.id).fee_payer, 'seller');
 });
 
 void test('legacy B1: a buyer-pays override keeps the task 217 cycle at 3%', async (t) => {
-  const f = akiraFixture(t, { rules: LEGACY });
+  const f = akiraFixture(t, { testRules: LEGACY });
   await sell(f);
   const trade = await offer(f, 3_000_000, 300_000);
   assert.equal(trade.feeMinor, 90_000);
@@ -350,7 +351,7 @@ void test('same opaque payment mark excludes income and blocks a market buy with
   const mark = 'a'.repeat(64), replacement = 'd'.repeat(64);
   partyMark(f, { owner: 'seller', mark });
   assert.equal(await f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: mark, label: 'Visa 4242', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: mark, label: 'Visa 4242', terms: 'akira-payer-2',
   }), true);
   const beforeChange = await f.store.addLine({
     ownerId: 'fan-0', kind: 'purchase', amountMinor: 1_000, reference: 'snapshot-before-card-change', label: '買い切り',
@@ -362,7 +363,7 @@ void test('same opaque payment mark excludes income and blocks a market buy with
   for (const line of f.sql.prepare("SELECT id FROM noah_akira_lines WHERE owner_id='fan-0'").all()) partyMark(f, { owner: 'fan-0', mark, line: line.id });
   // カードを替えても、current の印だけを差し替え、過去の行の印は残す。
   assert.equal(await f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: replacement, label: 'Visa 1111', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: replacement, label: 'Visa 1111', terms: 'akira-payer-2',
   }), true);
   assert.equal(f.sql.prepare("SELECT active FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(mark).active, 0);
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id=? AND mark=?").get(beforeChange.line.id, mark).n, 1);
@@ -405,11 +406,11 @@ void test('payment marks and ledger snapshots roll back with their owning write'
   f.method('fan-0');
   const first = '1'.repeat(64), second = '2'.repeat(64);
   assert.equal(await f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: first, label: 'Visa 4242', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: first, label: 'Visa 4242', terms: 'akira-payer-2',
   }), true);
   f.hooks.failBatch = (_batch, index) => index === 1;
   await assert.rejects(() => f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: second, label: 'Visa 1111', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: second, label: 'Visa 1111', terms: 'akira-payer-2',
   }), /Synthetic batch failure/u);
   assert.equal(f.sql.prepare("SELECT method_ref FROM noah_akira_people WHERE owner_id='fan-0'").get().method_ref, 'pm_test_old');
   assert.equal(f.sql.prepare("SELECT active FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(first).active, 1);

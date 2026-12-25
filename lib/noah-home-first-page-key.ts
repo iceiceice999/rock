@@ -1,8 +1,10 @@
+import type { NoahDirectoryOrder } from './noah-agent-directory.ts';
+
 /** The first home request key is shared by SSR and the browser hydration path. */
 export function noahHomePageKey(input: {
   q?: string;
   source?: string;
-  order?: 'hot' | 'new';
+  order?: NoahDirectoryOrder;
   cursor?: string;
   lang?: string;
   topic?: string;

@@ -16,8 +16,12 @@ export function noahTeikibinDependencies() {
     db,
     now: Date.now,
     flags: parseNoahTeikibinFlags(config),
+    // 振込の表は、寄港日にだけ出す（docs/noah/pass-cabin-ark-20261213.md の 5.1）。
+    portDaySeed: config.NOAH_PORT_DAY_SEED,
     // 本人の分と有料の差し引きは、300 人の到達を確定した次の月の締めから（docs/noah/trial-300.md の 11 章）。
     trialStartMonth: () => noahTrialStartMonth(db),
+    // こどもの Ark を締めの人数に足すのは、NOAH_ARK_CHILDREN=on の時だけ（作業票 286。既定は閉。開けるのは本人）。
+    arkChildren: config.NOAH_ARK_CHILDREN === 'on',
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
   };
 }

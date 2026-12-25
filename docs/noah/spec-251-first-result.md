@@ -103,6 +103,16 @@ E と F は、同じファイル（`components/noah-pin-home.tsx`、`lib/noah-ag
 
 ### 1.3 先頭の 30 枚（B2）
 
+動く表紙の部分は、2026-12-13 の決定で置き換え（R-noah-home-01。すぐ下の枠の中が今の決まり）。
+
+> **2026-12-13 の本人決定で、この節と 1.4 の「動画を前に」の決まりを置き換えた。** 本人の言葉（21:49）:「gifの動画がついてるものをメインの一番上に集めて、百個ぐらいあると思うけど」。
+> 今の決まり: ホームの既定の一覧（`order === 'hot'`、`source`・`topic`・`q` が無い、`homeVideos=1`）では、**動く表紙のカードを、全部、一番上に集める**。
+> - 動く表紙 = 作者の表紙（`marketplace.cover`）が動画（`video/*`）か GIF（`image/gif`）。または、作者の表紙が無くて、ピンの動画（`pinVideo`。本人が配った動画か、キャラクターの動画）がある。式は `lib/noah-pin-video.ts` の `noahHasMovingCover`（カードの絵 `NoahPinMotion` と同じ見方）。
+> - どの言葉でも（**日本語も**）、登録の有無を問わない。`oneTap` と、割り当ての表の `home: false` では、もう絞らない（`home` の値は表に残す）。
+> - 並べ方は、安定した 2 組の分け方。動く組の中も、ほかの組の中も、今の並び（日本語は下の先頭の列 `noahHomeFrontOrder`、ほかはおすすめの順）のまま。審査者の購入テストは、その後で、今のとおり 1 枚目に置く。
+> - 前に出したカードには `homeVideo: true` の印を付ける（スマホで 1 枚ずつ見る時の並びも、動くカードから始めるため）。カードの見た目は、印では変わらない。
+> - 下の「`lang === 'ja'` の時は、『動画を前に』の処理で前に出すのをやめる」「`oneTap === true` で…`home: false` と書いていないカードだけ」は、2026-12-13 から使わない（記録のために残す）。日本語のスマホの格子では、先頭の 4 枚が横長の動画なら縦長にそろえ、5 枚目の横長の動画は 2 列分で出す（英語のホームと同じ CSS の決まり）。
+
 `data/noah-home-front.json`（Claude が書く）の形:
 
 ```json
@@ -130,6 +140,10 @@ E と F は、同じファイル（`components/noah-pin-home.tsx`、`lib/noah-ag
 
 ### 1.4 動画の表紙（B6）
 
+動く表紙の部分は、2026-12-13 の決定で置き換え（R-noah-home-01。1.3 の枠の中が今の決まり）。
+
+> 2026-12-13 から、ホームで前に出すかどうかは 1.3 の冒頭の決まり（動く表紙は全部、一番上）で決める。下の `home: false` は「ホームで前に出さない」の意味では使わない。
+
 - `lib/noah-assigned-pin-videos.ts` の割り当ての表を、Claude が渡す新しい表（作業票の「動画の付け替え」。この仕様書を渡す時に、ファイル `/tmp/claude-0/s/526911486087/scratchpad/stage2/video-reassign.json` で渡す）のとおりに直す。形は `[{ "asset": "…", "from": "project-…", "to": "project-…", "titleJa": "…", "home": true | false }]`。`asset`・`sourceId`・`publicationId` は変えず、`projectId` だけを `to` に替える。元の行の上のコメント（`// fr-02 · @slatesvideo/mcp-server`）は、新しい相手の名前に直す。
 - 表の 1 行に、日本語の短い題 `titleJa`（省ける）と、`home`（省ける。`false` の時は、ホームで前に出さない・2 列分にしない）を持てるようにする（`AssignedCover` の形に足す）。`noahAssignedPinVideos` が返す物と、カードの `pinVideo` に、`titleJa` を載せる（`NoahPinVideo` の型は `lib/noah-pin-video.ts`。持ち場の外なので、型を足す必要がある時は、`NoahAgentCard` に `pinVideoTitleJa?: string` を足す形にする）。
 - カード（`components/noah-agent-pin.tsx`・`noah-art-motion.tsx`）: 動画の表紙の上に、`titleJa` を重ねて出す（日本語の表示の時だけ）。場所は、今、Agent の名前を重ねている所の上。字の大きさ・色・影は、今の名前の重ね方と同じ値を使う。`titleJa` が無い時は、今のまま。
@@ -154,7 +168,7 @@ Noah の中では頼めない Agent（外で見つかっただけの物）のカ
   5. `lang=xx` は 400。
   6. 続きの頁: `lang=ja` で 1 頁目を読み、その `nextCursor` で 2 頁目を読める。同じ `nextCursor` を `lang=en` で使うと 409。
   7. `introduced`: 系列の無いカードに付き、系列のあるカード・小さな Agent・パッケージには付かない。
-  8. 動画: `lang` が無い時、`oneTap` ではない動画付きのカードは、前に出ない。
+  8. 動画: `lang` が無い時、`oneTap` ではない動画付きのカードは、前に出ない。（2026-12-13 に置き換え: `oneTap` ではないカードも `home: false` のカードも、日本語でも、前に出る。9〜11 を足した: 言葉と登録の有無を問わず動く組が先頭で 2 組の中は今の順、ホームの既定でない一覧は変わらない、続きの頁に重なりも抜けも無い。）
 - 今ある試験のうち、E が直したファイルを読む物が通る。
 
 ## 2. 保存先で止めない・カードの形（A2・A3。担当 F）

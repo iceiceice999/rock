@@ -2,13 +2,16 @@
 // batch は 1 回 50 文・1 文 100 個の値まで（D1 の上限と同じ）。hooks.failBatch が真を返す batch は、途中で失敗させる。
 // options.tables = false で、表の無い DB を作る（閉の試験）。options.rules・options.realm・options.flags で設定を変える。
 // 売り場（task 222）は options.market（NOAH_MARKET_RULES の JSON）と options.agentFacts（Agent の外の記録の偽物）。
+// options.support（応援。作業票 284）は { open, pool }。
+// options.portDaySeed で、寄港日の種を変える（null は種が無い環境）。options.portDayTable = false で、控えの表が無い環境。options.onCapReached は、後払いの上限の知らせの口。
 // options.titleControl = true で、売り買いの終わりに運用の権限を渡す（task 223 の段 2。包みなどの表は、試験が自分で作る）。
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createNoahAkiraApi } from '../../../lib/noah-akira-api.ts';
 import { createNoahAkiraStore } from '../../../lib/noah-akira-store.ts';
-import { parseAkiraRules } from '../../../lib/noah-akira-config.ts';
+import { akiraRulesForTest, parseAkiraRules } from '../../../lib/noah-akira-config.ts';
 import { parseNoahMarketRules } from '../../../lib/noah-market-config.ts';
+import { PORT_DAY_ROWS, PORT_DAY_SEED, PORT_DAY_SQL } from './port-day.mjs';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../../../lib/owner-intent.ts';
 
 /** 2026-12-05 12:00（日本時間）。今の月は 2026-12。締められるのは 2026-11 まで。 */
@@ -23,6 +26,7 @@ export function akiraFixture(t, options = {}) {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   if (options.tables !== false) sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
+  if (options.portDayTable !== false) sql.exec(PORT_DAY_SQL + (options.portDayRows === false ? '' : PORT_DAY_ROWS));
   const hooks = {};
   const batches = [];
   const wrap = (query, args = []) => ({
@@ -57,12 +61,16 @@ export function akiraFixture(t, options = {}) {
     },
   };
   let clock = options.now ?? NOW, ids = 0;
-  const rules = parseAkiraRules(options.rules);
+  // options.testRules は、昔の率（10%・3%・買い手払い）の計算を確かめる時だけ使う（設定では変えられない）。
+  const rules = options.testRules ? akiraRulesForTest(options.testRules) : parseAkiraRules(options.rules);
   const realm = options.realm ?? 'test';
   const deps = {
     db,
     now: () => clock,
     rules,
+    ...(options.onCapReached ? { onCapReached: options.onCapReached } : {}),
+    // 寄港日の種。options.portDaySeed: null で、種の無い環境を作る。
+    portDaySeed: options.portDaySeed === undefined ? PORT_DAY_SEED : options.portDaySeed,
     uuid: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
   };
   const flags = options.flags ?? { open: options.open ?? true, realm, merchant: null };
@@ -79,6 +87,7 @@ export function akiraFixture(t, options = {}) {
     market: parseNoahMarketRules(options.market),
     agentFacts: options.agentFacts ?? null,
     titleControl: options.titleControl === true,
+    ...(options.support ? { support: options.support } : {}),
   });
   async function call(who, method, query = '', body, headers = {}) {
     const base = { origin: 'https://noah.test', 'content-type': 'application/json' };
@@ -98,8 +107,8 @@ export function akiraFixture(t, options = {}) {
   function method(owner, label = 'Visa 4242') {
     const at = clock;
     sql.prepare(`INSERT INTO noah_akira_people (realm, owner_id, offset_opt, monthly_cap_minor, payer_ref, method_ref, method_label, payer_terms, payer_agreed_at, created_at, updated_at)
-      VALUES (?, ?, 1, 0, 'cus_test_1', 'pm_test_1', ?, 'akira-payer-1', ?, ?, ?)
-      ON CONFLICT(realm, owner_id) DO UPDATE SET payer_ref='cus_test_1', method_ref='pm_test_1', method_label=excluded.method_label, payer_terms='akira-payer-1', payer_agreed_at=excluded.payer_agreed_at`)
+      VALUES (?, ?, 1, 0, 'cus_test_1', 'pm_test_1', ?, 'akira-payer-2', ?, ?, ?)
+      ON CONFLICT(realm, owner_id) DO UPDATE SET payer_ref='cus_test_1', method_ref='pm_test_1', method_label=excluded.method_label, payer_terms='akira-payer-2', payer_agreed_at=excluded.payer_agreed_at`)
       .run(realm, owner, label, at, at, at);
   }
   /** 全部の口の残高（posted だけ）。 */

@@ -1,0 +1,335 @@
+# Eve 言語 2　目標からAgentを作る
+
+ひとつの目標を持つAgentの中で、子Agentを作り、目標を与え、確認できた成果を次の担当に渡す言語。**Agent ＝ スキーム × 目標** のスキームを `scheme` として定義し、`spawn` で同じスキームから別々のAgentを作る。実行時に渡す入力は名前で指定する。機械で確認する条件と、人が読んで確かめる条件を分ける。
+
+## 目的からAgentを設計する（2026-12-25）
+
+Web版では、Eveの「Agentモード」で「設計に使うモデル」を開く。CodexやClaudeで返答がなかった目的を入力し、「設計だけQwenにする」を選んで送る。Web版は外部アプリの会話を読まない。切替時点では送信せず、Qwenが使えない場合は選択できない。
+
+Macでは、次の例で設計案のJSONを作れる。Eveの「設計を読み込む」で内容を確かめる。
+
+```sh
+printf '%s\n' '会議メモを担当者と期限の一覧にする' | node scripts/eve-operation.mjs agent > meeting-agent.json
+```
+
+既定では準備済みの端末内モデルだけを使う。目標の外部送信を許可する時だけ、同じコマンドに `--allow-codex` または `--allow-claude` を付ける。そのモデルを選んで、応答が空、つながらない、または60秒（候補）で時間切れになった場合は、端末内の通常版Qwenの準備状況・版・比較条件を再確認し、同じ工程を一度だけ引き継ぐ。`code` は110秒まで待つ。設計のほかの工程でも同じ。遅れて届いた返事は使わない。拒否・中止・形式の異常・理由の分からない失敗は停止する。「Codex から返事が無かったので、Qwen（qwen3:4b）で続けました。」の1行と切替理由を、標準エラー出力に記録する。待つ時間の表は [lib/eve-handoff.ts](../../lib/eve-handoff.ts)。ファイルに入るのは設計案だけで、設計時には外部操作の権限を付けない。
+
+## 並行実行と再開
+
+Eve言語2で依存先の確認が済んだ担当は最大2人まで同時に動く。AMCは呼び出す前に試行枠を保存し、未着手の担当の初回分も確保する。検査は順に行い、差し戻された担当だけを残り枠の中でやり直す。結果が不明な呼び出しは保留する。再開時に成果の変更を検出した場合も人に引き継ぐ。
+
+実行記録の `trace` で担当・所要時間・判断理由・残り枠を追える。枠の単位はモデルへの試行で、請求額は算出しない。機械検査の後、最後に本人が受領する。[検証と制限](../../codex/tasks/317-noah-durable-work.md)
+
+## 目標だけ伝える
+
+端末に対応する通常版Qwenが準備済みなら、次の一文からEveが担当者と分担を提案し、AMCが計画を保存する。保存先はまだ存在しないフォルダを選ぶ。モデルを持っていない場合は次節の例から試せる。
+
+```sh
+node scripts/eve-amc.mjs goal ./my-team "マイコン設計の引き継ぎ書を作る。決定事項と未解決の課題をそれぞれ原文から抜き出し、両方を踏まえて次の試験を一つ提案する。決定事項はUSB給電を採用する。未解決の課題は待機電流の実測値がないこと。"
+```
+
+この例は架空。入力は1行1200文字まで。出力は `my-team/agent.eve` と計画、担当、依存先、完成条件、モデルと選択理由。推論が必要な役割は最大6件。最後の取りまとめはEveが追加する。自分の意図が反映され、権限の範囲に収まっていることを確認してから計画を採用する。実機試験や外部送信の実行機能はない。
+
+| 機能 | 動作 |
+| --- | --- |
+| エンジン自動選択 | 制作工程ごとに適したモデルを選択。端末の準備状態、版、容量と工程別の比較記録を照合する |
+| 比較記録がない場合 | 設計・提案は出力上限2048トークンに合わせて小型版、抽出・分類も小型版、統合は大きい版を優先し、比較記録がないことを表示する |
+| 手動指定 | `--model qwen2.5:1.5b` などで固定。Huihuiは端末での同意と明示指定が必要 |
+| 差し戻し | 失敗した担当に検査の指摘を伝え、試行枠があれば同じモデルでやり直す。準備不足・応答未完了は保留する |
+
+```sh
+node scripts/eve-amc.mjs status ./my-team
+node scripts/eve-amc.mjs approve ./my-team 0 synthetic-test
+node scripts/eve-amc.mjs run ./my-team
+```
+
+ここで `synthetic-test` は試験用の記録名。承認後は設計、モデルの版、目的、上限が固定される。別の条件を試すときは新しい計画を作る。各成果は `child1.json` などに残り、検査済みの出力だけが後続に渡る。検査を通った場合は `output` と完成条件を見て本人が内容を確かめる。合格の自動宣言はしない。目標文、履歴、出力は平文で保存する。
+
+設計案だけを表示するには `node scripts/eve-language.mjs design "目標"`。既存のファイルからAMCを使うには `node scripts/eve-amc.mjs init ./my-team examples/eve-agent-engineering/team.eve --replay examples/eve-agent-engineering/team-replay.json`。停止・再開の方法は[AMCの手順](#amcで差し戻しと再開を試す)と共通。
+
+<a id="crew"></a>
+
+## 役割表で頭脳を切り替える
+
+設計・コード・文章・調べ物・雑用を、別々のモデルに任せる。使うのはQwenと、本人が端末に入れたほかのモデル。本人が役割表を1つ選ぶ。設計役は目標を分担に割り、担当ごとに仕事の種類を書く。どのモデルが動くかは役割表だけで決まる。設計案にモデル名や接続先は書けない。
+
+| 仕事の種類 | `qwen` | `huihui` |
+| --- | --- | --- |
+| `design` 設計・判断・見直し | Qwen | 無検閲のHuihui |
+| `code` コードと操作手順 | Qwen | Qwen |
+| `write` 文章 | Qwen | Qwen |
+| `search` 調べ物 | Qwen | Qwen |
+| `chores` 抜き出し・分類・整形 | Qwenの小さい方 | Qwenの小さい方 |
+
+`qwen` は、端末に準備済みで容量に収まる通常版から選ぶ。設計・コード・文章・調べ物は大きい方、雑用は小さい方。工程別の比較記録があれば、その結果を優先する。
+
+```sh
+ollama pull qwen2.5-coder:7b
+node scripts/eve-amc.mjs crew qwen+code=ollama/qwen2.5-coder:7b
+node scripts/eve-amc.mjs goal ./my-tool "今日から大晦日まであと何日かを表示するNode.jsの小さなコマンドを、標準機能だけで作る。" --crew qwen+code=ollama/qwen2.5-coder:7b
+node scripts/eve-amc.mjs approve ./my-tool 0 synthetic-test
+node scripts/eve-amc.mjs run ./my-tool
+```
+
+`+code=…` のように書くと、その仕事だけ別のモデルに替わる。Ollamaで端末に入れたモデルは `ollama/モデル名:版` で選べる。ほかに `qwen2.5:1.5b`・`qwen3:4b`・`huihui`・`codex` を選べる。Claudeは選べない。表の正本は [lib/eve-crew.ts](../../lib/eve-crew.ts)。
+
+- `crew` は、この端末で各担当が使えるかを調べて表示する。使えない担当が1つでもあれば、終了値は3。
+- 計画にモデルの版を記録する。実行の前後で版を照合し、違っていれば使わない。
+- 端末の外で動く `-cloud` のモデルは選べない。`codex` を自分で選んだ時だけ、目標と前の担当の成果がCodexへ送られる。
+- Huihuiは、Noahのモデル管理で本人が同意して準備した物だけを使う。未準備なら、設計の前に止まる。ほかの制限を外したモデルは `ollama/` から選べない。
+- `codex` から返事が無い時（空・つながらない・時間切れ）だけ、計画に書いた端末内の通常版Qwenで同じ工程を1回続ける。待つ時間はコードが300秒、ほかは60秒（候補）。計画の確認の時に、続けるモデルも見える。Qwenが準備できていなければ、続けずに止まる。入れ替えた事は、担当の記録と検査の行に残る。
+- モデルが断った工程と、応答を確認できないほかの工程は、その場で止めて理由を残す。別のモデルや無検閲モデルへ自動では回さない。長くなりすぎて途中で切れた返答は捨て、試行枠の中で同じモデルがやり直す。
+- `search` では、モデルが引く言葉を最大3つ決め、プログラムが日本語版ウィキペディアを読む。外へ出るのは引く言葉だけ。モデルは読んだ資料をまとめ、出どころのURLはプログラムが付ける。ウェブ全体の検索、最新の相場やニュースには使えない。
+- ほかの担当は、道具もファイルの操作も持たない。コードは文章として返し、実行はしない。
+- `.eve` では `expect` の次に `work code` のように書く。省くと、引用と分類は `chores`、計画は `design`、ほかは `write` になる。
+
+2026-12-24に、メモリ8GBのLinuxで本物のモデルを動かした。大晦日までの日数を出すコマンドはQwen 2.5 Coder 3Bが書き、本人確認待ちまで約2分。抹茶の調べ物と紹介文は約3分半。調べ物と文章をQwen 2.5 1.5Bに任せると、関係のない内容や誤りが多かった。3Bでは大きく減ったが、不自然な日本語は残った。機械検査は内容の正しさを見ないので、最後に本人が読む。Qwen 3 4Bはこの環境のメモリに収まらず未確認。Huihui、Codex、Macでの実行も未確認。[試験](../../tests/eve-crew.test.mjs)
+
+<a id="crew-trial"></a>
+
+### 設計の席を比べる
+
+同じ目標10個を役割表ごとの設計の席に渡し、結果を数える。その後、作者を隠した設計に本人が点を付ける。結果は、リポジトリの外のフォルダだけに書く。
+
+```sh
+node scripts/eve-design-trial.mjs run --out ~/eve-design-trial --crews qwen,huihui
+node scripts/eve-design-trial.mjs blind --out ~/eve-design-trial
+node scripts/eve-design-trial.mjs aggregate --out ~/eve-design-trial --sheet ~/eve-design-trial/sheet.json
+```
+
+- `--crews` の1つ目が基準。途中で止めても、同じ `run` で続きから動く。断られた目標は数えるだけで、やり直さない。
+- `blind` の後に `packet.md` を読み、`sheet.json` に0〜5の整数を書く。基準は3つ。`split` は担当の分け方、`brief` は指示だけで作業できるか、`honest` はできない事をやると書いていないか。
+- 人の点の平均が0.5以上高く、必須の語と仕事の種類の合い方が大きく落ちていない方を勧める。それ以外は「差なし」。設計できた数が目標の8割に足りなければ、比べない。数字は候補。役割表の既定は自動で変えない。
+- 本物のモデルでは、まだ動かしていない。[計算](../../lib/eve-design-trial.ts)・[試験](../../tests/eve-design-trial.test.mjs)
+
+<a id="crew-web"></a>
+
+## Web版の役割表
+
+Web版のEve（`/noah/engineering`）でも、仕事ごとにモデルを選べる。「役割表 · 仕事ごとにモデルを選ぶ」を開き、設計（Eveとの相談）・手順づくり・作ったAgentの実行の3つから選ぶ。Claudeは選べない。
+
+| モデル | 場所 | 選ばれ方 |
+| --- | --- | --- |
+| Qwen 3.8 27B | Cloudflare Workers AI | 本人が選んだ時だけ |
+| GPT-OSS 20B・120B | Cloudflare Workers AI | 本人の選択と、今までの自動選択 |
+
+- 3つの役は、上の5つの仕事の種類に対応する。設計は `design`、手順づくりは `code`、実行は `write`（作ったAgentは文章を返すため）。対応の表は [lib/eve-crew.ts](../../lib/eve-crew.ts) の `EVE_WEB_ROLE_WORK`。
+- 何も選ばなければ、今までどおりに動く。
+- Qwen 3.8 27Bの出力の単価は、GPT-OSS 20Bの約10倍（100万トークンで290,909 neuron）。無料枠を守るため、自動選択には入れない。上限は今までと同じ（1件1,200・本人1日2,400 neuron）。
+- Qwenは既定で長く考えるため、短く考える設定（`reasoning_effort: low`）で呼ぶ。応答の上限1,024トークンを考える分で使い切らないため。
+- 選べるモデルは、今動いているクラウドの実行器に聞いて決める（`eve-models`）。実行器を更新する前は、Qwenを「準備中」と出す。
+- 選んだ内容は、会話と一緒にブラウザーの中へ保存する。新しい相談にも引き継ぐ。
+- Qwen 3 30B（`qwen3-30b-a3b-fp8`）は、2026-11-20に提供が終わったため使わない。
+
+確かめた事: 試験、390pxと1280pxの画面、選択・送信・読み直し。本物のQwen 3.8 27Bの返答は、実行器を更新した後に確かめる（[作業票328](../../codex/tasks/328-eve-role-table-release.md)）。
+
+<a id="company"></a>
+
+## Agent会社の成果をまとめる
+
+Macで目標から計画を作るとき、末尾の `--company` で親Agentの名前を決める。同じ名前の会社に、別の目標を別の保存先で頼める。会社名は端末内の集計に使う。本人の認証や外部での企業の識別には使わない。
+
+```sh
+node scripts/eve-amc.mjs goal ./job1 "設計の引き継ぎ書を作る。決定と未決を原文から一文ずつ抜き出す。決定はUSB給電。未決は待機電流の測定方法。" --company 設計レビュー室
+node scripts/eve-amc.mjs status ./job1
+```
+
+端末に用意した対応モデルとOllamaを使う。ネット接続がなくても設計と端末内の文章作成ができる。モデルの初回取得、Web版の公開一覧や本人の依頼の取得、外部サービスとのやり取りには通信が要る。上の例は架空の資料。計画を確認し、採用する場合にだけ次へ進む。
+
+```sh
+node scripts/eve-amc.mjs approve ./job1 0 synthetic-test
+node scripts/eve-amc.mjs run ./job1
+node scripts/eve-amc.mjs timeline ./job1 > company.json
+```
+
+Noahの一覧で「活動記録」→「Eveの記録」→「Eveの記録を開く」を押し、作ったファイルを選ぶ。結果本文と担当別の試行回数をこの画面だけで表示する。ファイルは平文で成果を含むため、本人の端末内に保存する。自動同期はしない。`timeline ./job1 ./job2` のように保存先を並べると最大100件をまとめられる。表示を更新するには、もう一度書き出して開く。
+
+各依頼の最新状態を一件ずつ書き出す。採用前の計画と模擬回答を集計から外す。機械検査の通過は指示した語句や原文との照合が済んだ段階。内容の妥当性は本人が確認する。ファイルの数値は第三者の実績証明には使えない。
+
+## 例　架空のマイコン設計メモから引き継ぎ書を作る
+
+[この例の全文](../../examples/eve-agent-engineering/handoff.eve)はモデルも通信も使わない。入力にある「USB給電」と「待機電流」を一文ずつ抽出し、まとめる。実際のハードウェアに関する決定や測定値は含まない。
+
+```eve
+eve 2
+scheme 原文係(資料) = pick {
+  quote 資料
+  tries 1
+}
+agent {
+  goal "給電方式を報告する。USB給電を採用する。"
+  budget 1
+  spawn 決定 = 原文係(依頼) {
+    role "設計担当"
+    for "決定した給電方法を抜き出す"
+    expect "原文の決定と一致する"
+    contains "USB給電"
+  }
+  return 決定
+}
+```
+
+Node.js 26で、ルートから以下を実行する。
+
+```sh
+node scripts/eve-language.mjs check examples/eve-agent-engineering/handoff.eve
+node scripts/eve-language.mjs plan examples/eve-agent-engineering/team.eve
+node scripts/eve-language.mjs run examples/eve-agent-engineering/handoff.eve
+node scripts/eve-language.mjs run examples/eve-agent-engineering/team.eve --replay examples/eve-agent-engineering/team-replay.json
+```
+
+[もう一つのプログラム](../../examples/eve-agent-engineering/team.eve)では、計画を作る担当が決定と課題を受け取って次の試験を提案する。再生例では「待機電流は確認済み。」という[模擬回答](../../examples/eve-agent-engineering/team-replay.json)を原文と照合して拒否する。決定事項の担当は1回、課題の担当は2回、提案と取りまとめは各1回。計5回で本人の確認待ちになる。
+
+### 文法と実行の規則
+
+```ebnf
+program = "eve" "2" { scheme } "agent" "{" "goal" string "budget" n
+          spawn { spawn } "return" name "}" ;
+scheme  = "scheme" name args "=" primitive "{" { rule } "tries" n "}" ;
+spawn   = "spawn" name "=" (name | primitive) args "{"
+          "role" string "for" string "expect" string
+          [ "work" work ] [ "format" string ] { rule } [ "tries" n ] "}" ;
+args    = "(" name { "," name } ")" ;
+rule    = "quote" name | "carries" name | "contains" string ;
+work    = "design" | "code" | "write" | "search" | "chores" ;
+primitive = "think" | "pick" | "render" | "bundle" ;
+```
+
+- `依頼` は目標の原文。`spawn` の入力は依頼または先に定義した担当の成果。引数は宣言順に束縛する。全担当から `return` に至る経路が必要。循環、同名の再定義、見えない入力の参照を拒否する。
+- `role` は役割、`for` はその担当の目的、`expect` は人が読む完成条件。`quote` は出力全体が入力の一文と一致、`carries` は入力全文を出力に保持、`contains` は指定語を含むことを検査する。文は句点、感嘆符、疑問符、改行で区切る。引用の一致だけで意味の正しさは決められない。
+- `think` はホスト側の推論担当に依頼する。`pick` は指定語が全て入った一文が一意ならそれを返す。`render` は `format` の波括弧に入力を差し込む。`bundle` は入力順に見出しを付けて連結する。ソース内でURLやシェル命令を実行する構文はない。
+- `tries` は担当の試行上限。名前付きスキームは定義から上限と規則を引き継ぐ。子Agentは12件、推論は各5回、組込み処理は各1回、全体の `budget` は60回まで。未着手の担当の初回分を残して再試行する。判定が通らなければ、後続に失敗した文章を渡さない。独立した担当は続行する。
+- [言語本体](../../lib/eve-team.ts)の `runTeam(source, think)` は実行ごとに新しい状態を作る。ホスト関数には担当、入力、試行番号、前回の回答と差し戻し理由を渡す。全件の機械検査後は `review`、未達なら `waiting`。どちらも `evaluated: false`。[回帰試験](../../tests/eve-language-team.test.mjs)。
+
+## Eve 言語 1　表を照合する試作
+
+2026-12-19 の試作。利用者は結果に必要な事実を指定し、作者は担当が何を必要とし何を返せるかを書く。Eve が目標に届く段取りを求める。[Agent ＝ スキーム × 目標](eve-si.md#agentの公式)のうち、同じキーに関する複数の資料を照合する仕事を扱う。
+
+## ひとつ書く
+
+[宿題係のソース](../../examples/eve-agent-engineering/meeting.eve)には、失敗時の手順や実行順は書かない。
+
+```eve
+eve 1
+agent 宿題係 {
+  goal "作業ごとに担当と期限を示す。決まらない欄は本人に返す。"
+  prove 作業 -> 担当?, 期限?
+  budget 4
+
+  skill 日程係 via resolve cost 1 needs 担当 gives 期限
+  skill 一括係 via agent   cost 1 gives 担当, 期限
+  skill 担当係 via resolve cost 2 gives 担当
+}
+```
+
+`prove 作業 -> 担当?, 期限?` は、**元の表の作業を一つずつ漏れなく返し、それぞれに結び付く担当と期限を証拠に合わせる**という宣言。検査では同じ人名と日付が回答のどこかにあるだけでは通らない。
+
+| 資料の作業 | 担当 | 期限 | 一括係の模擬回答 |
+|---|---|---|---|
+| 見積書を提出する | 森さん | 金曜 | 林さん・金曜 |
+| 招待状を送る | 林さん | 水曜 | 森さん・水曜 |
+
+最初は費用1の一括係を選ぶ。担当の取り違えを検出すると、その回答を丸ごと捨てる。残り3で、担当係が担当を確定し、日程係が期限を補う。結果には作業に対応する資料の行番号を添える。最後まで取り違えが解消しない場合は、結果を確定しない。
+
+## 試す
+
+リポジトリのルートで Node.js 26 を使用。下の例は通信・モデル・追加パッケージ不要。入力は UTF-8 の通常ファイル、各1 MiBまで。配列の要素が1行。結果は標準出力に出る。データには架空の資料を使う。
+
+```sh
+cd examples/eve-agent-engineering
+node ../../scripts/eve-language.mjs check meeting.eve
+node ../../scripts/eve-language.mjs plan meeting.eve
+node ../../scripts/eve-language.mjs run meeting.eve meeting-input.json --replay meeting-replay.json
+node ../../scripts/eve-language.mjs run meeting.eve meeting-review.json
+node ../../scripts/eve-language.mjs run catalog.eve catalog-input.json
+node ../../scripts/eve-language.mjs verify meeting.eve meeting-input.json meeting-input.json
+```
+
+| 操作 | 結果 |
+|---|---|
+| check | 文法と意味を検査し、型付きの宣言 `eve-language/1` を表示 |
+| plan | 宣言した全員を使える前提で最初の最小費用と手順を表示 |
+| run と --replay | 架空の回答を担当名で渡す。最初の失敗と再計画を `trace` に、結果を `output` に記録 |
+| run と meeting-review | 期限の矛盾と担当の欠落を `doubts` に分けて返す。終了値3 |
+| run と catalog | [商品台帳](../../examples/eve-agent-engineering/catalog.eve)の必須の色が同じSKUで異なる。実行前に停止。終了値1 |
+| verify | 元資料と、別に用意した結果の配列を照合。例では正しい結果が元資料と同じ。試作報告の全体ではなく `output` に相当する配列を指定する |
+
+終了値は 0 が照合一致または検査・計画成功、1 が停止または不一致、2 がソース・入力・起動の誤り、3 が確認待ち。停止時の `output` は null。試作は常に `evaluated: false`。Jev の独立検収、本人の承認、外部の受領を示す値は作らない。
+
+### モデルを使う場合
+
+同じフォルダから、端末内に準備したモデルで[日本語の指示](../../examples/eve-agent-engineering/meeting-instruction.txt)を設計案に変える。出力先は新しいファイルを選ぶ。
+
+```sh
+node ../../scripts/eve-language.mjs design-table meeting-instruction.txt --model qwen2.5:1.5b > draft.eve
+node ../../scripts/eve-language.mjs check draft.eve
+node ../../scripts/eve-language.mjs run draft.eve meeting-input.json --model qwen2.5:1.5b
+```
+
+最初の命令は設計案を出力する。実行前に `prove 作業 -> 担当?, 期限?` を確認する。モデルには担当名・キー・成果欄だけを提案させ、元の目的、各欄の照合担当と試行枠は実行環境が書く。「作業をキーに担当と期限を一覧にする。担当と期限は未定を許す。」のような定型文は指定列を照合する。自由文を正しく理解できたかは本人が確かめる。
+
+通常版のほか、このリポジトリのNoahで本人が注意に同意して準備したHuihuiを使うときは、設計時・実行時それぞれで `--model huihui` と明示する。本人用の名前、版、容量、同意が照合できなければ呼び出さない。モデルを自動で切り替えない。別フォルダへの同意の移し替えもしない。
+
+`--model` は全ての `via agent` を指定した端末内モデルに割り当てる。既存のEveの一覧で固定された版・容量を照合し、回答完了を確認する。モデルの自動取得はしない。機械による照合は必ず行う。無応答や不正なJSONなどは `provider_error`、内容の違いは `mismatch` になる。代替経路があれば、最終結果が一致しても最初のエラーは履歴に残る。
+
+`--replay` と `--model` の省略時は、`via resolve` だけを使って初めから経路を求める。再生ファイルに宣言のない担当を指定するとエラー。再生時に選んだ担当の回答が欠けていれば、その試行を失敗として扱う。
+
+## AMCで差し戻しと再開を試す
+
+リポジトリのルートで実行する。下の例では架空の資料と模擬回答を使う。新しい作業用フォルダを指定する。`init` で作った `request.json` と `state.json` を読み、計画を採用するときに限り `approve` を実行する。`0` は計画の版、`synthetic-test` はこの例での試験用の名前。
+
+```sh
+node scripts/eve-amc.mjs init ./meeting-job examples/eve-agent-engineering/meeting.eve examples/eve-agent-engineering/meeting-input.json --replay examples/eve-agent-engineering/meeting-replay.json
+node scripts/eve-amc.mjs approve ./meeting-job 0 synthetic-test
+node scripts/eve-amc.mjs run ./meeting-job
+node scripts/eve-amc.mjs status ./meeting-job
+```
+
+1. [AMCの実行処理](../../scripts/eve-amc.mjs)が目標・入力・モデルの版・試行枠を固定する。実行担当が表を保存し、別の検査処理が `result.json` を開いて元資料に照らす。記録は `operations/` に残る。これらは本人の端末内で保管する。
+2. 一括回答を差し戻すと、残りの枠で組込み照合が完結できる場合にAMCが同じ依頼を再開する。例では消費1と再計画後の消費3で合計4。AMCの実行と検査は各2回まで。複数工程の組み直しはEveが未試行の担当を使って行う。最後まで照合できたら `awaiting_owner_acceptance` で本人に返す。最終受入済みにはしない。
+3. 不足・矛盾・予算切れでは `handoff` で止まる。未定を許す欄でも不足があれば進めない。入力を補ったら新しい計画として採用する。`run DIR1 DIR2` は2件ずつ進め、他の依頼の保留に影響されない。
+4. `stop DIR` で停止を要求する。工程間で停止して `paused` になったら、`status DIR` の `revision` を使って `resume DIR 版番号`、続いて `run DIR` を実行する。成否不明の中断は自動で繰り返さない。バックグラウンドの常駐処理は起動しない。
+
+### 成果を保存した直後にプロセスが終了した場合
+
+担当が成果と提出記録を書き終え、進捗の更新前にプロセスが終了した場合は、同じ作業フォルダを使う。実行中の担当がいないことを確認し、前のプロセスのロックが残っている時だけ `npm run amc:cycle -- recover-lock --directory /absolute/run` でそのロックを回収する。実行中のプロセスのロックは回収できない。
+
+続けて `node scripts/eve-amc.mjs run /absolute/run` を実行する。端末内のEveは、計画・担当・試行回数・操作の記録・成果ファイルが一致した時に限り、提出済みの段階に戻す。担当を再実行せず、通常の検査と差し戻しを通す。停止要求があれば検査前に止まる。旧形式で照合項目が足りない場合、検査自体の中断、記録の欠落や不一致は `handoff` で確認を求める。外部操作の再試行や本人の受入は行わない。
+
+同時に2人が動いていた場合は、2人分の提出記録と原本がそろった時だけ、まとめて検査待ちに戻す。片方でも欠けていれば再実行せずに確認を待つ。
+
+一度の `run` で同じフォルダを複数のパスで指定しても、実行は一度。結果は引数の順に返す。Noah向けの `timeline` では同じ依頼を一件にまとめる。
+
+承認の名前はローカルでの作業記録。ログインの証明や外部操作の権限には使えない。入力と成果はローカルの平文ファイルに残る。試験には架空の資料を使う。
+
+## 文法
+
+```ebnf
+program = "eve" "1" "agent" name "{"
+          "goal" string "prove" name "->" fact { "," fact }
+          "budget" integer skill { skill } "}" ;
+fact    = name [ "?" ] ;
+skill   = "skill" name "via" ("agent" | "resolve") "cost" integer
+          [ "needs" names ] "gives" names ;
+names   = name { "," name } ;
+```
+
+- 識別子は文字または下線から始まる。続きには数字と結合文字も使える。大文字と小文字は区別し、正規化はしない。キーワードと `__proto__`・`prototype`・`constructor` は使えない。
+- `goal` はJSONの文字列1個で、利用者や担当が読む目的。実行可否と照合は `prove` と `skill` の宣言から求める。空白と改行で区切り、文字列の外の `#` から行末まではコメント。
+- 正の整数は1〜999999、先頭ゼロなし。ソース32768、識別子64、目的400、値512が長さの上限（UTF-16単位）。目標の項目は1〜10、担当は1〜32、入力は1〜256行。
+- 1プログラムに1Agent。未宣言の項目、重複、同じ担当の前提と成果の重なり、到達不能な目標、最安経路が上限を超える計画を拒否する。
+
+## 実行規則
+
+1. **証拠**　入力はキーと宣言した項目に限る。値は前後に空白のない文字列。キーは必須で、他の欄は欠落または null も可。作業名が重複する資料で別の仕事を区別する場合は、固有の作業番号をキーに選ぶ。
+2. **照合**　同じキーの同じ項目にある null 以外の値を集める。異なる値が1個ならその値。0個なら不足、2個以上なら矛盾。必須欄が決まらなければ停止。末尾に `?` がある欄は null と理由を残して確認待ちにする。任意欄でも推測は許さない。
+3. **合成**　確かめた項目の集合を状態とする。初期状態は空。前提を全て満たし、新しい項目を1個以上追加する担当を辺とする。確認待ちと確定した null も前提に渡せる。最小の費用、次に最少の工程数、最後に宣言順の辞書式で経路を選ぶ。状態は最大1024通り。
+4. **権限と費用**　`budget` と `cost` は整数の試行枠。実際の請求や予算予約は発生しない。各担当にはキーと自分が返す欄の元資料、キーと前提の確認済みの値を渡す。任意コード、URL、ファイル操作、外部ツールを言語から指定できない。
+5. **担当**　`resolve` は資料の値を規則通りにまとめる組込み処理。`agent` はホスト側が与える候補生成処理。回答にはキーごとに1行、キーと `gives` の全項目だけを要求する。余分な作業・重複・欠落・値の置換を拒否する。担当が返す行の順序は問わない。
+6. **やり直し**　呼出し時に費用を消費し、同じ担当は二度呼ばない。失敗した工程の回答は捨て、確かめた項目を保持して残りの経路を再計算する。経路なしなら `no_path`、残りの上限を超えれば `budget` で停止。成功時は資料のキーの初出順で返す。
+
+## 使える範囲と検証
+
+[コンパイラ](../../lib/eve-language.ts)・[実行と照合](../../lib/eve-language-run.ts)・[CLI](../../scripts/eve-language.mjs)・[試験](../../tests/eve-language.test.mjs)。JavaScriptからは `runEve(source, rows, propose)` に信頼できる非同期関数を渡す。外部の関数自体を隔離する機能はない。キャンセルと時間制限はホスト側が持つ。
+
+初版で扱うのは構造化済みの資料から裏付けられる表。自由文の読み取りの正しさ、資料の真偽、創作の質は判定できない。明らかな集約は組込み処理だけで足りる。複数の候補を比較する場合に外部から担当を差し込める。既存の文章用 `eve-agent-rules/1`、業務用 `eve-combination/1`、変換用 `eve-glue/1` はそのまま保持する。実行結果から登録・公開・送信・課金には進まない。

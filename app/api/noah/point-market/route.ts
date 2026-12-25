@@ -2,11 +2,17 @@ import { env } from 'cloudflare:workers';
 import { database } from '@/lib/fund-store';
 import { esimCloudAccessStore, esimCloudRequestToken } from '@/lib/esim-cloud-access';
 import { createNoahPointMarketApi } from '@/lib/noah-point-market-api';
+import { noahForecastPrizeDependencies } from '@/lib/noah-forecast-prize-server';
+import { noahMarketPhase } from '@/lib/noah-market-phase';
 
 function handle(request: Request) {
   const db = database();
   return createNoahPointMarketApi({
     db,
+    // 予測の賞（作業票 287）。NOAH_FORECAST_PRIZES=on の時だけ。
+    prizes: noahForecastPrizeDependencies(db),
+    // 売り買いの段階（作業票 297）。NOAH_MARKET_PHASE=2 の時だけ第 2 段階。ほかは第 1 段階で、買う注文を 409 で断る（手放すのは通す）。
+    phase: noahMarketPhase((env as unknown as Record<string, string | undefined>).NOAH_MARKET_PHASE),
     authenticate: async () => {
       const token = esimCloudRequestToken(request);
       if (!token) return null;

@@ -1,5 +1,6 @@
 import { replayTigerCoins, TIGER_DEVICE, tigerMonthLimit } from '../../lib/noah-tiger-reward.ts';
 import { eveChat } from './eve-chat.mjs';
+import { eveCloudModels } from '../../lib/eve-personal-build.ts';
 import { grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState, verifyTigerClaim } from './tiger-reward.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, NOAH_FREE_CLOUD_LIMITS, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, isNoahPersonalModel, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
@@ -37,6 +38,7 @@ export default {
     if (typeof key !== 'string' || key.length < 32 || await noahCloudDigest(request.headers.get('authorization') ?? '') !== await noahCloudDigest(`Bearer ${key}`)) return json({ error: 'unauthorized' }, 401);
     try {
       const body = await read(request);
+      if (body?.action === 'eve-models') return json({ models: env.NOAH_CLOUD_MODE === 'free' ? eveCloudModels : [] });
       if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
       if (['owner-usage', 'tiger-ticket', 'tiger-claim', 'character-grant'].includes(body?.action)) {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);
@@ -66,6 +68,13 @@ export default {
     } catch { return json({ error: 'runtime_unavailable' }, 503); }
   },
 };
+
+/**
+ * Cabin（作業票 285）を持つ人の 1 日の回数。Noah（Sites）が、席を持つ人の実行にだけ添える（range.dailyRuns）。
+ * 1〜1000 の整数の時だけ使い、本人の 1 日の回数の上限を「今の上限と、この数の大きい方」にする（せまくしない）。
+ * 全体の 1 日の回数・同時に動く数・ニューロンの上限は、変えない。range.priority は、まだ使わない（受付の順番を持たないため）。
+ */
+const cabinDailyRuns = (value) => (Number.isSafeInteger(value) && value >= 1 && value <= 1000 ? value : null);
 
 /** Serial global admission prevents anonymous owners from bypassing the finite operator budget. */
 export class NoahCloudBudget extends DurableObject {
@@ -135,7 +144,7 @@ export class NoahCloudBudget extends DurableObject {
         return json({ ok: true });
       }
       if (state.leases[input.id]) return json({ ok: true });
-      if (Object.keys(state.leases).length >= limits.concurrent || (input.mode === 'run' ? state.jobs >= quota.dailyJobs || (state.owners[input.owner] ?? 0) >= quota.ownerDailyJobs : state.probes >= 100)) return json({ error: 'クラウドの利用枠が埋まっています。時間をおいて再試行してください。' }, 429);
+      if (Object.keys(state.leases).length >= limits.concurrent || (input.mode === 'run' ? state.jobs >= quota.dailyJobs || (state.owners[input.owner] ?? 0) >= Math.max(quota.ownerDailyJobs, cabinDailyRuns(input.ownerDailyJobs) ?? 0) : state.probes >= 100)) return json({ error: 'クラウドの利用枠が埋まっています。時間をおいて再試行してください。' }, 429);
       // 無料のクラウド: 1 件の上限の分を取り置けるかで受け付ける（全体の 1 日・本人の 1 日）。
       if (free && input.mode === 'run') {
         const leases = Object.values(state.leases);
@@ -197,7 +206,7 @@ export class NoahCloudConnection extends DurableObject {
       }
       if (input.action === 'start') {
         if (!noahCloudId(input.jobId) || typeof input.prompt !== 'string' || !input.prompt.trim() || new TextEncoder().encode(input.prompt).length > limits.promptBytes) return json({ error: '依頼は12,000バイト以内で入力してください。' }, 400);
-        const start = { action: 'start', owner: input.owner, id: input.jobId, mode: 'run', profile: input.profile, prompt: input.prompt, receipt: input.receipt, purpose: input.purpose, project: input.project, model: input.model, personalAgentId: input.personalAgentId, trial: input.trial };
+        const start = { action: 'start', owner: input.owner, id: input.jobId, mode: 'run', profile: input.profile, prompt: input.prompt, receipt: input.receipt, purpose: input.purpose, project: input.project, model: input.model, personalAgentId: input.personalAgentId, trial: input.trial, ...(cabinDailyRuns(input.range?.dailyRuns) ? { ownerDailyJobs: input.range.dailyRuns } : {}) };
         if (state?.jobs.includes(input.jobId)) {
           // A remembered ID must never recreate an expired or never-admitted job.
           if (!await fetchJob(input.jobId)) return json({ error: 'この依頼IDでは実行を再開できません。新しい依頼として送信してください。' }, 409);
@@ -240,7 +249,7 @@ export class NoahCloudJob extends DurableObject {
         if (previous) return previous.fingerprint === fingerprint ? json(this.view(previous)) : json({ error: '同じ依頼IDの内容は変更できません。' }, 409);
         if (input.receipt !== undefined && (typeof input.receipt !== 'string' || !/^[\w-]{40,2048}$/.test(input.receipt))) return json({ error: 'invalid_receipt' }, 400);
         if (input.trial && Date.now() >= input.trial.expiresAt) return json({ error: 'この実行枠の受付期限を過ぎました。', trialNotStarted: true }, 409);
-        const budget = await rpc(this.env.BUDGET.getByName('global'), { action: 'admit', id: `${input.owner}:${input.id}`, owner: input.owner, mode: input.mode });
+        const budget = await rpc(this.env.BUDGET.getByName('global'), { action: 'admit', id: `${input.owner}:${input.id}`, owner: input.owner, mode: input.mode, ...(cabinDailyRuns(input.ownerDailyJobs) ? { ownerDailyJobs: input.ownerDailyJobs } : {}) });
         if (!budget.ok) {
           if (!input.trial) return budget;
           const error = await budget.json();

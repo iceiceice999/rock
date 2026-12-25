@@ -51,13 +51,16 @@ void test('wake verifies timestamp, exact body, path and Origin before flags or 
   const f = fixture(t, async (url, init) => { if (new URL(url).hostname === 'agent-1.example.com') return agent.fetch(url, init); calls++; assert.equal(new URL(url).hostname, 'registry.modelcontextprotocol.io'); return page([entry(1)]); });
   const signature = await noahWakeSignature(key, String(NOW));
   const request = (overrides = {}) => new Request('https://noah.test' + (overrides.path ?? '/api/noah/intake/tick'), { method: 'POST', body: overrides.body ?? '{}', headers: { 'x-noah-time': String(NOW), 'x-noah-signature': signature, ...overrides.headers } });
-  const tick = createIntakeTick(depsFor(f));
+  let recoveries = 0;
+  const packageSweep = async () => { recoveries++; return { claimed: 0, errors: 0 }; };
+  const tick = createIntakeTick(depsFor(f, { packageSweep }));
   assert.equal((await tick(request({ headers: { Origin: '' } }))).status, 403);
   for (const overrides of [{ body: '{ }' }, { body: '{"url":"https://evil.test"}' }, { path: '/different' }, { headers: { 'x-noah-time': String(NOW - 120001) } }, { headers: { 'x-noah-signature': 'a'.repeat(64) } }]) assert.equal((await tick(request(overrides))).status, 401);
   assert.equal((await createIntakeTick(depsFor(f, { wakeKey: undefined }))(request())).status, 401);
   assert.deepEqual(await (await tick(request())).json(), { disabled: true }); assert.equal(f.queries.length, 0); assert.equal(calls, 0);
-  const enabled = createIntakeTick(depsFor(f, { flags: parseNoahFlags({ NOAH_PATROL_ENABLED: 'true' }) }));
-  const response = await enabled(request()); assert.equal(response.status, 200); assert.deepEqual(await response.json(), { pages: 1, seen: 1, changed: 1, more: false, probe: { probes: 1, ok: 1, authRequired: 0, unreachable: 0, rateLimited: 0, skippedHost: 0, toolsChanged: 0 } }); assert.equal(calls, 1);
+  assert.equal(recoveries, 0);
+  const enabled = createIntakeTick(depsFor(f, { packageSweep, flags: parseNoahFlags({ NOAH_PATROL_ENABLED: 'true' }) }));
+  const response = await enabled(request()); assert.equal(recoveries, 1); assert.equal(response.status, 200); assert.deepEqual(await response.json(), { pages: 1, seen: 1, changed: 1, more: false, probe: { probes: 1, ok: 1, authRequired: 0, unreachable: 0, rateLimited: 0, skippedHost: 0, toolsChanged: 0 } }); assert.equal(calls, 1);
   assert.deepEqual(agent.log.map(r => r.rpc), ['initialize', 'notifications/initialized', 'tools/list']);
 });
 void test('flag parsing preserves safe defaults and flags malformed overrides for review', () => {

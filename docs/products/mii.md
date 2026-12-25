@@ -6,8 +6,21 @@ miiの構造、短編、配線図、通信、火災警報、研修の比較試�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-22 [距離計と慣性センサーの記録をMacで確認する手順](../structure/01-mii.md#usb-lidar)を追加。作業票322。保存データから観測の下書きを作る試験。実機での距離精度は未確認。
+
+- 2026-12-21 [Cardputer ADVの仕事](../../codex/tasks/318-eve-monthly-orders.md)で月70万円の試算とUSB経由の公開案件を実機で確認。本体単独の募集取得はWi-Fi接続待ち。
+
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-14 [クラウド試験の実行番号復元とUSB表示](../mii/design/30-cardputer.md)を実機で確認。
+- 2026-12-14 [miiの電源を切った間の仕事と成果の再取得](../mii/design/30-cardputer.md)を追加。公開サンプル用。
+- 2026-12-14 [Noahの実機試験](../mii/design/30-cardputer.md)でEnter許可とB却下をMacの受信履歴まで確認。
+- 2026-12-14 [CardputerとMacの設計](../mii/design/30-cardputer.md)を追加。登録確認をMacに蓄積し、許可・却下・時間切れを区別。
+- 2026-12-14 [Noahの入力確認とEveの音声通知](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を追加。実機で音声の再生完了とビープ音の受付を確認。
+- 2026-12-14 [青い海の生成不良と再試験](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)を記録。指示変換と画像検査を修正し、Cardputer ADVで描画応答を確認。
+- 2026-12-14 [Eveのローカル選択と画像表示](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)を追加。合成音声から夕景を生成し、実機で画像表示中の応答を確認。
+- 2026-12-14 [Cardputer ADV の表示とEve音声入力](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を追加。Enterを5秒長押ししてMacでHTMLを生成・修正する試作。実機の表示寸法と合成音声による生成を確認。
+- 2026-12-14 [Noah軽量版の実機障害記録](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)を追加。旧版の再起動後の拒否と、専用保存領域への変更後に起きた再登録エラーを記録。2区画への交互保存で実機再起動後の待機と8値を復元。電池運転・元の仕事への同期は未確認。
 - 2026-12-13 [Noah軽量版の測定手順](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を追加。ESP32-S3向けビルド、仮想USBの切断・再接続と同じ仕事への記録を確認。実機への書き込み・電池運転・再接続は未確認。
 - 2026-12-12 [本体の内部設計](../mii/design/29-internal-architecture.md)を改訂。MacとESP32-S3のUSBで108往復が一致。内蔵温度センサーの8件をMacで受信し、Eveの保存からNoahの同じJobの再開と計画取消まで、隔離したローカルD1で確認。
 

@@ -111,6 +111,7 @@ void test('the primary activity route shows remote jobs without reopening retire
     '@/components/noah-my': { default: 'my-agent' },
     '@/components/mii-sensor-workspace': { MiiSensorJob: 'mii-sensor-job' },
     '@/lib/mii-sensor-work': miiSensorWork,
+    '@/lib/noah-port-day-server': { noahPortDayNewsOpen: async () => false },
   };
   const code = ts.transpileModule(readFileSync(new URL('../app/noah/activity/page.tsx', import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const unit = { exports: {} };

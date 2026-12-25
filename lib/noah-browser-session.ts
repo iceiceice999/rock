@@ -11,7 +11,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   if (method === 'GET' && [
     '/api/noah/intake', '/api/noah/pins', '/api/noah/discover', '/api/noah/shelf', '/api/noah/usage', '/api/noah/usage/allowances',
     '/noah/manage/cloud', '/api/noah/connect-plan', '/api/noah/library', '/api/noah/invites',
-    '/api/noah/agents', '/api/noah/public-catalog',
+    '/api/noah/agents', '/api/noah/public-catalog', '/api/eve/earn',
   ].includes(path)) return true;
   if (['GET', 'PUT'].includes(method) && ['/api/noah/feed', '/api/noah/recommendations'].includes(path)) return true;
   // Private source intake shares this browser's owner; review/publish/runner APIs remain excluded. Mac grants and user commands have their own explicit routes.
@@ -27,7 +27,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
     '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/agent-power', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
     '/api/noah/registration', '/api/noah/registration/browser', '/api/noah/identity-fill',
     '/api/noah/data', '/api/noah/learning', '/api/noah/feedback', '/api/noah/boards',
-    '/api/noah/schedules', '/api/noah/push', '/api/noah/oauth', '/api/noah/environment',
+    '/api/noah/schedules', '/api/noah/push', '/api/noah/oauth', '/api/noah/environment', '/api/noah/standing', '/api/noah/trust', '/api/noah/scam-guard',
   ].includes(path)) return true;
   if (method === 'GET' && /^\/api\/noah\/oauth\/callback\/[a-z][a-z0-9_-]{0,39}$/.test(path)) return true;
   if (['GET', 'POST'].includes(method) && /^\/api\/noah\/(connect|ask)\/[A-Za-z0-9._:-]{1,160}$/.test(path)) return true;

@@ -8,7 +8,8 @@ import { createNoahCharacterStore } from '../lib/noah-character-store.ts';
 const migration = readFileSync(new URL('../drizzle/0082_noah_characters.sql', import.meta.url), 'utf8');
 const base = 'https://noah.test';
 const REVIEWER = 'reviewer-1';
-const AT = Date.UTC(2026, 11, 13, 3);
+// 2026-11-24（月の満ち欠けの 1 回りの 1 日目）から 2026-12-24 までが 1 つの期間。AT は、その 5 日目。
+const AT = Date.UTC(2026, 10, 28, 3);
 
 function setup(t, options = {}) {
   const sql = new DatabaseSync(':memory:');
@@ -89,8 +90,8 @@ void test('open: GET shows the characters, odds and today\'s puzzle', async (t) 
   assert.equal(body.odds[0].characters.length, 16);
   assert.ok(Math.abs(body.odds[0].rarities.reduce((a, r) => a + r.rate, 0) - 1) < 1e-12);
   assert.equal(body.puzzle.canDrawToday, true);
-  assert.equal(body.puzzle.dayIndex, 13);
-  assert.equal(body.puzzle.endsAt, Date.UTC(2027, 0, 1));
+  assert.equal(body.puzzle.dayIndex, 5);
+  assert.equal(body.puzzle.endsAt, Date.UTC(2026, 11, 24));
   assert.ok(body.characters.filter((c) => c.track === 'puzzle').some((c) => c.id === body.puzzle.characterId));
 });
 
@@ -107,8 +108,8 @@ void test('puzzle: one piece a day, 409 the second time, nine pieces make the ch
   assert.equal((await f.call('u2', 'POST', { action: 'puzzle.draw' })).status, 200);
   // 毎日引く（rand は 0.5）。14 日目までは、かぶりも出る。15 日目からは出ない。
   let completed = false, duplicates = 0;
-  for (let day = 14; day <= 31 && !completed; day++) {
-    f.state.at = Date.UTC(2026, 11, day, 3);
+  for (let day = 14; day <= 30 && !completed; day++) {
+    f.state.at = Date.UTC(2026, 10, 23 + day, 3); // 期間の day 日目
     const draw = await f.call('u1', 'POST', { action: 'puzzle.draw' });
     assert.equal(draw.status, 200, `day ${day}`);
     if (draw.body.duplicate) { duplicates++; assert.ok(day <= 14); assert.equal(draw.body.granted, NOAH_COIN_NEURONS); assert.equal(draw.body.capped, false); }
@@ -121,10 +122,10 @@ void test('puzzle: one piece a day, 409 the second time, nine pieces make the ch
   assert.equal(f.sql.prepare("SELECT source FROM noah_character_items WHERE owner_id='u1'").get().source, 'puzzle');
   assert.equal(f.state.grants.length, duplicates);
   assert.ok(f.state.grants.every((g) => g.coins === 1 && g.run.startsWith('puzzle:')));
-  f.state.at = Date.UTC(2026, 11, 31, 20);
+  f.state.at = Date.UTC(2026, 11, 23, 20); // 期間の 30 日目
   assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 409, 'a character already held cannot be drawn again');
   // 期間が変わると、新しいパズル。
-  f.state.at = Date.UTC(2027, 0, 1, 1);
+  f.state.at = Date.UTC(2026, 11, 24, 1); // 次の期間の 1 日目
   const next = (await f.call('u1', 'GET')).body.puzzle;
   assert.notEqual(next.characterId, mine.puzzle.characterId);
   assert.equal(next.pieces, 0);

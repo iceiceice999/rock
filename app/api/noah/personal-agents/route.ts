@@ -1,20 +1,30 @@
 import { env } from 'cloudflare:workers';
+import { createNoahAskService } from '@/lib/noah-ask';
+import { noahIntakeDependencies } from '@/lib/noah-intake-server';
 import { database, requestUser } from '@/lib/fund-store';
 import { createNoahPersonalAgentsApi } from '@/lib/noah-personal-agents';
 import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from '@/lib/noah-cloud-contract';
 import { noahProfileStore } from '@/lib/noah-profile-server';
 import { eveShelfServer } from '@/lib/eve-shelf-server';
+import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
+import { eveBuildRecorder } from '@/lib/eve-build-record-server';
+import { noahHandsOpen } from '@/lib/noah-hands-server';
 
 function handle(request: Request) {
   const config = env as unknown as { NOAH_CLOUD_URL?: string; NOAH_CLOUD_KEY?: string };
   return createNoahPersonalAgentsApi({
     authenticate: requestUser,
     db: database(),
+    readMcpAsk: async (owner, id) => (await createNoahAskService(noahIntakeDependencies()).get(owner, id)).body,
     authorizeBuild: async owner => noahProfileStore().authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run',
       await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), true),
     runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 55000 }),
     shelf: eveShelfServer().choose,
+    // Eve の精度の記録（作業票 295）。EVE_BUILD_RECORD が閉なら undefined。
+    buildRecord: eveBuildRecorder(),
+    handsOpen: noahHandsOpen(),
+    oneTapOpen: eveOneTapConfig().open,
   })(request);
 }
 export const GET = handle;

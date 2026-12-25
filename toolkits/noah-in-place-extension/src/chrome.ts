@@ -1,5 +1,7 @@
+import type { NoahInPlaceMakeStore } from '../../../lib/noah-in-place-make.ts';
+
 type Tab = { id?: number; windowId: number; url?: string; active: boolean };
-type Sender = { id?: string; url?: string; tab?: Tab };
+type Sender = { id?: string; url?: string; origin?: string; tab?: Tab };
 type MessageListener = (message: unknown, sender: Sender, respond: (value: unknown) => void) => boolean | void;
 
 export const chrome = (globalThis as unknown as { chrome: BrowserChrome }).chrome;
@@ -11,6 +13,8 @@ interface BrowserChrome {
     onInstalled: { addListener(listener: () => void): void };
     onStartup: { addListener(listener: () => void): void };
     onMessage: { addListener(listener: MessageListener): void };
+    /** manifest の externally_connectable（https://avoado.si/*）の頁からの求め。 */
+    onMessageExternal: { addListener(listener: MessageListener): void };
     sendMessage<T>(message: unknown): Promise<T>;
   };
   action: { onClicked: { addListener(listener: (tab: Tab) => void): void } };
@@ -33,5 +37,5 @@ interface BrowserChrome {
       files: string[];
     }): Promise<Array<{ documentId?: string; result?: T }>>;
   };
-  storage: { local: { set(items: Record<string, unknown>): Promise<void> } };
+  storage: { local: { set(items: Record<string, unknown>): Promise<void> }; session: NoahInPlaceMakeStore };
 }

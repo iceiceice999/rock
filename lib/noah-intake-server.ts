@@ -1,3 +1,5 @@
+import { sweepNoahPackages } from './noah-package-worker';
+import { ownerScopeFor } from './owner-intent';
 import { noahRevenueConfig } from './noah-revenue-operation';
 import { noahAgentDirectory } from './noah-agent-directory-server';
 import { createNoahCloudApi, noahCloudRuntime } from './noah-cloud-api';
@@ -17,6 +19,9 @@ import { readNoahAgentExplanation } from './noah-explanation-source';
 import { noahGeneratedPinsPublic } from './noah-pin-review';
 import { eveCatalogLineageCast, eveCatalogLineageView } from './eve-agent-lineage-catalog';
 import { noahPinTopic } from './noah-pins';
+import { readPoolConfig } from './noah-compute-pool-config';
+import { noahMarketPhase } from './noah-market-phase';
+import { noahDetailExportOpen } from './noah-detail-export';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
@@ -26,6 +31,12 @@ export function noahIntakeDependencies() {
       authorize: noahProfileStore().authorize, receiptKey: config.NOAH_CLOUD_KEY,
       runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY }) }),
     flags: parseNoahFlags(config), wakeKey: config.NOAH_PATROL_WAKE_KEY,
+    // Cabin の箱（task 285）。開いている時だけ、詳細の返事に cabins: true を足す。
+    cabinsOpen: config.NOAH_CABINS === 'on' && readPoolConfig(config) !== null,
+    // 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。'2' の時だけ 2。詳細の返事に marketPhase を足す。
+    marketPhase: noahMarketPhase(config.NOAH_MARKET_PHASE),
+    // 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。'on' の時だけ開く。既定は閉。
+    detailExportOpen: noahDetailExportOpen(config.NOAH_DETAIL_EXPORT),
     explainPublic: config.NOAH_EXPLAIN_PUBLIC === 'true',
     generatedPinsPublic: () => noahGeneratedPinsPublic(config.BUCKET, config),
     explainLabels: config.NOAH_EXPLAIN_LABELS === 'true',
@@ -46,6 +57,11 @@ export function noahIntakeDependencies() {
     // つなげる数を、料金ごとのカードの数にする（切り替え NOAH_PLAN_LIMITS。料金の読み方は、本人が決めるまで置かない。lib/noah-plan.ts）。
     planLimits: { open: parseNoahShelfFlags(config).planLimits, source: noahPlanSource(config) },
     // 棚の、載せるかの見直し（巡回の合図の中で、10 分に 1 回まで。docs/noah/spec-110-shelf.md の 4 章）と、実績の数え直し（UTC の 1 日に 1 回。5 章）。
+    packageSweep: async (): Promise<{ claimed: number; errors: number }> => {
+      const scopes = config.NOAH_REVIEWER_OWNER_SCOPES?.split(',').map(value => value.trim()) ?? [];
+      return sweepNoahPackages({ ...dependencies, shelfFlags: parseNoahShelfFlags(config) },
+        async owner => access.reviewers.includes(owner) || scopes.includes(await ownerScopeFor(owner)));
+    },
     shelfRecheck: async () => { const shelf = createNoahShelfStore({ db: database(), now: Date.now, chains: parseNoahShelfFlags(config).chains }); await shelf.recheckIfDue(); await shelf.rollupIfDue(); },
     providerRecheck: async () => { const provider = createNoahProviderRuntime(dependencies); await provider.sweep(); await provider.checkAvailability(); } };
   return dependencies;

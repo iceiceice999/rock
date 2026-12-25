@@ -94,6 +94,38 @@ export const NOAH_PIN_TOPICS = [
 export type NoahPinTopic = (typeof NOAH_PIN_TOPICS)[number]['id'] | 'other';
 export const NOAH_PIN_TOPIC_LABELS: Record<NoahPinTopic, string> = { ...Object.fromEntries(NOAH_PIN_TOPICS.map((topic) => [topic.id, topic.label])), other: 'いろいろ' } as Record<NoahPinTopic, string>;
 
+// タイムラインのジャンル。既存の分野はカードの色・並べ方と旧リンクに残す。
+export const NOAH_DESIRE_LABELS = {
+  pride: '認められたい',
+  greed: '稼ぎたい',
+  envy: '憧れに近づきたい',
+  wrath: 'モヤモヤを晴らしたい',
+  lust: '恋をしたい',
+  gluttony: 'おいしく食べたい',
+  sloth: '手間を減らしたい',
+} as const;
+type Desire = keyof typeof NOAH_DESIRE_LABELS;
+const byTopic: Record<NoahPinTopic, Desire> = {
+  money: 'greed', media: 'pride', words: 'pride', learn: 'envy', research: 'envy',
+  dev: 'sloth', assist: 'sloth', work: 'sloth', life: 'sloth', data: 'sloth', other: 'sloth',
+};
+
+// タイトルの具体的な目的を優先し、説明、従来の分野の順に補う。提供元や利用者の情報は使わない。
+function desireOf(text: string): Desire | undefined {
+  if (/恋愛|恋人|恋活|婚活|結婚|マッチングアプリ|デートプラン|出会い|片思い|告白|\b(dating|romance|romantic|matchmaking|flirting|love letters?)\b/i.test(text)) return 'lust';
+  if (/レシピ|料理|グルメ|献立|食べ物|食べたい|食事|食材|飲食店|レストラン|栄養|おやつ|\b(recipes?|cooking|foods?|meals?|restaurants?|dining|groceries|nutrition|cuisine|baking)\b/i.test(text)) return 'gluttony';
+  if (/悩み|迷った時|不安|怒り|ストレス|深呼吸|しんこきゅう|瞑想|仲直り|気持ち|メンタル|愚痴|詐欺|トラブル|苦情|クレーム|不具合|\b(stress|anger|anxiety|meditation|breathing|therapy|mental health|complaints?|fraud|scams?|troubleshoot\w*|debug\w*)\b/i.test(text)) return 'wrath';
+  if (/稼ぎ|副業|収入|収益|売上|集客|営業|投資|販売|商談|受託|求人|報酬|\b(sales|revenue|income|profit|investing|investments?|investors?|trading|traders?|finance|jobs|freelance|marketing)\b/i.test(text)) return 'greed';
+  if (/上達|練習|勉強|英会話|スキル|トレーニング|語学|美容|\b(tutor\w*|lessons?|courses?|fitness|workouts?|coaching|practice)\b/i.test(text)) return 'envy';
+  if (/投稿|作品|発信|自己紹介|履歴書|プレゼン|ポートフォリオ|\b(portfolio|resumes?|social media|presentations?|followers?)\b/i.test(text)) return 'pride';
+  if (/自動化|時短|効率化|代行|\b(automate\w*|automation|productivity|scheduling)\b/i.test(text)) return 'sloth';
+}
+
+export function noahDesireGenre(card: {name: string; summary: string; topic: NoahPinTopic}): Desire {
+  return desireOf(card.name) ?? desireOf(card.summary) ?? byTopic[card.topic];
+}
+
+
 /** 英字の語の当たり方: 前は語の切れ目。6 文字以上の語は語幹として後ろを問わず、短い語は後ろも切れ目（api が rapid に、log が catalog に当たらないように）。 */
 const pattern = (word: string) => (/^[\x20-\x7e]+$/u.test(word)
   ? new RegExp(`(?<![a-z0-9])${word.trim().replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}${word.trim().length >= 6 ? '' : '(?![a-z0-9])'}`, 'u')

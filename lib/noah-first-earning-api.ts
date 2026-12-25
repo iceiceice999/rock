@@ -8,13 +8,15 @@ const respond = (body: unknown, status = 200) => Response.json(body, {
 });
 
 export function createNoahFirstEarningApi(deps: {
-  db: Pick<D1Database, 'prepare'>;
+  db: Pick<D1Database, 'prepare'> & Partial<Pick<D1Database, 'batch'>>;
   authenticate: (request: Request) => Promise<string>;
   reviewers: string[];
   open: boolean;
+  /** NOAH_FIRST_EARNING_KEY（32 文字以上）。照合の番号を HMAC にする鍵。無ければ、番号を使う照合だけを 503 で断る。 */
+  evidenceKey?: string | null;
   now?: () => number;
 }) {
-  const store = noahFirstEarningStore(deps.db);
+  const store = noahFirstEarningStore(deps.db, { evidenceKey: deps.evidenceKey });
   return async (request: Request) => {
     if (!deps.open) return respond({ error: '初回の売上の受付は準備中です。' }, 404);
     try {
@@ -26,7 +28,9 @@ export function createNoahFirstEarningApi(deps: {
       if (request.method === 'GET') {
         const target = url.searchParams.get('scope');
         if (target !== null && (!reviewer || !readOwnerScope(target))) return respond({ error: '確認する利用者が見つかりません。' }, 404);
-        return respond({ ownerScope, reviewer, firstEarning: await store.status(target ?? ownerScope) });
+        // アキラ決済の払い出しは、決済の記録から数える（取り消された物は、ここで印も取り消す）。読めない時も、進捗は出す。
+        if (!target || target === ownerScope) await store.recordAkira(owner, ownerScope, (deps.now ?? Date.now)()).catch(() => {});
+        return respond({ ownerScope, reviewer, firstEarning: await store.status(target ?? ownerScope, (deps.now ?? Date.now)()) });
       }
       if (request.method !== 'POST') return respond({ error: '対応しない操作です。' }, 405);
       if (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') return respond({ error: 'Noahの画面から操作してください。' }, 403);
@@ -42,7 +46,7 @@ export function createNoahFirstEarningApi(deps: {
       if (input.action === 'enroll' && review) await store.enroll(target, ownerScope, now);
       else if (typeof input.action === 'string') await store.transition(target, ownerScope, review, input.action, input, now);
       else throw new NoahAgentError('操作を確認してください。');
-      return respond({ ownerScope, reviewer, firstEarning: await store.status(target) });
+      return respond({ ownerScope, reviewer, firstEarning: await store.status(target, now) });
     } catch (error) {
       if (error instanceof NoahAgentError) return respond({ error: error.message }, error.status);
       if (error instanceof SyntaxError || error instanceof TypeError) return respond({ error: '入力形式を確認してください。' }, 400);

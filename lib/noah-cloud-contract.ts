@@ -62,17 +62,20 @@ export function noahCloudSupported(mode?: string): readonly NoahCloudProfile[] {
 export const NOAH_FREE_CLOUD_LIMITS = Object.freeze({ dailyJobs: 60, ownerDailyJobs: 12, modelCalls: 4, outputTokens: 1024, modelInputBytes: 32768, dailyNeurons: 8000, ownerDailyNeurons: 2400, jobNeurons: 1200 });
 export const NOAH_CLOUD_MODEL = '@cf/openai/gpt-oss-20b';
 export const NOAH_CLOUD_REASONING_MODEL = '@cf/openai/gpt-oss-120b';
-export type NoahPersonalModel = typeof NOAH_CLOUD_MODEL | typeof NOAH_CLOUD_REASONING_MODEL;
+/** 本人が選んだ時だけ使う。出力 1 トークンの neuron が 20B の約 10 倍なので、自動選択には入れない。 */
+export const NOAH_CLOUD_QWEN_MODEL = '@cf/qwen/qwen3.8-27b';
+export type NoahPersonalModel = typeof NOAH_CLOUD_MODEL | typeof NOAH_CLOUD_REASONING_MODEL | typeof NOAH_CLOUD_QWEN_MODEL;
 export function isNoahPersonalModel(model: unknown): model is NoahPersonalModel {
-  return model === NOAH_CLOUD_MODEL || model === NOAH_CLOUD_REASONING_MODEL;
+  return model === NOAH_CLOUD_MODEL || model === NOAH_CLOUD_REASONING_MODEL || model === NOAH_CLOUD_QWEN_MODEL;
 }
 /** モデル別の neuron（100 万トークンあたり）。https://developers.cloudflare.com/workers-ai/platform/pricing/ */
 export const NOAH_CLOUD_NEURONS = Object.freeze({ inputPerMillion: 18182, outputPerMillion: 27273, usdPerThousand: 0.011 });
 const reasoningNeurons = { inputPerMillion: 31818, outputPerMillion: 68182 };
+const qwenNeurons = { inputPerMillion: 40909, outputPerMillion: 290909 };
 /** 使ったトークンの neuron（切り上げ）。 */
 export function noahCloudNeurons(inputTokens: number, outputTokens: number, model: NoahPersonalModel = NOAH_CLOUD_MODEL): number {
   const input = Number.isFinite(inputTokens) && inputTokens > 0 ? inputTokens : 0, output = Number.isFinite(outputTokens) && outputTokens > 0 ? outputTokens : 0;
-  const rate = model === NOAH_CLOUD_REASONING_MODEL ? reasoningNeurons : NOAH_CLOUD_NEURONS;
+  const rate = model === NOAH_CLOUD_REASONING_MODEL ? reasoningNeurons : model === NOAH_CLOUD_QWEN_MODEL ? qwenNeurons : NOAH_CLOUD_NEURONS;
   return Math.ceil((input * rate.inputPerMillion + output * rate.outputPerMillion) / 1e6);
 }
 /** モデルを呼ぶ前の、その 1 回の最大の neuron（トークンは 1 バイト以上なので、入力のバイト数を上限にする）。 */
@@ -92,6 +95,10 @@ export function noahCloudDailyNeurons(configured: unknown): number {
 }
 /** 無料の割当が戻る時刻（次の UTC 0 時）を、日本時間の「何時」で言う。 */
 export const NOAH_CLOUD_RESET_TEXT = '日本時間の朝 9 時';
+/** ニューロンの残りで断る時の文（本人の 1 日・全体の 1 日）。受付（services/noah-cloud-agents/worker.mjs）が返し、画面が見分ける。 */
+export const NOAH_CLOUD_OWNER_OUT_TEXT = `今日のあなたの無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。`;
+export const NOAH_CLOUD_ALL_OUT_TEXT = `今日の無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。`;
+export const noahNeuronsOut = (message: unknown): message is string => message === NOAH_CLOUD_OWNER_OUT_TEXT || message === NOAH_CLOUD_ALL_OUT_TEXT;
 export const NOAH_CLOUD_LIMITS = Object.freeze({ seconds: 240, modelCalls: 8, promptBytes: 12000, outputBytes: 131072, modelInputBytes: 131072, outputTokens: 2048, files: 12, fileBytes: 32768, totalFileBytes: 65536, dailyJobs: 50, ownerDailyJobs: 10, concurrent: 2 });
 export function noahCloudProfile(repository: string): NoahCloudProfile | null {
   const normalized = repository.replace(/\.git\/?$/, '').replace(/\/$/, '').toLowerCase();

@@ -2,6 +2,8 @@ import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE, pointMarketHistory, pointMarketHolders, pointMarketQuote } from './noah-point-market.ts';
+import { createNoahForecastPrizeHandler, type NoahForecastPrizeDeps } from './noah-forecast-prize-api.ts';
+import { NOAH_MARKET_PHASE_ERROR, noahMarketOrderAllowed, type NoahMarketPhase } from './noah-market-phase.ts';
 
 const MIN_PEOPLE = POINT_MARKET_MIN_PEOPLE;
 const GRANT_MILLI = POINT_MARKET_GRANT_MILLI;
@@ -28,8 +30,15 @@ export function createNoahPointMarketApi(deps: {
   db: D1Database;
   authenticate: () => Promise<Identity | null>;
   now?: () => number;
+  /** 予測の賞（作業票 287）。無い時・open が偽の時は、今の予測市場のまま（返事に何も足さない）。 */
+  prizes?: NoahForecastPrizeDeps;
+  /**
+   * 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。入口（app/api/noah/point-market/route.ts）は、切り替え NOAH_MARKET_PHASE から渡す（未設定は 1）。
+   * 1 の時は、新しい買う注文を 409（market-phase）で断る。手放す注文と、前に記録した同じ注文の確かめは通す。渡さない時は 2（この関数だけを試す時の、今までの動き）。
+   */
+  phase?: NoahMarketPhase;
 }) {
-  const { db, authenticate, now = Date.now } = deps;
+  const { db, authenticate, now = Date.now, phase = 2 } = deps;
   const sql = (statement: string, ...args: (string | number | null)[]) => db.prepare(statement).bind(...args);
   const balance = `SELECT COALESCE((SELECT grant_milli FROM noah_point_accounts WHERE owner_scope=?),0) -
     COALESCE((SELECT SUM(CASE
@@ -130,8 +139,21 @@ export function createNoahPointMarketApi(deps: {
     return o;
   }
 
+  const prizes = deps.prizes ? createNoahForecastPrizeHandler(deps.prizes, {
+    db, sql, now, settle,
+    isRelated: async (agent, owner) => !!await sql(related, ...relatedArgs(agent, owner)).first(),
+  }) : null;
+  const prizesOpen = !!deps.prizes?.open;
+
   return async (request: Request) => {
     const url = new URL(request.url);
+    if (url.searchParams.has('prizes')) {
+      if (!prizes || !prizesOpen) return respond({ error: 'not_found' }, 404);
+      try {
+        const identity = await authenticate();
+        return await prizes.handle(request, identity ? await ownerScopeFor(identity.owner) : null);
+      } catch { return respond({ error: 'unavailable' }, 503); }
+    }
     const agent = url.searchParams.get('agentRef');
     if (!agent || agent.length > 400 || Array.from(agent).some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return respond({ error: 'invalid_agent' }, 400);
     try {
@@ -165,6 +187,8 @@ export function createNoahPointMarketApi(deps: {
               activity: lines.slice(-ACTIVITY).reverse().map((line) => ({ side: line.side, quantity: line.quantity, costMilli: line.cost_milli, placedAt: line.placed_at })) };
           })),
           related: await relatedMarkets(agent, at),
+          // 予測の賞の 1 行（作業票 287）。設定が閉じている時は、この項目を返さない。読めない時も返さない。
+          ...(prizes && prizesOpen ? await prizes.line(scope, at).then((line) => ({ prizes: line }), () => ({})) : {}),
         });
       }
       if (request.method !== 'POST') return respond({ error: 'method' }, 405);
@@ -179,6 +203,8 @@ export function createNoahPointMarketApi(deps: {
         if (exists.agent_ref !== agent || exists.month !== order.month || exists.side !== order.side || exists.quantity !== order.quantity || exists.cost_milli !== order.costMilli) return respond({ error: 'conflict' }, 409);
         return respond({ recorded: true });
       }
+      // 第 1 段階は、買う注文を記録しない（同じ注文の確かめは上で済ませた。記録済みの注文は、そのまま recorded を返す）。
+      if (!noahMarketOrderAllowed(phase, order.quantity)) return respond({ error: NOAH_MARKET_PHASE_ERROR }, 409);
       const market = await sql('SELECT * FROM noah_point_markets WHERE agent_ref=? AND month=?', agent, order.month).first<Market>();
       const totals = await positions(agent, order.month);
       if (!market || market.outcome || at >= market.closes_at || !totals || totals.revision !== order.revision) return respond({ error: 'quote_changed' }, 409);

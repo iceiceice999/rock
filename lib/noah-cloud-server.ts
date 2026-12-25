@@ -13,7 +13,8 @@ import {
   NOAH_CLOUD_PROFILES,
 } from './noah-cloud-contract';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent';
-import { eveStepShadowHook } from './eve-step-shadow-server';
+import { eveWorkFinishedHook } from './eve-build-record-server';
+import { noahCabinRangeReader } from './noah-cabin-server';
 import { NoahAgentError } from './noah-agent-upload';
 import {
   createNoahSchedules,
@@ -34,8 +35,10 @@ export function noahCloudDependencies(authenticate = requestUser) {
     freeRuntime,
     firstEarning: config.NOAH_FIRST_EARNING === 'true',
     db,
-    // 影の計算（task 247）。EVE_STEP_PRICE_SHADOW が閉なら undefined。
-    stepShadow: eveStepShadowHook(db),
+    // 影の計算（task 247）と、最初の成果の記録（task 295）。EVE_STEP_PRICE_SHADOW と EVE_BUILD_RECORD が両方閉なら undefined。
+    stepShadow: eveWorkFinishedHook(db),
+    // Cabin の範囲（task 285）。NOAH_CABINS が閉なら undefined（何も読まない）。
+    cabinRange: noahCabinRangeReader(),
     directory: noahAgentDirectory,
     authorize: noahProfileStore().authorize,
     receiptKey: config.NOAH_CLOUD_KEY,

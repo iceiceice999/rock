@@ -6,7 +6,7 @@ import { teikibinFixture, REVIEWER as TEIKIBIN_REVIEWER } from './fixtures/noah/
 import { AKIRA_SQL } from './fixtures/noah/akira.mjs';
 import { parseAkiraRules } from '../lib/noah-akira-config.ts';
 import { createNoahAkiraStore } from '../lib/noah-akira-store.ts';
-import { akiraLineReference, createNoahAkiraLines } from '../lib/noah-akira-lines.ts';
+import { akiraLineReference, createNoahAkiraLines, akiraContractDueAt, akiraContractPlan } from '../lib/noah-akira-lines.ts';
 
 const DAY = 86_400_000;
 const CONSENT = { terms: 'plan-terms-1', agreedAt: 1 };
@@ -14,13 +14,13 @@ const CONSENT = { terms: 'plan-terms-1', agreedAt: 1 };
 function setup(t, options = {}) {
   const tk = teikibinFixture(t);
   tk.sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
-  const rules = parseAkiraRules(JSON.stringify({ creditOpen: options.creditOpen ?? true }));
+  const rules = parseAkiraRules(JSON.stringify({ creditOpen: options.creditOpen ?? true, ...options.rules }));
   const store = createNoahAkiraStore({ db: tk.db, now: tk.deps.now, rules, realm: 'test' });
   const port = options.noTeikibin ? null : { planDeductionFor: tk.store.planDeductionFor, markPaid: tk.store.markPaid };
   const lines = createNoahAkiraLines(store, { db: tk.db, now: tk.deps.now, teikibin: port });
   const method = (owner, cap = 0) => {
     tk.sql.prepare(`INSERT INTO noah_akira_people (realm, owner_id, offset_opt, monthly_cap_minor, payer_ref, method_ref, method_label, payer_terms, payer_agreed_at, created_at, updated_at)
-      VALUES ('test', ?, 1, ?, 'cus_1', 'pm_1', 'Visa 4242', 'akira-payer-1', 1, 1, 1)`).run(owner, cap);
+      VALUES ('test', ?, 1, ?, 'cus_1', 'pm_1', 'Visa 4242', 'akira-payer-2', 1, 1, 1)`).run(owner, cap);
   };
   const balances = () => Object.fromEntries(tk.sql.prepare(`SELECT account, SUM(delta) AS balance FROM (
       SELECT m.to_account AS account, m.amount_minor AS delta FROM noah_akira_moves m JOIN noah_akira_entries e ON e.id=m.entry_id WHERE e.state='posted'
@@ -93,7 +93,8 @@ void test('planDeductionFor gives none, wait, deducted and not_deducted, and the
 });
 
 void test('usage: finished days only, one line per day, over-cap usage is not billed, and mayUse only reads', async (t) => {
-  const { tk, lines, method } = setup(t);
+  // 月ごとの上限の数え方だけを見る。寄港日まで待つ間の、まだ払っていない額の上限は、tests/noah-akira-collect.test.mjs で見る。
+  const { tk, lines, method } = setup(t, { rules: { portDayOnly: false } });
   method('user', 1_000);
   const add = (day, used, extra = {}) => lines.accrueUsage({ ownerId: 'user', kind: 'cloud_usage', day, usedMinor: used, label: 'クラウド', ...extra });
   await assert.rejects(add('2026-12-05', 10), /その日が終わってから/u);
@@ -177,4 +178,13 @@ void test('creator share: the recorded amount only, once; other or voided entrie
   await assert.rejects(closed.lines.creditCreatorShare({ ownerId: 'maker', entryId: 'x'.repeat(10), note: '定期便の作った人の分', actor: 'op' }), /まだ開いていません/u);
   assert.equal(closed.tk.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_entries').get().n, 0);
   assert.equal(closed.tk.sql.prepare("SELECT COUNT(*) AS n FROM noah_teikibin_lines WHERE payout_ref LIKE 'akira:%'").get().n, 0);
+});
+
+void test('eSIM contract day: the day of the contract in Japan time, the last day in short months, the moment itself in the first month', () => {
+  const agreedAt = Date.parse('2026-12-31T00:30:00+09:00');
+  assert.equal(akiraContractDueAt('2026-12', agreedAt), agreedAt);
+  for (const [month, day] of [['2027-01', '31'], ['2027-02', '28'], ['2027-04', '30'], ['2028-02', '29'], ['2027-12', '31']]) {
+    assert.equal(akiraContractDueAt(month, agreedAt), Date.parse(`${month}-${day}T00:00:00+09:00`), month);
+  }
+  assert.deepEqual(['esim', 'esim-800', 'esim-', 'esimulator', 'noah-pro', 'my-esim', null].map(akiraContractPlan), [true, true, true, false, false, false, false]);
 });

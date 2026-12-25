@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { noahCardHref } from '@/lib/noah-project-view';
+import { noahEsimMonthlyYenText } from '@/lib/noah-esim-price';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref, type NoahProblemFilter } from '@/lib/noah-storefront';
 import { useNoahLocale } from './noah-locale';
@@ -80,10 +81,10 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
 }
 
 function Pricing() {
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
   return <section className={styles.pricing} aria-labelledby="noah-esim-offer">
     <p className={styles.status}>{t('提供準備中')}</p>
-    <h2 id="noah-esim-offer"><span>{t('継続利用のeSIM')}</span><strong>{t('月800円')} <small>{t('（予定）')}</small></strong></h2>
+    <h2 id="noah-esim-offer"><span>{t('継続利用のeSIM')}</span><strong>{t('月{yen}円', { yen: noahEsimMonthlyYenText(locale) })} <small>{t('（予定）')}</small></strong></h2>
     <p>{t('初回体験は無料。標準5件のAgent接続枠を検討中です。外部サービスの利用料は別途です。')}</p>
     <div className={styles.pricingActions}>
       <Link href="/noah/esim#conditions">{t('料金・接続条件を見る')}</Link>
@@ -100,7 +101,7 @@ function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onC
     onChoose(filter);
   }
   return <section className={styles.problems} aria-labelledby="noah-problem-title">
-    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">{t('困りごとから選ぶ')}</Link></h2></header>
+    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">{t('困りごとから選ぶ')}</Link></h2><Link href="/noah/cards">{t('Agentの見本帳')}</Link></header>
     <div className={styles.problemGrid}>{NOAH_PROBLEM_FILTERS.map((filter, index) => {
       const Icon = problemIcons[index];
       return <Link key={filter.id} href={noahStoreFilterHref(filter, new URLSearchParams(params))}

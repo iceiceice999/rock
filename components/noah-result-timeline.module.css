@@ -1,0 +1,51 @@
+.feed {
+  --line: var(--noah-theme-line, #dedde1);
+  --muted: var(--noah-theme-muted, #606069);
+  --ink: var(--noah-theme-link, #a14206);
+  color: var(--noah-theme-text, #242329);
+  scroll-margin-top: 96px;
+  margin: 0 auto 16px;
+  max-width: 960px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  padding: 0 4px 10px;
+}
+.feed header, .feed h2, .meta, .feed header a, .feed button, .mark { display: flex; align-items: center; }
+.feed header { flex-wrap: wrap; }
+.feed h2 { gap: 7px; font-size: clamp(1rem, 2.3vw, 1.25rem); margin: 0 auto 0 0; margin-inline-end: auto; margin-inline-start: 0; letter-spacing: -.02em; }
+.feed button, .feed header a, .open { color: var(--ink); font-weight: 600; font-size: .875rem; }
+.feed button, .feed header a { min-height: 44px; min-width: 44px; border: 0; background: none; justify-content: center; text-decoration: none; cursor: pointer; padding: 0 5px; }
+.feed output { display: block; }
+.feed p, .feed output, .source, .meta time { margin: 0; font-size: .875rem; color: var(--muted); line-height: 1.5; }
+.feed ol { list-style: none; margin: 0; padding: 0; }
+.feed li { position: relative; }
+.feed li:not(:last-child)::before { content: ''; position: absolute; inset-inline-start: 24px; top: 42px; bottom: -10px; width: 1px; background: var(--line); pointer-events: none; }
+.feed li a { display: flex; gap: 12px; padding: 10px 8px; color: inherit; text-decoration: none; border-radius: 12px; }
+.feed li a:is(:hover,:focus-visible), .mark { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.mark { flex: none; width: 32px; height: 32px; color: var(--ink); border-radius: 50%; justify-content: center; }
+.content { flex: 1; min-width: 0; }
+.meta { flex-wrap: wrap; gap: 0 12px; }
+.meta strong { min-width: 0; font-size: .9375rem; }
+.meta time { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.text { margin-block: 2px; font-size: 1rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.source { font-size: .8125rem; }
+.open { flex: none; align-self: center; }
+.more { margin: 0 auto; }
+@media (max-width: 480px) {
+  .feed { margin: 0 8px 10px; }
+  .feed li a { gap: 8px; padding-inline-end: 0; }
+  .feed h2 svg { display:none; }
+}
+.feed .plan { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 600; color: var(--ink); text-underline-offset: 3px; }
+
+/* 成果が無い時・読み込みの間の 1 行。枠を出さず、高さは押す所と同じ 44px から（読み直しのボタンが出ても、下の表紙が動かない）。 */
+.line { display: flex; gap: 4px; align-items: center; min-height: 44px; margin-bottom: 8px; border-bottom: 0; padding-bottom: 0; }
+/* 前に成果があった人が読む間。成果の一覧と同じ高さと余白を取る。 */
+.reserved { box-sizing: border-box; }
+.line output { min-width: 0; }
+:is(.line, .reserved) output a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+.line output a:is(:hover, :focus-visible) { text-decoration: underline; }
+.line button { flex: none; }
+.line .more { margin: 0; }
+.feed header h2 a { min-height: 44px; padding: 0; color: inherit; font-size: inherit; font-weight: inherit; }

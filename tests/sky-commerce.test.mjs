@@ -289,6 +289,19 @@ void test('seller onboarding, reviewed offer, checkout and signed payment grant 
   assert.doesNotMatch(JSON.stringify(purchases.data), /sk_test_|whsec_|acct_1/);
 });
 
+void test('rate switch (task 220 step 6): the Stripe path keeps the 10% commission even with the Akira rules at 0%', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const akiraOpen = { ...runtime, NOAH_AKIRA: 'on', NOAH_AKIRA_RULES: JSON.stringify({ takeBps: 0 }) };
+  const checkout = await f.checkout({}, { runtime: akiraOpen });
+  assert.equal(checkout.status, 200, JSON.stringify(checkout.data));
+  const order = f.order(checkout.data.orderId);
+  assert.equal(order.amount_minor, 10_000);
+  assert.equal(order.commission_minor, 1_000);
+  const creation = f.stripe.calls.find((call) => call.path === '/v1/checkout/sessions');
+  assert.equal(creation.parameters.get('payment_intent_data[application_fee_amount]'), '1000');
+});
+
 void test('active SIM/eSIM offer package blocks direct Marketplace checkout on the server', async (t) => {
   const f = await setup(t);
   await f.sell();
@@ -886,7 +899,8 @@ void test('native Akira sandbox registers the recipient, captures only after MCP
   assert.equal(checkout.data.authorized, true);
   orderId = checkout.data.orderId;
   assert.equal(f.order(orderId).amount_minor, 300);
-  assert.equal(f.order(orderId).commission_minor, 30);
+  // 2026-12-11 の本人の決定で、アキラ決済の道の注文の会社の取り分は 0（作業票 220 の表）。Stripe の道は 10% のまま。
+  assert.equal(f.order(orderId).commission_minor, 0);
   const use = { orderId, tool: 'normalize_text', args: { text: ' test ' } };
   assert.equal((await call('agent', use)).status, 403);
   assert.equal((await call('reconcile', { orderId }, { user: 'other' })).status, 404);
@@ -949,5 +963,20 @@ void test('public Akira demo fails closed while eSIM verification is unconfigure
   }), 'checkout', f.db, runtime, f.stripe.fetcher);
   assert.equal(response.status, 503);
   assert.equal((await response.json()).code, 'akira_esim_unavailable');
+  assert.deepEqual(f.stripe.calls, []);
+});
+
+void test('public offers identify the hosted purchase demo while seller reads and writes stay closed', async t => {
+  const f = await setup(t);
+  const { AKIRA_DEMO_ORIGIN } = await import('../lib/sky-akira-demo.ts');
+  const config = { SKY_AKIRA_HOSTED_TEST: 'true', SKY_AKIRA_DEMO_KEY: 'fedcba9876543210'.repeat(4) };
+  const call = method => handleSkyCommerce(new Request(AKIRA_DEMO_ORIGIN + '/api/sky/commerce/seller',
+    { method, headers: {origin: AKIRA_DEMO_ORIGIN} }), 'seller', f.db, config, f.stripe.fetcher);
+  const offers = await handleSkyCommerce(new Request(AKIRA_DEMO_ORIGIN + '/api/sky/commerce/offers'),
+    'offers', f.db, config, f.stripe.fetcher);
+  assert.equal(offers.status, 200);
+  assert.equal((await offers.json()).identity, 'esim');
+  assert.equal((await call('GET')).status, 404);
+  assert.equal((await call('POST')).status, 404);
   assert.deepEqual(f.stripe.calls, []);
 });

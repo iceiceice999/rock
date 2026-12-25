@@ -6,17 +6,19 @@
  * 入口（GET /api/noah/point-market）を 1 回読み、選んでいる月・向き・期間・開いている行・タブを持つ。注文の送り方は、前の部品（noah-point-market）と同じ。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Clock, Link as LinkIcon, ScrollText, Share2, ShieldCheck, Trophy, X } from 'lucide-react';
+import { Clock, Link as LinkIcon, ScrollText, ShieldCheck, Trophy, X } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
 import NoahAgentShare from './noah-agent-share';
 import NoahMarketChart, { type NoahMarketSeries } from './noah-market-chart';
 import NoahMarketTicket from './noah-market-ticket';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { noahProjectHref } from '@/lib/noah-page-routes';
+import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import { noahAgentShareUrl } from '@/lib/noah-agent-share';
 import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE } from '@/lib/noah-point-market';
 import { MARKET_LINE_COLORS, MARKET_RANGES, marketChange24h, marketChips, marketDefaultMonth, marketOutcomeLabel, marketPercent, marketPointsNumber,
   marketPointsText, marketProbability, marketSliceHistory, marketTicketAmounts, marketTicketState, marketUnitPrice,
-  type MarketAction, type MarketItem, type MarketRange, type MarketSide, type MarketView } from '@/lib/noah-market-view';
+  type MarketAction, type MarketItem, type MarketPrizeTop, type MarketRange, type MarketSide, type MarketView } from '@/lib/noah-market-view';
 import styles from './noah-market-detail.module.css';
 
 type Order = { id: string; month: string; side: MarketSide; quantity: number; revision: number; costMilli: number };
@@ -33,10 +35,16 @@ async function readMarket(response: Response): Promise<MarketView> {
   return body;
 }
 
-export default function NoahMarketDetail({ agentRef, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children }: {
-  agentRef: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
+export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon, topic, provider, meta, context, feedback, delivery, action: connectAction, actionNote, children, phase = 2 }: {
+  shareProjectId?: string; agentRef: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
+  /**
+   * 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。1 の時は、チャートと見込みだけを見せ、買うボタン・売り買いのカード・予測の賞の行を描かない。
+   * 受付中の市場に口を持つ人には「手放す」だけを出す（誰も閉じ込めない）。渡さない時は 2（作業票 276 の並びのまま）。
+   */
+  phase?: 1 | 2;
   /** 「市場コンテキスト」の本文（キャラクターの 1 行・分野の行・Agent の説明・原文）。 */
   context: ReactNode;
+  delivery?: ReactNode;
   /** 「口コミ・評価」の中身（今ある口コミ・評価）。 */
   feedback: ReactNode;
   /** 「つなげる」の帯に置く、今の主な操作（接続・依頼する）。 */
@@ -65,8 +73,12 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   const [wide, setWide] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [stuck, setStuck] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState('');
+  const [manualUrl, setManualUrl] = useState('');
+  // 予測の賞（作業票 287）。押した時だけ、上位 10 人を読む。
+  const [prizeOpen, setPrizeOpen] = useState(false);
+  const [prizeTop, setPrizeTop] = useState<MarketPrizeTop[] | null>(null);
+  const [prizeFailed, setPrizeFailed] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const [now] = useState(() => Date.now());
@@ -125,7 +137,11 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   const selectedMonth = month && markets.some((item) => item.month === month) ? month : marketDefaultMonth(markets);
   const market = markets.find((item) => item.month === selectedMonth) ?? null;
   const rowName = (item: Pick<MarketItem, 'month' | 'threshold'>) => t('{month} に {threshold} 人以上', { month: item.month, threshold: item.threshold });
-  const state = marketTicketState({ loading, view: failed ? null : view, market, side, action, units, retry: !!retry });
+  // 第 1 段階: 受付中の市場に口を持つ人だけが、「手放す」を使える。
+  const gated = phase === 1;
+  const holding = (item: MarketItem) => item.open && (item.heldYes > 0 || item.heldNo > 0);
+  const canRelease = gated && markets.some(holding);
+  const state = marketTicketState({ loading, view: failed ? null : view, market, side, action: gated ? 'sell' : action, units, retry: !!retry });
   const dateTime = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Tokyo', dateStyle: 'medium', timeStyle: 'short' });
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Tokyo', dateStyle: 'medium' });
 
@@ -142,6 +158,13 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   const series = seriesOf(lineMarkets);
   const span = domain(series);
 
+  /** 第 1 段階の「手放す」。持っている向きを選び、売却の形でカードを出す。 */
+  function release(item: MarketItem) {
+    if (retry) return;
+    setMonth(item.month); setSide(item.heldYes > 0 ? 'yes' : 'no'); setAction('sell'); setUnits(0);
+    if (!wide) setSheet(true);
+  }
+
   function choose(item: MarketItem, which: MarketSide) {
     if (retry) return;
     setMonth(item.month); setSide(which); setAction('buy');
@@ -150,9 +173,10 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
 
   async function trade() {
     if (!view?.ownerScope || busy) return;
-    const amounts = market ? marketTicketAmounts(market, side, action, units) : null;
+    const act: MarketAction = gated ? 'sell' : action;
+    const amounts = market ? marketTicketAmounts(market, side, act, units) : null;
     const order = retry ?? (market && amounts && state.kind === 'ready'
-      ? { id: crypto.randomUUID(), month: market.month, side, quantity: action === 'buy' ? units : -units, revision: market.revision, costMilli: amounts.costMilli } : null);
+      ? { id: crypto.randomUUID(), month: market.month, side, quantity: act === 'buy' ? units : -units, revision: market.revision, costMilli: amounts.costMilli } : null);
     if (!order) return;
     setRetry(order); setBusy(true); setNotice('');
     try {
@@ -166,17 +190,34 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
     finally { setBusy(false); }
   }
 
+  async function togglePrizes() {
+    const next = !prizeOpen;
+    setPrizeOpen(next);
+    if (!next || prizeTop || !view?.prizes) return;
+    setPrizeFailed(false);
+    try {
+      const response = await fetch(`/api/noah/point-market?${new URLSearchParams({ prizes: view.prizes.month })}`, { credentials: 'same-origin', cache: 'no-store' });
+      const body = response.ok ? await response.json() as { top?: MarketPrizeTop[] } : null;
+      if (!body || !Array.isArray(body.top)) throw new Error('prizes');
+      setPrizeTop(body.top);
+    } catch { setPrizeFailed(true); }
+  }
+
   async function copyLink() {
+    const shareUrl = shareProjectId ? NOAH_PUBLIC_ORIGIN + noahProjectHref(shareProjectId) : noahAgentShareUrl(agentRef);
+    setManualUrl('');
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard');
-      await navigator.clipboard.writeText(noahAgentShareUrl(agentRef));
+      await navigator.clipboard.writeText(shareUrl);
       setCopied(t('このAgentのURLをコピーしました。'));
-    } catch { setSharing(true); setCopied(''); }
+    } catch { setManualUrl(shareUrl); setCopied(''); }
   }
 
   const ticket = <NoahMarketTicket icon={icon} agentName={name} question={market ? rowName(market) : null} view={failed ? null : view} market={market} state={state}
-    side={side} action={action} units={units} busy={busy} notice={notice}
+    side={side} action={gated ? 'sell' : action} units={units} busy={busy} notice={notice} sellOnly={gated}
     onSide={setSide} onAction={(value) => { setAction(value); setUnits(0); }} onUnits={setUnits} onTrade={() => void trade()} />;
+  // 第 1 段階で口を持たない人には、カードの代わりに 1 行だけ出す（設計書 4.1）。
+  const phaseLine = <p className={styles.disclaimer} data-noah-market-phase="1">{t('売り買いは、次の段階で始まります。')}</p>;
   const disclaimer = <p className={styles.disclaimer}>{t('無料ポイントで参加できます。ポイントの購入・換金・譲渡はできません。')}</p>;
   const related = (view?.related ?? []).length > 0 && <section className={styles.related} aria-labelledby="noah-market-related">
     <h2 id="noah-market-related">{t('ほかの Agent の市場')}</h2>
@@ -214,13 +255,13 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
             <h1>{name}</h1>
           </div>
           <div className={styles.titleTools}>
-            <button type="button" className={`${styles.iconButton} ${styles.hit}`} aria-label={t('共有')} aria-expanded={sharing} onClick={() => setSharing((open) => !open)}><Share2 size={18} aria-hidden="true" /></button>
+            <NoahAgentShare id={shareProjectId ?? agentRef} name={name} summary={name} kind={shareProjectId ? "project" : "ready"} compact />
             <button type="button" className={`${styles.iconButton} ${styles.hit}`} aria-label={t('リンクを写す')} onClick={() => void copyLink()}><LinkIcon size={18} aria-hidden="true" /></button>
           </div>
         </header>
         {meta && <div className={styles.meta}>{meta}</div>}
-        {copied && <output className={styles.status}>{copied}</output>}
-        {sharing && <div className={styles.shareBox}><NoahAgentShare id={agentRef} name={name} summary={name} /></div>}
+        {delivery}
+        {manualUrl ? <input aria-label={t('リンクを写す')} readOnly value={manualUrl} onFocus={event => event.currentTarget.select()} style={{ width: '100%', minHeight: 44, boxSizing: 'border-box' }} /> : copied && <output className={styles.status}>{copied}</output>}
 
         {chips.current.length + chips.past.length > 0 && <fieldset className={styles.chips} aria-label={t('月')} data-noah-market-section="months">
           {chips.past.length > 0 && <button type="button" className={`${styles.chip} ${styles.hit}`} aria-expanded={pastOpen} onClick={() => setPastOpen((open) => !open)}>{t('過去')} ▾</button>}
@@ -268,7 +309,9 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
                   <strong>{marketPercent(marketProbability(item))}%</strong>
                   {change && <span className={styles.change} data-direction={change.direction}>{change.direction === 'up' ? '▲' : '▼'} {change.points}%</span>}
                 </div>
-                {item.open ? <div className={styles.rowButtons}>
+                {item.open && gated ? (holding(item) ? <div className={styles.rowButtons}>
+                  <button type="button" className={styles.sideButton} data-side={item.heldYes > 0 ? 'yes' : 'no'} disabled={!!retry} onClick={() => release(item)}>{t('手放す')}</button>
+                </div> : null) : item.open ? <div className={styles.rowButtons}>
                   {(['yes', 'no'] as const).map((which) => <button key={which} type="button" className={styles.sideButton} data-side={which}
                     aria-pressed={item.month === selectedMonth && side === which && action === 'buy'} disabled={!!retry} onClick={() => choose(item, which)}>
                     {which === 'yes' ? t('購入 はい') : t('購入 いいえ')} <b>{marketPointsText(marketUnitPrice(item, which))}</b></button>)}
@@ -290,6 +333,33 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
             {resolvedOpen && chips.past.map((item) => <div key={item.month} className={styles.resolvedRow}><span>{rowName(item)}</span><b>{t(marketOutcomeLabel(item.outcome) ?? '')}</b></div>)}
           </>}
         </div>}
+
+        {gated && phaseLine}
+
+        {!gated && view?.prizes && (() => {
+          const line = view.prizes, prizeText = (prize: { neurons: number; eggTickets: number }) => prize.neurons > 0
+            ? t('ニューロン {neurons}・たまご券 {tickets} 枚', { neurons: prize.neurons.toLocaleString(locale), tickets: prize.eggTickets })
+            : t('たまご券 {tickets} 枚', { tickets: prize.eggTickets });
+          return <section className={styles.prize} data-noah-market-section="prizes" aria-label={t('予測の賞')}>
+            <button type="button" className={styles.prizeLine} aria-expanded={prizeOpen} aria-controls="noah-market-prizes" onClick={() => void togglePrizes()}>
+              <Trophy size={16} aria-hidden="true" />
+              <strong>{line.rank ? t('今月の順位 {rank} 位', { rank: line.rank }) : t('今月の順位 まだありません')}</strong>
+              <span>{t('1 位の賞: {prize}', { prize: prizeText(line.first) })}</span>
+              <span aria-hidden="true">{prizeOpen ? '▴' : '▾'}</span>
+            </button>
+            {prizeOpen && <div id="noah-market-prizes" className={styles.prizeMore}>
+              {prizeFailed ? <p className={styles.quiet} role="alert">{t('順位を読み込めませんでした。')}</p>
+                : !prizeTop ? <p className={styles.quiet}>{t('読み込み中…')}</p>
+                : prizeTop.length ? <ol className={styles.list}>{prizeTop.map((row) => <li key={row.rank}>
+                  <span>{t('{rank} 位', { rank: row.rank })} · {t('+{points} pt', { points: marketPointsNumber(row.gainMilli).toLocaleString(locale) })}</span>
+                  <span>{prizeText(row)}</span>
+                </li>)}</ol> : <p className={styles.quiet}>{t('まだ順位はありません。')}</p>}
+              <p className={styles.quiet}>{t('その月に結果が出た市場で、ポイントが多く増えた順です。取引が 3 件より少ない人と、Agent の関係者は入りません。')}</p>
+              {line.provisional && <p className={styles.quiet}>{t('今の順位です。賞を受け取る人は、月の締めの後に決まります。')}</p>}
+              <p className={styles.quiet}>{t('賞は、ニューロンとたまご券です。現金は出ません。')} {t('ポイントは買えません。')}</p>
+            </div>}
+          </section>;
+        })()}
 
         <section className={styles.section} data-noah-market-section="rules">
           <div className={styles.tabs} role="tablist" aria-label={t('ルール')}>
@@ -341,20 +411,21 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
         {children}
 
         <div className={styles.bar} data-noah-market-section="connect">
-          {!wide && <button type="button" className={styles.barTrade} onClick={() => setSheet(true)}>{t('取引')}</button>}
+          {!wide && (!gated ? <button type="button" className={styles.barTrade} onClick={() => setSheet(true)}>{t('取引')}</button>
+            : canRelease && <button type="button" className={styles.barTrade} onClick={() => { const item = markets.find(holding); if (item) release(item); }}>{t('手放す')}</button>)}
           {actionNote && <p className={styles.barNote}>{actionNote}</p>}
           <div className={styles.barAction}>{connectAction}</div>
         </div>
       </div>
 
       {wide && <aside className={styles.aside} aria-label={t('売り買い')}>
-        <div className={styles.card}>{ticket}</div>
+        {!gated || canRelease ? <div className={styles.card}>{ticket}</div> : phaseLine}
         {disclaimer}
         {related}
       </aside>}
     </div>
 
-    {!wide && sheet && <>
+    {!wide && sheet && (!gated || canRelease) && <>
       <button type="button" className={styles.backdrop} aria-label={t('閉じる')} onClick={() => setSheet(false)} />
       <dialog open className={styles.sheet} aria-modal="true" aria-label={t('売り買い')} ref={sheetRef} tabIndex={-1}>
         <button type="button" className={`${styles.iconButton} ${styles.hit} ${styles.sheetClose}`} aria-label={t('閉じる')} onClick={() => setSheet(false)}><X size={20} aria-hidden="true" /></button>

@@ -100,9 +100,13 @@ def exchange(port, op, identity):
         line = port.read_until(b"\n", 128)
         if not line.startswith(b"NOAH ") or not line.endswith(b"\n"):
             continue
+        if line.rstrip(b"\r\n") == b"NOAH REJECT":
+            raise RuntimeError(f"{op}: NOAH REJECT (check stored job ID and phase)")
+        if line.rstrip(b"\r\n") == b"NOAH ERROR":
+            raise RuntimeError(f"{op}: NOAH ERROR (check storage, sensor and command)")
         parts = line.decode("ascii").split()
         if len(parts) < 3 or parts[1] != identity:
-            raise RuntimeError("USB job rejected, storage failure or ID mismatch")
+            raise RuntimeError(f"{op}: invalid USB reply or job ID mismatch")
         if parts[2] == "DONE" and len(parts) == 11:
             values = [int(value) for value in parts[3:]]
             if all(0 <= value <= 255 for value in values):

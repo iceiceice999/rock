@@ -8,6 +8,7 @@
  * - お金は送らない。振込は運営が行い、台帳には結果だけを書く（AGENTS.md §6）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_VENUES } from './noah-hands.ts';
 import {
   basicIncomeCoverage,
   CompanyOrderError,
@@ -19,6 +20,26 @@ export const TEIKIBIN_ENTRY_KINDS = ['income', 'refund', 'platform_fee', 'direct
 export type TeikibinEntryKind = (typeof TEIKIBIN_ENTRY_KINDS)[number];
 export const TEIKIBIN_SOURCES = ['coconala', 'noah', 'cloud', 'ai', 'bank', 'other'] as const;
 export type TeikibinSource = (typeof TEIKIBIN_SOURCES)[number];
+/**
+ * 入金の元（どこから来たお金か）。入金の記録に、必ず 1 つ付ける（R-noah-distribution-04）。
+ * 会社が受け取ってよい 3 つだけ（R-noah-fees-02。完成した製品の代金・eSIM の利用料・丸ごとの売り買いが成立した時の手数料）。
+ * 応援と寄付は、作った人へ渡る（R-noah-fees-04）ので、ここに入らない。本人の名義の仕事の入金・入会の時に払うお金、という種類も作らない。
+ */
+export const TEIKIBIN_ORIGINS = ['product_price', 'esim_fee', 'title_sale_fee'] as const;
+export type TeikibinOrigin = (typeof TEIKIBIN_ORIGINS)[number];
+export const TEIKIBIN_ORIGIN_LABELS: Record<TeikibinOrigin, string> = {
+  product_price: '完成した製品の代金',
+  esim_fee: 'eSIM の利用料',
+  title_sale_fee: '丸ごとの売り買いの手数料',
+};
+/** 本人の名義で仕事を受ける売り場（lib/noah-hands.ts の表の、売り場の印の ID）。ここから入ったお金は本人の物で、定期便の元に入れない。 */
+const PERSONAL_JOB_VENUES: ReadonlySet<string> = new Set(Object.values(NOAH_VENUES).map((venue) => venue.account));
+/**
+ * 本人の名義の仕事の入金らしい記録か（R-noah-distribution-04。受入の条件 5「1 件も入らない」）。
+ * 通ってきた所が仕事の売り場の時と、番号の頭が仕事の売り場の時（例 `coconala:order-1`・`upwork_123`）。
+ */
+export const teikibinPersonalJobIncome = (source: string, reference: string): boolean =>
+  PERSONAL_JOB_VENUES.has(source) || PERSONAL_JOB_VENUES.has(/^([a-z0-9-]+?)(?:-(?:requests|jobs))?[:_/ -]/u.exec(reference.normalize('NFKC').toLowerCase())?.[1] ?? '');
 export const TEIKIBIN_CONTRIBUTION_KINDS = ['compute', 'judgment', 'referral'] as const;
 export type TeikibinContributionKind = (typeof TEIKIBIN_CONTRIBUTION_KINDS)[number];
 export const TEIKIBIN_METHODS = ['bank_account', 'esim_line'] as const;
@@ -98,8 +119,8 @@ export const TEIKIBIN_LEDGER_TABLES = [
   'noah_teikibin_months',
   'noah_teikibin_lines',
 ] as const;
-/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
-export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections'] as const;
+/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正、0102 の入金の元）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
+export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections', 'noah_teikibin_entry_origins'] as const;
 
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {
   const warnings: string[] = [];
@@ -123,6 +144,9 @@ export function parseNoahTeikibinFlags(env: Record<string, string | undefined>):
 // ---------------------------------------------------------------------------
 
 /** 今の画面の、有料の同意の文面の版。同意の行に残す。文面を変えたら、ここを変える（古い版の画面からの同意は、読み直しを求める）。 */
+/** 1 回線（親 1 人）について、締めで数えるこどもの上限（lib/noah-ark.ts の NOAH_ARK_LIMITS.children と同じ）。 */
+export const TEIKIBIN_ARK_CHILDREN_MAX = 6;
+
 export const TEIKIBIN_PLAN_TERMS_VERSION = '2026-12-04';
 /** 金額を見せずに有料を選べた、前の画面（2026-11-22）の版。版を送らない古い送り方の同意に残す。 */
 export const TEIKIBIN_PLAN_TERMS_LEGACY = '2026-11-22';
@@ -292,6 +316,8 @@ export type TeikibinCloseInput = {
   dividendBps: number;
   planPriceMinor: number | null;
   sums: TeikibinSums;
+  /** 前に締めた月から回ってきた、割り切れなかった端数（円）。無ければ 0。 */
+  carryInMinor?: number;
   /** 取り消していない寄与。personId は受け取る人の ID。 */
   contributions: readonly { id: string; personId: string; kind: TeikibinContributionKind; units: number; rate: number }[];
   /**
@@ -299,6 +325,11 @@ export type TeikibinCloseInput = {
    * consentId は、差し引きの元にした同意の行（締めの結果に残す。要約には入れない）。
    */
   people: readonly { id: string; planOptIn: boolean; consentId?: string | null }[];
+  /**
+   * こどもの Ark（作業票 286。切り替え NOAH_ARK_CHILDREN が on の時だけ入れる。閉じている時は undefined のまま）。
+   * 親（people の ID）ごとに、この締めで数えるこどもの数（0〜6）。こども 1 人は、等分の 1 人として数え、その分は親の受け取りに足す。
+   */
+  arkChildren?: readonly { personId: string; count: number }[];
 };
 
 export type TeikibinLine = {
@@ -311,6 +342,9 @@ export type TeikibinLine = {
   paidPlan: 0 | 1;
   payoutState: 'none' | 'pending';
   goodsState: 'none' | 'pending';
+  /** こどもの Ark を数えた締めだけ: 数えたこどもの数と、dividendMinor のうち、こどもの分の額（親の分は dividendMinor − arkMinor）。 */
+  arkChildren?: number;
+  arkMinor?: number;
 };
 
 export type TeikibinSettlement = Omit<CompanyOrderSettlement, 'lines' | 'recordingAllowed' | 'payoutAllowed'>;
@@ -333,18 +367,46 @@ export function teikibinCanonicalInput(input: TeikibinCloseInput) {
     dividendBps: input.dividendBps,
     planPriceMinor: input.planPriceMinor,
     sums: TEIKIBIN_ENTRY_KINDS.map((kind) => input.sums[kind]),
+    carry: input.carryInMinor ?? 0,
     contributions: [...input.contributions]
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .map((item) => [item.id, item.personId, item.kind, item.units, item.rate]),
     people: [...input.people]
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .map((person) => [person.id, person.planOptIn ? 1 : 0]),
+    // こどもの Ark は、切り替えが開いている時だけ入る（閉じている時の要約は、今までと 1 字も変わらない）。
+    ...(input.arkChildren === undefined
+      ? {}
+      : {
+          ark: [...input.arkChildren]
+            .filter((item) => item.count > 0)
+            .sort((a, b) => (a.personId < b.personId ? -1 : a.personId > b.personId ? 1 : 0))
+            .map((item) => [item.personId, item.count]),
+        }),
   };
+}
+
+/** こども n 人目の、等分の参加者の参照（親の ID の後に付ける。並べると親のすぐ後に来る）。 */
+const arkRef = (personId: string, index: number) => `${personId}:ark:${index}`;
+const ARK_REF = /^(.+):ark:[1-9]$/u;
+
+/** 親ごとの、数えるこどもの数。親が等分を受けない（people に居ない）時と、0 人は入れない。6 人を超える・整数でない数は断る。 */
+function arkCounts(input: TeikibinCloseInput): Map<string, number> {
+  const people = new Set(input.people.map((person) => person.id));
+  const counts = new Map<string, number>();
+  for (const item of input.arkChildren ?? []) {
+    if (!Number.isSafeInteger(item.count) || item.count < 0 || item.count > TEIKIBIN_ARK_CHILDREN_MAX || counts.has(item.personId)) {
+      throw new NoahAgentError('こどもの数を確かめてください。', 409);
+    }
+    if (people.has(item.personId) && item.count > 0) counts.set(item.personId, item.count);
+  }
+  return counts;
 }
 
 /**
  * その月の合計から、人ごとの結果を決める。
  * 1. settleCompanyOrder: 入金 − 返金 − 手数料 − 実費（作った人の分を含む）− 予備 − 作業料 = 余剰。余剰 × 本人の分の率を、確かめた人で等分。
+ *    全員が同じ額。人数で割り切れない端数は、だれにも寄せず、次に配当がある月の等分に足す（carryInMinor・carryOutMinor）。
  * 2. 差し引き: 値段があり、本人が有料を選び、等分が値段以上の時だけ（R7）。
  * 3. 渡し方: 現金の月は、作業料と等分の残りを現金で。定期便の月は、作業料だけ現金で、等分の残りを物で。
  */
@@ -352,6 +414,7 @@ export function teikibinClose(input: TeikibinCloseInput): TeikibinClose {
   if (input.people.length > TEIKIBIN_LIMITS.people || input.contributions.length > TEIKIBIN_LIMITS.rows) {
     throw new NoahAgentError('この月の数が上限を超えています。', 409);
   }
+  const ark = arkCounts(input);
   if (input.sums.refund > input.sums.income) {
     throw new NoahAgentError('返金が入金を超えています。締める前に記録を確かめてください。', 409);
   }
@@ -365,6 +428,7 @@ export function teikibinClose(input: TeikibinCloseInput): TeikibinClose {
       directCostsMinor: input.sums.direct_cost + input.sums.creator_share,
       reserveBps: input.reserveBps,
       dividendBps: input.dividendBps,
+      carryInMinor: input.carryInMinor ?? 0,
       contributions: input.contributions.map((item) => ({
         id: item.id,
         participantRef: item.personId,
@@ -372,7 +436,11 @@ export function teikibinClose(input: TeikibinCloseInput): TeikibinClose {
         acceptedUnits: item.units,
         unitRateMinor: item.rate,
       })),
-      dividendParticipants: input.people.map((person) => person.id),
+      // こどもの Ark（切り替えが開いている時だけ）: こども 1 人を、等分の 1 人として足す。閉じている時は、今までと同じ人だけ。
+      dividendParticipants: [
+        ...input.people.map((person) => person.id),
+        ...[...ark].flatMap(([personId, count]) => Array.from({ length: count }, (_, index) => arkRef(personId, index + 1))),
+      ],
     });
   } catch (error) {
     if (error instanceof CompanyOrderError) throw new NoahAgentError(`締めの計算ができません。${error.message}`, 409);
@@ -380,25 +448,38 @@ export function teikibinClose(input: TeikibinCloseInput): TeikibinClose {
   }
   const optIn = new Map(input.people.map((person) => [person.id, person.planOptIn]));
   const price = input.planPriceMinor;
-  const lines = settled.lines.map((line): TeikibinLine => {
-    const deductionMinor = price !== null && optIn.get(line.participantRef) === true && line.dividendMinor >= price ? price : 0;
-    const rest = line.dividendMinor - deductionMinor;
+  // こどもの分は、親の行に足す（行は親 1 つ。こどもの数と、こどもの分の額を、行に別に残す）。
+  const arkMinor = new Map<string, number>();
+  for (const line of settled.lines) {
+    const parent = ARK_REF.exec(line.participantRef)?.[1];
+    if (parent !== undefined) arkMinor.set(parent, (arkMinor.get(parent) ?? 0) + line.dividendMinor);
+  }
+  const lines = settled.lines.filter((line) => !ARK_REF.test(line.participantRef)).map((line): TeikibinLine => {
+    const children = ark.get(line.participantRef) ?? 0;
+    const childrenMinor = arkMinor.get(line.participantRef) ?? 0;
+    const dividendMinor = line.dividendMinor + childrenMinor;
+    const deductionMinor = price !== null && optIn.get(line.participantRef) === true && dividendMinor >= price ? price : 0;
+    const rest = dividendMinor - deductionMinor;
     const cashMinor = input.form === 'cash' ? line.feeMinor + rest : line.feeMinor;
     const goodsMinor = input.form === 'goods' ? rest : 0;
     return {
       personId: line.participantRef,
       feeMinor: line.feeMinor,
-      dividendMinor: line.dividendMinor,
+      dividendMinor,
       deductionMinor,
       cashMinor,
       goodsMinor,
       paidPlan: deductionMinor > 0 ? 1 : 0,
       payoutState: cashMinor > 0 ? 'pending' : 'none',
       goodsState: goodsMinor > 0 ? 'pending' : 'none',
+      ...(children > 0 ? { arkChildren: children, arkMinor: childrenMinor } : {}),
     };
   });
   const total = (pick: (line: TeikibinLine) => number) => lines.reduce((sum, line) => sum + pick(line), 0);
-  if (total((line) => line.cashMinor + line.goodsMinor + line.deductionMinor) !== total((line) => line.feeMinor + line.dividendMinor)) {
+  if (
+    total((line) => line.cashMinor + line.goodsMinor + line.deductionMinor) !== total((line) => line.feeMinor + line.dividendMinor)
+    || total((line) => line.dividendMinor) !== settled.dividendPoolMinor + (settled.carryInMinor ?? 0) - (settled.carryOutMinor ?? 0)
+  ) {
     throw new NoahAgentError('締めの合計が合いません。', 409);
   }
   const { lines: _lines, recordingAllowed: _recording, payoutAllowed: _payout, ...settlement } = settled;

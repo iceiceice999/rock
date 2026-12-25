@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:workers';
+import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { parseAkiraFlags, parseAkiraRules } from './noah-akira-config';
 import { noahReviewerAccess } from './noah-reviewer';
@@ -11,6 +11,9 @@ import { parseNoahMarketRules } from './noah-market-config';
 import { noahAgentFactsFromDb } from './noah-title-market-facts';
 import { noahTitleDoneHook } from './noah-title-control';
 import { createNoahTeikibinStore } from './noah-teikibin-store';
+import { parseNoahSupportFlag } from './noah-support';
+import { readPoolConfig } from './noah-compute-pool-config';
+import { noahPushService } from './noah-push-server';
 
 /** 定期便の口（task 216）。定期便の切り替えが開いている時だけ。表が無い時は、口の側が「無い」と扱う。 */
 function teikibinPort(config: Record<string, string | undefined>) {
@@ -40,6 +43,9 @@ export function noahAkiraDependencies() {
     db: database(),
     now: Date.now,
     rules: parseAkiraRules(config.NOAH_AKIRA_RULES),
+    portDaySeed: config.NOAH_PORT_DAY_SEED,
+    // 後払いの上限に届いた時の知らせ（今ある画面外の知らせ。同じ印は 1 回だけ）。返事を待たせない。
+    onCapReached: async (owner: string, source: string) => { waitUntil(noahPushService().notifyOwner(owner, source).catch(() => false)); },
     flags,
     stripe: stripeFor(config, flags.realm),
     teikibin: teikibinPort(config),
@@ -48,6 +54,8 @@ export function noahAkiraDependencies() {
     agentFacts: noahAgentFactsFromDb(database()),
     // 名義の売り買いの終わりに、運用の権限を買った人へ渡す（task 223 の段 2）。
     titleControl: true,
+    // 応援（作業票 284）。NOAH_SUPPORT=on の時だけ開く。お礼のニューロンは、計算枠の台帳（みんなの計算の設定）が開いている時に渡す。
+    support: { open: parseNoahSupportFlag(config), pool: readPoolConfig(env as unknown as Record<string, unknown>) },
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
   };
 }
@@ -67,7 +75,7 @@ export function noahAkiraWebhookDependencies() {
       // 通知から売り買いが終わる時も、運用の権限を渡す（入口と同じ口。task 223 の段 2）。
       const market = parseNoahMarketRules(config.NOAH_MARKET_RULES);
       const done = noahTitleDoneHook(database(), Date.now, () => rules.titleOpen && market.careOpen && !market.invalid);
-      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm, onTitleDone: done.hook });
+      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm, portDaySeed: config.NOAH_PORT_DAY_SEED, onTitleDone: done.hook });
       done.bind(store);
       return createNoahAkiraCollect(store, stripe, Date.now);
     },

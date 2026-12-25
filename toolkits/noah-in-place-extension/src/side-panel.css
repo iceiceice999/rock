@@ -20,6 +20,7 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outl
 .note:empty,#plan-output:empty{display:none}
 .choice,.row,#readback{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;overflow-wrap:anywhere}
 .choice{display:grid;gap:6px}
+.make{display:grid;gap:6px}
 .row{display:grid;gap:5px;border-width:2px}
 .row[data-state="before"]{border-style:dashed}
 .row[data-state="working"]{border-color:var(--active)}

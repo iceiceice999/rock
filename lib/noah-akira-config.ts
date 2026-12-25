@@ -1,4 +1,6 @@
-import { SKY_MARKETPLACE_COMMISSION_BPS } from './sky-marketplace-policy.ts';
+import {
+  TITLE_SALE_FEE_BPS, TITLE_SALE_FEE_MIN_MINOR, TITLE_SALE_FEE_PAYER, USAGE_TAKE_BPS,
+} from './noah-fee-policy.ts';
 
 export type AkiraPspBearer = 'company' | 'creator';
 export type AkiraPayoutBearer = 'payee' | 'company';
@@ -40,8 +42,9 @@ export type AkiraRules = Readonly<AkiraRuleValues & { invalid: boolean }>;
 
 /** docs/contracts/noah-akira-v1.rules.json の rules と sources。 */
 export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
-  // 今の確定の値（2026-10-10。lib/sky-marketplace-policy.ts の SKY_MARKETPLACE_COMMISSION_BPS を読む）。0 へ切り替える時は、問 1 の確かめ待ち。codex/tasks/220
-  takeBps: SKY_MARKETPLACE_COMMISSION_BPS,
+  // 2026-12-11 17:59・18:17（本人「ゼロでいい。こっちは」。07 の 2026-12-11 の行。2026-12-13 18:54 の行でも同じ）: 利用者が作った Agent の使用（agent_usage）と買い切り（purchase）の会社の取り分は 0%。
+  // 作者のいる行だけに効く（作者のいない行・会社が回す Agent は 10000 のまま）。決済の実費は pspBearerZeroTake（受け取る側）。率は lib/noah-fee-policy.ts から読む（R-noah-fees-01）。
+  takeBps: USAGE_TAKE_BPS,
   // 今の決まり（決済の実費は Noah の手数料から持つ）。問 1 の確かめ待ち
   pspBearer: 'company',
   // 2026-10-10 の決定（初期しきい値 1,000 円）
@@ -75,30 +78,32 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   // 払い出しの実費の分担への、同意の文の版
   payoutTerms: 'akira-payout-1',
   // 問 10（2026-12-06）は 3%。2026-12-11 に 16% に置き換わった（本人 2026-12-08「いや16%」。07 の 2026-12-11 02:30 の行。task 221 の 3.2）
-  brokerFeeBps: 1600,
+  // 率・払う人・最低額は lib/noah-fee-policy.ts から読む（R-noah-fees-03）
+  brokerFeeBps: TITLE_SALE_FEE_BPS,
   // 段の表（task 221 の 3.1）。今は段が 1 つ。段を足すのは本人
-  brokerFeeTiers: Object.freeze([Object.freeze({ upToMinor: null, bps: 1600 })]),
+  brokerFeeTiers: Object.freeze([Object.freeze({ upToMinor: null, bps: TITLE_SALE_FEE_BPS })]),
   // 手数料を払う人（本人 2026-12-09「売り手」。task 221 の 3.2）
-  brokerFeePayer: 'seller',
+  brokerFeePayer: TITLE_SALE_FEE_PAYER,
   // 2026-12-11 の決定「手数料の最低 5,000 円を外す」（問 10 の最低額は取り下げ）。2026-12-13 作業票 278
-  brokerFeeMinMinor: 0,
+  brokerFeeMinMinor: TITLE_SALE_FEE_MIN_MINOR,
   // 問 11（2026-12-06）
   bankFromMinor: 50_000,
   // 試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない
   testFeeBps: 360,
   // 支払い方法の保存の、同意の文の版
-  payerTerms: 'akira-payer-1',
+  payerTerms: 'akira-payer-2',
   // 2026-12-05 の決定（まずテスト台帳で）。stripe_card にするのは task 219 と、本番の前の紙の後
   instantRail: 'akira_test',
   // 2026-12-11 K: 取り込みの入口を開ける。集金の道は akira_test のまま。
   creditOpen: true,
   // 2026-12-11 K: 名義の売り買いを開ける。買い手本人確認は未実装のため市場は別に閉じる。
   titleOpen: true,
-  // 2026-12-13（本人）: お金が実際に動くのは寄港日（満月の日と次の日）だけ。設計: docs/noah/pass-cabin-ark-20261213.md の 5.1
+  // 2026-12-13（本人）: お金が実際に動くのは寄港日（月に 1 回。日は毎月、種から決める）だけ。設計: docs/noah/pass-cabin-ark-20261213.md の 5.1
   portDayOnly: true,
   // 2026-12-13（Claude の決め）: 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ。同 5.4
   pspBearerZeroTake: 'creator',
   // 2026-12-13（Claude の決め）: 名義を売った時の 16% のうち、遺伝子の作者へ渡す割合（5000 = 半分 = 8%）。同 5.5
+  // 16% の中で作者へ渡す割合（今は半分）は候補。第 2 段階を開ける前に本人が決める（R-noah-fees-03）
   brokerLineageShareBps: 5_000,
 });
 
@@ -220,7 +225,24 @@ const RULE_CHECKS = {
 const DECIDED_RULES: AkiraRules = Object.freeze({ ...AKIRA_DECIDED, invalid: false });
 const CLOSED_RULES: AkiraRules = Object.freeze({ ...AKIRA_CLOSED, invalid: true });
 
+/** lib/noah-fee-policy.ts の決めた値。設定では変えられない（R-noah-fees-01・03）。違う値は、設定の誤り。 */
+function keepsPolicyRates(rules: AkiraRuleValues): boolean {
+  return rules.takeBps === USAGE_TAKE_BPS && rules.brokerFeeBps === TITLE_SALE_FEE_BPS
+    && rules.brokerFeeTiers.length === 1 && rules.brokerFeeTiers[0].bps === TITLE_SALE_FEE_BPS
+    && rules.brokerFeePayer === TITLE_SALE_FEE_PAYER && rules.brokerFeeMinMinor === TITLE_SALE_FEE_MIN_MINOR;
+}
+
 export function parseAkiraRules(value: unknown): AkiraRules {
+  const rules = readRules(value);
+  return rules.invalid || keepsPolicyRates(rules) ? rules : CLOSED_RULES;
+}
+
+/** 試験だけの口。昔の率（10%・3%・買い手払い）で作った行の計算を確かめるために、率も変えられる。動く側の file から呼ばない（試験で見張る）。 */
+export function akiraRulesForTest(overrides: Partial<AkiraRuleValues>): AkiraRules {
+  return readRules(JSON.stringify(overrides));
+}
+
+function readRules(value: unknown): AkiraRules {
   if (value === undefined || value === null || value === '') return DECIDED_RULES;
   if (typeof value !== 'string') return CLOSED_RULES;
 

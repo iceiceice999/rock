@@ -10,6 +10,8 @@
 
 更新: 2026-10-13。最初に[サービス統合設計](service-design/README.md)を読む。旧仕様と現行仕様を並べて選ばせず、一つの製品体験と各契約の責任から説明する。
 
+> **2026-12-18**　RockstarOS の現行仕様は[実行・復旧・導入の条件](structure/02-rockstaros.md#native-contract)と[Noah・Eve の統合範囲](structure/04-eve-noa-amc-sky.md#integrated-roles)。過去の日付の設計書・PDF にある単独の Sky 画面や旧 URL よりこちらを優先する。
+
 ## システムと機能の統合設計書
 
 - [iPhoneショートカット「Noah に送る」](noah/ios-shortcut-noah-share.md)（task 234。端末上で作る仕様と受け口の境界）

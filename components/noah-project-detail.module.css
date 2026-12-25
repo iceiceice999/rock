@@ -8,6 +8,7 @@
 .screen[data-noah-assigned-detail] { flex: none; min-height: 0; max-width: 1280px; margin-inline: auto; aspect-ratio: 16 / 9; }
 .screen[data-noah-assigned-detail]::before,.screen[data-noah-assigned-detail]::after { content: none; }
 .screen[data-noah-media-detail] { flex:none; min-height:0; aspect-ratio:16/9; overflow:hidden; border-radius:14px; background:#000; }
+.screen[data-noah-media-detail]:has([data-noah-card]) { aspect-ratio:auto; overflow:visible; background:transparent; border-radius:0; }
 .screen[data-noah-media-detail]::before,.screen[data-noah-media-detail]::after { content:none; }
 .assignedVideo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
 .detailBreadcrumb { padding:14px 24px 0; background:#0b0c0d; color:#a1a3a8; }
@@ -218,5 +219,24 @@
 .shortcutList li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--noah-theme-line, #e5e5e8); }
 .shortcutList button { padding-inline: 12px; cursor: pointer; }
 .identityRow .primary[aria-controls="noah-space-run"] { white-space: normal; }
-/* 絵の無い詳細は、最初の子（本文かパンくず）を上の帯の高さぶん下げる。題が帯の下に隠れないように（277 K-2。絵のある詳細は変えない）。 */
-.fullscreenDetail > :first-child:not(.screen) { padding-top: calc(var(--noah-detail-header-height, 72px) + 14px); }
+
+.screen:has([data-noah-card]) + .page :is(.templateIdentity a, .templateMore a, section li a) { display:inline-flex; min-height:44px; min-width:44px; align-items:center; max-width:100%; overflow-wrap:anywhere; }
+
+/* Without a cover, the first row must clear the overlay navigation. */
+.fullscreenDetail > .compactPage:first-child:has(> .identityRow) {
+  margin-top: calc(var(--noah-detail-header-height, 0px) + 12px);
+}
+.templateMeta button[aria-haspopup="dialog"] {
+  margin-top: 4px;
+  min-width: 84px;
+  background: transparent;
+  border: 1px solid currentColor;
+  color: var(--noah-theme-text, inherit);
+  border-radius: 24px;
+  padding: 0 14px;
+  gap: 6px;
+}
+.identityRow:has(.templateMeta button[aria-haspopup="dialog"]) { flex-wrap: wrap; }
+
+/* パンくずが最初に来る詳細も、上の帯の高さぶん下げる（277 K-2）。絵の無い詳細は上の規則、一番上の箱は noah-detail-top.module.css が下げるので、ここでは二重に下げない。 */
+.fullscreenDetail > .detailBreadcrumb:first-child { padding-top: calc(var(--noah-detail-header-height, 72px) + 14px); }

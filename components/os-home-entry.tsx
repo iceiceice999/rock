@@ -1,26 +1,16 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { osEntryRedirect } from '@/lib/os-entry';
+import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
+import { EveOneTapProvider } from './eve-one-tap';
 import NoahShell from './noah-shell';
-import { NoahLocaleProvider, useNoahLocale } from './noah-locale';
+import { NoahLocaleProvider } from './noah-locale';
 import NoahHome from './noah-home';
+import NoahStandingPump from './noah-standing-pump';
+import OsHomeGate from './os-home-gate';
 
-/** Fragment navigation is resolved in the browser; never drop an existing handoff. */
+/**
+ * avoado.si のホーム。1 回押しで作る流れの設定（EVE_MAKE_ONE_TAP）を環境変数から読んで渡すため、サーバーの部品にする。
+ * 行き先を決めて、開くまで待つ所は、ブラウザーの部品（os-home-gate.tsx）が受け持つ。
+ */
 export default function OsHomeEntry() {
-  return <NoahLocaleProvider><HomeEntry /></NoahLocaleProvider>;
-}
-
-function HomeEntry() {
-  const { t } = useNoahLocale();
-  const [showHome, setShowHome] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const destination = osEntryRedirect(window.location.pathname, window.location.search, window.location.hash);
-      if (destination) window.location.replace(destination);
-      else setShowHome(true);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return showHome ? <NoahShell mode="public"><NoahHome mode="public" /></NoahShell> : <main aria-busy="true">{t('Noahを開いています…')}</main>;
+  // 続けて任せる Agent の部品（作業票 290）は殻の外に置く。殻は安全の測定（scripts/web-security-evidence.mjs）の入力なので、触らない。
+  return <EveOneTapProvider value={eveOneTapConfig()}><NoahLocaleProvider><OsHomeGate><NoahShell mode="public"><NoahHome mode="public" /></NoahShell><NoahStandingPump /></OsHomeGate></NoahLocaleProvider></EveOneTapProvider>;
 }

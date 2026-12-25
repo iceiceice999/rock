@@ -5,7 +5,8 @@
  * - 口座の番号を受ける入力を作らない（R19）。相手の本人の ID を返さない。利回り・見込みを出さない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraLineageShares, akiraMonthOf } from './noah-akira.ts';
+import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraLineageSplit, akiraMonthOf } from './noah-akira.ts';
+import { AKIRA_MAX_AMOUNT_MINOR } from './noah-akira-config.ts';
 import type { AkiraTradeRow, NoahAkiraStore } from './noah-akira-store.ts';
 import type { NoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { noahMarketRelatedParties } from './noah-market-related-parties.ts';
@@ -16,6 +17,16 @@ const FEE_MAX_MINOR = 99_999_999;
 const FACTS_MAX = 4000;
 const FACTS_MONTHS = 12;
 const NOTE_MIN = 10;
+/** 16% の遺伝子の作者の分を受け取る人の上限（行の中身は 2,000 字まで。lib/noah-akira-store.ts の addLine）。 */
+export const AKIRA_LINEAGE_OWNERS_MAX = 20;
+
+/** 丸ごとの売り買いの代金。上限（99,999,999 円）を超える額は 409 で断る（行を書かない）。形の違う額は、今までどおり 400。 */
+export function akiraTitlePrice(value: unknown): number {
+  if (typeof value === 'number' && Number.isInteger(value) && value > AKIRA_MAX_AMOUNT_MINOR) {
+    throw new NoahAgentError('この額の売り買いは、今は受けられません。', 409);
+  }
+  return akiraAmount(value);
+}
 
 type Actor = 'seller' | 'buyer' | 'operator';
 type Action = 'title.agree' | 'title.deposit.sent' | 'title.deposit.received' | 'title.balance.sent' | 'title.balance.received' | 'title.cancel' | 'title.freeze';
@@ -48,8 +59,8 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   partyReader?: NoahMarketPartyReader | null;
   /**
    * 売られた名義（agentRef）の、代ごとの遺伝子の作者と血の割合（[0] が 1 代前）。task 278 の 1.4。
-   * 今は、祖先の作者を名義の記録（agentRef）から引ける記録が無いので、本番の組み立て（lib/noah-akira-server.ts）は渡さない。
-   * 渡さない間、16% の内訳は「遺伝子の作者へ渡す分は全部タンク」と数えて、行の detail に記録するだけで、帳簿は動かさない。
+   * 入口（lib/noah-akira-api.ts）は、親と子を結ぶ表から引く関数（lib/noah-lineage-creators.ts。task 290）を渡す。
+   * 渡さない時・記録が無い時は、遺伝子の作者へ渡す分は全部タンク（会社の口に残る。行の detail.lineage.tankMinor に額）。
    */
   lineage?: ((agentRef: string) => Promise<readonly (readonly { ownerId: string; weight: number }[])[]>) | null;
 }) {
@@ -114,6 +125,23 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
     };
   }
 
+  /**
+   * 16% のうち遺伝子の作者の分（task 290）。代ごとの重みの合計が 1 に足りない分（作者の owner が無い親）は、タンクの印で受けて、タンクに入れる。
+   * 決まりの率が 0 の時は、祖先を引かない（今までと同じ動き）。作者は AKIRA_LINEAGE_OWNERS_MAX 人まで。それより少ない受け取りの人の分はタンク（行の中身の大きさの上限のため）。
+   */
+  async function lineageSplit(trade: AkiraTradeRow) {
+    const shareBps = rules.brokerLineageShareBps;
+    const found = shareBps > 0 && deps.lineage ? await deps.lineage(trade.agent_ref) : [];
+    // 分け方は Cabin（task 285）と共通（lib/noah-akira.ts の akiraLineageSplit）。
+    const split = akiraLineageSplit({ feeMinor: trade.fee_minor, shareBps, generations: found, maxOwners: AKIRA_LINEAGE_OWNERS_MAX });
+    return {
+      shareBps, tankMinor: split.tankMinor, companyMinor: split.companyMinor, ownersMinor: split.ownersMinor, booked: split.owners.length > 0,
+      ...(split.owners.length ? { owners: split.owners.map((row) => [row.ownerId, row.minor]) } : {}),
+      ...(split.cut > 0 ? { cut: split.cut } : {}),
+    };
+  }
+
+
   /** 手数料の行と、その行だけの明細（相殺は、本人が止めていなければ使う）。相殺だけで足りれば、その場で入金にする。 */
   async function feeLine(trade: AkiraTradeRow) {
     const payer = trade.fee_payer === 'seller' ? trade.seller_owner_id : trade.buyer_owner_id;
@@ -122,17 +150,13 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
       await store.tradeFeePaid(trade.id);
       return;
     }
-    // 16% の内訳（task 278 の 1.4）。祖先の作者につなぐ記録が無い間は、渡す分の全部をタンクと数えて、記録だけ残す（帳簿は動かさない）。
-    const shares = akiraLineageShares({
-      feeMinor: trade.fee_minor, shareBps: rules.brokerLineageShareBps, generations: deps.lineage ? await deps.lineage(trade.agent_ref) : [],
-    });
+    // 16% の内訳（task 278 の 1.4・task 290）。祖先の作者の分は、手数料の入金の時に、同じ取引の中で作者の口へ書く（lib/noah-akira-store.ts の markPaid）。
+    // 額は、ここで 1 回だけ決めて行に書く（入金の時に記録が変わっても、額は変わらない）。タンクと会社の分は、会社の口に残る。
+    const lineage = await lineageSplit(trade);
     const added = await store.addLine({
       ownerId: payer, kind: 'broker_fee', amountMinor: trade.fee_minor, reference: `broker:${trade.id}`, label: '名義の仲介の手数料',
       month: akiraMonthOf(now()), instant: true,
-      detail: {
-        tradeId: trade.id,
-        lineage: { shareBps: rules.brokerLineageShareBps, tankMinor: shares.tankMinor, companyMinor: shares.companyMinor, ownersMinor: shares.toOwners.reduce((sum, row) => sum + row.minor, 0), booked: false },
-      },
+      detail: { tradeId: trade.id, lineage },
     });
     if (!added.ok) throw new NoahAgentError('手数料の請求を作れませんでした。', 409);
     await run('UPDATE noah_akira_trades SET fee_line_id=?, updated_at=? WHERE id=? AND fee_line_id IS NULL', added.line.id, now(), trade.id);
@@ -166,7 +190,7 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   async function offer(ownerId: string, input: { agentRef: unknown; priceMinor: unknown; depositMinor: unknown; terms: unknown }, extra: AkiraTitleOfferExtra = {}) {
     if (typeof input.agentRef !== 'string') throw new NoahAgentError('Agent を確かめてください。', 400);
     const agentRef = akiraAgentRef(input.agentRef.trim());
-    const priceMinor = akiraAmount(input.priceMinor);
+    const priceMinor = akiraTitlePrice(input.priceMinor);
     const depositMinor = input.depositMinor === 0 ? 0 : akiraAmount(input.depositMinor);
     if (depositMinor > priceMinor) throw new NoahAgentError('手付は、値段より少なくしてください。', 400);
     if (input.terms !== AKIRA_TITLE_TERMS) throw new NoahAgentError('同意の文が新しくなりました。画面を更新して、もう一度確かめてください。', 409);
@@ -203,7 +227,7 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   async function quote(ownerId: string, input: { agentRef: unknown; priceMinor: unknown; depositMinor: unknown }) {
     if (typeof input.agentRef !== 'string') throw new NoahAgentError('Agent を確かめてください。', 400);
     const agentRef = akiraAgentRef(input.agentRef.trim());
-    const priceMinor = akiraAmount(input.priceMinor);
+    const priceMinor = akiraTitlePrice(input.priceMinor);
     const depositMinor = input.depositMinor === 0 ? 0 : akiraAmount(input.depositMinor);
     if (depositMinor > priceMinor) throw new NoahAgentError('手付は、値段より少なくしてください。', 400);
     if ((await store.titleOwner(agentRef)) !== ownerId) throw new NoahAgentError('この Agent の名義の持ち主ではありません。', 403);
