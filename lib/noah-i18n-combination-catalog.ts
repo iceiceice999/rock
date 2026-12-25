@@ -40,7 +40,6 @@ export const NOAH_COMBINATION_CATALOG_MESSAGES = {
   '{count} 人': ['{count} people', '{count} 人', '{count}명', '{count} personas', '{count} أشخاص'],
   '{percent}%（試した {tried} 人のうち {accepted} 人）': ['{percent}% ({accepted} of {tried} who tried)', '{percent}%（尝试的 {tried} 人中有 {accepted} 人）', '{percent}%(시도한 {tried}명 중 {accepted}명)', '{percent}% ({accepted} de {tried} que lo probaron)', '{percent}% ({accepted} من أصل {tried} جرّبوا)'],
   '人数の多い順に、{count} 行までを出しています。': ['Showing the first {count} rows, from most people to fewest.', '按人数从多到少，显示前 {count} 行。', '인원이 많은 순으로 {count}행까지 보여 줍니다.', 'Se muestran las primeras {count} filas, de más a menos personas.', 'تُعرض أول {count} صفوف، من الأكثر أشخاصًا إلى الأقل.'],
-  '表を保存する（JSON）': ['Save the table (JSON)', '保存表格（JSON）', '표 저장(JSON)', 'Guardar la tabla (JSON)', 'حفظ الجدول (JSON)'],
   '集めた期間 {from} 〜 {to}': ['Collected from {from} to {to}', '收集期间：{from} 至 {to}', '수집 기간 {from} ~ {to}', 'Recopilado del {from} al {to}', 'جُمعت من {from} إلى {to}'],
   'この表は、開発に無料で使えます。人を特定する使い方はしないでください。': ['You can use this table for development free of charge. Do not use it to identify people.', '此表格可免费用于开发。请勿用于识别个人身份。', '이 표는 개발에 무료로 쓸 수 있습니다. 사람을 특정하는 데 쓰지 마세요.', 'Puedes usar esta tabla gratis para desarrollar. No la uses para identificar a personas.', 'يمكنك استخدام هذا الجدول مجانًا في التطوير. لا تستخدمه لتحديد هوية الأشخاص.'],
   '名前の分からない道具': ['Unnamed tool', '名称不明的工具', '이름을 알 수 없는 도구', 'Herramienta sin nombre', 'أداة غير معروفة الاسم'],
@@ -49,6 +48,9 @@ export const NOAH_COMBINATION_CATALOG_MESSAGES = {
   'データの持ち主': ['Data holder', '数据持有者', '데이터 보유자', 'Titular de los datos', 'مالك البيانات'],
   '利用の条件': ['Terms of use', '使用条件', '이용 조건', 'Condiciones de uso', 'شروط الاستخدام'],
   '確かめた日': ['Date checked', '确认日期', '확인한 날', 'Fecha de comprobación', 'تاريخ التحقّق'],
-  '使う困りごとの型': ['Problem type it helps with', '适用的烦恼类型', '활용할 고민 유형', 'Tipo de problema para el que sirve', 'نوع المشكلة التي يفيد فيها'],
   '集めた Agent の一覧も、無料で見られます（JSON）': ['The list of collected agents is also free to view (JSON)', '收集到的代理列表也可免费查看（JSON）', '수집한 에이전트 목록도 무료로 볼 수 있습니다(JSON)', 'La lista de agentes recopilados también se puede ver gratis (JSON)', 'يمكن أيضًا عرض قائمة الوكلاء المجمّعين مجانًا (JSON)'],
+  'Eve で使う': ['Use in Eve', '在 Eve 中使用', 'Eve에서 사용', 'Usar en Eve', 'استخدم في Eve'],
+  'Eve で使う: {name}': ['Use in Eve: {name}', '在 Eve 中使用：{name}', 'Eve에서 사용: {name}', 'Usar en Eve: {name}', 'استخدم في Eve: {name}'],
+  '型「{want}」のデータをもとに、次の Agent を作りたいです。': ['I want to build the next Agent from the data for type “{want}”.', '我想根据类型“{want}”的数据制作下一个 Agent。', '유형 “{want}”의 데이터를 바탕으로 다음 Agent를 만들고 싶습니다.', 'Quiero crear el siguiente Agent a partir de los datos del tipo «{want}».', 'أريد إنشاء الـ Agent التالي استنادًا إلى بيانات النوع «{want}».'],
+  '型「{want}」のための Agent を、公開データ「{name}」（{url}）を使って作りたいです。': ['I want to build an Agent for type “{want}” using the public dataset “{name}” ({url}).', '我想使用公开数据“{name}”（{url}）为类型“{want}”制作 Agent。', '공개 데이터 “{name}”({url})을(를) 사용해 유형 “{want}”에 맞는 Agent를 만들고 싶습니다.', 'Quiero crear un Agent para el tipo «{want}» con los datos públicos «{name}» ({url}).', 'أريد إنشاء Agent للنوع «{want}» باستخدام البيانات العامة «{name}» ({url}).'],
 } as const;

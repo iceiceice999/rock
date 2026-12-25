@@ -13,6 +13,8 @@ import { NOAH_DATA_USES_EMPTY, NOAH_OPEN_CONSENT_VERSION, NOAH_OPEN_DATA_TERMS, 
 import { createNoahOpenPainCache } from '../lib/noah-pain-ledger.ts';
 import { loadNoahOpenPain, noahOpenPainView } from '../lib/noah-open-pain-view.ts';
 import { noahPartCapability } from '../lib/noah-part-cards.ts';
+import { NOAH_WISH_EVE_KEY } from '../lib/noah-wish-store.ts';
+import * as engineeringEve from '../lib/noah-engineering-eve.ts';
 import {
   validateCombinationConfig,
   combinationVerdict,
@@ -379,14 +381,18 @@ const openTries = (part, route, total, solved, from = 0) => Array.from({ length:
 const openRows = noahOpenPainTable([
   ...openTries(openParts[0], openParts[0], 7, 5), ...openTries(openParts[0], openParts[1], 4, 1, 7), ...openTries(openParts[2], openParts[2], 3, 0),
 ], { cards: openParts });
+const openDataset = { name: '試験の統計', url: 'https://example.com/data', holder: '試験の役所', license: '出典を書けば使える', checkedAt: '2026-12-20', for: wantOf(openParts[2]) };
 const openDay = Date.parse('2026-12-20T00:00:00+09:00');
 const openAnswer = (rows, extra = {}) => ({
   rows, period: rows.length ? { from: openDay, to: openDay } : { from: null, to: null }, terms: NOAH_OPEN_DATA_TERMS, generatedAt: Date.parse('2026-12-25T12:34:00+09:00'), ...extra,
 });
-const drawOpenPain = (view, locale = 'ja') => {
-  const NoahText = ({ text, values }) => noahTranslate(locale, text, values);
-  return screen({ modules: { '@/components/noah-locale': { NoahText } } }).mount('app/noah/engineering/combinations/open-pain.tsx', { view });
+const openPainScreen = (view, locale = 'ja') => {
+  const t = (text, values) => noahTranslate(locale, text, values);
+  const ui = screen({ modules: { '@/components/noah-locale': { NoahText: ({ text, values }) => t(text, values), useNoahLocale: () => ({ t, locale }) } } });
+  return { ui, page: ui.mount('app/noah/engineering/combinations/open-pain.tsx', { view }) };
 };
+const drawOpenPain = (view, locale) => openPainScreen(view, locale).page;
+const useLinks = (page) => page.nodes().filter((node) => node.props['data-use-in-eve'] !== undefined);
 
 await test('みんなの困りごと: 一番上は文で、表はその下に畳む。文の数字は表の数字と同じ', () => {
   const page = drawOpenPain(noahOpenPainView(openAnswer(openRows), [], openParts)), text = page.text();
@@ -398,23 +404,66 @@ await test('みんなの困りごと: 一番上は文で、表はその下に畳
   const [fold] = page.find('details');
   assert.equal(page.find('details').length, 1);
   assert.ok(!fold.props.open, '初めは畳んである');
-  const cells = page.find('td').map((cell) => [cell.props.children].flat().join(''));
+  const cells = page.find('td').filter((cell) => !cell.props.colSpan).map((cell) => [cell.props.children].flat().join(''));
   assert.deepEqual(cells, ['11 人', '会社さがし', '71%（試した 7 人のうち 5 人）', '3 人', 'まだありません', '0%（試した 3 人のうち 0 人）']);
   const table = [...page.find('th').map((cell) => [cell.props.children].flat().join('')), ...cells].join(' ');
   for (const use of uses) for (const number of use.text.match(/\d+(?= 人)/gu) ?? []) assert.match(table, new RegExp(`(?<!\\d)${number} 人`, 'u'), use.text);
   assert.match(text, /集めた期間 2026-12-20 〜 2026-12-20/);
   assert.ok(text.includes(NOAH_OPEN_DATA_TERMS));
   assert.doesNotMatch(text, /out-|mcp-registry|find_/, '英数字の印を出さない');
-  const [save] = page.find('a').filter((link) => link.props.download);
-  assert.equal(save.props.href, '/api/noah/pain-ledger?view=open');
   assert.equal(page.find('a').filter((link) => link.props.href === '/api/noah/collection').length, 1);
+});
+
+await test('みんなの困りごと: 表を外へ保存するボタン・リンク・文が無い', () => {
+  for (const locale of NOAH_LOCALES) {
+    const page = drawOpenPain(noahOpenPainView(openAnswer(openRows), [openDataset], openParts), locale);
+    assert.equal(page.nodes().filter((node) => 'download' in node.props).length, 0);
+    assert.equal(page.find('a').filter((link) => link.props.href.includes('pain-ledger')).length, 0);
+    assert.equal(page.find('button').length, 0);
+  }
+  assert.doesNotMatch(drawOpenPain(noahOpenPainView(openAnswer(openRows), [openDataset], openParts)).text(), /保存|ダウンロード/u);
+  const source = readFileSync(new URL('../app/noah/engineering/combinations/open-pain.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /createObjectURL|new Blob|clipboard|\bdownload\b/u);
+});
+
+await test('みんなの困りごと: 「Eve で使う」が行ごとにあり、型と道の鍵だけを渡す。消えた道が無い行は型だけ', async () => {
+  const { ui, page } = openPainScreen(noahOpenPainView(openAnswer(openRows), [], openParts));
+  const [table] = page.find('table'), links = useLinks(page);
+  assert.equal(links.length, openRows.length);
+  assert.equal(page.nodes(table).filter((node) => links.includes(node)).length, openRows.length, '表の行の中にある');
+  const wanted = [
+    `型「${wantOf(openParts[0])}」・道「${routeOf(openParts[0])}」のデータをもとに、次の Agent を作りたいです。`,
+    `型「${wantOf(openParts[2])}」のデータをもとに、次の Agent を作りたいです。`,
+  ];
+  for (const [index, link] of links.entries()) {
+    assert.equal(page.text(link), 'Eve で使う');
+    assert.equal(link.props.href, engineeringEve.engineeringEveHref('create', 'ja'), 'URL に型と道を載せない');
+    ui.storage.clear();
+    await page.press(link);
+    assert.deepEqual([...ui.storage], [[NOAH_WISH_EVE_KEY, wanted[index]]]);
+  }
+  assert.deepEqual(ui.calls, [], '押しただけでは、何も送らない');
+
+  // 開いた先（本物の Eve の画面）: 欄に下書きとして入り、本人が送るまで何も送らない。
+  const local = await import('../lib/eve-chat-local.ts');
+  const eve = screen({ storage: Object.fromEntries(ui.storage), search: '?step=create&lang=ja', modules: {
+    '@/lib/eve-chat': await import('../lib/eve-chat.ts'), '@/lib/noah-engineering-eve': engineeringEve,
+    '@/lib/eve-engineering-navigation': await import('../lib/eve-engineering-navigation.ts'), '@/lib/noah-cloud-contract': await import('../lib/noah-cloud-contract.ts'),
+    '@/lib/owner-intent': await import('../lib/owner-intent.ts'), './noah-ready-detail': { default: () => null },
+    '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async () => [], get: async () => null, save: async (chat) => chat }) },
+  }, fetch: async ({ url }) => (url === '/api/noah/eve-chat' ? { body: { ownerScope: `owner-v1:${'a'.repeat(64)}`, available: true } } : { status: 404, body: {} }) });
+  const opened = eve.mount('components/noah-engineering-eve.tsx', {});
+  await opened.flush();
+  await opened.tick(60_000);
+  assert.equal(opened.find('textarea')[0].props.value, wanted[1]);
+  assert.deepEqual(eve.calls.filter((call) => call.method !== 'GET'), []);
 });
 
 await test('みんなの困りごと: 行が 0 の時・表を開けない時・前の表の時', () => {
   const none = drawOpenPain(noahOpenPainView(openAnswer([]), []));
   assert.ok(none.text().includes(NOAH_DATA_USES_EMPTY));
   assert.match(none.text(), /まだ 3 人そろった困りごとがありません/);
-  assert.equal(none.find('table').length + none.find('details').length, 0);
+  assert.equal(none.find('table').length + none.find('details').length + useLinks(none).length, 0);
   const stopped = drawOpenPain(noahOpenPainView(null, []));
   assert.match(stopped.text(), /今は表を開けません/);
   assert.equal(stopped.find('table').length, 0);
@@ -423,46 +472,68 @@ await test('みんなの困りごと: 行が 0 の時・表を開けない時・
   assert.match(stale, /2 行までを出しています/);
 });
 
-await test('みんなの困りごと: 値段の入力欄と買うボタンが無く、どの言葉でも文が辞書にある', () => {
-  const dataset = { name: '試験の統計', url: 'https://example.com/data', holder: '試験の役所', license: '出典を書けば使える', checkedAt: '2026-12-20', for: wantOf(openParts[2]) };
-  for (const locale of NOAH_LOCALES) for (const [answer, datasets] of [[openAnswer(openRows, { stale: true, next: '3~x' }), [dataset]], [openAnswer([]), []], [null, []]]) {
-    const page = drawOpenPain(noahOpenPainView(answer, datasets, openParts), locale);
+await test('みんなの困りごと: 値段の入力欄と買うボタンが無く、どの言葉でも文が辞書にある', async () => {
+  for (const locale of NOAH_LOCALES) for (const [answer, datasets] of [[openAnswer(openRows, { stale: true, next: '3~x' }), [openDataset]], [openAnswer([]), []], [null, []]]) {
+    const { ui, page } = openPainScreen(noahOpenPainView(answer, datasets, openParts), locale);
     for (const tag of ['input', 'button', 'form', 'select', 'textarea']) assert.equal(page.find(tag).length, 0, tag);
     assert.doesNotMatch(page.text(), /円|¥|\$|買う|購入|売れます|稼げます/u);
     assert.doesNotMatch(page.text(), /\{\w+\}/u, locale);
+    const said = [page.text()];
+    for (const link of useLinks(page)) {
+      assert.equal(link.props.href, engineeringEve.engineeringEveHref('create', locale));
+      await page.press(link);
+      said.push(link.props['aria-label'], ui.storage.get(NOAH_WISH_EVE_KEY));
+    }
     if (locale === 'ja') continue;
-    const own = [...openParts.map((part) => part.name), ...Object.values(dataset)].reduce((text, name) => text.replaceAll(name, ''), page.text());
+    const own = [...openParts.map((part) => part.name), ...Object.values(openDataset)].reduce((text, name) => text.replaceAll(name, ''), said.join('\n'));
     assert.doesNotMatch(own, locale === 'zh-CN' ? /[\u3040-\u30ff]/u : /[\u3040-\u30ff\u4e00-\u9fff]/u, locale);
   }
 });
 
-await test('公開データの案内: 0 件の時は正直に書き、件がある時は 4 つの項目と元の頁を出す', () => {
+await test('公開データの案内: 0 件の時は正直に書き、件がある時は 1 件を 1 枚のカードにして「無料」と「Eve で使う」を付ける', async () => {
   assert.deepEqual(noahOpenPainView(null).datasets, noahOpenDatasets());
   assert.match(drawOpenPain(noahOpenPainView(openAnswer([]), [])).text(), /運営が確かめた公開データの案内は、まだありません。/);
-  const datasets = noahOpenDatasets({ datasets: [{ name: '試験の統計', url: 'https://example.com/data', holder: '試験の役所', license: '出典を書けば使える', checkedAt: '2026-12-20', for: wantOf(openParts[2]) }] });
-  const page = drawOpenPain(noahOpenPainView(openAnswer(openRows), datasets, openParts));
+  const datasets = noahOpenDatasets({ datasets: [openDataset, { ...openDataset, name: '試験の地図', url: 'https://example.com/map' }] });
+  const { ui, page } = openPainScreen(noahOpenPainView(openAnswer([]), datasets, openParts));
+  const cards = page.nodes(page.nodes().find((node) => 'data-open-datasets' in node.props)).filter((node) => node.type === 'li');
+  assert.equal(cards.length, 2);
+  const inside = (type) => page.nodes(cards[0]).filter((node) => node.type === type);
   assert.doesNotMatch(page.text(), /案内は、まだありません/);
-  assert.deepEqual(page.find('dt').map((node) => node.props.children), ['データの持ち主', '利用の条件', '確かめた日', '使う困りごとの型']);
-  assert.deepEqual(page.find('dd').map((node) => node.props.children), ['試験の役所', '出典を書けば使える', '2026-12-20', '時刻表']);
-  const [link] = page.find('a').filter((node) => node.props.href === 'https://example.com/data');
+  assert.deepEqual(inside('dt').map((node) => node.props.children), ['データの持ち主', '利用の条件', '確かめた日']);
+  assert.deepEqual(inside('dd').map((node) => node.props.children), ['試験の役所', '出典を書けば使える', '2026-12-20']);
+  assert.equal(inside('span').filter((node) => page.text(node) === '無料').length, 1);
+  const [link, use, ...rest] = inside('a');
+  assert.equal(rest.length, 0);
+  assert.equal(link.props.href, 'https://example.com/data');
   assert.equal(link.props.children, '試験の統計');
   assert.equal(link.props.rel, 'noopener noreferrer');
+  assert.equal(page.text(use), 'Eve で使う');
+  assert.equal(use.props.href, engineeringEve.engineeringEveHref('create', 'ja'));
+  await page.press(use);
+  assert.deepEqual([...ui.storage], [[NOAH_WISH_EVE_KEY, `型「${wantOf(openParts[2])}」のための Agent を、公開データ「試験の統計」（https://example.com/data）を使って作りたいです。`]]);
+  assert.deepEqual(ui.calls, []);
 });
 
-await test('みんなの困りごと: 設定が閉の時は枠が出ない。開いた時は 10 分に 1 回だけ DB を引き、止まっても頁を壊さない', async (t) => {
+await test('みんなの困りごと: 設定が閉の時は枠が出ない。開いた時の集計は、同意の版が同じなら 10 分に 1 回。止まっても頁を壊さない', async (t) => {
   const { db, queries, hooks } = painDatabase(t);
   let now = Date.parse('2026-12-25T12:34:00+09:00');
   const load = (env, cache) => loadNoahOpenPain(env, cache, () => now);
   for (const flag of [undefined, '', 'off', 'true', 'ON']) assert.equal(await load({ DB: db, NOAH_OPEN_DATA: flag }, createNoahOpenPainCache()), null);
   assert.equal(queries.length, 0, '閉じている間は DB を引かない');
   const cache = createNoahOpenPainCache(), open = { DB: db, NOAH_OPEN_DATA: 'on' };
+  // 渡すのは DB と設定だけ。だれが見ているかは渡さないし、頁もサインインを聞かない。
   assert.deepEqual((await load(open, cache)).table.lines, []);
-  const once = queries.length;
+  // 見るたびに引いてよいのは、同意の版（全員の合計の 1 行）だけ。記録は読み直さない。
+  const isVersion = (query) => query.startsWith('SELECT') && query.includes('noah_pain_consent_epochs') && !query.includes('noah_pain_records');
+  const tallies = () => queries.filter((query) => !isVersion(query)).length, once = tallies();
+  assert.ok(once > 0);
   for (let n = 0; n < 5; n++) await load(open, cache);
-  assert.equal(queries.length, once);
-  hooks.fail = () => true;
+  assert.equal(tallies(), once);
   now += 600_000;
-  assert.equal((await load(open, cache)).table.stale, true);
+  hooks.fail = (query) => !isVersion(query);
+  assert.equal((await load(open, cache)).table.stale, true, '版が同じ時だけ、前の表を出す');
+  hooks.fail = () => true;
+  assert.equal((await load(open, cache)).table, null, '版を読めない時は、前の表も出さない');
   assert.equal((await load(open, createNoahOpenPainCache())).table, null);
   assert.equal((await load({ NOAH_OPEN_DATA: 'on' }, createNoahOpenPainCache())).table, null);
   // 頁は、この読み方だけを通して枠を出す。
@@ -470,4 +541,5 @@ await test('みんなの困りごと: 設定が閉の時は枠が出ない。開
   assert.match(page, /const view = await loadNoahOpenPain\(/);
   assert.match(page, /return view && <OpenPain view=\{view\} \/>;/);
   assert.equal(page.match(/<OpenPain /g).length, 1);
+  assert.doesNotMatch(page, /authenticate|session|cookies|headers\(|redirect|signin|login/iu);
 });

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// みんなの困りごと（W-noah-data-commons-4・7）。設定 NOAH_OPEN_DATA が on でない間は、枠ごと出さない。集計は 10 分に 1 回。
+// みんなの困りごと（W-noah-data-commons-4・7）。設定 NOAH_OPEN_DATA が on でない間は、枠ごと出さない。同意の版が同じ間は、集計は 10 分に 1 回。
 async function OpenPainSection() {
   const view = await loadNoahOpenPain(env as unknown as { DB?: D1Database; NOAH_OPEN_DATA?: string });
   return view && <OpenPain view={view} />;

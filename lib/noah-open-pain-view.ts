@@ -15,8 +15,8 @@ export type NoahOpenPainAnswer = {
 };
 /** 画面の文。text は辞書の鍵になる型の文、values はそこに入れる名前と数。 */
 export type NoahOpenPainText = { text: string; values: Record<string, string | number> };
-/** route が null の行は、消えた道がまだ無い。tried は accepted の元になる人数。 */
-export type NoahOpenPainLine = { want: string; name: string; people: number; route: string | null; tried: number; accepted: number; percent: number };
+/** route（名前）と routeKey（鍵）が null の行は、消えた道がまだ無い。tried は accepted の元になる人数。 */
+export type NoahOpenPainLine = { want: string; name: string; people: number; route: string | null; routeKey: string | null; tried: number; accepted: number; percent: number };
 export type NoahOpenPainView = {
   /** null は、今は表を開けない（集計が止まっている・表がまだ無い）。 */
   table: null | {
@@ -40,7 +40,7 @@ function percentOf(accepted: number, tried: number): number {
 export function noahOpenPainLine(row: NoahOpenRow, cards?: readonly NoahPartCard[]): NoahOpenPainLine {
   const best = row.routes[0], solved = best !== undefined && best.accepted > 0;
   const tried = solved ? best.people : row.people, accepted = solved ? best.accepted : 0;
-  return { want: row.want, name: noahOpenWantName(row.want, cards), people: row.people, route: solved ? noahOpenRouteName(best.routeKey, cards) : null, tried, accepted, percent: percentOf(accepted, tried) };
+  return { want: row.want, name: noahOpenWantName(row.want, cards), people: row.people, route: solved ? noahOpenRouteName(best.routeKey, cards) : null, routeKey: solved ? best.routeKey : null, tried, accepted, percent: percentOf(accepted, tried) };
 }
 
 /** noahDataUses の文を、ほかの言葉でも出せるように、型の文と値に分ける。日本語で組み立てると、元の文と同じになる（試験で見張る）。 */
@@ -56,13 +56,9 @@ export function noahOpenPainUseText(use: NoahDataUse, rows: readonly NoahOpenRow
     : { text: '「{want}」の困りごと: この困りごとは、{people} 人のうち {accepted} 人が、この道（「{route}」）で消えました。', values: { want, people: row.people, accepted, route: routes[0] } };
 }
 
-/** 案内の「どの型に使うか」が型の印で書いてあれば、名前に直す。 */
-const datasetView = (dataset: NoahOpenDataset, cards?: readonly NoahPartCard[]): NoahOpenDataset =>
-  /^out-[a-z0-9-]+$/u.test(dataset.for) ? { ...dataset, for: noahOpenWantName(dataset.for, cards) } : dataset;
-
 export function noahOpenPainView(answer: NoahOpenPainAnswer | null, datasets: readonly NoahOpenDataset[] = noahOpenDatasets(), cards?: readonly NoahPartCard[]): NoahOpenPainView {
   return {
-    datasets: datasets.map((dataset) => datasetView(dataset, cards)),
+    datasets: [...datasets],
     table: answer && {
       uses: noahDataUses(answer.rows, cards).map((use) => noahOpenPainUseText(use, answer.rows, cards)),
       lines: answer.rows.map((row) => noahOpenPainLine(row, cards)),
@@ -75,7 +71,7 @@ export function noahOpenPainView(answer: NoahOpenPainAnswer | null, datasets: re
 
 /**
  * 頁のために、入口と同じ関数を 1 回呼ぶ。設定が閉じている間は null（枠ごと出さない）。
- * cache の既定は、入口と同じ置き場所。頁と入口を何人が開いても、DB を引くのは 10 分（候補）に 1 回。
+ * cache の既定は、入口と同じ置き場所。頁と入口を何人が開いても、同意の版が同じ間は、集計は 10 分（候補）に 1 回。
  */
 export async function loadNoahOpenPain(env: { DB?: NoahPainDatabase; NOAH_OPEN_DATA?: string }, cache: NoahOpenPainCache = noahOpenPainShared, now: () => number = Date.now): Promise<NoahOpenPainView | null> {
   if (!noahOpenDataEnabled(env)) return null;
