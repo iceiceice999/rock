@@ -473,3 +473,32 @@ void test('no text about public Agents promises a tax treatment', async () => {
   const texts = [...Object.keys(NOAH_SUPPORT_MESSAGES), ...Object.values(NOAH_SUPPORT_MESSAGES).flat()];
   for (const text of texts) assert.doesNotMatch(text, /控除|非課税|免税|税|\btax|deduct|세금|공제|impuest|deducib|ضريب/iu, text);
 });
+
+void test('after the mark is removed, new support goes back to the ordinary path; only the operator can remove it', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN);
+  await mark(f);
+  for (const who of [FAN, CREATOR]) assert.equal((await f.post(who, { action: 'public.unmark', agentRef: AGENT, reason: REASON })).status, 404);
+  assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.publicGood, true);
+  assert.equal((await mark(f, 'public.unmark')).status, 200);
+  assert.equal((await f.give(FAN, 500, AGENT, request(), { coverFee: true })).status, 409);
+  const plain = await f.give(FAN, 500);
+  assert.deepEqual([plain.status, plain.body.support.amountMinor, plain.body.support.chargedMinor], [200, 500, 500]);
+  const line = f.sql.prepare('SELECT amount_minor, take_bps, psp_bearer, detail FROM noah_akira_lines').get();
+  assert.deepEqual({ ...line }, { amount_minor: 500, take_bps: 0, psp_bearer: 'creator', detail: '{"support":true}' });
+});
+
+void test('the public Agent migration: both copies match, only adds, and running it twice changes nothing', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  assert.equal(readFileSync(new URL('../drizzle-main/0103_noah_public_agents.sql', import.meta.url), 'utf8'), PUBLIC_SQL);
+  const statements = PUBLIC_SQL.split('--> statement-breakpoint').map((part) => part.replace(/^\s*--.*$/gmu, '').trim());
+  assert.equal(statements.length, 2);
+  for (const statement of statements) assert.match(statement, /^CREATE (TABLE|UNIQUE INDEX) IF NOT EXISTS /u);
+  const db = new DatabaseSync(':memory:');
+  const schema = () => db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all().map((row) => ({ ...row }));
+  db.exec(PUBLIC_SQL);
+  const first = schema();
+  db.exec(PUBLIC_SQL);
+  assert.deepEqual(schema(), first);
+  db.close();
+});
