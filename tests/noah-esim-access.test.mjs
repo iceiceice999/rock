@@ -129,7 +129,7 @@ void test('the eSIM screens hold no registration form or password input, and lea
     walk(path.join(base, 'app', page, 'page.tsx'));
   const names = [...files.keys()].map(file => path.relative(base, file));
   for (const reached of ['components/esim-catalog.tsx', 'components/sky-commerce.tsx', 'components/esim-purchase-setup.tsx',
-    'components/rockstar-service-setup.tsx']) assert.ok(names.includes(reached), reached);
+    'components/rockstar-service-setup.tsx', 'components/esim-owner-key.tsx']) assert.ok(names.includes(reached), reached);
   assert.ok(!names.includes('components/rockstar-account.tsx'));
   const matching = pattern => names.filter(name => pattern.test(files.get(path.join(base, name))));
   assert.deepEqual(matching(/type=(?:\{\s*)?["'`]password/), []);
@@ -138,4 +138,43 @@ void test('the eSIM screens hold no registration form or password input, and lea
   assert.deepEqual(matching(/href=[^>\n]*signin-with-chatgpt/).filter(name => name !== 'components/sky-commerce.tsx'), []);
   for (const name of ['components/esim-purchase-setup.tsx', 'components/rockstar-service-setup.tsx'])
     assert.match(files.get(path.join(base, name)), /href="\/noah#first-jobs"/, name);
+});
+
+void test('the free Noah home opens without registration or an eSIM', async (t) => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  // No gate in front of the page, and none in the page or its layout.
+  for (const file of ['middleware.ts', 'middleware.js', 'proxy.ts', 'proxy.js']) assert.equal(existsSync(new URL(`../${file}`, import.meta.url)), false, file);
+  for (const file of ['app/noah/page.tsx', 'app/noah/layout.tsx', 'components/noah-browser-access.tsx'])
+    assert.doesNotMatch(read(file), /\bredirect\(|requestUser|signin-with|\/noah\/esim|href="\/account/, file);
+  const { NOAH_REDIRECTS } = await import('../services/sky-web/noah-page-routes.mjs');
+  assert.deepEqual(NOAH_REDIRECTS.filter(([source]) => source === '/noah'), []);
+
+  // The page body is shown while the anonymous browser session is still being made, and even when that fails.
+  const { noahOpensBeforeSession } = await import('../lib/noah-open-pages.ts');
+  assert.equal(noahOpensBeforeSession('/noah', new URLSearchParams()), true);
+  const { screen } = await import('./fixtures/noah/screen.mjs');
+  for (const startNoahBrowser of [() => new Promise(() => {}), async () => { throw Error('NOAH_ACCESS_UNAVAILABLE'); }]) {
+    const page = screen({ modules: {
+      'next/navigation': { usePathname: () => '/noah' },
+      '@/lib/noah-browser-start': { startNoahBrowser, markNoahBrowserStarted() {} },
+      '@/lib/noah-open-pages': { noahOpensBeforeSession },
+      './noah-tiger-game': { NoahTigerOffline: () => 'offline', NoahOfflineBar: () => 'offline' },
+    } }).mount('components/noah-browser-access.tsx', { children: 'Noah home' });
+    await page.flush();
+    assert.match(page.text(), /Noah home/);
+    assert.doesNotMatch(page.text(), /サインイン|ログイン|会員登録|eSIM/);
+  }
+
+  // The list behind the home answers a visitor whom authentication rejects.
+  const { createNoahDirectoryApi } = await import('../lib/noah-agent-directory-api.ts');
+  const { noahHomeFirstPage } = await import('../lib/noah-home-first-page.ts');
+  const { parseNoahFlags } = await import('../lib/noah-flags.ts');
+  const { world } = await import('./fixtures/noah/connect-world.mjs');
+  const w = await world(t, []);
+  const api = createNoahDirectoryApi({ db: w.f.db, authenticate: async () => { throw Error('UNAUTHORIZED'); },
+    flags: parseNoahFlags({}), directory: async () => [] });
+  const first = await noahHomeFirstPage({ cookie: null, url: 'https://avoado.si/noah' }, { api });
+  assert.ok(first, 'the home data is served');
+  assert.equal(first.page.ownerScope, null);
 });

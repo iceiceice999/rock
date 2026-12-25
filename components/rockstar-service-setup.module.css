@@ -33,7 +33,9 @@
   gap: 8px;
   margin-bottom: 16px;
 }
-.setup select {
+.setup select,
+.setup textarea,
+.setup input[type='text'] {
   max-width: 100%;
   padding: 10px;
   color: inherit;

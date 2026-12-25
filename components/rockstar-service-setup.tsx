@@ -2,9 +2,14 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import WorkspaceShell from './workspace-shell';
+import EsimOwnerKey from './esim-owner-key';
+import type { EsimOwnerKeyView } from '@/lib/esim-owner-key';
 import type { serviceSetupStore } from '@/lib/rockstar-service-setup-store';
 import styles from './rockstar-service-setup.module.css';
-type View = Awaited<ReturnType<ReturnType<typeof serviceSetupStore>['view']>>;
+type View = Awaited<ReturnType<ReturnType<typeof serviceSetupStore>['view']>> & {
+  // ESIM_OWNER_KEY_ENABLED が閉じている間は、届かない。
+  ownerKey?: EsimOwnerKeyView;
+};
 const money = (n: number) =>
   new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'USD' }).format(
     n / 100,
@@ -44,7 +49,8 @@ export default function RockstarServiceSetup() {
     [busy, setBusy] = useState(false),
     [order, setOrder] = useState(''),
     [accepted, setAccepted] = useState(false),
-    [recurring, setRecurring] = useState(false);
+    [recurring, setRecurring] = useState(false),
+    [justVerified, setJustVerified] = useState(false);
   async function refresh(signal?: AbortSignal) {
     const data = await fetchSetupView(signal);
     setView(data);
@@ -95,6 +101,7 @@ export default function RockstarServiceSetup() {
         window.location.assign(u.href);
         return;
       }
+      if (action === 'draft') setJustVerified(true);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : '処理を完了できませんでした。');
@@ -152,6 +159,13 @@ export default function RockstarServiceSetup() {
               </p>
             )}
           </section>
+        ) : null}
+        {setup && view?.ownerKey ? (
+          <EsimOwnerKey
+            view={view.ownerKey}
+            autoStart={justVerified}
+            onRefresh={() => refresh()}
+          />
         ) : null}
         {setup && terms ? (
           <section>
