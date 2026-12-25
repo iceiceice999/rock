@@ -12,7 +12,7 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { NOAH_STANDING_LABEL } from '../lib/noah-standing-contract.ts';
 
 const lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
-const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-personal-agents', 'noah-plan', 'noah-reviewer', 'noah-sns-accounts',
+const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-personal-agents', 'noah-plan', 'noah-registration-after', 'noah-reviewer', 'noah-sns-accounts',
   'noah-standing-api', 'noah-standing-contract', 'noah-standing-engine', 'noah-standing-store', 'owner-intent'];
 async function load({ env = {}, cloud = null, push = null, plan = null, planSource = null, touched = { n: 0 } } = {}) {
   const deps = new Map();

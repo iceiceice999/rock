@@ -15,6 +15,7 @@ import { personalAgents } from './noah-personal-agents';
 import { noahPlanSource } from './noah-plan-server';
 import { noahPushService } from './noah-push-server';
 import { noahHandsRunner } from './noah-hands-server';
+import { createRegistrationAfter } from './noah-registration-after';
 import { noahReviewerAccess } from './noah-reviewer';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createNoahStandingApi } from './noah-standing-api';
@@ -145,12 +146,14 @@ export function noahStandingService() {
       store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
+    // 登録の後（W-noah-registration-agent-8）: 手が開いている時だけ。済んだ売り場の出来事と、結果不明の知らせ。
+    const after = hands ? createRegistrationAfter({ db, now: Date.now, agents, engine }) : null;
     const digestTarget = NOAH_EVE_HERMES_PROJECT;
     const handle = createNoahStandingApi({
       open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns,
       authorize: (owner, digest) => base.authorize(owner, digestTarget, 'run', digest, false),
     });
-    return { open: true as const, handle, tick: engine.tick, enqueue: engine.enqueue, handNotice: engine.handNotice };
+    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice };
   } catch {
     return closed();
   }
