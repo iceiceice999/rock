@@ -210,7 +210,7 @@ export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
             </dd></div>;
           })}
         </dl>}
-        {stats.state === 'ready' && <p className={styles.hint}>{t('「使われた」は、このページから来た人の最初の依頼が受け付けられた数です。自分で使った分は入りません。')}</p>}
+        {stats.state === 'ready' && stats.value && <p className={styles.hint}>{t('「使われた」は、このページから来た人の最初の依頼が受け付けられた数です。自分で使った分は入りません。')}</p>}
       </div>
     </>}
 

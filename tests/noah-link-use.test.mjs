@@ -57,9 +57,20 @@ void test('持ち方: 印は Agent と一緒に持つ。別の Agent では見�
   assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-2' }, NOW, store), {});
   assert.deepEqual(noahLinkViaHeaders({ manifestSha256: OTHER_SHA }, NOW, store), {});
   assert.deepEqual(Object.keys(JSON.parse(store.values.get('noah-link-via'))).sort(), ['agentId', 'at', 'manifestSha256', 'via']);
-  forgetNoahLinkVia(store);
-  assert.equal(store.values.size, 0);
+  forgetNoahLinkVia(NOW, store);
   assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW, store), {});
+  // 依頼が受け付けられた後に、同じ印の付いた住所を開き直しても、次の依頼には付けない（数えるのは最初の依頼だけ）。
+  assert.equal(rememberNoahLinkVia('u_a_b_c', AGENT, NOW + 1000, store), true);
+  assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW + 1000, store), {});
+  assert.deepEqual(noahLinkViaHeaders({ manifestSha256: SHA }, NOW + 1000, store), {});
+  // 残すのは、印・Agent・時刻・使った印だけ（人の番号は無い）。
+  assert.deepEqual(Object.keys(JSON.parse(store.values.get('noah-link-via'))).sort(), ['agentId', 'at', 'manifestSha256', 'used', 'via']);
+  // 24 時間を過ぎれば、同じ印でまた持てる。別のページの印なら、すぐ持てる。
+  assert.equal(rememberNoahLinkVia('u_other', AGENT, NOW + 2000, store), true);
+  assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW + 2000, store), { 'X-Noah-Link-Via': 'u_other' });
+  forgetNoahLinkVia(NOW + 2000, store);
+  assert.equal(rememberNoahLinkVia('u_other', AGENT, NOW + 2000 + 24 * 60 * 60 * 1000, store), true);
+  assert.equal(Object.keys(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW + 2000 + 24 * 60 * 60 * 1000, store)).length, 1);
 });
 
 void test('持ち方: 24 時間で消える。開き直しても延びない', () => {
@@ -84,7 +95,7 @@ void test('持ち方: 印でない via では何も持たない。壊れた中�
   const blocked = { getItem: fail, setItem: fail, removeItem: fail };
   assert.equal(rememberNoahLinkVia('u_abc', AGENT, NOW, blocked), false);
   assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW, blocked), {});
-  forgetNoahLinkVia(blocked);
+  forgetNoahLinkVia(NOW, blocked);
   assert.equal(rememberNoahLinkVia('u_abc', AGENT, NOW, null), false);
   assert.deepEqual(noahLinkViaHeaders({ agentId: 'agent-1' }, NOW, null), {});
 });

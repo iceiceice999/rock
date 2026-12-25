@@ -12,7 +12,8 @@ export const NOAH_LINK_VIA_TTL_MS = 24 * 60 * 60 * 1000;
 const KEY = 'noah-link-via';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-type Held = { via: string; agentId: string; manifestSha256: string; at: number };
+/** used は、この印の依頼がもう受け付けられた印（同じ印で開き直しても、次の依頼には付けない）。 */
+type Held = { via: string; agentId: string; manifestSha256: string; at: number; used?: true };
 /** 依頼する Agent。画面が知っている方の番号で指す（Agent の番号か、その版の番号）。 */
 export type NoahLinkViaTarget = { agentId: string } | { manifestSha256: string };
 
@@ -33,9 +34,9 @@ function held(store: Store, now: number): Held | null {
 export function rememberNoahLinkVia(via: unknown, agent: { agentId: string; manifestSha256: string }, now = Date.now(), store = tabStore()) {
   const handle = parseNoahLinkVia(via);
   if (!handle || !store) return false;
-  // 同じ印で同じ Agent を開き直しても、時間は延びない。
+  // 同じ印で同じ Agent を開き直しても、時間は延びない。もう使った印も、入れ直さない（数えるのは最初の依頼だけ）。
   const before = held(store, now);
-  if (before?.via === via && before.agentId === agent.agentId && before.manifestSha256 === agent.manifestSha256) return true;
+  if (before && before.via === via && before.agentId === agent.agentId && before.manifestSha256 === agent.manifestSha256) return true;
   try {
     store.setItem(KEY, JSON.stringify({ via: noahLinkViaValue(handle), agentId: agent.agentId, manifestSha256: agent.manifestSha256, at: now } satisfies Held));
     return true;
@@ -45,12 +46,22 @@ export function rememberNoahLinkVia(via: unknown, agent: { agentId: string; mani
 /** この Agent への依頼に付ける見出し。印が無い・ほかの Agent の印・24 時間を過ぎた時は空。 */
 export function noahLinkViaHeaders(target: NoahLinkViaTarget, now = Date.now(), store = tabStore()): Record<string, string> {
   const value = store && held(store, now);
-  if (!value) return {};
+  if (!value || value.used) return {};
   const same = 'agentId' in target ? value.agentId === target.agentId : value.manifestSha256 === target.manifestSha256;
   return same ? { [NOAH_LINK_VIA_HEADER]: value.via } : {};
 }
 
-/** 印を付けた依頼が受け付けられた後に捨てる（次の依頼は「最初の依頼」ではない）。 */
-export function forgetNoahLinkVia(store = tabStore()) {
-  try { store?.removeItem(KEY); } catch { /* 残っても、24 時間で使わなくなる。 */ }
+/**
+ * 印を付けた依頼が受け付けられた後に呼ぶ（次の依頼は「最初の依頼」ではない）。
+ * 印を「使った」として残す。同じ印の付いた住所を開き直しても、24 時間（候補）は次の依頼に付けない。残せない時は捨てる。
+ */
+export function forgetNoahLinkVia(now = Date.now(), store = tabStore()) {
+  if (!store) return;
+  try {
+    const value = held(store, now);
+    if (value) store.setItem(KEY, JSON.stringify({ ...value, used: true } satisfies Held));
+    else store.removeItem(KEY);
+  } catch {
+    try { store.removeItem(KEY); } catch { /* 残っても、24 時間で使わなくなる。 */ }
+  }
 }
