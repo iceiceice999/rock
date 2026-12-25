@@ -996,7 +996,7 @@ npm run dev</code></pre>
   const setSlots = (on) => { root.toggleAttribute('data-show-slots', on); slotsBtn.setAttribute('aria-pressed', String(on)); store.set('front2.slots', on ? '1' : '0');
     $$('[data-media-part]').forEach((el) => el.removeAttribute('data-media-part')); /* 絵と映像の枝番は、包んでいる要素に付ける */
     if (on) $$('img[data-part], video[data-part]').forEach((v) => { const box = v.closest('[data-asset]') || v.parentElement; box.dataset.mediaPart = ((box.dataset.mediaPart || '') + ' ' + v.dataset.part).trim(); });
-    const n = $('#draft-count'); n.hidden = !on; n.textContent = on ? '仮 ' + $$('[data-draft]').length + '個' : ''; }; /* 仮の部品の数は、番号を出した時だけ見せる */
+    const n = $('#draft-count'), k = $$('[data-draft]').length; n.hidden = !on || !k; n.textContent = on && k ? '仮 ' + k + '個' : ''; }; /* 仮の部品の数は、番号を出した時だけ見せる */
   /* ひとりでに動く画像を止める：1 コマ目を写した絵を、すぐ後ろに 1 回だけ置く */
   const freeze = (im) => {
     if (motionOn() || !im.naturalWidth || $('.still', im.parentElement)) return;
@@ -1008,7 +1008,7 @@ npm run dev</code></pre>
     root.classList.toggle('m', motionOn());
     motionBtn.setAttribute('aria-pressed', String(motionOff));
     $$('video[data-scrub]').forEach((v) => { v.controls = !motionOn(); });
-    $$('video[data-auto]').forEach((v) => { if (!motionOn()) { v.pause(); v.controls = true; } else { v.controls = false; } });
+    $$('video[data-auto]').forEach((v) => { if (!motionOn()) { v.pause(); v.controls = true; } else { v.controls = false; vObs.unobserve(v); vObs.observe(v); } }); /* 入れ直した時は、見えているかを見直して、見えている物を動かす */
     $$('img[data-moving]').forEach(freeze);
     queue();
   };

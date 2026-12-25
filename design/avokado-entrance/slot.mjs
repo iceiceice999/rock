@@ -4,11 +4,12 @@
 //   node design/avokado-entrance/slot.mjs set <番号> <連絡先> --local <リポジトリの外の index.html>
 //   node design/avokado-entrance/slot.mjs undo
 //   node design/avokado-entrance/slot.mjs status [--names <リポジトリの外のファイル>]
+//   node design/avokado-entrance/slot.mjs status --local <出す直前の写しのフォルダ>
 //   node design/avokado-entrance/slot.mjs rebuild [--check]
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmdirSync, renameSync, linkSync, rmSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readSlots, slotsText, readParts, mismatches, escText, escAttr, 行き先の形, inspect } from './check.mjs';
+import { readSlots, slotsText, readParts, mismatches, escText, escAttr, 行き先の形, inspect, inspectLocal, 表の形, 住所を探す, 連絡先を探す, 手本の名前を探す } from './check.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const 途中 = '.slot-pending.json';
@@ -165,7 +166,10 @@ function setSlotNow(dir, 番号, 中身, opt) {
   const n = p.row.番号;
   if (中身 === undefined) throw new Error(`新しい中身が無い。まだ何も替えていない。今の中身:\n${一覧([p])}`);
   if (p.row.印 === '手元だけ') throw new Error(`部品 ${n} は連絡先。公開のリポジトリには入れない。手元の写しにだけ入れる（--local <リポジトリの外の index.html>）`);
-  if ([中身, opt.alt].some((v) => /[^\s@]@[^\s@]+\.[a-z]/i.test(v ?? ''))) throw new Error('メールアドレスは、公開のリポジトリに入れない');
+  const 入れる字 = [中身, opt.alt, opt.href, opt.still].map((v) => String(v ?? ''));
+  if (入れる字.some((v) => 連絡先を探す(v).length || /[^\s@]@[^\s@]+\.[a-z]/i.test(v))) throw new Error('連絡先（メールアドレス・電話番号など）は、公開のリポジトリに入れない');
+  if (入れる字.some((v) => 住所を探す(v).length)) throw new Error('公開ページの住所は、公開のリポジトリに入れない');
+  if (入れる字.some((v) => 手本の名前を探す(v).length)) throw new Error('手本の会社の名前は、入れない');
   const data = readSlots(dir);
   const k = data.部品.findIndex((s) => s.番号 === n);
   const bad = mismatches(html, data.部品).filter((m) => m.startsWith(`${n}:`));
@@ -189,6 +193,13 @@ export function readNames(file) {
   return words;
 }
 
+/** 出す直前の写しを調べる。リポジトリの中のフォルダは断る。 */
+export function checkLocal(dir, folder) {
+  const real = realpathSync(folder);
+  if (リポジトリの中(join(real, 'index.html')) || `${real}${sep}`.startsWith(realpathSync(join(HERE, '..', '..')) + sep)) throw new Error('出す写しは、リポジトリの外に置く');
+  return inspectLocal(dir, real);
+}
+
 /** 2 つの検査の結果を、分けて書く。 */
 export function statusText(dir, words = null) {
   const r = inspect(dir, { words });
@@ -199,7 +210,7 @@ export function statusText(dir, words = null) {
   out.push(`リポジトリの写しの検査: ${r.写しは通った ? '通った' : '通っていない'}`, ...list(r.写し));
   out.push(`公開の前の検査: ${r.公開してよい ? '通った' : '通っていない。ページは、本人だけが見られる形のままにする'}`, ...list(r.公開前));
   out.push(`集まりの名前: ${r.集まりの名前 === null ? '手元で探していない' : `${r.集まりの名前.reduce((k, x) => k + x.数, 0)} か所`}`);
-  out.push(`替えた部品: ${readSlots(dir).部品.filter((s) => s.替えた).length} 個`);
+  try { out.push(`替えた部品: ${readSlots(dir).部品.filter((s) => s.替えた).length} 個`); } catch { out.push('替えた部品: 分からない（slots.json が読めない）'); }
   return out.join('\n');
 }
 
@@ -237,7 +248,12 @@ export function rebuild(dir) {
   return locked(dir, () => {
     const html = readHtml(dir);
     let old = [];
-    try { old = readSlots(dir).部品; } catch { /* 表がまだ無い */ }
+    if (existsSync(join(dir, 'slots.json'))) {
+      let data = null;
+      try { data = readSlots(dir); } catch { /* 下で止まる */ }
+      if (!表の形['slots.json'](data)) throw new Error('slots.json があるのに読めない。「替えた」の印が消えないように、作り直さない。直してから、もう一度');
+      old = data.部品;
+    }
     const 替えた = new Set(old.filter((s) => s.替えた === true).map((s) => s.番号));
     const 部品 = readParts(html).parts.map(({ row }) => ({ ...row, 替えた: 替えた.has(row.番号) }));
     const bad = mismatches(html, 部品);
@@ -253,7 +269,7 @@ function main(argv) {
   const [cmd, ...rest] = argv;
   const flags = {};
   const pos = [];
-  const known = { set: ['href', 'still', 'alt', 'local'], rebuild: ['check'], status: ['names'] }[cmd] ?? [];
+  const known = { set: ['href', 'still', 'alt', 'local'], rebuild: ['check'], status: ['names', 'local'] }[cmd] ?? [];
   for (let i = 0; i < rest.length; i++) {
     if (!rest[i].startsWith('--')) { pos.push(rest[i]); continue; }
     const k = rest[i].slice(2);
@@ -285,10 +301,16 @@ function main(argv) {
     console.log(`合っている。部品は ${readSlots(HERE).部品.length} 個。`);
   } else if (cmd === 'rebuild') {
     console.log(`表を作り直した。部品は ${rebuild(HERE)} 個。`);
+  } else if (cmd === 'status' && flags.local !== undefined) {
+    if (flags.names !== undefined) throw new Error('--local と --names は、別々に使う');
+    const r = checkLocal(HERE, flags.local);
+    console.log(`出す写しの検査: ${r.通った ? '通った。公開の前の検査は、別に見る' : '通っていない。この写しは出さない'}`);
+    for (const [k, v] of Object.entries(r.違い)) if (v.length) console.log(`  ${k}（${v.length}）: ${v.join('、')}`);
+    if (!r.通った) process.exitCode = 1;
   } else if (cmd === 'status') {
     console.log(statusText(HERE, flags.names === undefined ? null : readNames(flags.names)));
   } else {
-    console.log('使い方: set <番号> <中身> ｜ undo ｜ status [--names <ファイル>] ｜ rebuild [--check]');
+    console.log('使い方: set <番号> <中身> ｜ undo ｜ status [--names <ファイル> ｜ --local <フォルダ>] ｜ rebuild [--check]');
   }
 }
 

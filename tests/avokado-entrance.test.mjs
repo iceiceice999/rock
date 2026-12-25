@@ -10,8 +10,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import vm from 'node:vm';
-import { inspect, outsideLoads, readSlots, readParts, innerInHtml, mismatches, readmeMark, 決まった文, 載せない文, 書かない言葉, 手本の名前, 端末の名前, 許す言葉, 種類の一覧, 箱の番号, 手本の名前を探す, 住所を探す, 連絡先を探す, 知らないリンク } from '../design/avokado-entrance/check.mjs';
-import { setSlot, undoSlot, setLocal, rebuild, checkSlots, statusText, readNames } from '../design/avokado-entrance/slot.mjs';
+import { inspect, outsideLoads, readSlots, readParts, innerInHtml, mismatches, readmeMark, 決まった文, 載せない文, 書かない言葉, 手本の名前, 端末の名前, 許す言葉, 種類の一覧, 箱の番号, 動きの印, 手本の名前を探す, 住所を探す, 連絡先を探す, 知らないリンク } from '../design/avokado-entrance/check.mjs';
+import { setSlot, undoSlot, setLocal, rebuild, checkSlots, checkLocal, statusText, readNames } from '../design/avokado-entrance/slot.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const DIR = join(ROOT, 'design', 'avokado-entrance');
@@ -48,16 +48,18 @@ function finished(t) {
   edit(d, 'motion.json', (m) => {
     m.見た物 = { 手本のページ: '見た', 本人の画面収録: '見た' };
     m.画面を録って確かめた日 = DAY;
+    m.動き = m.動き.filter((r) => r.番号 !== 'M90'); // 照合が終わると、この行は、見つけた動きの行に分かれて無くなる
     for (const r of m.動き) r.状態 = '入れた';
   });
   edit(d, 'content-map.json', (c) => {
     for (const r of c.項目) if (r.状態 === 'まだ入れていない') Object.assign(r, { 状態: '本人が外した', 外した日: DAY });
     c.数 = { 項目: c.項目.length, 入れた: c.項目.filter((r) => r.状態 === '入れた').length, まだ入れていない: 0, 本人が外した: c.項目.filter((r) => r.状態 === '本人が外した').length };
+    for (const w of c.知らない言葉) w.説明 = 'ある';
     c.連絡先.本人が確かめた連絡先 = '確かめた';
     c.連絡先.確かめた日 = DAY;
     c['README の印'] = readmeMark(readFileSync(join(d, '..', '..', 'README.md'), 'utf8'));
   });
-  edit(d, 'assets.json', (a) => { a.本人が見て確かめた日 = Object.fromEntries(a.素材.filter((r) => r.公開してよいか !== 'よい').map((r) => [r.ファイル, DAY])); });
+  edit(d, 'assets.json', (a) => { for (const r of a.素材) r.出どころを確かめた = true; a.本人が見て確かめた日 = Object.fromEntries(a.素材.filter((r) => r.公開してよいか !== 'よい').map((r) => [r.ファイル, DAY])); });
   edit(d, 'release.json', (r) => { r.本人が見せてよいと確かめた日 = DAY; });
   return d;
 }
@@ -300,10 +302,16 @@ void test('断る時は、何も変えない。外の道筋・使えない行き
   const mail = ['someone', 'example.com'].join('@');
   for (const bad of ['https://example.com/a.png', '//example.com/a.png', '../a.png', 'img/../a.png', 'img/a.png?x', 'data:image/png,x']) assert.throws(() => setSlot(d, img, bad), /外の道筋/, bad);
   assert.throws(() => setSlot(d, img, 'img/a.exe'), /使えない/);
-  for (const bad of ['javascript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'https://example.com/a>b', 'https://example.com/"x', ['mailto', mail].join(':')]) assert.throws(() => setSlot(d, btn, '押す', { href: bad }), /使えない/, bad);
+  for (const bad of ['javascript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'https://example.com/a>b', 'https://example.com/"x']) assert.throws(() => setSlot(d, btn, '押す', { href: bad }), /使えない/, bad);
   assert.throws(() => setSlot(d, 'S-03-1', '  '), /空/);
-  assert.throws(() => setSlot(d, 'S-03-1', mail), /メールアドレス/);
-  assert.throws(() => setSlot(d, img, 'img/a.webp', { alt: mail }), /メールアドレス/);
+  // 住所・連絡先・手本の名前は、文・説明・行き先のどこに書いても断る。
+  const phone = ['090', '1234', '5678'].join('-');
+  const page = ['claude', 'ai'].join('.');
+  for (const [bad, why] of [[mail, /連絡先/], [['someone', 'example.com'].join('＠'), /連絡先/], [phone, /連絡先/], [phone.replaceAll('-', '−'), /連絡先/], [['mailto', mail].join(':'), /連絡先/], [`https://${page}/x/y`, /住所/], [手本の名前[0].toUpperCase(), /手本/], [手本の名前[1], /手本/]]) {
+    assert.throws(() => setSlot(d, 'S-03-1', `前 ${bad} 後`), why, bad);
+    assert.throws(() => setSlot(d, img, 'img/a.webp', { alt: `前 ${bad} 後` }), why, bad);
+    assert.throws(() => setSlot(d, btn, '押す', { href: `https://avoado.si/${bad}` }), why, bad);
+  }
   assert.throws(() => setSlot(d, 'S-20-11', 'ここ'), /連絡先/);
   assert.throws(() => setSlot(d, 'S-99-1', 'x'), /表に無い/);
   assert.throws(() => setSlot(d, 'S-04', 'x'), /まだ何も替えていない/, '箱の番号だけでは、2 個以上ある時に替えない');
@@ -322,6 +330,68 @@ void test('連絡先は、リポジトリの外の写しにだけ入る', (t) =>
   setLocal(out, 'S-20-11', 'ここ <1>');
   assert.equal(innerInHtml(read('out.html', d), 'S-20-11'), 'ここ &lt;1&gt;');
   assert.throws(() => setLocal(out, 'S-03-1', 'x'), /連絡先の部品だけ/);
+});
+
+void test('表があるのに読めない時は、作り直さずに止まる。「替えた」の印を消さない', (t) => {
+  const d = copy(t);
+  setSlot(d, 'S-04-3', '替えた文');
+  const good = read('slots.json', d);
+  for (const bad of ['{', 'null', '[]', '{}', '{"部品":[]}', '{"部品":[{"番号":"S-04-3"}]}', good.slice(0, -20)]) {
+    put(d, 'slots.json', bad);
+    assert.throws(() => rebuild(d), /読めない/, bad.slice(0, 30));
+    assert.equal(read('slots.json', d), bad);
+  }
+  put(d, 'slots.json', good);
+  rebuild(d);
+  assert.equal(read('slots.json', d), good, '「替えた」を引き継ぐ');
+  rmSync(join(d, 'slots.json'));
+  assert.equal(rebuild(d), readParts(read('index.html', d)).parts.length, '表が無い時だけ、空から作る');
+  assert.equal(good.includes('出どころ'), false);
+});
+
+void test('出す直前の写しは、連絡先だけが違い、使う素材が全部ある時だけ通る（受入 5・7）', (t) => {
+  const d = copy(t);
+  const out = realpathSync(mkdtempSync(join(tmpdir(), 'avokado-out-')));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  mkdirSync(join(out, 'img'));
+  const used = [...new Set(read('index.html', d).match(/\bimg\/[^\s"']+/g))];
+  for (const f of used) put(out, f, 'x');
+  put(out, 'index.html', read('index.html', d));
+  const mail = ['someone', 'example.com'].join('@');
+  const look = () => problems(checkLocal(d, out).違い);
+  assert.deepEqual(Object.keys(look()), ['連絡先の入れ物'], '連絡先が空のままでは、出さない');
+  setLocal(join(out, 'index.html'), 'S-20-11', mail);
+  assert.deepEqual(look(), {});
+  const good = read('index.html', out);
+  const cli = () => spawnSync(process.execPath, [join(d, 'slot.mjs'), 'status', '--local', out], { encoding: 'utf8' });
+  assert.equal(cli().status, 0);
+  assert.match(cli().stdout, /出す写しの検査: 通った/);
+  const cases = [
+    ['リポジトリとの違い', good.replace('1日15時間', '1日16時間')],
+    ['リポジトリとの違い', good.replace('class="hero pinw"', 'class="hero  pinw"')],
+    ['連絡先の入れ物', good.replace(mail, `<b>${mail}</b>`)],
+    ['連絡先', `${good}<!-- ${mail} -->`],
+    ['住所', good.replace(mail, `https://${['claude', 'ai'].join('.')}/x/y`)],
+    ['手本の名前', good.replace('</h1>', `${手本の名前[0]}</h1>`)],
+    ['外の読み込み', `${good}<img src="https://example.com/a.png">`],
+    ['集める呼び出し', `${good}<form></form>`],
+    ['リポジトリとの違い', ''],
+  ];
+  for (const [name, bad] of cases) {
+    put(out, 'index.html', bad);
+    assert.ok(look()[name]?.length > 0, name);
+    assert.equal(cli().status, 1);
+    assert.equal(cli().stdout.includes(mail), false, '連絡先の中身は、画面に出さない');
+  }
+  put(out, 'index.html', good);
+  rmSync(join(out, used[0]));
+  put(out, used[1], '');
+  assert.deepEqual(look(), { 無い素材: used.slice(0, 2) });
+  assert.throws(() => checkLocal(DIR, DIR), /リポジトリの外/);
+  assert.throws(() => checkLocal(DIR, ROOT), /リポジトリの外/);
+  const inside = spawnSync(process.execPath, [join(d, 'slot.mjs'), 'status', '--local', d], { encoding: 'utf8' });
+  assert.equal(inside.status, 1);
+  assert.match(inside.stderr, /リポジトリの外/);
 });
 
 void test('同時の操作は断り、途中で切れた操作は、次の操作が書き終える', async (t) => {
@@ -378,14 +448,48 @@ void test('動きの表は、決めた形で、「入れた」と書いた物が
   }
 });
 
+void test('「入れた」の動きは、全部の行に、ページの印がある。印を 1 つ消すと落ちる（R-06・受入 3）', (t) => {
+  const d = copy(t);
+  const html = read('index.html');
+  const rows = json('motion.json').動き.filter((r) => r.状態 === '入れた').map((r) => r.番号);
+  assert.ok(rows.length >= 29);
+  for (const n of rows) {
+    assert.ok(動きの印[n]?.length > 0, n);
+    for (const mark of 動きの印[n]) {
+      const re = Array.isArray(mark) ? mark[1] : mark;
+      const without = html.replace(new RegExp(re.source, 'g'), '');
+      assert.notEqual(without, html, `${n} ${re}`);
+      put(d, 'index.html', without);
+      assert.ok(inspect(d).写し.動きの表のずれ.some((x) => x.startsWith(`${n}: 「入れた」`)), `${n} ${re}`);
+    }
+  }
+  // 注釈の中に残っているだけの物は、あると数えない。
+  put(d, 'index.html', html.replace(/\.m \.join-pic \{[^}]*\}/, '/* $& */'));
+  assert.ok(inspect(d).写し.動きの表のずれ.some((x) => x.startsWith('M12')));
+  put(d, 'index.html', html);
+  // ページにある動きを、表から消しても落ちる。見る所の無い行を「入れた」にしても落ちる。
+  edit(d, 'motion.json', (m) => { m.動き = m.動き.filter((r) => ['M01', 'M06', 'M21', 'M90'].includes(r.番号)); });
+  assert.equal(inspect(d).写し.動きの表のずれ.filter((x) => x.includes('表に無い')).length, rows.length - 3);
+  put(d, 'motion.json', read('motion.json'));
+  edit(d, 'motion.json', (m) => { m.動き.push({ ...m.動き[0], 番号: 'M31' }); });
+  assert.deepEqual(inspect(d).写し.動きの表のずれ.map((x) => x.slice(0, 3)), ['M31']);
+});
+
 void test('手本か収録を見ていない間は、照合の行を「まだ」のまま残す（R-06）', (t) => {
   const d = copy(t);
   const m90 = (見た物, fn) => { put(d, 'motion.json', read('motion.json')); edit(d, 'motion.json', (m) => { m.見た物 = 見た物; fn(m); }); return inspect(d).写し.動きの表のずれ.length; };
   const 片方 = { 手本のページ: '見た', 本人の画面収録: 'まだ見ていない' };
   assert.equal(m90(片方, () => {}), 0);
-  assert.equal(m90(片方, (m) => { m.動き.at(-1).状態 = '入れた'; }), 1);
+  assert.ok(m90(片方, (m) => { m.動き.at(-1).状態 = '入れた'; }) > 0);
   assert.equal(m90(片方, (m) => { m.動き.pop(); }), 1);
   assert.equal(m90({ 手本のページ: '見た', 本人の画面収録: '見た' }, (m) => { m.動き.pop(); }), 0);
+  for (const v of ['見ていない', '見たい', 'これから見る', '', null, true, '2026-02-31']) {
+    put(d, 'motion.json', read('motion.json'));
+    edit(d, 'motion.json', (m) => { m.見た物 = { 手本のページ: v, 本人の画面収録: v }; });
+    assert.equal(inspect(d).公開前.見ていない手本.length, 2, String(v));
+  }
+  edit(d, 'motion.json', (m) => { m.見た物 = { 手本のページ: DAY, 本人の画面収録: '見た（上から下まで）' }; });
+  assert.equal(inspect(d).公開前.見ていない手本.length, 0);
 });
 
 void test('スクロールで進む映像は、ページの位置だけからコマを決める。戻れば、映像も戻る', () => {
@@ -445,6 +549,9 @@ void test('素材の全部に出どころがあり、上限と画質の決まり
   put(d, 'assets.json', read('assets.json'));
   edit(d, 'assets.json', (x) => { x.素材[0].出どころ = ''; x.素材 = x.素材.filter((r) => r.ファイル !== 'img/logo-avokado.webp'); });
   assert.equal(inspect(d).写し.出どころの無い素材.length, 2);
+  put(d, 'assets.json', read('assets.json'));
+  edit(d, 'assets.json', (x) => { x.素材.find((r) => !r.出どころを確かめた).公開してよいか = 'よい'; });
+  assert.match(inspect(d).写し.素材のずれ.join(), /出どころを確かめていない/);
 });
 
 void test('README の項目は、「入れた」なら部品があり、外すのは本人が決めた日がある時だけ（R-03）', (t) => {
@@ -464,6 +571,17 @@ void test('README の項目は、「入れた」なら部品があり、外す�
   assert.equal(set((c) => { c.項目[0].部品 = []; }).写し.内容の表のずれ.length, 1, '部品が無いのに「入れた」と書けない');
   assert.equal(set((c) => { c.項目[0].部品 = ['S-99-1']; }).写し.内容の表のずれ.length, 1);
   assert.equal(set((c) => { c.数.項目 += 1; }).写し.内容の表のずれ.length, 1);
+  const recount = (c) => { c.数.項目 = c.項目.length; for (const k of ['入れた', 'まだ入れていない']) c.数[k] = c.項目.filter((r) => r.状態 === k).length; };
+  const cut = (行) => set((c) => { c.項目 = c.項目.filter((r) => r.行 !== 行); recount(c); });
+  const now = inspect(DIR).公開前;
+  if (!now.変わったREADME.length) assert.deepEqual(now.表に無いREADMEの行, [], '印が合う間は、全部の行が表にある');
+  for (const r of cm.項目) {
+    const v = cut(r.行);
+    assert.ok(v.公開前.表に無いREADMEの行.length > now.表に無いREADMEの行.length || v.写し.内容の表のずれ.length > 0, `${r.行} を消すと落ちる`);
+  }
+  const none = set((c) => { c.項目 = []; recount(c); });
+  assert.ok(none.写し.内容の表のずれ.includes('項目が空'));
+  assert.ok(none.公開前.表に無いREADMEの行.length > 50);
 });
 
 // ───────── 見せる範囲と、公開の前の検査 ─────────
@@ -479,6 +597,8 @@ void test('今の枝では、公開の前の検査は、残っている物の数
   assert.equal(n.見ていない手本, Object.values(m.見た物).filter((x) => x.startsWith('まだ')).length);
   assert.equal(n.録っていない動き, m.画面を録って確かめた日 ? 0 : 1);
   assert.equal(n.入れていない項目, cm.項目.filter((x) => x.状態 === 'まだ入れていない').length);
+  assert.equal(n.出どころを確かめていない素材, a.素材.filter((x) => !x.出どころを確かめた).length);
+  assert.equal(n.説明の無い言葉, cm.知らない言葉.filter((x) => x.説明 === 'まだ').length);
   assert.equal(n.確かめていない素材, a.素材.filter((x) => x.公開してよいか === '本人に見せる' && !a.本人が見て確かめた日[x.ファイル]).length);
   assert.equal(n.確かめていない連絡先, cm.連絡先.確かめた日 ? 0 : 1);
   assert.equal(n.確かめていない見せ方, json('release.json').本人が見せてよいと確かめた日 ? 0 : 1);
@@ -532,6 +652,8 @@ void test('公開の前の検査は、全部がそろった時だけ通り、1 �
     ['入れていない項目', 'content-map.json', (x) => { x.項目[2].状態 = 'まだ入れていない'; }],
     ['変わったREADME', 'content-map.json', (x) => { x['README の印'] = '0'; }],
     ['確かめていない連絡先', 'content-map.json', (x) => { x.連絡先.確かめた日 = null; }],
+    ['出どころを確かめていない素材', 'assets.json', (x) => { x.素材.find((r) => r.公開してよいか !== 'よい').出どころを確かめた = false; }],
+    ['説明の無い言葉', 'content-map.json', (x) => { x.知らない言葉[0].説明 = 'まだ'; }],
     ['確かめていない素材', 'assets.json', (x) => { delete x.本人が見て確かめた日['img/noah-home.webp']; }],
     ['確かめていない見せ方', 'release.json', (x) => { x.本人が見せてよいと確かめた日 = null; }],
   ];
@@ -543,10 +665,22 @@ void test('公開の前の検査は、全部がそろった時だけ通り、1 �
     assert.equal(r.公開前[name].length, 1, name);
     put(d, f, old);
   }
-  put(d, 'motion.json', '{');
-  assert.equal(look().公開してよい, false, '読めない表は、通さない');
-  put(d, 'motion.json', read('motion.json'));
-  assert.equal(inspect(d).公開してよい, false);
+  assert.equal(look().公開してよい, true);
+  // 読めない表・形の違う表は、例外で止まらず、「読めない」と数えて、通さない。
+  for (const f of ['slots.json', 'motion.json', 'assets.json', 'content-map.json', 'release.json']) {
+    const old = read(f, d);
+    const keys = Object.keys(JSON.parse(old)).filter((k) => typeof JSON.parse(old)[k] === 'object');
+    const holed = keys.flatMap((k) => [null, [null], {}].map((v) => JSON.stringify({ ...JSON.parse(old), [k]: v })));
+    for (const bad of ['', '{', 'null', '{}', '[]', '1', '"x"']) {
+      put(d, f, bad);
+      const r = look();
+      assert.equal(r.公開してよい, false, `${f} ${bad}`);
+      assert.ok(r.写し.無いファイル.includes(`${f}（読めない）`), `${f} ${bad}`);
+      assert.equal(statusText(d, WORDS).includes('完成'), false);
+    }
+    for (const bad of holed) { put(d, f, bad); assert.doesNotThrow(look, `${f} ${bad.slice(0, 60)}`); }
+    put(d, f, old);
+  }
 });
 
 void test('検査が通り、本人が確かめた日があるまで、見せる範囲は「本人だけ」（受入 6・7、R-10）', (t) => {

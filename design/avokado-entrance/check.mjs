@@ -1,6 +1,6 @@
 // 入口ページの 2 つの検査（リポジトリの写しの検査・公開の前の検査）と、部品の読み書きの道具。
 // 使い方は README.md。試験は tests/avokado-entrance.test.mjs。
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
 
@@ -46,12 +46,11 @@ export function parseHtml(html) {
   const stack = [];
   let at = 0;
   let box = null;
-  let note = '';
   const text = (end) => { if (html.slice(at, end).trim()) texts.push({ start: at, end, parent: stack.at(-1) ?? null, box }); };
   for (const m of html.matchAll(re)) {
     text(m.index);
     at = m.index + m[0].length;
-    if (m[0].startsWith('<!--')) { if (/═ S-\d+ ｜/.test(m[0])) note = m[0]; continue; }
+    if (m[0].startsWith('<!--')) continue;
     if (m[1]) continue;
     if (m[2]) {
       const k = stack.findLastIndex((n) => n.tag === m[2].toLowerCase());
@@ -62,7 +61,7 @@ export function parseHtml(html) {
     const attr = {};
     for (const a of m[4].matchAll(/([^\s=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"']+))?/g)) attr[a[1].toLowerCase()] = もどす((a[2] ?? '').replace(/^(["'])([\s\S]*)\1$/, '$2'));
     const n = { tag: m[3].toLowerCase(), attr, class: (attr.class ?? '').split(/\s+/), start: m.index, tagEnd: at, innerEnd: at, parent: stack.at(-1) ?? null, children: [] };
-    if ('data-slot' in attr) box = { 番号: attr['data-slot'], 出どころ: (note.includes(attr['data-slot']) && note.match(/README [0-9０-９〜・行]+/)?.[0]) || '' };
+    if ('data-slot' in attr) box = { 番号: attr['data-slot'] };
     else if (n.class.includes('tools')) box = null; // ここから下は、ページの道具。部品ではない
     n.box = box;
     n.parent?.children.push(n);
@@ -107,7 +106,6 @@ export function readParts(html) {
     }
     const asset = [...親たち(n)].find((x) => 'data-asset' in x.attr);
     if (asset && (row.種類 === '画像' || row.種類 === '動画')) row.素材 = asset.attr['data-asset'].match(/A-\d+/)?.[0] ?? '';
-    if (n.box?.出どころ) row.出どころ = n.box.出どころ;
     return p;
   });
   const 番号なし = [
@@ -305,6 +303,7 @@ function 素材を調べる(html, a) {
     if (!(w > 0 && h > 0)) 素材のずれ.push(`${attr.src}: 幅と高さが書いていない`);
     else if (r?.元の幅 && r.元の高さ && Math.abs(w * r.元の高さ - h * r.元の幅) > Math.max(r.元の幅, r.元の高さ)) 素材のずれ.push(`${attr.src}: 縦横の比が、元の絵と違う`);
   }
+  for (const r of a.素材) if (r.公開してよいか === 'よい' && r.出どころを確かめた !== true) 素材のずれ.push(`${r.ファイル}: 出どころを確かめていないのに、「よい」と書いてある`);
   const 記録 = a.作った記録;
   const 前 = a.前の会話で使った分;
   const 上限 = a.本人が確かめた === true ? Math.min(a.上限.合計, 1000) : Math.min(a.上限.本人が確かめる前, 500);
@@ -317,7 +316,7 @@ function 素材を調べる(html, a) {
   }
   if (記録.some((r) => !数か(r.使った量))) 作る決まり.push('使った量が、数でない記録がある');
   const 使った = 記録.reduce((k, r) => k + (Number(r.使った量) || 0), Number(前) || 0);
-  if (!(使った <= 上限)) 作る決まり.push(`使った量が、上限 ${上限} を超えた`);
+  if (!(使った <= 上限)) 作る決まり.push(`使った量が、上限 ${上限} トークンを超えた`);
   if (記録.some((r) => !r.素材の番号 || !r.作った物の番号)) 作る決まり.push('番号の無い記録がある');
   const 番号たち = new Map();
   const 足す = (s, n) => 番号たち.set(s, (番号たち.get(s) ?? new Set()).add(n));
@@ -343,16 +342,60 @@ function 囲みの中(css, at) {
 }
 const きっかけの一覧 = ['スクロール', '画面に入る', 'カーソル', '押す'];
 const 動きの鍵 = ['番号', '動きの種類', 'きっかけ', '受ける感じ', '箱', '状態', '確かめ', '一言'];
-/** 「入れた」と書いた動きが、ページに本当にあるか。 */
-const 動きの印 = {
-  M27: (html, nodes) => ['S-02', 'S-11'].every((b) => nodes.some((n) => n.box?.番号 === b && 'data-scrub' in n.attr)) && nodes.every((n) => !('data-scrub' in n.attr) || n.attr.preload === 'none'),
-  M28: (html) => [...html.matchAll(/@media \(hover: none\)/g)].some((m) => /:active[^{}]*\{[^}]*transform/.test(囲みの中(html, m.index))),
-  M29: (html) => [...html.matchAll(/:root:not\(\.m\) \*[^{}]*(?=\{)/g)].some((m) => /animation: none !important/.test(囲みの中(html, m.index)) && /transition: none !important/.test(囲みの中(html, m.index))),
+const 乗せる = '@media (hover: hover)';
+const 触る = '@media (hover: none)';
+/**
+ * 動きの行ごとの、ページにある印。様式と script の字を、注釈を外してから見る。全部あれば、その動きはページにある。
+ * [囲み, 形] の時は、その囲みの中だけを見る。新しい動きを「入れた」にする時は、ここにも 1 行足す。
+ */
+export const 動きの印 = {
+  M01: [/const t = clamp\(s\.cur[^;]*\* \(v\.duration[^;]*;/, /v\.currentTime = t;/, /<video[^>]*\sdata-scrub[^>]*>/],
+  M02: [/\.m \.hero \.film \{[^}]*scale\([^}]*var\(--h\)[^}]*\}/],
+  M03: [/\.m \.hero \.beats p \{[^}]*opacity: var\(--o[^}]*\}/, /el\.style\.setProperty\('--o'/, /<p[^>]*\sdata-from=[^>]*>/],
+  M04: [/\.m \.why \.lines p \{[^}]*opacity:[^}]*var\(--on\)[^}]*\}/],
+  M05: [/\.m \.why \.word \{[^}]*scale\([^}]*blur\([^}]*\}/],
+  M06: [/\.m \.zoom \.shot \{[^}]*scale\(calc\(var\(--zoom-from\)[^}]*\}/, /\.m \.zoom \.shot img \{[^}]*transform: scale\([^}]*\}/],
+  M07: [/\.m \.photo \.bg \{[^}]*translateY\([^}]*var\(--p[^}]*\}/],
+  M08: [/\.m \.lightup span\.on \{[^}]*\}/, /sp\.classList\.toggle\('on', i < n\)/, /class="[^"]*\blightup\b[^"]*"/],
+  M09: [/\.m \.room \.film \{[^}]*scale\([^}]*var\(--room-to\)[^}]*\}/],
+  M10: [/\.m \.scrub \.plus \{[^}]*translateX\([^}]*\}/],
+  M11: [/\.m \.deliver \.step\.on img, \.m \.deliver \.step\.on figcaption \{[^}]*opacity: 1[^}]*\}/, /f\.classList\.toggle\('on', i === k\)/],
+  M12: [/\.m \.join-pic \{[^}]*scale\([^}]*var\(--p[^}]*\}/],
+  M13: [/\.localnav\[data-stuck\] \{[^}]*backdrop-filter:[^}]*\}/, /nav\.toggleAttribute\('data-stuck'/],
+  M14: [/\.localnav \.bar \{[^}]*scaleX\(var\(--page-p[^}]*\}/, /root\.style\.setProperty\('--page-p'/],
+  M15: [/\.localnav nav a\[aria-current='true'\] \{[^}]*\}/, /spy\.observe\(el\)/],
+  M16: [/\.m \.rv \{[^}]*opacity: 0[^}]*\}/, /\.m \.rv\.in \{[^}]*opacity: 1[^}]*\}/, /rvObs\.observe\(el\)/],
+  M17: [/el\.textContent = Math\.round\(to \* ez\)/, /cObs\.observe\(el\)/, /<[a-z]+[^>]*\sdata-count="\d+"[^>]*>/],
+  M18: [/vObs\.observe\(v\)\);/, /<video[^>]*\sdata-auto[^>]*>/, /const p = v\.play\(\); if \(p && p\.catch\)/],
+  M19: [/<div[^>]*\sdata-carousel="auto"[^>]*>/, /timer = setTimeout\(\(\) => \{ if \(motionOn\(\)\) go\(/],
+  M20: [[乗せる, /\.m \.hl-card:hover \.m img[^{}]*\{ transform: scale\(var\(--hover-zoom\)\)[^}]*\}/]],
+  M21: [[乗せる, /\.m \.tile\.in:hover[^{}]*\{ transform: scale\(var\(--hover-scale\)\)[^}]*\}/]],
+  M22: [[乗せる, /\.localnav nav a:hover \{[^}]*\}/], [乗せる, /\.tl li:hover \{[^}]*\}/], [乗せる, /\.more:hover::after \{[^}]*translateX[^}]*\}/]],
+  M23: [/\.btn:active, \.round:active, \.tab:active \{ transform: scale\([^}]*\}/],
+  M24: [/el\.scrollIntoView\(\{ behavior: motionOn\(\) \? 'smooth'/, /sc\.scrollTo\(\{[^}]*'smooth'/],
+  M25: [/\.tabs \.frame > figure \{[^}]*transition: opacity[^}]*\}/, /\.tabs \.frame > figure\[hidden\] \{[^}]*opacity: 0[^}]*\}/, /getElementById\(o\.getAttribute\('aria-controls'\)\)\.hidden = !on/],
+  M26: [/\.plus\[data-open\] \.a \{[^}]*1fr[^}]*\}/, /p\.setAttribute\('data-open', ''\)/, /d\.showModal\(\);/, /setMenu\(navToggle\.getAttribute/],
+  M27: [/s\.vids\.forEach\(arm\)/, /v\.preload = 'auto'/, /<video(?=[^>]*\sdata-scrub)[^>]*\spreload="none"[^>]*>/],
+  M28: [[触る, /\.m \.hl-card:active \.m img[^{}]*\{ transform: scale\([^}]*\}/], [触る, /\.m \.tile\.in:active[^{}]*\{ transform: scale\([^}]*\}/]],
+  M29: [/:root:not\(\.m\) \*[^{}]*\{ animation: none !important; transition: none !important; \}/],
 };
-const 見ていない物 = (mo) => ['手本のページ', '本人の画面収録'].filter((k) => !mo.見た物?.[k] || String(mo.見た物[k]).startsWith('まだ'));
+const 注釈を外す = (html) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, (b) => b.replace(/\/\*[\s\S]*?\*\//g, ''));
+/** ページに印が全部そろっている動きの番号。 */
+function ある動き(html) {
+  const code = 注釈を外す(html);
+  const 中 = (at) => [...code.matchAll(new RegExp(at.replace(/[()]/g, '\\$&'), 'g'))].map((m) => 囲みの中(code, m.index)).join('\n');
+  const 囲み = { [乗せる]: 中(乗せる), [触る]: 中(触る) };
+  const out = new Set(Object.entries(動きの印).filter(([, marks]) => marks.every((m) => (Array.isArray(m) ? m[1].test(囲み[m[0]]) : m.test(code)))).map(([n]) => n));
+  // 近くで読む映像は、進む映像の全部に付いていて、2 つの箱にある事。
+  const 進む = parseHtml(html).nodes.filter((n) => 'data-scrub' in n.attr);
+  if (進む.some((n) => n.attr.preload !== 'none') || !['S-02', 'S-11'].every((b) => 進む.some((n) => n.box?.番号 === b))) out.delete('M27');
+  return out;
+}
+const 確かめ済み = (v) => typeof v === 'string' && (日付か(v) || /^見た(?=$|[（(。、 ])/.test(v));
+const 見ていない物 = (mo) => ['手本のページ', '本人の画面収録'].filter((k) => !確かめ済み(mo?.見た物?.[k]));
 function 動きを調べる(html, mo) {
   const out = [];
-  const { nodes } = parseHtml(html);
+  const ある = ある動き(html);
   const seen = new Set();
   if (!Array.isArray(mo.動き) || !mo.動き.length) return ['動きの表が空'];
   for (const r of mo.動き) {
@@ -365,8 +408,10 @@ function 動きを調べる(html, mo) {
     if (!r.箱?.length || r.箱.some((b) => !箱の番号.includes(b))) bad('箱の番号が違う');
     if (r.状態 !== '入れた' && r.状態 !== 'まだ') bad('状態が「入れた」か「まだ」でない');
     if (!r.確かめ) bad('確かめが空');
-    if (r.状態 === '入れた' && 動きの印[r.番号] && !動きの印[r.番号](html, nodes)) bad('「入れた」と書いてあるが、ページに無い');
+    if (r.状態 === '入れた' && !動きの印[r.番号]) bad('「入れた」と書いてあるが、check.mjs の「動きの印」に、見る所が無い');
+    else if (r.状態 === '入れた' && !ある.has(r.番号)) bad('「入れた」と書いてあるが、ページに無い');
   }
+  for (const n of ある) if (!seen.has(n)) out.push(`${n}: ページにある動きが、表に無い`);
   if (!mo.動き.some((r) => /映像/.test(r.動きの種類) && /進む/.test(r.動きの種類))) out.push('「映像が進む」の行が無い');
   if (!mo.動き.some((r) => /画像が拡大/.test(r.動きの種類))) out.push('「画像が拡大」の行が無い');
   if (!mo.動き.some((r) => /箱/.test(r.動きの種類) && r.きっかけ?.includes('カーソル'))) out.push('「箱の動き」の行が無い');
@@ -376,8 +421,20 @@ function 動きを調べる(html, mo) {
 }
 
 const 項目の状態 = ['入れた', 'まだ入れていない', '本人が外した'];
+const 行の形 = /^(\d+)(?:-(\d+))?(?:（(前半|中|後半)）)?$/;
 function 内容を調べる(cm, 部品の番号) {
   const out = [];
+  if (!cm.項目.length) out.push('項目が空');
+  // 1 行を分けた時は、分け方を「分けた行」にも書く。片方の行だけが消えると、ここで分かる。
+  const 分け = {};
+  for (const c of cm.項目) {
+    const m = 行の形.exec(c.行);
+    if (!m) out.push(`${c.行}: 行の書き方が違う`);
+    else if (m[3]) (分け[m[1]] ??= []).push(m[3]);
+  }
+  const 並べる = (o) => Object.entries(o ?? {}).map(([k, v]) => `${k}:${v}`).toSorted((x, y) => x.localeCompare(y)).join(' ');
+  if (並べる(分け) !== 並べる(cm.分けた行)) out.push('前半・後半に分けた行が、「分けた行」と違う');
+  if (new Set(cm.項目.map((c) => c.行)).size !== cm.項目.length) out.push('同じ行の項目が 2 つある');
   for (const c of cm.項目) {
     const bad = (t) => out.push(`README ${c.行} 行目: ${t}`);
     if (!項目の状態.includes(c.状態)) bad('状態の言葉が違う');
@@ -386,6 +443,17 @@ function 内容を調べる(cm, 部品の番号) {
   }
   if (cm.数.項目 !== cm.項目.length || 項目の状態.some((s) => (cm.数[s] ?? 0) !== cm.項目.filter((c) => c.状態 === s).length)) out.push('「数」が、項目の数と違う');
   return out;
+}
+
+/** README の年表の始まりまでの、空でない行のうち、どの項目にも入っていない行。場所の印だけの行は数えない。 */
+function おおわれない行(readme, 項目) {
+  const lines = readme.split('\n');
+  const at = lines.findIndex((l) => l.includes('spec-timeline:start'));
+  const 範囲 = 項目.map((c) => 行の形.exec(c.行)).filter(Boolean).map((m) => [Number(m[1]), Number(m[2] ?? m[1])]);
+  return lines.slice(0, at < 0 ? lines.length : at + 1).flatMap((l, i) => {
+    const 中身 = l.replace(/<a name="[^"]*"><\/a>/g, '').trim();
+    return 中身 && !範囲.some(([a, b]) => a <= i + 1 && i + 1 <= b) ? [i + 1] : [];
+  });
 }
 
 function 記録の形を調べる(rel, a, cm) {
@@ -400,6 +468,61 @@ function 記録の形を調べる(rel, a, cm) {
 
 const 数える = (lists) => Object.values(lists).reduce((k, v) => k + v.length, 0);
 
+const 物か = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const 行たちか = (...v) => v.every((x) => Array.isArray(x) && x.every(物か));
+export const 表の形 = {
+  'slots.json': (v) => 物か(v) && 行たちか(v.部品) && v.部品.length > 0 && v.部品.every((s) => typeof s.番号 === 'string' && typeof s.替えた === 'boolean'),
+  'motion.json': (v) => 物か(v) && 行たちか(v.動き) && 物か(v.見た物),
+  'assets.json': (v) => 物か(v) && 行たちか(v.素材, v.作る物, v.作った記録) && v.素材.length > 0 && 物か(v.上限) && 物か(v.本人が見て確かめた日),
+  'content-map.json': (v) => 物か(v) && 行たちか(v.並び, v.項目, v.知らない言葉) && v.知らない言葉.length > 0 && 物か(v.数) && 物か(v.連絡先),
+  'release.json': (v) => 物か(v) && Array.isArray(v.選べる物) && Array.isArray(v.出した記録) && 物か(v.今の公開ページ),
+};
+
+/** ファイル 1 つの字を調べて、写しの一覧に足す。 */
+function 字を調べる(写し, f, t) {
+  const all = f === 'index.html' ? `${t}\n${読める字(t)}` : t;
+  写し.住所.push(...住所を探す(all).map((x) => `${f}: ${x}`));
+  写し.連絡先.push(...連絡先を探す(all).map((x) => `${f}: ${x}`));
+  写し.知らないリンク.push(...知らないリンク(t, f !== 'index.html' && f !== 'slots.json').map((x) => `${f}: ${x}`));
+  if (f === 'check.mjs') return; // 探す言葉の一覧を持つのは、このファイルだけ
+  写し.手本の名前.push(...手本の名前を探す(all).map((w) => `${f}: ${w}`));
+  const n = そろえる(all).replace(/\s+/g, '');
+  写し.載せない文.push(...載せない文.filter((w) => n.includes(w)).map((w) => `${f}: ${w}`));
+  写し.書かない言葉.push(...書かない言葉.filter((w) => n.includes(そろえる(w))).map((w) => `${f}: ${w}`));
+}
+
+/** ページだけで分かる事。 */
+function ページを調べる(html) {
+  const 文たち = readParts(html).parts.map((p) => 読める字(html.slice(p.node.tagEnd, p.node.innerEnd)).trim());
+  const lower = html.toLowerCase();
+  const 呼び出し = 集める呼び出し.filter((w) => lower.includes(w.toLowerCase()));
+  if (/localStorage|\bstore\b/.test(html.replace(覚える道具, '').replace(覚える使い方, ''))) 呼び出し.push('localStorage（切り替えを覚える 2 つの鍵のほか）');
+  return { 外の読み込み: outsideLoads(html), 無い決まった文: 決まった文.filter((w) => !文たち.includes(w)), 集める呼び出し: 呼び出し };
+}
+
+/**
+ * 出す直前の、リポジトリの外の写しを調べる。連絡先の中身は、結果に出さない。
+ * dir＝リポジトリの入口のフォルダ、out＝index.html と img/ のある写しのフォルダ。
+ */
+export function inspectLocal(dir, out) {
+  const r = { リポジトリとの違い: [], 連絡先の入れ物: [], 無い素材: [], 住所: [], 連絡先: [], 手本の名前: [], 知らないリンク: [], 載せない文: [], 書かない言葉: [] };
+  const base = readFileSync(join(dir, 'index.html'), 'utf8');
+  const html = existsSync(join(out, 'index.html')) ? readFileSync(join(out, 'index.html'), 'utf8') : '';
+  const box = readParts(html).parts.filter((p) => p.row.印 === '手元だけ');
+  const 中身 = box.length === 1 ? html.slice(box[0].node.tagEnd, box[0].node.innerEnd) : '';
+  const 空にした = box.length === 1 ? html.slice(0, box[0].node.tagEnd) + html.slice(box[0].node.innerEnd) : html;
+  if (空にした !== base) r.リポジトリとの違い.push(html ? '連絡先の入れ物のほかに、違う所がある' : 'index.html が無い');
+  if (!中身.trim()) r.連絡先の入れ物.push('連絡先が空');
+  if (中身.includes('<')) r.連絡先の入れ物.push('連絡先の中に、タグがある');
+  for (const f of new Set([...html.matchAll(/\bimg\/[^\s"'<>),]+/g)].map((m) => m[0]))) if (!existsSync(join(out, f)) || !statSync(join(out, f)).isFile() || statSync(join(out, f)).size === 0) r.無い素材.push(f);
+  字を調べる(r, 'index.html', 空にした);
+  Object.assign(r, ページを調べる(空にした));
+  // 連絡先の中身は、住所と手本の名前だけを見る。連絡先の形は、ここにあってよい。
+  if (住所を探す(中身).length) r.住所.push('連絡先の入れ物: 公開ページの住所の形');
+  if (手本の名前を探す(中身).length) r.手本の名前.push('連絡先の入れ物: 手本の会社の名前');
+  return { 違い: r, 通った: 数える(r) === 0 };
+}
+
 /**
  * 2 つの検査。写し＝リポジトリの写しの検査（いつも 0）。公開前＝公開の前に、残っている物。
  * 集まりの名前は、words（手元だけの一覧）を渡された時だけ探す。
@@ -408,51 +531,47 @@ export function inspect(dir, { words = null } = {}) {
   const { files, 素材, 無い } = 公開するファイル(dir);
   const html = files.get('index.html') ?? '';
   const 写し = { 無いファイル: 無い, 住所: [], 連絡先: [], 手本の名前: [], 外の読み込み: outsideLoads(html), 知らないリンク: [], 置けないファイル: 素材, 無い決まった文: [], 載せない文: [], 書かない言葉: [], 集める呼び出し: [], 部品のずれ: [], 箱のずれ: [], 出どころの無い素材: [], 素材のずれ: [], 作る決まり: [], 動きの表のずれ: [], 内容の表のずれ: [], 記録の形: [], 見せる範囲: [] };
-  const 公開前 = { 仮の部品: [], まだの動き: [], 見ていない手本: [], 録っていない動き: [], 入れていない項目: [], 変わったREADME: [], 確かめていない素材: [], 確かめていない連絡先: [], 確かめていない見せ方: [], 探していない名前: [] };
+  const 公開前 = { 仮の部品: [], まだの動き: [], 見ていない手本: [], 録っていない動き: [], 入れていない項目: [], 変わったREADME: [], 表に無いREADMEの行: [], 説明の無い言葉: [], 出どころを確かめていない素材: [], 確かめていない素材: [], 確かめていない連絡先: [], 確かめていない見せ方: [], 探していない名前: [] };
 
-  for (const [f, t] of files) {
-    const all = f === 'index.html' ? `${t}\n${読める字(t)}` : t;
-    写し.住所.push(...住所を探す(all).map((x) => `${f}: ${x}`));
-    写し.連絡先.push(...連絡先を探す(all).map((x) => `${f}: ${x}`));
-    写し.知らないリンク.push(...知らないリンク(t, f !== 'index.html' && f !== 'slots.json').map((x) => `${f}: ${x}`));
-    if (f === 'check.mjs') continue; // 探す言葉の一覧を持つのは、このファイルだけ
-    写し.手本の名前.push(...手本の名前を探す(all).map((w) => `${f}: ${w}`));
-    const n = そろえる(all).replace(/\s+/g, '');
-    写し.載せない文.push(...載せない文.filter((w) => n.includes(w)).map((w) => `${f}: ${w}`));
-    写し.書かない言葉.push(...書かない言葉.filter((w) => n.includes(そろえる(w))).map((w) => `${f}: ${w}`));
-  }
+  for (const [f, t] of files) 字を調べる(写し, f, t);
+  Object.assign(写し, ページを調べる(html));
   for (const n of parseHtml(html).nodes) if ('data-local-only' in n.attr && html.slice(n.tagEnd, n.innerEnd) !== '') 写し.連絡先.push(`index.html: ${n.attr['data-part']} の入れ物が空でない`);
 
-  const { parts } = readParts(html);
-  const 文たち = parts.map((p) => 読める字(html.slice(p.node.tagEnd, p.node.innerEnd)).trim());
-  写し.無い決まった文 = 決まった文.filter((w) => !文たち.includes(w));
-  const lower = html.toLowerCase();
-  写し.集める呼び出し = 集める呼び出し.filter((w) => lower.includes(w.toLowerCase()));
-  if (/localStorage|\bstore\b/.test(html.replace(覚える道具, '').replace(覚える使い方, ''))) 写し.集める呼び出し.push('localStorage（切り替えを覚える 2 つの鍵のほか）');
-
-  const json = (f) => { try { return JSON.parse(files.get(f)); } catch { if (files.has(f)) 写し.無いファイル.push(`${f}（読めない）`); return null; } };
+  // 読めない表・形の違う表は、無い物として数え、検査を通さない。
+  const 読めない = (f) => { if (!写し.無いファイル.some((x) => x.startsWith(f))) 写し.無いファイル.push(`${f}（読めない）`); };
+  const json = (f) => {
+    if (!files.has(f)) return null;
+    try { const v = JSON.parse(files.get(f)); if (表の形[f](v)) return v; } catch { /* 下で数える */ }
+    読めない(f);
+    return null;
+  };
+  const 試す = (f, fn) => { try { fn(); } catch { 読めない(f); } };
   const slots = json('slots.json')?.部品 ?? [];
   const mo = json('motion.json');
   const a = json('assets.json');
   const cm = json('content-map.json');
   const rel = json('release.json');
   写し.部品のずれ = [...mismatches(html, slots), ...slots.filter((s) => !種類の一覧.includes(s.種類)).map((s) => `${s.番号}: 種類が違う`)];
-  if (cm) {
+  if (cm) 試す('content-map.json', () => {
     写し.箱のずれ = 箱を調べる(html, cm.並び);
     写し.内容の表のずれ = 内容を調べる(cm, new Set(slots.map((s) => s.番号)));
-  }
-  if (a) Object.assign(写し, 素材を調べる(html, a));
-  if (mo) 写し.動きの表のずれ = 動きを調べる(html, mo);
-  if (rel && a && cm) 写し.記録の形 = 記録の形を調べる(rel, a, cm);
+  });
+  if (a) 試す('assets.json', () => Object.assign(写し, 素材を調べる(html, a)));
+  if (mo) 試す('motion.json', () => { 写し.動きの表のずれ = 動きを調べる(html, mo); });
+  if (rel && a && cm) 試す('release.json', () => { 写し.記録の形 = 記録の形を調べる(rel, a, cm); });
 
   公開前.仮の部品 = slots.filter((s) => s.仮).map((s) => s.番号);
   公開前.まだの動き = (mo?.動き ?? []).filter((m) => m.状態 !== '入れた').map((m) => `${m.番号} ${m.動きの種類}`);
-  公開前.見ていない手本 = 見ていない物(mo ?? {});
+  公開前.見ていない手本 = 見ていない物(mo);
   if (!日付か(mo?.画面を録って確かめた日)) 公開前.録っていない動き.push('画面を録って、動きを 1 つずつ確かめた日が無い');
-  公開前.入れていない項目 = (cm?.項目 ?? []).filter((c) => c.状態 !== '入れた' && c.状態 !== '本人が外した').map((c) => `README ${c.行.replace(/（|$/, ' 行目$&')}`);
+  公開前.入れていない項目 = (cm?.項目 ?? []).filter((c) => c.状態 !== '入れた' && c.状態 !== '本人が外した').map((c) => `README ${String(c.行).replace(/（|$/, ' 行目$&')}`);
   const readme = join(dir, '..', '..', 'README.md');
-  if (!existsSync(readme) || readmeMark(readFileSync(readme, 'utf8')) !== cm?.['README の印']) 公開前.変わったREADME.push('README が変わった。内容の表（content-map.json）を見直す');
+  const 今のREADME = existsSync(readme) ? readFileSync(readme, 'utf8') : '';
+  公開前.表に無いREADMEの行 = おおわれない行(今のREADME, cm?.項目 ?? []).map((n) => `${n} 行目`);
+  if (!今のREADME || readmeMark(今のREADME) !== cm?.['README の印']) 公開前.変わったREADME.push('README が変わった。内容の表（content-map.json）を見直す');
   公開前.確かめていない素材 = (a?.素材 ?? []).filter((r) => r.公開してよいか !== 'よい' && !日付か(a.本人が見て確かめた日?.[r.ファイル])).map((r) => r.ファイル);
+  公開前.出どころを確かめていない素材 = (a?.素材 ?? []).filter((r) => r.出どころを確かめた !== true).map((r) => r.ファイル);
+  公開前.説明の無い言葉 = (cm?.知らない言葉 ?? []).filter((w) => w.説明 !== 'ある').map((w) => String(w.言葉));
   if (!日付か(cm?.連絡先.確かめた日) || cm.連絡先.本人が確かめた連絡先 === 'まだ') 公開前.確かめていない連絡先.push('連絡先を、本人が確かめた日が無い');
   if (!日付か(rel?.本人が見せてよいと確かめた日)) 公開前.確かめていない見せ方.push('読む人へ見せてよい形かを、本人が確かめた日が無い');
 
