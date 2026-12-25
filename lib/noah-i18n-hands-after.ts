@@ -52,6 +52,25 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'Hay una respuesta o entrega que debes enviar tú. Revisa la lista en la sección de encargo continuo.',
     'هناك رد أو تسليم عليك إرساله. يرجى مراجعة القائمة في قسم التفويض المستمر.',
   ],
+  '合格の条件を機械で読めないので、納められません。条件を直すか、あなたが確かめて納めてください。': [
+    'The acceptance condition cannot be checked by machine, so the work cannot be delivered. Change the condition, or check the work and deliver it yourself.',
+    '验收条件无法由机器读取，因此无法交付。请修改条件，或由你确认后交付。',
+    '합격 조건을 기계로 읽을 수 없어 납품할 수 없습니다. 조건을 고치거나, 직접 확인하고 납품해 주세요.',
+    'La condición de aceptación no se puede comprobar de forma automática, así que no se puede entregar. Cambia la condición o revisa el trabajo y entrégalo tú.',
+    'لا يمكن قراءة شرط القبول آليًا، لذلك لا يمكن التسليم. عدّل الشرط، أو تحقق من العمل وسلّمه بنفسك.',
+  ],
+  'この Agent の合格の条件は、機械で読めません。このままでは「納品する」の手は納められません。条件を「〇〇」と「△△」を含む、のような形に直すか、あなたが確かめて納めてください。': [
+    'The acceptance condition of this agent cannot be read by machine. As it is, the "Deliver" hand cannot deliver. Rewrite the condition in a form such as: contains "A" and "B" — or check the work and deliver it yourself.',
+    '此 Agent 的验收条件无法由机器读取。目前“交付”操作无法交付。请把条件改成 包含“A”和“B” 这样的形式，或由你确认后交付。',
+    '이 Agent의 합격 조건은 기계로 읽을 수 없습니다. 이대로는 "납품하기" 손이 납품할 수 없습니다. 조건을 "A"와 "B"를 포함한다 같은 형태로 고치거나, 직접 확인하고 납품해 주세요.',
+    'La condición de aceptación de este agente no se puede leer de forma automática. Así, la acción «Entregar» no puede entregar. Escribe la condición con una forma como: contiene «A» y «B», o revisa el trabajo y entrégalo tú.',
+    'لا يمكن قراءة شرط القبول لهذا الوكيل آليًا. بهذا الشكل لا تستطيع يد «التسليم» أن تسلّم. اكتب الشرط بصيغة مثل: يحتوي على «أ» و«ب»، أو تحقق من العمل وسلّمه بنفسك.',
+  ],
+  // 手の記録に出す、返信と納品の、まだ終わっていない時と、送らなかった時の言葉。
+  'あなたが送るのを待っています': ['Waiting for you to send it', '等待你发送', '직접 보내기를 기다리고 있습니다', 'Esperando a que lo envíes tú', 'بانتظار أن ترسله أنت'],
+  '売り場の記録で確かめています': ['Checking the marketplace record', '正在核对平台记录', '판매처 기록으로 확인하고 있습니다', 'Comprobando el registro de la plataforma', 'جارٍ التحقق من سجل المنصة'],
+  '送らないと決めました': ['You decided not to send it', '你决定不发送', '보내지 않기로 했습니다', 'Decidiste no enviarlo', 'قررت عدم الإرسال'],
+  '「送った」の返事がないまま、期限が来ました': ['The time ran out without a "Sent" answer', '在没有收到“已发送”的回答的情况下已到期', '"보냈음" 답이 없는 채 기한이 지났습니다', 'Se acabó el plazo sin la respuesta «Enviada»', 'انتهت المدة دون إجابة «أُرسل»'],
   // 手の台帳（lib/noah-hands.ts）の、受注の後の 3 つの手の説明。Eve の設計案の画面に出る。
   '受注 1 つについて、売り場の入金の記録と、口座の着金を照らします。読むだけで、お金は動かしません。': [
     'For one order, it checks the marketplace payout record against the deposit in your bank account. It only reads; it never moves money.',

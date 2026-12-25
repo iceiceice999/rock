@@ -69,7 +69,7 @@ export async function afterFixture(t, {
   if (ddl) { f.sql.exec(DDL); f.sql.exec(DDL); }
   const store = createNoahHandsAfterStore({ db: f.db });
   const bankDesk = bank ?? { reads: 0, list: [], async deposits() { bankDesk.reads += 1; if (bankDesk.list instanceof Error) throw bankDesk.list; return bankDesk.list; } };
-  const notices = [];
+  const notices = [], unreadables = [];
   const common = {
     store, desk: deskFor ?? (() => desk), ...(venue ? { venue: () => venue } : {}), ...(stamp ? { stamp: () => stamp } : {}),
     cipher, acked: async (owner, agentId, source) => !!(await f.handsStore.mandate(owner, agentId))?.acks.some((a) => a.destination === source),
@@ -79,7 +79,10 @@ export async function afterFixture(t, {
   const digest = afterDigester(KEY);
   box.payment = createPaymentReadbackExecutor({ store, desk: common.desk, bank: bankDesk, digest, uuid: f.uuid });
   box.reply = createReplySendExecutor?.(common);
-  box.delivery = createDeliverySubmitExecutor?.({ ...common, jev });
+  box.delivery = createDeliverySubmitExecutor?.({
+    ...common, jev,
+    unreadable: async (owner, agentId) => { const key = `hands:acceptance:${(await f.handsStore.mandate(owner, agentId)).id}`; unreadables.push(key); await f.engine.handNotice(owner, agentId, 'hands:acceptance', key, false); },
+  });
   if (entrust) {
     await f.entrust();
     await f.agree({ hands, acks, destinations: ['coconala-requests', 'crowdworks-jobs'] });
@@ -94,5 +97,5 @@ export async function afterFixture(t, {
     return rows[0] ?? null;
   };
   const callsOf = (hand) => f.rows('noah_hand_calls', 'hand = ? ORDER BY created_at, seq', hand);
-  return { ...f, store, cipher, desk, bank: bankDesk, digest, notices, items, payments, lastEvent, callsOf, common, box };
+  return { ...f, store, cipher, desk, bank: bankDesk, digest, notices, unreadables, items, payments, lastEvent, callsOf, common, box };
 }

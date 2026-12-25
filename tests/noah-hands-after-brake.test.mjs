@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { afterFixture, sampleDesk, replyArgs, handLine, reply, proposal, SAMPLE_VENUE, SOURCE, OWNER, OTHER, AGENT, MIN, HOUR } from './fixtures/noah/hands-after.mjs';
+import { afterFixture, sampleDesk, replyArgs, deliveryArgs, handLine, reply, proposal, SAMPLE_VENUE, SOURCE, OWNER, OTHER, AGENT, MIN, HOUR } from './fixtures/noah/hands-after.mjs';
 import { NOAH_AFTER_LIMITS } from '../lib/noah-hands-after.ts';
 import { createNoahHandsAfterApi, noahAfterSweep } from '../lib/noah-hands-after-api.ts';
+import { noahAfterExecutors, noahAfterAcceptanceReadable } from '../lib/noah-hands-after-server.ts';
 import { NOAH_HANDS_LIMITS } from '../lib/noah-hands.ts';
 import { createNoahHandDispatchStore } from '../lib/noah-hands-dispatch.ts';
 
@@ -124,4 +125,70 @@ void test('自動で掛けた全員のブレーキは、60 分で外れる（門
   f.advance(3 * HOUR);
   assert.deepEqual((await f.handsStore.brakes(f.time())).map((b) => [b.scope, b.setBy]), [[scope, 'operator'], [`pair:${OWNER}:${SOURCE}`, 'auto']]);
   assert.equal(await set('auto'), false);
+});
+
+// ---------------- 外へ出していない失敗（見直し 3 番） ----------------
+const DELIVER = (order, version) => handLine('earn.delivery.submit', deliveryArgs(order, version));
+
+void test('外へ出していない失敗（検収で落ちた・条件を読めない・応募の記録が無い番号・表が無い）が続いても、本人の売り場は止まらない', async (t) => {
+  for (const verdict of ['fail', 'unknown']) {
+    const f = await afterFixture(t, { hands: HANDS, jev: async () => verdict });
+    await f.round(reply(DELIVER('coconala_100', 1), DELIVER('coconala_100', 2), DELIVER('coconala_100', 3)));
+    await f.round(reply(DELIVER('coconala_100', 4), READ));
+    assert.deepEqual([f.count('noah_hand_brakes'), f.callsOf('earn.delivery.submit').length, f.callsOf('earn.sources.read').at(-1).state], [0, 4, 'sent'], verdict);
+    assert.deepEqual(await f.handsStore.streak(OWNER, SOURCE, 5), ['sent', 'sent'], verdict);
+  }
+  for (const over of [{ ddl: false }, { orders: [] }]) {
+    const f = await afterFixture(t, { hands: HANDS, ...over });
+    await f.round(reply(REPLY('coconala_100', 'a'), REPLY('coconala_100', 'b'), REPLY('coconala_100', 'c')));
+    assert.deepEqual(f.callsOf('earn.reply.send').map((c) => c.state), ['failed', 'failed', 'failed']);
+    assert.equal(f.count('noah_hand_brakes'), 0);
+  }
+});
+
+void test('外へ出した失敗と結果不明は、今までどおり 3 回続いたら止める。間に外へ出していない失敗や、本人が送らなかった物が入っても、続きは切れない', async (t) => {
+  // 売り場が受け付けない。間に、検収で落ちた納品と、記録の無い番号の返信。
+  const orders = ['coconala_100', 'coconala_200', 'coconala_300'];
+  const f = await sample(t, new Set(), { orders, jev: async () => 'fail' });
+  f.desk.sendResult = 'failed';
+  f.advance(MIN); // 応募の「送った」と、時刻を分ける
+  await f.round(reply(REPLY('coconala_100'), DELIVER('coconala_100', 1), REPLY('coconala_200')));
+  assert.equal(f.count('noah_hand_brakes'), 0);
+  await f.round(reply(REPLY('coconala_777'), DELIVER('coconala_100', 2), REPLY('coconala_300')));
+  assert.deepEqual(brakesOf(f), [`pair:${OWNER}:${SOURCE}`]);
+  // 送って結果が分からない物も、確かめ終わる前から数える（1 回の実行の中で 3 件続いたら止める）。
+  const g = await sample(t, new Set([OWNER]), { orders });
+  g.advance(MIN);
+  await g.round(reply(REPLY('coconala_100'), REPLY('coconala_200')));
+  assert.equal(g.count('noah_hand_brakes'), 0);
+  await g.round(reply(REPLY('coconala_300')));
+  assert.deepEqual(brakesOf(g), [`pair:${OWNER}:${SOURCE}`]);
+  assert.deepEqual(g.callsOf('earn.reply.send').map((c) => c.state), ['claimed', 'claimed', 'claimed']);
+});
+
+void test('合格の条件を機械で読めない時: 本人に 1 回だけ知らせる（同じ委任状につき 1 回。夜は避ける）。Jev が答えない時は、知らせない', async (t) => {
+  const f = await afterFixture(t, { hands: HANDS });
+  const told = [];
+  const plan = { acceptance: '依頼の条件を満たした表を納める' };
+  const executors = noahAfterExecutors({ db: f.db, cipher: f.cipher, key: 'cd'.repeat(32), hands: f.handsStore, agents: { get: async () => ({ plan }) }, notice: async (...args) => { told.push(args); } });
+  f.box.delivery = executors['earn.delivery.submit'];
+  await f.round(reply(DELIVER('coconala_100', 1), DELIVER('coconala_100', 2)));
+  const mandate = await f.handsStore.mandate(OWNER, AGENT);
+  assert.equal(new Set(told.map((args) => JSON.stringify(args))).size, 1);
+  assert.deepEqual(told[0], [OWNER, AGENT, 'hands:acceptance', `hands:acceptance:${mandate.id}`, false]);
+  assert.deepEqual([f.items().length, f.count('noah_hand_brakes')], [0, 0]);
+  // 知らせの箱では、同じ鍵は 1 つ。
+  const g = await afterFixture(t, { hands: HANDS, jev: async () => 'unknown' });
+  await g.round(reply(DELIVER('coconala_100', 1), DELIVER('coconala_100', 2), DELIVER('coconala_100', 3)));
+  assert.deepEqual([g.unreadables.length, g.count('noah_standing_messages', "code = 'hands:acceptance'")], [3, 1]);
+  // 検収で落ちた時・Jev が例外を出した時は、条件のせいではない。
+  for (const jev of [async () => 'fail', async () => { throw new Error('down'); }]) {
+    const h = await afterFixture(t, { hands: HANDS, jev });
+    await h.round(reply(DELIVER('coconala_100', 1)));
+    assert.equal(h.unreadables.length, 0);
+  }
+  // 委任状に同意する前に、読めるかを見る。
+  assert.equal(noahAfterAcceptanceReadable(plan), false);
+  assert.equal(noahAfterAcceptanceReadable({ acceptance: '「変更の一覧」と「整えた表」を含む' }), true);
+  for (const none of [undefined, {}, { acceptance: '' }, { acceptance: 5 }]) assert.equal(noahAfterAcceptanceReadable(none), false);
 });

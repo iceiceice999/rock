@@ -59,9 +59,8 @@ void test('Jev の検収を通らない版は、納めない。本人の一覧�
   assert.deepEqual(told, [AFTER_TEXT.jevFail, AFTER_TEXT.jevUnknown, AFTER_TEXT.jevUnknown]);
   // Jev が見るのは、納める物そのもの。
   assert.deepEqual(seen[0], { ownerId: OWNER, agentId: AGENT, source: SOURCE, order: 'coconala_100', version: 1, text: WORK });
-  // 失敗が 3 回続いたので、今ある害の合図が、その売り場の手を止める（運営が外すまで）。外した後、次の版は通る。
-  assert.equal(f.count('noah_hand_brakes', "cleared_at IS NULL AND set_by = 'auto'"), 1);
-  await f.handsStore.clearBrake(`pair:${OWNER}:${SOURCE}`, f.time());
+  // 検収で落ちた物は、外へ出していない。害の合図に数えないので、その売り場の手は止まらない。次の版は、そのまま通る。
+  assert.equal(f.count('noah_hand_brakes'), 0);
   await f.round(reply(DELIVER('coconala_100', 4)));
   assert.deepEqual([f.desk.sends, f.desk.delivered.length], [1, 1]);
   assert.deepEqual(f.desk.delivered[0], { ownerId: OWNER, kind: 'delivery', order: 'coconala_100', item: '4', text: WORK, key: f.callsOf('earn.delivery.submit').at(-1).id });
@@ -89,7 +88,7 @@ void test('ココナラの納品: 今の表と印では、Noah は送らない�
     await f.round(reply(DELIVER()));
     assert.deepEqual([f.desk.sends, f.desk.delivered.length], [0, 0]);
     assert.deepEqual(f.items().map((i) => [i.kind, i.way, i.why, i.state]), [['delivery', 'owner', why, 'waiting_owner']]);
-    assert.equal(f.callsOf('earn.delivery.submit')[0].state, 'sent');
+    assert.equal(f.callsOf('earn.delivery.submit')[0].state, 'claimed');
     assert.deepEqual((await listOf(f)).map((i) => [i.kind, i.group, i.text, i.url]), [['delivery', 'rule', WORK, 'https://coconala.com/requests/100']]);
     assert.ok(!JSON.stringify([f.items(), f.rows('noah_hand_calls'), f.logs]).includes(WORK));
     const [event] = (await results(f)).filter((e) => e.hand === 'earn.delivery.submit');
@@ -135,10 +134,11 @@ void test('送信の途中で切れた納品: 送り直さない。売り場の�
   a.desk.sendResult = 'lost';
   await a.round(reply(DELIVER()));
   await a.round(reply(DELIVER()));
-  assert.deepEqual([a.desk.sends, a.desk.delivered.length, a.callsOf('earn.delivery.submit')[0].state], [1, 1, 'unknown']);
+  assert.deepEqual([a.desk.sends, a.desk.delivered.length, a.callsOf('earn.delivery.submit')[0].state], [1, 1, 'claimed']);
   a.advance(MIN);
   assert.equal(await sweepOf(a)(), 1);
   assert.deepEqual([a.desk.sends, a.desk.delivered.length, a.items()[0].state], [1, 1, 'sent']);
+  assert.equal(a.callsOf('earn.delivery.submit')[0].state, 'sent');
   // 届く前に切れた時。Noah は送り直さず、本人が納める一覧へ回す。
   const b = await sample(t);
   b.desk.sendResult = 'throw';
@@ -152,7 +152,7 @@ void test('送信の途中で切れた納品: 送り直さない。売り場の�
   const c = await sample(t);
   c.desk.sendResult = 'maybe';
   await c.round(reply(DELIVER()));
-  assert.deepEqual([c.desk.sends, c.callsOf('earn.delivery.submit')[0].state, c.items()[0].state], [1, 'unknown', 'unknown']);
+  assert.deepEqual([c.desk.sends, c.callsOf('earn.delivery.submit')[0].state, c.items()[0].state], [1, 'claimed', 'unknown']);
 });
 
 void test('応募を送った記録が無い番号・数の上限・表が無い時: 検収にも回さず、何も納めない', async (t) => {

@@ -38,6 +38,8 @@ export type NoahHandsApiDeps = {
   /** 応募を渡す本人のパソコン（作業票 350。NOAH_DOVE が開いている時だけ渡す。無い時は、画面にも入口にも出ない）。 */
   dispatch?: NoahHandDispatchStore;
   dispatchCipher?: NoahSnsCipher;
+  /** 納品の検収が、設計の合格の条件を機械で読めるか（lib/noah-hands-after-server.ts）。渡さない間は、注意を出さない。 */
+  acceptanceReadable?: (plan: Record<string, unknown> | undefined) => boolean;
   /** 本人が「送った」「送らない」を押した後の仕事（Agent への出来事）。 */
   settled?: (ref: HandDispatchRef, state: 'sent' | 'failed') => Promise<void>;
   now?: () => number;
@@ -81,6 +83,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       open: true, ownerScope,
       ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
       ...(agentId ? { agentHands: designHands(plan?.hands) ?? [] } : {}),
+      ...(deps.acceptanceReadable && plan && designHands(plan.hands)?.includes('earn.delivery.submit') && !deps.acceptanceReadable(plan) ? { acceptanceUnread: true } : {}),
       destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}) })),
       mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: NOAH_MANDATE_ACK_TEXT },
       limits: {
@@ -90,7 +93,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       mandates: mandates.map(mandateView),
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
       calls: (await deps.store.recent(owner, L.recentCalls, agentId ?? undefined)).map((c) => ({
-        id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,
+        id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt, ...(c.after ? { after: c.after } : {}),
         ...(c.reason === 'person_only' && deps.handoff?.(c.destination) ? { handoff: deps.handoff(c.destination) } : {}),
       })),
     };

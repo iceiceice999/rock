@@ -113,7 +113,8 @@ void test('ココナラの返信を頼むと、文だけができて、送った
   const [item] = f.items();
   assert.deepEqual([item.kind, item.source, item.order_key, item.item_key, item.way, item.why, item.state], ['reply', SOURCE, 'coconala_100', 'm1', 'owner', 'rule_forbidden', 'waiting_owner']);
   const call = f.callsOf('earn.reply.send')[0];
-  assert.deepEqual([call.decision, call.state, call.target_key], ['run', 'sent', 'coconala_100:m:m1']);
+  // 送っていない物を「送った」と書かない: 本人が答えるまで、手の記録は claimed のまま。
+  assert.deepEqual([call.decision, call.state, call.target_key], ['run', 'claimed', 'coconala_100:m:m1']);
   assert.equal(call.id, item.call_id);
   // 返信の文は、表・手の記録・ログに、そのままでは無い。
   assert.ok(!JSON.stringify([f.items(), f.rows('noah_hand_calls'), f.logs]).includes(TEXT));
@@ -125,7 +126,7 @@ void test('ココナラの返信を頼むと、文だけができて、送った
   assert.deepEqual(f.notices, [`hands:after:${String(call.id)}`]);
   assert.equal(f.count('noah_standing_messages', "code = 'hands:after'"), 1);
   const [event] = (await results(f)).filter((e) => e.hand === 'earn.reply.send');
-  assert.deepEqual([event.state, event.summary], ['sent', AFTER_TEXT.ownerReply]);
+  assert.deepEqual([event.state, event.summary], ['claimed', AFTER_TEXT.ownerReply]);
   assert.match(event.summary, /まだ相手には届いていません/u);
 });
 
@@ -197,9 +198,10 @@ void test('結果が分からない送信は、送り直さない。1 分の後�
   f.desk.sendResult = 'lost'; // 相手には届いたが、返事が切れた。
   await f.round(reply(REPLY()));
   assert.deepEqual([f.desk.sends, f.desk.delivered.length], [1, 1]);
-  assert.equal(f.callsOf('earn.reply.send')[0].state, 'unknown');
+  // 手の記録は、確かめ終わるまで claimed のまま（手の記録が進むのは 1 回だけなので、届いていたと分かった時に sent へ進められるように）。
+  assert.equal(f.callsOf('earn.reply.send')[0].state, 'claimed');
   assert.deepEqual(f.items().map((i) => [i.state, i.checks, i.check_after]), [['unknown', 0, f.time() + MIN]]);
-  // 同じ返信をもう一度頼んでも、送らない（前の結果が unknown のまま返る）。
+  // 同じ返信をもう一度頼んでも、送らない（前の結果が返る）。
   await f.round(reply(REPLY()));
   assert.equal(f.desk.sends, 1);
   // 1 分たつ前は、確かめない。
@@ -210,6 +212,7 @@ void test('結果が分からない送信は、送り直さない。1 分の後�
   assert.equal(await sweep(), 1);
   assert.deepEqual([f.desk.receipts, f.desk.sends, f.desk.delivered.length], [1, 1, 1]);
   assert.deepEqual(f.items().map((i) => [i.state, i.payload_cipher]), [['sent', null]]);
+  assert.equal(f.callsOf('earn.reply.send')[0].state, 'sent');
   assert.equal(await sweep(), 0);
   const seen = (await results(f)).find((e) => /届いていました/u.test(e.summary ?? ''));
   assert.deepEqual([seen.hand, seen.state, seen.target], ['earn.reply.send', 'sent', 'coconala_100:m:m1']);
@@ -287,13 +290,14 @@ void test('売り場が断った送信は failed。送り直さず、文は本�
   await f.round(reply(REPLY('coconala_101')));
   f.store.finish = finish;
   assert.deepEqual(f.items("order_key = 'coconala_101'").map((i) => i.state), ['sending']);
-  assert.equal(f.callsOf('earn.reply.send').at(-1).state, 'unknown');
+  assert.equal(f.callsOf('earn.reply.send').at(-1).state, 'claimed');
   f.advance(NOAH_AFTER_LIMITS.sendingStaleMs - 1);
   assert.equal(await sweep(), 0);
   f.advance(1);
   assert.equal(await sweep(), 1); // sending → unknown
   assert.equal(await sweep(), 1); // 売り場の記録で確かめる
   assert.deepEqual(f.items("order_key = 'coconala_101'").map((i) => i.state), ['sent']);
+  assert.equal(f.callsOf('earn.reply.send').at(-1).state, 'sent');
   assert.equal(f.desk.sends, 2); // 1 件につき 1 回ずつ。送り直しは 0。
 });
 

@@ -14,6 +14,7 @@ import { AFTER_KIND_HAND, NOAH_AFTER_LIMITS as L, type AfterDesk, type AfterWhy 
 import type { AfterItemRef, AfterItemRow, NoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { afterNoticeKey, afterPayloadAad, type AfterPayload } from './noah-hands-executors.ts';
 import { NOAH_HANDS_LIMITS, NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, NOAH_VENUES, handEventKey } from './noah-hands.ts';
+import { HAND_UNSENT_REASON } from './noah-hands-store.ts';
 import { handBrakeNoticeKey } from './noah-hands-runner.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
@@ -31,18 +32,19 @@ export const AFTER_REST_REASON = 'after-unknown';
 const RESULT_TEXT = Object.freeze({
   ownerSent: '本人が、自分で送ったと答えました。',
   ownerDeclined: '本人が、これは送らないと決めました。',
-  expired: '本人が送らないまま、期限が来ました。相手には届いていません。',
+  // 本人が送って、押し忘れた事もある。届いていない、とは書かない。
+  expired: '「送った」の返事がないまま、期限が来ました。相手に届いたかは、確かめていません。',
   seen: '売り場の記録で確かめました。相手に届いていました。',
   absent: '売り場の記録で確かめました。相手には届いていません。送り直していません。文は、本人が送る一覧に入れました。',
   rest: '3 回確かめましたが、結果が分かりません。送り直していません。この本人の、この売り場への手を休ませています。',
 });
 /** 後から決まった結果を、Agent の次の回へ渡す（手の結果と同じ形の文。相手の文・返信の文・納品物は入れない）。 */
-export async function noahAfterSettled(deps: AfterTell, item: AfterItemRef, state: 'sent' | 'failed' | 'unknown', text: string, step: 'owner' | 'expired' | 'seen' | 'absent' | 'rest'): Promise<void> {
+export async function noahAfterSettled(deps: AfterTell, item: AfterItemRef, state: 'sent' | 'failed' | 'unknown', text: string, step: 'owner' | 'expired' | 'seen' | 'absent' | 'rest', reason: string | null = null): Promise<void> {
   const hand = AFTER_KIND_HAND[item.kind];
   await deps.enqueue({
     // 1 件につき、同じ段の出来事は 1 回だけ（届いていないと分かった後に、本人が送った、のように段が進む事はある）。
     ownerId: item.ownerId, agentId: item.agentId, source: 'work_returned', eventKey: `${handEventKey(item.runId, item.seq)}:${step}`,
-    payload: { at: deps.now(), text: JSON.stringify({ hand, destination: item.source, target: `${item.order}:${item.kind === 'reply' ? 'm' : 'v'}:${item.item}`, state, reason: null, summary: `${NOAH_HAND_LEDGER[hand].label}: ${text}` }) },
+    payload: { at: deps.now(), text: JSON.stringify({ hand, destination: item.source, target: `${item.order}:${item.kind === 'reply' ? 'm' : 'v'}:${item.item}`, state, reason, summary: `${NOAH_HAND_LEDGER[hand].label}: ${text}` }) },
   });
 }
 
@@ -61,12 +63,12 @@ export async function noahAfterSweep(deps: AfterTell & {
 }): Promise<number> {
   const now = deps.now();
   const due = await deps.store.due(now);
-  const tell = (item: AfterItemRow, state: 'sent' | 'failed' | 'unknown', text: string, step: 'expired' | 'seen' | 'absent' | 'rest') => noahAfterSettled(deps, item, state, text, step).catch(() => undefined);
+  const tell = (item: AfterItemRow, state: 'sent' | 'failed' | 'unknown', text: string, step: 'expired' | 'seen' | 'absent' | 'rest', reason: string | null = null) => noahAfterSettled(deps, item, state, text, step, reason).catch(() => undefined);
   let moved = 0;
   for (const item of due.expired) {
     if (!await deps.store.finish(item.callId, ['waiting_owner'], 'expired', now)) continue;
     moved += 1;
-    await tell(item, 'failed', RESULT_TEXT.expired, 'expired');
+    await tell(item, 'failed', RESULT_TEXT.expired, 'expired', HAND_UNSENT_REASON.expired);
   }
   // 送っている途中のまま残った行（受ける途中で落ちた）は、送り直さずに、次の合図で売り場の記録を確かめる。
   for (const item of due.stale) if (await deps.store.staleToUnknown(item.callId, now)) moved += 1;
@@ -186,4 +188,4 @@ export function createNoahHandsAfterApi(deps: NoahHandsAfterApiDeps) {
 }
 /** 本人の答えを、Agent の次の回へ渡す。 */
 export const noahAfterOwnerSettled = (deps: AfterTell, item: AfterItemRef, result: 'sent' | 'declined') =>
-  noahAfterSettled(deps, item, result === 'sent' ? 'sent' : 'failed', result === 'sent' ? RESULT_TEXT.ownerSent : RESULT_TEXT.ownerDeclined, 'owner');
+  noahAfterSettled(deps, item, result === 'sent' ? 'sent' : 'failed', result === 'sent' ? RESULT_TEXT.ownerSent : RESULT_TEXT.ownerDeclined, 'owner', result === 'sent' ? null : HAND_UNSENT_REASON.declined);

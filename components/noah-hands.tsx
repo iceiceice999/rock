@@ -16,6 +16,8 @@ type HandsView = {
   open: true; ownerScope: string;
   ledger: { name: string; kind: string; status: string; label: string; summary: string }[];
   agentHands?: string[];
+  /** この Agent の合格の条件を、納品の検収が機械で読めない。 */
+  acceptanceUnread?: boolean;
   destinations: { id: string; level: Level; label: string; needsAck?: boolean }[];
   device?: { id: string; name: string; lastSeenAt: number | null } | null;
   proposals?: { callId: string; venue: string; url: string; message: string; price: number; due: string; expiresAt: number }[];
@@ -23,10 +25,17 @@ type HandsView = {
   mandate: { text: string; textVersion: string; ackText: string };
   limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
   mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
-  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] } }[];
+  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; after?: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] } }[];
 };
 const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
 const STATE_LABEL: Record<string, string> = { claimed: '動かしています', sent: '渡しました', failed: '失敗しました', unknown: '結果が分かりません（送り直していません）', skipped: '見送りました' };
+/** 返信と納品の、まだ終わっていない時の言葉。送っていない物を「渡しました」と書かない。確かめている間は、本人にも送ってもらわない（2 回届くため）。 */
+const AFTER_WAITING: Record<string, string> = { waiting_owner: 'あなたが送るのを待っています', sending: '売り場の記録で確かめています', unknown: '売り場の記録で確かめています' };
+const UNSENT_LABEL: Record<string, string> = { owner_declined: '送らないと決めました', expired_unsent: '「送った」の返事がないまま、期限が来ました' };
+const AFTER_SEND_HANDS: readonly string[] = ['earn.reply.send', 'earn.delivery.submit'];
+const callStateText = (call: Pick<HandsView['calls'][number], 'hand' | 'state' | 'reason' | 'after'>): string => (
+  AFTER_SEND_HANDS.includes(call.hand) && call.state === 'claimed' ? AFTER_WAITING[call.after ?? 'waiting_owner'] ?? AFTER_WAITING.waiting_owner
+    : call.state === 'failed' && call.reason && UNSENT_LABEL[call.reason] ? UNSENT_LABEL[call.reason] : STATE_LABEL[call.state] ?? call.state);
 
 /** 操作の後に読んだ時刻（描く時には呼ばない）。 */
 const clock = () => Date.now();
@@ -142,6 +151,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <label className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
           onChange={event => { setAcked(event.target.checked); setAgreed(false); }} />{t('この注意を読んで、それでも応募を任せます。（入れない間は、応募を送りません）')}</label>
       </>}
+      {view.acceptanceUnread && chosen.includes('earn.delivery.submit') && <p className={styles.note} data-hands-acceptance="">{t('この Agent の合格の条件は、機械で読めません。このままでは「納品する」の手は納められません。条件を「〇〇」と「△△」を含む、のような形に直すか、あなたが確かめて納めてください。')}</p>}
       <p className={styles.body}>{t(view.mandate.text)}</p>
       <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
       <button type="submit" disabled={!ready || pending}>{t('同意する')}</button>
@@ -197,7 +207,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <strong>{label(call.hand)}</strong>
         <span>{time(call.createdAt)}</span>
         <span>{call.destination}</span>
-        <span>{t(STATE_LABEL[call.state] ?? call.state)}</span>
+        <span>{t(callStateText(call))}</span>
         {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
           && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
         {call.handoff && <><span>{t('この登録は、あなたがします。登録情報から入る項目: {fields}', { fields: call.handoff.fields.map(field => t(field)).join('・') })}</span>

@@ -58,14 +58,26 @@ export function mandateOf(r: Row): HandMandate {
 export type HandCallRow = {
   id: string; ownerId: string; agentId: string; runId: string; seq: number; hand: string; destination: string; targetKey: string | null;
   argsDigest: string; mandateId: string | null; decision: HandDecision; reason: string | null; state: HandCallState; createdAt: number; settledAt: number | null;
+  /** 返信と納品だけ: その 1 件の今の段（noah_hand_after_items の state）。recent だけが入れる。 */
+  after?: string;
 };
+/**
+ * 本人が送らなかった返信・納品の理由。手の記録の reason は、足した後に書き換えられない（表の trigger）ので、1 件の段（declined・expired）から読む。
+ * どちらも、売り場の失敗ではない（害の合図に数えない）。
+ */
+export const HAND_UNSENT_REASON: Readonly<Record<string, string>> = Object.freeze({ declined: 'owner_declined', expired: 'expired_unsent' });
 const callOf = (r: Row): HandCallRow => ({
   id: str(r.id), ownerId: str(r.owner_id), agentId: str(r.agent_id), runId: str(r.run_id), seq: Number(r.seq), hand: str(r.hand),
   destination: str(r.destination), targetKey: strOrNull(r.target_key), argsDigest: str(r.args_digest), mandateId: strOrNull(r.mandate_id),
   decision: str(r.decision) as HandDecision, reason: strOrNull(r.reason), state: str(r.state) as HandCallState,
   createdAt: Number(r.created_at), settledAt: numOrNull(r.settled_at),
 });
-export type HandNewCall = Omit<HandCallRow, 'settledAt'>;
+/** 受注の後の、外へ出す 2 つの手（返信・納品）。1 件が noah_hand_after_items に入る前に止まった物は、外へ出していない。 */
+const AFTER_SEND_HANDS = ['earn.reply.send', 'earn.delivery.submit'];
+/** 表 0104・0095 がまだ無い時は、その表を見る条件を付けずに読む。 */
+const lacks = (error: unknown, table: string) => error instanceof Error && error.message.includes(`no such table: ${table}`);
+const ITEMS = 'noah_hand_after_items', DISPATCHES = 'noah_hand_dispatches';
+export type HandNewCall = Omit<HandCallRow, 'settledAt' | 'after'>;
 export type HandBrakeRow = { id: string; scope: string; reason: string; setBy: 'operator' | 'auto'; setAt: number; clearedAt: number | null };
 
 export type NoahHandsStore = ReturnType<typeof createNoahHandsStore>;
@@ -175,7 +187,8 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     },
     /**
      * もう動いていない実行で claimed のまま残った行（受ける途中で落ちた）を unknown にする。送り直さない。
-     * 本人のパソコンへ渡して結果を待っている行（作業票 350 の箱）も、外す。箱の表がまだ無い時は、その条件を付けない。
+     * 本人のパソコンへ渡して結果を待っている行（作業票 350 の箱）も、外す。返信・納品のうち、本人が送るのを待っている行・送っている途中の行・売り場の記録で確かめている行も、外す（進めるのは lib/noah-hands-after-store.ts）。
+     * どちらの表も、まだ無い時は、その条件を付けない。
      * 今の実行の行と、まだ実行の印が付いている実行の行は、外す（動いている手を先に unknown にしない）。
      */
     async staleToUnknown(ownerId: string, exceptRunId: string, now: number): Promise<number> {
@@ -183,8 +196,18 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
       const mark = async (extra: string) => Number((await d.prepare(`UPDATE noah_hand_calls SET state = 'unknown', settled_at = ? WHERE owner_id = ? AND state = 'claimed' AND run_id <> ?
           AND run_id NOT IN (SELECT a.running_run_id FROM noah_standing_agents a WHERE a.running_run_id IS NOT NULL)${extra}`).bind(now, ownerId, exceptRunId).run()).meta?.changes ?? 0);
       return read(async () => {
-        try { return await mark(" AND id NOT IN (SELECT call_id FROM noah_hand_dispatches WHERE state IN ('waiting', 'taken'))"); }
-        catch (error) { if (error instanceof Error && /no such table: noah_hand_dispatches/u.test(error.message)) return mark(''); throw error; }
+        const waiting: Record<string, string> = {
+          [DISPATCHES]: " AND id NOT IN (SELECT call_id FROM noah_hand_dispatches WHERE state IN ('waiting', 'taken'))",
+          [ITEMS]: " AND id NOT IN (SELECT call_id FROM noah_hand_after_items WHERE state IN ('sending', 'waiting_owner') OR (state = 'unknown' AND check_after IS NOT NULL))",
+        };
+        for (;;) {
+          try { return await mark(Object.values(waiting).join('')); }
+          catch (error) {
+            const table = Object.keys(waiting).find((name) => lacks(error, name));
+            if (!table) throw error;
+            delete waiting[table];
+          }
+        }
       }, 0);
     },
     // ---------------- 読んだ募集 ----------------
@@ -213,14 +236,37 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     async recent(ownerId: string, limit: number, agentId?: string): Promise<HandCallRow[]> {
       const d = readDb(); if (!d) return [];
       const where = agentId === undefined ? '' : ' AND agent_id = ?';
-      return read(async () => (await all(d.prepare(`SELECT ${CALL_COLUMNS} FROM noah_hand_calls WHERE owner_id = ?${where} ORDER BY created_at DESC, run_id DESC, seq DESC LIMIT ?`)
-        .bind(ownerId, ...(agentId === undefined ? [] : [agentId]), limit))).map(callOf), []);
+      const list = async (after: string) => (await all(d.prepare(`SELECT ${CALL_COLUMNS}${after} FROM noah_hand_calls WHERE owner_id = ?${where} ORDER BY created_at DESC, run_id DESC, seq DESC LIMIT ?`)
+        .bind(ownerId, ...(agentId === undefined ? [] : [agentId]), limit))).map((r): HandCallRow => {
+        const call = callOf(r), stage = str(r.after_state);
+        return stage ? { ...call, reason: call.reason ?? (call.state === 'failed' ? HAND_UNSENT_REASON[stage] ?? null : null), after: stage } : call;
+      });
+      return read(async () => {
+        try { return await list(`, (SELECT i.state FROM ${ITEMS} i WHERE i.call_id = noah_hand_calls.id) AS after_state`); }
+        catch (error) { if (lacks(error, ITEMS)) return list(''); throw error; }
+      }, []);
     },
-    /** 同じ本人・同じ相手の、動かした行の新しい順の state（n 件まで）。 */
+    /**
+     * 同じ本人・同じ相手の、動かした行の新しい順の state（n 件まで。害の合図が読む）。数えるのは、外へ出した物の結果だけ:
+     * - 返信と納品のうち、1 件（noah_hand_after_items）が無いまま failed・unknown になった物は、外へ出していないので、飛ばす（検収で落ちた・応募の記録が無い・表が無い・数の上限）。
+     * - 本人が送らなかった物（送らないと決めた・期限が来た）は、売り場の失敗ではないので、飛ばす。売り場が受け付けなかった後に回った物（send_failed）は、数える。
+     * - まだ確かめている途中（手の記録は claimed・1 件は unknown）の物は、unknown と数える。
+     */
     async streak(ownerId: string, destination: string, n: number): Promise<HandCallState[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT state FROM noah_hand_calls WHERE owner_id = ? AND destination = ? AND decision = 'run' AND state <> 'claimed' ORDER BY coalesce(settled_at, created_at) DESC, created_at DESC LIMIT ?`)
-        .bind(ownerId, destination, n))).map((r) => str(r.state) as HandCallState), []);
+      const after = inList(AFTER_SEND_HANDS);
+      const list = async (select: string, join: string, where: string) => (await all(d.prepare(`SELECT ${select} AS state FROM noah_hand_calls c${join} WHERE c.owner_id = ? AND c.destination = ? AND c.decision = 'run' AND ${where}
+          ORDER BY coalesce(c.settled_at, c.created_at) DESC, c.created_at DESC LIMIT ?`).bind(ownerId, destination, n))).map((r) => str(r.state) as HandCallState);
+      return read(async () => {
+        try {
+          return await list("CASE WHEN c.state = 'claimed' THEN 'unknown' ELSE c.state END", ` LEFT JOIN ${ITEMS} i ON i.call_id = c.id`, `(c.state <> 'claimed' OR i.state = 'unknown')
+            AND NOT (c.hand IN (${after}) AND c.state IN ('failed', 'unknown') AND i.call_id IS NULL)
+            AND NOT (coalesce(i.state, '') IN ('declined', 'expired') AND coalesce(i.why, '') <> 'send_failed')`);
+        } catch (error) {
+          if (!lacks(error, ITEMS)) throw error;
+          return list('c.state', '', `c.state <> 'claimed' AND NOT (c.hand IN (${after}) AND c.state IN ('failed', 'unknown'))`);
+        }
+      }, []);
     },
     // ---------------- ブレーキ ----------------
     /** 今も掛かっているブレーキ（now で、時間が過ぎた自動の物を外して読む）。 */

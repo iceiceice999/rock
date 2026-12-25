@@ -23,6 +23,10 @@ export type HandExecutorResult = {
   state: 'sent' | 'failed' | 'unknown' | 'pending'; summary: string;
   /** pending の時だけ: 本人が押すのを待っている（知らせる）。 */
   waitsOwner?: boolean;
+  /** pending の時だけ: 送ったが、結果が分からない（後で売り場の記録で確かめる）。害の合図には、結果不明として数える。 */
+  unsure?: boolean;
+  /** false は、外へ何も出さずに止まった（検収で落ちた・応募の記録が無い・表が無い・数の上限など）。害の合図に数えない。省くと、外へ出した物として数える。 */
+  external?: boolean;
   /** earn.sources.read だけ: 読んだ募集ごとの判定（noah_hand_postings に置く。依頼者の名前と本文は入れない）。 */
   postings?: { posting: string; propose: boolean; floorYen: number | null }[];
 };
@@ -177,13 +181,20 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       let out: HandExecutorResult;
       try {
         const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day }, args);
-        out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(result.waitsOwner ? { waitsOwner: true } : {}), ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
+        out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(result.waitsOwner ? { waitsOwner: true } : {}), ...(result.unsure ? { unsure: true } : {}), ...(result.external === false ? { external: false } : {}), ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
       } catch { out = { state: 'unknown', summary: '' }; }
+      // 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止めて知らせる。
+      const harm = async () => {
+        if (!await noahHandHarm(store, { ownerId: owner, destination, id: uuid(), now: deps.now() })) return;
+        notices.push({ code: 'hands:brake', key: handBrakeNoticeKey(destination, deps.now()), immediate: true });
+        log({ stage: 'brake', outcome: 'auto' });
+      };
       if (out.state === 'pending') {
-        // まだ終わっていない。記録は claimed のまま。失敗の続きにも数えない。
-        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'claimed', reason: null, summary: out.summary }));
+        // まだ終わっていない。記録は claimed のまま。失敗の続きにも数えない（送って結果が分からない物だけは、結果不明として数える）。
+        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: out.unsure ? 'unknown' : 'claimed', reason: null, summary: out.summary }));
         if (out.waitsOwner) notices.push({ code: 'hands:proposal', key: `hands:proposal:${call.id}`, immediate: false });
-        log({ stage: 'hand', hand, kind: handKind(hand), outcome: 'pending' });
+        log({ stage: 'hand', hand, kind: handKind(hand), outcome: out.unsure ? 'unknown' : 'pending' });
+        if (out.unsure) await harm();
         continue;
       }
       await store.settle(call.id, out.state, deps.now());
@@ -195,13 +206,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       log({ stage: 'hand', hand, kind: handKind(hand), outcome: out.state });
       // 本人確認の段の登録を出した時は、すぐ知らせる（夜の決まりの外）。
       if (hand === 'registration.start' && level === 'document') notices.push({ code: 'hands:document', key: `hands:document:${call.id}`, immediate: true });
-      // 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止めて知らせる。
-      if (out.state !== 'sent') {
-        if (await noahHandHarm(store, { ownerId: owner, destination, id: uuid(), now: deps.now() })) {
-          notices.push({ code: 'hands:brake', key: handBrakeNoticeKey(destination, deps.now()), immediate: true });
-          log({ stage: 'brake', outcome: 'auto' });
-        }
-      }
+      if (out.state !== 'sent' && out.external !== false) await harm();
     }
     return { events, notices };
   }

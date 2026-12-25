@@ -75,10 +75,10 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       contentCipher: null, bodySha256: null, askExpiresAt: null, state: 'new', push: 'pending', pushAfter: immediate ? now : standingPushAfter(now, agent.timeZone), createdAt: now,
     }).catch(() => false);
   }
-  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。 */
-  async function handNotice(ownerId: string, agentId: string, code: string, dedupeKey: string) {
+  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。immediate が false の時は、夜を避ける。 */
+  async function handNotice(ownerId: string, agentId: string, code: string, dedupeKey: string, immediate = true) {
     const agent = await store.agent(ownerId, agentId);
-    if (agent) await notice(agent, code, dedupeKey, true);
+    if (agent) await notice(agent, code, dedupeKey, immediate);
   }
   const dayNotice = (agent: StandingAgentRow, code: string) => notice(agent, code, `${code}:${standingUtcDay(deps.now())}`);
 

@@ -230,15 +230,18 @@ export type AfterSendDeps = AfterHandDeps & {
   now?: () => number;
 };
 export const afterNoticeKey = (callId: string) => `hands:after:${callId}`;
+/** 外へ何も出さずに止まった（害の合図に数えない）。 */
+const inside = (summary: string): HandExecutorResult => ({ state: 'failed', summary, external: false });
 
 /**
  * 返信・納品の 1 件を、送るか、本人が送る一覧に入れる。
  * 鍵（本人・種類・売り場・受注・番号）を表に取れた 1 つだけが、先へ進む。Noah が送るのは 1 回だけで、結果が分からない時は送り直さない。
+ * 本人が送る物と、結果が分からない物は pending で返す（手の記録は claimed のまま）。進めるのは、本人の答え・期限・見回り（lib/noah-hands-after-store.ts）。送っていない物を sent と書かない。
  */
 async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: { kind: AfterKind; source: string; order: string; item: string; text: string }): Promise<HandExecutorResult> {
   const L = NOAH_AFTER_LIMITS, kind = input.kind, reply = kind === 'reply';
   const venue = (deps.venue ?? tableVenue)(input.source);
-  if (!venue) return { state: 'failed', summary: 'この売り場は、売り場の表にありません。何もしていません。' };
+  if (!venue) return inside('この売り場は、売り場の表にありません。何もしていません。');
   const desk = deps.desk(input.source);
   const stamp = (deps.stamp ?? afterVenueStamp)(venue, AFTER_KIND_OP[kind], ctx.today);
   const acked = await deps.acked(ctx.ownerId, ctx.agentId, input.source).catch(() => false);
@@ -257,14 +260,14 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   const perDay = reply ? L.repliesPerDay : L.deliveriesPerDay;
   let added: boolean;
   try {
-    if (await deps.store.count(ctx.ownerId, ctx.agentId, kind, ctx.now - 86_400_000) >= perDay) return { state: 'failed', summary: AFTER_TEXT.cap };
+    if (await deps.store.count(ctx.ownerId, ctx.agentId, kind, ctx.now - 86_400_000) >= perDay) return inside(AFTER_TEXT.cap);
     added = await deps.store.add({ callId: ctx.callId, kind, source: input.source, order: input.order, item: input.item, way, why, payloadCipher, payloadSha256, state: way === 'auto' ? 'sending' : 'waiting_owner', now: ctx.now, perDay });
-  } catch (error) { if (error instanceof NoahHandsUnavailable) return { state: 'failed', summary: AFTER_TEXT.setup }; throw error; }
-  if (!added) return { state: 'failed', summary: AFTER_TEXT.duplicate };
+  } catch (error) { if (error instanceof NoahHandsUnavailable) return inside(AFTER_TEXT.setup); throw error; }
+  if (!added) return inside(AFTER_TEXT.duplicate);
   const tell = () => deps.notice?.(ctx.ownerId, ctx.agentId, afterNoticeKey(ctx.callId)).catch(() => undefined);
   if (way === 'owner') {
     await tell();
-    return { state: 'sent', summary: reply ? AFTER_TEXT.ownerReply : AFTER_TEXT.ownerDelivery };
+    return { state: 'pending', summary: reply ? AFTER_TEXT.ownerReply : AFTER_TEXT.ownerDelivery };
   }
   // ここから先は、鍵を取れた 1 つだけが通る。売り場へ送るのは、この 1 回だけ。
   const now = deps.now ?? Date.now;
@@ -273,25 +276,27 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
     const answer = await desk!.send!({ ownerId: ctx.ownerId, kind, order: input.order, item: input.item, text, key: ctx.callId });
     out = answer === 'sent' || answer === 'failed' ? answer : 'unknown';
   } catch { out = 'unknown'; }
-  if (out === 'sent') {
-    await deps.store.finish(ctx.callId, ['sending'], 'sent', now());
-    return { state: 'sent', summary: reply ? AFTER_TEXT.sentReply : AFTER_TEXT.sentDelivery };
-  }
-  if (out === 'failed') {
-    // 確かに届いていない。送り直さない。文は、本人が送る一覧へ回す。
-    await deps.store.toOwner(ctx.callId, ['sending'], 'send_failed');
-    await tell();
-    return { state: 'failed', summary: AFTER_TEXT.sendFailed };
-  }
-  await deps.store.markUnknown(ctx.callId, now() + L.checkDelaysMs[0]);
-  return { state: 'unknown', summary: AFTER_TEXT.unknown };
+  try {
+    if (out === 'sent') {
+      await deps.store.finish(ctx.callId, ['sending'], 'sent', now());
+      return { state: 'sent', summary: reply ? AFTER_TEXT.sentReply : AFTER_TEXT.sentDelivery };
+    }
+    if (out === 'failed') {
+      // 確かに届いていない。送り直さない。文は、本人が送る一覧へ回す。
+      await deps.store.toOwner(ctx.callId, ['sending'], 'send_failed');
+      await tell();
+      return { state: 'failed', summary: AFTER_TEXT.sendFailed };
+    }
+    await deps.store.markUnknown(ctx.callId, now() + L.checkDelaysMs[0]);
+  } catch { /* 売り場へ渡した後に、記録だけが書けなかった。1 件は sending のまま残り、見回りが売り場の記録で確かめる。 */ }
+  return { state: 'pending', unsure: true, summary: AFTER_TEXT.unknown };
 }
 
 /** 返信の手。応募を送った記録がある募集の、相手の文 1 つに、1 回だけ。 */
 export function createReplySendExecutor(deps: AfterSendDeps): HandExecutor {
   return async (ctx, raw) => {
     const args = raw as ReplySendArgs;
-    if (!await deps.store.proposalSent(ctx.ownerId, args.source, args.order)) return { state: 'failed', summary: AFTER_TEXT.noProposal };
+    if (!await deps.store.proposalSent(ctx.ownerId, args.source, args.order)) return inside(AFTER_TEXT.noProposal);
     return afterSend(deps, ctx, { kind: 'reply', source: args.source, order: args.order, item: args.message, text: args.text });
   };
 }
@@ -300,14 +305,20 @@ export function createReplySendExecutor(deps: AfterSendDeps): HandExecutor {
  * 納品の手。jev（Jev の検収）が無い時は undefined（門で unbound）: 検収を通さずに納める道を作らない。
  * 合格を出すのは Jev で、作った Agent の言葉（引数）では合格にならない（AGENTS.md §7）。通らなかった版は、本人の一覧にも出さない。
  */
-export function createDeliverySubmitExecutor(deps: AfterSendDeps & { jev: AfterJev | null }): HandExecutor | undefined {
+export function createDeliverySubmitExecutor(deps: AfterSendDeps & {
+  jev: AfterJev | null;
+  /** 合格の条件を機械で読めない事を、本人に知らせる（同じ委任状につき 1 回だけ）。 */
+  unreadable?: (ownerId: string, agentId: string) => Promise<void>;
+}): HandExecutor | undefined {
   const jev = deps.jev;
   if (!jev) return undefined;
   return async (ctx, raw) => {
     const args = raw as DeliverySubmitArgs;
-    if (!await deps.store.proposalSent(ctx.ownerId, args.source, args.order)) return { state: 'failed', summary: AFTER_TEXT.noProposal };
-    const verdict = await jev({ ownerId: ctx.ownerId, agentId: ctx.agentId, source: args.source, order: args.order, version: args.version, text: args.text }).catch(() => 'unknown' as const);
-    if (verdict !== 'pass') return { state: 'failed', summary: verdict === 'fail' ? AFTER_TEXT.jevFail : AFTER_TEXT.jevUnknown };
+    if (!await deps.store.proposalSent(ctx.ownerId, args.source, args.order)) return inside(AFTER_TEXT.noProposal);
+    const verdict = await jev({ ownerId: ctx.ownerId, agentId: ctx.agentId, source: args.source, order: args.order, version: args.version, text: args.text }).catch(() => 'down' as const);
+    // 合格の条件を機械で読めない時は、直せるのは本人だけなので、本人に知らせる。Jev が答えなかった時（down）は、条件のせいではないので知らせない。
+    if (verdict === 'unknown') await deps.unreadable?.(ctx.ownerId, ctx.agentId).catch(() => undefined);
+    if (verdict !== 'pass') return inside(verdict === 'fail' ? AFTER_TEXT.jevFail : AFTER_TEXT.jevUnknown);
     return afterSend(deps, ctx, { kind: 'delivery', source: args.source, order: args.order, item: String(args.version), text: args.text });
   };
 }

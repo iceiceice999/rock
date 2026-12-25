@@ -119,7 +119,7 @@ const closed = () => ({
     : Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })),
   tick: async () => ({ disabled: true as const }),
   enqueue: async (_input: unknown) => ({ accepted: false }),
-  handNotice: async (_owner: string, _agent: string, _code: string, _key: string) => undefined,
+  handNotice: async (_owner: string, _agent: string, _code: string, _key: string, _immediate?: boolean) => undefined,
 });
 
 export function noahStandingService() {

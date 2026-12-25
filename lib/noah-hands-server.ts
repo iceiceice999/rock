@@ -26,7 +26,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
 import { noahAfterHandRule } from './noah-hands-after';
-import { noahAfterExecutors } from './noah-hands-after-server';
+import { noahAfterAcceptanceReadable, noahAfterExecutors } from './noah-hands-after-server';
 import { isAfterHand } from './noah-hands';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
@@ -106,7 +106,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
         db, cipher: dove.cipher, key: config().NOAH_HANDS_KEY, hands: createNoahHandsStore({ db }),
         agents: { get: async (owner, id) => { const record = await personalAgents(db).get(owner, id); return record ? { plan: record.noahAutomation.value as unknown as Record<string, unknown> } : null; } },
         // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
-        notice: async (owner, agentId, code, key) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().handNotice(owner, agentId, code, key); },
+        notice: async (owner, agentId, code, key, immediate) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().handNotice(owner, agentId, code, key, immediate); },
       }) : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       'registration.start': createRegistrationExecutor({
@@ -144,7 +144,7 @@ export function noahHandsService() {
     const dove = noahDoveParts(db);
     return createNoahHandsApi({
       open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? {
-        rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher,
+        rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher, acceptanceReadable: noahAfterAcceptanceReadable,
         // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
         settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
           const { settleOwnerProposal } = await import('./noah-hands-device-server');

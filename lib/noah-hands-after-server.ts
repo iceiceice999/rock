@@ -5,7 +5,7 @@
  * - 本人の口座の着金を読む役（NOAH_AFTER_BANK）も、まだ無い。つなぐまで、入金を読み戻す手は unbound（門で止まる）。
  * - 納品の検収は、今ある Jev の式（lib/jev-trial.ts の jevTrialVerdict）で、設計の合格の条件と、できた物を照らす。条件を機械で読めない時は、合格にしない。
  */
-import { jevTrialVerdict } from './jev-trial.ts';
+import { jevTrialNeeds, jevTrialVerdict } from './jev-trial.ts';
 import { afterDigester, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
 import { createNoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from './noah-hands-executors.ts';
@@ -21,13 +21,17 @@ export const NOAH_AFTER_BANK: AfterBank | null = null;
 /** 知らせの符号（components/noah-standing.tsx の standingCodeText）。本人が送る返信か納品が、一覧に入った時。 */
 export const NOAH_AFTER_NOTICE = 'hands:after';
 
+/** 知らせの符号。設計の合格の条件を機械で読めないので、納められない時。 */
+export const NOAH_AFTER_ACCEPTANCE_NOTICE = 'hands:acceptance';
+
+const acceptanceText = (raw: unknown): string => (typeof raw === 'string' ? raw : Array.isArray(raw) && raw.every((line) => typeof line === 'string') ? raw.join('。') : '');
+/** 設計の合格の条件を、納品の検収（下の noahAfterJev）が機械で読めるか。委任状の画面が、同意の前に見る。 */
+export const noahAfterAcceptanceReadable = (plan: Record<string, unknown> | undefined): boolean => jevTrialNeeds(acceptanceText(plan?.acceptance)) !== null;
 /** Jev の検収。設計の合格の条件（文か、文の並び）と、できた物を、機械で照らす。設計が無い・条件が無い・読めない時は unknown。 */
 export function noahAfterJev(agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> }): AfterJev {
   return async ({ ownerId, agentId, text }) => {
     const plan = (await agents.get(ownerId, agentId))?.plan;
-    const raw = plan?.acceptance;
-    const acceptance = typeof raw === 'string' ? raw : Array.isArray(raw) && raw.every((line) => typeof line === 'string') ? raw.join('。') : '';
-    return acceptance.trim() ? jevTrialVerdict(acceptance, text).verdict : 'unknown';
+    return noahAfterAcceptanceReadable(plan) ? jevTrialVerdict(acceptanceText(plan?.acceptance), text).verdict : 'unknown';
   };
 }
 
@@ -38,8 +42,8 @@ export function noahAfterExecutors(input: {
   key: string | undefined;
   hands: NoahHandsStore;
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
-  /** 本人への知らせ（すぐ 1 回）。 */
-  notice?: (ownerId: string, agentId: string, code: string, key: string) => Promise<void>;
+  /** 本人への知らせ（同じ鍵は 1 回だけ）。immediate が false の時は、夜を避ける。 */
+  notice?: (ownerId: string, agentId: string, code: string, key: string, immediate?: boolean) => Promise<void>;
   desk?: (source: string) => AfterDesk | null;
   bank?: AfterBank | null;
 }): { 'earn.payment.readback': HandExecutor | undefined; 'earn.reply.send': HandExecutor; 'earn.delivery.submit': HandExecutor | undefined } {
@@ -54,6 +58,13 @@ export function noahAfterExecutors(input: {
   return {
     'earn.payment.readback': createPaymentReadbackExecutor({ store, desk, bank: input.bank === undefined ? NOAH_AFTER_BANK : input.bank, digest: afterDigester(input.key) }),
     'earn.reply.send': createReplySendExecutor(send),
-    'earn.delivery.submit': createDeliverySubmitExecutor({ ...send, jev: noahAfterJev(input.agents) }),
+    'earn.delivery.submit': createDeliverySubmitExecutor({
+      ...send, jev: noahAfterJev(input.agents),
+      // 設計を直すと委任状も出し直しになるので、同じ委任状につき 1 回だけ知らせる。
+      ...(notice ? { unreadable: async (ownerId: string, agentId: string) => {
+        const mandate = await input.hands.mandate(ownerId, agentId);
+        if (mandate) await notice(ownerId, agentId, NOAH_AFTER_ACCEPTANCE_NOTICE, `${NOAH_AFTER_ACCEPTANCE_NOTICE}:${mandate.id}`, false);
+      } } : {}),
+    }),
   };
 }
