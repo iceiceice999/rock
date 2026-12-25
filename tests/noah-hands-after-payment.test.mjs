@@ -254,6 +254,9 @@ void test('払い出しの番号が人ごとの通し番号の売り場: 別の�
   assert.equal((await f.store.payment(OWNER, SOURCE, 'coconala_100')).bankYen, 3900);
   assert.equal((await f.store.payment(OTHER, SOURCE, 'coconala_100')).bankYen, 6240);
   assert.equal(await f.store.payment('owner-nobody', SOURCE, 'coconala_100'), null);
+  // 「もう使った入金の記録か」も、本人の行だけを見る（印が同じ文字でも、別の本人の行は数えない）。
+  const mine = rows.find((r) => r.owner_id === OWNER).payout_digest;
+  assert.deepEqual([(await f.store.used(OWNER, SOURCE, { deposits: [], payout: mine })).payout, (await f.store.used(OTHER, SOURCE, { deposits: [], payout: mine })).payout], [true, false]);
   // 同じ本人の、同じ払い出しの番号は、別の受注に付かない。
   banks[OWNER] = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2', postedOn: '2026-12-13' })];
   assert.equal(answer(await exec(ctxOf(f, OWNER), payArgs('coconala_101'))).why, 'payout_used');
