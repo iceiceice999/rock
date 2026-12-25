@@ -17,6 +17,14 @@ import {
   noahAgentParentsRecord, noahGenomeParentShares, noahLineageCreators, noahLineageCreatorsFrom, noahLineageCreatorsFromEdges,
   noahParentRowsFromGenomes,
 } from '../lib/noah-lineage-creators.ts';
+import { eveLineageTable } from '../lib/eve-agent-lineage.ts';
+import { akiraLineageSplit } from '../lib/noah-akira.ts';
+import { NOAH_PUBLICATION_PARENT_SOURCES, noahRegisteredParentSource } from '../lib/noah-publication-parents.ts';
+import { createNoahPublisherApi } from '../lib/noah-publisher.ts';
+import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
+import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
+import { SKY_REVIEW_CHECKS, skyToolReviewStore } from '../lib/sky-tool-review.ts';
 
 const SQL = readFileSync(new URL('../drizzle/0085_noah_agent_parents.sql', import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', '');
 const edge = (familyKey, parentFamilyKey, weightNum, weightDen, parentOwnerId = null, createdAt = 1) =>
@@ -278,4 +286,173 @@ void test('only a missing table is swallowed; other DB errors are thrown', async
   assert.deepEqual(await noahLineageCreators(failing('D1_ERROR: no such table: noah_agent_parents: SQLITE_ERROR'))('kid'), []);
   await assert.rejects(noahLineageCreators(failing('D1_ERROR: network connection lost'))('kid'), /network/u);
   await assert.rejects(noahLineageCreators(failing('D1_ERROR: no such table: noah_akira_lines'))('kid'), /noah_akira_lines/u);
+});
+
+// ---------------------------------------------------------------------------
+// 公開の時に、親子の行を書く（W-noah-gene-1）
+// ---------------------------------------------------------------------------
+
+const PACKAGES = readFileSync(new URL('../drizzle/0021_sites_schema_convergence.sql', import.meta.url), 'utf8');
+
+/** 公開の表（と、あれば親子の表）を持つ DB。D1 と同じに、batch は行（results）も返し、失敗したら全部戻す。 */
+function publishing(t, { sql, table = true } = {}) {
+  if (!sql) { sql = new DatabaseSync(':memory:'); t.after(() => sql.close()); }
+  sql.exec(PACKAGES);
+  if (table) sql.exec(SQL);
+  const wrap = (query, args = []) => ({
+    bind: (...values) => wrap(query, values),
+    async first() { return sql.prepare(query).get(...args) ?? null; },
+    async all() {
+      const results = sql.prepare(query).all(...args);
+      return { results, meta: { changes: Number(sql.prepare('SELECT changes() AS n').get().n) } };
+    },
+  });
+  const db = {
+    prepare: (query) => wrap(query),
+    async batch(statements) {
+      if (statements.length > 50) throw Error('D1 batch limit');
+      sql.exec('BEGIN');
+      try {
+        const out = [];
+        for (const statement of statements) out.push(await statement.all());
+        sql.exec('COMMIT');
+        return out;
+      } catch (error) { sql.exec('ROLLBACK'); throw error; }
+    },
+  };
+  return {
+    sql, db,
+    rows: () => sql.prepare('SELECT family_key, parent_family_key, weight_num, weight_den, parent_owner_id FROM noah_agent_parents ORDER BY family_key, parent_family_key').all().map((row) => Object.values(row)),
+    status: (key) => sql.prepare('SELECT status FROM sky_tool_packages WHERE package_key=?').get(key).status,
+  };
+}
+const manifestOf = (id, version = '1.0.0') => ({
+  ...createSkyToolPackageDraft({ sourceKind: 'github', sourceUrl: 'https://github.com/example/test-agent', developerName: 'Fixture', developerId: 'fixture', license: 'MIT' }), id, version,
+});
+async function publish(db, owner, id, parentSources, version) {
+  const store = skyToolPackageStore(db, { parentSources });
+  const saved = await store.create(owner, manifestOf(id, version));
+  return { saved, submit: () => store.publishDeclared(owner, saved.packageKey, saved.manifestSha256) };
+}
+const from = (map) => [async ({ toolId }) => map[toolId] ?? null];
+const half = (familyKey, ownerId = null) => ({ familyKey, weight: { num: 1, den: 2 }, ownerId });
+
+void test('publishing a registered combination writes its recorded parents and step Agents, with known makers only', async (t) => {
+  const f = publishing(t);
+  const rename = { 'affiliate:ai-tools:blog': 'test.blog', 'affiliate:ai-tools:blog:rentracks': 'test.rentracks' };
+  const table = eveLineageTable(eveCombinationFiles().filter((file) => rename[file.id]).map((file) => ({
+    ...file, id: rename[file.id], ...(file.parents ? { parents: file.parents.map((parent) => ({ ...parent, id: rename[parent.id] ?? parent.id })) } : {}),
+  })));
+  const sources = [noahRegisteredParentSource(() => table)];
+  await (await publish(f.db, 'alice', 'test.blog', sources)).submit();
+  assert.equal((await (await publish(f.db, 'bob', 'test.rentracks', sources)).submit()).status, 'published_declared');
+  assert.deepEqual(f.rows().filter((row) => row[0] === 'test.rentracks'), [
+    ['test.rentracks', 'eve-part:ad-check', 1, 6, null], ['test.rentracks', 'eve-part:keyword-research', 1, 6, null], ['test.rentracks', 'eve-part:results-csv', 1, 6, null],
+    ['test.rentracks', 'eve-part:terms-reader', 1, 3, null], ['test.rentracks', 'test.blog', 1, 6, 'alice'],
+  ]);
+  // 記録の無い Agent は、親を作らずに公開できる。
+  assert.equal((await (await publish(f.db, 'bob', 'test.plain')).submit()).status, 'published_declared');
+  assert.equal(f.rows().some((row) => row[0] === 'test.plain'), false);
+  assert.ok(NOAH_PUBLICATION_PARENT_SOURCES.length >= 1);
+});
+
+void test('sending the same publication twice, one after another or through the API, adds the parent rows once', async (t) => {
+  const f = publishing(t);
+  const child = await publish(f.db, 'bob', 'test.child', from({ 'test.child': [half('test.a', 'alice'), half('test.b')] }));
+  assert.equal((await child.submit()).status, 'published_declared');
+  assert.equal(await child.submit(), null, '2 回目は、もう提出前ではない');
+  const authenticate = async () => 'bob';
+  const again = await createNoahPublisherApi({ db: f.db, authenticate }).transition(new Request('https://noah.example/api/noah/publisher', {
+    method: 'PATCH', headers: { origin: 'https://noah.example', 'content-type': 'application/json', 'x-rock-owner-scope': await ownerScopeFor('bob') },
+    body: JSON.stringify({ action: 'submit', packageKey: child.saved.packageKey, manifestSha256: child.saved.manifestSha256, status: 'submitted' }),
+  }));
+  assert.equal(again.status, 200);
+  assert.deepEqual(f.rows(), [['test.child', 'test.a', 1, 2, 'alice'], ['test.child', 'test.b', 1, 2, null]]);
+  // ほかの人が公開しようとしても、公開も行も無い。
+  const other = await publish(f.db, 'bob', 'test.other', from({ 'test.other': [half('test.a')] }));
+  assert.equal(await skyToolPackageStore(f.db, { parentSources: from({ 'test.other': [half('test.a')] }) }).publishDeclared('mallory', other.saved.packageKey, other.saved.manifestSha256), null);
+  assert.equal(f.status(other.saved.packageKey), 'submitted');
+  assert.equal(f.rows().length, 2);
+});
+
+void test('when the parents cannot be written, neither the publication nor any row remains', async (t) => {
+  const f = publishing(t);
+  f.sql.exec("CREATE TRIGGER stop BEFORE INSERT ON noah_agent_parents WHEN NEW.parent_family_key='test.b' BEGIN SELECT RAISE(ABORT, 'synthetic'); END");
+  const child = await publish(f.db, 'bob', 'test.child', from({ 'test.child': [half('test.a'), half('test.b')] }));
+  await assert.rejects(child.submit(), /synthetic/u);
+  assert.equal(f.status(child.saved.packageKey), 'submitted');
+  assert.deepEqual(f.rows(), []);
+  f.sql.exec('DROP TRIGGER stop');
+  await child.submit();
+  assert.equal(f.rows().length, 2, '直った後に、もう一度送れば公開できる');
+  // 表が無い DB・出どころの失敗・親が多すぎる時も、公開しない。
+  const bare = publishing(t, { table: false });
+  const missing = await publish(bare.db, 'bob', 'test.child', from({ 'test.child': [half('test.a')] }));
+  await assert.rejects(missing.submit(), /noah_agent_parents/u);
+  assert.equal(bare.status(missing.saved.packageKey), 'submitted');
+  const broken = await publish(f.db, 'bob', 'test.broken', [async () => { throw new Error('source down'); }]);
+  await assert.rejects(broken.submit(), /source down/u);
+  assert.equal(f.status(broken.saved.packageKey), 'submitted');
+  const many = await publish(f.db, 'bob', 'test.many', from({ 'test.many': Array.from({ length: 46 }, (_, i) => ({ familyKey: `test.p${i}`, weight: { num: 1, den: 46 }, ownerId: null })) }));
+  await assert.rejects(many.submit(), /45 まで/u);
+  assert.equal(f.status(many.saved.packageKey), 'submitted');
+  assert.equal(f.rows().length, 2);
+});
+
+void test('a review that publishes a submitted version directly writes the parents in the same transaction, a rejection writes none', async (t) => {
+  const f = publishing(t);
+  const parentSources = from({ 'test.child': [half('test.a', 'alice')], 'test.no': [half('test.a', 'alice')] });
+  const review = (saved, decision) => skyToolReviewStore(f.db, { parentSources }).review('reviewer', {
+    packageKey: saved.packageKey, manifestSha256: saved.manifestSha256, decision, sourceRevision: null, sourceSha256: null,
+    checks: Object.fromEntries(SKY_REVIEW_CHECKS.map((key) => [key, decision === 'verified'])), evidenceUrls: [], notes: 'fixture', expiresAt: null,
+  }, 5);
+  await review((await publish(f.db, 'bob', 'test.no')).saved, 'rejected');
+  assert.deepEqual(f.rows(), []);
+  const { saved } = await publish(f.db, 'bob', 'test.child');
+  f.sql.exec("CREATE TRIGGER stop BEFORE INSERT ON noah_agent_parents BEGIN SELECT RAISE(ABORT, 'synthetic'); END");
+  await assert.rejects(review(saved, 'verified'), /synthetic/u);
+  assert.equal(f.status(saved.packageKey), 'submitted');
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM sky_tool_package_reviews WHERE decision='verified'").get().n, 0);
+  f.sql.exec('DROP TRIGGER stop');
+  await review(saved, 'verified');
+  assert.equal(f.status(saved.packageKey), 'verified');
+  assert.deepEqual(f.rows(), [['test.child', 'test.a', 1, 2, 'alice']]);
+});
+
+void test('a published child pays the maker of its parent out of the 16%, even after the parent title was sold', async (t) => {
+  const f = akiraFixture(t, { rules: OPEN });
+  const p = publishing(t, { sql: f.sql });
+  await (await publish(p.db, 'alice', 'test.parent')).submit();
+  // 親の名義は carol に売られた。遺伝子の作者は、最初の持ち主の alice のまま。
+  const title = f.sql.prepare("INSERT INTO noah_akira_titles VALUES (?, 'test', 'test.parent', ?, ?, ?, ?, 'akira', ?)");
+  title.run('t1', 'alice', 'first', null, 1, 1);
+  title.run('t2', 'carol', 'trade', 'trade-1', 2, 2);
+  f.sql.prepare("UPDATE sky_tool_packages SET user_id='carol' WHERE tool_id='test.parent'").run();
+  await (await publish(p.db, 'seller', AGENT, from({ [AGENT]: [half('test.parent'), half('test.unknown')] }))).submit();
+  assert.deepEqual(p.rows(), [[AGENT, 'test.parent', 1, 2, 'alice'], [AGENT, 'test.unknown', 1, 2, null]]);
+  const trade = await tradeWithFee(f);
+  assert.equal(trade.feeMinor, 160_000, '1,000,000 円の 16%');
+  const line = feeLine(f, trade);
+  const lineage = JSON.parse(line.detail).lineage;
+  assert.deepEqual(lineage.owners, [['alice', 20_000]]);
+  assert.equal(lineage.ownersMinor + lineage.tankMinor + lineage.companyMinor, trade.feeMinor);
+  assert.equal((await f.operator({ action: 'collect', statement: line.statement_id, rail: 'akira_test' })).status, 200);
+  assert.equal(f.balances()['person:alice'], 20_000);
+});
+
+void test('a quality number on units, parents or generations never changes the shares', async (t) => {
+  const genomes = noahGenomesFromLineage(eveCatalogLineage());
+  const genome = genomes.combination('affiliate:ai-tools:blog:rentracks');
+  const paid = async (quality) => {
+    const graded = (g) => g && { ...g, quality, active: g.active.map((gene, i) => ({ ...gene, quality: quality * (i + 1) })) };
+    const f = publishing(t);
+    const parents = noahGenomeParentShares(graded(genome), (ref) => graded(genomes.lookup(ref)))
+      .map(({ familyKey, share }, i) => ({ familyKey, weight: { num: Number(share.n), den: Number(share.d) }, ownerId: `maker-${i}`, quality: quality * (i + 1) }));
+    await (await publish(f.db, 'bob', 'test.child', from({ 'test.child': parents }))).submit();
+    const generations = (await noahLineageCreators(f.db)('test.child')).map((members) => members.map((member, i) => ({ ...member, quality: quality * (i + 1) })));
+    return akiraLineageSplit({ feeMinor: 160_000, shareBps: 5_000, generations, maxOwners: 20 });
+  };
+  const low = await paid(1);
+  assert.ok(low.ownersMinor > 0);
+  assert.deepEqual(await paid(100), low);
 });

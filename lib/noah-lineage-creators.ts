@@ -45,6 +45,8 @@ const plain = (value: unknown, max: number): value is string => {
 };
 const isKey = (value: unknown): value is string => plain(value, 300);
 const isOwner = (value: unknown): value is string => plain(value, 64);
+/** 記録にあった作者。owner の id の形でない時は、空（null）。 */
+export const noahLineageOwner = (value: unknown): string | null => (isOwner(value) ? value : null);
 const isWeight = (num: unknown, den: unknown) =>
   Number.isSafeInteger(num) && Number.isSafeInteger(den) && (num as number) >= 1 && (den as number) >= (num as number);
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -137,13 +139,17 @@ export function noahLineageCreators(db: Database) {
 export type NoahParentInput = { familyKey: string; weight: { num: number; den: number }; ownerId: string | null };
 
 /**
- * 親子を書く（親が決まる所が呼ぶ）。1 つの batch で、全部書くか、何も書かないか。足すだけで、書いた行は変えない（同じ親子の 2 回目は何もしない）。
+ * 親子を書く文を作る（確かめてから。1 つでも正しくなければ投げる）。足すだけで、書いた行は変えない（同じ親子の 2 回目は何もしない）。
+ * 公開の入口（lib/noah-publication-parents.ts）は、公開の状態に変える文と同じ batch に入れる。only は、行を書く条件。
  * 重みの合計は 1 以下（自分の単位の分は、親に入らない）。作者は、書く時に記録から分かっている物だけ（分からない時は null。推測で入れない）。
  */
-export async function noahAgentParentsRecord(db: Database, input: { familyKey: string; parents: readonly NoahParentInput[]; at: number }) {
+export function noahAgentParentStatements(
+  db: Pick<D1Database, 'prepare'>, input: { familyKey: string; parents: readonly NoahParentInput[]; at: number },
+  only: { sql: string; args: readonly (string | number)[] } = { sql: '1', args: [] },
+): D1PreparedStatement[] {
   if (!isKey(input.familyKey)) throw new RangeError('Noah lineage key is invalid');
   if (!Number.isSafeInteger(input.at) || input.at < 0) throw new RangeError('Noah lineage time is invalid');
-  if (input.parents.length === 0) return { written: 0 };
+  if (input.parents.length === 0) return [];
   if (input.parents.length > NOAH_LINEAGE_PARENTS_MAX) throw new RangeError('Noah lineage has too many parents');
   const seen = new Set<string>();
   let total = noahFraction(0);
@@ -155,13 +161,19 @@ export async function noahAgentParentsRecord(db: Database, input: { familyKey: s
     total = noahFractionAdd(total, noahFraction(parent.weight.num, parent.weight.den));
   }
   if (noahFractionCompare(total, noahFraction(1)) > 0) throw new RangeError('Noah lineage weights add up to more than 1');
-  const statements = input.parents.map((parent) => {
+  return input.parents.map((parent) => {
     const reduced = noahFraction(parent.weight.num, parent.weight.den);
     return db.prepare(
       `INSERT OR IGNORE INTO noah_agent_parents (family_key, parent_family_key, weight_num, weight_den, parent_owner_id, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)`,
-    ).bind(input.familyKey, parent.familyKey, Number(reduced.n), Number(reduced.d), parent.ownerId, input.at);
+        SELECT ?, ?, ?, ?, ?, ? WHERE ${only.sql}`,
+    ).bind(input.familyKey, parent.familyKey, Number(reduced.n), Number(reduced.d), parent.ownerId, input.at, ...only.args);
   });
+}
+
+/** 親子だけを書く。1 つの batch で、全部書くか、何も書かないか。 */
+export async function noahAgentParentsRecord(db: Database, input: { familyKey: string; parents: readonly NoahParentInput[]; at: number }) {
+  const statements = noahAgentParentStatements(db, input);
+  if (statements.length === 0) return { written: 0 };
   const results = await db.batch(statements);
   return { written: results.reduce((sum, result) => sum + Number(result.meta?.changes ?? 0), 0) };
 }

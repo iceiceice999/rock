@@ -12,7 +12,7 @@ import { stageNoahReleaseSource, noahPublicationSourceReference } from './noah-r
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
 const states: SkyToolPackageStatus[] = ['submitted','published_declared','verified','rejected','revoked'];
-export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'>; authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get' | 'put'> }) {
+export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'> & Partial<Pick<D1Database,'batch'>>; authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get' | 'put'> }) {
   const store = skyToolPackageStore(deps.db);
   async function handle(request: Request, mutation: boolean, fn: (owner: string) => Promise<Response>) {
     try {
