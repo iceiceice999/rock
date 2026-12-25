@@ -1,4 +1,5 @@
 ## 2026-12-25
+- 止まっていた PR #437（端末で自分用 Agent を作る・許可に答える）と #383（話した人を声で見分ける）を、続けて直す・途中経過・止める（PR #435）と合わせた（`noah-lite/eve.py`・`eve-code.mjs`・`agent.mjs`・`last_result.py`・`src/panel.h`）。Agent の保存を始めた後の Del では「止めました」と出さない。「続きから直して」で開くのは話した人の成果だけで、ゲストの成果の番号は残さない。実機では未確認（枝 `claude/integrate-7-20261225`）。
 - 本人の答え（2026-12-25 17:25）を実装（[設計して渡す Eve](docs/noah/eve-design-and-handoff-20261225.md) の 5.4・5.5・7.1・7.2・10 章）。[作業票386](codex/tasks/386-eve-send-guards-and-rewrite.md): Codex へ 1 日に送る文字の上限、返事が無かった後の 10 分の休み、本人の情報らしい文字がある時の確認、端末で続けた担当を書き直す `node scripts/eve-amc.mjs rewrite`。[作業票381](codex/tasks/381-eve-search-places.md): 調べ物で読む場所を、同じ運営者の 4 つから本人が選ぶ。[作業票382](codex/tasks/382-eve-picture-work.md): 絵の仕事（指示文は文章の席、絵はこの端末の中の絵の口）。どれも、[決まりのファイル](docs/services/eve-rules.md)に書かなければ、今までどおり（返事が無かった後の休みだけは、いつも効く）。おすすめの決まり `examples/eve-agent-engineering/EVE.recommended.md` を追加。本物の Mac・Codex・絵のモデルでは、まだ確かめていない。作業票 383（mii の頼みを Mac が受ける）・384（本物の Mac の絵の口）・385（読む場所の第 2 の組。発案）を追加（[PR #441](https://github.com/iceiceice999/rock/pull/441)）。
 - SNS へ外に出る物（コメントの返事・DM・予約投稿・「仕事を作る」のインスタの口）を、任せ方の 1 つの門（`lib/noah-sns-trust.ts` の `noahSnsGate`）だけに通した。許可は 1 回だけ使い、結果が分からない時は送り直さない。門を通らない送りを足すと `tests/noah-sns-gate.test.mjs` が落ちる。`NOAH_TRUST` が閉じている間は、任せ方を読まない（枝 `claude/integrate-5-sns-20261225`）。
 - SNS の予約投稿のコードを足した（`lib/noah-sns-posts.ts`・migration `0126_noah_sns_posts`。足すだけ。本番には未適用。画面は `components/noah-sns.tsx` の中）。設定 `NOAH_SNS_POSTS` は既定で閉。投稿の口を公式の文書で確かめた SNS はまだ 0 個で、どの SNS でも押す所を出さず、理由を 1 行で出す（枝 `claude/integrate-5-sns-20261225`）。
@@ -62,6 +63,7 @@
 - 音声メモ（mii で犯人の位置を見つける仕組み〔検討中〕・製品の裏を見せる管理者画面・遊びながら論文からデータを集める・分野ごとの予算）を整理した下書き `docs/noah/drafts/mii-police-location-and-visual-collection-20261213.md` を足し、`docs/noah/README.md` に1行書いた（PR は本文の末尾）。決定ではない。本人への質問13件は未回答。
 ## 2026-12-19
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
+- [話した人の見分け](docs/services/eve-who-spoke.md)を Cardputer と Mac の Eve に追加。登録した家族のうち話した人の保存先・直前の成果・履歴へ振り分け、迷ったら名前に「？」を付けて聞き返す。承認・支払・署名には使わない。合成の特徴と模擬 USB の試験 23 本。実機の 2 人の試験は未実施（PR 本文）。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
 - リンクのページ（`/u/<名前>`）から来て Agent が使われた数を、ページの持ち主が見られるようにした（R-eve-link-page-02、作業票 233）。最初の依頼が受け付けられた時に、依頼 1 件につき 1 回だけ数える（仮の決め）。使った人を特定する物は残さない。`lib/noah-link-via.ts`・`lib/noah-link-use.ts`・migration `0107_noah_link_page_uses`（本番には未適用）。設定 `NOAH_LINK_USE_STATS` は閉じたまま（枝 `claude/integrate-split-2`）。

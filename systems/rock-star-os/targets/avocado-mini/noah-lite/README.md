@@ -150,6 +150,24 @@ USBの制御は `WORK STATE` で状態、`WORK ON` で検索あり、`WORK LOCAL
 
 回帰試験は `~/Documents/Eve-Cardputer/.venv/bin/python -B tests/test_speaker.py`。合成した数値と模擬USBで、本人と別人の判定、保留、再読込、重複・破損・取消を検査する。実機の録音や人による比較とは区別する。
 
+### 家族の誰が話したかを見分けて、その人の保存先へ分ける（2026-12-19）
+
+1台のEveを家族で使うとき、話した人ごとに保存先・直前の成果・履歴を分ける。見分けの結果は「誰の保存先を使うか」を選ぶだけで、本人認証・承認・支払・署名・鍵には使わない。確定は今までどおり本体のEnter。設計と判定の規則は [話した人の見分け](../../../../../docs/services/eve-who-spoke.md)。
+
+1. `bash install_speaker.sh` をもう一度実行する（`eve_household.py` を入れ、試験を回す）。
+2. 1人ずつ登録する。ターミナルで `~/Documents/Eve-Cardputer/Start-Eve-Voice.command --member ノエル --alias noelle` を開き、本人だけが別の文を3回話してEnterで確定する。次の人は `--member かいや`。登録済みの人と区別できない声は「登録済みの人と声が近い」と出て登録しない。上限は6人。1人用で登録済みの見本は `--adopt-owner ノエル` で録り直さずに引き継げる（1人用の登録は残る）。
+3. `--household` で試す。表示は「◯◯さんの声」「◯◯さん？」「登録外の声」の3種類。試しの声からは何も学ばず、登録は変わらない。
+4. 通常のEveを `Start-Eve.command` の `exec` の行の末尾に `--household` を足して起動する。確認画面の頭に `ノエル｜`（この人）、`ノエルさん？｜`（聞き返し）、`ゲスト｜`（記憶を使わない）が付く。「？」が出たら、その人で合っている時だけEnter。違う時はDelで消し、「かいやです、タイマー作って」のように名乗ってから言い直す。名乗りは「◯◯です、」「◯◯だよ、」「◯◯として、」の形だけで、声がその人と食い違わない時だけ受ける。
+5. 一覧は `--members`、1人を消すのは `--forget-member 呼び名`（DELETEの入力で確定）。消しても、その人の保存先は残す。
+
+保存先は `~/Documents/Eve-Cardputer/People/<ID>/`（成果、集中タイマー、`history.jsonl`）と、ゲストの `Guest/`。ゲストの依頼は履歴に残さず、直前の成果も次の依頼へ持ち越さない。口座・電話・4桁以上の数字の並び・メールアドレス・URLなどを含む依頼は、履歴に文を残さない。登録簿は `EveSpeaker/household/` の `members.json`（呼び名と別名）と1人1件の `<ID>.bin`（3回の平均と改ざん検知）。どれか1件でも壊れているか権限が緩いと、聞き分けを起動しない。
+
+在室の知らせ `EveSpeaker/household/present.json`（600、`{"version":1,"members":["<ID>"],"source":"manual","until":<UNIX秒>}`、最長10分）があれば、候補をその人たちに減らす。近さの基準は下げない。知らせを書く仕組みはまだ無い。
+
+つなぎ直した後の「続きから直して」で開くのは、話した人の保存先にある直前の成果だけ（`last-result.json`。番号と種類と回数だけ）。ゲストの成果は番号を残さないので、続きから開けない。`--api-port` も付けた時、端末で作る自分用 Agent の保存先は、だれが話しても、その Mac の Noah の 1 つのアカウント。任せ方の許可も、声ではなく本体のキーで答える。
+
+回帰試験は `~/Documents/Eve-Cardputer/.venv/bin/python -B tests/test_household.py`。合成した特徴と模擬USBで、判定のすべての分かれ道、登録簿の改ざん・権限、名乗り、在室の知らせ、2人の保存先と直前の成果が混ざらない事を検査する。実機で同意した2人が話す試験は未実施。
+
 ## Macでの選択と画像表示
 
 Apple Silicon Macの専用仮想環境で実行する。最初に `python -m pip install -r requirements-cardputer.txt` と `python install_image.py` を実行する。後者は [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) と [CLIP ViT-B/32](https://huggingface.co/openai/clip-vit-base-patch32) の固定版を合計約3.2 GiB取得し、重みのSHA-256を確認する。実行時の画像生成はローカルのみ。MacでOllamaを起動し、同じ環境で上記の eve.py を実行する。

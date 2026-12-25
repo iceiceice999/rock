@@ -247,7 +247,7 @@ npm run dev
 ![仕様の年表の全体図](docs/assets/spec-timeline.svg)
 
 <details>
-<summary><b>Eve の仕様</b>　点 133・最新 2026-12-25</summary>
+<summary><b>Eve の仕様</b>　点 134・最新 2026-12-25</summary>
 
 ◐ 2026-12-25 17:25　**mii に話した頼みを、近くの Mac の Eve が分担して進める**　— USB でつないだ Mac が受け取る。採用は本体の Enter。外へ送る担当がある計画は、本体から採用しない。　（主な分野: mii・RockstarOS）<br>
 │<br>
@@ -269,7 +269,7 @@ npm run dev
 │<br>
 ○ 2026-12-25 15:50　**絵を作る仕事を任せるモデルは未定**　— モデルの名前が確かでない。本人の返事まで、仕事の種類に「絵」を足さない。<br>
 
-[この分野の全部の点（133）](docs/timeline/eve.md)
+[この分野の全部の点（134）](docs/timeline/eve.md)
 
 </details>
 
@@ -571,7 +571,7 @@ npm run dev
 </details>
 
 <details>
-<summary><b>mii・RockstarOS</b>　点 88・最新 2026-12-25</summary>
+<summary><b>mii・RockstarOS</b>　点 89・最新 2026-12-25</summary>
 
 ◐ 2026-12-25 17:25　**mii に話した頼みを、近くの Mac の Eve が分担して進める**　— USB でつないだ Mac が受け取る。採用は本体の Enter。外へ送る担当がある計画は、本体から採用しない。<br>
 │<br>
@@ -593,12 +593,12 @@ npm run dev
 │<br>
 ◐ 2026-12-25　**奥の入口の mii の声**　— 設計だけ。　（主な分野: 安全・法律・規約）<br>
 
-[この分野の全部の点（88）](docs/timeline/device.md)
+[この分野の全部の点（89）](docs/timeline/device.md)
 
 </details>
 
 <details>
-<summary><b>安全・法律・規約</b>　点 65・最新 2026-12-25</summary>
+<summary><b>安全・法律・規約</b>　点 66・最新 2026-12-25</summary>
 
 ◐ 2026-12-25 18:19　**お礼は投稿に付けない・カードに書かない・PR を付ける**　— X の開発者の決まりと、日本の広告の表示の決まりから引いた線。Claude の案で、本人の確認待ち。<br>
 │<br>
@@ -620,7 +620,7 @@ npm run dev
 │<br>
 ◐ 2026-12-25 14:53　**無検閲のモデルを、携帯だけの人まで届ける仕組みを設計する**　— 作る順は、新着モデルの見張り・手元の席・止める物の検査・携帯の 4 つ。利用者へ出す前に、止める物の検査と 18 歳以上の確かめが要る。断られた工程を自動で回さない。　（主な分野: Eve の仕様）<br>
 
-[この分野の全部の点（65）](docs/timeline/safety.md)
+[この分野の全部の点（66）](docs/timeline/safety.md)
 
 </details>
 

@@ -52,13 +52,13 @@ def created(name):
     return Created(("つくった: " + name).encode()[:150].decode(errors="ignore"))
 
 
-def generate(request, previous, folder, api_port=None, utterance=None, watch=None):
-    previous = last_result.resume(request, previous, folder)
+def generate(request, previous, folder, api_port=None, utterance=None, watch=None, keep=True):
+    previous = last_result.resume(request, previous, folder if keep else None)
     step = last_result.follow(request, previous, api_port, utterance, watch)
     if step["task"] == "agent":
         made = dict(kind="agent", id=step["id"], edits=step["edits"], request=request)
         said = created(step["name"])
-        last_result.remember(folder, made)
+        last_result.remember(folder if keep else None, made)
         return made, said
     focus = build_focus(request, previous, folder)
     if focus:
@@ -72,7 +72,7 @@ def generate(request, previous, folder, api_port=None, utterance=None, watch=Non
     if kind == "agent":
         made = dict(kind="agent", id=utterance, edits=0, request=request)
         said = created(content)
-        last_result.remember(folder, made)
+        last_result.remember(folder if keep else None, made)
         return made, said
     extension = {"image":".png", "code":".html", "translate":".txt", "answer":".txt"}[kind]
     name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + extension
@@ -94,19 +94,23 @@ def generate(request, previous, folder, api_port=None, utterance=None, watch=Non
     print("Saved", name, flush=True)
     if kind == "code":
         previous = dict(kind="code", id=name, edits=step["edits"], request=request, content=content)
-        last_result.remember(folder, previous)
+        last_result.remember(folder if keep else None, previous)
         if data.get("left"):
             # Kept, but not finished: the remaining condition and the reason are shown and spoken.
             return dict(previous, left=data["left"]), data["left"]
     return previous, outcome(kind, request, content)
 
 
-def session(port, pool, server=None, assistant=None, api_port=None):
+def session(port, pool, server=None, assistant=None, api_port=None, household=None):
+    """household があれば、話した人を見分けて、その人の保存先と直前の成果を使う。
+
+    見分けは記憶の振り分けだけに使う。確定は今までどおり本体の Enter が要る。
+    """
     expires = 0
     pcm = pending = task = watch = None
     previous = ""
     last_ping = ready = last_pull = next_trust = 0
-    utterance = None
+    utterance = who = None
     shown_trust = set()
     busy = False
     while True:
@@ -127,20 +131,35 @@ def session(port, pool, server=None, assistant=None, api_port=None):
             try:
                 if pending:
                     result, spoken = task.result()
+                    slot = household.spaces.key(who) if household else None
                     if isinstance(result, Path):
                         if result.name == "preview.png":
                             previous = ""
+                            if household:
+                                household.spaces.keep(slot, "")
                         send_image(port, result)
                     else:
-                        previous = result
+                        if household:
+                            household.spaces.keep(slot, result)
+                        else:
+                            previous = result
                         left = result.get("left") if isinstance(result, dict) else None
                         shown = spoken if isinstance(spoken, Created) else left
                         port.write(("EVE SAVED "+shown+"\n").encode() if shown else b"EVE SAVED\n")
-                    pending = None
+                    if household:
+                        household.spaces.remember(slot, pending)
+                    pending = who = None
                     try:
                         speak(port, "エージェントを作りました。" if isinstance(spoken, Created) else spoken)
                     except (OSError, ValueError, subprocess.SubprocessError):
                         print("Speech unavailable, result retained", flush=True)
+                elif household:
+                    pending, who = task.result()
+                    utterance = str(uuid.uuid4())
+                    if assistant:
+                        pending = assistant.confirm(pending)
+                        expires = time.monotonic() + 60
+                    port.write(("EVE ASK "+household.line(who, pending)+"\n").encode())
                 else:
                     pending = task.result()
                     utterance = str(uuid.uuid4())
@@ -150,7 +169,7 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                     port.write(("EVE ASK "+pending+"\n").encode())
             except steps.Stopped:
                 print("Stopped by the owner", flush=True)
-                pending = None
+                pending = who = None
                 port.write(b"EVE FAIL\n")
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print("Eve failed:", type(exc).__name__, flush=True)
@@ -158,7 +177,7 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                     print(str(exc), flush=True)
                 if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
                     print(str(exc.stderr)[-350:], flush=True)
-                pending = None
+                pending = who = None
                 port.write(b"EVE FAIL\n")
                 if isinstance(exc, last_result.Refused):
                     print(str(exc), flush=True)
@@ -174,7 +193,7 @@ def session(port, pool, server=None, assistant=None, api_port=None):
             ready = now
             busy = line.split()[5:6] not in ([b"0"], [b"8"], [b"5"])
             if line.split()[5:6] == [b"0"] and not task:
-                pending = None
+                pending = who = None
             if (line.split()[5:6] == [b"0"] and not task and pcm is None
                     and not pending and now-last_pull > 5):
                 last_pull = now
@@ -199,22 +218,30 @@ def session(port, pool, server=None, assistant=None, api_port=None):
         elif line == b"EVE STOP" and watch:
             watch.stop.set()
         elif line == b"EVE CANCEL" and (not assistant or not task):
-            pcm = pending = None
+            pcm = pending = who = None
         elif line == b"EVE END" and pcm is not None and not task:
             print("Captured", len(pcm)//2, "samples", flush=True)
-            task = pool.submit(transcribe, bytes(pcm))
+            if household:
+                task = pool.submit(household.hear, bytes(pcm), transcribe)
+            else:
+                task = pool.submit(transcribe, bytes(pcm))
             pcm = None
         elif line == b"EVE BUILD" and pending and not task:
             print("EVE BUILD confirmed", flush=True)
             if assistant and (time.monotonic() >= expires or time.monotonic()-ready >= 4):
-                pending = None
+                pending = who = None
                 port.write(b"EVE FAIL\n")
                 continue
+            slot = household.spaces.key(who) if household else None
+            last, folder = (household.spaces.last(slot), household.spaces.folder(slot)) if household else (previous, ROOT)
+            # 「ノエルさん？」の聞き返しは、本人が Enter で確かめた時だけ、その人として受ける。
             if assistant:
-                task = pool.submit(assistant.generate, pending, previous, ROOT)
+                task = pool.submit(assistant.generate, pending, last, folder)
             else:
                 watch = steps.Watch()
-                task = pool.submit(generate, pending, previous, ROOT, api_port, utterance, watch)
+                # ゲストの成果の番号は残さない。次のゲストが「続きから」で開けないようにする。
+                extra = (False,) if slot == "guest" else ()
+                task = pool.submit(generate, pending, last, folder, api_port, utterance, watch, *extra)
 
 
 def main():
@@ -222,8 +249,24 @@ def main():
     parser.add_argument("--serial", required=True)
     parser.add_argument("--assistants", action="store_true")
     parser.add_argument("--api-port", type=int, choices=range(1, 65536), metavar="PORT")
+    parser.add_argument("--household", action="store_true",
+                        help="登録した家族の誰が話したかを見分け、その人の保存先と直前の成果を使う")
     args = parser.parse_args()
     assistant = None
+    household = None
+    if args.household:
+        # 声の照合と同じ部品（install_speaker.sh が入れる場所）を使う。
+        speaker = Path.home() / "Library/Application Support/NoahCardputer/EveSpeaker"
+        sys.path.insert(0, str(speaker / "deps"))
+        import eve_household
+        from eve_speaker import Encoder
+        members = eve_household.Household()
+        if not members.members:
+            raise SystemExit("家族の声が未登録です。Start-Eve-Voice.command --member 呼び名 で登録してください。")
+        household = eve_household.Listener(members, Encoder(), ROOT)
+        print("聞き分けあり。登録した家族:", len(members.members), "人。"
+              "名前の後に「？」が出たら、その人で合っている時だけEnter。違う時はDelで消し、"
+              "「名前です、依頼」と言い直してください。", flush=True)
     if args.assistants:
         import assistants as assistant
         print("Enterを5秒長押し。「コーデックス、質問」または「クロード、質問」。"
@@ -244,10 +287,10 @@ def main():
                         port.port = device
                         port.open()
                         if assistant:
-                            session(port, pool, assistant=assistant)
+                            session(port, pool, assistant=assistant, household=household)
                         else:
                             with approvals.listen() as server:
-                                session(port, pool, server, api_port=args.api_port)
+                                session(port, pool, server, api_port=args.api_port, household=household)
                 except (OSError, SerialException) as exc:
                     if assistant:
                         print("USB接続待ち。ほかのEveを終了してください。", type(exc).__name__, flush=True)
