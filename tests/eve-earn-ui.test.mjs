@@ -395,6 +395,8 @@ await test('Eve の相談: 送った一言の番号で、1 回だけ数える。
   const odd = earnWorld({ mount: 'chat', sendId: 'a b/c' });
   await odd.page.flush();
   assert.match(odd.world.posts[0].body.sendId, /^day:/u, '形の合わない番号は使わない');
+  // 相談の画面は、その一言の番号を渡す（会話を開き直しても、同じ一言は 1 回分）。
+  assert.match(readFileSync(new URL('../components/noah-engineering-eve.tsx', import.meta.url), 'utf8'), /\{message\.id === earnPhrase && <EveEarnInChat sendId=\{message\.id\} \/>\}/u);
 });
 
 await test('「稼ぐ」の Agent の様子も、ほかの言葉で出る。足した押す所は 44px 以上', async () => {

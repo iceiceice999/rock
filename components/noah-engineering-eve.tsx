@@ -1150,7 +1150,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <p className={styles.note}>{t('この設計案だけをクラウドに保存し、コード・接続先の設定へ進みます。会話履歴は送りません。')}</p>
           </details>
         </div>}
-        {message.id === earnPhrase && <EveEarnInChat />}
+        {message.id === earnPhrase && <EveEarnInChat sendId={message.id} />}
       </article>)}
     </div>
     {tap && <EveOneTapProgress view={tap} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
