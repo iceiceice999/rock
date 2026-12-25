@@ -131,6 +131,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     if (singleCard) changeHomeLayout(false);
     setGuide('open');
   }
+  // 文字の入口「シルバ: 銘柄情報」が、2 体の部品の銘柄情報を開くための口（R-noah-home-11）。
+  const silvaSheet = useRef<(() => void) | null>(null);
   const generation=useRef(0), inFlight=useRef<string|null>(null);
   // 保存先（docs/noah/spec-251-first-result.md の 2.4）。一覧は、保存先を待たずに読む（登録なしの一覧が返る）。
   // 保存先ができた後で、今の頁に本人の印（ownerScope）が無ければ、?scope=1 で印だけを読んで入れる（カードは読み直さない）。
@@ -439,6 +441,15 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
             openGuide();
           }}>{t('場所を見る')}</button>}
           {mascotEra !== undefined && <NoahMascotMotionToggle />}
+          {/* シルバと Eve への文字の入口（R-noah-home-11）。2 体が出ない時（散歩を切った時・手が止まる前・絵を読めない時）も、昭和の画面でも、2 つの入口がここに必ずある。行き先は 2 体と同じ。 */}
+          {mascotEra !== undefined && <div className={styles.textEntrances} data-noah-text-entrances="">
+            <button type="button" className={styles.layoutSwitch} aria-haspopup="dialog" onClick={event => {
+              event.currentTarget.closest('details')?.removeAttribute('open');
+              if (controlsInPopover) event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover?.();
+              silvaSheet.current?.();
+            }}>{t('シルバ: 銘柄情報')}</button>
+            <Link className={styles.layoutSwitch} href="/noah/engineering" prefetch={false}>{t('Eve を開く')}</Link>
+          </div>}
           {current?.page && <span>{t('{count}件', { count: current.page.total.toLocaleString(locale) })}</span>}
         </div>
       </details>
@@ -493,7 +504,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const showResults = !mobile && frontPage && !picker && !source && !topic && !activityOpen;
   const purpose = showResults && <p className={styles.purpose} data-noah-purpose="">{t('頼むと、Agent が仕事をして、成果がここに届く。')}</p>;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
-  {mascotEra !== undefined && <NoahHomeMascots eraParam={mascotEra}
+  {mascotEra !== undefined && <NoahHomeMascots eraParam={mascotEra} sheetRef={silvaSheet}
     cards={mobile ? sequence.filter(item => !passedIds.has(item.id)) : items}
     loading={!current?.page && !current?.error} error={current?.error}
     loadingMore={Boolean(current?.more)} onMore={current?.page?.nextCursor ? more : undefined} />}

@@ -277,3 +277,7 @@
 /* 一覧より上から、動く表紙の段の後へ移した物（R-noah-home-10。願いの入口・相棒の欄・目的の欄・パッケージの列）。格子の全部の列を使う 1 段。
    中身が 1 つも無い時は、段ごと隠す（格子に、空の 1 段を作らない）。 */
 .desktopGrid li[data-noah-after-covers]:not(:has(> div > :not(:empty))) { display:none; }
+
+/* シルバと Eve への文字の入口（R-noah-home-11）。一覧の表示設定の中に、押す所を 2 つ並べる（44px 以上。.layoutSwitch の形）。 */
+.textEntrances { display:grid; gap:8px; min-width:0; }
+.textEntrances a { display:flex; align-items:center; text-decoration:none; overflow-wrap:anywhere; }
