@@ -4,24 +4,10 @@ import { shelfCandidates, type ShelfLedger } from './eve-shelf-ledger.ts';
 import { NOAH_MODELS, NOAH_UNFILTERED_CONSENT } from './noah-model-catalog.mjs';
 import { engineeringModels } from './eve-agent-engineering.ts';
 import { engineReason } from './eve-engine-reason.ts';
-import type { CrewWork } from './eve-crew.ts';
-
-// 操作ごとの、仕事の種類。正本は lib/eve-crew.ts の CREW_WORK。
-export const OPERATION_WORK = {
-  classify: 'chores',
-  extract: 'chores',
-  code: 'code',
-  plan: 'design',
-  synthesize: 'write',
-  creative: 'write',
-  revise: 'write',
-} as const satisfies Record<string, CrewWork>;
-export type EveOperation = keyof typeof OPERATION_WORK;
-export const EVE_OPERATIONS = Object.keys(OPERATION_WORK) as EveOperation[];
-// 仕事の種類ごとの、代表の操作。種類を足したら、ここも足す（調べ物は、読んだ資料をまとめる操作で動く）。
-export const WORK_OPERATION: Readonly<Record<CrewWork, EveOperation>> = {
-  design: 'plan', code: 'code', write: 'synthesize', search: 'synthesize', chores: 'extract',
-};
+// 操作ごとの、仕事の種類。表は lib/eve-crew.ts の 1 つだけ（W-eve-engine-router-1）。ここは、同じ表をそのまま渡す。
+import { EVE_OPERATIONS, OPERATION_WORK, WORK_OPERATION, type EveOperation } from './eve-crew.ts';
+export { EVE_OPERATIONS, OPERATION_WORK, WORK_OPERATION };
+export type { EveOperation };
 
 export type OperationProvider = 'local' | 'huihui' | 'claude' | 'codex';
 // 何も指定しない時は、役割表の席のモデル（端末内の通常版）だけ。

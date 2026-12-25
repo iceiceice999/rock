@@ -21,6 +21,32 @@ export const WORK_WEB_ROLE: Readonly<Record<CrewWork, EveWebRole>> = {
   design: 'design', code: 'build', write: 'run', search: 'run', chores: 'run',
 };
 
+// 操作ごとの、仕事の種類（W-eve-engine-router-1）。仕事の種類の対応の表は、このファイルにだけ置く。
+// 操作の選び方（lib/eve-operation-model.ts）と、Web の設計案の手順（lib/eve-step-engine.ts）は、この表を読む。
+export const OPERATION_WORK = {
+  classify: 'chores',
+  extract: 'chores',
+  code: 'code',
+  plan: 'design',
+  synthesize: 'write',
+  creative: 'write',
+  revise: 'write',
+} as const satisfies Record<string, CrewWork>;
+export type EveOperation = keyof typeof OPERATION_WORK;
+export const EVE_OPERATIONS = Object.keys(OPERATION_WORK) as EveOperation[];
+// 仕事の種類ごとの、代表の操作。種類を足したら、ここも足す（調べ物は、読んだ資料をまとめる操作で動く）。
+export const WORK_OPERATION: Readonly<Record<CrewWork, EveOperation>> = {
+  design: 'plan', code: 'code', write: 'synthesize', search: 'synthesize', chores: 'extract',
+};
+/** 操作の名前から、仕事の種類を引く。表に無い名前は null（勝手に種類を作らない）。 */
+export function workOfOperation(operation: unknown): CrewWork | null {
+  return typeof operation === 'string' && Object.hasOwn(OPERATION_WORK, operation) ? OPERATION_WORK[operation as EveOperation] : null;
+}
+/** Web の役ごとの、受け持つ仕事の種類（正本の並びの順）。種類を足すと、ここにも出る。 */
+export function webRoleWorks(role: EveWebRole): CrewWork[] {
+  return CREW_WORK.filter(work => WORK_WEB_ROLE[work] === role);
+}
+
 export type CrewEngine = {
   provider: 'local' | 'huihui' | 'codex';
   model: string; // auto は、端末にある通常版のQwenから仕事の種類で選ぶ
