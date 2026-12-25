@@ -161,6 +161,17 @@ await test('用意を待つ間に、本人が別の画面で「やめる」「�
     assert.equal(await w.send('day:1', { reopen: true, revision }), 'paused');
     assert.deepEqual([(await w.row()).state, (await w.row()).reason, f.rt.starts.length], ['paused', action === 'stop' ? 'stopped' : 'owner', 1]);
   }
+  // 用意を待っていた押しの後に、本人が止めて、もう一度押して始めた。前の押しの送り直しが今ごろ届いても、2 回目は動かない。
+  const late = world(t);
+  await late.send(); await late.settle(); await late.halt(); late.f.advance(MIN);
+  late.cloud.connected = false;
+  const old = (await late.view()).revision;
+  assert.equal(await late.send('day:1', { reopen: true, revision: old }), 'connecting');
+  await late.halt('stop'); late.cloud.connected = true; late.f.advance(MIN);
+  assert.equal(await late.send('day:1', { reopen: true }), 'resumed');
+  assert.equal(await late.send('day:1', { reopen: true, revision: old }), 'same');
+  await late.settle(); for (let i = 0; i < 5; i += 1) { late.f.advance(MIN); await late.f.engine.tick(); }
+  assert.equal(late.f.rt.starts.length, 2);
   // 接続を確かめている、ちょうどその間に止めた時も、置き場が開けない。
   let halt = null;
   const w = world(t, { patch: (store) => ({ enableEarnAgent: async (input) => { await halt?.(); return store.enableEarnAgent(input); } }) });
@@ -360,6 +371,16 @@ await test('止まらない運転にならない: next: を書き続けても、
   await live(w, 2, (n) => `続き その ${n}\n@@noah\nnext: 60 || 続きを作る`);
   assert.equal(f.rt.starts.length, 2 * (1 + NOAH_STANDING_LIMITS.earnFollowUps));
   assert.equal(codes(f, 'earn:reached'), 1);
+});
+
+await test('止まらない運転にならない: 自分で置いた予定が 3 つたまっていても、始める前の門が、続けて 2 回で止める', async (t) => {
+  const w = world(t), { f } = w;
+  for (let i = 1; i <= 3; i += 1) { f.advance(MIN); await w.send(`say:${i}`); await w.settle(`下書き ${i}\n@@noah\nnext: ${200 + i * 60} || 続き ${i}`); }
+  assert.equal((await f.store.followUps(OWNER)).length, 3);
+  const before = f.rt.starts.length;
+  await live(w, 2, (n) => `続き その ${n}`);
+  assert.equal(f.rt.starts.length - before, NOAH_STANDING_LIMITS.earnFollowUps);
+  assert.equal(f.count('noah_standing_events', "source = 'follow_up' AND reason = 'no-new-work'"), 1, '3 つ目は、モデルを呼ばない');
 });
 
 await test('止まらない運転にならない: 前と同じ結果・止まる工程に着いた時は、next: を置かない', async (t) => {
