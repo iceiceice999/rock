@@ -268,7 +268,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     }
     if (outcome.kind === 'not-started') {
       if (outcome.why === 'quota') {
-        await store.returnEvents(runId, standingNextUtcMidnight(after), after, { bump: false, maxAttempts: L.startRetries });
+        await store.returnEvents(runId, standingNextUtcMidnight(after), after, { bump: false, maxAttempts: L.startRetries, reset: await isEarn(agent) });
         await store.releaseRunning(agent.ownerId, agent.agentId, runId, after);
         await dayNotice(agent, 'quota');
         return 'quota';

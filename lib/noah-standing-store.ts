@@ -252,7 +252,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         return (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE run_id = ? AND status = 'claimed' ORDER BY created_at, id`).bind(runId))).map(eventOf);
       });
     },
-    /** 始めていない実行の出来事を待ちに戻す。bump の時は attempts を 1 足し、maxAttempts を越えた物は failed（not-started）。failed にした数を返す。reset の時は attempts を 0 に戻す（次の日へ回す時。次の日も、同じ回数だけ試す）。 */
+    /** 始めていない実行の出来事を待ちに戻す。bump の時は attempts を 1 足し、maxAttempts を越えた物は failed（not-started）。failed にした数を返す。reset の時は、attempts を 0 に戻し、待ち始めた時刻を notBefore にする（次の日へ回す時。次の日も同じ回数だけ試し、待ちの期限 pendingTtlMs で黙って消えない）。 */
     async returnEvents(runId: string, notBefore: number, now: number, retry: { bump: boolean; maxAttempts: number; reset?: boolean }): Promise<number> {
       return write(async () => {
         const d = db();
@@ -260,8 +260,8 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         const [failed] = await d.batch([
           d.prepare(`UPDATE noah_standing_events SET status = 'failed', reason = 'not-started', payload_cipher = NULL, attempts = attempts + ?, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND attempts + ? > ?`)
             .bind(bump, now, runId, bump, retry.maxAttempts),
-          d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, reason = NULL, not_before = ?, attempts = ${retry.reset ? '' : 'attempts + '}? WHERE run_id = ? AND status = 'claimed'`)
-            .bind(notBefore, bump, runId),
+          d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, reason = NULL, not_before = ?, attempts = ${retry.reset ? '' : 'attempts + '}?${retry.reset ? ', created_at = ?' : ''} WHERE run_id = ? AND status = 'claimed'`)
+            .bind(notBefore, bump, ...(retry.reset ? [notBefore] : []), runId),
         ]);
         return Number(failed?.meta?.changes ?? 0);
       });

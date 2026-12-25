@@ -289,9 +289,13 @@ await test('全体の枠が無い時（busy が続く）: 失敗に数えず、�
   // 送り直しても、失敗で止まらない。
   for (const id of ['say:2', 'say:3', 'say:4']) { await w.send(id); for (let i = 0; i < 40; i += 1) { f.advance(MIN); await f.engine.tick(); } }
   assert.deepEqual([(await w.row()).state, (await w.row()).fail_streak], ['on', 0]);
+  // 3 日続けて空かなくても、待ちの期限で黙って消えない。知らせは 1 日 1 回。
+  for (let i = 0; i < 3 * 24 * 6; i += 1) { f.advance(10 * MIN); await f.engine.tick(); }
+  assert.equal(f.count('noah_standing_events', "status = 'pending'"), 4);
+  assert.deepEqual([(await w.row()).state, (await w.row()).fail_streak, codes(f, 'earn:full')], ['on', 0, 4]);
   // 次の日に枠が空く。
   busy(0);
-  f.set(Date.UTC(2026, 11, 14, 0, 1));
+  f.set(Date.UTC(2026, 11, 17, 0, 1));
   await f.engine.tick();
   assert.deepEqual([(await w.view()).run, (await w.view()).tomorrow, (await w.view()).begun], ['running', undefined, true]);
 });
