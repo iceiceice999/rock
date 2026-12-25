@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahSchedules from './noah-schedules';
 import NoahScamGuard from './noah-scam-guard';
+import { NoahPortDayNews } from './noah-port-day-line';
 import NoahStandingInbox from './noah-standing-inbox';
 import NoahBunshinInbox from './noah-bunshin-inbox';
 import NoahWorkList from './noah-work-list';
@@ -15,11 +16,14 @@ export default function NoahWorkPage({
   embedded = false,
   management = false,
   legacyResults,
+  portDayNews = false,
 }: {
   results?: boolean;
   embedded?: boolean;
   management?: boolean;
   legacyResults?: ReactNode;
+  /** 寄港日の 1 行を置くか。サーバー側で、アキラ決済が開いていて、サインインしている時だけ真（lib/noah-port-day-server.ts）。 */
+  portDayNews?: boolean;
 }) {
   const { t } = useNoahLocale();
   const cloudActivity = embedded && management && !results;
@@ -42,7 +46,7 @@ export default function NoahWorkPage({
         </header>
       )}
       {!results && <NoahScamGuard inbox />}
-      {!results && <><NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /><NoahBunshinInbox /></>}
+      {!results && <>{portDayNews && <NoahPortDayNews />}<NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /><NoahBunshinInbox /></>}
       <NoahWorkList
         ownerScope={null}
         refresh={0}

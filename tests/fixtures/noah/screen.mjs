@@ -299,8 +299,6 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');
       // 読み込み中に遊ぶ点のトラのゲーム。通信も保存もしない計算だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
-      // 寄港日の計算（満月の式だけ。通信も保存もしない）。本物をそのまま渡す。
-      if (id === '@/lib/noah-port-day') return load('lib/noah-port-day.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
       if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');

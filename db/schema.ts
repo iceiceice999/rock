@@ -4694,6 +4694,13 @@ export const eveBuildEvents = sqliteTable('eve_build_events', {
   index('eve_build_events_design').on(t.designId, t.kind, t.at),
 ]);
 
+// 寄港日の控え（W-noah-port-day-1）。知らせた月の日だけを残す。DDL は drizzle/0101_noah_port_days.sql。
+export const noahPortDays = sqliteTable('noah_port_days', {
+  month: text('month').primaryKey().notNull(),
+  day: integer('day').notNull(),
+  announcedAt: integer('announced_at').notNull(),
+});
+
 // 分身の保存形式（作業票 328）。
 export const noahBunshinOwners = sqliteTable('noah_bunshin_owners', {
   ownerId: text('owner_id').primaryKey().notNull(),
