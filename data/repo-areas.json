@@ -976,6 +976,7 @@
         "db/**",
         "drizzle/**",
         "drizzle-main/**",
+        "drizzle-pending/**",
         "drizzle.config.ts",
         "docs/database-status.md",
         "docs/data-storage-boundaries.md",
