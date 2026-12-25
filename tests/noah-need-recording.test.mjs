@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { NOAH_NEED_RECORDING_MAX_PIECES, NOAH_NEED_RECORDING_PIECE_CHARS, noahNeedApplyRecording, noahNeedFromRecording } from '../lib/noah-need-recording.ts';
+import { screen } from './fixtures/noah/screen.mjs';
+import * as noahNeedRecording from '../lib/noah-need-recording.ts';
+import * as noahNeedStore from '../lib/noah-need-store.ts';
 import { noahNeedInitialStore, noahNeedSetConsent, noahNeedStoreParse } from '../lib/noah-need-store.ts';
 
 const NOW = Date.parse('2026-12-25T12:00:00Z');
@@ -95,4 +98,29 @@ void test('部品: 断りの 1 文がボタンのすぐ上にあり、入口が�
   assert.equal(source.slice(note, button).match(/<p/gu), null, '間に別の文を挟まない');
   assert.match(source, /disabled=\{open !== true \|\|/u);
   assert.match(source, /この中の困りごとを Noah に読ませる/u);
+});
+
+void test('画面: 本人が始めて終えた録音で、本人が押した時だけ困りごとが入る。それ以外の声から読んだ数は 0（受入）', async () => {
+  let held = opened();
+  let updates = 0;
+  const view = screen({ modules: {
+    '@/lib/noah-need-recording': noahNeedRecording,
+    '@/lib/noah-need-store': {
+      ...noahNeedStore, noahNeedClock: () => NOW, noahNeedStoreLoad: async () => held,
+      noahNeedStoreUpdate: async (operation) => { updates += 1; held = operation(held); return { state: held, saved: true }; },
+    },
+  } });
+  const open = async (extra) => {
+    const page = view.mount('components/noah-need-recording-offer.tsx', { text: LONG, startedByOwner: true, endedByOwner: true, endedAt: NOW - 1000, ...extra });
+    await page.flush();
+    return page;
+  };
+  // 呼びかけていない声（裏で始まった・途中で切れた）には、押す所も出ない。
+  for (const extra of [{ startedByOwner: false }, { endedByOwner: false }]) assert.equal((await open(extra)).text(), '');
+  const page = await open();
+  assert.deepEqual([updates, held.events.length], [0, 0], '開いただけでは読まない');
+  await page.click('この中の困りごとを Noah に読ませる');
+  assert.deepEqual([updates, texts(held.events).sort()], [1, ['会議の資料を作るのが本当に面倒だ', '毎週日曜の夜に献立が決まらない']]);
+  assert.match(page.text(), /困りごとを 2 つ読みました/u);
+  assert.equal(view.calls.length, 0, '外へ送らない');
 });

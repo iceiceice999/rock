@@ -22,7 +22,7 @@ import NoahNeedEarnEntry from './noah-need-earn-entry';
 import cardsFile from '@/data/noah-part-cards.json';
 import vectorsFile from '@/data/noah-part-card-vectors.json';
 import type { NoahPartCard } from '@/lib/noah-part-cards';
-import type { NoahVectorFile } from '@/lib/noah-need-embed';
+import type { NoahNeedEmbedder, NoahVectorFile } from '@/lib/noah-need-embed';
 import styles from './noah-need.module.css';
 
 type Props = { ownerScope?: string | null };
@@ -69,21 +69,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     setBusy(true);
     setError('');
     try {
-      let embedder = noahHashEmbedder();
-      let cardVectors: ReadonlyMap<string, Float32Array> | null = null;
-      if (modelAllowed()) {
-        try {
-          const worker = noahNeedWorkerEmbedder();
-          const { noahUnpackVectors } = await import('@/lib/noah-need-embed');
-          cardVectors = noahUnpackVectors(vectorFile, worker);
-          embedder = worker;
-        } catch {
-          // モデルが無い・取得できない端末では既存の lexical fallback を使う。
-          embedder = noahHashEmbedder();
-          cardVectors = null;
-        }
-      }
-      const nextResult = await noahNeedRun({
+      const run = (embedder: NoahNeedEmbedder, cardVectors: ReadonlyMap<string, Float32Array> | null) => noahNeedRun({
         events: next.events,
         embedder,
         profiles,
@@ -93,6 +79,17 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
         options: { homeRegions: next.homeRegions, declined: new Set(next.declined.map(item => item.key)), hidden: new Set(next.hidden) },
         gapDeclined: next.gapDeclined,
       });
+      let nextResult: NoahNeedEngineResult | null = null;
+      if (modelAllowed()) {
+        try {
+          const worker = noahNeedWorkerEmbedder();
+          const { noahUnpackVectors } = await import('@/lib/noah-need-embed');
+          nextResult = await run(worker, noahUnpackVectors(vectorFile, worker));
+        } catch {
+          // モデルを読むのは計算の途中なので、計算ごとやり直す。モデルが無い・取得できない端末では、言葉の重なりで合わせる。
+        }
+      }
+      nextResult ??= await run(noahHashEmbedder(), null);
       setResult(nextResult);
       setPast({ frames: nextResult.frames, events: next.events, now, tzOffsetMinutes });
       setBrief(nextResult.gaps[0]?.sensitive ? '' : nextResult.gaps[0]?.example ?? '');
