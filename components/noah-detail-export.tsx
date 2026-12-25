@@ -16,6 +16,10 @@ import styles from './noah-detail-export.module.css';
 type Props = NoahDetailExportAgent & { ownerScope: string | null };
 type Saved = { results: NoahSavedResult[]; more: boolean };
 
+/** 回数の上限（429）に当たった時。1 分たつまで、読み直すボタンを押せなくする。 */
+class TooManyReads extends Error {}
+const RETRY_AFTER_MS = 60_000;
+
 /** 今の本人が、この画面を開いた本人のままか（成果は読まない）。 */
 async function sameOwner(agent: string, ownerScope: string, signal: AbortSignal): Promise<boolean> {
   const response = await fetch(`/api/noah/ask?${new URLSearchParams({ agent, results: 'check' })}`, { cache: 'no-store', headers: { [OWNER_SCOPE_HEADER]: ownerScope }, signal });
@@ -26,6 +30,7 @@ async function readPage(agent: string, ownerScope: string, before: string | null
   const response = await fetch(`/api/noah/ask?${new URLSearchParams({ agent, results: 'saved', ...(before ? { before } : {}) })}`, {
     cache: 'no-store', headers: { [OWNER_SCOPE_HEADER]: ownerScope }, signal,
   });
+  if (response.status === 429) throw new TooManyReads();
   const body = await response.json() as Partial<NoahSavedResultPage> & { ownerScope?: string };
   if (!response.ok || body.ownerScope !== ownerScope || !Array.isArray(body.results)) throw Error('unavailable');
   return { results: body.results, next: body.next ?? null };
@@ -45,7 +50,7 @@ function Sheet({ ownerScope, onClose, ...agent }: Props & { onClose: () => void 
   const { t, locale } = useNoahLocale();
   const dialog = useRef<HTMLDialogElement>(null), saving = useRef(false), alive = useRef<AbortController | null>(null);
   const [saved, setSaved] = useState<Saved | null>(ownerScope ? null : { results: [], more: false });
-  const [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0), [done, setDone] = useState(false), [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<false | 'error' | 'busy'>(false), [waiting, setWaiting] = useState(false), [attempt, setAttempt] = useState(0), [done, setDone] = useState(false), [busy, setBusy] = useState(false);
   const agentId = agent.id;
   useEffect(() => { dialog.current?.showModal?.(); }, []);
   useEffect(() => {
@@ -53,9 +58,19 @@ function Sheet({ ownerScope, onClose, ...agent }: Props & { onClose: () => void 
     alive.current = controller;
     if (ownerScope) void collectNoahSavedResults((before) => readPage(agentId, ownerScope, before, controller.signal))
       .then((value) => { if (!controller.signal.aborted) setSaved(value); })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const busy = error instanceof TooManyReads;
+        setFailed(busy ? 'busy' : 'error'); setWaiting(busy);
+      });
     return () => controller.abort();
   }, [agentId, ownerScope, attempt]);
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setWaiting(false), RETRY_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
 
   async function save() {
     const controller = alive.current;
@@ -68,7 +83,7 @@ function Sheet({ ownerScope, onClose, ...agent }: Props & { onClose: () => void 
       download(agent, saved);
       setDone(true);
     } catch {
-      if (!controller.signal.aborted) { setSaved(null); setFailed(true); }
+      if (!controller.signal.aborted) { setSaved(null); setFailed('error'); }
     } finally { saving.current = false; setBusy(false); }
   }
   const number = new Intl.NumberFormat(locale);
@@ -88,8 +103,8 @@ function Sheet({ ownerScope, onClose, ...agent }: Props & { onClose: () => void 
       </section>
       <section data-noah-export="results" aria-live="polite">
         <h3>{saved ? t('あなたが受け取った成果 {count} 件', { count: number.format(saved.results.length) }) : t('成果')}</h3>
-        {failed ? <div role="alert"><p>{t('成果を読み込めませんでした。もう一度お試しください。')}</p>
-          <button type="button" className={styles.secondary} onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>{t('読み直す')}</button></div>
+        {failed ? <div role="alert"><p>{failed === 'busy' ? t('1 分ほど待ってから、もう一度お試しください。') : t('成果を読み込めませんでした。もう一度お試しください。')}</p>
+          <button type="button" className={styles.secondary} disabled={waiting} onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>{t('読み直す')}</button></div>
           : !saved ? <p>{t('読み込んでいます…')}</p>
             : saved.results.length === 0 ? <p>{t('まだ、受け取った成果はありません。')}</p>
               : <ol className={styles.results}>{saved.results.map((result, index) => <li key={index}>

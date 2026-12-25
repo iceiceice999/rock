@@ -243,7 +243,7 @@ void test('297: English and Arabic render the three samples without Japanese lef
 void test('324: listed detail shows the appropriate outcome without estimates or peer data', async () => {
   const observed = { kind: 'owner-observations', state: 'observed', paidYen: 12300, matchedWorkCount: 2, pendingWorkCount: 3, costYen: 1300, netYen: 11000 };
   const cases = [
-    [{ status: 401 }, 'signed-out', /つなぐと、照合済みの着金がある月は、ここに出ます。/u, false],
+    [{ status: 401 }, 'signed-out', /今月、照合済みの着金があれば、ここに出ます。/u, false],
     [{ body: observed }, 'paid', /¥12,300/u, true],
     [{ body: { ...observed, state: 'partial', paidYen: 0 } }, 'paid', /¥0[\s\S]*照合の途中です/u, true],
     [{ body: { ...observed, state: 'unobserved', paidYen: null } }, 'none', /まだ着金はありません/u, false],

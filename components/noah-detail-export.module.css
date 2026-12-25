@@ -13,5 +13,5 @@
 .save, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px solid var(--noah-action, #a14206); border-radius: 12px; padding: 10px 18px; font: inherit; font-weight: 650; cursor: pointer; }
 .save { width: 100%; margin-block: 16px 8px; background: var(--noah-action, #a14206); color: #fff; }
 .secondary { background: none; color: inherit; }
-.save:disabled { opacity: .5; cursor: default; }
+.save:disabled, .secondary:disabled { opacity: .5; cursor: default; }
 .save:focus-visible, .secondary:focus-visible, .body summary:focus-visible, .results:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 3px; }

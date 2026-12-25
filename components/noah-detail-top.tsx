@@ -87,7 +87,7 @@ function Outcome({ outcome, line, scoped }: { outcome: NoahDetailOutcome; line: 
     {outcome.kind === 'signed-out' && <>
       {line && ('text' in line ? <p className={styles.line}>{line.text}</p>
         : <p className={styles.line}><span>{line.give}</span><span className={styles.arrow} aria-hidden="true">→</span><span>{line.get}</span></p>)}
-      <p>{t('つなぐと、照合済みの着金がある月は、ここに出ます。')}</p>
+      <p>{t('今月、照合済みの着金があれば、ここに出ます。')}</p>
     </>}
     {outcome.kind === 'over-limit' && <p>{t('件数が多いため、ここでは合計を出せません')}</p>}
   </div>;

@@ -281,6 +281,30 @@ void test('R-noah-detail-06: when the results cannot be read or the owner change
   assert.equal(save().props.disabled, true);
 });
 
+void test('R-noah-detail-06: over the reading limit, the sheet says to wait and the button stays off for 60 seconds', async (t) => {
+  let limited = true;
+  const s = open({ reply: () => limited ? { status: 429, body: { error: 'x' } } : { body: { results: [result()], next: null, ownerScope: SCOPE } } }); t.after(s.restore);
+  await s.page.flush();
+  await s.page.click('中身を見る'); await s.page.flush();
+  const retry = () => s.page.find('button', '読み直す')[0], save = () => s.page.find('button', 'ファイルを保存')[0];
+  assert.match(s.page.text(), /1 分ほど待ってから、もう一度お試しください。/u);
+  assert.doesNotMatch(s.page.text(), /成果を読み込めませんでした。/u);
+  assert.deepEqual([retry().props.disabled, save().props.disabled], [true, true]);
+  await s.page.tick(59_000);
+  assert.equal(retry().props.disabled, true);
+  assert.equal(s.reads().length, 1, 'the sheet does not read again by itself');
+  await s.page.tick(1_000);
+  assert.equal(retry().props.disabled, false);
+  // 押し直しても、また上限なら、もう一度 60 秒待つ。
+  await s.page.click('読み直す'); await s.page.flush();
+  assert.equal(retry().props.disabled, true);
+  await s.page.tick(60_000);
+  limited = false;
+  await s.page.click('読み直す'); await s.page.flush();
+  assert.match(s.page.text(), /found alpha/u);
+  assert.equal(save().props.disabled, false);
+});
+
 void test('R-noah-detail-06: without an owner the public information can still be saved; an unlisted Agent has no button; the market view has it too', async (t) => {
   const guest = open({ detail: { ownerScope: null } }); t.after(guest.restore);
   await guest.page.flush();
