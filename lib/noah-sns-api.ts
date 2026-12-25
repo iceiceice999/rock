@@ -256,6 +256,8 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           exactly(value, ['action', 'provider', 'accountId']);
           const provider = providerOf(value.provider), accountId = accountIdOf(value.accountId);
           if (!await deps.store.disconnect(owner, provider, accountId)) throw new NoahAgentError('アカウントが見つかりません。', 404);
+          // 設定が閉じている時は posts が無く、投稿の表に触らない。ここが失敗しても外す操作は済んでいて、古い承認は送る直前に断る。
+          await deps.posts?.release(owner, provider, accountId).catch(() => 0);
           return json({ ok: true, ownerScope });
         }
         case 'connect': {

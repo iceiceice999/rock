@@ -126,6 +126,75 @@ void test('外した・全部止めた・権限が無いアカウントからは
   }
 });
 
+/** 本物の口（/api/noah/sns/accounts）から止める・外す。 */
+async function throughApi(s, posts, body) {
+  const { f } = s, url = 'https://avoado.si/api/noah/sns/accounts';
+  const api = createNoahSnsApi({ authenticate: async () => OWNER, store: f.store, engine: f.engine, adapters: { instagram: f.fake.adapter }, cipher: f.cipher, stateKey: null, config: {}, fetch: async () => { throw Error(); }, now: f.time, ...(posts ? { posts } : {}) });
+  const response = await api.accounts(new Request(url, { method: 'POST', headers: { origin: 'https://avoado.si', 'content-type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(OWNER) }, body: JSON.stringify(body) }));
+  assert.equal(response.status, 200, JSON.stringify(body));
+}
+const STOP = { action: 'stop-all' }, RESUME = { action: 'resume-all' }, REMOVE = { action: 'disconnect', provider: 'instagram', accountId: 'acct1' };
+
+void test('止めた後・外した後は 0 件。つなぎ直しても、もう一度「予約する」を押すまで出ない', async (t) => {
+  for (const steps of [[REMOVE, 'connect'], [STOP], [STOP, REMOVE, 'connect'], [STOP, REMOVE, 'connect', RESUME]]) {
+    const s = await setup(t), { f, posts, sent, approve, state } = s, name = JSON.stringify(steps);
+    await approve();
+    for (const step of steps) { f.advance(MIN); if (step === 'connect') await f.connect({ scopes: ['post'] }); else await throughApi(s, posts, step); }
+    const removed = steps.includes(REMOVE);
+    assert.equal(state().state, removed ? 'draft' : 'scheduled', name);
+    const [saved] = await posts.list(OWNER);
+    if (removed) {
+      assert.deepEqual([saved.approvalSha256, saved.approvedAt], [null, null], name);
+      assert.equal((await f.store.account(OWNER, 'instagram', 'acct1')).sending, 'on', name);
+    }
+    if (steps.length === 2) {
+      // もう一度押した時だけ 1 件。
+      await posts.schedule(OWNER, saved.id, saved.revision, saved.snapshotSha256, NOAH_SNS_POST_CONFIRMATION);
+      f.advance(HOUR); await posts.tick(); await posts.tick();
+      assert.equal(sent.length, 1, name); assert.equal(state().state, 'posted');
+      continue;
+    }
+    f.advance(HOUR); await posts.tick();
+    assert.equal(sent.length, 0, name);
+  }
+  // 押し直さない時。
+  const s = await setup(t);
+  await s.approve(); await throughApi(s, s.posts, REMOVE); s.f.advance(MIN); await s.f.connect({ scopes: ['post'] });
+  s.f.advance(HOUR); await s.posts.tick();
+  assert.equal(s.sent.length, 0); assert.equal(s.state().state, 'draft');
+});
+
+void test('外す時に触るのは、そのアカウントの予約済みの物だけ', async (t) => {
+  const s = await setup(t), { f, posts, approve, state } = s;
+  await f.connect({ accountId: 'acct2', scopes: ['post'] });
+  await approve(1); await approve(2, { accountId: 'acct2' });
+  const third = await approve(3); await posts.cancel(OWNER, third.id, third.revision);
+  await throughApi(s, posts, REMOVE);
+  assert.deepEqual([1, 2, 3].map((n) => state(n).state), ['draft', 'scheduled', 'cancelled']);
+});
+
+void test('設定が閉じている間・表が無い時も、外す操作は通る。閉 → 外す → つなぎ直す → 開でも 0 件', async (t) => {
+  const s = await setup(t), { f, posts, sent, told, approve, state } = s;
+  await approve();
+  const before = state();
+  await throughApi(s, null, REMOVE);
+  assert.deepEqual(state(), before, '閉じている時は、投稿の表に触らない');
+  f.advance(MIN); await f.connect({ scopes: ['post'] });
+  f.advance(HOUR); await posts.tick();
+  assert.equal(sent.length, 0); assert.equal(state().error_code, 'approval');
+  assert.deepEqual(told.map((x) => x.reason), ['approval']);
+  f.sql.exec('DROP TABLE noah_sns_posts');
+  await throughApi(s, posts, REMOVE);
+  assert.equal((await f.store.account(OWNER, 'instagram', 'acct1')).status, 'revoked');
+});
+
+void test('外さずに同意し直した時（鍵の入れ替え）は、予約も承認も残る', async (t) => {
+  const { f, posts, sent, approve } = await setup(t);
+  await approve(); f.advance(MIN); await f.connect({ scopes: ['post'] });
+  f.advance(HOUR); await posts.tick();
+  assert.equal(sent.length, 1);
+});
+
 void test('従量の SNS は、予算の枠が取れた時だけ出す', async (t) => {
   const { f, posts, sent, approve, state } = await setup(t, { pricing: 'metered', budget: async () => ({ ok: false, reason: 'budget' }) });
   await approve(); f.advance(HOUR + MIN); await posts.tick();
@@ -242,7 +311,7 @@ void test('相手が遅い時は、残りを次の合図に回す（二重には
 });
 
 /** 本物の組み立て（lib/noah-sns-server.ts）を、偽の環境・D1・相手で動かす。 */
-async function server(t, flag) {
+async function server(t, flag, { checked = true } = {}) {
   const { f } = await setup(t);
   f.sql.exec(readFileSync(new URL('../drizzle/0079_noah_sns_provider_controls.sql', import.meta.url), 'utf8'));
   const now = Date.now(), touched = [], calls = [], told = [];
@@ -251,14 +320,18 @@ async function server(t, flag) {
   const sha = await noahSnsPostSha256(content);
   await f.store.connectAccount({ ownerId: OWNER, provider: 'threads', accountId: '77', username: 'shop', tokenCipher: await f.cipher.seal(OWNER, noahSnsTokenAad('threads', '77'), { accessToken: 'fixture' }), tokenExpiresAt: now + 30 * 24 * HOUR, scopes: ['threads_content_publish'], consentVersion: 'test' });
   const put = f.sql.prepare(`INSERT INTO noah_sns_posts (id, owner_id, provider, account_id, body, publish_at, local_time, time_zone, state, snapshot_sha256, approval_sha256, approved_at, created_at, updated_at)
-    VALUES (?, ?, 'threads', '77', ?, ?, ?, ?, 'scheduled', ?, ?, 1, 1, 1)`);
-  put.run(pid(1), OWNER, content.body, content.publishAt, content.localTime, content.timeZone, sha, sha);
-  put.run(pid(2), OWNER, content.body, now - 2 * HOUR, content.localTime, content.timeZone, sha, sha);
+    VALUES (?, ?, 'threads', '77', ?, ?, ?, ?, 'scheduled', ?, ?, ?, 1, 1)`);
+  // 承認は、つないだ後。
+  put.run(pid(1), OWNER, content.body, content.publishAt, content.localTime, content.timeZone, sha, sha, f.time());
+  put.run(pid(2), OWNER, content.body, now - 2 * HOUR, content.localTime, content.timeZone, sha, sha, f.time());
   const env = { NOAH_SNS_TOKEN_KEY: KEY, NOAH_THREADS_APP_ID: 'a', NOAH_THREADS_APP_SECRET: 'b', NOAH_THREADS_VERIFY_TOKEN: 'c', NOAH_THREADS_REVIEWED: '1', ...(flag === undefined ? {} : { NOAH_SNS_POSTS: flag }) };
   const deps = new Map([['cloudflare:workers', { env, waitUntil() {} }], ['./fund-store', { database: () => db, requestUser: async () => OWNER }],
     ['./noah-push-server', { noahPushService: () => ({ notifyOwner: async (...args) => { told.push(args); return true; } }) }], ['./noah-inbox-server.ts', { noahInboxReceiver: () => undefined }]]);
   for (const name of ['noah-cloud-contract', 'noah-sns-api', 'noah-sns-engine', 'noah-sns-store', 'noah-sns-posts', 'noah-sns-accounts', 'noah-sns-adapters']) deps.set(`./${name}`, await import(`../lib/${name}.ts`));
   for (const name of ['noah-sns-mail', 'noah-sns-provider-quota']) deps.set(`./${name}.ts`, await import(`../lib/${name}.ts`));
+  // Threads の投稿の口は、まだ準備中。組み立てを見る試験では、確かめた後の形を渡す。
+  const real = deps.get('./noah-sns-adapters');
+  if (checked) deps.set('./noah-sns-adapters', { ...real, noahSnsAdapters: (...args) => { const all = real.noahSnsAdapters(...args); return { ...all, threads: { ...all.threads, post: { ...all.threads.post, checkedOn: '2026-12-25' } } }; } });
   const code = ts.transpileModule(readFileSync(new URL('../lib/noah-sns-server.ts', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
   runInNewContext(code, { exports, console, require: (name) => { assert.ok(deps.has(name), name); return deps.get(name); },
@@ -280,11 +353,16 @@ void test('毎分の合図からの組み立て: NOAH_SNS_POSTS が on の時だ
   assert.deepEqual(s.told, [[OWNER, `sns-post:${pid(2)}:failed`]]);
   const listed = await (await s.service.posts(new Request('https://avoado.si/api/noah/sns/posts'))).json();
   assert.match(listed.posts.find((p) => p.id === pid(2)).reason, /遅れた/u);
+  // 本物の表のままなら、設定を開けても、Threads からは 0 件。
+  const waiting = await server(t, 'on', { checked: false });
+  assert.equal((await waiting.service.tick()).posts.posted, 0);
+  assert.deepEqual([waiting.calls, waiting.state(1)], [[], 'failed']);
 });
 
 void test('確かめた SNS だけが投稿の決まりを持つ。返信のきっかけに「時刻」は無い', async () => {
   const ready = noahSnsProviderViews({}).filter((view) => view.posting).map((view) => view.provider);
-  assert.deepEqual(ready, ['threads']);
+  assert.deepEqual(ready, []);
+  assert.equal(threadsAdapter.post.checkedOn, null, 'Threads の投稿に要る権限の名前を、公式の文書で確かめるまで準備中');
   assert.equal(xAdapter.post.checkedOn, null, 'X の新しい投稿の口は、公式の文書で確かめるまで準備中');
   const { NOAH_SNS_EVENT_KINDS } = await import('../lib/noah-sns-core.ts');
   assert.deepEqual([...NOAH_SNS_EVENT_KINDS], ['comment', 'reply', 'mention', 'dm', 'mail', 'message']);

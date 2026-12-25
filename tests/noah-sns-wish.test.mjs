@@ -130,6 +130,28 @@ void test('Eve の下書きが、願いに書いたリンク以外を入れた�
   assert.equal(noahSnsEveDraft(eve({ dmTexts: ['こちらです https://example.com/menu'] }), line).ok, false);
 });
 
+void test('Eve の下書きの、見つけにくい形のリンクも断る。普通の文は止めない', () => {
+  const draft = (text, wish = line.wish) => noahSnsEveDraft(eve({ dmTexts: [text] }), { ...line, wish });
+  for (const text of ['evil.xyz を見て', '詳しくはevil.xyzへ', '例え.jp/x を見て', '例え.jp', 'evil。com を見て', 'evil。xyz', 'EVIL。COM', '例え。jp', 'evil．xyz を見て', 'ｅｖｉｌ．ｘｙｚ', 'evil｡com', 'пример.рф へ', '例え.みんな へ', '例え.xn--q9jyb4c',
+    '{name}.xyz', '1.evil.xyz', 'evil.\u200bxyz', 'sub.evil.cafe/a']) {
+    const refused = draft(text);
+    assert.equal(refused.ok, false, text);
+    assert.equal(refused.field, 'writing.links', `${text}: ${refused.message}`);
+  }
+  assert.equal(noahSnsEveDraft(eve({ name: 'evil.xyz' }), line).field, 'writing.links');
+  assert.equal(noahSnsEveDraft(eve({ keywords: ['evil。com'] }), line).field, 'writing.links');
+  for (const text of ['アプリの ver.2 を使っています。', '通常の 3.5 倍です。', '営業時間は 9.00 から 18.30 までです。', 'ありがとうございます。LINE でお返事します。', '受け付けました。AI が書いています。', '営業中は OK。LINE へどうぞ。',
+    'ありがとうございます．また来てください．', '1.LINE で連絡 2.店で受け取り', '１．メニュー　２．予約', '重さは 3.5kg です。', '午前は a.m. と書きます。', 'えっと…OK です。', 'はい。\nよろしくお願いします。']) {
+    const ok = draft(text);
+    assert.equal(ok.ok, true, `${text}: ${ok.message}`);
+  }
+  // 願いに書いた物は、使える。名前の条件の「.」は、リンクではない。
+  assert.equal(draft('my.cafe を見てください。', 'お礼と my.cafe を送りたい').ok, true);
+  assert.equal(draft('your.cafe を見てください。', 'お礼と my.cafe を送りたい').ok, false);
+  assert.equal(draft('こちらです https://example.com/menu.html', 'お礼と https://example.com/menu.html を送りたい').ok, true);
+  assert.equal(noahSnsEveDraft(eve({ from: ['hanako.sato'] }), line).ok, true);
+});
+
 void test('Eve へ送る文は、使えるきっかけと入れてよいリンクだけを渡す', () => {
   const text = noahSnsEveRequest('お礼と https://example.com/menu を送りたい', view('line'));
   assert.match(text, /kinds に使える物: dm。action に使える物: dm, inbox, notify。/u);

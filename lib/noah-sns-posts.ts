@@ -125,6 +125,9 @@ export function createNoahSnsPosts(deps: NoahSnsPostsDeps) {
     if (!result.meta.changes && post.state !== 'cancelled') throw post.state === 'draft' || post.state === 'scheduled' ? conflict() : new NoahAgentError('もう送り始めているので、取り消せません。', 409);
     return post;
   });
+  /** アカウントを外した時: 予約済みの物を下書きに戻し、承認を消す。つなぎ直した後は、本人がもう一度「予約する」を押すまで出ない。 */
+  const release = (ownerId: string, provider: NoahSnsProvider, accountId: string) => withDb(async (db) => (await db.prepare(`UPDATE noah_sns_posts SET state = 'draft', approval_sha256 = NULL, approved_at = NULL, updated_at = ?, revision = revision + 1
+    WHERE owner_id = ? AND provider = ? AND account_id = ? AND state = 'scheduled'`).bind(deps.now(), ownerId, provider, accountId).run()).meta.changes);
   const list = (ownerId: string) => withDb(async (db) => ((await db.prepare(`SELECT ${COLUMNS} FROM noah_sns_posts WHERE owner_id = ?
     ORDER BY state IN ${ACTIVE} DESC, state = 'draft' DESC, publish_at DESC, id LIMIT 60`).bind(ownerId).all<Row>()).results ?? []).map(postOf));
 
@@ -136,6 +139,8 @@ export function createNoahSnsPosts(deps: NoahSnsPostsDeps) {
     if (!adapter.post?.checkedOn || adapter.provider !== post.provider || !adapter.ready(deps.config).ok) return 'setup-required';
     if (!account || account.ownerId !== post.ownerId || account.provider !== post.provider || account.accountId !== post.accountId || account.status !== 'active'
       || account.sending !== 'on' || !account.scopes.includes(adapter.post.scope)) return 'account-off';
+    // 外してつなぎ直す前の承認では出さない。release が動かなかった時（設定が閉じていた間に外した時など）も、ここで止まる。
+    if (post.approvedAt < account.createdAt) return 'approval';
     if (post.imageRefs.length > adapter.post.maxImages || noahSnsPostProblem(post.body, adapter.post)) return 'guard';
     return adapter.capabilities.pricing !== 'free' && budget?.ok !== true ? 'budget' : null;
   }
@@ -200,6 +205,6 @@ export function createNoahSnsPosts(deps: NoahSnsPostsDeps) {
     for (const row of late) await tell({ id: String(row.id), ownerId: String(row.owner_id) }, 'failed', 'late');
     return { posted: counts.reduce((sum, count) => sum + count, 0), late: late.length, unknown: stuck.length };
   }
-  return { create, edit, schedule, cancel, list, tick };
+  return { create, edit, schedule, cancel, release, list, tick };
 }
 export type NoahSnsPosts = ReturnType<typeof createNoahSnsPosts>;

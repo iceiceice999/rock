@@ -164,6 +164,37 @@ export function noahSnsEveRequest(value: string, view: NoahSnsWishView & { label
 const EVE_UNREADABLE = 'Eve の返事を、ルールの下書きとして読めませんでした。もう一度頼むか、型から選んでください。';
 const strings = (value: unknown): string[] => typeof value === 'string' ? [value]
   : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
+/** 「。」をはさんだ時に、リンクと読む区切り。文の終わりの「。」の後の普通の英語（LINE、AI など）を止めないために、短くする。 */
+const WIDE_TLDS = 'com|net|org|jp|co|io|xyz|info|site|online|shop|store|link|click|top|cn|ru';
+/** 日本語・中国語のドメインの区切り（IDN の TLD）。 */
+const IDN_TLDS = 'みんな|コム|ストア|セール|ファッション|ポイント|クラウド|グーグル|アマゾン|世界|中国|中國|公司|网络|網路|网址|网站|在线|商店|香港|台湾|台灣';
+const LABEL = String.raw`(?<![\p{L}\p{M}\p{N}}_-])([\p{L}\p{M}\p{N}}_-]+)`;
+const TAIL_PATH = String.raw`(?:[/:?#][^\s<>"'「」『』（）()、。]*)?`;
+/** 漢字・かなを除く字が 2 つ以上（英字、キリル文字など）。漢字・かなは、IDN の区切りか、後ろに「/」が続く時だけ。 */
+const DOT_LINK = new RegExp(String.raw`${LABEL}\.(?=((?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])\p{L}){2,}${TAIL_PATH}|(?:${IDN_TLDS})(?![\p{L}\p{N}])${TAIL_PATH}|[\p{L}ー]{2,}/[^\s、。]*))`, 'giu');
+const WIDE_DOT_LINK = new RegExp(String.raw`${LABEL}。(?=([a-z]{2,}(?![a-z0-9])${TAIL_PATH}))`, 'giu');
+const WIDE_TAIL = new RegExp(`^(?:${WIDE_TLDS})(?![a-z0-9])`, 'u');
+/**
+ * Eve の下書きだけに使う、厳しい見つけ方。noahSnsLinksIn が拾わない「evil.xyz」「例え.jp」「evil。com」の形を返す。
+ * 迷う形（「node.js」など）は、リンクとして扱う。Eve にもう一度頼めばよいからである。
+ */
+function hiddenLinksIn(value: string): string[] {
+  // 全角の点は文の終わりにも使うので、NFKC で「.」に変わる前に「。」へそろえ、別に見る。
+  let text = value.replace(/[．｡]/gu, '。').normalize('NFKC').replace(/\p{Cf}/gu, '');
+  // 普通のリンクは、先に調べ終わっている。
+  for (const link of noahSnsLinksIn(text)) text = text.split(link).join(' ');
+  const found: string[] = [];
+  for (const [, label, tail] of text.matchAll(DOT_LINK)) {
+    // 「1.LINE で」「2.営業/休業」のような番号は、リンクではない。
+    if (/^\d{1,2}$/u.test(label) && !/^[a-z]/u.test(tail)) continue;
+    found.push(`${label}.${tail}`);
+  }
+  for (const [, label, tail] of text.matchAll(WIDE_DOT_LINK)) {
+    const ascii = /[a-z0-9-]$/iu.test(label), lower = /^[a-z]+/u.test(tail);
+    if (WIDE_TAIL.test(ascii ? tail.toLowerCase() : tail) || (ascii && lower && !/^\d+$/u.test(label))) found.push(`${label}.${tail}`);
+  }
+  return found.map((link) => link.replace(/[.,!?;:)\]}'"]+$/u, ''));
+}
 const plainLink = (link: string) => link.replace(/\/+$/u, '');
 
 /**
@@ -182,6 +213,9 @@ export function noahSnsEveDraft(reply: unknown, input: { wish: string; provider:
   if (Object.keys(draft).some((key) => !EVE_KEYS.includes(key))) return refuse(EVE_UNREADABLE);
   const allowed = noahSnsWishLinks(input.wish), used = strings(draft).flatMap(noahSnsLinksIn);
   if (used.some((link) => !allowed.some((one) => plainLink(one) === plainLink(link)))) return refuse('Eve の下書きに、願いに無いリンクがあったので、開きませんでした。', 'writing.links');
+  // from は相手の名前（「hanako.sato」など）で、送る文に入らないので、厳しい方では見ない。
+  const wished = new Set(hiddenLinksIn(input.wish));
+  if (strings({ ...draft, from: null }).flatMap(hiddenLinksIn).some((link) => !wished.has(link))) return refuse('Eve の下書きに、願いに無いリンクがあったので、開きませんでした。', 'writing.links');
   const hours = draft.hours && typeof draft.hours === 'object' ? { ...draft.hours, timeZone: 'Asia/Tokyo' } : draft.hours ?? null;
   const checked = validateNoahSnsRule({
     name: draft.name, trigger: { kinds: draft.kinds, posts: 'all' },

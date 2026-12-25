@@ -10,6 +10,7 @@ export const NOAH_CLIP_LIMIT = 200;
 export const NOAH_CLIP_HANDOFF_KEY = 'noah-clips-handoff-v1';
 /** 受け取り箱で一度に選べる数（10 件）と同じ。 */
 export const NOAH_CLIP_HANDOFF_LIMIT = 10;
+/** 回数の上限。数は候補である（変えるのは本人）。 */
 export const NOAH_CLIP_REPS_MAX = 999;
 const NOTE_LIMIT = 500;
 export type NoahClipProvider = 'youtube' | 'link';

@@ -97,6 +97,7 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
     /**
      * つなぐ（同じ本人の同じアカウントは上書き。別の本人がつないでいるアカウントは 409）。
      * 外した物（revoked）をつなぎ直した時だけ、送信を on に戻す。外した時にルールは全部 stopped なので、本人がルールを動かすまで送らない。
+     * その時は created_at も、つなぎ直した時刻にする。予約投稿は、これより前の承認では出さない（lib/noah-sns-posts.ts の authorize）。
      * 外していない物は、本人が止めた off のまま。
      */
     async connectAccount(input: { ownerId: string; provider: NoahSnsProvider; accountId: string; username: string; tokenCipher: string; tokenExpiresAt: number | null; scopes: string[]; consentVersion: string }): Promise<NoahSnsAccountRow> {
@@ -108,7 +109,8 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'on', 0, NULL, NULL, ?, 1)
           ON CONFLICT(owner_id, provider, account_id) DO UPDATE SET username = excluded.username, token_cipher = excluded.token_cipher, token_expires_at = excluded.token_expires_at,
             scopes = excluded.scopes, consent_version = excluded.consent_version, status = 'active', error_code = NULL,
-            sending = CASE WHEN noah_sns_accounts.status = 'revoked' THEN 'on' ELSE noah_sns_accounts.sending END, revision = noah_sns_accounts.revision + 1`)
+            sending = CASE WHEN noah_sns_accounts.status = 'revoked' THEN 'on' ELSE noah_sns_accounts.sending END,
+            created_at = CASE WHEN noah_sns_accounts.status = 'revoked' THEN excluded.created_at ELSE noah_sns_accounts.created_at END, revision = noah_sns_accounts.revision + 1`)
           .bind(input.ownerId, input.provider, input.accountId, input.username.slice(0, 120), input.tokenCipher, input.tokenExpiresAt, JSON.stringify(input.scopes.slice(0, 20)), input.consentVersion, now).run();
         const row = await d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts WHERE owner_id = ? AND provider = ? AND account_id = ?`).bind(input.ownerId, input.provider, input.accountId).first<Row>();
         return accountOf(row!);
