@@ -1,6 +1,7 @@
 // Mac の Eve から文章だけを依頼する。外部 CLI は許可した起動時だけ使う。
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { chooseOperationModel, isEveOperation } from '../lib/eve-operation-model.ts';
@@ -9,6 +10,7 @@ import { eveShelfCurrent } from '../lib/eve-shelf-current.ts';
 import { fileURLToPath } from 'node:url';
 import { evePersonalReviewPlan } from '../lib/eve-personal-build.ts';
 import { preparedHuihui } from './noah-model-manager.mjs';
+import { loadEveRules, rulesWarning } from './eve-rules.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 const macCodex = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex';
@@ -61,14 +63,72 @@ function command(provider, args, cwd, signal, input, limit = 120000) {
 // A longer wait for a caller with its own deadline.
 export const commandWithin = limit => (...args) => command(...args, limit);
 
+const signInArgs = provider => provider === 'codex' ? ['login', 'status'] : ['auth', 'status', '--json'];
+
 async function signedIn(provider, signal) {
   try {
     const codex = provider === 'codex';
-    const result = await command(provider, codex ? ['login', 'status'] : ['auth', 'status', '--json'], tmpdir(), signal);
+    const result = await command(provider, signInArgs(provider), tmpdir(), signal);
     return codex || JSON.parse(result).loggedIn === true;
   } catch {
     return false;
   }
+}
+
+// The check before sending. It only decides whether to carry on without the outside engine.
+export const OUTSIDE_HOSTS = { codex: ['chatgpt.com', 'api.openai.com'], claude: ['api.anthropic.com', 'claude.ai'] };
+const NETWORK_DOWN = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT', 'ENETDOWN', 'EADDRNOTAVAIL']);
+const PROXY_ENV = ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy'];
+
+export async function signInState(provider, signal, run = command) {
+  let result;
+  try {
+    result = await run(provider, signInArgs(provider), tmpdir(), signal);
+  } catch (error) {
+    if (typeof error?.code === 'string') return 'missing';
+    return error?.name === 'TimeoutError' ? 'unknown' : 'out';
+  }
+  if (provider === 'codex') return 'in';
+  try {
+    return JSON.parse(result)?.loggedIn === true ? 'in' : 'out';
+  } catch {
+    return 'unknown';
+  }
+}
+
+// Opens and closes a connection. Nothing is written to it.
+function tcp(host, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const socket = connect({ host, port: 443 });
+    const stop = () => socket.destroy(Error('stopped'));
+    const timer = setTimeout(() => socket.destroy(Object.assign(Error('timeout'), { code: 'ETIMEDOUT' })), 3000);
+    signal.addEventListener('abort', stop, { once: true });
+    socket.on('error', reject);
+    socket.once('connect', () => { resolve(); socket.destroy(); });
+    socket.once('close', () => { clearTimeout(timer); signal.removeEventListener('abort', stop); });
+  });
+}
+
+export async function reachable(hosts, signal, dial = tcp) {
+  const rest = new AbortController();
+  const both = AbortSignal.any([signal, rest.signal]);
+  try {
+    await Promise.any(hosts.map(async host => dial(host, both)));
+    return true;
+  } catch ({ errors = [] }) {
+    return errors.length && errors.every(error => NETWORK_DOWN.has(error?.code)) ? false : null;
+  } finally {
+    rest.abort();
+  }
+}
+
+export async function outsideReady(provider, signal, { state = signInState, online = reachable, env = process.env } = {}) {
+  if (!Object.hasOwn(OUTSIDE_HOSTS, provider)) return null;
+  if (await state(provider, signal) === 'out') return 'signed-out';
+  // Behind a proxy a direct connection says nothing about the way out.
+  if (PROXY_ENV.some(name => env[name])) return null;
+  return await online(OUTSIDE_HOSTS[provider], signal) === false ? 'offline' : null;
 }
 
 export async function inventory(policy, signal) {
@@ -135,7 +195,7 @@ async function draft(target, messages, schema, signal) {
 // Read readiness before each call. An outside engine that stays silent hands the same step to a seat model once.
 export function operationRunner(policy = {}, {
   available = inventory, run = draft, shelf = eveShelfCurrent,
-  trace = row => console.error(JSON.stringify(row)), timeouts,
+  trace = row => console.error(JSON.stringify(row)), timeouts, preflight, continueOn,
 } = {}) {
   const select = async (operation, signal) => {
     signal.throwIfAborted();
@@ -158,7 +218,8 @@ export function operationRunner(policy = {}, {
       if (['codex','claude'].includes(target.provider)) {
         const outside = target;
         ({ reply: raw } = await handoffStep({
-          stepId: operation, signal, timeoutMs: handoffTimeoutMs(operation, timeouts),
+          stepId: operation, signal, timeoutMs: handoffTimeoutMs(operation, timeouts), continueOn,
+          preflight: preflight && (each => preflight(outside.provider, each)),
           first: { engine: outside.provider, run: each => run(outside, messages, schema, each) },
           async next() {
             // Never the unfiltered build: the owner chooses that one by name.
@@ -183,8 +244,10 @@ export function operationRunner(policy = {}, {
       if (fields.some(f => REFUSAL.test(parts[f])))
         throw Error('拒否');
       return { parts: Object.fromEntries(fields.map(f => [f, parts[f].trim()])), model: target.model };
-    } catch {
+    } catch (error) {
       signal.throwIfAborted();
+      // Stopped by the owner's rules: a fixed sentence, safe to show.
+      if (error?.held) throw error;
       throw Error(target.provider + ' の結果を確認できません。再送せず停止しました。');
     }
   }
@@ -222,7 +285,9 @@ if (import.meta.main) {
   const operation = task === 'agent' ? 'plan' : task;
   if (!isEveOperation(operation) || rest.length > 2 || (mode && mode !== '--preview'))
     throw Error('工程は agent / classify / extract / plan / code / synthesize / creative / revise。選択だけを見る場合は --preview。');
-  const runner = operationRunner(policy);
+  const { rules, error } = loadEveRules();
+  if (error) console.error(rulesWarning(error));
+  const runner = operationRunner(policy, { preflight: outsideReady, continueOn: cause => rules.stops[cause] !== 'stop' });
   const signal = AbortSignal.timeout(200000);
   if (mode) console.log(JSON.stringify(await runner.select(operation, signal), null, 2));
   else {
