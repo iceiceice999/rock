@@ -17,7 +17,12 @@ import {
   answerDecision,
 } from './amc-eve-patrol.mjs';
 import { cloudModels, withModel } from './amc-cloud-inference.mjs';
-import { applyRepair, findRepair, repairKinds } from './amc-repair.mjs';
+import {
+  applyRepair,
+  autoEligible,
+  findRepair,
+  repairKinds,
+} from './amc-repair.mjs';
 import {
   openPullRequest,
   pullRequestsLeft,
@@ -89,6 +94,15 @@ function summary(state, outcome) {
           A: '検証して適用',
           B: '見送り',
         })),
+        pullRequests: (state.prs ?? [])
+          .filter((p) => p.state === 'person' || p.error)
+          .map(({ number, path, state, reason, error }) => ({
+            number,
+            path,
+            state,
+            reason,
+            error,
+          })),
       },
       null,
       2,
@@ -118,6 +132,7 @@ export async function materialize(outcome, original, op, id) {
     ok(op === 'patrol');
     const kinds = repairKinds(e.AMC_AUTO_REPAIR);
     ok(kinds.includes(edit.kind ?? 'annotation'));
+    ok(autoEligible(task, path, edit.kind ?? 'annotation', source.text));
     const window = excerpt(source.text, info.lines[0] - 1);
     const deterministic = edit.kind
       ? await findRepair(
@@ -151,9 +166,8 @@ async function prepare(op, id) {
             withModel,
             directory: join(e.RUNNER_TEMP, 'amc-models'),
             environment: 'cloud',
-            repairs: pullRequestsLeft(state, Date.now())
-              ? repairKinds(e.AMC_AUTO_REPAIR)
-              : [],
+            repairs: repairKinds(e.AMC_AUTO_REPAIR),
+            repairsFull: !pullRequestsLeft(state, Date.now()),
           },
           e.GITHUB_RUN_ID,
         )
@@ -294,7 +308,7 @@ async function publish(op, id) {
     const before = JSON.stringify(state.prs);
     try {
       if (pull) await openPullRequest(api, pull);
-      else await settlePullRequests(api, state);
+      else await settlePullRequests(api, state, Date.now());
     } finally {
       if (JSON.stringify(state.prs) !== before) await save(state, version);
     }

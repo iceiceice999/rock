@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { claim, finish, choose } from './amc-patrol.mjs';
 import { inventory } from './amc-owners.mjs';
 import { selectCloudModels } from './eve-cloud-model.mjs';
-import { findRepair, neverAuto } from './amc-repair.mjs';
+import { autoEligible, findRepair, neverAuto } from './amc-repair.mjs';
 
 export const hash = (value) => createHash('sha256').update(value).digest('hex');
 const read = (path) => readFileSync(new URL(path, import.meta.url));
@@ -307,7 +307,8 @@ export async function investigate(state, runtime, runId) {
   };
   const done = (result, summary) => close(state, task, info, result, summary);
   const next = paths[(offset + 1) % paths.length];
-  const source = paths.length ? sourceAt(path) : null;
+  // Tests may hand in the text of a file. Runs always read the commit.
+  const source = paths.length ? (runtime.sourceAt ?? sourceAt)(path) : null;
   if (!source) {
     state.cursor[unit] = { next };
     return done('blocked', '対象は推論に渡さない形式。個別の検証が必要。');
@@ -385,7 +386,10 @@ export async function investigate(state, runtime, runId) {
       window.body;
     const canOffer =
       eligible(task, path) && Object.keys(state.patches).length < 40;
-    const unattended = repairs.includes('annotation') && eligible(task, path);
+    const unattended =
+      repairs.includes('annotation') &&
+      eligible(task, path) &&
+      autoEligible(task, path, 'annotation', text);
     const fixed =
       (await findRepair(
         task,
@@ -396,6 +400,14 @@ export async function investigate(state, runtime, runId) {
         repairs,
       )) ??
       (canOffer || unattended ? await safeChange(path, text, window) : null);
+    const automatic = Boolean(fixed && (fixed.kind || unattended));
+    // The day is full. Do not hand it to a person instead: the cursor stays
+    // here, so a later round finds the same candidate again.
+    if (automatic && runtime.repairsFull)
+      return done(
+        'checked',
+        '自動の直しの候補あり。1 日の上限に達したので、今日は出さない。',
+      );
     const base =
       (work !== 'writing'
         ? 'Review code. Assume imports resolve.'
@@ -486,8 +498,7 @@ export async function investigate(state, runtime, runId) {
     if (!edit)
       return done('checked', '担当と独立検収が抜粋を照合し、変更不要と判断。');
     // Closed switch: the annotation fix waits for a person like any other edit.
-    if (fixed && (fixed.kind || unattended))
-      return { kind: 'auto', edit, blob, info };
+    if (automatic) return { kind: 'auto', edit, blob, info };
     task.paths = [path];
     state.patches[task.id] = { edit, blob, info, unit };
     return close(

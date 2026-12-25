@@ -1,8 +1,6 @@
 // What AMC may repair with nobody watching. The fence, the switch and the kinds
 // live here only. Every kind is decided by a machine check, never by a model.
-import { posix } from 'node:path';
-
-const { basename, dirname, join, normalize, relative } = posix;
+import { basename, dirname, join, normalize, relative } from 'node:path/posix';
 
 export const repairKindNames = Object.freeze([
   'annotation',
@@ -29,15 +27,15 @@ const fence = [
   ],
   [
     'お金',
-    /wallet|billing|pay|checkout|stripe|pric(?:e|ing)|settle|invoice|revenue|refund|subscri|ledger|credit|money|purchase|charge|payout|fund|teikibin|akira|(?:^|[./_-])(?:costs?|fees?|plans?)(?:[./_-]|$)/i,
+    /wallet|billing|pay|checkout|stripe|pric(?:e|ing)|settle|invoice|revenue|refund|subscri|ledger|credit|money|purchase|charge|payout|fund|teikibin|akira|prize|forecast|resale|valuation|reward|cabin|(?<!l)earn|market|commerce|allowance|benefit|contract|(?:^|[./_-])(?:costs?|fees?|plans?)(?:[./_-]|$)/i,
   ],
   [
     '本人確認',
-    /auth|log-?in|sign-?in|session|passkey|password|credential|identity|account|owner|permission|token|secret|security|trust|delegat|consent|(?:^|[./_-])keys?(?:[./_-]|$)/i,
+    /auth|log-?in|sign-?in|session|passkey|password|credential|identity|account|owner|permission|token|secret|security|trust|delegat|consent|pairing|receipt|signature|entitlement|profile|invite|registration|seal|access|(?:^|[./_-])keys?(?:[./_-]|$)/i,
   ],
   [
     '外への送信',
-    /mail|sms|push|noti(?:fy|fication)|webhook|send|outbound|deliver|publish|social|sns|broker|connect|mcp|deploy|release|\/api\/|(?:^|[./_-])post(?:[./_-]|$)/i,
+    /mail|sms|push|noti(?:fy|fication)|webhook|send|outbound|deliver|publish|publication|social|sns|outbox|likes|executor|hands|broker|connect|mcp|deploy|release|\/api\/|(?:^|[./_-])post(?:[./_-]|$)/i,
   ],
   ['migration', /drizzle|migrat|(?:^|\/)db\/|database|schema|\.sql$/i],
   [
@@ -48,7 +46,7 @@ const fence = [
 ];
 // A harmless file name can still hold code that sends, pays or reads settings.
 const fencedCode =
-  /\bfetch\b|sendBeacon|XMLHttpRequest|WebSocket|EventSource|process\.env|import\.meta\.env|node:(?:net|tls|https?|dgram|child_process)|\.prepare\s*\(|stripe|passkey|['"]use server['"]/i;
+  /\bfetch\b|requestUser|crypto\.subtle|D1Database|sendBeacon|XMLHttpRequest|WebSocket|EventSource|process\.env|import\.meta\.env|node:(?:net|tls|https?|dgram|child_process)|\.prepare\s*\(|stripe|passkey|['"]use server['"]/i;
 
 /** The reason a file is fenced off, or null. */
 export function neverAuto(path, text = '') {
@@ -58,10 +56,22 @@ export function neverAuto(path, text = '') {
     : null;
 }
 
-const scope = {
-  'doc-link': /^(?:docs|codex\/tasks)\/.+\.md$/,
-  'unused-import': /^(?:app|components|lib)\/[\w\-./()[\]@]+\.tsx?$/,
+// The only places each kind may touch (候補: starts narrow). A file outside this
+// list is never a candidate, whatever its name or contents. The fence above
+// still applies inside it.
+const screens = /^(?:components\/[\w\-./]+\.tsx|lib\/noah-i18n-[\w-]+\.ts)$/;
+const allowed = {
+  annotation: screens,
+  'doc-link':
+    /^docs\/(?!(?:structure|evidence|archive|precedents|contracts)\/|product-baseline\.md$)(?!.*(?:legal|privacy|terms|licen[sc]e|contract|agreement|consent|compliance|規約|法務|契約)).+\.md$/i,
+  'unused-import': screens,
 };
+/** Whether a kind may touch this path at all. */
+export function autoPlace(kind, path) {
+  return (
+    Object.hasOwn(allowed, kind) && allowed[kind].test(path) && !neverAuto(path)
+  );
+}
 export function autoEligible(task, path, kind, text) {
   return Boolean(
     (task.mode ?? 'assigned') === 'assigned' &&
@@ -70,7 +80,7 @@ export function autoEligible(task, path, kind, text) {
     task.reviewer &&
     task.owner !== task.reviewer &&
     task.reviewerRoleId === 'DEV11' &&
-    scope[kind]?.test(path) &&
+    autoPlace(kind, path) &&
     !neverAuto(path, text),
   );
 }
@@ -79,7 +89,7 @@ export function autoEligible(task, path, kind, text) {
 export function applyRepair(text, { kind, line, before, after }) {
   const lines = text.split('\n');
   if (
-    !Object.hasOwn(scope, kind) ||
+    !['doc-link', 'unused-import'].includes(kind) ||
     !Number.isSafeInteger(line) ||
     line < 1 ||
     lines[line - 1] !== before ||
