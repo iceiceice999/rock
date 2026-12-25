@@ -504,7 +504,7 @@
             "first", "discovery", "discover", "directory", "verified", "store", "storefront", "marketplace", "editorial", "features",
             "entrance", "guides", "guide", "blog", "learn", "help"
           ],
-          "design": ["docs/noah/wish-design-20261204.md", "docs/services/noah-wish.md", "docs/noah/store-public-shell-20261205.md"],
+          "design": ["docs/noah/wish-design-20261204.md", "docs/services/noah-wish.md", "docs/noah/store-public-shell-20261205.md", "docs/services/noah-home-power.md"],
           "also": ["ホーム", "検索"]
         },
         {
@@ -771,13 +771,6 @@
           "words": ["eye", "operator", "stages"],
           "design": ["docs/services/noah-eye.md", "docs/services/noah-eye-field-finder.md"],
           "also": ["管理者画面", "管理者ページ", "共通の管理者画面", "マスターキー"]
-        },
-        {
-          "id": "power",
-          "name": "家の電気の使い方（端末の中だけの計算）",
-          "words": ["power"],
-          "design": ["docs/services/noah-home-power.md"],
-          "also": ["電力", "家電"]
         },
         {
           "id": "ui",
