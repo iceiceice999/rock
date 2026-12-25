@@ -710,3 +710,22 @@ await test('期限で消えた時の知らせは 1 つだけ: 「稼ぐ」の Ag
   open.f.advance(DAY + MIN); await open.f.engine.sweep({});
   assert.deepEqual([codes(open.f, 'earn:expired'), codes(open.f, 'expired')], [1, 0]);
 });
+
+await test('手の知らせと「稼ぐ」の知らせは別の物: 手の結果だけが期限で消えた時は、手の知らせだけ。どちらの組み合わせでも、同じ事は 1 回だけ鳴る', async (t) => {
+  const w = world(t, { preflight: async () => 'later' }), { f } = w, agentId = await eveEarnAgentId(OWNER);
+  const counts = () => ['hands:sent', 'earn:expired', 'expired'].map((code) => codes(f, code));
+  const lost = () => f.count('noah_standing_events', "reason = 'expired' AND event_key LIKE 'hand:%'");
+  const result = (n) => f.engine.enqueue({ ownerId: OWNER, agentId, source: 'work_returned', eventKey: `hand:run-${String(n)}:0:done`, payload: { at: f.time(), text: '渡しました' } });
+  await w.send();
+  f.sql.exec('DELETE FROM noah_standing_events');
+  // 送った知らせは、10 分の区切りの終わりに 1 回。「稼ぐ」の Agent でも同じ。
+  await result(1); await f.engine.gatherNotice(OWNER, agentId, 'hands:sent'); await f.engine.gatherNotice(OWNER, agentId, 'hands:sent');
+  const [sent] = f.rows('noah_standing_messages', "code = 'hands:sent'");
+  assert.deepEqual([sent.push, sent.push_after > f.time()], ['pending', true]);
+  f.advance(DAY + MIN); await f.engine.sweep({}); await f.engine.sweep({});
+  assert.deepEqual([lost(), counts()], [1, [1, 0, 0]]);
+  // 本人の一言と手の結果が、一緒に消えた時: earn:expired が 1 回。手の知らせは増えない。
+  await w.send('say:2'); await result(2);
+  f.advance(DAY + MIN); await f.engine.sweep({}); await f.engine.sweep({});
+  assert.deepEqual([lost(), counts()], [2, [1, 1, 0]]);
+});

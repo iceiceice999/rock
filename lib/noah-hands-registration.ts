@@ -21,7 +21,8 @@ type ProfileFacts = Pick<NoahProfile, 'fields' | 'reuseEnabled' | 'consents'>;
 /**
  * もう受けた仕事の続きの手。試しが終わっても、eSIM をやめても止めない（依頼した相手に迷惑をかけないため）。着金の照合は読む手なので、元から見ない。
  * 仮の決め: 返信は、受ける前か後かを、手の名前だけでは見分けられない。もう始まったやり取りの続きなので、止めない側に置く。
- * 2 つとも、まだ予定の手で動かない。使えるようにする時は、引数に受けた仕事の ID を持たせ、その仕事が在る事を確かめる。
+ * 2 つとも、引数に受けた仕事の番号（order。応募した募集の番号と同じ）を持ち、実行する役が、その応募を送った記録がある事を確かめる（lib/noah-hands-executors.ts の proposalSent）。
+ * 確かめるのは「応募を送った」までで、「受注した」ではない。受注を読む売り場の口は、まだ無い。
  */
 const HAND_ONGOING: readonly HandName[] = ['earn.reply.send', 'earn.delivery.submit'];
 /**

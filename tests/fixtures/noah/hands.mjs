@@ -10,6 +10,7 @@ import { NOAH_STANDING_CIPHER_INFO, standingTimerAad } from '../../../lib/noah-s
 import { createNoahHandsStore } from '../../../lib/noah-hands-store.ts';
 import { createNoahHandsRunner } from '../../../lib/noah-hands-runner.ts';
 import { handDesignDigest, handMonthsLater, NOAH_MANDATE_TEXT_VERSION } from '../../../lib/noah-hands.ts';
+import { mandateScopeInput, mandateScopeStatement } from '../../../lib/noah-hand-terms.ts';
 import { SKEY, NOW, OWNER, OTHER, AGENT, AGENT2, CONN, DIGEST, PLAN, MIN, HOUR, DAY } from './standing.mjs';
 
 export { NOW, OWNER, OTHER, AGENT, AGENT2, CONN, DIGEST, PLAN, MIN, HOUR, DAY };
@@ -23,7 +24,7 @@ export const proposal = (posting = 'coconala_100', extra = {}) => ({ source: 'co
 export const handLine = (hand, args) => `use: ${hand} || ${JSON.stringify(args)}`;
 export const reply = (...lines) => ['今日の分です。', '@@noah', ...lines].join('\n');
 
-export function handsFixture(t, { open = true, rule = () => 'allowed', executors, destination, plan = PLAN_H, hands = true, notify, ownerSetting, registration = async () => ({ attached: true, missing: [] }), trust } = {}) {
+export function handsFixture(t, { open = true, rule = () => 'allowed', executors, destination, plan = PLAN_H, hands = true, notify, ownerSetting, registration = async () => ({ attached: true, missing: [] }), trust, ownerSends, held } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   for (const name of ['0083_noah_standing.sql', '0094_noah_hands.sql']) {
     const ddl = readFileSync(new URL(`../../../drizzle/${name}`, import.meta.url), 'utf8');
@@ -71,6 +72,8 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
     knownDestinations: () => ['test-site', 'kyc-site'],
     ...(ownerSetting ? { ownerSetting } : {}),
     ...(trust ? { trust } : {}),
+    ...(ownerSends ? { ownerSends } : {}),
+    ...(held ? { held } : {}),
     log: (line) => logs.push(line),
   });
   const engine = createNoahStandingEngine({
@@ -86,7 +89,10 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
   async function agree({ owner = OWNER, agentId = AGENT, hands: list = HANDS, level = 'contact', destinations = ['coconala-requests', 'kyc-site', 'test-site'], future = 'auto', sendsPerDay = 10, signupsPerMonth = 5, mode = 'auto', acks = [], months = 12, revoked = false } = {}) {
     const record = agents.get(`${owner}:${agentId}`);
     const id = uuid();
-    await handsStore.agree({ id, ownerId: owner, agentId, designDigest: await handDesignDigest(record.plan), hands: list, level, destinations, future, sendsPerDay, signupsPerMonth, mode, acks, textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: clock, expiresAt: handMonthsLater(clock, months) });
+    // 範囲の表（drizzle/0140）がある時は、入口と同じく、範囲の行を同じまとまりで置く（全部の種類と、金額の上限の初めの値）。
+    const scoped = sql.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'noah_hand_mandate_scopes'").get();
+    const also = scoped ? [mandateScopeStatement(db, { mandateId: id, scope: mandateScopeInput(undefined, undefined), months, now: clock })] : [];
+    await handsStore.agree({ id, ownerId: owner, agentId, designDigest: await handDesignDigest(record.plan), hands: list, level, destinations, future, sendsPerDay, signupsPerMonth, mode, acks, textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: clock, expiresAt: handMonthsLater(clock, months) }, also);
     if (revoked) await handsStore.revoke(owner, agentId, clock);
     return id;
   }

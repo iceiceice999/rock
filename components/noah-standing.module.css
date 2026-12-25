@@ -14,8 +14,9 @@
 .panel button{font:inherit;min-height:44px;min-width:44px;padding:10px 16px;border:1px solid var(--noah-theme-line, #e4ddec);background:var(--noah-theme-panel, #fff6ee);color:var(--noah-theme-link, #5c381d);border-radius:12px;cursor:pointer;overflow-wrap:anywhere}
 .panel button:disabled{opacity:.6;cursor:default}
 .panel button[aria-pressed=true]{background:var(--noah-theme-raised, #fff1e2);border-color:#b15b1b}
-.panel button:focus-visible,.panel textarea:focus-visible,.panel input:focus-visible,.panel select:focus-visible,.panel summary:focus-visible,.row:focus-visible{outline:3px solid #ab4a08;outline-offset:3px}
+.panel button:focus-visible,.panel textarea:focus-visible,.panel input:focus-visible,.panel select:focus-visible,.panel summary:focus-visible,.actions a:focus-visible,.row:focus-visible{outline:3px solid #ab4a08;outline-offset:3px}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.actions a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:10px 4px;box-sizing:border-box;color:var(--noah-theme-link, #5c381d);overflow-wrap:anywhere}
 .actions p{flex:1 1 200px;min-width:0}
 .choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;margin:12px 0;padding:0;border:0}
 .choices legend{padding:0;margin-bottom:8px;font-size:14px;color:var(--noah-theme-muted, #706979)}

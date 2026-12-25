@@ -687,7 +687,7 @@ void test('毎分の合図の口: 作る番が失敗しても、返事の形と�
       ['@/lib/noah-sns-server', { noahSnsService: service('sns') }], ['@/lib/noah-standing-server', { noahStandingService: service('standing') }], ['@/lib/noah-trust-server', { noahTrustService: service('trust') }],
       ['@/lib/noah-bunshin-server', { noahBunshinService: service('bunshin') }], ['@/lib/noah-x-likes-server', { noahXLikesService: service('likes') }], ['@/lib/eve-need-builder', { eveNeedBuilderTick: tick }],
       // 同じ合図にぶら下がる、ほかの仕事（学習の入口・リンクのページ・紹介のお礼）。
-      ['@/lib/eve-learning-server', { eveLearningService: service('learning') }], ['@/lib/noah-link-use-server', { tickNoahLinkUses: async () => null }], ['@/lib/noah-referral-server', { noahReferralService: service('referral') }], ['@/lib/noah-identity-seal-server', { noahIdentitySealKeeper: service('seal') }], ['@/lib/noah-daily-digest-server', { noahMandateDigestTick: async () => null }],
+      ['@/lib/eve-learning-server', { eveLearningService: service('learning') }], ['@/lib/noah-link-use-server', { tickNoahLinkUses: async () => null }], ['@/lib/noah-referral-server', { noahReferralService: service('referral') }], ['@/lib/noah-identity-seal-server', { noahIdentitySealKeeper: service('seal') }], ['@/lib/noah-daily-digest-server', { noahMandateDigestTick: async () => null }], ['@/lib/noah-hand-terms-server', { sweepNoahMandateTerms: async () => null }], ['@/lib/noah-hands-after-service', { sweepNoahHandsAfter: async () => null }],
     ]);
     const response = await loadRouteFixture(new URL('../app/api/noah/automation/tick/route.ts', import.meta.url), deps).POST(new Request('https://avoado.si/api/noah/automation/tick', { method: 'POST' }));
     return [response.status, await response.json()];

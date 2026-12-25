@@ -80,6 +80,15 @@ export function standingCodeText(code: string | null | undefined, closedRuns = f
     case 'hands:trust': return '任せ方を読めなかったので、手を止めました。手の記録を見てください。';
     case 'venue:check': return '売り場への登録の結果が分かりません。もう一度は頼んでいません。売り場を開いて、登録が済んでいるか確かめてください。';
     case 'hands:ask': return '聞かずに進められない手を見送りました。手の記録を見てください。範囲を広げる時は、委任状を出し直してください。';
+    case 'hands:mandate-soon': return '委任状の期限が近づいています。続ける時は、委任状の「期限を延ばす」を 1 回押してください。';
+    case 'hands:mandate-expired': return '委任状の期限が切れたので、手を止めました。続ける時は、委任状の「期限を延ばす」を 1 回押してください。';
+    case 'hands:mandate-soon-reagree': return '委任状の期限が近づいています。続ける時は、委任状を読み直して、もう一度同意してください。';
+    case 'hands:mandate-reagree': return '委任状の文が新しくなったので、手を止めました。続ける時は、委任状を読み直して、もう一度同意してください。';
+    case 'hands:mandate-expired-reagree': return '委任状の期限が切れたので、手を止めました。続ける時は、委任状を読み直して、もう一度同意してください。';
+    case 'hands:after': return 'あなたが送る返信か納品があります。「続けて任せる」の中の一覧を見てください。';
+    case 'hands:sent': return '委任状の範囲の中で、返信か納品を Noah が送りました。手の記録を見てください。';
+    case 'hands:unsure': return '送った返信か納品が、相手に届いたかを確かめられませんでした。送り直していません。手の記録を見て、売り場の頁で確かめてください。';
+    case 'hands:acceptance': return '合格の条件を機械で読めないので、納められません。条件を直すか、あなたが確かめて納めてください。';
     default: return null;
   }
 }

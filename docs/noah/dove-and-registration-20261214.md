@@ -147,7 +147,7 @@ Eve が今作れるのは、「文を受けて、文を返す Agent」です（�
 | `earn.sources.read` | 読む | 確かめた源から、公開の募集を読んで、まとめを出来事にする | 作る（今ある読み取りにつなぐ） |
 | `earn.proposal.send` | 外へ出す | 応募を 1 回送る | 門と記録を作る。実行する役は 296 でつなぐ |
 | `registration.start` | 名乗る | 登録エージェントに、登録を 1 回頼む | 作る（今ある入口につなぐ） |
-| `earn.reply.send`・`earn.delivery.submit`・`earn.payment.readback` | 外へ出す・読む | 返信・納品・入金の読み戻し | 台帳に「予定」として置く。まだ使えない |
+| `earn.reply.send`・`earn.delivery.submit`・`earn.payment.readback` | 外へ出す・読む | 返信・納品・入金の読み戻し | 2026-12-25 に作り、台帳で ready にした（W-noah-job-fetch-3）。売り場の公式の口がまだ無いので、返信と納品は文を作って本人が送り、入金の読み戻しはつながらない。[手の設計書の 6 章](../services/noah-hands.md#6-受注の後の手) |
 
 続けて任せる Agent の返事の最後（`@@noah` の後）に、`use: <手の名前> || <JSON の引数>` を足します。手を持つ Agent には、新しい版の文（`noah-standing-v2`）を渡します。手を持たない Agent は、今のまま（v1）です。
 

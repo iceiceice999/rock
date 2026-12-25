@@ -1,3 +1,4 @@
+import { isHandName, type HandConnected, type HandName } from './noah-hands.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
@@ -30,7 +31,7 @@ export function eveChatCandidates(entries: DirectoryEntry[], query: string): Eve
     return score > 0 ? [{ score, candidate: { id, name: card.name.slice(0, 100), summary: card.summary.slice(0, 300) } }] : [];
   }).sort((a, b) => b.score - a.score).slice(0, 6).map(match => match.candidate);
 }
-type Dependencies = { authenticate: (request: Request) => Promise<string>; directory: () => Promise<DirectoryEntry[]>; authorize: (owner: string, target: string, action: string, digest: string, confirmed: boolean) => Promise<void>; runtime: (body: Record<string, unknown>) => Promise<Response>; available: boolean; /** 手を持つ設計を出してよいか（作業票 350。NOAH_DOVE）。省くと、手は全部捨てる。 */ hands?: () => boolean; /** 「2 つの Agent を合わせる」を出すか（NOAH_GENE_MERGE。W-noah-gene-3）。省くと閉。 */ gene?: boolean; /** 実行のモデルを棚から選ぶ設定が開いている時の知らせ（lib/eve-shelf-notice.ts）。閉じている時は null で、返事は今までと同じ。 */ shelf?: () => EveShelfNotice | null };
+type Dependencies = { authenticate: (request: Request) => Promise<string>; directory: () => Promise<DirectoryEntry[]>; authorize: (owner: string, target: string, action: string, digest: string, confirmed: boolean) => Promise<void>; runtime: (body: Record<string, unknown>) => Promise<Response>; available: boolean; /** 手を持つ設計を出してよいか（作業票 350。NOAH_DOVE）。省くと、手は全部捨てる。 */ hands?: () => boolean; /** その手が、今つながっているか（lib/noah-hands-server.ts の noahHandConnected）。つながっていない手は設計に入れず、「予定」（plannedHands）として返す。省くと、全部つながっている物として扱う。 */ handConnected?: HandConnected; /** 「2 つの Agent を合わせる」を出すか（NOAH_GENE_MERGE。W-noah-gene-3）。省くと閉。 */ gene?: boolean; /** 実行のモデルを棚から選ぶ設定が開いている時の知らせ（lib/eve-shelf-notice.ts）。閉じている時は null で、返事は今までと同じ。 */ shelf?: () => EveShelfNotice | null };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 /** No database, Work, receipt or transcript persistence dependency. */
 export function createEveChatApi(deps: Dependencies) {
@@ -71,8 +72,11 @@ export function createEveChatApi(deps: Dependencies) {
       if (!result) return json({ error: '設計案を読み取れませんでした。もう一度送信してください。' }, 502);
       if (result.plan) {
         const { hands, ...plan } = result.plan;
-        const chosen = deps.hands?.() ? eveChatHands(body.messages, hands) : undefined;
-        result.plan = chosen ? { ...plan, hands: chosen } : plan;
+        const chosen: readonly string[] | undefined = deps.hands?.() ? eveChatHands(body.messages, hands) : undefined;
+        const usable = chosen?.filter((hand): hand is HandName => isHandName(hand) && (deps.handConnected?.(hand) ?? true));
+        const planned = chosen?.filter((hand) => !usable?.some((name) => name === hand)) ?? [];
+        result.plan = usable?.length ? { ...plan, hands: usable } : plan;
+        if (planned.length) return json({ ...result, plannedHands: planned, candidates, ownerScope });
       }
       return json({ ...result, candidates, ownerScope });
     } catch (error) {
