@@ -1,6 +1,8 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
+import { Hand } from 'lucide-react';
+import type { NoahAllowance } from '@/lib/noah-allowance';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_CLOUD_TOKEN_SAMPLES, NOAH_FREE_CLOUD_LIMITS, noahCloudListYen, type NoahCloudConnection, type NoahCloudFile, type NoahCloudProfile, type NoahCloudUsage } from '@/lib/noah-cloud-contract';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import NoahSchedules from './noah-schedules';
@@ -10,6 +12,8 @@ import NoahWorkspacePanel from './noah-workspace-panel';
 import type { EveProposal } from '@/lib/eve-consultation-proposal';
 import NoahReadyDetail from './noah-ready-detail';
 import { useNoahLocale } from './noah-locale';
+import { noahAllowanceReset } from './noah-allowance-view';
+import { useNoahSurface } from './noah-surface-context';
 import { NOAH_CLOUD_STAGE_COUNT, NOAH_CLOUD_UNWATCHED_MS, noahCloudAnswer, noahCloudOffline, noahCloudStage, type NoahCloudQueued } from './noah-cloud-offline';
 import styles from './noah-cloud-agent.module.css';
 
@@ -21,6 +25,13 @@ const active = (job: Job) => ['queued', 'running'].includes(job.state);
 // queued は「クラウドが受け付けた」。ここから先は、端末がオフラインでもクラウドで続く（本人の言葉、チャット 197）。
 const label: Record<string, string> = { queued: 'クラウド受付済み', running: '実行中', returned: '結果を受け取りました', failed: '実行できませんでした', cancelled: '停止済み', unknown: '結果を確認できません' };
 const queuedLabel: Record<NoahCloudQueued['state'], string> = { waiting: '送信待ち', confirm: '送る前の確認', rejected: '送れませんでした' };
+/** ニューロンが足りない時に、押したボタンが跳ね返る長さ（ミリ秒）。候補の数字（R-noah-neuron-05）。動きを減らす設定の人には動かさない（CSS）。 */
+export const NOAH_NEURON_BOUNCE_MS = 400;
+/** 受付（services/noah-cloud-agents/worker.mjs）が、ニューロンの残りで断った時の文。 */
+const NEURONS_OUT = /無料のクラウドの枠を使い切りました/u;
+const OWN_NEURONS_OUT = '今日のあなたの無料のクラウドの枠を使い切りました。日本時間の朝 9 時に戻ります。';
+/** 跳ね返した記録。allowance は、画面が知っている残りで止めた時だけ（受付が断った時は null で、文に戻る時刻が入っている）。 */
+type Refusal = { turn: number; at: number; message: string; allowance: NoahAllowance | null };
 const deviceOffline = () => globalThis.navigator?.onLine === false;
 function download(file: NoahCloudFile) {
   const blob = new Blob([Uint8Array.from(atob(file.base64), c => c.charCodeAt(0))], { type: 'application/octet-stream' });
@@ -56,6 +67,9 @@ function CombinationReply({ proposal }: { proposal: EveProposal }) {
 }
 export default function NoahCloudAgent({ projectId, profile, providerFamilyId, eveDraft, proposeCombination = false, onExistingAgent, personal }: { personal?: { id: string; input: string; ownerScope: string }; projectId: string; profile: NoahCloudProfile; providerFamilyId: string | null; eveDraft?: string; proposeCombination?: boolean; onExistingAgent?: (input: string, file?: File) => void }) {
   const { t, locale } = useNoahLocale();
+  const surface = useNoahSurface();
+  const cloudDay = surface?.allowances?.status === 'ready' ? surface.allowances.allowances.find(item => item.kind === 'cloud-day') ?? null : null;
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [state, setState] = useState<State | null>(null), [error, setError] = useState(''), [readError, setReadError] = useState('');
   const [materialsPending,setMaterialsPending]=useState(false);
   const [pending, setPending] = useState(false), [prompt, setPrompt] = useState(eveDraft ?? ''), [place, setPlace] = useState<'cloud' | 'provider'>('cloud');
@@ -174,7 +188,16 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
   function restoreQueued(item: NoahCloudQueued) { noahCloudOffline().remove(item.jobId); submission.current = null; setPrompt(item.prompt); setConfirmation(null); }
   async function act(action: 'connect' | 'disconnect' | 'start' | 'stop', jobId?: string, confirmed = false) {
     if (!state || pending || (action === 'start' && materialsPending)) return;
-    setPending(true); setError('');
+    // ニューロンが 1 件分より少ない時は、送らずに跳ね返す。モデルを使わない項目の記録と、つながっていない間の送信待ちは、止めない。
+    // 残りを読めていない時は送る（受付が、同じ残りをもう一度確かめる）。
+    if (action === 'start' && !directThinking && !deviceOffline() && cloudDay && !cloudDay.canStart && (cloudDay.resetsAt === null || Date.now() < cloudDay.resetsAt)) {
+      setRefusal(old => ({ turn: (old?.turn ?? 0) + 1, at: Date.now(), message: OWN_NEURONS_OUT, allowance: cloudDay }));
+      setError(''); setConfirmation(null);
+      // 残りが増えていたら（ごほうびなど）、次に押した時に送れるようにする。
+      surface?.reloadAllowances?.();
+      return;
+    }
+    setPending(true); setError(''); if (action === 'start') setRefusal(null);
     try {
       let extra: Record<string, unknown> = {};
       let start: NoahCloudQueued | null = null;
@@ -200,6 +223,12 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
       if (!answer.ok) {
         if (data.confirmationRequired && (action === 'start' || action === 'connect')) setConfirmation(action);
         else if (answer.status >= 400 && answer.status < 500 && action === 'start') { submission.current = null; await refresh(); }
+        if (action === 'start' && answer.status === 429 && data.error && NEURONS_OUT.test(data.error)) {
+          const message = data.error;
+          setRefusal(old => ({ turn: (old?.turn ?? 0) + 1, at: Date.now(), message, allowance: null }));
+          setConfirmation(null); surface?.reloadAllowances?.();
+          return;
+        }
         throw Error(data.error || '操作できませんでした。');
       }
       setConfirmation(null);
@@ -263,7 +292,16 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
             {!consultation && <><label htmlFor={`cloud-prompt-${profile}`}>{personal ? t('この仕事の入力') : profile === 'boss' ? '面接を準備したい求人票' : profile === 'memory' ? t('整理したいメモ') : directThinking ? t('順番に記録する項目') : '何をしてほしいですか'}</label>
             <textarea ref={promptRef} id={`cloud-prompt-${profile}`} value={prompt} maxLength={12000} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} placeholder={personal ? personal.input : profile === 'boss' ? '求人票の仕事内容・応募条件を貼り付ける' : profile === 'time' ? '例: 東京の現在時刻とロンドンとの時差を教えて' : profile === 'hermes' ? '例: 小さなサービスを公開する3工程の計画を作り、重要な条件をメモして' : directThinking ? t('材料をそろえる\n開店前に確認する\n店を開ける') : profile === 'memory' ? t('例：春の展示会は田中さんが会場、森さんが招待状を担当。人と担当の関係をまとめて。') : '例: 1200と800の合計を計算し、total.txtに保存して'} rows={5} disabled={pending || materialsPending} />
             </>}
-            <button className={styles.primary} disabled={pending || materialsPending || !prompt.trim() || state.jobs.some(active) || queued.some(item => item.state !== 'rejected') || state.firstEarning?.availableMs === 0}>{t(pending ? '受付中…' : consultation ? 'Eveに送る' : '依頼する')}</button>
+            <div className={styles.send} style={{ '--noah-bounce': `${NOAH_NEURON_BOUNCE_MS}ms` } as CSSProperties}>
+              {/* data-bounce は 1 と 2 を行き来する（同じ動きを、押すたびに最初から見せる。ボタンは作り直さないので、選んでいる所は動かない）。 */}
+              <button className={styles.primary} data-bounce={refusal ? refusal.turn % 2 + 1 : undefined} aria-describedby={refusal ? `neurons-out-${profile}` : undefined} disabled={pending || materialsPending || !prompt.trim() || state.jobs.some(active) || queued.some(item => item.state !== 'rejected')}>{t(pending ? '受付中…' : consultation ? 'Eveに送る' : '依頼する')}</button>
+              {refusal && <span key={refusal.turn} className={styles.hand} data-noah-neuron-hand="" aria-hidden="true"><Hand size={34} strokeWidth={1.75} /></span>}
+            </div>
+            {refusal && <div key={`text-${refusal.turn}`} id={`neurons-out-${profile}`} role="alert" className={styles.neuronsOut} data-noah-neurons-out="">
+              <p><strong>{t(refusal.message)}</strong></p>
+              {refusal.allowance?.resetsAt != null && <p>{noahAllowanceReset(refusal.allowance, t, locale, { now: refusal.at })}{' · '}{t('戻る数 {count} ニューロン', { count: (refusal.allowance.limit ?? 0).toLocaleString(locale) })}</p>}
+              <p><Link href="/noah/esim">{t('eSIM で月の枠が付きます')}{t('（準備中）')}</Link></p>
+            </div>}
             {offline && <p className={styles.note}>{t('オフラインです。依頼は送信待ちとしてこの端末に残り、つながっている時にNoahを開くと送ります。')}</p>}
           </form>
           {!personal && !consultation && <NoahSchedules projectId={projectId} prompt={prompt} blocked={pending || materialsPending} />}
