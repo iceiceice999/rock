@@ -23,7 +23,7 @@ type OwnerView = {
   check: { id: string; kind: 'aging' | 'conflict'; text: string; saidAt: number; otherText: string | null; otherSaidAt: number | null; revision: number } | null;
   lag: { count: number; medianMs: number | null; p95Ms: number | null };
   rates: { topic: BunshinTopic; decided: RateView; provisional: RateView; overAsk: number }[];
-  waiting: WaitingQuestion[];
+  waiting: WaitingQuestion[]; lastSource?: SourceResult | null;
 };
 export type BunshinView = {
   open: true; ownerScope: string; pairs: BunshinPairView[]; asked: AskedQuestion[]; me: OwnerView | null;

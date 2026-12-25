@@ -78,6 +78,12 @@ void test('a failed ingest receipt keeps the material so the owner can retry', a
   assert.equal(byLabel(page, label, 'textarea').props.value, '一覧の見出しを短くする');
 });
 
+void test('reopening shows the last asynchronous intake status', async () => {
+  const { page } = await mount(settings, { body: settingsView({ lastSource: { state: 'done', statements: 2, droppedLines: 1 } }) });
+  assert.match(page.text(), /2 個の言葉を取り込みました/);
+  assert.match(page.text(), /ほかの人の行を 1 行、捨てました/);
+});
+
 void test('candidate confirmation uses the statement id and revision', async () => {
   const mock = settingsView({ candidates: [{ id, revision: 2, text: '表示用の文', kind: 'decision', saidAt: now }] });
   const { ui, page } = await mount(settings, { body: mock }, settingsView());

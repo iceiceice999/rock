@@ -55,6 +55,8 @@ export default function NoahBunshinSettings() {
   const canSpecify = method === 'own' && Array.from(text.trim()).length >= 8 && Array.from(text.trim()).length <= 300;
   const chosen = audience.filter((id) => active.some((pair) => pair.id === id));
   const disabled = pending || me?.state === 'frozen';
+  const last = me?.lastSource;
+  const receipt = status ?? (last ? { key: statusMessage[last.state], count: last.statements, dropped: last.droppedLines } : null);
 
   async function connect() {
     if (await send({ action: 'accept', code: code.trim(), label: pairLabel.trim() })) {
@@ -165,8 +167,8 @@ export default function NoahBunshinSettings() {
             {t('この録音・会話は、入っている人の同意がある物です。')}</label>
           <button type="button" disabled={disabled || !text.trim() || !materialConsent} onClick={() => void give()}>{t('分身に渡す')}</button>
         </div>
-        <div aria-live="polite">{status && <><p>{t(status.key, { n: formatNumber(status.count) })}</p>
-          {!!status.dropped && <p>{t('ほかの人の行を {n} 行、捨てました。', { n: formatNumber(status.dropped) })}</p>}</>}</div>
+        <div aria-live="polite">{receipt && <><p>{t(receipt.key, { n: formatNumber(receipt.count) })}</p>
+          {!!receipt.dropped && <p>{t('ほかの人の行を {n} 行、捨てました。', { n: formatNumber(receipt.dropped) })}</p>}</>}</div>
       </div>
       <div className={styles.section}>
         <h3>{t('聞ける人')}</h3>
