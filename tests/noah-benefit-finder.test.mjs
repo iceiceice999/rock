@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { BENEFIT_EMPTY_ANSWERS, benefitAge, benefitMemo, findBenefits, parseBenefitCatalog } from '../lib/noah-benefit-finder.ts';
+import { BENEFIT_EMPTY_ANSWERS, BENEFIT_QUESTIONS, benefitAge, benefitMemo, findBenefits, mergeBenefitCatalogs, parseBenefitCatalog } from '../lib/noah-benefit-finder.ts';
 
 const source = JSON.parse(readFileSync(new URL('../data/noah-benefits/jp-national.json', import.meta.url), 'utf8'));
 const today = '2026-12-24';
@@ -59,4 +59,27 @@ void test('325: matched, open and incompatible conditions are ordered and never 
   assert.ok(memo.some(line => line.startsWith('match')));
   assert.ok(memo.some(line => line.startsWith('ask')));
   assert.ok(memo.every(line => !line.startsWith('out')));
+});
+
+
+void test('326: the empty pilot catalog loads and local items append without duplicate IDs', () => {
+  const local = parseBenefitCatalog(JSON.parse(readFileSync(new URL('../data/noah-benefits/jp-local-pilot.json', import.meta.url), 'utf8')));
+  const national = parseBenefitCatalog(source);
+  assert.deepEqual(local.items, []);
+  assert.deepEqual(mergeBenefitCatalogs(national, local), national);
+  const fixture = {
+    ...national.items[0], id: 'test-city-program', sourceUrl: 'https://sample.lg.jp/',
+    conditions: [{ field: 'city', op: '==', value: '試験市', sourceText: '試験市にお住まいの方' }],
+  };
+  assert.deepEqual(mergeBenefitCatalogs(national, { ...local, items: [fixture] }).items, [...national.items, fixture]);
+  assert.throws(() => mergeBenefitCatalogs(national, { ...local, items: [national.items[0]] }), /\.id/u);
+  assert.throws(() => mergeBenefitCatalogs(national, { ...local, items: [{ ...fixture, conditions: national.items[0].conditions }] }), /\.city/u);
+  const catalog = mergeBenefitCatalogs(national, { ...local, items: [fixture] });
+  assert.equal(findBenefits({ ...BENEFIT_EMPTY_ANSWERS, city: '別の市' }, catalog, today).find(item => item.id === fixture.id).status, 'no');
+});
+
+void test('326: the paper interview uses the same nine prompts in order', () => {
+  const sheet = readFileSync(new URL('../docs/noah/pilot-seniors/interview-sheet.md', import.meta.url), 'utf8');
+  assert.deepEqual([...sheet.matchAll(/^### \d+\. (.+)$/gmu)].map(match => match[1]), BENEFIT_QUESTIONS.map(q => q.text));
+  assert.equal([...sheet.matchAll(/わからない/gu)].length, 9);
 });

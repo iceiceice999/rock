@@ -11,6 +11,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
 import type { WorkJob } from './workflow.ts';
 import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
+import { eveBuildHands, eveBuildTracked, type EveBuildRecorder } from './eve-build-record.ts';
 
 export type SavedPersonalPlan = PersonalPlan & {
   model?: NoahPersonalModel;
@@ -116,6 +117,7 @@ export function createNoahPersonalAgentsApi(deps: {
   /** 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP）が開いているか。閉じている時は、oneTap の求めを受け付けない。 */
   oneTapOpen?: boolean;
   now?: () => number;
+  buildRecord?: EveBuildRecorder;
 }) {
   return async (request: Request) => {
     try {
@@ -161,11 +163,15 @@ export function createNoahPersonalAgentsApi(deps: {
           const mcp = mcpId ? mcpBuildResult(await deps.readMcpAsk!(owner, mcpId), mcpId) : null;
           if (mcpId && !mcp) throw new NoahAgentError('MCPの結果を確認できません。', 409);
           if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
-          const build = mcp ?? deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
-          // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
-          const shelf = deps.shelf;
-          const pick = shelf && !runModel ? await Promise.resolve().then(() => shelf(plan, !!mcp || body.buildModel !== undefined)).catch(() => null) : null;
-          record = await store.create(owner, store.record(body.id, { ...plan, build, ...(runModel ? { model: runModel } : {}), ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
+          record = await eveBuildTracked(deps.buildRecord, { owner, designId: body.id, hands: eveBuildHands(body.plan) },
+            async () => mcp ?? deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel),
+            async build => {
+              // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
+              const shelf = deps.shelf;
+              const pick = shelf && !runModel ? await Promise.resolve().then(() => shelf(plan, !!mcp || body.buildModel !== undefined)).catch(() => null) : null;
+              return store.create(owner, store.record(body.id, { ...plan, build, ...(runModel ? { model: runModel } : {}), ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
+            },
+            build => ({ reason: mcp ? 'mcp' : deviceBuild ? 'device' : cloudModel ? 'named' : 'measured', model: build.model }));
         } finally {
           // 作れなかった分は数えない。戻せなくても、作った結果は変えない（鍵は 90 秒で開く）。
           if (slot?.state === 'open') await slot.close(!!record).catch(() => undefined);
