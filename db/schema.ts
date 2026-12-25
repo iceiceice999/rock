@@ -5048,3 +5048,14 @@ export const noahPainRecords = sqliteTable('noah_pain_records', {
   check('noah_pain_records_at_check', sql`typeof(${t.at}) = 'integer' AND ${t.at} >= 0`),
   check('noah_pain_records_consent', sql`${t.openConsentVersion} IS NULL OR length(${t.openConsentVersion}) BETWEEN 1 AND 64`),
 ]);
+
+// 公開の同意の数（W-noah-data-commons-2）。epoch は同意が減るたびに増え、erase_epoch は最後に自分の記録を消した時の epoch。DDL は同じ 0103。
+export const noahPainConsentEpochs = sqliteTable('noah_pain_consent_epochs', {
+  person: text('person').primaryKey().notNull(),
+  epoch: integer('epoch').notNull().default(0),
+  eraseEpoch: integer('erase_epoch').notNull().default(0),
+}, (t) => [
+  check('noah_pain_consent_epochs_person', sql`length(${t.person}) = 64`),
+  check('noah_pain_consent_epochs_epoch', sql`typeof(${t.epoch}) = 'integer' AND ${t.epoch} >= 0`),
+  check('noah_pain_consent_epochs_erase', sql`typeof(${t.eraseEpoch}) = 'integer' AND ${t.eraseEpoch} BETWEEN 0 AND ${t.epoch}`),
+]);

@@ -132,6 +132,7 @@ void test('表の migration: 足すだけ。2 回流しても定義が同じ。d
     run();
     assert.equal(shape(), before);
     assert.match(before, /noah_pain_records_open/u);
+    assert.match(before, /noah_pain_consent_epochs/u);
   } finally { sql.close(); }
   assert.equal(readFileSync(new URL('../drizzle-main/0103_noah_pain_records.sql', import.meta.url), 'utf8'), PAIN_SQL);
   assert.doesNotMatch(PAIN_SQL, /\b(?:DROP|DELETE|UPDATE|ALTER)\b/u);
@@ -304,4 +305,90 @@ void test('公開の設定が閉じている間は、同意が送られて来て
   }
   await send(createNoahPainLedgerApi({ authenticate: testOwner, bucket: null, db, openData: true }), 'owner-open', record({ openConsent: true }));
   assert.equal(saved().filter(Boolean).length, 1, '開いている時は残る');
+});
+
+// ---- 公開に同意した記録だけを返す（W-noah-data-commons-13） ----
+/** 本番の入口と同じ条件の入口と、4 つの読み方。epoch は、画面と同じく最後の返事の物を付ける。 */
+function guarded(t, store = {}) {
+  const base = painDatabase(t);
+  const clock = { now: 1_800_000_000_000 };
+  const api = createNoahPainLedgerApi({ authenticate: testOwner, bucket: null, db: base.db, minPeople: 3, knownOnly: true, requireConsent: true, openData: true, now: () => clock.now, ...store });
+  const epochs = new Map();
+  const say = async (owner, over = {}) => {
+    const response = await send(api, owner, record({ ...known, epoch: epochs.get(owner) ?? 0, ...over }));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    epochs.set(owner, body.epoch);
+    return body;
+  };
+  const get = async (query = '', headers = {}) => (await api(new Request(`${origin}/api/noah/pain-ledger${query}`, { headers }))).json();
+  return { ...base, clock, api, say, get };
+}
+const nothing = { want: known.want, action: 'build', row: null };
+
+void test('W-13 (a) 同意の無い記録が 5 人分ある時、GET・?want=・POST・?view=open の全部で 0 件。サインインしていても同じ。記録は残る', async (t) => {
+  const f = guarded(t);
+  for (let i = 0; i < 5; i++) assert.deepEqual(await f.say(`owner-${i}`), { recorded: true, rows: [], epoch: 0 });
+  for (const headers of [{}, { 'x-test-owner': 'owner-0' }]) {
+    assert.deepEqual(await f.get('', headers), { rows: [] });
+    assert.deepEqual(await f.get(`?want=${known.want}`, headers), nothing);
+    assert.deepEqual((await f.get('?view=open', headers)).rows, []);
+  }
+  assert.equal(f.count(), 5);
+});
+
+void test('W-13 (b)(c) 同意した人が 2 人・していない人が 3 人でも 0 件。3 人目の同意で出て、数えるのは同意した人だけ。取り消した直後に 0 件', async (t) => {
+  const f = guarded(t);
+  for (const owner of ['owner-no-1', 'owner-no-2', 'owner-no-3']) await f.say(owner);
+  await f.say('owner-yes-1', { openConsent: true });
+  assert.deepEqual((await f.say('owner-yes-2', { openConsent: true, accepted: false })).rows, []);
+  assert.deepEqual([(await f.get()).rows, await f.get(`?want=${known.want}`), (await f.get('?view=open')).rows], [[], nothing, []]);
+  f.clock.now += 600_000;
+  assert.equal((await f.say('owner-yes-3', { openConsent: true })).rows[0].people, 3);
+  assert.equal((await f.get()).rows[0].people, 3);
+  const found = await f.get(`?want=${known.want}`);
+  assert.deepEqual([found.action, found.people, found.solvedPeople], ['reuse', 3, 2], '同意していない 3 人は、どの人数にも入らない');
+  assert.equal((await f.get('?view=open')).rows[0].people, 3);
+  // 公開の設定を閉じても、条件は変わらない。
+  const closed = createNoahPainLedgerApi({ authenticate: testOwner, bucket: null, db: f.db, minPeople: 3, knownOnly: true, requireConsent: true, now: () => f.clock.now });
+  assert.equal((await (await closed(new Request(`${origin}/api/noah/pain-ledger`))).json()).rows[0].people, 3);
+  await send(f.api, 'owner-yes-1', { action: 'withdraw-open-consent' });
+  assert.deepEqual([(await f.get()).rows, await f.get(`?want=${known.want}`), (await f.get('?view=open')).rows], [[], nothing, []]);
+  assert.deepEqual((await f.say('owner-no-1')).rows, []);
+  assert.equal(f.count(), 6);
+});
+
+void test('W-13 同意を読めない時は 0 件: R2 だけ・表が無い・読みの失敗。前の置き場所の記録を代わりに出さない', async (t) => {
+  for (const make of [() => ({ db: null }), () => ({ db: painDatabase(t, { table: false }).db })]) {
+    const bucket = memoryBucket(), f = guarded(t, { bucket, ...make() });
+    for (let i = 0; i < 5; i++) assert.deepEqual(await f.say(`owner-${i}`, { openConsent: true }), { recorded: true, rows: [], epoch: 0 });
+    assert.deepEqual([await f.get(), await f.get(`?want=${known.want}`)], [{ rows: [] }, nothing]);
+    assert.equal(JSON.parse(bucket.store.get(NOAH_PAIN_LEDGER_KEY).value).records.length, 5, '記録は、今までどおり残る');
+  }
+  const f = guarded(t, { bucket: memoryBucket() });
+  for (let i = 0; i < 3; i++) await f.say(`owner-${i}`, { openConsent: true });
+  assert.equal((await f.get()).rows.length, 1);
+  f.hooks.fail = (query) => query.includes('FROM noah_pain_records AS record');
+  assert.deepEqual([await f.get(), await f.get(`?want=${known.want}`), (await f.say('owner-3', { openConsent: true })).rows], [{ rows: [] }, nothing, []]);
+  assert.equal(f.count(), 4);
+});
+
+void test('W-13 (d) 本番の入口が requireConsent を真で渡している', () => {
+  const route = readFileSync(new URL('../app/api/noah/pain-ledger/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /^\s+minPeople: NOAH_OPEN_DATA_LIMITS\.minPeople, .*\brequireConsent: true\b/mu);
+});
+
+void test('R2 からの写しをもう 1 度流しても、本人が消した記録は戻らない', async (t) => {
+  const f = guarded(t), bucket = memoryBucket();
+  const old = createNoahPainLedgerApi({ authenticate: testOwner, bucket, now: () => f.clock.now });
+  for (const owner of ['owner-1', 'owner-2']) await send(old, owner, record(known));
+  assert.equal((await copyNoahPainLedgerToDatabase(bucket, f.db)).added, 2);
+  await send(f.api, 'owner-1', { action: 'delete-record', ...known, day: noahPainDay(f.clock.now) });
+  assert.deepEqual(await copyNoahPainLedgerToDatabase(bucket, f.db), { read: 2, added: 0, skipped: 0 });
+  assert.equal(f.count(), 1);
+});
+
+void test('本文の epoch は、0 以上の安全な整数だけ', () => {
+  assert.deepEqual(noahPainInput(record({ epoch: 3 })), record({ epoch: 3 }));
+  for (const epoch of [-1, 0.5, '1', null, 2 ** 53]) assert.throws(() => noahPainInput(record({ epoch })), /epoch/u);
 });

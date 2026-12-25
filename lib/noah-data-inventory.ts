@@ -38,8 +38,8 @@ export const NOAH_DATA_INVENTORY = [
     places: [{ store: 'R2', name: 'noah-private/eve-revenue/v1/' }], expires: '消す日は、まだ決まっていません（止めても残ります）',
   },
   {
-    id: 'pain-records', source: '困りごとの台帳', item: '困りごとの型・試した道・消えたかどうか・期待した金額・公開への同意', purpose: '次の人に、うまくいった道を先に見せるため', consent: true,
-    places: [{ store: 'D1', name: 'noah_pain_records' }, { store: 'R2', name: 'noah/pain-ledger/' }], expires: '消す日は、まだ決まっていません（R2 は新しい 5,000 件まで）',
+    id: 'pain-records', source: '困りごとの台帳', item: '困りごとの型・試した道・消えたかどうか・期待した金額・公開への同意・同意を外した回数', purpose: '次の人に、うまくいった道を先に見せるため', consent: true,
+    places: [{ store: 'D1', name: 'noah_pain_records' }, { store: 'D1', name: 'noah_pain_consent_epochs' }, { store: 'R2', name: 'noah/pain-ledger/' }], expires: '本人が 1 件ずつ消せます。自動で消す日は、まだ決まっていません（R2 は新しい 5,000 件まで）',
   },
   {
     id: 'collected-agents', source: '集めた Agent の一覧', item: '公開されている Agent の名前・説明・作者・住所', purpose: 'ホームと検索で、外の Agent を見つけられるようにするため', consent: false,
