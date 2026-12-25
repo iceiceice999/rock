@@ -28,7 +28,7 @@ import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { NOAH_WISH_CAST, noahCastOrder } from '@/lib/noah-wish-cast';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
-import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
+import { NoahHelperPage, NoahWishHero, NoahWishView, newNoahWishDraft, useNoahNow } from './noah-wish-home';
 import NoahStorefront from './noah-storefront';
 import NoahSearchEmpty from './noah-search-empty';
 import NoahSearchNear from './noah-search-near';
@@ -80,6 +80,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const now = useNoahNow();
   const phone = useSyncExternalStore(watchMobile, isMobile, () => false);
   const [singleCard, setSingleCard] = useState(false);
+  // 願いの欄は一覧の中にあり、並べ方やジャンルを変えて一覧を読み直すと作り直される。打った途中の字は、作り直されないここで持つ。
+  const [wishDraft] = useState(newNoahWishDraft);
   const mobile = phone && !searchQuery && (!mobileHome || singleCard);
   const mobileFeed = mobileHome && !singleCard;
   const frontPage = mobileFeed && !searchQuery;
@@ -402,9 +404,10 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 0 件の時は、NoahSearchEmpty の中に同じボタンがあるので、「検索条件をクリア」は出さない（仕様書 250 の 2.4 の 1）。
   const emptyPage = current?.page?.items.length === 0 && !timelineEntries.length;
   // 「ランキング」を選んだが、順位の付いたカードがまだ 1 枚も無い時の 1 行（数え始める前・つないだ人がまだいない時）。順位は、つないだ人がいるカードにだけ付く（R-noah-home-06）。
+  // 検索・ジャンル・提供元で絞っている時は、順位があっても出さない（lib/noah-agent-directory-api.ts の showRanks）ので、この 1 行も出さない。
   // 並びを選ぶ所（一覧の表示設定）の中に出す。一覧より上には、物を足さない（R-noah-home-10）。
-  const rankEmpty = order === 'rank' && Boolean(current?.page) && !emptyPage && !loadedItems.some(item => item.rank)
-    && <output className={styles.rankNote} data-noah-rank-empty="">{t('まだ順位がありません。つないだ人の数で、順位が決まります。')}</output>;
+  const rankEmpty = order === 'rank' && !searchQuery.trim() && !source && !topic && Boolean(current?.page) && !emptyPage && !loadedItems.some(item => item.rank)
+    && <output className={styles.rankNote} data-noah-rank-empty="">{t('まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。')}</output>;
   const genres = <>
     <fieldset className={styles.timelineTabs} aria-label={t('ジャンル')} data-noah-guide="genre">
       <button type="button" aria-pressed={!source && !topic && !llmTab} onClick={()=>chooseSource('')}>{t('すべて')}</button>
@@ -483,17 +486,21 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const stageEnd = !current?.page || !stageKnown ? null : movingCovers > 0 ? Math.min(movingCovers, FEATURED_AFTER) : Math.min(items.length, AFTER_FIRST_CARDS);
   // パッケージの列: PC は、ほかの物と同じ所。スマホの表紙の格子は、今までどおり 2 列の高さがそろう所だけ（そろう所が無ければ出さない。Discover のスマホには出さない）。
   const shelfHere = Boolean(packages) && !mobile && !topic && !source && (controlsInPopover ? view !== 'discover' && packagesAfter !== null : !(phone && view));
-  const slotAfter = controlsInPopover && shelfHere ? packagesAfter : stageEnd;
+  // スマホの棚だけは、ほかの物と別の段にする（棚は高さのそろう所、ほかの物は動く表紙の段の後）。同じ所に来た時は、棚が先。
+  const shelfAlone = controlsInPopover && shelfHere;
   const afterCovers = <>
-    {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
+    {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact draft={wishDraft} /></div>}
     {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
     {!mobile && needPanel}
-    {shelfHere && packages}
+    {shelfHere && !shelfAlone && packages}
   </>;
   // 置く物が 1 つも無い表示（検索の結果・絞った一覧など）では、段を作らない。置いた部品が何も出さなかった時（目的の欄が空の時など）は、CSS が段ごと隠す（格子に、空の 1 段を作らない）。
-  const movedAny = Boolean((!mobile && wishHome) || (!controlsInPopover && companion) || (!mobile && needPanel) || shelfHere);
-  const packagesSlot = !movedAny || mobile || slotAfter === null ? undefined : { after: slotAfter,
-    node: <li key="noah-packages" data-noah-after-covers="" data-noah-package-slot={shelfHere ? '' : undefined} style={{ gridColumn: '1 / -1' }}><div style={{ display: 'flow-root' }}>{afterCovers}</div></li> };
+  const movedAny = Boolean((!mobile && wishHome) || (!controlsInPopover && companion) || (!mobile && needPanel) || (shelfHere && !shelfAlone));
+  const gridRow = (content: ReactNode) => ({ style: { gridColumn: '1 / -1' }, children: <div style={{ display: 'flow-root' }}>{content}</div> });
+  const inserts = [
+    ...(shelfAlone && packagesAfter !== null ? [{ after: packagesAfter, node: <li key="noah-packages" data-noah-package-slot="" {...gridRow(packages)} /> }] : []),
+    ...(movedAny && !mobile && stageEnd !== null ? [{ after: stageEnd, node: <li key="noah-after-covers" data-noah-after-covers="" data-noah-package-slot={shelfHere && !shelfAlone ? '' : undefined} {...gridRow(afterCovers)} /> }] : []),
+  ];
   if (learn) return <main data-noah-learn-home="">
     <h1 className={styles.feedTitle}>{t('学ぶ')}</h1>
     <NoahStorefront cards={items} params={Object.fromEntries(params)} />
@@ -544,7 +551,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       onClear={searchQuery ? onClearQuery : genreLabel ? () => chooseTopic('') : undefined} />}
     {mobile && <NoahDeck focusKey={`${source}|${topic}|${order}`} shortTop={!wishHome} onNearEnd={() => { if (!current?.error) void more(); }}
       top={wishHome
-        ? <NoahWishHero><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{needPanel}{adult}</div></NoahWishHero>
+        ? <NoahWishHero draft={wishDraft}><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{needPanel}{adult}</div></NoahWishHero>
         : <>{tools}{needPanel}{clear}{adult}</>}
       pages={deckPages}
       end={<>
@@ -555,7 +562,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       </>} />}
     {mobile && lastPassed && undoHidden !== passed.length && <div className={wish.undo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
       <button type="button" onClick={() => setPassed(previous => previous.slice(0, -1))}>{t('元に戻す')}</button></div>}
-    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid onPickModel={selecting ? setPickedCard : undefined} mobileHome={mobileFeed && !searchQuery} insert={packagesSlot} guideCard={guideCard} lead={lead} entries={timelineEntries} entriesAfter={FEATURED_AFTER} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} waitingScope={scopeWaiting} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
+    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid onPickModel={selecting ? setPickedCard : undefined} mobileHome={mobileFeed && !searchQuery} inserts={inserts} guideCard={guideCard} lead={lead} entries={timelineEntries} entriesAfter={FEATURED_AFTER} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} waitingScope={scopeWaiting} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
     {!mobile && feedEnd}
     {current?.error && !current.page && fallback}
     {/* 一覧を読めなかった時は、一覧の中に置く所が無いので、動く表紙の段の後へ移した物（R-noah-home-10）を、知らせの後に出す（消さない）。 */}

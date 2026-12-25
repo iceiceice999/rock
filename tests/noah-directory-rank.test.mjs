@@ -80,6 +80,21 @@ void test('運営者の接続は数えない。ID で登録した人も、本人
   assert.deepEqual(many.counts(), people([1, 1]));
 });
 
+void test('ブラウザだけの人は、何回 Cookie を捨ててつないでも、数に入らない（1 人で順位を上げられない）', async t => {
+  const { w, connect, counts, now } = await ranked(t, 3);
+  const at = now - DAY, browser = n => 'noah-browser:' + n.toString(16).padStart(64, '0');
+  for (let n = 0; n < 6; n++) connect(browser(n), 1, at);            // 1 人が、Cookie を 6 回捨ててつないだ
+  for (const owner of ['user-a', 'user-b']) connect(owner, 2, at);   // サインインした 2 人
+  connect('user-a', 3, at); connect(browser(0), 3, at);              // サインインした人の分だけを数える
+  // 運営者の引き算（ID でも、本人の印でも）をしても同じ。ブラウザだけの人を、運営者の ID に書いても、2 重に引かない。
+  for (const operators of [undefined, { ids: 'staff-id,' + browser(0) }, { scopes: await ownerScopeFor('staff-id') + ',' + await ownerScopeFor(browser(0)) }]) {
+    w.f.sql.exec('DELETE FROM noah_rank_rollups');
+    const db = { prepare: sql => w.f.db.prepare(sql), batch: statements => w.f.db.batch(statements) };
+    assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => now, operators }), { counted: 2 });
+    assert.deepEqual(counts(), people([2, 2], [3, 1]));
+  }
+});
+
 void test('画面を開くたびには数えない。同じ回は 1 回だけで、同時の要求でも 1 つだけが数える。次の回になったら数え直す', async t => {
   const { w, connect, counts, now } = await ranked(t, 2);
   connect('user-a', 1, now - DAY);
@@ -128,6 +143,70 @@ void test('途中で止まった回の数は読まない。10 分たてば、ほ
   await rollupNoahRankIfDue({ db: fresh(), now: () => now + 2 * DAY });
   assert.deepEqual(counts(), {});
   assert.equal(w.f.sql.prepare('SELECT COUNT(*) AS n FROM noah_rank_counts').get().n, 0);
+});
+
+void test('途中で失敗した時と、ほかの要求が数えている時は、同じ実行環境でも、10 分後にもう一度試す。数え終えたら、同じ回は聞き直さない', async t => {
+  const { w, connect, counts, now } = await ranked(t, 1);
+  connect('user-a', 1, now - DAY);
+  const at = noahRankSlot(now).startsAt + 1000;
+  let fail = true, asked = 0;
+  const db = { prepare: sql => { asked += 1; if (fail && /GROUP BY family_key/.test(sql)) throw Error('一時的な失敗'); return w.f.db.prepare(sql); }, batch: statements => w.f.db.batch(statements) };
+  await assert.rejects(rollupNoahRankIfDue({ db, now: () => at }), /一時的な失敗/);
+  fail = false;
+  // 10 分たつまでは、DB に聞かない。
+  const before = asked;
+  assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + NOAH_RANK.retryMs - 1 }), { counted: null });
+  assert.equal(asked, before);
+  assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + NOAH_RANK.retryMs }), { counted: 1 });
+  assert.deepEqual(counts(), people([1, 1]));
+  const done = asked;
+  for (const minutes of [21, 60, 300]) assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + minutes * 60_000 }), { counted: null });
+  assert.equal(asked, done, '数え終えた実行環境は、同じ回に聞き直さない');
+  // ほかの要求が数えている（そして、途中で止まった）時: 待っていた実行環境も、10 分後に自分でやり直せる。
+  const next = noahRankSlot(now).startsAt + 6 * HOUR + 1, other = { prepare: sql => w.f.db.prepare(sql), batch: statements => w.f.db.batch(statements) };
+  w.f.sql.prepare("UPDATE noah_rank_rollups SET slot=?, started_at=? WHERE id='connected'").run(noahRankSlot(next).slot, next);
+  assert.deepEqual(await rollupNoahRankIfDue({ db: other, now: () => next + 5000 }), { counted: null });
+  assert.deepEqual(await rollupNoahRankIfDue({ db: other, now: () => next + 5000 + NOAH_RANK.retryMs }), { counted: 1 });
+});
+
+void test('長く止まっていた要求が後から動いても、数え終えた回の行を消さず、書き直さない。次の回が始まっていたら、切り替えない', async t => {
+  // 止まる所: 行を消す前・行を書く前・切り替える前。その間に、ほかの要求が、同じ回をやり直し終えるか、次の回を数え終える。
+  for (const stopAt of ['delete', 'insert', 'switch']) for (const later of [NOAH_RANK.retryMs, 6 * HOUR]) {
+    const name = stopAt + ' ' + String(later), { w, connect, counts, now } = await ranked(t, 1);
+    for (let n = 0; n < 1200; n++) w.f.sql.prepare(`INSERT INTO noah_connections(id,owner_id,family_key,agent_id,digest,request_sha256,connect_json,connect_sha256,plan_sha256,place,state,consent_json,price_json,cost_taps,cost_typed,revision,created_at,updated_at,connected_at)
+      VALUES(?,?,?,?,?,?,'{}',?,?,'provider','connected','{}','{}',0,0,1,?,?,?)`).run(uuid(5000 + n), 'user-a', 'fam-' + n, 'fam-' + n, 'digest', ...Array(3).fill('a'.repeat(64)), now - DAY, now - DAY, now - DAY);
+    connect('user-b', 1, now - DAY);
+    const at = noahRankSlot(now).startsAt + 1000, seen = [];
+    const other = async () => {
+      const fresh = { prepare: sql => w.f.db.prepare(sql), batch: statements => w.f.db.batch(statements) };
+      assert.deepEqual(await rollupNoahRankIfDue({ db: fresh, now: () => at + later }), { counted: 1201 }, name);
+    };
+    const written = () => w.f.sql.prepare('SELECT slot, family_key, people FROM noah_rank_counts ORDER BY slot, family_key').all().map(row => ({ ...row }));
+    let stopped = false, after;
+    const stop = async kind => { if (stopped || kind !== stopAt) return; stopped = true; await other(); after = { counts: counts(), rows: written() }; };
+    const kinds = new WeakMap();
+    const slow = {
+      prepare: sql => { const statement = w.f.db.prepare(sql), kind = sql.startsWith('DELETE FROM noah_rank_counts WHERE slot = ?') ? 'delete' : sql.startsWith('INSERT INTO noah_rank_counts') ? 'insert' : sql.startsWith('UPDATE noah_rank_rollups') ? 'switch' : '';
+        return { bind: (...args) => { const bound = statement.bind(...args); kinds.set(bound, kind); if (kind !== 'delete') return bound;
+          return { run: async () => { await stop('delete'); return bound.run(); } }; } }; },
+      batch: async statements => { await stop(kinds.get(statements[0])); const result = await w.f.db.batch(statements); if (stopped) seen.push((await readNoahRankPeople(w.f.db)).size); return result; },
+    };
+    await rollupNoahRankIfDue({ db: slow, now: () => at });
+    assert.ok(stopped, name);
+    assert.equal(Object.keys(after.counts).length, 1201, name);
+    assert.ok(seen.every(size => size === 1201), name + ': 途中で、一覧が読む行が減った ' + seen.join(','));
+    assert.deepEqual(counts(), after.counts, name);
+    assert.deepEqual(written(), after.rows, name + ': 遅れた要求が、行を足したり消したりした');
+    assert.equal(w.f.sql.prepare('SELECT ready_slot FROM noah_rank_rollups').get().ready_slot, noahRankSlot(at + later).slot, name);
+  }
+  // 同じ回を、ほかの要求が受け持ち直して、まだ数えている途中: 遅れた要求は、途中の数を一覧に出さない。
+  const { w, connect, now } = await ranked(t, 1), at = noahRankSlot(now).startsAt + 1000;
+  connect('user-a', 1, now - DAY);
+  await rollupNoahRankIfDue({ now: () => at, db: { prepare: sql => w.f.db.prepare(sql), batch: async statements => {
+    w.f.sql.prepare('UPDATE noah_rank_rollups SET started_at = ?').run(at + NOAH_RANK.retryMs);
+    return w.f.db.batch(statements);
+  } } });
+  assert.deepEqual({ ...w.f.sql.prepare('SELECT ready_slot, (SELECT COUNT(*) FROM noah_rank_counts) AS written FROM noah_rank_rollups').get() }, { ready_slot: null, written: 0 });
 });
 
 void test('何も入っていない DB に migration を 2 回流しても、定義が変わらない。足すだけ', async t => {
@@ -262,6 +341,32 @@ void test('並びの印に、並べ方の名前と順位が入る。並びか順
   // おすすめ順・出た順・この 1 か月の印と中身は、集計の表があっても、数が変わっても、同じ。
   assert.deepEqual({ hot: (await get('order=hot')).nextCursor, fresh: (await get('order=new')).nextCursor, month: (await get('order=month')).nextCursor }, before);
   assert.ok((await get('order=hot')).items.every(card => !('rank' in card)));
+});
+
+void test('検索・ジャンル・提供元で絞っている時は、並びはランキングの順のままで、順位の数字は出さない。絞っていない時だけ出す', async t => {
+  const { put, get } = await api(t);
+  put({ 'fam-7': 9, 'fam-3': 5, 'fam-20': 2 });
+  const all = await get('order=rank');
+  assert.deepEqual(all.items.slice(0, 4).map(card => card.rank ?? null), [1, 2, 3, null]);
+  const top = all.items.slice(0, 3).map(card => card.id);
+  for (const filter of ['q=documents', 'source=github', 'topic=' + all.items[0].topic]) {
+    const page = await get('order=rank&' + filter);
+    assert.deepEqual(page.items.slice(0, 3).map(card => card.id), top, filter);
+    assert.ok(page.items.every(card => !('rank' in card)), filter);
+  }
+  // 空白だけの検索は、絞っていないのと同じ。
+  assert.equal((await get('order=rank&q=%20')).items[0].rank, 1);
+});
+
+void test('並びが同じでも、ほかの並べ方の続きには使えない（並びの印に、並べ方の名前が入る）', async t => {
+  const { get } = await api(t);
+  const pages = Object.fromEntries(await Promise.all(['rank', 'new'].map(async order => [order, await get('source=github&order=' + order)])));
+  assert.deepEqual(pages.rank.items.map(card => card.id), pages.new.items.map(card => card.id), '並びは同じ');
+  assert.ok(pages.rank.nextCursor && pages.new.nextCursor);
+  for (const [order, other] of [['rank', 'new'], ['new', 'rank']]) {
+    assert.equal((await get('source=github&order=' + order + '&cursor=' + pages[order].nextCursor)).status, 200);
+    assert.equal((await get('source=github&order=' + order + '&cursor=' + pages[other].nextCursor)).status, 409);
+  }
 });
 
 void test('集計の表がまだ無い本番でも、一覧は止まらない。ランキングは順位なしで id の順。ほかの並べ方の返事は 1 文字も変わらない', async t => {

@@ -92,9 +92,11 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       const all = homeRequest ? [...home.filter(isAkiraDemo), ...home.filter(entry => !isAkiraDemo(entry))] : home;
       // A changed ranking or account must never silently skip an unseen card.
       // 言葉を変えた時も続きの頁をずらさない（仕様書 251 の 1.1）。言葉の指定が無い時は、今と同じ印（配る途中の続きの頁を切らない）。
-      // 「ランキング」の時は、カードに出す順位も印に入れる（並びが同じでも順位が変わったら、続きの頁で読み直しを知らせる）。ほかの並べ方の印は、今と同じ。
-      const ranks = order === 'rank' ? noahRankNumbers(all) : new Map<string, number>();
-      const rankMark = order === 'rank' ? [all.map(e => ranks.get(e.card.feedbackId ?? e.card.id) ?? 0)] : [];
+      // 順位の数字は、絞っていない時だけ出す。検索・ジャンル・提供元で絞った中の順位は、全体の順位と読みまちがえるので出さない（並びは、ランキングの順のまま）。
+      // 出す時は、カードに出す順位も印に入れる（並びが同じでも順位が変わったら、続きの頁で読み直しを知らせる）。ほかの並べ方の印は、今と同じ。
+      const showRanks = order === 'rank' && !searching && !source && !topic;
+      const ranks = showRanks ? noahRankNumbers(all) : new Map<string, number>();
+      const rankMark = showRanks ? [all.map(e => ranks.get(e.card.feedbackId ?? e.card.id) ?? 0)] : [];
       const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,homeRequest,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id),...rankMark]));
       const fingerprint=await fingerprintOf(owner);
       const [position,previous]=cursor.split('.');

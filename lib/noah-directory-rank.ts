@@ -3,6 +3,7 @@
  * 直近 30 日（候補）につないだ人の数を、系列ごとに数えて、表（drizzle/0143_noah_rank_counts.sql）に置く。
  * - 画面を開くたびには数えない。1 日に数回（候補: 6 時間ごと）、その回の 1 つの要求だけが数える（lib/noah-boards-store.ts の rollupIfDue と同じ作り）。
  * - 同じ人が同じ Agent に 2 回つないでも 1 人。運営者（登録した ID と本人の印）の接続は数えない。
+ * - 数えるのは、サインインした人だけ。ブラウザだけの本人（noah-browser:。lib/noah-browser-quota.ts）は、Cookie を捨てるだけで何人でも作れるので数えない。
  * - 表に置くのは数だけ。人の ID は置かない。人の順位は作らない（Agent の順位だけ）。値段の順も作らない（R-noah-home-12）。
  * - 一覧は、数え終えた回の行だけを読む。数えている途中の数や、途中で止まった回の数は読まない。
  */
@@ -31,8 +32,9 @@ export function noahRankSlot(now: number): { slot: string; startsAt: number } {
 
 const marks = (count: number) => Array.from({ length: count }, () => '?').join(',');
 const chunk = <T>(values: readonly T[], size: number) => Array.from({ length: Math.ceil(values.length / size) }, (_, index) => values.slice(index * size, (index + 1) * size));
-// この実行環境が、その回をもう試した DB（数えた・ほかの要求が数えた・表がまだ無い、のどれでも）。同じ回の間は、DB に聞き直さない。
-const tried = new WeakMap<object, string>();
+// この実行環境が、その回をもう試した DB。again は、もう一度試してよくなる時刻。
+// この実行環境が数え終えたら、同じ回の間は聞き直さない。失敗した・ほかの要求が数えている・表がまだ無い時は、retryMs の後に、もう一度試す。
+const tried = new WeakMap<object, { slot: string; again: number }>();
 
 /**
  * 数え直す時が来ていれば、数える。一覧を返した後（waitUntil）で呼ぶ。数えなかった時は counted が null。
@@ -40,8 +42,9 @@ const tried = new WeakMap<object, string>();
  */
 export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{ counted: number | null }> {
   const { db } = deps, at = (deps.now ?? Date.now)(), { slot, startsAt } = noahRankSlot(at);
-  if (tried.get(db) === slot) return { counted: null };
-  tried.set(db, slot);
+  const last = tried.get(db);
+  if (last?.slot === slot && at < last.again) return { counted: null };
+  tried.set(db, { slot, again: at + NOAH_RANK.retryMs });
   const prepare = (sql: string, ...args: (string | number)[]) => db.prepare(sql).bind(...args);
   // その回の 1 つ目の要求だけが数える。数え終えていない回は、始めてから retryMs たてば、ほかの要求がやり直せる（途中で止まった時のため）。
   const claimed = await prepare(`INSERT INTO noah_rank_rollups(id, slot, started_at) VALUES('connected', ?, ?)
@@ -52,7 +55,8 @@ export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{
   if (!claimed) return { counted: null };
 
   const from = startsAt - NOAH_RANK.windowDays * DAY_MS;
-  const WINDOW = 'connected_at >= ? AND connected_at < ?';
+  // 数える接続の条件（下の 3 つの問い合わせの全部に効く）: 期間の中で、サインインした本人の物。
+  const WINDOW = "connected_at >= ? AND connected_at < ? AND owner_id NOT LIKE 'noah-browser:%'";
   // 系列ごとの、つないだ人（接続が通った本人）の数。同じ人の 2 回目は数えない（DISTINCT）。
   const totals = (await prepare(`SELECT family_key AS family, COUNT(DISTINCT owner_id) AS people FROM noah_connections WHERE ${WINDOW} GROUP BY family_key`, from, startsAt)
     .all<{ family: string; people: number }>()).results;
@@ -72,17 +76,25 @@ export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{
   }
   const counts = totals.map(row => ({ family: row.family, people: Number(row.people) - (minus.get(row.family) ?? 0) })).filter(row => row.people >= 1);
 
+  // 書いてよいのは、その回を今も自分が受け持っていて、まだ数え終わっていない間だけ。長く止まっていた要求が後から動いても、
+  // ほかの要求が受け持ち直した回・数え終えた回・次の回の行を、消したり書き直したりしない。確かめるのは、書き込みと同じ 1 文の中。
+  // 受け持ちの印は started_at（受け持つたびに変わる。次の回が始まった時も、同じ回をやり直す時も）。
+  const MINE = "EXISTS (SELECT 1 FROM noah_rank_rollups WHERE id = 'connected' AND started_at = ? AND ready_slot IS NOT ?)";
+  const mine = [at, slot] as const;
   // 前に途中で止まった、同じ回の行を消してから書く（やり直しても、行が残らない）。
-  await prepare('DELETE FROM noah_rank_counts WHERE slot = ?', slot).run();
-  const writes = chunk(counts, 30).map(part => prepare(`INSERT INTO noah_rank_counts(slot, family_key, people) VALUES ${part.map(() => '(?, ?, ?)').join(',')}`,
-    ...part.flatMap(row => [slot, row.family, row.people])));
+  await prepare(`DELETE FROM noah_rank_counts WHERE slot = ? AND ${MINE}`, slot, ...mine).run();
+  if (!await prepare(`SELECT 1 AS mine WHERE ${MINE}`, ...mine).first()) return { counted: null };
+  const writes = chunk(counts, 500).map(part => prepare(`INSERT INTO noah_rank_counts(slot, family_key, people)
+    SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?) WHERE ${MINE}`,
+  slot, JSON.stringify(part.map(row => [row.family, row.people])), ...mine));
   for (const part of chunk(writes, 40)) await db.batch(part);
   // 数え終えた回を、一覧が読む回にする（1 回の書き込みで切り替わる）。切り替わった時だけ、古い回の行を消す。
-  // 数えている間に次の回が始まっていたら（slot が変わっていたら）、切り替えない（新しい回の数え直しに任せる）。
+  // 数えている間に、次の回が始まっていたら・ほかの要求が受け持ち直していたら、切り替えない（新しい方の数え直しに任せる）。
   await db.batch([
-    prepare("UPDATE noah_rank_rollups SET ready_slot = ? WHERE id = 'connected' AND slot = ?", slot, slot),
+    prepare("UPDATE noah_rank_rollups SET ready_slot = ? WHERE id = 'connected' AND started_at = ?", slot, at),
     prepare("DELETE FROM noah_rank_counts WHERE slot <> ? AND EXISTS (SELECT 1 FROM noah_rank_rollups WHERE id = 'connected' AND ready_slot = ?)", slot, slot),
   ]);
+  tried.set(db, { slot, again: Infinity });
   return { counted: counts.length };
 }
 
