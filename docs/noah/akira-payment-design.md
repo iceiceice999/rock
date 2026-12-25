@@ -561,6 +561,9 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 
 ## 8. 決済会社とのつなぎ（Stripe）
 
+2026-12-25 追記: 決済の会社は差し替えられる（型は `lib/noah-akira-provider.ts`）。外の会社に頼むのは現金の出し入れだけで、帳簿と分け方の計算は自前で持つ（R-noah-payments-09）。下の表は、その型の 1 つの実装（Stripe）の話で、**本番では使わない**（R-noah-payments-02）。
+本物のお金（`live`）を開ける前の条件: ① 決済の会社との契約が済んでいる（R-noah-payments-06）。② その会社の実装を足し、`lib/noah-akira-server.ts` の `akiraProviderFor` と知らせの署名の確かめ方を替えてある。それまでは、`live` の設定を入れても、決済の会社の部品は作られない（仮の決め）。
+
 今ある通信の部品（`shared/stripe.mjs` の `stripeRequest`・`verifyStripeSignature`）を使います。API の版は、今の固定の値（`lib/sky-stripe.ts` の `SKY_STRIPE_API_VERSION`）です。**書く前に、その版の Stripe の資料で、下の表の形を確かめます。違っていたら資料に合わせ、違いを報告に書きます。**
 
 | する事 | 使う物 | 冪等キー |

@@ -1,4 +1,4 @@
-// 決済の会社を差し替えられる形（W-noah-payments-2・R-noah-payments-02）。同じ流れを、Stripe の実装と、にせの会社の両方で通し、帳簿の行が同じ事を確かめる。
+// 決済の会社を差し替えられる形（W-noah-payments-2・R-noah-payments-02・06・09）。同じ流れを、Stripe の実装と、にせの会社の両方で通し、帳簿の行が同じ事を確かめる。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,7 +6,7 @@ import { akiraFixture } from './fixtures/noah/akira.mjs';
 import { fakeProvider, stripeWire } from './fixtures/noah/akira-provider.mjs';
 import { createNoahAkiraCollect, createNoahAkiraWebhook } from '../lib/noah-akira-collect.ts';
 import { createNoahAkiraPayout } from '../lib/noah-akira-payout.ts';
-import { akiraStripe, readAkiraStripeNotice } from '../lib/noah-akira-stripe.ts';
+import { akiraStripe, readAkiraStripeConfig, readAkiraStripeNotice } from '../lib/noah-akira-stripe.ts';
 import { akiraSameMoney } from '../lib/noah-akira-provider.ts';
 
 const RULES = JSON.stringify({ takeBps: 0, pspBearer: 'creator', portDayOnly: false, payoutOpen: true });
@@ -214,6 +214,64 @@ void test('a Stripe dispute in dollars has no yen amount', async () => {
   const read = (extra) => { side.state.disputes.set('dp_1', { id: 'dp_1', livemode: false, status: 'lost', amount: 8_000, payment_intent: null, ...extra }); return side.provider.readDispute('dp_1'); };
   assert.equal((await read({ currency: 'usd' })).amountMinor, null);
   assert.equal((await read({ currency: 'jpy' })).amountMinor, 8_000);
+  assert.equal((await read({})).amountMinor, null, '通貨の印が無い額も、円と読まない');
+});
+
+/** 知らせを、入口（webhook）から流す。返すのは答えの番号。 */
+const webhookTo = (collect) => {
+  const hook = createNoahAkiraWebhook({ secret: 'fixture', verify: async () => {}, collect: () => collect });
+  return async (event) => (await hook(new Request('https://noah.test/api/noah/akira/webhook', { method: 'POST', body: JSON.stringify(event) }))).status;
+};
+
+void test('a Stripe dispute is booked for both shapes of its number, and no other shape is asked for', async (t) => {
+  const books = [];
+  for (const id of ['dp_1', 'du_1']) {
+    const side = viaStripe(), w = world(t, side), statement = await sale(w), send = webhookTo(w.collect);
+    await w.collect.collectStatement(statement.id);
+    side.dispute(statement.id, 'lost', id);
+    assert.deepEqual([await send(side.notices.dispute(id, false)), await send(side.notices.dispute(id, true))], [200, 200], id);
+    const book = ledger(w.f);
+    assert.deepEqual(book.entries.map((row) => [row.kind, row.reference]).at(-1), ['dispute_open', `dispute:${id}`]);
+    assert.equal((await w.f.store.person('payer')).restricted, true);
+    books.push({ ...book, entries: book.entries.map((row) => ({ ...row, reference: row.reference.replace(id, '<claim>') })) });
+  }
+  assert.deepEqual(books[1], books[0]);
+  const asked = [], provider = akiraStripe({ secretKey: 'sk_test_ProviderFixtureOnly', realm: 'test', origin: 'https://noah.test' }, async (url) => { asked.push(url); return Response.json({}); });
+  for (const id of ['dx_1', 'ch_1', 'du1', 'DU_1', 'du_1/close', 'du_1?x=1', ' du_1', '']) await assert.rejects(provider.readDispute(id), { status: 502 }, id);
+  assert.deepEqual(asked, [], '違う形の番号は、会社へ聞く前に断る');
+});
+
+void test('a dispute that is not about an Akira statement is answered with 200 and changes nothing', async (t) => {
+  const side = viaStripe(), w = world(t, side), statement = await sale(w), send = webhookTo(w.collect);
+  await w.collect.collectStatement(statement.id);
+  const before = ledger(w.f), base = { livemode: false, status: 'lost', currency: 'jpy', amount: 8_000, balance_transactions: [] };
+  const intents = { du_none: null, du_unmarked: { id: 'pi_other', metadata: {} }, dp_unknown: { id: 'pi_other', metadata: { akira_statement: 'not-ours' } } };
+  for (const [id, intent] of Object.entries(intents)) {
+    side.state.disputes.set(id, { ...base, id, payment_intent: intent });
+    assert.deepEqual([await send(side.notices.dispute(id, false)), await send(side.notices.dispute(id, true))], [200, 200], id);
+  }
+  assert.deepEqual(ledger(w.f), before);
+  assert.equal((await w.f.store.person('payer')).restricted, false);
+});
+
+void test('a dispute fee in another currency is never booked as yen', async (t) => {
+  const side = viaFake(), w = world(t, side), statement = await sale(w);
+  await w.collect.collectStatement(statement.id);
+  const ref = side.dispute(statement.id, 'needs_response');
+  Object.assign(side.state.disputes.get(ref), { currency: 'usd', feeMinor: 1_500 });
+  await w.collect.handleEvent(side.notices.dispute(ref, false));
+  const entry = w.f.sql.prepare("SELECT id, note FROM noah_akira_entries WHERE kind='dispute_open'").get();
+  assert.equal(entry.note, 'fee_unconfirmed');
+  assert.ok(w.f.sql.prepare('SELECT amount_minor FROM noah_akira_moves WHERE entry_id=?').all(entry.id).every((row) => row.amount_minor !== 1_500));
+});
+
+void test('the Stripe implementation is never built for real money, even with every live setting', () => {
+  const env = (kind) => ({ SKY_STRIPE_SECRET_KEY: `sk_${kind}_ProviderFixtureOnly`, SKY_PAYMENT_ORIGIN: 'https://noah.test' });
+  assert.throws(() => readAkiraStripeConfig(env('live'), 'live'), { status: 503 });
+  assert.equal(readAkiraStripeConfig(env('test'), 'test').realm, 'test');
+  // 動く側で Stripe の実装を作るのは、この設定を通る 1 か所だけ。
+  const server = readFileSync(new URL('../lib/noah-akira-server.ts', import.meta.url), 'utf8');
+  assert.deepEqual(server.match(/akiraStripe\(.*/gu), ['akiraStripe(readAkiraStripeConfig(config, realm));']);
 });
 
 void test('a Stripe fee charged in dollars is never booked as yen', async (t) => {

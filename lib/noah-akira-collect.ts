@@ -4,7 +4,7 @@
  * 請求の番号は、確定の前に保存する。結果が分からない時は、送り直さずに unknown にする（R18）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { akiraLedgerMoney, akiraSameMoney, type AkiraNotice, type AkiraNoticeVerifier, type AkiraProvider, type AkiraProviderPayment } from './noah-akira-provider.ts';
+import { AKIRA_LEDGER_CURRENCY, akiraLedgerMoney, akiraSameMoney, type AkiraNotice, type AkiraNoticeVerifier, type AkiraProvider, type AkiraProviderPayment } from './noah-akira-provider.ts';
 import { verifyAkiraStripeNotice } from './noah-akira-stripe.ts';
 import type { AkiraCollectionRow, NoahAkiraStore } from './noah-akira-store.ts';
 
@@ -392,7 +392,9 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraPro
     // 不審請求の知らせが、入金の知らせより先に来る事がある。先に集金を読み直して、入金を書く。
     // それでも入金が決まらない時（実費が読めないなど）は、帳簿が断る。誤りを入口まで伝えて、送り直しを待つ。
     await statementCollections(dispute.statementId);
-    const opened = { statementId: dispute.statementId, disputeRef: dispute.id, feeMinor: dispute.feeMinor, actor: provider.id };
+    // 帳簿と違う通貨の手数料は、足さない（確かめ待ちの印 fee_unconfirmed が付く）。
+    const feeMinor = dispute.currency === AKIRA_LEDGER_CURRENCY ? dispute.feeMinor : null;
+    const opened = { statementId: dispute.statementId, disputeRef: dispute.id, feeMinor, actor: provider.id };
     const outcome = dispute.status === 'won' || dispute.status === 'lost' ? dispute.status : null;
     if (notice.kind === 'dispute_opened' || !outcome) {
       // 同じ不審請求の行がもうあれば、書けている（1 回目の後に手数料が変わると、帳簿は「違う内容」と断る）。送り直させない。

@@ -1,9 +1,9 @@
 /**
  * アキラ決済と決済会社（Stripe）の通信だけ（task 213）。設計: docs/noah/akira-payment-design.md の 8 章。
  * 決済の会社の型（lib/noah-akira-provider.ts）の、1 つの実装。Stripe に固有の事は、この file の外に出さない。
+ * 本番では使わない（R-noah-payments-02）。live の設定は readAkiraStripeConfig が断る。
  * - 全部の書き込みに、冪等キーを付ける（R18）。答えは、番号の形・livemode・額・通貨を確かめてから返す。
- * - 鍵は realm と同じ種類だけ（test は sk_test_/rk_test_、live は sk_live_/rk_live_）。live の realm は、
- *   NOAH_AKIRA_LIVE=approved の時だけ作られる（lib/noah-akira-config.ts の parseAkiraFlags）。
+ * - 鍵は realm と同じ種類だけ（test は sk_test_/rk_test_、live は sk_live_/rk_live_）。
  * - 名前・メール・本人の ID・カードの番号を送らない・返さない・保存しない（R19）。決済会社の文を返さない。
  */
 import { stripeRequest, StripeTransportError, verifyStripeSignature } from '../shared/stripe.mjs';
@@ -24,9 +24,9 @@ function bad(): never {
   throw new SkyPaymentError(PROVIDER_ERROR, 502);
 }
 
-function idOf(value: unknown, prefix: string): string {
+function idOf(value: unknown, ...prefixes: string[]): string {
   const id = typeof value === 'string' ? value : value && typeof value === 'object' ? (value as Json).id : null;
-  if (typeof id !== 'string' || !id.startsWith(prefix) || id.length > 255 || !/^[A-Za-z0-9_]+$/u.test(id)) bad();
+  if (typeof id !== 'string' || !prefixes.some(prefix => id.startsWith(prefix)) || id.length > 255 || !/^[A-Za-z0-9_]+$/u.test(id)) bad();
   return id;
 }
 
@@ -43,16 +43,11 @@ function yenOnly(currency: AkiraCurrency) {
   if (currency !== AKIRA_LEDGER_CURRENCY) throw new SkyPaymentError('この通貨の支払いは、まだ扱えません。', 409);
 }
 
-/** 決済会社の答えの額を、円と読んでよいか。印が無い答えは円と読む（送る額が円だけのため）。円でない印が付いた答えは、円と読まない。 */
-function readsAsYen(value: Json | null): boolean {
-  return value?.currency === undefined || value.currency === AKIRA_LEDGER_CURRENCY;
-}
-
-/** 実費の額。円でない印が付いた額（決済会社の残高がドルの時など）は、読めない事にする。円として足さない。印が無い額は円と読む。 */
+/** 実費の額。円でない印が付いた額（決済会社の残高がドルの時など）は、読めない事にする。円として足さない。通貨の印が無い額も、円と読まない。 */
 function yenFee(value: unknown): number | null {
   const transaction = object(value);
   const fee = transaction?.fee;
-  if (!readsAsYen(transaction)) return null;
+  if (transaction?.currency !== AKIRA_LEDGER_CURRENCY) return null;
   return typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0 ? fee : null;
 }
 
@@ -86,7 +81,9 @@ export function akiraFailureCode(intent: Json): string {
   return FAILURES.has(code) ? code : 'other';
 }
 
+/** 環境の値から、この実装の設定を作る。本物のお金（live）では作らない。開ける前に、契約した会社の実装へ替える（R-noah-payments-02・06）。 */
 export function readAkiraStripeConfig(env: Record<string, unknown>, realm: AkiraRealm): AkiraStripeConfig {
+  if (realm === 'live') throw new SkyPaymentError(CONFIG_ERROR, 503);
   const secretKey = env.SKY_STRIPE_SECRET_KEY;
   const origin = env.SKY_PAYMENT_ORIGIN;
   if (typeof secretKey !== 'string' || typeof origin !== 'string') throw new SkyPaymentError(CONFIG_ERROR, 503);
@@ -325,9 +322,9 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       return transferOf(await call(`/v1/transfers/${idOf(transferRef, 'tr_')}`, 'GET'));
     },
 
-    /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。円でない額は null。 */
+    /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。円の印の無い額は null。番号は du_ と dp_ の 2 つの形がある。 */
     async readDispute(disputeId: string) {
-      const dispute = await call(`/v1/disputes/${idOf(disputeId, 'dp_')}`, 'GET', { 'expand[0]': 'payment_intent' });
+      const dispute = await call(`/v1/disputes/${idOf(disputeId, 'du_', 'dp_')}`, 'GET', { 'expand[0]': 'payment_intent' });
       checkLive(dispute);
       const transactions = Array.isArray(dispute.balance_transactions) ? dispute.balance_transactions : null;
       let feeMinor: number | null = null;
@@ -339,7 +336,8 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       return {
         id: dispute.id as string,
         status: typeof dispute.status === 'string' ? dispute.status : 'unknown',
-        amountMinor: typeof dispute.amount === 'number' && readsAsYen(dispute) ? dispute.amount : null,
+        currency: AKIRA_LEDGER_CURRENCY,
+        amountMinor: typeof dispute.amount === 'number' && dispute.currency === AKIRA_LEDGER_CURRENCY ? dispute.amount : null,
         paymentRef: intent ? idOf(intent.id, 'pi_') : optionalId(dispute.payment_intent, 'pi_'),
         statementId: intent ? metadataOf(intent).statementId : null,
         feeMinor,

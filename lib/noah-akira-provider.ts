@@ -1,5 +1,10 @@
 /**
- * アキラ決済の、決済の会社の型（W-noah-payments-2。決まり: docs/precedents/rulings/noah-payments.md の R-noah-payments-02）。
+ * アキラ決済の、決済の会社の型（W-noah-payments-2。決まり: R-noah-payments-02・06・09）。
+ *
+ * 線は、現金の出し入れで切る（R-noah-payments-09）。会社に頼むのは、下の 5 つだけ。帳簿の行・分け方・手数料の持ち方は、自前の側
+ * （noah-akira-store・noah-akira・noah-akira-collect・noah-akira-payout）で決め、この型の実装には書かない。
+ * 本番で使う会社は、まだ無い。Stripe の実装は、型の 1 つの見本と試験のために残し、本番では使わない（R-noah-payments-02）。
+ * 会社との契約が済むまで、本物のお金を動かす機能は開けない（R-noah-payments-06）。
  *
  * 集金（noah-akira-collect）・払い出し（noah-akira-payout）・入口（noah-akira-api）は、この型だけを見る。会社の名前・番号の形・通知の形は、
  * 型の実装（今は lib/noah-akira-stripe.ts の 1 つ）の中に閉じる。会社を替える時は、実装を 1 つ足して、akiraProviderFor の行を替える。
@@ -14,7 +19,7 @@
  * - 結果を受け取る: verifyNotice（署名）・readNotice（会社ごとの知らせを、同じ形に直す）
  *
  * お金は、通貨の印と、最小の単位の整数で持つ（円は 1 円、ドルは 1 セント）。帳簿の表は今、円だけを受け付ける（表の CHECK）。
- * 通貨の印を必ず付けるのは、円とドルの額を取り違えないため。帳簿と違う通貨の答えは、入金にしない（R-company-role-06）。
+ * 通貨の印を必ず付けるのは、円とドルの額を取り違えないため。帳簿と違う通貨の答えは、入金にしない（R-company-role-06・R-company-role-09）。
  *
  * 帳簿の道の名前（stripe_card・stripe_bank・stripe_connect。lib/noah-akira.ts の AKIRA_RAILS）は、表の CHECK にある昔からの名前。
  * 意味は「カード」「銀行振込」「受取先への送金」で、会社の名前としては読まない。会社が 1 つ増えて、どの会社の行かを分ける時は、列を足す。
@@ -55,9 +60,9 @@ export type AkiraProviderPayment = AkiraMoney & {
   failure: string | null;
 };
 export type AkiraProviderTransfer = AkiraMoney & { id: string; destination: string | null; reversed: boolean };
-/** 額は帳簿の通貨。ほかの通貨の実費は null にする。 */
+/** currency は amountMinor と feeMinor の両方の通貨。この通貨と読めない額は null にする。 */
 export type AkiraProviderDispute = {
-  id: string; status: string; amountMinor: number | null; paymentRef: string | null; statementId: string | null; feeMinor: number | null;
+  id: string; status: string; currency: AkiraCurrency; amountMinor: number | null; paymentRef: string | null; statementId: string | null; feeMinor: number | null;
 };
 
 /** 会社ごとの知らせを直した、同じ形。中身は信じない（番号で読み直して決める。R1）。 */

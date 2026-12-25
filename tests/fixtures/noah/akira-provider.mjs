@@ -56,7 +56,7 @@ export function fakeProvider({ realm = 'test', currency = 'jpy' } = {}) {
     dispute: (ref, closed) => ({ about: 'claim', claim: ref, closed }),
     real: (event) => ({ ...event, real: true }),
   };
-  const dispute = (statementId, status) => { state.disputes.set('claim-1', { id: 'claim-1', status, amountMinor: 8_000, paymentRef: null, statementId, feeMinor: 0 }); return 'claim-1'; };
+  const dispute = (statementId, status) => { state.disputes.set('claim-1', { id: 'claim-1', status, currency, amountMinor: 8_000, paymentRef: null, statementId, feeMinor: 0 }); return 'claim-1'; };
   const disputeFee = (ref, fee) => { state.disputes.get(ref).feeMinor = fee; };
   return { provider, state, complete, notices, dispute, disputeFee };
 }
@@ -112,10 +112,10 @@ export function stripeWire() {
     dispute: (ref, closed) => ({ type: `charge.dispute.${closed ? 'closed' : 'created'}`, livemode: false, data: { object: { id: ref } } }),
     real: (event) => ({ ...event, livemode: true }),
   };
-  const dispute = (statementId, status) => {
+  const dispute = (statementId, status, id = 'dp_1') => {
     const paid = [...state.payments.values()].find((item) => item.metadata.akira_statement === statementId);
-    state.disputes.set('dp_1', { id: 'dp_1', livemode: false, status, amount: 8_000, payment_intent: view(paid), balance_transactions: [{ fee: 0, currency: 'jpy' }] });
-    return 'dp_1';
+    state.disputes.set(id, { id, livemode: false, status, currency: 'jpy', amount: 8_000, payment_intent: view(paid), balance_transactions: [{ fee: 0, currency: 'jpy' }] });
+    return id;
   };
   const disputeFee = (ref, fee) => { state.disputes.get(ref).balance_transactions = [{ fee, currency: 'jpy' }]; };
   return { state, fetcher, complete, notices, dispute, disputeFee };

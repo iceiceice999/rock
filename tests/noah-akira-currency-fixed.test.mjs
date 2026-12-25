@@ -1,10 +1,11 @@
-// 市場が閉じている間は、支払いは円・日本語のまま（W-company-role-6・R-company-role-06）。
+// 市場が閉じている間は、支払いは円・日本語のまま（W-company-role-6・R-company-role-06・R-company-role-09）。
+// 決済の会社との契約が済むまで、本物のお金を動かす設定が閉じている事も、ここで見る（R-noah-payments-06）。
 // 決済の会社へ渡す通貨の印と、違う通貨の答えを入金にしない事は tests/noah-akira-provider.test.mjs が見る。ここは、まだ見ていない所だけ。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { akiraFixture } from './fixtures/noah/akira.mjs';
 import { akiraStripe } from '../lib/noah-akira-stripe.ts';
-import { parseAkiraFlags } from '../lib/noah-akira-config.ts';
+import { parseAkiraFlags, parseAkiraRules } from '../lib/noah-akira-config.ts';
 import { parseNoahMarketRules } from '../lib/noah-market-config.ts';
 
 void test('the market and the payments stay closed until someone sets them', () => {
@@ -12,6 +13,20 @@ void test('the market and the payments stay closed until someone sets them', () 
   assert.equal(parseAkiraFlags({}).realm, 'test');
   assert.equal(parseNoahMarketRules(undefined).marketOpen, false);
   assert.equal(parseNoahMarketRules('{"marketOpen":"yes"}').marketOpen, false);
+});
+
+void test('with no settings, no request can charge the eSIM monthly fee, collect, pay out or trade', async (t) => {
+  const market = parseNoahMarketRules(undefined);
+  assert.deepEqual([market.marketOpen, market.careOpen], [false, false]);
+  assert.equal(parseAkiraRules(undefined).instantRail, 'akira_test');
+  // eSIM の月額・払い出しに、別の親の切り替えは無い。どれも NOAH_AKIRA が閉じている間は、入口が断る。
+  const f = akiraFixture(t, { flags: parseAkiraFlags({}) });
+  const tables = ['lines', 'statements', 'collections', 'payouts', 'entries'];
+  for (const action of ['plan.accrue', 'line.add', 'close', 'collect', 'collect.due', 'refund', 'payout.run', 'payout.send', 'title.record']) {
+    assert.equal((await f.operator({ action, planKey: 'esim', month: '2026-11' })).status, 404, action);
+  }
+  for (const action of ['method.start', 'pay', 'title.offer']) assert.equal((await f.post('payer', { action })).status, 404, action);
+  for (const name of tables) assert.equal(f.sql.prepare(`SELECT COUNT(*) AS n FROM noah_akira_${name}`).get().n, 0, name);
 });
 
 void test('every form sent to the payment company is in yen and Japanese', async () => {
