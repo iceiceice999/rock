@@ -677,7 +677,7 @@ void test('closing the month while the person pays now: the payment lands in the
     await f.store.addLine({ ownerId: owner, kind: 'cloud_usage', amountMinor: 1_200, reference: `${owner}-a`, label: 'a', month: MONTH });
     await f.store.addLine({ ownerId: owner, kind: 'cloud_usage', amountMinor: 700, reference: `${owner}-b`, label: 'b', month: MONTH });
   }
-  const early = f.sql.prepare("SELECT id FROM noah_akira_statements WHERE owner_id='payer'").get().id;
+  const early = String(f.sql.prepare("SELECT id FROM noah_akira_statements WHERE owner_id='payer'").get().id);
   f.advance(Date.UTC(2027, 0, 2) - f.deps.now());
   // 締めの対象は owner の順（other → payer）。payer の batch の直前に、payer が払い始める。
   const batch = f.db.batch.bind(f.db);

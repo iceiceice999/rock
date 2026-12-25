@@ -281,13 +281,17 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-crew') return eveCrew;
       if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
-      if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
+      if (id === '@/lib/owner-intent' || id === './owner-intent.ts') return load('lib/owner-intent.ts');
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-standing-contract' || id === './noah-standing-contract.ts') return load('lib/noah-standing-contract.ts');
       // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-scam-guard') return load('lib/noah-scam-guard.ts');
       if (id === '@/components/noah-scam-guard') return load('components/noah-scam-guard.tsx');
       if (id === '@/lib/noah-trust') return trustRules;
+      if (id === '@/lib/noah-bunshin') return load('lib/noah-bunshin.ts');
+      if (id === '@/lib/noah-bunshin-client') return load('lib/noah-bunshin-client.ts');
+      if (id === './noah-i18n-bunshin.ts') return load('lib/noah-i18n-bunshin.ts');
+      if (id === '@/components/noah-bunshin-settings') return load('components/noah-bunshin-settings.tsx');
       if (id === '@/lib/noah-i18n-trust') return trustText;
       if (id === '@/components/noah-trust-settings') return load('components/noah-trust-settings.tsx');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');

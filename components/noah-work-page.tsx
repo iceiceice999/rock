@@ -7,6 +7,7 @@ import NoahSchedules from './noah-schedules';
 import NoahScamGuard from './noah-scam-guard';
 import { NoahPortDayNews } from './noah-port-day-line';
 import NoahStandingInbox from './noah-standing-inbox';
+import NoahBunshinInbox from './noah-bunshin-inbox';
 import NoahWorkList from './noah-work-list';
 import NoahWorkspaceInbox from './noah-workspace-inbox';
 import styles from './noah-unified.module.css';
@@ -45,7 +46,7 @@ export default function NoahWorkPage({
         </header>
       )}
       {!results && <NoahScamGuard inbox />}
-      {!results && <>{portDayNews && <NoahPortDayNews />}<NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /></>}
+      {!results && <>{portDayNews && <NoahPortDayNews />}<NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /><NoahBunshinInbox /></>}
       <NoahWorkList
         ownerScope={null}
         refresh={0}
