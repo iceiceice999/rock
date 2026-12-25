@@ -244,7 +244,7 @@ function earnWorld({ person = WRITER, earn = NONE, run = null, reply, locale, mo
     if (url.startsWith('/api/noah/discover')) return { body: { items: [], total: 0 } };
     assert.deepEqual([method, url], ['POST', '/api/noah/standing']);
     world.posts.push({ body, headers });
-    if (world.fail) return { status: 503, body: { error: 'x' } };
+    if (world.fail) return { status: world.fail === true ? 503 : world.fail, body: { error: 'x' } };
     return { body: { open: true, ownerScope: scope, agents: [], messages: [], result: { earn: answer(body) } } };
   } });
   const page = mount === 'wish' ? ui.mount('components/noah-wish-home.tsx#NoahWishView', { wish: '稼ぎたい', helper: null }) : ui.mount('components/eve-earn-plan.tsx#EveEarnInChat', sendId ? { sendId } : {});
@@ -299,6 +299,17 @@ await test('受入 8: 運転の記録が無い時は、「探しています」�
   assert.doesNotMatch(failed.page.text(), DOING);
   assert.match(failed.page.text(), /今は始められませんでした。少し後で、もう一度送ってください。/u);
   assert.equal(failed.saved.has('noah.standing.on'), false);
+  // この人には動かせない時（本人を確かめられない・続けて任せる仕組みが閉じた・その人に開いていない）は、誤りの文も出さない。選び出しは出したまま。
+  for (const status of [400, 401, 404]) {
+    const shut = earnWorld();
+    shut.world.fail = status;
+    await shut.page.flush();
+    await shut.page.tick(60_000);
+    assert.equal(shut.world.posts.length, 1, String(status));
+    assert.doesNotMatch(shut.page.text(), DOING);
+    assert.doesNotMatch(shut.page.text(), /始められませんでした|受け付けました/u);
+    assert.match(shut.page.text(), /電子書籍 × note/u);
+  }
   // 受け付けたが、まだ実行が始まっていない時（順番を待っている）。
   const waiting = earnWorld({ reply: () => 'started' });
   await waiting.page.flush();

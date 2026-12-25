@@ -22,7 +22,8 @@ import styles from './eve-earn-plan.module.css';
 
 /** pick は、読んだ時の 1 問の答え（読み直す時に、同じ選び出しになるように持つ）。 */
 type OpenView = Extract<EveEarnView, { open: true }> & { readAt: number; pick?: string | null };
-type Note = EveEarnResult | 'error';
+/** closed は、この人には動かせない時（本人を確かめられない・続けて任せる仕組みが閉じた・その人に開いていない）。文は出さない。 */
+type Note = EveEarnResult | 'error' | 'closed';
 type Sent = { note: Note; next: OpenView | null };
 const NEED_LABELS: Record<EveEarnNeed, string> = { email: 'メール', phone: '電話番号', address: '住所', bank: '受取口座', identity: '本人確認書類' };
 const SEND_LABELS: Record<EveEarnSend, string> = {
@@ -109,6 +110,8 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
         body: JSON.stringify({ action: 'earn', op, sendId: number, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pick ? { pick } : {}), ...(optionId ? { optionId } : {}) }),
       });
+      // 動かせないだけの時は、誤りとして出さない（選び出しは、出したまま）。
+      if ([400, 401, 404].includes(response.status)) return { note: 'closed', next: null };
       const result = (await response.json().catch(() => null) as { result?: { earn?: EveEarnResult } } | null)?.result?.earn;
       if (!response.ok || !result) throw Error();
       // Noah を開いている間の合図（components/noah-standing-pump.tsx）が、この端末でも動くようにする。
