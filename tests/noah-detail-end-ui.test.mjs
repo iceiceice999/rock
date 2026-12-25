@@ -209,6 +209,28 @@ void test('R-08: a refusal, a failed connection and a retry show the same reason
   assert.equal(endBox(flaky.page).props['data-noah-detail-end'], 'connected');
 });
 
+void test('R-08: when the reply never arrives, pressing the other button sends the same operation again', async () => {
+  for (const [from, to] of [['top', 'bottom'], ['bottom', 'top']]) {
+    let tries = 0;
+    const { ui, page } = open(listed(), { connect: async () => { if (++tries === 1) throw new TypeError('offline'); return { body: CONNECTED }; } });
+    await page.flush();
+    const press = async (place) => {
+      const box = place === 'top' ? topBox(page) : endBox(page);
+      await page.press(connectButton(page, box, place === 'top' ? '接続' : END_LABEL));
+      await page.flush();
+    };
+    await press(from);
+    assert.equal(endBox(page).props['data-noah-detail-end'], 'open', from);
+    same(page, `${from}: no reply`);
+    await press(to);
+    const ids = ui.calls.filter((call) => call.method === 'POST' && call.url === '/api/noah/connect').map((call) => (typeof call.body === 'string' ? JSON.parse(call.body) : call.body).id);
+    assert.equal(ids.length, 2, from);
+    assert.ok(ids[0], from);
+    assert.equal(ids[1], ids[0], from);
+    assert.equal(endBox(page).props['data-noah-detail-end'], 'connected', from);
+  }
+});
+
 void test('R-08: after cutting the connection both buttons offer to connect again; the page keeps one ask link and the bottom button does the same thing', async () => {
   const { ui, page } = open(listed({ connection: { id: 'conn-1', state: 'connected', revision: 1, error: null } }), {
     extra: ({ url, method }) => url === '/api/noah/connect/conn-1' && method === 'POST' ? { body: { id: 'conn-1', state: 'disconnected', revision: 2 } } : null });

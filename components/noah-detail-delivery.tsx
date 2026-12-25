@@ -73,7 +73,7 @@ export default function NoahDetailDelivery({ info, compact = false, here = true 
         <dd title={compact ? example : undefined}>{example || t('まだ分からない')}</dd></div>
       <div data-noah-delivery-where={destination}><dt>{t('受け取る場所')}</dt>
         <dd>{destination === 'work' ? (here ? <>
-          {t('この画面とホームの')}<Link href="/noah#noah-results">{t('成果のタイムライン')}</Link>
+          {t('この画面とホームの')}{compact ? t('成果のタイムライン') : <Link href="/noah#noah-results">{t('成果のタイムライン')}</Link>}
         </> : compact ? t('Noahホームの成果のタイムライン') : <Link href="/noah#noah-results">{t('Noahホームの成果のタイムライン')}</Link>)
           : t(destination === 'none' ? 'Noah の中では受け取れない' :
           destination === 'unknown' ? 'まだ分からない' :

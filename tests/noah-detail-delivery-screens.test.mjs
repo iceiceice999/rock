@@ -233,6 +233,19 @@ void test('W-7: on the swipe card an introduction is never the example, an uncon
   assert.equal(delivery(swipe(swipeCard({ id: guided, pin: PIN })).page).what, `届くものの例${expected}`);
 });
 
+void test('W-7: the narrow form never puts a link in the two lines, wherever the result arrives', () => {
+  const info = { destination: 'work', example: PIN.get, connect: true };
+  for (const here of [true, false]) {
+    const narrow = screen().mount('components/noah-detail-delivery.tsx', { info, compact: true, here });
+    assert.equal(narrow.nodes().filter((node) => node.type === 'a' || node.type === 'button').length, 0, String(here));
+    assert.equal(narrow.find('dt').length, 2);
+    assert.match(narrow.text(), here ? /受け取る場所この画面とホームの成果のタイムライン$/u : /受け取る場所Noahホームの成果のタイムライン$/u);
+    // 広い形は、今までどおり、成果のタイムラインへのリンクを 1 つ置く。
+    const wide = screen().mount('components/noah-detail-delivery.tsx', { info, here });
+    assert.deepEqual(wide.find('a').map((node) => node.props.href), ['/noah#noah-results'], String(here));
+  }
+});
+
 void test('W-7: English and Arabic swipe cards leave no Japanese in the two lines', () => {
   for (const locale of ['en', 'ar']) {
     const shown = delivery(swipe(swipeCard(), { locale }).page);
