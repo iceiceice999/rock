@@ -11,6 +11,7 @@ export const NOAH_IDENTITY_SEAL_MESSAGES = {
   'パスポート': ['Passport', '护照', '여권', 'Pasaporte', 'جواز السفر'],
   '運転免許証': ['Driver’s license', '驾驶执照', '운전면허증', 'Permiso de conducir', 'رخصة القيادة'],
   '期限 {date}': ['Expires {date}', '有效期 {date}', '기한 {date}', 'Vence {date}', 'تنتهي {date}'],
+  '期限が近づいています。期限が過ぎると、預けた番号は自動で消えます。': ['This expires soon. Once it expires, the number you handed over is deleted automatically.', '有效期即将到期。到期后，您交付的号码会自动删除。', '기한이 다가오고 있습니다. 기한이 지나면 맡긴 번호는 자동으로 지워집니다.', 'Vence pronto. Cuando venza, el número que entregaste se borrará automáticamente.', 'اقترب تاريخ الانتهاء. بعد انتهائه يُحذف الرقم الذي سلّمته تلقائيًا.'],
   '入れた日 {date}': ['Added {date}', '放入日期 {date}', '넣은 날 {date}', 'Añadido {date}', 'أُضيفت {date}'],
   '書類の種類': ['Document type', '文件种类', '서류 종류', 'Tipo de documento', 'نوع الوثيقة'],
   '発行国（英字 2 字）': ['Issuing country (2 letters)', '签发国（2 个英文字母）', '발행국(영문 2자)', 'País de emisión (2 letras)', 'بلد الإصدار (حرفان)'],
@@ -49,4 +50,6 @@ export const NOAH_IDENTITY_SEAL_MESSAGES = {
   '預けられたかどうかが、まだ分かりません。「もう一度確かめる」を押してください。': ['We do not know yet whether the document was handed over. Press “Check again”.', '尚不清楚文件是否已存入。请按“再次确认”。', '서류를 맡겼는지 아직 알 수 없습니다. ‘다시 확인하기’를 눌러 주세요.', 'Aún no sabemos si el documento quedó entregado. Pulsa «Comprobar de nuevo».', 'لا نعرف بعد إن كانت الوثيقة قد سُلّمت. اضغط «تحقق مرة أخرى».'],
   'もう一度確かめる': ['Check again', '再次确认', '다시 확인하기', 'Comprobar de nuevo', 'تحقق مرة أخرى'],
   '箱に接続できません。もう一度お試しください。': ['We could not reach the drop box. Please try again.', '无法连接投递口。请重试。', '투입구에 연결할 수 없습니다. 다시 시도해 주세요.', 'No pudimos conectar con el buzón. Inténtalo de nuevo.', 'تعذّر الاتصال بصندوق الإيداع. حاول مرة أخرى.'],
+  // 署名の鍵が、このブラウザに無い時（別の端末・ブラウザの消去。W-noah-registration-agent-10）。
+  '預けた書類に署名する鍵が、このブラウザにありません。「登録情報」で書類を消して、このブラウザで預け直してください。': ['This browser does not have the key that signs for the document you handed over. Delete the document in “Registration details” and hand it over again in this browser.', '此浏览器中没有为已交付文件签名的密钥。请在“注册信息”中删除该文件，然后在此浏览器中重新交付。', '맡긴 서류에 서명할 키가 이 브라우저에 없습니다. ‘등록 정보’에서 서류를 지우고 이 브라우저에서 다시 맡겨 주세요.', 'Este navegador no tiene la clave que firma el documento que entregaste. Bórralo en «Datos de registro» y vuelve a entregarlo en este navegador.', 'لا يوجد في هذا المتصفح المفتاح الذي يوقّع للوثيقة التي سلّمتها. احذف الوثيقة من «معلومات التسجيل» ثم سلّمها من جديد في هذا المتصفح.'],
 } as const;

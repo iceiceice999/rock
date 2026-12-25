@@ -1,6 +1,6 @@
 import puppeteer from '@cloudflare/puppeteer';
 import { SESSION_MS, authenticate, boundedJson, boundedText, json, preflight, recipes, sealFieldsMatch, validEnvelope, validInput, validSealed, validValues } from './protocol.mjs';
-import { openSealed } from './seal.mjs';
+import { SealSignsDown, openSealed, sealSigned } from './seal.mjs';
 import { sealBasisFresh } from '../../lib/noah-identity-seal.ts';
 
 // 内部の試験用の流れ。封（投函口の箱）は受けない（封の欄を持たない。要求に sealed が付いていたら断る）。
@@ -69,6 +69,22 @@ export class BrowserBudget {
 }
 
 /**
+ * 使った署名の記録（W-noah-registration-agent-10）。署名 1 つに、この Durable Object が 1 つ。残すのは「使った」の印だけ。
+ * 初めての 1 回だけ 200、2 回目からは 409、期限が過ぎた物は 410。印は、期限が過ぎた後に消す（その後は、期限で断る）。
+ */
+export class SealSigns {
+  constructor(ctx) { this.ctx = ctx; }
+  async fetch(request) {
+    const { expiresAt } = await request.json();
+    if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return json({ spent: false }, 410);
+    const first = await this.ctx.storage.transaction(async tx => { if (await tx.get('spent')) return false; await tx.put('spent', true); return true; });
+    if (first) await this.ctx.storage.setAlarm(expiresAt + 60_000);
+    return json({ spent: first }, first ? 200 : 409);
+  }
+  async alarm() { await this.ctx.storage.deleteAll(); }
+}
+
+/**
  * ページのホストと、送信の送り先のホスト。ページの中で調べる。送信ボタンの formaction を先に見る。
  * フォームは、ボタンの form（form 属性で別のフォームに結び付いた物も）。封の欄が、そのフォームと違う所にあれば sameForm は false。
  * action が無い・# のフォームと、フォームの無いページ（JavaScript で送る形）は、ページのホストを送り先とする。
@@ -85,31 +101,57 @@ export const hostsOf = (page, submit, sealSelectors = []) => page.evaluate(({ se
 }, { selector: submit, seals: sealSelectors }).catch(() => ({ page: '', action: '', sameForm: false }));
 /**
  * 送る前のフォームの確かめ（register と「続ける」の両方で同じ）。設定したセレクターに合う、見えている欄が 1 つずつか。
- * 未対応の必須の欄・設定の外の入力済みの欄が無いか。画像や書類を選ぶ欄（type=file）には、何も入れない（設定にあっても、本人へ画面を渡す）。afterPerson（本人の工程の後）は、設定の封でない欄に本人が入れた値を認める。
+ * 未対応の必須の欄・設定の外の入力済みの欄が無いか。画像や書類を選ぶ欄（type=file）には、何も入れない（設定にあっても、本人へ画面を渡す）。afterPerson（本人の工程の後）は、設定の封でない欄に本人が入れた値と、本人が選んだ書類を認める。
+ * keys は入れてよい欄。safe でないのに keys が在るのは、本人が入れる欄（封を渡さない番号・画像）だけが残った時。その時は、ほかの欄を入れて、送らずに本人へ渡す。
  */
-const inspectForm = (page, recipe, { values, sealed, afterPerson }) => page.evaluate(({ fields, submit }) => {
+const inspectForm = (page, recipe, { values, sealed, afterPerson }) => page.evaluate(({ fields, submit, afterPerson }) => {
   const button = document.querySelector(submit);
   if (!(button instanceof HTMLElement) || button.hasAttribute('disabled') || !button.getClientRects().length) return { safe: false, keys: [] };
   const root = button.closest('form') ?? document;
-  const mapped = new Set(); const keys = [];
+  const mapped = new Set(); const keys = []; let person = false;
   for (const field of fields) {
     const matches = [...document.querySelectorAll(field.selector)];
     if (!matches.length && !field.required && !field.hasValue) continue;
     if (matches.length !== 1) return { safe: false, keys: [] };
     const element = matches[0];
-    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) || !root.contains(element) || element.disabled || element.readOnly || !element.getClientRects().length || element.type === 'hidden' || element.type === 'file' || element.type === 'password' && (field.seal || (!field.hasValue && !field.keep))) return { safe: false, keys: [] };
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) || !root.contains(element) || element.disabled || element.readOnly || !element.getClientRects().length || element.type === 'hidden' || element.type === 'password' && (field.seal || (!field.hasValue && !field.keep))) return { safe: false, keys: [] };
+    if (element.type === 'file') { person = true; continue; }
+    if (field.seal && !field.hasValue) { if (element.value?.trim()) return { safe: false, keys: [] }; if (field.required || element.required) person = true; mapped.add(element); continue; }
     if (field.hasValue || field.keep) mapped.add(element);
     if (field.hasValue) keys.push(field.key);
   }
   for (const element of root.querySelectorAll('input, textarea, select')) {
     if (element instanceof HTMLInputElement && ['checkbox', 'radio'].includes(element.type)) { if (element.required) return { safe: false, keys: [] }; continue; }
     if (element instanceof HTMLInputElement && ['hidden', 'submit', 'button'].includes(element.type)) continue;
+    if (element instanceof HTMLInputElement && element.type === 'file') { if (element.required && !(afterPerson && element.files?.length)) person = true; continue; }
     if (!mapped.has(element) && (element.required || element.value?.trim())) return { safe: false, keys: [] };
   }
-  return { safe: true, keys };
+  return { safe: !person, keys };
 }, { fields: recipe.fields.map(field => ({ key: field.key, selector: field.selector, required: Boolean(field.required), seal: field.seal,
   hasValue: field.seal ? sealed : Boolean(values) && typeof values[field.key] === 'string' && Boolean(values[field.key].trim()),
-  keep: Boolean(afterPerson) && !field.seal })), submit: recipe.submit }).catch(() => ({ safe: false, keys: [] }));
+  keep: Boolean(afterPerson) && !field.seal })), submit: recipe.submit, afterPerson: Boolean(afterPerson) }).catch(() => ({ safe: false, keys: [] }));
+/** 封でない欄に値を入れる。 */
+async function fillFields(page, entries) {
+  for (const { selector, value } of entries) await page.$eval(selector, (element, text) => {
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw Error('field');
+    Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype, 'value').set.call(element, text);
+    element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+}
+const fieldsHold = async (page, entries) => await page.evaluate(list => list.every(field => {
+  const element = document.querySelector(field.selector);
+  return (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) && element.value === field.value;
+}), entries) === true;
+const entriesOf = (recipe, values, keys) => recipe.fields.filter(f => !f.seal && (!keys || keys.includes(f.key)) && typeof values[f.key] === 'string' && values[f.key].trim()).map(f => ({ selector: f.selector, value: values[f.key] }));
+/** 封つきの画面を本人に渡す時、このページに印を付ける。ページが読み直された（別のアカウントで入り直したかもしれない）ら、印は消える。 */
+const markPage = (page, mark) => page.evaluate(({ pageMark }) => { globalThis.noahPageMark = pageMark; return true; }, { pageMark: mark }).catch(() => false);
+/** 本人の工程の後に、封でない欄に入っている値を読む。本人に渡した時と同じページでなければ null（どのアカウントの画面か、確かめられない）。 */
+const readPage = (page, recipe, mark) => page.evaluate(({ readFields, pageMark }) => {
+  if (!pageMark || globalThis.noahPageMark !== pageMark) return null;
+  const found = {};
+  for (const field of readFields) { const element = document.querySelector(field.selector); if (element && typeof element.value === 'string') found[field.key] = element.value; }
+  return found;
+}, { readFields: recipe.fields.filter(f => !f.seal).map(f => ({ key: f.key, selector: f.selector })), pageMark: mark }).catch(() => null);
 /** 封の欄を空にする（できなくてもよい。どの道でも、この後ブラウザを閉じる）。 */
 const clearSealFields = (page, selectors) => page.evaluate(list => {
   for (const selector of list) { const element = document.querySelector(selector); if (!(element instanceof HTMLInputElement)) continue; element.value = ''; }
@@ -131,6 +173,7 @@ export class RegistrationSession {
     return { browser, page };
   }
   async close(record) {
+    if (record) delete record.sealSign;
     if (!record?.session) return;
     try { const browser = await puppeteer.connect(this.env.BROWSER, record.session); await browser.close(); } catch { /* expiry also closes the remote browser */ }
   }
@@ -150,7 +193,7 @@ export class RegistrationSession {
     return { credential, externalId };
   }
   /**
-   * 封を開けて入れる「最後の一続き」。①ホストの確かめ → ②開ける → ③入れて確かめる → ④送信 → ⑤結果を待つ → ⑥閉じる。
+   * 封を開けて入れる「最後の一続き」。①ホストの確かめ → ②本人の署名を確かめ、使い切ってから開ける → ③入れて確かめる → ④送信 → ⑤結果を待つ → ⑥閉じる。
    * ②から⑥の間に needs_user へ戻さない。封の値を入れた session は、この時から画面の写真も入力も返さない。
    * values が在る時（register）は、封でない欄も、ここで一緒に入れる。
    */
@@ -163,7 +206,7 @@ export class RegistrationSession {
     const finish = async (state, seal, reason, extra = {}) => {
       if (record.sealed) await clearSealFields(page, selectors);
       await browser.close().catch(() => {});
-      record.session = null; record.state = state; record.sealPending = false; if (reason) record.reason = reason;
+      record.session = null; record.state = state; record.sealPending = false; delete record.sealSign; if (reason) record.reason = reason;
       await this.ctx.storage.put('record', record); await this.ctx.storage.deleteAlarm();
       return json({ ...present(), seal, ...(reason ? { reason } : {}), ...extra });
     };
@@ -172,10 +215,21 @@ export class RegistrationSession {
     if (!await hostsAllowed()) return finish('failed', 'host', 'host');
     // 本人の工程の後（「続ける」）は、最初と同じフォームの確かめを、もう 1 回行う。落ちたら、開けずに閉じる。
     if (!values && !(await inspectForm(page, recipe, { values: null, sealed: true, afterPerson: true })).safe) return finish('failed', 'form', 'form');
-    let unsealed = await openSealed(this.env, offered);
+    // 「続ける」の後は、画面に今入っている値が、初めに署名した値と同じ時だけ開く（署名は record にあり、値は残していない）。
+    const given = values ?? await readPage(page, recipe, record.sealSign?.nonce);
+    const signed = values ? offered : { ...offered, sign: record.sealSign };
+    let unsealed = null;
+    try { if (given) unsealed = await openSealed(this.env, signed, { recipe, job: input.id, values: given }); }
+    catch (error) {
+      if (!(error instanceof SealSignsDown)) throw error;
+      // 使った署名の記録が止まっている。開けずに待つ（本人の「続ける」で、もう 1 回試す）。
+      if (values) return this.handOver({ page, record, recipe, values, sign: signed.sign, present });
+      return json({ ...present(), seal: 'pending' });
+    }
     if (!unsealed) {
-      // 開けられない・検査に落ちた。何も入れていないので、本人に画面を渡す（封の欄は空）。
-      record.sealPending = false; record.requiresReview = true; record.state = 'needs_user';
+      // 署名が違う・使い終わった・開けられない・検査に落ちた。封の値は何も入れていないので、本人に画面を渡す（封の欄は空）。
+      if (values) await fillFields(page, entriesOf(recipe, values)).catch(() => {});
+      record.sealPending = false; delete record.sealSign; record.requiresReview = true; record.state = 'needs_user';
       await this.ctx.storage.put('record', record);
       return json({ ...present(), seal: 'rejected' });
     }
@@ -184,13 +238,7 @@ export class RegistrationSession {
       record.sealed = true; record.sealPending = false; await this.ctx.storage.put('record', record);
       let filled = true;
       try {
-        for (const field of values ? recipe.fields.filter(f => !f.seal && typeof values[f.key] === 'string' && values[f.key].trim()) : []) {
-          await page.$eval(field.selector, (element, value) => {
-            if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw Error('field');
-            Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype, 'value').set.call(element, value);
-            element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true }));
-          }, values[field.key]);
-        }
+        if (values) await fillFields(page, entriesOf(recipe, values));
         // ③ 番号は文字の入力と同じ。画像は扱わない。
         for (const field of sealFields) {
           await page.$eval(field.selector, (element, text) => {
@@ -200,13 +248,10 @@ export class RegistrationSession {
           }, unsealed.number);
         }
         const checks = [
-          ...(values ? recipe.fields.filter(f => !f.seal && typeof values[f.key] === 'string' && values[f.key].trim()).map(f => ({ selector: f.selector, value: values[f.key] })) : []),
+          ...entriesOf(recipe, given),
           ...sealFields.map(field => ({ selector: field.selector, value: unsealed.number })),
         ];
-        filled = await page.evaluate(list => list.every(check => {
-          const element = document.querySelector(check.selector);
-          return (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) && element.value === check.value;
-        }), checks) === true;
+        filled = await fieldsHold(page, checks);
       } catch { filled = false; }
       if (!filled) return finish('failed', 'cleared', 'fill');
       // ④ 送信の直前に、もう 1 回ホストを確かめる。
@@ -227,6 +272,13 @@ export class RegistrationSession {
     } finally {
       unsealed = null;
     }
+  }
+  /** 封を開けずに、封でない欄だけを入れた画面を本人に渡す。署名は、本人が「続ける」を押すまで record に置く（値は置かない）。 */
+  async handOver({ page, record, recipe, values, keys, sign, present }) {
+    await fillFields(page, entriesOf(recipe, values, keys)).catch(() => {});
+    await markPage(page, sign.nonce);
+    record.sealPending = true; record.sealSign = sign; record.requiresReview = true; record.state = 'needs_user'; await this.ctx.storage.put('record', record);
+    return json({ ...present(), seal: 'pending' });
   }
   async handle(request) {
     const input = await request.json(); const { recipe } = input;
@@ -249,38 +301,27 @@ export class RegistrationSession {
         await this.ctx.storage.put('record', record);
         if (recipe.id === 'fixture') await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:18px sans-serif;padding:24px;color:#222}input,button{font:inherit;padding:12px;margin:12px 0;max-width:280px}button{background:#6f42c1;color:white;border:0;border-radius:10px}</style><h1>Noah 登録テスト</h1><p>外部サービスには登録しません。</p><input id="name" aria-label="名前"><button id="start" onclick="this.hidden=true;document.getElementById(\'confirm\').hidden=false">登録を進める</button><button id="confirm" hidden onclick="this.textContent=\'確認しました\';this.dataset.done=\'yes\'">本人確認を完了</button>');
         else await page.goto(recipe.startUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
-        const sealOffered = input.sealed !== undefined;
+        // 本人の署名が無い・違う・期限切れの封は、使わない（番号の欄を空けて、本人に画面を渡す）。
+        const sealOffered = input.sealed !== undefined && await sealSigned(input.sealed, { recipe, job: input.id, values: input.values });
+        const sealRefused = input.sealed !== undefined && !sealOffered;
+        if (sealRefused) input.sealed = undefined;
         // Inspect the live form first. A changed registration page must not receive a guessed value or an automatic submit.
         const form = await inspectForm(page, recipe, { values: input.values, sealed: sealOffered, afterPerson: false });
         if (sealOffered) {
-          // 封つき: フォームが 1 回で済む形なら、その場で最後の一続きを行う。人の工程が要る形なら、封の欄を空のまま本人に画面を渡し、
+          // 封つき: フォームが 1 回で済む形なら、その場で最後の一続きを行う。人の工程が要る形なら、封の欄を空のまま、ほかの欄を入れて本人に画面を渡し、
           // 本人が「続ける」を押した時（resume。Noah がもう 1 回、封をしたまま送る）に、最後の一続きを行う。
           if (form.safe) { const reply = await this.sealAndSubmit({ page, browser, record, input, recipe, values: input.values }); if (!record.session) browser = null; return reply; }
-          input.sealed = undefined;
-          record.sealPending = true; record.requiresReview = true; record.state = 'needs_user'; await this.ctx.storage.put('record', record);
-          return json({ ...present(), seal: 'pending' });
+          return this.handOver({ page, record, recipe, values: input.values, keys: form.keys, sign: input.sealed.sign, present });
         }
         let filled = false;
-        if (form.safe) {
-          try {
-            for (const field of recipe.fields) {
-              if (!form.keys.includes(field.key)) continue;
-              await page.$eval(field.selector, (element, value) => {
-                if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw Error('field');
-                Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype, 'value').set.call(element, value);
-                element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true }));
-              }, input.values[field.key]);
-            }
-            filled = await page.evaluate(fields => fields.every(field => {
-              const element = document.querySelector(field.selector);
-              return (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) && element.value === field.value;
-            }), recipe.fields.filter(field => form.keys.includes(field.key)).map(field => ({ selector: field.selector, value: input.values[field.key] })));
-          } catch { /* A changed field is handed to the owner without submitting. */ }
-          if (filled) await page.click(recipe.submit);
+        const entries = entriesOf(recipe, input.values, form.keys);
+        if (entries.length || form.safe) {
+          try { await fillFields(page, entries); filled = await fieldsHold(page, entries); } catch { /* A changed field is handed to the owner without submitting. */ }
+          if (filled && form.safe) await page.click(recipe.submit);
         }
         record.requiresReview = !form.safe || !filled;
         record.state = 'needs_user'; await this.ctx.storage.put('record', record);
-        return json(present());
+        return json({ ...present(), ...(sealRefused ? { seal: 'rejected' } : {}) });
       }
       if (!record) return json({ error: 'not_found' }, 404);
       if (record.expiresAt <= Date.now()) { await this.close(record); record.state = 'unknown'; record.session = null; await this.ctx.storage.put('record', record); return json(present(), 410); }

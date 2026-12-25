@@ -92,9 +92,9 @@ export function recipes(raw) {
 export function validValues(recipe, values) {
   return values && typeof values === 'object' && !Array.isArray(values) && Object.keys(values).every(k => recipe.fields.some(f => f.key === k && !f.seal) && typeof values[k] === 'string' && values[k].length <= 1024) && recipe.fields.every(f => f.seal || !f.required || typeof values[f.key] === 'string' && Boolean(values[f.key].trim()));
 }
-/** 封をしたまま届く物の形（中身の検査は unsealIdentity）。 */
+/** 封をしたまま届く物の形（中身の検査は unsealIdentity、署名 sign の検査は seal.mjs）。 */
 export function validSealed(sealed) {
-  if (!sealed || typeof sealed !== 'object' || Array.isArray(sealed) || Object.keys(sealed).sort().join(',') !== 'envelope,ownerScope,parts') return false;
+  if (!sealed || typeof sealed !== 'object' || Array.isArray(sealed) || !['envelope,ownerScope,parts', 'envelope,ownerScope,parts,sign'].includes(Object.keys(sealed).sort().join(','))) return false;
   if (typeof sealed.ownerScope !== 'string' || !/^owner-v1:[a-f0-9]{64}$/.test(sealed.ownerScope) || !sealed.envelope || typeof sealed.envelope !== 'object') return false;
   const parts = sealed.parts;
   return Boolean(parts) && typeof parts === 'object' && !Array.isArray(parts) && Object.keys(parts).length === SEAL_PARTS.length && Object.entries(parts).every(([k, v]) => SEAL_PARTS.includes(k) && typeof v === 'string' && v.length === 64 && /^[A-Za-z0-9+/]*={0,2}$/.test(v));

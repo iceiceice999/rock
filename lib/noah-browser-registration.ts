@@ -91,7 +91,7 @@ export function createNoahBrowserRegistration(deps:Dependencies){
         if(sealed&&sealed.ownerId===user&&sealed.fields.length&&deps.handovers?.available&&sealDeliverable(provider,(deps.now??Date.now)()))
           handover=await deps.handovers.start({id,ownerId:user,sealId:sealed.envelope.sealId,destination:provider.id,revision:provider.revision,fields:sealed.fields});
         let reply:BrowserReply;
-        try{reply=await call(user,provider,id,'register',{revision:provider.revision,values,...(handover&&sealed?{sealed:{ownerScope:sealed.ownerScope,envelope:sealed.envelope,parts:sealed.parts}}:{})});}
+        try{reply=await call(user,provider,id,'register',{revision:provider.revision,values,...(handover&&sealed?{sealed:{ownerScope:sealed.ownerScope,envelope:sealed.envelope,parts:sealed.parts,sign:sealed.sign}}:{})});}
         catch(e){if(handover)await deps.handovers!.settle(id,user,e instanceof NoahBrowserRejected?'failed':'unknown').catch(()=>{});throw e;}
         if(handover){const state=handoverState(reply);if(state)await deps.handovers!.settle(id,user,state);}
         return finish(user,provider,id,reply);
@@ -116,7 +116,7 @@ export function createNoahBrowserRegistration(deps:Dependencies){
       if(!data||!['input','resume','cancel'].includes(data.action??''))return json({error:'操作を確認してください。'},400);
       action=data.action!;if(action==='input'){if(!validInput(data.input))return json({error:'入力を確認してください。'},400);extra={input:data.input};}
     }
-    // 本人が「続ける」を押した時だけ、まだ終わっていない封の渡しを、封をしたまま、もう 1 回送る（状態の確かめの自動の resume では送らない）。
+    // 本人が「続ける」を押した時だけ、まだ終わっていない封の渡しを、封をしたまま、もう 1 回送る（署名は、初めに受けた Worker の仕事が持っている。状態の確かめの自動の resume では送らない）。
     let handover=false;
     if(action==='resume'&&deps.handovers?.available&&deps.seals&&sealDeliverable(provider,(deps.now??Date.now)())){
       const row=await deps.handovers.get(id,user);

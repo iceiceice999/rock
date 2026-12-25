@@ -2,7 +2,8 @@
 // ブラウザ（封をする）と、登録を実行する Worker（開ける）の両方で動く。WebCrypto だけを使う。
 // 画面のサーバー（Noah の Sites）は、封筒の形を確かめるだけで、開ける鍵を持たない・unsealIdentity を呼ばない
 // （tests/noah-identity-seal.test.mjs が import の向きを確かめる）。
-export const NOAH_SEAL_VERSION = 'noah-seal/1';
+/** 2: 署名の公開鍵（signKey）を封筒に入れ、封と結び付けた形。鍵の無い前の形は受けない（W-noah-registration-agent-10）。 */
+export const NOAH_SEAL_VERSION = 'noah-seal/2';
 export const NOAH_SEAL_KINDS = ['passport', 'drivers_license'] as const;
 /** 封に入れる部品。番号だけ。書類や顔の画像の部品は作らない・受けない（R-noah-registration-agent-02）。 */
 export const NOAH_SEAL_PARTS = ['number'] as const;
@@ -24,12 +25,14 @@ export type NoahSealPart = (typeof NOAH_SEAL_PARTS)[number];
 export type NoahSealEnvelope = {
   v: typeof NOAH_SEAL_VERSION; kid: string; sealId: string; kind: NoahSealKind; country: string;
   expiresOn: string; createdAt: number; wrappedKey: string;
+  /** 本人の署名を確かめる公開鍵（ECDSA P-256。65 バイトの点の base64）。秘密の方は、本人のブラウザの外に出ない（lib/noah-identity-sign.ts）。 */
+  signKey: string;
   parts: { name: NoahSealPart; iv: string; bytes: number }[];
 };
 export type NoahSealPublicKey = { kid: string; jwk: JsonWebKey; addedOn: string };
 export type NoahSealInput = {
   ownerScope: string; sealId: string; kind: NoahSealKind; country: string; number: string; expiresOn: string;
-  createdAt: number;
+  createdAt: number; signKey: string;
 };
 export type NoahUnsealed = { kind: NoahSealKind; country: string; number: string };
 
@@ -50,12 +53,13 @@ export const sealFromBase64 = (text: string): Uint8Array => {
 };
 const buffer = (bytes: Uint8Array): ArrayBuffer => bytes.slice().buffer as ArrayBuffer;
 
-/** 結び付け: 別の本人・別の書類・別の部品・別の種類や国に差し替えたら、開かない。 */
-export const sealAad = (ownerScope: string, sealId: string, part: string, kind: string, country: string): Uint8Array =>
-  encoder.encode(`${NOAH_SEAL_VERSION}\0${ownerScope}\0${sealId}\0${part}\0${kind}\0${country}`);
+/** 結び付け: 別の本人・別の書類・別の部品・別の種類や国・別の署名の鍵に差し替えたら、開かない。 */
+export const sealAad = (ownerScope: string, sealId: string, part: string, kind: string, country: string, signKey: string): Uint8Array =>
+  encoder.encode(`${NOAH_SEAL_VERSION}\0${ownerScope}\0${sealId}\0${part}\0${kind}\0${country}\0${signKey}`);
 /** 中身の鍵を包む時の OAEP の label。包んだ鍵を別の封に移しても開かない。 */
-const wrapLabel = (ownerScope: string, sealId: string, kind: string, country: string) =>
-  encoder.encode(`${NOAH_SEAL_VERSION}\0${ownerScope}\0${sealId}\0key\0${kind}\0${country}`);
+const wrapLabel = (ownerScope: string, sealId: string, kind: string, country: string, signKey: string) => sealAad(ownerScope, sealId, 'key', kind, country, signKey);
+/** 署名の公開鍵の形。曲線の上の点かどうかは、確かめる時に WebCrypto が見る。 */
+export const sealSignKeyValid = (value: unknown): value is string => typeof value === 'string' && value.length === 88 && B64.test(value) && value.endsWith('=') && value.startsWith('B');
 
 const validDate = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -123,8 +127,8 @@ export function sealEnvelopeValid(value: unknown): value is NoahSealEnvelope {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const e = value as NoahSealEnvelope;
   const keys = Object.keys(e).sort((a, b) => a.localeCompare(b));
-  if (keys.join(',') !== 'country,createdAt,expiresOn,kid,kind,parts,sealId,v,wrappedKey') return false;
-  if (e.v !== NOAH_SEAL_VERSION || !KID.test(e.kid) || !UUID.test(e.sealId) || !sealKind(e.kind) || !sealCountry(e.country) || !validDate(e.expiresOn)) return false;
+  if (keys.join(',') !== 'country,createdAt,expiresOn,kid,kind,parts,sealId,signKey,v,wrappedKey') return false;
+  if (e.v !== NOAH_SEAL_VERSION || !KID.test(e.kid) || !UUID.test(e.sealId) || !sealKind(e.kind) || !sealCountry(e.country) || !validDate(e.expiresOn) || !sealSignKeyValid(e.signKey)) return false;
   if (!Number.isSafeInteger(e.createdAt) || e.createdAt <= 0 || typeof e.wrappedKey !== 'string' || e.wrappedKey.length > 1100 || !B64.test(e.wrappedKey)) return false;
   if (!Array.isArray(e.parts) || e.parts.length !== NOAH_SEAL_PARTS.length) return false;
   return e.parts.every((p, i) => {
@@ -137,7 +141,7 @@ export const sealTotalBytes = (envelope: NoahSealEnvelope) => envelope.parts.red
 
 /** ブラウザで封をする。返すのは封筒と、封をした部品（暗号文）だけ。 */
 export async function sealIdentity(publicKey: Pick<NoahSealPublicKey, 'kid' | 'jwk'>, input: NoahSealInput): Promise<{ envelope: NoahSealEnvelope; blobs: Partial<Record<NoahSealPart, Uint8Array>> }> {
-  if (!OWNER_SCOPE.test(input.ownerScope) || !UUID.test(input.sealId)) throw new Error('seal_input');
+  if (!OWNER_SCOPE.test(input.ownerScope) || !UUID.test(input.sealId) || !sealSignKeyValid(input.signKey)) throw new Error('seal_input');
   const today = new Date(input.createdAt).toISOString().slice(0, 10);
   if (checkIdentityInput(input, today)) throw new Error('seal_input');
   if (!sealPublicJwkValid(publicKey.jwk) || !KID.test(publicKey.kid)) throw new Error('seal_key');
@@ -145,7 +149,7 @@ export async function sealIdentity(publicKey: Pick<NoahSealPublicKey, 'kid' | 'j
   const raw = crypto.getRandomValues(new Uint8Array(32));
   try {
     const aes = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
-    const wrapped = new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP', label: wrapLabel(input.ownerScope, input.sealId, input.kind, input.country) }, rsa, raw));
+    const wrapped = new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP', label: buffer(wrapLabel(input.ownerScope, input.sealId, input.kind, input.country, input.signKey)) }, rsa, raw));
     const number = new Uint8Array(NOAH_SEAL_NUMBER_PAD);
     number.set(encoder.encode(input.number));
     const plain: [NoahSealPart, Uint8Array][] = [['number', number]];
@@ -153,25 +157,25 @@ export async function sealIdentity(publicKey: Pick<NoahSealPublicKey, 'kid' | 'j
     const parts: NoahSealEnvelope['parts'] = [];
     for (const [name, bytes] of plain) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: buffer(sealAad(input.ownerScope, input.sealId, name, input.kind, input.country)) }, aes, buffer(bytes)));
+      const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: buffer(sealAad(input.ownerScope, input.sealId, name, input.kind, input.country, input.signKey)) }, aes, buffer(bytes)));
       blobs[name] = sealed;
       parts.push({ name, iv: sealBase64(iv), bytes: sealed.length });
     }
     number.fill(0);
-    const envelope: NoahSealEnvelope = { v: NOAH_SEAL_VERSION, kid: publicKey.kid, sealId: input.sealId, kind: input.kind, country: input.country, expiresOn: input.expiresOn, createdAt: input.createdAt, wrappedKey: sealBase64(wrapped), parts };
+    const envelope: NoahSealEnvelope = { v: NOAH_SEAL_VERSION, kid: publicKey.kid, sealId: input.sealId, kind: input.kind, country: input.country, expiresOn: input.expiresOn, createdAt: input.createdAt, wrappedKey: sealBase64(wrapped), signKey: input.signKey, parts };
     return { envelope, blobs };
   } finally { raw.fill(0); }
 }
 
 /**
- * Worker で開ける。知らない kid・別の本人・入れ替えた部品・1 バイトでも変えた物は、例外にする（開かない）。
+ * Worker で開ける。知らない kid・別の本人・入れ替えた部品・すり替えた署名の鍵・1 バイトでも変えた物は、例外にする（開かない）。
  * 開けた後に checkUnsealed で形を確かめ、合わなければ例外。呼んだ側は、使い終わったら中身を捨てる。
  */
 export async function unsealIdentity(privateKeys: Record<string, JsonWebKey>, envelope: unknown, blobs: Partial<Record<NoahSealPart, Uint8Array>>, ownerScope: string): Promise<NoahUnsealed> {
   if (!sealEnvelopeValid(envelope) || !OWNER_SCOPE.test(ownerScope)) throw new Error('seal_envelope');
   if (!Object.hasOwn(privateKeys, envelope.kid)) throw new Error('seal_unknown_kid');
   const rsa = await crypto.subtle.importKey('jwk', privateKeys[envelope.kid], { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
-  const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'RSA-OAEP', label: wrapLabel(ownerScope, envelope.sealId, envelope.kind, envelope.country) }, rsa, buffer(sealFromBase64(envelope.wrappedKey))));
+  const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'RSA-OAEP', label: buffer(wrapLabel(ownerScope, envelope.sealId, envelope.kind, envelope.country, envelope.signKey)) }, rsa, buffer(sealFromBase64(envelope.wrappedKey))));
   try {
     if (raw.length !== 32) throw new Error('seal_key');
     const aes = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
@@ -179,7 +183,7 @@ export async function unsealIdentity(privateKeys: Record<string, JsonWebKey>, en
     for (const part of envelope.parts) {
       const blob = blobs[part.name];
       if (!(blob instanceof Uint8Array) || blob.length !== part.bytes) throw new Error('seal_part');
-      opened[part.name] = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buffer(sealFromBase64(part.iv)), additionalData: buffer(sealAad(ownerScope, envelope.sealId, part.name, envelope.kind, envelope.country)) }, aes, buffer(blob)));
+      opened[part.name] = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buffer(sealFromBase64(part.iv)), additionalData: buffer(sealAad(ownerScope, envelope.sealId, part.name, envelope.kind, envelope.country, envelope.signKey)) }, aes, buffer(blob)));
     }
     if (Object.keys(blobs).some(name => !envelope.parts.some(part => part.name === name))) throw new Error('seal_part');
     const padded = opened.number!;

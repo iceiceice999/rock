@@ -9,8 +9,10 @@ import test from 'node:test';
 import { d1 } from './fixtures/noah/sns.mjs';
 import {
   NOAH_SEAL_CONSENT_VERSION, checkIdentityInput, checkUnsealed, parseSealPublicKeys, sealBase64, sealBasisFresh, sealEnvelopeValid,
-  sealIdentity, sealNumberValid, unsealIdentity,
+  sealIdentity as seal, sealNumberValid, unsealIdentity,
 } from '../lib/noah-identity-seal.ts';
+import { NOAH_SEAL_SIGN_MS, createSealSignKey, signSeal, verifySealSign } from '../lib/noah-identity-sign.ts';
+import { browser } from './fixtures/noah/seal-keys.mjs';
 import { createNoahIdentitySealStore, createNoahIdentityHandovers, NOAH_SEAL_PENDING_MS } from '../lib/noah-identity-seal-store.ts';
 import { createNoahIdentitySealApi } from '../lib/noah-identity-seal-api.ts';
 import { parseRegistrationProviders } from '../lib/noah-registration.ts';
@@ -19,7 +21,7 @@ import { createNoahBrowserRegistration, handoverState } from '../lib/noah-browse
 import { createNoahExternalAccountStore } from '../lib/noah-external-account-store.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { authenticate, headSignature, recipes, validSealed } from '../services/noah-registration-browser/protocol.mjs';
-import { openSealed, sealPrivateKeys } from '../services/noah-registration-browser/seal.mjs';
+import { SealSignsDown, openSealed, sealPrivateKeys } from '../services/noah-registration-browser/seal.mjs';
 import { NOAH_IDENTITY_SEAL_MESSAGES } from '../lib/noah-i18n-identity-seal.ts';
 
 const root = new URL('../', import.meta.url);
@@ -30,6 +32,19 @@ const png = (marker = MARKER) => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10
 const latin1 = (bytes) => Buffer.from(bytes).toString('latin1');
 const TODAY = new Date().toISOString().slice(0, 10);
 
+browser();
+/** 署名の鍵を作ってから封をする（画面と同じ順番）。 */
+const sealIdentity = async (key, input) => seal(key, { signKey: await createSealSignKey(input.sealId), ...input });
+/** 使った署名の記録の代わり（同じ名前は 1 回だけ 200）。down の時は答えない。 */
+function signs() {
+  const spent = new Set(), box = { down: false, spent };
+  box.SEAL_SIGNS = { idFromName: name => name, get: name => ({ fetch: async () => { if (box.down) throw Error('down'); if (spent.has(name)) return new Response(null, { status: 409 }); spent.add(name); return new Response(null, { status: 200 }); } }) };
+  return box;
+}
+const JOB = '10000000-0000-4000-8000-000000000001';
+/** この登録先に、この値で出してよい、という依頼。 */
+const wanted = (extra = {}) => ({ recipe: { id: 'kyc', revision: 1, domains: ['provider.example.com'] }, job: JOB, values: { email: 'alice@example.test' }, ...extra });
+const signFor = (sealed, extra = {}, host = 'provider.example.com') => signSeal({ ownerScope: sealed.ownerScope, sealId: sealed.envelope.sealId, providerId: 'kyc', revision: 1, job: JOB, values: { email: 'alice@example.test' }, ...extra }, host);
 let pairCache;
 async function keyPair(kid = 'k1') {
   pairCache ??= new Map();
@@ -176,10 +191,12 @@ void test('an envelope that carries an image part is refused at every door: the 
   assert.equal([...f.bucket.records.keys()].filter(k => k.includes(envelope.sealId)).length, 0);
   // Worker: 画像の部品を持つ要求も、画像の欄を持つ recipe も受けない。
   const sealed = { ownerScope: owner, envelope, parts: { number: sealBase64(blobs.number) } };
-  const env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: f.pair.priv }) };
-  assert.equal(validSealed(sealed), true); assert.equal((await openSealed(env, sealed)).number, NUMBER);
-  for (const bad of [{ ...sealed, parts: { ...sealed.parts, file1: sealBase64(png()) } }, { ...sealed, parts: { file1: sealed.parts.number } }, { ...sealed, parts: {} }]) { assert.equal(validSealed(bad), false); assert.equal(await openSealed(env, bad), null); }
-  assert.equal(await openSealed(env, { ...sealed, envelope: withImage(envelope) }), null);
+  const env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: f.pair.priv }), ...signs() };
+  sealed.sign = await signFor(sealed);
+  assert.equal(validSealed(sealed), true); assert.equal((await openSealed(env, sealed, wanted())).number, NUMBER);
+  sealed.sign = await signFor(sealed);
+  for (const bad of [{ ...sealed, parts: { ...sealed.parts, file1: sealBase64(png()) } }, { ...sealed, parts: { file1: sealed.parts.number } }, { ...sealed, parts: {} }]) { assert.equal(validSealed(bad), false); assert.equal(await openSealed(env, bad, wanted()), null); }
+  assert.equal(await openSealed(env, { ...sealed, envelope: withImage(envelope) }, wanted()), null);
   const recipe = seal => JSON.stringify([{ id: 'kyc', revision: 1, domains: ['provider.example.com'], startUrl: 'https://provider.example.com/join', verifyUrl: 'https://provider.example.com/me', identityField: 'id', credentialSelector: '#key', submit: '#go', fields: [{ key: 'doc', selector: '#doc', required: false, seal }], identityBasis: { ...basis(), source: 'https://provider.example.com/help' } }]);
   assert.equal(recipes(recipe('number')).length, 1);
   for (const seal of ['file1', 'file2']) assert.deepEqual(recipes(recipe(seal)), [], seal);
@@ -190,17 +207,81 @@ void test('the Worker opens only with its own key and drops anything that fails 
   const owner = await ownerScopeFor('alice');
   const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: a.pub }, { ownerScope: owner, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
   const sealed = { ownerScope: owner, envelope, parts: Object.fromEntries(Object.entries(blobs).map(([k, v]) => [k, sealBase64(v)])) };
-  assert.equal((await openSealed({ NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }) }, sealed)).number, NUMBER);
+  const signed = async () => ({ ...sealed, sign: await signFor(sealed) }), box = signs();
+  assert.equal((await openSealed({ NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }), ...box }, await signed(), wanted())).number, NUMBER);
   let used = 0;
   for (const env of [{}, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k2: b.priv }) }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.pub }) }, { NOAH_SEAL_PRIVATE_JWKS: 'not json' }]) {
-    if (await openSealed(env, sealed)) used += 1;
+    if (await openSealed({ ...env, ...box }, await signed(), wanted())) used += 1;
   }
-  const key = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }) };
-  if (await openSealed(key, { ...sealed, ownerScope: await ownerScopeFor('bob') })) used += 1;
-  if (await openSealed(key, { ...sealed, parts: { ...sealed.parts, extra: 'AAAA' } })) used += 1;
-  if (await openSealed(key, { ...sealed, envelope: withImage(envelope) })) used += 1;
+  const key = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }), ...box };
+  if (await openSealed(key, { ...await signed(), ownerScope: await ownerScopeFor('bob') }, wanted())) used += 1;
+  if (await openSealed(key, { ...await signed(), parts: { ...sealed.parts, extra: 'AAAA' } }, wanted())) used += 1;
+  if (await openSealed(key, { ...await signed(), envelope: withImage(envelope) }, wanted())) used += 1;
   assert.equal(used, 0);
   assert.deepEqual(sealPrivateKeys(JSON.stringify({ a: a.priv, b: a.priv, c: a.priv, d: a.priv })), {}, 'more than three generations closes');
+});
+
+void test('R-10 (2): a seal opens only for the owner\'s own signature on this site, this account and this job; every other signature opens nothing', async () => {
+  const a = await keyPair('k1');
+  const make = async (user) => {
+    const ownerScope = await ownerScopeFor(user);
+    const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: a.pub }, { ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
+    return { ownerScope, envelope, parts: { number: sealBase64(blobs.number) } };
+  };
+  const mine = await make('alice'), other = await make('mallory');
+  const env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }), ...signs() };
+  let opened = 0;
+  const attempt = async (sealed, expected = wanted()) => { if (await openSealed(env, sealed, expected)) opened += 1; };
+  await attempt(mine);                                                                               // 署名なし
+  await attempt({ ...mine, sign: await signFor(other) });                                            // 別の本人の署名
+  await attempt({ ...mine, sign: await signFor(mine, { providerId: 'elsewhere' }) });                // 別の登録先
+  await attempt({ ...mine, sign: await signFor(mine, { revision: 2 }) });
+  await attempt({ ...mine, sign: await signFor(mine, {}, 'evil.example.com') });                     // 別のホスト
+  await attempt({ ...mine, sign: { ...await signFor(mine, {}, 'evil.example.com'), host: 'provider.example.com' } });
+  await attempt({ ...mine, sign: await signFor(mine) }, wanted({ values: { email: 'mallory@example.test' } })); // 別のアカウント
+  await attempt({ ...mine, sign: await signFor(mine) }, wanted({ values: { email: 'alice@example.test', login: 'mallory' } }));
+  await attempt({ ...mine, sign: await signFor(mine) }, wanted({ job: randomUUID() }));              // 別の仕事
+  const sign = await signFor(mine);
+  for (const change of [{ nonce: sealBase64(new Uint8Array(16)) }, { expiresAt: sign.expiresAt - 1 }, { sig: sealBase64(new Uint8Array(64)) }, { v: 'noah-seal-sign/0' }, { extra: 1 }]) await attempt({ ...mine, sign: { ...sign, ...change } });
+  // 期限: 切れた署名も、長すぎる期限の署名も使えない。
+  const target = { ownerScope: mine.ownerScope, sealId: mine.envelope.sealId, providerId: 'kyc', revision: 1, job: JOB, values: { email: 'alice@example.test' } };
+  const check = (now) => verifySealSign(mine.envelope.signKey, sign, target, ['provider.example.com'], now);
+  assert.deepEqual([await check(Date.now()), await check(sign.expiresAt), await check(sign.expiresAt - 2 * NOAH_SEAL_SIGN_MS)], [true, false, false]);
+  assert.equal(opened, 0); assert.equal(env.spent.size, 0, 'a refused signature is not even marked used');
+  // 公開鍵を、乗っ取った人の物にすり替えて、その鍵で署名した封筒: 署名は合うが、封は開かない。
+  const swapped = { ...mine, envelope: { ...mine.envelope, signKey: await createSealSignKey(mine.envelope.sealId) } };
+  await attempt({ ...mine, sign: await signFor(swapped) });
+  assert.equal(env.spent.size, 0);
+  await attempt({ ...swapped, sign: await signFor(swapped) });
+  assert.equal(env.spent.size, 1); assert.equal(opened, 0);
+  // 公開鍵の無い前の形の封筒は、形で断る。
+  const { signKey: _gone, ...old } = other.envelope;
+  assert.equal(sealEnvelopeValid(old), false); assert.equal(sealEnvelopeValid({ ...other.envelope, v: 'noah-seal/1' }), false);
+  await attempt({ ...other, envelope: old, sign: await signFor(other) });
+  assert.equal(opened, 0);
+});
+
+void test('R-10 (2): one signature opens once, also when two arrive together; when the used-signature record is down nothing opens, and the same signature works later', async () => {
+  const a = await keyPair('k1'), ownerScope = await ownerScopeFor('alice');
+  const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: a.pub }, { ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
+  const sealed = { ownerScope, envelope, parts: { number: sealBase64(blobs.number) } };
+  sealed.sign = await signFor(sealed);
+  const box = signs(), env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: a.priv }), ...box };
+  box.down = true;
+  await assert.rejects(() => openSealed(env, sealed, wanted()), SealSignsDown);
+  await assert.rejects(() => openSealed({ ...env, SEAL_SIGNS: undefined }, sealed, wanted()), SealSignsDown);
+  box.down = false;
+  const both = await Promise.all([openSealed(env, sealed, wanted()), openSealed(env, sealed, wanted())]);
+  assert.deepEqual(both.filter(Boolean).map(o => o.number), [NUMBER]);
+  assert.equal(await openSealed(env, sealed, wanted()), null, 'a used signature never opens again');
+});
+
+void test('R-10 (2): the private half of the signing key cannot be taken out, and a browser without it cannot sign', async () => {
+  const kept = browser(), sealId = randomUUID();
+  await createSealSignKey(sealId);
+  await assert.rejects(() => crypto.subtle.exportKey('jwk', kept.get(sealId)));
+  browser();
+  await assert.rejects(() => signFor({ ownerScope: 'x', envelope: { sealId } }), /預け直して/);
 });
 
 void test('the screen server never reads the opening key or calls unsealIdentity (import direction)', () => {
@@ -326,6 +407,7 @@ void test('the handover record only grows: no DELETE, no rewrite, and state chan
   assert.deepEqual(await handovers.recent('bob'), []);
 });
 
+const SIGN = { v: 'noah-seal-sign/1' };
 const endpoint = 'https://browser.example.test/v1/session';
 const basis = (checkedOn = TODAY) => ({ text: '本人確認書類の提出が必要です。', source: 'https://provider.test/help/identity', checkedOn });
 const browserProvider = (extra = {}) => ({ id: 'example', execution: 'browser', executorUrl: endpoint, mcpUrl: 'https://provider.test/mcp', revision: 1, fields: [{ key: 'email' }, { key: 'passport', type: 'text', seal: 'number' }], identityBasis: basis(), ...extra });
@@ -381,7 +463,7 @@ async function browserFixture(t, provider) {
   const handovers = createNoahIdentityHandovers(f.data.db);
   const runtime = createNoahBrowserRegistration({ url: endpoint, key, store: createNoahExternalAccountStore(bucket, { active: 'v1', keys: { v1: randomBytes(32).toString('hex') } }), providers: [provider], authenticate: async r => r.headers.get('x-user'), fetcher, handovers, seals: f.store });
   const request = async (user = 'alice') => new Request('https://avoado.si/api/noah/registration', { method: 'POST', headers: { 'x-user': user, 'X-Rock-Owner-Scope': await ownerScopeFor(user) } });
-  const sealedFor = async (user = 'alice') => { const found = await f.store.sealedFor(user, done.sealId); return { ownerId: user, ownerScope: await ownerScopeFor(user), envelope: found.envelope, parts: found.parts, fields: ['passport'] }; };
+  const sealedFor = async (user = 'alice') => { const found = await f.store.sealedFor(user, done.sealId); return { ownerId: user, ownerScope: await ownerScopeFor(user), envelope: found.envelope, parts: found.parts, fields: ['passport'], sign: SIGN }; };
   return { ...f, done, bodies, runtime, request, sealedFor, setMode: (value) => { mode = value; } };
 }
 
@@ -393,6 +475,7 @@ void test('the sealed document goes only to a browser registration with a fresh 
   assert.equal(await execute(id, { email: 'a@provider.test' }, undefined, await f.sealedFor()), 'unknown');
   assert.equal(f.bodies.length, 1); assert.ok(f.bodies[0].sealed);
   assert.equal(f.bodies[0].sealed.envelope.sealId, f.done.sealId);
+  assert.deepEqual(f.bodies[0].sealed.sign, SIGN, 'the signature of the owner travels unchanged');
   assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(NUMBER));
   assert.deepEqual(f.data.sql.prepare('SELECT id, seal_id, destination, level, fields, state FROM noah_identity_handovers').all().map(r => ({ ...r })),
     [{ id, seal_id: f.done.sealId, destination: 'example', level: 'document', fields: '["passport"]', state: 'sent' }]);

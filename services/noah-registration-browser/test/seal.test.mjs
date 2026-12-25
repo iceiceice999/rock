@@ -5,9 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import puppeteer from '@cloudflare/puppeteer';
-import worker, { RegistrationSession, BrowserBudget, hostsOf, routeRequest } from '../worker.mjs';
+import worker, { RegistrationSession, BrowserBudget, SealSigns, hostsOf, routeRequest } from '../worker.mjs';
 import { SEALED_BODY_MAX, headSignature, preflight, recipes, signature } from '../protocol.mjs';
 import { sealBase64, sealIdentity } from '../../../lib/noah-identity-seal.ts';
+import { createSealSignKey, signSeal } from '../../../lib/noah-identity-sign.ts';
+import { browser as signingBrowser } from '../../../tests/fixtures/noah/seal-keys.mjs';
 import { ownerScopeFor } from '../../../lib/owner-intent.ts';
 
 const NUMBER = 'TK1234567';
@@ -20,28 +22,41 @@ const recipe = (extra = {}) => ({
 });
 const sealFields = [{ key: 'passport', seal: 'number' }];
 function context() { const items = new Map(); let queue = Promise.resolve(); let alarm; const storage = { get: async k => structuredClone(items.get(k)), put: async (k, v) => { items.set(k, structuredClone(v)); }, setAlarm: async v => { alarm = v; }, deleteAlarm: async () => { alarm = null; }, transaction: fn => { const next = queue.then(() => fn(storage)); queue = next.catch(() => {}); return next; } }; return { storage, items, get alarm() { return alarm; } }; }
+signingBrowser();
 let keys;
 async function sealed(owner = 'alice') {
   keys ??= await crypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
   const pub = await crypto.subtle.exportKey('jwk', keys.publicKey), priv = await crypto.subtle.exportKey('jwk', keys.privateKey);
   const ownerScope = await ownerScopeFor(owner);
-  const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: pub }, { ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
+  const sealId = randomUUID();
+  const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: pub }, { ownerScope, sealId, signKey: await createSealSignKey(sealId), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
   return { priv, payload: { ownerScope, envelope, parts: Object.fromEntries(Object.entries(blobs).map(([k, v]) => [k, sealBase64(v)])) } };
 }
+/** 本人のブラウザが作る署名。target は、試験で変える所だけ。 */
+const signed = async (payload, job, target = {}, host = HOST) => ({ ...payload, sign: await signSeal({ ownerScope: payload.ownerScope, sealId: payload.envelope.sealId, providerId: 'kyc', revision: 3, job, values: { name: 'Kaiya' }, ...target }, host) });
+/** 使った署名の記録。本物の SealSigns を、名前ごとに 1 つ動かす。down の時は答えない。 */
+function signs() {
+  const objects = new Map(), box = { down: false, asked: 0 };
+  box.SEAL_SIGNS = { idFromName: v => v, get: name => ({ fetch: async r => { box.asked += 1; if (box.down) throw Error('down'); if (!objects.has(name)) objects.set(name, new SealSigns(context())); return objects.get(name).fetch(r); } }) };
+  return box;
+}
 /** 偽のページ。ページのホスト・送り先のホスト・フォームの形・送信の後にページが移るかを、試験ごとに決める。 */
-function fakeBrowser({ safe = true, resumeSafe = true, host = HOST, action = HOST, sameForm = true, sealVerify = true, navigates = true } = {}) {
+function fakeBrowser({ safe = true, resumeSafe = true, host = HOST, action = HOST, sameForm = true, sealVerify = true, navigates = true, typed = {}, reloaded = false } = {}) {
   const seen = { evals: [], clears: [], submits: 0, closed: 0, shots: 0, navigationsWaited: 0, inspections: [], hostChecks: [] };
+  let mark; const held = {};
   const page = {
     url: () => `https://${host}/join`,
     setViewport: async () => {}, setContent: async () => {}, goto: async () => {}, close: async () => {},
     evaluate: async (_fn, arg) => {
+      if (arg?.readFields) return arg.pageMark && arg.pageMark === mark && !reloaded ? Object.fromEntries(arg.readFields.map(f => [f.key, typed[f.key] ?? held[f.selector]]).filter(([, v]) => v !== undefined)) : null;
+      if (arg?.pageMark) { mark = arg.pageMark; return true; }
       if (arg && arg.fields) { seen.inspections.push(arg.fields); const ok = arg.fields.some(f => f.keep) ? resumeSafe : safe; return { safe: ok, keys: ok ? arg.fields.filter(f => f.hasValue).map(f => f.key) : [] }; }
       if (arg && typeof arg.selector === 'string' && Array.isArray(arg.seals)) { seen.hostChecks.push(arg.seals); return { page: host, action, sameForm }; }
       if (Array.isArray(arg) && arg.every(item => typeof item === 'string')) { seen.clears.push(arg); return undefined; }
       if (Array.isArray(arg) && arg.some(item => item.selector === '#passport')) return sealVerify;
       return true;
     },
-    $eval: async (selector, _fn, value) => { if (selector === '#key') return undefined; seen.evals.push({ selector, value }); },
+    $eval: async (selector, _fn, value) => { if (selector === '#key') return undefined; seen.evals.push({ selector, value }); held[selector] = value; },
     $: async () => null,
     click: async () => { seen.submits += 1; },
     waitForNavigation: async () => { seen.navigationsWaited += 1; if (!navigates) throw Error('timeout'); },
@@ -53,15 +68,17 @@ function fakeBrowser({ safe = true, resumeSafe = true, host = HOST, action = HOS
 }
 async function session(options = {}, env = {}) {
   const fake = fakeBrowser(options);
-  const ctx = context(), budget = new BrowserBudget(context());
-  const runtime = new RegistrationSession(ctx, { ...env, BROWSER: {}, BUDGET: { idFromName: v => v, get: () => ({ fetch: r => budget.fetch(r) }) } });
+  const ctx = context(), budget = new BrowserBudget(context()), box = signs();
+  const runtime = new RegistrationSession(ctx, { SEAL_SIGNS: box.SEAL_SIGNS, ...env, BROWSER: {}, BUDGET: { idFromName: v => v, get: () => ({ fetch: r => budget.fetch(r) }) } });
   const id = randomUUID();
-  const send = async (action, extra = {}) => {
+  // 登録の依頼には、本人の署名を付ける（unsigned の時は、渡された封をそのまま送る）。「続ける」には付けない（本番と同じ）。
+  const send = async (action, { unsigned = false, ...extra } = {}) => {
+    if (action === 'register' && extra.sealed && !unsigned) extra.sealed = await signed(extra.sealed, id);
     const response = await runtime.fetch(new Request('https://session.invalid', { method: 'POST', body: JSON.stringify({ id, owner: 'a'.repeat(64), providerId: 'kyc', recipe: options.recipe ?? recipe(), action, ...extra }) }));
     const text = await response.text();
     return { status: response.status, reply: JSON.parse(text), text };
   };
-  return { ...fake, ctx, runtime, send };
+  return { ...fake, ctx, runtime, send, id, box };
 }
 async function withPuppeteer(fake, work) {
   const launch = puppeteer.launch.bind(puppeteer), connect = puppeteer.connect.bind(puppeteer);
@@ -93,6 +110,7 @@ void test('a form that needs a person first: no seal is opened, the owner gets t
     const first = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
     assert.equal(first.reply.seal, 'pending'); assert.equal(first.reply.state, 'needs_user');
     assert.deepEqual(s.seen.evals, [], 'nothing was opened or entered');
+    await s.page.$eval('#name', null, 'Kaiya'); s.seen.evals.length = 0; // 本人が画面で入れた
     assert.equal((await s.send('frame')).reply.image, 'SCREEN', 'the owner sees the page before any sealed value is entered');
     // 状態の確かめの resume（封なし）では、封を入れない。
     assert.equal((await s.send('resume')).reply.seal, undefined); assert.deepEqual(s.seen.evals, []);
@@ -136,7 +154,7 @@ void test('unknown kid, another owner or no key: the seal is never used; a fill 
     const s = await session({}, env);
     await withPuppeteer(s, async () => {
       const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: body, sealFields, revision: 3 });
-      assert.equal(r.reply.seal, 'rejected'); assert.deepEqual(s.seen.evals, []); assert.equal(s.seen.submits, 0);
+      assert.equal(r.reply.seal, 'rejected'); assert.deepEqual(s.seen.evals.map(e => e.selector), ['#name'], 'only the plain field is filled for the owner'); assert.equal(s.seen.submits, 0);
     });
   }
   const s = await session({ sealVerify: false }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
@@ -263,7 +281,9 @@ void test('a page that asks for an image gets nothing from Noah: the owner takes
       await withPuppeteer(s, async () => {
         const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
         assert.equal(r.reply.seal, 'pending'); assert.equal(r.reply.state, 'needs_user'); assert.equal(r.reply.sealEntered, false);
-        assert.deepEqual(s.seen.evals, []); assert.equal(s.seen.submits, 0);
+        // 封でない文字の欄だけを入れて渡す。番号の欄と画像の欄には、何も入れない。
+        const text = dom['#name'].type === 'text' ? ['#name'] : [];
+        assert.deepEqual(s.seen.evals.map(e => e.selector), text); assert.equal(s.seen.submits, 0); assert.equal(s.box.asked, 0);
         assert.ok(inputs.every(input => input.value === '' && input.files === undefined));
       });
     }
@@ -289,5 +309,115 @@ void test('(1.5) the host check reads formaction, the button\'s own form, and a 
     assert.equal((await run({ '#submit': new Element({}, form), '#passport': new Element({}, null) })).sameForm, false, 'the seal field is outside the form');
     assert.equal((await run({ '#submit': new Element({}, new Element({ action: '#' })), '#passport': new Element({}, null) })).action, HOST);
     assert.equal((await run({ '#submit': new Element({}, new Element({ action: 'https://elsewhere.example.net/go' })), '#passport': new Element({}, null) })).action, 'elsewhere.example.net');
+  } finally { for (const [k, v] of Object.entries(previous)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } }
+});
+
+void test('R-10 (2): without the owner\'s own signature for this site, account and job, no seal is opened; the owner gets the page', async () => {
+  const { priv, payload } = await sealed(), other = await sealed('mallory');
+  const env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) };
+  const body = { values: { name: 'Kaiya' }, sealFields, revision: 3, unsigned: true };
+  const cases = {
+    none: () => payload,
+    otherOwner: async id => ({ ...payload, sign: (await signed(other.payload, id)).sign }),
+    otherSite: id => signed(payload, id, { providerId: 'elsewhere' }),
+    otherHost: id => signed(payload, id, {}, 'evil.example.com'),
+    otherAccount: id => signed(payload, id, { values: { name: 'Mallory' } }),
+    otherJob: () => signed(payload, randomUUID()),
+    expired: async id => { const real = Date.now; Date.now = () => real() - 6 * 60_000; try { return await signed(payload, id); } finally { Date.now = real; } },
+  };
+  for (const [name, make] of Object.entries(cases)) {
+    // 番号の欄が必須のフォーム: 封を使えないので送れない。
+    const s = await session({ safe: false }, env);
+    await withPuppeteer(s, async () => {
+      const r = await s.send('register', { ...body, sealed: await make(s.id) });
+      assert.deepEqual([r.reply.seal, r.reply.state, r.reply.sealEntered, r.reply.requiresReview], ['rejected', 'needs_user', false, true], name);
+      assert.equal((await s.send('resume', { sealed: await make(s.id), sealFields, revision: 3 })).reply.seal, 'withheld', name);
+      assert.ok(!s.seen.evals.some(e => e.selector === '#passport'), name); assert.equal(s.seen.submits, 0); assert.equal(s.box.asked, 0, name);
+    });
+  }
+});
+
+void test('R-10 (2): the same signature opens one seal only, also when two requests arrive together', async () => {
+  const { priv, payload } = await sealed();
+  const env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }), SEAL_SIGNS: signs().SEAL_SIGNS };
+  const a = await session({}, env), b = await session({}, env);
+  // 画面のサーバーを乗っ取った人が、仕事を入れる別の Durable Object（別の owner）へ、同じ仕事の番号・同じ署名を送る。
+  const sealedBody = await signed(payload, a.id);
+  const post = (s, owner) => s.runtime.fetch(new Request('https://session.invalid', { method: 'POST', body: JSON.stringify({ id: a.id, owner, providerId: 'kyc', recipe: recipe(), action: 'register', values: { name: 'Kaiya' }, sealed: sealedBody }) })).then(r => r.json());
+  const launch = puppeteer.launch.bind(puppeteer), queue = [a.browser, b.browser];
+  puppeteer.launch = async () => queue.shift();
+  try {
+    const replies = await Promise.all([post(a, 'a'.repeat(64)), post(b, 'b'.repeat(64))]);
+    assert.deepEqual(replies.map(r => r.seal).sort((x, y) => x.localeCompare(y)), ['filled', 'rejected']);
+    assert.equal([...a.seen.evals, ...b.seen.evals].filter(e => e.selector === '#passport').length, 1);
+  } finally { puppeteer.launch = launch; }
+});
+
+void test('R-10 (2): while the used-signature record is down the seal waits unopened; "continue" opens it once the record is back', async () => {
+  const { priv, payload } = await sealed();
+  const s = await session({}, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
+  s.box.down = true;
+  await withPuppeteer(s, async () => {
+    const first = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+    assert.deepEqual([first.reply.seal, first.reply.state, first.reply.sealEntered], ['pending', 'needs_user', false]);
+    assert.equal((await s.send('resume', { sealed: payload, sealFields, revision: 3 })).reply.seal, 'pending');
+    assert.deepEqual(s.seen.evals.map(e => e.selector), ['#name']); assert.equal(s.seen.submits, 0);
+    assert.doesNotMatch(JSON.stringify([...s.ctx.items.values()]), /Kaiya/, 'the waiting record holds the signature, not the values');
+    s.box.down = false;
+    assert.equal((await s.send('resume', { sealed: payload, sealFields, revision: 3 })).reply.seal, 'filled');
+    assert.equal(s.seen.evals.filter(e => e.selector === '#passport').length, 1);
+    assert.equal(s.ctx.items.get('record').sealSign, undefined);
+  });
+});
+
+void test('R-10 (2): after the person step, a page that was reloaded or now holds another account opens nothing', async () => {
+  const { priv, payload } = await sealed();
+  for (const options of [{ typed: { name: 'Mallory' } }, { typed: { name: 'Kaiya' }, reloaded: true }, {}]) {
+    const s = await session({ safe: false, ...options }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
+    await withPuppeteer(s, async () => {
+      assert.equal((await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 })).reply.seal, 'pending');
+      const r = await s.send('resume', { sealed: payload, sealFields, revision: 3 });
+      assert.deepEqual([r.reply.seal, r.reply.state, r.reply.sealEntered], ['rejected', 'needs_user', false]);
+      assert.deepEqual(s.seen.evals, []); assert.equal(s.box.asked, 0);
+      assert.equal((await s.send('frame')).reply.image, 'SCREEN', 'the owner keeps the page and finishes it');
+    });
+  }
+});
+
+void test('the used-signature record: first 200, then 409, expired 410; the mark is removed after the expiry', async () => {
+  const ctx = context(), signsOf = new SealSigns(ctx), ask = expiresAt => signsOf.fetch(new Request('https://signs.invalid', { method: 'POST', body: JSON.stringify({ expiresAt }) })).then(r => r.status);
+  const later = Date.now() + 60_000;
+  assert.deepEqual((await Promise.all([ask(later), ask(later)])).sort((a, b) => a - b), [200, 409]);
+  assert.deepEqual([await ask(later), await ask(Date.now()), await ask('soon')], [409, 410, 410]);
+  assert.equal(ctx.alarm, later + 60_000);
+});
+
+void test('without a seal, a required number or image field stays empty and every other field is filled for the owner; an unknown required field still stops everything', async () => {
+  const names = ['document', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement'];
+  const previous = Object.fromEntries(names.map(name => [name, globalThis[name]]));
+  class Element { getClientRects() { return [1]; } hasAttribute() { return false; } closest() { return null; } dispatchEvent() { return true; } }
+  class Input extends Element { #value = ''; constructor(type, required) { super(); this.type = type; this.required = required; this.disabled = false; this.readOnly = false; } get value() { return this.#value; } set value(v) { this.#value = v; } }
+  class Area extends Element {}
+  Object.assign(globalThis, { HTMLElement: Element, HTMLInputElement: Input, HTMLTextAreaElement: Area });
+  const text = () => new Input('text', true), base = () => ({ '#submit': new Element(), '#name': text() });
+  const pages = [
+    ['number', { ...base(), '#passport': text() }, 'Kaiya', 0], ['image', { ...base(), '#passport': new Input('text', false), extra: new Input('file', true) }, 'Kaiya', 0],
+    ['number became an image', { ...base(), '#passport': new Input('file', true) }, 'Kaiya', 0],
+    ['optional number', { ...base(), '#passport': new Input('text', false) }, 'Kaiya', 1], ['unknown field', { ...base(), '#passport': text(), extra: text() }, '', 0],
+  ];
+  try {
+    for (const [name, dom, expected, submits] of pages) {
+      const inputs = Object.values(dom).filter(e => e instanceof Input);
+      // oxlint-disable-next-line typescript/no-deprecated -- The fixture implements the browser DOM methods used by the worker.
+      globalThis.document = { ['querySelector']: q => dom[q] ?? null, ['querySelectorAll']: q => q === 'input, textarea, select' ? inputs : dom[q] ? [dom[q]] : [], contains: () => true };
+      const s = await session();
+      s.page.evaluate = async (fn, arg) => fn(arg); s.page.$eval = async (q, fn, value) => fn(dom[q], value);
+      await withPuppeteer(s, async () => {
+        const r = await s.send('register', { values: { name: 'Kaiya' } });
+        assert.equal(r.reply.state, 'needs_user', name); assert.equal(r.reply.requiresReview, submits === 0, name);
+        assert.equal(dom['#name'].value, expected, name); assert.equal(s.seen.submits, submits, name);
+        assert.ok(inputs.filter(i => i !== dom['#name']).every(i => i.value === ''), name);
+      });
+    }
   } finally { for (const [k, v] of Object.entries(previous)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } }
 });

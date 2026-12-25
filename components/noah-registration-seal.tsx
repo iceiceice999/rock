@@ -4,11 +4,13 @@
 // どちらも、その登録の 1 回だけ、封をしたまま渡る。番号は、この画面には出ない。段の最後の判定はサーバーがする（lib/noah-registration-profile.ts）。
 import { useEffect, useState } from 'react';
 import { sealBasisFresh, type NoahSealKind } from '@/lib/noah-identity-seal';
+import { hasSealSignKey, NOAH_SEAL_KEY_LOST } from '@/lib/noah-identity-sign';
 import type { RegistrationProvider } from '@/lib/noah-registration-contract';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-registration.module.css';
 
-type Seal = { id: string; kind: string; country: string; expiresOn: string; createdAt: number };
+/** signable: 署名の鍵が、このブラウザにあるか。無い封は、Worker が開けないので、出さない。 */
+type Seal = { id: string; kind: string; country: string; expiresOn: string; createdAt: number; signable: boolean };
 /** 選んだ封と、それが効く相手（登録先・版・本人）。 */
 export type SealChoice = { to: string; id: string };
 const KINDS: Record<NoahSealKind, string> = { passport: 'パスポート', drivers_license: '運転免許証' };
@@ -32,15 +34,16 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
     if (!offer) return;
     const controller = new AbortController();
     void Promise.all([
-      read<{ available?: boolean; seals?: Seal[] }>('/api/noah/profile/seal', controller.signal),
+      read<{ available?: boolean; seals?: Omit<Seal, 'signable'>[] }>('/api/noah/profile/seal', controller.signal),
       read<{ open?: boolean; categories?: { category: string; level: string }[] }>('/api/noah/trust', controller.signal),
-    ]).then(([box, trust]) => {
+    ]).then(async ([box, trust]) => {
+      const found = await Promise.all((box?.available ? box.seals ?? [] : []).map(async seal => ({ ...seal, signable: await hasSealSignKey(seal.id) })));
       if (controller.signal.aborted) return;
-      const found = box?.available ? box.seals ?? [] : [], level = trust?.open ? trust.categories?.find(item => item.category === 'identity')?.level : undefined;
+      const level = trust?.open ? trust.categories?.find(item => item.category === 'identity')?.level : undefined;
       setSeals(found);
       if (level !== 'tell' && level !== 'trust') return;
       // 2 つ預けている時は、新しい方（仮の決め。Agent の手と同じ）。本人は、いつでも選び直せる。
-      const day = new Date(now).toISOString().slice(0, 10), newest = found.filter(seal => seal.expiresOn >= day).sort((a, b) => b.createdAt - a.createdAt)[0];
+      const day = new Date(now).toISOString().slice(0, 10), newest = found.filter(seal => seal.signable && seal.expiresOn >= day).sort((a, b) => b.createdAt - a.createdAt)[0];
       if (newest) { setAuto(newest.id); onAuto({ to: target, id: newest.id }); }
     });
     return () => controller.abort();
@@ -49,7 +52,7 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
   }, [offer, target]);
   if (!fields.length) return null;
   const today = new Date(now).toISOString().slice(0, 10);
-  const usable = offer ? seals.filter(seal => seal.expiresOn >= today) : [];
+  const live = offer ? seals.filter(seal => seal.expiresOn >= today) : [], usable = live.filter(seal => seal.signable);
   const names = fields.map(field => t(field.label)).join('・');
   return <div className={styles.fieldRow} data-registration-seal>
     {usable.length > 0 && <label><span>{t('この売り場に出す書類')}</span>
@@ -58,6 +61,7 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
         {usable.map(seal => <option key={seal.id} value={seal.id}>{t('{kind} {country}（期限 {date}）を出す', { kind: t(KINDS[seal.kind as NoahSealKind] ?? seal.kind), country: seal.country, date: seal.expiresOn })}</option>)}
       </select>
     </label>}
+    {live.length > 0 && !usable.length && <p className={styles.hint}>{t(NOAH_SEAL_KEY_LOST)}</p>}
     {value && value === auto && <p className={styles.hint}>{t('任せ方の設定に従って、預けた書類を選んであります。出さない時は「出さない」を選んでください。')}</p>}
     <p className={styles.hint}>{t(value
       ? '登録を押すと、この 1 回だけ、封をした箱から次の項目が入ります: {fields}。渡した記録は「登録情報」で見られます。'

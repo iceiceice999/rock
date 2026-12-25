@@ -31,6 +31,7 @@ import * as navigation from '../../../lib/noah-navigation.ts';
 import * as detailShare from '../../../lib/noah-detail-share.ts';
 import * as featuredCards from '../../../lib/noah-featured-cards.ts';
 import * as publicOrigin from '../../../lib/noah-public-origin.ts';
+import * as sealExpiry from '../../../lib/noah-identity-seal-expiry.ts';
 import * as agentShare from '../../../lib/noah-agent-share.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import * as theaterFilms from '../../../lib/noah-theater-films.ts';
@@ -313,7 +314,8 @@ export function screen(options = {}) {
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
-      if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
+      if (id === '@/lib/noah-identity-seal' || id === './noah-identity-seal.ts') return load('lib/noah-identity-seal.ts');
+      if (id === '@/lib/noah-identity-sign') return load('lib/noah-identity-sign.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
@@ -340,6 +342,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-detail-share') return detailShare;
       if (id === '@/lib/noah-featured-cards') return featuredCards;
       if (id === '@/lib/noah-public-origin') return publicOrigin;
+      if (id === '@/lib/noah-identity-seal-expiry') return sealExpiry;
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;

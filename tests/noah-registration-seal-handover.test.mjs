@@ -1,4 +1,5 @@
 // 預けた番号を、登録の画面と Agent の手から、任せ方の段に従って渡す（R-noah-registration-agent-06・07、W-noah-registration-agent-3・9）。
+// 封が渡るのは、本人のブラウザの署名が付いた時だけ（W-noah-registration-agent-10）。手は署名を持たないので、手からは渡らない。
 // 登録の入口・封の置き場・渡した記録・任せ方は本物。登録を実行する役だけが偽物で、外へは送らない。
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -8,6 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { d1 } from './fixtures/noah/sns.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as sealFormat from '../lib/noah-identity-seal.ts';
+import * as sealSign from '../lib/noah-identity-sign.ts';
+import { browser } from './fixtures/noah/seal-keys.mjs';
 import { createNoahBrowserRegistration } from '../lib/noah-browser-registration.ts';
 import { createNoahExternalAccountStore } from '../lib/noah-external-account-store.ts';
 import { createRegistrationExecutor, registrationDestinationLevel, registrationRuleLevel, registrationSealChoice, registrationSealSetting } from '../lib/noah-hands-executors.ts';
@@ -33,6 +36,7 @@ const provider = (extra = {}) => ({
 const pair = await crypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
 const keys = sealFormat.parseSealPublicKeys({ keys: [{ kid: 'k1', jwk: await crypto.subtle.exportKey('jwk', pair.publicKey), addedOn: '2026-12-14' }] });
 
+browser();
 function memoryBucket() {
   const records = new Map(); let etag = 0;
   return {
@@ -59,7 +63,7 @@ async function world(t, { level = null, trustOpen = true, site = provider(), pus
   for (const owner of ['alice', 'bob']) await profiles.change(owner, 0, (p) => ({ ...p, reuseEnabled: true, fields: { email: `${owner}@example.test` }, consents: [consent] }));
   async function deposit(owner = 'alice', input = {}) {
     const sealId = randomUUID();
-    const { envelope, blobs } = await sealFormat.sealIdentity(keys[0], { ownerScope: await ownerScopeFor(owner), sealId, kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now(), ...input });
+    const { envelope, blobs } = await sealFormat.sealIdentity(keys[0], { ownerScope: await ownerScopeFor(owner), sealId, kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now(), signKey: await sealSign.createSealSignKey(sealId), ...input });
     await seals.begin(owner, envelope, sealFormat.NOAH_SEAL_CONSENT_VERSION);
     for (const part of envelope.parts) await seals.part(owner, sealId, part.name, blobs[part.name]);
     await seals.commit(owner, sealId);
@@ -84,8 +88,12 @@ async function world(t, { level = null, trustOpen = true, site = provider(), pus
     return { status: response.status, body: await response.json() };
   };
   const body = (profile, id = randomUUID()) => ({ action: 'start', id, providerId: 'market', agentId: 'agent', revision: 1, termsVersion: '1', values: {}, consent: true, termsAccepted: true, profile: { revision: 1, fields: ['email'], ...profile } });
-  /** 登録の画面から（本人の要求）。 */
-  const byScreen = (profile, owner = 'alice', options = {}) => start(owner, options)(owner, body(profile));
+  /** 登録の画面から（本人の要求）。本人のブラウザの署名を付ける。 */
+  const byScreen = async (profile, owner = 'alice', options = {}) => {
+    const request = body(profile);
+    if (profile.sealId && options.signed !== false) request.profile.sealSign = await sealSign.signSeal({ ownerScope: await ownerScopeFor(owner), sealId: profile.sealId, providerId: site.id, revision: 1, job: request.id, values: { email: `${owner}@example.test` } }, 'market.example.com');
+    return start(owner, options)(owner, request);
+  };
   /** Agent の手から（lib/noah-hands-server.ts と同じつなぎ方）。 */
   const byHand = ({ open = true, seal, callId = randomUUID() } = {}) => createRegistrationExecutor({
     providers: [site], start: start('alice', { hand: true, open }), profile: async (owner) => ({ revision: (await profiles.load(owner)).profile.revision }),
@@ -99,16 +107,29 @@ async function world(t, { level = null, trustOpen = true, site = provider(), pus
   };
 }
 
-void test('画面と手の両方で、選んだ封の番号が登録に届く。聞かずに入れた事を知らせ、値はどこにも残らない', async (t) => {
-  for (const by of ['screen', 'hand']) {
-    const w = await world(t, { level: 'tell' }), sealId = await w.deposit();
-    if (by === 'screen') assert.equal((await w.byScreen({ sealId, sealAuto: true })).status, 202);
-    else assert.notEqual((await w.byHand()).state, 'failed');
-    assert.deepEqual(w.sent(), [sealId], by);
-    assert.deepEqual(w.handovers(), [{ seal_id: sealId, state: 'sent', fields: '["passport"]' }]);
-    assert.deepEqual(w.told(), [{ kind: 'tell', state: 'told', target: 'Example Market', items: '["identityDocument"]' }]);
-    assert.equal(w.pushes.length, 1);
-    assert.ok(!JSON.stringify([w.received, w.handovers(), w.told(), w.sql.prepare('SELECT * FROM work_jobs').all()]).includes(NUMBER));
+void test('画面から: 選んだ封の番号が、本人の署名と一緒に登録に届く。聞かずに入れた事を知らせ、値はどこにも残らない', async (t) => {
+  const w = await world(t, { level: 'tell' }), sealId = await w.deposit();
+  assert.equal((await w.byScreen({ sealId, sealAuto: true })).status, 202);
+  assert.deepEqual(w.sent(), [sealId]);
+  // 届いた署名は、届いた値・仕事・登録先・封に対する物（Worker と同じ確かめ方で通る）。
+  const [got] = w.received;
+  assert.equal(await sealSign.verifySealSign(got.sealed.envelope.signKey, got.sealed.sign, { ownerScope: got.sealed.ownerScope, sealId, providerId: got.providerId, revision: got.revision, job: got.id, values: got.values }, ['market.example.com'], Date.now()), true);
+  assert.deepEqual(w.handovers(), [{ seal_id: sealId, state: 'sent', fields: '["passport"]' }]);
+  assert.deepEqual(w.told(), [{ kind: 'tell', state: 'told', target: 'Example Market', items: '["identityDocument"]' }]);
+  assert.equal(w.pushes.length, 1);
+  assert.ok(!JSON.stringify([w.received, w.handovers(), w.told(), w.sql.prepare('SELECT * FROM work_jobs').all()]).includes(NUMBER));
+});
+
+void test('署名の無い依頼（手・署名を付けない画面）では、どの段でも封を渡さない。登録は進み、画面を本人に渡す', async (t) => {
+  for (const level of ['tell', null, 'ask']) {
+    const hand = await world(t, { level }); await hand.deposit();
+    assert.equal((await hand.byHand()).state, 'sent');
+    const screen = await world(t, { level }), sealId = await screen.deposit();
+    assert.equal((await screen.byScreen({ sealId }, 'alice', { signed: false })).body.job.state, 'needs_user');
+    for (const w of [hand, screen]) {
+      assert.deepEqual([w.sent(), w.handovers(), w.told()], [[], [], []], String(level));
+      assert.deepEqual(w.received[0].values, { email: 'alice@example.test' }, '番号のほかの欄は渡る');
+    }
   }
 });
 
@@ -117,7 +138,7 @@ void test('段が「任せる」でも「知らせる」でも、本人が何も
   const trusted = registrationIdentityTrust({ service: createNoahTrustService({ open: true }), setting: async () => ({ level: 'trust' }) });
   assert.equal(await trusted.level('alice'), 'tell');
   const w = await world(t), sealId = await w.deposit();
-  await w.byHand();
+  await w.byScreen({ sealId, sealAuto: true });
   assert.deepEqual(w.sent(), [sealId]);
   assert.equal(w.sql.prepare("SELECT COUNT(*) AS n FROM noah_trust_requests WHERE state='waiting'").get().n, 0);
 });
@@ -142,9 +163,9 @@ void test('段が「たずねる」・任せ方が閉じている時は、本人
 });
 
 void test('知らせの記録を残せない時は、聞かずには渡さない', async (t) => {
-  const w = await world(t, { level: 'tell' }); await w.deposit();
+  const w = await world(t, { level: 'tell' }), sealId = await w.deposit();
   w.sql.exec("CREATE TRIGGER no_tell BEFORE INSERT ON noah_trust_requests BEGIN SELECT RAISE(ABORT, 'down'); END");
-  await w.byHand();
+  await w.byScreen({ sealId, sealAuto: true });
   assert.deepEqual(w.sent(), []); assert.equal(w.received.length, 1);
 });
 
@@ -170,12 +191,13 @@ void test('封が読めない時は、渡さずに進み、登録先の画面を
 
 void test('同時に 2 つ頼んでも、渡すのは 1 回・知らせは 1 つ。結果が分からない後は、画面からも手からも送り直さない', async (t) => {
   const w = await world(t, { level: 'tell' }), sealId = await w.deposit();
-  await Promise.all([w.byHand(), w.byScreen({ sealId, sealAuto: true }), w.byHand()]);
+  await Promise.all([1, 2, 3].map(() => w.byScreen({ sealId, sealAuto: true })));
+  await w.byHand();
   assert.deepEqual(w.sent(), [sealId]); assert.equal(w.handovers().length, 1); assert.equal(w.pushes.length, 1);
 
   const lost = await world(t, { level: 'tell' }), again = await lost.deposit();
   lost.state.mode = 'lost';
-  await lost.byHand();
+  await lost.byScreen({ sealId: again, sealAuto: true });
   assert.deepEqual(lost.handovers().map((h) => h.state), ['unknown']);
   lost.state.mode = 'filled';
   await lost.byHand(); await lost.byScreen({ sealId: again });
@@ -205,10 +227,11 @@ void test('組み立て: 手の登録にも、封の置き場・段・本人が�
 });
 
 const SEALS = [{ id: '11111111-1111-4111-8111-111111111111', kind: 'passport', country: 'JP', expiresOn: '2031-01-01', createdAt: 1 }, { id: '22222222-2222-4222-8222-222222222222', kind: 'drivers_license', country: 'JP', expiresOn: '2031-01-01', createdAt: 2 }, { id: '33333333-3333-4333-8333-333333333333', kind: 'passport', country: 'JP', expiresOn: '2020-01-01', createdAt: 3 }];
+for (const seal of SEALS) await sealSign.createSealSignKey(seal.id);
 async function openScreen(trust) {
   const posts = [];
   const vault = { ...emptyNoahProfile(), available: true, ownerScope: await ownerScopeFor('alice'), revision: 3, reuseEnabled: true, fields: { email: 'alice@example.test' }, consents: [{ version: PROFILE_CONSENT_VERSION, at: Date.now(), action: 'save', fields: ['email'], documents: [] }] };
-  const ui = screen({ now: Date.now(), modules: { '@/lib/noah-identity-seal': sealFormat }, fetch: async (r) => {
+  const ui = screen({ now: Date.now(), modules: { '@/lib/noah-identity-seal': sealFormat, '@/lib/noah-identity-sign': sealSign }, fetch: async (r) => {
     if (r.url === '/api/noah/profile') return { body: vault };
     if (r.url === '/api/noah/profile/seal') return { body: { available: true, seals: SEALS, handovers: [] } };
     if (r.url === '/api/noah/trust') return trust;
@@ -217,7 +240,9 @@ async function openScreen(trust) {
   } });
   const page = ui.mount('components/noah-registration.tsx', { agentId: 'agent' }); await page.flush();
   const choice = () => page.find('label', 'この売り場に出す書類').flatMap((label) => page.nodes(label).filter((n) => n.type === 'select'))[0];
-  return { page, posts, choice, send: () => page.submit(page.find('form')[0]) };
+  // 署名の計算は別の thread で進むので、送り終わるまで待つ。
+  const send = async () => { const before = posts.length; await page.submit(page.find('form')[0]); for (let i = 0; i < 400 && posts.length === before; i += 1) { await new Promise(resolve => setTimeout(resolve, 5)); await page.flush(); } await page.flush(); };
+  return { page, posts, choice, send };
 }
 const levels = (level) => ({ body: { open: true, categories: [{ category: 'identity', level }] } });
 

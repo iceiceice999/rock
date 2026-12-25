@@ -5,6 +5,8 @@
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { checkIdentityInput, NOAH_SEAL_KINDS, sealBase64, sealIdentity, type NoahSealKind, type NoahSealPublicKey } from '@/lib/noah-identity-seal';
+import { sealExpiresSoon } from '@/lib/noah-identity-seal-expiry';
+import { createSealSignKey, dropSealSignKey } from '@/lib/noah-identity-sign';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-identity-seal.module.css';
@@ -36,6 +38,7 @@ export default function NoahIdentitySeal() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [formKey, setFormKey] = useState(0);
+  const [openedAt] = useState(() => Date.now());
   // commit の結果が分からない封。分かるまでは、同じ sealId の commit だけをやり直す（新しい封は作らない）。
   const [unsure, setUnsure] = useState<string | null>(null);
   useEffect(() => {
@@ -58,6 +61,7 @@ export default function NoahIdentitySeal() {
   }
   /** 仮の印を外す。外せなかった印は、1 時間の後、次に預ける時に消える。 */
   async function discard(sealId: string) {
+    await dropSealSignKey(sealId);
     try { setState(await post({ action: 'delete', sealId })); } catch { /* 上のとおり */ }
   }
   /** 封を確定する。同じ sealId の commit は、何回送っても 1 件。返事が無い時は、箱を読んで決める。 */
@@ -90,7 +94,9 @@ export default function NoahIdentitySeal() {
     const sealId = crypto.randomUUID();
     let begun = false;
     try {
-      const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, createdAt: now });
+      // 署名の鍵を先に置く。置けないブラウザでは、出せない封になるので、預けない。
+      const signKey = await createSealSignKey(sealId);
+      const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, createdAt: now, signKey });
       begun = true;
       await post({ action: 'begin', envelope, consentVersion: state!.consentVersion });
       for (const part of envelope.parts) await post({ action: 'part', sealId, name: part.name, data: sealBase64(blobs[part.name]!) });
@@ -104,7 +110,7 @@ export default function NoahIdentitySeal() {
   }
   async function remove(id: string) {
     setBusy(true); setNotice('');
-    try { setState(await post({ action: 'delete', sealId: id })); setNotice(t('消しました。')); }
+    try { setState(await post({ action: 'delete', sealId: id })); await dropSealSignKey(id); setNotice(t('消しました。')); }
     catch (error) { setNotice(error instanceof Error ? t(error.message) : t('消せませんでした。')); }
     finally { setBusy(false); }
   }
@@ -115,7 +121,7 @@ export default function NoahIdentitySeal() {
     <p className={styles.warn}>{t('マイナンバー（個人番号）は入れないでください。法律で、預かれません。')}</p>
     {state.seals.length > 0 && <ul className={styles.list} aria-label={t('預けた書類')}>
       {state.seals.map(seal => <li key={seal.id}>
-        <span><strong>{t(KIND_LABELS[seal.kind as NoahSealKind] ?? seal.kind)}</strong> {seal.country}<small>{t('期限 {date}', { date: seal.expiresOn })} · {t('入れた日 {date}', { date: date(seal.createdAt) })}</small></span>
+        <span><strong>{t(KIND_LABELS[seal.kind as NoahSealKind] ?? seal.kind)}</strong> {seal.country}<small>{t('期限 {date}', { date: seal.expiresOn })} · {t('入れた日 {date}', { date: date(seal.createdAt) })}</small>{sealExpiresSoon(seal.expiresOn, openedAt) && <small>{t('期限が近づいています。期限が過ぎると、預けた番号は自動で消えます。')}</small>}</span>
         <button type="button" className={styles.remove} disabled={busy} onClick={() => void remove(seal.id)} aria-label={t('消す')}><Trash2 size={18} aria-hidden="true" />{t('消す')}</button>
       </li>)}
     </ul>}

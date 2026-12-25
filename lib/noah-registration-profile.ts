@@ -5,12 +5,13 @@ import { hasCurrentProfileConsent, profileField } from './noah-profile-contract.
 import type { NoahProfileStore } from './noah-profile-store.ts';
 import type { ConfiguredRegistration } from './noah-registration.ts';
 import { sealBasisFresh, type NoahSealEnvelope, type NoahSealPart } from './noah-identity-seal.ts';
+import { sealSignValid, type NoahSealSign } from './noah-identity-sign.ts';
 import type { NoahIdentitySealStore } from './noah-identity-seal-store.ts';
 import { noahTrustDay, noahTrustDecide, noahTrustTarget, type NoahTrustLevel } from './noah-trust.ts';
 import type { NoahTrustService } from './noah-trust-api.ts';
 export type RegistrationDocument={name:string;type:string;base64:string};
 /** 投函口の箱（作業票 292）の封。封をしたまま、登録を実行する Worker に渡す。ここでは開けない。 */
-export type SealedRegistration={ownerId:string;ownerScope:string;envelope:NoahSealEnvelope;parts:Partial<Record<NoahSealPart,string>>;fields:string[]};
+export type SealedRegistration={ownerId:string;ownerScope:string;envelope:NoahSealEnvelope;parts:Partial<Record<NoahSealPart,string>>;fields:string[];sign:NoahSealSign};
 export type ResolvedRegistration={values:Record<string,string>;documents:Record<string,RegistrationDocument>;sealed?:SealedRegistration;beforeSend:()=>Promise<void>};
 /**
  * 封を渡してよい登録先か。execution: 'browser'・seal の項目がある・根拠の文が 90 日以内。
@@ -47,7 +48,8 @@ export function registrationIdentityTrust(deps:{service:Pick<NoahTrustService,'o
 }
 /**
  * confirmed: 本人が登録の画面で頼んだ時は true、Agent の手が頼んだ時は false。
- * 封を渡すのは、本人が選んだ時（画面で sealAuto が無い）か、段が「知らせる」「任せる」の時だけ。渡さない時も登録は進み、番号は本人が登録先の画面で入れる。
+ * 封を渡すのは、本人のブラウザが作った署名（sealSign）が付いていて（中身を確かめるのは、登録を実行する Worker）、本人が選んだ時（画面で sealAuto が無い）か、段が「知らせる」「任せる」の時だけ。渡さない時も登録は進み、番号は本人が登録先の画面で入れる。
+ * 仮の決め: 手は本人の署名の鍵を持たないので、手からの登録では、どの段でも封を渡さない（ほかの欄を入れた画面を本人に渡す）。
  */
 export function registrationProfileResolver(store:NoahProfileStore,authenticate:(request:Request)=>Promise<string>,confirmed=true,seals?:NoahIdentitySealStore,now:()=>number=Date.now,identity?:RegistrationIdentityTrust){
   return async(request:Request,provider:ConfiguredRegistration,reuse:unknown):Promise<ResolvedRegistration>=>{
@@ -62,8 +64,8 @@ export function registrationProfileResolver(store:NoahProfileStore,authenticate:
     if(reuse!==undefined){
       if(!profile.reuseEnabled)throw new NoahAgentError('登録情報の再利用は停止中です。保存情報の設定から再開できます。',403);
       if(!hasCurrentProfileConsent(profile))throw new NoahAgentError('保存・再利用の説明が更新されました。登録情報で内容を確認して同意し直してください。',409);
-      const v=reuse as {revision?:unknown;fields?:unknown;sealId?:unknown;sealAuto?:unknown};
-      if(!v || typeof v!=='object' || Array.isArray(v) || Object.keys(v).some(k=>!['revision','fields','sealId','sealAuto'].includes(k)) || v.revision!==profile.revision || !Array.isArray(v.fields) || v.fields.length>16 || new Set(v.fields).size!==v.fields.length)throw new NoahAgentError('保存情報が更新されました。使う項目を確認し直してください。',409);
+      const v=reuse as {revision?:unknown;fields?:unknown;sealId?:unknown;sealAuto?:unknown;sealSign?:unknown};
+      if(!v || typeof v!=='object' || Array.isArray(v) || Object.keys(v).some(k=>!['revision','fields','sealId','sealAuto','sealSign'].includes(k)) || v.revision!==profile.revision || !Array.isArray(v.fields) || v.fields.length>16 || new Set(v.fields).size!==v.fields.length)throw new NoahAgentError('保存情報が更新されました。使う項目を確認し直してください。',409);
       for(const key of v.fields){
         const field=provider.fields.find(f=>f.key===key);
         if(!field || field.type==='password' || !field.profileField)throw new NoahAgentError('この項目は保存情報から渡せません。');
@@ -78,10 +80,10 @@ export function registrationProfileResolver(store:NoahProfileStore,authenticate:
         // 本人の生きた封でなければ断る（ほかの人の封・消した封）。
         if(!(await seals.list(user)).some(s=>s.id===v.sealId))throw new NoahAgentError('預けた本人確認の書類を選び直してください。',409);
         pressed=confirmed&&v.sealAuto!==true;
-        if(sealDeliverable(provider,now())&&(pressed||(await identity?.level(user)??'ask')!=='ask')){
+        if(sealSignValid(v.sealSign)&&sealDeliverable(provider,now())&&(pressed||(await identity?.level(user)??'ask')!=='ask')){
           // 封が読めない・期限が過ぎた時は、渡さずに進む（登録先の画面を本人に渡す）。画像の欄には、何も入れない。
           const found=await seals.sealedFor(user,v.sealId).catch(()=>null);
-          if(found)sealed={ownerId:user,ownerScope:await ownerScopeFor(user),envelope:found.envelope,parts:found.parts,fields:provider.fields.filter(f=>f.seal==='number').map(f=>f.key)};
+          if(found)sealed={ownerId:user,ownerScope:await ownerScopeFor(user),envelope:found.envelope,parts:found.parts,fields:provider.fields.filter(f=>f.seal==='number').map(f=>f.key),sign:v.sealSign};
         }
       }
     }

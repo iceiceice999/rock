@@ -12,12 +12,12 @@ const code = ts.transpileModule(readFileSync(new URL('../components/noah-registr
 const provider = { id: 'example', name: 'Example', agentIds: ['agent'], revision: 1, providerOrigin: 'https://provider.example.com', executorOrigin: 'https://executor.example.com', executorName: 'Registration Agent', termsUrl: 'https://provider.example.com/terms', termsVersion: '1', fields: [{ key: 'email', label: 'メール', type: 'email', required: true, maxLength: 100 }, { key: 'password', label: 'パスワード', type: 'password', required: true, maxLength: 100 }] };
 const job = state => ({ id: 'job', providerName: 'Example', providerOrigin: provider.providerOrigin, state, expiresAt: Date.now() + 86400000, verificationUrl: provider.providerOrigin + '/verify', returnTo: '/noah/launch?agent=agent#library' });
 function harness(fetcher, initial = [], profileOptions = {}) {
-  let savedProfile=profileOptions.profile??null; const saves=[];
+  let savedProfile=profileOptions.profile??null; const saves=[], signed=[];
   const slots = [], effects = [], exports = {}, calls = [], storage = new Map(initial); let cursor = 0, tree;
   const timers = new Map(), listeners = new Map(); let timerId=0;
   const document = { hidden: false, addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: (name, fn) => { if(listeners.get(name)===fn) listeners.delete(name); } };
   const jsx = (type, props) => ({ type, props });
-  runInNewContext(code, { exports, URLSearchParams, Error, Date:profileOptions.now?class extends Date{static now(){return profileOptions.now();}}:Date, crypto, Uint8Array, AbortController, AbortSignal, queueMicrotask, document,
+  runInNewContext(code, { exports, URL, URLSearchParams, Error, Date:profileOptions.now?class extends Date{static now(){return profileOptions.now();}}:Date, crypto, Uint8Array, AbortController, AbortSignal, queueMicrotask, document,
     setTimeout: (fn, ms) => { const id=++timerId; timers.set(id,{fn,ms}); return id; }, clearTimeout: id => timers.delete(id),
     sessionStorage: { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) },
     fetch: async (url, options) => { calls.push({ url, options }); return fetcher(url, options); },
@@ -38,6 +38,7 @@ function harness(fetcher, initial = [], profileOptions = {}) {
       if (id === './noah-loading') return { default: 'noah-loading' };
       if (id === '@/lib/noah-companion-registration') return {registrationCompanionLine};
       if (id === './noah-character-line') return { default: 'noah-character-line' };
+      if (id === '@/lib/noah-identity-sign') return { signSeal: async (target, host) => { if (profileOptions.keyLost) throw Error('署名の鍵がありません'); signed.push({ target, host }); return { sig: 'signed' }; } };
       if (id === './noah-registration-seal') return { default: 'noah-registration-seal' };
       if (id === 'next/link') return { default: 'a' };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, key) => String(key) });
@@ -50,7 +51,7 @@ function harness(fetcher, initial = [], profileOptions = {}) {
   const text = value => Array.isArray(value) ? value.map(text).join('') : value && typeof value === 'object' ? text(value.props?.children) : value == null || typeof value === 'boolean' ? '' : String(value);
   const button = label => { const n = walk(tree).find(n => n.type === 'button' && text(n).includes(label)); assert.ok(n, label); return n; };
   render();
-  return { calls, saves, storage, timers, document,
+  return { calls, saves, signed, storage, timers, document,
     async tick() { const tasks=[...timers]; timers.clear(); for(const [,task] of tasks) await task.fn(); await this.flush(); },
     async visibility(hidden) { document.hidden=hidden; listeners.get('visibilitychange')?.(); await this.flush(); },
     setProfile(value) { savedProfile=value; render(); },
@@ -385,5 +386,17 @@ void test('a number taken from the sealed box does not block registration', asyn
   h.nodes().find(n => n.type === 'noah-registration-seal').props.onChange('seal-1'); await h.flush();
   assert.equal(h.button('同意して登録').props.disabled, false);
   h.submit(); await h.flush();
-  assert.equal(JSON.parse(h.calls.find(c => c.options.method === 'POST').options.body).profile.sealId, 'seal-1');
+  const body = JSON.parse(h.calls.find(c => c.options.method === 'POST').options.body);
+  assert.deepEqual([body.profile.sealId, body.profile.sealSign], ['seal-1', { sig: 'signed' }]);
+  // 署名は、送る仕事・登録先・版・サーバーが Worker に渡すのと同じ値（保存した情報も含む）に対して作る。
+  assert.deepEqual(JSON.parse(JSON.stringify(h.signed)), [{ target: { ownerScope: 'owner-a', sealId: 'seal-1', providerId: p.id, revision: p.revision, job: body.id, values: { [p.fields[0].key]: 'saved@example.com' } }, host: new URL(p.providerOrigin).hostname }]);
+});
+void test('when the signing key is gone, nothing is sent and the owner is told', async t => {
+  const p = { ...provider, execution: 'browser', fields: [{ ...provider.fields[0], profileField: 'email' }, { key: 'doc', label: '書類の番号', type: 'text', required: true, maxLength: 12, seal: 'number' }] };
+  const h = harness(async () => Response.json({ providers: [p] }), [], { profile: reusableProfile({ email: 'saved@example.com' }), keyLost: true });
+  t.after(() => h.close()); await h.flush();
+  h.nodes().find(n => n.type === 'noah-registration-seal').props.onChange('seal-1'); await h.flush();
+  h.submit(); await h.flush();
+  assert.equal(h.calls.some(c => c.options.method === 'POST'), false);
+  assert.match(h.text(), /署名の鍵がありません/); assert.equal(h.storage.size, 0);
 });

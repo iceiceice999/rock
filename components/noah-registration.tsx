@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { useNoahProfile } from './use-noah-profile';
 import { NOAH_PROFILE_FIELDS, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, hasCurrentProfileConsent, profileField } from '@/lib/noah-profile-contract';
+import { signSeal } from '@/lib/noah-identity-sign';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { RegistrationField, RegistrationProvider, RegistrationStatus } from '@/lib/noah-registration-contract';
 import NoahRegistrationSeal from './noah-registration-seal';
@@ -99,9 +100,18 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
         const saved=await vault.save({action:'fields',fields,consentVersion:PROFILE_CONSENT_VERSION,reuse:true});if(!saved)throw Error('情報を保存できませんでした。内容を確認してください。');profile=saved;
       }
       if (!active.current.mounted || current !== active.current.generation) return;
+      let seal={};
       if (start) {
+        const id=crypto.randomUUID();
+        // この登録先に、この値（どのアカウントか）で、この 1 回だけ出してよい、という署名。値は、サーバーが Worker へ渡す物と同じ。
+        if(sealId&&profile&&provider){
+          const given:Record<string,string>={};
+          for(const f of provider.fields)if(!f.seal)given[f.key]=(reusable.includes(f.key)&&profileField(f.profileField)?profile.fields[f.profileField]:values[f.key])??'';
+          seal={sealId,sealSign:await signSeal({ownerScope:profile.ownerScope,sealId,providerId:provider.id,revision:provider.revision,job:id,values:given},new URL(provider.providerOrigin).hostname),...(sealPicked?{}:{sealAuto:true})};
+          if (!active.current.mounted || current !== active.current.generation) return;
+        }
         const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
-        ticket = { id: crypto.randomUUID(), key };
+        ticket = { id, key };
         setPending(ticket);
         try { sessionStorage.setItem(STORAGE, JSON.stringify(ticket)); } catch { /* In-memory operation still works. */ }
       }
@@ -110,7 +120,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       if (start) setActivity('sending');
       const response = await fetch(`/api/noah/registration${start ? '' : `?job=${encodeURIComponent(ticket.id)}`}`, {
         method: start ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(start && sealId ? 65_000 : 25_000), headers: { 'X-Noah-Registration-Key': ticket.key, ...(start ? { 'Content-Type': 'application/json', ...(profile?{[OWNER_SCOPE_HEADER]:profile.ownerScope}:{}) } : {}) },
-        ...(start ? { body: JSON.stringify({ action: 'start', id: ticket.id, providerId: provider!.id, agentId: agent, revision: provider!.revision, termsVersion: provider!.termsVersion, values:Object.fromEntries(Object.entries(values).filter(([key])=>!reusable.includes(key))), ...(profile&&(reusable.length||sealId)?{profile:{revision:profile.revision,fields:reusable,...(sealId?{sealId,...(sealPicked?{}:{sealAuto:true})}:{})}}:{}), consent: true, termsAccepted: true }) } : {}),
+        ...(start ? { body: JSON.stringify({ action: 'start', id: ticket.id, providerId: provider!.id, agentId: agent, revision: provider!.revision, termsVersion: provider!.termsVersion, values:Object.fromEntries(Object.entries(values).filter(([key])=>!reusable.includes(key))), ...(profile&&(reusable.length||sealId)?{profile:{revision:profile.revision,fields:reusable,...seal}}:{}), consent: true, termsAccepted: true }) } : {}),
       });
       // No credentials survive a dispatch, including uncertain outcomes.
       if (current === active.current.generation) { setValues({}); clearSeal(); }
