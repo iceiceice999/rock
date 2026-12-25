@@ -478,7 +478,8 @@ void test('the comparison table: every added type answers the five questions, wi
     if (row[3].includes('https://')) assert.match(row[4], /^\d{4}-\d{2}-\d{2}$/, row[0]);
   }
   const added = rows.filter((row) => row[10].startsWith('足した'));
-  assert.deepEqual(added.map((row) => row[10].match(/`([a-z-]+)`/)[1]).sort(), Object.keys(NOAH_GIG_BASIS).sort());
+  const byName = (a, b) => a.localeCompare(b);
+  assert.deepEqual(added.map((row) => row[10].match(/`([a-z-]+)`/)[1]).sort(byName), Object.keys(NOAH_GIG_BASIS).sort(byName));
   for (const row of added) {
     assert.match(row[3], /https:\/\//, row[0]);
     for (const answer of row.slice(5, 10)) assert.match(answer, /^(はい|一部|いいえ)/, `${row[0]}: ${answer}`);

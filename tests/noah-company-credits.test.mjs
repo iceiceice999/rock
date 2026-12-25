@@ -122,7 +122,7 @@ void test('every sentence on the credits section has five translations with the 
   }
 });
 
-const applicationRows = doc => doc.slice(doc.indexOf('## 5.'), doc.indexOf('## 6.')).split('\n').filter(l => /^\| /u.test(l)).slice(2).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
+const applicationRows = doc => doc.slice(doc.indexOf('## 5.'), doc.indexOf('## 6.')).split('\n').filter(l => l.startsWith('| ')).slice(2).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
 /** 申込の記録の 1 行の誤り（R-company-credits-04）。誤りが無ければ null。 */
 function applicationProblem([, state, allowed, sent, receipt, result, ...extra]) {
   const date = value => /^\d{4}-\d{2}-\d{2}$/u.test(value);

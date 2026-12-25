@@ -137,7 +137,7 @@ void test('条件がそろう前には出ない。そろったら 2 人に 1 回
   w.pay('bob');
   // 同時に 2 つ届いても、渡すのはどちらか 1 つだけ。
   const both = await w.race(() => w.store.settle(NOW + 30), () => w.store.settle(NOW + 30));
-  assert.deepEqual(both.toSorted(), [0, 1]);
+  assert.deepEqual(both.toSorted((a, b) => a - b), [0, 1]);
   await w.store.settle(NOW + 40);
   w.pay('bob', { key: 'esim-plus' });
   w.work('bob', NOW + 50);
