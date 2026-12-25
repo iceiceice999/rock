@@ -8,6 +8,7 @@ import { profilePublishedAgents } from './noah-profile-agent-view';
 import { parseNoahProfileLinks } from './noah-profile-links';
 import { sha256Hex } from './noah-connect-requirements';
 import { noahLinkPageCountable, noahLinkPageView, noahLinkStatsSummary } from './noah-link-page-view';
+import { noahLinkUseOpen, noahLinkUsesReady } from './noah-link-use';
 import { NOAH_LINK_HANDLE_CHECKS_PER_MINUTE, createNoahLinkPageHitApi, readNoahLinkStatsRows, withinMinuteLimit } from './noah-link-page-stats';
 
 function sharing() {
@@ -32,7 +33,8 @@ export async function noahProfileShareRequest(request: Request) {
       const rows = await readNoahLinkStatsRows(database(), await sha256Hex(owner));
       if (!rows) return null;
       const page = handle ? await readNoahLinkPage(handle).catch(() => null) : null;
-      return noahLinkStatsSummary(rows, page, Date.now());
+      const usesReady = noahLinkUseOpen((env as unknown as Record<string, string | undefined>).NOAH_LINK_USE_STATS) && await noahLinkUsesReady(database());
+      return noahLinkStatsSummary(rows, page, Date.now(), usesReady);
     },
   })(request);
 }
@@ -67,11 +69,11 @@ async function loadNoahLinkPage(handle: string) {
   return { owner: shared.owner, view: noahLinkPageView({ card: shared.card, handle: shared.handle, page: shared.page, ownPackages, pinnedPackages, links: saved?.profile.links }) };
 }
 
+/** 数える時に読む、ページの持ち主と、今載っている物の名前。サーバーの中だけで使う（持ち主の番号を外へ出さない）。 */
+export async function readNoahLinkPageOwner(handle: string) {
+  const page = await loadNoahLinkPage(handle);
+  return page ? { owner: page.owner, ownerHash: await sha256Hex(page.owner), countable: noahLinkPageCountable(page.view) } : null;
+}
+
 /** POST /api/noah/link-page/hit。 */
-export const noahLinkPageHitRequest = createNoahLinkPageHitApi({
-  db: database,
-  readPage: async handle => {
-    const page = await loadNoahLinkPage(handle);
-    return page ? { ownerHash: await sha256Hex(page.owner), countable: noahLinkPageCountable(page.view) } : null;
-  },
-});
+export const noahLinkPageHitRequest = createNoahLinkPageHitApi({ db: database, readPage: readNoahLinkPageOwner });

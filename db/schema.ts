@@ -3217,6 +3217,15 @@ export const noahLinkPageStats = sqliteTable('noah_link_page_stats', {
   check('noah_link_page_stats_item', sql`length(${t.item}) BETWEEN 1 AND 300`),
   check('noah_link_page_stats_count', sql`${t.count} >= 0`),
 ]);
+// リンクのページから来た依頼を 1 回だけ数えるための指紋（DDL は drizzle/0107_noah_link_page_uses.sql）。使った人・ページ・Agent の番号は置かない。
+export const noahLinkPageUses = sqliteTable('noah_link_page_uses', {
+  useHash: text('use_hash').primaryKey().notNull(),
+  day: text('day').notNull(),
+}, t => [
+  index('noah_link_page_uses_day').on(t.day),
+  check('noah_link_page_uses_hash', sql`length(${t.useHash}) = 64`),
+  check('noah_link_page_uses_day_shape', sql`length(${t.day}) = 10`),
+]);
 
 // Public operational evidence for catalog projects; never includes owner or task content.
 export const noahAgentAvailability = sqliteTable('noah_agent_availability', {

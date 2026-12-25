@@ -2,6 +2,7 @@
 import { NoahText } from '@/components/noah-locale';
 
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
+import { forgetNoahLinkVia, noahLinkViaHeaders } from '@/lib/noah-link-via';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -158,12 +159,16 @@ export default function NoahLaunch({
     setNotice('');
     let accepted = false,
       rejected = false;
+    // リンクのページ（/u/<名前>）から来た人の依頼だけに、その印を付ける（選んだ Agent ではなく、頼む接続の Agent で見る）。
+    const agentId = action === 'run' ? state.commands.find((c) => c.id === body.connectionId)?.agent.agentId ?? '' : '';
+    const linkVia = agentId.startsWith('release-') ? noahLinkViaHeaders({ manifestSha256: agentId.slice(8) }) : {};
     try {
       const r = await fetch('/api/noah/launch', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-Rock-Owner-Scope': state.ownerScope,
+            ...linkVia,
           },
           body: JSON.stringify({ action, ...body }),
         }),
@@ -173,6 +178,7 @@ export default function NoahLaunch({
         throw new Error(d.error ?? 'Noahの応答を確認できません。');
       }
       accepted = true;
+      if (Object.keys(linkVia).length) forgetNoahLinkVia();
       if (action === 'run' && !engineeringAgentId) setCompose(false);
       setRetry(null);
       setNotice(

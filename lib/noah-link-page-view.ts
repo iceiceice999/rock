@@ -42,23 +42,28 @@ export function noahLinkPageCountable(view: Pick<NoahLinkPageView, 'agents' | 'l
 }
 
 export type NoahLinkStatsRow = { day: string; item: string; count: number };
-export type NoahLinkStatsPeriod = { views: number; items: Array<{ key: string; label: string; count: number }> };
+/** uses は「使われた」数（Agent の `agent:<id>` ごと）。表が無い・切り替えが閉じている時は null（画面は「準備中」）。 */
+export type NoahLinkStatsPeriod = { views: number; items: Array<{ key: string; label: string; count: number }>; uses: Record<string, number> | null };
 export type NoahLinkStats = { today: NoahLinkStatsPeriod; week: NoahLinkStatsPeriod; month: NoahLinkStatsPeriod };
 
 /** 日ごとの数を、今日・7 日・30 日（どれも今日を含む。日本時間）にまとめる。今の頁に無い物は出さない。 */
-export function noahLinkStatsSummary(rows: readonly NoahLinkStatsRow[], view: Pick<NoahLinkPageView, 'agents' | 'links' | 'order'> | null, now: number): NoahLinkStats {
+export function noahLinkStatsSummary(rows: readonly NoahLinkStatsRow[], view: Pick<NoahLinkPageView, 'agents' | 'links' | 'order'> | null, now: number, usesReady = false): NoahLinkStats {
   const items = view ? noahLinkPageItems({ own: view.agents, pinned: [], links: view.links, order: view.order }) : [];
   const labels = new Map<string, string>(items.map(item => [item.key, item.type === 'agent' ? item.agent.name : item.link.label]));
   const since = (days: number) => noahLinkStatsDay(now - (days - 1) * 24 * 60 * 60 * 1000);
   const period = (days: number): NoahLinkStatsPeriod => {
-    const from = since(days), counts = new Map<string, number>();
+    const from = since(days), counts = new Map<string, number>(), uses: Record<string, number> = {};
+    for (const item of items) if (item.type === 'agent') uses[item.key] = 0;
     let views = 0;
     for (const row of rows) {
       if (row.day < from || !Number.isSafeInteger(row.count) || row.count < 0) continue;
       if (row.item === 'view') views += row.count;
-      else if (labels.has(row.item)) counts.set(row.item, (counts.get(row.item) ?? 0) + row.count);
+      else if (row.item.startsWith('used:')) {
+        const key = `agent:${row.item.slice(5)}`;
+        if (Object.hasOwn(uses, key)) uses[key] += row.count;
+      } else if (labels.has(row.item)) counts.set(row.item, (counts.get(row.item) ?? 0) + row.count);
     }
-    return { views, items: items.map(item => ({ key: item.key, label: labels.get(item.key) ?? '', count: counts.get(item.key) ?? 0 })) };
+    return { views, items: items.map(item => ({ key: item.key, label: labels.get(item.key) ?? '', count: counts.get(item.key) ?? 0 })), uses: usesReady ? uses : null };
   };
   return { today: period(1), week: period(7), month: period(30) };
 }

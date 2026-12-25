@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from 'next/link';
 import SkyUsageDetails from './sky-usage-details';
 import type {SkyUsageObservation} from '@/lib/sky-usage-observation';
+import { forgetNoahLinkVia, noahLinkViaHeaders } from '@/lib/noah-link-via';
 import { Check, Play, Plus, RefreshCw } from 'lucide-react';
 import {
   workflowTemplates,
@@ -390,14 +391,14 @@ async function request<T>(method = 'GET', value?: unknown, ownerScope?: string, 
     throw new OperationRequestError(data.error || '仕事を読み込めませんでした。', response.status, data.code);
   return data;
 }
-async function delegationRequest<T>(path: string, method = 'GET', value?: unknown) {
+async function delegationRequest<T>(path: string, method = 'GET', value?: unknown, extra: Record<string, string> = {}) {
   const response = await fetch(path, {
     method,
     cache: 'no-store',
     signal: AbortSignal.timeout(10000),
     ...(value
       ? {
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...extra },
           body: JSON.stringify(value),
         }
       : {}),
@@ -1596,6 +1597,8 @@ export default function Workbench({
     if (!selectedJob || delegationReview.request.parentJobId !== selectedJob.id) return;
     setDelegationBusy(true);
     setDelegationError('');
+    // リンクのページ（/u/<名前>）から来た人が、そのページの Agent へ頼む時だけ、印を付ける。
+    const linkVia = initialPackageKey ? noahLinkViaHeaders({ agentId: initialPackageKey.split('@')[0] }) : {};
     try {
       const data = await delegationRequest<{ delegation: Delegation }>(
         `/api/sky/a2a-delegations/${encodeURIComponent(delegationReview.delegationId)}`,
@@ -1605,7 +1608,9 @@ export default function Workbench({
           authorizationSha256: delegationReview.authorizationSha256,
           message: delegationReview.request.message,
         },
+        linkVia,
       );
+      if (data.delegation.state === 'prepared' && Object.keys(linkVia).length) forgetNoahLinkVia();
       const parsed = parseJenniferDelegationKey(data.delegation.idempotencyKey);
       if (selectedJob.coordination && parsed?.role === 'worker' &&
         parsed.taskId === selectedJob.coordination.taskId) {
