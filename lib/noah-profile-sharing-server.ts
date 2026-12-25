@@ -9,6 +9,9 @@ import { parseNoahProfileLinks } from './noah-profile-links';
 import { sha256Hex } from './noah-connect-requirements';
 import { noahLinkPageCountable, noahLinkPageView, noahLinkStatsSummary } from './noah-link-page-view';
 import { noahLinkUseOpen, noahLinkUsesReady } from './noah-link-use';
+import { noahLinkAgents, readNoahLinkOffers } from './noah-link-agents';
+import { parseAkiraFlags } from './noah-akira-config';
+import { parseNoahSupportFlag } from './noah-support';
 import { NOAH_LINK_HANDLE_CHECKS_PER_MINUTE, createNoahLinkPageHitApi, readNoahLinkStatsRows, withinMinuteLimit } from './noah-link-page-stats';
 
 function sharing() {
@@ -35,6 +38,18 @@ export async function noahProfileShareRequest(request: Request) {
       const page = handle ? await readNoahLinkPage(handle).catch(() => null) : null;
       const usesReady = noahLinkUseOpen((env as unknown as Record<string, string | undefined>).NOAH_LINK_USE_STATS) && await noahLinkUsesReady(database());
       return noahLinkStatsSummary(rows, page, Date.now(), usesReady);
+    },
+    readAgents: async (owner, pinned) => {
+      const store = skyToolPackageStore(database()), config = env as unknown as Record<string, string | undefined>;
+      const akira = parseAkiraFlags(config);
+      const [owned, listed, offers, pinnedAgents] = await Promise.all([
+        store.listOwner(owner), store.listRegistry({ owner, forTimeline: true }), readNoahLinkOffers(database(), owner),
+        Promise.all(pinned.map(key => findPublishedAgent(key).catch(() => null))),
+      ]);
+      const pinnedAvailable = pinnedAgents.filter(Boolean).length;
+      // ほかの人の物は、ページに Agent が 0 の時だけ読む。
+      const registry = pinnedAvailable || profilePublishedAgents(listed).length ? [] : await store.listRegistry();
+      return noahLinkAgents({ owned, listed, registry, pinnedAvailable, offers, support: akira.open && parseNoahSupportFlag(config) ? akira.realm : null });
     },
   })(request);
 }

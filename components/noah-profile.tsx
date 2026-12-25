@@ -101,7 +101,8 @@ export default function NoahProfile({ fromCompanion = false, ownerNavigation }: 
           </> : <>
             <h2 id="profile-sharing-title">{t('公開プロフィール')}</h2>
             {state.profile?.available && <NoahProfileShare key={state.profile.ownerScope}
-              ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
+              ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} links={state.profile.links}
+              saveLinks={async links => Boolean(await state.save({ action: 'appearance', displayName: state.profile?.fields.displayName ?? '', links }))} />}
           </>}
         </div>
         <div className={styles.portfolioPortrait} aria-hidden="true">
