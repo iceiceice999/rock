@@ -8,6 +8,16 @@ import { createComputePoolStore } from './noah-compute-pool-store.ts';
 import { poolHash, poolWorkload } from './noah-compute-pool-workloads.ts';
 import { decideExecutionPlacement } from './sky-company-order.ts';
 import { ownerScopeFor } from './owner-intent.ts';
+import {
+  NEURONS_WAITING_TEXT,
+  REVENUE_CLOUD_NEURONS,
+  type NeuronMeter,
+} from './noah-compute-neurons.ts';
+import {
+  runOnOwnDevice,
+  type OwnDevices,
+  type OwnSkip,
+} from './noah-own-device-first.ts';
 import type { CoconalaBoardCard } from './noah-coconala-pages.ts';
 
 // Only literal labels can leave Noah. Never copy a match, identifier, brief or owner preference.
@@ -25,10 +35,12 @@ function labels(card: CoconalaBoardCard) {
 // The place that did the computation: the person's own devices, everyone's devices, or the cloud.
 export type ComputePlace = 'own' | 'pool' | 'cloud';
 export type PoolReport = {
-  via: 'pool' | 'cloud' | 'waiting';
+  via: 'own' | 'pool' | 'cloud' | 'waiting';
   /** Set once the computation is finished; absent while waiting. */
   place?: ComputePlace;
   reason: string;
+  /** Why the person's own devices did not do it, in one word. */
+  ownSkipped?: OwnSkip;
   jobId?: string;
   receiptId?: string;
   cost?: number;
@@ -68,7 +80,16 @@ export function revenuePool(
   // costs company points, so it stays 1 until a caller raises it. The company queue limit
   // always wins: the operator pool allows 1 waiting lot, so it never splits.
   maxLots = 1,
+  places: {
+    /** The person's own devices. They come first, and never touch the pool or any points. */
+    own?: OwnDevices;
+    /** The person's neurons. Present only while the charge is switched on. */
+    neurons?: NeuronMeter;
+    /** The cloud computation (tests replace it to make it fail). */
+    compute?: typeof runSignature;
+  } = {},
 ) {
+  const compute = places.compute ?? runSignature;
   const store = config ? createComputePoolStore(db, config) : null;
   const cancel = async (report?: PoolReport) => {
     if (store && report?.via === 'waiting' && report.jobId)
@@ -98,20 +119,62 @@ export function revenuePool(
         ],
       };
     };
-    const fallback = (reason: string) =>
-      order(docs.length > 1 ? runSignature({ docs }).pairs : [], {
-        via: 'cloud',
-        place: 'cloud',
-        reason,
-      });
-    if (
-      !store ||
-      !config?.companyEnabled ||
-      !config.accepting ||
-      docs.length < 2
-    ) {
+    const cloud = (reason: string, pairs: number[][]) =>
+      order(pairs, { via: 'cloud', place: 'cloud', reason, ...note() });
+    let skipped = previous?.via === 'waiting' ? previous.ownSkipped : undefined;
+    const note = () => (skipped ? { ownSkipped: skipped } : {});
+    if (docs.length < 2) {
       await cancel(previous);
-      return fallback(docs.length < 2 ? '比較対象不足' : '会社受付停止');
+      return cloud('比較対象不足', []);
+    }
+    // One number for this work, wherever it is computed. It does not depend on the lots.
+    const workId = await poolHash({ workload: SIGNATURE_WORKLOAD, docs });
+    /**
+     * The cloud computes. The person's neurons pay once per work number. Company work (no owner)
+     * and work that already used pool points are not charged to the person.
+     */
+    const fallback = async (reason: string, jobId?: string): Promise<Ranking> => {
+      const paid =
+        jobId !== undefined &&
+        (await db
+          .prepare(`SELECT 1 AS paid FROM noah_compute_pool_lots
+            WHERE job_id=? AND status='verified' LIMIT 1`)
+          .bind(jobId)
+          .first()) !== null;
+      const meter = owner && !paid ? places.neurons : undefined;
+      if (meter && !(await meter.charge(owner!, workId, REVENUE_CLOUD_NEURONS)))
+        return {
+          cards: [],
+          report: { via: 'waiting', reason: NEURONS_WAITING_TEXT, ...note() },
+        };
+      try {
+        return cloud(reason, compute({ docs }).pairs);
+      } catch (error) {
+        await meter?.refund(owner!, workId);
+        throw error;
+      }
+    };
+    /** The person's own device first. Null: the reason is noted, and the next place takes over. */
+    const ownFirst = async () => {
+      if (!places.own || !owner || !(await active())) return null;
+      const done = await runOnOwnDevice(
+        places.own,
+        owner,
+        { jobId: workId, workload: SIGNATURE_WORKLOAD, input: { docs } },
+        (answer) => {
+          const result = normalizeSignatureResult(answer);
+          return result.signatures.length === docs.length ? result.pairs : null;
+        },
+      );
+      if ('reason' in done) {
+        skipped = done.reason;
+        return null;
+      }
+      return order(done.result, { via: 'own', place: 'own', reason: '本人の端末' });
+    };
+    if (!store || !config?.companyEnabled || !config.accepting) {
+      await cancel(previous);
+      return (await ownFirst()) ?? fallback('会社受付停止');
     }
     const now = clock(),
       workload = poolWorkload(SIGNATURE_WORKLOAD);
@@ -193,21 +256,25 @@ export function revenuePool(
         : 'pool';
     };
     await store.sweep(now);
-    const job = await read();
-    if (previous?.via === 'waiting' && previous.jobId !== job?.id) {
+    let job = await read();
+    if (previous?.jobId && previous.via === 'waiting' && previous.jobId !== job?.id) {
       await cancel(previous);
-      return fallback('公開一覧の更新');
+      // Work that is already in the pool goes on below. It is never computed in two places.
+      if (!job) return (await ownFirst()) ?? fallback('公開一覧の更新');
+    }
+    let late = false;
+    if (job?.status === 'open' && now - job.created >= 120000) {
+      late = true;
+      await cancel({ via: 'waiting', jobId: job.id, reason: '期限' });
+      // The devices may have finished just before the cancel. Then their answer is the one used.
+      job = await read();
     }
     if (job) {
-      if (job.status === 'open') {
-        if (now - job.created < 120000)
-          return {
-            cards: [],
-            report: { via: 'waiting', jobId: job.id, reason: '端末検収待ち' },
-          };
-        await cancel({ via: 'waiting', jobId: job.id, reason: '期限' });
-        return fallback('端末待ち時間切れ');
-      }
+      if (job.status === 'open')
+        return {
+          cards: [],
+          report: { via: 'waiting', jobId: job.id, reason: '端末検収待ち', ...note() },
+        };
       if (job.status === 'done') {
         // Malformed or expired output is discarded; the cloud computes instead.
         const result = await verified(job.id).catch(() => null);
@@ -219,10 +286,13 @@ export function revenuePool(
             receiptId: result.receiptId,
             cost: job.cost,
             reason: '検収済み',
+            ...note(),
           });
       }
-      return fallback('検収結果なし');
+      return fallback(late ? '端末待ち時間切れ' : '検収結果なし', job.id);
     }
+    const own = await ownFirst();
+    if (own) return own;
     const hosts = await db
       .prepare(`SELECT count(DISTINCT h.owner_scope) AS n FROM noah_compute_pool_hosts h
       JOIN noah_compute_devices d ON d.id=h.device_id WHERE h.cohort=? AND h.last_claim_at>? AND d.revoked_at IS NULL AND h.quarantined_until<=?`)
@@ -249,6 +319,7 @@ export function revenuePool(
         via: 'waiting',
         jobId,
         reason: '端末検収待ち',
+        ...note(),
       };
       if (!(await active())) await cancel(report);
       return { cards: [], report };

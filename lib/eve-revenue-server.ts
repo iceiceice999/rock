@@ -3,6 +3,9 @@ import { cloudCopyPrice, orderSummary, tradeProfile, tradeTick } from './eve-rev
 import { revenuePool } from './eve-revenue-pool';
 import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
+import { noahCloudRuntime } from './noah-cloud-api';
+import { noahNeuronMeter } from './noah-compute-neurons';
+import { NO_OWN_DEVICES } from './noah-own-device-first';
 import { revenueAccount } from './eve-revenue-identity';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { noahProfileStore } from './noah-profile-server';
@@ -25,6 +28,10 @@ const path = 'noah-private/eve-revenue/v1/operation';
 const config = env as unknown as {
   BUCKET?: R2Bucket;
   EVE_CLOUD_ORDERS?: string;
+  /** 'on' の時だけ、クラウドへ回した計算を本人のニューロンから引く（既定は閉。先に無料のクラウドの Worker の配備が要る）。 */
+  EVE_REVENUE_NEURONS?: string;
+  NOAH_CLOUD_URL?: string;
+  NOAH_CLOUD_KEY?: string;
   NOAH_PROFILE_KEYS?: string;
   NOAH_REVIEWER_USER_IDS?: string;
   NOAH_REVIEWER_OWNER_SCOPES?: string;
@@ -40,7 +47,13 @@ async function service(): Promise<RevenueDeps> {
     noahSnsCipher(keys.keys[key], 'eve-revenue-v1')!;
   const base = noahCloudDependencies();
   if (!base.freeRuntime) throw Error('runtime');
-  const pool = revenuePool(base.db, await noahComputePoolConfig());
+  const pool = revenuePool(base.db, await noahComputePoolConfig(), Date.now, 1, {
+    own: NO_OWN_DEVICES,
+    neurons:
+      config.EVE_REVENUE_NEURONS === 'on'
+        ? noahNeuronMeter(noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY }))
+        : undefined,
+  });
   return {
     rank: pool.rank,
     cancelPool: pool.cancel,

@@ -40,6 +40,12 @@ export default {
       const body = await read(request);
       if (body?.action === 'eve-models') return json({ models: env.NOAH_CLOUD_MODE === 'free' ? eveCloudModels : [] });
       if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
+      // みんなの計算の仕事をクラウドへ回した分（W-noah-compute-pool-5）。同じ仕事の番号では 1 回だけ引く。
+      if (['compute-charge', 'compute-refund'].includes(body?.action)) {
+        if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '') || !/^[a-f0-9]{64}$/.test(body.job ?? '')
+          || (body.action === 'compute-charge' && !(Number.isSafeInteger(body.neurons) && body.neurons >= 1 && body.neurons <= NOAH_FREE_CLOUD_LIMITS.jobNeurons))) return json({ error: 'invalid_request' }, 400);
+        return rpc(env.BUDGET.getByName('global'), { action: body.action, owner: body.owner, job: body.job, neurons: body.neurons });
+      }
       if (['owner-usage', 'tiger-ticket', 'tiger-claim', 'character-grant'].includes(body?.action)) {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);
         if (body.action === 'tiger-ticket') {
@@ -129,6 +135,42 @@ export class NoahCloudBudget extends DurableObject {
       for (const [id, lease] of Object.entries(state.leases)) if (lease.until <= now) delete state.leases[id];
       if (input.action === 'admit-build' && state.leases[input.id]) return json({ error: 'build_in_progress' }, 409);
       if (input.action === 'release') { delete state.leases[input.id]; await this.ctx.storage.put('budget', state); return json({ ok: true }); }
+      if (rewardKey && (input.action === 'compute-charge' || input.action === 'compute-refund')) {
+        const prefix = `compute-use:${input.owner}:`, useKey = prefix + input.job;
+        const prior = await this.ctx.storage.get(useKey);
+        const used = state.ownerNeurons[input.owner] ?? 0;
+        if (input.action === 'compute-refund') {
+          if (!prior) return json({ refunded: 0 });
+          // 前の日に引いた分は、日が変わって枠ごと戻っている。ごほうびの分だけは、月の間なら戻す。
+          if (prior.day === day) {
+            state.neurons = Math.max(0, state.neurons - prior.neurons);
+            state.ownerNeurons[input.owner] = Math.max(0, used - prior.neurons);
+          }
+          if (reward && prior.reward && prior.day.slice(0, 7) === reward.month) {
+            reward.spent = Math.max(0, reward.spent - prior.reward);
+            if (prior.day === day) reward.spentToday = Math.max(0, reward.spentToday - prior.reward);
+            await this.ctx.storage.put(rewardKey, reward);
+          }
+          await this.ctx.storage.put('budget', state);
+          await this.ctx.storage.delete(useKey);
+          return json({ refunded: prior.neurons });
+        }
+        if (prior) return json({ charged: 0, already: true });
+        const leases = Object.values(state.leases);
+        const held = leases.reduce((sum, lease) => sum + (lease.reserve ?? 0), 0);
+        const ownerHeld = leases.filter(lease => lease.owner === input.owner).reduce((sum, lease) => sum + (lease.reserve ?? 0), 0);
+        if (state.neurons + held + input.neurons > noahCloudDailyNeurons(this.env.NOAH_CLOUD_DAILY_NEURONS) || used + ownerHeld + input.neurons > ownerLimit) return json({ error: 'neurons_out' }, 429);
+        const spent = reward?.spent ?? 0;
+        if (reward) spendTigerReward(reward, used, input.neurons, quota.ownerDailyNeurons);
+        state.neurons += input.neurons;
+        state.ownerNeurons[input.owner] = used + input.neurons;
+        // 古い印は少しずつ消す（35 日は候補の数字）。
+        const old = await this.ctx.storage.list({ prefix, start: useKey, limit: 50 });
+        const stale = [...old].filter(([, use]) => Date.parse(use.day) < now - 35 * 86400000).map(([name]) => name);
+        if (stale.length) await this.ctx.storage.delete(stale);
+        await this.ctx.storage.put({ budget: state, [useKey]: { day, neurons: input.neurons, reward: (reward?.spent ?? 0) - spent }, ...(reward ? { [rewardKey]: reward } : {}) });
+        return json({ charged: input.neurons });
+      }
       // 使ったモデルの量（neuron）を足す。受け付けた時の取り置きは、使った分だけ減らす（取り置きと使った分の合計は、1 日の上限を超えない）。
       if (input.action === 'use') {
         if (!Number.isSafeInteger(input.neurons) || input.neurons < 0 || input.neurons > 1000000 || !/^[a-f0-9]{64}$/.test(input.owner ?? '')) return json({ error: 'invalid_usage' }, 400);
