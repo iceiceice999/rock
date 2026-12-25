@@ -6,7 +6,8 @@ import { createNoahSnsStore } from '../lib/noah-sns-store.ts';
 import { ruleSnapshotSha256 } from '../lib/noah-sns-core.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { d1 } from './fixtures/noah/sns.mjs';
-import { noahSnsEventAad } from '../lib/noah-sns-accounts.ts';
+import { noahSnsEventAad, noahSnsTokenAad } from '../lib/noah-sns-accounts.ts';
+import { createNoahSnsEngine } from '../lib/noah-sns-engine.ts';
 /** 出来事を保存だけする（処理は試験が呼ぶ）。 */
 async function store(f, event, id) {
   await f.store.insertEvent({ id, ownerId: OWNER, provider: 'instagram', accountId: 'acct1', eventKey: event.eventKey, kind: event.kind, actorId: event.actorId, targetRef: event.targetRef, occurredAt: event.occurredAt, pendingCipher: await f.cipher.seal(OWNER, noahSnsEventAad('instagram', 'acct1', event.eventKey), event) });
@@ -422,3 +423,114 @@ void test('info を省いた暗号は前と同じ鍵で、前に暗号にした�
   await assert.rejects(() => standing.open(OWNER, 'instagram\0acct1', old));
   await assert.rejects(async () => noahSnsCipher(KEY).open(OWNER, 'x', await standing.seal(OWNER, 'x', { a: 1 })));
 });
+
+// 本物のつなぎ役と本体をつないだ確かめ（R-eve-sns-extension-08・09）。通信は全部偽物で、本物の SNS へは 1 件も送らない。
+// 7 つの SNS のそれぞれで、同じ知らせが 2 回来ても返事 1 回・止めた後は 0 回・守りに外れた文は 0 件・1 通ごとの確認が無い事を見る。
+// モデル（generate）は渡さない。AI の結び付けが無くても、決めた文の全自動が動く事も、同じ試験で見る。
+const START = Date.now();
+const MAIL_DEPS = { lookupRecipient: () => ({ accountId: 'mail:account-hash', emailAddress: 'owner@example.com' }), domain: 'inbound.example.com' };
+const MAIL_TOKEN = 'a'.repeat(32);
+const REAL_ADAPTERS = {
+  slack: {
+    load: async () => (await import('../lib/noah-sns-slack.ts')).slackAdapter,
+    accountId: 'T1:UBOT', token: { accessToken: 'synthetic', teamId: 'T1', botUserId: 'UBOT', installerUserId: 'UINSTALLER' }, kind: 'dm', action: 'dm',
+    events: (adapter, n) => adapter.parseWebhook({ type: 'event_callback', event_id: `Ev-${n}`, team_id: 'T1', authorizations: [{ user_id: 'UBOT' }],
+      event: { type: 'message', channel: 'D1', channel_type: 'im', user: `UGUEST${n}`, ts: `${Math.floor(START / 1000)}.00000${n}`, text: '料金を教えて' } }),
+    sendUrl: /slack\.com\/api\/chat\.postMessage$/u, reply: { ok: true, ts: '1700000000.000009' },
+  },
+  line: {
+    load: async () => (await import('../lib/noah-sns-line.ts')).lineAdapter,
+    accountId: 'Ubot', token: { channelSecret: 'synthetic-line-channel-secret', channelAccessToken: 'synthetic' }, kind: 'dm', action: 'dm',
+    events: (adapter, n) => adapter.parseWebhook({ destination: 'Ubot', events: [{ type: 'message', webhookEventId: `line-${n}`, replyToken: `reply-${n}`, timestamp: START,
+      source: { userId: `Uguest${n}` }, message: { id: `m${n}`, type: 'text', text: '料金を教えて' } }] }),
+    sendUrl: /api\.line\.me\/v2\/bot\/message\/reply$/u, reply: {},
+  },
+  mail: {
+    load: async () => (await import('../lib/noah-sns-mail.ts')).mailAdapter,
+    accountId: 'mail:account-hash', token: { inboundToken: MAIL_TOKEN, accessToken: 'synthetic' }, kind: 'mail', action: 'reply',
+    async events(_adapter, n) {
+      const { handleNoahInboundMail } = await import('../lib/noah-sns-mail.ts');
+      const from = `guest${n}@example.net`;
+      const raw = ['Authentication-Results: mx.cloudflare.net; dmarc=pass', `Message-ID: <message-${n}@example.net>`, `From: ${from}`, 'Subject: question', 'Content-Type: text/plain; charset=UTF-8', '', '料金を教えて'].join('\r\n');
+      const result = await handleNoahInboundMail(new TextEncoder().encode(raw), { from, to: `in+${MAIL_TOKEN}@inbound.example.com` }, { ...MAIL_DEPS, now: () => START });
+      return [result.event];
+    },
+    sendUrl: /gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages\/send$/u, reply: { id: 'gmail-1' },
+  },
+  instagram: {
+    load: async () => (await import('../lib/noah-sns-instagram.ts')).instagramAdapter,
+    accountId: 'acct1', token: { accessToken: 'synthetic' }, kind: 'comment', action: 'reply',
+    events: (adapter, n) => adapter.parseWebhook({ object: 'instagram', entry: [{ id: 'acct1', time: START, field: 'comments', value: { id: `c${n}`, from: { id: `u${n}`, username: `guest${n}` }, text: '料金を教えて', media: { id: 'm1' } } }] }),
+    sendUrl: /graph\.instagram\.com\/.+\/replies$/u, reply: { id: 'reply-1' },
+  },
+  threads: {
+    load: async () => (await import('../lib/noah-sns-threads.ts')).threadsAdapter,
+    accountId: '77', token: { accessToken: 'synthetic' }, kind: 'reply', action: 'reply',
+    events: (adapter, n) => adapter.parseWebhook({ target_id: '9988', values: { field: 'replies', value: { id: `4${n}`, username: `guest${n}`, text: '料金を教えて', timestamp: new Date(START).toISOString(),
+      replied_to: { id: '1234' }, root_post: { id: '1234', owner_id: '77', username: 'shop' } } } }),
+    sendUrl: /graph\.threads\.net\/.+\/threads_publish$/u, reply: { id: '123' },
+  },
+  x: {
+    load: async () => (await import('../lib/noah-sns-x.ts')).xAdapter,
+    accountId: '10', token: { accessToken: 'synthetic', refreshToken: 'synthetic' }, kind: 'reply', action: 'reply',
+    // X は、同じ投稿を返信とメンションの 2 つの購読で届ける事がある。1 回の知らせの中に両方を入れる。
+    events: (adapter, n) => adapter.parseWebhook({ data: ['post.reply.create', 'post.mention.create'].map((event_type) => ({ event_type, filter: { user_id: '10' },
+      payload: { author_id: `2${n}`, id: `3${n}`, created_at: new Date(START).toISOString(), in_reply_to_tweet_id: '40', in_reply_to_user_id: '10', text: '料金を教えて', entities: { mentions: [{ id: '10' }] } } })) }),
+    sendUrl: /api\.x\.com\/2\/tweets$/u, reply: { data: { id: '900' } },
+    deps: { budget: { check: async () => ({ ok: true }) }, xOptOut: async () => false },
+  },
+  youtube: {
+    load: async () => (await import('../lib/noah-sns-youtube.ts')).createYouTubeAdapter(async () => true),
+    accountId: 'owner-id', token: { accessToken: 'synthetic', refreshToken: 'synthetic' }, kind: 'comment', action: 'reply',
+    events: (adapter, n) => adapter.poll({ ownerId: OWNER, accountId: 'owner-id', token: { accessToken: 'synthetic' } }, { fetch: async () => Response.json({ items: [{ snippet: { channelId: 'owner-id', videoId: 'video-1',
+      topLevelComment: { id: `yt${n}`, snippet: { authorChannelId: { value: `guest${n}` }, publishedAt: new Date(START).toISOString(), textOriginal: '料金を教えて' } } } }] }) }, START - 60_000),
+    sendUrl: /youtube\/v3\/comments\?part=snippet$/u, reply: { id: 'yt-reply-1' },
+  },
+};
+for (const [provider, real] of Object.entries(REAL_ADAPTERS)) {
+  /** 本物のつなぎ役を入れた本体・つないだアカウント・動いているルール 1 つ。 */
+  const open = async (t, text) => {
+    const f = snsFixture(t, { provider, now: START });
+    const adapter = await real.load(), urls = [];
+    const fetch = async (url) => { urls.push(String(url)); return Response.json(real.reply); };
+    const engine = createNoahSnsEngine({ store: f.store, adapters: { [provider]: adapter }, cipher: f.cipher, fetch, now: f.time, log: () => {}, ...real.deps });
+    await f.connect({ accountId: real.accountId, tokenCipher: await f.cipher.seal(OWNER, noahSnsTokenAad(provider, real.accountId), real.token) });
+    const texts = real.action === 'reply' ? { replyTexts: [text], dmTexts: [] } : { replyTexts: [], dmTexts: [text] };
+    const spec = fixedSpec({ action: real.action, trigger: { kinds: [real.kind], posts: 'all' }, writing: { mode: 'fixed', ...texts, ai: null, links: [], disclose: true } });
+    const rule = await f.rule(spec, { accountId: real.accountId });
+    return { f, rule, deliver: async (n) => engine.receive(provider, await real.events(adapter, n)), sent: () => urls.filter((url) => real.sendUrl.test(url)).length };
+  };
+
+  void test(`${provider}: 同じ知らせが 2 回来ても返事は 1 回。1 通ごとの確認なしで次の人にも返す。止めた後は 0 回（本物のつなぎ役・偽の通信）`, async (t) => {
+    const { f, rule, deliver, sent } = await open(t, '受け取りました。');
+    assert.equal((await deliver(1)).received, 1);
+    const again = await deliver(1);
+    assert.equal(again.received, 0);
+    assert.ok(again.duplicates >= 1);
+    assert.equal(sent(), 1, '同じ知らせ 2 回で、返事は 1 回');
+    await deliver(2);
+    assert.equal(sent(), 2, '承認はルールの 1 回だけ。次の人にも、確認なしで返す');
+    assert.deepEqual(f.events().map((event) => event.status), ['sent', 'sent']);
+    // 止め方の 3 つ（ルールを止める・全部を止める・外す）の、それぞれの後。
+    const current = await f.store.rule(OWNER, rule.id);
+    const paused = await f.store.setRuleState(OWNER, rule.id, current.revision, { state: 'paused', pauseReason: 'owner' });
+    await deliver(3);
+    assert.equal(sent(), 2, 'ルールを止めた後は 0 回');
+    await f.store.setRuleState(OWNER, rule.id, paused.revision, { state: 'approved', pauseReason: null });
+    await f.store.setSendingAll(OWNER, 'off');
+    await deliver(4);
+    assert.equal(sent(), 2, '全部を止めた後は 0 回');
+    await f.store.setSendingAll(OWNER, 'on');
+    await f.store.disconnect(OWNER, provider, real.accountId);
+    assert.equal((await deliver(5)).received, 0, '外したアカウントの知らせは保存しない');
+    assert.equal(sent(), 2, '外した後は 0 回');
+  });
+
+  void test(`${provider}: 守りに外れた決めた文は送らない（本物のつなぎ役・偽の通信）`, async (t) => {
+    // 画面と口の確かめを通らない文が、もし保存されていても、送る直前の守りで止まる。
+    const { f, deliver, sent } = await open(t, '電話は 09012345678 です');
+    await deliver(1);
+    assert.equal(sent(), 0);
+    assert.equal(f.events()[0].skip_reason, 'guard');
+  });
+}
