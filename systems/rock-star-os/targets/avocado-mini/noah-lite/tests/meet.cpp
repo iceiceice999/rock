@@ -57,6 +57,9 @@ int main() {
     assert(quiet.sent.size()==1 && quiet.sent[0].size()==sizeof(Card));
     assert(peer.receive(raw(quiet.sent[0]),sizeof(Card),5));
     assert(peer.items[0].state==WAITING && !strcmp(peer.items[0].work.maker,"あき"));
+    // The whole frame, so an added field (owner, place, time) fails here.
+    assert(sizeof(Beacon)==3+1+1+8 && sizeof(Card)==3+1+1+8+16+33+64);
+    assert(quiet.sent[0]==card(other.sent[0],shown));
     // Received twice: one item. Received work never opens by itself.
     for(uint32_t t=2000;t<9000;t+=1000) assert(!peer.receive(raw(quiet.sent[0]),sizeof(Card),t));
     peer.tick(400000);
@@ -100,6 +103,19 @@ int main() {
     const uint32_t later=5*(dayMs+60000);
     day.tick(later);
     assert(day.receive(raw(card(b.sent.back(),work(999))),sizeof(Card),later+1000));
+
+    // Invented tags get at most one card per second, and none are lost for good.
+    Air d(6); Meet giver(port(d));
+    sign(shown,signature);
+    assert(giver.give(&shown,signature) && giver.enable(true,0));
+    Beacon ask{}; memcpy(ask.magic,"NMT",3); ask.version=1; ask.type=BEACON;
+    for(unsigned i=1;i<=500;i++) {
+        memcpy(ask.tag,&i,sizeof i);
+        giver.receive(reinterpret_cast<const uint8_t*>(&ask),sizeof ask,i);
+    }
+    assert(d.sent.size()==1);
+    giver.receive(reinterpret_cast<const uint8_t*>(&ask),sizeof ask,2000);
+    assert(d.sent.size()==2);
 
     // The tag changes, and turning off stops the radio at once.
     Air c(5); Meet moving(port(c));

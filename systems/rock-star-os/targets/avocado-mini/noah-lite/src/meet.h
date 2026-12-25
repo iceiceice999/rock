@@ -10,7 +10,7 @@
 // or program content. Nothing here talks to a server or runs a received work.
 namespace meet {
 // Candidate values.
-constexpr uint32_t beaconMs=5000, tagMs=600000, dayMs=86400000, verifyMs=1000;
+constexpr uint32_t beaconMs=5000, tagMs=600000, dayMs=86400000, verifyMs=1000, answerMs=1000;
 constexpr unsigned perDay=20, slots=40, nameBytes=32;
 constexpr uint8_t version=1;
 enum Type : uint8_t { BEACON=1, CARD=2 };
@@ -59,11 +59,11 @@ struct Item { Work work; State state; };
 
 class Meet {
     Port port;
-    bool on=false, giving=false, ticked=false, verified=false;
+    bool on=false, giving=false, ticked=false, verified=false, answered=false;
     Card mine{};
     uint8_t tag[8]{}, before[8]{}, given[16][8]{};
     uint8_t givenAt=0, next=0;
-    uint32_t beaconAt=0, tagAt=0, dayAt=0, verifyAt=0;
+    uint32_t beaconAt=0, tagAt=0, dayAt=0, verifyAt=0, answerAt=0;
     unsigned today=0;
 
     static void head(char *magic) { memcpy(magic,"NMT",3); }
@@ -85,9 +85,12 @@ class Meet {
         }
         return -1;
     }
-    void answer(const Beacon &b) {
+    void answer(const Beacon &b,uint32_t now) {
         if(!giving || !memcmp(b.tag,tag,sizeof tag)) return;
         for(auto &old:given) if(!memcmp(old,b.tag,sizeof b.tag)) return;
+        // Invented tags must not keep the radio busy. A real device asks again.
+        if(answered && now-answerAt<answerMs) return;
+        answered=true; answerAt=now;
         memcpy(given[givenAt++%16],b.tag,sizeof b.tag);
         memcpy(mine.to,b.tag,sizeof b.tag);
         port.send(port.context,reinterpret_cast<const uint8_t*>(&mine),sizeof mine);
@@ -153,7 +156,7 @@ public:
     bool receive(const uint8_t *data,size_t size,uint32_t now) {
         if(!on || size<5 || memcmp(data,"NMT",3) || data[3]!=version) return false;
         if(data[4]==BEACON && size==sizeof(Beacon)) {
-            Beacon b; memcpy(&b,data,sizeof b); answer(b);
+            Beacon b; memcpy(&b,data,sizeof b); answer(b,now);
         } else if(data[4]==CARD && size==sizeof(Card)) {
             Card c; memcpy(&c,data,sizeof c); return take(c,now);
         }

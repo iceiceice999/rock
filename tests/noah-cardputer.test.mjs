@@ -72,6 +72,18 @@ void test('every firmware source belongs to exactly one listed function, and eve
     const source = readFileSync(new URL(`src/${name}`, LITE), 'utf8');
     for (const file of waiting) assert.ok(!source.includes(`"${file}"`), `${name} includes ${file}`);
   }
+  // 表の主張を、コードの側から確かめる。
+  const source = (name) => readFileSync(new URL(`src/${name}`, LITE), 'utf8');
+  const wired = new Set(['main.cpp']);
+  for (const name of wired) for (const [, file] of source(name).matchAll(/^\s*#include "([^"]+)"/gm)) wired.add(file);
+  for (const row of rows) for (const name of codes(row[4])) {
+    // .c は読み込まれず、ビルドが直接つなぐ。
+    assert.ok(name.endsWith('.c') || wired.has(name), `${row[0]}: ${name} is not part of the firmware`);
+    if (row[2].includes('通信しない')) assert.doesNotMatch(source(name), /HTTPClient|WiFiClient|WiFiUDP|WiFi\.begin|esp_now|esp_ping|https?:\/\//, `${row[0]}: ${name}`);
+    if (row[3] === '無し') assert.doesNotMatch(source(name), /https?:\/\//, `${row[0]}: ${name}`);
+  }
+  // すれ違いの部品は、無線機にもサーバーにも自分ではつながらない。
+  assert.deepEqual([...source('meet.h').matchAll(/^\s*#include\s+(\S+)/gm)].map((match) => match[1]), ['<stdint.h>', '<string.h>']);
   const noah = functionRows('../docs/structure/04-eve-noa-amc-sky.md').rows;
   assert.equal(noah.length, 6);
   for (const row of noah) {
@@ -94,7 +106,7 @@ for (const [name, flags] of [['work', ['-Itests', '-lz']], ['meet', []]]) {
     const dir = mkdtempSync(join(tmpdir(), 'noah-lite-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const cwd = fileURLToPath(LITE), binary = join(dir, name);
-    const built = spawnSync(compiler, ['-std=c++17', `tests/${name}.cpp`, ...flags, '-o', binary], { cwd, encoding: 'utf8' });
+    const built = spawnSync(compiler, ['-std=c++17', '-Wall', '-Wextra', `tests/${name}.cpp`, ...flags, '-o', binary], { cwd, encoding: 'utf8' });
     assert.equal(built.status, 0, built.stderr);
     const ran = spawnSync(binary, { encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stderr);
