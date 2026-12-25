@@ -34,7 +34,9 @@ export function NoahInstantArt({ id }: { id: NoahInstantId }) {
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert }: {
+export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert, guide }: {
+  /** ホームの「場所を見る」案内が、「接続する」と「頼む」の段で指すカードの id（lib/noah-home-guide.ts）。 */
+  guide?: { connect?: string; ask?: string };
   /** カードの並びの、いちばん前に置く key の付いた 1 つ（仕様書 250 の 2.4 の 2。初めての人への「使い方」のカード）。 */
   onPickModel?: (item: NoahPinView) => void;
   lead?: ReactNode;
@@ -53,6 +55,7 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
   const params = useSearchParams();
   const [saving, setSaving] = useState<NoahPinView | null>(null);
   const cards = items.map((item, index) => {
+      const guided = [item.id === guide?.connect && 'connect', item.id === guide?.ask && 'ask'].filter(Boolean).join(' ') || undefined;
       const taskLinks = jobs?.filter(job => new URL(job.href, 'https://avoado.si').searchParams.get('id') === (item.feedbackId ?? item.id));
       const tasks = taskLinks?.map(job => <Link key={job.id} className={styles.taskLink} href={job.href}>{t(job.title)}</Link>);
       const runStatus = item.external ? t('Noahで接続を確認')
@@ -63,14 +66,14 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
       const pin = item.pin, plain = Boolean(pin || item.pinVideo), saved = item.savedIn.length > 0;
       // Noah の小さな Agent（仕様書 251 の 1.2）: 押すと /noah?helper=<id>。表紙は顔。保存する先の系列が無いので、保存と「表示しない」は出さない。
       const instant = noahInstantOf(item);
-      if (instant) return <NoahAgentPin key={item.id} id={item.id} name={item.name} topic={item.topic} shape={item.shape} instant
+      if (instant) return <NoahAgentPin key={item.id} id={item.id} name={item.name} topic={item.topic} shape={item.shape} instant guide={guided}
         summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} href={item.href ?? noahCardHref(item) ?? noahReadyDetailHref(item.id)}
         art={<NoahInstantArt id={instant} />} meta={t('登録なし・その場で答えます')} />;
       // Noah の中では頼めない、外で見つかっただけの Agent の札（仕様書 251 の 1.5）。広告の札（notice）と同じく、下の行の最初に字で書く。
       const introduced = item.introduced ? <span title={t('Noah の中では、まだ頼めません。配布元で使えます。')} data-noah-introduced="">{t('紹介のみ')}</span> : null;
       const pick = onPickModel && !item.introduced && !item.marketplace ? () => onPickModel(item) : undefined;
       const lead = introduced && <>{introduced} · </>;
-      return <NoahAgentPin key={item.id} id={item.id} name={item.pinVideo ? item.name : pin?.title ?? item.name} topic={item.topic} shape={item.shape}
+      return <NoahAgentPin key={item.id} id={item.id} name={item.pinVideo ? item.name : pin?.title ?? item.name} topic={item.topic} shape={item.shape} guide={guided}
         summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} onSelect={pick}
         href={pick ? undefined : noahCardHref(item, Object.fromEntries(params)) ?? noahReadyDetailHref(item.id)} plain={plain}
         cover={item.marketplace?.cover}
