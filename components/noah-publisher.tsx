@@ -26,6 +26,8 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
   const [code,setCode]=useState(''), [checks,setChecks]=useState(emptyChecks), [confirmWithdraw,setConfirmWithdraw]=useState('');
   const [uploads,setUploads]=useState<NoahUpload[]>([]), [uploadId,setUploadId]=useState(engineeringAgentId || ''), [distributeSource,setDistributeSource]=useState(false);
   const [cover, setCover] = useState<CoverChoice>({ kind: 'later' });
+  // 「ほかの Agent の親にしてよい」の印が入っている Agent。機能の設定が閉じている時は null（欄を出さない）。
+  const [geneParents, setGeneParents] = useState<string[] | null>(null);
   const selectedUpload = uploads.find(agent => agent.id === uploadId);
   let previewName = '', previewSummary = '';
   try {
@@ -37,7 +39,7 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
   const coverValid = coverReady(cover, previewName, previewSummary) && (cover.kind !== 'existing' || Boolean(selectedUpload?.manifest.cover));
   const load=useCallback(async()=>{
     try {
-      const r=await fetch('/api/noah/publisher',{cache:'no-store'}), data=await r.json() as {packages:StoredSkyToolPackage[];ownerScope:string;error?:string};
+      const r=await fetch('/api/noah/publisher',{cache:'no-store'}), data=await r.json() as {packages:StoredSkyToolPackage[];ownerScope:string;geneParents?:string[];error?:string};
       if (!mounted.current) return;
       if (!r.ok) throw new Error(data.error||'読み込めません。');
       if (owner.current && owner.current!==data.ownerScope) { setBlocked(true); throw new Error('アカウントが変わりました。入力を控え、画面を開き直してください。'); }
@@ -54,7 +56,7 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
         readyUploads.push(selected.agent);
       }
       setUploads(readyUploads);
-      owner.current=data.ownerScope; setScope(data.ownerScope); setRows(engineeringAgentId ? data.packages.filter(p => p.manifest.id === noahPublicationAgentId(data.ownerScope, engineeringAgentId)) : data.packages); setError('');
+      owner.current=data.ownerScope; setScope(data.ownerScope); setGeneParents(data.geneParents ?? null); setRows(engineeringAgentId ? data.packages.filter(p => p.manifest.id === noahPublicationAgentId(data.ownerScope, engineeringAgentId)) : data.packages); setError('');
     } catch(e) { if(mounted.current) {setRows([]); setUploads([]); setScope(''); setError(e instanceof Error?e.message:'読み込めません。');} }
     finally {if(mounted.current) setLoading(false);}
   },[engineeringAgentId]);
@@ -79,6 +81,18 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
       setNotice(data.package.status==='published_declared'?'審査へ提出しました。承認されるまで公開されません。':data.package.status==='revoked'?'この版を撤回しました。新しい配布・利用の検査で拒否されます。既に取得したコードは削除できません。':'公開仕様を保存しました。まだ市場には公開されていません。');
     }catch(e){setError(e instanceof Error?e.message:'保存できません。');}finally{setBusy(false);}
   }
+  async function allowParent(toolId: string, allowed: boolean) {
+    if (!scope || blocked || busy) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/noah/publisher', { method: 'PATCH', headers: { [OWNER_SCOPE_HEADER]: scope, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'gene_parent', toolId, allowed }) });
+      const data = await response.json() as { geneParents?: string[]; error?: string };
+      if (!response.ok || !data.geneParents) throw new Error(data.error || '保存できません。');
+      setGeneParents(data.geneParents);
+      setNotice(allowed ? 'ほかの人が、このAgentを新しいAgentの親に選べるようにしました。' : 'ほかの人が、このAgentを親に選べないようにしました。もうできたAgentは、そのまま残ります。');
+    } catch (e) { setError(e instanceof Error ? e.message : '保存できません。'); } finally { setBusy(false); }
+  }
   async function readFile(file:File|undefined){if(!file)return;if(file.size>131072){setError('公開仕様は128 KiB以下にしてください。');return;}try{const v=await file.text();parseSkyToolPackage(JSON.parse(v));edit(v);setError('');}catch(e){setError(e instanceof Error?e.message:'仕様ファイルを確認してください。');}}
   function save(){
     try {
@@ -93,6 +107,9 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
       }, 'file' in cover ? cover.file : undefined);
     } catch(e) {setError(e instanceof Error?e.message:'仕様を確認してください。');}
   }
+  // 印は Agent 1 つに 1 つなので、同じ Agent の版が並ぶ時は、最初の 1 枚にだけ欄を出す（撤回していない版の中で）。
+  const geneRows = new Map<string, string>();
+  for (const row of rows) if (row.status !== 'revoked' && !geneRows.has(row.manifest.id)) geneRows.set(row.manifest.id, row.packageKey);
   const Container = engineeringAgentId || embedded ? 'section' : 'main';
   return <Container className={engineeringAgentId || embedded ? styles.formPage : `${styles.page} ${styles.formPage}`}>
     {!engineeringAgentId && !embedded && <><nav className={styles.nav}><Link href="/noah/explore"><NoahText text={"見つける"} /></Link><Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link><Link href="/noah/sell">販売管理</Link><Link href="/noah/usage?scope=publisher"><NoahText text={"利用状況"} /></Link><Link href="/noah/developers">継続改善を依頼</Link></nav>
@@ -125,6 +142,11 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
           const mutationDisabled = busy || !scope || blocked;
           const controls = <>
             {artifact && <p><a href={`/api/noah/releases/${encodeURIComponent(p.packageKey)}/source?manifest=${p.manifestSha256}`}>この版の配布コードを確認</a> · {artifact.name} · {artifact.sha256.slice(0,12)}</p>}
+            {geneParents && geneRows.get(p.manifest.id) === p.packageKey && <div className={styles.fields}>
+              <label className={styles.check} style={{ minHeight: 44, alignItems: 'center' }}><input type="checkbox" checked={geneParents.includes(p.manifest.id)} disabled={mutationDisabled}
+                onChange={e => void allowParent(p.manifest.id, e.target.checked)} />ほかの Agent の親にしてよい</label>
+              <p>入れると、公開した後に、ほかの人がこのAgentを新しいAgentの親に選べます。後から外せます。外しても、もうできたAgentは消えません。</p>
+            </div>}
             <details className={styles.publishedSpec}><summary>この版の仕様を見る</summary><pre>{JSON.stringify(p.manifest, null, 2)}</pre></details>
             <div className={styles.actions}>
               {p.status === 'verified' && p.installable && <Link className={styles.primary} href={noahMarketplaceHref({ package: p.packageKey })}>Noahの掲載ページを開く</Link>}

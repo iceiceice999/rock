@@ -3,15 +3,17 @@
  *
  * 親にできる物と、使ってよい範囲（lib/noah-gene.ts の NoahGeneScope）:
  * - 本人の自分用 Agent（鍵は personal:<番号>。本人だけが引ける）… open
- * - 登録した Eve の組み合わせ（鍵は組み合わせの id）… open
- * - 公開した包み（鍵は tool_id）… 本人の物は open。ほかの人の物は、ライセンスの文で決める。公開していない物は、本人だけが引ける
- * - Noah の一覧に載っている Agent（鍵は系列の id）… part（台帳にライセンスの記録が無いので、名前だけ）
+ * - 公開した包み（鍵は tool_id）… 本人の物は open。ほかの人の物は、作者の印（lib/noah-gene-permission.ts）がある時だけ、ライセンスの文で open か part。
+ *   印が無い時は blocked。公開していない物は、本人だけが引ける
+ * - 登録した Eve の組み合わせ（鍵は組み合わせの id）と、Noah の一覧に載っている Agent（鍵は系列の id）… blocked。
+ *   仮の決め: 作者が Noah の本人と結び付いていないので、許した記録を持てない。鍵は引けるようにして、選べない理由を出す
  * 作者（ownerId）は、記録から分かる時だけ入れる。画面には渡さない。
  */
 import { eveCombinationFiles } from './eve-combination-catalog.ts';
 import type { EveCombination } from './eve-combination.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { isNoahGenePersonalKey, noahGeneLicenseScope, noahGenePersonalKey, type NoahGeneParent } from './noah-gene.ts';
+import { NOAH_GENE_ALLOWED_SQL } from './noah-gene-permission.ts';
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import { personalAgents, type SavedPersonalPlan } from './noah-personal-agents.ts';
@@ -33,21 +35,21 @@ function fromCombination(c: EveCombination): NoahGeneParent {
   // 本人が手で行う工程（登録・申請）は、Agent の働きではないので、受け継ぐ単位にしない。
   const units = c.steps.filter((step) => step.kind === 'auto').map((step) => ({ role: step.label, output: step.flow?.outputs?.join('・') || c.exit.material }));
   // 作者の名前は組み合わせのファイルに書いた物で、Noah の本人と同じかは記録から分からない（lib/noah-lineage-creators.ts と同じ決まり）。
-  return { key: c.id, name: c.title, summary: '', scope: 'open', ownerId: null, units, input: null, outcome: c.exit.material, acceptance: null };
+  return { key: c.id, name: c.title, summary: '', scope: 'blocked', ownerId: null, units, input: null, outcome: c.exit.material, acceptance: null };
 }
-type ToolRow = { tool_id: string; user_id: string; manifest: string; creator: string | null };
+type ToolRow = { tool_id: string; user_id: string; manifest: string; allowed: number; creator: string | null };
 function fromTool(row: ToolRow, owner: string): NoahGeneParent {
   const m = JSON.parse(row.manifest) as SkyToolPackage;
   const role = text(m.llm?.purpose), output = text(m.verification?.successCondition);
-  return { key: row.tool_id, name: m.name, summary: text(m.summary), scope: row.user_id === owner ? 'open' : noahGeneLicenseScope(m.source?.license),
+  return { key: row.tool_id, name: m.name, summary: text(m.summary), scope: row.user_id === owner ? 'open' : Number(row.allowed) === 1 ? noahGeneLicenseScope(m.source?.license) : 'blocked',
     ownerId: row.creator, units: role && output ? [{ role, output }] : [], input: null, outcome: null, acceptance: output || null };
 }
 type ListedRow = { id: string; name: string; summary: string };
 const fromListed = (row: ListedRow): NoahGeneParent =>
-  ({ key: row.id, name: row.name, summary: row.summary, scope: 'part', ownerId: null, units: [], input: null, outcome: null, acceptance: null });
+  ({ key: row.id, name: row.name, summary: row.summary, scope: 'blocked', ownerId: null, units: [], input: null, outcome: null, acceptance: null });
 
 /** その包みの、使える一番新しい版。ほかの人には、公開した物だけ。 */
-const TOOL = `SELECT p.tool_id, p.user_id, p.manifest FROM sky_tool_packages p
+const TOOL = `SELECT p.tool_id, p.user_id, p.manifest, ${NOAH_GENE_ALLOWED_SQL} AS allowed FROM sky_tool_packages p
   WHERE (p.status IN ('published_declared','verified') OR (p.user_id=? AND p.status='submitted'))`;
 const NEWEST = `NOT EXISTS (SELECT 1 FROM sky_tool_packages n WHERE n.tool_id=p.tool_id AND (n.created_at>p.created_at OR (n.created_at=p.created_at AND n.package_key>p.package_key))
     AND (n.status IN ('published_declared','verified') OR (n.user_id=? AND n.status='submitted')))`;
@@ -63,7 +65,7 @@ export function createNoahGeneParents(deps: { db: Db; combinations?: () => reado
     return out;
   };
   /** 作者。名義を売った後は、包みの持ち主と作者が違うので、名義の最初の記録を先に見る。名義の表が無い DB では、包みの持ち主。 */
-  async function creator(row: Omit<ToolRow, 'creator'>): Promise<string> {
+  async function creator(row: Pick<ToolRow, 'tool_id' | 'user_id'>): Promise<string> {
     try {
       const first = await db.prepare("SELECT owner_id FROM noah_akira_titles WHERE realm=? AND agent_ref=? AND cause='first' ORDER BY effective_at, created_at LIMIT 1")
         .bind(deps.realm ?? 'live', row.tool_id).first<{ owner_id: string }>();
@@ -89,7 +91,7 @@ export function createNoahGeneParents(deps: { db: Db; combinations?: () => reado
     return tool ? fromTool({ ...tool, creator: await creator(tool) }, owner) : null;
   }
 
-  /** 相手を選ぶ一覧。言葉が無い時は、本人の物・組み合わせ・公開した物・一覧で動いた物を、少しずつ。 */
+  /** 相手を選ぶ一覧。言葉が無い時は、本人の物・組み合わせ・公開した物（作者が許した物が先）・一覧で動いた物を、少しずつ。 */
   async function search(owner: string, q: string): Promise<NoahGeneParent[]> {
     const words = q.trim().toLowerCase(), length = Array.from(words).length;
     if (length === 1 || length > 80) throw new NoahAgentError('検索は2〜80文字で入力してください。');
@@ -97,7 +99,7 @@ export function createNoahGeneParents(deps: { db: Db; combinations?: () => reado
     const own = (await personalAgents(db).list(owner)).map((row) => fromPersonal(owner, row.id, row.noahAutomation.value)).filter(hit);
     const combinations = [...newest().values()].map(fromCombination).filter(hit);
     const tools = (await db.prepare(`${TOOL} AND ${NEWEST} AND (?='' OR json_extract(p.manifest,'$.name') LIKE ? ESCAPE '\\' OR json_extract(p.manifest,'$.summary') LIKE ? ESCAPE '\\')
-      ORDER BY (p.user_id=?) DESC, p.created_at DESC, p.tool_id LIMIT ?`).bind(owner, owner, words, like(words), like(words), owner, NOAH_GENE_CHOICES)
+      ORDER BY (p.user_id=?) DESC, allowed DESC, p.created_at DESC, p.tool_id LIMIT ?`).bind(owner, owner, words, like(words), like(words), owner, NOAH_GENE_CHOICES)
       .all<Omit<ToolRow, 'creator'>>()).results.map((row) => fromTool({ ...row, creator: row.user_id }, owner));
     const listed = (words
       ? (await intakeStatement(db, NOAH_LISTING_SQL.search, { like: like(words), limit: NOAH_GENE_CHOICES, offset: 0 }).all<{ id: string }>())

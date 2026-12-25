@@ -12,18 +12,19 @@ import type { NoahLineageCast } from './noah-lineage-cast.ts';
 import { noahPinTopic } from './noah-pins.ts';
 import { skyToolPackageStore, type StoredSkyToolPackage } from './sky-tool-package-store.ts';
 
-export type NoahPackagePageReply = { packages: StoredSkyToolPackage[]; lineage?: EveLineageView; lineageCast?: NoahLineageCast };
+export type NoahPackagePageReply = { packages: StoredSkyToolPackage[]; lineage?: EveLineageView; lineageCast?: NoahLineageCast; /** 「ほかの Agent と合わせる」を出す（設定 NOAH_GENE_MERGE が開いている時だけ）。 */ geneMerge?: true };
 
 export async function noahPackagePageReply(db: Pick<D1Database, 'prepare'>, packageKey: string,
-  deps: { now?: () => number; combinations?: () => readonly EveCombination[] } = {}): Promise<NoahPackagePageReply> {
+  deps: { now?: () => number; combinations?: () => readonly EveCombination[]; geneMerge?: boolean } = {}): Promise<NoahPackagePageReply> {
   const packages = await skyToolPackageStore(db).listRegistry({ packageKey });
   const manifest = packages[0]?.manifest;
   if (!manifest) return { packages };
+  const page = { packages, ...(deps.geneMerge ? { geneMerge: true as const } : {}) };
   try {
     const own = eveCatalogLineageView({ part: manifest.id });
     const lineage = own && await noahLineageWithRecordedParents(db, own, manifest.id, deps);
-    if (!lineage || !(lineage.parents.length || lineage.children.length || lineage.grandchildren.length)) return { packages };
+    if (!lineage || !(lineage.parents.length || lineage.children.length || lineage.grandchildren.length)) return page;
     // この Agent の分野は、一覧の詳細（lib/noah-intake-server.ts の lineageCast）と同じ決め方。
-    return { packages, lineage, lineageCast: eveCatalogLineageCast(lineage, { [`p:${manifest.id}`]: noahPinTopic(manifest.name, manifest.summary) }) };
-  } catch { return { packages }; }
+    return { ...page, lineage, lineageCast: eveCatalogLineageCast(lineage, { [`p:${manifest.id}`]: noahPinTopic(manifest.name, manifest.summary) }) };
+  } catch { return page; }
 }

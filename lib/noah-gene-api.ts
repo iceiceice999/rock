@@ -1,8 +1,9 @@
 /**
  * 「ほかの Agent と合わせる」の入口（W-noah-gene-3。/api/noah/gene）。設定 NOAH_GENE_MERGE が閉じている間は、何も読まず、何も作らない。
- * - GET ?q=&with=       相手を選ぶ一覧。with は、もう選んである Agent の鍵。選べない物は、理由つきで返す。
+ * - GET ?q=&with=       相手を選ぶ一覧。with は、もう選んである Agent の鍵。選べない物は、理由つきで、選べる物の後に返す。
+ *                       with の Agent を親にできない時は、一覧の代わりに、その理由（baseReason）を返す。
  * - GET ?a=&b=          両方から何を受け継ぐか（保存しない）。
- * - POST {birthId,parents:[a,b],confirm:true}  1 つ生む。同じ birthId は、何回送っても 1 回分。
+ * - POST {birthId,parents:[a,b],confirm:true}  1 つ生む。同じ birthId は、何回送っても 1 回分。作者の許しは、ここでもう 1 度確かめる。
  * 作者の内部の番号は、どの返事にも入れない。
  */
 import { boundedNoahBody } from './noah-agent-api.ts';
@@ -37,14 +38,20 @@ export function createNoahGeneApi(deps: {
     if (kin) throw new NoahAgentError(kin, 409);
     return pair;
   }
-  async function choices(owner: string, url: URL): Promise<NoahGeneChoice[]> {
-    const base = url.searchParams.get('with'), found = await deps.parents().search(owner, url.searchParams.get('q') ?? '');
+  async function choices(owner: string, url: URL): Promise<{ choices: NoahGeneChoice[]; baseReason?: string }> {
+    const base = url.searchParams.get('with'), parents = deps.parents();
+    if (base) {
+      const parent = await parents.find(owner, base);
+      if (!parent || parent.scope === 'blocked') return { choices: [], baseReason: parent ? NOAH_GENE_BLOCKED : MISSING };
+    }
+    const found = await parents.search(owner, url.searchParams.get('q') ?? '');
     const store = deps.store();
     const related = base ? [await store.kin(base, 'up', owner), await store.kin(base, 'down', owner)] : [];
-    return found.map((parent) => ({
+    const rows = found.map((parent): NoahGeneChoice => ({
       key: parent.key, name: parent.name, summary: parent.scope === 'blocked' ? '' : parent.summary, scope: parent.scope, own: parent.ownerId === owner,
       reason: parent.key === base ? NOAH_GENE_SAME : parent.scope === 'blocked' ? NOAH_GENE_BLOCKED : related.some(({ keys }) => keys.has(parent.key)) ? NOAH_GENE_KIN : null,
     }));
+    return { choices: [...rows.filter((row) => row.reason === null), ...rows.filter((row) => row.reason !== null)] };
   }
   return async (request: Request): Promise<Response> => {
     if (!deps.open) return json({ error: '見つかりません。' }, 404);
@@ -53,7 +60,7 @@ export function createNoahGeneApi(deps: {
       if (!['GET', 'POST'].includes(request.method)) return json({ error: '対応しない操作です。' }, 405);
       const owner = await deps.authenticate(request), ownerScope = await ownerScopeFor(owner);
       if (request.method === 'GET') {
-        if (!url.searchParams.has('a') && !url.searchParams.has('b')) return json({ ownerScope, choices: await choices(owner, url) });
+        if (!url.searchParams.has('a') && !url.searchParams.has('b')) return json({ ownerScope, ...await choices(owner, url) });
         const design = noahGeneDesign(await pairOf(owner, [url.searchParams.get('a'), url.searchParams.get('b')]));
         return json({ ownerScope, preview: { name: design.plan.name, parents: design.inherited.map((parent) => ({ ...parent, private: isNoahGenePersonalKey(parent.key) })) } satisfies NoahGenePreview });
       }

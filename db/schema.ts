@@ -5062,6 +5062,17 @@ export const noahGeneBirths = sqliteTable('noah_gene_births', {
   uniqueIndex('noah_gene_births_making').on(t.ownerId).where(sql`${t.state} = 'making'`),
 ]);
 
+// 作者が「ほかの Agent の親にしてよい」と決めた印（W-noah-gene-3）。DDL は drizzle/0106_noah_gene_permissions.sql。読み書きは lib/noah-gene-permission.ts。
+export const noahGenePermissions = sqliteTable('noah_gene_permissions', {
+  toolId: text('tool_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  allowed: integer('allowed').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  check('noah_gene_permissions_allowed', sql`${t.allowed} IN (0, 1)`),
+]);
+
 export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),

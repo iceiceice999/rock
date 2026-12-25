@@ -15,7 +15,7 @@ import { useNoahLocale } from './noah-locale';
 import styles from './noah-gene-merge.module.css';
 
 type Picked = { key: string; name: string };
-type Reply = { ownerScope?: string; error?: string; choices?: NoahGeneChoice[]; preview?: NoahGenePreview; birth?: NoahGeneBorn };
+type Reply = { ownerScope?: string; error?: string; choices?: NoahGeneChoice[]; baseReason?: string; preview?: NoahGenePreview; birth?: NoahGeneBorn };
 const FAILED = '今は合わせられません。少し待ってから、もう一度押してください。';
 
 async function ask(query: Record<string, string>, init?: RequestInit): Promise<Reply> {
@@ -35,7 +35,7 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
   const id = useId(), turn = useRef(0), birthId = useRef<string | null>(null), scope = useRef<string | null>(null);
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [query, setQuery] = useState(''), [picked, setPicked] = useState<Picked[]>(base ? [base] : []);
-  const [choices, setChoices] = useState<NoahGeneChoice[] | null>(null), [preview, setPreview] = useState<NoahGenePreview | null>(null), [birth, setBirth] = useState<NoahGeneBorn | null>(null);
+  const [choices, setChoices] = useState<NoahGeneChoice[] | null>(null), [refused, setRefused] = useState(''), [preview, setPreview] = useState<NoahGenePreview | null>(null), [birth, setBirth] = useState<NoahGeneBorn | null>(null);
 
   const step = !open ? 'closed' : birth ? 'done' : picked.length, shown = useRef(step);
   const heading = useRef<HTMLHeadingElement>(null), entry = useRef<HTMLButtonElement>(null);
@@ -58,7 +58,7 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
   }
   const find = (words: string, held: readonly Picked[]) => run(async () => {
     const reply = await ask({ ...(words.trim() ? { q: words.trim() } : {}), ...(held[0] ? { with: held[0].key } : {}) });
-    return () => { scope.current = reply.ownerScope ?? null; setChoices(reply.choices ?? []); };
+    return () => { scope.current = reply.ownerScope ?? null; setChoices(reply.choices ?? []); setRefused(reply.baseReason ?? ''); };
   });
   const look = (pair: readonly Picked[]) => run(async () => {
     const reply = await ask({ a: pair[0].key, b: pair[1].key });
@@ -109,7 +109,7 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
           : error && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void look(picked)}>{t('読み直す')}</button>}
         <button type="button" className={styles.secondary} disabled={busy} onClick={restart}>{t('相手を選び直す')}</button>
       </div>
-    </> : <>
+    </> : refused ? <p className={styles.reason}>{t(refused)}</p> : <>
       <p>{t(picked.length ? '相手を 1 つ選んでください。' : '合わせる Agent を 2 つ、1 つずつ選んでください。')}</p>
       <search><form className={styles.row} onSubmit={(event) => { event.preventDefault(); void find(query, picked); }}>
         <label className={styles.field} htmlFor={`${id}-q`}><span>{t('名前で探す')}</span>

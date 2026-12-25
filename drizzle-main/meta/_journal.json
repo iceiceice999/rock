@@ -582,6 +582,13 @@
       "when": 4102444800075,
       "tag": "0105_noah_agent_census",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "6",
+      "when": 4102444800076,
+      "tag": "0106_noah_gene_permissions",
+      "breakpoints": true
     }
   ]
 }

@@ -3,11 +3,11 @@
  * 通信・保存・LLM は使わない。同じ 2 つからは、いつも同じ設計。保存は lib/noah-gene-store.ts、入口は lib/noah-gene-api.ts。
  *
  * 決まり:
- * - 1 回に 2 つ。どの 2 つでも選べる（「オス・メス」のような属性で断らない）。同じ Agent を 2 回は選べない。
+ * - 1 回に 2 つ。自分の Agent と、作者が「ほかの Agent の親にしてよい」と決めた Agent どうしなら、種類で断らない（R-noah-gene-07）。同じ Agent を 2 回は選べない。
  * - 使ってよいと決まっている範囲だけを使う。範囲は 3 つ:
- *   open ＝ 本人の Agent・Eve の組み合わせ・中身を使ってよいライセンスの物。公開の説明と工程を使う。
- *   part ＝ それ以外の、Noah に載っている物。名前だけを使い、工程の 1 つとして「その Agent に頼む」と書く。説明もコードも写さない。
- *   blocked ＝ 作者が、作り替えや転用を断っている物。選べない理由を出す。
+ *   open ＝ 本人の Agent と、作者が許していて、中身を使ってよいライセンスの物。公開の説明と工程を使う。
+ *   part ＝ 作者が許しているが、ライセンスから中身を使ってよいと分からない物。名前だけを使い、工程の 1 つとして「その Agent に頼む」と書く。説明もコードも写さない。
+ *   blocked ＝ 作者が許した記録が無い物（初めは、全部これ）。選べない理由を出す。ライセンスの文だけでは、許した事にしない。
  * - 設計の工程は 4 つまで（lib/eve-chat.ts の設計の形）。どちらの親からも、必ず 1 つは受け継ぐ。使わなかった工程は「眠っている単位」に残る。
  * - 血の割合は lib/noah-genome.ts の計算（単位の数）。質の数は、ここでは受け取らない。
  */
@@ -20,7 +20,7 @@ export const NOAH_GENE_PAIR = 2;
 const STEPS_MAX = 4;
 export const NOAH_GENE_SAME = '同じ Agent は、2 回選べません。別の Agent を選んでください。';
 export const NOAH_GENE_COUNT = '1 回に合わせる Agent は 2 つです。3 つ以上は、先に 2 つを合わせてください。';
-export const NOAH_GENE_BLOCKED = 'この Agent は、作者がほかの Agent の元にする事を許していないので、選べません。';
+export const NOAH_GENE_BLOCKED = '作者が「ほかの Agent の親にしてよい」と決めていないので、この Agent は選べません。';
 
 export type NoahGeneScope = 'open' | 'part' | 'blocked';
 export type NoahGeneUnit = { role: string; output: string };
@@ -38,13 +38,9 @@ export type NoahGeneDesign = {
 };
 
 const OPEN_LICENSE = /^(?:MIT|MIT-0|Apache(?:-| License,? (?:Version )?)2\.0|BSD(?:-[023]-Clause)?|0BSD|ISC|Unlicense|CC0(?:-1\.0)?|CC-BY-4\.0|Zlib)$/iu;
-const BLOCKED_LICENSE = /(?:^|[-\s])ND(?:[-\s]|$)|no[-\s]?deriv|all rights reserved|^(?:private|proprietary|非公開)$|(?:改変|転用|複製|再利用)(?:は|を)?(?:禁止|不可)/iu;
-/** ライセンスの文から、使ってよい範囲を決める。読めない文は、名前だけ（part）。説明とコードを使うのは、使ってよいと分かっている時だけ。 */
-export function noahGeneLicenseScope(license: unknown): NoahGeneScope {
-  const text = typeof license === 'string' ? license.trim() : '';
-  if (BLOCKED_LICENSE.test(text)) return 'blocked';
-  return OPEN_LICENSE.test(text) ? 'open' : 'part';
-}
+/** 作者が許した Agent の、ライセンスの文から、使ってよい範囲を決める。説明と工程を使うのは、使ってよいと分かっている時だけ。ほかは名前だけ（part）。 */
+export const noahGeneLicenseScope = (license: unknown): 'open' | 'part' =>
+  typeof license === 'string' && OPEN_LICENSE.test(license.trim()) ? 'open' : 'part';
 
 /** 長さを文字の数で切る（切った所は「…」）。改行は空白にする。 */
 const cut = (value: string, max: number) => {
