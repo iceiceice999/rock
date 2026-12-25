@@ -74,6 +74,22 @@ void test('13 けたの正しい番号（法人番号・国の番号から書い
   for (const value of ['0000000', '1234567', '10000-12345671', '1000012345671']) assert.equal(profileNeverStored('bankNumber', value), null, value);
 });
 
+void test('カードの番号: 隣に 4 けた以上の数字があっても、読点や改行で区切っても止まる', () => {
+  for (const value of ['4111111111111111 1229', '4111 1111 1111 1111 2029', '4111 1111 1111 1111 1229 123', '09012345678 4111111111111111', '09012345678 4111 1111 1111 1111', '4111 1111 1111 1111 09012345678',
+    '4111,1111,1111,1111', '4111、1111、1111、1111', '4111・1111・1111・1111', '4111\n1111\n1111\n1111', '4111\r\n1111\r\n1111\r\n1111', '2024\n4111 1111 1111 1111\n1500'])
+    assert.equal(profileNeverStored('bio', value), 'card', JSON.stringify(value));
+  // もっと長い番号と、4 つより多い数の一覧は止めない。
+  for (const value of ['4111 1111 1111 1111 1111', '1111 4111 1111 1111 1111', '4111,1111,1111,1111,1111,1111', '4111\n1111\n1111\n1111\n1111\n1111', '4111, 1111\n1111, 1111', '2019、2020、2021、2022'])
+    assert.equal(profileNeverStored('bio', value), null, JSON.stringify(value));
+});
+
+void test('暗証番号: 括弧やけたの数があっても止まり、人数・行数・年月の文は止めない', () => {
+  for (const value of ['暗証番号（1234）', '暗証番号(4桁): 1234', '暗証番号（4桁の数字）は 1234', '暗証番号（4〜6桁）1234', '暗証番号 1234 名前 見本', '暗証番号 1234 社員証', '暗証番号 1234 回答用', '暗証番号: 1234 / 予備'])
+    refused('bio', value, '暗証番号');
+  for (const value of ['暗証番号 1000人が利用', 'セキュリティコード 3000行', 'パスコード 2024/04 に導入', '暗証番号 500回の試験', '暗証番号 1200名', 'パスコード 300社が採用', '暗証番号（4桁）の仕組み', '暗証番号（1000件）'])
+    assert.equal(profileNeverStored('bio', value), null, value);
+});
+
 void test('登録情報を保存する 3 つの操作は、どれも保存の前に止まる。返事に理由があり、入れた番号は返事にも記録にも出ない', async (t) => {
   let puts = 0; let held = null;
   const bucket = { async get() { return held; }, async put(_key, text) { puts++; held = { size: text.length, etag: String(puts), text: async () => text }; return held; }, async delete() {} };
@@ -97,4 +113,27 @@ void test('登録情報を保存する 3 つの操作は、どれも保存の前
   }
   assert.equal(puts, before, '保存していない');
   assert.deepEqual(logs, []);
+});
+
+void test('リンクの名前にカードの番号を入れると、保存の前に止まる。入れた番号は返事に出ない', async () => {
+  let puts = 0; let held = null;
+  const bucket = { async get() { return held; }, async put(_key, text) { puts++; held = { size: text.length, etag: String(puts), text: async () => text }; return held; }, async delete() {} };
+  const store = createNoahProfileStore(bucket, { active: 'v1', keys: { v1: 'ab'.repeat(32) } });
+  const api = createNoahProfileApi({ store, authenticate: async () => 'alice' });
+  await store.companion('alice', true);
+  puts = 0;
+  const card = '4111111111111111';
+  const post = async (label) => api.collection(new Request('https://noah.test/api/noah/profile', { method: 'POST',
+    body: JSON.stringify({ revision: 1, action: 'appearance', displayName: '見本', links: [{ label, url: 'https://example.com/' }] }),
+    headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor('alice') } }));
+  const response = await post(card);
+  const text = await response.text();
+  assert.equal(response.status, 400, text);
+  assert.match(text, /「リンクの名前」に、カードの番号の形の数字があります。ここには入れないでください/);
+  assert.ok(!text.includes(card));
+  assert.equal(puts, 0, '保存していない');
+  // 同じ形の依頼でも、ふつうの名前なら保存できる（別の理由で止まっているのではない）。
+  const fine = await post('見本のサイト');
+  assert.equal(fine.status, 200, await fine.text());
+  assert.equal(puts, 1);
 });
