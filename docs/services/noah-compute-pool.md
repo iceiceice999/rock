@@ -53,7 +53,8 @@
   - 画面に出した数と、台帳の数の食い違い0件。見込みの額の表示0件。
   - LLMのロットの答えを、Jevの検査を通さずに次の工程へ渡した件数0。
 - 2026-12-05 17:38 に足した物: 本番の開始の点検（task 185）、規約（task 186）、埋め込みページと共有の決まりの数（task 187）、運営の見張り（task 188）、一般に開く前の守り（task 189）。進め方は [Codex への指示書](../noah/compute-pool-codex-playbook-20261205.md)、iPhone のアプリの形は [iPhone の参加アプリの設計書](../noah/compute-pool-iphone-app-20261205.md)。
-- 設定（全部が既定で閉）: `NOAH_COMPUTE_POOL_COMPANY`、`NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY`、`NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX`、`NOAH_COMPUTE_POOL_LLM`。
+- 設定（全部が既定で閉）: `NOAH_COMPUTE_POOL_COMPANY`、`NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY`、`NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX`。
+- `NOAH_COMPUTE_POOL_LLM` は、設計だけ。コードはまだ無い（2026-12-25 に確かめた。R-noah-compute-pool-08）。端末でモデルを動かす仕事は、先に[作業票 182](../../codex/tasks/182-device-llm-lot.md) で測る。
 
 ## 速い便（2026-12-14）
 
