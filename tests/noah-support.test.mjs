@@ -308,6 +308,49 @@ void test('a refunded support gets no more thanks, even before the stop mark is 
   assert.equal(f.sql.prepare('SELECT thanks_given FROM noah_supports WHERE owner_id=?').get(FAN).thanks_given, NOAH_SUPPORT_THANKS_DAILY_CAP);
 });
 
+void test('a refund landing between the read and the write gives no thanks, and the stop mark stays', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  assert.equal((await f.give(FAN, 5_000)).status, 200);
+  const statement = f.sql.prepare("SELECT id FROM noah_akira_statements WHERE state='open'").get();
+  assert.equal((await f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test' })).status, 200);
+  assert.deepEqual((await f.operator({ action: 'support.settle' })).body, { thanked: NOAH_SUPPORT_THANKS_DAILY_CAP });
+  f.advance(DAY);
+  const line = f.sql.prepare("SELECT id FROM noah_akira_lines WHERE owner_id=? AND kind='purchase'").get(FAN);
+  const row = () => ({ ...f.sql.prepare('SELECT thanks_given, thanks_at FROM noah_supports WHERE owner_id=?').get(FAN) });
+  // お礼を配る問い合わせが行を読んだ直後に、運営の返金を 1 回だけ挟む。
+  const prepare = f.db.prepare;
+  let marked = null;
+  f.db.prepare = (query) => {
+    const made = prepare(query);
+    if (!/FROM noah_supports s WHERE state='charged' AND thanks_at IS NULL/u.test(query)) return made;
+    const hook = (made_) => ({
+      ...made_,
+      bind: (...values) => hook(made_.bind(...values)),
+      all: async () => {
+        const result = await made_.all();
+        if (!marked && result.results.length) {
+          assert.equal((await f.operator({ action: 'refund', line: line.id, reason: '読んだ後・書く前の返金' })).status, 200);
+          marked = row();
+        }
+        return result;
+      },
+    });
+    return hook(made);
+  };
+  assert.deepEqual((await f.operator({ action: 'support.settle' })).body, { thanked: 0 });
+  // 返金は、本当に間に入った。お礼を止める印は、付いたまま。
+  assert.ok(marked?.thanks_at);
+  assert.deepEqual(row(), marked);
+  assert.equal(marked.thanks_given, NOAH_SUPPORT_THANKS_DAILY_CAP);
+  assert.equal(await f.neurons(FAN), NOAH_SUPPORT_THANKS_DAILY_CAP);
+  assert.equal((await f.grants(FAN)).length, 1);
+  // 次の日も、渡らない。
+  f.advance(DAY);
+  assert.deepEqual((await f.operator({ action: 'support.settle' })).body, { thanked: 0 });
+  assert.equal(await f.neurons(FAN), NOAH_SUPPORT_THANKS_DAILY_CAP);
+});
+
 void test('with the pool closed, charged supports wait for thanks and get them later', async (t) => {
   const f = supportFixture(t, { support: { open: true, pool: null } });
   await f.ready(FAN);

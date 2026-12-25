@@ -331,7 +331,8 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
       const [op] = await db.batch([
         ledger.opStatement(
           { id: opId, owner: scope, kind: 'grant', amount: give, ref, counterparty: POOL_SYSTEM.treasury, now: at },
-          { sql: `${usedSql} + ? <= ?`, bind: [cohort, scope, dayStart, give, NOAH_SUPPORT_THANKS_DAILY_CAP] },
+          // 行を読んだ後に返金が入った応援には、書かない（お礼の数と、お礼を止める印も、そのまま残る）。
+          { sql: `${usedSql} + ? <= ? AND NOT EXISTS (SELECT 1 FROM noah_akira_lines WHERE id=? AND state='refunded')`, bind: [cohort, scope, dayStart, give, NOAH_SUPPORT_THANKS_DAILY_CAP, row.line_id] },
         ),
         ...ledger.creditStatements(opId, {
           id: `support:${opId}`, owner: scope, source: 'pool', amount: give, giftable: false,
