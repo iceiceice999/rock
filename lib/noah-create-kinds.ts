@@ -3,7 +3,7 @@
  * 設計図の一覧は変えず、id から種類を引く表をここに置く。印の無い設計図は、「作る」として始められない。
  *
  * 2 種類目の足し方: 種類の部品（NoahCreateKind）を 1 つ作り、下の表に設計図の id を 1 行足す。芯（lib/noah-create.ts）は変えない。
- * 候補は、稼ぎ方の事例集（docs/precedents/rulings/noah-side-hustle.md）の先例を引いてから選ぶ。
+ * 候補は、稼ぎ方の事例集（noah-side-hustle）から選ぶ（自分のデジタルの品など）。選ぶ時は、その主題の先例を引く。
  */
 import { noahBlueprints, type NoahBlueprint } from './noah-business.ts';
 import { NOAH_CREATE_INFLUENCER } from './noah-create-influencer.ts';
