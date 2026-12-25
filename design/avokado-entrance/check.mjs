@@ -2,19 +2,23 @@
 // 使い方は README.md。試験は tests/avokado-entrance.test.mjs。
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 export const 種類の一覧 = ['題', '文', '画像', '動画', '数字', 'ボタン'];
 export const 決まった文 = ['機械にならないための機械。', 'パソコンの前に、1日15時間。'];
-export const 載せない文 = ['2人で始めた会社'];
+export const 載せない文 = ['2人で始めた会社', '二人で始めた会社'];
 export const 書かない言葉 = ['解約しにくい', 'データ無制限'];
 // 手本の会社のページだと見える名前。入口のフォルダのどのファイルにも、あってはいけない（このファイルだけは別）。
-export const 手本の名前 = ['Apple', 'アップル', 'MacBook', 'apple.com', 'proled', 'XDR'];
+// 大文字と小文字・全角と半角をそろえてから比べる。書体の名前の -apple-system だけは別。
+export const 手本の名前 = ['apple', 'アップル', 'macbook', 'マックブック', 'proled', 'xdr', 'retina'];
+const そろえる = (t) => t.normalize('NFKC').toLowerCase().replaceAll('-apple-system', '');
+// ボタンの行き先に使える形。
+export const 行き先の形 = /^(https:\/\/|mailto:|#)[^\s<>"']*$/;
 // 見た人の情報を集めたり、外へ送ったりする呼び出し。動かない 1 枚なので、1 つも要らない。
-const 集める呼び出し = ['localStorage', 'sessionStorage', 'document.cookie', 'indexedDB', 'sendBeacon', 'XMLHttpRequest', 'fetch(', 'WebSocket', 'geolocation'];
+const 集める呼び出し = ['localStorage', 'sessionStorage', 'document.cookie', 'indexedDB', 'sendBeacon', 'XMLHttpRequest', 'fetch(', 'WebSocket', 'EventSource', 'geolocation', 'import(', '<form', '<input', ' ping='];
 const 調べるファイル = ['index.html', 'slots.json', 'motion.json', 'assets.json', 'content-map.json', 'release.json', 'README.md', 'slot.mjs'];
 
-const escAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+export const escAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const escText = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** 部品 1 個の、目印の中に入る HTML。画像・動画は、中身（道筋）から作る。 */
@@ -66,15 +70,25 @@ export function readmeMark(readmeText) {
 export function outsideLoads(html) {
   const out = [];
   const add = (kind, v) => out.push(`${kind}: ${v.slice(0, 80)}`);
-  const outside = (u) => /^\s*(https?:)?\/\//i.test(u);
-  for (const m of html.matchAll(/<(img|source|video|audio|script|iframe|embed|object|link|canvas)\b[^>]*>/gi)) {
-    for (const a of m[0].matchAll(/\s(src|srcset|href|poster|data|data-frames|data-frames-small)="([^"]*)"/gi)) {
-      for (const u of a[2].split(',')) if (outside(u)) add(m[1].toLowerCase(), u.trim());
+  const outside = /(^|[\s,=("'])(https?:)?\/\/[a-z0-9]/i;
+  const blocks = /<(style|script)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  // 様式とプログラムの中には、外の道筋を 1 つも書かない。
+  for (const m of html.matchAll(blocks)) {
+    for (const u of m[2].matchAll(/(https?:)?\/\/[a-z0-9][^\s'")]*/gi)) add(m[1].toLowerCase(), u[0]);
+    for (const u of m[2].matchAll(/@import\b[^;]*/gi)) add('@import', u[0]);
+    if (/@font-face/i.test(m[2])) add('書体', '@font-face');
+  }
+  // タグの属性。a の href（リンク）だけは数えない。
+  for (const m of html.replace(/(<(style|script)\b[^>]*>)[\s\S]*?(<\/\2>)/gi, '$1$3').matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gi)) {
+    const tag = m[1].toLowerCase();
+    if (tag === 'base') add('base', m[0]);
+    for (const a of m[2].matchAll(/([a-z:-]+)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi)) {
+      const name = a[1].toLowerCase();
+      if (tag === 'a' && name === 'href') continue;
+      if (name === 'alt' || name === 'aria-label' || name === 'content') continue;
+      if (outside.test(a[2].replace(/^["']|["']$/g, ' '))) add(tag, `${name}=${a[2]}`);
     }
   }
-  for (const m of html.matchAll(/url\(\s*['"]?([^'")]+)/gi)) if (outside(m[1])) add('url()', m[1]);
-  for (const m of html.matchAll(/@import\s+['"]?([^'";]+)/gi)) add('@import', m[1]);
-  if (/@font-face/i.test(html)) add('書体', '@font-face');
   return out;
 }
 
@@ -82,12 +96,13 @@ export function outsideLoads(html) {
 export function inspect(dir) {
   const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : null);
   const html = read('index.html') ?? '';
-  const r = { 無いファイル: [], 手本の名前: [], 外の読み込み: [], 仮の部品: [], まだの動き: [], 無い決まった文: [], 載せない文: [], 書かない言葉: [], 集める呼び出し: [], 部品のずれ: [], 入れていない項目: [], 出どころの無い素材: [] };
+  const r = { 無いファイル: [], 手本の名前: [], 外の読み込み: [], 仮の部品: [], まだの動き: [], 無い決まった文: [], 載せない文: [], 書かない言葉: [], 集める呼び出し: [], 部品のずれ: [], 入れていない項目: [], 出どころの無い素材: [], 見ていない手本: [] };
   for (const f of 調べるファイル) {
     const t = read(f);
     if (t === null) { r.無いファイル.push(f); continue; }
-    for (const w of 手本の名前) if (t.includes(w)) r.手本の名前.push(`${f}: ${w}`);
-    for (const w of 載せない文) if (t.includes(w)) r.載せない文.push(`${f}: ${w}`);
+    const n = そろえる(t);
+    for (const w of 手本の名前) if (n.includes(w)) r.手本の名前.push(`${f}: ${w}`);
+    for (const w of 載せない文) if (n.includes(w)) r.載せない文.push(`${f}: ${w}`);
     for (const w of 書かない言葉) if (t.includes(w)) r.書かない言葉.push(`${f}: ${w}`);
   }
   r.外の読み込み = outsideLoads(html);
@@ -106,12 +121,24 @@ export function inspect(dir) {
     if (inner === null || tag === null) { r.部品のずれ.push(`${s.番号}: ページに無い`); continue; }
     if (inner !== innerOf(s)) r.部品のずれ.push(`${s.番号}: 中身が表と違う`);
     if (tag.includes('data-kari="1"') !== !!s.仮) r.部品のずれ.push(`${s.番号}: 仮の印が表と違う`);
-    if (s.仮) r.仮の部品.push(s.番号);
+    if (s.仮) { r.仮の部品.push(s.番号); continue; }
+    const media = s.種類 === '画像' || s.種類 === '動画';
+    if (!String(s.中身).trim()) r.部品のずれ.push(`${s.番号}: 中身が空なのに、仮の印が無い`);
+    else if (s.種類 === '画像' && !existsSync(resolve(dir, s.中身))) r.部品のずれ.push(`${s.番号}: 画像のファイルが無い`);
+    else if (s.種類 === '動画' && !(Number(s.コマ数) > 0 && existsSync(resolve(dir, s.中身.replace('{n}', '0001'))))) r.部品のずれ.push(`${s.番号}: 映像のコマが無い`);
+    if (!media && s.種類 === 'ボタン') {
+      const href = (tag.match(/\shref="([^"]*)"/) || [])[1] ?? '';
+      if (href !== escAttr(s.行き先) || !行き先の形.test(s.行き先 ?? '')) r.部品のずれ.push(`${s.番号}: 行き先が表と違うか、使えない形`);
+    }
   }
   for (const m of html.matchAll(/data-slot="(\d+)"/g)) if (!seen.has(m[1])) r.部品のずれ.push(`${m[1]}: 表に無い`);
 
   try {
-    for (const m of JSON.parse(read('motion.json')).動き) {
+    const mo = JSON.parse(read('motion.json'));
+    // 手本と収録を見て、比を測るまでは、動きの表を「全部」とは言えない。
+    for (const k of ['手本のページ', '本人の画面収録', '手本を測った比']) if (!mo.見た物?.[k] || String(mo.見た物[k]).startsWith('まだ')) r.見ていない手本.push(k);
+    if (!Array.isArray(mo.動き) || mo.動き.length === 0) r.まだの動き.push('動きの表が空');
+    for (const m of mo.動き) {
       if (m.状態 === '入れた') { if (!html.includes(`data-motion="${m.番号}"`)) r.まだの動き.push(`${m.番号} ${m.名前}（ページに印が無い）`); }
       else r.まだの動き.push(`${m.番号} ${m.名前}`);
     }
@@ -126,7 +153,7 @@ export function inspect(dir) {
     for (const s of slots) {
       if (s.種類 !== '画像' && s.種類 !== '動画') continue;
       const a = rows.get(s.番号);
-      if (!a || !a.出どころ || !a.分け) r.出どころの無い素材.push(s.番号);
+      if (!a || !a.出どころ || !a.分け || (!s.仮 && String(a.出どころ).startsWith('まだ無い'))) r.出どころの無い素材.push(s.番号);
       else if (a.分け === '新しく作る物' && a.画質 !== '一番低い') r.出どころの無い素材.push(`${s.番号}: 画質が一番低くない`);
     }
   } catch { r.無いファイル.push('assets.json（読めない）'); }

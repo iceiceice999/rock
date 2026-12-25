@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import { inspect, outsideLoads, readSlots, innerInHtml, innerOf, 決まった文, 種類の一覧 } from '../design/avokado-entrance/check.mjs';
 import { setSlot, undoSlot, bundle } from '../design/avokado-entrance/slot.mjs';
 
@@ -25,14 +26,21 @@ function copy() {
 function finished() {
   const d = copy();
   writeFileSync(join(d, 'pic.webp'), 'x');
+  mkdirSync(join(d, 'frames'));
+  writeFileSync(join(d, 'frames', '0001.webp'), 'x');
+  const media = [];
   for (const s of readSlots(d).部品.filter((x) => x.仮)) {
-    if (s.種類 === '動画') setSlot(d, s.番号, 'frames/{n}.webp', { count: 24 });
-    else if (s.種類 === '画像') setSlot(d, s.番号, 'pic.webp', { alt: '絵' });
+    if (s.種類 === '動画') { setSlot(d, s.番号, 'frames/{n}.webp', { count: 24 }); media.push(s.番号); }
+    else if (s.種類 === '画像') { setSlot(d, s.番号, 'pic.webp', { alt: '絵' }); media.push(s.番号); }
     else if (s.種類 === 'ボタン') setSlot(d, s.番号, '連絡する', { href: '#contact' });
     else setSlot(d, s.番号, '本人の文');
   }
+  const a = JSON.parse(read('assets.json', d));
+  for (const row of a.素材) if (media.includes(row.番号)) row.出どころ = '本人が作った物';
+  writeFileSync(join(d, 'assets.json'), JSON.stringify(a));
   const m = JSON.parse(read('motion.json', d));
   m.動き = m.動き.filter((x) => x.状態 === '入れた');
+  m.見た物 = { 手本のページ: '見た', 本人の画面収録: '見た', 手本を測った比: '測った' };
   writeFileSync(join(d, 'motion.json'), JSON.stringify(m));
   return d;
 }
@@ -48,14 +56,17 @@ test('手本の会社の名前・外の画像・外の書体・外のプログ�
 });
 
 test('外から読み込む物を、形ごとに見つける', () => {
-  assert.equal(outsideLoads('<img src="https://example.com/a.png">').length, 1);
-  assert.equal(outsideLoads('<img srcset="a.png 1x, //example.com/b.png 2x">').length, 1);
-  assert.equal(outsideLoads('<style>@font-face{font-family:x;src:url(https://example.com/f.woff2)}</style>').length, 2);
-  assert.equal(outsideLoads('<style>@import "https://example.com/a.css";</style>').length, 1);
-  assert.equal(outsideLoads('<script src="https://example.com/a.js"></script>').length, 1);
-  assert.equal(outsideLoads('<link rel="stylesheet" href="https://example.com/a.css">').length, 1);
-  assert.equal(outsideLoads('<canvas data-frames="https://example.com/{n}.webp"></canvas>').length, 1);
-  assert.equal(outsideLoads('<a href="https://example.com/">外へのリンク</a><img src="../../docs/a.webp">').length, 0);
+  assert.ok(outsideLoads('<img src="https://example.com/a.png">').length >= 1);
+  assert.ok(outsideLoads('<img srcset="a.png 1x, //example.com/b.png 2x">').length >= 1);
+  assert.ok(outsideLoads('<style>@font-face{font-family:x;src:url(https://example.com/f.woff2)}</style>').length >= 1);
+  assert.ok(outsideLoads('<style>@import "https://example.com/a.css";</style>').length >= 1);
+  assert.ok(outsideLoads('<script src="https://example.com/a.js"></script>').length >= 1);
+  assert.ok(outsideLoads('<link rel="stylesheet" href="https://example.com/a.css">').length >= 1);
+  assert.ok(outsideLoads('<canvas data-frames="https://example.com/{n}.webp"></canvas>').length >= 1);
+  assert.equal(outsideLoads('<a href="https://example.com/">外へのリンク</a><img src="../../docs/a.webp" alt="a // b">').length, 0);
+  for (const bad of ["<img src='https://example.com/a.png'>", '<img src=https://example.com/a.png>', '<img src = "//example.com/a.png">', '<svg><image href="https://example.com/a.png"/></svg>', '<base href="/x/">', '<style>a{background:image-set("https://example.com/a.png" 1x)}</style>', "<script>var i=new Image();i.src='https://example.com/a.png'</script>", '<a href="#x" ping="https://example.com/p">x</a>']) {
+    assert.ok(outsideLoads(bad).length >= 1, bad);
+  }
 });
 
 test('決まった 2 つの文があり、載せない 1 文と書かない言葉が無い（R-09）', () => {
@@ -122,7 +133,22 @@ test('画像の部品に、外の道筋は入らない。空にすると、仮�
     assert.ok(inspect(d).仮の部品.includes(img));
     assert.deepEqual(inspect(d).部品のずれ, []);
     const btn = readSlots(d).部品.find((s) => s.種類 === 'ボタン' && s.仮).番号;
-    assert.throws(() => setSlot(d, btn, '押す', { href: 'javascript:alert(1)' }), /使えない/);
+    for (const bad of ['javascript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'https://example.com/a>b', 'https://example.com/"x']) assert.throws(() => setSlot(d, btn, '押す', { href: bad }), /使えない/, bad);
+    const html0 = read('index.html', d);
+    setSlot(d, btn, '押す', { href: 'https://example.com/?a=$&b=$1' });
+    assert.deepEqual(inspect(d).部品のずれ, [], '$ を含む行き先でも、ページは壊れない');
+    assert.match(read('index.html', d), /href="https:\/\/example\.com\/\?a=\$&amp;b=\$1"/);
+    undoSlot(d);
+    assert.equal(read('index.html', d), html0);
+    const txt = readSlots(d).部品.find((s) => s.種類 === '文' && !s.仮).番号;
+    setSlot(d, txt, '  ');
+    assert.ok(inspect(d).仮の部品.includes(txt), '空の文は、仮になる');
+    undoSlot(d);
+    mkdirSync(join(d, '.lock'));
+    assert.throws(() => setSlot(d, txt, 'x'), /ほかの操作が動いている/);
+    assert.throws(() => undoSlot(d), /ほかの操作が動いている/);
+    assert.equal(read('index.html', d), html0, '断られた操作は、何も変えない');
+    rmSync(join(d, '.lock'), { recursive: true });
     setSlot(d, btn, '押す');
     assert.ok(inspect(d).仮の部品.includes(btn), '行き先が空のボタンは、仮のまま');
   } finally { rmSync(join(d, '..', '..'), { recursive: true, force: true }); }
@@ -153,16 +179,17 @@ test('動きの表の全部の行に「入れた」か「まだ」が付き、�
   }
   assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(html, /pointerdown/, '指で使う画面では、押した時の動きに替える');
+  assert.match(html, /\.box:hover,\.js \.box\.reveal\.in:hover\{transform:/, '現れた後の箱でも、乗せた時の動きが負けない');
 });
 
 test('スクロールで進む映像は、ページの位置だけからコマを決める。戻れば、映像も戻る（受入 5）', () => {
   const src = read('index.html').match(/\/\*frameAt:start\*\/([\s\S]*?)\/\*frameAt:end\*\//)[1];
-  const frameAt = new Function(`${src}; return frameAt;`)();
+  const frameAt = vm.runInNewContext(`${src}; frameAt`);
   const n = 120;
   const down = []; const up = [];
   for (let i = 0; i <= 1000; i++) down.push(frameAt(i / 1000, n));
   for (let i = 1000; i >= 0; i--) up.push(frameAt(i / 1000, n));
-  assert.deepEqual(up.reverse(), down, '同じ位置なら、進む時も戻る時も同じコマ');
+  assert.deepEqual(up.toReversed(), down, '同じ位置なら、進む時も戻る時も同じコマ');
   assert.ok(down.every((v, i) => i === 0 || v >= down[i - 1]));
   assert.equal(down[0], 0);
   assert.equal(down.at(-1), n - 1);
@@ -186,7 +213,6 @@ test('素材の表の全部の行に出どころがあり、作った物は一�
 
 test('見た人の情報を集めない。保存先もログインも持たない', () => {
   assert.deepEqual(inspect(DIR).集める呼び出し, []);
-  assert.equal(/<form\b|<input\b/i.test(read('index.html')), false);
 });
 
 test('仮の部品か「まだ」の動きが残っている間、見せる範囲は本人だけ（受入 10）', () => {
@@ -205,8 +231,11 @@ test('検査は、全部がそろった時だけ通り、1 つでも欠けると
   try {
     const ok = inspect(d);
     assert.equal(ok.公開してよい, true, JSON.stringify(ok));
-    assert.match(bundle(d, '公開'), /data-stage="公開"/);
-    assert.equal(/\ssrc="(?!data:)/.test(bundle(d, '下書き').replace(/<script>[\s\S]*<\/script>/, '')), false, '1 枚にした物は、画像を中に持つ');
+    assert.throws(() => bundle(d, '公開'), /見せる範囲が「本人だけ」/, '検査が通っても、範囲を変えるのは本人');
+    assert.throws(() => bundle(d, '下書き'), /映像のコマ/, 'コマを中へ入れられない間は、黙って欠けた物を作らない');
+    const one = bundle(DIR, '下書き');
+    assert.equal(/<(img|source)\b[^>]*\s(src|srcset)="(?!data:)/.test(one), false, '1 枚にした物は、画像を中に持つ');
+    assert.deepEqual(outsideLoads(one), []);
     const html = read('index.html', d);
     const cases = {
       手本の名前: () => writeFileSync(join(d, 'index.html'), html.replace('</main>', '<p>MacBook</p></main>')),
@@ -217,6 +246,10 @@ test('検査は、全部がそろった時だけ通り、1 つでも欠けると
       集める呼び出し: () => writeFileSync(join(d, 'index.html'), html.replace('</script>', 'localStorage.setItem("a","b");</script>')),
       部品のずれ: () => writeFileSync(join(d, 'index.html'), html.replace('<!--s:006-->', '<!--s:006-->手で足した字')),
     };
+    for (const w of ['APPLE', 'Macbook', 'ＭａｃＢｏｏｋ', 'マックブック']) {
+      writeFileSync(join(d, 'index.html'), html.replace('</main>', `<p>${w}</p></main>`));
+      assert.ok(inspect(d).手本の名前.length > 0, w);
+    }
     for (const [name, breakIt] of Object.entries(cases)) {
       breakIt();
       const r = inspect(d);
@@ -229,5 +262,18 @@ test('検査は、全部がそろった時だけ通り、1 つでも欠けると
     writeFileSync(join(d, 'motion.json'), JSON.stringify(m));
     assert.equal(inspect(d).公開してよい, false);
     assert.equal(inspect(d).まだの動き.length, 1);
+    // 完成していない物を、形だけ整えても通さない。
+    writeFileSync(join(d, 'motion.json'), JSON.stringify({ ...m, 動き: [] }));
+    assert.ok(inspect(d).まだの動き.includes('動きの表が空'));
+    writeFileSync(join(d, 'motion.json'), JSON.stringify({ ...m, 動き: m.動き.slice(0, -1), 見た物: { ...m.見た物, 本人の画面収録: 'まだ見ていない' } }));
+    assert.deepEqual(inspect(d).見ていない手本, ['本人の画面収録']);
+    writeFileSync(join(d, 'motion.json'), JSON.stringify({ ...m, 動き: m.動き.slice(0, -1) }));
+    assert.equal(inspect(d).公開してよい, true);
+    rmSync(join(d, 'pic.webp'));
+    assert.ok(inspect(d).部品のずれ.some((x) => x.includes('画像のファイルが無い')));
+    writeFileSync(join(d, 'pic.webp'), 'x');
+    rmSync(join(d, 'frames'), { recursive: true });
+    assert.ok(inspect(d).部品のずれ.some((x) => x.includes('映像のコマが無い')));
+    assert.equal(inspect(DIR).見ていない手本.length, 3, '今は、手本と収録を見ていない');
   } finally { rmSync(join(d, '..', '..'), { recursive: true, force: true }); }
 });

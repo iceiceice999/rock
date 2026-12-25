@@ -65,8 +65,9 @@ a:hover{text-decoration:underline}
 /* 箱（カーソルを乗せた時に動く） */
 .box{transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
 .box .media img{transition:transform .8s var(--ease)}
-@media (hover:hover){.box:hover{transform:translateY(-6px) scale(1.015);box-shadow:0 24px 48px rgba(0,0,0,.16)}.box:hover .media img{transform:scale(1.05)}a.box:hover{text-decoration:none}.btn:hover{transform:scale(1.04);text-decoration:none}}
-.box.is-pressed{transform:scale(.975);box-shadow:0 8px 20px rgba(0,0,0,.14)}
+@media (hover:hover){.box:hover,.js .box.reveal.in:hover{transform:translateY(-6px) scale(1.015);box-shadow:0 24px 48px rgba(0,0,0,.16)}.box:hover .media img{transform:scale(1.05)}a.box:hover{text-decoration:none}.btn:hover{transform:scale(1.04);text-decoration:none}}
+.box.is-pressed,.js .box.reveal.in.is-pressed{transform:scale(.975);box-shadow:0 8px 20px rgba(0,0,0,.14)}
+.js .box.reveal.in{transition:opacity .9s var(--ease),transform .5s var(--ease),box-shadow .5s var(--ease)}
 .box.is-pressed .media img{transform:scale(1.05)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:20px;margin:40px 0 12px}
 .tile{display:flex;flex-direction:column;gap:4px;text-decoration:none;background:var(--paper2);border-radius:var(--r);overflow:hidden;padding-bottom:20px;text-align:center}
@@ -104,7 +105,7 @@ html{scroll-behavior:auto}
 .zoom{transform:none;border-radius:var(--r)!important}
 .js .reveal{opacity:1;transform:none;transition:none}
 .box,.box .media img,.btn{transition:none}
-.box:hover,.box.is-pressed,.box:hover .media img,.box.is-pressed .media img,.btn:hover{transform:none}
+.box:hover,.box.is-pressed,.js .box.reveal.in:hover,.js .box.reveal.in.is-pressed,.box:hover .media img,.box.is-pressed .media img,.btn:hover{transform:none}
 }
 </style>
 </head>
