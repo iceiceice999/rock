@@ -109,7 +109,7 @@ void test('入口: 期限が切れた外の物は、たまごからも割合の�
       assert.equal(draw.status, 200);
       drawn.add(draw.body.characterId);
     }
-    assert.deepEqual([...drawn].sort(), expected, '出た物と、割合の表の物が同じ');
+    assert.deepEqual([...drawn].sort((a, b) => a.localeCompare(b)), expected, '出た物と、割合の表の物が同じ');
   };
   f.state.at = Date.UTC(2026, 11, 1) - 1;
   await check(['ext-1', 'ext-3', 'own-1', 'own-2']);
@@ -189,7 +189,7 @@ void test('受入 9: キャラクターの代に、会社の取り分の行が�
   const tables = f.sql.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND (name LIKE 'noah_character%' OR name LIKE 'noah_egg%' OR name LIKE 'noah_puzzle%')").all().map((row) => row.name);
   assert.ok(tables.includes('noah_egg_draws'));
   for (const table of tables) {
-    for (const column of f.sql.prepare(`SELECT name FROM pragma_table_info('${table}')`).all()) assert.doesNotMatch(column.name, share, `${table}.${column.name}`);
+    for (const column of f.sql.prepare(`SELECT name FROM pragma_table_info('${String(table)}')`).all()) assert.doesNotMatch(String(column.name), share, `${String(table)}.${String(column.name)}`);
   }
   for (const item of [...catalog.characters, ...catalog.banners]) for (const key of Object.keys(item)) assert.doesNotMatch(key, share, `${item.id}.${key}`);
   // 書き込む先は、キャラクターの表だけ（帳簿・Wallet の表に、行を作らない）。

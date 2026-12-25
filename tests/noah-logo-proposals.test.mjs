@@ -9,14 +9,14 @@ const read = (name) => readFileSync(new URL(name, dir), 'utf8');
 const { proposals } = JSON.parse(read('proposals.json'));
 const PHI = (1 + Math.sqrt(5)) / 2;
 
-test('ロゴの案は 3 つあり、型が全部違う', () => {
+void test('ロゴの案は 3 つあり、型が全部違う', () => {
   assert.equal(proposals.length, 3);
   assert.equal(new Set(proposals.map(({ type }) => type)).size, 3);
   const readme = read('README.md');
   for (const { name, type } of proposals) assert.ok(readme.includes(`| ${name} | ${type} |`), name);
 });
 
-test('どの案にも 16px 版と黄金比の図があり、SVG は外の物を使わない', () => {
+void test('どの案にも 16px 版と黄金比の図があり、SVG は外の物を使わない', () => {
   for (const { id } of proposals) {
     for (const suffix of ['', '-16', '-construction']) {
       const file = `${id}${suffix}.svg`;
@@ -31,7 +31,7 @@ test('どの案にも 16px 版と黄金比の図があり、SVG は外の物を�
   }
 });
 
-test('長さの列は隣どうしが 1.618 の比で、図と README に数字がある', () => {
+void test('長さの列は隣どうしが 1.618 の比で、図と README に数字がある', () => {
   const readme = read('README.md');
   for (const { id, golden } of proposals) {
     const figure = read(`${id}-construction.svg`);
@@ -43,7 +43,7 @@ test('長さの列は隣どうしが 1.618 の比で、図と README に数字�
   }
 });
 
-test('B の円の半径と C の弧の半径は、黄金比の列の数をそのまま使う', () => {
+void test('B の円の半径と C の弧の半径は、黄金比の列の数をそのまま使う', () => {
   const [, b, c] = proposals;
   const circle = read(`${b.id}.svg`);
   for (const radius of b.golden.slice(0, 5)) assert.ok(circle.includes(`r="${radius}"`), `B: ${radius}`);
@@ -51,7 +51,7 @@ test('B の円の半径と C の弧の半径は、黄金比の列の数をその
   for (const radius of [c.golden[3], c.golden[4]]) assert.ok(line.includes(`A${radius} ${radius} `), `C: ${radius}`);
 });
 
-test('README は、元の画像・今のロゴ・洛書と亀のアイコンとの違いを書く', () => {
+void test('README は、元の画像・今のロゴ・洛書と亀のアイコンとの違いを書く', () => {
   const readme = read('README.md');
   assert.match(readme, /本人が元に貼った画像はリポジトリに無いので、同じ絵を直した物ではない/);
   assert.match(readme, /今のロゴは替えていない。本人が選ぶまで替えない/);
@@ -59,7 +59,7 @@ test('README は、元の画像・今のロゴ・洛書と亀のアイコンと�
 });
 
 // 本人が新しいロゴを選んだ時だけ、この値を直す（R-noah-character-11）。
-test('今のロゴは変わっていない', () => {
+void test('今のロゴは変わっていない', () => {
   const current = {
     'public/brand/noah-icon-v2.png': 'e1ccbc03fd9a6ba369a439b36d16d2d28c1c57c0efd30ba643d32b7c3d497fda',
     'public/brand/noah-orange-icon.png': 'e1ccbc03fd9a6ba369a439b36d16d2d28c1c57c0efd30ba643d32b7c3d497fda',
