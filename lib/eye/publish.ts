@@ -2,10 +2,11 @@
  * Eye の段 2（本番へ出す）の決まり。ブラウザとサーバーの両方が読む。DOM・通信・環境変数を使わない（試験: tests/noah-eye-publish.test.mjs）。
  * docs/services/noah-eye.md の 5 章・作業票 304。
  *
- * - 出せるのは、2 章の操作の型だけ。運営者は全部の型（request は「頼み」として残すだけで、画面は変えない）。鍵を持つ人は、文字と並びの 6 つだけ。
+ * - 出せるのは、2 章の操作の型だけ。運営者は全部の型（request は「頼み」として残すだけで、画面は変えない）。鍵を持つ人は、文字・並び・アイコンの 7 つだけ。
  * - 文字は eyeCleanText で 1 行にして上限で切る。当てる時は、いつも Text の data に入れる（HTML として読まない）。
  * - 公開の一覧を読む口は、誰が作ったか・どの鍵かを返さない（鍵そのものは、どの口も返さない）。
  */
+import { eyeIconValid } from './icons.ts';
 import { EYE_REQUEST_LIMIT, EYE_TEXT_LIMIT, eyeCleanText, type EyeOp, type EyeOpType } from './ops.ts';
 
 /** 1 回に出せる操作の数。 */
@@ -18,11 +19,11 @@ export const EYE_KEY_RATE = { windowMs: 10 * 60 * 1000, perWindow: 40, perDay: 3
 export const EYE_KEY_DAYS = { fallback: 30, min: 1, max: 90 } as const;
 /** 鍵の名札の長さ。 */
 export const EYE_KEY_LABEL_LIMIT = 80;
-/** 公開の一覧を読む時に返す数の上限（1 頁あたり）。 */
+/** 公開の一覧を読む時に返す数の上限（1 頁あたり。部品と種類ごとに 1 つ。越えたら新しい物を残す）。 */
 export const EYE_PUBLISHED_LIMIT = 400;
 
-/** 鍵を持つ人が出せる型（文字と並び）。request（AI への頼み）は出せない。 */
-export const EYE_KEY_TYPES: readonly EyeOpType[] = ['rename', 'describe', 'hide', 'move', 'layout', 'appearance'];
+/** 鍵を持つ人が出せる型（文字・並び・アイコン）。request（AI への頼み）は出せない。 */
+export const EYE_KEY_TYPES: readonly EyeOpType[] = ['rename', 'describe', 'hide', 'move', 'layout', 'appearance', 'icon'];
 export const EYE_OWNER_TYPES: readonly EyeOpType[] = [...EYE_KEY_TYPES, 'request'];
 
 export type EyeAudienceName = 'avokado' | 'salon' | 'guest';
@@ -40,6 +41,11 @@ export type EyePublishedOp = Pick<EyeOp, 'id' | 'at' | 'type' | 'key' | 'page' |
 export type EyeRowView = EyePublishedOp & { before?: string; state: EyeRowState; author: 'owner' | 'key'; keyId: string | null; keyLabel: string | null; clientId: string | null; decidedAt: number | null };
 /** 鍵の一覧（運営者だけ）。 */
 export type EyeKeyView = { id: string; label: string; audience: EyeAudienceName; mode: EyeKeyMode; createdAt: number; expiresAt: number; revokedAt: number | null; lastUsedAt: number | null; changes: number };
+/** 公開中の数（運営者だけ）: 全部の数・いちばん多い頁に出る数・1 頁の上限。 */
+export type EyeLiveCount = { total: number; fullest: number; limit: number };
+/** Noah の全体で、今つながっている Agent（運営者だけ。だれがつないだかは入れない）。 */
+export type EyeConnectedAgent = { id: string; name: string; people: number; lastRunAt: number | null };
+export type EyeConnectedAgents = { total: number; agents: EyeConnectedAgent[] };
 /** 自分の立場を聞いた答え。 */
 export type EyeStatus = { open: boolean; role: EyeRole; name?: string | null; ownerScope?: string; keyProblem?: EyeKeyProblem; key?: { label: string; mode: EyeKeyMode; audience: EyeAudienceName; expiresAt: number } };
 
@@ -80,6 +86,7 @@ export function eyePublishInput(value: unknown, allowed: readonly EyeOpType[]): 
     case 'move': if (raw !== 'front' && raw !== 'end') return 'value'; clean = raw; break;
     case 'layout': if (!/^[0-6]$/.test(raw ?? '')) return 'value'; clean = raw; break;
     case 'appearance': if (raw !== 'light' && raw !== 'dark') return 'value'; clean = raw; if (v.page !== '*' || v.key !== 'page') return 'page'; break;
+    case 'icon': if (!eyeIconValid(raw)) return 'value'; clean = raw; if (v.page !== '*' || !(v.key as string).startsWith('card:')) return 'key'; break;
     case 'hide': clean = undefined; break;
   }
   if (type !== 'appearance' && v.key === 'page') return 'key';

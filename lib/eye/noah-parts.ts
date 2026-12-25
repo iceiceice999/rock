@@ -59,6 +59,8 @@ export function eyePageSource(page: string): string {
 
 const CARD = 'li[data-agent-pin-id]';
 const cardTitle = (el: Element) => all(el, '[class*="_name_"], [class*="_wideCoverName_"], [class*="_mobileVideoName_"], [class*="_videoTitle_"] > strong:not([data-title-ja]), [class*="_still_"]');
+/** カードの表紙（アイコンを重ねる所。components/noah-art-motion.tsx の NoahPinMotion）。 */
+export const eyeCardCover = (el: Element) => all(el, '[data-noah-motion="pin"]').slice(0, 1);
 const headerSrc = 'components/noah-shell.tsx';
 const detailSrc = (el: Element) => el.closest('[data-noah-market-layout]') ? 'components/noah-market-detail.tsx' : 'components/noah-detail-template.tsx';
 
@@ -201,7 +203,7 @@ function visible(el: Element): boolean {
 export function eyeFind(key: string, page: string, doc: Document): EyeTarget[] {
   if (key.startsWith('card:')) {
     const id = key.slice(5);
-    return Array.from(doc.querySelectorAll(`${CARD}[data-agent-pin-id="${cssEscape(id)}"]`)).map(el => ({ root: el, title: cardTitle(el), desc: all(el, '[class*="_summary_"]').slice(0, 1) }));
+    return Array.from(doc.querySelectorAll(`${CARD}[data-agent-pin-id="${cssEscape(id)}"]`)).map(el => ({ root: el, title: cardTitle(el), desc: all(el, '[class*="_summary_"]').slice(0, 1), cover: eyeCardCover(el) }));
   }
   const [scope, type, tag, nText, ...rest] = key.split('|');
   if (!tag || (scope !== '*' && scope !== page)) return [];
@@ -283,18 +285,21 @@ export function eyeTourTarget(key: string, doc: Document, shown: (el: Element) =
   return find(k.sel) ?? (k.alt ? find(k.alt) : null);
 }
 
-/** Spider の数（読むだけ）: [合格か, 言葉の鍵, 値]。 */
-export function eyeSpider(doc: Document, origin: string): Array<[boolean, string, string | number]> {
+/** Spider の数（読むだけ）: [合格か, 言葉の鍵, 値, 問題の数]。
+ *  問題の数は帯の印に使う。まだ読み込んでいない画像（下の方の遅れて読む物）と、画面に出ていない表紙は、問題に数えない。 */
+export function eyeSpider(doc: Document, origin: string): Array<[boolean, string, string | number, number]> {
   const q = (sel: string) => Array.from(doc.querySelectorAll(sel)).filter(el => !el.closest('#eye-host'));
   const cards = q(CARD), covers = q(`${CARD} canvas`) as HTMLCanvasElement[], images = q('img') as HTMLImageElement[], links = q('a[href]') as HTMLAnchorElement[];
   const loaded = images.filter(image => image.complete && image.naturalWidth > 0);
   const safe = links.filter(link => link.href.startsWith(origin) || link.href.startsWith('https://') || link.getAttribute('href')?.startsWith('#') || link.href.startsWith('mailto:'));
+  const blank = covers.filter(canvas => !canvas.dataset.painted && canvas.getClientRects().length > 0);
+  const broken = images.filter(image => image.complete && image.naturalWidth === 0 && !!image.currentSrc);
   return [
-    [true, 'sp.cards', cards.length],
-    [covers.every(canvas => canvas.dataset.painted), 'sp.covers', `${covers.filter(canvas => canvas.dataset.painted).length} / ${covers.length}`],
-    [loaded.length === images.length, 'sp.images', `${loaded.length} / ${images.length}`],
-    [safe.length === links.length, 'sp.links', `${safe.length} / ${links.length}`],
-    [true, 'sp.headings', q('h1, h2, h3').length],
+    [true, 'sp.cards', cards.length, 0],
+    [covers.every(canvas => canvas.dataset.painted), 'sp.covers', `${covers.filter(canvas => canvas.dataset.painted).length} / ${covers.length}`, blank.length],
+    [loaded.length === images.length, 'sp.images', `${loaded.length} / ${images.length}`, broken.length],
+    [safe.length === links.length, 'sp.links', `${safe.length} / ${links.length}`, links.length - safe.length],
+    [true, 'sp.headings', q('h1, h2, h3').length, 0],
   ];
 }
 
