@@ -188,6 +188,17 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
     if (pendingHere) { const { pending, etag } = await readPending(owner); await writePending(owner, { items: pending.items.filter(item => item.sealId !== sealId) }, etag); }
   }
   /**
+   * 自動の掃除（lib/noah-identity-seal-sweep.ts）が 1 つ消す。順番は remove と同じ: R2 で失敗したら例外になり、行は生きたまま残る（次の回にまた消す）。
+   * 同時に 2 つ動いても、true を返すのは、deleted_at を入れた 1 つだけ。
+   */
+  async function expire(owner: string, sealIdValue: unknown): Promise<boolean> {
+    const sealId = sealIdOf(sealIdValue);
+    if ((await liveRow(owner, sealId))?.deleted_at !== null) return false;
+    await removeObjects(owner, sealId);
+    const result = await need().db.prepare('UPDATE noah_identity_seals SET deleted_at=? WHERE id=? AND owner_id=? AND deleted_at IS NULL').bind(now(), sealId, owner).run();
+    return result.meta.changes === 1;
+  }
+  /**
    * 登録を実行する Worker へ、封をしたまま渡す物。生きていて、期限が過ぎていない封だけ。
    * 返すのは暗号文（base64）と封筒。ここでは開けない。画面への返事には使わない。
    */
@@ -204,6 +215,6 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
     }
     return { envelope, parts };
   }
-  return { available, list, begin, part, commit, remove, sealedFor, handovers };
+  return { available, list, begin, part, commit, remove, expire, sealedFor, handovers };
 }
 export type NoahIdentitySealStore = ReturnType<typeof createNoahIdentitySealStore>;

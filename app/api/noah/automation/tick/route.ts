@@ -2,6 +2,7 @@ import { tickRevenue } from '@/lib/eve-revenue-server';
 import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
 import { sweepNoahHandDispatches } from '@/lib/noah-hands-device-server';
+import { noahIdentitySealSweep } from '@/lib/noah-identity-seal-server';
 import { noahPortDayNotices } from '@/lib/noah-port-day-server';
 import { noahPushService } from '@/lib/noah-push-server';
 import { noahScheduleService } from '@/lib/noah-cloud-server';
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
   await tickRevenue().catch(() => null);
   // 寄港日の知らせ（開く 72 時間前と 24 時間前）。ほかの仕事の後で、20 秒までに限る。閉じている時・種が無い時は D1 に触らない。
   await Promise.resolve().then(async () => { await noahPortDayNotices().tick(); }).catch(() => null);
+  // 預けた番号の封の、期限の知らせと掃除（W-noah-registration-agent-1）。閉じている時は D1 にも R2 にも触らない。
+  await Promise.resolve().then(async () => { await noahIdentitySealSweep().tick(); }).catch(() => null);
   return Response.json(
     { schedules, notifications, sns, xLikes, standing },
     { headers: { 'Cache-Control': 'no-store' } },

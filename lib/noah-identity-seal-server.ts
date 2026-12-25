@@ -6,6 +6,8 @@ import { requestUser } from './fund-store';
 import { parseSealPublicKeys } from './noah-identity-seal';
 import { createNoahIdentitySealStore } from './noah-identity-seal-store';
 import { createNoahIdentitySealApi } from './noah-identity-seal-api';
+import { noahIdentitySealSweepFrom } from './noah-identity-seal-sweep';
+import { noahPushService } from './noah-push-server';
 
 export const noahSealPublicKeys = () => parseSealPublicKeys(sealKeys);
 /** 設定 NOAH_IDENTITY_SEAL が on の時だけ開く。公開鍵のファイルが空の間は、on でも閉じる。 */
@@ -19,3 +21,8 @@ export function noahIdentitySealStore() {
 export const noahIdentitySealApi = () => createNoahIdentitySealApi({
   store: noahIdentitySealStore(), keys: noahSealPublicKeys(), enabled: noahIdentitySealEnabled(), authenticate: requestUser,
 });
+/** 期限の知らせと自動の掃除（W-noah-registration-agent-1 の (e)）。毎分の合図から呼ぶ。設定が閉じている時は、D1 にも R2 にも触らない。 */
+export const noahIdentitySealSweep = () => noahIdentitySealSweepFrom(noahIdentitySealEnabled(), () => ({
+  db: (env as unknown as { DB: D1Database }).DB, store: noahIdentitySealStore(), now: Date.now,
+  notify: (owner, source, retry) => noahPushService().notifyWithRetry(owner, source, retry),
+}));

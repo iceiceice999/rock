@@ -246,8 +246,8 @@ export function createNoahPush(deps: {
         }
       await deps.db
         .prepare(
-          // 後払いの上限の知らせ（akira-cap:）は、次に届くまで何週間もあるので、送った印を残す（2 回鳴らさない）。
-          "DELETE FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='notice' AND updated_at<? AND json_extract(payload,'$.noahAutomation.value.source') NOT LIKE 'akira-cap:%'",
+          // 後払いの上限の知らせ（akira-cap:）と、封の期限の知らせ（seal-expiry:）は、次に届くまで何週間もあるので、送った印を残す（2 回鳴らさない）。
+          "DELETE FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='notice' AND updated_at<? AND json_extract(payload,'$.noahAutomation.value.source') NOT LIKE 'akira-cap:%' AND json_extract(payload,'$.noahAutomation.value.source') NOT LIKE 'seal-expiry:%'",
         )
         .bind(new Date(now() - 8 * 86400000).toISOString())
         .run();
