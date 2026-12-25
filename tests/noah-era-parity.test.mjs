@@ -1,5 +1,6 @@
 // 昭和と 2027 で、押せる物が同じ（docs/precedents/rulings/noah-free-paid.md の W-noah-free-paid-3、R-noah-free-paid-02）。
-// Noah の主な画面（殻とメニュー・ホーム・Agent の詳細・Eve の相談・設定）を両方の時代で描き、ボタンとリンクの名前の集まりを比べる。1 つでも違えば落ちる。
+// Noah の主な画面（殻とメニュー・ホーム・Agent の詳細・Eve の相談・設定）を両方の時代で描き、ボタンとリンクの名前の集まりを比べる。
+// 2027 にあって昭和に無い物が 1 つでもあれば落ちる（昭和で、できる事を減らさない）。昭和だけの物は、下の SHOWA_ONLY に書いた物だけを許す。
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -42,6 +43,9 @@ const SCREENS = {
   '設定（任せ方）': { file: 'components/noah-trust-settings.tsx', props: {}, options: { ...wide, fetch: async () => ({ status: 401, body: { error: 'サインインしてください。' } }) }, least: 0 },
 };
 
+/** 昭和だけにある物（作業票 280 の 2.3 の、一番上の 1 行のリンク）。 */
+const SHOWA_ONLY = { '殻とメニュー': ['a|［くわしく］|/noah/esim|'] };
+
 async function draw({ file, props, options }, era) {
   const ui = screen({ now: NOW, ...options, search: `?era=${era}` });
   const page = ui.mount(file, typeof props === 'function' ? props(era) : props);
@@ -52,20 +56,23 @@ async function draw({ file, props, options }, era) {
 }
 
 for (const [name, target] of Object.entries(SCREENS)) {
-  void test(`${name}: the showa screen offers exactly the same buttons, links and fields as the 2027 screen`, async () => {
+  void test(`${name}: the showa screen offers every button, link and field of the 2027 screen`, async () => {
     const [showa, modern] = [await draw(target, 'showa'), await draw(target, '2027')];
     assert.ok(modern.names.length >= target.least, `${name}: 描けていない（${modern.names.length}）`);
-    assert.deepEqual(showa.names, modern.names);
+    const rest = [...showa.names];
+    const missing = modern.names.filter((item) => { const at = rest.indexOf(item); if (at >= 0) rest.splice(at, 1); return at < 0; });
+    assert.deepEqual(missing, [], `${name}: 昭和で減っている`);
+    assert.deepEqual(rest, SHOWA_ONLY[name] ?? [], `${name}: 昭和だけにある物`);
   });
 }
 
-void test('the comparison really sees the era: the shell is marked showa, shows the one-line banner, and the banner has nothing to press', async () => {
+void test('the comparison really sees the era: the shell is marked showa, shows the one-line banner with its eSIM link', async () => {
   const showa = (await draw(SCREENS['殻とメニュー'], 'showa')).page, modern = (await draw(SCREENS['殻とメニュー'], '2027')).page;
   assert.ok(showa.nodes().some((node) => node.props['data-era'] === 'showa'));
   assert.ok(modern.nodes().some((node) => node.props['data-era'] === '2027'));
   const [banner] = showa.nodes().filter((node) => node.props['data-noah-era-banner'] !== undefined);
   assert.match(showa.text(banner), /eSIM を入れると 2027 年の画面になります/u);
-  assert.equal(showa.nodes(banner).filter((node) => ['a', 'button'].includes(node.type)).length, 0);
+  assert.deepEqual(showa.nodes(banner).filter((node) => node.type === 'a').map((node) => [showa.text(node), node.props.href]), [['［くわしく］', '/noah/esim']]);
   // eSIM のページへの入口は、どちらの時代にもある。
   for (const page of [showa, modern]) assert.ok(page.find('a').some((node) => node.props.href === '/noah/esim'));
 });

@@ -76,3 +76,24 @@ void test('the whole repository passes, the scan reaches the screens and the inv
   for (const file of ['components/noah-storefront.tsx', 'components/esim-catalog.tsx', 'app/noah/layout.tsx', 'lib/noah-i18n.ts', 'lib/noah-invites.ts', 'lib/eye/audiences.ts']) assert.ok(files.includes(file), file);
   assert.match(JSON.parse(readFileSync(new URL('package.json', root), 'utf8')).scripts['repository:check'], /check-noah-wording\.mjs/u);
 });
+
+// 2026-12-25 の見直しで見つかった、すり抜けた文 25 と、通すべき文 18（見直した人の一覧をそのまま使う）。
+void test('the reviewer’s 25 sentences are all found: digits, kanji numerals, dollars, shares, spaces, exits and English', () => {
+  const sentences = ['１か月に３０万円が振り込まれます','毎月 30万円 を受け取る事ができます','月30万円を手にできます','月に $2,000 がもらえる','毎月2,000ドルが入る','収入は月額 45 万円です','会社の取り分は 3 割、残りはあなたに','必 ず 稼 げ る','必ず収入になります','無制限に使えます','やめるのが難しい仕組み','月１５万円があなたの口座に届きます','300,000円が毎月入る','毎月三十万円が振り込まれる','確実に収益が出ます','必ず毎月３万円','You will earn $2,000 every month','Guaranteed income of ¥300,000 per month','Hard to cancel','30万円分の収入を保証します','退会しにくい','解約 しにくい','月30万 円がもらえる','月 30 万円が入る','1日1万円稼げます'];
+  assert.equal(sentences.length, 25);
+  assert.deepEqual(sentences.filter((text) => !findWording(text).length), []);
+});
+
+void test('the reviewer’s 18 honest sentences pass: denials, limits, past income, counts and prices', () => {
+  const sentences = ['必ず本人が確かめる','必ず確かめてください','月800円（予定）','解約はいつでもできます','月30万円の目標は運営だけ','受け取る前に必ず稼げるか確かめる','今月 3万円が入りました','月に 5 万円まで受け取れます（上限）','誰でも稼げる訳ではありません','必ず稼げる保証はありません','毎月3000円の支払いが入ると止まります','月50万トークンまで','月 200 万件を処理','途中でやめられなくなることはありません','停止ボタンが無いと止められない','この操作は途中で止められません','10万人が入ると混みます','口座に 1 万円が入る前に確かめます'];
+  assert.equal(sentences.length, 18);
+  assert.deepEqual(sentences.filter((text) => findWording(text).length), []);
+});
+
+void test('shares, dollar months and English promises are found; honest English and token limits pass; other languages in a dictionary are read', () => {
+  for (const text of ['本人の受け取りは 45 万円', '会社が15万', 'あなたの取り分は３割', '月５００ドルが入る', '月二千ドルがもらえる', 'You’ll make $500 a day', 'Earn up to $3,000 per month', 'Your income is guaranteed', 'You can’t quit']) assert.ok(findWording(text).length, text);
+  for (const text of ['Income is not guaranteed', 'No guaranteed income', '¥800 per month', 'Cancel any time', 'You cannot cancel this request', '1 日 2,400 ニューロンまで', '月 100 万トークンまで', '応募の 3 割に返事が来ました', '手数料は代金の 16% です', '月30枚を受け取れます']) assert.deepEqual(findWording(text), [], text);
+  const hits = checkWordingFile('lib/noah-i18n-x.ts', "export const M = {\n  '収入': ['You will earn $2,000 every month', 'x'],\n  'b': ['Hard to cancel'],\n};");
+  assert.deepEqual(hits.map((hit) => [hit.line, hit.rule]), [[2, 'en-promise'], [3, 'en-stickiness']]);
+  assert.deepEqual(checkWordingFile('public/a.html', '<p>はじめ</p>\n<p>月30万円が\n入る</p>').map((hit) => hit.line), [2, 2, 2]);
+});
