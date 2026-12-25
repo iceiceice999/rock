@@ -43,7 +43,7 @@ export function bunshinWorld(t, { open = true, replies = [], model = true, answe
   const make = async (method, body, headers, actor = active) => {
     const response = await service.handle(new Request(ORIGIN + '/api/noah/bunshin', {
       method, headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(actor), 'x-bunshin-test-actor': actor, ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
     }));
     return { status: response.status, body: await response.json() };
   };
