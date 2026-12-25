@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import { OWNER_SCOPE_HEADER } from './owner-intent.ts';
+import { NOAH_BUNSHIN_MESSAGES } from './noah-i18n-bunshin.ts';
+import type { BunshinDecision, BunshinFreshness, BunshinStatementKind, BunshinTopic, BunshinVerdict } from './noah-bunshin.ts';
+
+export type BunshinPairView = {
+  id: string; side: 'owner' | 'asker'; state: 'active' | 'invited' | 'ended'; label: string; expiresAt: number; revision: number;
+};
+type SourceResult = { state: 'pending' | 'done' | 'empty' | 'failed' | 'duplicate'; statements: number; droppedLines: number };
+type EvidenceView = { quote: string; saidAt: number; freshness: BunshinFreshness };
+type StatementView = { id: string; text: string; kind: BunshinStatementKind; saidAt: number; revision: number };
+type RateView = { samples: number; hits: number; rate: number | null };
+type QuestionView = { id: string; pairId: string; label: string; topic: BunshinTopic; question: string; undo: string | null; revision: number };
+export type WaitingQuestion = QuestionView & { predicted: { kind: BunshinDecision['kind']; value: 'ok' | 'no' | null }; quotes: EvidenceView[] };
+export type AskedQuestion = QuestionView & {
+  createdAt: number; state: string; shadow: boolean; answer: { kind: BunshinDecision['kind']; value: 'ok' | 'no' | null; reasonText: string };
+  ownerVerdict: BunshinVerdict | null; ownerNote: string | null; askExpiresAt: number | null;
+};
+type OwnerView = {
+  state: 'on' | 'resting' | 'frozen'; restReason: string | null; revision: number; minRate: number;
+  candidates: StatementView[]; statements: (StatementView & { freshness: BunshinFreshness; audience: string[]; privateForced: boolean })[];
+  counts: { active: number; held: number; aging: number; stale: number };
+  check: { id: string; kind: 'aging' | 'conflict'; text: string; saidAt: number; otherText: string | null; otherSaidAt: number | null; revision: number } | null;
+  lag: { count: number; medianMs: number | null; p95Ms: number | null };
+  rates: { topic: BunshinTopic; decided: RateView; provisional: RateView; overAsk: number }[];
+  waiting: WaitingQuestion[];
+};
+export type BunshinView = {
+  open: true; ownerScope: string; pairs: BunshinPairView[]; asked: AskedQuestion[]; me: OwnerView | null;
+  limits: { sourceChars: number; questionChars: number; undoChars: number; noteChars: number; labelChars: number };
+};
+type PostBody = Record<string, unknown> & { action: string };
+type Receipt = { id: string; repeated: boolean };
+type BunshinReply = Omit<BunshinView, 'asked'> & { asked?: AskedQuestion[] | Receipt; inviteCode?: string; ingest?: SourceResult };
+
+async function parse(response: Response) {
+  return await response.json().catch(() => null) as (BunshinReply & { error?: string }) | null;
+}
+
+export async function readBunshin(): Promise<BunshinView | null> {
+  const response = await fetch('/api/noah/bunshin', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+  const value = await parse(response);
+  if (!response.ok || value?.open !== true || typeof value.ownerScope !== 'string' || !value.limits || !Array.isArray(value.pairs)) return null;
+  return { ...value, asked: Array.isArray(value.asked) ? value.asked : [] };
+}
+
+export async function postBunshin(ownerScope: string, body: PostBody): Promise<BunshinReply> {
+  const response = await fetch('/api/noah/bunshin', {
+    method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(20_000),
+  });
+  const value = await parse(response);
+  if (!response.ok || value?.open !== true) {
+    const error = value?.error;
+    throw new Error(error && Object.hasOwn(NOAH_BUNSHIN_MESSAGES, error) ? error : '分身を保存できません。');
+  }
+  if (value.ownerScope !== ownerScope) throw new Error('アカウントが変わりました。読み直してください。');
+  return value;
+}
+
+export function useBunshin() {
+  const [view, setView] = useState<BunshinView | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const inFlight = useRef(false);
+  const generation = useRef(0);
+
+  useEffect(() => {
+    const version = ++generation.current;
+    const timer = setTimeout(() => {
+      void readBunshin().then((value) => { if (generation.current === version) setView(value); }).catch(() => undefined);
+    }, 0);
+    return () => { generation.current = version + 1; clearTimeout(timer); };
+  }, []);
+
+  async function send(body: PostBody) {
+    if (!view || inFlight.current) return null;
+    const version = generation.current;
+    inFlight.current = true;
+    setPending(true);
+    setError('');
+    try {
+      const next = await postBunshin(view.ownerScope, body);
+      if (generation.current !== version) return null;
+      if (Array.isArray(next.asked)) setView({ ...next, asked: next.asked });
+      else {
+        const nextView = await readBunshin().catch(() => null);
+        if (generation.current !== version) return null;
+        if (nextView?.ownerScope === view.ownerScope) setView(nextView);
+        else if (nextView) setView(null);
+      }
+      return next;
+    } catch (reason) {
+      if (generation.current === version) setError(reason instanceof Error ? reason.message : '分身を保存できません。');
+      return null;
+    } finally {
+      inFlight.current = false;
+      if (generation.current === version) setPending(false);
+    }
+  }
+
+  return { view, pending, error, send };
+}
+
+export const bunshinTopicLabel: Record<BunshinTopic, string> = {
+  work: '作業を進める', plan: '進め方・順番を決める', publish: '外に出す・人に送る',
+  money: 'お金', contract: '契約・約束・人', irreversible: '取り返しのつかない事',
+};
+export const bunshinKindLabel: Record<BunshinStatementKind, string> = { decision: '決めた事', boundary: '止める事', preference: '好みや考え' };
+export const bunshinFreshnessLabel: Record<BunshinFreshness, string> = { fresh: '新しい', aging: '古くなりかけ', stale: '古い' };

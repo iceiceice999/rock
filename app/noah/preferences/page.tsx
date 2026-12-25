@@ -2,6 +2,7 @@
 import NoahScamGuard from '@/components/noah-scam-guard';
 import NoahPushSettings from '@/components/noah-push-settings';
 import NoahTrustSettings from '@/components/noah-trust-settings';
+import NoahBunshinSettings from '@/components/noah-bunshin-settings';
 import NoahOAuthSettings from '@/components/noah-oauth-settings';
 import NoahEnvironmentSettings from '@/components/noah-environment';
 import Link from 'next/link';
@@ -47,6 +48,7 @@ export default function NoahPreferences() {
     <NoahAdultSetting />
     {query.get('guard') !== '1' && <nav className={styles.settingsLinks}><Link href="/noah/preferences?guard=1">詐欺チェックと大切な人への連絡</Link></nav>}
     <NoahTrustSettings />
+    <NoahBunshinSettings />
     <NoahPushSettings />
     <NoahOAuthSettings />
     <NoahEnvironmentSettings />
