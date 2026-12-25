@@ -1,0 +1,136 @@
+/**
+ * 1 回押しで作っている番の控え（W-eve-search-to-build-9。R-eve-search-to-build-08）。
+ *
+ * 画面を閉じても、次に開いた時に、同じ番号で続きから進めるための控え。この端末の保存先（localStorage）にだけ置く。
+ * 入れるのは、番号（会話・設計・Agent・試した回）と、進んだ段と、合格条件だけ。検索の言葉も依頼の文も入れない
+ * （言葉は、端末の会話の中にある）。サーバーへは送らない。控えは 1 つだけ（新しい番が、古い番を置き換える）。
+ *
+ * ここは通信も時計も持たない（時刻と置き場は、呼ぶ側が渡す）。数字は、全部が候補。
+ */
+import type { EveOneTapView } from './eve-one-tap.ts';
+import type { JevTrialNeed } from './jev-trial.ts';
+
+export const EVE_MAKE_RUN_KEY = 'eve-make-run-v1';
+/** 押してから、最初の工程を出すまでの上限（候補）。 */
+export const EVE_MAKE_FIRST_STEP_MS = 1000;
+/** これを超えて作っている時は、閉じてよい事と、知らせで戻れる事を出す（候補）。 */
+export const EVE_MAKE_LONG_MS = 10 * 60_000;
+/** これを超えてもできない時は、理由を出して番を閉じる（候補）。 */
+export const EVE_MAKE_CLOSE_MS = 24 * 3_600_000;
+export const EVE_MAKE_LONG_NOTE = 'まだ作っています。閉じても大丈夫です。できたら知らせます。';
+export const EVE_MAKE_CLOSED_NOTE = 'できませんでした。24 時間たっても作り終わらなかったので、止めました。';
+export const EVE_MAKE_BACK_NOTE = '作る途中で、画面が閉じました。続きから進められます。';
+
+export type EveMakeRunStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type EveMakeRun = {
+  v: 1;
+  /** 本人の印（ownerScope）。違う本人には、見せない。 */
+  owner: string;
+  /** 端末の会話の番号。 */
+  chat: string;
+  /** 押した時刻。 */
+  startedAt: number;
+  /** 本当に終わった段（lib/eve-one-tap.ts の done と同じ。0〜4）。 */
+  done: number;
+  state: EveOneTapView['state'];
+  remakes: number;
+  next?: EveOneTapView['next'];
+  /** 設計（端末の会話の中の発言）・作った Agent・試した回の番号。 */
+  designId?: string; agentId?: string; jobId?: string;
+  /** 作る時に使った合格条件の文（設計の文と違う時だけ。前の条件を残して書き直した時）。 */
+  acceptance?: string;
+  /** 前に読めた合格条件と、足りなかった所。作り直しで、線をゆるめないために持つ。 */
+  needs: JevTrialNeed[];
+  missing?: JevTrialNeed[];
+};
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const id = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
+const STATES = ['running', 'ask', 'confirm', 'full', 'stopped'], NEXTS = ['send', 'build', 'trial', 'remake'];
+const KINDS = ['maxChars', 'minChars', 'maxLines', 'minLines'];
+function needs(value: unknown): JevTrialNeed[] | null {
+  if (!Array.isArray(value) || value.length > 40) return null;
+  const list: JevTrialNeed[] = [];
+  for (const item of value as { kind?: unknown; word?: unknown; count?: unknown }[]) {
+    if (item?.kind === 'refused') list.push({ kind: 'refused' });
+    else if (item?.kind === 'include' && typeof item.word === 'string' && item.word && item.word.length <= 200) list.push({ kind: 'include', word: item.word });
+    else if (typeof item?.kind === 'string' && KINDS.includes(item.kind) && Number.isSafeInteger(item.count) && (item.count as number) >= 0) list.push({ kind: item.kind as 'maxChars', count: item.count as number });
+    else return null;
+  }
+  return list;
+}
+
+/** 置き場から読んだ物を確かめる。形が違う時は null（控えが無い時と同じに扱う）。 */
+export function eveMakeRunParse(raw: unknown): EveMakeRun | null {
+  let data = raw;
+  if (typeof raw === 'string') { try { data = JSON.parse(raw); } catch { return null; } }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const run = data as Partial<Record<keyof EveMakeRun, unknown>>;
+  const kept = needs(run.needs), missing = run.missing === undefined ? undefined : needs(run.missing);
+  if (run.v !== 1 || typeof run.owner !== 'string' || !run.owner || run.owner.length > 200 || !id(run.chat)
+    || typeof run.startedAt !== 'number' || !Number.isFinite(run.startedAt) || run.startedAt <= 0
+    || !Number.isInteger(run.done) || (run.done as number) < 0 || (run.done as number) > 4
+    || !STATES.includes(run.state as string) || !Number.isInteger(run.remakes) || (run.remakes as number) < 0 || (run.remakes as number) > 100
+    || (run.next !== undefined && !NEXTS.includes(run.next as string))
+    || [run.designId, run.agentId, run.jobId].some(value => value !== undefined && !id(value))
+    || (run.acceptance !== undefined && (typeof run.acceptance !== 'string' || !run.acceptance || run.acceptance.length > 4000))
+    || !kept || missing === null) return null;
+  return { v: 1, owner: run.owner, chat: run.chat, startedAt: run.startedAt, done: run.done as number, state: run.state as EveMakeRun['state'], remakes: run.remakes as number,
+    ...(run.next ? { next: run.next as EveMakeRun['next'] } : {}), ...(run.designId ? { designId: run.designId as string } : {}), ...(run.agentId ? { agentId: run.agentId as string } : {}),
+    ...(run.jobId ? { jobId: run.jobId as string } : {}), ...(run.acceptance ? { acceptance: run.acceptance as string } : {}), needs: kept, ...(missing ? { missing } : {}) };
+}
+/** この端末の置き場。使えない時は null（控え無しで、今までどおりに動く）。 */
+export function eveMakeRunDevice(): EveMakeRunStorage | null {
+  try { return window.localStorage ?? null; } catch { return null; }
+}
+export function eveMakeRunRead(storage: EveMakeRunStorage | null | undefined): EveMakeRun | null {
+  if (!storage) return null;
+  try { return eveMakeRunParse(storage.getItem(EVE_MAKE_RUN_KEY)); } catch { return null; }
+}
+/** 控えを書く。書けたら true。書けない端末では、控え無しで動く。 */
+export function eveMakeRunPut(storage: EveMakeRunStorage | null | undefined, run: EveMakeRun): boolean {
+  const clean = eveMakeRunParse(run);
+  if (!storage || !clean) return false;
+  try { storage.setItem(EVE_MAKE_RUN_KEY, JSON.stringify(clean)); return true; } catch { return false; }
+}
+export function eveMakeRunClear(storage: EveMakeRunStorage | null | undefined) {
+  try { storage?.removeItem(EVE_MAKE_RUN_KEY); } catch { /* 消せない端末では、期限で閉じる。 */ }
+}
+/** 番を閉じる時刻を過ぎたか。 */
+export const eveMakeRunClosed = (startedAt: number, now: number) => now - startedAt > EVE_MAKE_CLOSE_MS;
+/** 閉じてよい事を出す時刻を過ぎたか。 */
+export const eveMakeRunLong = (startedAt: number, now: number) => now - startedAt >= EVE_MAKE_LONG_MS;
+
+/**
+ * 今の画面の進み具合から、控えを作る。終わった番（試験に通った）と、番が無い時は null。
+ * ids は、今の番の番号。plan は、作る時に使った合格条件と、設計の文の合格条件。
+ */
+export function eveMakeRunOf(view: EveOneTapView | null, at: { owner?: string; chat?: string | null; startedAt: number; designId?: string; agentId?: string; jobId?: string; acceptance?: string; designAcceptance?: string; needs: readonly JevTrialNeed[] }): EveMakeRun | null {
+  if (!view || view.done >= 4 || !at.owner || !at.chat) return null;
+  return eveMakeRunParse({ v: 1, owner: at.owner, chat: at.chat, startedAt: at.startedAt, done: view.done, state: view.state, remakes: view.remakes,
+    ...(view.next ? { next: view.next } : {}), ...(at.designId ? { designId: at.designId } : {}), ...(at.agentId ? { agentId: at.agentId } : {}), ...(at.jobId ? { jobId: at.jobId } : {}),
+    ...(at.acceptance && at.acceptance !== at.designAcceptance ? { acceptance: at.acceptance } : {}), needs: [...at.needs], ...(view.missing ? { missing: [...view.missing] } : {}) });
+}
+
+/**
+ * 次に開いた時に見せる物（最初からやり直さない）。
+ * - closed: 24 時間（候補）を過ぎた。理由を出して、番を閉じる。
+ * - read: 試した回の番号がある。新しく試さずに、その回の結果を読む（受け付けた作業は、クラウドで続いている）。
+ * - view: それ以外。止まった段を出し、本人が 1 回押すと、同じ番号で続きから進む。言葉や設計を、開いただけで送り直さない。
+ */
+export function eveMakeRunBack(run: EveMakeRun, now: number): { kind: 'closed' | 'read' | 'view'; view: EveOneTapView } {
+  const base = { done: run.done, remakes: run.remakes };
+  if (eveMakeRunClosed(run.startedAt, now)) return { kind: 'closed', view: { ...base, state: 'stopped', note: EVE_MAKE_CLOSED_NOTE } };
+  const working = run.state === 'running' || run.state === 'confirm';
+  if (working && run.done === 3 && run.designId && run.agentId && run.jobId) return { kind: 'read', view: { ...base, state: 'running' } };
+  if (run.state === 'ask') return { kind: 'view', view: { ...base, state: 'ask' } };
+  // 番号が残っている所までしか、続きから進めない。設計が無ければ言葉を送る所から、設計があれば作る所から、Agent があれば試す所から。
+  const reach = run.designId && run.agentId ? 'trial' : run.designId ? 'build' : 'send';
+  if (!working) {
+    const next = run.next === 'trial' && reach !== 'trial' ? reach : run.next === 'build' && reach === 'send' ? 'send' : run.next;
+    return { kind: 'view', view: { ...base, state: run.state, ...(next ? { next } : {}), ...(run.missing ? { missing: run.missing } : {}), note: EVE_MAKE_BACK_NOTE } };
+  }
+  // 動いている途中で閉じた時。
+  const next = run.done >= 3 && reach === 'trial' ? 'trial' : run.done >= 2 && reach !== 'send' ? 'build' : 'send';
+  return { kind: 'view', view: { done: next === 'send' ? Math.min(run.done, 1) : next === 'build' ? 2 : 3, remakes: run.remakes, state: 'stopped', next, note: EVE_MAKE_BACK_NOTE } };
+}

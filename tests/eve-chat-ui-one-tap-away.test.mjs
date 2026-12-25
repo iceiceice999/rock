@@ -1,0 +1,239 @@
+// 待つ時間の上限と、離れた時の動き（W-eve-search-to-build-9。設定 EVE_MAKE_ONE_TAP）。
+// 記録 docs/precedents/rulings/eve-search-to-build.md の 8 章の 9・10 を、Eve の画面の側で確かめる。
+// 「画面を閉じて開き直す」は、新しい画面（新しいタブ）を作って表す。端末の保存先（会話と控え）と、サーバーの側の物は、同じ物を使う。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { screen } from './fixtures/noah/screen.mjs';
+import * as chatProtocol from '../lib/eve-chat.ts';
+import * as local from '../lib/eve-chat-local.ts';
+import * as guidance from '../lib/noah-engineering-eve.ts';
+import * as intent from '../lib/owner-intent.ts';
+import { EVE_MAKE_KEY, EVE_MAKE_TTL_MS } from '../lib/eve-make-handoff.ts';
+import { EVE_MAKE_BACK_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_CLOSE_MS, EVE_MAKE_LONG_MS, EVE_MAKE_LONG_NOTE, EVE_MAKE_RUN_KEY } from '../lib/eve-make-run.ts';
+import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
+
+const scope = await intent.ownerScopeFor('eve-one-tap-away');
+const TOKEN = '11111111-1111-4111-8111-111111111111', words = '請求書の期限を一覧にしたい', start = Date.UTC(2026, 11, 25);
+const plan = { name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
+
+/** 端末（会話の保存先と、控えの置き場）と、サーバーの側（設計の返事・作った Agent・試した回）。画面を開き直しても、同じ物。 */
+function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日'], hold = {}, owner = scope, confirmEvery = false } = {}) {
+  const store = new Map(), jobs = new Map(), agents = new Set(), device = new Map(), calls = [];
+  const localStorage = { getItem: key => device.get(key) ?? null, setItem: (key, value) => { device.set(key, String(value)); }, removeItem: key => { device.delete(key); } };
+  const next = list => (list.length > 1 ? list.shift() : list[0]);
+  let now = start;
+  /** 画面を 1 つ開く。ticket=true は、「この Agent を作る」を押して来た時。 */
+  function visit({ ticket = false, search = '?step=create&lang=ja', held } = {}) {
+    const ui = screen({ now, search: ticket ? search + '&make=1' : search, localStorage,
+      storage: ticket ? { [EVE_MAKE_KEY]: JSON.stringify({ token: TOKEN, words, expiresAt: now + EVE_MAKE_TTL_MS }) } : {},
+      modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+        '@/components/eve-one-tap': { useEveOneTap: () => ({ open, extensionId: null }) },
+        '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async who => [...store.values()].filter(c => c.owner === who).sort((a, b) => b.revision - a.revision), get: async (_who, id) => store.get(id) ?? null, save: async value => { const row = { ...value, revision: value.revision + 1 }; store.set(value.id, structuredClone(row)); return row; } }) },
+      },
+      async fetch({ method, url, body }) {
+        calls.push({ method, url, body });
+        if (url.startsWith('/api/noah/eve-chat')) {
+          if (method === 'GET') { if (held) await held; return { body: { ownerScope: owner, available: !hold.down } }; }
+          if (confirmEvery && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
+          if (hold.chat) return { status: 503, body: { error: '返答を受け取れませんでした。' } };
+          return next(chat) ?? { body: { ownerScope: owner, reply: '案です。', plan, candidates: [] } };
+        }
+        if (body?.trialJobId) return { body: { ownerScope: owner, agent: { id: body.id } } };
+        if (url.startsWith('/api/noah/personal-agents')) {
+          if (method === 'GET') return agents.has(new URL(url, 'https://noah.test').searchParams.get('id')) ? { body: { ownerScope: owner, agent: { id: new URL(url, 'https://noah.test').searchParams.get('id') } } } : { status: 404, body: {} };
+          if (hold.build) return { status: 503, body: { error: 'ビルドの結果を受け取れませんでした。設計を開いたまま再試行できます。' } };
+          const reply = next(build);
+          if (!reply) agents.add(body.id);
+          return reply ?? { body: { ownerScope: owner, agent: { id: body.id } } };
+        }
+        if (url.startsWith('/api/noah/cloud-agents')) {
+          if (body?.action === 'connect') return { body: { ownerScope: owner, connection: { id: 'connection', state: 'connected' } } };
+          if (body?.action === 'start') { jobs.set(body.jobId, next(trial)); return { body: { ownerScope: owner, job: { id: body.jobId, state: 'running' } } }; }
+          const id = new URL(url, 'https://noah.test').searchParams.get('jobId');
+          if (!jobs.has(id)) return { status: 404, body: { error: '依頼が見つかりません。' } };
+          return { body: { ownerScope: owner, job: hold.trial ? { id, state: 'running' } : { id, state: 'returned', result: { text: jobs.get(id) } } } };
+        }
+        throw Error('想定しない通信 ' + method + ' ' + url);
+      } });
+    const from = calls.length;
+    const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true });
+    const since = () => calls.slice(from);
+    const posts = path => since().filter(c => c.method === 'POST' && c.url === path);
+    return { ui, page, since, posts, visits: ui.visits,
+      chats: () => posts('/api/noah/eve-chat'), builds: () => posts('/api/noah/personal-agents').filter(c => !c.body.trialJobId), marks: () => posts('/api/noah/personal-agents').filter(c => c.body.trialJobId), starts: () => posts('/api/noah/cloud-agents').filter(c => c.body.action === 'start'),
+      state: () => page.nodes().find(n => n.props['data-eve-one-tap'])?.props['data-eve-one-tap'],
+      /** 画面を閉じる（この画面の時計は、もう進めない）。次の画面は、少し後の時刻で開く。 */
+      leave: (ms = 60_000) => { now = ui.time() + ms; } };
+  }
+  const run = () => { const raw = device.get(EVE_MAKE_RUN_KEY); return raw ? JSON.parse(raw) : null; };
+  return { visit, run, device, store, agents, jobs, calls, hold, all: path => calls.filter(c => c.method === 'POST' && c.url === path) };
+}
+
+void test('受入 9: 押して来たら、つながるのを待たずに、最初の工程が出る（1 秒以内）', async () => {
+  let release; const held = new Promise(resolve => { release = resolve; });
+  const w = world(), v = w.visit({ ticket: true, held });
+  // まだ、どの通信の返事も来ていない。
+  assert.equal(v.state(), 'running'); assert.match(v.page.text(), /Agent を作る進み具合|このまま待つだけです/u);
+  assert.equal(v.chats().length, 0);
+  release(); await v.page.flush(); await v.page.tick(1500); await v.page.flush();
+  assert.equal(v.visits.length, 1, 'そのまま最後まで進む');
+});
+
+void test('先に出した進み具合は、始められない時（クラウドが準備中・ふつうに開いた時）には残さない', async () => {
+  const down = world({ hold: { down: true } }), v = down.visit({ ticket: true });
+  assert.equal(v.state(), 'running');
+  await v.page.flush();
+  assert.equal(v.state(), undefined); assert.match(v.page.text(), /Eveのクラウドは準備中です。/u);
+  assert.equal(v.page.find('textarea').at(-1).props.value, words, '言葉は欄に残る');
+  assert.equal(down.run(), null, '始まっていない番の控えは、書かない');
+  const plain = world().visit();
+  assert.equal(plain.state(), undefined); await plain.page.flush(); assert.equal(plain.state(), undefined);
+});
+
+void test('控えには、番号と段だけを書く（言葉・設計の文は書かない）。試験に通ったら、消す', async () => {
+  const w = world({ hold: { trial: true } }), v = w.visit({ ticket: true }); await v.page.flush();
+  const run = w.run();
+  assert.equal(run.owner, scope); assert.equal(run.done, 3); assert.equal(run.state, 'running');
+  assert.equal(run.agentId, v.builds()[0].body.id); assert.equal(run.jobId, v.starts()[0].body.jobId);
+  assert.equal(run.designId, [...w.store.values()].at(-1).messages.find(m => m.plan).id);
+  assert.doesNotMatch(w.device.get(EVE_MAKE_RUN_KEY), /請求書|期限一覧|A社|まとめる/u);
+  w.hold.trial = false; await v.page.tick(1500); await v.page.flush();
+  assert.equal(v.visits.length, 1); assert.equal(w.run(), null);
+});
+
+void test('受入 10: 試す途中で閉じて開き直すと、同じ番号の結果を読んで、できた Agent が開く。Agent は 1 つ、試すのは 1 回', async () => {
+  const w = world({ hold: { trial: true } }), first = w.visit({ ticket: true }); await first.page.flush();
+  assert.equal(first.state(), 'running'); assert.deepEqual(first.visits, []);
+  const { agentId, jobId } = w.run();
+  first.leave(); w.hold.trial = false;
+  const second = w.visit(); await second.page.flush(); await second.page.tick(1500); await second.page.flush();
+  assert.deepEqual(second.visits, ['/noah/engineering?personal=' + agentId], '開き直すと、できた Agent が開く');
+  assert.equal(second.chats().length, 0, '言葉を送り直さない'); assert.equal(second.builds().length, 0, '作り直さない'); assert.equal(second.starts().length, 0, '試し直さない');
+  assert.deepEqual(second.marks().map(c => [c.body.id, c.body.trialJobId]), [[agentId, jobId]], '同じ番号の結果で、印を付ける');
+  assert.equal(w.agents.size, 1); assert.equal(w.jobs.size, 1); assert.equal(w.run(), null);
+  // もう一度開いても、何も起きない。
+  const third = w.visit(); await third.page.flush();
+  assert.equal(third.state(), undefined); assert.equal(third.since().filter(c => c.method === 'POST').length, 0); assert.deepEqual(third.visits, []);
+});
+
+void test('開き直して読んだ結果が落ちていた時は、開いただけでは作り直しを送らない。押す所を 1 つ出す', async () => {
+  const w = world({ hold: { trial: true }, trial: ['まとめました'] }), first = w.visit({ ticket: true }); await first.page.flush();
+  first.leave(); w.hold.trial = false;
+  const second = w.visit(); await second.page.flush(); await second.page.tick(1500); await second.page.flush();
+  assert.equal(second.state(), 'stopped'); assert.deepEqual(second.visits, []);
+  assert.equal(second.chats().length, 0); assert.equal(second.marks().length, 0);
+  assert.match(second.page.text(), /まだ使えません/u); assert.match(second.page.text(), /「期限」が入っていません/u);
+  await second.page.click('直して作り直す'); await second.page.flush();
+  assert.equal(second.chats().length, 1, '押した時だけ、作り直しを頼む');
+  assert.match(second.chats()[0].body.messages.at(-1).content, /合格条件は変えません/u);
+});
+
+void test('受入 10: 作る途中で閉じて開き直すと、止まった段が出る。開いただけでは送らず、押すと同じ番号で続きから進む', async () => {
+  const w = world({ hold: { build: true } }), first = w.visit({ ticket: true }); await first.page.flush();
+  assert.equal(first.state(), 'stopped');
+  // 作っている最中に閉じた時と同じ控え（設計はある・Agent はまだ無い・動いている途中）を置く。
+  const saved = w.run(); assert.equal(saved.done, 2); assert.ok(saved.designId); assert.equal(saved.agentId, undefined);
+  w.device.set(EVE_MAKE_RUN_KEY, JSON.stringify({ ...saved, state: 'running', next: undefined }));
+  first.leave(); w.hold.build = false;
+  const second = w.visit(); await second.page.flush();
+  assert.equal(second.state(), 'stopped'); assert.ok(second.page.text().includes(EVE_MAKE_BACK_NOTE));
+  assert.equal(second.since().filter(c => c.method === 'POST').length, 0, '開いただけでは、何も送らない');
+  await second.page.click('続きから作る'); await second.page.flush(); await second.page.tick(1500); await second.page.flush();
+  assert.equal(second.chats().length, 0, '設計は、やり直さない');
+  assert.deepEqual(second.builds().map(c => c.body.id), [saved.designId], '設計の番号から決まる、同じ番号で作る');
+  assert.equal(w.agents.size, 1); assert.equal(second.visits.length, 1);
+});
+
+void test('設計が届く前に閉じて開き直すと、言葉を送る所から。開いただけでは送らない。毎回の確認を選んだ人には、送る前に確かめる', async () => {
+  for (const confirmEvery of [false, true]) {
+    const w = world({ hold: { chat: true }, confirmEvery }), first = w.visit({ ticket: true }); await first.page.flush();
+    if (!confirmEvery) assert.equal(first.state(), 'stopped');
+    const saved = w.run();
+    w.device.set(EVE_MAKE_RUN_KEY, JSON.stringify({ ...saved, done: 0, state: 'running', next: undefined }));
+    first.leave(); w.hold.chat = false;
+    const second = w.visit(); await second.page.flush();
+    assert.equal(second.state(), 'stopped'); assert.equal(second.chats().length, 0, '開いただけでは、言葉を送らない');
+    await second.page.click('続きから作る'); await second.page.flush();
+    if (confirmEvery) {
+      assert.equal(second.state(), 'confirm'); assert.equal(second.chats().at(-1).body.confirm, false, '押した 1 回の承諾は、もう使ってある');
+      continue;
+    }
+    await second.page.tick(1500); await second.page.flush();
+    assert.equal(second.chats().length, 1); assert.ok(second.chats()[0].body.messages.at(-1).content.startsWith(words));
+    assert.equal(w.agents.size, 1); assert.equal(second.visits.length, 1);
+  }
+});
+
+void test('24 時間（候補）たってもできない番は、「できませんでした」と理由を出して閉じる。何も送らない', async () => {
+  const w = world({ hold: { trial: true } }), first = w.visit({ ticket: true }); await first.page.flush();
+  first.leave(EVE_MAKE_CLOSE_MS + 1000); w.hold.trial = false;
+  const second = w.visit(); await second.page.flush(); await second.page.tick(1500); await second.page.flush();
+  assert.equal(second.state(), 'stopped'); assert.ok(second.page.text().includes(EVE_MAKE_CLOSED_NOTE));
+  assert.equal(second.since().filter(c => c.method === 'POST').length, 0); assert.deepEqual(second.visits, []);
+  assert.equal(second.page.find('button', '続きから作る').length + second.page.find('button', 'もう一度試す').length + second.page.find('button', '直して作り直す').length, 0, '閉じた番に、押す所は無い');
+  assert.equal(w.run(), null, '番を閉じる');
+  const third = w.visit(); await third.page.flush();
+  assert.equal(third.state(), undefined, '閉じた番は、もう出ない');
+});
+
+void test('開いたままで 24 時間を過ぎた番は、押した時に閉じる', async () => {
+  const w = world({ build: [{ status: 429, body: { error: '今日、自動で作れる数に達しました。日本時間の 9 時を過ぎたら、また作れます。' } }] }), v = w.visit({ ticket: true }); await v.page.flush();
+  assert.equal(v.state(), 'full');
+  await v.page.tick(EVE_MAKE_CLOSE_MS + 1000);
+  const builds = v.builds().length;
+  await v.page.click('続きから作る'); await v.page.flush();
+  assert.equal(v.builds().length, builds); assert.ok(v.page.text().includes(EVE_MAKE_CLOSED_NOTE)); assert.equal(w.run(), null);
+});
+
+void test('ほかの人の控え・ほかの会話の控え・形の違う控えでは、続きを出さない。設定が閉じている時は、控えを読まない・書かない', async () => {
+  const seed = world({ hold: { trial: true } }), first = seed.visit({ ticket: true }); await first.page.flush();
+  const saved = seed.device.get(EVE_MAKE_RUN_KEY);
+  for (const [name, raw] of [['ほかの人', JSON.stringify({ ...JSON.parse(saved), owner: 'someone-else' })], ['ほかの会話', JSON.stringify({ ...JSON.parse(saved), chat: '99999999-9999-4999-8999-999999999999' })], ['形が違う', '{"v":1}']]) {
+    const w = world(); for (const [key, value] of seed.store) w.store.set(key, structuredClone(value));
+    w.device.set(EVE_MAKE_RUN_KEY, raw);
+    const v = w.visit(); await v.page.flush(); await v.page.tick(1500);
+    assert.equal(v.state(), undefined, name); assert.equal(v.since().filter(c => c.method === 'POST').length, 0, name);
+  }
+  // 設定が閉じている時。
+  const closed = world({ open: false }); for (const [key, value] of seed.store) closed.store.set(key, structuredClone(value));
+  closed.device.set(EVE_MAKE_RUN_KEY, saved);
+  let reads = 0; const get = closed.device.get.bind(closed.device); closed.device.get = key => { reads += 1; return get(key); };
+  const v = closed.visit(); await v.page.flush(); await v.page.tick(1500);
+  assert.equal(v.state(), undefined); assert.equal(v.since().filter(c => c.method === 'POST').length, 0);
+  assert.equal(reads, 0, '閉じている時は、控えを読まない'); assert.equal(closed.device.get(EVE_MAKE_RUN_KEY), saved, '控えを書き換えない');
+});
+
+void test('本人が別の相談へ移った時（番をやめた時）は、控えを消す', async () => {
+  const w = world({ trial: ['まとめました'] }), v = w.visit({ ticket: true }); await v.page.flush();
+  for (let n = 0; n < 2; n++) { await v.page.tick(1500); await v.page.flush(); }
+  assert.equal(v.state(), 'stopped'); assert.ok(w.run());
+  await v.page.click('新しい相談'); await v.page.flush();
+  assert.equal(v.state(), undefined); assert.equal(w.run(), null);
+});
+
+void test('受入 9: 10 分（候補）を超えて作っている時は、閉じてよい事と、知らせで戻れる事の文が出る', async () => {
+  const mount = (props) => {
+    const ui = screen({ now: start });
+    const page = ui.mount('components/eve-one-tap-progress.tsx', { refusal: null, disabled: false, onNext() {}, ...props });
+    return { page, long: () => page.nodes().some(n => n.props['data-eve-one-tap-long'] !== undefined) };
+  };
+  const fresh = mount({ view: { done: 0, state: 'running', remakes: 0 }, since: start });
+  assert.equal(fresh.long(), false);
+  await fresh.page.tick(EVE_MAKE_LONG_MS - 1000); assert.equal(fresh.long(), false);
+  await fresh.page.tick(1000); assert.equal(fresh.long(), true);
+  assert.ok(fresh.page.text().includes(EVE_MAKE_LONG_NOTE));
+  assert.match(EVE_MAKE_LONG_NOTE, /閉じても大丈夫/u); assert.match(EVE_MAKE_LONG_NOTE, /知らせます/u);
+  // 開き直した時に、もう 10 分を超えていれば、すぐ出る。
+  const back = mount({ view: { done: 3, state: 'running', remakes: 0 }, since: start - EVE_MAKE_LONG_MS - 1 });
+  await back.page.tick(0); assert.equal(back.long(), true);
+  // 止まっている時・本人の答えを待つ時・通った後・押した時刻が無い時は、出さない。
+  for (const props of [{ view: { done: 3, state: 'stopped', remakes: 0, next: 'trial' }, since: start - EVE_MAKE_LONG_MS * 2 }, { view: { done: 1, state: 'ask', remakes: 0 }, since: start - EVE_MAKE_LONG_MS * 2 },
+    { view: { done: 4, state: 'running', remakes: 0 }, since: start - EVE_MAKE_LONG_MS * 2 }, { view: { done: 0, state: 'running', remakes: 0 } }]) {
+    const other = mount(props); await other.page.tick(EVE_MAKE_LONG_MS * 2);
+    assert.equal(other.long(), false, JSON.stringify(props.view));
+  }
+});
+
+void test('足した文は、5 つの言葉に訳がある。通知に載る文は無い（通知は、中身の無い知らせ）', () => {
+  for (const text of [EVE_MAKE_LONG_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_BACK_NOTE]) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
+});

@@ -348,6 +348,8 @@ export function screen(options = {}) {
       if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
       // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
       if (id === '@/lib/eve-trial-retry-run') return load('lib/eve-trial-retry-run.ts');
+      // 作っている番の控えの式（W-eve-search-to-build-9）。置き場は、台の localStorage（渡さない試験では、控え無しで動く）。
+      if (id === '@/lib/eve-make-run') return load('lib/eve-make-run.ts');
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;

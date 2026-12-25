@@ -52,4 +52,8 @@ export const NOAH_EVE_ONE_TAP_MESSAGES = {
   '試した記録が見つかりません。もう一度試してください。': ['The test record was not found. Please test again.', '找不到测试记录，请再测试一次。', '시험 기록을 찾을 수 없습니다. 다시 시험해 주세요.', 'No se encontró el registro de la prueba. Prueba de nuevo.', 'لم يُعثر على سجل الاختبار. اختبر مرة أخرى.'],
   'ほかの画面と重なりました。もう一度押してください。': ['It overlapped with another screen. Please press again.', '与其他页面的操作重叠了，请再点击一次。', '다른 화면과 겹쳤습니다. 다시 눌러 주세요.', 'Coincidió con otra pantalla. Pulsa de nuevo.', 'تداخل مع شاشة أخرى. اضغط مجددًا.'],
   '試す Agent を確認してください。': ['Check which agent to test.', '请确认要测试的 Agent。', '시험할 Agent를 확인해 주세요.', 'Comprueba qué agente quieres probar.', 'تحقق من الوكيل المراد اختباره.'],
+  // 待つ時間の上限と、離れた時の動き（W-eve-search-to-build-9）。
+  'まだ作っています。閉じても大丈夫です。できたら知らせます。': ['Still building. You can close this. You will be told when it is ready.', '仍在创建。可以关闭页面，完成后会通知您。', '아직 만들고 있습니다. 닫아도 괜찮습니다. 다 되면 알려 드립니다.', 'Aún se está creando. Puedes cerrar. Te avisaremos cuando esté listo.', 'ما زال الإنشاء جاريًا. يمكنك الإغلاق، وسنخبرك عند الانتهاء.'],
+  'できませんでした。24 時間たっても作り終わらなかったので、止めました。': ['It could not be built. It was stopped because it did not finish within 24 hours.', '未能完成。24 小时仍未创建完毕，已停止。', '만들지 못했습니다. 24시간이 지나도 끝나지 않아 멈췄습니다.', 'No se pudo crear. Se detuvo porque no terminó en 24 horas.', 'تعذر الإنشاء. أُوقف لأنه لم يكتمل خلال 24 ساعة.'],
+  '作る途中で、画面が閉じました。続きから進められます。': ['The screen was closed while building. You can continue from where it stopped.', '创建途中页面被关闭。可以从中断处继续。', '만드는 도중 화면이 닫혔습니다. 이어서 진행할 수 있습니다.', 'La pantalla se cerró durante la creación. Puedes continuar desde donde se detuvo.', 'أُغلقت الشاشة أثناء الإنشاء. يمكنك المتابعة من حيث توقف.'],
 } as const;

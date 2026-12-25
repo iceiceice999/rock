@@ -29,6 +29,7 @@ import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake 
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
 import { jevTrialJoin, jevTrialKeep, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
+import { EVE_MAKE_CLOSED_NOTE, eveMakeRunBack, eveMakeRunClear, eveMakeRunClosed, eveMakeRunDevice, eveMakeRunOf, eveMakeRunPut, eveMakeRunRead, type EveMakeRun } from '@/lib/eve-make-run';
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
@@ -294,6 +295,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const tapSent = useRef(''), tapConsented = useRef(false);
   const tapRunning = useRef(false);
   const tapStop = useRef<AbortController | null>(null);
+  /** 作っている番の控え（W-eve-search-to-build-9）。押した時刻・この画面で番が動いたか・今の進み具合・次に開いた時に続きから見せる控え。 */
+  const tapSince = useRef(0), tapShown = useRef(false), tapView = useRef<EveOneTapView | null>(null);
+  const [tapStart, setTapStart] = useState(0), [tapBack, setTapBack] = useState<EveMakeRun | null>(null);
+  /** 開き直して結果を読むだけの時。落ちていても、開いただけでは作り直しを送らない。 */
+  const tapBackOnly = useRef(false);
   /** 今の下書き（待っている間に本人が書いた文を、自動の送信が消さないため）。 */
   const draftNow = useRef(draft);
   useEffect(() => { draftNow.current = draft; }, [draft]);
@@ -426,6 +432,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     // 札は消えた。開けずに読み直した時も言葉が残るように、下書きの置き場へ移しておく（ここからは自動で送らない）。
     if (oneTap.open && tapTicket.current) { try { window.sessionStorage.setItem(NOAH_WISH_EVE_KEY, tapTicket.current.words); } catch { /* 欄にだけ残す。 */ } }
     try { wish = freshEntry ? null : window.sessionStorage.getItem(NOAH_WISH_EVE_KEY)?.slice(0, oneTap.open ? EVE_MAKE_MAX_CHARS : 500) || null; } catch { /* 渡せない時は、ここで書いてもらう。 */ }
+    let early = false;
     (async () => {
       if (fromExtension) {
         // 言葉は URL に無い。設定にある、ただ 1 つの拡張にだけ聞く。
@@ -439,6 +446,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const ticket = tapTicket.current ?? null;
       // 札は消えたので、クラウドにつながらない時も、言葉は欄に残す。
       if (ticket) { wish = ticket.words; setDraft(ticket.words); }
+      // 押してから 1 秒以内（候補）に最初の工程を出す。つながるのを待たずに、進み具合を先に見せる（始められない時は、下で消す）。
+      early = !!ticket?.live && !starter && !eveChatFromSearch(window.location.search);
+      if (early) setTap({ done: 0, state: 'running', remakes: 0 });
       const response = await fetch('/api/noah/eve-chat', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
       const status = await response.json() as { ownerScope: string; available: boolean };
       if (!response.ok || !readOwnerScope(status.ownerScope)) throw new Error('Eveに接続できません。接続を確認して画面を読み直してください。');
@@ -467,8 +477,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (wish && !found && !editedWhileOpening.current) {
         setDraft(wish);
         try { window.sessionStorage.removeItem(NOAH_WISH_EVE_KEY); } catch { /* 次に開いた時にも入るだけ。 */ }
-        if (ticket?.live && !wanted && !starter && status.available === true) setTapWords(ticket.words);
+        if (ticket?.live && !wanted && !starter && status.available === true) { early = false; setTapWords(ticket.words); }
       }
+      if (early) { early = false; setTap(null); }
+      // 作る途中で閉じた番が、この会話にあれば、続きから見せる。新しい札で来た時は、札が先。
+      if (oneTap.open && !ticket && status.available === true) { const run = eveMakeRunRead(eveMakeRunDevice()); if (run && run.owner === status.ownerScope && run.chat === initial.id) setTapBack(run); }
       tapTicket.current = null;
       const canonical = new URL(window.location.href);
       const token = canonical.searchParams.get('eveSelection');
@@ -528,7 +541,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           setError('選んだモデルを確認できません。モデルを選び直してください。');
         }
       } finally { if (!controller.signal.aborted) setBusy(false); }
-    })().catch(() => { if (!controller.signal.aborted) setError('Eveに接続できません。接続を確認して画面を読み直してください。'); });
+    })().catch(() => { if (!controller.signal.aborted) { if (early) setTap(null); setError('Eveに接続できません。接続を確認して画面を読み直してください。'); } });
     return () => { mounted.current = false; controller.abort(); };
   }, [starter, loadDirectory, oneTap.open, oneTap.extensionId]);
   const resumedDesign = useRef('');
@@ -627,11 +640,51 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   async function runTap(work: () => Promise<void>) {
     if (tapRunning.current || !oneTap.open || !current.current) return;
     tapRunning.current = true; tapChat.current = current.current.id;
+    tapShown.current = true;
+    if (!tapSince.current) { tapSince.current = eventTime(); setTapStart(tapSince.current); }
     try { await work(); } finally { tapRunning.current = false; }
+  }
+  /** 作っている番の控えを、この端末に書く（言葉は入れない）。終わった番・本人がやめた番は、消す。 */
+  function keepRun(view: EveOneTapView | null = tapView.current) {
+    if (!oneTap.open) return;
+    const work = tapWork.current;
+    const design = work ? current.current?.messages.find(message => message.id === work.designId)?.plan : undefined;
+    const run = eveMakeRunOf(view, { owner: current.current?.owner, chat: tapChat.current, startedAt: tapSince.current, designId: work?.designId, agentId: work?.agentId, jobId: work?.jobId,
+      acceptance: work?.plan.acceptance, designAcceptance: design?.acceptance, needs: tapNeeds.current });
+    if (run) eveMakeRunPut(eveMakeRunDevice(), run);
+    else if (tapShown.current && (!view || view.done >= 4)) eveMakeRunClear(eveMakeRunDevice());
+  }
+  useEffect(() => {
+    tapView.current = tap; keepRun(tap);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 進み具合が変わった時だけ書く。ほかの値は、その時の物を読む。
+  }, [tap]);
+  /** 24 時間（候補）たってもできない時は、理由を出して、番を閉じる。 */
+  function closeRun(view: Pick<EveOneTapView, 'done' | 'remakes'>) {
+    tapStop.current?.abort(); eveMakeRunClear(eveMakeRunDevice());
+    tapChat.current = null; tapWork.current = null; tapShown.current = false;
+    setTap({ done: view.done, remakes: view.remakes, state: 'stopped', note: EVE_MAKE_CLOSED_NOTE });
+  }
+  /** 作る途中で閉じた番を、次に開いた時に、同じ番号で続きから見せる。言葉や設計を、開いただけで送り直さない。 */
+  function resumeTap(saved: EveMakeRun) {
+    const active = current.current;
+    if (!active || tapRunning.current || tapView.current || active.id !== saved.chat) return;
+    const design = saved.designId ? active.messages.find(message => message.id === saved.designId && message.plan) : undefined;
+    const run: EveMakeRun = design ? saved : { ...saved, designId: undefined, agentId: undefined, jobId: undefined };
+    const back = eveMakeRunBack(run, eventTime());
+    if (back.kind === 'closed') return closeRun(back.view);
+    const sent = active.messages.findLast(message => message.role === 'user')?.content ?? '';
+    // 送り直す言葉が、端末の会話に無い時は、続きが無い。控えを片付ける。
+    if (back.view.next === 'send' && !sent.trim()) { eveMakeRunClear(eveMakeRunDevice()); return; }
+    tapShown.current = true; tapSince.current = run.startedAt; setTapStart(run.startedAt);
+    tapChat.current = active.id; tapNeeds.current = [...run.needs]; tapConsented.current = true; tapSent.current = sent;
+    tapWork.current = design?.plan ? { designId: design.id, plan: run.acceptance ? { ...design.plan, acceptance: run.acceptance } : design.plan, agentId: run.agentId, jobId: run.jobId } : null;
+    // 試した回の番号がある時は、新しく試さずに、その回の結果を読む（クラウドで続いていた作業）。
+    if (back.kind === 'read') { tapBackOnly.current = true; void runTap(() => tapTry(run.remakes)); }
+    else setTap(back.view);
   }
   const tapHere = () => mounted.current && tapChat.current !== null && current.current?.id === tapChat.current;
   /** 会話を替える時に、裏の流れも止める。 */
-  function endTap() { tapStop.current?.abort(); tapChat.current = null; tapWork.current = null; tapNeeds.current = []; setTap(null); }
+  function endTap() { tapStop.current?.abort(); tapChat.current = null; tapWork.current = null; tapNeeds.current = []; tapSince.current = 0; tapBackOnly.current = false; setTapStart(0); setTap(null); }
   function putDraft(value: string) { draftNow.current = value; setDraft(value); }
   function keptDraft(sent: string) { return draftNow.current.trim() === sent.trim() ? '' : draftNow.current; }
   function haltTap(done: number, remakes: number, error: Error | undefined, next: EveOneTapView['next']) {
@@ -683,7 +736,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     try {
       // 作った Agent そのものを、設計案の入力例で 1 回試す。
       const text = await trialText({ owner, who: { personalAgentId: work.agentId }, signal: stop.signal, jobId: work.jobId,
-        prompt: eveOneTapSample(work.plan.input) ?? example(work.plan), onJob: id => { work.jobId = id; } });
+        prompt: eveOneTapSample(work.plan.input) ?? example(work.plan), onJob: id => { work.jobId = id; keepRun({ done: 3, state: 'running', remakes }); } });
       if (!tapHere() || stop.signal.aborted) return;
       // 合否を決めるのは Jev。作った Eve は、自分で合格にしない。前に読めた条件も一緒に見る（作り直しで、ゆるめられない）。
       const result = jevTrialVerdict(work.plan.acceptance, text, tapNeeds.current);
@@ -698,7 +751,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       }
       tapNeeds.current = jevTrialJoin(tapNeeds.current, jevTrialNeeds(work.plan.acceptance) ?? []);
       const missing = result.verdict === 'fail' ? result.missing : undefined;
-      if (remakes < EVE_ONE_TAP_REMAKES) return await tapTurn(remakeWords(missing), remakes + 1);
+      if (remakes < EVE_ONE_TAP_REMAKES && !tapBackOnly.current) return await tapTurn(remakeWords(missing), remakes + 1);
       setTap({ done: 3, state: 'stopped', remakes, missing, next: 'remake',
         note: missing ? '試した結果が、合格条件に届きませんでした。' : '合格条件を、機械で確かめられませんでした。' });
     } catch (err) {
@@ -715,6 +768,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   }
   function tapNext() {
     if (!tap?.next || busy || storageError) return;
+    if (tapSince.current && eveMakeRunClosed(tapSince.current, eventTime())) return closeRun(tap);
+    tapBackOnly.current = false;
     const { next, remakes, missing } = tap;
     void runTap(() => next === 'build' ? tapBuild(remakes) : next === 'trial' ? tapTry(remakes) : tapTurn(next === 'send' ? tapSent.current : remakeWords(missing), remakes));
   }
@@ -745,6 +800,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     void Promise.resolve().then(() => { if (mounted.current) void runTap(() => tapTurn(tapWords, 0)); });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- 札 1 枚につき 1 回だけ始める。ほかの値は、始める時の物を読む。
   }, [tapWords, ready, chat, busy]);
+  const tapBackDone = useRef(false);
+  useEffect(() => {
+    if (!tapBack || tapBackDone.current || tapBegun.current || !ready || !chat || busy || chat.id !== tapBack.chat) return;
+    tapBackDone.current = true;
+    void Promise.resolve().then(() => { if (mounted.current) resumeTap(tapBack); });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 控え 1 つにつき 1 回だけ。ほかの値は、その時の物を読む。
+  }, [tapBack, ready, chat, busy]);
   useEffect(() => () => tapStop.current?.abort(), []);
   /** 会話を切り替える。人が選んだ時は履歴を1段積み、戻る・進むで来た時（history: 'none'）は積まない。 */
   async function choose(id?: string, history: 'push' | 'none' = 'push') {
@@ -1154,7 +1216,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {message.id === earnPhrase && <EveEarnInChat />}
       </article>)}
     </div>
-    {tap && <EveOneTapProgress view={tap} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
+    {tap && <EveOneTapProgress view={tap} since={tapStart} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
     {busy && !tap && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
