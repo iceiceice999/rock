@@ -8,6 +8,7 @@
  * - お金は送らない。振込は運営が行い、台帳には結果だけを書く（AGENTS.md §6）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_VENUES } from './noah-hands.ts';
 import {
   basicIncomeCoverage,
   CompanyOrderError,
@@ -20,18 +21,25 @@ export type TeikibinEntryKind = (typeof TEIKIBIN_ENTRY_KINDS)[number];
 export const TEIKIBIN_SOURCES = ['coconala', 'noah', 'cloud', 'ai', 'bank', 'other'] as const;
 export type TeikibinSource = (typeof TEIKIBIN_SOURCES)[number];
 /**
- * 入金の元（どこから来たお金か）。入金の記録に、必ず 1 つ付ける（R-noah-distribution-01）。
- * 会社が受け取ってよい 3 つ（完成した製品の代金・eSIM の利用料・Agent の売り買いの手数料）と、寄せてもらったお金だけ。
- * 入会の時に払うお金・後から入った人が払ったお金、という種類は作らない（先の人へ配る形にしないため）。
+ * 入金の元（どこから来たお金か）。入金の記録に、必ず 1 つ付ける（R-noah-distribution-04）。
+ * 会社が受け取ってよい 3 つだけ（R-noah-fees-02。完成した製品の代金・eSIM の利用料・丸ごとの売り買いが成立した時の手数料）。
+ * 応援と寄付は、作った人へ渡る（R-noah-fees-04）ので、ここに入らない。本人の名義の仕事の入金・入会の時に払うお金、という種類も作らない。
  */
-export const TEIKIBIN_ORIGINS = ['product', 'esim', 'trade_fee', 'gift'] as const;
+export const TEIKIBIN_ORIGINS = ['product_price', 'esim_fee', 'title_sale_fee'] as const;
 export type TeikibinOrigin = (typeof TEIKIBIN_ORIGINS)[number];
 export const TEIKIBIN_ORIGIN_LABELS: Record<TeikibinOrigin, string> = {
-  product: '製品の代金',
-  esim: 'eSIM の利用料',
-  trade_fee: '売り買いの手数料',
-  gift: '寄せてもらったお金',
+  product_price: '完成した製品の代金',
+  esim_fee: 'eSIM の利用料',
+  title_sale_fee: '丸ごとの売り買いの手数料',
 };
+/** 本人の名義で仕事を受ける売り場（lib/noah-hands.ts の表の、売り場の印の ID）。ここから入ったお金は本人の物で、定期便の元に入れない。 */
+const PERSONAL_JOB_VENUES: ReadonlySet<string> = new Set(Object.values(NOAH_VENUES).map((venue) => venue.account));
+/**
+ * 本人の名義の仕事の入金らしい記録か（R-noah-distribution-04。受入の条件 5「1 件も入らない」）。
+ * 通ってきた所が仕事の売り場の時と、番号の頭が仕事の売り場の時（例 `coconala:order-1`・`upwork_123`）。
+ */
+export const teikibinPersonalJobIncome = (source: string, reference: string): boolean =>
+  PERSONAL_JOB_VENUES.has(source) || PERSONAL_JOB_VENUES.has(/^([a-z0-9-]+?)(?:-(?:requests|jobs))?[:_/ -]/u.exec(reference.normalize('NFKC').toLowerCase())?.[1] ?? '');
 export const TEIKIBIN_CONTRIBUTION_KINDS = ['compute', 'judgment', 'referral'] as const;
 export type TeikibinContributionKind = (typeof TEIKIBIN_CONTRIBUTION_KINDS)[number];
 export const TEIKIBIN_METHODS = ['bank_account', 'esim_line'] as const;
@@ -111,7 +119,7 @@ export const TEIKIBIN_LEDGER_TABLES = [
   'noah_teikibin_months',
   'noah_teikibin_lines',
 ] as const;
-/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正、0096 の入金の元）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
+/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正、0100 の入金の元）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
 export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections', 'noah_teikibin_entry_origins'] as const;
 
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {

@@ -97,14 +97,14 @@ type EntryRow = {
   voided_at: number | null;
   voided_by: string | null;
   void_reason: string | null;
-  /** この行が訂正の直しなら、元の記録・元の月・理由・承認した人（ENTRY_SELECT の LEFT JOIN）。 */
+  /** この行が訂正の直しなら、元の記録・元の月・理由・承認した人（entrySelect の LEFT JOIN）。 */
   corr_original_id?: string | null;
   corr_original_month?: string | null;
   corr_original_reference?: string | null;
   corr_reason?: string | null;
   corr_approved_by?: string | null;
   corr_approved_at?: number | null;
-  /** 入金の元（noah_teikibin_entry_origins）。入金でない行と、0096 の前の入金は null。 */
+  /** 入金の元（noah_teikibin_entry_origins）。入金でない行と、0100 の前の入金は null。 */
   origin?: TeikibinOrigin | null;
 };
 /** 締めた月の記録を、後の月の直しが指している時の、その直し（元の月の画面に出す）。 */
@@ -149,7 +149,7 @@ type MonthRow = {
   company_minor: number;
   shortfall_minor: number;
   settlement?: string;
-  /** 前の月から足した端数と、次の月へ回す端数（MONTH_CARRY。0096 より前の締めは null）。 */
+  /** 前の月から足した端数と、次の月へ回す端数（MONTH_CARRY。0100 より前の締めは null）。 */
   carry_in_minor?: number | null;
   carry_out_minor?: number | null;
   digest: string;
@@ -207,10 +207,12 @@ const PERSON_SELECT = `SELECT p.*, c.id AS consent_id, c.price_minor AS consent_
          WHERE c.price_minor IS NULL AND m.month >= c.from_month AND m.plan_price_minor IS NOT NULL ORDER BY m.month LIMIT 1) AS consent_first_price
   FROM noah_teikibin_people p LEFT JOIN noah_teikibin_plan_consents c ON c.person_id=p.id AND c.withdrawn_at IS NULL`;
 /** 入金と費用の記録と、それが訂正の直しなら、元の記録・元の月・理由・承認した人。 */
-const ENTRY_SELECT = `SELECT e.*, c.original_entry_id AS corr_original_id, c.original_month AS corr_original_month, o.reference AS corr_original_reference,
-       c.reason AS corr_reason, c.approved_by AS corr_approved_by, c.approved_at AS corr_approved_at, g.origin
+const entrySelect = (origins: boolean) => `SELECT e.*, c.original_entry_id AS corr_original_id, c.original_month AS corr_original_month, o.reference AS corr_original_reference,
+       c.reason AS corr_reason, c.approved_by AS corr_approved_by, c.approved_at AS corr_approved_at, ${origins ? 'g.origin' : 'NULL AS origin'}
   FROM noah_teikibin_entries e LEFT JOIN noah_teikibin_corrections c ON c.entry_id=e.id LEFT JOIN noah_teikibin_entries o ON o.id=c.original_entry_id
-       LEFT JOIN noah_teikibin_entry_origins g ON g.entry_id=e.id`;
+       ${origins ? 'LEFT JOIN noah_teikibin_entry_origins g ON g.entry_id=e.id' : ''}`;
+const ORIGINS_TABLE = 'noah_teikibin_entry_origins';
+const ORIGINS_MISSING = 'drizzle/0100_noah_income_evidence.sql を本番の DB に当てるまで、新しい入金の記録と締めはできません。';
 
 /** 同意した金額（値段が決まる前の同意は、その後に初めて決めた値段。まだ決まっていなければ null）。 */
 const agreedPrice = (row: PersonRow) => row.consent_price ?? row.consent_first_price ?? null;
@@ -375,7 +377,11 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     if (!missing.length) READY_DATABASES.add(db);
     return missing;
   }
-  const tablesReady = async () => (await missingTables()).length === 0;
+  /** 利用者に開けられるか。入金の元の表（0100）だけが無い時は、利用者の頁と有料の読み方は今までどおり動く（元を使うのは、運営の新しい入金と締めだけ）。 */
+  const tablesReady = async () => (await missingTables()).every((name) => name === ORIGINS_TABLE);
+  /** 入金の元の表（0100）があるか。無い間は、元を読まずに、運営の画面を今までどおり動かす。 */
+  const originsReady = async () => !(await missingTables()).includes(ORIGINS_TABLE);
+  const selectEntries = async () => entrySelect(await originsReady());
 
   // -------------------------------------------------------------------------
   // 有料の値段と、同意を当てはめる月
@@ -554,17 +560,21 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
   // 入金と費用（R2・R3・R17）
   // -------------------------------------------------------------------------
 
-  /** 入金の元の行（入金の時だけ）。記録の行が書けた時だけ書く。 */
-  const originInsert = (id: string, origin: TeikibinOrigin | null, at: number) => origin === null ? [] : [
-    db.prepare('INSERT INTO noah_teikibin_entry_origins(entry_id, origin, recorded_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM noah_teikibin_entries WHERE id=?)')
-      .bind(id, origin, at, id),
+  /** 入金の元の行（入金の時だけ）。記録の行が書けた時だけ書く。confirmed_by は「会社の売上である」と確かめた運営。 */
+  const originInsert = (id: string, origin: TeikibinOrigin | null, owner: string, at: number) => origin === null ? [] : [
+    db.prepare('INSERT INTO noah_teikibin_entry_origins(entry_id, origin, confirmed_by, recorded_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM noah_teikibin_entries WHERE id=?)')
+      .bind(id, origin, owner, at, id),
   ];
+  /** 入金の元の表（0100）が無い間は、新しい入金を受けない（元の無い入金の行を増やさない）。費用などは今までどおり書ける。 */
+  const requireOrigins = async (origin: TeikibinOrigin | null) => {
+    if (origin !== null && !(await originsReady())) throw new NoahAgentError(ORIGINS_MISSING, 409);
+  };
 
   async function addEntry(
     owner: string,
     input: { month: string; kind: TeikibinEntryKind; amount: number; source: TeikibinSource; origin: TeikibinOrigin | null; reference: string; note: string },
   ) {
-    const same = () => one<EntryRow>(`${ENTRY_SELECT} WHERE e.kind=? AND e.reference=? AND e.voided_at IS NULL`, input.kind, input.reference);
+    const same = async () => one<EntryRow>(`${await selectEntries()} WHERE e.kind=? AND e.reference=? AND e.voided_at IS NULL`, input.kind, input.reference);
     const answerSame = (row: EntryRow) => {
       // 訂正の直しと同じ番号は、ふつうの記録としては受けない（R2・R19）。
       if (!row.corr_original_id && row.month === input.month && row.amount_minor === input.amount && row.source === input.source && (row.origin ?? null) === input.origin && row.note === input.note) {
@@ -572,6 +582,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       }
       throw new NoahAgentError(DUPLICATE_REFERENCE, 409);
     };
+    await requireOrigins(input.origin);
     await refuseClosed(input.month);
     const existing = await same();
     if (existing) return answerSame(existing);
@@ -590,7 +601,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
           )
           .bind(id, input.month, input.kind, input.amount, input.source, input.reference, input.note, owner, at,
             input.month, input.month, input.kind, TEIKIBIN_LIMITS.rows),
-        ...originInsert(id, input.origin, at),
+        ...originInsert(id, input.origin, owner, at),
       ]);
       changes = Number(entry?.meta?.changes ?? 0);
     } catch (error) {
@@ -602,11 +613,11 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       if (raced) return answerSame(raced);
       throw new NoahAgentError(TOO_MANY, 409);
     }
-    return entryView((await one<EntryRow>(`${ENTRY_SELECT} WHERE e.id=?`, id))!);
+    return entryView((await one<EntryRow>(`${await selectEntries()} WHERE e.id=?`, id))!);
   }
 
   async function voidEntry(owner: string, id: string, reason: string) {
-    const row = await one<EntryRow>(`${ENTRY_SELECT} WHERE e.id=?`, id);
+    const row = await one<EntryRow>(`${await selectEntries()} WHERE e.id=?`, id);
     if (!row) throw new NoahAgentError('記録が見つかりません。', 404);
     if (row.voided_at !== null) return entryView(row);
     await refuseClosed(row.month);
@@ -616,7 +627,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       now(), owner, reason, id,
     );
     if (!changes) await refuseClosed(row.month);
-    return entryView((await one<EntryRow>(`${ENTRY_SELECT} WHERE e.id=?`, id))!);
+    return entryView((await one<EntryRow>(`${await selectEntries()} WHERE e.id=?`, id))!);
   }
 
   // -------------------------------------------------------------------------
@@ -632,7 +643,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     owner: string,
     input: { originalId: string; month: string; kind: TeikibinEntryKind; amount: number; source: TeikibinSource; origin: TeikibinOrigin | null; reference: string; note: string; reason: string },
   ) {
-    const same = () => one<EntryRow>(`${ENTRY_SELECT} WHERE e.kind=? AND e.reference=? AND e.voided_at IS NULL`, input.kind, input.reference);
+    const same = async () => one<EntryRow>(`${await selectEntries()} WHERE e.kind=? AND e.reference=? AND e.voided_at IS NULL`, input.kind, input.reference);
     const answerSame = (row: EntryRow) => {
       if (
         row.corr_original_id === input.originalId && row.corr_reason === input.reason && row.month === input.month &&
@@ -642,6 +653,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       }
       throw new NoahAgentError(DUPLICATE_REFERENCE, 409);
     };
+    await requireOrigins(input.origin);
     const existing = await same();
     if (existing) return answerSame(existing);
     const original = await one<EntryRow>('SELECT * FROM noah_teikibin_entries WHERE id=?', input.originalId);
@@ -672,7 +684,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
              SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM noah_teikibin_entries WHERE id=?)`,
           )
           .bind(id, original.id, original.month, input.month, input.reason, owner, at, id),
-        ...originInsert(id, input.origin, at),
+        ...originInsert(id, input.origin, owner, at),
       ]);
       changes = Number(entry?.meta?.changes ?? 0);
     } catch (error) {
@@ -685,7 +697,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       if (await one<{ later: number }>('SELECT 1 AS later FROM noah_teikibin_months WHERE month>? LIMIT 1', input.month)) throw new NoahAgentError(later, 409);
       throw new NoahAgentError(TOO_MANY, 409);
     }
-    return entryView((await one<EntryRow>(`${ENTRY_SELECT} WHERE e.id=?`, id))!);
+    return entryView((await one<EntryRow>(`${await selectEntries()} WHERE e.id=?`, id))!);
   }
 
   // -------------------------------------------------------------------------
@@ -807,10 +819,10 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     const [rows, corrected] = await Promise.all([
       after
         ? all<EntryRow>(
-            `${ENTRY_SELECT} WHERE e.month=? AND (e.created_at<? OR (e.created_at=? AND e.id>?)) ORDER BY e.created_at DESC, e.id LIMIT ?`,
+            `${await selectEntries()} WHERE e.month=? AND (e.created_at<? OR (e.created_at=? AND e.id>?)) ORDER BY e.created_at DESC, e.id LIMIT ?`,
             month, after.at, after.at, after.id, page + 1,
           )
-        : all<EntryRow>(`${ENTRY_SELECT} WHERE e.month=? ORDER BY e.created_at DESC, e.id LIMIT ?`, month, page + 1),
+        : all<EntryRow>(`${await selectEntries()} WHERE e.month=? ORDER BY e.created_at DESC, e.id LIMIT ?`, month, page + 1),
       all<CorrectedByRow>(
         `SELECT c.original_entry_id, c.entry_id, c.applied_month, e.kind, e.amount_minor, c.reason, e.voided_at
            FROM noah_teikibin_corrections c JOIN noah_teikibin_entries e ON e.id=c.entry_id
@@ -910,7 +922,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     };
   }
 
-  /** この月より前に締めた、いちばん新しい月と、その月から回す端数（円）。0096 より前の締めには端数が無いので 0。 */
+  /** この月より前に締めた、いちばん新しい月と、その月から回す端数（円）。0100 より前の締めには端数が無いので 0。 */
   async function carryBefore(month: string): Promise<{ month: string; minor: number }> {
     const row = await one<{ month: string; carry: number | null }>(
       "SELECT month, json_extract(settlement, '$.settlement.carryOutMinor') AS carry FROM noah_teikibin_months WHERE month<? ORDER BY month DESC LIMIT 1", month,
@@ -918,14 +930,15 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     return { month: row?.month ?? '', minor: Number(row?.carry ?? 0) };
   }
 
-  /** 入金の元が付いていない入金の記録の数（0096 より前の記録）。残っている間は締めない。 */
+  /** 入金の元が付いていない入金の記録の数（0100 より前の記録）。残っている間は締めない。 */
   async function missingOriginProblem(month: string): Promise<string | null> {
+    if (!(await originsReady())) return ORIGINS_MISSING;
     const row = await one<{ n: number }>(
       `SELECT COUNT(*) AS n FROM noah_teikibin_entries e LEFT JOIN noah_teikibin_entry_origins g ON g.entry_id=e.id
         WHERE e.month=? AND e.kind='income' AND e.voided_at IS NULL AND g.entry_id IS NULL`, month,
     );
     const count = Number(row?.n ?? 0);
-    return count ? `入金の元が付いていない入金の記録が ${count} 件あります。取り消して、入金の元を選んで入れ直してください。` : null;
+    return count ? `種類がまだ無い入金の記録が ${count} 件あります。会社の売上なら、取り消して、入金の元を選んで入れ直してください。本人の名義の仕事の入金なら、取り消してください。` : null;
   }
 
   /**

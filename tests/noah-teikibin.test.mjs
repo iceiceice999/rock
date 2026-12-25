@@ -118,7 +118,7 @@ void test('months, codes, switches and identity keys are read strictly', async (
 
 void test('records are idempotent by reference, refuse a different body, and can be recorded again after a void', async (t) => {
   const f = teikibinFixture(t);
-  const entry = { action: 'entry', month: '2026-11', kind: 'income', amount: 39_500, source: 'coconala', reference: 'coconala:order-1', note: '3件' };
+  const entry = { action: 'entry', month: '2026-11', kind: 'income', amount: 39_500, source: 'noah', reference: 'noah:order-1', note: '3件' };
   const first = await f.operator(entry);
   assert.equal(first.status, 200);
   const again = await f.operator(entry);
@@ -272,8 +272,8 @@ void test('people see only closed months; a closed switch hides amounts and refu
 
   const f = teikibinFixture(t);
   const code = await f.member('alice');
-  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 9000, source: 'coconala', reference: 'c-1' });
-  await f.operator({ action: 'entry', month: '2026-12', kind: 'income', amount: 9_000_000, source: 'coconala', reference: 'c-2' });
+  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 9000, source: 'noah', reference: 'c-1' });
+  await f.operator({ action: 'entry', month: '2026-12', kind: 'income', amount: 9_000_000, source: 'noah', reference: 'c-2' });
   await f.close('2026-11', { dividend: 10_000 });
   const mine = await f.call('alice', 'GET');
   assert.equal(mine.body.person.code, code);
@@ -323,7 +323,7 @@ void test('the operator overview promises only what the worst closed month cover
   await f.member('alice');
   await f.member('bob');
   for (const [month, amount] of [['2026-09', 30_000], ['2026-10', 10_000], ['2026-11', 50_000]]) {
-    await f.operator({ action: 'entry', month, kind: 'income', amount, source: 'coconala', reference: `c-${month}` });
+    await f.operator({ action: 'entry', month, kind: 'income', amount, source: 'noah', reference: `c-${month}` });
     await f.close(month, { dividend: 10_000 });
   }
   const state = await f.call(REVIEWER, 'GET', '?state=1&target=150000');
@@ -582,7 +582,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
   const f = teikibinFixture(t);
   const person = f.sql.prepare("INSERT INTO noah_teikibin_people(id, owner_id, code, identity_key, method, verified_by, verified_at, created_at) VALUES (?, ?, ?, ?, 'bank_account', 'op', 1, 1)");
   const entry = f.sql.prepare("INSERT INTO noah_teikibin_entries(id, month, kind, amount_minor, source, reference, note, recorded_by, created_at) VALUES (?, '2026-11', 'income', ?, 'noah', ?, '', 'op', ?)");
-  const origin = f.sql.prepare("INSERT INTO noah_teikibin_entry_origins(entry_id, origin, recorded_at) VALUES (?, 'product', 1)");
+  const origin = f.sql.prepare("INSERT INTO noah_teikibin_entry_origins(entry_id, origin, confirmed_by, recorded_at) VALUES (?, 'product_price', 'op', 1)");
   const work = f.sql.prepare("INSERT INTO noah_teikibin_contributions(id, month, person_id, kind, accepted_units, unit_rate_minor, reference, recorded_by, created_at) VALUES (?, '2026-11', ?, 'judgment', 1, ?, ?, 'op', ?)");
   const codes = [];
   for (let i = 0; i < 501; i++) {
@@ -656,7 +656,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
 void test('a close resent with different content is refused; a correction links the original entry and month, the reason and the approver, and counts in a later open month', async (t) => {
   const f = teikibinFixture(t);
   await f.member('alice');
-  const income = await f.operator({ action: 'entry', month: '2026-08', kind: 'income', amount: 10_000, source: 'coconala', reference: 'coconala:order-8' });
+  const income = await f.operator({ action: 'entry', month: '2026-08', kind: 'income', amount: 10_000, source: 'noah', reference: 'noah:order-8' });
   const typo = await f.operator({ action: 'entry', month: '2026-08', kind: 'direct_cost', amount: 999, source: 'cloud', reference: 'cloud-typo' });
   assert.equal((await f.operator({ action: 'void-entry', id: typo.body.entry.id, reason: '打ち間違い' })).status, 200);
   assert.equal((await f.close('2026-08', { dividend: 10_000 })).status, 200);
@@ -688,7 +688,7 @@ void test('a close resent with different content is refused; a correction links 
   assert.equal(fixed.status, 200);
   assert.equal(fixed.body.entry.month, '2026-12');
   assert.deepEqual(fixed.body.entry.correction, {
-    originalId: income.body.entry.id, originalMonth: '2026-08', originalReference: 'coconala:order-8', reason: '8月の注文の一部返金', approvedBy: REVIEWER, approvedAt: NOW,
+    originalId: income.body.entry.id, originalMonth: '2026-08', originalReference: 'noah:order-8', reason: '8月の注文の一部返金', approvedBy: REVIEWER, approvedAt: NOW,
   });
   assert.deepEqual({ ...f.sql.prepare('SELECT * FROM noah_teikibin_corrections').get() }, {
     entry_id: fixed.body.entry.id, original_entry_id: income.body.entry.id, original_month: '2026-08', applied_month: '2026-12',

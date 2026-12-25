@@ -204,7 +204,7 @@ void test('regular delivery with the switch closed: children in the table change
       await add(call, 'parent-a', 'つき', '2021-01');
     }
     f.advance(86 * DAY); // 2026-12-05
-    await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 40_000, source: 'coconala', reference: 'order-1' });
+    await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 40_000, source: 'noah', reference: 'order-1' });
     const preview = await f.call('operator-1', 'GET', '?preview=2026-11&form=cash&reserve=0&dividend=10000');
     const closed = await f.close('2026-11', { dividend: 10_000 });
     const lines = f.sql.prepare('SELECT dividend_minor FROM noah_teikibin_lines WHERE month=? ORDER BY person_id').all('2026-11').map((row) => row.dividend_minor);
@@ -234,7 +234,7 @@ void test('regular delivery with the switch open: each counted child is one shar
   await add(call, 'parent-a', 'そら', '2024-01');
   // 登録していない親（eSIM が無い）の子は、居ない。
   f.advance(15 * DAY); // 2026-12-05
-  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 40_003, source: 'coconala', reference: 'order-1' });
+  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 40_003, source: 'noah', reference: 'order-1' });
   const preview = await f.call('operator-1', 'GET', '?preview=2026-11&form=cash&reserve=0&dividend=10000');
   assert.equal(preview.body.arkChildren, 2);
   assert.equal(preview.body.people, 2);
@@ -254,7 +254,7 @@ void test('regular delivery with the switch open: each counted child is one shar
   assert.equal(settlement.ark.length, 1);
   const [, children, arkMinor] = settlement.ark[0];
   assert.equal(children, 2);
-  assert.ok(arkMinor >= 20_000 && arkMinor <= 20_002);
+  assert.equal(arkMinor, 20_000);
   assert.equal(settlement.settlement.dividendPoolMinor, 40_003);
   assert.equal(settlement.settlement.carryOutMinor, 3);
   // 同じ締めを 2 回送っても、1 回だけ効く。

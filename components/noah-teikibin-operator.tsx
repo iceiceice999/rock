@@ -92,9 +92,9 @@ type PersonRow = { code: string; verified: boolean; method: string | null; revok
 const KIND_LABELS: Record<string, string> = { income: '入金', refund: '返金', platform_fee: '手数料', direct_cost: '実費', creator_share: '作った人の分' };
 const SOURCE_LABELS: Record<string, string> = { coconala: 'ココナラ', noah: 'Noah', cloud: 'クラウド', ai: 'AI', bank: '銀行', other: 'その他' };
 /** 入金の元（lib/noah-teikibin.ts の TEIKIBIN_ORIGINS）。入金の記録には必ず選ぶ。 */
-const ORIGIN_LABELS: Record<string, string> = { product: '製品の代金', esim: 'eSIM の利用料', trade_fee: '売り買いの手数料', gift: '寄せてもらったお金' };
-/** 入金の記録にだけ、入金の元を添える。 */
-const originField = (form: HTMLFormElement) => (field(form, 'kind') === 'income' ? { origin: field(form, 'origin') } : {});
+const ORIGIN_LABELS: Record<string, string> = { product_price: '完成した製品の代金', esim_fee: 'eSIM の利用料', title_sale_fee: '丸ごとの売り買いの手数料' };
+/** 入金の記録にだけ、入金の元と、会社の売上である事の確かめを添える。 */
+const originField = (form: HTMLFormElement) => (field(form, 'kind') === 'income' ? { origin: field(form, 'origin'), companyRevenue: field(form, 'companyRevenue') === 'on' } : {});
 const CONTRIBUTION_LABELS: Record<string, string> = { compute: '計算資源', judgment: '人の確認', referral: '紹介' };
 const STATE_LABELS: Record<string, string> = { none: '—', pending: '待ち', held: '保留', paid: '振込済み', assigned: '割当済み' };
 const yen = (value: number) => `${value.toLocaleString('ja-JP')} 円`;
@@ -526,12 +526,14 @@ export default function NoahTeikibinOperator() {
             <dl className={styles.facts}>
               {Object.entries(detail.sums).map(([kind, amount]) => <div key={kind}><dt>{KIND_LABELS[kind] ?? kind}</dt><dd>{yen(amount)}</dd></div>)}
             </dl>
+            {missing.includes('noah_teikibin_entry_origins') && <p role="alert" className={styles.warn}>新しい入金を記録する前に、drizzle/0100_noah_income_evidence.sql を DB に当ててください。費用などの記録と、今までの記録の表示は使えます。</p>}
             {!closed && (
               <form className={styles.grid} onSubmit={(event) => { event.preventDefault(); submitEntry(event.currentTarget); }}>
                 <label>種類<select name="kind">{Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>金額（円）<input name="amount" inputMode="numeric" required /></label>
                 <label>出どころ<select name="source">{Object.entries(SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>入金の元（入金の時は必ず）<select name="origin" defaultValue=""><option value="">選んでください</option>{Object.entries(ORIGIN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label><input name="companyRevenue" type="checkbox" value="on" />入金の時: 会社の売上です（本人の名義の仕事の入金・応援・寄付ではありません）</label>
                 <label>受領番号<input name="reference" required minLength={3} maxLength={120} /></label>
                 <label><NoahText text={"メモ"} /><input name="note" maxLength={200} /></label>
                 <button type="submit" disabled={busy}>記録する</button>
@@ -544,7 +546,7 @@ export default function NoahTeikibinOperator() {
                   <tr key={entry.id} className={entry.voided ? styles.voided : undefined}>
                     <td>{KIND_LABELS[entry.kind] ?? entry.kind}</td>
                     <td>{yen(entry.amountMinor)}</td>
-                    <td>{SOURCE_LABELS[entry.source] ?? entry.source}{entry.kind === 'income' && <span className={styles.sub}>{entry.origin ? ORIGIN_LABELS[entry.origin] ?? entry.origin : '入金の元は未記録'}</span>}</td>
+                    <td>{SOURCE_LABELS[entry.source] ?? entry.source}{entry.kind === 'income' && <span className={styles.sub}>{entry.origin ? ORIGIN_LABELS[entry.origin] ?? entry.origin : '種類がまだ無い'}</span>}</td>
                     <td>{entry.reference}</td>
                     <td>
                       {entry.voided ? `取り消し: ${entry.voidReason ?? ''}` : entry.note}
@@ -586,6 +588,7 @@ export default function NoahTeikibinOperator() {
                 <label>金額（円）<input name="amount" inputMode="numeric" required /></label>
                 <label>出どころ<select name="source" defaultValue={correcting.source}>{Object.entries(SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>入金の元（入金の時は必ず）<select name="origin" defaultValue={correcting.origin ?? ''}><option value="">選んでください</option>{Object.entries(ORIGIN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label><input name="companyRevenue" type="checkbox" value="on" />入金の時: 会社の売上です（本人の名義の仕事の入金・応援・寄付ではありません）</label>
                 <label>直しの番号（受領番号など）<input name="reference" required minLength={3} maxLength={120} /></label>
                 <label><NoahText text={"メモ"} /><input name="note" maxLength={200} /></label>
                 <label>理由<input name="reason" required minLength={2} maxLength={200} /></label>
