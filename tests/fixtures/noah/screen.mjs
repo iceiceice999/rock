@@ -164,7 +164,7 @@ export function screen(options = {}) {
   });
   // 画面が裏の間は読み直さない、の試験のため（試験が、hidden を書き換える）。
   context.document = { hidden:false, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(){}, removeEventListener(){}, ...options.document };
-  if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{})});
+  if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{}),querySelectorAll:options.document.querySelectorAll??(()=>[])});
   const windowEvents = new EventTarget();
   context.window = {
     localStorage: options.localStorage,
