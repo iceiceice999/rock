@@ -14,7 +14,9 @@ spec=importlib.util.spec_from_file_location('owner_example',ROOT/'examples/game/
 
 class RunnableExamples(unittest.TestCase):
     def setUp(self):
-        self.f=support.ExchangeTLS();self.f.setUp();self.addCleanup(self.f.doCleanups);self.f.now=int(time.time())
+        # The example reads the real clock, so its 90-day public fixtures must be
+        # issued now; a fixed issue date silently expired on 2026-12-08.
+        self.f=support.ExchangeTLS();self.f.start_now=int(time.time());self.f.setUp();self.addCleanup(self.f.doCleanups)
         peers={a.game.game_id:support.SimpleNamespace(asset='COIN_'+a.name.upper(),terminal_key=PublicExchangeSigner(a.game.game_authority_id,'terminal').record) for a in self.f.authorities}
         self.f.runtimes['alice'].bind_game_exchanges(peers,start_workers=False);self.workers=self.f.live_games()['alice'];self.f.server.exchange_gateway=ExchangeGateway(self.f.gateway)
         def keys(values):return [dict(asdict(k),public_key=p.b64(k.public_key)) for k in values]
