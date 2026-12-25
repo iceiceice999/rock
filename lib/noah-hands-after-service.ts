@@ -1,0 +1,43 @@
+/**
+ * 受注の後の手の、入口と見回りの組み立て（W-noah-job-fetch-3）。環境変数と D1 の読み方は lib/noah-hands-server.ts と同じ。
+ * 開いているのは、手（NOAH_HANDS）と Dove（NOAH_DOVE・手の鍵）と、続けて任せる（NOAH_STANDING）が開いている時だけ。
+ * 閉じている時は、入口は GET { open: false }・POST 404、見回りは D1 に触らない。
+ */
+import { database, requestUser } from './fund-store';
+import { createNoahHandsAfterApi, noahAfterOwnerSettled, noahAfterSweep, type AfterTell } from './noah-hands-after-api';
+import { NOAH_AFTER_NOTICE, noahAfterDesk } from './noah-hands-after-server';
+import { createNoahHandsAfterStore } from './noah-hands-after-store';
+import { noahDoveParts, noahHandsOpen } from './noah-hands-server';
+import { createNoahHandsStore } from './noah-hands-store';
+import { noahStandingService } from './noah-standing-server';
+
+function parts() {
+  if (!noahHandsOpen()) return null;
+  const db = database(), dove = noahDoveParts(db), standing = noahStandingService();
+  if (!dove || !standing.open) return null;
+  const tell: AfterTell = { now: Date.now, enqueue: standing.enqueue, notice: (owner, agentId, key) => standing.handNotice(owner, agentId, NOAH_AFTER_NOTICE, key) };
+  return { db, cipher: dove.cipher, store: createNoahHandsAfterStore({ db }), tell };
+}
+const closed = () => createNoahHandsAfterApi({ open: false, authenticate: requestUser, store: createNoahHandsAfterStore({ db: null }), cipher: null });
+
+/** 入口（/api/noah/hands/after）。 */
+export async function noahHandsAfterRoute(request: Request): Promise<Response> {
+  let service: ReturnType<typeof parts> = null;
+  try { service = parts(); } catch { service = null; }
+  if (!service) return closed()(request);
+  const { store, cipher, tell } = service;
+  return createNoahHandsAfterApi({ open: true, authenticate: requestUser, store, cipher, settled: (item, result) => noahAfterOwnerSettled(tell, item, result) })(request);
+}
+
+/** 毎分の合図から呼ぶ見回り。進めた行の数を返す。 */
+export async function sweepNoahHandsAfter(): Promise<number> {
+  const service = parts();
+  if (!service) return 0;
+  const hands = createNoahHandsStore({ db: service.db });
+  return noahAfterSweep({
+    ...service.tell, store: service.store, desk: noahAfterDesk,
+    rest: (source, now) => hands.setBrake({ id: crypto.randomUUID(), scope: `destination:${source}`, reason: 'after-unknown', setBy: 'auto', now }),
+    // 記録には、段・売り場・結果だけを出す（本人の id・文は出さない）。
+    log: (line) => console.info(JSON.stringify({ event: 'noah-hands-after', ...line })),
+  });
+}

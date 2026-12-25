@@ -1,0 +1,315 @@
+// 入金を読み戻す手（W-noah-job-fetch-3 の 1 つ目）。売り場の入金の記録と、本人の口座の着金を照らす。読むだけ。
+// 手元の記憶の中の D1 と、偽の売り場・偽の銀行だけで確かめる。実在の売り場・銀行への通信は 0。口座の番号は、どこにも入れない。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { afterFixture, sampleDesk, payArgs, handLine, reply, DDL, SOURCE, KEY, TODAY, OWNER, OTHER, AGENT, NOW, DAY } from './fixtures/noah/hands-after.mjs';
+import { NOAH_HAND_LEDGER, handArgs, handTarget, handDestination, designHands } from '../lib/noah-hands.ts';
+import { NOAH_AFTER_LIMITS, afterDigester, afterPaymentOutcome, noahAfterHandRule, reconcilePayment, validDeposit, validPayout } from '../lib/noah-hands-after.ts';
+import { createPaymentReadbackExecutor } from '../lib/noah-hands-executors.ts';
+import { createNoahHandsAfterStore } from '../lib/noah-hands-after-store.ts';
+import { setOutcome, markSent } from '../lib/noah-proposal-scoring.ts';
+
+const READBACK = (order) => handLine('earn.payment.readback', payArgs(order));
+/** 売り場の入金の記録（売上 5,000 円・手数料 1,100 円・払い出し 3,900 円）。番号は、試験用に作った文字。 */
+const PAYOUT = (over = {}) => ({ reference: 'payout-test-1', grossYen: 5000, feeYen: 1100, netYen: 3900, paidOn: '2026-12-10', ...over });
+const DEPOSIT = (over = {}) => ({ reference: 'deposit-test-1', amountYen: 3900, postedOn: '2026-12-12', ...over });
+/** Agent に届いた、手の結果の文（次の回の入力から読む）。 */
+async function results(f) {
+  await f.round(reply('say: no'));
+  return f.context().wokenBy.filter((w) => w.source === 'hand_result').map((w) => JSON.parse(w.text));
+}
+const summaryOf = (event) => JSON.parse(event.summary);
+
+void test('台帳: 入金を読み戻す手は ready・読む手。引数は source と order だけ。2 回出さない鍵は作らない', () => {
+  const entry = NOAH_HAND_LEDGER['earn.payment.readback'];
+  assert.deepEqual([entry.kind, entry.status], ['read', 'ready']);
+  assert.ok(entry.prompt.includes('Read-only') && entry.args.includes('"order"'));
+  assert.deepEqual(handArgs('earn.payment.readback', payArgs('coconala_7')), { source: SOURCE, order: 'coconala_7' });
+  assert.equal(handDestination('earn.payment.readback', payArgs()), SOURCE);
+  assert.equal(handTarget('earn.payment.readback', payArgs()), null);
+  // 知らない売り場・形の違う番号・余分な鍵（額や番号を、モデルが書き込めない）は拒む。
+  for (const bad of [
+    { source: 'other-board', order: 'coconala_1' }, { source: SOURCE, order: 'COCONALA_1' }, { source: SOURCE, order: 'coconala_01' }, { source: SOURCE, order: 'crowdworks_1' },
+    { source: SOURCE }, { order: 'coconala_1' }, { ...payArgs(), amountYen: 5000 }, { ...payArgs(), reference: 'x' }, { ...payArgs(), reconciled: true }, null, [],
+  ]) assert.equal(handArgs('earn.payment.readback', bad), null, JSON.stringify(bad));
+  assert.deepEqual(designHands(['earn.payment.readback', 'earn.sources.read']), ['earn.sources.read', 'earn.payment.readback']);
+});
+
+void test('決まり: 表にある売り場だけ通る。表に無い売り場と、機械で読まない売り場（read: none）は unknown', () => {
+  assert.equal(noahAfterHandRule('earn.payment.readback', 'coconala-requests'), 'allowed');
+  assert.equal(noahAfterHandRule('earn.payment.readback', 'crowdworks-jobs'), 'allowed');
+  assert.equal(noahAfterHandRule('earn.payment.readback', 'mercor-jobs'), 'unknown');
+  assert.equal(noahAfterHandRule('earn.payment.readback', 'elsewhere'), 'unknown');
+  // 受注の後の手でない手には、答えない（今ある決まり lib/noah-hands-rule.ts の持ち分）。
+  assert.equal(noahAfterHandRule('earn.proposal.send', 'coconala-requests'), 'unknown');
+});
+
+void test('照らし方: 額が同じで、払い出した日から 14 日の内の着金が、ちょうど 1 つの時だけ照合済み', () => {
+  const p = PAYOUT();
+  assert.deepEqual(reconcilePayment(p, [DEPOSIT()], TODAY), { state: 'reconciled', deposit: DEPOSIT() });
+  assert.deepEqual(reconcilePayment(p, [], TODAY), { state: 'waiting' });
+  // 額が 1 円でも違う・払い出しより前・14 日より後・今日より先は、合わない。
+  for (const d of [DEPOSIT({ amountYen: 3901 }), DEPOSIT({ amountYen: 5000 }), DEPOSIT({ postedOn: '2026-12-09' }), DEPOSIT({ postedOn: '2026-12-25' }), DEPOSIT({ postedOn: '2026-12-14' })]) {
+    assert.equal(reconcilePayment(p, [d], TODAY).state, 'waiting', JSON.stringify(d));
+  }
+  assert.equal(reconcilePayment(p, [DEPOSIT({ postedOn: '2026-12-24' })], '2026-12-25').state, 'reconciled');
+  assert.equal(NOAH_AFTER_LIMITS.depositDays, 14);
+  // 同じ額の着金が 2 つある時は、どちらかを決めない（付けない）。同じ番号が 2 回来た時は、1 つに数える。
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })], TODAY).state, 'ambiguous');
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT()], TODAY).state, 'reconciled');
+});
+
+void test('外から来た値は、形を確かめてから使う（売上 = 手数料 + 払い出し。暦に無い日・先の日・負の額・小数は拒む）', () => {
+  assert.deepEqual(validPayout(PAYOUT(), TODAY), PAYOUT());
+  for (const bad of [PAYOUT({ grossYen: 5001 }), PAYOUT({ netYen: 0, feeYen: 5000 }), PAYOUT({ feeYen: -1, netYen: 5001 }), PAYOUT({ grossYen: 5000.5 }), PAYOUT({ paidOn: '2026-02-30' }), PAYOUT({ paidOn: '2026-12-14' }),
+    PAYOUT({ reference: '' }), PAYOUT({ reference: 'has space' }), PAYOUT({ grossYen: '5000' }), null, 'x', 1]) assert.equal(validPayout(bad, TODAY), null, JSON.stringify(bad));
+  assert.deepEqual(validDeposit({ ...DEPOSIT(), accountNumber: 'ignored' }, TODAY), DEPOSIT());
+  for (const bad of [DEPOSIT({ amountYen: 0 }), DEPOSIT({ amountYen: 1.5 }), DEPOSIT({ postedOn: '2026-13-01' }), DEPOSIT({ postedOn: '2026-12-14' }), DEPOSIT({ reference: 'a b' }), null]) assert.equal(validDeposit(bad, TODAY), null, JSON.stringify(bad));
+});
+
+void test('銀行を読む役か、番号の印の鍵が無い時は、手がつながらない（門で unbound）。鍵の形が違う時も同じ', () => {
+  const store = createNoahHandsAfterStore({ db: null });
+  const bank = { deposits: async () => [] };
+  assert.equal(createPaymentReadbackExecutor({ store, desk: () => null, bank: null, digest: afterDigester(KEY) }), undefined);
+  assert.equal(createPaymentReadbackExecutor({ store, desk: () => null, bank, digest: null }), undefined);
+  for (const key of [undefined, '', 'cd'.repeat(31), 'zz'.repeat(32), 'CD'.repeat(32)]) assert.equal(afterDigester(key), null, String(key));
+  assert.equal(typeof createPaymentReadbackExecutor({ store, desk: () => null, bank, digest: afterDigester(KEY) }), 'function');
+});
+
+void test('1 周: 応募を送った募集の入金を読み戻すと、照合が済んだ着金が 1 行。Agent には、番号ではなく結果だけが届く', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT() } });
+  const f = await afterFixture(t, { desk });
+  f.bank.list = [DEPOSIT({ reference: 'other-1', amountYen: 12000 }), DEPOSIT()];
+  await f.round(reply(READBACK()));
+  const [row] = f.payments();
+  assert.deepEqual([row.owner_id, row.agent_id, row.source, row.order_key, row.gross_yen, row.fee_yen, row.bank_yen, row.paid_on, row.posted_on], [OWNER, AGENT, SOURCE, 'coconala_100', 5000, 1100, 3900, '2026-12-10', '2026-12-12']);
+  assert.equal(f.payments().length, 1);
+  const call = f.callsOf('earn.payment.readback')[0];
+  assert.deepEqual([call.decision, call.state, call.target_key], ['run', 'sent', null]);
+  const [event] = (await results(f)).filter((e) => e.hand === 'earn.payment.readback');
+  assert.deepEqual(summaryOf(event), { order: 'coconala_100', reconciled: true, bankYen: 3900, feeYen: 1100, grossYen: 5000, postedOn: '2026-12-12' });
+  // 着金の番号・売り場の記録の番号は、表・手の記録・出来事・ログ・モデルの入力のどこにも、そのままでは無い。
+  const everything = JSON.stringify([f.payments(), f.rows('noah_hand_calls'), f.logs, f.rt.starts.map((s) => s.prompt), event]);
+  for (const secret of ['payout-test-1', 'deposit-test-1', 'other-1']) assert.ok(!everything.includes(secret), secret);
+  assert.match(row.deposit_digest, /^[0-9a-f]{64}$/u);
+  assert.notEqual(row.deposit_digest, row.payout_digest);
+  // 本人の画面と、成果・採点へ渡す所が読む形。
+  const [paid] = await f.store.payments(OWNER);
+  assert.deepEqual(afterPaymentOutcome(paid), {
+    venue: 'coconala', source: SOURCE, postingRef: 'coconala_100', outcome: 'hired', reconciled: true,
+    income: { minor: 3900, currency: 'JPY' }, grossMinor: 5000, feeMinor: 1100, receivedOn: '2026-12-12', at: new Date(row.reconciled_at).toISOString(),
+  });
+  assert.deepEqual(await f.store.payments(OTHER), []);
+});
+
+void test('採点の台帳へ、そのまま渡せる（setOutcome の income と同じ形）', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: PAYOUT() } }) });
+  f.bank.list = [DEPOSIT()];
+  await f.round(reply(READBACK()));
+  const outcome = afterPaymentOutcome((await f.store.payments(OWNER))[0]);
+  const row = { runId: 'r1', date: '2026-12-01', venue: outcome.venue, postingRef: outcome.postingRef, category: 'csv', rubricVersion: 1, candidateId: 'c1', approach: 'a', author: 'm', meanWeighted: 1, criteria: {}, baselineMeanWeighted: null, uplift: null, agreement: null, judges: ['j1', 'j2'], split: false, chosenBy: 'score', sentAt: null, outcome: 'pending', outcomeAt: null, incomeMinor: null, currency: null };
+  const sent = markSent({ version: 1, rows: [row] }, 'r1', '2026-12-01T00:00:00Z');
+  const next = setOutcome(sent, 'r1', outcome.outcome, outcome.at, outcome.income);
+  assert.deepEqual([next.rows[0].outcome, next.rows[0].incomeMinor, next.rows[0].currency], ['hired', 3900, 'JPY']);
+});
+
+void test('同じ受注を 2 回読み戻しても、行は 1 つ。2 回目は前の結果を返すだけで、売り場も銀行も読まない', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT() } });
+  const f = await afterFixture(t, { desk });
+  f.bank.list = [DEPOSIT()];
+  await f.round(reply(READBACK()));
+  assert.deepEqual([desk.payoutReads, f.bank.reads], [1, 1]);
+  // 後から、売り場の記録と着金が変わっても、前の結果は変わらない。
+  desk.payouts.coconala_100 = PAYOUT({ grossYen: 9000, netYen: 7900 });
+  f.bank.list = [DEPOSIT({ amountYen: 7900, reference: 'deposit-test-9' })];
+  await f.round(reply(READBACK(), READBACK()));
+  assert.deepEqual([desk.payoutReads, f.bank.reads], [1, 1]);
+  assert.equal(f.payments().length, 1);
+  const events = (await results(f)).filter((e) => e.hand === 'earn.payment.readback');
+  assert.ok(events.length >= 1);
+  for (const event of events) assert.deepEqual(summaryOf(event), { order: 'coconala_100', reconciled: true, bankYen: 3900, feeYen: 1100, grossYen: 5000, postedOn: '2026-12-12' });
+});
+
+void test('同時に 2 つ来ても、行は 1 つ。どちらも同じ結果を返す', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT() } });
+  const f = await afterFixture(t, { desk });
+  f.bank.list = [DEPOSIT()];
+  const ctx = (n) => ({ ownerId: OWNER, agentId: AGENT, callId: `00000000-0000-4000-8000-00000000aa0${n}`, destination: SOURCE, level: 'none', now: f.time(), today: TODAY });
+  const out = await Promise.all([1, 2, 3].map((n) => f.box.payment(ctx(n), payArgs())));
+  assert.equal(f.payments().length, 1);
+  assert.deepEqual(new Set(out.map((o) => o.summary)).size, 1);
+  assert.ok(out.every((o) => o.state === 'sent' && JSON.parse(o.summary).reconciled === true));
+});
+
+void test('1 つの着金は、1 つの受注にだけ付く。同じ額の受注が 2 つあって着金が 1 つなら、2 つ目は付かない', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT(), coconala_101: PAYOUT({ reference: 'payout-test-2' }) } });
+  const f = await afterFixture(t, { desk, orders: ['coconala_100', 'coconala_101'] });
+  f.bank.list = [DEPOSIT()];
+  await f.round(reply(READBACK('coconala_100'), READBACK('coconala_101')));
+  assert.deepEqual(f.payments().map((r) => r.order_key), ['coconala_100']);
+  const events = (await results(f)).filter((e) => e.hand === 'earn.payment.readback').map(summaryOf);
+  assert.deepEqual(events.find((e) => e.order === 'coconala_101'), { order: 'coconala_101', reconciled: false, why: 'no_deposit' });
+  // 2 つ目の着金が入ったら、2 つ目の受注に付く（1 つ目に付いた着金は、もう使わない）。
+  f.bank.list = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2', postedOn: '2026-12-13' })];
+  await f.round(reply(READBACK('coconala_101')));
+  assert.deepEqual(f.payments().map((r) => [r.order_key, r.posted_on]), [['coconala_100', '2026-12-12'], ['coconala_101', '2026-12-13']]);
+  assert.equal(new Set(f.payments().map((r) => r.deposit_digest)).size, 2);
+  // 表の守り: 同じ着金・同じ受注・同じ売り場の記録の 2 行目は、入らない（REPLACE でも）。行は消せない・書き換えられない。
+  const [a] = f.payments();
+  for (const verb of ['INSERT INTO', 'INSERT OR REPLACE INTO', 'REPLACE INTO']) {
+    for (const over of [{ order_key: 'coconala_999', payout_digest: 'e'.repeat(64) }, { deposit_digest: 'f'.repeat(64), payout_digest: 'e'.repeat(64) }, { order_key: 'coconala_999', deposit_digest: 'f'.repeat(64) }]) {
+      const r = { ...a, id: '00000000-0000-4000-8000-0000000000ff', ...over };
+      const done = f.sql.prepare(`${verb} noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(r.id, r.owner_id, r.agent_id, r.source, r.order_key, r.payout_digest, r.deposit_digest, r.gross_yen, r.fee_yen, r.bank_yen, r.paid_on, r.posted_on, r.call_id, r.reconciled_at);
+      assert.equal(done.changes, 0, `${verb} ${JSON.stringify(over)}`);
+    }
+  }
+  assert.equal(f.payments().length, 2);
+  assert.throws(() => f.sql.prepare('DELETE FROM noah_hand_payments').run(), /append-only/u);
+  assert.throws(() => f.sql.prepare('UPDATE noah_hand_payments SET bank_yen = 1, gross_yen = 1101').run(), /append-only/u);
+  assert.throws(() => f.sql.prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at)
+    VALUES ('00000000-0000-4000-8000-0000000000fe', ?, ?, ?, 'coconala_555', ?, ?, 5000, 1000, 3900, '2026-12-10', '2026-12-12', ?, 1)`).run(OWNER, AGENT, SOURCE, '1'.repeat(64), '2'.repeat(64), a.call_id), /CHECK/u);
+});
+
+void test('同じ売り場の入金の記録を、2 つの受注に付けない。同じ額の着金が 2 つある時は、決めない', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT(), coconala_101: PAYOUT() } });
+  const f = await afterFixture(t, { desk, orders: ['coconala_100', 'coconala_101'] });
+  f.bank.list = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })];
+  await f.round(reply(READBACK('coconala_100')));
+  assert.equal(f.payments().length, 0);
+  assert.deepEqual(summaryOf((await results(f)).find((e) => e.hand === 'earn.payment.readback')), { order: 'coconala_100', reconciled: false, why: 'ambiguous' });
+  f.bank.list = [DEPOSIT()];
+  await f.round(reply(READBACK('coconala_100')));
+  f.bank.list = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })];
+  await f.round(reply(READBACK('coconala_101')));
+  assert.deepEqual(f.payments().map((r) => r.order_key), ['coconala_100']);
+  const last = (await results(f)).filter((e) => e.hand === 'earn.payment.readback').map(summaryOf).at(-1);
+  assert.deepEqual(last, { order: 'coconala_101', reconciled: false, why: 'payout_used' });
+});
+
+void test('照合が済んでいない物は、どこにも「入った」と出ない: 払い出しの前・着金の前・読めない時は、行が 0', async (t) => {
+  const desk = sampleDesk();
+  const f = await afterFixture(t, { desk, orders: ['coconala_100', 'coconala_101', 'coconala_102', 'coconala_103'] });
+  // 払い出しの前（売り場の記録が無い）。
+  await f.round(reply(READBACK('coconala_100')));
+  // 払い出しの後・着金の前。
+  desk.payouts.coconala_101 = PAYOUT();
+  await f.round(reply(READBACK('coconala_101')));
+  // 売り場の記録の形が合わない（売上と、手数料 + 払い出しが合わない）。
+  desk.payouts.coconala_102 = PAYOUT({ grossYen: 9999 });
+  await f.round(reply(READBACK('coconala_102')));
+  // 売り場が止まっている。
+  desk.payouts.coconala_103 = new Error('down');
+  await f.round(reply(READBACK('coconala_103')));
+  assert.equal(f.payments().length, 0);
+  assert.deepEqual(await f.store.payments(OWNER), []);
+  assert.deepEqual(f.callsOf('earn.payment.readback').map((c) => c.state), ['sent', 'sent', 'failed', 'failed']);
+  const events = (await results(f)).filter((e) => e.hand === 'earn.payment.readback');
+  assert.ok(events.every((e) => !/"reconciled":true/u.test(e.summary)));
+  // 銀行が読めない時・銀行が形の違う物を返した時も、行は 0。
+  desk.payouts.coconala_100 = PAYOUT({ reference: 'payout-test-4' });
+  f.bank.list = new Error('bank down');
+  f.advance(DAY + 1);
+  await f.read(['coconala_100']);
+  await f.round(reply(READBACK('coconala_100')));
+  f.bank.list = { not: 'a list' };
+  await f.round(reply(READBACK('coconala_100')));
+  f.bank.list = [{ reference: 'x', amountYen: '3900', postedOn: '2026-12-12' }, null, 'junk'];
+  await f.round(reply(READBACK('coconala_100')));
+  assert.equal(f.payments().length, 0);
+});
+
+void test('応募を送った記録が無い番号では、何も読まない（モデルが書いた番号を、そのまま信じない）。別の本人の応募も使えない', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_777: PAYOUT() } });
+  const f = await afterFixture(t, { desk });
+  f.bank.list = [DEPOSIT()];
+  await f.round(reply(READBACK('coconala_777')));
+  assert.deepEqual([desk.payoutReads, f.bank.reads, f.payments().length], [0, 0, 0]);
+  assert.equal(f.callsOf('earn.payment.readback')[0].state, 'failed');
+  // 別の本人が応募した募集。
+  const other = { ownerId: OTHER, agentId: AGENT, callId: '00000000-0000-4000-8000-00000000bb01', destination: SOURCE, level: 'none', now: f.time(), today: TODAY };
+  desk.payouts.coconala_100 = PAYOUT();
+  assert.equal((await f.box.payment(other, payArgs('coconala_100'))).state, 'failed');
+  assert.equal(f.payments().length, 0);
+});
+
+void test('門を通る: 設計に無い・委任状に無い・止めた後・ブレーキの間は、読まない。口の無い売り場は、読めないと答える', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT() } });
+  const f = await afterFixture(t, { desk, hands: ['earn.proposal.send', 'earn.payment.readback'] });
+  f.bank.list = [DEPOSIT()];
+  await f.handsStore.setBrake({ id: f.uuid(), scope: `pair:${OWNER}:${SOURCE}`, reason: 'x', setBy: 'operator', now: f.time() });
+  await f.round(reply(READBACK()));
+  await f.handsStore.clearBrake(`pair:${OWNER}:${SOURCE}`, f.time());
+  await f.handsStore.revoke(OWNER, AGENT, f.time());
+  await f.agree({ hands: ['earn.proposal.send'], destinations: ['coconala-requests'] });
+  await f.round(reply(READBACK()));
+  assert.deepEqual(f.callsOf('earn.payment.readback').map((c) => [c.decision, c.reason]), [['skip', 'brake'], ['skip', 'out_of_scope']]);
+  assert.deepEqual([desk.payoutReads, f.payments().length], [0, 0]);
+  // 口の無い売り場。
+  const g = await afterFixture(t, { deskFor: () => null });
+  await g.round(reply(READBACK()));
+  assert.equal(g.callsOf('earn.payment.readback')[0].state, 'failed');
+  assert.equal(g.payments().length, 0);
+});
+
+void test('表（0104）がまだ無い時: 例外を出さない。読む手は「準備ができていない」と答え、今ある手は前と同じに動く', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT() } });
+  const f = await afterFixture(t, { desk, ddl: false, hands: ['earn.sources.read', 'earn.proposal.send', 'earn.payment.readback'] });
+  f.bank.list = [DEPOSIT()];
+  assert.equal(await f.store.available(), false);
+  assert.deepEqual(await f.store.payments(OWNER), []);
+  await f.round(reply(READBACK(), handLine('earn.sources.read', { source: SOURCE })));
+  const [pay] = f.callsOf('earn.payment.readback');
+  assert.deepEqual([pay.decision, pay.state], ['run', 'failed']);
+  assert.equal(f.callsOf('earn.sources.read')[0].state, 'sent');
+  assert.equal(f.callsOf('earn.proposal.send')[0].state, 'sent');
+  // 表を当てた後は、そのまま動く（2 回流しても、定義は変わらない）。
+  const before = () => JSON.stringify(f.sql.prepare("SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'noah_hand_after%' OR name LIKE 'noah_hand_payments%' ORDER BY name").all());
+  f.sql.exec(DDL);
+  const once = before();
+  f.sql.exec(DDL);
+  assert.equal(before(), once);
+  assert.equal(await f.store.available(), true);
+});
+
+void test('番号の印: 鍵が違うと別の値。着金は本人ごと、売り場の記録は売り場ごとに分かれる', async () => {
+  const a = afterDigester(KEY), b = afterDigester('ab'.repeat(32));
+  const one = await a('deposit', OWNER, 'deposit-test-1');
+  assert.match(one, /^[0-9a-f]{64}$/u);
+  assert.equal(await a('deposit', OWNER, 'deposit-test-1'), one);
+  for (const other of [await b('deposit', OWNER, 'deposit-test-1'), await a('deposit', OTHER, 'deposit-test-1'), await a('payout', OWNER, 'deposit-test-1'), await a('deposit', OWNER, 'deposit-test-2')]) assert.notEqual(other, one);
+  assert.ok(NOW > 0);
+});
+
+void test('本人の画面の入口: 出る着金は、照合が済んだ物だけ。閉じている時は { open: false }・POST 404。別の本人の物は出ない', async (t) => {
+  const { createNoahHandsAfterApi } = await import('../lib/noah-hands-after-api.ts');
+  const { ownerScopeFor } = await import('../lib/owner-intent.ts');
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT(), coconala_101: PAYOUT({ reference: 'payout-test-2', grossYen: 8000, netYen: 6900 }) } });
+  const f = await afterFixture(t, { desk, orders: ['coconala_100', 'coconala_101'] });
+  f.bank.list = [DEPOSIT()];
+  // coconala_100 は照合が済む。coconala_101 は、払い出しはあるが、着金がまだ無い。
+  await f.round(reply(READBACK('coconala_100'), READBACK('coconala_101')));
+  const api = (owner, open = true) => createNoahHandsAfterApi({ open, authenticate: async () => owner, store: f.store, cipher: f.cipher, now: f.time });
+  const get = async (owner, open) => { const r = await api(owner, open)(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`)); return { status: r.status, body: await r.json() }; };
+  const mine = await get(OWNER);
+  assert.equal(mine.status, 200);
+  assert.deepEqual(mine.body, {
+    open: true, ownerScope: await ownerScopeFor(OWNER), items: [],
+    payments: [{ id: f.payments()[0].id, venue: 'ココナラの公開の募集', order: 'coconala_100', bankYen: 3900, postedOn: '2026-12-12', reconciledAt: f.payments()[0].reconciled_at }],
+  });
+  // 着金の前の額（6,900 円・8,000 円）は、どこにも出ない。
+  assert.deepEqual(mine.body.payments.map((p) => [p.order, p.bankYen]), [['coconala_100', 3900]]);
+  assert.ok(!JSON.stringify(mine.body.payments).includes('coconala_101'));
+  assert.deepEqual((await get(OTHER)).body.payments, []);
+  // 閉じている時。
+  assert.deepEqual(await get(OWNER, false), { status: 200, body: { open: false } });
+  const post = await api(OWNER, false)(new Request('https://noah.test/api/noah/hands/after', { method: 'POST', headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json' }, body: '{}' }));
+  assert.deepEqual([post.status, await post.json()], [404, { error: 'not_found' }]);
+  // Agent の番号の形が違う時・本人が確かめられない時。
+  assert.equal((await api(OWNER)(new Request('https://noah.test/api/noah/hands/after?agentId=x'))).status, 400);
+  assert.equal((await createNoahHandsAfterApi({ open: true, authenticate: async () => { throw new Error('UNAUTHORIZED'); }, store: f.store, cipher: f.cipher })(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`))).status, 401);
+  // 表がまだ無い時も、入口は例外を出さず、空の一覧を返す。
+  const g = await afterFixture(t, { ddl: false });
+  const empty = await createNoahHandsAfterApi({ open: true, authenticate: async () => OWNER, store: g.store, cipher: g.cipher, now: g.time })(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`));
+  assert.deepEqual([empty.status, (await empty.json()).payments], [200, []]);
+});

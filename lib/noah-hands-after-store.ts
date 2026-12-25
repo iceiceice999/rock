@@ -1,0 +1,170 @@
+/**
+ * 受注の後の手の保存（W-noah-job-fetch-3）。表は drizzle/0104_noah_hand_after.sql。
+ * 表がまだ無い時（本番で移行を当てる前）は、読む関数は「空」を返し、書く関数は NoahHandsUnavailable（503 setup-required）を投げる。
+ * 2 回出さない守りは、表の一意の索引でする（返信と納品は、本人・種類・売り場・受注・番号。着金は、本人と着金・本人と受注・売り場と入金の記録）。
+ * 置くのは、文の暗号と、番号の HMAC だけ。相手の文・返信の文・納品物・生の番号を、暗号でない形で置かない。
+ */
+import { NOAH_AFTER_LIMITS as L, AFTER_KIND_HAND, type AfterItemState, type AfterKind, type AfterWay, type AfterWhy } from './noah-hands-after.ts';
+import { NoahHandsUnavailable } from './noah-hands-store.ts';
+
+const missing = (error: unknown) => error instanceof Error && /no such table: noah_(?:hand_|mandates)/u.test(error.message);
+async function read<T>(work: () => Promise<T>, empty: T): Promise<T> {
+  try { return await work(); } catch (error) { if (missing(error)) return empty; throw error; }
+}
+async function write<T>(work: () => Promise<T>): Promise<T> {
+  try { return await work(); } catch (error) { if (missing(error)) throw new NoahHandsUnavailable(); throw error; }
+}
+type Row = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
+const rows = async (statement: D1PreparedStatement) => ((await statement.all<Row>()).results ?? []) as Row[];
+
+export type AfterItemRef = { callId: string; ownerId: string; agentId: string; runId: string; seq: number; kind: AfterKind; source: string; order: string; item: string };
+export type AfterItemRow = AfterItemRef & { way: AfterWay; why: AfterWhy | null; cipher: string | null; sha256: string; state: AfterItemState; checks: number; checkAfter: number | null; createdAt: number; expiresAt: number };
+const ITEM = `i.call_id, i.owner_id, i.agent_id, c.run_id, c.seq, i.kind, i.source, i.order_key, i.item_key, i.way, i.why, i.payload_cipher, i.payload_sha256, i.state, i.checks, i.check_after, i.created_at, i.expires_at`;
+const FROM_ITEM = 'FROM noah_hand_after_items i JOIN noah_hand_calls c ON c.id = i.call_id';
+const itemOf = (r: Row): AfterItemRow => ({
+  callId: str(r.call_id), ownerId: str(r.owner_id), agentId: str(r.agent_id), runId: str(r.run_id), seq: Number(r.seq), kind: r.kind === 'delivery' ? 'delivery' : 'reply',
+  source: str(r.source), order: str(r.order_key), item: str(r.item_key), way: r.way === 'auto' ? 'auto' : 'owner', why: typeof r.why === 'string' ? r.why as AfterWhy : null,
+  cipher: typeof r.payload_cipher === 'string' ? r.payload_cipher : null, sha256: str(r.payload_sha256), state: str(r.state) as AfterItemState,
+  checks: Number(r.checks), checkAfter: r.check_after === null || r.check_after === undefined ? null : Number(r.check_after), createdAt: Number(r.created_at), expiresAt: Number(r.expires_at),
+});
+/** 生きている委任状があり、その売り場に掛かっているブレーキが無い（本人の一覧に出す前と、本人の答えを受ける前に見る）。bind は now の 1 つ。 */
+const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
+    WHERE c.id = noah_hand_after_items.call_id AND c.owner_id = noah_hand_after_items.owner_id AND m.revoked_at IS NULL AND m.expires_at > ?
+      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
+        AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
+
+export type AfterPayment = {
+  id: string; ownerId: string; agentId: string; source: string; order: string; grossYen: number; feeYen: number; bankYen: number; paidOn: string; postedOn: string; reconciledAt: number;
+};
+const PAYMENT = 'id, owner_id, agent_id, source, order_key, gross_yen, fee_yen, bank_yen, paid_on, posted_on, reconciled_at';
+const paymentOf = (r: Row): AfterPayment => ({
+  id: str(r.id), ownerId: str(r.owner_id), agentId: str(r.agent_id), source: str(r.source), order: str(r.order_key), grossYen: Number(r.gross_yen), feeYen: Number(r.fee_yen),
+  bankYen: Number(r.bank_yen), paidOn: str(r.paid_on), postedOn: str(r.posted_on), reconciledAt: Number(r.reconciled_at),
+});
+
+export type NoahHandsAfterStore = ReturnType<typeof createNoahHandsAfterStore>;
+export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefined }) {
+  const db = () => { if (!deps.db) throw new NoahHandsUnavailable(); return deps.db; };
+  const readDb = () => deps.db ?? null;
+
+  return {
+    /** 表（0104）があるか。 */
+    async available(): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      return read(async () => { await d.prepare('SELECT 1 FROM noah_hand_after_items LIMIT 1').first(); await d.prepare('SELECT 1 FROM noah_hand_payments LIMIT 1').first(); return true; }, false);
+    },
+    /** その本人が、その売り場のその募集に、応募を送った記録があるか（受注の番号は、この記録がある番号だけ）。 */
+    async proposalSent(ownerId: string, source: string, order: string): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      return read(async () => !!await d.prepare(`SELECT 1 AS found FROM noah_hand_calls WHERE owner_id = ? AND hand = 'earn.proposal.send' AND destination = ? AND target_key = ? AND state = 'sent' LIMIT 1`)
+        .bind(ownerId, source, order).first(), false);
+    },
+    // ---------------- 返信と納品 ----------------
+    /** 直前の 24 時間に、その本人のその Agent が出した数（種類ごと。送らなかった物・本人が送らないと決めた物も数える）。 */
+    async count(ownerId: string, agentId: string, kind: AfterKind, since: number): Promise<number> {
+      const d = readDb(); if (!d) return 0;
+      return read(async () => Number((await d.prepare('SELECT count(*) AS n FROM noah_hand_after_items WHERE owner_id = ? AND agent_id = ? AND kind = ? AND created_at > ?').bind(ownerId, agentId, kind, since).first<Row>())?.n ?? 0), 0);
+    },
+    /**
+     * 1 件を足す。手の記録が claimed で、その手の行の時だけ。同じ鍵（本人・種類・売り場・受注・番号）がもう在れば、足さない（false）。
+     * 数の上限も、同じ 1 つの文で見る（同時に来ても、上限を超えて入らない）。
+     */
+    async add(input: { callId: string; kind: AfterKind; source: string; order: string; item: string; way: AfterWay; why: AfterWhy | null; payloadCipher: string; payloadSha256: string; state: 'sending' | 'waiting_owner'; now: number; perDay: number }): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_after_items (call_id, owner_id, agent_id, kind, source, order_key, item_key, way, why, payload_cipher, payload_sha256, state, checks, check_after, created_at, expires_at)
+        SELECT c.id, c.owner_id, c.agent_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ? FROM noah_hand_calls c WHERE c.id = ? AND c.state = 'claimed' AND c.hand = ? AND c.destination = ?
+          AND (SELECT count(*) FROM noah_hand_after_items n WHERE n.owner_id = c.owner_id AND n.agent_id = c.agent_id AND n.kind = ? AND n.created_at > ?) < ?
+        ON CONFLICT DO NOTHING`).bind(input.kind, input.source, input.order, input.item, input.way, input.why, input.payloadCipher, input.payloadSha256, input.state, input.now, input.now + L.ownerWaitMs,
+        input.callId, AFTER_KIND_HAND[input.kind], input.source, input.kind, input.now - 86_400_000, input.perDay).run()) > 0);
+    },
+    /** 終わりの状態へ進める（1 回だけ）。文の暗号は消す。進めた時 true。 */
+    async finish(callId: string, from: readonly AfterItemState[], to: 'sent' | 'failed' | 'declined' | 'expired', now: number): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET state = ?, payload_cipher = NULL, check_after = NULL, finished_at = ? WHERE call_id = ? AND state IN (${from.map(() => '?').join(', ')})`)
+        .bind(to, now, callId, ...from).run()) > 0);
+    },
+    /** 結果が分からない物にする（送り直さない）。checkAfter に、売り場の記録で確かめてよい時刻を置く。 */
+    async markUnknown(callId: string, checkAfter: number | null): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET state = 'unknown', check_after = ? WHERE call_id = ? AND state = 'sending'`).bind(checkAfter, callId).run()) > 0);
+    },
+    /** 本人が送る一覧へ回す（Noah は、もう送らない）。why に理由の印を置く。 */
+    async toOwner(callId: string, from: readonly AfterItemState[], why: AfterWhy): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET state = 'waiting_owner', why = ?, check_after = NULL WHERE call_id = ? AND payload_cipher IS NOT NULL AND state IN (${from.map(() => '?').join(', ')})`)
+        .bind(why, callId, ...from).run()) > 0);
+    },
+    /** 確かめた回数を進める。3 回目の後は、もう確かめない（checkAfter が null）。 */
+    async checked(callId: string, checks: number, checkAfter: number | null): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET checks = ?, check_after = ? WHERE call_id = ? AND state = 'unknown' AND checks < ?`).bind(checks, checkAfter, callId, checks).run()) > 0);
+    },
+    async item(callId: string): Promise<AfterItemRow | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => { const r = await d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.call_id = ?`).bind(callId).first<Row>(); return r ? itemOf(r) : null; }, null);
+    },
+    /** 本人が送るのを待っている物（生きている委任状の分だけ。止めた後・ブレーキの間は出さない）。 */
+    async ownerWaiting(ownerId: string, agentId: string, now: number): Promise<AfterItemRow[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await rows(d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.owner_id = ? AND i.agent_id = ? AND i.state = 'waiting_owner' AND i.expires_at > ?
+        AND ${LIVE.replaceAll('noah_hand_after_items', 'i')} ORDER BY i.created_at, i.call_id LIMIT ?`).bind(ownerId, agentId, now, now, L.ownerRows))).map(itemOf), []);
+    },
+    /** 本人の「送った」「送らない」。待っている本人の行だけ、1 回だけ進む。進めた時、その行。 */
+    async ownerReport(ownerId: string, agentId: string, callId: string, result: 'sent' | 'declined', now: number): Promise<AfterItemRow | null> {
+      return write(async () => {
+        const d = db();
+        const r = await d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.call_id = ? AND i.owner_id = ? AND i.agent_id = ?`).bind(callId, ownerId, agentId).first<Row>();
+        if (!r) return null;
+        const moved = await d.prepare(`UPDATE noah_hand_after_items SET state = ?, payload_cipher = NULL, check_after = NULL, finished_at = ? WHERE call_id = ? AND owner_id = ? AND agent_id = ? AND state = 'waiting_owner' AND expires_at > ?`)
+          .bind(result, now, callId, ownerId, agentId, now).run();
+        return changes(moved) > 0 ? itemOf(r) : null;
+      });
+    },
+    /** 見回りで見る物: 期限を過ぎた待ち・送っている途中のまま残った物・確かめる時刻が来た物。 */
+    async due(now: number): Promise<{ expired: AfterItemRow[]; stale: AfterItemRow[]; checks: AfterItemRow[]; lapsed: AfterItemRow[] }> {
+      const d = readDb(); const none = { expired: [], stale: [], checks: [], lapsed: [] };
+      if (!d) return none;
+      return read(async () => ({
+        expired: (await rows(d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.state = 'waiting_owner' AND i.expires_at <= ? ORDER BY i.expires_at LIMIT ?`).bind(now, L.sweepRows))).map(itemOf),
+        stale: (await rows(d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.state = 'sending' AND i.created_at <= ? ORDER BY i.created_at LIMIT ?`).bind(now - L.sendingStaleMs, L.sweepRows))).map(itemOf),
+        checks: (await rows(d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.state = 'unknown' AND i.check_after IS NOT NULL AND i.check_after <= ? AND i.checks < 3 ORDER BY i.check_after LIMIT ?`).bind(now, L.sweepRows))).map(itemOf),
+        // 確かめ切れなかった物は、期限の後に、文の暗号だけを消す（結果が分からない、という記録は残す）。
+        lapsed: (await rows(d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.state = 'unknown' AND i.payload_cipher IS NOT NULL AND i.expires_at <= ? ORDER BY i.expires_at LIMIT ?`).bind(now, L.sweepRows))).map(itemOf),
+      }), none);
+    },
+    /** 送っている途中のまま残った行（受ける途中で落ちた）を、結果が分からない物にする。送り直さない。 */
+    async staleToUnknown(callId: string, now: number): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET state = 'unknown', check_after = ? WHERE call_id = ? AND state = 'sending' AND created_at <= ?`).bind(now, callId, now - L.sendingStaleMs).run()) > 0);
+    },
+    async dropLapsed(callId: string, now: number): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET payload_cipher = NULL, check_after = NULL, finished_at = ? WHERE call_id = ? AND state = 'unknown' AND expires_at <= ?`).bind(now, callId, now).run()) > 0);
+    },
+    // ---------------- 照合が済んだ着金 ----------------
+    async payment(ownerId: string, source: string, order: string): Promise<AfterPayment | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => { const r = await d.prepare(`SELECT ${PAYMENT} FROM noah_hand_payments WHERE owner_id = ? AND source = ? AND order_key = ?`).bind(ownerId, source, order).first<Row>(); return r ? paymentOf(r) : null; }, null);
+    },
+    /** もう別の受注に付いた着金の印（本人の分）と、もう使った売り場の入金の記録の印。 */
+    async used(ownerId: string, source: string, input: { deposits: readonly string[]; payout: string }): Promise<{ deposits: Set<string>; payout: boolean }> {
+      const d = readDb(); const none = { deposits: new Set<string>(), payout: false };
+      if (!d) return none;
+      return read(async () => {
+        const taken = new Set<string>();
+        for (const digest of input.deposits.slice(0, 200)) {
+          if (await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND deposit_digest = ? LIMIT 1').bind(ownerId, digest).first()) taken.add(digest);
+        }
+        return { deposits: taken, payout: !!await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE source = ? AND payout_digest = ? LIMIT 1').bind(source, input.payout).first() };
+      }, none);
+    },
+    /** 照合が済んだ着金を 1 つ足す。受注・着金・売り場の記録のどれかが、もう在れば足さない（false）。 */
+    async addPayment(p: Omit<AfterPayment, 'reconciledAt'> & { payoutDigest: string; depositDigest: string; callId: string; now: number }): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+        .bind(p.id, p.ownerId, p.agentId, p.source, p.order, p.payoutDigest, p.depositDigest, p.grossYen, p.feeYen, p.bankYen, p.paidOn, p.postedOn, p.callId, p.now).run()) > 0);
+    },
+    /** 本人の、照合が済んだ着金（新しい順）。本人の画面と、成果・採点へ渡す所が読む。 */
+    async payments(ownerId: string, options: { agentId?: string; since?: number; limit?: number } = {}): Promise<AfterPayment[]> {
+      const d = readDb(); if (!d) return [];
+      const where = `${options.agentId === undefined ? '' : ' AND agent_id = ?'}${options.since === undefined ? '' : ' AND reconciled_at > ?'}`;
+      const args = [ownerId, ...(options.agentId === undefined ? [] : [options.agentId]), ...(options.since === undefined ? [] : [options.since]), Math.min(Math.max(options.limit ?? L.paymentRows, 1), 500)];
+      return read(async () => (await rows(d.prepare(`SELECT ${PAYMENT} FROM noah_hand_payments WHERE owner_id = ?${where} ORDER BY reconciled_at DESC, id DESC LIMIT ?`).bind(...args))).map(paymentOf), []);
+    },
+  };
+}

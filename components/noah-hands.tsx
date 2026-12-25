@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
+import NoahHandsAfter, { NOAH_AFTER_HAND_NAMES } from './noah-hands-after';
 import styles from './noah-standing.module.css';
 
 type Level = 'none' | 'contact' | 'payout' | 'document';
@@ -189,6 +190,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <p className={styles.body}><code style={{ overflowWrap: 'anywhere' }} data-device-key="">{deviceKey}</code></p>
       </output>}
     </div>}
+    {hands.some(name => NOAH_AFTER_HAND_NAMES.includes(name)) && <NoahHandsAfter personalAgentId={personalAgentId} />}
     {!!view.calls.length && <>
       <h5>{t('手の記録')}</h5>
       <ul className={styles.rows}>{view.calls.map(call => <li key={call.id} className={styles.row} data-hand-state={call.state}>

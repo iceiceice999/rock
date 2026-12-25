@@ -69,7 +69,11 @@ export const NOAH_HAND_LEDGER: Readonly<Record<HandName, HandEntry>> = Object.fr
   },
   'earn.reply.send': { kind: 'send', status: 'planned', label: '返信を送る', summary: '依頼者への返信（予定。まだ使えません）。', prompt: '', args: '' },
   'earn.delivery.submit': { kind: 'send', status: 'planned', label: '納品する', summary: '納品物を送る（予定。まだ使えません）。', prompt: '', args: '' },
-  'earn.payment.readback': { kind: 'read', status: 'planned', label: '入金を読み戻す', summary: '入金を読み戻す（予定。まだ使えません）。', prompt: '', args: '' },
+  'earn.payment.readback': {
+    kind: 'read', status: 'ready', label: '入金を読み戻す', summary: '受注 1 つについて、売り場の入金の記録と、口座の着金を照らします。読むだけで、お金は動かしません。',
+    prompt: 'Check one order: read the venue payout record and the owner bank deposit, and reconcile them. Read-only. Money is never moved. The next run receives whether the deposit was reconciled.',
+    args: '{"source":"<source id>","order":"<posting id you proposed to>"}',
+  },
 });
 export const NOAH_HAND_NAMES = Object.keys(NOAH_HAND_LEDGER) as HandName[];
 export const isHandName = (value: unknown): value is HandName => typeof value === 'string' && Object.hasOwn(NOAH_HAND_LEDGER, value);
@@ -206,6 +210,8 @@ export function handArgs(hand: unknown, value: unknown): HandArgs | null {
     if (!['contact', 'payout', 'document'].includes(value.level as string)) return null;
     return { destination: value.destination, level: value.level as RegistrationStartArgs['level'] };
   }
+  // 受注の後の 3 つの手（入金を読み戻す・返信・納品）。形は、下の afterHandArgs。
+  if (isAfterHand(hand)) return afterHandArgs(hand, value);
   // earn.proposal.send
   if (!exactKeys(value, ['source', 'posting', 'offer', 'priceYen', 'dueOn', 'text'])) return null;
   const { source, posting, offer, priceYen, dueOn, text } = value;
@@ -228,6 +234,7 @@ export function handDestination(hand: HandName, args: HandArgs): string {
 export function handTarget(hand: HandName, args: HandArgs): { destination: string; targetKey: string } | null {
   if (handKind(hand) === 'read') return null;
   if (hand === 'registration.start') { const a = args as RegistrationStartArgs; return { destination: a.destination, targetKey: a.destination }; }
+  if (isAfterHand(hand)) return afterHandTarget(hand, args as AfterHandArgs);
   const a = args as ProposalSendArgs;
   return { destination: a.source, targetKey: a.posting };
 }
@@ -243,6 +250,52 @@ function canonical(value: unknown): unknown {
 }
 export async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ---------------- 受注の後の手（入金を読み戻す・返信・納品。W-noah-job-fetch-3） ----------------
+export type AfterHandName = 'earn.payment.readback' | 'earn.reply.send' | 'earn.delivery.submit';
+export const isAfterHand = (hand: unknown): hand is AfterHandName => hand === 'earn.payment.readback' || hand === 'earn.reply.send' || hand === 'earn.delivery.submit';
+/**
+ * order は受注の番号。応募した募集の番号と同じ物を使う（売り場の表の posting の形。応募から着金まで、1 つの仕事を 1 つの番号で追う）。
+ * message は相手の文の番号（売り場が付けた番号）。version は納品物の版（直したら、次の番号）。
+ */
+export type PaymentReadbackArgs = { source: string; order: string };
+export type ReplySendArgs = { source: string; order: string; message: string; text: string };
+export type DeliverySubmitArgs = { source: string; order: string; version: number; text: string };
+export type AfterHandArgs = PaymentReadbackArgs | ReplySendArgs | DeliverySubmitArgs;
+/** 文の長さと版の上限（候補）。 */
+export const NOAH_AFTER_ARG_LIMITS = Object.freeze({ replyMaxChars: 2000, deliveryMaxChars: 8000, versionMax: 99 });
+/** 相手の文の番号。2 回出さない鍵に入るので、決まった形だけ（合わない物は、直さずに拒む）。 */
+const AFTER_MESSAGE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/u;
+function afterHandArgs(hand: AfterHandName, value: Record<string, unknown>): AfterHandArgs | null {
+  const { source, order } = value;
+  // 募集を読める売り場（応募の手が出せる売り場）だけ。受注の番号は、その売り場の募集の番号の形だけ。
+  if (typeof source !== 'string' || !Object.hasOwn(NOAH_HAND_SOURCES, source)) return null;
+  if (typeof order !== 'string' || !NOAH_HAND_SOURCES[source].posting.test(order)) return null;
+  if (hand === 'earn.payment.readback') return exactKeys(value, ['source', 'order']) ? { source, order } : null;
+  const text = value.text;
+  if (typeof text !== 'string' || !text.trim()) return null;
+  if (hand === 'earn.reply.send') {
+    if (!exactKeys(value, ['source', 'order', 'message', 'text'])) return null;
+    if (typeof value.message !== 'string' || !AFTER_MESSAGE.test(value.message) || chars(text) > NOAH_AFTER_ARG_LIMITS.replyMaxChars) return null;
+    return { source, order, message: value.message, text };
+  }
+  // earn.delivery.submit
+  if (!exactKeys(value, ['source', 'order', 'version', 'text'])) return null;
+  const version = value.version;
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1 || version > NOAH_AFTER_ARG_LIMITS.versionMax || chars(text) > NOAH_AFTER_ARG_LIMITS.deliveryMaxChars) return null;
+  return { source, order, version, text };
+}
+/** 受注の後の手の、2 回出さない鍵の中の番号。返信は相手の文の番号、納品は納品物の版。入金は鍵を作らない（読むだけ）。 */
+export function afterItemKey(hand: AfterHandName, args: AfterHandArgs): string | null {
+  if (hand === 'earn.reply.send') return (args as ReplySendArgs).message;
+  if (hand === 'earn.delivery.submit') return String((args as DeliverySubmitArgs).version);
+  return null;
+}
+/** 返信は（受注の番号・相手の文の番号）、納品は（受注の番号・納品物の版）。同じ鍵の 2 回目は、門が前の結果を返す。 */
+function afterHandTarget(hand: AfterHandName, args: AfterHandArgs): { destination: string; targetKey: string } | null {
+  const item = afterItemKey(hand, args);
+  return item === null ? null : { destination: args.source, targetKey: `${args.order}:${hand === 'earn.reply.send' ? 'm' : 'v'}:${item}` };
 }
 
 // ---------------- 設計の手 ----------------

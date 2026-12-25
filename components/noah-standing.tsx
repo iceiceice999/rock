@@ -50,6 +50,7 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'hands:proposal': return '応募の文ができました。募集の頁を開いて、送ってください。';
     case 'hands:brake': return '同じ相手で失敗か結果不明が続いたので、その相手への手を止めました。';
     case 'hands:ask': return '聞かずに進められない手を見送りました。手の記録を見てください。範囲を広げる時は、委任状を出し直してください。';
+    case 'hands:after': return 'あなたが送る返信か納品があります。「続けて任せる」の中の一覧を見てください。';
     default: return null;
   }
 }

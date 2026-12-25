@@ -5020,3 +5020,56 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
+
+// 受注の後の手（入金を読み戻す・返信・納品。W-noah-job-fetch-3）。DDL は drizzle/0104_noah_hand_after.sql。文は暗号だけ、番号は HMAC だけを置く。
+export const noahHandAfterItems = sqliteTable('noah_hand_after_items', {
+  callId: text('call_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  kind: text('kind').notNull(),
+  source: text('source').notNull(),
+  orderKey: text('order_key').notNull(),
+  itemKey: text('item_key').notNull(),
+  way: text('way').notNull(),
+  why: text('why'),
+  payloadCipher: text('payload_cipher'),
+  payloadSha256: text('payload_sha256').notNull(),
+  state: text('state').notNull(),
+  checks: integer('checks').notNull().default(0),
+  checkAfter: integer('check_after'),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  finishedAt: integer('finished_at'),
+}, (t) => [
+  uniqueIndex('noah_hand_after_items_key').on(t.ownerId, t.kind, t.source, t.orderKey, t.itemKey),
+  index('noah_hand_after_items_owner').on(t.ownerId, t.agentId, t.state, t.createdAt),
+  index('noah_hand_after_items_due').on(t.state, t.expiresAt),
+  check('noah_hand_after_items_kind', sql`${t.kind} IN ('reply', 'delivery')`),
+  check('noah_hand_after_items_way', sql`${t.way} IN ('auto', 'owner')`),
+  check('noah_hand_after_items_state', sql`${t.state} IN ('sending', 'waiting_owner', 'sent', 'failed', 'unknown', 'declined', 'expired')`),
+  check('noah_hand_after_items_checks', sql`${t.checks} BETWEEN 0 AND 3`),
+]);
+
+export const noahHandPayments = sqliteTable('noah_hand_payments', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  source: text('source').notNull(),
+  orderKey: text('order_key').notNull(),
+  payoutDigest: text('payout_digest').notNull(),
+  depositDigest: text('deposit_digest').notNull(),
+  grossYen: integer('gross_yen').notNull(),
+  feeYen: integer('fee_yen').notNull(),
+  bankYen: integer('bank_yen').notNull(),
+  paidOn: text('paid_on').notNull(),
+  postedOn: text('posted_on').notNull(),
+  callId: text('call_id').notNull(),
+  reconciledAt: integer('reconciled_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_hand_payments_order').on(t.ownerId, t.source, t.orderKey),
+  uniqueIndex('noah_hand_payments_deposit').on(t.ownerId, t.depositDigest),
+  uniqueIndex('noah_hand_payments_payout').on(t.source, t.payoutDigest),
+  index('noah_hand_payments_owner').on(t.ownerId, t.reconciledAt),
+  check('noah_hand_payments_sum', sql`${t.grossYen} = ${t.feeYen} + ${t.bankYen}`),
+  check('noah_hand_payments_days', sql`${t.postedOn} >= ${t.paidOn}`),
+]);

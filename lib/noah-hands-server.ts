@@ -25,6 +25,9 @@ import { noahReviewerAccess } from './noah-reviewer';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
+import { noahAfterHandRule } from './noah-hands-after';
+import { noahAfterExecutors } from './noah-hands-after-server';
+import { isAfterHand } from './noah-hands';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
 
@@ -35,6 +38,8 @@ export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
 const day = () => new Date().toISOString().slice(0, 10);
 /** 相手の決まり。登録先の段（known）を渡すと、本人確認の書類が要る登録は、いつも本人に渡る。 */
 const ruleFor = (known: readonly { id: string; level: HandLevel }[]) => (hand: HandName, destination: string) => noahHandRule(hand, destination, day(), known.find((d) => d.id === destination)?.level);
+/** 受注の後の 3 つの手（入金を読み戻す・返信・納品）は、その手の決まり（lib/noah-hands-after.ts）で見る。ほかの手は、今までどおり。 */
+const ruleWithAfter = (known: readonly { id: string; level: HandLevel }[]) => (hand: HandName, destination: string) => (isAfterHand(hand) ? noahAfterHandRule(hand, destination) : ruleFor(known)(hand, destination));
 /** Dove（応募を本人のパソコンへ渡す）の部品。どれかが欠けたら null。 */
 export function noahDoveParts(db: D1Database) {
   if (!noahHandsOpen() || config().NOAH_DOVE !== 'on') return null;
@@ -92,10 +97,17 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   return createNoahHandsRunner({
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
     // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
-    rule: ruleFor(known),
+    rule: ruleWithAfter(known),
     rewardOrder: (owner) => noahRewardOrder(owner, db),
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
+      // 受注の後の手（W-noah-job-fetch-3）。応募の手と同じく、NOAH_DOVE が開いていて、手の鍵が正しい時だけつながる。
+      ...(dove ? noahAfterExecutors({
+        db, cipher: dove.cipher, key: config().NOAH_HANDS_KEY, hands: createNoahHandsStore({ db }),
+        agents: { get: async (owner, id) => { const record = await personalAgents(db).get(owner, id); return record ? { plan: record.noahAutomation.value as unknown as Record<string, unknown> } : null; } },
+        // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
+        notice: async (owner, agentId, code, key) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().handNotice(owner, agentId, code, key); },
+      }) : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       'registration.start': createRegistrationExecutor({
         providers, start: registrationStart(providers, runtime),

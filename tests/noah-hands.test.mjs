@@ -29,8 +29,9 @@ const passing = (over = {}) => {
   };
 };
 
-void test('台帳: ready は 3 つ、planned は 3 つ。planned と台帳に無い手の引数は null', () => {
-  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send']);
+// W-noah-job-fetch-3 で、入金を読み戻す手が ready になった（前は ready 3 つ・planned 3 つ）。形の合わない引数が null になる事は、前と同じ。
+void test('台帳: ready は 4 つ、planned は 2 つ。planned と台帳に無い手・形の合わない引数は null', () => {
+  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.payment.readback']);
   for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'earn.payment.readback', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
 });
 

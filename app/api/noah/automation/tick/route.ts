@@ -2,6 +2,7 @@ import { tickRevenue } from '@/lib/eve-revenue-server';
 import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
 import { sweepNoahHandDispatches } from '@/lib/noah-hands-device-server';
+import { sweepNoahHandsAfter } from '@/lib/noah-hands-after-service';
 import { noahPortDayNotices } from '@/lib/noah-port-day-server';
 import { noahPushService } from '@/lib/noah-push-server';
 import { noahScheduleService } from '@/lib/noah-cloud-server';
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
   const standing = await Promise.resolve().then(() => noahStandingService().tick()).catch(() => null);
   // Dove の箱（task 350）。期限を過ぎた応募を閉じる。閉じている時は D1 に触らない。
   await Promise.resolve().then(() => sweepNoahHandDispatches()).catch(() => null);
+  // 受注の後の手（W-noah-job-fetch-3）。期限を過ぎた待ちを閉じ、結果が分からない物を売り場の記録で確かめる。閉じている時は D1 に触らない。返事の形は変えない。
+  await Promise.resolve().then(() => sweepNoahHandsAfter()).catch(() => null);
   // 任せ方（task 298）。前の日の「知らせる」が 20 件を超えた人へ「ほか n 件」を 1 回。閉じている時は D1 に触らず { disabled: true }。
   // 返事の形は変えない（tests/noah-standing-server.test.mjs）。
   await Promise.resolve().then(async () => { await noahTrustService().tick(); }).catch(() => null);
