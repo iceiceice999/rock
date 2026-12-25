@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { afterFixture, sampleDesk, replyArgs, deliveryArgs, handLine, reply, proposal, SAMPLE_VENUE, SOURCE, OWNER, OTHER, AGENT, MIN, HOUR } from './fixtures/noah/hands-after.mjs';
+import { afterFixture, sampleDesk, payArgs, replyArgs, deliveryArgs, handLine, reply, proposal, SAMPLE_VENUE, SOURCE, OWNER, OTHER, AGENT, MIN, HOUR } from './fixtures/noah/hands-after.mjs';
 import { NOAH_AFTER_LIMITS } from '../lib/noah-hands-after.ts';
 import { createNoahHandsAfterApi, noahAfterSweep } from '../lib/noah-hands-after-api.ts';
 import { noahAfterExecutors, noahAfterAcceptanceReadable } from '../lib/noah-hands-after-server.ts';
@@ -191,4 +191,66 @@ void test('合格の条件を機械で読めない時: 本人に 1 回だけ知�
   assert.equal(noahAfterAcceptanceReadable(plan), false);
   assert.equal(noahAfterAcceptanceReadable({ acceptance: '「変更の一覧」と「整えた表」を含む' }), true);
   for (const none of [undefined, {}, { acceptance: '' }, { acceptance: 5 }]) assert.equal(noahAfterAcceptanceReadable(none), false);
+});
+
+// ---------------- 続いた失敗は、応募だけで数える（合わせる時の決め 3 番） ----------------
+const PAYBACK = handLine('earn.payment.readback', payArgs());
+const ALL = [...HANDS.filter((hand) => hand !== 'earn.delivery.submit'), 'earn.payment.readback'];
+async function propose(f, order, state) {
+  f.advance(MIN);
+  await f.read([order]);
+  f.box.proposal = state;
+  await f.round(reply(handLine('earn.proposal.send', proposal(order))));
+  f.box.proposal = 'sent';
+  assert.equal(f.callsOf('earn.proposal.send').at(-1).state, state);
+}
+async function turn(f, ...lines) { f.advance(MIN); await f.round(reply(...lines)); }
+
+void test('応募の失敗の間に、入金の読み戻し・読む手・返信の結果が何回入っても、応募の続いた失敗は 3 回で止まる', async (t) => {
+  for (const between of [[PAYBACK], [PAYBACK, PAYBACK, PAYBACK, PAYBACK], [READ], [REPLY('coconala_100')], [PAYBACK, READ]]) {
+    const f = await sample(t, new Set(), { hands: ALL });
+    // 払い出しの記録がまだ無いので、入金の読み戻しは sent（理由の印だけ）で返る。
+    await propose(f, 'coconala_501', 'failed');
+    await turn(f, ...between);
+    await propose(f, 'coconala_502', 'unknown');
+    assert.deepEqual(brakesOf(f), []);
+    await turn(f, ...between.filter((line) => line !== REPLY('coconala_100')));
+    assert.ok(f.rows('noah_hand_calls', "hand <> 'earn.proposal.send'").every((c) => c.decision === 'skip' || c.state === 'sent'));
+    await propose(f, 'coconala_503', 'failed');
+    assert.deepEqual(brakesOf(f), [`pair:${OWNER}:${SOURCE}`]);
+    assert.deepEqual(f.rows('noah_hand_brakes').map((b) => b.reason), ['harm-streak']);
+  }
+});
+
+void test('続きを切るのは、応募の成功だけ。ほかの手の失敗は、応募の失敗に足さない（読めない入金の記録 1 回で、応募を止めない）', async (t) => {
+  const f = await sample(t, new Set(), { hands: ALL });
+  await propose(f, 'coconala_501', 'failed');
+  await propose(f, 'coconala_502', 'failed');
+  await propose(f, 'coconala_503', 'sent');
+  await propose(f, 'coconala_504', 'failed');
+  await propose(f, 'coconala_505', 'failed');
+  // 売り場が、形の合わない入金の記録を返した（failed）。
+  f.desk.payouts.coconala_100 = { broken: true };
+  await turn(f, PAYBACK);
+  assert.equal(f.callsOf('earn.payment.readback').at(-1).state, 'failed');
+  assert.deepEqual(brakesOf(f), []);
+  assert.deepEqual(await f.handsStore.streak(OWNER, SOURCE, 3, ['earn.proposal.send']), ['failed', 'failed', 'sent']);
+  await propose(f, 'coconala_506', 'failed');
+  assert.deepEqual(brakesOf(f), [`pair:${OWNER}:${SOURCE}`]);
+  // 入金の失敗が続いても、間に応募が届いていれば、売り場は止めない（前と同じ）。
+  const g = await sample(t, new Set(), { hands: ALL });
+  g.desk.payouts.coconala_100 = { broken: true };
+  await turn(g, PAYBACK);
+  await turn(g, PAYBACK);
+  await propose(g, 'coconala_501', 'sent');
+  await turn(g, PAYBACK);
+  assert.deepEqual(brakesOf(g), []);
+  // 表 0104 がまだ無い時も、応募だけで数える。
+  const h = await afterFixture(t, { hands: ALL, ddl: false });
+  await propose(h, 'coconala_501', 'failed');
+  await turn(h, READ, PAYBACK);
+  await propose(h, 'coconala_502', 'failed');
+  await turn(h, READ, PAYBACK);
+  await propose(h, 'coconala_503', 'failed');
+  assert.deepEqual(brakesOf(h), [`pair:${OWNER}:${SOURCE}`]);
 });

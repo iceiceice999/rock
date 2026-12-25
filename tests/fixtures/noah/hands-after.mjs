@@ -55,7 +55,8 @@ export function sampleDesk({ payouts = {}, messages = {} } = {}) {
 export async function afterFixture(t, {
   hands = ['earn.proposal.send', 'earn.payment.readback'], ddl = true, venue, stamp, desk = sampleDesk(), deskFor, bank, jev = async () => 'pass', acks = [], acceptance, entrust = true, orders = ['coconala_100'],
 } = {}) {
-  const box = {};
+  /** proposal は、応募の結果（試験で変えられる）。 */
+  const box = { proposal: 'sent' };
   const cipher = noahSnsCipher(KEY, NOAH_HAND_DISPATCH_CIPHER_INFO);
   const f = handsFixture(t, {
     plan: { ...PLAN, hands, ...(acceptance ? { acceptance } : {}) },
@@ -64,7 +65,7 @@ export async function afterFixture(t, {
     held: (...args) => box.held(...args),
     executors: {
       'earn.sources.read': async () => ({ state: 'sent', summary: 'ok' }),
-      'earn.proposal.send': async () => ({ state: 'sent', summary: '送りました。' }),
+      'earn.proposal.send': async () => ({ state: box.proposal, summary: box.proposal === 'sent' ? '送りました。' : '' }),
       'earn.payment.readback': (ctx, args) => box.payment(ctx, args),
       'earn.reply.send': (ctx, args) => box.reply(ctx, args),
       'earn.delivery.submit': (ctx, args) => box.delivery(ctx, args),

@@ -13,7 +13,7 @@ import {
   NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
   handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
-import type { NoahHandsStore } from './noah-hands-store.ts';
+import { AFTER_SEND_HANDS, type NoahHandsStore } from './noah-hands-store.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
@@ -78,10 +78,18 @@ export function handResultText(input: { hand: string; destination: string | null
 /**
  * 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止める。新しく止めた時 true。
  * 手をその場で動かした時（下の act）と、後から結果が届いた時（lib/noah-hands-dispatch.ts）の両方から呼ぶ。
+ * hand は、今だめだった手（省くと応募。後から結果が届くのは、応募だけ）。
+ * - 応募: 応募だけで数える。間に、読む手・返信・納品・入金の読み戻しの結果が何回入っても、数えないし、続きを切りもしない。
+ * - ほかの手: その手だけで続いていて（返信と納品は、合わせて 1 つ）、間にほかの手の成功も無い時だけ。応募の失敗に足して、止める事は無い。
  */
-export async function noahHandHarm(store: NoahHandsStore, input: { ownerId: string; destination: string; id: string; now: number }): Promise<boolean> {
-  const streak = await store.streak(input.ownerId, input.destination, L.harmStreak);
-  if (streak.length < L.harmStreak || !streak.every((s) => s === 'failed' || s === 'unknown')) return false;
+export async function noahHandHarm(store: NoahHandsStore, input: { ownerId: string; destination: string; hand?: HandName; id: string; now: number }): Promise<boolean> {
+  const hand = input.hand ?? 'earn.proposal.send';
+  const lasts = async (hands?: readonly HandName[]) => {
+    const streak = await store.streak(input.ownerId, input.destination, L.harmStreak, hands);
+    return streak.length >= L.harmStreak && streak.every((s) => s === 'failed' || s === 'unknown');
+  };
+  if (!await lasts(AFTER_SEND_HANDS.includes(hand) ? AFTER_SEND_HANDS : [hand])) return false;
+  if (hand !== 'earn.proposal.send' && !await lasts()) return false;
   return store.setBrake({ id: input.id, scope: `pair:${input.ownerId}:${input.destination}`, reason: 'harm-streak', setBy: 'auto', now: input.now });
 }
 export const handBrakeNoticeKey = (destination: string, now: number) => `hands:brake:${destination}:${today(now)}`;
@@ -192,7 +200,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       } catch { out = { state: 'unknown', summary: '' }; }
       // 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止めて知らせる。
       const harm = async () => {
-        if (!await noahHandHarm(store, { ownerId: owner, destination, id: uuid(), now: deps.now() })) return;
+        if (!await noahHandHarm(store, { ownerId: owner, destination, hand, id: uuid(), now: deps.now() })) return;
         notices.push({ code: 'hands:brake', key: handBrakeNoticeKey(destination, deps.now()), immediate: true });
         log({ stage: 'brake', outcome: 'auto' });
       };

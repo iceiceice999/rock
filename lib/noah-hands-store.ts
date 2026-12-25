@@ -72,7 +72,7 @@ const callOf = (r: Row): HandCallRow => ({
   createdAt: Number(r.created_at), settledAt: numOrNull(r.settled_at),
 });
 /** 受注の後の、外へ出す 2 つの手（返信・納品）。1 件が noah_hand_after_items に入る前に止まった物は、外へ出していない。 */
-const AFTER_SEND_HANDS = ['earn.reply.send', 'earn.delivery.submit'];
+export const AFTER_SEND_HANDS: readonly HandName[] = ['earn.reply.send', 'earn.delivery.submit'];
 /** 表 0104・0095 がまだ無い時は、その表を見る条件を付けずに読む。 */
 const lacks = (error: unknown, table: string) => error instanceof Error && error.message.includes(`no such table: ${table}`);
 const ITEMS = 'noah_hand_after_items', DISPATCHES = 'noah_hand_dispatches';
@@ -250,11 +250,12 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
      * - 返信と納品のうち、1 件（noah_hand_after_items）が無いまま failed・unknown になった物は、外へ出していないので、飛ばす（検収で落ちた・応募の記録が無い・表が無い・数の上限）。
      * - 本人が送らなかった物（送らないと決めた・期限が来た）は、売り場の失敗ではないので、飛ばす。売り場が受け付けなかった後に回った物（send_failed）は、数える。
      * - まだ確かめている途中（手の記録は claimed・1 件は unknown）の物は、unknown と数える。
+     * hands を渡すと、その手の行だけを見る（ほかの手の結果は、数えないし、続きを切りもしない）。省くと、全部の手。
      */
-    async streak(ownerId: string, destination: string, n: number): Promise<HandCallState[]> {
+    async streak(ownerId: string, destination: string, n: number, hands?: readonly HandName[]): Promise<HandCallState[]> {
       const d = readDb(); if (!d) return [];
-      const after = inList(AFTER_SEND_HANDS);
-      const list = async (select: string, join: string, where: string) => (await all(d.prepare(`SELECT ${select} AS state FROM noah_hand_calls c${join} WHERE c.owner_id = ? AND c.destination = ? AND c.decision = 'run' AND ${where}
+      const after = inList(AFTER_SEND_HANDS), only = hands ? ` AND c.hand IN (${inList(hands)})` : '';
+      const list = async (select: string, join: string, where: string) => (await all(d.prepare(`SELECT ${select} AS state FROM noah_hand_calls c${join} WHERE c.owner_id = ? AND c.destination = ? AND c.decision = 'run'${only} AND ${where}
           ORDER BY coalesce(c.settled_at, c.created_at) DESC, c.created_at DESC LIMIT ?`).bind(ownerId, destination, n))).map((r) => str(r.state) as HandCallState);
       return read(async () => {
         try {
