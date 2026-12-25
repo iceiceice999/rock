@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type VenuePayout,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -203,11 +203,14 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     const result = reconcilePayment(payout, free, day);
     if (result.state !== 'reconciled') return unless(result.state === 'ambiguous' ? 'ambiguous' : 'no_deposit');
     const row = { bankYen: result.deposit.amountYen, feeYen: payout.feeYen, grossYen: payout.grossYen, postedOn: result.deposit.postedOn };
+    // 数の守りに渡す数（もう付いた着金も入れて数える）。鍵が替わっても、銀行が番号を付け替えても、行の数は着金の数を超えない。
+    const near = depositCandidates(payout, deposits, day), range = depositRange(payout, day);
+    const seen = { onDay: near.filter((d) => d.postedOn === row.postedOn).length, from: range.from, until: range.to, inRange: near.length };
     let added: boolean;
     try {
       added = await deps.store.addPayment({
         id: uuid(), ownerId: ctx.ownerId, agentId: ctx.agentId, source: args.source, order: args.order, ...row, paidOn: payout.paidOn,
-        payoutDigest, depositDigest: digests[deposits.indexOf(result.deposit)], callId: ctx.callId, now: ctx.now,
+        payoutDigest, depositDigest: digests[deposits.indexOf(result.deposit)], callId: ctx.callId, now: ctx.now, seen,
       });
     } catch (error) { if (error instanceof NoahHandsUnavailable) return { state: 'failed', summary: AFTER_TEXT.setup }; throw error; }
     // 入らなかった時: 同時に来た同じ受注が先に入ったなら、その結果を返す。着金か入金の記録が別の受注に付いたなら、付けない。

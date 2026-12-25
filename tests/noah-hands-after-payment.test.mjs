@@ -194,6 +194,8 @@ function sentProposal(f, owner, order) {
 }
 let calls = 0;
 const ctxOf = (f, owner = OWNER, now = f.time()) => ({ ownerId: owner, agentId: AGENT, callId: `00000000-0000-4000-8000-0000000c${String(calls += 1).padStart(4, '0')}`, destination: SOURCE, level: 'none', now, today: TODAY });
+/** 土台と同じ役を、一部だけ替えて作る。 */
+const readback = (f, over = {}) => createPaymentReadbackExecutor({ store: f.store, desk: () => over.desk ?? f.desk, bank: over.bank ?? f.bank, digest: over.digest ?? f.digest, uuid: f.uuid });
 const answer = (r) => ({ state: r.state, ...(r.summary.startsWith('{') ? JSON.parse(r.summary) : { text: r.summary }) });
 
 void test('払い出しの番号が人ごとの通し番号の売り場: 別の本人の同じ番号に、じゃまされない。同じ本人の同じ番号は、2 回使えない', async (t) => {
@@ -207,7 +209,7 @@ void test('払い出しの番号が人ごとの通し番号の売り場: 別の�
   sentProposal(f, OTHER, 'coconala_100');
   const banks = { [OWNER]: [DEPOSIT()], [OTHER]: [DEPOSIT({ amountYen: 6240 })] };
   const scopes = [], real = afterDigester(KEY);
-  const exec = createPaymentReadbackExecutor({ store: f.store, desk: () => desk, bank: { deposits: async (owner) => banks[owner] }, digest: (...a) => { scopes.push(a.slice(0, 2)); return real(...a); }, uuid: f.uuid });
+  const exec = readback(f, { desk, bank: { deposits: async (owner) => banks[owner] }, digest: (...a) => { scopes.push(a.slice(0, 2)); return real(...a); } });
   assert.equal(answer(await exec(ctxOf(f, OWNER), payArgs())).bankYen, 3900);
   assert.equal(answer(await exec(ctxOf(f, OTHER), payArgs())).bankYen, 6240);
   const rows = f.payments();
@@ -230,6 +232,69 @@ void test('払い出しの番号が人ごとの通し番号の売り場: 別の�
   const put = (verb, owner, n) => f.sql.prepare(`${verb} noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at) VALUES (?, ?, ?, ?, ?, ?, ?, 5000, 1100, 3900, '2026-12-10', '2026-12-12', ?, 1)`)
     .run(f.uuid(), owner, AGENT, SOURCE, `coconala_9${n}`, rows[0].payout_digest, String(n).repeat(64), f.uuid()).changes;
   assert.deepEqual([put('INSERT INTO', OWNER, 1), put('REPLACE INTO', OWNER, 2), put('INSERT INTO', 'owner-third', 3)], [0, 0, 1]);
+});
+
+const TWO = () => sampleDesk({ payouts: { coconala_100: PAYOUT(), coconala_101: PAYOUT({ reference: 'payout-test-2' }), coconala_102: PAYOUT({ reference: 'payout-test-3' }) } });
+const ORDERS = ['coconala_100', 'coconala_101', 'coconala_102'];
+
+void test('数の守り: 手の鍵を替えても、同じ着金は 2 つ目の受注に付かない。別の着金が増えて決められない時も、付けない', async (t) => {
+  const desk = TWO();
+  const f = await afterFixture(t, { desk, orders: ORDERS });
+  f.bank.list = [DEPOSIT()];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_100'))).reconciled, true);
+  const rotated = readback(f, { desk, digest: afterDigester('ab'.repeat(32)) });
+  assert.deepEqual(answer(await rotated(ctxOf(f), payArgs('coconala_101'))), { state: 'sent', order: 'coconala_101', reconciled: false, why: 'deposit_used' });
+  assert.equal(f.payments().length, 1);
+  // 着金が 2 つになった: 鍵が替わった後は、1 つ目がもう付いた物かを番号で見分けられない。決めない。
+  f.bank.list = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2', postedOn: '2026-12-13' })];
+  assert.equal(answer(await rotated(ctxOf(f), payArgs('coconala_101'))).why, 'ambiguous');
+  assert.equal(f.payments().length, 1);
+  // 鍵が元のままなら、2 つ目の着金は、2 つ目の受注に付く（数の守りは、正しい着金を止めない）。
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_101'))).postedOn, '2026-12-13');
+  assert.equal(f.payments().length, 2);
+});
+
+void test('数の守り: 銀行が、同じ着金の番号を付け替えても、2 つ目の受注に付かない。番号と日付が一緒に動いた時も同じ', async (t) => {
+  const f = await afterFixture(t, { desk: TWO(), orders: ORDERS });
+  f.bank.list = [DEPOSIT({ reference: 'pending-777' })];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_100'))).reconciled, true);
+  for (const moved of [DEPOSIT({ reference: 'posted-777' }), DEPOSIT({ reference: 'posted-777', postedOn: '2026-12-13' }), DEPOSIT({ reference: 'posted-777', postedOn: '2026-12-11' })]) {
+    f.bank.list = [moved];
+    assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_101'))).why, 'deposit_used', moved.postedOn);
+  }
+  assert.deepEqual(f.payments().map((p) => p.order_key), ['coconala_100']);
+});
+
+void test('数の守り: 同じ日に、同じ額の着金が 2 つ。1 つがもう付いていれば、残りの 1 つは付く（3 つ目の受注には付かない）', async (t) => {
+  const f = await afterFixture(t, { desk: TWO(), orders: ORDERS });
+  f.bank.list = [DEPOSIT()];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_100'))).reconciled, true);
+  f.bank.list = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_101'))).reconciled, true);
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_102'))).why, 'no_deposit');
+  assert.equal(f.payments().length, 2);
+});
+
+void test('数の守りは、足す文の中にある: 同じ日の数・期間の数のどちらかが足りなければ、印が全部新しくても足さない。同時に来ても、着金の数を超えない', async (t) => {
+  const f = await afterFixture(t);
+  let n = 0;
+  const add = (seen, over = {}) => {
+    n += 1;
+    return f.store.addPayment({ id: f.uuid(), ownerId: OWNER, agentId: AGENT, source: SOURCE, order: `coconala_${900 + n}`, grossYen: 5000, feeYen: 1100, bankYen: 3900, paidOn: '2026-12-10', postedOn: '2026-12-12',
+      payoutDigest: `a${n}x`.padEnd(64, '0'), depositDigest: `b${n}x`.padEnd(64, '0'), callId: f.uuid(), now: f.time(), seen: { onDay: 1, from: '2026-12-10', until: '2026-12-13', inRange: 1, ...seen }, ...over });
+  };
+  // 3 つが同時に来て、着金は 1 つ: 入るのは 1 つ。
+  assert.deepEqual((await Promise.all([add(), add(), add()])).filter(Boolean).length, 1);
+  assert.equal(await add({ onDay: 1, inRange: 9 }), false, '同じ日の数');
+  assert.equal(await add({ onDay: 9, inRange: 1 }), false, '期間の数');
+  // 売り場が違っても、同じ額・同じ日の行は数える（1 つの着金を、2 つの売り場に付けない）。
+  assert.equal(await add({}, { source: 'crowdworks-jobs', order: 'crowdworks_1' }), false, '別の売り場');
+  // 別の本人・別の額・期間の外の行は、数えない。
+  assert.equal(await add({}, { ownerId: OTHER }), true, '別の本人');
+  assert.equal(await add({}, { bankYen: 3901, grossYen: 5001 }), true, '別の額');
+  assert.equal(await add({ from: '2026-12-20', until: '2026-12-25' }, { postedOn: '2026-12-20' }), true, '期間の外');
+  assert.equal(await add({ onDay: 2, inRange: 2 }), true, '着金が 2 つ');
+  assert.equal(await add({ onDay: 2, inRange: 2 }), false, '着金が 2 つで、行も 2 つ');
 });
 
 void test('照合が済んでいない物は、どこにも「入った」と出ない: 払い出しの前・着金の前・読めない時は、行が 0', async (t) => {

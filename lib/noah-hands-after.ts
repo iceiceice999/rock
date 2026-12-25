@@ -134,6 +134,21 @@ export function validDeposit(value: unknown, today: string): BankDeposit | null 
   if (!yen(d.amountYen, 1) || !validDay(d.postedOn) || d.postedOn > today) return null;
   return { reference: d.reference, amountYen: d.amountYen, postedOn: d.postedOn };
 }
+/** 照らす期間: 払い出した日から depositDays 日後まで。今日より先は見ない。 */
+export function depositRange(payout: Pick<VenuePayout, 'paidOn'>, today: string): { from: string; to: string } {
+  const last = new Date(dayMs(payout.paidOn) + NOAH_AFTER_LIMITS.depositDays * 86_400_000).toISOString().slice(0, 10);
+  return { from: payout.paidOn, to: last < today ? last : today };
+}
+/** 照らす候補: 額が売り場の払い出しの額と同じで、照らす期間の内に入った着金。同じ番号は 1 つに数える。通信はしない。 */
+export function depositCandidates(payout: VenuePayout, deposits: readonly BankDeposit[], today: string): BankDeposit[] {
+  const { from, to } = depositRange(payout, today);
+  const seen = new Set<string>();
+  return deposits.filter((d) => {
+    if (seen.has(d.reference)) return false;
+    seen.add(d.reference);
+    return d.amountYen === payout.netYen && d.postedOn >= from && d.postedOn <= to;
+  });
+}
 export type ReconcileResult =
   | { state: 'reconciled'; deposit: BankDeposit }
   /** waiting: 合う着金が、まだ無い。ambiguous: 同じ額の着金が 2 つ以上あり、どれかを決められない（付けない）。 */
@@ -143,14 +158,7 @@ export type ReconcileResult =
  * deposits には、もう別の受注に付いた着金を入れない（呼ぶ側が外す）。合う物がちょうど 1 つの時だけ、照合済みにする。
  */
 export function reconcilePayment(payout: VenuePayout, deposits: readonly BankDeposit[], today: string): ReconcileResult {
-  const from = dayMs(payout.paidOn), until = from + NOAH_AFTER_LIMITS.depositDays * 86_400_000;
-  const seen = new Set<string>();
-  const fit = deposits.filter((d) => {
-    if (seen.has(d.reference)) return false;
-    seen.add(d.reference);
-    const at = dayMs(d.postedOn);
-    return d.amountYen === payout.netYen && at >= from && at <= until && d.postedOn <= today;
-  });
+  const fit = depositCandidates(payout, deposits, today);
   if (fit.length === 1) return { state: 'reconciled', deposit: fit[0] };
   return { state: fit.length ? 'ambiguous' : 'waiting' };
 }

@@ -153,11 +153,21 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
         return { deposits: taken, payout: !!await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND source = ? AND payout_digest = ? LIMIT 1').bind(ownerId, source, input.payout).first() };
       }, none);
     },
-    /** 照合が済んだ着金を 1 つ足す。受注・着金・売り場の記録のどれかが、もう在れば足さない（false）。 */
-    async addPayment(p: Omit<AfterPayment, 'reconciledAt'> & { payoutDigest: string; depositDigest: string; callId: string; now: number }): Promise<boolean> {
+    /**
+     * 照合が済んだ着金を 1 つ足す。受注・着金・売り場の記録のどれかが、もう在れば足さない（false）。
+     * 数の守り: 鍵（NOAH_HANDS_KEY）が替わった時と、銀行が着金の番号を付け替えた時は、同じ着金の印が別の値になり、一意の索引では止まらない。
+     * だから、足す文の中で、もう付いた行の数を数える。同じ本人・同じ額の行が、銀行が今回返した着金の数より少ない時だけ足す（鍵にも番号にも頼らない）。
+     * 数えるのは 2 通り: 同じ日の数（onDay）と、照らした期間 from 〜 until の全部の数（inRange。番号と一緒に、日付も動いた時のため）。
+     * 行は、どの売り場の物も数える。着金の数は、照らす候補になった物だけを渡す（少ない方に倒す）。
+     */
+    async addPayment(p: Omit<AfterPayment, 'reconciledAt'> & { payoutDigest: string; depositDigest: string; callId: string; now: number; seen: { onDay: number; from: string; until: string; inRange: number } }): Promise<boolean> {
       return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-        .bind(p.id, p.ownerId, p.agentId, p.source, p.order, p.payoutDigest, p.depositDigest, p.grossYen, p.feeYen, p.bankYen, p.paidOn, p.postedOn, p.callId, p.now).run()) > 0);
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE (SELECT count(*) FROM noah_hand_payments s WHERE s.owner_id = ? AND s.bank_yen = ? AND s.posted_on = ?) < ?
+          AND (SELECT count(*) FROM noah_hand_payments r WHERE r.owner_id = ? AND r.bank_yen = ? AND r.posted_on BETWEEN ? AND ?) < ?
+        ON CONFLICT DO NOTHING`)
+        .bind(p.id, p.ownerId, p.agentId, p.source, p.order, p.payoutDigest, p.depositDigest, p.grossYen, p.feeYen, p.bankYen, p.paidOn, p.postedOn, p.callId, p.now,
+          p.ownerId, p.bankYen, p.postedOn, p.seen.onDay, p.ownerId, p.bankYen, p.seen.from, p.seen.until, p.seen.inRange).run()) > 0);
     },
     /** 本人の、照合が済んだ着金（新しい順）。本人の画面と、成果・採点へ渡す所が読む。 */
     async payments(ownerId: string, options: { agentId?: string; since?: number; limit?: number } = {}): Promise<AfterPayment[]> {
