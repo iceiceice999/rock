@@ -98,7 +98,7 @@ const PROTECTED_NAME = new RegExp([
   '冰箱|冰柜|空调|暖气|取暖|医疗|制氧|呼吸机|风扇|냉장|냉동|에어컨|난방|냉방|히터|의료|산소|호흡|선풍기|온풍기|전기장판',
   'nevera|frigor|refrigerador|ventilador|radiador|congelador|aire acondicionado|calefac|calefactor|estufa|médic|oxígeno|respirador|ثلاجة|مجمد|مكيف|تدفئة|مدفأة|طبي|أكسجين|تنفس|مروحة|سخان',
 ].join('|'), 'iu');
-/** 医療の機器・冷蔵庫・暖房と冷房。動かす案も、止める案も出さない（R-noah-power-02）。 */
+/** 医療の機器・冷蔵庫・暖房と冷房。止める案を出さない（安全のための線。R-noah-power-05）。使う時間をずらす案も、第 1 段では出さない（仮の決め。docs/services/noah-home-power.md）。 */
 export const homePowerProtected = (item: Pick<HomeAppliance, 'kind' | 'name'>) => item.kind !== 'general' || PROTECTED_NAME.test(item.name.normalize('NFKC'));
 
 function validate(input: HomePowerInput | null | undefined): HomePowerProblem[] {

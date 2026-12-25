@@ -105,6 +105,17 @@ void test('a new appliance has no kind and does not move until the owner says so
   assert.equal(browser({ saved: stored.get(KEY) }).ui.mount(component).text().includes('洗濯機'), true, 'a long number never makes the saved list unreadable');
 });
 
+void test('a protected appliance has no move switch, says why, and is never listed as something to change', async () => {
+  for (const kind of ['medical', 'fridge', 'climate']) {
+    const page = browser({ saved: draft([row('a1', '機器', '900', '60', '18:00', { kind }), row('a2', '食洗機', '800', '60', '18:00')]) }).ui.mount(component);
+    assert.equal(page.nodes(cards(page)[0]).some(node => node.props.type === 'checkbox'), false, kind);
+    assert.match(page.text(cards(page)[0]), /動かす案も、止める案も出しません/u, kind);
+    assert.equal(page.nodes(cards(page)[1]).some(node => node.props.type === 'checkbox'), true, kind);
+    await press(page, '計算する');
+    assert.deepEqual(page.nodes().map(node => node.props['data-home-power-move']).filter(Boolean), ['a2'], kind);
+  }
+});
+
 void test('a failed save is shown, keeps the edits on screen, and goes away after a good save', async () => {
   let full = true;
   const stored = new Map([[KEY, draft([row('a1', '電子レンジ', '600', '5', '08:00')])]]);

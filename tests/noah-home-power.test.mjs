@@ -147,6 +147,21 @@ void test('medical, refrigerator, heating and cooling never move, even when mark
   for (const name of ['洗濯機', '食洗機', '炊飯器', 'Washer', 'Dishwasher']) assert.equal(homePowerProtected({ kind: 'general', name }), false, name);
 });
 
+void test('no plan stops or shifts a protected appliance: its whole run stays in the plan and still counts in the peak', () => {
+  for (const kind of ['medical', 'fridge', 'climate']) {
+    const alone = [item('keep', 900, 180, 600, { kind })], only = planHomePower({ appliances: alone });
+    check(alone, only);
+    assert.deepEqual([only.status, only.plan.unchanged, only.plan.moves], ['no_reduction', 'fixed', []], kind);
+    // 契約の上限を超えていても、止めて下げる案にしない。
+    const over = planHomePower({ appliances: alone, limitWatts: 500 }).plan;
+    assert.deepEqual([over.planPeakWatts, over.planWh, over.limit.planOver, over.moves], [900, 2700, true, []], kind);
+    const appliances = [...alone, item('other', 800, 60, 600)], { plan } = planHomePower({ appliances });
+    assert.deepEqual(plan.starts[0], { id: 'keep', current: 600, plan: 600, protected: true }, kind);
+    assert.ok(plan.slots.filter(slot => slot.start >= 600 && slot.start < 780).every(slot => slot.planWatts >= 900), kind);
+    assert.equal(plan.planWh, plan.currentWh, kind);
+  }
+});
+
 void test('no reduction and no legal plan both come with a reason', () => {
   assert.equal(planHomePower({ appliances: [item('one', 1000, 60, 0)] }).plan.unchanged, 'single');
   assert.equal(planHomePower({ appliances: [item('one', 1000, 60, 0, { movable: false })] }).plan.unchanged, 'fixed');
