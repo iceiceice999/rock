@@ -31,12 +31,24 @@ export function evePlanStepOperation(step: { role?: unknown; output?: unknown } 
   return eveChatWorkload({ summary: text(step?.role), outcome: text(step?.output), steps: [] });
 }
 
+// 用途の 4 つに無い仕事（コード・調べ物）の言葉。あれば、4 つのどれかに決めない。
+const OTHER_WORK = /コード|プログラム|スクリプト|検索|調べ|調査|\b(?:cod(?:e|es|ing)|scripts?|program(?:s|ming)?|search(?:es|ing)?|research\w*)\b/iu;
+// eveChatWorkload は、どの言葉にも当たらない文も extract にする。本当に抜き出し・整形の言葉がある時だけ、そう言う。
+const EXTRACT_WORK = /抽出|抜き出|取り出|整形|\bextract\w*\b/iu;
+/** 手順 1 つの仕事の種類。言葉から見分けられない時は null（間違った札を出さない）。 */
+export function evePlanStepWork(step: Parameters<typeof evePlanStepOperation>[0]): CrewWork | null {
+  const words = [step?.role, step?.output].filter(value => typeof value === 'string').join(' ');
+  const operation = evePlanStepOperation(step);
+  if (OTHER_WORK.test(words) || (operation === 'extract' && !EXTRACT_WORK.test(words))) return null;
+  return OPERATION_WORK[operation];
+}
+
 export type EvePlanStepEngine = {
   index: number;
   operation: EveStepOperation;
-  /** 仕事の種類（正本は lib/eve-crew.ts の CREW_WORK）。 */
-  work: CrewWork;
-  workLabel: string;
+  /** 仕事の種類（正本は lib/eve-crew.ts の CREW_WORK）。見分けられない時は null で、札を出さない。 */
+  work: CrewWork | null;
+  workLabel: string | null;
   /** Web でこの手順を動かす役。作った Agent の手順は、どの種類でも「実行」の役が動かす。 */
   role: EveWebRole;
   /** 候補の Agent が付いた手順。候補は、まだつながっていない。試運転もビルドも、この手順を実行のモデルに渡す（lib/eve-personal-build.ts の evePersonalPlan）。 */
@@ -82,15 +94,17 @@ export function evePlanStepEngines(plan: { steps?: unknown } | null | undefined,
 }): EvePlanStepEngine[] {
   const steps = Array.isArray(plan?.steps) ? plan.steps.slice(0, 4) as { agentId?: unknown; role?: unknown; output?: unknown }[] : [];
   const kinds = steps.map(step => {
-    const operation = evePlanStepOperation(step), work = OPERATION_WORK[operation];
+    const operation = evePlanStepOperation(step), work = evePlanStepWork(step);
     return { operation, work, candidate: typeof step?.agentId === 'string' && step.agentId.length > 0 };
   });
   const choose = (candidates: readonly EveStepCandidate[]) => chooseStepEngine({ candidates, owner: context.owner, shelf: context.shelf });
-  const shared = context.separate || kinds.length === 0 ? null
-    : choose(together([...new Set(kinds.map(kind => kind.operation))].map(operation => engineRows(context.candidates(operation)))));
+  // 種類を見分けられない手順には、抜き出しの例題の結果を当てない（別の仕事の結果で「測った」と言わない）。通った物は、測っていない物として扱う。
+  const rows = (kind: typeof kinds[number]) => engineRows(context.candidates(kind.operation))
+    .map(row => (kind.work || !passedExam(row) ? row : { ...row, exam: null }));
+  const shared = context.separate || kinds.length === 0 ? null : choose(together(kinds.map(rows)));
   return kinds.map((kind, index) => ({
-    index, operation: kind.operation, work: kind.work, workLabel: CREW_WORK_LABEL[kind.work], role: 'run' as const, candidate: kind.candidate,
-    engine: shared ?? choose(context.candidates(kind.operation)),
+    index, operation: kind.operation, work: kind.work, workLabel: kind.work && CREW_WORK_LABEL[kind.work], role: 'run' as const, candidate: kind.candidate,
+    engine: shared ?? choose(rows(kind)),
   }));
 }
 

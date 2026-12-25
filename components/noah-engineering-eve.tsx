@@ -10,7 +10,7 @@ import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import { LocalModelTrial } from './noah-local-model-trial';
 import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/lib/noah-model-catalog.mjs';
-import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildModel, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
+import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { NOAH_HAND_LEDGER, isHandName } from '@/lib/noah-hands';
 import { eveChatContext, eveChatWorkload, parseEveChatReply, type EveChatReply, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveDesignModel, eveDesignModelsWith, eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
@@ -29,7 +29,8 @@ import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake 
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
 import { jevTrialJoin, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
-import EveRoleTable from './eve-role-table';
+import EveRoleTable, { eveCloudModelName } from './eve-role-table';
+import { eveWebStepCandidates } from '@/lib/eve-step-engine';
 import { EveDesignUsageLine, EveStepEngines } from './eve-design-engines';
 import { eveBuildUsage, eveDesignTurnUsage, eveUsageAdd, type EveUsageRow } from '@/lib/eve-design-usage';
 import EveParticipantRun from './eve-participant-run';
@@ -1153,8 +1154,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           </details>
           <BuildModelPicker openTimeline={() => void openTimeline(message.id)} id={message.id} selected={modelForDesign(message.id)} directory={directory} device={device} cloudReady={ready}
             disabled={busy || trialBusy || !!storageError} onChange={model => { setPendingTools(undefined); setBuildModels(current => ({ ...current, [message.id]: model })); }} />
+          {/* 標準候補は、クラウドが自動のビルドで先に例題を試すモデル（services/noah-cloud-agents/eve-chat.mjs と同じ並びの先頭）。 */}
           {chat.assist && !modelForDesign(message.id) && !isDeviceHost() && <div className={styles.note}>
-            {t('手順づくり')} · {t('自動選択')} · {t(workloadNames[eveChatWorkload(message.plan)])} · {t('標準候補')} {buildModelNames[evePersonalBuildModel(message.plan)]}
+            {t('手順づくり')} · {t('自動選択')} · {t(workloadNames[eveChatWorkload(message.plan)])} · {t('標準候補')} {eveCloudModelName(eveWebStepCandidates(eveChatWorkload(message.plan))[0]?.model ?? '')}
           </div>}
           <small className={styles.note}>{t('実行先')} · {runModelFor(message.id) ? buildModelNames[runModelFor(message.id)!] : t('無料クラウド（標準）')}</small>
           {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModelFor(message.id)}

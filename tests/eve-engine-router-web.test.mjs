@@ -12,7 +12,7 @@ import * as crewTable from '../lib/eve-crew.ts';
 import * as operationModel from '../lib/eve-operation-model.ts';
 import { CREW_WORK, CREW_WORK_LABEL, EVE_OPERATIONS, EVE_WEB_ROLES, OPERATION_WORK, STEP_KIND_WORK, WORK_WEB_ROLE, webRoleWorks, workOfOperation } from '../lib/eve-crew.ts';
 import { ENGINE_BASIS_TEXT, ENGINE_OWNER_TEXT, ENGINE_REASON_SOURCE, ENGINE_REASON_TEXTS, ENGINE_SPONSORED_WORD, engineReasonJa, engineReasonLine } from '../lib/eve-engine-reason.ts';
-import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
+import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, evePlanStepWork, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
 import { ENGINE_CANDIDATES_MAX, assignEngine, chooseEngineWithReason, validateStepProfile } from '../lib/eve-engine-router.ts';
 import { LEGACY_PIXEL_PROFILE } from '../lib/rockstar-device-profile.ts';
 import { EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
@@ -328,6 +328,38 @@ void test('手順の1つずつに、仕事の種類・モデル・理由が付�
   assert.equal(evePlanStepEngines({ steps: [null, 7] }, { candidates: eveWebStepCandidates }).length, 2);
 });
 
+void test('仕事の種類は、言葉から見分けられる時だけ付ける。コード・調べ物・決まった言葉が無い文を「抜き出し・分類・整形」と言わない', () => {
+  const work = (role, output = '結果') => evePlanStepWork({ role, output });
+  for (const role of ['Pythonのコードを書く', 'ウェブを検索して記事を集める', '資料を調べる', 'Write the code', 'Search the web and collect articles', '制定计划', '계획을 세운다', 'ضع خطة', '入力を受け取る', '',
+    '分類のプログラムを書く']) assert.equal(work(role), null, role);
+  for (const [role, kind] of [['担当者を抜き出す', 'chores'], ['日付を抽出する', 'chores'], ['文の形を整形する', 'chores'], ['Extract the owners', 'chores'], ['メールを分類する', 'chores'], ['Classify emails', 'chores'],
+    ['2 つの案を比較する', 'write'], ['優先順位を付ける', 'design'], ['Plan the week', 'design']]) assert.equal(work(role), kind, role);
+  for (const broken of [null, undefined, {}, { role: 7, output: [] }]) assert.equal(evePlanStepWork(broken), null);
+  // 見分けられない手順には、種類の名前も付かない。モデルと理由は付く。
+  const [row] = evePlanStepEngines({ steps: [{ agentId: null, role: 'Pythonのコードを書く', output: 'コード' }] }, { candidates: eveWebStepCandidates });
+  assert.deepEqual([row.work, row.workLabel, row.engine.model, row.engine.reason.kind], [null, null, NOAH_CLOUD_MODEL, 'preference']);
+  // 抜き出しの例題に通ったモデルを、見分けられない手順で「測った」と言わない。通らなかったモデルは、選び直さない。
+  const candidates = () => [{ model: 'bad', compute: 1, exam: fail }, { model: 'ok', compute: 5, exam: pass() }];
+  for (const separate of [false, true]) {
+    const [guess] = evePlanStepEngines({ steps: [{ role: 'コードを書く', output: 'コード' }] }, { candidates, separate });
+    assert.deepEqual([guess.engine.model, guess.engine.reason.kind], ['ok', 'preference']);
+    assert.deepEqual(evePlanStepEngines({ steps: [steps[0]] }, { candidates, separate }).map(item => [item.engine.model, item.engine.reason.kind]), [['ok', 'least']]);
+  }
+});
+
+void test('設計の画面: 「標準候補」は、自動のビルドで先に試すモデルと同じ', async () => {
+  // 計画の設計案でも、クラウドは計算が少ない方から例題を試す（services/noah-cloud-agents/eve-chat.mjs）。
+  const cloud = readFileSync(new URL('../services/noah-cloud-agents/eve-chat.mjs', import.meta.url), 'utf8');
+  assert.match(cloud, /orderEveBuildCandidates\(\{ workload: eveChatWorkload\(plan\), place: 'cloud', smallestFirst: true \}\)/);
+  for (const outcome of ['1週間の計画', '比較の結果', '担当者の一覧']) {
+    const s = eve({ design: { ...plan, outcome, steps: [{ agentId: null, role: '整える', output: outcome }] } });
+    await s.page.flush();
+    await s.page.click('Agentモード');
+    await ask(s);
+    assert.match(s.page.text(), /標準候補 GPT-OSS 20B/, outcome);
+  }
+});
+
 void test('まとめて動かす時は、全部の手順の例題に通ったモデルから選ぶ。手順ごとに動かせる時は、手順ごとに選ぶ', () => {
   // 小さい方は、抜き出しには通るが、統合には通らない。大きい方は、両方に通る。
   const table = {
@@ -357,9 +389,12 @@ void test('手順の行の画面: 種類・モデル・理由と、今はまと�
   const page = mount({ plan: { steps: [...steps, { agentId: 'market:tool:x', role: '外の道具', output: '結果' }] } });
   await page.flush();
   const rows = page.nodes().filter(node => node.props['data-eve-step-engine']);
-  assert.deepEqual(rows.map(node => node.props['data-eve-step-engine']), ['chores', 'write', 'design', 'chores']);
+  assert.deepEqual(rows.map(node => node.props['data-eve-step-engine']), ['chores', 'write', 'design', 'unknown']);
   assert.match(page.text(rows[0]), /^1\. 仕事の種類: 抜き出し・分類・整形 · モデル: GPT-OSS 20B · 決めた順で選択（例題では測っていない）$/);
   assert.match(page.text(rows[2]), /^3\. 仕事の種類: 設計・判断・見直し · モデル: GPT-OSS 20B · 決めた順/);
+  // 種類を見分けられない手順には、種類の札を出さない。
+  assert.match(page.text(rows[3]), /^4\. モデル: /);
+  assert.ok(!page.text(rows[3]).includes('仕事の種類'));
   // 候補の Agent が付いた手順にも、実行のモデルと理由が出る。候補の Agent が動くとは言わない。
   assert.match(page.text(rows[3]), /モデル: GPT-OSS 20B · 決めた順で選択/);
   assert.ok(page.text(rows[3]).endsWith(EVE_STEP_CANDIDATE_TEXT));

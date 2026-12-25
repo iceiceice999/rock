@@ -17,9 +17,8 @@ export function EveStepEngines({ plan, owner }: { plan: { steps?: unknown }; own
   if (!rows.length) return null;
   return <div className={styles.stepEngines} data-eve-step-engines="">
     <strong>{t('手順ごとの仕事の種類とモデル')}</strong>
-    {rows.map(row => <p key={row.index} className={styles.note} data-eve-step-engine={row.work}>
-      {row.index + 1}. {t('仕事の種類')}: {t(row.workLabel)}
-      {' · '}{t('モデル')}: {row.engine.model ? eveCloudModelName(row.engine.model) : t('選べるモデルがありません')}
+    {rows.map(row => <p key={row.index} className={styles.note} data-eve-step-engine={row.work ?? 'unknown'}>
+      {row.index + 1}. {row.workLabel && <>{t('仕事の種類')}: {t(row.workLabel)}{' · '}</>}{t('モデル')}: {row.engine.model ? eveCloudModelName(row.engine.model) : t('選べるモデルがありません')}
       {row.engine.sponsored && <> <span data-eve-sponsored="">{t(ENGINE_SPONSORED_WORD)}</span></>}
       {' · '}{t(row.engine.reason.text, row.engine.reason.values)}
       {row.candidate && <>{' · '}{t(EVE_STEP_CANDIDATE_TEXT)}</>}
