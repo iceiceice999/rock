@@ -309,9 +309,9 @@ void test('W-7: the model picker shows no connect button without the two lines, 
 });
 
 const MATCH = { id: 'io.example/market-agent', name: 'Market Agent', connection: null };
-async function trial(detailReply, { locale } = {}) {
+async function trial(detailReply, { locale, match = MATCH } = {}) {
   const ui = screen({ locale, modules: { ...MARKET_MODULES, './noah-ask': quiet, './noah-work-list': quiet }, fetch: async ({ url, method }) => {
-    if (url.startsWith('/api/noah/intake?engineeringAgent=')) return { body: { ownerScope: OWNER, match: MATCH } };
+    if (url.startsWith('/api/noah/intake?engineeringAgent=')) return { body: { ownerScope: OWNER, match } };
     if (url.startsWith('/api/noah/intake?id=')) { if (detailReply instanceof Error) throw detailReply; return detailReply; }
     if (url.startsWith('/api/noah/connect-plan?')) return { body: { planSha256: 'b'.repeat(64) } };
     if (url === '/api/noah/connect' && method === 'POST') return { body: { id: 'conn-1', state: 'connected', revision: 1, placeLabel: '相手のサーバー' } };
@@ -344,6 +344,21 @@ void test('W-7: the Eve trial screen shows what arrives and where before its con
     await page.flush();
     assert.equal(ui.calls.filter((call) => call.method === 'POST' && call.url === '/api/noah/connect').length, 1);
     assert.equal(delivery(page).count, 0, 'つないだ後は、押す前の案内を出さない');
+  }
+});
+
+void test('W-7: for someone already connected the trial screen does not read the detail, because it shows no lines before connecting', async () => {
+  const connection = { id: 'conn-1', state: 'connected', revision: 1, error: null };
+  const { ui, page } = await trial({ body: marketDetail(true, { ownerScope: OWNER, pin: PIN }) }, { match: { ...MATCH, connection } });
+  assert.deepEqual(ui.calls.map((call) => [call.method, call.url.split('=')[0]]), [['GET', '/api/noah/intake?engineeringAgent']]);
+  assert.equal(delivery(page).count, 0);
+  assert.match(page.text(), /道具に入力して試す/u);
+  assert.equal(page.find('button', '接続').length, 0);
+  // つながっていない状態（準備中・失敗・切った後）では、今までどおり読んで、押す前に出す。
+  for (const state of ['probing', 'failed', 'disconnected']) {
+    const other = await trial({ body: marketDetail(true, { ownerScope: OWNER, pin: PIN }) }, { match: { ...MATCH, connection: { ...connection, state } } });
+    assert.equal(other.ui.calls.filter((call) => call.url.startsWith('/api/noah/intake?id=')).length, 1, state);
+    assert.equal(delivery(other.page).what, `届くものの例${PIN.get}`, state);
   }
 });
 

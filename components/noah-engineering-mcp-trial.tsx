@@ -32,8 +32,9 @@ export default function NoahEngineeringMcpTrial({ id, ownerScope }: { id: string
         if (data.ownerScope !== ownerScope) throw new Error('アカウントが変わりました。Agentを選び直してください。');
         if (!data.match) { setLookup({ status: 'unlisted' }); return; }
         // つなぐ前に出す「何がどこに届くか」（R-noah-detail-04）は、その Agent の詳細と同じ返事から読む。読めなくても、試す事は止めない。
+        // もうつながっている人には出さないので、読まない（待たせない）。
         let source: DeliverySource | null = null;
-        try {
+        if (data.match.connection?.state !== 'connected') try {
           const detail = await fetch('/api/noah/intake?' + new URLSearchParams({ id: data.match.id }), { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(DELIVERY_WAIT_MS)]), cache: 'no-store' });
           const body = await detail.json() as DeliverySource | null;
           if (detail.ok && body?.id === data.match.id) source = body;
