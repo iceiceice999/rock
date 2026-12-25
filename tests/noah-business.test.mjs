@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import {
-  NOAH_ACCOUNTS, NOAH_AFFILIATE_VERTICALS, NOAH_CAPABILITIES, NOAH_OSHI_AGENT, NOAH_OSHI_EXCLUDED, NOAH_OSHI_FANDOMS, NOAH_OSHI_PAINS, NOAH_BUSINESS_SEED_YEN, noahAccountKit, noahAgentsFor, noahBlueprints,
+  NOAH_ACCOUNTS, NOAH_AFFILIATE_VERTICALS, NOAH_CAPABILITIES, NOAH_GIG_BASIS, NOAH_GIG_MARKETS, NOAH_GIG_SKILLS, NOAH_OSHI_AGENT, NOAH_OSHI_EXCLUDED, NOAH_OSHI_FANDOMS, NOAH_OSHI_PAINS, NOAH_BUSINESS_SEED_YEN, noahAccountKit, noahAgentsFor, noahBlueprints,
   noahBusinessAllowance, noahBusinessCanSpend, noahEveBacklog, noahPlanBlueprints, noahTrialDecision,
   NOAH_STEP_WAITS, noahBlueprintLevels, noahBlueprintReady, noahBlueprintWaitProblem, noahBlueprintWithout,
 } from '../lib/noah-business.ts';
@@ -100,8 +100,8 @@ void test('report: verified mappings for agents no longer listed are ignored; th
   assert.ok(report.eve.find((e) => e.capability === 'publish.sns').discovered.some((d) => d.name === 'Social Poster'));
   const md = businessMarkdown(report);
   assert.match(md, /## アカウントを作る順/); assert.match(md, /\[本人\]/);
-  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 170, person: 326, noPlatform: 126 });
-  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 170・本人が受ける 326。売り場を通さない物は 126 件。/);
+  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 170, person: 340, noPlatform: 126 });
+  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 170・本人が受ける 340。売り場を通さない物は 126 件。/);
   assert.ok(report.top.every((row) => md.includes(`| ${row.label} |`) && row.money.note));
   // 確かめた事実は、出典の URL と一緒に出る。
   for (const account of report.accounts) for (const fact of account.facts ?? []) assert.ok(md.includes(fact.source), fact.source);
@@ -275,7 +275,7 @@ void test('money: every blueprint says who receives, whether a platform sits in 
     if (b.hold || b.finance) assert.equal(b.money.payee, 'person', `${b.id}: held and finance blueprints never start under the company name`);
     assert.deepEqual(noahMoneyRoute(b), b.money, `${b.id}: the same answer every time`);
   }
-  assert.deepEqual(tally((b) => b.money.payee), { person: 326, 'company-seller': 70, 'company-referral': 170 });
+  assert.deepEqual(tally((b) => b.money.payee), { person: 340, 'company-seller': 70, 'company-referral': 170 });
   assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 150, 'seller:direct': 126 });
   // 会社が売主になれるのは、根拠のある配る場所の小さな道具だけ（会社のサイト・Chrome・Edge）。
   assert.deepEqual(Object.keys(NOAH_COMPANY_BASIS).sort(), ['account:asp-a8', 'account:asp-moshimo', 'tool:chrome-web-store', 'tool:edge-addons', 'tool:own-site']);
@@ -369,4 +369,52 @@ void test('basis from the terms (task 156): A8.net and Moshimo plans become comp
   const text = JSON.stringify(nodes(page).map((n) => n.props?.children).flat(Infinity).filter((c) => typeof c === 'string'));
   assert.ok(text.includes('メディアの責任において広告掲載等に関する必要な契約を締結した個人、法人、又は団体もこれに含む。'), plan.id);
   assert.ok(text.includes('https://www.a8.net/compliance/media-userpolicy.php'), plan.id);
+});
+
+// 稼ぎ方の事例集（R-noah-side-hustle-01〜04）。
+const SKILLS_BEFORE_20261225 = ['writing', 'translation', 'logo', 'illustration', 'video-edit', 'thumbnail', 'data-entry', 'web', 'app', 'ai-setup', 'research', 'fortune-reading'];
+const OFFICIAL_HOST = { coconala: 'coconala.com', lancers: 'lancers.jp', crowdworks: 'crowdworks.jp', fiverr: 'fiverr.com' };
+
+void test('blueprints: every skill added since 2026-12-25 cites the venue\'s own page and the day it was read', () => {
+  const added = NOAH_GIG_SKILLS.map(([id]) => id).filter((id) => !SKILLS_BEFORE_20261225.includes(id));
+  assert.ok(added.length > 0);
+  assert.deepEqual(Object.keys(NOAH_GIG_BASIS).sort(), [...added].sort(), 'a new skill needs a basis, and a basis needs a skill');
+  const today = new Date().toISOString().slice(0, 10);
+  const all = noahBlueprints();
+  assert.equal(new Set(all.map((b) => b.id)).size, all.length, 'ids are unique');
+  for (const skill of added) {
+    const made = all.filter((b) => b.id.startsWith(`gig:${skill}:`));
+    assert.ok(made.length > 0, skill);
+    for (const b of made) {
+      const market = b.id.split(':')[2];
+      assert.ok(b.basis?.length, `${b.id}: basis`);
+      for (const basis of b.basis) {
+        const url = new URL(basis.source);
+        assert.equal(url.protocol, 'https:', b.id);
+        assert.ok(url.hostname === OFFICIAL_HOST[market] || url.hostname.endsWith(`.${OFFICIAL_HOST[market]}`), `${b.id}: ${url.hostname} is the venue's own site`);
+        assert.ok(basis.text.trim() && basis.text.length <= 200, b.id);
+        assert.match(basis.checkedOn, /^\d{4}-\d{2}-\d{2}$/, b.id);
+        assert.ok(basis.checkedOn >= '2026-12-25' && basis.checkedOn <= today, `${b.id}: ${basis.checkedOn}`);
+      }
+    }
+    // 根拠の無い売り場には出さない。
+    for (const market of NOAH_GIG_MARKETS) assert.equal(made.some((b) => b.id.endsWith(`:${market}`)), !!NOAH_GIG_BASIS[skill][market]?.length, `${skill}/${market}`);
+  }
+  assert.equal(all.some((b) => b.id === 'gig:resume:lancers' || b.id === 'gig:resume:crowdworks'), false, 'pages that could not be read add nothing');
+});
+
+void test('blueprints: no text promises income, and no number from the shared handbook is shown', () => {
+  const text = JSON.stringify(noahBlueprints());
+  for (const word of ['月収', '必ず稼げる', '稼げます', '不労所得', '万円']) assert.equal(text.includes(word), false, word);
+  assert.doesNotMatch(text, /ai-money-maker|XiaomingX/i);
+});
+
+void test('the shared handbook is recorded once, as received material and not as an instruction, and nothing fetches it', () => {
+  const spec = readFileSync(new URL('../docs/noah/spec-122-business-blueprints.md', import.meta.url), 'utf8');
+  const sections = spec.split(/^## /m).filter((part) => part.includes('2026-12-12 に受け取った資料'));
+  assert.equal(sections.length, 1);
+  assert.ok(sections[0].includes('https://github.com/XiaomingX/ai-money-maker-handbook'));
+  assert.ok(sections[0].includes('使い道の言葉は無かった'));
+  assert.equal(sections[0].includes('本人の指示'), false);
+  assert.doesNotMatch(readFileSync(new URL('../lib/noah-business.ts', import.meta.url), 'utf8'), /ai-money-maker|XiaomingX/i);
 });
