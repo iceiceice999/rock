@@ -1,4 +1,5 @@
 ## 2026-12-25
+- 目的を持ち続ける Agent の土台（W-eve-goal-agent-1〜3）。単発・時刻指定・くり返し・新しい事があった時、を同じ形で表す `lib/eve-goal-contract.ts` を追加。`nextWork` が前回の結果から直し・照会・達成を決める。[続けて任せる](docs/noah/spec-290-standing-agent.md)は「新しい事があった時だけ」を選べ、新しい仕事が無い回はモデルを呼ばない。画面と設定は変えていない（設定は閉じたまま）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
