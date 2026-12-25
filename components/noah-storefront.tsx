@@ -11,7 +11,7 @@ import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahEsimMonthlyYenText } from '@/lib/noah-esim-price';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
-import { NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref, type NoahProblemFilter } from '@/lib/noah-storefront';
+import { NOAH_COMPANY_ROLE, NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref, type NoahProblemFilter } from '@/lib/noah-storefront';
 import { useNoahLocale } from './noah-locale';
 import { NoahPinMotion } from './noah-art-motion';
 import NoahHomeCommunity from './noah-store-community-home';
@@ -112,6 +112,11 @@ function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onC
   </section>;
 }
 
+function CompanyRole() {
+  const { t } = useNoahLocale();
+  return <p className={styles.companyRole} data-noah-company-role="">{t(NOAH_COMPANY_ROLE)}</p>;
+}
+
 function AgentShelf({ id, title, cards, portrait, params }: { id: string; title: string; cards: readonly NoahAgentCard[]; portrait?: boolean; params: Record<string, string> }) {
   const { t } = useNoahLocale();
   if (!cards.length) return null;
@@ -145,5 +150,6 @@ export default function NoahStorefront({ cards, params, onChoose }: {
     <NoahHomeCommunity cards={unique}/>
     <NoahHomeBlog/>
     <NoahHomeContests/>
+    <CompanyRole/>
   </div>;
 }

@@ -1,6 +1,8 @@
 import type { NoahPinTopic } from './noah-pins.ts';
 
 export const NOAH_CLAUDE_MCP_URL = 'https://sky-marketplace.noellesugar1.chatgpt.site/mcp';
+/** 会社の説明の文（2026-12-11 本人決定。R-company-role-01）。画面と辞書はここから読む。文を変える時は README.md と docs/structure/05-business.md も同じ文にする。 */
+export const NOAH_COMPANY_ROLE = 'Eve は Agent をビルドする道具。Noah は Agent の名義と取引を記録する場';
 export const NOAH_STORE_GUIDE_ROOT = '/noah/store-guides';
 
 export type NoahStoreGuideId = 'eve-workshop' | 'claude-mcp' | 'agent-gif' | 'how-to-use-noah';

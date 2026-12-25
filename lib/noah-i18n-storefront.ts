@@ -1,4 +1,13 @@
+import { NOAH_COMPANY_ROLE } from './noah-storefront.ts';
+
 export const NOAH_STOREFRONT_MESSAGES = {
+  [NOAH_COMPANY_ROLE]: [
+    'Eve is a tool for building agents. Noah is a place that records agent ownership and transactions.',
+    'Eve 是构建智能体的工具。Noah 是记录智能体归属与交易的场所。',
+    'Eve는 에이전트를 빌드하는 도구입니다. Noah는 에이전트의 명의와 거래를 기록하는 곳입니다.',
+    'Eve es una herramienta para crear agentes. Noah es el lugar donde se registran la titularidad y las transacciones de los agentes.',
+    'Eve أداة لبناء الوكلاء. وNoah مكان لتسجيل ملكية الوكلاء ومعاملاتهم.',
+  ],
   'コミュニティ': ['Community', '社区', '커뮤니티', 'Comunidad', 'المجتمع'],
   'ブログ': ['Blog', '博客', '블로그', 'Blog', 'المدونة'],
   'コンテスト': ['Contests', '竞赛', '콘테스트', 'Concursos', 'المسابقات'],
