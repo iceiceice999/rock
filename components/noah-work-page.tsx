@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahSchedules from './noah-schedules';
 import NoahScamGuard from './noah-scam-guard';
+import { NoahPortDayNews } from './noah-port-day-line';
 import NoahStandingInbox from './noah-standing-inbox';
 import NoahWorkList from './noah-work-list';
 import NoahWorkspaceInbox from './noah-workspace-inbox';
@@ -41,7 +42,7 @@ export default function NoahWorkPage({
         </header>
       )}
       {!results && <NoahScamGuard inbox />}
-      {!results && <><NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /></>}
+      {!results && <><NoahPortDayNews /><NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /></>}
       <NoahWorkList
         ownerScope={null}
         refresh={0}

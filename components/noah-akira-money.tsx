@@ -5,20 +5,21 @@
  * 文に入れる数は、入口の limits から読む。画面の file に、決めた数を書かない。
  * 入口が { open: false } の時は「準備中です。」だけを出す。タブ「お金」は、open が真の時だけ出す。
  */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Wallet } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import NoahAkiraTitle, { type AkiraTitleLimits, type AkiraTradeItem } from './noah-akira-title';
+import NoahPortDayLine from './noah-port-day-line';
 import NoahTitleCare from './noah-title-care';
 import styles from './noah-akira-money.module.css';
-import { noahPortDay } from '@/lib/noah-port-day';
+import type { NoahPortDayNotice } from '@/lib/noah-port-day';
 
 type ReceiptRow = { key: string; amountMinor: number };
 type Statement = {
   id: string; cause: 'instant' | 'threshold' | 'month'; month: string | null; lineCount: number; totalMinor: number;
-  offsetMinor: number; collectMinor: number; state: 'open' | 'collecting' | 'paid' | 'past_due' | 'void'; dueAt: number; createdAt: number;
+  offsetMinor: number; collectMinor: number; state: 'open' | 'collecting' | 'paid' | 'past_due' | 'void'; /** null は、寄港日を待っている月の明細（期限は、寄港日から graceDays 日）。 */ dueAt: number | null; createdAt: number;
   waiting?: 'bank' | 'card' | null;
 };
 type Line = { id: string; label: string; amountMinor: number; createdAt: number; receipt?: ReceiptRow[] | null };
@@ -29,7 +30,7 @@ type Limits = {
   payoutBankFeeMinor: number; bankFromMinor?: number | null;
 } & AkiraTitleLimits;
 export type AkiraView = {
-  open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; portDayOnly?: boolean; limits?: Limits; ownerScope?: string;
+  open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; portDayOnly?: boolean; portDay?: NoahPortDayNotice; limits?: Limits; ownerScope?: string;
   me?: {
     balanceMinor: number; offset: boolean; capMinor: number; usageThisMonthMinor: number; unpaidMinor: number;
     method: { label: string } | null; restricted: boolean; payoutMinMinor: number | null; payoutAgreed: boolean;
@@ -47,14 +48,6 @@ const STATEMENT_STATES: Record<Statement['state'], string> = {
 const PAYOUT_STATES: Record<string, string> = {
   pending: '振込待ち', requested: '送金中', paid: '振込済み', failed: 'やり直し待ち', held: '保留', unknown: '確認中',
 };
-const subscribeNothing = () => () => {};
-/**
- * 次の寄港日が開く時刻（文字）。サーバーと初回の描画は空で、描画の後に端末の時刻帯で日付を出す（React #418 を避ける）。
- * 満月の時刻ではなく開く時刻を使う。開く時刻は UTC の 0 時なので、見る人の時刻帯では前の日の夜になる事がある。その日から動かせる。
- */
-const nextPortDaySnapshot = () => String(noahPortDay(Date.now()).opensAt);
-const nextPortDayServerSnapshot = () => null;
-
 const PAYER_KEYS = [['paid', '払った額'], ['toCreator', '作者へ'], ['toCompany', 'Noah へ']] as const;
 const CREATOR_KEYS = [['sold', '売れた額'], ['company', 'Noah の分'], ['pspShare', '決済の実費'], ['receive', '受け取る額']] as const;
 
@@ -135,7 +128,6 @@ export default function NoahAkiraMoney() {
   const [salesMonth, setSalesMonth] = useState('');
   const [sales, setSales] = useState<{ month: string; lines: (Line & { receipt: ReceiptRow[] })[] } | null>(null);
   const [tradeId, setTradeId] = useState<string | null>(null);
-  const portDayOpensAt = useSyncExternalStore(subscribeNothing, nextPortDaySnapshot, nextPortDayServerSnapshot);
 
   useEffect(() => {
     let stopped = false;
@@ -217,6 +209,13 @@ export default function NoahAkiraMoney() {
     ? new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${s.month}-01T00:00:00Z`))
     : t('{date} の明細', { date: dayName(s.createdAt) }));
 
+  const statementAmounts = (s: Statement) => {
+    const amounts = { total: yen(s.totalMinor), offset: yen(s.offsetMinor), card: yen(s.collectMinor) };
+    return s.dueAt === null
+      ? t('合計 {total}・残高から {offset}・カードで {card}・期限は寄港日から {days} 日', { ...amounts, days: view?.limits?.graceDays ?? 0 })
+      : t('合計 {total}・残高から {offset}・カードで {card}・期限 {due}', { ...amounts, due: dayName(s.dueAt) });
+  };
+
   if (!view) {
     return <main className={styles.page}>{failed ? <p role="alert">{t('読み込めませんでした。もう一度試してください。')}</p> : <p className={styles.muted}>{t('読み込んでいます…')}</p>}</main>;
   }
@@ -253,9 +252,7 @@ export default function NoahAkiraMoney() {
         {view.realm === 'test' && <span className={styles.badge}>{t('テスト取引（お金は動きません）')}</span>}
       </section>
 
-      {view.portDayOnly && portDayOpensAt !== null && (
-        <p className={styles.muted}>{t('次の寄港日: {date}（満月）', { date: new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' }).format(new Date(Number(portDayOpensAt))) })}</p>
-      )}
+      {view.portDayOnly && view.portDay && <NoahPortDayLine portDay={view.portDay} />}
 
       <section className={styles.box}>
         <h2>{t('今月の利用')}</h2>
@@ -273,7 +270,7 @@ export default function NoahAkiraMoney() {
         {due.length === 0 ? <p className={styles.muted}>{t('支払いが要る明細はありません。')}</p> : due.map((s) => (
           <article key={s.id} className={styles.statement}>
             <h3>{statementName(s)}</h3>
-            <p>{t('合計 {total}・残高から {offset}・カードで {card}・期限 {due}', { total: yen(s.totalMinor), offset: yen(s.offsetMinor), card: yen(s.collectMinor), due: dayName(s.dueAt) })}</p>
+            <p>{statementAmounts(s)}</p>
             <div className={styles.row}>
               <button type="button" className={styles.primary} disabled={busy} onClick={() => void send({ action: 'pay', statement: s.id })}>{t('今すぐ払う')}</button>
               {bankFrom !== null && s.collectMinor >= bankFrom && (
@@ -303,7 +300,7 @@ export default function NoahAkiraMoney() {
                 <button type="button" className={styles.secondary} onClick={() => void openStatement(s.id)}>{t('開く')}</button>
                 {opened?.id === s.id && (
                   <div className={styles.opened}>
-                    <p>{t('合計 {total}・残高から {offset}・カードで {card}・期限 {due}', { total: yen(s.totalMinor), offset: yen(s.offsetMinor), card: yen(s.collectMinor), due: dayName(s.dueAt) })}</p>
+                    <p>{statementAmounts(s)}</p>
                     {opened.lines.map((line) => (
                       <div key={line.id} className={styles.openedLine}>
                         <span>{line.label}</span><strong>{yen(line.amountMinor)}</strong>

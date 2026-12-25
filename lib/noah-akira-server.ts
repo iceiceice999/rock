@@ -42,6 +42,7 @@ export function noahAkiraDependencies() {
     db: database(),
     now: Date.now,
     rules: parseAkiraRules(config.NOAH_AKIRA_RULES),
+    portDaySeed: config.NOAH_PORT_DAY_SEED,
     flags,
     stripe: stripeFor(config, flags.realm),
     teikibin: teikibinPort(config),
@@ -71,7 +72,7 @@ export function noahAkiraWebhookDependencies() {
       // 通知から売り買いが終わる時も、運用の権限を渡す（入口と同じ口。task 223 の段 2）。
       const market = parseNoahMarketRules(config.NOAH_MARKET_RULES);
       const done = noahTitleDoneHook(database(), Date.now, () => rules.titleOpen && market.careOpen && !market.invalid);
-      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm, onTitleDone: done.hook });
+      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm, portDaySeed: config.NOAH_PORT_DAY_SEED, onTitleDone: done.hook });
       done.bind(store);
       return createNoahAkiraCollect(store, stripe, Date.now);
     },

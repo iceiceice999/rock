@@ -10,7 +10,7 @@ import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import styles from './noah-akira-operator.module.css';
 
 type Audit = Record<string, number | null>;
-type StatementRow = { id: string; ownerId: string; cause: string; month: string | null; totalMinor: number; offsetMinor: number; collectMinor: number; state: string; dueAt: number };
+type StatementRow = { id: string; ownerId: string; cause: string; month: string | null; totalMinor: number; offsetMinor: number; collectMinor: number; state: string; dueAt: number | null };
 type Move = { cursor: string; kind: string; from_account: string; to_account: string; amount_minor: number; entry_kind: string; reference: string; state: string };
 type PayoutRow = { id: string; ownerRef: string; rail: string; state: string; attempt: number; amountMinor: number; costShareMinor: number; netMinor: number; actualFeeMinor: number | null };
 type PreviewRow = { ownerRef: string; action: string; amountMinor: number; costShareMinor: number; netMinor: number; rail: string | null; reason: string | null };

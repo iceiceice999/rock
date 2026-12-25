@@ -7,7 +7,6 @@
  * - 率・額の数字は、この file に書かない。全部 rules から読む。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { noahIsPortDay, noahPortDay, noahPortDayForMonth } from './noah-port-day.ts';
 import {
   akiraAccounts, akiraAllocate, akiraMonth, akiraMonthOf, akiraPayoutFailedMoves, akiraPayoutHoldMoves, akiraPayoutPaidMoves,
   akiraPayoutPlan, akiraMonthStart,
@@ -154,18 +153,25 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
       people: people.map(({ ownerRef, action, amountMinor, costShareMinor, netMinor, rail, reason }) => ({ ownerRef, action, amountMinor, costShareMinor, netMinor, rail, reason })),
       payCount: paying.length, carryCount: people.length - paying.length,
       totalMinor: paying.reduce((sum, row) => sum + row.amountMinor, 0),
-      portDay: (({ opensAt, closesAt }) => ({ opensAt, closesAt }))(noahPortDayForMonth(month)),
+      portDay: await store.portDay.noticeForMonth(month, now()),
     };
+  }
+
+  /**
+   * 会社からお金を出す操作は、寄港日の中だけ（R-noah-port-day-03）。寄港日の種が無い環境では、portDayOnly を切っていても開けない。
+   * 台帳の外で済んだ振込の記録（payoutPaid）と、送った結果の読み直し（payoutCheck）は、お金を出さないので、止めない。
+   */
+  async function needPortDay(text: string) {
+    if (store.portDay.ready && !rules.portDayOnly) return;
+    const closed = await store.portDay.closedReason(now(), text);
+    if (closed) throw new NoahAgentError(closed.message, closed.status);
   }
 
   async function payoutRun(monthInput: unknown, input: { actor: string; after?: string }) {
     if (!rules.payoutOpen) throw new NoahAgentError('払い出しは、まだ開いていません。', 409);
     const month = closedMonth(monthInput);
     // お金が実際に動くのは寄港日だけ（2026-12-13。設計 5.1）。下書き（payoutPreview）は、いつでも見られる。
-    if (rules.portDayOnly && !noahIsPortDay(now())) {
-      const next = noahPortDay(now());
-      throw new NoahAgentError(`払い出しは、寄港日（満月の日と次の日）にだけ実行できます。次の寄港日: ${new Date(next.opensAt).toISOString().slice(0, 10)}`, 409);
-    }
+    await needPortDay('払い出しは、寄港日にだけ実行できます。');
     const audit = await store.audit();
     if (audit.J1 !== 0 || audit.J2 !== 0 || audit.J3 !== 0) throw new NoahAgentError('帳簿の確かめが合いません。払い出しを止めました。', 409);
     const cutoff = nextMonthStart(month);
@@ -305,6 +311,8 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
     if (payout.state === 'paid') return payout;
     if (payout.state !== 'pending') throw new NoahAgentError('今の状態では、送金できません。', 409);
     if (payout.rail === 'bank_manual') throw new NoahAgentError('銀行振込は、運営が振り込んだ後に記録してください。', 409);
+    // 寄港日に作った払い出しを、寄港日の外で送らない。残った分は、次の寄港日に続きから送れる。
+    await needPortDay('送金は、寄港日にだけできます。');
     if (payout.rail === 'akira_test') {
       if (realm !== 'test') throw new NoahAgentError('試験の道は、本物のお金では使えません。', 409);
       return markPaid(payout, { providerRef: `akira_test:${payout.id}:${payout.attempt}`, actor: input.actor });
@@ -451,9 +459,10 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
     };
   }
 
-  /** 銀行振込の、まだ振り込んでいない行の CSV。口座の番号は出さない（持っていない）。 */
+  /** 銀行振込の、まだ振り込んでいない行の CSV。口座の番号は出さない（持っていない）。振り込むための表なので、寄港日にだけ出す。 */
   async function exportCsv(monthInput: unknown) {
     const month = akiraMonth(monthInput);
+    await needPortDay('振込の表は、寄港日に出します。');
     const rows = await all<AkiraPayoutRow>("SELECT * FROM noah_akira_payouts WHERE realm=? AND month=? AND rail='bank_manual' AND state='pending' ORDER BY id", realm, month);
     const lines = ['payout_id,owner_ref,net_minor', ...rows.map(row => `${row.id},${row.owner_id.slice(0, 12).replace(/[",\r\n]/gu, '_')},${row.net_minor}`)];
     return `${lines.join('\n')}\n`;

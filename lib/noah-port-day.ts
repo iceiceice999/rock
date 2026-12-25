@@ -1,175 +1,119 @@
 // 寄港日（お金が実際に動く日）の計算。設計: docs/noah/pass-cabin-ark-20261213.md の 5.1。
-// 寄港日は、満月の時刻（UTC）の日の 0 時から 48 時間。
-// 満月の時刻は、Jean Meeus『Astronomical Algorithms』(2nd ed.) 49 章の式で計算する（外部の物・乱数は使わない）。
-// 検証: tests/noah-port-day.test.mjs が、NASA の月の相の表（世界時）の満月と 3 分以内で合う事を確かめる。
+// 寄港日は、月ごとに、運営だけが知る種（環境の秘密の値 NOAH_PORT_DAY_SEED）と「年-月」から、鍵つきのハッシュで決める 1 日。
+// その日の UTC の 0 時から 48 時間。種を知らない人は、前もって計算できない（理由は 2026-12-11 の本人の言葉「16日に固定しとったら…やられる」）。
+// 種が無い・短い時は、日を計算できない。払い出しは閉じたまま（固定の日などには戻さない）。
+// 開く 72 時間前までは、日を外へ返さない。画面・API・運営の返事に出す時は、必ず notice か closedReason を通す。
+// このファイルは秘密を扱うので、画面の部品（components/）からは、型と数だけを使う。
 
 /** 寄港日の長さ。候補の数なので、ここ 1 か所で変えられる。 */
 export const NOAH_PORT_DAY_HOURS = 48;
+/** 日を知らせ始める時（開く何時間前か）。候補の数。 */
+export const NOAH_PORT_DAY_NOTICE_HOURS = 72;
+/** 2 回目の知らせを出す時（開く何時間前か）。候補の数。 */
+export const NOAH_PORT_DAY_REMIND_HOURS = 24;
+/** 寄港日にできる、月の中の最初の日と最後の日（UTC）。月の初めと終わりを避けるのは、締めと重ねないため。候補の数。 */
+export const NOAH_PORT_DAY_FIRST = 5;
+export const NOAH_PORT_DAY_LAST = 25;
+/** 種の、一番短い字数。 */
+export const NOAH_PORT_DAY_SEED_MIN = 32;
 
-const MS_PER_DAY = 86_400_000;
-const UNIX_EPOCH_JD = 2_440_587.5;
-const SYNODIC_MONTH_DAYS = 29.530588861;
+const HOUR_MS = 3_600_000;
 
-export type NoahPortDay = { fullMoonAt: number; opensAt: number; closesAt: number };
-
-function rad(degrees: number) {
-  return (degrees * Math.PI) / 180;
-}
-function sin(degrees: number) {
-  return Math.sin(rad(degrees));
-}
-
-/** ΔT（TT − UT、秒）。2026 年で約 69 秒、2040 年で約 75 秒の 1 次式。 */
-function deltaTSeconds(year: number) {
-  return 69 + (year - 2026) * (6 / 14);
-}
-
-/** k が整数 + 0.5 の満月の、力学時（TT）のユリウス日。Meeus 49 章。 */
-function fullMoonJde(k: number) {
-  const T = k / 1236.85;
-  const T2 = T * T;
-  const T3 = T2 * T;
-  const T4 = T3 * T;
-  let jde =
-    2451550.09766 + SYNODIC_MONTH_DAYS * k + 0.00015437 * T2 - 0.00000015 * T3 + 0.00000000073 * T4;
-  const E = 1 - 0.002516 * T - 0.0000074 * T2;
-  const M = 2.5534 + 29.1053567 * k - 0.0000014 * T2 - 0.00000011 * T3;
-  const Mp = 201.5643 + 385.81693528 * k + 0.0107582 * T2 + 0.00001238 * T3 - 0.000000058 * T4;
-  const F = 160.7108 + 390.67050284 * k - 0.0016118 * T2 - 0.00000227 * T3 + 0.000000011 * T4;
-  const O = 124.7746 - 1.56375588 * k + 0.0020672 * T2 + 0.00000215 * T3;
-
-  // 満月用の周期の補正（25 項）
-  jde +=
-    -0.40614 * sin(Mp) +
-    0.17302 * E * sin(M) +
-    0.01614 * sin(2 * Mp) +
-    0.01043 * sin(2 * F) +
-    0.00734 * E * sin(Mp - M) -
-    0.00515 * E * sin(Mp + M) +
-    0.00209 * E * E * sin(2 * M) -
-    0.00111 * sin(Mp - 2 * F) -
-    0.00057 * sin(Mp + 2 * F) +
-    0.00056 * E * sin(2 * Mp + M) -
-    0.00042 * sin(3 * Mp) +
-    0.00042 * E * sin(M + 2 * F) +
-    0.00038 * E * sin(M - 2 * F) -
-    0.00024 * E * sin(2 * Mp - M) -
-    0.00017 * sin(O) -
-    0.00007 * sin(Mp + 2 * M) +
-    0.00004 * sin(2 * Mp - 2 * F) +
-    0.00004 * sin(3 * M) +
-    0.00003 * sin(Mp + M - 2 * F) +
-    0.00003 * sin(2 * Mp + 2 * F) -
-    0.00003 * sin(Mp + M + 2 * F) +
-    0.00003 * sin(Mp - M + 2 * F) -
-    0.00002 * sin(Mp - M - 2 * F) -
-    0.00002 * sin(3 * Mp + M) +
-    0.00002 * sin(4 * Mp);
-
-  // 惑星の補正（14 項）
-  const A = [
-    299.77 + 0.107408 * k - 0.009173 * T2,
-    251.88 + 0.016321 * k,
-    251.83 + 26.651886 * k,
-    349.42 + 36.412478 * k,
-    84.66 + 18.206239 * k,
-    141.74 + 53.303771 * k,
-    207.14 + 2.453732 * k,
-    154.84 + 7.30686 * k,
-    34.52 + 27.261239 * k,
-    207.19 + 0.121824 * k,
-    291.34 + 1.844379 * k,
-    161.72 + 24.198154 * k,
-    239.56 + 25.513099 * k,
-    331.55 + 3.592518 * k,
-  ];
-  const C = [
-    0.000325, 0.000165, 0.000164, 0.000126, 0.00011, 0.000062, 0.00006, 0.000056, 0.000047, 0.000042,
-    0.00004, 0.000037, 0.000035, 0.000023,
-  ];
-  for (let i = 0; i < A.length; i += 1) jde += C[i] * sin(A[i]);
-  return jde;
-}
-
-/** 満月（k = n + 0.5）の時刻。UTC のミリ秒。 */
-function fullMoonMs(n: number) {
-  const jde = fullMoonJde(n + 0.5);
-  const approxMs = (jde - UNIX_EPOCH_JD) * MS_PER_DAY;
-  const year = new Date(approxMs).getUTCFullYear();
-  return Math.round(approxMs - deltaTSeconds(year) * 1000);
-}
+export type NoahPortDayWindow = { opensAt: number; closesAt: number };
+/** 外へ返してよい形。知らせる前は、日を入れない。 */
+export type NoahPortDayNotice = { announced: false } | ({ announced: true } & NoahPortDayWindow);
 
 function checkMs(ms: number) {
   if (!Number.isFinite(ms)) throw new RangeError('時刻が数ではありません');
 }
 
-/** ms より後の、最初の満月の時刻（UTC のミリ秒）。 */
-export function noahFullMoonAfter(ms: number): number {
-  checkMs(ms);
-  const jd = ms / MS_PER_DAY + UNIX_EPOCH_JD;
-  let n = Math.floor((jd - 2451550.09766) / SYNODIC_MONTH_DAYS) - 2;
-  while (fullMoonMs(n) <= ms) n += 1;
-  return fullMoonMs(n);
-}
-
-function portDayOf(fullMoonAt: number): NoahPortDay {
-  const opensAt = Math.floor(fullMoonAt / MS_PER_DAY) * MS_PER_DAY;
-  return { fullMoonAt, opensAt, closesAt: opensAt + NOAH_PORT_DAY_HOURS * 3_600_000 };
-}
-
-/** 先に開く寄港日のうち、閉じる時刻が ms より後の、最初の物。 */
-function firstPortDayClosingAfter(ms: number): NoahPortDay {
-  let fullMoonAt = noahFullMoonAfter(ms - 4 * MS_PER_DAY);
-  for (;;) {
-    const day = portDayOf(fullMoonAt);
-    if (day.closesAt > ms) return day;
-    fullMoonAt = noahFullMoonAfter(fullMoonAt);
-  }
-}
-
-/** ms を含む寄港日。含む寄港日が無ければ、ms より後の最初の寄港日。 */
-export function noahPortDay(ms: number): NoahPortDay {
-  checkMs(ms);
-  return firstPortDayClosingAfter(ms);
-}
-
-export function noahIsPortDay(ms: number): boolean {
-  checkMs(ms);
-  const day = firstPortDayClosingAfter(ms);
-  return day.opensAt <= ms && ms < day.closesAt;
-}
-
-/** その月（'YYYY-MM'）を締めた後の、最初の寄港日。次の月の 1 日 0:00（UTC）より後に開く物。 */
-export function noahPortDayForMonth(month: string): NoahPortDay {
+/** 'YYYY-MM' の次の月の、UTC の 1 日 0 時。 */
+function afterMonth(month: string) {
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
   if (!match) throw new RangeError('月は YYYY-MM の形で渡してください');
-  const next = Date.UTC(Number(match[1]), Number(match[2]), 1);
-  let fullMoonAt = noahFullMoonAfter(next - 4 * MS_PER_DAY);
-  for (;;) {
-    const day = portDayOf(fullMoonAt);
-    if (day.opensAt > next) return day;
-    fullMoonAt = noahFullMoonAfter(fullMoonAt);
+  return Date.UTC(Number(match[1]), Number(match[2]), 1);
+}
+
+const nextMonth = (ms: number) => {
+  const date = new Date(ms);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+};
+
+/** ハッシュの値を、最初の日から最後の日までの 1 日に、かたよりなく割り当てる（割り切れない端の値は使わず、次の 4 バイトを見る）。 */
+export function noahPortDayOfDigest(digest: Uint8Array): number {
+  const days = NOAH_PORT_DAY_LAST - NOAH_PORT_DAY_FIRST + 1;
+  const limit = Math.floor(2 ** 32 / days) * days;
+  const view = new DataView(digest.buffer, digest.byteOffset, digest.byteLength);
+  let value = 0;
+  for (let at = 0; at + 4 <= digest.byteLength; at += 4) {
+    value = view.getUint32(at);
+    if (value < limit) break;
   }
+  return NOAH_PORT_DAY_FIRST + (value % days);
 }
 
-export type NoahPortPeriod = { index: number; startsAt: number; endsAt: number };
-
-/** 満月（n + 0.5）が起こる日の、UTC の 0 時。寄港日の 1 日目。 */
-function portPeriodStart(n: number) {
-  return Math.floor(fullMoonMs(n) / MS_PER_DAY) * MS_PER_DAY;
+/** その月（'YYYY-MM'）を締めた後の寄港日が、いちばん遅い時に開く時刻。種を使わないので、寄港日の手がかりにならない。 */
+export function noahPortDayLatestOpen(month: string): number {
+  return afterMonth(month) + (NOAH_PORT_DAY_LAST - 1) * 24 * HOUR_MS;
 }
 
-/**
- * ms を含む「寄港日から次の寄港日まで」の期間。
- * index は月の満ち欠けの通し番号 n（2000 年 1 月の新月を 0 とする。始まりの満月は k = n + 0.5）。
- * startsAt は始まりの寄港日の 1 日目の 0 時、endsAt は次の寄港日の 1 日目の 0 時（UTC のミリ秒）。
- * ms が startsAt ちょうどなら、その日から始まる期間に入る。
- */
-export function noahPortPeriod(ms: number): NoahPortPeriod {
-  checkMs(ms);
-  const jd = ms / MS_PER_DAY + UNIX_EPOCH_JD;
-  let n = Math.floor((jd - 2451550.09766) / SYNODIC_MONTH_DAYS) + 2;
-  while (portPeriodStart(n) > ms) n -= 1;
-  while (portPeriodStart(n + 1) <= ms) n += 1;
-  return { index: n, startsAt: portPeriodStart(n), endsAt: portPeriodStart(n + 1) };
+/** 種（NOAH_PORT_DAY_SEED）から、寄港日の口を作る。環境の値を読むのは、呼ぶ側（*-server.ts）。 */
+export function createNoahPortDay(seedValue: unknown) {
+  const seed = typeof seedValue === 'string' && seedValue.trim().length >= NOAH_PORT_DAY_SEED_MIN ? seedValue.trim() : null;
+  let key: Promise<CryptoKey> | null = null;
+
+  /** その時刻を含む UTC の月の寄港日。種が無ければ null。 */
+  async function inMonthOf(ms: number): Promise<NoahPortDayWindow | null> {
+    if (seed === null) return null;
+    key ??= crypto.subtle.importKey('raw', new TextEncoder().encode(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const month = new Date(ms).toISOString().slice(0, 7);
+    const digest = new Uint8Array(await crypto.subtle.sign('HMAC', await key, new TextEncoder().encode(`noah-port-day|${month}`)));
+    const date = new Date(ms);
+    const opensAt = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), noahPortDayOfDigest(digest));
+    return { opensAt, closesAt: opensAt + NOAH_PORT_DAY_HOURS * HOUR_MS };
+  }
+
+  /** ms を含む寄港日。含む寄港日が無ければ、ms より後の最初の寄港日。種が無ければ null。日を外へ返す時は、これでなく notice を使う。 */
+  async function next(ms: number): Promise<NoahPortDayWindow | null> {
+    checkMs(ms);
+    const day = await inMonthOf(ms);
+    return day && day.closesAt <= ms ? inMonthOf(nextMonth(ms)) : day;
+  }
+
+  /** 今が寄港日の中か。種が無ければ、いつも偽。 */
+  async function isOpen(ms: number): Promise<boolean> {
+    const day = await next(ms);
+    return day !== null && day.opensAt <= ms;
+  }
+
+  /** その月（'YYYY-MM'）を締めた後の、最初の寄港日（次の月の寄港日）。種が無ければ null。 */
+  async function forMonth(month: string): Promise<NoahPortDayWindow | null> {
+    return inMonthOf(afterMonth(month));
+  }
+
+  const reveal = (day: NoahPortDayWindow | null, ms: number): NoahPortDayNotice => (
+    day && ms >= day.opensAt - NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS ? { announced: true, ...day } : { announced: false }
+  );
+  /** 次の（または今の）寄港日を、外へ返してよい形で。 */
+  const notice = async (ms: number) => reveal(await next(ms), ms);
+  /** その月を締めた後の寄港日を、外へ返してよい形で。 */
+  const noticeForMonth = async (month: string, ms: number) => reveal(await forMonth(month), ms);
+
+  /**
+   * 会社からお金を出してよいか。よければ null、だめなら断る文と番号。
+   * 種が無い時は 503、寄港日の外は 409。知らせる前は、文にも日を入れない。
+   */
+  async function closedReason(ms: number, text: string): Promise<{ message: string; status: 409 | 503 } | null> {
+    if (seed === null) return { message: '寄港日の種（NOAH_PORT_DAY_SEED）が設定されていないため、お金を出す操作は閉じています。', status: 503 };
+    if (await isOpen(ms)) return null;
+    const day = await notice(ms);
+    const when = day.announced
+      ? `次の寄港日: ${new Date(day.opensAt).toISOString().slice(0, 10)}（UTC）から ${NOAH_PORT_DAY_HOURS} 時間`
+      : `次の寄港日は、開く ${NOAH_PORT_DAY_NOTICE_HOURS} 時間前に知らせます。`;
+    return { message: `${text}${when}`, status: 409 };
+  }
+
+  return { ready: seed !== null, next, isOpen, forMonth, notice, noticeForMonth, closedReason };
 }
+
+export type NoahPortDay = ReturnType<typeof createNoahPortDay>;

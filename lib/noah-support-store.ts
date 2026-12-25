@@ -9,7 +9,6 @@ import { akiraMonthOf } from './noah-akira.ts';
 import type { NoahAkiraStore } from './noah-akira-store.ts';
 import { createPointsLedger } from './noah-compute-points.ts';
 import { POOL_SYSTEM, jstDayKey, type PoolConfig } from './noah-compute-pool-config.ts';
-import { noahPortDayForMonth } from './noah-port-day.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import {
   NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, NOAH_SUPPORT_THANKS_REF, noahSupportThanksNeurons,
@@ -257,7 +256,6 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
       ownerId, ref,
     ) : [];
     const creator = await creatorOf(ref);
-    const portDay = noahPortDayForMonth(akiraMonthOf(now()));
     return {
       agentRef: ref,
       totalMinor: Number(total?.total ?? 0),
@@ -266,7 +264,6 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
       mine: mine.map(noahSupportView),
       canSupport: !!ownerId && !!creator && creator !== ownerId,
       reason: !creator ? 'no_creator' : ownerId && creator === ownerId ? 'own_agent' : null,
-      portDayAt: portDay.opensAt,
       maxMinor: NOAH_SUPPORT_MAX_MINOR,
     };
   }

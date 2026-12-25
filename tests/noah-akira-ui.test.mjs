@@ -11,6 +11,7 @@ import * as ownerIntent from '../lib/owner-intent.ts';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const money = read('components/noah-akira-money.tsx');
+const portDayLine = read('components/noah-port-day-line.tsx');
 const operator = read('components/noah-akira-operator.tsx');
 const commerce = read('components/sky-commerce.tsx');
 
@@ -111,11 +112,29 @@ void test('open: balance, the due statement, the consent terms with numbers from
 });
 
 void test('port day: one line with the next port day, and the creator receipt names a 0 yen company share and the payment company cost', async () => {
-  const open = { ...OPEN, portDayOnly: true, payoutOpen: true };
+  const HOUR = 3_600_000, opensAt = Date.UTC(2026, 11, 24), closesAt = opensAt + 48 * HOUR;
+  const open = { ...OPEN, portDayOnly: true, payoutOpen: true, portDay: { announced: false } };
   const ui = screen({ modules, fetch: async () => ({ body: open }) });
   const page = ui.mount('components/noah-akira-money.tsx', {});
   await page.flush();
-  assert.match(page.text(), /次の寄港日: .+（満月）/u);
+  assert.match(page.text(), /次の寄港日は、近づいたら知らせます/u);
+  assert.doesNotMatch(page.text(), /次の寄港日: |満月/u);
+  // 知らせた後: 日と残り時間。開いた後は、終わるまでの時間。閉じた後の古い返事では、日を出さない。
+  const known = { ...open, portDay: { announced: true, opensAt, closesAt } };
+  for (const [at, text] of [
+    [opensAt - 72 * HOUR, /次の寄港日: .+ から .+ まで · あと 72 時間で始まります/u], [opensAt - 1, /あと 1 時間で始まります/u],
+    [opensAt, /あと 48 時間で終わります/u], [closesAt - 1, /あと 1 時間で終わります/u], [closesAt, /近づいたら知らせます/u],
+  ]) {
+    const shown = screen({ modules, now: at, fetch: async () => ({ body: known }) }).mount('components/noah-akira-money.tsx', {});
+    await shown.flush();
+    assert.match(shown.text(), text);
+  }
+  // 寄港日を待っている月の明細は、期限の日の代わりに「寄港日から 14 日」。
+  const waiting = { ...open, statements: [{ ...OPEN.statements[0], cause: 'month', month: '2026-11', state: 'open', dueAt: null }] };
+  const wait = screen({ modules, fetch: async () => ({ body: waiting }) }).mount('components/noah-akira-money.tsx', {});
+  await wait.flush();
+  assert.match(wait.text(), /期限は寄港日から 14 日/u);
+  assert.doesNotMatch(wait.text(), /1970/u);
   const off = screen({ modules, fetch: async () => ({ body: { ...OPEN, portDayOnly: false } }) });
   const quiet = off.mount('components/noah-akira-money.tsx', {});
   await quiet.flush();
@@ -136,4 +155,22 @@ void test('port day: one line with the next port day, and the creator receipt na
     view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 270 }, { key: 'toCompany', amountMinor: 30 }, { key: 'toPsp', amountMinor: 11 }],
   });
   assert.match(payerTen.text(), /このうち、Noah が決済会社へ払う額[￥¥]11/u);
+});
+
+void test('port day line: the time is shown in the viewer’s own zone, and the place a notice opens shows it only after the day is announced', async () => {
+  for (const [text] of portDayLine.matchAll(/'([^'\n]*[ぁ-んァ-ン一-龥][^'\n]*)'/gu)) assert.ok(NOAH_MESSAGES[text.slice(1, -1)], `訳が無い: ${text}`);
+  // 時刻帯を固定しない（見る人の土地の日で出す）。寄港日の計算も、画面ではしない。
+  assert.doesNotMatch(portDayLine, /timeZone|createNoahPortDay/u);
+  for (const file of ['components/noah-akira-money.tsx', 'components/noah-support-line.tsx', 'components/noah-port-day-line.tsx']) assert.equal(read(file).includes('満月'), false, file);
+  for (const [key, values] of Object.entries(NOAH_MESSAGES)) if (/寄港日/u.test(key)) assert.doesNotMatch([key, ...values].join(' '), /満月|full moon|满月|보름달|luna llena|البدر/iu, key);
+  const opensAt = Date.UTC(2026, 11, 24), closesAt = opensAt + 48 * 3_600_000, now = opensAt - 24 * 3_600_000;
+  const news = async (reply) => {
+    const page = screen({ modules, now, fetch: async () => reply }).mount('components/noah-port-day-line.tsx#NoahPortDayNews', {});
+    await page.flush();
+    return page.text();
+  };
+  assert.match(await news({ body: { open: true, portDay: { announced: true, opensAt, closesAt } } }), /あと 24 時間で始まります/u);
+  assert.equal(await news({ body: { open: true, portDay: { announced: false } } }), '');
+  assert.equal(await news({ body: { open: false } }), '');
+  assert.equal(await news({ status: 503, body: {} }), '');
 });

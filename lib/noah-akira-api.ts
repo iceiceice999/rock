@@ -152,7 +152,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (query.has('marketWatch')) return (await market.ready()) ? json(await market.watch()) : json({ drops: [], shifts: [], overlaps: [] });
       const month = akiraMonth(query.get('statements'));
       const result = await store.listStatements({ month, after: cursor(query.get('after')) });
-      return json({ month, statements: result.items.map(row => ({ ...akiraStatementView(row), ownerId: row.owner_id })), next: result.next });
+      return json({ month, statements: result.items.map(row => ({ ...akiraStatementView(row, rules), ownerId: row.owner_id })), next: result.next });
     }
     const open = await isOpen();
     // 売り場（task 222）。一覧と箱は、サインインしていない人も読める。閉の時は 404。
@@ -194,6 +194,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
       payoutOpen: rules.payoutOpen, portDayOnly: rules.portDayOnly,
+      // 次の寄港日。知らせる時（開く 72 時間前）より前は { announced: false } だけで、日を返さない。
+      ...(rules.portDayOnly ? { portDay: await store.portDay.notice(deps.now()) } : {}),
       // 画面の文に入れる数は、全部ここから読む（画面の file に数字を書かない。task 215 の手順 1）。
       limits: {
         capDefaultMinor: rules.capDefaultMinor, capMaxMinor: rules.capMaxMinor, thresholdMinor: rules.thresholdMinor,
@@ -326,7 +328,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         if (!result.ok) return json({ ok: false, reason: result.reason }, 409);
         return json({
           ok: true, duplicate: result.duplicate, line: akiraLineView(result.line, 'operator'),
-          statement: result.statement ? akiraStatementView(result.statement) : null,
+          statement: result.statement ? akiraStatementView(result.statement, rules) : null,
         });
       }
       case 'support.settle':
@@ -351,11 +353,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         if (!statement) return json({ error: NOT_FOUND }, 404);
         if (statement.collect_minor === 0) {
           const paid = await store.payByBalance(statementId);
-          return json({ statement: paid.statement ? akiraStatementView(paid.statement) : null, collection: null });
+          return json({ statement: paid.statement ? akiraStatementView(paid.statement, rules) : null, collection: null });
         }
         const result = await store.simulateCollection(statementId, { outcome });
         return json({
-          statement: result.statement ? akiraStatementView(result.statement) : null,
+          statement: result.statement ? akiraStatementView(result.statement, rules) : null,
           collection: result.collection ? { id: result.collection.id, state: result.collection.state, amountMinor: result.collection.amount_minor, feeMinor: result.collection.fee_minor } : null,
         });
       }
@@ -443,7 +445,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         exactly(input, ['statement', 'reason']);
         if (typeof input.reason !== 'string' || !input.reason.trim()) throw new NoahAgentError('理由を書いてください。');
         const result = await store.voidStatement(recordId(input.statement), { reason: input.reason, actor: owner });
-        return json({ statement: result.statement ? akiraStatementView(result.statement) : null });
+        return json({ statement: result.statement ? akiraStatementView(result.statement, rules) : null });
       }
       case 'adjust': {
         exactly(input, ['from', 'to', 'amountMinor', 'reference', 'note']);

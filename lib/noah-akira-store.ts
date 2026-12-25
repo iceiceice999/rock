@@ -5,7 +5,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
-import { noahPortDayForMonth } from './noah-port-day.ts';
+import { createNoahPortDay, noahPortDayLatestOpen } from './noah-port-day.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
@@ -45,6 +45,8 @@ export type AkiraStoreDependencies = {
   rules: AkiraRules;
   realm: AkiraRealm;
   uuid?: () => string;
+  /** 寄港日の種（環境の秘密の値 NOAH_PORT_DAY_SEED）。無い・短い時は、寄港日が来ない（払い出しと月の請求は閉じたまま）。 */
+  portDaySeed?: string | null;
   /**
    * 名義の売り買いが終わる時に、名義の記録と同じ処理の中で呼ぶ（task 223 の段 2。運用の権限を買った人へ渡す）。
    * 失敗したら、売り買いを done にしない。もう一度呼べば、続きを書く（呼ばれる側も、2 回書かない形）。
@@ -180,10 +182,20 @@ export function akiraLineView(row: AkiraLineRow, view: 'payer' | 'creator' | 'op
   };
 }
 
-export function akiraStatementView(row: AkiraStatementRow) {
+/**
+ * 月の明細の、集める前の仮の期限。いちばん遅い寄港日から数える。種を使わないので、この数から寄港日は分からない。
+ * 寄港日に集める時に、その寄港日から数えた期限に直す（anchorDue）。
+ */
+function waitingDue(month: string, at: number, rules: Pick<AkiraRules, 'graceDays'>) {
+  return Math.max(at, noahPortDayLatestOpen(month)) + rules.graceDays * AKIRA_LIMITS.dayMs;
+}
+
+/** dueAt が null の明細は、寄港日を待っている月の明細（期限は、寄港日から graceDays 日）。 */
+export function akiraStatementView(row: AkiraStatementRow, rules: Pick<AkiraRules, 'graceDays' | 'portDayOnly'>) {
+  const waiting = rules.portDayOnly && row.cause === 'month' && row.month !== null && row.due_at === waitingDue(row.month, row.created_at, rules);
   return {
     id: row.id, cause: row.cause, month: row.month, lineCount: row.line_count, totalMinor: row.total_minor,
-    offsetMinor: row.offset_minor, collectMinor: row.collect_minor, state: row.state, dueAt: row.due_at,
+    offsetMinor: row.offset_minor, collectMinor: row.collect_minor, state: row.state, dueAt: waiting ? null : row.due_at,
     attempts: row.attempts, createdAt: row.created_at, paidAt: row.paid_at,
   };
 }
@@ -192,6 +204,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   const { db, rules, realm } = deps;
   const now = () => deps.now();
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
+  const portDay = createNoahPortDay(deps.portDaySeed);
   const one = <T>(query: string, ...args: unknown[]) => db.prepare(query).bind(...args).first<T>();
   const all = async <T>(query: string, ...args: unknown[]) => (await db.prepare(query).bind(...args).all<T>()).results ?? [];
   const run = async (query: string, ...args: unknown[]) => Number((await db.prepare(query).bind(...args).run()).meta?.changes ?? 0);
@@ -512,15 +525,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
 
     const id = uuid();
     const at = now();
-    // 月の明細は、寄港日に初めて集める（portDayOnly）。期限は、その寄港日から数える（集める前に期限が過ぎて、1 回の失敗ですぐ止めないため）。
-    const dueFrom = input.cause === 'month' && month && rules.portDayOnly ? Math.max(at, noahPortDayForMonth(month).opensAt) : at;
+    // 月の明細は、寄港日に初めて集める（portDayOnly）。集める前に期限が過ぎて、1 回の失敗ですぐ止めないため、仮の期限を入れておく。
+    const dueAt = input.cause === 'month' && month && rules.portDayOnly ? waitingDue(month, at, rules) : at + rules.graceDays * AKIRA_LIMITS.dayMs;
     const digest = await sha256(JSON.stringify({ realm, ownerId, cause: input.cause, month, lines: lines.map(line => [line.id, line.amount_minor]), offset: plan.offsetMinor, collect: plan.collectMinor }));
     const statements = [
       stmt(
         `INSERT INTO noah_akira_statements (id, realm, owner_id, cause, month, line_count, total_minor, offset_minor, collect_minor,
           state, due_at, attempts, digest, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 0, ?, ?)`,
         id, realm, ownerId, input.cause, month, lines.length, totalMinor, plan.offsetMinor, plan.collectMinor,
-        dueFrom + rules.graceDays * AKIRA_LIMITS.dayMs, digest, at,
+        dueAt, digest, at,
       ),
       ...chunks(lines.map(line => line.id), AKIRA_LIMITS.idsPerStatement).map(ids => stmt(
         `UPDATE noah_akira_lines SET state='billed', statement_id=? WHERE realm=? AND state='open' AND id IN (${ids.map(() => '?').join(', ')})`,
@@ -872,6 +885,11 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   async function markPastDue(statementId: string) {
     await run("UPDATE noah_akira_statements SET state='past_due' WHERE id=? AND state='open'", statementId);
     return statementById(statementId);
+  }
+
+  /** 寄港日に集める月の明細の期限を、その寄港日から数え直す。まだ集めていない明細だけ。 */
+  async function anchorDue(statementId: string, opensAt: number) {
+    await run("UPDATE noah_akira_statements SET due_at=? WHERE id=? AND cause='month' AND state='open'", opensAt + rules.graceDays * AKIRA_LIMITS.dayMs, statementId);
   }
 
   const runningCollection = (statementId: string) => one<AkiraCollectionRow>(
@@ -1388,7 +1406,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const lines = await statementLines(statement.id);
     const split = await statementSplit(statement, lines);
     return {
-      statement: akiraStatementView(statement),
+      statement: akiraStatementView(statement, rules),
       lines: lines.map((line, i) => ({
         ...akiraLineView(line),
         receipt: split ? akiraReceipt({
@@ -1450,17 +1468,17 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       statements: await Promise.all(statements.map(async (row) => {
         // 確認中の明細が、銀行振込を待っているかどうか（画面に「振込を待っています」と取り消しを出すため）。
         const running = row.state === 'collecting' ? await runningCollection(row.id) : null;
-        return { ...akiraStatementView(row), waiting: running ? (running.rail === 'stripe_bank' ? 'bank' as const : 'card' as const) : null };
+        return { ...akiraStatementView(row, rules), waiting: running ? (running.rail === 'stripe_bank' ? 'bank' as const : 'card' as const) : null };
       })),
     };
   }
 
   return {
-    realm, rules,
+    realm, rules, portDay,
     ready, person, saveSettings, balance, unpaid, usageOf, post, addLine, formStatement, payByBalance,
     startCollection, settleCollection, simulateCollection, voidStatement, closeMonth, adjust, audit,
     purchasePaid, purchaseRefunded, purchaseReceipt,
-    setPayer, setMethod, clearMethod, agreePayout, disagreePayout, restrict, setCollectionRefs, markPastDue, runningCollection, dueWork,
+    setPayer, setMethod, clearMethod, agreePayout, disagreePayout, restrict, setCollectionRefs, markPastDue, anchorDue, runningCollection, dueWork,
     refundLine, refundPlan, disputeOpened, disputeClosed,
     titleOwner, titleFirst, titleRecord, tradeById, tradeFeePaid, tradeFinish, tradeCancel, holdBalance, lineByReference,
     listStatements, listLines, listMoves, statementById, collectionById, statementLines, statementSplit,

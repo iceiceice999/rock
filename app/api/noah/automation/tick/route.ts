@@ -2,6 +2,7 @@ import { tickRevenue } from '@/lib/eve-revenue-server';
 import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
 import { sweepNoahHandDispatches } from '@/lib/noah-hands-device-server';
+import { noahPortDayNotices } from '@/lib/noah-port-day-server';
 import { noahPushService } from '@/lib/noah-push-server';
 import { noahScheduleService } from '@/lib/noah-cloud-server';
 import { noahSnsService } from '@/lib/noah-sns-server';
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   // 任せ方（task 298）。前の日の「知らせる」が 20 件を超えた人へ「ほか n 件」を 1 回。閉じている時は D1 に触らず { disabled: true }。
   // 返事の形は変えない（tests/noah-standing-server.test.mjs）。
   await Promise.resolve().then(async () => { await noahTrustService().tick(); }).catch(() => null);
+  // 寄港日の知らせ（開く 72 時間前と 24 時間前）。閉じている時・種が無い時は D1 に触らない。
+  await Promise.resolve().then(async () => { await noahPortDayNotices().tick(); }).catch(() => null);
   await tickRevenue().catch(() => null);
   return Response.json(
     { schedules, notifications, sns, xLikes, standing },

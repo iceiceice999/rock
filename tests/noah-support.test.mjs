@@ -7,7 +7,8 @@ import { akiraFixture, REVIEWER } from './fixtures/noah/akira.mjs';
 import { readPoolConfig, POOL_SYSTEM } from '../lib/noah-compute-pool-config.ts';
 import { createPointsLedger } from '../lib/noah-compute-points.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
-import { noahPortDayForMonth } from '../lib/noah-port-day.ts';
+import { createNoahPortDay } from '../lib/noah-port-day.ts';
+import { PORT_DAY_SEED } from './fixtures/noah/port-day.mjs';
 import {
   NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, noahSupportAmountOk, noahSupportThanksNeurons, parseNoahSupportFlag,
 } from '../lib/noah-support.ts';
@@ -92,7 +93,8 @@ void test('1 yen becomes one open line with the company take 0 and the fee on th
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 0);
   const summary = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body;
   assert.deepEqual({ total: summary.totalMinor, people: summary.people, mine: summary.mineMinor, can: summary.canSupport }, { total: 1, people: 1, mine: 1, can: true });
-  assert.equal(summary.portDayAt, noahPortDayForMonth('2026-12').opensAt);
+  // 次の月の寄港日は、まだ知らせる時ではない。日も、日の手がかりも返さない（R-noah-port-day-02）。
+  assert.equal(Object.keys(summary).some((key) => /portday/iu.test(key)), false);
 });
 
 void test('the same request twice writes one support; a different body with the same id is refused', async (t) => {
@@ -185,7 +187,7 @@ void test('one cycle: support → statement → port-day charge → creator rece
   assert.equal(statements[0].line_count, 2);
   assert.equal(statements[0].total_minor, 800);
   // 期限は、寄港日から数える（寄港日にまとめて請求する）。
-  assert.ok(statements[0].due_at >= noahPortDayForMonth('2026-12').opensAt);
+  assert.ok(statements[0].due_at >= (await createNoahPortDay(PORT_DAY_SEED).forMonth('2026-12')).opensAt);
   const collected = await f.operator({ action: 'collect', statement: statements[0].id, rail: 'akira_test' });
   assert.equal(collected.status, 200);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 1);

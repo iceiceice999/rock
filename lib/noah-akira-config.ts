@@ -93,7 +93,7 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   creditOpen: true,
   // 2026-12-11 K: 名義の売り買いを開ける。買い手本人確認は未実装のため市場は別に閉じる。
   titleOpen: true,
-  // 2026-12-13（本人）: お金が実際に動くのは寄港日（満月の日と次の日）だけ。設計: docs/noah/pass-cabin-ark-20261213.md の 5.1
+  // 2026-12-13（本人）: お金が実際に動くのは寄港日（月に 1 回。日は毎月、種から決める）だけ。設計: docs/noah/pass-cabin-ark-20261213.md の 5.1
   portDayOnly: true,
   // 2026-12-13（Claude の決め）: 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ。同 5.4
   pspBearerZeroTake: 'creator',

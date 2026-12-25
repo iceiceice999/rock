@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
 
-import { akiraFixture, SAMPLE_RULES, NOW } from './fixtures/noah/akira.mjs';
+import { akiraFixture, REVIEWER, SAMPLE_RULES, NOW } from './fixtures/noah/akira.mjs';
 import { akiraStripe } from '../lib/noah-akira-stripe.ts';
 import { createNoahAkiraCollect, createNoahAkiraWebhook } from '../lib/noah-akira-collect.ts';
 
@@ -481,9 +481,30 @@ void test('portDayOnly: a threshold statement is still collected on an ordinary 
 });
 
 void test('portDayOnly: the month statement is due 14 days after its port day, so one failed charge there does not restrict at once', async (t) => {
-  const { f } = setup(t, { rules: SAMPLE_RULES });
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
   const statement = await monthStatement(f);
-  assert.equal(statement.due_at, PORT_DAY_OPENS + f.rules.graceDays * 86_400_000);
+  const DAY = 86_400_000;
+  const dueOf = () => f.sql.prepare('SELECT due_at FROM noah_akira_statements WHERE id=?').get(statement.id).due_at;
+  // 集める前の仮の期限は、いちばん遅い寄港日（25 日）から。種を変えても同じ数なので、表を見ても寄港日は分からない。
+  assert.equal(statement.due_at, Date.UTC(2026, 11, 25) + f.rules.graceDays * DAY);
+  const other = setup(t, { rules: SAMPLE_RULES, portDaySeed: 'another-seed-that-is-long-enough-000001' });
+  assert.equal((await monthStatement(other.f)).due_at, statement.due_at);
+  // 画面と運営の一覧には、仮の期限も出さない。
+  const seen = async () => (await f.call('payer', 'GET')).body.statements[0].dueAt;
+  assert.equal(await seen(), null);
+  assert.equal((await f.call(REVIEWER, 'GET', '?statements=2026-11')).body.statements[0].dueAt, null);
+  assert.equal((await f.call('payer', 'GET', `?statement=${statement.id}`)).body.statement.dueAt, null);
+  // 寄港日に集めて失敗したら、期限はその寄港日から 14 日。すぐには止めない。過ぎたら止める。
+  fake.state.confirm = 'requires_payment_method';
+  f.advance(PORT_DAY_OPENS + 3_600_000 - f.deps.now());
+  await collect.collectDue();
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'past_due');
+  assert.equal(dueOf(), PORT_DAY_OPENS + f.rules.graceDays * DAY);
+  assert.equal(await seen(), dueOf());
+  assert.equal((await f.store.person('payer')).restricted, false);
+  f.advance(dueOf() + 1 - f.deps.now());
+  await collect.collectDue();
+  assert.equal((await f.store.person('payer')).restricted, true);
 });
 
 void test('portDayOnly: a port day with no run is caught up on the next port day', async (t) => {
@@ -506,4 +527,17 @@ void test('portDayOnly: while the month statement waits, reaching the threshold 
   assert.equal(more.statement?.id, statement.id, '開いている月の明細があるので、しきい値の明細は作られない（今の明細が返る）');
   assert.equal((await collect.collectDue()).collected, 1, '未請求が 1,000 に届いたので、寄港日でなくても月の明細を集める');
   assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
+});
+
+void test('no seed: the month statement is never collected, on any day of two months; a threshold statement still is', async (t) => {
+  const { f, collect } = setup(t, { rules: SAMPLE_RULES, portDaySeed: null });
+  const statement = await monthStatement(f);
+  for (let day = 0; day < 60; day++) {
+    assert.equal((await collect.collectDue()).collected, 0);
+    f.advance(86_400_000);
+  }
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'open');
+  await withMethod(f, 'other');
+  await p4(f, 'other');
+  assert.equal((await collect.collectDue()).collected, 1);
 });
