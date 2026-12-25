@@ -10,6 +10,7 @@
 - 目的を持ち続ける Agent の土台（W-eve-goal-agent-1〜3）。単発・時刻指定・くり返し・新しい事があった時、を同じ形で表す `lib/eve-goal-contract.ts` を追加。`nextWork` が前回の結果から直し・照会・達成を決める。[続けて任せる](docs/noah/spec-290-standing-agent.md)は「新しい事があった時だけ」を選べ、新しい仕事が無い回はモデルを呼ばない。画面と設定は変えていない（設定は閉じたまま）。
 - [売り場の表](docs/services/noah-earn-venues.md)を 1 つにし（`lib/noah-hands.ts` の `NOAH_VENUES`）、文書の 7 つの売り場を全部入れた。決まりを読めていない売り場と、機械の利用を禁じる売り場は、本人が送る。人が要る募集を外す所を 1 つにして日本語と英語の 7 種類を見る。受注の後に本人が要る条件が出たら止めて知らせる。登録は本人確認が要らない所だけ動き、ほかは本人に渡す。ココナラの会社の口を閉じた。設定は閉じたまま（W-noah-job-fetch-1・2・5・8・9・11。PR はこれから）。
 - 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
+- [作業票341](codex/tasks/341-land-clean-prs.md)の既存PRを整理し、Eye 417版と419版の公開記録を両方保存（[PR #375](https://github.com/iceiceice999/rock/pull/375)）。
 - みんなの計算の速い便を最新の main に統合。上乗せは計算枠のみ。マイグレーションは 0098、切り替えは既定で閉（[PR #366](https://github.com/iceiceice999/rock/pull/366)）。
 - [作業票328](codex/tasks/328-noah-bunshin-intake.md)の分身の土台。本人の同意、言葉の取り込み・照合と、組の招待を追加。切り替えは既定で閉（[PR #415](https://github.com/iceiceice999/rock/pull/415)）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
@@ -111,6 +112,7 @@
 - 03:15 JST、avoado.si の Sites 版402（main `203a931c42f`、PR #359）を公開。LLMタブから相談へ戻る操作を390px・1280pxで確認。承認済みの `0087_noah_forecast_prizes.sql` と `0088_noah_cabins.sql` を含む。空のDBで各2回の定義一致、配備成功、公開前後に取得できた50表の名前の一致を確認。追加6表の本番定義の直接照合は未確認。機能設定は変更なし。
 - みんなの計算に「速い便」を足した（作業票 300、PR #366）: 依頼の速さ `normal`／`express`／`express-wide`、利用者の速い便を先に配る・1 台多く重ねて先にそろった 2 台で合格・上乗せを預かりから払い余りを返す・1 人の幅 5／30。`lib/noah-compute-pool-*.ts`・画面の 3 択と見積もり・`docs/services/noah-compute-pool.md` の節・試験 `tests/noah-compute-pool-express.test.mjs`。切り替え `NOAH_COMPUTE_EXPRESS` は閉。migration `0098_noah_compute_express`（列 2 つを足すだけ）は本番に当てていない。
 - 2026-12-14 23:29 JST、[PR #376](https://github.com/iceiceice999/rock/pull/376) の main `68b32285ce9c8c79f7b1fc7ab337522a0d302eb2` を avoado.si の Sites 419 に公開し、本番D1に `0093_noah_eye.sql` を適用。418版と419版で既存279表の名前の指紋一覧と定義の指紋が一致し、`noah_eye_keys` と `noah_eye_ops` の追加を確認。23:30 JST に `NOAH_EYE_PUBLISH=on` を反映。
+- Eyeの画面分離とブラウザ内編集をavoado.siの417版で公開（PR #374、main 5cec95df236e1af2904c7a127db061e9dd996d41）。390px・1280pxで通常画面、英語の扉、詳細の改名、退出を確認。本番92画面×4条件で表示検査合格。新規migrationなし。0093と編集の本番反映は保留。
 - Eve の精度の記録（作業票 295）: 自分用 Agent のビルドの始まり・出来た・失敗・最初の成果を中身なしで表 `eve_build_events`（移行 0091）に残し、8 週 × 4 つの数と「Eve の穴」を運営の画面に出す。設定 `EVE_BUILD_RECORD` は閉のまま。「会社は、まず Eve で作る」を `docs/services/agent-engineering-rules.md` 17 章・CLAUDE.md・AGENTS.md に（PR #368）。
 - 登録エージェントが本人確認の書類まで預かる「投函口の箱」を追加（作業票 292。設定 `NOAH_IDENTITY_SEAL` は閉、公開鍵のファイルは空）。ブラウザで封をして置くだけの `/api/noah/profile/seal`、表 `0089_noah_identity_seals`（封と、足すだけの渡した記録）、登録を実行する Worker が封を開けて番号と画像を入れる道（`lib/noah-identity-seal*.ts`・`services/noah-registration-browser/seal.mjs`、[PR #370](https://github.com/iceiceice999/rock/pull/370)）。
 - Eye の帯が幅 320〜414px のスマホで、変更の数が出ても画面に収まり「出る」が切れないようにした（数はアイコンの右上に重ね、場所の印もメニューと一緒に縮む。lib/eye/kit-css.ts・scripts/noah-eye-check.mjs・tests/noah-eye.test.mjs、[PR #378](https://github.com/iceiceice999/rock/pull/378)）。
