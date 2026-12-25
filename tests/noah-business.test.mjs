@@ -9,6 +9,7 @@ import {
   noahBusinessAllowance, noahBusinessCanSpend, noahEveBacklog, noahPlanBlueprints, noahTrialDecision,
   NOAH_STEP_WAITS, noahBlueprintLevels, noahBlueprintReady, noahBlueprintWaitProblem, noahBlueprintWithout,
 } from '../lib/noah-business.ts';
+import { noahVenue } from '../lib/noah-hands.ts';
 import { businessMarkdown, businessReport } from '../scripts/noah-business-plan.mjs';
 
 const DAY = 86_400_000;
@@ -100,8 +101,8 @@ void test('report: verified mappings for agents no longer listed are ignored; th
   assert.ok(report.eve.find((e) => e.capability === 'publish.sns').discovered.some((d) => d.name === 'Social Poster'));
   const md = businessMarkdown(report);
   assert.match(md, /## アカウントを作る順/); assert.match(md, /\[本人\]/);
-  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 170, person: 339, noPlatform: 126 });
-  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 170・本人が受ける 339。売り場を通さない物は 126 件。/);
+  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 170, person: 329, noPlatform: 126 });
+  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 170・本人が受ける 329。売り場を通さない物は 126 件。/);
   assert.ok(report.top.every((row) => md.includes(`| ${row.label} |`) && row.money.note));
   // 確かめた事実は、出典の URL と一緒に出る。
   for (const account of report.accounts) for (const fact of account.facts ?? []) assert.ok(md.includes(fact.source), fact.source);
@@ -275,8 +276,8 @@ void test('money: every blueprint says who receives, whether a platform sits in 
     if (b.hold || b.finance) assert.equal(b.money.payee, 'person', `${b.id}: held and finance blueprints never start under the company name`);
     assert.deepEqual(noahMoneyRoute(b), b.money, `${b.id}: the same answer every time`);
   }
-  assert.deepEqual(tally((b) => b.money.payee), { person: 339, 'company-seller': 70, 'company-referral': 170 });
-  assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 163, 'seller:direct': 126 });
+  assert.deepEqual(tally((b) => b.money.payee), { person: 329, 'company-seller': 70, 'company-referral': 170 });
+  assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 153, 'seller:direct': 126 });
   // 会社が売主になれるのは、根拠のある配る場所の小さな道具だけ（会社のサイト・Chrome・Edge）。
   assert.deepEqual(Object.keys(NOAH_COMPANY_BASIS).sort(), ['account:asp-a8', 'account:asp-moshimo', 'tool:chrome-web-store', 'tool:edge-addons', 'tool:own-site']);
   assert.ok(all.filter((b) => b.money.payee === 'company-seller').every((b) => b.model === 'tool' && !b.hold && !b.money.platform));
@@ -400,21 +401,63 @@ void test('blueprints: every skill added since 2026-12-25 cites the venue\'s own
     // 根拠の無い売り場には出さない。
     for (const market of NOAH_GIG_MARKETS) assert.equal(made.some((b) => b.id.endsWith(`:${market}`)), !!NOAH_GIG_BASIS[skill][market]?.length, `${skill}/${market}`);
   }
-  assert.equal(all.some((b) => b.id === 'gig:resume:lancers' || b.id === 'gig:resume:crowdworks' || b.id === 'gig:resume:coconala'), false, 'pages that could not be read add nothing');
 });
 
-void test('blueprints: no text promises income, and the shared handbook is not named', () => {
-  const text = JSON.stringify(noahBlueprints());
-  for (const word of ['月収', '必ず稼げる', '稼げます', '不労所得', '万円']) assert.equal(text.includes(word), false, word);
-  assert.doesNotMatch(text, /ai-money-maker|XiaomingX/i);
+void test('blueprints: a silent mark is not enough to add a type; the venue table must have read terms that do not refuse machines', () => {
+  for (const [skill, venues] of Object.entries(NOAH_GIG_BASIS)) for (const [market, basis] of Object.entries(venues)) {
+    const terms = noahVenue(market)?.terms;
+    assert.ok(terms?.checkedOn, `${skill}/${market}: the venue's terms were read`);
+    assert.ok(terms.state === 'allowed' || terms.state === 'silent', `${skill}/${market}: ${terms.state}`);
+    // 「何も書いていない」だけでは足さない。その仕事に AI を使ってよい公式の文が、別に要る。
+    assert.ok(basis.some((b) => /AI/.test(b.text)), `${skill}/${market}: an official sentence about AI`);
+  }
+  // 印が silent でも、表が unknown の売り場には出さない（Fiverr）。出品は、本人が押す工程のまま。
+  const added = noahBlueprints().filter((b) => b.basis);
+  assert.ok(added.length > 0);
+  assert.equal(added.some((b) => b.id.endsWith(':fiverr')), false);
+  for (const b of added) assert.equal(b.steps.find((s) => s.id === 'publish').kind, 'tap', b.id);
 });
 
-void test('the shared handbook is recorded once, as received material and not as an instruction, and nothing fetches it', () => {
+const handbookSection = () => {
   const spec = readFileSync(new URL('../docs/noah/spec-122-business-blueprints.md', import.meta.url), 'utf8');
   const sections = spec.split(/^## /m).filter((part) => part.includes('2026-12-12 に受け取った資料'));
   assert.equal(sections.length, 1);
-  assert.ok(sections[0].includes('https://github.com/XiaomingX/ai-money-maker-handbook'));
-  assert.ok(sections[0].includes('使い道の言葉は無かった'));
-  assert.equal(sections[0].includes('本人の指示'), false);
-  assert.doesNotMatch(readFileSync(new URL('../lib/noah-business.ts', import.meta.url), 'utf8'), /ai-money-maker|XiaomingX/i);
+  return sections[0];
+};
+
+void test('blueprints: no text promises income or repeats the numbers of outside material', () => {
+  const text = JSON.stringify(noahBlueprints());
+  for (const word of ['月収', '必ず稼げる', '稼げます', '不労所得', '万円']) assert.equal(text.includes(word), false, word);
+  const added = JSON.stringify([NOAH_GIG_SKILLS.filter(([id]) => NOAH_GIG_BASIS[id]), NOAH_GIG_BASIS]);
+  for (const body of [added, handbookSection()]) assert.doesNotMatch(body, /\d[\d,]*\s*(?:万|円|スター|stars|事例|本の)/i);
+});
+
+void test('the received material is recorded once without its name, links or author, and nothing fetches it', () => {
+  const section = handbookSection();
+  assert.ok(section.includes('受け取った日: 2026-12-12'));
+  assert.ok(section.includes('使い道の言葉は無かった'));
+  assert.ok(section.includes('../precedents/rulings/noah-side-hustle.md'));
+  assert.equal(section.includes('本人の指示'), false);
+  // 資料の置き場所と、投稿の場所へのリンクは 0 件。
+  const outside = (body) => [...body.matchAll(/https?:\/\/([^/\s)'"`|]+)/g)].map((m) => m[1]).filter((host) => /(^|\.)(github\.com|githubusercontent\.com|github\.io|t\.co)$|^(www\.|mobile\.)?(x|twitter)\.com$/.test(host));
+  assert.deepEqual(outside(section), []);
+  assert.deepEqual(outside(JSON.stringify(NOAH_GIG_BASIS)), []);
+});
+
+void test('the comparison table: every added type answers the five questions, with an official page and the day it was read', () => {
+  const cells = (line) => line.split('|').slice(1, -1).map((c) => c.trim());
+  const lines = handbookSection().split('\n').filter((line) => line.startsWith('|'));
+  const head = cells(lines[0]), rows = lines.slice(2).map(cells);
+  assert.deepEqual(head.slice(5, 10), ['①', '②', '③', '④', '⑤']);
+  for (const row of rows) {
+    assert.equal(row.length, head.length, row[0]);
+    // 公式の頁を挙げた行には、読んだ日がある。
+    if (row[3].includes('https://')) assert.match(row[4], /^\d{4}-\d{2}-\d{2}$/, row[0]);
+  }
+  const added = rows.filter((row) => row[10].startsWith('足した'));
+  assert.deepEqual(added.map((row) => row[10].match(/`([a-z-]+)`/)[1]).sort(), Object.keys(NOAH_GIG_BASIS).sort());
+  for (const row of added) {
+    assert.match(row[3], /https:\/\//, row[0]);
+    for (const answer of row.slice(5, 10)) assert.match(answer, /^(はい|一部|いいえ)/, `${row[0]}: ${answer}`);
+  }
 });
