@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
 import { handsFixture, handLine, reply, proposal, OWNER, AGENT, PLAN_H } from './fixtures/noah/hands.mjs';
 import { VENUE_SEND_ORDER, markSendCeiling, noahApplySendMode, noahHandRule, strictSendMode } from '../lib/noah-hands-rule.ts';
-import { NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, NOAH_VENUES, handDesignDigest, handMonthsLater, sha256, venueSendMode } from '../lib/noah-hands.ts';
+import { NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, NOAH_VENUES, handDesignDigest, handMonthsLater, sha256, venueSendMode } from '../lib/noah-hands.ts';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handDispatchRoute, newHandDeviceKey } from '../lib/noah-hands-dispatch.ts';
 import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
@@ -108,6 +109,39 @@ void test('門へ渡す決まりは、送り方の関数と同じ答え。本人
   // 省くと「同意すれば、どうなるか」（入口が、注意の欄を出すかを決める読み方）。
   assert.equal(noahHandRule('earn.proposal.send', 'coconala-requests', TODAY), 'silent');
   assert.equal(noahHandRule('earn.proposal.send', 'coconala-requests', TODAY, undefined, false), 'allowed');
+});
+
+void test('本番のつなぎ（lib/noah-hands-server.ts）は、同意の有無を決まりの関数へ渡す。同意が無ければ本人が送る形、あれば端末が送る形', () => {
+  const asked = [], stub = (names) => Object.fromEntries(names.map((name) => [name, () => ({})]));
+  const deps = new Map([
+    ['cloudflare:workers', { env: { NOAH_HANDS: 'on' }, waitUntil: () => {} }],
+    ['./fund-store', { database: () => assert.fail('D1 に触らない'), requestUser: async () => OWNER }],
+    ['./noah-hands-api', stub(['createNoahHandsApi'])],
+    ['./noah-hands-executors', stub(['createRegistrationExecutor', 'createSourcesReadExecutor', 'readVenuePublicPage', 'registrationDestinationLevel', 'registrationHandoff', 'registrationOwnerSetting'])],
+    ['./noah-connect-requirements', stub(['canonicalJson', 'sha256Hex'])],
+    ['./noah-reward-lens-server', stub(['noahRewardOrder'])],
+    // 本体に渡る部品を、そのまま受け取る。
+    ['./noah-hands-runner', { createNoahHandsRunner: (parts) => parts }],
+    ['./noah-hands-store', stub(['createNoahHandsStore'])],
+    ['./noah-personal-agents', stub(['personalAgents'])],
+    ['./noah-profile-server', stub(['noahProfileStore'])],
+    ['./noah-registration', { ...stub(['createNoahRegistrationApi', 'registrationFingerprint']), parseRegistrationProviders: () => [] }],
+    ['./noah-registration-profile', stub(['registrationProfileResolver'])],
+    ['./noah-registration-runtime-server', { noahRegistrationRuntime: () => ({ providers: [] }) }],
+    ['./noah-reviewer', stub(['noahReviewerAccess'])],
+    ['./owner-intent', { OWNER_SCOPE_HEADER: 'x', ownerScopeFor: async () => 'x' }],
+    ['./noah-hands-dispatch', { NOAH_HAND_DISPATCH_CIPHER_INFO, ...stub(['createNoahHandDispatchStore', 'createProposalDispatchExecutor']) }],
+    // 決まりは本物。日付だけ、決まりを確かめた日に固める。
+    ['./noah-hands-rule', { noahHandRule: (hand, id, _today, level, acked) => { asked.push(acked); return noahHandRule(hand, id, TODAY, level, acked); } }],
+    ['./noah-sns-accounts', { noahSnsCipher: () => null }],
+    ['./noah-hands', { NOAH_HAND_SOURCES }],
+    ['./noah-hand-terms', stub(['createNoahHandTerms'])],
+  ]);
+  const { noahHandsRunner } = loadRouteFixture(new URL('../lib/noah-hands-server.ts', import.meta.url), deps);
+  const { rule } = noahHandsRunner({});
+  assert.equal(rule('earn.proposal.send', 'coconala-requests', false), 'allowed');
+  assert.equal(rule('earn.proposal.send', 'coconala-requests', true), 'silent');
+  assert.deepEqual(asked, [false, true]);
 });
 
 void test('同意の無い silent の売り場: 応募の文が「あなたが送る応募」に出て、知らせは 1 回。端末への受け渡しは 0 件。注意の欄は、今までどおり出る', async (t) => {
