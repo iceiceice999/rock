@@ -8,6 +8,7 @@ import { createContext, runInContext } from 'node:vm';
 
 import { scoreNoahRecommendation } from '../lib/noah-recommendation-policy.ts';
 import { rankNoahShelf } from '../lib/noah-shelf.ts';
+import * as shelfView from '../lib/noah-shelf-view.ts';
 import { assignJudgmentTasks } from '../lib/sky-gig-desk.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
@@ -86,13 +87,59 @@ for (const ownerScope of [null, 'owner-v1:' + 'a'.repeat(64)]) for (const phone 
   });
 }
 
-void test('端末への通知は、いつも同じ文。順位と稼ぎを渡されても出さない', async () => {
+/** 後から読む部品（next/dynamic）も、本物を読んで描く。描かれた時に初めて読む。 */
+const dynamic = (load) => {
+  let Part = null, started = false;
+  return function Late(props) {
+    if (!started) { started = true; void load().then((unit) => { Part = unit.default; }); }
+    return Part && { type: Part, props, key: null };
+  };
+};
+
+for (const phone of [false, true]) {
+  void test(`公開のホームを丸ごと組んでも、ほかの人の順位と稼ぎが出ない（${phone ? 'スマホ' : 'PC'}）`, async () => {
+    const ownerScope = 'owner-v1:' + 'a'.repeat(64);
+    const pack = { id: 'pkg:plain', title: '調べる仕事', promise: '結果が返ります。', target: '/noah/ready/agent?id=plain', position: 1, numbers: null, steps: [], ...OTHERS, rank: 4321, earnedYen: EARNED };
+    const ui = screen({
+      locale: 'ja',
+      matchMedia: () => ({ matches: phone, addEventListener() {}, removeEventListener() {} }),
+      modules: {
+        'next/dynamic': { default: dynamic }, '@/lib/noah-shelf-view': shelfView, './noah-shelf-open': { useNoahShelfOpen: () => true },
+        './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} },
+      },
+      fetch: async ({ url }) => {
+        if (url === '/api/noah/combinations') return { body: [] };
+        if (url === '/api/noah/shelf') return { body: { shelves: [{ id: 'earn', name: '稼ぐ・仕事を省く', cards: [pack] }], ...OTHERS } };
+        if (url === '/api/noah/ask') return { body: { asks: [], ownerScope, ...OTHERS } };
+        const items = ['a', 'b', 'c'].map(card);
+        return { body: { items, nextCursor: null, total: items.length, ownerScope, ...OTHERS } };
+      },
+    });
+    const page = ui.mount('components/noah-home.tsx', { mode: 'public' });
+    await page.flush();
+    // 一覧・本人の成果の所・パッケージの列（PC だけ）が、本当に描かれている。
+    for (const shown of [/Agent a/u, /頼んだ仕事の成果/u, ...(phone ? [] : [/調べる仕事/u])]) assert.match(page.text(), shown);
+    assert.doesNotMatch(page.text(), LEAK);
+    assert.deepEqual(ui.calls.map((call) => call.url).filter((url) => /\/league|\/market|point-market|prizes/u.test(url)), []);
+  });
+}
+
+void test('本人が自分で開く予測リーグの画面には、順位の数が残っている', async () => {
+  const ui = screen({ locale: 'ja', fetch: async () => ({ body: { notice: '', agents: [], forecasts: [], rank: OTHERS.rank, ownerScope: '' } }) });
+  const page = ui.mount('components/noah-forecast-league.tsx');
+  await page.flush();
+  assert.match(page.text(), /自分の順位の数0\.987/u);
+  assert.match(page.text(), LEAK, '上の試験の印は、順位が出ている画面を見分ける');
+});
+
+// 通知の受け手は 2 つ（アプリ全体の public/sw.js と、Noah の public/noah-sw.js の元）。
+for (const file of ['public/sw.js', 'scripts/noah-offline-worker.js']) void test(`端末への通知は、いつも同じ文。順位と稼ぎを渡されても出さない（${file}）`, async () => {
   const listeners = {}, shown = [], waits = [];
   const self = {
     addEventListener: (name, run) => { listeners[name] = run; }, location: { origin: 'https://noah.test' },
     registration: { showNotification: async (title, options) => { shown.push({ title, ...options }); } }, clients: {}, skipWaiting() {},
   };
-  runInContext(read('public/sw.js'), createContext({ self, URL, Response, Request, Headers, fetch, caches: {}, console, setTimeout, clearTimeout }));
+  runInContext(read(file), createContext({ self, URL, Response, Request, Headers, fetch, caches: {}, console, setTimeout, clearTimeout }));
   const push = (data) => listeners.push({ data, waitUntil: (work) => waits.push(work) });
   push(null);
   push({ json: () => OTHERS, text: () => JSON.stringify(OTHERS) });
