@@ -81,6 +81,8 @@ import * as eveNeedCells from '../../../lib/eve-need-cells.ts';
 import * as evePainIntake from '../../../lib/eve-pain-intake.ts';
 // 予測市場の詳細の式（task 276。通信も保存もしない）。本物をそのまま渡す。
 import * as marketView from '../../../lib/noah-market-view.ts';
+// Agent の詳細の「SNS で使う」（W-eve-sns-extension-10。通信も保存もしない）。本物をそのまま渡す。
+import * as snsAgent from '../../../lib/noah-sns-agent.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const noahNeedCards = JSON.parse(readFileSync(new URL('../../../data/noah-part-cards.json', import.meta.url), 'utf8'));
@@ -216,6 +218,7 @@ export function screen(options = {}) {
       if (options.modules?.[id]) return id === 'next/navigation' ? { usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? ''), ...options.modules[id] } : options.modules[id];
       if (id === 'next/dynamic') return { default: () => props => jsx('dynamic-component', props) };
       if (id === '@/lib/noah-collection') return collection;
+      if (id === '@/lib/noah-sns-agent') return snsAgent;
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };
       if(id.startsWith('./')&&options.modules?.[`@/components/${id.slice(2)}`])return options.modules[`@/components/${id.slice(2)}`];
       if(id==='./noah-locale'||id==='@/components/noah-locale')return {NoahText:({text})=>noahTranslate(options.locale??'ja',text),useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};

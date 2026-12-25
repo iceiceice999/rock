@@ -8,6 +8,14 @@ import {
 } from '../lib/noah-sns-core.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { authorizeNoahSnsSend } from '../lib/noah-sns-broker.ts';
+import { readFileSync } from 'node:fs';
+import { createNoahSnsApi } from '../lib/noah-sns-api.ts';
+import { noahSnsAdapters, noahSnsProviderViews } from '../lib/noah-sns-adapters.ts';
+import { noahSnsAgentHref, noahSnsAgentOf, noahSnsAgentSpec, noahSnsAgentUsable } from '../lib/noah-sns-agent.ts';
+import { createNoahSnsAgentReader } from '../lib/noah-sns-agent-store.ts';
+import { personalAgents } from '../lib/noah-personal-agents.ts';
+import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
+import { snsFixture } from './fixtures/noah/sns.mjs';
 
 const caps = { triggers: ['comment', 'dm'], actions: ['reply', 'dm'], replyMaxChars: 300, dmMaxBytes: 1000, replyAllowsLinks: false, pricing: 'free', pollEveryMs: 300000 };
 const adapter = { provider: 'instagram', capabilities: caps };
@@ -272,4 +280,111 @@ void test('画面が読む core は、lib/decision/policy.ts を読まない（�
   const core = readFileSync(new URL('../lib/noah-sns-core.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(core, /from '\.\/decision\/policy/);
   assert.match(readFileSync(new URL('../lib/noah-sns-broker.ts', import.meta.url), 'utf8'), /effectRequiresUserApproval\('external-write'\)/);
+});
+
+// ---------------- Agent つきの下書き（R-eve-sns-extension-12） ----------------
+const PERSONAL = '11111111-1111-4111-8111-111111111111', UPLOAD = '22222222-2222-4222-8222-222222222222', WEB = '33333333-3333-4333-8333-333333333333';
+const viewOf = (provider) => noahSnsProviderViews({}).find((item) => item.provider === provider);
+
+void test('Agent つきの下書きは今の検査を通り、Agent の無いルールの写しは変わらない', () => {
+  const agent = noahSnsAgentOf('personal', PERSONAL, '返事の係', 'お店の質問に\n答える'), adapters = noahSnsAdapters();
+  for (const provider of ['instagram', 'threads', 'youtube', 'line', 'mail', 'slack']) {
+    const spec = noahSnsAgentSpec(agent, viewOf(provider)), checked = validateNoahSnsRule(spec, adapters[provider]);
+    assert.equal(checked.ok, true, `${provider}: ${checked.message}`);
+    assert.deepEqual(checked.spec.writing.agent, { source: 'personal', id: PERSONAL, name: '返事の係' });
+    assert.equal(checked.spec.writing.ai.purpose, 'お店の質問に 答える');
+  }
+  assert.equal(noahSnsAgentSpec(agent, viewOf('x')), null, 'モデルの返事を許されていない X');
+  assert.equal(noahSnsAgentSpec(agent, viewOf('tiktok')), null, '受けられない SNS');
+  // 長い名前・見えない文字・鍵のような説明でも、検査に通る形になる。
+  const odd = noahSnsAgentOf('upload', UPLOAD, `${'長'.repeat(90)}\u200b`, `api_key=sk-${'a1'.repeat(20)}`);
+  assert.equal(validateNoahSnsRule(noahSnsAgentSpec(odd, viewOf('line')), adapters.line).ok, true);
+
+  const spec = noahSnsAgentSpec(agent, viewOf('line')), withAgent = (value) => validateNoahSnsRule({ ...spec, writing: { ...spec.writing, agent: value } }, adapters.line);
+  for (const value of [null, 'x', { source: 'other', id: PERSONAL, name: 'a' }, { source: 'personal', id: 'x', name: 'a' }, { source: 'personal', id: PERSONAL, name: '' }, { source: 'personal', id: PERSONAL, name: 'a', owner: 'b' }]) assert.equal(withAgent(value).ok, false, JSON.stringify(value));
+  const fixed = baseSpec();
+  assert.equal(validateNoahSnsRule({ ...fixed, writing: { ...fixed.writing, agent: spec.writing.agent } }, adapter).field, 'writing.agent');
+  assert.equal('agent' in validateNoahSnsRule(fixed, adapter).spec.writing, false);
+});
+
+void test('SNS の反応に使える Agent は、文を返すとデータから言える物だけ', () => {
+  const upload = (adapterName, permissions = ['read_input', 'network'], uploadState = 'ready') => noahSnsAgentUsable({ source: 'upload', uploadState, manifest: { adapter: adapterName, permissions } });
+  assert.equal(upload('a2a'), true);
+  for (const name of ['web', 'mcp_http', 'local_app', 'source']) assert.equal(upload(name), false, name);
+  assert.equal(upload('a2a', ['external_write']), false); assert.equal(upload('a2a', ['financial']), false); assert.equal(upload('a2a', [], 'pending'), false);
+  assert.equal(noahSnsAgentUsable({ source: 'personal' }), true);
+  assert.equal(noahSnsAgentUsable({ source: 'personal', trial: 'untested' }), false);
+  assert.equal(noahSnsAgentUsable({ source: 'personal', hands: ['earn.proposal.send'] }), false);
+  assert.equal(noahSnsAgentHref('upload', UPLOAD), `/noah/sns?agent=upload%3A${UPLOAD}`);
+});
+
+async function agentSetup(t, over = {}) {
+  const f = snsFixture(t, { provider: 'line' }), drizzle = (name) => readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8');
+  f.sql.exec(drizzle('0033_noah_agent_uploads.sql')); f.sql.exec(drizzle('0034_noah_upload_refactor.sql'));
+  f.sql.exec(/CREATE TABLE IF NOT EXISTS `work_jobs` \([^;]+\);/u.exec(drizzle('0021_sites_schema_convergence.sql'))[0]);
+  const plans = personalAgents(f.db), plan = { name: '返事の係', summary: 'お店の質問に答える', input: '質問', outcome: '返事', acceptance: '短い', steps: [] };
+  await plans.create(OWNER, plans.record(PERSONAL, plan, plan.name), 32);
+  for (const [id, kind] of [[UPLOAD, 'a2a'], [WEB, 'web']]) f.sql.prepare("INSERT INTO noah_agent_uploads (id, owner_id, manifest, manifest_sha256, upload_state, created_at) VALUES (?, ?, ?, ?, 'ready', 1)").run(id, OWNER, JSON.stringify({ name: '登録した係', summary: '質問に答える', adapter: kind, permissions: [] }), 'a'.repeat(64));
+  const api = createNoahSnsApi({
+    authenticate: async (request) => request.headers.get('x-test-user'), store: f.store, engine: f.engine, adapters: { line: f.fake.adapter }, cipher: f.cipher, stateKey: null, config: {},
+    fetch: async () => { throw new Error('no network'); }, now: () => f.time(), modelAvailable: true, agent: createNoahSnsAgentReader(f.db), ...over,
+  });
+  const request = async (path, body, user = OWNER, method = body ? 'POST' : 'GET') => new Request(`https://avoado.si/api/noah/sns/${path}`, { method, headers: { 'x-test-user': user, origin: 'https://avoado.si', 'content-type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(user) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const open = async (key, user) => api.rules(await request(`rules?agent=${encodeURIComponent(key)}`, null, user));
+  return { f, api, request, open };
+}
+const agentBody = (agent, over = {}) => ({ provider: 'line', accountId: '', spec: { ...noahSnsAgentSpec(agent, viewOf('line')), ...over } });
+
+void test('ほかの人の非公開の Agent では、開く事も、下書きを作る事もできない', async (t) => {
+  const { f, api, request, open } = await agentSetup(t);
+  for (const key of [`personal:${PERSONAL}`, `upload:${UPLOAD}`]) {
+    const mine = await open(key);
+    assert.equal(mine.status, 200, key);
+    const { agent } = await mine.json(), other = await open(key, 'someone-else');
+    assert.equal(other.status, 404, key);
+    assert.equal(JSON.stringify(await other.json()).includes(agent.name), false, '名前も返さない');
+    // 画面を通らずに、番号と名前を直接送っても断る。
+    assert.equal((await api.rules(await request('rules', agentBody(agent), 'someone-else'))).status, 404, key);
+  }
+  for (const key of [`upload:${WEB}`, `personal:${UPLOAD}`, 'personal:x', '', `other:${PERSONAL}`]) assert.equal((await open(key)).status, 404, key);
+  assert.equal((await api.rules(await request('rules', agentBody({ source: 'personal', id: PERSONAL, name: '別の名前', purpose: 'x' })))).status, 404, '名前が違う');
+  assert.equal(f.count('noah_sns_rules'), 0);
+});
+
+void test('同じ Agent の下書きは 1 つ: 続けて押しても、同時に押しても増えない', async (t) => {
+  const { f, api, request, open } = await agentSetup(t), key = `personal:${PERSONAL}`;
+  const { agent, draft } = await (await open(key)).json();
+  assert.equal(draft, null); await open(key);
+  assert.equal(f.count('noah_sns_rules'), 0, '開くだけでは保存しない');
+  const post = async (over) => api.rules(await request('rules', agentBody(agent, over)));
+  const both = await Promise.all([post(), post()]);
+  assert.deepEqual(both.map((response) => response.status), [201, 201]);
+  const [one, two] = await Promise.all(both.map((response) => response.json()));
+  assert.equal(one.rule.id, two.rule.id);
+  assert.equal((await post()).status, 201);
+  assert.equal(f.count('noah_sns_rules'), 1);
+  assert.equal((await (await open(key)).json()).draft.id, one.rule.id, '次に開くと、今ある下書き');
+  assert.equal((await post({ name: '別の中身' })).status, 409, '黙って上書きしない');
+  // 下書きでなくなったら、次の下書きを作れる。
+  const stopped = await api.rule(await request(`rules/${one.rule.id}`, { action: 'stop', revision: one.rule.revision }), one.rule.id);
+  assert.equal(stopped.status, 200);
+  assert.equal((await post()).status, 201);
+  assert.equal(f.count('noah_sns_rules'), 2);
+});
+
+void test('Agent が文を書く道がつながるまで、試しも「動かす」も断る。つながった後も、本人の Agent かを見直す', async (t) => {
+  const { f, api, request, open } = await agentSetup(t);
+  await f.connect({ ownerId: OWNER });
+  const { agent } = await (await open(`personal:${PERSONAL}`)).json();
+  const made = await (await api.rules(await request('rules', { ...agentBody(agent), accountId: 'acct1' }))).json();
+  assert.ok(made.rule, made.error);
+  const { rule } = made;
+  const approve = async (target) => target.rule(await request(`rules/${rule.id}`, { action: 'approve', revision: rule.revision, snapshotSha256: rule.snapshotSha256, confirmation: NOAH_SNS_CONFIRMATION }), rule.id);
+  const refused = await approve(api);
+  assert.equal(refused.status, 409); assert.equal((await refused.json()).field, 'writing.agent');
+  assert.equal((await api.preview(await request('rules/preview', { provider: 'line', spec: rule.spec, sample: { kind: 'dm', text: 'a', name: 'b' } }))).status, 409);
+  assert.equal(f.sql.prepare('SELECT state FROM noah_sns_rules').get().state, 'draft');
+  const wired = (reader) => createNoahSnsApi({ authenticate: async () => OWNER, store: f.store, engine: f.engine, adapters: { line: f.fake.adapter }, cipher: f.cipher, stateKey: null, config: {}, fetch: async () => { throw new Error('no network'); }, now: () => f.time(), modelAvailable: true, agentWriter: true, agent: reader });
+  assert.equal((await approve(wired(async () => null))).status, 404, '使えなくなった Agent');
+  assert.equal((await approve(wired(createNoahSnsAgentReader(f.db)))).status, 200);
 });

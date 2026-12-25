@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 import { noahSnsAdapters, noahSnsProviderViews } from '../lib/noah-sns-adapters.ts';
 import { validateNoahSnsRule } from '../lib/noah-sns-core.ts';
 import { NOAH_SNS_MESSAGES } from '../lib/noah-i18n-sns.ts';
-import { noahSnsEveDraft, noahSnsEveRequest, noahSnsProvidersInWish, noahSnsTemplateForWish, noahSnsTemplateSpec, noahSnsWishLinks, noahSnsWishPlan } from '../lib/noah-sns-wish.ts';
+import * as wishLib from '../lib/noah-sns-wish.ts';
+import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { screen } from './fixtures/noah/screen.mjs';
 import { noahXRuleProblem } from '../lib/noah-sns-x-policy.ts';
+
+const {
+  noahSnsEveDraft, noahSnsEveRequest, noahSnsProvidersInWish, noahSnsTemplateForWish, noahSnsTemplateSpec, noahSnsWishDraft, noahSnsWishLinks, noahSnsWishNext, noahSnsWishPlan, noahSnsWishTriesOnOpen,
+  NOAH_SNS_SAMPLE_LINK, NOAH_SNS_WISH_PRESSES, NOAH_SNS_WISH_PRESSES_MAX,
+} = wishLib;
 
 void test('SNS の一言は既存テンプレートへだけローカルに寄せる', () => {
   assert.equal(noahSnsTemplateForWish('詳しくとコメントされたらリンクを送りたい'), 'link-dm');
@@ -159,4 +166,142 @@ void test('Eve へ送る文は、使えるきっかけと入れてよいリン�
   assert.match(noahSnsEveRequest('お礼', view('slack')), /使える物: dm, mention。.*\n.*\nリンクを入れないで/u);
   assert.ok(noahSnsEveRequest('あ'.repeat(5000), view('x')).length < 6000);
   for (const message of ['Eve の返事を、ルールの下書きとして読めませんでした。もう一度頼むか、型から選んでください。', 'Eve の下書きに、願いに無いリンクがあったので、開きませんでした。']) assert.equal(NOAH_SNS_MESSAGES[message]?.length, 5);
+});
+
+void test('5 つの SNS の一言は、本人が自分で埋める欄 0 で、検査に通る下書きになる', () => {
+  for (const [wish, provider, keywords, link] of [
+    ['LINE で営業時間を聞かれたら返して', 'line', ['営業時間']],
+    ['メールで料金を聞かれたら返して', 'mail', ['値段', '料金']],
+    ['Slack の DM に「休み」と書かれたら返して', 'slack', ['休み']],
+    ['X で「カタログ」と返信した人に https://shop.example.org/c を返したい', 'x', ['カタログ'], 'https://shop.example.org/c'],
+    ['YouTube の動画で「教えて」とコメントされたら返して', 'youtube', ['教えて']],
+  ]) {
+    const plan = noahSnsWishPlan(wish, views, [provider]);
+    assert.deepEqual(noahSnsWishNext(plan, views, wish), { kind: 'open', missing: [] }, wish);
+    const { spec, gaps } = noahSnsWishDraft(plan.choices[0].card, view(provider), wish);
+    assert.deepEqual(gaps, [], wish);
+    assert.deepEqual(spec.condition.keywords, keywords, wish);
+    assert.deepEqual(spec.writing.links, link ? [link] : [], wish);
+    const texts = [...spec.writing.replyTexts, ...spec.writing.dmTexts];
+    assert.ok(texts.length && texts.every((text) => text.trim() && !text.includes(NOAH_SNS_SAMPLE_LINK)), wish);
+    if (link) assert.ok(texts.some((text) => text.includes(link)), wish);
+    const checked = validateNoahSnsRule(spec, adapters[provider]);
+    assert.equal(checked.ok, true, `${wish}: ${checked.message}`);
+  }
+});
+
+void test('一言にある言葉・返す文・時間帯を、それぞれの欄に入れる', () => {
+  const draft = (wish) => { const [choice] = noahSnsWishPlan(wish, views, ['line']).choices; return noahSnsWishDraft(choice.card, view(choice.provider), wish); };
+  const both = draft('LINE で「予約したい」と送られたら「承りました」と返して');
+  assert.deepEqual([both.spec.condition.keywords, both.spec.writing.dmTexts], [['予約したい'], ['承りました']]);
+  const open = draft('LINE で営業時間（10時〜19時）の外に返して');
+  assert.deepEqual([open.spec.condition.hours.start, open.spec.condition.hours.end], [19, 10]);
+  assert.match(open.spec.writing.dmTexts[0], /10 時〜19 時/u);
+  // 言っていない営業時間を、相手への文に書かない。
+  assert.doesNotMatch(draft('夜の DM に返したい').spec.writing.dmTexts[0], /\d/u);
+  // 分のある時刻を、黙って丸めない。
+  assert.deepEqual(draft('LINE で営業時間の外、19時半から10時に返して').gaps, ['hours']);
+});
+
+void test('決められない欄が 1 つの時だけ、その 1 つを聞く。2 つ以上なら、下書きを開かない', () => {
+  const wish = 'X で「カタログ」と返信した人にリンクを返したい', plan = noahSnsWishPlan(wish, views, ['x']);
+  assert.deepEqual(noahSnsWishNext(plan, views, wish), { kind: 'answer', missing: ['link'] });
+  assert.deepEqual(noahSnsWishDraft('x-link', view('x'), wish, { link: 'これです' }).gaps, ['link']);
+  const answered = noahSnsWishDraft('x-link', view('x'), wish, { link: 'https://shop.example.org/c' });
+  assert.deepEqual([answered.gaps, answered.spec.writing.links], [[], ['https://shop.example.org/c']]);
+  const hours = 'LINE で営業時間の外に返して';
+  assert.deepEqual(noahSnsWishNext(noahSnsWishPlan(hours, views, ['line']), views, hours), { kind: 'answer', missing: ['hours'] });
+  assert.equal(noahSnsWishDraft('after-hours', view('line'), hours, { hours: '20時から8時' }).spec.condition.hours.start, 20);
+  const two = '詳しくとコメントされたらリンクを送りたい';
+  assert.deepEqual(noahSnsWishNext(noahSnsWishPlan(two, views, ['instagram', 'line']), views, two), { kind: 'consult', missing: ['sns', 'link'] });
+  const sns = '営業時間の質問に返事したい';
+  assert.deepEqual(noahSnsWishNext(noahSnsWishPlan(sns, views, ['instagram', 'line']), views, sns), { kind: 'choose', missing: ['sns'] });
+});
+
+void test('どの道でも、動くまでに押すのは 3 回まで（候補）。最後の「動かす」は本人が押す', () => {
+  assert.equal(NOAH_SNS_WISH_PRESSES_MAX, 3);
+  for (const [kind, presses] of Object.entries(NOAH_SNS_WISH_PRESSES)) {
+    assert.ok(presses.length <= NOAH_SNS_WISH_PRESSES_MAX, kind);
+    assert.equal(presses.at(-1), 'run', kind);
+    assert.equal(noahSnsWishTriesOnOpen(kind), !presses.includes('try'), kind);
+  }
+});
+
+/** 画面そのもの（components/noah-sns.tsx）を動かし、口は偽物にする。 */
+async function snsScreen(connected, { search = '', extra } = {}) {
+  const scope = await ownerScopeFor('owner-1'), rules = [], writes = [];
+  const lib = async (name) => [`@/lib/${name}`, await import(`../lib/${name}.ts`)];
+  const names = ['noah-sns-post-draft', 'noah-sns-stages', 'noah-sns-wish', 'noah-sns-core', 'noah-sns-x-policy', 'noah-wish-store', 'owner-intent', 'noah-navigation', 'noah-engineering-eve', 'noah-make-entry'];
+  const ui = screen({ search, modules: Object.fromEntries(await Promise.all(names.map(lib))), fetch: async ({ url, method, body }) => {
+    const path = url.split('?')[0];
+    if (body) writes.push({ path, method, body });
+    const special = extra?.({ url, path, body, rules, scope });
+    if (special) return special;
+    const reply = (value) => ({ status: 200, body: { ownerScope: scope, ...value } });
+    if (path.endsWith('/accounts')) return reply({ signedIn: true, available: true, modelAvailable: true, providers: views, accounts: connected.map((provider) => ({ provider, accountId: `${provider}-1`, username: 'shop', status: 'active', sending: 'on', selfTest: false, errorCode: null, scopes: ['https://www.googleapis.com/auth/gmail.send'], revision: 1 })) });
+    if (path.endsWith('/events')) return reply({ events: [] });
+    if (path.endsWith('/posts')) return reply({ open: false, posts: [] });
+    if (path.endsWith('/preview')) return reply({ ok: true, matched: true, outputs: [], modelAvailable: true });
+    if (path.endsWith('/rules')) {
+      if (!body) return reply({ rules });
+      rules.push({ id: `r${rules.length + 1}`, ...body, state: 'draft', pauseReason: null, snapshotSha256: 'a'.repeat(64), expiresAt: null, sentToday: 0, renewable: false, revision: 1 });
+      return reply({ rule: rules.at(-1) });
+    }
+    const rule = rules.find((item) => path.endsWith(`/${item.id}`));
+    if (rule && body?.action === 'approve') { rule.state = 'approved'; rule.revision += 1; return reply({ rule }); }
+    return { status: 404, body: { error: 'not found' } };
+  } });
+  const page = ui.mount('components/noah-sns.tsx');
+  await page.flush();
+  return { page, rules, writes };
+}
+
+void test('画面: 一言を打ってから、探す・試す・動かすの 3 回で動く。続けて 2 回押しても、ルールは 1 つ', async () => {
+  const { page, rules, writes } = await snsScreen(['line']);
+  await page.change(page.find('textarea')[0], 'LINE で営業時間を聞かれたら返して');
+  await page.submit(page.find('form').find((node) => node.props.className === 'wishForm')); await page.flush(); // 1 回目
+  await page.click('試す'); await page.flush(); // 2 回目
+  assert.equal(rules.length, 0, '試すだけでは保存しない');
+  const [go] = page.find('button', 'このルールで自動に送る');
+  assert.equal(go.props.disabled, false);
+  assert.match(page.text(), /1 日の上限/u, '動かす前に、中身が見えている');
+  go.props.onClick(); go.props.onClick(); await page.flush(); // 3 回目（2 度押し）
+  assert.deepEqual(rules.map((rule) => [rule.state, rule.provider, rule.accountId]), [['approved', 'line', 'line-1']]);
+  assert.deepEqual(writes.map((write) => write.path.split('/').at(-1)), ['preview', 'rules', 'r1']);
+});
+
+void test('画面: SNS を選ぶ時と、欄を 1 つ聞く時は、開く時に試しまで済ませるので、3 回で動く', async () => {
+  const choose = await snsScreen(['instagram', 'line']);
+  await choose.page.change(choose.page.find('textarea')[0], '営業時間の質問に返事したい');
+  await choose.page.submit(choose.page.find('form').find((node) => node.props.className === 'wishForm')); await choose.page.flush();
+  await choose.page.press(choose.page.find('button').find((node) => node.props['data-provider'] === 'line')); await choose.page.flush();
+  assert.match(choose.page.text(), /当たります/u);
+  await choose.page.click('このルールで自動に送る'); await choose.page.flush();
+  assert.equal(choose.rules[0].state, 'approved');
+
+  const ask = await snsScreen(['x']);
+  await ask.page.change(ask.page.find('textarea')[0], 'X で「カタログ」と返信した人にリンクを返したい');
+  await ask.page.submit(ask.page.find('form').find((node) => node.props.className === 'wishForm')); await ask.page.flush();
+  const form = ask.page.find('form').find((node) => node.props['data-noah-wish-gap'] === 'link');
+  await ask.page.change(ask.page.find('input').find((node) => node.props.placeholder === 'https://'), 'https://shop.example.org/c');
+  await ask.page.submit(ask.page.find('form').find((node) => node.props['data-noah-wish-gap'] === 'link') ?? form); await ask.page.flush();
+  await ask.page.click('このルールで自動に送る'); await ask.page.flush();
+  assert.deepEqual([ask.rules[0].state, ask.rules[0].spec.writing.links], ['approved', ['https://shop.example.org/c']]);
+});
+
+void test('画面: 見本のリンクが残っている下書きは、動かせない', async () => {
+  const { page } = await snsScreen(['x']);
+  await page.press(page.find('button').find((node) => node.props.className === 'template' && !node.props.disabled && JSON.stringify(node.props.children).includes('「詳しく」と返信した人'))); await page.flush();
+  assert.equal(page.find('button', 'このルールで自動に送る')[0].props.disabled, true);
+});
+
+void test('画面: Agent の詳細から来たら、その Agent の入った下書きが開く。文を書く道がつながるまで、動かせない', async () => {
+  const agent = { source: 'personal', id: '11111111-1111-4111-8111-111111111111', name: '返事の係', purpose: 'お店の質問に答える' };
+  const { page, rules, writes } = await snsScreen(['line'], { search: `agent=personal:${agent.id}`, extra: ({ url, body, scope }) => url.includes('agent=') && !body ? { status: 200, body: { agent, draft: null, ownerScope: scope } } : null });
+  assert.match(page.text(), /文を書く Agent/u); assert.match(page.text(), /返事の係/u);
+  assert.equal(page.find('button', '試す').at(-1).props.disabled, true);
+  assert.equal(page.find('button', 'このルールで自動に送る')[0].props.disabled, true);
+  assert.equal(writes.length, 0, '開くだけでは保存しない');
+  await page.click('下書きを保存する'); await page.flush();
+  assert.deepEqual([rules.length, rules[0].spec.writing.agent], [1, { source: agent.source, id: agent.id, name: agent.name }]);
 });

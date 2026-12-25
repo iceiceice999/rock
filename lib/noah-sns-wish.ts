@@ -21,7 +21,7 @@ export function noahSnsTemplateForWish(value: string): NoahSnsWishTemplateId | n
   if (/(?:呼ばれ|メンション|mention|@)/iu.test(wish)) return 'mention';
   if (/(?:コメント|返信)[^。]*(?:知らせ|通知)/u.test(wish)) return 'comment-notify';
   if (/(?:受け取り箱|共有|あとで読む|保存)/u.test(wish)) return 'inbox';
-  if (/(?:夜|朝早く|営業時間の外|時間外)/u.test(wish)) return 'after-hours';
+  if (/(?:夜|朝早く|営業時間(?:\([^)]*\))?の外|時間外)/u.test(wish)) return 'after-hours';
   if (/(?:営業時間|場所|値段|料金|質問)/u.test(wish)) return 'faq';
   if (/(?:DM|メッセージ|受け取|返事|返信|返して)/iu.test(wish)) return 'dm-ack';
   return null;
@@ -51,7 +51,9 @@ export function noahSnsBlankSpec(over: Partial<NoahSnsRuleSpec>): NoahSnsRuleSpe
 }
 /** YouTube の返信は、1 アカウントにつき 1 日 10 件まで（画面の注意と同じ）。 */
 const limitsFor = (provider: NoahSnsProvider): NoahSnsRuleSpec['limits'] => ({ daily: provider === 'youtube' ? 10 : NOAH_SNS_LIMITS.dailyDefault, perActorHours: NOAH_SNS_LIMITS.perActorHoursDefault });
-const sampleLink = 'https://example.com';
+/** 型の札に入っている見本のリンク。画面は、これが残っている間は動かさない。 */
+export const NOAH_SNS_SAMPLE_LINK = 'https://example.com';
+const sampleLink = NOAH_SNS_SAMPLE_LINK;
 
 /** 型から、その SNS で受けられて送れる下書きを作る。できない組み合わせは null（別のきっかけに黙って替えない）。 */
 export function noahSnsTemplateSpec(id: NoahSnsCardId, view: NoahSnsWishView): NoahSnsRuleSpec | null {
@@ -113,8 +115,11 @@ export type NoahSnsWishPlan = {
 export function noahSnsWishPlan(value: string, views: readonly NoahSnsWishView[], connected: readonly NoahSnsProvider[]): NoahSnsWishPlan {
   const named = noahSnsProvidersInWish(value), template = noahSnsTemplateForWish(value);
   const away = /不在|戻る日/u.test(value.normalize('NFKC'));
+  // 「…」とコメントされたら返して、は DM ではなくコメントへの返事。投稿への反応を受けられる SNS だけで替える。
+  const commented = template === 'dm-ack' && /コメント/u.test(value) && value.normalize('NFKC').search(HEARD) >= 0;
   const choicesIn = (pool: readonly NoahSnsWishView[]) => pool.flatMap((view): NoahSnsWishChoice[] => {
-    const card = view.provider === 'slack' && away && named.includes('slack') ? 'slack-away' : template && cardFor(template, view.provider);
+    const own = commented && (view.triggers.includes('comment') || view.triggers.includes('reply')) ? 'faq' : template;
+    const card = view.provider === 'slack' && away && named.includes('slack') ? 'slack-away' : own && cardFor(own, view.provider);
     return card && noahSnsTemplateSpec(card, view) ? [{ provider: view.provider, card }] : [];
   });
   const of = (providers: readonly NoahSnsProvider[]) => views.filter((view) => providers.includes(view.provider));
@@ -128,6 +133,95 @@ export function noahSnsWishPlan(value: string, views: readonly NoahSnsWishView[]
   if (!choices.length && template !== 'mention' && !named.length && !eve.length) eve = askable(views);
   return { template, choices, blocked, eve };
 }
+
+// ---------------------------------------------------------------------------
+// 一言から、欄を埋める（R-eve-sns-extension-13）
+// ---------------------------------------------------------------------------
+
+/** 一言から決められず、本人に聞く欄。 */
+export type NoahSnsWishGap = 'link' | 'hours';
+export type NoahSnsWishDraft = { spec: NoahSnsRuleSpec; gaps: NoahSnsWishGap[] };
+const QUOTE = '[「『“"]([^「」『』“”"]{1,200})[」』”"]';
+/** 「…」とコメントされたら・と返信した人に・と書かれたら・が入っていたら、など。相手がした事の言葉。 */
+const HEARD = new RegExp(`${QUOTE}\\s*(?:と|って|が|を)\\s*(?:コメント|返信|メッセージ|書|送|言|聞|入|来|含|DM)(?:[しさせかきっいわらまれん]|てい|んで)*(?:た|れて|てき)`, 'gu');
+/** 「…」と返して・と送りたい、など。こちらが返す文。 */
+const SAID = new RegExp(`${QUOTE}\\s*(?:と|って)\\s*(?:だけ\\s*)?(?:返信し|返し|返事し|送っ|送り|伝え|答え|返信|返事)(?:て(?![いき])|たい|ます|する|$)`, 'u');
+/** 質問の話題。一言に出た物だけを、含む言葉にする。 */
+const TOPICS: readonly [RegExp, readonly string[]][] = [
+  [/営業時間/u, ['営業時間']], [/場所/u, ['場所']], [/住所/u, ['住所']], [/値段|料金/u, ['値段', '料金']], [/予約/u, ['予約']],
+  [/送料/u, ['送料']], [/在庫/u, ['在庫']], [/駐車場/u, ['駐車場']], [/支払/u, ['支払']], [/メニュー/u, ['メニュー']],
+];
+const HOUR_RANGE = /(\d{1,2})\s*(?:時|:00)\s*(?:から|〜|~|-|–|ー)\s*(?:翌朝?\s*)?(\d{1,2})\s*(?:時(?!\s*(?:\d|半))|:00)/u;
+/** 一言の時間帯。分（10 時半・10:30）は決められないので null にし、丸めない。 */
+function wishHours(value: string): { start: number; end: number; open: [number, number] | null } | null {
+  const text = value.normalize('NFKC'), found = HOUR_RANGE.exec(text);
+  if (!found) return !/\d\s*(?:時|:\d)/u.test(text) && /夜|朝早く/u.test(text) ? { start: 18, end: 9, open: null } : null;
+  const from = Number(found[1]) % 24, to = Number(found[2]) % 24;
+  if (Number(found[1]) > 24 || Number(found[2]) > 24 || from === to) return null;
+  // 「営業時間は 10 時から 19 時」は、返す時間ではなく、返さない時間。
+  return /営業/u.test(text) && from < to ? { start: to, end: from, open: [from, to] } : { start: from, end: to, open: null };
+}
+
+/**
+ * 型の下書きの欄を、一言から埋める。言っていない欄は型の値のまま。リンクと時間帯だけは、作り話になるので、分からなければ gaps に入れる。
+ * answers は、聞いた欄への本人の答え。
+ */
+export function noahSnsWishDraft(card: NoahSnsCardId, view: NoahSnsWishView, wish: string, answers: Partial<Record<NoahSnsWishGap, string>> = {}): NoahSnsWishDraft | null {
+  const spec = noahSnsTemplateSpec(card, view);
+  if (!spec) return null;
+  const text = wish.normalize('NFKC'), gaps: NoahSnsWishGap[] = [];
+  const { writing, condition } = spec, both = (change: (value: string) => string) => { writing.replyTexts = writing.replyTexts.map(change); writing.dmTexts = writing.dmTexts.map(change); };
+  const heard = [...new Set([...text.matchAll(HEARD)].map((match) => match[1].trim()))].filter((word) => word && Array.from(word).length <= NOAH_SNS_LIMITS.keywordMax);
+  const topics = card === 'faq' || card === 'line-faq' || card === 'youtube-questions' ? TOPICS.flatMap(([pattern, words]) => pattern.test(text) ? words : []) : [];
+  if (heard.length || topics.length) condition.keywords = (heard.length ? heard : topics).slice(0, NOAH_SNS_LIMITS.keywordsMax);
+
+  const links = noahSnsWishLinks(`${wish}\n${answers.link ?? ''}`), needsLink = writing.links.length > 0;
+  const said = SAID.exec(text)?.[1].trim();
+  if (said && spec.action !== 'reply+dm' && (writing.replyTexts.length || writing.dmTexts.length)) both(() => said);
+  if (card === 'after-hours') {
+    const hours = wishHours(answers.hours ?? wish);
+    // 営業時間は、本人が言った時だけ文に書く。
+    if (!said) both((value) => value.replace(/（9 時〜18 時）/u, hours?.open ? `（${hours.open[0]} 時〜${hours.open[1]} 時）` : ''));
+    if (hours) condition.hours = { start: hours.start, end: hours.end, timeZone: 'Asia/Tokyo' }; else gaps.push('hours');
+  }
+  if (links.length) {
+    const add = (value: string) => links.some((link) => value.includes(link)) ? value : value.includes(sampleLink) ? value.replace(sampleLink, () => links.join(' ')) : said ? `${value} ${links.join(' ')}` : `ありがとうございます。こちらからご覧ください ${links.join(' ')}`;
+    // 公開の返事にリンクを入れられない SNS では、DM の文にだけ入れる。
+    if (writing.replyTexts.length && !writing.dmTexts.length && view.replyAllowsLinks) { writing.replyTexts = [add(writing.replyTexts[0])]; writing.links = links; }
+    else if (writing.dmTexts.length) { writing.dmTexts = [add(writing.dmTexts[0])]; writing.links = links; }
+  } else if (needsLink) gaps.push('link');
+  return { spec, gaps };
+}
+
+/** 一言を探した後に、画面がする事。 */
+export type NoahSnsWishNext = {
+  /** open: そのまま開く。choose: SNS を選ぶ。answer: 欄を 1 つ聞く。eve: Eve に下書きを頼む。consult: 2 つ以上決まらないので、下書きを開かない。 */
+  kind: 'open' | 'choose' | 'answer' | 'eve' | 'consult' | 'none';
+  /** 一言から決められなかった物。 */
+  missing: ('sns' | NoahSnsWishGap)[];
+};
+export function noahSnsWishNext(plan: NoahSnsWishPlan, views: readonly NoahSnsWishView[], wish: string): NoahSnsWishNext {
+  if (!plan.choices.length) return { kind: plan.eve.length ? 'eve' : 'none', missing: [] };
+  const gaps = [...new Set(plan.choices.flatMap(({ provider, card }) => { const view = views.find((item) => item.provider === provider); return view ? noahSnsWishDraft(card, view, wish)?.gaps ?? [] : []; }))];
+  const missing: NoahSnsWishNext['missing'] = [...(plan.choices.length > 1 ? ['sns' as const] : []), ...gaps];
+  if (missing.length > 1) return { kind: 'consult', missing };
+  if (gaps.length) return { kind: 'answer', missing };
+  // 名前が出たのに使えない SNS がある時は、その理由を読めるように、すぐには開かない。
+  return { kind: missing.length || plan.blocked.length ? 'choose' : 'open', missing };
+}
+
+/** 一言を打ってから動くまでに、本人が押す所の上限（候補）。つないだ後の数。 */
+export const NOAH_SNS_WISH_PRESSES_MAX = 3;
+export type NoahSnsWishPress = 'find' | 'choose' | 'answer' | 'ask-eve' | 'try' | 'run';
+/** 道ごとに、本人が押す所。最後の「動かす」は、いつも本人が押す。開くまでに 1 回多く押す道では、「試す」は開く時に画面がする。 */
+export const NOAH_SNS_WISH_PRESSES: Record<'open' | 'choose' | 'answer' | 'eve', readonly NoahSnsWishPress[]> = {
+  open: ['find', 'try', 'run'],
+  choose: ['find', 'choose', 'run'],
+  answer: ['find', 'answer', 'run'],
+  eve: ['find', 'ask-eve', 'run'],
+};
+/** 下書きを開く時に、画面が試しまで済ませる道か。 */
+export const noahSnsWishTriesOnOpen = (kind: keyof typeof NOAH_SNS_WISH_PRESSES) => !NOAH_SNS_WISH_PRESSES[kind].includes('try');
 
 // ---------------------------------------------------------------------------
 // Eve の下書き
