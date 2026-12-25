@@ -34,6 +34,8 @@ void test('W-noah-senior-2: 同意の文は 8 つの約束を持ち、お礼の�
   assert.ok(residents.includes(noGift));
   for (const paper of [consent, residents]) assert.doesNotMatch(paper, /謝礼|お礼の(?:額|金額)|額は同じ/u);
   assert.match(consent, /通帳や通知で確かめた物だけを数えます/u);
+  assert.match(consent, /体験版だけを試し/u);
+  assert.doesNotMatch(read('legal-questions.md').split('試行に参加し、使い方や困った点を教えてくれた人に謝礼を渡す')[1].split('\n\n')[0], /入金が無くても同じ/u);
 });
 
 void test('W-noah-senior-2: お礼を渡した記録は 0 で、渡すと本人が決めた時の 4 つの条件が書いてある', () => {
