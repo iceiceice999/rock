@@ -65,6 +65,7 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
       ...(manifest.cover ? { cover: { type: manifest.cover.type, url: noahReleaseCoverUrl(row.packageKey, row.manifestSha256) } } : {}) };
     entry.observedAt = Math.max(entry.observedAt, row.publishedAt ?? row.createdAt);
     entry.createdAt = row.publishedAt ?? row.createdAt;
+    entry.listedAt = entry.createdAt;
     entries.set(entry.card.feedbackId ?? entry.card.id, entry);
   }
   return [...entries.values()];
