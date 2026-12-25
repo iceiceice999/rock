@@ -175,6 +175,9 @@ export function createIntakeProbe(deps: IntakeDependencies) {
     // 新しく一覧に載る系列は、握手の結果を書く前に、生まれを台帳に書く。書けなければ、この回の結果は書かれず、載らない（取り置きが切れた後に、握手し直す）。
     if (deps.births) {
       const newborn = going.filter(({ family, row }, index) => family.representative_id === row.candidate_id && family.family_listed !== 1 && probeListing(family, writes[index].state).listed);
+      // 前から載っていて、この結果で一覧から下がる系列は、下げる前に台帳へ写す（後で載り直しても、姿が変わらない）。
+      const leaving = going.filter(({ family, row }, index) => family.representative_id === row.candidate_id && family.family_listed === 1 && !probeListing(family, writes[index].state).listed);
+      if (leaving.length) await createNoahBirthStore({ db, now }).copyListed({ families: leaving.map(({ family }) => family.family_id) });
       if (newborn.length) await createNoahBirthStore({ db, now }).ensureFamilies(newborn.map(({ family }) => family.family_id));
     }
     const first: D1PreparedStatement[] = [];

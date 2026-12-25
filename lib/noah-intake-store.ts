@@ -19,13 +19,13 @@ type Row = {
   id: string; representative_id: string; members: number; level: 0 | 1 | 2; l2_at: number | null; shuffle: number;
   revision: number; withdrawn_at: number | null; hidden_at: number | null; listed: number;
   name: string; external_key: string; summary: string; host: string | null; record_json: string;
-  repository: string | null; source_updated_at: number | null; source: NoahListingInput['source']; state: NoahListingInput['candidateState'];
+  repository: string | null; source_updated_at: number | null; first_seen_at: number; source: NoahListingInput['source']; state: NoahListingInput['candidateState'];
   mouth: NonNullable<NoahListingInput['check']>['mouth'] | null; setup: number | null;
   auth: NonNullable<NoahListingInput['check']>['auth']; result: string; check_level: 0 | 1 | 2;
   form_tools: number | null; one_tap_tools: number | null; tool_count: number | null; checked_at: number | null;
   connect_json: string | null; connect_sha256: string | null;
 };
-const ROW = `SELECT f.*,c.name,c.external_key,c.summary,c.host,c.record_json,c.repository,c.source_updated_at,c.source,c.state,
+const ROW = `SELECT f.*,c.name,c.external_key,c.summary,c.host,c.record_json,c.repository,c.source_updated_at,c.first_seen_at,c.source,c.state,
  k.mouth,k.setup,k.auth,k.result,k.level AS check_level,k.form_tools,k.one_tap_tools,k.tool_count,k.checked_at,k.connect_json,k.connect_sha256
  FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id LEFT JOIN noah_intake_checks k ON k.candidate_id=c.id`;
 function listing(row: Row, restore = false) {
@@ -175,7 +175,11 @@ export function createIntakeStore(deps: IntakeDependencies) {
     if (!row) throw new NoahAgentError('Agentが見つかりません。', 404);
     const eligible = listing(row, true);
     // 載せ直す前に、生まれを台帳に書く（行があれば、何も変わらない）。
-    if (deps.births && action === 'restore' && eligible.listed) await createNoahBirthStore({ db, now }).ensureListed([row]);
+    // 行の無いまま取り下げてある（か、もう載っている）系列は、台帳ができる前からいる個体なので、写しと同じ決まりで書く（戻しても、姿が変わらない）。
+    if (deps.births && action === 'restore' && eligible.listed) {
+      const births = createNoahBirthStore({ db, now });
+      await (row.withdrawn_at !== null || row.listed === 1 ? births.ensureExisting([row]) : births.ensureListed([row]));
+    }
     const result = await db.prepare('UPDATE noah_intake_families SET withdrawn_at=?,listed=?,one_tap=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=?').bind(action === 'withdraw' ? now() : null, action === 'restore' && eligible.listed ? 1 : 0, eligible.listed && eligible.oneTap ? 1 : 0, now(), id, revision).run();
     if (result.meta.changes !== 1) throw new NoahAgentError('内容が更新されました。再読込してください。', 409);
     return { id, revision: revision + 1 };

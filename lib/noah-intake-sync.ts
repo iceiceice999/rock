@@ -140,8 +140,13 @@ export function createIntakeSync(deps: IntakeDependencies) {
   ];
   // 名寄せで新しく載った系列は、同じ transaction の中でいったん下げ、生まれを台帳に書いてから載せる（生まれの無い個体を、一覧に出さない）。
   // 途中で止まっても、次の名寄せが続きをやる。
+  // 台帳ができる前からもう載っている系列は、下げない。名寄せの前に、写しの道具と同じ決まりで台帳へ写しておく（copyExisting）。
   const UNBORN = "NOT EXISTS (SELECT 1 FROM noah_agent_births b WHERE b.line='p:'||noah_intake_families.id)";
   const holdUnborn = () => prepare(`UPDATE noah_intake_families SET listed=0 WHERE listed=1 AND ${UNBORN}`);
+  async function copyExisting(deadline: number) {
+    // 時間が足りない時は、何も下げずに止まる。書いた行は残り、次の合図が続きを写す。
+    if (!(await createNoahBirthStore({ db, now }).copyListed({ more: () => now() < deadline })).done) throw new IntakeBudgetExhausted();
+  }
   async function listNewborns(lease: string, deadline: number) {
     const births = createNoahBirthStore({ db, now });
     for (;;) {
@@ -157,6 +162,7 @@ export function createIntakeSync(deps: IntakeDependencies) {
     }
   }
   async function regroup(lease: string, deadline = Infinity) {
+    if (deps.births) await copyExisting(deadline);
     await batch(deps.births ? [...regroupStatements(), holdUnborn()] : regroupStatements(), lease, deadline);
     if (deps.births) await listNewborns(lease, deadline);
   }
@@ -180,7 +186,7 @@ export function createIntakeSync(deps: IntakeDependencies) {
     const normalized = parsed.filter(row => row !== null), skipped = parsed.length - normalized.length;
     if (skipped > SKIP_LIMIT_PER_PAGE) throw new IntakeFailure('invalid_response');
     const prior = normalized.length ? (await prepare(`SELECT c.id,c.record_sha256,c.state,k.connect_sha256,k.connect_json,k.level AS check_level,f.id AS singleton,EXISTS(SELECT 1 FROM noah_intake_families p WHERE p.representative_id=c.id AND (p.listed=1 OR p.level>0)) AS published FROM noah_intake_candidates c LEFT JOIN noah_intake_checks k ON k.candidate_id=c.id LEFT JOIN noah_intake_families f ON f.id=c.id WHERE c.id IN (${normalized.map(() => '?').join(',')})`, ...normalized.map(r => r.id)).all<{ id: string; record_sha256: string; state: string; connect_sha256: string | null; connect_json: string | null; singleton: string | null; check_level: number | null; published: number }>()).results : [];
-    const previous = new Map(prior.map(row => [row.id, row])), statements: D1PreparedStatement[] = []; let changed = 0;
+    const previous = new Map(prior.map(row => [row.id, row])), statements: D1PreparedStatement[] = [], unlisting: string[] = []; let changed = 0;
     for (const row of normalized) {
       const { id, server, hash, draft, state, updatedAt, connectHash } = row, old = previous.get(id), time = now();
       const different = !old || old.record_sha256 !== hash || old.state !== state;
@@ -201,8 +207,10 @@ export function createIntakeSync(deps: IntakeDependencies) {
       }
       if (!draft.ok && old?.connect_sha256) statements.push(prepare('DELETE FROM noah_intake_checks WHERE candidate_id=?', id));
       if (state === 'active' && !old?.singleton) statements.push(prepare("INSERT OR IGNORE INTO noah_intake_families(id,representative_id,members,level,badge_hint,listed,one_tap,shuffle,updated_at,revision) VALUES(?,?,1,0,?,0,0,abs(random()) % 1000000000,?,1)", id, id, draft.ok && draft.connect.secrets.length ? 'setup' : 'unverified', time));
-      if (old?.published && (state !== 'active' || !draft.ok || old.check_level === 0 || reset)) statements.push(touch(id));
+      if (old?.published && (state !== 'active' || !draft.ok || old.check_level === 0 || reset)) { statements.push(touch(id)); unlisting.push(id); }
     }
+    // 前から載っていた系列を一覧から下げる前に、台帳へ写す（後で載り直しても、姿が変わらない）。
+    if (deps.births && unlisting.length) await createNoahBirthStore({ db, now }).copyListed({ representatives: unlisting });
     await batch(statements, lease, deadline); return { changed, seen: normalized.length, skipped };
   }
   async function sync(): Promise<IntakeOutcome> {
@@ -241,6 +249,7 @@ export function createIntakeSync(deps: IntakeDependencies) {
         if (!page.cursor) {
           const full = source.updated_since === null, sweep = source.sweep_started_at!;
           if (full) {
+            if (deps.births) await copyExisting(end);
             // 取り下げるのは、全件の巡回で見えなくなった候補。ただし、持っている有効な候補（この巡回より前から知っている物）の 9 割以上が見えた時だけ。
             // 比べる相手は、表にある候補。前の巡回の件数とは比べない（台帳が、半分だけ・空の一覧を続けて返しても、次の巡回で全部を取り下げない）。
             const held = (await prepare("SELECT COUNT(*) AS known,COALESCE(SUM(CASE WHEN seen_at>=? THEN 1 ELSE 0 END),0) AS seen FROM noah_intake_candidates WHERE source='mcp-registry' AND state='active' AND first_seen_at<?", sweep, sweep).first<{ known: number; seen: number }>())!;

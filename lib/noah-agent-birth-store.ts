@@ -5,6 +5,8 @@
  *   画面を開いた時（読む時）には書かない。
  * - 載せる前に書く。書けない時は例外になるので、載せる処理も失敗する（生まれの無い個体を、一覧に出さない）。
  * - 今ある行は変えない。違う値を渡しても、今の行を返す。
+ * - 台帳に行が無いまま、もう載っている系列（切り替えを開ける前からいる個体）は、新しい個体として書かない。写しの道具と同じ関数（copyListed）で書く。
+ *   一覧から下げる・書き換える前にも、先に写す（写す前に下がると、次に載る時に新しい個体として書かれ、姿が変わるため）。
  * - 切り替え NOAH_AGENT_BIRTHS が 'on' の時だけ動く（既定は閉。閉じている間は、この表を読みも書きもしない）。
  */
 import { NOAH_BIRTH_START, noahBirthDate, noahBirthMaker, noahBirthRowHash, type NoahBirthRow } from './noah-agent-birth.ts';
@@ -19,8 +21,8 @@ export type NoahBirthInput = {
 };
 export const noahAgentBirthsOpen = (value: string | undefined) => value === 'on';
 
-/** 1 文に結べる値（D1 は 100 個まで）と、1 回の書き込みの文（50 まで）の内側。 */
-const READ = 90, WRITE = 40, TRIES = 3;
+/** 1 文に結べる値（D1 は 100 個まで）と、1 回の書き込みの文（50 まで）の内側。COPY は、前からいる個体を 1 度に読む数。 */
+const READ = 90, WRITE = 40, TRIES = 3, COPY = 360;
 const COLUMNS = 'line,born,topic,seed,maker,seq,prev_sha256,row_sha256,created_at';
 const seed = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 /** 同時に書いて、番号か名前がぶつかった時の失敗。 */
@@ -84,5 +86,27 @@ export function createNoahBirthStore({ db, now = Date.now }: { db: IntakeDb; now
       await ensureListed(agents);
     }
   }
-  return { birthOf, birthsOf, ensure, ensureMany, ensureListed, ensureFamilies };
+  /** 前からいる個体を写す時の決まり（作業票 201 の 3.4）: 生まれた日は、代表の候補を最初に見つけた日。分野は今のカードの分野。種（たね）は空。 */
+  const ensureExisting = (agents: readonly { id: string; name: string; summary: string; first_seen_at: number }[]) => ensureMany(agents.map((agent) => ({
+    line: noahAgentLine(agent.id), born: noahBirthDate(agent.first_seen_at), topic: noahPinTopic(agent.name, agent.summary), maker: noahBirthMaker(agent.id), existing: true,
+  })));
+  /**
+   * もう載っていて（listed=1）、台帳に行の無い系列を、古い順（同じ時刻なら id の順）に写す。写しの道具と、切り替えが開いている時の製品の道の両方が使う。
+   * families（系列の id）か representatives（代表の候補の id）を渡すと、その中だけ。more が false を返したら、そこで止めて done: false（書いた行は残り、次は続きから）。
+   */
+  async function copyListed({ families, representatives, more = () => true }: { families?: readonly string[]; representatives?: readonly string[]; more?: () => boolean } = {}): Promise<{ added: number; done: boolean }> {
+    const keys = families ?? representatives, column = families ? 'f.id' : 'f.representative_id';
+    const parts: (readonly string[] | null)[] = keys ? Array.from({ length: Math.ceil(keys.length / READ) }, (_, index) => keys.slice(index * READ, (index + 1) * READ)) : [null];
+    let added = 0;
+    for (const part of parts) for (;;) {
+      const agents = (await db.prepare(`SELECT f.id,c.name,c.summary,c.first_seen_at FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
+        WHERE f.listed=1 AND NOT EXISTS (SELECT 1 FROM noah_agent_births b WHERE b.line='p:'||f.id)${part ? ` AND ${column} IN (${part.map(() => '?').join(',')})` : ''}
+        ORDER BY c.first_seen_at,f.id LIMIT ${COPY}`).bind(...part ?? []).all<{ id: string; name: string; summary: string; first_seen_at: number }>()).results;
+      if (!agents.length) break;
+      if (!more()) return { added, done: false };
+      added += (await ensureExisting(agents)).added;
+    }
+    return { added, done: true };
+  }
+  return { birthOf, birthsOf, ensure, ensureMany, ensureListed, ensureFamilies, ensureExisting, copyListed };
 }

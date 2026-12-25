@@ -5,7 +5,7 @@
 // - 順は、その時刻の古い順、同じ時刻なら id の順（いつ回しても同じ順）。2 回回しても、行は増えない。
 // - 取り下げた物・隠した物も、前に載っていた物（listed=1 のまま残る物）は写す。
 import { pathToFileURL } from 'node:url';
-import { noahAgentBirth, noahBirthDate, noahBirthMaker } from '../lib/noah-agent-birth.ts';
+import { noahAgentBirth } from '../lib/noah-agent-birth.ts';
 import { createNoahBirthStore } from '../lib/noah-agent-birth-store.ts';
 import { noahInnate } from '../lib/noah-creature.ts';
 import { noahAgentLine } from '../lib/noah-genome-lineage.ts';
@@ -14,11 +14,10 @@ import { openBirthsDb } from './noah-births-db.mjs';
 
 export async function backfillNoahBirths(db, { now = Date.now } = {}) {
   const store = createNoahBirthStore({ db, now });
-  const agents = (await db.prepare(`SELECT f.id,c.name,c.summary,c.first_seen_at FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
-    WHERE f.listed=1 ORDER BY c.first_seen_at,f.id`).all()).results;
-  const { rows, added } = await store.ensureMany(agents.map((agent) => ({
-    line: noahAgentLine(agent.id), born: noahBirthDate(agent.first_seen_at), topic: noahPinTopic(agent.name, agent.summary), maker: noahBirthMaker(agent.id), existing: true,
-  })));
+  const agents = (await db.prepare(`SELECT f.id,c.name,c.summary FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
+    WHERE f.listed=1`).all()).results;
+  // 書く決まりは、切り替え（NOAH_AGENT_BIRTHS）が開いている時の製品の道と同じ関数（lib/noah-agent-birth-store.ts の copyListed）。
+  const { added } = await store.copyListed(), rows = await store.birthsOf(agents.map((agent) => noahAgentLine(agent.id)));
   // 写す前（台帳なし）と写した後（台帳あり）で、生まれつきの姿（種・色・印・大きさ）を比べる。前からあった行（種（たね）あり）は、比べない。
   const look = (agent, row) => {
     const birth = noahAgentBirth({ id: agent.id, topic: noahPinTopic(agent.name, agent.summary) }, row);

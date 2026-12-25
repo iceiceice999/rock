@@ -175,7 +175,10 @@ export async function noahIntakeImport(db: IntakeDb, value: unknown, now: number
   const checks = new Map(part.checks.map((row) => [row.candidate_id, row]));
   const prepare = (sql: string, ...args: (string | number | null)[]) => db.prepare(sql).bind(...args);
   // 一覧に載る系列は、先に生まれを台帳に書く（作業票 201。NOAH_AGENT_BIRTHS=on の時だけ）。書けなければ、この回は何も入れない。
-  if (options.births) await createNoahBirthStore({ db, now: () => now }).ensureListed(part.families.flatMap((family) => {
+  // 前から載っていて行の無い系列は、新しい個体としてではなく、写しの道具と同じ決まりで先に写す。
+  const births = options.births ? createNoahBirthStore({ db, now: () => now }) : null;
+  await births?.copyListed({ families: part.families.map((family) => String(family.id)) });
+  await births?.ensureListed(part.families.flatMap((family) => {
     const members = part.candidates.filter((row) => row.family_id === family.id), face = members.find((row) => row.id === family.representative_id);
     return face && listingOf(family, members, checks).listed ? [{ id: String(family.id), name: String(face.name), summary: String(face.summary ?? '') }] : [];
   }));

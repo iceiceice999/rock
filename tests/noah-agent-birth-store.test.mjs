@@ -2,11 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { noahBirthProblems } from '../lib/noah-agent-birth.ts';
+import { noahAgentBirth, noahBirthProblems } from '../lib/noah-agent-birth.ts';
 import { createNoahBirthStore, noahAgentBirthsOpen } from '../lib/noah-agent-birth-store.ts';
 import { createNoahBoardsStore } from '../lib/noah-boards-store.ts';
 import { createIntakeStore } from '../lib/noah-intake-store.ts';
 import { noahIntakeExport, noahIntakeImport } from '../lib/noah-intake-import.ts';
+import { NOAH_SPECIES_LIST } from '../lib/noah-creature-dex.ts';
+import { noahInnate } from '../lib/noah-creature.ts';
+import { noahAgentGenome } from '../lib/noah-genome-lineage.ts';
 import { noahPinTopic } from '../lib/noah-pins.ts';
 import { backfillNoahBirths } from '../scripts/noah-agent-births-backfill.mjs';
 import { checkNoahGenomes } from '../scripts/noah-genome-check.mjs';
@@ -181,4 +184,96 @@ void test('一覧・詳細・ホームのカードの分野は、台帳の分野
   assert.deepEqual(pins.map((pin) => pin.topic), ['media', noahPinTopic(two.name, two.summary)]);
   assert.equal(f.queries.filter((query) => /FROM noah_agent_births/u.test(query)).length, reads + 1, 'まとめて 1 回で読む');
   assert.equal(rows(f).length, 1);
+});
+
+// ここから: 写し（scripts/noah-agent-births-backfill.mjs）の前に、切り替えを開けた時。
+const bodies = (f) => rows(f).map(({ line: name, born, topic, seed, maker, seq }) => ({ line: name, born, topic, seed, maker, seq }));
+/** 台帳が空のまま、count 件の系列がもう載っている状態。見つけた日は、ばらばら（図鑑を開く前の日も入る）。 */
+async function legacy(t, count, extra) {
+  const entries = Array.from({ length: count }, (_, i) => entry(i + 1, { description: ['Write music and video', 'Fix code on GitHub', 'Send an invoice'][i % 3] }));
+  const f = world(t, entries, extra);
+  await f.store.sync();
+  for (let i = 1; i <= count; i += 1) {
+    markListed(f, i);
+    f.sql.prepare('UPDATE noah_intake_candidates SET first_seen_at=? WHERE id=?').run(Date.UTC(2026, 10, 25 + (i % 12)), id(i));
+  }
+  f.sql.prepare('UPDATE noah_intake_sources SET last_full_at=NULL').run();
+  while (f.time() < Date.UTC(2026, 11, 20)) nextDay(f);
+  return { ...f, entries };
+}
+
+void test('写しの前に開けても、載っている 50 の系列は 1 つも消えず、行は写しの道具と同じ。図鑑を変えても姿は同じ', async (t) => {
+  const f = await legacy(t, 50), g = await legacy(t, 50), before = listed(f);
+  assert.equal(before.length, 50);
+  // 途中のどの書き込みの前後でも、一覧から下がっていない。
+  let least = 50;
+  f.hooks.beforeBatch = () => { least = Math.min(least, listed(f).length); };
+  assert.equal((await f.store.sync()).error, undefined);
+  f.hooks.beforeBatch = undefined;
+  assert.deepEqual([least, listed(f)], [50, before]);
+  await backfillNoahBirths(g.db, { now: g.time });
+  assert.equal(rows(f).length, 50);
+  assert.ok(new Set(rows(f).map((row) => row.born)).size > 1 && rows(f).every((row) => row.seed === ''));
+  assert.deepEqual(bodies(f), bodies(g));
+  assert.deepEqual(noahBirthProblems(rows(f)), []);
+  // 後から写しの道具を流しても、増えない。姿も前と同じ。
+  assert.deepEqual(await backfillNoahBirths(f.db, { now: f.time }), { listed: 50, added: 0, held: 50, changedLooks: 0 });
+  // 図鑑に後の日の種を足し、カードの分野が変わっても、台帳の行から出る姿は同じ。
+  const later = [...NOAH_SPECIES_LIST, ...[...new Set(NOAH_SPECIES_LIST.map((item) => item.family))].map((family) => ({ ...NOAH_SPECIES_LIST.find((item) => item.family === family), id: `new-${family}`, since: '2027-01-01' }))];
+  for (const row of rows(f)) {
+    const name = row.line.slice(2), look = (topic, list) => noahInnate(noahAgentGenome(name, noahAgentBirth({ id: name, topic }, row)), list);
+    assert.deepEqual(look('other', later), look(row.topic, NOAH_SPECIES_LIST));
+  }
+});
+
+void test('写しの前に開けた後の名寄せでも、新しく載る系列は、書いてから載る（今日の日付と種（たね）がつく）', async (t) => {
+  const f = await legacy(t, 3);
+  handshook(f, 3);
+  let early = false;
+  f.hooks.beforeBatch = () => { early ||= listed(f).includes(id(3)) && !rows(f).some((row) => row.line === line(3)); };
+  assert.equal((await f.store.sync()).error, undefined);
+  assert.equal(early, false);
+  const by = new Map(rows(f).map((row) => [row.line, row]));
+  assert.deepEqual([listed(f), by.get(line(1)).seed, by.get(line(2)).seed], [[id(1), id(2), id(3)], '', '']);
+  assert.match(by.get(line(3)).seed, /^[0-9a-f]{32}$/u);
+  assert.equal(by.get(line(3)).born, new Date(f.time()).toISOString().slice(0, 10));
+});
+
+void test('前からいる系列を写せない時・時間が足りない時は、名寄せをせず、一覧はそのまま。次の合図が続きをやる', async (t) => {
+  const f = await legacy(t, 50), before = listed(f);
+  f.hooks.fail = (query) => /INSERT INTO noah_agent_births/u.test(query);
+  assert.ok((await f.store.sync()).error);
+  assert.deepEqual([listed(f), rows(f).length], [before, 0]);
+  f.hooks.fail = undefined;
+  assert.deepEqual(await f.births.copyListed({ more: () => false }), { added: 0, done: false });
+  nextDay(f);
+  assert.equal((await f.store.sync()).error, undefined);
+  assert.deepEqual([listed(f), rows(f).length], [before, 50]);
+});
+
+void test('写しの前に、一覧から下がる・入れ直される・取り下げられる系列も、前からいる個体として書かれる', async (t) => {
+  const old = (f, i) => { const row = rows(f).find((item) => item.line === line(i)); return [row?.seed, row?.born]; };
+  const seen = (f, i) => f.sql.prepare('SELECT first_seen_at AS at FROM noah_intake_candidates WHERE id=?').get(id(i)).at;
+  const born = (f, i) => { const day = new Date(seen(f, i)).toISOString().slice(0, 10); return day < '2026-12-01' ? '2026-12-01' : day; };
+  // 台帳の接続先が変わった（巡回の頁の保存で下がる）。
+  const f = await legacy(t, 8);
+  f.entries[7] = entry(8, { remotes: [{ type: 'streamable-http', url: 'https://moved.example.com/mcp' }] });
+  await f.store.sync();
+  assert.deepEqual([listed(f).includes(id(8)), old(f, 8)], [false, ['', born(f, 8)]]);
+  // 握手が、許可を求められた（巡回の握手で下がる）。
+  const net = network({ 'registry.modelcontextprotocol.io': async () => page([entry(1)]), 'agent-1.example.com': async () => new Response('', { status: 401 }) });
+  const p = fixture(t, net.fetch, { births: true });
+  p.sql.exec(DDL);
+  await p.store.sync(); markListed(p, 1);
+  await p.store.probeDue(p.time() + 25_000);
+  assert.deepEqual([listed(p), old(p, 1)], [[], ['', '2026-12-01']]);
+  // 手元からの取り込みが、もう載っている系列に当たった。
+  const file = await noahIntakeExport(f.db, f.time()), g = await legacy(t, 8);
+  await noahIntakeImport(g.db, file, g.time(), { births: true });
+  assert.deepEqual([rows(g).length > 0, rows(g).every((row) => row.seed === '')], [true, true]);
+  // 取り下げて、戻した。
+  const h = await legacy(t, 8), revision = () => h.sql.prepare('SELECT revision FROM noah_intake_families WHERE id=?').get(id(8)).revision;
+  await h.store.moderate('withdraw', id(8), revision());
+  await h.store.moderate('restore', id(8), revision());
+  assert.deepEqual([listed(h).includes(id(8)), old(h, 8)], [true, ['', born(h, 8)]]);
 });
