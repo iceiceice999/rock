@@ -72,7 +72,7 @@ function priceLabel(plan: {amountMinor: number; currency: string}, locale: strin
   return money.format(plan.amountMinor / 10 ** digits);
 }
 function Consent({value, change, disabled, children}: {value: boolean; change: (value: boolean) => void; disabled?: boolean; children: ReactNode}) {
-  return <label className={styles.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
+  return <label data-eye-lock="consent" className={styles.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
 }
 
 export default function NoahSharedCompute() {

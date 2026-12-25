@@ -100,7 +100,7 @@ export default function NoahLearningConsent() {
     await load();
     setNotice('同意を取り消しました。このあとに作る学習の束には、あなたの記録は入りません。');
   }
-  return <section className={styles.detail} aria-labelledby="eve-learning-title">
+  return <section data-eye-lock="consent" className={styles.detail} aria-labelledby="eve-learning-title">
     <h2 id="eve-learning-title">{t('専門家の学習に使ってよい')}</h2>
     {error && <p role="alert">{t(error)}</p>}
     {!data && !pending && <p><button style={tap} onClick={() => { void perform(load); }}>{t('読み直す')}</button></p>}

@@ -30,7 +30,7 @@ export function NoahOutboxCard({job,scope,disabled,onUpdated}:{job:NoahOutboxJob
   }
   return <article className={styles.notice} aria-label={`送信記録 ${o.payload.agent.name}`}>
     <h2>{o.payload.agent.name} · {labels[o.state]}</h2>
-    <p>{o.destination.label} → <strong>{o.payload.recipient}</strong></p><p style={{overflowWrap:'anywhere'}}>送信先：{o.destination.endpoint}</p>
+    <p>{o.destination.label} → <strong>{o.payload.recipient}</strong></p><p data-eye-lock="destination" style={{overflowWrap:'anywhere'}}>送信先：{o.destination.endpoint}</p>
     {o.destination.test&&<p>このMacの試験用受信箱です。外部サービスには送りません。</p>}
     <dl><dt><NoahText text={"Agentの版"} /></dt><dd>{o.payload.agent.version}</dd>{Object.entries(o.payload.agent).filter(([k])=>k!=='name'&&k!=='version').map(([k,v])=><div key={k}><dt>{fieldLabels[k]}</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{v}</dd></div>)}</dl>
     <p>送る本文</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{o.payload.body||'（本文なし）'}</pre>
@@ -96,8 +96,8 @@ export default function NoahOutboxPage({ embedded = false }: { embedded?: boolea
     <form onSubmit={create}><fieldset disabled={pending||!scope||!listing?.targets.length} className={styles.fields}>
       <label>{t('送るAgent')}<select required value={agent} onChange={e=>{setAgent(e.target.value);setInvite('');}}>{listing?.agents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.version}</option>)}</select></label>
       <label>{t('限定共有の招待')}<select value={invite} onChange={e=>{setInvite(e.target.value);const i=listing?.invites.find(v=>v.id===e.target.value);if(i?.recipient)setRecipient(i.recipient);}}><option value="">{t('招待を参照しない')}</option>{listing?.invites.filter(i=>i.agentId===agent&&!i.revokedAt&&i.expiresAt>listing.observedAt).map(i=><option key={i.id} value={i.id}>{i.recipient||t('受取人未指定')} · {new Date(i.expiresAt).toLocaleString(locale)}</option>)}</select></label>
-      <label>{t('送信先')}<select required value={target} onChange={e=>setTarget(e.target.value)}>{listing?.targets.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
-      <label>{t('宛先（受信側の識別名）')}<input required maxLength={200} value={recipient} onChange={e=>setRecipient(e.target.value)}/></label>
+      <label data-eye-lock="destination">{t('送信先')}<select required value={target} onChange={e=>setTarget(e.target.value)}>{listing?.targets.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+      <label data-eye-lock="destination">{t('宛先（受信側の識別名）')}<input required maxLength={200} value={recipient} onChange={e=>setRecipient(e.target.value)}/></label>
       <p>{t('名前・版は必ず含めます。ほかに送る項目を選んでください。')}</p>{Object.entries(fieldLabels).map(([key,label])=><label key={key}><input type="checkbox" checked={fields.includes(key)} onChange={e=>setFields(old=>e.target.checked?[...old,key]:old.filter(f=>f!==key))}/>{t(label)}</label>)}
       <label>{t('本文')}<textarea maxLength={4000} rows={4} value={body} onChange={e=>setBody(e.target.value)}/></label>
       <button type="submit">{t('送信せず下書きを保存')}</button><p>{t('送信先は設定済みの対応先に限ります。実メールなどの個別接続が済んでいない先には送れません。')}</p>

@@ -75,7 +75,7 @@ export default function NoahRewardPreview() {
     } catch (e) { if (!ctl.signal.aborted) setError(e instanceof Error ? e.message : '通信できませんでした。'); }
     finally { action.current = null; if (!ctl.signal.aborted) setBusy(false); }
   }
-  return <section className={styles.esimCatalog} aria-labelledby="rewards-preview">
+  return <section data-eye-lock="price" className={styles.esimCatalog} aria-labelledby="rewards-preview">
     <div className={styles.esimCatalogTitle}><h2 id="rewards-preview">{t('eSIM月{yen}円と定期便の試算', { yen: noahEsimMonthlyYenText(locale) })}</h2>
       <p>{t('初回の無料体験を終えた後の2つの案です。試算や選択の保存で請求は発生しません。')}</p></div>
     {view && form ? <>

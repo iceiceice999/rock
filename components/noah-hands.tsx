@@ -138,12 +138,12 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       </select></label>
       {!!ackFor.length && <>
         <p className={styles.body}>{ackFor.map(d => d.label).join('・')}: {t(view.mandate.ackText)}</p>
-        <label className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
+        <label data-eye-lock="caution" className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
           onChange={event => { setAcked(event.target.checked); setAgreed(false); }} />{t('この注意を読んで、それでも応募を任せます。（入れない間は、応募を送りません）')}</label>
       </>}
-      <p className={styles.body}>{t(view.mandate.text)}</p>
-      <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
-      <button type="submit" disabled={!ready || pending}>{t('同意する')}</button>
+      <p data-eye-lock="consent" className={styles.body}>{t(view.mandate.text)}</p>
+      <label data-eye-lock="consent" className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
+      <button data-eye-lock="consent" type="submit" disabled={!ready || pending}>{t('同意する')}</button>
     </form> : <div className={styles.status}>
       <p>{t('委任状: {hands}。{level}。24 時間に {sends} 件・30 日に {signups} 件まで。{date} まで。', {
         hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: new Date(live.expiresAt).toLocaleDateString(locale),

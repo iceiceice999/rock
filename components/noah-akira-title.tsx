@@ -174,7 +174,7 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades = [], titles
     const seller = trade.role === 'seller';
     const feeDue = trade.feeStatementId !== null && trade.feeState !== 'paid' && trade.feeState !== 'refunded';
     return (
-      <section className={styles.box} id="akira-trade">
+      <section data-eye-lock="money" className={styles.box} id="akira-trade">
         <h2>{t('名義の売り買い')}</h2>
         {notice && <p role="alert" className={styles.alert}>{notice}</p>}
         {trade.facts && factsSheet(trade.facts)}
@@ -235,7 +235,7 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades = [], titles
   }
 
   return (
-    <section className={styles.box} id="akira-titles">
+    <section data-eye-lock="money" className={styles.box} id="akira-titles">
       <h2>{t('名義の売り買い')}</h2>
       {notice && <p role="alert" className={styles.alert}>{notice}</p>}
       {always}

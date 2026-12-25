@@ -190,6 +190,25 @@ void test('違う鍵・期限切れ・取り消した鍵は書けず、理由だ
   assert.equal(w.rows().length, 0);
 });
 
+void test('鍵の人と何も持たない人: 鍵の作成・取り消し・承認・断る・まとめて戻す は 403 で、操作の行も鍵の行も変わらない（W-noah-eye-14・R-noah-eye-17）', async t => {
+  const w = world(t);
+  const instant = await makeKey(w, 'publish'), waiting = await makeKey(w, 'approval');
+  assert.equal((await w.post({ action: 'publish', ops: [rename()] }, { key: instant.key })).status, 200);
+  assert.equal((await w.post({ action: 'publish', ops: [rename()] }, { key: waiting.key })).status, 200);
+  const ids = w.rows().map(row => row.id);
+  // 最後に使った時刻は、権限とは別の記録なので比べない。
+  const keys = () => w.sql.prepare('SELECT * FROM noah_eye_keys ORDER BY rowid').all().map(({ last_used_at: _used, ...row }) => row);
+  const before = [w.rows(), keys()];
+  assert.equal(before[1].length, 2);
+  for (const key of [instant.key, waiting.key, undefined]) for (const body of [
+    { action: 'createKey', label: 'x', audience: 'guest', mode: 'publish' }, { action: 'revokeKey', keyId: instant.view.id }, { action: 'withdrawKey', keyId: instant.view.id },
+    { action: 'approve', ids }, { action: 'reject', ids },
+  ]) {
+    assert.equal((await w.post(body, { key })).status, 403, `${key ? '鍵の人' : '何も持たない人'} ${body.action}`);
+    assert.deepEqual([w.rows(), keys()], before, body.action);
+  }
+});
+
 void test('鍵を持つ人: 文字と並びの 6 つだけ。鍵の作成・承認・鍵ごとの取り下げはできない。上限を越えると 429', async t => {
   const w = world(t);
   const made = await makeKey(w);

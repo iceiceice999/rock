@@ -13,7 +13,7 @@ export default function NoahRegistrationBrowser({job,provider}:{job:string;provi
   const {t}=useNoahLocale();
 
   const vault=useNoahProfile(),query=new URLSearchParams({job,provider}).toString();
-  return <section className={styles.root}>
+  return <section data-eye-lock="identity" className={styles.root}>
     <header><Link href="/noah/registration">{t("← 登録へ戻る")}</Link><h1>{t("本人確認をお願いします")}</h1><p>{t("必要な確認が終わったら「確認できた」を押してください。")}</p></header>
     {vault.error?<p role="alert">{vault.error} <button onClick={()=>void vault.reload()}>{t("再読み込み")}</button></p>:vault.guest?<a href={noahEsimAccessHref(`/noah/registration/browser?${query}`)}>{t("eSIMの利用案内")}</a>:vault.profile?<BrowserSession key={`${query}:${vault.profile.ownerScope}`} query={query} ownerScope={vault.profile.ownerScope}/>:<NoahLoading label={t("登録画面を読み込み中")}/>}
   </section>;

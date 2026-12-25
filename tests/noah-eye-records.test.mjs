@@ -22,7 +22,7 @@ class FakeStorage {
   setItem(key, value) { this.map.set(key, String(value)); }
   removeItem(key) { this.map.delete(key); }
 }
-const rename = (clientId, page, over = {}) => ({ clientId, type: 'rename', key: 'title:' + clientId, page, kind: 'title', name: 'Before', src: 'app/noah/page.tsx', value: 'After ' + clientId, before: 'Before', ...over });
+const rename = (clientId, page, over = {}) => ({ clientId, type: 'rename', key: page + '|title|h1|0|' + clientId, page, kind: 'title', name: 'Before', src: 'app/noah/page.tsx', value: 'After ' + clientId, before: 'Before', ...over });
 
 function world(t) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());

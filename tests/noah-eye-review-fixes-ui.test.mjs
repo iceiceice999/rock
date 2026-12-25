@@ -6,7 +6,7 @@ import { eyeAskIsPlain, parseEyeRequest } from '../lib/eye/ask.ts';
 import { EyeOpsStore } from '../lib/eye/ops.ts';
 import { eyePublishAll, eyePublishBatches } from '../lib/eye/publish-batches.ts';
 import { EYE_KEY_RATE, EYE_PUBLISH_BATCH, EYE_PUBLISH_BODY_BYTES } from '../lib/eye/publish.ts';
-import { EYE_OPERATOR_PAGES, eyeOperatorPageOpen } from '../lib/eye/operator-pages.ts';
+import { EYE_OPERATOR_PAGES, eyeOperatorEntries, eyeOperatorPageOpen } from '../lib/eye/operator-pages.ts';
 import { EYE_STRINGS } from '../lib/eye/strings.ts';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 
@@ -98,7 +98,8 @@ void test('公開: 長い文がたまっても、1 回の中身はサーバー�
 
 void test('帯の「ページ」の注意は、メニューと同じく、公開の道の一覧で決まる', () => {
   for (const { href } of EYE_OPERATOR_PAGES) assert.equal(eyeOperatorPageOpen(href), mainPageStatus(href) === 200, href);
-  assert.match(kit, /eyeOperatorPageOpen\(entry\.href\) \? '' :/);
+  for (const entry of eyeOperatorEntries()) assert.equal(entry.open, mainPageStatus(entry.href) === 200, entry.href);
+  assert.match(kit, /entry\.open \? '' :/);
   const menu = readFileSync(new URL('../app/eye/page.tsx', import.meta.url), 'utf8');
   assert.ok(menu.includes(EYE_STRINGS.ja.notLive), 'メニューと同じ言葉');
 });

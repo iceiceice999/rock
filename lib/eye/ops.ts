@@ -41,6 +41,8 @@ export type EyeOp = {
   value?: string;
   /** 変える前の値（作業票と段 2 のため。当てる時は使わない）。 */
   before?: string;
+  /** 全員の画面へ出せない部品の種類（R-noah-eye-18。この端末で変えた時に、画面の印から決める）。ある時は、公開に入れない。 */
+  lock?: string;
 };
 
 export type EyeOpInput = Omit<EyeOp, 'id' | 'at'>;
@@ -57,7 +59,7 @@ function validOp(value: unknown): value is EyeOp {
   const op = value as Record<string, unknown>;
   const text = (field: string, limit: number, optional = false) => (optional && op[field] === undefined) || (typeof op[field] === 'string' && (op[field] as string).length <= limit);
   if (!TYPES.includes(op.type as EyeOpType) || !text('id', 80) || typeof op.at !== 'number' || !text('key', 400) || !text('page', 400)
-    || !text('kind', 40) || !text('name', 400) || !text('src', 300) || !text('value', EYE_REQUEST_LIMIT, true) || !text('before', 2000, true)) return false;
+    || !text('kind', 40) || !text('name', 400) || !text('src', 300) || !text('value', EYE_REQUEST_LIMIT, true) || !text('before', 2000, true) || !text('lock', 40, true)) return false;
   if (op.type === 'move') return op.value === 'front' || op.value === 'end';
   if (op.type === 'layout') return /^[0-6]$/.test(String(op.value));
   if (op.type === 'appearance') return op.value === 'light' || op.value === 'dark';

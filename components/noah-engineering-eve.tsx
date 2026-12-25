@@ -201,7 +201,7 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
         {model.state === 'failed' && <small role="alert">{model.message || t('準備できませんでした。')}</small>}
         {manual && !model.consented && <>
           <ul>{NOAH_UNFILTERED_NOTICE.map(line => <li key={line}>{t(line)}</li>)}</ul>
-          <label><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} /> {t('注意を読み、同意します')}</label>
+          <label data-eye-lock="consent"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} /> {t('注意を読み、同意します')}</label>
         </>}
         <button type="button" disabled={disabled || device.pending || (manual && !model.consented && !agreed)} onClick={() => device.prepare(model)}>
           {model.sourceAvailable ? t('このMacで準備する') : t('ダウンロードして準備')}

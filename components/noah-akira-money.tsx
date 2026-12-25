@@ -256,7 +256,7 @@ export default function NoahAkiraMoney() {
   );
 
   return (
-    <main className={styles.page}>
+    <main data-eye-lock="money" className={styles.page}>
       {notice && <p role="alert" className={styles.alert}>{notice}</p>}
       {me.restricted && (
         <section className={styles.alertBox}>

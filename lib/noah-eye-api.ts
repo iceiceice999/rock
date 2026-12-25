@@ -2,10 +2,11 @@
  * Eye の段 2 の入口 /api/noah/eye（作業票 304・docs/services/noah-eye.md の 5 章）。
  *
  * 読む口（誰でも）: GET ?path=/eye（住所そのもの）か ?page=/noah … その頁に公開中の操作だけ。誰が作ったか・どの鍵かは返さない。ブラウザが 30 秒まで持ってよい。
- * 立場を聞く口: GET ?who=1 … 運営者・鍵を持つ人・どちらでもない（理由つき）。運営者には全部の行と鍵の一覧、鍵を持つ人にはその鍵の行だけ。
+ * 立場を聞く口: GET ?who=1 … 運営者・鍵を持つ人・どちらでもない（理由つき）。運営者には全部の行と鍵の一覧と運営の頁の一覧、鍵を持つ人にはその鍵の行だけ。
  * つながっている Agent: GET ?agents=1 … 運営者だけ（ほかの人は 403）。名前・つないだ人の数・最後に動いた時刻。だれがつないだかは返さない。
  * 書く口: POST … 運営者（今ある運営者の確かめ。lib/noah-operator.ts）か、使える鍵を見出し X-Noah-Eye-Key で送った人だけ。
  *   同じ Noah から（Origin が同じ・Sec-Fetch-Site が cross-site でない）・JSON だけ・64KiB まで。運営者は OWNER_SCOPE_HEADER も合う事。
+ *   全員の画面へ出せない部品（値段・同意・つなぐボタンなど。R-noah-eye-18）は、運営者でも鍵の人でも 403。1 件でも入っていれば、1 行も足さない。
  *   鍵を持つ人は文字・並び・アイコンの 7 つの型だけ、書き込みの上限つき、自分の鍵の行だけ取り下げられる。
  * 閉じている時（open: false）は、GET が { open: false, ops: [] }、POST が 404。D1 にも本人の確かめにも触らない。
  * 鍵そのものは、作った時の答えで 1 回だけ返す。ほかのどの答えにも入れない。記録（console）にも出さない。
@@ -14,11 +15,12 @@ import { boundedNoahBody } from './noah-bounded-body.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { EYE_KEY_HEADER, EYE_KEY_PATTERN, EYE_PATH, EYE_PREVIEW_PATH } from './eye/flag.ts';
 import {
-  EYE_KEY_RATE, EYE_KEY_TYPES, EYE_OWNER_TYPES, EYE_PUBLISH_BODY_BYTES, eyeKeyHash, eyeNewKey, eyePageValid, eyeWrite,
+  EYE_KEY_RATE, EYE_KEY_TYPES, EYE_LOCKED, EYE_OWNER_TYPES, EYE_PUBLISH_BODY_BYTES, eyeKeyHash, eyeNewKey, eyeOpLock, eyePageValid, eyeWrite,
   type EyeKeyProblem, type EyeRowState, type EyeStatus,
 } from './eye/publish.ts';
 import type { EyeActor, EyeKeyRow, NoahEyeStore } from './noah-eye-store.ts';
 import { eyePageOf } from './eye/noah-parts.ts';
+import { eyeOperatorEntries } from './eye/operator-pages.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { eyeAskInput } from './eye/ask.ts';
 import type { NoahEyeAsk } from './noah-eye-ask.ts';
@@ -81,7 +83,7 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
     const at = now();
     const owner = await deps.owner(request);
     if (owner) {
-      const status: EyeStatus = { open: true, role: 'owner', name: owner.name, ownerScope: await ownerScopeFor(owner.owner) };
+      const status: EyeStatus = { open: true, role: 'owner', name: owner.name, ownerScope: await ownerScopeFor(owner.owner), pages: eyeOperatorEntries() };
       return json({ ...status, ...(deps.ask ? { ask: true } : {}), rows: await store.rows(null), keys: await store.listKeys(), live: await store.liveCount() });
     }
     const found = await keyOf(store, request.headers.get(EYE_KEY_HEADER), at);
@@ -122,7 +124,7 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
       return answer.ok ? json({ ok: true, change: answer.change }) : answer.reason === 'limit' ? json({ error: 'ask-limit' }, 429) : json({ error: 'ask-unavailable' }, 503);
     }
     const input = eyeWrite(body, key ? EYE_KEY_TYPES : EYE_OWNER_TYPES);
-    if (typeof input === 'string') return json({ error: 'invalid', field: input }, 400);
+    if (typeof input === 'string') return input.startsWith(EYE_LOCKED) ? json({ error: 'locked', field: input.slice(EYE_LOCKED.length) }, 403) : json({ error: 'invalid', field: input }, 400);
     const by = owner ? owner.owner : 'key:' + key!.id;
 
     if (key) {
@@ -141,7 +143,12 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
         const changed = await store.setState(input.ids, key ? ['published', 'pending'] : ['published', 'pending', 'request'], 'withdrawn', by, at, key ? key.id : null);
         return json({ ok: true, changed });
       }
-      case 'approve': return json({ ok: true, changed: await store.setState(input.ids, ['pending'], 'published', by, at) });
+      case 'approve': {
+        // 承認も、全員の画面へ出す操作。前から待っていた行も、同じ表で見る。運営者の一覧に出ない行は、中身を見られないので承認しない。
+        const wanted = new Set(input.ids), found = (await store.rows(null)).filter(row => wanted.has(row.id));
+        for (const row of found) { const lock = eyeOpLock(row); if (lock) return json({ error: 'locked', field: lock }, 403); }
+        return json({ ok: true, changed: found.length ? await store.setState(found.map(row => row.id), ['pending'], 'published', by, at) : 0 });
+      }
       case 'reject': return json({ ok: true, changed: await store.setState(input.ids, ['pending'], 'rejected', by, at) });
       case 'withdrawKey': return json({ ok: true, changed: await store.withdrawKey(input.keyId, by, at) });
       case 'revokeKey': return json({ ok: true, changed: (await store.revokeKey(input.keyId, by, at)) ? 1 : 0 });

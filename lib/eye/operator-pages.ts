@@ -1,11 +1,12 @@
 /**
  * 運営の頁の一覧（app/noah/review の下。作業票 291 の続き・W-noah-eye-3）。入口は Eye の 1 つ:
- * /eye?for=avokado のメニュー（app/eye/page.tsx）と、運営者にだけ出る帯の「ページ」の「運営」の組（lib/eye/kit.ts）。
+ * /eye?for=avokado のメニュー（app/eye/page.tsx）と、運営者にだけ出る帯の「ページ」の「運営」の組（lib/eye/kit.ts が、/api/noah/eye の立場の答えから描く）。
+ * サーバーだけで読む（R-noah-eye-19）。ブラウザへ届くファイル（lib/eye/kit.ts・noah-parts.ts など）から import しない。型だけなら lib/eye/publish.ts の EyeOperatorEntry を使う。
  * 中に入れるかは、今までどおり app/noah/review/layout.tsx が確かめる（ここは名前と住所だけ。権限ではない）。
  * 頁を足したら、ここにも足す（足し忘れると tests/noah-eye-entry.test.mjs が落ちる）。
- * 普通の頁で読まれる noah-parts.ts からは import しない（普通の頁に、運営の物を 1 つも送らない）。
  */
 import { mainPageStatus } from '../../services/sky-web/main-page-policy.mjs';
+import type { EyeOperatorEntry } from './publish.ts';
 
 export type EyeOperatorPage = { href: string; ja: string; en: string; note: string };
 export const EYE_OPERATOR_PAGES: readonly EyeOperatorPage[] = [
@@ -21,5 +22,15 @@ export const EYE_OPERATOR_PAGES: readonly EyeOperatorPage[] = [
 ];
 /** 本番で開けるか。公開の道の一覧に無い頁は、本番の入口が 404 にする（/eye のメニューと同じ決め方。一覧に足されたら、注意は自動で消える）。 */
 export const eyeOperatorPageOpen = (href: string) => mainPageStatus(href) === 200;
-/** 帯の「ページ」に足す「運営」の組。運営者でなければ空。 */
-export const eyeOperatorPages = (operator: boolean): readonly EyeOperatorPage[] => (operator ? EYE_OPERATOR_PAGES : []);
+/** 帯の「ページ」に足す「運営」の組。サーバーが、運営者への立場の答え（lib/noah-eye-api.ts の who）にだけ入れる。 */
+export const eyeOperatorEntries = (): EyeOperatorEntry[] => EYE_OPERATOR_PAGES.map(({ href, ja, en }) => ({ href, ja, en, open: eyeOperatorPageOpen(href) }));
+/** /eye?for=avokado のメニューの中身。operator は、サーバーで確かめた答え（noahEyeOperator）だけを渡す。運営者でない人には、画面の編集の入口だけ。 */
+export function eyeEntryMenu({ operator }: { operator: boolean }): { title: string; edit: string; operations: { href: string; ja: string; note: string } | null; pages: readonly EyeOperatorPage[] } {
+  if (operator !== true) return { title: '画面の編集', edit: 'Noah のどの頁でも編集。鍵を持つ人が公開すると全員に反映', operations: null, pages: [] };
+  return {
+    title: '管理者ページ',
+    edit: 'Noah のどの頁でも編集。公開すると全員に反映',
+    operations: { href: '/eye/operations', ja: '運転', note: '自動の動きの様子、自分たち用のAgent、開始・停止' },
+    pages: EYE_OPERATOR_PAGES,
+  };
+}

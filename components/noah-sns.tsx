@@ -222,7 +222,7 @@ export default function NoahSns() {
     {data.status === 'loading' && <div className={styles.skeleton} aria-busy="true"><span /><span /><span /><span className={styles.srOnly}>{t('読み込んでいます')}</span></div>}
     {data.status === 'error' && <div className={styles.notice} data-tone="error" role="alert"><CircleAlert size={20} aria-hidden="true" /><div><strong>{t('読み込めませんでした。')}</strong><p>{t('少し後で、もう一度お試しください。')}</p></div><button type="button" className={styles.secondary} onClick={() => void load()}><RotateCcw size={18} aria-hidden="true" />{t('読み直す')}</button></div>}
     {data.status === 'ready' && <>
-      {!data.signedIn && <div className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインすると、SNS をつないでルールを動かせます。')}</strong><p>{t('型を見て、どんな事ができるかは今すぐ確かめられます。')}</p></div><a className={styles.primary} href={noahEsimAccessHref('/noah/sns')}>{t('サインインする')}</a></div>}
+      {!data.signedIn && <div data-eye-lock="signin" className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインすると、SNS をつないでルールを動かせます。')}</strong><p>{t('型を見て、どんな事ができるかは今すぐ確かめられます。')}</p></div><a className={styles.primary} href={noahEsimAccessHref('/noah/sns')}>{t('サインインする')}</a></div>}
       {data.signedIn && !data.available && <div className={styles.notice} data-tone="warning"><Clock size={20} aria-hidden="true" /><div><strong>{t('準備中')}</strong><p>{t('保存の場所を用意しています。ルールの形を作って、試す事はできます。')}</p></div></div>}
       <ConnectSection t={t} data={data} busy={busy} send={send} reload={load} setAnnounce={setAnnounce} setupProvider={setupProvider} />
       <section className={styles.section} aria-labelledby="sns-wish">
@@ -288,10 +288,10 @@ function ConnectSection({ t, data, busy, send, reload, setAnnounce, setupProvide
             {p.provider === 'mail' && !(account.scopes ?? []).includes('https://www.googleapis.com/auth/gmail.send') && <a className={styles.secondary} href={`/api/noah/sns/mail/connect?accountId=${encodeURIComponent(account.accountId)}`}>{t('Gmail の送信をつなぐ')}</a>}
             <label className={styles.switchRow}><input type="checkbox" checked={account.selfTest} disabled={busy} onChange={async (event) => { const ok = await send('/api/noah/sns/accounts', { action: 'self-test', provider: p.provider, accountId: account.accountId, value: event.target.checked, revision: account.revision }); if (ok) { setAnnounce({ text: event.target.checked ? '自分で送った DM でも試せるようにしました。' : '自分で試すを切りました。', tone: 'ok' }); await reload(); } }} /><span>{t('自分で試す（自分に送った DM にも反応する）')}</span></label>
             <div className={styles.row}>
-              {account.status === 'error' && <a className={styles.secondary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぎ直す')}</a>}
+              {account.status === 'error' && <a data-eye-lock="connect" className={styles.secondary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぎ直す')}</a>}
               <button type="button" className={styles.danger} disabled={busy} onClick={async () => { if (!window.confirm(t('{name} を外しますか？このアカウントのルールは全部止まります。', { name: t(p.label) }))) return; const ok = await send('/api/noah/sns/accounts', { action: 'disconnect', provider: p.provider, accountId: account.accountId }); if (ok) { setAnnounce({ text: 'アカウントを外しました。', tone: 'ok' }); await reload(); } }}>{t('外す')}</button>
             </div>
-          </div> : p.status === 'ready' && data.signedIn && data.available ? <a className={styles.primary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぐ')}</a>
+          </div> : p.status === 'ready' && data.signedIn && data.available ? <a data-eye-lock="connect" className={styles.primary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぐ')}</a>
             : p.status === 'ready' ? <p className={styles.badge} data-tone="muted">{data.signedIn ? t('準備中') : t('サインインするとつなげます')}</p>
             : <>
               <button type="button" className={styles.waitButton} aria-expanded={openWaiting === p.provider} aria-controls={`${waitingId}-${p.provider}`} onClick={() => setOpenWaiting(openWaiting === p.provider ? null : p.provider)}><Clock size={16} aria-hidden="true" />{t('準備中')}</button>
@@ -318,7 +318,7 @@ function ManualConnectPanel({ t, provider, busy, send, reload, setAnnounce }: { 
       await reload();
     }
   };
-  return <section className={styles.card} aria-labelledby={`${provider}-setup`} data-noah-manual-connect={provider}>
+  return <section data-eye-lock="connect" className={styles.card} aria-labelledby={`${provider}-setup`} data-noah-manual-connect={provider}>
     <h3 id={`${provider}-setup`}>{t(isLine ? 'LINE をつなぐ' : 'メールの受け取り先を作る')}</h3>
     {isLine ? <>
       <p className={styles.small}>{t('LINE Developers でチャネルの秘密をコピーし、チャネルアクセストークンを発行してから、ここへ貼ります。Noah は入力後にボット情報を 1 回だけ確かめます。')}</p>
@@ -710,7 +710,7 @@ export function NoahSnsEventDetail({ id }: { id: string }) {
     <div className={styles.topbar}><Link className={styles.ghost} href="/noah/sns"><ChevronLeft size={18} aria-hidden="true" />{t('SNS の自動の返事へ')}</Link></div>
     <h1 className={styles.title}>{t('記録の詳しい所')}</h1>
     {state.status === 'loading' && <div className={styles.skeleton} aria-busy="true"><span /><span /><span className={styles.srOnly}>{t('読み込んでいます')}</span></div>}
-    {state.status === 'signin' && <div className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインしてください。')}</strong></div><a className={styles.primary} href={noahEsimAccessHref(`/noah/sns/events/${id}`)}>{t('サインインする')}</a></div>}
+    {state.status === 'signin' && <div data-eye-lock="signin" className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインしてください。')}</strong></div><a className={styles.primary} href={noahEsimAccessHref(`/noah/sns/events/${id}`)}>{t('サインインする')}</a></div>}
     {state.status === 'missing' && <div className={styles.empty}><History size={28} aria-hidden="true" /><p>{t('この記録は見つかりません。')}</p></div>}
     {state.status === 'error' && <div className={styles.notice} data-tone="error" role="alert"><CircleAlert size={20} aria-hidden="true" /><div><strong>{t('読み込めませんでした。')}</strong><p>{t('少し後で、もう一度お試しください。')}</p></div></div>}
     {e && <section className={styles.card}>

@@ -7,6 +7,7 @@
  * - 公開の一覧を読む口は、誰が作ったか・どの鍵かを返さない（鍵そのものは、どの口も返さない）。
  */
 import { eyeIconValid } from './icons.ts';
+import { eyeKeyLock, eyeTextLock } from './noah-parts.ts';
 import { EYE_REQUEST_LIMIT, EYE_TEXT_LIMIT, eyeCleanText, type EyeOp, type EyeOpType } from './ops.ts';
 
 /** 1 回に出せる操作の数。 */
@@ -46,8 +47,10 @@ export type EyeLiveCount = { total: number; fullest: number; limit: number };
 /** Noah の全体で、今つながっている Agent（運営者だけ。だれがつないだかは入れない）。 */
 export type EyeConnectedAgent = { id: string; name: string; people: number; lastRunAt: number | null };
 export type EyeConnectedAgents = { total: number; agents: EyeConnectedAgent[] };
+/** 帯の「ページ」に足す「運営」の頁 1 つ。運営者への答えにだけ入る（W-noah-eye-3・R-noah-eye-19）。open は、本番で開ける頁か。 */
+export type EyeOperatorEntry = { href: string; ja: string; en: string; open: boolean };
 /** 自分の立場を聞いた答え。 */
-export type EyeStatus = { open: boolean; role: EyeRole; name?: string | null; ownerScope?: string; keyProblem?: EyeKeyProblem; key?: { label: string; mode: EyeKeyMode; audience: EyeAudienceName; expiresAt: number } };
+export type EyeStatus = { open: boolean; role: EyeRole; name?: string | null; ownerScope?: string; keyProblem?: EyeKeyProblem; key?: { label: string; mode: EyeKeyMode; audience: EyeAudienceName; expiresAt: number }; pages?: EyeOperatorEntry[] };
 
 /** 出す時に送る 1 件（ブラウザの操作から、id と at を除き、ブラウザの番号 clientId を足した物）。 */
 export type EyePublishInput = { clientId: string; type: EyeOpType; key: string; page: string; kind: string; name: string; src: string; value?: string; before?: string };
@@ -69,6 +72,20 @@ export function eyePageShareable(page: string): boolean {
 /** 制御文字（0〜31 と 127）を含むか。 */
 export const eyeHasControl = (value: string) => Array.from(value).some(ch => { const code = ch.charCodeAt(0); return code < 32 || code === 127; });
 const plain = (value: unknown, limit: number) => typeof value === 'string' && value.length <= limit && !eyeHasControl(value);
+
+/** 全員の画面へ出せない部品を断る時の、理由の頭（後ろに種類が付く。例: `locked:price`）。入口は、これを 403 にする（R-noah-eye-18）。 */
+export const EYE_LOCKED = 'locked:';
+/** 言葉の頼み（lib/eye/ask.ts）が、返事の形を確かめる時だけ使う仮の鍵。公開（eyeWrite）では、断る。 */
+const ASK_KEY = 'part';
+/**
+ * その操作を、全員の画面へ出せない理由（出せる時は null）。鍵の表（eyeKeyLock）で決める。
+ * 名前と元の文字は、鍵に入り切らない長い文字のために見る。断る理由を足すだけで、これで通る事は無い。
+ */
+export function eyeOpLock(op: { type: EyeOpType; key: string; name?: string; before?: string }): string | null {
+  const lock = eyeKeyLock(op.key, op.type);
+  if (lock || op.type === 'request' || !/^[^|]*\|g:(?:heading|text|link|button)\|/.test(op.key)) return lock;
+  return eyeTextLock(`${op.name ?? ''} ${op.before ?? ''}`, /^[^|]*\|g:(?:link|button)\|/.test(op.key));
+}
 
 /**
  * 送られた 1 件を確かめて、保存する形に整える。合わない時は、理由の短い言葉を返す。
@@ -99,6 +116,8 @@ export function eyePublishInput(value: unknown, allowed: readonly EyeOpType[]): 
     case 'hide': clean = undefined; break;
   }
   if (type !== 'appearance' && v.key === 'page') return 'key';
+  const lock = v.key === ASK_KEY ? null : eyeOpLock({ type, key: v.key as string, name: v.name as string, before: v.before as string | undefined });
+  if (lock) return EYE_LOCKED + lock;
   return {
     clientId: v.clientId, type, key: v.key as string, page: v.page as string, kind: v.kind as string,
     name: eyeCleanText(v.name as string, 400), src: eyeCleanText(v.src as string, 300),
@@ -125,7 +144,7 @@ export function eyeWrite(body: unknown, allowed: readonly EyeOpType[]): EyeWrite
     case 'publish': {
       if (!Array.isArray(b.ops) || !b.ops.length || b.ops.length > EYE_PUBLISH_BATCH) return 'ops';
       const out: EyePublishInput[] = [];
-      for (const item of b.ops) { const op = eyePublishInput(item, allowed); if (typeof op === 'string') return op; out.push(op); }
+      for (const item of b.ops) { const op = eyePublishInput(item, allowed); if (typeof op === 'string') return op; if (op.key === ASK_KEY && op.type !== 'request') return EYE_LOCKED + 'unknown'; out.push(op); }
       return { action: 'publish', ops: out };
     }
     case 'withdraw': case 'approve': case 'reject': { const list = ids(b.ids); return list ? { action: b.action, ids: list } : 'ids'; }

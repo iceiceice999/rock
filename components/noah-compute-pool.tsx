@@ -40,7 +40,7 @@ type Speed = 'normal' | 'express' | 'express-wide';
 type Estimate = { lots: number; normal: { total: number }; express?: { total: number }; expressWide?: { total: number } };
 const speedNames: Record<Speed, string> = { normal: 'ふつう', express: '速い便', 'express-wide': 'もっと速く' };
 function Check({ value, change, disabled, children }: { value: boolean; change: (value: boolean) => void; disabled?: boolean; children: ReactNode }) {
-  return <label className={base.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
+  return <label data-eye-lock="consent" className={base.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
 }
 
 /** The shared compute pool: points left, sharing them, taking part, and asking for work. */

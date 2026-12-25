@@ -166,7 +166,7 @@ function CompanyList({source,retry,cards}:Directory & {source:CompanySource;retr
         <p>{t('読み込んだ内容は第三者の検収証明には使えません。')}</p>
       </details>
     </div>}
-    {signedOut && <Link className={styles.action} href={noahEsimAccessHref('/noah?tab=activity#noah-activity')}>{t('サインイン')}</Link>}
+    {signedOut && <Link data-eye-lock="signin" className={styles.action} href={noahEsimAccessHref('/noah?tab=activity#noah-activity')}>{t('サインイン')}</Link>}
     {message && <div role="alert">{t(message)} {source !== 'eve' && <button className={styles.action} type="button" onClick={retry}>{t('再試行')}</button>}</div>}
     {rows.length > 0 && <>
       <div className={styles.filter}>

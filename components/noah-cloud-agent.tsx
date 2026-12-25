@@ -246,7 +246,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
       {readError && <div role="alert"><p>{t(readError)}</p><button onClick={() => void refresh()}>{t('再確認')}</button></div>}
       {offline && state && <output className={styles.offline}>{t('オフラインです。最後に確かめた状態を出しています。つながると自動で確かめ直します。')}</output>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
-      {confirmation && <div><p>{t('表示中の入力と送信先を確認して、この操作を実行します。')}</p><button disabled={pending || !state || (confirmation === 'start' && materialsPending)} onClick={() => void act(confirmation, undefined, true)}>{t(confirmation === 'connect' ? '確認して接続' : '確認して依頼')}</button><button disabled={pending} onClick={() => setConfirmation(null)}>{t('戻る')}</button></div>}
+      {confirmation && <div data-eye-lock="confirm"><p>{t('表示中の入力と送信先を確認して、この操作を実行します。')}</p><button disabled={pending || !state || (confirmation === 'start' && materialsPending)} onClick={() => void act(confirmation, undefined, true)}>{t(confirmation === 'connect' ? '確認して接続' : '確認して依頼')}</button><button disabled={pending} onClick={() => setConfirmation(null)}>{t('戻る')}</button></div>}
       {!state && !readError && <NoahLoading compact label={t('クラウドの接続を確認中')} />}
       {consultation && <><label htmlFor="eve-engineering-question">{t(onExistingAgent ? '相談したいこと・既存AgentのURLやコード' : '相談したいこと')}</label>
         <textarea id="eve-engineering-question" value={prompt} placeholder={onExistingAgent ? t('作りたいAgentの相談、または既存AgentのURL・コードを貼り付ける') : proposeCombination ? t('例：会議メモから要点をまとめ、担当者ごとのタスクを作りたい') : undefined} maxLength={onExistingAgent ? 65536 : 12000} rows={5} disabled={pending} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} /></>}

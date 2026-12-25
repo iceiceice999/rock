@@ -8,7 +8,7 @@
  * カードは data-agent-pin-id を使い、どの頁でも同じ鍵になる。
  */
 import { noahShortPageDestination } from '../../services/sky-web/noah-page-routes.mjs';
-import { EYE_ORIGINAL_ATTRIBUTE, type EyeTarget } from './ops.ts';
+import { EYE_ORIGINAL_ATTRIBUTE, type EyeOpType, type EyeTarget } from './ops.ts';
 
 export type EyeT = (key: string, values?: Record<string, string | number>) => string;
 export type EyePartDef = {
@@ -133,7 +133,7 @@ function locator(el: Element): { tag: string; text: string; n: number } {
 }
 function textKey(el: Element): string {
   if (el.tagName === 'IMG') return 'img:' + ((el as HTMLImageElement).alt || (el.getAttribute('src') ?? '').split('?')[0].split('/').pop() || '');
-  return originalText(el).slice(0, 60);
+  return originalText(el).slice(0, KEY_TEXT);
 }
 
 export function eyeKeyOf(el: Element, type: string, page: string, shared: boolean): string {
@@ -223,6 +223,106 @@ export function eyeFind(key: string, page: string, doc: Document): EyeTarget[] {
   const matched = def?.find(candidate => found!.matches(candidate.sel));
   const textual = generic && ['heading', 'link', 'button', 'text'].includes(type.slice(2));
   return [{ root: found, title: matched ? matched.title?.(found) ?? [] : textual ? [found] : [], desc: matched?.desc?.(found) ?? [] }];
+}
+
+/* ── 全員の画面へ出せない部品（R-noah-eye-18・docs/services/noah-eye.md の 5.8）。ここを変える時は、コードの変更として出す。 ── */
+
+/** 出せない部品の種類。値は、画面の側の印（EYE_LOCK_ATTRIBUTE）に書く言葉。 */
+export const EYE_LOCK_KINDS = ['price', 'destination', 'consent', 'money', 'identity', 'caution', 'signin', 'connect', 'confirm', 'what', 'where'] as const;
+export type EyeLockKind = typeof EYE_LOCK_KINDS[number];
+/** unknown: 下の表に無い、または中身が分からない部品。種類は分からないが、出さない。 */
+export type EyeLock = EyeLockKind | 'unknown';
+/** 画面の部品に付ける印（例: data-eye-lock="connect"）。印の付いた要素と、その中の全部が、出せない部品になる。 */
+export const EYE_LOCK_ATTRIBUTE = 'data-eye-lock';
+
+/** 部品の鍵に入る、元の文字の長さ（textKey と同じ）。これより長い文字は、鍵からは続きが分からない。 */
+const KEY_TEXT = 60;
+/**
+ * 元の文字から種類を決める表（日本語・英語・中国語・韓国語・スペイン語・アラビア語）。上から順に見る。
+ * 鍵の中の文字は、当てる時に本物の部品の文字と照らすので、ごまかした文字の鍵は、どの部品にも当たらない。
+ */
+const LOCK_WORDS: ReadonlyArray<readonly [EyeLockKind, RegExp]> = [
+  ['signin', /サインイン|ログイン|\b(?:sign|log)[ -]?in\b|登录|로그인|inicia(?:r)? sesión|تسجيل الدخول|سجّل الدخول/i],
+  ['identity', /本人確認|身分証|\bidentity (?:documents?|verification|check)\b|\bID document\b|verify your identity|身份(?:验证|证明)|본인 확인|documentos? de identidad|الهوية/i],
+  ['consent', /同意|規約|利用条件|\b(?:consent|agree|agreement|terms)\b|条款|使用条件|동의|이용 조건|\b(?:acept(?:o|ar)|consentimiento|condiciones)\b|موافق|شروط/i],
+  ['destination', /送信先|送り先|宛先|提供元へ送信|\b(?:sends? to|destination|recipient)\b|发送至|发送目标|전송 대상|받는 사람|\bdestino\b|الوجهة/i],
+  ['what', /何が届く|届くもの|返る項目|\bwhat (?:you(?:'ll| will)? (?:receive|get)|arrives)\b|\bexample result\b|\breturned fields\b|你会收到|成果示例|返回的字段|받는 것|결과 예시|반환 항목|qué recibirás|ejemplo de resultado|campos devueltos|ما ستستلمه|مثال على النتيجة|الحقول المُعادة/i],
+  ['where', /どこに届く|どこへ届く|どこまで届く|受け取る場所|届く(?:所|先|場所)|に届きます|\bwhere (?:to find it|it arrives|you receive)\b|接收位置|받는 곳|dónde lo recibirás|مكان الاستلام/i],
+  ['caution', /注意|警告|\b(?:warning|caution)\b|주의|경고|\badvertencia\b|تحذير/i],
+  ['price', /[¥￥€£₩]\s*[\d０-９]|\$\s?\d|[\d０-９]\s*円|（円）|\(円\)|値段|価格|料金|手数料|無料|\d\s*(?:yen|JPY|USD)\b|\((?:yen|yenes)\)|\b(?:prices?|pricing|fees?|costs?|free)\b|价格|费用|免费|日元|가격|요금|무료|\b(?:precios?|tarifa|gratis|yenes)\b|السعر|رسوم|مجان/i],
+  ['money', /お金|支払|払い|入金|送金|振込|出金|着金|残高|請求|返金|代金|決済|売上|\b(?:pay|pays|paid|payments?|payouts?|money|refunds?|balance|billing|earnings?|revenue)\b|支付|付款|余额|退款|지불|결제|잔액|환불|\b(?:pagas?|pagos?|saldo|reembolso|dinero)\b|تدفع|الدفع|رصيد/i],
+];
+/** ボタンとリンクだけで見る言葉（見出しや文の「接続」は、つなぐボタンではない）。 */
+const LOCK_PRESS_WORDS: ReadonlyArray<readonly [EyeLockKind, RegExp]> = [
+  ['connect', /つなぐ|つなげる|つなぎ直|接続|連携|\bconnect\b|连接|연결|\bconectar\b|ربط|اتصل/i],
+  ['confirm', /確かめる|確認|実行する|送信|送る|頼む|依頼する|申し込|買う|購入|売る|承認|\b(?:confirm|send|submit|buy|sell|order|approve)\b|确认|发送|购买|확인|보내기|구매|\b(?:confirmar|enviar|comprar)\b|تأكيد|إرسال|شراء/i],
+];
+/** お金・同意・本人確認のための頁。その頁の部品は、文字によらず全部出せない（Eye の「ページ」の 9 頁と Agent の詳細は入れない）。 */
+const LOCK_PAGES: ReadonlyArray<readonly [string, EyeLockKind]> = [
+  ['/noah/esim', 'price'], ['/noah/billing', 'money'], ['/noah/purchases', 'money'], ['/noah/teikibin', 'money'], ['/noah/first-earning', 'money'],
+  ['/noah/market', 'money'], ['/noah/registration', 'consent'], ['/noah/terms', 'consent'],
+];
+/**
+ * 鍵の中の種類ごとの表。ここに無い種類と、合わない要素の名前は、断る。
+ * open: 選び方が決まっていて、出せる部品（当てる時に、選び方に合うかをもう一度見る）。text・press: 元の文字で決める。
+ * box: まとまり。中の文字が全部分かる時だけ、隠せる。closed: 中に出せない部品がいつもある、隠せないまとまり。
+ */
+const PART_TABLE = new Map<string, { rule: 'open' | 'text' | 'press' | 'box' | 'closed'; tags?: RegExp }>([
+  ['guide', { rule: 'open' }], ['tab', { rule: 'open' }], ['menu', { rule: 'open' }], ['tabs', { rule: 'open' }], ['grid', { rule: 'open' }], ['bar', { rule: 'open' }],
+  ['brand', { rule: 'open' }], ['title', { rule: 'open' }], ['summary', { rule: 'open' }], ['cover', { rule: 'open' }],
+  ['link', { rule: 'text' }], ['button', { rule: 'text' }], ['section', { rule: 'box' }], ['header', { rule: 'closed' }], ['detail', { rule: 'closed' }],
+  ['g:heading', { rule: 'text', tags: /^h[1-4]$/ }], ['g:image', { rule: 'text', tags: /^(?:img|video|picture|canvas|svg)$/ }],
+  ['g:link', { rule: 'press', tags: /^a$/ }], ['g:button', { rule: 'press', tags: /^(?:button|summary|input|a|div|span|li)$/ }],
+  // 表の値（dt・dd・td・th）は、値段や送信先の値がそのまま入る所で、値だけでは種類が分からない。だから、入れない。
+  ['g:text', { rule: 'text', tags: /^(?:p|label|figcaption|blockquote|span|strong|em|b|i|small|div|time|code|mark)$/ }],
+  ['g:block', { rule: 'box', tags: /^(?:article|li|div|figure|form)$/ }], ['g:section', { rule: 'box', tags: /^(?:section|details|nav|aside|header|footer|main)$/ }],
+]);
+
+/** 元の文字から、出せない種類を引く。press は、ボタンとリンクの時。 */
+export function eyeTextLock(text: string, press = false): EyeLockKind | null {
+  for (const [kind, words] of press ? [...LOCK_WORDS, ...LOCK_PRESS_WORDS] : LOCK_WORDS) if (words.test(text)) return kind;
+  return null;
+}
+/**
+ * 部品の鍵から、全員の画面へ出せない種類を引く（サーバーとブラウザの両方が使う。DOM を使わない）。出せる時は null。
+ * 決めるのは鍵の形と、鍵の中の元の文字だけ。ブラウザが送る種類（kind）は見ない。頼み（request）は、画面を変えないので、いつも null。
+ */
+export function eyeKeyLock(key: string, type: EyeOpType): EyeLock | null {
+  if (type === 'request') return null;
+  if (key === 'page') return type === 'appearance' ? null : 'unknown';
+  if (/^card:./.test(key)) return null;
+  const [scope, part, tag, n, ...rest] = key.split('|');
+  const row = PART_TABLE.get(part ?? '');
+  if (!row || !rest.length || !tag || !/^\d+$/.test(n) || !(scope === '*' || scope.startsWith('/')) || (row.tags && !row.tags.test(tag))) return 'unknown';
+  const page = LOCK_PAGES.find(([path]) => scope === path || scope.startsWith(path + '/'));
+  if (page) return page[1];
+  if (row.rule === 'open') return null;
+  // 頁の中の「button」は、詳細の主な操作（つなぐ・利用条件）だけ。頭の帯の button は、頁が `*`。
+  if (part === 'button' && scope !== '*') return 'connect';
+  const text = rest.join('|').replace(/^img:/, ''), lock = eyeTextLock(text, row.rule === 'press');
+  if (lock) return lock;
+  if (row.rule === 'closed') return type === 'hide' ? 'unknown' : null;
+  // 長い文字は、鍵に全部は入らない。まとまりを隠す時は、中に出せない部品が無いと分からないので、断る。
+  if (type === 'hide' && (row.rule === 'box' || tag === 'div') && (!text || text.length >= KEY_TEXT)) return 'unknown';
+  // 文字の無いボタンやリンク（絵だけ）は、何のボタンかが分からない。
+  if (!text && part.startsWith('g:') && part !== 'g:image' && row.rule !== 'box') return 'unknown';
+  return null;
+}
+const lockAt = (el: Element): EyeLock => { const kind = el.getAttribute(EYE_LOCK_ATTRIBUTE) as EyeLockKind; return EYE_LOCK_KINDS.includes(kind) ? kind : 'unknown'; };
+const LOCKED = `[${EYE_LOCK_ATTRIBUTE}]`;
+/** 画面の印から、その部品にその操作を当ててはいけない理由を引く。当ててよい時は null。 */
+export function eyeTargetLock(target: EyeTarget, type: EyeOpType): EyeLock | null {
+  if (type === 'request' || type === 'appearance') return null;
+  const outer = target.root.closest(LOCKED);
+  if (outer) return lockAt(outer);
+  // 中に印の付いた部品がある時、隠すと一緒に消え、文字を変えると一緒に書き換わる。カードを隠すのは、Agent を一覧から外す操作なので、別。
+  const inside = type === 'hide' ? (target.root.matches(CARD) ? [] : [target.root]) : type === 'rename' ? target.title ?? [] : type === 'describe' ? target.desc ?? [] : [];
+  for (const el of inside) { const found = el.closest(LOCKED) ?? el.querySelector(LOCKED); if (found) return lockAt(found); }
+  return null;
+}
+/** Eye で選んだ部品に、その操作をして、全員の画面へ出せるか。出せる時は null（鍵の表と、画面の印の両方を見る）。 */
+export function eyePartLock(part: Pick<EyePart, 'el' | 'key' | 'title' | 'desc'>, type: EyeOpType): EyeLock | null {
+  return eyeTargetLock({ root: part.el, title: part.title, desc: part.desc }, type) ?? eyeKeyLock(part.key, type);
 }
 
 function cssEscape(value: string) {

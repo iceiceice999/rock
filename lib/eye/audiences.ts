@@ -32,6 +32,10 @@ const JA_STEPS: EyeTourStep[] = [
   { panel: 'chg', eye: '5 / 5 · 全部残ります', h: '変えた物は、全部ここに残ります。', html: '<p>「変更」は、やった事の一覧と取り消しです。「構造」は、ページの作りです。「Spider」は、読むだけの見張りです。</p><p class="fine">{reach} ほかのページへ行っても、読み込み直しても残ります。</p>' },
 ];
 
+/** 英語の案内（/eye）に 1 つだけ置く、運営者のメニューへの入口（W-noah-eye-3・R-noah-eye-21）。画面の名前や数は書かない。
+ * 行き先が中身を決める（運営者かは、サーバーが確かめる）。target="_top" は、Eye の本体がリンクを /eye/… へ直さず、頁を開き直すため。 */
+const EYE_OPERATOR_LINK = '<p class="fine"><a href="/eye?for=avokado" target="_top" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline">For operators</a></p>';
+
 export const EYE_AUDIENCE_TEXT: Record<EyeAudience, EyeAudienceText> = {
   avokado: {
     label: 'avokado',
@@ -70,7 +74,7 @@ export const EYE_AUDIENCE_TEXT: Record<EyeAudience, EyeAudienceText> = {
     note: 'To share edits from this browser, copy the list and paste it into your reply.',
     copied: 'Copied. Paste it into a reply to the email this link came in.',
     welcome: { eye: 'ADMIN VIEW · SHARED WITH YOU', h: 'This is Noah.', next: 'Take the 1-minute tour', skip: 'Skip',
-      html: '<p>My co-founder and I are building a store for AI agents. Tell Noah what you need, find an agent, and give it a job.</p><div class="why"><b>Try your key</b><p>Pick a card. Choose “Rename” and give the agent a new name. Reload the page and you’ll still see your edit.</p></div><p class="fine">{reach}</p>' },
+      html: '<p>My co-founder and I are building a store for AI agents. Tell Noah what you need, find an agent, and give it a job.</p><div class="why"><b>Try your key</b><p>Pick a card. Choose “Rename” and give the agent a new name. Reload the page and you’ll still see your edit.</p></div><p class="fine">{reach}</p>' + EYE_OPERATOR_LINK },
     steps: [
       { part: 'howto', eye: '1 OF 5 · THE IDEA', h: 'Start with a problem.', html: '<p>“I need a place to stay in Kyoto next weekend.” That’s enough to start. You don’t need to know which agent to ask.</p>' },
       { part: 'card', eye: '2 OF 5 · A CARD', h: 'Each card is an agent.', html: '<p>Open a card to see what the agent does, who provides it, and where your request will go.</p>' },

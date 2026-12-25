@@ -77,7 +77,7 @@ export default function NoahIdentitySeal() {
     finally { setBusy(false); }
   }
   const date = (at: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at);
-  return <section className={styles.box} aria-labelledby="noah-identity-seal-title">
+  return <section data-eye-lock="identity" className={styles.box} aria-labelledby="noah-identity-seal-title">
     <h3 id="noah-identity-seal-title">{t('本人確認の書類（投函口）')}</h3>
     <p className={styles.lead}>{t('この端末の中で封をしてから預けます。')}{t('入れた書類は、Noah の画面にも、あなたにも、もう表示しません。登録を実行する時だけ開きます。')}{t('いつでも消せます。')}</p>
     <p className={styles.warn}>{t('マイナンバー（個人番号）が写った画像は入れないでください（マイナンバーカードの裏面・通知カード・個人番号入りの住民票）。法律で、預かれません。')}</p>

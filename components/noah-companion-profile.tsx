@@ -89,7 +89,7 @@ export default function NoahCompanionProfile({ profile, companion, busy, error, 
               </label>;
             })}</div>
           </fieldset>}
-          <p className={styles.consent}>{t(mayReuse ? PROFILE_CONSENT_TEXT : '入力した情報を暗号化して保存します。再利用は停止したままです。')}</p>
+          <p data-eye-lock="consent" className={styles.consent}>{t(mayReuse ? PROFILE_CONSENT_TEXT : '入力した情報を暗号化して保存します。再利用は停止したままです。')}</p>
           {!profile.available && <output>{t('保存機能は準備中です。')}</output>}
           {error && <p className={styles.error} role="alert">{t(error)}</p>}
           {empty && <p className={styles.error} role="alert">{t('呼び名か、保存したい登録情報を入力してね。')}</p>}

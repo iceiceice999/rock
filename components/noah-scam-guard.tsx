@@ -22,7 +22,7 @@ const headings = {
 function Result({ report }: { report: ScamReport }) {
   const result = useRef<HTMLDivElement>(null);
   useEffect(() => { result.current?.scrollIntoView({ block: 'nearest' }); }, [report]);
-  return <div ref={result} className={css.result + (report.level === 'stop' ? ' ' + css.stop : '')} role="alert">
+  return <div data-eye-lock="caution" ref={result} className={css.result + (report.level === 'stop' ? ' ' + css.stop : '')} role="alert">
     <h3>{headings[report.level]}</h3>
     {report.level === 'stop' && <p>送金・返信・画面共有は中止。リンクは開かず、通話中なら切ってください。</p>}
     {!!report.signs.length && <ul>{report.signs.map(k => <li key={k}>{guardNotices[k]}</li>)}</ul>}
@@ -151,7 +151,7 @@ export default function NoahScamGuard({ inbox = false, offline = false }: { inbo
     } catch { setStatus('送信を確認できません。次の文を直接伝えてください。' + help); }
   }
 
-  return <section className={ui.panel + ' ' + css.guard} aria-labelledby="scam-title" lang="ja">
+  return <section data-eye-lock="caution" className={ui.panel + ' ' + css.guard} aria-labelledby="scam-title" lang="ja">
     <h2 id="scam-title">詐欺チェック</h2>
     <p>お金を払う前、返信する前に。受け取った文や電話で言われたことを、この端末だけで調べます。</p>
     <label>気になる内容

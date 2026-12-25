@@ -128,7 +128,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   const usage = guide ?? (!previewOnly && (usageExamples.length > 0 || pin || summaryInGuide) ? <NoahUsageGuide name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
   // NoahUsageGuide renders the published pin only when there are no examples; keep the detail exchange in the examples case.
   const pinInGuide = !previewOnly && (guide === undefined || guide === null) && Boolean(pin) && usageExamples.length === 0;
-  const current = action || <button className={styles.primary} onClick={() => {
+  const current = action || <button data-eye-lock="consent" className={styles.primary} onClick={() => {
     if (more.current) { more.current.open = true; more.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   }}>{t('利用条件を見る')}</button>;
   const coverSection = coverShown && <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}
@@ -253,7 +253,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
     </section>}
     <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
       <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
-        <div className={styles.templateAction}>{unavailable ? <div className={overview.unavailableActions}>
+        <div data-eye-lock="connect" className={styles.templateAction}>{unavailable ? <div className={overview.unavailableActions}>
           {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
           <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>
           {current}

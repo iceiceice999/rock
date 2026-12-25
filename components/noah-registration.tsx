@@ -211,26 +211,26 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
           <button type="button" role="switch" aria-checked={saveNext} aria-label={t('新しい入力を保存して再利用')} className={styles.saveSwitch} disabled={busy} onClick={()=>setSaveNext(v=>!v)}><span aria-hidden="true"/>{t(saveNext ? '保存する' : '今回だけ')}</button>
           {saveNext && <p className={styles.saveFields}>{saveable.some(f=>values[f.key]?.trim()) && <>{saveable.filter(f=>values[f.key]?.trim()).map(f=>t(f.label)).join(' · ')}<br/></>}<Link href={NOAH_PROFILE_DATA_HREF}>{t('保存情報の編集・再利用の停止は「登録情報」から。')}</Link></p>}
         </div>}
-        {provider.fields.some(f=>f.type==='password') && <p className={styles.hint}>{t('パスワードは登録先へ送り、Noahには保存しません。')}</p>}
-        {canSave && saveNext && <details className={styles.terms}>
+        {provider.fields.some(f=>f.type==='password') && <p data-eye-lock="caution" className={styles.hint}>{t('パスワードは登録先へ送り、Noahには保存しません。')}</p>}
+        {canSave && saveNext && <details data-eye-lock="consent" className={styles.terms}>
           <summary>{t('保存・再利用の同意内容を読む')}</summary>
           <p>{t(PROFILE_CONSENT_TEXT)}</p>
           {PROFILE_CONSENT_DETAILS.map(section=><p key={section.title}><strong>{t(section.title)}</strong><br/>{t(section.text)}</p>)}
         </details>}
-        <div className={styles.disclosure}>
+        <div data-eye-lock="destination" className={styles.disclosure}>
           <div><span>{t('送信先')}</span><p><strong>{provider.name}</strong><br/><bdi>{provider.providerOrigin}</bdi>{provider.executorOrigin !== provider.providerOrigin && <><br/>{provider.executorName} · <bdi>{provider.executorOrigin}</bdi></>}</p></div>
           <div><span>{t('料金')}</span><p>{t('この操作は外部サービスへの登録です。有料Agentの利用料は提供元の条件によります。')} <a href={provider.termsUrl} target="_blank" rel="noreferrer">{t('料金・利用条件を確認')} ↗</a></p></div>
         </div>
-        {provider.notice && <p className={styles.providerNotice}>{provider.notice}</p>}
-        <details className={styles.terms}><summary>{t('規約・送信情報')}</summary>
+        {provider.notice && <p data-eye-lock="caution" className={styles.providerNotice}>{provider.notice}</p>}
+        <details data-eye-lock="consent" className={styles.terms}><summary>{t('規約・送信情報')}</summary>
           <p>{t('送信先')}: {provider.name} ({provider.providerOrigin})</p><p>{provider.executorName} ({provider.executorOrigin})</p>
           <dl>{provider.fields.map(field=><div key={field.key}><dt>{t(field.label)}</dt><dd>{field.type==='password'?'••••••':shownValue(field.key)||'—'}</dd></div>)}</dl>
           <a href={provider.termsUrl} target="_blank" rel="noreferrer">{provider.name} · {t('利用規約')} ({provider.termsVersion})</a>
         </details>
         <div className={styles.continueArea}>
-          <p className={styles.hint}>{t('登録ボタンで、規約と上記情報の送信に同意します。')}</p>
+          <p data-eye-lock="consent" className={styles.hint}>{t('登録ボタンで、規約と上記情報の送信に同意します。')}</p>
           <button className={styles.primary} type="submit" disabled={busy||vault.busy||missingRequired} aria-busy={busy || undefined}>{busy ? <NoahLoading compact label={t('準備しています…')}/> : t('同意して登録・続ける')}<ArrowRight size={17} aria-hidden="true"/></button>
-          <p className={styles.hint}>{t('Noahの情報保存だけで、有料実行や支払いは始まりません。')}</p>
+          <p data-eye-lock="money" className={styles.hint}>{t('Noahの情報保存だけで、有料実行や支払いは始まりません。')}</p>
         </div>
       </section>
     </form>}

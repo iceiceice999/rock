@@ -82,7 +82,7 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
 
 function Pricing() {
   const { t, locale } = useNoahLocale();
-  return <section className={styles.pricing} aria-labelledby="noah-esim-offer">
+  return <section data-eye-lock="price" className={styles.pricing} aria-labelledby="noah-esim-offer">
     <p className={styles.status}>{t('提供準備中')}</p>
     <h2 id="noah-esim-offer"><span>{t('継続利用のeSIM')}</span><strong>{t('月{yen}円', { yen: noahEsimMonthlyYenText(locale) })} <small>{t('（予定）')}</small></strong></h2>
     <p>{t('初回体験は無料。標準5件のAgent接続枠を検討中です。外部サービスの利用料は別途です。')}</p>

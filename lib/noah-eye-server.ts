@@ -49,6 +49,14 @@ export function noahEyeService() {
   }
 }
 
+/** この要求の人が運営者か（W-noah-eye-14）。/eye?for=avokado と /eye/operations が、画面を描く前に聞く。確かめの読み込みに失敗した時は、運営者でない人と同じ（偽）。 */
+export async function noahEyeOperator(request: Request): Promise<boolean> {
+  try {
+    const owner = await revenueAccount(request);
+    return !!owner && await noahIsOperator(owner, env as unknown as Config);
+  } catch { return false; }
+}
+
 /** 公開した変更が全員に反映される状態か。/eye?for=avokado のメニューが、運営者にだけ残りを出すのに使う。運営者でなければ null（D1 を読まない）。 */
 export async function noahEyeReadiness(request: Request): Promise<EyeReadiness | null> {
   try {
