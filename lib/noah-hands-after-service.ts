@@ -29,9 +29,10 @@ export async function noahHandsAfterRoute(request: Request): Promise<Response> {
   return createNoahHandsAfterApi({ open: true, authenticate: requestUser, store, cipher, settled: (item, result) => noahAfterOwnerSettled(tell, item, result) })(request);
 }
 
-/** 毎分の合図から呼ぶ見回り。進めた行の数を返す。 */
+/** 毎分の合図から呼ぶ見回り。進めた行の数を返す。閉じている時・組み立てられない時は 0（D1 に触らない）。 */
 export async function sweepNoahHandsAfter(): Promise<number> {
-  const service = parts();
+  let service: ReturnType<typeof parts> = null;
+  try { service = parts(); } catch { service = null; }
   if (!service) return 0;
   const hands = createNoahHandsStore({ db: service.db });
   return noahAfterSweep({
