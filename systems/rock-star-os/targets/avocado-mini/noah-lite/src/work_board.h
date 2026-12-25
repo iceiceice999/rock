@@ -1,5 +1,6 @@
 #pragma once
 #include "work.h"
+#include "destinations.h"
 #include <initializer_list>
 
 // Fixed, read-only public board. A token can span any number of TLS records.
@@ -100,7 +101,7 @@ struct Parser {
             const char *href=strstr(tag,"href=\"");
             if(!href) {refuse=true;return;}
             href+=6;
-            if(!strncmp(href,"https://coconala.com",20)) href+=20;
+            href=destinations::pathOf(destinations::Work::Requests,href);
             if(strncmp(href,"/requests/",10)) {refuse=true;return;}
             href+=10;
             const char *end=strchr(href,'"');

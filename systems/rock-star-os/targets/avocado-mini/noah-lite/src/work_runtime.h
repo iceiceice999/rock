@@ -1,6 +1,7 @@
 #pragma once
 #include "work_plan.h"
 #include "work_ca.h"
+#include "destinations.h"
 
 namespace desk {
 using namespace work;
@@ -38,7 +39,7 @@ static const char *fetch(Batch &b) {
     for(int i=0;i<100 && !cancel && WiFi.status()!=WL_CONNECTED;i++) delay(250);
     if(cancel) return "STOP";
     if(WiFi.status()!=WL_CONNECTED) return "WIFI";
-    configTime(0,0,"time.cloudflare.com","time.google.com");
+    configTime(0,0,destinations::timeServer(0),destinations::timeServer(1));
     for(int i=0;i<48 && !cancel && time(nullptr)<1767225600;i++) delay(250);
     if(cancel) return "STOP";
     const uint32_t now=time(nullptr);
@@ -52,7 +53,7 @@ static const char *fetch(Batch &b) {
     http.useHTTP10(true);
     http.setTimeout(10000);
     http.setUserAgent("Noah-ReadOnly/1.0");
-    if(!http.begin(client,"https://coconala.com/requests")) return "TLS";
+    if(!destinations::open(http,client,destinations::Work::Requests,String("/requests"))) return "TLS";
     http.addHeader("Accept","text/html");
     const char *headers[]={"Content-Type"};
     http.collectHeaders(headers,1);

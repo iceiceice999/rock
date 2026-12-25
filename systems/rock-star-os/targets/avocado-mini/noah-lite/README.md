@@ -95,6 +95,7 @@ USBの制御は `WORK STATE` で状態、`WORK ON` で検索あり、`WORK LOCAL
 
 - 8 MB flash の ESP32-S3、内蔵 USB Serial/JTAG、USBを外しても動く電源が必要。対象の型番、flash容量と既存のパーティションを確認し、元のflash全体をデバイスごとに退避・照合してから書き込む。元のアプリは置き換わる。
 - PlatformIO Core 6.2 と Python 3 + pyserial を使用。このディレクトリで `pio run` を実行する。今回の基板は既存のブートローダーとOTA情報を保持するため一括uploadを使わない。本人が許可した同一基板で旧表・空き領域を照合した初回のみ、esptool 4系の write_flash で `.pio/build/esp32s3/` の partitions.bin を 0x8000、firmware.bin を 0x10000 に書く。以後は同じ表ならアプリだけを更新する。
+- 本体が外へ通信する相手は `src/destinations.h` の表（ホスト名・使う仕事・読むだけか）にある物だけ。行き先を足す時は、この表に1行足す。
 - Mac側で `python3 test.py` を実行すると、C++コンパイラ・Node.js 22.18以降・仮想端末で、接続待機、停止、失敗、再接続、Mac側のプロセス再開、WorkJobへの1回の記録を試す。HTTPの保存先は実際のWorkJob関数を使うメモリ上の試験用サーバー。
 
 ## 使い方
