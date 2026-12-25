@@ -125,6 +125,15 @@ export type NoahNeedRouteStep = {
   build: boolean;
 };
 
+/** 奥の入口（検索に出ない正規の場所から、元の資料を探す）。部品のカードではないので、カードの一覧にも数のファイルにも入れない。 */
+export const NOAH_NEED_DEEP_HREF = '/noah/deep';
+
+/** 困りごとが「調べれば済む」型か。わからない・見つからない負か、調べている所で、道に「集める」（調べる）の役割がある時。 */
+export function noahNeedDeepExit(frame: Pick<NoahNeedFrame, 'kind' | 'stage' | 'recurrence'>): boolean {
+  const lookup = frame.kind.top === 'unknown' || frame.kind.top === 'find' || frame.stage.current === 'research';
+  return lookup && noahRoleChain(frame.kind.top, frame.stage.current, frame.recurrence.period !== null).includes('gather');
+}
+
 export type NoahNeedRoute = {
   frameId: string;
   /** 1 位のカードの合い方の段。none なら、道の全部を Eve が作る。 */
@@ -137,6 +146,8 @@ export type NoahNeedRoute = {
   sensitive: boolean;
   /** 地域で外したカードの数（説明に使う）。 */
   regionExcluded: number;
+  /** 「調べる」の出口として、奥の入口も出すか。段（steps）・点・Eve に頼む役割は変えない。 */
+  deep: boolean;
 };
 
 export type NoahNeedRouteOptions = {
@@ -198,7 +209,7 @@ export function noahNeedRoute(frame: NoahNeedFrame, fits: readonly NoahCardFit[]
   const urgency = frame.due.overdue ? 1.5 : frame.due.inDays !== null && frame.due.inDays <= 3 ? 1.3 : 1;
   const tierFactor = tier === 'sure' ? 1 : tier === 'maybe' ? 0.7 : 0.5;
   const score = Math.round(frame.strength * (1 + 0.5 * frame.intensity) * urgency * tierFactor * proven * 1000) / 1000;
-  return { frameId: frame.id, tier, steps, score, reason: noahNeedRouteReason(frame, steps, tier), sensitive: frame.sensitive, regionExcluded };
+  return { frameId: frame.id, tier, steps, score, reason: noahNeedRouteReason(frame, steps, tier), sensitive: frame.sensitive, regionExcluded, deep: noahNeedDeepExit(frame) };
 }
 
 /** 理由の 2〜3 文。何を読んだか → どの道か → 確かでない時の一言。慎重な時は、言葉と分野を出さない。 */

@@ -10,7 +10,7 @@ import { NOAH_RURI_MODEL, noahCosine, noahHashEmbedder, noahPackVectors, noahTex
 import { noahNeedRun } from '../lib/noah-need-engine.ts';
 import { noahNeedFrames } from '../lib/noah-need-frame.ts';
 import {
-  NOAH_FIT, noahBestFits, noahCardEmbedText, noahCardProfiles, noahEmbeddingFits, noahLexicalFits, noahNeedRoute, noahRoleChain,
+  NOAH_FIT, noahBestFits, noahCardEmbedText, noahCardProfiles, noahEmbeddingFits, noahLexicalFits, noahNeedRoute, noahRoleChain, NOAH_NEED_DEEP_HREF, noahNeedDeepExit,
 } from '../lib/noah-need-route.ts';
 import { NOAH_NEED_EVENT_SOURCES, noahNeedEvents } from '../lib/noah-need-sources.ts';
 
@@ -157,4 +157,19 @@ void test('1 回の計算: 流れ・道・ホームの 3 つ・Eve に頼む候�
   assert.deepEqual(JSON.stringify(again), JSON.stringify(result));
   const quiet = await noahNeedRun({ events, embedder, profiles, now: NOW, tzOffsetMinutes: 540, gapDeclined: [{ signature: menu.signature, at: NOW - DAY }] });
   assert.equal(quiet.gaps.some((gap) => gap.signature.includes('献立')), false, '断った候補は 30 日出さない');
+});
+
+void test('奥の入口: 「調べれば済む」型の時だけ、調べる出口として出す。段・カード・頼む役割は変えない（作業票 261 の 4）', async () => {
+  const { events, frames } = await frameOf([{ source: 'pain-entrance', text: '年金の仕組みがわからないので調べたい', at: jst(1, 20) }]);
+  const route = noahNeedRoute(frames[0], [], profiles, events);
+  assert.equal(route.deep, true);
+  assert.ok(route.steps.every((step) => step.key === null && step.name === null), '奥の入口は、道具のカードとして入らない');
+  const base = { recurrence: { period: null } };
+  const frame = (top, current) => ({ ...base, kind: { top }, stage: { current } });
+  assert.equal(noahNeedDeepExit(frame('unknown', null)), true);
+  assert.equal(noahNeedDeepExit(frame('find', 'notice')), true);
+  assert.equal(noahNeedDeepExit(frame('money', 'research')), true);
+  for (const [kind, stage] of [['forget', 'keep'], ['people', 'act'], ['worry', null], ['body', 'notice'], [null, null]]) assert.equal(noahNeedDeepExit(frame(kind, stage)), false, `${kind} ${stage}`);
+  assert.equal(NOAH_NEED_DEEP_HREF, '/noah/deep', '行き先の URL に、言葉を載せない');
+  assert.ok(cards.every((card) => !JSON.stringify(card).includes('/noah/deep')), '部品のカードに入れない');
 });
