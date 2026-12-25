@@ -6,11 +6,12 @@
  * （2026-12-04 の本番：「献立」は 0 件、「レシピ」で最初に出るのは、モデルの料金の一覧）。
  * ここでは、単位を Agent から「願い」に変える。本人の言葉を願いの型に当て、その願いに答えられる係を、答えの近い順に並べて返す。
  *
- * 係は 4 種類（近い順）:
+ * 係は 5 種類（近い順）:
  * 1. instant … その場で答える小さな Agent（lib/noah-wish-instant.ts）。通信しない。
  * 2. door    … 外の公式のサービスを、本人の言葉を入れた形で開く（地図・検索・動画・買い物・翻訳）。押すまで何も送らない。
  * 3. shelf   … 棚の Agent を探す（GET /api/noah/discover）。仕事・学びのように、棚に品物がある願いだけ。
  * 4. eve     … どれも無い時に、Eve に作ってもらう。
+ * 5. earn    … 「稼ぎたい」の時だけ（noahIsEarnPhrase）。本人の登録情報でできる稼ぎ方（GET /api/eve/earn）。設定 EVE_EARN_PHRASE が開いている時だけ、1 つ目に来る。
  *
  * 学習も乱数も使わない。同じ言葉と同じ時刻なら、同じ並びを返す（Noah の並びの決まりと同じ）。
  */
@@ -28,6 +29,7 @@ export type NoahHelper =
   | { kind: 'door'; id: NoahDoorId; query: string; href: string }
   | { kind: 'shelf'; query: string }
   | { kind: 'deck' }
+  | { kind: 'earn' }
   | { kind: 'eve' };
 
 export type NoahWishReading = {
@@ -293,7 +295,7 @@ const NEEDS: Need[] = [
   { id: 'movie', shelf: 'work', weight: 3, say: '動画を作る Agent を探します。', shelfQuery: '動画', words: /動画(?:を)?(?:作|つく|編集)|字幕|ショート動画|リール(?:を|動画)/u },
   { id: 'research', shelf: 'work', weight: 2, say: '調べ物をする Agent を探します。', shelfQuery: '調査', words: /調査|リサーチ|競合|市場(?:を|の|調)|比較(?:して|したい|表)|口コミ|評判/u },
   { id: 'code', shelf: 'work', weight: 2, say: '作る・直すを手伝う Agent を探します。', shelfQuery: 'コード', words: /コード|プログラム|アプリ(?:を)?(?:作|つく)|サイト(?:を)?(?:作|つく)|ホームページ|webサイト|バグ|エラー(?:が|を)|スクリプト/u },
-  { id: 'earn', shelf: 'work', weight: 2, say: '稼ぐ仕事を手伝う Agent を探します。', shelfQuery: '稼げる', words: /稼ぎたい|かせぎたい|副業|収入(?:を|が)|お金(?:が)?(?:欲しい|ほしい|ない)|売りたい|出品|集客|お客さん(?:が|を)/u },
+  { id: 'earn', shelf: 'work', weight: 2, say: '稼ぐ仕事を手伝う Agent を探します。', shelfQuery: '稼げる', words: /稼ぎたい|かせぎたい|副業|収入(?:を|が|もっと|増|ふや)|お金(?:が|を)?(?:もっと)?(?:欲しい|ほしい|ない)|売りたい|出品|集客|お客さん(?:が|を)/u },
   {
     id: 'make', shelf: 'work', weight: 3, say: 'Eve が、あなたの Agent を作ります。',
     words: /(?:agent|エージェント|係)(?:を)?(?:作|つく)|自分(?:の|用の|だけの)(?:agent|エージェント|係)|毎(?:朝|日|週|月).+(?:して|まとめて|送って|集めて|教えて)|自動(?:で|的に)|勝手に.+して/u,
@@ -308,8 +310,8 @@ const NEEDS: Need[] = [
 
 const key = (helper: NoahHelper) => (helper.kind === 'instant' ? `i:${helper.id}` : helper.kind === 'door' ? `d:${helper.id}:${helper.query}` : helper.kind === 'shelf' ? `s:${helper.query}` : helper.kind);
 
-/** 本人の言葉を読んで、名乗り出る係を返す。 */
-export function noahReadWish(raw: string, now: Date): NoahWishReading {
+/** 本人の言葉を読んで、名乗り出る係を返す。earn は、本人に EVE_EARN_PHRASE が開いている時だけ渡す（渡さない時の並びは、今までと同じ）。ready: 登録情報から選んだ。start: 登録情報が無い・使えない・分からない。 */
+export function noahReadWish(raw: string, now: Date, options: { earn?: 'ready' | 'start' } = {}): NoahWishReading {
   const text = raw.normalize('NFKC').replace(/\s+/gu, ' ').trim().slice(0, 400);
   if (!text) return { text, need: null, shelf: null, say: '', helpers: [], unmet: false, keep: false };
   const context: Context = { text, low: text.toLowerCase(), now, object: noahWishObject(text) };
@@ -319,7 +321,9 @@ export function noahReadWish(raw: string, now: Date): NoahWishReading {
     const blocked = (need.boost?.(context) ?? 0) < 0;
     return { need, order, score: !blocked && (hit || extra > 0) ? (need.weight ?? 1) * 10 + (hit?.[0].length ?? 0) + extra : 0 };
   }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score || a.order - b.order);
-  const top = scored[0]?.need;
+  // 稼ぎ方の部品を出す時は、ほかの型の言葉（「何からやれば」）が混ざっていても earn として読む。Eve の相談と同じ条件（noahIsEarnPhrase）にそろえる。
+  const earn = noahIsEarnPhrase(text) ? options.earn : undefined;
+  const top = earn ? NEEDS.find((need) => need.id === 'earn') : scored[0]?.need;
   if (!top) {
     // どの型にも当たらない。調べる入口と、棚と、Eve を出す。まだ係がいないので、「作ってほしい物」に入れる。
     return { text, need: null, shelf: null, say: 'まだ、この願いの係はいません。', unmet: true, keep: false,
@@ -330,17 +334,39 @@ export function noahReadWish(raw: string, now: Date): NoahWishReading {
   const helpers: NoahHelper[] = [];
   const seen = new Set<string>();
   const add = (list: NoahHelper[]) => { for (const helper of list) if (!seen.has(key(helper)) && helpers.length < NOAH_WISH_HELPER_LIMIT - 1) { seen.add(key(helper)); helpers.push(helper); } };
+  if (earn) add([{ kind: 'earn' }]);
   add(build(top));
   // 2 番目・3 番目に当たった型からは、その場で答えられる係と、棚だけを後ろに足す（「旅行の持ち物」→ もちもの の後に、旅の棚）。
   // 外の入口は足さない（その型のために言葉を切り出していないので、的外れな検索になる）。つらい気持ちの時は、何も足さない。
-  if (top.id !== 'crisis' && top.id !== 'keep') for (const { need } of scored.slice(1, 3)) {
+  if (top.id !== 'crisis' && top.id !== 'keep') for (const { need } of scored.filter((entry) => entry.need !== top).slice(0, 2)) {
     if (need.id === 'crisis' || need.id === 'keep') continue;
     add(build(need).filter((helper) => helper.kind === 'shelf' || (helper.kind === 'instant' && !noahInstant(helper.id, text, now)?.ask)));
   }
-  const fulfilled = helpers.some((helper) => helper.kind === 'instant' || helper.kind === 'door' || helper.kind === 'deck');
+  const fulfilled = helpers.some((helper) => helper.kind === 'instant' || helper.kind === 'door' || helper.kind === 'deck' || helper.kind === 'earn');
   if (top.id !== 'crisis' && top.id !== 'keep' && !seen.has('eve')) helpers.push({ kind: 'eve' });
-  const say = typeof top.say === 'function' ? top.say(context) : top.say;
+  const say = earn ? (earn === 'ready' ? 'あなたの登録情報でできる事を、選びました。' : '今、始められる事を選びました。') : typeof top.say === 'function' ? top.say(context) : top.say;
   return { text, need: top.id, shelf: top.shelf, say, helpers, note: top.note, unmet: !fulfilled && top.id !== 'keep' && top.id !== 'make', keep: top.id === 'keep' };
+}
+
+/**
+ * 「稼ぎたい」の一言か。願いの型 earn に当たる言葉のうち、稼ぎ方の部品を出してよい形だけ。
+ * 型の言葉（出品・集客・お客さん）は広く、棚の検索には使えるが、別の頼み・打ち消し・人の言葉の引用も混ざる。
+ * だから、文の全体が「（少しの前置き）稼ぎたい（です）」の形の時だけ当てる。前置きと終わりに無い言葉が 1 つでもあれば、当てない。
+ */
+const EARN_WANT = /^(?:(?:稼ぎ|かせぎ)たい|副業[をが]?(?:したい|始めたい|はじめたい)|お金[がを]?(?:もっと)?(?:欲しい|ほしい)|お金が?ない|収入[をが]?(?:もっと)?(?:増やしたい|ふやしたい))(?:なあ|なぁ|な|です|んだけど|んですけど|んです|んだ|よ)?(?:[、,\s]*(?:何から(?:やれ|すれ|始めれ|はじめれ)ば(?:いい|良い|よい)|どう(?:すれば|したら)(?:いい|良い|よい))(?:ですか|かな|の)?)?[。.!！?？…〜~ー\s]*$/u;
+/** 前置き 1 つ分。頭から 1 つずつ外すだけで、組み合わせを試さない（長い文でも、字の数に比べた時間で終わる）。 */
+const EARN_BEFORE = /^(?:[、,\s]+|(?:eve|イブ|noah|ねえ|ねぇ|えっと|えーと|なんか|ちょっとでも|ちょっと|とにかく|そろそろ|もっと|今すぐに?|すぐに?|早く|楽に|楽して|少しでも|少し|毎月|毎日)|(?:月|年)?に?[0-9][0-9,.]*[千万]?円?(?:くらい|ぐらい|ほど|以上|だけ)?|月に|年に|(?:私|わたし|僕|ぼく|俺|おれ)[もは]?|(?:副業|本業|自分|ひとり|一人|家|自宅|在宅|ネット|スマホ|パソコン|pc|ai|空き時間|空いた時間|すきま時間)[でに]?も?|お金[をが]?)/u;
+export const NOAH_EARN_PHRASE_MAX = 40;
+export function noahIsEarnPhrase(raw: string): boolean {
+  let text = raw.trim();
+  if (text.length > NOAH_EARN_PHRASE_MAX) return false;
+  text = text.normalize('NFKC').toLowerCase();
+  while (!EARN_WANT.test(text)) {
+    const before = EARN_BEFORE.exec(text);
+    if (!before) return false;
+    text = text.slice(before[0].length);
+  }
+  return true;
 }
 
 /** 今の時間に合う、願いの例。押すと、その言葉で頼める。朝・昼・午後・夕方・夜で変える。 */

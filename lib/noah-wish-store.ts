@@ -89,6 +89,10 @@ export function noahWishKeep(state: NoahWishState, reading: NoahWishReading, now
   return { ...state, kept };
 }
 
+/** 後から係が見つかった願いを、「作ってほしい物」から外す（言った時刻と日は変えない）。 */
+export const noahWishMet = (state: NoahWishState, text: string, first: string): NoahWishState =>
+  (state.kept.some((item) => item.text === text && item.unmet) ? { ...state, kept: state.kept.map((item) => (item.text === text ? { ...item, unmet: false, first } : item)) } : state);
+
 export const noahWishDone = (state: NoahWishState, id: string, done: boolean): NoahWishState =>
   ({ ...state, kept: state.kept.map((item) => (item.id === id ? { ...item, done } : item)) });
 export const noahWishRemove = (state: NoahWishState, id: string): NoahWishState => ({ ...state, kept: state.kept.filter((item) => item.id !== id) });
