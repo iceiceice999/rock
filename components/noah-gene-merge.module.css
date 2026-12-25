@@ -3,24 +3,26 @@
 .box { box-sizing: border-box; display: grid; gap: 10px; min-width: 0; max-width: 100%; margin-block-start: 12px; padding: 14px 12px; border: 1px solid var(--noah-theme-line, #e4e0e8); border-radius: 10px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202024); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; text-align: start; }
 .box *, .box *::before, .box *::after { box-sizing: border-box; }
 .box h4, .box h5, .box p { margin: 0; }
-.box h4 { font-size: 15px; }
-.box h5 { font-size: 14px; }
+.box h4 { font-size: 15px; font-weight: 650; scroll-margin-block-start: 96px; }
+.box h5 { font-size: 14px; font-weight: 650; }
 .pair { font-weight: 650; }
 .muted, .summary { color: var(--noah-theme-muted, #5d5866); font-size: 13px; }
 .reason { padding-inline-start: 8px; border-inline-start: 3px solid var(--noah-theme-info, #a14206); font-size: 13px; }
 .row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; min-width: 0; }
 .field { display: grid; flex: 1 1 180px; gap: 4px; min-width: 0; font-size: 13px; }
 .field input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--noah-theme-line, #e4e0e8); border-radius: 10px; background: var(--noah-theme-panel, #fff); color: inherit; font: inherit; font-size: 16px; }
-.primary, .secondary, .close { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; max-width: 100%; padding: 8px 18px; border: 1px solid var(--noah-action, #a14206); border-radius: 10px; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.primary, .secondary, .close { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; max-width: 100%; cursor: pointer; }
+/* 置き場所のページの「.page button」「.consultation button」より強い指定にする（縁の線・余白・字が、読み込みの順で変わらない）。 */
+.entry .secondary, .box :is(.primary, .secondary, .close) { padding: 8px 18px; border: 1px solid var(--noah-action, #a14206); border-radius: 10px; font: inherit; font-size: 14px; font-weight: 650; }
 .box .primary { margin-block-start: 4px; background: var(--noah-action, #a14206); color: #fff; text-decoration: none; }
 .row .primary { margin-block-start: 0; }
-.secondary { background: transparent; color: var(--noah-theme-text, #202024); }
-.close { justify-self: start; padding-inline: 8px; border-color: transparent; background: transparent; color: var(--noah-theme-link, #a14206); }
+.entry .secondary, .box .secondary { background: transparent; color: var(--noah-theme-text, #202024); }
+.box .close { justify-self: start; padding-inline: 8px; border-color: transparent; background: transparent; color: var(--noah-theme-link, #a14206); }
 .choices, .parent ul { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
 .choices { max-height: 60svh; overflow-y: auto; }
-.choices button { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #e4e0e8); border-radius: 10px; background: transparent; color: inherit; font: inherit; line-height: 1.6; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
-.choices button:disabled { cursor: default; }
-.choices button:disabled strong { color: var(--noah-theme-muted, #5d5866); }
+.box .choices button { display: grid; justify-content: stretch; gap: 2px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #e4e0e8); border-radius: 10px; background: transparent; color: inherit; font: inherit; line-height: 1.6; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.box .choices button:disabled { opacity: 1; cursor: default; }
+.box .choices button:disabled strong { color: var(--noah-theme-muted, #5d5866); }
 .summary { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .parents { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; min-width: 0; }
 .parent { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #e4e0e8); border-radius: 10px; }
@@ -28,5 +30,5 @@
 .parent li span { color: var(--noah-theme-muted, #5d5866); }
 .parent summary { min-height: 44px; padding-block: 11px; font-size: 13px; cursor: pointer; }
 .primary:disabled, .secondary:disabled { opacity: .5; cursor: default; }
-.entry button:focus-visible, .box :is(button, a, input, summary):focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; }
+.entry button:focus-visible, .box :is(h4, button, a, input, summary):focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; }
 .done { display: block; }

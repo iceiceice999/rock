@@ -4,9 +4,10 @@
  * 流れ: 押す → 相手を 1 つ選ぶ（base が無い時は 2 つ）→ 両方から受け継ぐ物を 1 画面で見る → 「生む」。
  * - 設定 NOAH_GENE_MERGE が閉じている時は、置く側がこの部品を渡さない。押すまで、何も読まない。
  * - 「生む」の番号は、2 つを選んだ時に 1 つ決める。押し直しても同じ番号を送るので、Agent は 1 つ。
+ * - 押した物が消える段では、focus を見出し（閉じた時は入口）へ移す。名前は、右から左の言葉でも並びが崩れないように、1 つずつ分ける（bdi）。
  * - 選べない Agent は、押せない形で理由を出す。作者の内部の番号は、入口が返さない。
  */
-import { useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { NoahGeneBorn, NoahGeneChoice, NoahGenePreview } from '@/lib/noah-gene-api';
 import type { NoahGeneUnit } from '@/lib/noah-gene';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -26,7 +27,7 @@ async function ask(query: Record<string, string>, init?: RequestInit): Promise<R
 }
 
 function Units({ units }: { units: readonly NoahGeneUnit[] }) {
-  return <ul>{units.map((unit, n) => <li key={n}><strong>{unit.role}</strong><span>{unit.output}</span></li>)}</ul>;
+  return <ul>{units.map((unit, n) => <li key={n}><strong><bdi>{unit.role}</bdi></strong><span><bdi>{unit.output}</bdi></span></li>)}</ul>;
 }
 
 export default function NoahGeneMerge({ base }: { base?: Picked }) {
@@ -35,6 +36,14 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [query, setQuery] = useState(''), [picked, setPicked] = useState<Picked[]>(base ? [base] : []);
   const [choices, setChoices] = useState<NoahGeneChoice[] | null>(null), [preview, setPreview] = useState<NoahGenePreview | null>(null), [birth, setBirth] = useState<NoahGeneBorn | null>(null);
+
+  const step = !open ? 'closed' : birth ? 'done' : picked.length, shown = useRef(step);
+  const heading = useRef<HTMLHeadingElement>(null), entry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    (step === 'closed' ? entry : heading).current?.focus();
+  }, [step]);
 
   /** 1 つずつ聞く。後から聞いた物だけを、画面に入れる。 */
   async function run(work: () => Promise<() => void>) {
@@ -75,19 +84,19 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
     return () => setBirth(reply.birth ?? null);
   });
 
-  if (!open) return <div className={styles.entry} data-noah-gene-merge=""><button type="button" className={styles.secondary} onClick={start}>{t('ほかの Agent と合わせる')}</button></div>;
+  if (!open) return <div className={styles.entry} data-noah-gene-merge=""><button ref={entry} type="button" className={styles.secondary} onClick={start}>{t('ほかの Agent と合わせる')}</button></div>;
   const pair = picked.length === 2;
   return <section className={styles.box} aria-labelledby={id} lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-noah-gene-merge="">
-    <h4 id={id}>{t('ほかの Agent と合わせる')}</h4>
-    {picked.length > 0 && <p className={styles.pair}>{picked.map((parent) => parent.name).join(' × ')}</p>}
+    <h4 id={id} ref={heading} tabIndex={-1}>{t('ほかの Agent と合わせる')}</h4>
+    {picked.length > 0 && <p className={styles.pair}>{picked.map((parent, n) => <Fragment key={parent.key}>{n > 0 && ' × '}<bdi>{parent.name}</bdi></Fragment>)}</p>}
     {birth ? <output className={styles.done}>
-      <p>{t('「{name}」の設計が 1 つできました。親の 2 つは、そのまま残っています。まだ公開していません。', { name: birth.name })}</p>
+      <p>{t('「{name}」の設計が 1 つできました。親の 2 つは、そのまま残っています。まだ公開していません。', { name: `\u2068${birth.name}\u2069` })}</p>
       <a className={styles.primary} href={birth.href}>{t('設計を開く')}</a>
     </output> : pair ? <>
       {preview && <>
         <p>{t('Eve が、両方から次の物を受け継ぎます。')}</p>
         <div className={styles.parents}>{preview.parents.map((parent) => <div key={parent.key} className={styles.parent}>
-          <h5>{parent.name}</h5>
+          <h5><bdi>{parent.name}</bdi></h5>
           {parent.scope === 'part' && <p className={styles.muted}>{t('使ってよい範囲が分からないので、名前だけを使います。説明やコードは写しません。')}</p>}
           <Units units={parent.units} />
           {parent.resting.length > 0 && <details><summary>{t('今回は使わない物: {count}', { count: parent.resting.length })}</summary><Units units={parent.resting} /></details>}
@@ -109,8 +118,8 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
       </form></search>
       {choices && (choices.length ? <ul className={styles.choices}>{choices.map((choice) => <li key={choice.key}>
         <button type="button" disabled={busy || choice.reason !== null} onClick={() => choose(choice)}>
-          <strong>{choice.name}</strong>
-          {choice.summary && <span className={styles.summary}>{choice.summary}</span>}
+          <strong><bdi>{choice.name}</bdi></strong>
+          {choice.summary && <span className={styles.summary} dir="auto">{choice.summary}</span>}
           {choice.reason && <span className={styles.reason}>{t(choice.reason)}</span>}
         </button>
       </li>)}</ul> : <p className={styles.muted}>{t('見つかりませんでした。別の名前で探してください。')}</p>)}
