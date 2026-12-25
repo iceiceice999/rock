@@ -1,6 +1,6 @@
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch } from './noah-sns-core.ts';
 import { sameSnsText, snsHmac } from './noah-sns-meta.ts';
-import { providerBearer, providerJson, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
+import { providerBearer, providerJson, providerPostError, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
 import { xPostLength } from './noah-sns-text-weight.ts';
 export { xPostLength } from './noah-sns-text-weight.ts';
 
@@ -189,6 +189,18 @@ export const xAdapter: NoahSnsAdapter = {
     const externalId = id(action === 'reply' ? info?.id : info?.dm_event_id);
     return response.ok && externalId
       ? { ok: true, externalId } : providerSendError(response.ok ? 502 : response.status, 'x-send');
+  },
+  // POST /2/tweets（2026-12-25 に公式の文書で確かめた）。画像は media.write の同意と先の送信が要るので、まだ文だけ。
+  post: {
+    maxChars: 280, weight: 'x', maxImages: 0, scope: 'tweet.write',
+    async send({ account, text }, { fetch }) {
+      const token = providerToken(account.token);
+      if (!token) return providerPostError(401, 'no-token');
+      const response = await providerJson(fetch, `${api}/tweets`, { method: 'POST', headers: providerBearer(token),
+        body: JSON.stringify({ text }), signal: AbortSignal.timeout(15_000) });
+      const externalId = id(providerRecord(response.body?.data)?.id);
+      return response.ok && externalId ? { ok: true, externalId } : providerPostError(response.ok ? 502 : response.status, 'x-post');
+    },
   },
   async afterConnect(account, config, { fetch }) {
     const token = providerToken(account.token);

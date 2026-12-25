@@ -10,6 +10,7 @@
  * GET|POST /api/noah/sns/rules             一覧・下書きを作る
  * GET|PUT|POST /api/noah/sns/rules/<id>    1 つ・直す・命令（approve・pause・resume・stop・renew・delete）
  * POST /api/noah/sns/rules/preview         試す（何も送らない・何も保存しない）
+ * GET|POST /api/noah/sns/posts            予約投稿の一覧・下書き・命令（create・edit・schedule・cancel）
  * GET  /api/noah/sns/events                記録（本人の物だけ。?id= で 1 件）
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -24,6 +25,7 @@ import { noahSnsTokyoDay, NoahSnsUnavailable, type NoahSnsStore } from './noah-s
 import type { NoahSnsEngine } from './noah-sns-engine.ts';
 import { noahSnsProviderViews } from './noah-sns-adapters.ts';
 import { noahXRuleProblem } from './noah-sns-x-policy.ts';
+import type { NoahSnsPost, NoahSnsPosts } from './noah-sns-posts.ts';
 import { MAIL_GMAIL_SEND_SCOPE } from './noah-sns-mail.ts';
 
 export const NOAH_SNS_CONSENT_VERSION = 'noah-sns-consent/1';
@@ -43,6 +45,8 @@ export type NoahSnsApiDeps = {
   waitUntil?: (work: Promise<unknown>) => void;
   /** モデル（Workers AI の結び付け）が使えるか。無い・偽の間は「モデルが書く」形を保存も動かしもしない。 */
   modelAvailable?: boolean;
+  /** 予約投稿（設定 NOAH_SNS_POSTS が on の時だけ渡す）。 */
+  posts?: NoahSnsPosts;
 };
 
 const headers = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -99,6 +103,8 @@ function ruleView(rule: NoahSnsRule, sentToday: number, now: number) {
     createdAt: rule.createdAt, updatedAt: rule.updatedAt, revision: rule.revision,
   };
 }
+/** 画面に出す予約（本人の印は出さない）。 */
+const postView = ({ ownerId: _ownerId, ...post }: NoahSnsPost) => post;
 function accountView(account: Awaited<ReturnType<NoahSnsStore['listAccounts']>>[number], now: number) {
   const expired = account.provider === 'instagram' && account.status === 'active' &&
     account.tokenExpiresAt !== null && account.tokenExpiresAt <= now;
@@ -409,5 +415,34 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
     } catch (error) { return failure(error); }
   }
 
-  return { webhook, connect, callback, accounts, rules, rule, preview, events };
+  /** 予約投稿。返信のルールとは別の口（相手の出来事を待たず、本人が決めた時刻に 1 回だけ出す）。 */
+  async function posts(request: Request): Promise<Response> {
+    try {
+      if (request.method === 'GET') {
+        const owner = await signedIn(deps, request);
+        if (!owner) return json({ error: 'サインインしてください。', code: 'signin' }, 401);
+        const ownerScope = await ownerScopeFor(owner);
+        if (!deps.posts) return json({ open: false, posts: [], ownerScope });
+        try { return json({ open: true, posts: (await deps.posts.list(owner)).map(postView), ownerScope }); }
+        catch (error) { if (error instanceof NoahSnsUnavailable) return json({ open: false, posts: [], ownerScope }); throw error; }
+      }
+      if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
+      const { owner, ownerScope, value } = await writeInput(deps, request, 64 * 1024);
+      if (!deps.posts) throw new NoahSnsUnavailable();
+      const id = value.id;
+      if (typeof id !== 'string' || !UUID.test(id)) throw new NoahAgentError('予約を確かめてください。');
+      const draft = () => { if (!value.post || typeof value.post !== 'object' || Array.isArray(value.post)) throw new NoahAgentError('入力の形を確かめてください。'); const post = value.post as Record<string, unknown>; exactly(post, ['provider', 'accountId', 'body', 'imageRefs', 'localTime', 'timeZone']); return post; };
+      let post: NoahSnsPost;
+      switch (value.action) {
+        case 'create': exactly(value, ['action', 'id', 'post']); post = await deps.posts.create(owner, id, draft()); break;
+        case 'edit': exactly(value, ['action', 'id', 'revision', 'post']); post = await deps.posts.edit(owner, id, revisionOf(value.revision), draft()); break;
+        case 'schedule': exactly(value, ['action', 'id', 'revision', 'snapshotSha256', 'confirmation']); post = await deps.posts.schedule(owner, id, revisionOf(value.revision), value.snapshotSha256, value.confirmation); break;
+        case 'cancel': exactly(value, ['action', 'id', 'revision']); post = await deps.posts.cancel(owner, id, revisionOf(value.revision)); break;
+        default: throw new NoahAgentError('操作を確かめてください。');
+      }
+      return json({ post: postView(post), ownerScope });
+    } catch (error) { return failure(error); }
+  }
+
+  return { webhook, connect, callback, accounts, rules, rule, preview, events, posts };
 }

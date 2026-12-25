@@ -10,6 +10,8 @@ import { NOAH_CLOUD_MODEL } from './noah-cloud-contract';
 import { createNoahSnsApi } from './noah-sns-api';
 import { createNoahSnsEngine, type NoahSnsGenerate } from './noah-sns-engine';
 import { createNoahSnsStore } from './noah-sns-store';
+import { createNoahSnsPosts } from './noah-sns-posts';
+import { noahPushService } from './noah-push-server';
 import { noahSnsCipher, noahSnsTokenAad } from './noah-sns-accounts';
 import { noahSnsAdapters } from './noah-sns-adapters';
 import { mailInboundAccountId } from './noah-sns-mail.ts';
@@ -49,10 +51,20 @@ export function noahSnsService() {
       return input.provider === 'x' && await reserveX(input.ownerId) ? { ok: true } : { ok: false, reason: 'budget' };
     } },
   });
-  const api = createNoahSnsApi({ authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!generate });
+  // 予約投稿。設定が on でない時は、合図も口も、表と相手の会社に触らない。
+  const posts = createNoahSnsPosts({ open: config.NOAH_SNS_POSTS === 'on', db: database, accounts: store, adapters, config, fetch: fetcher, now: Date.now, openAccount: engine.openAccount,
+    budget: async (input) => input.provider === 'x' && await reserveX(input.ownerId) ? { ok: true } : { ok: false, reason: 'budget' },
+    notify: (input) => noahPushService().notifyOwner(input.ownerId, `sns-post:${input.postId}:${input.state}`) });
+  const api = createNoahSnsApi({ ...(config.NOAH_SNS_POSTS === 'on' ? { posts } : {}), authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!generate });
   return {
     ...api,
-    tick: engine.tick,
+    /** 返信と予約投稿は別に動かす。片方が失敗しても、もう片方は進む。 */
+    async tick() {
+      const [replies, scheduled] = await Promise.allSettled([engine.tick(), posts.tick()]);
+      if (scheduled.status === 'rejected') console.info(JSON.stringify({ event: 'noah-sns-posts', error: 'tick' }));
+      if (replies.status === 'rejected') throw replies.reason;
+      return scheduled.status === 'fulfilled' && !('disabled' in scheduled.value) ? { ...replies.value, posts: scheduled.value } : replies.value;
+    },
     receive: engine.receive,
     /** Cloudflare Email Routing supplies only the random recipient token. */
     async mailAccountFor(inboundToken: string) {

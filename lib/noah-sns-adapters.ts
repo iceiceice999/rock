@@ -35,12 +35,14 @@ export const NOAH_SNS_CARDS: Record<NoahSnsProvider, { label: string; can: strin
   slack: { label: 'Slack', can: 'DM・@・選んだチャンネルに返す', waiting: 'Slack アプリの鍵・署名用の秘密・管理者の許可を用意します。返信はアプリ名で行います。' },
 };
 
-export type NoahSnsProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: string[]; actions: string[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean; aiReplyAllowed?: boolean };
+export type NoahSnsProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: string[]; actions: string[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean; aiReplyAllowed?: boolean;
+  /** 予約投稿の決まり。公式の文書で確かめていない SNS は null（準備中）。 */
+  posting: { maxChars: number; weight?: 'x' | 'threads'; maxImages: number; scope: string } | null };
 /** 画面に出す 8 つの札の状態。鍵が無いつなぎ役は setup（準備中）。つなぎ役が無い SNS は coming（準備中）。 */
 export function noahSnsProviderViews(config: NoahSnsConfig, adapters = noahSnsAdapters()): NoahSnsProviderView[] {
   return NOAH_SNS_PROVIDERS.map((provider) => {
     const card = NOAH_SNS_CARDS[provider], adapter = adapters[provider];
-    if (!adapter) return { provider, label: card.label, can: card.can, status: 'coming', note: card.note ?? null, waiting: card.waiting, triggers: [], actions: [], replyMaxChars: null, dmMaxBytes: null, replyAllowsLinks: false };
+    if (!adapter) return { provider, label: card.label, can: card.can, status: 'coming', note: card.note ?? null, waiting: card.waiting, triggers: [], actions: [], replyMaxChars: null, dmMaxBytes: null, replyAllowsLinks: false, posting: null };
     const ready = adapter.ready(config);
     const setupNote = adapter.setupNote?.(config) ?? null;
     return {
@@ -48,6 +50,7 @@ export function noahSnsProviderViews(config: NoahSnsConfig, adapters = noahSnsAd
       waiting: ready.ok ? null : setupNote ?? card.waiting, triggers: adapter.capabilities.triggers, actions: adapter.capabilities.actions,
       ...(provider === 'x' ? { aiReplyAllowed: config.NOAH_X_SNS_AI_APPROVED === '1' } : {}),
       replyMaxChars: adapter.capabilities.replyMaxChars, dmMaxBytes: adapter.capabilities.dmMaxBytes, replyAllowsLinks: adapter.capabilities.replyAllowsLinks,
+      posting: adapter.post ? { maxChars: adapter.post.maxChars, weight: adapter.post.weight, maxImages: adapter.post.maxImages, scope: adapter.post.scope } : null,
     };
   });
 }

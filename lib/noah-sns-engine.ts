@@ -344,6 +344,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     return { ok: true as const, matched, action: spec.action, outputs, modelAvailable: !!deps.generate };
   }
 
-  return { receive, process, tick, preview };
+  /** openAccount は、予約投稿（lib/noah-sns-posts.ts）が同じトークンの更新を使うための口。 */
+  return { receive, process, tick, preview, openAccount: withToken };
 }
 export type NoahSnsEngine = ReturnType<typeof createNoahSnsEngine>;

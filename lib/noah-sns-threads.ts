@@ -1,6 +1,6 @@
 import type { NoahSnsAdapter, NoahSnsEvent } from './noah-sns-core.ts';
 import { noahMetaChallenge, verifyNoahMetaSignature } from './noah-sns-meta.ts';
-import { providerBearer, providerJson, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
+import { providerBearer, providerJson, providerPostError, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
 import { threadsTextLength } from './noah-sns-text-weight.ts';
 export { threadsTextLength } from './noah-sns-text-weight.ts';
 
@@ -79,6 +79,27 @@ export const threadsAdapter: NoahSnsAdapter = {
     const externalId = id(posted.body?.id);
     return posted.ok && externalId
       ? { ok: true, externalId } : providerSendError(posted.ok ? 502 : posted.status, 'threads-publish');
+  },
+  // 入れ物を作ってから公開する（2026-12-25 に公式の文書で確かめた）。画像は公開の URL が要るので、まだ文だけ。
+  post: {
+    maxChars: 500, weight: 'threads', maxImages: 0, scope: 'threads_content_publish',
+    async send({ account, text }, { fetch }) {
+      const access = providerToken(account.token);
+      if (!access) return providerPostError(401, 'no-token');
+      const headers = new Headers(providerBearer(access));
+      headers.set('Content-Type', 'application/x-www-form-urlencoded');
+      const made = await providerJson(fetch, `${graph}/${account.accountId}/threads`, {
+        method: 'POST', headers, body: new URLSearchParams({ media_type: 'TEXT', text }), signal: AbortSignal.timeout(15_000),
+      });
+      const container = id(made.body?.id);
+      // 公開の前に止まった物は、必ず「出ていない」。
+      if (!made.ok || !container) return { ok: false, status: made.ok ? 502 : made.status, code: made.status === 429 ? 'rate-limited' : 'threads-container', delivered: 'no' };
+      const posted = await providerJson(fetch, `${graph}/${account.accountId}/threads_publish`, {
+        method: 'POST', headers, body: new URLSearchParams({ creation_id: container }), signal: AbortSignal.timeout(15_000),
+      });
+      const externalId = id(posted.body?.id);
+      return posted.ok && externalId ? { ok: true, externalId } : providerPostError(posted.ok ? 502 : posted.status, 'threads-publish');
+    },
   },
   connectUrl(state, config, redirectUri) {
     const url = new URL('https://threads.net/oauth/authorize');

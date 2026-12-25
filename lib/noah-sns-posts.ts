@@ -1,0 +1,199 @@
+/**
+ * 予約投稿（R-eve-sns-extension-03）。自分のアカウントの投稿を、本人が決めた時刻に 1 回だけ出す。
+ * 流れ: 下書き → 本人が中身を見て 1 回「予約する」→ 毎分の合図が scheduled を sending に変え、変えられた 1 回だけが送る。
+ * 返事が分からない時は unknown にして、送り直さない。1 時間（候補）より遅れた投稿は出さず、本人に知らせる。
+ * 設定 NOAH_SNS_POSTS が on でない時は、D1 にも相手の会社にも触らない。
+ */
+import { effectRequiresUserApproval } from './decision/policy.ts';
+import { NoahAgentError } from './noah-agent-upload.ts';
+import type { NoahSnsBudgetDecision } from './noah-sns-broker.ts';
+import type { NoahSnsAccountWithToken, NoahSnsAdapter, NoahSnsConfig, NoahSnsFetch, NoahSnsPostResult, NoahSnsProvider } from './noah-sns-core.ts';
+import { noahSnsPostProblem, noahSnsPostSha256, requireNoahSnsPost, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_LIMITS, type NoahSnsPostContent, type NoahSnsPostState } from './noah-sns-post-draft.ts';
+import { NoahSnsUnavailable, type NoahSnsAccountRow, type NoahSnsStore } from './noah-sns-store.ts';
+
+export type NoahSnsPost = NoahSnsPostContent & {
+  id: string; ownerId: string; state: NoahSnsPostState; snapshotSha256: string; approvalSha256: string | null; approvedAt: number | null;
+  externalId: string | null; errorCode: string | null; createdAt: number; updatedAt: number; revision: number;
+};
+export type NoahSnsPostsDeps = {
+  open: boolean;
+  db: D1Database | null | undefined;
+  accounts: Pick<NoahSnsStore, 'account'>;
+  adapters: Partial<Record<NoahSnsProvider, NoahSnsAdapter>>;
+  config: NoahSnsConfig;
+  fetch: NoahSnsFetch;
+  now: () => number;
+  /** 暗号を開き、要る時はトークンを更新する（lib/noah-sns-engine.ts の openAccount）。 */
+  openAccount(account: NoahSnsAccountRow): Promise<NoahSnsAccountWithToken | null>;
+  budget?: (input: { ownerId: string; provider: NoahSnsProvider }) => Promise<NoahSnsBudgetDecision>;
+  /** 出せなかった・分からない事を、本人に知らせる。 */
+  notify?: (input: { ownerId: string; postId: string; state: 'failed' | 'unknown'; reason: string }) => Promise<unknown>;
+};
+type Row = Record<string, unknown>;
+const COLUMNS = 'id, owner_id, provider, account_id, body, image_refs, publish_at, local_time, time_zone, state, snapshot_sha256, approval_sha256, approved_at, external_id, error_code, created_at, updated_at, revision';
+const ACTIVE = "('scheduled', 'sending')";
+const nullable = <T>(value: unknown) => (value ?? null) as T | null;
+function postOf(row: Row): NoahSnsPost {
+  let imageRefs: string[] = [];
+  try { imageRefs = JSON.parse(String(row.image_refs)) as string[]; } catch { /* 読めない時は、指紋が合わないので出さない。 */ }
+  return {
+    id: String(row.id), ownerId: String(row.owner_id), provider: row.provider as NoahSnsProvider, accountId: String(row.account_id), body: String(row.body), imageRefs,
+    publishAt: Number(row.publish_at), localTime: String(row.local_time), timeZone: String(row.time_zone), state: row.state as NoahSnsPostState,
+    snapshotSha256: String(row.snapshot_sha256), approvalSha256: nullable<string>(row.approval_sha256), approvedAt: nullable<number>(row.approved_at),
+    externalId: nullable<string>(row.external_id), errorCode: nullable<string>(row.error_code), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at), revision: Number(row.revision),
+  };
+}
+const conflict = () => new NoahAgentError('他の所で変わりました。読み直してから、もう一度してください。', 409);
+
+export function createNoahSnsPosts(deps: NoahSnsPostsDeps) {
+  const L = NOAH_SNS_POST_LIMITS;
+  async function use<T>(work: (db: D1Database) => Promise<T>): Promise<T> {
+    if (!deps.open || !deps.db) throw new NoahSnsUnavailable();
+    try { return await work(deps.db); } catch (error) { if (error instanceof Error && /no such table: noah_sns_/u.test(error.message)) throw new NoahSnsUnavailable(); throw error; }
+  }
+  const one = async (db: D1Database, ownerId: string, id: string) => {
+    const row = await db.prepare(`SELECT ${COLUMNS} FROM noah_sns_posts WHERE owner_id = ? AND id = ?`).bind(ownerId, id).first<Row>();
+    return row ? postOf(row) : null;
+  };
+  const required = async (db: D1Database, ownerId: string, id: string) => {
+    const post = await one(db, ownerId, id);
+    if (!post) throw new NoahAgentError('予約が見つかりません。', 404);
+    return post;
+  };
+  /** 投稿できるつなぎ役か。鍵か審査がまだの物・公式の文書で確かめていない物は、準備中。 */
+  function posting(provider: NoahSnsProvider) {
+    const adapter = deps.adapters[provider];
+    if (!adapter?.post || !adapter.ready(deps.config).ok) throw new NoahAgentError('この SNS の予約投稿は準備中です。', 503);
+    return { adapter, post: adapter.post };
+  }
+  async function usableAccount(ownerId: string, content: Pick<NoahSnsPostContent, 'provider' | 'accountId'>) {
+    const { post } = posting(content.provider);
+    const account = await deps.accounts.account(ownerId, content.provider, content.accountId);
+    if (!account || account.status !== 'active' || account.sending !== 'on' || !account.scopes.includes(post.scope)) throw new NoahAgentError('アカウントをつなぎ直すか、送信を動かしてください。', 409);
+    return account;
+  }
+  const check = (input: Record<string, unknown>) => requireNoahSnsPost(input, posting(input.provider as NoahSnsProvider).post, deps.now());
+
+  /** 下書きを作る。id は画面が作る（同じ id を 2 回送っても 1 件）。 */
+  const create = (ownerId: string, id: string, input: Record<string, unknown>) => use(async (db) => {
+    const content = check(input), sha = await noahSnsPostSha256(content), now = deps.now();
+    await usableAccount(ownerId, content);
+    const inserted = await db.prepare(`INSERT INTO noah_sns_posts (${COLUMNS})
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NULL, NULL, NULL, NULL, ?, ?, 1
+      WHERE (SELECT count(*) FROM noah_sns_posts WHERE owner_id = ? AND state IN ('draft', 'scheduled', 'sending')) < ? ON CONFLICT(id) DO NOTHING`)
+      .bind(id, ownerId, content.provider, content.accountId, content.body, JSON.stringify(content.imageRefs), content.publishAt, content.localTime, content.timeZone, sha, now, now, ownerId, L.active).run();
+    const saved = await one(db, ownerId, id);
+    if (!inserted.meta.changes && saved?.snapshotSha256 !== sha) throw saved ? conflict() : new NoahAgentError('予約と下書きは、合わせて 50 件までです。', 409);
+    return saved!;
+  });
+  /** 直す。予約済みの物も下書きに戻り、承認が消える。送り始めた物は直せない。 */
+  const edit = (ownerId: string, id: string, revision: number, input: Record<string, unknown>) => use(async (db) => {
+    const content = check(input), sha = await noahSnsPostSha256(content);
+    await usableAccount(ownerId, content);
+    const result = await db.prepare(`UPDATE noah_sns_posts SET provider = ?, account_id = ?, body = ?, image_refs = ?, publish_at = ?, local_time = ?, time_zone = ?, snapshot_sha256 = ?,
+      state = 'draft', approval_sha256 = NULL, approved_at = NULL, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ? AND state IN ('draft', 'scheduled')`)
+      .bind(content.provider, content.accountId, content.body, JSON.stringify(content.imageRefs), content.publishAt, content.localTime, content.timeZone, sha, deps.now(), ownerId, id, revision).run();
+    if (!result.meta.changes) throw conflict();
+    return required(db, ownerId, id);
+  });
+  /** 本人が、見えている中身を 1 回承認する。指紋が今の中身と違えば 409。 */
+  const schedule = (ownerId: string, id: string, revision: number, snapshotSha256: unknown, confirmation: unknown) => use(async (db) => {
+    const post = await required(db, ownerId, id), sha = await noahSnsPostSha256(post);
+    if (confirmation !== NOAH_SNS_POST_CONFIRMATION || snapshotSha256 !== sha || post.snapshotSha256 !== sha) throw new NoahAgentError('中身が変わりました。読み直して、確かめてください。', 409);
+    // もう一度押した時（返事が届かなかった時）は、同じ予約を返す。
+    if (post.state === 'scheduled' && post.approvalSha256 === sha) return post;
+    if (post.state !== 'draft' || post.revision !== revision) throw conflict();
+    check(post);
+    await usableAccount(ownerId, post);
+    const now = deps.now();
+    const result = await db.prepare(`UPDATE noah_sns_posts SET state = 'scheduled', approval_sha256 = ?, approved_at = ?, error_code = NULL, updated_at = ?, revision = revision + 1
+      WHERE owner_id = ? AND id = ? AND revision = ? AND state = 'draft' AND snapshot_sha256 = ?
+        AND (SELECT count(*) FROM noah_sns_posts p WHERE p.provider = ? AND p.account_id = ? AND p.state IN ('scheduled', 'sending', 'posted', 'unknown') AND p.publish_at > ? AND p.publish_at < ?) < ?`)
+      .bind(sha, now, now, ownerId, id, revision, sha, post.provider, post.accountId, post.publishAt - 86_400_000, post.publishAt + 86_400_000, L.perAccountDay).run();
+    const saved = await required(db, ownerId, id);
+    if (!result.meta.changes) {
+      if (saved.state === 'scheduled' && saved.approvalSha256 === sha) return saved;
+      throw saved.revision !== revision ? conflict() : new NoahAgentError('1 つのアカウントの予約は、前後 24 時間で 10 件までです。', 409);
+    }
+    return saved;
+  });
+  /** 取り消す。送り始めた物は取り消せない（取り消せた物は、必ず 0 件）。 */
+  const cancel = (ownerId: string, id: string, revision: number) => use(async (db) => {
+    const result = await db.prepare(`UPDATE noah_sns_posts SET state = 'cancelled', approval_sha256 = NULL, approved_at = NULL, updated_at = ?, revision = revision + 1
+      WHERE owner_id = ? AND id = ? AND revision = ? AND state IN ('draft', 'scheduled')`).bind(deps.now(), ownerId, id, revision).run();
+    const post = await required(db, ownerId, id);
+    if (!result.meta.changes && post.state !== 'cancelled') throw post.state === 'draft' || post.state === 'scheduled' ? conflict() : new NoahAgentError('もう送り始めているので、取り消せません。', 409);
+    return post;
+  });
+  const list = (ownerId: string) => use(async (db) => ((await db.prepare(`SELECT ${COLUMNS} FROM noah_sns_posts WHERE owner_id = ?
+    ORDER BY state IN ${ACTIVE} DESC, state = 'draft' DESC, publish_at DESC, id LIMIT 60`).bind(ownerId).all<Row>()).results ?? []).map(postOf));
+
+  /** 送る直前の確かめ。承認した中身・本人・アカウントが、全部今と同じ時だけ通る。 */
+  async function authorize(post: NoahSnsPost, account: NoahSnsAccountRow | null, adapter: NoahSnsAdapter, budget: NoahSnsBudgetDecision | undefined): Promise<string | null> {
+    if (!effectRequiresUserApproval('external-write')) return 'authorize';
+    const sha = await noahSnsPostSha256(post);
+    if (!post.approvalSha256 || !post.approvedAt || post.approvalSha256 !== sha || post.snapshotSha256 !== sha) return 'approval';
+    if (!adapter.post || adapter.provider !== post.provider || !adapter.ready(deps.config).ok) return 'setup-required';
+    if (!account || account.ownerId !== post.ownerId || account.provider !== post.provider || account.accountId !== post.accountId || account.status !== 'active'
+      || account.sending !== 'on' || !account.scopes.includes(adapter.post.scope)) return 'account-off';
+    if (post.imageRefs.length > adapter.post.maxImages || noahSnsPostProblem(post.body, adapter.post)) return 'guard';
+    return adapter.capabilities.pricing !== 'free' && budget?.ok !== true ? 'budget' : null;
+  }
+  async function deliver(post: NoahSnsPost): Promise<NoahSnsPostResult> {
+    const stop = (code: string): NoahSnsPostResult => ({ ok: false, status: 409, code, delivered: 'no' });
+    const adapter = deps.adapters[post.provider];
+    if (!adapter?.post) return stop('setup-required');
+    const row = await deps.accounts.account(post.ownerId, post.provider, post.accountId);
+    // 予算の枠は、ほかの確かめが全部通った後で取る。
+    const early = await authorize(post, row, adapter, { ok: true });
+    if (early) return stop(early);
+    const opened = await deps.openAccount(row!);
+    if (!opened) return stop('token-unavailable');
+    const budget = adapter.capabilities.pricing === 'free' ? undefined : await deps.budget?.({ ownerId: post.ownerId, provider: post.provider }).catch(() => undefined);
+    // トークンの更新の間に、外した・止めた・つなぎ直した物は出さない。
+    const current = await deps.accounts.account(post.ownerId, post.provider, post.accountId);
+    const late = current?.revision === row!.revision ? await authorize(post, current, adapter, budget) : 'account-off';
+    if (late) return stop(late);
+    if (deps.now() - post.publishAt > L.lateMs) return stop('late');
+    try { return await adapter.post.send({ account: opened, text: post.body }, { fetch: deps.fetch }); } catch { return { ok: false, status: 0, code: 'network', delivered: 'unknown' }; }
+  }
+  const tell = (post: Pick<NoahSnsPost, 'ownerId' | 'id'>, state: 'failed' | 'unknown', reason: string) => deps.notify?.({ ownerId: post.ownerId, postId: post.id, state, reason }).catch(() => undefined);
+
+  async function runProvider(db: D1Database, provider: NoahSnsProvider): Promise<number> {
+    const now = deps.now(); let posted = 0;
+    const due = ((await db.prepare(`SELECT id FROM noah_sns_posts WHERE state = 'scheduled' AND provider = ? AND publish_at <= ? AND publish_at >= ? ORDER BY publish_at, id LIMIT ?`)
+      .bind(provider, now, now - L.lateMs, L.tickPerProvider).all<{ id: string }>()).results ?? []);
+    for (const { id } of due) {
+      // scheduled を sending に変えられた 1 回だけが送る。取り消し・直しと同時なら、先に着いた方だけが通る。
+      const claimed = await db.prepare(`UPDATE noah_sns_posts SET state = 'sending', claimed_at = ?, updated_at = ?, revision = revision + 1
+        WHERE id = ? AND state = 'scheduled' AND publish_at <= ? RETURNING ${COLUMNS}`).bind(deps.now(), deps.now(), id, deps.now()).first<Row>();
+      if (!claimed) continue;
+      const post = postOf(claimed);
+      let result: NoahSnsPostResult;
+      try { result = await deliver(post); } catch { result = { ok: false, status: 0, code: 'internal', delivered: 'no' }; }
+      const state = result.ok ? 'posted' : result.delivered === 'no' ? 'failed' : 'unknown';
+      await db.prepare(`UPDATE noah_sns_posts SET state = ?, external_id = ?, error_code = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND state = 'sending' AND revision = ?`)
+        .bind(state, result.ok ? result.externalId.slice(0, 200) : null, result.ok ? null : result.code.slice(0, 60), deps.now(), id, post.revision).run();
+      if (result.ok) posted += 1; else await tell(post, state === 'failed' ? 'failed' : 'unknown', result.code);
+    }
+    return posted;
+  }
+  /** 毎分の合図から呼ぶ。閉じている時は、何にも触らない。 */
+  async function tick(): Promise<{ disabled: true } | { posted: number; late: number; unknown: number }> {
+    if (!deps.open || !deps.db) return { disabled: true };
+    const db = deps.db, now = deps.now();
+    // 途中で切れた物は、出たかどうか分からない。送り直さない。
+    const stuck = (await db.prepare(`UPDATE noah_sns_posts SET state = 'unknown', error_code = 'stuck', updated_at = ?, revision = revision + 1 WHERE state = 'sending' AND claimed_at <= ? RETURNING id, owner_id`)
+      .bind(now, now - L.stuckMs).all<Row>()).results ?? [];
+    const late = (await db.prepare(`UPDATE noah_sns_posts SET state = 'failed', error_code = 'late', updated_at = ?, revision = revision + 1 WHERE state = 'scheduled' AND publish_at < ? RETURNING id, owner_id`)
+      .bind(now, now - L.lateMs).all<Row>()).results ?? [];
+    for (const row of stuck) await tell({ id: String(row.id), ownerId: String(row.owner_id) }, 'unknown', 'stuck');
+    for (const row of late) await tell({ id: String(row.id), ownerId: String(row.owner_id) }, 'failed', 'late');
+    // SNS ごとに分ける。1 つが遅い・止まっている時も、ほかは進む。
+    const providers = Object.values(deps.adapters).filter((adapter) => adapter?.post).map((adapter) => adapter!.provider);
+    const counts = await Promise.all(providers.map((provider) => runProvider(db, provider).catch(() => 0)));
+    return { posted: counts.reduce((sum, count) => sum + count, 0), late: late.length, unknown: stuck.length };
+  }
+  return { create, edit, schedule, cancel, list, tick };
+}
+export type NoahSnsPosts = ReturnType<typeof createNoahSnsPosts>;

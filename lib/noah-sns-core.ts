@@ -135,6 +135,17 @@ export type NoahSnsConnected = { accountId: string; username: string; token: unk
 export type NoahSnsConnectContext = { accountId?: string; existingToken?: unknown; username?: string };
 /** config は環境変数の写し（つなぎ役が自分の鍵だけを読む）。 */
 export type NoahSnsConfig = Record<string, string | undefined>;
+/** 出した投稿の結果。delivered が 'no' の時だけ「出ていない」と言い切れる。'unknown' は送り直さない。 */
+export type NoahSnsPostResult = { ok: true; externalId: string } | { ok: false; status: number; code: string; delivered: 'no' | 'unknown' };
+/** 投稿の決まり（公式の文書で確かめた SNS だけが持つ）。maxImages が 0 なら、文だけを出せる。 */
+export type NoahSnsPosting = {
+  maxChars: number;
+  weight?: NoahSnsCapabilities['replyWeight'];
+  maxImages: number;
+  /** 投稿に要る権限。つないだ時の権限に無ければ出さない。 */
+  scope: string;
+  send(input: { account: NoahSnsAccountWithToken; text: string }, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsPostResult>;
+};
 export type NoahSnsAdapter = {
   provider: NoahSnsProvider;
   label: string;
@@ -164,6 +175,8 @@ export type NoahSnsAdapter = {
   /** つないだ後の用意（知らせの有効化など）。失敗しても接続は残す。返り値は error_code（成功は null）。 */
   afterConnect?(account: NoahSnsAccountWithToken, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<string | null>;
   disconnect?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }): Promise<void>;
+  /** 予約投稿（自分のアカウントへの新しい投稿）。無い SNS は、予約投稿を「準備中」と出す。 */
+  post?: NoahSnsPosting;
   /** 画面に出す「準備中」の理由（審査・鍵）。 */
   setupNote?(config: NoahSnsConfig): string | null;
 };
@@ -220,6 +233,8 @@ export const NOAH_SNS_NEVER: readonly string[] = [
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/u;
 const CONTROL_ALL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
 /* eslint-enable no-control-regex */
+/** 制御文字か、向きを変える見えない文字があるか。 */
+export const noahSnsHasControl = (text: string) => CONTROL.test(text);
 export const noahSnsChars = (text: string) => Array.from(text).length;
 export function noahSnsReplyLength(text: string, weight?: NoahSnsCapabilities['replyWeight']): number {
   if (weight === 'x') return xPostLength(text);
