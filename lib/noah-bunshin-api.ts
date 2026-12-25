@@ -338,7 +338,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   async function acceptPair(asker: string, input: Record<string, unknown>, time: number) {
     if (typeof input.code !== 'string' || !/^[0-9a-f]{32}$/.test(input.code)) return missingInvite();
     const label = labelOf(input.label);
-    await store.expirePairs(time);
+    await shadow.notifyRevoked(await store.expirePairs(time));
     const hash = await sha256Hex(input.code);
     const pair = await store.issuedInvite(hash, time);
     if (!pair) return missingInvite();

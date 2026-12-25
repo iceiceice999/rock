@@ -261,6 +261,20 @@ void test('panic and pair end revoke outstanding replies and leave restoration a
   }
 });
 
+void test('expiry during invitation acceptance sends the revoked notice exactly once', async (t) => {
+  const w = bunshinWorld(t, { answerOpen: true, provisionalOpen: true });
+  const [pair] = await prepare(w);
+  const row = await ask(w, pair);
+  w.sql.prepare('UPDATE noah_bunshin_pairs SET expires_at=? WHERE id=?').run(w.now() + HOUR, pair);
+  w.advance(HOUR);
+  const { inviteCode } = await post(w, OWNER, { action: 'invite', label: '別の試行相手' });
+  await post(w, OTHER + '-later', { action: 'accept', code: inviteCode, label: '本人' });
+  await w.service.tick();
+  assert.equal(stored(w, row.id).state, 'revoked');
+  assert.deepEqual(w.notices.filter(({ source }) => source === 'bunshin-revoked:' + row.id),
+    [{ who: OTHER, source: 'bunshin-revoked:' + row.id }]);
+});
+
 void test('rest and freeze preserve provisional replies without opening trust or mandates', async (t) => {
   const w = bunshinWorld(t, { answerOpen: true, provisionalOpen: true, operators: [OPERATOR] });
   for (const file of ['0090_noah_trust.sql', '0094_noah_hands.sql']) {
