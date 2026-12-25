@@ -73,6 +73,10 @@ async function service(): Promise<RevenueDeps> {
     },
   };
 }
+/** 運転の画面の「開いている・閉じている」が読む口（lib/noah-automation-status.ts）。読むだけ。 */
+export async function readRevenueState() {
+  return (await service()).read();
+}
 export async function tickRevenue() {
   const deps = await service();
   // Process funded work before looking for new work. An upstream outage or

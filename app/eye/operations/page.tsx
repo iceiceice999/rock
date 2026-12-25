@@ -2,7 +2,7 @@ import Link from 'next/link';
 import EyeOperations from './panel';
 import styles from '../eye.module.css';
 export const metadata = {
-  title: '収益Agentの運転 | Eye',
+  title: '運転 | Eye',
   robots: { index: false, follow: false },
 };
 export default function Operations() {
