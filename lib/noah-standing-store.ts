@@ -269,7 +269,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         const d = db();
         const bump = retry.bump ? 1 : 0;
         const [failed] = await d.batch([
-          d.prepare(`UPDATE noah_standing_events SET status = 'failed', reason = 'not-started', payload_cipher = NULL, attempts = attempts + ?, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND attempts + ? > ?`)
+          d.prepare(`UPDATE noah_standing_events SET status = 'failed', reason = 'not-started', payload_cipher = NULL, attempts = attempts + ?, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND ? = 1 AND attempts + 1 > ?`)
             .bind(bump, now, runId, bump, retry.maxAttempts),
           d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, reason = NULL, not_before = ?, attempts = ${retry.reset ? '' : 'attempts + '}? WHERE run_id = ? AND status = 'claimed'`)
             .bind(notBefore, bump, runId),

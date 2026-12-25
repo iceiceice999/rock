@@ -77,7 +77,7 @@ export type EveEarnAgentView = {
   begun: boolean;
   /** 今の目的の試作が止まる所（設計図の順）。 */
   stops: EveEarnStop[];
-  /** 今日の枠が無く、次の日まで待っている。 */
+  /** 今日は始められず、次の日まで待っている（全体の枠・本人の 1 日の回数・混雑のどれか。どれかは、ここからは分からない）。 */
   tomorrow?: true;
   /** 行の版。無い時（none）は付かない。「また始める」の送り直しに使う。 */
   revision?: number;

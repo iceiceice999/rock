@@ -396,25 +396,48 @@ await test('全体の枠が無い時（busy が続く）: 失敗に数えず、�
   const w = world(t), { f } = w, busy = (n) => { f.rt.outcomes = Array.from({ length: n }, () => ({ kind: 'not-started', why: 'busy' })); };
   busy(500);
   assert.equal(await w.send(), 'started');
-  assert.equal((await w.view()).tomorrow, undefined, '初めの 2 回は、10 分ごとに試す');
-  for (let i = 0; i < 60; i += 1) { f.advance(MIN); await f.engine.tick(); }
-  assert.equal(f.rt.starts.length, 1 + NOAH_STANDING_LIMITS.startRetries, '決めた回数だけ試す');
+  assert.equal((await w.view()).tomorrow, undefined, '初めは、10 分ごとに試す');
+  for (let i = 0; i < 70; i += 1) { f.advance(MIN); await f.engine.tick(); }
+  assert.equal(f.rt.starts.length, 1 + NOAH_STANDING_LIMITS.earnStartRetries, '決めた回数だけ試す');
   const event = () => ({ ...f.rows('noah_standing_events')[0] });
   assert.deepEqual([event().status, event().attempts, event().not_before], ['pending', 0, Date.UTC(2026, 11, 14)]);
   assert.deepEqual([(await w.row()).state, (await w.row()).fail_streak, codes(f, 'earn:full')], ['on', 0, 1]);
   assert.deepEqual([(await w.view()).tomorrow, (await w.view()).begun, (await w.view()).run], [true, false, 'stopped']);
   // 送り直しても、失敗で止まらない。
-  for (const id of ['say:2', 'say:3', 'say:4']) { await w.send(id); for (let i = 0; i < 40; i += 1) { f.advance(MIN); await f.engine.tick(); } }
+  for (const id of ['say:2', 'say:3', 'say:4']) { await w.send(id); for (let i = 0; i < 80; i += 1) { f.advance(MIN); await f.engine.tick(); } }
   assert.deepEqual([(await w.row()).state, (await w.row()).fail_streak], ['on', 0]);
   // 3 日続けて空かなくても、待ちの期限で黙って消えない。知らせは 1 日 1 回。
   for (let i = 0; i < 3 * 24 * 6; i += 1) { f.advance(10 * MIN); await f.engine.tick(); }
-  assert.equal(f.count('noah_standing_events', "status = 'pending'"), 4);
+  assert.equal(f.count('noah_standing_events', "status = 'pending' AND source = 'owner_message'"), 4, '本人の一言は、4 つとも残る');
   assert.deepEqual([(await w.row()).state, (await w.row()).fail_streak, codes(f, 'earn:full')], ['on', 0, 4]);
   // 次の日に枠が空く。
   busy(0);
   f.set(Date.UTC(2026, 11, 17, 0, 1));
   await f.engine.tick();
   assert.deepEqual([(await w.view()).run, (await w.view()).tomorrow, (await w.view()).begun], ['running', undefined, true]);
+});
+
+await test('一時の混雑（20 分ほど）では、次の日へ回さない。空いたら、その日のうちに始まる。ほかの Agent のやり直しは、今までどおり', async (t) => {
+  const w = world(t), { f } = w;
+  f.rt.outcomes = Array.from({ length: 3 }, () => ({ kind: 'not-started', why: 'busy' }));
+  await w.send();
+  for (let i = 0; i < 35; i += 1) { f.advance(MIN); await f.engine.tick(); }
+  assert.deepEqual([(await w.view()).run, (await w.view()).tomorrow, codes(f, 'earn:full'), f.rt.starts.length], ['running', undefined, 0, 4]);
+  const other = standingFixture(t);
+  await other.entrust(); await other.message();
+  other.rt.outcomes = Array.from({ length: 20 }, () => ({ kind: 'not-started', why: 'busy' }));
+  for (let i = 0; i < 50; i += 1) { await other.engine.tick(); other.advance(MIN); }
+  assert.ok(other.count('noah_standing_events', "status = 'failed' AND reason = 'not-started' AND attempts = 3") >= 1);
+});
+
+await test('混雑で何回かやり直した後に、別の理由（その日の枠を使い切った・確かめが要る）で始められなくても、出来事は失敗にならない', async (t) => {
+  for (const [outcome, state] of [[{ kind: 'not-started', why: 'quota' }, 'on'], [{ kind: 'attention', why: 'connection' }, 'attention']]) {
+    const w = world(t), { f } = w;
+    f.rt.outcomes = [...Array.from({ length: 5 }, () => ({ kind: 'not-started', why: 'busy' })), outcome];
+    await w.send();
+    for (let i = 0; i < 65; i += 1) { f.advance(MIN); await f.engine.tick(); }
+    assert.deepEqual([f.rt.starts.length, (await w.row()).state, (await w.row()).fail_streak, f.rows('noah_standing_events')[0].status], [6, state, 0, 'pending']);
+  }
 });
 
 await test('次の日へ回しても、待った順番は残る。一番先に送った人が、先に選ばれる', async (t) => {

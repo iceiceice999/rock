@@ -484,12 +484,12 @@ await test('「また始める」は、見ていた行の版を付けて送る�
   assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
 });
 
-await test('全体の枠が無くて次の日まで待つ時は、画面に 1 行出す。「作り始めます」とは言わない', async () => {
+await test('次の日まで待つ時は、画面に 1 行出す。理由を言い切らない。「作り始めます」とは言わない', async () => {
   const wait = { state: 'on', reason: null, target: 'digital:ebook:note', begun: false, stops: [], revision: 3, tomorrow: true };
   const { page } = earnWorld({ earn: wait, run: { state: 'stopped', updatedAt: NOW }, reply: () => 'woken' });
   await page.flush();
-  assert.match(page.text(), /今日は、クラウドの枠が空いていません。明日、続きます。/u);
-  assert.doesNotMatch(page.text(), /受け付けました|作り始めます/u);
+  assert.match(page.text(), /今は始められませんでした。明日、続きます。/u);
+  assert.doesNotMatch(page.text(), /受け付けました|作り始めます|枠/u);
   const other = earnWorld({ locale: 'en', earn: wait, reply: () => 'woken' });
   await other.page.flush();
   assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);

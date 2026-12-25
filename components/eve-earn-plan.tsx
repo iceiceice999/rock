@@ -222,7 +222,7 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
     ? (halted ? 'この Agent は、あなたの別の依頼で止まっています。また始めると、稼ぐ準備に替わります。' : NOTES.other)
     : halted
     ? (halted.state === 'paused' && halted.reason === 'owner' ? 'あなたが止めています。' : halted.state === 'paused' && halted.reason === 'stopped' ? 'あなたがやめました。' : '止まっています。確かめてから、また始められます。')
-    : earn?.tomorrow && !running ? '今日は、クラウドの枠が空いていません。明日、続きます。'
+    : earn?.tomorrow && !running ? '今は始められませんでした。明日、続きます。'
     : note && !(running && (note === 'same' || NOTES[note] === ACCEPTED)) ? NOTES[note] : undefined;
   // 今の目的が、今の選び出しに無い時も、止まる所を出す。
   const loose = earn && earn.target && earn.stops.length > 0 && !plan.options.some((option) => option.id === earn.target) ? earn.stops : null;

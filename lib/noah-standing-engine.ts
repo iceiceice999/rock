@@ -272,14 +272,16 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         await dayNotice(agent, 'quota');
         return 'quota';
       }
-      // 「稼ぐ」の Agent: 全体の枠が無い時も同じ返事（busy）なので、決めた回数を試した後は、失敗にせず、quota と同じに次の日へ回す。
-      if (outcome.why === 'busy' && events.some((event) => event.attempts >= L.startRetries) && await isEarn(agent)) {
+      // 「稼ぐ」の Agent: 一時の混雑と、その日の枠が無い時が、同じ返事（busy）になる。一時の混雑で次の日へ回らないよう、およそ 1 時間やり直し、
+      // それでも空かなければ、失敗にせず、quota と同じに次の日へ回す。
+      const crowded = outcome.why === 'busy' && await isEarn(agent), retries = crowded ? L.earnStartRetries : L.startRetries;
+      if (crowded && events.some((event) => event.attempts >= retries)) {
         await store.returnEvents(runId, standingNextUtcMidnight(after), after, { bump: false, maxAttempts: L.startRetries, reset: true });
         await store.releaseRunning(agent.ownerId, agent.agentId, runId, after);
         await dayNotice(agent, 'earn:full');
         return 'quota';
       }
-      const failed = await store.returnEvents(runId, after + L.startRetryMs, after, { bump: true, maxAttempts: L.startRetries });
+      const failed = await store.returnEvents(runId, after + L.startRetryMs, after, { bump: true, maxAttempts: retries });
       await store.releaseRunning(agent.ownerId, agent.agentId, runId, after, { failStreakDelta: failed > 0 ? 1 : 0 });
       if (failed > 0) await maybePause(agent);
       return failed > 0 ? 'not-started-failed' : 'not-started';
