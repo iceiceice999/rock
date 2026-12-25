@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { bunshinFreshnessLabel, bunshinTopicLabel, postBunshin, useBunshin, type AskedQuestion, type GivenQuestion, type ProvisionalQuestion, type WaitingQuestion } from '@/lib/noah-bunshin-client';
+import { bunshinFreshnessLabel, bunshinTopicLabel, bunshinWordsDate, postBunshin, useBunshin, type AskedQuestion, type GivenQuestion, type ProvisionalQuestion, type WaitingQuestion } from '@/lib/noah-bunshin-client';
 import { bunshinTopics, NOAH_BUNSHIN_LIMITS, type BunshinTopic, type BunshinVerdict } from '@/lib/noah-bunshin';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-bunshin-settings.module.css';
@@ -239,6 +239,7 @@ export default function NoahBunshinInbox() {
         {!!row.answer.quotes?.length && <ul>{row.answer.quotes.map((item, index) => <li key={index}>{t('根拠: 「{quote}」（{label} の言葉・{date}）。新しさ: {freshness}。', {
           quote: item.quote, label: row.label, date: new Date(item.saidAt).toLocaleDateString(locale), freshness: t(bunshinFreshnessLabel[item.freshness]),
         })}</li>)}</ul>}
+        {row.answer.wordsUntil != null && <p>{t('{date} までの言葉で答えています。', { date: bunshinWordsDate(row.answer.wordsUntil, locale) })}</p>}
         {row.answer.expired ? <p>{t('この返事の期限が過ぎました。')}</p> : row.answer.validUntil && <p>{t('この返事は {time} まで使えます。', {
           time: new Date(row.answer.validUntil).toLocaleString(locale),
         })}</p>}

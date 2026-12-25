@@ -2,10 +2,10 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { bunshinPredict, type BunshinGenerate } from './noah-bunshin-model.ts';
-import type { BunshinPut, BunshinQuestion, NoahBunshinStore } from './noah-bunshin-store.ts';
+import type { BunshinPut, BunshinQuestion, BunshinStatement, NoahBunshinStore } from './noah-bunshin-store.ts';
 import {
   bunshinAskText, bunshinAutoClose, bunshinDecide, bunshinDecidedOpen, bunshinFreshness, bunshinGateTopics, bunshinOutcome, bunshinOverlap, bunshinPrivate, bunshinProvisionalTopics, bunshinRate, bunshinRequiresOwner,
-  bunshinStrictestTopic, bunshinTopicOfWords, bunshinTopics, NOAH_BUNSHIN_LIMITS as L,
+  bunshinStrictestTopic, bunshinTopicOfWords, bunshinTopics, bunshinWordsUntil, NOAH_BUNSHIN_LIMITS as L,
   type BunshinDecision, type BunshinEvidence, type BunshinGateTopic, type BunshinJudgement, type BunshinTopic, type BunshinVerdict,
 } from './noah-bunshin.ts';
 import { bunshinEarlyBlock, bunshinOpenedEarly, bunshinRateHoldsAfterMiss, bunshinUndoImpossible, NOAH_BUNSHIN_EARLY_OPEN_MAX } from './noah-bunshin-early.ts';
@@ -31,6 +31,16 @@ const atLimit = (rows: BunshinQuestion[], now: number) => {
   const { daily, recent } = counts(rows, now);
   return daily >= L.questionsPerPairDaily || recent >= L.questionsPerPair10Min;
 };
+type Quote = { quote: string; saidAt: number; freshness: string };
+// 根拠の言葉が今も全部使えて、古くない物が 1 つは残っているか（R-noah-proxy-11）。
+const basisLive = (row: BunshinQuestion, words: BunshinStatement[], now: number) => {
+  const basis = (JSON.parse(row.evidence) as { statementId: string }[]).map(({ statementId }) => words.find(({ id }) => id === statementId));
+  return basis.every((word) => word?.state === 'active' && !word.private_forced && (JSON.parse(word.audience) as string[]).includes(row.pair_id)) &&
+    basis.some((word) => word && bunshinFreshness(word.kind, word.said_at, word.confirmed_at, now) !== 'stale');
+};
+// 分身が出したままの返事だけを見る。本人が答えた・取り消した行は、本人の答えとして残す。
+const standing = (row: BunshinQuestion) => row.state === 'given' ? row.outcome !== 'miss'
+  : ['provisional', 'settled', 'unseen'].includes(row.state) && row.owner_verdict === null;
 
 export function createBunshinShadow(deps: {
   store: NoahBunshinStore; cipher: NoahSnsCipher; generate: BunshinGenerate | null; uuid: () => string; answerOpen: boolean; provisionalOpen: boolean;
@@ -47,8 +57,14 @@ export function createBunshinShadow(deps: {
   const questionOf = (row: BunshinQuestion) => cipher.open<string>(row.owner_id, 'question:' + row.id, row.question_cipher);
   const undoOf = (row: BunshinQuestion) => row.undo_cipher
     ? cipher.open<string>(row.owner_id, 'undo:' + row.id, row.undo_cipher) : Promise.resolve(null);
+  // 引用と「何日までの言葉か」を、同じ暗号に入れる。前の形（引用の配列だけ）も読む。
+  async function quotesOf(row: BunshinQuestion): Promise<{ quotes: Quote[]; wordsUntil: number | null }> {
+    if (!row.quotes_cipher) return { quotes: [], wordsUntil: null };
+    const value = await cipher.open<Quote[] | { quotes: Quote[]; wordsUntil: number | null }>(row.owner_id, 'quotes:' + row.id, row.quotes_cipher);
+    return Array.isArray(value) ? { quotes: value, wordsUntil: null } : value;
+  }
 
-  // 早く開けた印を、割合の道（rate）に書きかえる。印が残っている時だけ通る条件つき。
+  // 初めから開けた印を、割合の道（rate）に書きかえる。印が残っている時だけ通る条件つき。
   function backToRate(owner: string, topic: BunshinTopic, now: number, puts: BunshinPut[], guards: NonNullable<Parameters<typeof store.atomic>[1]>) {
     const where = { owner_id: owner, topic, opened_by: 'owner_early' };
     guards.push({ table: 'gate_openings', where });
@@ -60,6 +76,13 @@ export function createBunshinShadow(deps: {
       if (row.state !== 'withdrawn' && bunshinOverlap(text, await questionOf(row)) >= L.sameQuestion) return row;
     }
     return null;
+  }
+
+  // 前の返事の使い回し。読んでいる途中と、根拠が使えなくなった返事は、使い回さずに聞き直す（R-noah-proxy-11）。
+  async function reusable(rows: BunshinQuestion[], text: string, owner: string, now: number) {
+    const words = await store.statements(owner);
+    const reading = words.some((word) => word.state === 'new') || Boolean(await store.pending(owner));
+    return matchPrevious(rows.filter((row) => !standing(row) || (!reading && basisLive(row, words, now))), text);
   }
 
   async function predict(owner: string, pairId: string, resting: boolean, firstTopic: BunshinTopic, text: string,
@@ -82,8 +105,10 @@ export function createBunshinShadow(deps: {
 
   async function ask(asker: string, pairId: string, input: Record<string, unknown>, now: number) {
     const { topic, question, reversible } = input;
+    // 聞いた物の種類。今は人だけを受ける（agent も断る）。
+    const { askerKind = 'person' } = input;
     const undo = input.undo === null ? null : typeof input.undo === 'string' ? input.undo.trim() : undefined;
-    if (!bunshinTopics.some((value) => value === topic) || typeof question !== 'string' ||
+    if (askerKind !== 'person' || !bunshinTopics.some((value) => value === topic) || typeof question !== 'string' ||
       !question.trim() || length(question) > L.questionChars || typeof reversible !== 'boolean' ||
       undo === undefined || (undo !== null && (!undo || length(undo) > L.undoChars))) {
       throw new NoahAgentError('質問、種類、戻し方を確認してください。', 400);
@@ -97,7 +122,7 @@ export function createBunshinShadow(deps: {
     }
     const since = now - L.sameQuestionMs;
     const snapshot = await store.questionWindow(pairId, since);
-    const previous = await matchPrevious(snapshot, text);
+    const previous = await reusable(snapshot, text, owner.owner_id, now);
     if (previous) return { id: previous.id, repeated: true };
     if (atLimit(snapshot, now)) throw new NoahAgentError(LIMITED, 429);
     // 戻し方の文にお金や外へ出す事が入っていれば、その種類として扱う。「戻せない」と書いた戻し方は、戻せる印があっても戻せない事として扱う。
@@ -143,13 +168,14 @@ export function createBunshinShadow(deps: {
     const displayEvidence = actual.kind === 'ask' ? decision.evidence : actual.evidence;
     const evidence = displayEvidence.map(({ statementId, kind, freshness, saidAt }) => ({ statementId, kind, freshness, saidAt }));
     const quotes = displayEvidence.map(({ quote, saidAt, freshness }) => ({ quote, saidAt, freshness }));
+    const wordsUntil = owner.answer_decided ? bunshinWordsUntil(await store.statements(owner.owner_id), pairId) : null; // 練習中は、聞く人に何も出さない。
     const fields: BunshinPut['fields'] = {
       id, pair_id: pairId, owner_id: owner.owner_id, asker_id: asker, topic_asked: topic as BunshinTopic, topic_effective: prediction.topic,
       question_cipher: await cipher.seal(owner.owner_id, 'question:' + id, text),
       undo_cipher: undo !== null ? await cipher.seal(owner.owner_id, 'undo:' + id, undo) : null, reversible_claim: Number(reversible),
       shadow: Number(!owner.answer_decided), predicted_kind: decision.kind, predicted_value: decision.kind === 'decided' ? decision.value : null,
       predicted_reason: decision.kind === 'ask' ? decision.reason : null, evidence: JSON.stringify(evidence),
-      quotes_cipher: quotes.length ? await cipher.seal(owner.owner_id, 'quotes:' + id, quotes) : null, created_at: now, updated_at: now,
+      quotes_cipher: quotes.length || wordsUntil !== null ? await cipher.seal(owner.owner_id, 'quotes:' + id, { quotes, wordsUntil }) : null, created_at: now, updated_at: now,
     };
     const replyFields = (reply: BunshinDecision): BunshinPut['fields'] => ({
       answer_kind: reply.kind, answer_value: reply.kind === 'decided' ? reply.value : null, answer_reason: reply.kind === 'ask' ? reply.reason : null,
@@ -158,14 +184,17 @@ export function createBunshinShadow(deps: {
       revoke_until: reply.kind === 'provisional' ? now + owner.revoke_window_ms : null,
     });
     const capacity = actual.kind === 'provisional' ? store.provisionalCapacity(owner.owner_id, start, start + DAY, early ? NOAH_BUNSHIN_EARLY_OPEN_MAX : undefined) : undefined;
-    let added = await store.atomic([{ table: 'questions', fields: { ...fields, ...replyFields(actual) }, guard: capacity }], guards, consistency);
+    // 質問の行が入った時だけ、聞いた物の種類も入れる（枠が無くて入らなかった時に、行だけ残さない）。
+    const askerRow: BunshinPut = { table: 'question_askers', fields: { question_id: id, asker_kind: askerKind },
+      guard: { sql: 'EXISTS (SELECT 1 FROM noah_bunshin_questions WHERE id=?)', values: [id] } };
+    let added = await store.atomic([{ table: 'questions', fields: { ...fields, ...replyFields(actual) }, guard: capacity }, askerRow], guards, consistency);
     if (!added && actual.kind === 'provisional') {
       actual = askOwner('busy');
-      added = await store.atomic([{ table: 'questions', fields: { ...fields, ...replyFields(actual) } }], baseGuards, baseConsistency);
+      added = await store.atomic([{ table: 'questions', fields: { ...fields, ...replyFields(actual) } }, askerRow], baseGuards, baseConsistency);
     }
     if (!added) {
       const current = await store.questionWindow(pairId, since);
-      const same = await matchPrevious(current, text);
+      const same = await reusable(current, text, owner.owner_id, now);
       if (same) return { id: same.id, repeated: true };
       if (atLimit(current, now)) throw new NoahAgentError(LIMITED, 429);
       throw conflict();
@@ -238,7 +267,7 @@ export function createBunshinShadow(deps: {
       const which = revoked ? 'provisional' : 'decided';
       const correctedOutcomes = (await store.actualOutcomes(owner, row.topic_effective, which, id))
         .map((item) => item.id === id ? 'miss' as const : item.outcome).filter((item) => item !== null);
-      // 本人が先に開けた種類は、取り消し 1 回で割合の道に戻す。割合の条件を満たしていなければ、閉じる。
+      // 本人が初めから開けた種類は、取り消し 1 回で割合の道に戻す。割合の条件を満たしていなければ、閉じる。
       const early = revoked && bunshinOpenedEarly(await store.opening(owner, row.topic_effective));
       const lostEarly = early && !bunshinRateHoldsAfterMiss(
         await store.rating(owner, row.topic_effective, 'provisional'), row.outcome, settings.min_rate);
@@ -314,8 +343,7 @@ export function createBunshinShadow(deps: {
     const waiting = await Promise.all((await store.waitingQuestions(owner, now)).map(async (row) => ({
       id: row.id, pairId: row.pair_id, label: await label(row, owner, 'owner'), topic: row.topic_effective,
       question: await questionOf(row), undo: await undoOf(row), predicted: { kind: row.predicted_kind, value: row.predicted_value },
-      quotes: row.quotes_cipher ? await cipher.open<{ quote: string; saidAt: number; freshness: string }[]>(
-        owner, 'quotes:' + row.id, row.quotes_cipher) : [],
+      quotes: (await quotesOf(row)).quotes,
       createdAt: row.created_at, revision: row.revision,
     })));
     const rates = await Promise.all((['work', 'plan', 'publish'] as const).map(async (topic) => ({
@@ -337,10 +365,14 @@ export function createBunshinShadow(deps: {
   }
 
   async function asked(asker: string, now: number) {
-    return Promise.all((await store.askedQuestions(asker)).map(async (row) => {
+    const rows = await store.askedQuestions(asker);
+    const owners = [...new Set(rows.filter((row) => row.state === 'given' && (row.valid_until ?? 0) > now).map((row) => row.owner_id))];
+    const words = new Map(await Promise.all(owners.map(async (owner) => [owner, await store.statements(owner)] as const)));
+    return Promise.all(rows.map(async (row) => {
       const given = row.answer_kind === 'decided';
       const pair = given ? await store.pair(row.pair_id, asker) : null;
-      const expired = given && ((row.valid_until ?? 0) <= now || !pair || pair.state !== 'active' || pair.expires_at <= now);
+      const expired = given && ((row.valid_until ?? 0) <= now || !pair || pair.state !== 'active' || pair.expires_at <= now ||
+        (standing(row) && !basisLive(row, words.get(row.owner_id) ?? [], now)));
       const provisional = row.answer_kind === 'provisional';
       const reasonText = row.shadow ? WAIT_MESSAGE : given ? row.outcome === 'miss' ? CORRECTED_MESSAGE
         : row.answer_value === 'ok' ? '前に決めた事です: 進めてよい。' : '前に決めた事です: だめ。'
@@ -352,12 +384,13 @@ export function createBunshinShadow(deps: {
           revoked: '仮の OK が取り消されました。',
         } as Partial<Record<BunshinQuestion['state'], string>>)[row.state] ?? bunshinAskText.unknown
         : bunshinAskText[row.answer_reason ?? 'unknown'];
-      const quotes = (given || provisional) && row.quotes_cipher
-        ? await cipher.open<{ quote: string; saidAt: number; freshness: string }[]>(row.owner_id, 'quotes:' + row.id, row.quotes_cipher) : [];
+      const basis = await quotesOf(row);
+      const quotes = given || provisional ? basis.quotes : [];
+      const wordsUntil = row.shadow ? null : basis.wordsUntil;
       return {
         id: row.id, pairId: row.pair_id, label: await label(row, asker, 'asker'), topic: row.topic_asked,
         question: await questionOf(row), undo: await undoOf(row), shadow: row.shadow === 1,
-        answer: { kind: row.answer_kind, value: row.answer_value, reasonText, quotes, validUntil: row.valid_until, expired },
+        answer: { kind: row.answer_kind, value: row.answer_value, reasonText, quotes, wordsUntil, validUntil: row.valid_until, expired },
         state: row.state, ownerVerdict: row.owner_verdict, revokeUntil: row.revoke_until, undoState: row.undo_state,
         undoNote: row.undo_note_cipher ? await cipher.open<string>(row.owner_id, 'undo-note:' + row.id, row.undo_note_cipher) : null,
         ownerNote: row.owner_note_cipher ? await cipher.open<string>(row.owner_id, 'note:' + row.id, row.owner_note_cipher) : null,

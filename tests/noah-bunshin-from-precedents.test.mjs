@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { bunshinSourcesFromPrecedents } from '../scripts/noah-bunshin-from-precedents.mjs';
-import { bunshinParseLines, NOAH_BUNSHIN_LIMITS as L } from '../lib/noah-bunshin.ts';
+import { bunshinRequestsFromPrecedents } from '../scripts/noah-bunshin-from-precedents.mjs';
+import { NOAH_BUNSHIN_LIMITS as L, NOAH_BUNSHIN_POINTS as P } from '../lib/noah-bunshin.ts';
 import { bunshinWorld, NOW } from './fixtures/noah/bunshin.mjs';
 
 const script = fileURLToPath(new URL('../scripts/noah-bunshin-from-precedents.mjs', import.meta.url));
@@ -14,9 +14,9 @@ const script = fileURLToPath(new URL('../scripts/noah-bunshin-from-precedents.mj
 const row = (id, quote, extra = {}) => ({ id, date: '2026-12-10', speaker: 'N', kind: '決定', quote, ...extra });
 const held = ({ quote: _quote, ...point }) => ({ ...point, quote: null, quoteHeld: true });
 const build = (rows, { links = [], dispositions = [], points = rows.map(held) } = {}) =>
-  bunshinSourcesFromPrecedents({ points, local: rows, links, dispositions });
-const ids = ({ sources }) => sources.flatMap(({ points }) => points);
-const linesOf = ({ sources }) => sources.flatMap(({ request }) => bunshinParseLines(request.body, false).lines);
+  bunshinRequestsFromPrecedents({ points, local: rows, links, dispositions, madeAt: NOW });
+const pointsOf = ({ requests }) => requests.flatMap(({ points }) => points);
+const ids = (result) => pointsOf(result).map(({ id }) => id);
 
 function dictionary(t, rows, links = []) {
   const dir = mkdtempSync(path.join(tmpdir(), 'bunshin-precedents-'));
@@ -63,63 +63,68 @@ void test('置き換えられた古い方と、その古いくり返しは渡さ
     links: [{ from: 'new', to: 'old', type: '置き換える' }, { from: 'new', to: 'wide', type: '広げる' }],
     dispositions: [{ point: 'old2', state: '置き換え', by: 'new' }, { point: 'wide', state: '記録だけ' }],
   });
-  assert.deepEqual(ids(result), ['wide', 'new', 'back']);
+  assert.deepEqual(ids(result), ['back', 'new', 'wide']);
   assert.equal(result.counts.replaced, 3);
+  assert.deepEqual(pointsOf(result).map(({ replaces }) => replaces), [[], ['old', 'old2'], []]);
 });
 
-void test('どの行も「分からない」になり、名前の印に見える行も本人の言葉にならず、捨てられない', () => {
+void test('論点 1 つを、番号・日付・種類・原文・読み・会話のまま、1 つの行にする', () => {
   const result = build([
-    row('a', '見本の箱は青い色にする'), row('b', '私: 見本の箱は青い色にする'), row('c', '理由：見本の棚が青いから'),
-    row('d', 'me: 見本の箱を並べて'), row('e', '見本の箱は次の形にしない\n理由: 丸い形は転がる'), row('f', '12:30 に見本の箱を並べて'),
+    row('a', '私: 見本の箱は\n青い色にする', { reading: '見本の箱の色を青に決めた', source: { chat: 'c1' } }),
+    row('b', '見本の棚は二段の形にしない', { kind: '却下' }),
   ]);
-  const lines = linesOf(result);
-  assert.equal(lines.length, 6);
-  assert.ok(lines.every(({ speaker }) => speaker === 'unknown'));
-  assert.ok(result.sources.every(({ speaker, request }) => speaker === 'unknown' && request.onlyOwner === false && request.kind !== 'typed'));
-  assert.equal(result.sources.reduce((sum, { request }) => sum + bunshinParseLines(request.body, false).dropped, 0), 0);
-  assert.match(lines[4].text, /形にしない 理由: 丸い形は転がる/u);
+  assert.deepEqual(pointsOf(result), [
+    { id: 'a', date: '2026-12-10', speaker: 'N', kind: '決定', quote: '私: 見本の箱は 青い色にする', reading: '見本の箱の色を青に決めた', replaces: [], chat: 'c1' },
+    { id: 'b', date: '2026-12-10', speaker: 'N', kind: '却下', quote: '見本の棚は二段の形にしない', reading: null, replaces: [], chat: null },
+  ]);
+  assert.deepEqual(result.requests.map(({ action, kind, madeAt, ids: all, consent }) => [action, kind, madeAt, all, consent]),
+    [['ingest', 'conversation', NOW, ['a', 'b'], undefined]]);
 });
 
-void test('日ごとに分け、古い日から並べ、日本時間のその日の 0 時を付ける', () => {
-  const { sources } = build([row('b', '見本の箱は青い色にする', { date: '2026-12-12', time: '21:55' }), row('a', '見本の棚は二段の形にする')]);
-  assert.deepEqual(sources.map(({ date, request }) => [date, request.recordedAt]), [
-    ['2026-12-10', Date.UTC(2026, 11, 9, 15)], ['2026-12-12', Date.UTC(2026, 11, 11, 15)],
-  ]);
-  assert.throws(() => build([row('x', '見本の箱は青い色にする', { date: '12/10' })]), /日付の形が違います: x/u);
+void test('ぶつかったままの論点は、両方とも渡さない', () => {
+  const rows = [row('a', '見本の箱は青い色にする'), row('b', '見本の箱は赤い色にする'), row('c', '見本の棚は二段の形にする')];
+  const result = build(rows, { links: [{ from: 'a', to: 'b', type: 'ぶつかる' }, { from: 'c', to: 'x', type: 'ぶつかる' }] });
+  assert.deepEqual(ids(result), ['c']);
+  assert.equal(result.counts.clash, 2);
 });
 
-void test('短すぎる・長すぎる・原文が無い論点を落とし、材料 1 件を上限の中に収める', () => {
-  const fill = (n) => Array.from({ length: n }, (_, i) => row(`p${i}`, `${i} 番目の見本`.padEnd(L.lineChars, '箱')));
+void test('新しい日から並べる。日付の形が違う物では止まる。渡す物が無くても、空の 1 件を作る', () => {
+  assert.deepEqual(ids(build([row('a', '見本の棚は二段の形にする'), row('b', '見本の箱は青い色にする', { date: '2026-12-12' })])), ['b', 'a']);
+  for (const date of ['12/10', '2026-02-30']) assert.throws(() => build([row('x', '見本の箱は青い色にする', { date })]), /日付の形が違います: x/u);
+  assert.deepEqual(build([]).requests.map(({ ids: all, points }) => [all, points]), [[[], []]]);
+});
+
+void test('短すぎる・長すぎる・原文が無い・長い番号が入った論点を落とし、1 回に渡す量と全部の数を上限に収める', () => {
   const edge = build([
     row('short', '箱'.repeat(L.statementMinChars - 1)), row('min', '箱'.repeat(L.statementMinChars)),
-    row('max', '箱'.repeat(L.lineChars)), row('long', '箱'.repeat(L.lineChars + 1)), row('none', null),
+    row('max', '箱'.repeat(P.quoteChars)), row('long', '箱'.repeat(P.quoteChars + 1)), row('none', null), row('phone', '見本の番号は 000-0000-0000 にする'),
   ]);
   assert.deepEqual(ids(edge), ['min', 'max']);
-  assert.deepEqual([edge.counts.tooShort, edge.counts.tooLong, edge.counts.noQuote], [1, 1, 1]);
+  assert.deepEqual([edge.counts.tooShort, edge.counts.tooLong, edge.counts.noQuote, edge.counts.notAllowed], [1, 1, 1, 1]);
 
-  const many = Array.from({ length: L.statementsPerSource + 1 }, (_, i) => row(`m${i}`, `見本の箱の番号は ${i} にする`));
-  assert.deepEqual(build(many).sources.map(({ points }) => points.length), [L.statementsPerSource, 1]);
-  for (const { sources } of [build(fill(30)), build(many)]) {
-    for (const { request } of sources) {
-      assert.ok(Array.from(request.body).length <= L.syncChars);
-      assert.ok(request.body.split('\n').length <= L.sourceLines);
-      assert.ok(Buffer.byteLength(JSON.stringify({ ...request, consent: true })) <= L.bodyBytes);
-    }
+  const many = build(Array.from({ length: L.statementsPerOwner + 1 }, (_, i) =>
+    row(`m${i}`, `${i} 番目の見本`.padEnd(i < 60 ? P.quoteChars : 20, '箱'), { date: i === 7 ? '2026-12-01' : '2026-12-10' })));
+  assert.equal(ids(many).length, L.statementsPerOwner);
+  assert.equal(many.counts.overLimit, 1);
+  assert.ok(!ids(many).includes('m7')); // 落とすのは、一番古い物。
+  for (const request of many.requests) {
+    assert.ok(request.points.length <= P.perRequest);
+    assert.deepEqual(request.ids, ids(many));
+    assert.ok(Buffer.byteLength(JSON.stringify({ ...request, consent: true, audience: Array(5).fill('0'.repeat(36)) })) <= L.bodyBytes);
   }
-  assert.equal(ids(build(fill(30))).length, 30);
 });
 
-void test('今の入口は、同意が付くまで断り、付いた後は「候補」で受け取る', async (t) => {
-  const quote = '私: 見本の箱は青い色にする';
-  const { sources: [{ request }] } = build([row('a', quote)]);
-  const w = bunshinWorld(t, { replies: [{ statements: [{ line: 1, quote: '見本の箱は青い色にする', kind: 'decision' }] }] });
+void test('入口は、同意が付くまで断り、付いた後は「分からない」の候補で、番号ごとに 1 行で受け取る', async (t) => {
+  const { requests: [request] } = build([row('a', '私: 見本の箱は青い色にする')]);
+  const w = bunshinWorld(t);
   assert.equal((await w.post({ action: 'create', consent: true })).status, 200);
   assert.equal((await w.post(request)).status, 400);
   const accepted = await w.post({ ...request, consent: true });
   assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
-  assert.deepEqual(accepted.body.ingest, { state: 'done', statements: 1, droppedLines: 0 });
-  assert.ok(request.recordedAt < NOW);
-  assert.deepEqual(w.rows('statements').map(({ state, said_at }) => [state, said_at]), [['candidate', request.recordedAt]]);
+  assert.deepEqual(accepted.body.ingest, { state: 'done', statements: 1, droppedLines: 0, points: { added: 1, updated: 0, removed: 0, left: 0 } });
+  assert.deepEqual(w.rows('statements').map(({ state, said_at }) => [state, said_at]), [['candidate', Date.UTC(2026, 11, 9, 15)]]);
+  assert.deepEqual(w.rows('statement_points').map(({ point_id, speaker }) => [point_id, speaker]), [['a', 'unknown']]);
+  assert.equal(w.prompts.length, 0);
 });
 
 void test('命令は、手元のファイルを書き、画面には件数だけを出す', (t) => {
@@ -128,9 +133,9 @@ void test('命令は、手元のファイルを書き、画面には件数だけ
   const result = run('--data', dir);
   assert.equal(result.status, 0, result.stderr);
   const out = path.join(dir, 'local/noah-bunshin-sources.json');
-  assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')).sources.map(({ request }) => request.body), [quote]);
+  assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')).requests.flatMap(({ points }) => points.map((point) => point.quote)), [quote]);
   assert.equal(statSync(out).mode & 0o777, 0o600);
-  assert.match(result.stdout, /材料 1 件（論点 1 件）/u);
+  assert.match(result.stdout, /論点 1 件（1 回に分けて渡す）/u);
   assert.ok(!(result.stdout + result.stderr).includes('見本の箱'));
 });
 

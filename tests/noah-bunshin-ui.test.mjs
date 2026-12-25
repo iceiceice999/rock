@@ -91,6 +91,54 @@ void test('candidate confirmation uses the statement id and revision', async () 
   assert.deepEqual(sent(ui), [{ action: 'statement.set', statementId: id, revision: 2, op: 'confirm' }]);
 });
 
+const batchOf = (n, conversation, day, extra = {}) => ({ id: id.slice(0, -2) + String(n).padStart(2, '0'), revision: n, text: `見本の言葉 ${n}`, kind: 'decision',
+  saidAt: now, batch: { conversation, day }, ...extra });
+
+void test('a whole conversation or day is confirmed with one press and only the unchecked word is refused', async () => {
+  const rows = [batchOf(11, 'c1', '2026-12-10', { reading: '見本の読み' }), batchOf(12, 'c1', '2026-12-11'), batchOf(13, 'c2', '2026-12-11')];
+  const single = { id, revision: 2, text: '1 つずつの文', kind: 'decision', saidAt: now, batch: null };
+  const { ui, page } = await mount(settings, { body: settingsView({ candidates: [...rows, single] }) }, settingsView({ candidates: [...rows, single] }));
+  assert.match(page.text(), /読み: 見本の読み/);
+  assert.equal(page.find('button').filter((node) => page.text(node) === '私の言葉です').length, 1); // 会話でない物だけ、1 つずつ。
+  const box = byLabel(page, '見本の言葉 12', 'input');
+  box.props.onChange({ target: { checked: false } });
+  page.render();
+  const ref = ({ id: key, revision }) => ({ id: key, revision });
+  await page.press(btn(page, '1 個とも、私の言葉です')); // 1 つ目の組 = 会話 c1（1 つ外した）。
+  await page.press(btn(page, '日付ごと'));
+  assert.match(page.text(), /の言葉（2 個）/);
+  await page.press(btn(page, '1 個とも、私の言葉です')); // 1 つ目の組 = 12-11（12 は外したまま）。
+  assert.deepEqual(sent(ui), [rows[0], rows[2]].map((row) => ({ action: 'statement.batch', confirm: [ref(row)], reject: [ref(rows[1])] })));
+});
+
+void test('the dictionary file is sent in order with the chosen pair and consent, and a wrong file is refused', async () => {
+  const requests = [1, 2].map((n) => ({ action: 'ingest', kind: 'conversation', madeAt: now, ids: ['p1', 'p2'], points: [{ id: 'p' + n }] }));
+  const mock = settingsView();
+  const { ui, page } = await mount(settings, { body: mock }, { ...mock, ingest: { state: 'done', statements: 1, droppedLines: 0, points: { added: 1, updated: 0, removed: 2, left: 0 } } });
+  const choose = async (text) => {
+    byLabel(page, '辞書から作ったファイル', 'input').props.onChange({ target: { files: [{ text: async () => text }] } });
+    await page.flush();
+    page.render();
+  };
+  await choose('{"requests":[]}');
+  assert.match(page.text(), /辞書のファイルを確認してください。/);
+  await choose(JSON.stringify({ madeAt: now, requests }));
+  assert.ok(btn(page, '辞書のファイルを分身に渡す').props.disabled); // 同意が付くまで押せない。
+  await check(page, '見本の相手');
+  await check(page, 'この録音・会話は、入っている人の同意がある物です。');
+  await page.press(btn(page, '辞書のファイルを分身に渡す'));
+  assert.deepEqual(sent(ui), requests.map((request) => ({ ...request, audience: [id], consent: true })));
+  assert.match(page.text(), /足した 2・直した 0・使わなくした 4・いっぱいで入らなかった 0/);
+});
+
+void test('a word from the dictionary cannot be withdrawn on the screen, only refused as not mine', async () => {
+  const word = { id, revision: 3, text: '辞書の見本の文', kind: 'decision', saidAt: now, freshness: 'fresh', audience: [], privateForced: false, dictionary: true };
+  const { ui, page } = await mount(settings, { body: settingsView({ statements: [word] }) }, settingsView());
+  assert.equal(btn(page, '取り下げる'), undefined);
+  await page.press(btn(page, '私の言葉ではない'));
+  assert.deepEqual(sent(ui), [{ action: 'statement.set', statementId: id, revision: 3, op: 'reject' }]);
+});
+
 void test('the two check types render the correct two or three answers', async () => {
   for (const [kind, labels, chosen, answer] of [
     ['aging', ['今も同じ', 'もう違う'], 'もう違う', 'gone'],

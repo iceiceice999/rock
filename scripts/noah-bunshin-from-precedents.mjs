@@ -1,38 +1,27 @@
 #!/usr/bin/env node
-// 発言の辞書から、分身（noah-bunshin）の最初の材料を作る（R-noah-proxy-04、W-noah-proxy-3）。
+// 発言の辞書から、分身（noah-bunshin）の写しに渡すファイルを作る（R-noah-proxy-04・10、W-noah-proxy-3）。
 //
 //   node --experimental-strip-types scripts/noah-bunshin-from-precedents.mjs [--data <data/precedents>] [--out <書く場所>]
 //
 // 手元のファイルを 1 つ書くだけで、どこへも送らない。送るのは、本人が画面で行う。画面には件数だけを出し、原文を出さない。
-// 書く物: { sources: [{ speaker: "unknown", date, points: [番号], request }] }
-// request は、入口（lib/noah-bunshin-api.ts）の action "ingest" の形。ただし、次の 2 つに気をつける。
-// - consent は入れない。材料を渡す同意は、本人が渡す時に付ける（付くまで、入口は断る）。
-// - 入口に「話し手」の欄は無い。kind "conversation"・onlyOwner false で、行の頭に名前の印が無い時に、行が「分からない」になる。
-//   その行の言葉は「候補」で止まり、本人が「私の言葉です」を押した物だけが使われる。
-//   「私:」「理由:」のように印と読まれる行には、頭に「1: 」を足す（足さないと、本人の言葉になるか、捨てられる）。
-// 日付は、その日の 0 時（日本時間）にそろえる。同じ日の食い違いは、分身が順番を決めずに本人に聞く。
+// 書く物: { madeAt, requests: [入口（lib/noah-bunshin-api.ts）の action "ingest" の、論点の形] }
+// - 論点 1 つが、分身の言葉 1 つになる。番号・日付・種類・原文・読み・置き換えの関係を、辞書のまま渡す。
+// - ids は、今の辞書から渡す番号の全部。入口は、ids に無い番号を、写しでも使わなくする。だから、辞書を直したら流し直して渡すだけでよい。
+// - madeAt は、このファイルを作った時刻。前に渡した物より古いファイルを、入口は断る。
+// - 話し手 N は、運営の 2 人のどちらかを分けていない。だから入口は「分からない」の候補で止め、本人が「私の言葉です」を押した物だけを使う。
+// - consent は入れない。材料を渡す同意と、見せる相手は、本人が画面で付ける（付くまで、入口は断る）。
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { bunshinParseLines, NOAH_BUNSHIN_LIMITS as L } from '../lib/noah-bunshin.ts';
+import { bunshinPointAllowed, bunshinPointKinds, bunshinPointTime, NOAH_BUNSHIN_LIMITS as L, NOAH_BUNSHIN_POINTS as P } from '../lib/noah-bunshin.ts';
 
-const KINDS = new Set(['決定', '指示', '却下']);
 const chars = (text) => Array.from(text).length;
+const tidy = (text) => text.replace(/\s+/gu, ' ').trim();
 
-/** 1 つの論点を、話し手が「分からない」の 1 行にする。できない時は null。 */
-function unknownLine(quote) {
-  const text = quote.replace(/\s+/gu, ' ').trim();
-  for (const line of [text, `1: ${text}`]) {
-    const { lines } = bunshinParseLines(line, false);
-    if (lines.length === 1 && lines[0].speaker === 'unknown' && lines[0].text === line) return line;
-  }
-  return null;
-}
-
-/** 辞書の行（公開の版・手元の原文・関係・行き先）から、材料と件数を作る。 */
-export function bunshinSourcesFromPrecedents({ points, local, links, dispositions }) {
+/** 辞書の行（公開の版・手元の原文・関係・行き先）から、入口へ渡す形と件数を作る。 */
+export function bunshinRequestsFromPrecedents({ points, local, links, dispositions, madeAt }) {
   const full = new Map(local.map((row) => [row.id, row]));
   const dates = new Map(points.map((point) => [point.id, point.date]));
   const replaced = new Map(); // 古い論点 → 新しい論点の番号
@@ -43,41 +32,47 @@ export function bunshinSourcesFromPrecedents({ points, local, links, disposition
   const isOld = (point) => replaced.has(point.id) ||
     (replaced.get(point.dupOf) ?? []).some((by) => !(point.date > dates.get(by)));
 
-  const counts = { selected: 0, private: 0, replaced: 0, noQuote: 0, tooShort: 0, tooLong: 0 };
+  const counts = { selected: 0, private: 0, replaced: 0, clash: 0, noQuote: 0, tooShort: 0, tooLong: 0, notAllowed: 0, overLimit: 0 };
   const picked = [];
   for (const point of points) {
-    if (point.speaker !== 'N' || !KINDS.has(point.kind)) continue;
+    if (point.speaker !== 'N' || !Object.hasOwn(bunshinPointKinds, point.kind)) continue;
     const row = full.get(point.id);
-    const quote = point.quote ?? row?.quote;
+    const raw = row?.quote ?? point.quote; // 原文の正本は、手元の版。
     if (point.private || row?.private) { counts.private++; continue; }
     if (isOld(point)) { counts.replaced++; continue; }
-    if (typeof quote !== 'string' || !quote.trim()) { counts.noQuote++; continue; }
-    if (chars(quote.trim()) < L.statementMinChars) { counts.tooShort++; continue; }
-    const text = unknownLine(quote);
-    // 長い行は切らない。途中で切ると「しない」が落ちて、意味が逆になる事がある。
-    if (!text || chars(text) > L.lineChars) { counts.tooLong++; continue; }
-    const recordedAt = Date.parse(`${point.date}T00:00:00+09:00`);
-    if (!/^\d{4}-\d{2}-\d{2}$/u.test(point.date) || !Number.isSafeInteger(recordedAt)) throw new Error(`日付の形が違います: ${point.id}`);
-    picked.push({ id: point.id, date: point.date, recordedAt, text });
-    counts.selected++;
+    if (typeof raw !== 'string' || !raw.trim()) { counts.noQuote++; continue; }
+    const quote = tidy(raw);
+    if (chars(quote) < L.statementMinChars) { counts.tooShort++; continue; }
+    // 長い文は切らない。途中で切ると「しない」が落ちて、意味が逆になる事がある。
+    if (chars(quote) > P.quoteChars) { counts.tooLong++; continue; }
+    if (!bunshinPointAllowed(quote)) { counts.notAllowed++; continue; }
+    if (bunshinPointTime(point.date) === null) throw new Error(`日付の形が違います: ${point.id}`);
+    const reading = tidy(row?.reading ?? point.reading ?? '');
+    const replaces = [...new Set([...replaced].flatMap(([old, by]) => by.includes(point.id) ? [old] : []))].slice(0, 20);
+    picked.push({ id: point.id, date: point.date, speaker: 'N', kind: point.kind, quote,
+      reading: reading && chars(reading) <= P.readingChars ? reading : null, replaces, chat: point.source?.chat ?? null });
   }
-  picked.sort((a, b) => a.recordedAt - b.recordedAt); // 同じ日の中は、辞書の順のまま
+  // ぶつかったまま決まっていない論点は、両方とも渡さない。分身は、辞書の言葉どうしを比べないため。
+  const chosen = new Set(picked.map(({ id }) => id));
+  const clash = new Set(links.flatMap((link) => link.type === 'ぶつかる' && chosen.has(link.from) && chosen.has(link.to) ? [link.from, link.to] : []));
+  counts.clash = clash.size;
+  // 新しい日から渡す。同じ日の中は、辞書の順のまま。入る数を超える分は、古い方を落とす。
+  const kept = picked.filter(({ id }) => !clash.has(id)).sort((a, b) => b.date < a.date ? -1 : Number(b.date > a.date));
+  counts.overLimit = Math.max(0, kept.length - L.statementsPerOwner);
+  kept.length -= counts.overLimit;
+  counts.selected = kept.length;
 
-  // 材料 1 件は、1 日の分。渡したその場で読み終わる長さ（syncChars）と、1 件から取る言葉の数で分ける。
-  const sources = [];
-  let size = 0;
-  for (const { id, date, recordedAt, text } of picked) {
-    let last = sources.at(-1);
-    if (last?.date !== date || last.points.length >= L.statementsPerSource || size + 1 + chars(text) > L.syncChars) {
-      last = { speaker: 'unknown', date, points: [], request: { action: 'ingest', kind: 'conversation', onlyOwner: false, body: '', recordedAt, audience: [] } };
-      sources.push(last);
-      size = 0;
-    }
-    last.request.body += (last.points.length ? '\n' : '') + text;
-    last.points.push(id);
-    size += 1 + chars(text);
+  const ids = kept.map(({ id }) => id);
+  const make = () => ({ action: 'ingest', kind: 'conversation', madeAt, ids, points: [] });
+  // 渡す論点が 0 でも、1 件は作る（辞書から全部消えた事を、写しに伝えるため）。
+  const requests = [make()];
+  const size = (value) => Buffer.byteLength(JSON.stringify(value));
+  for (const point of kept) {
+    let last = requests.at(-1);
+    if (last.points.length && (last.points.length >= P.perRequest || size(last) + size(point) + 1 > P.requestBytes)) requests.push(last = make());
+    last.points.push(point);
   }
-  return { sources, counts };
+  return { madeAt, requests, counts };
 }
 
 function readRows(file) {
@@ -105,15 +100,14 @@ export function main(args, log = console.log) {
   const out = path.resolve(values.out ?? path.join(data, 'local/noah-bunshin-sources.json'));
   const inputs = ['points.jsonl', 'local/points.full.jsonl', 'links.jsonl', 'dispositions.jsonl'].map((name) => path.join(data, name));
   const [points, local, links, dispositions] = inputs.map(readRows);
-  const { sources, counts } = bunshinSourcesFromPrecedents({ points, local, links, dispositions });
+  const { madeAt, requests, counts } = bunshinRequestsFromPrecedents({ points, local, links, dispositions, madeAt: Date.now() });
   if (existsSync(out) && inputs.some((file) => realpathSync(file) === realpathSync(out))) throw new Error('辞書そのものには書きません。');
   assertOutsideGit(out);
   mkdirSync(path.dirname(out), { recursive: true });
-  writeFileSync(out, JSON.stringify({ sources }, null, 2) + '\n', { mode: 0o600 });
+  writeFileSync(out, JSON.stringify({ madeAt, requests }, null, 2) + '\n', { mode: 0o600 });
   chmodSync(out, 0o600);
   log(`書きました: ${out}`);
-  log(`材料 ${sources.length} 件（論点 ${counts.selected} 件）。渡さない論点: 公開しない ${counts.private}・置き換えられた ${counts.replaced}・原文が無い ${counts.noQuote}・短すぎる ${counts.tooShort}・長すぎる ${counts.tooLong}`);
-  if (counts.selected > L.statementsPerOwner) log(`注意: 分身が持てる言葉は ${L.statementsPerOwner} 個までです。全部は入りません。`);
+  log(`論点 ${counts.selected} 件（${requests.length} 回に分けて渡す）。渡さない論点: 公開しない ${counts.private}・置き換えられた ${counts.replaced}・ぶつかったまま ${counts.clash}・原文が無い ${counts.noQuote}・短すぎる ${counts.tooShort}・長すぎる ${counts.tooLong}・連絡先や長い番号が入っている ${counts.notAllowed}・入る数（${L.statementsPerOwner}）を超えた古い物 ${counts.overLimit}`);
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

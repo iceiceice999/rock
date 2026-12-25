@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 371,
+    "tableCount": 373,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 294,
+    "tableCount": 296,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -120,9 +120,11 @@
       "noah_bunshin_model_days",
       "noah_bunshin_owners",
       "noah_bunshin_pairs",
+      "noah_bunshin_question_askers",
       "noah_bunshin_questions",
       "noah_bunshin_source_claims",
       "noah_bunshin_sources",
+      "noah_bunshin_statement_points",
       "noah_bunshin_statements",
       "noah_cabin_listings",
       "noah_cabin_series",
@@ -431,9 +433,11 @@
           "noah_bunshin_model_days",
           "noah_bunshin_owners",
           "noah_bunshin_pairs",
+          "noah_bunshin_question_askers",
           "noah_bunshin_questions",
           "noah_bunshin_source_claims",
           "noah_bunshin_sources",
+          "noah_bunshin_statement_points",
           "noah_bunshin_statements",
           "noah_cabin_listings",
           "noah_cabin_series",
@@ -604,7 +608,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 216
+        "tableCount": 218
       },
       {
         "id": "marketplace",
@@ -777,9 +781,11 @@
         "noah_bunshin_model_days",
         "noah_bunshin_owners",
         "noah_bunshin_pairs",
+        "noah_bunshin_question_askers",
         "noah_bunshin_questions",
         "noah_bunshin_source_claims",
         "noah_bunshin_sources",
+        "noah_bunshin_statement_points",
         "noah_bunshin_statements",
         "noah_cabin_listings",
         "noah_cabin_series",
@@ -973,7 +979,7 @@
         "work_jobs"
       ],
       "expectedAppliedThrough": "0103_noah_bunshin_scale.sql",
-      "tableCount": 294,
+      "tableCount": 296,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

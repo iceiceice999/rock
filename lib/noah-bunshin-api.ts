@@ -4,13 +4,14 @@ import { sha256Hex } from './noah-connect-requirements.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import {
-  bunshinApplyRelation, bunshinCanOpen, bunshinFreshness, bunshinGateTopics, bunshinRate, bunshinProvisionalTopics, bunshinKinds, bunshinLag, bunshinOverlap, bunshinParseLines, bunshinPickCheck,
-  bunshinPrivate, bunshinQuoteAllowed, NOAH_BUNSHIN_CONSENT_VERSION, NOAH_BUNSHIN_LIMITS as L,
+  bunshinApplyRelation, bunshinCanOpen, bunshinFreshness, bunshinGateTopics, bunshinRate, bunshinProvisionalTopics, bunshinJapanDay, bunshinKinds, bunshinLag, bunshinOverlap, bunshinParseLines, bunshinPickCheck,
+  bunshinPrivate, bunshinQuoteAllowed, bunshinWordsUntil, NOAH_BUNSHIN_CONSENT_VERSION, NOAH_BUNSHIN_LIMITS as L,
   type BunshinGateTopic, type BunshinLine, type BunshinSourceKind, type BunshinStatementKind,
 } from './noah-bunshin.ts';
 import { bunshinExtract, bunshinRelate, type BunshinGenerate } from './noah-bunshin-model.ts';
 import { NOAH_BUNSHIN_INTAKE as INTAKE } from './noah-bunshin-intake.ts';
 import { bunshinCanOpenEarly, bunshinOpenedEarly } from './noah-bunshin-early.ts';
+import { createBunshinPoints } from './noah-bunshin-points.ts';
 import { createBunshinShadow } from './noah-bunshin-shadow.ts';
 import { BunshinBudgetOut, bunshinBudgetDay, bunshinBudgeted, bunshinNullWhenOut, type BunshinBudgetTurn } from './noah-bunshin-budget.ts';
 import { NOAH_BUNSHIN_CLOUD_LIMITS } from './noah-cloud-contract.ts';
@@ -26,10 +27,11 @@ export type NoahBunshinDeps = {
 const keys = {
   create: ['consent'], settings: ['minRate', 'answerDecided', 'answerProvisional', 'revokeWindowMs', 'revision'], rest: ['revision'], wake: ['revision'],
   invite: ['label'], accept: ['code', 'label'], 'pair.end': ['pairId', 'revision'],
-  ingest: ['kind', 'onlyOwner', 'givenKind', 'body', 'recordedAt', 'audience', 'consent'],
+  ingest: ['kind', 'onlyOwner', 'givenKind', 'body', 'recordedAt', 'audience', 'consent', 'madeAt', 'ids', 'points'],
+  'statement.batch': ['confirm', 'reject'],
   'statement.set': ['statementId', 'op', 'audience', 'allowPrivate', 'revision'],
   'check.answer': ['checkId', 'answer', 'revision'], 'check.next': [],
-  ask: ['pairId', 'topic', 'question', 'undo', 'reversible'],
+  ask: ['pairId', 'topic', 'question', 'undo', 'reversible', 'askerKind'],
   verdict: ['questionId', 'verdict', 'note', 'revision'], withdraw: ['questionId', 'revision'],
   undo: ['questionId', 'result', 'note', 'revision'],
   gate: ['topic', 'which', 'open', 'early', 'revision'], seen: ['questionIds'], panic: ['revision'],
@@ -66,6 +68,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
   const newCode = deps.code ?? (() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(''));
   const shadow = createBunshinShadow({ store, cipher, generate, uuid, notify, compare: compareNew, answerOpen, provisionalOpen });
+  const points = createBunshinPoints({ store, cipher, uuid });
   const textOf = (row: BunshinStatement) => row.text_cipher
     ? cipher.open<string>(row.owner_id, 'statement:' + row.id, row.text_cipher) : Promise.resolve('');
 
@@ -82,14 +85,17 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   }
 
   async function compareNew(owner: string, time: number, budget: BunshinBudgetTurn = { out: false }) {
+    await points.activate(owner, time);
     const rows = await store.statements(owner);
     const pending = rows.filter(({ state }) => state === 'new').reverse();
+    const listed = new Set(pending.length ? (await store.points(owner)).map(({ statement_id }) => statement_id) : []);
     for (const row of pending) {
       const available = await store.statements(owner);
       const fresh = available.find(({ id, state }) => id === row.id && state === 'new');
       if (!fresh) continue;
       const text = await textOf(fresh);
-      const comparable = available.filter(({ id, state }) => id !== row.id && (state === 'active' || state === 'held'));
+      // 辞書の言葉どうしは比べない。どちらが新しいかは、辞書の「置き換える」が決めている（R-noah-proxy-10）。
+      const comparable = available.filter(({ id, state }) => id !== row.id && (state === 'active' || state === 'held') && !(listed.has(row.id) && listed.has(id)));
       const related = (await Promise.all(comparable.map(async (old) => {
         const oldText = await textOf(old);
         return { old, text: oldText, overlap: bunshinOverlap(text, oldText) };
@@ -224,13 +230,19 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     if (!settings) return { open: true, ownerScope, limits, pairs, asked, me: null };
     const isFrozen = settings.state === 'frozen';
     const found = !isFrozen ? await store.statements(owner) : [];
+    const listed = new Map((isFrozen ? [] : await store.points(owner)).map((row) => [row.statement_id, row]));
+    const batchable = isFrozen ? new Set<string>() : await store.batchable(owner);
     const summary = await Promise.all((isFrozen ? [] : await store.recent(owner)).map(async (row) => ({
       id: row.id, text: await textOf(row), kind: row.kind, state: row.state, saidAt: row.said_at,
       freshness: bunshinFreshness(row.kind, row.said_at, row.confirmed_at, time),
-      audience: list(row.audience), privateForced: row.private_forced === 1, revision: row.revision,
+      audience: list(row.audience), privateForced: row.private_forced === 1, dictionary: listed.has(row.id), revision: row.revision,
     })));
-    const candidates = await Promise.all(found.filter(({ state }) => state === 'candidate').slice(0, L.listRows).map(async (row) =>
-      ({ id: row.id, text: await textOf(row), kind: row.kind, saidAt: row.said_at, revision: row.revision })));
+    // まとめて押せる候補は、見ないまま押す事が無いように、全部を返す。1 つずつの候補は、今までどおり 30 件まで。
+    const waiting = found.filter(({ state }) => state === 'candidate');
+    const single = waiting.filter(({ id }) => !batchable.has(id)).slice(0, L.listRows);
+    const candidates = await Promise.all([...waiting.filter(({ id }) => batchable.has(id)), ...single].map(async (row) =>
+      ({ id: row.id, text: await textOf(row), reading: await points.readingOf(listed.get(row.id)), kind: row.kind, saidAt: row.said_at, revision: row.revision,
+        batch: batchable.has(row.id) ? { conversation: row.source_id, day: bunshinJapanDay(row.said_at) } : null })));
     const check = !isFrozen ? await store.check(owner) : null;
     const one = check && found.find(({ id }) => id === check.statement_id);
     const two = check?.other_id ? found.find(({ id }) => id === check.other_id) : null;
@@ -258,14 +270,23 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
         aging: found.filter((row) => row.state === 'active' && bunshinFreshness(row.kind, row.said_at, row.confirmed_at, time) === 'aging').length,
         stale: found.filter((row) => row.state === 'active' && bunshinFreshness(row.kind, row.said_at, row.confirmed_at, time) === 'stale').length,
       },
-      candidates, statements: summary,
+      wordsUntil: bunshinWordsUntil(found), candidates, statements: summary,
       check: check && one ? { id: check.id, kind: check.kind, text: await textOf(one), saidAt: one.said_at, otherText: two ? await textOf(two) : null,
         otherSaidAt: two?.said_at ?? null, revision: check.revision } : null,
       lag: bunshinLag(!isFrozen ? await store.history(owner) : []), lastSource: last && sourceView(last),
     } };
   }
 
+  // 発言の辞書の論点を、写しに合わせる形の ingest（W-noah-proxy-3）。ほかの形の欄とは混ぜない。
+  async function ingestPoints(settings: BunshinOwner, input: Record<string, unknown>, time: number) {
+    if (input.kind !== 'conversation' || input.consent !== true || ['onlyOwner', 'givenKind', 'body', 'recordedAt'].some((key) => input[key] !== undefined)) fail('材料と同意を確認してください。');
+    const result = await points.sync(settings, input, await audienceOf(input.audience ?? [], settings.owner_id, time), time);
+    await compareNew(settings.owner_id, time).catch(() => undefined);
+    return result;
+  }
+
   async function ingest(owner: string, input: Record<string, unknown>, time: number) {
+    if (input.madeAt !== undefined || input.ids !== undefined) fail('材料と同意を確認してください。');
     if (!['typed', 'transcript', 'conversation'].includes(input.kind as string) || input.consent !== true ||
       typeof input.body !== 'string' || (input.onlyOwner !== undefined && typeof input.onlyOwner !== 'boolean')) fail('材料と同意を確認してください。');
     const body = input.body as string;
@@ -309,15 +330,18 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     const row = await store.statement(asId(input.statementId), owner);
     if (!row) return notFound();
     if (row.revision !== input.revision || !row.text_cipher) return changed();
+    const point = await store.point(row.id, owner);
     let fields: BunshinPut['fields'];
     switch (input.op) {
       case 'confirm':
         if (row.state !== 'candidate') return changed();
-        fields = { state: 'new', confirmed_at: time }; break;
+        fields = { state: 'new' }; break; // 言った人を確かめただけなので、新しさは言った日から数える（R-noah-proxy-11）。
       case 'reject':
-        if (row.state !== 'candidate') return changed();
-        fields = { state: 'rejected', text_cipher: null }; break;
+        // 辞書の言葉は、確かめた後でも「自分の言葉ではない」と言える。文を直す・消す口ではない。
+        if (row.state !== 'candidate' && !point) return changed();
+        fields = { state: 'rejected', text_cipher: null, other_id: null }; break;
       case 'withdraw':
+        if (point) return fail('辞書から来た言葉は、辞書の側で直してください。', 409);
         fields = { state: 'withdrawn', text_cipher: null, other_id: null }; break;
       case 'share':
         if (input.allowPrivate !== undefined && typeof input.allowPrivate !== 'boolean') fail('見せる相手を確認してください。');
@@ -326,8 +350,10 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
         break;
       default: return fail('操作を確認してください。');
     }
-    const related = row.state === 'held' && input.op === 'withdraw' && row.other_id ? await store.statement(row.other_id, owner) : null;
+    const related = row.state === 'held' && (input.op === 'withdraw' || input.op === 'reject') && row.other_id ? await store.statement(row.other_id, owner) : null;
     const puts = [updateStatement(row, time, fields)];
+    if (point && (input.op === 'confirm' || input.op === 'reject')) puts.push({ table: 'statement_points', where: { statement_id: row.id, owner_id: owner },
+      fields: input.op === 'confirm' ? { speaker: 'owner', updated_at: time } : { speaker: 'other', reading_cipher: null, updated_at: time } });
     const guards = [{ table: 'statements' as const, where: statementGuard(row) }];
     if (related?.state === 'held' && related.other_id === row.id) {
       puts.push(updateStatement(related, time, { state: 'new', other_id: null }));
@@ -350,7 +376,9 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     if (typeof answer !== 'string' || !accepted.includes(answer)) return fail('答えを確認してください。');
     if (check.kind === 'aging' && row.state !== 'active') return changed();
     const active = (item: BunshinStatement) => updateStatement(item, time, { state: 'active', confirmed_at: time, usable_at: time, other_id: null });
-    const discard = (item: BunshinStatement, keep: boolean) => updateStatement(item, time, { state: keep ? 'superseded' : 'withdrawn', other_id: null, text_cipher: keep ? item.text_cipher : null });
+    // 辞書から来た言葉は、ここで文を消さない。使わない印だけを付ける（文を直す・消すのは辞書の側）。
+    const listed = new Set((await store.points(owner)).map(({ statement_id }) => statement_id));
+    const discard = (item: BunshinStatement, replaced: boolean, keep = replaced || listed.has(item.id)) => updateStatement(item, time, { state: keep ? 'superseded' : 'withdrawn', other_id: null, text_cipher: keep ? item.text_cipher : null });
     const puts: BunshinPut[] = [active(row)];
     if (check.kind === 'aging' && answer === 'gone') puts[0] = discard(row, false);
     if (other) {
@@ -468,14 +496,14 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
       return fail('当たりの線に届いていません。', 409);
     }
     const ownerGuard = { table: 'owners' as const, where: { owner_id: row.owner_id, revision: row.revision } };
-    // 自動で閉じた印は、本人が閉じ直しても残す（消すと、早く開ける道が通ってしまう）。割合で開けた時だけ消える。
+    // 自動で閉じた印は、本人が閉じ直しても残す（消すと、初めから開ける道が通ってしまう）。割合で開けた時だけ消える。
     const autoReason = which === 'provisional' && gate?.provisional_closed_reason !== 'owner' ? gate?.provisional_closed_reason : null;
     const fields = { [which + '_open']: Number(input.open), [which + '_closed_reason']: input.open ? null : autoReason ?? 'owner', updated_at: time };
     const where = gate && { owner_id: row.owner_id, topic, revision: gate.revision };
     const put: BunshinPut = where ? { table: 'gates', where, fields: { ...fields, revision: where.revision + 1 } }
       : { table: 'gates', fields: { ...fields, owner_id: row.owner_id, topic } };
     const puts = [put], guards: NonNullable<Parameters<typeof store.atomic>[1]> = where ? [ownerGuard, { table: 'gates', where }] : [ownerGuard];
-    // 開けた理由。閉じた時は変えない（閉じている間は使わない）。割合で開けた時は、早く開けた印を消す。
+    // 開けた理由。閉じた時は変えない（閉じている間は使わない）。割合で開けた時は、初めから開けた印を消す。
     if (early || (input.open && bunshinOpenedEarly(opening))) {
       const reason = { opened_by: early ? 'owner_early' : 'rate', opened_at: time };
       const openingWhere = opening && { owner_id: row.owner_id, topic, opened_by: opening.opened_by };
@@ -531,7 +559,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
       if (typeof action !== 'string' || !Object.hasOwn(keys, action) ||
         Object.keys(input).some((key) => key !== 'action' && !(keys[action] as readonly string[]).includes(key))) return fail('操作と項目を確認してください。');
       let inviteCode: string | undefined;
-      let result: Awaited<ReturnType<typeof ingest>> | undefined;
+      let result: Awaited<ReturnType<typeof ingest>> | Awaited<ReturnType<typeof ingestPoints>> | undefined;
       let asked: Awaited<ReturnType<typeof shadow.ask>> | undefined;
       if (action === 'ask') asked = await shadow.ask(owner, asId(input.pairId), input, time);
       else if (action === 'verdict') await shadow.verdict(owner, asId(input.questionId), input, time);
@@ -552,7 +580,11 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
         if (state.state === 'frozen') return changed();
         switch (action) {
           case 'invite': inviteCode = await invitation(owner, input, time); break;
-          case 'ingest': result = await ingest(owner, input, time); break;
+          case 'ingest': result = input.points === undefined ? await ingest(owner, input, time) : await ingestPoints(state, input, time); break;
+          case 'statement.batch':
+            await points.settle(state, input, time);
+            await compareNew(owner, time).catch(() => undefined);
+            break;
           case 'statement.set': await statementEdit(owner, input, time); break;
           case 'check.answer': await checkAnswer(owner, input, time); break;
           case 'check.next': await checkNext(owner, time, false); break;

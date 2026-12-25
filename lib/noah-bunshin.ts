@@ -67,12 +67,31 @@ export function bunshinParseLines(body: string, onlyOwner: boolean): { lines: Bu
   return { lines, dropped };
 }
 
-export function bunshinQuoteAllowed(quote: string): boolean {
+export function bunshinQuoteAllowed(quote: string, maxChars: number = NOAH_BUNSHIN_LIMITS.statementChars): boolean {
   const length = Array.from(quote).length;
   const normalized = quote.normalize('NFKC').toLowerCase();
-  return length >= NOAH_BUNSHIN_LIMITS.statementMinChars && length <= NOAH_BUNSHIN_LIMITS.statementChars
+  return length >= NOAH_BUNSHIN_LIMITS.statementMinChars && length <= maxChars
     && !/@|https?:\/\//u.test(normalized) && !/\d{6,}/u.test(normalized.replace(/[\s\p{Pd}]/gu, ''));
 }
+
+// 発言の辞書の論点（W-noah-proxy-3、R-noah-proxy-10）。渡す道具と入口が、同じ決まりで見る。数は候補。
+export const NOAH_BUNSHIN_POINTS = { perRequest: 40, quoteChars: 700, readingChars: 400, requestBytes: 48_000 } as const;
+export const bunshinPointKinds = {
+  決定: { point: 'decision', statement: 'decision' }, 指示: { point: 'instruction', statement: 'decision' }, 却下: { point: 'rejection', statement: 'boundary' },
+} as const;
+export type BunshinPoint = {
+  id: string; date: string; speaker: 'N'; kind: keyof typeof bunshinPointKinds; quote: string; reading: string | null; replaces: string[]; chat: string | null;
+};
+/** 論点の原文を、そのまま 1 つの言葉にしてよいか。連絡先・長い番号は、言葉の引用と同じ決まりで断る。 */
+export function bunshinPointAllowed(quote: string): boolean {
+  return bunshinQuoteAllowed(quote, NOAH_BUNSHIN_POINTS.quoteChars);
+}
+/** 論点の日付の、日本時間の 0 時。日付でない物は null。 */
+export function bunshinPointTime(date: string): number | null {
+  const time = /^\d{4}-\d{2}-\d{2}$/u.test(date) ? Date.parse(date + 'T00:00:00+09:00') : NaN;
+  return Number.isSafeInteger(time) && bunshinJapanDay(time) === date ? time : null;
+}
+export const bunshinJapanDay = (time: number) => new Date(time + 9 * hour).toISOString().slice(0, 10);
 
 export function bunshinPrivate(text: string): boolean {
   return /病|薬|診断|通院|体調|家族|親|恋|結婚|離婚|借金|年収|給料|貯金|宗教|パスワード|暗証/u.test(text.normalize('NFKC'));
@@ -82,6 +101,13 @@ export function bunshinFreshness(kind: BunshinStatementKind, saidAt: number, con
   const [fresh, aging] = kind === 'preference' ? NOAH_BUNSHIN_LIMITS.freshDaysPreference : NOAH_BUNSHIN_LIMITS.freshDays;
   const elapsed = now - (confirmedAt ?? saidAt);
   return elapsed <= fresh * day ? 'fresh' : elapsed <= aging * day ? 'aging' : 'stale';
+}
+
+/** 取り込んだ言葉のうち、一番新しい「言った日」。相手ごとの返事では、その相手に使ってよい言葉だけを数える（R-noah-proxy-04）。 */
+export function bunshinWordsUntil(words: { state: string; private_forced: number; audience: string; said_at: number }[], pairId?: string): number | null {
+  const usable = words.filter((row) => row.state === 'active' && !row.private_forced &&
+    (pairId === undefined || (JSON.parse(row.audience) as string[]).includes(pairId)));
+  return usable.length ? Math.max(...usable.map((row) => row.said_at)) : null;
 }
 
 export function bunshinApplyRelation(input: {

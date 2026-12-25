@@ -1,6 +1,6 @@
--- Noah: 分身の足し（審議 noah-proxy の W-noah-proxy-4・5・7。docs/precedents/rulings/noah-proxy.md）。
+-- Noah: 分身の足し（審議 noah-proxy の W-noah-proxy-2・3・4・5・7。docs/precedents/rulings/noah-proxy.md）。
 -- 表を足すだけ。既存の表（0099 の noah_bunshin_*）は変えない。何も入っていない DB に 2 回流しても、定義は変わらない。
--- 文は 1 つも置かない（番号・時刻・数・決まった印だけ）。
+-- 文は、暗号の列（*_cipher）にだけ置く。ほかは、番号・時刻・数・決まった印だけ。
 -- 本番 D1 への適用は、AGENTS.md §6 の「足す migration」の手順で行う。設定（NOAH_BUNSHIN*）は閉じたまま。
 
 -- 取り込みの印（W-4）。同じ材料を 2 つの合図が同時に取らないよう、取る時に期限つきの印を 1 文で付ける。
@@ -29,3 +29,26 @@ CREATE TABLE IF NOT EXISTS noah_bunshin_gate_openings (
   opened_at INTEGER NOT NULL,
   PRIMARY KEY (owner_id, topic)
 );
+--> statement-breakpoint
+-- 聞いた物が人か Agent か（W-2）。質問 1 つに 1 行。今、入口が受けるのは person だけ。行が無い質問は person として扱う。
+CREATE TABLE IF NOT EXISTS noah_bunshin_question_askers (
+  question_id TEXT PRIMARY KEY NOT NULL CHECK (length(question_id) = 36),
+  asker_kind TEXT NOT NULL CHECK (asker_kind IN ('person', 'agent'))
+);
+--> statement-breakpoint
+-- 言葉の行（noah_bunshin_statements）の欄の足し（W-3。R-noah-proxy-10）。発言の辞書の論点の形のうち、0099 に無い欄だけを、言葉の行の id につなげて置く。
+-- 日付・原文は、言葉の行の said_at・text_cipher。読みは暗号。番号は、本人ごとに 1 つだけ。
+-- 辞書で文が変わると、新しい言葉の行を作って statement_id をつなぎ替える（前の行は文を消して withdrawn）。
+CREATE TABLE IF NOT EXISTS noah_bunshin_statement_points (
+  statement_id TEXT PRIMARY KEY NOT NULL CHECK (length(statement_id) = 36),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 200),
+  point_id TEXT NOT NULL CHECK (length(point_id) BETWEEN 1 AND 100),
+  speaker TEXT NOT NULL DEFAULT 'unknown' CHECK (speaker IN ('unknown', 'owner', 'other')),
+  point_kind TEXT NOT NULL CHECK (point_kind IN ('decision', 'instruction', 'rejection')),
+  reading_cipher TEXT CHECK (reading_cipher IS NULL OR length(reading_cipher) <= 8192),
+  replaces TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(replaces) AND json_type(replaces) = 'array'),
+  made_at INTEGER NOT NULL CHECK (made_at >= 0),
+  updated_at INTEGER NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_bunshin_statement_points_point ON noah_bunshin_statement_points(owner_id, point_id);

@@ -4966,7 +4966,7 @@ export const noahBunshinChecks = sqliteTable('noah_bunshin_checks', {
   check('noah_bunshin_checks_rule_12', sql`(state = 'answered') = (answer IS NOT NULL)`),
 ]);
 
-// 分身の足し（取り込みの印・モデルの回数・仮の OK を開けた理由）。文は置かない。DDL は drizzle/0103_noah_bunshin_scale.sql。
+// 分身の足し（取り込みの印・モデルの回数・仮の OK を開けた理由・聞いた物の種類・辞書の論点の欄）。文は暗号の列にだけ置く。DDL は drizzle/0103_noah_bunshin_scale.sql。
 export const noahBunshinSourceClaims = sqliteTable('noah_bunshin_source_claims', {
   sourceId: text('source_id').primaryKey().notNull(),
   claimUntil: integer('claim_until').notNull(),
@@ -4996,6 +4996,36 @@ export const noahBunshinGateOpenings = sqliteTable('noah_bunshin_gate_openings',
   check('noah_bunshin_gate_openings_rule_1', sql`length(owner_id) BETWEEN 1 AND 200`),
   check('noah_bunshin_gate_openings_rule_2', sql`topic IN ('work', 'plan')`),
   check('noah_bunshin_gate_openings_rule_3', sql`opened_by IN ('rate', 'owner_early')`),
+]);
+
+export const noahBunshinQuestionAskers = sqliteTable('noah_bunshin_question_askers', {
+  questionId: text('question_id').primaryKey().notNull(),
+  askerKind: text('asker_kind').notNull(),
+}, () => [
+  check('noah_bunshin_question_askers_rule_1', sql`length(question_id) = 36`),
+  check('noah_bunshin_question_askers_rule_2', sql`asker_kind IN ('person', 'agent')`),
+]);
+
+export const noahBunshinStatementPoints = sqliteTable('noah_bunshin_statement_points', {
+  statementId: text('statement_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  pointId: text('point_id').notNull(),
+  speaker: text('speaker').notNull().default('unknown'),
+  pointKind: text('point_kind').notNull(),
+  readingCipher: text('reading_cipher'),
+  replaces: text('replaces').notNull().default('[]'),
+  madeAt: integer('made_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_bunshin_statement_points_point').on(t.ownerId, t.pointId),
+  check('noah_bunshin_statement_points_rule_1', sql`length(statement_id) = 36`),
+  check('noah_bunshin_statement_points_rule_2', sql`length(owner_id) BETWEEN 1 AND 200`),
+  check('noah_bunshin_statement_points_rule_3', sql`length(point_id) BETWEEN 1 AND 100`),
+  check('noah_bunshin_statement_points_rule_4', sql`speaker IN ('unknown', 'owner', 'other')`),
+  check('noah_bunshin_statement_points_rule_5', sql`point_kind IN ('decision', 'instruction', 'rejection')`),
+  check('noah_bunshin_statement_points_rule_6', sql`reading_cipher IS NULL OR length(reading_cipher) <= 8192`),
+  check('noah_bunshin_statement_points_rule_7', sql`json_valid(replaces) AND json_type(replaces) = 'array'`),
+  check('noah_bunshin_statement_points_rule_8', sql`made_at >= 0`),
 ]);
 
 // 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0102_noah_income_evidence.sql。

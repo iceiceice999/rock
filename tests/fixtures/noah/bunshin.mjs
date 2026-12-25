@@ -8,7 +8,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../../../lib/owner-intent.ts'
 import { d1 } from './sns.mjs';
 
 export const ddl = readFileSync(new URL('../../../drizzle/0099_noah_bunshin.sql', import.meta.url), 'utf8');
-// 0103 は、取り込みの印・モデルの回数・仮の OK を開けた理由の表を足す（審議 noah-proxy の W-4・5・7）。
+// 0103 は、取り込みの印・モデルの回数・仮の OK を開けた理由・聞いた物の種類の表を足す（審議 noah-proxy の W-2・4・5・7）。
 export const ddlScale = readFileSync(new URL('../../../drizzle/0103_noah_bunshin_scale.sql', import.meta.url), 'utf8');
 export const ORIGIN = 'https://noah.test';
 export const OWNER = 'bunshin-test-owner';

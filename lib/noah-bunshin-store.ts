@@ -43,15 +43,21 @@ export type BunshinQuestion = {
   created_at: number; updated_at: number; revision: number;
 };
 
+export type BunshinPointRow = {
+  statement_id: string; owner_id: string; point_id: string; speaker: 'unknown' | 'owner' | 'other';
+  point_kind: 'decision' | 'instruction' | 'rejection'; reading_cipher: string | null; replaces: string; made_at: number;
+};
+
 type Value = string | number | null;
 type Fields = Record<string, Value>;
-type Table = 'owners' | 'pairs' | 'sources' | 'statements' | 'checks' | 'questions' | 'gates' | 'gate_openings';
+type Table = 'owners' | 'pairs' | 'sources' | 'statements' | 'checks' | 'questions' | 'gates' | 'gate_openings' | 'question_askers' | 'statement_points';
 type Put = { table: Table; fields: Fields; where?: Fields; guard?: { sql: string; values: Value[] } };
 
 type QuestionNotice = { id: string; asker_id: string };
 const openProvisionals = "state IN ('provisional','settled','unseen') AND owner_verdict IS NULL";
 const noticeKinds = "answer_kind IN ('ask','provisional')";
 const live = "'candidate','new','active','held'";
+const batchSource = "m.kind='conversation' AND m.dropped_lines=0";
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_bunshin_/i.test(error.message);
 const changed = (result: D1Result) => (result.meta.changes ?? 0) > 0;
 
@@ -239,6 +245,63 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
       sql: `(? = 0 OR (SELECT COUNT(*) FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live})) + ? <= ?)`,
       values: [size, owner, size, L.statementsPerOwner],
     }),
+    // 発言の辞書の写し（0103 の noah_bunshin_statement_points）。
+    points: (owner: string) => rows<BunshinPointRow>('SELECT * FROM noah_bunshin_statement_points WHERE owner_id=?', owner),
+    point: (statement: string, owner: string) => first<BunshinPointRow>('SELECT * FROM noah_bunshin_statement_points WHERE statement_id=? AND owner_id=?', statement, owner),
+    // 辞書に無い番号の言葉を、全部やめる。前に渡した辞書より古い物では、何も変えない（null）。
+    keepPoints: async (owner: string, revision: number, ids: string[], madeAt: number, now: number) => {
+      const gone = 'SELECT statement_id FROM noah_bunshin_statement_points WHERE owner_id=? AND point_id NOT IN (SELECT value FROM json_each(?))';
+      const kept = JSON.stringify(ids);
+      try {
+        const result = await db.batch([
+          bind(`SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_owners WHERE owner_id=? AND revision=? AND state<>'frozen')
+            AND NOT EXISTS (SELECT 1 FROM noah_bunshin_statement_points WHERE owner_id=? AND made_at>?) THEN 1 ELSE abs(-9223372036854775808) END`, [owner, revision, owner, madeAt]),
+          bind(`UPDATE noah_bunshin_statements SET state='new',other_id=NULL,updated_at=?,revision=revision+1
+            WHERE owner_id=? AND state='held' AND other_id IN (${gone}) AND id NOT IN (${gone})`, [now, owner, owner, kept, owner, kept]),
+          bind(`UPDATE noah_bunshin_statements SET state='withdrawn',text_cipher=NULL,other_id=NULL,updated_at=?,revision=revision+1
+            WHERE owner_id=? AND state NOT IN ('withdrawn','rejected') AND id IN (${gone})`, [now, owner, owner, kept]),
+          bind(`UPDATE noah_bunshin_statement_points SET reading_cipher=NULL,updated_at=?
+            WHERE reading_cipher IS NOT NULL AND statement_id IN (${gone})`, [now, owner, kept]),
+          bind('UPDATE noah_bunshin_statement_points SET made_at=? WHERE owner_id=?', [madeAt, owner]),
+        ]);
+        return result[2].meta.changes ?? 0;
+      } catch (error) {
+        if (missing(error)) throw new NoahAgentError('setup-required', 503);
+        if (error instanceof Error && /integer overflow/i.test(error.message)) return null;
+        throw error;
+      }
+    },
+    // 比べる相手が無い言葉を、1 文でまとめて使えるようにする。読んだ後に言葉が変わっていれば、何もしない。
+    activate: async (owner: string, ids: string[], now: number, guard: { sql: string; values: Value[] }) => write(
+      `UPDATE noah_bunshin_statements SET state='active',usable_at=?,other_id=NULL,updated_at=?,revision=revision+1
+        WHERE owner_id=? AND state='new' AND id IN (SELECT value FROM json_each(?)) AND ${guard.sql}`, now, now, owner, JSON.stringify(ids), ...guard.values),
+    // まとめて確かめてよい候補: 会話の材料で、名前の付いた行（ほかの人）が混ざっていない物。書き起こしは入らない。
+    batchable: async (owner: string) => new Set((await rows<{ id: string }>(
+      `SELECT s.id FROM noah_bunshin_statements s JOIN noah_bunshin_sources m ON m.id=s.source_id
+        WHERE s.owner_id=? AND s.state='candidate' AND ${batchSource}`, owner)).map(({ id }) => id)),
+    // 「私の言葉です」と「ちがいます」を、1 回でまとめて書く。1 つでも変わっていれば、全部やめる。
+    settleCandidates: async (owner: string, revision: number, confirm: { id: string; revision: number }[], reject: { id: string; revision: number }[], now: number) => {
+      const listed = JSON.stringify([...confirm, ...reject]);
+      const ids = 'SELECT value FROM json_each(?)';
+      const yes = JSON.stringify(confirm.map(({ id }) => id)), no = JSON.stringify(reject.map(({ id }) => id));
+      try {
+        await db.batch([
+          bind(`SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_owners WHERE owner_id=? AND revision=? AND state<>'frozen')
+            AND (SELECT COUNT(*) FROM json_each(?) j JOIN noah_bunshin_statements s ON s.id=json_extract(j.value,'$.id') AND s.revision=json_extract(j.value,'$.revision')
+              JOIN noah_bunshin_sources m ON m.id=s.source_id WHERE s.owner_id=? AND s.state='candidate' AND ${batchSource})=? THEN 1 ELSE abs(-9223372036854775808) END`,
+          [owner, revision, listed, owner, confirm.length + reject.length]),
+          bind(`UPDATE noah_bunshin_statements SET state='new',updated_at=?,revision=revision+1 WHERE owner_id=? AND id IN (${ids})`, [now, owner, yes]),
+          bind(`UPDATE noah_bunshin_statements SET state='rejected',text_cipher=NULL,updated_at=?,revision=revision+1 WHERE owner_id=? AND id IN (${ids})`, [now, owner, no]),
+          bind(`UPDATE noah_bunshin_statement_points SET speaker='owner',updated_at=? WHERE owner_id=? AND statement_id IN (${ids})`, [now, owner, yes]),
+          bind(`UPDATE noah_bunshin_statement_points SET speaker='other',reading_cipher=NULL,updated_at=? WHERE owner_id=? AND statement_id IN (${ids})`, [now, owner, no]),
+        ]);
+        return true;
+      } catch (error) {
+        if (missing(error)) throw new NoahAgentError('setup-required', 503);
+        if (error instanceof Error && /integer overflow/i.test(error.message)) return false;
+        throw error;
+      }
+    },
     question: (id: string, actor: string) => first<BunshinQuestion>('SELECT * FROM noah_bunshin_questions WHERE id=? AND (owner_id=? OR asker_id=?)', id, actor, actor),
     questionWindow: (pair: string, since: number) => rows<BunshinQuestion>(
       'SELECT * FROM noah_bunshin_questions WHERE pair_id=? AND created_at>=? ORDER BY created_at DESC, rowid DESC', pair, since),

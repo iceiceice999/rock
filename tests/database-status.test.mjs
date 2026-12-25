@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 371);
+  assert.equal(report.summary.tableCount, 373);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -87,7 +87,7 @@ void test('database status inventories every boundary and keeps production readb
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
   // 分身の足し（drizzle/0103_noah_bunshin_scale.sql）は、Web D1 の表。
-  for (const name of ['noah_bunshin_source_claims', 'noah_bunshin_model_days', 'noah_bunshin_gate_openings']) {
+  for (const name of ['noah_bunshin_source_claims', 'noah_bunshin_model_days', 'noah_bunshin_gate_openings', 'noah_bunshin_statement_points', 'noah_bunshin_question_askers']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
   // Dove の箱と端末（drizzle/0095_noah_hand_dispatches.sql）は、Web D1 の表。

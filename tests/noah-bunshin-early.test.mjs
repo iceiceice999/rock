@@ -1,4 +1,4 @@
-// 仮の OK を「早く開ける道」（作業票 332 の追記、R-noah-proxy-07）。
+// 仮の OK を「初めから開ける道」（作業票 332 の追記、R-noah-proxy-07）。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NOAH_BUNSHIN_LIMITS } from '../lib/noah-bunshin.ts';
@@ -147,7 +147,7 @@ void test('one revocation closes the early path and only the rate path can open 
   assert.ok(w.notices.some(({ who, source }) => who === OWNER && source === 'bunshin-auto-miss:' + row.id));
   assert.equal((await gateView(w)).earlyAvailable, false);
   await post(w, OWNER, early('work', { revision: gateOf(w).revision }), 409);
-  // 本人が閉じ直して理由を書きかえても、早くは開かない。
+  // 本人が閉じ直して理由を書きかえても、初めから開ける道では開かない。
   await post(w, OWNER, { action: 'gate', which: 'provisional', topic: 'work', open: false, revision: gateOf(w).revision });
   await post(w, OWNER, early('work', { revision: gateOf(w).revision }), 409);
   w.advance(8 * DAY);
@@ -281,8 +281,8 @@ void test('one button opens every available topic and never calls the reply an a
   assert.deepEqual(ui.calls.filter((call) => call.method === 'POST').map((call) => call.body), [early('work'), early('plan')]);
   const opened = await mount([gate('work', { provisional: true, early: true, earlyAvailable: false }), gate('plan', { earlyAvailable: false })]);
   assert.equal(opened.button, undefined);
-  assert.match(opened.page.text(), /あなたが先に開けています。/);
-  const keys = Object.keys(NOAH_BUNSHIN_MESSAGES).filter((key) => key === label || key.startsWith('当たりの件数がたまる前でも') || key.startsWith('あなたが先に開けています'));
+  assert.match(opened.page.text(), /あなたが初めから開けています。/);
+  const keys = Object.keys(NOAH_BUNSHIN_MESSAGES).filter((key) => key === label || key.startsWith('次のボタンを押すと、「{work}」と「{plan}」だけは、初めから') || key.startsWith('あなたが初めから開けています'));
   assert.equal(keys.length, 3);
   for (const key of keys) {
     assert.doesNotMatch(key, /承認/);

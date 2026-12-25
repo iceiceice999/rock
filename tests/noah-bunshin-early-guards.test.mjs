@@ -20,7 +20,7 @@ const me = async (w) => (await w.getAs(OWNER)).body.me;
 const gateOf = (w) => w.rows('gates').find((row) => row.topic === 'work');
 const switches = async (w) => post(w, OWNER, { action: 'settings', revision: (await me(w)).revision, answerDecided: true, answerProvisional: true });
 
-// path: 'early' は本人が先に開けた道、'rate' は割合の道（開けた記録の行が無い）、null は開けない。
+// path: 'early' は本人が初めから開けた道、'rate' は割合の道（開けた記録の行が無い）、null は開けない。
 async function prepare(w, path = 'early', decided = 0) {
   await post(w, OWNER, { action: 'create', consent: true });
   await switches(w);
