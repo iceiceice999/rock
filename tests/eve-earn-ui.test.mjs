@@ -278,6 +278,18 @@ await test('受入 1: 「稼ぎたい」とだけ入れて送ると、ほかの�
   assert.ok(ui.calls.every((call) => call.method === 'GET' || call.url === '/api/noah/standing'));
 });
 
+await test('受入 4: 登録情報が 1 つも無い人にも、試作が 1 つ始まる。4 択に答えなくても止まらない', async () => {
+  const { page, world } = earnWorld({ person: emptyNoahProfile() });
+  await page.flush();
+  assert.deepEqual(world.posts.map((post) => [post.body.op, 'pick' in post.body]), [['start', false]], '4 択を待たずに送る');
+  assert.equal(page.find('fieldset').length, 1, '4 択は、横に出したまま');
+  assert.match(page.text(), /Eve が探しています。/u);
+  assert.equal(page.find('em', 'これを作り始めました').length, 1);
+  assert.match(page.text(), /この試作が止まる所/u);
+  assert.doesNotMatch(page.text(), /登録情報はそろっています/u, '足りない登録がある間は、そろっているとは言わない');
+  assert.doesNotMatch(page.text(), MONEY);
+});
+
 await test('受入 8: 運転の記録が無い時は、「探しています」「作り始めました」を出さない。止まった理由は出す', async () => {
   // 送れなかった時。
   const failed = earnWorld();
