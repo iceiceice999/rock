@@ -69,8 +69,7 @@ export async function trialText({owner,who,signal,plan,prompt,jobId,onJob}: {
 }
 
 export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, onReview, onPending}: {
-  /** failed は、終わった試運転が失敗したか。 */
-  onPending?:(pending:boolean,failed?:boolean)=>void; owner:string; plan:EveChatPlan; disabled:boolean; selected?:Model; onSelect:(model?:Model)=>void;
+  onPending?:(pending:boolean)=>void; owner:string; plan:EveChatPlan; disabled:boolean; selected?:Model; onSelect:(model?:Model)=>void;
   onDraft:(text:string)=>void; onReview:(reviewed:boolean)=>void;
 }) {
   const {t}=useNoahLocale();
@@ -86,13 +85,12 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
     if(active.current || disabled || !sample.trim()) return;
     const place=models.length>1 ? 'compare' : 'trial';
     // 結果の読み直し（jobId がある時）は、新しく計算しないので止めない。
-    if(!resume?.jobId && neurons.stop(place)) {onPending?.(false,true);return;}
+    if(!resume?.jobId && neurons.stop(place)) return;
     neurons.clear();
     const controller=new AbortController();
     active.current=controller;onPending?.(true);
     const signal=controller.signal;
     if(!resume) {setRows([]);onReview(false);}
-    let failed=false;
     try {
       for(const model of models) {
         const started=Date.now();
@@ -105,14 +103,13 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
           setRows(prev=>[...prev.filter(r=>r.model!==model),row]);
         }catch(e){
           if(signal.aborted) return;
-          failed=true;
           const error=e instanceof Error ? e.message : '試運転を確認できません。';
           if(neurons.refused(place,error)) break;
           setRows(prev=>[...prev.filter(r=>r.model!==model),{model,jobId,error}]);
           if(jobId || error.includes('利用者が変わり')) break;
         }
       }
-    }finally{active.current=null;if(!signal.aborted){setPending('');onPending?.(false,failed);}}
+    }finally{active.current=null;if(!signal.aborted){setPending('');onPending?.(false);}}
   }
   return <div className={styles.trial}>
     <strong>{t('試運転')} · {plan.name}</strong>

@@ -13,7 +13,7 @@ function browse(stage, selected, fetch, management = false) {
   const ui = screen({ fetch, modules: {
     '@/lib/eve-existing-agent': existing,
     '@/lib/eve-engineering-navigation': eveNavigation, '@/lib/noah-engineering': engineering, '@/lib/noah-navigation': navigation,
-    './noah-engineering-eve': { default: ({stage, buildHome, children}) => [buildHome ? 'Eve build home' : 'Eve-' + stage, children] },
+    './noah-engineering-eve': { default: ({stage, buildHome}) => buildHome ? 'Eve build home' : 'Eve-' + stage },
     './noah-agent-upload-form': { default: ({ engineeringMode }) => 'upload-' + engineeringMode },
     './noah-agent-detail': { default: ({ id, remote, engineering }) => remote && engineering ? 'trial-' + id : 'wrong' },
     './noah-publisher': { default: ({ engineeringAgentId }) => 'publish-' + engineeringAgentId },
@@ -82,5 +82,4 @@ void test('management keeps publication in the store and opens other stages in E
     assert.equal(url.searchParams.get('view'), publish ? 'publish' : null);
   }
   assert.match(page.text(), new RegExp('publish-' + id));
-  for (const name of ['組み合わせ例', '自分の端末でEveに相談する']) assert.equal(page.find('a', name).length, 1, name);
 });

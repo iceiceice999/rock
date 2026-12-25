@@ -1,21 +1,4 @@
-/* Eve の絵と、朱色の糸（components/noah-eve-figure.tsx）。朱色は、絵 eve-walk.png の糸と同じ色。 */
-.figure { --eve-width: 92px; display: inline-flex; align-items: center; gap: calc(var(--eve-width) * .08); }
-.figure[data-size='band'] { --eve-width: 36px; }
-/* 1 コマは 152 × 184。2 段目（立っている絵）の 1 コマ目だけを見せる。 */
-.body { position: relative; flex: none; width: var(--eve-width); aspect-ratio: 152 / 184; overflow: hidden; }
-.body img { position: absolute; top: -100%; left: 0; width: 1600%; max-width: none; height: 200%; image-rendering: pixelated; }
-.thread { position: relative; display: grid; flex: none; place-items: center; width: calc(var(--eve-width) * .5); min-width: 26px; aspect-ratio: 1; color: #cf341f; }
-.thread svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; animation: tie .5s ease-out both; }
-.thread[data-eve-thread='diamond'] svg, .thread[data-eve-thread='woven'] svg { animation: tie .5s ease-out both, pull 1.8s ease-in-out .5s infinite; }
-.thread svg[data-loose] { animation: loosen .7s ease-out both; }
-/* たまごの中から、1 回だけ出る。 */
-.hatched { position: absolute; bottom: 34%; display: grid; place-items: center; width: 74%; aspect-ratio: 1; border-radius: 30%; color: #181615; animation: hatch .8s ease-out .35s both; }
-.face { width: 78%; height: 78%; }
-@keyframes tie { from { opacity: 0; transform: scale(.7) rotate(-14deg); } }
-@keyframes pull { 50% { transform: scale(1.1, .88); } }
-@keyframes loosen { from { transform: scale(1.25, .6) rotate(20deg); } }
-@keyframes hatch { from { opacity: 0; transform: translateY(60%) scale(.3); } 70% { transform: translateY(-8%) scale(1.06); } }
-/* 動きを減らす設定の時は、形だけを替える。 */
-@media (prefers-reduced-motion: reduce) {
-  .thread svg, .thread[data-eve-thread] svg, .thread svg[data-loose], .hatched { animation: none; }
-}
+/* 止まった Eve の絵（components/noah-eve-figure.tsx）。1 コマは 152 × 184。2 段目（立っている絵）の 1 コマ目だけを見せる。 */
+.figure { position: relative; display: inline-block; flex: none; width: 92px; aspect-ratio: 152 / 184; overflow: hidden; }
+.figure[data-size='band'] { width: 36px; }
+.figure img { position: absolute; top: -100%; left: 0; width: 1600%; max-width: none; height: 200%; image-rendering: pixelated; }

@@ -61,8 +61,6 @@ import * as homeSignals from '../../../lib/noah-home-signals.ts';
 import * as characterLife from '../../../lib/noah-life.ts';
 // 種族の顔と、家系図の顔（docs/noah/agent-species.md）。どちらも決まった式だけなので、本物をそのまま渡す。
 import * as speciesFaces from '../../../lib/noah-species.ts';
-import * as agentCharacter from '../../../lib/noah-agent-character.ts';
-import * as eveFigure from '../../../lib/eve-figure.ts';
 import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
 import * as engineeringEve from '../../../lib/noah-engineering-eve.ts';
 import * as noahHandoff from '../../../lib/noah-handoff.ts';
@@ -343,9 +341,6 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-store') return wishStore;
       if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
       if (id === '@/lib/noah-make-entry') return makeEntry;
-      // Eve の絵と 4 つの工程の式（通信も保存もしない）。本物をそのまま渡す。
-      if (id === '@/lib/eve-figure') return eveFigure;
-      if (id === '@/lib/noah-agent-character') return agentCharacter;
       // 1 回押しで作る流れの式（札・4 段・Jev の判定）。通信しないので、本物をそのまま渡す。
       if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
