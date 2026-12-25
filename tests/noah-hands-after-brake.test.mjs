@@ -284,3 +284,27 @@ void test('返信と納品の失敗・結果不明の間に、読む手・入金
   await turn(h, REPLY(orders[3]));
   assert.deepEqual([h.desk.sends, brakesOf(h)], [4, []]);
 });
+
+// ---------------- 全員のブレーキの「届いた物」（2 回目の見直し 8 番） ----------------
+void test('売り場の全員を休ませる条件の「届いた物」は、Noah が自分で送って届いた物だけ。本人が手で送った物は、数えない', async (t) => {
+  // manual: 初めから本人が送る物。returned: Noah の送信を売り場が断り、本人が送った物。late: 確かめて、届いていたと分かった Noah の送信。
+  for (const [kind, all] of [['none', true], ['manual', true], ['returned', true], ['late', false]]) {
+    const broken = new Set([OWNER, OTHER, THIRD]);
+    const f = await sample(t, broken);
+    for (const [owner, order] of [[OTHER, 'coconala_200'], [THIRD, 'coconala_300'], [FOURTH, 'coconala_400']]) await join(f, owner, order);
+    if (kind === 'returned') f.desk.sendResult = (input) => (broken.has(input.ownerId) ? 'throw' : 'failed');
+    if (kind === 'late') f.desk.sendResult = (input) => (broken.has(input.ownerId) ? 'throw' : 'lost');
+    for (const [owner, order] of [[OWNER, 'coconala_100'], [OTHER, 'coconala_200'], [THIRD, 'coconala_300']]) await f.round(reply(REPLY(order)), { owner });
+    if (kind !== 'none') await f.round(reply(REPLY('coconala_400', kind === 'manual' ? 'unread' : 'm1')), { owner: FOURTH });
+    const mine = f.items('owner_id = ?', FOURTH)[0];
+    const at = f.time(), sweep = sweepOf(f);
+    for (const m of [1, 6, 36]) {
+      f.set(at + m * MIN);
+      if (m === 6 && (kind === 'manual' || kind === 'returned')) assert.ok(await f.store.ownerReport(FOURTH, AGENT, mine.call_id, 'sent', f.time()));
+      await sweep();
+    }
+    if (kind !== 'none') assert.deepEqual(f.items('owner_id = ?', FOURTH).map((i) => [i.way, i.state, i.why]), [{ manual: ['owner', 'sent', 'message_unread'], returned: ['auto', 'sent', 'send_failed'], late: ['auto', 'sent', null] }[kind]]);
+    assert.equal(brakesOf(f).includes(`destination:${SOURCE}`), all, kind);
+    assert.equal(brakesOf(f).filter((scope) => scope.startsWith('pair:')).length, 3, kind);
+  }
+});

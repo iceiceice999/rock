@@ -151,7 +151,8 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       });
     },
     /**
-     * 売り場そのものが止まっていそうか。直近の時間の中に、違う本人 venueDownOwners 人以上で「3 回確かめても分からない」が起き、その間に、その売り場で届いた物（sent）が 0 の時だけ true。
+     * 売り場そのものが止まっていそうか。直近の時間の中に、違う本人 venueDownOwners 人以上で「3 回確かめても分からない」が起き、その間に、その売り場で Noah が自分で送って届いた物が 0 の時だけ true。
+     * 本人が自分で送って「送った」と答えた物は、数えない（売り場の口が動いている証拠にならない）。Noah の送信が通らずに本人へ回り、本人が送った物（way は auto のまま、why に理由の印が残る）も、数えない。
      * 1 人の 1 件は、売り場が止まった証拠にならない。expires_at の条件は、古い行を読まないため（届いた時刻が中に入る行は、期限もその後にある）。
      */
     async venueDown(source: string, now: number): Promise<boolean> {
@@ -160,7 +161,7 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       return read(async () => {
         const r = await d.prepare(`SELECT
             (SELECT count(DISTINCT owner_id) FROM noah_hand_after_items WHERE state = 'unknown' AND expires_at > ? AND source = ? AND checks >= ? AND finished_at > ?) AS owners,
-            (SELECT count(*) FROM noah_hand_after_items WHERE state = 'sent' AND expires_at > ? AND source = ? AND finished_at > ?) AS sent`)
+            (SELECT count(*) FROM noah_hand_after_items WHERE state = 'sent' AND way = 'auto' AND why IS NULL AND expires_at > ? AND source = ? AND finished_at > ?) AS sent`)
           .bind(since, source, L.checkDelaysMs.length, since, since, source, since).first<Row>();
         return Number(r?.owners ?? 0) >= L.venueDownOwners && Number(r?.sent ?? 0) === 0;
       }, false);
