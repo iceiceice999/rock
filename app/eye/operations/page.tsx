@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import EyeOperations from './panel';
+import AmcLedger from './amc-ledger';
 import styles from '../eye.module.css';
 export const metadata = {
   title: '収益Agentの運転 | Eye',
@@ -18,6 +19,7 @@ export default function Operations() {
           </Link>
         </nav>
         <h1>運転</h1>
+        <AmcLedger />
         <div className={styles.operations}>
           <EyeOperations />
         </div>

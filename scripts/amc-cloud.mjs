@@ -17,6 +17,13 @@ import {
   answerDecision,
 } from './amc-eve-patrol.mjs';
 import { cloudModels, withModel } from './amc-cloud-inference.mjs';
+import { applyRepair, findRepair, repairKinds } from './amc-repair.mjs';
+import {
+  openPullRequest,
+  pullRequestsLeft,
+  reservePullRequest,
+  settlePullRequests,
+} from './amc-repair-pr.mjs';
 
 const repo = 'iceiceice999/rock',
   branch = 'codex/amc-cloud-state';
@@ -36,7 +43,7 @@ async function api(path, body, method = 'POST') {
   });
   if (!res.ok)
     throw Error('GitHub ' + path.split('/')[0] + ' HTTP ' + res.status);
-  return res.json();
+  return res.status === 204 ? null : res.json();
 }
 async function readState() {
   const resp = await api(
@@ -96,23 +103,35 @@ export async function materialize(outcome, original, op, id) {
   const path = info.path,
     source = sourceAt(path);
   ok(info.head === rev() && source && source.blob === blob);
-  const row = inventory().paths.get(path);
+  const { paths } = inventory();
+  const row = paths.get(path);
   ok(
     row?.mode === 'assigned' &&
       row.owner === info.owner &&
       row.reviewer === info.reviewer &&
-      row.owner !== row.reviewer &&
-      eligible({ ...row, paths: [path] }, path),
+      row.owner !== row.reviewer,
   );
+  const task = { ...row, paths: [path] };
+  // findRepair applies its own, narrower scope.
+  ok((kind === 'auto' && edit.kind) || eligible(task, path));
   if (kind === 'auto') {
     ok(op === 'patrol');
-    const deterministic = await safeChange(
-      path,
-      source.text,
-      excerpt(source.text, info.lines[0] - 1),
-    );
+    const kinds = repairKinds(e.AMC_AUTO_REPAIR);
+    ok(kinds.includes(edit.kind ?? 'annotation'));
+    const window = excerpt(source.text, info.lines[0] - 1);
+    const deterministic = edit.kind
+      ? await findRepair(
+          task,
+          path,
+          source.text,
+          window,
+          new Set(paths.keys()),
+          [edit.kind],
+        )
+      : await safeChange(path, source.text, window);
     ok(deterministic);
     deepStrictEqual(edit, deterministic);
+    if (edit.kind) return applyRepair(source.text, edit);
   } else {
     ok(op === 'A' && kind === 'accepted' && id === info.selection);
     const approved = answerDecision(structuredClone(original), id, op);
@@ -132,6 +151,9 @@ async function prepare(op, id) {
             withModel,
             directory: join(e.RUNNER_TEMP, 'amc-models'),
             environment: 'cloud',
+            repairs: pullRequestsLeft(state, Date.now())
+              ? repairKinds(e.AMC_AUTO_REPAIR)
+              : [],
           },
           e.GITHUB_RUN_ID,
         )
@@ -146,9 +168,7 @@ async function prepare(op, id) {
   summary(state, result);
 }
 
-async function stageMain(path, content, head) {
-  const ref = await api('git/ref/heads/main');
-  ok(ref.object.sha === head, 'main advanced');
+async function stageCommit(path, content, head) {
   const base = await api('git/commits/' + head);
   const tree = await api('git/trees', {
     base_tree: base.tree.sha,
@@ -163,13 +183,18 @@ async function stageMain(path, content, head) {
 
   return commit.sha;
 }
+async function stageMain(path, content, head) {
+  const ref = await api('git/ref/heads/main');
+  ok(ref.object.sha === head, 'main advanced');
+  return stageCommit(path, content, head);
+}
 
 async function publish(op, id) {
   const plan = JSON.parse(readFileSync(file(), 'utf8'));
   const { sha, state: original, recovered } = await readState();
   ok(plan.head === rev() && plan.sha === sha, 'Concurrent update');
   const { state, result } = plan;
-  let staged;
+  let staged, pull;
   ok(state.schema === 'amc-eve/1' && JSON.stringify(state).length < 730000);
   if (['auto', 'accepted'].includes(result.kind)) {
     const content = await materialize(result, original, op, id);
@@ -183,13 +208,33 @@ async function publish(op, id) {
     );
     let receipt;
     if (e.VERIFIED === 'success') {
-      const commit = await stageMain(path, content, plan.head);
-      staged = commit;
+      // Only an edit a person chose (A) may still go to main directly.
+      const auto = result.kind === 'auto';
+      const commit = await (auto ? stageCommit : stageMain)(
+        path,
+        content,
+        plan.head,
+      );
+      if (auto)
+        pull = reservePullRequest(
+          state,
+          result.info,
+          {
+            id: task.id,
+            sha: commit,
+            blob: result.blob,
+            kind: result.edit.kind ?? 'annotation',
+          },
+          Date.now(),
+        );
+      else staged = commit;
       receipt = finish(
         state.patrol,
         task.id,
         'reviewed',
-        '独立検収と全体試験を通過。',
+        auto
+          ? '独立検収と全体試験を通過。PR にして、全部の検査を待つ。'
+          : '独立検収と全体試験を通過。',
         [reviewer, commit],
         Date.now(),
         { parent: plan.head, sha: commit, paths: [path] },
@@ -243,7 +288,17 @@ async function publish(op, id) {
     version = pending.content.sha;
     await api('git/refs/heads/main', { sha: staged, force: false }, 'PATCH');
   }
-  await save(state, version);
+  version = (await save(state, version)).content.sha;
+  // Closing the switch also stops opening and merging.
+  if (repairKinds(e.AMC_AUTO_REPAIR).length && state.prs?.length) {
+    const before = JSON.stringify(state.prs);
+    try {
+      if (pull) await openPullRequest(api, pull);
+      else await settlePullRequests(api, state);
+    } finally {
+      if (JSON.stringify(state.prs) !== before) await save(state, version);
+    }
+  }
   summary(state, result);
   const latest = state.history[0];
   if (latest?.runId === e.GITHUB_RUN_ID && latest.inferenceError)
