@@ -175,13 +175,31 @@ void test('前に成果があった同じ本人には、読む間、同じ高さ
   await first.page.flush();
   assert.deepEqual(JSON.parse(saved.get('noah-results-space')), { scope: ownerScope, height: 380, narrow: true });
   assert.equal(mount({ ownerScope }).held(), 380);
-  assert.equal(mount({ ownerScope: null, waiting: true }).held(), 380, '本人の印を待つ間も');
-  assert.equal(mount({ ownerScope: null }).held(), undefined, 'つないでいないと分かった人には取らない');
-  assert.equal(mount({ ownerScope: 'owner-v1:' + 'b'.repeat(64) }).held(), undefined);
+  assert.equal(mount({ ownerScope: null, waiting: true }).held(), undefined, '本人の印を待つ間は、まだ取らない');
+  assert.equal(saved.size, 1, '待つ間は、消さない');
   assert.equal(mount({ ownerScope }, jobs, 1280).held(), undefined);
   const none = mount({ ownerScope }, []);
   await none.page.flush();
   assert.equal(none.held(), undefined);
   assert.equal(saved.size, 0, '成果が無くなったら忘れる');
   for (const broken of ['x', 'null', '{"scope":1}', JSON.stringify({ scope: ownerScope, height: 1e9, narrow: true })]) { saved.set('noah-results-space', broken); assert.equal(mount({ ownerScope }).held(), undefined, broken); }
+});
+void test('前の人の記憶がある端末を、未サインインの人・別の人が開いても、空きを取らず、記憶を消す。401 と利用者の変更でも消す', async () => {
+  const other = 'owner-v1:' + 'b'.repeat(64), memory = JSON.stringify({ scope: ownerScope, height: 380, narrow: true });
+  for (const [name, props, reply] of [
+    ['未サインイン', { ownerScope: null }, null],
+    ['別の人', { ownerScope: other }, { body: { asks: [], ownerScope: other } }],
+    ['別の人（読めない時）', { ownerScope: other }, { status: 503 }],
+    ['401', { ownerScope }, { status: 401 }],
+    ['利用者の変更', { ownerScope }, { body: { asks: [], ownerScope: other } }],
+  ]) {
+    const saved = new Map([['noah-results-space', memory]]);
+    const ui = screen({ localStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) }, fetch: async () => reply });
+    const page = ui.mount('components/noah-result-timeline.tsx', props);
+    const held = () => page.nodes().find(node => node.props.id === 'noah-results').props.style?.minHeight;
+    if (props.ownerScope !== ownerScope) assert.equal(held(), undefined, name);
+    await page.flush();
+    assert.equal(held(), undefined, name);
+    assert.equal(saved.size, 0, name);
+  }
 });
