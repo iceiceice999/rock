@@ -287,7 +287,9 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   const payloadCipher = await deps.cipher.seal(ctx.ownerId, afterPayloadAad(ctx.callId), payload);
   const perDay = reply ? L.repliesPerDay : L.deliveriesPerDay;
   const now = deps.now ?? Date.now;
-  const add = () => deps.store.add({ callId: ctx.callId, kind, source: input.source, order: input.order, item: input.item, way, why, payloadCipher, payloadSha256, state: way === 'auto' ? 'sending' : 'waiting_owner', now: ctx.now, perDay, at: now() });
+  // 相手の文を読む口が無い売り場では、相手の文の番号が本物かを確かめられない。下書きは、同じ受注に 1 つだけ（lib/noah-hands-after-server.ts の noahAfterHeld と同じ決まりを、足す文の中でも見る）。
+  const single = reply && !desk?.message;
+  const add = () => deps.store.add({ callId: ctx.callId, kind, source: input.source, order: input.order, item: input.item, way, why, payloadCipher, payloadSha256, state: way === 'auto' ? 'sending' : 'waiting_owner', now: ctx.now, perDay, at: now(), single });
   let added: boolean;
   try {
     if (await deps.store.count(ctx.ownerId, ctx.agentId, kind, ctx.now - 86_400_000) >= perDay) return inside(AFTER_TEXT.cap);
@@ -299,7 +301,7 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
       if (reply && await deps.store.replyOpen(ctx.callId, input.source, input.order)) { way = 'owner'; why = 'reply_waiting'; added = await add(); }
     }
   } catch (error) { if (error instanceof NoahHandsUnavailable) return inside(AFTER_TEXT.setup); throw error; }
-  if (!added) return inside(AFTER_TEXT.duplicate);
+  if (!added) return inside(single && await deps.store.replyWaiting(ctx.ownerId, input.source, input.order, ctx.now) ? AFTER_TEXT.waiting : AFTER_TEXT.duplicate);
   const tell = () => deps.notice?.(ctx.ownerId, ctx.agentId, afterNoticeKey(ctx.callId)).catch(() => undefined);
   if (way === 'owner') {
     await tell();

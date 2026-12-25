@@ -132,3 +132,30 @@ void test('売り場の口の印: ほかにも答えていない文がある時�
   await g.round(reply(REPLY()));
   assert.equal(g.desk.delivered.length, 1);
 });
+
+// ---------------- 同時に頼まれた下書き（5 番） ----------------
+void test('相手の文を読む口が無い売り場: 2 つの Agent が、同じ受注の返信を同時に頼んでも、下書きは 1 つ。別の受注と、本人が答えた後は、また作れる', async (t) => {
+  for (const second of ['x9', 'm1']) {
+    const f = await afterFixture(t, { hands: HANDS, deskFor: () => null });
+    await f.entrust({ agentId: AGENT2 });
+    await f.agree({ agentId: AGENT2, hands: HANDS, destinations: [SOURCE] });
+    await Promise.all([actAs(f, AGENT, 'm1'), actAs(f, AGENT2, second)]);
+    assert.deepEqual(itemsOf(f).map((i) => i[2]), ['waiting_owner'], second);
+    // 足す文の直前まで進んだ 2 つ目も、入らない（門の後の見送りを通り抜けた形）。
+    const stop = f.box.held;
+    f.box.held = async () => null;
+    await actAs(f, AGENT2, 'late');
+    assert.equal(f.items().length, 1);
+    const failed = f.rows('noah_hand_calls', "target_key = ? AND state = 'failed'", `${ORDER}:m:late`);
+    assert.deepEqual([failed.length, f.count('noah_hand_brakes')], [1, 0]);
+    await f.store.ownerReport(OWNER, f.items()[0].agent_id, f.items()[0].call_id, 'sent', f.time());
+    await actAs(f, AGENT2, 'next');
+    assert.deepEqual(itemsOf(f).map((i) => i[0]).slice(1), ['next']);
+    f.box.held = stop;
+  }
+  const g = await afterFixture(t, { hands: HANDS, deskFor: () => null, orders: [ORDER, 'coconala_101'] });
+  g.box.held = async () => null;
+  await g.round(reply(REPLY('m1'), REPLY('m2'), REPLY('m1', '承知しました。', 'coconala_101')));
+  assert.equal(g.items().length, 2);
+  assert.equal((await results(g)).filter((e) => e.summary === AFTER_TEXT.waiting).length, 1);
+});

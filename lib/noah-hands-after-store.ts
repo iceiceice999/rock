@@ -45,6 +45,10 @@ const SENDABLE = `EXISTS (SELECT 1 FROM noah_mandates m JOIN (SELECT ? AS at) n 
  */
 const REPLY_OPEN = `EXISTS (SELECT 1 FROM noah_hand_after_items p WHERE p.owner_id = c.owner_id AND p.kind = 'reply' AND p.source = ? AND p.order_key = ?
       AND (p.state IN ('sending', 'waiting_owner') OR (p.state = 'unknown' AND p.payload_cipher IS NOT NULL)))`;
+/** 1 件（表の別名 i の行）の委任状が、まだ生きている。bind は now の 1 つ。 */
+const MANDATED = 'EXISTS (SELECT 1 FROM noah_hand_calls l JOIN noah_mandates m ON m.id = l.mandate_id AND m.owner_id = l.owner_id WHERE l.id = i.call_id AND l.owner_id = i.owner_id AND m.revoked_at IS NULL AND m.expires_at > ?)';
+/** 本人が送るのを待っている返信（表の別名 i の行。本人は ? か列の名前）。bind は、（本人・）売り場・受注・now・now。 */
+const DRAFTS = (owner: string) => `SELECT 1 AS found FROM noah_hand_after_items i WHERE i.owner_id = ${owner} AND i.kind = 'reply' AND i.source = ? AND i.order_key = ? AND i.state = 'waiting_owner' AND i.expires_at > ? AND ${MANDATED}`;
 /**
  * 生きている委任状があり、その売り場に掛かっているブレーキが無い。bind は now の 1 つ。見るのは、本人の一覧に出す前だけ。
  * 本人の答え（ownerReport）を受ける時は見ない: 本人が売り場でもう送った事は、委任状を止めた後でも・ブレーキの間でも、起きた事なので、そのまま受ける。
@@ -104,14 +108,15 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
      * 数の上限も、同じ 1 つの文で見る（同時に来ても、上限を超えて入らない）。
      * Noah が自分で送る 1 件（sending）は、足す時に、生きている委任状があり、ブレーキが無い時だけ（SENDABLE）。at は、足す時の時刻（省くと now）。
      * それが返信なら、同じ受注に、まだ片付いていない返信が無い事も見る（REPLY_OPEN。値段の話が本人待ちの間に、次の文へ「承知しました」と出さない）。
+     * single は、本人が送る返信の下書きを、同じ受注に 1 つだけにする時（相手の文を読む口が無い売り場）。待っている返信（replyWaiting と同じ条件）が無い時だけ足す。2 つの Agent が同時に頼んでも、下書きは 1 つ。
      */
-    async add(input: { callId: string; kind: AfterKind; source: string; order: string; item: string; way: AfterWay; why: AfterWhy | null; payloadCipher: string; payloadSha256: string; state: 'sending' | 'waiting_owner'; now: number; perDay: number; at?: number }): Promise<boolean> {
-      const sending = input.state === 'sending', alone = sending && input.kind === 'reply';
+    async add(input: { callId: string; kind: AfterKind; source: string; order: string; item: string; way: AfterWay; why: AfterWhy | null; payloadCipher: string; payloadSha256: string; state: 'sending' | 'waiting_owner'; now: number; perDay: number; at?: number; single?: boolean }): Promise<boolean> {
+      const sending = input.state === 'sending', alone = sending && input.kind === 'reply', single = !sending && input.kind === 'reply' && input.single === true;
       return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_after_items (call_id, owner_id, agent_id, kind, source, order_key, item_key, way, why, payload_cipher, payload_sha256, state, checks, check_after, created_at, expires_at)
         SELECT c.id, c.owner_id, c.agent_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ? FROM noah_hand_calls c WHERE c.id = ? AND c.state = 'claimed' AND c.hand = ? AND c.destination = ?
-          AND (SELECT count(*) FROM noah_hand_after_items n WHERE n.owner_id = c.owner_id AND n.agent_id = c.agent_id AND n.kind = ? AND n.created_at > ?) < ?${sending ? ` AND ${SENDABLE}` : ''}${alone ? ` AND NOT ${REPLY_OPEN}` : ''}
+          AND (SELECT count(*) FROM noah_hand_after_items n WHERE n.owner_id = c.owner_id AND n.agent_id = c.agent_id AND n.kind = ? AND n.created_at > ?) < ?${sending ? ` AND ${SENDABLE}` : ''}${alone ? ` AND NOT ${REPLY_OPEN}` : ''}${single ? ` AND NOT EXISTS (${DRAFTS('c.owner_id')})` : ''}
         ON CONFLICT DO NOTHING`).bind(input.kind, input.source, input.order, input.item, input.way, input.why, input.payloadCipher, input.payloadSha256, input.state, input.now, input.now + L.ownerWaitMs,
-        input.callId, AFTER_KIND_HAND[input.kind], input.source, input.kind, input.now - 86_400_000, input.perDay, ...(sending ? [input.at ?? input.now] : []), ...(alone ? [input.source, input.order] : [])).run()) > 0);
+        input.callId, AFTER_KIND_HAND[input.kind], input.source, input.kind, input.now - 86_400_000, input.perDay, ...(sending ? [input.at ?? input.now] : []), ...(alone ? [input.source, input.order] : []), ...(single ? [input.source, input.order, input.now, input.now] : [])).run()) > 0);
     },
     /** その手の記録で、今、Noah が自分で送ってよいか（add が入らなかった理由を分ける時に見る。条件は add と同じ）。 */
     async sendable(callId: string, at: number): Promise<boolean> {
@@ -173,7 +178,7 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
     /** その受注に、本人が送るのを待っている返信が、もう在るか（本人の一覧に出ている物だけ）。 */
     async replyWaiting(ownerId: string, source: string, order: string, now: number): Promise<boolean> {
       const d = readDb(); if (!d) return false;
-      return read(async () => !!await d.prepare(`SELECT 1 AS found FROM noah_hand_after_items i WHERE i.owner_id = ? AND i.kind = 'reply' AND i.source = ? AND i.order_key = ? AND i.state = 'waiting_owner' AND i.expires_at > ? AND ${LIVE.replaceAll('noah_hand_after_items', 'i')} LIMIT 1`)
+      return read(async () => !!await d.prepare(`${DRAFTS('?')} LIMIT 1`)
         .bind(ownerId, source, order, now, now).first(), false);
     },
     /** 本人の「送った」「送らない」。待っている本人の行だけ、1 回だけ進む。手の記録も進める。進めた時、その行。 */
