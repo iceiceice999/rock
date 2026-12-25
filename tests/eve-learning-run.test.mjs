@@ -114,6 +114,33 @@ void test('評価用の問いの集まりが無い工程は、保存しない', 
   assert.equal(f.rows().length, 0);
 });
 
+void test('問いの集まりが 1 つも無い時は、DB に 1 回も問い合わせず、その理由を返す', { skip }, async (t) => {
+  const f = fixture(t); await f.consent(); f.pass(); f.add(markedJob());
+  let queries = 0, inspections = 0;
+  const db = { prepare(query) { queries++; return f.db.prepare(query); } };
+  const inspect = async (text) => { inspections++; return inspectLearningText(text); };
+  const run = (examHashes) => createEveLearningRun({ db, now: f.now, store: createEveLearningStore({ db, now: f.now }), examHashes, inspect }).tick();
+  assert.deepEqual(await run(new Map()), { state: 'no-exam-sets' });
+  assert.deepEqual([queries, inspections, f.rows().length], [0, 0, 0]);
+  // 同じ台で集まりがあれば、問い合わせて判定する（数える台が効いている事の確かめ）。
+  assert.equal((await run(EXAMS)).decisions.saved, 1);
+  assert.ok(queries > 0);
+  assert.equal(inspections, 1);
+});
+
+void test('欄の欠けた仕事・問いの集まりが無い工程の仕事では、検査を呼ばない', { skip }, async (t) => {
+  let inspections = 0;
+  const f = fixture(t, { inspect: async (text) => { inspections++; return inspectLearningText(text); } });
+  await f.consent(); f.pass();
+  f.add(markedJob({ without: ['kind'] })); f.add(markedJob({ without: ['counts'] })); f.add(markedJob({ stepRef: 'classify' }));
+  const skipped = await f.run.tick();
+  assert.deepEqual([skipped.read, skipped.records, skipped.unreadable, skipped.decisions.noExamSet, skipped.failed], [3, 0, 2, 1, 0]);
+  assert.equal(inspections, 0);
+  f.add(markedJob()); f.pass();
+  assert.equal((await f.run.tick()).decisions.saved, 1);
+  assert.equal(inspections, 1); // 欄がそろった 1 件だけ
+});
+
 void test('上限: 150 件あっても 1 回に 100 件まで。続けて送ると、全部が判定される', { skip }, async (t) => {
   const f = fixture(t); await f.consent(); f.pass();
   for (let i = 0; i < 150; i++) f.add(markedJob());
@@ -130,7 +157,7 @@ void test('上限: 150 件あっても 1 回に 100 件まで。続けて送る�
 void test('詰まらない: 読めない仕事が 300 件あっても、読める仕事が、何回かの合図のうちに全部判定される', { skip }, async (t) => {
   const f = fixture(t); await f.consent(); f.pass();
   for (let i = 0; i < 300; i++) f.add(markedJob({ without: ['kind'] }));
-  const good = Array.from({ length: 20 }, () => f.add(markedJob()).id).sort();
+  const good = Array.from({ length: 20 }, () => f.add(markedJob()).id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   let ticks = 0;
   for (; ticks < 60 && f.rows().length < good.length; ticks++) { assert.ok((await f.run.tick()).read <= 100); f.pass(); }
   assert.deepEqual(f.rows().map(row => row.work_id), good);
@@ -180,8 +207,7 @@ void test('1 件の payload が壊れていても・検査が例外を投げて�
 });
 
 void test('時間の上限を過ぎたら、残りは次の合図へ回す', { skip }, async (t) => {
-  let f;
-  f = fixture(t, { inspect: async (text) => { f.pass(EVE_LEARNING_TICK_MS / 5); return inspectLearningText(text); } });
+  const f = fixture(t, { inspect: async (text) => { f.pass(EVE_LEARNING_TICK_MS / 5); return inspectLearningText(text); } });
   await f.consent(); f.pass();
   for (let i = 0; i < 12; i++) f.add(markedJob());
   const first = await f.run.tick();
@@ -196,14 +222,14 @@ void test('学習の表が無い DB では、落ちずに準備中を返す', { 
   assert.deepEqual(await f.run.tick(), { state: 'preparing' });
 });
 
-void test('設定: 閉じている時は D1 を開きもしない。開いた時だけ判定し、問いの集まりが無いので保存は 0 件', { skip }, async (t) => {
+void test('設定: 閉じている時は D1 を開きもしない。開いた時だけ動き、問いの集まりが無い今は、仕事を読まずに返す（保存は 0 件）', { skip }, async (t) => {
   const f = fixture(t); await f.consent(); f.pass(-DAY); f.add(markedJob());
   const state = globalThis.__eveLearningRunTest = { env: {}, opened: 0, db: null };
   t.after(() => { delete globalThis.__eveLearningRunTest; });
-  const module = (source) => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
+  const stub = (source) => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
   const hooks = registerHooks({ resolve(specifier, context, next) {
-    if (specifier === 'cloudflare:workers') return module('export const env = globalThis.__eveLearningRunTest.env;');
-    if (specifier === './fund-store') return module('export const requestUser = async () => { throw Error("auth"); }; export const database = () => { const s = globalThis.__eveLearningRunTest; s.opened++; return s.db; };');
+    if (specifier === 'cloudflare:workers') return stub('export const env = globalThis.__eveLearningRunTest.env;');
+    if (specifier === './fund-store') return stub('export const requestUser = async () => { throw Error("auth"); }; export const database = () => { const s = globalThis.__eveLearningRunTest; s.opened++; return s.db; };');
     return next(specifier, context);
   } });
   t.after(() => hooks.deregister());
@@ -216,7 +242,8 @@ void test('設定: 閉じている時は D1 を開きもしない。開いた時
   assert.equal(state.opened, 0);
   state.env.EVE_LEARNING_GATE = 'true'; state.db = f.db;
   const { judged } = await eveLearningService().tick();
-  assert.deepEqual([judged.state, judged.read, judged.decisions.noExamSet, judged.decisions.saved], ['done', 1, 1, 0]);
+  assert.equal(state.opened, 1);
+  assert.deepEqual(judged, { state: 'no-exam-sets' });
   assert.equal(f.rows().length, 0);
 });
 

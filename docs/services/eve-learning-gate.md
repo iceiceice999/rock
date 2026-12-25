@@ -5,11 +5,11 @@
 - Noaがつなぐもの: 本人の「専門家の学習」（`specialist-training`）への同意、Jev の検収の記録、Work の手直しと再依頼の回数、Spider の検査の報告、実行したモデルの記録、例題・評価用の問いの本文の hash。
 - AMC工程: 仕事の記録 → 検収が終わる → 判定（`decideLearning`）→ 学習の候補、または学習に入れない（理由を残す）→ 月に 1 回、工程ごとに束にする → 差分の学習（Eve）→ 例題と検収（Jev）→ モデルの棚、または配らない。
 - Jev合格条件: 下の「Jevの合格条件」の表（設計書 3.7 の T1〜T18、研究機関の条件の T19〜T24 と、8.2 の「学習の入口」の 4 行）。
-- 出力先: 判定の結果（`eve_learning_decisions`。本文は持たない）、学習の束（`eve_learning_batches`）、通った記録の消した後の本文（R2 の専用の置き場。記録ごとに 1 ファイル）。task 248 で、3 つの表を移行 `drizzle/0074_eve_learning_gate.sql` にし、同意と判定を保存できるようにした（本番の D1 には当てていない）。R2 への書き込みと束はまだ作らない。
+- 出力先: 判定の結果（`eve_learning_decisions`。本文は持たない）、学習の束（`eve_learning_batches`）、通った記録の消した後の本文（R2 の専用の置き場。記録ごとに 1 ファイル）。task 248 で、3 つの表を移行 `drizzle/0074_eve_learning_gate.sql` にし、同意と判定を保存できるようにした（本番の D1 には当てていない）。本文を置く所・取り消しで消す所・束を作る所のコードは `lib/eve-learning-corpus.ts` にある（2026-12-25）。ただし、学習専用の R2 の置き場が本番の設定に無いので、今は何も置かれない。
 - Wallet: 新しい課金・支払い・利用権を発生させない。学習を許可した人への返し（計算枠など）は作らない（本人、2026-12-11「今はいらない」）。
 - hardware profile依存: なし。判定は通信も保存もしない純粋な関数（`lib/eve-learning-gate.ts`）。
 - 失敗時: 分からない時は通さない。欄が欠けた・型が違う・知らない鍵がある記録と同意は、読み取りで捨てて数える（`unreadableRecords`・`unreadableConsents`）。同意が取り消されたら、その人の記録を次の束に入れない。
-- 設定: `EVE_LEARNING_GATE`（既定は閉。`lib/eve-learning-flags.ts`）。`'true'` の時だけ、成果データの画面の節・本人用の API・判定の保存が動く。閉の時、API は本人の確認も表の読み書きもせず 404 を返し、画面の節は何も出さない（設計書 8.1）。
+- 設定: `EVE_LEARNING_GATE`（既定は閉。`lib/eve-learning-flags.ts`）。`'true'` の時だけ、成果データの画面の節・本人用の API・定期の合図からの判定と置き場の仕事が動く。閉の時、API は本人の確認も表の読み書きもせず 404 を返し、画面の節は何も出さない（設計書 8.1）。一度開けた後に閉じると、取り消しの片付け（本文を消す仕事）も止まる。閉じる前に、取り消された記録の片付けが終わった事を確かめる。
 
 設計: [モデルの棚の設計書](../noah/model-shelf-design-20261211.md) の 3 章と 8.2。作業票: [task 246](../../codex/tasks/246-eve-learning-gate.md)（判定の関数）、[task 248](../../codex/tasks/248-eve-learning-gate-stage2.md)（同意と判定の保存・API・画面）。
 
@@ -102,8 +102,34 @@
 
 確かめる欄: 「入力に、自分以外の人が権利を持つ文章が入っていない事を確かめました」。同意の欄: 「上の注意を読み、選んだ工程と期間で、専門家の学習に使う事に同意します」。返し（計算枠・お金・物）は書かない。
 
-### 今の仕事の記録から取れる欄
+## 作った物（2026-12-25。分担 G05）
 
-取れるのは `workId`・`ownerScope`・`completedAt` だけ。`stepRef`・`shelf`・`kind`・`acceptedByJev`・`evaluationVersion`・`fixCount`・`reRequestCount`・`spiderFindings`・`spiderComplete`・`modelUnfiltered`・`textSha256` は、今の仕事の記録に元が無い（理由は `lib/eve-learning-record.ts` の `EVE_LEARNING_FIELD_SOURCES` と task 248 の 3 章の表）。なので今は、どの仕事の記録も「読めない」になり、学習に入る記録は 0 件。工程ごとの評価用の問いの hash の集まりもまだ無いので、`saveDecisions` は C8 を確かめられない記録を保存しない。
+コードと試験がある、という表。**本番で使える、という意味ではない**（下の「今も学習に入る記録が 0 件の理由」）。
 
-作っていない物: R2 への書き込み・束を作る所・学習の実行・判定を呼ぶ所（検収の終わりのフック・定期の実行）・取り消しの時に本文を消す所（`removed_at`）。研究機関向けの入口（設計書 3.8）は、判定の条件 C9 だけがある（`decideLearning` の 5 つ目の引数と `readLearningInstitution`）。入口の画面の選択肢と、機関の許可を記録する所は、相手の研究機関が決まるまで作らない。`decideLearningAll` と `saveDecisions` は、機関の値を渡さない。
+| 番号 | 物 | 中身 |
+| --- | --- | --- |
+| W-1 | `lib/eve-learning-work.ts`・`lib/eve-learning-record.ts` | 仕事の記録の欄 `eveLearning` に印（工程・棚・種類・モデル・Jev の検収・手直しと再依頼の回数）を書く関数と、その読み方。印が無い欄は「読めない」のまま。今の仕事の道筋が書いているのは、工程とモデルの印だけ |
+| W-2 | `toolkits/spider-guard/personal-text.mjs`・`lib/eve-learning-inspect.ts` | 氏名・連絡先・住所・鍵らしい文字列を消し、消した後の文をもう一度検査する。残りが 0 件で最後まで終わった時だけ、本文と hash を返す |
+| W-3 | `lib/eve-learning-run.ts`・`lib/eve-learning-server.ts` | 定期の合図からの判定。1 回 100 件（候補）まで。欄の欠けた仕事と、問いの集まりが無い工程の仕事は、W-2 の検査へ流さない。問いの集まりが 1 つも無い時は、DB に問い合わせず `no-exam-sets` を返す |
+| W-4 | `lib/eve-learning-corpus.ts` | 通った記録の本文を R2 に 1 記録 1 ファイルで置く。取り消しで本文を消して `removed_at` を書く。工程ごとに月 1 回（候補）束を作り、行を書く文の中で同意をもう一度確かめる。1 人の記録は束の 5%（候補）まで |
+| W-5 | `learningTrainingReady`（`lib/eve-learning-corpus.ts`） | 学習を始めてよい件数（候補: 2,000 件）に届いたかを返す関数だけ。学習を始める所は無い |
+| W-7 | `tests/eve-learning-ui.test.mjs` | 同意の文・理由の文・翻訳に、返し（計算枠・お金・物）の約束が無い事の試験 |
+| 通し | `tests/eve-learning-flow.test.mjs` | 作り物の仕事 1 件が、記録 → 判定 → 置き場 → 束まで通る。同意の無い人・検収に通っていない・印の欠けた仕事は置き場に入らない。取り消した人の記録は、次の月の束に 0 件 |
+
+Spider の検査の限界: 決まった式で探すので、見つけられない氏名がある（敬称も見出しも無い、珍しい名前など）。「0 件」は「この検査では 0 件」の意味で、「氏名が無い」という証明ではない。
+
+### 今も学習に入る記録が 0 件の理由
+
+設定 `EVE_LEARNING_GATE` を開けても、学習に入る記録は今も 0 件。通しの試験は、足りない印と問いの集まりを試験の中で用意しているので通る。実際の仕事では、次の 7 つが足りない。
+
+1. Jev の検収の結果を、仕事に書く所がまだ無い（`acceptedByJev`・`evaluationVersion` が読めない）。
+2. 棚・仕事の種類・手直しと再依頼の回数の印を、書く所がまだ無い（`shelf`・`kind`・`fixCount`・`reRequestCount` が読めない）。
+3. 工程の印を書くのは、自分の Agent のクラウドの仕事（`noahRemote`）だけ。本文と完了の時刻を読むのは、端末の実行（`noahExecution`）だけ。両方がそろう仕事が無い。
+4. 端末の実行の仕事は、結果が返ると status が `review` で止まり、`completed` にならない。判定は `completed` の仕事だけを読む。
+5. クラウドのモデルは、モデルの一覧（`lib/noah-model-catalog.mjs`）に無い。無検閲かどうか（`modelUnfiltered`）が「読めない」になる。
+6. 工程ごとの、評価用の問いの hash の集まりがまだ無い。C8 を確かめられないので、判定を 1 件も保存しない。今の合図は、ここで止まる。
+7. 学習専用の R2 の置き場（binding の名前 `EVE_LEARNING_BUCKET`）が、本番の設定に無い。置き場の仕事は「準備中」を返し、何も書かない。
+
+印の無い仕事の記録から取れる欄は、`workId`・`ownerScope`・`completedAt` の 3 つだけ。残りの 11 の欄は、印か Spider の検査の結果から読む。欄ごとの元と読めない理由は `lib/eve-learning-record.ts` の `EVE_LEARNING_FIELD_SOURCES` にある。読めない欄に、0 や false を仮に入れる事はしない。
+
+作っていない物: 上の 7 つを埋める所と、学習の実行。研究機関向けの入口（設計書 3.8）は、判定の条件 C9 だけがある（`decideLearning` の 5 つ目の引数と `readLearningInstitution`）。入口の画面の選択肢と、機関の許可を記録する所は、相手の研究機関が決まるまで作らない。`decideLearningAll` と `saveDecisions` は、機関の値を渡さない。

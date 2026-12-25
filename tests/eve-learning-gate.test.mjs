@@ -241,6 +241,7 @@ void test('T19: 研究機関の値が無い（undefined・null）と、T1〜T18 
     ['T18', record({ fixCount: 3, spiderComplete: false }), [consent({ revokedAt: NOW - DAY })], NO_EXAMS, ['consent-revoked', 'too-many-fixes', 'spider-incomplete']],
   ];
   for (const [name, r, c, examHashes, reasons] of cases) {
+    if (typeof name !== 'string') throw new TypeError('表の 1 列目は、試験の名前の文字列');
     const expected = reasons === null ? passed : { eligible: false, gate: EVE_LEARNING_GATE_VERSION, reasons };
     assert.deepEqual(decideLearning(r, c, examHashes, NOW), expected, name);
     assert.deepEqual(decideLearning(r, c, examHashes, NOW, undefined), expected, `${name} undefined`);

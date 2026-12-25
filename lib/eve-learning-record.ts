@@ -6,6 +6,10 @@
  *   読めない記録は decideLearning に渡さない（設計書 3.3「分からない時は、通さない」）。
  * - 欄ごとの元（どこから読むか、読めない理由）は EVE_LEARNING_FIELD_SOURCES に 1 か所でまとめる。
  * - 印（payload.eveLearning）を書く関数は lib/eve-learning-work.ts。
+ * - 今のコードでは、どの仕事も記録にならない。次の食い違いがあるため（2026-12-25 にコードで確かめた）:
+ *   ① 工程の印を書くのは、クラウドの仕事（noahRemote）だけ。完了の時刻と本文を読むのは、端末の実行（noahExecution）だけ。両方がそろう仕事が無い。
+ *   ② 端末の実行の仕事は、結果が返ると status が review になり、completed にする所が無い（ここで not-finished になる）。
+ *   ③ クラウドのモデルは lib/noah-model-catalog.mjs の一覧に無いので、modelUnfiltered が読めない。
  */
 import { readLearningRecord, type LearningRecord } from './eve-learning-gate.ts';
 import { learningCount, readLearningMarks } from './eve-learning-work.ts';
@@ -18,14 +22,15 @@ export type LearningInspection = { spiderFindings: number; spiderComplete: boole
 
 /**
  * 欄ごとの元。
- * source: 印が無くても、終わった仕事の記録そのものから読める元。null の欄は、印か検査の結果が無い限り読めない（reason に理由）。
+ * source: 印が無くても、終わった仕事の記録そのものから読める元。null の欄は、印か検査の結果が無い限り読めない。
+ * reason: 読めない理由・今の限界。
  * from: source が null の欄を読む所（印 payload.eveLearning か、learningRecordFromWork の 3 つ目の引数）。
  */
 export const EVE_LEARNING_FIELD_SOURCES: Readonly<Record<LearningField, { source: string | null; from?: string; reason?: string }>> = Object.freeze({
   workId: { source: 'work_jobs.id（UUID の 36 文字の時だけ）' },
   ownerScope: { source: 'work_jobs.user_id から ownerScopeFor で作る' },
-  completedAt: { source: 'payload.noahExecution.completedAt（state=returned、ミリ秒の整数の時だけ）' },
-  stepRef: { source: null, from: 'payload.eveLearning.stepRef', reason: '印は、自分の Agent のクラウドの仕事を作る時に、Eve の設計の workload が抽出か分類の時だけ書く（lib/noah-cloud-api.ts）。ほかの仕事は、工程の種類を持たない' },
+  completedAt: { source: 'payload.noahExecution.completedAt（state=returned、ミリ秒の整数の時だけ）', reason: '端末の実行（noahExecution）だけが持つ。クラウドの仕事（noahRemote）からは読まない。端末の実行の仕事は、結果が返ると status が review で止まり、completed にならないので、今は記録にならない' },
+  stepRef: { source: null, from: 'payload.eveLearning.stepRef', reason: '印は、自分の Agent のクラウドの仕事を作る時に、Eve の設計の workload が抽出か分類の時だけ書く（lib/noah-cloud-api.ts）。その仕事は noahRemote で、completedAt と本文の元の noahExecution を持たない。ほかの仕事は、工程の種類を持たない' },
   shelf: { source: null, from: 'payload.eveLearning.shelf', reason: '印を書く所がまだ無い。Eve の設計が、棚（稼ぐ・学ぶ・暮らし）を持たない' },
   kind: { source: null, from: 'payload.eveLearning.kind', reason: '印を書く所がまだ無い。Eve の設計が、仕事の種類（健康の記録・顧客対応など）を持たない。templateId は種類の代わりにならない' },
   acceptedByJev: { source: null, from: 'payload.eveLearning.jev.accepted', reason: '印を書く所がまだ無い。noahExecution の仕事に Jev の検収の結果が付かない（verification は host_observed_unverified のまま。amcGoal の受入は Jev の検収ではない）。noahPackageRun.inspection は、評価の版が無く、複数の工程の束の照合なので写さない' },
@@ -34,7 +39,7 @@ export const EVE_LEARNING_FIELD_SOURCES: Readonly<Record<LearningField, { source
   reRequestCount: { source: null, from: 'payload.eveLearning.reRequests（操作の番号の数）', reason: '数える所がまだ無い。頼み直しは別の仕事になり、元の仕事の番号を持たない' },
   spiderFindings: { source: null, from: '引数 inspection.spiderFindings', reason: '検査の結果を渡された時だけ読める' },
   spiderComplete: { source: null, from: '引数 inspection.spiderComplete', reason: '検査の結果を渡された時だけ読める' },
-  modelUnfiltered: { source: null, from: 'payload.eveLearning.modelId を lib/noah-model-catalog.mjs と照らす', reason: '印は、モデルを呼んで結果が返った実行にだけ書く（lib/noah-execution.ts・lib/noah-cloud-api.ts）。一覧に無いモデルは読めない' },
+  modelUnfiltered: { source: null, from: 'payload.eveLearning.modelId を lib/noah-model-catalog.mjs と照らす', reason: '印は、モデルを呼んで結果が返った実行にだけ書く（lib/noah-execution.ts・lib/noah-cloud-api.ts）。一覧に無いモデルは読めない。クラウドのモデル（@cf/…）は一覧に無いので、クラウドの仕事では今は読めない' },
   textSha256: { source: null, from: '引数 inspection.textSha256', reason: '検査が最後まで終わった時だけ読める（消す前の本文の hash では代わりにならない）' },
 });
 

@@ -3,8 +3,8 @@
  *
  * - 同意（eve_learning_consents）: 本人が、目的「専門家の学習」に、工程と期間を決めて同意する・取り消す。
  *   成果データの提供（noah_result_contributions）とは別の表で、別の同意。その同意を読まない。
- * - 判定（eve_learning_decisions）: decideLearning の結果を 1 行で残す。本文は入れない（hash だけ）。object_key は NULL のまま
- *   （R2 へ本文を写す所は、この段では作らない）。
+ * - 判定（eve_learning_decisions）: decideLearning の結果を 1 行で残す。本文は入れない（hash だけ）。object_key は NULL で書く。
+ *   本文を R2 の学習専用の置き場に置いて object_key を書く所・取り消しで消す所・束にする所は、lib/eve-learning-corpus.ts。
  * - 表が無い D1（移行 0074 を本番に当てる前）では「準備中」（null・'missing'）として扱い、ほかの機能を止めない
  *   （lib/eve-fund-store.ts と同じ扱い）。
  * - 本人の範囲（ownerScope）で絞る。他人の同意を読めない・変えられない。

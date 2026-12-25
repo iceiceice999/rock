@@ -3,7 +3,8 @@
  *
  * - 対象は、status が completed で、Jev の検収の印（payload.eveLearning.jev）があり、今の判定の版の行がまだ無い仕事だけ。
  *   review の仕事・自動の検査・本人の「受け取った」を、Jev の検収の代わりにしない。
- * - 記録を組み立てられない仕事は、判定も保存もしない（数えるだけ）。評価用の問いの集まりが無い工程は、saveDecisions が保存しない。
+ * - 記録を組み立てられない仕事は、判定も保存もしない（数えるだけ）。評価用の問いの集まりが無い工程も、保存しない。
+ * - 保存できないと分かっている仕事は、検査（Spider）まで流さない。問いの集まりが 1 つも無ければ、D1 への問い合わせもしない。
  * - 返すのは数だけ。本文・本人の番号・仕事の番号を、返り値にもログにも出さない。
  *
  * 読む範囲（表を足さずに、詰まりを防ぐ方法）:
@@ -13,10 +14,11 @@
  * 限界: ① 仕事が古い順には進まない。② 全部を見終わるまでの合図の数は、「仕事の行の数 ÷ 2,000」か「残る候補の数 ÷ 100」の大きい方の、2 倍ほど（計算での見積もり）。
  * ③ 番号が散っている事（crypto.randomUUID）が前提。読めない仕事の番号が 100 件より多く連番で並ぶと、そのすぐ後ろの仕事は遅れる。
  */
-import { EVE_LEARNING_GATE_VERSION } from './eve-learning-gate.ts';
+import { EVE_LEARNING_GATE_VERSION, type LearningRecord } from './eve-learning-gate.ts';
 import { inspectLearningText } from './eve-learning-inspect.ts';
-import { learningRecordFromWork, learningTextFromWork, type LearningInspection } from './eve-learning-record.ts';
+import { learningRecordFromWork, learningTextFromWork, type LearningField, type LearningInspection } from './eve-learning-record.ts';
 import type { createEveLearningStore } from './eve-learning-store.ts';
+import { readLearningMarks } from './eve-learning-work.ts';
 import { ownerScopeFor, readOwnerScope } from './owner-intent.ts';
 
 /** 1 回の合図で判定へ渡す仕事の数の上限（候補）。残りは次の合図へ回す。 */
@@ -42,6 +44,7 @@ export type EveLearningRunDependencies = {
 };
 export type EveLearningTick =
   | { state: 'preparing' }
+  | { state: 'no-exam-sets' } // 評価用の問いの集まりが 1 つも無い。どの工程も保存できないので、D1 に問い合わせず、何も読んでいない
   | {
     state: 'done';
     read: number;        // payload を読んだ仕事
@@ -51,6 +54,9 @@ export type EveLearningTick =
     timedOut: boolean;   // 時間の上限で、残りを次へ回した
     decisions: Saved;
   };
+
+/** 検査の結果から来る欄。検査の前に欠けていてよいのは、この 3 つだけ。 */
+const INSPECTED: readonly LearningField[] = ['spiderFindings', 'spiderComplete', 'textSha256'];
 
 const missingTable = (error: unknown) => error instanceof Error && /no such table/i.test(error.message);
 
@@ -73,16 +79,23 @@ const CANDIDATES = `SELECT id FROM (
   LIMIT ?`;
 
 export function createEveLearningRun({ db, now, store, examHashes, inspect = inspectLearningText, limit = EVE_LEARNING_TICK_LIMIT }: EveLearningRunDependencies) {
-  async function recordOf(row: { user_id: string; payload: string }) {
+  async function recordOf(row: { user_id: string; payload: string }): Promise<LearningRecord | 'unreadable' | 'noExamSet'> {
     const job: unknown = JSON.parse(row.payload);
     const ownerScope = readOwnerScope(await ownerScopeFor(row.user_id));
     if (!ownerScope) throw new Error('owner-scope');
+    // 検査は重いので、先に、検査のほかの欄がそろっているか・その工程の問いの集まりがあるかを見る。
+    const before = learningRecordFromWork(job, ownerScope);
+    if (before.state !== 'unreadable' || !before.missing.every(field => INSPECTED.includes(field))) return 'unreadable';
+    const { stepRef } = readLearningMarks(job);
+    if (stepRef === undefined || !examHashes.has(stepRef)) return 'noExamSet';
     const text = learningTextFromWork(job);
-    const built = learningRecordFromWork(job, ownerScope, text === null ? null : await inspect(text));
-    return built.state === 'record' ? built.record : null;
+    if (text === null) return 'unreadable';
+    const built = learningRecordFromWork(job, ownerScope, await inspect(text));
+    return built.state === 'record' ? built.record : 'unreadable';
   }
 
   async function tick(): Promise<EveLearningTick> {
+    if (!examHashes.size) return { state: 'no-exam-sets' };
     const startedAt = now(), start = eveLearningScanStart(startedAt);
     const late = () => now() - startedAt >= EVE_LEARNING_TICK_MS;
     const decisions: Saved = { saved: 0, kept: 0, unreadable: 0, noExamSet: 0, unreadableConsents: 0 };
@@ -102,7 +115,9 @@ export function createEveLearningRun({ db, now, store, examHashes, inspect = ins
             result.read++;
             try {
               const record = await recordOf(row);
-              if (record) records.push(record); else result.unreadable++;
+              if (record === 'unreadable') result.unreadable++;
+              else if (record === 'noExamSet') decisions.noExamSet++;
+              else records.push(record);
             } catch { result.failed++; }
           }
         } catch (error) {

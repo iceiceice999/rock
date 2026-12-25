@@ -8,7 +8,7 @@
 import { EVE_LEARNING_STEPS } from './eve-learning-contract.ts';
 import { EVE_LEARNING_LIMITS, type LearningRecord } from './eve-learning-gate.ts';
 
-/** 覚える操作の番号の数の上限。超えたら数えるのをやめ、数を「読めない」に倒す（少ない数を正しい数として残さない）。 */
+/** 覚える操作の番号の数の上限（候補）。超えたら数えるのをやめ、数を「読めない」に倒す（少ない数を正しい数として残さない）。 */
 export const EVE_LEARNING_OPERATION_LIMIT = 100;
 
 /** 操作の番号の一覧。回数は operations の長さ。lost がある時は、数え切れていない（読む時は「読めない」）。 */
@@ -29,8 +29,14 @@ const SHELVES: readonly LearningRecord['shelf'][] = ['earn', 'education', 'livin
 const KIND = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // 文字は 32（空白）以上で、127 を除く。制御文字を入れない（lib/eve-learning-gate.ts の読み取りと同じ）。
-const plain = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max
-  && [...value].every(char => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127);
+function hasControl(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+const plain = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max && !hasControl(value);
 
 const stepRefOf = (value: unknown) => EVE_LEARNING_STEPS.find(step => step.ref === value)?.ref;
 const shelfOf = (value: unknown) => SHELVES.find(shelf => shelf === value);
