@@ -226,7 +226,7 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   // 「下書きを作っています」は、読み直しが続いていて、最後に読めた様子が実行中の時だけ。古さは、今の時刻（最後に読んだ時刻）で比べる。
   const live = running && (!ownerScope || (reading && !polls.lost)) ? shown.run : null, at = Math.max(shown.readAt, polls.at);
 
-  return { shown, earn, note, busy, running, live, at, press, unread, again: again && !running, retry };
+  return { shown, earn, note, busy, running, live, at, press, unread, blind: unread && tries >= TAKEN_POLLS, again: again && !running, retry };
 }
 
 function Stops({ stops }: { stops: readonly EveEarnStop[] }) {
@@ -306,7 +306,7 @@ function EveEarnSheetPreview() {
 /** sendId は、送った一言の番号（出す所が持っている時だけ）。同じ番号は、1 回だけ数える。 */
 export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenView; onPick: (id: string) => void; sendId?: string }) {
   const { t } = useNoahLocale();
-  const { shown, earn, note, busy, running, live, at, press, unread, again, retry } = useEarnRun(view, sendId);
+  const { shown, earn, note, busy, running, live, at, press, unread, blind, again, retry } = useEarnRun(view, sendId);
   const { plan } = shown;
   // 止まっている「稼ぐ」の Agent。本人が「また始める」を押すまで、開けない。受け付けた後で、まだ読み直せていない時は、止まっているとは言わない。
   const halted = earn && !unread && (earn.state === 'paused' || earn.state === 'attention') ? earn : null;
@@ -327,6 +327,7 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
     </header>
     <EveEarnStatus run={live} at={at} />
     {earn && text && <output className={wish.say} data-eve-earn-agent={earn.state}>{t(text)}</output>}
+    {blind && <output className={wish.say} data-eve-earn-blind="">{t('今の様子を読めませんでした。ページを開き直してください。')}</output>}
     {failed && <output className={wish.say} data-eve-earn-failed={note}>{t(failed)}</output>}
     {halted && plan.state !== 'stopped' && <button type="button" className={styles.act} disabled={busy} onClick={() => press('resume')}>{t('また始める')}</button>}
     {again && !halted && <button type="button" className={styles.act} disabled={busy} onClick={retry}>{t('もう一度始める')}</button>}

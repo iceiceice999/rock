@@ -850,3 +850,125 @@ await test('確かめが通らずに待たせた印は、出来事を取った�
   f.set(Date.UTC(2026, 11, 14, 2)); await f.engine.pump(OWNER);
   assert.deepEqual([f.rt.starts.length, told(f, 'earn:expired')], [1, 0]);
 });
+
+/** DB への問い合わせを、k 番目だけ失敗させる。run の中で問い合わせた数を返す。 */
+async function cutOnce(f, k, run) {
+  const prepare = f.db.prepare.bind(f.db); let n = 0;
+  f.db.prepare = (sql) => { n += 1; if (n === k) throw Error('D1 timeout'); return prepare(sql); };
+  try { await run().catch(() => undefined); } finally { f.db.prepare = prepare; }
+  return n;
+}
+const REFUSED = { kind: 'not-started', why: 'other' };
+
+await test('DB への問い合わせが、どこで 1 回失敗しても、「稼ぐ」の出来事は知らせなしで消えない。知らせは 2 つ出ない（期限切れ・始められない・実行の失敗・止まる 3 回目・結果が分からない・長すぎる）', async (t) => {
+  const cases = {
+    期限切れ: async (w) => { await w.send(); w.f.advance(DAY + MIN); },
+    始められない: async (w) => { w.f.rt.outcomes = [REFUSED, REFUSED, REFUSED]; await w.send(); w.f.advance(11 * MIN); await w.f.engine.tick(); w.f.advance(11 * MIN); },
+    実行の失敗: async (w) => { await w.send(); w.f.fail(); w.f.advance(MIN); },
+    止まる3回目: async (w) => { await w.send(); w.f.sql.exec('UPDATE noah_standing_agents SET fail_streak = 2'); w.f.fail(); w.f.advance(MIN); },
+    始められずに止まる3回目: async (w) => { w.f.rt.outcomes = [REFUSED, REFUSED, REFUSED]; await w.send(); w.f.advance(11 * MIN); await w.f.engine.tick(); w.f.sql.exec('UPDATE noah_standing_agents SET fail_streak = 2'); w.f.advance(11 * MIN); },
+    結果が分からない: async (w) => { await w.send(); w.f.rt.jobs.clear(); w.f.advance(NOAH_STANDING_LIMITS.missingGraceMs + MIN); },
+    長すぎる: async (w) => { w.f.rt.outcomes = [{ kind: 'not-started', why: 'busy' }]; await w.send(); const [key] = [...w.f.agents.keys()].filter((name) => name.startsWith(OWNER)).slice(-1); w.f.agents.get(key).plan = { ...w.f.agents.get(key).plan, goal: 'あ'.repeat(60_000) }; w.f.advance(11 * MIN); },
+  };
+  for (const [name, prepare] of Object.entries(cases)) for (let k = 1; k < 200; k += 1) {
+    const w = world(t, { preflight: async () => (name === '期限切れ' ? 'later' : null) }), { f } = w, at = `${name} ${String(k)}`;
+    await prepare(w);
+    const asked = await cutOnce(f, k, () => f.engine.tick());
+    for (let i = 0; i < 12; i += 1) { f.advance(MIN); await f.engine.tick(); }
+    const gone = f.rows('noah_standing_events', "source = 'owner_message' AND status IN ('failed', 'skipped', 'unknown')").length, said = f.rows('noah_standing_messages').map((row) => String(row.code));
+    assert.ok(gone === 0 || said.length > 0, `${at}: 知らせなしで消えた`);
+    assert.equal(new Set(said).size, said.length, `${at}: ${said.join()}`);
+    assert.equal((await w.row()).state === 'paused', said.includes('paused:failures'), `${at}: 止まった事と、その知らせは、片方だけにならない`);
+    if (k > asked) { assert.equal(gone, 1, `${name}: 失敗が無い時は、消える所を通っている`); break; }
+  }
+});
+
+await test('「稼ぐ」の知らせの行を書けない間は、出来事を消さない。書けるようになったら、1 つ知らせて消す。ほかの Agent の片付けは、今までどおり', async (t) => {
+  for (const closed of [[OWNER], []]) {
+    const w = world(t, { closed, preflight: async () => 'later' }), { f } = w;
+    await w.send(); await f.engine.checkClosed(OWNER);
+    await f.entrust({ owner: 'user-plain', agentId: OTHER_AGENT, firstAt: f.time() + 20 * DAY }); await f.message('user-plain', OTHER_AGENT);
+    f.sql.exec("CREATE TRIGGER no_note BEFORE INSERT ON noah_standing_messages WHEN NEW.code LIKE 'earn:%' BEGIN SELECT RAISE(ABORT, 'D1'); END");
+    f.advance(DAY + MIN);
+    const left = (owner) => f.count('noah_standing_events', "status = 'pending' AND source = 'owner_message' AND owner_id = ?", owner);
+    for (let i = 0; i < 3; i += 1) { await f.engine.sweep({}); f.advance(MIN); }
+    assert.deepEqual([left(OWNER), left('user-plain'), told(f, 'earn:expired')], [1, 0, 0]);
+    f.sql.exec('DROP TRIGGER no_note'); await f.engine.sweep({}); await f.engine.sweep({});
+    assert.deepEqual([left(OWNER), told(f, 'earn:expired')], [0, 1]);
+  }
+});
+
+await test('「稼ぐ」の印を読めなかった時も、ほかの Agent の失敗の片付けは同じ結果になる。印の列がまだ無い置き場でも、同じ', async (t) => {
+  for (const how of ['始められない', '実行の失敗']) for (const column of [true, false]) for (const streak of [0, 2]) {
+    const ends = [];
+    for (const broken of [false, true]) {
+      const f = column ? world(t).f : standingFixture(t), working = { ...f.store };
+      await f.entrust({ firstAt: f.time() + 20 * DAY });
+      f.sql.prepare('UPDATE noah_standing_agents SET fail_streak = ?').run(streak);
+      if (broken) f.store.earnAgent = async () => { throw Error('D1 timeout'); };
+      f.rt.outcomes = how === '始められない' ? [REFUSED, REFUSED, REFUSED] : [];
+      await f.message(); await f.engine.tick();
+      if (how === '実行の失敗') f.fail();
+      for (let i = 0; i < 30; i += 1) { f.advance(MIN); await f.engine.tick(); }
+      Object.assign(f.store, working);
+      ends.push([f.agentRow(), f.rows('noah_standing_events').map((row) => ({ ...row, payload_cipher: Boolean(row.payload_cipher) })), f.rows('noah_standing_messages').map((row) => ({ ...row, id: '' }))].map((part) => JSON.stringify(part)));
+      assert.deepEqual([f.agentRow().state, codes(f, 'paused:failures'), told(f, 'earn:failed')], streak ? ['paused', 1, 0] : ['on', 0, 0], how);
+    }
+    assert.deepEqual(ends[1].map((part) => part.replaceAll(/00000000-0000-4000-8000-\d{12}/gu, 'id')), ends[0].map((part) => part.replaceAll(/00000000-0000-4000-8000-\d{12}/gu, 'id')), how);
+  }
+});
+
+await test('混雑のやり直しが続いている人にも、1 回の合図で 1 つは番が残る。ほかの人が来続けても、6 回やり直して、次の日へ回る', async (t) => {
+  const late = Array.from({ length: 4 }, (_, i) => `user-p${String(i)}`), w = world(t, { closed: [OWNER, ...late] }), { f } = w, L = NOAH_STANDING_LIMITS;
+  const [one, two] = await manyEarning(f, 2);
+  for (const owner of late) { await f.entrust({ owner, agentId: OTHER_AGENT, firstAt: f.time() + 20 * DAY }); await f.message(owner, OTHER_AGENT); }
+  f.sql.exec("UPDATE noah_standing_agents SET closed_ok = 1"); f.sql.prepare("UPDATE noah_standing_events SET attempts = ? WHERE owner_id LIKE 'user-e%'").run(L.startRetries + 1);
+  const order = async (seat, limit = 50) => (await f.store.candidates(f.time(), limit, undefined, L.startRetries, seat)).map((agent) => agent.ownerId);
+  assert.deepEqual(await order(3), [late[0], late[1], one, late[2], late[3], two], '残すのは、最後の 1 つの番だけ');
+  assert.deepEqual(await order(3, 3), [late[0], late[1], one]);
+  assert.deepEqual(await order(undefined), [...late, one, two]);
+  // 1 分に 3 人（1 回の合図で始める数と同じ）が来続ける 2 時間。
+  const g = world(t, { closed: [OWNER, ...Array.from({ length: 400 }, (_, i) => `user-o${String(i)}`)] }), plan = g.f.agents.values().next().value.plan;
+  let tries = 0, made = 0;
+  g.f.rt.outcomes.shift = () => { if (g.f.rt.starts.at(-1).owner !== OWNER) return { kind: 'admitted', state: 'returned', text: 'できました' }; tries += 1; return { kind: 'not-started', why: 'busy' }; };
+  await g.send(); await g.f.engine.checkClosed(OWNER);
+  for (let m = 0; m < 120; m += 1) {
+    for (let j = 0; j < L.startsPerTick; j += 1) { const owner = `user-o${String(made)}`; made += 1; g.f.agents.set(`${owner}:${OTHER_AGENT}`, { name: '係', revision: 1, plan }); await g.f.entrust({ owner, agentId: OTHER_AGENT, firstAt: g.f.time() + 20 * DAY }); await g.f.message(owner, OTHER_AGENT); await g.f.engine.checkClosed(owner); }
+    g.f.advance(MIN); await g.f.engine.tick();
+  }
+  const [event] = g.f.rows('noah_standing_events', 'owner_id = ?', OWNER);
+  assert.deepEqual([tries, event.status, event.not_before, codes(g.f, 'earn:full')], [1 + L.earnStartRetries, 'pending', Date.UTC(2026, 11, 14), 1]);
+});
+
+await test('期限切れの片付けの守り: 「稼ぐ」の一覧を読めない合図では消さない。見るだけの合図だけが消えた時は言わない。閉じている時と開いている時の両方で消えても、同じ日の知らせは 1 つ', async (t) => {
+  // 一覧を読めなかった合図（閉じても続く人・開いている間だけの人）。
+  for (const closed of [[OWNER], []]) {
+    const w = world(t, { closed, preflight: async () => 'later' }), { f } = w, working = { ...f.store }, gone = () => f.count('noah_standing_events', "reason = 'expired'");
+    await w.send(); await f.engine.checkClosed(OWNER);
+    await f.entrust({ owner: 'user-plain', agentId: OTHER_AGENT, firstAt: f.time() + 20 * DAY }); await f.message('user-plain', OTHER_AGENT);
+    f.advance(DAY + MIN); f.store.expiredEarnAgents = async () => { throw Error('D1 timeout'); }; await f.engine.sweep({});
+    assert.deepEqual([gone(), told(f, 'earn:expired')], [0, 0], '1 つの文でまとめて消す所も、この合図では動かさない');
+    Object.assign(f.store, working); await f.engine.sweep({});
+    assert.deepEqual([gone(), told(f, 'earn:expired')], [2, 1]);
+  }
+  for (const [source, notes] of [['owner_message', ['earn:expired-closed']], ['schedule', []]]) {
+    let now = 'closed';
+    const w = world(t, { preflight: async () => now }), { f } = w;
+    await manyEarning(f, 1); f.sql.exec('DELETE FROM noah_standing_events');
+    const put = async (key) => f.engine.enqueue({ ownerId: 'user-e0000', agentId: await eveEarnAgentId('user-e0000'), source, eventKey: `look:${key}`, payload: { at: f.time(), text: 'x' } });
+    await put('1'); f.advance(30 * MIN); await put('2');
+    f.advance(DAY - 10 * MIN); await f.engine.sweep({}); now = null; f.advance(30 * MIN); await f.engine.sweep({});
+    assert.deepEqual([f.count('noah_standing_events', "status = 'pending'"), f.rows('noah_standing_messages').map((row) => String(row.code))], [0, notes], source);
+  }
+});
+
+await test('置き場の守り: 行を開けなかった押し（版が違う）の出来事は、動いている行にも入らない', async (t) => {
+  const w = world(t), { f } = w, agentId = await eveEarnAgentId(OWNER);
+  await w.send(); await w.settle();
+  const { revision } = await w.row(), before = f.count('noah_standing_events');
+  for (const seen of [revision - 3, revision - 2, revision, revision + 4]) {
+    const eventKey = `earn-resume:${String(seen)}`;
+    assert.equal(await f.store.enableEarnAgent({ ownerId: OWNER, agentId, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'UTC', dailyRuns: 1, now: f.time(), reopen: { revision: seen, eventKey, event: { id: f.uuid(), payloadCipher: 'x' } } }), 'on');
+    assert.equal(f.count('noah_standing_events'), before, eventKey);
+  }
+});
