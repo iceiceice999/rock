@@ -7,7 +7,7 @@
 - [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
 - 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
 - みんなの計算の速い便を最新の main に統合。上乗せは計算枠のみ。マイグレーションは 0098、切り替えは既定で閉（[PR #366](https://github.com/iceiceice999/rock/pull/366)）。
-- [作業票328](codex/tasks/328-noah-bunshin-intake.md)の分身の土台。本人の同意、言葉の取り込み・照合と、組の招待を追加。切り替えは既定で閉。
+- [作業票328](codex/tasks/328-noah-bunshin-intake.md)の分身の土台。本人の同意、言葉の取り込み・照合と、組の招待を追加。切り替えは既定で閉（[PR #415](https://github.com/iceiceice999/rock/pull/415)）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
