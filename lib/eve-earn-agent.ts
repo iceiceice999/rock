@@ -88,7 +88,7 @@ export type EveEarnRunView = { state: 'running' | 'stopped'; updatedAt: number }
 /**
  * 送った後の結果。
  * started: 作って起こした。woken: 今ある Agent に出来事を入れた。resumed: 本人が押して、また始めた。switched: 目的を替えた。
- * same: 同じ番号の求めを、もう受け取っている（新しい実行は始まらない）。替える操作では、もう、その目的。
+ * same: 同じ番号の求めを、もう受け取っている（新しい実行は始まらない）。替える操作では、もう、その目的か、同時に押したほかの画面が先に替えた。
  * connecting: 動かす場所を用意している（同じ番号で、もう一度送る）。paused: 止まっている（本人が「また始める」を押す。押した後に本人が止めた物・もう受け取った押しでも、開けずにこれを返す）。
  * consent: 登録情報の再利用が止まっている。confirm・denied: 本人の任せ方が、続けて任せる事を許していない。
  * full: Agent の数の上限。none: 選べる稼ぎ方か、替える先が無い。other: この Agent は、本人の別の依頼で動いている（何も変えない）。
@@ -102,7 +102,7 @@ export class EveEarnBlocked extends Error {
 }
 
 export type EveEarnAgentDeps = {
-  store: Pick<NoahStandingStore, 'purposeReady' | 'earnAgent' | 'enableEarnAgent' | 'countEntrusted' | 'ownerSchedule' | 'replaceOwnerSchedule' | 'skipPendingSchedule' | 'systemState' | 'runGoal' | 'goalBegun' | 'pendingFrom'>;
+  store: Pick<NoahStandingStore, 'purposeReady' | 'earnAgent' | 'enableEarnAgent' | 'countEntrusted' | 'ownerSchedule' | 'swapOwnerSchedule' | 'skipPendingSchedule' | 'systemState' | 'runGoal' | 'goalBegun' | 'pendingFrom'>;
   engine: Pick<NoahStandingEngine, 'enqueue' | 'pump'>;
   cipher: NoahSnsCipher;
   /** 自分用 Agent の置き場（lib/noah-personal-agents.ts）。create は、同じ番号がもうあれば、その物を返す。保存の数の上限の時は null。 */
@@ -149,11 +149,10 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       requestCipher: await deps.cipher.seal(owner, standingTimerAad(agentId, id), { text: goal.request, trigger: goal.trigger, earn: option.id, stops: stops.map(stopName) }),
     };
   }
-  /** 目的を置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。 */
-  async function place(owner: string, agentId: string, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
+  /** 目的を置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。今の予定が、読んだ時の番号（before）のままでない時は、置かずに null。 */
+  async function place(owner: string, agentId: string, before: string | null, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
     const goal = await goalOf(owner, agentId, option, accounts, timeZone);
-    await store.replaceOwnerSchedule({ ...goal, ownerId: owner, agentId, now: deps.now() });
-    return goal.id;
+    return await store.swapOwnerSchedule({ ...goal, ownerId: owner, agentId, now: deps.now() }, before) ? goal.id : null;
   }
   /** 自分用 Agent・クラウドの接続・任せ方を確かめる。足りない物は、ここで用意する。どれも、2 回しても同じ。 */
   async function prepare(owner: string, agentId: string): Promise<{ kind: 'ready'; connectionId: string; digest: string; revision: number } | { kind: 'connecting' | 'confirm' | 'denied' | 'full' }> {
@@ -208,13 +207,13 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       if (row && row.state !== 'on' && pressed?.revision !== row.revision) return 'paused';
       const option = input.plan.options[0], zone = row?.timeZone ?? timeZone;
       // 目的を、もう持っているか（本人が替えた物は、そのまま使う）。無い・読めない時は、1 つ目を置く。
-      const aimed = row && !row.own ? Boolean((await current(owner, row.agentId))?.target) : false;
+      const held = row && !row.own ? await current(owner, row.agentId) : null, aimed = Boolean(held?.target);
       if (!aimed && !option) return 'none';
       if (row?.state === 'on') {
         // もう on なのに「また始める」が来た: 送り直しか、ほかの画面で開けた後。開けた直後で、まだ何も起きていない時だけ、その押しの番号で起こす
         // （出来事を入れる前に途切れた時のため。もう入っていれば same）。それより古い押しでは、何も起こさない。
         if (reopen && pressed?.revision !== row.revision - 1) return 'same';
-        if (!aimed) await place(owner, row.agentId, option, input.facts.accounts, zone);
+        if (!aimed) await place(owner, row.agentId, held?.id ?? null, option, input.facts.accounts, zone);
         return told(await wake(owner, row.agentId, pressed?.eventKey ?? `earn:${input.sendId}`, EVE_EARN_WORDS), reopen ? 'resumed' : 'woken');
       }
       const agentId = row?.agentId ?? fixed;
@@ -250,7 +249,9 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       // もう、その目的。前の送りが、目的を置いた所で途切れていた時だけ、ここで起きる（出来事の番号は予定の番号なので、2 回は起きない）。
       return row.state === 'on' && await wake(owner, row.agentId, `earn-switch:${now.id}`, text) === 'new' ? 'switched' : 'same';
     }
-    const id = await place(owner, row.agentId, option, input.facts.accounts, row.timeZone);
+    // ほかの画面が、同じ時に替えた。先に置いた方が、起こす。
+    const id = await place(owner, row.agentId, now?.id ?? null, option, input.facts.accounts, row.timeZone);
+    if (id === null) return 'same';
     // 前の目的の依頼を持つ、待ちの予定の合図を外す（次の回が、前の目的で動かないように）。
     await store.skipPendingSchedule(owner, row.agentId, 'replaced', deps.now());
     if (row.state === 'on') await wake(owner, row.agentId, `earn-switch:${id}`, text);

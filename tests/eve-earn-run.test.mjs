@@ -231,6 +231,32 @@ await test('「これに替える」: A→B→A→B と替えると、2 回目�
   assert.equal(f.rt.starts.length, before + 1);
 });
 
+await test('「これに替える」を 2 つの画面から同時に押しても、替わるのは 1 回・実行は 1 回・動いている予定は 1 つ。置けなかった方は same', async (t) => {
+  const third = PLAN.options[2];
+  for (const [left, right] of [[SECOND, SECOND], [SECOND, third]]) {
+    const w = world(t), { f } = w;
+    await w.send(); await w.settle(); f.advance(MIN);
+    const starts = f.rt.starts.length;
+    const both = await Promise.all([w.swap(left.id), w.swap(right.id)]);
+    assert.deepEqual([...both].sort(), ['same', 'switched']);
+    const won = both[0] === 'switched' ? left : right;
+    assert.equal((await w.view()).target, won.id);
+    await w.settle(); for (let i = 0; i < 5; i += 1) { f.advance(MIN); await f.engine.tick(); }
+    assert.equal(f.rt.starts.length, starts + 1);
+    assert.ok(f.context().request.includes(`「${won.what} × ${won.where}」`));
+    assert.deepEqual([f.count('noah_standing_events', "event_key LIKE 'earn-switch:%'"), f.count('noah_standing_timers', "state = 'active' AND kind = 'schedule'")], [1, 1]);
+  }
+});
+
+await test('替える途中で、本人が「やめる」を押した時は、終わった予定を生き返らせない', async (t) => {
+  let halt = null;
+  const w = world(t, { patch: (store) => ({ swapOwnerSchedule: async (...args) => { await halt?.(); return store.swapOwnerSchedule(...args); } }) }), { f } = w;
+  await w.send(); await w.settle(); f.advance(MIN);
+  halt = () => w.halt('stop');
+  assert.equal(await w.swap(SECOND.id), 'same');
+  assert.deepEqual([(await w.row()).reason, f.count('noah_standing_timers', "state <> 'done'"), f.rt.starts.length], ['stopped', 0, 1]);
+});
+
 await test('同じ日に頁を開き直して送っても、新しい実行は始まらない。「受け付けました」（woken）ではなく same を返す', async (t) => {
   const w = world(t), { f } = w, day = 'day:2026-12-13';
   await w.send(day); await w.settle();

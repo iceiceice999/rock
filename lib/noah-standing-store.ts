@@ -370,6 +370,25 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         ]);
       });
     },
+    /**
+     * 本人が決めた予定を、読んだ時のままの時だけ置き換える（「稼ぐ」の目的を置く・替える時）。expected は、読んだ時の予定の番号（無かった時は null）。
+     * 2 つの画面が同時に押した時・その間に本人が変えた時・やめた時は、何も変えずに false。生きている予定は 1 つ（一意の索引）なので、
+     * 新しい行を終わった形で入れてから、前の予定を終え、入れた行を動かす（1 つのまとまり）。
+     */
+    async swapOwnerSchedule(input: { id: string; ownerId: string; agentId: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string; now: number }, expected: string | null): Promise<boolean> {
+      return write(async () => {
+        const d = db(), key = [input.ownerId, input.agentId], live = `owner_id = ? AND agent_id = ? AND kind = 'schedule' AND set_by = 'owner' AND state <> 'done'`;
+        const placed = 'EXISTS (SELECT 1 FROM noah_standing_timers n WHERE n.id = ?)';
+        const [inserted] = await d.batch([
+          d.prepare(`INSERT INTO noah_standing_timers (id, owner_id, agent_id, kind, set_by, due_at, every_ms, until_at, note, request_cipher, state, created_at, updated_at)
+            SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, '', ?, 'done', ?, ? WHERE (SELECT o.id FROM noah_standing_timers o WHERE ${live}) IS ?`)
+            .bind(input.id, ...key, input.dueAt, input.everyMs, input.untilAt, input.requestCipher, input.now, input.now, ...key, expected),
+          d.prepare(`UPDATE noah_standing_timers SET state = 'done', updated_at = ?, revision = revision + 1 WHERE ${live} AND ${placed}`).bind(input.now, ...key, input.id),
+          d.prepare(`UPDATE noah_standing_timers SET state = 'active' WHERE id = ?`).bind(input.id),
+        ]);
+        return changed(inserted);
+      });
+    },
     /** Agent が置いた、動いている予定。 */
     async followUps(ownerId: string, agentId?: string): Promise<StandingTimerRow[]> {
       const d = readDb(); if (!d) return [];
