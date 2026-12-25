@@ -23,6 +23,7 @@ import { readPoolConfig } from './noah-compute-pool-config';
 import { noahMarketPhase } from './noah-market-phase';
 import { noahDetailExportOpen } from './noah-detail-export';
 import { noahGeneMergeOpen } from './noah-gene';
+import { noahLineageWithRecordedParents } from './noah-gene-store';
 import { noahAgentBirthsOpen } from './noah-agent-birth-store';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
@@ -50,7 +51,11 @@ export function noahIntakeDependencies() {
       labels: config.NOAH_EXPLAIN_LABELS === 'true', connectionFallback: true,
     }),
     // Agent の家系図（指示書 160 の 4.12）。一覧の Agent は、組み合わせの工程の部品（ref ＝ 一覧の id）として子を持つ。
-    lineage: (id: string) => eveCatalogLineageView({ part: id }),
+    // 公開の時に記録した親（noah_agent_parents）も足す。公開と確かめられない親は、名前も番号も出さない。
+    lineage: async (id: string) => {
+      const view = eveCatalogLineageView({ part: id });
+      return view && noahLineageWithRecordedParents(database(), view, id);
+    },
     // 家系図に出す、種族の顔（本人 2026-12-05）。この Agent の分野は、一覧のカードと同じ決め方（名前と説明から）。
     lineageCast: (view: Parameters<typeof eveCatalogLineageCast>[0], agent: { id: string; name: string; summary: string }) =>
       eveCatalogLineageCast(view, { [`p:${agent.id}`]: noahPinTopic(agent.name, agent.summary) }),

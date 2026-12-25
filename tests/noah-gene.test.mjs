@@ -12,9 +12,16 @@ import { parseEveChatReply } from '../lib/eve-chat.ts';
 import { NOAH_GENE_BLOCKED, NOAH_GENE_COUNT, NOAH_GENE_SAME, noahGeneBirthOf, noahGeneDesign, noahGeneLicenseScope, noahGeneManifestId, noahGeneMergeOpen } from '../lib/noah-gene.ts';
 import { createNoahGeneApi } from '../lib/noah-gene-api.ts';
 import { createNoahGeneParents, noahGenePersonalKey } from '../lib/noah-gene-parents.ts';
-import { createNoahGeneStore, NOAH_GENE_BUSY, NOAH_GENE_FULL, NOAH_GENE_KIN, NOAH_GENE_LEASE_MS, NOAH_GENE_REUSED, noahGeneBirthParents, noahGeneParentSource } from '../lib/noah-gene-store.ts';
+import { createNoahGeneStore, NOAH_GENE_BUSY, NOAH_GENE_FULL, NOAH_GENE_KIN, NOAH_GENE_LEASE_MS, NOAH_GENE_REUSED, noahGeneBirthParents, noahGeneParentSource, noahLineageWithRecordedParents } from '../lib/noah-gene-store.ts';
 import { noahAgentParentsRecord } from '../lib/noah-lineage-creators.ts';
+import { eveLineageTable, eveLineageView } from '../lib/eve-agent-lineage.ts';
+import { finishDraftRegistration } from '../lib/noah-draft-registration.ts';
+import { parseNoahFlags } from '../lib/noah-flags.ts';
+import { createIntakeApi } from '../lib/noah-intake-api.ts';
+import { noahPublicationAgentId } from '../lib/noah-publication-form.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
+import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
 import { personalAgents } from '../lib/noah-personal-agents.ts';
 
 const read = (name) => readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8');
@@ -283,4 +290,128 @@ void test('the migration only adds, gives the same definition twice, and keeps b
   assert.throws(() => insert.run(randomUUID(), 'born', 'a', 'a', 1), /CHECK/u);
   assert.throws(() => insert.run(randomUUID(), 'born', 'a', null, 1), /NOT NULL/u);
   assert.throws(() => insert.run(randomUUID(), 'born', 'a', 'b', null), /CHECK/u);
+});
+
+// ---------------------------------------------------------------------------
+// 公開の時に親子の行へ写す（W-noah-gene-1・3）と、詳細の家系図に出す（W-noah-gene-5）
+// ---------------------------------------------------------------------------
+
+const TABLE = (name) => new RegExp(`CREATE TABLE IF NOT EXISTS \`${name}\` \\([^;]+\\);`, 'u').exec(read('0021_sites_schema_convergence.sql'))[0];
+const LONG = `noah-owner:${'x'.repeat(80)}`;
+
+/** 生む → 下書きを登録 → 公開。公開の道は、本番と同じ store と、本番と同じ出どころの一覧。 */
+async function publishing(t, options) {
+  const w = await world(t, options);
+  for (const name of ['0033_noah_agent_uploads.sql', '0034_noah_upload_refactor.sql']) w.sql.exec(read(name).replaceAll('--> statement-breakpoint', ''));
+  // D1 と同じに、RETURNING の付いた文は batch でも行を返す。
+  const db = { prepare: w.db.prepare, async batch(statements) {
+    w.sql.exec('BEGIN');
+    try { const out = []; for (const s of statements) out.push(/RETURNING/u.test(s.query) ? await s.all() : await s.run()); w.sql.exec('COMMIT'); return out; }
+    catch (error) { w.sql.exec('ROLLBACK'); throw error; }
+  } };
+  const store = skyToolPackageStore(db);
+  const uploaded = (owner, manifest) => {
+    const upload = randomUUID();
+    w.sql.prepare("INSERT INTO noah_agent_uploads (id, owner_id, manifest, manifest_sha256, source_key, source_name, source_bytes, source_sha256, upload_state, created_at) VALUES (?, ?, ?, ?, 'k', 'agent.js', 10, ?, 'ready', 1)")
+      .run(upload, owner, JSON.stringify(manifest), 'a'.repeat(64), 'b'.repeat(64));
+    return upload;
+  };
+  const register = async (owner, birthId) => {
+    const draft = w.sql.prepare('SELECT content, revision FROM noah_agent_drafts WHERE id=?').get(birthId);
+    const upload = uploaded(owner, JSON.parse(draft.content).manifest);
+    const done = await finishDraftRegistration(w.db, undefined, owner, upload, { ref: { id: birthId, revision: draft.revision }, matching: true }, w.time());
+    assert.equal(done.state, 'archived');
+    return upload;
+  };
+  const save = async (owner, id, upload, version = '1.0.0') => {
+    const draft = createSkyToolPackageDraft({ sourceKind: 'inline_code', sourceUrl: '', fileName: 'agent.js', developerName: 'Fixture', developerId: 'fixture', license: 'MIT' });
+    const artifact = { schema: 'noah-source/1', uploadId: upload, uploadManifestSha256: 'a'.repeat(64), sha256: 'b'.repeat(64), originalSha256: 'b'.repeat(64), name: 'agent.js', bytes: 10 };
+    const saved = await store.create(owner, { ...draft, id, version, source: { ...draft.source, ...(upload ? { artifact } : {}) } });
+    return () => store.publishDeclared(owner, saved.packageKey, saved.manifestSha256);
+  };
+  const edges = (id) => w.rows('noah_agent_parents').filter((row) => row.family_key === id);
+  return { ...w, uploaded, register, save, edges };
+}
+
+void test('born, registered and published: exactly two parent rows that add up to 1, also when sent twice', async (t) => {
+  const w = await publishing(t), a = await w.personal('alice', '要約係'), b = w.tool('open.tool', 'MIT'), birthId = randomUUID();
+  assert.equal((await w.give([a, b], birthId)).status, 201);
+  const submit = await w.save('alice', 'test.child', await w.register('alice', birthId));
+  assert.deepEqual(w.rows('noah_agent_parents'), [], 'nothing before the publication');
+  assert.equal((await submit()).status, 'published_declared');
+  assert.equal(await submit(), null);
+  const rows = w.edges('test.child');
+  assert.deepEqual(rows.map((row) => [row.parent_family_key, row.parent_owner_id]).sort(), [[a, 'alice'], [b, 'bob']].sort());
+  assert.equal(rows.reduce((sum, row) => sum + row.weight_num / row.weight_den, 0), 1);
+  // 合わせて生んだ物でない Agent と、ほかの人の番号を識別名に書いた Agent は、親なしで公開できる。
+  assert.equal((await (await w.save('alice', 'test.plain', w.uploaded('alice', { id: 'my-agent' })))()).status, 'published_declared');
+  assert.equal((await (await w.save('bob', noahGeneManifestId(birthId)))()).status, 'published_declared');
+  assert.equal(w.rows('noah_agent_parents').length, 2);
+});
+
+void test('the parents are still found without a code file, and after the draft was taken back out', async (t) => {
+  const w = await publishing(t), pair = [LISTED(1), LISTED(2)], birthId = randomUUID();
+  await w.give(pair, birthId);
+  const upload = await w.register('alice', birthId), id = noahPublicationAgentId(await ownerScopeFor('alice'), upload);
+  assert.equal((await (await w.save('alice', id))()).status, 'published_declared');
+  assert.deepEqual(w.edges(id).map((row) => row.parent_family_key).sort(), pair);
+  w.sql.prepare('UPDATE noah_agent_drafts SET deleted_at=NULL, registered_upload_id=NULL WHERE id=?').run(birthId);
+  await (await w.save('alice', 'test.restored', upload))();
+  assert.deepEqual(w.edges('test.restored').map((row) => row.parent_family_key).sort(), pair);
+});
+
+void test('publishing the child as a new version of one parent still works, and an Agent is never its own parent', async (t) => {
+  const w = await publishing(t), own = w.tool('test.mine', 'MIT', { user: 'alice' }), birthId = randomUUID();
+  await w.give([own, LISTED(1)], birthId);
+  assert.equal((await (await w.save('alice', own, await w.register('alice', birthId), '2.0.0'))()).status, 'published_declared');
+  assert.deepEqual(w.edges(own).map((row) => row.parent_family_key), [LISTED(1)]);
+});
+
+void test('a maker id longer than the column is left empty, never cut, and the publication succeeds', async (t) => {
+  const w = await publishing(t), own = await w.personal(LONG, '長い番号の係'), b = w.tool('long.tool', 'MIT', { user: LONG }), birthId = randomUUID();
+  assert.equal((await w.give([own, b], birthId, { owner: LONG })).status, 201);
+  const birth = w.rows('noah_gene_births')[0];
+  assert.deepEqual([birth.parent_a_owner_id, birth.parent_b_owner_id], [LONG, LONG], 'the birth record keeps the whole id');
+  assert.equal((await (await w.save(LONG, 'test.long', await w.register(LONG, birthId)))()).status, 'published_declared');
+  assert.deepEqual(w.edges('test.long').map((row) => row.parent_owner_id), [null, null]);
+});
+
+void test('Agent detail shows both recorded parents; a private one has no name or number, and a missing table changes nothing', async (t) => {
+  const combinations = [combination('c:base')];
+  const w = await world(t, { combinations });
+  w.sql.exec(TABLE('sky_tool_package_reviews'));
+  const read_ = async (id) => {
+    const response = await createIntakeApi({ ...w.deps, authenticate: async () => { throw Error('UNAUTHORIZED'); }, reviewers: [], flags: parseNoahFlags({ NOAH_INTAKE_PUBLIC: 'true' }),
+      lineage: async (key) => noahLineageWithRecordedParents(w.db, eveLineageView(eveLineageTable([]), { part: key }), key, { now: w.time, combinations: () => combinations }),
+    })(new Request(`${ORIGIN}/api/noah/intake?id=${encodeURIComponent(id)}`));
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const record = (familyKey, keys) => noahAgentParentsRecord(w.db, { familyKey, at: 1, parents: keys.map((key) => ({ familyKey: key, weight: { num: 1, den: keys.length }, ownerId: 'maker-internal-id' })) });
+  const shown = (body) => body.lineage.parents.map(({ hidden, title, href }) => (hidden ? 'hidden' : [title, href]));
+
+  await record(LISTED(1), [LISTED(2), 'c:base']);
+  const two = await read_(LISTED(1));
+  assert.deepEqual(shown(two), [['組み合わせ c:base', '/noah/engineering/combinations/c%3Abase'], ['Agent 2', `/noah/ready/agent?${new URLSearchParams({ id: LISTED(2) })}`]]);
+
+  // 本人だけの Agent・審査の前の包み・一覧から外れた Agent は、名前も番号も出ない。審査を通った包みは、掲載ページへ。
+  const secret = await w.personal('maker-internal-id', '秘密係');
+  w.tool('waiting.tool', 'MIT');
+  const verified = w.tool('verified.tool', 'MIT', { status: 'verified' });
+  w.sql.prepare("INSERT INTO sky_tool_package_reviews (id, package_key, manifest_sha256, reviewer_id, decision, checks_json, evidence_json, notes, reviewed_at) VALUES ('r', 'verified.tool@1.0.0', ?, 'x', 'verified', '{}', '{}', '', 1)").run('a'.repeat(64));
+  await record(LISTED(3), [secret, 'waiting.tool', verified, LISTED(2)]);
+  w.sql.prepare('UPDATE noah_intake_families SET listed=0 WHERE id=?').run(LISTED(2));
+  const mixed = await read_(LISTED(3));
+  assert.deepEqual(shown(mixed).filter((item) => item !== 'hidden'), [['道具 verified.tool', '/noah?package=verified.tool%401.0.0']]);
+  assert.equal(mixed.lineage.parents.length, 4);
+  assert.doesNotMatch(JSON.stringify([two, mixed]), /maker-internal-id/u);
+  assert.doesNotMatch(JSON.stringify(mixed), new RegExp(`${secret}|personal:|秘密係|waiting\\.tool|agent-2`, 'u'));
+  // 審査の表が読めない時は、公開と言わない。親子の表が無い時は、今までどおりの家系図で、詳細は開く。
+  w.sql.exec('DROP TABLE sky_tool_package_reviews');
+  assert.deepEqual(shown(await read_(LISTED(3))), ['hidden', 'hidden', 'hidden', 'hidden']);
+  w.sql.exec('DROP TABLE noah_agent_parents');
+  const old = await read_(LISTED(3));
+  assert.deepEqual([old.id, old.lineage.parents], [LISTED(3), []]);
+  // 本番の詳細も、同じ関数を通す。
+  assert.match(readFileSync(new URL('../lib/noah-intake-server.ts', import.meta.url), 'utf8'), /noahLineageWithRecordedParents\(database\(\), view, id\)/u);
 });

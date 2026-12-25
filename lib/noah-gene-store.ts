@@ -8,15 +8,18 @@
  * - 親の Agent には、1 字も書かない。
  */
 import { eveCombinationFiles } from './eve-combination-catalog.ts';
+import { eveLineageWithParents, type EveLineageRecordedParent, type EveLineageView } from './eve-agent-lineage.ts';
 import { evePlanDraft } from './eve-chat.ts';
 import type { EveCombination } from './eve-combination.ts';
 import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import { draftInputBytesSql, draftObjectBytesSql, NOAH_DRAFT_STORAGE } from './noah-draft-storage.ts';
 import { noahGeneBirthOf, noahGeneManifestId, type NoahGeneDesign, type NoahGeneParent } from './noah-gene.ts';
-import { isNoahGenePersonalKey } from './noah-gene-parents.ts';
 import { noahLineageOwner, type NoahParentInput } from './noah-lineage-creators.ts';
+import { noahMarketplaceHref } from './noah-marketplace-view.ts';
 
 type Db = Pick<D1Database, 'prepare' | 'batch'>;
+/** 本人だけの Agent の鍵（lib/noah-gene-parents.ts の noahGenePersonalKey と同じ印）。あの file は登録の一式を読み込むので、ここでは読まない（公開の道を通して、別の Worker の束にも入るため）。 */
+const isNoahGenePersonalKey = (key: string) => key.startsWith('personal:');
 /** 途中で止まった「生む」を片付けるまでの時間（候補）。生む処理は LLM を呼ばず、数秒で終わる。 */
 export const NOAH_GENE_LEASE_MS = 60_000;
 /** 祖先・子孫をたどる数の上限（候補）。超えた時は、確かめられないので断る（途中まで見て通さない）。 */
@@ -40,7 +43,8 @@ const present = (row: BirthRow): NoahGeneBirth => ({ id: row.id, draftId: row.id
   parents: [{ key: row.parent_a_key, name: row.parent_a_name }, { key: row.parent_b_key, name: row.parent_b_name }] });
 
 const NO_PARENTS = /no such table:?\s*noah_agent_parents/iu;
-const NO_BIRTHS = /no such table:?\s*noah_gene_births/iu;
+/** 合わせた記録か、その元の下書き・登録の表が無い DB。どれが無くても、合わせて生んだ物は無い。 */
+const NO_BIRTHS = /no such table:?\s*noah_(?:gene_births|agent_drafts|agent_uploads)/iu;
 
 /** 登録した組み合わせの記録で、鍵の 1 代上か 1 代下。どの版が受け継いだ物も数える。 */
 function catalogNext(records: readonly EveCombination[], keys: ReadonlySet<string>, way: 'up' | 'down'): string[] {
@@ -180,11 +184,73 @@ Promise<{ birthId: string; parents: NoahGeneBirthParent[] } | null> {
   }
 }
 
+/** 公開の画面が作る識別名（lib/noah-publication-form.ts の noahPublicationAgentId）。コードを付けない公開では、登録した元の番号がここにだけ残る。 */
+const UPLOAD_OF = /^dev\.noah-[a-f0-9]{16}\.agent-([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/u;
+
+/** 登録した時の識別名。下書きを戻すと、下書き側の登録の番号が消えるので、登録の記録に残る印でもたどる。 */
+async function uploadedManifestId(db: Pick<D1Database, 'prepare'>, owner: string, uploadId: string): Promise<string | null> {
+  try {
+    return (await db.prepare("SELECT json_extract(manifest,'$.id') AS id FROM noah_agent_uploads WHERE id=? AND owner_id=? AND json_valid(manifest)")
+      .bind(uploadId, owner).first<{ id: string | null }>())?.id ?? null;
+  } catch (error) {
+    if (error instanceof Error && NO_BIRTHS.test(error.message)) return null;
+    throw error;
+  }
+}
+
 /**
  * 公開の親子の行の「出どころ」（lib/noah-publication-parents.ts の NoahPublicationParentSource と同じ形）。
  * 合わせて生んだ設計から公開した Agent なら親 2 つ、違う時は null（次の出どころへ）。
+ * 親の新しい版として公開した時は、その親は自分自身なので入れない（前の版は同じ名義。親にならない）。
  */
-export async function noahGeneParentSource(child: { db: Pick<D1Database, 'prepare'>; ownerId: string; manifest: { source?: { artifact?: { uploadId?: string } } } }): Promise<NoahParentInput[] | null> {
-  const birth = await noahGeneBirthParents(child.db, child.ownerId, { uploadId: child.manifest.source?.artifact?.uploadId ?? null });
-  return birth?.parents.map(({ familyKey, weight, ownerId }) => ({ familyKey, weight, ownerId })) ?? null;
+export async function noahGeneParentSource(child: { db: Pick<D1Database, 'prepare'>; toolId: string; ownerId: string; manifest: { source?: { artifact?: { uploadId?: string } } } }): Promise<NoahParentInput[] | null> {
+  const { db, toolId, ownerId: owner } = child;
+  const uploadId = child.manifest.source?.artifact?.uploadId ?? UPLOAD_OF.exec(toolId)?.[1] ?? null;
+  const birth = (uploadId ? await noahGeneBirthParents(db, owner, { uploadId })
+      ?? await noahGeneBirthParents(db, owner, { manifestId: await uploadedManifestId(db, owner, uploadId) }) : null)
+    ?? await noahGeneBirthParents(db, owner, { manifestId: toolId });
+  return birth?.parents.filter((parent) => parent.familyKey !== toolId).map(({ familyKey, weight, ownerId }) => ({ familyKey, weight, ownerId })) ?? null;
+}
+
+/** 一覧に載っていて、だれでも開ける Agent（条件は lib/noah-gene-parents.ts の LISTED と同じ）。 */
+const OPEN_LISTED = `SELECT f.id AS key, c.name FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
+  WHERE f.listed=1 AND f.level>=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL AND f.id IN (SELECT value FROM json_each(?))`;
+/** 審査を通って、だれでも開ける包み（条件は lib/noah-feed.ts の一覧と同じ）。新しい版が先。 */
+const OPEN_PACKAGES = `SELECT p.tool_id AS key, p.package_key AS packageKey, json_extract(p.manifest,'$.name') AS name FROM sky_tool_packages p
+  WHERE p.tool_id IN (SELECT value FROM json_each(?)) AND p.status='verified' AND p.published_at IS NOT NULL
+    AND EXISTS (SELECT 1 FROM sky_tool_package_reviews r WHERE r.package_key=p.package_key AND r.manifest_sha256=p.manifest_sha256
+      AND r.decision='verified' AND (r.expires_at IS NULL OR r.expires_at>?))
+  ORDER BY p.published_at DESC, p.package_key DESC`;
+
+/**
+ * 親子の表（noah_agent_parents）にある親を、詳細の家系図に足す（W-noah-gene-5。R-noah-gene-01）。読むだけ。
+ * 名前と行き先を出すのは、だれでも開けると確かめられた親だけ（登録した組み合わせ・一覧に載っている Agent・審査を通った包み）。
+ * 本人だけの Agent（personal:）と、確かめられない親は「非公開の親」。作者の番号は、読まない。
+ * 親子の表が無い・読めない時は、元の家系図のまま返す（詳細のページを落とさない）。
+ */
+export async function noahLineageWithRecordedParents(db: Pick<D1Database, 'prepare'>, view: EveLineageView, familyKey: string,
+  deps: { now?: () => number; combinations?: () => readonly EveCombination[] } = {}): Promise<EveLineageView> {
+  let keys: string[];
+  try {
+    keys = (await db.prepare('SELECT parent_family_key AS key FROM noah_agent_parents WHERE family_key=? ORDER BY created_at, parent_family_key')
+      .bind(familyKey).all<{ key: string }>()).results.map((row) => row.key);
+  } catch { return view; }
+  if (!keys.length) return view;
+  const ask = JSON.stringify(keys.filter((key) => !isNoahGenePersonalKey(key)));
+  // 確かめる表が読めない時は、公開と言わない（非公開の親として出す）。
+  const read = async <Row>(query: string, ...args: (string | number)[]) => {
+    try { return (await db.prepare(query).bind(...args).all<Row>()).results; } catch { return []; }
+  };
+  const [listed, packages] = await Promise.all([
+    read<{ key: string; name: string }>(OPEN_LISTED, ask),
+    read<{ key: string; packageKey: string; name: string }>(OPEN_PACKAGES, ask, (deps.now ?? Date.now)()),
+  ]);
+  // 同じ鍵の時の優先は、親を選ぶ時（lib/noah-gene-parents.ts の find）と同じ: 組み合わせ → 一覧 → 包み。
+  const open = new Map<string, EveLineageRecordedParent>();
+  for (const c of [...(deps.combinations ?? eveCombinationFiles)()].sort((a, b) => b.version - a.version))
+    if (!open.has(c.id)) open.set(c.id, { ref: c.id, title: c.title, isPublic: true, kind: 'combination' });
+  for (const row of listed) if (!open.has(row.key)) open.set(row.key, { ref: row.key, title: row.name, isPublic: true });
+  for (const row of packages) if (!open.has(row.key)) open.set(row.key, { ref: row.key, title: row.name, isPublic: true, href: noahMarketplaceHref({ package: row.packageKey }) });
+  return eveLineageWithParents(view, keys.map((key) =>
+    (isNoahGenePersonalKey(key) ? undefined : open.get(key)) ?? { ref: key, title: '', isPublic: false }));
 }

@@ -433,7 +433,9 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
 }
 
 /** 記録から足す親。isPublic は、だれでも開ける Agent だと確かめた時だけ true（分からない時は false）。 */
-export type EveLineageRecordedParent = { ref: string; title: string; isPublic: boolean };
+export type EveLineageRecordedParent = { ref: string; title: string; isPublic: boolean;
+  /** 登録した組み合わせの時だけ 'combination'（行き先が、組み合わせの詳細になる）。 */ kind?: 'combination';
+  /** Agent の詳細（/noah/ready/agent）のほかに行き先がある時（公開した包みの掲載ページ）。 */ href?: string };
 
 /**
  * 親子の表や、合わせた時の記録にある親を、公開の家系図に足す（R-noah-gene-01）。元の view は変えない。
@@ -444,13 +446,13 @@ export function eveLineageWithParents(view: EveLineageView, recorded: readonly E
   const seen = new Set(view.parents.map((parent) => parent.key));
   const added: EveLineageParentView[] = [];
   let hidden = 0;
-  for (const { ref, title, isPublic } of recorded) {
+  for (const { ref, title, isPublic, kind = 'part', href } of recorded) {
     if (seen.has(ref)) continue;
     seen.add(ref);
     const node: EveLineageNodeView = isPublic === true
-      ? { ...partNode(ref), title }
+      ? { kind, key: ref, title, href: href ?? eveLineageHref(kind, ref) }
       : { hidden: true, kind: 'part', key: `private-parent-${(hidden += 1)}`, title: '', href: null };
-    added.push({ ...node, relation: 'part', version: '', abilities: [], shape: null, missing: false, recorded: true });
+    added.push({ ...node, relation: node.kind, version: '', abilities: [], shape: null, missing: false, recorded: true });
   }
   return added.length ? { ...view, parents: [...view.parents, ...added] } : view;
 }

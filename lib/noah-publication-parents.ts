@@ -12,6 +12,7 @@
  */
 import { eveCatalogLineage } from './eve-agent-lineage-catalog.ts';
 import type { EveLineageTable } from './eve-agent-lineage.ts';
+import { noahGeneParentSource } from './noah-gene-store.ts';
 import { noahGenomesFromLineage } from './noah-genome-lineage.ts';
 import {
   NOAH_LINEAGE_PARENTS_MAX, noahAgentParentStatements, noahLineageOwner, noahParentRowsFromGenomes, type NoahParentInput,
@@ -37,7 +38,8 @@ export function noahRegisteredParentSource(table: () => EveLineageTable = eveCat
   };
 }
 
-export const NOAH_PUBLICATION_PARENT_SOURCES: readonly NoahPublicationParentSource[] = [noahRegisteredParentSource()];
+/** 登録した組み合わせ → 2 つを合わせて生んだ設計（lib/noah-gene-store.ts）の順に聞く。 */
+export const NOAH_PUBLICATION_PARENT_SOURCES: readonly NoahPublicationParentSource[] = [noahRegisteredParentSource(), noahGeneParentSource];
 
 /** 名義の鍵ごとの、最初の作者（公開の記録にある物だけ）。 */
 async function recordedMakers(db: Database, keys: readonly string[]) {
