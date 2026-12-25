@@ -93,12 +93,12 @@ function withRows(...rows) {
   return `${markdown.slice(0, end)}\n${rows.join("\n")}${markdown.slice(end)}`;
 }
 
-test("306 の結果の全部の行に環境の印があり、実機でない行に実機合格がない", () => {
+void test("306 の結果の全部の行に環境の印があり、実機でない行に実機合格がない", () => {
   assert.deepEqual(caseIds(markdown), Array.from({ length: 12 }, (_, i) => `OS-${String(i + 1).padStart(2, "0")}`));
   assert.deepEqual(problems(markdown), []);
 });
 
-test("正しい行は、仮想機と実機を同じ入力・同じ期待値で並べられる", () => {
+void test("正しい行は、仮想機と実機を同じ入力・同じ期待値で並べられる", () => {
   assert.deepEqual(problems(withRows(
     sample(),
     sample({ "環境": "実機", "結果": "未実施", "実測値": "—", "日時": "—", "実行者": "—", "独立検収者": "—", "ソース SHA": "—", "OS イメージ": "—", "証拠": "—" }),
@@ -106,7 +106,8 @@ test("正しい行は、仮想機と実機を同じ入力・同じ期待値で�
   )), []);
 });
 
-for (const [name, rows, message] of [
+/** @type {[string, string[], RegExp][]} */
+const badRows = [
   ["印のない行", [sample({ "環境": "" })], /環境の印がない/u],
   ["ホストの行", [sample({ "環境": "ホスト" })], /環境の印がない/u],
   ["二つの印を持つ行", [sample({ "環境": "仮想機・実機" })], /環境の印がない/u],
@@ -118,6 +119,7 @@ for (const [name, rows, message] of [
   ["環境で期待値が違う", [sample(), sample({ "環境": "実機", "期待値": "29/30 で復帰" })], /期待値が違う/u],
   ["受入条件にない試験 ID", [sample({ "試験 ID": "OS-13" })], /試験 ID が受入条件にない/u],
   ["列の足りない行", ["| OS-02 | 仮想機 |"], /列の数が違う/u],
-]) {
-  test(`検査が見つける: ${name}`, () => assert.match(problems(withRows(...rows)).join("\n"), message));
+];
+for (const [name, rows, message] of badRows) {
+  void test(`検査が見つける: ${name}`, () => assert.match(problems(withRows(...rows)).join("\n"), message));
 }
