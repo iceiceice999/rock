@@ -23,10 +23,54 @@ void test('W-noah-senior-5: 人に渡す紙は、金額・受け取りの約束�
   }
 });
 
-void test('W-noah-senior-2: 同意の文は 8 つの約束と、結果で変わらない謝礼を示し、額は空欄のまま', () => {
+// 2026-12-25 の点検の後: R-noah-senior-05 が逆になった（お礼のお金を渡さない形で準備する）。
+// 前の期待（結果で変わらない謝礼の文と、額の空欄）を、後の版（お礼のお金が無い事を先に書く）に書き直した。
+const noGift = 'この試しでは、お礼のお金はありません。いつでもやめられます';
+void test('W-noah-senior-2: 同意の文は 8 つの約束を持ち、お礼のお金が無い事を、番号より先に書く', () => {
   assert.deepEqual([...consent.matchAll(/^(\d)\. /gmu)].map(match => Number(match[1])), [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.match(consent, /途中でやめても、入金が無くても、謝礼の額は同じ/u);
-  assert.match(consent, /^謝礼の金額[\s　]+渡し方[\s　]*$/mu);
+  assert.ok(consent.includes(noGift));
+  assert.ok(consent.indexOf(noGift) < consent.indexOf('\n1. '));
+  assert.ok(consent.split('\n').find(line => line.startsWith('8. ')).includes(noGift));
+  assert.ok(residents.includes(noGift));
+  for (const paper of [consent, residents]) assert.doesNotMatch(paper, /謝礼|お礼の(?:額|金額)|額は同じ/u);
+  assert.match(consent, /通帳や通知で確かめた物だけを数えます/u);
+});
+
+void test('W-noah-senior-2: お礼を渡した記録は 0 で、渡すと本人が決めた時の 4 つの条件が書いてある', () => {
+  const columns = record.split('\n').find(line => line.startsWith('| 番号 |'));
+  assert.doesNotMatch(columns, /礼|謝/u);
+  assert.match(record, /この試しでは、お礼のお金を渡しません/u);
+  const ticket = readFileSync(new URL('../codex/tasks/326-noah-pilot-seniors.md', import.meta.url), 'utf8');
+  for (const paper of [record, ticket]) {
+    const section = paper.split('お礼を渡すと本人が決めた時だけ足す物')[1].split('\n## ')[0];
+    assert.deepEqual([...section.matchAll(/^(\d)\. /gmu)].map(match => Number(match[1])), [1, 2, 3, 4]);
+    assert.match(section, /「礼を渡した日」の列を足す。金額と名前は書かない/u);
+    assert.match(section, /1 回だけ渡す。同じ日に 2 人が渡そうとしても、列が埋まっていたら渡さない/u);
+    assert.match(section, /合計は、本人が決めた額まで/u);
+    assert.match(section, /渡せなかった時は、列を空けたままにする/u);
+  }
+});
+
+void test('W-noah-senior-2・3: 小さい試しは給付の頁を待たず、5 人のうち 70 歳以上を 3 人以上（候補）にする', () => {
+  const ticket = readFileSync(new URL('../codex/tasks/326-noah-pilot-seniors.md', import.meta.url), 'utf8');
+  assert.match(record, /給付の頁を待ちません。体験版・同意の文・聞き取り票の 3 つだけで始められます/u);
+  assert.match(ticket, /作業票 325 を待たない/u);
+  assert.doesNotMatch(ticket, /始める条件: 作業票 325 が main に入っている事/u);
+  for (const paper of [record, ticket]) assert.match(paper, /5 人のうち 70 歳以上を 3 人以上/u);
+  assert.doesNotMatch(ticket, /60〜70 代/u);
+  assert.match(record, /入金が 0 件の時は、「入金の件数」に 0 と書きます/u);
+});
+
+void test('W-noah-senior-7 (R-03): お年寄り向けの作業票と説明の頭に、狙いが 1 文ある。金額の約束は無い', () => {
+  const aim = 'お年寄りが楽しい事をして暮らせるだけのお金が届く事を狙う';
+  const root = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  for (const file of ['docs/services/noah-benefit-finder.md', 'codex/tasks/325-noah-benefit-finder.md', 'codex/tasks/326-noah-pilot-seniors.md',
+    'docs/noah/pilot-seniors-20261222.md', 'docs/noah/pilot-seniors/for-residents.md']) {
+    const head = root(file).split('\n').slice(0, 6).join('\n');
+    assert.equal(head.split(aim).length - 1, 1, file);
+    assert.match(head, /金額は約束しな|金額は約束しません/u, file);
+    assert.doesNotMatch(root(file).split('\n').find(line => line.includes(aim)), /\d[\d,]*\s*(?:万|円)|[¥$]\s*\d/u, file);
+  }
 });
 
 void test('W-noah-senior-2: 記録の表は、個人が分かる列を持たず、申請と入金を分ける', () => {
