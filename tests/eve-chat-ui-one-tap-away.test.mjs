@@ -37,6 +37,7 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
           if (method === 'GET') { if (held) await held; return { body: { ownerScope: owner, available: !hold.down } }; }
           if (slow && ++asked >= slowFrom) await slow;
           if (confirmEvery && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
+          if (hold.full) return { status: 429, body: { error: '枠が埋まっています。' } };
           if (hold.chat) return { status: 503, body: { error: '返答を受け取れませんでした。' } };
           return next(chat) ?? { body: { ownerScope: owner, reply: '案です。', plan, candidates: [] } };
         }
@@ -52,6 +53,7 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
           if (body?.action === 'connect') return { body: { ownerScope: owner, connection: { id: 'connection', state: 'connected' } } };
           if (body?.action === 'start') { jobs.set(body.jobId, next(trial)); return { body: { ownerScope: owner, job: { id: body.jobId, state: 'running' } } }; }
           const id = new URL(url, 'https://noah.test').searchParams.get('jobId');
+          if (hold.lost) return { status: 404, body: { error: 'not_found' } };
           if (!jobs.has(id)) return { status: 404, body: { error: '依頼が見つかりません。' } };
           return { body: { ownerScope: owner, job: hold.trial ? { id, state: 'running' } : { id, state: 'returned', result: { text: jobs.get(id) } } } };
         }
@@ -343,6 +345,49 @@ void test('止まっている番を 2 つのタブで開き、両方で押して
   await a.page.click('続きから作る'); await a.page.flush();
   assert.equal(a.state(), 'other'); await a.page.tick(EVE_MAKE_BEAT_MS); await a.page.flush();
   assert.equal(a.state(), 'ended'); assert.equal(w.all('/api/noah/eve-chat').length, asked, '先に進んだ会話へ、もう一度頼まない'); assert.equal(w.agents.size, 1);
+});
+
+void test('違う本人が Eve を開いた時は、前の人の控えを消す（合格条件の語が、端末に残らない）', async () => {
+  const seed = world({ hold: { trial: true } }), first = seed.visit({ ticket: true }); await first.page.flush();
+  const saved = JSON.parse(seed.device.get(EVE_MAKE_RUN_KEY));
+  const w = world({ owner: 'owner-v1:' + 'b'.repeat(64) }); w.device.set(EVE_MAKE_RUN_KEY, JSON.stringify(saved));
+  const v = w.visit(); await v.page.flush();
+  assert.equal(w.run(), null); assert.equal(v.state(), undefined);
+  // 同じ本人の、ほかの会話の控えは、消さない。
+  const same = world(); same.device.set(EVE_MAKE_RUN_KEY, JSON.stringify(saved));
+  const other = same.visit(); await other.page.flush(); assert.deepEqual(same.run(), saved);
+});
+
+void test('前の条件と合わせると 300 文字を超える時は、作る前に理由を出して「直して作り直す」へ進める。開き直しても同じ所で止まらない', async () => {
+  const before = 'あ'.repeat(240), after = 'い'.repeat(240), short = '「' + before + '」と「い」を含む';
+  const reply = acceptance => ({ body: { ownerScope: scope, reply: '案です。', plan: { ...plan, acceptance }, candidates: [] } });
+  const w = world({ chat: [reply('「' + before + '」を含む'), reply('「' + after + '」を含む'), reply(short)], trial: ['まとめました', before + 'い'] });
+  const v = w.visit({ ticket: true }); await v.page.flush(); await v.page.tick(1500); await v.page.flush();
+  assert.equal(v.state(), 'stopped'); assert.match(v.page.text(), /長すぎて、保存できません/u);
+  assert.equal(v.builds().length, 1, '断られると分かっている設計は、送らない');
+  assert.equal(v.page.find('button', '続きから作る').length, 0);
+  v.leave(); const back = w.visit(); await back.page.flush();
+  assert.equal(back.state(), 'stopped');
+  await back.page.click('直して作り直す'); await back.page.flush(); await back.page.tick(1500); await back.page.flush();
+  const asked = back.chats().at(-1).body.messages.at(-1).content;
+  assert.ok(asked.includes('「' + before + '」を含む'), '前の条件を、そのまま渡す'); assert.match(asked, /300 文字以内/u);
+  assert.equal(back.builds().at(-1).body.plan.acceptance, short); assert.equal(back.visits.length, 1);
+});
+
+void test('クラウドの英語の符号（not_found）を、画面に出さない。今の言葉の文に替える', async () => {
+  const w = world({ hold: { trial: true } }), first = w.visit({ ticket: true }); await first.page.flush(); first.leave();
+  w.hold.lost = true;
+  const v = w.visit(); await v.page.flush();
+  assert.equal(v.state(), 'stopped'); assert.doesNotMatch(v.page.text(), /not_found/u); assert.match(v.page.text(), /クラウドで試せませんでした/u);
+});
+
+void test('開き直した後の作り直しが、枠で止まった時も、本人の言葉が下書きに戻る', async () => {
+  const w = world({ hold: { trial: true }, trial: ['まとめました'] }), first = w.visit({ ticket: true }); await first.page.flush(); first.leave(); w.hold.trial = false;
+  w.hold.full = true;
+  const v = w.visit(); await v.page.flush(); await v.page.tick(1500); await v.page.flush();
+  await v.page.click('直して作り直す'); await v.page.flush();
+  // 作り直しが 1 回目の番（remakes 0）でも 2 回目の番（remakes 1）でも、戻すのは本人の言葉。
+  assert.equal(v.state(), 'full'); assert.equal(v.page.find('textarea').at(-1).props.value, words);
 });
 
 void test('足した文は、5 つの言葉に訳がある。通知に載る文は無い（通知は、中身の無い知らせ）', () => {

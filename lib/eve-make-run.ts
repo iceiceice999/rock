@@ -2,13 +2,15 @@
  * 1 回押しで作っている番の控え（W-eve-search-to-build-9。R-eve-search-to-build-08）。
  *
  * 画面を閉じても、次に開いた時に、同じ番号で続きから進めるための控え。この端末の保存先（localStorage）にだけ置く。
- * 入れるのは、番号（会話・設計・Agent・試した回）と、進んだ段と、合格条件だけ。検索の言葉も依頼の文も入れない
- * （言葉は、端末の会話の中にある）。サーバーへは送らない。控えは 1 つだけ（新しい番が、古い番を置き換える）。
+ * 入れるのは、番号（会話・設計・Agent・試した回）と、進んだ段と時刻と、合格条件（「〇〇」を含む の語・足りなかった所）。
+ * 検索の言葉と依頼の文そのものは、入れない（端末の会話の中にある）。ただし、合格条件の語には、会社や人の名前など、
+ * 依頼に書いた言葉の一部が入る事がある。だから、違う本人が Eve を開いた時は、控えを消す。サーバーへは送らない。
+ * 控えは 1 つだけ（新しい番が、古い番を置き換える）。
  *
  * ここは通信も時計も持たない（時刻と置き場は、呼ぶ側が渡す）。数字は、全部が候補。
  */
 import type { EveOneTapView } from './eve-one-tap.ts';
-import type { JevTrialNeed } from './jev-trial.ts';
+import { JEV_TRIAL_ACCEPTANCE_MAX, type JevTrialNeed } from './jev-trial.ts';
 
 export const EVE_MAKE_RUN_KEY = 'eve-make-run-v1';
 /** 押してから、最初の工程を出すまでの上限（候補）。 */
@@ -80,7 +82,7 @@ function needs(value: unknown): JevTrialNeed[] | null {
   const list: JevTrialNeed[] = [];
   for (const item of value as { kind?: unknown; word?: unknown; count?: unknown }[]) {
     if (item?.kind === 'refused') list.push({ kind: 'refused' });
-    else if (item?.kind === 'include' && typeof item.word === 'string' && item.word && item.word.length <= 200) list.push({ kind: 'include', word: item.word });
+    else if (item?.kind === 'include' && typeof item.word === 'string' && item.word && item.word.length <= JEV_TRIAL_ACCEPTANCE_MAX) list.push({ kind: 'include', word: item.word });
     else if (typeof item?.kind === 'string' && KINDS.includes(item.kind) && Number.isSafeInteger(item.count) && (item.count as number) >= 0) list.push({ kind: item.kind as 'maxChars', count: item.count as number });
     else return null;
   }
@@ -126,6 +128,10 @@ export function eveMakeRunPut(storage: EveMakeRunStorage | null | undefined, run
 }
 export function eveMakeRunClear(storage: EveMakeRunStorage | null | undefined) {
   try { storage?.removeItem(EVE_MAKE_RUN_KEY); } catch { /* 消せない端末では、期限で閉じる。 */ }
+}
+/** その Agent の番の控えを消す（Agent の頁の「もう一度試す」で通った時。残すと、次に Eve を開いた時に、古い「まだ使えません」が出る）。 */
+export function eveMakeRunForget(storage: EveMakeRunStorage | null | undefined, agentId: string) {
+  if (eveMakeRunRead(storage)?.agentId === agentId) eveMakeRunClear(storage);
 }
 /** ほかの画面（tab と違う印）が、今この番を作っているか。「生きている時刻」が新しい間だけ true。 */
 export const eveMakeRunElsewhere = (run: EveMakeRun | null, chat: string, tab: string, now: number) =>

@@ -69,8 +69,15 @@ export function eveOneTapTrialInput(plan: { name: string; summary: string; input
  */
 export const eveOneTapTrialRun = (plan: { name: string; summary: string; input: string }, prompt: unknown) =>
   typeof prompt === 'string' && prompt === eveOneTapTrialInput(plan);
-/** Jev の足りない所を、画面と Eve への頼みの両方に使う文と値にする。 */
-export function eveOneTapNeedText(need: JevTrialNeed): [string, Record<string, string | number>] {
+/**
+ * クラウドの理由を、画面に出してよい文にする。無い時と、英語の符号（not_found など。機械どうしの言葉）の時は、やさしい文に替える。
+ */
+export const eveOneTapCloudReason = (reason: string | undefined) =>
+  !reason || /^[A-Za-z][A-Za-z0-9_-]*$/u.test(reason) ? 'クラウドで試せませんでした。時間をおいて、もう一度試してください。' : reason;
+/** Jev の足りない所を、画面と Eve への頼みの両方に使う文と値にする。how が want の時は、守る条件の書き方。 */
+export function eveOneTapNeedText(need: JevTrialNeed, how: 'missing' | 'want' = 'missing'): [string, Record<string, string | number>] {
+  if (how === 'want' && need.kind !== 'refused') return need.kind === 'include' ? ['「{word}」を含む', { word: need.word }]
+    : [{ maxChars: '{count} 文字以内', minChars: '{count} 文字以上', maxLines: '{count} 行以内', minLines: '{count} 行以上' }[need.kind], { count: need.count }];
   if (need.kind === 'refused') return ['作れないという返事でした', {}];
   if (need.kind === 'include') return ['「{word}」が入っていません', { word: need.word }];
   return [{ maxChars: '{count} 文字以内になっていません', minChars: '{count} 文字以上になっていません', maxLines: '{count} 行以内になっていません', minLines: '{count} 行以上になっていません' }[need.kind], { count: need.count }];

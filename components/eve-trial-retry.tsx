@@ -7,7 +7,8 @@
  * 通った時は、親に知らせて、頁を読み直してもらう（印は、サーバーから読んだ物だけを見せる）。
  */
 import { useEffect, useRef, useState } from 'react';
-import { eveOneTapNeedText, eveOneTapTrialInput } from '@/lib/eve-one-tap';
+import { eveMakeRunDevice, eveMakeRunForget } from '@/lib/eve-make-run';
+import { eveOneTapCloudReason, eveOneTapNeedText, eveOneTapTrialInput } from '@/lib/eve-one-tap';
 import { eveRetrialRun, type EveRetrialOutcome } from '@/lib/eve-trial-retry-run';
 import { useEveOneTap } from './eve-one-tap';
 import { useNoahLocale } from './noah-locale';
@@ -32,10 +33,10 @@ export default function EveTrialRetry({ agent, ownerScope, className, onPassed }
       const result = await eveRetrialRun({ owner: ownerScope, agentId: agent.id, prompt: eveOneTapTrialInput(agent), signal: stop.signal });
       if (stop.signal.aborted) return;
       setOutcome(result);
-      if (result.state === 'passed') onPassed();
+      if (result.state === 'passed') { eveMakeRunForget(eveMakeRunDevice(), agent.id); onPassed(); }
     } catch (reason) {
       if (stop.signal.aborted) return;
-      setError(reason instanceof Error && reason.name !== 'TimeoutError' ? reason.message : '試した結果を確かめられませんでした。もう一度試してください。');
+      setError(reason instanceof Error && reason.name !== 'TimeoutError' ? eveOneTapCloudReason(reason.message) : '試した結果を確かめられませんでした。もう一度試してください。');
     } finally {
       if (running.current === stop) running.current = null;
       if (!stop.signal.aborted) setBusy(false);
@@ -51,7 +52,7 @@ export default function EveTrialRetry({ agent, ownerScope, className, onPassed }
       {!!outcome?.missing?.length && <ul>{outcome.missing.map((need, index) => <li key={index}>{t(...eveOneTapNeedText(need))}</li>)}</ul>}
       {outcome?.missing?.some(need => need.kind === 'refused') && <p>{t('短い断りの文は、今は機械で見分けられないので、通りません。')}</p>}
     </div>}
-    {state === 'stopped' && <p role="alert">{t(outcome?.error || 'クラウドで試せませんでした。時間をおいて、もう一度試してください。')}</p>}
+    {state === 'stopped' && <p role="alert">{t(eveOneTapCloudReason(outcome?.error))}</p>}
     {state === 'unreadable' && <p role="alert">{t('合格条件を、機械で確かめられませんでした。')} {t('Eve で改良版を作ると、合格条件を直せます。')}</p>}
     {error && <p role="alert">{t(error)}</p>}
     {state !== 'passed' && state !== 'unreadable' && <button type="button" className={className} disabled={busy} onClick={() => void retry()}>{t('もう一度試す')}</button>}

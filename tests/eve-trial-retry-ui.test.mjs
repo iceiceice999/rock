@@ -8,7 +8,8 @@ import * as cloud from '../lib/noah-cloud-contract.ts';
 import * as intent from '../lib/owner-intent.ts';
 import * as engineering from '../lib/noah-engineering.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
-import { eveOneTapTrialInput } from '../lib/eve-one-tap.ts';
+import { eveOneTapCloudReason, eveOneTapTrialInput } from '../lib/eve-one-tap.ts';
+import { EVE_MAKE_RUN_KEY } from '../lib/eve-make-run.ts';
 import { EVE_RETRIAL_AGAIN, EVE_RETRIAL_NOT_ONE_TAP, EVE_RETRIAL_NO_JOB, EVE_RETRIAL_STOPPED } from '../lib/eve-trial-retry.ts';
 import { EVE_RETRIAL_PATH } from '../lib/eve-trial-retry-run.ts';
 
@@ -16,10 +17,10 @@ const owner = await intent.ownerScopeFor('eve-trial-retry-ui');
 const id = 'b535ad77-8070-4019-9ed6-ba9ba224cd03', JOB = '00000000-0000-4000-8000-000000000777';
 const none = { default: () => null };
 
-function setup({ open = true, trial = 'untested', asks = [{ state: 'start', jobId: JOB }, { state: 'passed' }], result = '期限: 1月10日', locale, hold = {}, startReply } = {}) {
+function setup({ open = true, trial = 'untested', asks = [{ state: 'start', jobId: JOB }, { state: 'passed' }], result = '期限: 1月10日', locale, hold = {}, startReply, localStorage, lost } = {}) {
   const agent = { id, name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', ...(trial ? { trial } : {}) };
   const next = list => (list.length > 1 ? list.shift() : list[0]);
-  const ui = screen({ locale, modules: { '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, '@/lib/noah-engineering': engineering, './noah-ready-detail': none,
+  const ui = screen({ locale, localStorage, modules: { '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, '@/lib/noah-engineering': engineering, './noah-ready-detail': none,
     './noah-app-icon': none, './noah-art-motion': { NoahPinMotion: () => null }, './noah-appearance': { useNoahAppearance: () => 'dark' }, './noah-adult': { NoahAdultGate: () => null, useNoahAdultAllowed: () => false },
     './noah-agent-feedback': none, './noah-character-line': none, './noah-detail-pending': none,
     '@/components/eve-one-tap': { useEveOneTap: () => ({ open, extensionId: null }) },
@@ -32,6 +33,7 @@ function setup({ open = true, trial = 'untested', asks = [{ state: 'start', jobI
     if (url.startsWith('/api/noah/personal-agents')) return { body: { ownerScope: owner, agent: { ...agent } } };
     if (body?.action === 'connect') return { body: { ownerScope: owner, connection: { id: 'connection', state: 'connected' } } };
     if (body?.action === 'start') return startReply ?? { body: { ownerScope: owner, job: { id: body.jobId, state: 'running' } } };
+    if (lost && new URL(url, 'https://noah.test').searchParams.get('jobId')) return { status: 404, body: { error: 'not_found' } };
     if (method === 'GET' && new URL(url, 'https://noah.test').searchParams.get('jobId')) return { body: { ownerScope: owner, job: hold.on ? { id: JOB, state: 'running' } : { id: JOB, state: 'returned', result: { text: result } } } };
     if (method === 'GET') return { body: { ownerScope: owner, connection: { id: 'connection', state: 'connected' }, jobs: [] } };
     throw Error('想定しない通信 ' + method + ' ' + url);
@@ -109,6 +111,26 @@ void test('長くかかる時は「まだ試しています」と出す。もう
   assert.equal(s.retry(), 'running'); assert.match(s.page.text(), /まだ試しています。少し待ってから、もう一度押してください。/u);
   await s.page.click('もう一度試す'); await s.page.flush();
   assert.equal(s.starts().length, 1, '新しく試さない');
+});
+
+void test('通った時は、同じ Agent の番の控えを、この端末から消す。ほかの Agent の控え・落ちた時の控えは残す', async () => {
+  for (const [agentId, last, left] of [[id, 'passed', false], [JOB, 'passed', true], [id, 'failed', true]]) {
+    const run = { v: 1, owner, chat: JOB, startedAt: 1, done: 3, state: 'stopped', remakes: 0, next: 'remake', designId: JOB, agentId, needs: [] };
+    const map = new Map([[EVE_MAKE_RUN_KEY, JSON.stringify(run)]]);
+    const s = setup({ asks: [{ state: 'start', jobId: JOB }, { state: last, jobId: JOB }], localStorage: { getItem: key => map.get(key) ?? null, setItem: (key, value) => { map.set(key, value); }, removeItem: key => { map.delete(key); } } });
+    await s.page.flush(); await s.page.click('もう一度試す'); await s.page.flush(); await s.page.tick(1500); await s.page.flush();
+    assert.equal(map.has(EVE_MAKE_RUN_KEY), left, agentId + last);
+  }
+});
+
+void test('クラウドにまだ届いていない回を見て、英語の符号（not_found）が返っても、画面には出さない（6 つの言葉）', async () => {
+  for (const locale of [undefined, 'en']) {
+    const s = setup({ locale, asks: [{ state: 'running', jobId: JOB }], lost: true }); await s.page.flush();
+    await s.page.press(s.page.find('button').find(n => /もう一度試す|Test again/u.test(s.page.text(n)))); await s.page.flush();
+    assert.doesNotMatch(s.page.text(), /not_found/u); assert.match(s.page.text(), locale ? /The cloud could not run the test/u : /クラウドで試せませんでした/u);
+  }
+  for (const code of ['not_found', 'method_not_allowed', '', undefined]) assert.equal(eveOneTapCloudReason(code), EVE_RETRIAL_STOPPED);
+  assert.equal(eveOneTapCloudReason('今日の枠を使い切りました。'), '今日の枠を使い切りました。');
 });
 
 void test('設定が閉じている時・印の無い Agent・通った Agent には、何も足さない（通信も増えない）', async () => {

@@ -346,7 +346,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
-      if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
+      if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
       // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
       if (id === '@/lib/eve-trial-retry-run') return load('lib/eve-trial-retry-run.ts');
       // 作っている番の控えの式（W-eve-search-to-build-9）。置き場は、台の localStorage（渡さない試験では、控え無しで動く）。

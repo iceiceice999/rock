@@ -6,6 +6,8 @@
  * 読み取れる条件は「〇〇」を含む・N 文字以内／以上・N 行以内／以上だけ。条件の文に 1 か所でも読めない所があれば、
  * 合格にしないで unknown を返す（読めた所だけで合格にすると、確かめていない物を「使える」と言う事になるため）。
  */
+/** 設計として保存できる合格条件の長さ（lib/eve-chat.ts の設計案の決まりと同じ。試験で同じ事を確かめる）。 */
+export const JEV_TRIAL_ACCEPTANCE_MAX = 300;
 export type JevTrialNeed = { kind: 'include'; word: string } | { kind: 'refused' } | { kind: 'maxChars' | 'minChars' | 'maxLines' | 'minLines'; count: number };
 export type JevTrialVerdict = { verdict: 'pass' } | { verdict: 'fail'; missing: JevTrialNeed[] } | { verdict: 'unknown' };
 
@@ -73,6 +75,7 @@ export function jevTrialWrite(needs: readonly JevTrialNeed[]): string | null {
  * 1 つでも落ちている時は、前の条件と新しい条件を合わせて、決まった書き方で書き直す。
  * こうして保存した Agent は、後からサーバーの Jev が見る時（lib/eve-trial-retry.ts）にも、前の条件で判定される。
  * 書き表せない時は、読めない文にして返す（確かめられない物を、合格にしない）。
+ * 合わせた文が JEV_TRIAL_ACCEPTANCE_MAX を超える事がある。その時は設計として保存できないので、呼ぶ側が、作る前に理由を出して止める。
  */
 export function jevTrialKeep(acceptance: string, before: readonly JevTrialNeed[]): string {
   const now = jevTrialNeeds(acceptance);
