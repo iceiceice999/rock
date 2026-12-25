@@ -44,7 +44,7 @@ export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
     .tool({
       name: TOOL_NAMES.restore,
       title: '元に戻す',
-      description: '「_手放す候補」へ移したまとまりを、元の場所へ戻します。元の場所に別の物がある時は戻しません。',
+      description: '「_手放す候補」へ移したまとまりを、元の場所へ戻します。itemIds を渡すと、その物だけを戻します。元の場所に別の物がある時は、上書きせずに知らせます。',
       inputSchema: {
         type: 'object',
         properties: { folder: { type: 'string' }, batch: { type: 'string' }, itemIds: { type: 'array', items: { type: 'string' } } },

@@ -49,6 +49,15 @@ async function freePath(path) {
 }
 
 /**
+ * Moves by name only. rename() would replace a file that is already there, so
+ * the place is looked at once more just before.
+ */
+async function renameFree(from, to, fs) {
+  if (await onDisk(to)) throw Object.assign(new Error('PLACE_TAKEN'), { code: 'PLACE_TAKEN' });
+  await fs.rename(from, to);
+}
+
+/**
  * "2026-12-13_14-50-00". The "_" keeps the date and the time apart, so the
  * connector's guard does not read the whole name as one card number.
  */
@@ -79,7 +88,6 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
   const batch = batchName(now);
   const moved = [];
   const skipped = [];
-  const perRoot = new Map();
   for (const id of wanted) {
     const item = byId.get(id);
     if (!item) {
@@ -122,9 +130,9 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
       // Reading a file that is only in the cloud would download it, so it has no fingerprint.
       const sha256 = item.cloudOnly ? null : await sha256File(source);
       await fs.mkdir(dirname(target), { recursive: true });
-      entry = { moveId: randomUUID(), id, root: item.root, batch, from: source, to: target, size: item.size, sha256, reason: item.reason, basis: item.basis };
+      entry = { moveId: randomUUID(), id, root: item.root, batch, reportId, from: source, to: target, size: item.size, sha256, reason: item.reason, basis: item.basis };
       await writeMove(entry, MOVE_STATES.planned, { dir, at: now });
-      await fs.rename(source, target);
+      await renameFree(source, target, fs);
     } catch (error) {
       const gone = !(await onDisk(item.root));
       if (entry && !gone) await writeMove(entry, MOVE_STATES.failed, { dir, at: now });
@@ -133,12 +141,9 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
     }
     await writeMove(entry, MOVE_STATES.done, { dir, at: now });
     moved.push(entry);
-    const list = perRoot.get(item.root) ?? [];
-    list.push(entry);
-    perRoot.set(item.root, list);
   }
-  // The record on this Mac already holds every move; a pulled-out drive gets its list when it is back.
-  for (const [root, entries] of perRoot) await writeManifest({ root, batch, entries, now, reportId, fs }).catch(() => {});
+  // The record on this Mac already holds every move; the lists beside the files follow it, also after a stop.
+  await syncLists({ dir, roots: new Set(report.items.map((item) => item.root)), fs });
   return {
     status: moved.length ? 'moved' : 'nothing-moved',
     writes: moved.length ? 'moved-files' : 'none',
@@ -150,27 +155,77 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
   };
 }
 
-/** The list beside the moved files (moves.json) and the note for the person. */
-async function writeManifest({ root, batch, entries: added, now, reportId, fs }) {
-  const candidateRoot = join(root, CANDIDATE_DIR);
-  // Two moves in the same second share a folder; the earlier entries stay in the list.
-  const before = await readFile(join(candidateRoot, batch, 'moves.json'), 'utf8').then((text) => JSON.parse(text).entries ?? [], () => []);
-  const names = new Set(added.map((entry) => entry.to));
-  const entries = [...before.filter((entry) => !names.has(entry.to)), ...added];
-  const manifest = {
+/** The list beside the moved files, or null when there is none that can be read. */
+async function readManifest(root, batch) {
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(join(root, CANDIDATE_DIR, batch, 'moves.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+  if (manifest?.schema !== MANIFEST_SCHEMA || !Array.isArray(manifest.entries)) throw new Error('MANIFEST_INVALID');
+  return manifest;
+}
+
+function ofBatch(rows, root, batch) {
+  return rows.filter((row) => row.root === root && row.batch === batch);
+}
+
+/**
+ * What is in a batch now: the list, corrected by the record. The agent may
+ * have stopped after a file moved and before the list was written.
+ */
+async function entriesNow(manifest, rows) {
+  const recorded = new Map(rows.map((row) => [row.moveId, row]));
+  const entries = [];
+  for (const entry of manifest?.entries ?? []) {
+    const row = recorded.get(entry.moveId);
+    if (row?.state === MOVE_STATES.returned) continue;
+    if (row?.state === MOVE_STATES.returning && !(await onDisk(row.to))) continue;
+    entries.push(entry);
+  }
+  const listed = new Set(entries.map((entry) => entry.to));
+  for (const { state, at: _at, ...entry } of rows) {
+    if (state === MOVE_STATES.returned || state === MOVE_STATES.failed || listed.has(entry.to)) continue;
+    if (await onDisk(entry.to)) entries.push(entry);
+  }
+  return entries;
+}
+
+function manifestFor({ manifest, root, batch, rows, entries }) {
+  const movedAt = manifest?.movedAt ?? rows[0].at;
+  return {
     schema: MANIFEST_SCHEMA,
     batch,
-    movedAt: now.toISOString(),
-    reportId,
-    askToEmptyAfter: new Date(now.getTime() + ASK_TO_EMPTY_AFTER_DAYS * 86_400_000).toISOString(),
+    movedAt,
+    reportId: manifest?.reportId ?? rows[0].reportId ?? null,
+    askToEmptyAfter: new Date(Date.parse(movedAt) + ASK_TO_EMPTY_AFTER_DAYS * 86_400_000).toISOString(),
     root,
     // The words of farewell (philosophy 8.7), fixed forms only.
     farewell: farewellLines(entries),
     entries,
   };
-  await replaceFile(join(candidateRoot, batch, 'moves.json'), `${JSON.stringify(manifest, null, 2)}\n`, fs);
-  const readme = join(candidateRoot, 'はじめに読む.txt');
-  if (!(await onDisk(readme))) await fs.writeFile(readme, README);
+}
+
+/** Writes the lists (moves.json) that differ from the record, and the note for the person. */
+async function syncLists({ dir, roots, fs }) {
+  const batches = new Map();
+  for (const row of await settle({ dir })) if (roots.has(row.root) && BATCH_PATTERN.test(row.batch ?? '')) batches.set(`${row.root}\0${row.batch}`, row);
+  const rows = await readMoves({ dir });
+  for (const { root, batch } of batches.values()) {
+    const mine = ofBatch(rows, root, batch);
+    try {
+      const manifest = await readManifest(root, batch);
+      const entries = await entriesNow(manifest, mine);
+      if (JSON.stringify(entries) === JSON.stringify(manifest?.entries ?? [])) continue;
+      await replaceFile(join(root, CANDIDATE_DIR, batch, 'moves.json'), `${JSON.stringify(manifestFor({ manifest, root, batch, rows: mine, entries }), null, 2)}\n`, fs);
+      const readme = join(root, CANDIDATE_DIR, 'はじめに読む.txt');
+      if (!(await onDisk(readme))) await fs.writeFile(readme, README);
+    } catch {
+      // A pulled-out drive gets its list when it is back.
+      continue;
+    }
+  }
 }
 
 /** Writes through a temporary name, so a stop half way never leaves half a list. */
@@ -181,64 +236,37 @@ async function replaceFile(path, text, fs) {
   await fs.rename(temp, path);
 }
 
-/**
- * Puts moves the record knows but a list does not (the agent stopped before
- * it wrote the list) back into moves.json.
- */
-async function repairLists({ dir, roots, fs = { writeFile, rename } }) {
-  const wanted = new Set(roots);
-  const batches = new Map();
-  for (const row of await settle({ dir })) {
-    if (row.state !== MOVE_STATES.done || !wanted.has(row.root) || !BATCH_PATTERN.test(row.batch ?? '')) continue;
-    const key = `${row.root}\0${row.batch}`;
-    batches.set(key, [...(batches.get(key) ?? []), row]);
-  }
-  for (const rows of batches.values()) {
-    const { root, batch } = rows[0];
-    let manifest = null;
-    try {
-      manifest = JSON.parse(await readFile(join(root, CANDIDATE_DIR, batch, 'moves.json'), 'utf8'));
-    } catch {
-      manifest = null;
-    }
-    const known = new Set((manifest?.entries ?? []).map((entry) => entry.to));
-    const missing = [];
-    for (const row of rows) if (!known.has(row.to) && (await onDisk(row.to))) missing.push(row);
-    if (!missing.length) continue;
-    const entries = missing.map(({ state: _state, at: _at, ...entry }) => entry);
-    await writeManifest({ root, batch, entries, now: new Date(manifest?.movedAt ?? rows[0].at), reportId: manifest?.reportId ?? null, fs }).catch(() => {});
-  }
-}
-
 /** The folder as it is really named on the disk (the record holds real paths). */
 async function realRoot(root) {
   return realpath(resolve(root)).catch(() => resolve(root));
 }
 
-/** Lists the batches in each searched folder's candidate folder. */
+/** Lists the batches in each searched folder's candidate folder. Writes nothing. */
 export async function listMoves({ roots, now = new Date(), dir = stateDirectory() } = {}) {
   const batches = [];
-  // While another runner moves files its record is not finished, so the lists are read as they are.
-  await withLock(async () => repairLists({ dir, roots: await Promise.all((roots ?? []).map(realRoot)) }), { dir, waitMs: 0 });
+  const rows = await readMoves({ dir });
   for (const root of roots ?? []) {
-    const candidateRoot = join(resolve(root), CANDIDATE_DIR);
+    const real = await realRoot(root);
     let names = [];
     try {
-      names = await readdir(candidateRoot);
+      names = await readdir(join(real, CANDIDATE_DIR));
     } catch {
       continue;
     }
-    for (const name of names.sort()) {
+    for (const batch of names.filter((name) => BATCH_PATTERN.test(name)).sort()) {
       try {
-        const manifest = JSON.parse(await readFile(join(candidateRoot, name, 'moves.json'), 'utf8'));
+        const mine = ofBatch(rows, real, batch);
+        const found = await readManifest(real, batch);
+        const entries = await entriesNow(found, mine);
         // A batch that was moved back in full is empty; it is not shown again.
-        if (manifest.schema !== MANIFEST_SCHEMA || !manifest.entries.length) continue;
+        if (!entries.length) continue;
+        const manifest = manifestFor({ manifest: found, root: real, batch, rows: mine, entries });
         batches.push({
           root: resolve(root),
-          batch: manifest.batch,
+          batch,
           movedAt: manifest.movedAt,
-          count: manifest.entries.length,
-          items: manifest.entries.slice(0, 200).map((entry) => ({ id: entry.id, rel: relative(manifest.root ?? resolve(root), entry.from) })),
+          count: entries.length,
+          items: entries.slice(0, 200).map((entry) => ({ id: entry.id, rel: relative(found?.root ?? real, entry.from) })),
           askToEmpty: manifest.askToEmptyAfter <= now.toISOString(),
         });
       } catch {
@@ -252,17 +280,13 @@ export async function listMoves({ roots, now = new Date(), dir = stateDirectory(
 /** Moves a batch (or some of it) back to where it was. Skips any place that is now taken. */
 export async function restoreBatch({ root, batch, itemIds, dir = stateDirectory(), fs = { lstat, mkdir, rename, writeFile } } = {}) {
   if (typeof batch !== 'string' || !BATCH_PATTERN.test(batch)) throw new Error('BATCH_INVALID');
-  return withLock(async () => {
-    const real = await realRoot(root);
-    await repairLists({ dir, roots: [real] });
-    return restoreOne({ root: real, batch, itemIds, dir, fs });
-  }, { dir });
+  return withLock(async () => restoreOne({ root: await realRoot(root), batch, itemIds, dir, fs }), { dir });
 }
 
 /** 「全部戻す」: every batch in these folders, newest first. One batch that cannot be read does not stop the rest. */
 export async function restoreAll({ roots, dir = stateDirectory(), fs = { lstat, mkdir, rename, writeFile } } = {}) {
-  const { batches } = await listMoves({ roots, dir });
   return withLock(async () => {
+    const { batches } = await listMoves({ roots, dir });
     const restored = [];
     const skipped = [];
     for (const { root, batch } of [...batches].reverse()) {
@@ -285,49 +309,57 @@ function restoreResult(restored, skipped) {
 }
 
 async function restoreOne({ root, batch, itemIds, dir, fs }) {
-  const candidateRoot = join(resolve(root), CANDIDATE_DIR);
-  const manifestPath = join(candidateRoot, batch, 'moves.json');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  if (manifest.schema !== MANIFEST_SCHEMA) throw new Error('MANIFEST_INVALID');
-  const recorded = new Map((await readMoves({ dir })).map((row) => [row.moveId, row]));
+  const candidateRoot = join(root, CANDIDATE_DIR);
+  const rows = ofBatch(await settle({ dir }), root, batch);
+  const manifest = await readManifest(root, batch);
+  if (!manifest && !rows.length) throw new Error('BATCH_NOT_FOUND');
+  const recorded = new Map(rows.map((row) => [row.moveId, row]));
+  const entries = await entriesNow(manifest, rows);
   const only = Array.isArray(itemIds) && itemIds.length ? new Set(itemIds) : null;
   const restored = [];
   const skipped = [];
   const remaining = [];
-  for (const entry of manifest.entries) {
+  for (const entry of entries) {
     if (only && !only.has(entry.id)) {
       remaining.push(entry);
       continue;
     }
     // The manifest is only trusted for paths inside this folder and its candidate folder.
-    if (!inside(resolve(root), entry.from) || !inside(candidateRoot, entry.to)) {
+    if (!inside(root, entry.from) || !inside(candidateRoot, entry.to)) {
       skipped.push({ id: entry.id, reason: 'outside-root' });
       remaining.push(entry);
       continue;
     }
+    const rel = relative(root, entry.from);
     if (!(await onDisk(entry.to))) {
-      skipped.push({ id: entry.id, reason: 'not-in-candidates' });
+      const gone = !(await onDisk(root));
+      skipped.push({ id: entry.id, rel, reason: gone ? 'place-gone' : 'not-in-candidates' });
+      if (gone) remaining.push(entry);
       continue;
     }
     if (await onDisk(entry.from)) {
-      skipped.push({ id: entry.id, rel: relative(resolve(root), entry.from), reason: 'original-place-taken' });
+      skipped.push({ id: entry.id, rel, reason: 'original-place-taken' });
       remaining.push(entry);
       continue;
     }
-    const row = recorded.get(entry.moveId);
+    // A list from another Mac has no line in the record here; the move back writes its own.
+    const row = recorded.get(entry.moveId) ?? { ...entry, moveId: entry.moveId ?? randomUUID(), root, batch };
     try {
       await fs.mkdir(dirname(entry.from), { recursive: true });
-      if (row) await writeMove(row, MOVE_STATES.returning, { dir });
-      await fs.rename(entry.to, entry.from);
-    } catch {
-      if (row && (await onDisk(entry.to))) await writeMove(row, MOVE_STATES.done, { dir });
-      skipped.push({ id: entry.id, reason: 'move-failed' });
+      await writeMove(row, MOVE_STATES.returning, { dir });
+      await renameFree(entry.to, entry.from, fs);
+    } catch (error) {
+      const gone = !(await onDisk(root));
+      if (!gone) await writeMove(row, MOVE_STATES.done, { dir });
+      skipped.push({ id: entry.id, rel, reason: error?.code === 'PLACE_TAKEN' ? 'original-place-taken' : error?.code === 'EXDEV' ? 'other-disk' : gone ? 'place-gone' : 'move-failed' });
       remaining.push(entry);
       continue;
     }
-    if (row) await writeMove(row, MOVE_STATES.returned, { dir });
+    await writeMove(row, MOVE_STATES.returned, { dir });
     restored.push({ id: entry.id, to: entry.from });
   }
-  await replaceFile(manifestPath, `${JSON.stringify({ ...manifest, entries: remaining }, null, 2)}\n`, fs);
+  // The record already holds every move back; a list that cannot be written now is corrected from it later.
+  const next = { ...(manifest ?? manifestFor({ root, batch, rows, entries })), entries: remaining };
+  await replaceFile(join(candidateRoot, batch, 'moves.json'), `${JSON.stringify(next, null, 2)}\n`, fs).catch(() => {});
   return restoreResult(restored, skipped);
 }

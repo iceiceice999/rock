@@ -93,8 +93,8 @@ export async function appendDecision(entry, { dir = stateDirectory() } = {}) {
 }
 
 /**
- * The person's latest word on each file: Map(item id -> decision row). A file
- * the person kept is not shown as a candidate again (W-noah-letting-go-7).
+ * The files whose latest word from the person is 残す, as decision rows. They
+ * are not shown as candidates again (W-noah-letting-go-7).
  */
 export async function keptFiles({ dir = stateDirectory() } = {}) {
   const latest = new Map();
