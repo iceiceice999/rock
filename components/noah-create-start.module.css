@@ -1,0 +1,8 @@
+/* ホームの「仕事を作る」。幅・線・字は成果のタイムライン（noah-result-timeline.module.css）、押す所はホームの丸いボタン（noah-pins.module.css の .recovery）と同じ値。 */
+.create { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; box-sizing: border-box; max-width: 960px; min-width: 0; min-height: 44px; margin: 0 auto 8px; padding: 0 4px; overflow-wrap: anywhere; color: var(--noah-theme-text, #242329); }
+.create button, .go { box-sizing: border-box; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border: 1px solid var(--noah-theme-line, #e7e1ef); border-radius: 22px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-link, #a14206); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.create button:disabled { opacity: .5; cursor: default; }
+.create output { flex: 1 1 200px; min-width: 0; font-size: .875rem; line-height: 1.5; color: var(--noah-theme-muted, #606069); }
+.create output > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.create output a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--noah-theme-link, #a14206); text-underline-offset: 3px; }
+@media (max-width: 480px) { .create { margin: 0 8px 8px; } }

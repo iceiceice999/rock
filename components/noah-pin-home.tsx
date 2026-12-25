@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import NoahResultTimeline, { useNoahResultsSpace } from './noah-result-timeline';
+import NoahCreateStart from './noah-create-start';
 import NoahTimelineModels from "./noah-timeline-models";
 import { useSearchParams } from 'next/navigation';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
@@ -500,6 +501,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     </div>}
     {controlsInPopover && <div className={styles.timelineTools}>{genres}</div>}
     {!mobile && !frontPage && tools}
+    {showResults && <NoahCreateStart key={`create:${pageScope ?? 'guest'}`} ready={browserReady && !scopeWaiting && pageScope !== undefined} />}
     {showResults &&
       <NoahResultTimeline key={pageScope ?? 'guest'} ownerScope={browserReady && pageScope || null}
         waiting={!browserReady || scopeWaiting || pageScope === undefined} onResults={setResultScope} />}
