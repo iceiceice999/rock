@@ -98,3 +98,25 @@ void test('Eve personal Agent uses the common storefront detail and keeps the ow
   assert.equal(page.find('textarea')[0].props.placeholder, agent.input);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
+
+void test('一覧で、試験に通っていない Agent だけに「まだ使えません」と出す', async () => {
+  const agents = [['a', 'untested'], ['b', 'passed'], ['c', undefined]].map(([id, trial]) => ({ id, name: '名前' + id, summary: '', input: '', outcome: '', acceptance: '', ...(trial ? { trial } : {}) }));
+  const none = { default: () => null };
+  const ui = screen({ modules: { ...modules, './noah-app-icon': none, './noah-art-motion': { NoahPinMotion: () => null }, './noah-appearance': { useNoahAppearance: () => 'dark' }, './noah-adult': { NoahAdultGate: () => null, useNoahAdultAllowed: () => false }, './noah-agent-feedback': none, './noah-character-line': none, './noah-detail-pending': none },
+    fetch: () => ({ body: { ownerScope: owner, agents } }) });
+  const page = ui.mount('components/noah-personal-agents.tsx', { id: null });
+  await page.flush();
+  assert.deepEqual(page.find('li').map(node => /まだ使えません（試験に通っていません）/u.test(page.text(node))), [true, false, false]);
+});
+
+void test('詳細で、試験に通っていない Agent は「試しに使う」、ほかは「使う」（英語も）', async () => {
+  const none = { default: () => null };
+  for (const [trial, locale, label] of [['untested', 'ja', '試しに使う'], ['untested', 'en', 'Try it out'], ['passed', 'ja', '使う'], [undefined, 'ja', '使う']]) {
+    const agent = { id, name: '表', summary: 's', input: 'i', outcome: 'o', acceptance: 'a', ...(trial ? { trial } : {}) };
+    const ui = screen({ locale, modules: { ...modules, './noah-app-icon': none, './noah-art-motion': { NoahPinMotion: () => null }, './noah-appearance': { useNoahAppearance: () => 'dark' }, './noah-adult': { NoahAdultGate: () => null, useNoahAdultAllowed: () => false }, './noah-agent-feedback': none, './noah-character-line': none, './noah-detail-pending': none },
+      fetch: ({ url }) => ({ body: { ownerScope: owner, ...(url.startsWith('/api/noah/personal-agents') ? { agent } : { connection: null, jobs: [] }) } }) });
+    const page = ui.mount('components/noah-personal-agents.tsx', { id }); await page.flush();
+    assert.equal(page.find('a').filter(node => node.props.href === '#noah-personal-use' && page.text(node) === label).length >= 1, true, label);
+    assert.equal(page.nodes().some(node => node.props['data-eve-trial'] === 'untested'), trial === 'untested');
+  }
+});
