@@ -30,6 +30,7 @@ export {
 } from './noah-steps.ts';
 export type { NoahStep, NoahStepKind } from './noah-steps.ts';
 import { NOAH_TOOL_FAMILIES, NOAH_TOOL_STORES, noahSmallTools } from './noah-small-tools.ts';
+import { NOAH_VENUES } from './noah-hands.ts';
 
 // ---------------------------------------------------------------------------
 // 工程の種類と、要る能力
@@ -818,26 +819,38 @@ export function noahPlanBlueprints(verified: NoahVerifiedCapabilities = {}, owne
     return { ...b, steps, covered, gaps, humanSteps, tapSteps, reviewSteps, costYen, newAccounts, score };
   }).sort((a, b) => Number(!!a.hold) - Number(!!b.hold) || b.score - a.score || a.id.localeCompare(b.id));
 }
-/** アカウントを作る順: 作ると、上位 limit 件の設計図のうち、いくつで登録の工程が無くなるか（多い順）。要る物も出す。 */
-export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit = 100) {
+/** 登録情報を足す前（has）と、足す物（add）。owned は、もう持っているアカウント。 */
+export type NoahAccountGainOptions = { has: readonly NoahAccountNeed[]; add: readonly NoahAccountNeed[]; owned?: ReadonlySet<string> };
+/** 足した時に増える、応募できる売り場（番号）と、始められる稼ぎ方の数。 */
+export type NoahAccountGain = { markets: string[]; ways: number };
+/** 応募できる売り場は、売り場の表（lib/noah-hands.ts）で募集を読む所だけ。 */
+const APPLY_MARKETS: ReadonlySet<string> = new Set(Object.values(NOAH_VENUES).filter(v => v.read !== 'none').map(v => v.account));
+/**
+ * アカウントを作る順: 作ると、上位 limit 件の設計図のうち、いくつで登録の工程が無くなるか（多い順）。要る物も出す。
+ * gain を渡すと、登録情報を足した時に増える数を返す（W-noah-registration-agent-5）。数える所は、ここ 1 つだけ。設計図に出てくる口座だけを数えるので、売り場の表に足しただけの売り場は入らない。
+ */
+export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit?: number): (NoahAccount & { unlocks: number })[];
+export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit: number, gain: NoahAccountGainOptions): NoahAccountGain;
+export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit = 100, gain?: NoahAccountGainOptions) {
   const top = plans.slice(0, limit), count = new Map<string, number>();
   for (const p of top) for (const a of p.accounts) count.set(a, (count.get(a) ?? 0) + 1);
-  return [...count].map(([id, unlocks]) => ({ ...ACCOUNT.get(id)!, unlocks })).sort((a, b) => b.unlocks - a.unlocks || a.id.localeCompare(b.id));
+  const kit = [...count].map(([id, unlocks]) => ({ ...ACCOUNT.get(id)!, unlocks })).sort((a, b) => b.unlocks - a.unlocks || a.id.localeCompare(b.id));
+  if (!gain) return kit;
+  const open = (needs: ReadonlySet<NoahAccountNeed>) => {
+    const accounts = new Set(kit.filter(a => gain.owned?.has(a.id) || a.needs.every(n => needs.has(n))).map(a => a.id));
+    const ready = top.filter(p => p.accounts.every(a => accounts.has(a)));
+    return { markets: [...new Set(ready.filter(p => p.model === 'gig').flatMap(p => p.accounts))].filter(id => APPLY_MARKETS.has(id)).sort(), ways: new Set(ready.map(p => p.accounts[0])).size };
+  };
+  const before = open(new Set(gain.has)), after = open(new Set([...gain.has, ...gain.add]));
+  return { markets: after.markets.filter(id => !before.markets.includes(id)), ways: after.ways - before.ways };
 }
 /**
  * 登録情報（add）を足すと、登録情報がそろう物がいくつ増えるか（W-eve-earn-phrase-4）。画面に出す「n つ増えます」は、この数だけを使う。
  * markets: 応募できる売り場（仕事を受ける設計図の売り場）の番号。ways: 稼ぎ方の数。売り場ごとに 1 つと数え、同じ売り場で扱う物が違うだけの設計図は足さない（多く見せない）。
- * 売り場は、設計図の 1 つ目のアカウント（紹介に使う X・Instagram などは数えない）。owned は、もう持っているアカウント。
+ * 売り場は、設計図の 1 つ目のアカウント（紹介に使う X・Instagram などは数えない）。owned は、もう持っているアカウント。数えるのは noahAccountKit。
  */
 export function noahAccountGain(plans: readonly NoahBlueprintPlan[], has: readonly NoahAccountNeed[], add: readonly NoahAccountNeed[], owned: ReadonlySet<string> = new Set()) {
-  const kit = noahAccountKit(plans, plans.length);
-  const open = (needs: ReadonlySet<NoahAccountNeed>) => {
-    const accounts = new Set(kit.filter(a => owned.has(a.id) || a.needs.every(n => needs.has(n))).map(a => a.id));
-    const ready = plans.filter(p => p.accounts.every(a => accounts.has(a)));
-    return { markets: [...new Set(ready.filter(p => p.model === 'gig').flatMap(p => p.accounts))].sort(), ways: new Set(ready.map(p => p.accounts[0])).size };
-  };
-  const before = open(new Set(has)), after = open(new Set([...has, ...add]));
-  return { markets: after.markets.filter(id => !before.markets.includes(id)), ways: after.ways - before.ways };
+  return noahAccountKit(plans, plans.length, { has, add, owned });
 }
 /** Eve が作る物の一覧: 足りない能力を、それで止まっている設計図の数の多い順に。 */
 export function noahEveBacklog(plans: readonly NoahBlueprintPlan[]) {

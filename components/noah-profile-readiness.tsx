@@ -49,10 +49,10 @@ export default function NoahProfileReadiness({profile}:{profile:NoahProfileView}
         meta={direct ? <>{t('この登録は、登録先の画面で、あなたが直接します。')} · {t('確認 →')}</> : <>{t('必要な情報：')}{missing.join('・')} · {t('追加 →')}</>} />)}</NoahAgentPinGrid>
     </>}
     {!!unlocks?.steps.length && <><h2>{t('足すと、できるようになる事')}</h2>
-      <ul className={styles.unlocks}>{unlocks.steps.map((step, n) => <li key={step.add.join()}>
-        <strong>{t(n ? 'さらに{info}を足すと' : '{info}を足すと', { info: names(step.add) })}</strong>
-        {!!step.venues.length && <span>{t('応募に要る情報がそろう売り場が {count} つ増えます', { count: step.venues.length })}<small>{names(step.venues)}</small></span>}
-        {!!step.kinds.length && <span>{t('始めるのに要る情報がそろう仕事の種類が {count} つ増えます', { count: step.kinds.length })}<small>{names(step.kinds)}</small></span>}
+      <ul className={styles.unlocks}>{unlocks.steps.map(step => <li key={step.add.join()}>
+        <strong>{t(step.markets.length ? '{names}を足すと、応募できる売り場が {markets} つ、稼ぎ方が {ways} つ増えます。' : '{names}を足すと、稼ぎ方が {ways} つ増えます。', { names: names(step.add), markets: step.markets.length, ways: step.ways })}</strong>
+        {!!step.markets.length && <small>{names(step.markets)}</small>}
+        {!!step.also.length && <span>{t('応募を送るには、{names}も要ります。', { names: names(step.also) })}</span>}
       </li>)}</ul>
       <p>{t('本人確認・載せる場所の用意・売り場の審査は、ここに情報を足しても終わりません。あなたがします。')}</p>
     </>}
