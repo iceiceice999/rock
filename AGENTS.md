@@ -58,7 +58,7 @@
 ## 3. 設計の変え方
 
 - 決定は `docs/structure/07-decisions-from-minutes.md` に日付付きで 1 行足してから、該当 `docs/structure/0X` を直す。新しい日付が古い決定を上書きする。
-- 会話で仕様が決まったら、その日のうちに 3 つをそろえる: ① 07 に行を足す（1 行に 1 つの話題）、② `node scripts/spec-timeline.mjs add` で点を足す（決定 1 つに 1 点。状態つき）、③ コードを直すか作業票を作る。実装が入ったら点の状態を直し、`npm run timeline:sync`。
+- 会話で仕様が決まったら、その日のうちに 3 つをそろえる: ① 07 に行を足す（1 行に 1 つの話題）、② `node scripts/spec-timeline.mjs add` で点を足す（決定 1 つに 1 点。状態つき）、③ コードを直すか作業票を作る。実装が入ったら点の状態を直し、`npm run timeline:sync`。録音 1 本ごとに `voice-minutes` で話題の行き先を記録する。
 - 数字（月額 ¥800 / $8.88、¥410,000、BOM 目標）は候補。Codex は変えない。変えるのは本人。
 - 新サービスは `docs/services/<name>.md` を `04 §3` の書式で先に書く。合格条件（Jev が判定できる数値・真偽）が書けないサービスは作らない。
 - 新ハードは `systems/rock-star-os/targets/<profile>/README.md`。profile には入出力・電源・通信・演算上限・表示層だけ。仕事の意味・権限・課金は書かない。
