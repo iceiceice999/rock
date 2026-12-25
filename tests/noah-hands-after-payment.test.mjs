@@ -725,3 +725,25 @@ void test('振込の名義の表に、空か空白だけの名前しか無い売
   assert.equal(answer(await exec([' ', SAMPLE_PAYERS[0]])(ctxOf(f), payArgs())).reconciled, true);
   assert.equal(f.bank.reads, 1);
 });
+
+void test('数の守りに渡す「同じ日の着金の数」は、その日の分だけ。期間の全部の数を渡すと、番号の付け替わった着金が 2 つ目の受注に付く', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_101: PAYOUT({ reference: 'payout-test-2' }) } }), orders: ['coconala_101'] });
+  const put = f.sql.prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at) VALUES (?, ?, ?, ?, ?, ?, ?, 5000, 1100, 3900, '2026-12-10', ?, ?, 1)`);
+  // 12/12 の着金は、前の番号で、もう付いている。12/13 の着金は、名義の重ならない売り場の行に付いている（期間の数には入らない）。
+  put.run(f.uuid(), OWNER, AGENT, SOURCE, 'coconala_100', 'a'.repeat(64), await f.digest('deposit', OWNER, 'before-1'), '2026-12-12', f.uuid());
+  put.run(f.uuid(), OWNER, AGENT, 'crowdworks-jobs', 'crowdworks_7', 'b'.repeat(64), await f.digest('deposit', OWNER, 'other-day'), '2026-12-13', f.uuid());
+  f.bank.list = [DEPOSIT({ reference: 'renumbered-1' }), DEPOSIT({ reference: 'other-day', postedOn: '2026-12-13' })];
+  const exec = createPaymentReadbackExecutor({ store: f.store, desk: () => f.desk, bank: f.bank, digest: f.digest, payers: (source) => (source === SOURCE ? SAMPLE_PAYERS : []), uuid: f.uuid });
+  assert.equal(answer(await exec(ctxOf(f), payArgs('coconala_101'))).why, 'deposit_used');
+  assert.equal(f.payments().length, 2);
+});
+
+void test('同じ番号で、名義だけが違う 2 行: どちらが本当かを決めない（付けない）', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: PAYOUT() } }) });
+  const other = DEPOSIT({ payer: 'シケン タロウ' });
+  for (const list of [[DEPOSIT(), other], [other, DEPOSIT()]]) {
+    f.bank.list = list;
+    assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).why, 'bank_unreadable');
+  }
+  assert.equal(f.payments().length, 0);
+});
