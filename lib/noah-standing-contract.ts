@@ -23,8 +23,7 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   startsPerTickMax: 30,
   /** 待っている人が何人いるごとに、始める数を 1 つ増やすか（候補）。 */
   waitingPerStart: 10,
-  /** 1 回の合図で見る、実行中の仕事の数（候補）。最後に見た時刻の古い順に回す。 */
-  settlesPerTick: 20,
+  /** 1 回の合図で見る、実行中の仕事の数の上限（候補）。最後に見た時刻の古い順に、時間が残っている間だけ見る。 */
   settlesPerTickMax: 100,
   /** 1 回の合図に使う時間の上限（候補）。超えたら、残りは次の合図へ回す。 */
   tickMs: 20_000,

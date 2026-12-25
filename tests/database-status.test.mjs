@@ -34,7 +34,7 @@ void test('database status inventories every boundary and keeps production readb
     'OWNER_ACCESS_BLOCKED',
   );
   assert.equal(report.webSchema.tableCount, 291);
-  assert.equal(report.webSchema.migrationCount, 80);
+  assert.equal(report.webSchema.migrationCount, 81);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }

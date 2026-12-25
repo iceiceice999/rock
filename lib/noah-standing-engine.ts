@@ -276,11 +276,13 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   }
   async function startRuns(scope: Scope): Promise<number> {
     const now = deps.now();
-    let started = 0, allOut = false;
+    let started = 0, tried = 0, allOut = false;
     // 全員の合図では、待っている人の数に合わせて、始める数を変える。
     const max = scope.ownerId ? L.startsPerTick : standingStartsPerTick(await store.waitingOwners(now));
     for (const agent of await store.candidates(now, scope.ownerId ? max : L.candidatesPerTick + max, scope.ownerId)) {
-      if (started >= max || late(scope)) break;
+      // 前の段が時間を使い切っていても、1 人は見る（始める段が、毎回 0 件にならないように）。
+      if (started >= max || (tried > 0 && late(scope))) break;
+      tried += 1;
       try {
         // 全員の合図では、閉じても続く人の物だけ。始める直前にも確かめる（契約が切れた人を動かさない）。
         if (!scope.ownerId && !await checkClosed(agent.ownerId, L.closedCheckMs)) continue;
@@ -402,8 +404,8 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   async function settleRuns(scope: Scope): Promise<number> {
     let settled = 0, seen = 0;
     for (const agent of await store.running(L.settlesPerTickMax, scope.ownerId)) {
-      // 今までの数（settlesPerTick）は、いつも見る。それより多い分は、時間が残っている間だけ見る。
-      if (seen >= L.settlesPerTick && late(scope)) break;
+      // 時間を超えたら、残りは次の合図へ回す（見ていない順なので、同じ物ばかりにならない）。1 件は、いつも見る。
+      if (seen > 0 && late(scope)) break;
       seen += 1;
       try {
         await store.markPolled(agent.ownerId, agent.agentId, agent.runningRunId!, deps.now());

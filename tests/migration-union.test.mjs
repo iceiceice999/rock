@@ -709,7 +709,7 @@ await test('fresh and current production D1 databases converge without losing re
     assert.deepEqual(sql.split('--> statement-breakpoint').map((part) => part.trim().split(/\s+/).slice(0, 6).join(' ')), [
       'ALTER TABLE noah_standing_agents ADD COLUMN closed_ok', 'ALTER TABLE noah_standing_agents ADD COLUMN closed_checked_at',
       'ALTER TABLE noah_standing_agents ADD COLUMN polled_at', 'ALTER TABLE noah_standing_messages ADD COLUMN follows',
-      'CREATE INDEX IF NOT EXISTS noah_standing_agents_closed ON',
+      'CREATE INDEX IF NOT EXISTS noah_standing_agents_closed',
     ]);
     const shape = async () => (await db.prepare("SELECT name, sql FROM sqlite_master WHERE tbl_name IN ('noah_standing_agents','noah_standing_messages') ORDER BY name").all()).results;
     const before = await shape();
