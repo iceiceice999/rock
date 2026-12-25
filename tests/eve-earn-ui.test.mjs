@@ -46,7 +46,7 @@ await test('受入 1（選び出しまで）・5・6: 「稼ぎたい」とだ�
   assert.match(page.text(), /まだ Eve ができない所仕事に応募する・納品物を作る・問い合わせに答える/u);
   assert.match(page.text(), /スキルの「執筆」に合うので、選びました/u);
   assert.match(page.text(), /足りない登録本人確認書類/u);
-  assert.match(page.text(), /本人確認書類を足すと、応募できる売り場が 3 つ、稼ぎ方が 8 つ増えます。/u);
+  assert.match(page.text(), /本人確認書類を足すと、応募できる売り場が 3 つ、稼ぎ方が 4 つ増えます。/u);
   assert.match(page.text(), /応募・公開・登録・支払いは、あなたが許すまで、しません/u);
   assert.equal(page.text().includes('探しています。'), false);
   assert.doesNotMatch(page.text(), MONEY);

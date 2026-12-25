@@ -51,7 +51,7 @@ export type EveEarnOption = {
   gaps: string[];
   missing: EveEarnNeed[];
 };
-/** add を足すと、応募できる売り場が markets、稼ぎ方が ways だけ増える（数は noahAccountGain）。 */
+/** add を足すと、応募できる売り場が markets、稼ぎ方が ways（売り場ごとに 1 つ）だけ増える（数は noahAccountGain）。 */
 export type EveEarnGain = { add: EveEarnNeed[]; markets: number; ways: number };
 export type EveEarnPlan = {
   /** ready: 登録情報から選んだ。empty: 登録情報が無い。stopped・unknown は EveEarnFacts の reuse と同じ。 */

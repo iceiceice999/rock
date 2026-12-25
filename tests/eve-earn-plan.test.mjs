@@ -144,9 +144,9 @@ await test('足りない登録の見せ方: 増える数は noahAccountGain の�
   const pick = plans.filter((plan) => /^gig:writing:(?:coconala|lancers|crowdworks)$/u.test(plan.id) || plan.id === 'digital:ebook:note' || /^commerce:.*:(?:shopify-dropship|base-dropship|suzuri-pod)$/u.test(plan.id));
   const count = (names) => {
     const ready = pick.filter((plan) => plan.accounts.every((id) => NOAH_ACCOUNTS.find((account) => account.id === id).needs.every((need) => names.includes(need))));
-    return { markets: ready.filter((plan) => plan.model === 'gig').length, ways: ready.length };
+    return { markets: ready.filter((plan) => plan.model === 'gig').length, ways: new Set(ready.map((plan) => plan.id.split(':').at(-1))).size };
   };
-  assert.deepEqual(eveEarnPlan(PEOPLE.bank).gains, [{ add: ['identity'], markets: 3, ways: 8 }]); // 応募: ココナラ・ランサーズ・クラウドワークス。稼ぎ方: その 3 つと Shopify の 5 つ
+  assert.deepEqual(eveEarnPlan(PEOPLE.bank).gains, [{ add: ['identity'], markets: 3, ways: 4 }]); // 応募: ココナラ・ランサーズ・クラウドワークス。稼ぎ方: その 3 つと Shopify（扱う物が 5 つあっても 1 つ）
   assert.deepEqual(eveEarnPlan(PEOPLE.all).gains, []);
   for (const person of EVERY.filter((item) => item.roles.length === 1 && item.roles[0] === 'writing')) {
     const names = EVE_EARN_NEEDS.filter((need) => person.has[need]), before = count(names), gains = eveEarnPlan(person).gains;
