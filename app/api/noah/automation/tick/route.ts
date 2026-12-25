@@ -10,6 +10,8 @@ import { noahStandingService } from '@/lib/noah-standing-server';
 import { noahTrustService } from '@/lib/noah-trust-server';
 import { noahBunshinService } from '@/lib/noah-bunshin-server';
 import { noahXLikesService } from '@/lib/noah-x-likes-server';
+import { eveNeedBuilderTick, type EveNeedBuilderConfig } from '@/lib/eve-need-builder';
+import { noahCloudDependencies } from '@/lib/noah-cloud-server';
 export async function POST(request: Request) {
   const config = env as unknown as { NOAH_AUTOMATION_WAKE_KEY?: string };
   if (
@@ -33,6 +35,8 @@ export async function POST(request: Request) {
   await tickRevenue().catch(() => null);
   // 寄港日の知らせ（開く 72 時間前と 24 時間前）。ほかの仕事の後で、20 秒までに限る。閉じている時・種が無い時は D1 に触らない。
   await Promise.resolve().then(async () => { await noahPortDayNotices().tick(); }).catch(() => null);
+  // Eve が、本人の頼みを作る番（W-eve-need-resolution-2）。EVE_NEED_BUILDER が閉じている時は D1 に触らない。返事の形は変えない。
+  await Promise.resolve().then(async () => { await eveNeedBuilderTick(env as unknown as EveNeedBuilderConfig, { cloud: () => noahCloudDependencies(), notify: (owner, source) => noahPushService().notifyOwner(owner, source) }); }).catch(() => null);
   return Response.json(
     { schedules, notifications, sns, xLikes, standing },
     { headers: { 'Cache-Control': 'no-store' } },

@@ -64,5 +64,9 @@ export async function takeEveDailyBuild(db: Pick<D1Database, 'prepare'>, now: nu
   const got = await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, 1)
     ON CONFLICT(request_key, window) DO UPDATE SET attempts = attempts + 1 WHERE ${table}.attempts < ? RETURNING attempts`).bind(key, window, EVE_NEED_DAILY_BUILDS).first();
   if (!got) return null;
-  return async () => { await db.prepare(`UPDATE ${table} SET attempts = attempts - 1 WHERE request_key = ? AND window = ? AND attempts > 0`).bind(key, window).run(); };
+  // この表は 0 を持てない（CHECK）。最後の 1 つは、行を消して戻す。
+  return async () => {
+    const down = await db.prepare(`UPDATE ${table} SET attempts = attempts - 1 WHERE request_key = ? AND window = ? AND attempts > 1`).bind(key, window).run();
+    if (!down.meta.changes) await db.prepare(`DELETE FROM ${table} WHERE request_key = ? AND window = ? AND attempts = 1`).bind(key, window).run();
+  };
 }
