@@ -7,7 +7,7 @@
  * 作る処理（lib/eve-need-builder.ts）が開いている時だけ、保存した頼みを作る列へ入れ、本人の分の様子を返す。
  */
 
-import { eveNeedRequest, EveNeedRequestError, type EveNeedRequest } from './eve-need-birth.ts';
+import { EVE_NEED_BRIEF_CHARS, eveNeedRequest, EveNeedRequestError, type EveNeedRequest } from './eve-need-birth.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
@@ -17,6 +17,7 @@ import { eveNeedBuildAnswer, type EveNeedBuildAction, type EveNeedBuildView } fr
 export const EVE_NEED_REQUEST_KEY = 'eve/need-requests/v1.json';
 /** 人ごとの置き場。person は本人の印（eveNeedPerson）。 */
 export const eveNeedRequestFile = (person: string) => `eve/need-requests/v2/${person}.json`;
+/** personRecords（1 人のファイルに残す数）と attempts（ぶつかった時に書き直す回数）は候補。変えるのは本人。 */
 export const EVE_NEED_REQUEST_LIMITS = Object.freeze({ days: 30, records: 5_000, personRecords: 300, bodyBytes: 2_048, attempts: 8 });
 
 type StoredRequest = EveNeedRequest;
@@ -34,9 +35,12 @@ function canonicalStored(value: unknown): StoredRequest | null {
   const input = value as Record<string, unknown>;
   if (Object.keys(input).some((key) => !new Set(['person', 'at', 'brief', 'sensitive', 'signature', 'frame', 'missing']).has(key))) return null;
   if (typeof input.person !== 'string' || !/^[a-f0-9]{64}$/u.test(input.person) || !Number.isFinite(input.at)) return null;
+  // 文は、受け取った時に長さを見てから NFKC でそろえる。「㌔」などは、そろえると長くなるので、ここでは長さで捨てない（捨てると頼みが消える）。
+  const brief = input.brief;
+  if (typeof brief !== 'string') return null;
   try {
-    const parsed = eveNeedRequest({ signature: input.signature, brief: input.brief, sensitive: input.sensitive, ...(Object.hasOwn(input, 'frame') ? { frame: input.frame } : {}), ...(Object.hasOwn(input, 'missing') ? { missing: input.missing } : {}) });
-    return { ...parsed, person: input.person, at: input.at as number };
+    const parsed = eveNeedRequest({ signature: input.signature, brief: brief.slice(0, EVE_NEED_BRIEF_CHARS), sensitive: input.sensitive, ...(Object.hasOwn(input, 'frame') ? { frame: input.frame } : {}), ...(Object.hasOwn(input, 'missing') ? { missing: input.missing } : {}) });
+    return { ...parsed, brief, person: input.person, at: input.at as number };
   } catch {
     return null;
   }
@@ -54,6 +58,10 @@ function parseFile(text: string | null): RequestFile {
 }
 
 const ageLimit = (at: number, now: number) => at <= now && now - at < EVE_NEED_REQUEST_LIMITS.days * 86_400_000;
+/** 保存する時に残す物。時計が少し進んだ別の番が先に書いた頼みも残す（未来の時刻だからと捨てると、消えてしまう）。 */
+const keepable = (at: number, now: number) => now - at < EVE_NEED_REQUEST_LIMITS.days * 86_400_000;
+/** ぶつかった後に待つ、ばらばらの短い時間。同じ人の頼みが、そろってぶつかり続けないようにする。 */
+const pause = (attempt: number) => new Promise<void>((done) => { setTimeout(done, Math.random() * 20 * 2 ** attempt); });
 const requestKey = (request: Pick<EveNeedRequest, 'person' | 'signature' | 'brief' | 'at'>) =>
   `${request.person}\u0000${request.signature.join(',')}\u0000${request.brief}\u0000${Math.floor(request.at / 86_400_000)}`;
 
@@ -88,7 +96,7 @@ export function createEveNeedRequestStore(bucket: EveNeedRequestBucket, now: () 
     const key = requestKey(entry);
     for (let attempt = 0; attempt < EVE_NEED_REQUEST_LIMITS.attempts; attempt += 1) {
       const { etag, file: current } = await read(file);
-      const live = current.requests.filter((request) => request.person === person && ageLimit(request.at, at));
+      const live = current.requests.filter((request) => request.person === person && keepable(request.at, at));
       const same = live.find((request) => requestKey(request) === key);
       if (same) return { request: same, key: await sha256Hex(key) };
       const next: RequestFile = { schema: 'eve-need-requests/1', requests: [entry, ...live].sort((a, b) => b.at - a.at).slice(0, EVE_NEED_REQUEST_LIMITS.personRecords) };
@@ -97,6 +105,7 @@ export function createEveNeedRequestStore(bucket: EveNeedRequestBucket, now: () 
         httpMetadata: { contentType: 'application/json' },
       });
       if (saved) return { request: entry, key: await sha256Hex(key) };
+      if (attempt + 1 < EVE_NEED_REQUEST_LIMITS.attempts) await pause(attempt);
     }
     return null;
   }

@@ -10,11 +10,12 @@
  * 置き場は R2。人の印は、どちらにも書かない。「何人が頼んだか」は、呼ぶ側が表（eve_need_builds）で数えて渡す。
  */
 import { EVE_SHARED_BUILD_MIN_PEOPLE } from './eve-need-birth.ts';
-import { EVE_CELL_ROLES, type EveCellDomain, type EveCellKey } from './eve-need-cells.ts';
+import { EVE_CELL_ROLES, eveCellKey, type EveCellDomain, type EveCellKey } from './eve-need-cells.ts';
 import type { EveNeedRequestBucket } from './eve-need-requests.ts';
 import { eveNeedCoarseFrom, eveNeedSpec, type EveNeedCoarseFrame } from './eve-need-spec.ts';
 import { NOAH_NEED_DOMAINS, type NoahCardRole } from './noah-need-concepts.ts';
 import { EVE_BUILD_INSTRUCTIONS_LIMIT } from './eve-personal-build.ts';
+import { jevTrialNeeds } from './jev-trial.ts';
 
 export const EVE_NEED_SHELF_PREFIX = 'eve/need-types/v1/';
 
@@ -35,18 +36,28 @@ export function eveNeedTypeKey(coarse: EveNeedCoarseFrame | null | undefined): s
   return coarse?.kind ? [coarse.kind, coarse.stage ?? 'any', coarse.domain ?? 'any', coarse.period ?? 'any'].join('.') : null;
 }
 
-/** 型を作る。入れてよいのは、粗い欄と、決まった一覧にある役割・マスと、決まった合格条件だけ。例題も、粗い欄から作り直す。 */
-export function eveNeedType(input: { coarse: EveNeedCoarseFrame; sensitive: boolean; roles: readonly NoahCardRole[]; parts: readonly EveCellKey[]; acceptance: string }): EveNeedType | null {
-  const coarse: EveNeedCoarseFrame = { ...input.coarse, bucket: null, ...(input.sensitive ? { domain: null } : {}) };
-  const key = eveNeedTypeKey(coarse);
-  if (!key) return null;
+/** 例題は、粗い欄だけから作る。受け取った例題は使わない（本人の文が入る口を作らないため）。 */
+function examplesOf(coarse: EveNeedCoarseFrame): string[] {
   const spec = eveNeedSpec({ mode: 'shared', coarse, signature: [], brief: null });
+  return [...new Set([spec.pain, ...spec.examples.map((example) => example.input)])];
+}
+const cellRole = (role: unknown): role is NoahCardRole => (EVE_CELL_ROLES as readonly unknown[]).includes(role);
+
+/**
+ * 型を作る。入れてよいのは、決まった一覧の値だけの粗い欄・役割・マスと、Jev が機械で読める合格条件だけ。
+ * 余分な欄は写さない。部品の分野は、型の分野にそろえる（慎重な負は「分野なし」になる）。
+ */
+export function eveNeedType(input: { coarse: EveNeedCoarseFrame; sensitive: boolean; roles: readonly NoahCardRole[]; parts: readonly EveCellKey[]; acceptance: string }): EveNeedType | null {
+  const { kind, stage, domain, period } = input.coarse;
+  const coarse = eveNeedCoarseFrom({ kind, stage, domain: input.sensitive ? null : domain, period, bucket: null });
+  const key = eveNeedTypeKey(coarse);
+  if (!coarse || !key || !jevTrialNeeds(input.acceptance)) return null;
   return {
     schema: 'eve-need-type/1', key, coarse,
-    roles: input.roles.filter((role) => EVE_CELL_ROLES.includes(role)),
-    parts: input.parts.filter(eveNeedCellKeyValid),
+    roles: [...new Set(input.roles.filter(cellRole))],
+    parts: [...new Set(input.parts.filter(eveNeedCellKeyValid).map((part) => eveCellKey(part.split(':')[0] as NoahCardRole, coarse.domain)))],
     acceptance: input.acceptance,
-    examples: [...new Set([spec.pain, ...spec.examples.map((example) => example.input)])],
+    examples: examplesOf(coarse),
   };
 }
 
@@ -56,42 +67,51 @@ export function eveNeedCellKeyValid(key: string): key is EveCellKey {
 }
 
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
+/** 書く前と読んだ後に、同じ確かめを通す。決まった欄だけを写し、余分な欄は捨てる。 */
 function readType(value: unknown, key: string): EveNeedType | null {
   const row = value as Partial<EveNeedType> | null;
   const coarse = eveNeedCoarseFrom(row?.coarse);
-  return row?.schema === 'eve-need-type/1' && row.key === key && coarse && strings(row.roles) && strings(row.parts) && row.parts.every(eveNeedCellKeyValid)
-    && typeof row.acceptance === 'string' && strings(row.examples) ? { schema: row.schema, key, coarse, roles: row.roles, parts: row.parts, acceptance: row.acceptance, examples: row.examples } : null;
+  if (row?.schema !== 'eve-need-type/1' || !coarse || coarse.bucket || row.key !== key || eveNeedTypeKey(coarse) !== key) return null;
+  if (!strings(row.roles) || !row.roles.every(cellRole) || !strings(row.parts) || !row.parts.every((part) => eveNeedCellKeyValid(part) && part.endsWith(`:${coarse.domain ?? 'any'}`))) return null;
+  if (typeof row.acceptance !== 'string' || !jevTrialNeeds(row.acceptance)) return null;
+  return { schema: row.schema, key, coarse, roles: row.roles, parts: row.parts, acceptance: row.acceptance, examples: examplesOf(coarse) };
 }
 function readCell(value: unknown, key: string): EveNeedCellPart | null {
   const row = value as Partial<EveNeedCellPart> | null;
-  return row?.schema === 'eve-need-cell/1' && row.key === key && typeof row.does === 'string' && typeof row.accept === 'string'
+  return row?.schema === 'eve-need-cell/1' && row.key === key && eveNeedCellKeyValid(key) && typeof row.does === 'string' && typeof row.accept === 'string'
     && typeof row.instructions === 'string' && !!row.instructions.trim() && row.instructions.length <= EVE_BUILD_INSTRUCTIONS_LIMIT
     ? { schema: row.schema, key: row.key, does: row.does, accept: row.accept, instructions: row.instructions } : null;
 }
 
 export function createEveNeedShelf(bucket: EveNeedRequestBucket) {
   const path = (kind: 'types' | 'cells', key: string) => `${EVE_NEED_SHELF_PREFIX}${kind}/${key.replace(':', '.')}.json`;
-  const load = async (kind: 'types' | 'cells', key: string): Promise<unknown> => {
+  const load = async <T>(kind: 'types' | 'cells', key: string, read: (value: unknown, key: string) => T | null): Promise<{ etag: string | null; value: T | null }> => {
     const object = await bucket.get(path(kind, key));
-    if (!object) return null;
-    try { return JSON.parse(await object.text()); } catch { return null; }
+    if (!object) return { etag: null, value: null };
+    try { return { etag: object.etag, value: read(JSON.parse(await object.text()), key) }; } catch { return { etag: object.etag, value: null }; }
   };
-  /** 無い時だけ書く。もうある時は、先に書いた方を使う。 */
-  const putOnce = (kind: 'types' | 'cells', key: string, value: unknown) =>
-    bucket.put(path(kind, key), JSON.stringify(value), { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' } });
-  const cell = async (key: EveCellKey) => readCell(await load('cells', key), key);
+  /**
+   * 無い時だけ書く。もうある時は、先に書いた方を使う。
+   * 先にある物が壊れていて読めない時だけ、その壊れた版と置き換える（置き換えないと、そのマスがずっと使えないため）。
+   */
+  const putOnce = async <T>(kind: 'types' | 'cells', key: string, value: unknown, read: (value: unknown, key: string) => T | null): Promise<T | null> => {
+    const clean = read(value, key);
+    if (!clean) return null;
+    const put = (onlyIf: { etagMatches: string } | { etagDoesNotMatch: string }) => bucket.put(path(kind, key), JSON.stringify(clean), { onlyIf, httpMetadata: { contentType: 'application/json' } });
+    if (await put({ etagDoesNotMatch: '*' })) return clean;
+    const old = await load(kind, key, read);
+    if (old.value || !old.etag) return old.value;
+    return await put({ etagMatches: old.etag }) ? clean : (await load(kind, key, read)).value;
+  };
   return {
-    cell,
-    async addCell(part: EveNeedCellPart): Promise<EveNeedCellPart | null> {
-      if (!eveNeedCellKeyValid(part.key)) return null;
-      await putOnce('cells', part.key, part);
-      return cell(part.key);
-    },
-    async addType(type: EveNeedType): Promise<void> { await putOnce('types', type.key, type); },
+    cell: async (key: EveCellKey): Promise<EveNeedCellPart | null> => eveNeedCellKeyValid(key) ? (await load('cells', key, readCell)).value : null,
+    /** 棚に残った部品を返す（先に書かれた物があれば、そちら）。形が違う部品は置かずに null。 */
+    addCell: (part: EveNeedCellPart): Promise<EveNeedCellPart | null> => putOnce('cells', part.key, part, readCell),
+    async addType(type: EveNeedType): Promise<void> { await putOnce('types', type.key, type, readType); },
     /** 型を探す。people は、この型の負を頼んだ別々の人の数。足りない間は、あっても出さない。 */
     async type(coarse: EveNeedCoarseFrame | null | undefined, people: number): Promise<EveNeedType | null> {
       const key = eveNeedTypeKey(coarse);
-      return key && people >= EVE_SHARED_BUILD_MIN_PEOPLE ? readType(await load('types', key), key) : null;
+      return key && people >= EVE_SHARED_BUILD_MIN_PEOPLE ? (await load('types', key, readType)).value : null;
     },
   };
 }
