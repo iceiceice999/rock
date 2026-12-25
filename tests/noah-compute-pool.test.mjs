@@ -576,14 +576,13 @@ void test('device status preserves the closed response and reports draining with
 // ---- W-noah-compute-pool-10: 参加と依頼には、有効な eSIM の利用権が要る ----
 /** The access used in production. `keys` is who holds a live eSIM key; a passed time is an expired one. */
 function gated(t, { keys = {}, trialOpen = false, real = false } = {}) {
-  let access;
   const user = (request) => requestUser(request, { allowEsimCloudIdentity: false, allowDeviceSession: false });
   const app = poolApp(t, { canaryReward: 0, expressEnabled: true }, {
     authenticate: (request) => access.authenticate(request, app.f.time()),
     expressEntitled: (who, now) => access.entitled(who, now),
   });
   const live = (who, now) => (keys[who] ?? 0) > now;
-  access = computePoolAccess({
+  const access = computePoolAccess({
     db: app.f.db, config: {}, trialOpen, signedIn: user,
     ...(real ? {} : { esim: {
       active: async (who, now) => live(who, now),
