@@ -23,10 +23,8 @@ const money = (n) =>
   Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000_000_000;
 // Kinds of payment that count as money put back into the business. A line
 // without a kind is "other" and never counts.
-const returnKinds = ['salary', 'equipment', 'development', 'creator'];
-const kinds = [...returnKinds, 'other'];
-// The owner's own example ("90 of 100"). A guide to compare with, not a promise.
-const RETURN_GUIDE_BPS = 9000;
+const reinvestedKinds = ['equipment', 'development', 'creator'];
+const kinds = [...reinvestedKinds, 'other'];
 const validDay = (value) => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
     return false;
@@ -144,9 +142,9 @@ function readJournal(root, expected, now) {
   }
 }
 
-// Payments made in the month for salary, equipment, development and creators.
+// Payments made in the month for equipment, development and Agent creators.
 // A line counts only once it carries the day it was paid (paidOn).
-function returned({ month, today }, committed) {
+function reinvested({ month, today }, committed) {
   for (const { kind, paidOn } of committed)
     requireMatch(
       (kind === undefined || kinds.includes(kind)) &&
@@ -155,7 +153,7 @@ function returned({ month, today }, committed) {
   return total(
     committed.filter(
       ({ kind, paidOn }) =>
-        returnKinds.includes(kind) &&
+        reinvestedKinds.includes(kind) &&
         paidOn?.slice(0, 7) === month &&
         (!today || paidOn <= today),
     ),
@@ -163,14 +161,14 @@ function returned({ month, today }, committed) {
   );
 }
 
-// Returned money / verified deposits after refunds, in 1/10,000 (integer).
+// Reinvested money / verified deposits after refunds, in 1/10,000 (integer).
 // null means "cannot be calculated"; it is never reported as 0%.
-export function returnRatio({ bankYen, adjustmentsYen, returnedYen }) {
-  if (![bankYen, adjustmentsYen, returnedYen].every(Number.isSafeInteger))
+export function reinvestedRatio({ bankYen, adjustmentsYen, reinvestedYen }) {
+  if (![bankYen, adjustmentsYen, reinvestedYen].every(Number.isSafeInteger))
     return null;
   const received = bankYen - adjustmentsYen;
   if (received <= 0) return null;
-  return Number((BigInt(returnedYen) * 10_000n) / BigInt(received));
+  return Number((BigInt(reinvestedYen) * 10_000n) / BigInt(received));
 }
 
 // Monthly cap applies to commitments as well as proposals. freeCashYen is the
@@ -201,7 +199,7 @@ export function allocate(account, policy) {
     );
     ids.add(item.id);
   }
-  const returnedYen = returned(account, policy.committed);
+  const reinvestedYen = reinvested(account, policy.committed);
   const committedYen = total(policy.committed, (item) => item.costYen);
   const surplusYen =
     netYen - policy.reserveYen - policy.adjustmentsYen - committedYen;
@@ -246,11 +244,11 @@ export function allocate(account, policy) {
   return {
     ...account,
     status: 'review',
-    returnedYen,
-    returnBps: returnRatio({
+    reinvestedYen,
+    reinvestedBps: reinvestedRatio({
       bankYen: account.bankYen,
       adjustmentsYen: policy.adjustmentsYen,
-      returnedYen,
+      reinvestedYen,
     }),
     reserveYen: policy.reserveYen,
     adjustmentsYen: policy.adjustmentsYen,
@@ -286,8 +284,8 @@ function hold(route, month, status) {
     netYen: null,
     budgetYen: 0,
     proposedYen: 0,
-    returnBps: null,
-    previousReturnBps: null,
+    reinvestedBps: null,
+    previousReinvestedBps: null,
     previousCopy: null,
     previousSavedOn: null,
   };
@@ -314,7 +312,7 @@ function monthAccount(base, entries, month) {
 // "cannot be calculated" rather than a guess or 0%.
 function previousRatio(dir, { route, scope, month, today }, entries) {
   const result = {
-    previousReturnBps: null,
+    previousReinvestedBps: null,
     previousCopy: 'unreadable',
     previousSavedOn: null,
   };
@@ -332,7 +330,7 @@ function previousRatio(dir, { route, scope, month, today }, entries) {
       before,
     );
     return {
-      previousReturnBps: allocate(account, policy).returnBps,
+      previousReinvestedBps: allocate(account, policy).reinvestedBps,
       previousCopy: savedOn < lastDay ? 'partial' : 'full',
       previousSavedOn: savedOn,
     };
@@ -429,7 +427,7 @@ const states = {
   conflict: '名義または入金明細が重複しています。照合が済むまで保留します。',
   empty: '当月の照合済み着金はありません。',
   conditions: '留保額・月上限・使える現金と事業候補の設定を待っています。',
-  'check-policy': '設定の対象月・名義・金額・支払日・候補を確認してください。',
+  'check-policy': '設定の対象月・名義・金額・支払いの分類・支払日・候補を確認してください。',
   review: '事業への再投資案です。支出前に本人の判断が必要です。',
 };
 const percent = (bps) => (bps / 100).toFixed(2) + '%';
@@ -439,25 +437,22 @@ const copyNotes = {
     '前の月の控えに、正しい保存日がありません。支払い済みか確かめられないため、比べていません。',
   unreadable: '前の月の控えを読めません。前の月とは比べていません。',
 };
-function returnLine({
-  returnBps: now,
-  previousReturnBps: before,
+function reinvestedLine({
+  reinvestedBps: now,
+  previousReinvestedBps: before,
   previousCopy,
   previousSavedOn,
 }) {
+  const show = (bps) => (bps === null ? '計算できません' : percent(bps));
   return (
-    '回した割合 ' +
-    (now === null ? '計算できません' : percent(now)) +
+    '再投資に使った割合 ' +
+    show(now) +
     '　前の月' +
     (previousCopy === 'partial'
       ? '（' + previousSavedOn.slice(5).replace('-', '/') + ' 時点の控え）'
       : '') +
     ' ' +
-    (before === null ? '計算できません' : percent(before)) +
-    '　目安 ' +
-    RETURN_GUIDE_BPS / 1000 +
-    '割（本人の例の数字）' +
-    (now !== null && before !== null && now < before ? '　下がりました' : '')
+    show(before)
   );
 }
 const yen = (n) => n.toLocaleString('ja-JP') + '円';
@@ -486,7 +481,7 @@ export function render(result) {
           ' ＝ ' +
           yen(a.netYen),
       );
-    lines.push(returnLine(a));
+    lines.push(reinvestedLine(a));
     if (copyNotes[a.previousCopy]) lines.push(copyNotes[a.previousCopy]);
     if (a.status !== 'review') continue;
     lines.push(
