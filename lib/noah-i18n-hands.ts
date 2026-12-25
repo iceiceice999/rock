@@ -182,6 +182,13 @@ export const NOAH_HANDS_MESSAGES = {
     'El mandato llegó a su fecha final y las acciones se detuvieron. Para continuar, vuelve a leerlo y acéptalo otra vez.',
     'انتهت مدة التفويض، لذلك أُوقفت الأيدي. للمتابعة، اقرأ التفويض من جديد ووافق عليه مرة أخرى.',
   ],
+  '委任状の文が新しくなったので、手を止めました。続ける時は、委任状を読み直して、もう一度同意してください。': [
+    'The text of the mandate was updated, so the hands were stopped. To keep going, read the mandate again and agree once more.',
+    '委托书的内容已更新，因此已停止操作。如需继续，请重新阅读委托书，并再次同意。',
+    '위임장의 글이 새로워져 손을 멈췄습니다. 계속하려면 위임장을 다시 읽고 한 번 더 동의해 주세요.',
+    'El texto del mandato se actualizó y las acciones se detuvieron. Para continuar, vuelve a leerlo y acéptalo otra vez.',
+    'تم تحديث نص التفويض، لذلك أُوقفت الأيدي. للمتابعة، اقرأ التفويض من جديد ووافق عليه مرة أخرى.',
+  ],
   // 仕事の種類の名前（lib/sky-gig-offers.ts の SKY_GIG_OFFERS の name。委任状で選ぶ所に出る）。
   '表計算の自動化': ['Spreadsheet automation', '电子表格自动化', '스프레드시트 자동화', 'Automatización de hojas de cálculo', 'أتمتة جداول البيانات'],
   '連絡・通知・定型業務の自動化': ['Automation of messages, notifications and routine tasks', '联络、通知与日常事务的自动化', '연락·알림·정형 업무 자동화', 'Automatización de mensajes, avisos y tareas rutinarias', 'أتمتة المراسلات والإشعارات والمهام الروتينية'],

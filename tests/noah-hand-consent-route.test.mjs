@@ -196,6 +196,26 @@ void test('案を比べている途中で本人が期限を延ばしたら、延
   }
 });
 
+void test('文の版が上がって手が止まった知らせ: 見回りと、Agent が起きた時の、どちらが先でも、同じ委任状で 1 回だけ鳴る。その後に切れても、増えない', async (t) => {
+  for (const first of ['見回り', '起きた時']) {
+    const f = handsFixture(t);
+    f.sql.exec(ddl('0140_noah_hand_applications.sql'));
+    await f.entrust(); const id = await f.agree();
+    f.sql.exec('DROP TRIGGER noah_mandates_frozen'); f.sql.exec("UPDATE noah_mandates SET text_version = 'noah-mandate/2026-12-14'");
+    const sweep = () => sweepMandateNotices({ terms: createNoahHandTerms({ db: f.db }), notice: f.engine.handNotice, delivered: (o, a, k) => mandateNoticeDelivered(f.db, o, a, k), now: f.time });
+    const rows = () => f.rows('noah_standing_messages', "code LIKE 'hands:mandate%' ORDER BY rowid").map((m) => [m.code, m.dedupe_key]);
+    if (first === '見回り') assert.equal(await sweep(), 1);
+    await f.round('今日の分です。');
+    await sweep(); await sweep();
+    await f.round('今日の分です。');
+    const told = [[first === '見回り' ? 'hands:mandate-reagree' : 'hands:mandate', `hands:mandate:${id}`]];
+    assert.deepEqual(rows(), told, first);
+    f.set(Number(f.rows('noah_mandates')[0].expires_at) + HOUR);
+    await sweep(); await sweep();
+    assert.deepEqual(rows(), told, `${first}・切れた後`);
+  }
+});
+
 void test('委任状が切れて手が止まった知らせ: 見回りと、Agent が起きた時の、どちらが先でも、同じ委任状で 1 回だけ鳴る。切れる前の知らせは別に残る', async (t) => {
   for (const first of ['見回り', '起きた時']) {
     const f = handsFixture(t);

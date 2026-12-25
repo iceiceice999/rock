@@ -154,6 +154,39 @@ void test('出し直しが要る時: 期限の内でも、同意の欄が出る�
   }
 });
 
+void test('出し直しの同意の欄は、前の範囲から始まる（種類・金額・手・数・段・進め方）。今は無い手と種類は入れない。書きかけた欄は、読み直しで戻らない', async () => {
+  const previous = { hands: ['earn.proposal.send', 'old.hand'], level: 'none', sendsPerDay: 3, signupsPerMonth: 2, mode: 'confirm', future: 'ask', workKinds: ['csv-cleanup', 'old-kind'], priceCapYen: 5000, reagree: true };
+  const proposals = [{ callId: 'c1', venue: 'ココナラ', url: 'https://coconala.com/requests/100', message: '文', price: 5000, due: '2026-12-20', expiresAt: NOW + DAY }];
+  // 期限の内でも、切れた後でも、同じ。
+  for (const expiresAt of [NOW + 200 * DAY, NOW - DAY]) {
+    const ui = screen({ now: NOW, fetch: () => ({ body: view({ device: null, proposals, mandates: [live({ ...previous, expiresAt })] }) }) });
+    const page = ui.mount('components/noah-hands.tsx', { personalAgentId: agentId });
+    await page.tick(0);
+    const checks = () => page.find('input').filter((node) => node.props.type === 'checkbox');
+    const cap = () => page.find('input').find((node) => 'data-hands-cap' in node.props);
+    // 印の並び: 任せる手 2 つ・後から足した相手・仕事の種類 2 つ・同意。同意の印は、入っていない。
+    assert.deepEqual(checks().map((node) => node.props.checked), [false, true, false, false, true, false]);
+    assert.equal(cap().props.value, 5000);
+    // 金額を書き変えた後に、ほかの操作（送らない）で返事を読み直しても、書いた値のまま。
+    cap().props.onChange({ target: { value: '7000' } }); page.render();
+    button(page, '送らない').props.onClick(); await page.tick(0);
+    assert.equal(cap().props.value, 7000);
+    checks().at(-1).props.onChange({ target: { checked: true } }); page.render();
+    await page.submit(page.find('form')[0]);
+    assert.deepEqual(ui.calls.filter((call) => call.method === 'POST').at(-1).body, {
+      action: 'mandate.agree', agentId, hands: ['earn.proposal.send'], level: 'none', destinations: ['coconala-requests'], future: 'ask',
+      sendsPerDay: 3, signupsPerMonth: 2, months: 12, mode: 'confirm', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, workKinds: ['csv-cleanup'], priceCapYen: 7000,
+    });
+  }
+  // 範囲の行が無い委任状は、前の種類と金額が無いので、届いた初めの値から。止めた委任状・別の Agent の委任状からは始めない。
+  for (const mandate of [{ ...previous, hands: ['earn.sources.read'], workKinds: undefined, priceCapYen: undefined }, { ...previous, revokedAt: NOW - 1 }, { ...previous, agentId: 'another' }]) {
+    const page = screen({ now: NOW, fetch: () => ({ body: view({ mandates: [live(mandate)] }) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
+    await page.tick(0);
+    assert.equal(page.find('input').find((node) => 'data-hands-cap' in node.props).props.value, 100_000);
+    assert.deepEqual(page.find('input').filter((node) => node.props.type === 'checkbox').slice(3, 5).map((node) => node.props.checked), [true, true]);
+  }
+});
+
 void test('範囲の外が続いた時: 案を 1 つ出す。「範囲を選び直す」を押すと、同意の欄が出て、同意すると元に戻る', async () => {
   let state = view({ scope: scope({ widen: true }), mandates: [live()] });
   const ui = screen({ now: NOW, fetch({ method, body }) { if (method === 'POST') { assert.equal(body.action, 'mandate.agree'); state = view({ mandates: [live({ id: 'm2', workKinds: body.workKinds, priceCapYen: body.priceCapYen })] }); } return { body: state }; } });

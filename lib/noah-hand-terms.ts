@@ -7,6 +7,7 @@
  *   2 つは root_id（最初の委任状の ID）でつながり、term（何期目か）は root_id ごとに 1 つしか入らない。2 回押しても、延びるのは 1 回分。
  *   延ばせるのは、期限の知らせが出る幅（候補 30 日）に入ってから。文の版（委任状の文・売り場の注意の文）か設計が変わった委任状は、延ばさずに、出し直してもらう。
  * - 出し直し: 文の版・Agent の設計・範囲の行のどれかが今と合わない委任状は、延ばせない（mandateNeedsReagree）。画面は同意の欄を出し、知らせは出し直しを案内する。
+ * - 文の版の知らせ: 委任状の文の版が上がると、期限に関係なく手が止まる。止まった事と出し直しを、委任状ごとに 1 回だけ知らせる（注意の版だけが上がった時は、手は止まらないので知らせない）。切れた知らせと、Agent が起きた時の知らせとも、鍵は同じ（mandateStoppedKey）。
  * - 知らせ: 期限の 30 日前・7 日前（候補）と、切れた時。期限までが 31 日以下（候補）の委任状には、30 日前を知らせない。送った印（noah_hand_mandate_notices）は、委任状と種類ごとに 1 行。
  * 表がまだ無い時（migration を当てる前）は、ready() が false を返し、入口と画面は前と同じ形のまま動く。
  */
@@ -74,13 +75,22 @@ export function mandateNeedsReagree(mandate: Pick<ScopedMandate, 'scope' | 'text
   return mandate.scope === null || mandate.textVersion !== NOAH_MANDATE_TEXT_VERSION || !ackVersionsCurrent(mandate.acks) || mandate.designDigest !== designDigest;
 }
 
-export type MandateNoticeKind = 'expired' | `soon-${number}`;
+export type MandateNoticeKind = 'expired' | `soon-${number}` | `soon-v${string}`;
+/**
+ * 文の版が上がって手が止まった知らせの種類。今の版（NOAH_MANDATE_TEXT_VERSION の / より後ろ）を入れるので、送った印は、版ごとに置く（鳴るのは、鍵が同じなので、委任状ごとに 1 回）。
+ * 先頭の soon- と、全部で 20 文字までは、送った印の表（drizzle/0140 の noah_hand_mandate_notices）の kind の決まりに合わせた物。
+ */
+export const mandateTextNoticeKind = (textVersion: string = NOAH_MANDATE_TEXT_VERSION): `soon-v${string}` => `soon-v${textVersion.slice(textVersion.lastIndexOf('/') + 1).slice(-14)}`;
+const isTextNotice = (kind: MandateNoticeKind) => kind.startsWith('soon-v');
 /** 知らせの符号（components/noah-standing.tsx の standingCodeText が文にする）。出し直しが要る委任状は、「期限を延ばす」ではなく、出し直しを案内する。 */
-export const mandateNoticeCode = (kind: MandateNoticeKind, reagree = false) => `${kind === 'expired' ? 'hands:mandate-expired' : 'hands:mandate-soon'}${reagree ? '-reagree' : ''}`;
-/** 委任状が使えなくなって、手が止まった知らせの鍵。Agent が起きた時の知らせ（lib/noah-hands-runner.ts の stopped）と、下の見回りが同じ鍵を使うので、同じ委任状で 2 回鳴らない。 */
+export const mandateNoticeCode = (kind: MandateNoticeKind, reagree = false) => isTextNotice(kind) ? 'hands:mandate-reagree' : `${kind === 'expired' ? 'hands:mandate-expired' : 'hands:mandate-soon'}${reagree ? '-reagree' : ''}`;
+/**
+ * 委任状が使えなくなって、手が止まった知らせの鍵（切れた・文の版が上がった）。Agent が起きた時の知らせ（lib/noah-hands-runner.ts の stopped）と、下の見回りが同じ鍵を使う。
+ * だから、どちらが先でも、理由が 2 つ重なっても、同じ委任状で 2 回は鳴らない。
+ */
 export const mandateStoppedKey = (mandateId: string) => `hands:mandate:${mandateId}`;
 /** 同じ委任状・同じ種類の知らせは 1 回だけ（続けて任せるの知らせの表が、この鍵で 1 行にする）。切れる前の知らせは、日数ごとに別の鍵。 */
-export const mandateNoticeKey = (mandateId: string, kind: MandateNoticeKind) => (kind === 'expired' ? mandateStoppedKey(mandateId) : `${mandateStoppedKey(mandateId)}:${kind}`);
+export const mandateNoticeKey = (mandateId: string, kind: MandateNoticeKind) => (kind === 'expired' || isTextNotice(kind) ? mandateStoppedKey(mandateId) : `${mandateStoppedKey(mandateId)}:${kind}`);
 
 export const termsMissing = (error: unknown) => error instanceof Error && /no such table: noah_hand_mandate_(?:scopes|notices)/u.test(error.message);
 type Row = Record<string, unknown>;
@@ -189,29 +199,35 @@ export function createNoahHandTerms(deps: { db: D1Database }) {
 
     /**
      * 今、知らせる委任状（止めていない物だけ。期限の近い順）。1 つの委任状につき、いちばん急ぐ 1 種類だけを返す。
-     * 切れた → expired。切れる前 → 候補の日数（7 日・30 日）のうち、もう過ぎた一番短い物。同意した時にもう幅の中だった日数は、知らせない。
+     * 切れた → expired。切れる前で、文の版が今と違う（手が止まっている）→ 期限に関係なく、文の版の知らせ。まだ知らせていない時だけで、知らせた後は、下の期限の知らせに戻る。
+     * 切れる前 → 候補の日数（7 日・30 日）のうち、もう過ぎた一番短い物。同意した時にもう幅の中だった日数は、知らせない。
      * いちばん早い知らせ（30 日前）は、期限までが shortTermDays 以下の委任状には出さない。
      */
     async due(now: number, limit: number = NOAH_MANDATE_TERMS.sweepRows): Promise<MandateDue[]> {
       if (!await ready()) return [];
       const days = [...NOAH_EARN_CAPS.mandateNoticeDays].sort((a, b) => a - b);
+      const textKind = mandateTextNoticeKind();
       const whens = days.map(() => 'WHEN m.expires_at <= ? AND m.agreed_at < m.expires_at - ? THEN ?').join(' ');
       /** その日数の知らせを出す、同意した時から期限までの日数（これより長い時だけ）。 */
       const longerThan = (d: number) => (d === days.at(-1) ? Math.max(d, NOAH_MANDATE_TERMS.shortTermDays) : d);
       const rows = await db.prepare(`SELECT d.*, EXISTS (SELECT 1 FROM noah_hand_mandate_scopes s WHERE s.mandate_id = d.id) AS scoped FROM (
-            SELECT m.id, m.owner_id, m.agent_id, m.expires_at, m.text_version, m.acks, m.design_digest, CASE WHEN m.expires_at <= ? THEN 'expired' ${whens} END AS kind
-            FROM noah_mandates m WHERE m.revoked_at IS NULL AND m.expires_at <= ?) d
+            SELECT m.id, m.owner_id, m.agent_id, m.expires_at, m.text_version, m.acks, m.design_digest, CASE WHEN m.expires_at <= ? THEN 'expired'
+                WHEN m.text_version <> ? AND NOT EXISTS (SELECT 1 FROM noah_hand_mandate_notices v WHERE v.mandate_id = m.id AND v.kind = ?) THEN ? ${whens} END AS kind
+            FROM noah_mandates m WHERE m.revoked_at IS NULL AND (m.expires_at <= ? OR m.text_version <> ?)) d
           WHERE d.kind IS NOT NULL AND NOT EXISTS (SELECT 1 FROM noah_hand_mandate_notices n WHERE n.mandate_id = d.id AND n.kind = d.kind)
           ORDER BY d.expires_at, d.id LIMIT ?`)
-        .bind(now, ...days.flatMap((d) => [now + d * DAY_MS, longerThan(d) * DAY_MS, `soon-${d}`]), now + mandateNoticeWindowMs(), limit).all<Row>();
+        .bind(now, NOAH_MANDATE_TEXT_VERSION, textKind, textKind, ...days.flatMap((d) => [now + d * DAY_MS, longerThan(d) * DAY_MS, `soon-${d}`]), now + mandateNoticeWindowMs(), NOAH_MANDATE_TEXT_VERSION, limit).all<Row>();
       return (rows.results ?? []).map((r) => ({ mandateId: str(r.id), ownerId: str(r.owner_id), agentId: str(r.agent_id), expiresAt: Number(r.expires_at), kind: str(r.kind) as MandateNoticeKind,
         reagree: Number(r.scoped) === 0 || str(r.text_version) !== NOAH_MANDATE_TEXT_VERSION || !acksCurrent(r.acks), designDigest: str(r.design_digest) }));
     },
 
-    /** 知らせた印を置く。より遠い日数の知らせも、済んだ事にする（7 日前を知らせた後に、30 日前を知らせない）。 */
-    async mark(mandateId: string, kind: MandateNoticeKind, now: number): Promise<void> {
-      const reach = kind === 'expired' ? 0 : Number(kind.slice('soon-'.length));
-      const kinds: string[] = [kind, ...NOAH_EARN_CAPS.mandateNoticeDays.filter((d) => d > reach).map((d) => `soon-${d}`)];
+    /**
+     * 知らせた印を置く。より遠い日数の知らせも、済んだ事にする（7 日前を知らせた後に、30 日前を知らせない）。
+     * 文の版の知らせの時は、もう幅に入っている日数の知らせも済んだ事にする（同じ出し直しの案内を、続けて 2 回出さない）。
+     */
+    async mark({ mandateId, kind, expiresAt }: Pick<MandateDue, 'mandateId' | 'kind' | 'expiresAt'>, now: number): Promise<void> {
+      const past = (d: number) => (kind === 'expired' ? true : isTextNotice(kind) ? expiresAt - now <= d * DAY_MS : d > Number(kind.slice('soon-'.length)));
+      const kinds: string[] = [kind, ...NOAH_EARN_CAPS.mandateNoticeDays.filter(past).map((d) => `soon-${d}`)];
       await db.batch(kinds.map((k) => db.prepare('INSERT INTO noah_hand_mandate_notices (mandate_id, kind, sent_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(mandateId, k, now)));
     },
   };
@@ -244,10 +260,10 @@ export async function sweepMandateNotices(deps: {
   for (const due of await deps.terms.due(deps.now())) {
     try {
       const key = mandateNoticeKey(due.mandateId, due.kind);
-      const reagree = due.reagree || (!!deps.designDigest && await deps.designDigest(due.ownerId, due.agentId).catch(() => null) !== due.designDigest);
+      const reagree = due.reagree || isTextNotice(due.kind) || (!!deps.designDigest && await deps.designDigest(due.ownerId, due.agentId).catch(() => null) !== due.designDigest);
       await deps.notice(due.ownerId, due.agentId, mandateNoticeCode(due.kind, reagree), key);
       if (await deps.delivered(due.ownerId, due.agentId, key) === false) continue;
-      await deps.terms.mark(due.mandateId, due.kind, deps.now());
+      await deps.terms.mark(due, deps.now());
       marked += 1;
     } catch { /* 次の見回りで、もう一度。 */ }
   }

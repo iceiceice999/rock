@@ -4,12 +4,12 @@
  * 開いていない時（GET が { open: false }）・読み込み中・この Agent が手を持たない時は、HTML に何も足さない。
  * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
  * 1 日のまとめ（最後に送った日の、手ごとの数）・手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
- * 出し直しが要る委任状（reagree。文の版・設計・範囲の行のどれかが今と合わない）には、「期限を延ばす」ではなく、同意の欄を出す。
+ * 出し直しが要る委任状（reagree。文の版・設計・範囲の行のどれかが今と合わない）には、「期限を延ばす」ではなく、同意の欄を出す。欄は、前の委任状の範囲から始める。
  * 返事に scope がある時（範囲の表がある時）だけ: 委任状に「仕事の種類」と「1 件の金額の上限」を足し、期限が近い時と切れた時に「期限を延ばす」を出す。
  */
 import { HAND_REGISTRATION_SEAT } from '@/lib/noah-hands-registration';
 import { NOAH_PROFILE_DATA_HREF, noahManagementHref } from '@/lib/noah-management-routes';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-standing.module.css';
@@ -47,6 +47,8 @@ const OUTCOMES: Record<string, { label: string; next: Outcome[] }> = {
   replied: { label: '返事が来た', next: ['hired'] }, none: { label: '返事なし', next: ['replied', 'hired'] }, hired: { label: '採用された', next: [] },
 };
 
+/** この Agent の、出し直しが要る委任状（止めていない物）か。 */
+const needsReagree = (m: HandsView['mandates'][number], agentId: string) => m.agentId === agentId && m.revokedAt === null && !!m.reagree;
 /** 操作の後に読んだ時刻（描く時には呼ばない）。 */
 const clock = () => Date.now();
 
@@ -70,14 +72,27 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   const [readAt, setReadAt] = useState(0);
   const endpoint = useMemo(() => '/api/noah/hands?' + new URLSearchParams({ agentId: personalAgentId }), [personalAgentId]);
 
+  /** 同意の欄を、委任状の中身から始める（注意への同意と、委任状への同意は、もう一度入れてもらう）。今は無い手と仕事の種類は、欄に出せないので入れない。 */
+  const fill = useCallback((from: HandsView, m: HandsView['mandates'][number]) => {
+    setPicked(m.hands.filter(name => from.agentHands?.includes(name))); setLevel(m.level); setSends(m.sendsPerDay); setSignups(m.signupsPerMonth); setMode(m.mode); setFuture(m.future);
+    setKinds(m.workKinds?.filter(id => from.scope?.workKinds.some(k => k.id === id)) ?? null); setCap(m.priceCapYen ?? null); setAgreed(false); setAcked(false);
+  }, []);
+  /** 欄を前の範囲から始めた、出し直しの委任状の ID（同じ委任状では 1 回だけ。本人が書きかけた欄を、読み直しで戻さない）。 */
+  const filled = useRef('');
+  const show = useCallback((next: HandsView | null) => {
+    const again = next?.mandates.find(m => needsReagree(m, personalAgentId));
+    if (next && again && filled.current !== again.id) { filled.current = again.id; fill(next, again); }
+    setView(next);
+  }, [fill, personalAgentId]);
+
   const read = useCallback(async () => {
     try {
       const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
       const body = await response.json().catch(() => null) as { open?: unknown } | null;
       setReadAt(Date.now());
-      setView(response.ok && body?.open === true ? body as HandsView : null);
+      show(response.ok && body?.open === true ? body as HandsView : null);
     } catch { /* 読めない時は何も出さない */ }
-  }, [endpoint]);
+  }, [endpoint, show]);
   useEffect(() => { const id = setTimeout(() => void read(), 0); return () => clearTimeout(id); }, [read]);
 
   /** 手が頼んだ登録を、今ある登録の画面で開く（その仕事だけの鍵を受け取り、登録の入口に状況を聞く）。 */
@@ -110,7 +125,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       if (!response.ok) { setError(typeof next?.error === 'string' ? next.error : '保存できませんでした。'); return false; }
       setReadAt(clock());
       setDeviceKey(typeof next?.deviceKey === 'string' ? next.deviceKey : '');
-      setView(next as unknown as HandsView);
+      show(next as unknown as HandsView);
       return true;
     } catch { setError('保存できませんでした。'); return false; } finally { setPending(false); }
   }
@@ -130,14 +145,11 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   // 期限が切れた委任状（止めていない物）。本人が 1 回押せば、同じ範囲で延びる。
   const lapsed = live ? undefined : view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.renewable);
   // 出し直しが要る委任状（止めていない物。期限の内でも、切れた後でも）。
-  const stale = view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.reagree);
+  const stale = view.mandates.find(m => needsReagree(m, personalAgentId));
   const kindLabel = (id: string) => t(scope?.workKinds.find(k => k.id === id)?.label ?? id);
   const extend = (mandateId: string) => void act({ action: 'mandate.extend', agentId: personalAgentId, mandateId });
-  /** 範囲を選び直す時は、今の委任状の中身から始める（注意への同意と、委任状への同意は、もう一度入れてもらう）。 */
-  const reopen = (m: NonNullable<typeof live>) => {
-    setPicked(m.hands); setLevel(m.level); setSends(m.sendsPerDay); setSignups(m.signupsPerMonth); setMode(m.mode); setFuture(m.future);
-    setKinds(m.workKinds ?? null); setCap(m.priceCapYen ?? null); setAgreed(false); setAcked(false); setRescope(true);
-  };
+  /** 範囲を選び直す時も、今の委任状の中身から始める。 */
+  const reopen = (m: NonNullable<typeof live>) => { fill(view, m); setRescope(true); };
   const ackFor = chosen.includes('earn.proposal.send') ? view.destinations.filter(d => d.needsAck) : [];
   const acks = acked ? ackFor.map(d => d.id) : [];
   const sendsProposals = hands.includes('earn.proposal.send') && view.device !== undefined;
