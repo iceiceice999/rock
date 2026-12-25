@@ -1,4 +1,5 @@
 ## 2026-12-25
+- 「稼ぎたい」の一言から、本人の登録情報でできる稼ぎ方を 3 つまで選んで出す（[願いの入口](docs/services/noah-wish.md)の 2 章の 6。`lib/eve-earn-plan.ts`・`GET /api/eve/earn`・`components/eve-earn-plan.tsx`。Eve の相談でも出る）。登録情報の中身は返さず、応募・公開・登録・支払いはしない。設定 `EVE_EARN_PHRASE` は既定で閉じる。探し続ける運転はまだ無い（W-eve-earn-phrase-1・2・4・5）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
