@@ -66,7 +66,7 @@ void test('Agent の手の登録: サインインの無い所から、本人と�
   await w.seals.permit(OWNER, { sealId, destination: 'market', revision: 1, permit: await signPermit(key, scope, Date.now() + 60_000) });
   const sent = [], original = globalThis.fetch; t.after(() => { globalThis.fetch = original; });
   globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), site.executorUrl);
+    assert.equal(new URL(url).href, site.executorUrl);
     const body = JSON.parse(init.body); sent.push(body);
     return Response.json({ id: body.id, state: 'needs_user', sequence: 0, ...(body.sealed ? { seal: 'pending', sealEntered: false, ended: false } : {}) });
   };
