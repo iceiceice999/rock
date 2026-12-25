@@ -56,6 +56,10 @@ function amountOf(value: unknown) {
   return value;
 }
 
+/** 取り消した応援の番号の送り直し。画面も、同じ文を出す（components/noah-support-line.tsx）。 */
+const CANCELLED = 'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。';
+
+
 /** 日本の暦の日の始まり（UTC のミリ秒）。 */
 function jstDayStart(ms: number) {
   return Math.floor((ms + JST_MS) / DAY_MS) * DAY_MS - JST_MS;
@@ -153,6 +157,8 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
       if (prior.owner_id !== ownerId || prior.family_key !== agentRef || prior.amount_minor !== amountMinor || priorOn !== on) {
         throw new NoahAgentError('同じ番号の応援が、違う内容であります。', 409);
       }
+      // 取り消した応援を「応援した」と答えない。
+      if (prior.state === 'cancelled') throw new NoahAgentError(CANCELLED, 409);
       return { support: prior, duplicate: true };
     }
     // 押す前に見せた額の確かめ。上乗せが 0 になる時（率が 0・実費を会社が持つ決まり）は、上乗せを選べない。
@@ -220,6 +226,7 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     }
     const support = await byId(id);
     if (!support) throw new NoahAgentError('同じ番号の応援が、違う内容であります。', 409);
+    if (support.state === 'cancelled') throw new NoahAgentError(CANCELLED, 409);
     return { support, duplicate: result.duplicate };
   }
 

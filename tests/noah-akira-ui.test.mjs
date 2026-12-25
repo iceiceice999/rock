@@ -229,3 +229,14 @@ void test('changed terms: a registered person sees the new text once and can agr
   assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'method.agree', agreed: true, terms: 'akira-payer-2' });
   assert.doesNotMatch(page.text(), /同意の文が新しくなりました/u);
 });
+
+void test('the name of the support fee line is shown in the language of the viewer; other names stay as written', async () => {
+  const view = { ...OPEN, openLines: [{ id: 'a', label: '応援（決済の実費）', amountMinor: 19, createdAt: 1 }, { id: 'b', label: 'お金', amountMinor: 5, createdAt: 1 }] };
+  for (const [locale, name] of [['en', /Support \(processor fee\)/u], [undefined, /応援（決済の実費）/u]]) {
+    const ui = screen({ modules, ...(locale ? { locale } : {}), fetch: async () => ({ body: view }) });
+    const page = ui.mount('components/noah-akira-money.tsx', {});
+    await page.flush();
+    assert.match(page.text(), name);
+    assert.ok(page.find('li').some(node => JSON.stringify(node).includes('お金')), '書いた人の付けた名前は、そのまま');
+  }
+});

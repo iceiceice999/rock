@@ -8,8 +8,9 @@ import { akiraFixture, REVIEWER } from './fixtures/noah/akira.mjs';
 import { AKIRA_CLOSED, AKIRA_DECIDED } from '../lib/noah-akira-config.ts';
 import { akiraAllocateWithin, akiraPaidMoves, akiraSplit, akiraTestFee } from '../lib/noah-akira.ts';
 import { SUPPORT_SURCHARGE_BPS } from '../lib/noah-fee-policy.ts';
+import { NOAH_SUPPORT_MESSAGES } from '../lib/noah-i18n-support.ts';
 import {
-  NOAH_SUPPORT_MAX_MINOR, noahSupportFeeBps, noahSupportFeeEstimate, noahSupportQuote, noahSupportSurcharge,
+  NOAH_SUPPORT_FEE_LABEL, NOAH_SUPPORT_MAX_MINOR, noahSupportFeeBps, noahSupportFeeEstimate, noahSupportQuote, noahSupportSurcharge,
 } from '../lib/noah-support.ts';
 
 const SUPPORT_SQL = readFileSync(new URL('../drizzle/0086_noah_supports.sql', import.meta.url), 'utf8');
@@ -660,6 +661,34 @@ void test('unpaid lines of an earlier month count for the surcharge too: 1 yen o
     assert.equal((await f.give(FAN, 500, on(500))).status, status, String(capMinor));
     assert.equal(f.lines().length, status === 200 ? 3 : 1, String(capMinor));
     assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, status === 200 ? 1 : 0);
+  }
+});
+
+void test('the number of a cancelled support is refused, not answered as supported', async (t) => {
+  for (const extra of [on(500), {}]) {
+    const f = supportFixture(t);
+    await f.ready(FAN);
+    const id = request();
+    assert.equal((await f.give(FAN, 500, extra, AGENT, id)).status, 200);
+    assert.equal((await f.post(FAN, { action: 'support.cancel', support: id })).status, 200);
+    const before = f.lines().length;
+    const again = await f.give(FAN, 500, extra, AGENT, id);
+    assert.equal(again.status, 409);
+    assert.match(again.body.error, /取り消してあります/u);
+    assert.ok(Object.hasOwn(NOAH_SUPPORT_MESSAGES, again.body.error));
+    assert.equal(f.lines().length, before);
+    // 新しい番号なら、応援できる。
+    assert.equal((await f.give(FAN, 500, extra)).status, 200);
+  }
+});
+
+void test('the name of the fee line and every new refusal are in the dictionary of 6 languages', () => {
+  const source = readFileSync(new URL('../lib/noah-support-store.ts', import.meta.url), 'utf8');
+  const texts = [NOAH_SUPPORT_FEE_LABEL, '上乗せの選び方を確かめてください。', '合計の額を確かめてください。', '今は、決済の実費の上乗せを選べません。画面を更新して、もう一度確かめてください。',
+    '合計の額が変わりました。画面を更新して、もう一度確かめてください。', 'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。'];
+  for (const text of texts) {
+    if (text !== NOAH_SUPPORT_FEE_LABEL) assert.ok(source.includes(`'${text}'`), text);
+    assert.equal(new Set(NOAH_SUPPORT_MESSAGES[text]).size, 5, text);
   }
 });
 

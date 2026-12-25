@@ -89,6 +89,41 @@ void test('the press sends the shown total, and keeps one number until the resul
   assert.deepEqual([again.posts()[2].body.surcharge, again.posts()[2].body.total], [false, 100]);
 });
 
+void test('a held number is dropped once its support is in the list; a cancelled answer is not shown as supported', async () => {
+  // 1 回目は答えが無い（サーバーでは通っていた）。読み込み直すと、一覧にその番号がある。
+  const summary = { ...SUMMARY, mine: [] };
+  const { tab, open, posts } = panel([{ status: 503, body: {} }, DONE], { summary });
+  let page = await open();
+  await page.submit(page.find('form')[0]);
+  const key = `noah-support-pending:${AGENT}`;
+  assert.equal(tab.storage.has(key), true);
+  page = await open();
+  assert.equal(tab.storage.has(key), true, '一覧に無い間は、持ち続ける');
+  summary.mine = [{ id: posts()[0].body.request, amountMinor: 100, state: 'pending', surcharge: true, feeMinor: 4 }];
+  page = await open();
+  assert.equal(tab.storage.has(key), false);
+  await page.submit(page.find('form')[0]);
+  assert.notEqual(posts()[1].body.request, posts()[0].body.request);
+
+  // 答えの応援が、取り消し済み。「応援しました」と出さない。
+  const cancelled = panel([{ status: 200, body: { support: { id: 's-1', amountMinor: 100, state: 'cancelled' }, duplicate: true, summary: SUMMARY } }]);
+  page = await cancelled.open();
+  await page.submit(page.find('form')[0]);
+  assert.doesNotMatch(page.text(), /応援しました/u);
+  assert.match(page.text(), /この応援は、取り消してあります/u);
+});
+
+void test('a refusal and the fee line name are shown in the language of the viewer', async () => {
+  const error = '合計の額が変わりました。画面を更新して、もう一度確かめてください。';
+  const tab = screen({ locale: 'en', fetch: async (request) => (request.method === 'GET' ? { body: SUMMARY } : { status: 409, body: { error } }) });
+  const page = tab.mount('components/noah-support-line.tsx', { agentRef: AGENT });
+  await page.flush();
+  await page.click('Support');
+  await page.submit(page.find('form')[0]);
+  assert.match(page.text(), /The total has changed/u);
+  assert.doesNotMatch(page.text(), /合計の額/u);
+});
+
 void test('with no fee rate from the entrance, the panel offers no surcharge and keeps the old line', async () => {
   for (const summary of [{ ...SUMMARY, feeBps: 0 }, (({ feeBps: _rate, ...rest }) => rest)(SUMMARY)]) {
     const { open, posts } = panel([DONE], { summary });

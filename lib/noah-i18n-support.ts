@@ -29,5 +29,12 @@ export const NOAH_SUPPORT_MESSAGES = {
   'サインインすると、応援できます': ['Sign in to support.', '登录后即可支持。', '로그인하면 응원할 수 있습니다.', 'Inicia sesión para apoyar.', 'سجّل الدخول لتتمكن من الدعم.'],
   '自分の Agent は、応援できません': ['You cannot support your own Agent.', '不能支持自己的 Agent。', '자신의 Agent는 응원할 수 없습니다.', 'No puedes apoyar tu propio Agent.', 'لا يمكنك دعم الوكيل الخاص بك.'],
   'この Agent は、作った人がいないため、応援できません': ['This Agent has no maker to receive support.', '此 Agent 没有作者，无法支持。', '이 Agent는 만든 사람이 없어 응원할 수 없습니다.', 'Este Agent no tiene a quien lo creó para recibir apoyo.', 'لا يوجد صانع لهذا الوكيل لاستلام الدعم.'],
+  // 上乗せの行の名前（お金の画面。lib/noah-support.ts の NOAH_SUPPORT_FEE_LABEL）と、入口の断りの文（lib/noah-support-store.ts）。
+  '応援（決済の実費）': ['Support (processor fee)', '支持（支付实际费用）', '응원(결제 실비)', 'Apoyo (comisión del procesador)', 'الدعم (رسوم الدفع)'],
+  '上乗せの選び方を確かめてください。': ['Please check the processor fee choice.', '请确认是否另付支付实际费用的选择。', '결제 실비 추가 선택을 확인해 주세요.', 'Revisa la opción de pagar aparte la comisión.', 'يرجى التحقق من خيار دفع الرسوم الإضافية.'],
+  '合計の額を確かめてください。': ['Please check the total.', '请确认合计金额。', '합계 금액을 확인해 주세요.', 'Revisa el total.', 'يرجى التحقق من المبلغ الإجمالي.'],
+  '今は、決済の実費の上乗せを選べません。画面を更新して、もう一度確かめてください。': ['You cannot add the processor fee right now. Please refresh the page and check again.', '目前无法选择另付支付实际费用。请刷新页面后再确认。', '지금은 결제 실비를 추가로 낼 수 없습니다. 화면을 새로 고치고 다시 확인해 주세요.', 'Ahora no se puede pagar aparte la comisión. Actualiza la página y revísalo de nuevo.', 'لا يمكن إضافة رسوم الدفع الآن. حدّث الصفحة وتحقق مرة أخرى.'],
+  '合計の額が変わりました。画面を更新して、もう一度確かめてください。': ['The total has changed. Please refresh the page and check again.', '合计金额已变化。请刷新页面后再确认。', '합계 금액이 바뀌었습니다. 화면을 새로 고치고 다시 확인해 주세요.', 'El total ha cambiado. Actualiza la página y revísalo de nuevo.', 'تغيّر المبلغ الإجمالي. حدّث الصفحة وتحقق مرة أخرى.'],
+  'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。': ['This support was cancelled. To support again, press the button again.', '这次支持已取消。如要再次支持，请重新点击。', '이 응원은 취소되었습니다. 다시 응원하려면 새로 눌러 주세요.', 'Este apoyo está cancelado. Para apoyar de nuevo, vuelve a pulsar el botón.', 'أُلغي هذا الدعم. للدعم مرة أخرى، اضغط الزر من جديد.'],
   '応援できませんでした。少し待ってから、もう一度お試しください': ['Support did not go through. Please try again shortly.', '支持未成功。请稍后再试。', '응원하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'No se pudo apoyar. Inténtalo de nuevo en un momento.', 'تعذّر الدعم. حاول مرة أخرى بعد قليل.'],
 } satisfies Record<string, readonly [string, string, string, string, string]>;

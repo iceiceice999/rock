@@ -7,6 +7,7 @@
  * - 決済の実費の上乗せ（W-noah-fees-5）: 既定は「入り」。押す前に「応援 ＋ 決済の実費 ＝ 合計」を見せる。切ると、作った人が受け取る額を見せる。
  *   額は、入口が返す率（feeBps）と、入口と同じ式（lib/noah-support.ts）で計算する。率が 0 の時は、上乗せを出さない。
  * - 番号: 押すたびに新しい番号を作らない。結果が分かるまで（通信が切れた・サーバーの都合で答えが無い間）は、同じ内容に同じ番号を使う。
+ *   持っている番号の応援が、読んだ一覧にあれば、結果が分かったので、番号を手放す。
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNoahLocale } from './noah-locale';
@@ -41,6 +42,14 @@ function writePending(agentRef: string, value: Pending | null) {
   }
 }
 
+/** 持っている番号の応援が、本人の一覧にある時（結果が分かった）は、番号を手放す。 */
+function releaseListed(agentRef: string, pending: { current: Pending | null }, summary: Summary) {
+  const held = pending.current ?? readPending(agentRef);
+  if (!held || !Array.isArray(summary.mine) || !summary.mine.some(item => item.id === held.id)) return;
+  pending.current = null;
+  writePending(agentRef, null);
+}
+
 export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
   const { t, locale } = useNoahLocale();
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -60,7 +69,9 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
       .then(async (response) => {
         if (!live || response.status !== 200) return;
         const body = await response.json() as Summary;
-        if (live && typeof body.totalMinor === 'number') setSummary(body);
+        if (!live || typeof body.totalMinor !== 'number') return;
+        releaseListed(agentRef, pending, body);
+        setSummary(body);
       })
       .catch(() => undefined);
     return () => { live = false; };
@@ -93,12 +104,18 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
       });
       // 入口が答えた（通った・断った）時は、結果が分かったので、番号を手放す。サーバーの都合（500 番台）と通信の失敗は、分からないままなので、持ち続ける。
       if (response.status < 500 && body.action === 'support.create') { pending.current = null; writePending(agentRef, null); }
-      const result = await response.json() as { summary?: Summary; error?: string };
+      const result = await response.json() as { support?: SupportItem; summary?: Summary; error?: string };
       if (response.status === 200 && result.summary) {
+        releaseListed(agentRef, pending, result.summary);
         setSummary(result.summary);
+        // 番号の応援が、もう取り消してある時は、「応援しました」と出さない。
+        if (body.action === 'support.create' && result.support?.state === 'cancelled') {
+          setMessage(t('この応援は、取り消してあります。もう一度応援する時は、新しく押してください。'));
+          return;
+        }
         setMessage(t(done));
         setOpen(false);
-      } else setMessage(result.error ?? t('応援できませんでした。少し待ってから、もう一度お試しください'));
+      } else setMessage(t(result.error ?? '応援できませんでした。少し待ってから、もう一度お試しください'));
     } catch {
       setMessage(t('応援できませんでした。少し待ってから、もう一度お試しください'));
     } finally { setBusy(false); }
