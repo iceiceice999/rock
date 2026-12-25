@@ -228,6 +228,9 @@ const SENT_OVER = `この印を付けると、この月の締めで配ると決�
 const SENT_TWICE = `この人には、この月の「送った」の印が、もうあります。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`;
 /** 別の番号の印が、もうある（別の運営が先に印を付けた・受け取り残高へ入れた）。お金が 2 回出た手がかりなので、ほかの断りと分ける。 */
 const SENT_BY_OTHER = '別の振込の番号で、もう印があります。あなたも振り込んだ時は、2 重の振込です。運営の中で確かめてください。';
+const RETURN_REF_SAME = '戻ってきた入金の番号には、送った時の振込の番号ではなく、銀行の明細にある、戻りの入金の番号を入力してください。';
+const RETURN_REF_USED = 'この戻ってきた入金の番号は、もう使われています。銀行の明細を確かめてください。';
+const RETURNED_BY_OTHER = 'この振込は、別の入金の番号で、もう戻してあります。変わりませんでした。銀行の明細を確かめてください。';
 /** 戻っていない印（戻った記録が無い印）だけを選ぶ条件。alias は、印の表の別名。 */
 const liveMark = (alias: string) => `NOT EXISTS (SELECT 1 FROM noah_teikibin_sent_returns r WHERE r.mark_id=${alias}.id)`;
 /**
@@ -1294,25 +1297,35 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
 
   /**
    * 戻ってきた振込を「送れていない」（振込待ち）に戻す。元の印は消さず、戻った記録を 1 行足す。送り直しは、運営がもう一度する。
-   * payoutRef は、戻ってきた振込の番号。その行の今の印の番号と同じ時だけ戻す（別の人の行を、まちがって戻さない）。
+   * payoutRef は、送った時の振込の番号。その行の今の印の番号と同じ時だけ戻す（別の人の行を、まちがって戻さない）。
+   * returnRef は、戻ってきた入金の番号（銀行の明細の番号）。1 つの入金で戻せる印は 1 つだけ。送った時の番号は運営の画面に出ているので、
+   * 同じ番号を写しただけの戻しは断る（銀行の戻りを見た事にならない）。
    * 同じ戻しを 2 回・同時に送っても、戻った記録は 1 行（印 1 つに 1 行まで）。受け取り残高へ入れた行（akira: の番号）は、振込ではないので戻さない。
    */
-  async function markReturned(owner: string, month: string, code: string, payoutRef: string) {
+  async function markReturned(owner: string, month: string, code: string, payoutRef: string, returnRef: string) {
     if (!(await sentReady())) throw new NoahAgentError(SENT_MISSING, 409);
+    if (returnRef === payoutRef) throw new NoahAgentError(RETURN_REF_SAME);
     const line = await requireLine(month, code);
-    const returned = () => one<{ ok: number }>(
-      `SELECT 1 AS ok FROM noah_teikibin_sent_returns r JOIN noah_teikibin_sent_marks k ON k.id=r.mark_id
-        WHERE k.month=? AND k.person_id=? AND k.transfer_ref=?`,
-      month, line.person_id, payoutRef,
-    );
+    /** この番号の印が、もう戻してあるか。違う入金の番号で戻してあれば断る（1 つの振込が、2 回戻る事は無い）。 */
+    const returned = async () => {
+      const row = await one<{ ref: string }>(
+        `SELECT r.return_ref AS ref FROM noah_teikibin_sent_returns r JOIN noah_teikibin_sent_marks k ON k.id=r.mark_id
+          WHERE k.month=? AND k.person_id=? AND k.transfer_ref=?`,
+        month, line.person_id, payoutRef,
+      );
+      if (row && row.ref !== returnRef) throw new NoahAgentError(RETURNED_BY_OTHER, 409);
+      return row !== null;
+    };
+    const returnRefUsed = () => one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_sent_returns WHERE return_ref=?', returnRef);
     if (line.payout_state !== 'paid' || line.payout_ref !== payoutRef) {
       // もう戻してある（同じ戻しの送り直し）。今の行をそのまま返す。
       if (await returned()) return lineView(line);
       throw new NoahAgentError(line.payout_state === 'paid' ? '振込の番号が、この行の印の番号と違います。戻ってきた振込の番号を確かめてください。' : 'この行は、振込済みではありません。', 409);
     }
     if (payoutRef.startsWith('akira:')) throw new NoahAgentError('受け取り残高へ入れた行は、振込ではないので、ここでは戻せません。', 409);
+    if (await returnRefUsed()) throw new NoahAgentError(RETURN_REF_USED, 409);
     const id = uuid(), at = now();
-    const results = await db.batch([
+    const statements = [
       // 印の表が入る前に書いた振込済みの行には、印の行が無い。人ごとの行の中身（番号・運営・時刻）から印を写してから、戻った記録を足す（元の印を消さない）。
       db
         .prepare(
@@ -1326,11 +1339,11 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
         .bind(id, at, month, line.person_id, payoutRef),
       db
         .prepare(
-          `INSERT INTO noah_teikibin_sent_returns(mark_id, returned_by, returned_at)
-           SELECT k.id, ?, ? FROM noah_teikibin_sent_marks k JOIN noah_teikibin_lines l ON l.month=k.month AND l.person_id=k.person_id
+          `INSERT INTO noah_teikibin_sent_returns(mark_id, returned_by, returned_at, return_ref)
+           SELECT k.id, ?, ?, ? FROM noah_teikibin_sent_marks k JOIN noah_teikibin_lines l ON l.month=k.month AND l.person_id=k.person_id
             WHERE k.month=? AND k.person_id=? AND k.transfer_ref=? AND l.payout_state='paid' AND l.payout_ref=k.transfer_ref AND ${liveMark('k')}`,
         )
-        .bind(owner, at, month, line.person_id, payoutRef),
+        .bind(owner, at, returnRef, month, line.person_id, payoutRef),
       // 戻った記録が書けた時だけ、人ごとの行を振込待ちに戻す（同じ batch の中）。行の番号・運営・時刻は、印の行に残っている。
       db
         .prepare(
@@ -1340,9 +1353,18 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
                            WHERE k.month=? AND k.person_id=? AND k.transfer_ref=?)`,
         )
         .bind(month, line.person_id, payoutRef, month, line.person_id, payoutRef),
-    ]);
+    ];
+    let changed = 0;
+    try {
+      changed = Number((await db.batch(statements))[2]?.meta?.changes ?? 0);
+    } catch (error) {
+      // 同じ入金の番号・同じ印の戻しが、同時に入った。batch は丸ごと戻る（写した印も残らない）。下で、今の記録を読んで答える。
+      if (!isUnique(error)) throw error;
+    }
     const after = (await lineOf(month, code))!;
-    if (!Number(results[2]?.meta?.changes ?? 0) && !(await returned())) throw new NoahAgentError('行の状態が変わりました。読み直してから、もう一度試してください。', 409);
+    if (!changed && !(await returned())) {
+      throw new NoahAgentError((await returnRefUsed()) ? RETURN_REF_USED : '行の状態が変わりました。読み直してから、もう一度試してください。', 409);
+    }
     return lineView(after);
   }
 
@@ -1372,8 +1394,8 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
           )
         : Promise.resolve([]),
       ready
-        ? all<{ code: string; transfer_ref: string; amount_minor: number; attempt: number; marked_at: number; returned_at: number }>(
-            `SELECT p.code, k.transfer_ref, k.amount_minor, k.attempt, k.marked_at, r.returned_at
+        ? all<{ code: string; transfer_ref: string; return_ref: string; amount_minor: number; attempt: number; marked_at: number; returned_at: number }>(
+            `SELECT p.code, k.transfer_ref, r.return_ref, k.amount_minor, k.attempt, k.marked_at, r.returned_at
                FROM noah_teikibin_sent_returns r JOIN noah_teikibin_sent_marks k ON k.id=r.mark_id JOIN noah_teikibin_people p ON p.id=k.person_id
               WHERE k.month=? ORDER BY r.returned_at DESC, p.code, k.attempt DESC LIMIT ?`,
             month, SENT_RETURNS_SHOWN,
@@ -1398,7 +1420,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       rows: shown.map((row) => ({ code: row.code, cashMinor: row.cash_minor })),
       next: waiting.length > page ? shown.at(-1)!.code : null,
       /** 戻ってきた振込の記録（新しい順。消さない）。 */
-      returned: returns.map((row) => ({ code: row.code, payoutRef: row.transfer_ref, amountMinor: row.amount_minor, attempt: row.attempt, markedAt: row.marked_at, returnedAt: row.returned_at })),
+      returned: returns.map((row) => ({ code: row.code, payoutRef: row.transfer_ref, returnRef: row.return_ref, amountMinor: row.amount_minor, attempt: row.attempt, markedAt: row.marked_at, returnedAt: row.returned_at })),
       returnedCount: Number(returnCount?.n ?? 0),
     };
   }

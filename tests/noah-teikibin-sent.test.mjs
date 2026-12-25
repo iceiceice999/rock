@@ -7,6 +7,7 @@ import { createNoahTeikibinApi } from '../lib/noah-teikibin-api.ts';
 import {
   TEIKIBIN_LIMITS,
   TEIKIBIN_PEOPLE_NOTICE_BPS,
+  TEIKIBIN_RETURN_REF_RULE,
   TEIKIBIN_SENT_TABLES,
   TEIKIBIN_TABLES,
   TEIKIBIN_TRANSFER_REF_RULE,
@@ -31,6 +32,9 @@ const OPERATOR_2 = 'operator-2';
 const DO_NOT_RESEND = 'もう振り込んだ時は、送り直さないでください。';
 const SENT_BY_OTHER = '別の振込の番号で、もう印があります。あなたも振り込んだ時は、2 重の振込です。運営の中で確かめてください。';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+/** 試験の、戻ってきた入金の番号（銀行の明細の番号）。送った番号ごとに 1 つ。 */
+const backOf = (payoutRef) => `back-${String(payoutRef).replaceAll(/[^A-Za-z0-9]/gu, '')}`;
 
 /** names の人を確かめ、1 人 2,000 円の月（2026-11）を締めて、寄港日の中へ進める。運営は 2 人（REVIEWER と OPERATOR_2）。 */
 async function ledger(t, names = ['alice', 'bob', 'carol'], options = {}) {
@@ -62,10 +66,10 @@ async function ledger(t, names = ['alice', 'bob', 'carol'], options = {}) {
     return { status: response.status, body: await response.json() };
   }
   const paid = (name, payoutRef, who = REVIEWER) => ask(who, { action: 'paid', month: MONTH, code: codes[name], payoutRef });
-  const returned = (name, payoutRef, who = REVIEWER) => ask(who, { action: 'returned', month: MONTH, code: codes[name], payoutRef });
+  const returned = (name, payoutRef, who = REVIEWER, returnRef = backOf(payoutRef)) => ask(who, { action: 'returned', month: MONTH, code: codes[name], payoutRef, returnRef });
   const table = async (after = '') => (await ask(REVIEWER, null, `?send=${MONTH}${after ? `&after=${after}` : ''}`)).body;
   const marks = () => f.sql.prepare(
-    `SELECT p.code, k.attempt, k.amount_minor AS amount, k.transfer_ref AS ref, k.marked_by AS marker, k.marked_at AS at, r.returned_by AS returner, r.returned_at AS back
+    `SELECT p.code, k.attempt, k.amount_minor AS amount, k.transfer_ref AS ref, k.marked_by AS marker, k.marked_at AS at, r.returned_by AS returner, r.returned_at AS back, r.return_ref AS returnRef
        FROM noah_teikibin_sent_marks k JOIN noah_teikibin_people p ON p.id=k.person_id LEFT JOIN noah_teikibin_sent_returns r ON r.mark_id=k.id
       ORDER BY p.code, k.attempt`,
   ).all().map((row) => ({ ...row }));
@@ -133,7 +137,7 @@ void test('a sent mark is written once with its transfer number; the marked pers
   const first = await paid('alice', 'gmo-0001');
   assert.equal(first.status, 200);
   assert.deepEqual([first.body.line.payoutState, first.body.line.payoutRef, first.body.line.paidAt], ['paid', 'gmo-0001', PORT_DAY]);
-  assert.deepEqual(marks(), [{ code: codes.alice, attempt: 1, amount: 2000, ref: 'gmo-0001', marker: REVIEWER, at: PORT_DAY, returner: null, back: null }]);
+  assert.deepEqual(marks(), [{ code: codes.alice, attempt: 1, amount: 2000, ref: 'gmo-0001', marker: REVIEWER, at: PORT_DAY, returner: null, back: null, returnRef: null }]);
   // 同じ操作をもう一度: 同じ答えで、印は増えない。
   f.advance(HOUR);
   assert.deepEqual((await paid('alice', 'gmo-0001')).body, first.body);
@@ -151,7 +155,7 @@ void test('a sent mark is written once with its transfer number; the marked pers
   // 印に持つのは、振込の番号・時刻・運営の番号・その時の額だけ（口座の番号・本人の確かめの情報の列は無い）。
   const columns = (name) => f.sql.prepare(`PRAGMA table_info(${String(name)})`).all().map((column) => column.name);
   assert.deepEqual(columns('noah_teikibin_sent_marks'), ['id', 'month', 'person_id', 'attempt', 'amount_minor', 'transfer_ref', 'marked_by', 'marked_at']);
-  assert.deepEqual(columns('noah_teikibin_sent_returns'), ['mark_id', 'returned_by', 'returned_at']);
+  assert.deepEqual(columns('noah_teikibin_sent_returns'), ['mark_id', 'returned_by', 'returned_at', 'return_ref']);
 });
 
 void test('two operators marking at the same moment leave one mark: by different numbers one wins, by the same number both get the same answer', async (t) => {
@@ -218,7 +222,7 @@ void test('a returned transfer goes back to not sent; the first mark and the ret
   assert.equal(back.status, 200);
   assert.deepEqual([back.body.line.payoutState, back.body.line.payoutRef, back.body.line.paidAt], ['pending', null, null]);
   // 元の印は、そのまま残る。戻った記録が 1 行足される。
-  assert.deepEqual(marks(), [{ code: codes.alice, attempt: 1, amount: 2000, ref: 'gmo-0001', marker: REVIEWER, at: PORT_DAY, returner: OPERATOR_2, back: PORT_DAY + 3 * 24 * HOUR }]);
+  assert.deepEqual(marks(), [{ code: codes.alice, attempt: 1, amount: 2000, ref: 'gmo-0001', marker: REVIEWER, at: PORT_DAY, returner: OPERATOR_2, back: PORT_DAY + 3 * 24 * HOUR, returnRef: 'back-gmo0001' }]);
   // 同じ戻しを、もう一度・同時に送っても、戻った記録は 1 行。
   const [again, twice] = await Promise.all([returned('alice', 'gmo-0001'), returned('alice', 'gmo-0001', OPERATOR_2)]);
   assert.deepEqual([again.status, twice.status], [200, 200]);
@@ -233,7 +237,7 @@ void test('a returned transfer goes back to not sent; the first mark and the ret
   const outside = await table();
   assert.equal(outside.portDay.open, false);
   assert.deepEqual(outside.rows, []);
-  assert.deepEqual(outside.returned, [{ code: codes.alice, payoutRef: 'gmo-0001', amountMinor: 2000, attempt: 1, markedAt: PORT_DAY, returnedAt: PORT_DAY + 3 * 24 * HOUR }]);
+  assert.deepEqual(outside.returned, [{ code: codes.alice, payoutRef: 'gmo-0001', returnRef: 'back-gmo0001', amountMinor: 2000, attempt: 1, markedAt: PORT_DAY, returnedAt: PORT_DAY + 3 * 24 * HOUR }]);
   assert.deepEqual([outside.returnedCount, outside.sent, outside.left], [1, { count: 0, cashMinor: 0 }, { count: 3, cashMinor: 6000 }]);
   // 次の寄港日（2027-01-22）: 表に戻っている。送り直しは、運営がもう一度する。戻った番号は、もう使えない。
   f.goto(Date.UTC(2027, 0, 22));
@@ -280,6 +284,48 @@ void test('two operators returning the same transfer at the same moment write on
   const now = await table();
   assert.deepEqual([now.sent, now.left], [{ count: 1, cashMinor: 2000 }, { count: 2, cashMinor: 4000 }]);
   assert.equal(marks().filter((mark) => mark.back === null).reduce((sum, mark) => sum + mark.amount, 0), 2000);
+});
+
+void test('a return needs the number of the incoming bank entry: required, plain, used once, and never just the sent number copied from the screen', async (t) => {
+  const { f, codes, paid, returned, marks, state, ask } = await ledger(t);
+  for (const [name, ref] of [['alice', 'gmo-0001'], ['bob', 'gmo-0002']]) assert.equal((await paid(name, ref)).status, 200);
+  const unchanged = () => {
+    assert.deepEqual([state('alice'), state('bob')], [{ state: 'paid', ref: 'gmo-0001' }, { state: 'paid', ref: 'gmo-0002' }]);
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 0);
+  };
+  // 欄が無い求めと、形の合わない値は 400（文字の決まりは、振込の番号と同じ）。
+  assert.equal((await ask(REVIEWER, { action: 'returned', month: MONTH, code: codes.alice, payoutRef: 'gmo-0001' })).status, 400);
+  for (const value of ['', 'ab', 'a'.repeat(65), '山田太郎', 'みずほ 普通 1234567', 'a b c', null, 1234567, ['abc']]) {
+    const refused = await returned('alice', 'gmo-0001', REVIEWER, value);
+    assert.deepEqual([refused.status, refused.body.error], [400, TEIKIBIN_RETURN_REF_RULE], String(value));
+  }
+  // 画面に出ている、送った時の番号を写しただけの物（全角でも）は、銀行の戻りを見た事にならない。
+  for (const value of ['gmo-0001', 'ｇｍｏ－０００１']) {
+    const copied = await returned('alice', 'gmo-0001', REVIEWER, value);
+    assert.equal(copied.status, 400);
+    assert.match(copied.body.error, /銀行の明細にある、戻りの入金の番号/u);
+  }
+  unchanged();
+  // 1 つの入金で、2 人を同時に戻す: 片方だけ。もう片方の人は、送った印のまま。
+  const both = await Promise.all([returned('alice', 'gmo-0001', REVIEWER, 'in-7'), returned('bob', 'gmo-0002', OPERATOR_2, 'in-7')]);
+  assert.deepEqual(both.map((reply) => reply.status).sort(ascending), [200, 409]);
+  assert.match(both.find((reply) => reply.status === 409).body.error, /入金の番号は、もう使われています/u);
+  assert.deepEqual(marks().filter((mark) => mark.returnRef).map((mark) => mark.returnRef), ['in-7']);
+  const [winner, sent] = both[0].status === 200 ? ['alice', 'gmo-0001'] : ['bob', 'gmo-0002'];
+  assert.deepEqual([state(winner).state, state(winner === 'alice' ? 'bob' : 'alice').state], ['pending', 'paid']);
+  // もう戻した印を、別の入金の番号で戻そうとしても、記録は変わらない。
+  const other = await returned(winner, sent, OPERATOR_2, 'in-8');
+  assert.equal(other.status, 409);
+  assert.match(other.body.error, /別の入金の番号で、もう戻してあります/u);
+  // 送り直した後の印を、前の入金の番号で戻せない。
+  assert.equal((await paid(winner, 'gmo-0011')).status, 200);
+  assert.equal((await returned(winner, 'gmo-0011', REVIEWER, 'in-7')).status, 409);
+  assert.deepEqual(state(winner), { state: 'paid', ref: 'gmo-0011' });
+  // DB の守りそのもの: 番号の無い戻し・短い番号・同じ番号は、入口を通さなくても入らない。
+  const stray = (ref) => f.sql.prepare("INSERT INTO noah_teikibin_sent_returns(mark_id, returned_by, returned_at, return_ref) SELECT id, 'op', 1, ? FROM noah_teikibin_sent_marks WHERE transfer_ref='gmo-0011'").run(ref);
+  assert.throws(() => stray(null), /NOT NULL/u);
+  assert.throws(() => stray('ab'), /CHECK/u);
+  assert.throws(() => stray('in-7'), /UNIQUE/u);
 });
 
 void test('every refusal of a mark tells an operator who already sent the money not to send again, and a second transfer is named as one', async (t) => {
@@ -524,7 +570,7 @@ void test('before the migration nothing new is stored and a return is refused; a
   const back = await returned('alice', '12 月の振込 その 1');
   assert.equal(back.status, 200);
   assert.equal(back.body.line.payoutState, 'pending');
-  assert.deepEqual(marks(), [{ code: codes.alice, attempt: 1, amount: 2000, ref: '12 月の振込 その 1', marker: REVIEWER, at: PORT_DAY, returner: REVIEWER, back: PORT_DAY + HOUR }]);
+  assert.deepEqual(marks(), [{ code: codes.alice, attempt: 1, amount: 2000, ref: '12 月の振込 その 1', marker: REVIEWER, at: PORT_DAY, returner: REVIEWER, back: PORT_DAY + HOUR, returnRef: 'back-121' }]);
   assert.equal((await paid('alice', 'gmo-0002')).status, 200);
   assert.deepEqual(marks().map((mark) => [mark.attempt, mark.ref]), [[1, '12 月の振込 その 1'], [2, 'gmo-0002']]);
 });
@@ -565,7 +611,7 @@ void test('the transfer number is short and plain: letters, digits and a few sig
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_teikibin_sent_marks WHERE transfer_ref='url-0001'").get().n, 0);
   // 項目が多い・少ない操作は受けない。
   assert.equal((await ask(REVIEWER, { action: 'returned', month: MONTH, code: codes.alice })).status, 400);
-  assert.equal((await ask(REVIEWER, { action: 'returned', month: MONTH, code: codes.alice, payoutRef: 'B23-456', reason: '口座が違う' })).status, 400);
+  assert.equal((await ask(REVIEWER, { action: 'returned', month: MONTH, code: codes.alice, payoutRef: 'B23-456', returnRef: 'back-B23456', reason: '口座が違う' })).status, 400);
   assert.equal((await ask(REVIEWER, { action: 'paid', month: MONTH, code: codes.alice, payoutRef: 'gmo-1', amount: 1 })).status, 400);
 });
 
@@ -597,7 +643,7 @@ void test('a full-width akira number is refused on every path, so a person paid 
 void test('returning a transfer needs an operator, the same origin, the owner scope and JSON, like every other write', async (t) => {
   const { codes, paid, ask, state } = await ledger(t);
   assert.equal((await paid('alice', 'gmo-0001')).status, 200);
-  const body = { action: 'returned', month: MONTH, code: codes.alice, payoutRef: 'gmo-0001' };
+  const body = { action: 'returned', month: MONTH, code: codes.alice, payoutRef: 'gmo-0001', returnRef: 'back-0001' };
   assert.equal((await ask('alice', body)).status, 404);
   assert.equal((await ask(REVIEWER, body, '', { origin: 'https://evil.test' })).status, 403);
   assert.equal((await ask(REVIEWER, body, '', { [OWNER_SCOPE_HEADER]: `owner-v1:${'0'.repeat(64)}` })).status, 409);
@@ -666,14 +712,17 @@ void test('operator screen: on a port day each mark removes its person, a mark a
   assert.equal(l.marks().length, 2);
   // 戻ってきた振込: 番号が違えば戻らない。合えば、表に戻り、記録が残る。
   const back = '戻ってきた振込を「送れていない」に戻す';
-  await submit(back, { code: l.codes.alice, ref: 'gmo-0002' });
+  await submit(back, { code: l.codes.alice, ref: 'gmo-0002', back: 'back-0001' });
   assert.match(page.text(), /印の番号と違います/u);
   assert.deepEqual(waiting(), [l.codes.carol]);
-  await submit(back, { code: l.codes.alice, ref: 'gmo-0001' });
+  await submit(back, { code: l.codes.alice, ref: 'gmo-0001', back: ' back-0001 ' });
+  assert.deepEqual(ui.calls.findLast((call) => call.method === 'POST').body, { action: 'returned', month: MONTH, code: l.codes.alice, payoutRef: 'gmo-0001', returnRef: 'back-0001' });
+  assert.match(page.text(), /戻ってきた入金の番号/u);
+  assert.match(page.text(), /back-0001/u);
   assert.deepEqual(waiting(), l.sorted.filter((code) => code !== l.codes.bob));
   assert.match(page.text(), /1 件を表示（全 1 件・日本時間）/u);
   // 振込の番号は、画面のどの通信でも URL に入らない。
-  for (const call of ui.calls) assert.doesNotMatch(call.url, /gmo-/u);
+  for (const call of ui.calls) assert.doesNotMatch(call.url, /gmo-|back-/u);
 });
 
 void test('operator screen: outside a port day it says 寄港日に出す and offers no send row; an unreadable table shows no stale people', async (t) => {

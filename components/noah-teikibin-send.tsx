@@ -24,7 +24,7 @@ type SendTable = {
   held: Sum;
   rows: SendRow[];
   next: string | null;
-  returned: { code: string; payoutRef: string; amountMinor: number; attempt: number; markedAt: number; returnedAt: number }[];
+  returned: { code: string; payoutRef: string; returnRef: string; amountMinor: number; attempt: number; markedAt: number; returnedAt: number }[];
   returnedCount: number;
   portDay: { open: boolean; message: string };
 };
@@ -150,18 +150,19 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post }
       <h3>戻ってきた振込</h3>
       {table.ready ? (
         <>
-          <p className={styles.help}>戻ってきた振込の番号を入れると、その人を「送れていない」に戻します。元の印と、戻った記録は残ります。送り直しは、次に表が出た時に、もう一度します。</p>
+          <p className={styles.help}>銀行の明細で、戻ってきた入金を確かめてから戻します。送った時の振込の番号と、戻ってきた入金の番号（銀行の明細の番号）を入れると、その人を「送れていない」に戻します。口座の番号や名前は書きません。元の印と、戻った記録は残ります。送り直しは、次に表が出た時に、もう一度します。</p>
           <form
             className={styles.grid}
             aria-label="戻ってきた振込を「送れていない」に戻す"
             onSubmit={(event) => {
               event.preventDefault();
               const form = event.currentTarget;
-              void post({ action: 'returned', month, code: field(form, 'code'), payoutRef: field(form, 'ref') }, () => form.reset());
+              void post({ action: 'returned', month, code: field(form, 'code'), payoutRef: field(form, 'ref'), returnRef: field(form, 'back') }, () => form.reset());
             }}
           >
             <label><NoahText text={"受け取り番号"} /><input name="code" required placeholder="K7QM-2XPA" autoComplete="off" /></label>
-            <label>戻ってきた振込の番号<input name="ref" required minLength={3} maxLength={120} autoComplete="off" /></label>
+            <label>送った時の振込の番号<input name="ref" required minLength={3} maxLength={120} autoComplete="off" /></label>
+            <label>戻ってきた入金の番号<input name="back" required minLength={3} maxLength={64} autoComplete="off" /></label>
             <button type="submit" disabled={busy}>送れていないに戻す</button>
           </form>
         </>
@@ -171,7 +172,7 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post }
       {table.returned.length > 0 && (
         <>
           <table className={styles.table}>
-            <thead><tr><th>番号</th><th>金額</th><th>振込の番号</th><th>何回目</th><th>送った印</th><th>戻った記録</th></tr></thead>
+            <thead><tr><th>番号</th><th>金額</th><th>振込の番号</th><th>何回目</th><th>送った印</th><th>戻った記録</th><th>戻ってきた入金の番号</th></tr></thead>
             <tbody>
               {table.returned.map((row) => (
                 <tr key={row.payoutRef}>
@@ -181,6 +182,7 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post }
                   <td>{row.attempt}</td>
                   <td>{when(row.markedAt)}</td>
                   <td>{when(row.returnedAt)}</td>
+                  <td>{row.returnRef}</td>
                 </tr>
               ))}
             </tbody>

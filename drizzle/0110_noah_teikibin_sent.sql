@@ -36,8 +36,13 @@ BEGIN SELECT RAISE(ABORT,'teikibin sent mark is kept'); END;
 CREATE TABLE IF NOT EXISTS noah_teikibin_sent_returns (
   mark_id TEXT PRIMARY KEY NOT NULL REFERENCES noah_teikibin_sent_marks(id),
   returned_by TEXT NOT NULL CHECK (length(returned_by) BETWEEN 1 AND 256),
-  returned_at INTEGER NOT NULL CHECK (typeof(returned_at) = 'integer' AND returned_at > 0)
+  returned_at INTEGER NOT NULL CHECK (typeof(returned_at) = 'integer' AND returned_at > 0),
+  -- 戻ってきた入金の番号（銀行の明細の番号）。銀行の戻りを見てから戻すための証拠なので、必ず入れる。文字の決まりは、新しい振込の番号と同じ（口座の番号や名前は書かない）。
+  return_ref TEXT NOT NULL CHECK (length(return_ref) BETWEEN 3 AND 64)
 );
+--> statement-breakpoint
+-- 1 つの戻りの入金で、2 つの印を戻せない。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_teikibin_sent_returns_ref ON noah_teikibin_sent_returns(return_ref);
 --> statement-breakpoint
 CREATE TRIGGER IF NOT EXISTS noah_teikibin_sent_returns_no_update BEFORE UPDATE ON noah_teikibin_sent_returns
 BEGIN SELECT RAISE(ABORT,'teikibin returned transfer is kept as written'); END;

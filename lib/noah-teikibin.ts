@@ -233,11 +233,14 @@ export const teikibinReason = (value: unknown) => plain(value, 2, 200, '理由�
  */
 const TRANSFER_REF = /^[A-Za-z0-9][A-Za-z0-9._:#/-]{2,63}$/u;
 export const TEIKIBIN_TRANSFER_REF_RULE = '振込の番号は、3〜64 文字の半角の英数字と . _ : # / - で入力してください。口座の番号や名前は書きません。';
-export function teikibinTransferRef(value: unknown): string {
+export function teikibinTransferRef(value: unknown, rule: string = TEIKIBIN_TRANSFER_REF_RULE): string {
   const text = typeof value === 'string' ? value.normalize('NFKC').trim() : '';
-  if (!TRANSFER_REF.test(text)) throw new NoahAgentError(TEIKIBIN_TRANSFER_REF_RULE);
+  if (!TRANSFER_REF.test(text)) throw new NoahAgentError(rule);
   return text;
 }
+/** 戻ってきた入金の番号（銀行の明細の番号）。使える文字は、振込の番号と同じ。無い・空の時も、この文で断る。 */
+export const TEIKIBIN_RETURN_REF_RULE = '戻ってきた入金の番号（銀行の明細の番号）は、3〜64 文字の半角の英数字と . _ : # / - で入力してください。口座の番号や名前は書きません。';
+export const teikibinReturnRef = (value: unknown) => teikibinTransferRef(value, TEIKIBIN_RETURN_REF_RULE);
 
 /**
  * 受け取り残高へ入れた行の番号（akira:月:受け取り番号）の頭か。残高への取り込みだけが書く番号なので、運営が打つ番号では使わせない

@@ -5032,7 +5032,10 @@ export const noahTeikibinSentReturns = sqliteTable('noah_teikibin_sent_returns',
   markId: text('mark_id').primaryKey().notNull().references(() => noahTeikibinSentMarks.id),
   returnedBy: text('returned_by').notNull(),
   returnedAt: integer('returned_at').notNull(),
+  returnRef: text('return_ref').notNull(),
 }, t => [
+  uniqueIndex('noah_teikibin_sent_returns_ref').on(t.returnRef),
+  check('noah_teikibin_sent_returns_ref_length', sql`length(${t.returnRef}) BETWEEN 3 AND 64`),
   check('noah_teikibin_sent_returns_by', sql`length(${t.returnedBy}) BETWEEN 1 AND 256`),
   check('noah_teikibin_sent_returns_at', sql`typeof(${t.returnedAt}) = 'integer' AND ${t.returnedAt} > 0`),
 ]);
