@@ -10,10 +10,11 @@
 - Goal: 目的＝Eve で作った Agent が、公開の募集を読み、委任状の範囲の応募を、本人のパソコンから 1 回だけ送る / 入力＝設計の手、委任状（売り場の注意への同意を含む）、読んだ募集 / 期待＝応募の結果が、次の回に Agent と本人へ届く。
 - AMC の工程:
   1. 募集を読む・応募の文を書く・門を通す（`lib/noah-hands-runner.ts`）— 合格条件: 注意に同意していない応募は 0 件。
-  2. 箱に入れる（`lib/noah-hands-dispatch.ts`）— 合格条件: 提案文は暗号だけ。手の記録は `claimed` のまま。
-  3. パソコンが取りに来る（`POST /api/noah/hands/device` の `take`）— 合格条件: 取り止め・期限切れ・ブレーキの後に渡した件数 0。確かめるのは、渡す行を書き換える同じ 1 つの文。
-  4. パソコンが送る（`toolkits/noah-coconala/dove.mjs`）— 合格条件: 同じ番号で 2 回送る道 0。中身の SHA-256 が違えば送らない。
-  5. 結果を返す（`report`）— 合格条件: 同じ結果の 2 回目は 200、違う結果は 409。
+  2. 案を比べて 1 つ選ぶ（`lib/noah-proposal-scoring-run.ts`。`NOAH_DOVE_SCORING` が開いている時だけ。閉じている時は、この工程を飛ばす）— 合格条件: 門で外れた案と、本人が選んでいない割れた案が、箱に入った件数 0。[応募の採点](noah-proposal-scoring.md) の 6 章。
+  3. 箱に入れる（`lib/noah-hands-dispatch.ts`）— 合格条件: 提案文は暗号だけ。手の記録は `claimed` のまま。
+  4. パソコンが取りに来る（`POST /api/noah/hands/device` の `take`）— 合格条件: 取り止め・期限切れ・ブレーキの後に渡した件数 0。確かめるのは、渡す行を書き換える同じ 1 つの文。
+  5. パソコンが送る（`toolkits/noah-coconala/dove.mjs`）— 合格条件: 同じ番号で 2 回送る道 0。中身の SHA-256 が違えば送らない。
+  6. 結果を返す（`report`）— 合格条件: 同じ結果の 2 回目は 200、違う結果は 409。
 - 失敗時: 6 時間（候補）取りに来なければ `failed`。渡した後、40 分連絡が無ければ `unknown`。どちらも送り直さない。失敗か結果不明が 3 回続いたら、その売り場への手を止めて知らせる。パソコンが眠っていて期限が来ただけの時は、止める合図にしない。
 - 出力先: 自分用 Agent の「続けて任せる」の中の「このパソコンで応募を送る」。新しいページは無い。
 - Wallet: 続けて任せると同じ。新しい課金は無い。
@@ -27,18 +28,18 @@
 
 | 物 | 名前 |
 | --- | --- |
-| 表 | `noah_hand_devices`（鍵は SHA-256 だけ。本人ごとに、生きている物は 1 つ）・`noah_hand_dispatches`（`drizzle/0095_noah_hand_dispatches.sql`） |
+| 表 | `noah_hand_devices`（鍵は SHA-256 だけ。本人ごとに、生きている物は 1 つ）・`noah_hand_dispatches`（`drizzle/0095_noah_hand_dispatches.sql`）。採点を開ける時は `noah_proposal_scorings`・`noah_proposal_ledger`（`drizzle/0121_noah_proposal_scoring.sql`） |
 | 端末の口 | `POST /api/noah/hands/device`（`take`・`report`。鍵だけで見分ける。Cookie は読まない） |
-| 本人の入口 | `/api/noah/hands` の `device.add`・`device.revoke`・`proposal.report`。鍵を返すのは、足した時の 1 回だけ |
+| 本人の入口 | `/api/noah/hands` の `device.add`・`device.revoke`・`proposal.report`。採点が開いている時だけ `proposal.choose`・`proposal.outcome`。鍵を返すのは、足した時の 1 回だけ |
 | 見回り | `/api/noah/automation/tick` |
-| 設定 | `NOAH_DOVE=on` と `NOAH_HANDS_KEY`（16 進 64 文字）。`NOAH_HANDS`・`NOAH_STANDING` も要る。募集を読むには `NOAH_WORK_SHARE_PUBLIC_READ=true` も要る |
+| 設定 | `NOAH_DOVE=on` と `NOAH_HANDS_KEY`（16 進 64 文字）。`NOAH_HANDS`・`NOAH_STANDING` も要る。募集を読むには `NOAH_WORK_SHARE_PUBLIC_READ=true` も要る。案を複数作って採点する流れは `NOAH_DOVE_SCORING=on` |
 
 ## 3. まだ無い物
 
 - 依頼者への返信・納品・入金の読み戻し（手の台帳の planned）。だから、受注の数はまだ数えない。
 - Upwork・ランサーズ・@SOHO・Fiverr の募集の読み取り。[売り場ごとの決まり](noah-earn-venues.md)。
 - Mac の自動起動。
-- 1 つの募集に案を複数作り、採点して選ぶ流れ。計算と記録の道具はある（[応募の採点](noah-proposal-scoring.md)）。サーバーへのつなぎは[作業票 361](../../codex/tasks/361-dove-proposal-scoring.md)。
+- 1 つの募集に案を複数作り、採点して選ぶ流れを、本物のモデルで動かした記録。コードはある（[応募の採点](noah-proposal-scoring.md) の 6 章）。設定は閉じている。
 
 ## 4. 開け方（本人が行う）
 
