@@ -1,3 +1,4 @@
+import { compileFunction } from 'node:vm';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -30,7 +31,7 @@ void test('the existing Agent detail opens it only with the exact flag; other Ag
       '@/components/noah-home-power-detail': { default: () => 'home power open' }, '@/components/noah-public-detail': { default: props => `public ${props.id}` },
       '@/components/noah-agent-detail': { default: () => 'private agent' }, '@/lib/noah-featured-cards': {}, '@/lib/noah-social-preview': {}, '@/lib/noah-social-preview-server': {},
     }, exports = {};
-    new Function('exports', 'require', code)(exports, name => modules[name] ?? assert.fail(name));
+    compileFunction(code, ['exports', 'require'])(exports, name => modules[name] ?? assert.fail(name));
     const node = await exports.default({ params: Promise.resolve({ id }) });
     return node.type(node.props);
   };

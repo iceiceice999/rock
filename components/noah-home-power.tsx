@@ -199,7 +199,7 @@ export default function NoahHomePower() {
       <h3>{t('結果')}</h3>
       {plan.unchanged && <p>{t(UNCHANGED[plan.unchanged])}</p>}
       <div className={styles.scroll}><table>
-        <thead><tr><td /><th scope="col">{t('見込み（今）')}</th><th scope="col">{t('見込み（案）')}</th><th scope="col">{t('実測')}</th></tr></thead>
+        <thead><tr><td aria-hidden="true" /><th scope="col">{t('見込み（今）')}</th><th scope="col">{t('見込み（案）')}</th><th scope="col">{t('実測')}</th></tr></thead>
         <tbody>
           <tr><th scope="row">{t('同時に使う電力の一番高い所')}</th><td>{watts(plan.currentPeakWatts)}</td><td>{watts(plan.planPeakWatts)}</td><td data-home-power-measured>{measuredPeak === null ? t('まだ測っていません') : watts(measuredPeak)}</td></tr>
           <tr><th scope="row">{t('1 日に使う合計')}</th><td>{number.format(plan.currentWh)} Wh</td><td>{number.format(plan.planWh)} Wh</td><td>—</td></tr>

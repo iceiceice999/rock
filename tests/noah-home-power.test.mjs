@@ -184,7 +184,7 @@ void test('bad input is refused with a reason instead of a guessed value', () =>
   // 機械の混み具合で揺れるので、3 回のうち一番速い時間を見る。
   const long = full.map((one, n) => ({ ...one, watts: 1000 + n * 37, minutes: 700 + n }));
   const times = [1, 2, 3].map(() => { const from = performance.now(); planHomePower({ appliances: long }); return performance.now() - from; });
-  assert.ok(Math.min(...times) < 5000, `50 appliances finish quickly (about 0.3 s locally; wide margin for a slow CI): ${times}`);
+  assert.ok(Math.min(...times) < 5000, `50 appliances finish quickly (about 0.3 s locally; wide margin for a slow CI): ${times.join(', ')}`);
 });
 
 void test('contract limit and hourly prices appear only when the owner entered them', () => {
