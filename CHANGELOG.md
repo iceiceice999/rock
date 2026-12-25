@@ -1,4 +1,5 @@
 ## 2026-12-25
+- Eveの世界への変化を[可視化する設計と初版](docs/services/noah-world-impact.md)を追加。既存活動画面の本人Work・親子関係・成果と検収を読取り専用で投影（`components/noah-world-impact.tsx`・`GET /api/noah/world-impact`）、外の差分は未計測。SQLite試験6件。全体の検査と本番は未確認（枝 `codex/eve-world-impact-20261225`）。
 - [会社として動く Eve](docs/noah/eve-company-roles-20261225.md)を追加。会社の 18 の役（`data/amc/company-roles.json`）を、役割表の席・コード・Jev・本人のどれが持つかの表にした（表は案で、本人の確認待ち）。作業票 362・363（広報の手。発案）・364（会社の役を席に対応させる。発案）を追加。作業票 362 の[設計の席を比べる道具](docs/services/eve-language.md#crew-trial)を実装（`lib/eve-design-trial.ts`・`scripts/eve-design-trial.mjs`・`tests/eve-design-trial.test.mjs`。試験 15 件。Mac の本物のモデルでの確かめは、まだ）（[PR #428](https://github.com/iceiceice999/rock/pull/428)）。
 
 ## 2026-12-13
