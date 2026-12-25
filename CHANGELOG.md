@@ -1,8 +1,24 @@
+## 2026-12-13
+- 音声メモ（mii で犯人の位置を見つける仕組み〔検討中〕・製品の裏を見せる管理者画面・遊びながら論文からデータを集める・分野ごとの予算）を整理した下書き `docs/noah/drafts/mii-police-location-and-visual-collection-20261213.md` を足し、`docs/noah/README.md` に1行書いた（PR は本文の末尾）。決定ではない。本人への質問13件は未回答。
+## 2026-12-19
+- 録音の本文を保持せず、話題の行き先を検査する控えを追加。
+- [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
 - 会社の取り分の決まりを `lib/noah-fee-policy.ts` に 1 か所へ集めた（審議 noah-fees、R-noah-fees-01〜04）。Noah に載る利用者の Agent は、Stripe の道と専用 Linux でも手数料 0%。使った分の請求は運営の入口も 409。応援に「決済の実費も自分が払う」の切り替え（既定は切り）を追加。設定は閉じたまま（枝 `claude/impl-fee-policy-20261225`）。
+- [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。回線操作の試し実行と、試験用トークンの照合・生の番号の扱いを確認。実回線は未実施（PR #403）。
+- [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
+- [Eveの工程ごとのモデル選び](docs/services/eve-language.md#crew)を1つの仕事の表にそろえた。何も指定しない時はClaudeとCodexを選ばず、つないだ外のモデルから返事が無ければQwenで続け、理由に「測った結果」か「決めた順」かを出す。無検閲モデルの守りを試験で固定（`lib/eve-crew.ts`・`lib/eve-operation-model.ts`・`lib/eve-handoff.ts`。task branch、本物のCodexとClaudeの無応答は未確認）。
+- 目的を持ち続ける Agent の土台（W-eve-goal-agent-1〜3）。単発・時刻指定・くり返し・新しい事があった時、を同じ形で表す `lib/eve-goal-contract.ts` を追加。`nextWork` が前回の結果から直し・照会・達成を決める。[続けて任せる](docs/noah/spec-290-standing-agent.md)は「新しい事があった時だけ」を選べ、新しい仕事が無い回はモデルを呼ばない。画面と設定は変えていない（設定は閉じたまま）。
+- [売り場の表](docs/services/noah-earn-venues.md)を 1 つにし（`lib/noah-hands.ts` の `NOAH_VENUES`）、文書の 7 つの売り場を全部入れた。決まりを読めていない売り場と、機械の利用を禁じる売り場は、本人が送る。人が要る募集を外す所を 1 つにして日本語と英語の 7 種類を見る。受注の後に本人が要る条件が出たら止めて知らせる。登録は本人確認が要らない所だけ動き、ほかは本人に渡す。ココナラの会社の口を閉じた。設定は閉じたまま（W-noah-job-fetch-1・2・5・8・9・11。PR はこれから）。
+- 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
+- [作業票341](codex/tasks/341-land-clean-prs.md)の既存PRを整理し、Eye 417版と419版の公開記録を両方保存（[PR #375](https://github.com/iceiceice999/rock/pull/375)）。
+- みんなの計算の速い便を最新の main に統合。上乗せは計算枠のみ。マイグレーションは 0098、切り替えは既定で閉（[PR #366](https://github.com/iceiceice999/rock/pull/366)）。
+- [作業票328](codex/tasks/328-noah-bunshin-intake.md)の分身の土台。本人の同意、言葉の取り込み・照合と、組の招待を追加。切り替えは既定で閉（[PR #415](https://github.com/iceiceice999/rock/pull/415)）。
+- [作業票329](codex/tasks/329-noah-bunshin-shadow.md)の分身の影の運転。質問を本人に渡し、予想と合否を本人だけが確認できるようにした（[PR #417](https://github.com/iceiceice999/rock/pull/417)）。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
 - [作業票359](codex/tasks/359-eve-mac.md)。MacのEveでAgentを設計し、確認した設計書を別のLLMに引き継ぐ画面と起動用ファイルを追加（main直接反映 `03b3c710236`）。
+- [作業票303](codex/tasks/303-noah-own-device-ring.md)。Dove の接続・失効と速い便を共用する[自分の端末の輪の設計](docs/noah/own-device-ring.md)を追加（[PR #416](https://github.com/iceiceice999/rock/pull/416)）。
 - [Eveのクラウド取引](codex/tasks/318-eve-monthly-orders.md#cloud-orders)に、応募と納品の送信結果照会、独立検収、銀行への着金照合を追加。取引接続は未設定（mainへの直接反映分）。
 - [作業票358](codex/tasks/358-material-transfer.md)。[仮想素子の応答を測って記憶と学習結果を移す実験](toolkits/material-transfer/)を追加。移行元停止後に9,600問中9,487問正解、不適合のみの500件は全て見送り。実物への移行は未検証（main直接反映分 `0a7ab66d2de`）。
 - [作業票357](codex/tasks/357-sky300.md)。SkyのPC用接続に300件の調査台帳と24サービス向けの端末内処理を追加。Eveで比較する本人用Agentと入力例を確認（main直接反映分 `525a412c0a7`）。
@@ -11,6 +27,8 @@
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
 
 ## 2026-12-24
+
+- Noah の仕事の売り場 8 件について、公式根拠の確認状況と次に作れる操作を整理。
 - [止まっている物を全部終わらせる設計書](docs/noah/codex-master-design-20261223.md)と[分身の設計書](docs/noah/proxy-agent-design-20261224.md)、作業票 328〜332・340〜356 を追加（文書だけ）。
 
 
@@ -19,6 +37,7 @@
 - Web版のEveに[役割表](docs/services/eve-language.md#crew-web)を追加。設計・手順づくり・実行のモデルを別々に選べる。クラウドのQwen 3.8 27Bに対応（[PR #394](https://github.com/iceiceice999/rock/pull/394)）。
 - 仕事を取る Agent が、本人の電話・面談・顔・声・居場所・資格・実体験が要る募集を外すようにした（`lib/sky-gig-desk.ts` の `personNeeded`）。AI だけで、遠隔で終わる仕事だけに応募する。
 - [Dove](docs/services/noah-dove.md)に、クラウドワークスの公開の仕事と、本人が募集の頁を開いて送る応募を追加。[売り場ごとの決まり](docs/services/noah-earn-venues.md)を記録。設定は閉じたまま。
+- [給付の申請もれを探す Agent](codex/tasks/325-noah-benefit-finder.md)を追加。候補と窓口メモを端末内で作成。設定は既定で閉じる（PR #401）。
 - [Noah の詳細の見本 d](codex/tasks/324-noah-detail-outcome.md)を追加。照合済みの着金を表示し、既定は a（PR #393）。
 - [Dove](docs/services/noah-dove.md)（仕事を取ってくる Agent）を追加。応募を暗号の箱に入れ、本人の Mac が 1 回だけ送り、結果を Agent へ返す（作業票 350・351）。設定 `NOAH_DOVE` は閉じたまま。migration 0095 は本番に当てていない。
 - [2026-12-22 の音声メモの設計書](docs/noah/memo-20261222-design.md)と作業票 323〜327 を追加。記録だけで、コードと設定は変えていない（PR #390）。
@@ -92,6 +111,12 @@
 - miiの音声確定後、Mac上のNoah workspaceで海辺の集中タイマーを版管理し、本体にプレビューを返す処理を追加（main 直接反映）。
 
 ## 2026-12-14
+- 03:15 JST、avoado.si の Sites 版402（main `203a931c42f`、PR #359）を公開。LLMタブから相談へ戻る操作を390px・1280pxで確認。承認済みの `0087_noah_forecast_prizes.sql` と `0088_noah_cabins.sql` を含む。空のDBで各2回の定義一致、配備成功、公開前後に取得できた50表の名前の一致を確認。追加6表の本番定義の直接照合は未確認。機能設定は変更なし。
+- みんなの計算に「速い便」を足した（作業票 300、PR #366）: 依頼の速さ `normal`／`express`／`express-wide`、利用者の速い便を先に配る・1 台多く重ねて先にそろった 2 台で合格・上乗せを預かりから払い余りを返す・1 人の幅 5／30。`lib/noah-compute-pool-*.ts`・画面の 3 択と見積もり・`docs/services/noah-compute-pool.md` の節・試験 `tests/noah-compute-pool-express.test.mjs`。切り替え `NOAH_COMPUTE_EXPRESS` は閉。migration `0098_noah_compute_express`（列 2 つを足すだけ）は本番に当てていない。
+- 2026-12-14 23:29 JST、[PR #376](https://github.com/iceiceice999/rock/pull/376) の main `68b32285ce9c8c79f7b1fc7ab337522a0d302eb2` を avoado.si の Sites 419 に公開し、本番D1に `0093_noah_eye.sql` を適用。418版と419版で既存279表の名前の指紋一覧と定義の指紋が一致し、`noah_eye_keys` と `noah_eye_ops` の追加を確認。23:30 JST に `NOAH_EYE_PUBLISH=on` を反映。
+- Eyeの画面分離とブラウザ内編集をavoado.siの417版で公開（PR #374、main 5cec95df236e1af2904c7a127db061e9dd996d41）。390px・1280pxで通常画面、英語の扉、詳細の改名、退出を確認。本番92画面×4条件で表示検査合格。新規migrationなし。0093と編集の本番反映は保留。
+- Eve の精度の記録（作業票 295）: 自分用 Agent のビルドの始まり・出来た・失敗・最初の成果を中身なしで表 `eve_build_events`（移行 0091）に残し、8 週 × 4 つの数と「Eve の穴」を運営の画面に出す。設定 `EVE_BUILD_RECORD` は閉のまま。「会社は、まず Eve で作る」を `docs/services/agent-engineering-rules.md` 17 章・CLAUDE.md・AGENTS.md に（PR #368）。
+- 登録エージェントが本人確認の書類まで預かる「投函口の箱」を追加（作業票 292。設定 `NOAH_IDENTITY_SEAL` は閉、公開鍵のファイルは空）。ブラウザで封をして置くだけの `/api/noah/profile/seal`、表 `0089_noah_identity_seals`（封と、足すだけの渡した記録）、登録を実行する Worker が封を開けて番号と画像を入れる道（`lib/noah-identity-seal*.ts`・`services/noah-registration-browser/seal.mjs`、[PR #370](https://github.com/iceiceice999/rock/pull/370)）。
 - Eye の帯が幅 320〜414px のスマホで、変更の数が出ても画面に収まり「出る」が切れないようにした（数はアイコンの右上に重ね、場所の印もメニューと一緒に縮む。lib/eye/kit-css.ts・scripts/noah-eye-check.mjs・tests/noah-eye.test.mjs、[PR #378](https://github.com/iceiceice999/rock/pull/378)）。
 - Eye のゲスト用ホームと詳細を英語に固定し、退出時に元の言語を使う。案内からカード名の編集と取り消しを試せるようにした。変更一覧に対象・時刻・運営者向けの鍵名を表示（作業票304、[PR #376](https://github.com/iceiceice999/rock/pull/376)）。
 - Eye の編集を、main の画面分離（`/eye`・`/eye/preview`・`/eye/operations`）に加えて `/eye/<普通の住所>`（詳細やほかの頁）でもできるようにし、普通の頁には何が保存されていても出さないようにした（前の印 `noah.eye.on` は消す）。Eye でほかの頁へ移って変えられるようにし（もう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回）、運営者と鍵を持つ人が変更を本番へ公開する段 2 を足した（表 `drizzle-main/0093_noah_eye.sql`・`/api/noah/eye`・`lib/eye/published.ts`。設定 `NOAH_EYE_PUBLISH` は閉、本番 D1 には未適用。作業票 304、[PR #374](https://github.com/iceiceice999/rock/pull/374)）
@@ -170,6 +195,7 @@
 - 本人の答え（18:54）を受けた設計の正本を足した。[Pass・Cabin・Ark・寄港日](docs/noah/pass-cabin-ark-20261213.md)（名前、無料と eSIM の画面、ニューロンの有料の仕組み、寄港日、決済の実費、16% の内訳、証券に当たらない Cabin、こども、たまごとパズル、予測の賞）、[白虎と Eve のキャラクター](docs/noah/byakko-and-eve-character-20261213.md)、[なぜ決めた事を見落としたか](docs/noah/why-a-decision-was-missed-20261213.md)。決定の記録に 16 行（1 行に 1 つの話題。会話だけに残っていた 7 件の補いを含む）。作業票 277〜282。コード・試験・本番は、この変更では変えていない（PR #331）。
 - 「持っている人だけがつなげる」を負けない形にする案の下書きを足した（本人の依頼 15:26 の音声メモ。`docs/noah/drafts/stake-ark-esim-character-20261213.md`）。つなげるために持つ物と値上がりを待って持つ物を分け、生まれた時に持つ物を全部の Agent の束（定期便を受ける権利）にし、会社の利益を eSIM、大きく払う所をキャラクターに置く案。本人への質問 16 件。決定ではない。コード・試験・本番は変えていない（PR は本人の返事の後）。
 - Noah の Agent 詳細で、確認日を端末の時刻帯で表示する処理を初回描画の後に移し、サーバーとの日付の違いで React #418 が出る問題を修正（main へ直接反映）。
+- mii の画像 4 枚の JPG 版を `docs/assets/readme/mail/` に足した（WebP を表示できないメールの読み手でも出るように。元の WebP・PNG は変えていない）。
 - avoado.si Sites の保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - avoado.si Sites の保存版 399（source `d04f7a12926847d41d5795026dc870819b8b83c0`、最新 main `ea48879b0353d352b5d89ac0827bd5443f889657`、tree `35cc16535352d67422be52daabbec092983f1ad3`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - README の Eve の節に「エージェントエンジニアリング」の定義を足した（本人の指示）。定義（つなぎ目と、困りごとが消えた証拠までを設計する技術）、公式、3 つの層、他社の同じ言葉との違い、設計書へのリンク。目次にも 1 つ足した。README は 199 行。`docs/products/eve.md` に記録。実装は変えていない。

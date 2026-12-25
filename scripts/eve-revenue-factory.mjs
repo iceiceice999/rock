@@ -18,6 +18,7 @@ import {
   readCoconalaPublicPage,
   readCoconalaRequest,
 } from '../lib/noah-coconala-pages.ts';
+import { readableVenue } from '../lib/noah-hands.ts';
 import { developmentLeads, draftFromArchive, opportunityType, schemeFor, trial } from './eve-revenue-scheme.mjs';
 import { operationOptions, operationRunner } from './eve-operation.mjs';
 
@@ -102,6 +103,8 @@ function storeResult(root, scheme, result) {
 
 export async function search({ turn = 0, today = day(), read = readCoconalaPublicPage, signal, prepare = schemeFor }) {
   signal.throwIfAborted();
+  // 売り場の表（NOAH_VENUES）で読んでよい所だけ。この道が読めるのは、今はココナラの頁の形だけ。
+  if (!readableVenue('coconala-requests')) throw Error('売り場の表で、読んでよい所ではありません。');
   const board = readCoconalaBoard(await read(COCONALA_BOARD_URL));
   if (!board.length) throw Error('募集一覧の形式を確認できません。');
   const candidates = board.filter(opportunityType);

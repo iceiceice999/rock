@@ -46,12 +46,12 @@ async function fixture(t, { device = true, acks = ACK, entrust = true } = {}) {
   return { ...f, store, cipher, key, addDevice, call, sweep, calls, boxes };
 }
 
-void test('決まり: 読む手は通る・応募は silent・名乗る手と知らない相手は unknown', () => {
+void test('決まり: 読む手は通る・応募は silent・知らない相手への応募は unknown・確かめていない登録は本人に渡す', () => {
   assert.equal(noahHandRule('earn.sources.read', 'coconala-requests', TODAY), 'allowed');
   assert.equal(noahHandRule('earn.proposal.send', 'coconala-requests', TODAY), 'silent');
   assert.equal(noahHandRule('earn.proposal.send', 'crowdworks-jobs', TODAY), 'allowed'); // Noah は送らない。本人が開いて送る
   assert.equal(noahHandRule('earn.proposal.send', 'elsewhere', TODAY), 'unknown');
-  assert.equal(noahHandRule('registration.start', 'test-site', TODAY), 'unknown');
+  assert.equal(noahHandRule('registration.start', 'test-site', TODAY), 'person'); // W-noah-job-fetch-9。前は、いつも unknown
 });
 
 void test('注意に同意していない委任状: rule_silent で箱に 0 行。同意: 1 行で claimed。次の回が来ても claimed のまま', async (t) => {
@@ -66,10 +66,10 @@ void test('注意に同意していない委任状: rule_silent で箱に 0 行�
   await f.round('何も無い回');
   assert.equal(f.calls()[0].state, 'claimed');
   assert.match(f.rt.starts.at(-1).prompt, /結果は後で届きます/);
-  // 読む手は通り、名乗る手は止まったまま。
+  // 読む手は通り、名乗る手は動かずに、本人に渡る。
   await f.round(reply(handLine('earn.sources.read', { source: 'coconala-requests' }), handLine('registration.start', { destination: 'test-site', level: 'contact' })));
   assert.equal(f.rows('noah_hand_calls', "hand = 'earn.sources.read'")[0].state, 'sent');
-  assert.equal(f.rows('noah_hand_calls', "hand = 'registration.start'")[0].reason, 'unverified');
+  assert.equal(f.rows('noah_hand_calls', "hand = 'registration.start'")[0].reason, 'person_only');
 });
 
 void test('渡す中身は、Mac の actionInput と同じ形・同じ SHA-256。表とログに提案文と鍵が平文で無い', async (t) => {
