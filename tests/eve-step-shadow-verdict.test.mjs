@@ -74,6 +74,7 @@ void test('a job without the field makes no priced row, and the shadow does not 
   const w = await world(t);
   await w.history(20);
   await w.start(id(2));
+  w.mark(id(2), {}); // 欄を書く側がいても、結果が無い仕事にする
   await w.deliver(id(2));
   assert.equal(priced(w).filter((r) => r.accepted !== 1).length, 0);
   const { eveLearning, noahRemote } = w.job(id(2));
@@ -95,6 +96,7 @@ void test('a verdict written after the row: calling the hook again fills it in o
   const w = await world(t);
   await w.history(20);
   await w.start(id(4));
+  w.mark(id(4), {}); // 欄を書く側がいても、結果が無い仕事にする
   await w.deliver(id(4));
   const before = w.row(id(4));
   assert.equal(before.accepted, null);
