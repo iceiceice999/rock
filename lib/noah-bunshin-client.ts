@@ -29,6 +29,7 @@ type OwnerView = {
   gates?: {
     topic: BunshinGateTopic; decided: boolean; provisional?: boolean; revision: number;
     decidedReason: 'owner' | 'auto_miss' | null; provisionalReason?: 'owner' | 'auto_miss' | 'auto_undo' | null;
+    early?: boolean; earlyAvailable?: boolean;
   }[];
   given?: GivenQuestion[]; provisionals?: ProvisionalQuestion[];
   state: 'on' | 'resting' | 'frozen'; restReason: string | null; revision: number; minRate: number;

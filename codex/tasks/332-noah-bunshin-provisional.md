@@ -85,3 +85,23 @@ export function bunshinSettle(input: { state: BunshinProvisionalState; revokeUnt
 ## 終わりの記録
 
 328 と同じ。加えて、`docs/services/noah-bunshin.md` に「段階 3 の開け方（本人の手順）」と「2 人で試す手順」（影の運転を始める → 毎日の録音を渡す → 30 件たまったら数を見る）を書く。
+
+## 2026-12-25 足した試験（審議 noah-proxy の W-noah-proxy-6）
+
+`tests/noah-bunshin-revoke-race.test.mjs` に、次を足した。
+
+1. 取り消しと時間切れ（合図・本人の `GET`・聞く人の `GET`）が、期限の 1ms 前・ちょうど・1ms 後に同時に来ても、どの順でも `revoked` に決まる。
+2. 同じ取り消しを、続けて 2 回・同時に 2 回押しても、通るのは 1 回（もう 1 回は 409）。聞く人への知らせも、行の変化も 1 回分。
+3. 時間の後に取り消した事を聞き直すと、7 日以内はモデルを使わず前の行（`revoked`）が返り、8 日後は「前に決めた事です: だめ。」が返る。
+4. 本人が見ていない仮の OK は、時間が過ぎても `unseen` のまま。返事・画面・6 つの言葉のどれも、本人の承認と言わない。
+
+1 の試験で誤りが見つかり、`lib/noah-bunshin-shadow.ts` の `verdict` を直した。時間切れが行の版を 1 つ進めるので、その直前の画面から押した「取り消す」が 409 で捨てられていた。今は、時間切れだけで版が 1 つ進んだ行への `no` を受ける。`ok` は、今までどおり 409（読み直してから押す）。
+
+## 2026-12-25 早く開ける道（審議 noah-proxy の W-noah-proxy-7、R-noah-proxy-07）
+
+当たりの件数がたまる前でも、本人が「取り消せるなら、多分 OK を返してよい」を押すと、`work` と `plan` だけ、仮の OK を開けられる。純関数は `lib/noah-bunshin-early.ts`、試験は `tests/noah-bunshin-early.test.mjs`。
+
+- 開けた理由は、足しの表 `noah_bunshin_gate_openings`（`drizzle/0103_noah_bunshin_scale.sql`）の `opened_by`（`rate`・`owner_early`）に置く。行が無い種類は `rate`。0099 はもう main にあるので、列ではなく別の表にした（仮の決め）。
+- 入口は `gate` に `early: true` を足しただけ（`which: 'provisional'`・`open: true` の時だけ）。3 つの切り替えと本人の設定は、そのまま全部要る。
+- `owner_early` の種類は、戻し方・元に戻せる印があり、その本人の開いている仮の OK が 0 件の時だけ返す（同時に 1 件まで。候補）。数えるのは、本人がまだ答えていない `provisional`・`settled`・`unseen`。割合の道の 3 件は変えない。
+- 本人の取り消し 1 回か「戻せませんでした」1 回で `rate` に戻す。取り消しの時に割合の条件を満たしていれば開けたまま、満たしていなければ閉じる。戻った種類は、早くは開け直せない。

@@ -16,7 +16,7 @@ export const OTHER = 'bunshin-test-asker';
 export const NOW = Date.UTC(2026, 11, 24, 3);
 export const DAY = 86_400_000;
 
-export function bunshinWorld(t, { open = true, replies = [], model = true, answerOpen = false, provisionalOpen = false, operators = [] } = {}) {
+export function bunshinWorld(t, { open = true, replies = [], model = true, answerOpen = false, provisionalOpen = false, operators = [], dailyModelCalls } = {}) {
   const sql = new DatabaseSync(':memory:');
   sql.exec(ddl);
   sql.exec(ddl);
@@ -28,7 +28,7 @@ export function bunshinWorld(t, { open = true, replies = [], model = true, answe
   const prompts = [], notices = [];
   let time = NOW, next = 0, active = OWNER, authCalls = 0, code = 0;
   const service = createNoahBunshinService({
-    open, answerOpen, provisionalOpen,
+    open, answerOpen, provisionalOpen, dailyModelCalls,
     authenticate: async (request) => { authCalls++; return request.headers.get('x-bunshin-test-actor') ?? active; },
     store: createNoahBunshinStore({ db }),
     cipher,

@@ -394,6 +394,8 @@ A さんの答えは、A さんの新しい言葉になります。次に同じ�
 | `noah_bunshin_gates` | 種類ごとの開け閉め |
 | `noah_bunshin_checks` | 1 日 1 問 |
 
+2026-12-25 の追記: `drizzle/0103_noah_bunshin_scale.sql` の `noah_bunshin_gate_openings` に、仮の OK を開けた理由（`rate`＝当たりの割合、`owner_early`＝本人が先に開けた）を置きます。行が無い種類は `rate` です。`owner_early` は作業と順番だけで、同時に開く仮の OK は 1 件まで（候補）、本人が 1 回取り消すと `rate` に戻ります（作業票 332 の追記）。
+
 暗号は、続けて任せる（作業票 290）と同じ作りです。`lib/noah-sns-accounts.ts` の `noahSnsCipher(NOAH_BUNSHIN_KEY, 'noah-bunshin-v1')` を使います。本人ごとに別の鍵になります。暗号でない列に置くのは、番号・時刻・状態・種類・数だけです。文（言葉・質問・戻し方・一言・呼び名）は、暗号の列（`*_cipher`）にだけ置きます。質問と戻し方は、本人の鍵で暗号にします（本人に宛てた物だからです）。聞く人が付けた呼び名だけ、聞く人の鍵で暗号にします。
 
 ### 5.9 入口

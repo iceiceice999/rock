@@ -56,6 +56,7 @@ export default function NoahBunshinSettings() {
   const canSpecify = method === 'own' && Array.from(text.trim()).length >= 8 && Array.from(text.trim()).length <= 300;
   const chosen = audience.filter((id) => active.some((pair) => pair.id === id));
   const disabled = pending || me?.state === 'frozen';
+  const earlyGates = me?.gates?.filter((gate) => gate.earlyAvailable) ?? [];
   const last = me?.lastSource;
   const receipt = status ?? (last ? { key: statusMessage[last.state], count: last.statements, dropped: last.droppedLines } : null);
 
@@ -235,6 +236,15 @@ export default function NoahBunshinSettings() {
                 defaultValue={(me.revokeWindowMs ?? NOAH_BUNSHIN_LIMITS.revokeWindowMs) / NOAH_BUNSHIN_LIMITS.revokeWindowMinMs} /></label>
               <button type="submit" disabled={disabled}>{t('保存')}</button>
             </form>
+            {earlyGates.length > 0 && <div className={styles.fields} data-bunshin-early="">
+              <p>{t('当たりの件数がたまる前でも、「{work}」と「{plan}」だけ、仮の OK を返します。同時に開くのは 1 件までです。あなたが 1 回取り消すと、自動で閉じます。',
+                { work: t(bunshinTopicLabel.work), plan: t(bunshinTopicLabel.plan) })}</p>
+              <button type="button" disabled={disabled} onClick={async () => {
+                for (const gate of earlyGates) {
+                  if (!await send({ action: 'gate', which: 'provisional', topic: gate.topic, revision: gate.revision, open: true, early: true })) break;
+                }
+              }}>{t('取り消せるなら、多分 OK を返してよい')}</button>
+            </div>}
           </>}
           {me.gates?.map((row) => {
             const options = me.provisionalAvailable && bunshinProvisionalTopics.some((topic) => topic === row.topic)
@@ -254,6 +264,7 @@ export default function NoahBunshinSettings() {
                 <p>{t('{hits}／{samples} 件', { hits: formatNumber(rate.hits), samples: formatNumber(rate.samples) })}
                   {missing > 0 ? ' ・ ' + t('あと {n} 件', { n: formatNumber(missing) })
                     : !canOpen ? ' ・ ' + t('当たりの線に届いていません。') : ''}</p>
+                {which === 'provisional' && row.early && <p>{t('あなたが先に開けています。1 回取り消すと、自動で閉じます。')}</p>}
                 {reason === 'auto_miss' && <p>{t('外れが続いたので、閉じました。中身を見てから、開け直してください。')}</p>}
                 {reason === 'auto_undo' && <p>{t('「戻せませんでした」があったので、閉じました。')}</p>}
                 {reason === 'owner' && <p>{t('本人が閉じています。')}</p>}

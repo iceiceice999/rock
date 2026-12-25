@@ -8,6 +8,7 @@ import {
   bunshinStrictestTopic, bunshinTopicOfWords, bunshinTopics, NOAH_BUNSHIN_LIMITS as L,
   type BunshinDecision, type BunshinEvidence, type BunshinGateTopic, type BunshinJudgement, type BunshinTopic, type BunshinVerdict,
 } from './noah-bunshin.ts';
+import { bunshinEarlyBlock, bunshinOpenedEarly, bunshinRateHoldsAfterMiss, NOAH_BUNSHIN_EARLY_OPEN_MAX } from './noah-bunshin-early.ts';
 
 const DAY = 86_400_000;
 const TEN_MINUTES = 600_000;
@@ -19,6 +20,7 @@ const conflict = () => new NoahAgentError('記録が変わりました。読み�
 const missing = () => new NoahAgentError('not_found', 404);
 const length = (text: string) => Array.from(text).length;
 const keyOf = (row: BunshinQuestion) => ({ id: row.id, revision: row.revision, state: row.state });
+const timedOut = (row: BunshinQuestion | null) => (row?.state === 'settled' || row?.state === 'unseen') && row.owner_verdict === null;
 const askOwner = (reason: Extract<BunshinDecision, { kind: 'ask' }>['reason'], evidence: BunshinEvidence[] = []): BunshinDecision =>
   ({ kind: 'ask', reason, evidence });
 const counts = (rows: BunshinQuestion[], now: number) => ({
@@ -45,6 +47,13 @@ export function createBunshinShadow(deps: {
   const questionOf = (row: BunshinQuestion) => cipher.open<string>(row.owner_id, 'question:' + row.id, row.question_cipher);
   const undoOf = (row: BunshinQuestion) => row.undo_cipher
     ? cipher.open<string>(row.owner_id, 'undo:' + row.id, row.undo_cipher) : Promise.resolve(null);
+
+  // 早く開けた印を、割合の道（rate）に書きかえる。印が残っている時だけ通る条件つき。
+  function backToRate(owner: string, topic: BunshinTopic, now: number, puts: BunshinPut[], guards: NonNullable<Parameters<typeof store.atomic>[1]>) {
+    const where = { owner_id: owner, topic, opened_by: 'owner_early' };
+    guards.push({ table: 'gate_openings', where });
+    puts.push({ table: 'gate_openings', where, fields: { opened_by: 'rate', opened_at: now } });
+  }
 
   async function matchPrevious(rows: BunshinQuestion[], text: string) {
     for (const row of rows) {
@@ -98,9 +107,14 @@ export function createBunshinShadow(deps: {
     const gate = bunshinGateTopics.some((topic) => topic === prediction.topic) ? await store.gate(owner.owner_id, prediction.topic as BunshinGateTopic) : null;
     const canProvision = provisionalOpen && owner.answer_decided === 1 && owner.answer_provisional === 1 &&
       gate?.provisional_open === 1 && bunshinProvisionalTopics.some((topic) => topic === prediction.topic);
+    const early = canProvision && bunshinOpenedEarly(await store.opening(owner.owner_id, prediction.topic));
+    const openProvisionals = canProvision ? await store.provisionalCount(owner.owner_id) : 0;
     let actual = judgement ? bunshinDecide({ topic: prediction.topic, judgement, undo, reversibleClaim: reversible,
       decidedOpen: bunshinDecidedOpen({ setting: answerOpen, owner: owner.answer_decided === 1, gate: gate?.decided_open === 1 }),
-      provisionalOpen: canProvision, openProvisionals: canProvision ? await store.provisionalCount(owner.owner_id) : 0 }) : decision;
+      provisionalOpen: canProvision, openProvisionals }) : decision;
+    const blocked = early && actual.kind === 'provisional'
+      ? bunshinEarlyBlock({ topic: prediction.topic, undo, reversibleClaim: reversible, openProvisionals }) : null;
+    if (blocked) actual = askOwner(blocked);
     if ((actual.kind === 'provisional' || (actual.kind === 'decided' && actual.value === 'ok')) &&
       await matchPrevious(await store.revokedQuestions(pairId), text)) actual = askOwner('conflict');
     const baseGuards: NonNullable<Parameters<typeof store.atomic>[1]> = [
@@ -141,7 +155,7 @@ export function createBunshinShadow(deps: {
       ask_expires_at: reply.kind === 'ask' ? now + L.askTtlMs : null, valid_until: reply.kind === 'decided' ? now + L.decidedValidMs : null,
       revoke_until: reply.kind === 'provisional' ? now + owner.revoke_window_ms : null,
     });
-    const capacity = actual.kind === 'provisional' ? store.provisionalCapacity(owner.owner_id, start, start + DAY) : undefined;
+    const capacity = actual.kind === 'provisional' ? store.provisionalCapacity(owner.owner_id, start, start + DAY, early ? NOAH_BUNSHIN_EARLY_OPEN_MAX : undefined) : undefined;
     let added = await store.atomic([{ table: 'questions', fields: { ...fields, ...replyFields(actual) }, guard: capacity }], guards, consistency);
     if (!added && actual.kind === 'provisional') {
       actual = askOwner('busy');
@@ -161,7 +175,7 @@ export function createBunshinShadow(deps: {
     return { id, repeated: false };
   }
 
-  async function verdict(owner: string, id: string, input: Record<string, unknown>, now: number) {
+  async function verdict(owner: string, id: string, input: Record<string, unknown>, now: number): Promise<void> {
     const row = await store.question(id, owner);
     if (!row || row.owner_id !== owner) throw missing();
     const value = input.verdict as BunshinVerdict;
@@ -177,7 +191,9 @@ export function createBunshinShadow(deps: {
     const reviewable = provisional
       ? (pending && row.owner_verdict === null) || (row.state === 'confirmed' && value === 'no')
       : (given || (row.state === 'waiting' && (row.ask_expires_at ?? 0) > now)) && row.owner_verdict === null;
-    if (!reviewable || row.revision !== input.revision) throw conflict();
+    // 時間切れは版を 1 つだけ進める。その直前の画面から押した「取り消す」は、時間切れに負けない（W-noah-proxy-6）。
+    const overTimeout = value === 'no' && timedOut(row) && row.revision - 1 === input.revision;
+    if (!reviewable || (row.revision !== input.revision && !overTimeout)) throw conflict();
     const settings = await store.owner(owner);
     if (!settings || settings.state === 'frozen') throw conflict();
     const key = keyOf(row);
@@ -220,7 +236,12 @@ export function createBunshinShadow(deps: {
       const which = revoked ? 'provisional' : 'decided';
       const correctedOutcomes = (await store.actualOutcomes(owner, row.topic_effective, which, id))
         .map((item) => item.id === id ? 'miss' as const : item.outcome).filter((item) => item !== null);
-      if (bunshinAutoClose(correctedOutcomes)) {
+      // 本人が先に開けた種類は、取り消し 1 回で割合の道に戻す。割合の条件を満たしていなければ、閉じる。
+      const early = revoked && bunshinOpenedEarly(await store.opening(owner, row.topic_effective));
+      const lostEarly = early && !bunshinRateHoldsAfterMiss(
+        await store.rating(owner, row.topic_effective, 'provisional'), row.outcome, settings.min_rate);
+      if (early) backToRate(owner, row.topic_effective, now, puts, guards);
+      if (lostEarly || bunshinAutoClose(correctedOutcomes)) {
         const gate = await store.gate(owner, row.topic_effective as BunshinGateTopic);
         if (gate?.[which === 'provisional' ? 'provisional_open' : 'decided_open']) {
           const where = { owner_id: owner, topic: gate.topic, revision: gate.revision };
@@ -231,7 +252,11 @@ export function createBunshinShadow(deps: {
         }
       }
     }
-    if (!await store.atomic(puts, guards, addStatement ? store.remaining(owner, 1) : undefined)) throw conflict();
+    if (!await store.atomic(puts, guards, addStatement ? store.remaining(owner, 1) : undefined)) {
+      // 読んだ後に時間切れが先に書いた時だけ、読み直して取り消す。次は時間切れの行なので、やり直しは 1 回で終わる。
+      if (revoked && row.state === 'provisional' && timedOut(await store.question(id, owner))) return verdict(owner, id, input, now);
+      throw conflict();
+    }
     if (revoked) await notifyRevoked([row]);
     if (autoClosed) await send(owner, 'bunshin-auto-miss:' + id);
     if (addStatement) await compare(owner, now).catch(() => undefined);
@@ -259,6 +284,7 @@ export function createBunshinShadow(deps: {
         puts.push({ table: 'gates', where: gateWhere, fields: { provisional_open: 0, provisional_closed_reason: 'auto_undo',
           updated_at: now, revision: gate.revision + 1 } });
       }
+      if (bunshinOpenedEarly(await store.opening(row.owner_id, row.topic_effective))) backToRate(row.owner_id, row.topic_effective, now, puts, guards);
     }
     if (!await store.atomic(puts, guards)) throw conflict();
     if (result === 'cannot') await send(row.owner_id, 'bunshin-auto-undo:' + id);
