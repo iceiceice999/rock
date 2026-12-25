@@ -76,7 +76,11 @@ static void paint() {
             bottom="A 常駐  T 集中  Enter Eve";
         } else if (mode==HOME && desk::visible() && !local.test) {
             desk::paint();
+#ifdef NOAH_OWNER_PROTOTYPE
             bottom="R戻 S停再 N次 J試算/読む";
+#else
+            bottom="R戻 S停再 N次 J読む";
+#endif
         } else if (mode==HOME && storage.team.registered && !local.test) {
             const auto &p=storage.team.live;
             char line[64];

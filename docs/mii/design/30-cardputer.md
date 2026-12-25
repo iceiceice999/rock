@@ -40,7 +40,7 @@
 
 `tests/noah-cardputer.test.mjs` が、本体と 2 つの表を突き合わせる。どちらの表にも無いファイルやキーがある時、本体に無い物が表にある時、理由の無い行がある時、「通信しない」の行に通信のコードがある時、「無し」の行に外の会社の接続先がある時に落ちる。
 
-件数の試算を出すのは、`platformio.ini` の旗 `NOAH_OWNER_PROTOTYPE` を付けて作った本体だけ。人に渡す端末は、旗を外して作る。
+件数の試算を出すのは、旗 `NOAH_OWNER_PROTOTYPE` を付けて作った本体だけ。`platformio.ini` の既定のビルドに旗は無く、人に渡す端末は既定の `pio run` で作る。本人の試作機だけ `pio run -e owner` で作る。
 
 <a id="meet"></a>
 
@@ -69,14 +69,17 @@
 
 コードと試験だけで確かめた。実機は動かしていない。
 
+Mac の電源を切って 24 時間の検索と下書き（R-mii-hardware-01・15）は、実機で未確認。
+
 | 決まり | 結果 | 根拠 |
 | --- | --- | --- |
-| R-07 端末だけの機能を作らない | 一部。端末だけの機能が、すれ違いのほかに 6 つ残る: Mac なしの募集の検索と下書き（Web の下書きは Mac の接続プログラムが要る）、内蔵温度の測定、Wi-Fi の電波の変化の通知、手振りの指示、登録の入力を手元で許可・却下する事、画面を閉じても続く繰り返しのタイマー。押して話す・1 回だけのタイマー・終わりの振動は、スマホにもある。6 つを、スマホにも作るか・端末から外すか・例外にするかは、まだ決まっていない | 上の表と、本体のコード。スマホの側は `components/noah-engineering-eve.tsx`、`lib/noah-wish-instant.ts`、`lib/noah-haptics.ts`、`components/noah-coconala-mac.ts` |
-| R-08 4 本の Tower・Hub・表示層の境界 | 設計にある。部品の最終の採用は、実測の後に残っている | [01 mii](../../structure/01-mii.md)、[29 章](29-internal-architecture.md) |
-| R-09 許可・却下・時間切れを分けて残す | コードと試験がある。5 つの答えを別のプロセスまで通し、履歴の区分と、前の許可を使わない事を確かめた | `history.py`、`approvals.py`、`python3 tests/decision.py` |
-| R-10 電源を切った間の仕事 | 一部。公開の見本 1 件だけ。実行先・参加者の照合・結果の取得は別々に記録する。任意の Agent と、2 台とも電源を切った試験は、まだ無い | [電源を切った間の仕事と再取得](#電源を切った間の仕事と再取得2026-12-14)、`tests/mii-offline-trial.test.mjs` |
-| R-11 7 つの区画と、空きの 8 KiB | コードと試験がある。元の 7 つの区画は同じ場所と大きさで、Wi-Fi の設定・実行の番号・受領票は `mii_cloud`（0x41e000、8 KiB）だけに書く | `partitions.csv`、`inbox_store.h`、`tests/noah-cardputer.test.mjs` |
-| R-12 距離計と eSIM は試験だけ | コードと試験がある。距離計は下書きだけを返し、送信も保存もしない。カードの照合は模擬環境で再生し、利用権の証拠にしない | `tests/mii-lidar.test.mjs`、`tests/esim-euicc-replay.test.mjs` |
+| R-07 端末だけの機能を作らない | 一部。端末だけの機能が 6 つ残る（すれ違いは保留で、コードが無い）: Mac なしの募集の検索と下書き（Web の下書きは Mac の接続プログラムが要る）、内蔵温度の測定、Wi-Fi の電波の変化の通知、手振りの指示、登録の入力を手元で許可・却下する事、画面を閉じても続く繰り返しのタイマー。押して話す・1 回だけのタイマー・終わりの振動は、スマホにもある。6 つを、スマホにも作るか・端末から外すか・例外にするかは、まだ決まっていない | 上の表と、本体のコード。スマホの側は `components/noah-engineering-eve.tsx`、`lib/noah-wish-instant.ts`、`lib/noah-haptics.ts`、`components/noah-coconala-mac.ts` |
+| R-08 4 本の Tower・Hub・表示層の境界 | 設計にある。Mac と ESP32-S3 の USB の両方向は、2026-12-12 に実測済み（108 往復・片方向 7,780 バイトで全バイトが一致。今回は測り直していない）。部品の最終の採用の日は、文書にまだ無い（未確認） | [01 mii](../../structure/01-mii.md)、[29 章の 4「実装順と合否の証拠」](29-internal-architecture.md#4-実装順と合否の証拠) |
+| R-09 許可・却下・時間切れを分けて残す | コードと試験がある。5 つの答えを別のプロセスまで通し、履歴の区分と、前の許可を使わない事を確かめた | `history.py`、`approvals.py`、`python3 tests/decision.py`、`tests/mii-hardware-acceptance.test.mjs` |
+| R-10 電源を切った間の仕事 | 一部。公開の見本 1 件だけ。実行先・参加者の照合・結果の取得は別々に記録する。任意の Agent と、2 台とも電源を切った試験は、まだ無い。受領票に「だれが確かめたか」の欄も、まだ無い（`scripts/mii-offline-trial.mjs` の結果には、どこで動いたかと、結果を取れたかはある） | [電源を切った間の仕事と再取得](#電源を切った間の仕事と再取得2026-12-14)、`tests/mii-offline-trial.test.mjs` |
+| R-11 7 つの区画と、空きの 8 KiB | コードと試験がある。元の 7 つの区画は同じ場所と大きさで、Wi-Fi の設定・実行の番号・受領票は `mii_cloud`（0x41e000、8 KiB）だけに書く | `partitions.csv`、`inbox_store.h`、`tests/noah-cardputer.test.mjs`、`tests/mii-hardware-acceptance.test.mjs` |
+| R-12 mii の距離計と eSIM は、試験に限る | コードと試験がある。距離計は下書きだけを返し、送信も保存もしない。カードの照合は模擬環境で再生し、利用権の証拠にしない | `tests/mii-lidar.test.mjs`、`tests/esim-euicc-replay.test.mjs`、`tests/mii-hardware-acceptance.test.mjs` |
+| R-14 距離計で測った値を、発行・本人確認・課金の根拠にしない。端末の eSIM の通信も、今は試験の中だけ | 使った所 0 か所（`tests/mii-hardware-acceptance.test.mjs` が見る）。試験の外で eSIM を使えると書いた文は、語で探した範囲で 0 件（試験なし） | `tests/mii-hardware-acceptance.test.mjs` |
 
 <a id="local-work"></a>
 
@@ -84,7 +87,7 @@
 
 電源がある間は本体が候補の分類、採算の試算、作例や入力した商品の原稿作成を進める。Wi-Fi が使えるときに本体からココナラの公開一覧を取りに行く。読む売り場は、[売り場の表](../../services/noah-earn-venues.md)（`lib/noah-hands.ts` の `NOAH_VENUES`）と同じ行だけ。行は `work.h` にあり、`tests/noah-cardputer.test.mjs` が 2 つのずれを見つける。表が変わったら、行を直して本体を書き込み直す。動いている本体へ表を配る受け口は、まだ無い。本体が読めるのは、公開のページのうち、形を知っている 1 つだけ。応募は本体から送らない。オフラインでは保存済みの作業と本人入力を処理する。実際の契約・納品・入金や他の人の反応は、作業件数からは判断できない。
 
-月70万円の必要件数は本体で計算する。MacからUSBで受け取るのは公開募集の分類と数値に限る。文章の作例と個別見積が必要な開発案件を区別し、開発の参照先はRAMだけに置く。[着金の照合はMacの台帳](../../../codex/tasks/318-eve-monthly-orders.md)を使う。
+本人の試作機（旗つき）だけが、月の目標から要る件数を計算する。MacからUSBで受け取るのは公開募集の分類と数値に限る。文章の作例と個別見積が必要な開発案件を区別し、開発の参照先はRAMだけに置く。[着金の照合はMacの台帳](../../../codex/tasks/318-eve-monthly-orders.md)を使う。
 
 [本体のキーと読み出し方](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#local-work) · [実機記録](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)
 

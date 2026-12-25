@@ -45,7 +45,7 @@ Cardputer ADV 用の常駐処理。最初は停止。ホームの R で仕事画
 
 USBでの読み出しは音声待機などの他のシリアル利用を閉じ、pyserial のある Python で `python3 work_report.py`。Macに登録済みの本体だけを読み、`~/Documents/Eve-Cardputer/Noah-Agents/Cardputer/` の下に日時別で保存する。日本語の入力は `--brief copy` または `--brief social`。名称36バイト、特徴63バイトまで。原稿は個人用のため保存先と本体の取り扱いに注意する。
 
-目標と試算は、本人の試作機だけに出す。`platformio.ini` の `-DNOAH_OWNER_PROTOTYPE=1` がその旗で、人に渡す端末を作る時は外す。旗が無い本体は、試算の画面、概要の目標の行、USBの `WORK PLAN` を出さない。Jは開発候補と原稿の本文だけに使える。
+目標と試算は、本人の試作機だけに出す。旗 `-DNOAH_OWNER_PROTOTYPE=1` は、`platformio.ini` の `owner` だけに付く。本人の試作機は `pio run -e owner`、人に渡す端末は既定の `pio run` で作る。旗が無い本体は、試算の画面と案内、概要の目標の行、USBの `WORK PLAN` を出さない。Jは開発候補と原稿の本文だけに使える。
 
 一覧のJは商品名とコピーを1点8,000円で提案する場合の試算。手数料22%、予備10%、制作確認1,160円/点、営業費3,000円/件、仮の受注率10%を用いる。上の作例単独の仮価格とは条件が違う。赤字や達成分を含む当月の残額は[Macの報告](../../../../../codex/tasks/318-eve-monthly-orders.md)で確認する。作例も試算も入金に含めない。
 
@@ -53,7 +53,7 @@ Macは登録済み本体に、募集種別と公開番号・予算上限・応�
 
 USBの制御は `WORK STATE` で状態、`WORK ON` で検索あり、`WORK LOCAL` で検索なし、`WORK OFF` で停止。`WORK LIST` と `WORK GET 0` ～ `WORK GET 7` は受付番号を照合する。受領番号、利用者情報、Wi-Fi設定を外部へ公開しない。
 
-検査は `c++ -std=c++17 -Itests tests/work.cpp -lz -o /tmp/noah-work-test && /tmp/noah-work-test` と `python3 tests/work_report_test.py`。C++ の検査は `-DNOAH_OWNER_PROTOTYPE=1` を付けた形でも流す。ビルドは `pio run -e esp32s3`。実機での結果と制約は[制作記録](build-log.md)に記す。
+検査は `c++ -std=c++17 -Itests tests/work.cpp -lz -o /tmp/noah-work-test && /tmp/noah-work-test` と `python3 tests/work_report_test.py`。C++ の検査は `-DNOAH_OWNER_PROTOTYPE=1` を付けた形でも流す。ビルドは、人に渡す端末が `pio run`、本人の試作機が `pio run -e owner`。実機での結果と制約は[制作記録](build-log.md)に記す。
 
 ## 3つのローカルAgentを同時に動かす
 
@@ -96,7 +96,7 @@ USBの制御は `WORK STATE` で状態、`WORK ON` で検索あり、`WORK LOCAL
 ## 準備
 
 - 8 MB flash の ESP32-S3、内蔵 USB Serial/JTAG、USBを外しても動く電源が必要。対象の型番、flash容量と既存のパーティションを確認し、元のflash全体をデバイスごとに退避・照合してから書き込む。元のアプリは置き換わる。
-- PlatformIO Core 6.2 と Python 3 + pyserial を使用。このディレクトリで `pio run` を実行する。今回の基板は既存のブートローダーとOTA情報を保持するため一括uploadを使わない。本人が許可した同一基板で旧表・空き領域を照合した初回のみ、esptool 4系の write_flash で `.pio/build/esp32s3/` の partitions.bin を 0x8000、firmware.bin を 0x10000 に書く。以後は同じ表ならアプリだけを更新する。
+- PlatformIO Core 6.2 と Python 3 + pyserial を使用。このディレクトリで、人に渡す端末は `pio run`、本人の試作機は `pio run -e owner` を実行する。今回の基板は既存のブートローダーとOTA情報を保持するため一括uploadを使わない。本人が許可した同一基板で旧表・空き領域を照合した初回のみ、esptool 4系の write_flash で `.pio/build/owner/`（本人の試作機。既定のビルドは `.pio/build/esp32s3/`）の partitions.bin を 0x8000、firmware.bin を 0x10000 に書く。以後は同じ表ならアプリだけを更新する。
 - Mac側で `python3 test.py` を実行すると、C++コンパイラ・Node.js 22.18以降・仮想端末で、接続待機、停止、失敗、再接続、Mac側のプロセス再開、WorkJobへの1回の記録を試す。HTTPの保存先は実際のWorkJob関数を使うメモリ上の試験用サーバー。
 
 ## 使い方

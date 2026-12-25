@@ -140,7 +140,12 @@ void test('a device built without the owner flag never shows or reports the mont
   // 旗が無い時に、コンパイラーへ渡る行だけを残す。
   const handedOver = (text) => text.replace(/^#ifdef NOAH_OWNER_PROTOTYPE\n([\s\S]*?)(?:^#else\n([\s\S]*?))?^#endif\n/gm, (_, owner, other = '') => other);
   assert.match(source('work_runtime.h'), /月目標/);
-  for (const name of sources()) assert.doesNotMatch(handedOver(source(name)), /"[^"\n]*目標[^"\n]*"/, name);
+  assert.match(source('panel.h'), /J試算/);
+  for (const name of sources()) {
+    assert.doesNotMatch(handedOver(source(name)), /"[^"\n]*目標[^"\n]*"/, name);
+    assert.doesNotMatch(handedOver(source(name)), /試算/, name);
+  }
+  assert.match(handedOver(source('panel.h')), /bottom="R戻 S停再 N次 J読む";/);
   assert.match(handedOver(source('work_plan.h')), /constexpr bool ownerTrial=false;/);
   // 試算の画面・USB の返事は、どれも旗の後ろにある。J は nextScenario だけで進む。
   const runtime = source('work_runtime.h');
@@ -150,8 +155,13 @@ void test('a device built without the owner flag never shows or reports the mont
   assert.match(guarded[1], /ownerTrial && page<0 && scenario\)/);
   assert.equal(runtime.match(/\bplan\(/g)?.length, 2);
   assert.deepEqual([...runtime.matchAll(/\bscenario=(?!=)([^;]+);/g)].map((match) => match[1]).filter((value) => !/^[04]$/.test(value)), ['nextScenario(scenario,review.id)']);
-  // 今ある本人の試作機のビルドには、旗が付いている。
-  assert.match(readFileSync(new URL('platformio.ini', LITE), 'utf8'), /^build_flags = .*-DNOAH_OWNER_PROTOTYPE=1\b/m);
+  // 旗は、本人の試作機のビルド（owner）だけに付く。何も選ばない pio run は、旗の無いビルドになる。
+  const ini = readFileSync(new URL('platformio.ini', LITE), 'utf8').replace(/^;.*\n/gm, '');
+  const sections = Object.fromEntries(ini.split(/^(?=\[)/m).filter((part) => part.trim()).map((part) => [part.match(/^\[([^\]]+)\]/)[1], part]));
+  assert.match(sections.platformio, /^default_envs = esp32s3$/m);
+  assert.deepEqual(Object.keys(sections).filter((name) => sections[name].includes('NOAH_OWNER_PROTOTYPE')), ['env:owner']);
+  assert.match(sections['env:owner'], /^extends = env:esp32s3$/m);
+  assert.match(sections['env:owner'], /^build_flags = \$\{env:esp32s3\.build_flags\} -DNOAH_OWNER_PROTOTYPE=1$/m);
 });
 
 void test('the seven original partitions stay, and device settings use only the free 8 KiB', () => {
