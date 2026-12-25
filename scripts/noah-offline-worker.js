@@ -37,15 +37,27 @@ self.addEventListener('fetch', (event) => {
   ));
 });
 
-// ロック画面に相談の種類、名前や入力内容を出さない。開く先は常に自分の受信箱。
+// 合図には中身が無い。いま鳴らした任せ方の記録があるかを、本人の Noah に聞く。読めない・遅い（3 秒。候補）・閉じている時は、偽。
+// 10 分（候補）より前に鳴らした物と、鳴らさないまま 24 時間（候補。鳴らし直しの窓）を過ぎた物は、この合図の物とみなさない。
+async function trustNews() {
+  try {
+    const response = await fetch('/api/noah/trust', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const view = response.ok ? await response.json() : null;
+    return view?.open === true && view.recent.some(row => !row.quiet && (row.notifiedAt === null ? Date.now() - row.createdAt < 86_400_000 : Date.now() - row.notifiedAt < 600_000));
+  } catch { return false; }
+}
+
+// ロック画面に相談の種類、名前や入力内容を出さない。開く先は自分の受信箱か、任せ方の節の 2 つだけ。
 self.addEventListener('push', (event) => {
-  event.waitUntil(self.registration.showNotification('Noah', {
+  event.waitUntil(trustNews().then(trust => self.registration.showNotification('Noah', {
     body: '確認できる更新があります。Noahを開いて確認してください。',
     tag: 'noah-work-update',
     renotify: true,
-  }));
+    ...(trust ? { data: { trust: true } } : {}),
+  })));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(self.clients.openWindow(new URL('/noah/activity', self.location.origin).href));
+  const path = event.notification.data?.trust === true ? '/noah/preferences#noah-trust-title' : '/noah/activity';
+  event.waitUntil(self.clients.openWindow(new URL(path, self.location.origin).href));
 });

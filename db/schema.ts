@@ -3217,6 +3217,15 @@ export const noahLinkPageStats = sqliteTable('noah_link_page_stats', {
   check('noah_link_page_stats_item', sql`length(${t.item}) BETWEEN 1 AND 300`),
   check('noah_link_page_stats_count', sql`${t.count} >= 0`),
 ]);
+// リンクのページから来た依頼を 1 回だけ数えるための指紋（DDL は drizzle/0107_noah_link_page_uses.sql）。使った人・ページ・Agent の番号は置かない。
+export const noahLinkPageUses = sqliteTable('noah_link_page_uses', {
+  useHash: text('use_hash').primaryKey().notNull(),
+  day: text('day').notNull(),
+}, t => [
+  index('noah_link_page_uses_day').on(t.day),
+  check('noah_link_page_uses_hash', sql`length(${t.useHash}) = 64`),
+  check('noah_link_page_uses_day_shape', sql`length(${t.day}) = 10`),
+]);
 
 // Public operational evidence for catalog projects; never includes owner or task content.
 export const noahAgentAvailability = sqliteTable('noah_agent_availability', {
@@ -4458,6 +4467,7 @@ export const noahTrustSettings = sqliteTable('noah_trust_settings', {
   capMinor: integer('cap_minor'),
   revision: integer('revision').notNull().default(1),
   updatedAt: integer('updated_at').notNull(),
+  quiet: integer('quiet').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.category] })]);
 
 export const noahTrustRequests = sqliteTable('noah_trust_requests', {
@@ -4479,12 +4489,23 @@ export const noahTrustRequests = sqliteTable('noah_trust_requests', {
   decidedAt: integer('decided_at'),
   usedAt: integer('used_at'),
   revision: integer('revision').notNull().default(1),
+  quiet: integer('quiet').notNull().default(0),
+  notifiedAt: integer('notified_at'),
 }, (t) => [
   uniqueIndex('noah_trust_requests_owner_action').on(t.ownerId, t.actionKey),
   index('noah_trust_requests_owner_state').on(t.ownerId, t.state, t.createdAt),
   index('noah_trust_requests_owner_created').on(t.ownerId, t.createdAt),
   index('noah_trust_requests_kind_created').on(t.kind, t.createdAt),
+  index('noah_trust_requests_unrung').on(t.createdAt).where(sql`notified_at IS NULL AND quiet = 0`),
 ]);
+
+// 「ほか n 件」のまとめを送り終えた本人と日。DDL は drizzle/0103_noah_trust_notify.sql。
+export const noahTrustDigests = sqliteTable('noah_trust_digests', {
+  ownerId: text('owner_id').notNull(),
+  day: text('day').notNull(),
+  moreCount: integer('more_count').notNull(),
+  sentAt: integer('sent_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.day] })]);
 
 // Eye（共通の管理者画面）の段 2。押して変えた物を本番へ出す（作業票 304）。DDL は drizzle/0093_noah_eye.sql。行は消さず、state を変えるだけ。鍵そのものは入れない。
 export const noahEyeKeys = sqliteTable('noah_eye_keys', {
@@ -4522,6 +4543,30 @@ export const noahEyeOps = sqliteTable('noah_eye_ops', {
   index('noah_eye_ops_page_state').on(t.page, t.state, t.createdAt),
   index('noah_eye_ops_key_created').on(t.keyId, t.createdAt),
   index('noah_eye_ops_state_created').on(t.state, t.createdAt),
+]);
+// Eye で変えたカードのアイコン（W-noah-eye-5）。noah_eye_ops の type は 7 つに限っているので、足した表に入れる。DDL は drizzle/0105_noah_eye_icons.sql。
+export const noahEyeIcons = sqliteTable('noah_eye_icons', {
+  id: text('id').primaryKey().notNull(),
+  clientId: text('client_id').notNull(),
+  page: text('page').notNull(),
+  partKey: text('part_key').notNull(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  src: text('src').notNull(),
+  value: text('value').notNull(),
+  beforeValue: text('before_value'),
+  state: text('state').notNull(),
+  author: text('author').notNull(),
+  authorId: text('author_id'),
+  keyId: text('key_id').references(() => noahEyeKeys.id),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+}, (t) => [
+  uniqueIndex('noah_eye_icons_owner_client').on(t.authorId, t.clientId).where(sql`${t.author} = 'owner'`),
+  uniqueIndex('noah_eye_icons_key_client').on(t.keyId, t.clientId).where(sql`${t.author} = 'key'`),
+  index('noah_eye_icons_key_created').on(t.keyId, t.createdAt),
+  index('noah_eye_icons_state_created').on(t.state, t.createdAt),
 ]);
 
 // Agent の「手」（委任状・手の記録・ブレーキ・手を持つ実行。作業票 293）。DDL は drizzle/0094_noah_hands.sql（消せない・書き換えられない守りは trigger）。
@@ -5019,4 +5064,63 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   index('noah_reward_lens_owner_idx').on(t.ownerId, t.id),
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
+]);
+
+// 友だちの紹介（W-noah-launch-6）。DDL は drizzle/0104_noah_referrals.sql。
+export const noahReferralCodes = sqliteTable('noah_referral_codes', {
+  ownerId: text('owner_id').primaryKey().notNull(),
+  code: text('code').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  check('noah_referral_codes_owner', sql`length(${t.ownerId}) BETWEEN 1 AND 256`),
+  check('noah_referral_codes_code', sql`length(${t.code}) = 10`),
+]);
+
+export const noahReferralLinks = sqliteTable('noah_referral_links', {
+  referredId: text('referred_id').primaryKey().notNull(),
+  referrerId: text('referrer_id').notNull().references(() => noahReferralCodes.ownerId),
+  linkedAt: integer('linked_at').notNull(),
+}, (t) => [
+  index('noah_referral_links_referrer').on(t.referrerId, t.linkedAt),
+  check('noah_referral_links_referred', sql`length(${t.referredId}) BETWEEN 1 AND 256`),
+  check('noah_referral_links_self', sql`${t.referredId} <> ${t.referrerId}`),
+]);
+
+export const noahReferralRewards = sqliteTable('noah_referral_rewards', {
+  id: text('id').primaryKey().notNull(),
+  referredId: text('referred_id').notNull().references(() => noahReferralLinks.referredId),
+  side: text('side').notNull(),
+  ownerId: text('owner_id').notNull(),
+  lineDigest: text('line_digest'),
+  month: text('month').notNull(),
+  points: integer('points').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_referral_rewards_once').on(t.referredId, t.side),
+  uniqueIndex('noah_referral_rewards_line').on(t.lineDigest).where(sql`${t.lineDigest} IS NOT NULL`),
+  index('noah_referral_rewards_owner').on(t.ownerId, t.side, t.month),
+  check('noah_referral_rewards_id', sql`length(${t.id}) = 36`),
+  check('noah_referral_rewards_side', sql`${t.side} IN ('referred', 'referrer')`),
+  check('noah_referral_rewards_line_length', sql`${t.lineDigest} IS NULL OR length(${t.lineDigest}) = 64`),
+  check('noah_referral_rewards_month', sql`length(${t.month}) = 7`),
+  check('noah_referral_rewards_points', sql`${t.points} >= 0`),
+  check('noah_referral_rewards_line_side', sql`(${t.side} = 'referred') = (${t.lineDigest} IS NOT NULL)`),
+  check('noah_referral_rewards_referred', sql`${t.side} = 'referrer' OR (${t.ownerId} = ${t.referredId} AND ${t.points} > 0)`),
+]);
+
+// 管理者用の Agent の段（W-noah-eye-9）。行が無ければ「自分たちだけ」。1 段につき 1 行で、書き換えない。DDL は drizzle/0106_noah_agent_stages.sql。
+export const noahAgentStages = sqliteTable('noah_agent_stages', {
+  agentId: text('agent_id').notNull(),
+  stage: text('stage').notNull(),
+  listingKey: text('listing_key'),
+  raisedBy: text('raised_by').notNull(),
+  raisedAt: integer('raised_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.agentId, t.stage] }),
+  check('noah_agent_stages_agent', sql`length(${t.agentId}) BETWEEN 1 AND 80`),
+  check('noah_agent_stages_stage', sql`${t.stage} IN ('invited','public')`),
+  check('noah_agent_stages_listing', sql`${t.listingKey} IS NULL OR length(${t.listingKey}) BETWEEN 1 AND 300`),
+  check('noah_agent_stages_raised_by', sql`length(${t.raisedBy}) = 73`),
+  check('noah_agent_stages_raised_at', sql`${t.raisedAt} > 0`),
+  check('noah_agent_stages_listing_stage', sql`(${t.stage} = 'public') = (${t.listingKey} IS NOT NULL)`),
 ]);

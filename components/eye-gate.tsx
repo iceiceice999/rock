@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { EYE_PUBLISH_META, clearEyeDoorSeen, clearEyeState, clearLegacyEyeFlag, eyeDecision, eyeDoorSeen, eyeHref, eyeKeyFromSearch, eyeNormalHref, eyeUrlWithoutKey, isEyeHome, isEyePath, markEyeDoorSeen, readEyeKey, readEyeState, writeEyeKey, writeEyeState, type EyeAudience } from '@/lib/eye/flag';
+import { EYE_PUBLISH_META, clearEyeDoorSeen, clearEyeState, clearLegacyEyeFlag, eyeDecision, eyeDoorSeen, eyeFreshCache, eyeHref, eyeKeyFromSearch, eyeNormalHref, eyeUrlWithoutKey, isEyeHome, isEyePath, markEyeDoorSeen, readEyeKey, readEyeState, writeEyeKey, writeEyeState, type EyeAudience } from '@/lib/eye/flag';
 
 /** 本体の操作口（lib/eye/start.ts の EyeController と同じ形。型だけ。値として import しない）。 */
 type EyeController = { audience: EyeAudience; navigated(path: string): void; stop(): void };
@@ -104,7 +104,8 @@ export default function EyeGate() {
     const read = () => {
       if (document.hidden) return;
       const current = ++sequence;
-      void fetch('/api/noah/eye?path=' + encodeURIComponent(path), { credentials: 'omit', cache: 'no-store' })
+      // 普通は、サーバーの「30 秒持ってよい」のとおり。公開した本人のブラウザだけ、公開のすぐ後は新しく読む。
+      void fetch('/api/noah/eye?path=' + encodeURIComponent(path), { credentials: 'omit', cache: eyeFreshCache() })
       .then(response => (response.ok ? response.json() : null))
       .then(async (value: unknown) => {
         const body = value as { ops?: unknown[] } | null;

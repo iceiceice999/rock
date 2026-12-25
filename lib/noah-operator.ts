@@ -5,7 +5,7 @@
  * その本人が、サーバーに登録した運営者（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWER_OWNER_SCOPES）である時だけ真。
  * ブラウザだけの仮の本人（noah-browser:）は、運営者にならない。
  */
-import { noahReviewerAccess } from './noah-reviewer';
+import { noahReviewerAccess } from './noah-reviewer.ts';
 
 export type NoahOperatorConfig = { NOAH_REVIEWER_USER_IDS?: string; NOAH_REVIEWER_OWNER_SCOPES?: string };
 

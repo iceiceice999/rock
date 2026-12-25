@@ -7,6 +7,7 @@ import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
+import * as profileUnlocks from '../../../lib/noah-profile-unlocks.ts';
 import * as earningVenues from '../../../lib/noah-earning-venues.ts';
 import * as noahAllowance from '../../../lib/noah-allowance.ts';
 import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
@@ -27,6 +28,7 @@ import * as pinScene from '../../../lib/noah-pin-scene.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
 import * as readyView from '../../../lib/noah-ready-view.ts';
 import * as navigation from '../../../lib/noah-navigation.ts';
+import * as linkVia from '../../../lib/noah-link-via.ts';
 import * as detailShare from '../../../lib/noah-detail-share.ts';
 import * as featuredCards from '../../../lib/noah-featured-cards.ts';
 import * as publicOrigin from '../../../lib/noah-public-origin.ts';
@@ -142,7 +144,7 @@ export function screen(options = {}) {
     console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
     performance: { now: () => clock - startTime },
-    crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}` },
+    crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`, getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
     fetch: async (url, init = {}) => {
       const request = { url: String(url), method: init.method ?? 'GET', headers: { ...init.headers }, body: init.body ? JSON.parse(init.body) : undefined };
       calls.push(request);
@@ -154,6 +156,7 @@ export function screen(options = {}) {
           ok: (reply.status ?? 200) < 400,
           headers: new Headers(reply.headers),
           json: async () => structuredClone(reply.body ?? {}),
+          arrayBuffer: async () => new Uint8Array(reply.bytes ?? []).slice().buffer,
           body: { cancel: async () => undefined },
         };
       } finally { inflight--; }
@@ -274,6 +277,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/noah-hands') return noahHands;
+      if (id === '@/lib/noah-profile-unlocks') return profileUnlocks;
       if (id === '@/lib/noah-earning-venues') return earningVenues;
       if (id === '@/lib/noah-allowance') return noahAllowance;
       if (id === '@/lib/noah-form') return noahform;
@@ -346,6 +350,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
       if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
+      if (id === '@/lib/noah-link-via') return linkVia;
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;

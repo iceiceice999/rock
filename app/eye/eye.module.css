@@ -69,3 +69,21 @@
   display: block;
   margin-top: 36px;
 }
+.group {
+  font-size: 15px;
+  font-weight: 600;
+  color: #b4b4bb;
+  margin: 48px 0 0;
+}
+.notice {
+  border: 1px solid #38383c;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 0 0 28px;
+}
+.notice ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: #b4b4bb;
+  font-size: 14px;
+}

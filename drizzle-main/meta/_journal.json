@@ -561,6 +561,41 @@
       "when": 4102444800072,
       "tag": "0102_noah_income_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "6",
+      "when": 4102444800073,
+      "tag": "0103_noah_trust_notify",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 4102444800074,
+      "tag": "0104_noah_referrals",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 4102444800075,
+      "tag": "0105_noah_eye_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "6",
+      "when": 4102444800076,
+      "tag": "0106_noah_agent_stages",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "6",
+      "when": 4102444800077,
+      "tag": "0107_noah_link_page_uses",
+      "breakpoints": true
     }
   ]
 }

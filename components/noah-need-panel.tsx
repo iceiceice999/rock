@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { noahNeedRun, type NoahNeedEngineResult } from '@/lib/noah-need-engine';
-import { noahCardProfiles, type NoahCardProfile } from '@/lib/noah-need-route';
+import { NOAH_NEED_DEEP_HREF, noahCardProfiles, type NoahCardProfile } from '@/lib/noah-need-route';
 import { NOAH_CARD_ROLE_LABEL } from '@/lib/noah-need-concepts';
 import { noahHashEmbedder } from '@/lib/noah-need-embed';
 import { noahNeedWorkerEmbedder } from '@/lib/noah-need-model';
@@ -165,6 +165,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
           {route.steps.map((step, index) => <li key={`${route.frameId}-${step.role}-${index}`}>
             {NOAH_CARD_ROLE_LABEL[step.role]}：{step.key ? <a href={noahReadyDetailHref(step.key)}>{step.name ?? '道具を見る'}</a> : step.owner ? 'あなたが押す' : step.build ? 'Eveが試運転' : '準備中'}
           </li>)}
+          {route.deep && <li>調べる：<a href={NOAH_NEED_DEEP_HREF}>検索に出ない所から探す</a></li>}
         </ul>
         <div className={styles.actions}>
           {route.tier === 'maybe' && <button type="button" className={styles.try} onClick={() => void confirmRoute(route)}>はい</button>}
@@ -184,6 +185,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
       </dl>
       {result.gaps[0].sensitive ? <p>最近の様子に合う道は、まだありません。</p> : result.gaps[0].replay.sentence && <p>{result.gaps[0].replay.sentence}</p>}
       {!result.gaps[0].sensitive && result.gaps[0].replay.baseline && result.gaps[0].replay.best && result.gaps[0].replay.baseline.cron !== result.gaps[0].replay.best.cron && <p className={styles.note}>初めの案（{result.gaps[0].replay.baseline.label}）では、{result.gaps[0].replay.occurrences}回のうち{result.gaps[0].replay.baseline.covered}回でした。</p>}
+      {result.routes.find(item => item.frame.id === result.gaps[0].frameId)?.route.deep && <p>調べれば済みそうな時は、<a href={NOAH_NEED_DEEP_HREF}>検索に出ない所から探す</a>事もできます。</p>}
       <p>あなたが直して送る時だけ、Eveに試運転を頼みます。過去の入力文や端末の印は送りません。</p>
       <textarea aria-label="Eveに頼む文" maxLength={200} value={brief} onChange={event => setBrief(event.target.value)} />
       <footer>

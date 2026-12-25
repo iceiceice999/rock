@@ -10,6 +10,7 @@ import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type No
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
+import { NOAH_HAND_LEDGER, plannedHands } from './noah-hands.ts';
 import type { WorkJob } from './workflow.ts';
 import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
 import { eveBuildHands, eveBuildTracked, type EveBuildRecorder } from './eve-build-record.ts';
@@ -146,6 +147,8 @@ export function createNoahPersonalAgentsApi(deps: {
       if (!request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 22000)));
       if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel','mcpAskId','runModel', ...(deps.oneTapOpen ? ['oneTap', 'trialJobId'] : [])].includes(k)) || (body.oneTap !== undefined && body.oneTap !== true) || (body.trialJobId !== undefined && (!body.oneTap || !noahCloudId(body.trialJobId)))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
+      const planned = plannedHands(body.plan?.hands);
+      if (planned.length) throw new NoahAgentError(`まだ使えない手（予定）が入っているので、作れません: ${planned.map(h => NOAH_HAND_LEDGER[h].label).join('・')}`);
       const plan = evePersonalPlan(body.plan);
       if (!plan || (plan.hands && !deps.handsOpen)) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
       const runModel = body.runModel;

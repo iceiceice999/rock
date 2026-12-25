@@ -69,6 +69,7 @@ export const NOAH_HANDS_MESSAGES = {
   '応募を送る': ['Send a proposal', '发送应征', '응모 보내기', 'Enviar una propuesta', 'إرسال عرض'],
   '返信を送る': ['Send a reply', '发送回复', '답장 보내기', 'Enviar una respuesta', 'إرسال رد'],
   '納品する': ['Deliver', '交付', '납품하기', 'Entregar', 'التسليم'],
+  '予定（まだ使えません）': ['Planned (not usable yet)', '计划中（还不能使用）', '예정(아직 사용할 수 없음)', 'Previsto (aún no se puede usar)', 'مخطط لها (لا يمكن استخدامها بعد)'],
   '入金を読み戻す': ['Read back payments', '读取入账', '입금 확인하기', 'Comprobar los cobros', 'قراءة المدفوعات'],
   '範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。': [
     'Inside the scope, it goes ahead without asking. You are told when something is handed over and when it stops. You can stop it at any time. What has been sent cannot be taken back.',
@@ -94,4 +95,5 @@ export const NOAH_HANDS_MESSAGES = {
     'هذا التسجيل تقوم به بنفسك. الحقول المعبأة من بيانات تسجيلك: {fields}',
   ],
   '登録の画面を開く': ['Open the sign-up screen', '打开注册页面', '등록 화면 열기', 'Abrir la pantalla de registro', 'فتح شاشة التسجيل'],
+  '登録情報の保存と再利用の同意': ['Consent to store and reuse your details', '同意保存并复用登记信息', '등록 정보 저장·재사용 동의', 'Consentimiento para guardar y reutilizar tus datos', 'الموافقة على حفظ بياناتك وإعادة استخدامها'],
 } as const;

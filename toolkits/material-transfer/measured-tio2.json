@@ -1,0 +1,22 @@
+{
+  "title": "Intrinsic Temporal Behavior of Titanium Oxide Memristors for Neuromorphic Systems: Raw dataset",
+  "author": "Alexander-Hanyu Wang",
+  "doi": "10.5281/zenodo.6539492",
+  "license": "CC BY 4.0",
+  "file": "Pt.TiO.Au Raw 4v_v1.0.csv",
+  "sha256": "c385b516238bccafb8a84ff3dca9c447ad860684bfb962914334c24ad128d669",
+  "changes": "3 素子の抵抗から、パルス列の直前を基準にした電導度の変化率を求め、平均して小数 5 桁に丸めた。+4 V は 0 番、−4 V は 100 番の読み値を基準にした。信号幅 1・4・16 は、10 ms の同じパルスを続けて当てた回数。0 はパルス無しで、定義により変化 0。使った列は Device 1・Device 2・Device 3。式は、電導度 G = 1 / 抵抗、変化率 = (G_n − G_基準) / G_基準 を 3 素子で平均。+4 V は読み値 1・4・16 番、−4 V は 101・104・116 番。2026-12-25 に、sha256 が同じ元のファイルから計算し直して、6 つの値が一致した。",
+  "missing": "32刻み後の値（after32）は、元のデータに無い。補っていない。",
+  "table": {
+    "drive": [-1, 0, 1],
+    "1": {
+      "initial": [-0.16315, 0, 0.15922]
+    },
+    "4": {
+      "initial": [-0.20169, 0, 0.19482]
+    },
+    "16": {
+      "initial": [-0.24439, 0, 0.2442]
+    }
+  }
+}

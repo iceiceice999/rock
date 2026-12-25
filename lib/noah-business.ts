@@ -310,7 +310,46 @@ export const NOAH_GIG_MARKETS = ['coconala', 'lancers', 'crowdworks', 'fiverr'] 
 export const NOAH_GIG_SKILLS = [
   ['writing', '記事・文章'], ['translation', '翻訳（日英）'], ['logo', 'ロゴ'], ['illustration', 'イラスト'], ['video-edit', '動画の編集'], ['thumbnail', 'サムネイル'],
   ['data-entry', 'データ入力・整理'], ['web', 'サイト制作'], ['app', 'アプリ制作'], ['ai-setup', 'AI の導入支援'], ['research', '調べ物・資料'], ['fortune-reading', '占い'],
+  // 2026-12-25 に足した 4 つ（R-noah-side-hustle-02・03）。出すのは、NOAH_GIG_BASIS に公式の根拠がある売り場だけ。
+  ['photo-edit', '写真の加工・修復'], ['bgm', 'BGM・効果音'], ['narration', 'ナレーション（合成の声）'], ['resume', '履歴書・職務経歴書の添削'],
 ] as const;
+const read1225 = (text: string, source: string): NoahBasis => ({ text, source, checkedOn: '2026-12-25' });
+const COCONALA_CATEGORIES = 'https://coconala.com/categories';
+const COCONALA_AI = 'https://help.coconala.com/hc/ja/articles/48479864968729';
+const COCONALA_AI_SOUND = read1225('AI音楽・ナレーション生成（「生成AI活用・開発・制作カテゴリ」の中）', 'https://coconala.com/news/1352');
+const LANCERS_AI = 'https://info.lancers.jp/34761';
+const CROWDWORKS_SOUND = read1225('変更前「音楽・音響・BGM」 → 変更後「音楽・音響・ナレーション」', 'https://blog.crowdworks.jp/?p=4564');
+const CROWDWORKS_AI = read1225('禁止しておらず、受発注者間の取り決めに委ねております。', 'https://blog.crowdworks.jp/archives/5811/');
+const FIVERR_CATEGORIES = 'https://www.fiverr.com/categories';
+const FIVERR_AI = read1225('Fiverr permits the use of AI across all service categories.', 'https://help.fiverr.com/hc/en-us/articles/34998793899665-Using-AI-on-Fiverr-Guidelines-for-freelancers-and-clients');
+/**
+ * 後から足した技能の根拠（R-noah-side-hustle-02）。技能 → 売り場 → その仕事の区分がある事と、AI を使ってよい事の公式の文。
+ * ここに技能がある時、根拠の無い売り場の設計図は作らない（確かめられない組は足さない）。ここに無い技能は、この表ができる前からある物。
+ */
+export const NOAH_GIG_BASIS: Readonly<Record<string, Partial<Record<(typeof NOAH_GIG_MARKETS)[number], readonly NoahBasis[]>>>> = {
+  'photo-edit': {
+    coconala: [read1225('写真加工・画像編集', COCONALA_CATEGORIES), read1225('AIにより生成した写真画像', COCONALA_AI)],
+    lancers: [read1225('AI写真・画像加工', LANCERS_AI)],
+    crowdworks: [read1225('写真加工・写真編集', 'https://crowdworks.jp/public/employees/category/79'), CROWDWORKS_AI],
+    fiverr: [read1225('Photo Restoration', FIVERR_CATEGORIES), FIVERR_AI],
+  },
+  bgm: {
+    coconala: [COCONALA_AI_SOUND],
+    lancers: [read1225('AI音楽・効果音生成', LANCERS_AI)],
+    crowdworks: [CROWDWORKS_SOUND, CROWDWORKS_AI],
+    fiverr: [read1225('Music Production', FIVERR_CATEGORIES), FIVERR_AI],
+  },
+  narration: {
+    coconala: [COCONALA_AI_SOUND],
+    lancers: [read1225('AIナレーション・音声合成・多言語吹替', LANCERS_AI)],
+    crowdworks: [CROWDWORKS_SOUND, CROWDWORKS_AI],
+    fiverr: [read1225('Voice Over', FIVERR_CATEGORIES), FIVERR_AI, read1225('Do not offer or request the use of a voice that you do not have the right to use.', 'https://help.fiverr.com/hc/en-us/articles/17240598194321-AI-services-guidelines')],
+  },
+  // ランサーズとクラウドワークスは、公式の区分を読めなかったので入れない。ココナラは、区分はあるが、履歴書の添削に AI を使ってよいと読める文を確かめていないので入れない。
+  resume: {
+    fiverr: [read1225('Resume Writing', FIVERR_CATEGORIES), FIVERR_AI],
+  },
+};
 /** デジタル商品の売り場と、扱う物。 */
 export const NOAH_DIGITAL_MARKETS = ['note', 'brain', 'gumroad', 'booth', 'pixta', 'adobe-stock', 'line-creators', 'udemy', 'amazon-kdp'] as const;
 export const NOAH_DIGITAL_TOPICS = [
@@ -415,6 +454,8 @@ export type NoahBlueprint = {
   money: NoahMoneyRoute;
   /** 実際に稼げている事例（出典付き。task 122 の 2 段目で集める。ここでは空から始める）。 */
   evidence: { url: string; claim: string; checkedAt: number }[];
+  /** その売り場でできると確かめた公式の文（NOAH_GIG_BASIS。2026-12-25 以後に足した受注の技能は必ず持つ）。 */
+  basis?: readonly NoahBasis[];
 };
 
 // ---------------------------------------------------------------------------
@@ -637,7 +678,7 @@ export function noahBlueprints(): NoahBlueprint[] {
       publishStep(channel, [checked, 'apply', `signup:${channel.account}`], NOAH_STEP_WAITS.publishAffiliate), ...measure([`publish:${channel.id}`]),
     ] });
   }
-  for (const market of NOAH_GIG_MARKETS) for (const [skill, label] of NOAH_GIG_SKILLS) push({ id: `gig:${skill}:${market}`, model: 'gig', label: `${label}の受注 × ${ACCOUNT.get(market)!.label}`, finance: false, steps: [
+  for (const market of NOAH_GIG_MARKETS) for (const [skill, label] of NOAH_GIG_SKILLS) if (!NOAH_GIG_BASIS[skill] || NOAH_GIG_BASIS[skill][market]?.length) push({ id: `gig:${skill}:${market}`, model: 'gig', label: `${label}の受注 × ${ACCOUNT.get(market)!.label}`, finance: false, ...(NOAH_GIG_BASIS[skill] ? { basis: NOAH_GIG_BASIS[skill][market] } : {}), steps: [
     ...signUp(market),
     step('listing', '出品ページを作る', 'auto', { capability: 'content.script', after: [], waitNote: NOAH_STEP_WAITS.draft, flow: nodeFlow(['サービス内容・価格・納期'], ['出品ページ']) }), step('listing-image', '出品の画像を作る', 'auto', { capability: 'content.image', after: ['listing'], flow: nodeFlow(['出品ページ'], ['出品画像'], { dataFrom: [{ from: 'listing', material: '出品ページ' }] }) }),
     step('publish', '出品する', 'tap', { capability: 'publish.listing', account: market, reason: '出品の公開は売り場の画面で本人が押す', after: [`signup:${market}`, 'listing', 'listing-image'], flow: nodeFlow(['出品ページ', '出品画像', '販売先アカウント'], ['公開中の出品'], { dataFrom: [{ from: 'listing', material: '出品ページ' }, { from: 'listing-image', material: '出品画像' }] }) }),
@@ -919,6 +960,7 @@ export const NOAH_TOUCH_WHY_LABELS: Readonly<Record<NoahTouchWhy, string>> = { r
 /** 工程に当たる手の名前（作業票 293 の台帳の名前。ここでは文字として受け、lib/noah-hands.ts は読まない）。 */
 export const NOAH_TOUCH_HAND = { signup: 'registration.start', apply: 'earn.proposal.send', payout: 'earn.payment.readback' } as const;
 /** 今ある 3 つの手（設計書 6.1 の「今回」作る物）。 */
+// earn.payment.readback は入れない。読めるのは照合が済んだ最初の 1 件だけなので、「入金の確認は自動」とは数えない。
 export const NOAH_TOUCH_HANDS_NOW: readonly string[] = ['earn.sources.read', 'earn.proposal.send', 'registration.start'];
 export type NoahTouchOptions = {
   /** 委任状で渡してよい段。none は、登録を 1 つも自動にしない。 */

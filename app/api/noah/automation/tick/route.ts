@@ -2,6 +2,7 @@ import { tickRevenue } from '@/lib/eve-revenue-server';
 import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
 import { sweepNoahHandDispatches } from '@/lib/noah-hands-device-server';
+import { tickNoahLinkUses } from '@/lib/noah-link-use-server';
 import { noahPortDayNotices } from '@/lib/noah-port-day-server';
 import { noahPushService } from '@/lib/noah-push-server';
 import { noahScheduleService } from '@/lib/noah-cloud-server';
@@ -10,6 +11,7 @@ import { noahStandingService } from '@/lib/noah-standing-server';
 import { noahTrustService } from '@/lib/noah-trust-server';
 import { noahBunshinService } from '@/lib/noah-bunshin-server';
 import { noahXLikesService } from '@/lib/noah-x-likes-server';
+import { noahReferralService } from '@/lib/noah-referral-server';
 export async function POST(request: Request) {
   const config = env as unknown as { NOAH_AUTOMATION_WAKE_KEY?: string };
   if (
@@ -31,8 +33,12 @@ export async function POST(request: Request) {
   await Promise.resolve().then(async () => { await noahTrustService().tick(); }).catch(() => null);
   await Promise.resolve().then(async () => { await noahBunshinService().tick(); }).catch(() => null);
   await tickRevenue().catch(() => null);
+  // リンクのページの「使われた」の、二重を防ぐ指紋（40 日を過ぎた物を少しずつ消す）。閉じている時は D1 に触らない。
+  await Promise.resolve().then(async () => { await tickNoahLinkUses(); }).catch(() => null);
   // 寄港日の知らせ（開く 72 時間前と 24 時間前）。ほかの仕事の後で、20 秒までに限る。閉じている時・種が無い時は D1 に触らない。
   await Promise.resolve().then(async () => { await noahPortDayNotices().tick(); }).catch(() => null);
+  // 紹介のお礼（W-noah-launch-6）。条件を満たした人にだけ渡す。閉じている時は D1 に触らない。
+  await Promise.resolve().then(async () => { await noahReferralService().tick(); }).catch(() => null);
   return Response.json(
     { schedules, notifications, sns, xLikes, standing },
     { headers: { 'Cache-Control': 'no-store' } },

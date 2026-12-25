@@ -118,6 +118,7 @@
     },
     {
       "id": "mii",
+      "also": ["マイコン"],
       "ownerRole": "DEV18",
       "name": "mii（旧 avocadoMini）のハードと空間入力",
       "summary": "Spatial Core（4 Tower + Hub）と表示層。構造・配線・通信・火災警報・研修の比較試験。",
@@ -503,7 +504,7 @@
             "first", "discovery", "discover", "directory", "verified", "store", "storefront", "marketplace", "editorial", "features",
             "entrance", "guides", "guide", "blog", "learn", "help"
           ],
-          "design": ["docs/noah/wish-design-20261204.md", "docs/services/noah-wish.md", "docs/noah/store-public-shell-20261205.md"],
+          "design": ["docs/noah/wish-design-20261204.md", "docs/services/noah-wish.md", "docs/noah/store-public-shell-20261205.md", "docs/services/noah-home-power.md"],
           "also": ["ホーム", "検索"]
         },
         {
@@ -654,7 +655,7 @@
           "ownerRole": "DEV05",
           "name": "奥の入口（検索に出ない正規の場所から元の資料を探す・渡し・拡張の橋）",
           "words": ["deep", "handoff"],
-          "design": ["docs/services/noah-deep-bridge.md", "docs/noah/spec-260-deep-bridge.md", "docs/noah/deep-bridge-mechanisms-20261211.md"],
+          "design": ["docs/services/noah-deep-bridge.md", "docs/noah/spec-260-deep-bridge.md", "docs/noah/deep-bridge-mechanisms-20261211.md", "docs/services/noah-deep-estat.md", "docs/services/noah-deep-voice.md"],
           "also": ["ディープウェブ", "検索に出ない", "国会会議録", "これ不便", "奥を見る"]
         },
         {
@@ -753,9 +754,9 @@
           "words": [
             "launch", "trial", "prod", "stats", "retention", "flags", "review", "reviewer", "management", "manage", "cohort", "acceptance",
             "audit", "ux", "walk", "domain", "sitemap", "site", "keepalive", "mvp", "handover", "safety", "legal", "terms", "adult", "d6",
-            "pilot", "maintenance", "four", "migration"
+            "pilot", "maintenance", "four", "migration", "referral", "testers"
           ],
-          "design": ["docs/noah/mvp-launch.md", "docs/noah/spec-97-launch-ops.md", "docs/noah/trial-300.md", "docs/noah/launch-record.md"]
+          "design": ["docs/noah/mvp-launch.md", "docs/noah/spec-97-launch-ops.md", "docs/noah/trial-300.md", "docs/noah/launch-record.md", "docs/services/noah-us-referral.md"]
         },
         {
           "id": "esim",
@@ -767,8 +768,8 @@
         {
           "id": "eye",
           "name": "Eye（共通の管理者画面。avoado.si/eye。押して変え、作業票にする）",
-          "words": ["eye"],
-          "design": ["docs/services/noah-eye.md"],
+          "words": ["eye", "operator", "stages"],
+          "design": ["docs/services/noah-eye.md", "docs/services/noah-eye-field-finder.md"],
           "also": ["管理者画面", "管理者ページ", "共通の管理者画面", "マスターキー"]
         },
         {
@@ -797,6 +798,7 @@
         "docs/contracts/sky-*",
         "docs/design-validation/**",
         "lib/sky-*",
+        "lib/sky300-ledger.ts",
         "lib/use-sky-*",
         "lib/catalog.ts",
         "lib/amc-sky-web.ts",
@@ -938,6 +940,7 @@
         "toolkits/android-branding/**",
         "toolkits/rockstar-ledger/**",
         "tests/rockstar-*",
+        "tests/rockstaros-*",
         "tests/os-*",
         "tests/android-*",
         "tests/device-*",
@@ -1008,6 +1011,9 @@
       "design": ["sites/avocado-mini/docs/experience-images-v4.md"],
       "paths": [
         "sites/**",
+        "design/avokado-entrance/**",
+        "tests/avokado-entrance.test.mjs",
+        "codex/tasks/367-avokado-entrance.md",
         "tests/sites-*",
         "tests/public-*",
         "scripts/sites-*",
@@ -1323,6 +1329,7 @@
         "docs/backend-design.md",
         "docs/*front*",
         "docs/brand/**",
+        "tests/luoshu-turtle-icon.test.mjs",
         "docs/assets/**",
         "tests/web-*",
         "tests/home-*",

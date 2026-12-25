@@ -3,7 +3,7 @@ import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { NOAH_PROFILE_DATA_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, Pencil } from 'lucide-react';
@@ -130,16 +130,17 @@ export function NoahProfileRegistrationSettings() {
           </dl>
           <Link href="/noah/explore">{t('Agentを探す')}<ArrowUpRight size={16}/></Link>
         </section>
-        {state.guest?<div className={styles.empty}><Fingerprint size={32}/><h2>{t("次のAgentでも、入力は少なく。")}</h2><p>{t("保存すると、必要な項目だけ使い回せます。")}</p><a className={styles.primary} href={noahEsimAccessHref(NOAH_PROFILE_DATA_HREF)}>{t("接続を確認して続ける")}<ArrowUpRight size={17}/></a></div>:state.profile?<ProfileEditor key={state.profile.ownerScope} profile={state.profile} busy={state.busy} save={state.save} beginFileSelection={state.beginFileSelection} endFileSelection={state.endFileSelection} cancelFileSelection={state.cancelFileSelection}/>:!state.error?<NoahLoading label={t("保存情報を読み込んでいます…")}/>:null}
+        {state.guest?<div className={styles.empty}><Fingerprint size={32}/><h2>{t("次のAgentでも、入力は少なく。")}</h2><p>{t("保存すると、必要な項目だけ使い回せます。")}</p><a className={styles.primary} href={noahEsimAccessHref(NOAH_PROFILE_DATA_HREF)}>{t("接続を確認して続ける")}<ArrowUpRight size={17}/></a></div>:state.profile?<ProfileEditor key={state.profile.ownerScope} profile={state.profile} busy={state.busy} save={state.save}/>:!state.error?<NoahLoading label={t("保存情報を読み込んでいます…")}/>:null}
         {/* 本人確認の書類（投函口。作業票 292）。設定が閉じている時・鍵が無い時は、何も描かない。 */}
-        {state.profile&&!state.guest&&!state.profile.browserOwned&&<NoahIdentitySeal key={state.profile.ownerScope}/>}
+        {state.profile&&!state.guest&&!state.profile.browserOwned&&<NoahIdentitySeal key={state.profile.ownerScope} documents={state.profile.documents}
+          removeDocument={async id=>Boolean(await state.save({action:'deleteDocument',id}))} beginFileSelection={state.beginFileSelection} endFileSelection={state.endFileSelection}/>}
         {state.error&&<div role="alert" className={styles.error}>{state.error}<button type="button" onClick={()=>void state.reload()}>{t("読み直す")}</button></div>}
         <NoahContractLinks/>
         {state.profile?.browserOwned&&<details className={styles.receipts}><summary>{t('このブラウザへの保存について')}</summary><p>{t('登録情報と成果は、このブラウザで再び開けます。共有端末では同じ保存先を開けるため、個人の端末を使ってください。')}</p><p>{t('ブラウザのデータを消した場合、別の端末を使う場合、180日以上利用しない場合は、保存先を引き継げません。')}</p></details>}
       </div>
   </section>;
 }
-function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,cancelFileSelection}:{beginFileSelection:()=>void;endFileSelection:()=>void;cancelFileSelection:()=>void;profile:NoahProfileView;busy:boolean;save:(body:Record<string,unknown>|File)=>Promise<NoahProfileView|null>}){
+function ProfileEditor({profile,busy,save}:{profile:NoahProfileView;busy:boolean;save:(body:Record<string,unknown>)=>Promise<NoahProfileView|null>}){
   const {t,locale}=useNoahLocale();
 
   const [notice,setNotice]=useState('');
@@ -147,8 +148,6 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
   // 入力欄は state を持たないので、入った欄だけ key を変えて、その値で入れ直す。
   const [identity,setIdentity]=useState<{values:NoahIdentityFillValues;version:number}>({values:{},version:0});
   const fillIdentity=(values:NoahIdentityFillValues)=>{setIdentity(previous=>({values:{...previous.values,...(values.name?{name:values.name}:{}),...(values.email?{email:values.email}:{})},version:previous.version+1}));setNotice('');};
-  const fileInput=useRef<HTMLInputElement>(null);
-  useEffect(()=>{const input=fileInput.current;input?.addEventListener('cancel',cancelFileSelection);return()=>input?.removeEventListener('cancel',cancelFileSelection);},[cancelFileSelection]);
   const groups=[...new Set(Object.values(NOAH_PROFILE_FIELDS).map(f=>f.group))];
   async function saveFields(fields: NoahProfileView['fields']) {
     return save({
@@ -213,7 +212,7 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
           }}><Trash2 size={17}/> {t('{group}を消す',{group:t(group)})}</button>}
           {group==='本人確認'&&<div className={styles.documents}>
             {profile.documents.map(doc=><div key={doc.id}><a href={`/api/noah/profile/documents/${doc.id}`}>{doc.name}</a><button type="button" aria-label={`${doc.name}を削除`} disabled={busy} onClick={()=>void save({action:'deleteDocument',id:doc.id})}><Trash2 size={17}/></button></div>)}
-            {!locked&&profile.documents.length<2&&<label className={styles.upload}><Plus size={17}/> {t("書類を追加")}<input type="file" accept="application/pdf,image/jpeg,image/png" disabled={busy||!profile.available} ref={fileInput} onClick={beginFileSelection} onChange={async e=>{const file=e.target.files?.[0];e.target.value='';try{if(file)await save(file);}finally{endFileSelection();}}}/></label>}<small>{t("PDF・JPEG・PNG／1件5MBまで・2件まで")}</small><small>{t("「書類を追加」で、暗号化保存と次の登録での再利用に同意します。提出先は毎回確認します。")}</small>
+            {!locked&&<small>{t('本人確認の書類は、下の「本人確認の書類（投函口）」にだけ預かります。投函口が出ていない間は、登録先の画面で、あなたが直接出してください。')}</small>}{profile.documents.length>0&&<small>{t('前に預けた書類は、見る事と消す事ができます。投函口が出ている時は、投函口へ移せます。')}</small>}
           </div>}
         </details>;
       })}</div>

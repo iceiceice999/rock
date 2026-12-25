@@ -14,7 +14,7 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
-import { stopNoahAsksOfConnection } from './noah-ask-store.ts';
+import { NOAH_ASK_LEASE_GRACE_MS, stopNoahAsksOfConnection } from './noah-ask-store.ts';
 import { nextNoahConnectionState, type NoahConnectionEvent, type NoahConnectionState } from './noah-connect-plan.ts';
 import { canonicalJson, diffNoahConnect, parseNoahConnect, sha256Hex, type NoahConnect } from './noah-connect-requirements.ts';
 import { NOAH_INTAKE_PERMISSIONS, noahPlaceLabel, noahProviderTarget, planNoahSubject, readNoahSubject } from './noah-connect-source.ts';
@@ -23,7 +23,7 @@ import { noahConnectGate, noahToolForm, noahToolMenu, type NoahConfirmedTool } f
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import type { IntakeDependencies } from './noah-intake-sync.ts';
-import { NOAH_CARD_OF_FAMILY, NOAH_LIVE_CARDS, NOAH_SAME_PACKAGE, noahPlanActive, noahPlanOf, type NoahPlanLimits } from './noah-plan.ts';
+import { NOAH_ACTIVE_LIVE, NOAH_CARD_OF_FAMILY, NOAH_LIVE_CARDS, NOAH_SAME_PACKAGE, noahDeviceActive, noahPlanActive, noahPlanOf, type NoahPlanLimits } from './noah-plan.ts';
 import { NOAH_PASS_SQL, noahPassFromRow, type NoahPass } from './noah-pass.ts';
 import { NOAH_PLAN_CARDS, noahPlanConnectGate } from './noah-shelf.ts';
 import { createNoahUserHandshake, type NoahUserHandshake, type NoahUserHandshakeTarget } from './noah-user-handshake.ts';
@@ -271,9 +271,12 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     // 料金ごとの数を使っている時は、つないでいるカードの数と、上限を添える（「6 個のうち 4 個」）。
     const limits = deps.planLimits;
     const plan = noahPlanActive(limits) ? await noahPlanOf(limits.source, owner) : null;
-    if (!plan) return reply(200, { connections: rows.map(view) });
+    // 1 台で同時に動かせる数（切り替えが開いている時だけ）。つなげる数とは別に数える。
+    const device = await noahDeviceActive(db, limits, owner);
+    const active = device ? { active: { live: (await prepare(NOAH_ACTIVE_LIVE, owner, now() - NOAH_ASK_LEASE_GRACE_MS).first<{ live: number }>())?.live ?? 0, ...device } } : {};
+    if (!plan) return reply(200, { connections: rows.map(view), ...active });
     const live = (await prepare(NOAH_LIVE_CARDS, owner).first<{ live_cards: number }>())?.live_cards ?? 0;
-    return reply(200, { connections: rows.map(view), cards: { live, limit: NOAH_PLAN_CARDS[plan], plan } });
+    return reply(200, { connections: rows.map(view), cards: { live, limit: NOAH_PLAN_CARDS[plan], plan }, ...active });
   }
 
   /** `disconnect`: 切る。記録は残る。切った後は、同じ系列をつなぎ直せる。切り替えが閉じていても、切れる。 */

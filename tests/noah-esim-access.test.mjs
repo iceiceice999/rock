@@ -12,6 +12,7 @@ void test('Noah eSIM scope grants only the explicit user workflow, never adminis
     ['/api/noah/profile', ['GET', 'POST']], ['/api/noah/profile/documents', ['POST']],
     ['/api/noah/profile/documents/id', ['GET']], ['/api/noah/registration', ['GET', 'POST']],
     ['/api/noah/registration/browser', ['GET', 'POST']], ['/api/noah/data', ['GET', 'POST']],
+    ['/api/noah/referral', ['GET', 'POST']],
   ]) for (const method of methods) assert.equal(esimCloudRequestScope(request(path, method)), 'noah');
   for (const path of ['/api/noah/shared-compute', '/api/noah/shared-compute/plan', '/api/os/access', '/api/noah/review', '/api/noah/publisher', '/api/noah/intake', '/api/noah/registration/worker', '/api/noah/session/other', '/api/esim/orders/id/cloud-access', '/api/noah/billing']) {
     for (const method of ['GET', 'POST', 'DELETE', 'PATCH']) assert.equal(noahEsimRequestScope(request(path, method)), null);

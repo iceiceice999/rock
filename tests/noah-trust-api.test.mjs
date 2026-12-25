@@ -4,9 +4,15 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { d1 } from './fixtures/noah/sns.mjs';
+import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
+import { handApprovedEvent } from '../lib/noah-hands-trust.ts';
+import * as trustRules from '../lib/noah-trust.ts';
+import * as trustApi from '../lib/noah-trust-api.ts';
+import * as trustStore from '../lib/noah-trust-store.ts';
 import { createNoahTrustStore } from '../lib/noah-trust-store.ts';
-import { createNoahTrustService, closedNoahTrust } from '../lib/noah-trust-api.ts';
-import { NOAH_TRUST_CATEGORY_CODES, NOAH_TRUST_WAIT_MS } from '../lib/noah-trust.ts';
+import { createNoahTrustService, closedNoahTrust, noahTrustNotifier } from '../lib/noah-trust-api.ts';
+import { createNoahPush } from '../lib/noah-push.ts';
+import { NOAH_TRUST_CATEGORIES, NOAH_TRUST_CATEGORY_CODES, NOAH_TRUST_LEVELS, NOAH_TRUST_WAITING_MAX, NOAH_TRUST_WAIT_MS } from '../lib/noah-trust.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
 const ORIGIN = 'https://noah.test', URL_ = `${ORIGIN}/api/noah/trust`;
@@ -14,10 +20,11 @@ const OWNER = 'user-trust-1', OTHER = 'user-trust-2';
 const NOW = Date.UTC(2026, 11, 14, 3, 0, 0);
 const HOUR = 3_600_000, DAY = 86_400_000;
 const DDL = readFileSync(new URL('../drizzle/0090_noah_trust.sql', import.meta.url), 'utf8');
+const DDL_NOTIFY = readFileSync(new URL('../drizzle/0103_noah_trust_notify.sql', import.meta.url), 'utf8');
 
-function world(t, { open = true, delegation, notifyFails = false } = {}) {
+function world(t, { open = true, delegation, notifyFails = false, notify } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
-  sql.exec(DDL); sql.exec(DDL); // IF NOT EXISTS なので、2 回当てても壊れない。
+  sql.exec(DDL); sql.exec(DDL); sql.exec(DDL_NOTIFY); // IF NOT EXISTS なので、2 回当てても壊れない。
   const { db } = d1(sql);
   const store = createNoahTrustStore({ db });
   let clock = NOW, n = 0, owner = OWNER;
@@ -25,7 +32,7 @@ function world(t, { open = true, delegation, notifyFails = false } = {}) {
   const service = createNoahTrustService({
     open, store, now: () => clock, uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
     authenticate: async () => owner,
-    notify: async (o, source) => { if (notifyFails) throw new Error('push down'); pushes.push({ owner: o, source }); },
+    notify: notify ?? (async (o, source) => { if (notifyFails) throw new Error('push down'); pushes.push({ owner: o, source }); }),
     ...(delegation ? { delegation } : {}),
   });
   const get = async () => { const r = await service.handle(new Request(URL_)); return { status: r.status, body: await r.json(), headers: r.headers }; };
@@ -84,9 +91,9 @@ void test('GET: 8 つの種類・既定・床・版。値の入らない形', as
   assert.deepEqual([body.waiting, body.recent], [[], []]);
 });
 
-void test('合格: 床より低い段の保存は 0 件（入口で 400、表でも断る）', async (t) => {
+void test('合格: 上限額の無い支払いの「任せる」は保存 0 件（入口で 400、表でも断る）。口座・身分証は、行を書かない段では保存しない', async (t) => {
   const w = world(t);
-  for (const [category, level, capMinor] of [['identity', 'trust', null], ['payout_account', 'trust', null], ['money_out', 'trust', null], ['money_out', 'trust', 0], ['send', 'tell', 100]]) {
+  for (const [category, level, capMinor] of [['money_out', 'trust', null], ['money_out', 'trust', 0], ['send', 'tell', 100]]) {
     const r = await w.post({ action: 'set', category, level, capMinor, revision: 0 });
     assert.equal(r.status, 400, `${category} ${level} ${capMinor}`);
   }
@@ -104,7 +111,8 @@ void test('合格: 床より低い段の保存は 0 件（入口で 400、表で
   assert.equal((await w.post({ action: 'drop' })).status, 400);
   assert.equal((await w.post({ action: 'set', category: 'nope', level: 'tell', revision: 0 })).status, 400);
   assert.equal((await w.post({ action: 'set', category: 'send', level: 'never', revision: 0 })).status, 400);
-  assert.ok(w.rows('noah_trust_settings').every(r => !(['identity', 'payout_account'].includes(r.category) && r.level === 'trust')));
+  for (const category of ['identity', 'payout_account']) assert.equal((await w.post({ action: 'set', category, level: 'trust', revision: 0 })).status, 200);
+  assert.deepEqual(w.rows('noah_trust_settings').filter(r => ['identity', 'payout_account'].includes(r.category)).map(r => [r.category, r.level, r.quiet]), [['identity', 'tell', 1], ['payout_account', 'tell', 1]]);
 });
 
 void test('入口の確かめ: 同じ Noah から・アカウント・JSON・大きさ・壊れた JSON', async (t) => {
@@ -174,6 +182,7 @@ void test('合格: ask は許可の前に進まない。やめた後・期限切
   await w.post({ action: 'decide', requestId: fourth.request.id, answer: 'approve', via: 'screen', revision: 1 });
   w.tick(NOAH_TRUST_WAIT_MS);
   assert.equal(await w.service.consume(OWNER, fourth.request.id), false);
+  assert.equal((await w.service.request(OWNER, w.ask({ actionKey: 'signup:4' }))).reason, 'expired', '使えない許可を、許可済みと答えない');
 });
 
 void test('合格: tell は必ず行を書いてから進む。trust は行を書かない。deny は進まない', async (t) => {
@@ -207,7 +216,9 @@ void test('合格: 上限額を超えた支払いは、たずねずに進まな�
   assert.equal((await pay('m:1', 5000)).decision, 'tell');
   assert.equal((await pay('m:2', 5001)).decision, 'ask');
   assert.equal((await pay('m:3', null)).decision, 'ask');
-  assert.deepEqual(w.rows('noah_trust_requests').map(r => [r.kind, r.amount_minor, r.currency]), [['tell', 5000, 'JPY'], ['ask', 5001, 'JPY'], ['ask', null, null]]);
+  assert.equal((await w.service.request(OWNER, w.ask({ category: 'money_out', actionKey: 'm:4', amountMinor: 4000, currency: 'USD' }))).decision, 'ask', '円の上限額と比べられない額は、分からない額');
+  // 段を軽くした記録（source が noah-trust）は別の試験で確かめる。ここは、支払いの行だけ。
+  assert.deepEqual(w.rows('noah_trust_requests').filter(r => r.source !== 'noah-trust').map(r => [r.kind, r.amount_minor, r.currency]), [['tell', 5000, 'JPY'], ['ask', 5001, 'JPY'], ['ask', null, null], ['ask', 4000, 'USD']]);
 });
 
 void test('合格: 接続ごとの「任せない」を、種類の「任せる」は上書きしない。範囲が読めない時も進まない', async (t) => {
@@ -271,4 +282,287 @@ void test('合格: 切り替えが閉じている時、今ある登録・自動�
   assert.match(route, /export const GET = \(request: Request\) => noahTrustService\(\)\.handle\(request\);/);
   assert.match(route, /export const POST = \(request: Request\) => noahTrustService\(\)\.handle\(request\);/);
   assert.match(readFileSync(new URL('../.env.example', import.meta.url), 'utf8'), /^NOAH_TRUST=$/m);
+});
+
+void test('合格 1: 8 つの種類の全部で 3 つの段を保存でき、開き直しても残る', async (t) => {
+  const w = world(t);
+  for (const { category } of NOAH_TRUST_CATEGORIES) {
+    let revision = 0;
+    for (const level of [...NOAH_TRUST_LEVELS, ...NOAH_TRUST_LEVELS]) {
+      const r = await w.post({ action: 'set', category, level, ...(category === 'money_out' ? { capMinor: 5000 } : {}), revision });
+      assert.equal(r.status, 200, `${category} ${level}`);
+      revision += 1;
+      const row = (await w.get()).body.categories.find(c => c.category === category);
+      assert.deepEqual([row.level, row.revision], [level, revision]);
+    }
+  }
+});
+
+void test('合格 4: 口座・身分証・支払いで「任せる」を選ぶと、待ち 0・合図 0・記録の行 1。1 日 20 件の数にも入れない', async (t) => {
+  for (const [category, over] of [['payout_account', {}], ['identity', {}], ['money_out', { amountMinor: 100 }]]) {
+    const w = world(t);
+    assert.equal((await w.post({ action: 'set', category, level: 'trust', ...(category === 'money_out' ? { capMinor: 5000 } : {}), revision: 0 })).status, 200);
+    w.pushes.length = 0;
+    const before = w.rows('noah_trust_requests').length;
+    const got = await w.service.request(OWNER, w.ask({ category, actionKey: 'q:0', ...over }));
+    assert.deepEqual([got.decision, got.request.state, got.request.quiet], ['tell', 'told', true], category);
+    const { body } = await w.get();
+    assert.deepEqual([body.waiting.length, w.pushes.length, w.rows('noah_trust_requests').length - before], [0, 0, 1], category);
+    assert.equal(body.recent.find(r => r.id === got.request.id).quiet, true);
+    // 鳴らさない行は、後の合図でも鳴らず、「知らせる」の 20 件にも、次の日のまとめにも入らない。
+    for (let i = 1; i < 25; i += 1) await w.service.request(OWNER, w.ask({ category, actionKey: `q:${i}`, ...over }));
+    w.tick(HOUR); await w.service.tick();
+    assert.equal(w.pushes.length, 0);
+    for (let i = 0; i < 20; i += 1) await w.service.request(OWNER, w.ask({ actionKey: `t:${i}` }));
+    assert.equal(w.pushes.length, 20);
+    w.tick(DAY);
+    assert.deepEqual(await w.service.tick(), { processed: 0 });
+    assert.equal(w.pushes.length, 20);
+  }
+});
+
+void test('合格 5: 口座・身分証・支払いの段を軽くすると、知らせが 1 回出る。重くした時・ほかの種類・保存が入らなかった時は 0 回', async (t) => {
+  for (const category of ['payout_account', 'identity', 'money_out']) {
+    const w = world(t), cap = category === 'money_out' ? { capMinor: 5000 } : {};
+    const set = async (level, revision, extra = cap) => { const n = w.pushes.length; const r = await w.post({ action: 'set', category, level, ...extra, revision }); return [r.status, w.pushes.length - n]; };
+    assert.deepEqual(await set('ask', 0), [200, 0], `${category} 重くした`);
+    assert.deepEqual(await set('tell', 1), [200, 1], `${category} たずねる → 知らせる`);
+    assert.deepEqual(await set('trust', 1), [409, 0], `${category} 古い版`);
+    assert.deepEqual(await set('trust', 2), [200, 1], `${category} 知らせる → 任せる`);
+    assert.deepEqual(await set('trust', 3), [200, 0], `${category} 同じ段`);
+    if (category === 'money_out') assert.deepEqual(await set('trust', 4, { capMinor: 6000 }), [200, 1], '上限額を上げた');
+    const records = w.rows('noah_trust_requests');
+    assert.equal(records.length, w.pushes.length);
+    assert.ok(records.every(r => r.source === 'noah-trust' && r.category === category && r.quiet === 0 && r.notified_at !== null));
+    w.tick(HOUR); await w.service.tick();
+    assert.equal(w.pushes.length, records.length, '後の合図で、もう一度は鳴らない');
+  }
+  const w = world(t);
+  await w.post({ action: 'set', category: 'signup', level: 'trust', revision: 0 });
+  assert.equal(w.pushes.length, 0);
+  // 1 日 20 件を使い切っていても、この知らせは出る（切れない）。
+  for (let i = 0; i < 22; i += 1) await w.service.request(OWNER, w.ask({ category: 'publish', actionKey: `p:${i}` }));
+  const before = w.pushes.length;
+  await w.post({ action: 'set', category: 'identity', level: 'trust', revision: 0 });
+  assert.equal(w.pushes.length - before, 1);
+});
+
+void test('合格 6: 同じ鍵で、送り先・項目・額・通貨・種類のどれかを変えると 409 で、進まない。同じ中身なら前の答え', async (t) => {
+  const w = world(t);
+  const base = { category: 'money_out', actionKey: 'pay:1', target: 'Google 広告', items: ['paymentAmount'], amountMinor: 100, currency: 'JPY' };
+  const first = await w.service.request(OWNER, w.ask(base));
+  assert.equal((await w.post({ action: 'decide', requestId: first.request.id, answer: 'approve', via: 'screen', revision: 1 })).status, 200);
+  for (const over of [{ amountMinor: 10_000 }, { amountMinor: null }, { target: 'ほかの店' }, { items: [] }, { currency: 'USD' }, { category: 'send' }])
+    await assert.rejects(w.service.request(OWNER, w.ask({ ...base, ...over })), (e) => e.status === 409, JSON.stringify(over));
+  const same = await w.service.request(OWNER, w.ask(base));
+  assert.deepEqual([same.decision, same.request.id, same.request.state], ['ask', first.request.id, 'approved']);
+  assert.equal(w.rows('noah_trust_requests').length, 1);
+  assert.equal(await w.service.consume(OWNER, first.request.id), true);
+  // 同時に来て、行を足せなかった道（読んだ時は無く、足す時にはもうある）でも、同じ比べ方をする。
+  const raced = createNoahTrustService({ open: true, now: () => NOW, store: { ...w.store, byAction: async () => null }, authenticate: async () => OWNER, notify: async () => { throw new Error('鳴らない'); } });
+  await assert.rejects(raced.request(OWNER, w.ask({ ...base, amountMinor: 10_000 })), (e) => e.status === 409);
+  assert.equal((await raced.request(OWNER, w.ask(base))).request.id, first.request.id);
+  assert.equal(w.rows('noah_trust_requests').length, 1);
+});
+
+void test('合格 7: 行を書いた直後に止まっても、次の合図で知らせが 1 回だけ出る', async (t) => {
+  let down = true;
+  const sent = [];
+  const w = world(t, { notify: async (owner, source) => { if (down) throw new Error('止まった'); sent.push([owner, source]); } });
+  const told = await w.service.request(OWNER, w.ask({ actionKey: 'crash:1' }));
+  assert.equal(w.rows('noah_trust_requests')[0].notified_at, null);
+  down = false;
+  await w.service.tick();
+  assert.equal(sent.length, 0, '1 分より前の行は、まだ鳴らしている途中かもしれない');
+  w.tick(60_000);
+  await w.service.tick(); await w.service.tick();
+  assert.deepEqual(sent, [[OWNER, `noah-trust:${told.request.id}`]]);
+  w.tick(HOUR); await w.service.tick();
+  assert.equal(sent.length, 1);
+  // 24 時間より前の行は、鳴らし直さない。
+  down = true; await w.service.request(OWNER, w.ask({ actionKey: 'crash:2' })); down = false;
+  w.tick(DAY + 1); await w.service.tick();
+  assert.equal(sent.length, 1);
+});
+
+void test('鳴らした後、印を付ける前に止まっても、本物の知らせの側が、同じ source を 2 回送らない', async (t) => {
+  const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
+  sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT,revision INTEGER,updated_at TEXT)');
+  const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const config = { publicKey: Buffer.from(await crypto.subtle.exportKey('raw', publicKey)).toString('base64url'), privateKey: await crypto.subtle.exportKey('jwk', privateKey), subject: 'mailto:test@example.com' };
+  let calls = 0;
+  const push = createNoahPush({
+    db: d1(sql).db, config, enabled: true, authenticate: async () => OWNER, now: () => NOW, fetcher: async () => { calls += 1; return new Response(null, { status: 201 }); },
+    secrets: { available: true, load: async () => ({ account: { state: 'ready', credential: 'https://fcm.googleapis.com/fcm/send/trust' } }) },
+  });
+  await push.devices.create(OWNER, push.devices.record('00000000-0000-4000-a000-000000000001', { slot: 'push-1', state: 'enabled', since: NOW }, '画面外通知'), 5);
+  const w = world(t, { notify: async (owner, source) => { await push.notifyOwner(owner, source); } });
+  await w.service.request(OWNER, w.ask({ actionKey: 'twice:1' }));
+  assert.equal(calls, 1);
+  w.sql.exec('UPDATE noah_trust_requests SET notified_at = NULL');
+  w.tick(60_000); await w.service.tick();
+  assert.equal(calls, 1);
+  assert.ok(w.rows('noah_trust_requests')[0].notified_at, '印は付く');
+});
+
+void test('千人: 前の日に 21 件ずつの 1,000 人へ、くり返しの合図で 1 回ずつ「ほか 1 件」が届く。1 回の合図は 50 人まで', async (t) => {
+  let fail = 7;
+  const got = new Map();
+  const w = world(t, { notify: async (owner, source) => {
+    if (fail > 0) { fail -= 1; throw new Error('知らせの会社が止まっている'); }
+    assert.equal(source, 'noah-trust:more:2026-12-14:1');
+    got.set(owner, (got.get(owner) ?? 0) + 1);
+  } });
+  const add = w.sql.prepare("INSERT INTO noah_trust_requests (id, owner_id, category, kind, state, source, source_ref, action_key, target, items, created_at, expires_at, notified_at) VALUES (?, ?, 'signup', 'tell', 'told', 'x', 'y', ?, 'lancers.jp', '[]', ?, ?, ?)");
+  w.sql.exec('BEGIN');
+  for (let u = 0; u < 1000; u += 1) for (let i = 0; i < 21; i += 1) add.run(`00000000-0000-4000-8000-${String(u * 100 + i).padStart(12, '0')}`, `owner-${u}`, `a:${i}`, NOW + i, NOW + i + DAY, NOW + i);
+  w.sql.exec('COMMIT');
+  w.tick(DAY);
+  let total = 0, rounds = 0;
+  while (rounds < 22) { const { processed } = await w.service.tick(); assert.ok(processed <= 50); total += processed; rounds += 1; w.tick(60_000); }
+  assert.equal(total, 1000);
+  assert.equal(got.size, 1000);
+  assert.ok([...got.values()].every(n => n === 1));
+});
+
+void test('待っている許可は 1 人 50 件まで。超えたら新しい動きを止めて知らせる。空けば、また聞ける', async (t) => {
+  const w = world(t);
+  await w.post({ action: 'set', category: 'signup', level: 'ask', revision: 0 });
+  const asked = [];
+  for (let i = 0; i < NOAH_TRUST_WAITING_MAX; i += 1) asked.push(await w.service.request(OWNER, w.ask({ actionKey: `w:${i}` })));
+  assert.equal(NOAH_TRUST_WAITING_MAX, 50);
+  assert.ok(asked.every(r => r.decision === 'ask'));
+  assert.deepEqual(await w.service.request(OWNER, w.ask({ actionKey: 'w:50' })), { decision: 'deny', reason: 'full' });
+  assert.deepEqual(w.pushes.at(-1), { owner: OWNER, source: 'noah-trust:full:2026-12-14' });
+  assert.equal(w.rows('noah_trust_requests').length, 50);
+  assert.equal((await w.get()).body.waiting.length, 50, '見えない待ちは無い');
+  assert.equal((await w.service.request(OWNER, w.ask({ actionKey: 'w:3' }))).request.id, asked[3].request.id, '前からある待ちの答えは、変わらない');
+  assert.equal((await w.service.request(OWNER, w.ask({ category: 'publish', actionKey: 'p:1' }))).decision, 'tell', '待たない動きは止めない');
+  assert.equal((await w.service.request(OTHER, w.ask({ category: 'money_out', actionKey: 'o:1' }))).decision, 'ask', 'ほかの人は止まらない');
+  await w.post({ action: 'decide', requestId: asked[0].request.id, answer: 'deny', via: 'screen', revision: 1 });
+  assert.equal((await w.service.request(OWNER, w.ask({ actionKey: 'w:50' }))).decision, 'ask');
+  w.tick(NOAH_TRUST_WAIT_MS);
+  assert.equal((await w.service.request(OWNER, w.ask({ actionKey: 'w:51' }))).decision, 'ask', '期限の過ぎた待ちは数えない');
+});
+
+/** 本物の lib/noah-push.ts。外へ送る口だけ偽物（status の番号を返す。'timeout' は時間切れ）。 */
+async function realPush(t, { enabled = true, device = true, now = () => NOW } = {}) {
+  const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
+  sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT,revision INTEGER,updated_at TEXT)');
+  const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const config = { publicKey: Buffer.from(await crypto.subtle.exportKey('raw', publicKey)).toString('base64url'), privateKey: await crypto.subtle.exportKey('jwk', privateKey), subject: 'mailto:test@example.com' };
+  const state = { status: 201, calls: 0, delivered: 0 };
+  const make = (on) => createNoahPush({
+    db: d1(sql).db, config, enabled: on, authenticate: async () => OWNER, now,
+    fetcher: async () => { state.calls += 1; if (state.status === 'timeout') throw new Error('timeout'); if (state.status === 201) state.delivered += 1; return new Response(null, { status: state.status }); },
+    secrets: { available: true, load: async () => ({ account: { state: 'ready', credential: 'https://fcm.googleapis.com/fcm/send/trust' } }) },
+  });
+  state.push = make(enabled);
+  state.open = () => { state.push = make(true); };
+  state.addDevice = () => state.push.devices.create(OWNER, state.push.devices.record('00000000-0000-4000-a000-000000000001', { slot: 'push-1', state: 'enabled', since: NOW }, '画面外通知'), 5);
+  if (device) await state.addDevice();
+  return state;
+}
+
+void test('合格 7: 本物の知らせにつなぎ、503・429・閉・端末 0 台では印を付けず、届くまで鳴らし直す。時間切れは送り直さない', async (t) => {
+  for (const [name, options, broken, fix] of [
+    ['503', {}, 503, (p) => { p.status = 201; }],
+    ['429', {}, 429, (p) => { p.status = 201; }],
+    ['閉', { enabled: false }, 201, (p) => p.open()],
+    ['端末 0 台', { device: false }, 201, (p) => p.addDevice()],
+  ]) {
+    const box = /** @type {{ w?: any }} */ ({});
+    const p = await realPush(t, { .../** @type {object} */ (options), now: () => box.w?.at() ?? NOW });
+    const w = box.w = world(t, { notify: (owner, source) => noahTrustNotifier(p.push)(owner, source) });
+    p.status = broken;
+    // 段を軽くした知らせ（必ず 1 回）と、「知らせる」の行。
+    assert.equal((await w.post({ action: 'set', category: 'identity', level: 'trust', revision: 0 })).status, 200);
+    await w.service.request(OWNER, w.ask({ actionKey: 'real:1' }));
+    for (let i = 0; i < 12; i += 1) { w.tick(11 * 60_000); await w.service.tick(); }
+    assert.equal(p.delivered, 0, name);
+    assert.ok(w.rows('noah_trust_requests').every((r) => r.notified_at === null), `${/** @type {string} */ (name)}: 印を付けない`);
+    await fix(p);
+    for (let i = 0; i < 3; i += 1) { w.tick(11 * 60_000); await w.service.tick(); }
+    assert.equal(p.delivered, 2, `${/** @type {string} */ (name)}: 1 つの行に 1 回ずつ`);
+    assert.ok(w.rows('noah_trust_requests').every((r) => r.notified_at !== null), name);
+  }
+  const box = /** @type {{ w?: any }} */ ({});
+  const p = await realPush(t, { now: () => box.w?.at() ?? NOW });
+  const w = box.w = world(t, { notify: noahTrustNotifier(p.push) });
+  p.status = 'timeout';
+  await w.service.request(OWNER, w.ask({ actionKey: 'real:2' }));
+  p.status = 201; w.tick(HOUR); await w.service.tick();
+  assert.equal(p.calls, 1, '結果が分からない物は送り直さない');
+});
+
+void test('まとめ: 本物の知らせが 503 の間は印を付けず、直ったら 1 回だけ届く', async (t) => {
+  const box = /** @type {{ w?: any }} */ ({});
+  const p = await realPush(t, { now: () => box.w?.at() ?? NOW });
+  const w = box.w = world(t, { notify: noahTrustNotifier(p.push) });
+  for (let i = 0; i < 21; i += 1) await w.service.request(OWNER, w.ask({ actionKey: `d:${i}` }));
+  assert.equal(p.delivered, 20);
+  w.tick(DAY); p.status = 503;
+  assert.deepEqual(await w.service.tick(), { processed: 0 });
+  assert.equal(w.rows('noah_trust_digests').length, 0);
+  p.status = 201; w.tick(11 * 60_000);
+  assert.deepEqual(await w.service.tick(), { processed: 1 });
+  w.tick(HOUR); await w.service.tick();
+  assert.equal(p.delivered, 21);
+});
+
+void test('待ちの間に段を軽くしたら、request は待ちを閉じて進める。記録は 1 行残る。上限額と「やめる」は、そのまま効く', async (t) => {
+  for (const [level, quiet, rings] of [['tell', false, 1], ['trust', true, 0]]) {
+    const w = world(t);
+    await w.post({ action: 'set', category: 'send', level: 'ask', revision: 0 });
+    const input = w.ask({ category: 'send', actionKey: 'e:1' });
+    const first = await w.service.request(OWNER, input);
+    w.tick(HOUR);
+    await w.post({ action: 'set', category: 'send', level, revision: 1 });
+    const before = w.pushes.length, got = await w.service.request(OWNER, input);
+    assert.deepEqual([got.decision, got.request.id, got.request.state, got.request.quiet, got.request.createdAt], ['tell', first.request.id, 'told', quiet, w.at()]);
+    assert.deepEqual(w.pushes.slice(before).map((p) => p.source), Array(rings).fill(`noah-trust:${first.request.id}:told`));
+    assert.equal((await w.service.request(OWNER, input)).decision, 'tell');
+    assert.deepEqual([w.rows('noah_trust_requests').length, w.pushes.length - before, (await w.get()).body.waiting.length], [1, rings, 0]);
+    assert.equal((await w.post({ action: 'decide', requestId: first.request.id, answer: 'approve', via: 'screen', revision: 1 })).status, 409, '閉じた待ちには答えられない');
+  }
+  const w = world(t);
+  const pay = (key, amountMinor) => w.service.request(OWNER, w.ask({ category: 'money_out', actionKey: key, items: ['paymentAmount'], amountMinor }));
+  await pay('p:1', 5001); const small = await pay('p:2', 5000), denied = await pay('p:3', 100);
+  await w.post({ action: 'decide', requestId: denied.request.id, answer: 'deny', via: 'screen', revision: 1 });
+  await w.post({ action: 'set', category: 'money_out', level: 'trust', capMinor: 5000, revision: 0 });
+  assert.equal((await pay('p:1', 5001)).request.state, 'waiting', '上限を超える額は、待ったまま');
+  assert.deepEqual([(await pay('p:2', 5000)).decision, (await pay('p:2', 5000)).request.id], ['tell', small.request.id]);
+  assert.deepEqual([(await pay('p:3', 100)).decision, (await pay('p:3', 100)).reason], ['deny', 'denied']);
+});
+
+void test('組み立て（lib/noah-trust-server.ts）: 本物の知らせ・手の合図・任せる範囲につながる。閉じている時は D1 に触らない', async (t) => {
+  const box = /** @type {{ w?: any }} */ ({});
+  const p = await realPush(t, { now: Date.now }), events = [];
+  const w = box.w = world(t);
+  const env = { NOAH_TRUST: 'on', DB: d1(w.sql).db };
+  const load = () => loadRouteFixture(new URL('../lib/noah-trust-server.ts', import.meta.url), new Map([
+    ['cloudflare:workers', { env }],
+    ['./fund-store', { requestUser: async () => OWNER }],
+    ['./noah-hands-trust', { handApprovedEvent }],
+    ['./noah-profile-server', { noahProfileStore: () => ({ load: async () => { throw new Error('読めない'); } }) }],
+    ['./noah-push-server', { noahPushService: () => p.push }],
+    ['./noah-standing-server', { noahStandingService: () => ({ enqueue: async (event) => { events.push(event); return { accepted: true }; } }) }],
+    ['./noah-trust', trustRules], ['./noah-trust-api', trustApi], ['./noah-trust-store', trustStore],
+  ])).noahTrustService();
+  const service = load();
+  assert.equal(service.open, true);
+  p.status = 503;
+  await service.request(OWNER, w.ask({ actionKey: 'srv:1' }));
+  assert.deepEqual([p.calls, w.rows('noah_trust_requests')[0].notified_at], [1, null], '503 は未送信');
+  p.status = 201;
+  await service.request(OWNER, w.ask({ actionKey: 'srv:2' }));
+  assert.ok(w.rows('noah_trust_requests')[1].notified_at);
+  const asked = await service.request(OWNER, w.ask({ category: 'money_out', actionKey: 'srv:3', source: 'noah-hands', sourceRef: 'agent-1:run-1:0' }));
+  const r = await service.handle(new Request(URL_, { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(OWNER) }, body: JSON.stringify({ action: 'decide', requestId: asked.request.id, answer: 'approve', via: 'screen', revision: 1 }) }));
+  assert.equal(r.status, 200);
+  assert.deepEqual(events.map((e) => [e.ownerId, e.agentId, e.eventKey]), [[OWNER, 'agent-1', `trust:${asked.request.id}`]]);
+  assert.deepEqual(await service.request(OWNER, w.ask({ category: 'work', actionKey: 'srv:4', connection: { target: 'a', action: 'b', digest: 'c' } })), { decision: 'deny', reason: 'delegation' });
+  env.NOAH_TRUST = undefined;
+  env.DB = new Proxy({}, { get() { throw new Error('D1'); } });
+  assert.equal(load().open, false);
 });

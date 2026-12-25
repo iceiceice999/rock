@@ -17,6 +17,7 @@ import { sha256Hex } from '../lib/noah-connect-requirements.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
 import { NOAH_LINK_PAGE_MESSAGES } from '../lib/noah-i18n-link-page.ts';
+import { noahManagementHref, noahOwnerManagementView } from '../lib/noah-management-routes.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -533,4 +534,136 @@ void test('口が返す誤りの文も、6 言語の辞書にある', () => {
 
 void test('持ち主のハッシュは、共有の記録と数える表で同じ形（SHA-256 の 64 字）', async () => {
   assert.match(await sha256Hex('owner-a'), /^[a-f0-9]{64}$/);
+});
+
+// ---- 編集の数「開いた → 押した → 使われた」（W-eve-link-page-3・R-eve-link-page-02） ----
+
+const STATS_VIEW = {
+  agents: [{ id: 'own-1', name: 'Agent 1', summary: '', href: '/noah' }, { id: 'own-2', name: 'Agent 2', summary: '', href: '/noah' }],
+  links: [{ label: 'Shop', url: 'https://shop.example/' }], order: 'agents-first',
+};
+const STATS_NOW = Date.UTC(2026, 11, 11, 3);
+const STATS_ROWS = [
+  { day: '2026-12-11', item: 'view', count: 9 }, { day: '2026-12-11', item: 'agent:own-1', count: 4 }, { day: '2026-12-11', item: 'link:0', count: 3 },
+  { day: '2026-12-11', item: 'used:own-1', count: 2 }, { day: '2026-12-05', item: 'used:own-1', count: 5 }, { day: '2026-11-12', item: 'used:own-2', count: 6 },
+  { day: '2026-11-11', item: 'used:own-1', count: 100 }, { day: '2026-12-11', item: 'used:gone', count: 70 }, { day: '2026-12-11', item: 'used:link:0', count: 80 },
+  { day: '2026-12-11', item: 'used:own-1', count: -1 }, { day: '2026-12-11', item: 'used:own-1', count: 1.5 },
+];
+
+void test('数のまとめ: 使われた数は Agent ごとに、今日・7 日・30 日で出る。押した数とは混ざらない。今のページに無い Agent と、外のリンクには無い', () => {
+  const stats = noahLinkStatsSummary(STATS_ROWS, STATS_VIEW, STATS_NOW, true);
+  assert.deepEqual(stats.today.uses, { 'agent:own-1': 2, 'agent:own-2': 0 });
+  assert.deepEqual(stats.week.uses, { 'agent:own-1': 7, 'agent:own-2': 0 });
+  assert.deepEqual(stats.month.uses, { 'agent:own-1': 7, 'agent:own-2': 6 });
+  assert.equal(stats.today.views, 9);
+  assert.deepEqual(stats.today.items.map(({ key, count }) => [key, count]), [['agent:own-1', 4], ['agent:own-2', 0], ['link:0', 3]]);
+  assert.doesNotMatch(JSON.stringify(stats), /gone|used:/);
+  // ページが読めない時は、Agent ごとの数も空。
+  assert.deepEqual(noahLinkStatsSummary(STATS_ROWS, null, STATS_NOW, true).today, { views: 9, items: [], uses: {} });
+});
+
+void test('数のまとめ: 表が無い・切り替えが閉じている時、使われた数は null（0 と見せない）。開いた・押したは、そのまま出る', () => {
+  for (const stats of [noahLinkStatsSummary(STATS_ROWS, STATS_VIEW, STATS_NOW), noahLinkStatsSummary(STATS_ROWS, STATS_VIEW, STATS_NOW, false)]) {
+    assert.deepEqual([stats.today.uses, stats.week.uses, stats.month.uses], [null, null, null]);
+    assert.equal(stats.today.views, 9);
+    assert.equal(stats.today.items[0].count, 4);
+  }
+  // 数える設定と表の両方がそろった時だけ、開く。
+  const server = readFileSync(new URL('../lib/noah-profile-sharing-server.ts', import.meta.url), 'utf8');
+  assert.match(server, /usesReady = noahLinkUseOpen\([^;]*NOAH_LINK_USE_STATS\) && await noahLinkUsesReady\(/);
+  assert.match(server, /noahLinkStatsSummary\(rows, page, Date\.now\(\), usesReady\)/);
+});
+
+void test('数のまとめ: 返す形に、日ごと・時刻・来た人の欄が無い（行に余分な欄があっても出ない）', () => {
+  const rows = STATS_ROWS.map(row => ({ ...row, user: 'visitor-secret', at: 1234567890123, owner_hash: 'f'.repeat(64) }));
+  const stats = noahLinkStatsSummary(rows, STATS_VIEW, STATS_NOW, true);
+  assert.deepEqual(Object.keys(stats).sort(), ['month', 'today', 'week']);
+  for (const period of Object.values(stats)) {
+    assert.deepEqual(Object.keys(period).sort(), ['items', 'uses', 'views']);
+    for (const item of period.items) assert.deepEqual(Object.keys(item).sort(), ['count', 'key', 'label']);
+    assert.ok(Object.values(period.uses).every(Number.isSafeInteger));
+  }
+  assert.doesNotMatch(JSON.stringify(stats), /visitor-secret|1234567890123|f{64}|\d{4}-\d{2}-\d{2}/);
+});
+
+async function editorScreen({ usesReady = true, locale } = {}) {
+  const ownerScope = 'owner-v1:x';
+  const ui = screen({
+    locale, modules: { '@/lib/noah-link-page': linkPage },
+    fetch: async () => ({ status: 200, body: { ownerScope, stats: noahLinkStatsSummary(STATS_ROWS, STATS_VIEW, STATS_NOW, usesReady) } }),
+  });
+  const view = ui.mount('components/noah-link-page-editor.tsx', {
+    ownerScope, onChange: () => undefined,
+    status: { revision: 3, href: '/noah/u/x', handle: 'noelle', page: { bio: '', order: 'agents-first', pinned: [], indexable: false }, pinnedAgents: [] },
+  });
+  await view.flush();
+  // 画面の台の配列は別の実行環境の物なので、こちらの配列に写す。
+  const rows = () => Array.from(view.find('dl')[0].props.children.flat(), row => view.text(row).replace(/\s+/g, ' ').trim());
+  return { view, rows };
+}
+
+void test('編集の画面: Agent ごとに「開いた → 押した → 使われた」の順で 3 つの数が出る。外のリンクは押した数だけ。期間を変えると数も変わる', async () => {
+  const { view, rows } = await editorScreen();
+  assert.deepEqual(rows(), ['開いた数9', 'Agent 1開いた数 9→押した 4→使われた 2', 'Agent 2開いた数 9→押した 0→使われた 0', 'Shop押した 3']);
+  await view.click('30日');
+  assert.deepEqual(rows().slice(1), ['Agent 1開いた数 9→押した 4→使われた 7', 'Agent 2開いた数 9→押した 0→使われた 6', 'Shop押した 3']);
+  // 日付・時刻・お金の見込みは、数の所に出ない。
+  assert.doesNotMatch(rows().join(' '), /\d{4}-\d{2}|\d{1,2}:\d{2}|[¥￥$円%％]|見込み/);
+});
+
+void test('編集の画面: 使われた数がまだ無い時は、Agent の所だけ「準備中」。開いた・押したは出る', async () => {
+  const { rows } = await editorScreen({ usesReady: false });
+  assert.deepEqual(rows(), ['開いた数9', 'Agent 1開いた数 9→押した 4→使われた 準備中', 'Agent 2開いた数 9→押した 0→使われた 準備中', 'Shop押した 3']);
+});
+
+// ---- 紹介の分け前を約束しない（W-eve-link-page-4・R-eve-link-page-03） ----
+
+void test('紹介の分け前を約束する文が 0 件。使われた数を記録する所は、お金の部品を読み込まない', () => {
+  const promise = /紹介(?:で|した人|すると|の)?.{0,8}(?:もらえ|受け取れ|稼|報酬|収入)|紹介(?:料|報酬)|分け前|報酬(?:が|を)?(?:もらえ|受け取)|稼げ|\breferral|\bcommissions?\b|\baffiliate|\bearn(?:s|ed|ings?)?\b|\bget paid\b|revenue share|佣金|返利|推荐奖励|추천 (?:수수료|보상)|comisi[oó]n|gana(?:r|s)? dinero|عمولة/iu;
+  // 検査の式そのものが、約束の文を見つけられる事。
+  for (const text of ['紹介でもらえる', '紹介料', '分け前', '報酬がもらえる', 'Referral fee', '10% commission', 'Earn money']) assert.match(text, promise, text);
+  for (const file of ['components/noah-link-page.tsx', 'components/noah-link-page-editor.tsx', 'lib/noah-i18n-link-page.ts', 'lib/noah-link-use.ts'])
+    assert.equal(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').match(promise)?.[0], undefined, file);
+  const source = readFileSync(new URL('../lib/noah-link-use.ts', import.meta.url), 'utf8');
+  const imports = ts.preProcessFile(source, true, true).importedFiles.map(entry => entry.fileName);
+  assert.ok(imports.length >= 1);
+  for (const id of imports) assert.doesNotMatch(id, /wallet|ledger|payout|stripe|billing|payment|money|akira|revenue|fees?\b|settlement|marketplace/i, id);
+});
+
+void test('編集の画面: 作者の受け取りの説明へのリンクが 1 つだけあり、行き先は本当にある管理の画面。どの言語でも金額を約束しない', async () => {
+  const href = noahManagementHref('cloud', 'money');
+  assert.equal(noahOwnerManagementView(new URL(href, 'https://noah.test').searchParams.get('view')), 'money');
+  assert.match(readFileSync(new URL('../app/noah/manage/[group]/page.tsx', import.meta.url), 'utf8'), /case 'money': return <NoahAkiraMoney \/>;/);
+  for (const locale of NOAH_LOCALES) {
+    const { view } = await editorScreen({ locale });
+    const links = view.find('a').filter(node => node.props.href === href);
+    assert.equal(links.length, 1, locale);
+    assert.equal(view.text(links[0]), noahTranslate(locale, '受け取りの説明を見る'));
+    for (const text of ['受け取りの説明を見る', '自分のAgentが使われた時の受け取りは、今の作者の決まりのままです。'])
+      assert.doesNotMatch(noahTranslate(locale, text), /[\d¥￥$€%％٠-٩]|万|円/u, locale);
+  }
+});
+
+// ---- 今の形を守る（W-eve-link-page-6・R-eve-link-page-01・04） ----
+
+void test('頁: 設定をまだ保存していない人のページは、Agent がリンクより先に並ぶ', async () => {
+  const view = noahLinkPageView({ card: { displayName: 'A' }, handle: 'first_page', page: null, ownPackages: [agentPackage('own-1')], pinnedPackages: [], links: [{ label: 'Shop', url: 'https://shop.example/' }] });
+  const ui = screen({ modules: { '@/lib/noah-link-page': linkPage, '@/components/noah-art-motion': { NoahPinMotion: () => null } }, fetch: async () => ({ status: 204 }) });
+  const page = ui.mount('components/noah-link-page.tsx#NoahLinkPage', view);
+  await page.flush();
+  assert.deepEqual(page.find('a').map(node => node.props['data-link-page-item']).filter(Boolean), ['agent:own-1', 'link:0']);
+});
+
+void test('頁: 下の 1 行「Noahで自分のページを作る」は、どのページにも 1 つだけ。最後のリンクで、Noah の入口へ行く', async () => {
+  const agents = [{ id: 'own-1', name: 'Agent 1', summary: '', href: '/noah?package=own-1%401' }];
+  const links = [{ label: 'Shop', url: 'https://shop.example/' }];
+  for (const [index, body] of [{ agents, links }, { agents, links: [] }, { agents: [], links }, { agents: [], links: [] }, { agents, links, order: 'links-first' }].entries()) {
+    const ui = screen({ modules: { '@/lib/noah-link-page': linkPage, '@/components/noah-art-motion': { NoahPinMotion: () => null } }, fetch: async () => ({ status: 204 }) });
+    const page = ui.mount('components/noah-link-page.tsx#NoahLinkPage', { displayName: 'A', handle: `footer_${index}`, bio: '', order: 'agents-first', indexable: false, ...body });
+    await page.flush();
+    assert.equal(page.text().split('Noahで自分のページを作る').length - 1, 1, `ページ ${index}`);
+    const last = page.find('a').at(-1);
+    assert.match(page.text(last), /Noahで自分のページを作る/);
+    assert.equal(last.props.href, '/noah');
+  }
 });

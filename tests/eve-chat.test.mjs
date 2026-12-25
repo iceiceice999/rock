@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEveChatApi, eveChatCandidates } from '../lib/eve-chat-api.ts';
-import { eveChatContext, parseEveChatReply, evePlanDraft, validEveMessages } from '../lib/eve-chat.ts';
+import { plannedHands } from '../lib/noah-hands.ts';
+import { eveChatContext, eveChatHands, eveWorkHands, parseEveChatReply, evePlanDraft, validEveMessages } from '../lib/eve-chat.ts';
 import { mergeNoahMarketplaceDirectory } from '../lib/noah-marketplace-directory.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
@@ -87,4 +88,68 @@ void test('Eve finds actual Noah tools from natural article and CSV requests, ke
   assert.equal(csv[0].id, 'market:tool:rockstar-csv-cleanup');
   const design = { ...plan, steps: [{ ...plan.steps[0], agentId: csv[0].id }] };
   assert.match(evePlanDraft(design, csv, id).manifest.guideMarkdown, /\/noah\/tools\/rockstar-csv-cleanup/);
+});
+
+void test('naming Sky300 sends the ledger excerpt with the consultation; other consultations stay unchanged', async () => {
+  const owner = 'sky300-owner', scope = await ownerScopeFor(owner), sent = [];
+  const api = createEveChatApi({ authenticate: async () => owner, available: true, directory: async () => [], authorize: async () => {},
+    runtime: async body => { sent.push(body.messages.at(-1).content); return Response.json({ reply: '比べます。', plan: null }); } });
+  for (const content of ['Sky300 で 32番 を比べて', '32番 を比べて']) {
+    const response = await api(new Request('https://noah.test/api/noah/eve-chat', { method: 'POST',
+      headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify({ id, messages: [{ role: 'user', content }], assist: true }) }));
+    assert.equal(response.status, 200);
+  }
+  assert.match(sent[0], /heroicons\.com/); assert.match(sent[0], /未確認|条件付き/);
+  assert.doesNotMatch(sent[1], /heroicons\.com/);
+});
+
+void test('the Sky300 excerpt follows only the latest request, needs the exact name, and never costs a consultation', async () => {
+  const owner = 'sky300-owner-2', scope = await ownerScopeFor(owner), sent = [];
+  let refuseLedger = false;
+  const api = createEveChatApi({ authenticate: async () => owner, available: true, directory: async () => [], authorize: async () => {},
+    runtime: async body => {
+      const last = body.messages.at(-1).content; sent.push(last);
+      return refuseLedger && last.includes('Sky300調査台帳の抜粋です。') ? Response.json({ error: 'chat_too_large' }, { status: 400 }) : Response.json({ reply: '比べます。', plan: null });
+    } });
+  const post = messages => api(new Request('https://noah.test/api/noah/eve-chat', { method: 'POST',
+    headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify({ id, messages }) }));
+  const earlier = [{ role: 'user', content: 'Sky300 で 32番 のアイコンを比べて' }, { role: 'assistant', content: '比べます。' }];
+  for (const content of ['ありがとう。別の話で、旅行の計画を立てて', 'Sky3000円の 32番 のアイコン', 'blue sky300x の 32番']) {
+    assert.equal((await post([...earlier.slice(0, content.startsWith('あ') ? 2 : 0), { role: 'user', content }])).status, 200);
+    assert.equal(sent.at(-1), content);
+  }
+  assert.equal((await post([...earlier, { role: 'user', content: 'ＳＫＹ 300 の 32番 をもう一度' }])).status, 200);
+  assert.match(sent.at(-1), /heroicons\.com/);
+  // 台帳を添えた分で受け側が断った時は、台帳なしで 1 回だけ送り直す。台帳なしでも断られた時は、送り直さない。
+  refuseLedger = true; sent.length = 0;
+  assert.equal((await post([{ role: 'user', content: 'Sky300 で 32番 を比べて' }])).status, 200);
+  assert.equal(sent.length, 2); assert.match(sent[0], /Sky300調査台帳の抜粋/); assert.equal(sent[1], 'Sky300 で 32番 を比べて');
+  sent.length = 0;
+  const plain = createEveChatApi({ authenticate: async () => owner, available: true, directory: async () => [], authorize: async () => {},
+    runtime: async body => { sent.push(body.messages.at(-1).content); return Response.json({ error: 'chat_too_large' }, { status: 400 }); } });
+  assert.equal((await plain(new Request('https://noah.test/api/noah/eve-chat', { method: 'POST',
+    headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify({ id, messages: [{ role: 'user', content: '32番 を比べて' }] }) }))).status, 503);
+  assert.equal(sent.length, 1);
+});
+
+void test('Eve の手: 仕事を取る頼みに、入金を確かめる語がある時だけ、入金を読み戻す手が付く。予定の手は決して付かない', () => {
+  const two = ['earn.sources.read', 'earn.proposal.send'], three = [...two, 'earn.payment.readback'];
+  for (const text of ['仕事を取ってくる Agent を作って。入金も読み戻して', '案件を探して応募して、着金を確認して', '仕事を取ってきて。振込があったか確かめて', '仕事を探して。入金を確認し忘れないようにして',
+    'Make an agent that finds freelance jobs and reads back payments', '帮我找工作，并确认入账', '일감을 찾아 주고 입금도 확인해 줘', 'Busca trabajos y comprueba los cobros', 'ابحث عن عمل وتحقق من المدفوعات']) assert.deepEqual(eveWorkHands(text), three, text);
+  for (const text of ['仕事を取ってくる Agent を作って', '仕事を取ってきて。入金の確認は不要', '仕事を取ってきて。入金は確認しない', '仕事を取ってきて。入金は確かめなくていい', '仕事を取ってきて。返信と納品もして', '入金の早い仕事を探して']) assert.deepEqual(eveWorkHands(text), two, text);
+  for (const text of ['会議メモを整理', '入金を確認して一覧にして', 'Find freelance jobs', 'Check the payment terms of this job']) assert.equal(eveWorkHands(text), null, text);
+  for (const text of ['仕事を取ってきて。返信も納品も入金の確認もして']) assert.deepEqual(plannedHands(eveWorkHands(text)), []);
+});
+
+void test('Eve の手: 手を持つ設計に後から「入金も読み戻して」と足せる。その後の直しで消えない。手の無い設計には足さない', () => {
+  const two = ['earn.sources.read', 'earn.proposal.send'], three = [...two, 'earn.payment.readback'];
+  const user = (content) => ({ role: 'user', content }), made = (hands) => ({ role: 'assistant', content: JSON.stringify({ reply: 'x', plan: { hands } }) });
+  assert.deepEqual(eveChatHands([user('仕事を取ってきて'), made(two), user('入金も読み戻して')]), three);
+  assert.deepEqual(eveChatHands([user('a'), made(two), user('Also read back the payments')]), three);
+  for (const text of ['もっと短くして', '案件を探して応募して']) {
+    assert.deepEqual(eveChatHands([user('a'), made(three), user(text)]), three);
+    assert.deepEqual(eveChatHands([user('a'), made(two), user(text)]), two);
+  }
+  assert.deepEqual(eveChatHands([user('短くして')], ['earn.sources.read']), ['earn.sources.read']);
+  assert.equal(eveChatHands([user('入金を確認して一覧にして')]), undefined);
 });

@@ -23,7 +23,7 @@ export const proposal = (posting = 'coconala_100', extra = {}) => ({ source: 'co
 export const handLine = (hand, args) => `use: ${hand} || ${JSON.stringify(args)}`;
 export const reply = (...lines) => ['今日の分です。', '@@noah', ...lines].join('\n');
 
-export function handsFixture(t, { open = true, rule = () => 'allowed', executors, destination, plan = PLAN_H, hands = true, notify, ownerSetting } = {}) {
+export function handsFixture(t, { open = true, rule = () => 'allowed', executors, destination, plan = PLAN_H, hands = true, notify, ownerSetting, registration = async () => ({ attached: true, missing: [] }), trust } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   for (const name of ['0083_noah_standing.sql', '0094_noah_hands.sql']) {
     const ddl = readFileSync(new URL(`../../../drizzle/${name}`, import.meta.url), 'utf8');
@@ -65,8 +65,10 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
   const runner = createNoahHandsRunner({
     open, store: handsStore, now: () => clock, uuid, executors: ex, rule,
     destination: destination ?? ((hand, id) => (id === 'coconala-requests' ? { level: 'none' } : id === 'test-site' ? { level: 'contact' } : id === 'kyc-site' ? { level: 'document' } : null)),
+    registration,
     knownDestinations: () => ['test-site', 'kyc-site'],
     ...(ownerSetting ? { ownerSetting } : {}),
+    ...(trust ? { trust } : {}),
     log: (line) => logs.push(line),
   });
   const engine = createNoahStandingEngine({

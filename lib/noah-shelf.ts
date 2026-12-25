@@ -597,6 +597,15 @@ export function noahAdviceRuleChecks(output: string): { id: 'cites-sources' | 'u
 export const NOAH_PLAN_CARDS: { readonly free: number; readonly paid: number | null } = { free: 6, paid: null };
 export type NoahPlan = keyof typeof NOAH_PLAN_CARDS;
 
+/**
+ * 1 台で同時に動かせる Agent の数（端末の種類ごと。W-mii-hardware-4）。料金で決まる「つなげる数」（上の NOAH_PLAN_CARDS）とは別の数で、つなげる数を減らさない。
+ * 数は本人が言った数（2026-12-22）。スマホは「5、6 個」の大きい方（仮の決め）。maicon は、手に持つ小さい端末。
+ */
+export const NOAH_DEVICE_ACTIVE = { phone: 6, maicon: 30 } as const;
+export type NoahDeviceKind = keyof typeof NOAH_DEVICE_ACTIVE;
+/** 上限に来た時の文。接続は切らない。 */
+export const noahDeviceActiveText = (limit: number) => `この端末で同時に動かせるのは ${limit} 個までです。止めるか、順番を待ちます`;
+
 /** つないでいるカードの数。同じパッケージの中の接続は、何本あっても 1 と数える。パッケージの外の接続は、1 本が 1。 */
 export function noahLiveCards(connections: readonly { packageId: string | null }[]): number {
   const packages = new Set<string>();

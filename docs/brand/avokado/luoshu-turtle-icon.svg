@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor" role="img" aria-labelledby="t">
+  <title id="t">亀（真上から見た形）</title>
+  <!-- 洛書の案 F を元に、要素を減らした図。甲羅・丸 1 つ・頭と足だけ。1 色（currentColor）。 -->
+  <path id="head" d="M32 1c4.7 0 8 3.4 8 8 0 4-1.5 7.5-3 11H27c-1.5-3.5-3-7-3-11 0-4.6 3.3-8 8-8Z"/>
+  <g id="legs" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round">
+    <path d="M15.5 24.5 11 20"/>
+    <path d="M48.5 24.5 53 20"/>
+    <path d="M16.5 53.5 13 57"/>
+    <path d="M47.5 53.5 51 57"/>
+  </g>
+  <path id="shell" fill-rule="evenodd" d="M32 15c12.5 0 21 10 21 22.5S44.5 61 32 61 11 50 11 37.5 19.5 15 32 15Zm0 8.5c-7.5 0-12.5 6-12.5 14.2S24.5 52.5 32 52.5s12.5-6.6 12.5-14.8S39.5 23.5 32 23.5Z"/>
+  <circle id="dot" cx="32" cy="38" r="6.5"/>
+</svg>

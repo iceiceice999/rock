@@ -12,7 +12,7 @@
 - AMC の工程:
   1. 文を選ぶ（担当: AMC）— 合格条件: 設定が開いていて、設計に手があり、生きている委任状がある回だけ `noah-standing-v2`。それ以外は v1 のまま（文の差 0）。
   2. 台帳の検査（担当: AMC）— 合格条件: 台帳に無い手・予定（planned）の手・形の合わない引数は、実行 0 回。
-  3. 門（担当: AMC。`lib/noah-hand-gate.ts`）— 合格条件: 8 つの条件のどれか 1 つでも欠けたら、実行 0 回。skip は本人に聞かない・鳴らさない。
+  3. 門（担当: AMC。`lib/noah-hand-gate.ts`）— 合格条件: 9 つの条件（9 番目は「登録がそろっている」。2026-12-25）のどれか 1 つでも欠けたら、実行 0 回。skip は本人に聞かない・鳴らさない。
   4. 記録（担当: AMC）— 合格条件: 動かす前に `noah_hand_calls` に `claimed`。同じ実行の同じ番・同じ本人と手と相手と対象は、一意の索引で 2 行目が入らない。
   5. 実行する役（担当: 外から渡す関数）— 合格条件: 結果が分からない時は `unknown` にして、送り直さない。
   6. 確かめる（担当: Jev）— 合格条件: 下の数。
@@ -20,7 +20,7 @@
 - 出力先: スマホ・PC の Noah。自分用 Agent の画面の「続けて任せる」の中（「この Agent が持つ手」「委任状」「手の記録」）。新しいページは作らない。
 - Wallet: 今あるニューロンの枠から引く（続けて任せるの実行と同じ）。新しい課金型は作らない。
 - hardware profile 依存: 全部（Web と Worker）。
-- 失敗時: 失敗か結果不明が、同じ本人・同じ相手で 3 回続いたら、`pair:<本人>:<相手>` のブレーキを自動で掛け、本人に知らせる（夜でも）。
+- 失敗時: 失敗か結果不明が、同じ本人・同じ相手で 3 回続いたら、`pair:<本人>:<相手>` のブレーキを自動で掛け、本人に知らせる（夜でも）。Noah の中の記録を読むだけの手（`earn.payment.readback`）の失敗は、数えない。
 - 記録: 委任状（止めた時刻だけ 1 回書ける）、手の記録（足すだけ。引数は SHA-256 だけ）、ブレーキ、手を持つ実行。
 
 ## 2. 手の台帳（`lib/noah-hands.ts`）
@@ -30,15 +30,30 @@
 | `earn.sources.read` | 読む | ready | 公開の募集を読む（`NOAH_WORK_SHARE_PUBLIC_READ` が閉じていれば `unbound`） |
 | `registration.start` | 名乗る | ready | 今ある登録の入口を本人として呼ぶ。渡すのは登録先の ID と項目の名前だけ。本人確認が要らないと[売り場の表](noah-earn-venues.md)で確かめた所だけ動き、ほかは本人に渡す（`person_only`） |
 | `earn.proposal.send` | 外へ出す | ready | `NOAH_DOVE` が開いている時だけ、箱へ入れる役（`lib/noah-hands-dispatch.ts`）がつながる。サーバーは売り場へ送らない。閉じている時は `unbound`。出し方は[売り場の表](noah-earn-venues.md)で決まる（ココナラは `silent`。本人が注意に同意した時だけ、本人の Mac が送る）。[Dove](noah-dove.md) |
-| `earn.reply.send`・`earn.delivery.submit`・`earn.payment.readback` | — | planned | 設計に入れられない |
+| `earn.payment.readback` | 読む | ready | Noah の中の「最初の入金」の照合の記録を読むだけ（`NOAH_FIRST_EARNING` が閉じていれば `unbound`）。売り場にも銀行にもつながない。下の 2.1 |
+| `earn.reply.send`・`earn.delivery.submit` | 外へ出す | planned | 設計に入れられない。保存の時に断り、まだ使えない手の名前を出す。足りない物は下の 2.2 |
+
+### 2.1 入金を読み戻す（2026-12-25）
+
+- 引数は `{"source":"<売り場の ID>"}` だけ。返すのは `verified`（1 か 0）と、1 の時の額・日付・種類（`payout`・`bank`）。取引の番号と、照合した人は返さない。
+- 数えるのは、照合が済んだ入金だけ。本人の申告だけの物・注文だけの確認・取り消した物・別の売り場の物は数えない。`verified: 0` は「照合済みの記録が無い」で、「入金が無い」ではない。
+- **今の記録は、1 人について最初の入金 1 件だけ。** 2 件目からの入金と、仕事 1 件ごとの入金は、記録が無いので読めない。
+
+### 2.2 返信と納品が、まだ予定の理由（2026-12-25）
+
+- 返信: ココナラの利用規約は、自動の応答を禁じている（売り場の印の `forbids.reply`）。依頼者から届いた文の記録も無いので、どの文への返信かを鍵にできず、2 回送らない守りを作れない。
+- 納品: 受注した仕事の記録（どの募集が、どの取引になったか）と、納品物を検収した記録が、手の側に無い。
+- 両方: 渡す箱（`noah_hand_dispatches`）は、表の CHECK で応募だけを受ける。別の手を渡すには、新しい表が要る。
 
 ## 3. 門の印（上から順。最初に欠けた所）
 
-`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed` → `unverified`・`rule_silent`・`rule_forbidden`・`person_only` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
+`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed`・`registration_missing` → `unverified`・`rule_silent`・`rule_forbidden`・`person_only` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
 
-聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`・`person_only`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
+聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`・`registration_missing`・`person_only`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
 
 **毎回確かめる（`confirm`）は、今は知らせるだけです。本人が承認して、その 1 回を動かす仕組みは、まだありません。** 範囲を広げる時は、委任状を出し直します。
+
+**本人の任せ方（`NOAH_TRUST` が開いている時だけ）。** 門が `run` と答えた後、手の記録を取る（`claim`）前に、[任せ方](noah-trust.md)を読みます（`lib/noah-hands-trust.ts`。手と種類の表は `lib/noah-hands.ts` の `NOAH_HAND_TRUST`。種類が 2 つ以上の時は、いちばん厳しい答え）。「たずねる」の時は動かさず、`skipped`・`trust_wait` と書きます。本人が許可すると、出来事 `trust:<行の id>` で Agent を起こします。次の回に同じ引数で手が来たら、許可を使って 1 回だけ進みます。許可を使った後に `claim` が負けた時は進めず、もう一度聞きます。本人が断った・待ちがいっぱい・任せ方を読めない時は `trust_denied` です。`NOAH_TRUST` が閉じている時は、任せ方を読みません（動きは今のまま）。
 
 ## 3.1 2026-12-14 の守りの確かめで足した決まり（直し 1）
 
