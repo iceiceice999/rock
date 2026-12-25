@@ -21,7 +21,12 @@ import {
 } from './eve-mac-plan.ts';
 import './eve-mac.css';
 
-type Reply = { proposal: string; tests: string };
+type Reply = {
+  proposal: string;
+  tests: string;
+  engine?: string;
+  note?: string;
+};
 async function request<T>(
   path: string,
   data: unknown,
@@ -357,13 +362,14 @@ function App() {
               <small>
                 {busy
                   ? 'Macでの確認か、Codexの回答を待っています。'
-                  : 'Macで送信を許可すると、Codexの利用枠を使って実装案とテスト案を受け取ります。'}
+                  : 'Macで送信を許可すると、Codexの利用枠を使って実装案とテスト案を受け取ります。返事が無い時は、このMacのモデルで続けます。'}
               </small>
             </div>
             {error && <p role="alert">{error}</p>}
             {result && (
               <section ref={response}>
-                <h2>Codexの実装案</h2>
+                {result.note && <output>{result.note}</output>}
+                <h2>{result.engine ?? 'Codex'}の実装案</h2>
                 <small>実行や検収はしていません。</small>
                 <pre>{result.proposal}</pre>
                 <h2>テスト案</h2>

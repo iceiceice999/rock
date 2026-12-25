@@ -367,6 +367,7 @@ type StartOutcome =
    ```
 
 6. 出来事を取る。`pending` で `not_before <= now` の物を、古い順に `eventsPerRun` 件まで `claimed` にし、`run_id` を入れる。0 件なら、印を外して終わる。
+   判断の門（2026-12-25、[目的を持ち続けるAgent](../precedents/rulings/eve-goal-agent.md) の W-3）: 取った出来事を `lib/eve-next-work.ts` の `wakeWork` に当てる。新しい仕事が無ければ、モデルを呼ばずに、出来事を `skipped`（理由 `no-new-work`）にして印を外す。知らせは出さず、今日の回数も足さない。新しい仕事に数えないのは、`trigger` が `new` の予定の合図だけ。本人の伝言と返事・Agent の置いた予定・手の結果・ほかの予定は、いつも通る。
 7. 入力を組む（4.2）。`wokenBy` は、取った出来事。`answers` は、その Agent の `ask` のうち、`state = 'answered'` で `used_run_id` が空の物。`request` は、いちばん新しい `schedule` の出来事の `request`。無ければ、本人が決めた予定の依頼。
 8. `deps.runtime.start`。`label` は「続けて任せた回」（仕事の記録に残る文。記憶や出来事の中身は入れない）。`prompt(plan)` は `personalStandingPrompt(plan, context)` を返す関数。
 9. 返事ごとの扱い:
@@ -511,7 +512,7 @@ workMark?: { standing: true };
 
 | `action` | body | する事 |
 | --- | --- | --- |
-| `enable` | `agentId`・`confirm: 'noah-standing/1'`・`connectionId`・`request`（1〜2000 文字）・`firstAt`（今から 1 分後〜30 日後）・`everyMs`（0・3600000・86400000・604800000）・`untilAt`（空か、`firstAt` より後）・`dailyRuns`（1〜12）・`timeZone` | 自分用 Agent が本人の物か。`inspect` でつながっているか。本人の任せ方（`authorize` の `run`。確認が要る時は 409 と `confirmationRequired: true`）。数が `agentsPerOwner` 以下か。行を `on` で作り（もう行があり、止まっている時は、作り直す）、本人が決めた予定を 1 つ作る。もう `on` の時は 409 |
+| `enable` | `agentId`・`confirm: 'noah-standing/1'`・`connectionId`・`request`（1〜2000 文字）・`firstAt`（今から 1 分後〜30 日後）・`everyMs`（0・3600000・86400000・604800000）・`untilAt`（空か、`firstAt` より後）・`dailyRuns`（1〜12）・`timeZone`・`trigger`（任意。`every` は時刻が来たら動く。`new` は新しい事があった時だけ動く。`new` は `everyMs` が 0 でない時だけ。`update` で省いた時は、今の選び方のまま。依頼と一緒に暗号で置く） | 自分用 Agent が本人の物か。`inspect` でつながっているか。本人の任せ方（`authorize` の `run`。確認が要る時は 409 と `confirmationRequired: true`）。数が `agentsPerOwner` 以下か。行を `on` で作り（もう行があり、止まっている時は、作り直す）、本人が決めた予定を 1 つ作る。もう `on` の時は 409 |
 | `update` | `agentId`・`revision`・`confirm`・上と同じ予定の項目 | 予定・依頼・`dailyRuns` を替える。実行中は 409 |
 | `pause` | `agentId`・`revision` | `state = 'paused'`、`reason = 'owner'`。予定は残す（止まっている間は、出来事を足さない） |
 | `resume` | `agentId`・`revision`・`confirm` | `enable` と同じ確かめをして、`on` に戻す。`fail_streak = 0`。接続と版は、今の値で取り直す |

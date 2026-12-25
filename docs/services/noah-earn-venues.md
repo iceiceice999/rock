@@ -2,10 +2,21 @@
 
 2026-12-24 作成。本人の言葉:「ここならだけじゃない」（2026-12-24 16:57）。「ここなら」は、仕事の売り場の全部を指す（2026-12-22 の本人の説明）。
 
-応募の出し方は 2 つある（`lib/noah-hands.ts` の `NOAH_HAND_SOURCES`）。
+売り場の表は 1 つ（`lib/noah-hands.ts` の `NOAH_VENUES`）。Dove・クラウドの定期の検索・Mac の定期の検索が、同じ表を読む。売り場ごとに、募集の読み方（`read`・`readReady`）、応募の出し方（`send`）、決まりを確かめた結果（`terms`）、本人だけがする工程（`personOnly`）を持つ。
 
-- **Mac が送る**: 本人の Mac が 1 件ずつ送る。今はココナラだけ。Mac が無い時は、下と同じになる。
-- **本人が送る**: Noah は募集を探して文を作る。本人が募集の頁を開いて送り、「送った」を押す。スマホだけで動く。Noah は売り場へ何も送らない。
+| `terms` | 意味 | 実際の出し方（`venueSendMode`） |
+| --- | --- | --- |
+| `allowed` | 表の出し方を許す文がある | 表の `send` のとおり |
+| `silent` | 決まりを読んだ。応募を許す文も、禁じる文も無い | 本人が委任状で売り場の注意に同意していれば、本人の Mac が送る。同意が無ければ、本人が送る |
+| `manual-only` | 機械の利用を禁じる文がある | いつも本人が送る |
+| `unknown` | 決まりを読めていないか、読めた文だけでは決められない | いつも本人が送る（同意があっても） |
+
+応募の出し方（`send`）は 4 つ。聞かずにクラウドから送る売り場（`api`）は、今は 0。
+
+- **公式の口で、本人が 1 回押す**（`api-confirm`）: 本人が 1 件ずつ確かめて押すと、公式の口から送る。Upwork がこれに当たる。Noah には、まだ作っていない。
+
+- **Mac が送る**（`owner-device`）: 本人の Mac が 1 件ずつ送る。今はココナラだけ（`send` は `owner-device`、`terms` は `silent`）。Mac が無い時は、下と同じになる。箱へ入れる所（`lib/noah-hands-dispatch.ts`）は、まだ `venueSendMode` を呼んでいない（作業票 361 と同じ file のため）。呼ぶようにしても、動きは変わらない。今の門は、注意への同意が無いココナラの応募を、文を箱に入れる前に止める（`rule_silent`）。
+- **本人が送る**（`owner-manual`）: Noah は募集を探して文を作る。本人が募集の頁を開いて送り、「送った」を押す。スマホだけで動く。Noah は売り場へ何も送らない。
 
 2026-12-24 確認。表の本人確認は、初回登録と応募・取引時の追加確認を区別する。
 
@@ -19,6 +30,24 @@
 | @SOHO | 応募・返信・納品の自動化についての規定や公式 API は確認できない。第4条は得た情報の商業利用を制限する。 [利用規約](https://atsoho.com/legal/terms) | ID・パスワードの譲渡、貸与、共用は禁止。書類と顔を写した写真による本人確認は希望者向け。 [本人確認](https://atsoho.com/identity-verification) | 第4条に合う公開募集の閲覧用途を確認する。 |
 | DOSKA | 同名の国内通販の規約は確認した。作業票が指す仕事の売り場は特定できず、5 項目とも未確認。 [同名通販の規約](https://www.doska.jp/view/page/terms) | 未確認。 | 対象サービスの公式 URL が特定できた時点で調査する。 |
 | Fiverr | 承認済みアプリ向けの公式 REST API がある。公式 MCP は受信箱の読み取りと本人が確認した返信をサポート。応募・納品まで許す範囲は確認できない。 [公式 MCP](https://help.fiverr.com/hc/en-us/articles/53902507852561-Using-Fiverr-MCP-as-a-freelancer) [REST API](https://www.fiverr.com/docs) [利用規約](https://www.fiverr.com/legal-portal/legal-terms/terms-of-service) | 公式接続は本人のアカウント。新規の働き手の確認に、スマートフォンで身分証と自撮りを撮影する。 [本人確認](https://help.fiverr.com/hc/en-us/articles/6348992414097-Verifying-your-identity-as-a-new-freelancer) | MCP の返信下書きと、送信前の本人確認。 |
+
+今の `terms`: ココナラは `silent`、Upwork は `allowed`（公式の口から、本人が 1 件ずつ確かめて出す形だけ）、Mercor は `manual-only`、ほかは `unknown`。読めた文は、表の `basis` に書いてある。
+
+## 人が要る募集を外す所
+
+どの売り場の募集も、選ぶ前に `lib/sky-gig-desk.ts` の `screenPosting` を通る。電話・面談と会議・顔出しと声・現地・居住地・資格・本人の体験談の 7 つの種類を、日本語と英語の言い回しで見る。売り場ごとには書かない。
+
+受注の後で、こうした条件が出てきた時は、注文を `person_needed`（止めて本人に知らせる）にする。勝手に断らない。勝手に進めない。条件が消えたら、止める前の工程から続ける。相手が断ったら閉じる。（`lib/eve-revenue-trade.ts`・`scripts/eve-revenue-orders.mjs`）
+
+## 登録
+
+登録の手（`registration.start`）が聞かずに動くのは、表の `personOnly` が空の所だけ（今は Agentboard だけ）。ほかは動かさずに、手の記録に、登録情報から入る項目の名前と、今ある登録の画面へのリンクを出す。
+
+## ほか
+
+DOSKA は仕事の売り場ではない（[商業施設の通販](https://www.doska.jp/view/page/terms)）。対象から外す（表に入れない。`NOAH_ACCOUNTS` には、作業票 352 の手順 4 のとおり、名前だけある）。
+
+売り場の印（`lib/noah-business.ts` の `NOAH_ACCOUNTS`。作業票 352）は、Upwork の自動の応募と返信を `forbids` にしている。表の `api-confirm` は、自動ではなく、本人が 1 件ずつ確かめて押す形だけを指す。手が自動で送ろうとした時は、門が `rule_forbidden` で止める。印が `silent` の売り場（@SOHO・Fiverr・Mercor）も、表の `terms` が `unknown`・`manual-only` の間は、いつも本人が送る（表の方が厳しい時は、表に従う）。
 
 Upwork の応募・返信に未承認ツールの制限を、Mercor の納品に本人制作の制限を反映した。Fiverr の印には公式接続口を記録した。現行の `auto.reply` は接続方法と送信直前の本人確認を区別できないため、Fiverr の MCP 対応は次の作業票で扱う。
 

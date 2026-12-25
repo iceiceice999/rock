@@ -160,17 +160,61 @@ export function parseCoconalaPosting(input: { id: string; text: string; url?: st
 }
 
 /**
- * 本人の体・声・顔・居場所・資格・実体験が要る仕事（2026-12-24 本人「遠隔で完結する物しか受けちゃだめ。全部 AI がやるから」）。
- * 当たった語を返す。無ければ null。「面談なし」「撮影はありません」のように、要らないと書いてある物は数えない。
+ * 本人の体・声・顔・居場所・資格・実体験が要る仕事（2026-12-24 本人「遠隔で完結する物しか受けちゃだめ。全部 AI がやるから」。R-noah-job-fetch-04）。
+ * 7 つの種類ごとに、日本語と英語の言い回しを持つ。どの売り場の募集も、同じ表で見る（売り場ごとに書かない）。
+ * 「面談なし」「No phone calls」のように、要らないと書いてある物は数えない。
  */
-const PERSON_NEEDED = /電話(?:対応|応対|で|にて|連絡|営業|受付)|通話|テレアポ|架電|面談|面接|(?:ビデオ|オンライン|web|zoom)(?:通話|会議|ミーティング|打ち?合わ?せ)|zoom(?:で|にて)の?(?:説明|顔合わせ|研修)|顔出し|顔写真|自撮り|出社|出勤|常駐|来社|来店|訪問(?:して|できる|調査|営業)|対面|現地(?:で|へ|に|調査|確認|スタッフ)|(?:[都道府県市区内外]|国内|海外|近郊)に?(?:在住|お住まい)|在住の?方|撮影(?:して|できる|スタッフ|を(?:お願い|依頼))|(?:音声|声)の?(?:録音|収録)|録音して|声優|ナレーター|出演|(?:看護師|医師|薬剤師|弁護士|税理士|社労士|行政書士|医療従事者)(?:の(?:方|資格)|限定)|体験談|実体験|(?:あなた|ご自身|ご本人)の(?:経験|体験)|資格(?:が)?(?:必須|必要|をお持ち)/giu;
-export function personNeeded(posting: Pick<GigPosting, 'title' | 'body'>): string | null {
+export type PersonNeedKind = 'phone' | 'meeting' | 'face' | 'onsite' | 'residence' | 'licence' | 'experience';
+export const PERSON_NEED_LABELS: Readonly<Record<PersonNeedKind, string>> = Object.freeze({
+  phone: '電話', meeting: '面談・会議', face: '顔出し・声', onsite: '現地', residence: '居住地', licence: '資格', experience: '本人の体験談',
+});
+const PERSON_NEEDS: readonly (readonly [PersonNeedKind, RegExp])[] = [
+  ['phone', /電話(?:対応|応対|で|にて|連絡|営業|受付|代行|面談|(?:が|の)?(?:できる|可能))|通話|テレアポ|架電/giu],
+  ['phone', /\bphone (?:calls?|support|interviews?|screen(?:ing)?)\b|\b(?:cold|sales|outbound|inbound|voice)[- ]call(?:s|ing|ers?)?\b|\bcall (?:us|me|cent(?:er|re))\b|\b(?:by|over the) phone\b|\banswer(?:ing)? (?:the |our )?(?:phones?|calls)\b|\btelemarketing\b/giu],
+  ['meeting', /面談|面接|(?:ビデオ|オンライン|web|zoom|teams)(?:通話|会議|ミーティング|打ち?合わ?せ)|(?:zoom|teams|google ?meet)(?:で|にて)の?(?:説明|顔合わせ|研修|打ち?合わ?せ)|(?:会議|ミーティング|打ち?合わ?せ)(?:に|への?)(?:参加|出席)/giu],
+  ['meeting', /\b(?:video|zoom|teams|google meet|skype|online)[- ](?:calls?|meetings?|interviews?|conferences?)\b|\b(?:attend|join) (?:an? |the |our )?(?:\w+ )?(?:meetings?|stand-?ups?|calls?)\b|\binterviews? (?:is |are |will be )?(?:required|mandatory)\b|\b(?:pass|attend|available for|invited (?:to|for)) (?:an? |the |our )?(?:\w+ )?interviews?\b|\bface[- ]to[- ]face\b/giu],
+  ['face', /顔出し|顔写真|自撮り|(?:音声|声)の?(?:録音|収録)|録音して|声優|ナレーター|出演/giu],
+  ['face', /\bshow(?:ing)? your face\b|\bon[- ]camera\b|\bface[- ]?cam\b|\bselfies?\b|\b(?:photos?|pictures?|videos?) of yourself\b|\bappear in (?:the |an? |our )?videos?\b|\bvoice[- ]?overs?\b|\brecord your (?:own )?voice\b/giu],
+  ['onsite', /出社|出勤|常駐|来社|来店|訪問(?:して|できる|調査|営業)|対面|現地(?:で|へ|に|調査|確認|スタッフ)|立ち会い|立会い|撮影(?:して|できる|スタッフ|を(?:お願い|依頼))/giu],
+  ['onsite', /\bon[- ]?site\b(?! (?:seo|search|optimi[sz]ation|content|analytics|links?))|\bin[- ]person\b|\b(?:at|come to|visit) (?:our|the) (?:office|store|shop|warehouse|location|premises)\b|\bcommut(?:e|ing) to\b/giu],
+  ['residence', /(?:[都道府県市区内外]|国内|海外|近郊)に?(?:在住|お住まい)|在住の?方|居住(?:の方|している方|されている方|者(?:限定|のみ|に限))/giu],
+  ['residence', /\bmust (?:be (?:based|located|residing|living)|reside|live) in\b|\b(?:based|located|living|residing) in [^.\n]{1,30} only\b|\b(?:US|U\.S\.|UK|EU|USA|Canada|Australia|Japan|India)[- ]based (?:freelancers?|candidates?|applicants?|contractors?|only)\b|\b(?:residents?|citizens?|locals?) only\b|\bmust be an? [^.\n]{0,20}(?:resident|citizen)\b|\bauthori[sz]ed to work in\b|\bright to work in\b/giu],
+  ['licence', /(?:看護師|医師|薬剤師|弁護士|税理士|社労士|行政書士|医療従事者)(?:の(?:方|資格)|限定)|資格(?:が)?(?:必須|必要|をお持ち)|有資格者|免許(?:が)?(?:必須|必要|をお持ち)/giu],
+  ['licence', /\b(?:licen[cs]ed|certified|registered) (?:\w+ )?(?:nurse|doctor|physician|pharmacist|lawyer|attorney|accountant|therapist|translator|teacher|engineer|electrician|realtor)s?\b|\b(?:licen[cs]e|certification|certificate) (?:is )?(?:required|needed|mandatory)\b|\bmust (?:be|have|hold) (?:an? )?(?:valid |current |active )?(?:\w+ )?(?:licen[cs]ed?|certified|certification)\b/giu],
+  ['experience', /体験談|実体験|(?:あなた|ご自身|ご本人)の(?:経験|体験)|実際に(?:使っ|使用し|利用し|購入し|体験し)た(?:方|感想|経験|レビュー)|(?:口コミ|(?:商品|体験|使用|店舗|アプリ)レビュー)(?:の)?(?:投稿|執筆|を(?:書|投稿))/giu],
+  ['experience', /\b(?:personal|first[- ]?hand|real[- ]life|lived|your own) (?:experiences?|stor(?:y|ies)|testimonials?|reviews?)\b|\b(?:write|leave|post) (?:an? )?(?:honest |genuine |positive |real )*(?:reviews?|testimonials?)\b|\btry (?:out )?(?:our|the) (?:product|app|service) and (?:write|review|share)\b/giu],
+];
+const NOT_NEEDED_AFTER = /^[^。\n]{0,4}(?:なし|無し|不要|必要(?:は)?(?:なし|ありません|ない)|ありません|ございません|しません)|^ (?:(?:is|are) )?(?:not (?:required|needed|necessary)|unnecessary)\b/iu;
+const NOT_NEEDED_BEFORE = /\b(?:no|without|(?:do not|don['’]t|does not|doesn['’]t|never) (?:need|require|have)(?: to)?) (?:(?:any|an?|the|need for|more|live|long) ){0,2}$/iu;
+export type PersonNeed = { kind: PersonNeedKind; phrase: string };
+/** 文の中で、いちばん前にある「本人が要る」言葉と、その種類。無ければ null。 */
+export function personNeed(posting: Pick<GigPosting, 'title' | 'body'>): PersonNeed | null {
   const text = `${posting.title}\n${posting.body}`.normalize('NFKC');
-  for (const match of text.matchAll(PERSON_NEEDED)) {
-    const after = text.slice(match.index + match[0].length, match.index + match[0].length + 10);
-    if (!/^[^。\n]{0,4}(?:なし|無し|不要|必要(?:は)?(?:なし|ありません|ない)|ありません|ございません|しません)/u.test(after)) return match[0];
+  let found: (PersonNeed & { at: number }) | null = null;
+  for (const [kind, pattern] of PERSON_NEEDS) for (const match of text.matchAll(pattern)) {
+    if (found && found.at <= match.index) break;
+    const end = match.index + match[0].length;
+    if (NOT_NEEDED_AFTER.test(text.slice(end, end + 24)) || NOT_NEEDED_BEFORE.test(text.slice(Math.max(0, match.index - 40), match.index))) continue;
+    found = { kind, phrase: match[0], at: match.index };
   }
-  return null;
+  return found && { kind: found.kind, phrase: found.phrase };
+}
+/** 当たった語だけを返す（無ければ null）。 */
+export const personNeeded = (posting: Pick<GigPosting, 'title' | 'body'>): string | null => personNeed(posting)?.phrase ?? null;
+/**
+ * 募集を選ぶ前に、必ず通る所。どの売り場の読み取りの後も、ここを通った物だけを候補にする（triageGig・クラウドの検索・Mac の定期の検索が呼ぶ）。
+ * person があれば、応募しない。
+ */
+export function screenPosting<T extends Pick<GigPosting, 'title' | 'body'>>(posting: T): { ok: true; posting: T; person: null } | { ok: false; posting: T; person: PersonNeed } {
+  const person = personNeed(posting);
+  return person ? { ok: false, posting, person } : { ok: true, posting, person: null };
+}
+/** 受注の後に、本人が要る条件が出てきた注文の状態。勝手に断らない・勝手に進めない。条件が消えるか、本人が断るまで待つ。 */
+export const ORDER_PERSON_STATE = 'person_needed';
+/** 受注の後に届いた文（依頼者の素材・条件）を見る。本人が要る時は、止める状態と、本人に見せる 1 文を返す（依頼者の文は入れない）。 */
+export function orderPersonHold(texts: readonly unknown[]): { state: typeof ORDER_PERSON_STATE; kind: PersonNeedKind; notice: string } | null {
+  const person = personNeed({ title: '', body: texts.filter((v): v is string => typeof v === 'string').join('\n') });
+  return person && { state: ORDER_PERSON_STATE, kind: person.kind, notice: `本人の対応が要る条件（${PERSON_NEED_LABELS[person.kind]}）が出てきたので、止めています` };
 }
 
 /** 文面から読み取れる条件。書かれていないことは「未確認」のままにする。 */
@@ -348,8 +392,8 @@ export function triageGig(input: {
   const constraints = readPostingConstraints(posting);
   if (constraints.aiUse === 'not_allowed') return skip(['AIでの制作を認めない募集']);
 
-  const person = personNeeded(posting);
-  if (person) return skip([`本人が動く必要がある募集（「${person}」）。AIだけで終わらない`]);
+  const { person } = screenPosting(posting);
+  if (person) return skip([`本人が動く必要がある募集（「${person.phrase}」）。AIだけで終わらない`]);
 
   const haystack = `${posting.title}\n${posting.category ?? ''}\n${posting.body}`.normalize('NFKC').toLowerCase();
   const matched = input.offers
