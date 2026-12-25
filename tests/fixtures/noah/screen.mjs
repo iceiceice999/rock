@@ -230,6 +230,7 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-result-timeline')return load('lib/noah-result-timeline.ts');
       if(id==='./noah-result-presentation.ts')return resultPresentation;
       if(id==='./owner-intent.ts')return load('lib/owner-intent.ts');
+      if(id==='../lib/eve-offline-outbox.ts')return load('lib/eve-offline-outbox.ts');
       if(id==='@/lib/noah-work-view')return workView;
       if(id==='@/lib/noah-workspace')return workspace;
       if(id==='@/lib/noah-result-presentation')return resultPresentation;

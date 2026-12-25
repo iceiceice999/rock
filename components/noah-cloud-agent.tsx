@@ -65,7 +65,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
   const submission = useRef<{ id: string; prompt: string; connectionId: string; proposalLanguage?: string } | null>(null);
   const current = useRef(0);
   // 圏外の間の記録: queued は、この端末の中の送信待ち。offline は、最後の読み込みが応答を受け取れなかった（最後に確かめた状態を出している）。
-  const [queued, setQueued] = useState<NoahCloudQueued[]>([]), [offline, setOffline] = useState(false), [advances, setAdvances] = useState<Record<string, Advance>>({});
+  const [queued, setQueued] = useState<NoahCloudQueued[]>([]), [offline, setOffline] = useState(false), [stored, setStored] = useState(0), [advances, setAdvances] = useState<Record<string, Advance>>({});
   const watch = useRef<{ lost: boolean; seenAt: number | null; state: State | null }>({ lost: false, seenAt: null, state: null });
   const personalOwner = personal?.ownerScope;
   // 本人用の Agent の送信待ちは、その Agent ごとに分ける（同じ Hermes の掲載の画面や、ほかの本人用の Agent の画面には出さない）。
@@ -123,7 +123,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
         });
         watch.current = { lost: false, seenAt: at, state: data };
         setState(data); setReadError(''); setOffline(false);
-        setQueued(book.queued(data.ownerScope, projectId, purpose, personalId));
+        setQueued(book.queued(data.ownerScope, projectId, purpose, personalId)); setStored(book.stored(data.ownerScope));
       }
     } catch (e) { if (!signal?.aborted && current.current === generation) { watch.current.state = null; setState(null); setReadError(e instanceof Error ? e.message : '接続を確認できません。'); } }
   }, [endpoint, projectId, purpose, personalOwner, personalId]);
@@ -139,7 +139,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
     const stop = book.subscribe(() => {
       const next = book.queued(scope, projectId, purpose, personalId);
       const sent = known.some(item => item.state === 'waiting' && !next.some(entry => entry.jobId === item.jobId));
-      known = next; setQueued(next);
+      known = next; setQueued(next); setStored(book.stored(scope));
       if (sent) void refresh();
     });
     if (known.some(item => item.state === 'waiting') && !deviceOffline()) void book.flush().catch(() => {});
@@ -245,6 +245,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
       </div>}
       {readError && <div role="alert"><p>{t(readError)}</p><button onClick={() => void refresh()}>{t('再確認')}</button></div>}
       {offline && state && <output className={styles.offline}>{t('オフラインです。最後に確かめた状態を出しています。つながると自動で確かめ直します。')}</output>}
+      {state && stored > 0 && <p className={styles.note} data-noah-offline-stored={stored}>{t('通信が無い間にためた物 {count} 件', { count: stored })}</p>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
       {confirmation && <div><p>{t('表示中の入力と送信先を確認して、この操作を実行します。')}</p><button disabled={pending || !state || (confirmation === 'start' && materialsPending)} onClick={() => void act(confirmation, undefined, true)}>{t(confirmation === 'connect' ? '確認して接続' : '確認して依頼')}</button><button disabled={pending} onClick={() => setConfirmation(null)}>{t('戻る')}</button></div>}
       {!state && !readError && <NoahLoading compact label={t('クラウドの接続を確認中')} />}

@@ -59,6 +59,7 @@ const field = page => page.find('textarea').find(node => node.props.id === 'clou
 void test('in airplane mode the request waits on this device; reconnecting sends it once with the same Job ID and shows it accepted by the cloud', async () => {
   const server = cloud(), t = tab(server), page = panel(t);
   await page.tick(0);
+  assert.doesNotMatch(page.text(), /通信が無い間にためた物/, 'nothing saved, no line');
   t.navigator.onLine = false; server.up = false;
   await page.change(field(page), prompt);
   await page.submit(page.find('form')[0]);
@@ -72,6 +73,7 @@ void test('in airplane mode the request waits on this device; reconnecting sends
   assert.equal(page.find('button', '依頼する')[0].props.disabled, true, 'one request at a time');
   await page.tick(5000);
   assert.equal(server.posts().length, 0, 'still offline: the retry timer does not send');
+  assert.match(page.text(), /通信が無い間にためた物 1 件/);
 
   t.navigator.onLine = true; server.up = true;
   await page.tick(5000);
