@@ -236,18 +236,18 @@ export default function NoahBunshinSettings() {
               {row.decidedReason === 'owner' && <p>{t('本人が閉じています。')}</p>}
             </div>;
           })}
-          <button type="button" disabled={disabled} onClick={() => setConfirmPanic(true)}>{t('鍵を無くした')}</button>
-          {confirmPanic && <fieldset className={styles.fields} aria-label={t('鍵を無くした')}>
-            <p>{t('分身を休ませ、開いている仮の OK を全部取り消し、全部の相手とのつながりを終えます。')}</p>
-            <p>{t('本当に実行しますか。相手を招き直すまで、分身は使えません。')}</p>
-            <div className={styles.actions}>
-              <button type="button" disabled={disabled} onClick={async () => {
-                if (await send({ action: 'panic', revision: me.revision })) setConfirmPanic(false);
-              }}>{t('鍵を無くした')}</button>
-              <button type="button" disabled={pending} onClick={() => setConfirmPanic(false)}>{t('やめる')}</button>
-            </div>
-          </fieldset>}
         </>}
+        <button type="button" disabled={disabled} onClick={() => setConfirmPanic(true)}>{t('鍵を無くした')}</button>
+        {confirmPanic && <fieldset className={styles.fields} aria-label={t('鍵を無くした')}>
+          <p>{t('分身を休ませ、開いている仮の OK を全部取り消し、全部の相手とのつながりを終えます。')}</p>
+          <p>{t('本当に実行しますか。相手を招き直すまで、分身は使えません。')}</p>
+          <div className={styles.actions}>
+            <button type="button" disabled={disabled} onClick={async () => {
+              if (await send({ action: 'panic', revision: me.revision })) setConfirmPanic(false);
+            }}>{t('鍵を無くした')}</button>
+            <button type="button" disabled={pending} onClick={() => setConfirmPanic(false)}>{t('やめる')}</button>
+          </div>
+        </fieldset>}
         {me.rates.map((row) => <p key={row.topic}>{t('{topic}　前に決めた事: {rate}%（{hits}／{samples} 件）　仮の OK: {rate2}%（{hits2}／{samples2} 件）　聞きすぎ {overAsk} 件', {
           topic: t(bunshinTopicLabel[row.topic]), rate: formatNumber(row.decided.rate), hits: formatNumber(row.decided.hits),
           samples: formatNumber(row.decided.samples), rate2: formatNumber(row.provisional.rate), hits2: formatNumber(row.provisional.hits),
