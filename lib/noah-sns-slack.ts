@@ -78,13 +78,17 @@ function slackEvent(root: RecordValue, account?: NoahSnsAccountWithToken): NoahS
   // installing human in authed_user.id.  Reject either identity as self.
   if (!actorId || actorId === botUserId || (installerUserId && actorId === installerUserId)) return null;
   const channel = slackId(event.channel, 80), ts = text(event.ts, 80), threadTs = text(event.thread_ts, 80) || ts;
-  if (!channel || !/^\d{1,20}\.\d{1,10}$/u.test(threadTs)) return null;
-  const kind = eventType === 'app_mention' ? 'mention' : event.channel_type === 'im' ? 'dm' : 'message';
+  if (!channel || !/^\d{1,20}\.\d{1,10}$/u.test(ts) || !/^\d{1,20}\.\d{1,10}$/u.test(threadTs)) return null;
+  // One post that names the bot is delivered twice (app_mention and message), under two event_ids and in either order.
+  // Both deliveries must become the same event, so the kind comes from the post and not from the delivery.
+  const direct = event.channel_type === 'im' || channel.startsWith('D');
+  const mentioned = eventType === 'app_mention' || (typeof event.text === 'string' && (event.text.includes(`<@${botUserId}>`) || event.text.includes(`<@${botUserId}|`)));
+  const kind = direct ? 'dm' : mentioned ? 'mention' : 'message';
   const accountId = `${teamId}:${botUserId}`;
   if (account && (account.accountId !== accountId || tokenTeamId !== teamId || tokenBotUserId !== botUserId)) return null;
   return {
     provider: 'slack', accountId, kind,
-    eventKey: `slack:${kind}:${eventId}`, actorId,
+    eventKey: `slack:post:${accountId}:${channel}:${ts}`, actorId,
     actorName: text(event.username, 120) || text(record(event.user_profile)?.display_name, 120),
     text: text(event.text), targetRef: `${channel}:${threadTs}`, postRef: channel,
     parentRef: text(event.thread_ts, 80), shares: [], occurredAt: timestampMs(ts) || Date.now(), isSelf: false, isEcho: false,

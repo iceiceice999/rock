@@ -94,7 +94,11 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       const d = readDb(); if (!d) return null;
       return read(async () => { const row = await d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts WHERE provider = ? AND account_id = ? AND status <> 'revoked'`).bind(provider, accountId).first<Row>(); return row ? accountOf(row) : null; }, null);
     },
-    /** つなぐ（同じ本人の同じアカウントは上書き。別の本人がつないでいるアカウントは 409）。 */
+    /**
+     * つなぐ（同じ本人の同じアカウントは上書き。別の本人がつないでいるアカウントは 409）。
+     * 外した物（revoked）をつなぎ直した時だけ、送信を on に戻す。外した時にルールは全部 stopped なので、本人がルールを動かすまで送らない。
+     * 外していない物は、本人が止めた off のまま。
+     */
     async connectAccount(input: { ownerId: string; provider: NoahSnsProvider; accountId: string; username: string; tokenCipher: string; tokenExpiresAt: number | null; scopes: string[]; consentVersion: string }): Promise<NoahSnsAccountRow> {
       return write(async () => {
         const d = db(), now = clock();
@@ -103,7 +107,8 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
         await d.prepare(`INSERT INTO noah_sns_accounts (owner_id, provider, account_id, username, token_cipher, token_expires_at, scopes, consent_version, status, sending, self_test, last_poll_at, error_code, created_at, revision)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'on', 0, NULL, NULL, ?, 1)
           ON CONFLICT(owner_id, provider, account_id) DO UPDATE SET username = excluded.username, token_cipher = excluded.token_cipher, token_expires_at = excluded.token_expires_at,
-            scopes = excluded.scopes, consent_version = excluded.consent_version, status = 'active', error_code = NULL, revision = noah_sns_accounts.revision + 1`)
+            scopes = excluded.scopes, consent_version = excluded.consent_version, status = 'active', error_code = NULL,
+            sending = CASE WHEN noah_sns_accounts.status = 'revoked' THEN 'on' ELSE noah_sns_accounts.sending END, revision = noah_sns_accounts.revision + 1`)
           .bind(input.ownerId, input.provider, input.accountId, input.username.slice(0, 120), input.tokenCipher, input.tokenExpiresAt, JSON.stringify(input.scopes.slice(0, 20)), input.consentVersion, now).run();
         const row = await d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts WHERE owner_id = ? AND provider = ? AND account_id = ?`).bind(input.ownerId, input.provider, input.accountId).first<Row>();
         return accountOf(row!);

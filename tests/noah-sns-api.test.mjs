@@ -298,3 +298,43 @@ void test('X approval rejects a keyword-free public rule and a two-message rule'
   }
   assert.equal(fetchCalls.length, 0);
 });
+
+// 外す・止める・つなぎ直すの組み合わせ（R-eve-sns-extension-09）。つなぎ直しは、本物の同意の口（connect → callback）を通す。
+const reconnect = async (api) => {
+  const state = new URL((await api.connect(read('/api/noah/sns/instagram/connect'), 'instagram')).headers.get('location')).searchParams.get('state');
+  const done = await api.callback(read(`/api/noah/sns/instagram/callback?code=abc&state=${encodeURIComponent(state)}`), 'instagram');
+  assert.equal(done.headers.get('location'), '/noah/sns?connected=instagram');
+  return (await (await api.accounts(read('/api/noah/sns/accounts'))).json()).accounts[0];
+};
+const replies = (fetchCalls) => fetchCalls.filter((call) => call.url.endsWith('/replies')).length;
+
+void test('外す → つなぎ直しただけでは 0 通。本人がルールを動かすと返事が出る', async (t) => {
+  const { f, api, fetchCalls } = setup(t);
+  await f.connect(); const rule = await f.rule();
+  await api.accounts(await write('/api/noah/sns/accounts', { action: 'disconnect', provider: 'instagram', accountId: 'acct1' }));
+  const account = await reconnect(api);
+  assert.deepEqual([account.status, account.sending], ['active', 'on']);
+  assert.equal((await f.store.rule(OWNER, rule.id)).state, 'stopped', 'つなぎ直しても、ルールは止まったまま');
+  await api.webhook(signed(webhookBody({ id: 'r1' })), 'instagram');
+  assert.equal(f.events()[0].status, 'no_rule');
+  assert.equal(replies(fetchCalls), 0);
+  // 画面と同じ順で動かす: 下書きに戻す → 中身を確かめて動かす。
+  const path = `/api/noah/sns/rules/${rule.id}`, stopped = await f.store.rule(OWNER, rule.id);
+  const draft = (await (await api.rule(await write(path, { action: 'draft', revision: stopped.revision }), rule.id)).json()).rule;
+  const approved = await api.rule(await write(path, { action: 'approve', revision: draft.revision, snapshotSha256: await ruleSnapshotSha256(stopped), confirmation: NOAH_SNS_CONFIRMATION }), rule.id);
+  assert.equal(approved.status, 200);
+  await api.webhook(signed(webhookBody({ id: 'r2' })), 'instagram');
+  assert.equal(f.events().find((event) => event.event_key.endsWith('r2')).status, 'sent');
+  assert.equal(replies(fetchCalls), 1);
+});
+
+void test('「全部を止める」 → 外さずにつなぎ直しても、止まったまま 0 通', async (t) => {
+  const { f, api, fetchCalls } = setup(t);
+  await f.connect(); await f.rule();
+  await api.accounts(await write('/api/noah/sns/accounts', { action: 'stop-all' }));
+  const account = await reconnect(api);
+  assert.deepEqual([account.status, account.sending], ['active', 'off']);
+  await api.webhook(signed(webhookBody({ id: 'k1' })), 'instagram');
+  assert.equal(f.events()[0].skip_reason, 'account-off');
+  assert.equal(replies(fetchCalls), 0);
+});

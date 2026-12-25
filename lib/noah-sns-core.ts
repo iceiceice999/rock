@@ -466,7 +466,9 @@ export function noahSnsInHours(hours: NoahSnsRuleSpec['condition']['hours'], ms:
 }
 /** きっかけ（kinds・posts）と条件（言葉・相手・時間帯）を見る。時間帯は出来事の時刻で見る。 */
 export function matchNoahSnsRule(spec: NoahSnsRuleSpec, event: NoahSnsEvent, now: number): boolean {
-  if (!spec.trigger.kinds.includes(event.kind)) return false;
+  // Slack の @ は、そのチャンネルの投稿でもある。選んだチャンネルのルール（message）にも当てる（投稿は mention の 1 件だけで届く）。
+  const slackPost = event.provider === 'slack' && event.kind === 'mention' && spec.trigger.kinds.includes('message');
+  if (!spec.trigger.kinds.includes(event.kind) && !slackPost) return false;
   if (spec.trigger.posts !== 'all' && !(event.postRef && spec.trigger.posts.includes(event.postRef))) return false;
   const { keywords, match, from, hours } = spec.condition;
   if (keywords.length) {
