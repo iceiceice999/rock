@@ -16,11 +16,12 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const cards = painIntake.evePainCards(JSON.parse(read('data/noah-part-cards.json')).cards);
 const modules = { '@/lib/eve-pain-intake': painIntake, '@/lib/noah-part-cards': partCards, '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech };
 const SCOPE = 'owner-v1:test';
+const MINE = '/api/noah/pain-ledger?view=mine';
 const LIMIT = '1 日に記録できるのは 50 道までです。明日また押せます。';
 
 /** 困りごとの見本を押して、「消えた」「消えなかった」が出た所まで進める。 */
-async function pain(props, { ledger = { body: { recorded: true, rows: [] } }, locale } = {}) {
-  const ui = screen({ modules, locale, fetch: async ({ url }) => (url === '/api/noah/profile' ? { body: { ownerScope: SCOPE } } : ledger) });
+async function pain(props, { ledger = { body: { recorded: true, rows: [] } }, mine = { status: 401, body: { error: 'x' } }, locale } = {}) {
+  const ui = screen({ modules, locale, fetch: async ({ url }) => (url === '/api/noah/profile' ? { body: { ownerScope: SCOPE } } : url === MINE ? mine : typeof ledger === 'function' ? ledger() : ledger) });
   const page = ui.mount('components/noah-pain-entrance.tsx', { cards, ...props });
   await page.click(painWords.NOAH_PAIN_EXAMPLES[0]);
   const box = () => page.find('input').find((node) => node.props.type === 'checkbox');
@@ -83,7 +84,7 @@ void test('同意の前の文: 出る物・人数の下限・外し方・写さ�
   assert.match(text, /型・使った道・「消えた」と「消えなかった」の数だけ/u);
   assert.ok(text.includes(`${NOAH_OPEN_DATA_LIMITS.minPeople} 人以上`));
   assert.match(text, /いつでも、「成果データ」の画面から外せます/u);
-  assert.match(text, /すでに人が写した表からは消せません/u);
+  assert.match(text, /すでに人が書き写した物からは消せません/u);
   assert.ok(nodes.indexOf(note) < nodes.indexOf(box()));
   // 案内の行き先に、外すボタンの節がある。
   assert.equal(page.find('a', '「成果データ」の画面を開く')[0].props.href, '/noah/saved?tab=results#noah-open-consent');
@@ -97,7 +98,7 @@ void test('1 日の上限（429）の文を、そのまま出す', async () => {
   assert.ok(page.find('p').some((node) => node.props.role === 'alert' && page.text(node) === LIMIT));
 });
 
-const withdraw = (fetch, locale) => { const ui = screen({ fetch, locale }); return { ui, page: ui.mount('components/noah-open-consent-withdraw.tsx') }; };
+const withdraw = (fetch, locale) => { const ui = screen({ modules, fetch, locale }); return { ui, page: ui.mount('components/noah-open-consent-withdraw.tsx') }; };
 
 void test('外すボタン: 押すまで通信せず、決まった本文と見出しを送り、済んだ事を出す。もう一度押せる', async () => {
   const { ui, page } = withdraw(async ({ url }) => ({ body: url === '/api/noah/profile' ? { ownerScope: SCOPE } : { withdrawn: true } }));
@@ -109,8 +110,9 @@ void test('外すボタン: 押すまで通信せず、決まった本文と見�
   assert.equal(post.headers['X-Rock-Owner-Scope'], SCOPE);
   assert.equal(post.headers['Content-Type'], 'application/json');
   const done = page.text(page.find('output'));
-  assert.match(done, /次の集計から消えます（ふつう 10 分以内）/u);
-  assert.match(done, /すでに人が写した表からは消せません/u);
+  assert.match(done, /次の読み取りから消えます/u);
+  assert.doesNotMatch(page.text(), /10 分|次の集計/u);
+  assert.match(done, /すでに人が書き写した物からは消せません/u);
   await page.click('みんなの表から外す');
   assert.equal(ui.calls.filter((call) => call.method === 'POST').length, 2);
 });
@@ -130,6 +132,139 @@ void test('外せなかった時は、済んだと言わない', async () => {
   }
 });
 
+void test('送信に、記録の枠を開いた時の epoch を付ける。読むのは 1 回だけで、返った epoch を次に使う', async () => {
+  let next = 4;
+  const { ui, page, sent } = await pain({}, { mine: { body: { epoch: 4, records: [] } }, ledger: () => ({ body: { recorded: true, rows: [], epoch: next } }) });
+  assert.deepEqual(ui.calls.map((call) => [call.method, call.url]), [['GET', MINE]]);
+  await page.click('消えた');
+  next = 6;
+  await page.click('消えなかった');
+  await page.click('消えた');
+  assert.deepEqual(sent().map((body) => body.epoch), [4, 4, 6]);
+  await page.click(painWords.NOAH_PAIN_EXAMPLES[1]);
+  assert.equal(ui.calls.filter((call) => call.url === MINE).length, 1);
+});
+
+void test('epoch を読めない時は、付けずに送る', async () => {
+  for (const mine of [{ status: 401, body: { error: 'x' } }, { status: 503, body: { epoch: 3 } }, { body: { epoch: 'x' } }]) {
+    const { page, sent } = await pain({}, { mine });
+    await page.click('消えた');
+    assert.equal('epoch' in sent()[0], false);
+    assert.match(page.text(), /「消えた」と記録しました/u);
+  }
+});
+
+void test('消去の後の古い画面（409 stale）: 記録したと言わず、開き直すよう伝える。もう一度押しても、古い epoch のまま', async () => {
+  const { page, sent } = await pain({ openData: true }, { mine: { body: { epoch: 1, records: [] } }, ledger: { status: 409, body: { error: 'x', stale: true, epoch: 2 } } });
+  await page.click('消えた');
+  assert.ok(page.find('p').some((node) => node.props.role === 'alert' && /この画面は古くなりました。記録していません。開き直してから/u.test(page.text(node))));
+  assert.doesNotMatch(page.text(), /と記録しました/u);
+  await page.click('消えた');
+  assert.deepEqual(sent().map((body) => body.epoch), [1, 1]);
+});
+
+void test('取り消しの後の古い画面: 記録はするが、みんなの表には足していないと伝え、印を外す', async () => {
+  const { page, box, check } = await pain({ openData: true }, { mine: { body: { epoch: 1, records: [] } }, ledger: { body: { recorded: true, rows: [], epoch: 2 } } });
+  check(true);
+  await page.click('消えた');
+  assert.match(page.text(), /「消えた」と記録しました.*みんなの表には足していません/u);
+  assert.equal(box().props.checked, false);
+  // epoch が同じなら、足していないとは言わない。
+  const same = await pain({ openData: true }, { mine: { body: { epoch: 2, records: [] } }, ledger: { body: { recorded: true, rows: [], epoch: 2 } } });
+  same.check(true);
+  await same.page.click('消えた');
+  assert.doesNotMatch(same.page.text(), /足していません/u);
+  assert.equal(same.box().props.checked, true);
+});
+
+const RECORDS = [
+  { want: 'out-a', routeKey: 'mcp-registry:example/size#find_size', day: '2026-12-24', accepted: true, open: true },
+  { want: 'out-a', routeKey: 'mcp-registry:example/size#find_size', day: '2026-12-23', accepted: false, open: false },
+];
+const own = (reply, locale, records = RECORDS) => withdraw(async ({ url, method }) => (url === '/api/noah/profile' ? { body: { ownerScope: SCOPE } } : method === 'GET' ? { body: { epoch: 3, records } } : reply()), locale);
+const posts = (ui) => ui.calls.filter((call) => call.method === 'POST');
+const SURE = '元に戻せない事を確かめて、消す';
+
+void test('自分の記録: 押した時だけ読み、道・型・日・結果・みんなの表に足しているかを出す', async () => {
+  const { ui, page } = own(() => ({ body: { withdrawn: true, epoch: 4 } }));
+  await page.flush();
+  assert.equal(ui.calls.length, 0);
+  await page.click('自分の記録を見る');
+  assert.deepEqual(ui.calls.map((call) => [call.method, call.url]), [['GET', MINE]]);
+  const rows = page.find('li').map((row) => page.text(row));
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /example\/size（find size）.*out-a.*2026-12-24.*消えた.*みんなの表に足している/u);
+  assert.match(rows[1], /2026-12-23.*消えなかった.*みんなの表に足していない/u);
+  // 全部を外したら、一覧も「足していない」に変わる。行は残る。
+  await page.click('みんなの表から外す');
+  assert.equal(page.find('li').length, 2);
+  assert.doesNotMatch(page.text(), /みんなの表に足している/u);
+});
+
+void test('この記録を消す: 確かめを 1 回出し、その前には消す通信をしない。消した行だけが一覧から外れる', async () => {
+  const { ui, page } = own(() => ({ body: { deleted: true, epoch: 4 } }));
+  await page.click('自分の記録を見る');
+  await page.click('この記録を消す');
+  assert.equal(page.find('p', '元に戻せません').length, 1);
+  assert.equal(posts(ui).length, 0);
+  await page.click('消さない');
+  assert.equal(page.find('p', '元に戻せません').length, 0);
+  assert.equal(posts(ui).length, 0);
+  await page.click('この記録を消す');
+  // 描き直しの前に 2 回押しても、送るのは 1 回。
+  const [sure] = page.find('button', SURE);
+  sure.props.onClick();
+  await page.press(sure);
+  assert.deepEqual(posts(ui).map((call) => bodyOf(call)), [{ action: 'delete-record', want: 'out-a', routeKey: RECORDS[0].routeKey, day: '2026-12-24' }]);
+  assert.equal(posts(ui)[0].headers['X-Rock-Owner-Scope'], SCOPE);
+  assert.equal(posts(ui)[0].headers['Content-Type'], 'application/json');
+  assert.deepEqual(page.find('li').map((row) => /2026-12-\d\d/u.exec(page.text(row))[0]), ['2026-12-23']);
+  assert.match(page.text(page.find('output')), /記録を消しました/u);
+});
+
+void test('消している間は、どのボタンも押せない', async () => {
+  let finish;
+  const waiting = new Promise((resolve) => { finish = resolve; });
+  const { page } = own(() => waiting);
+  await page.click('自分の記録を見る');
+  await page.click('この記録を消す');
+  page.find('button', SURE)[0].props.onClick();
+  page.render();
+  assert.ok(page.find('button').every((button) => button.props.disabled === true));
+  finish({ body: { deleted: true, epoch: 4 } });
+  await page.flush();
+  assert.ok(page.find('button').every((button) => button.props.disabled !== true));
+});
+
+void test('消せなかった時は、消したと言わず、行を残す', async () => {
+  const cases = [
+    [() => ({ status: 503, body: { error: '負の台帳を開けません。' } }), /負の台帳を開けません/u],
+    [() => ({ body: {} }), /消せませんでした。少し待ってから/u],
+    [() => { throw Error('offline'); }, /消せませんでした。通信を確かめてから/u],
+  ];
+  for (const [reply, message] of cases) {
+    const { page } = own(reply);
+    await page.click('自分の記録を見る');
+    await page.click('この記録を消す');
+    await page.click(SURE);
+    assert.match(page.text(), message);
+    assert.doesNotMatch(page.text(), /消しました/u);
+    assert.equal(page.find('li').length, 2);
+  }
+});
+
+void test('自分の記録を読めない時は、記録が無いとは言わない。0 件の時だけ、無いと言う', async () => {
+  for (const [reply, message] of [[{ status: 401, body: { error: 'x' } }, /Noah を開き直して/u], [{ status: 503, body: {} }, /記録を読めませんでした/u]]) {
+    const { page } = withdraw(async () => reply);
+    await page.click('自分の記録を見る');
+    assert.match(page.text(), message);
+    assert.doesNotMatch(page.text(), /記録はありません/u);
+  }
+  const { page } = own(() => ({ body: {} }), 'ja', []);
+  await page.click('自分の記録を見る');
+  assert.match(page.text(), /記録はありません/u);
+});
+
 void test('画面の文は、対応している 5 つの言葉の全部にある', async () => {
   for (const [ja, words] of Object.entries(NOAH_OPEN_CONSENT_MESSAGES)) {
     assert.equal(words.length, 5, ja);
@@ -143,4 +278,9 @@ void test('画面の文は、対応している 5 つの言葉の全部にある
   const { page: remove } = withdraw(async ({ url }) => ({ body: url === '/api/noah/profile' ? { ownerScope: SCOPE } : { withdrawn: true } }), 'en');
   await remove.click('Remove from the public table');
   assert.doesNotMatch(remove.text(), /[\u3040-\u30ff]/u);
+  const { page: mine } = own(() => ({ body: { deleted: true, epoch: 4 } }), 'en');
+  for (const label of ['Show my records', 'Delete this record', 'Delete permanently']) {
+    await mine.click(label);
+    assert.doesNotMatch(mine.text(), /[\u3040-\u30ff]/u, label);
+  }
 });

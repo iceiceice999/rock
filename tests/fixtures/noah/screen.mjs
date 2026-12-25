@@ -364,6 +364,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-need-store') return noahNeedStore;
       if (id === '@/lib/eve-need-cells') return eveNeedCells;
       if (id === '@/lib/eve-pain-intake') return evePainIntake;
+      // 道具の名前を読みやすくする式（自分の記録の一覧。W-noah-data-commons-2）。通信も保存もしないので、本物をそのまま渡す。
+      if (id === '@/lib/noah-pain-words') return load('lib/noah-pain-words.ts');
       if (id.startsWith('./')) return load(`components/${id.slice(2)}.${existsSync(new URL(`components/${id.slice(2)}.tsx`, ROOT)) ? 'tsx' : 'ts'}`);
       throw Error(`画面の試験の台に、${id} がありません`);
     };

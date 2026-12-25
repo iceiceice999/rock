@@ -40,6 +40,10 @@
 .makeNotice { display: grid; gap: 8px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 12px; background: var(--noah-theme-raised, #f6f1fb); color: var(--noah-theme-text, #493756); line-height: 1.7; overflow-wrap: anywhere; }
 .makeNotice[data-tone='error'] { border-color: var(--noah-theme-warning, #d7a14a); }
 .makeNotice p { margin: 0; }
+/* 自分の記録の一覧（components/noah-open-consent-withdraw.tsx）。1 行ずつ、線で分ける。 */
+.records { list-style: none; display: grid; gap: 16px; margin: 16px 0 0; padding: 0; min-width: 0; }
+.records li { min-width: 0; padding-top: 12px; border-top: 1px solid var(--noah-theme-line, #ece6f2); }
+.confirm { margin: 12px 0 0; color: var(--noah-theme-text, #493756); font-weight: 650; line-height: 1.7; overflow-wrap: anywhere; }
 /* 公開への同意の印（W-noah-data-commons-2）。印の行とリンクは 44px 以上。 */
 .consent { display: grid; gap: 4px; margin-top: 6px; min-width: 0; }
 .consentLabel { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--noah-theme-text, #493756); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; cursor: pointer; }

@@ -26,6 +26,9 @@ const serverLabel = (card: NoahPartCard) => card.name.replace(/^mcp-registry:/u,
 
 type LedgerState = { kind: 'idle' | 'saving' | 'saved' | 'error'; text: string };
 
+/** サーバーが返した epoch（取り消しか消去のたびに 1 増える数）。形が違う時は null。 */
+const ledgerEpoch = (body: { epoch?: unknown }) => (Number.isSafeInteger(body.epoch) ? body.epoch as number : null);
+
 /** Eve に作ってもらう相談の入口（URL には段と言語だけを載せ、困りごとの文は載せない）。 */
 const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
 
@@ -49,6 +52,8 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
   // 公開への同意の印（W-noah-data-commons-2）。初めは入っていない。困りごとや道を変えたら外す（同意は、その記録だけの物）。
   const [openConsent, setOpenConsent] = useState(false);
   const [copied, setCopied] = useState('');
+  // 記録の枠を初めて出した時の epoch（W-noah-data-commons-2、R-noah-data-commons-13）。読めない時は null で、付けずに送る。
+  const epoch = useRef<Promise<number | null> | null>(null);
   const speech = useRef<AbortController | null>(null);
   const resultHeading = useRef<HTMLHeadingElement | null>(null);
   // 日本語の人には、日本の道具と、国を問わない道具だけを出す（仕様書 250 の 3.3。スペイン語だけの道具・ほかの国の人向けの道具を外す）。
@@ -86,6 +91,19 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
     window.postMessage({ noah: NOAH_BRIDGE_TAG, type: 'ready', kind: 'pain' }, window.location.origin);
     return () => window.removeEventListener('message', onMessage);
   }, []);
+
+  // 記録の枠を初めて出す時に、1 回だけ epoch を読む。押した時に読むと、ほかの画面での取り消しや消去より後の数になり、古い画面だと分からない。
+  const canRecord = Boolean(plan?.chosen);
+  useEffect(() => {
+    if (!canRecord || epoch.current) return;
+    epoch.current = (async () => {
+      try {
+        if (!browserReady) await noahBrowserStarted();
+        const response = await fetch('/api/noah/pain-ledger?view=mine', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        return response.ok ? ledgerEpoch((await response.json()) as { epoch?: unknown }) : null;
+      } catch { return null; }
+    })();
+  }, [canRecord, browserReady]);
 
   /** 困りごとの文を、渡し（sessionStorage）に置いて、奥の入口へ移る（URL には文を載せない）。 */
   function toDeep() {
@@ -168,15 +186,24 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
       const profile = await fetch('/api/noah/profile', { headers: { Accept: 'application/json' } });
       const scope = profile.ok ? ((await profile.json()) as { ownerScope?: string | null }).ownerScope ?? null : null;
       if (!scope) { setLedger({ kind: 'error', text: '記録するには、Noah を開き直してから、もう一度押してください。' }); return; }
+      const opened = await epoch.current;
+      const consent = openData && openConsent;
       const response = await fetch('/api/noah/pain-ledger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Rock-Owner-Scope': scope },
-        body: JSON.stringify({ want: capability.produces, routeKey: evePainCardKey(plan.chosen), accepted, expectedMinor: 0, ...(openData && openConsent ? { openConsent: true } : {}) }),
+        body: JSON.stringify({ want: capability.produces, routeKey: evePainCardKey(plan.chosen), accepted, expectedMinor: 0, ...(consent ? { openConsent: true } : {}), ...(typeof opened === 'number' ? { epoch: opened } : {}) }),
       });
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      const body = (await response.json().catch(() => ({}))) as { error?: string; stale?: boolean; epoch?: unknown };
+      // 消去の後の、古い画面からの送信。記録されていない。手元の epoch は進めない（開き直すまで、この画面からは記録しない）。
+      if (response.status === 409 && body.stale === true) { setLedger({ kind: 'error', text: t('この画面は古くなりました。記録していません。開き直してから、もう一度押してください。') }); return; }
+      const latest = response.ok ? ledgerEpoch(body) : null;
+      if (latest !== null) epoch.current = Promise.resolve(latest);
+      // 取り消しの後の、古い画面からの送信。記録はされたが、同意は残っていない。印を外し、足していない事を伝える。
+      const consentDropped = consent && latest !== null && latest !== (opened ?? 0);
+      if (consentDropped) setOpenConsent(false);
       if (response.ok) void noahNeedRemember({ source: 'noah-outcome', text: asked, at: Date.now(), outcome: { cardKey: evePainCardKey(plan.chosen), result: accepted ? 'solved' : 'not-solved' } });
       setLedger(response.ok
-        ? { kind: 'saved', text: accepted ? '「消えた」と記録しました。同じ困りごとの人に、この道が先に出ます。' : '「消えなかった」と記録しました。この道は、同じ困りごとの人に後で出ます。' }
+        ? { kind: 'saved', text: `${accepted ? '「消えた」と記録しました。同じ困りごとの人に、この道が先に出ます。' : '「消えなかった」と記録しました。この道は、同じ困りごとの人に後で出ます。'}${consentDropped ? t('みんなの表には足していません。足す時は、印を付け直してから、もう一度押してください。') : ''}` }
         : { kind: 'error', text: body.error ?? '記録できませんでした。少し待ってから、もう一度押してください。' });
     } catch {
       setLedger({ kind: 'error', text: '記録できませんでした。通信を確かめてから、もう一度押してください。' });
@@ -267,7 +294,7 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
               <div id="pain-open-consent-note">
                 <p className={own.small}>{t('印は付けなくても記録できます。足す時は、次の文を読み、印を付けてから、上の「消えた」か「消えなかった」を押してください。')}</p>
                 <p className={own.small}>{t('表に出るのは、困りごとの型・使った道・「消えた」と「消えなかった」の数だけです。同じ型と道に 3 人以上がそろった行だけを、だれでも見られる表に出します。')}</p>
-                <p className={own.small}>{t('いつでも、「成果データ」の画面から外せます。ただし、すでに人が写した表からは消せません。')}</p>
+                <p className={own.small}>{t('いつでも、「成果データ」の画面から外せます。ただし、すでに人が書き写した物からは消せません。')}</p>
               </div>
               <label className={own.consentLabel}><input type="checkbox" checked={openConsent} disabled={ledger.kind === 'saving'} aria-describedby="pain-open-consent-note" onChange={(event) => setOpenConsent(event.target.checked)} />{t('名前と文は出さずに、みんなの表に足す')}</label>
               <Link className={own.consentLink} href="/noah/saved?tab=results#noah-open-consent">{t('「成果データ」の画面を開く')}</Link>
