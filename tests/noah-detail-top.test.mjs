@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  NOAH_DETAIL_TOP_DEFAULT, NOAH_DETAIL_TOP_SAMPLES, noahClip, noahDetailComments, noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine,
+  NOAH_DETAIL_TOP_DEFAULT, NOAH_DETAIL_TOP_SAMPLES, noahClip, noahDetailComments, noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailStanding,
   noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahGlanceNews, noahGlanceOutlook, noahGlanceShown, noahJstMonth, noahSparkPath,
 } from '../lib/noah-detail-top.ts';
 import { NOAH_MARKET_PHASE_ERROR, noahMarketOrderAllowed, noahMarketPhase } from '../lib/noah-market-phase.ts';
@@ -143,4 +143,29 @@ void test('324: doing prefers clipped standing text, falls back to pending, and 
   assert.deepEqual(noahDetailDoing({ pending: 3, now: NOW }), { pending: 3 });
   assert.equal(noahDetailDoing({ now: NOW }), null);
   assert.deepEqual(noahDetailDoing({ standing: { text: '照合', at: NOW + 60 }, now: NOW }), { text: '照合', at: null });
+});
+
+// W-noah-detail-2（docs/precedents/rulings/noah-detail.md の 7 章）
+const SCOPE = `owner-v1:${'a'.repeat(64)}`;
+const notice = (extra = {}) => ({ id: 'm', agentId: 'agent-1', kind: 'report', code: null, title: '募集を読みました', body: '本文', question: null, state: 'new', createdAt: NOW - 600_000, ...extra });
+const standing = (messages, extra = {}) => noahDetailStanding({ view: { open: true, ownerScope: SCOPE, agents: [], messages, ...extra }, ownerScope: SCOPE, agentId: 'agent-1',
+  codeText: (code) => ({ failures: '止めました。', 'ask-expired': '質問を取り消しました。' })[code] ?? null });
+
+void test('R-noah-detail-03: the current notice is the newest one of this Agent and this owner, and only one', () => {
+  const others = notice({ agentId: 'agent-2', title: '別の Agent', createdAt: NOW });
+  assert.deepEqual(standing([others, notice(), notice({ title: '新しい', createdAt: NOW - 1000 }), notice({ title: '捨てた', state: 'dropped', createdAt: NOW })]), { text: '新しい', at: NOW - 1000, fixed: false });
+  // 別の人の印・印が無い・開いていない・当たる行が無い・形が違う時は、出さない。
+  assert.equal(standing([notice()], { ownerScope: `owner-v1:${'b'.repeat(64)}` }), null);
+  assert.equal(noahDetailStanding({ view: { open: true, ownerScope: null, messages: [notice()] }, ownerScope: null, agentId: 'agent-1', codeText: () => null }), null);
+  assert.equal(standing([notice()], { open: false }), null);
+  assert.equal(standing([others]), null);
+  for (const messages of [undefined, null, 'x', [null], [notice({ createdAt: Number.NaN })]]) assert.equal(standing(messages), null);
+});
+
+void test('R-noah-detail-03: asks and fixed notices have their own text; without a notice only the count remains', () => {
+  assert.deepEqual(standing([notice({ kind: 'ask', question: 'どちらにしますか？' })]), { text: 'どちらにしますか？', at: NOW - 600_000, fixed: false });
+  assert.deepEqual(standing([notice({ kind: 'ask', question: 'どちら？', state: 'expired' })]), { text: '質問を取り消しました。', at: NOW - 600_000, fixed: true });
+  assert.deepEqual(standing([notice({ kind: 'notice', code: 'failures', title: '' })]), { text: '止めました。', at: NOW - 600_000, fixed: true });
+  assert.equal(standing([notice({ kind: 'notice', code: 'new-code', title: '', body: '' })]), null);
+  assert.deepEqual(noahDetailDoing({ standing: standing([]), pending: 2, now: NOW }), { pending: 2 });
 });

@@ -271,3 +271,137 @@ void test('324: rewards are requested only for a listed d and never for the mark
     assert.equal(ui.calls.some(call => call.url.startsWith('/api/noah/rewards?') || call.url === '/api/noah/standing'), false);
   }
 });
+
+// ここから W-noah-detail-1・2・5（設計: docs/precedents/rulings/noah-detail.md の 7・8 章）。
+const SAMPLES = ['a', 'b', 'c', 'd'];
+const SUMMARY = 'Looks up train timetables and returns the next departures.';
+const withTool = (step = {}) => ({ explanation: { consumes: [], produces: [], steps: [{ id: 'tool:0', kind: 'auto', after: [], label: 'lookup', note: 'Provider note about the tool.', plainJa: '駅を入れると、時刻を出します。', noteJa: '道具の説明です。', ...step }] } });
+const actionAt = (page, box) => page.nodes(box).findIndex((node) => String(node.props.className ?? '').split(' ').includes('action'));
+
+void test('R-noah-detail-04: every sample shows what arrives and where, once and above the connect button — with an example, without one, and when it cannot be connected', async () => {
+  const cases = [
+    ['pin', { pin: { title: 'Market Agent', give: '駅の名前', get: '次の電車', scene: 'sort' } }, '次の電車', false],
+    ['declared outputs', withTool({ flow: { inputs: ['station'], outputs: ['departures（一覧）'] } }), 'departures（一覧）', false],
+    ['only a tool description', withTool(), null, false],
+    ['only a summary', {}, null, false],
+    ['blocked with an example', { pin: { title: 'Market Agent', give: '駅の名前', get: '次の電車', scene: 'sort' } }, '次の電車', true],
+    ['blocked without one', withTool(), null, true],
+  ];
+  let current;
+  // 台は 1 つを使い回す（組が多いため）。画面は、組ごとに新しく開く。
+  const ui = screen({ modules: MARKET_MODULES, now: NOW, fetch: async ({ url }) => url.startsWith('/api/noah/intake?') ? { body: current } : url.startsWith('/api/noah/point-market') ? { body: reply() } : { status: 404 } });
+  for (const top of SAMPLES) for (const [name, extra, example, blocked] of cases) {
+    const detail = marketDetail(true, extra);
+    if (blocked) detail.connect = { ...detail.connect, badge: 'blocked', taps: 0, need: null };
+    current = detail;
+    const page = ui.mount(DETAIL, { id: detail.id, initialDetail: detail, top });
+    await page.flush();
+    const label = `${top}: ${name}`, box = topBox(page), inside = page.nodes(box);
+    // 頁の全部で 1 つだけ。箱の中にあり、つなぐボタンより上。
+    assert.equal(page.nodes().filter((node) => node.props['data-noah-delivery']).length, 1, label);
+    const what = inside.findIndex((node) => node.props['data-noah-delivery-what']), where = inside.findIndex((node) => node.props['data-noah-delivery-where']), action = actionAt(page, box);
+    assert.ok(what >= 0 && where > what && action > where, label);
+    assert.equal(page.text(inside[what]), example ? `届くものの例${example}` : '届くものまだ分からない', label);
+    assert.match(page.text(inside[where]), blocked ? /^受け取る場所Noah の中では受け取れない$/u : /受け取る場所.*成果のタイムライン/u, label);
+    if (blocked) assert.doesNotMatch(page.text(box), /接続後に依頼を送ると/u, label);
+    // 説明の文を「届くもの」「返る物」と呼ばない。
+    const claimed = [inside[what], ...inside.filter((node) => node.props['data-frame'] === '3')].map((node) => page.text(node)).join(' ');
+    for (const text of [SUMMARY, 'Provider note', '駅を入れると', '道具の説明']) assert.ok(!claimed.includes(text), `${label}: ${text}`);
+  }
+});
+
+void test('R-noah-detail-04: a tool chosen from a card shows only what that tool declares; the texts exist in all six languages', async () => {
+  const pin = { title: 'Market Agent', give: '駅の名前', get: '次の電車', scene: 'sort' };
+  const { page } = mount(marketDetail(true, { ...withTool(), pin }), { props: { tool: 'lookup' } });
+  await page.flush();
+  assert.match(page.text(topBox(page)), /届くものまだ分からない/u);
+  for (const text of ['届くもの', 'まだ分からない', 'Noah の中では受け取れない']) {
+    assert.equal(new Set(NOAH_LOCALES.map((locale) => noahTranslate(locale, text))).size, NOAH_LOCALES.length, text);
+  }
+});
+
+const OWNER = `owner-v1:${'a'.repeat(64)}`, OTHER = `owner-v1:${'b'.repeat(64)}`;
+const message = (extra = {}) => ({ id: 'm1', agentId: 'io.example/market-agent', kind: 'report', code: null, title: '公開の募集を読んでいます', body: '秘密の本文', question: null, choices: [], answer: null, state: 'new', revision: 1, createdAt: NOW - 600_000, askExpiresAt: null, ...extra });
+/** 見本 d を、続けて任せるの返事を差し替えて開く。 */
+async function doing(standing, { rewards = {}, locale } = {}) {
+  const detail = pinned({ ownerScope: OWNER });
+  const ui = screen({ modules: MARKET_MODULES, now: NOW, locale, fetch: async ({ url }) => {
+    if (url.startsWith('/api/noah/intake?')) return { body: detail };
+    if (url === '/api/noah/standing') return standing;
+    if (url.startsWith('/api/noah/rewards?')) return { body: { kind: 'owner-observations', state: 'observed', paidYen: 0, matchedWorkCount: 0, pendingWorkCount: 3, costYen: null, netYen: null }, ...rewards };
+    return { status: 404 };
+  } });
+  const page = ui.mount(DETAIL, { id: detail.id, initialDetail: detail, top: 'd' });
+  await page.flush();
+  const lines = page.nodes().filter((node) => node.props['data-noah-doing'] !== undefined);
+  return { ui, page, lines: lines.map((node) => page.text(node)) };
+}
+const view = (messages, extra = {}) => ({ body: { open: true, ownerScope: OWNER, agents: [], messages, ...extra } });
+
+void test('R-noah-detail-03: sample d shows the newest standing notice of this owner and this Agent only, else just the count', async () => {
+  const shown = await doing(view([message({ id: 'x', agentId: 'other', title: '別の Agent の知らせ', createdAt: NOW }), message(), message({ id: 'm0', title: '前の知らせ', createdAt: NOW - 9_000_000 })]));
+  assert.deepEqual(shown.lines, ['いま: 公開の募集を読んでいます（10 分前）']);
+  assert.doesNotMatch(shown.page.text(), /別の Agent の知らせ|前の知らせ|秘密の本文/u);
+  assert.ok(shown.ui.calls.every((call) => call.method === 'GET'));
+  const fallback = ['いま: 仕事を 3 件進めています'];
+  assert.deepEqual((await doing(view([message()], { ownerScope: OTHER }))).lines, fallback, 'another owner');
+  assert.deepEqual((await doing(view([message({ agentId: 'other' })]))).lines, fallback, 'another Agent');
+  assert.deepEqual((await doing(view([]))).lines, fallback, 'no notice');
+  assert.deepEqual((await doing({ body: { open: false } })).lines, fallback, 'closed');
+  assert.deepEqual((await doing({ status: 503 })).lines, fallback, 'failure');
+  // 決まった符号の知らせは、その言葉の文で出す。
+  const english = await doing(view([message({ kind: 'notice', code: 'failures', title: '' })]), { locale: 'en' });
+  assert.equal(english.lines.length, 1);
+  assert.doesNotMatch(english.lines[0], /[ぁ-ん]/u);
+});
+
+void test('R-noah-detail-03: when the deposits cannot be read, there is no amount and the connect button still works; estimates in the reply never show', async () => {
+  for (const rewards of [{ status: 503 }, { body: { kind: 'estimate', state: 'observed', paidYen: 700000 } }]) {
+    const { page, ui } = mount(pinned({ ownerScope: OWNER }), { props: { top: 'd' }, rewards });
+    await page.flush();
+    assert.equal(page.nodes(topBox(page)).some((node) => node.props['data-noah-outcome']), false);
+    assert.doesNotMatch(page.text(topBox(page)), /[¥￥]|700/u);
+    const [button] = page.find('button', '接続');
+    assert.ok(button && !button.props.disabled);
+    await page.press(button); await page.flush();
+    assert.equal(ui.calls.filter((call) => call.method === 'POST' && call.url === '/api/noah/connect').length, 1);
+  }
+  const extra = await doing(view([]), { rewards: { body: { kind: 'owner-observations', state: 'partial', paidYen: 1200, matchedWorkCount: 1, pendingWorkCount: 0, costYen: null, netYen: null, targetYen: 700000, estimatedYen: 500000 } } });
+  assert.match(extra.page.text(topBox(extra.page)), /¥1,200/u);
+  assert.doesNotMatch(serializeTree(topBox(extra.page)), /700,?000|500,?000|目標|見込み/u);
+});
+
+const TITLE_MARKET = /^(?:https?:\/\/[^/]+)?\/noah\/market(?:[/?#]|$)/u;
+const marketLinks = (page) => page.nodes().flatMap((node) => ['href', 'action', 'returnHref'].map((key) => node.props[key])).filter((value) => typeof value === 'string' && TITLE_MARKET.test(value));
+
+void test('R-noah-detail-01/05/07: in phase 1 the detail keeps the chart in the closed glance, offers no buying, and never links to /noah/market', async () => {
+  assert.ok(TITLE_MARKET.test('/noah/market?x=1') && !TITLE_MARKET.test('/noah/marketplace'));
+  for (const props of [{}, ...SAMPLES.map((top) => ({ top })), { view: 'market' }]) {
+    const { page } = mount(pinned({ ownerScope: OWNER, marketPhase: 1, cabins: true }), { props });
+    await page.flush();
+    assert.deepEqual(marketLinks(page), [], JSON.stringify(props));
+    for (const label of ['購入 はい', '購入 いいえ', '取引']) assert.equal(page.find('button', label).length, 0, label);
+    if (props.view) continue;
+    const glance = page.nodes().find((node) => node.props['data-noah-market-glance'] !== undefined), inside = new Set(page.nodes(glance));
+    assert.equal(glance.type, 'details');
+    assert.notEqual(glance.props.open, true);
+    assert.equal(page.nodes().filter((node) => node.type === 'svg' && !inside.has(node)).length, 0);
+  }
+});
+
+void test('R-noah-detail-05: the home never links to /noah/market, and the page itself stays', async () => {
+  const items = [{ id: 'family-memory', feedbackId: FEEDBACK, name: 'Memory', topic: 'data', external: false, savedIn: [], shape: 1 }];
+  for (const mode of ['public', undefined]) {
+    const ui = screen({ modules: { './noah-timeline': { default: () => null }, './noah-ready-detail': { default: () => null } }, fetch: async ({ url }) => url === '/api/noah/combinations' ? { body: [] } : { body: { items, total: 1, nextCursor: null, ownerScope: null, firstJobs: [] } } });
+    const page = ui.mount('components/noah-home.tsx', mode ? { mode } : {});
+    await page.flush();
+    assert.ok(page.find('a').length > 0, 'the home was drawn');
+    assert.deepEqual(marketLinks(page), []);
+  }
+  // 台で描かない子（棚・一覧）と、メニューの元も含めて、案内の文字列が無い事を確かめる。第 2 段階で足す時は、段階を見る形にして、この一覧から外す。
+  for (const file of ['components/noah-home.tsx', 'components/noah-storefront.tsx', 'components/noah-pin-grid.tsx', 'components/noah-timeline.tsx', 'components/noah-navigation.tsx', 'components/noah-ready-detail.tsx', 'components/noah-detail-template.tsx',
+    'components/noah-detail-top.tsx', 'components/noah-market-glance.tsx', 'components/noah-market-detail.tsx', 'components/noah-pin-extras.tsx', 'lib/noah-navigation.ts', 'lib/noah-surface.ts', 'lib/noah-management-routes.ts']) {
+    assert.doesNotMatch(read(file), /['"`]\/noah\/market(?:['"`?#/])/u, file);
+  }
+  assert.match(read('app/noah/market/page.tsx'), /NoahTitleMarket/u);
+});
