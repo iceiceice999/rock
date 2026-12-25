@@ -826,7 +826,7 @@ export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit = 100)
 }
 /**
  * 登録情報（add）を足すと、登録情報がそろう物がいくつ増えるか（W-eve-earn-phrase-4）。画面に出す「n つ増えます」は、この数だけを使う。
- * markets: 応募できる売り場（仕事を受ける設計図の売り場）の数。ways: 稼ぎ方の数。売り場ごとに 1 つと数え、同じ売り場で扱う物が違うだけの設計図は足さない（多く見せない）。
+ * markets: 応募できる売り場（仕事を受ける設計図の売り場）の番号。ways: 稼ぎ方の数。売り場ごとに 1 つと数え、同じ売り場で扱う物が違うだけの設計図は足さない（多く見せない）。
  * 売り場は、設計図の 1 つ目のアカウント（紹介に使う X・Instagram などは数えない）。owned は、もう持っているアカウント。
  */
 export function noahAccountGain(plans: readonly NoahBlueprintPlan[], has: readonly NoahAccountNeed[], add: readonly NoahAccountNeed[], owned: ReadonlySet<string> = new Set()) {
@@ -834,10 +834,10 @@ export function noahAccountGain(plans: readonly NoahBlueprintPlan[], has: readon
   const open = (needs: ReadonlySet<NoahAccountNeed>) => {
     const accounts = new Set(kit.filter(a => owned.has(a.id) || a.needs.every(n => needs.has(n))).map(a => a.id));
     const ready = plans.filter(p => p.accounts.every(a => accounts.has(a)));
-    return { markets: new Set(ready.filter(p => p.model === 'gig').flatMap(p => p.accounts)).size, ways: new Set(ready.map(p => p.accounts[0])).size };
+    return { markets: [...new Set(ready.filter(p => p.model === 'gig').flatMap(p => p.accounts))].sort(), ways: new Set(ready.map(p => p.accounts[0])).size };
   };
   const before = open(new Set(has)), after = open(new Set([...has, ...add]));
-  return { markets: after.markets - before.markets, ways: after.ways - before.ways };
+  return { markets: after.markets.filter(id => !before.markets.includes(id)), ways: after.ways - before.ways };
 }
 /** Eve が作る物の一覧: 足りない能力を、それで止まっている設計図の数の多い順に。 */
 export function noahEveBacklog(plans: readonly NoahBlueprintPlan[]) {

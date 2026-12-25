@@ -6,6 +6,7 @@ import { createEveEarnApi, eveEarnFacts, eveEarnOpen } from '../lib/eve-earn-api
 import { EVE_EARN_LIMIT, EVE_EARN_UNKNOWN, EVE_EARN_NEEDS, EVE_EARN_NEED_LABELS, EVE_EARN_PICKS, eveEarnPlan } from '../lib/eve-earn-plan.ts';
 import { roles } from '../lib/eve-revenue-roles.ts';
 import { NOAH_ACCOUNTS, NOAH_CAPABILITIES, noahAccountGain, noahBlueprints, noahPlanBlueprints } from '../lib/noah-business.ts';
+import { noahVenue, venueSendMode } from '../lib/noah-hands.ts';
 import { NOAH_EARN_MESSAGES } from '../lib/noah-i18n-earn.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 import { emptyNoahProfile, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
@@ -144,21 +145,39 @@ await test('足りない登録の見せ方: 増える数は noahAccountGain の�
   const pick = plans.filter((plan) => /^gig:writing:(?:coconala|lancers|crowdworks)$/u.test(plan.id) || plan.id === 'digital:ebook:note' || /^commerce:.*:(?:shopify-dropship|base-dropship|suzuri-pod)$/u.test(plan.id));
   const count = (names) => {
     const ready = pick.filter((plan) => plan.accounts.every((id) => NOAH_ACCOUNTS.find((account) => account.id === id).needs.every((need) => names.includes(need))));
-    return { markets: ready.filter((plan) => plan.model === 'gig').length, ways: new Set(ready.map((plan) => plan.id.split(':').at(-1))).size };
+    return { markets: ready.filter((plan) => plan.model === 'gig').flatMap((plan) => plan.accounts).sort(), ways: new Set(ready.map((plan) => plan.id.split(':').at(-1))).size };
   };
-  assert.deepEqual(eveEarnPlan(PEOPLE.bank).gains, [{ add: ['identity'], markets: 3, ways: 4 }]); // 応募: ココナラ・ランサーズ・クラウドワークス。稼ぎ方: その 3 つと Shopify（扱う物が 5 つあっても 1 つ）
+  assert.deepEqual(eveEarnPlan(PEOPLE.bank).gains, [{ add: ['identity'], markets: [{ place: 'ココナラ', send: 'consent' }, { place: 'クラウドワークス', send: 'owner' }, { place: 'ランサーズ', send: 'owner' }], ways: 4 }]); // 応募: ココナラ・ランサーズ・クラウドワークス。稼ぎ方: その 3 つと Shopify（扱う物が 5 つあっても 1 つ）
   assert.deepEqual(eveEarnPlan(PEOPLE.all).gains, []);
   for (const person of EVERY.filter((item) => item.roles.length === 1 && item.roles[0] === 'writing')) {
     const names = EVE_EARN_NEEDS.filter((need) => person.has[need]), before = count(names), gains = eveEarnPlan(person).gains;
     for (const { add, markets, ways } of gains) {
       const after = count([...names, ...add]);
-      assert.deepEqual({ markets, ways }, { markets: after.markets - before.markets, ways: after.ways - before.ways });
-      assert.deepEqual({ markets, ways }, noahAccountGain(pick, names, add));
+      const ids = after.markets.filter((id) => !before.markets.includes(id)), label = (id) => NOAH_ACCOUNTS.find((account) => account.id === id).label;
+      assert.deepEqual({ markets: markets.map((market) => market.place), ways }, { markets: ids.map(label), ways: after.ways - before.ways });
+      assert.deepEqual(noahAccountGain(pick, names, add), { markets: ids, ways });
       assert.ok(ways > 0 && add.every((need) => !names.includes(need)));
     }
     assert.equal(gains.length > 0, names.length < EVE_EARN_NEEDS.length);
   }
-  assert.deepEqual(noahAccountGain(pick, ['email', 'phone', 'bank'], ['identity'], new Set(['coconala'])), { markets: 2, ways: 2 });
+  assert.deepEqual(noahAccountGain(pick, ['email', 'phone', 'bank'], ['identity'], new Set(['coconala'])), { markets: ['crowdworks', 'lancers'], ways: 2 });
+});
+
+await test('応募の売り場ごとに、だれが送るかを売り場の表から出す。表に無い売り場は、選ばず数えない', () => {
+  const expected = (id) => { const venue = noahVenue(id); return venueSendMode(venue, false) === 'owner-manual' ? (venueSendMode(venue, true) === 'owner-device' ? 'consent' : 'owner') : 'confirm'; };
+  assert.deepEqual(['coconala', 'lancers', 'crowdworks'].map(expected), ['consent', 'owner', 'owner']);
+  for (const person of EVERY) {
+    const plan = eveEarnPlan(person);
+    for (const option of plan.options) {
+      if (option.kind !== 'job') { assert.equal('send' in option, false); continue; }
+      const id = option.id.split(':').at(-1);
+      assert.ok(noahVenue(id), id); assert.equal(option.send, expected(id));
+    }
+    for (const market of plan.gains.flatMap((gain) => gain.markets)) {
+      const id = NOAH_ACCOUNTS.find((account) => account.label === market.place).id;
+      assert.ok(noahVenue(id), id); assert.equal(market.send, expected(id));
+    }
+  }
 });
 
 await test('本人を確かめられない時は、足りない物も、増える数も言わない', async () => {

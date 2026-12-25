@@ -19,4 +19,5 @@
 .gains a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 8px 14px; border-radius: 14px; background: var(--noah-theme-raised, #f2f2f6); color: var(--noah-theme-text, #202024); font-size: 14px; line-height: 1.5; text-decoration: none; }
 .gains a span { min-width: 0; overflow-wrap: anywhere; }
 .gains a svg { flex-shrink: 0; }
+.gains p { margin: 6px 14px 0; color: var(--noah-theme-text, #202024); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .promise { margin: 0; color: var(--noah-theme-muted, #62626a); font-size: 13px; line-height: 1.6; }

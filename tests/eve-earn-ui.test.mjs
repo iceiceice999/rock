@@ -47,6 +47,9 @@ await test('受入 1（選び出しまで）・5・6: 「稼ぎたい」とだ�
   assert.match(page.text(), /スキルの「執筆」に合うので、選びました/u);
   assert.match(page.text(), /足りない登録本人確認書類/u);
   assert.match(page.text(), /本人確認書類を足すと、応募できる売り場が 3 つ、稼ぎ方が 4 つ増えます。/u);
+  assert.match(page.text(), /応募の送り方同意すると、あなたの端末が送ります。同意が無ければ、あなたが送ります。/u);
+  assert.match(page.text(), /ココナラ — 同意すると、あなたの端末が送ります。同意が無ければ、あなたが送ります。クラウドワークス・ランサーズ — 応募は、あなたが送ります（Eve は文を作ります）。/u);
+  assert.doesNotMatch(page.text(), /Eve が(?:応募|送)/u);
   assert.match(page.text(), /応募・公開・登録・支払いは、あなたが許すまで、しません/u);
   assert.equal(page.text().includes('探しています。'), false);
   assert.doesNotMatch(page.text(), MONEY);
@@ -191,6 +194,14 @@ await test('Eve の相談: 短い一言の下に、同じ部品が 1 つ出る�
   const closed = chatScreen([['user', '稼ぎたい']], { setting: '' });
   await closed.page.flush();
   assert.equal(cards(closed.page).length, 0);
+});
+
+await test('同じ言葉は、願いの所でも Eve の相談でも、同じ結果になる', async () => {
+  for (const [text, shown] of [['稼ぎたい？', 1], ['稼ぎたいんだけど何からやればいい', 1], ['お金ない', 1], ['収入増やしたい', 1], ['お金もっとほしい', 1], ['Eve、稼ぎたい', 1], ['稼ぎたいけど不安', 0], ['集客したい', 0]]) {
+    const home = wishScreen(text, { person: WRITER }), chat = chatScreen([['user', text]], { person: WRITER });
+    await home.page.flush(); await chat.page.flush();
+    assert.deepEqual([cards(home.page).length, cards(chat.page).length], [shown, shown], text);
+  }
 });
 
 await test('Eve の相談で「稼ぎたい」と送っても、送るのは今までの相談だけ', async () => {

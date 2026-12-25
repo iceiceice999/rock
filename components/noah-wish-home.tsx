@@ -292,7 +292,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
   const forced = (NOAH_INSTANT_IDS as readonly string[]).includes(helper ?? '') ? helper as NoahInstantId : null;
   const plain: NoahWishReading | null = useMemo(() => (now ? noahReadWish(wish, now) : null), [wish, now]);
   // 「稼ぎたい」の時だけ、登録情報でできる事を聞く。閉じている時・読めない時は、今までの棚の検索のまま。
-  const earn = useEveEarn(!forced && plain?.need === 'earn' && noahIsEarnPhrase(wish));
+  const earn = useEveEarn(!forced && noahIsEarnPhrase(wish));
   const earnSay = earn.view ? (earn.view.plan.state === 'ready' ? 'ready' : 'start') : undefined;
   const reading: NoahWishReading | null = useMemo(() => (now && earnSay ? noahReadWish(wish, now, { earn: earnSay }) : plain), [wish, now, plain, earnSay]);
   const primary = useMemo<NoahHelper | null>(() => (forced ? { kind: 'instant', id: forced } : reading?.helpers[0] ?? null), [forced, reading]);

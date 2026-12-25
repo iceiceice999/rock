@@ -12,6 +12,7 @@ import {
   NOAH_ACCOUNTS, NOAH_CAPABILITIES, noahAccountGain, noahAccountKit, noahBlueprintReady, noahPlanBlueprints,
   type NoahBlueprintPlan, type NoahCapability, type NoahVerifiedCapabilities,
 } from './noah-business.ts';
+import { noahVenue, venueSendMode } from './noah-hands.ts';
 import { personNeeded } from './sky-gig-desk.ts';
 
 /** 登録情報の印。並びは、画面に出す順。 */
@@ -31,6 +32,11 @@ export type EveEarnFacts = {
   accounts: readonly string[];
 };
 export type EveEarnKind = 'job' | 'work' | 'shop';
+/**
+ * 応募を、だれが送るか（売り場の表 lib/noah-hands.ts の venueSendMode から）。owner: 本人が送る。consent: 注意に同意した時だけ本人の端末が送り、無ければ本人が送る。
+ * confirm: 本人が 1 件ずつ確かめて押すと、公式の口から送る。
+ */
+export type EveEarnSend = 'owner' | 'consent' | 'confirm';
 export type EveEarnOption = {
   id: string;
   /** job: 仕事を受ける。work: 作った物を売る。shop: 店を出す。 */
@@ -49,10 +55,12 @@ export type EveEarnOption = {
   yours: { text: string; place?: string }[];
   /** 確かめた部品が無く、まだ Eve ができない所。 */
   gaps: string[];
+  /** 仕事を受ける形だけ。応募を、だれが送るか。 */
+  send?: EveEarnSend;
   missing: EveEarnNeed[];
 };
-/** add を足すと、応募できる売り場が markets、稼ぎ方が ways（売り場ごとに 1 つ）だけ増える（数は noahAccountGain）。 */
-export type EveEarnGain = { add: EveEarnNeed[]; markets: number; ways: number };
+/** add を足すと、応募できる売り場が markets（送り方の印つき）、稼ぎ方が ways（売り場ごとに 1 つ）だけ増える（数は noahAccountGain）。 */
+export type EveEarnGain = { add: EveEarnNeed[]; markets: { place: string; send: EveEarnSend }[]; ways: number };
 export type EveEarnPlan = {
   /** ready: 登録情報から選んだ。empty: 登録情報が無い。stopped・unknown は EveEarnFacts の reuse と同じ。 */
   state: 'ready' | 'empty' | 'stopped' | 'unknown';
@@ -128,6 +136,15 @@ function startSteps(plan: NoahBlueprintPlan): string[] {
 const LIVE: ReadonlySet<string> = new Set(NOAH_ACCOUNTS.filter((account) => account.earn?.signup.live === true).map((account) => account.id));
 const PLACE = new Map(NOAH_ACCOUNTS.map((account) => [account.id, account.label]));
 
+/** 表に無い売り場と、言い方を決めていない送り方（聞かずに送る道）は null。その売り場は、選ばず、数にも入れない。 */
+function sendOf(account: string): EveEarnSend | null {
+  const venue = noahVenue(account);
+  if (!venue) return null;
+  const mode = venueSendMode(venue, false);
+  if (mode === 'api-confirm') return 'confirm';
+  return mode !== 'owner-manual' ? null : venueSendMode(venue, true) === 'owner-device' ? 'consent' : 'owner';
+}
+
 /** 本人がする工程。設計図の auto でない工程の全部を、設計図の順で。 */
 function yourSteps(plan: NoahBlueprintPlan): EveEarnOption['yours'] {
   return plan.steps.filter((step) => step.kind !== 'auto').flatMap((step): EveEarnOption['yours'] => {
@@ -149,7 +166,7 @@ function candidates(accounts: readonly string[]): Candidate[] {
   const found = cache.get(key);
   if (found) return found;
   const connected = new Set(owned);
-  const plans = noahPlanBlueprints(verified, connected).filter((plan) => Object.hasOwn(KIND, plan.model) && allowed(plan));
+  const plans = noahPlanBlueprints(verified, connected).filter((plan) => Object.hasOwn(KIND, plan.model) && allowed(plan) && (plan.model !== 'gig' || plan.accounts.every(sendOf)));
   const kit = new Map(noahAccountKit(plans, plans.length).map((account) => [account.id, account.needs]));
   const list = plans.flatMap((plan): Candidate[] => {
     const needs = new Map<string, readonly EveEarnNeed[]>();
@@ -183,7 +200,8 @@ function gainsOf(plans: readonly NoahBlueprintPlan[], facts: EveEarnFacts): EveE
       .filter((add) => add.length === size)
       .map((add) => ({ add, ...noahAccountGain(plans, have, add, owned) }))
       .filter((gain) => gain.ways > 0)
-      .sort((x, y) => y.markets - x.markets || y.ways - x.ways || lack.indexOf(x.add[0]) - lack.indexOf(y.add[0]));
+      .map((gain) => ({ ...gain, markets: gain.markets.map((id) => ({ place: PLACE.get(id)!, send: sendOf(id)! })) }))
+      .sort((x, y) => y.markets.length - x.markets.length || y.ways - x.ways || lack.indexOf(x.add[0]) - lack.indexOf(y.add[0]));
     if (gains.length) return gains.slice(0, size === 1 ? 2 : 1);
   }
   return [];
@@ -224,6 +242,7 @@ export function eveEarnPlan(facts: EveEarnFacts, pick?: string | null): EveEarnP
       why: role ? (picked.length ? 'picked' : 'skill') : 'kind',
       ...(role ? { skill: ROLE_LABEL.get(role) } : {}),
       steps: [...candidate.steps], yours: candidate.yours.map((step) => ({ ...step })), gaps: [...candidate.gaps],
+      ...(candidate.kind === 'job' ? { send: sendOf(candidate.plan.accounts[0])! } : {}),
       // 止めている人・本人が分からない人には、登録情報があるかどうかを言わない（空として扱っているだけで、足りないとは限らない）。
       missing: open ? missing : [],
     };

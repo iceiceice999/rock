@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { EveEarnRun, EveEarnView } from '@/lib/eve-earn-api';
-import type { EveEarnNeed, EveEarnOption } from '@/lib/eve-earn-plan';
+import type { EveEarnNeed, EveEarnOption, EveEarnSend } from '@/lib/eve-earn-plan';
 import { noahCharacterOf } from '@/lib/noah-character';
 import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import NoahCharacterTile from './noah-character';
@@ -17,6 +17,11 @@ import styles from './eve-earn-plan.module.css';
 
 type OpenView = Extract<EveEarnView, { open: true }> & { readAt: number };
 const NEED_LABELS: Record<EveEarnNeed, string> = { email: 'メール', phone: '電話番号', address: '住所', bank: '受取口座', identity: '本人確認書類' };
+const SEND_LABELS: Record<EveEarnSend, string> = {
+  owner: '応募は、あなたが送ります（Eve は文を作ります）。',
+  consent: '同意すると、あなたの端末が送ります。同意が無ければ、あなたが送ります。',
+  confirm: '応募は、あなたが 1 件ずつ確かめて、押すと送ります。',
+};
 /** 運転の記録が、この時間より古い時は「探しています」と言わない（運転は 15 分ごと）。 */
 const RUN_FRESH_MS = 30 * 60_000;
 
@@ -59,6 +64,7 @@ function Option({ option }: { option: EveEarnOption }) {
     <dl>
       <div><dt>{t('始められる所')}</dt><dd>{option.steps.map((step) => t(step)).join(' → ')}</dd></div>
       {option.yours.length > 0 && <div><dt>{t('あなたがする所')}</dt><dd>{option.yours.map((step) => t(step.text, step.place ? { place: t(step.place) } : undefined)).join(' → ')}</dd></div>}
+      {option.send && <div><dt>{t('応募の送り方')}</dt><dd>{t(SEND_LABELS[option.send])}</dd></div>}
       {option.gaps.length > 0 && <div><dt>{t('まだ Eve ができない所')}</dt><dd>{option.gaps.map((gap) => t(gap)).join('・')}</dd></div>}
       {option.missing.length > 0 && <div><dt>{t('足りない登録')}</dt><dd>{option.missing.map((need) => t(NEED_LABELS[need])).join('・')}</dd></div>}
     </dl>
@@ -86,9 +92,11 @@ export default function EveEarnPlanCard({ view, onPick }: { view: OpenView; onPi
     </fieldset>}
     {(plan.gains.length > 0 || plan.needSkill) && <ul className={styles.gains} aria-label={t('登録を足すと、できる事')}>
       {plan.gains.map((gain) => <li key={gain.add.join()}><Link href={NOAH_PROFILE_DATA_HREF}>
-        <span>{t(gain.markets > 0 ? '{names}を足すと、応募できる売り場が {markets} つ、稼ぎ方が {ways} つ増えます。' : '{names}を足すと、稼ぎ方が {ways} つ増えます。',
-          { names: gain.add.map((need) => t(NEED_LABELS[need])).join('・'), markets: gain.markets, ways: gain.ways })}</span><ArrowRight size={18} aria-hidden="true" />
-      </Link></li>)}
+        <span>{t(gain.markets.length > 0 ? '{names}を足すと、応募できる売り場が {markets} つ、稼ぎ方が {ways} つ増えます。' : '{names}を足すと、稼ぎ方が {ways} つ増えます。',
+          { names: gain.add.map((need) => t(NEED_LABELS[need])).join('・'), markets: gain.markets.length, ways: gain.ways })}</span><ArrowRight size={18} aria-hidden="true" />
+      </Link>
+      {(['consent', 'confirm', 'owner'] as const).map((send) => ({ send, places: gain.markets.filter((market) => market.send === send) })).filter((group) => group.places.length > 0)
+        .map(({ send, places }) => <p key={send}><strong>{places.map((market) => t(market.place)).join('・')}</strong> — {t(SEND_LABELS[send])}</p>)}</li>)}
       {plan.needSkill && <li><Link href={NOAH_PROFILE_DATA_HREF}><span>{t('得意な事をスキルに書くと、合う仕事も選べます。')}</span><ArrowRight size={18} aria-hidden="true" /></Link></li>}
     </ul>}
     <p className={styles.promise}>{t('応募・公開・登録・支払いは、あなたが許すまで、しません。')}</p>
