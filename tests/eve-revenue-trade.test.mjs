@@ -214,3 +214,33 @@ await test('振込予定・受領撤回・手数料相違・二重の銀行明�
   assert.equal(orderSummary(x.state().orders).paid, 1);
   assert.equal(x.state().orders.job.stage, 'accepted');
 });
+await test('受注の後に本人が要る条件が出たら、止めて知らせる。勝手に進めず・断らず、条件が消えたら続ける', async () => {
+  const x = await setup();
+  const material = x.responses.order.material;
+  x.responses.order.material = material + '納品の前に電話で連絡してください。';
+  await x.step(8);
+  assert.equal(x.state().orders.job.stage, 'person_needed');
+  assert.match(orderSummary(x.state().orders).status, /本人の対応が要る条件（電話）/);
+  assert.equal(orderSummary(x.state().orders).stage, 'person_needed');
+  assert.equal(x.runs(), 0);
+  assert.deepEqual(x.sent.map(s => s.step), ['apply']);
+  assert.doesNotMatch(JSON.stringify(x.state()), /納品の前に/);
+  assert.deepEqual(x.state().orders.closed, {});
+  x.responses.order.status = 'pending';
+  await x.step(3);
+  assert.equal(x.state().orders.job.stage, 'person_needed');
+  Object.assign(x.responses.order, { status: 'funded', material });
+  await x.step(8);
+  assert.equal(x.runs(), 1);
+  assert.deepEqual(x.sent.map(s => s.step), ['apply', 'deliver']);
+  // 制作の後に条件が足された時も、納品しない。相手が断った時は、閉じる。
+  const y = await setup();
+  await y.step(4);
+  y.responses.order.material += '面談をお願いします。';
+  await y.step(4);
+  assert.equal(y.state().orders.job.stage, 'person_needed');
+  assert.equal(y.sent.length, 1);
+  y.responses.order.status = 'declined';
+  await y.step(3);
+  assert.deepEqual(y.state().orders.closed, { 123: { state: 'declined' } });
+});
