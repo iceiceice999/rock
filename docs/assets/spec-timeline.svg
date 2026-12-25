@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="584" viewBox="0 0 1000 584" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="12">
 <title id="t">仕様の年表の全体図</title>
-<desc id="d">分野ごとに、決めた日を丸で並べた図。2026-08-23 から 2026-12-25 まで、点は 1061。丸の色は、その日で一番多い状態。</desc>
+<desc id="d">分野ごとに、決めた日を丸で並べた図。2026-08-23 から 2026-12-25 まで、点は 1069。丸の色は、その日で一番多い状態。</desc>
 <line x1="260" y1="32" x2="260" y2="544" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>
 <text x="263" y="26" fill="#878787">2026-08</text>
 <line x1="405.9" y1="32" x2="405.9" y2="544" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>
@@ -86,7 +86,7 @@
 <circle cx="890.6" cy="110" r="4.5" fill="#1D9E75"><title>Agent の詳細（ディテール） 2026-12-13: 1 点</title></circle>
 <circle cx="895.3" cy="110" r="4.5" fill="#1D9E75"><title>Agent の詳細（ディテール） 2026-12-14: 1 点</title></circle>
 <circle cx="932.9" cy="110" r="4.5" fill="#1D9E75"><title>Agent の詳細（ディテール） 2026-12-22: 1 点</title></circle>
-<circle cx="947.1" cy="110" r="5.6" fill="#1D9E75"><title>Agent の詳細（ディテール） 2026-12-25: 3 点</title></circle>
+<circle cx="947.1" cy="110" r="6.4" fill="#1D9E75"><title>Agent の詳細（ディテール） 2026-12-25: 5 点</title></circle>
 <text x="250" y="142" text-anchor="end" fill="#878787">つなげる・動かす・クラウド</text>
 <line x1="410.6" y1="138" x2="947.1" y2="138" stroke="#878787" stroke-width="1"/>
 <circle cx="410.6" cy="138" r="4.5" fill="#B3B3B3"><title>つなげる・動かす・クラウド 2026-09-02: 1 点</title></circle>
@@ -186,7 +186,7 @@
 <circle cx="918.8" cy="250" r="5.6" fill="#E24B4A"><title>お金（決済・払い出し・定期便） 2026-12-19: 3 点</title></circle>
 <circle cx="928.2" cy="250" r="4.5" fill="#EF9F27"><title>お金（決済・払い出し・定期便） 2026-12-21: 1 点</title></circle>
 <circle cx="932.9" cy="250" r="5.1" fill="#B3B3B3"><title>お金（決済・払い出し・定期便） 2026-12-22: 2 点</title></circle>
-<circle cx="947.1" cy="250" r="5.1" fill="#1D9E75"><title>お金（決済・払い出し・定期便） 2026-12-25: 2 点</title></circle>
+<circle cx="947.1" cy="250" r="5.6" fill="#1D9E75"><title>お金（決済・払い出し・定期便） 2026-12-25: 3 点</title></circle>
 <text x="250" y="282" text-anchor="end" fill="#878787">キャラクター・遺伝子</text>
 <line x1="438.8" y1="278" x2="895.3" y2="278" stroke="#878787" stroke-width="1"/>
 <circle cx="438.8" cy="278" r="4.5" fill="#B3B3B3"><title>キャラクター・遺伝子 2026-09-08: 1 点</title></circle>
@@ -269,7 +269,7 @@
 <circle cx="928.2" cy="362" r="5.1" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-21: 2 点</title></circle>
 <circle cx="932.9" cy="362" r="5.6" fill="#EF9F27"><title>稼ぐ仕組み 2026-12-22: 3 点</title></circle>
 <circle cx="942.4" cy="362" r="6" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-24: 4 点</title></circle>
-<circle cx="947.1" cy="362" r="9.4" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-25: 18 点</title></circle>
+<circle cx="947.1" cy="362" r="9.7" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-25: 20 点</title></circle>
 <text x="250" y="394" text-anchor="end" fill="#878787">mii・RockstarOS</text>
 <line x1="401.2" y1="390" x2="947.1" y2="390" stroke="#878787" stroke-width="1"/>
 <circle cx="401.2" cy="390" r="4.5" fill="#B3B3B3"><title>mii・RockstarOS 2026-08-31: 1 点</title></circle>
@@ -324,7 +324,7 @@
 <circle cx="918.8" cy="418" r="4.5" fill="#E24B4A"><title>安全・法律・規約 2026-12-19: 1 点</title></circle>
 <circle cx="928.2" cy="418" r="4.5" fill="#1D9E75"><title>安全・法律・規約 2026-12-21: 1 点</title></circle>
 <circle cx="932.9" cy="418" r="4.5" fill="#EF9F27"><title>安全・法律・規約 2026-12-22: 1 点</title></circle>
-<circle cx="947.1" cy="418" r="10" fill="#1D9E75"><title>安全・法律・規約 2026-12-25: 29 点</title></circle>
+<circle cx="947.1" cy="418" r="10" fill="#1D9E75"><title>安全・法律・規約 2026-12-25: 30 点</title></circle>
 <text x="250" y="450" text-anchor="end" fill="#878787">見た目・ブランド・入口</text>
 <line x1="396.5" y1="446" x2="947.1" y2="446" stroke="#878787" stroke-width="1"/>
 <circle cx="396.5" cy="446" r="4.5" fill="#B3B3B3"><title>見た目・ブランド・入口 2026-08-30: 1 点</title></circle>
@@ -355,7 +355,7 @@
 <circle cx="890.6" cy="446" r="5.6" fill="#1D9E75"><title>見た目・ブランド・入口 2026-12-13: 3 点</title></circle>
 <circle cx="895.3" cy="446" r="6" fill="#1D9E75"><title>見た目・ブランド・入口 2026-12-14: 4 点</title></circle>
 <circle cx="900" cy="446" r="5.1" fill="#EF9F27"><title>見た目・ブランド・入口 2026-12-15: 2 点</title></circle>
-<circle cx="947.1" cy="446" r="4.5" fill="#EF9F27"><title>見た目・ブランド・入口 2026-12-25: 1 点</title></circle>
+<circle cx="947.1" cy="446" r="5.6" fill="#EF9F27"><title>見た目・ブランド・入口 2026-12-25: 3 点</title></circle>
 <text x="250" y="478" text-anchor="end" fill="#878787">進め方・リポジトリの決まり</text>
 <line x1="410.6" y1="474" x2="947.1" y2="474" stroke="#878787" stroke-width="1"/>
 <circle cx="410.6" cy="474" r="6.4" fill="#B3B3B3"><title>進め方・リポジトリの決まり 2026-09-02: 5 点</title></circle>

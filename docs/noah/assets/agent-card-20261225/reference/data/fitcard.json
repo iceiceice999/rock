@@ -1,0 +1,83 @@
+{
+ "takenAt": "2026-12-25",
+ "source": "https://avoado.si/api/noah/intake?id=mcp-registry:ai.fitcard/fitcard",
+ "id": "mcp-registry:ai.fitcard/fitcard",
+ "name": "FitCard",
+ "host": "fitcard.ai",
+ "summaryJa": "すでに持っていて合うシャツから、男性のシャツのどのサイズを買えばいいかを。服の本当の寸法で。",
+ "tools": 3,
+ "users": 1,
+ "pass": {
+  "holders": 2
+ },
+ "checkedAt": 1795586394822,
+ "connect": {
+  "taps": 1,
+  "typed": 0,
+  "placeLabel": "相手のサーバー（fitcard.ai）",
+  "price": {
+   "model": "free"
+  }
+ },
+ "topic": "other",
+ "steps": [
+  {
+   "id": "connect:0",
+   "kind": "tap",
+   "label": "サインイン",
+   "labelJa": null,
+   "plainJa": null,
+   "after": []
+  },
+  {
+   "id": "connect:open",
+   "kind": "tap",
+   "label": "接続",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:0"
+   ]
+  },
+  {
+   "id": "usage:request",
+   "kind": "tap",
+   "label": "依頼する",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:open"
+   ]
+  },
+  {
+   "id": "tool:0",
+   "kind": "auto",
+   "label": "size_me",
+   "labelJa": "シャツのサイズを選ぶ",
+   "plainJa": "ほしいシャツと、持っていて合うシャツを入れると、合うサイズを勧めます。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:1",
+   "kind": "auto",
+   "label": "what_to_buy",
+   "labelJa": "合うシャツを探す",
+   "plainJa": "持っていて合うシャツを入れると、合うシャツを、サイズと買うリンク付きで出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:2",
+   "kind": "auto",
+   "label": "shirt_measurements",
+   "labelJa": "シャツの寸法を調べる",
+   "plainJa": "ブランドと商品を入れると、サイズごとの胸回りと丈（インチ）を出します。",
+   "after": [
+    "usage:request"
+   ]
+  }
+ ]
+}
