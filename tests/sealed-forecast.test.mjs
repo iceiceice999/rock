@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -27,9 +27,13 @@ void test('the sealed ledger and command output omit the sentence and nonce', as
   assert.equal(entry.id, id);
   assert.ok(!Object.hasOwn(entry, 'text') && !Object.hasOwn(entry, 'nonce'));
   assert.match(entry.commitment, /^[a-f0-9]{64}$/u);
-  const file = join(f.vault, id + '.json');
-  assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(JSON.parse(readFileSync(file, 'utf8')).text, f.sentence.normalize('NFC'));
+  const file = openSync(join(f.vault, id + '.json'), constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    assert.equal(fstatSync(file).mode & 0o777, 0o600);
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).text, f.sentence.normalize('NFC'));
+  } finally {
+    closeSync(file);
+  }
 });
 
 void test('opening requires a matching sentence and waits until after the deadline', async t => {
