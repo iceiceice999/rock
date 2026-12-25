@@ -10,6 +10,7 @@ import { noahReadyDetailHref, type NoahReadyConnection } from '@/lib/noah-ready-
 import { NoahAgentPinFace } from './noah-agent-pin';
 import { NoahCardPersona } from './noah-character';
 import NoahConnectButton from './noah-connect-button';
+import NoahDetailDelivery, { noahAgentDelivery } from './noah-detail-delivery';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-swipe-card.module.css';
 
@@ -53,8 +54,9 @@ export default function NoahSwipeCard({ card, href, ownerScope, onNext, fill = f
     {/* 動画の付いたカードは、絵の中に、読み上げ用の説明が入っている。同じ文を 2 回読ませない。 */}
     {fill && blurb && <p className={styles.blurb} aria-hidden={card.pinVideo || card.marketplace?.cover?.type.startsWith('video/') ? true : undefined}>{blurb}</p>}
     {fill && <div className={styles.stage}><NoahCardPersona card={card} /></div>}
-    <p className={styles.provider}><bdi>{noahCardOrigin(card)}</bdi>
-      {direct && !connected && <span data-eye-lock="where" className={styles.destination}>{t('依頼後、ホームの「成果のタイムライン」に届きます。')}</span>}</p>
+    <p className={styles.provider}><bdi>{noahCardOrigin(card)}</bdi></p>
+    {/* つなぐ前に、何がどこに届くかを 1 行ずつ出す（R-noah-detail-04）。文は、詳細と同じ式から読む。Noah の中でつなげるかを、まだ確かめていないカードの場所は「まだ分からない」。 */}
+    {!connected && <NoahDetailDelivery compact here={false} info={noahAgentDelivery(card, { locale, t, reachable: direct })} />}
     <div className={styles.actions}>
       <button type="button" disabled={busy} onClick={advance}><X size={18} aria-hidden="true" />{t(connected ? '次へ' : '見送る')}</button>
       {direct && ownerScope && !review && !connected && <NoahConnectButton agentId={card.id} listed signedIn ownerScope={ownerScope}

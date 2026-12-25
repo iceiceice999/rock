@@ -125,3 +125,27 @@
   .delivery { padding: 10px 13px; }
   .delivery dl > div { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 数の隣の、質の言葉（R-noah-detail-13）。Noah が確かめた記録だけ。点数は無い。押す所ではない。 */
+.signals { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-width: 0; }
+.quality { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; padding: 0; list-style: none; color: var(--noah-theme-muted, #55505f); font-size: 13px; }
+.quality li { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; overflow-wrap: anywhere; }
+.quality li::before { content: '✓'; color: var(--noah-theme-link, #a14206); font-weight: 700; }
+:global([data-theme="dark"]) .quality { color: #aaa; }
+
+/* 詳細の一番下の「つなぐ」（R-noah-detail-08）。一番上の箱と同じ接続のボタンを置く。押す所は 44 px 以上（ボタンの決まりは noah-ready.module.css）。 */
+.end { display: grid; gap: 10px; min-width: 0; margin: 20px 0 8px; padding: 18px; border: 1px solid var(--noah-theme-line, #e5e5e8); border-radius: 18px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #242329); overflow-wrap: anywhere; }
+.end .endTitle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; line-height: 1.4; }
+.endTitle svg { flex: none; color: var(--noah-theme-link, #a14206); }
+.end .action :is(button, a) { min-width: 160px; }
+:global([data-theme="dark"]) .end { background: #121212; border-color: #333; }
+
+/* 狭いカード用（送っていくカード・モデルを選ぶ画面。components/noah-detail-delivery.tsx の compact）。「届く物」と「届く先」を 1 行ずつ。押す所は置かない。 */
+.deliveryCompact { margin-block: 0 8px; padding: 0; border-radius: 0; background: transparent; font-size: .875rem; line-height: 1.5; }
+/* 1 行で切る長い文が、外側の幅を押し広げないようにする（外側が、幅の決まりの無い grid でも、カードは画面の幅のまま）。
+   contain: inline-size が、中の文の長さを、外の幅の計算から外す。ほかの 3 つは、それを知らない古いブラウザーのための控え。 */
+.deliveryCompact { contain: inline-size; min-width: 0; max-width: 100%; overflow: hidden; }
+.deliveryCompact dl > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.deliveryCompact dl > div + div { border-top: 0; margin-top: 2px; padding-top: 0; }
+.deliveryCompact dt { flex: none; font-size: .8125rem; }
+.deliveryCompact dd { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

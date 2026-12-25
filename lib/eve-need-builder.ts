@@ -212,9 +212,10 @@ export function createEveNeedBuilder(deps: EveNeedBuilderDeps) {
   const requestOf = async (row: EveNeedBuildRow) => (await requests.keyed(row.owner_id)).get(row.request_key) ?? null;
 
   // ---------------------------------------------------------------- 作る
-  async function save(owner: string, body: Record<string, unknown>, composed: string | null): Promise<Reply> {
+  /** trialInputs は、この番が試した例題。試験に通った印は、その例題の回の結果だけで付く。 */
+  async function save(owner: string, body: Record<string, unknown>, composed: string | null, trialInputs?: readonly string[]): Promise<Reply> {
     const api = createNoahPersonalAgentsApi({
-      db, now, oneTapOpen: true, authenticate: async () => owner, authorizeBuild: deps.authorizeBuild,
+      db, now, oneTapOpen: true, trialInputs, authenticate: async () => owner, authorizeBuild: deps.authorizeBuild,
       // 部品がそろっている時は、つないだ手順をそのまま返す（LLM を呼ばない）。
       runtime: async (input) => composed && input.action === 'eve-build'
         ? Response.json({ id: input.id, model: evePersonalBuildModel(input.plan as PersonalPlan), instructions: composed }) : deps.runtime(input),
@@ -369,7 +370,7 @@ export function createEveNeedBuilder(deps: EveNeedBuilderDeps) {
       const text = job?.state === 'returned' && typeof job.result?.text === 'string' ? job.result.text : null;
       if (text === null || jevTrialVerdict(made.plan.acceptance, text).verdict !== 'pass') return halt(row, { kind: 'again' }, 'trial', 'trial');
     }
-    const passed = await save(owner, { id: agentId, plan: made.plan, confirm: true, oneTap: true, trialJobId: last }, null);
+    const passed = await save(owner, { id: agentId, plan: made.plan, confirm: true, oneTap: true, trialJobId: last }, null, made.inputs);
     if (passed.status !== 200) return halt(row, eveNeedHalt(passed.status, passed.body.error, now()), 'trial', 'trial');
     await offer(row, {});
   }

@@ -17,6 +17,10 @@ import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
 import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as eveCrew from '../../../lib/eve-crew.ts';
+import * as eveEngineReason from '../../../lib/eve-engine-reason.ts';
+import * as eveStepEngine from '../../../lib/eve-step-engine.ts';
+import * as eveDesignUsage from '../../../lib/eve-design-usage.ts';
+import * as eveShelfNotice from '../../../lib/eve-shelf-notice.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
 import * as importParts from '../../../lib/noah-intake-import-parts.ts';
@@ -101,6 +105,15 @@ const noahNeedVectors = JSON.parse(readFileSync(new URL('../../../data/noah-part
 const Fragment = Symbol('Fragment');
 const jsx = (type, props, key) => ({ type, props: props ?? {}, key: key ?? null });
 
+/** 部品のファイルを JS に直した物。直すのは、1 つのファイルにつき 1 回だけ（台を作るたびに直すと、台 1 つに 1 秒近くかかる）。部品の状態は、台ごとに別のまま。 */
+const compiledFiles = new Map();
+function compiled(file) {
+  if (!compiledFiles.has(file)) compiledFiles.set(file, ts.transpileModule(readFileSync(new URL(file, ROOT), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText);
+  return compiledFiles.get(file);
+}
+/** flush が「終わらない」と決める前に、少なくとも見直す回数。 */
+const FLUSH_MIN_TURNS = 200;
+
 /**
  * options: { fetch, modules（'@/lib/…' などの実体）, now（始まりの時刻）, storage（sessionStorage の最初の中身）, document（画面が裏かどうかを見る `document`。例 `{ hidden: false }`。渡さなければ、`document` は無い） }
  * 返す物: mount(file, props) → { text(), find(...), click(label), press(node), change(node, value), submit(form), type(value), flush(), tick(ms) } と、calls・storage・visits。
@@ -159,7 +172,8 @@ export function screen(options = {}) {
     console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
     performance: { now: () => clock - startTime },
-    crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`, getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
+    // 番号は、既定では画面ごとに同じ並び。2 つの画面を比べる試験は、options.randomUUID に、毎回違う番号を渡す。
+    crypto: { randomUUID: options.randomUUID ?? (() => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`), getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
     fetch: async (url, init = {}) => {
       const request = { url: String(url), method: init.method ?? 'GET', headers: { ...init.headers }, body: init.body ? JSON.parse(init.body) : undefined };
       calls.push(request);
@@ -219,7 +233,7 @@ export function screen(options = {}) {
     if (loaded.has(file)) return loaded.get(file);
     const unit = { exports: {} };
     loaded.set(file, unit.exports);
-    const code = ts.transpileModule(readFileSync(new URL(file, ROOT), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
+    const code = compiled(file);
     const require = (id) => {
       if (id === 'react') return hooks;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment };
@@ -315,6 +329,11 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
       // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
       if (id === '@/lib/eve-crew') return eveCrew;
+      // 工程ごとのモデルと理由・使った計算の式（W-eve-engine-router-4・6・7）。通信も保存もしないので、本物をそのまま渡す。
+      if (id === '@/lib/eve-engine-reason') return eveEngineReason;
+      if (id === '@/lib/eve-step-engine') return eveStepEngine;
+      if (id === '@/lib/eve-design-usage') return eveDesignUsage;
+      if (id === '@/lib/eve-shelf-notice') return eveShelfNotice;
       if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent' || id === './owner-intent.ts') return load('lib/owner-intent.ts');
@@ -337,10 +356,14 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
+      // 会社の手数料の決まりの文（W-noah-fees-2。文字だけで、通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-fee-text') return load('lib/noah-fee-text.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
       if (id === '@/lib/noah-registration-contract') return registrationContract;
       if (id === '@/lib/noah-identity-permit') return identityPermit;
       if (id === '@/lib/noah-identity-signer') return identitySigner;
+      // 取り分の決まりの定数（応援の上乗せの率を読む）。本物をそのまま渡す。
+      if (id === './noah-fee-policy.ts') return load('lib/noah-fee-policy.ts');
       if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
@@ -379,7 +402,13 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
-      if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
+      if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
+      // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
+      if (id === '@/lib/eve-trial-retry-run') return load('lib/eve-trial-retry-run.ts');
+      // 作っている番の控えの式（W-eve-search-to-build-9）。置き場は、台の localStorage（渡さない試験では、控え無しで動く）。
+      if (id === '@/lib/eve-make-run') return load('lib/eve-make-run.ts');
+      // 確かめた型の一覧と、言葉との合わせ方の式（W-eve-search-to-build-3）。通信は、台の fetch を通る。
+      if (id === '@/lib/noah-make-candidates') return load('lib/noah-make-candidates.ts');
       if (id === '@/lib/noah-link-via') return linkVia;
       if (id === '@/lib/noah-link-paste') return linkPaste;
       if (id === '@/lib/noah-x-likes') return xLikes;
@@ -464,12 +493,13 @@ export function screen(options = {}) {
     /** 進んでいる通信が終わり、画面が落ち着くまで待つ（回数ではなく、実際の時間で見張る。hash の計算は、別の thread で終わるため）。 */
     const flush = async () => {
       const deadline = performance.now() + 20_000;
-      for (let quiet = 0; quiet < 4;) {
+      for (let quiet = 0, turns = 0; quiet < 4; turns++) {
         await new Promise((resolve) => { if (inflight > 0) setTimeout(resolve, 1); else setImmediate(resolve); });
         const before = read(tree);
         render();
         quiet = inflight === 0 && read(tree) === before ? quiet + 1 : 0;
-        if (performance.now() > deadline) throw Error('画面の通信が、終わりません');
+        // 時間だけで見ると、混んだマシンがこの process を長く止めた時に、終わっている通信でも落ちる。何度も見直した上で、まだ終わらない時だけ落とす。
+        if (performance.now() > deadline && turns >= FLUSH_MIN_TURNS) throw Error('画面の通信が、終わりません');
       }
     };
     const api = {

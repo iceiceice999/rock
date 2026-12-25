@@ -5,7 +5,8 @@
  */
 import { createContext, useContext, type ReactNode } from 'react';
 
-export type EveOneTap = { open: boolean; extensionId: string | null };
+/** ready は、確かめた型の一覧を読んで「すぐ使える」を出してよいか（設定 EVE_MAKE_READY。W-eve-search-to-build-3）。渡されない時は、閉じている。 */
+export type EveOneTap = { open: boolean; extensionId: string | null; ready?: boolean };
 const Context = createContext<EveOneTap>({ open: false, extensionId: null });
 
 export function EveOneTapProvider({ value, children }: { value: EveOneTap; children: ReactNode }) {

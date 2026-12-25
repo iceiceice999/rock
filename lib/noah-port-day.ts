@@ -72,6 +72,11 @@ export function noahPortDaySeed(value: unknown): string | null {
   return seed.length >= NOAH_PORT_DAY_SEED_MIN && new Set(seed).size >= NOAH_PORT_DAY_SEED_KINDS ? seed : null;
 }
 
+/** 寄港日を使えない時に、お金を出す操作を断る文。 */
+const notReadyText = {
+  no_seed: '寄港日の種（NOAH_PORT_DAY_SEED）が設定されていないため、お金を出す操作は閉じています。',
+  no_table: '寄港日の表（noah_port_days）を準備中のため、お金を出す操作は閉じています。',
+} as const;
 const windowOf = (opensAt: number): NoahPortDayWindow => ({ opensAt, closesAt: opensAt + NOAH_PORT_DAY_HOURS * HOUR_MS });
 const monthName = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 const monthStart = (ms: number) => Date.UTC(new Date(ms).getUTCFullYear(), new Date(ms).getUTCMonth(), 1);
@@ -161,8 +166,7 @@ export function createNoahPortDay(deps: { seed: unknown; db: Pick<D1Database, 'p
    */
   async function closedReason(ms: number, text: string): Promise<{ message: string; status: 409 | 503 } | null> {
     const ready = await state();
-    if (ready === 'no_seed') return { message: '寄港日の種（NOAH_PORT_DAY_SEED）が設定されていないため、お金を出す操作は閉じています。', status: 503 };
-    if (ready === 'no_table') return { message: '寄港日の表（noah_port_days）を準備中のため、お金を出す操作は閉じています。', status: 503 };
+    if (ready !== 'ready') return { message: notReadyText[ready], status: 503 };
     if (await isOpen(ms)) return null;
     const day = await notice(ms);
     const when = day.announced
@@ -171,7 +175,27 @@ export function createNoahPortDay(deps: { seed: unknown; db: Pick<D1Database, 'p
     return { message: `${text}${when}`, status: 409 };
   }
 
-  return { seeded: seed !== null, state, next, today, isOpen, forMonth, notice, noticeForMonth, closedReason };
+  /**
+   * ms を含む寄港日を、残した行だけから読む（書かない）。その月の行が無い時・「この月は無し」の時・使えない時は null。
+   * 日を決めて書くのは、知らせの処理（lib/noah-port-day-notify.ts）の側。ほかの道の確かめが、最初の 1 回になって日を決めないための読み方。
+   */
+  async function keptToday(ms: number): Promise<NoahPortDayWindow | null> {
+    checkMs(ms);
+    if (seed === null) return null;
+    const day = await kept(monthStart(ms));
+    if (day === null || day === 'missing' || new Date(day.opensAt).getUTCDate() === NONE_DAY) return null;
+    return day.opensAt <= ms && ms < day.closesAt ? day : null;
+  }
+
+  /** closedReason と同じ形の答えを、書かずに返す。その月の行がまだ無い時は「閉じている」。日は、文に入れない。 */
+  async function keptClosedReason(ms: number, text: string): Promise<{ message: string; status: 409 | 503 } | null> {
+    const ready = await state();
+    if (ready !== 'ready') return { message: notReadyText[ready], status: 503 };
+    if (await keptToday(ms)) return null;
+    return { message: `${text}寄港日は、開く ${NOAH_PORT_DAY_NOTICE_HOURS} 時間前に知らせます。`, status: 409 };
+  }
+
+  return { seeded: seed !== null, state, next, today, isOpen, forMonth, notice, noticeForMonth, closedReason, keptToday, keptClosedReason };
 }
 
 export type NoahPortDay = ReturnType<typeof createNoahPortDay>;
