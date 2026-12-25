@@ -800,7 +800,7 @@ await test('大勢の出来事が同じ時刻に期限で切れても、1 回の
     f.advance(DAY + MIN);
     const prepare = f.db.prepare.bind(f.db); let n = 0; f.db.prepare = (sql) => { n += 1; return prepare(sql); };
     await f.engine.sweep({}); f.db.prepare = prepare; asked.push(n);
-    const gone = () => f.rows('noah_standing_events', "reason = 'expired' AND owner_id LIKE 'user-e%'").map((row) => row.owner_id).sort(), notes = () => f.rows('noah_standing_messages', "code = 'earn:expired'").map((row) => row.owner_id).sort();
+    const gone = () => f.rows('noah_standing_events', "reason = 'expired' AND owner_id LIKE 'user-e%'").map((row) => String(row.owner_id)).sort(), notes = () => f.rows('noah_standing_messages', "code = 'earn:expired'").map((row) => String(row.owner_id)).sort();
     assert.equal(gone().length, most); assert.deepEqual(notes(), gone(), '消した物は、全部知らせてある');
     // 開いている間だけ進む人の分（1 つの文で消す）は、「稼ぐ」の Agent が残っていても、待たせない。閉じても続く人が上限まで並んでいる間は、今までどおり、次の合図へ回る。
     assert.equal(f.count('noah_standing_events', "reason = 'expired' AND owner_id = 'user-plain'"), open ? 0 : 1);
