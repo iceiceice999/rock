@@ -33,7 +33,7 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 294);
+  assert.equal(report.webSchema.tableCount, 296);
   assert.equal(report.webSchema.migrationCount, 81);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
@@ -106,7 +106,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 41],
-      ['sky', 216],
+      ['sky', 218],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 25],
