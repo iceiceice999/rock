@@ -25,7 +25,7 @@ const passing = (over = {}) => {
     now: NOW, open: true, bound: true, ownerId: OWNER, hand: 'earn.proposal.send', args, destination: 'coconala-requests',
     target: handTarget('earn.proposal.send', args), level: 'none', known: true,
     design: { hands: ['earn.sources.read', 'registration.start', 'earn.proposal.send'], digest: DIGEST }, mandate: mandate(), rule: 'allowed', brakes: [], previous: null,
-    today: '2026-12-13', offerFloorYen: (offer) => (offer === 'csv-cleanup' ? 3000 : null), posting: { decision: 'propose', floorYen: 3000, readAt: NOW - 1000 }, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 }, ...over,
+    today: '2026-12-13', offerFloorYen: (offer) => (offer === 'csv-cleanup' ? 3000 : null), posting: { decision: 'propose', floorYen: 3000, readAt: NOW - 1000 }, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 }, registration: { attached: true, missing: [] }, ...over,
   };
 };
 
@@ -171,7 +171,7 @@ void test('門: 条件を 1 つだけ欠くと、その印で skip（条件ご�
   assert.equal(handGate(passing(registration({ rule: 'person', brakes: ['all'] }))).decision, 'skip');
   // 聞く印でも、ほかが 1 つ欠けたら skip（ブレーキの時は聞かない）。
   assert.equal(handGate(passing(registration({ owner: 'confirm', brakes: ['all'] }))).decision, 'skip');
-  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed', 'person_only']).size, HAND_GATE_REASONS.length);
+  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed', 'registration_missing', 'person_only']).size, HAND_GATE_REASONS.length);
 });
 
 void test('門: 名乗る手の段・月の数。読む手は、決まりの関数が無くても通る', () => {

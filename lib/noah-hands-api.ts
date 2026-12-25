@@ -14,6 +14,7 @@ import {
   NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
+import type { HandRegistration } from './noah-hands-registration.ts';
 import type { RegistrationHandoff } from './noah-hands-executors.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
@@ -29,6 +30,8 @@ export type NoahHandsApiDeps = {
   destinations: () => { id: string; level: HandLevel }[];
   /** 本人がする登録に渡す物（登録先の名前・登録の画面・そろえてある項目の名前。値は入れない）。無い時は、画面に出さない。 */
   handoff?: (destination: string) => RegistrationHandoff | null;
+  /** 登録情報が足りずに止まった手の、今足りない項目の名前（値は入れない）。無い時は、画面に出さない。 */
+  registration?: (owner: string, hand: HandName, destination: string) => Promise<HandRegistration>;
   /** 手が頼んだ登録の、仕事ごとの受付の鍵（lib/noah-hands-server.ts）。無い時は registration.open が 404。 */
   registrationKey?: (owner: string, jobId: string) => Promise<string>;
   /** 運営か（brake.set・brake.clear）。 */
@@ -77,6 +80,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   async function view(owner: string, ownerScope: string, agentId: string | null) {
     const plan = agentId ? (await deps.agents.get(owner, agentId).catch(() => null))?.plan : undefined;
     const mandates = (await deps.store.mandates(owner)).filter((m) => !agentId || m.agentId === agentId);
+    const calls = await deps.store.recent(owner, L.recentCalls, agentId ?? undefined), missing = await missingItems(owner, calls);
     return {
       open: true, ownerScope,
       ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
@@ -89,11 +93,24 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       },
       mandates: mandates.map(mandateView),
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
-      calls: (await deps.store.recent(owner, L.recentCalls, agentId ?? undefined)).map((c) => ({
+      calls: calls.map((c) => ({
         id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,
         ...(c.reason === 'person_only' && deps.handoff?.(c.destination) ? { handoff: deps.handoff(c.destination) } : {}),
+        ...(missing(c) ? { missing: missing(c) } : {}),
       })),
     };
+  }
+
+  /** 足りない項目は記録に残さず、見る時に今の登録情報から出す（そろったら空になる）。同じ手・同じ相手は 1 回だけ調べる。 */
+  async function missingItems(owner: string, calls: readonly { hand: string; destination: string; reason: string | null }[]) {
+    const found = new Map<string, string[]>();
+    if (deps.registration) for (const c of calls) {
+      const key = `${c.hand}:${c.destination}`;
+      if (c.reason !== 'registration_missing' || found.has(key)) continue;
+      const need = await deps.registration(owner, c.hand as HandName, c.destination).catch(() => null);
+      if (need) found.set(key, need.missing);
+    }
+    return (c: { hand: string; destination: string; reason: string | null }) => (c.reason === 'registration_missing' ? found.get(`${c.hand}:${c.destination}`) : undefined);
   }
 
   async function dove(owner: string, agentId: string | null, hands: readonly HandName[]) {

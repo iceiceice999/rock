@@ -94,4 +94,5 @@ export const NOAH_HANDS_MESSAGES = {
     'هذا التسجيل تقوم به بنفسك. الحقول المعبأة من بيانات تسجيلك: {fields}',
   ],
   '登録の画面を開く': ['Open the sign-up screen', '打开注册页面', '등록 화면 열기', 'Abrir la pantalla de registro', 'فتح شاشة التسجيل'],
+  '登録情報の保存と再利用の同意': ['Consent to store and reuse your details', '同意保存并复用登记信息', '등록 정보 저장·재사용 동의', 'Consentimiento para guardar y reutilizar tus datos', 'الموافقة على حفظ بياناتك وإعادة استخدامها'],
 } as const;
