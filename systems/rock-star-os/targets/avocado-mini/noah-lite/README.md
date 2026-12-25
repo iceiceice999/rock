@@ -260,13 +260,17 @@ Dを押したときにだけ受信を有効にする。見本の特徴はRAMだ�
 
 再現用のホスト試験は `c++ -std=c++17 tests/mini_voice.cpp -o /tmp/mini-word && /tmp/mini-word` と `c++ -std=c++17 -Itests/mini_mock -Isrc tests/mini_usb.cpp -o /tmp/mini-usb && /tmp/mini-usb`。後者はUSBホストAPIを模擬する。ファームは `pio run -e esp32s3` でビルドする。
 
-## 通信（eSIM試作案）
+<a id="network"></a>
 
-端末のデータ回線はeSIMを使う構成とする。行き先は下表のEveとNoahの受け口に限る。実回線と行き先の制限は実機未検証。
+## 通信（eSIM の試作案）
+
+端末の回線は、eSIM のデータ回線とする。行き先は、下の表にある Eve と Noah の受け口だけ。ほかの行き先へは出ない。
 
 | 行き先 | 受け口 |
 | --- | --- |
-| Eve | 端末向けEveの相談・成果の受け口。実回線で使うホスト名は未確定。 |
-| Noah | 専用eSIMの本人の仕事と成果の受け口。経路は[eSIMの設計](../../../../../docs/structure/03-esim.md)に従う。 |
+| Eve | 端末向けの相談と成果の受け口。ホスト名は未確定 |
+| Noah | 仕事と成果の受け口。ホスト名は `avoado.si`。専用回線の経路は [eSIM の設計](../../../../../docs/structure/03-esim.md)に従う |
 
-[開封試験と回線部品の調査表](../../../../../docs/mii/cardputer-box-and-network.md)
+今は案で、本体に回線の部品は無い。行き先を絞る仕組みも無く、実機では未検証。今のファームは Wi-Fi で、`avoado.si` のほかに、公開の募集一覧（`coconala.com`）、公開試験の結果（`api.github.com`）、時刻合わせ（`time.google.com`・`time.cloudflare.com`）へもつなぐ。この 3 つは表に無いので、eSIM の回線では使わない。時刻は証明書の確かめに要る。eSIM の時にどこから取るかは、部品を選ぶ時に決める。
+
+[箱の試験と、回線の部品の調べ](../../../../../docs/mii/cardputer-box-and-network.md)

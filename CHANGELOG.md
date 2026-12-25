@@ -1,4 +1,5 @@
 ## 2026-12-25
+- [作業票302](codex/tasks/302-mii-box-and-agent-only-network.md)。Cardputer ADV の[箱と最初の 3 分・回線の部品の調べ・見せる 3 場面](docs/mii/cardputer-box-and-network.md)と、端末の通信の行き先を Eve と Noah の受け口だけにする案を文書にした。部品の購入と回線の申込みは本人。実機・実回線は未実施（PR #PRNUM）。
 - [エンジンの振り分け](docs/noah/engine-router-design-20261219.md)を実装（作業票 370）。工程ごとに一番合う・安いエンジンを当てる純粋関数（`lib/eve-engine-router.ts`・`data/eve/step-profiles.json`・`app/api/eve/route-plan/route.ts`。試験 12 件）。断る仕組みを弱めたモデルは自動で選ばない。断られた工程は held: content-review にして本人を待つ。
 - [無検閲のモデルを、携帯だけの人まで](docs/noah/unfiltered-phone-20261225.md)を追加（設計。案を含む）。今ある物と足りない物、モデルを動かす場所、今日の候補、新着モデルの見張り、同意・年齢・止める物、作る順。作業票 365〜368。
 - [稼ぐボタン](docs/noah/earn-button-20261225.md)を追加（設計。案を含む）。最初の 1 回の同意だけで始める形、売り場ごとの送り方、登録の自動化、携帯だけの人、Jev とお金の今の状態。作業票 369。
@@ -47,7 +48,6 @@
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
 
 ## 2026-12-24
-- Cardputer ADVの開封試験、Agent向け通信、回線部品の調査表を追加。
 
 - Noah の仕事の売り場 8 件について、公式根拠の確認状況と次に作れる操作を整理。
 - [止まっている物を全部終わらせる設計書](docs/noah/codex-master-design-20261223.md)と[分身の設計書](docs/noah/proxy-agent-design-20261224.md)、作業票 328〜332・340〜356 を追加（文書だけ）。
