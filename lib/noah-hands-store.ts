@@ -245,14 +245,15 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     },
     /**
      * 同じ本人・同じ相手の、動かした行の新しい順の state（n 件まで）。害の合図（続いた失敗）を見る。
-     * 箱で待ったまま、送らずに閉じた応募（期限切れ・取り止め）は、失敗ではないので数えない。箱の表がまだ無い時は、その条件を付けない。
+     * 箱で待ったまま、送らずに閉じた応募（期限切れ・取り止め）と、本人が「送らない」と答えた応募（端末の無い行）は、失敗ではないので数えない。
+     * 箱の表がまだ無い時は、その条件を付けない。
      */
     async streak(ownerId: string, destination: string, n: number): Promise<HandCallState[]> {
       const d = readDb(); if (!d) return [];
       const last = async (extra: string) => (await all(d.prepare(`SELECT state FROM noah_hand_calls WHERE owner_id = ? AND destination = ? AND decision = 'run' AND state <> 'claimed'${extra} ORDER BY coalesce(settled_at, created_at) DESC, created_at DESC LIMIT ?`)
         .bind(ownerId, destination, n))).map((r) => str(r.state) as HandCallState);
       return read(async () => {
-        try { return await last(" AND NOT (state = 'failed' AND EXISTS (SELECT 1 FROM noah_hand_dispatches b WHERE b.call_id = noah_hand_calls.id AND b.state = 'expired'))"); }
+        try { return await last(" AND NOT (state = 'failed' AND EXISTS (SELECT 1 FROM noah_hand_dispatches b WHERE b.call_id = noah_hand_calls.id AND (b.state = 'expired' OR b.device_id IS NULL)))"); }
         catch (error) { if (error instanceof Error && /no such table: noah_hand_dispatches/u.test(error.message)) return last(''); throw error; }
       }, []);
     },
