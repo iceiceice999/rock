@@ -356,12 +356,14 @@ await test('本物のつなぎ: 始める前の確かめが読めない時は、
   const w = await waiting(t), streak = w.earnRows()[0].fail_streak;
   w.world.broken = true;
   for (let i = 0; i < 5; i += 1) assert.equal((await w.tick()).started, 0);
+  assert.ok(w.event().not_before > Date.now(), '待ちの列の先頭に居続けない（ほかの Agent の番を使わない）');
   assert.equal(w.starts(), 1, '読めない間に始まった実行 0');
   assert.deepEqual([w.earnRows()[0].state, w.earnRows()[0].fail_streak, w.event().status, w.event().attempts], ['on', streak, 'pending', 0]);
   assert.equal(Number(w.f.sql.prepare("SELECT count(*) AS n FROM noah_standing_messages WHERE code LIKE 'attention%'").get().n), 0);
   w.world.broken = false;
+  w.f.sql.exec('UPDATE noah_standing_events SET not_before = 0');
   await w.tick();
-  assert.equal(w.starts(), 2, '次の合図で、やり直す');
+  assert.equal(w.starts(), 2, '待たせた後の合図で、やり直す');
 });
 
 await test('本物のつなぎ: 設定 EVE_EARN_PHRASE を後から閉じると、もうある「稼ぐ」の Agent の新しい回も始まらない。開けると続く', async (t) => {

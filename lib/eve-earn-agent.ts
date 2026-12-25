@@ -286,7 +286,7 @@ export type EveEarnAgent = ReturnType<typeof createEveEarnAgent>;
  * 続けて任せる本体が、実行を始める前に呼ぶ確かめ（lib/noah-standing-engine.ts の preflight）。呼ぶ側が、「稼ぐ」の印の Agent の時だけ呼ぶ。
  * - 設定 EVE_EARN_PHRASE が、その人に閉じている: 始めない（closed。閉じれば、もうある「稼ぐ」の Agent も止まる。開けると続く）。
  * - 登録情報の利用を止めた人: 始めない（authorize。確かめが要る状態にする）。
- * - 読めない: 始めない（later。止めたかどうかが分からないので、安全な側。出来事は残り、次の合図でやり直す）。
+ * - 読めない: 始めない（later。止めたかどうかが分からないので、安全な側。出来事は残り、少し待ってからやり直す）。
  */
 export function eveEarnPreflight(deps: { reuse(owner: string): Promise<EveEarnFacts['reuse']>; open?(owner: string): Promise<boolean> }) {
   return async (agent: { ownerId: string }): Promise<'authorize' | 'later' | 'closed' | null> => {

@@ -437,6 +437,19 @@ await test('次の日へ回しても、待った順番は残る。一番先に�
   assert.equal(f.rows('noah_standing_events', "owner_id = 'user-z'")[0].created_at, sent, '送った時刻は、書き換えない');
 });
 
+await test('確かめが読めない「稼ぐ」の Agent が、合図の 1 回分（50）あっても、ほかの Agent が始まる', async (t) => {
+  const owners = Array.from({ length: NOAH_STANDING_LIMITS.candidatesPerTick }, (_value, index) => `user-e${String(index).padStart(2, '0')}`);
+  for (const stop of ['later', 'closed']) {
+    const w = world(t, { closed: [...owners, OWNER], preflight: async (agent) => (agent.ownerId.startsWith('user-e') ? stop : null) }), { f } = w;
+    for (const owner of owners) await w.agent.start(owner, { sendId: 'say:1', timeZone: 'Asia/Tokyo', facts: FACTS, plan: PLAN }, false);
+    f.advance(MIN);
+    await f.entrust(); await f.message();
+    await f.engine.tick(); f.advance(MIN); await f.engine.tick();
+    assert.deepEqual(f.rt.starts.map((start) => start.owner), [OWNER], stop);
+    assert.equal(f.count('noah_standing_agents', "state = 'on' AND fail_streak = 0"), owners.length + 1);
+  }
+});
+
 await test('「これを作り始めました」は、その目的で始まった実行がある時だけ。前の目的の結果が後から届いても付かない。受付が分からない時も付かない', async (t) => {
   const w = world(t), { f } = w;
   await w.send();

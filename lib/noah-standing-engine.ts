@@ -49,8 +49,8 @@ export type NoahStandingEngineDeps = {
   /**
    * 始める前の、Agent ごとの確かめ（W-eve-earn-phrase-3。lib/eve-earn-agent.ts の eveEarnPreflight）。
    * - 'authorize': その理由で「確かめが要ります」にして、始めない。
-   * - 'later': 確かめが読めない。今回は始めない。出来事は待ちのまま残り、次の合図でやり直す。失敗にも、確かめの要る物にも数えない。
-   * - 'closed': 設定が閉じている。今回は始めない。出来事は startRetryMs だけ待たせる（閉じている間、待ちの列の先頭に居続けて、ほかの Agent の番を使わないように）。
+   * - 'later': 確かめが読めない。'closed': 設定が閉じている。どちらも、今回は始めない。失敗にも、確かめの要る物にも数えない。
+   *   出来事は startRetryMs だけ待たせる（待ちの列の先頭に居続けて、ほかの Agent の番を使わないように）。待たせている間も、期限（pendingTtlMs）は進む。
    * null・例外の時と、渡さない時の動きは、今と 1 バイトも変わらない。
    */
   preflight?: (agent: StandingAgentRow) => Promise<'authorize' | 'later' | 'closed' | null>;
@@ -222,8 +222,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     if (inspected.digest !== agent.profileDigest) { await attention(agent, 'version'); return 'attention'; }
     if (deps.preflight) {
       const stop = await deps.preflight(agent).catch(() => null);
-      if (stop === 'later') return 'later';
-      if (stop === 'closed') { await store.deferPending(agent.ownerId, agent.agentId, now + L.startRetryMs); return 'closed'; }
+      if (stop === 'later' || stop === 'closed') { await store.deferPending(agent.ownerId, agent.agentId, now + L.startRetryMs); return stop; }
       if (stop) { await attention(agent, stop); return 'attention'; }
     }
     const runId = uuid();
