@@ -59,6 +59,9 @@ function amountOf(value: unknown) {
 /** 取り消した応援の番号の送り直し。画面も、同じ文を出す（components/noah-support-line.tsx）。 */
 const CANCELLED = 'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。';
 
+/** 応援の行を返した後に、上乗せの行の返金が止まった時の、運営への文。もう一度押すと、残りの行だけを返す。 */
+const FEE_LINE_LEFT = '応援の行は返しました。上乗せの行が残っています。もう一度押してください。';
+
 /**
  * 行の返金の口（アキラ決済の側が渡す）。check は、その行を今返せるかを、何も書かずに確かめる（返せない時は 409 で理由を投げる）。
  * refund は、カードへ戻す所と、帳簿の取引。もう返した行は、何もしないで duplicate を真にする。
@@ -379,7 +382,7 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
   /**
    * 応援の行と、その上乗せの行を、1 つのまとまりで返す。寄港日を待たない。同じ返金を 2 回送っても、1 回分。
    * 先に、返す行の全部を確かめる。1 つでも返せない時は、何も書かずに 409。行の返金の途中で決済の会社の答えが止まった時は、もう一度呼べば、残りの行から進む
-   * （その間は、監査の J19 が 1 になる）。
+   * （その間は、監査の J19 が 1 になる。上乗せの行で止まった時は、応援の行を返した事を、断りの文に書く）。
    * 応援の行を返した後に、応援の記録に、請求が済んだ印（まだ付いていなければ）を付け、まだ渡していないお礼を止める。渡した分は、そのまま。
    */
   async function refundPair(base: SupportMoneyLine, actor: string, port: NoahSupportRefundPort) {
@@ -399,7 +402,13 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
       ).bind(at, at, base.id).run();
     }
     for (const line of fees) {
-      if (!(await port.refund(line.id, actor)).duplicate) duplicate = false;
+      try {
+        if (!(await port.refund(line.id, actor)).duplicate) duplicate = false;
+      } catch (error) {
+        // ここでは、応援の行をもう返してある。断り（409）だけを、返した事が分かる文に替える。ほかの誤りは、そのまま投げる。
+        if (error instanceof NoahAgentError && error.status === 409) throw new NoahAgentError(FEE_LINE_LEFT, 409);
+        throw error;
+      }
     }
     const feeMinor = fees.reduce((sum, line) => sum + line.amount_minor, 0);
     return { duplicate, refundedMinor: base.amount_minor + feeMinor, feeMinor };

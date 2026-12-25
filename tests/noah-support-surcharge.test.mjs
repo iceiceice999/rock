@@ -777,6 +777,52 @@ void test('a refund by line that cannot return the pair writes nothing; a proces
   assert.equal((await f.audit()).J19, 0);
 });
 
+void test('when the processor stops at the fee line, the refusal says the support line is already returned; a stop at the support line does not', async (t) => {
+  const left = '応援の行は返しました。上乗せの行が残っています。もう一度押してください。';
+  let stopped = null;
+  const sent = [];
+  const stripe = { refund: async (input) => {
+    if (input.lineId === stopped) throw Error('timeout');
+    sent.push(input.amountMinor);
+    return { refundRef: 're_1', status: 'succeeded' };
+  } };
+  const f = supportFixture(t, { stripe });
+  await f.ready(FAN, 30_000);
+  const support = (await f.give(FAN, 1_000, on(1_000))).body.support;
+  assert.equal((await f.collect()).status, 200);
+  f.sql.prepare("UPDATE noah_akira_collections SET rail='stripe_card', provider_ref='pi_test_1'").run();
+  const [base] = f.lines("json_extract(detail, '$.surcharge') = 1");
+  const [fee] = f.feeLines("state='paid'");
+  // 応援の行で止まった時は、何も返していない。今までの文のまま。
+  stopped = base.id;
+  const first = await f.operator({ action: 'refund', line: fee.id, reason: '試験' });
+  assert.deepEqual([first.status, first.body.error], [409, '返金の結果を確かめています。']);
+  assert.deepEqual(f.lines("state <> 'void'").map(row => row.state), ['paid', 'paid']);
+  // 上乗せの行で止まった時は、応援の行を返した事を書く。押し直してまた止まっても、どの押し方でも、同じ文。応援の行は、2 回返さない。
+  stopped = fee.id;
+  for (const body of [{ action: 'refund', line: fee.id }, { action: 'refund', line: base.id }, { action: 'support.refund', support: support.id }]) {
+    const half = await f.operator({ ...body, reason: '試験' });
+    assert.deepEqual([half.status, half.body.error], [409, left]);
+  }
+  assert.deepEqual(sent, [1_000]);
+  assert.equal((await f.audit()).J19, 1);
+  stopped = null;
+  assert.equal((await f.operator({ action: 'refund', line: fee.id, reason: '試験' })).status, 200);
+  assert.deepEqual(sent, [1_000, 38]);
+  assert.equal((await f.audit()).J19, 0);
+
+  // 断りでない誤り（分け方が合わない・DB の誤り）は、「もう一度押してください」に替えない。
+  const g = supportFixture(t);
+  await g.ready(FAN, 30_000);
+  assert.equal((await g.give(FAN, 1_000, on(1_000))).status, 200);
+  assert.equal((await g.collect()).status, 200);
+  const [other] = g.lines("json_extract(detail, '$.surcharge') = 1");
+  const supports = createNoahSupportStore(g.store, { db: g.deps.db, now: g.deps.now, facts: null, pool: null });
+  await assert.rejects(() => supports.refundByLine(other.id, REVIEWER, {
+    check: async () => undefined, refund: async (id) => { if (id === other.id) return { duplicate: false }; throw Error('split mismatch'); },
+  }), /split mismatch/u);
+});
+
 void test('when only the fee line cannot be returned, the support line is not returned either', async (t) => {
   const f = supportFixture(t);
   await f.ready(FAN, 30_000);
