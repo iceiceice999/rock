@@ -110,6 +110,17 @@ void test('the condition is the one saved when the job was asked for, even if th
   assert.equal(w.cloud(id(8)).jev.verdict, 'accepted');
 });
 
+void test('the step of the shadow row is also the one saved when the job was asked for, not the design of today', async (t) => {
+  const w = await world(t);
+  await w.start(id(9));
+  const saved = await w.store.get('owner-a', w.personalAgentId);
+  await w.store.save('owner-a', saved, { ...saved.noahAutomation.value, workload: 'plan' });
+  await w.deliver(id(9));
+  assert.equal(w.cloud(id(9)).eveStep.stepRef, 'extract');
+  assert.equal(w.row(id(9)).step_ref, 'extract');
+  assert.equal(w.row(id(9)).accepted, 1);
+});
+
 void test('with the shadow setting closed the verdict is still on the job, and the shadow table stays empty', async (t) => {
   const w = await world(t, { open: false });
   await w.start(id(9));
@@ -147,8 +158,8 @@ void test('cut off after the job is saved: the same result sent again adds the m
 void test('cut off before the job is saved: no verdict and no row are left behind, and the retry writes both once', async (t) => {
   const w = await world(t);
   await w.start(id(12));
-  const prepare = w.f.db.prepare;
-  w.f.db.prepare = (query) => { if (/^UPDATE work_jobs/.test(query)) throw new Error('D1 cut'); return prepare(query); };
+  const prepare = w.f.db.prepare.bind(w.f.db);
+  w.f.db.prepare = (query) => { if (query.startsWith('UPDATE work_jobs')) throw new Error('D1 cut'); return prepare(query); };
   assert.equal((await w.deliver(id(12))).status, 503);
   w.f.db.prepare = prepare;
   assert.equal(w.cloud(id(12)).jev, undefined);

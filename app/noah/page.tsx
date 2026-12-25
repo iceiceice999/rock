@@ -64,6 +64,6 @@ export default async function Page({searchParams}:{searchParams:Promise<NoahPage
   const initialPage = listHome ? await noahHomeFirstPage({ cookie, url: 'https://avoado.si/noah' }) : null;
   const initialHowto = !cookie?.split(';').some(part => part.trim().startsWith('noah_howto='));
   // LLM のタブ（Eve の相談から開いた時だけ出る）に、棚の例題の結果を渡す。台帳そのものは画面へ渡さない。
-  const shelf = p.evePick ? await eveShelfCurrent(Date.now()) : null;
+  const shelf = p.evePick ? await eveShelfCurrent() : null;
   return <><NoahTrialEntry via={typeof p.via === 'string' ? p.via : ''}/><NoahHome mode="public" initialPage={initialPage ?? undefined} initialHowto={initialHowto} shelfResults={shelf ? eveShelfResults(shelf.ledger, shelf.onDate) : undefined} tools={p.tab === 'tools' ? <SkyWorkspace initialQuery={typeof p.q === 'string' ? p.q.slice(0, 200) : ''}/> : undefined}/></>;
 }

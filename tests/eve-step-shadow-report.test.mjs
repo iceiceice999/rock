@@ -122,7 +122,7 @@ void test('report without a provider cost does not divide by zero', () => {
 const product = ['lib', 'app', 'components'].flatMap((dir) => readdirSync(new URL(dir + '/', root), { recursive: true, encoding: 'utf8' })
   .filter((name) => /\.(?:ts|tsx|js|jsx|mjs)$/.test(name))
   .map((name) => { const path = `${dir}/${name.replaceAll('\\', '/')}`; return { path, code: read(path).split('\n').filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line)).join('\n') }; }));
-const using = (pattern) => product.filter(({ code }) => pattern.test(code)).map(({ path }) => path).sort();
+const using = (pattern) => product.filter(({ code }) => pattern.test(code)).map(({ path }) => path).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 void test('acceptance 6: nothing reads the switch to step-price billing outside the flag parser', () => {
   assert.ok(product.length > 500, '製品コードを読めている');

@@ -271,7 +271,9 @@ export async function eveStepShadowContext(db: Db, owner: string, work: WorkJob)
   if (!cloud || cloud.runtimePurpose !== NOAH_PERSONAL_TEXT_PURPOSE || typeof cloud.personalAgentId !== 'string') return { stepRef: null, modelNamedByUser: false };
   const record = await personalAgents(db).get(owner, cloud.personalAgentId);
   const plan = record?.noahAutomation.value;
-  return { stepRef: eveStepRef(plan), modelNamedByUser: !!plan && typeof (plan as { model?: unknown }).model === 'string' };
+  // 工程は、頼んだ時の写しがあればそれを使う（合否と同じ元。頼んだ後に設計が変わっても食い違わない）。写しが無い古い仕事だけ、今の設計を読む。
+  const asked = (cloud as { eveStep?: { stepRef?: unknown } }).eveStep;
+  return { stepRef: asked ? eveStepRef({ workload: asked.stepRef }) : eveStepRef(plan), modelNamedByUser: !!plan && typeof (plan as { model?: unknown }).model === 'string' };
 }
 
 export type EveStepShadowHook = (owner: string, work: WorkJob) => Promise<void>;

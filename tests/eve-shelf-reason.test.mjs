@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { compileFunction } from 'node:vm';
 import ts from 'typescript';
 import { screen } from './fixtures/noah/screen.mjs';
 import { chooseShelfModel } from '../lib/eve-model-shelf.ts';
@@ -181,7 +182,7 @@ function server(env, book) {
   };
   const source = readFileSync(new URL('../lib/eve-shelf-server.ts', import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
-  new Function('require', 'exports', outputText)((name) => {
+  compileFunction(outputText, ['require', 'exports'])((name) => {
     assert.ok(name in deps, `知らない import: ${name}`);
     return deps[name];
   }, exports);
