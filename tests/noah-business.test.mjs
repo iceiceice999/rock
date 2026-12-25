@@ -276,7 +276,7 @@ void test('money: every blueprint says who receives, whether a platform sits in 
     assert.deepEqual(noahMoneyRoute(b), b.money, `${b.id}: the same answer every time`);
   }
   assert.deepEqual(tally((b) => b.money.payee), { person: 340, 'company-seller': 70, 'company-referral': 170 });
-  assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 150, 'seller:direct': 126 });
+  assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 164, 'seller:direct': 126 });
   // 会社が売主になれるのは、根拠のある配る場所の小さな道具だけ（会社のサイト・Chrome・Edge）。
   assert.deepEqual(Object.keys(NOAH_COMPANY_BASIS).sort(), ['account:asp-a8', 'account:asp-moshimo', 'tool:chrome-web-store', 'tool:edge-addons', 'tool:own-site']);
   assert.ok(all.filter((b) => b.money.payee === 'company-seller').every((b) => b.model === 'tool' && !b.hold && !b.money.platform));
