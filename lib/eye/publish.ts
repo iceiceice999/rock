@@ -57,6 +57,15 @@ const PAGE = /^(?:\*|\/noah(?:\/[A-Za-z0-9._~%:@!$&'()*+,;=\-[\]]+)*)$/;
 export function eyePageValid(page: unknown): page is string {
   return typeof page === 'string' && page.length <= 200 && PAGE.test(page);
 }
+/**
+ * 頁の文字を、モデルに渡す事（ask）と公開（publish）に使ってよいか。運営の頁（/noah/review とその下）は、どちらにも出さない。
+ * サーバーとブラウザの両方が、この 1 つで決める。書き方を変えた住所（%72eview・大文字・後ろの ?…）も同じに扱う。
+ */
+export function eyePageShareable(page: string): boolean {
+  let path: string;
+  try { path = decodeURIComponent(page.split(/[?#]/)[0]); } catch { return false; }
+  return !/^(?:\/eye)?\/noah\/review(?:\/|$)/i.test(path.replace(/\/+/g, '/'));
+}
 /** 制御文字（0〜31 と 127）を含むか。 */
 export const eyeHasControl = (value: string) => Array.from(value).some(ch => { const code = ch.charCodeAt(0); return code < 32 || code === 127; });
 const plain = (value: unknown, limit: number) => typeof value === 'string' && value.length <= limit && !eyeHasControl(value);
@@ -73,7 +82,7 @@ export function eyePublishInput(value: unknown, allowed: readonly EyeOpType[]): 
   const type = v.type as EyeOpType;
   if (typeof v.clientId !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(v.clientId)) return 'clientId';
   if (typeof v.key !== 'string' || !v.key || !plain(v.key, 400)) return 'key';
-  if (!eyePageValid(v.page)) return 'page';
+  if (!eyePageValid(v.page) || !eyePageShareable(v.page)) return 'page';
   if (!plain(v.kind, 40) || !/^[a-z]{1,40}$/.test(v.kind as string)) return 'kind';
   if (!plain(v.name, 400) || !plain(v.src, 300)) return 'name';
   if (v.before !== undefined && !(typeof v.before === 'string' && v.before.length <= 2000)) return 'before';
@@ -86,7 +95,7 @@ export function eyePublishInput(value: unknown, allowed: readonly EyeOpType[]): 
     case 'move': if (raw !== 'front' && raw !== 'end') return 'value'; clean = raw; break;
     case 'layout': if (!/^[0-6]$/.test(raw ?? '')) return 'value'; clean = raw; break;
     case 'appearance': if (raw !== 'light' && raw !== 'dark') return 'value'; clean = raw; if (v.page !== '*' || v.key !== 'page') return 'page'; break;
-    case 'icon': if (!eyeIconValid(raw)) return 'value'; clean = raw; if (v.page !== '*' || !(v.key as string).startsWith('card:')) return 'key'; break;
+    case 'icon': if (!eyeIconValid(raw)) return 'value'; clean = raw; if (v.page !== '*' || !/^card:./.test(v.key as string)) return 'key'; break;
     case 'hide': clean = undefined; break;
   }
   if (type !== 'appearance' && v.key === 'page') return 'key';

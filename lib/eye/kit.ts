@@ -15,12 +15,13 @@ import { EYE_PAGE_CSS } from './page-css.ts';
 import { EYE_STRINGS } from './strings.ts';
 import { EYE_AUDIENCE_TEXT, type EyeAudienceText, type EyeTourStep } from './audiences.ts';
 import { EyeApplier, EyeOpsStore, EYE_HIDDEN_ATTRIBUTE, eyeCleanText, type EyeOp, type EyeOpInput, type EyeTarget } from './ops.ts';
-import { EYE_ASK_PER_DAY, eyeAskAnswer, eyeAskBody, eyeAskFits, parseEyeRequest, type EyeAskChange } from './ask.ts';
-import { eyeOperatorPages } from './operator-pages.ts';
+import { EYE_ASK_PER_DAY, eyeAskAnswer, eyeAskBody, eyeAskFits, eyeAskIsPlain, parseEyeRequest, type EyeAskChange, type EyeIntent } from './ask.ts';
+import { eyeOperatorPageOpen, eyeOperatorPages } from './operator-pages.ts';
+import { eyePublishAll, eyePublishBatches } from './publish-batches.ts';
 import { EYE_PAGES, EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyeCardCover, eyeIsDetail, eyePageName, eyePageOf, eyePagePart, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
 import { createSpiderWatch, spiderMark } from './spider-watch.ts';
 import { EYE_ICONS, eyeIconName } from './icons.ts';
-import { EYE_KEY_TYPES, eyePublishedFrom, type EyeConnectedAgents, type EyeKeyProblem, type EyeKeyView, type EyeLiveCount, type EyePublishedOp, type EyeRole, type EyeRowView } from './publish.ts';
+import { EYE_KEY_TYPES, eyePageShareable, eyePublishedFrom, type EyeConnectedAgents, type EyeKeyProblem, type EyeKeyView, type EyeLiveCount, type EyePublishedOp, type EyeRole, type EyeRowView } from './publish.ts';
 import { eyeRemote } from './remote.ts';
 import { EYE_ROOT_ATTRIBUTE, eyeHref, eyeNormalHref, isEyePath, type EyeAudience } from './flag.ts';
 import { noahShortPageDestination } from '../../services/sky-web/noah-page-routes.mjs';
@@ -134,11 +135,11 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const detail = lastDetail || firstCard;
     if (detail && !eyeIsDetail(page)) list.push([detail, t(lastDetail ? 'pageDetailLast' : 'pageDetailFirst')]);
     // 「運営」の組は、運営者と確かめられた時だけ（W-noah-eye-3）。
-    const operator = eyeOperatorPages(role === 'owner').map(entry => [entry.href, entry[lang]] as [string, string]);
+    const operator = eyeOperatorPages(role === 'owner').map(entry => [entry.href, entry[lang] + (eyeOperatorPageOpen(entry.href) ? '' : lang === 'ja' ? `（${t('notLive')}）` : ` (${t('notLive')})`)] as [string, string]);
     const current = [...list, ...operator].find(([href]) => eyePageOf(href.split('?')[0]) === page && (href.includes('?') ? href === here : true));
     if (!current) list.unshift([here, eyePageName(page, lang)]);
     sel.textContent = '';
-    const add = (parent: HTMLElement, [href, name]: [string, string]) => { const o = doc.createElement('option'); o.value = href; o.textContent = name; o.selected = current ? href === current[0] : href === here; parent.appendChild(o); };
+    const add = (parent: Node, [href, name]: [string, string]) => { const o = doc.createElement('option'); o.value = href; o.textContent = name; o.selected = current ? href === current[0] : href === here; parent.appendChild(o); };
     for (const entry of list) add(sel, entry);
     if (operator.length) { const group = doc.createElement('optgroup'); group.label = lang === 'ja' ? '運営' : 'Operations'; sel.appendChild(group); for (const entry of operator) add(group, entry); }
   }
@@ -307,25 +308,36 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     pub.textContent = t(role === 'key-approval' ? 'askN' : 'publishN', { n: sendable });
     drawRemote();
   }
-  /** このブラウザの並びのうち、この人が出せる物（鍵の人は、文字・並び・アイコンの 7 つの型だけ）。 */
-  const publishable = () => role === 'none' ? [] : store.ops.filter(op => role === 'owner' || EYE_KEY_TYPES.includes(op.type));
+  /** このブラウザの並びのうち、この人が出せる物（鍵の人は、文字・並び・アイコンの 7 つの型だけ）。運営の頁にいる時と、運営の頁で変えた物は、出さない。 */
+  const publishable = () => role === 'none' || !eyePageShareable(page) ? [] : store.ops.filter(op => eyePageShareable(op.page) && (role === 'owner' || EYE_KEY_TYPES.includes(op.type)));
   const clean = (x: string | undefined, n: number) => x === undefined ? undefined : eyeCleanText(x, n);
+  /** 古い順に、1 回に送れる数ずつ公開する。途中で止まったら、通った分だけを一覧から外し、残りの数を出す。 */
   async function publishNow() {
-    const list = publishable(); if (!list.length) return;
+    const all = publishable(), keyed = role !== 'owner', done = role === 'key-approval' ? 'didAsk' : 'didPublish'; if (!all.length) return;
+    const wire = (op: EyeOp) => ({ clientId: op.id, type: op.type, key: op.key, page: op.page, kind: op.kind, name: clean(op.name, 400) ?? '', src: clean(op.src, 300) ?? '', ...(op.value !== undefined ? { value: op.value } : {}), ...(op.before !== undefined ? { before: clean(op.before, 2000) } : {}) });
+    const batches = eyePublishBatches(all, keyed, wire), planned = batches.reduce((n, batch) => n + batch.length, 0);
     const button = $<HTMLButtonElement>('#bPub'); button.disabled = true;
-    const result = await remote.write({ action: 'publish', ops: list.map(op => ({ clientId: op.id, type: op.type, key: op.key, page: op.page, kind: op.kind, name: clean(op.name, 400) ?? '', src: clean(op.src, 300) ?? '', ...(op.value !== undefined ? { value: op.value } : {}), ...(op.before !== undefined ? { before: clean(op.before, 2000) } : {}) })) });
-    button.disabled = false;
-    if (result.ok) {
+    const { passed, failed } = await eyePublishAll(batches, async batch => {
+      const result = await remote.write({ action: 'publish', ops: batch.map(wire) });
+      if (!result.ok) return { status: result.status, passed: 0 };
       // 公開の答えの行を、読み直しを待たずに、この画面に当てる。
       const answered = eyePublishedFrom({ ops: (Array.isArray(result.data.rows) ? result.data.rows as EyeRowView[] : []).filter(row => row.state === 'published') }), known = new Set(answered.map(op => op.id));
       published = [...published.filter(op => !known.has(op.id)), ...answered];
+      // 一覧から外すのは、サーバーに入った行だけ（まだ入れられないアイコンなどは、残す）。
+      const saved = new Set((Array.isArray(result.data.rows) ? result.data.rows as EyeRowView[] : []).map(row => row.clientId)), list = batch.filter(op => saved.has(op.id));
       store.removeIds(list.map(op => op.id));
-      await refresh();
-      const left = store.ops.some(op => op.type === 'request');
-      toast(t(role === 'key-approval' ? 'didAsk' : 'didPublish', { n: list.length }) + (left && role !== 'owner' ? ' ' + t('requestsStay') : ''), false);
-    } else if (result.status === 429) toast(t('rateLimited'), false);
-    else if (result.status === 403) { await refresh(); toast(t('keyRefused'), false); }
-    else toast(t('publishFail'), false);
+      return { status: null, passed: list.length };
+    });
+    button.disabled = false;
+    if (passed || failed === 403) await refresh();
+    const left = all.length - passed, words: string[] = passed ? [t(done, { n: passed })] : [];
+    if (passed && left) words.push(t('publishLeft', { n: left }));
+    if (failed === 429 || (failed === null && planned < all.length)) words.push(t('rateLimited'));
+    else if (failed === 403) words.push(t('keyRefused'));
+    else if (failed !== null || !passed) words.push(t('publishFail'));
+    else if (keyed && store.ops.some(op => op.type === 'request')) words.push(t('requestsStay'));
+    toast(words.join(' '), false);
+    if (words.length > 1) $('#note').textContent = words.join(' '); // 知らせは数秒で消えるので、残りの数を変更の欄にも残す
   }
   async function decide(action: 'withdraw' | 'approve' | 'reject', ids: string[]) {
     const result = await remote.write({ action, ids });
@@ -468,13 +480,15 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   /* "Ask in words": plain requests are understood here (lib/eye/ask.ts). Anything else goes to the model for owners and key holders
      (W-noah-eye-4; it answers with one change, shown before and after), and is saved as a request for everyone else. True keeps the bar open. */
   function ask(p: EyePart, text: string): boolean {
-    const intent = parseEyeRequest(text, A.lang);
+    // 短く言い切った頼みだけを、決まった読み方で当てる。ほかは、モデルか「頼み」へ（違う変更を当てない）。
+    const read = parseEyeRequest(text, A.lang), intent: EyeIntent = eyeAskIsPlain(text, read, [p.name, kindOf(p)]) ? read : { type: 'request' };
     if (intent.type === 'rename' && OPS.rename.when(p)) renamed(p, intent.to);
     else if (intent.type === 'hide' && OPS.hide.when(p)) OPS.hide.run(p);
     else if (intent.type === 'front' && OPS.front.when(p)) OPS.front.run(p);
     else if (intent.type === 'end' && OPS.end.when(p)) OPS.end.run(p);
     else if (intent.type === 'columns' && gridPart()) columns(intent.n);
     else if (intent.type === 'appearance') appearance(intent.value);
+    else if (!eyePageShareable(page)) commit(p, { type: 'request', value: text }); // 運営の頁の文字は、モデルに渡さない
     else if (askOpen && role !== 'none') { void askModel(p, text); return true; }
     else commit(p, { type: 'request', value: text });
     return false;

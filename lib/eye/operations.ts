@@ -304,6 +304,7 @@ const el = (tag: string, text = '', cls = '') => {
   if (cls) node.className = cls;
   return node;
 };
+const put = (parent: Node, ...nodes: Node[]) => { for (const node of nodes) parent.appendChild(node); };
 const when = (at: number) => new Date(at).toLocaleString('ja-JP');
 const SWITCH_NAMES: Record<NoahAutomationSwitch['id'], string> = { standing: '続けて任せる仕組み', revenue: '収益Agentの自動運転' };
 const SWITCH_REASONS: Record<NonNullable<NoahAutomationSwitch['reason']>, string> = {
@@ -375,7 +376,7 @@ export function showOperatorDesk(container: HTMLElement) {
         const line = automationLines(item), row = el('div', '', 'op-row');
         const head = el('h3', line.name + '　');
         head.appendChild(el('strong', line.state));
-        row.append(head, el('p', line.last), el('p', line.help, 'op-info'));
+        put(row, head, el('p', line.last), el('p', line.help, 'op-info'));
         return row;
       }));
     } catch { /* 通信の失敗。下の収益 Agent の欄が、読み直しを出す。 */ }
@@ -384,7 +385,7 @@ export function showOperatorDesk(container: HTMLElement) {
   const bodies = new Map<string, HTMLElement>([['eve-revenue', revenue]]);
   function valuationBody() {
     const details = document.createElement('details'), list = el('div');
-    details.append(el('summary', '査定額の試算を見る'), list);
+    put(details, el('summary', '査定額の試算を見る'), list);
     let state: 'none' | 'busy' | 'done' = 'none';
     const load = async () => {
       if (!details.open || state !== 'none') return;
@@ -435,7 +436,7 @@ export function showOperatorDesk(container: HTMLElement) {
       el('p', '新しいAgentは「自分たちだけ」から始まります。段は記録です。上げても、ほかの人の画面にはまだ出ません。', 'op-info'), note,
       ...view.agents.map((agent) => {
         const row = el('article', '', 'op-row');
-        row.append(el('h3', agent.name), el('p', agent.note, 'op-info'),
+        put(row, el('h3', agent.name), el('p', agent.note, 'op-info'),
           el('p', '段　' + agent.stageLabel + (agent.raisedAt ? '　' + when(agent.raisedAt) + ' に' + (agent.raisedByMe ? 'あなた' : 'ほかの運営者') + 'が上げました' : '')));
         if (agent.blocked) row.appendChild(el('p', agent.blocked, 'op-info'));
         if (agent.next) {

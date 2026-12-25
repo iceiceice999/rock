@@ -12,7 +12,7 @@
  */
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { EYE_KEY_HEADER, EYE_KEY_PATTERN } from './eye/flag.ts';
+import { EYE_KEY_HEADER, EYE_KEY_PATTERN, EYE_PATH, EYE_PREVIEW_PATH } from './eye/flag.ts';
 import {
   EYE_KEY_RATE, EYE_KEY_TYPES, EYE_OWNER_TYPES, EYE_PUBLISH_BODY_BYTES, eyeKeyHash, eyeNewKey, eyePageValid, eyeWrite,
   type EyeKeyProblem, type EyeRowState, type EyeStatus,
@@ -135,7 +135,7 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
         const result = await store.insertOps(actor, input.ops.map(op => ({ ...op, id: uuid(), state: state(op.type) })), at, key ? EYE_KEY_RATE : null);
         // 上限は、足す文そのものが数えて守る（同時に送っても越えない）。越える時は、1 行も足していない。
         if (result.refused) return json({ error: 'rate', retryAfterMs: EYE_KEY_RATE.windowMs }, 429);
-        return json({ ok: true, inserted: result.inserted, rows: result.rows });
+        return json({ ok: true, inserted: result.inserted, rows: result.rows, ...(result.iconsRefused ? { iconsRefused: result.iconsRefused } : {}) });
       }
       case 'withdraw': {
         const changed = await store.setState(input.ids, key ? ['published', 'pending'] : ['published', 'pending', 'request'], 'withdrawn', by, at, key ? key.id : null);
@@ -149,8 +149,10 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
         const value = newKey(), id = uuid();
         const row: EyeKeyRow & { keyHash: string } = { id, keyHash: await eyeKeyHash(value), label: input.label, audience: input.audience, mode: input.mode, createdBy: owner!.owner, createdAt: at, expiresAt: at + input.days * DAY, revokedAt: null, lastUsedAt: null };
         await store.insertKey(row);
+        // /eye?for=avokado|salon はメニューで、門（EyeGate）が無い。その 2 つは、門のある /eye/preview を渡す。
+        const path = input.audience === 'guest' ? EYE_PATH : EYE_PREVIEW_PATH;
         // 鍵の文字を返すのは、この 1 回だけ。表には指紋だけが残る。
-        return json({ ok: true, key: value, link: `/eye?for=${input.audience}&key=${value}`, view: { id, label: row.label, audience: row.audience, mode: row.mode, createdAt: at, expiresAt: row.expiresAt, revokedAt: null, lastUsedAt: null, changes: 0 } });
+        return json({ ok: true, key: value, link: `${path}?for=${input.audience}&key=${value}`, view: { id, label: row.label, audience: row.audience, mode: row.mode, createdAt: at, expiresAt: row.expiresAt, revokedAt: null, lastUsedAt: null, changes: 0 } });
       }
     }
   }

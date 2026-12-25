@@ -5,6 +5,8 @@
  * 頁を足したら、ここにも足す（足し忘れると tests/noah-eye-entry.test.mjs が落ちる）。
  * 普通の頁で読まれる noah-parts.ts からは import しない（普通の頁に、運営の物を 1 つも送らない）。
  */
+import { mainPageStatus } from '../../services/sky-web/main-page-policy.mjs';
+
 export type EyeOperatorPage = { href: string; ja: string; en: string; note: string };
 export const EYE_OPERATOR_PAGES: readonly EyeOperatorPage[] = [
   { href: '/noah/review', ja: '掲載の審査', en: 'Listing review', note: '申請の確認、棚、試行の段階' },
@@ -17,5 +19,7 @@ export const EYE_OPERATOR_PAGES: readonly EyeOperatorPage[] = [
   { href: '/noah/review/teikibin', ja: '定期便の台帳', en: 'Subscription ledger', note: '入金・締め・払い出し' },
   { href: '/noah/review/akira', ja: 'アキラ決済の帳簿', en: 'Akira payments ledger', note: '監査・締め・集金・返金' },
 ];
+/** 本番で開けるか。公開の道の一覧に無い頁は、本番の入口が 404 にする（/eye のメニューと同じ決め方。一覧に足されたら、注意は自動で消える）。 */
+export const eyeOperatorPageOpen = (href: string) => mainPageStatus(href) === 200;
 /** 帯の「ページ」に足す「運営」の組。運営者でなければ空。 */
 export const eyeOperatorPages = (operator: boolean): readonly EyeOperatorPage[] => (operator ? EYE_OPERATOR_PAGES : []);

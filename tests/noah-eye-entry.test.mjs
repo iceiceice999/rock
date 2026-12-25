@@ -7,7 +7,7 @@ import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EYE_OPERATOR_PAGES, eyeOperatorPages } from '../lib/eye/operator-pages.ts';
-import { eyeReadiness, eyeReadinessNote } from '../lib/eye/readiness.ts';
+import { EYE_TABLES, eyeReadiness, eyeReadinessNote } from '../lib/eye/readiness.ts';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -55,6 +55,7 @@ void test('the avokado menu links every operator page directly; the salon menu a
     // 本番の入口（公開の道の一覧）が 404 にする頁は、開けるように見せない。
     assert.equal(row.includes('本番ではまだ開けません'), mainPageStatus(page.href) !== 200, page.href);
   }
+  assert.match(html, /href="\/eye\/operations"><strong>運転<\/strong><span>自動の動きの様子、管理者用のAgent、開始・停止<\/span>/);
   assert.match(html, /Noah のどの頁でも編集。公開すると全員に反映/);
   assert.doesNotMatch(html, /このブラウザだけで編集/);
   for (const audience of ['salon', undefined]) {
@@ -75,17 +76,25 @@ void test('the page picker adds the operator group only for a confirmed operator
 void test('what is still missing is told to operators only, and never read for others', async () => {
   let reads = 0;
   const ask = (operator, setting, tables) => eyeReadiness({ operator, setting, tables: async () => { reads++; return tables(); } });
-  assert.equal(await ask(async () => false, 'off', () => 0), null);
-  assert.equal(await ask(async () => { throw Error('auth down'); }, 'on', () => 2), null);
+  assert.equal(await ask(async () => false, 'off', () => []), null);
+  assert.equal(await ask(async () => { throw Error('auth down'); }, 'on', () => EYE_TABLES), null);
   assert.equal(reads, 0, '運営者でなければ D1 を読まない');
   const yes = async () => true;
   assert.equal(eyeReadinessNote(null), null);
-  assert.equal(eyeReadinessNote(await ask(yes, 'on', () => 2)), null, 'そろっていれば何も出さない');
-  const both = eyeReadinessNote(await ask(yes, undefined, () => 0));
+  assert.equal(eyeReadinessNote(await ask(yes, 'on', () => EYE_TABLES)), null, 'そろっていれば何も出さない');
+  assert.equal(EYE_TABLES.length, 3);
+  for (const lost of EYE_TABLES) {
+    const note = eyeReadinessNote(await ask(yes, 'on', () => EYE_TABLES.filter(name => name !== lost)));
+    assert.equal(note.left.length, 1, lost);
+    assert.match(note.left[0], /^表: .*まだデータベースにありません/, lost);
+    assert.equal(/アイコン/.test(note.title + note.left[0]), lost === 'noah_eye_icons', lost);
+    assert.doesNotMatch(note.title + note.left[0], /noah_eye_/, '表の名前は出さない');
+  }
+  const both = eyeReadinessNote(await ask(yes, undefined, () => []));
   assert.equal(both.title, 'まだ全員には反映されません');
   assert.match(both.left.join('\n'), /設定[\s\S]*表/);
-  assert.deepEqual(eyeReadinessNote(await ask(yes, 'check-0093', () => 2)).left.length, 1, '照合だけの設定は、開いた事にしない');
-  assert.match(eyeReadinessNote(await ask(yes, 'on', () => 1)).left.join(''), /表/);
+  assert.deepEqual(eyeReadinessNote(await ask(yes, 'check-0093', () => EYE_TABLES)).left.length, 1, '照合だけの設定は、開いた事にしない');
+  assert.match(eyeReadinessNote(await ask(yes, 'on', () => ['noah_eye_keys'])).left.join(''), /表/);
   const unknown = eyeReadinessNote(await ask(yes, 'on', () => { throw Error('d1 down'); }));
   assert.match(unknown.title, /確かめられませんでした/, '読めない時に、反映されないと決め付けない');
 

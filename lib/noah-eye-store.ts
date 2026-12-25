@@ -105,21 +105,28 @@ export function createNoahEyeStore({ db }: { db: D1Database }) {
     /**
      * 行を足す。同じ人の同じ clientId の 2 回目は足さない（送り直しで増えない）。足した行と、前からあった行を返す。
      * rate（鍵を持つ人だけ）を越える時は、1 行も足さず refused: true。
+     * アイコンの表がまだ無い時は、アイコンの行だけを断り（数は iconsRefused）、ほかの型の行は足す。アイコンだけを送った時は 503 setup-required。
      */
     insertOps: (actor: EyeActor, ops: Array<EyePublishInput & { id: string; state: EyeRowState }>, at: number, rate: EyeRate | null = null) => write(async () => {
-      if (!ops.length) return { inserted: 0, rows: [] as EyeRowView[], refused: false };
+      if (!ops.length) return { inserted: 0, rows: [] as EyeRowView[], refused: false, iconsRefused: 0 };
       const limited = rate !== null && actor.author === 'key', icons = ops.some(op => op.type === 'icon');
-      const values = [JSON.stringify(ops), actor.author, actor.author === 'owner' ? actor.ownerId : null, actor.author === 'key' ? actor.keyId : null, at,
+      const others = ops.filter(op => op.type !== 'icon');
+      let kept = ops;
+      const rest = [actor.author, actor.author === 'owner' ? actor.ownerId : null, actor.author === 'key' ? actor.keyId : null, at,
         ...(limited ? [at - rate.windowMs, rate.perWindow, at - DAY, rate.perDay] : [])];
-      const insert = (table: Table, withIcons: boolean) => db.prepare(insertSql(table, limited, withIcons)).bind(...values);
+      const insert = (table: Table, withIcons: boolean) => db.prepare(insertSql(table, limited, withIcons)).bind(JSON.stringify(kept), ...rest);
       let results: unknown[];
       try { results = await db.batch(icons ? [insert(OPS, true), insert(ICONS, true)] : [insert(OPS, limited)]); }
-      catch (error) { if (icons || !missingIcons(error)) throw error; results = [await insert(OPS, false).run()]; }
+      catch (error) {
+        if (!missingIcons(error) || !others.length) throw error;
+        kept = others;
+        results = [await insert(OPS, false).run()];
+      }
       const inserted = results.reduce<number>((n, r) => n + changes(r as { meta?: { changes?: number } }), 0);
-      const clientIds = [...new Set(ops.map(op => op.clientId))], who = actor.author === 'owner' ? actor.ownerId : actor.keyId;
+      const clientIds = [...new Set(kept.map(op => op.clientId))], who = actor.author === 'owner' ? actor.ownerId : actor.keyId;
       const rows = await readBoth(table => db.prepare(`SELECT ${table.columns}, k.label AS key_label FROM ${table.table} o LEFT JOIN noah_eye_keys k ON k.id = o.key_id
         WHERE o.author = '${actor.author}' AND ${actor.author === 'owner' ? 'o.author_id' : 'o.key_id'} = ? AND o.client_id IN (SELECT value FROM json_each(?))`).bind(who, JSON.stringify(clientIds)));
-      return { inserted, rows: rows.map(rowOf), refused: limited && new Set(rows.map(r => str(r.client_id))).size < clientIds.length };
+      return { inserted, rows: rows.map(rowOf), refused: limited && new Set(rows.map(r => str(r.client_id))).size < clientIds.length, iconsRefused: ops.length - kept.length };
     }),
     /**
      * 全員に出す操作（公開中だけ。頼みは入れない）。頁そのものと、どの頁でも（`*`）の物。部品と種類ごとに、いちばん新しい 1 件だけ。

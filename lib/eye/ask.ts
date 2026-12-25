@@ -6,7 +6,7 @@
  * ブラウザとサーバーの両方が使う。返事は、画面を変える 6 つの型だけを eyePublishInput で確かめて受ける。
  */
 import { EYE_REQUEST_LIMIT, eyeCleanText, type EyeOpType } from './ops.ts';
-import { EYE_KEY_TYPES, eyeHasControl, eyePageValid, eyePublishInput } from './publish.ts';
+import { EYE_KEY_TYPES, eyeHasControl, eyePageShareable, eyePageValid, eyePublishInput } from './publish.ts';
 
 export type EyeIntent =
   | { type: 'rename'; to: string }
@@ -39,6 +39,55 @@ export function parseEyeRequest(text: string, lang: 'en' | 'ja'): EyeIntent {
   return { type: 'request' };
 }
 
+/* 近道にしてよい言葉（英語と日本語）。ここに無い言葉が 1 つでも残る文は、近道にしない（「隠さないで」「最初の文だけ」など）。 */
+const PLAIN_COMMON = "\\b(?:please|can|could|would|will|you|just|it|this|that|the|now|thanks|thank)\\b|これ|それ|この|その|ここ|もう|を|は|も|に|へ|で|して|する|したい|ください|下さい|お願い|します|ほしい|欲しい|くれますか|くれる|くれ|ね|よ";
+const PLAIN_MOVE = "|\\b(?:move|put|place|bring|send|make|to|at|in|of|list|very)\\b|移動|移して|動かして|置いて|持ってきて|並べて";
+const PLAIN_LOOK = "|\\b(?:make|go|switch|change|turn|set|use|to|mode|theme|page|site|screen|whole|everything)\\b|モード|画面|全体|ページ|サイト|表示";
+const PLAIN_WORDS: Record<Exclude<EyeIntent['type'], 'request'>, string> = {
+  rename: "|\\b(?:rename|change|call|name|title|text|to)\\b|の?名前|と|変えて|変更して|変える",
+  hide: "|\\b(?:hide|remove|delete|get rid of)\\b|隠して|隠す|隠したい|消して|消す|消したい|非表示",
+  front: "|\\b(?:first|front|top|start|beginning)\\b|先頭|最初|一番前" + PLAIN_MOVE,
+  end: "|\\b(?:last|end|bottom)\\b|最後|末尾|一番後ろ|一番後" + PLAIN_MOVE,
+  columns: "|\\b(?:[2-6]|two|three|four|five|six)[\\s-]*col(?:umn)?s?\\b|\\b(?:show|make|use|switch|change|set|display|in|into|to|with|cards?|grid|layout)\\b|(?:[2-6２-６]|二|三|四|五|六)\\s*列|カード|一覧|並び|並べて|表示",
+  appearance: '',
+};
+const LIGHT_WORDS = "|\\b(?:light|white|bright)\\b|明るく|明るい|白く|ライト", DARK_WORDS = "|\\b(?:dark|black|night)\\b|暗く|暗い|黒く|ダーク";
+/** 名前の値が、名前そのものではなく「こういう名前にして」という頼みの時の言葉。 */
+const WANTED = new RegExp([
+  "もっと|もう少し|少し|ちょっと|短い|短く|短め|長い|長く|長め|感じ|ような|みたいな|っぽ|らしく|やすい|やすく|別の|ほかの|他の|違う|何か|なにか|適当|して|、|っ$|の$",
+  "(?:い|な|た|る|つ)(?:名前|言葉|文|文章|言い方|表現|題名|タイトル|もの|物)$", "^(?:英語|日本語|ひらがな|カタカナ|漢字|ローマ字|大文字|小文字|元|前|空|空白|なし)$",
+  "\\b(?:something|anything|whatever|more|less|another|different|similar|like|sounds?|shorter|longer|simpler|clearer|better|nicer|bigger|smaller|easier|catchier|friendlier|funnier|please)\\b",
+  "^be\\b", "^(?:an?|one)\\b.*\\b(?:name|title|word|words|phrase|text|sentence|one)$", "^(?:english|japanese|uppercase|lowercase|title case)$", "\\b(?:and|then)\\b.*\\b(?:hide|remove|delete|move|make|change|put)\\b",
+].join('|'), 'i');
+/** 部品の名前を探す形（英語の名前は、単語の途中には当てない）。 */
+const wholeName = (name: string) => new RegExp((/^\w/.test(name) ? '\\b' : '') + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/\w$/.test(name) ? '\\b' : ''), 'g');
+const onlyWords = (text: string, words: string) => !text.replace(new RegExp(PLAIN_COMMON + words, 'gi'), '').replace(/[\s\u3000、。，．,.!！?？~〜ー…-]/g, '');
+
+/**
+ * 短く言い切った頼みか（決まった読み方を、そのまま当ててよいか）。偽の文は、モデルか「頼みとして残す」へ回し、違う変更を当てない。
+ * - 名前: 値を、かぎ括弧・引用符で囲んであるか、値に「もっと・短い・something」のような頼みの言葉が無い時だけ。値のほかに、別の頼みがある文も偽。
+ * - 隠す・動かす・列・明るさ: その操作を言う言葉だけでできている時だけ。ほかの対象（名前・説明・文・emoji など）が出たら偽。
+ * own は、押した部品の名前と種類の呼び名（「このカードを隠して」を近道にするため）。
+ */
+export function eyeAskIsPlain(text: string, parsed: EyeIntent, own: readonly string[] = []): boolean {
+  if (parsed.type === 'request') return false;
+  const names = own.map(name => name.trim().toLowerCase()).filter(name => name.length > 1);
+  const only = (value: string, words: string) => onlyWords(value, words) || onlyWords(names.reduce((rest, name) => rest.replace(wholeName(name), ' '), value.toLowerCase()), words);
+  if (parsed.type === 'appearance') return onlyWords(text, PLAIN_LOOK + (parsed.value === 'light' ? LIGHT_WORDS : DARK_WORDS));
+  if (parsed.type === 'columns') return onlyWords(text, PLAIN_WORDS.columns);
+  if (parsed.type !== 'rename') return only(text, PLAIN_WORDS[parsed.type]);
+  const { to } = parsed, at = text.lastIndexOf(to);
+  if (at < 0 || /[「」『』"“”]/.test(to)) return false;
+  const before = text.slice(0, at).trim(), after = text.slice(at + to.length).trim();
+  if (!only(before.replace(/[「『"“]$/, '') + ' ' + after.replace(/^[」』"”]/, ''), PLAIN_WORDS.rename)) return false;
+  if (/[「『"“]$/.test(before) && /^[」』"”]/.test(after)) return true;
+  if (WANTED.test(to)) return false;
+  // "rename the title to X"・"call this card X" は、読んだ値に名前でない言葉が入る。
+  if (/\b(?:rename|this)$/i.test(before) && (/^(?:the|this|that)\b|\bto\b/i.test(to) || names.some(name => to.toLowerCase().startsWith(name + ' ')))) return false;
+  // "change it to dark mode" は、名前ではなく、明るさの頼み。
+  return !(/\bchange it to$/i.test(before) && eyeAskIsPlain(to, parseEyeRequest(to, 'en')));
+}
+
 /** 1 人（運営者 1 人・鍵 1 本）が 1 日に si へ渡せる頼みの数（候補）。 */
 export const EYE_ASK_PER_DAY = 50;
 /** 送る「今の文字」（名前・説明）の長さの上限（候補）。 */
@@ -63,7 +112,7 @@ export function eyeAskInput(body: Record<string, unknown>): EyeAskInput | string
   for (const name of Object.keys(body)) if (!['action', 'kind', 'title', 'desc', 'page', 'text'].includes(name)) return 'field';
   const text = (value: unknown, limit: number): value is string => typeof value === 'string' && value.length <= limit && !eyeHasControl(value);
   if (typeof body.kind !== 'string' || !/^[a-z]{1,40}$/.test(body.kind)) return 'kind';
-  if (!eyePageValid(body.page) || body.page === '*') return 'page';
+  if (!eyePageValid(body.page) || body.page === '*' || !eyePageShareable(body.page)) return 'page';
   if (!text(body.title, EYE_ASK_TEXT_LIMIT)) return 'title';
   if (!text(body.desc, EYE_ASK_TEXT_LIMIT)) return 'desc';
   if (!text(body.text, EYE_REQUEST_LIMIT) || !body.text.trim()) return 'text';

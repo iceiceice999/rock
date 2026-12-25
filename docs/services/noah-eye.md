@@ -89,7 +89,7 @@
 | 人 | どう確かめるか | 出せる物 | どこまで届くか |
 | --- | --- | --- | --- |
 | 運営者 | 今ある運営者の確かめ（`lib/noah-operator.ts`。「運転」と同じ）: avokado のアカウントか passkey の cookie と、サーバーに登録した本人（`NOAH_REVIEWER_USER_IDS`・`NOAH_REVIEWER_OWNER_SCOPES`）。書く時は `X-Rock-Owner-Scope` も合う事 | 2 章の 7 つの型（request は頼みとして残すだけ） | すぐ全員に見える |
-| 鍵を持つ人（すぐ公開） | 運営者が作った鍵（`/eye?for=<見る人>&key=<鍵>`）。期限内で、取り消していない事 | 文字・並び・アイコンの 7 つ（rename・describe・hide・move・layout・appearance・icon） | すぐ全員に見える。どの鍵で変えたかが残る |
+| 鍵を持つ人（すぐ公開） | 運営者が作った鍵。住所は、見る人が guest なら `/eye?for=guest&key=<鍵>`、salon・avokado なら `/eye/preview?for=<見る人>&key=<鍵>`（`/eye?for=salon` と `/eye?for=avokado` はメニューで、鍵を受け取る門が無いため）。期限内で、取り消していない事 | 文字・並び・アイコンの 7 つ（rename・describe・hide・move・layout・appearance・icon） | すぐ全員に見える。どの鍵で変えたかが残る |
 | 鍵を持つ人（承認のあと） | 同上 | 同上 | 運営者が承認するまで、本人のブラウザ以外には見えない |
 | それ以外（鍵が無い・違う・期限切れ・取り消し済み） | — | 何も出せない（今までと同じ、このブラウザだけ） | 本番は変わらない。鍵が使えない時は、そう 1 文で知らせる |
 
@@ -106,7 +106,7 @@
 ### 5.3 表と入口
 
 - 表（`drizzle-main/0093_noah_eye.sql`。足すだけ）: `noah_eye_keys`（鍵の指紋・名札・見る人・公開の仕方・期限・取り消し・最後に使った時）、`noah_eye_ops`（2 章の操作 1 件が 1 行。state = published・pending・withdrawn・rejected・request。作った人は owner か key のどちらか一方）。行は消さない。取り下げ・承認・却下は state を変えるだけで、履歴が残る。
-- 足した表（`drizzle-main/0103_noah_eye_icons.sql`。足すだけ）: `noah_eye_icons`（アイコンの操作 1 件が 1 行）。まだ無い時は、アイコンの公開だけが 503 になり、ほかの操作は今までどおり動く。
+- 足した表（`drizzle-main/0103_noah_eye_icons.sql`。足すだけ）: `noah_eye_icons`（アイコンの操作 1 件が 1 行）。まだ無い時は、アイコンの行だけを断り、ほかの操作は今までどおり動く。アイコンだけを送ると 503、ほかの操作と一緒に送るとほかの操作だけが入り、答えの `iconsRefused` に断ったアイコンの数が入る。運営者のメニューには、アイコンの表が足りない事を出す。
 - 入口 `/api/noah/eye`（`lib/noah-eye-api.ts`）:
   - 読む口 `GET ?path=<住所>`（誰でも。cookie 無し）: その頁と、どの頁でも（`*`）の公開中の操作だけ。作った人と鍵は返さない。`Cache-Control: public, max-age=30`。
     部品と種類ごとに一番新しい 1 件だけを返し、400 件を越えたら新しい物を残す。普通の頁はこの答えを 30 秒まで使い、公開した本人のブラウザだけ、すぐ後は新しく読む。
@@ -114,6 +114,7 @@
   - 立場 `GET ?who=1`（`private, no-store`）: 運営者には全部の行と鍵の一覧、鍵の人にはその鍵の行だけ、ほかの人には立場 none と、鍵が使えない理由。
   - 書く口 `POST`（同じ Noah から・JSON・64KiB まで）: publish・withdraw（運営者と鍵の人）、approve・reject・createKey・revokeKey・withdrawKey（運営者だけ）。文字は 1 行にして上限で切り、当てる時は Text の data に入れる（HTML として読まない）。
   - 言葉の頼み `POST` の ask（運営者と鍵の人だけ。`lib/noah-eye-ask.ts`。設定 `NOAH_EYE_ASK=on` の時だけ。既定は閉で 503）: 決まった読み方で読めない頼みを、モデルが 1 回だけ読む。送るのは、部品の種類・今の文字（名前と説明）・頁・頼みの文だけ。モデルの名前は、Eve の選び方（`lib/eve-build-model-select.ts`）から取る。返事は 6 つの型（rename・describe・hide・move・layout・appearance）だけを `eyePublishInput` で確かめて受け、型に無い頼みは `change: null` を返す。何も保存せず、公開しない。画面は前と後を並べて見せ、押した時にこの端末の変更の一覧に入る。変えられない頼みは、そう出して、作業票に載せる。1 人（運営者 1 人・鍵 1 本）1 日 50 回（候補。UTC の日。越えると 429）。止まった時・上限の時は、頼みとして残すだけ。試験 `tests/noah-eye-ask.test.mjs`。
+  - 運営の頁（`/noah/review` とその下）の文字は、ask でも publish でも 400（`field: "page"`）で断る。モデルを呼ばず、行も足さない。決め方は `lib/eye/publish.ts` の `eyePageShareable` の 1 つ。
   - 設定が閉じている時: GET は `{ open: false, ops: [] }`、POST は 404。D1 にも本人の確かめにも触らない。
 - 普通の訪問者: `app/noah/layout.tsx` が、設定が開いている時だけ `<meta name="noah-eye-publish" content="on">` を置く。門（`components/eye-gate.tsx`）はこの印がある時だけ、頁を開く時とタブに戻った時に公開内容を読み、公開中の物があれば小さな当てる仕組み（`lib/eye/published.ts`）だけを読み込む。Eye の本体は読み込まない。印が無い時（設定が閉）は、通信も読み込みも 0。
 

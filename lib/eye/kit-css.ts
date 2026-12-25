@@ -172,7 +172,7 @@ svg{display:block}
 .toast[data-on]{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast button{height:28px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.14);font-size:12px;font-weight:600;flex:none}
-@media(max-width:700px){.toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:700px){.toast{bottom:calc(96px + env(safe-area-inset-bottom,0px));width:max-content;border-radius:20px}.toast span{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.panel,.toast{transition:none}.cmd{animation:none}.spider .lg{animation:none}}
 
 /* ── developer features (only drawn when the audience has dev: true) ── */

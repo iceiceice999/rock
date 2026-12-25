@@ -91,12 +91,12 @@ void test('公開と取り消し: 運営者も鍵の人もアイコンを公開�
   assert.equal(w.sql.prepare('SELECT count(*) AS n FROM noah_eye_icons').get().n, 3, '行は消えない');
 });
 
-void test('0103 がまだ無い本番でも、ほかの操作は今までどおり。アイコンだけ「準備中」（503）で、1 件も入らない', async t => {
+void test('0103 がまだ無い本番でも、ほかの操作は今までどおり。アイコンだけを送ると「準備中」（503）で、1 件も入らない', async t => {
   const w = world(t, { icons: false }); w.signIn(OWNER);
   const text = over => ({ ...icon({ clientId: 't1', ...over }), type: 'rename', value: 'New' });
   const done = await w.post({ action: 'publish', ops: [text()] });
   assert.equal(done.status, 200); assert.deepEqual(await w.values(), ['New']);
-  const refused = await w.post({ action: 'publish', ops: [icon(), text({ clientId: 't2' })] });
+  const refused = await w.post({ action: 'publish', ops: [icon()] });
   assert.equal(refused.status, 503); assert.equal(refused.body.code, 'setup-required');
   assert.equal(w.sql.prepare('SELECT count(*) AS n FROM noah_eye_ops').get().n, 1);
   const made = (await w.post({ action: 'createKey', label: 'K', audience: 'guest', mode: 'publish' })).body;

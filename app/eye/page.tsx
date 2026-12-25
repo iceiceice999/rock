@@ -39,8 +39,8 @@ export default async function Eye({
         )}
         {admin && (
           <Link prefetch={false} className={styles.row} href="/eye/operations">
-            <strong>収益Agentの運転</strong>
-            <span>開始・停止、次回予定、試作の確認</span>
+            <strong>運転</strong>
+            <span>自動の動きの様子、管理者用のAgent、開始・停止</span>
           </Link>
         )}
         <Link
