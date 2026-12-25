@@ -31,16 +31,21 @@ export function evePlanStepOperation(step: { role?: unknown; output?: unknown } 
   return eveChatWorkload({ summary: text(step?.role), outcome: text(step?.output), steps: [] });
 }
 
-// 用途の 5 つに無い仕事（コード・調べ物）の言葉。あれば、用途のどれかに決めない。
-const OTHER_WORK = /コード|プログラム|スクリプト|検索|調べ|調査|\b(?:cod(?:e|es|ing)|scripts?|program(?:s|ming)?|search(?:es|ing)?|research\w*)\b/iu;
+// 用途の 5 つに無い仕事（コードや道具を作る・調べ物）の言葉と、何を作るかで種類が変わる言葉（提案: 返信文の提案は、文章の仕事）。あれば、用途のどれかに決めない。
+const OTHER_WORK = /コード|プログラム|スクリプト|開発|実装|ツール|アプリ|データベース|検索|調べ|調査|提案|\b(?:cod(?:e|es|ing)|scripts?|program(?:s|ming)?|develop\w*|implement\w*|tools?|apps?|databases?|html|css|sql|search(?:es|ing)?|research\w*|propos\w*)\b/iu;
 // eveChatWorkload は、どの言葉にも当たらない文も extract にする。本当に抜き出し・整形の言葉がある時だけ、そう言う。
 const EXTRACT_WORK = /抽出|抜き出|取り出|整形|\bextract\w*\b/iu;
+// eveChatWorkload は、先に当たった用途 1 つだけを返す。違う種類の言葉も一緒にある時は、決めきれない（見分け方の言葉は lib/eve-chat.ts と同じ）。
+const CHORES_WORK = /分類|\bclassif\w+\b/iu, WRITE_WORK = /統合|比較|矛盾|\b(?:synthesi[sz]e|compar\w+)\b/iu;
 /** 手順 1 つの仕事の種類。言葉から見分けられない時は null（間違った札を出さない）。 */
 export function evePlanStepWork(step: Parameters<typeof evePlanStepOperation>[0]): CrewWork | null {
   const words = [step?.role, step?.output].filter(value => typeof value === 'string').join(' ');
   const operation = evePlanStepOperation(step);
+  const work = OPERATION_WORK[operation], chores = EXTRACT_WORK.test(words) || CHORES_WORK.test(words);
   if (OTHER_WORK.test(words) || (operation === 'extract' && !EXTRACT_WORK.test(words))) return null;
-  return OPERATION_WORK[operation];
+  // 2 つの種類の言葉がある手順は、どちらとも言わない。
+  if ((work !== 'chores' && chores) || (work === 'design' && WRITE_WORK.test(words))) return null;
+  return work;
 }
 
 export type EvePlanStepEngine = {
@@ -55,8 +60,8 @@ export type EvePlanStepEngine = {
   candidate: boolean;
   engine: EveStepEngine;
 };
-/** 候補の Agent が付いた手順に、モデルと理由の後に足す文。候補の Agent が動くとは言わない。 */
-export const EVE_STEP_CANDIDATE_TEXT = '候補のAgentは、まだつながっていません。今は「実行」のモデルが、この手順も動かします。';
+/** 候補の Agent が付いた手順に、モデルと理由の後に足す文。「参加端末で実行」では候補の Agent そのものが動くので、自分用 Agent の話だと言う。 */
+export const EVE_STEP_CANDIDATE_TEXT = '自分用Agentでは、候補のAgentは、まだつながっていません。今は「実行」のモデルが、この手順も動かします。';
 /** 今の Web の動かし方を言う文（手順ごとに別のモデルで動かしてはいない事を、隠さない）。 */
 export const EVE_STEP_TOGETHER_TEXT = '作ったAgentの手順は、今は「実行」のモデル1つがまとめて動かします。';
 

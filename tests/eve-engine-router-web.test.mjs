@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInThisContext } from 'node:vm';
+import ts from 'typescript';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as chatProtocol from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
@@ -16,6 +18,9 @@ import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveM
 import { ENGINE_CANDIDATES_MAX, assignEngine, chooseEngineWithReason, validateStepProfile } from '../lib/eve-engine-router.ts';
 import { LEGACY_PIXEL_PROFILE } from '../lib/rockstar-device-profile.ts';
 import { EVE_USAGE_IDS_MAX, EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
+import * as shelfNotice from '../lib/eve-shelf-notice.ts';
+import * as shelfFlags from '../lib/eve-shelf-flags.ts';
+import * as shelfSelect from '../lib/eve-shelf-select.ts';
 import { EVE_SHELF_PENDING_TEXT, eveShelfNotice, readEveShelfNotice } from '../lib/eve-shelf-notice.ts';
 import { createEveChatApi } from '../lib/eve-chat-api.ts';
 import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel, evePersonalPlan } from '../lib/eve-personal-build.ts';
@@ -338,6 +343,13 @@ void test('仕事の種類は、言葉から見分けられる時だけ付ける
   for (const [role, kind] of [['担当者を抜き出す', 'chores'], ['日付を抽出する', 'chores'], ['文の形を整形する', 'chores'], ['Extract the owners', 'chores'], ['メールを分類する', 'chores'], ['Classify emails', 'chores'],
     ['2 つの案を比較する', 'write'], ['優先順位を付ける', 'design'], ['Plan the week', 'design']]) assert.equal(work(role), kind, role);
   for (const broken of [null, undefined, {}, { role: 7, output: [] }]) assert.equal(evePlanStepWork(broken), null);
+  // 道具やページを作る仕事・何の提案か分からない仕事に、「抜き出し・分類・整形」「設計・判断・見直し」の札を付けない。
+  for (const role of ['ログを分類するツールを開発する', '計画表をHTMLで作る', '返信文を提案する', '比較用のSQLを書く', '分類の機能を実装する', 'Develop a tool that classifies logs', 'Build the plan table in HTML', 'Propose a reply'])
+    assert.equal(work(role), null, role);
+  // 2 つの種類の言葉が混ざって、決めきれない時も付けない。同じ種類の中の 2 つ（抜き出しと分類）は、その種類のまま。
+  for (const role of ['メールを分類して優先順位を付ける', '担当者を抜き出して比較する', '案を比較して計画を立てる', 'Classify the emails and plan the week']) assert.equal(work(role), null, role);
+  assert.equal(work('担当者を抜き出す', '計画'), null);
+  assert.equal(work('担当者を抜き出して分類する'), 'chores');
   // 見分けられない手順には、種類の名前も付かない。モデルと理由は付く。
   const [row] = evePlanStepEngines({ steps: [{ agentId: null, role: 'Pythonのコードを書く', output: 'コード' }] }, { candidates: eveWebStepCandidates });
   assert.deepEqual([row.work, row.workLabel, row.engine.model, row.engine.reason.kind], [null, null, NOAH_CLOUD_MODEL, 'preference']);
@@ -589,7 +601,7 @@ void test('使った計算の1行の画面: 記録が無ければ出さず、あ
 
 // ---- 設計の画面の通し（相談 → 手順の行 → 試運転 → ビルド）
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '担当者を抜き出す', output: '一覧' }, { agentId: null, role: '優先順位を付ける', output: '計画' }] };
-function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, brokenNotes = false, shelf, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
+function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, brokenNotes = false, shelf, chats = [], buildStatus = 200, search, now = Date.UTC(2026, 11, 25) } = {}) {
   const storage = new Map(chats.map(chat => [chat.id, structuredClone(chat)])), jobs = new Map();
   const ui = screen({ now, search, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
@@ -615,6 +627,7 @@ function eve({ design = plan, candidates = [], trial = '結果の文', failTrial
       return { body: { ownerScope: scope, job: { id, state: 'returned', result: { text: jobs.get(id) } } } };
     }
     if (method === 'GET') return { body: { ownerScope: scope, available: true, ...(shelf === undefined ? {} : { shelf }) } };
+    if (url === '/api/noah/personal-agents' && buildStatus !== 200) return { status: buildStatus, body: { error: 'ビルドの例題に通ったモデルがありません。' } };
     if (url === '/api/noah/personal-agents') return { body: { ownerScope: scope, agent: { id: body.id, build: { model: small, instructions: '担当者を抜き出し、順に並べる。' } } } };
     return { body: { ownerScope: scope, reply: '案を作りました。', plan: design, candidates } };
   } });
@@ -676,6 +689,17 @@ void test('設計の画面: 候補のAgentが付いた手順も、画面に出�
   const kept = evePersonalPlan(start.body.trialPlan);
   assert.equal(kept.steps.length, 2);
   assert.ok(kept.steps.every(step => !('agentId' in step)));
+});
+
+void test('設計の画面: 全部の手順が参加端末で動かせるAgentの時、「まだつながっていない」のは自分用Agentの話だと、どの言語でも言う', async () => {
+  const id = 'market:tool:mr-citations';
+  const s = eve({ design: { ...plan, steps: [{ agentId: id, role: '出典を整形する', output: '出典の一覧' }] }, candidates: [{ id, name: '出典の道具', summary: '出典を整える' }] });
+  await ask(s);
+  const row = s.page.text(s.page.nodes().find(node => node.props['data-eve-step-engine']));
+  assert.match(row, /モデル: GPT-OSS 20B .*自分用Agentでは、候補のAgentは、まだつながっていません。/);
+  const mine = { en: 'In your own agent', 'zh-CN': '在你的 Agent 中', ko: '내 Agent에서는', es: 'En tu agente', ar: 'في وكيلك الخاص' };
+  assert.deepEqual(Object.keys(mine).sort(), [...otherLocales].sort());
+  for (const locale of otherLocales) assert.ok(noahTranslate(locale, EVE_STEP_CANDIDATE_TEXT).startsWith(mine[locale]), locale);
 });
 
 void test('設計の画面: 試運転の分は実行の記録として1回だけ足し、失敗した試運転は足さない', async () => {
@@ -758,6 +782,53 @@ void test('設計の画面: ビルドの分は、画面を移る前に1回だけ
   await chosen.page.flush();
   assert.equal(chosen.usage().find(row => row.stage === 'build').named, true);
   assert.match(chosen.usageLine(), /見込みより約 \d+ ニューロン少ない/);
+});
+
+void test('設計の画面: 自動のビルドが失敗した後も、見込みより少ないと言わない。印は読み直しても残り、本人が指定したビルドの失敗では付かない', async () => {
+  const design = s => s.saved().messages.find(message => message.plan);
+  const pick = async (s, label) => {
+    await s.page.press(s.page.nodes(s.page.nodes().find(node => node.props.id === 'eve-build-model-' + design(s).id)).find(node => node.type === 'button' && s.page.text(node).startsWith(label)));
+    await s.page.flush();
+  };
+  for (const buildStatus of [422, 502]) {
+    const s = eve({ buildStatus });
+    await ask(s);
+    assert.match(s.usageLine(), /見込みより約 \d+ ニューロン少ない/);
+    await s.page.click('この設計で自分用Agentを作る');
+    await s.page.flush();
+    // 失敗したので、手順づくりの行は無い。それでも、差は出さない。
+    assert.deepEqual(s.usage().map(row => row.stage), ['design']);
+    assert.equal(design(s).probed, true);
+    assert.ok(!s.usageLine().includes('少ない'), s.usageLine());
+    assert.match(s.usageLine(), /例題を試した分は、入っていない/);
+    // 本人がモデルを指定して、もう一度送っても、前に試した分は消えない。
+    await pick(s, 'GPT-OSS 20B');
+    await s.page.click('この設計で自分用Agentを作る');
+    await s.page.flush();
+    assert.ok(!s.usageLine().includes('少ない'));
+    // 読み直しても残る。次の相談でも、印をクラウドへ送らない。次の設計案には付かない。
+    const again = eve({ chats: [s.saved()], search: '?eveChat=' + s.saved().id });
+    await again.page.flush();
+    assert.ok(!again.usageLine().includes('少ない') && again.usageLine().includes('例題を試した分'));
+    await ask(again, 'もっと短く');
+    assert.ok(again.ui.calls.filter(call => call.url === '/api/noah/eve-chat').every(call => !JSON.stringify(call.body ?? null).includes('probed')));
+    assert.deepEqual(again.saved().messages.filter(message => message.plan).map(message => message.probed), [true, undefined]);
+  }
+  // 本人がモデルを指定したビルドは、例題を試さない。失敗しても印は付かず、今までどおり差を出す。
+  const named = eve({ buildStatus: 422 });
+  await ask(named);
+  await pick(named, 'GPT-OSS 20B');
+  await named.page.click('この設計で自分用Agentを作る');
+  await named.page.flush();
+  assert.ok(named.ui.calls.some(call => call.method === 'POST' && call.url === '/api/noah/personal-agents'));
+  assert.equal(design(named).probed, undefined);
+  assert.match(named.usageLine(), /見込みより約 \d+ ニューロン少ない/);
+  // 端末に印を保存できない時も、この画面では差を出さず、止まらない。
+  const broken = eve({ buildStatus: 422, brokenNotes: true });
+  await ask(broken);
+  await broken.page.click('この設計で自分用Agentを作る');
+  await broken.page.flush();
+  assert.ok(!broken.usageLine().includes('少ない') && !broken.page.text().includes('会話を端末へ保存できませんでした'));
 });
 
 void test('足した行は折り返し、押す所を足していない（390pxと1280pxではみ出さない並び）', async () => {
@@ -944,6 +1015,49 @@ void test('棚の設定が開いている時だけ、相談の口が知らせを
   for (const value of [undefined, null, true, 'x', 7, []]) assert.equal(readEveShelfNotice(value), undefined);
   assert.deepEqual(readEveShelfNotice({ sponsor: false }), { sponsor: false });
   assert.deepEqual(readEveShelfNotice({ sponsor: 'x' }), { sponsor: true });
+});
+
+void test('相談の口（app/api/noah/eve-chat/route.ts）の本物が、棚の設定の知らせを返す。閉じている時は返さない', async () => {
+  // 口と lib/eve-shelf-server.ts は本物。にせ物は、環境変数・サインイン・通信をする部品だけ。
+  const load = (file, modules) => {
+    const js = ts.transpileModule(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const exports = {};
+    runInThisContext('(function (exports, require) {' + js + '\n})', { filename: file })(exports, name => { if (!Object.hasOwn(modules, name)) throw Error(file + ' が読む ' + name + ' が、試験に無い'); return modules[name]; });
+    return exports;
+  };
+  const read = async env => {
+    const workers = { 'cloudflare:workers': { env } };
+    const shelfServer = load('lib/eve-shelf-server.ts', { ...workers, './eve-shelf-flags': shelfFlags, './eve-shelf-select': shelfSelect, './eve-shelf-notice': shelfNotice,
+      './eve-shelf-current': { eveShelfCurrent: async () => { throw Error('知らせを返すだけで、台帳を読んではいけない'); } } });
+    const route = load('app/api/noah/eve-chat/route.ts', { ...workers, '@/lib/eve-shelf-server': shelfServer, '@/lib/eve-chat-api': { createEveChatApi },
+      '@/lib/fund-store': { requestUser: async () => 'eve-router-web' }, '@/lib/noah-agent-directory-server': { noahAgentDirectory: async () => [] }, '@/lib/noah-profile-server': { noahProfileStore: () => ({ authorize: async () => {} }) },
+      '@/lib/noah-cloud-api': { noahCloudRuntime: () => async () => { throw Error('状態を返すだけで、通信してはいけない'); } }, '@/lib/noah-hands-server': { noahDoveOpen: () => false }, '@/lib/noah-gene-server': { noahGeneOpen: () => false } });
+    const response = await route.GET(new Request('https://noah.test/api/noah/eve-chat'));
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const closed = await read({});
+  assert.deepEqual(closed, { ownerScope: scope, available: false });
+  assert.deepEqual(await read({ EVE_SHELF_SELECT: 'false', EVE_SHELF_SPONSOR: 'true' }), closed);
+  assert.deepEqual(await read({ EVE_SHELF_SELECT: 'true' }), { ...closed, shelf: { sponsor: false } });
+  assert.deepEqual(await read({ EVE_SHELF_SELECT: 'true', EVE_SHELF_SPONSOR: 'true' }), { ...closed, shelf: { sponsor: true } });
+});
+
+void test('役割表: 棚の設定が開いていても、本人が手順づくりか実行のモデルを選んでいる時は、「作る時に決まります」と言わない', async () => {
+  const run = async models => {
+    const table = roleTable({ shelf: { sponsor: true }, models });
+    await table.page.flush();
+    return table.line('data-eve-role-reason', 'run');
+  };
+  const pending = await run({});
+  assert.ok(pending.includes('作る時に決まります') && !pending.includes(ENGINE_SPONSORED_WORD), pending);
+  // 手順づくりのモデルを選ぶと、棚は使われない（lib/noah-personal-agents.ts）。実行は、今の標準のまま。
+  for (const [models, text] of [[{ build: large }, ENGINE_REASON_TEXTS.preference], [{ run: large }, ENGINE_OWNER_TEXT]]) {
+    const line = await run(models);
+    assert.ok(line.includes(text) && !line.includes('作る時に決まります') && !line.includes(ENGINE_SPONSORED_WORD), line);
+  }
+  // 設計のモデルを選んだだけなら、実行のモデルは、まだ棚が決める。
+  assert.equal(await run({ design: large }), pending);
 });
 
 void test('設計の画面: 棚の設定が開いていて本人が選んでいない時は、モデルを言い切らない。掲載枠を先にする事があるという文は出さない', async () => {
