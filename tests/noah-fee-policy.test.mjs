@@ -195,7 +195,8 @@ void test('the settings cannot change the decided rates; the test-only door is n
     assert.equal(akiraRulesForTest(override).invalid, false);
   }
   assert.equal(parseAkiraRules(JSON.stringify({ takeBps: 0, brokerFeeBps: 1_600, brokerFeePayer: 'seller', brokerFeeMinMinor: 0, payoutOpen: false })).invalid, false);
-  for (const folder of ['lib', 'app', 'components']) for (const file of readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })) {
+  for (const folder of ['lib', 'app', 'components']) for (const entry of readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })) {
+    const file = String(entry);
     if (/\.tsx?$/u.test(file) && file !== 'noah-akira-config.ts') assert.doesNotMatch(read(`${folder}/${file}`), /akiraRulesForTest/u, file);
   }
 });
