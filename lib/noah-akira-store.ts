@@ -10,7 +10,7 @@ import type { AkiraRules } from './noah-akira-config.ts';
 import { SUPPORT_TAKE_BPS } from './noah-fee-policy.ts';
 import { NOAH_SUPPORT_FEE_LABEL, NOAH_SUPPORT_FEE_REF, noahSupportFeeBps, noahSupportSurcharge } from './noah-support.ts';
 import {
-  akiraAllocate,
+  akiraAllocate, akiraAllocateWithin,
   AKIRA_LINE_KINDS, AKIRA_LINE_REVENUE, akiraAccounts, akiraAmount, akiraCanCharge, akiraDeferredKind, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
   akiraAgentRef, akiraDisputeLostMoves, akiraDisputeOpenMoves, akiraDisputeWonMoves, akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraRefundMoves, akiraSplit, akiraTestFee, akiraVoidMoves,
   type AkiraEntryKind, type AkiraLineKind, type AkiraMove, type AkiraRealm, type AkiraSplit, type AkiraSplitLine,
@@ -575,7 +575,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
    * - 押した時に置いた上乗せの行（1 件ごとに見せた額）と、前の明細の上乗せの行は、取り消す。代わりに、この明細の分を 1 回だけ計算して足す。
    * - 式: 上乗せを選んだ応援の、カードで払う分の合計を S として、ceil(S ÷ (1 − 実費の率)) − S。残高だけで払う明細は S が 0 なので、上乗せも 0。
    * - 1 件ごとに見せた額（行の detail.quote）の足し算を超えない。率が後で変わっても、見せた額より多く請求しない。
-   * - まとめた上乗せは、応援の額の割合で 1 件ずつに割り当てる（合計は 1 円も違わない）。0 円の割り当ての応援には、行を作らない。
+   * - まとめた上乗せは、応援の額の割合で 1 件ずつに割り当てる（合計は 1 円も違わない）。1 件の割り当ては、その 1 件に見せた額まで。0 円の割り当ての応援には、行を作らない。
    * before は、明細と同じ batch の先頭で流す文。done は、明細を作らずに返す答え。
    */
   async function supportSurcharge(ownerId: string, lines: AkiraLineRow[], offset: boolean) {
@@ -599,9 +599,10 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       adds = [];
       if (on.length && plan.collectMinor > 0 && feeBps > 0) {
         const card = akiraAllocate(plan.collectMinor, amounts);
-        const shownMinor = on.reduce((sum, i) => sum + supportFeeQuote(picked[i]), 0);
+        const shown = on.map(i => supportFeeQuote(picked[i]));
+        const shownMinor = shown.reduce((sum, quote) => sum + quote, 0);
         const feeMinor = Math.min(noahSupportSurcharge(on.reduce((sum, i) => sum + card[i], 0), feeBps), shownMinor);
-        const parts = akiraAllocate(feeMinor, on.map(i => amounts[i]));
+        const parts = akiraAllocateWithin(feeMinor, on.map(i => amounts[i]), shown);
         adds = on.flatMap((i, k) => parts[k] > 0 ? [{ base: picked[i], amountMinor: parts[k] }] : []);
       }
       // 1 つの明細に入る行の数（R32）を超える時は、後ろの行を次の明細へ回して、計算し直す。

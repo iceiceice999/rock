@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { akiraFixture, REVIEWER } from './fixtures/noah/akira.mjs';
 import { AKIRA_CLOSED, AKIRA_DECIDED } from '../lib/noah-akira-config.ts';
-import { akiraPaidMoves, akiraSplit, akiraTestFee } from '../lib/noah-akira.ts';
+import { akiraAllocateWithin, akiraPaidMoves, akiraSplit, akiraTestFee } from '../lib/noah-akira.ts';
 import { SUPPORT_SURCHARGE_BPS } from '../lib/noah-fee-policy.ts';
 import {
   NOAH_SUPPORT_MAX_MINOR, noahSupportFeeBps, noahSupportFeeEstimate, noahSupportQuote, noahSupportSurcharge,
@@ -297,8 +297,9 @@ void test('several creators and a usage line in one statement: no creator gets l
   assert.equal(f.feeLines().reduce((sum, line) => sum + line.amount_minor, 0), 2);
   assert.equal((await f.collect()).status, 200);
   const balances = f.balances();
-  assert.ok(balances[`person:${CREATOR}`] >= 26, String(balances[`person:${CREATOR}`]));
-  assert.equal(balances['person:creator-2'], 1);
+  // 上乗せは、見せた額（1 円ずつ）まで 1 件ずつ。応援の組が持つ実費は 1 円なので、余りの 1 円は、作った人に届く。どちらも、応援の額を下回らない。
+  assert.deepEqual(f.feeLines().map(line => line.amount_minor), [1, 1]);
+  assert.deepEqual([balances[`person:${CREATOR}`], balances['person:creator-2']], [26, 2]);
   for (const line of f.lines("json_extract(detail, '$.surcharge') = 1")) assert.equal(f.moved('sale', line.id), line.amount_minor);
   // 使った分の行の分け方は、上乗せの印が無い時の計算と同じ。
   const rows = f.lines("state='paid'");
@@ -500,10 +501,9 @@ void test('closed setting and missing table: the entrance answers exactly as bef
   assert.equal((await closed.operator({ action: 'support.refund', support: request(), reason: 'x' })).status, 404);
 });
 
-void test('the split with surcharge marks: sums stay exact, unmarked rows never change, support rows keep their amount while the fee fits', () => {
-  let seed = 11;
-  const random = (max) => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return seed % max; };
-  for (let round = 0; round < 600; round += 1) {
+void test('the split with surcharge marks: sums stay exact, the support group never takes the rounding yen, and a shortage stays on the support rows', () => {
+  const random = randomFrom(11);
+  for (let round = 0; round < 3_000; round += 1) {
     const lines = [];
     const supports = 1 + random(6);
     for (let n = 0; n < supports; n += 1) lines.push({ id: `s${String(n)}`, kind: 'purchase', amountMinor: 1 + random(3_000), creatorOwnerId: `c${String(random(3))}`, takeBps: 0, pspBearer: 'creator', surcharge: 'base' });
@@ -521,20 +521,119 @@ void test('the split with surcharge marks: sums stay exact, unmarked rows never 
     akiraPaidMoves({ realm: 'test', payer: 'payer', rail: 'akira_test', statementId: 'st', lines: lines.map(line => ({ id: line.id, kind: line.kind, creatorOwnerId: line.creatorOwnerId })), split });
     assert.equal(split.rows.reduce((sum, row) => sum + row.cardPartMinor, 0), collectMinor);
     assert.equal(split.rows.reduce((sum, row) => sum + row.feePartMinor, 0), feeMinor);
-    lines.forEach((line, i) => {
-      if (!line.surcharge) assert.deepEqual(split.rows[i], plain.rows[i]);
-    });
     const marked = lines.flatMap((line, i) => line.surcharge ? [i] : []);
     const sum = (rows, key, at) => at.reduce((a, i) => a + rows[i][key], 0);
     assert.equal(sum(split.rows, 'cardPartMinor', marked), sum(plain.rows, 'cardPartMinor', marked));
-    assert.equal(sum(split.rows, 'feePartMinor', marked), sum(plain.rows, 'feePartMinor', marked));
-    assert.equal(sum(split.rows, 'creatorNetMinor', marked), sum(plain.rows, 'creatorNetMinor', marked));
     const fees = lines.flatMap((line, i) => line.surcharge === 'fee' ? [i] : []);
-    if (!fees.length) assert.deepEqual(split, plain);
-    // 実費が、上乗せの行のカードの分に収まる時、応援の行の受け取りは、応援の額と同じ。
-    if (fees.length && sum(split.rows, 'feePartMinor', marked) <= sum(split.rows, 'cardPartMinor', fees)) {
-      lines.forEach((line, i) => { if (line.surcharge === 'base') assert.equal(split.rows[i].creatorNetMinor, line.amountMinor); });
+    if (!fees.length) {
+      assert.deepEqual(split, plain);
+      continue;
     }
+    // 応援の組が持つ実費は、切り捨て。残り（端数を含む）は、印の無い行が持つ。印の無い行の、カードの分は変わらない。
+    const cardMinor = sum(split.rows, 'cardPartMinor', marked);
+    const groupFee = collectMinor === 0 ? 0 : Math.floor(feeMinor * cardMinor / collectMinor);
+    assert.equal(sum(split.rows, 'feePartMinor', marked), groupFee);
+    lines.forEach((line, i) => {
+      if (!line.surcharge) assert.equal(split.rows[i].cardPartMinor, plain.rows[i].cardPartMinor);
+      if (!line.surcharge) assert.ok(split.rows[i].feePartMinor <= split.rows[i].cardPartMinor);
+    });
+    // 組の実費は、先に上乗せの行で受ける。足りない分だけが、応援の行（受け取る側）に出る。率が高すぎる時も、会社は払わない。
+    const baseAt = lines.flatMap((line, i) => line.surcharge === 'base' ? [i] : []);
+    const shortage = Math.max(0, groupFee - sum(split.rows, 'cardPartMinor', fees));
+    assert.equal(sum(split.rows, 'feeShareMinor', baseAt), shortage);
+    assert.equal(sum(split.rows, 'creatorNetMinor', baseAt), sum(split.rows, 'amountMinor', baseAt) - shortage);
+    assert.equal(split.companyNetMinor, lines.some(line => line.id === 'p') ? 800 - split.rows.find(row => row.id === 'p').feePartMinor : 0);
+  }
+});
+
+void test('same rate for the fee and the surcharge: the creator receives exactly the support in every mix of lines', () => {
+  const random = randomFrom(20_261_225);
+  const usage = (n, amountMinor) => ({ id: `u${String(n)}`, kind: 'agent_usage', amountMinor, creatorOwnerId: 'maker', takeBps: 0, pspBearer: 'creator' });
+  const check = (supports, others) => {
+    const bases = supports.map((amountMinor, n) => ({ id: `s${String(n)}`, kind: 'purchase', amountMinor, creatorOwnerId: `c${String(n)}`, takeBps: 0, pspBearer: 'creator', surcharge: 'base' }));
+    const surcharge = noahSupportSurcharge(supports.reduce((a, b) => a + b, 0), BPS);
+    const parts = akiraAllocateWithin(surcharge, supports, supports.map(amount => noahSupportSurcharge(amount, BPS)));
+    assert.equal(parts.reduce((a, b) => a + b, 0), surcharge);
+    const fees = parts.flatMap((amountMinor, n) => amountMinor > 0 ? [{ ...bases[n], id: `f${String(n)}`, amountMinor, surcharge: 'fee' }] : []);
+    const lines = [...others, ...bases, ...fees];
+    const collectMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
+    const feeMinor = akiraTestFee(collectMinor, BPS);
+    const split = akiraSplit({ lines, offsetMinor: 0, collectMinor, feeMinor });
+    assert.equal(split.rows.reduce((sum, row) => sum + row.feePartMinor, 0), feeMinor);
+    lines.forEach((line, i) => {
+      if (line.surcharge === 'base') assert.equal(split.rows[i].creatorNetMinor, line.amountMinor, JSON.stringify([supports, others.map(other => other.amountMinor)]));
+    });
+  };
+  check([5_537], [usage(0, 317), usage(1, 453)]);
+  for (let round = 0; round < 20_000; round += 1) {
+    const top = round % 2 ? 200 : 6_000;
+    const others = Array.from({ length: random(5) }, (_, n) => random(5) === 0
+      ? { id: `p${String(n)}`, kind: 'plan', amountMinor: 800, creatorOwnerId: null, takeBps: 10_000, pspBearer: 'company' } : usage(n, 1 + random(top)));
+    check(Array.from({ length: 1 + random(5) }, () => 1 + random(top)), others);
+  }
+});
+
+void test('mixed statements through the store, with and without a balance: the creator receives the support, the surcharge stays inside each shown amount', async (t) => {
+  const random = randomFrom(5_537);
+  const makers = { [AGENT]: CREATOR, 'tool-agent-2': 'creator-2' };
+  for (let round = 0; round < 60; round += 1) {
+    const f = supportFixture(t, { makers });
+    await f.ready(FAN, 30_000);
+    // 使った分を先に入れて、しきい値の明細ができる前に止める。最初の回は、1 円足りなくなっていた組み合わせ。
+    const usages = round === 0 ? [317, 453] : Array.from({ length: random(4) }, () => 1 + random(300));
+    const supports = round === 0 ? [5_537] : Array.from({ length: 1 + random(4) }, () => 1 + random(round % 2 ? 60 : 3_000));
+    if (round > 0 && random(3) === 0) await f.operator({ action: 'adjust', from: 'company', to: `person:${FAN}`, amountMinor: 1 + random(1_500), reference: 'seed-mix', note: '試験のために残高を入れる' });
+    for (const [n, amount] of usages.entries()) assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount, reference: `use-${String(n)}`, label: 'use', month: '2026-12', creatorOwnerId: 'creator-3' })).status, 200);
+    for (const amount of supports) assert.equal((await f.give(FAN, amount, on(amount), random(2) ? AGENT : 'tool-agent-2')).status, 200);
+    if ((await f.close()).status !== 200 || !f.sql.prepare("SELECT 1 FROM noah_akira_statements WHERE state='open'").get()) continue;
+    assert.equal((await f.collect()).status, 200);
+    const note = JSON.stringify({ round, usages, supports });
+    const fees = f.feeLines("state='paid'");
+    for (const base of f.lines("state='paid' AND json_extract(detail, '$.surcharge') = 1")) {
+      assert.equal(f.moved('sale', base.id), base.amount_minor, note);
+      assert.equal(f.moved('psp_share', base.id), 0, note);
+      const own = fees.filter(line => JSON.parse(line.detail).supportFee === base.id).reduce((sum, line) => sum + line.amount_minor, 0);
+      assert.ok(own <= JSON.parse(base.detail).quote, note);
+    }
+    assert.equal(f.moved('psp_share'), f.moved('psp_fee'), note);
+    await assertAudit(f);
+  }
+});
+
+void test('a processor rate above the surcharge: the receiver carries the shortage, visible as psp_share on the support line; the company pays 0', async (t) => {
+  // 決済の会社の実費が 5%、上乗せは 3.6% の計算。1,038 円に 52 円の実費。上乗せの 38 円で足りない 14 円。
+  const f = supportFixture(t, { rules: JSON.stringify({ testFeeBps: 500 }) });
+  await f.ready(FAN, 30_000);
+  assert.equal((await f.give(FAN, 1_000, on(1_000))).status, 200);
+  assert.equal((await f.collect()).status, 200);
+  const [base] = f.lines("json_extract(detail, '$.surcharge') = 1");
+  assert.equal(f.moved('psp_fee'), 52);
+  assert.equal(f.moved('psp_share', base.id), 14);
+  assert.equal(f.moved('sale', base.id), 986);
+  assert.equal(f.balances()[`person:${CREATOR}`], 986);
+  assert.equal(f.balances().company ?? 0, 0);
+  await assertAudit(f);
+});
+
+void test('one support never gets more surcharge than it was shown: 1 yen and 26 yen next to a usage line', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount: 300, reference: 'use-1', label: 'use', month: '2026-12', creatorOwnerId: 'creator-3' })).status, 200);
+  for (const amount of [1, 26]) assert.equal((await f.give(FAN, amount, on(amount))).status, 200);
+  await f.close();
+  const mine = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body.mine;
+  assert.deepEqual(mine.map(item => [item.amountMinor, item.feeMinor]).sort((a, b) => a[0] - b[0]), [[1, 1], [26, 1]]);
+
+  // 分け方そのもの: 合計は 1 円も違わず、上限を超えない。上限の足し算より多い分は、割り当てない。
+  const random = randomFrom(26);
+  for (let round = 0; round < 2_000; round += 1) {
+    const weights = Array.from({ length: 1 + random(8) }, () => 1 + random(500));
+    const caps = weights.map(() => random(6));
+    const room = caps.reduce((a, b) => a + b, 0);
+    const total = random(room + 3);
+    const parts = akiraAllocateWithin(total, weights, caps);
+    assert.equal(parts.reduce((a, b) => a + b, 0), Math.min(total, room));
+    parts.forEach((part, i) => assert.ok(part >= 0 && part <= caps[i]));
   }
 });
 

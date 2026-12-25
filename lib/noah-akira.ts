@@ -161,6 +161,24 @@ export function akiraAllocate(total: number, weights: readonly number[]): number
   return result;
 }
 
+/** 重みの割合で分ける。ただし、1 つに付き caps まで。上限で余った分は、まだ余裕のある物で分け直す（合計が caps の足し算を超えない時、合計は 1 円も違わない）。 */
+export function akiraAllocateWithin(total: number, weights: readonly number[], caps: readonly number[]): number[] {
+  const result = weights.map(() => 0);
+  let left = integer(total);
+  let open = weights.flatMap((weight, i) => integer(weight) > 0 && integer(caps[i]) > 0 ? [i] : []);
+  // 1 周ごとに、余りが 0 になるか、上限に届いた物が 1 つ以上抜ける。
+  while (left > 0 && open.length) {
+    const parts = akiraAllocate(left, open.map(i => weights[i]));
+    open.forEach((i, k) => {
+      const given = Math.min(parts[k], caps[i] - result[i]);
+      result[i] += given;
+      left -= given;
+    });
+    open = open.filter(i => result[i] < caps[i]);
+  }
+  return result;
+}
+
 export function akiraPlanStatement({ totalMinor, balanceMinor, offsetAllowed, minChargeMinor }: {
   totalMinor: number;
   balanceMinor: number;
@@ -198,24 +216,32 @@ export type AkiraSplitLine = {
 
 /**
  * 応援の上乗せがある明細の、カードの分と決済の実費の置き直し（W-noah-fees-5。R-noah-fees-06）。
- * 印のある行（base と fee）に当たった合計は変えない。その中での置き場所だけを変える。印の無い行の数は、1 円も変わらない。
- * - カードの分は、先に上乗せの行（fee）へ置く。残りを、応援の行（base）へ額の割合で置く。
- * - 決済の実費は、先に上乗せの行で受ける。上乗せで足りない分だけを、応援の行へ置く（受け取る側が持つ。R-noah-payments-03）。
- * だから、実費が上乗せの中に収まる時、応援の行の作った人の受け取りは、応援の額と同じになる。
+ * 印のある行（base と fee）を 1 つの組として扱う。上乗せの行が無い明細では、何もしない。
+ * - 組が持つ実費 = floor(実費の合計 × 組のカードの分 ÷ カードの分の合計)。端数は組に寄せない。組の行だけの明細では、実費の全部。
+ * - 残りの実費（端数を含む）は、印の無い行で、カードの分の割合で分ける。実費の合計は 1 円も違わない。
+ * - カードの分は、組に当たった合計を変えずに、先に上乗せの行（fee）へ置く。残りを、応援の行（base）へ額の割合で置く。
+ * - 組が持つ実費は、先に上乗せの行で受ける。だから、実費の率が上乗せの率と同じ時、応援の行の作った人の受け取りは、応援の額と同じになる。
+ * - 実費の率が上乗せの率より高い時、足りない分は、応援の行へ置く（受け取る側が持つ。会社は払わない。R-noah-payments-03）。
+ *   帳簿では、応援の行の番号が付いた psp_share の動きが、その足りない分。足りている時は、この動きが無い。
  */
 function akiraSurchargeParts(lines: readonly AkiraSplitLine[], amounts: readonly number[], cardParts: number[], feeParts: number[]) {
   const fee = lines.flatMap((line, i) => line.surcharge === 'fee' ? [i] : []);
   if (!fee.length) return;
   const base = lines.flatMap((line, i) => line.surcharge === 'base' ? [i] : []);
+  const others = lines.flatMap((line, i) => line.surcharge ? [] : [i]);
   const sum = (parts: readonly number[], at: readonly number[]) => at.reduce((total, i) => total + parts[i], 0);
   const cardMinor = sum(cardParts, fee) + sum(cardParts, base);
-  const feeMinor = sum(feeParts, fee) + sum(feeParts, base);
+  const collectMinor = cardMinor + sum(cardParts, others);
+  const totalFeeMinor = feeParts.reduce((total, part) => total + part, 0);
+  const feeMinor = collectMinor === 0 ? 0 : Number(BigInt(totalFeeMinor) * BigInt(cardMinor) / BigInt(collectMinor));
+  const feeOthers = akiraAllocate(totalFeeMinor - feeMinor, others.map(i => cardParts[i]));
   const cardOnFee = Math.min(cardMinor, sum(amounts, fee));
   const cardFee = akiraAllocate(cardOnFee, fee.map(i => amounts[i]));
   const cardBase = akiraAllocate(cardMinor - cardOnFee, base.map(i => amounts[i]));
   const feeOnFee = Math.min(feeMinor, cardOnFee);
   const feeFee = akiraAllocate(feeOnFee, cardFee);
   const feeBase = akiraAllocate(feeMinor - feeOnFee, cardBase);
+  others.forEach((i, k) => { feeParts[i] = feeOthers[k]; });
   fee.forEach((i, k) => { cardParts[i] = cardFee[k]; feeParts[i] = feeFee[k]; });
   base.forEach((i, k) => { cardParts[i] = cardBase[k]; feeParts[i] = feeBase[k]; });
 }
