@@ -13,12 +13,13 @@ const device = (deviceId, patch = {}) => ({
   agents: [{ id: agent.id, sha256: agent.sha256, modelId: agent.modelId, name: '担当' }], ...patch,
 });
 const place = ({ phone = {}, ...patch } = {}) => choosePhonePlacement({
-  requesterDeviceId: 'phone', devices: [device('phone'), device('mac')], agent, allowCloud: true, now,
+  requestId: 'request-1', requesterDeviceId: 'phone', devices: [device('phone'), device('mac')], agent, now,
   phone: { modelId: model.id, modelDigest: model.digest, modelReady: true, measure: measure(), ...phone }, ...patch,
 });
 
 void test('端末用のモデルは、台帳の Qwen で、無検閲ではなく、Ollama の一覧とは別', () => {
   assert.match(model.name, /Qwen/);
+  assert.match(model.id, /^qwen[\d.]*:0\.5b/); // R-eve-local-llm-08: 一番小さい版
   assert.match(model.digest, /^[0-9a-f]{64}$/);
   assert.equal(isNoahUnfilteredModelName(model.id), false);
   assert.ok(!NOAH_MODELS.some(row => row.id === model.id || row.digest === model.digest));
@@ -50,18 +51,50 @@ void test('1 回で全部出た・何も出ない・時刻が戻った時は、�
     assert.equal(measurePhoneRun(1, pieces), null);
 });
 
-void test('回す順番: 下限を超えた携帯 → 本人の別の端末 → クラウド', () => {
+const slow = { measure: measure({ charsPerSecond: 1 }) }, late = { measure: measure({ firstCharMs: 5_001 }) };
+const chosen = { cloudChoice: { requestId: 'request-1' } };
+const slowPhone = reason => ({ reason, notice: 'この端末では遅い' });
+
+void test('遅い携帯では「この端末では遅い」と理由を出し、本人の別の端末を使う', () => {
   assert.deepEqual(place(), { place: 'device', deviceId: 'phone' });
-  const slow = { measure: measure({ charsPerSecond: 1 }) };
-  assert.deepEqual(place({ phone: slow }), { place: 'device', deviceId: 'mac' });
-  assert.deepEqual(place({ phone: slow, devices: [device('phone')] }), { place: 'cloud' });
-  assert.deepEqual(place({ phone: slow, devices: [device('phone'), device('other', { trusted: false })] }), { place: 'cloud' });
+  assert.deepEqual(place({ phone: slow }), { place: 'device', deviceId: 'mac', slowPhone: slowPhone('speed') });
+  assert.deepEqual(place({ phone: late }), { place: 'device', deviceId: 'mac', slowPhone: slowPhone('first-char') });
+  assert.deepEqual(place({ phone: slow, ...chosen }), { place: 'device', deviceId: 'mac', slowPhone: slowPhone('speed') });
 });
 
-void test('遅い携帯は、端末の一覧で「準備ができた」と出ていても選ばれず、外へ出さない担当は止まる', () => {
+void test('遅い携帯で、本人がこの依頼でクラウドを選ばない時、クラウドへの送信は 0 回', () => {
+  let sent = 0;
+  const run = result => { if (result.place === 'cloud') sent += 1; return result; };
+  const noOther = [[], [device('phone')], [device('phone'), device('other', { trusted: false })], [device('phone'), device('mac', { updatedAt: now - 30_001 })]];
+  // 未指定・空・前の依頼の番号・端末の設定の持ち越し（allowCloud や true）は、選んだ事にしない。
+  const notChosen = [{}, { cloudChoice: undefined }, { cloudChoice: null }, { cloudChoice: true }, { cloudChoice: {} }, { cloudChoice: { requestId: 'request-0' } },
+    { allowCloud: true }, { requestId: '', cloudChoice: { requestId: '' } }, { requestId: undefined, cloudChoice: {} }];
+  for (const phone of [slow, late]) for (const patch of notChosen) {
+    for (const devices of noOther) {
+      const result = run(place({ phone, devices, ...patch }));
+      assert.equal(result.place, 'none');
+      assert.equal(result.reason, 'この端末では遅い');
+      assert.equal(result.slowPhone.notice, 'この端末では遅い');
+    }
+    assert.equal(run(place({ phone, ...patch })).deviceId, 'mac');
+  }
+  for (const phone of [{ measure: null }, { modelReady: false }]) for (const patch of notChosen)
+    assert.equal(run(place({ phone, devices: [device('phone')], ...patch })).place, 'none');
+  assert.equal(sent, 0);
+  assert.deepEqual(run(place({ phone: slow, devices: [device('phone')], ...chosen })), { place: 'cloud', slowPhone: slowPhone('speed') });
+  assert.equal(sent, 1);
+});
+
+void test('測っていない携帯は、端末の一覧で「準備ができた」と出ていても選ばれず、「遅い」とも言わない', () => {
   const only = { devices: [device('phone')], phone: { measure: null } };
-  assert.deepEqual(place({ ...only, allowCloud: false }), { place: 'none', reason: '端末の準備ができていません。' });
-  assert.equal(place({ ...only, agent: { ...agent, keepOnDevice: true } }).place, 'none');
+  assert.deepEqual(place(only), { place: 'none', reason: '端末の準備ができていません。' });
+  assert.deepEqual(place({ ...only, ...chosen }), { place: 'cloud' });
+});
+
+void test('外へ出さない担当は、本人がクラウドを選んでも、クラウドへ出ずに止まる', () => {
+  const only = { devices: [device('phone')], agent: { ...agent, keepOnDevice: true }, ...chosen };
+  assert.equal(place({ ...only, phone: { measure: null } }).place, 'none');
+  assert.deepEqual(place({ ...only, phone: slow }), { place: 'none', reason: 'この担当は端末の外へ出さない設定です。', slowPhone: slowPhone('speed') });
 });
 
 void test('台帳に無い版・入っていないモデル・担当と違うモデルでは、速くても携帯の中で動かさない', () => {

@@ -2,7 +2,7 @@
 import { Wllama, LoggerWithoutDebug } from '@wllama/wllama';
 import { NOAH_PHONE_MODELS } from '../../lib/noah-model-catalog.mjs';
 import { fetchNoahModel, modelFetchProblem } from '../../lib/noah-model-fetch.mjs';
-import { measurePhoneRun, phoneLlmVerdict } from '../../lib/eve-phone-llm.ts';
+import { PHONE_SLOW_NOTICE, measurePhoneRun, phoneLlmVerdict } from '../../lib/eve-phone-llm.ts';
 import { browserModelStore, dropOtherModels } from './store.mjs';
 
 const model = NOAH_PHONE_MODELS[0], $ = id => document.getElementById(id);
@@ -22,7 +22,9 @@ const problem = async have => modelFetchProblem({ model, have, freeBytes:await f
 async function rows() { $('wifi-row').hidden = !$('wifi-only').checked || network() !== 'unknown'; $('space-row').hidden = await free() !== null; }
 function judge(measure) {
   verdict = phoneLlmVerdict(measure, model.digest, Date.now());
-  $('verdict').textContent = verdict.ok ? 'この携帯の中で動かせます。' : `${REASONS[verdict.reason]}${['first-char', 'speed'].includes(verdict.reason) ? '本人の別の端末、無ければクラウドに回す機種です。' : ''}`;
+  const slow = ['first-char', 'speed'].includes(verdict.reason);
+  $('verdict').textContent = verdict.ok ? 'この携帯の中で動かせます。'
+    : slow ? `${PHONE_SLOW_NOTICE}。${REASONS[verdict.reason]}本人の別の端末（Mac・mii）を使ってください。クラウドへは、自動では送りません。` : REASONS[verdict.reason];
 }
 
 // 取り込みと消すのを、同時にしない。http の頁では locks が無いので、その時は store.mjs の transaction が守る。

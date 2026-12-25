@@ -43,22 +43,38 @@ export function phoneLlmVerdict(measure: PhoneLlmMeasure | null, modelDigest: st
   return { ok: true };
 }
 
-/** 台帳の版のモデルが入っていて、下限を超えた携帯だけ、その中で動かす。超えない時は、本人の別の端末（Mac・mii）→ クラウドの順（lib/eve-placement.ts）。 */
+/** 下限を超えない機種で、本人に出す文。 */
+export const PHONE_SLOW_NOTICE = 'この端末では遅い';
+/** slowPhone は、測った数字が下限に届かない時だけ付く。別の端末やクラウドで動く時も付くので、呼ぶ側はいつも notice を出す。 */
+export type PhonePlacement = EvePlacement & { slowPhone?: { reason: 'first-char' | 'speed'; notice: string } };
+
+/**
+ * 台帳の版のモデルが入っていて、下限を超えた携帯だけ、その中で動かす。超えない時は「この端末では遅い」を付けて、本人の別の端末（Mac・mii）を使う。
+ * クラウドは、本人がこの依頼で選んだ時だけ（W-eve-local-llm-1）。cloudChoice には、本人が選んだ依頼の番号を入れる。
+ * 番号が今の依頼と違う時（前の依頼や、端末の設定の持ち越し）と、無い時は、どこにも送らずに止まる。
+ * 仮の決め: クラウドを選んだ時も、使える本人の端末があれば、そちらを先に使う（外へ出さない側）。
+ */
 export function choosePhonePlacement(input: {
-  requesterDeviceId: string; devices: readonly EvePlacementDevice[]; agent: EvePlacementAgent; allowCloud: boolean; now?: number;
+  requestId: string; cloudChoice?: { requestId: string } | null;
+  requesterDeviceId: string; devices: readonly EvePlacementDevice[]; agent: EvePlacementAgent; now?: number;
   phone: { modelId: string; modelDigest: string; modelReady: boolean; measure: PhoneLlmMeasure | null };
-}): EvePlacement {
-  const { phone, ...rest } = input, now = input.now ?? Date.now();
+}): PhonePlacement {
+  const { phone, agent, requesterDeviceId, requestId, cloudChoice } = input, now = input.now ?? Date.now();
   const listed = NOAH_PHONE_MODELS.some(model => model.id === phone.modelId && model.digest === phone.modelDigest);
-  if (listed && phone.modelReady && phone.modelId === input.agent.modelId && phoneLlmVerdict(phone.measure, phone.modelDigest, now).ok)
-    return { place: 'device', deviceId: input.requesterDeviceId };
-  return chooseEvePlacement({ ...rest, now, devices: input.devices.filter(device => device.deviceId !== input.requesterDeviceId) });
+  const verdict = phoneLlmVerdict(phone.measure, phone.modelDigest, now);
+  if (listed && phone.modelReady && phone.modelId === agent.modelId && verdict.ok) return { place: 'device', deviceId: requesterDeviceId };
+  const allowCloud = typeof requestId === 'string' && requestId !== '' && cloudChoice?.requestId === requestId;
+  const placement = chooseEvePlacement({ requesterDeviceId, agent, allowCloud, now, devices: input.devices.filter(device => device.deviceId !== requesterDeviceId) });
+  if (verdict.ok || (verdict.reason !== 'first-char' && verdict.reason !== 'speed')) return placement;
+  const slowPhone = { reason: verdict.reason, notice: PHONE_SLOW_NOTICE };
+  // 外へ出さない担当の理由は、そのまま残す。
+  return placement.place === 'none' && !agent.keepOnDevice ? { place: 'none', reason: PHONE_SLOW_NOTICE, slowPhone } : { ...placement, slowPhone };
 }
 
 export type PhoneModelSource = 'ready' | 'ask-own-device' | 'copy-same-wifi' | 'download';
 /**
  * モデルの手に入れ方。手間の少ない順: もう入っている → 取り込まずに本人の別の端末へ計算を頼む → 同じ Wi-Fi の本人の端末から写す → 配る元から取る。
- * ほかの人の端末からは受け取らない（すれ違いの設計書の守りがそろうまで）。placement は choosePhonePlacement の答え。
+ * ここは本人の端末だけを見る。ほかの人の端末に計算を頼む形（W-eve-local-llm-2 の段 4）は lib/eve-peer-compute.ts（設定は既定で閉）。placement は choosePhonePlacement の答え。
  */
 export function phoneModelSource(input: { modelReady: boolean; placement: EvePlacement; requesterDeviceId: string; sameWifiShare: boolean }): PhoneModelSource {
   if (input.modelReady) return 'ready';
