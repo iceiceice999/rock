@@ -154,8 +154,9 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
     name={m.name} provider={m.author} summary={m.summary} privateAgent
     cover={m.cover && upload?.uploadState === 'ready' ? { type: m.cover.type, url: noahPrivateCoverUrl(id) } : undefined}
     action={<a className={detailStyles.primary} href="#noah-imported-use">{action}</a>}
+    // 登録した定義には、返る物の例が無い。紹介文（できる仕事）を「届くものの例」と呼ばない（R-noah-detail-04）。画面は「まだ分からない」と出す。
     delivery={upload?.uploadState === 'pending' || (m.adapter === 'source' && !m.runtime && !trainingPlugin) ? undefined : {
-      destination: trainingPlugin ? 'work' : m.adapter === 'web' ? 'provider' : m.adapter === 'local_app' ? 'mac' : 'device', example: m.summary,
+      destination: trainingPlugin ? 'work' : m.adapter === 'web' ? 'provider' : m.adapter === 'local_app' ? 'mac' : 'device',
     }}
     facts={[adapterLabels[m.adapter]]}
     meta={<span>{m.priceNote}</span>}

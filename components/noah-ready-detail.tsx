@@ -39,7 +39,7 @@ import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-det
 import { NOAH_DETAIL_DEFINITIONS_ID, noahDetailActionNote, noahDetailCoverShown, noahPlainUses } from '@/lib/noah-detail-plain';
 import { noahTrainingFilm } from '@/lib/noah-theater-films';
 import { NoahExplanationIo, NoahExplanationSection, NoahPackageExplanation, noahExplanationHasIo } from './noah-agent-explanation';
-import { noahExplanationWithConnection, noahToolFieldText } from '@/lib/noah-agent-explanation';
+import { noahExplanationWithConnection } from '@/lib/noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
@@ -48,6 +48,7 @@ import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, 
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import { standingCodeText } from './noah-standing';
 import NoahDetailExport from './noah-detail-export';
+import { noahAgentDelivery } from './noah-detail-delivery';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
@@ -251,14 +252,10 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // 一番上の箱の材料（設計書 3.3）。b の材料が無い Agent は a で出す。数は作らない（noahDetailHolders は 1 より小さい時 null）。
   // 紹介文を「返る物」と呼ばない（2026-12-25、R-noah-detail-04）。だから summary は渡さない。
   const demo = noahDetailDemo({ example: guide?.examples[0], starter, pin: detail.pin });
-  // An explicitly selected tool takes precedence over a general example.
   const steps = detail.explanation?.steps.filter(step => step.id.startsWith('tool:')) ?? [];
-  const selected = tool ? steps.find(step => step.label === tool) : steps[0];
-  // 「届くものの例」に入れてよいのは、返る物を表す物だけ（返答の例・ピンの返る物・道具の定義が返す項目）。
-  // 道具の説明や紹介文では代わりをしない。どれも無い時は、画面が「まだ分からない」と出す。
-  const returned = selected?.flow?.outputs?.slice(0, 4).map((label) => noahToolFieldText(label, locale, t)).join(' · ');
-  const sampleResult = tool ? undefined : preview?.output || detail.pin?.get;
-  const example = sampleResult || returned;
+  // 「何がどこに届くか」は、ほかの画面（送っていくカード・モデルを選ぶ画面・Eve の試す画面）と同じ式で作る（R-noah-detail-04）。
+  // 例にしてよいのは、返る物だけ。カードで道具を選んだ時は、その道具の定義が返す項目だけを見る。
+  const delivery = noahAgentDelivery(detail, { tool, connected, locale, t });
   const topSample = noahDetailTopSample(noahDetailTopParam(top), { demo });
   const uses = noahDetailUses([...noahPlainUses(detail.explanation?.steps).map((use) => (locale === 'ja' && use.nameJa) || use.name), ...(guide?.examples.map((example) => example.title) ?? [])]);
   const outcome = observation && observation.agent === outcomeAgent && observation.owner === outcomeOwner ? observation.outcome : undefined;
@@ -277,10 +274,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={shownName} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
     market={marketPage}
-    delivery={detail.listed ? {
-      // つなげない物でも、もうつながっている人は頼める。その人には、今までどおり受け取る場所を出す。
-      destination: detail.connect.badge === 'blocked' && !connected ? 'none' : 'work', example: example?.trim().slice(0, 220), fields: !sampleResult, connect: !connected,
-    } : undefined}
+    delivery={detail.listed ? delivery : undefined}
     dataExport={detail.listed && detail.dataExport && <NoahDetailExport key={`data:${detail.id}`} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
       summary={lead} originalSummary={detail.summary || null} provider={detail.provider || null} version={detail.lineage?.self.version ?? null} steps={steps} />}
     top={topConfig}

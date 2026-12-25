@@ -125,3 +125,10 @@
   .delivery { padding: 10px 13px; }
   .delivery dl > div { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 狭いカード用（送っていくカード・モデルを選ぶ画面。components/noah-detail-delivery.tsx の compact）。「届く物」と「届く先」を 1 行ずつ。押す所は置かない。 */
+.deliveryCompact { margin-block: 0 8px; padding: 0; border-radius: 0; background: transparent; font-size: .875rem; line-height: 1.5; }
+.deliveryCompact dl > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.deliveryCompact dl > div + div { border-top: 0; margin-top: 2px; padding-top: 0; }
+.deliveryCompact dt { flex: none; font-size: .8125rem; }
+.deliveryCompact dd { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

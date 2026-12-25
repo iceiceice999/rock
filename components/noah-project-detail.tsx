@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { NoahAgentSource } from '@/lib/noah-agent-cards';
 import { eveNoahProjectHref, type NoahProjectDetail as Detail } from '@/lib/noah-project-view';
-import { NOAH_CLOUD_PROFILES } from '@/lib/noah-cloud-contract';
 import { NOAH_COLLECTION_LABELS } from '@/lib/noah-collection';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
 import NoahGuidedDetail from './noah-guided-detail';
@@ -154,8 +153,8 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}
     delivery={!training && detail.connection.kind !== 'setup' ? {
       destination: space ? 'provider' : 'work', connect: !space,
-      example: ltxMotionStudio ? t('写真から作った動画') : card.pin?.get || (detail.connection.kind === 'cloud' && NOAH_CLOUD_PROFILES[detail.connection.profile]?.description
-        ? t(NOAH_CLOUD_PROFILES[detail.connection.profile].description) : (translated || card.summary)?.slice(0, 180)),
+      // 例にしてよいのは、返る物だけ（R-noah-detail-04）。紹介文と、クラウドの枠の説明では代わりをしない。無い時は、画面が「まだ分からない」と出す。
+      example: ltxMotionStudio ? t('写真から作った動画') : card.pin?.get,
     } : undefined}
     inlineOperation={embeddedSpace}
     artSummary={translated ? detail.card.summary : undefined} original={translated ? detail.card.summary : undefined}
