@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInThisContext } from 'node:vm';
 import ts from 'typescript';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as chatProtocol from '../lib/eve-chat.ts';
@@ -1020,7 +1021,7 @@ void test('相談の口（app/api/noah/eve-chat/route.ts）の本物が、棚の
   const load = (file, modules) => {
     const js = ts.transpileModule(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const exports = {};
-    new Function('exports', 'require', js)(exports, name => { if (!Object.hasOwn(modules, name)) throw Error(file + ' が読む ' + name + ' が、試験に無い'); return modules[name]; });
+    runInThisContext('(function (exports, require) {' + js + '\n})', { filename: file })(exports, name => { if (!Object.hasOwn(modules, name)) throw Error(file + ' が読む ' + name + ' が、試験に無い'); return modules[name]; });
     return exports;
   };
   const read = async env => {
