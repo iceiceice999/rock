@@ -1,0 +1,1200 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px system-ui,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>avokado 入口</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* LAYOUT 黒い舞台に映像が主役。章ごとに「画面に張り付く舞台」を置き、スクロールの量で映像・大きさ・文字の明るさが進む。
+   最後だけ明るい面に切り替えて、細かい情報をカードで並べる。 */
+/* ═══════════ 変数（色・字・余白・動きは全部ここ） ═══════════ */
+:root {
+  color-scheme: dark;
+  --bg: #000000;            /* ページの地 */
+  --surface: #101012;       /* カードの面 */
+  --surface-2: #1c1c1f;     /* 一段明るい面 */
+  --panel: #161618;         /* 仕組みの大きい板 */
+  --text: #f3f3f5;          /* 見出し・光った文 */
+  --muted: #8f8f96;         /* 本文・光る前の文 */
+  --dim: #55555b;           /* さらに暗い字 */
+  --line: rgba(255,255,255,.14);
+  --accent: #7bd88f;        /* 差し色（ロゴの虹から1色。仮） */
+  --btn: #f3f3f5; --btn-ink: #0b0b0c;
+  --lbg: #f4f4f6; --lsurface: #ffffff; --ltext: #111114; --lmuted: #62626a; --lline: rgba(0,0,0,.12); /* 明るい面 */
+
+  --font: system-ui, 'Hiragino Sans', 'Noto Sans JP', 'Segoe UI', sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --display: clamp(2.5rem, 7.6vw, 6.25rem);
+  --headline: clamp(2.125rem, 5.6vw, 4.5rem);
+  --title: clamp(1.375rem, 2.8vw, 2.25rem);
+  --eyebrow: clamp(1rem, 1.5vw, 1.375rem);
+  --intro: clamp(1.125rem, 1.9vw, 1.5rem);
+  --body: 1.0625rem;
+  --cap: .8125rem;
+  --giant: clamp(4rem, 17vw, 15rem);
+
+  --content: 1200px;
+  --text-max: 680px;
+  --g: max(16px, 5vw);
+  --gl: max(var(--g), env(safe-area-inset-left, 0px));
+  --gr: max(var(--g), env(safe-area-inset-right, 0px));
+  --gap-section: clamp(96px, 13vw, 190px);
+  --r-card: 28px; --r-media: 24px; --r-pill: 999px;
+  --nav-h: 52px;
+
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --reveal-shift: 32px; --reveal-time: .8s; --stagger: .09s;
+  --hero-len: 380svh;       /* 始まりの映像を、どれだけスクロールして進めるか */
+  --why-len: 300svh;        /* なぜ：4行が光り、大きい1文が出る */
+  --why-word: clamp(2.5rem, 9vw, 8rem); /* なぜ：大きい1文の字 */
+  --say: clamp(1.375rem, 3.3vw, 2.75rem); /* 光る文の字 */
+  --lead: clamp(1.25rem, 2.4vw, 1.875rem); /* 定期便：大きい本文 */
+  --teikibin-len: 320svh;   /* 定期便：3枚の写真が切り替わる */
+  --aim-len: 180svh;        /* 定期便：目指す事の文が光る */
+  --join-from: .9;          /* いっしょに：写真の始まりの大きさ */
+  --join-r: 28px;           /* いっしょに：写真の角 */
+  --fade-time: .4s;
+  --step-t: clamp(1.75rem, 5.6vw, 4.5rem); /* 定期便：写真の上の文（広い画面では --headline と同じ） */         /* 写真が重なりながら入れ替わる時間 */
+  --zoom-len: 300svh;       /* Noah の画面が画面いっぱいまで大きくなる */
+  --zoom-from: .56;
+  --photo-len: 210svh;      /* Eve の写真 */
+  --room-len: 280svh;       /* mii の映像が画面いっぱい → 小さくなる */
+  --room-to: .64;
+  --scrub-len: 340svh;      /* mii の分解の映像 */
+  --hover-scale: 1.015; --hover-zoom: 1.05; --hover-time: .4s;
+  --press: .96;
+  --carousel-interval: 5s;
+  --count-time: 1.2s;
+  --nav-blur: 20px;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: var(--nav-h); }
+body { margin: 0; background: var(--bg); color: var(--text); font: var(--body)/1.6 var(--font); overflow-x: clip; -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 60; }
+img, video { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
+p, h1, h2, h3, figure, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; word-break: auto-phrase; font-feature-settings: 'palt'; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.wrap { padding-left: var(--gl); padding-right: var(--gr); }
+.inner { max-width: var(--content); margin-inline: auto; }
+.eyebrow { font-size: var(--eyebrow); font-weight: 600; color: var(--accent); line-height: 1.2; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.headline { font-size: var(--headline); line-height: 1.07; letter-spacing: -.02em; }
+.intro { font-size: var(--intro); font-weight: 600; line-height: 1.42; color: var(--muted); max-width: var(--text-max); }
+.intro strong { color: var(--text); font-weight: 600; }
+.cap { font-size: var(--cap); line-height: 1.5; color: var(--muted); }
+.cap strong { color: var(--text); }
+.badge { font-size: var(--cap); font-weight: 600; line-height: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--muted); }
+.badge[data-state='live'] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.links { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.more { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; font-size: var(--body); }
+.more::after { content: '›'; margin-left: 5px; transition: transform .25s var(--ease); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 22px; border-radius: var(--r-pill); background: var(--btn); color: var(--btn-ink); font-weight: 600; text-decoration: none; border: 0; cursor: pointer; transition: transform .15s var(--ease); }
+.btn:active, .round:active, .tab:active { transform: scale(var(--press)); }
+.round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); display: grid; place-items: center; cursor: pointer; font-size: 1.25rem; line-height: 1; transition: transform .15s var(--ease), background .2s; }
+.round[disabled] { opacity: .35; cursor: default; }
+.center { text-align: center; display: grid; justify-items: center; gap: 18px; }
+.center .intro { margin-inline: auto; }
+.center .links { justify-content: center; }
+section { position: relative; }
+.chapter-head { padding-top: var(--gap-section); padding-bottom: 56px; }
+.frame { border-radius: var(--r-media); overflow: hidden; background: var(--surface); }
+.frame img, .frame video { width: 100%; height: auto; }
+
+/* ── localnav：S-01 ── */
+.localnav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; height: var(--nav-h); border-bottom: 1px solid transparent; transition: background .3s, border-color .3s; }
+.localnav .inner { height: 100%; display: flex; align-items: center; gap: 18px; }
+.localnav .name { font-weight: 600; font-size: 1.125rem; text-decoration: none; margin-right: auto; min-height: 44px; display: inline-flex; align-items: center; }
+.localnav nav { display: flex; gap: 2px 4px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.localnav nav a { padding-inline: 8px; justify-content: center; min-width: 44px; font-size: var(--cap); color: var(--muted); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; transition: color .25s; }
+.localnav nav a[aria-current='true'] { color: var(--text); }
+.localnav .btn { min-height: 32px; padding-inline: 14px; font-size: var(--cap); position: relative; }
+.localnav .btn::before { content: ''; position: absolute; inset: -6px 0; }
+.localnav[data-stuck] { background: color-mix(in srgb, var(--surface) 72%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(var(--nav-blur)); backdrop-filter: saturate(1.6) blur(var(--nav-blur)); border-color: var(--line); }
+.localnav .bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--page-p, 0)); }
+.localnav .toggle { display: none; }
+@media (max-width: 760px) {
+  .localnav .inner { gap: 8px; }
+  .localnav .toggle { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; }
+  .localnav .toggle::before { content: ''; width: 9px; height: 9px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-3px) rotate(45deg); transition: transform .3s var(--ease); }
+  .localnav .toggle[aria-expanded='true']::before { transform: translateY(2px) rotate(225deg); }
+  .localnav nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: flex-start; padding: 8px var(--gl) 20px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .localnav nav[data-open] { display: flex; }
+  .localnav nav a { font-size: var(--body); }
+}
+
+/* ── hero：S-02（スクロールで映像が進む） ── */
+.hero { margin-top: calc(-1 * var(--nav-h)); }
+.hero .stage { position: relative; display: grid; gap: 28px; padding-top: calc(var(--nav-h) + 28px); padding-bottom: 40px; }
+.hero .copy { position: relative; z-index: 2; }
+.hero .logo { width: 44px; height: 44px; }
+.hero h1 { font-size: var(--display); line-height: 1.05; letter-spacing: -.022em; }
+.hero .film { position: relative; }
+.hero video, .hero .film img { width: 100%; height: auto; }
+.hero .film img.end { display: none; }
+.hero .beats p { font-size: var(--title); font-weight: 600; line-height: 1.25; text-align: center; padding: 10px var(--g); text-wrap: balance; }
+.buybar { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 20px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--surface-2) 78%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font-size: var(--cap); color: var(--muted); max-width: calc(100vw - 32px); margin-inline: auto; width: fit-content; }
+.buybar .btn { min-height: 36px; padding-inline: 16px; font-size: var(--cap); flex: none; position: relative; }
+.buybar .btn::before { content: ''; position: absolute; inset: -4px 0; }
+
+/* ── highlights：S-04（問いと、横に流れる3つの答え） ── */
+.strip-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding-bottom: 22px; }
+.strip-head h2 { font-size: var(--title); }
+.scroller { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-left: var(--gl); padding-right: var(--gr); scroll-padding-inline: var(--gl); }
+.scroller::-webkit-scrollbar { display: none; }
+.scroller > * { scroll-snap-align: start; flex: none; }
+.hl-card { width: min(86vw, 1040px); aspect-ratio: 16 / 9; border-radius: var(--r-card); background: var(--surface); overflow: hidden; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: center; text-decoration: none; position: relative; }
+.hl-card .t { padding: clamp(20px, 3.4vw, 48px); display: grid; gap: 12px; align-content: center; }
+.hl-card .t strong { font-size: var(--title); line-height: 1.15; font-weight: 600; }
+.hl-card .t span.s { color: var(--muted); font-weight: 600; font-size: var(--intro); line-height: 1.3; }
+.hl-card .m { height: 100%; overflow: hidden; }
+.hl-card .m img, .hl-card .m video { width: 100%; height: 100%; object-fit: cover; transition: transform var(--hover-time) var(--ease); }
+.hl-card .m.contain { background: var(--lbg); display: grid; place-items: center; padding: 16px; }
+.hl-card .m.contain img { object-fit: contain; }
+.ctrl { display: flex; justify-content: center; align-items: center; gap: 12px; padding-top: 22px; }
+.dots { display: flex; gap: 10px; align-items: center; height: 44px; padding-inline: 18px; border-radius: var(--r-pill); background: var(--surface-2); }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--dim); cursor: pointer; position: relative; overflow: hidden; transition: width .35s var(--ease); }
+.dots button::before { content: ''; position: absolute; inset: -18px -5px; }
+.dots button[aria-current='true'] { width: 44px; }
+.dots button i { position: absolute; inset: 0; background: var(--text); transform-origin: 0 50%; transform: scaleX(0); }
+.dots button[aria-current='true'] i { transform: scaleX(1); }
+.playing .dots button[aria-current='true'] i { animation: fill var(--carousel-interval) linear forwards; }
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.arrows { display: flex; gap: 12px; justify-content: flex-end; padding-top: 22px; }
+@media (max-width: 760px) {
+  .hl-card { aspect-ratio: 4 / 5; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+}
+
+.q-head { display: grid; gap: 18px; padding-bottom: 40px; }
+.q-head .q-sub { font-size: var(--intro); font-weight: 600; line-height: 1.4; color: var(--text); }
+.q-head .intro { font-weight: 400; font-size: var(--body); line-height: 1.7; }
+
+/* ── why：S-03（4行が光り、大きい1文が出る） ── */
+.why { padding-block: var(--gap-section); text-align: center; }
+.why .lines { display: grid; gap: .5em; }
+.why .lines p, .say { font-size: var(--say); font-weight: 600; line-height: 1.36; color: var(--text); text-wrap: pretty; word-break: auto-phrase; }
+.why .word { font-size: var(--why-word); font-weight: 600; letter-spacing: -.03em; line-height: 1.08; white-space: nowrap; margin-top: 64px; }
+.say { max-width: 980px; margin-inline: auto; }
+
+/* ── zoom：S-06（Noah の画面が画面いっぱいまで） ── */
+.zoom .shot img { width: 100%; height: auto; }
+.zoom .shot { border-radius: var(--r-media); overflow: hidden; max-width: var(--content); margin-inline: auto; }
+.stats { padding-top: 56px; }
+.stats h3 { font-size: var(--title); text-align: center; padding-bottom: 36px; }
+.stats ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 24px; max-width: 900px; margin-inline: auto; text-align: center; }
+.stats li { display: grid; gap: 6px; align-content: start; }
+.stats .n { font-size: clamp(1.5rem, 4vw, 3rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.stats .l { font-size: var(--cap); color: var(--muted); }
+@media (max-width: 600px) { .stats ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── gallery：S-07 S-12（説明つきのカードが横に流れる） ── */
+.gal { padding-top: 72px; }
+.gal-card { width: min(78vw, 620px); display: grid; gap: 14px; align-content: start; }
+.gal-card.tall { width: min(62vw, 330px); }
+.gal-card .frame { aspect-ratio: 16 / 10; }
+.gal-card.tall .frame { aspect-ratio: 9 / 16; }
+.gal-card .frame img, .gal-card .frame video { width: 100%; height: 100%; object-fit: cover; transition: transform var(--hover-time) var(--ease); }
+.gal-card .frame.contain { background: var(--lbg); }
+.gal-card .frame.contain img { object-fit: contain; }
+.gal-card a.frame { display: block; }
+
+/* ── photo：S-08（Eve。写真の上で文が光る）／tabs：S-09 ── */
+.photo .bg img { width: 100%; height: auto; border-radius: var(--r-media); }
+.photo .split { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px 48px; align-items: start; padding-top: var(--gap-section); padding-bottom: 40px; }
+.photo .split .headline { margin-top: 10px; }
+.photo .split .intro { font-size: var(--body); font-weight: 400; }
+@media (max-width: 760px) { .photo .split { grid-template-columns: minmax(0, 1fr); } }
+.tabs { padding-top: 72px; display: grid; gap: 20px; justify-items: center; }
+.tabs .frame { width: 100%; max-width: 980px; background: var(--lbg); display: grid; }
+.tabs .frame > figure { grid-area: 1 / 1; transition: opacity .5s var(--ease); display: grid; place-items: center; }
+.tabs .frame > figure[hidden] { display: grid !important; opacity: 0; pointer-events: none; }
+.tabs .frame img { width: 100%; height: auto; max-height: 78svh; object-fit: contain; }
+.tablist { display: flex; gap: 6px; padding: 5px; border-radius: var(--r-pill); background: var(--surface-2); }
+.tab { min-height: 44px; padding-inline: 20px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); cursor: pointer; font-size: var(--cap); font-weight: 600; transition: background .3s, color .3s, transform .15s var(--ease); }
+.tab[aria-selected='true'] { background: var(--btn); color: var(--btn-ink); }
+.tabs .cap { max-width: var(--text-max); text-align: center; min-height: 3em; }
+
+/* ── room：S-10（mii。映像が画面いっぱい → 小さくなる） ── */
+.room .film { border-radius: var(--r-media); overflow: hidden; max-width: var(--content); margin-inline: auto; position: relative; }
+.room .film video { width: 100%; height: auto; }
+.room .under { padding-top: 20px; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.room .under .lead { font-size: var(--title); font-weight: 600; line-height: 1.3; color: var(--text); text-wrap: balance; word-break: auto-phrase; max-width: 22em; }
+.vbtn { position: absolute; right: 14px; bottom: 14px; z-index: 3; background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
+
+/* ── scrub：S-11（mii の分解。左に開く札） ── */
+.scrub .film video, .scrub .film img { width: 100%; height: auto; border-radius: var(--r-media); }
+.scrub .film img { display: none; }
+.pluslist { display: grid; gap: 10px; justify-items: start; padding-top: 24px; }
+.plus { width: fit-content; border-radius: 22px; background: color-mix(in srgb, var(--surface-2) 82%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); max-width: min(100%, 420px); overflow: hidden; }
+.plus button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px 0 8px; border: 0; background: none; cursor: pointer; font-weight: 600; font-size: var(--cap); text-align: left; }
+.plus button i { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--text); display: grid; place-items: center; font-style: normal; font-size: 1rem; line-height: 1; transition: transform .35s var(--ease); flex: none; }
+.plus[data-open] button i { transform: rotate(45deg); }
+.plus .a { width: 0; min-width: 100%; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
+.plus[data-open] { width: min(100%, 380px); } .plus[data-open] .a { grid-template-rows: 1fr; }
+.plus .a p { overflow: hidden; font-size: var(--cap); color: var(--muted); padding-inline: 18px; }
+.plus[data-open] .a p { padding-bottom: 14px; }
+
+/* ── teikibin：S-13〜S-16（定期便。頭・3枚の写真・目指す事・設計図） ── */
+.tk-lead { font-size: var(--lead); font-weight: 600; line-height: 1.5; color: var(--text); max-width: 860px; text-wrap: pretty; word-break: auto-phrase; }
+.deliver .pin { display: grid; gap: 40px; padding-top: 72px; }
+.deliver .step img { width: 100%; height: auto; border-radius: var(--r-media); }
+.deliver .step figcaption { padding: 16px var(--gl) 0; display: grid; gap: 6px; }
+.deliver .step .n { font-size: var(--cap); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.deliver .step .t { font-size: var(--title); font-weight: 600; line-height: 1.25; }
+.deliver .step { padding-inline: var(--gl); width: 100%; max-width: calc(760px + var(--gl) + var(--gr)); margin-inline: auto; }
+.deliver .step figcaption { padding-inline: 0; }
+.deliver .steps-ui { display: none; }
+.ph { display: inline-block; }
+.aim { padding-block: var(--gap-section) 0; }
+.aim .center { gap: 28px; }
+.aim .note-s { font-size: var(--body); color: var(--muted); text-wrap: balance; }
+.tk-fig { padding-top: var(--gap-section); }
+.tk-fig .fig { width: 100%; max-width: 980px; border-radius: var(--r-card); overflow: hidden; background: var(--lbg); }
+.tk-fig .fig img { width: 100%; height: auto; }
+
+/* ── bento：S-17（定期便を支える仕組みのカード） ── */
+.bento .panel { background: var(--panel); border-radius: calc(var(--r-card) + 8px); padding: clamp(20px, 4vw, 56px); max-width: var(--content); margin-inline: auto; }
+.bento .panel > h2 { font-size: var(--title); line-height: 1.2; padding-bottom: 28px; max-width: 16em; }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.tile { grid-column: span 6; position: relative; border-radius: var(--r-card); background: var(--bg); overflow: hidden; min-height: 300px; padding: 24px 24px 72px; display: grid; gap: 8px; align-content: start; text-align: left; border: 0; color: inherit; cursor: pointer; transition: transform var(--hover-time) var(--ease), background .3s; }
+.tile.w7 { grid-column: span 7; } .tile.w5 { grid-column: span 5; }
+.tile .k { font-size: var(--cap); font-weight: 600; color: var(--accent); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tile .h { font-size: var(--title); font-weight: 600; line-height: 1.18; text-wrap: balance; }
+.tile .sub { font-size: var(--body); line-height: 1.55; color: var(--muted); }
+.tile .pic { position: absolute; inset: 0; z-index: 0; }
+.tile .pic img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--hover-time) var(--ease); }
+.tile .pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.25) 55%, rgba(0,0,0,.5) 100%); }
+.tile > :not(.pic) { position: relative; z-index: 1; }
+.tile .fig { margin-top: 12px; border-radius: 14px; overflow: hidden; background: var(--lbg); }
+.tile .fig img { width: 100%; height: auto; }
+.tile .big { font-size: clamp(3rem, 9vw, 6rem); font-weight: 600; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 12px; }
+.tile .big small { font-size: .3em; letter-spacing: 0; color: var(--muted); margin-left: .3em; }
+.tile .open { position: absolute; right: 18px; bottom: 18px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-size: 1.25rem; line-height: 1; transition: transform .35s var(--ease), background .3s; }
+@media (max-width: 760px) { .tile, .tile.w7, .tile.w5 { grid-column: 1 / -1; } }
+
+dialog.sheet { border: 0; padding: 0; background: var(--surface); color: var(--text); border-radius: var(--r-card); width: min(940px, calc(100vw - 32px)); max-height: calc(100svh - 48px); overflow: auto; }
+dialog.sheet::backdrop { background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+dialog.sheet[open] { animation: sheet .5s var(--ease); }
+@keyframes sheet { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+.sheet .in { padding: clamp(22px, 5vw, 56px); display: grid; gap: 18px; }
+.sheet h3 { font-size: var(--headline); line-height: 1.08; letter-spacing: -.02em; }
+.sheet .intro { max-width: none; }
+.sheet .fig { border-radius: 16px; overflow: hidden; background: var(--lbg); }
+.sheet .fig img { width: 100%; height: auto; }
+.sheet .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sheet .pair img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; aspect-ratio: 4 / 3; }
+.sheet .x { position: sticky; top: 16px; margin: 16px 16px -60px auto; z-index: 3; }
+
+/* ── card：S-18（全体のつながり） ── */
+.os .card { max-width: 860px; margin-inline: auto; border: 1px solid var(--line); border-radius: var(--r-card); padding: clamp(28px, 6vw, 72px) clamp(20px, 5vw, 64px); }
+.os .card img.logo { width: 52px; height: 52px; }
+.os .card h2 { font-size: var(--title); line-height: 1.2; }
+.os .card .intro { font-size: var(--body); font-weight: 400; }
+.os .card .fig { margin-top: 12px; border-radius: 16px; overflow: hidden; background: var(--lbg); width: 100%; }
+
+/* ── light：S-19〜S-24（明るい面） ── */
+.light { background: var(--lbg); color: var(--ltext); margin-top: var(--gap-section); padding-block: var(--gap-section) 64px; --muted: var(--lmuted); --line: var(--lline); --surface-2: #e6e6ea; --text: var(--ltext); --accent: #1c7a3a; --btn: #111114; --btn-ink: #ffffff; --dim: #b6b6bd; }
+.light h2 { font-size: var(--title); line-height: 1.2; }
+.light .blk { padding-bottom: clamp(72px, 10vw, 128px); }
+.st-card { width: min(80vw, 330px); min-height: 330px; background: var(--lsurface); border-radius: 22px; padding: 24px; display: grid; gap: 12px; align-content: start; transition: transform var(--hover-time) var(--ease); }
+.st-card .nm { font-size: 1.25rem; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.st-card dl { margin: 0; display: grid; gap: 10px; }
+.st-card dt { font-size: var(--cap); color: var(--muted); font-weight: 600; }
+.st-card dd { margin: 2px 0 0; font-size: .9375rem; line-height: 1.5; }
+.note { max-width: var(--text-max); color: var(--muted); font-size: .9375rem; padding-top: 28px; }
+.note a, .fine a, .tl a { text-underline-offset: 3px; }
+.tl { border-top: 1px solid var(--line); margin-top: 24px; }
+.tl li { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 16px; padding: 16px 12px; border-bottom: 1px solid var(--line); border-radius: 0; transition: background .25s; }
+.tl .d { font-weight: 600; white-space: nowrap; }
+@media (max-width: 600px) { .tl li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.dir { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+.dir li { background: var(--lsurface); border-radius: 22px; padding: 22px; display: grid; gap: 6px; align-content: start; transition: transform var(--hover-time) var(--ease); }
+.dir .q { font-weight: 600; line-height: 1.35; }
+.dir .links { gap: 0 16px; }
+.dir .more { font-size: .9375rem; }
+@media (max-width: 900px) { .dir { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .dir { grid-template-columns: minmax(0, 1fr); } }
+.join-pic { border-radius: var(--join-r); overflow: hidden; aspect-ratio: 16 / 9; background: var(--surface-2); }
+.join-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.join-h { padding-top: 48px; }
+.join { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+.join li { background: var(--lsurface); border-radius: 22px; padding: 24px; display: grid; gap: 8px; align-content: start; }
+.join h3 { font-size: 1.375rem; line-height: 1.3; }
+.join p { font-size: .9375rem; line-height: 1.6; }
+@media (max-width: 760px) { .join { grid-template-columns: minmax(0, 1fr); } }
+.closing { padding-block: clamp(48px, 9vw, 120px); }
+.closing img { width: 64px; height: 64px; }
+.closing h2 { font-size: var(--display); line-height: 1.05; letter-spacing: -.022em; }
+.fine { border-top: 1px solid var(--line); padding-top: 28px; display: grid; gap: 22px; font-size: var(--cap); color: var(--muted); line-height: 1.6; }
+.fine h2 { font-size: .9375rem; color: var(--ltext); }
+.fine .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+.fine .legend li { display: flex; gap: 8px; align-items: center; }
+.fine pre { margin: 8px 0; padding: 14px 16px; background: var(--lsurface); border-radius: 12px; overflow-x: auto; font: .8125rem/1.6 var(--mono); color: var(--ltext); max-width: var(--text-max); }
+.fine code { font-family: var(--mono); }
+.fine summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.fine .links .more { font-size: var(--cap); }
+.fine a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+
+/* ── 道具：番号と動きの切り替え（README に無い物） ── */
+.tools { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 70; display: flex; gap: 8px; }
+.tools button { min-width: 44px; min-height: 44px; padding-inline: 14px; font: 600 var(--cap)/1 var(--font); color: #f3f3f5; background: rgba(28,28,31,.86); border: 1px solid rgba(255,255,255,.3); border-radius: var(--r-pill); cursor: pointer; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.tools button[aria-pressed='true'] { background: #f3f3f5; color: #0b0b0c; }
+.tools .drafts { display: flex; align-items: center; padding-inline: 14px; font: 600 var(--cap)/1 var(--font); color: #000; background: #ff7ad1; border-radius: var(--r-pill); }
+[data-show-slots] [data-slot] { outline: 1px dashed #7aa7ff; outline-offset: -1px; }
+[data-show-slots] [data-slot]::before { content: attr(data-slot) ' ' attr(data-kind); position: absolute; top: 0; left: 0; z-index: 45; padding: 2px 8px; font: 700 12px/1.6 var(--mono); color: #000; background: #7aa7ff; pointer-events: none; }
+[data-show-slots] .localnav[data-slot]::before { top: 100%; }
+[data-show-slots] [data-asset] { outline: 2px solid #ffb347; outline-offset: -2px; position: relative; }
+[data-show-slots] [data-asset]::after { content: attr(data-asset); position: absolute; top: 0; right: 0; z-index: 44; padding: 2px 8px; font: 700 12px/1.6 var(--mono); color: #000; background: #ffb347; pointer-events: none; }
+[data-show-slots] [data-draft] { outline: 1px dotted #ff7ad1; }
+/* 部品の枝番。並びを動かさないよう、位置を決めずに浮かせる。絵と映像は札を持てないので、包んでいる要素の札（data-media-part）に出す */
+[data-show-slots] [data-part]::before, [data-show-slots] [data-media-part]:not([data-asset])::before { content: attr(data-part); position: absolute; inset: auto; z-index: 43; width: auto; height: auto; padding: 0 4px; border: 0; transform: translateY(-50%); font: 700 10px/1.4 var(--mono); letter-spacing: 0; white-space: nowrap; color: #000; background: #9fe8b0; opacity: .9; pointer-events: none; }
+[data-show-slots] [data-asset][data-media-part]::after { content: attr(data-asset) ' ' attr(data-media-part); }
+[data-show-slots] [data-media-part]:not([data-asset])::before { content: attr(data-media-part); }
+[data-show-slots] .scroller { position: relative; } /* 枝番が、横に流れる箱の外へはみ出さないように */
+[data-show-slots].m .pin [data-asset]::after { top: calc(var(--nav-h) + 4px); } /* 上の帯に隠れないように */
+[data-show-slots].m .deliver .step:not(.on)::after { display: none; } /* S-14：前に出ている 1 枚の番号だけ */
+
+/* ═══════════ 動き
+   ここから下は、<script> が html に class="m" を付けた時だけ効く。
+   付かない時（JavaScript が動かない・「動き」を切った・動きを減らす設定）は、上の止まった並びで全部見える。
+   --p は <script> が書く 0〜1 の進み具合。 ═══════════ */
+.m .rv { opacity: 0; transform: translateY(var(--reveal-shift)); transition: opacity var(--reveal-time) var(--ease), transform var(--reveal-time) var(--ease); transition-delay: calc(var(--i, 0) * var(--stagger)); }
+.m .rv.in { opacity: 1; transform: none; }
+
+/* 画面に張り付く舞台 */
+.m .pinw { height: var(--len); }
+.m .pin { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+
+/* S-02 hero */
+.m .hero { --len: var(--hero-len); }
+.m .hero .stage { display: block; padding: 0; height: 100%; }
+.m .hero .film { --h: clamp(0, var(--p, 0) / .2, 1); position: absolute; inset: 0; opacity: calc(1 - clamp(0, (var(--p, 0) - .95) / .05, 1)); transform: translateY(calc((1 - var(--h)) * 17svh)) scale(calc(.74 + .26 * var(--h))); transform-origin: 50% 60%; }
+.m .hero .film video, .m .hero .film img { width: 100%; height: 100%; object-fit: cover; }
+.m .hero .film::before { content: ''; position: absolute; inset: 0 0 auto; height: 30%; z-index: 1; background: linear-gradient(180deg, #000 12%, transparent); opacity: calc(1 - clamp(0, var(--p, 0) / .22, 1)); }
+.m .hero .copy { position: absolute; inset: calc(var(--nav-h) + clamp(28px, 7svh, 72px)) 0 auto; z-index: 2; opacity: calc(1 - clamp(0, (var(--p, 0) - .04) / .16, 1)); transform: translateY(calc(var(--p, 0) * -140px)) scale(calc(1 - var(--p, 0) * .25)); }
+.m .hero .beats p { position: absolute; left: 0; right: 0; bottom: 25svh; z-index: 2; opacity: var(--o, 0); transform: translateY(calc((1 - var(--o, 0)) * 24px)); text-shadow: 0 2px 24px #000; }
+.m .hero .buybar { position: absolute; left: 16px; right: 16px; bottom: max(28px, 5svh); z-index: 3; opacity: calc(1 - clamp(0, (var(--p, 0) - .93) / .05, 1)); }
+.m .hero .hint { position: absolute; left: 0; right: 0; bottom: calc(max(28px, 5svh) + 64px); text-align: center; z-index: 2; opacity: calc(.7 - clamp(0, var(--p, 0) / .06, 1)); }
+@media (max-width: 760px) { .m .hero .buybar { bottom: 76px; } .m .hero .beats p { bottom: 30svh; } }
+.hero .hint { display: none; } .m .hero .hint { display: block; }
+
+/* S-03 why：0〜.55 で4行が1行ずつ光る。.55〜.65 で上へ薄く消え、.62〜.88 で大きい1文がぼけた大きい所から縮んで出る */
+.m .why { --len: var(--why-len); padding-block: 0; }
+.m .why .pin { display: grid; place-items: center; }
+.m .why .pin > * { grid-area: 1 / 1; }
+.m .why .lines { --out: clamp(0, (var(--p, 0) - .55) / .1, 1); transform: translateY(calc(var(--out) * -9svh)); }
+.m .why .lines p { --on: clamp(0, (var(--p, 0) - .04 - var(--k, 0) * .12) / .08, 1); opacity: calc((.26 + .74 * var(--on)) * (1 - var(--out))); transform: translateY(calc((1 - var(--on)) * 10px)); }
+.m .why .word { --a: clamp(0, (var(--p, 0) - .62) / .26, 1); margin-top: 0; opacity: clamp(0, (var(--p, 0) - .62) / .08, 1); transform: scale(calc(1.9 - .9 * var(--a))); filter: blur(calc((1 - var(--a)) * 18px)); }
+
+.m .lightup span { color: var(--dim); transition: color .35s linear; }
+.m .lightup span.on { color: var(--muted); }
+.m .lightup strong span.on, .m .lightup span.on.s { color: var(--text); }
+.m .headline.lightup span.on { color: var(--text); }
+
+/* S-06 zoom */
+.m .zoom { --len: var(--zoom-len); }
+.m .zoom .pin { display: grid; place-items: center; }
+.m .zoom .shot { --a: clamp(0, var(--p, 0) / .5, 1); --e: calc(1 - (1 - var(--a)) * (1 - var(--a))); position: absolute; inset: 0; max-width: none; border-radius: calc(var(--r-media) * (1 - var(--e)) * 1.6); transform: scale(calc(var(--zoom-from) + (1 - var(--zoom-from)) * var(--e))); opacity: calc(1 - clamp(0, (var(--p, 0) - .6) / .16, 1)); }
+.m .zoom .shot img { width: 100%; height: 100%; object-fit: cover; transform: scale(calc(1 + clamp(0, (var(--p, 0) - .5) / .3, 1) * .6)); }
+.m .zoom .stats { position: relative; z-index: 2; padding: 0 var(--g); width: 100%; opacity: clamp(0, (var(--p, 0) - .7) / .14, 1); transform: translateY(calc((1 - clamp(0, (var(--p, 0) - .7) / .14, 1)) * 40px)); }
+
+/* S-08 photo */
+.m .photo { --len: var(--photo-len); }
+.m .photo .bg { position: absolute; inset: 0; transform: translateY(calc((1 - clamp(0, var(--p, 0) / .55, 1)) * 62svh)); }
+.m .photo .bg img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.m .photo .bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.86) 0%, rgba(0,0,0,.3) 48%, rgba(0,0,0,.05) 100%); }
+.m .photo .split { position: relative; z-index: 2; padding-top: calc(var(--nav-h) + clamp(32px, 9svh, 96px)); max-width: var(--content); margin-inline: auto; }
+.m .photo .split .intro { opacity: clamp(.15, var(--p, 0) / .4, 1); color: var(--text); }
+
+/* S-10 room */
+.m .room { --len: var(--room-len); }
+.m .room .pin { display: grid; place-items: center; }
+.m .room .head { position: absolute; inset: calc(var(--nav-h) + clamp(28px, 8svh, 80px)) 0 auto; z-index: 0; opacity: calc(1 - clamp(0, var(--p, 0) / .18, 1) * .75); padding-top: 0; padding-bottom: 0; }
+.m .room .film { --up: clamp(0, var(--p, 0) / .22, 1); --dn: clamp(0, (var(--p, 0) - .5) / .36, 1); --e: calc(var(--dn) * var(--dn) * (3 - 2 * var(--dn))); position: absolute; inset: 0; z-index: 1; max-width: none; border-radius: calc(var(--r-media) * (1 - var(--up) + var(--e)) * 1.4); transform: translateY(calc((1 - var(--up)) * 64svh + var(--e) * -5svh)) scale(calc(.8 + .2 * var(--up) - (1 - var(--room-to)) * var(--e))); }
+.m .room .film video { width: 100%; height: 100%; object-fit: cover; }
+.m .room .under { position: absolute; left: 0; right: 0; bottom: max(20px, 5svh); z-index: 2; opacity: clamp(0, (var(--p, 0) - .78) / .14, 1); padding-inline: var(--g); }
+
+/* S-11 scrub */
+.m .scrub { --len: var(--scrub-len); }
+.m .scrub .film { position: absolute; inset: 0; padding: 0; }
+.m .scrub .film video { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.m .scrub .pluslist { position: absolute; left: var(--gl); top: 50%; translate: 0 -50%; z-index: 2; padding: 0; }
+.m .scrub .plus { opacity: clamp(0, (var(--p, 0) - .12 - var(--i, 0) * .07) / .1, 1); transform: translateX(calc((1 - clamp(0, (var(--p, 0) - .12 - var(--i, 0) * .07) / .1, 1)) * -28px)); }
+.m .scrub .links { position: absolute; left: 0; right: 0; bottom: max(20px, 5svh); z-index: 2; justify-content: center; opacity: clamp(0, (var(--p, 0) - .8) / .12, 1); }
+@media (max-width: 760px) { .m .scrub .pluslist { top: calc(var(--nav-h) + 20px); translate: none; } }
+
+/* S-14 deliver：3枚の写真が重なりながら入れ替わる。どれが前に出るかは <script> が .on で決める */
+.m .deliver { --len: var(--teikibin-len); }
+.m .deliver .pin { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+.m .deliver .pin::after { content: ''; grid-area: 1 / 1 / -1 / -1; z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,.2) 55%, rgba(0,0,0,.82) 100%); pointer-events: none; }
+.m .deliver .step { display: contents; }
+.m .deliver .step img { grid-area: 1 / 1 / -1 / -1; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); border-radius: 0; opacity: 0; transform: scale(calc(1.06 - .06 * var(--p, 0))); transition: opacity var(--fade-time) linear; }
+.m .deliver .step figcaption { grid-area: 3 / 1; z-index: 2; align-self: end; padding: 0 var(--gl) max(40px, 9svh); opacity: 0; transform: translateY(16px); transition: opacity var(--fade-time) linear, transform var(--fade-time) var(--ease); }
+.m .deliver .step .n { display: none; }
+.m .deliver .step .t { font-size: var(--step-t); line-height: 1.12; letter-spacing: -.02em; color: #fff; text-shadow: 0 2px 28px rgba(0,0,0,.6); max-width: 14em; text-wrap: balance; word-break: auto-phrase; }
+.m .deliver .step.on img, .m .deliver .step.on figcaption { opacity: 1; transform: none; }
+.m .deliver .step.on img { transform: scale(calc(1.06 - .06 * var(--p, 0))); }
+.m .deliver .steps-ui { grid-area: 2 / 1; z-index: 2; display: flex; gap: 14px; align-items: center; padding: 0 var(--gl) 14px; color: #fff; font-size: var(--cap); font-weight: 600; font-variant-numeric: tabular-nums; }
+.m .deliver .pips { display: flex; gap: 8px; }
+.m .deliver .pips i { width: 8px; height: 8px; border-radius: var(--r-pill); background: rgba(255,255,255,.4); transition: transform .35s var(--ease), opacity .35s; opacity: .7; }
+.m .deliver .pips i.on { background: #fff; opacity: 1; transform: scale(1.25); }
+
+/* S-15 aim：光る文 */
+.m .aim { --len: var(--aim-len); padding-block: 0; }
+.m .aim .pin { display: grid; place-items: center; }
+.m .aim .lightup span.on { color: var(--text); }
+.m .aim .note-s { opacity: clamp(0, (var(--p, 0) - .62) / .12, 1); }
+
+/* S-20 join：写真が少し大きくなる（--p は画面に入ってからの進み具合） */
+.m .join-pic { transform: scale(calc(var(--join-from) + (1 - var(--join-from)) * var(--p, 0))); }
+
+/* bento：格子のカードが小さい所から */
+.m .tile.rv { transform: scale(.94); }
+.m .tile.rv.in { transform: none; }
+
+/* ホバー（指で触る画面では効かせない） */
+@media (hover: hover) {
+  .more:hover::after { transform: translateX(4px); }
+  .localnav nav a:hover { color: var(--text); }
+  .round:not([disabled]):hover, .tile:hover .open { background: color-mix(in srgb, var(--text) 26%, var(--surface-2)); }
+  .tl li:hover { background: var(--lsurface); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .m .hl-card:hover .m img, .m .hl-card:hover .m video, .m .gal-card .frame:hover img, .m .gal-card .frame:hover video, .m .tile:hover .pic img { transform: scale(var(--hover-zoom)); }
+  .m .tile.in:hover, .m .st-card:hover, .m .dir li:hover { transform: scale(var(--hover-scale)); }
+  .m .tile:hover { background: #060607; }
+}
+
+/* 指で使う画面：カーソルを乗せる代わりに、押している間だけ動く */
+@media (hover: none) {
+  .m .hl-card .m img, .m .hl-card .m video, .m .gal-card .frame img, .m .gal-card .frame video { transition-duration: .2s; }
+  .m .hl-card:active .m img, .m .hl-card:active .m video, .m .gal-card .frame:active img, .m .gal-card .frame:active video { transform: scale(var(--hover-zoom)); }
+  .m .tile.in:active, .m .st-card.in:active, .m .dir li.in:active { transform: scale(var(--press)); transition: transform .2s var(--ease); }
+  .m .tl li:active { background: var(--lsurface); }
+  .m .localnav nav a:active { color: var(--text); }
+  .m .more:active::after { transform: translateX(4px); }
+}
+/* 動きを減らす設定・「動き」を切った時：押した時の動きも止める。形はすぐに変わる */
+:root:not(.m) *, :root:not(.m) *::before, :root:not(.m) *::after { animation: none !important; transition: none !important; }
+/* ひとりでに動く画像（data-moving）は、CSS では止まらない。<script> が作った 1 コマ目の絵に替える */
+.still { display: none; width: 100%; height: 100%; }
+:root:not(.m) img[data-moving]:has(+ .still) { display: none; }
+:root:not(.m) .still { display: block; }
+
+/* ═══════════ 箱ごとの上書き ═══════════
+   例: S-06 の画面の始まりの大きさを変える
+   [data-slot='S-06'] { --zoom-from: .4; }
+*/
+</style>
+
+<!-- ═══════════ S-01 ｜ localnav ═══════════ -->
+<div class="localnav wrap" data-slot="S-01" data-kind="localnav">
+  <div class="inner">
+    <a data-part="S-01-1" class="name" href="#top">avokado</a>
+    <nav id="localnav-links" aria-label="目次">
+      <a data-part="S-01-2" href="#why" data-draft>なぜ</a>
+      <a data-part="S-01-3" href="#noah">Noah</a>
+      <a data-part="S-01-4" href="#eve">Eve</a>
+      <a data-part="S-01-5" href="#mii">mii</a>
+      <a data-part="S-01-6" href="#teikibin" data-draft>定期便</a>
+      <a data-part="S-01-7" href="#join" data-draft>いっしょに</a>
+    </nav>
+    <button data-part="S-01-8" type="button" class="toggle" aria-expanded="false" aria-controls="localnav-links" aria-label="もっと見る" data-draft></button>
+    <a data-part="S-01-9" class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+  </div>
+  <div class="bar" aria-hidden="true"></div>
+</div>
+<!-- ═══════════ S-01 ここまで ═══════════ -->
+
+<!-- ═══════════ S-02 ｜ hero ｜ スクロールで映像が進む ═══════════ -->
+<section id="top" class="hero pinw" data-slot="S-02" data-kind="hero" data-pin>
+  <div class="pin">
+    <div class="stage">
+      <div class="copy wrap center">
+        <img data-part="S-02-1" class="logo" src="img/logo-avokado.webp" width="288" height="288" alt="avokadoのロゴ。6枚の花びらを虹色の線で描いた花">
+        <p data-part="S-02-2" class="eyebrow">avokado</p>
+        <h1 data-part="S-02-3">すべての人に、<br>一人ひとりのAgentを。</h1>
+      </div>
+      <!-- 素材 A-01：始まりの映像（今は Higgsfield の履歴の mii の動画）。スクロールでコマが進む -->
+      <div class="film" data-asset="A-01 動画 16:9">
+        <video data-part="S-02-4" data-scrub muted playsinline preload="none" poster="img/hero-scrub.webp" aria-label="黒い背景に立つmiiの本体。寄っていくと筐体が透けて、内部の基板とavokadoのロゴが見えるコンセプト映像">
+          <source src="img/hero-scrub.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="beats">
+        <p data-part="S-02-5" data-from=".3" data-to=".52" data-draft>頼んだ仕事を、最後までやるAI。それが Agent です。</p>
+        <p data-part="S-02-6" data-from=".6" data-to=".86" data-draft>好きなことに、時間を使える暮らしへ。</p>
+      </div>
+      <p data-part="S-02-7" class="hint cap" aria-hidden="true">スクロール</p>
+      <div class="buybar">
+        <span data-part="S-02-8">見るだけなら登録は要りません。</span>
+        <a data-part="S-02-9" class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ═══════════ S-02 ここまで ═══════════ -->
+
+
+
+<!-- ═══════════ S-03 ｜ why ｜ 4行が光り、大きい1文が出る ═══════════ -->
+<section id="why" class="why pinw wrap" data-slot="S-03" data-kind="why" data-pin>
+  <div class="pin">
+    <div class="lines">
+      <p data-part="S-03-1" style="--k:0">パソコンの前に、1日15時間。</p>
+      <p data-part="S-03-2" style="--k:1" data-draft>考えが進むのは、歩いている時なのに。</p>
+      <p data-part="S-03-3" style="--k:2" data-draft>いま、人が機械に合わせています。</p>
+      <p data-part="S-03-4" style="--k:3" data-draft>これが最後の形だとは、思いません。</p>
+    </div>
+    <p data-part="S-03-5" class="word">機械にならない<br>ための機械。</p>
+  </div>
+</section>
+<!-- ═══════════ S-03 ここまで ═══════════ -->
+
+<!-- ═══════════ S-04 ｜ highlights ｜ 問いと、横に流れる3つの答え ｜ README 7行 ═══════════ -->
+<section class="hl" data-slot="S-04" data-kind="highlights" style="padding-top: var(--gap-section)">
+  <div class="wrap"><div class="inner q-head">
+    <h2 data-part="S-04-1" class="headline rv" data-draft>機械のほうが、人に合わせるには。</h2>
+    <p data-part="S-04-2" class="q-sub rv" style="--i:1" data-draft>答えを、3つ作っています。</p>
+    <p data-part="S-04-3" class="intro rv" style="--i:2">avokadoは、Agentを見つけて仕事を任せる <strong>Noah</strong>、話すだけで自分のAgentを作る <strong>Eve</strong>、使っていない端末の力を持ち寄る <strong>みんなの計算</strong>、部屋で使う空間コンピューター <strong>mii</strong> を作っています。4つは、1つのアカウントと共通の基盤 RockstarOS でつながります。</p>
+  </div></div>
+  <div class="scroller rv" data-carousel="auto" tabindex="0" aria-label="3つの答え">
+    <a class="hl-card" href="#noah">
+      <span class="t"><span data-part="S-04-4" class="badge" data-state="live" style="width:fit-content">公開中</span><strong data-part="S-04-5">Noah</strong><span data-part="S-04-6" class="s">見つけて、頼む</span></span>
+      <span class="m" data-asset="A-02"><img data-part="S-04-7" data-moving src="img/noah-home.webp" width="920" height="576" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの動く表紙が5列に並ぶ"></span>
+    </a>
+    <a class="hl-card" href="#eve">
+      <span class="t"><span data-part="S-04-8" class="badge" data-state="live" style="width:fit-content">公開中</span><strong data-part="S-04-9">Eve</strong><span data-part="S-04-10" class="s">話して、作る</span></span>
+      <span class="m" data-asset="A-03"><img data-part="S-04-11" src="img/agent-paint.webp" width="1400" height="1876" loading="lazy" alt="木の机でノートPCに向かう小さな木のロボットと、手前で野菜の絵を描く人の手"></span>
+    </a>
+    <a class="hl-card" href="#mii">
+      <span class="t"><span data-part="S-04-12" class="badge" style="width:fit-content">設計中</span><strong data-part="S-04-13">mii</strong><span data-part="S-04-14" class="s">部屋で使う</span></span>
+      <span class="m" data-asset="A-05"><video data-part="S-04-15" muted loop playsinline preload="none" poster="img/mii-gesture.webp" data-auto aria-label="机に立つmiiの横で、指先が空中の小さな画面をつまむコンセプト映像"><source src="img/mii-gesture.mp4" type="video/mp4"></video></span>
+    </a>
+  </div>
+  <div class="ctrl">
+    <div class="dots" role="tablist" aria-label="カードを選ぶ"></div>
+    <button class="round" type="button" data-play aria-label="一時停止">❚❚</button>
+  </div>
+</section>
+<!-- ═══════════ S-04 ここまで ═══════════ -->
+
+<!-- ═══════════ S-05 ｜ chapter ｜ Noah ｜ README 27〜33行 ═══════════ -->
+<div id="noah" class="wrap chapter-head" data-slot="S-05" data-kind="chapter" style="position:relative">
+  <div class="inner center">
+    <p data-part="S-05-1" class="eyebrow rv">Noah <span data-part="S-05-2" class="badge" data-state="live">公開中</span></p>
+    <h2 data-part="S-05-3" class="headline rv" style="--i:1">Agentを見つけて、<br>仕事を任せる。</h2>
+    <p data-part="S-05-4" class="intro rv" style="--i:2">公開されているAgentを、1つの一覧に集めたストアです。動く表紙を見て選び、送り先と条件を確かめてから仕事を頼みます。スマホでもPCでもブラウザだけで使えて、見るだけなら登録は要りません。</p>
+    <p class="links rv" style="--i:3">
+      <a data-part="S-05-5" class="more" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+      <a data-part="S-05-6" class="more" href="https://avoado.si/noah/guides/how-to-use-noah" target="_blank" rel="noopener">使い方ガイド</a>
+      <a data-part="S-05-7" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah.md" target="_blank" rel="noopener">くわしい記録</a>
+    </p>
+  </div>
+</div>
+<!-- ═══════════ S-05 ここまで ═══════════ -->
+
+<!-- ═══════════ S-06 ｜ zoom ｜ Noah の画面 ═══════════ -->
+<section class="zoom pinw" data-slot="S-06" data-kind="zoom" data-pin>
+  <div class="pin wrap">
+    <!-- 素材 A-06：Noah の実画面。小さい所から画面いっぱいまで大きくなる -->
+    <figure class="shot" data-asset="A-06 16:10"><img data-part="S-06-1" src="img/noah-home-still.webp" width="1600" height="1000" loading="lazy" alt="PCで開いたNoahのホーム。黒い画面に、Agentの表紙が5列に並ぶ"></figure>
+    <div class="stats">
+      <h3 data-part="S-06-2">今できること</h3>
+      <ul>
+        <li><span data-part="S-06-3" class="n">6言語</span><span data-part="S-06-4" class="l">画面の言語</span></li>
+        <li><span data-part="S-06-5" class="n">登録なし</span><span data-part="S-06-6" class="l">見るだけなら</span></li>
+        <li><span data-part="S-06-7" class="n">ブラウザだけ</span><span data-part="S-06-8" class="l">スマホでもPCでも</span></li>
+        <li><span data-part="S-06-9" class="n">検索</span><span data-part="S-06-10" class="l">Agentの詳細</span></li>
+        <li><span data-part="S-06-11" class="n">接続・依頼</span><span data-part="S-06-12" class="l">送り先と条件を確かめてから</span></li>
+        <li><span data-part="S-06-13" class="n">成果</span><span data-part="S-06-14" class="l">保存と再表示</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+<p data-part="S-06-15" class="cap wrap" style="text-align:center; padding-top: 18px">PCで開いたNoahのホーム（2026年12月の実画面）。</p>
+<!-- ═══════════ S-06 ここまで ═══════════ -->
+
+<!-- ═══════════ S-07 ｜ gallery ｜ Noah ｜ README 35〜52行 ═══════════ -->
+<section class="gal" data-slot="S-07" data-kind="gallery">
+  <div class="scroller" data-carousel tabindex="0" aria-label="Noahの画面">
+    <figure class="gal-card rv">
+      <div class="frame contain" data-asset="A-07"><img data-part="S-07-1" src="img/noah-phone-3up.webp" width="1600" height="1039" loading="lazy" alt="スマホ幅のNoahの3画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細"></div>
+      <figcaption data-part="S-07-2" class="cap"><strong>名前を知らなくても、困りごとから選べる。</strong>困っている事を書くか話すと、合う道具と、自分でやるより得かどうかを出します。選んだAgentの画面で、用途・料金・実行する場所を確かめてから頼みます。<br>スマホ幅の実画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細。
+        <span class="links"><a data-part="S-07-3" class="more" href="https://avoado.si/noah/pain" target="_blank" rel="noopener">困りごとから選ぶ</a><a data-part="S-07-4" class="more" href="https://avoado.si/noah/agents/verified" target="_blank" rel="noopener">本体を確認したAgentの一覧</a></span></figcaption>
+    </figure>
+    <figure class="gal-card rv" style="--i:1">
+      <div class="frame" data-asset="A-08"><img data-part="S-07-5" src="img/noah-portfolio.webp" width="1280" height="720" loading="lazy" alt="Noahのプロフィール。PORTFOLIOの大きな文字に人物の影が重なる"></div>
+      <figcaption data-part="S-07-6" class="cap"><strong>作った人の場所と、使った量。</strong>作ったAgentはポートフォリオに並び、1つのリンクで人に見せられます。<br>プロフィールは、作品を並べるポートフォリオ。</figcaption>
+    </figure>
+    <figure class="gal-card rv" style="--i:2">
+      <div class="frame" data-asset="A-09"><img data-part="S-07-7" src="img/noah-usage.webp" width="1280" height="720" loading="lazy" alt="Noahの利用状況。今日の無料クラウドの残りと、つなげるAgentの残りを円で示す"></div>
+      <figcaption data-part="S-07-8" class="cap">どのAgentをどのくらい使ったかは、利用状況でいつでも確かめられます。<br>残りの枠を円で示す、利用状況の画面。</figcaption>
+    </figure>
+    <figure class="gal-card tall rv">
+      <div class="frame" data-asset="A-20 縦 9:16"><video data-part="S-07-9" muted loop playsinline preload="none" poster="img/noah-phone.webp" data-auto aria-label="スマホでNoahを開き、Agentの条件と作り手を確かめる紹介映像"><source src="img/noah-phone.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-07-10" class="cap" data-draft>見つけて、頼む。</figcaption>
+    </figure>
+    <figure class="gal-card tall rv">
+      <div class="frame" data-asset="A-21 縦 9:16"><video data-part="S-07-11" muted loop playsinline preload="none" poster="img/noah-mac.webp" data-auto aria-label="自分のMacをNoahにつなぎ、Agentを動かす紹介映像"><source src="img/noah-mac.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-07-12" class="cap">自分のMacでAgentを動かす。<span class="links"><a data-part="S-07-13" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mac.md" target="_blank" rel="noopener">Macで動かす</a></span></figcaption>
+    </figure>
+  </div>
+  <div class="wrap"><div class="inner arrows"><button class="round" type="button" data-prev aria-label="前へ">‹</button><button class="round" type="button" data-next aria-label="次へ">›</button></div></div>
+</section>
+<!-- ═══════════ S-07 ここまで ═══════════ -->
+
+<!-- ═══════════ S-08 ｜ photo ｜ Eve ｜ README 55〜57行 ═══════════ -->
+<section id="eve" class="photo pinw" data-slot="S-08" data-kind="photo" data-pin style="margin-top: var(--gap-section)">
+  <div class="pin">
+    <!-- 素材 A-10：Eve の章の大きい絵（今は Higgsfield の履歴の、木のロボットの絵） -->
+    <div class="bg wrap" data-asset="A-10"><img data-part="S-08-1" src="img/agent-robot.webp" width="1400" height="1400" loading="lazy" alt="夜の書斎で、ランプの下の机に座ってノートPCに向かう木のロボット"></div>
+    <div class="split wrap">
+      <div>
+        <p data-part="S-08-2" class="eyebrow">Eve <span data-part="S-08-3" class="badge" data-state="live">公開中</span></p>
+        <h2 data-part="S-08-4" class="headline lightup" data-light-from=".02" data-light-to=".4">話すだけで、<br>自分のAgentを作る。</h2>
+      </div>
+      <p data-part="S-08-5" class="intro">作りたい仕事を、話すか書くだけです。Eveが「どのAgentが何を受け取り、次に何を渡すか」を設計し、自分用のAgentにします。できたAgentは、同じ画面からNoahへの掲載を申請できます。</p>
+    </div>
+  </div>
+</section>
+<!-- ═══════════ S-08 ここまで ═══════════ -->
+
+<!-- ═══════════ S-09 ｜ tabs ｜ Eve ｜ README 59〜69行 ═══════════ -->
+<section class="tabs wrap" data-slot="S-09" data-kind="tabs">
+  <div class="frame rv" data-asset="A-11">
+    <figure id="tp-ask"><img data-part="S-09-1" src="img/eve-ask.webp" width="1600" height="900" loading="lazy" alt="Eveの相談画面。ドット絵のトラの下に「what do u want？」と入力欄、相談の例が並ぶ"></figure>
+    <figure id="tp-lineage" hidden><img data-part="S-09-2" src="img/eve-lineage.webp" width="1600" height="1535" loading="lazy" alt="組み合わせ例の家系図。親にあたる元の組み合わせと部品のAgentが並び、その下に「このAgent」と版の流れ、子、孫が続く"></figure>
+  </div>
+  <div class="tablist" role="tablist" aria-label="Eveの画面">
+    <button data-part="S-09-3" class="tab" role="tab" type="button" aria-selected="true" aria-controls="tp-ask" data-cap="c-ask" data-draft>相談</button>
+    <button data-part="S-09-4" class="tab" role="tab" type="button" aria-selected="false" aria-controls="tp-lineage" data-cap="c-lineage" data-draft>家系図</button>
+  </div>
+  <p data-part="S-09-5" class="cap" id="c-ask">Eveの相談画面。入力欄の下に、相談の例が並びます。</p>
+  <p data-part="S-09-6" class="cap" id="c-lineage" hidden><strong>Agentをつなげて、1つの仕事を最後まで。</strong>Eveは、複数のAgentを工程としてつなげます。組み合わせには家系図が付き、どのAgentから能力を受け継いだかを辿れます。<br>組み合わせ例の家系図。元にした組み合わせと部品から、能力を受け継ぎます。</p>
+  <p class="links" style="justify-content:center">
+    <a data-part="S-09-7" class="more" href="https://avoado.si/noah/engineering" target="_blank" rel="noopener">Eveに相談する</a>
+    <a data-part="S-09-8" class="more" href="https://avoado.si/noah/guides/eve-workshop" target="_blank" rel="noopener">EveでAgentを作るガイド</a>
+    <a data-part="S-09-9" class="more" href="https://avoado.si/noah/engineering/combinations" target="_blank" rel="noopener">組み合わせ例</a>
+    <a data-part="S-09-10" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/services/agent-engineering-rules.md#9-系統と分け前" target="_blank" rel="noopener">系統の決まり</a>
+    <a data-part="S-09-11" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/eve.md" target="_blank" rel="noopener">くわしい記録</a>
+  </p>
+</section>
+<!-- ═══════════ S-09 ここまで ═══════════ -->
+
+<!-- ═══════════ S-10 ｜ room ｜ mii ｜ README 99〜105行 ═══════════ -->
+<section id="mii" class="room pinw" data-slot="S-10" data-kind="room" data-pin style="margin-top: var(--gap-section)">
+  <div class="pin">
+    <div class="head wrap chapter-head"><div class="inner center">
+      <p data-part="S-10-1" class="eyebrow">mii <span data-part="S-10-2" class="badge">設計中</span></p>
+      <h2 data-part="S-10-3" class="headline">部屋がコンピューターになる。</h2>
+      <p data-part="S-10-4" class="intro">部屋そのものをコンピューターにする端末です。四方向のTowerが声と手の動きを受け取り、別体のHubがまとめて、部屋に成果を映します。</p>
+    </div></div>
+    <!-- 素材 A-15：mii を部屋で使う映像。画面いっぱいから、角の丸い枠へ小さくなる -->
+    <div class="film" data-asset="A-15 動画 16:9">
+      <video data-part="S-10-5" muted loop playsinline preload="none" poster="img/mii-room.webp" data-auto aria-label="木の壁の部屋で、机の上のmiiから光の粒が広がり、壁に建物の映像が並ぶコンセプト映像"><source src="img/mii-room.mp4" type="video/mp4"></video>
+      <button class="round vbtn" type="button" data-vtoggle aria-label="一時停止">❚❚</button>
+    </div>
+    <div class="under">
+      <p data-part="S-10-6" class="lead" data-draft>目指しているのは、画面の前に戻らなくていい暮らしです。</p>
+      <p data-part="S-10-7" class="cap">外観と内部構造を描いたコンセプト映像。</p>
+    </div>
+  </div>
+</section>
+<!-- ═══════════ S-10 ここまで ═══════════ -->
+
+<!-- ═══════════ S-11 ｜ scrub ｜ mii の中身 ｜ README 101行・138行 ═══════════ -->
+<section class="scrub pinw" data-slot="S-11" data-kind="scrub" data-pin>
+  <div class="pin">
+    <!-- 素材 A-22：mii の分解の映像。スクロールでコマが進む -->
+    <div class="film wrap" data-asset="A-22 動画 16:9">
+      <video data-part="S-11-1" data-scrub muted playsinline preload="none" poster="img/mii-scrub.webp" aria-label="黒い背景に立つmiiの本体が上下に分かれ、レンズと基板の層が現れるコンセプト映像"><source src="img/mii-scrub.mp4" type="video/mp4"></video>
+    </div>
+    <div class="pluslist wrap">
+      <div class="plus" style="--i:0"><button data-part="S-11-2" type="button" aria-expanded="false"><i>+</i>TowerとHub</button><div class="a"><p data-part="S-11-3">四方向のTowerが声と手の動きを受け取り、別体のHubがまとめて、部屋に成果を映します。</p></div></div>
+      <div class="plus" style="--i:1"><button data-part="S-11-4" type="button" aria-expanded="false"><i>+</i>R5</button><div class="a"><p data-part="S-11-5">今はR5を現行設計として試作中で、販売と予約は受け付けていません。</p></div></div>
+      <div class="plus" style="--i:2"><button data-part="S-11-6" type="button" aria-expanded="false"><i>+</i>価格と発売日</button><div class="a"><p data-part="S-11-7">miiの販売・予約は受け付けておらず、価格と発売日は未定です。</p></div></div>
+    </div>
+    <p class="links wrap">
+      <a data-part="S-11-8" class="more" href="https://avocadomini.si" target="_blank" rel="noopener">公式サイト</a>
+      <a data-part="S-11-9" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/01-mii.md" target="_blank" rel="noopener">miiの構造</a>
+      <a data-part="S-11-10" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/avocado-mini-r5/README.md" target="_blank" rel="noopener">R5設計</a>
+      <a data-part="S-11-11" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mii.md" target="_blank" rel="noopener">くわしい記録</a>
+    </p>
+  </div>
+</section>
+<!-- ═══════════ S-11 ここまで ═══════════ -->
+
+<!-- ═══════════ S-12 ｜ gallery ｜ mii ｜ README 107〜112行 ═══════════ -->
+<section class="gal" data-slot="S-12" data-kind="gallery">
+  <div class="scroller" data-carousel tabindex="0" aria-label="miiのコンセプト映像">
+    <figure class="gal-card rv">
+      <a class="frame" data-asset="A-16" href="https://avocadomini.si/#quick-scenes" target="_blank" rel="noopener"><img data-part="S-12-1" data-moving src="img/mii-kitchen.webp" width="800" height="440" loading="lazy" alt="キッチンで調理を続けながら、手元の横にあるタイマーを確認するコンセプト映像"></a>
+      <figcaption data-part="S-12-2" class="cap">料理の手を止めずに、残り時間を確かめる（コンセプト映像）。</figcaption>
+    </figure>
+    <figure class="gal-card rv" style="--i:1">
+      <a class="frame" data-asset="A-17" href="https://avocadomini.si/#product-details" target="_blank" rel="noopener"><img data-part="S-12-3" src="img/mii-sensor-detail.webp" width="1672" height="941" loading="lazy" alt="miiのセンサー部の接写。黒い帯の中にレンズが並び、上下を銀色の筐体が挟んでいる"></a>
+      <figcaption data-part="S-12-4" class="cap">Tower上部のセンサー帯のデザイン案。</figcaption>
+    </figure>
+    <figure class="gal-card rv" style="--i:2">
+      <div class="frame" data-asset="A-23"><video data-part="S-12-5" muted loop playsinline preload="none" poster="img/mii-studio.webp" data-auto aria-label="部屋の壁いっぱいに建物の写真の画面が浮かび、人が手で選ぶコンセプト映像"><source src="img/mii-studio.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-6" class="cap" data-draft>部屋に成果を映す（コンセプト映像）。</figcaption>
+    </figure>
+    <figure class="gal-card rv">
+      <div class="frame" data-asset="A-24"><video data-part="S-12-7" muted loop playsinline preload="none" poster="img/mii-desk.webp" data-auto aria-label="窓辺の机に置いたmiiの横で、ノートに書きながら空中の小さな画面に触れるコンセプト映像"><source src="img/mii-desk.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-8" class="cap" data-draft>声と手の動きを受け取る（コンセプト映像）。</figcaption>
+    </figure>
+    <figure class="gal-card rv">
+      <div class="frame" data-asset="A-25"><video data-part="S-12-9" muted loop playsinline preload="none" poster="img/mii-hand.webp" data-auto aria-label="白い台の上で、手がmiiの本体を持ち上げてドックから外すコンセプト映像"><source src="img/mii-hand.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-10" class="cap" data-draft>円形のドックに載ったmiiの本体（コンセプト映像）。</figcaption>
+    </figure>
+    <figure class="gal-card rv">
+      <div class="frame" data-asset="A-26"><video data-part="S-12-11" muted loop playsinline preload="none" poster="img/mii-counter.webp" data-auto aria-label="明るい居間のカウンターに置かれた、背の低いmiiの本体のコンセプト映像"><source src="img/mii-counter.mp4" type="video/mp4"></video></div>
+      <figcaption data-part="S-12-12" class="cap" data-draft>部屋で使う（コンセプト映像）。</figcaption>
+    </figure>
+  </div>
+  <div class="wrap"><div class="inner arrows"><button class="round" type="button" data-prev aria-label="前へ">‹</button><button class="round" type="button" data-next aria-label="次へ">›</button></div></div>
+</section>
+<!-- ═══════════ S-12 ここまで ═══════════ -->
+
+
+<!-- ═══════════ S-13 ｜ chapter ｜ 定期便 ｜ README 72〜96行 ═══════════ -->
+<div id="teikibin" class="wrap chapter-head" data-slot="S-13" data-kind="chapter" style="position:relative; margin-top: var(--gap-section)">
+  <div class="inner center">
+    <p data-part="S-13-1" class="eyebrow rv" id="sharing">定期便 <span data-part="S-13-2" class="badge">設計中</span></p>
+    <h2 data-part="S-13-3" class="headline rv" style="--i:1" data-draft>Agentが働いた分を、暮らしに届ける。</h2>
+    <p data-part="S-13-4" class="tk-lead rv" style="--i:2">Agentが外の仕事で稼いだお金を、Agentを作った人、計算や確認で支えた人、使う人に分ける設計です。使う人の分は、暮らしに必要な物が届く「定期便」で受け取る形を目指しています。</p>
+  </div>
+</div>
+<!-- ═══════════ S-13 ここまで ═══════════ -->
+
+<!-- ═══════════ S-14 ｜ deliver ｜ 3枚の写真が切り替わる ═══════════ -->
+<section class="deliver pinw" data-slot="S-14" data-kind="crossfade" data-pin data-steps>
+  <div class="pin">
+    <figure class="step on" style="--pos: 60% 62%" data-asset="A-27"><img data-part="S-14-1" src="img/farm-crate.webp" width="1400" height="1876" loading="lazy" alt="朝の畑で、野菜の入った木箱を両手で抱える人"><figcaption><span data-part="S-14-2" class="n">1／3</span><span data-part="S-14-3" class="t" data-draft><span class="ph">畑で、</span><span class="ph">作る人がいる。</span></span></figcaption></figure>
+    <figure class="step" style="--pos: 50% 55%" data-asset="A-29"><img data-part="S-14-4" src="img/box-veg.webp" width="1400" height="1876" loading="lazy" alt="縁側に置かれた、野菜と卵と布袋の入った段ボール箱"><figcaption><span data-part="S-14-5" class="n">2／3</span><span data-part="S-14-6" class="t" data-draft><span class="ph">箱に詰める。</span><span class="ph">中身は、おまかせ。</span></span></figcaption></figure>
+    <figure class="step" style="--pos: 68% 42%" data-asset="A-30"><img data-part="S-14-7" src="img/box-hand.webp" width="1400" height="1876" loading="lazy" alt="玄関先で、野菜の箱と風呂敷包みを手渡す手"><figcaption><span data-part="S-14-8" class="n">3／3</span><span data-part="S-14-9" class="t" data-draft><span class="ph">置いていくのではなく、</span><span class="ph">手渡す。</span></span></figcaption></figure>
+    <div class="steps-ui" aria-hidden="true"><span class="cnt">1／3</span><span class="pips"><i class="on"></i><i></i><i></i></span></div>
+  </div>
+</section>
+<!-- ═══════════ S-14 ここまで ═══════════ -->
+
+<!-- ═══════════ S-15 ｜ glow ｜ 目指す事 ═══════════ -->
+<section class="aim pinw wrap" data-slot="S-15" data-kind="glow" data-pin>
+  <div class="pin">
+    <div class="inner center">
+      <p data-part="S-15-1" class="say lightup" data-light-from=".08" data-light-to=".6" data-draft>少子高齢化の社会で、年金のように受け取れる仕組みを作りたい。若い人が支える負担を、減らしたい。</p>
+      <p data-part="S-15-2" class="note-s" data-draft><span class="ph">いまは設計と試作の段階で、</span><span class="ph">まだ使えません。</span></p>
+    </div>
+  </div>
+</section>
+<!-- ═══════════ S-15 ここまで ═══════════ -->
+
+<!-- ═══════════ S-16 ｜ figure ｜ 定期便の設計図 ═══════════ -->
+<section class="tk-fig wrap" data-slot="S-16" data-kind="figure">
+  <div class="inner center">
+    <div class="fig rv" data-asset="A-31"><img data-part="S-16-1" src="img/figure-sharing.webp" width="2000" height="1000" loading="lazy" alt="稼ぎを分け合う流れの図。1 Agentが外の仕事を受ける、2 月ごとに締める。その先は、作った人へ、支えた人へ、使う人へ（定期便）の3つに分かれる"></div>
+    <p data-part="S-16-2" class="cap rv">お金と物の流れの設計図。金額・割合・始める時期は確定前です。</p>
+    <p class="links rv"><a data-part="S-16-3" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/eve-distribution-and-rewards.md" target="_blank" rel="noopener">報酬と定期便の設計</a><a data-part="S-16-4" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/05-business.md" target="_blank" rel="noopener">事業の設計</a></p>
+  </div>
+</section>
+<!-- ═══════════ S-16 ここまで ═══════════ -->
+
+<!-- ═══════════ S-17 ｜ bento ｜ 定期便を支える仕組み ｜ README 72〜96行 ═══════════ -->
+<section class="bento wrap" data-slot="S-17" data-kind="bento" style="margin-top: var(--gap-section)">
+  <div class="panel">
+    <h2 data-part="S-17-1" class="rv" data-draft>定期便を支える仕組み</h2>
+    <div class="grid">
+      <button class="tile w7 rv" id="compute" type="button" data-open="d-compute">
+        <span data-part="S-17-2" class="k">みんなの計算 <span data-part="S-17-3" class="badge">試行中</span></span>
+        <span data-part="S-17-4" class="h">使っていない端末の力を持ち寄る</span>
+        <span data-part="S-17-5" class="sub" data-draft>使っていない間のスマホやPCが、誰かの仕事を進める。</span>
+        <span class="fig" data-asset="A-12"><img data-part="S-17-6" src="img/figure-compute.webp" width="2000" height="1000" loading="lazy" alt="みんなの計算の仕組みの図。1 持ち寄る、2 分けて配る、3 確かめる、4 計算枠が入る。計算枠の使い道は、自分の仕事に使う、人に送る、みんなのタンクに入れる"></span>
+        <span class="open" aria-hidden="true">+</span>
+      </button>
+      <button class="tile w5 rv" id="esim" type="button" data-open="d-esim" style="--i:1">
+        <span data-part="S-17-7" class="k">eSIM <span data-part="S-17-8" class="badge">設計中</span></span>
+        <span data-part="S-17-9" class="h">続けて使うための鍵</span>
+        <span data-part="S-17-10" class="big">月<span data-part="S-17-11" data-count="800">800</span>円<small>（予定）</small></span>
+        <span class="open" aria-hidden="true">+</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<dialog class="sheet" id="d-compute" aria-labelledby="dh-compute">
+  <button class="round x" type="button" data-close aria-label="閉じる">×</button>
+  <div class="in">
+    <p data-part="S-17-12" class="eyebrow">みんなの計算 <span data-part="S-17-13" class="badge">試行中</span></p>
+    <h3 data-part="S-17-14" id="dh-compute">使っていない端末の力を持ち寄る</h3>
+    <p data-part="S-17-15" class="intro">スマホやPCが使われていない間の計算の力を持ち寄り、Agentの仕事に使う仕組みです。持ち主の違う2台の結果が一致した分だけを合格にし、計算した人に「計算枠」が入ります。使わなかった計算枠は、人に送れます。</p>
+    <div class="fig"><img data-part="S-17-16" src="img/figure-compute.webp" width="2000" height="1000" loading="lazy" alt="みんなの計算の仕組みの図"></div>
+    <p data-part="S-17-17" class="cap">仕組みの図。今は、試行に参加している人だけに開いています。</p>
+    <p class="links"><a data-part="S-17-18" class="more" href="https://avoado.si/noah/terms/compute-sharing" target="_blank" rel="noopener">参加の規約</a><a data-part="S-17-19" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/compute-pool-design.md" target="_blank" rel="noopener">設計書</a><a data-part="S-17-20" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/compute.md" target="_blank" rel="noopener">くわしい記録</a></p>
+  </div>
+</dialog>
+<dialog class="sheet" id="d-esim" aria-labelledby="dh-esim">
+  <button class="round x" type="button" data-close aria-label="閉じる">×</button>
+  <div class="in">
+    <p data-part="S-17-21" class="eyebrow">eSIM <span data-part="S-17-22" class="badge">設計中</span></p>
+    <h3 data-part="S-17-23" id="dh-esim">続けて使うための鍵</h3>
+    <p data-part="S-17-24" class="intro">Noahは、今のWi-FiやSIMのままで使えます。専用のeSIMは、続けて使う人の本人確認と、自分専用のクラウドへの入口にする予定です。月800円を予定していて、今は申し込みを受け付けていません。</p>
+    <a class="fig" href="https://avoado.si/noah/esim" target="_blank" rel="noopener"><img data-part="S-17-25" src="img/esim-plan.webp" width="1600" height="338" loading="lazy" alt="公開サイトのeSIMの案内。「継続利用のeSIM 月800円（予定）」と「提供準備中」の表示"></a>
+    <p data-part="S-17-26" class="cap">公開サイトの案内（提供準備中）。</p>
+    <p class="links"><a data-part="S-17-27" class="more" href="https://avoado.si/noah/esim" target="_blank" rel="noopener">eSIMの利用案内</a><a data-part="S-17-28" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/03-esim.md" target="_blank" rel="noopener">eSIMの設計</a><a data-part="S-17-29" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/esim.md" target="_blank" rel="noopener">くわしい記録</a></p>
+  </div>
+</dialog>
+<!-- ═══════════ S-17 ここまで ═══════════ -->
+
+<!-- ═══════════ S-18 ｜ card ｜ 全体のつながり ｜ README 115〜121行 ═══════════ -->
+<section id="architecture" class="os wrap" data-slot="S-18" data-kind="card" style="margin-top: var(--gap-section)">
+  <div class="card center rv">
+    <img data-part="S-18-1" class="logo" src="img/logo-avokado.webp" width="288" height="288" loading="lazy" alt="">
+    <p data-part="S-18-2" class="eyebrow">RockstarOS</p>
+    <h2 data-part="S-18-3">全体のつながり</h2>
+    <p data-part="S-18-4" class="intro">1つのアカウントに、権限・予算・仕事・成果が結び付きます。だから、スマホで頼んだ仕事の続きを、PCやmiiで開けます。この共通の基盤が RockstarOS です。</p>
+    <div class="fig" data-asset="A-18"><img data-part="S-18-5" src="img/figure-architecture.webp" width="2000" height="1000" loading="lazy" alt="全体のつながりの図。入口のNoah・Eve・mii（設計中）から、共通の基盤 RockstarOS（本人・権限・予算・成果の保存）を通り、仕事が動く場所のNoahのクラウド・提供元のサービス・みんなの計算（試行中）へつながる"></div>
+    <p data-part="S-18-6" class="cap">つながりの図。点線の枠は、設計中・試行中の物です。</p>
+    <p class="links"><a data-part="S-18-7" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/00-overview.md" target="_blank" rel="noopener">全体の設計</a><a data-part="S-18-8" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/02-rockstaros.md" target="_blank" rel="noopener">RockstarOSの設計</a><a data-part="S-18-9" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/rockstaros.md" target="_blank" rel="noopener">くわしい記録</a></p>
+  </div>
+</section>
+<!-- ═══════════ S-18 ここまで ═══════════ -->
+
+<div class="light">
+<!-- ═══════════ S-19 ｜ status ｜ README 124〜138行 ═══════════ -->
+<section id="status" class="blk" data-slot="S-19" data-kind="status">
+  <div class="wrap"><div class="inner strip-head rv" style="align-items:start; flex-direction:column; gap:8px">
+    <h2 data-part="S-19-1">今どこまで動くか</h2>
+    <p data-part="S-19-2" class="note" style="padding-top:0">2026年12月8日に、公開サイトとリポジトリで確かめた状態です。</p>
+  </div></div>
+  <div class="scroller" data-carousel tabindex="0" aria-label="製品ごとの状態">
+    <article class="st-card rv"><p data-part="S-19-3" class="nm">Noah <span data-part="S-19-4" class="badge" data-state="live">公開中</span></p><dl><div><dt data-part="S-19-5">今できること</dt><dd data-part="S-19-6">検索、Agentの詳細、接続、依頼、成果の保存と再表示。画面は6言語</dd></div><div><dt data-part="S-19-7">次に確かめること</dt><dd data-part="S-19-8">初めての人が、検索から自分の成果までたどり着けるか</dd></div></dl></article>
+    <article class="st-card rv" style="--i:1"><p data-part="S-19-9" class="nm">Eve <span data-part="S-19-10" class="badge" data-state="live">公開中</span></p><dl><div><dt data-part="S-19-11">今できること</dt><dd data-part="S-19-12">相談から設計案を作り、自分用のAgentとして保存。Noahへの掲載の申請</dd></div><div><dt data-part="S-19-13">次に確かめること</dt><dd data-part="S-19-14">組み合わせを、目的の成果まで実行して検収する</dd></div></dl></article>
+    <article class="st-card rv" style="--i:2"><p data-part="S-19-15" class="nm">みんなの計算 <span data-part="S-19-16" class="badge">試行中</span></p><dl><div><dt data-part="S-19-17">今できること</dt><dd data-part="S-19-18">試行の人が端末を登録し、計算を引き受けて計算枠を受け取る。Androidの参加アプリを試験中</dd></div><div><dt data-part="S-19-19">次に確かめること</dt><dd data-part="S-19-20">実機での受入と、一般向けの開始</dd></div></dl></article>
+    <article class="st-card rv" style="--i:3"><p data-part="S-19-21" class="nm">RockstarOS <span data-part="S-19-22" class="badge">試行中</span></p><dl><div><dt data-part="S-19-23">今できること</dt><dd data-part="S-19-24">開発者向けの試作版。Webには、会話・仕事・成果の共通の保存がある</dd></div><div><dt data-part="S-19-25">次に確かめること</dt><dd data-part="S-19-26">端末を替えた時の、仕事の再開</dd></div></dl></article>
+    <article class="st-card rv"><p data-part="S-19-27" class="nm">稼ぎの分配・定期便 <span data-part="S-19-28" class="badge">設計中</span></p><dl><div><dt data-part="S-19-29">今できること</dt><dd data-part="S-19-30">仕事ごとの収益明細の画面と、分配の計算</dd></div><div><dt data-part="S-19-31">次に確かめること</dt><dd data-part="S-19-32">実際に入金された仕事で、金額と取り分を照合する</dd></div></dl></article>
+    <article class="st-card rv"><p data-part="S-19-33" class="nm">eSIM <span data-part="S-19-34" class="badge">設計中</span></p><dl><div><dt data-part="S-19-35">今できること</dt><dd data-part="S-19-36">模擬の回線で、申込から成果の受け取りまでを確認</dd></div><div><dt data-part="S-19-37">次に確かめること</dt><dd data-part="S-19-38">事業者の実回線を発行し、iPhone・Androidで開通から請求まで確かめる</dd></div></dl></article>
+    <article class="st-card rv"><p data-part="S-19-39" class="nm">mii <span data-part="S-19-40" class="badge">設計中</span></p><dl><div><dt data-part="S-19-41">今できること</dt><dd data-part="S-19-42">R5を現行設計として、ソフトを試作中。R5実機試験の完了実績は0件。製造承認は<strong>保留中</strong>。Material Inventionのシミュレーション・実験室接続は未実装</dd></div><div><dt data-part="S-19-43">次に確かめること</dt><dd data-part="S-19-44">同じR5実機で、光学・熱・電源・停止を確かめる</dd></div></dl></article>
+  </div>
+  <div class="wrap"><div class="inner">
+    <div class="arrows"><button class="round" type="button" data-prev aria-label="前へ">‹</button><button class="round" type="button" data-next aria-label="次へ">›</button></div>
+    <p data-part="S-19-45" class="note">miiの販売・予約は受け付けておらず、価格と発売日は未定です。製品ごとの確認の記録は<a href="https://github.com/iceiceice999/rock/blob/main/docs/products/README.md" target="_blank" rel="noopener">製品ごとの詳細</a>、作業の進み具合は<a href="https://github.com/iceiceice999/rock/blob/main/project.md" target="_blank" rel="noopener">進捗</a>にあります。</p>
+  </div></div>
+</section>
+<!-- ═══════════ S-19 ここまで ═══════════ -->
+
+<!-- ═══════════ S-20 ｜ join ｜ いっしょに ═══════════ -->
+<section id="join" class="blk wrap" data-slot="S-20" data-kind="join"><div class="inner">
+  <div class="join-pic" data-asset="A-28" data-pin="enter"><img data-part="S-20-1" src="img/table-veg.webp" width="1400" height="1400" loading="lazy" alt="丸い木の机の真ん中に野菜と卵の箱があり、まわりで人がお茶を飲みながらノートに書いている"></div>
+  <h2 data-part="S-20-2" class="join-h rv" data-draft>いっしょに、できること。</h2>
+  <ul class="join">
+    <li class="rv"><h3 data-part="S-20-3" data-draft>使う</h3><p data-part="S-20-4" data-draft>Noahは、見るだけなら登録は要りません。まず、さわってみてください。</p><p class="links"><a data-part="S-20-5" class="more" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a></p></li>
+    <li class="rv" style="--i:1"><h3 data-part="S-20-6" data-draft>教える</h3><p data-part="S-20-7" data-draft>使いにくい所、欲しいAgentを、教えてください。それが次の Agent になります。</p></li>
+    <li class="rv" style="--i:2"><h3 data-part="S-20-8" data-draft>つなぐ</h3><p data-part="S-20-9" data-draft>定期便の箱に入れる物を作っている、農家さんや作り手の方と、つながりたいです。知っている方がいたら、私たちに声をかけてください。</p></li>
+  </ul>
+  <p data-part="S-20-10" class="note">連絡先：<span data-part="S-20-11" data-local-only="contact" style="user-select: all; font-weight: 600; color: var(--ltext)"></span>　<a data-part="S-20-12" class="more" href="#status">今どこまで動くか</a></p>
+</div></section>
+<!-- ═══════════ S-20 ここまで ═══════════ -->
+
+<!-- ═══════════ S-21 ｜ timeline ｜ README 141〜149行 ═══════════ -->
+<section id="recent" class="blk wrap" data-slot="S-21" data-kind="timeline"><div class="inner">
+  <h2 data-part="S-21-1" class="rv">この1か月で変わったこと</h2>
+  <ul class="tl">
+    <li class="rv"><span data-part="S-21-2" class="d">12月6日</span><span data-part="S-21-3">プロフィールに「Agentの仕事場」ができました。追加したAgentが円卓を囲み、仕事の状態が見えます。</span></li>
+    <li class="rv" style="--i:1"><span data-part="S-21-4" class="d">12月5日</span><span data-part="S-21-5">ストアに Community・Blog・Contests とガイドが加わり、「困りごとから選ぶ」入口ができました。</span></li>
+    <li class="rv" style="--i:2"><span data-part="S-21-6" class="d">12月5日</span><span data-part="S-21-7">Eveの入口が「what do u want？」になり、話すか書くだけで設計を始められます。</span></li>
+    <li class="rv" style="--i:3"><span data-part="S-21-8" class="d">12月4日</span><span data-part="S-21-9">みんなの計算を作り直し、翌日からAndroidの参加アプリで試しています。</span></li>
+    <li class="rv" style="--i:4"><span data-part="S-21-10" class="d">11月21日</span><span data-part="S-21-11">Noahを単体のサービスとして公開し、翌日には会員登録なしで使い始められるようにしました。</span></li>
+  </ul>
+  <p data-part="S-21-12" class="note">すべての変更は<a href="https://github.com/iceiceice999/rock/blob/main/CHANGELOG.md" target="_blank" rel="noopener">変更履歴</a>にあります。</p>
+</div></section>
+<!-- ═══════════ S-21 ここまで ═══════════ -->
+
+<!-- ═══════════ S-22 ｜ directory ｜ README 152〜164行 ═══════════ -->
+<section id="more" class="blk wrap" data-slot="S-22" data-kind="directory"><div class="inner">
+  <h2 data-part="S-22-1" class="rv">もっと詳しく</h2>
+  <ul class="dir">
+    <li class="rv"><span data-part="S-22-2" class="q">Noahの画面・機能と、確認の記録</span><span class="links"><a data-part="S-22-3" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah.md" target="_blank" rel="noopener">Noah</a><a data-part="S-22-4" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/noah-public-launch.md" target="_blank" rel="noopener">スマホ公開版の検証記録</a></span></li>
+    <li class="rv" style="--i:1"><span data-part="S-22-5" class="q">Eveの相談と、Agentの組み立て</span><span class="links"><a data-part="S-22-6" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/eve.md" target="_blank" rel="noopener">Eve</a></span></li>
+    <li class="rv" style="--i:2"><span data-part="S-22-7" class="q">みんなの計算、仕事と配給</span><span class="links"><a data-part="S-22-8" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/compute.md" target="_blank" rel="noopener">みんなの計算</a></span></li>
+    <li class="rv"><span data-part="S-22-9" class="q">eSIMの導入と料金の案</span><span class="links"><a data-part="S-22-10" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/esim.md" target="_blank" rel="noopener">eSIM</a></span></li>
+    <li class="rv" style="--i:1"><span data-part="S-22-11" class="q">RockstarOSと、全体のつながり</span><span class="links"><a data-part="S-22-12" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/rockstaros.md" target="_blank" rel="noopener">RockstarOS</a></span></li>
+    <li class="rv" style="--i:2"><span data-part="S-22-13" class="q">自分のMacでAgentを動かす</span><span class="links"><a data-part="S-22-14" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mac.md" target="_blank" rel="noopener">Macで動かす</a></span></li>
+    <li class="rv"><span data-part="S-22-15" class="q">miiの構造・配線・研究</span><span class="links"><a data-part="S-22-16" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/products/mii.md" target="_blank" rel="noopener">mii</a></span></li>
+    <li class="rv" style="--i:1"><span data-part="S-22-17" class="q">事業の設計と図解</span><span class="links"><a data-part="S-22-18" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/05-business.md" target="_blank" rel="noopener">事業の設計</a><a data-part="S-22-19" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/noah/illustrated-specifications.md" target="_blank" rel="noopener">図解設計書</a><a data-part="S-22-20" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/assets/avokado-system-design-20261203.pdf" target="_blank" rel="noopener">統合設計書（PDF）</a></span></li>
+    <li class="rv" style="--i:2"><span data-part="S-22-21" class="q">設計の正本、名前、決定の記録</span><span class="links"><a data-part="S-22-22" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/00-overview.md" target="_blank" rel="noopener">全体像</a><a data-part="S-22-23" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/06-naming.md" target="_blank" rel="noopener">名前</a><a data-part="S-22-24" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/07-decisions-from-minutes.md" target="_blank" rel="noopener">決定の記録</a></span></li>
+  </ul>
+</div></section>
+<!-- ═══════════ S-22 ここまで ═══════════ -->
+
+<!-- ═══════════ S-23 ｜ closing ｜ README 1〜9行 ═══════════ -->
+<section class="closing wrap" data-slot="S-23" data-kind="closing"><div class="inner center">
+  <img data-part="S-23-1" class="rv" src="img/logo-avokado.webp" width="288" height="288" loading="lazy" alt="">
+  <h2 data-part="S-23-2" class="rv" style="--i:1">すべての人に、<br>一人ひとりのAgentを。</h2>
+  <p class="links rv" style="--i:2; align-items:center; gap: 8px 22px">
+    <a data-part="S-23-3" class="btn" href="https://avoado.si/noah" target="_blank" rel="noopener">Noahを開く</a>
+    <a data-part="S-23-4" class="more" href="https://avoado.si/noah/engineering" target="_blank" rel="noopener">Eveに相談する</a>
+    <a data-part="S-23-5" class="more" href="https://avocadomini.si" target="_blank" rel="noopener">miiを見る</a>
+    <a data-part="S-23-6" class="more" href="#status">今どこまで動くか</a>
+  </p>
+</div></section>
+<!-- ═══════════ S-23 ここまで ═══════════ -->
+
+<!-- ═══════════ S-24 ｜ fine ｜ README 20行・167〜187行 ═══════════ -->
+<section id="development" class="wrap" data-slot="S-24" data-kind="fine"><div class="inner fine">
+  <div>
+    <p data-part="S-24-1">札の意味：</p>
+    <ul class="legend">
+      <li data-part="S-24-2"><span data-part="S-24-3" class="badge" data-state="live">公開中</span> 誰でも使えます</li>
+      <li data-part="S-24-4"><span data-part="S-24-5" class="badge">試行中</span> 試行に参加している人だけが使えます</li>
+      <li data-part="S-24-6"><span data-part="S-24-7" class="badge">設計中</span> 設計と試作の段階で、まだ使えません</li>
+    </ul>
+  </div>
+  <div>
+    <h2 data-part="S-24-8">開発する</h2>
+    <p data-part="S-24-9">リポジトリのルートで依存を入れて、開発サーバーを起動します。ターミナルに出たURLの <code>/noah</code> を開きます。</p>
+    <pre><code data-part="S-24-10">npm ci
+npm run dev</code></pre>
+    <p data-part="S-24-11">変更したら <code>npm run verify</code> で検査します。作業の決まりは<a href="https://github.com/iceiceice999/rock/blob/main/AGENTS.md" target="_blank" rel="noopener">AGENTS.md</a>、くわしい手順は<a href="https://github.com/iceiceice999/rock/blob/main/docs/products/development.md" target="_blank" rel="noopener">開発と検証</a>にあります。</p>
+    <p class="links">
+      <a data-part="S-24-12" class="more" href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/00-index.md" target="_blank" rel="noopener">作業の一覧</a>
+      <a data-part="S-24-13" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/README.md" target="_blank" rel="noopener">文書の地図</a>
+      <a data-part="S-24-14" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/product-baseline.md" target="_blank" rel="noopener">製品の要件</a>
+      <a data-part="S-24-15" class="more" href="https://github.com/iceiceice999/rock/blob/main/docs/structure/09-repo-layout.md" target="_blank" rel="noopener">役割とフォルダの表</a>
+      <a data-part="S-24-16" class="more" href="https://github.com/iceiceice999/rock/blob/main/SECURITY.md" target="_blank" rel="noopener">安全の方針</a>
+    </p>
+  </div>
+  <details>
+    <summary data-part="S-24-17">進捗の文書の更新日（自動で書き換わる行）</summary>
+    <p data-part="S-24-18">更新日: 2026-11-26。現在の受入範囲と次の作業は<a href="https://github.com/iceiceice999/rock/blob/main/project.md" target="_blank" rel="noopener">進捗</a>、全タスクは<a href="https://github.com/iceiceice999/rock/blob/main/project.md#全taskの作業進捗" target="_blank" rel="noopener">全タスクの進捗</a>を参照してください。</p>
+  </details>
+</div></section>
+<!-- ═══════════ S-24 ここまで ═══════════ -->
+</div>
+
+<!-- 道具：番号と動きの切り替え -->
+<div class="tools">
+  <span class="drafts" id="draft-count" hidden></span>
+  <button type="button" id="toggle-slots" aria-pressed="false" aria-label="番号の札を出す">番号</button>
+  <button type="button" id="toggle-motion" aria-pressed="false" aria-label="動きを止める">動き</button>
+</div>
+
+<script>
+{
+  const root = document.documentElement;
+  if (!root.lang) root.lang = 'ja';
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  let motionOff = store.get('front2.motionOff') === '1';
+  const motionOn = () => !motionOff && !reduce.matches;
+
+  /* ── 切り替えボタン ── */
+  const slotsBtn = $('#toggle-slots'), motionBtn = $('#toggle-motion');
+  const setSlots = (on) => { root.toggleAttribute('data-show-slots', on); slotsBtn.setAttribute('aria-pressed', String(on)); store.set('front2.slots', on ? '1' : '0');
+    $$('[data-media-part]').forEach((el) => el.removeAttribute('data-media-part')); /* 絵と映像の枝番は、包んでいる要素に付ける */
+    if (on) $$('img[data-part], video[data-part]').forEach((v) => { const box = v.closest('[data-asset]') || v.parentElement; box.dataset.mediaPart = ((box.dataset.mediaPart || '') + ' ' + v.dataset.part).trim(); });
+    const n = $('#draft-count'), k = $$('[data-draft]').length; n.hidden = !on || !k; n.textContent = on && k ? '仮 ' + k + '個' : ''; }; /* 仮の部品の数は、番号を出した時だけ見せる */
+  /* ひとりでに動く画像を止める：1 コマ目を写した絵を、すぐ後ろに 1 回だけ置く */
+  const freeze = (im) => {
+    if (motionOn() || !im.naturalWidth || $('.still', im.parentElement)) return;
+    const c = document.createElement('canvas'); c.className = 'still'; c.style.objectFit = getComputedStyle(im).objectFit; c.width = im.naturalWidth; c.height = im.naturalHeight;
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', im.alt); c.getContext('2d').drawImage(im, 0, 0); im.after(c);
+  };
+  $$('img[data-moving]').forEach((im) => im.addEventListener('load', () => freeze(im)));
+  const applyMotion = () => {
+    root.classList.toggle('m', motionOn());
+    motionBtn.setAttribute('aria-pressed', String(motionOff));
+    $$('video[data-scrub]').forEach((v) => { v.controls = !motionOn(); });
+    $$('video[data-auto]').forEach((v) => { if (!motionOn()) { v.pause(); v.controls = true; } else { v.controls = false; vObs.unobserve(v); vObs.observe(v); } }); /* 入れ直した時は、見えているかを見直して、見えている物を動かす */
+    $$('img[data-moving]').forEach(freeze);
+    queue();
+  };
+  slotsBtn.addEventListener('click', () => setSlots(!root.hasAttribute('data-show-slots')));
+  motionBtn.addEventListener('click', () => { motionOff = !motionOff; store.set('front2.motionOff', motionOff ? '1' : '0'); applyMotion(); });
+  reduce.addEventListener('change', () => applyMotion());
+
+  /* ── 文が光る：文を2字ずつの <span> に包む ── */
+  $$('.lightup').forEach((el) => {
+    const walk = (node, strong) => {
+      [...node.childNodes].forEach((n) => {
+        if (n.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          const parts = n.textContent.match(/[A-Za-z0-9]+|[\s\S]{1,2}/g) || [];
+          parts.forEach((t) => { const s = document.createElement('span'); s.textContent = t; if (strong) s.className = 's'; frag.appendChild(s); });
+          n.replaceWith(frag);
+        } else if (n.nodeType === 1 && n.tagName !== 'BR') walk(n, strong || n.tagName === 'STRONG');
+      });
+    };
+    walk(el, false);
+    el._spans = $$('span', el);
+  });
+
+  /* ── スクロールの進み具合：張り付く舞台（data-pin）に --p を書く。少し遅れて追いかけて、なめらかにする ── */
+  const pins = $$('[data-pin]').map((el) => ({ el, cur: 0, tgt: 0, enter: el.dataset.pin === 'enter', vids: $$('video[data-scrub]', el), lights: $$('.lightup', el), beats: $$('.beats p', el), steps: el.hasAttribute('data-steps') ? $$('.step', el) : [], cnt: $('.steps-ui .cnt', el), pips: $$('.pips i', el) }));
+  let raf = 0;
+  /* コマ送りの動画：近くに来た時に、1回だけ再生して止め、コマを読める状態にする。それまでは小さい絵だけを見せる */
+  const arm = (v) => {
+    if (v._armed) return; v._armed = true; v.preload = 'auto';
+    const p = v.play(); if (p && p.then) p.then(() => { v.pause(); queue(); }).catch(() => {});
+  };
+  const measure = () => {
+    const vh = innerHeight;
+    pins.forEach((s) => { const r = s.el.getBoundingClientRect(); s.near = r.bottom > -vh && r.top < vh * 2; s.tgt = s.enter ? clamp((vh - r.top) / (vh * .7)) : clamp(-r.top / Math.max(1, r.height - vh)); if (s.near && motionOn()) s.vids.forEach(arm); });
+    const max = root.scrollHeight - innerHeight;
+    root.style.setProperty('--page-p', max > 0 ? clamp(scrollY / max).toFixed(4) : '0');
+    nav.toggleAttribute('data-stuck', scrollY > vh * .5);
+  };
+  const frame = () => {
+    raf = 0; let again = false;
+    pins.forEach((s) => {
+      if (!s.near && Math.abs(s.tgt - s.cur) < .001) return;
+      s.cur += (s.tgt - s.cur) * .14;
+      if (Math.abs(s.tgt - s.cur) < .0008) s.cur = s.tgt; else again = true;
+      s.el.style.setProperty('--p', s.cur.toFixed(4));
+      if (!motionOn()) return;
+      s.vids.forEach((v) => {
+        if (!v.duration) return;
+        const t = clamp(s.cur / .94) * (v.duration - .06);
+        if (Math.abs(v.currentTime - t) > .02) v.currentTime = t;
+      });
+      s.lights.forEach((el) => {
+        const a = +el.dataset.lightFrom, b = +el.dataset.lightTo, n = Math.round(clamp((s.cur - a) / (b - a)) * el._spans.length);
+        if (el._n !== n) { el._spans.forEach((sp, i) => sp.classList.toggle('on', i < n)); el._n = n; }
+      });
+      /* 写真の切り替え（S-14）：進み具合を3等分して、前に出す1枚を決める */
+      if (s.steps.length) {
+        const k = Math.min(s.steps.length - 1, Math.floor(s.cur * s.steps.length));
+        if (s.step !== k) {
+          s.step = k;
+          s.steps.forEach((f, i) => f.classList.toggle('on', i === k));
+          s.pips.forEach((d, i) => d.classList.toggle('on', i === k));
+          if (s.cnt) s.cnt.textContent = (k + 1) + '／' + s.steps.length;
+        }
+      }
+      s.beats.forEach((el) => {
+        const a = +el.dataset.from, b = +el.dataset.to, e = .06;
+        el.style.setProperty('--o', (Math.min(clamp((s.cur - a) / e), clamp((b - s.cur) / e))).toFixed(3));
+      });
+    });
+    if (again) raf = requestAnimationFrame(frame);
+  };
+  function queue() { measure(); if (!raf) raf = requestAnimationFrame(frame); }
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue, { passive: true });
+  $$('video[data-scrub]').forEach((v) => v.addEventListener('loadedmetadata', queue));
+
+  /* ── ふわっと出る ── */
+  const rvObs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting || e.boundingClientRect.bottom < 0) { e.target.classList.add('in'); rvObs.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
+  $$('.rv').forEach((el) => rvObs.observe(el));
+
+  /* ── 映像は見えている時だけ動く ── */
+  const vObs = new IntersectionObserver((es) => es.forEach((e) => {
+    const v = e.target;
+    if (e.isIntersecting && motionOn() && !v._userPaused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause();
+  }), { threshold: .35 });
+  $$('video[data-auto]').forEach((v) => vObs.observe(v));
+  $$('[data-vtoggle]').forEach((b) => b.addEventListener('click', () => {
+    const v = $('video', b.parentElement); v._userPaused = !v.paused;
+    if (v.paused) v.play().catch(() => {}); else v.pause();
+    b.textContent = v._userPaused ? '▶' : '❚❚'; b.setAttribute('aria-label', v._userPaused ? '再生' : '一時停止');
+  }));
+
+  /* ── 上の帯：すりガラス・今いる章 ── */
+  const nav = $('.localnav');
+  /* スマホの「∨」：リンクを開く・閉じる */
+  const navToggle = $('.localnav .toggle'), navList = $('#localnav-links');
+  const setMenu = (open) => { navToggle.setAttribute('aria-expanded', String(open)); navList.toggleAttribute('data-open', open); };
+  navToggle.addEventListener('click', () => setMenu(navToggle.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setMenu(false); });
+  const navLinks = $$('.localnav nav a');
+  const spy = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    navLinks.forEach((a) => a.setAttribute('aria-current', String(a.getAttribute('href') === '#' + e.target.id)));
+  }), { rootMargin: '-45% 0px -50% 0px' });
+  ['why', 'noah', 'eve', 'mii', 'teikibin', 'join'].forEach((id) => { const el = document.getElementById(id); if (el) spy.observe(el); });
+  $$('a[href^="#"]').forEach((a) => a.addEventListener('click', (ev) => {
+    const el = document.getElementById(a.getAttribute('href').slice(1)); if (!el) return;
+    ev.preventDefault(); setMenu(false); el.scrollIntoView({ behavior: motionOn() ? 'smooth' : 'auto', block: 'start' });
+  }));
+
+  /* ── 横に流れるカード ── */
+  $$('[data-carousel]').forEach((sc) => {
+    const sec = sc.closest('section'), items = [...sc.children];
+    const prev = $('[data-prev]', sec), next = $('[data-next]', sec), dots = $('.dots', sec), playBtn = $('[data-play]', sec);
+    const index = () => { const x = sc.scrollLeft + 4; let k = 0; items.forEach((it, i) => { if (it.offsetLeft - items[0].offsetLeft <= x) k = i; }); return k; };
+    const go = (i) => { const it = items[clamp(i, 0, items.length - 1)]; sc.scrollTo({ left: it.offsetLeft - items[0].offsetLeft, behavior: motionOn() ? 'smooth' : 'auto' }); };
+    const atEnd = () => sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4;
+    let dotEls = [];
+    if (dots) dotEls = items.map((_, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', (i + 1) + '枚目'); b.innerHTML = '<i></i>'; b.addEventListener('click', () => { go(i); restart(); }); dots.appendChild(b); return b; });
+    const sync = () => {
+      const i = index();
+      if (prev) prev.disabled = sc.scrollLeft < 4;
+      if (next) next.disabled = atEnd();
+      dotEls.forEach((d, k) => { const on = k === i; if ((d.getAttribute('aria-current') === 'true') !== on) d.setAttribute('aria-current', String(on)); });
+    };
+    let st = 0; sc.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(sync, 80); }, { passive: true });
+    if (prev) prev.addEventListener('click', () => go(index() - 1));
+    if (next) next.addEventListener('click', () => go(index() + 1));
+    sc.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); go(index() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(index() - 1); } });
+    /* 自動で進む（S-04 だけ） */
+    let timer = 0, playing = sc.dataset.carousel === 'auto', visible = false, hold = false;
+    const ms = () => parseFloat(getComputedStyle(root).getPropertyValue('--carousel-interval')) * 1000 || 5000;
+    const tick = () => { clearTimeout(timer); sec.classList.remove('playing'); if (!(playing && visible && !hold && motionOn())) return; void sec.offsetWidth; sec.classList.add('playing'); timer = setTimeout(() => { if (motionOn()) go(atEnd() ? 0 : index() + 1); setTimeout(tick, 700); }, ms()); };
+    function restart() { tick(); }
+    if (sc.dataset.carousel === 'auto') {
+      new IntersectionObserver(([e]) => { visible = e.isIntersecting; tick(); }, { threshold: .5 }).observe(sc);
+      sc.addEventListener('pointerenter', () => { hold = true; tick(); }); sc.addEventListener('pointerleave', () => { hold = false; tick(); });
+      sc.addEventListener('focusin', () => { hold = true; tick(); }); sc.addEventListener('focusout', () => { hold = false; tick(); });
+      if (playBtn) playBtn.addEventListener('click', () => { playing = !playing; playBtn.textContent = playing ? '❚❚' : '▶'; playBtn.setAttribute('aria-label', playing ? '一時停止' : '再生'); tick(); });
+    }
+    sync();
+  });
+
+  /* ── 切り替えの札（S-09） ── */
+  $$('.tablist').forEach((list) => {
+    const tabs = $$('.tab', list);
+    tabs.forEach((t) => t.addEventListener('click', () => tabs.forEach((o) => {
+      const on = o === t; o.setAttribute('aria-selected', String(on));
+      document.getElementById(o.getAttribute('aria-controls')).hidden = !on;
+      document.getElementById(o.dataset.cap).hidden = !on;
+    })));
+  });
+
+  /* ── 開く札（S-11） ── */
+  $$('.plus').forEach((p) => $('button', p).addEventListener('click', () => {
+    const open = !p.hasAttribute('data-open');
+    $$('.plus', p.parentElement).forEach((o) => { o.removeAttribute('data-open'); $('button', o).setAttribute('aria-expanded', 'false'); });
+    if (open) { p.setAttribute('data-open', ''); $('button', p).setAttribute('aria-expanded', 'true'); }
+  }));
+
+  /* ── カードが広がる（S-17） ── */
+  $$('[data-open]').forEach((b) => b.addEventListener('click', () => {
+    const d = document.getElementById(b.dataset.open); if (!d || !d.showModal) return;
+    const show = () => d.showModal();
+    if (document.startViewTransition && motionOn()) document.startViewTransition(show); else show();
+  }));
+  $$('dialog.sheet').forEach((d) => {
+    $('[data-close]', d).addEventListener('click', () => d.close());
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  });
+
+  /* ── 数字が数え上がる（S-17 の 800） ── */
+  const cObs = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; cObs.unobserve(e.target);
+    if (!motionOn()) return;
+    const el = e.target, to = +el.dataset.count, dur = (parseFloat(getComputedStyle(root).getPropertyValue('--count-time')) || 1.2) * 1000, t0 = performance.now();
+    const step = (t) => { const k = clamp((t - t0) / dur), ez = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * ez); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }), { threshold: .6 });
+  $$('[data-count]').forEach((el) => cObs.observe(el));
+
+  document.addEventListener('touchstart', () => {}, { passive: true }); /* 指で押した時の見た目（:active）を効かせるため */
+  setSlots(store.get('front2.slots') === '1');
+  applyMotion();
+}
+</script>
+
+</body></html>

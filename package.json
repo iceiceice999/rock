@@ -138,6 +138,7 @@
     "noah:revenue:test": "node --experimental-strip-types --test tests/noah-revenue-*.test.mjs",
     "noah:character:setup": "node --experimental-strip-types scripts/noah-character-video-setup.mjs",
     "noah:character:make": "node --experimental-strip-types scripts/noah-character-video.mjs",
+    "noah:genome:check": "node --experimental-strip-types scripts/noah-genome-check.mjs",
     "noah:lab": "node --experimental-strip-types scripts/noah-fusion-lab.mjs",
     "model:watch": "node --experimental-strip-types scripts/eve-model-watch.mjs"
   },

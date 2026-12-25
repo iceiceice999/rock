@@ -23,7 +23,7 @@ export type IntakeApiDependencies = IntakeDependencies & {
     explanation: NoahExplanation; summaryJa: string | null;
   } | null>;
   /** Agent の家系図（指示書 160 の 4.12。lib/eve-agent-lineage-catalog.ts）。詳細の返事に入れる。無い・作れない時は入れない。 */
-  lineage?: (id: string) => EveLineageView | null;
+  lineage?: (id: string) => EveLineageView | null | Promise<EveLineageView | null>;
   /** 家系図に出す、種族の顔（本人 2026-12-05。lib/noah-lineage-cast.ts）。家系図がある時だけ呼ぶ。無い・作れない時は入れない（家系図は文だけで出る）。 */
   lineageCast?: (view: EveLineageView, agent: { id: string; name: string; summary: string }) => NoahLineageCast | null;
   /** Cabin（作業票 285）の箱を出すか。NOAH_CABINS=on の時だけ true。偽の時は、詳細の返事に何も足さない（画面は箱を描かず、入口も読まない）。 */
@@ -34,6 +34,8 @@ export type IntakeApiDependencies = IntakeDependencies & {
   detailExportOpen?: boolean;
   /** 詳細の「この Agent のデータ」（NOAH_OPEN_DATA=on の時だけ true。lib/noah-pain-ledger.ts）。偽の時は、返事に何も足さない（画面は集計を引かない）。 */
   openDataOpen?: boolean;
+  /** 家系図の「ほかの Agent と合わせる」を出すか（W-noah-gene-3。NOAH_GENE_MERGE）。閉じている間は、詳細の返事に何も足さない。 */
+  geneMergeOpen?: boolean;
   /** 棚の、載せるかの見直し（lib/noah-shelf-store.ts の recheckIfDue）。無ければ行わない。失敗しても、合図の結果は変えない。 */
   shelfRecheck?: () => Promise<unknown>;
   packageSweep?: () => Promise<{ claimed: number; errors: number }>;
@@ -77,14 +79,14 @@ export function createIntakeApi(deps: IntakeApiDependencies) {
         const extra = explain ? await deps.explainAgent?.({ id, owner, reviewer }).catch(() => null) : null;
         // 説明の日本語の 1 行: 取り込みが書いた物（extra.summaryJa）を先に、無ければ同梱の写し（英語の説明が同じ時だけ）。
         const summaryJa = extra?.summaryJa ?? noahBundledSummaryJa(detail.id, detail.summary);
-        // 家系図は登録した組み合わせファイルから作る（通信しない）。作れなくても、詳細は今までどおり返す。
+        // 家系図は、登録した組み合わせファイルと、親子の表（noah_agent_parents）から作る。作れなくても、詳細は今までどおり返す。
         let lineage: EveLineageView | null = null;
-        try { lineage = deps.lineage?.(detail.id) ?? null; } catch { lineage = null; }
+        try { lineage = await deps.lineage?.(detail.id) ?? null; } catch { lineage = null; }
         let lineageCast: NoahLineageCast | null = null;
         if (lineage) try { lineageCast = deps.lineageCast?.(lineage, { id: detail.id, name: detail.name, summary: detail.summary }) ?? null; } catch { lineageCast = null; }
         // Pass（lib/noah-pass.ts）: 載せている Agent だけ。本人の番号と、その Agent の枚数だけを返す（ほかの人の名前は返さない）。本人が分からない時は、枚数だけ。
         const pass = detail.listed ? await readNoahPass(deps.db, detail.id, owner) : null;
-        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ...(detail.listed && deps.detailExportOpen ? { dataExport: true } : {}), ...(detail.listed && deps.openDataOpen ? { openData: true } : {}), ownerScope, accountSignedIn });
+        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.geneMergeOpen ? { geneMerge: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ...(detail.listed && deps.detailExportOpen ? { dataExport: true } : {}), ...(detail.listed && deps.openDataOpen ? { openData: true } : {}), ownerScope, accountSignedIn });
       }
       if (!reviewer || request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);

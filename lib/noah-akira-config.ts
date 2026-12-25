@@ -40,6 +40,12 @@ type AkiraRuleValues = {
 
 export type AkiraRules = Readonly<AkiraRuleValues & { invalid: boolean }>;
 
+/**
+ * 遺伝子の作者へさかのぼる代の数（1 代前から 5 代前まで）。候補。第 2 段階を開ける前に本人が決める（R-noah-gene-08）。
+ * 作者へ渡す割合は、下の brokerLineageShareBps（同じく候補）。この 2 つは、この file だけで決める（割合は docs/contracts/noah-akira-v1.rules.json に写しがある）。
+ */
+export const AKIRA_LINEAGE_GENERATIONS = 5;
+
 /** docs/contracts/noah-akira-v1.rules.json の rules と sources。 */
 export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   // 2026-12-11 17:59・18:17（本人「ゼロでいい。こっちは」。07 の 2026-12-11 の行。2026-12-13 18:54 の行でも同じ）: 利用者が作った Agent の使用（agent_usage）と買い切り（purchase）の会社の取り分は 0%。
@@ -103,7 +109,7 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   // 2026-12-13（Claude の決め）: 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ。同 5.4
   pspBearerZeroTake: 'creator',
   // 2026-12-13（Claude の決め）: 名義を売った時の 16% のうち、遺伝子の作者へ渡す割合（5000 = 半分 = 8%）。同 5.5
-  // 16% の中で作者へ渡す割合（今は半分）は候補。第 2 段階を開ける前に本人が決める（R-noah-fees-03）
+  // 16% の中で作者へ渡す割合（今は半分）は候補。第 2 段階を開ける前に本人が決める（R-noah-fees-03・R-noah-gene-08）
   brokerLineageShareBps: 5_000,
 });
 

@@ -12,19 +12,24 @@ import styles from '../eve-combinations.module.css';
 import EveRunView from '@/components/eve-run-view';
 import { eveLatestRun } from '@/lib/eve-run-records';
 import NoahAgentLineage from '@/components/noah-agent-lineage';
+import NoahGeneMerge from '@/components/noah-gene-merge';
+import { noahGeneOpen } from '@/lib/noah-gene-server';
 import { eveCatalogInheritance, eveCatalogLineageCast, eveCatalogLineageView } from '@/lib/eve-agent-lineage-catalog';
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ engineering?: string; lang?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ engineering?: string; lang?: string; version?: string }> };
 
-async function load({ params }: Props) {
+async function load({ params, searchParams }: Props) {
   const { id } = await params;
+  // 家系図の版の流れから、古い版も開ける（R-noah-gene-01）。版が無い時は、一番新しい版。
+  const { version } = await searchParams;
+  if (version !== undefined && (typeof version !== 'string' || !/^[1-9]\d{0,5}$/u.test(version))) return null;
   let decoded = id;
   try {
     decoded = decodeURIComponent(id);
   } catch {
     return null;
   }
-  const c = eveCombinationFile(decoded);
+  const c = eveCombinationFile(decoded, version === undefined ? undefined : Number(version));
   return c ? { c, entry: eveCatalogEntry(c) } : null;
 }
 
@@ -80,7 +85,8 @@ export default async function EveCombinationPage(p: Props) {
             <div><dt>1 回の費用</dt><dd>{entry.costYenPerRun.toLocaleString('ja-JP')} 円（上限 {c.budget.perRunYen.toLocaleString('ja-JP')} 円・試す期間の上限 {c.budget.trialYen.toLocaleString('ja-JP')} 円）</dd></div>
             <div><dt>本人の手間</dt><dd>1 回あたり {entry.ownerMinutesPerRun} 分（登録は最初の 1 回だけなので数えていません）</dd></div>
           </dl>
-          <EveStartRevenueWork combinationId={c.id} version={c.version} />
+          {/* 収益の記録は、いつも一番新しい版で始まる。古い版を見ている時は出さない。 */}
+          {eveCombinationFile(c.id)?.version === c.version ? <EveStartRevenueWork combinationId={c.id} version={c.version} /> : null}
           <nav className={styles.jumps} aria-label="組み合わせの詳細">
             {latest ? <a href="#eve-run">最新の回</a> : null}<a href="#eve-flow">組み合わせの図</a><a href="#eve-owner">本人の番</a><a href="#eve-score">成績表</a><a href="#eve-author">作者の取り分</a>{lineage ? <a href="#noah-lineage"><NoahText text={"家系図"} /></a> : null}
           </nav>
@@ -198,7 +204,7 @@ export default async function EveCombinationPage(p: Props) {
             </section>
           </aside>
         </div>
-        {lineage ? <NoahAgentLineage view={lineage} cast={eveCatalogLineageCast(lineage)} inheritance={eveCatalogInheritance(lineage)} /> : null}
+        {lineage ? <NoahAgentLineage view={lineage} cast={eveCatalogLineageCast(lineage)} inheritance={eveCatalogInheritance(lineage)} merge={noahGeneOpen() ? <NoahGeneMerge key={c.id} base={{ key: c.id, name: c.title }} /> : undefined} /> : null}
       </article>
     </div>
   );

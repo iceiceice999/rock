@@ -5178,6 +5178,75 @@ export const noahFirstEarningReceipts = sqliteTable('noah_first_earning_receipts
   check('noah_first_earning_receipts_date_kind', sql`(${t.kind} = 'order') = (${t.receivedOn} IS NULL)`),
 ]);
 
+// 生まれの記録の台帳（作業票 201）。直せない・消せない（trigger は SQL の側だけにある）。DDL は drizzle/0122_noah_agent_births.sql。
+export const noahAgentBirths = sqliteTable('noah_agent_births', {
+  line: text('line').primaryKey().notNull(),
+  born: text('born').notNull(),
+  topic: text('topic').notNull(),
+  seed: text('seed').notNull(),
+  maker: text('maker').notNull(),
+  seq: integer('seq').notNull(),
+  prevSha256: text('prev_sha256').notNull(),
+  rowSha256: text('row_sha256').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  check('noah_agent_births_line', sql`length(${t.line}) BETWEEN 1 AND 402`),
+  check('noah_agent_births_born', sql`${t.born} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'`),
+  check('noah_agent_births_topic', sql`length(${t.topic}) BETWEEN 1 AND 40`),
+  check('noah_agent_births_seed', sql`${t.seed} = '' OR (length(${t.seed}) = 32 AND ${t.seed} NOT GLOB '*[^0-9a-f]*')`),
+  check('noah_agent_births_maker', sql`length(${t.maker}) BETWEEN 1 AND 80`),
+  check('noah_agent_births_seq_value', sql`typeof(${t.seq}) = 'integer' AND ${t.seq} >= 1`),
+  check('noah_agent_births_prev', sql`length(${t.prevSha256}) = 64`),
+  check('noah_agent_births_sha', sql`length(${t.rowSha256}) = 64`),
+  uniqueIndex('noah_agent_births_seq').on(t.seq),
+  uniqueIndex('noah_agent_births_row').on(t.rowSha256),
+]);
+
+// 今いる個体の表（作業票 201 の 3.8）。台帳から 1 日に 1 回数え直す写しで、行は 1 つだけ。DDL は drizzle/0123_noah_agent_census.sql。
+export const noahAgentCensus = sqliteTable('noah_agent_census', {
+  id: text('id').primaryKey().notNull(),
+  day: text('day').notNull(),
+  computedAt: integer('computed_at').notNull(),
+  censusJson: text('census_json').notNull(),
+}, t => [
+  check('noah_agent_census_id', sql`${t.id} = 'births'`),
+  check('noah_agent_census_day', sql`${t.day} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'`),
+  check('noah_agent_census_json', sql`json_valid(${t.censusJson}) AND length(${t.censusJson}) <= 1500000`),
+]);
+
+// 2 つの Agent を合わせて生んだ記録（W-noah-gene-3）。1 行が 1 回の「生む」。DDL は drizzle/0121_noah_gene_births.sql。読み書きは lib/noah-gene-store.ts。
+export const noahGeneBirths = sqliteTable('noah_gene_births', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  state: text('state').notNull(),
+  childName: text('child_name').notNull(),
+  parentAKey: text('parent_a_key').notNull(),
+  parentAName: text('parent_a_name').notNull(),
+  parentAOwnerId: text('parent_a_owner_id'),
+  parentANum: integer('parent_a_num').notNull(),
+  parentADen: integer('parent_a_den').notNull(),
+  parentBKey: text('parent_b_key').notNull(),
+  parentBName: text('parent_b_name').notNull(),
+  parentBOwnerId: text('parent_b_owner_id'),
+  parentBNum: integer('parent_b_num').notNull(),
+  parentBDen: integer('parent_b_den').notNull(),
+  startedAt: integer('started_at').notNull(),
+  bornAt: integer('born_at'),
+}, (t) => [
+  uniqueIndex('noah_gene_births_making').on(t.ownerId).where(sql`${t.state} = 'making'`),
+]);
+
+// 作者が「ほかの Agent の親にしてよい」と決めた印（W-noah-gene-3）。DDL は drizzle/0124_noah_gene_permissions.sql。読み書きは lib/noah-gene-permission.ts。
+export const noahGenePermissions = sqliteTable('noah_gene_permissions', {
+  toolId: text('tool_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  allowed: integer('allowed').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  check('noah_gene_permissions_allowed', sql`${t.allowed} IN (0, 1)`),
+]);
+
 export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),

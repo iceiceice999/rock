@@ -4,6 +4,7 @@ import type {
   StoredSkyToolPackage,
 } from './sky-tool-package-store.ts';
 import { parseSkyToolPackage, skyToolPackageSha256 } from './sky-tool-package.ts';
+import type { NoahPublicationParentSource } from './noah-publication-parents.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 
@@ -164,7 +165,7 @@ export function parseSkyToolReview(
 const packageColumns =
   'package_key AS packageKey, manifest, manifest_sha256 AS manifestSha256, status, created_at AS createdAt, published_at AS publishedAt';
 
-export function skyToolReviewStore(db: Database) {
+export function skyToolReviewStore(db: Database, { parentSources }: { parentSources?: readonly NoahPublicationParentSource[] } = {}) {
   return {
     async review(
       reviewerId: string,
@@ -204,6 +205,11 @@ export function skyToolReviewStore(db: Database) {
       const id = crypto.randomUUID();
       const checksJson = JSON.stringify(input.checks);
       const evidenceJson = JSON.stringify(input.evidenceUrls);
+      // 提出（publishDeclared）を通らずに、この審査で公開になる時は、親子の行もここで書く（R-noah-gene-04）。
+      const parents = input.decision === 'verified' && current.status === 'submitted'
+        ? await (await import('./noah-publication-parents.ts')).noahPublicationParentStatements(
+            db, { packageKey: input.packageKey, manifestSha256: input.manifestSha256, publishedAt: now }, parentSources)
+        : [];
       const results = await db.batch([
         db
           .prepare(
@@ -255,6 +261,7 @@ export function skyToolReviewStore(db: Database) {
             current.status,
             id,
           ),
+        ...parents,
       ]);
       const row = results[1].results[0] as {
         packageKey: string;

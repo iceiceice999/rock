@@ -44,6 +44,7 @@ import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
 import NoahAgentLineage from './noah-agent-lineage';
+import NoahGeneMerge from './noah-gene-merge';
 import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import { standingCodeText } from './noah-standing';
@@ -57,6 +58,8 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   cabins?: boolean;
   /** Agent の家系図（指示書 160 の 4.12。/api/noah/intake の詳細の返事。lib/eve-agent-lineage-catalog.ts）。 */
   lineage?: EveLineageView;
+  /** 家系図に「ほかの Agent と合わせる」を出すか（NOAH_GENE_MERGE=on で、載せている Agent の時だけ true）。無い時は、何も描かない。 */
+  geneMerge?: boolean;
   /** 家系図に出す、種族の顔（本人 2026-12-05。lib/noah-lineage-cast.ts）。 */
   lineageCast?: NoahLineageCast;
   /** その Agent の Pass（枚数と、本人の番号。lib/noah-pass.ts）。載せている Agent だけ。 */
@@ -387,7 +390,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     </section>}
 
     {/* 家系図（本人 2026-12-03「エージェントのページの下の方に書いて」）。親・この Agent・子・孫と、受け継いだ能力。 */}
-    {detail.lineage && <NoahAgentLineage view={detail.lineage} name={detail.name} cast={detail.lineageCast} />}
+    {detail.lineage && <NoahAgentLineage view={detail.lineage} name={detail.name} cast={detail.lineageCast} merge={detail.geneMerge ? <NoahGeneMerge key={detail.id} base={{ key: detail.id, name: detail.name }} /> : undefined} />}
 
   </NoahDetailTemplate>;
 }

@@ -24,7 +24,7 @@
  */
 
 import { NOAH_BUILTIN_CAPABILITIES, NOAH_CAPABILITIES } from './noah-business.ts';
-import { defineCombination, type EveCombination, type EveStep } from './eve-combination.ts';
+import { defineCombination, EVE_PARENTS_MAX, EVE_PARENTS_OVER, EveCombinationShapeError, type EveCombination, type EveStep } from './eve-combination.ts';
 import { EVE_PARENT_OVERLAP, EVE_SHARE_RATES, eveCombinationShape, eveDetectParents, eveShapeOverlap, eveShapeTokens } from './eve-agent-ecosystem.ts';
 import type { EveRun, EveRunStep } from './eve-combination-run.ts';
 import { noahLineage, type NoahLineage } from './noah-lineage.ts';
@@ -67,6 +67,8 @@ export type EveLineageTable = {
 
 /** 画面に出す点。 */
 export type EveLineageNodeView = {
+  /** 本人だけの Agent など、公開していない点。名前も番号も渡さず、画面は「非公開の親」とだけ出す。 */
+  hidden?: boolean;
   kind: 'combination' | 'part';
   /** 組み合わせは id、部品は ref。 */
   key: string;
@@ -82,6 +84,8 @@ export type EveLineageParentView = EveLineageNodeView & {
   abilities: readonly EveLineageAbility[];
   shape: EveLineageShape | null;
   missing: boolean;
+  /** 親子の表（noah_agent_parents）か、合わせた時の記録から来た親（eveLineageWithParents）。画面は「元にした Agent」と出す。 */
+  recorded?: boolean;
 };
 export type EveLineageKinView = EveLineageNodeView & {
   relation: 'part' | 'combination';
@@ -160,14 +164,12 @@ export function eveLineageHref(kind: 'combination' | 'part', key: string): strin
 // 記録する（作った時）
 // ---------------------------------------------------------------------------
 
-/** 名乗った親と機械が足す親を合わせた数の上限（defineCombination の決まりと同じ）。 */
-const MAX_PARENTS = 16;
-
 /**
  * 組み合わせを作った時に、元にした組み合わせ（parents）を記録する。
  * 名乗った親は残し、先に登録した組み合わせのうち、形が threshold 以上重なる物を足す（12 章の決まり 2）。
  * earlier には、この組み合わせより先に登録した物だけを渡す。同じ id の版は親にしない（版の流れで辿る）。
- * 比べるのは earlier の中の id ごとの一番新しい版で、記録する版もその版。重なりの大きい順に、親が 16 個になるまで足す。並びは id の順。
+ * 比べるのは earlier の中の id ごとの一番新しい版で、記録する版もその版。並びは id の順。
+ * 名乗った親と合わせて 16 を超える時は、黙って切らずに断る（R-noah-gene-03。先に 2 つずつ合わせてもらう）。
  * 部品の親と受け継いだ能力は、工程（steps[].agent と capability）にもう書いてあるので、ここでは足さない。
  */
 export function eveRecordParents(c: EveCombination, earlier: readonly EveCombination[], threshold = EVE_PARENT_OVERLAP): EveCombination {
@@ -181,7 +183,8 @@ export function eveRecordParents(c: EveCombination, earlier: readonly EveCombina
   const candidates = [...newest.values()].sort((a, b) => a.id.localeCompare(b.id)).map((e) => ({ id: e.id, tokens: eveCombinationShape(e) }));
   const detected = eveDetectParents({ id: c.id, tokens: eveCombinationShape(c) }, candidates, declared.map((p) => p.id), threshold)
     .filter((link) => !link.declared);
-  const added = detected.slice(0, Math.max(0, MAX_PARENTS - declared.length)).map((link) => ({ id: link.id, version: newest.get(link.id)!.version }));
+  if (declared.length + detected.length > EVE_PARENTS_MAX) throw new EveCombinationShapeError('parents', EVE_PARENTS_OVER);
+  const added = detected.map((link) => ({ id: link.id, version: newest.get(link.id)!.version }));
   if (!added.length) return defineCombination(c);
   return defineCombination({ ...c, parents: [...declared, ...added].sort(byIdVersion) });
 }
@@ -427,6 +430,31 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
     schema: 'eve-lineage-view/1', self, parents, versions, children, grandchildren, unfilledSteps,
     cycles: [...cycles.values()].sort((a, b) => a.key.localeCompare(b.key)),
   };
+}
+
+/** 記録から足す親。isPublic は、だれでも開ける Agent だと確かめた時だけ true（分からない時は false）。 */
+export type EveLineageRecordedParent = { ref: string; title: string; isPublic: boolean;
+  /** 登録した組み合わせの時だけ 'combination'（行き先が、組み合わせの詳細になる）。 */ kind?: 'combination';
+  /** Agent の詳細（/noah/ready/agent）のほかに行き先がある時（公開した包みの掲載ページ）。 */ href?: string };
+
+/**
+ * 親子の表や、合わせた時の記録にある親を、公開の家系図に足す（R-noah-gene-01）。元の view は変えない。
+ * 公開していない親は、数には入れるが、名前・番号・行き先を渡さない（画面は「非公開の親」とだけ出す）。並べ替えにも ref を使わない。
+ * 作者の内部の番号は、受け取らない。もう家系図にある親は、重ねて出さない。親は切らずに全部出す。
+ */
+export function eveLineageWithParents(view: EveLineageView, recorded: readonly EveLineageRecordedParent[]): EveLineageView {
+  const seen = new Set(view.parents.map((parent) => parent.key));
+  const added: EveLineageParentView[] = [];
+  let hidden = 0;
+  for (const { ref, title, isPublic, kind = 'part', href } of recorded) {
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    const node: EveLineageNodeView = isPublic === true
+      ? { kind, key: ref, title, href: href ?? eveLineageHref(kind, ref) }
+      : { hidden: true, kind: 'part', key: `private-parent-${(hidden += 1)}`, title: '', href: null };
+    added.push({ ...node, relation: node.kind, version: '', abilities: [], shape: null, missing: false, recorded: true });
+  }
+  return added.length ? { ...view, parents: [...view.parents, ...added] } : view;
 }
 
 // ---------------------------------------------------------------------------
