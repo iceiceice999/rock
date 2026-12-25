@@ -40,7 +40,7 @@ import {
 } from './record.mjs';
 import { DEFAULT_LIMITS, findDuplicates, sha256File, spotlightFacts, walkRoots } from './scan.mjs';
 import { driveOwners, isGoogleDrivePath } from './drive.mjs';
-import { contentKind, pageImage, readExcerpt } from './extract.mjs';
+import { MAIL_UNREAD, contentKind, pageImage, readExcerpt } from './extract.mjs';
 import { EXCERPT_FIRST, EXCERPT_REVIEW, askQuestions } from './model.mjs';
 import {
   ensureState,
@@ -90,7 +90,7 @@ export function signalsFor(file, excerpt, today, duplicateOf = null) {
     datesAllPast: allDatesPast(dates, today),
     duplicateOf,
     reobtainableType: isReobtainableType(file.name),
-    orders: hasOrderWords(excerpt.text),
+    orders: hasOrderWords(searchable),
   };
 }
 
@@ -101,14 +101,17 @@ export function makeItem(subject, { answer = null, needsModel = false, client = 
   const withImage = Boolean(answer?.withImage);
   // A picture the model looked at counts as reading the content.
   const readable = excerpt.readable || withImage;
+  // An order can also be written inside a picture; then only the model's quote shows it.
+  const orders = signals.orders || hasOrderWords(answers?.evidence);
   const split = subject.kept
     ? { category: CATEGORIES.keep, basis: 'person-keep' }
-    : classify({ protectWords: signals.protectWords, guard: subject.guard, duplicateOf: signals.duplicateOf, answers, readable, reobtainableType: signals.reobtainableType, orders: signals.orders, malformed });
+    : classify({ protectWords: signals.protectWords, guard: subject.guard, duplicateOf: signals.duplicateOf, answers, readable, reobtainableType: signals.reobtainableType, orders, malformed: malformed || answers?.incomplete === true });
   const basis = needsModel && client && !answers && split.category === CATEGORIES.unjudged ? 'model-failed' : split.basis;
   const item = {
     id: itemId(subject),
     path: subject.path,
     root: subject.root,
+    ...(subject.place ? { place: subject.place } : {}),
     rel: subject.rel,
     name: subject.name,
     size: subject.size,
@@ -188,9 +191,12 @@ export async function lookOver({
   const today = localDate(now);
   const tmpDir = tmpDirectory(dir);
   if (client?.vision) await ensureState(dir, 'tmp');
+  // A cloud-only file that was not opened is marked apart, so it is looked at when the person chooses to download.
+  const unopenedKey = (file) => `${roundKey(file)}:cloud`;
+  const seenKey = (file) => (file.cloudOnly && !downloadCloud ? unopenedKey(file) : roundKey(file));
   // A look over the limit is a round of several looks; this one starts after the files already looked at.
   const seen = await loadRound(roots, { dir });
-  const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits, isSeen: (file) => seen.size > 0 && seen.has(roundKey(file)) });
+  const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits, isSeen: (file) => seen.has(roundKey(file)) || (!downloadCloud && file.cloudOnly && seen.has(unopenedKey(file))) });
   const cloudFiles = downloadCloud ? [] : walk.files.filter((file) => file.cloudOnly);
   const cloud = { cloudOnlyCount: cloudFiles.length, cloudOnlyBytes: cloudFiles.reduce((sum, file) => sum + file.size, 0) };
   onWalk?.({ total: walk.files.length, bundles: (walk.bundles ?? []).slice(0, 50), bundleCount: (walk.bundles ?? []).length, ...cloud });
@@ -208,6 +214,8 @@ export async function lookOver({
   const uid = deps.uid !== undefined ? deps.uid : process.getuid?.() ?? null;
   // An external drive that was pulled out: the files left on it are not looked at.
   const gone = new Set();
+  // Files left unread because Google was busy: they wait for the next look.
+  const busyPaths = new Set();
   const rootGone = async (root) => {
     if (deps.walkRoots) return false;
     const there = await lstat(root).then(() => true, () => false);
@@ -223,7 +231,7 @@ export async function lookOver({
   const picture = (file) => (deps.pageImage ?? pageImage)(file.path, file.name, { platform, tmpDir });
   const tag = client?.tag ?? client?.spec ?? null;
 
-  // 277 D-2: copies, protect words in the name and installers need no model; they come out first.
+  // 277 D-2: copies, files with protect words in the name and installers come out first.
   // The rest is looked at in the order most likely to be let go, then oldest first.
   const fixedFirst = (file) => Boolean(duplicateOf(file)) || protectWordsIn(file.rel).length > 0 || isReobtainableType(file.name);
   const scored = new Map(walk.files.map((file) => [file.path, earlyScore(file, today)]));
@@ -262,23 +270,29 @@ export async function lookOver({
     // The AI on this Mac stopped: the look stops here, and never goes to a cloud AI (W-noah-letting-go-4).
     if (modelDown()) break;
     onProgress?.({ done: index, total: order.length });
-    if (gone.has(file.root)) continue;
+    if (gone.has(file.root) || (await rootGone(file.root))) continue;
     const facts = await (deps.spotlightFacts ?? spotlightFacts)(file.path, { platform });
     const copyOf = duplicateOf(file);
     const wasKept = kept.length > 0 && (await isKept(file));
     const owner = isGoogleDrivePath(file.path) ? await owners.ownerOf(file.path) : null;
     const guard = guardFor({ ...file, owner }, { lastOpenedAt: facts.lastOpenedAt, now, uid });
     const settled = wasKept || Boolean(guard);
+    // Google said "too many requests" five times: the rest of that place is 「読めなかった」.
+    const driveBusy = owner === 'unknown' && owners.busy === true;
+    if (driveBusy) busyPaths.add(file.path);
     const cloudOnly = file.cloudOnly && !downloadCloud;
-    const askable = Boolean(client) && !settled && !cloudOnly && !protectWordsIn(file.rel).length && !isReobtainableType(file.name);
-    // A model that can see reads an image file from its picture; the text recognizer is skipped (277 C).
+    const askable = Boolean(client) && !settled && !cloudOnly && !driveBusy && !protectWordsIn(file.rel).length && !isReobtainableType(file.name);
+    // A model that can see reads an image file from its picture. The words in the picture are read first all the
+    // same, so that a photo of a contract or an identity card is stopped before the model (R-noah-letting-go-07).
     let image = null;
     let excerpt;
+    const read = () => (deps.readExcerpt ?? readExcerpt)(file.path, file.name, { platform, tmpDir });
     if (settled) excerpt = { kind: contentKind(file.name), text: '', readable: false, method: 'not-needed' };
+    else if (driveBusy) excerpt = { kind: contentKind(file.name), text: '', readable: false, method: 'drive-busy' };
     else if (cloudOnly) excerpt = { kind: 'cloud-only', text: '', readable: false, method: 'not-downloaded' };
     else if (isReobtainableType(file.name)) excerpt = { kind: 'other', text: '', readable: false, method: 'installer' };
-    else if (askable && client.vision && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { kind: 'image', text: '', readable: true, method: 'picture' };
-    else excerpt = await (deps.readExcerpt ?? readExcerpt)(file.path, file.name, { platform });
+    else if (askable && client.vision && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { kind: 'image', text: (await read()).text, readable: true, method: 'picture' };
+    else excerpt = await read();
     if (!excerpt.readable && !settled && !cloudOnly && (await rootGone(file.root))) continue;
     const signals = signalsFor(file, excerpt, today, copyOf);
     const subject = { ...file, cloudOnly, owner, guard, kept: wasKept, facts, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
@@ -295,14 +309,14 @@ export async function lookOver({
         reviewed = cached.reviewed === true;
         remembered++;
       } else if (!modelDown()) {
-        if (!image && client.vision && excerpt.text.length < FEW_WORDS) image = await picture(file);
+        if (!image && client.vision && excerpt.text.length < FEW_WORDS && excerpt.method !== MAIL_UNREAD) image = await picture(file);
         // What could not be read is not asked: a name alone decides nothing (R-noah-letting-go-02).
         if (excerpt.readable || image) answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_FIRST });
         if (answer?.malformed) {
           malformed = true;
           answer = null;
         }
-        if (answer && remember) await writeCache(dir, key, { answer, reviewed: false });
+        if (answer && remember && !answer.answers.incomplete) await writeCache(dir, key, { answer, reviewed: false });
       }
     }
     const item = { ...makeItem(subject, { answer, needsModel: needsModel && (excerpt.readable || Boolean(image)), client, malformed }), ...(reviewed ? { reviewed: true } : {}) };
@@ -324,7 +338,7 @@ export async function lookOver({
     if (subject.cloudOnly) continue;
     const image = client.vision ? await picture(subject) : null;
     const answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_REVIEW });
-    if (!answer || answer.malformed) continue;
+    if (!answer || answer.malformed || answer.answers.incomplete) continue;
     if (remember) await writeCache(dir, cacheKey(subject, { tag, profile: card }), { answer, reviewed: true });
     const second = { ...makeItem(subject, { answer, needsModel: true, client }), reviewed: true };
     items[index] = second;
@@ -335,7 +349,7 @@ export async function lookOver({
   // The round goes on while files over the limit wait; a finished round starts from the top next time.
   const modelStopped = modelDown();
   if (!stopped && !modelStopped && !gone.size) {
-    if (walk.truncated) await saveRound(roots, new Set([...seen, ...walk.files.map(roundKey)]), { dir });
+    if (walk.truncated) await saveRound(roots, new Set([...seen, ...walk.files.filter((file) => !busyPaths.has(file.path)).map(seenKey)]), { dir });
     else if (seen.size) await saveRound(roots, [], { dir });
   }
 

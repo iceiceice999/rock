@@ -2,7 +2,7 @@
  * Shared parts of the letting-go tests: a real .docx maker, fake models, a
  * fake Ollama, and a small home folder with the usual examples.
  */
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
@@ -105,6 +105,9 @@ export function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabil
   return { fetchImpl, requests };
 }
 
+/** Makes a file old. A file changed in the last 30 days is never a candidate (R-noah-letting-go-07). */
+export const age = (path, day = '2020-05-01T00:00:00Z') => utimes(path, new Date(day), new Date(day));
+
 export async function fixture(t) {
   const home = await mkdtemp(join(tmpdir(), 'noah-letting-go-'));
   t.after(() => rm(home, { recursive: true, force: true }));
@@ -122,6 +125,7 @@ export async function fixture(t) {
   const photo = 'same photo bytes '.repeat(50);
   await writeFile(join(docs, 'research', 'fieldtrip.jpg'), photo);
   await writeFile(join(docs, 'Downloads', 'fieldtrip copy.jpg'), photo);
+  for (const rel of ['university/circles/tennis.docx', 'research/thesis-notes.md', 'tax/2023.txt', 'Downloads/Zoom.dmg', 'piano.txt', 'research/fieldtrip.jpg', 'Downloads/fieldtrip copy.jpg']) await age(join(docs, rel));
   return { home, docs, state };
 }
 

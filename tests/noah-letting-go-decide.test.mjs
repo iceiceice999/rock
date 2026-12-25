@@ -89,12 +89,15 @@ void test('farewell: one line per kind that is there, and a last line', () => {
 });
 
 void test('moves.json keeps the words of farewell', async (t) => {
-  const { docs, state, report } = await looked(t);
+  const { docs, state, report: first } = await looked(t);
+  // A copy is not let go for that alone (R-noah-letting-go-01); here the person lets it go.
+  const decided = await decide({ reportId: first.reportId, itemId: byName(first, 'fieldtrip copy.jpg').id, decision: 'let-go', dir: state, now: NOW });
+  const report = await loadReport(decided.reportId, { dir: state });
   const ids = report.items.filter((item) => item.category === CATEGORIES.letGo).map((item) => item.id);
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: ids, dir: state, now: NOW });
   const manifest = JSON.parse(await readFile(join(docs, record.CANDIDATE_DIR, moved.batch, 'moves.json'), 'utf8'));
   assert.deepEqual(manifest.farewell, record.farewellLines(manifest.entries));
-  assert.ok(manifest.farewell.includes('同じ物の写し 1 件。元の 1 つが残ります。'));
+  assert.ok(manifest.farewell.includes('あなたが手放すと決めた物 1 件。'));
 });
 
 void test('preview: a small picture only, never over 60,000 bytes', async (t) => {
@@ -141,6 +144,6 @@ void test('a batch moved back in full is no longer listed', async (t) => {
   const { docs, state, report } = await looked(t);
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: [byName(report, 'tennis.docx').id], dir: state, now: NOW });
   assert.equal((await listMoves({ roots: [docs], now: NOW })).batches.length, 1);
-  await restoreBatch({ root: docs, batch: moved.batch });
+  await restoreBatch({ root: docs, batch: moved.batch, dir: state });
   assert.equal((await listMoves({ roots: [docs], now: NOW })).batches.length, 0);
 });

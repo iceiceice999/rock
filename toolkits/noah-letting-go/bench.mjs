@@ -35,7 +35,7 @@ export async function runBench({ data, client, clock = () => performance.now(), 
     const signals = signalsFor(file, excerpt, today);
     const subject = { ...file, facts: {}, excerpt, signals, siblings: [] };
     const card = normaliseProfile({ ...data.profile, ...example.card });
-    const needsModel = Boolean(client) && !signals.protectWords.length && !signals.reobtainableType;
+    const needsModel = Boolean(client) && excerpt.readable && !signals.protectWords.length && !signals.reobtainableType;
     const started = clock();
     const answer = needsModel ? await askQuestions(client, subject, card, today, { decisions: [] }) : null;
     const seconds = needsModel ? (clock() - started) / 1000 : null;
