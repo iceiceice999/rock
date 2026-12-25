@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { get } from 'node:https';
+import childProcess from 'node:child_process';
+import { createServer } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
+import { Socket } from 'node:net';
+import os from 'node:os';
+import { engineeringModels } from '../lib/eve-agent-engineering.ts';
 import {
   designAgent,
   eveMacServer,
@@ -238,4 +245,238 @@ void test('overlaps and failures never retry or leak private input', async (t) =
   assert.equal(r.status, 503);
   assert.doesNotMatch(await r.text(), /private-input/);
   assert.equal(attempts, 1);
+});
+
+// 行き先で見張る。このMacの外への通信と、外のCLIを含む別のプログラムの起動は、記録して止める。
+// Ollama の決まった受け口だけを、試験の中の見せかけの受け口（port）へつなぎ替える。
+function onlyThisMac(t, port, deadline) {
+  const outside = [];
+  const stop = (to) => {
+    outside.push(String(to));
+    throw Error('blocked by test: ' + to);
+  };
+  const inside = (host) =>
+    ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(host);
+  const { fetch: realFetch } = globalThis;
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (!inside(url.hostname)) stop(url.origin);
+    if (url.port === '11434') url.port = String(port);
+    return realFetch(url, init);
+  });
+  // fetch を通らない通信（http・https・tls）と、転送された先もここを通る。
+  const { connect } = Socket.prototype;
+  t.mock.method(Socket.prototype, 'connect', function (...args) {
+    const first = Array.isArray(args[0]) ? args[0][0] : args[0];
+    const to = typeof first === 'object' ? first : { host: args[1] };
+    const host = typeof to.host === 'string' ? to.host : 'localhost';
+    if (!to.path && !inside(host)) stop(host);
+    return connect.apply(this, args);
+  });
+  t.mock.method(childProcess.ChildProcess.prototype, 'spawn', ({ file }) =>
+    stop(file),
+  );
+  t.mock.method(childProcess, 'spawnSync', stop);
+  // 試験を動かす機械のメモリの量で、選べるモデルが変わらないようにする。
+  t.mock.method(os, 'totalmem', () => 64 * 1024 ** 3);
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  // 本物の時間切れの道を通す。待つ長さだけを短くする。
+  const { timeout } = AbortSignal;
+  t.mock.method(AbortSignal, 'timeout', (ms) =>
+    timeout.call(AbortSignal, ms === deadline ? 60 : ms),
+  );
+  return outside;
+}
+
+// 見せかけの Ollama。reply が無ければ、頼まれた項目を answers から返す。
+async function localModel(t, answers, { tags, reply } = {}) {
+  const chats = [];
+  const server = createServer(async (req, res) => {
+    let text = '';
+    for await (const chunk of req) text += chunk;
+    if (req.url === '/api/tags') {
+      const models =
+        tags ??
+        engineeringModels.map(({ id, digest, bytes }) => ({
+          name: id,
+          digest,
+          size: bytes,
+        }));
+      return res.end(JSON.stringify({ models }));
+    }
+    const body = JSON.parse(text);
+    chats.push(body);
+    const done = {
+      model: body.model,
+      done: true,
+      done_reason: 'stop',
+      message: {
+        content: JSON.stringify(
+          Object.fromEntries(body.format.required.map((k) => [k, answers[k]])),
+        ),
+      },
+    };
+    if (reply) return reply(res, done);
+    res.end(JSON.stringify(done));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  return { chats, server, port: server.address().port };
+}
+
+// 差し替えを渡さず、Mac の Eve が起動する時と同じ組み立てで動かす。
+async function startAsShipped(t) {
+  const server = eveMacServer({ '/': ['text/html', 'Eve'] });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  return (path, body) =>
+    fetch(origin + path, {
+      method: 'POST',
+      headers: {
+        origin,
+        'x-eve-local': '1',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+}
+
+void test('見張りは、fetch・https・外のCLIのどの道でも、外への呼び出しを記録して止める', async (t) => {
+  const outside = onlyThisMac(t, 1);
+  await assert.rejects(fetch('https://cloud.example.invalid/v1'), /blocked/);
+  assert.throws(() => get('https://api.example.invalid/'), /blocked/);
+  assert.throws(() => childProcess.execFile('codex', ['exec']), /blocked/);
+  assert.throws(() => childProcess.spawnSync('claude'), /blocked/);
+  assert.deepEqual(outside, [
+    'https://cloud.example.invalid',
+    'api.example.invalid',
+    'codex',
+    'claude',
+  ]);
+});
+
+void test('外への通信を全部止めても、端末の中のモデルだけでAgentモードの設計が最後まで終わる', async (t) => {
+  const { chats, port } = await localModel(t, design);
+  const outside = onlyThisMac(t, port);
+  const post = await startAsShipped(t);
+  const ready = await post('/ready', null);
+  assert.equal(ready.status, 200);
+  assert.equal(chats.length, 0);
+  const res = await post('/design', goal);
+  assert.equal(res.status, 200);
+  const made = await res.json();
+  assert.deepEqual(made.design, design);
+  // 画面に出たモデルの名前は、実際に端末の中で頼んだモデルと同じ。
+  assert.equal(made.model, (await ready.json()).model);
+  assert.deepEqual(
+    chats.map((c) => c.model),
+    [made.model],
+  );
+  assert.match(chats[0].messages.at(-1).content, /非公開の下書き/);
+  // 出来た設計は、そのまま書き出しと引き継ぎの文書に使える。
+  assert.equal(
+    readEveExportPlan(exportDesign(made.design)).outcome,
+    design.outcome,
+  );
+  assert.ok(handoff(made.design).includes(design.acceptance));
+  assert.deepEqual(outside, []);
+});
+
+const notReady = /Ollamaを起動し、端末モデルの準備を確認/;
+const notMade = /設計書を完成できませんでした/;
+const content = (text) => (res, done) =>
+  res.end(JSON.stringify({ ...done, message: { content: text } }));
+const localFailures = [
+  { name: 'Ollamaにつながらない', closed: true, error: notReady, chats: 0 },
+  { name: 'モデルが無い', tags: [], error: notReady, chats: 0 },
+  {
+    // Ollama の名前でも、クラウドで動く物は端末の中のモデルではない。
+    name: 'クラウドで動くモデルしか無い',
+    tags: [{ name: 'example:480b-cloud', digest: 'f'.repeat(64), size: 1 }],
+    error: notReady,
+    chats: 0,
+  },
+  {
+    name: '途中で切れる',
+    reply: (res) => res.destroy(),
+  },
+  {
+    name: 'エラーを返す',
+    reply: (res) => res.writeHead(500).end('{}'),
+  },
+  {
+    name: '外へ転送しようとする',
+    reply: (res) =>
+      res
+        .writeHead(307, { location: 'https://cloud.example.invalid/api/chat' })
+        .end(),
+  },
+  { name: '応答がJSONではない', reply: (res) => res.end('<html>') },
+  { name: '設計がJSONではない', reply: content('設計しました') },
+  { name: '設計の項目が足りない', reply: content('{"name":"案"}') },
+  { name: '設計が空', reply: content('') },
+  {
+    name: 'モデルが断る',
+    reply: content(JSON.stringify({ ...design, role: 'お手伝いできません' })),
+  },
+  {
+    name: '書き終わらない',
+    reply: (res, done) =>
+      res.end(JSON.stringify({ ...done, done_reason: 'length' })),
+  },
+  { name: 'モデルの時間切れ', reply: () => {}, deadline: 180000 },
+  { name: '依頼全体の時間切れ', reply: () => {}, deadline: 190000 },
+];
+async function failsOnThisMac(t, failure) {
+  const model = await localModel(t, design, failure);
+  if (failure.closed) {
+    model.server.close();
+    await once(model.server, 'close');
+  }
+  const outside = onlyThisMac(t, model.port, failure.deadline);
+  const post = await startAsShipped(t);
+  const res = await post('/design', goal);
+  assert.equal(res.status, 503);
+  const body = await res.json();
+  assert.deepEqual(Object.keys(body), ['error']);
+  assert.match(body.error, failure.error ?? notMade);
+  assert.equal(model.chats.length, failure.chats ?? 1);
+  assert.deepEqual(outside, []);
+}
+void test('端末の中のモデルが失敗したら、外へ1回も送らず、失敗を本人に返す', async (t) => {
+  for (const failure of localFailures)
+    await t.test(failure.name, (t) => failsOnThisMac(t, failure));
+});
+
+void test('クラウドの鍵と行き先が環境にあっても、端末の中の失敗を外へ回さない', async (t) => {
+  const cloud = {
+    OPENAI_API_KEY: 'dummy-for-test',
+    ANTHROPIC_API_KEY: 'dummy-for-test',
+    OPENAI_BASE_URL: 'https://cloud.example.invalid/v1',
+    ANTHROPIC_BASE_URL: 'https://cloud.example.invalid',
+    OLLAMA_API_KEY: 'dummy-for-test',
+    OLLAMA_HOST: 'https://cloud.example.invalid',
+  };
+  const before = Object.keys(cloud).map((key) => [key, process.env[key]]);
+  t.after(() => {
+    for (const [key, value] of before)
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  });
+  Object.assign(process.env, cloud);
+  for (const failure of localFailures)
+    await t.test(failure.name, (t) => failsOnThisMac(t, failure));
 });

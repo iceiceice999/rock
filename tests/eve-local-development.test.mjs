@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import childProcess from 'node:child_process';
+import { createServer } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
+import { Socket } from 'node:net';
+import os from 'node:os';
+import { engineeringModels } from '../lib/eve-agent-engineering.ts';
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -12,6 +20,10 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { develop } from '../scripts/eve-local-development.mjs';
 import { readNoahArchive } from '../lib/noah-source-archive.ts';
+import {
+  refreshRegistrations,
+  registerBuild,
+} from '../scripts/noah-registration-local.mjs';
 
 function draft(
   t,
@@ -135,4 +147,158 @@ void test('日付は部分一致で通さない。複数の評価語がすべて
     assert.equal(result.matched, match);
     assert.equal(!!result.registration, match);
   }
+});
+
+// 行き先で見張る。このMacの外への通信と、外のCLIを含む別のプログラムの起動は、記録して止める。
+// Ollama の決まった受け口だけを、試験の中の見せかけの受け口（port）へつなぎ替える。
+function onlyThisMac(t, port) {
+  const outside = [];
+  const stop = (to) => {
+    outside.push(String(to));
+    throw Error('blocked by test: ' + to);
+  };
+  const inside = (host) =>
+    ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(host);
+  const { fetch: realFetch } = globalThis;
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (!inside(url.hostname)) stop(url.origin);
+    if (url.port === '11434') url.port = String(port);
+    return realFetch(url, init);
+  });
+  // fetch を通らない通信（http・https・tls）と、転送された先もここを通る。
+  const { connect } = Socket.prototype;
+  t.mock.method(Socket.prototype, 'connect', function (...args) {
+    const first = Array.isArray(args[0]) ? args[0][0] : args[0];
+    const to = typeof first === 'object' ? first : { host: args[1] };
+    const host = typeof to.host === 'string' ? to.host : 'localhost';
+    if (!to.path && !inside(host)) stop(host);
+    return connect.apply(this, args);
+  });
+  t.mock.method(childProcess.ChildProcess.prototype, 'spawn', ({ file }) =>
+    stop(file),
+  );
+  t.mock.method(childProcess, 'spawnSync', stop);
+  // 試験を動かす機械のメモリの量で、選べるモデルが変わらないようにする。
+  t.mock.method(os, 'totalmem', () => 64 * 1024 ** 3);
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  return outside;
+}
+
+// 見せかけの Ollama。reply が無ければ、頼まれた項目を answers から返す。
+async function localModel(t, answers, { tags, reply } = {}) {
+  const chats = [];
+  const server = createServer(async (req, res) => {
+    let text = '';
+    for await (const chunk of req) text += chunk;
+    if (req.url === '/api/tags') {
+      const models =
+        tags ??
+        engineeringModels.map(({ id, digest, bytes }) => ({
+          name: id,
+          digest,
+          size: bytes,
+        }));
+      return res.end(JSON.stringify({ models }));
+    }
+    const body = JSON.parse(text);
+    chats.push(body);
+    const done = {
+      model: body.model,
+      done: true,
+      done_reason: 'stop',
+      message: {
+        content: JSON.stringify(
+          Object.fromEntries(body.format.required.map((k) => [k, answers[k]])),
+        ),
+      },
+    };
+    if (reply) return reply(res, done);
+    res.end(JSON.stringify(done));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  return { chats, server, port: server.address().port };
+}
+
+const textAgent = {
+  name: '担当確認',
+  purpose: 'メモから担当者を抽出する。',
+  input: 'メモ',
+  output: '担当者を1行',
+  rules: '不明な場合は要確認と書く。',
+  sample: '森さんが原稿を作る。',
+  expected: '森',
+  answer: '担当者　森',
+};
+function folders(t) {
+  const base = mkdtempSync(join(tmpdir(), 'noah-offline-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  return { root: join(base, 'agents'), dir: join(base, 'registration') };
+}
+
+void test('外への通信を全部止めても、文章用Agentの開発と登録の準備が最後まで進み、外部登録は未送信と分かる', async (t) => {
+  const { chats, port } = await localModel(t, textAgent);
+  const outside = onlyThisMac(t, port);
+  const { root, dir } = folders(t);
+  const revision = randomUUID();
+  // 本人情報の保管（Macのキーチェーン）だけを見せかけにする。モデルの呼び出しと台帳は既定のまま。
+  const options = {
+    dir,
+    call: ([, target]) => ({
+      state: target === 'local' ? 'registered_local' : 'draft_offline',
+      revision,
+    }),
+  };
+  const states = { local: 'registered_local', agentboard: 'draft_offline' };
+  for (const [target, state] of Object.entries(states)) {
+    const result = await develop('会議メモから担当者を抜き出す', target, {
+      root,
+      register: (to, artifact) => registerBuild(to, artifact, options),
+    });
+    assert.equal(result.matched, true);
+    assert.ok(
+      readNoahArchive(readFileSync(result.path)).some(
+        (file) => file.name === 'main.mjs',
+      ),
+    );
+    assert.deepEqual(result.registration, { target, state, submitted: false });
+  }
+  assert.deepEqual(
+    refreshRegistrations(options),
+    Object.entries(states)
+      .map(([target, state]) => ({ target, state, count: 1, submitted: false }))
+      .sort((a, b) => a.target.localeCompare(b.target)),
+  );
+  // 設計と試作の2回ずつ。どちらも端末の中のモデルが答えた。
+  assert.equal(chats.length, 4);
+  assert.deepEqual(outside, []);
+});
+
+void test('文章用Agentの開発中に端末の中のモデルが失敗したら、外へ送らずに止まり、登録もしない', async (t) => {
+  const { chats, port } = await localModel(t, textAgent, {
+    reply: (res) => res.end('<html>'),
+  });
+  const outside = onlyThisMac(t, port);
+  const { root } = folders(t);
+  let registered = 0;
+  await assert.rejects(
+    develop('会議メモから担当者を抜き出す', 'agentboard', {
+      root,
+      register: () => registered++,
+    }),
+    /結果を確認できません。再送せず停止しました。/,
+  );
+  assert.equal(chats.length, 1);
+  assert.equal(registered, 0);
+  assert.equal(existsSync(root), false);
+  assert.deepEqual(outside, []);
 });
