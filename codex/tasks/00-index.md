@@ -37,7 +37,7 @@
 - ✅ [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)（PR #393）。照合済みの着金を表示。
 - ✅ [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)（PR #401）。9 つの答えを端末内で照合。
 - ✅ [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)（PR #408）。聞き取り・同意・記録と、地域制度の空の表。
-- 未着手 [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)。本人が使う手順書と確認用の道具。
+- ✅ [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)（PR #403）。手順書・道具・空の記録表を用意。実回線は未実施。
 - 未着手 [328 Eveの役割表の公開と確認](328-eve-role-table-release.md)。クラウドの実行器とavoado.siの更新、本番とMacで本物のQwenの確認。
 - ✅ [321 ChromeのYouTube動画下にMP3ボタンを追加](321-youtube-mp3.md)（2026-12-22、5443b79bf17）。Mac用の補助プログラムを登録。実際のYouTube音声の保存は未確認。
 - ✅ [320 iPhone版Eve メモ](320-eve-voice-ios.md)（2026-12-22、2e9c351f924）。声による録音開始・終了を実装。シミュレータ6件と署名なしビルド成功。DJI実機は未確認。
@@ -319,7 +319,7 @@
 
 | 183 | [183-compute-pool-windows.md](183-compute-pool-windows.md) | みんなの計算に Windows の参加アプリで参加する（蓋を閉じても動く） | 未着手 |
 
-| 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル） | 未着手 |
+| 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル）。続きは[作業票303](303-noah-own-device-ring.md) | 未着手 |
 
 | 185 | [185-compute-pool-go-live.md](185-compute-pool-go-live.md) | 本番で、みんなの計算を始める（D1 の 0067 の点検・適用・運営 2 人の一周。許可は 0067 だけ） | ⏸ 本番の台帳を読める人を待つ（[引き継ぎ](../../docs/noah/compute-pool-go-live-handoff-20261205.md)。本人が Cloudflare にサインインするか、読み取りの文を自分で動かす。[検証の記録](../../docs/noah/compute-pool-verification-20261205.md) の 5 章） |
 
@@ -451,7 +451,7 @@
 | 300 | [300-noah-compute-express.md](300-noah-compute-express.md) | 速い便（みんなの計算を並列で速くする。払いは速さに付ける。幅 5・30 は候補。`NOAH_COMPUTE_EXPRESS`。列 2 つ）。2026-12-14 音声メモと本人指示（設計書 9 章） | ✅ PR #366 |
 | 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 未着手（許可の部分は 298 の後） |
 | 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | 未着手 |
-| 303 | [303-noah-own-device-ring.md](303-noah-own-device-ring.md) | 自分の端末の輪（本人の眠っているスマホが本人の鍵で本人の仕事を進める。文書だけ。作業票 184 の続き）。2026-12-14 音声メモと本人指示（設計書 9.2） | 未着手（300 の後） |
+| 303 | [303-noah-own-device-ring.md](303-noah-own-device-ring.md) | 自分の端末の輪（本人の眠っているスマホが本人の鍵で本人の仕事を進める。文書だけ。作業票 184 の続き）。2026-12-14 音声メモと本人指示（設計書 9.2） | ✅ PR #416（設計のみ） |
 | 304 | [304-noah-eye-pages-and-publish.md](304-noah-eye-pages-and-publish.md) | Eye: 選んだ部分をもう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回・どの頁の文字も選べる。段 2: 運営者と鍵を持つ人が公開（表 0093・`/api/noah/eye`・Sites 419 で有効）。2026-12-14 14:23・14:32 本人指示 | PR #374、✅ #376 英語表示と変更履歴（本番 68b32285ce9） |
 | 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye を本物の avoado.si の頁の上で動かす（入口 `/eye`・詳細やほかの頁へ Eye のまま進む・変えた物はブラウザの中だけ。段 2 の保存は作らない）。2026-12-13 23:54 本人指示。運営者の運転タブ ✅ main直接反映 | PR #356（本番には未公開） |
 | 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye を本物の avoado.si の頁の上で動かす（入口 `/eye`・詳細やほかの頁へ Eye のまま進む・変えた物はブラウザの中だけ。段 2 の保存は作らない）。2026-12-13 23:54 本人指示。運営者の運転タブ ✅ 297f0c57eda | PR #356（本番には未公開） |

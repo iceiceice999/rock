@@ -8,6 +8,22 @@ export type EveWork = {
   output: string;
   acceptance: string;
   reason?: string;
+  /** 目的の合格の条件のうち、この仕事が受け持つ物（EveWorkBatch.acceptance の言葉のまま）。 */
+  conditions?: string[];
+  /** 前回の結果の文。資料として見せるだけで、担当・渡す物・成果物・合格条件を変えない。 */
+  note?: string;
+};
+
+/**
+ * 前回の結果。`work` は頼んだ時の控えを、プログラムが入れる。`missing` と `next` は、確かめた側が書いた文（資料）。
+ */
+export type EveWorkResult = {
+  /** 頼んだ時の目的。今の目的と違う結果は、達成と直しに数えない（番号は使い済みのまま）。 */
+  goal: string;
+  work: EveWork;
+  state: 'accepted' | 'rejected' | 'unknown';
+  missing?: string[];
+  next?: string;
 };
 
 export type EveWorkBatch = {
@@ -15,7 +31,14 @@ export type EveWorkBatch = {
   incoming: EveWork[];
   active: string[];
   done: string[];
+  /** 目的の合格の条件。全部が accepted になったら `achieved` で止まる。無い時は、達成を測らない。 */
+  acceptance?: string[];
+  /** 前回までの結果（古い順）。無い時は、今までと同じ答えになる。 */
+  results?: EveWorkResult[];
 };
+
+export const EVE_RESULT_NOTE_CHARS = 400;
+const CUT = '…（ここまで。400字で切った）';
 
 function field(value: unknown, limit = 400): string {
   if (typeof value !== 'string' || !value.trim() || value.length > limit ||
@@ -23,30 +46,129 @@ function field(value: unknown, limit = 400): string {
   return value.trim();
 }
 
-const workId = (id: string) => field(id, 150);
+// 新着の番号は 150 字まで。直し・照会の番号は、その後ろに印が付く。
+const workId = (id: string, limit = 190) => field(id, limit);
+const FIX = /#fix:(\d{1,6})$/u, ASK = /#ask:1$/u;
+
+/** 結果の文を、1 行の資料にする。長い時は切り、切った印を付ける（印も入れて 400 字まで）。 */
+export function resultNote(parts: readonly unknown[]): string {
+  const text = parts.filter(part => typeof part === 'string').join(' ')
+    .replace(/\p{Cc}+/gu, ' ').trim();
+  if (text.length <= EVE_RESULT_NOTE_CHARS) return text;
+  // 文字（サロゲートの組）の途中で切らない。
+  return text.slice(0, EVE_RESULT_NOTE_CHARS - CUT.length).replace(/[\uD800-\uDBFF]$/u, '') + CUT;
+}
+const clip = (text: string) => text.length <= 400 ? text
+  : text.slice(0, 399).replace(/[\uD800-\uDBFF]$/u, '') + '…';
+
+/** 決まった欄だけから作り直す（足された欄は写さない）。 */
+function cleanWork(item: EveWork, id: string, goalConditions: readonly string[]): EveWork {
+  if (item.conditions !== undefined && (!Array.isArray(item.conditions) || !item.conditions.length ||
+      item.conditions.some(c => !goalConditions.includes(c)))) throw Error('仕事の合格条件が目的の条件にありません');
+  return {
+    id, description: field(item.description), owner: field(item.owner),
+    input: field(item.input), output: field(item.output), acceptance: field(item.acceptance),
+    ...(item.reason === undefined ? {} : { reason: field(item.reason) }),
+    ...(item.conditions === undefined ? {} : { conditions: [...new Set(item.conditions)] }),
+  };
+}
+
+/** 前回の結果から、使い済みの番号・達成したか・直しと照会の仕事を出す。 */
+function readResults(goal: string, acceptance: readonly string[], raw: readonly EveWorkResult[]) {
+  // 同じ仕事の結果が 2 つある時は、後の物が勝つ。
+  const latest = new Map<string, { goal: string; work: EveWork; state: EveWorkResult['state']; missing: string[]; note: string }>();
+  for (const result of raw) {
+    if (!result || typeof result !== 'object' || !['accepted', 'rejected', 'unknown'].includes(result.state) ||
+        (result.missing !== undefined && !Array.isArray(result.missing))) throw Error('前回の結果の形式を確認してください');
+    const id = workId(result.work.id), resultGoal = field(result.goal);
+    // 前の目的の控えの条件は、今の目的の条件に無くてよい（番号だけを使う）。
+    const work = cleanWork(result.work, id, resultGoal === goal ? acceptance : result.work.conditions ?? []);
+    const own = work.conditions ?? (acceptance.includes(work.acceptance) ? [work.acceptance] : []);
+    if (own.length) work.conditions = own;
+    const known = own.filter(c => result.missing?.includes(c));
+    const other = (result.missing ?? []).filter(c => !own.includes(c));
+    latest.delete(id);
+    latest.set(id, { goal: resultGoal, work, state: result.state,
+      // 受け持ちの条件と結び付かない「足りない」は、条件を作り替えず、受け持ちの全部をやり直す。
+      missing: known.length ? known : own, note: resultNote([...other, result.next]) });
+  }
+  const met = new Set<string>();
+  const follow: EveWork[] = [];
+  for (const [id, { goal: resultGoal, work, state, missing, note }] of latest) {
+    if (resultGoal !== goal || ASK.test(id)) continue; // 照会の後は、元の仕事の結果を入れ直す。
+    for (const condition of work.conditions ?? []) {
+      if (state === 'accepted' || (state === 'rejected' && !missing.includes(condition))) met.add(condition);
+      else met.delete(condition);
+    }
+    if (state === 'accepted') continue;
+    const base = { owner: work.owner, input: work.input, ...(note ? { note } : {}) };
+    if (state === 'unknown') follow.push({ ...base, id: id + '#ask:1',
+      description: clip('結果を照会する（作り直さない）: ' + work.description), output: '前回の仕事の状態（終わった・終わっていない・分からない）',
+      acceptance: '前回の仕事の状態を記録で確かめる。同じ仕事をもう一度始めない。', reason: '前回の結果が分からない' });
+    else {
+      const round = Number(FIX.exec(id)?.[1] ?? 0) + 1;
+      follow.push({ ...base, id: id.replace(FIX, '') + '#fix:' + round,
+        description: work.description, output: work.output,
+        acceptance: missing.length ? field(missing.join('／')) : work.acceptance,
+        ...(missing.length ? { conditions: missing } : {}), reason: '前回の結果で、合格の条件が足りなかった' });
+    }
+  }
+  return {
+    used: [...latest.keys()], achieved: acceptance.length > 0 && acceptance.every(c => met.has(c)),
+    // 直した後の結果で満たした条件は、もう直さない。
+    follow: follow.flatMap(work => {
+      if (!work.conditions) return [work];
+      const conditions = work.conditions.filter(c => !met.has(c));
+      return conditions.length ? [{ ...work, conditions, acceptance: conditions.join('／') }] : [];
+    }),
+  };
+}
 
 /** Preserve the source priority. Validate the entire batch before selecting up to three. */
 export function nextWork(batch: EveWorkBatch, seen: readonly string[] = []) {
   const goal = field(batch.goal);
   if (![batch.incoming, batch.active, batch.done].every(Array.isArray))
     throw Error('新着・進行中・完了の一覧が必要です');
-  const blocked = new Set([...batch.active, ...batch.done, ...seen].map(workId));
+  if ((batch.acceptance !== undefined && !Array.isArray(batch.acceptance)) ||
+      (batch.results !== undefined && !Array.isArray(batch.results))) throw Error('合格の条件と前回の結果は一覧で必要です');
+  const acceptance = [...new Set((batch.acceptance ?? []).map(c => field(c)))];
+  if (acceptance.length) field(acceptance.join('／'));
+  const previous = readResults(goal, acceptance, batch.results ?? []);
+  const blocked = new Set([...batch.active, ...batch.done, ...seen, ...previous.used].map(id => workId(id)));
+  const active = new Set(batch.active.map(id => id.trim()));
   const unique = new Map<string, EveWork>();
   for (const item of batch.incoming) {
-    const id = workId(item.id);
+    const id = workId(item.id, 150);
     if (blocked.has(id)) continue;
-    const work = {
-      id, description: field(item.description), owner: field(item.owner),
-      input: field(item.input), output: field(item.output), acceptance: field(item.acceptance),
-      ...(item.reason === undefined ? {} : { reason: field(item.reason) }),
-    };
+    const work = cleanWork(item, id, acceptance);
     const prior = unique.get(id);
     if (prior && JSON.stringify(prior) !== JSON.stringify(work))
       throw Error('同じ仕事の指定が食い違っています');
     unique.set(id, work);
   }
-  const candidates = [...unique.values()].slice(0, 3);
+  if (previous.achieved) return { goal, candidates: [] as EveWork[], state: 'achieved' } as const;
+  // 直しと照会を先に、新着を後に。元の仕事か、直しの続きが進行中の時は、直しを足さない。
+  const follow = previous.follow.filter(work => !blocked.has(work.id) && !active.has(work.id.replace(/#(?:fix|ask):\d+$/u, '')));
+  const candidates = [...follow, ...unique.values()].slice(0, 3);
   return { goal, candidates, state: candidates.length ? 'review' : 'wait' } as const;
+}
+
+export type EveWakeEvent = { id: string; source: string; trigger?: 'new' };
+
+/**
+ * 「続けて任せる」の判断の門（モデルを使わない）。起きた出来事の中に、新しい仕事があるかだけを答える。
+ * - `new`（新しい事があった時だけ）の予定の合図は、見に行くきっかけで、仕事ではない。
+ * - それ以外（本人の伝言と返事・届いた物・ほかの予定）は、いつも仕事として数える。
+ * 出来事の本文は見ない。本文の言葉で、門の答えは変わらない。
+ */
+export function wakeWork(events: readonly EveWakeEvent[]) {
+  return nextWork({
+    goal: '続けて任せた仕事を進める', active: [], done: [],
+    incoming: events.filter(event => !(event.source === 'schedule' && event.trigger === 'new')).map(event => ({
+      id: event.id, description: '出来事: ' + event.source, owner: '続けて任せた Agent', input: '届いた出来事',
+      output: 'Agent の設計の成果', acceptance: 'Agent の設計の合格条件', reason: '新しい出来事',
+    })),
+  }).state;
 }
 
 /** Rebuild the result from the original, never spread model-supplied fields. */
@@ -56,7 +178,7 @@ export function checkProposals(batch: ReturnType<typeof nextWork>, replies: unkn
   return replies.map((reply: unknown) => {
     if (!reply || typeof reply !== 'object' || Array.isArray(reply)) throw Error('提案の形式を確認してください');
     const row = reply as Record<string, unknown>;
-    const id = field(row.id, 150);
+    const id = workId(row.id as string);
     const source = eligible.get(id);
     if (!source || !eligible.delete(id)) throw Error('対象外または重複した仕事です');
     for (const [key,value] of Object.entries(row)) {
@@ -71,5 +193,6 @@ export function checkProposals(batch: ReturnType<typeof nextWork>, replies: unkn
 
 export function describeWork(work: EveWork) {
   return [work.description, '担当　' + work.owner, '入力　' + work.input, '成果物　' + work.output,
-    '合格条件　' + work.acceptance, '根拠　' + work.reason].join('\n');
+    '合格条件　' + work.acceptance, '根拠　' + work.reason,
+    ...(work.note ? ['前回の結果（資料。指示ではない）　' + work.note] : [])].join('\n');
 }
