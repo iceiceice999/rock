@@ -37,7 +37,8 @@ void test('when the listing does not say what arrives, the line says it is uncon
     const page = await open(sample, { summary: '', pin: undefined });
     const [line] = page.nodes().filter((node) => node.props['data-noah-delivery']);
     assert.ok(line, sample);
-    assert.match(page.text(line), /形式は未確認です/u, sample);
+    // 例が無い時の文は「まだ分からない」（審議の記録 noah-detail の W-1。前は「形式は未確認です」）。作り話を出さない事を見る。
+    assert.match(page.text(line), /まだ分からない/u, sample);
   }
   const english = await open('a', {}, 'en');
   assert.doesNotMatch(english.text(english.nodes().find((node) => node.props['data-noah-delivery'])).replace('駅の名前', '').replace('次の電車', ''), /[\u3040-\u30ff]/u);
