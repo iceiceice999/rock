@@ -45,7 +45,7 @@ const refused = (answer, note) => { assert.equal(answer.status, 409, note); asse
 
 void test('every line the operator can add that pays the company has one of the three revenue kinds', async (t) => {
   const { f, line } = await open(t);
-  const extra = { purchase: { agentRef: `${PRODUCT}@1.0.0` }, plan: { reference: `plan:esim:payer:${MONTH}` } };
+  const extra = { purchase: { agentRef: `${PRODUCT}@1.0.0` }, plan: { reference: `plan:esim:payer:${MONTH}`, detail: { terms: 't-1', agreedAt: 1 } } };
   const accepted = [];
   for (const kind of AKIRA_LINE_KINDS) {
     const answer = await line(kind, extra[kind]);

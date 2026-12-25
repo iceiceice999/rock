@@ -6,6 +6,7 @@ import test from 'node:test';
 import { akiraFixture, REVIEWER, SAMPLE_RULES, NOW } from './fixtures/noah/akira.mjs';
 import { akiraStripe } from '../lib/noah-akira-stripe.ts';
 import { createNoahAkiraCollect, createNoahAkiraWebhook } from '../lib/noah-akira-collect.ts';
+import { createNoahAkiraLines } from '../lib/noah-akira-lines.ts';
 
 // 決済会社とのやりとり・やり直しの日の数え方だけを見る試験は、寄港日の決まりを切って動かす。寄港日の決まりは、下の「寄港日」の試験で見る。
 const ANY_DAY = JSON.stringify({ takeBps: 0, pspBearer: 'creator', portDayOnly: false });
@@ -104,7 +105,9 @@ function setup(t, options = {}) {
   const stripe = akiraStripe({ secretKey: KEY, realm: 'test', origin: 'https://noah.test' }, fake.fetcher);
   const f = akiraFixture(t, { ...options, stripe });
   const collect = createNoahAkiraCollect(f.store, stripe, f.deps.now);
-  return { f, fake, stripe, collect };
+  // 入口（運営の操作）が 2026-12-21 の決定で断る行（eSIM でない月額・cloud_usage）を、残した関数で足すための口。
+  const lines = createNoahAkiraLines(f.store, { db: f.db, now: f.deps.now, teikibin: null });
+  return { f, fake, stripe, collect, lines };
 }
 
 async function withMethod(f, owner = 'payer', cap = 5_000) {
@@ -780,15 +783,18 @@ void test('an older consent is never charged: the person is asked once, the save
 });
 
 void test('the eSIM monthly fee is collected on its contract day, not the port day, once even when two runs overlap; other lines keep waiting', async (t) => {
-  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  const { f, fake, collect, lines } = setup(t, { rules: SAMPLE_RULES });
   await withMethod(f, 'payer', 1_000);
   const DAY = 86_400_000;
-  const plan = (planKey, month) => f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey, month, amount: 800, label: planKey, consent: { terms: 't-1', agreedAt: Date.UTC(2026, 10, 9, 16) } }); // 日本時間の 11 月 10 日に契約
+  const consent = { terms: 't-1', agreedAt: Date.UTC(2026, 10, 9, 16) }; // 日本時間の 11 月 10 日に契約
+  const plan = (planKey, month) => f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey, month, amount: 800, label: planKey, consent });
   // 後払いを上限（1,000 円）まで使っていても、eSIM の月額は止まらない。
   await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 1_000, reference: 'use-1', label: 'use', month: MONTH });
   for (const key of ['esim', 'esim-800']) assert.equal((await plan(key, MONTH)).body.ok, true, key);
   assert.equal((await plan('esim', MONTH)).body.duplicate, true);
-  assert.equal((await plan('esimulator', MONTH)).body.ok, true, 'esim で始まるだけの別の鍵は、今のまま');
+  // eSIM でない月額は、入口が 409（R-noah-fees-02）。残した関数で足した行は、寄港日を待つ。
+  assert.equal((await plan('esimulator', MONTH)).status, 409);
+  assert.equal((await lines.accruePlan({ ownerId: 'payer', planKey: 'esimulator', month: MONTH, amountMinor: 800, label: 'esimulator', consent })).ok, true, 'esim で始まるだけの別の鍵は、今のまま');
   const due = Date.UTC(2026, 11, 9, 15); // 日本時間の 12 月 10 日 0 時
   f.advance(due - 1 - f.deps.now());
   assert.equal((await collect.collectDue()).collected, 0, '契約の日より前');
@@ -904,6 +910,35 @@ void test('an unpaid eSIM fee does not eat the pay-later cap, before or after it
   const other = setup(t, { rules: SAMPLE_RULES });
   await withMethod(other.f, 'payer', 1_000);
   await other.f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey: 'esim', month: MONTH, amount: 800, label: 'eSIM', consent: { terms: 't-1', agreedAt: 1 } });
-  const added = await other.f.operator({ action: 'usage.add', ownerId: 'payer', kind: 'cloud_usage', day: '2026-12-02', used: 1_300, label: 'クラウド' });
-  assert.equal(added.body.line.amount_minor, 1_000);
+  // cloud_usage は入口が 409（R-noah-fees-02）なので、残した関数で足す。
+  const added = await other.lines.accrueUsage({ ownerId: 'payer', kind: 'cloud_usage', day: '2026-12-02', usedMinor: 1_300, label: 'クラウド' });
+  assert.equal(added.line.amount_minor, 1_000);
+});
+
+void test('an eSIM fee added by line.add follows the same rule as plan.accrue: contract day, outside the cap, consent required, one line for both', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f, 'payer', 1_000);
+  const agreedAt = Date.UTC(2026, 10, 9, 16); // 日本時間の 11 月 10 日に契約
+  const add = (extra = {}) => f.operator({ action: 'line.add', ownerId: 'payer', kind: 'plan', amount: 800, reference: `plan:esim:payer:${MONTH}`, label: 'eSIM', month: MONTH, detail: { planKey: 'esim', terms: 't-1', agreedAt }, ...extra });
+  const count = () => f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_lines').get().n;
+  for (const detail of [undefined, { terms: 't-1' }, { agreedAt }]) assert.deepEqual(await add({ detail }), { status: 409, body: { ok: false, reason: 'consent_required' } });
+  for (const extra of [{ detail: { planKey: 'esim-800', terms: 't-1', agreedAt } }, { detail: { terms: 't-1', agreedAt, contractDueAt: 1 } }, { detail: [] }, { detail: 'x' }, { creatorOwnerId: 'maker' }, { agentRef: 'tool-a' }, { titleTradeId: 'trade-1' }]) {
+    assert.equal((await add(extra)).status, 400, JSON.stringify(extra));
+  }
+  assert.equal(count(), 0);
+  assert.equal((await add()).body.duplicate, false);
+  assert.equal((await add({ instant: true })).body.duplicate, true);
+  assert.equal((await f.operator({ action: 'plan.accrue', ownerId: 'payer', planKey: 'esim', month: MONTH, amount: 800, label: 'eSIM', consent: { terms: 't-1', agreedAt } })).body.duplicate, true);
+  assert.equal(count(), 1);
+  // 後払いの上限（1,000 円）は、月額で減らない。しきい値の明細にも混ざらない。
+  const use = await f.operator({ action: 'line.add', ownerId: 'payer', kind: 'agent_usage', amount: 1_000, reference: 'use-1', label: 'use', month: MONTH, creatorOwnerId: 'maker' });
+  assert.equal(use.status, 200);
+  assert.deepEqual([use.body.statement.totalMinor, use.body.statement.lineCount], [1_000, 1]);
+  const due = Date.UTC(2026, 11, 9, 15); // 日本時間の 12 月 10 日 0 時
+  f.advance(due - 1 - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 0, '契約の日より前');
+  f.advance(1);
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.deepEqual(f.sql.prepare("SELECT kind FROM noah_akira_lines WHERE state='paid'").all().map((row) => row.kind), ['plan']);
+  assert.equal(fake.state.creates, 1);
 });

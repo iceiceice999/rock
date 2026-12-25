@@ -30,12 +30,18 @@ export function akiraEsimPlanKey(value: unknown): string {
 /**
  * 運営の line.add で受ける月額の行の番号。plan.accrue と同じ形（plan:<eSIM の鍵>:<本人>:<月>）だけ。
  * 同じ番号になるので、2 つの入口から同じ月の月額を 2 回足せない。
+ * 中身も plan.accrue と同じにするため、鍵と、detail の本人の同意（terms・agreedAt）を返す。書くのは accruePlan だけ（契約の日に集める印を、必ず付ける）。
  */
-export function akiraAssertEsimPlanLine(input: { reference: unknown; ownerId: unknown; month: unknown }) {
+export function akiraEsimPlanLine(input: Record<string, unknown>) {
   const key = akiraEsimPlanKey(typeof input.reference === 'string' ? input.reference.split(':')[1] : undefined);
   if (input.reference !== akiraLineReference({ kind: 'plan', planKey: key, ownerId: input.ownerId as string, month: input.month as string })) {
     throw new NoahAgentError('月額の行の番号を確かめてください。', 400);
   }
+  if (input.creatorOwnerId != null || input.agentRef != null || input.titleTradeId != null) throw new NoahAgentError('月額の行に、作者や Agent は付けられません。', 400);
+  const detail = (input.detail ?? {}) as Record<string, unknown>;
+  if (typeof detail !== 'object' || Array.isArray(detail) || Object.keys(detail).some(name => !['planKey', 'terms', 'agreedAt'].includes(name))
+    || (detail.planKey !== undefined && detail.planKey !== key)) throw new NoahAgentError('行の中身を確かめてください。', 400);
+  return { planKey: key, consent: { terms: detail.terms, agreedAt: detail.agreedAt } };
 }
 
 type UsageKind = 'cloud_usage' | 'agent_usage';

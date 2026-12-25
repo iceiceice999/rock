@@ -515,7 +515,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 - 「まだ入金になっていない額」（`unpaidMinor`）は、その人の `open` と `billed` の行の合計です。月と種類を問いません。
 - 月額（`plan`）と仲介の手数料（`broker_fee`）の行には、3 と 4 を当てません。本人が、その額に、別に同意しているからです。
 - その場の買い物（`instant` の行）は、この表を通りません。
-- 2026-12-25（R-noah-fees-01・02。2026-12-21 の本人決定）: 会社へのクラウド代（`cloud_usage`）は、入口から足せません。運営の `line.add`・`usage.add` も 409 を返します。`care.charge` も、代金の全部が会社に入るので 409 です。月額（`plan`）は eSIM だけで、`line.add` の番号も `plan:esim…:<本人>:<月>` の形です。作者のいない買い切りは、会社が回す Agent の代金だけです。作者のいる `agent_usage`（使った人から作った人へ渡る代金。会社の取り分 0）は、今までどおり足せます。計算の関数と、前に書いた行は残します。名目と率の正本は `lib/noah-fee-policy.ts` で、`NOAH_AKIRA_RULES` では率を変えられません。
+- 2026-12-25（R-noah-fees-01・02。2026-12-21 の本人決定）: 会社へのクラウド代（`cloud_usage`）は、入口から足せません。運営の `line.add`・`usage.add` も 409 を返します。`care.charge` も、代金の全部が会社に入るので 409 です。月額（`plan`）は eSIM だけで、`line.add` の番号も `plan:esim…:<本人>:<月>` の形です。`line.add` で足しても、`plan.accrue` と同じ道で書きます（契約の日に集め、寄港日を待たず、後払いの上限に入れない。`detail` に本人の同意の `terms`・`agreedAt` が無い時は 409）。作者のいない買い切りは、会社が回す Agent の代金だけです。作者のいる `agent_usage`（使った人から作った人へ渡る代金。会社の取り分 0）は、今までどおり足せます。計算の関数と、前に書いた行は残します。名目と率の正本は `lib/noah-fee-policy.ts` で、`NOAH_AKIRA_RULES` では率を変えられません。
 
 ## 7. 規則
 

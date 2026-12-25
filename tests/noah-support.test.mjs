@@ -174,8 +174,8 @@ void test('cancel works before the charge and not after', async (t) => {
 void test('one cycle: support → statement → port-day charge → creator receives minus fee → thanks once', async (t) => {
   const f = supportFixture(t);
   await f.ready(FAN);
-  // ほかの行（月額）と一緒に、1 つの明細にまとまる。
-  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'plan', amount: 300, reference: `plan:esim:${FAN}:2026-12`, label: 'plan', month: '2026-12' })).status, 200);
+  // ほかの後払いの行（使った分）と一緒に、1 つの明細にまとまる。eSIM の月額は、契約の日に別の明細で集めるので、ここには混ざらない。
+  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount: 300, reference: 'use-1', label: 'use', month: '2026-12', creatorOwnerId: 'creator-2' })).status, 200);
   const support = (await f.give(FAN, 500)).body.support;
   f.advance(40 * DAY);
   const closed = await f.operator({ action: 'close', month: '2026-12' });

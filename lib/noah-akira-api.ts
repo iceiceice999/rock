@@ -16,7 +16,7 @@ import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import { noahLineageCreators } from './noah-lineage-creators.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
-import { akiraAssertEsimPlanLine, akiraEsimPlanKey, createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
+import { akiraEsimPlanKey, akiraEsimPlanLine, createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
 import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config.ts';
 import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './noah-title-market.ts';
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
@@ -242,7 +242,6 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     // 本物の仲介の手数料は、名義の売り買い（lib/noah-akira-title.ts）が帳簿へ直接書く。手では足せない。
     if (input.kind === 'broker_fee') throw new NoahAgentError('仲介の手数料は、名義の売り買いからだけ足せます。', 409);
     akiraAssertChargeable(input.kind as AkiraLineKind, input.creatorOwnerId);
-    if (input.kind === 'plan') akiraAssertEsimPlanLine({ reference: input.reference, ownerId: input.ownerId, month: input.month });
     return {
       ownerId: input.ownerId as string, kind: input.kind as AkiraLineKind, amountMinor: input.amount as number,
       reference: input.reference as string, label: input.label as string, month: input.month as string,
@@ -352,7 +351,10 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       case 'line.add': {
         const line = lineInput(input);
         await assertProductLine(input);
-        const result = await store.addLine(line);
+        // eSIM の月額は、plan.accrue と同じ 1 つの道で書く。契約の日に集め、寄港日を待たず、後払いの上限に入れない（W-noah-port-day-7）。
+        const result = line.kind === 'plan'
+          ? await lines.accruePlan({ ownerId: line.ownerId, month: line.month, amountMinor: line.amountMinor, label: line.label, ...akiraEsimPlanLine(input) })
+          : await store.addLine(line);
         if (!result.ok) return json({ ok: false, reason: result.reason }, 409);
         return json({
           ok: true, duplicate: result.duplicate, line: akiraLineView(result.line, 'operator'),
