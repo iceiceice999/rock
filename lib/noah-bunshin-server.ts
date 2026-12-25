@@ -10,7 +10,7 @@ import { createNoahBunshinStore } from './noah-bunshin-store';
 import { bunshinModelText, type BunshinGenerate } from './noah-bunshin-model';
 
 type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
-type Config = { DB?: D1Database; AI?: AiBinding; NOAH_BUNSHIN?: string; NOAH_BUNSHIN_KEY?: string; NOAH_BUNSHIN_ANSWER?: string;
+type Config = { DB?: D1Database; AI?: AiBinding; NOAH_BUNSHIN?: string; NOAH_BUNSHIN_KEY?: string; NOAH_BUNSHIN_ANSWER?: string; NOAH_BUNSHIN_PROVISIONAL?: string;
   NOAH_REVIEWER_USER_IDS?: string; NOAH_REVIEWER_OWNER_SCOPES?: string };
 
 function generator(ai: AiBinding | undefined): BunshinGenerate | null {
@@ -27,7 +27,7 @@ export function noahBunshinService() {
     const cipher = noahSnsCipher(config.NOAH_BUNSHIN_KEY, NOAH_BUNSHIN_CIPHER_INFO);
     if (!cipher) return closedNoahBunshin();
     return createNoahBunshinService({
-      open: true, answerOpen: config.NOAH_BUNSHIN_ANSWER === 'on',
+      open: true, answerOpen: config.NOAH_BUNSHIN_ANSWER === 'on', provisionalOpen: config.NOAH_BUNSHIN_PROVISIONAL === 'on',
       authenticate: requestUser,
       store: createNoahBunshinStore({ db: config.DB }),
       cipher,

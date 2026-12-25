@@ -215,6 +215,14 @@ export function bunshinAutoClose(lastTen: ('hit' | 'miss')[]) {
   return lastTen.slice(0, NOAH_BUNSHIN_LIMITS.autoCloseWindow).filter((outcome) => outcome === 'miss').length >= NOAH_BUNSHIN_LIMITS.autoCloseMisses;
 }
 
+export const bunshinProvisionalTopics = ['work', 'plan'] as const;
+export type BunshinProvisionalState = 'provisional' | 'confirmed' | 'revoked' | 'settled' | 'unseen';
+
+export function bunshinSettle(input: { state: BunshinProvisionalState; revokeUntil: number; seenAt: number | null; now: number }): BunshinProvisionalState {
+  if (input.state !== 'provisional' || input.now < input.revokeUntil) return input.state;
+  return input.seenAt !== null && input.seenAt <= input.revokeUntil ? 'settled' : 'unseen';
+}
+
 export const bunshinAskText: Record<BunshinReason, string> = {
   unknown: '分身は、この事をまだ知りません。本人に聞きました。',
   conflict: '分身は、この事をまだ知りません。本人に聞きました。',

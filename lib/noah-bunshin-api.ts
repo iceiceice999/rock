@@ -4,7 +4,7 @@ import { sha256Hex } from './noah-connect-requirements.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import {
-  bunshinApplyRelation, bunshinCanOpen, bunshinFreshness, bunshinGateTopics, bunshinRate, bunshinKinds, bunshinLag, bunshinOverlap, bunshinParseLines, bunshinPickCheck,
+  bunshinApplyRelation, bunshinCanOpen, bunshinFreshness, bunshinGateTopics, bunshinRate, bunshinProvisionalTopics, bunshinKinds, bunshinLag, bunshinOverlap, bunshinParseLines, bunshinPickCheck,
   bunshinPrivate, bunshinQuoteAllowed, NOAH_BUNSHIN_CONSENT_VERSION, NOAH_BUNSHIN_LIMITS as L,
   type BunshinGateTopic, type BunshinLine, type BunshinSourceKind, type BunshinStatementKind,
 } from './noah-bunshin.ts';
@@ -15,17 +15,18 @@ import type { BunshinCheck, BunshinOwner, BunshinPut, BunshinSource, BunshinStat
 export type NoahBunshinDeps = {
   open: boolean; authenticate: (request: Request) => Promise<string>; store: NoahBunshinStore; cipher: NoahSnsCipher;
   generate: BunshinGenerate | null; notify: (owner: string, source: string) => Promise<void>;
-  isOperator: (owner: string) => Promise<boolean>; answerOpen?: boolean; now?: () => number; uuid?: () => string; code?: () => string;
+  isOperator: (owner: string) => Promise<boolean>; answerOpen?: boolean; provisionalOpen?: boolean; now?: () => number; uuid?: () => string; code?: () => string;
 };
 
 const keys = {
-  create: ['consent'], settings: ['minRate', 'answerDecided', 'revision'], rest: ['revision'], wake: ['revision'],
+  create: ['consent'], settings: ['minRate', 'answerDecided', 'answerProvisional', 'revokeWindowMs', 'revision'], rest: ['revision'], wake: ['revision'],
   invite: ['label'], accept: ['code', 'label'], 'pair.end': ['pairId', 'revision'],
   ingest: ['kind', 'onlyOwner', 'givenKind', 'body', 'recordedAt', 'audience', 'consent'],
   'statement.set': ['statementId', 'op', 'audience', 'allowPrivate', 'revision'],
   'check.answer': ['checkId', 'answer', 'revision'], 'check.next': [],
   ask: ['pairId', 'topic', 'question', 'undo', 'reversible'],
   verdict: ['questionId', 'verdict', 'note', 'revision'], withdraw: ['questionId', 'revision'],
+  undo: ['questionId', 'result', 'note', 'revision'],
   gate: ['topic', 'which', 'open', 'revision'], seen: ['questionIds'], panic: ['revision'],
   freeze: ['ownerScope', 'revision'], unfreeze: ['ownerScope', 'revision'],
 } as const;
@@ -52,9 +53,10 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   const { store, cipher, generate, notify } = deps;
   const now = deps.now ?? Date.now;
   const answerOpen = deps.answerOpen === true;
+  const provisionalOpen = answerOpen && deps.provisionalOpen === true;
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
   const newCode = deps.code ?? (() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(''));
-  const shadow = createBunshinShadow({ store, cipher, generate, uuid, notify, compare: compareNew, answerOpen });
+  const shadow = createBunshinShadow({ store, cipher, generate, uuid, notify, compare: compareNew, answerOpen, provisionalOpen });
   const textOf = (row: BunshinStatement) => row.text_cipher
     ? cipher.open<string>(row.owner_id, 'statement:' + row.id, row.text_cipher) : Promise.resolve('');
 
@@ -193,14 +195,15 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     const last = !isFrozen ? await store.lastSource(owner) : null;
     const gates = await store.gates(owner);
     return { open: true, ownerScope, limits, pairs, asked, me: {
-      answerAvailable: answerOpen,
+      answerAvailable: answerOpen, provisionalAvailable: provisionalOpen,
       gates: bunshinGateTopics.map((topic) => {
         const row = gates.find((gate) => gate.topic === topic);
-        return { topic, decided: row?.decided_open === 1, revision: row?.revision ?? 0, decidedReason: row?.decided_closed_reason ?? null };
+        return { topic, decided: row?.decided_open === 1, provisional: row?.provisional_open === 1, revision: row?.revision ?? 0,
+          decidedReason: row?.decided_closed_reason ?? null, provisionalReason: row?.provisional_closed_reason ?? null };
       }),
-      ...(isFrozen ? { waiting: [], rates: [], given: [] } : await shadow.ownerView(owner, time)),
+      ...(isFrozen ? { waiting: [], rates: [], given: [], provisionals: [] } : await shadow.ownerView(owner, time)),
       state: settings.state, restReason: settings.rest_reason, minRate: settings.min_rate, revision: settings.revision,
-      answerDecided: settings.answer_decided === 1, answerProvisional: false, revokeWindowMs: settings.revoke_window_ms,
+      answerDecided: settings.answer_decided === 1, answerProvisional: settings.answer_provisional === 1, revokeWindowMs: settings.revoke_window_ms,
       reading: Boolean(found.some(({ state }) => state === 'new') || (!isFrozen && await store.pending(owner))),
       counts: {
         active: found.filter(({ state }) => state === 'active').length,
@@ -335,7 +338,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   async function acceptPair(asker: string, input: Record<string, unknown>, time: number) {
     if (typeof input.code !== 'string' || !/^[0-9a-f]{32}$/.test(input.code)) return missingInvite();
     const label = labelOf(input.label);
-    await store.expirePairs(time);
+    await shadow.notifyRevoked(await store.expirePairs(time));
     const hash = await sha256Hex(input.code);
     const pair = await store.issuedInvite(hash, time);
     if (!pair) return missingInvite();
@@ -358,7 +361,9 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     const pair = await store.pair(asId(input.pairId), owner);
     if (!pair) return notFound();
     if (pair.revision !== input.revision || pair.state === 'ended' || pair.expires_at <= time) return changed();
-    if (!await store.endPair(pair, owner, time)) return changed();
+    const revoked = await store.endPair(pair, owner, time);
+    if (!revoked) return changed();
+    await shadow.notifyRevoked(revoked);
   }
 
   async function ownerSettings(row: BunshinOwner, action: string, input: Record<string, unknown>, time: number) {
@@ -376,7 +381,19 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
         fields.answer_decided = Number(input.answerDecided);
         if (!input.answerDecided) fields.answer_provisional = 0;
       }
-      if (input.minRate === undefined && input.answerDecided === undefined) return fail('設定する項目を確認してください。');
+      if (input.answerProvisional !== undefined) {
+        if (typeof input.answerProvisional !== 'boolean') return fail('段階を確認してください。');
+        if (input.answerProvisional && (!provisionalOpen || (fields.answer_decided ?? row.answer_decided) !== 1)) return changed();
+        fields.answer_provisional = Number(input.answerProvisional);
+      }
+      if (input.revokeWindowMs !== undefined) {
+        const duration = input.revokeWindowMs;
+        if (typeof duration !== 'number' || duration < L.revokeWindowMinMs || duration > L.revokeWindowMaxMs || duration % L.revokeWindowMinMs !== 0) {
+          return fail('取り消しの時間を確認してください。');
+        }
+        fields.revoke_window_ms = duration;
+      }
+      if (Object.keys(fields).length === 2) return fail('設定する項目を確認してください。');
     } else if (action === 'rest') {
       fields.state = 'resting'; fields.rest_reason = 'owner';
     } else {
@@ -386,17 +403,21 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   }
 
   async function gateChange(row: BunshinOwner, input: Record<string, unknown>, time: number) {
-    if (!bunshinGateTopics.some((topic) => topic === input.topic) || input.which !== 'decided' || typeof input.open !== 'boolean') {
+    const which = input.which;
+    if ((which !== 'decided' && which !== 'provisional') || typeof input.open !== 'boolean' ||
+      !(which === 'decided' ? bunshinGateTopics : bunshinProvisionalTopics).some((topic) => topic === input.topic)) {
       return fail('種類と段階を確認してください。');
     }
     const topic = input.topic as BunshinGateTopic;
     const gate = await store.gate(row.owner_id, topic);
     if ((gate?.revision ?? 0) !== input.revision) return changed();
-    if (input.open && (!answerOpen || !bunshinCanOpen(bunshinRate(await store.rating(row.owner_id, topic, 'decided')), row.min_rate, L.samplesDecided))) {
+    const available = which === 'decided' ? answerOpen : provisionalOpen;
+    const needed = which === 'decided' ? L.samplesDecided : L.samplesProvisional;
+    if (input.open && (!available || !bunshinCanOpen(bunshinRate(await store.rating(row.owner_id, topic, which)), row.min_rate, needed))) {
       return fail('当たりの線に届いていません。', 409);
     }
     const ownerGuard = { table: 'owners' as const, where: { owner_id: row.owner_id, revision: row.revision } };
-    const fields = { decided_open: Number(input.open), decided_closed_reason: input.open ? null : 'owner', updated_at: time };
+    const fields = { [which + '_open']: Number(input.open), [which + '_closed_reason']: input.open ? null : 'owner', updated_at: time };
     const where = gate && { owner_id: row.owner_id, topic, revision: gate.revision };
     const put: BunshinPut = where ? { table: 'gates', where, fields: { ...fields, revision: where.revision + 1 } }
       : { table: 'gates', fields: { ...fields, owner_id: row.owner_id, topic } };
@@ -430,6 +451,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
       const scope = await ownerScopeFor(owner);
       const time = now();
       if (request.method === 'GET') {
+        await shadow.settle(time, owner);
         const settings = await store.owner(owner);
         if (settings) {
           await store.seen(owner, time);
@@ -451,6 +473,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
       let asked: Awaited<ReturnType<typeof shadow.ask>> | undefined;
       if (action === 'ask') asked = await shadow.ask(owner, asId(input.pairId), input, time);
       else if (action === 'verdict') await shadow.verdict(owner, asId(input.questionId), input, time);
+      else if (action === 'undo') await shadow.undo(owner, asId(input.questionId), input, time);
       else if (action === 'withdraw') await shadow.withdraw(owner, asId(input.questionId), input.revision, time);
       else if (action === 'freeze' || action === 'unfreeze') await changeStop(owner, action, input, time);
       else if (action === 'accept') await acceptPair(owner, input, time);
@@ -478,9 +501,13 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
             if (ids.length) await store.seeGiven(owner, ids, time);
             break;
           }
-          case 'panic':
-            if (state.revision !== input.revision || !await store.panic(owner, state.revision, time)) return changed();
+          case 'panic': {
+            if (state.revision !== input.revision) return changed();
+            const revoked = await store.panic(owner, state.revision, time);
+            if (!revoked) return changed();
+            await shadow.notifyRevoked(revoked);
             break;
+          }
           default: await ownerSettings(state, action, input, time);
         }
       }
@@ -495,7 +522,9 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
 
   async function tick() {
     const time = now();
-    const [, rested] = await Promise.allSettled([store.expirePairs(time), store.restIdle(time), store.expireQuestions(time)]);
+    const [revoked, rested] = await Promise.allSettled([store.expirePairs(time), store.restIdle(time), store.expireQuestions(time)]);
+    if (revoked.status === 'fulfilled') await shadow.notifyRevoked(revoked.value);
+    await shadow.settle(time).catch(() => undefined);
     if (rested.status === 'fulfilled') await Promise.allSettled(rested.value.map(({ owner_id }) =>
       Promise.resolve().then(() => notify(owner_id, 'bunshin-idle:' + dayOf(time)))));
     let processed = 0;
