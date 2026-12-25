@@ -60,8 +60,8 @@ export type EvePlanStepEngine = {
   candidate: boolean;
   engine: EveStepEngine;
 };
-/** 候補の Agent が付いた手順に、モデルと理由の後に足す文。候補の Agent が動くとは言わない。 */
-export const EVE_STEP_CANDIDATE_TEXT = '候補のAgentは、まだつながっていません。今は「実行」のモデルが、この手順も動かします。';
+/** 候補の Agent が付いた手順に、モデルと理由の後に足す文。「参加端末で実行」では候補の Agent そのものが動くので、自分用 Agent の話だと言う。 */
+export const EVE_STEP_CANDIDATE_TEXT = '自分用Agentでは、候補のAgentは、まだつながっていません。今は「実行」のモデルが、この手順も動かします。';
 /** 今の Web の動かし方を言う文（手順ごとに別のモデルで動かしてはいない事を、隠さない）。 */
 export const EVE_STEP_TOGETHER_TEXT = '作ったAgentの手順は、今は「実行」のモデル1つがまとめて動かします。';
 

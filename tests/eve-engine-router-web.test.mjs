@@ -685,6 +685,17 @@ void test('設計の画面: 候補のAgentが付いた手順も、画面に出�
   assert.ok(kept.steps.every(step => !('agentId' in step)));
 });
 
+void test('設計の画面: 全部の手順が参加端末で動かせるAgentの時、「まだつながっていない」のは自分用Agentの話だと、どの言語でも言う', async () => {
+  const id = 'market:tool:mr-citations';
+  const s = eve({ design: { ...plan, steps: [{ agentId: id, role: '出典を整形する', output: '出典の一覧' }] }, candidates: [{ id, name: '出典の道具', summary: '出典を整える' }] });
+  await ask(s);
+  const row = s.page.text(s.page.nodes().find(node => node.props['data-eve-step-engine']));
+  assert.match(row, /モデル: GPT-OSS 20B .*自分用Agentでは、候補のAgentは、まだつながっていません。/);
+  const mine = { en: 'In your own agent', 'zh-CN': '在你的 Agent 中', ko: '내 Agent에서는', es: 'En tu agente', ar: 'في وكيلك الخاص' };
+  assert.deepEqual(Object.keys(mine).sort(), [...otherLocales].sort());
+  for (const locale of otherLocales) assert.ok(noahTranslate(locale, EVE_STEP_CANDIDATE_TEXT).startsWith(mine[locale]), locale);
+});
+
 void test('設計の画面: 試運転の分は実行の記録として1回だけ足し、失敗した試運転は足さない', async () => {
   const s = eve({ trial: '担当者: 田中' });
   await ask(s);
