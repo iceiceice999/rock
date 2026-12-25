@@ -1,5 +1,5 @@
 /**
- * 「生む」の保存（W-noah-gene-3。表は drizzle/0121_noah_gene_births.sql）。式は lib/noah-gene.ts、親を引く所は lib/noah-gene-parents.ts。
+ * 「生む」の保存（W-noah-gene-3。表は drizzle/0122_noah_gene_births.sql）。式は lib/noah-gene.ts、親を引く所は lib/noah-gene-parents.ts。
  *
  * 1 回の「生む」に 1 つの番号（birthId）。できる物は、Eve の設計の下書き 1 つ（noah_agent_drafts。番号は birthId と同じ。本人だけが読める）と、記録 1 行。
  * - 同じ番号が 2 回来ても、下書きも記録も 1 つ。2 回目は、1 回目の結果を返す。同じ番号で親が違う時は断る。

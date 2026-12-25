@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 398);
+  assert.equal(report.summary.tableCount, 400);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 321);
-  assert.equal(report.webSchema.migrationCount, 102);
+  assert.equal(report.webSchema.tableCount, 323);
+  assert.equal(report.webSchema.migrationCount, 103);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -129,14 +129,20 @@ void test('database status inventories every boundary and keeps production readb
   assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_agent_stages')).map(boundary => boundary.id), ['web-d1']);
   // Eye の言葉の頼みの数と前の返事（drizzle/0118_noah_eye_asks.sql）は、Web D1 の表。
   assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_eye_asks')).map(boundary => boundary.id), ['web-d1']);
-  for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs', 'noah_sns_posts']) {
+  for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  // 合わせて生んだ記録（0121）・生まれの記録の台帳（0122）・今いる個体の表（0123）・作者が「親にしてよい」と決めた印（0124）は、Web D1 の表。
+  // 合わせて生んだ記録（0122）・生まれの記録の台帳（0123）・今いる個体の表（0124）・作者が「親にしてよい」と決めた印（0125）は、Web D1 の表。
+  // 応募の採点の途中の仕事と台帳（drizzle/0121_noah_proposal_scoring.sql）は、Web D1 の表。
+  for (const name of ['noah_proposal_scorings', 'noah_proposal_ledger']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
   for (const name of ['noah_gene_births', 'noah_agent_births', 'noah_agent_census', 'noah_gene_permissions']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0125_noah_sns_posts.sql');
+  // SNS の予約投稿（drizzle/0126_noah_sns_posts.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_sns_posts')).map(boundary => boundary.id), ['web-d1']);
+  assert.equal(report.webSchema.latestMigration, '0126_noah_sns_posts.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
@@ -144,7 +150,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 43],
-      ['sky', 240],
+      ['sky', 242],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 26],

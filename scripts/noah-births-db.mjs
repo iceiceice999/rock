@@ -8,7 +8,7 @@ export function openBirthsDb(path, { readOnly = false } = {}) {
   const sql = new DatabaseSync(path, { readOnly });
   if (!sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='noah_agent_births'").get()) {
     sql.close();
-    throw new Error('台帳の表がありません。先に drizzle/0122_noah_agent_births.sql を当ててください。');
+    throw new Error('台帳の表がありません。先に drizzle/0123_noah_agent_births.sql を当ててください。');
   }
   return { sql, db: d1(sql), close: () => sql.close() };
 }

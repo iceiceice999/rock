@@ -9,7 +9,7 @@ import { noahCensus, noahRankTop, noahRarity } from '../lib/noah-agent-worth.ts'
 import { entry, fixture, markListed, page } from './fixtures/noah/intake.mjs';
 
 const ddl = (name) => readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8');
-const BIRTHS = ddl('0122_noah_agent_births'), CENSUS = ddl('0123_noah_agent_census');
+const BIRTHS = ddl('0123_noah_agent_births'), CENSUS = ddl('0124_noah_agent_census');
 const TOPICS = ['media', 'dev', 'money', 'other'];
 const face = (i, change = {}) => ({ line: `p:mcp-registry:test.provider/agent-${i}`, born: '2026-12-05', topic: TOPICS[i % 4], seed: '', maker: 'agent:x', seq: i, present: true, ...change });
 const many = (count, change = () => ({})) => Array.from({ length: count }, (_, i) => face(i + 1, change(i + 1)));
@@ -66,7 +66,7 @@ void test('migration は、2 回流しても定義が変わらない。drizzle �
   const once = schema();
   f.sql.exec(CENSUS);
   assert.equal(schema(), once);
-  assert.equal(readFileSync(new URL('../drizzle-main/0123_noah_agent_census.sql', import.meta.url), 'utf8'), CENSUS);
+  assert.equal(readFileSync(new URL('../drizzle-main/0124_noah_agent_census.sql', import.meta.url), 'utf8'), CENSUS);
   const insert = (id, day, json) => f.sql.prepare('INSERT INTO noah_agent_census VALUES(?,?,?,?)').run(id, day, 1, json);
   assert.throws(() => insert('other', '2026-12-05', '{}'), /constraint/u);
   assert.throws(() => insert('births', 'today', '{}'), /constraint/u);

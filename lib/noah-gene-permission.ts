@@ -1,5 +1,5 @@
 /**
- * 「ほかの Agent の親にしてよい」の印（W-noah-gene-3。R-noah-gene-07。表は drizzle/0124_noah_gene_permissions.sql）。
+ * 「ほかの Agent の親にしてよい」の印（W-noah-gene-3。R-noah-gene-07。表は drizzle/0125_noah_gene_permissions.sql）。
  * - 決めるのは作者。公開の画面（components/noah-publisher.tsx）の、Agent 1 つに 1 つの欄。行が無い時は、許していない（初めは入れない。候補）。
  * - 後から外せる。外しても、もうできた子と、その親の記録には触らない（この file は、印の表だけに書く）。
  * - 仮の決め: 名義が移って包みの持ち主が替わった時は、前の人の印は効かない。今の持ち主が、もう一度決める。

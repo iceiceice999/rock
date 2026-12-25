@@ -1,7 +1,7 @@
 /**
  * 手の入口（作業票 293 の 3.7。/api/noah/hands）。
  * GET: 台帳・自分の委任状・自分の最近の手の記録 30 件（何も変えない）。
- * POST: mandate.agree・mandate.revoke（本人）。brake.set・brake.clear（運営だけ）。
+ * POST: mandate.agree・mandate.revoke（本人）。proposal.choose・proposal.outcome（本人。採点の設定が開いている時だけ）。brake.set・brake.clear（運営だけ）。
  * 本人の確かめ・同じ Noah からの操作か・OWNER_SCOPE_HEADER・JSON だけは、lib/noah-standing-api.ts と同じ形。
  * 開いていない時（NOAH_HANDS が閉）は、GET が { open: false }、POST は 404。別の本人の委任状と記録は、読めない（いつも本人で絞る）。
  */
@@ -18,6 +18,7 @@ import type { HandRegistration } from './noah-hands-registration.ts';
 import type { RegistrationHandoff } from './noah-hands-executors.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
+import type { NoahProposalScoringRun } from './noah-proposal-scoring-run.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export type NoahHandsApiDeps = {
@@ -45,6 +46,8 @@ export type NoahHandsApiDeps = {
   dispatchCipher?: NoahSnsCipher;
   /** 本人が「送った」「送らない」を押した後の仕事（Agent への出来事）。 */
   settled?: (ref: HandDispatchRef, state: 'sent' | 'failed') => Promise<void>;
+  /** 応募の採点（作業票 361。NOAH_DOVE_SCORING が開いている時だけ渡す。無い時は、画面にも入口にも出ない）。 */
+  scoring?: () => Promise<Pick<NoahProposalScoringRun, 'choices' | 'choose' | 'outcomes' | 'outcome'> | null>;
   now?: () => number;
   uuid?: () => string;
 };
@@ -57,6 +60,8 @@ const KEYS: Record<string, string[]> = {
   'device.add': ['agentId', 'name'],
   'device.revoke': ['agentId', 'deviceId'],
   'proposal.report': ['agentId', 'callId', 'result'],
+  'proposal.choose': ['agentId', 'callId', 'label'],
+  'proposal.outcome': ['agentId', 'callId', 'result'],
   'brake.set': ['scope', 'reason'],
   'brake.clear': ['scope'],
 };
@@ -127,8 +132,15 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       ...(agentId && hands.includes('earn.proposal.send') ? {
         dove: await deps.dispatch!.counts(owner, agentId, handWindows(now()).sendsSince),
         proposals: deps.dispatchCipher ? await openOwnerProposals(deps.dispatch!, deps.dispatchCipher, owner, agentId, now()) : [],
+        ...await scored(owner, agentId),
       } : {}),
     };
+  }
+
+  /** 割れた物と、送った応募の結果。採点が閉じている時は、何も足さない。読めない時は空にして、ほかの欄は出す。 */
+  async function scored(owner: string, agentId: string) {
+    const scoring = await deps.scoring?.().catch(() => null);
+    return scoring ? { choices: await scoring.choices(owner, agentId).catch(() => []), outcomes: await scoring.outcomes(owner, agentId).catch(() => []) } : {};
   }
 
   async function agree(owner: string, b: Record<string, unknown>) {
@@ -180,7 +192,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       if (!request.headers.get('content-type')?.startsWith('application/json')) fail('JSONで操作してください。', 415);
       const b = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 8000))) as Record<string, unknown>;
       const action = typeof b?.action === 'string' ? b.action : '';
-      const keys = KEYS[action];
+      const keys = !deps.scoring && ['proposal.choose', 'proposal.outcome'].includes(action) ? undefined : KEYS[action];
       if (!keys || Object.keys(b).some((k) => k !== 'action' && !keys.includes(k)) || keys.some((k) => !Object.hasOwn(b, k))) fail('操作を確認してください。');
       if (action === 'mandate.agree') return json(await view(owner, ownerScope, await agree(owner, b)));
       if (action === 'mandate.revoke') {
@@ -196,6 +208,22 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
         if (!ref) fail('待っている応募が見つかりません。', 404);
         // 結果はもう決まっている。Agent へ伝えられなくても、本人の答えは失わない。
         await deps.settled?.(ref!, result).catch(() => undefined);
+        return json(await view(owner, ownerScope, agentId));
+      }
+      if (action === 'proposal.choose' || action === 'proposal.outcome') {
+        const agentId = noahCloudId(b.agentId) ? b.agentId as string : fail('Agent を確認してください。');
+        const scoring = await deps.scoring!();
+        if (!scoring || typeof b.callId !== 'string') fail('その応募が見つかりません。', 404);
+        if (action === 'proposal.choose') {
+          const done = typeof b.label === 'string' ? await scoring!.choose(owner, agentId, b.callId as string, b.label) : 'label';
+          if (done === 'none') fail('その応募が見つかりません。', 404);
+          if (done === 'label') fail('見せた文の中から選んでください。');
+        } else {
+          const result = b.result === 'replied' || b.result === 'hired' || b.result === 'none' ? b.result : fail('結果を確認してください。');
+          const done = await scoring!.outcome(owner, agentId, b.callId as string, result);
+          if (done === 'none') fail('その応募が見つかりません。', 404);
+          if (done === 'not-allowed') fail('この応募の結果は、今はそう変えられません。', 409);
+        }
         return json(await view(owner, ownerScope, agentId));
       }
       if (action === 'device.add' || action === 'device.revoke') {

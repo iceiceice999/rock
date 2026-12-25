@@ -18,7 +18,7 @@ import { mcpServer, network, tool } from './fixtures/noah/mcp-server.mjs';
 import { familyId, hostOf, uuid, world as connectWorld } from './fixtures/noah/connect-world.mjs';
 import { noahToolSha256 } from '../lib/noah-form.ts';
 
-const DDL = readFileSync(new URL('../drizzle/0122_noah_agent_births.sql', import.meta.url), 'utf8');
+const DDL = readFileSync(new URL('../drizzle/0123_noah_agent_births.sql', import.meta.url), 'utf8');
 const id = (i) => `mcp-registry:test.provider/agent-${i}`, line = (i) => `p:${id(i)}`;
 const input = (name, change = {}) => ({ line: name, born: '2026-12-05', topic: 'media', maker: 'agent:x', ...change });
 const rows = (f) => f.sql.prepare('SELECT * FROM noah_agent_births ORDER BY seq').all();
@@ -37,7 +37,7 @@ void test('migration は、2 回流しても定義が変わらない。drizzle �
   const once = schema();
   f.sql.exec(DDL);
   assert.equal(schema(), once);
-  assert.equal(readFileSync(new URL('../drizzle-main/0122_noah_agent_births.sql', import.meta.url), 'utf8'), DDL);
+  assert.equal(readFileSync(new URL('../drizzle-main/0123_noah_agent_births.sql', import.meta.url), 'utf8'), DDL);
 });
 
 void test('ensure は 2 回呼んでも 1 行。違う値を渡しても、行は変わらない', async (t) => {

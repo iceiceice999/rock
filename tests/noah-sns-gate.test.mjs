@@ -31,7 +31,7 @@ async function world(t, level = 'ask', { spec = fixedSpec() } = {}) {
     post: { checkedOn: '2026-12-25', maxChars: 300, maxImages: 0, scope: 'post', send: (_input, deps) => go('post', deps) },
   } });
   f.fake.adapter.capabilities.pollEveryMs = null;
-  for (const name of ['0090_noah_trust.sql', '0103_noah_trust_notify.sql', '0125_noah_sns_posts.sql']) f.sql.exec(ddl(name));
+  for (const name of ['0090_noah_trust.sql', '0103_noah_trust_notify.sql', '0126_noah_sns_posts.sql']) f.sql.exec(ddl(name));
   const store = createNoahTrustStore({ db: f.db }), pushes = [];
   const service = createNoahTrustService({ open: true, store, now: f.time, authenticate: async () => OWNER, notify: async (_owner, source) => { pushes.push(source); } });
   const trust = createSnsTrust(service);

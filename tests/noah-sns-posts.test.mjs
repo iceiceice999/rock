@@ -19,7 +19,7 @@ import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { snsFixture, throughGate, KEY, NOW, OWNER } from './fixtures/noah/sns.mjs';
 
 const MIN = 60_000, HOUR = 60 * MIN;
-const ddl = readFileSync(new URL('../drizzle/0125_noah_sns_posts.sql', import.meta.url), 'utf8');
+const ddl = readFileSync(new URL('../drizzle/0126_noah_sns_posts.sql', import.meta.url), 'utf8');
 const pid = (n) => `50000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 /** NOW は 2026-12-11 12:00（日本）。 */
 const draft = (over = {}) => ({ provider: 'instagram', accountId: 'acct1', body: '今日の 18 時から開けます。', imageRefs: [], localTime: '2026-12-11T13:00', timeZone: 'Asia/Tokyo', ...over });
@@ -41,7 +41,7 @@ void test('migration は 2 回流しても定義が変わらず、2 つの置き
   const definitions = () => f.sql.prepare('SELECT sql FROM sqlite_schema ORDER BY name').all();
   const first = definitions(); f.sql.exec(ddl);
   assert.deepEqual(definitions(), first);
-  assert.equal(readFileSync(new URL('../drizzle-main/0125_noah_sns_posts.sql', import.meta.url), 'utf8'), ddl);
+  assert.equal(readFileSync(new URL('../drizzle-main/0126_noah_sns_posts.sql', import.meta.url), 'utf8'), ddl);
   assert.doesNotMatch(ddl, /\b(?:DROP|DELETE|UPDATE|ALTER)\b/u);
 });
 
