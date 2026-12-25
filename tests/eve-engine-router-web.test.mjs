@@ -254,7 +254,7 @@ void test('工程からエンジンを決める答えは1つ: Webの選び方は
 void test('エンジンの振り分けの8つの工程も、仕事の種類の正本の表に対応する', () => {
   const kinds = JSON.parse(readFileSync(new URL('../data/eve/step-profiles.json', import.meta.url), 'utf8')).profiles.map(profile => validateStepProfile(profile).kind);
   assert.equal(kinds.length, 8);
-  assert.deepEqual([...Object.keys(STEP_KIND_WORK)].sort(), [...kinds].sort());
+  assert.deepEqual(new Set(Object.keys(STEP_KIND_WORK)), new Set(kinds));
   for (const kind of kinds) assert.ok(CREW_WORK.includes(STEP_KIND_WORK[kind]), kind);
   assert.deepEqual(['research', 'harvest', 'classify', 'extract', 'format', 'draft', 'implement', 'review'].map(kind => STEP_KIND_WORK[kind]),
     ['search', 'search', 'chores', 'chores', 'chores', 'write', 'code', 'design']);
@@ -711,7 +711,6 @@ void test('設計の画面: 試運転の分は実行の記録として1回だけ
 void test('試運転: 比較の途中で閉じても、終わっていた1つ目の使った計算は知らせる', async () => {
   const used = [], starts = [];
   const props = { owner: scope, plan, onSelect() {}, onReview() {}, onDraft() {}, onPending() {}, onUsage: row => used.push(row) };
-  let page;
   const ui = screen({ modules: { '@/lib/owner-intent': intent }, fetch({ body }) {
     if (body.action === 'connect') return { body: { ownerScope: scope, connection: { id: 'link', state: 'connected' } } };
     starts.push(body.trialModel);
@@ -723,7 +722,7 @@ void test('試運転: 比較の途中で閉じても、終わっていた1つ目
     }
     return { body: { ownerScope: scope, job: { id: body.jobId, state: 'returned', result: { text: '一覧' } } } };
   } });
-  page = ui.mount('components/eve-studio.tsx#EveTrial', props);
+  const page = ui.mount('components/eve-studio.tsx#EveTrial', props);
   await page.flush();
   await page.click('20Bと120Bを比較');
   assert.deepEqual(starts, [small, large]);
