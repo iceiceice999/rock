@@ -7,6 +7,7 @@ import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from '@/lib/noah-cloud-contract';
 import { noahProfileStore } from '@/lib/noah-profile-server';
 import { eveShelfServer } from '@/lib/eve-shelf-server';
+import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
 import { eveBuildRecorder } from '@/lib/eve-build-record-server';
 import { noahHandsOpen } from '@/lib/noah-hands-server';
 
@@ -23,6 +24,7 @@ function handle(request: Request) {
     // Eve の精度の記録（作業票 295）。EVE_BUILD_RECORD が閉なら undefined。
     buildRecord: eveBuildRecorder(),
     handsOpen: noahHandsOpen(),
+    oneTapOpen: eveOneTapConfig().open,
   })(request);
 }
 export const GET = handle;

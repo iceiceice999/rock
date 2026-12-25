@@ -146,7 +146,8 @@ void test('mutations check owner, origin, revision and the exact allowed keys', 
   const { me } = await create(w);
   const statement = (await write(w, typed(short))).me.statements[0];
   assert.equal((await w.post({ action: 'rest', revision: me.revision + 1 })).status, 409);
-  assert.equal((await w.post({ action: 'settings', minRate: 90, revision: me.revision, answerDecided: true })).status, 400);
+  assert.equal((await w.post({ action: 'settings', minRate: 90, revision: me.revision, answerDecided: true })).status, 409);
+  assert.equal((await w.post({ action: 'settings', revision: me.revision, answerProvisional: true })).status, 400);
   assert.equal((await w.post({ action: 'rest', revision: me.revision }, { Origin: 'https://elsewhere.invalid' })).status, 403);
   w.as(OTHER);
   await create(w);

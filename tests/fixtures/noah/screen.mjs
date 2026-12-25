@@ -171,7 +171,7 @@ export function screen(options = {}) {
     localStorage: options.localStorage,
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
     location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
-    history: {state:null,replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
+    history: {state:null,pushState(...args){ context.window.history.replaceState(...args); },replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
@@ -336,6 +336,11 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-store') return wishStore;
       if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
       if (id === '@/lib/noah-make-entry') return makeEntry;
+      // 1 回押しで作る流れの式（札・4 段・Jev の判定）。通信しないので、本物をそのまま渡す。
+      if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
+      if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
+      if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
+      if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;

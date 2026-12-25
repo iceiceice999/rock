@@ -350,13 +350,13 @@
       "time": "23:53",
       "area": "noah-connect",
       "title": "一人に 1 つの分身が、代わりに答える",
-      "detail": "前に決めた事・仮の OK（後で取り消せる）・本人に聞く、の 3 つで答える。最新の考えは録音から取り込む。だれの発言かは未確認。設定は閉じたまま。作業票 328〜332。",
+      "detail": "本人が前に決めた事を、共有した言葉と期限を付けて返す。練習の線に届いた種類を本人が開ける。設定は既定で閉。仮の OK は作業票 332。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-23 本人指示（23:53・23:56、分身）"
       },
-      "status": "docs",
-      "evidence": "docs/noah/proxy-agent-design-20261224.md",
+      "status": "code",
+      "evidence": "lib/noah-bunshin-shadow.ts",
       "id": "2026-12-23-noah-connect-5bfa73"
     },
     {
