@@ -1,4 +1,4 @@
--- Noah: 友だちの紹介の番号・紹介の記録・お礼の記録（2026-12-25。W-noah-launch-6、R-noah-launch-05）。
+-- Noah: 友だちの紹介の番号・紹介の記録・お礼の記録（2026-12-25。W-noah-launch-6、R-noah-launch-05・06）。
 -- Noah referral codes, one permanent link per referred person, and the reward record. Additive only.
 -- 足すだけの migration。今ある表・列・行は変えない。お礼は計算枠（ニューロン）だけで、お金は動かない。
 -- 1 人に 1 つの番号。

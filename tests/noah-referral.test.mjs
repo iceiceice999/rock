@@ -1,4 +1,4 @@
-// 友だちの紹介のお礼（W-noah-launch-6。R-noah-launch-04・05）。
+// 友だちの紹介のお礼（W-noah-launch-6。R-noah-launch-04〜06）。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -32,30 +32,48 @@ function world(t) {
     query,
     bind: (...values) => wrap(query, values),
     async first() { return sql.prepare(query).get(...args) ?? null; },
-    async all() { return { results: sql.prepare(query).all(...args) }; },
+    async all() {
+      const results = sql.prepare(query).all(...args);
+      await hooks.afterRead?.();
+      return { results };
+    },
     async run() { return { meta: { changes: Number(sql.prepare(query).run(...args).changes) } }; },
   });
   const db = {
     prepare: (query) => wrap(query),
-    async batch(statements) {
-      sql.exec('BEGIN');
-      try {
-        const out = [];
-        for (const [index, statement] of statements.entries()) {
-          if (hooks.failAt === index) throw Error('cut');
-          out.push(await statement.run());
-        }
-        sql.exec('COMMIT');
-        return out;
-      } catch (error) { sql.exec('ROLLBACK'); throw error; }
+    // D1 と同じで、batch は 1 つずつ順に動く。
+    batch(statements) {
+      const run = tail.then(() => apply(statements));
+      tail = run.catch(() => {});
+      return run;
     },
   };
+  let tail = Promise.resolve();
+  async function apply(statements) {
+    sql.exec('BEGIN');
+    try {
+      const out = [];
+      for (const [index, statement] of statements.entries()) {
+        if (hooks.failAt === index) throw Error('cut');
+        out.push(await statement.run());
+      }
+      sql.exec('COMMIT');
+      return out;
+    } catch (error) { sql.exec('ROLLBACK'); throw error; }
+  }
   const ledger = createPointsLedger(db, { ...POOL_DEFAULTS, cohort: 'main', owners: null });
   const store = createNoahReferralStore(db, ledger);
   let serial = 0;
   const id = () => `00000000-0000-4000-8000-${String(++serial).padStart(12, '0')}`;
   return {
-    sql, hooks, ledger, store,
+    sql, hooks, ledger, store, db,
+    /** 2 つの巡回が、どちらも「渡す人」を読み終えてから書く。 */
+    async race(first, second) {
+      let arrived = 0, open;
+      const both = new Promise((resolve) => { open = resolve; });
+      hooks.afterRead = () => { if (++arrived === 2) open(); return both; };
+      try { return await Promise.all([first(), second()]); } finally { delete hooks.afterRead; }
+    },
     pay(owner, { realm = 'live', state = 'paid', key = 'esim', kind = 'plan' } = {}) {
       const statement = id();
       sql.prepare(`INSERT INTO noah_akira_statements(id,realm,owner_id,cause,month,line_count,total_minor,offset_minor,collect_minor,state,due_at,digest,created_at,paid_at)
@@ -116,8 +134,9 @@ void test('条件がそろう前には出ない。そろったら 2 人に 1 回
   assert.equal(await w.store.settle(NOW + 20), 0);
   assert.deepEqual(w.rewards(), []);
   w.pay('bob');
-  const both = await Promise.all([w.store.settle(NOW + 30), w.store.settle(NOW + 30)].map((run) => run.catch(() => 0)));
-  assert.ok(both.reduce((sum, n) => sum + n, 0) <= 1);
+  // 同時に 2 つ届いても、渡すのはどちらか 1 つだけ。
+  const both = await w.race(() => w.store.settle(NOW + 30), () => w.store.settle(NOW + 30));
+  assert.deepEqual(both.toSorted(), [0, 1]);
   await w.store.settle(NOW + 40);
   w.pay('bob', { key: 'esim-plus' });
   w.work('bob', NOW + 50);
@@ -188,10 +207,38 @@ void test('途中で切れたら全部戻り、次の回で 1 回だけ渡す', 
     assert.equal(await w.store.settle(NOW + 20), 0);
     assert.deepEqual(w.rewards(), []);
     assert.equal(await w.balance('bob'), 0);
+    // 台帳に書けていない間は、「受け取った」と数えない。待っているままに見せる。
+    const { waiting, rewarded } = await w.store.view('alice');
+    assert.deepEqual({ waiting, rewarded }, { waiting: 1, rewarded: 0 });
   }
   delete w.hooks.failAt;
   assert.equal(await w.store.settle(NOW + 30), 1);
   assert.equal(await w.balance('alice'), points);
+});
+
+void test('上限の境目に、別の 2 人の分が同時に届いても、紹介した人の分は上限まで', async (t) => {
+  const w = world(t);
+  const store = createNoahReferralStore(w.db, w.ledger, { ...NOAH_REFERRAL_TERMS, monthlyPeople: 1 });
+  const code = await store.issue('alice', NOW);
+  for (const [index, who] of ['bob', 'carol'].entries()) { await store.claim(who, code, NOW + index); w.ready(who, `c${index}`); }
+  const both = await w.race(() => store.settle(NOW + 30), () => store.settle(NOW + 30));
+  assert.equal(both[0] + both[1], 2);
+  const given = w.rewards().filter((row) => row.side === 'referrer' && row.points > 0);
+  assert.equal(given.length, 1, '上限を超えて渡した行が無い');
+  assert.equal(await w.balance('alice'), points);
+  assert.equal((await w.ledger.audit()).balanced, true);
+});
+
+void test('書いた後に返事だけ切れても、次の回で 2 回目は渡さない', async (t) => {
+  const w = world(t);
+  await w.store.claim('bob', await w.store.issue('alice', NOW), NOW);
+  w.ready('bob', 'c1');
+  const cut = createNoahReferralStore({ prepare: w.db.prepare, async batch(list) { await w.db.batch(list); throw Error('lost'); } }, w.ledger);
+  assert.equal(await cut.settle(NOW + 20), 0);
+  assert.equal(await w.store.settle(NOW + 30), 0);
+  assert.equal(await w.balance('alice'), points);
+  assert.equal(await w.balance('bob'), points);
+  assert.equal(w.rewards().length, 2);
 });
 
 void test('入口: 閉じている時は何も読まない。書くのは同じ画面・同じ本人・JSON だけ。人の番号は返さない', async (t) => {

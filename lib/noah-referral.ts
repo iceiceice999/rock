@@ -1,5 +1,5 @@
 /**
- * 友だちの紹介と、お礼（W-noah-launch-6。R-noah-launch-04・05）。設計: docs/services/noah-us-referral.md の 2 章と 4 章。
+ * 友だちの紹介と、お礼（W-noah-launch-6。R-noah-launch-04〜06）。設計: docs/services/noah-us-referral.md の 2 章と 4 章。
  * - お礼は計算枠（ニューロン）だけ。お金は動かない。
  * - 渡すのは、紹介された人が eSIM の月額を払い、紹介の後に最初の仕事を 1 つ終えた時だけ。
  * - 渡す相手は、紹介された人と、直接紹介した人の 2 人だけ。さらに前の人には渡さない。
