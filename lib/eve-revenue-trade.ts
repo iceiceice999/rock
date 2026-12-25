@@ -1,6 +1,7 @@
 import { copyNotice, copyPolicy, copyShape, delegatedCopyReview, unattendedHold } from '../scripts/eve-revenue-unattended.mjs';
 import { NOAH_ACCOUNTS, noahEarnRule } from './noah-business.ts';
-import { COCONALA_DESK_POLICY as policy, readPostingConstraints } from './sky-gig-desk.ts';
+import { COCONALA_DESK_POLICY as policy, ORDER_PERSON_STATE, orderPersonHold, readPostingConstraints } from './sky-gig-desk.ts';
+import { NOAH_HAND_SOURCES } from './noah-hands.ts';
 import { postingFromCoconalaPage, readCoconalaPublicPage, readCoconalaRequest, type CoconalaRequestPage } from './noah-coconala-pages.ts';
 import { hasCurrentProfileConsent } from './noah-profile-contract.ts';
 import { ownerScopeFor } from './owner-intent.ts';
@@ -12,7 +13,7 @@ const day = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10
 const numeric = (x: unknown): x is string => typeof x === 'string' && /^[1-9]\d{0,19}$/.test(x);
 const valid = (expires: unknown, now: number) =>
   typeof expires === 'number' && Number.isSafeInteger(expires) && expires > now;
-const urlFor = (id: string) => 'https://coconala.com/requests/' + id;
+const urlFor = NOAH_HAND_SOURCES['coconala-requests'].page;
 const readPage = async (id: string) => readCoconalaRequest(await readCoconalaPublicPage(urlFor(id)), urlFor(id));
 const fields = ['商品名案A', '商品名案B', 'キャッチコピー', '選定理由', '確認事項'];
 // Pin the existing single-product quote. A policy/price change requires a new grant.
@@ -20,11 +21,13 @@ export const cloudCopyPrice = 8000;
 const price = cloudCopyPrice;
 const scope = { price, currency: 'JPY', quantity: 1, reviewPolicy: copyPolicy, fields };
 type Offer = { listing: string; terms: string; close: string; due: string; message: string };
-type Stage = 'apply_check' | 'applied' | 'producing' | 'draft' | 'deliver_check' | 'delivered' | 'accepted';
+type Stage = 'apply_check' | 'applied' | 'producing' | 'draft' | 'deliver_check' | 'delivered' | 'accepted' | typeof ORDER_PERSON_STATE;
 type Job = {
   stage: Stage; offer: Offer; id: string; appliedAt: number; grant: string;
   order?: string; room?: string; runId?: string; text?: string; artifact?: string;
   deliveredAt?: number; acceptedAt?: number; acceptance?: string;
+  /** 本人が要る条件が出てきて止めた時の、止める前の工程。 */
+  heldFrom?: Stage;
 };
 type Entry = { state: 'declined' } | {
   state: 'paid'; deposit: string; bank: number; direct: number; fee: number; postedAt: number;
@@ -184,9 +187,21 @@ export async function tradeTick(deps: RevenueDeps, gateway: TradeGateway, pageFo
       return persist('銀行への着金を照合済み');
     }
     const order = await ask('order', work);
-    if (order.status === 'declined' && j.stage === 'applied') {
+    if (order.status === 'declined' && (j.stage === 'applied' || j.stage === ORDER_PERSON_STATE)) {
       close({ state: 'declined' });
       return persist('不採用');
+    }
+    // 受注の後に、本人が要る条件（電話・面談など）が出てきたら、止めて知らせる。勝手に断らない・勝手に進めない。
+    const hold = order.status === 'funded' ? orderPersonHold([order.material]) : null;
+    if (hold) {
+      if (j.stage !== hold.state) { j.heldFrom = j.stage; j.stage = hold.state; }
+      return persist(hold.notice, 900000);
+    }
+    if (j.stage === ORDER_PERSON_STATE) {
+      if (order.status !== 'funded') return persist('本人の対応待ち', 900000);
+      j.stage = j.heldFrom ?? 'applied';
+      delete j.heldFrom;
+      return persist('本人が要る条件が無くなったので再開');
     }
     if (order.status !== 'funded' || !numeric(order.room) || order.gross !== price ||
         order.scopeAccepted !== true || order.redacted !== true || order.aiAllowed !== true ||

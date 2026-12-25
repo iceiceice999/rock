@@ -6,6 +6,9 @@
 ## 2026-12-25
 - [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。回線操作の試し実行と、試験用トークンの照合・生の番号の扱いを確認。実回線は未実施（PR #403）。
 - [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
+- [Eveの工程ごとのモデル選び](docs/services/eve-language.md#crew)を1つの仕事の表にそろえた。何も指定しない時はClaudeとCodexを選ばず、つないだ外のモデルから返事が無ければQwenで続け、理由に「測った結果」か「決めた順」かを出す。無検閲モデルの守りを試験で固定（`lib/eve-crew.ts`・`lib/eve-operation-model.ts`・`lib/eve-handoff.ts`。task branch、本物のCodexとClaudeの無応答は未確認）。
+- 目的を持ち続ける Agent の土台（W-eve-goal-agent-1〜3）。単発・時刻指定・くり返し・新しい事があった時、を同じ形で表す `lib/eve-goal-contract.ts` を追加。`nextWork` が前回の結果から直し・照会・達成を決める。[続けて任せる](docs/noah/spec-290-standing-agent.md)は「新しい事があった時だけ」を選べ、新しい仕事が無い回はモデルを呼ばない。画面と設定は変えていない（設定は閉じたまま）。
+- [売り場の表](docs/services/noah-earn-venues.md)を 1 つにし（`lib/noah-hands.ts` の `NOAH_VENUES`）、文書の 7 つの売り場を全部入れた。決まりを読めていない売り場と、機械の利用を禁じる売り場は、本人が送る。人が要る募集を外す所を 1 つにして日本語と英語の 7 種類を見る。受注の後に本人が要る条件が出たら止めて知らせる。登録は本人確認が要らない所だけ動き、ほかは本人に渡す。ココナラの会社の口を閉じた。設定は閉じたまま（W-noah-job-fetch-1・2・5・8・9・11。PR はこれから）。
 - 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
 - みんなの計算の速い便を最新の main に統合。上乗せは計算枠のみ。マイグレーションは 0098、切り替えは既定で閉（[PR #366](https://github.com/iceiceice999/rock/pull/366)）。
 - [作業票328](codex/tasks/328-noah-bunshin-intake.md)の分身の土台。本人の同意、言葉の取り込み・照合と、組の招待を追加。切り替えは既定で閉（[PR #415](https://github.com/iceiceice999/rock/pull/415)）。

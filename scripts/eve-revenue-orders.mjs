@@ -26,8 +26,11 @@ export {
 import { join } from 'node:path';
 import {
   COCONALA_DESK_POLICY as policy,
+  ORDER_PERSON_STATE,
+  orderPersonHold,
   proposalWinRate,
 } from '../lib/sky-gig-desk.ts';
+import { NOAH_HAND_SOURCES } from '../lib/noah-hands.ts';
 import { postingFromCoconalaPage } from '../lib/noah-coconala-pages.ts';
 import { NOAH_ACCOUNTS, noahEarnRule } from '../lib/noah-business.ts';
 import { noahWorkRevenueReceipt } from '../lib/noah-work-revenue-receipt.ts';
@@ -181,7 +184,7 @@ export function journal(root, { readOnly = false } = {}) {
       numeric(id) &&
         !offer.skip &&
         offer.projected > 0 &&
-        offer.source.url === 'https://coconala.com/requests/' + id,
+        offer.source.url === NOAH_HAND_SOURCES['coconala-requests'].page(id),
       '応募対象外です',
     );
     const r = {
@@ -341,6 +344,12 @@ export async function advance(
   }
   const orderProof = () =>
     ask('order', { requestId: r.apply, proposal: r.proposal });
+  // 受注の後に、本人が要る条件（電話・面談など）が出てきたら、止めて知らせる。勝手に断らない・勝手に進めない。
+  function personHold(proof) {
+    const hold = proof?.status === 'funded' ? orderPersonHold([proof.material].flat()) : null;
+    if (hold && r.state !== hold.state) change(hold.state, { heldFrom: r.state, person: hold.kind });
+    return hold;
+  }
   function permit(step, proof) {
     if (unattended)
       check(trust.route === 'own' && proof.unattended === true,
@@ -407,6 +416,13 @@ export async function advance(
     const receipt = connector.status(apply ? r.apply : r.deliver);
     if (!['completed', 'owner_confirmed'].includes(receipt.state)) return;
     change(apply ? 'applied' : 'delivered', { receipt: receipt.state });
+  }
+  if (r.state === ORDER_PERSON_STATE) {
+    const proof = orderProof();
+    if (!proof) return;
+    if (proof.status === 'declined') return change('declined');
+    if (proof.status !== 'funded' || personHold(proof)) return;
+    change(r.heldFrom, { heldFrom: undefined, person: undefined });
   }
   if (r.state === 'trial') {
     if (day(clock()) > o.source.closesOn) return change('expired');
@@ -491,6 +507,7 @@ export async function advance(
     if (!proof) return;
     if (proof.status === 'declined') return change('declined');
     if (settleOnly) return;
+    if (personHold(proof)) return;
     const inputs = [proof.material].flat();
     check(
       proof.status === 'funded' &&
@@ -513,6 +530,7 @@ export async function advance(
     if (!trust) return;
     check(day(clock()) <= o.due, '納期の再確認が必要です');
     const proof = orderProof();
+    if (personHold(proof)) return;
     const bytes = readFileSync(zip);
     check(
       proof && digest(proof) === r.order && sha(bytes) === r.agent,
@@ -539,6 +557,7 @@ export async function advance(
   const work = { room: r.room, order: r.order, artifact: r.artifact };
   if (r.state === 'draft') {
     const order = orderProof();
+    if (personHold(order)) return;
     check(order && digest(order) === r.order, '注文が変更または撤回されました');
     const artifact = readFileSync(file);
     check(
