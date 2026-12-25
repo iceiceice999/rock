@@ -13,7 +13,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 | 手: 募集を読む（`earn.sources.read`） | ある | 閉じている（`NOAH_HANDS`） | まだ | まだ | 2026-12-25 |
 | 手: 登録を始める（`registration.start`） | ある | 閉じている（`NOAH_HANDS`） | まだ | まだ | 2026-12-25 |
 | 手: 応募を送る（`earn.proposal.send`） | ある | 閉じている（`NOAH_HANDS`・`NOAH_DOVE`） | まだ | まだ | 2026-12-25 |
-| 手: 入金を読み戻す（`earn.payment.readback`） | ある（最初の入金 1 件だけ読める。2026-12-25 に追加） | 閉じている（`NOAH_HANDS`・`NOAH_FIRST_EARNING`） | まだ | まだ | 2026-12-25 |
+| 手: 入金を読み戻す（`earn.payment.readback`） | ある（最初の入金 1 件を読める。受注ごとの着金の照合のコードも 2026-12-25 に追加。口座を読む役と、振込の名義の表が空なので、照合はまだ動かない） | 閉じている（`NOAH_HANDS`・`NOAH_FIRST_EARNING`） | まだ | まだ | 2026-12-25 |
 | 手: 返信を送る（`earn.reply.send`） | ある（2026-12-25 に追加。売り場の公式の口がまだ無いので、本人が送る一覧に入る） | 閉じている（`NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING`） | まだ | まだ | 2026-12-25 |
 | 手: 納品する（`earn.delivery.submit`） | ある（2026-12-25 に追加。売り場の公式の口がまだ無いので、本人が送る一覧に入る） | 閉じている（`NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING`） | まだ | まだ | 2026-12-25 |
 | Eve の精度の表（毎週 4 つの数・Eve の穴） | ある | 閉じている（`EVE_BUILD_RECORD`） | まだ | まだ | 2026-12-25 |
