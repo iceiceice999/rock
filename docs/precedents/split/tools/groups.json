@@ -1,0 +1,1288 @@
+{
+ "groups": [
+  {
+   "id": "G01",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-agent-engineering-1",
+    "W-eve-agent-engineering-2",
+    "W-eve-agent-engineering-3",
+    "W-eve-agent-engineering-4",
+    "W-eve-agent-engineering-5",
+    "W-eve-agent-engineering-6"
+   ],
+   "subjects": [
+    "eve-agent-engineering"
+   ],
+   "shared": {},
+   "own": [
+    "tests/eve-language-team.test.mjs"
+   ]
+  },
+  {
+   "id": "G02",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-character-1",
+    "W-eve-character-2",
+    "W-eve-character-3",
+    "W-eve-create-screen-1",
+    "W-eve-create-screen-2",
+    "W-eve-create-screen-3",
+    "W-eve-create-screen-4",
+    "W-eve-create-screen-5",
+    "W-eve-use-more-5"
+   ],
+   "subjects": [
+    "eve-character",
+    "eve-create-screen",
+    "eve-use-more"
+   ],
+   "shared": {
+    "lib/noah-agent-character.ts": [
+     "G08",
+     "G10"
+    ],
+    "components/noah-pin-home.tsx": [
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "components/noah-engineering-eve.module.css",
+    "components/noah-engineering-eve.tsx",
+    "components/noah-eve-figure.tsx",
+    "components/noah-timeline-models.tsx",
+    "components/noah-wish-home.tsx",
+    "tests/eve-chat-ui.test.mjs",
+    "tests/noah-engineering-eve.test.mjs",
+    "tests/noah-home-front-ui.test.mjs"
+   ]
+  },
+  {
+   "id": "G03",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-link-page-1",
+    "W-eve-link-page-2",
+    "W-eve-link-page-3",
+    "W-eve-link-page-4",
+    "W-eve-link-page-5",
+    "W-eve-link-page-6"
+   ],
+   "subjects": [
+    "eve-link-page"
+   ],
+   "shared": {},
+   "own": [
+    "components/noah-link-page-editor.tsx",
+    "components/noah-trial-entry.tsx",
+    "lib/noah-link-page-view.ts",
+    "lib/noah-link-page.ts",
+    "services/sky-web/main-page-policy.mjs",
+    "tests/noah-link-page.test.mjs"
+   ]
+  },
+  {
+   "id": "G04",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-model-shelf-1",
+    "W-eve-model-shelf-2",
+    "W-eve-model-shelf-3",
+    "W-eve-model-shelf-4",
+    "W-eve-model-shelf-5",
+    "W-eve-model-shelf-6",
+    "W-eve-model-shelf-7",
+    "W-eve-model-shelf-8"
+   ],
+   "subjects": [
+    "eve-model-shelf"
+   ],
+   "shared": {
+    "scripts/eve-shelf.mjs": [
+     "G36"
+    ],
+    "lib/eve-shelf-ledger.ts": [
+     "G36"
+    ]
+   },
+   "own": [
+    "app/api/noah/cloud-agents/result/route.ts",
+    "lib/eve-learning-contract.ts",
+    "lib/eve-model-shelf.ts",
+    "lib/eve-shelf-flags.ts",
+    "lib/eve-shelf-select.ts",
+    "lib/eve-step-shadow-api.ts"
+   ]
+  },
+  {
+   "id": "G05",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-own-llm-data-1",
+    "W-eve-own-llm-data-2",
+    "W-eve-own-llm-data-3",
+    "W-eve-own-llm-data-4",
+    "W-eve-own-llm-data-5",
+    "W-eve-own-llm-data-6",
+    "W-eve-own-llm-data-7"
+   ],
+   "subjects": [
+    "eve-own-llm-data"
+   ],
+   "shared": {
+    "lib/noah-model-catalog.mjs": [
+     "G18",
+     "G30"
+    ],
+    "app/api/noah/automation/tick/route.ts": [
+     "G06",
+     "G24",
+     "G31",
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "components/noah-learning-consent.tsx",
+    "lib/eve-learning-gate.ts",
+    "lib/eve-learning-record.ts",
+    "tests/eve-learning-store.test.mjs",
+    "tests/eve-learning-ui.test.mjs"
+   ]
+  },
+  {
+   "id": "G06",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-sns-extension-1",
+    "W-eve-sns-extension-2",
+    "W-eve-sns-extension-3",
+    "W-eve-sns-extension-4",
+    "W-eve-sns-extension-5",
+    "W-eve-sns-extension-6",
+    "W-eve-sns-extension-7",
+    "W-eve-sns-extension-8",
+    "W-eve-sns-extension-9",
+    "W-philosophy-4"
+   ],
+   "subjects": [
+    "eve-sns-extension",
+    "philosophy"
+   ],
+   "shared": {
+    "app/api/noah/automation/tick/route.ts": [
+     "G05",
+     "G24",
+     "G31",
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "components/noah-inbox.tsx",
+    "components/noah-sns.tsx",
+    "lib/noah-sns-adapters.ts",
+    "lib/noah-sns-core.ts",
+    "lib/noah-sns-posts.ts",
+    "lib/noah-sns-tiktok.ts",
+    "lib/noah-sns-wish.ts",
+    "tests/noah-clip-menu.test.mjs",
+    "tests/noah-inbox.test.mjs",
+    "tests/noah-sns-posts.test.mjs",
+    "tests/noah-sns-wish.test.mjs",
+    "tests/principles-copy.test.mjs"
+   ]
+  },
+  {
+   "id": "G07",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-use-more-1",
+    "W-eve-use-more-2",
+    "W-eve-use-more-3",
+    "W-eve-use-more-4",
+    "W-noah-trust-notify-1",
+    "W-noah-trust-notify-2",
+    "W-noah-trust-notify-3",
+    "W-noah-trust-notify-4",
+    "W-noah-trust-notify-5"
+   ],
+   "subjects": [
+    "eve-use-more",
+    "noah-trust-notify"
+   ],
+   "shared": {
+    "lib/noah-hands.ts": [
+     "設計のチャット"
+    ],
+    "lib/noah-profile-store.ts": [
+     "G33"
+    ],
+    "lib/noah-standing-engine.ts": [
+     "G24"
+    ]
+   },
+   "own": [
+    "components/noah-trust-settings.tsx",
+    "lib/eve-build-record.ts",
+    "lib/noah-hands-runner.ts",
+    "lib/noah-hands-server.ts",
+    "lib/noah-push.ts",
+    "lib/noah-trust-api.ts",
+    "lib/noah-trust-store.ts",
+    "tests/eve-build-record.test.mjs",
+    "tests/noah-hands-engine.test.mjs",
+    "tests/noah-trust-api.test.mjs",
+    "tests/noah-trust.test.mjs"
+   ]
+  },
+  {
+   "id": "G08",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-work-panels-1",
+    "W-eve-work-panels-2",
+    "W-eve-work-panels-3",
+    "W-eve-work-panels-4",
+    "W-eve-work-panels-5",
+    "W-eve-work-panels-6",
+    "W-eve-work-panels-7"
+   ],
+   "subjects": [
+    "eve-work-panels"
+   ],
+   "shared": {
+    "lib/noah-agent-character.ts": [
+     "G02",
+     "G10"
+    ],
+    "components/noah-company-timeline.tsx": [
+     "設計のチャット"
+    ],
+    "components/noah-standing.tsx": [
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "components/noah-ask.tsx",
+    "components/noah-cloud-agent.tsx",
+    "components/noah-result-timeline.tsx",
+    "components/noah-work-panels.tsx",
+    "lib/noah-result-timeline.ts",
+    "lib/noah-work-panels.ts",
+    "tests/noah-work-panels.test.mjs"
+   ]
+  },
+  {
+   "id": "G09",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-company-credits-5",
+    "W-mii-hardware-1",
+    "W-mii-hardware-2",
+    "W-mii-hardware-3",
+    "W-mii-hardware-4",
+    "W-mii-hardware-5",
+    "W-mii-hardware-6",
+    "W-mii-hardware-7"
+   ],
+   "subjects": [
+    "company-credits",
+    "mii-hardware"
+   ],
+   "shared": {
+    "tests/noah-cardputer.test.mjs": [
+     "G34"
+    ]
+   },
+   "own": [
+    "lib/eve-workshop.ts",
+    "lib/noah-connect.ts",
+    "lib/noah-shelf.ts",
+    "tests/decision.py",
+    "tests/noah-plan-limits.test.mjs",
+    "tests/work.cpp"
+   ]
+  },
+  {
+   "id": "G10",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-character-1",
+    "W-noah-character-2",
+    "W-noah-character-3",
+    "W-noah-character-4",
+    "W-noah-character-5",
+    "W-noah-character-6",
+    "W-noah-character-7",
+    "W-noah-character-8",
+    "W-noah-character-9",
+    "W-noah-character-10",
+    "W-noah-character-11"
+   ],
+   "subjects": [
+    "noah-character"
+   ],
+   "shared": {
+    "lib/noah-agent-character.ts": [
+     "G02",
+     "G08"
+    ]
+   },
+   "own": [
+    "components/noah-character-closet.tsx",
+    "components/noah-companion-portrait.tsx",
+    "components/noah-detail-template.tsx",
+    "lib/noah-character-api.ts",
+    "lib/noah-companion.ts",
+    "lib/noah-lineage-cast.ts",
+    "lib/noah-worn-character.ts"
+   ]
+  },
+  {
+   "id": "G11",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-compute-pool-1",
+    "W-noah-compute-pool-2",
+    "W-noah-compute-pool-3",
+    "W-noah-compute-pool-4",
+    "W-noah-compute-pool-5",
+    "W-noah-compute-pool-6",
+    "W-noah-compute-pool-7",
+    "W-noah-compute-pool-8"
+   ],
+   "subjects": [
+    "noah-compute-pool"
+   ],
+   "shared": {},
+   "own": [
+    "lib/eve-revenue-pool.ts",
+    "lib/noah-compute-pool-api.ts",
+    "lib/noah-compute-pool-ops.ts",
+    "lib/noah-compute-pool-store.ts",
+    "lib/noah-operator-pool.ts",
+    "tests/noah-compute-pool-sim.test.mjs"
+   ]
+  },
+  {
+   "id": "G12",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-data-commons-1",
+    "W-noah-data-commons-2",
+    "W-noah-data-commons-3",
+    "W-noah-data-commons-4",
+    "W-noah-data-commons-5",
+    "W-noah-data-commons-6",
+    "W-noah-data-commons-7",
+    "W-noah-data-commons-8",
+    "W-noah-data-commons-9",
+    "W-noah-data-commons-10",
+    "W-noah-data-commons-11",
+    "W-noah-data-commons-12",
+    "W-noah-eye-7"
+   ],
+   "subjects": [
+    "noah-data-commons",
+    "noah-eye"
+   ],
+   "shared": {
+    "scripts/eve-need-build.mjs": [
+     "G31"
+    ],
+    "lib/eye/kit.ts": [
+     "G15"
+    ]
+   },
+   "own": [
+    "app/api/noah/pain-ledger/route.ts",
+    "app/noah/engineering/combinations/page.tsx",
+    "components/noah-pain-entrance.tsx",
+    "components/noah-publisher.tsx",
+    "components/noah-ready-detail.tsx",
+    "components/noah-stats-report.tsx",
+    "lib/noah-collection-api.ts",
+    "lib/noah-data-inventory.ts",
+    "lib/noah-open-data.ts",
+    "lib/noah-pain-ledger.ts",
+    "lib/noah-part-cards.ts",
+    "tests/eve-need-birth.test.mjs",
+    "tests/noah-combinations.test.mjs",
+    "tests/noah-open-data.test.mjs",
+    "tests/noah-pain-ledger.test.mjs",
+    "tests/noah-ready-ui.test.mjs"
+   ]
+  },
+  {
+   "id": "G13",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-deep-1",
+    "W-noah-deep-2",
+    "W-noah-deep-3",
+    "W-noah-deep-4",
+    "W-noah-deep-5",
+    "W-noah-deep-6",
+    "W-noah-deep-7",
+    "W-noah-deep-8"
+   ],
+   "subjects": [
+    "noah-deep"
+   ],
+   "shared": {},
+   "own": [
+    "app/web-app-manifests.ts",
+    "components/noah-deep-bridge.tsx",
+    "lib/noah-deep-cite.ts",
+    "lib/noah-deep-places.ts",
+    "lib/noah-handoff.ts",
+    "lib/noah-i18n-deep.ts",
+    "lib/noah-i18n.ts",
+    "scripts/noah-harvest/harvest/reviewed.py",
+    "tests/noah-deep-cite.test.mjs",
+    "tests/noah-deep-places.test.mjs",
+    "tests/noah-deep-run.test.mjs",
+    "tests/noah-handoff.test.mjs",
+    "toolkits/spider-guard/agent-watch.mjs",
+    "toolkits/spider-guard/onion-feeds.py"
+   ]
+  },
+  {
+   "id": "G14",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-entrance-1",
+    "W-noah-entrance-2",
+    "W-noah-entrance-3",
+    "W-noah-entrance-4",
+    "W-noah-entrance-5",
+    "W-noah-entrance-6",
+    "W-noah-entrance-7",
+    "W-noah-entrance-8",
+    "W-noah-entrance-9"
+   ],
+   "subjects": [
+    "noah-entrance"
+   ],
+   "shared": {},
+   "own": [
+    "tests/avokado-entrance.test.mjs"
+   ]
+  },
+  {
+   "id": "G15",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-misc-8",
+    "W-noah-eye-1",
+    "W-noah-eye-2",
+    "W-noah-eye-3",
+    "W-noah-eye-4",
+    "W-noah-eye-5",
+    "W-noah-eye-6",
+    "W-noah-eye-8",
+    "W-noah-eye-9",
+    "W-noah-eye-10",
+    "W-noah-eye-11",
+    "W-noah-standing-5"
+   ],
+   "subjects": [
+    "misc",
+    "noah-eye",
+    "noah-standing"
+   ],
+   "shared": {
+    "lib/eye/kit.ts": [
+     "G12"
+    ],
+    "lib/eve-revenue-cloud.ts": [
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "app/eye/operations/page.tsx",
+    "app/eye/page.tsx",
+    "app/noah/layout.tsx",
+    "app/noah/review/fund/page.tsx",
+    "app/noah/review/layout.tsx",
+    "components/eye-gate.tsx",
+    "lib/eye/ask.ts",
+    "lib/eye/audiences.ts",
+    "lib/eye/flag.ts",
+    "lib/eye/noah-parts.ts",
+    "lib/eye/ops.ts",
+    "lib/eye/publish.ts",
+    "lib/eye/published.ts",
+    "lib/noah-agent-valuation.ts",
+    "lib/noah-eye-api.ts",
+    "lib/noah-eye-server.ts",
+    "lib/noah-eye-store.ts",
+    "scripts/noah-eye-check.mjs",
+    "tests/noah-eye-publish.test.mjs",
+    "tests/noah-eye.test.mjs"
+   ]
+  },
+  {
+   "id": "G16",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-gene-1",
+    "W-noah-gene-2",
+    "W-noah-gene-3",
+    "W-noah-gene-4",
+    "W-noah-gene-5",
+    "W-noah-gene-6",
+    "W-noah-gene-7",
+    "W-noah-gene-8"
+   ],
+   "subjects": [
+    "noah-gene"
+   ],
+   "shared": {},
+   "own": [
+    "components/noah-agent-lineage.tsx",
+    "lib/eve-agent-lineage.ts",
+    "lib/eve-combination.ts",
+    "lib/noah-genome.ts",
+    "lib/noah-lineage-creators.ts",
+    "scripts/noah-agent-parents-backfill.mjs",
+    "tests/eve-agent-lineage.test.mjs",
+    "tests/noah-lineage-creators.test.mjs"
+   ]
+  },
+  {
+   "id": "G17",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-launch-1",
+    "W-noah-launch-2",
+    "W-noah-launch-3",
+    "W-noah-launch-4",
+    "W-noah-launch-5",
+    "W-noah-launch-6"
+   ],
+   "subjects": [
+    "noah-launch"
+   ],
+   "shared": {},
+   "own": [
+    "components/noah-invites.tsx"
+   ]
+  },
+  {
+   "id": "G18",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-letting-go-1",
+    "W-noah-letting-go-2",
+    "W-noah-letting-go-3",
+    "W-noah-letting-go-4",
+    "W-noah-letting-go-5",
+    "W-noah-letting-go-6",
+    "W-noah-letting-go-7",
+    "W-noah-letting-go-8"
+   ],
+   "subjects": [
+    "noah-letting-go"
+   ],
+   "shared": {
+    "lib/noah-model-catalog.mjs": [
+     "G05",
+     "G30"
+    ]
+   },
+   "own": [
+    "lib/noah-letting-go.ts",
+    "tests/noah-letting-go.test.mjs"
+   ]
+  },
+  {
+   "id": "G19",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-power-1",
+    "W-noah-power-2",
+    "W-noah-power-3",
+    "W-noah-power-4",
+    "W-noah-power-5"
+   ],
+   "subjects": [
+    "noah-power"
+   ],
+   "shared": {},
+   "own": [
+    "lib/noah-home-power.ts",
+    "tests/noah-home-power.test.mjs"
+   ]
+  },
+  {
+   "id": "G20",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-proxy-1",
+    "W-noah-proxy-2",
+    "W-noah-proxy-3",
+    "W-noah-proxy-4",
+    "W-noah-proxy-5",
+    "W-noah-proxy-6",
+    "W-noah-proxy-7",
+    "W-noah-proxy-8"
+   ],
+   "subjects": [
+    "noah-proxy"
+   ],
+   "shared": {
+    "lib/noah-cloud-contract.ts": [
+     "G24",
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "scripts/noah-bunshin-from-precedents.mjs"
+   ]
+  },
+  {
+   "id": "G21",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-safety-watch-1",
+    "W-noah-safety-watch-2",
+    "W-noah-safety-watch-3",
+    "W-noah-safety-watch-4",
+    "W-noah-safety-watch-5",
+    "W-noah-safety-watch-6",
+    "W-noah-safety-watch-7"
+   ],
+   "subjects": [
+    "noah-safety-watch"
+   ],
+   "shared": {},
+   "own": [
+    "components/noah-work-page.tsx",
+    "lib/noah-collection.ts",
+    "lib/noah-scam-guard-api.ts",
+    "tests/noah-scam-guard.test.mjs",
+    "tests/noah-watch-line.test.mjs"
+   ]
+  },
+  {
+   "id": "G22",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-senior-1",
+    "W-noah-senior-2",
+    "W-noah-senior-3",
+    "W-noah-senior-4",
+    "W-noah-senior-5",
+    "W-noah-senior-6"
+   ],
+   "subjects": [
+    "noah-senior"
+   ],
+   "shared": {},
+   "own": [
+    "lib/noah-benefit-finder.ts",
+    "tests/noah-benefit-finder.test.mjs"
+   ]
+  },
+  {
+   "id": "G23",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-side-hustle-1",
+    "W-noah-side-hustle-2",
+    "W-noah-side-hustle-3",
+    "W-noah-side-hustle-4"
+   ],
+   "subjects": [
+    "noah-side-hustle"
+   ],
+   "shared": {
+    "lib/noah-business.ts": [
+     "G30",
+     "G33"
+    ]
+   },
+   "own": [
+    "tests/noah-business.test.mjs"
+   ]
+  },
+  {
+   "id": "G24",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-standing-1",
+    "W-noah-standing-2",
+    "W-noah-standing-3",
+    "W-noah-standing-4",
+    "W-noah-standing-6",
+    "W-noah-standing-7",
+    "W-noah-standing-8"
+   ],
+   "subjects": [
+    "noah-standing"
+   ],
+   "shared": {
+    "app/api/noah/automation/tick/route.ts": [
+     "G05",
+     "G06",
+     "G31",
+     "設計のチャット"
+    ],
+    "lib/noah-standing-engine.ts": [
+     "G07"
+    ],
+    "lib/noah-cloud-contract.ts": [
+     "G20",
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "components/noah-standing-inbox.tsx",
+    "lib/noah-schedules.ts",
+    "lib/noah-standing-contract.ts",
+    "lib/noah-standing-store.ts",
+    "tests/amc-owners.test.mjs",
+    "tests/amc-patrol.test.mjs",
+    "tests/noah-standing-engine.test.mjs"
+   ]
+  },
+  {
+   "id": "G25",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-company-capital-1",
+    "W-company-capital-2",
+    "W-company-capital-3",
+    "W-company-capital-4",
+    "W-company-capital-5",
+    "W-company-capital-6"
+   ],
+   "subjects": [
+    "company-capital"
+   ],
+   "shared": {},
+   "own": [
+    "lib/eve-fund.ts",
+    "lib/noah-cabin.ts",
+    "scripts/eve-reinvestment.mjs",
+    "tests/eve-fund-api.test.mjs",
+    "tests/eve-reinvestment.test.mjs",
+    "tests/noah-cabin.test.mjs"
+   ]
+  },
+  {
+   "id": "G26",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-company-credits-1",
+    "W-company-credits-2",
+    "W-company-credits-3",
+    "W-company-credits-4",
+    "W-company-credits-6"
+   ],
+   "subjects": [
+    "company-credits"
+   ],
+   "shared": {},
+   "own": []
+  },
+  {
+   "id": "G27",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-hvmc-club-1"
+   ],
+   "subjects": [
+    "hvmc-club"
+   ],
+   "shared": {},
+   "own": []
+  },
+  {
+   "id": "G28",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-misc-1",
+    "W-misc-2",
+    "W-misc-3",
+    "W-misc-4",
+    "W-misc-5",
+    "W-misc-6",
+    "W-misc-7",
+    "W-misc-9"
+   ],
+   "subjects": [
+    "misc"
+   ],
+   "shared": {},
+   "own": [
+    "tests/sky-300.test.mjs",
+    "tests/spider-zword.test.mjs",
+    "toolkits/material-transfer/table.mjs",
+    "toolkits/sky-mcp-connector/sky300/catalog.json"
+   ]
+  },
+  {
+   "id": "G29",
+   "wave": "new",
+   "base": "origin/main",
+   "tasks": [
+    "W-philosophy-1",
+    "W-philosophy-2",
+    "W-philosophy-3",
+    "W-philosophy-5",
+    "W-philosophy-6"
+   ],
+   "subjects": [
+    "philosophy"
+   ],
+   "shared": {},
+   "own": [
+    "components/noah-forecast-league.tsx"
+   ]
+  },
+  {
+   "id": "G30",
+   "wave": "hand",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-local-llm-1",
+    "W-eve-local-llm-2",
+    "W-eve-local-llm-3",
+    "W-eve-local-llm-4",
+    "W-eve-local-llm-6",
+    "W-noah-job-create-1",
+    "W-noah-job-create-2",
+    "W-noah-job-create-3",
+    "W-noah-job-create-4",
+    "W-noah-job-create-5"
+   ],
+   "subjects": [
+    "eve-local-llm",
+    "noah-job-create"
+   ],
+   "shared": {
+    "lib/noah-model-catalog.mjs": [
+     "G05",
+     "G18"
+    ],
+    "lib/noah-business.ts": [
+     "G23",
+     "G33"
+    ]
+   },
+   "own": [
+    "lib/eve-placement.ts",
+    "lib/noah-sns-instagram.ts",
+    "toolkits/noah-compute-trial/handout.mjs"
+   ]
+  },
+  {
+   "id": "G31",
+   "wave": "hand",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-need-resolution-1",
+    "W-eve-need-resolution-2",
+    "W-eve-need-resolution-3",
+    "W-eve-need-resolution-4",
+    "W-eve-need-resolution-5",
+    "W-eve-need-resolution-6",
+    "W-eve-need-resolution-7",
+    "W-eve-need-resolution-8",
+    "W-eve-need-resolution-9"
+   ],
+   "subjects": [
+    "eve-need-resolution"
+   ],
+   "shared": {
+    "app/api/noah/automation/tick/route.ts": [
+     "G05",
+     "G06",
+     "G24",
+     "設計のチャット"
+    ],
+    "scripts/eve-need-build.mjs": [
+     "G12"
+    ]
+   },
+   "own": [
+    "components/noah-need-panel.tsx",
+    "lib/eve-need-birth.ts",
+    "lib/eve-need-builder.ts",
+    "lib/eve-need-cells.ts",
+    "lib/eve-need-types.ts",
+    "lib/noah-personal-agents.ts",
+    "tests/eve-need-builder.test.mjs"
+   ]
+  },
+  {
+   "id": "G32",
+   "wave": "hand",
+   "base": "origin/main",
+   "tasks": [
+    "W-eve-on-device-1",
+    "W-eve-on-device-2",
+    "W-eve-on-device-3",
+    "W-eve-on-device-4",
+    "W-eve-on-device-5",
+    "W-eve-on-device-6"
+   ],
+   "subjects": [
+    "eve-on-device"
+   ],
+   "shared": {},
+   "own": [
+    "systems/rock-star-os/targets/avocado-mini/noah-lite/route.mjs",
+    "tests/eve-mac.test.mjs",
+    "tests/route.mjs",
+    "tests/voice.py",
+    "toolkits/eve-voice-ios/README.md"
+   ]
+  },
+  {
+   "id": "G33",
+   "wave": "hand",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-registration-agent-1",
+    "W-noah-registration-agent-2",
+    "W-noah-registration-agent-3",
+    "W-noah-registration-agent-4",
+    "W-noah-registration-agent-5",
+    "W-noah-registration-agent-6",
+    "W-noah-registration-agent-7"
+   ],
+   "subjects": [
+    "noah-registration-agent"
+   ],
+   "shared": {
+    "lib/noah-profile-store.ts": [
+     "G07"
+    ],
+    "lib/noah-business.ts": [
+     "G23",
+     "G30"
+    ],
+    "lib/noah-hand-gate.ts": [
+     "設計のチャット"
+    ]
+   },
+   "own": [
+    "components/noah-profile-readiness.tsx",
+    "components/noah-profile.tsx",
+    "lib/noah-profile-contract.ts"
+   ]
+  },
+  {
+   "id": "G34",
+   "wave": "hand",
+   "base": "origin/main",
+   "tasks": [
+    "W-company-role-1",
+    "W-esim-design-1",
+    "W-esim-design-2",
+    "W-esim-design-3",
+    "W-esim-design-4",
+    "W-esim-design-5",
+    "W-esim-design-6",
+    "W-esim-design-7",
+    "W-esim-design-8",
+    "W-esim-design-9",
+    "W-esim-design-10",
+    "W-esim-design-11"
+   ],
+   "subjects": [
+    "company-role",
+    "esim-design"
+   ],
+   "shared": {
+    "tests/noah-cardputer.test.mjs": [
+     "G09"
+    ]
+   },
+   "own": [
+    "components/noah-storefront.tsx",
+    "lib/esim-device-entitlement-store.ts",
+    "lib/jennifer-passkey.ts",
+    "lib/sim-proof-store.ts",
+    "lib/sim-proof.ts",
+    "scripts/esim-endorse-live-check.mjs",
+    "scripts/esim-soracom-line.mjs",
+    "services/noah-test-runtime/src/cloud-entry.mjs",
+    "systems/rock-star-os/targets/avocado-mini/noah-lite/src/destinations.h",
+    "tests/esim-endorse-live.test.mjs",
+    "tests/jennifer-passkey.test.mjs",
+    "tests/noah-cloud-work.test.mjs",
+    "tests/noah-esim-access.test.mjs"
+   ]
+  },
+  {
+   "id": "G35",
+   "wave": "hand",
+   "base": "origin/main",
+   "tasks": [
+    "W-noah-payments-1",
+    "W-noah-payments-3",
+    "W-noah-payments-4",
+    "W-noah-payments-5"
+   ],
+   "subjects": [
+    "noah-payments"
+   ],
+   "shared": {},
+   "own": [
+    "components/noah-title-market.tsx",
+    "lib/noah-akira-title.ts"
+   ]
+  },
+  {
+   "id": "G36",
+   "wave": "hand",
+   "base": "origin/main",
+   "tasks": [
+    "W-company-role-2",
+    "W-company-role-3",
+    "W-company-role-4",
+    "W-company-role-5",
+    "W-company-role-6",
+    "W-company-role-7",
+    "W-noah-payments-2"
+   ],
+   "subjects": [
+    "company-role",
+    "noah-payments"
+   ],
+   "shared": {
+    "scripts/eve-shelf.mjs": [
+     "G04"
+    ],
+    "lib/eve-shelf-ledger.ts": [
+     "G04"
+    ]
+   },
+   "own": [
+    "lib/eve-shelf-current.ts",
+    "lib/noah-akira-store.ts",
+    "lib/noah-akira-stripe.ts",
+    "lib/noah-akira.ts",
+    "tests/company-role-copy.test.mjs",
+    "tests/eve-build-results.test.mjs",
+    "tests/eve-shelf-select.test.mjs"
+   ]
+  },
+  {
+   "id": "G37",
+   "wave": "ops",
+   "base": "PRECEDENTS",
+   "label": "進め方の道具（作業の決まりの検査・辞書の道具）",
+   "tasks": [
+    "W-ops-quality-1",
+    "W-ops-quality-4",
+    "W-ops-quality-5",
+    "W-ops-quality-6",
+    "W-ops-quality-9",
+    "W-ops-record-1",
+    "W-ops-record-2",
+    "W-ops-record-3",
+    "W-ops-record-6",
+    "W-ops-record-7",
+    "W-ops-record-8",
+    "W-ops-repo-4",
+    "W-ops-repo-7",
+    "W-ops-repo-9",
+    "W-ops-roles-1",
+    "W-ops-roles-2",
+    "W-ops-roles-3",
+    "W-ops-roles-4",
+    "W-ops-roles-5",
+    "W-ops-roles-6",
+    "W-ops-roles-7",
+    "W-ops-roles-8",
+    "W-ops-roles-9",
+    "W-ops-roles-10"
+   ],
+   "subjects": [
+    "ops-quality",
+    "ops-record",
+    "ops-repo",
+    "ops-roles"
+   ],
+   "shared": {},
+   "own": [
+    "scripts/precedent.mjs",
+    "scripts/stuck-report.mjs",
+    "scripts/working-rules.mjs",
+    "tests/precedent.test.mjs",
+    "tests/working-rules.test.mjs"
+   ]
+  },
+  {
+   "id": "G38",
+   "wave": "ops",
+   "base": "PRECEDENTS",
+   "label": "仕様の年表の道具と点",
+   "tasks": [
+    "W-noah-timeline-readme-1",
+    "W-noah-timeline-readme-2",
+    "W-noah-timeline-readme-3",
+    "W-noah-timeline-readme-4",
+    "W-noah-timeline-readme-5",
+    "W-ops-record-5",
+    "W-ops-record-10",
+    "W-ops-repo-8",
+    "W-ops-repo-10",
+    "W-ops-repo-11"
+   ],
+   "subjects": [
+    "noah-timeline-readme",
+    "ops-record",
+    "ops-repo"
+   ],
+   "shared": {},
+   "own": [
+    "tests/spec-timeline.test.mjs"
+   ]
+  },
+  {
+   "id": "G39",
+   "wave": "ops",
+   "base": "PRECEDENTS",
+   "label": "記録とリポジトリの扱い（そのほか）",
+   "tasks": [
+    "W-ops-quality-2",
+    "W-ops-quality-3",
+    "W-ops-quality-7",
+    "W-ops-quality-8",
+    "W-ops-record-4",
+    "W-ops-record-9",
+    "W-ops-repo-1",
+    "W-ops-repo-2",
+    "W-ops-repo-3",
+    "W-ops-repo-5",
+    "W-ops-repo-6",
+    "W-ops-repo-12"
+   ],
+   "subjects": [
+    "ops-quality",
+    "ops-record",
+    "ops-repo"
+   ],
+   "shared": {},
+   "own": [
+    "scripts/amc-cloud.mjs",
+    "scripts/check-repository-hygiene.mjs",
+    "scripts/d1-additive-check.mjs",
+    "scripts/noah-page-measure.mjs",
+    "tests/d1-additive-check.test.mjs"
+   ]
+  }
+ ],
+ "moved": {
+  "W-eve-use-more-5": [
+   "G07",
+   "G02"
+  ],
+  "W-philosophy-4": [
+   "G29",
+   "G06"
+  ],
+  "W-company-credits-5": [
+   "G26",
+   "G09"
+  ],
+  "W-noah-eye-7": [
+   "G15",
+   "G12"
+  ],
+  "W-misc-8": [
+   "G28",
+   "G15"
+  ],
+  "W-noah-standing-5": [
+   "G24",
+   "G15"
+  ],
+  "W-company-role-1": [
+   "G36",
+   "G34"
+  ],
+  "W-noah-payments-2": [
+   "G35",
+   "G36"
+  ]
+ },
+ "keep": [
+  "eve-earn-phrase",
+  "eve-engine-router",
+  "eve-goal-agent",
+  "eve-search-to-build",
+  "noah-detail",
+  "noah-distribution",
+  "noah-fees",
+  "noah-free-paid",
+  "noah-home",
+  "noah-job-fetch",
+  "noah-neuron",
+  "noah-port-day"
+ ],
+ "keep_tasks": [
+  "W-eve-earn-phrase-3",
+  "W-eve-engine-router-4",
+  "W-eve-engine-router-5",
+  "W-eve-engine-router-6",
+  "W-eve-engine-router-8",
+  "W-eve-goal-agent-4",
+  "W-eve-goal-agent-5",
+  "W-eve-goal-agent-6",
+  "W-eve-goal-agent-7",
+  "W-eve-goal-agent-8",
+  "W-eve-search-to-build-3",
+  "W-noah-detail-3",
+  "W-noah-detail-6",
+  "W-noah-distribution-4",
+  "W-noah-distribution-5",
+  "W-noah-fees-6",
+  "W-noah-free-paid-4",
+  "W-noah-home-6",
+  "W-noah-job-fetch-10",
+  "W-noah-job-fetch-12",
+  "W-noah-job-fetch-3",
+  "W-noah-job-fetch-4",
+  "W-noah-job-fetch-6",
+  "W-noah-job-fetch-7",
+  "W-noah-neuron-1",
+  "W-noah-neuron-6",
+  "W-noah-neuron-7",
+  "W-noah-port-day-5"
+ ]
+}
