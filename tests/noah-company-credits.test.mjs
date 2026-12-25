@@ -122,10 +122,39 @@ void test('every sentence on the credits section has five translations with the 
   }
 });
 
+const applicationRows = doc => doc.slice(doc.indexOf('## 5.'), doc.indexOf('## 6.')).split('\n').filter(l => /^\| /u.test(l)).slice(2).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
+/** 申込の記録の 1 行の誤り（R-company-credits-04）。誤りが無ければ null。 */
+function applicationProblem([, state, allowed, sent, receipt, result, ...extra]) {
+  const date = value => /^\d{4}-\d{2}-\d{2}$/u.test(value);
+  if (extra.length || !['まだ', '作業中', '送った', '送れたか不明', '条件に合わない'].includes(state)) return '状態の言葉';
+  if (![allowed, sent].every(value => value === '—' || date(value))) return '日付の形';
+  if (!result || result === '—') return '結果か理由が無い';
+  if (state !== '送った' && state !== '送れたか不明') return sent === '—' && receipt === '—' ? null : '送っていないのに送った記録がある';
+  if (!date(allowed)) return '許可の日が無い';
+  if (!date(sent) || sent < allowed) return '送った日が無いか、許可の日より前';
+  return ['有', '無'].includes(receipt) ? null : '受付の番号は、有るか無いかだけを書く';
+}
+
+void test('an application without permission, a sent date or a reason is refused', () => {
+  assert.equal(applicationProblem(['AWS', '送った', '2027-01-02', '2027-01-03', '有', '審査中']), null);
+  assert.equal(applicationProblem(['AWS', '条件に合わない', '—', '—', '—', '有料の段のアカウントが無い']), null);
+  for (const row of [
+    ['AWS', '送った', '—', '2027-01-03', '有', '審査中'],
+    ['AWS', '送った', '2027-01-04', '2027-01-03', '有', '審査中'],
+    ['AWS', '送った', '2027-01-02', '—', '有', '審査中'],
+    ['AWS', '送れたか不明', '—', '2027-01-03', '無', '確かめ中'],
+    ['AWS', '送った', '2027-01-02', '2027-01-03', 'ABC-123', '審査中'],
+    ['AWS', '条件に合わない', '—', '—', '—', '—'],
+    ['AWS', 'まだ', '—', '2027-01-03', '—', '理由'],
+    ['AWS', '済み', '—', '—', '—', '理由'],
+  ]) assert.notEqual(applicationProblem(row), null, row.join());
+});
+
 void test('the application record keeps one row per company and no personal details', () => {
   const doc = readFileSync(new URL('../docs/noah/startup-credits-applications-20261211.md', import.meta.url), 'utf8');
-  const record = doc.slice(doc.indexOf('## 5.'), doc.indexOf('## 6.')).split('\n').filter(l => /^\| (Cloudflare|AWS|Azure) \|/u.test(l)).map(l => l.split('|')[1].trim());
-  assert.deepEqual(record, ['Cloudflare', 'AWS', 'Azure']);
+  const record = applicationRows(doc);
+  assert.deepEqual(record.map(r => r[0]), ['Cloudflare', 'AWS', 'Azure']);
+  for (const row of record) assert.equal(applicationProblem(row), null, row[0]);
   assert.doesNotMatch(doc, /[\w.+-]+@[\w-]+\.[a-z]{2,}/iu);
   assert.doesNotMatch(doc, /linkedin\.com\/(in|company)\//iu);
   const facts = doc.slice(doc.indexOf('## 1.'), doc.indexOf('## 2.')).split('\n').filter(l => /^\| A\d \|/u.test(l));
