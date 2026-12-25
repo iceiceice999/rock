@@ -204,8 +204,9 @@ export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
           {stats.value[period].items.map(item => {
             const agent = item.key.startsWith('agent:'), used = stats.value?.[period].uses?.[item.key];
             return <div key={item.key}><dt dir="auto">{item.label}</dt><dd className={styles.steps3}>
+              {agent && <><span>{t('開いた数')} {stats.value?.[period].views}</span><span className={styles.arrow} aria-hidden="true">→</span></>}
               <span>{t('押した')} {item.count}</span>
-              {agent && <><span aria-hidden="true">→</span><span>{t('使われた')} {used ?? t('準備中')}</span></>}
+              {agent && <><span className={styles.arrow} aria-hidden="true">→</span><span>{t('使われた')} {used ?? t('準備中')}</span></>}
             </dd></div>;
           })}
         </dl>}
