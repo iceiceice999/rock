@@ -89,8 +89,12 @@ void test('入口: 範囲の表がある時は scope が届き、同意は仕事
   const f = fixture(t), a = await api(f);
   const empty = await a.get();
   assert.deepEqual(empty.scope, { workKinds: mandateWorkKinds(), priceCapYenDefault: 100_000, priceCapYenMax: 10_000_000, noticeDays: [30, 7], firstDays: 7, firstPerDay: 1, widen: false });
-  // 省いた時は、全部の種類と、初めの値。
-  const first = await a.post(agreeBody());
+  // 範囲を省いた同意（表を当てる前に開いた画面から来る）は 409。本人に見せていない範囲を、黙って当てない。委任状も置かない。
+  for (const over of [{}, { workKinds: KINDS }, { priceCapYen: 100_000 }]) assert.deepEqual(await a.post(agreeBody(over)), { status: 409, body: { error: '委任状の文が更新されました。読み直して同意してください。' } }, JSON.stringify(Object.keys(over)));
+  assert.deepEqual([f.count('noah_mandates'), f.count('noah_hand_mandate_scopes')], [0, 0]);
+  // 画面の初めの値（見えていて、本人が変えられる）のまま同意した時。
+  const full = (over = {}) => agreeBody({ workKinds: empty.scope.workKinds.map((k) => k.id), priceCapYen: empty.scope.priceCapYenDefault, ...over });
+  const first = await a.post(full());
   assert.equal(first.status, 200);
   const [m] = first.body.mandates;
   assert.deepEqual([m.workKinds, m.priceCapYen, m.term, m.renewable], [KINDS, 100_000, 1, false]);
@@ -102,7 +106,7 @@ void test('入口: 範囲の表がある時は scope が届き、同意は仕事
   assert.deepEqual([f.count('noah_mandates'), f.count('noah_mandates', 'revoked_at IS NULL'), f.count('noah_hand_mandate_scopes')], [2, 1, 2]);
   assert.equal(f.rows('noah_hand_mandate_scopes', 'mandate_id = ?', live.id)[0].months, 3);
   // 合わない範囲は 400 で、委任状も置かない（範囲の無い委任状を作る道は無い）。
-  for (const over of [{ workKinds: [] }, { workKinds: ['nothing'] }, { priceCapYen: 0 }, { priceCapYen: 10_000_001 }, { workKinds: 'all' }, { scope: 1 }]) assert.equal((await a.post(agreeBody(over))).status, 400, JSON.stringify(over));
+  for (const over of [{ workKinds: [] }, { workKinds: ['nothing'] }, { priceCapYen: 0 }, { priceCapYen: 10_000_001 }, { workKinds: 'all' }, { scope: 1 }]) assert.equal((await a.post(full(over))).status, 400, JSON.stringify(over));
   assert.equal(f.count('noah_mandates'), 2);
   // 別の人には、範囲も委任状も見えない。
   assert.deepEqual((await (await api(f, { owner: OTHER })).get()).mandates, []);

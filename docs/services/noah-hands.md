@@ -71,7 +71,7 @@
 | --- | --- |
 | 表 | `noah_mandates`・`noah_hand_calls`・`noah_hand_brakes`・`noah_hand_runs`・`noah_hand_postings`（`drizzle/0094_noah_hands.sql`） |
 | 表（2026-12-25） | `noah_hand_applications`・`noah_hand_mandate_scopes`・`noah_hand_mandate_notices` と、`noah_mandates` の期限の索引（`drizzle/0103_noah_hand_applications.sql`。本番の D1 には、まだ当てていない） |
-| 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`・`registration.open`。運営だけ `brake.set`・`brake.clear`。範囲の本人の部分は `:` を含んでよい）。範囲の表がある時だけ: `mandate.agree` が `workKinds`・`priceCapYen` を受け、`mandate.extend` が在り、返事に `scope` が付く |
+| 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`・`registration.open`。運営だけ `brake.set`・`brake.clear`。範囲の本人の部分は `:` を含んでよい）。範囲の表がある時だけ: `mandate.agree` に `workKinds`・`priceCapYen` が要り（省くと 409）、`mandate.extend` が在り、返事に `scope` が付く |
 | 見回り | `/api/noah/automation/tick` が、委任状の期限の知らせを入れる（`lib/noah-hand-terms-server.ts`。`NOAH_HANDS` か `NOAH_STANDING` が閉じている時は、D1 に何も書かない） |
 | 設定 | `NOAH_HANDS`（`on` で開く） |
 | 応募の手（作業票 350・351） | [Dove](noah-dove.md)。`NOAH_DOVE` が開いている時だけつながる |

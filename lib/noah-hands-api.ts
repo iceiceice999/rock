@@ -62,7 +62,7 @@ const KEYS: Record<string, string[]> = {
   'brake.set': ['scope', 'reason'],
   'brake.clear': ['scope'],
 };
-/** 範囲の表がある時だけ受ける、省いてよい鍵（省くと、今ある種類の全部と、金額の上限の初めの値）。 */
+/** 範囲の表がある時だけ受ける鍵。その時は、2 つとも要る（省いた同意は 409。表を当てる前に開いた画面から来るので、読み直してもらう）。 */
 const SCOPE_KEYS: Record<string, string[]> = { 'mandate.agree': ['workKinds', 'priceCapYen'] };
 /** 範囲の表がある時だけ在る操作。 */
 const SCOPE_ACTIONS = ['mandate.extend'];
@@ -156,6 +156,8 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       if (typeof d !== 'string' || !table.has(d) || !deps.rule || !hands.some((h) => deps.rule!(h, d) === 'silent')) fail('注意に同意できるのは、決まりに何も書いていない相手だけです。');
     }
     // 範囲の残りの 2 つ（仕事の種類・1 件の金額の上限）。範囲の表がある時だけ、委任状と同じまとまりで置く。
+    // 省いた同意は受けない。本人に見せていない範囲を、黙って当てないため。
+    if (scoped && (b.workKinds === undefined || b.priceCapYen === undefined)) fail('委任状の文が更新されました。読み直して同意してください。', 409);
     const scope = scoped ? mandateScopeInput(b.workKinds, b.priceCapYen) ?? fail('仕事の種類と、1 件の金額の上限を確かめてください。') : null;
     const at = now(), id = uuid();
     await deps.store.agree({

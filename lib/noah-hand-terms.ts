@@ -36,7 +36,7 @@ const DAY_MS = 86_400_000;
 export const mandateWorkKinds = (): { id: string; label: string }[] => SKY_GIG_OFFERS.map((o) => ({ id: o.id, label: o.name }));
 
 /**
- * 入口が受けた「仕事の種類」と「金額の上限」を確かめる。省いた時は、今ある種類の全部と、初めの値。
+ * 「仕事の種類」と「金額の上限」を確かめる。省いた時は、今ある種類の全部と、初めの値（入口は、省いた同意をここへ渡す前に 409 で返す）。
  * 合わない時は null（種類は 1 つ以上・重なりなし・一覧に在る物だけ。金額は 1 円から、応募の引数の上限まで）。種類は、一覧の順に並べる。
  */
 export function mandateScopeInput(workKinds: unknown, priceCapYen: unknown): Pick<HandMandateScope, 'workKinds' | 'priceCapYen'> | null {
