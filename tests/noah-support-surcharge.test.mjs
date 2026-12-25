@@ -510,3 +510,41 @@ void test('the split with surcharge marks: sums stay exact, unmarked rows never 
     }
   }
 });
+
+void test('two closes at once form one statement with one surcharge; more than 1,000 rows are split without losing a line', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 3_000);
+  for (const amount of [300, 200]) assert.equal((await f.give(FAN, amount, on(amount))).status, 200);
+  f.advance(40 * DAY);
+  const closes = await Promise.all([f.operator({ action: 'close', month: '2026-12' }), f.operator({ action: 'close', month: '2026-12' })]);
+  assert.deepEqual(closes.map(result => result.status), [200, 200]);
+  const statements = f.sql.prepare("SELECT * FROM noah_akira_statements WHERE state <> 'void'").all();
+  assert.equal(statements.length, 1);
+  assert.equal(statements[0].total_minor, 500 + noahSupportSurcharge(500, BPS));
+  assert.equal(f.feeLines("state='billed'").reduce((sum, line) => sum + line.amount_minor, 0), noahSupportSurcharge(500, BPS));
+  assert.equal(f.lines("state='open'").length, 0);
+
+  // 上乗せを選んだ応援の行が 1,100 行（上乗せの行は、まだ無い）。1 つの明細は 1,000 行まで。
+  const g = supportFixture(t);
+  g.method(FAN);
+  await g.store.saveSettings(FAN, { capMinor: 30_000 });
+  const insert = g.sql.prepare(`INSERT INTO noah_akira_lines (id, realm, owner_id, kind, amount_minor, reference, label, month, creator_owner_id, agent_ref, take_bps, psp_bearer, detail, state, created_at)
+    VALUES (?, 'test', ?, 'purchase', 30, ?, '応援', '2026-12', ?, ?, 0, 'creator', '{"support":true,"surcharge":true,"quote":2}', 'open', ?)`);
+  for (let n = 0; n < 1_100; n += 1) insert.run(`line-${String(n).padStart(4, '0')}`, FAN, `support:bulk-${String(n)}`, CREATOR, AGENT, g.deps.now() + n);
+  const formed = await g.store.formStatement({ ownerId: FAN, cause: 'threshold' });
+  assert.ok(formed.statement, JSON.stringify(formed));
+  const bases = g.lines("state='billed' AND json_extract(detail, '$.surcharge') = 1");
+  const fees = g.feeLines("state='billed'");
+  assert.equal(formed.statement.line_count, bases.length + fees.length);
+  assert.ok(formed.statement.line_count <= 1_000);
+  const baseMinor = bases.reduce((sum, line) => sum + line.amount_minor, 0);
+  // この明細に入った応援の合計に、1 回だけ。残りの行は、請求待ちのまま（次の明細へ）。
+  assert.equal(fees.reduce((sum, line) => sum + line.amount_minor, 0), noahSupportSurcharge(baseMinor, BPS));
+  assert.equal(formed.statement.total_minor, baseMinor + noahSupportSurcharge(baseMinor, BPS));
+  assert.equal(g.lines("state='open'").length, 1_100 - bases.length);
+  assert.equal(new Set(fees.map(line => JSON.parse(line.detail).supportFee)).size, fees.length);
+  await g.store.simulateCollection(formed.statement.id);
+  assert.equal(g.balances()[`person:${CREATOR}`], formed.statement.total_minor - akiraTestFee(formed.statement.total_minor, BPS));
+  for (const line of bases.slice(0, 50)) assert.equal(g.moved('sale', line.id), 30);
+  assert.equal((await g.store.audit()).J3, 0);
+});
