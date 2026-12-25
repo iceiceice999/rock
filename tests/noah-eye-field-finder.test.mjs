@@ -58,6 +58,28 @@ void test('運営者が「使う」を押すまで集め始めない。人のデ
   assert.equal(plain.state, 'proposed', '元の提案は変えない');
 });
 
+void test('提案を出しただけでは、集める行が 0。台帳も元の返事も変えず、選んだ印や「集めてよい」を返事に混ぜても通らない', () => {
+  const freeze = rows => Object.freeze(rows.map(row => Object.freeze(row)));
+  const ledger = freeze([{ agentId: AGENT, field: '完了した仕事の数' }]);
+  const answer = freeze([
+    ...['declared', 'public', 'record'].map(source => item('項目 ' + source, { source })),
+    ...['usage', 'person'].map(source => item('項目 ' + source, { source, consentDraft: '集めてよいですか。' })),
+    item('まぎれた物', { state: 'chosen', chosenAt: 1, collecting: 'may-start' }),
+  ]);
+  const result = review(answer, ledger);
+  assert.equal(result.proposals.length, 5);
+  assert.deepEqual(reasons(result), [[5, 'shape']]);
+  assert.deepEqual(Object.keys(result).sort((a, b) => a.localeCompare(b)), ['dropped', 'proposals'], '集めた行を返す所が無い');
+  assert.equal(result.proposals.filter(p => eyeFieldMayStart(p) || p.collecting !== 'off' || p.state !== 'proposed' || 'chosenAt' in p).length, 0);
+  assert.equal(ledger.length, 1);
+  // 運営者でない人が押しても、集める行は 0。運営者かどうかがはっきりしない値も通さない。
+  for (const operator of [false, undefined, null, 1, 'true']) assert.equal(result.proposals.filter(p => chooseEyeFieldProposal(p, { operator, at: 1 })).length, 0);
+  // 運営者が 1 つだけ押した時、集めてよいのはその 1 つだけ。
+  const chosen = chooseEyeFieldProposal(result.proposals[0], { operator: true, at: 1 });
+  assert.equal([chosen, ...result.proposals].filter(eyeFieldMayStart).length, 1);
+  assert.deepEqual(review(answer, ledger), result, 'もう一度確かめても、前に押した事が残らない');
+});
+
 void test('純粋な関数だけ: 何も import せず、通信も保存もしない', () => {
   const code = readFileSync(new URL('../lib/noah-eye-field-finder.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(code, /^\s*import\s|import\(|fetch\(|process\.env|localStorage|\.prepare\(/m);

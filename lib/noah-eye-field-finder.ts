@@ -1,5 +1,5 @@
 /**
- * 項目を見つける Agent（R-noah-eye-15・W-noah-eye-8）の、提案の形と確かめ方。docs/services/noah-eye-field-finder.md。
+ * 項目を見つける Agent（運営者だけが使う。R-noah-eye-15・W-noah-eye-8）の、提案の形と確かめ方。docs/services/noah-eye-field-finder.md。
  * 純粋な関数だけ。モデルを呼ばない。通信・DOM・環境変数・保存を使わない。
  * 台帳（集めているデータの一覧）は引数で受ける。この file は台帳を import しない。
  * モデルの返事は信用しない: 形が違う物・根拠の無い物・同意の文の案が無い「人のデータ」・もう集めている項目は、理由を付けて落とす。

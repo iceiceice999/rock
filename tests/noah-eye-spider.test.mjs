@@ -1,18 +1,19 @@
 // Eye の Spider の見張り（W-noah-eye-6）: いつ数え直すか・いつ止まるか・帯の印に何を出すか。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createSpiderWatch, spiderMark, spiderRuns, SPIDER_BEAT_MS, SPIDER_SOON_MS } from '../lib/eye/spider-watch.ts';
 import { eyeSpider } from '../lib/eye/noah-parts.ts';
 import { EYE_KIT_CSS } from '../lib/eye/kit-css.ts';
 
 /** 作り物の時計と見張り。 */
-function setup(state = {}) {
+function setup(state = {}, onCount = () => {}) {
   const now = { open: true, visible: true, still: false, ...state };
   const timers = new Map(), observers = new Set(), log = { counts: 0, moves: [] };
   let clock = 0, id = 0;
   const watch = createSpiderWatch({
     state: () => now,
-    count: () => { log.counts++; },
+    count: () => { log.counts++; onCount(); },
     changed: running => { log.moves.push(running); },
     observe: onChange => { const one = { onChange }; observers.add(one); return () => observers.delete(one); },
     setTimer: (run, ms) => { timers.set(++id, { run, at: clock + ms }); return id; },
@@ -111,4 +112,43 @@ void test('問題の数: 切れた絵・画面に出ているのに描かれて�
   const trouble = doc => eyeSpider(doc, origin).reduce((sum, row) => sum + row[3], 0);
   assert.equal(trouble(page([image(true, 10), image(false, 0)], [cover(true, 1), cover(false, 0)], [link(origin + '/noah'), link('https://other.test/')])), 0);
   assert.equal(trouble(page([image(true, 0)], [cover(false, 1)], [link('javascript:void 0'), link('http://other.test/')])), 4);
+});
+
+/** 絵だけの頁を、本物の eyeSpider で数える見張り。 */
+function brokenImages() {
+  const images = [], shown = [];
+  const page = { querySelectorAll: sel => sel === 'img' ? images : [] };
+  const s = setup({}, () => { shown.push(spiderMark(eyeSpider(page, 'https://example.test').reduce((sum, row) => sum + row[3], 0), true).count); });
+  const add = complete => { const image = { complete, naturalWidth: 0, currentSrc: 'x.png', closest: () => null }; images.push(image); return image; };
+  return { s, shown, add };
+}
+
+void test('開いている間に切れた絵を 1 つ足すと、30 秒（候補）以内に数が増える。後から切れたと分かった絵も同じ。閉じると止まる', () => {
+  const WITHIN_MS = 30_000;
+  const { s, shown, add } = brokenImages();
+  s.watch.sync();
+  assert.equal(shown.at(-1), '');
+  add(true); s.mutate(); s.pass(WITHIN_MS);
+  assert.equal(shown.at(-1), '1');
+  // 足した時はまだ読んでいる途中で、部品の変化の知らせが無いまま切れた絵。
+  const late = add(false); s.mutate(); s.pass(SPIDER_SOON_MS);
+  assert.equal(shown.at(-1), '1');
+  late.complete = true; s.pass(WITHIN_MS - SPIDER_SOON_MS);
+  assert.equal(shown.at(-1), '2');
+  s.now.open = false; s.watch.sync();
+  const before = shown.length;
+  add(true); s.mutate(); s.pass(WITHIN_MS * 2);
+  assert.deepEqual([shown.length, s.timers.size, s.observers.size], [before, 0, 0]);
+});
+
+void test('だれが開いている時も動く: 動く条件は欄・タブ・動きの設定の 3 つだけで、立場も見る人の種類も見ない', () => {
+  for (const role of ['none', 'key-approval', 'key-publish', 'owner']) assert.equal(spiderRuns({ open: true, visible: true, still: false, role }), true, role);
+  const kit = readFileSync(new URL('../lib/eye/kit.ts', import.meta.url), 'utf8');
+  const cut = (from, to) => { const start = kit.indexOf(from), end = kit.indexOf(to, start); assert.ok(start >= 0 && end > start, from); return kit.slice(start, end); };
+  const counting = cut('  function spider() {', "  const clip = (text: string");
+  assert.match(counting, /state: \(\) => \(\{ open: !\$\('#panel'\)\.hidden, visible: doc\.visibilityState === 'visible', still: calm\.matches \}\)/);
+  assert.doesNotMatch(counting, /\brole\b|\bdev\b|A\.dev|options\.(?:audience|publish|key)/);
+  // 欄を開く所: 見張りを始める行に、立場の条件が付いていない。Spider の札も、だれにでも出る。
+  assert.match(cut('  function panel(tab: string) {', '  const closePanel'), /^ {4}spiderWatch\.sync\(!same\);$/m);
+  assert.match(kit, /<button type="button" data-tab="spi" aria-pressed="false" data-s="spider"><\/button>/);
 });
