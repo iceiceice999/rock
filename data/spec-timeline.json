@@ -175,6 +175,20 @@
       "date": "2026-12-25",
       "time": null,
       "area": "earn",
+      "title": "稼ぎ方の事例集を、一覧に無い型を見つける材料にする",
+      "detail": "Claude の案で、本人の指示ではない。写しは置かず、毎日取りに行く仕組みも作らない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【Claude の案。本人の指示ではない】稼ぎ方の事例集: 外の事例集は、"
+      },
+      "status": "code",
+      "evidence": "lib/noah-business.ts",
+      "id": "2026-12-25-earn-eba015"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
       "title": "Macの電源を切った時の応募から入金確認まで",
       "detail": "本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。",
       "source": {
@@ -308,6 +322,20 @@
         "noah-detail"
       ],
       "id": "2026-12-25-noah-find-41f52f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "noah-find",
+      "title": "リンクのページから使われた数を数える",
+      "detail": "仮の決め。最初の依頼が受け付けられた時に 1 と数える。設定は閉じている。本番の表は未適用。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【仮の決め】リンクのページの「使われた」は、ページから来た人の、その Ag"
+      },
+      "status": "code",
+      "evidence": "lib/noah-link-use.ts",
+      "id": "2026-12-25-noah-find-54a28e"
     },
     {
       "date": "2026-12-25",

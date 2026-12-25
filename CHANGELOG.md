@@ -4,6 +4,9 @@
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
+- リンクのページ（`/u/<名前>`）から来て Agent が使われた数を、ページの持ち主が見られるようにした（R-eve-link-page-02、作業票 233）。最初の依頼が受け付けられた時に、依頼 1 件につき 1 回だけ数える（仮の決め）。使った人を特定する物は残さない。`lib/noah-link-via.ts`・`lib/noah-link-use.ts`・migration `0107_noah_link_page_uses`（本番には未適用）。設定 `NOAH_LINK_USE_STATS` は閉じたまま（枝 `claude/integrate-split-2`）。
+- 稼ぎ方の事例集（12/12 に受け取った資料）を今の一覧と比べ、受注の技能 4 つ（写真の加工・BGM・合成の声のナレーション・履歴書の添削）を、売り場の公式の根拠がある組だけ足した（設計図 566 → 579）。根拠の文の読み直しは、まだ（`lib/noah-business.ts`・`docs/noah/spec-122-business-blueprints.md` 14 章。W-noah-side-hustle-1〜3）（枝 `claude/integrate-split-2`）。
+- `npm run sky:check` が「ToolKit がありません: eve-cooling」で落ちていたのを直した（`docs/structure/04-eve-noa-amc-sky.md` に `toolkits/eve-cooling/` の説明を足した）（枝 `claude/integrate-split-2`）。
 - 詐欺チェック: 同時に来た連絡を落とさない（読み直して 3 回までやり直す。候補）。通知を出せなかった時は、送った側に電話を勧める。仕事の画面に「怪しい連絡が来た」の入口を足した。見守りは設計書だけ（`lib/noah-scam-guard-api.ts`・`lib/noah-push.ts`・`docs/noah/memo-20261222-design.md` 9.4。実際の携帯 2 台では未確認。W-noah-safety-watch-2〜7）（枝 `claude/integrate-split-2`）。
 - RockstarOS の受入試験（作業票 306）に、結果を一件一行で書く表と、仮想機の合格を実機の合格と書くと落ちる検査を足した。仮想機の障害試験は未実施（W-misc-2）。作業票 315 に残りの確かめ 4 つを別々の行で書いた（W-misc-3）（枝 `claude/integrate-split-2`）。
 - Sky300 の台帳を読むだけの口 `GET /api/sky/sky300` を足し、Eve の相談で最後の依頼に「Sky300」と書いた時だけ、台帳を最大 3 件添える。本番には未公開。未確認の 154 件は残り（W-misc-6）。物質への移行の数値実験で、公開の測定データを 1 つ試した。保持の値が無いので入口は断る。実物の物質では未検証（W-misc-7）（枝 `claude/integrate-split-2`）。
