@@ -1,4 +1,4 @@
--- Eve が作り終えた Agent の成績の台帳（W-company-role-4。決まり: docs/precedents/rulings/company-role.md の R-company-role-03）。
+-- Eve が作り終えた Agent の成績の台帳（W-company-role-4。決まり: R-company-role-08）。
 -- 足すだけの migration。今ある表・列・行は変えない。何度流しても定義が変わらない。
 -- 依頼の文・成果の中身・人の番号を置く列は無い（0073 の表と同じ決まり）。だれの物かは、名義の台帳（noah_akira_titles）が持ち、agent_ref でつながる。
 -- passed は Jev の判定の写し。Eve と画面はここに書かない（AGENTS.md §7）。お金は円の 1,000 分の 1 の整数。時刻は epoch ミリ秒。

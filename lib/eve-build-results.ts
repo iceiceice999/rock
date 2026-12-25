@@ -1,5 +1,5 @@
 /**
- * Eve が Agent を 1 つ作り終えるたびに、成績の台帳と名義の台帳へ 1 行ずつ足す（W-company-role-4・R-company-role-03）。
+ * Eve が Agent を 1 つ作り終えるたびに、成績の台帳と名義の台帳へ 1 行ずつ足す（W-company-role-4・R-company-role-08）。
  *
  * - 成績の行（eve_build_results）: どの工程で、どのモデルが、合格したか。名義の行（noah_akira_titles の first）: その Agent はだれの物か。
  *   2 つは同じ agent_ref でつながる。成績の行に、人の番号・依頼の文・成果の中身を入れない。

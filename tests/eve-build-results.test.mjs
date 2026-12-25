@@ -1,4 +1,4 @@
-// Eve が作り終えた Agent の、成績の台帳と名義の台帳（W-company-role-4。決まり: docs/precedents/rulings/company-role.md の R-company-role-03・05）。
+// Eve が作り終えた Agent の、成績の台帳と名義の台帳（W-company-role-4。決まり: R-company-role-08・05）。
 // 仕事の結果が届く本物の口（createNoahCloudResultApi）から、本物の名義の保存（createNoahAkiraStore）までを通す。外への通信は 1 つも無い。
 import test from 'node:test';
 import assert from 'node:assert/strict';
