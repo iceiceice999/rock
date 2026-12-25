@@ -1,9 +1,14 @@
 import { NoahText } from '@/components/noah-locale';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { env } from 'cloudflare:workers';
 import { eveEngineeringNavigation } from '@/lib/eve-engineering-navigation';
 import columns from '@/components/noah-engineering-columns.module.css';
 import { EVE_DEMAND_LEDGER, EVE_STATUS_LABEL, eveCombinationCatalog, eveTemplateShapeCount, eveVerifiedCount } from '@/lib/eve-combination-catalog';
+import { createNoahOpenPainCache } from '@/lib/noah-pain-ledger';
+import { loadNoahOpenPain } from '@/lib/noah-open-pain-view';
+import OpenPain from './open-pain';
 import styles from './eve-combinations.module.css';
 
 export const metadata: Metadata = {
@@ -11,6 +16,13 @@ export const metadata: Metadata = {
   description: 'エージェントの出力を別のエージェントの入力につなぎ、最後に外部の入金の記録が出る組み合わせ。',
   robots: { index: false, follow: false },
 };
+
+// みんなの困りごと（W-noah-data-commons-4・7）。設定 NOAH_OPEN_DATA が on でない間は、枠ごと出さない。集計は 10 分に 1 回。
+const openPainCache = createNoahOpenPainCache();
+async function OpenPainSection() {
+  const view = await loadNoahOpenPain(env as unknown as { DB?: D1Database; NOAH_OPEN_DATA?: string }, openPainCache);
+  return view && <OpenPain view={view} />;
+}
 
 export default async function EveCombinationsPage({ searchParams }: { searchParams: Promise<{ engineering?: string; lang?: string }> }) {
   const { engineering, lang } = await searchParams;
@@ -74,6 +86,9 @@ export default async function EveCombinationsPage({ searchParams }: { searchPara
                 </ul>
               )}
             </section>
+
+            {/* 集計が遅い時も、頁のほかの所を待たせない。 */}
+            <Suspense fallback={null}><OpenPainSection /></Suspense>
 
             <section className={styles.section} aria-labelledby="eve-discover">
               <h2 id="eve-discover"><NoahText text={"発見の候補"} /></h2>

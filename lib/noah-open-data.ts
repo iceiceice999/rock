@@ -184,3 +184,7 @@ export function noahOpenDatasets(raw: unknown = openDatasets): NoahOpenDataset[]
   }
   return datasets;
 }
+
+/** 型と道の印を、カードの名前に直す。引けない時は決まった呼び名（画面に英数字の印を出さないため）。 */
+export const noahOpenWantName = (want: string, cards: readonly NoahPartCard[] = DEFAULT_CARDS): string => cardIndex(cards).wants.get(want) || UNKNOWN_NAME;
+export const noahOpenRouteName = (routeKey: string, cards: readonly NoahPartCard[] = DEFAULT_CARDS): string => cardIndex(cards).routes.get(routeKey) || UNKNOWN_NAME;
