@@ -48,6 +48,11 @@
 - `npm run verify` と `npm run verify:design` が通る（`data/` を触るため）。
 - 既存の `eve-engine-router.test.mjs` が通ったまま。
 
+## 追記（2026-12-25、別の作業から。[作業票 377](377-eve-rules-and-ready-check.md) が main に入っている時だけ読む）
+
+- `lib/eve-handoff.ts` に、送る前の 3 つの理由（`offline`・`signed-out`・`unanswered`）が足されている。何も送っていない時の入れ替えなので、`StallCause` には足さない。言葉の対応は、[設計して渡す Eve](../../docs/noah/eve-design-and-handoff-20261225.md) の 7 章。
+- 本人が役割表（`--crew` か EVE.md）に書いた席を、振り分けより先にする案がある（同 2.1。本人の確認待ち）。この票の `assignEngine` は、役割表を読まなくてよい。
+
 ## 確かめた記録
 
 （実装した人が、ここに書く。）
