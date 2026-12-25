@@ -152,7 +152,7 @@ void test('控えの表は、何も入っていない DB に 2 回流しても�
   const first = schema();
   sql.exec(PORT_DAY_SQL);
   assert.deepEqual(schema(), first);
-  assert.equal(readFileSync(new URL('../drizzle-main/0099_noah_port_days.sql', import.meta.url), 'utf8'), PORT_DAY_SQL);
+  assert.equal(readFileSync(new URL('../drizzle-main/0100_noah_port_days.sql', import.meta.url), 'utf8'), PORT_DAY_SQL);
 });
 
 void test('知らせる前は行が無い。知らせた時に 1 行残り、同時に何回見ても、種を替えても、その月の日は同じ', async () => {

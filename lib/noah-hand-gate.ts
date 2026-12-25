@@ -1,7 +1,7 @@
 /**
  * 手の門（作業票 293 の 3.4・設計 6.2）。純粋な関数。上から順に 8 つの条件を見て、最初に欠けた所の印を返す。
  * 判定は Agent の返事ではなく、このコードがする（AGENTS.md §7「Eve は自分が作った組み合わせを合格にしない」）。
- * skip は本人に聞かない・鳴らさない。ask は、欠けたのが「聞いてよい印」（new_destination・owner_confirm・changed。委任状が confirm の時は out_of_scope も）だけの時。
+ * skip は本人に聞かない・鳴らさない。ask は、欠けたのが「聞いてよい印」（new_destination・owner_confirm・changed・person_only。委任状が confirm の時は out_of_scope も）だけの時。
  */
 import {
   NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
@@ -11,14 +11,14 @@ export type HandGateReason =
   | 'closed' | 'unbound'
   | 'not_in_design' | 'design_changed'
   | 'no_mandate' | 'expired' | 'revoked' | 'out_of_scope' | 'new_destination' | 'owner_denied' | 'owner_confirm' | 'changed'
-  | 'unverified' | 'rule_silent' | 'rule_forbidden'
+  | 'unverified' | 'rule_silent' | 'rule_forbidden' | 'person_only'
   | 'brake'
   | 'already'
   | 'content' | 'not_read'
   | 'cap';
 export const HAND_GATE_REASONS: readonly HandGateReason[] = [
   'closed', 'unbound', 'not_in_design', 'design_changed', 'no_mandate', 'expired', 'revoked', 'out_of_scope', 'new_destination',
-  'owner_denied', 'owner_confirm', 'changed', 'unverified', 'rule_silent', 'rule_forbidden', 'brake', 'already', 'content', 'not_read', 'cap',
+  'owner_denied', 'owner_confirm', 'changed', 'unverified', 'rule_silent', 'rule_forbidden', 'person_only', 'brake', 'already', 'content', 'not_read', 'cap',
 ];
 /**
  * 本人がその登録先について決めた事（登録情報の「任せる範囲」。lib/noah-profile-store.ts の authorizeRevision と同じ読み方）。
@@ -29,9 +29,9 @@ export type HandOwnerSetting = 'none' | 'allow' | 'deny' | 'confirm' | 'changed'
 /** 読んだ募集の記録（noah_hand_postings）。 */
 export type HandPostingRecord = { decision: 'propose' | 'skip'; floorYen: number | null; readAt: number };
 /** 聞く（ask）にしてよい印。これだけが欠けた時は、手は動かさずに本人に知らせる。 */
-const ASKABLE: readonly HandGateReason[] = ['new_destination', 'owner_confirm', 'changed'];
-/** 相手の決まりの判定（作業票 294 の売り場の印から、296 がつなぐ）。 */
-export type HandRuleVerdict = 'allowed' | 'accepted' | 'silent' | 'forbidden' | 'unknown';
+const ASKABLE: readonly HandGateReason[] = ['new_destination', 'owner_confirm', 'changed', 'person_only'];
+/** 相手の決まりの判定（lib/noah-hands-rule.ts）。person: 本人だけがする工程（本人確認など）がある。手は動かさず、本人に渡す。 */
+export type HandRuleVerdict = 'allowed' | 'accepted' | 'silent' | 'forbidden' | 'unknown' | 'person';
 export type HandCallState = 'claimed' | 'sent' | 'failed' | 'unknown' | 'skipped';
 export type HandDecision = 'run' | 'skip' | 'ask';
 
@@ -123,6 +123,7 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
     if (kind !== 'read') failures.push('unverified');
   } else if (input.rule === 'forbidden') failures.push('rule_forbidden');
   else if (input.rule === 'unknown') failures.push('unverified');
+  else if (input.rule === 'person') failures.push('person_only');
   else if (input.rule === 'silent' && !(m?.acks ?? []).some((a) => a.destination === input.destination)) failures.push('rule_silent');
   // 5
   const scopes = new Set(['all', `destination:${input.destination}`, `owner:${input.ownerId}`, `pair:${input.ownerId}:${input.destination}`]);

@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-22　**SORACOM実回線1本でEndorseを確かめる**　— SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。購入・発行は本人。作業票 327。　〔設計書だけ: `codex/tasks/327-esim-endorse-live.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L36)<br>
+● 2026-12-22　**SORACOM実回線1本でEndorseを確かめる**　— SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。ログを限定する確認用の道具と手順を準備。実回線の合否は未確認。作業票 327。　〔コードあり: `codex/tasks/327-esim-endorse-live.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L36)<br>
 │<br>
 ◌ 2026-12-22　**eSIMの解約を妨げるために不便にする案**　— 案は採用しない。無料版でも機能を使えるという既存の本人決定に従う。　〔未確認: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L40)<br>
 │<br>
