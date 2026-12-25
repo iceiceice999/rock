@@ -459,7 +459,7 @@
 | 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | ✅ [PR #365](https://github.com/iceiceice999/rock/pull/365)（設定 `NOAH_TRUST` は閉じたまま。本番の D1 は未適用） |
 | 299 | [299-noah-reward-lens.md](299-noah-reward-lens.md) | Dove の選び方（見方の組み合わせ。公式の種 3 つと本人の組。`noahRewardOrder` を Dove が呼ぶ。外へは何も送らない。`NOAH_REWARD_LENS`。表 1 つ）。2026-12-14 音声メモと本人指示（設計書 7 章） | ✅ PR #418 |
 | 300 | [300-noah-compute-express.md](300-noah-compute-express.md) | 速い便（みんなの計算を並列で速くする。払いは速さに付ける。幅 5・30 は候補。`NOAH_COMPUTE_EXPRESS`。列 2 つ）。2026-12-14 音声メモと本人指示（設計書 9 章） | ✅ PR #366 |
-| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 未着手（許可の部分は 298 の後） |
+| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | ✅ PR #PRNUM（Mac につないだ形。実機未確認） |
 | 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | 未着手 |
 | 303 | [303-noah-own-device-ring.md](303-noah-own-device-ring.md) | 自分の端末の輪（本人の眠っているスマホが本人の鍵で本人の仕事を進める。文書だけ。作業票 184 の続き）。2026-12-14 音声メモと本人指示（設計書 9.2） | ✅ PR #416（設計のみ） |
 | 304 | [304-noah-eye-pages-and-publish.md](304-noah-eye-pages-and-publish.md) | Eye: 選んだ部分をもう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回・どの頁の文字も選べる。段 2: 運営者と鍵を持つ人が公開（表 0093・`/api/noah/eye`・Sites 419 で有効）。2026-12-14 14:23・14:32 本人指示 | ✅ PR #374・#375 画面のみ417版を公開。当時は0093を保留。✅ PR #376・#377 で英語表示・変更履歴を419版に公開（本番 68b32285ce9） |

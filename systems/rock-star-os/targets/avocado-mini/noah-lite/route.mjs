@@ -3,7 +3,7 @@ import { totalmem } from 'node:os';
 
 export function intent(text, previous) {
   const t = text.normalize('NFKC').toLowerCase().trim();
-  if (/(?:agent|エージェント|係)\s*(?:を\s*)?(?:作って|つくって)/u.test(t)) return 'agent';
+  if (/(?:agent|エージェント|(?<!関)係)\s*(?:を\s*)?(?:作って|つくって)/u.test(t)) return 'agent';
   if (/翻訳|訳して|英語に|日本語に|translate/.test(t)) return 'translate';
   if (/要約|まとめて|説明して|方法を|とは|教えて|どうやって|アドバイス/.test(t)) return 'answer';
   if (/コード|アプリ|プログラム|html|サイト|ページ|ゲーム|ボタン|カウンタ|タイマー/.test(t)) return 'code';

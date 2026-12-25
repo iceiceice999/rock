@@ -6,7 +6,7 @@ import { noahModel } from '../../../../../../lib/noah-model-catalog.mjs';
 for (const [text, route] of [
   ['画像を生成して','image'],['猫を描いて','image'],['青い海の画像を生成して','image'],
   ['画像を整理するAgentを作って','agent'],['コードを調べる係を作って','agent'],
-  ['エージェントを作って','agent'], ['画像を表示するアプリを作って','code'],['カウンターを作って','code'],
+  ['エージェントを作って','agent'], ['二人の関係を作って','answer'], ['画像を表示するアプリを作って','code'],['カウンターを作って','code'],
   ['画像の作り方を教えて','answer'],['これを英語に翻訳して','translate'],
   ['ニュースを検索して','unsupported']
 ]) assert.equal(intent(text, ''), route);

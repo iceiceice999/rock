@@ -134,14 +134,14 @@ static void paint() {
         } else if (mode == RECORD) {
             label(10, 36, "録音中   MIC", 0xc180);
             bottom = "Enter 終了   Del 取消";
-        } else if (mode == CHECK) {
+        } else if (mode == CHECK || mode == SAVED) {
             lcd.setCursor(9, 32);
             lcd.setTextWrap(true);
             lcd.print(message);
-            bottom = "Enter 実行   Del 取消";
+            bottom = mode == SAVED ? "Enter 戻る" : "Enter 実行   Del 取消";
         } else {
             label(10, 44, mode == DECODE ? "音声を認識中" : mode == BUILD ? "Eve が処理中" : mode == TRANSFER ? "画像を受信中" : message);
-            bottom = mode == ERROR || mode == SAVED ? "Enter 戻る" : "Mac で処理中";
+            bottom = mode == ERROR ? "Enter 戻る" : "Mac で処理中";
         }
         if (mode==HOME && !notice && !armedKey && motionLabel()[0]) bottom=motionLabel();
         if(mode==HOME && !desk::visible() && !motionLabel()[0] && !notice && !armedKey &&
@@ -234,7 +234,7 @@ static bool receive(char *line) {
         speak(strtoul(cmd+4, nullptr, 10));
     } else if (!strncmp(cmd, "ASKREG ", 7) || !strncmp(cmd, "ASKTRUST ", 9)) {
         bool trust = !strncmp(cmd, "ASKTRUST ", 9);
-        char *id = cmd + (trust ? 9 : 7);
+        char *id = line + (trust ? 13 : 11);
         char *host = strchr(id, ' ');
         if (!host) return true;
         *host++ = 0;

@@ -1,11 +1,13 @@
 // A local Noah workspace for the bounded, offline voice timer tool.
 import {mkdir, readFile, writeFile, rename, mkdtemp, rm} from 'node:fs/promises';
 import {join} from 'node:path';
+import {intent} from './route.mjs';
 import {randomUUID} from 'node:crypto';
 import {parseWorkspaceContent, validateWorkspaceFiles, workspaceChecks, workspaceDigest,
         workspaceUuid} from '../../../../../lib/noah-workspace.ts';
 
 export async function focus(root, request, allowEdit = true) {
+  if (intent(request) === 'agent') return null;
   const text = request.normalize('NFKC').replace(/[\s、。]/g,'');
   const create = /タイマー?/.test(text) && /海|集中/.test(text) && /作|つく|生成|開発|お願い/.test(text);
   const dark = /ダーク|夜間/.test(text);

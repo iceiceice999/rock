@@ -106,7 +106,7 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                             port.write(b"EVE SAVED\n")
                     pending = None
                     try:
-                        speak(port, spoken)
+                        speak(port, "エージェントを作りました。" if spoken.startswith("つくった: ") else spoken)
                     except (OSError, ValueError, subprocess.SubprocessError):
                         print("Speech unavailable, result retained", flush=True)
                 else:

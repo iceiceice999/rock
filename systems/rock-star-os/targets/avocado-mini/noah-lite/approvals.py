@@ -1,13 +1,14 @@
 """One local, expiring decision per field. The transport never needs stored values."""
 import json
 import os
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from history import DIR, directory, recorder
 import re
 import secrets
 import select
 import socket
 import time
+import unicodedata
 
 SOCKET = DIR / "confirm.sock"
 
@@ -136,10 +137,16 @@ def trust_api(port, cookie, decision=None, owner=None):
             connection.request("POST", "/api/noah/trust", json.dumps(decision), headers)
         response = connection.getresponse()
         if response.status != 200:
+            if decision is not None:
+                raise OSError("Decision not accepted")
             return {}
         return json.loads(response.read(192 * 1024 + 1))
     finally:
         connection.close()
+
+
+def columns(text):
+    return sum(2 if unicodedata.east_asian_width(c) in "WFA" else 1 for c in text)
 
 
 def trust_lines(row):
@@ -155,7 +162,9 @@ def trust_lines(row):
             category += f" {amount}円"
         else:
             category += f" {amount} {currency}最小単位"
-    if len(category) + len(target) > 48 or len(target.encode()) > 96:
+    # The device shows each line once, 222 px wide. A line that would be cut is
+    # never offered there, so a clipped destination cannot be approved.
+    if len(category) + len(target) > 48 or max(columns(category), columns(target)) > 27:
         return None
     return category, target
 
@@ -184,13 +193,20 @@ def poll_trust(port, api_port, shown, api=trust_api, ask_device=decide):
             if not lines:
                 continue
             answer = ask_device(port, None, *lines, lambda event: None, expires / 1000, trust=True)
-            if answer != "BUSY":
+            if answer not in ("BUSY", "LATE"):
                 shown.add((owner, request_id))
-            if answer in ("ALLOW", "DENY") and time.time() * 1000 < expires:
-                api(api_port, cookie, {
-                    "action": "decide", "requestId": request_id, "via": "device", "revision": revision,
-                    "answer": "approve" if answer == "ALLOW" else "deny",
-                }, owner)
+            if answer in ("ALLOW", "DENY"):
+                try:
+                    if time.time() * 1000 >= expires:
+                        raise OSError("Request expired")
+                    api(api_port, cookie, {
+                        "action": "decide", "requestId": request_id, "via": "device", "revision": revision,
+                        "answer": "approve" if answer == "ALLOW" else "deny",
+                    }, owner)
+                except (OSError, ValueError, HTTPException):
+                    # Still waiting in Noah: ask again on the next poll.
+                    shown.discard((owner, request_id))
+                    print("Trust answer not accepted", flush=True)
             return
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, HTTPException):
         return
