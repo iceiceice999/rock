@@ -302,7 +302,7 @@ export function createComputePoolStore(
   }
 
   async function existingJob(owner: string, requestId: string, inputHash: string, speed: PoolSpeed = 'normal') {
-    // The speed columns exist only after migration 0091; they are read only while express is on.
+    // The speed columns exist only after migration 0098; they are read only while express is on.
     const express = config.expressEnabled;
     const job = await q(
       `SELECT id,cohort,input_hash AS inputHash,cost,lot_count AS lots${express ? ',speed,surcharge_bps AS surchargeBps' : ''}

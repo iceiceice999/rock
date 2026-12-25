@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 352,
+    "tableCount": 357,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 275,
+    "tableCount": 280,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -54,6 +54,7 @@
       "esim_provider_orders",
       "esim_provider_profile_bindings",
       "esim_provider_webhook_inbox",
+      "eve_build_events",
       "eve_conversations",
       "eve_device_commands",
       "eve_device_jobs",
@@ -153,8 +154,12 @@
       "noah_forecast_prizes",
       "noah_hand_brakes",
       "noah_hand_calls",
+      "noah_hand_devices",
+      "noah_hand_dispatches",
       "noah_hand_postings",
       "noah_hand_runs",
+      "noah_identity_handovers",
+      "noah_identity_seals",
       "noah_inbox_items",
       "noah_inbox_keys",
       "noah_instances",
@@ -302,8 +307,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 73,
-    "latestMigration": "0097_noah_compute_express.sql",
+    "migrationCount": 76,
+    "latestMigration": "0098_noah_compute_express.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -325,6 +330,7 @@
           "cloud_execution_timings",
           "cloud_usage_records",
           "devices",
+          "eve_build_events",
           "eve_conversations",
           "eve_device_commands",
           "eve_device_jobs",
@@ -361,7 +367,7 @@
           "tool_runs",
           "work_jobs"
         ],
-        "tableCount": 40
+        "tableCount": 41
       },
       {
         "id": "sky",
@@ -445,8 +451,12 @@
           "noah_forecast_prizes",
           "noah_hand_brakes",
           "noah_hand_calls",
+          "noah_hand_devices",
+          "noah_hand_dispatches",
           "noah_hand_postings",
           "noah_hand_runs",
+          "noah_identity_handovers",
+          "noah_identity_seals",
           "noah_inbox_items",
           "noah_inbox_keys",
           "noah_instances",
@@ -566,7 +576,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 198
+        "tableCount": 202
       },
       {
         "id": "marketplace",
@@ -673,6 +683,7 @@
         "esim_provider_orders",
         "esim_provider_profile_bindings",
         "esim_provider_webhook_inbox",
+        "eve_build_events",
         "eve_conversations",
         "eve_device_commands",
         "eve_device_jobs",
@@ -772,8 +783,12 @@
         "noah_forecast_prizes",
         "noah_hand_brakes",
         "noah_hand_calls",
+        "noah_hand_devices",
+        "noah_hand_dispatches",
         "noah_hand_postings",
         "noah_hand_runs",
+        "noah_identity_handovers",
+        "noah_identity_seals",
         "noah_inbox_items",
         "noah_inbox_keys",
         "noah_instances",
@@ -915,8 +930,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0097_noah_compute_express.sql",
-      "tableCount": 275,
+      "expectedAppliedThrough": "0098_noah_compute_express.sql",
+      "tableCount": 280,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

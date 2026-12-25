@@ -396,12 +396,16 @@ void test('creation assistant is chat-local, preserves user input and only reque
   const { ui, page, storage } = setup({buildHome: true});
   await page.flush();
   await page.change(page.find('textarea')[0], '会議を整理');
-  await page.click('Agent作成アシスタント');
+  await page.click('Agentモード');
   await page.click('質問から始める');
   assert.ok(ui.calls.every(call => call.method === 'GET'));
   assert.match(page.find('textarea')[0].props.value, /^会議を整理\n.*一問ずつ/);
   await page.submit(page.find('form')[0]); await page.flush();
   assert.equal(ui.calls.at(-1).body.assist, true);
+  assert.ok(page.find('details', '設計の詳細と合格条件')[0].props.open);
+  assert.equal(page.find('a', 'Noahホームの成果のタイムライン')[0].props.href, '/noah#noah-results');
+  assert.match(page.text(), /整理 → 一覧.*タスク.*合格条件.*担当者がある/s);
+  assert.match(page.text(), /手順づくり · 自動選択 · 情報の抽出 · 標準候補 GPT-OSS 20B/);
   const saved = [...storage.values()][0];
   assert.equal(saved.assist, true);
   assert.equal(saved.messages[0].content, ui.calls.at(-1).body.messages[0].content);
@@ -410,9 +414,59 @@ void test('creation assistant is chat-local, preserves user input and only reque
   await page.submit(page.find('form')[0]); await page.flush();
   assert.match(ui.calls.at(-1).body.messages[1].content, /議事録/);
   assert.match(ui.calls.at(-1).body.messages[2].content, /具体的な入力例と期待する出力例.*正常.*入力不足.*矛盾/);
-  await page.click('Agent作成アシスタント');
+  await page.click('Agentモード');
   await page.change(page.find('textarea')[0], '普通の相談');
   await page.submit(page.find('form')[0]); await page.flush();
   assert.equal(ui.calls.at(-1).body.assist, undefined);
   assert.ok(ui.calls.filter(call => call.method === 'POST').every(call => call.url === '/api/noah/eve-chat'));
+});
+
+
+void test('Agent mode keeps device-only goals and designs out of chat, including after a failed request', async () => {
+  const { NOAH_MODELS } = await import('../lib/noah-model-catalog.mjs');
+  const model = NOAH_MODELS.find(m => m.unfiltered);
+  const goal = '端末限定の目的';
+  const privatePlan = { ...plan, name: '端末限定の案' };
+  let fail = false;
+  const { ui, page, storage } = setup({ buildHome: true, inventory(method, body, headers, url) {
+    if (method === 'GET') return { body: { ownerScope: scope, models: [{ ...model, consented: true, prepared: true, state: 'ready' }] } };
+    assert.equal(url, '/__noah/models/design-agent');
+    assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
+    assert.deepEqual({ ...body }, { prompt: goal, model: model.id, digest: model.digest });
+    return { body: { ownerScope: fail ? 'different' : scope, reply: '設計案', plan: privatePlan } };
+  } });
+  await page.flush();
+  assert.equal(page.find('button', 'Huihuiで設計する').length, 0);
+  await page.click('Agentモード');
+  const field = id => page.find('textarea').find(n => n.props.id === id);
+  await page.change(field('eve-question'), '普通の相談');
+  await page.change(field('eve-local-goal'), goal);
+  assert.ok(ui.calls.every(c => c.method === 'GET'));
+  await page.click('Huihuiで設計する');
+  assert.match(page.text(), /端末限定の案/);
+  assert.equal(field('eve-question').props.value, '普通の相談');
+  fail = true;
+  await page.click('Huihuiで設計する');
+  assert.doesNotMatch(page.text(), /端末限定の案/);
+  assert.match(page.text(), /クラウドには送っていません/);
+  assert.equal(field('eve-local-goal').props.value, goal);
+  assert.ok(ui.calls.filter(c => c.method === 'POST').every(c => c.url === '/__noah/models/design-agent'));
+  await page.submit(page.find('form')[0]); await page.flush();
+  const cloud = ui.calls.filter(c => c.method === 'POST' && c.url === '/api/noah/eve-chat');
+  assert.equal(cloud.length, 1);
+  assert.doesNotMatch(JSON.stringify([cloud, ...storage.values()]), /端末限定/);
+});
+
+void test('the work planner starts in Agent mode without sending and respects a saved opt-out', async () => {
+  const starter = 'work-planner';
+  const { ui, page, storage } = setup({ starter, buildHome: true });
+  await page.flush();
+  assert.equal(page.find('button', 'Agentモード')[0].props['aria-pressed'], true);
+  assert.ok(page.find('textarea')[0].props.value?.trim());
+  await page.click('Agentモード');
+  assert.ok(ui.calls.every(c => c.method === 'GET'));
+  const resumed = setup({ starter, buildHome: true, saved: [...storage.values()] });
+  await resumed.page.flush();
+  assert.equal(resumed.page.find('button', 'Agentモード')[0].props['aria-pressed'], false);
+  assert.ok(resumed.ui.calls.every(c => c.method === 'GET'));
 });
