@@ -117,6 +117,20 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'Noah envió una respuesta o entrega dentro del alcance de tu mandato. Revisa el registro de acciones.',
     'أرسل Noah ردًا أو تسليمًا ضمن نطاق تفويضك. يرجى مراجعة سجل الأيدي.',
   ],
+  '送った返信か納品が、相手に届いたかを確かめられませんでした。送り直していません。手の記録を見て、売り場の頁で確かめてください。': [
+    'We could not confirm whether a reply or delivery that was sent reached the client. It was not sent again. Please check the hand log and the marketplace page.',
+    '无法确认已发送的回复或交付是否送达对方。没有重新发送。请查看操作记录，并在平台页面确认。',
+    '보낸 답장이나 납품이 상대에게 도착했는지 확인하지 못했습니다. 다시 보내지 않았습니다. 손의 기록을 보고 판매처 페이지에서 확인해 주세요.',
+    'No pudimos confirmar si una respuesta o entrega enviada llegó al cliente. No se volvió a enviar. Revisa el registro de acciones y la página de la plataforma.',
+    'تعذر التأكد من وصول رد أو تسليم مُرسل إلى العميل. لم يُعَد إرساله. يرجى مراجعة سجل الأيدي والتحقق في صفحة المنصة.',
+  ],
+  'この売り場は、今、止めています。Noah からは何も送りません。あなたが送る時は、売り場の頁で、今の様子を確かめてからにしてください。': [
+    'This marketplace is paused for now. Noah sends nothing to it. If you send this yourself, please check the current state on the marketplace page first.',
+    '此平台目前已暂停。Noah 不会向其发送任何内容。如由你发送，请先在平台页面确认当前情况。',
+    '이 판매처는 지금 멈춰 두었습니다. Noah는 아무것도 보내지 않습니다. 직접 보낼 때는 판매처 페이지에서 지금 상태를 먼저 확인해 주세요.',
+    'Esta plataforma está en pausa por ahora. Noah no envía nada. Si lo envías tú, comprueba antes el estado actual en la página de la plataforma.',
+    'هذه المنصة متوقفة مؤقتًا الآن. لا يرسل Noah أي شيء إليها. إذا أرسلته بنفسك، فيرجى التحقق أولًا من الوضع الحالي في صفحة المنصة.',
+  ],
   '合格の条件を機械で読めないので、納められません。条件を直すか、あなたが確かめて納めてください。': [
     'The acceptance condition cannot be checked by machine, so the work cannot be delivered. Change the condition, or check the work and deliver it yourself.',
     '验收条件无法由机器读取，因此无法交付。请修改条件，或由你确认后交付。',

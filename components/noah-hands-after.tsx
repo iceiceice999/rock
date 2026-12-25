@@ -3,6 +3,7 @@
  * 受注の後の手の画面（W-noah-job-fetch-3）。手と委任状（noah-hands.tsx）の中に置く。新しいページは作らない。
  * 開いていない時（GET が { open: false }）・読み込み中・出す物が無い時は、HTML に何も足さない。
  * 出すのは 2 つ: あなたが送る返信・納品（文は作ってある。送るのは本人）と、照合が済んだ着金。見込みの額・照合の前の額は出さない。
+ * 売り場の手が止まっている間の物も、「今、止めています」の理由つきで残す（黙って消さない）。
  * 押す所は 44px 以上（noah-standing.module.css）。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,9 +14,12 @@ import styles from './noah-standing.module.css';
 /** この画面を出す手（設計に、どれかがある Agent だけ）。 */
 export const NOAH_AFTER_HAND_NAMES: readonly string[] = ['earn.payment.readback', 'earn.reply.send', 'earn.delivery.submit'];
 type Group = 'rule' | 'unread' | 'desk' | 'ask' | 'look' | 'failed';
+type Item = { callId: string; kind: 'reply' | 'delivery'; venue: string; url: string | null; order?: string; item?: string; why?: string | null; group: Group; text: string; expiresAt: number };
 type AfterView = {
   open: true; ownerScope: string;
-  items: { callId: string; kind: 'reply' | 'delivery'; venue: string; url: string | null; order?: string; item?: string; why?: string | null; group: Group; text: string; expiresAt: number }[];
+  items: Item[];
+  /** 売り場の手が、今、止まっている物。 */
+  stopped?: Item[];
   payments: { id: string; venue: string; order: string; bankYen: number; postedOn: string }[];
 };
 const KIND_LABEL: Record<'reply' | 'delivery', string> = { reply: '返信', delivery: '納品' };
@@ -35,10 +39,11 @@ const WHY_TEXT: Readonly<Record<string, string>> = {
   message_unread: '相手の文を読めなかったので、自動では送りません。売り場の頁で相手の文を見て、あなたが送ってください。',
   ask_person: '電話・面談・資格など、あなた本人が要る条件が入っています。あなたが決めて、送ってください。',
 };
-const reasonText = (item: AfterView['items'][number]) => (item.why && Object.hasOwn(WHY_TEXT, item.why) ? WHY_TEXT[item.why] : GROUP_TEXT[item.group] ?? GROUP_TEXT.rule);
+const STOPPED_TEXT = 'この売り場は、今、止めています。Noah からは何も送りません。あなたが送る時は、売り場の頁で、今の様子を確かめてからにしてください。';
+const reasonText = (item: Item) => (item.why && Object.hasOwn(WHY_TEXT, item.why) ? WHY_TEXT[item.why] : GROUP_TEXT[item.group] ?? GROUP_TEXT.rule);
 const isView = (body: unknown): body is AfterView => {
   const view = body as Partial<AfterView> | null;
-  return !!view && view.open === true && typeof view.ownerScope === 'string' && Array.isArray(view.items) && Array.isArray(view.payments);
+  return !!view && view.open === true && typeof view.ownerScope === 'string' && Array.isArray(view.items) && (view.stopped === undefined || Array.isArray(view.stopped)) && Array.isArray(view.payments);
 };
 
 export default function NoahHandsAfter({ personalAgentId }: { personalAgentId: string }) {
@@ -69,19 +74,21 @@ export default function NoahHandsAfter({ personalAgentId }: { personalAgentId: s
     } catch { setError('保存できませんでした。'); } finally { setPending(false); }
   }
 
-  if (!view || (!view.items.length && !view.payments.length)) return null;
+  const rows = view ? [...view.items.map(item => ({ item, stopped: false })), ...(view.stopped ?? []).map(item => ({ item, stopped: true }))] : [];
+  if (!view || (!rows.length && !view.payments.length)) return null;
   const time = (ms: number) => new Date(ms).toLocaleString(locale);
 
   return <div data-noah-hands-after="">
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {notice && <p className={styles.note}>{t(notice)}</p>}
-    {!!view.items.length && <div data-noah-after-items="">
+    {!!rows.length && <div data-noah-after-items="">
       <h5>{t('あなたが送る返信・納品')}</h5>
       <p className={styles.note}>{t('文をコピーして、売り場の頁に貼って送ってください。送った後に「送った」を押すと、Agent に伝わります。')}</p>
-      <ul className={styles.rows}>{view.items.map(item => <li key={item.callId} className={styles.row} data-after-kind={item.kind}>
+      <ul className={styles.rows}>{rows.map(({ item, stopped }) => <li key={item.callId} className={styles.row} data-after-kind={item.kind} {...(stopped ? { 'data-after-stopped': '' } : {})}>
         <strong>{t(KIND_LABEL[item.kind])}</strong>
         <span>{t('{venue}・{until} まで', { venue: item.venue, until: time(item.expiresAt) })}</span>
         {item.order && item.item && <span data-after-order="">{t(item.kind === 'reply' ? '受注 {order}・相手の文 {item} への返事' : '受注 {order}・{item} 版目の納品', { order: item.order, item: item.item })}</span>}
+        {stopped && <span>{t(STOPPED_TEXT)}</span>}
         <span>{t(reasonText(item))}</span>
         <p className={styles.body} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.text}</p>
         <div className={styles.actions}>

@@ -1,6 +1,7 @@
 /**
  * 受注の後の手の入口と見回り（W-noah-job-fetch-3。/api/noah/hands/after）。
  * GET: 本人が送る返信・納品の一覧（文は、ここで暗号を開く）と、照合が済んだ着金（何も変えない）。
+ *   売り場の手がブレーキで止まっている間の物は、items ではなく stopped に入れる（一覧から、理由なしに消さない）。本人の答えは、どちらの物でも受ける。
  * POST: item.report（本人の「送った」「送らない」）。
  * 本人の確かめ・同じ Noah からの操作か・OWNER_SCOPE_HEADER・JSON だけは、lib/noah-hands-api.ts と同じ形。
  * 開いていない時は、GET が { open: false }、POST は 404。別の本人の物は、読めない（いつも本人で絞る）。
@@ -61,7 +62,10 @@ export async function noahAfterSweep(deps: AfterTell & {
   restVenue?: (source: string, now: number) => Promise<boolean>;
   /** 本人の手を休ませた事を、その本人に知らせる（知らせの符号は hands:brake。同じ鍵は 1 回だけ）。 */
   rested?: (ownerId: string, agentId: string, key: string) => Promise<void>;
-  log?: (line: Record<string, unknown>) => void;
+  /** 確かめ切れずに、結果が分からないまま終わった事を、本人に知らせる（まとめて 1 回・夜は避ける）。手を休ませた時も、もう休んでいた時も、1 件ごとに呼ぶ（黙って終わる物を無くす）。 */
+  unsure?: (ownerId: string, agentId: string) => Promise<void>;
+  /** 記録の 1 行。owner は、どの本人の事かの印（本人の ID ではなく、OWNER_SCOPE_HEADER と同じ形）。1 人の事の時だけ渡す。 */
+  log?: (line: Record<string, unknown>, owner?: string) => void;
   /** 売り場の口の返事を待つ時間（省くと NOAH_AFTER_LIMITS.deskTimeoutMs）。 */
   deskTimeoutMs?: number;
 }): Promise<number> {
@@ -108,9 +112,10 @@ export async function noahAfterSweep(deps: AfterTell & {
     if (checks >= L.checkDelaysMs.length) {
       // 3 回だめ: その本人の、その売り場だけ休ませて、本人に知らせる。1 人の 1 件は、売り場が止まった証拠にならない（ほかの本人は止めない）。
       const rested = await Promise.resolve(deps.rest?.(item.ownerId, item.source, now)).catch(() => false);
-      deps.log?.({ stage: 'owner-rest', source: item.source, outcome: rested ? 'rested' : 'kept' });
+      deps.log?.({ stage: 'owner-rest', source: item.source, outcome: rested ? 'rested' : 'kept' }, await ownerScopeFor(item.ownerId));
       await tell(item, 'unknown', RESULT_TEXT.rest, 'rest');
       if (rested) await deps.rested?.(item.ownerId, item.agentId, handBrakeNoticeKey(item.source, now)).catch(() => undefined);
+      await deps.unsure?.(item.ownerId, item.agentId).catch(() => undefined);
       // 違う本人でも続いて、届いた物が 0 の時だけ、売り場の全員を休ませる。運営には、範囲と理由の付いた記録の 1 行で知らせる。
       if (await deps.store.venueDown(item.source, now)) {
         const all = await Promise.resolve(deps.restVenue?.(item.source, now)).catch(() => false);
@@ -159,15 +164,16 @@ export function createNoahHandsAfterApi(deps: NoahHandsAfterApiDeps) {
   const now = deps.now ?? Date.now;
 
   async function view(owner: string, ownerScope: string, agentId: string) {
-    const items = [];
+    const shown = [];
     for (const row of await deps.store.ownerWaiting(owner, agentId, now())) {
       // 開けない行（鍵が替わった時）は出さない。
       const p = row.cipher && deps.cipher ? await deps.cipher.open(owner, afterPayloadAad(row.callId), row.cipher).catch(() => null) as AfterPayload | null : null;
       if (!p || typeof p.text !== 'string') continue;
-      items.push({ callId: row.callId, kind: row.kind, venue: venueLabel(row.source), url: venuePage(row.source, row.order), order: row.order, item: row.item, why: row.why, group: afterWhyGroup(row.why, row.source), text: p.text, expiresAt: row.expiresAt });
+      shown.push({ stopped: row.stopped, item: { callId: row.callId, kind: row.kind, venue: venueLabel(row.source), url: venuePage(row.source, row.order), order: row.order, item: row.item, why: row.why, group: afterWhyGroup(row.why, row.source), text: p.text, expiresAt: row.expiresAt } });
     }
     const payments = (await deps.store.payments(owner, { agentId })).map((p) => ({ id: p.id, venue: venueLabel(p.source), order: p.order, bankYen: p.bankYen, postedOn: p.postedOn, reconciledAt: p.reconciledAt }));
-    return { open: true, ownerScope, items, payments };
+    const pick = (stopped: boolean) => shown.filter((s) => s.stopped === stopped).map((s) => s.item);
+    return { open: true, ownerScope, items: pick(false), stopped: pick(true), payments };
   }
 
   return async (request: Request) => {

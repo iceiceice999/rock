@@ -186,3 +186,23 @@ void test('自動で答えなかった理由: 片付いていない返信があ�
     assert.equal(new Set([source, ...['en', 'zh-CN', 'ko', 'es', 'ar'].map((locale) => noahTranslate(locale, source))]).size, 6);
   }
 });
+
+void test('止めている売り場の下書き: 「今、止めています」の理由つきで残る（文・「送った」「送らない」も）。止まっていない物には、その文を出さない。知らせの文も、6 つの言葉にある', async () => {
+  const { NOAH_HANDS_AFTER_MESSAGES } = await import('../lib/noah-i18n-hands-after.ts');
+  const { noahTranslate } = await import('../lib/noah-i18n.ts');
+  const mount = async (patch) => { const page = screen({ now: NOW, fetch: () => ({ body: view(patch) }) }).mount('components/noah-hands-after.tsx', { personalAgentId: agentId }); await page.tick(0); return page; };
+  const page = await mount({ items: [ITEM], stopped: [{ ...ITEM, callId: 'c9', order: 'coconala_109', text: '止まっている文です' }] });
+  const rows = page.find('li').map((node) => page.text(node));
+  assert.equal(rows.length, 2);
+  assert.doesNotMatch(rows[0], /止めています/u);
+  assert.match(rows[1], /この売り場は、今、止めています。Noah からは何も送りません。/u);
+  for (const text of ['受注 coconala_109', '止まっている文です', '送った', '送らない']) assert.ok(rows[1].includes(text), text);
+  // 止まっている物だけの時も、消えない。形の違う返事では、何も出さない。
+  assert.equal((await mount({ stopped: [ITEM] })).find('li').length, 1);
+  assert.equal((await mount({ stopped: 'x' })).nodes().length, 0);
+  const standing = readFileSync(new URL('../components/noah-standing.tsx', import.meta.url), 'utf8');
+  const unsure = /case 'hands:unsure': return '([^']+)';/u.exec(standing)?.[1];
+  for (const source of [unsure, Object.keys(NOAH_HANDS_AFTER_MESSAGES).find((key) => key.startsWith('この売り場は、今、止めています'))]) {
+    assert.equal(new Set([source, ...['en', 'zh-CN', 'ko', 'es', 'ar'].map((locale) => noahTranslate(locale, source))]).size, 6);
+  }
+});

@@ -31,6 +31,8 @@ export const noahAfterHandConnected = (hand: HandName): boolean => hand !== 'ear
 export const NOAH_AFTER_NOTICE = 'hands:after';
 /** 知らせの符号。委任状の範囲の中で、返信か納品を Noah が送った時（R-noah-job-fetch-15）。 */
 export const NOAH_AFTER_SENT_NOTICE = 'hands:sent';
+/** 知らせの符号。Noah が送った返信か納品が、相手に届いたかを確かめられずに終わった時。 */
+export const NOAH_AFTER_UNSURE_NOTICE = 'hands:unsure';
 
 /** 知らせの符号。設計の合格の条件を機械で読めないので、納められない時。 */
 export const NOAH_AFTER_ACCEPTANCE_NOTICE = 'hands:acceptance';

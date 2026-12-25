@@ -52,6 +52,7 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'hands:ask': return '聞かずに進められない手を見送りました。手の記録を見てください。範囲を広げる時は、委任状を出し直してください。';
     case 'hands:after': return 'あなたが送る返信か納品があります。「続けて任せる」の中の一覧を見てください。';
     case 'hands:sent': return '委任状の範囲の中で、返信か納品を Noah が送りました。手の記録を見てください。';
+    case 'hands:unsure': return '送った返信か納品が、相手に届いたかを確かめられませんでした。送り直していません。手の記録を見て、売り場の頁で確かめてください。';
     case 'hands:acceptance': return '合格の条件を機械で読めないので、納められません。条件を直すか、あなたが確かめて納めてください。';
     default: return null;
   }

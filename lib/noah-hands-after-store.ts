@@ -45,17 +45,13 @@ const SENDABLE = `EXISTS (SELECT 1 FROM noah_mandates m JOIN (SELECT ? AS at) n 
  */
 const REPLY_OPEN = `EXISTS (SELECT 1 FROM noah_hand_after_items p WHERE p.owner_id = c.owner_id AND p.kind = 'reply' AND p.source = ? AND p.order_key = ?
       AND (p.state IN ('sending', 'waiting_owner') OR (p.state = 'unknown' AND p.payload_cipher IS NOT NULL)))`;
-/** 1 件（表の別名 i の行）の委任状が、まだ生きている。bind は now の 1 つ。 */
+/**
+ * 1 件（表の別名 i の行）の委任状が、まだ生きている。bind は now の 1 つ。本人の一覧に出す物は、これで絞る（止めた後・出し直した後の物は出さない）。
+ * 本人の答え（ownerReport）を受ける時は見ない: 本人が売り場でもう送った事は、委任状を止めた後でも・ブレーキの間でも、起きた事なので、そのまま受ける。
+ */
 const MANDATED = 'EXISTS (SELECT 1 FROM noah_hand_calls l JOIN noah_mandates m ON m.id = l.mandate_id AND m.owner_id = l.owner_id WHERE l.id = i.call_id AND l.owner_id = i.owner_id AND m.revoked_at IS NULL AND m.expires_at > ?)';
 /** 本人が送るのを待っている返信（表の別名 i の行。本人は ? か列の名前）。bind は、（本人・）売り場・受注・now・now。 */
 const DRAFTS = (owner: string) => `SELECT 1 AS found FROM noah_hand_after_items i WHERE i.owner_id = ${owner} AND i.kind = 'reply' AND i.source = ? AND i.order_key = ? AND i.state = 'waiting_owner' AND i.expires_at > ? AND ${MANDATED}`;
-/**
- * 生きている委任状があり、その売り場に掛かっているブレーキが無い。bind は now の 1 つ。見るのは、本人の一覧に出す前だけ。
- * 本人の答え（ownerReport）を受ける時は見ない: 本人が売り場でもう送った事は、委任状を止めた後でも・ブレーキの間でも、起きた事なので、そのまま受ける。
- */
-const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id JOIN (SELECT ? AS at) n
-    WHERE c.id = noah_hand_after_items.call_id AND c.owner_id = noah_hand_after_items.owner_id AND m.revoked_at IS NULL AND m.expires_at > n.at
-      AND NOT ${BRAKED('n.at')})`;
 
 export type { AfterPayment } from './noah-hands-after.ts';
 const PAYMENT = 'id, owner_id, agent_id, source, order_key, gross_yen, fee_yen, bank_yen, paid_on, posted_on, reconciled_at';
@@ -170,13 +166,13 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       const d = readDb(); if (!d) return null;
       return read(async () => { const r = await d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.call_id = ?`).bind(callId).first<Row>(); return r ? itemOf(r) : null; }, null);
     },
-    /** 本人が送るのを待っている物（生きている委任状の分だけ。止めた後・ブレーキの間は出さない）。 */
-    async ownerWaiting(ownerId: string, agentId: string, now: number): Promise<AfterItemRow[]> {
+    /** 本人が送るのを待っている物（生きている委任状の分だけ。止めた後は出さない）。stopped は、その売り場の手が、今、ブレーキで止まっているか（黙って消さずに、印を付けて返す）。 */
+    async ownerWaiting(ownerId: string, agentId: string, now: number): Promise<(AfterItemRow & { stopped: boolean })[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await rows(d.prepare(`SELECT ${ITEM} ${FROM_ITEM} WHERE i.owner_id = ? AND i.agent_id = ? AND i.state = 'waiting_owner' AND i.expires_at > ?
-        AND ${LIVE.replaceAll('noah_hand_after_items', 'i')} ORDER BY i.created_at, i.call_id LIMIT ?`).bind(ownerId, agentId, now, now, L.ownerRows))).map(itemOf), []);
+      return read(async () => (await rows(d.prepare(`SELECT ${ITEM}, ${BRAKED('?')} AS stopped ${FROM_ITEM} WHERE i.owner_id = ? AND i.agent_id = ? AND i.state = 'waiting_owner' AND i.expires_at > ?
+        AND ${MANDATED} ORDER BY i.created_at, i.call_id LIMIT ?`).bind(now, ownerId, agentId, now, now, L.ownerRows))).map((r) => ({ ...itemOf(r), stopped: Number(r.stopped) === 1 })), []);
     },
-    /** その受注に、本人が送るのを待っている返信が、もう在るか（本人の一覧に出ている物だけ）。 */
+    /** その受注に、本人が送るのを待っている返信が、もう在るか（生きている委任状の分だけ。ブレーキの間の物も数える）。 */
     async replyWaiting(ownerId: string, source: string, order: string, now: number): Promise<boolean> {
       const d = readDb(); if (!d) return false;
       return read(async () => !!await d.prepare(`${DRAFTS('?')} LIMIT 1`)
