@@ -10,9 +10,13 @@
  * The model only answers; record.mjs `classify` decides the split.
  */
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { freemem, totalmem } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { JUDGE_VERSION, QUESTIONS, isCloudModelTag, modelSizeGB, normaliseAnswers, pickModel, shortText } from './record.mjs';
+import { NOAH_FILE_JUDGE_MODELS, NOAH_MODELS, isNoahUnfilteredModelName } from './model-catalog.mjs';
+import { JUDGE_VERSION, QUESTIONS, isCloudModelTag, judgeLadder, modelSizeGB, normaliseAnswers, shortText } from './record.mjs';
+import { ensureState, stateDirectory, writePrivate } from './state.mjs';
 
 export const DEFAULT_MODEL = 'auto';
 const OLLAMA_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
@@ -272,31 +276,171 @@ export async function modelCapabilities(tag, options = {}) {
   return (await modelInfo(tag, options)).capabilities;
 }
 
+/** The memory one loaded model takes now, in GB as Ollama says (/api/ps), or null. */
+export async function modelMemoryGB(tag, { env = process.env, fetchImpl = fetch } = {}) {
+  try {
+    const response = await fetchImpl(new URL('/api/ps', ollamaBase(env)), { redirect: 'error', signal: AbortSignal.timeout(2_000) });
+    if (!response.ok) return null;
+    const size = ((await response.json())?.models ?? []).find((model) => model?.name === tag)?.size;
+    return Number.isFinite(size) && size > 0 ? memoryGB(size) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Under this many billions of parameters a model is never the default (R-noah-letting-go-03). */
+export const ENOUGH_PARAMS_B = 7;
+const LARGE_PARAMS_B = 20; // from here on only when the person chooses it (候補)
+
+/**
+ * The models that may judge a file, in the order of the shared list. The fixed
+ * rules of record.mjs judgeLadder (no cloud name, large ones wait for the person)
+ * hold; an unfiltered model is left out. A model whose list entry does not say its
+ * parameters counts as a small one (paramsB null).
+ */
+export function judgeCandidates(fileJudges = NOAH_FILE_JUDGE_MODELS, reviewed = NOAH_MODELS) {
+  const usable = fileJudges.filter((model) => model.unfiltered !== true);
+  const place = new Map(usable.map((model, index) => [model.id, { index, paramsB: model.paramsB }]));
+  return judgeLadder(usable, reviewed.filter((model) => !fileJudges.some((listed) => listed.id === model.id)))
+    .filter((step) => !isNoahUnfilteredModelName(step.tag))
+    .map((step) => {
+      const paramsB = Number.isFinite(place.get(step.tag)?.paramsB) ? place.get(step.tag).paramsB : null;
+      return { ...step, paramsB, ownerChoice: step.ownerChoice || (paramsB ?? 0) >= LARGE_PARAMS_B, index: place.get(step.tag)?.index ?? usable.length };
+    })
+    .sort((a, b) => a.index - b.index)
+    .map(({ index: _index, ...step }) => Object.freeze(step));
+}
+export const JUDGE_CANDIDATES = Object.freeze(judgeCandidates());
+
+/** The candidates this PC's memory can hold, without the large ones: 7B and over, and the smaller ones. */
+export function modelsForThisPC({ totalGB, candidates = JUDGE_CANDIDATES }) {
+  const memory = Number.isFinite(totalGB) ? totalGB : 0;
+  const fits = candidates.filter((model) => !model.ownerChoice && model.minGB <= memory);
+  const isEnough = (model) => (model.paramsB ?? 0) >= ENOUGH_PARAMS_B;
+  return { enough: fits.filter(isEnough), small: fits.filter((model) => !isEnough(model)) };
+}
+
+export const INSUFFICIENT_MESSAGE = 'この Mac では、足りるモデルが動きません';
+export const INSUFFICIENT_HINT = '小さいモデルを使うかどうかは、あなたが選べます。';
+export const NOT_COMPARED_NOTE = 'まだ比べていません';
+
+/**
+ * Chooses the default model (W-noah-letting-go-4): among the ones that fit this
+ * PC, are 7B or over, are not large and not unfiltered, the one that was right most
+ * often in the comparison (`results`, readBench). Without a comparison, the first
+ * of the list, marked `compared: false`. Models that fit the memory free now
+ * come first; when none does, the smallest of the enough ones is used (`memoryTight`).
+ *
+ * When this PC cannot run a 7B model, it does not fall to a small one by itself:
+ * `status: 'insufficient'`, until the person said so (`allowSmaller`).
+ *
+ * @returns {{ status: 'ready'|'missing'|'insufficient', use: string|null, recommend: string|null, better: string|null, compared: boolean, note: string|null, usingSmaller: boolean, memoryTight: boolean, smaller: {tag: string, sizeGB: number, installed: boolean}[], message: string|null, hint: string|null }}
+ */
+export function chooseModel({ totalGB, availableGB = null, installed, results = [], allowSmaller = false, candidates = JUDGE_CANDIDATES }) {
+  const have = new Set(Array.isArray(installed) ? installed : []);
+  const { enough, small } = modelsForThisPC({ totalGB, candidates });
+  const smaller = enough.length ? [] : small.map((model) => ({ tag: model.tag, sizeGB: model.sizeGB, installed: have.has(model.tag) }));
+  const usingSmaller = !enough.length && allowSmaller === true && small.length > 0;
+  if (!enough.length && !usingSmaller)
+    return { status: 'insufficient', use: null, recommend: null, better: null, compared: false, note: null, usingSmaller: false, memoryTight: false, smaller, message: INSUFFICIENT_MESSAGE, hint: smaller.length ? INSUFFICIENT_HINT : null };
+
+  const measured = new Map(results.map((row) => [row.tag, row]));
+  const roomy = (model) => !Number.isFinite(availableGB) || model.sizeGB <= availableGB;
+  const order = [...(enough.length ? enough : small)].sort((a, b) => {
+    if (roomy(a) !== roomy(b)) return roomy(a) ? -1 : 1;
+    if (!roomy(a)) return a.sizeGB - b.sizeGB;
+    const [left, right] = [measured.get(a.tag), measured.get(b.tag)];
+    if (!left || !right) return left ? -1 : right ? 1 : 0;
+    return right.hits - left.hits || left.letGoErrors - right.letGoErrors || (left.averageSeconds ?? Infinity) - (right.averageSeconds ?? Infinity) || 0;
+  });
+  const used = order.find((model) => have.has(model.tag)) ?? null;
+  const first = order[0];
+  const beats = used && roomy(first) && measured.has(used.tag) && (measured.get(first.tag)?.hits ?? 0) > measured.get(used.tag).hits;
+  const better = beats ? first.tag : null;
+  const pick = used ?? first;
+  const compared = measured.has(pick.tag);
+  return {
+    status: used ? 'ready' : 'missing',
+    use: used?.tag ?? null,
+    recommend: better ?? pick.tag,
+    better,
+    compared,
+    note: compared ? null : NOT_COMPARED_NOTE,
+    usingSmaller,
+    memoryTight: !roomy(pick),
+    smaller,
+    message: null,
+    hint: null,
+  };
+}
+
+/** The one place of the comparison (bench.mjs writes it), and the person's word on small models. */
+export const BENCH_FILE = 'model-bench.json';
+export const BENCH_SCHEMA = 'noah.letting-go-model-bench/1';
+const CHOICE_FILE = 'model-choice.json';
+
+async function readJson(path) {
+  try {
+    return JSON.parse(await readFile(path, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** The saved comparison, or null. One made with other questions (JUDGE_VERSION) says nothing about today's. */
+export async function readBench({ dir = stateDirectory() } = {}) {
+  const value = await readJson(join(dir, BENCH_FILE));
+  if (value?.schema !== BENCH_SCHEMA || value.judgeVersion !== JUDGE_VERSION || !Array.isArray(value.rows)) return null;
+  const count = (number) => Number.isInteger(number) && number >= 0;
+  return { ...value, rows: value.rows.filter((row) => filled(row?.tag) && count(row.hits) && count(row.letGoErrors) && count(row.cases) && row.hits <= row.cases) };
+}
+
+/** Did the person say that a small model may be used on this PC? */
+export async function smallerAllowed({ dir = stateDirectory() } = {}) {
+  return (await readJson(join(dir, CHOICE_FILE)))?.allowSmaller === true;
+}
+
+/** Keeps the person's word. Called only from the person's own answer. */
+export async function saveSmallerChoice(allowSmaller, { dir = stateDirectory(), now = new Date() } = {}) {
+  await ensureState(dir);
+  await writePrivate(join(dir, CHOICE_FILE), { allowSmaller: allowSmaller === true, at: now.toISOString() });
+}
+
+/** chooseModel with what is saved on this PC. */
+export async function chooseSavedModel({ dir = stateDirectory(), allowSmaller, ...input }) {
+  return chooseModel({ ...input, results: (await readBench({ dir }))?.rows ?? [], allowSmaller: allowSmaller ?? (await smallerAllowed({ dir })) });
+}
+
 function modelError(code, extra) {
   return Object.assign(new Error(code), { code, ...extra });
 }
 
 /**
  * Makes the client for a model spec:
- * - "auto" (default): the model that fits this PC (record.mjs pickModel).
- *   Throws OLLAMA_NOT_RUNNING or MODEL_MISSING (with `recommend` and `sizeGB`).
- * - "ollama:<tag>": that model on this machine.
+ * - "auto" (default): chooseModel with the comparison saved on this PC.
+ *   Throws OLLAMA_NOT_RUNNING or MODEL_MISSING (with `recommend` and `sizeGB`), or
+ *   MODEL_INSUFFICIENT (with `smaller`) when this PC cannot run a 7B model and the
+ *   person has not said that a small one may be used.
+ * - "ollama:<tag>": that model on this machine, because the person named it.
  * - "none": no model (returns null).
  * Any other provider is refused: there is no cloud model. A model that runs on
- * Ollama's cloud is refused with MODEL_NOT_LOCAL before any chat request.
+ * Ollama's cloud is refused with MODEL_NOT_LOCAL before any chat request, and an
+ * unfiltered one with MODEL_UNFILTERED.
  *
  * client.ask(messages, { schema, images }) -> the reply text.
  */
-export async function modelClient(spec = 'auto', { env = process.env, fetchImpl = fetch, totalGB, availableGB } = {}) {
+export async function modelClient(spec = 'auto', { env = process.env, fetchImpl = fetch, totalGB, availableGB, dir = stateDirectory(env), allowSmaller } = {}) {
   if (spec === 'none') return null;
   const value = String(spec || 'auto');
   let tag;
   if (value === 'auto') {
     const status = await ollamaStatus({ env, fetchImpl });
     const free = availableGB ?? (totalGB === undefined && status.running ? await memoryForModels({ env, fetchImpl }) : null);
-    const pick = pickModel({ totalGB: totalGB ?? memoryGB(), availableGB: free, installed: status.installed });
+    const pick = await chooseSavedModel({ dir, allowSmaller, totalGB: totalGB ?? memoryGB(), availableGB: free, installed: status.installed });
     const detail = { recommend: pick.recommend, sizeGB: modelSizeGB(pick.recommend) };
     if (!status.running) throw modelError('OLLAMA_NOT_RUNNING', detail);
+    // The words are the message, so a caller that only passes the message on still tells the person.
+    if (pick.status === 'insufficient') throw Object.assign(new Error(`${pick.message}。${pick.hint ?? ''}`), { code: 'MODEL_INSUFFICIENT', smaller: pick.smaller });
     if (!pick.use) throw modelError('MODEL_MISSING', detail);
     tag = pick.use;
   } else {
@@ -307,6 +451,7 @@ export async function modelClient(spec = 'auto', { env = process.env, fetchImpl 
   }
   const base = ollamaBase(env);
   if (isCloudModelTag(tag)) throw modelError('MODEL_NOT_LOCAL', { tag });
+  if (isNoahUnfilteredModelName(tag)) throw Object.assign(new Error('断る仕組みを弱めたモデルは、この Agent では使いません。'), { code: 'MODEL_UNFILTERED', tag });
   const info = await modelInfo(tag, { env, fetchImpl });
   if (info.remote) throw modelError('MODEL_NOT_LOCAL', { tag });
   // A model that cannot be confirmed as local is never sent a file (277 K-1).

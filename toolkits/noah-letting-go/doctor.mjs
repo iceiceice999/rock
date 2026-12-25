@@ -8,9 +8,10 @@
 import { release } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { modelSizeGB, notLocalMessage, pickModel } from './record.mjs';
+import { isNoahUnfilteredModelName } from './model-catalog.mjs';
+import { modelSizeGB, notLocalMessage } from './record.mjs';
 import { pageImage, readExcerpt } from './extract.mjs';
-import { memoryForModels, memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
+import { chooseSavedModel, memoryForModels, memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
 import { spotlightFacts } from './scan.mjs';
 import { ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 
@@ -62,15 +63,17 @@ export async function runDoctor({
   // A model on Ollama's cloud would send the file out; it is named here and never used (277 J-1).
   const remote = status.remote ?? [];
   if (remote.length) add('クラウドの AI', true, `Ollama に、クラウドで動く AI が ${remote.length} 個あります（${remote.slice(0, 3).join('、')}）。この Agent は使いません。`);
-  const pick = pickModel({ totalGB: memory, availableGB: free, installed: status.installed });
+  const pick = await chooseSavedModel({ dir, totalGB: memory, availableGB: free, installed: status.installed });
   const capabilities = pick.use ? await modelCapabilities(pick.use, { env, fetchImpl }) : [];
   const vision = capabilities.includes('vision');
   add(
     '選ばれるモデル',
     Boolean(pick.use),
     pick.use
-      ? `${pick.use}（画像を${vision ? '読める' : '読めない'}）${pick.better ? `。もっと合う物: ${pick.better}（約 ${modelSizeGB(pick.better)} GB）` : ''}`
-      : `この PC には ${pick.recommend}（約 ${modelSizeGB(pick.recommend)} GB）が合います。ollama pull ${pick.recommend}`,
+      ? `${pick.use}（画像を${vision ? '読める' : '読めない'}）${pick.better ? `。もっと合う物: ${pick.better}（約 ${modelSizeGB(pick.better)} GB）` : ''}${pick.note ? `。${pick.note}` : ''}`
+      : pick.status === 'insufficient'
+        ? `${pick.message}。${pick.hint ?? ''}`
+        : `この PC には ${pick.recommend}（約 ${modelSizeGB(pick.recommend)} GB）が合います。ollama pull ${pick.recommend}`,
   );
 
   for (const [label, name] of [['txt', 'sample.txt'], ['docx', 'sample.docx'], ['pdf', 'sample.pdf']]) {
@@ -114,7 +117,17 @@ export async function runDoctor({
 
   return {
     rows,
-    model: { running: status.running, version: status.version, installed: status.installed, remote, use: pick.use, recommend: pick.recommend, better: pick.better, sizeGB: modelSizeGB(pick.recommend), vision },
+    model: {
+      running: status.running,
+      version: status.version,
+      // The page offers these to the person; an unfiltered model is not a candidate.
+      installed: status.installed.filter((name) => !isNoahUnfilteredModelName(name)),
+      remote,
+      ...pick,
+      ...(status.running ? {} : { status: 'not-running', message: 'この Mac の AI を起動してください', hint: null }),
+      sizeGB: modelSizeGB(pick.recommend),
+      vision,
+    },
   };
 }
 

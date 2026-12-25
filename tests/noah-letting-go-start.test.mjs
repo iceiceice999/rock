@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { agentUrl, runStart, stopStarted } from '../toolkits/noah-letting-go/start.mjs';
 import { SAMPLES, runDoctor } from '../toolkits/noah-letting-go/doctor.mjs';
+import { smallerAllowed } from '../toolkits/noah-letting-go/model.mjs';
 import { fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
 
 /** A fake world for start.mjs: which services answer, what gets started, what is said. */
@@ -122,6 +123,44 @@ void test('start: no Ollama -> a plain message and no install; a missing model i
   assert.equal(pulled.model, 'gemma4:12b');
 });
 
+void test('start: a PC that cannot run a 7B model is told so, and a small one needs a clear yes', async (t) => {
+  const { state } = await fixture(t);
+  const small = { connector: true, ollama: true, installed: ['gemma4:e4b'] };
+  const start = (fake, isTTY) => runStart({ ...fake.options, dir: state, totalGB: 8, platform: 'linux', isTTY });
+  for (const [isTTY, answers] of [[false, []], [true, ['']], [true, ['n']]]) {
+    const fake = world({ ...small, answers });
+    const started = await start(fake, isTTY);
+    assert.equal(started.model, null);
+    assert.ok(fake.said.some((line) => line.includes('この Mac では、足りるモデルが動きません')));
+    assert.equal(fake.asked.length, isTTY ? 1 : 0);
+    assert.equal(await smallerAllowed({ dir: state }), false);
+    assert.ok(!fake.spawned.some((child) => child.file === 'ollama'));
+  }
+  const yes = world({ ...small, answers: ['y'] });
+  assert.equal((await start(yes, true)).model, 'gemma4:e4b');
+  assert.match(yes.asked[0], /約 6\.6 GB/);
+  assert.equal(await smallerAllowed({ dir: state }), true);
+
+  // Not installed: the size is said again before anything is downloaded.
+  const pull = world({ ...small, installed: [], answers: ['n'] });
+  await start(pull, true);
+  assert.match(pull.asked[0], /約 [\d.]+ GB）を、この Mac に入れますか/);
+  assert.ok(!pull.spawned.some((child) => child.file === 'ollama'));
+});
+
+void test('doctor: a PC that cannot run a 7B model stops at that, with the small ones listed for the person', async (t) => {
+  const { state } = await fixture(t);
+  const ollama = fakeOllama({ installed: ['gemma4:e4b', 'own-uncensored:9b'], reply: () => '{"answer":"yes"}' });
+  const { rows, model } = await runDoctor({ platform: 'linux', env: {}, fetchImpl: ollama.fetchImpl, totalGB: 8, dir: state });
+  assert.deepEqual([model.status, model.message, model.use], ['insufficient', 'この Mac では、足りるモデルが動きません', null]);
+  assert.deepEqual(model.smaller.find((entry) => entry.tag === 'gemma4:e4b'), { tag: 'gemma4:e4b', sizeGB: 6.6, installed: true });
+  assert.deepEqual(model.installed, ['gemma4:e4b'], 'an unfiltered model is not offered');
+  const row = rows.find((entry) => entry.name === '選ばれるモデル');
+  assert.equal(row.ok, false);
+  assert.match(row.detail, /この Mac では、足りるモデルが動きません/);
+  assert.ok(!ollama.requests.some((request) => request.path === '/api/chat'));
+});
+
 void test('start: an old Node stops before anything is started', async () => {
   const fake = world();
   const started = await runStart({ ...fake.options, nodeVersion: '18.19.0', platform: 'darwin' });
@@ -142,33 +181,34 @@ void test('the .command file starts start.mjs and explains a missing Node in Jap
 
 void test('doctor: passes here, the Mac-only rows are null, and the one question is checked', async (t) => {
   const { state } = await fixture(t);
-  const ollama = fakeOllama({ installed: ['gemma4:e4b'], capabilities: ['completion', 'vision'], reply: () => '{"answer":"yes"}' });
-  const result = await runDoctor({ platform: 'linux', env: {}, fetchImpl: ollama.fetchImpl, totalGB: 8, dir: state });
+  const ollama = fakeOllama({ installed: ['qwen3.5:9b'], capabilities: ['completion', 'vision'], reply: () => '{"answer":"yes"}' });
+  const result = await runDoctor({ platform: 'linux', env: {}, fetchImpl: ollama.fetchImpl, totalGB: 16, dir: state });
   const row = (name) => result.rows.find((entry) => entry.name === name);
   assert.equal(row('Ollama').ok, true);
   assert.equal(row('選ばれるモデル').ok, true);
-  assert.match(row('選ばれるモデル').detail, /gemma4:e4b（画像を読める）/);
+  assert.match(row('選ばれるモデル').detail, /qwen3\.5:9b（画像を読める）.*まだ比べていません/);
   for (const name of ['文字の読み取り（txt）', '文字の読み取り（docx）', '中身の絵（png）']) assert.equal(row(name).ok, true, name);
   assert.equal(row('中身の絵（docx）').ok, null);
   assert.equal(row('Spotlight の事実').ok, null);
   assert.equal(row('AI への短い 1 問').ok, true);
-  assert.deepEqual(result.model.installed, ['gemma4:e4b']);
+  assert.deepEqual(result.model.installed, ['qwen3.5:9b']);
   assert.equal(result.model.vision, true);
   assert.ok(ollama.requests.every((request) => request.host === '127.0.0.1'));
-  const down = await runDoctor({ platform: 'linux', env: {}, fetchImpl: fakeOllama({ running: false }).fetchImpl, totalGB: 8, dir: state });
+  const down = await runDoctor({ platform: 'linux', env: {}, fetchImpl: fakeOllama({ running: false }).fetchImpl, totalGB: 16, dir: state });
   assert.equal(down.rows.find((entry) => entry.name === 'AI への短い 1 問').ok, false);
-  assert.equal(down.model.recommend, 'gemma4:e4b');
+  assert.deepEqual([down.model.status, down.model.message], ['not-running', 'この Mac の AI を起動してください']);
+  assert.equal(down.model.recommend, 'gemma4:12b');
 });
 
 void test('doctor: a cloud model in Ollama adds one row and is never chosen (277 J-1)', async (t) => {
   const { state } = await fixture(t);
-  const ollama = fakeOllama({ installed: ['gemma4:e4b', 'gemma4:cloud', 'gpt-oss:120b-cloud'], capabilities: ['completion', 'vision'], reply: () => '{"answer":"yes"}' });
-  const result = await runDoctor({ platform: 'linux', env: {}, fetchImpl: ollama.fetchImpl, totalGB: 8, dir: state });
+  const ollama = fakeOllama({ installed: ['qwen3.5:9b', 'gemma4:cloud', 'gpt-oss:120b-cloud'], capabilities: ['completion', 'vision'], reply: () => '{"answer":"yes"}' });
+  const result = await runDoctor({ platform: 'linux', env: {}, fetchImpl: ollama.fetchImpl, totalGB: 16, dir: state });
   const cloud = result.rows.find((row) => row.name === 'クラウドの AI');
   assert.equal(cloud.ok, true);
   assert.equal(cloud.detail, 'Ollama に、クラウドで動く AI が 2 個あります（gemma4:cloud、gpt-oss:120b-cloud）。この Agent は使いません。');
-  assert.equal(result.rows.find((row) => row.name === '入っているモデル').detail, 'gemma4:e4b');
+  assert.equal(result.rows.find((row) => row.name === '入っているモデル').detail, 'qwen3.5:9b');
   assert.equal(result.rows.length, 15);
-  const plain = await runDoctor({ platform: 'linux', env: {}, fetchImpl: fakeOllama({ installed: ['gemma4:e4b'] }).fetchImpl, totalGB: 8, dir: state });
+  const plain = await runDoctor({ platform: 'linux', env: {}, fetchImpl: fakeOllama({ installed: ['qwen3.5:9b'] }).fetchImpl, totalGB: 16, dir: state });
   assert.equal(plain.rows.length, 14);
 });

@@ -8,8 +8,9 @@
  *   2. Sky MCP 接続 on 127.0.0.1:38479? If not, start the one in this pack.
  *   3. Ollama on 127.0.0.1:11434? On a Mac with Ollama, wake it (20 s).
  *      Never installs Ollama.
- *   4. The model that fits this PC (record.mjs pickModel). If it is missing
- *      and the terminal can ask, ask before `ollama pull`.
+ *   4. The model for this PC (model.mjs chooseModel). If it is missing and the
+ *      terminal can ask, say its size and ask before `ollama pull`. If this PC
+ *      cannot run a 7B model, ask before a small one is used.
  *   5. Start the agent.
  *   6. Open the agent's page in the browser.
  *   7. Keep running. Ctrl+C stops what this file started (the connector and
@@ -23,8 +24,9 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { APP_NAME, modelSizeGB, pickModel } from './record.mjs';
-import { memoryForModels, memoryGB, ollamaStatus } from './model.mjs';
+import { APP_NAME, modelSizeGB } from './record.mjs';
+import { chooseSavedModel, memoryForModels, memoryGB, ollamaStatus, saveSmallerChoice } from './model.mjs';
+import { stateDirectory } from './state.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
@@ -81,6 +83,7 @@ export async function runStart({
   availableGB,
   createApp,
   packRoot = resolve(here, '..'),
+  dir = stateDirectory(env),
   sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
   say = (line) => process.stdout.write(`${line}\n`),
 } = {}) {
@@ -130,21 +133,35 @@ export async function runStart({
   // 4. The model for this PC
   if (status.running) {
     const free = availableGB ?? (totalGB === undefined ? await memoryForModels({ env, fetchImpl, platform }) : null);
-    const pick = pickModel({ totalGB: totalGB ?? memoryGB(), availableGB: free, installed: status.installed });
-    if (pick.use) {
+    const ask = prompt ?? (async (question) => {
+      const line = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        return await line.question(question);
+      } finally {
+        line.close();
+      }
+    });
+    const memory = { dir, totalGB: totalGB ?? memoryGB(), availableGB: free, installed: status.installed };
+    let pick = await chooseSavedModel(memory);
+    if (pick.status === 'insufficient') {
+      say(`4/6 ${pick.message}。${pick.hint ?? ''}`);
+      if (isTTY && pick.smaller.length) {
+        const names = pick.smaller.map((model) => `${model.tag}、約 ${model.sizeGB} GB`).join(' / ');
+        // Only a clear "y" counts: a small model is never used by a bare Enter.
+        const answer = String(await ask(`    小さいモデル（${names}）でも使いますか？見分けの間違いが増えます。[y/N] `)).trim().toLowerCase();
+        if (answer === 'y' || answer === 'yes') {
+          await saveSmallerChoice(true, { dir });
+          pick = await chooseSavedModel(memory);
+        }
+      }
+    }
+    if (pick.status === 'insufficient') say('    AI を決めるまで、見分けは始まりません。');
+    else if (pick.use) {
       started.model = pick.use;
-      say(`4/6 判定の AI は ${pick.use} です（この PC の中で動きます）。${pick.better ? `もっと合う ${pick.better}（約 ${modelSizeGB(pick.better)} GB）も入れられます。` : ''}`);
+      say(`4/6 判定の AI は ${pick.use} です（この PC の中で動きます）。${pick.better ? `もっと合う ${pick.better}（約 ${modelSizeGB(pick.better)} GB）も入れられます。` : ''}${pick.note ? `${pick.note}。「node bench.mjs」で比べられます。` : ''}`);
     } else {
       const size = modelSizeGB(pick.recommend);
       if (isTTY) {
-        const ask = prompt ?? (async (question) => {
-          const line = createInterface({ input: process.stdin, output: process.stdout });
-          try {
-            return await line.question(question);
-          } finally {
-            line.close();
-          }
-        });
         const answer = String(await ask(`4/6 判定の AI（${pick.recommend}、約 ${size} GB）を、この Mac に入れますか？中身は外へ出ません。[Y/n] `)).trim().toLowerCase();
         if (answer === '' || answer === 'y' || answer === 'yes') {
           const code = await waitForExit(spawnImpl('ollama', ['pull', pick.recommend], { stdio: 'inherit' }));
