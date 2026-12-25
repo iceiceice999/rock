@@ -4545,6 +4545,7 @@ export const noahMandates = sqliteTable('noah_mandates', {
 }, (t) => [
   uniqueIndex('noah_mandates_live').on(t.ownerId, t.agentId).where(sql`${t.revokedAt} IS NULL`),
   index('noah_mandates_owner').on(t.ownerId, t.agentId, t.agreedAt),
+  index('noah_mandates_due').on(t.expiresAt).where(sql`${t.revokedAt} IS NULL`),
   check('noah_mandates_level', sql`${t.level} IN ('none', 'contact', 'payout', 'document')`),
   check('noah_mandates_mode', sql`${t.mode} IN ('auto', 'confirm')`),
   check('noah_mandates_future', sql`${t.future} IN ('ask', 'auto')`),
@@ -4644,6 +4645,42 @@ export const noahHandDispatches = sqliteTable('noah_hand_dispatches', {
   index('noah_hand_dispatches_owner').on(t.ownerId, t.state, t.createdAt),
   index('noah_hand_dispatches_due').on(t.state, t.expiresAt),
   check('noah_hand_dispatches_state', sql`${t.state} IN ('waiting', 'taken', 'done', 'expired')`),
+]);
+
+// 応募の鍵（本人・売り場・募集の番号は 1 行だけ。同じ募集に 2 回応募しない）と、委任状の範囲（仕事の種類・1 件の金額の上限・延ばした時のつながり）と、
+// 期限の知らせを送った印。DDL は drizzle/0103_noah_hand_applications.sql。数字（上限）は lib/noah-hand-caps.ts の表（候補）。
+export const noahHandApplications = sqliteTable('noah_hand_applications', {
+  ownerId: text('owner_id').notNull(),
+  venue: text('venue').notNull(),
+  posting: text('posting').notNull(),
+  callId: text('call_id').notNull(),
+  takenAt: integer('taken_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.venue, t.posting] }),
+  index('noah_hand_applications_posting').on(t.venue, t.posting),
+  index('noah_hand_applications_venue').on(t.ownerId, t.venue, t.takenAt),
+  uniqueIndex('noah_hand_applications_call').on(t.callId),
+]);
+
+export const noahHandMandateScopes = sqliteTable('noah_hand_mandate_scopes', {
+  mandateId: text('mandate_id').primaryKey().notNull(),
+  rootId: text('root_id').notNull(),
+  term: integer('term').notNull(),
+  months: integer('months').notNull(),
+  workKinds: text('work_kinds').notNull(),
+  priceCapYen: integer('price_cap_yen').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_hand_mandate_scopes_term').on(t.rootId, t.term),
+  check('noah_hand_mandate_scopes_first', sql`(${t.term} = 1) = (${t.rootId} = ${t.mandateId})`),
+]);
+
+export const noahHandMandateNotices = sqliteTable('noah_hand_mandate_notices', {
+  mandateId: text('mandate_id').notNull(),
+  kind: text('kind').notNull(),
+  sentAt: integer('sent_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.mandateId, t.kind] }),
 ]);
 
 // 本人確認の書類の「投函口の箱」（作業票 292）。封をした中身は R2。表は、種類・国・期限・大きさだけ。DDL は drizzle/0096_noah_identity_seals.sql。

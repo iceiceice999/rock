@@ -138,10 +138,12 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       const counts = await store.counts(owner, agentId, bounds);
       const owned = handKind(hand) === 'identity' && deps.ownerSetting ? await deps.ownerSetting(owner, hand, destination).catch(() => 'paused' as const) : undefined;
       const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
+      // 応募の鍵（本人・売り場・募集の番号）と、売り場ごとの数（lib/noah-hand-applications.ts。鍵の表がまだ無い時は null で、前と同じに動く）。
+      const application = hand === 'earn.proposal.send' ? await store.application(owner, destination, (args as ProposalSendArgs).posting, now) : null;
       const gate = handGate({
         now, open: deps.open, bound: !!deps.executors[hand], ownerId: owner, hand, args, destination, target, level, known: !!info,
         design, mandate, rule: deps.rule?.(hand, destination), brakes, previous, today: day, offerFloorYen: floor,
-        ...(owned ? { owner: owned } : {}), ...(posting !== undefined ? { posting } : {}),
+        ...(owned ? { owner: owned } : {}), ...(posting !== undefined ? { posting } : {}), ...(application ? { application } : {}),
         counts: { ...counts, runsThisRun: runs },
       });
       const call = {

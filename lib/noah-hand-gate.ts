@@ -2,10 +2,16 @@
  * 手の門（作業票 293 の 3.4・設計 6.2）。純粋な関数。上から順に 8 つの条件を見て、最初に欠けた所の印を返す。
  * 判定は Agent の返事ではなく、このコードがする（AGENTS.md §7「Eve は自分が作った組み合わせを合格にしない」）。
  * skip は本人に聞かない・鳴らさない。ask は、欠けたのが「聞いてよい印」（new_destination・owner_confirm・changed・person_only。委任状が confirm の時は out_of_scope も）だけの時。
+ * 委任状の範囲は 5 つ（Agent・売り場・仕事の種類・金額の上限・期限。W-noah-job-fetch-16）。仕事の種類と金額の上限の外は out_of_scope。
+ * 応募は、（本人・売り場・募集の番号）の鍵と、数の上限の表（lib/noah-hand-caps.ts）も見る（鍵をもう持っている → already。上限 → cap）。
+ * 同じ条件を、手の記録を足す文（lib/noah-hands-store.ts の claim）がもう一度見る。ここは、理由の印を正しく付けるための先の確かめ。
  */
 import {
-  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
+  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs,
 } from './noah-hands.ts';
+import type { HandApplicationUse } from './noah-hand-applications.ts';
+import { NOAH_EARN_CAPS, venueApplicationLimit } from './noah-hand-caps.ts';
+import { mandateCoversProposal, type ScopedMandate } from './noah-hand-terms.ts';
 
 export type HandGateReason =
   | 'closed' | 'unbound'
@@ -57,8 +63,10 @@ export type HandGateInput = {
   posting?: HandPostingRecord | null;
   /** 2. 今の設計の手と digest。 */
   design: { hands: readonly string[]; digest: string };
-  /** 3. 生きている（止めていない）委任状。無ければ、いちばん新しい物（期限切れ・止めた物を見分けるため）か null。 */
-  mandate: HandMandate | null;
+  /** 3. 生きている（止めていない）委任状。無ければ、いちばん新しい物（期限切れ・止めた物を見分けるため）か null。範囲の行がある委任状は、仕事の種類と金額の上限（scope）も持つ。 */
+  mandate: ScopedMandate | null;
+  /** 応募の手の時: （本人・売り場・募集の番号）の鍵と、売り場ごとの数の今の様子。鍵の表がまだ無い時は省く（前と同じに動く）。 */
+  application?: HandApplicationUse | null;
   /** 4. 相手の決まり。関数が無い間（undefined）は、読む手だけ通る。 */
   rule?: HandRuleVerdict;
   /** 5. 掛かっているブレーキの scope。 */
@@ -108,7 +116,9 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   else {
     // 相手は、同意した時の一覧で固める。後から足された相手は、future が auto で、本人確認の段でない時だけ聞かずに進む。
     const listed = m.destinations.includes(input.destination) && input.known;
-    if (!m.hands.includes(input.hand) || !input.known || handLevelRank(input.level) > handLevelRank(m.level)) failures.push('out_of_scope');
+    // 仕事の種類（売る型）と、1 件の金額の上限も、委任状の範囲（範囲の行が無い委任状は、見ない）。
+    const covered = input.hand !== 'earn.proposal.send' || mandateCoversProposal(m, input.args as ProposalSendArgs);
+    if (!m.hands.includes(input.hand) || !input.known || handLevelRank(input.level) > handLevelRank(m.level) || !covered) failures.push('out_of_scope');
     else if (!listed && (m.future !== 'auto' || input.level === 'document')) failures.push('new_destination');
   }
   // 本人が登録先ごとに決めた事を、委任状は越えない（飛ばしてよいのは、まだ何も決めていない時の最初の確かめだけ）。
@@ -130,7 +140,10 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   if (input.brakes.some((b) => scopes.has(b))) failures.push('brake');
   // 6
   let previous: HandCallState | undefined;
+  const app = input.application ?? null;
   if (input.target && input.previous && input.previous !== 'skipped') { failures.push('already'); previous = input.previous; }
+  // 手の記録に行が無くても、応募の鍵（本人・売り場・募集の番号）をもう持っている時は、出さない。
+  else if (app?.held) failures.push('already');
   // 7
   if (input.hand === 'earn.proposal.send') {
     const args = input.args as ProposalSendArgs;
@@ -141,7 +154,10 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   }
   // 8
   const L = NOAH_HANDS_LIMITS;
-  if (input.counts.runsThisRun >= L.usesPerRun
+  // 応募の上限（表は lib/noah-hand-caps.ts。数字は候補）: 同じ募集に応募できる人数と、その売り場の 24 時間の数。
+  const applicationCap = !!app && !app.held
+    && (app.owners >= NOAH_EARN_CAPS.ownersPerPosting || app.venueTaken >= venueApplicationLimit(app.venueFirstAt, input.now));
+  if (input.counts.runsThisRun >= L.usesPerRun || applicationCap
     || (kind === 'send' && (!m || input.counts.sendsToday >= m.sendsPerDay))
     || (kind === 'identity' && (!m || input.counts.signupsThisMonth >= m.signupsPerMonth))) failures.push('cap');
   return previous ? { failures, previous } : { failures };

@@ -27,6 +27,7 @@ import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProp
 import { noahHandRule } from './noah-hands-rule';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
+import { createNoahHandTerms } from './noah-hand-terms';
 
 const ORIGIN = 'https://avoado.si';
 type Config = Record<string, string | undefined>;
@@ -146,6 +147,8 @@ export function noahHandsService() {
         },
       },
       destinations: () => destinations(providers),
+      // 委任状の範囲と期限（W-noah-job-fetch-16）。表（drizzle/0103）がまだ無い時は、入口は前と同じ形のまま動く。
+      terms: createNoahHandTerms({ db }),
       handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
       registrationKey: (() => {
         const token = c.NOAH_REGISTRATION_AGENT_TOKEN;

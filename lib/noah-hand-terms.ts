@@ -1,0 +1,222 @@
+/**
+ * 委任状の範囲と期限（W-noah-job-fetch-16。R-noah-job-fetch-01・15）。表は drizzle/0103_noah_hand_applications.sql。
+ * 委任状の範囲は 5 つ: Agent・売り場・仕事の種類・金額の上限・期限。前からある表（noah_mandates）が持つのは、Agent・売り場（destinations）・期限。
+ * ここは、足りなかった 2 つ（仕事の種類・1 件の金額の上限）と、期限を延ばす操作と、期限の知らせを持つ。
+ * - 範囲の行（noah_hand_mandate_scopes）は、委任状 1 つに 1 行。足すだけで、消さない・書き換えない。
+ * - 延ばす: 委任状の行は書き換えられない（表の trigger）。だから、同じ範囲の新しい委任状を 1 つ足し、前の物に止めた時刻を入れる。
+ *   2 つは root_id（最初の委任状の ID）でつながり、term（何期目か）は root_id ごとに 1 つしか入らない。2 回押しても、延びるのは 1 回分。
+ *   延ばせるのは、期限の知らせが出る幅（候補 30 日）に入ってから。文の版か設計が変わった委任状は、延ばさずに、出し直してもらう。
+ * - 知らせ: 期限の 30 日前・7 日前（候補）と、切れた時。送った印（noah_hand_mandate_notices）は、委任状と種類ごとに 1 行。
+ * 表がまだ無い時（migration を当てる前）は、ready() が false を返し、入口と画面は前と同じ形のまま動く。
+ */
+import { NOAH_EARN_CAPS, mandateNoticeWindowMs } from './noah-hand-caps.ts';
+import { NOAH_HANDS_LIMITS, handMonthsLater, type HandMandate } from './noah-hands.ts';
+import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
+
+/** 委任状の範囲のうち、範囲の行が持つ物。rootId は延ばす前の最初の委任状の ID（延ばしていない時は自分）。term は何期目か。months は 1 期の長さ。 */
+export type HandMandateScope = { workKinds: string[]; priceCapYen: number; rootId: string; term: number; months: number };
+/** 範囲の行がある委任状は scope を持つ。無い委任状（表を足す前に同意した物）は、仕事の種類と金額を見ない（前と同じ動き）。 */
+export type ScopedMandate = HandMandate & { scope?: HandMandateScope };
+
+export const NOAH_MANDATE_TERMS = Object.freeze({
+  /** 1 件の金額の上限の、初めの値（円。候補）。仕事を取ってくる Agent の決まりの表には無い数字で、この実装が置いた。変えるのは本人。 */
+  priceCapYenDefault: 100_000,
+  /** 範囲の外が続いた時に、範囲を広げる案を 1 つ出すまでの回数（候補）。 */
+  widenStreak: 3,
+  /** 1 回の見回りで知らせる委任状の数（候補）。 */
+  sweepRows: 50,
+});
+const DAY_MS = 86_400_000;
+
+/** 仕事の種類（売る型。lib/sky-gig-offers.ts）。委任状で選べるのは、この一覧の ID だけ。 */
+export const mandateWorkKinds = (): { id: string; label: string }[] => SKY_GIG_OFFERS.map((o) => ({ id: o.id, label: o.name }));
+
+/**
+ * 入口が受けた「仕事の種類」と「金額の上限」を確かめる。省いた時は、今ある種類の全部と、初めの値。
+ * 合わない時は null（種類は 1 つ以上・重なりなし・一覧に在る物だけ。金額は 1 円から、応募の引数の上限まで）。種類は、一覧の順に並べる。
+ */
+export function mandateScopeInput(workKinds: unknown, priceCapYen: unknown): Pick<HandMandateScope, 'workKinds' | 'priceCapYen'> | null {
+  const all = mandateWorkKinds().map((k) => k.id);
+  let kinds = all;
+  if (workKinds !== undefined) {
+    if (!Array.isArray(workKinds) || !workKinds.length || new Set(workKinds).size !== workKinds.length || !workKinds.every((k) => typeof k === 'string' && all.includes(k))) return null;
+    kinds = all.filter((id) => workKinds.includes(id));
+  }
+  const cap = priceCapYen === undefined ? NOAH_MANDATE_TERMS.priceCapYenDefault : priceCapYen;
+  if (!Number.isSafeInteger(cap) || (cap as number) < 1 || (cap as number) > NOAH_HANDS_LIMITS.priceMaxYen) return null;
+  return { workKinds: kinds, priceCapYen: cap as number };
+}
+
+/** 応募が、委任状の「仕事の種類」と「金額の上限」の中か。範囲の行が無い委任状は、見ない（true）。 */
+export function mandateCoversProposal(mandate: ScopedMandate, proposal: { offer: string; priceYen: number }): boolean {
+  const scope = mandate.scope;
+  return !scope || (scope.workKinds.includes(proposal.offer) && proposal.priceYen <= scope.priceCapYen);
+}
+
+/** 延ばせる時か（止めていない・範囲の行がある・期限の知らせが出る幅に入っている）。切れた後も、本人が 1 回押せば延びる。 */
+export function mandateRenewable(mandate: ScopedMandate, now: number): boolean {
+  return !!mandate.scope && mandate.revokedAt === null && mandate.expiresAt - now <= mandateNoticeWindowMs();
+}
+
+export type MandateNoticeKind = 'expired' | `soon-${number}`;
+/** 知らせの符号（components/noah-standing.tsx の standingCodeText が文にする）。 */
+export const mandateNoticeCode = (kind: MandateNoticeKind) => (kind === 'expired' ? 'hands:mandate-expired' : 'hands:mandate-soon');
+/** 同じ委任状・同じ種類の知らせは 1 回だけ（続けて任せるの知らせの表が、この鍵で 1 行にする）。 */
+export const mandateNoticeKey = (mandateId: string, kind: MandateNoticeKind) => `hands:mandate:${mandateId}:${kind}`;
+
+export const termsMissing = (error: unknown) => error instanceof Error && /no such table: noah_hand_mandate_(?:scopes|notices)/u.test(error.message);
+type Row = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
+function scopeOf(r: Row): HandMandateScope {
+  let kinds: unknown = [];
+  try { kinds = JSON.parse(str(r.work_kinds)); } catch { kinds = []; }
+  return {
+    workKinds: Array.isArray(kinds) ? kinds.filter((k): k is string => typeof k === 'string') : [],
+    priceCapYen: Number(r.price_cap_yen), rootId: str(r.root_id), term: Number(r.term), months: Number(r.months),
+  };
+}
+
+/** 範囲の行を足す文（委任状を足す文と、同じまとまりで流す）。その委任状が、今入った生きている行の時だけ入る。 */
+export function mandateScopeStatement(db: D1Database, input: { mandateId: string; scope: Pick<HandMandateScope, 'workKinds' | 'priceCapYen'>; months: number; now: number }): D1PreparedStatement {
+  return db.prepare(`INSERT INTO noah_hand_mandate_scopes (mandate_id, root_id, term, months, work_kinds, price_cap_yen, created_at)
+      SELECT id, id, 1, ?, ?, ?, ? FROM noah_mandates WHERE id = ? AND revoked_at IS NULL`)
+    .bind(input.months, JSON.stringify(input.scope.workKinds), input.scope.priceCapYen, input.now, input.mandateId);
+}
+
+/** 委任状に、範囲の行を付ける。表がまだ無い時は、付けずに返す（missing が true）。 */
+export async function attachMandateScopes<T extends HandMandate>(db: D1Database, mandates: T[]): Promise<{ mandates: (T & { scope?: HandMandateScope })[]; missing: boolean }> {
+  if (!mandates.length) return { mandates, missing: false };
+  try {
+    const rows = await db.prepare(`SELECT mandate_id, root_id, term, months, work_kinds, price_cap_yen FROM noah_hand_mandate_scopes WHERE mandate_id IN (${mandates.map(() => '?').join(', ')})`)
+      .bind(...mandates.map((m) => m.id)).all<Row>();
+    const byId = new Map((rows.results ?? []).map((r) => [str(r.mandate_id), scopeOf(r)]));
+    return { mandates: mandates.map((m) => (byId.has(m.id) ? { ...m, scope: byId.get(m.id)! } : m)), missing: false };
+  } catch (error) { if (termsMissing(error)) return { mandates, missing: true }; throw error; }
+}
+
+/**
+ * 延ばした結果。extended: 今回延びた。already: その委任状は、もう延ばしてある（2 回目。何も変えない）。early: まだ延ばせる幅に入っていない。
+ * text: 委任状の文の版が変わった。design: Agent の設計が変わった（どちらも、読み直して出し直す）。none: 延ばせる委任状が無い。
+ */
+export type MandateExtendOutcome = 'extended' | 'already' | 'early' | 'text' | 'design' | 'none';
+export type MandateDue = { mandateId: string; ownerId: string; agentId: string; expiresAt: number; kind: MandateNoticeKind };
+
+export type NoahHandTerms = ReturnType<typeof createNoahHandTerms>;
+export function createNoahHandTerms(deps: { db: D1Database }) {
+  const { db } = deps;
+  let known: boolean | null = null;
+  /** 範囲と知らせの表が、両方ある。 */
+  async function ready(): Promise<boolean> {
+    if (known !== null) return known;
+    try {
+      await db.prepare('SELECT 1 FROM noah_hand_mandate_scopes LIMIT 1').first();
+      await db.prepare('SELECT 1 FROM noah_hand_mandate_notices LIMIT 1').first();
+      known = true;
+    } catch (error) { if (!termsMissing(error)) throw error; known = false; }
+    return known;
+  }
+  const one = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args).first<Row>();
+
+  return {
+    ready,
+    scopeStatement: (input: Parameters<typeof mandateScopeStatement>[1]) => mandateScopeStatement(db, input),
+
+    /**
+     * 期限を 1 期ぶん延ばす。textVersion は今の委任状の文の版、designDigest は今の Agent の設計の digest。newId は、新しい委任状の ID。
+     * 条件は、範囲の行を足す 1 つの文の中でもう一度見る（生きている・幅に入っている・版と設計が同じ）。前の委任状を止めるのも、新しい委任状を足すのも、
+     * その行が今入った時だけ。同時に 2 回来ても、root_id と term の一意の索引で、2 つ目は入らない。
+     */
+    async extend(input: { ownerId: string; agentId: string; mandateId: string; newId: string; textVersion: string; designDigest: string; now: number }): Promise<MandateExtendOutcome> {
+      if (!await ready()) return 'none';
+      const read = () => one(`SELECT m.revoked_at, m.expires_at, m.text_version, m.design_digest, s.root_id, s.term, s.months
+          FROM noah_mandates m JOIN noah_hand_mandate_scopes s ON s.mandate_id = m.id WHERE m.id = ? AND m.owner_id = ? AND m.agent_id = ?`, input.mandateId, input.ownerId, input.agentId);
+      /** 次の期の委任状が、もう在る。 */
+      const succeeded = async (rootId: string, term: number) => !!await one(`SELECT 1 FROM noah_hand_mandate_scopes s JOIN noah_mandates n ON n.id = s.mandate_id
+          WHERE s.root_id = ? AND s.term = ? AND n.owner_id = ? AND n.agent_id = ?`, rootId, term + 1, input.ownerId, input.agentId);
+      const row = await read();
+      if (!row) return 'none';
+      const rootId = str(row.root_id), term = Number(row.term);
+      if (row.revoked_at !== null) return await succeeded(rootId, term) ? 'already' : 'none';
+      if (str(row.text_version) !== input.textVersion) return 'text';
+      if (str(row.design_digest) !== input.designDigest) return 'design';
+      const until = input.now + mandateNoticeWindowMs();
+      if (Number(row.expires_at) > until) return 'early';
+      // 切れる前に押した時は、今の期限から 1 期。切れた後に押した時は、押した時から 1 期。
+      const expiresAt = handMonthsLater(Math.max(input.now, Number(row.expires_at)), Number(row.months));
+      const made = 'EXISTS (SELECT 1 FROM noah_hand_mandate_scopes WHERE mandate_id = ?)';
+      const [scope] = await db.batch([
+        db.prepare(`INSERT INTO noah_hand_mandate_scopes (mandate_id, root_id, term, months, work_kinds, price_cap_yen, created_at)
+            SELECT ?, p.root_id, p.term + 1, p.months, p.work_kinds, p.price_cap_yen, ? FROM noah_hand_mandate_scopes p JOIN noah_mandates m ON m.id = p.mandate_id
+            WHERE p.mandate_id = ? AND m.owner_id = ? AND m.agent_id = ? AND m.revoked_at IS NULL AND m.expires_at <= ? AND m.text_version = ? AND m.design_digest = ?
+            ON CONFLICT DO NOTHING`).bind(input.newId, input.now, input.mandateId, input.ownerId, input.agentId, until, input.textVersion, input.designDigest),
+        db.prepare(`UPDATE noah_mandates SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL AND ${made}`).bind(input.now, input.mandateId, input.newId),
+        db.prepare(`INSERT INTO noah_mandates (id, owner_id, agent_id, design_digest, hands, level, destinations, future, sends_per_day, signups_per_month, mode, acks, text_version, agreed_at, expires_at, revoked_at)
+            SELECT ?, owner_id, agent_id, design_digest, hands, level, destinations, future, sends_per_day, signups_per_month, mode, acks, text_version, ?, ?, NULL
+            FROM noah_mandates WHERE id = ? AND ${made}`).bind(input.newId, input.now, expiresAt, input.mandateId, input.newId),
+      ]);
+      if (changes(scope) > 0) return 'extended';
+      // 同時に来た別の操作（延ばす・止める）が先に入った。今の様子を読み直して答える。
+      const after = await read();
+      return after && after.revoked_at !== null && await succeeded(rootId, term) ? 'already' : 'none';
+    },
+
+    /**
+     * 今、知らせる委任状（止めていない物だけ。期限の近い順）。1 つの委任状につき、いちばん急ぐ 1 種類だけを返す。
+     * 切れた → expired。切れる前 → 候補の日数（7 日・30 日）のうち、もう過ぎた一番短い物。同意した時にもう幅の中だった日数は、知らせない。
+     */
+    async due(now: number, limit: number = NOAH_MANDATE_TERMS.sweepRows): Promise<MandateDue[]> {
+      if (!await ready()) return [];
+      const days = [...NOAH_EARN_CAPS.mandateNoticeDays].sort((a, b) => a - b);
+      const whens = days.map(() => 'WHEN m.expires_at <= ? AND m.agreed_at < m.expires_at - ? THEN ?').join(' ');
+      const rows = await db.prepare(`SELECT d.id, d.owner_id, d.agent_id, d.expires_at, d.kind FROM (
+            SELECT m.id, m.owner_id, m.agent_id, m.expires_at, CASE WHEN m.expires_at <= ? THEN 'expired' ${whens} END AS kind
+            FROM noah_mandates m WHERE m.revoked_at IS NULL AND m.expires_at <= ?) d
+          WHERE d.kind IS NOT NULL AND NOT EXISTS (SELECT 1 FROM noah_hand_mandate_notices n WHERE n.mandate_id = d.id AND n.kind = d.kind)
+          ORDER BY d.expires_at, d.id LIMIT ?`)
+        .bind(now, ...days.flatMap((d) => [now + d * DAY_MS, d * DAY_MS, `soon-${d}`]), now + mandateNoticeWindowMs(), limit).all<Row>();
+      return (rows.results ?? []).map((r) => ({ mandateId: str(r.id), ownerId: str(r.owner_id), agentId: str(r.agent_id), expiresAt: Number(r.expires_at), kind: str(r.kind) as MandateNoticeKind }));
+    },
+
+    /** 知らせた印を置く。より遠い日数の知らせも、済んだ事にする（7 日前を知らせた後に、30 日前を知らせない）。 */
+    async mark(mandateId: string, kind: MandateNoticeKind, now: number): Promise<void> {
+      const reach = kind === 'expired' ? 0 : Number(kind.slice('soon-'.length));
+      const kinds: string[] = [kind, ...NOAH_EARN_CAPS.mandateNoticeDays.filter((d) => d > reach).map((d) => `soon-${d}`)];
+      await db.batch(kinds.map((k) => db.prepare('INSERT INTO noah_hand_mandate_notices (mandate_id, kind, sent_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(mandateId, k, now)));
+    },
+  };
+}
+
+/**
+ * 知らせが、続けて任せるの知らせの表（noah_standing_messages）に入ったか。
+ * true: 入っている。null: その Agent は続けて任せていない（知らせる先が無い）。false: 入っていない（次の見回りでもう一度入れる）。
+ */
+export async function mandateNoticeDelivered(db: D1Database, ownerId: string, agentId: string, dedupeKey: string): Promise<boolean | null> {
+  if (await db.prepare('SELECT 1 FROM noah_standing_messages WHERE owner_id = ? AND agent_id = ? AND dedupe_key = ?').bind(ownerId, agentId, dedupeKey).first()) return true;
+  return await db.prepare('SELECT 1 FROM noah_standing_agents WHERE owner_id = ? AND agent_id = ?').bind(ownerId, agentId).first() ? false : null;
+}
+
+/**
+ * 期限の知らせの見回り。知らせを入れ、表に入った事を確かめてから、送った印を置く。
+ * 途中で止まった時・入れられなかった時は、印を置かない（次の見回りで、もう一度入れる。同じ鍵の知らせは 1 行にしかならない）。
+ * notice は、続けて任せるの知らせを足す関数（lib/noah-standing-engine.ts の handNotice）。delivered は、上の mandateNoticeDelivered。
+ * 返すのは、今回、新しく印を置いた数。
+ */
+export async function sweepMandateNotices(deps: {
+  terms: Pick<NoahHandTerms, 'due' | 'mark'>;
+  notice: (ownerId: string, agentId: string, code: string, dedupeKey: string) => Promise<unknown>;
+  delivered: (ownerId: string, agentId: string, dedupeKey: string) => Promise<boolean | null>;
+  now: () => number;
+}): Promise<number> {
+  let marked = 0;
+  for (const due of await deps.terms.due(deps.now())) {
+    try {
+      const key = mandateNoticeKey(due.mandateId, due.kind);
+      await deps.notice(due.ownerId, due.agentId, mandateNoticeCode(due.kind), key);
+      if (await deps.delivered(due.ownerId, due.agentId, key) === false) continue;
+      await deps.terms.mark(due.mandateId, due.kind, deps.now());
+      marked += 1;
+    } catch { /* 次の見回りで、もう一度。 */ }
+  }
+  return marked;
+}

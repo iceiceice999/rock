@@ -1,0 +1,417 @@
+// 委任状の範囲と期限（W-noah-job-fetch-16）。範囲は 5 つ: Agent・売り場・仕事の種類・金額の上限・期限。
+// 手元の記憶の中の D1 だけ。実在の売り場への送信は 0（実行する役は、全部この中の偽物か、箱へ入れるだけの物）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { handsFixture, handLine, reply, proposal, OWNER, OTHER, AGENT, PLAN_H, MIN, HOUR, DAY } from './fixtures/noah/hands.mjs';
+import { NOAH_EARN_CAPS } from '../lib/noah-hand-caps.ts';
+import {
+  NOAH_MANDATE_TERMS, createNoahHandTerms, mandateCoversProposal, mandateNoticeDelivered, mandateRenewable, mandateScopeInput, mandateScopeStatement, mandateWorkKinds, sweepMandateNotices,
+} from '../lib/noah-hand-terms.ts';
+import { handGate, handGateFailures } from '../lib/noah-hand-gate.ts';
+import { noahHandRule } from '../lib/noah-hands-rule.ts';
+import { NOAH_HANDS_LIMITS, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, handDesignDigest, handMonthsLater, sha256 } from '../lib/noah-hands.ts';
+import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDeviceApi, createNoahHandDispatchStore, createProposalDispatchExecutor, newHandDeviceKey } from '../lib/noah-hands-dispatch.ts';
+import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
+import { SKY_GIG_OFFERS } from '../lib/sky-gig-offers.ts';
+import { noahSnsCipher } from '../lib/noah-sns-accounts.ts';
+import { noahTranslate } from '../lib/noah-i18n.ts';
+import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
+
+/** 文字と数を、小さい順に並べる。 */
+const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+const TODAY = '2026-12-14', ORIGIN = 'https://noah.test';
+const read = (name) => readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8');
+const DDL95 = read('0095_noah_hand_dispatches.sql'), DDL103 = read('0103_noah_hand_applications.sql');
+const ACK = [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }];
+const KINDS = SKY_GIG_OFFERS.map((o) => o.id);
+const SEND = (posting = 'coconala_100', extra) => handLine('earn.proposal.send', proposal(posting, extra));
+const destination = (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : null);
+
+function fixture(t, { scopes = true, ...options } = {}) {
+  const f = handsFixture(t, { rule: (hand, id) => noahHandRule(hand, id, TODAY), destination, ...options });
+  for (const ddl of scopes ? [DDL95, DDL103] : [DDL95]) { f.sql.exec(ddl); f.sql.exec(ddl); }
+  const terms = createNoahHandTerms({ db: f.db });
+  /** 範囲の行つきの委任状を、保存の口で直に置く（期限を日で決めたい時）。 */
+  async function agree({ agentId = AGENT, owner = OWNER, workKinds = KINDS, priceCapYen = 100_000, months = 12, expiresAt, mode = 'auto', acks = ACK, textVersion = NOAH_MANDATE_TEXT_VERSION, scope = true, sendsPerDay = 30 } = {}) {
+    const id = f.uuid(), now = f.time();
+    const plan = f.agents.get(`${owner}:${agentId}`)?.plan ?? PLAN_H;
+    await f.handsStore.agree({
+      id, ownerId: owner, agentId, designDigest: await handDesignDigest(plan), hands: ['earn.sources.read', 'earn.proposal.send'], level: 'none', destinations: ['coconala-requests', 'crowdworks-jobs'], future: 'auto',
+      sendsPerDay, signupsPerMonth: 5, mode, acks, textVersion, agreedAt: now, expiresAt: expiresAt ?? handMonthsLater(now, months),
+    }, scope ? [mandateScopeStatement(f.db, { mandateId: id, scope: { workKinds, priceCapYen }, months, now })] : []);
+    return id;
+  }
+  const readAll = (ids, source = 'coconala-requests') => f.handsStore.putPostings({ ownerId: OWNER, agentId: AGENT, source, now: f.time(), postings: ids.map((posting) => ({ posting, propose: true, floorYen: 3000 })) });
+  const sends = () => f.rows('noah_hand_calls', "hand = 'earn.proposal.send'").map((r) => [r.target_key, r.decision, r.reason, r.state]);
+  const sweep = (notice = f.engine.handNotice) => sweepMandateNotices({ terms: createNoahHandTerms({ db: f.db }), notice, delivered: (o, a, k) => mandateNoticeDelivered(f.db, o, a, k), now: f.time });
+  const notices = (where = "code LIKE 'hands:mandate-%'") => f.rows('noah_standing_messages', where).map((m) => m.code);
+  return { ...f, terms, agree, readAll, sends, sweep, notices };
+}
+async function api(f, { owner = OWNER, deps = {} } = {}) {
+  const handle = createNoahHandsApi({
+    open: true, authenticate: async () => owner, store: f.handsStore, isOperator: async () => false, now: f.time, uuid: f.uuid, destinations: () => [],
+    agents: { get: async (o, id) => { const record = f.agents.get(`${o}:${id}`); return record ? { plan: record.plan } : null; } },
+    rule: (hand, id) => noahHandRule(hand, id, TODAY), terms: createNoahHandTerms({ db: f.db }), ...deps,
+  });
+  const scope = await ownerScopeFor(owner);
+  return {
+    get: async (agentId = AGENT) => (await handle(new Request(`${ORIGIN}/api/noah/hands?agentId=${agentId}`))).json(),
+    post: async (body) => { const r = await handle(new Request(`${ORIGIN}/api/noah/hands`, { method: 'POST', body: JSON.stringify(body), headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope } })); return { status: r.status, body: await r.json() }; },
+  };
+}
+const agreeBody = (over = {}) => ({
+  action: 'mandate.agree', agentId: AGENT, hands: ['earn.sources.read', 'earn.proposal.send'], level: 'none', destinations: ['coconala-requests', 'crowdworks-jobs'], future: 'auto',
+  sendsPerDay: 10, signupsPerMonth: 5, months: 12, mode: 'auto', acks: ['coconala-requests'], textVersion: NOAH_MANDATE_TEXT_VERSION, ...over,
+});
+
+// ---------------- 範囲: 仕事の種類と、1 件の金額の上限 ----------------
+void test('範囲の入力: 省くと、今ある種類の全部と、金額の上限の初めの値（候補）。合わない物は受けない', () => {
+  assert.deepEqual(mandateWorkKinds().map((k) => k.id), KINDS);
+  assert.ok(mandateWorkKinds().every((k) => k.label.length > 0));
+  assert.deepEqual(mandateScopeInput(undefined, undefined), { workKinds: KINDS, priceCapYen: NOAH_MANDATE_TERMS.priceCapYenDefault });
+  // 種類は、一覧の順に並べ直す。
+  assert.deepEqual(mandateScopeInput([KINDS[3], KINDS[0]], 5000), { workKinds: [KINDS[0], KINDS[3]], priceCapYen: 5000 });
+  for (const kinds of [[], ['nothing'], [KINDS[0], KINDS[0]], 'all', [1], null, [KINDS[0], 'bank.transfer']]) assert.equal(mandateScopeInput(kinds, 5000), null, JSON.stringify(kinds));
+  for (const cap of [0, -1, 1.5, '5000', null, NOAH_HANDS_LIMITS.priceMaxYen + 1, Number.NaN]) assert.equal(mandateScopeInput([KINDS[0]], cap), null, String(cap));
+  assert.deepEqual(mandateScopeInput([KINDS[0]], NOAH_HANDS_LIMITS.priceMaxYen)?.priceCapYen, NOAH_HANDS_LIMITS.priceMaxYen);
+  // 範囲の行が無い委任状（表を足す前に同意した物）は、種類と金額を見ない。
+  assert.equal(mandateCoversProposal({}, { offer: 'x', priceYen: 9e9 }), true);
+  const scope = { workKinds: ['csv-cleanup'], priceCapYen: 5000 };
+  assert.equal(mandateCoversProposal({ scope }, { offer: 'csv-cleanup', priceYen: 5000 }), true);
+  assert.equal(mandateCoversProposal({ scope }, { offer: 'csv-cleanup', priceYen: 5001 }), false);
+  assert.equal(mandateCoversProposal({ scope }, { offer: 'slides', priceYen: 100 }), false);
+});
+
+void test('入口: 範囲の表がある時は scope が届き、同意は仕事の種類と金額の上限を、委任状と同じまとまりで置く', async (t) => {
+  const f = fixture(t), a = await api(f);
+  const empty = await a.get();
+  assert.deepEqual(empty.scope, { workKinds: mandateWorkKinds(), priceCapYenDefault: 100_000, priceCapYenMax: 10_000_000, noticeDays: [30, 7], firstDays: 7, firstPerDay: 1, widen: false });
+  // 省いた時は、全部の種類と、初めの値。
+  const first = await a.post(agreeBody());
+  assert.equal(first.status, 200);
+  const [m] = first.body.mandates;
+  assert.deepEqual([m.workKinds, m.priceCapYen, m.term, m.renewable], [KINDS, 100_000, 1, false]);
+  assert.deepEqual(f.rows('noah_hand_mandate_scopes').map((r) => [r.mandate_id, r.root_id, r.term, r.months, r.price_cap_yen]), [[m.id, m.id, 1, 12, 100_000]]);
+  // 選んだ時は、そのとおり。前の委任状は止まり、範囲の行は消えずに残る。
+  const second = await a.post(agreeBody({ workKinds: ['csv-cleanup', 'sheet-automation'], priceCapYen: 8000, months: 3 }));
+  const live = second.body.mandates.find((x) => x.revokedAt === null);
+  assert.deepEqual([live.workKinds, live.priceCapYen, live.term], [['sheet-automation', 'csv-cleanup'], 8000, 1]);
+  assert.deepEqual([f.count('noah_mandates'), f.count('noah_mandates', 'revoked_at IS NULL'), f.count('noah_hand_mandate_scopes')], [2, 1, 2]);
+  assert.equal(f.rows('noah_hand_mandate_scopes', 'mandate_id = ?', live.id)[0].months, 3);
+  // 合わない範囲は 400 で、委任状も置かない（範囲の無い委任状を作る道は無い）。
+  for (const over of [{ workKinds: [] }, { workKinds: ['nothing'] }, { priceCapYen: 0 }, { priceCapYen: 10_000_001 }, { workKinds: 'all' }, { scope: 1 }]) assert.equal((await a.post(agreeBody(over))).status, 400, JSON.stringify(over));
+  assert.equal(f.count('noah_mandates'), 2);
+  // 別の人には、範囲も委任状も見えない。
+  assert.deepEqual((await (await api(f, { owner: OTHER })).get()).mandates, []);
+});
+
+void test('門: 仕事の種類の外・金額の上限の外は out_of_scope で、送らない。範囲の中は、初めての売り場でも聞かずに進む', async (t) => {
+  const f = fixture(t);
+  await f.entrust(); await f.agree({ workKinds: ['csv-cleanup'], priceCapYen: 5000 });
+  await f.readAll(['coconala_100', 'coconala_101', 'coconala_102']); await f.readAll(['crowdworks_1'], 'crowdworks-jobs');
+  await f.round(reply(SEND('coconala_100', { offer: 'slides' }), SEND('coconala_101', { priceYen: 5001 }), SEND('coconala_102', { priceYen: 5000 })));
+  assert.deepEqual(f.sends(), [['coconala_100', 'skip', 'out_of_scope', 'skipped'], ['coconala_101', 'skip', 'out_of_scope', 'skipped'], ['coconala_102', 'run', null, 'sent']]);
+  // 範囲の外の応募は、鍵も取らない。聞かない（進め方が auto）。知らせも待ちも 0。
+  assert.deepEqual(f.rows('noah_hand_applications').map((r) => r.posting), ['102']);
+  assert.equal(f.count('noah_standing_messages', "code = 'hands:ask'"), 0);
+  // 初めての売り場でも、範囲の中なら待たない（受入 14）。
+  await f.round(reply(handLine('earn.proposal.send', proposal('crowdworks_1', { source: 'crowdworks-jobs' }))));
+  assert.deepEqual(f.sends().at(-1), ['crowdworks_1', 'run', null, 'sent']);
+  assert.equal(f.calls.filter((c) => c.hand === 'earn.proposal.send').length, 2);
+  // 進め方が「範囲の外の時だけ聞く」の時は、動かさずに 1 回だけ知らせる。
+  const g = fixture(t);
+  await g.entrust(); await g.agree({ workKinds: ['csv-cleanup'], priceCapYen: 5000, mode: 'confirm' }); await g.readAll(['coconala_100', 'coconala_101']);
+  for (let i = 0; i < 2; i += 1) await g.round(reply(SEND('coconala_100', { offer: 'slides' }), SEND('coconala_101', { priceYen: 9000 })));
+  assert.deepEqual(g.sends().map((r) => r.slice(1)), Array.from({ length: 4 }, () => ['ask', 'out_of_scope', 'skipped']));
+  assert.deepEqual([g.count('noah_standing_messages', "code = 'hands:ask'"), g.calls.length], [1, 0]);
+});
+
+void test('範囲の外が 3 回続いたら、範囲を広げる案を 1 つ出す。範囲の中の手が 1 つ入れば、消える', async (t) => {
+  const f = fixture(t), a = await api(f);
+  await f.entrust(); await f.agree({ workKinds: ['csv-cleanup'], priceCapYen: 5000 });
+  await f.readAll(['coconala_100', 'coconala_101', 'coconala_102', 'coconala_103']);
+  await f.round(reply(SEND('coconala_100', { priceYen: 6000 }), SEND('coconala_101', { priceYen: 6000 })));
+  assert.equal((await a.get()).scope.widen, false);
+  await f.round(reply(SEND('coconala_102', { priceYen: 6000 })));
+  assert.equal(NOAH_MANDATE_TERMS.widenStreak, 3);
+  assert.equal((await a.get()).scope.widen, true);
+  await f.round(reply(SEND('coconala_103')));
+  assert.equal((await a.get()).scope.widen, false);
+});
+
+// ---------------- 期限 ----------------
+void test('期限が切れた後の送信は 0 件: 新しい手は動かず、箱で待っていた応募も、端末にも本人の一覧にも出ない', async (t) => {
+  const box = {};
+  const f = fixture(t, { executors: { 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) } });
+  const cipher = noahSnsCipher('cd'.repeat(32), NOAH_HAND_DISPATCH_CIPHER_INFO);
+  const store = createNoahHandDispatchStore({ db: f.db });
+  box.execute = createProposalDispatchExecutor({ store, cipher });
+  const key = newHandDeviceKey();
+  await store.addDevice({ id: f.uuid(), ownerId: OWNER, name: 'Mac', keySha256: await sha256(key), now: f.time() });
+  const device = createNoahHandDeviceApi({ open: true, store, cipher, now: f.time, enqueue: f.engine.enqueue, harm: async () => undefined });
+  const take = async () => (await (await device(new Request(`${ORIGIN}/api/noah/hands/device`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: '{"action":"take"}' }))).json()).job;
+  await f.entrust(); await f.agree({ expiresAt: f.time() + 2 * HOUR });
+  await f.readAll(['coconala_100', 'coconala_101']);
+  await f.round(reply(SEND('coconala_100')));
+  assert.deepEqual(f.sends(), [['coconala_100', 'run', null, 'claimed']]);
+  // 期限の 1 ms 前までは、渡る。期限を過ぎたら、渡らない（渡す文が、委任状の期限をもう一度見る）。
+  f.advance(2 * HOUR);
+  assert.equal(await take(), null);
+  assert.deepEqual(f.rows('noah_hand_dispatches').map((r) => [r.state, r.payload_cipher]), [['expired', null]]);
+  assert.deepEqual(f.sends(), [['coconala_100', 'run', null, 'failed']]);
+  assert.deepEqual(await store.ownerWaiting(OWNER, AGENT, f.time()), []);
+  // 期限の後の回: Agent が応募を書いても、手は 1 つも動かない。
+  await f.round(reply(SEND('coconala_101')));
+  assert.equal(f.rows('noah_hand_dispatches').length, 1);
+  assert.equal(f.sends().filter((r) => r[3] === 'claimed' || r[3] === 'sent').length, 0);
+  // 門も、期限ちょうどから expired。
+  const mandate = await f.handsStore.mandate(OWNER, AGENT);
+  const input = (now) => ({ now, open: true, bound: true, ownerId: OWNER, hand: 'earn.sources.read', args: { source: 'coconala-requests' }, destination: 'coconala-requests', target: null, level: 'none', known: true, design: { hands: ['earn.sources.read'], digest: mandate.designDigest }, mandate, rule: 'allowed', brakes: [], previous: null, today: TODAY, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 } });
+  assert.deepEqual(handGate(input(mandate.expiresAt - 1)), { decision: 'run', reason: null });
+  assert.deepEqual(handGateFailures(input(mandate.expiresAt)).failures, ['expired']);
+});
+
+void test('期限の知らせ: 30 日前と 7 日前に 1 回ずつ。切れた時に 1 回。何回見回っても、増えない', async (t) => {
+  const f = fixture(t);
+  await f.entrust();
+  const id = await f.agree({ months: 12 });
+  const expires = f.rows('noah_mandates')[0].expires_at;
+  const at = async (ms) => { f.set(ms); const marked = await f.sweep(); await f.sweep(); return marked; };
+  assert.equal(await at(f.time()), 0);
+  assert.equal(await at(expires - 30 * DAY - 1), 0);
+  assert.equal(await at(expires - 30 * DAY), 1);
+  assert.deepEqual(f.notices(), ['hands:mandate-soon']);
+  assert.equal(await at(expires - 20 * DAY), 0);
+  assert.equal(await at(expires - 7 * DAY - 1), 0);
+  assert.equal(await at(expires - 7 * DAY), 1);
+  assert.deepEqual(f.notices(), ['hands:mandate-soon', 'hands:mandate-soon']);
+  assert.equal(await at(expires - 1), 0);
+  assert.equal(await at(expires), 1);
+  for (let i = 0; i < 3; i += 1) assert.equal(await at(expires + i * DAY), 0);
+  assert.deepEqual(f.notices().toSorted(order), ['hands:mandate-expired', 'hands:mandate-soon', 'hands:mandate-soon']);
+  assert.deepEqual(f.rows('noah_hand_mandate_notices').map((r) => [r.mandate_id, r.kind]).toSorted((x, y) => (x[1] < y[1] ? -1 : 1)), [[id, 'expired'], [id, 'soon-30'], [id, 'soon-7']]);
+  // 知らせの行に、文は置かない（符号だけ）。画面は、符号から文を作る。
+  assert.ok(f.rows('noah_standing_messages', "code LIKE 'hands:mandate-%'").every((m) => m.content_cipher === null && m.kind === 'notice'));
+  const screen = readFileSync(new URL('../components/noah-standing.tsx', import.meta.url), 'utf8');
+  for (const code of ['hands:mandate-soon', 'hands:mandate-expired']) {
+    const text = new RegExp(`case '${code}': return '([^']+)';`).exec(screen)?.[1] ?? '';
+    assert.match(text, /期限を延ばす/, code);
+    assert.notEqual(noahTranslate('en', text), text, `辞書に無い: ${text}`);
+  }
+  assert.deepEqual([...NOAH_EARN_CAPS.mandateNoticeDays], [30, 7]);
+});
+
+void test('期限の知らせ: 遅れて見回った時は、いちばん急ぐ 1 つだけ。同意した時にもう幅の中だった日数は、知らせない。止めた委任状は知らせない', async (t) => {
+  // 見回りを始めたのが、期限の 5 日前: 7 日前の知らせだけ。30 日前の知らせは、後からも出ない。
+  const f = fixture(t);
+  await f.entrust(); await f.agree({ months: 12 });
+  const expires = f.rows('noah_mandates')[0].expires_at;
+  f.set(expires - 5 * DAY);
+  assert.equal(await f.sweep(), 1); assert.equal(await f.sweep(), 0);
+  assert.deepEqual(f.rows('noah_hand_mandate_notices').map((r) => r.kind).toSorted(order), ['soon-30', 'soon-7']);
+  assert.deepEqual(f.notices(), ['hands:mandate-soon']);
+  // 期限が 1 か月の委任状: 同意した時に、もう 30 日の幅の中の時は、30 日前を知らせない（7 日前と、切れた時だけ）。
+  const g = fixture(t);
+  await g.entrust(); await g.agree({ expiresAt: g.time() + 20 * DAY });
+  const end = g.rows('noah_mandates')[0].expires_at;
+  assert.equal(await g.sweep(), 0);
+  g.set(end - 7 * DAY); assert.equal(await g.sweep(), 1);
+  g.set(end + MIN); assert.equal(await g.sweep(), 1); assert.equal(await g.sweep(), 0);
+  assert.deepEqual(g.notices().toSorted(order), ['hands:mandate-expired', 'hands:mandate-soon']);
+  // 本人が止めた委任状は、切れても知らせない。
+  const h = fixture(t);
+  await h.entrust(); await h.agree({ expiresAt: h.time() + 2 * DAY });
+  await h.handsStore.revoke(OWNER, AGENT, h.time());
+  h.advance(3 * DAY);
+  assert.equal(await h.sweep(), 0);
+  assert.deepEqual(h.notices(), []);
+});
+
+void test('期限の知らせを失わない: 入れられなかった時は印を置かず、次の見回りで 1 回だけ入る。続けて任せていない Agent は、くり返さない', async (t) => {
+  const f = fixture(t);
+  await f.entrust(); await f.agree({ expiresAt: f.time() + 2 * DAY });
+  f.advance(3 * DAY);
+  // 知らせの口が、何も入れずに戻った・誤りで落ちた。
+  assert.equal(await f.sweep(async () => undefined), 0);
+  assert.equal(await f.sweep(async () => { throw new Error('down'); }), 0);
+  assert.deepEqual([f.notices().length, f.count('noah_hand_mandate_notices')], [0, 0]);
+  assert.equal(await f.sweep(), 1);
+  // 知らせを入れた後、印を置く前に止まった形: 次の見回りは、もう一度入れるが、同じ鍵なので 1 行のまま。
+  const g = fixture(t);
+  await g.entrust(); const id = await g.agree({ expiresAt: g.time() + 2 * DAY });
+  g.advance(3 * DAY);
+  await g.engine.handNotice(OWNER, AGENT, 'hands:mandate-expired', `hands:mandate:${id}:expired`);
+  assert.equal(await g.sweep(), 1); assert.equal(await g.sweep(), 0);
+  assert.deepEqual(g.notices(), ['hands:mandate-expired']);
+  // 続けて任せていない Agent（知らせる先が無い）は、印だけ置いて、次からは見ない。
+  const h = fixture(t);
+  await h.agree({ expiresAt: h.time() + 2 * DAY });
+  h.advance(3 * DAY);
+  assert.equal(await h.sweep(), 1); assert.equal(await h.sweep(), 0);
+  assert.deepEqual([h.notices().length, h.count('noah_hand_mandate_notices')], [0, 3]);
+});
+
+void test('千人の時: 期限が切れた委任状が 120 あっても、見回りをくり返すと、全員に 1 回ずつ届く', async (t) => {
+  const f = fixture(t);
+  const owners = Array.from({ length: 120 }, (_, i) => `owner-${String(i).padStart(3, '0')}`);
+  for (const owner of owners) {
+    f.agents.set(`${owner}:${AGENT}`, { name: '鳩', revision: 1, plan: PLAN_H });
+    await f.entrust({ owner });
+    await f.agree({ owner, expiresAt: f.time() + DAY });
+  }
+  f.advance(2 * DAY);
+  const rounds = [];
+  for (let i = 0; i < 5; i += 1) rounds.push(await f.sweep());
+  assert.deepEqual(rounds, [50, 50, 20, 0, 0]);
+  const got = f.rows('noah_standing_messages', "code = 'hands:mandate-expired'").map((m) => m.owner_id).toSorted(order);
+  assert.deepEqual(got, owners);
+});
+
+// ---------------- 延ばす ----------------
+void test('延ばす: 期限の知らせが出る幅に入ってから、1 回押すと 1 期ぶん延びる。同じ委任状に 2 回押しても、延びるのは 1 回分', async (t) => {
+  const f = fixture(t), a = await api(f);
+  await f.entrust();
+  const first = (await a.post(agreeBody({ months: 12, workKinds: ['csv-cleanup'], priceCapYen: 7000 }))).body.mandates[0];
+  // まだ幅に入っていない間は、延ばせない（何も変わらない）。
+  assert.equal(mandateRenewable({ ...first, scope: {} }, f.time()), false);
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: first.id })).status, 409);
+  f.set(first.expiresAt - 30 * DAY - 1);
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: first.id })).status, 409);
+  assert.equal(f.count('noah_mandates'), 1);
+  // 幅に入った。画面に「延ばせる」と出る。
+  f.set(first.expiresAt - 30 * DAY);
+  assert.equal((await a.get()).mandates[0].renewable, true);
+  const done = await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: first.id });
+  assert.equal(done.status, 200);
+  const live = done.body.mandates.find((m) => m.revokedAt === null);
+  assert.equal(live.expiresAt, handMonthsLater(first.expiresAt, 12));
+  assert.deepEqual([live.workKinds, live.priceCapYen, live.term, live.renewable, live.hands, live.acks], [['csv-cleanup'], 7000, 2, false, first.hands, first.acks]);
+  assert.notEqual(live.id, first.id);
+  assert.deepEqual(f.rows('noah_hand_mandate_scopes', 'mandate_id = ?', live.id).map((r) => [r.root_id, r.term, r.months]), [[first.id, 2, 12]]);
+  // 同じ委任状に、もう 1 回押す（2 つのタブ・押し直し・遅れて届いた 2 回目）: 何も変わらない。
+  for (let i = 0; i < 3; i += 1) {
+    const again = await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: first.id });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.mandates.find((m) => m.revokedAt === null).expiresAt, live.expiresAt);
+  }
+  assert.deepEqual([f.count('noah_mandates'), f.count('noah_mandates', 'revoked_at IS NULL'), f.count('noah_hand_mandate_scopes')], [2, 1, 2]);
+  // 延ばしたばかりの委任状は、まだ延ばせない（続けて押しても、2 期ぶんは延びない）。
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: live.id })).status, 409);
+  // 延ばした後の委任状で、手は動く。
+  await f.readAll(['coconala_100']);
+  await f.round(reply(SEND('coconala_100', { dueOn: '2028-12-31' })));
+  assert.deepEqual(f.sends().at(-1), ['coconala_100', 'run', null, 'sent']);
+});
+
+void test('延ばす: 同時に 2 回押しても、新しい委任状は 1 つ', async (t) => {
+  const f = fixture(t);
+  await f.entrust();
+  const id = await f.agree({ expiresAt: f.time() + 10 * DAY, months: 6 });
+  const digest = f.rows('noah_mandates')[0].design_digest;
+  const press = () => createNoahHandTerms({ db: f.db }).extend({ ownerId: OWNER, agentId: AGENT, mandateId: id, newId: f.uuid(), textVersion: NOAH_MANDATE_TEXT_VERSION, designDigest: digest, now: f.time() });
+  const outcomes = await Promise.all([press(), press(), press()]);
+  assert.deepEqual(outcomes.toSorted(order), ['already', 'already', 'extended']);
+  assert.deepEqual([f.count('noah_mandates'), f.count('noah_mandates', 'revoked_at IS NULL'), f.count('noah_hand_mandate_scopes')], [2, 1, 2]);
+  // 範囲の表の守り: 同じ期の 2 行目は入らない。書き換え・削除はできない。
+  const live = f.rows('noah_mandates', 'revoked_at IS NULL')[0];
+  assert.equal(live.expires_at, handMonthsLater(f.time() + 10 * DAY, 6));
+  const dup = (verb) => f.sql.prepare(`${verb} INTO noah_hand_mandate_scopes (mandate_id, root_id, term, months, work_kinds, price_cap_yen, created_at) VALUES (?, ?, 2, 6, '["x"]', 1, 1)`).run(f.uuid(), id);
+  for (const verb of ['INSERT', 'INSERT OR REPLACE', 'REPLACE']) assert.equal(Number(dup(verb).changes), 0, verb);
+  assert.throws(() => f.sql.exec('UPDATE noah_hand_mandate_scopes SET price_cap_yen = 9'), /append-only/);
+  assert.throws(() => f.sql.exec('DELETE FROM noah_hand_mandate_scopes'), /append-only/);
+  assert.throws(() => f.sql.prepare("INSERT OR REPLACE INTO noah_hand_mandate_scopes (mandate_id, root_id, term, months, work_kinds, price_cap_yen, created_at) VALUES (?, ?, 1, 6, '[\"x\"]', 1, 1)").run(id, id), /cannot be replaced/);
+  assert.deepEqual(f.rows('noah_hand_mandate_scopes').map((r) => r.term).toSorted(order), [1, 2]);
+});
+
+void test('延ばす: 切れた後に押した時は、押した時から 1 期。止めた委任状・別の人・範囲の無い委任状・設計や文が変わった委任状は、延びない', async (t) => {
+  const f = fixture(t), a = await api(f);
+  await f.entrust();
+  const id = await f.agree({ expiresAt: f.time() + DAY, months: 2 });
+  f.advance(40 * DAY);
+  assert.equal((await a.get()).mandates[0].renewable, true);
+  // 別の人は、あるか無いかも分からない。
+  assert.equal((await (await api(f, { owner: OTHER })).post({ action: 'mandate.extend', agentId: AGENT, mandateId: id })).status, 404);
+  for (const mandateId of ['22222222-2222-4222-8222-222222222222', 'x', null]) assert.ok([400, 404].includes((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId })).status));
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: id, months: 12 })).status, 400);
+  const done = await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: id });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.mandates.find((m) => m.revokedAt === null).expiresAt, handMonthsLater(f.time(), 2));
+  // 本人が止めた委任状は、延ばせない（止めた後に、押し直しの 2 回目が届いても、生き返らない）。
+  const live = done.body.mandates.find((m) => m.revokedAt === null).id;
+  f.advance(50 * DAY);
+  await f.handsStore.revoke(OWNER, AGENT, f.time());
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: live })).status, 404);
+  assert.equal(f.count('noah_mandates', 'revoked_at IS NULL'), 0);
+  // 範囲の行が無い委任状（表を足す前に同意した物）は、延ばさずに、出し直してもらう。
+  const old = await f.agree({ expiresAt: f.time() + DAY, scope: false });
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: old })).status, 404);
+  // 文の版が変わった委任状・設計が変わった委任状は、読み直して出し直す（409）。
+  const stale = await f.agree({ expiresAt: f.time() + DAY, textVersion: 'noah-mandate/old' });
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: stale })).status, 409);
+  const kept = await f.agree({ expiresAt: f.time() + DAY });
+  f.agents.set(`${OWNER}:${AGENT}`, { name: '鳩', revision: 2, plan: { ...PLAN_H, summary: '別の設計' } });
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: kept })).status, 409);
+  assert.equal(f.rows('noah_mandates', 'revoked_at IS NULL')[0].id, kept);
+  // 自分の物でない Agent は 404。
+  assert.equal((await a.post({ action: 'mandate.extend', agentId: '22222222-2222-4222-8222-222222222222', mandateId: kept })).status, 404);
+});
+
+void test('延ばした時: 箱で待っていた応募は、延ばした委任状の下で続く。止めた時・出し直した時は、続かない', async (t) => {
+  const cipher = noahSnsCipher('cd'.repeat(32), NOAH_HAND_DISPATCH_CIPHER_INFO);
+  const setup = async () => {
+    const box = {};
+    const f = fixture(t, { executors: { 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) } });
+    const store = createNoahHandDispatchStore({ db: f.db });
+    box.execute = createProposalDispatchExecutor({ store, cipher });
+    const key = newHandDeviceKey();
+    await store.addDevice({ id: f.uuid(), ownerId: OWNER, name: 'Mac', keySha256: await sha256(key), now: f.time() });
+    const device = createNoahHandDeviceApi({ open: true, store, cipher, now: f.time, enqueue: f.engine.enqueue, harm: async () => undefined });
+    const take = async () => (await (await device(new Request(`${ORIGIN}/api/noah/hands/device`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: '{"action":"take"}' }))).json()).job;
+    await f.entrust();
+    const id = await f.agree({ expiresAt: f.time() + 5 * HOUR, months: 1 });
+    await f.readAll(['coconala_100']);
+    await f.round(reply(SEND('coconala_100')));
+    assert.deepEqual(f.sends(), [['coconala_100', 'run', null, 'claimed']]);
+    const extend = () => f.terms.extend({ ownerId: OWNER, agentId: AGENT, mandateId: id, newId: f.uuid(), textVersion: NOAH_MANDATE_TEXT_VERSION, designDigest: f.rows('noah_mandates')[0].design_digest, now: f.time() });
+    return { f, store, take, extend };
+  };
+  // 延ばす → 前の期限を過ぎても、渡る。
+  const a = await setup();
+  assert.equal(await a.extend(), 'extended');
+  a.f.advance(5 * HOUR + MIN);
+  assert.equal((await a.take())?.action.target, '100');
+  // 延ばした後に本人が止めたら、渡らない。
+  const b = await setup();
+  assert.equal(await b.extend(), 'extended');
+  await b.f.handsStore.revoke(OWNER, AGENT, b.f.time());
+  assert.equal(await b.take(), null);
+  assert.deepEqual(b.f.sends(), [['coconala_100', 'run', null, 'failed']]);
+  // 延ばさずに出し直した（別の委任状）時は、前の委任状の応募は続かない（同意の範囲が変わったかもしれないため）。
+  const c = await setup();
+  await c.f.agree({ months: 12 });
+  assert.equal(await c.take(), null);
+  assert.deepEqual(c.f.sends(), [['coconala_100', 'run', null, 'failed']]);
+  // 延ばさずに期限が切れた時も、続かない。
+  const d = await setup();
+  d.f.advance(5 * HOUR);
+  assert.equal(await d.take(), null);
+});
+
+void test('範囲の表が無い時（migration を当てる前）: 延ばす操作は無い・同意は前の形・門は種類と金額を見ない', async (t) => {
+  const f = fixture(t, { scopes: false }), a = await api(f);
+  await f.entrust();
+  const view = await a.get();
+  assert.ok(!('scope' in view));
+  assert.equal((await a.post(agreeBody({ workKinds: ['csv-cleanup'] }))).status, 400);
+  const agreed = await a.post(agreeBody());
+  assert.equal(agreed.status, 200);
+  assert.deepEqual(Object.keys(agreed.body.mandates[0]), ['id', 'agentId', 'hands', 'level', 'destinations', 'sendsPerDay', 'signupsPerMonth', 'mode', 'future', 'acks', 'agreedAt', 'expiresAt', 'revokedAt']);
+  assert.deepEqual(await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: agreed.body.mandates[0].id }), { status: 400, body: { error: '操作を確認してください。' } });
+  assert.equal(await f.terms.extend({ ownerId: OWNER, agentId: AGENT, mandateId: agreed.body.mandates[0].id, newId: f.uuid(), textVersion: NOAH_MANDATE_TEXT_VERSION, designDigest: 'd'.repeat(64), now: f.time() }), 'none');
+  assert.equal(await f.sweep(), 0);
+  await f.readAll(['coconala_100']);
+  await f.round(reply(SEND('coconala_100', { offer: 'slides', priceYen: 9_000_000 })));
+  assert.notEqual(f.sends()[0][2], 'out_of_scope');
+});
