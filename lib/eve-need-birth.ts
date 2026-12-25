@@ -33,8 +33,8 @@ export const EVE_NEED_OVERLAP = 0.5;
 export const EVE_NEED_REQUEST_DAYS = 30;
 /** 1 日に作る数の上限（無料の枠。候補。変えるのは本人）。みんなの分と本人の分を合わせて数える。 */
 export const EVE_NEED_DAILY_BUILDS = 20;
-/** 1 人あたり 1 日に作る本人の分の上限。 */
-export const EVE_NEED_PERSONAL_PER_DAY = 1;
+/** 1 人あたり 1 日に作る本人の分の上限（候補。変えるのは本人）。1 回押しで作る流れ（lib/eve-one-tap-quota.ts）も、この数と上の数を読む。 */
+export const EVE_NEED_PERSONAL_PER_DAY = 5;
 /** 本人が押した 1 文の長さの上限。 */
 export const EVE_NEED_BRIEF_CHARS = 200;
 
@@ -155,7 +155,7 @@ export function eveNeedGroups(requests: readonly EveNeedRequest[], now: number):
  * 次に作る物を決める。
  *  1. 負の台帳に通った道がある物は作らず、使う（reuse）。
  *  2. 3 人以上が頼んだ慎重でない負は、みんなの分（build-shared）。人数の多い順。
- *  3. 残りは本人の分（trial-personal）。1 人 1 日 1 つ。本人が押して頼んだ物（新しい順）が先で、残った手間（分数 × 回数の大きい順）が後。
+ *  3. 残りは本人の分（trial-personal）。1 人 1 日 EVE_NEED_PERSONAL_PER_DAY 個まで。本人が押して頼んだ物（新しい順）が先で、残った手間（分数 × 回数の大きい順）が後。
  *  4. 1 日の枠（無料の枠）を超えた物は later へ回す。
  */
 export function eveNeedBuildPlan(input: {

@@ -11,8 +11,8 @@ export const EVE_ONE_TAP_REMAKES = 1;
 export type EveOneTapView = {
   /** 本当に終わった段の数（0〜4）。 */
   done: number;
-  /** running=進行中・ask=Eve の質問の答えを待つ・full=枠が空くのを待つ・stopped=止まった。 */
-  state: 'running' | 'ask' | 'full' | 'stopped';
+  /** running=進行中・ask=Eve の質問の答えを待つ・confirm=送る前の本人の確かめを待つ（毎回の確認を選んだ人）・full=枠が空くのを待つ・stopped=止まった。 */
+  state: 'running' | 'ask' | 'confirm' | 'full' | 'stopped';
   /** 自動の作り直しをした回数。 */
   remakes: number;
   /** 止まった理由（t へ渡す文）。 */
@@ -26,8 +26,8 @@ export type EveOneTapView = {
 /** Eve への頼み方。会話の画面には出さず、送る文の後ろに付ける。Jev が機械で判定できる合格条件と、そのまま試せる入力例を書いてもらう。 */
 export function eveOneTapRequest(words: string, locale: NoahLocale) {
   return words + '\n\n' + (locale === 'ja'
-    ? '【設計案の書き方】input の最後に「例：」と書き、そのまま試せる短い入力例を続けてください。acceptance は「〇〇」を含む・△文字以内・△行以内・△行以上 の形だけで書き、ほかの言い方を混ぜないでください（例: 「担当者」と「期限」を含む。20行以内）。目的がどうしても分からない時だけ、1 つ質問してください。'
-    : '[How to write the design] End input with "Example: " followed by a short sample that can be tried as is. Write acceptance only in these forms, with no other wording: includes "X"; at most N characters; at most N lines; at least N lines (e.g. includes "Owner" and "Deadline"; at most 20 lines). Ask one question only if the goal is truly unclear.');
+    ? '【設計案の書き方】input の最後に「例：」と書き、そのまま試せる短い入力例を続けてください。acceptance は「〇〇」を含む・△文字以内・△行以内・△行以上 の形だけで書き、「〇〇」を含む の条件を必ず 1 つ以上入れ、ほかの言い方を混ぜないでください（例: 「担当者」と「期限」を含む。20行以内）。目的がどうしても分からない時だけ、1 つ質問してください。'
+    : '[How to write the design] End input with "Example: " followed by a short sample that can be tried as is. Write acceptance only in these forms, always with at least one includes, and with no other wording: includes "X"; at most N characters; at most N lines; at least N lines (e.g. includes "Owner" and "Deadline"; at most 20 lines). Ask one question only if the goal is truly unclear.');
 }
 /** 設計案の入力例。書かれていない時は null（今ある試運転の見本を使う）。 */
 export function eveOneTapSample(input: string) {
@@ -36,6 +36,7 @@ export function eveOneTapSample(input: string) {
 }
 /** Jev の足りない所を、画面と Eve への頼みの両方に使う文と値にする。 */
 export function eveOneTapNeedText(need: JevTrialNeed): [string, Record<string, string | number>] {
+  if (need.kind === 'refused') return ['作れないという返事でした', {}];
   if (need.kind === 'include') return ['「{word}」が入っていません', { word: need.word }];
   return [{ maxChars: '{count} 文字以内になっていません', minChars: '{count} 文字以上になっていません', maxLines: '{count} 行以内になっていません', minLines: '{count} 行以上になっていません' }[need.kind], { count: need.count }];
 }

@@ -1,41 +1,55 @@
 /**
- * 1 回押しで Agent を作る時の、本人ごとの上限（W-eve-search-to-build-1 の「千人が使っても壊れない条件」）。
- * 1 日（UTC）に自動で作れるのは 5 つまで（候補）。同時に作れるのは 1 つ。
+ * 1 回押しで Agent を作る時の上限（W-eve-search-to-build-1 の「千人が使っても壊れない条件」）。
+ * 1 日（UTC）の数は、ここに置かない。lib/eve-need-birth.ts の 2 つ（全体と、1 人あたり）だけを読む。同時に作れるのは 1 人 1 つ。
  *
  * 新しい表は作らない。lib/noah-browser-quota.ts と同じ、アカウントの回数表 rockstar_account_rate_limits を使う。
  * 本人の印は、指紋にして鍵に入れる。検索の言葉も設計も書かない。数えるのと書くのを 1 つの文にするので、同時に来ても越えない。
  * 表が読めない時は、上限を確かめられないので、作らずに誤りにする。
  */
+import { EVE_NEED_DAILY_BUILDS, EVE_NEED_PERSONAL_PER_DAY } from './eve-need-birth.ts';
 import { noahCloudDigest } from './noah-cloud-contract.ts';
 import { noahQuotaWindow } from './noah-browser-quota.ts';
 
-export const EVE_ONE_TAP_DAILY = 5;
 /** 作っている間の鍵の期限（秒）。作る処理の時間切れ（55 秒）より長くする。画面が閉じても、ここまでで開く。 */
 export const EVE_ONE_TAP_LEASE_SECONDS = 90;
 export const EVE_ONE_TAP_BUSY = 'ほかの Agent を作っています。終わってから、もう一度押してください。';
-export const EVE_ONE_TAP_FULL = '自動で作れるのは 1 日 5 つまでです。日本時間の 9 時を過ぎたら、また作れます。';
+export const EVE_ONE_TAP_SAME = 'この Agent を作っている途中です。少し待ってから、もう一度押してください。';
+export const EVE_ONE_TAP_FULL = '今日、自動で作れる数に達しました。日本時間の 9 時を過ぎたら、また作れます。';
+export const EVE_ONE_TAP_CROWDED = '今日、みんなで自動で作れる数に達しました。日本時間の 9 時を過ぎたら、また作れます。';
+
+/** 同時の 1 つを守る鍵の window。日で変わらず、アカウントの側の掃除（過ぎた分の行を消す）にも当たらない、ずっと先の分。 */
+const LEASE_WINDOW = 2_000_000_000;
+/** 鍵の数に、期限（秒）と、作っている Agent の番号の印を一緒に入れる（2 回目の求めが、同じ物かを見分けるため）。 */
+const MARK = 2 ** 20;
+
+export type EveOneTapSlot = { state: 'open'; close: (made: boolean) => Promise<void> } | { state: 'busy' | 'same' | 'full' | 'crowded' };
 
 export function createEveOneTapQuota(db: Pick<D1Database, 'prepare'>, now: () => number = Date.now) {
   const table = 'rockstar_account_rate_limits';
+  const take = async (key: string, window: number, cap: number) => !!await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, 1)
+    ON CONFLICT(request_key, window) DO UPDATE SET attempts = attempts + 1 WHERE ${table}.attempts < ? RETURNING attempts`).bind(key, window, cap).first();
+  const giveBack = async (key: string, window: number) => {
+    const down = await db.prepare(`UPDATE ${table} SET attempts = attempts - 1 WHERE request_key = ? AND window = ? AND attempts > 1`).bind(key, window).run();
+    if (!down.meta.changes) await db.prepare(`DELETE FROM ${table} WHERE request_key = ? AND window = ? AND attempts = 1`).bind(key, window).run();
+  };
   /** 1 つ分の枠を取る。取れたら、終わった時に呼ぶ関数（made=false なら、数を戻す）を返す。 */
-  return async (owner: string): Promise<{ state: 'open'; close: (made: boolean) => Promise<void> } | { state: 'busy' | 'full' }> => {
+  return async (owner: string, agentId: string): Promise<EveOneTapSlot> => {
     const digest = await noahCloudDigest(owner), window = noahQuotaWindow(now());
-    const lease = `eve-one-tap-lease:${digest}`, daily = `eve-one-tap:${digest}`;
-    const at = Math.floor(now() / 1000), until = at + EVE_ONE_TAP_LEASE_SECONDS;
-    const held = await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, ?)
-      ON CONFLICT(request_key, window) DO UPDATE SET attempts = excluded.attempts WHERE ${table}.attempts <= ? RETURNING attempts`)
-      .bind(lease, window, until, at).first();
-    if (!held) return { state: 'busy' };
-    const release = () => db.prepare(`DELETE FROM ${table} WHERE request_key = ? AND window = ? AND attempts = ?`).bind(lease, window, until).run();
-    const counted = await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, 1)
-      ON CONFLICT(request_key, window) DO UPDATE SET attempts = attempts + 1 WHERE ${table}.attempts < ? RETURNING attempts`)
-      .bind(daily, window, EVE_ONE_TAP_DAILY).first();
-    if (!counted) { await release(); return { state: 'full' }; }
+    const lease = `eve-one-tap-lease:${digest}`, daily = `eve-one-tap:${digest}`, everyone = 'eve-one-tap-all';
+    const mark = parseInt((await noahCloudDigest(agentId)).slice(0, 5), 16), at = Math.floor(now() / 1000);
+    const held = (at + EVE_ONE_TAP_LEASE_SECONDS) * MARK + mark;
+    const got = await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, ?)
+      ON CONFLICT(request_key, window) DO UPDATE SET attempts = excluded.attempts WHERE ${table}.attempts < ? RETURNING attempts`)
+      .bind(lease, LEASE_WINDOW, held, (at + 1) * MARK).first();
+    if (!got) {
+      const other = await db.prepare(`SELECT attempts FROM ${table} WHERE request_key = ? AND window = ?`).bind(lease, LEASE_WINDOW).first<{ attempts: number }>();
+      return { state: other && other.attempts % MARK === mark ? 'same' : 'busy' };
+    }
+    const release = () => db.prepare(`DELETE FROM ${table} WHERE request_key = ? AND window = ? AND attempts = ?`).bind(lease, LEASE_WINDOW, held).run();
+    if (!await take(daily, window, EVE_NEED_PERSONAL_PER_DAY)) { await release(); return { state: 'full' }; }
+    if (!await take(everyone, window, EVE_NEED_DAILY_BUILDS)) { await giveBack(daily, window); await release(); return { state: 'crowded' }; }
     return { state: 'open', async close(made) {
-      if (!made) {
-        const down = await db.prepare(`UPDATE ${table} SET attempts = attempts - 1 WHERE request_key = ? AND window = ? AND attempts > 1`).bind(daily, window).run();
-        if (!down.meta.changes) await db.prepare(`DELETE FROM ${table} WHERE request_key = ? AND window = ?`).bind(daily, window).run();
-      }
+      if (!made) { await giveBack(daily, window); await giveBack(everyone, window); }
       await release();
     } };
   };
