@@ -325,7 +325,7 @@ void test('R-08: an Agent that cannot be used inside Noah gets the same other en
 });
 
 void test('R-08: the words of the bottom button exist in all six languages, and the two buttons are the same part with one shared state', () => {
-  for (const text of ['この Agent をつなぎますか', 'つながっています', 'つなぐ', '応答を確認済み', '成果が返った記録あり', 'Noah が確かめた事'])
+  for (const text of ['この Agent をつなぎますか', 'つながっています', 'つなぐ', '応答を確認済み', 'Noah から動かした記録あり', 'Noah が確かめた事'])
     assert.equal(new Set(NOAH_LOCALES.map((locale) => noahTranslate(locale, text))).size, NOAH_LOCALES.length, text);
   const detail = read(DETAIL), button = read('components/noah-connect-button.tsx');
   // 2 つとも NoahConnectButton で、同じ材料（connectProps）と同じ分け合う状態（connectShare）を受け取る。2 つ目の接続の道は無い。
@@ -377,11 +377,11 @@ void test('R-11: opened, the market and news block holds a small chart, at most 
 const quality = (page) => page.nodes(topBox(page)).filter((node) => node.props['data-noah-quality']).map((node) => page.text(node));
 const withLevel = (level, extra = {}) => { const detail = listed(extra); detail.connect = { ...detail.connect, level, ...(extra.badge ? { badge: extra.badge } : {}) }; return detail; };
 
-void test('R-13: next to the counts, every sample shows only what Noah has checked — the handshake, and a result that came back — in words', async () => {
+void test('R-13: next to the counts, every sample shows only what Noah has checked — the handshake, and that it has been run from Noah — in words', async () => {
   for (const top of SAMPLES) {
     const ran = open(withLevel(2), { props: { top } });
     await ran.page.flush();
-    assert.deepEqual(quality(ran.page), ['応答を確認済み', '成果が返った記録あり'], top);
+    assert.deepEqual(quality(ran.page), ['応答を確認済み', 'Noah から動かした記録あり'], top);
     // 数の行のすぐ隣（同じ並びの中）。数の行そのものは、今までどおり。
     const box = topBox(ran.page), inside = ran.page.nodes(box);
     const list = inside.find((node) => node.props['data-noah-detail-quality'] !== undefined), counts = inside.find((node) => node.props['data-noah-detail-counts'] !== undefined);

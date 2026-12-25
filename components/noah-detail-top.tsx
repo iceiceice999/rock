@@ -56,8 +56,8 @@ function Counts({ holders, comments }: { holders: number | null; comments: numbe
   </p>;
 }
 
-/** 質の言葉の文。点数や星は作らない（R-noah-detail-13）。 */
-const QUALITY_TEXT: Record<NoahDetailQuality, string> = { responded: '応答を確認済み', returned: '成果が返った記録あり' };
+/** 質の言葉の文。点数や星は作らない（R-noah-detail-13）。returned の段は、成果が空の時・画像が未受取の時にも付くので、「成果が返った」とは書かない。 */
+const QUALITY_TEXT: Record<NoahDetailQuality, string> = { responded: '応答を確認済み', returned: 'Noah から動かした記録あり' };
 
 /** 人気の数（2 つまで）と、その隣の質の言葉。質の言葉が無い時は、今までどおり数の行だけ。 */
 function Signals({ holders, comments, quality }: { holders: number | null; comments: number | null; quality?: readonly NoahDetailQuality[] }) {

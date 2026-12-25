@@ -109,11 +109,11 @@ export function noahDetailComments(summary: { comments: number } | null | undefi
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-/** 質の言葉（R-noah-detail-13）。responded: Noah の握手に、接続先が応答した。returned: 人が Noah から頼んで、成果が返った記録がある。 */
+/** 質の言葉（R-noah-detail-13）。responded: Noah の握手に、接続先が応答した。returned: 人が Noah から頼んで、動かし終えた記録がある（成果が空の時・画像が未受取の時も入るので、画面の言葉は「Noah から動かした記録あり」）。 */
 export type NoahDetailQuality = 'responded' | 'returned';
 /**
  * 上の箱の、数の隣に出す質の言葉。元にするのは、Noah が確かめた記録（握手の表の段。詳細の返事の connect.level）だけ。
- * 1 は「巡回の握手に応答した」、2 は「人が頼んで、成果が返った」。点数は作らない。
+ * 1 は「巡回の握手に応答した」、2 は「人が Noah から頼んで、動かし終えた」。点数は作らない。
  * 記録が無い時（0・数でない）と、今はつなげない物（badge が blocked）では、何も出さない。試験の記録は、今は無いので、その言葉も無い。
  */
 export function noahDetailQuality(input: { level?: unknown; badge?: unknown }): NoahDetailQuality[] {

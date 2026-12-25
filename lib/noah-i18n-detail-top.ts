@@ -98,5 +98,5 @@ export const NOAH_DETAIL_TOP_MESSAGES: Record<string, readonly [string, string, 
   'つながっています': ['Connected', '已连接', '연결되어 있습니다', 'Conectado', 'متصل'],
   'Noah が確かめた事': ['Checked by Noah', 'Noah 已确认的事项', 'Noah가 확인한 사항', 'Comprobado por Noah', 'ما تحقق منه Noah'],
   '応答を確認済み': ['Response checked', '已确认响应', '응답 확인됨', 'Respuesta comprobada', 'تم فحص الاستجابة'],
-  '成果が返った記録あり': ['Has delivered results', '有成果返回记录', '결과를 받은 기록 있음', 'Ya ha entregado resultados', 'سبق أن سلّم نتائج'],
+  'Noah から動かした記録あり': ['Has been run from Noah', '有从 Noah 运行的记录', 'Noah에서 실행한 기록 있음', 'Ya se ha ejecutado desde Noah', 'سبق تشغيله من Noah'],
 };
