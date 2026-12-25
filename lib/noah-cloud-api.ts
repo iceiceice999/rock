@@ -77,7 +77,15 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     if (requireSettlement) await settlement;
     else await settlement.catch(() => {});
   }
-    if (!active(work)) return work;
+    // 影の計算（請求は変えない）。失敗しても仕事の結果は返す（口が警告に残す）。
+    const finished = async (saved: WorkJob) => {
+      await stepShadow?.(owner, saved).catch((error: unknown) => console.warn(JSON.stringify({ event: 'eve_step_shadow_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
+    };
+    if (!active(work)) {
+      // 仕事を保存した直後に切れると、影の行だけが欠ける。実行の場が同じ結果を送り直した時に、欠けた行を足す（行がもうあれば、口は何もしない）。
+      if (requireSettlement) await finished(work);
+      return work;
+    }
     let next = work;
     if (remote.state === 'running') next = startNoahRemoteWork(work, now());
     if (remote.state === 'returned' && cloud.runtimePurpose === NOAH_EVE_ADVICE_PURPOSE) {
@@ -126,10 +134,8 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     }
     if (next !== work) await jobs.update(owner, next, work.revision);
     const saved = (await jobs.get(owner, work.id))!;
-    // 影の計算（請求は変えない）。この呼び出しで終わった時だけ 1 回。失敗しても仕事の結果は返す（口が警告に残す）。
-    if (stepShadow && active(work) && !active(saved)) {
-      await stepShadow(owner, saved).catch((error: unknown) => console.warn(JSON.stringify({ event: 'eve_step_shadow_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
-    }
+    // この呼び出しで終わった時だけ呼ぶ。
+    if (active(work) && !active(saved)) await finished(saved);
     return saved;
 }
 /** Server-only completion path persists results even with every customer browser closed. */

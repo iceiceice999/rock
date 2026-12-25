@@ -126,3 +126,33 @@ void test('reading a verdict: only the known judge counts, everything else is un
   assert.equal(eveWorkAccepted({ verdict: 'rejected', judge: EVE_WORK_JUDGE, checkedAt: 1 }), false);
   for (const value of [undefined, null, 'accepted', {}, { verdict: 'accepted' }, { verdict: 'accepted', judge: 'user' }, { verdict: 'unchecked', judge: EVE_WORK_JUDGE }]) assert.equal(eveWorkAccepted(value), null);
 });
+
+void test('cut off after the job is saved: the same result sent again adds the missing row once, and nothing else changes', async (t) => {
+  const w = await world(t);
+  await w.start(id(11));
+  await w.deliver(id(11));
+  const cloud = w.cloud(id(11));
+  // 仕事は保存できて、影の行を書く前に切れた形。
+  w.f.sql.prepare('DELETE FROM eve_step_shadow WHERE work_id=?').run(id(11));
+  assert.equal((await w.deliver(id(11), '違う文')).status, 200);
+  assert.deepEqual([w.rows().length, w.row(id(11)).accepted], [1, 1]);
+  assert.deepEqual(w.cloud(id(11)), cloud, '後から届いた文で、結果と判定を書き換えない');
+  // 行がある時の送り直しは、試行を読み直さない。
+  const before = w.f.queries.length;
+  await w.deliver(id(11));
+  assert.equal(w.f.queries.slice(before).filter((query) => /INSERT INTO eve_step_shadow|eve_step_prices|FROM eve_step_shadow\s+WHERE step_ref/.test(query)).length, 0);
+  assert.equal(w.rows().length, 1);
+});
+
+void test('cut off before the job is saved: no verdict and no row are left behind, and the retry writes both once', async (t) => {
+  const w = await world(t);
+  await w.start(id(12));
+  const prepare = w.f.db.prepare;
+  w.f.db.prepare = (query) => { if (/^UPDATE work_jobs/.test(query)) throw new Error('D1 cut'); return prepare(query); };
+  assert.equal((await w.deliver(id(12))).status, 503);
+  w.f.db.prepare = prepare;
+  assert.equal(w.cloud(id(12)).jev, undefined);
+  assert.deepEqual(w.rows(), []);
+  assert.equal((await w.deliver(id(12))).status, 200);
+  assert.deepEqual([w.cloud(id(12)).jev.verdict, w.rows().length, w.row(id(12)).accepted], ['accepted', 1, 1]);
+});
