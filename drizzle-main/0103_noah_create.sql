@@ -1,6 +1,6 @@
 -- 「仕事を作る」の保存（W-noah-job-create-2）。設計: docs/services/noah-create-influencer.md。足すだけの migration。今ある表は変えない。
 -- 許可の鍵・DM の本文・本人確認の情報・お金の額は、この表に置かない。
--- 1 人・1 つの設計図に、止まっていない仕事は 1 つ。state: paused は連携が切れて止まっている。stopped は、本人が止めたか、収入が切れて終わった。
+-- 止まっていない仕事は、設計図が違っても 1 人 1 つ（候補）。state: paused は連携が切れて止まっている。stopped は、本人が止めたか、収入が切れて終わった。
 CREATE TABLE IF NOT EXISTS noah_create_runs (
   id TEXT PRIMARY KEY NOT NULL CHECK (length(id) BETWEEN 1 AND 64),
   owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS noah_create_runs (
   revision INTEGER NOT NULL CHECK (revision >= 1)
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS noah_create_runs_live ON noah_create_runs(owner_id, blueprint_id) WHERE state <> 'stopped';
+CREATE UNIQUE INDEX IF NOT EXISTS noah_create_runs_live ON noah_create_runs(owner_id) WHERE state <> 'stopped';
 --> statement-breakpoint
 -- 鍵は（本人・前の物の番号）。1 つの物の次は、1 つだけ。
 CREATE UNIQUE INDEX IF NOT EXISTS noah_create_runs_prev ON noah_create_runs(owner_id, prev_run_id) WHERE prev_run_id IS NOT NULL;

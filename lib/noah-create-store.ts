@@ -4,7 +4,7 @@
  */
 import { NOAH_CREATE_UNKNOWN } from './noah-create.ts';
 import type { NoahCreatePost, NoahCreateRun, NoahCreateStage, NoahCreateStore } from './noah-create.ts';
-import type { NoahCreateRenewRun, NoahCreateRenewStore } from './noah-create-renew.ts';
+import type { NoahCreateEndReason, NoahCreateRenewRun, NoahCreateRenewStore } from './noah-create-renew.ts';
 import type { NoahCreateReplyRow, NoahCreateReplyStore } from './noah-create-reply.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 
@@ -21,8 +21,8 @@ async function write<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } catch (error) { if (missing(error)) throw new NoahAgentError('「仕事を作る」は準備中です。', 503); throw error; }
 }
 
-type Progress = Pick<NoahCreateRun, 'cycle' | 'plan' | 'planBase' | 'plannedAt' | 'nextIndex' | 'metrics' | 'readAt' | 'failures' | 'emptyPlans'>;
-const progressOf = ({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures, emptyPlans }: NoahCreateRun): string => JSON.stringify({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures, emptyPlans } satisfies Progress);
+type Progress = Pick<NoahCreateRun, 'cycle' | 'plan' | 'planBase' | 'plannedAt' | 'nextIndex' | 'metrics' | 'readAt' | 'failures' | 'emptyPlans' | 'repliesReady'>;
+const progressOf = ({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures, emptyPlans, repliesReady }: NoahCreateRun): string => JSON.stringify({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures, emptyPlans, repliesReady } satisfies Progress);
 const nullable = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 /** 文字の列。空（NULL）は null。 */
 const text = (value: unknown) => (value ?? null) as string | null;
@@ -43,7 +43,7 @@ const ACTIVE = "EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.id = noah_creat
 const MAY_BE_OUT = `(state IN ('publishing', 'published') OR (state = 'needs-owner' AND reasons_json = '${JSON.stringify([NOAH_CREATE_UNKNOWN])}'))`;
 
 /** 芯と「また作る」の両方が読む。表が無い時は空。 */
-const stoppedBlueprints = (db: NoahCreateDb, ownerId: string) => read(async () => (await db.prepare("SELECT DISTINCT blueprint_id FROM noah_create_runs WHERE owner_id = ? AND stop_reason = 'account-stopped'").bind(ownerId).all()).results.map((row) => String(row.blueprint_id)), []);
+const endedBlueprints = (db: NoahCreateDb, ownerId: string, reason: NoahCreateEndReason) => read(async () => (await db.prepare('SELECT DISTINCT blueprint_id FROM noah_create_runs WHERE owner_id = ? AND stop_reason = ?').bind(ownerId, reason).all()).results.map((row) => String(row.blueprint_id)), []);
 
 export function createNoahCreateStore(db: NoahCreateDb): NoahCreateStore {
   const posts = async (query: string, ...args: unknown[]) => read(async () => (await db.prepare(query).bind(...args).all()).results.map(postOf), []);
@@ -56,7 +56,8 @@ export function createNoahCreateStore(db: NoahCreateDb): NoahCreateStore {
     run.id, run.ownerId, run.blueprintId, run.state, run.stage, progressOf(run), run.leaseUntil, run.nextAdvanceAt, run.noticePending ? 1 : 0, run.stoppedAt, run.stopReason, run.linkLost, run.createdAt, run.revision),
     run: (runId) => one('SELECT * FROM noah_create_runs WHERE id = ?', runId),
     latestRun: (ownerId, blueprintId) => one('SELECT * FROM noah_create_runs WHERE owner_id = ? AND blueprint_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', ownerId, blueprintId),
-    stoppedBlueprints: (ownerId) => stoppedBlueprints(db, ownerId),
+    liveRun: (ownerId) => one("SELECT * FROM noah_create_runs WHERE owner_id = ? AND state <> 'stopped' LIMIT 1", ownerId),
+    stoppedBlueprints: (ownerId) => endedBlueprints(db, ownerId, 'account-stopped'),
     async saveRun(run) {
       const saved = await changed(`UPDATE noah_create_runs SET state = ?, stage = ?, progress_json = ?, lease_until = ?, next_advance_at = ?, notice_pending = ?, stopped_at = ?, stop_reason = ?, link_lost = ?, revision = revision + 1
         WHERE id = ? AND revision = ? AND state <> 'stopped'`, run.state, run.stage, progressOf(run), run.leaseUntil, run.nextAdvanceAt, run.noticePending ? 1 : 0, run.stoppedAt, run.stopReason, run.linkLost, run.id, run.revision);
@@ -111,7 +112,8 @@ export function createNoahCreateRenewStore(db: NoahCreateDb): NoahCreateRenewSto
   return {
     run: (runId) => one('SELECT * FROM noah_create_runs WHERE id = ?', runId),
     nextOf: (ownerId, prevRunId) => one('SELECT * FROM noah_create_runs WHERE owner_id = ? AND prev_run_id = ?', ownerId, prevRunId),
-    stoppedBlueprints: (ownerId) => stoppedBlueprints(db, ownerId),
+    stoppedBlueprints: (ownerId) => endedBlueprints(db, ownerId, 'account-stopped'),
+    contractEndedBlueprints: (ownerId) => endedBlueprints(db, ownerId, 'contract-ended'),
     endAndStart: ({ ownerId, runId, reason, at, next }) => write(async () => {
       const ended = `EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.id = ? AND r.owner_id = ? AND r.state = 'stopped' AND r.stop_reason = ?)`;
       await db.batch([
@@ -119,8 +121,8 @@ export function createNoahCreateRenewStore(db: NoahCreateDb): NoahCreateRenewSto
         db.prepare(`UPDATE noah_create_posts SET state = 'stopped' WHERE owner_id = ? AND run_id = ? AND state = 'scheduled' AND ${ended}`).bind(ownerId, runId, runId, ownerId, reason),
         ...(next ? [db.prepare(`INSERT INTO noah_create_runs (id, owner_id, blueprint_id, state, stage, progress_json, lease_until, next_advance_at, prev_run_id, created_at, revision)
           SELECT ?, ?, ?, 'active', 'planning', ?, 0, 0, ?, ?, 1
-          WHERE ${ended} AND NOT EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.owner_id = ? AND r.state <> 'stopped') ON CONFLICT DO NOTHING`)
-          .bind(next.id, ownerId, next.blueprintId, progressOf(next), runId, next.createdAt, runId, ownerId, reason, ownerId)] : []),
+          WHERE ${ended} AND EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.id = ? AND r.stopped_at = ?) AND NOT EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.owner_id = ? AND r.state <> 'stopped') ON CONFLICT DO NOTHING`)
+          .bind(next.id, ownerId, next.blueprintId, progressOf(next), runId, next.createdAt, runId, ownerId, reason, runId, at, ownerId)] : []),
       ]);
     }),
   };

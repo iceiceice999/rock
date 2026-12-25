@@ -5039,7 +5039,7 @@ export const noahCreateRuns = sqliteTable('noah_create_runs', {
   createdAt: integer('created_at').notNull(),
   revision: integer('revision').notNull(),
 }, (t) => [
-  uniqueIndex('noah_create_runs_live').on(t.ownerId, t.blueprintId).where(sql`${t.state} <> 'stopped'`),
+  uniqueIndex('noah_create_runs_live').on(t.ownerId).where(sql`${t.state} <> 'stopped'`),
   uniqueIndex('noah_create_runs_prev').on(t.ownerId, t.prevRunId).where(sql`${t.prevRunId} IS NOT NULL`),
   index('noah_create_runs_owner').on(t.ownerId, t.blueprintId, t.createdAt),
   index('noah_create_runs_due').on(t.state, t.nextAdvanceAt),

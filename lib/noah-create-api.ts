@@ -10,8 +10,9 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { EveEarnRun } from './eve-earn-api.ts';
-import type { NoahCreateEngine, NoahCreateRun, NoahCreateStage, NoahCreateTrustLevel } from './noah-create.ts';
+import type { NoahCreateEngine, NoahCreatePost, NoahCreateRun, NoahCreateStage, NoahCreateTrustLevel } from './noah-create.ts';
 import { NOAH_CREATE_IG_PUBLISH_SCOPE } from './noah-create-instagram.ts';
+import { NOAH_CREATE_END_REASONS, type NoahCreateEndReason } from './noah-create-renew.ts';
 import type { NoahSnsAccount } from './noah-sns-core.ts';
 import { noahTrustClosedDecision, noahTrustDecide, type NoahTrustCategory, type NoahTrustLevel } from './noah-trust.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -26,6 +27,12 @@ export type NoahCreateRegistrationItem = 'identity' | 'login' | 'affiliate-conse
 export type NoahCreateMissingView = { kind: 'instagram'; need: NoahCreateInstagramNeed }
   /** preparing: 済んだかを確かめる口が、まだ Noah の側に無い。本人にできる事は無い。 */
   | { kind: 'registration'; item: NoahCreateRegistrationItem; preparing?: true };
+/**
+ * 投稿を出さなかった理由の種類。画面は、種類から文を引く。芯の理由の文字（断った側の言葉が入る事がある）は、そのまま渡さない。
+ * official: 公式の決まりを確かめられていない。trust-tell: 知らせる口が無い。other: 画面が知らない理由。
+ */
+export type NoahCreateReasonKind = 'ai-label' | 'ad-label' | 'likeness' | 'rate-limit' | 'personal-info' | 'abuse' | 'promise' | 'late' | 'result-unknown'
+  | 'official-never' | 'official' | 'trust-tell' | 'trust' | 'denied' | 'rejected' | 'other';
 export type NoahCreateView = {
   /** 閉じている時に止めた後の返事だけ false。 */
   open: boolean; ownerScope: string | null;
@@ -37,9 +44,25 @@ export type NoahCreateView = {
   missing: readonly NoahCreateMissingView[];
   /** 仕事が有り、公式の決まりの門で、自動の投稿が止まっている時だけ。owner: 本人がする工程。never: 禁じられている。 */
   held?: 'owner' | 'never';
+  /** 動いている仕事で、出さなかった投稿のうち、予定の時刻が一番新しい物の理由。無ければ付かない。 */
+  reason?: NoahCreateReasonKind;
+  /** 収入が切れて、仕事が終わった理由。本人が止めた時は付かない。 */
+  ended?: NoahCreateEndReason;
   /** 予約は止めたが、返事のルールをまだ止められていない。もう一度 stop を呼ぶ。 */
   repliesRunning?: true;
 };
+
+const EXACT: readonly NoahCreateReasonKind[] = ['ai-label', 'ad-label', 'likeness', 'rate-limit', 'personal-info', 'abuse', 'promise', 'late', 'result-unknown'];
+const STARTS: readonly (readonly [string, NoahCreateReasonKind])[] = [
+  ['official:never', 'official-never'], ['official:', 'official'], ['trust:tell', 'trust-tell'], ['trust:', 'trust'], ['denied:', 'denied'], ['rejected:', 'rejected'],
+];
+/** 出さなかった投稿のうち、予定の時刻が一番新しい物の、最初の理由の種類。1 件に理由がいくつ有っても、画面は 1 行。 */
+export function noahCreateLatestReason(posts: readonly Pick<NoahCreatePost, 'state' | 'publishAt' | 'reasons'>[]): NoahCreateReasonKind | undefined {
+  const held = posts.filter((post) => (post.state === 'skipped' || post.state === 'needs-owner') && post.reasons.length > 0);
+  if (!held.length) return undefined;
+  const [reason] = held.reduce((latest, post) => (post.publishAt >= latest.publishAt ? post : latest)).reasons;
+  return EXACT.find((kind) => kind === reason) ?? STARTS.find(([start]) => reason.startsWith(start))?.[1] ?? 'other';
+}
 
 /** つないだアカウントの様子から、次にする事を決める。canPublish は、Noah の連携が「投稿を出す許可」を求められるか。 */
 export function noahCreateInstagramNeed(input: { canPublish: boolean; now: number; accounts: readonly Pick<NoahSnsAccount, 'provider' | 'status' | 'sending' | 'scopes' | 'tokenExpiresAt'>[] }): NoahCreateInstagramNeed {
@@ -68,6 +91,9 @@ const respond = (body: unknown, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' },
 });
 const PREPARING = '「仕事を作る」は準備中です。';
+const ACCOUNT_STOPPED = 'この SNS のアカウントが止められているので、ここでは始められません';
+/** 芯が、ここの知らない理由で断った時。準備中とも、待てば始まるとも言わない。 */
+const CANNOT_START = '今は始められません';
 
 export type NoahCreateApiDeps = {
   /** parseNoahCreateFlag の結果。 */
@@ -94,11 +120,13 @@ export function createNoahCreateApi(deps: NoahCreateApiDeps) {
   }
   async function viewOf(owner: string, ownerScope: string, blueprintId: string, missing: readonly NoahCreateMissingView[] = []): Promise<NoahCreateView> {
     const view = await deps.engine().view(owner, blueprintId);
+    const ended = NOAH_CREATE_END_REASONS.find((reason) => reason === view.stopReason);
+    const reason = view.runId && view.stage !== 'stopped' ? noahCreateLatestReason(view.posts) : undefined;
     const held = view.runId && view.stage !== 'stopped' ? view.held.find((item) => item.topic === 'auto-post')?.verdict : undefined;
     return {
       open: deps.open, ownerScope, stage: view.runId ? view.stage : null, waitingFor: view.waitingFor,
       preparing: view.runId !== null && view.stage === 'planning' && !deps.canPlan, missing,
-      ...(held === 'owner' || held === 'never' ? { held } : {}),
+      ...(held === 'owner' || held === 'never' ? { held } : {}), ...(reason ? { reason } : {}), ...(ended ? { ended } : {}),
     };
   }
   return async (request: Request): Promise<Response> => {
@@ -132,7 +160,9 @@ export function createNoahCreateApi(deps: NoahCreateApiDeps) {
       }
       const started = await deps.engine().start(owner, blueprintId);
       if (started.ok) return respond(await viewOf(owner, ownerScope, blueprintId));
-      if (started.reason !== 'missing') return respond({ error: PREPARING }, 404);
+      if (started.reason === 'account-stopped') return respond({ error: ACCOUNT_STOPPED, reason: 'account-stopped' }, 409);
+      if (started.reason === 'closed' || started.reason === 'not-marked') return respond({ error: PREPARING }, 404);
+      if (started.reason !== 'missing') return respond({ error: CANNOT_START, reason: 'unavailable' }, 409);
       const missing: NoahCreateMissingView[] = [];
       for (const code of started.missing) {
         if (code === 'instagram-link') { missing.push({ kind: 'instagram', need: await deps.instagramNeed(owner) }); continue; }

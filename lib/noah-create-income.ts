@@ -25,16 +25,16 @@ export type NoahCreateReward = {
   amountYen: number; state: 'pending' | 'confirmed' | 'cancelled';
 };
 /** receipts は、照合済みの着金だけ。postId は、その着金を付ける投稿（分からない・まとまっている時は null）。 */
-export type NoahCreateReconciled = {
-  receipts: readonly (NoahCreateReceipt & { postId: string | null })[];
+export type NoahCreateReconciled<T extends NoahCreateReceipt = NoahCreateReceipt> = {
+  receipts: readonly (T & { postId: string | null })[];
   unmatched: readonly { id: string; reason: 'no-reference' | 'no-reward' | 'amount' }[];
 };
 
 const yen = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
 export const noahCreatePaid = (item: NoahCreateReceipt): item is NoahCreateReceipt & { amountYen: number } => item.kind !== 'order' && !item.voided && !!item.verifiedBy && yen(item.amountYen);
 
-/** postIds は、この仕事の投稿。ほかの仕事の投稿の番号には付けない。どちらかの記録が読めない時は null。 */
-export function noahCreateReconcile(input: { rewards: readonly NoahCreateReward[] | null; receipts: readonly NoahCreateReceipt[] | null; postIds: readonly string[] }): NoahCreateReconciled | null {
+/** 画面の収入・計画の直し・「切れた」の判定（lib/noah-create-renew.ts）は、全部ここの結果を読む。postIds は、この仕事の投稿。ほかの仕事の投稿の番号には付けない。どちらかの記録が読めない時は null。 */
+export function noahCreateReconcile<T extends NoahCreateReceipt>(input: { rewards: readonly NoahCreateReward[] | null; receipts: readonly T[] | null; postIds: readonly string[] }): NoahCreateReconciled<T> | null {
   if (!input.rewards || !input.receipts) return null;
   const posts = new Set(input.postIds), key = (venue: string, reference: string) => JSON.stringify([venue, reference]);
   const groups = new Map<string, Map<string, NoahCreateReward>>();
@@ -44,10 +44,10 @@ export function noahCreateReconcile(input: { rewards: readonly NoahCreateReward[
     // 同じ行を 2 回読んでも、1 つ。
     groups.set(id, group.set(reward.id, reward));
   }
-  const receipts: (NoahCreateReceipt & { postId: string | null })[] = [], unmatched: { id: string; reason: 'no-reference' | 'no-reward' | 'amount' }[] = [];
+  const receipts: (T & { postId: string | null })[] = [], unmatched: { id: string; reason: 'no-reference' | 'no-reward' | 'amount' }[] = [];
   const ids = new Set<string>(), used = new Set<string>();
   // 銀行の着金を先に見る。同じ振込の payout は、その後では数えない。
-  for (const item of [...input.receipts].filter(noahCreatePaid).sort((a, b) => Number(b.kind === 'bank') - Number(a.kind === 'bank'))) {
+  for (const item of input.receipts.filter((item) => noahCreatePaid(item)).sort((a, b) => Number(b.kind === 'bank') - Number(a.kind === 'bank'))) {
     if (ids.has(item.id)) continue;
     ids.add(item.id);
     if (!item.venue || !item.reference) { unmatched.push({ id: item.id, reason: 'no-reference' }); continue; }

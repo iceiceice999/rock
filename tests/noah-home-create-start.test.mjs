@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { screen } from './fixtures/noah/screen.mjs';
 import { eveEarnFacts, createEveEarnApi } from '../lib/eve-earn-api.ts';
-import { createNoahCreateApi, noahCreateEarnRun, noahCreateInstagramNeed, noahCreateTrust } from '../lib/noah-create-api.ts';
+import { createNoahCreateApi, noahCreateEarnRun, noahCreateInstagramNeed, noahCreateLatestReason, noahCreateTrust } from '../lib/noah-create-api.ts';
 import { createNoahCreateEngine, parseNoahCreateFlag } from '../lib/noah-create.ts';
 import { noahInfluencerKind } from '../lib/noah-create-influencer.ts';
 import { NOAH_CREATE_IG_PUBLISH_SCOPE } from '../lib/noah-create-instagram.ts';
@@ -345,9 +345,11 @@ void test('受入 4: ボタンは、成果が有る人は見出しの行の中�
 
 void test('公式の決まりの門で止まっている時は、本人がする工程だと 1 行で言う。仕事が無い時・計画の間は言わない', async () => {
   for (const [official, text] of [['owner', /投稿は、あなたがする工程です/], ['never', /自動の投稿はできません/]]) {
-    const w = world({ state: { official }, deps: { canPlan: true } });
+    // 禁じられた種類は始まらないので、始めた後に決まりが変わった形で確かめる。
+    const w = world({ deps: { canPlan: true } });
     assert.equal((await w.get()).body.held, undefined);
     await w.post();
+    w.official = official;
     const planning = start(w).page;
     await planning.flush();
     assert.match(planning.text(), /計画を作っています/);
@@ -362,6 +364,74 @@ void test('公式の決まりの門で止まっている時は、本人がする
   }
   // 今は、公式の頁を 1 つも読めていない。自動の投稿も返事も動かない。
   for (const topic of ['auto-post', 'auto-reply']) assert.equal(noahCreateOfficialGate(NOAH_CREATE_OFFICIAL_RULES.instagram, topic), 'owner');
+});
+
+void test('W-noah-job-create-3: 検査に落ちて出さなかった投稿の、一番新しい理由が 1 行で出る。本人に何かをするようには言わない', async () => {
+  const w = world({ deps: { canPlan: true } });
+  await w.post();
+  const { id } = w.db.sql.prepare('SELECT id FROM noah_create_runs').get();
+  w.db.sql.exec("UPDATE noah_create_runs SET stage = 'scheduled'");
+  assert.equal((await w.get()).body.reason, undefined, '理由が無ければ、付けない');
+  const add = w.db.sql.prepare('INSERT INTO noah_create_posts (owner_id, post_id, run_id, cycle, state, publish_at, next_attempt_at, reasons_json) VALUES (?, ?, ?, 1, ?, ?, 1, ?)');
+  add.run(OWNER, 'a', id, 'skipped', 1, '["late"]'); add.run(OWNER, 'b', id, 'skipped', 3, '["ad-label","abuse"]'); add.run(OWNER, 'c', id, 'needs-owner', 2, '["denied:secret"]');
+  for (const asks of [[], [job]]) {
+    const { page } = start(w, { asks });
+    await page.flush();
+    const line = page.find(asks.length ? 'small' : 'output', '広告の表示が合わないので、1 件見送りました');
+    assert.equal(line.length, 1);
+    assert.ok(inside(row(page), line[0]), '今ある行の中に出す');
+    assert.equal(panel(page), undefined, '閉じる操作を求めない');
+  }
+  const { page } = start(w, {}, 'en');
+  await page.flush();
+  assert.match(page.text(), /Ad label did not match/);
+  w.db.sql.exec("UPDATE noah_create_posts SET publish_at = 9 WHERE post_id = 'c'");
+  const { body } = await w.get();
+  assert.equal(body.reason, 'denied');
+  assert.doesNotMatch(JSON.stringify(body), /secret/, '断った側の言葉は、画面へ渡さない');
+  assert.equal((await w.post({ action: 'stop' })).body.reason, undefined);
+});
+
+void test('出さなかった理由の種類: 知らない理由は other。出た投稿・止めた予約の理由は見ない', () => {
+  const kind = (reason, state = 'skipped') => noahCreateLatestReason([{ state, publishAt: 1, reasons: [reason] }]);
+  for (const reason of ['ai-label', 'ad-label', 'likeness', 'rate-limit', 'personal-info', 'abuse', 'promise', 'late', 'result-unknown']) assert.equal(kind(reason), reason);
+  for (const [reason, expected] of [['official:never', 'official-never'], ['official:owner', 'official'], ['trust:tell', 'trust-tell'], ['trust:ask', 'trust'], ['denied:x', 'denied'], ['rejected:x', 'rejected'], ['new-check', 'other']]) assert.equal(kind(reason), expected);
+  for (const state of ['published', 'stopped', 'scheduled']) assert.equal(kind('late', state), undefined);
+  assert.equal(noahCreateLatestReason([]), undefined);
+});
+
+/** 芯の答えだけを替えた口。 */
+const engineWith = (over) => ({ deps: { engine: () => ({
+  view: async () => ({ runId: null, stage: 'waiting-owner', waitingFor: null, posts: [], replies: [], held: [], metrics: [], income: null, ...over.view }),
+  start: async () => over.start, stop: async () => ({ stopped: false, repliesStopped: true }),
+}) } });
+
+void test('W-noah-job-create-7: 収入が切れて終わった理由を 1 行で出す。本人が止めた時は出さない', async () => {
+  for (const [stopReason, text] of [['income-none', /収入の無い日が続いた/], ['account-stopped', /アカウントが止められた/], ['contract-ended', /紹介の契約が終わった/], ['owner', GUIDE], [undefined, GUIDE]]) {
+    const w = world(engineWith({ view: { runId: 'r', stage: 'stopped', stopReason } })), { page } = start(w);
+    await page.flush();
+    assert.match(page.text(), text);
+    assert.equal(page.find('button', '仕事を作る').length, 1);
+  }
+});
+
+void test('アカウントを止められた人・知らない理由で始められない人に、「準備中」と言わない', async () => {
+  for (const [reason, code, text] of [['account-stopped', 'account-stopped', /アカウントが止められているので、ここでは始められません/], ['some-new-reason', 'unavailable', /今は始められません/]]) {
+    const w = world(engineWith({ start: { ok: false, reason } }));
+    const { status, body } = await w.post();
+    assert.deepEqual([status, body.reason], [409, code]);
+    for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.notEqual(noahTranslate(locale, body.error), body.error, locale);
+    const { page } = start(w);
+    await page.flush();
+    await page.click('仕事を作る');
+    await page.flush();
+    assert.match(page.text(), text);
+    assert.doesNotMatch(page.text(), /準備中/);
+  }
+  const real = world();
+  await real.post();
+  real.db.sql.exec("UPDATE noah_create_runs SET state = 'stopped', stage = 'stopped', stop_reason = 'account-stopped'");
+  assert.deepEqual([(await real.post()).status, real.runs()], [409, 1], '本物の芯でも、同じ答え');
 });
 
 void test('1 人の運転は 1 つ:「稼ぎたい」の側にも、同じ記録が見える。進んでいない物を、動いていると言わせない', async () => {

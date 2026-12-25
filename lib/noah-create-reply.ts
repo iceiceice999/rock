@@ -31,7 +31,10 @@ export type NoahCreateReplyRow = {
   replyId: string;
   state: NoahCreateReplyState; claimId: string; claimedAt: number; nextAttemptAt: number; externalId: string | null; reasons: readonly string[];
 };
-/** 保存先。どの関数も、1 回で全部が決まる。D1 では、(owner_id, reply_id) を主キーにする。 */
+/**
+ * 保存先。どの関数も、1 回で全部が決まる。D1 では、(owner_id, reply_id) を主キーにする。
+ * 再配達を決めるまで、送れなかった返事（waiting）と途中で落ちた返事（sending のまま）は、欠ける事がある（2 回返さない側）。
+ */
 export type NoahCreateReplyStore = {
   /**
    * 印を取る。run が active で、行がまだ無いか、waiting で nextAttemptAt が来た時だけ。取れるのは 1 つの場所だけ。取れなければ null。

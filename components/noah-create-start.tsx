@@ -30,6 +30,31 @@ const HELD: Record<NonNullable<NoahCreateView['held']>, string> = {
   owner: '投稿は、あなたがする工程です',
   never: '自動の投稿はできません（インスタの決まり）',
 };
+/** 出さなかった投稿の理由の 1 行。本人に、何かをするようには言わない。 */
+const REASON: Record<NonNullable<NoahCreateView['reason']>, string> = {
+  'ai-label': 'AI の表示が無いので、1 件見送りました',
+  'ad-label': '広告の表示が合わないので、1 件見送りました',
+  likeness: '実在の人か作品に似ているので、1 件見送りました',
+  'rate-limit': '1 日の上限を超えるので、1 件見送りました',
+  'personal-info': '個人の情報があるので、1 件見送りました',
+  abuse: '人を悪く言う言葉があるので、1 件見送りました',
+  promise: 'お金や体の約束の言葉があるので、1 件見送りました',
+  late: '予定の時刻を過ぎたので、1 件見送りました',
+  'result-unknown': '出たかどうかを確かめられない投稿が、1 件あります',
+  'official-never': 'SNS の決まりで自動では出せず、1 件見送りました',
+  official: 'SNS の決まりを確かめられず、1 件見送りました',
+  'trust-tell': '出した後に知らせる用意が無く、1 件出していません',
+  trust: '任せ方の設定により、1 件出していません',
+  denied: '許可か予算の範囲を超えるので、1 件出していません',
+  rejected: 'SNS に断られたので、1 件出していません',
+  other: '検査を通らなかったので、1 件出していません',
+};
+/** 収入が切れて、仕事が終わった理由の 1 行。次の仕事の計画を始めた後にも出せる文にする。 */
+const ENDED: Record<NonNullable<NoahCreateView['ended']>, string> = {
+  'income-none': '収入の無い日が続いたので、前の仕事を終えました',
+  'account-stopped': 'SNS のアカウントが止められたので、前の仕事を終えました',
+  'contract-ended': '紹介の契約が終わったので、前の仕事を終えました',
+};
 type Need = { text: string; href?: string; label?: string };
 /** 足りない物と、今ある画面への道。 */
 const INSTAGRAM: Record<Extract<NoahCreateMissingView, { kind: 'instagram' }>['need'], Need> = {
@@ -94,11 +119,14 @@ export default function NoahCreateStart({ ready, children }: { /** 本人の印�
   const close = () => { setError(''); setView({ ...view, missing: [] }); };
 
   const paused = view.waitingFor === 'instagram-link';
-  // 動いている仕事の記録がある時だけ、今の工程を言う。押した直後の見込みや、止まった仕事の事は言わない。
+  // 動いている仕事の記録がある時だけ、今の工程を言う。押した直後の見込みは言わない。止まった仕事は、収入が切れて終わった理由だけを言う。
   const running = stage !== null && stage !== 'stopped' && !paused;
-  const line = !running ? null
+  const settled = stage !== 'planning' && stage !== 'publishing';
+  const line = view.ended && (stage === 'stopped' || stage === 'planning') ? ENDED[view.ended]
+    : !running ? null
     : view.preparing ? 'まだ何も作っていません。準備中です'
-    : view.held && stage !== 'planning' && stage !== 'publishing' ? HELD[view.held] : LINES[stage];
+    : view.held && settled ? HELD[view.held]
+    : view.reason && settled ? REASON[view.reason] ?? REASON.other : LINES[stage];
   const message = error || (repliesRunning ? '投稿の予約は止めました。返事はまだ止まっていません。もう一度「止める」を押してください' : '');
   const needs = message ? [] : missing.map(needOf);
   const label = t('仕事を作る');

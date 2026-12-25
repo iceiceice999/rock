@@ -33,14 +33,16 @@ const backends = { 記憶: (runs) => noahCreateReplyMemoryStore(async (id) => (a
 const on = async (name, work) => {
   for (const [label, make] of Object.entries(backends)) await test(`${name}（${label}）`, async () => {
     const db = sqliteDb(), runs = createNoahCreateStore(db), store = make(runs, db);
-    for (const row of [runRow('run-1', OWNER), runRow('run-2', OWNER, 'b2'), runRow('run-3', 'owner-2')]) assert.equal(await runs.createRun(row), true);
-    await work({ runs, store, claim: (over = {}) => store.claim({ ownerId: OWNER, runId: 'run-1', replyId: 'c1', claimId: 'k1', now: START, dayStart: START - DAY / 2, ...over }),
+    for (const row of [runRow('run-1', OWNER), runRow('run-3', 'owner-2')]) assert.equal(await runs.createRun(row), true);
+    /** 1 人 1 つなので、前の仕事を止めてから、次の仕事を始める。 */
+    const nextRun = async () => { assert.equal(await runs.stopRun(OWNER, 'run-1', START), true); assert.equal(await runs.createRun(runRow('run-2', OWNER, 'b2')), true); };
+    await work({ runs, store, nextRun, claim: (over = {}) => store.claim({ ownerId: OWNER, runId: 'run-1', replyId: 'c1', claimId: 'k1', now: START, dayStart: START - DAY / 2, ...over }),
       settle: (patch, over = {}) => store.settle({ ownerId: OWNER, replyId: 'c1', claimId: 'k1', patch, ...over }) });
   });
 };
 
-void on('同じコメントの印は 1 回だけ。同時の 2 回も、別の仕事からも、取れるのは 1 つ', async ({ claim, settle, store }) => {
-  const both = await Promise.all([claim(), claim({ claimId: 'k2' }), claim({ claimId: 'k3', runId: 'run-2' })]);
+void on('同じコメントの印は 1 回だけ。同時の 2 回も、別の仕事からも、取れるのは 1 つ', async ({ claim, settle, store, nextRun }) => {
+  const both = await Promise.all([claim(), claim({ claimId: 'k2' }), claim({ claimId: 'k3' })]);
   assert.deepEqual(both.filter(Boolean), [{ repliedToday: 0 }]);
   for (const state of ['sent', 'unknown', 'skipped']) {
     const replyId = `c-${state}`;
@@ -50,6 +52,8 @@ void on('同じコメントの印は 1 回だけ。同時の 2 回も、別の�
   }
   assert.ok(await claim({ ownerId: 'owner-2', runId: 'run-3' }), '別の人の同じ番号は、別の印');
   assert.equal((await store.rows('run-1', 50)).length, 4);
+  await nextRun();
+  for (const replyId of ['c1', 'c-sent']) assert.equal(await claim({ replyId, claimId: 'k4', runId: 'run-2' }), null, '前の仕事で印を取った物');
 });
 
 void on('waiting の時だけ、時刻が来たら取り直せる。古い印では書けない', async ({ claim, settle, store }) => {
@@ -66,14 +70,16 @@ void on('waiting の時だけ、時刻が来たら取り直せる。古い印で
   assert.deepEqual((await store.rows('run-1', 1)).map((row) => [row.state, row.externalId]), [['sent', 'r1']]);
 });
 
-void on('その日の数: 送った物・送っている物・分からない物を、仕事をまたいで数える。止めた仕事の印は取れない', async ({ claim, settle, runs, store }) => {
-  await claim({ replyId: 'yesterday', now: START - DAY });
-  await claim({ replyId: 'other', runId: 'run-2' });
+void on('その日の数: 送った物・送っている物・分からない物を、仕事をまたいで数える。止めた仕事の印は取れない', async ({ claim: claimIn, settle, runs, store, nextRun }) => {
+  await claimIn({ replyId: 'yesterday', now: START - DAY });
+  await claimIn({ replyId: 'other' });
+  await nextRun();
+  const claim = (over = {}) => claimIn({ runId: 'run-2', ...over });
   for (const [i, state] of ['sent', 'unknown', 'waiting', 'skipped'].entries()) { await claim({ replyId: state, now: START + i }); await settle({ state }, { replyId: state }); }
   await claim({ replyId: 'theirs', ownerId: 'owner-2', runId: 'run-3' });
   assert.deepEqual(await claim({ now: START + 9 }), { repliedToday: 3 });
-  assert.deepEqual((await store.rows('run-1', 2)).map((row) => row.replyId), ['c1', 'skipped'], '新しい順');
-  await runs.stopRun(OWNER, 'run-1', START);
+  assert.deepEqual((await store.rows('run-2', 2)).map((row) => row.replyId), ['c1', 'skipped'], '新しい順');
+  await runs.stopRun(OWNER, 'run-2', START);
   assert.equal(await claim({ replyId: 'after' }), null);
   assert.equal(await claim({ replyId: 'none', runId: 'no-such-run' }), null);
 });

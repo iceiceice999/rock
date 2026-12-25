@@ -360,8 +360,8 @@ void on('作り直しで直れば、予約する。作り直しが失敗した�
 void on('公式の決まりの門: auto でない時は、作らない・予約しない・出さない。運転は壊れず、理由が見える。auto になれば動く', async () => {
   for (const verdict of ['owner', 'never', undefined, 'yes', new Error('down')]) {
     const answer = () => { if (verdict instanceof Error) throw verdict; return verdict; }, shown = verdict === 'never' ? 'never' : 'owner';
-    const w = world(); w.official = answer;
-    const id = (await w.e.start('owner-1', BP)).run.id;
+    // 始めた後に、決まりが変わった時。
+    const w = world(), id = (await w.e.start('owner-1', BP)).run.id; w.official = answer;
     await w.e.advance(id);
     for (let i = 0; i < 48; i += 1) { w.advanceClock(HOUR); await w.e.advanceDue(); await w.e.publishDue(); }
     assert.deepEqual([w.made.length, (await w.posts(id)).length, w.tried ?? 0, w.planCalls.length], [0, 0, 0, 1]);
@@ -379,6 +379,99 @@ void on('公式の決まりの門: auto でない時は、作らない・予約�
     assert.equal((await x.e.publishDue()).published, 1);
     assert.deepEqual((await x.e.view('owner-1', BP)).held, []);
   }
+});
+
+void on('公式の決まり: AI の表示・アカウントの数・アカウントを作る事の 3 行が読めていない間は、始めても、投稿と返事の送信は 0', async () => {
+  for (const verdict of ['owner', 'never']) {
+    const unread = (topic) => (topic === 'ai-label' ? verdict : topic.startsWith('account-') ? 'owner' : 'auto');
+    const w = world(); w.official = unread;
+    const id = (await w.e.start('owner-1', BP)).run.id;
+    for (let i = 0; i < 48; i += 1) { w.advanceClock(HOUR); await w.e.advanceDue(); await w.e.publishDue(); }
+    assert.equal((await say(w, [comment({ id: 'c1', ...NOWISH })])).skipped, 1);
+    assert.deepEqual([w.made.length, (await w.posts(id)).length, w.tried ?? 0, w.written.length, w.replied.length], [0, 0, 0, 0, 0]);
+    assert.deepEqual((await w.e.view('owner-1', BP)).held.map((item) => [item.topic, item.verdict]), [['auto-post', verdict], ['auto-reply', verdict]]);
+
+    // 予約した後・返事の文を作っている間に、AI の表示の決まりが auto でなくなった時も、出ない。
+    const x = world(), run = await x.ready();
+    x.official = unread; x.to(x.first);
+    assert.equal((await x.e.publishDue()).skipped, 1);
+    assert.deepEqual([x.tried ?? 0, (await x.posts(run))[0].reasons], [0, [`official:${verdict}`]]);
+    const y = world(); await y.ready(); y.duringWrite = () => { y.official = unread; };
+    assert.equal((await say(y, [comment({ id: 'c1', ...NOWISH })])).skipped, 1);
+    assert.equal(y.replied.length, 0);
+  }
+  // アカウントの 2 行だけが読めていない時は、動く（この芯は、アカウントを作らない）。
+  const z = world(); z.official = (topic) => (topic.startsWith('account-') ? 'owner' : 'auto');
+  await z.ready(); z.to(z.first);
+  assert.equal((await z.e.publishDue()).published, 1);
+});
+
+void on('公式の決まり: 自動の投稿・アカウントの数・アカウントを作る事のどれかが禁じられている時は、始めない。続きからも動かさない', async () => {
+  for (const topic of ['auto-post', 'account-count', 'account-create']) {
+    const never = (item) => (item === topic ? 'never' : 'auto');
+    const w = world(); w.official = never; w.link = 'missing';
+    assert.deepEqual(await w.e.start('owner-1', BP), { ok: false, reason: 'official-never' }, '連携を求める前に返す');
+    assert.equal(await w.store.latestRun('owner-1', BP), null);
+    const x = world(), id = await x.ready();
+    x.link = 'expired'; x.to(x.first); await x.e.publishDue(); x.link = 'linked'; x.official = never;
+    assert.deepEqual(await x.e.start('owner-1', BP), { ok: false, reason: 'official-never' });
+    assert.equal((await x.store.run(id)).state, 'paused');
+  }
+});
+
+void on('返事の用意: auto-reply と AI の表示が auto の時だけ。後で auto になったら、その時に 1 回だけ用意する', async () => {
+  for (const topic of ['auto-reply', 'ai-label']) {
+    const w = world(); w.official = (item) => (item === topic ? 'owner' : 'auto');
+    const id = (await w.e.start('owner-1', BP)).run.id;
+    assert.equal(await w.e.advance(id), 'planned');
+    for (let i = 0; i < 3; i += 1) { await w.e.advance(id); w.advanceClock(HOUR); }
+    assert.deepEqual(w.replies, []);
+    w.official = () => 'auto';
+    for (let i = 0; i < 3; i += 1) { await w.e.advance(id); w.advanceClock(HOUR); }
+    assert.deepEqual(w.replies, [['prepare', id]]);
+  }
+  // 後からの用意に失敗しても、投稿は止めない。次に進む時に、もう一度用意する。用意の間に止めたら、残さない。
+  const w = world(); w.official = (item) => (item === 'auto-reply' ? 'owner' : 'auto');
+  const id = (await w.e.start('owner-1', BP)).run.id;
+  await w.e.advance(id);
+  w.official = () => 'auto'; w.duringPrepare = () => { throw new Error('down'); };
+  assert.equal(await w.e.advance(id), 'made');
+  w.duringPrepare = () => w.e.stop('owner-1', BP);
+  assert.equal(await w.e.advance(id), 'closed');
+  assert.equal(w.replies.at(-1)[0], 'stop');
+});
+
+void on('同時に育てる物は 1 人 1 つ: 別の設計図でも、2 つ目は始まらない。同時に押しても 1 つ。止めれば、別の物を始められる', async () => {
+  const X = noahBlueprints().find((blueprint) => blueprint.id === 'affiliate:ai-tools:x').id;
+  const make = () => { const w = world({ deps: { kindFor: () => influencer.noahInfluencerKind({ link: async () => w.link, linkMark: async () => null }) } }); return w; };
+  const w = make(), first = (await w.e.start('owner-1', BP)).run;
+  w.link = 'missing';
+  assert.deepEqual(await w.e.start('owner-1', X), { ok: false, reason: 'already-running', blueprintId: BP }, '足りない物を聞く前に返す');
+  w.link = 'linked';
+  await w.store.saveRun({ ...first, state: 'paused', stage: 'needs-owner', stoppedAt: w.now(), stopReason: 'instagram-link' });
+  assert.deepEqual(await w.e.start('owner-1', X), { ok: false, reason: 'already-running', blueprintId: BP }, '連携を待っている物も数える');
+  assert.equal(await w.store.latestRun('owner-1', X), null);
+  assert.equal((await w.e.start('owner-2', X)).created, true);
+  assert.equal((await w.e.stop('owner-1', BP)).stopped, true);
+  assert.equal((await w.e.start('owner-1', X)).created, true);
+
+  const both = make(), results = await Promise.all([both.e.start('owner-1', BP), both.engine().start('owner-1', X)]);
+  assert.equal(results.filter((result) => result.ok && result.created).length, 1);
+  assert.deepEqual(results.filter((result) => !result.ok).map((result) => result.reason), ['already-running']);
+});
+
+void test('理由の 1 行: 出たか分からない物を、「出していない」と言わない', async () => {
+  const line = core.noahCreateReasonLine([core.NOAH_CREATE_UNKNOWN]);
+  assert.equal(line, '出たかどうかを確かめられていません。確かめられるまで、出し直しません。');
+  assert.doesNotMatch(core.noahCreateReasonLine(['late', core.NOAH_CREATE_UNKNOWN]), /出していません/u);
+  assert.match(core.noahCreateReasonLine(['late']), /ので、出していません。$/u);
+  const w = world({ ports: { find: undefined } }); await w.ready(); w.to(w.first);
+  w.answers.push({ ok: false, kind: 'unknown', code: 'network' });
+  await w.e.publishDue(); w.advanceClock(core.NOAH_CREATE_STALE_MS); await w.e.publishDue();
+  w.replyAnswers.push({ ok: false, kind: 'unknown', code: 'network' });
+  await say(w, [comment({ id: 'c1', ...NOWISH })]);
+  const view = await w.e.view('owner-1', BP);
+  assert.deepEqual([view.posts[0].reasonLine, view.replies[0].reasonLine], [line, line]);
 });
 
 void on('任せ方: 「任せる」と「知らせる」の時だけ出す。出す直前に、publish の段を読む。読めない時は、出さずに間をあける', async () => {
