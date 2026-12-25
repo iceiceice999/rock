@@ -94,6 +94,157 @@
 
 公開情報で確認できたのは相談先と照会項目。Noahでの利用可否、追加承認者、料金は個別確認待ち。
 
+#### 権利の関係図（2026-12-25 に追記。R-noah-character-07）
+
+Noah が最初に話す相手は、その絵の許諾をまとめて出せる「窓口」です。窓口が作者なのか、出版社なのか、代理店なのかは、作品ごとに違います。
+
+この図は、一般に知られた業界の形です。特定の会社の契約を表した物ではありません。2026-12-25 の追記では、外の情報を調べていません。「未調査」は、まだ確かめていない所です。
+
+```mermaid
+flowchart TB
+  subgraph USE["Noah がしたい使い方"]
+    U1["許可 1<br/>Agent の姿として絵を着せる"]
+    U2["許可 2<br/>たまごで手に入れる"]
+    U3["合意 3<br/>代を権利元へ渡す"]
+    U4["許可 4（会話もさせる時だけ）<br/>その性格や口調で話す"]
+  end
+
+  W{"許諾の窓口はだれか<br/>作品ごとに確かめる"}
+
+  U1 ==>|"絵・名前の利用、加工"| W
+  U2 ==>|"くじ引き型で出してよいか"| W
+  U3 ==>|"受取先と報告の形"| W
+  U4 -.->|"台詞・設定・AI の利用"| W
+
+  W -->|"代理店に任せている時"| AG["ライセンスの代理店<br/>任された範囲: 未調査"]
+  W -->|"デジタルの担当が別の時"| DG["デジタル・ゲームの窓口<br/>Agent の姿を扱うか: 未調査"]
+  W -->|"原作の絵を使う時"| PB["出版社<br/>作者から任された範囲: 未調査"]
+  W -->|"アニメの絵を使う時"| AN["製作委員会・制作会社<br/>窓口の会社: 未調査"]
+  W -->|"会社が自分で持つ絵の時"| OW["キャラクターの会社<br/>ほかの権利者がいるか: 未調査"]
+
+  AG -->|"持ち主の承認"| OW
+  AG -->|"持ち主の承認"| PB
+  AG -->|"持ち主の承認"| AN
+  DG -->|"持ち主の承認"| OW
+  DG -->|"持ち主の承認"| PB
+  DG -->|"持ち主の承認"| AN
+  PB -->|"原作の許可・監修"| AU["作者（原作者）"]
+  AN -->|"原作の許可・監修"| AU
+  AN -.->|"原作の窓口として"| PB
+
+  GD["グッズ（商品化）の会社<br/>先に受けた許諾とぶつかるか: 未調査"]
+  W -.->|"独占の範囲を確かめる"| GD
+
+  classDef need fill:#fff3c4,stroke:#8a6d00,color:#222
+  classDef maybe fill:#f2f2f2,stroke:#777,color:#222,stroke-dasharray:5 4
+  class U1,U2,U3 need
+  class U4,GD maybe
+```
+
+図の見方:
+
+- 太い矢印は、Noah が窓口に必ず聞く事です。黄色の 3 つがそろうまで、そのキャラクターを載せません。
+- 細い矢印は、相手をたどる道と、窓口の先で要る承認です。Noah が直接聞くのか、窓口がまとめて取るのかも、窓口に聞きます。
+- 点線は、場合によって要る確かめです。
+
+| 相手 | 持っている事が多い物（一般の形） | Noah が確かめる事 |
+| --- | --- | --- |
+| 作者（原作者） | 原作の絵と物語の著作権 | 作者の承認が要るか。窓口がまとめて取れるか |
+| 出版社 | 作者から任された、原作の利用の窓口 | 任された範囲に、Agent の姿が入るか（未調査） |
+| アニメの製作委員会・制作会社 | アニメの絵と映像の権利。だれが持つかは作品ごとに違う | 窓口の会社はどこか。原作の側の承認も要るか（未調査） |
+| グッズ（商品化）の会社 | 品物を作って売るための許諾。ふつうは、許諾を受ける側 | 先に渡した独占の許諾と、Noah の使い方がぶつからないか（未調査） |
+| ライセンスの代理店 | 持ち主に代わって、相談と契約の窓口をする役 | 日本・アプリ・AI の利用を扱えるか。持ち主の承認が別に要るか（未調査） |
+| デジタルの利用・ゲームの窓口 | アプリやゲームでの利用の相談。グッズと担当が分かれる事がある | Agent の姿は、グッズ・アプリ・ゲームのどの扱いか（未調査） |
+
+グッズの許諾を取れても、Agent の姿に使えるとは限りません。使い方を 1 つずつ書いて聞きます。
+
+#### 候補の順と、確かめる事
+
+**2026-12-13 の調べ。送る前に、公式の情報で確かめ直す。** 順と「調べた事」は、[pass-cabin-ark-20261213.md](../pass-cabin-ark-20261213.md) の 9.5 から写しました。発表と案内へのリンクも、そこにあります。2026-12-25 の時点では、確かめ直していません。
+
+| 順 | 相手 | 図のどの役か | 2026-12-13 に調べた事 | 送る前に、公式で確かめる事 |
+| --- | --- | --- | --- | --- |
+| 1 | IPX（LINE FRIENDS。BROWN・BT21） | IPX は「キャラクターの会社」。最初の連絡先は「ライセンスの代理店」（CAA Brand Management の Beanstalk） | 画面に住んで手伝う AI の相棒の許諾を、Kindred Labs に出した | 代理店が今も窓口か。日本とデジタルの利用も扱うか。Kindred Labs への許諾は独占か。BROWN と BT21 で、承認する相手が違うか（どれも未調査） |
+| 2 | サンリオ | 「キャラクターの会社」。会社の問い合わせ窓口から、担当を聞く | ぐでたまから、話せる AI のキャラクターを Genies と作ると発表した。人が作り、サンリオが全部監修する形。自社の創作の場では、生成 AI の作品を禁止している | 法人の相談はどの窓口か。代理店を通すか。AI の Agent の姿に使えるか。監修の進め方（どれも未調査） |
+| 3 | クリプトン（初音ミク） | 「キャラクターの会社」。国際の窓口が最初の連絡先 | 商用は個別の許可。窓口が公開されている | 国際の窓口と国内の窓口の、どちらに聞くか。絵ごとに、描いた人の承認も要るか。声は別の許可か（どれも未調査） |
+
+3 社とも、くじ引き型で出してよいか・代金の条件・返事にかかる時間は未調査です。
+
+#### 問い合わせの文の下書き
+
+**下書き。送るのは、本人の許可の後だけ（AGENTS.md §6）。まだ送っていない。**
+
+送る前に、〔 〕の中を埋めます。相手の窓口と、Noah の今の状態を、もう一度確かめます。
+
+日本語:
+
+> 宛先:（公式の問い合わせ窓口。送る前に確かめる）
+>
+> 件名: キャラクターを AI の Agent の姿として使う許諾のご相談
+>
+> 〔会社名〕 ご担当者様
+>
+> はじめまして。avocado LLC と申します。AI の Agent（利用者に代わって仕事をするソフトウェア）を見つけて、仕事を頼めるサービス「Noah」（https://avoado.si/noah ）を作っています。
+>
+> 貴社の〔キャラクター名〕を、Noah の Agent の姿として使わせていただけないか、ご相談したく、ご連絡しました。まだ、貴社のキャラクターは使っていません。許諾をいただくまで、載せません。
+>
+> 考えている使い方は、次のとおりです。
+>
+> 1. 利用者が、自分の相棒や Agent に、キャラクターの絵を着せます。絵は、Noah の画面に出ます。
+> 2. 利用者は、「たまご」という、くじ引き型の仕組みでキャラクターを手に入れます。出る割合は、画面に全部出します。この形が合わない場合は、ほかの渡し方をご相談させてください。
+> 3. 今回のご相談は、絵と名前の利用です。キャラクターの性格や口調で会話をさせる事は、含めていません。
+>
+> 代金は、キャラクターを大切に育ててこられた権利元の方へお渡ししたいと考えています。当社の取り分は 0 です。決済の会社に払う実費だけを引き、その額をお見せします。なお、たまごを円で売る仕組みは、まだ開いていません。開く前に、条件をご相談します。
+>
+> 次の事を教えていただけますでしょうか。
+>
+> - このような使い方の許諾を、ご相談できますか。担当の窓口は、こちらで合っていますか。
+> - 貴社のほかに、承認が要る方（原作者、共同の権利者、代理店など）はいらっしゃいますか。
+> - グッズ・アプリ・ゲームのうち、どの種類の許諾になりますか。すでに出された許諾と、ぶつかりませんか。
+> - AI を使うサービスでの利用や、くじ引き型の渡し方に、決まりはありますか。
+> - 絵の用意・加工・監修は、どのように進めますか。
+> - 使える国・期間・年齢の決まりと、許諾の条件を教えてください。無料で渡す場合の条件も、あれば教えてください。
+> - 許諾が終わった時、利用者がすでに持っているキャラクターは、どう扱えばよいですか。
+>
+> 画面の見本など、必要な資料がありましたら、ご用意します。どうぞよろしくお願いいたします。
+>
+> avocado LLC 〔担当者名・連絡先。送る時に本人が入れる〕
+
+英語（1 番目の候補の代理店や、国際の窓口に送る時）:
+
+> To: (Official licensing contact. Confirm before sending.)
+>
+> Subject: Licensing inquiry: using your character as the appearance of an AI agent
+>
+> Hello,
+>
+> We are avocado LLC. We make Noah (https://avoado.si/noah), a service where people find AI agents and give them work.
+>
+> We would like to ask about a license to use [character name] as the appearance of an agent in Noah. We are not using the character now, and we will not add it without a license.
+>
+> This is what we have in mind:
+>
+> 1. Users can dress their companion or their agents in the character's artwork. The artwork appears on Noah's screens.
+> 2. Users would get the character from an "egg", a randomized draw. We show all of the odds on screen. If this does not suit the character, we would be glad to discuss another way.
+> 3. This inquiry covers the artwork and the name only. It does not cover making the character talk in its own voice or personality.
+>
+> We want the money paid for the character to go to the rights holder. Our share would be zero. Only the actual payment processing cost would be deducted, and we would show you that amount. We have not opened paid egg sales, and we would discuss the terms with you before we do.
+>
+> Could you tell us:
+>
+> - Is this kind of use something you can license, and are you the right contact for it?
+> - Does anyone else need to approve it, such as the original creator, a co-owner or an agency?
+> - Would this be a merchandise, app or game license? Would it conflict with any license you have already granted?
+> - Do you have rules about use in AI services, or about randomized draws?
+> - How do you handle artwork, changes to it, and approvals?
+> - What territories, term, age limits and other conditions would apply, including for characters given away for free?
+> - When a license ends, what should happen to characters that users already have?
+>
+> We can prepare sample screens or other material if that would help.
+>
+> Thank you,
+> avocado LLC [name and contact, added by the owner when sending]
+
 ### 2.5 最初のキャラクターを自社で作る
 
 - 会話では、最初のキャラクターを Higgsfield で生成する案。
