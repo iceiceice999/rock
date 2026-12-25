@@ -19,6 +19,7 @@ import { noahSnsCipher, noahSnsTokenAad } from './noah-sns-accounts';
 import type { NoahSnsAccountWithToken } from './noah-sns-core';
 import { IG_SCOPES, instagramReady } from './noah-sns-instagram';
 import { createNoahSnsStore } from './noah-sns-store';
+import { noahSnsOwnerTrust } from './noah-sns-server';
 import { createNoahTrustStore } from './noah-trust-store';
 
 const notReady = async (): Promise<never> => { throw new Error('noah_create_port_missing'); };
@@ -54,7 +55,7 @@ export function noahCreateApi() {
   return createNoahCreateApi({
     open, authenticate: requestUser, blueprintId: NOAH_CREATE_FIRST_BLUEPRINT, canPlan: false,
     engine() {
-      const instagram = noahCreateInstagramPorts({ config, fetch: (input, init) => fetch(input, init), account });
+      const instagram = noahCreateInstagramPorts({ config, fetch: (input, init) => fetch(input, init), account, ...noahSnsOwnerTrust() });
       return createNoahCreateEngine({
         open, store: createNoahCreateStore(database() as unknown as NoahCreateDb),
         kindFor: noahCreateKindFor([noahInfluencerKind({ ...instagram, plan: notReady, material: notReady })]),

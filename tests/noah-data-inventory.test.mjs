@@ -32,7 +32,7 @@ void test('台帳: 全部の行に 7 つの項目があり、最初の 4 つの�
     for (const place of item.places) assert.ok(['R2', 'D1'].includes(place.store) && place.name);
   }
   assert.equal(new Set(NOAH_DATA_INVENTORY.map(item => item.id)).size, NOAH_DATA_INVENTORY.length);
-  assert.deepEqual([...new Set(NOAH_DATA_INVENTORY.map(item => item.source))], ['ホームの数', '収益 Agent', '困りごとの台帳', '集めた Agent の一覧', 'Eve が頼みを作る列', '友だちの紹介', 'Agent の応援', '仕事を作る']);
+  assert.deepEqual([...new Set(NOAH_DATA_INVENTORY.map(item => item.source))], ['ホームの数', '収益 Agent', '困りごとの台帳', '集めた Agent の一覧', 'Eve が頼みを作る列', '友だちの紹介', 'Agent の応援', '仕事を作る', 'SNS の予約投稿']);
 });
 
 void test('出す形: 5 より少ない件数・人数は「少ない」。数えていない物は null。余計な項目は写さない', () => {

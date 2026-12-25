@@ -25,7 +25,7 @@
 //     pages・devices と、API の probe（scripts/noah-public-probe.mjs）。--write の時は accept と loop も。
 //
 // 結果は JSON を標準出力へ。--out=<dir> で、結果の JSON と画面の写真を dir に書く（Git に入れない）。
-// 合格: はみ出し 0・小さい押す所 0・画面の誤り 0（言葉の誤り＝使わない戻るリンク・旧名・/noah の最初の HTML に暗い背景が無い、を含む）、受入と一周の行が全部通る。落ちた時は終わりの値が 1。
+// 合格: はみ出し 0・小さい押す所 0・押しても何も起きない所 0（押さずに DOM から数える）・画面の誤り 0（言葉の誤り＝使わない戻るリンク・旧名・/noah の最初の HTML に暗い背景が無い、を含む）、受入と一周の行が全部通る。落ちた時は終わりの値が 1。
 // 決まり: 書き込みは --write の時だけ。秘密の値・Cookie・本人の情報は出力しない。外の会社への登録や送信はしない。
 // 本当のサインイン（ChatGPT）の画面は、この道具では作れない。本人の端末のブラウザで、scripts/noah-page-measure.mjs の関数を実行して測る。
 import { createRequire } from 'node:module';
@@ -34,7 +34,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { measureNoahPage } from './noah-page-measure.mjs';
+import { measureNoahPage, pressWatcher } from './noah-page-measure.mjs';
 import { mainPageStatus, NOAH_PUBLIC_STATS_PATH } from '../services/sky-web/main-page-policy.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 import { NOAH_DISCOVER_HREF, noahExternalToolHref } from '../lib/noah-page-routes.ts';
@@ -98,6 +98,20 @@ export function noahScreenWording({ back = [], text = '' } = {}) {
   return found;
 }
 
+/**
+ * 押しても何も起きない所（W-eve-sns-extension-13）。measureNoahPage が集めた idle（押した時の処理が見つからないボタンとリンク）から決める。
+ * 行き先のあるリンク・頁の中の印へのリンク・form を送る／戻すボタン・popover などを開くボタンは、処理が無くても動くので数えない。
+ * 返すのは、短い説明の一覧（無ければ空）。document で受ける処理は見分けられないので、そこで受ける物は数に入る。
+ */
+export function noahDeadPresses(idle = []) {
+  const works = ({ tag, href, anchor, type, form, command, native }) => {
+    if (native || command) return true;
+    if (tag === 'a' && href !== null) return anchor || !/^(?:#.*|javascript:.*|)$/isu.test(href.trim());
+    return tag === 'button' && form === true && (type === 'submit' || type === 'reset');
+  };
+  return [...new Set(idle.filter((one) => !works(one)).map(({ tag, label, href }) => `${tag}「${label}」${href === null || href === undefined ? '' : ` href="${href}"`}`))];
+}
+
 /** 最初の応答の HTML に、暗い背景の <style> があるか（spec-250 の 4.5 の 3。app/noah/layout.tsx が出す物）。 */
 export function noahFirstPaintDark(html) {
   return [...String(html).matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].some(([, css]) => /background:#080808/.test(css.replace(/\s+/g, '')));
@@ -133,6 +147,7 @@ async function pages() {
         const context = await browser.newContext({
           viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, locale: 'ja-JP', ...(phone ? { userAgent: UA_PHONE } : {}),
         });
+        await context.addInitScript(pressWatcher);
         const run = { width, who, session: who === 'browser' ? await session(context) : null, pages: [] };
         const seen = new Map();
         const queue = [...paths];
@@ -159,7 +174,7 @@ async function pages() {
               if (!same) seen.set(landed, path);
               const wording = noahScreenWording(found);
               if (firstPaint === false) wording.push('最初の HTML に暗い背景（background:#080808）が無い');
-              run.pages.push({ path, status, landed, ...(same ? { sameAs: same } : { overflow: found.overflow, small: found.small, wording }), failedApi: [...new Set(failed)], errors });
+              run.pages.push({ path, status, landed, ...(same ? { sameAs: same } : { overflow: found.overflow, small: found.small, dead: noahDeadPresses(found.idle), wording }), failedApi: [...new Set(failed)], errors });
               if (outDir && !same) await page.screenshot({ path: join(outDir, `page-${width}-${who}${path.replace(/[^a-z0-9]+/gi, '_')}.png`) }).catch(() => undefined);
             } catch (error) {
               run.pages.push({ path, status, errors: [...errors, String(error).slice(0, 200)] });
@@ -172,11 +187,12 @@ async function pages() {
         run.pages.sort((a, b) => paths.indexOf(a.path) - paths.indexOf(b.path));
         run.overflow = run.pages.filter((page) => page.overflow > 0).map((page) => `${page.path} ${page.overflow}px`);
         run.small = run.pages.filter((page) => page.small?.length).map((page) => `${page.path}: ${page.small.join(' | ')}`);
+        run.dead = run.pages.filter((page) => page.dead?.length).map((page) => `${page.path}: ${page.dead.join(' | ')}`);
         run.errors = run.pages.filter((page) => page.errors?.length).map((page) => `${page.path}: ${page.errors.join(' | ')}`);
         run.notFound = run.pages.filter((page) => page.status === 404).map((page) => page.path);
         // 画面の言葉の誤り（使わない戻るリンク・旧名・最初の HTML の背景）。spec-250 の 4.5。
         run.wording = run.pages.filter((page) => page.wording?.length).map((page) => `${page.path}: ${page.wording.join(' | ')}`);
-        run.ok = !run.overflow.length && !run.small.length && !run.errors.length && !run.notFound.length && !run.wording.length;
+        run.ok = !run.overflow.length && !run.small.length && !run.dead.length && !run.errors.length && !run.notFound.length && !run.wording.length;
         runs.push(run);
         await context.close();
       }

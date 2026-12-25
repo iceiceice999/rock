@@ -139,6 +139,7 @@
 
 .clipCard {
   display: grid;
+  align-content: start;
   gap: 8px;
   min-width: 0;
   padding: 14px;
@@ -259,9 +260,88 @@
   font-variant-numeric: tabular-nums;
 }
 
+.shelfToday {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.shelfToday h3,
+.shelfToday h4 {
+  margin: 0;
+}
+
+.shelfToday .summary {
+  margin: 0;
+  font-size: 16px;
+}
+
+.stepNote {
+  display: block;
+  margin-top: 4px;
+  color: var(--noah-theme-muted, #82748f);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.recipeSteps {
+  margin: 6px 0 0;
+  padding-inline-start: 20px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.shopping {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shopping li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--noah-theme-line, #e4dfeb);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.shopping span {
+  min-width: 0;
+  color: var(--noah-theme-muted, #82748f);
+}
+
 .stepTitle {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.page .stepLink {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--noah-theme-info, #7628df);
+  font-size: 12px;
+}
+
+.page .clipActions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.editor {
+  display: grid;
+  gap: 8px;
 }
 
 .stepTime {
@@ -333,6 +413,10 @@
 }
 
 .notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin: 0 0 16px;
   padding: 10px 12px;
   border: 1px solid var(--noah-theme-line, #e4dfeb);

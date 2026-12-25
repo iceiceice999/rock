@@ -166,6 +166,16 @@ export function noahInboxKeyHash(key: string): Promise<string> {
   return sha256Hex(key);
 }
 
+/**
+ * 端末が 1 回の共有に付けた番号（UUID）から、受け取り箱の id を決める。
+ * 同じ持ち主の同じ番号は同じ id になり、表の主キーが 2 件目を止める。持ち主が違えば別の id になる。
+ */
+export async function noahInboxRequestItemId(ownerId: string, requestId: string): Promise<string> {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(requestId)) throw new NoahAgentError('共有の番号を確認してください。');
+  const hash = await sha256Hex(`noah-inbox-request:${requestId.toLowerCase()}:${ownerId}`);
+  return [hash.slice(0, 8), hash.slice(8, 12), hash.slice(12, 16), hash.slice(16, 20), hash.slice(20, 32)].join('-');
+}
+
 function startsWith(bytes: Uint8Array, values: number[]): boolean {
   return values.every((value, index) => bytes[index] === value);
 }
