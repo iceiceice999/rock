@@ -2,7 +2,7 @@
 import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 import { useRef, useState } from 'react';
-import { NOAH_PUBLICATION_EARNING, noahPublicationAgentId, noahPublicationDraft, packageFromPublicationForm, type PublicationField } from '@/lib/noah-publication-form';
+import { NOAH_PUBLICATION_PRICE_CANDIDATE, noahPublicationAgentId, noahPublicationDraft, packageFromPublicationForm, type PublicationField } from '@/lib/noah-publication-form';
 import { SKY_PERMISSIONS, type SkyConnectionType, type SkyExecutionTarget, type SkyPermission, type SkyPricing } from '@/lib/sky-submission';
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import type { SkyToolSourceKind } from '@/lib/sky-tool-package';
@@ -65,10 +65,11 @@ export default function NoahPublicationForm({upload,ownerScope,disabled,onDirty,
     <Fields label={t('利用者から受け取る項目')} value={input} change={v=>change(setInput,v)}/><Fields label={t('返す成果の項目')} value={output} change={v=>change(setOutput,v)}/>
     </fieldset>
     <div className={styles.notice} data-noah-earning-draft>
-      <strong>{t(NOAH_PUBLICATION_EARNING.title)}</strong>
-      <p>{t(NOAH_PUBLICATION_EARNING.reason)}</p>
-      <p>{t(NOAH_PUBLICATION_EARNING.receiving)}</p>
-      <p>{t(NOAH_PUBLICATION_EARNING.take)}</p>
+      <strong>{t(draft.earning.title)}</strong>
+      <p>{t(draft.earning.reason)}</p>
+      <p>{t(draft.earning.receiving)}</p>
+      {draft.earning.price && <p>{t(draft.earning.price, { price: NOAH_PUBLICATION_PRICE_CANDIDATE.toLocaleString('en-US') })}</p>}
+      <p>{t(draft.earning.take)}</p>
     </div>
     <label>{t('公開時の料金')}<select value={pricing} onChange={e=>change(setPricing,e.target.value as SkyPricing)}><option value="free">{t('無料で公開')}</option><option value="external_contract">{t('有料で公開（買い切り・外部契約）')}</option><option value="usage">{t('従量')}</option><option value="subscription">{t('定額')}</option></select></label>
     <label>{t('料金・外部実費の説明')}<textarea value={priceNote} onChange={e=>change(setPriceNote,e.target.value)}/><small>{t('買い切りの金額と販売条件は、審査後に同じ公開工程の「価格と販売を管理」で設定します。定額・従量の市場決済は準備中です。')}</small></label>
