@@ -13,6 +13,7 @@ import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
 import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
+import { noahRewardOrder } from './noah-reward-lens-server';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
 import { createNoahHandsStore } from './noah-hands-store';
 import { personalAgents } from './noah-personal-agents';
@@ -89,6 +90,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? readVenuePublicPage : null;
   return createNoahHandsRunner({
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
+    rewardOrder: owner => noahRewardOrder(owner, db),
     ...(dove ? { rule } : {}),
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
