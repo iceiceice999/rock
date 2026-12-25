@@ -252,15 +252,15 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         return (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE run_id = ? AND status = 'claimed' ORDER BY created_at, id`).bind(runId))).map(eventOf);
       });
     },
-    /** 始めていない実行の出来事を待ちに戻す。bump の時は attempts を 1 足し、maxAttempts を越えた物は failed（not-started）。failed にした数を返す。 */
-    async returnEvents(runId: string, notBefore: number, now: number, retry: { bump: boolean; maxAttempts: number }): Promise<number> {
+    /** 始めていない実行の出来事を待ちに戻す。bump の時は attempts を 1 足し、maxAttempts を越えた物は failed（not-started）。failed にした数を返す。reset の時は attempts を 0 に戻す（次の日へ回す時。次の日も、同じ回数だけ試す）。 */
+    async returnEvents(runId: string, notBefore: number, now: number, retry: { bump: boolean; maxAttempts: number; reset?: boolean }): Promise<number> {
       return write(async () => {
         const d = db();
         const bump = retry.bump ? 1 : 0;
         const [failed] = await d.batch([
           d.prepare(`UPDATE noah_standing_events SET status = 'failed', reason = 'not-started', payload_cipher = NULL, attempts = attempts + ?, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND attempts + ? > ?`)
             .bind(bump, now, runId, bump, retry.maxAttempts),
-          d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, not_before = ?, attempts = attempts + ? WHERE run_id = ? AND status = 'claimed'`)
+          d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, reason = NULL, not_before = ?, attempts = ${retry.reset ? '' : 'attempts + '}? WHERE run_id = ? AND status = 'claimed'`)
             .bind(notBefore, bump, runId),
         ]);
         return Number(failed?.meta?.changes ?? 0);
@@ -300,6 +300,34 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
     async events(ownerId: string, agentId: string): Promise<StandingEventRow[]> {
       const d = readDb(); if (!d) return [];
       return read(async () => (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? ORDER BY created_at, id`).bind(ownerId, agentId))).map(eventOf), []);
+    },
+    // ---------------- 実行と「稼ぐ」の目的 ----------------
+    // 実行を始めた時の目的の番号（その目的を置いた予定の番号）を、その実行が取った出来事の reason に残す。時刻では決めない。
+    // 受付が分かるまでは、頭に ~ を付ける。受付が分かった時と、結果が返った時に外す。失敗した実行の reason は、理由の符号に変わる。「稼ぐ」の Agent の行だけに書く。
+    async markRunGoal(runId: string, goal: string): Promise<void> {
+      await write(async () => db().prepare(`UPDATE noah_standing_events SET reason = ? WHERE run_id = ? AND status = 'claimed'`).bind(goal, runId).run());
+    },
+    /** 今の実行の、目的の番号（~ が付いている時は、受け付けたかがまだ分からない）。目的の無い実行は null。 */
+    async runGoal(runId: string): Promise<string | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => strOrNull((await d.prepare(`SELECT reason FROM noah_standing_events WHERE run_id = ? AND status = 'claimed' AND reason IS NOT NULL LIMIT 1`).bind(runId).first<Row>())?.reason), null);
+    },
+    /** その目的で始まった実行が、今動いているか、結果を返したか。 */
+    async goalBegun(ownerId: string, agentId: string, goal: string): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      return read(async () => !!await d.prepare(`SELECT 1 FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND reason = ? AND status IN ('claimed', 'done') LIMIT 1`).bind(ownerId, agentId, goal).first(), false);
+    },
+    /** 本人の返事・本人の一言・手の結果・新着を最後に受け取った実行の後に、自分で置いた予定（follow_up）で動いた実行の数。exceptRunId の実行は数えない。 */
+    async followUpRuns(ownerId: string, agentId: string, exceptRunId = ''): Promise<number> {
+      const d = readDb(); if (!d) return 0;
+      return read(async () => Number((await d.prepare(`SELECT count(DISTINCT run_id) AS n FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND source = 'follow_up' AND run_id <> ? AND status IN ('claimed', 'done', 'failed', 'unknown')
+        AND claimed_at > coalesce((SELECT max(f.claimed_at) FROM noah_standing_events f WHERE f.owner_id = ? AND f.agent_id = ? AND f.source NOT IN ('schedule', 'follow_up') AND f.status IN ('claimed', 'done', 'failed', 'unknown')), -1)`)
+        .bind(ownerId, agentId, exceptRunId, ownerId, agentId).first<Row>())?.n ?? 0), 0);
+    },
+    /** 待ちの出来事のうち、いちばん早く始められる時刻。待ちが無い時は null。 */
+    async pendingFrom(ownerId: string, agentId: string): Promise<number | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => numOrNull((await d.prepare(`SELECT min(not_before) AS at FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending'`).bind(ownerId, agentId).first<Row>())?.at), null);
     },
     // ---------------- 予定 ----------------
     async dueTimers(now: number, limit: number, ownerId?: string): Promise<StandingTimerRow[]> {

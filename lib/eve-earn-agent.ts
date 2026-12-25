@@ -14,7 +14,7 @@ import { eveEarnStop, type EveEarnFacts, type EveEarnOption, type EveEarnPlan, t
 import type { PersonalPlan } from './eve-personal-build.ts';
 import { automationId } from './noah-automation-store.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
-import { NOAH_STANDING_LIMITS as L, standingTimeZone, standingTimerAad, type NoahStandingState } from './noah-standing-contract.ts';
+import { NOAH_STANDING_LIMITS as L, standingNextUtcMidnight, standingTimeZone, standingTimerAad, type NoahStandingState } from './noah-standing-contract.ts';
 import type { NoahStandingEngine } from './noah-standing-engine.ts';
 import type { NoahStandingStore } from './noah-standing-store.ts';
 
@@ -42,6 +42,8 @@ export const EVE_EARN_SEND_ID = /^[A-Za-z0-9:_-]{1,80}$/u;
 export const eveEarnAgentId = (owner: string) => automationId(`eve-earn-agent/1:${owner}`);
 
 const STOP_WHY: Readonly<Record<EveEarnStopWhy, string>> = { yours: '本人がする工程', gap: 'まだ Eve ができない工程', outside: '本人が許すまで進めない工程' };
+/** 止まる工程の名前。 */
+const stopName = (stop: EveEarnStop) => stop.text.replace('{place}', stop.place ?? '');
 /** 目的の形の 1 行（400 字まで・制御文字なし）に入れる。文字の途中で切らない。 */
 const clip = (text: string) => text.replace(/\p{Cc}+/gu, ' ').trim().slice(0, 400).replace(/[\uD800-\uDBFF]$/u, '');
 
@@ -50,7 +52,7 @@ const clip = (text: string) => text.replace(/\p{Cc}+/gu, ' ').trim().slice(0, 40
  * 「稼ぐ」の印の Agent の 1 日の回数は、初めから上限（候補。数の正本は、仕事を取ってくる Agent の 7 章の表）。
  */
 export function eveEarnGoal(option: Pick<EveEarnOption, 'what' | 'where' | 'steps'>, stops: readonly EveEarnStop[], now: number): EveGoal {
-  const halt = stops.map((stop) => `${stop.text.replace('{place}', stop.place ?? '')}（${STOP_WHY[stop.why]}）`).join('、');
+  const halt = stops.map((stop) => `${stopName(stop)}（${STOP_WHY[stop.why]}）`).join('、');
   return eveGoal({
     goal: clip(`「${option.what} × ${option.where}」で稼ぐ準備を、始められる工程の中で進める`),
     trigger: { kind: 'new', firstAt: now + EVE_EARN_LOOK_MS, everyMs: EVE_EARN_LOOK_MS },
@@ -71,10 +73,12 @@ export type EveEarnAgentView = {
   reason: string | null;
   /** 今の目的の稼ぎ方（EveEarnOption の id）。 */
   target: string | null;
-  /** 今の目的で、実行が始まったか、結果を受け取ったか。運転の記録から読む。 */
+  /** 今の目的で、実行が始まったか、結果を受け取ったか。実行を始めた時に残した目的の番号から読む（時刻では決めない）。 */
   begun: boolean;
   /** 今の目的の試作が止まる所（設計図の順）。 */
   stops: EveEarnStop[];
+  /** 今日の枠が無く、次の日まで待っている。 */
+  tomorrow?: true;
   /** 行の版。無い時（none）は付かない。「また始める」の送り直しに使う。 */
   revision?: number;
   /** 本人が、この Agent を、自分の別の依頼で任せている（「稼ぐ」の印は無い）。稼ぐ運転としては見せない。 */
@@ -98,7 +102,7 @@ export class EveEarnBlocked extends Error {
 }
 
 export type EveEarnAgentDeps = {
-  store: Pick<NoahStandingStore, 'purposeReady' | 'earnAgent' | 'enableEarnAgent' | 'countEntrusted' | 'ownerSchedule' | 'replaceOwnerSchedule' | 'skipPendingSchedule' | 'systemState' | 'memoryOne'>;
+  store: Pick<NoahStandingStore, 'purposeReady' | 'earnAgent' | 'enableEarnAgent' | 'countEntrusted' | 'ownerSchedule' | 'replaceOwnerSchedule' | 'skipPendingSchedule' | 'systemState' | 'runGoal' | 'goalBegun' | 'pendingFrom'>;
   engine: Pick<NoahStandingEngine, 'enqueue' | 'pump'>;
   cipher: NoahSnsCipher;
   /** 自分用 Agent の置き場（lib/noah-personal-agents.ts）。create は、同じ番号がもうあれば、その物を返す。保存の数の上限の時は null。 */
@@ -122,26 +126,27 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
   const { store } = deps;
   const stopped = (row: { state: string; reason: string | null }) => row.state === 'paused' && row.reason === 'stopped';
 
-  /** 今の予定の番号と、それが持つ目的（稼ぎ方の番号）と、その目的になった時刻。 */
-  async function current(owner: string, agentId: string): Promise<{ id: string; target: string | null; since: number } | null> {
+  /** 今の予定の番号と、それが持つ目的（稼ぎ方の番号）と、目的の番号（その目的を初めに置いた予定の番号。回数や時刻を変えても同じ）。 */
+  async function current(owner: string, agentId: string): Promise<{ id: string; target: string | null; goalId: string } | null> {
     const schedule = await store.ownerSchedule(owner, agentId);
     if (!schedule) return null;
-    let target: string | null = null;
+    let target: string | null = null, goalId = schedule.id;
     if (schedule.requestCipher) {
       try {
-        const earn = (await deps.cipher.open<{ earn?: unknown }>(owner, standingTimerAad(agentId, schedule.id), schedule.requestCipher))?.earn;
-        if (typeof earn === 'string') target = earn;
+        const sealed = await deps.cipher.open<{ earn?: unknown; goalId?: unknown }>(owner, standingTimerAad(agentId, schedule.id), schedule.requestCipher);
+        if (typeof sealed?.earn === 'string') target = sealed.earn;
+        if (typeof sealed?.goalId === 'string') goalId = sealed.goalId;
       } catch { target = null; }
     }
-    return { id: schedule.id, target, since: schedule.createdAt };
+    return { id: schedule.id, target, goalId };
   }
   /** 目的を、続けて任せる予定の形にする（依頼は暗号の中だけ）。 */
   async function goalOf(owner: string, agentId: string, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
-    const now = deps.now(), id = deps.uuid();
-    const goal = goalStanding(eveEarnGoal(option, eveEarnStop(option.id, accounts), now), timeZone);
+    const now = deps.now(), id = deps.uuid(), stops = eveEarnStop(option.id, accounts);
+    const goal = goalStanding(eveEarnGoal(option, stops, now), timeZone);
     return {
       id, dueAt: goal.firstAt, everyMs: goal.everyMs, untilAt: goal.untilAt,
-      requestCipher: await deps.cipher.seal(owner, standingTimerAad(agentId, id), { text: goal.request, trigger: goal.trigger, earn: option.id }),
+      requestCipher: await deps.cipher.seal(owner, standingTimerAad(agentId, id), { text: goal.request, trigger: goal.trigger, earn: option.id, stops: stops.map(stopName) }),
     };
   }
   /** 目的を置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。 */
@@ -252,15 +257,16 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     if (!row) return { run: null, earn: { ownerScope, state: 'none', reason: null, target: null, begun: false, stops: [] } };
     // 本人の別の依頼の運転を、「稼ぐ」の運転として見せない。
     if (row.own) return { run: null, earn: { ownerScope, state: row.state, reason: row.reason, target: null, begun: false, stops: [], revision: row.revision, own: true } };
-    const now = await current(owner, row.agentId), since = now?.since ?? 0, target = now?.target ?? null;
-    const running = row.runningRunId !== null && row.runningSince !== null;
-    const result = await store.memoryOne(owner, row.agentId, 'last-result');
+    const now = await current(owner, row.agentId), target = now?.target ?? null;
+    // 受付の返事が分からない実行（始まっていないかもしれない）は、動いているとは言わない。
+    const goal = row.runningRunId ? await store.runGoal(row.runningRunId) : null, running = goal !== null && !goal.startsWith('~');
+    const tomorrow = row.state === 'on' && !row.runningRunId && await store.pendingFrom(owner, row.agentId) === standingNextUtcMidnight(deps.now());
     return {
-      run: running ? { state: 'running', updatedAt: row.runningSince! } : { state: 'stopped', updatedAt: row.lastRunAt ?? row.updatedAt },
+      run: running ? { state: 'running', updatedAt: row.runningSince ?? row.updatedAt } : { state: 'stopped', updatedAt: row.lastRunAt ?? row.updatedAt },
       earn: {
         ownerScope, state: row.state, reason: row.reason, target,
-        begun: Boolean(target) && ((running && row.runningSince! >= since) || (!!result && result.updatedAt >= since)),
-        stops: target ? eveEarnStop(target, accounts) : [], revision: row.revision,
+        begun: now !== null && target !== null && await store.goalBegun(owner, row.agentId, now.goalId),
+        stops: target ? eveEarnStop(target, accounts) : [], revision: row.revision, ...(tomorrow ? { tomorrow: true as const } : {}),
       },
     };
   }

@@ -47,6 +47,8 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'agent-missing': case 'attention:agent-missing': return 'この Agent が見つかりません。';
     case 'trial': case 'attention:trial': return '初回の仕事の実行枠を使い切りました。売上の確認の後に、続けられます。';
     case 'quota': return '今日の枠を使い切りました。明日続きます。';
+    case 'earn:full': return '今日は、クラウドの枠が空いていません。明日、続きます。';
+    case 'earn:reached': return 'ここまでできました。続きは、あなたの一言を待っています。';
     case 'unknown-run': return '1 回、結果を確かめられませんでした。送り直していません。「今すぐ動かす」で動かせます。';
     case 'ask-expired': return '答えが無かったので、質問を取り消しました。';
     case 'too-large': return '設計と記憶が長すぎて、動かせませんでした。本人の決まりを短くしてください。';

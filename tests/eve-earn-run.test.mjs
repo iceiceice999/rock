@@ -187,6 +187,7 @@ await test('一覧で回数や時刻を変えても、目的・止まる所・1 
   const kept = await update({});
   assert.deepEqual([kept.status, kept.body.result], [200, undefined]);
   const after = await w.view();
+  assert.equal(after.begun, true, '始めた印も残る');
   assert.deepEqual([after.target, after.stops, (await w.row()).purpose, (await w.row()).daily_runs], [SECOND.id, before.stops, 'earn', 3]);
   assert.equal(await w.send('say:2'), 'woken');
   assert.equal((await w.view()).target, SECOND.id, 'もう一度「稼ぎたい」と送っても、替えた目的のまま');
@@ -210,4 +211,118 @@ await test('やめた「稼ぐ」の Agent を、一覧から別の依頼で始�
   const done = await w.post({ action: 'enable', agentId, connectionId: CONN, ...w.schedule() });
   assert.deepEqual([done.status, done.body.result, (await w.row()).purpose, (await w.row()).daily_runs], [201, { earnReleased: true }, null, 2]);
   assert.equal(await w.send('say:2'), 'other');
+});
+
+/** 10 分ごとの合図で、days 日ぶん動かす。始まった実行は、reply(番) の文を返して終わる。返すのは、日ごとの実行の数。 */
+async function live(w, days, reply) {
+  const { f } = w, perDay = {};
+  let seen = f.rt.starts.length;
+  for (let m = 0; m < days * 24 * 60; m += 10) {
+    const last = f.rt.starts.at(-1);
+    if (last && f.rt.jobs.get(last.runId)?.state === 'queued') f.finish(reply(f.rt.starts.length));
+    f.advance(10 * MIN);
+    await f.engine.tick();
+    const day = new Date(f.time()).toISOString().slice(0, 10);
+    perDay[day] = (perDay[day] ?? 0) + f.rt.starts.length - seen;
+    seen = f.rt.starts.length;
+  }
+  return Object.values(perDay);
+}
+const codes = (f, code) => f.count('noah_standing_messages', 'code = ?', code);
+
+await test('止まらない運転にならない: next: を書き続けても、新しい事が無ければ、続けて 2 回まで。その後は待ち、「ここまでできました」を 1 回だけ知らせる', async (t) => {
+  const w = world(t), { f } = w;
+  await w.send();
+  const runs = await live(w, 3, (n) => `下書き その ${n}\n@@noah\nnext: 60 || 続きを作る`);
+  assert.equal(f.rt.starts.length, 1 + NOAH_STANDING_LIMITS.earnFollowUps, JSON.stringify(runs));
+  assert.deepEqual(runs.slice(1).every((count) => count === 0), true);
+  assert.equal(codes(f, 'earn:reached'), 1);
+  assert.equal((await f.store.followUps(OWNER)).length, 0, '動かない予定を、画面に残さない');
+  // 本人の一言の後は、また進む。数えるのは、その一言の後から。知らせは増えない。
+  assert.equal(await w.send('say:more'), 'woken');
+  await live(w, 2, (n) => `続き その ${n}\n@@noah\nnext: 60 || 続きを作る`);
+  assert.equal(f.rt.starts.length, 2 * (1 + NOAH_STANDING_LIMITS.earnFollowUps));
+  assert.equal(codes(f, 'earn:reached'), 1);
+});
+
+await test('止まらない運転にならない: 前と同じ結果・止まる工程に着いた時は、next: を置かない', async (t) => {
+  const same = world(t);
+  await same.send();
+  await live(same, 1, () => '下書きです。\n@@noah\nnext: 60 || 続きを作る');
+  assert.equal(same.f.rt.starts.length, 2, '2 回目が 1 回目と同じなので、そこで待つ');
+  assert.equal(codes(same.f, 'earn:reached'), 1);
+  const reached = world(t), stop = FIRST.id && (await reached.send(), (await reached.view()).stops[0]);
+  const name = stop.text.replace('{place}', stop.place ?? '');
+  await reached.settle(`下書きです。\n「${name.slice(0, 4)}\n${name.slice(4)}」の所で止まりました。\n@@noah\nnext: 60 || 続き`);
+  await live(reached, 1, () => 'x');
+  assert.equal(reached.f.rt.starts.length, 1);
+  const notes = reached.f.rows('noah_standing_messages', "code = 'earn:reached'");
+  assert.deepEqual(notes.map((row) => row.push), ['none'], '同じ回に試作の知らせが鳴るので、2 つは鳴らさない');
+  // 目的を替えた後は、その目的で、また 1 回だけ知らせる。
+  await reached.swap(SECOND.id);
+  await reached.settle('別の下書きです。\n@@noah\nnext: 60 || 続き');
+  assert.equal((await reached.f.store.followUps(OWNER)).length, 1, 'まだ着いていない時は、今までどおり続ける');
+});
+
+await test('ほかの Agent の動きは変わらない: next: は、今までどおり、1 日の上限まで続く。busy の決まりも同じ', async (t) => {
+  const w = world(t), { f } = w;
+  await f.entrust({ dailyRuns: 4 });
+  await f.message();
+  await f.engine.tick();
+  const runs = await live(w, 2, () => '献立です。\n@@noah\nnext: 60 || もう一度');
+  assert.ok(f.rt.starts.length >= 6, JSON.stringify(runs));
+  assert.equal(codes(f, 'earn:reached'), 0);
+  assert.equal(f.count('noah_standing_events', "status = 'done' AND reason IS NOT NULL"), 0, '目的の番号は、「稼ぐ」の Agent の行だけに書く');
+});
+
+await test('全体の枠が無い時（busy が続く）: 失敗に数えず、次の日へ回す。1 日 1 回知らせ、画面に出す印が付く。枠が空いたら始まる', async (t) => {
+  const w = world(t), { f } = w, busy = (n) => { f.rt.outcomes = Array.from({ length: n }, () => ({ kind: 'not-started', why: 'busy' })); };
+  busy(500);
+  assert.equal(await w.send(), 'started');
+  assert.equal((await w.view()).tomorrow, undefined, '初めの 2 回は、10 分ごとに試す');
+  for (let i = 0; i < 60; i += 1) { f.advance(MIN); await f.engine.tick(); }
+  assert.equal(f.rt.starts.length, 1 + NOAH_STANDING_LIMITS.startRetries, '決めた回数だけ試す');
+  const event = () => ({ ...f.rows('noah_standing_events')[0] });
+  assert.deepEqual([event().status, event().attempts, event().not_before], ['pending', 0, Date.UTC(2026, 11, 14)]);
+  assert.deepEqual([(await w.row()).state, (await w.row()).fail_streak, codes(f, 'earn:full')], ['on', 0, 1]);
+  assert.deepEqual([(await w.view()).tomorrow, (await w.view()).begun, (await w.view()).run], [true, false, 'stopped']);
+  // 送り直しても、失敗で止まらない。
+  for (const id of ['say:2', 'say:3', 'say:4']) { await w.send(id); for (let i = 0; i < 40; i += 1) { f.advance(MIN); await f.engine.tick(); } }
+  assert.deepEqual([(await w.row()).state, (await w.row()).fail_streak], ['on', 0]);
+  // 次の日に枠が空く。
+  busy(0);
+  f.set(Date.UTC(2026, 11, 14, 0, 1));
+  await f.engine.tick();
+  assert.deepEqual([(await w.view()).run, (await w.view()).tomorrow, (await w.view()).begun], ['running', undefined, true]);
+});
+
+await test('「これを作り始めました」は、その目的で始まった実行がある時だけ。前の目的の結果が後から届いても付かない。受付が分からない時も付かない', async (t) => {
+  const w = world(t), { f } = w;
+  await w.send();
+  assert.deepEqual([(await w.view()).begun, (await w.view()).run], [true, 'running']);
+  f.advance(1000);
+  await w.swap(SECOND.id);
+  assert.equal((await w.view()).begun, false, '替えた先は、まだ始まっていない');
+  f.finish('前の目的の試作'); f.advance(MIN);
+  await f.engine.settleRuns({ ownerId: OWNER });
+  assert.deepEqual([(await w.view()).target, (await w.view()).begun], [SECOND.id, false], '前の目的の結果では、付かない');
+  await f.engine.startRuns({ ownerId: OWNER });
+  assert.equal((await w.view()).begun, true);
+  await w.settle();
+  assert.deepEqual([(await w.view()).begun, (await w.view()).run], [true, 'stopped'], '結果が返った後も、付いたまま');
+  // 結果の記憶だけが新しくなっても（モデルを呼ばない見張りの回）、始まっていない目的には付かない。
+  await w.swap(FIRST.id);
+  await f.engine.settleRuns({ ownerId: OWNER });
+  f.sql.prepare("UPDATE noah_standing_memory SET updated_at = ? WHERE path = 'last-result'").run(f.time() + DAY);
+  f.sql.exec("DELETE FROM noah_standing_events WHERE status IN ('pending', 'claimed')");
+  assert.equal((await w.view()).begun, false);
+  // 受付の返事が分からない。始まっていないかもしれないので、動いているとも、作り始めたとも言わない。
+  const lost = world(t);
+  lost.f.rt.outcomes = [{ kind: 'uncertain' }];
+  await lost.send();
+  assert.notEqual((await lost.row()).running_run_id, null);
+  assert.deepEqual([(await lost.view()).begun, (await lost.view()).run], [false, 'stopped']);
+  // 本当は始まっていて、結果が返った。
+  await lost.settle('下書きです。');
+  assert.equal((await lost.view()).begun, true);
 });
