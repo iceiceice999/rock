@@ -289,7 +289,12 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
         // 許可を使った後、相手にはっきり断られて（上限）まだ出ていない、同じ 1 回の続き。「やめる」・期限の後は、続きでも進めない。
         if (input.resumed && again && outcome.decision === 'deny' && outcome.reason === 'used') continue;
         if (outcome.decision === 'deny' && (again || (outcome.reason === 'denied' && row.expiresAt > at))) return { decision: 'stop' };
-        if (outcome.decision === 'tell' && again) continue;
+        if (outcome.decision === 'tell' && again) {
+          if (!input.resumed) continue;
+          // 上限で待った続きは、待つ間に本人が段を変えたかもしれない。今の段が「たずねる」なら、下で聞き直す。
+          const current = await decide(owner, category, action, null);
+          if (current.decision === 'tell' || current.decision === 'trust') continue;
+        }
       }
       const { decision, quiet, digest } = await decide(owner, category, action, null);
       if (decision === 'deny') return { decision: 'stop' };

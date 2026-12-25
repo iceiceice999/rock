@@ -44,6 +44,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-25 本人の答え（17:25）で、4 つ足した。①[決まりのファイル](../services/eve-rules.md)に、Codexへ1日に送る文字の上限を書ける。届いた工程と、返事が無かった後の10分の工程は、送らずに端末のモデルで続ける。②端末のモデルで続けた担当を、Codexが戻った後に書き直す命令 `rewrite`（採用は本人）。③調べ物で読む場所を、同じ運営者の4つから選べる。④絵の仕事。文章の席が指示文を書き、この端末の中の絵の口へ送る。おすすめの決まりは `examples/eve-agent-engineering/EVE.recommended.md`。本物のMac・Codex・絵のモデルでは、まだ確かめていない（作業票 [386](../../codex/tasks/386-eve-send-guards-and-rewrite.md)・[381](../../codex/tasks/381-eve-search-places.md)・[382](../../codex/tasks/382-eve-picture-work.md)。確かめは [379](../../codex/tasks/379-eve-ready-check-on-mac.md)・[384](../../codex/tasks/384-eve-picture-on-mac.md)）。
+
 - 2026-12-25 [決まりのファイル](../services/eve-rules.md)（EVE.md）を追加。役割表、Macの「Codexに渡す」の確認、止まった時の扱いを1回書けば、毎回の指定が要らない。手（操作）の許可は書けない（それは委任状が持つ）。Codexを使えない時（ネットにつながっていない・ログインを確かめられない・確認の窓に答えが無い）は、送らずに端末のモデルで続け、理由を1行で出す。断られた工程は、今までどおり別のモデルへ回さない。本物のMacでは、まだ確かめていない（[作業票377](../../codex/tasks/377-eve-rules-and-ready-check.md)・[379](../../codex/tasks/379-eve-ready-check-on-mac.md)）。
 - 2026-12-25　相談の画面の「履歴と設定」から、制作・読み上げ・学習・事前確認（端末の中だけ）の開き方へ行ける。作る画面の見た目は変えていない（見本から選ばれるのを待っている）。本番では未確認（W-eve-use-more-5）。
 - 2026-12-25　学習の入口の続きを作った（印・Spider の消す検査・合図からの判定・置き場と束・研究機関の条件）。設定は閉じたまま。開けても、学習に入る記録は 0 件。理由は[学習の入口](../services/eve-learning-gate.md)（W-eve-own-llm-data-1〜7）。

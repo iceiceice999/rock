@@ -48,16 +48,21 @@ type ListedRow = { id: string; name: string; summary: string };
 const fromListed = (row: ListedRow): NoahGeneParent =>
   ({ key: row.id, name: row.name, summary: row.summary, scope: 'blocked', ownerId: null, units: [], input: null, outcome: null, acceptance: null });
 
-/** その包みの、使える一番新しい版。ほかの人には、公開した物だけ。 */
+/** ほかの人に見せてよい版: 審査を通って、期限内の物だけ（条件は lib/noah-gene-store.ts の OPEN_PACKAGES と同じ）。審査待ちの名前と中身は出さない。1 つ目の値は今の時刻。 */
+const opened = (p: 'p' | 'n') => `(${p}.status='verified' AND ${p}.published_at IS NOT NULL AND EXISTS (SELECT 1 FROM sky_tool_package_reviews r
+    WHERE r.package_key=${p}.package_key AND r.manifest_sha256=${p}.manifest_sha256 AND r.decision='verified' AND (r.expires_at IS NULL OR r.expires_at>?)))`;
+/** 本人には、提出した後の自分の版を全部。 */
+const mine = (p: 'p' | 'n') => `(${p}.user_id=? AND ${p}.status IN ('submitted','published_declared','verified'))`;
+/** その包みの、使える一番新しい版。値は（今の時刻・本人）。 */
 const TOOL = `SELECT p.tool_id, p.user_id, p.manifest, ${NOAH_GENE_ALLOWED_SQL} AS allowed FROM sky_tool_packages p
-  WHERE (p.status IN ('published_declared','verified') OR (p.user_id=? AND p.status='submitted'))`;
+  WHERE (${opened('p')} OR ${mine('p')})`;
 const NEWEST = `NOT EXISTS (SELECT 1 FROM sky_tool_packages n WHERE n.tool_id=p.tool_id AND (n.created_at>p.created_at OR (n.created_at=p.created_at AND n.package_key>p.package_key))
-    AND (n.status IN ('published_declared','verified') OR (n.user_id=? AND n.status='submitted')))`;
+    AND (${opened('n')} OR ${mine('n')}))`;
 const LISTED = `SELECT f.id, c.name, c.summary FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
   WHERE f.listed=1 AND f.level>=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL`;
 const like = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 
-export function createNoahGeneParents(deps: { db: Db; combinations?: () => readonly EveCombination[]; /** 名義の売り場の世界（本番は live）。 */ realm?: 'live' | 'test' }) {
+export function createNoahGeneParents(deps: { db: Db; combinations?: () => readonly EveCombination[]; /** 名義の売り場の世界（本番は live）。 */ realm?: 'live' | 'test'; now?: () => number }) {
   const { db } = deps;
   const newest = () => {
     const out = new Map<string, EveCombination>();
@@ -87,7 +92,8 @@ export function createNoahGeneParents(deps: { db: Db; combinations?: () => reado
     if (combination) return fromCombination(combination);
     const listed = await db.prepare(`${LISTED} AND f.id=?`).bind(key).first<ListedRow>();
     if (listed) return fromListed(listed);
-    const tool = await db.prepare(`${TOOL} AND p.tool_id=? AND ${NEWEST} LIMIT 1`).bind(owner, key, owner).first<Omit<ToolRow, 'creator'>>();
+    const at = (deps.now ?? Date.now)();
+    const tool = await db.prepare(`${TOOL} AND p.tool_id=? AND ${NEWEST} LIMIT 1`).bind(at, owner, key, at, owner).first<Omit<ToolRow, 'creator'>>();
     return tool ? fromTool({ ...tool, creator: await creator(tool) }, owner) : null;
   }
 
@@ -98,8 +104,9 @@ export function createNoahGeneParents(deps: { db: Db; combinations?: () => reado
     const hit = (parent: NoahGeneParent) => !words || `${parent.name}\n${parent.summary}`.toLowerCase().includes(words);
     const own = (await personalAgents(db).list(owner)).map((row) => fromPersonal(owner, row.id, row.noahAutomation.value)).filter(hit);
     const combinations = [...newest().values()].map(fromCombination).filter(hit);
+    const at = (deps.now ?? Date.now)();
     const tools = (await db.prepare(`${TOOL} AND ${NEWEST} AND (?='' OR json_extract(p.manifest,'$.name') LIKE ? ESCAPE '\\' OR json_extract(p.manifest,'$.summary') LIKE ? ESCAPE '\\')
-      ORDER BY (p.user_id=?) DESC, allowed DESC, p.created_at DESC, p.tool_id LIMIT ?`).bind(owner, owner, words, like(words), like(words), owner, NOAH_GENE_CHOICES)
+      ORDER BY (p.user_id=?) DESC, allowed DESC, p.created_at DESC, p.tool_id LIMIT ?`).bind(at, owner, at, owner, words, like(words), like(words), owner, NOAH_GENE_CHOICES)
       .all<Omit<ToolRow, 'creator'>>()).results.map((row) => fromTool({ ...row, creator: row.user_id }, owner));
     const listed = (words
       ? (await intakeStatement(db, NOAH_LISTING_SQL.search, { like: like(words), limit: NOAH_GENE_CHOICES, offset: 0 }).all<{ id: string }>())

@@ -4,9 +4,7 @@ import { makePage } from './page.mjs';
 import { report } from './until-met.mjs';
 
 
-let input = '';
-for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk;
-const { request, previous } = JSON.parse(input);
+async function generate(request, previous) {
 const task = intent(request, previous);
 if (task === 'unsupported') throw new Error('No local tool');
 const tags = await fetch('http://127.0.0.1:11434/api/tags', {redirect:'error', signal:AbortSignal.timeout(3000)});
@@ -60,3 +58,22 @@ const result = task === 'code'
   ? await makePage({ request, previous, ask: (page, text) => first(contextFor(page, text)), tell: report })
   : await first(contextFor(previous, request));
 process.stdout.write(JSON.stringify({task,...result}));
+}
+let input = '';
+for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk;
+const { request, previous, apiPort, utterance } = JSON.parse(input);
+if (intent(request, previous) === 'agent') {
+  const { createConfirmedAgent, Unsure } = await import('./agent.mjs');
+  try {
+    const { name } = await createConfirmedAgent({ request, utterance, port: apiPort, confirm: true }, process.env.NOAH_LOCAL_COOKIE, fetch, report);
+    process.stdout.write(JSON.stringify({ task: 'agent', model: 'device', content: name }));
+  } catch (error) {
+    if (error instanceof Unsure) process.stdout.write(JSON.stringify({ task: 'refused', message: error.message }));
+    else {
+      process.stderr.write('自分用Agentを作れませんでした。\n');
+      process.exitCode = 1;
+    }
+  }
+} else {
+  await generate(request, previous);
+}

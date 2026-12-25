@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { EveEarnAgentView, EveEarnResult } from '@/lib/eve-earn-agent';
-import type { EveEarnRun, EveEarnView } from '@/lib/eve-earn-api';
+import type { EveEarnRun, EveEarnSheetView, EveEarnView } from '@/lib/eve-earn-api';
 import type { EveEarnNeed, EveEarnOption, EveEarnSend, EveEarnStop, EveEarnStopWhy } from '@/lib/eve-earn-plan';
 import { noahCharacterOf } from '@/lib/noah-character';
 import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
@@ -238,6 +238,50 @@ function Option({ option, earn, busy, onSwitch }: { option: EveEarnOption; earn?
   </li>;
 }
 
+function EveEarnSheetPreview() {
+  const { t } = useNoahLocale();
+  const [result, setResult] = useState<EveEarnSheetView | null>(null);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'closed' | 'error'>('idle');
+
+  async function readSheet() {
+    setStatus('loading');
+    try {
+      const response = await fetch('/api/eve/earn?action=sheet', { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+      if (!response.ok) throw Error();
+      const next = await response.json() as EveEarnSheetView | { open: false };
+      setResult(next.open ? next : null);
+      setStatus(next.open ? 'idle' : 'closed');
+    } catch {
+      setStatus('error');
+    }
+  }
+
+  const sheet = result?.sheet;
+  return <section className={styles.sheet} aria-label={t('任せる事の紙')}>
+    <button type="button" className={wish.open} disabled={status === 'loading'} onClick={() => {
+      if (sheet) setResult(null);
+      else void readSheet();
+    }}>{t(sheet ? '紙を閉じる' : '任せる事の紙を読む')}</button>
+    {status === 'loading' && <output>{t('紙を読んでいます。')}</output>}
+    {status === 'closed' && <output>{t('まだ開いていません。')}</output>}
+    {status === 'error' && <output>{t('紙を読めませんでした。')}</output>}
+    {sheet && <div data-eve-earn-sheet>
+      <h3>{t('任せる事の紙')}</h3>
+      <p>{t('下書きです。ここから仕事の運転は始まりません。')}</p>
+      <dl>
+        <dt>{t('する事')}</dt><dd>{t(sheet.work)}<ul>{sheet.tasks.map(task => <li key={task}>{t(task)}</li>)}</ul></dd>
+        <dt>{t('1 日の応募の上限')}</dt><dd>{t('{count} 件', { count: String(sheet.dailyLimit) })}</dd>
+        <dt>{t('期限')}</dt><dd>{t('{days} 日', { days: String(sheet.days) })}</dd>
+        <dt>{t('登録情報の段')}</dt><dd>{t('連絡先')}<ul>{sheet.registration.map(({ field, present }) =>
+          <li key={field}>{t(NEED_LABELS[field])}　{t(present === null ? '未確認' : present ? 'あり' : 'なし')}</li>)}</ul></dd>
+        <dt>{t(sheet.venue.label)}</dt><dd>{t(sheet.venue.send === 'confirm' ? SEND_LABELS.confirm : SEND_LABELS.owner)}
+          {!sheet.venue.readReady && <p>{t('公式接続口で募集を読む機能は準備中です。')}</p>}</dd>
+        <dt>{t('止め方')}</dt><dd>{t(sheet.stop)}</dd>
+      </dl>
+    </div>}
+  </section>;
+}
+
 /** sendId は、送った一言の番号（出す所が持っている時だけ）。同じ番号は、1 回だけ数える。 */
 export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenView; onPick: (id: string) => void; sendId?: string }) {
   const { t } = useNoahLocale();
@@ -266,6 +310,7 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
     {halted && plan.state !== 'stopped' && <button type="button" className={styles.act} disabled={busy} onClick={() => press('resume')}>{t('また始める')}</button>}
     {again && !halted && <button type="button" className={styles.act} disabled={busy} onClick={retry}>{t('もう一度始める')}</button>}
     {earn && (note === 'confirm' || note === 'denied' || (failed && note === 'consent')) && <Link className={wish.open} href={NOAH_PROFILE_DATA_HREF}><span>{t('登録情報の画面を開く')}</span><ArrowRight size={18} aria-hidden="true" /></Link>}
+    {shown.sheetAvailable && <EveEarnSheetPreview />}
     {plan.state === 'stopped' && <>
       <p className={wish.text}>{t('登録情報の再利用が止まっています。使ってよい時は、登録情報の画面で同意してください。')}</p>
       <Link className={wish.open} href={NOAH_PROFILE_DATA_HREF}><span>{t('登録情報の画面を開く')}</span><ArrowRight size={18} aria-hidden="true" /></Link>

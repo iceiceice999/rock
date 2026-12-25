@@ -1,13 +1,17 @@
 import { lexEve } from './eve-language.ts';
 import { CREW_WORK, isCrewWork, type CrewWork } from './eve-crew.ts';
 
+/** 絵を1枚作る仕事。席は足さず、指示文は文章の席が書く。 */
+export const PICTURE_WORK = 'image';
+export type EveWork = CrewWork | typeof PICTURE_WORK;
+
 // Each spawn is a separate AMC task. Names are local bindings, never file paths.
 export type EveChild = {
   name: string;
   role: string;
   scheme: 'think' | 'bundle' | 'pick' | 'render';
   template?:string;
-  work?:CrewWork;
+  work?:EveWork;
   inputs: string[];
   goal: string;
   expect: string;
@@ -122,10 +126,11 @@ export function compileTeam(source:string): EveTeam {
     want('role'); const role = literal(80);
     want('for'); const purpose = literal();
     want('expect'); const expect = literal();
-    let work:CrewWork | undefined;
+    let work:EveWork | undefined;
     if (scheme === 'think' && accept('work')) {
       const value = at().text;
-      if (!isCrewWork(value)) return fail('仕事の種類は ' + CREW_WORK.join(' / ') + ' です。');
+      if (!isCrewWork(value) && value !== PICTURE_WORK)
+        return fail('仕事の種類は ' + [...CREW_WORK, PICTURE_WORK].join(' / ') + ' です。');
       work = value;
       i++;
     }
@@ -140,6 +145,7 @@ export function compileTeam(source:string): EveTeam {
     const rules = [...inherited,...conditions(inputs)];
     if (scheme === 'pick' && !rules.some(r=>r.kind==='contains')) fail('pick の検索語を contains で指定してください。');
     if (work === 'search' && rules.some(r=>r.kind==='quote')) fail('検索の成果は入力の原文と照合できません。');
+    if (work === PICTURE_WORK && rules.some(r=>r.kind!=='contains')) fail('絵の成果は入力の原文と照合できません。');
     const tries = definition?.tries ?? (want('tries'),count(scheme === 'think' ? 5 : 1));
     want('}');
     if (scheme === 'bundle' && inputs.includes('依頼')) fail('まとめる対象には子Agentの成果を指定してください。');
@@ -178,12 +184,57 @@ export function compute(child:EveChild, inputs:Record<string,string>) {
   return matches.length === 1 ? matches[0] : '';
 }
 
+export const PICTURE_SIZES = ['512x512', '768x768', '1024x1024', '1024x768', '768x1024'] as const;
+const isPictureSize = (value:unknown) => (PICTURE_SIZES as readonly unknown[]).includes(value);
+
+/** 絵の口。ホストは持たない（つなぐ先は、いつもこの端末の中）。 */
+export type EveDraw = { port:number; model:string; size:string };
+export const isPicturePort = (value:unknown):value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1024 && value <= 65535 && value !== 11434;
+export const isPictureModel = (value:unknown):value is string =>
+  typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/u.test(value);
+/** 計画や決まりから来た絵の口が、番号・モデルの名前・大きさの3つだけで、形が合っているか。 */
+export function isDraw(value:unknown):value is EveDraw {
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 3) return false;
+  const { port, model, size } = value as Partial<Record<keyof EveDraw, unknown>>;
+  return isPicturePort(port) && isPictureModel(model) && isPictureSize(size);
+}
+
+export type PictureNote = { file:string; size:string; sha256:string; prompt:string };
+/** 絵の指示文の形。改行と制御文字の無い、20〜800文字。 */
+export const isPicturePrompt = (value:string) =>
+  value.length >= 20 && value.length <= 800 && !/[\p{Cc}\u2028\u2029]/u.test(value);
+/** 絵の担当の成果（文字の控え）。4行。 */
+export function pictureNote({ file, size, sha256, prompt }:PictureNote):string {
+  return ['絵のファイル: ' + file, '大きさ: ' + size, '指紋: sha256:' + sha256, '指示文: ' + prompt].join('\n');
+}
+/** 控えを読む。形が合わなければ null。 */
+export function readPictureNote(answer:unknown):PictureNote | null {
+  if (typeof answer !== 'string') return null;
+  const [, file, size, sha256, prompt] =
+    /^絵のファイル: (child[1-9][0-9]?-picture\.png)\n大きさ: (\d+x\d+)\n指紋: sha256:([0-9a-f]{64})\n指示文: ([^\n]*)$/u.exec(answer) ?? [];
+  return prompt !== undefined && isPictureSize(size) && isPicturePrompt(prompt) ? { file, size, sha256, prompt } : null;
+}
+
+// Whole English words, or the start of one. "Essex" and "sextant" are not hits.
+const BLOCKED = [
+  /(?<![a-z])(?:nude|naked|nsfw|sexy|hentai|lingerie)(?![a-z])/iu,
+  /(?<![a-z])(?:porn|erotic|sexual|genital|nipple|fetish)/iu,
+  /裸|ヌード|性的|エロ|アダルト/u,
+];
+/** この版で作らない内容（性的な内容）の言葉があるか。あらい網。決めるのは本人（作業票 367）。 */
+export function pictureBlocked(prompt:string):boolean {
+  const text = prompt.normalize('NFKC');
+  return BLOCKED.some(words => words.test(text));
+}
+
 // Mechanical checks only. The natural-language acceptance criteria stay visible to the owner.
 export function unmet(child:EveChild, inputs:Record<string,string>, answer:unknown) {
   if (typeof answer !== 'string' || !answer.trim() || answer.length > 32000 || /\p{Cc}/u.test(answer.replace(/[\n\t]/gu,'')))
     return ['成果が空か、形式または長さが不正です。'];
   const missing:string[] = [];
   if (child.work === 'search' && !/https?:\/\/[^\s]+\.[^\s]+/u.test(answer)) missing.push('確かめたページのURLを1件以上付ける。');
+  if (child.work === PICTURE_WORK && !readPictureNote(answer)) missing.push('絵の控えの形が合いません。');
   if (child.scheme !== 'think' && answer !== compute(child,inputs)) missing.push('組込み処理の結果が一致しません。');
   for (const rule of child.rules) {
     if (rule.kind === 'contains' && !answer.includes(rule.value)) missing.push('「' + rule.value + '」を含める。');

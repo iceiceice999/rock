@@ -2,8 +2,8 @@ import { chromium } from 'playwright-core';
 import { join } from 'node:path';
 import { readArtifact, site, targetUrl } from './jobs.mjs';
 
-export function launchProfile(root, login = false) {
-  return chromium.launchPersistentContext(join(root, 'chrome'), {
+export function profileOptions(login = false) {
+  return {
     channel: 'chrome',
     headless: !login,
     chromiumSandbox: true,
@@ -12,9 +12,15 @@ export function launchProfile(root, login = false) {
     handleSIGHUP: false,
     acceptDownloads: false,
     permissions: [],
-    serviceWorkers: 'block',
-    args: ['--disable-sync', '--mute-audio', '--disable-extensions'],
-  });
+    // Playwright disables even extensions installed by the owner by default.
+    serviceWorkers: login ? 'allow' : 'block',
+    ...(login ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}),
+    args: ['--disable-sync', '--mute-audio', ...(login ? [] : ['--disable-extensions'])],
+  };
+}
+
+export function launchProfile(root, login = false) {
+  return chromium.launchPersistentContext(join(root, 'chrome'), profileOptions(login));
 }
 function requireValue(condition) {
   if (!condition) throw Error('対象ページの内容を確認できません。');

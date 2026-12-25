@@ -77,6 +77,249 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "18:19",
+      "area": "brand",
+      "title": "「今のうち」は Pass の番号で言う（おまけは足さない）",
+      "detail": "日付つきの枚数で言う。2026-12-13 の決定のまま。Claude の案で、本人の確認待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の案（18:19 の録音「今のうち得点あるみたいな」"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-brand-e4182f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "brand",
+      "title": "インスタ用の縦の絵（第 2 段）",
+      "detail": "リンクのカードが出ないので、4:5 と 9:16 の絵を保存できるようにする。作業票 404。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（18:19・インスタ"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-brand-f572c8"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "earn",
+      "title": "紹介リンク（選んだ時だけ、共有の URL に番号を足す）",
+      "detail": "来た本人が登録を押した時だけ結ぶ。数は人を特定せずに数える。お礼は作業票 373 のまま。設定は閉。作業票 402。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・紹介リンク"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-earn-33d80a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "earn",
+      "title": "公式の X アカウントで Agent のカードを知らせる",
+      "detail": "アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・公式の X アカウント"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-earn-ea7e5a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "money",
+      "title": "紹介のお礼の 2 つの層（作者が払う紹介料は、形の案だけ）",
+      "detail": "今は会社が出すニューロンだけ。作者が払う紹介料は、本人の決定と決済の契約まで作らない。作業票 405。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（18:19・だれが払うか"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-money-183dca"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "noah-detail",
+      "title": "カードの困りごとの 1 行（言葉の 3 段）",
+      "detail": "書いた言葉 → 今ある困りごとの文 → 説明の最初の 1 文。書いた言葉は規則の確かめと本人の見方を通す。作業票 401。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・困りごとの 1 行"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-noah-detail-557583"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "noah-detail",
+      "title": "Agent ごとのカード（SNS に貼ると出る絵）",
+      "detail": "困りごとの 1 行・動き方の図・名前・成果までの棒・「接続」の印。型 4 つの見本から本人が選ぶ。設定は閉。作業票 400。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・Agent のカード"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-noah-detail-fc1e93"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "safety",
+      "title": "お礼は投稿に付けない・カードに書かない・PR を付ける",
+      "detail": "X の開発者の決まりと、日本の広告の表示の決まりから引いた線。Claude の案で、本人の確認待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の案（18:19 の録音を受けて・お礼を付ける所"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-safety-5ae6bb"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "device",
+      "title": "mii に話した頼みを、近くの Mac の Eve が分担して進める",
+      "detail": "USB でつないだ Mac が受け取る。採用は本体の Enter。外へ送る担当がある計画は、本体から採用しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。mii の頼みを近くの Mac が受け取"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/383-mii-request-to-mac-team.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-device-187455"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "earn",
+      "title": "登録の決めは変えない",
+      "detail": "同じ日の 14:53 の決め（登録の役が進める。本人確認の撮影・CAPTCHA・本人だけの売り場は本人）のまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。登録の決めを変えるかの問いに、既定の"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/earn-button-20261225.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-c045e7"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "調べ物で読む場所は、同じ運営者の場所から、本人が選んで足す",
+      "detail": "条件は 5 つ。ウィキメディアの 3 つを、決まりのファイルに書いた時だけ読む。既定は変えない。法令・論文・補助金は確かめてから（作業票 385）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「考えて」。調べ物で読む場所の問いへ）。"
+      },
+      "status": "code",
+      "evidence": "lib/eve-search-places.ts",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-1c78e1"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "絵の仕事を足す。端末の中の絵の口へ、決まった形で頼む",
+      "detail": "指示文は文章の席が書き、絵はこの端末の絵のモデルが作る。第 1 候補は FLUX.2 klein 4B。偽物の口で試験。本物のモデルでは未確認（作業票 384）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「調べてたして」。絵を作るモデルの問"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-crew.mjs",
+      "also": [
+        "safety",
+        "device"
+      ],
+      "id": "2026-12-25-eve-2facd4"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "Codex へ送る回数と量の上限、返事が無かった後の休み",
+      "detail": "確認なしは 1 日 20 回、送る量は 1 日 200,000 字、返事が無かった後は 10 分休む。本人の情報らしい文字がある時は窓で確認。値は Claude の決め。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「引き渡す時にトークン使いすぎてたり…適"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-rules.mjs",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-63be59"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "設計の席の軽さは、比べる道具の結果で決める",
+      "detail": "作業票 362 の道具で、同じ目標を役割表ごとに設計させて比べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。設計の席の軽さの問いに、はい）。設計"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/362-eve-design-seat-trial.md",
+      "id": "2026-12-25-eve-7e3da6"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "端末の中だけで終わる計画でも、採用を自動にしない",
+      "detail": "設計と採用を分ける決めのまま。書き直しの計画も、採用は本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25。採用を自動にするかの問いに、既定のま"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-amc.mjs",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-7edbf1"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "17:25",
+      "area": "eve",
+      "title": "Codex が戻ったら、端末で続けた担当だけを書き直す",
+      "detail": "続けた担当と、その後ろの担当だけを、新しい下書きで書き直す。前の成果は変えない。採用は本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の答え（17:25「続けて、使えるようになったら書き換え、"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-amc.mjs",
+      "id": "2026-12-25-eve-c49f7e"
+    },
+    {
+      "date": "2026-12-25",
       "time": "15:50",
       "area": "eve",
       "title": "Mac の画面から、設計書を担当に分けて AMC へ渡す",
@@ -203,13 +446,13 @@
       "time": "14:53",
       "area": "earn",
       "title": "稼ぐ入口を、会話からボタンに変える",
-      "detail": "最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。設定は閉じたまま。",
+      "detail": "最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。紙の読み取りは実装。開始・送信と本番公開は未実施。設定は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示（14:53「稼ぐボタンを作る感じ」「会話なくても"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/369-eve-earn-button.md",
+      "status": "code",
+      "evidence": "codex/tasks/380-publish-all-and-earn-button-live.md",
       "also": [
         "eve"
       ],
@@ -578,6 +821,23 @@
       "status": "code",
       "evidence": "lib/noah-sns-engine.ts",
       "id": "2026-12-25-earn-968dc9"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
+      "title": "登録用のChrome拡張をココナラで使う",
+      "detail": "保存済み情報で個人出品者の初回登録を進める。本人確認は本人に戻す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（登録拡張"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/157-noah-autofill-everywhere.md",
+      "also": [
+        "noah-connect"
+      ],
+      "id": "2026-12-25-earn-c07295"
     },
     {
       "date": "2026-12-25",
@@ -1249,6 +1509,20 @@
       "status": "unchecked",
       "evidence": "",
       "id": "2026-12-25-other-89fdc2"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "SNS: 【仮の決め】ルールか送信を止めた・ルールを直した・アカウントを外してつ",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 SNS: 【仮の決め】ルールか送信を止めた・ルールを直した"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-9e2dfb"
     },
     {
       "date": "2026-12-25",
@@ -2108,6 +2382,24 @@
     },
     {
       "date": "2026-12-19",
+      "time": "02:27",
+      "area": "eve",
+      "title": "話した人を声で見分けて、その人の保存先と履歴へ振り分ける",
+      "detail": "Cardputer と Mac の Eve。迷ったら名前に「？」を付けて聞き返す。見分けは承認・支払・署名・鍵に使わない。Wi-Fi は在室の候補を減らすだけ。クラウドの記憶へのつなぎは次の段。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人依頼。1 台の Eve を家族で使う時、話した人を"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py",
+      "also": [
+        "device",
+        "safety"
+      ],
+      "id": "2026-12-19-eve-5c0e5f"
+    },
+    {
+      "date": "2026-12-19",
       "time": null,
       "area": "chat",
       "title": "同意した家族の話者を端末上で照合する案",
@@ -2738,8 +3030,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "端末だけで Agent を作り、端末で許可を出す"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve.py",
       "id": "2026-12-14-device-c8ac55"
     },
     {

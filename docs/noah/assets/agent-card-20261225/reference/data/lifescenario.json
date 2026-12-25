@@ -1,0 +1,93 @@
+{
+ "takenAt": "2026-12-25",
+ "source": "https://avoado.si/api/noah/intake?id=mcp-registry:ai.lifescenario/info",
+ "id": "mcp-registry:ai.lifescenario/info",
+ "name": "Life Scenario",
+ "host": "lifescenario.ai",
+ "summaryJa": "親と先生のための、社会性と感情の学び（SEL）の手引き、練習の場面、何と言えばいいかの案内（6〜14 歳）。",
+ "tools": 4,
+ "users": 1,
+ "pass": {
+  "holders": 1
+ },
+ "checkedAt": 1796058262751,
+ "connect": {
+  "taps": 1,
+  "typed": 0,
+  "placeLabel": "相手のサーバー（lifescenario.ai）",
+  "price": {
+   "model": "free"
+  }
+ },
+ "topic": "learn",
+ "steps": [
+  {
+   "id": "connect:0",
+   "kind": "tap",
+   "label": "サインイン",
+   "labelJa": null,
+   "plainJa": null,
+   "after": []
+  },
+  {
+   "id": "connect:open",
+   "kind": "tap",
+   "label": "接続",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:0"
+   ]
+  },
+  {
+   "id": "usage:request",
+   "kind": "tap",
+   "label": "依頼する",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:open"
+   ]
+  },
+  {
+   "id": "tool:0",
+   "kind": "auto",
+   "label": "list_traits",
+   "labelJa": "練習する特性の一覧を見る",
+   "plainJa": "Life Scenario で練習する 15 の社会性と感情の学びの特性を、やさしい説明付きで出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:1",
+   "kind": "auto",
+   "label": "find_practice_situation",
+   "labelJa": "場面に合う練習を探す",
+   "plainJa": "子どもが直面している場面を入れると、合う練習の場面を最大 3 つ出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:2",
+   "kind": "auto",
+   "label": "get_what_to_say",
+   "labelJa": "親向けの話し方の頁を探す",
+   "plainJa": "話題を入れると、それに一番合う親向けの Life Scenario の頁を出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:3",
+   "kind": "auto",
+   "label": "get_site_overview",
+   "labelJa": "サービスの概要を見る",
+   "plainJa": "Life Scenario が何をし、何でないかや、子どもの安全の扱いなどの概要を出します。",
+   "after": [
+    "usage:request"
+   ]
+  }
+ ]
+}

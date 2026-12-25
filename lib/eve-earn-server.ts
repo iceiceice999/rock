@@ -49,9 +49,10 @@ function earnAgent(parts: StandingParts): EveEarnAgent {
 
 /** 設定・本人の確かめ・登録情報・つながっている場所。 */
 function dependencies(parts: StandingParts | null): EveEarnDependencies {
-  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string };
+  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string; EVE_EARN_BUTTON?: string };
   return {
     setting: config.EVE_EARN_PHRASE,
+    buttonSetting: config.EVE_EARN_BUTTON,
     authenticate: requestUser,
     operator: (owner) => noahIsOperator(owner, config),
     profile: async (owner) => (await noahProfileStore().load(owner)).profile,

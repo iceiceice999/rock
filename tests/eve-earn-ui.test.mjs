@@ -19,9 +19,9 @@ const WRITER = profile({ skills: '記事作成', email: 'hidden@example.test', p
 const shelfItem = { id: 'market:tool:a', name: 'a-tool', summary: 'tool', source: 'market', users: 3, url: 'https://example.test/' };
 
 /** 本物の口（lib/eve-earn-api.ts）の答えを、画面に渡す。 */
-const earn = async (url, { setting = 'on', person = emptyNoahProfile(), run, fail, guest } = {}) => {
+const earn = async (url, { setting = 'on', person = emptyNoahProfile(), run, fail, guest, buttonSetting } = {}) => {
   if (fail) return { status: 503, body: { error: 'x' } };
-  const response = await createEveEarnApi({ setting, authenticate: async () => { if (guest) throw Error('UNAUTHORIZED'); return 'eve-test'; }, operator: async () => false, profile: async () => person, accounts: async () => [], run: async () => run ?? null, now: () => NOW })(new Request(`https://avoado.si${url}`));
+  const response = await createEveEarnApi({ setting, buttonSetting, authenticate: async () => { if (guest) throw Error('UNAUTHORIZED'); return 'eve-test'; }, operator: async () => Boolean(buttonSetting), profile: async () => person, accounts: async () => [], run: async () => run ?? null, now: () => NOW })(new Request(`https://avoado.si${url}`));
   return { status: response.status, body: await response.json() };
 };
 function wishScreen(wish, options = {}) {
@@ -226,7 +226,7 @@ await test('押す所は 44px 以上。390px と 1280px ではみ出さない並
 // ---------------- 送ると、「稼ぐ」の Agent が動く（W-eve-earn-phrase-3） ----------------
 // 読む口は本物（lib/eve-earn-api.ts）。「稼ぐ」の Agent と、続けて任せる口の操作 earn は、状態を持つ偽物（置き場と本体の試験は tests/noah-standing-engine.test.mjs の 50〜59）。
 const NONE = { state: 'none', reason: null, target: null, begun: false, stops: [] };
-function earnWorld({ person = WRITER, earn = NONE, run = null, reply, locale, mount = 'wish', sendId } = {}) {
+function earnWorld({ person = WRITER, earn = NONE, run = null, reply, locale, mount = 'wish', sendId, buttonSetting } = {}) {
   const facts = eveEarnFacts(person, [], NOW), options = eveEarnPlan(facts).options;
   const world = { earn: { ...earn }, run, posts: [], options, fail: false };
   /** その稼ぎ方を、今の目的にした様子。 */
@@ -236,7 +236,7 @@ function earnWorld({ person = WRITER, earn = NONE, run = null, reply, locale, mo
     world.earn = world.aim(world.earn.target ?? options[0].id); world.run = { state: 'running', updatedAt: NOW };
     return body.op === 'resume' ? 'resumed' : 'started';
   });
-  const api = createEveEarnApi({ setting: 'on', authenticate: async () => 'eve-test', operator: async () => false, profile: async () => person, accounts: async () => [], now: () => NOW,
+  const api = createEveEarnApi({ setting: 'on', buttonSetting, authenticate: async () => 'eve-test', operator: async () => Boolean(buttonSetting), profile: async () => person, accounts: async () => [], now: () => NOW,
     agent: { ready: async () => true, view: async (_owner, ownerScope) => ({ run: world.run, earn: { ...world.earn, ownerScope } }) } });
   const saved = new Map();
   const localStorage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => { saved.set(key, value); }, removeItem: (key) => { saved.delete(key); } };
@@ -638,4 +638,37 @@ await test('続けて任せる口が本人を確かめられない時（401。eS
     if (locale) { assert.match(page.text(), /Sign in to start\./u); assert.doesNotMatch(page.text(cards(page)[0]), /[ぁ-んァ-ヶ一-龠]/u); }
     else assert.match(page.text(), /サインインすると、始められます。/u);
   }
+});
+
+await test('380: opening the paper only reads the preview and never displays consent or start controls', async () => {
+  const { ui, page } = wishScreen('稼ぎたい', { person: WRITER, buttonSetting: scope });
+  await page.flush();
+  await page.click('任せる事の紙を読む');
+  assert.match(page.text(), /Upwork の仕事/u);
+  assert.match(page.text(), /仕事の運転は始まりません/u);
+  assert.match(page.text(), /1 日の応募の上限10 件期限30 日/u);
+  assert.doesNotMatch(page.text(), /hidden@|09000000000|見えない|1234567/u);
+  assert.equal(page.find('button', '始める').length, 0);
+  assert.equal(page.find('input').filter(node => node.props.type === 'checkbox').length, 0);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  assert.equal(ui.calls.at(-1).url, '/api/eve/earn?action=sheet');
+  await page.click('紙を閉じる');
+  assert.equal(page.nodes().some(node => node.props['data-eve-earn-sheet']), false);
+});
+
+await test('「稼ぐ」の Agent が動く人にも、任せる事の紙が出る。紙を開いても、Agent への送信は増えず、止めた Agent も開かない', async () => {
+  for (const earn of [NONE, { ...NONE, state: 'paused', reason: 'owner', revision: 4 }]) {
+    const { ui, page, world } = earnWorld({ earn, buttonSetting: scope });
+    await page.flush();
+    const posts = world.posts.length;
+    assert.equal(posts, earn.state === 'none' ? 1 : 0);
+    await page.click('任せる事の紙を読む');
+    assert.match(page.text(), /下書きです。ここから仕事の運転は始まりません。/u);
+    assert.equal(ui.calls.at(-1).url, '/api/eve/earn?action=sheet');
+    assert.equal(world.posts.length, posts);
+    assert.equal(page.find('button', 'また始める').length, earn.state === 'paused' ? 1 : 0);
+  }
+  const { page } = earnWorld();
+  await page.flush();
+  assert.equal(page.find('button', '任せる事の紙を読む').length, 0, '紙の設定が無い人には出ない');
 });

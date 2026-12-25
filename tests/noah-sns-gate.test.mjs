@@ -288,3 +288,33 @@ void test('送る関数を呼ぶ場所は、返事（本体）・予約投稿・
   // SNS の側は、任せ方の request・consume を直に呼ばない（門は pass だけ）。
   assert.deepEqual(where(/\btrust!?\??\.(?:request|consume)\b/gu, (file) => file.startsWith('lib/noah-sns')), []);
 });
+
+void test('返事は出て DM だけが上限で待つ間も、送った 1 回として数える。待ちが明けた直後に次の知らせが来ても、1 日の上限と「同じ人には 1 回」を超えない', async (t) => {
+  for (const limits of [{ daily: 1, perActorHours: 24 }, { daily: 1, perActorHours: 1 }, { daily: 10, perActorHours: 24 }]) {
+    const w = await world(t, null, { spec: fixedSpec({ action: 'reply+dm', writing: { ...fixedSpec().writing, dmTexts: ['受け取りました。'] }, limits }) });
+    w.next.dm.push(BUSY);
+    await w.f.engine.receive('instagram', [comment({ id: 'c1' })]);
+    assert.deepEqual(w.out, ['reply']);
+    // 上限の待ちが明けて、次の合図がまだ来ていない時。
+    w.f.advance(15 * MIN + 1_000);
+    await w.f.engine.receive('instagram', [comment({ id: 'c2', occurredAt: w.f.time() })]);
+    assert.deepEqual(w.out, ['reply'], JSON.stringify(limits));
+    await w.tick(); await w.tick();
+    assert.deepEqual(w.out, ['reply', 'dm'], '残っていた DM だけが 1 回出る');
+  }
+});
+
+void test('上限で待つ間に「知らせる」から「たずねる」へ変えたら、続きは聞いてから出る。許可の後に 1 通だけ', async (t) => {
+  const w = await world(t, 'tell'); w.next.reply.push(BUSY);
+  await w.f.engine.receive('instagram', [comment()]);
+  assert.deepEqual([w.out, w.requests().map((row) => row.state)], [[], ['told']]);
+  const revision = w.f.sql.prepare("SELECT revision FROM noah_trust_settings WHERE category='send'").get().revision;
+  await createNoahTrustStore({ db: w.f.db }).putSetting({ ownerId: OWNER, category: 'send', level: 'ask', quiet: false, capMinor: null, revision, now: w.f.time() });
+  await w.tick(16 * MIN); await w.tick(HOUR);
+  assert.deepEqual(w.out, [], '聞く前には出ない');
+  const waiting = w.requests().filter((row) => row.state === 'waiting');
+  assert.equal(waiting.length, 1);
+  await w.answer(waiting[0]);
+  await w.tick(HOUR); await w.tick(HOUR);
+  assert.deepEqual(w.out, ['reply']);
+});

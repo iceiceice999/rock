@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import vm from 'node:vm';
-import { inspect, outsideLoads, readSlots, readParts, innerInHtml, mismatches, readmeMark, 決まった文, 載せない文, 書かない言葉, 手本の名前, 端末の名前, 許す言葉, 種類の一覧, 箱の番号, 動きの印, 手本の名前を探す, 住所を探す, 連絡先を探す, 知らないリンク, 残らず替える } from '../design/avokado-entrance/check.mjs';
+import { inspect, outsideLoads, readSlots, readParts, innerInHtml, mismatches, readmeMark, 決まった文, 載せない文, 書かない言葉, 手本の名前, 端末の名前, 許す言葉, 種類の一覧, 箱の番号, 動きの印, 手本の名前を探す, 住所を探す, 連絡先を探す, 知らないリンク, 残らず替える, 文の印 } from '../design/avokado-entrance/check.mjs';
 import { setSlot, undoSlot, setLocal, rebuild, checkSlots, checkLocal, statusText, readNames } from '../design/avokado-entrance/slot.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -40,6 +40,9 @@ function copy(t) {
   return d;
 }
 const DAY = '2026-12-31';
+/** 作り物の、載せない文。本物の文は、公開のリポジトリに字で書かない。 */
+const 作り物の文 = ['作り物の', '載せない文です'].join('');
+載せない文.push(文の印(作り物の文));
 const WORDS = [['ZZTEST', 'GROUP'].join('')]; // つないだ形を、ここに字のまま書くと、検査が見つける
 /** 残っている物を全部うめた写し（公開の前の検査が通る形）。 */
 function finished(t) {
@@ -630,7 +633,7 @@ void test('公開の前の検査は、全部がそろった時だけ通り、1 �
     手本の名前: add(`<p>${手本の名前[0].toUpperCase()}</p>`),
     外の読み込み: add('<img src="https://example.com/a.png">'),
     知らないリンク: add('<a href="https://example.com/">x</a>'),
-    載せない文: add(`<p>わたしたちは、${載せない文[0].slice(0, 3)}<br>${載せない文[0].slice(3)}です。</p>`),
+    載せない文: add(`<p>わたしたちは、${作り物の文.slice(0, 3)}<br>${作り物の文.slice(3)}。</p>`),
     書かない言葉: add(`<p>${書かない言葉[1]}</p>`),
     無い決まった文: () => put(d, 'index.html', html.replace('1日15時間', '1日8時間')),
     集める呼び出し: () => put(d, 'index.html', html.replace('</script>', 'localStorage.setItem("a","b");</script>')),

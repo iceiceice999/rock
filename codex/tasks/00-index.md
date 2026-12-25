@@ -3,12 +3,23 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅（2026-12-25、PR #441）[386 送りすぎと遅れの守り、Codex が戻った時の書き直し](386-eve-send-guards-and-rewrite.md)。本物の Mac と Codex での確かめは 379。
+- 未着手 [385 調べ物で読む場所の第 2 の組（法令・論文・補助金。発案）](385-eve-search-places-second.md)（先に要る物: 381。決まりと口を、本物で確かめてから）
+- 未着手 [384 本物の Mac に絵の口を立てて、絵の仕事を一周させる](384-eve-picture-on-mac.md)（先に要る物: 382。Mac の上で動かす。道具と重みを取る）
+- 未着手 [383 mii に話した頼みを、近くの Mac の Eve が分担して進める](383-mii-request-to-mac-team.md)（先に要る物: 377。Mac と Cardputer ADV）
+- ✅（2026-12-25、PR #441）[382 絵の仕事（指示文は端末のモデル、絵は端末の絵の口）](382-eve-picture-work.md)。偽物の口で試験。本物の絵のモデルでの確かめは 384。
+- ✅（2026-12-25、PR #441）[381 調べ物で読む場所を、本人が選べるようにする](381-eve-search-places.md)。同じ運営者の 4 つ。本人の Mac では未確認。
 - 一部 [231 SNS の拡張の続き](231-noah-sns-first-step.md)（2026-12-25、枝 `claude/integrate-5b-sns-20261225`）。予約投稿・一斉の返事・札の理由と段・任せ方の 1 つの門のコードと試験。`NOAH_SNS_POSTS` は閉。本番の表（0126）・本物のアカウントでの確かめ・公式の文書での確かめ・審査の申請は、まだ。
 - 一部 [234 スマホの共有から Noah へ送る](234-noah-share-in.md)・[271 iPhone の上から呼ぶ](271-noah-in-place-iphone.md)（2026-12-25、枝 `claude/integrate-5-sns-20261225`）。送り直しを 1 件に保つ受け口と、画像と文を渡す拡張のコード（build 未確認）。配る用リンク・実機の確かめ・Xcode の build は、まだ。
 - 一部 [262 今日の分](262-noah-clip-menu.md)（2026-12-25、枝 `claude/integrate-5-sns-20261225`）。受け取り箱から自動で入る道と、種類ごとの形を足した。「探してくる」は、外の口を確かめるまで候補を形にする部分だけ。
-- 一部 [380 avokado の入口ページ](380-avokado-entrance.md)（2026-12-25、枝 `claude/integrate-4-20261225`）。下書きと検査 30 件。手本との照合・README の 33 項目・素材の確かめ・出す事が残る。
 - 一部 [390 avokado の入口ページ](390-avokado-entrance.md)（2026-12-25、枝 `claude/integrate-4-20261225`）。下書きと検査 30 件。手本との照合・README の 33 項目・素材の確かめ・出す事が残る。
 - 一部 [201 生まれの記録の台帳](201-noah-genome-ledger.md)（2026-12-25、枝 `claude/integrate-4-20261225`）。台帳・控え・点検と、今いる個体の表の保存まで。設定は閉。姿の画面（200。絵のそろい 204 待ち）・取り込みを通らない入口・本番の写しは未着手。
+- 未着手 [405 作者が払う紹介料（層 B。本人の決定待ち。まだ作らない。発案）](405-noah-author-referral-fee.md)（先に要る物: 402・決済の契約・寄港日の払い出し）
+- 未着手 [404 インスタ用の縦の絵（フィード 4:5・ストーリーズ 9:16。第 2 段。発案）](404-noah-card-vertical.md)（先に要る物: 400。本人が型を選んだ後）
+- 未着手 [403 公式の X アカウントで、Agent のカードを知らせる（投稿の型を 1 つ足す。発案）](403-noah-x-agent-card-posts.md)（先に要る物: 400・363。設定は閉。X のアカウント・鍵・クレジットは本人）
+- 未着手 [402 紹介リンク（番号をリンクで運ぶ・登録・数える・PR の表示。発案）](402-noah-referral-link.md)（先に要る物: 400・373。設定は閉）
+- 未着手 [401 カードの「書いた言葉」（困りごとの 1 行・入れる物・返る物。発案）](401-noah-card-lines.md)（先に要る物: 400。本人が 30 件を見る）
+- 未着手 [400 Agent のカード（X に貼ると出る絵・タグ・共有の文。発案）](400-noah-agent-card.md)（設定は閉。型は本人が選ぶ。番号は、ほかの PR の 381〜390 と重ならないように 400 から）
 - 未着手 [374 名義の代金を「預かってから渡す」に直す](374-akira-title-custody.md)（2026-12-25、枝 `claude/integrate-3-20261225`。文書だけ）。第 2 段階を開ける前の作業。決済の会社の契約・だれが預かるかの本人の選択・専門家の答えがそろってから。
 - 一部 [376 手放す物: 本人の Mac での受入](376-noah-letting-go-mac-acceptance.md)（2026-12-25、枝 `claude/integrate-3-20261225`。番号を 278 から付け直した）。未実施。
 - 一部 [375 手放す物を見分けるの完成](375-noah-letting-go-complete.md)（2026-12-25、枝 `claude/integrate-3-20261225`。番号を 277 から付け直した）。コードと試験。設定は閉。Mac では未確認。
@@ -20,7 +31,8 @@
 - ✅（2026-12-25、PR #436）[377 Eve の決まりのファイル（EVE.md）と、送る前の確かめ](377-eve-rules-and-ready-check.md)。本物の Mac・Codex・確認の窓での確かめは 379。
 - ✅（2026-12-25、PR は本文で）[365 新着モデルの見張り（公式の口だけで候補の表）](365-eve-model-watch.md)。試験 28 件。本物の口で確かめ済み。
 - ✅（2026-12-25、PR は本文で）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。
-- 未着手 [369 稼ぐボタン（会話なし・最初の 1 回の同意だけ。発案）](369-eve-earn-button.md)（先に要る物: 293・350・351。本人の答え待ち）
+- 一部実装 [369 稼ぐボタン（会話なし・最初の 1 回の同意だけ。発案）](369-eve-earn-button.md)（先に要る物: 293・350・351。紙の確認まで。Dove の保存で停止）
+- 一部実施 [380 本番公開と稼ぐボタン](380-publish-all-and-earn-button-live.md)（文書 PR #440・部分実装 PR #446。公開・開始は保留）。
 - 未着手 [368 携帯で動かす（先に通常版でブラウザを測る。発案）](368-eve-phone-local-model.md)（本人の携帯での実測待ち）
 - 未着手 [367 無検閲でも止める物の検査（発案）](367-unfiltered-stop-check.md)（本人の答え待ち）
 - 未着手 [366 手元の席（Mac のモデルを席に座らせて比べる。発案）](366-eve-local-seat.md)（先に要る物: 362。本人の Mac と同意待ち）
@@ -46,10 +58,9 @@
 - ✅（2026-12-25、PR #370）[343 PR #370（投函口の箱）を入れる](343-land-identity-seal-370.md)（先に要る物: 340）
 - ✅（2026-12-25、PR #368）[344 PR #368（Eve の精度の記録）を入れる](344-land-eve-build-record-368.md)（先に要る物: 343）
 - ✅（2026-12-25、PR #366）[345 PR #366（速い便）を入れる](345-land-compute-express-366.md)（先に要る物: 344） 足りない時の案内と、eSIM の人だけが押せる形を足した（2026-12-25、枝 `claude/integrate-3-20261225`）。
-- 未着手 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（先に要る物: 342）
 - 未着手 [348 入れない PR の一覧と理由](348-hold-and-close-list.md)（先に要る物: 341・347）
 - ✅（2026-12-25、PR #366）[345 PR #366（速い便）を入れる](345-land-compute-express-366.md)（先に要る物: 344）
-- 保留 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（2026-12-25 に main は取り込み済み。native OS の検査が緑になるまで待つ）
+- ✅（2026-12-25、PR #383）[346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)。枝 `claude/integrate-7-20261225` で main に合わせた。実機の 2 人の試験は未確認。
 - ✅ [347 PR #353（手放す物。#329 を含む）を入れる](347-land-letting-go-353.md)（[PR #353](https://github.com/iceiceice999/rock/pull/353)。Mac の受入は未実施）
 - ✅（2026-12-25、[PR #353](https://github.com/iceiceice999/rock/pull/353)）[348 入れない PR の一覧と理由](348-hold-and-close-list.md)。PR は閉じていない。#343・#357 は本人待ち
 - ✅（2026-12-24、PR #395）[350 Dove のサーバー側（決まり・渡す箱・端末の口・Eve の提案）。296 を置き換える](350-noah-dove-server.md)
@@ -324,7 +335,7 @@
 
 | 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | ✅ 質問 14 個を [docs/noah/legal-questions.md](../../docs/noah/legal-questions.md) に作った（Claude、2026-12-04。ブランチ `claude/noah-legal-questions-20261204`。PR はまだ無い）。聞くのは本人 |
 
-| 157 | [157-noah-autofill-everywhere.md](157-noah-autofill-everywhere.md) | どこでも自動入力（登録Agentの端末側）: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き。端末に入れる部品は本人の回答の後 | 🔶 第 1 段（中核）と PC の Chrome の拡張機能の試作（欄の下の候補）を作った（Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。単体試験 14 件と本物の Chrome（3 本）で確認。iPhone・Android の部品と重要な項目の保存先は未実装。 ✅ 相棒とPCのChrome拡張をつなぎ、合成フォームへの入力と停止を確認（mainへ直接反映）。 ✅ iPhone用Safari拡張・iOS自動入力拡張を実装しビルドを確認（mainへ直接反映）。 ✅ Safari接続画面の中央ロゴで接続・解除を確認（mainへ直接反映）。 ✅ Pixel 10のVanadium・別アプリへの入力を確認（mainへ直接反映）。 ✅ Pixelのロゴ接続管理とNöahの表示名を更新（mainへ直接反映）。 ✅ iOS設定とSafariでもNöahの表示名を確認（mainへ直接反映）。 ✅ iPhone接続画面の写真背景を確認（mainへ直接反映）。 ✅ Pixel 10のプレビューでiPhoneと同じ接続画面の写真を確認（mainへ直接反映）。 ✅ Chromeの拡張名とロゴをNöahに更新（mainへ直接反映）。 ✅ Chromeのロゴと接続済みAgentの一括停止・再開を検証用ChromeとAPI試験で確認（mainへ直接反映）。 |
+| 157 | [157-noah-autofill-everywhere.md](157-noah-autofill-everywhere.md) | どこでも自動入力（登録Agentの端末側）: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き。端末に入れる部品は本人の回答の後 | 🔶 第 1 段（中核）と PC の Chrome の拡張機能の試作（欄の下の候補）を作った（Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。単体試験 14 件と本物の Chrome（3 本）で確認。iPhone・Android の部品と重要な項目の保存先は未実装。 ✅ 相棒とPCのChrome拡張をつなぎ、合成フォームへの入力と停止を確認（mainへ直接反映）。 ✅ iPhone用Safari拡張・iOS自動入力拡張を実装しビルドを確認（mainへ直接反映）。 ✅ Safari接続画面の中央ロゴで接続・解除を確認（mainへ直接反映）。 ✅ Pixel 10のVanadium・別アプリへの入力を確認（mainへ直接反映）。 ✅ Pixelのロゴ接続管理とNöahの表示名を更新（mainへ直接反映）。 ✅ iOS設定とSafariでもNöahの表示名を確認（mainへ直接反映）。 ✅ iPhone接続画面の写真背景を確認（mainへ直接反映）。 ✅ Pixel 10のプレビューでiPhoneと同じ接続画面の写真を確認（mainへ直接反映）。 ✅ Chromeの拡張名とロゴをNöahに更新（mainへ直接反映）。 ✅ Chromeのロゴと接続済みAgentの一括停止・再開を検証用ChromeとAPI試験で確認（mainへ直接反映）。 ✅ ココナラの個人出品者情報の初回登録を検証用Chromeで確認（0877fbde699）。実サイトの受理は未確認。 |
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
 | 160 | [160-codex-chat-backlog.md](160-codex-chat-backlog.md) | Codex のチャット（2026-11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書（進める順番・開いている PR との関係・節ごとの合格条件・ノエルに聞く事 17 個） | ✅ 指示書は [PR #218](https://github.com/iceiceice999/rock/pull/218)（2026-12-05 マージ）。4.1〜4.5・4.8〜4.14・4.16 の 1 番・5 章の 2 つの、15 の節は、それぞれの PR で main に入った（どの節がどの PR かは、指示書の「PR とマージ」の表）。渡していない節（4.6・4.7・4.15・4.16 の 2 番から後）は残る。 |
 
@@ -480,7 +491,7 @@
 | 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | ✅ [PR #365](https://github.com/iceiceice999/rock/pull/365)（設定 `NOAH_TRUST` は閉じたまま。本番の D1 は未適用） |
 | 299 | [299-noah-reward-lens.md](299-noah-reward-lens.md) | Dove の選び方（見方の組み合わせ。公式の種 3 つと本人の組。`noahRewardOrder` を Dove が呼ぶ。外へは何も送らない。`NOAH_REWARD_LENS`。表 1 つ）。2026-12-14 音声メモと本人指示（設計書 7 章） | ✅ PR #418 |
 | 300 | [300-noah-compute-express.md](300-noah-compute-express.md) | 速い便（みんなの計算を並列で速くする。払いは速さに付ける。幅 5・30 は候補。`NOAH_COMPUTE_EXPRESS`。列 2 つ）。2026-12-14 音声メモと本人指示（設計書 9 章） | ✅ PR #366 |
-| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 未着手（許可の部分は 298 の後）。2026-12-25: 作業票に「Mac が無い時の道」の節を追加。実装は未着手。Mac につないだ形だけの時は途中の段で、✅ を付けない |
-| 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | 未着手。2026-12-25: 作業票に、箱の中身の一覧の節を追加（枝 `claude/integrate-3-20261225`） |
+| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 途中の段。Mac につないだ形は PR #437 で実装（実機未確認）。作業票の「Mac が無い時の道」が残るので、✅ を付けない |
+| 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | ✅ PR #438（文書と調べ物。箱の試験・購入・実回線は未実施で、購入と申込みは本人）。2026-12-25: 作業票に、箱の中身の一覧の節を追加（枝 `claude/integrate-3-20261225`） |
 | 303 | [303-noah-own-device-ring.md](303-noah-own-device-ring.md) | 自分の端末の輪（本人の眠っているスマホが本人の鍵で本人の仕事を進める。文書だけ。作業票 184 の続き）。2026-12-14 音声メモと本人指示（設計書 9.2） | ✅ PR #416（設計のみ） |
 | 304 | [304-noah-eye-pages-and-publish.md](304-noah-eye-pages-and-publish.md) | Eye: 選んだ部分をもう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回・どの頁の文字も選べる。段 2: 運営者と鍵を持つ人が公開（表 0093・`/api/noah/eye`・Sites 419 で有効）。2026-12-14 14:23・14:32 本人指示 | ✅ PR #374・#375 画面のみ417版を公開。当時は0093を保留。✅ PR #376・#377 で英語表示・変更履歴を419版に公開（本番 68b32285ce9） |

@@ -8,11 +8,12 @@ import { compileEve, planEve } from '../lib/eve-language.ts';
 import { checkEveAnswer, parseEveJson, runEve } from '../lib/eve-language-run.ts';
 import { json, read, replayProposer } from './eve-language-files.mjs';
 import { localProposer, selectedModel } from './eve-language-local.mjs';
-import { pinTeam, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
+import { pinTeam, rewriteParts, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
 import { designTeam } from './eve-team-design.mjs';
-import { crewStatus } from './eve-crew.mjs';
+import { crewStatus, warned } from './eve-crew.mjs';
+import { outsideReady } from './eve-operation.mjs';
 import { loadEveRules, rulesWarning } from './eve-rules.mjs';
-import { readCrew } from '../lib/eve-crew.ts';
+import { crewEngine, readCrew } from '../lib/eve-crew.ts';
 import { describeEveRules } from '../lib/eve-rules.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import {
@@ -161,6 +162,26 @@ export function status(directory) {
   return result;
 }
 
+const NOT_YET = new Map([
+  ['offline', 'この端末がネットにつながっていないので、まだ書き直せません。'],
+  ['signed-out', 'Codex のログインを確かめられないので、まだ書き直せません。'],
+]);
+// A new draft that redoes only the steps a local model took over from Codex. The plan before it never changes.
+export async function rewrite(previous, directory, { ready = outsideReady, signal = AbortSignal.timeout(20000), ...options } = {}) {
+  const { state, request, p } = openJob(previous);
+  if (p.schema !== 'eve-language/2' || !request.crew) throw Error('書き直しは、役割表で作った Eve 2 の計画でだけ使えます。');
+  const { redo, carry } = rewriteParts(state, p);
+  if (!redo.length) return { created:false, reason:'端末のモデルで続けた担当はありません。', redo:[], carried:[] };
+  const carried = Object.keys(carry);
+  const reason = NOT_YET.get(await Promise.resolve().then(() => ready('codex', signal)).catch(() => null));
+  if (reason) return { created:false, reason, redo, carried };
+  await draft(directory, {
+    source:request.source, crew:request.crew, carry, rewriteOf:state.plan.id,
+    ...(request.designer ? { designer:request.designer } : {}), ...(request.company ? { company:request.company } : {}),
+  }, options);
+  return { created:true, redo, carried };
+}
+
 // A private snapshot for Noah. Re-read each receipt and the final artifact before
 // exporting. Never include source material, prompts, owner, paths or engine config.
 export function companyReport(directories) {
@@ -218,14 +239,27 @@ export async function runJobs(directories) {
   return results;
 }
 
-// The owner's own file supplies the crew when the command names none.
-export function standingCrew(load = loadEveRules, warn = console.error) {
+// The owner's own file: the crew when the command names none, and the places a search may read,
+// and the picture model on this device.
+export function standingRules(load = loadEveRules, warn = console.error) {
   const { rules, error } = load();
-  if (error) warn(rulesWarning(error));
-  if (!rules.crew) return undefined;
-  warn('決まりのファイルの役割表を使います。');
-  return rules.crew;
+  if (error) {
+    warn(rulesWarning(error));
+    warned.add(error); // the same command does not say it again when it calls Codex
+  }
+  return { crew:rules.crew ?? undefined, places:rules.places, picture:rules.picture };
 }
+function announced(crew, warn = console.error) {
+  if (crew) warn('決まりのファイルの役割表を使います。');
+  return crew;
+}
+export function standingCrew(load = loadEveRules, warn = console.error) {
+  return announced(standingRules(load, warn).crew, warn);
+}
+// What a new plan takes from that file. Nothing is passed when the owner wrote nothing.
+const standingOptions = ({ places, picture } = {}) => ({ ...(places ? { places } : {}), ...(picture ? { picture } : {}) });
+// The writing seat words the picture, so the designer hears of pictures only when that seat may do it.
+export const designsPictures = (crew, picture) => !!crew && !!picture && crewEngine(crew.seats.write)?.provider !== 'huihui';
 
 const help = [
   'node scripts/eve-amc.mjs rules',
@@ -233,6 +267,7 @@ const help = [
   'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --crew CREW | --replay ANSWERS.json] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',
+  'node scripts/eve-amc.mjs rewrite DIR NEW_DIR',
   'node scripts/eve-amc.mjs approve DIR REVISION OWNER',
   'node scripts/eve-amc.mjs run DIR [DIR ...]',
   'node scripts/eve-amc.mjs timeline DIR [DIR ...]',
@@ -260,12 +295,15 @@ async function main([command, directory, ...args]) {
   }
   if (command === 'goal') {
     if (args.length !== 1 && !(args.length === 3 && ['--model','--crew'].includes(args[1]))) throw Error(help);
-    const crew = args[1] === '--crew' ? readCrew(args[2]) : args.length === 1 ? standingCrew() : undefined;
+    const chosen = args[1] === '--crew' ? readCrew(args[2]) : undefined;
+    // Without a crew no step searches, so --model never needs the file.
+    const standing = args[1] === '--model' ? undefined : standingRules();
+    const crew = chosen ?? announced(standing?.crew);
     const model = crew ? undefined : args[2] ?? 'auto';
     let designer;
-    const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;},
+    const source = await designTeam(args[0],model,{crew,picture:designsPictures(crew,standing?.picture),onEngine:e=>{designer=e;},
       onSwitch:row=>{designer={...designer,switched:row.message}; console.error(row.message);}});
-    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity});
+    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity},standingOptions(standing));
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
     const source = read(args.shift());
@@ -273,15 +311,29 @@ async function main([command, directory, ...args]) {
     if (!team && !args.length) throw Error(help);
     const request = team ? {source} : {source,data:json(args.shift())};
     if (args.length && !(args.length === 2 && ['--model','--replay',...(team ? ['--crew'] : [])].includes(args[0]))) throw Error(help);
+    let standing;
     if (args[0] === '--model') request.model = args[1];
-    else if (args[0] === '--crew') request.crew = readCrew(args[1]);
+    else if (args[0] === '--crew') {
+      request.crew = readCrew(args[1]);
+      standing = standingRules();
+    }
     else if (args[0] === '--replay') request.replay = json(args[1]);
     else if (team) {
-      const crew = standingCrew();
+      standing = standingRules();
+      const crew = announced(standing.crew);
       if (crew) request.crew = crew;
       else request.model = 'auto';
     }
-    await draft(directory, {...request,...identity});
+    await draft(directory, {...request,...identity}, standingOptions(standing));
+  } else if (command === 'rewrite') {
+    if (args.length !== 1 || !args[0]) throw Error(help);
+    const { created, reason, redo, carried } = await rewrite(directory, args[0], standingOptions(standingRules()));
+    if (!created) {
+      process.exitCode = 3;
+      return console.log(JSON.stringify({ created, reason },null,2));
+    }
+    console.error('書き直しの下書きを作りました。書き直す担当 ' + redo.length + ' 人、引き継ぐ担当 ' + carried.length + ' 人。採用は approve で行います。');
+    directory = args[0];
   } else if (command === 'run') {
     const results = await runJobs([directory,...args]);
     if (results.some(r => ['error','handoff'].includes(r.phase))) process.exitCode = 1;

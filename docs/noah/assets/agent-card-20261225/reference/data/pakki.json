@@ -1,0 +1,83 @@
+{
+ "takenAt": "2026-12-25",
+ "source": "https://avoado.si/api/noah/intake?id=mcp-registry:ai.pakki/packaging-directory",
+ "id": "mcp-registry:ai.pakki/packaging-directory",
+ "name": "Pakki Packaging Brand Directory",
+ "host": "pakki.ai",
+ "summaryJa": "出典付きの米国の軟包装のブランドの目録を探せます。無料・読み取りだけで、API の鍵も要りません。",
+ "tools": 3,
+ "users": 33,
+ "pass": {
+  "holders": 65
+ },
+ "checkedAt": 1796317704914,
+ "connect": {
+  "taps": 1,
+  "typed": 0,
+  "placeLabel": "相手のサーバー（pakki.ai）",
+  "price": {
+   "model": "free"
+  }
+ },
+ "topic": "dev",
+ "steps": [
+  {
+   "id": "connect:0",
+   "kind": "tap",
+   "label": "サインイン",
+   "labelJa": null,
+   "plainJa": null,
+   "after": []
+  },
+  {
+   "id": "connect:open",
+   "kind": "tap",
+   "label": "接続",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:0"
+   ]
+  },
+  {
+   "id": "usage:request",
+   "kind": "tap",
+   "label": "依頼する",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:open"
+   ]
+  },
+  {
+   "id": "tool:0",
+   "kind": "auto",
+   "label": "list_directories",
+   "labelJa": "包装のブランドの目録を見る",
+   "plainJa": "軟包装を使う米国のブランドの、公開の出典付きの目録の一覧を出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:1",
+   "kind": "auto",
+   "label": "search_brands",
+   "labelJa": "包装のブランドを探す",
+   "plainJa": "ブランド名・分類・包装の形などの言葉を入れると、合うブランドを出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:2",
+   "kind": "auto",
+   "label": "get_evidence_policy",
+   "labelJa": "証拠の札の読み方を見る",
+   "plainJa": "目録のデータの読み方と、観察・導出・推測・不明の証拠の札の意味を出します。",
+   "after": [
+    "usage:request"
+   ]
+  }
+ ]
+}

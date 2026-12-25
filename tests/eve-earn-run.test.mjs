@@ -193,7 +193,7 @@ await test('実行中に止めて、実行が終わった後に「また始め�
     assert.deepEqual([await w.send('day:1', { reopen: true, revision }), await w.send('day:1', { reopen: true, revision })], ['resumed', 'same'], end);
     await w.settle('b'); for (let i = 0; i < 5; i += 1) { f.advance(MIN); await f.engine.tick(); }
     assert.equal(f.rt.starts.length, starts + 1, end);
-    assert.deepEqual(f.rows('noah_standing_events', "event_key LIKE 'earn-resume:%'").map((row) => row.event_key), [`earn-resume:${revision}`]);
+    assert.deepEqual(f.rows('noah_standing_events', "event_key LIKE 'earn-resume:%'").map((row) => row.event_key), [`earn-resume:${String(revision)}`]);
   }
 });
 
@@ -470,7 +470,7 @@ await test('設定を閉じたまま・確かめが読めないまま 1 日た�
     await hours(23);
     assert.deepEqual([codes(f, 'earn:expired'), f.count('noah_standing_events', "status = 'pending'")], [0, 2]);
     await hours(2);
-    assert.deepEqual(f.rows('noah_standing_events', "source = 'owner_message'").map((row) => `${row.status}/${row.reason}`), ['skipped/expired', 'skipped/expired']);
+    assert.deepEqual(f.rows('noah_standing_events', "source = 'owner_message'").map((row) => `${String(row.status)}/${String(row.reason)}`), ['skipped/expired', 'skipped/expired']);
     assert.equal(codes(f, 'earn:expired'), 1, '2 つ消えても、知らせは 1 つ');
     now = null; await hours(30);
     assert.deepEqual([f.rt.starts.length, codes(f, 'earn:expired'), (await w.row()).state], [0, 1, 'on'], '開け直しても、消えた物は始まらない');
@@ -630,10 +630,10 @@ await test('置き場の側でも守る: 最後の 1 席に同時に 2 人が来
   await f.store.replaceOwnerSchedule({ id: f.uuid(), ownerId: OWNER, agentId, dueAt: f.time() + DAY, everyMs: DAY, untilAt: null, requestCipher: 'y', now: f.time() });
   await f.engine.enqueue({ ownerId: OWNER, agentId, source: 'schedule', eventKey: 'timer:own', payload: { at: f.time(), request: DINNER } });
   f.sql.prepare("UPDATE noah_standing_agents SET state = 'paused', reason = 'stopped' WHERE owner_id = ?").run(OWNER);
-  const before = tables(f), seen = f.rows('noah_standing_agents', 'owner_id = ?', OWNER)[0].revision, reopen = { revision: seen, eventKey: `earn-resume:${seen}` };
+  const before = tables(f), seen = f.rows('noah_standing_agents', 'owner_id = ?', OWNER)[0].revision, reopen = { revision: seen, eventKey: `earn-resume:${String(seen)}` };
   assert.equal(await enable(OWNER, { reopen }), 'crowded');
   assert.equal(await enable(OWNER), 'paused');
-  assert.equal(await enable(OWNER, { reopen: { revision: seen - 1, eventKey: `earn-resume:${seen - 1}` }, maxOwners: undefined }), 'paused', '席があっても、押した後に変わった行は開けない');
+  assert.equal(await enable(OWNER, { reopen: { revision: seen - 1, eventKey: `earn-resume:${String(seen - 1)}` }, maxOwners: undefined }), 'paused', '席があっても、押した後に変わった行は開けない');
   assert.equal(tables(f), before);
   assert.equal(await enable(OWNER, { reopen, maxOwners: undefined }), 'enabled', '上限を渡さない時（運営の人）は、数えない');
 });
