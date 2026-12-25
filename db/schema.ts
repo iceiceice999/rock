@@ -5020,3 +5020,45 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
+
+// 友だちの紹介（W-noah-launch-6）。DDL は drizzle/0103_noah_referrals.sql。
+export const noahReferralCodes = sqliteTable('noah_referral_codes', {
+  ownerId: text('owner_id').primaryKey().notNull(),
+  code: text('code').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  check('noah_referral_codes_owner', sql`length(${t.ownerId}) BETWEEN 1 AND 256`),
+  check('noah_referral_codes_code', sql`length(${t.code}) = 10`),
+]);
+
+export const noahReferralLinks = sqliteTable('noah_referral_links', {
+  referredId: text('referred_id').primaryKey().notNull(),
+  referrerId: text('referrer_id').notNull().references(() => noahReferralCodes.ownerId),
+  linkedAt: integer('linked_at').notNull(),
+}, (t) => [
+  index('noah_referral_links_referrer').on(t.referrerId, t.linkedAt),
+  check('noah_referral_links_referred', sql`length(${t.referredId}) BETWEEN 1 AND 256`),
+  check('noah_referral_links_self', sql`${t.referredId} <> ${t.referrerId}`),
+]);
+
+export const noahReferralRewards = sqliteTable('noah_referral_rewards', {
+  id: text('id').primaryKey().notNull(),
+  referredId: text('referred_id').notNull().references(() => noahReferralLinks.referredId),
+  side: text('side').notNull(),
+  ownerId: text('owner_id').notNull(),
+  lineDigest: text('line_digest'),
+  month: text('month').notNull(),
+  points: integer('points').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  uniqueIndex('noah_referral_rewards_once').on(t.referredId, t.side),
+  uniqueIndex('noah_referral_rewards_line').on(t.lineDigest).where(sql`${t.lineDigest} IS NOT NULL`),
+  index('noah_referral_rewards_owner').on(t.ownerId, t.side, t.month),
+  check('noah_referral_rewards_id', sql`length(${t.id}) = 36`),
+  check('noah_referral_rewards_side', sql`${t.side} IN ('referred', 'referrer')`),
+  check('noah_referral_rewards_line_length', sql`${t.lineDigest} IS NULL OR length(${t.lineDigest}) = 64`),
+  check('noah_referral_rewards_month', sql`length(${t.month}) = 7`),
+  check('noah_referral_rewards_points', sql`${t.points} >= 0`),
+  check('noah_referral_rewards_line_side', sql`(${t.side} = 'referred') = (${t.lineDigest} IS NOT NULL)`),
+  check('noah_referral_rewards_referred', sql`${t.side} = 'referrer' OR (${t.ownerId} = ${t.referredId} AND ${t.points} > 0)`),
+]);
