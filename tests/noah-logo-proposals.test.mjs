@@ -53,9 +53,43 @@ void test('B の円の半径と C の弧の半径は、黄金比の列の数を�
 
 void test('README は、元の画像・今のロゴ・洛書と亀のアイコンとの違いを書く', () => {
   const readme = read('README.md');
-  assert.match(readme, /本人が元に貼った画像はリポジトリに無いので、同じ絵を直した物ではない/);
+  assert.match(readme, /元に貼られた画像はリポジトリに無い。手に入るまでは、自社の白虎の絵から作った物/);
+  assert.match(readme, /リポジトリの中だけを探した。公開ページは未確認/);
   assert.match(readme, /今のロゴは替えていない。本人が選ぶまで替えない/);
   assert.match(readme, /12\/24 の洛書と亀のアイコンとは別の物/);
+});
+
+// 決まり R-noah-character-11。目の色は、元の絵（12-geometry.svg）の値。
+void test('どの案も、本体と 16px 版の両方に、額の三本線・オレンジの目・白黒の縞がある', () => {
+  const eyeColor = '#f47b20';
+  assert.ok(readFileSync(new URL('design/noah-mascot/byakko/12-geometry.svg', root), 'utf8').includes(`fill="${eyeColor}"`));
+  const shapes = /<(?:path|polygon|rect|circle|ellipse|line|polyline)\b[^>]*>/g;
+  for (const { id } of proposals) {
+    for (const file of [`${id}.svg`, `${id}-16.svg`]) {
+      const svg = read(file);
+      const mark = (name) => {
+        const groups = [...svg.matchAll(new RegExp(`<g data-mark="${name}"([^>]*)>([\\s\\S]*?)</g>`, 'g'))];
+        assert.equal(groups.length, 1, `${file}: ${name}`);
+        const [, attributes, body] = groups[0];
+        return { attributes, body, items: body.match(shapes) ?? [] };
+      };
+      const forehead = mark('forehead-stripes');
+      assert.equal(forehead.items.length, 3, `${file}: 額の線の数`);
+      for (const item of forehead.items) assert.match(`${forehead.attributes} ${item}`, /(?:fill|stroke)="#131313"/, file);
+      const eyes = mark('eye').items.filter((item) => item.includes(`fill="${eyeColor}"`));
+      assert.equal(eyes.length, 2, `${file}: オレンジの目`);
+      const stripes = mark('stripes').items;
+      assert.ok(stripes.filter((item) => /(?:fill|stroke)="#131313"/.test(item)).length >= 2, `${file}: 黒い縞`);
+      assert.ok(stripes.some((item) => /(?:fill|stroke)="#fff(?:fff)?"/.test(item)), `${file}: 白い縞`);
+    }
+  }
+});
+
+void test('黄金比の図は、本体と同じ絵の上に線を重ねる', () => {
+  for (const { id } of proposals) {
+    const body = read(`${id}.svg`).split('</desc>')[1].replace('</svg>', '').trim();
+    assert.ok(read(`${id}-construction.svg`).includes(body), id);
+  }
 });
 
 // 本人が新しいロゴを選んだ時だけ、この値を直す（R-noah-character-11）。
