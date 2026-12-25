@@ -4,6 +4,7 @@
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
+- [作業票355](codex/tasks/355-sealed-forecast.md)で、予測文を手元に保管し、期日後に結果を記録するローカルコマンドと空の台帳を追加。最初の封は本人かClaudeが作る。
 - [作業票332](codex/tasks/332-noah-bunshin-provisional.md)で仮のOK、期限、取り消しと元に戻せたかの受付を追加。設定は既定で閉（[PR #426](https://github.com/iceiceice999/rock/pull/426)）。
 - 寄港日を、満月の日から、秘密の種で決める乱数の日に替えた（R-noah-port-day-02・03）。開く 72 時間前まで、画面・利用者の入口・運営の入口のどれも日を返さない。72 時間前と 24 時間前に画面外の知らせを送る。種 `NOAH_PORT_DAY_SEED` が無い時は、払い出しを開けない。知らせた月の日は表 `noah_port_days`（migration 0101、本番には未適用）に残し、種を替えても変わらない。しきい値の請求・失敗した請求のやり直し・運営の集金も寄港日だけにし、未払いが月の上限に届いたら新しい後払いを止める。eSIM の月額だけは契約の日に請求する。カードの同意の版を `akira-payer-2` に上げ、同意し直すまで請求しない。設定が閉じている間の返事は、同意の版の名前のほかは前と同じ。送金・銀行振込の表・定期便の振込の表も寄港日だけ。パズルの期間は寄港日から切り離した（`lib/noah-port-day.ts`・`lib/noah-port-day-notify.ts`・`lib/noah-moon-period.ts`）。設定 `NOAH_AKIRA` は閉じたまま。
 - [作業票331](codex/tasks/331-noah-bunshin-decided.md)で前に決めた事を根拠と期限付きで返す段階を追加。訂正、自動停止、緊急停止を記録する。設定は既定で閉（[PR #423](https://github.com/iceiceice999/rock/pull/423)）。
@@ -43,7 +44,6 @@
 
 ## 2026-12-23
 - [作業票 328](codex/tasks/328-eve-role-table-release.md)の Mac 実機確認。main `504115be9` の指定試験 37 件合格（11.36 秒）。Ollama の `qwen2.5-coder:7b`（`dae161e27b0e`）で本人確認待ちに到達（144.22 秒、取得 70.66 秒）。現行 Sites v430 で既定の Eve 相談の返答を確認。新しい役割表の公開と本番表示は、別件 D1 migration 0094・0095 の適用条件の確認待ち（公開前確認は約 5 分）。無料実行器の版は Cloudflare ログイン待ちで未取得。
-- 予測文を手元に保管し、期日後に確かめるローカルのコマンドと空の台帳を追加。
 - Web版のEveに[役割表](docs/services/eve-language.md#crew-web)を追加。設計・手順づくり・実行のモデルを別々に選べる。クラウドのQwen 3.8 27Bに対応（[PR #394](https://github.com/iceiceice999/rock/pull/394)）。
 - 仕事を取る Agent が、本人の電話・面談・顔・声・居場所・資格・実体験が要る募集を外すようにした（`lib/sky-gig-desk.ts` の `personNeeded`）。AI だけで、遠隔で終わる仕事だけに応募する。
 - [Dove](docs/services/noah-dove.md)に、クラウドワークスの公開の仕事と、本人が募集の頁を開いて送る応募を追加。[売り場ごとの決まり](docs/services/noah-earn-venues.md)を記録。設定は閉じたまま。

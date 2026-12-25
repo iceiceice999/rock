@@ -322,13 +322,13 @@
       "time": "02:30",
       "area": "ops",
       "title": "録音の控え・封をした予測・止まっている物の 1 枚（発案）",
-      "detail": "Claude の発案で、決定ではない。録音の話題ごとに行き先を付け、無ければ検査で分かるようにする。作業票 354〜356。",
+      "detail": "Claude の発案。録音の話題の行き先、止まっている作業、期日まで封をする予測を調べる道具を追加。予測は通信せず、最初の封は本人か Claude が作る。作業票 354〜356。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-24 Claude の発案（決定ではない）"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/354-voice-minutes.md",
+      "status": "code",
+      "evidence": "scripts/sealed-forecast.mjs",
       "id": "2026-12-24-ops-ae04ee"
     },
     {

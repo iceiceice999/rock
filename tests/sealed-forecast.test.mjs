@@ -11,7 +11,11 @@ function fixture(t, sentence = '合成データの照合が完了する。') {
   writeFileSync(ledger, '[]\n');
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const run = (args, today = '2026-12-24') => forecastCommand(args, { ledger, vault, today, input: async () => sentence });
-  const seal = async () => (await run(['seal', '--due=2026-12-25', '--kind=yes-no'])).split(' ')[0];
+  const seal = async () => {
+    const result = await run(['seal', '--due=2026-12-25', '--kind=yes-no']);
+    assert.match(result, /^[a-f0-9-]{36} [a-f0-9]{64}$/u);
+    return result.split(' ')[0];
+  };
   const opening = id => ['open', '--id=' + id, '--outcome=hit', '--note=合成検証'];
   return { ledger, vault, run, seal, opening, sentence };
 }
@@ -57,7 +61,7 @@ void test('an altered previous row fails validation and overdue reporting respec
 });
 
 void test('contact information and multiline predictions fail without changing the ledger', async t => {
-  for (const text of ['name＠example.test', 'コード 123456', 'https://sample.test/', '1行目\n2行目']) {
+  for (const text of ['name＠example.test', 'コード 123456', 'https://sample.test/', 'sample.test/path', '1行目\n2行目']) {
     const f = fixture(t, text);
     await assert.rejects(f.seal(), /個人情報/u);
     assert.equal(readFileSync(f.ledger, 'utf8'), '[]\n');

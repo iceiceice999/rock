@@ -23,7 +23,7 @@ function validDay(value) {
 function safeText(text, allowEmpty = false) {
   return typeof text === 'string' && (allowEmpty || text.length > 0) && text.length <= 500 &&
     text === text.trim().normalize('NFC') && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text) &&
-    !/[@＠]|\p{Nd}{6,}|\b[a-z][a-z\d+.-]*:\/\/|\bwww\./iu.test(text.normalize('NFKC'));
+    !/[@＠]|\p{Nd}{6,}|\b[a-z][a-z\d+.-]*:\/\/|\b(?:[a-z\d-]+\.)+[a-z]{2,}\b/iu.test(text.normalize('NFKC'));
 }
 
 function ensure(ok, message) {
@@ -129,9 +129,15 @@ export async function forecastCommand(args, { ledger, vault, today, input }) {
       const id = randomUUID(), nonce = randomBytes(32).toString('hex');
       const proof = commitment(nonce, text);
       mkdirSync(vault, { recursive: true, mode: 0o700 });
-      atomicWrite(join(vault, `${id}.json`), { text, nonce }, 0o600);
-      entries.push(chainEntry({ type: 'seal', id, due: values.due, kind: values.kind, commitment: proof }, prev));
-      atomicWrite(ledger, entries, 0o644);
+      const privateFile = join(vault, `${id}.json`);
+      atomicWrite(privateFile, { text, nonce }, 0o600);
+      try {
+        entries.push(chainEntry({ type: 'seal', id, due: values.due, kind: values.kind, commitment: proof }, prev));
+        atomicWrite(ledger, entries, 0o644);
+      } catch (error) {
+        unlinkSync(privateFile);
+        throw error;
+      }
       return `${id} ${proof}`;
     }
     const { id, outcome } = values;
