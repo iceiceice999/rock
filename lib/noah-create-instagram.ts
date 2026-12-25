@@ -1,5 +1,5 @@
 /**
- * 「仕事を作る」の、インスタへ出す口・出たかを確かめる口・数字を読む口（W-noah-job-create-2）。公式の口だけ。
+ * 「仕事を作る」の、インスタへ出す口・出たかを確かめる口・数字を読む口・返事を送る口（W-noah-job-create-2）。公式の口だけ。
  * 呼び方（版・URL・許可の付け方）は lib/noah-sns-instagram.ts にならう。通信は、渡された fetch だけを使う。
  *
  * 未確認（公式の頁を、この作業では開いていない。設定を開ける前に、人が確かめる）:
@@ -12,7 +12,8 @@
  */
 import { parseNoahCreateFlag, type NoahCreateFindResult, type NoahCreateLink, type NoahCreateMade, type NoahCreateMetric, type NoahCreatePublishResult } from './noah-create.ts';
 import type { NoahSnsAccountWithToken, NoahSnsConfig, NoahSnsFetch } from './noah-sns-core.ts';
-import { IG_GRAPH, igTimeMs, instagramReady } from './noah-sns-instagram.ts';
+import type { NoahCreateRespond } from './noah-create-reply.ts';
+import { IG_GRAPH, igTimeMs, instagramAdapter, instagramReady } from './noah-sns-instagram.ts';
 
 export const NOAH_CREATE_IG_PUBLISH_SCOPE = 'instagram_business_content_publish';
 export const NOAH_CREATE_IG_INSIGHTS_SCOPE = 'instagram_business_manage_insights';
@@ -39,14 +40,14 @@ export function noahCreateInstagramPorts(deps: NoahCreateInstagramDeps) {
   const now = deps.now ?? Date.now, wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
   const open = () => parseNoahCreateFlag(deps.config) && instagramReady(deps.config).ok;
 
-  async function opened(ownerId: string): Promise<{ link: NoahCreateLink; accountId: string; token: string; scopes: readonly string[] }> {
+  async function opened(ownerId: string, scope = NOAH_CREATE_IG_PUBLISH_SCOPE): Promise<{ link: NoahCreateLink; accountId: string; token: string; scopes: readonly string[] }> {
     const closed = { link: 'missing' as const, accountId: '', token: '', scopes: [] };
     if (!open()) return closed;
     const account = await deps.account(ownerId);
     if (!account || account.provider !== 'instagram' || account.ownerId !== ownerId || account.sending !== 'on') return closed;
     const token = record(account.token)?.accessToken;
     if (account.status !== 'active' || typeof token !== 'string' || !token || (account.tokenExpiresAt !== null && account.tokenExpiresAt <= now())) return { ...closed, link: 'expired' };
-    if (!idOf(account.accountId) || !account.scopes.includes(NOAH_CREATE_IG_PUBLISH_SCOPE)) return closed;
+    if (!idOf(account.accountId) || !account.scopes.includes(scope)) return closed;
     return { link: 'linked', accountId: account.accountId, token, scopes: account.scopes };
   }
   async function call(token: string, path: string, body?: Record<string, unknown>): Promise<{ status: number; body: Body }> {
@@ -132,11 +133,32 @@ export function noahCreateInstagramPorts(deps: NoahCreateInstagramDeps) {
     return metrics;
   }
 
+  /**
+   * 返事を送る。URL と形は、今ある instagramAdapter.send のまま使う。許可は、コメントの返事と DM で別。
+   * 誤りの番号の分け方は failed と同じ。返事が無い・番号が無い時は「分からない」にして、送り直さない。
+   */
+  const reply: NoahCreateRespond['send'] = async ({ ownerId, event, action, text, stillAllowed }) => {
+    const opening = await opened(ownerId, action === 'reply' ? 'instagram_business_manage_comments' : 'instagram_business_manage_messages');
+    const account = opening.link === 'linked' ? await deps.account(ownerId) : null;
+    if (!account) return { ok: false, kind: 'auth', code: opening.link };
+    // ほかのアカウントに届いた物には返さない。鍵を読む間に、つなぎ直されていないかも見る。
+    if (event.provider !== 'instagram' || event.accountId !== account.accountId || account.accountId !== opening.accountId) return { ok: false, kind: 'rejected', code: 'account' };
+    const window = instagramAdapter.canSend(action, event, now());
+    if (!window.ok) return { ok: false, kind: 'rejected', code: window.reason };
+    if (!await stillAllowed()) return { ok: false, kind: 'rejected', code: 'stopped' };
+    try {
+      const sent = await instagramAdapter.send({ action, account, event, text }, { fetch: deps.fetch });
+      if (sent.ok) return sent;
+      const number = /^ig-(\d+)$/u.exec(sent.code);
+      return failed({ status: sent.status, body: number ? { error: { code: Number(number[1]) } } : null }, true);
+    } catch { return { ok: false, kind: 'unknown', code: 'network' }; }
+  };
+
   /** つなぎ直すと、アカウントの revision が進む。鍵は入れない。 */
   async function linkMark(ownerId: string): Promise<string | null> {
     const account = open() ? await deps.account(ownerId) : null;
     return account ? `${account.accountId}:${account.revision}` : null;
   }
 
-  return { link: async (ownerId: string) => (await opened(ownerId)).link, linkMark, publish, find, read };
+  return { link: async (ownerId: string) => (await opened(ownerId)).link, linkMark, publish, find, read, reply };
 }
