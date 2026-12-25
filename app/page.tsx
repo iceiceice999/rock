@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import ColumbiaFeed from '@/app/sky/campus/[campusId]/columbia-feed';
-import { EveOneTapProvider } from '@/components/eve-one-tap';
 import OsHomeEntry from '@/components/os-home-entry';
-import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
 import { campusForHost } from '@/lib/campus-host';
 import { noahShareMetadata } from '@/lib/noah-share-metadata';
 
@@ -27,5 +25,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   if ((await requestedCampus()) === 'columbia') return <ColumbiaFeed />;
-  return <EveOneTapProvider value={eveOneTapConfig()}><OsHomeEntry /></EveOneTapProvider>;
+  return <OsHomeEntry />;
 }
