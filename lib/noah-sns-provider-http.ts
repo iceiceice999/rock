@@ -1,4 +1,4 @@
-import type { NoahSnsFetch, NoahSnsSendResult } from './noah-sns-core.ts';
+import type { NoahSnsFetch, NoahSnsPostResult, NoahSnsSendResult } from './noah-sns-core.ts';
 
 export function providerRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -35,3 +35,7 @@ export async function providerJson(fetcher: NoahSnsFetch, url: string, request?:
 
 export const providerSendError = (status: number, code: string): NoahSnsSendResult =>
   ({ ok: false, status, code });
+
+/** 相手がはっきり断った時（4xx。時間切れの 408 は除く）だけ「出ていない」。ほかは分からないので、送り直さない。 */
+export const providerPostError = (status: number, code: string): NoahSnsPostResult =>
+  ({ ok: false, status, code: status === 429 ? 'rate-limited' : code, delivered: status >= 400 && status < 500 && status !== 408 ? 'no' : 'unknown' });

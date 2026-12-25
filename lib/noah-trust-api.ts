@@ -63,7 +63,7 @@ export type NoahTrustOutcome =
   | { decision: 'deny'; reason: 'delegation' | 'denied' | 'expired' | 'used' | 'full'; request?: NoahTrustRequestView };
 
 /** 同じ中身の動きが何度も来る仕組み（Agent の手）が使う門。 */
-export type NoahTrustPass = (owner: string, categories: readonly NoahTrustCategory[], input: Omit<NoahTrustRequestInput, 'category' | 'connection'>) => Promise<{ decision: 'run' | 'wait' | 'stop' }>;
+export type NoahTrustPass = (owner: string, categories: readonly NoahTrustCategory[], input: Omit<NoahTrustRequestInput, 'category' | 'connection'> & { resumed?: boolean }) => Promise<{ decision: 'run' | 'wait' | 'stop' }>;
 
 export type NoahTrustServiceDeps = {
   /** 開いているか（NOAH_TRUST === 'on' で、D1 がある）。偽なら D1 にも本人の確かめにも触らない。 */
@@ -265,6 +265,7 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
    * - run: 進めてよい（「知らせる」の行は書いた。許可は使った）。wait: 本人の許可を待つ。stop: 進めない。
    * - actionKey は、動きの中身の鍵（引数の指紋を入れる）。sourceRef は、1 回ごとの番号。前の回の許可を使い終えた後・期限の後は、新しい行で決め直す。
    *   「やめる」の答えは、その行の期限まで効く（後で段を軽くしても）。待ちの間に段を「知らせる」「任せる」に変えた時は、待ちを閉じて進む。
+   * - resumed は、使った許可の動きが、相手にはっきり断られて出ていない時の続き（同じ actionKey・同じ sourceRef・同じ中身の「使った」行だけに効く）。新しい許可も、2 回目の動きも作らない。
    * - 全部の種類の許可がそろうまで、1 つも使わず、「知らせる」の行も書かない（進まない動きを、知らせない）。
    */
   async function pass(...[owner, categories, input]: Parameters<NoahTrustPass>): ReturnType<NoahTrustPass> {
@@ -285,6 +286,8 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
           else asks.push({ row });
           continue;
         }
+        // 許可を使った後、相手にはっきり断られて（上限）まだ出ていない、同じ 1 回の続き。「やめる」・期限の後は、続きでも進めない。
+        if (input.resumed && again && outcome.decision === 'deny' && outcome.reason === 'used') continue;
         if (outcome.decision === 'deny' && (again || (outcome.reason === 'denied' && row.expiresAt > at))) return { decision: 'stop' };
         if (outcome.decision === 'tell' && again) continue;
       }

@@ -1,4 +1,11 @@
 ## 2026-12-25
+- SNS へ外に出る物（コメントの返事・DM・予約投稿・「仕事を作る」のインスタの口）を、任せ方の 1 つの門（`lib/noah-sns-trust.ts` の `noahSnsGate`）だけに通した。許可は 1 回だけ使い、結果が分からない時は送り直さない。門を通らない送りを足すと `tests/noah-sns-gate.test.mjs` が落ちる。`NOAH_TRUST` が閉じている間は、任せ方を読まない（枝 `claude/integrate-5-sns-20261225`）。
+- SNS の予約投稿のコードを足した（`lib/noah-sns-posts.ts`・migration `0125_noah_sns_posts`。足すだけ。本番には未適用。画面は `components/noah-sns.tsx` の中）。設定 `NOAH_SNS_POSTS` は既定で閉。投稿の口を公式の文書で確かめた SNS はまだ 0 個で、どの SNS でも押す所を出さず、理由を 1 行で出す（枝 `claude/integrate-5-sns-20261225`）。
+- SNS の一斉の返事: 1 日の上限と、相手の会社の「多すぎる」に当たった返事を、消さずに待たせて順に返す（7 日まで。候補）。止めた後・直した後・つなぎ直した後は、待っていた分を送らない。これは設定と関係なく効く。モデルの文と自分用 Agent の文は、AI の結び付けと `NOAH_CLOUD_MODE=free` の両方がある時だけ（`lib/noah-sns-engine.ts`・`lib/noah-sns-model.ts`・`lib/noah-sns-agent.ts`。枝 `claude/integrate-5-sns-20261225`）。
+- SNS の画面: 一言から、言った SNS の下書きが埋まって開く。Eve の下書きは検査して同じ画面へ戻す。札に、使えない理由の 1 行・代わりの道・4 つの段・使える数を出し、「準備中」だけの札を無くした（`lib/noah-sns-wish.ts`・`lib/noah-sns-stages.ts`・`lib/noah-sns-adapters.ts`。枝 `claude/integrate-5-sns-20261225`）。
+- 受け取り箱: 共有した物が、押さずに「今日の分」へ入り、種類ごとの形で出る（`lib/noah-clip-kinds.ts`・`components/noah-clip-menu.tsx`）。共有の受け口は `Idempotency-Key` で送り直しを 1 件に保つ。iPhone の拡張は画像と文も渡す（build 未確認。`toolkits/noah-ios-autofill`。枝 `claude/integrate-5-sns-20261225`）。
+- Slack の同じ投稿への二重の返事と、つなぎ直した後に送信が止まったままになる誤りを直した（`lib/noah-sns-slack.ts`・`lib/noah-sns-store.ts`。枝 `claude/integrate-5-sns-20261225`）。
+- SNS の審査の申請の束（足りない物 33 件。未申請）を運営の画面に出し、本物での確かめの記録の表（全部 未実施）と、Canva・Pinterest との見比べの記録（Noah だけ実測）を書いた。画面の検査が、押しても動かない所を数える（`lib/noah-sns-application.ts`・`docs/noah/sns-setup.md`・`scripts/noah-page-measure.mjs`。枝 `claude/integrate-5-sns-20261225`）。
 - 遺伝子・系統（G16）: 公開（審査への提出）と同じ取引で、親子の行 `noah_agent_parents` を書く。書けない時は公開も成立しない。2 つの Agent を合わせて設計を 1 つ生む操作（`NOAH_GENE_MERGE` は閉。ほかの作者の Agent は、作者が印を入れた物だけ）と、生まれの記録の台帳（`NOAH_AGENT_BIRTHS` は閉）を足した。家系図で全部の版を開ける。親が 16 を超えたら理由つきで断る。分ける割合と代の数は `lib/noah-akira-config.ts` にまとめた（数は同じ）。migration 0121〜0124 は本番に未適用
 - avokado の入口ページの下書き（G14）を `design/avokado-entrance/` に置いた。箱 24 個・部品 293 個を、番号で 1 個ずつ替えられる。手本との照合と、本人の確かめが残っていて、公開ページには出していない（[作業票 390](codex/tasks/390-avokado-entrance.md)）
 - PR #435 の見直しで直した物: 「決まるまで本番に当てない」表 `noah_create`（0119）を、公開の時に当たる並びから外して `drizzle-pending/` に置いた。毎分の合図は、予定か通知の段が落ちた時に、呼ぶ側が失敗と出す（`services/noah-automation-wake`。配備は未）。みんなの表が閉じている間、困りごとの記録の文から「先に出ます」を外した

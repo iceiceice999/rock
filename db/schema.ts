@@ -3792,6 +3792,39 @@ export const noahSnsModelUsage = sqliteTable('noah_sns_model_usage', {
   ownerId: text('owner_id').notNull(),
   calls: integer('calls').notNull().default(0),
 }, t => [primaryKey({ columns: [t.day, t.ownerId] })]);
+// 予約投稿（R-eve-sns-extension-03）。返信とは別の仕組み。DDL は drizzle/0125_noah_sns_posts.sql。
+export const noahSnsPosts = sqliteTable('noah_sns_posts', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  provider: text('provider').notNull(),
+  accountId: text('account_id').notNull(),
+  body: text('body').notNull(),
+  imageRefs: text('image_refs').notNull().default('[]'),
+  publishAt: integer('publish_at').notNull(),
+  localTime: text('local_time').notNull(),
+  timeZone: text('time_zone').notNull(),
+  state: text('state').notNull(),
+  snapshotSha256: text('snapshot_sha256').notNull(),
+  approvalSha256: text('approval_sha256'),
+  approvedAt: integer('approved_at'),
+  claimedAt: integer('claimed_at'),
+  externalId: text('external_id'),
+  errorCode: text('error_code'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  index('noah_sns_posts_due').on(t.state, t.provider, t.publishAt),
+  index('noah_sns_posts_owner').on(t.ownerId, t.createdAt),
+  index('noah_sns_posts_account').on(t.provider, t.accountId, t.publishAt),
+  check('noah_sns_posts_id', sql`length(${t.id}) = 36`),
+  check('noah_sns_posts_local', sql`length(${t.localTime}) = 16`),
+  check('noah_sns_posts_zone', sql`length(${t.timeZone}) BETWEEN 1 AND 64`),
+  check('noah_sns_posts_state', sql`${t.state} IN ('draft', 'scheduled', 'sending', 'posted', 'unknown', 'failed', 'cancelled')`),
+  check('noah_sns_posts_snapshot', sql`length(${t.snapshotSha256}) = 64`),
+  check('noah_sns_posts_approved', sql`${t.state} IN ('draft', 'cancelled') OR (${t.approvalSha256} IS NOT NULL AND ${t.approvedAt} IS NOT NULL)`),
+  check('noah_sns_posts_posted', sql`${t.state} <> 'posted' OR ${t.externalId} IS NOT NULL`),
+]);
 
 // X いいね係（task 230 / S）。購読は本人の追加同意で作り、本文はジョブ処理中だけ扱う。
 export const noahXLikeSubscriptions = sqliteTable('noah_x_like_subscriptions', {

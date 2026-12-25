@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahFirstPaintDark, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
+import { NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahDeadPresses, noahFirstPaintDark, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
 import { measureNoahPage } from '../scripts/noah-page-measure.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 
@@ -90,4 +90,26 @@ void test('最初のカードまでの時間: 3 回の秒数を残し、中央�
   assert.equal(noahFirstCardVerdict([null, null, null]).median, null);
   const known = spawnSync(process.execPath, [script, 'first-card-typo', 'https://example.invalid'], { encoding: 'utf8', timeout: 30_000 });
   assert.match(known.stderr, /first-card/, 'the command list names first-card');
+});
+
+// W-eve-sns-extension-13: SNS・受け取り箱・切り抜きの画面と、押しても何も起きない所。
+void test('SNS・受け取り箱・切り抜きの画面を、毎回測る', () => {
+  const paths = noahPagePaths();
+  for (const path of ['/noah/sns', '/noah/inbox', '/noah/clips']) assert.ok(paths.includes(path), path);
+  assert.match(readFileSync(script, 'utf8'), /flag\('widths'\) \?\? '390,1280'/);
+});
+
+void test('押しても何も起きない所: 行き先も処理も無い物だけを数える', () => {
+  const button = (extra) => ({ tag: 'button', label: '押す', href: null, anchor: false, type: 'button', form: false, command: false, native: false, ...extra });
+  const link = (href, extra) => button({ tag: 'a', label: '開く', href, type: null, ...extra });
+  assert.deepEqual(noahDeadPresses([button(), button({ form: true }), button({ type: 'submit' }), button({ tag: 'div', type: null }), link(null), link(''), link('#'), link('#none'), link('javascript:void(0)')]),
+    ['button「押す」', 'div「押す」', 'a「開く」', 'a「開く」 href=""', 'a「開く」 href="#"', 'a「開く」 href="#none"', 'a「開く」 href="javascript:void(0)"']);
+  assert.deepEqual(noahDeadPresses([button({ type: 'submit', form: true }), button({ type: 'reset', form: true }), button({ command: true }), button({ tag: 'summary', native: true }), link('/noah'), link('https://example.test/#a'), link('mailto:a@example.test'), link('#here', { anchor: true })]), []);
+  assert.deepEqual(noahDeadPresses(), []);
+  // 数えた物が合否に入り、確かめは何も押さない。
+  const check = readFileSync(script, 'utf8');
+  assert.match(check, /dead: noahDeadPresses\(found\.idle\)/);
+  assert.match(check, /&& !run\.dead\.length &&/);
+  const pages = check.slice(check.indexOf('async function pages()'), check.indexOf('export const NOAH_FIRST_CARD_LIMIT'));
+  assert.doesNotMatch(pages + measureNoahPage.toString(), /\.(?:click|tap|press|fill|submit|requestSubmit|dispatchEvent)\(/);
 });

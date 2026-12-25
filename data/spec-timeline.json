@@ -555,6 +555,48 @@
       "date": "2026-12-25",
       "time": null,
       "area": "earn",
+      "title": "決めた時刻に、自分の投稿を 1 回だけ出せる（予約投稿）",
+      "detail": "設定 NOAH_SNS_POSTS は閉。投稿の口を確かめた SNS は 0 個なので、今は出せない。本番の表は未適用。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 予約投稿は、返事のルールの「きっかけ」に足さず、別の仕組みにする。本人が「予約"
+      },
+      "status": "code",
+      "evidence": "lib/noah-sns-posts.ts",
+      "id": "2026-12-25-earn-8ac85f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
+      "title": "SNS の上限に当たった返事は、消さずに待たせて順に返す",
+      "detail": "仮の決め。7 日（候補）まで。モデルがこれから読む文は 24 時間で消す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 SNS: 【仮の決め】上限に当たった返事は、消さずに待たせて受けた順に返す。残"
+      },
+      "status": "code",
+      "evidence": "lib/noah-sns-engine.ts",
+      "id": "2026-12-25-earn-968dc9"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
+      "title": "SNS を止めた・直した・つなぎ直した後は、待っていた返事を送らない",
+      "detail": "仮の決め。許可が後から出ても送らない。その後に来た物だけに返す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 SNS: 【仮の決め】ルールか送信を止めた・ルールを直した・アカウントをつなぎ"
+      },
+      "status": "code",
+      "evidence": "lib/noah-sns-store.ts",
+      "id": "2026-12-25-earn-c9b78e"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
       "title": "お年寄りの小さい試しは、お礼のお金を渡さない形で準備する",
       "detail": "仮の決め。渡すと決められるのは本人だけ。同意の文と説明の紙は、お礼のお金が無い形。",
       "source": {
@@ -1457,6 +1499,20 @@
       "status": "code",
       "evidence": "lib/noah-deep-own.ts",
       "id": "2026-12-25-safety-cae50c"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "SNS へ外に出る物は、任せ方の 1 つの門だけを通る",
+      "detail": "返事・DM・予約投稿。許可は 1 回だけ使い、結果が分からない時は送り直さない。NOAH_TRUST は閉。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 SNS へ外に出る物（返事・DM・予約投稿）は、任せ方の 1 つの門だけを通る"
+      },
+      "status": "code",
+      "evidence": "lib/noah-sns-trust.ts",
+      "id": "2026-12-25-safety-ea3d32"
     },
     {
       "date": "2026-12-25",
@@ -4706,8 +4762,8 @@
       "date": "2026-12-10",
       "time": "21:03",
       "area": "earn",
-      "title": "Eveでインスタ予約投稿・コメント自動返信のような「方程式」を作れる設計案",
-      "detail": "公式の答えが無い時はEveに送って「作る」を押せば使える流れ。決定ではない。",
+      "title": "Eve で、コメント自動返信のような「方程式」を作れる",
+      "detail": "公式の答えが無い時は Eve に送って「作る」を押せば使える流れ。予約投稿は別の点に分けた。",
       "status": "code",
       "evidence": "components/noah-sns.tsx",
       "source": {

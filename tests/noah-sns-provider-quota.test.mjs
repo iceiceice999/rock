@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { xSnsBudget, xSnsOptOut, youTubeSnsQuota } from '../lib/noah-sns-provider-quota.ts';
+import { noahSnsRetryAt, xSnsBudget, xSnsOptOut, youTubeSnsQuota } from '../lib/noah-sns-provider-quota.ts';
 
 function sqlite(t) {
   const sql = new DatabaseSync(':memory:');
@@ -64,4 +64,13 @@ void test('X stores only a scoped mark for an opted-out actor and fails closed w
   assert.equal(rows.length, 1);
   assert.match(rows[0].actor_mark, /^[0-9a-f]{64}$/u);
   await assert.rejects(xSnsOptOut(null, 'fixture-secret', () => 0)({ ...record, suppress: false }), { message: 'x-opt-out-unavailable' });
+});
+
+void test('上限に当たった返事は、枠の日付が変わる時まで待つ。分からない時は 15 分', () => {
+  const now = Date.parse('2026-12-12T03:20:00Z');
+  assert.equal(noahSnsRetryAt('x', 'budget', now), Date.parse('2026-12-13T00:00:00Z'));
+  assert.equal(noahSnsRetryAt('youtube', 'quota', now), Date.parse('2026-12-12T08:00:00Z'));
+  assert.equal(noahSnsRetryAt('youtube', 'quota', Date.parse('2026-07-12T08:00:00Z')), Date.parse('2026-07-13T07:00:00Z'), '夏時間');
+  assert.equal(noahSnsRetryAt('x', 'quota', now), now + 15 * 60_000);
+  assert.equal(noahSnsRetryAt('instagram', 'quota', now), now + 15 * 60_000);
 });
