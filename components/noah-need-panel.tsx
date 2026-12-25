@@ -121,21 +121,26 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     setBuilds(data.builder === true && Array.isArray(data.builds) ? { scope, items: data.builds } : null);
   }
 
-  async function readBuilds(scope: string, signal?: AbortSignal) {
+  async function fetchBuilds(scope: string, signal?: AbortSignal): Promise<NeedReply | null> {
     try {
       const response = await fetch('/api/eve/need-requests?builds=1', { headers: { [OWNER_SCOPE_HEADER]: scope }, cache: 'no-store', signal });
-      if (!response.ok) return;
-      const data = await response.json() as NeedReply;
-      if (!signal?.aborted) showBuilds(scope, data);
+      return response.ok ? await response.json() as NeedReply : null;
     } catch {
       // 届いた物を読めない時も、道の一覧は今までどおり使える。
+      return null;
     }
+  }
+  async function readBuilds(scope: string, signal?: AbortSignal) {
+    const data = await fetchBuilds(scope, signal);
+    if (data && !signal?.aborted) showBuilds(scope, data);
   }
 
   useEffect(() => {
     if (!ownerScope) return;
     const stop = new AbortController();
-    void readBuilds(ownerScope, stop.signal);
+    void fetchBuilds(ownerScope, stop.signal).then((data) => {
+      if (data && !stop.signal.aborted) setBuilds(data.builder === true && Array.isArray(data.builds) ? { scope: ownerScope, items: data.builds } : null);
+    });
     return () => stop.abort();
   }, [ownerScope]);
 

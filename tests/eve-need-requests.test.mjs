@@ -83,7 +83,7 @@ void test('頼みは人ごとのファイルに書く。古い v1.json は変え
   assert.deepEqual(briefs(stored(bucket, eveNeedRequestFile(alice))), ['アリスの新しい頼み', '両方にある頼み'].sort());
   assert.equal(eveNeedRequestFile(alice), `eve/need-requests/v2/${alice}.json`);
   assert.deepEqual(bucket.objects.get(EVE_NEED_REQUEST_KEY), { text: old, etag });
-  assert.deepEqual([...bucket.objects.keys()].sort(), [EVE_NEED_REQUEST_KEY, eveNeedRequestFile(alice)].sort());
+  assert.deepEqual([...bucket.objects.keys()].sort((a, b) => a.localeCompare(b)), [EVE_NEED_REQUEST_KEY, eveNeedRequestFile(alice)].sort((a, b) => a.localeCompare(b)));
 });
 
 void test('千人が同時に頼んでも、消えた頼みは 0 件', async () => {

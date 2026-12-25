@@ -34,7 +34,7 @@ function memoryBucket() {
   let etag = 0;
   return {
     files,
-    async get(key) { const file = files.get(key); await null; return file ? { etag: file.etag, text: async () => file.value } : null; },
+    async get(key) { const file = files.get(key); await Promise.resolve(); return file ? { etag: file.etag, text: async () => file.value } : null; },
     async put(key, value, { onlyIf }) {
       const file = files.get(key);
       if (onlyIf.etagDoesNotMatch ? file : file?.etag !== onlyIf.etagMatches) return null;
@@ -306,7 +306,7 @@ void test('1 日の枠を超えた物は「明日の順番」になり、次の�
   await w.run(400, () => w.rows().every((row) => ['offered', 'failed'].includes(row.state) || (row.state === 'queued' && row.lease_until > w.f.time())));
   const texts = [];
   for (const owner of owners) { const views = await w.view(owner); assert.equal(views.length, 1); texts.push(views[0].state === 'offered' ? '届いた' : views[0].text); }
-  assert.deepEqual([...new Set(texts)].sort(), ['届いた', '明日の順番です。'].sort());
+  assert.deepEqual([...new Set(texts)].sort((a, b) => a.localeCompare(b)), ['届いた', '明日の順番です。'].sort((a, b) => a.localeCompare(b)));
   const cells = w.cellBuilds().length;
   assert.equal(texts.filter((text) => text === '届いた').length, EVE_NEED_DAILY_BUILDS - cells, 'マスの部品も、同じ枠の中で数える');
   assert.ok(w.rows().every((row) => row.attempts === 0), '枠の都合は、失敗に数えない');
@@ -344,7 +344,7 @@ void test('消えたと答えた型は、3 人目からの頼みで、作らず�
 });
 
 void test('部品をつないだ組み方が試験に落ち、書き直した手順で通った物は、型にしない。次の人にも、試してから届く', async (t) => {
-  const w = world(t), composed = (agent) => /^1\. /u.test(agent.noahAutomation.value.build.instructions);
+  const w = world(t), composed = (agent) => agent.noahAutomation.value.build.instructions.startsWith('1. ');
   // 部品をつないだ組み方は、誰の分でも落ちる。書き直した手順だけが通る。
   w.text = () => (w.rows().find((row) => row.state === 'trial').attempts ? GOOD : 'だめ');
   for (const [n, owner] of ['a', 'b', 'c'].entries()) {

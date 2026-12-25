@@ -121,7 +121,8 @@ class El {
 async function operations(t, needResponse) {
   const before = { document: globalThis.document, Option: globalThis.Option, fetch: globalThis.fetch };
   t.after(() => Object.assign(globalThis, before));
-  globalThis.document = { createElement: (tag) => new El(tag) };
+  const page = { createElement: (tag) => new El(tag) };
+  globalThis.document = page;
   globalThis.Option = class extends El { constructor(text) { super('option'); this.own = text; } };
   let seen = false;
   globalThis.fetch = async (url) => {
