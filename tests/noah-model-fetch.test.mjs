@@ -331,8 +331,9 @@ void test('携帯の中の置き場所（IndexedDB）も、同じ約束を守る
     res.end(req.url === '/app.js' ? outputFiles[0].text : '<!doctype html><script type="module" src="/app.js"></script>');
   });
   const profile = mkdtempSync(join(tmpdir(), 'noah-model-chrome-'));
-  const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-proxy-server', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, url], { stdio: 'ignore' });
+  const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-proxy-server', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, url], { stdio: 'ignore', detached: true });
   const closed = new Promise(done => { child.once('exit', done); child.once('error', done); });
-  t.after(async () => { child.kill('SIGKILL'); await closed; rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  // Chrome の子の処理も一緒に止める。残ると、消している間に書き足して、片付けが失敗する。
+  t.after(async () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } await closed; rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   assert.equal(await Promise.race([result, closed.then(() => 'Chrome が先に終わりました。')]), 'ok');
 });
