@@ -6,11 +6,12 @@
  * （2026-12-04 の本番：「献立」は 0 件、「レシピ」で最初に出るのは、モデルの料金の一覧）。
  * ここでは、単位を Agent から「願い」に変える。本人の言葉を願いの型に当て、その願いに答えられる係を、答えの近い順に並べて返す。
  *
- * 係は 4 種類（近い順）:
+ * 係は 5 種類（近い順）:
  * 1. instant … その場で答える小さな Agent（lib/noah-wish-instant.ts）。通信しない。
  * 2. door    … 外の公式のサービスを、本人の言葉を入れた形で開く（地図・検索・動画・買い物・翻訳）。押すまで何も送らない。
  * 3. shelf   … 棚の Agent を探す（GET /api/noah/discover）。仕事・学びのように、棚に品物がある願いだけ。
  * 4. eve     … どれも無い時に、Eve に作ってもらう。
+ * 5. earn    … 「稼ぎたい」の時だけ。本人の登録情報でできる稼ぎ方（GET /api/eve/earn）。設定 EVE_EARN_PHRASE が開いている時だけ、1 つ目に来る。
  *
  * 学習も乱数も使わない。同じ言葉と同じ時刻なら、同じ並びを返す（Noah の並びの決まりと同じ）。
  */
@@ -28,6 +29,7 @@ export type NoahHelper =
   | { kind: 'door'; id: NoahDoorId; query: string; href: string }
   | { kind: 'shelf'; query: string }
   | { kind: 'deck' }
+  | { kind: 'earn' }
   | { kind: 'eve' };
 
 export type NoahWishReading = {
@@ -308,8 +310,8 @@ const NEEDS: Need[] = [
 
 const key = (helper: NoahHelper) => (helper.kind === 'instant' ? `i:${helper.id}` : helper.kind === 'door' ? `d:${helper.id}:${helper.query}` : helper.kind === 'shelf' ? `s:${helper.query}` : helper.kind);
 
-/** 本人の言葉を読んで、名乗り出る係を返す。 */
-export function noahReadWish(raw: string, now: Date): NoahWishReading {
+/** 本人の言葉を読んで、名乗り出る係を返す。earn は、本人に EVE_EARN_PHRASE が開いている時だけ true（閉じている時の並びは、今までと同じ）。 */
+export function noahReadWish(raw: string, now: Date, options: { earn?: boolean } = {}): NoahWishReading {
   const text = raw.normalize('NFKC').replace(/\s+/gu, ' ').trim().slice(0, 400);
   if (!text) return { text, need: null, shelf: null, say: '', helpers: [], unmet: false, keep: false };
   const context: Context = { text, low: text.toLowerCase(), now, object: noahWishObject(text) };
@@ -330,6 +332,8 @@ export function noahReadWish(raw: string, now: Date): NoahWishReading {
   const helpers: NoahHelper[] = [];
   const seen = new Set<string>();
   const add = (list: NoahHelper[]) => { for (const helper of list) if (!seen.has(key(helper)) && helpers.length < NOAH_WISH_HELPER_LIMIT - 1) { seen.add(key(helper)); helpers.push(helper); } };
+  const earn = options.earn === true && top.id === 'earn';
+  if (earn) add([{ kind: 'earn' }]);
   add(build(top));
   // 2 番目・3 番目に当たった型からは、その場で答えられる係と、棚だけを後ろに足す（「旅行の持ち物」→ もちもの の後に、旅の棚）。
   // 外の入口は足さない（その型のために言葉を切り出していないので、的外れな検索になる）。つらい気持ちの時は、何も足さない。
@@ -337,10 +341,17 @@ export function noahReadWish(raw: string, now: Date): NoahWishReading {
     if (need.id === 'crisis' || need.id === 'keep') continue;
     add(build(need).filter((helper) => helper.kind === 'shelf' || (helper.kind === 'instant' && !noahInstant(helper.id, text, now)?.ask)));
   }
-  const fulfilled = helpers.some((helper) => helper.kind === 'instant' || helper.kind === 'door' || helper.kind === 'deck');
+  const fulfilled = helpers.some((helper) => helper.kind === 'instant' || helper.kind === 'door' || helper.kind === 'deck' || helper.kind === 'earn');
   if (top.id !== 'crisis' && top.id !== 'keep' && !seen.has('eve')) helpers.push({ kind: 'eve' });
-  const say = typeof top.say === 'function' ? top.say(context) : top.say;
+  const say = earn ? 'あなたの登録情報でできる事を、選びました。' : typeof top.say === 'function' ? top.say(context) : top.say;
   return { text, need: top.id, shelf: top.shelf, say, helpers, note: top.note, unmet: !fulfilled && top.id !== 'keep' && top.id !== 'make', keep: top.id === 'keep' };
+}
+
+/** 「稼ぎたい」のような短い一言か（Eve の相談が使う）。長い相談の中の言葉では当てない。言葉の表は、上の NEEDS の 1 つだけ。 */
+export const NOAH_EARN_PHRASE_MAX = 40;
+export function noahIsEarnPhrase(raw: string): boolean {
+  const text = raw.trim();
+  return text.length <= NOAH_EARN_PHRASE_MAX && noahReadWish(text, new Date(0)).need === 'earn';
 }
 
 /** 今の時間に合う、願いの例。押すと、その言葉で頼める。朝・昼・午後・夕方・夜で変える。 */

@@ -26,6 +26,8 @@ import { EveTrial, EveReactions } from './eve-studio';
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
+import { EveEarnInChat } from './eve-earn-plan';
+import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
 import styles from './noah-engineering-eve.module.css';
 
@@ -273,6 +275,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [reviewed, setReviewed] = useState<string>();
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
   const latest = chat?.messages.findLast(message=>message.plan);
+  // 「稼ぎたい」の一言の下に、登録情報でできる事を出す。同じ一言が何回あっても、一番新しい 1 つだけ。
+  const earnPhrase = chat?.messages.findLast(message => message.role === 'user' && noahIsEarnPhrase(message.content))?.id;
   const [conversationModels, setConversationModels] = useState<Record<string, Choice | undefined>>({});
   const conversationModel = !chat ? undefined : Object.hasOwn(conversationModels, chat.id) ? conversationModels[chat.id] : chat.models?.build;
   const runModelFor = (id: string) => Object.hasOwn(runModels, id) ? runModels[id] : chat?.models?.run;
@@ -909,6 +913,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <p className={styles.note}>{t('この設計案だけをクラウドに保存し、コード・接続先の設定へ進みます。会話履歴は送りません。')}</p>
           </details>
         </div>}
+        {message.id === earnPhrase && <EveEarnInChat />}
       </article>)}
     </div>
     {busy && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}

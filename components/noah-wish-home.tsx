@@ -39,6 +39,7 @@ import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
 import NoahCharacterTile, { NoahDoorTile, NoahTiger } from './noah-character';
 import NoahWishResult from './noah-wish-result';
+import EveEarnPlanCard, { useEveEarn } from './eve-earn-plan';
 import styles from './noah-wish.module.css';
 
 export function noahWishHref(wish?: string | null, helper?: string | null) {
@@ -289,7 +290,10 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
   const router = useRouter(), now = useNoahNow(), askEve = useAskEve();
   const [state, update] = useNoahWishStore();
   const forced = (NOAH_INSTANT_IDS as readonly string[]).includes(helper ?? '') ? helper as NoahInstantId : null;
-  const reading: NoahWishReading | null = useMemo(() => (now ? noahReadWish(wish, now) : null), [wish, now]);
+  const plain: NoahWishReading | null = useMemo(() => (now ? noahReadWish(wish, now) : null), [wish, now]);
+  // 「稼ぎたい」の時だけ、登録情報でできる事を聞く。閉じている時・読めない時は、今までの棚の検索のまま。
+  const earn = useEveEarn(!forced && plain?.need === 'earn');
+  const reading: NoahWishReading | null = useMemo(() => (now && earn.view ? noahReadWish(wish, now, { earn: true }) : plain), [wish, now, plain, earn.view]);
   const primary = useMemo<NoahHelper | null>(() => (forced ? { kind: 'instant', id: forced } : reading?.helpers[0] ?? null), [forced, reading]);
   const result = useMemo(() => (now && primary?.kind === 'instant' ? noahInstant(primary.id, wish, now) : null), [primary, wish, now]);
   const shelfQuery = reading?.helpers.find((item) => item.kind === 'shelf')?.query ?? null;
@@ -300,7 +304,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
   const unmet = Boolean(reading?.unmet) && settled && (shelf?.items.length ?? 0) === 0;
   const recorded = useRef('');
   useEffect(() => {
-    if (!reading || !now || !settled) return;
+    if (!reading || !now || !settled || !earn.settled) return;
     const mark = `${reading.text}|${forced ?? ''}`;
     if (recorded.current === mark) return;
     recorded.current = mark;
@@ -309,7 +313,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
       return primary?.kind === 'instant' && result && !result.ask ? noahWishUse(next, primary.id, now.getTime()) : next;
     });
     if (reading.keep && reading.text) void noahNeedRemember({ source: 'wish', text: reading.text, at: now.getTime() });
-  }, [reading, now, forced, primary, result, settled, unmet, update]);
+  }, [reading, now, forced, primary, result, settled, earn.settled, unmet, update]);
   if (!now || !reading) return <section className={styles.wish} aria-busy="true"><h2 className={styles.said}>「{wish}」</h2></section>;
   const others = reading.helpers.filter((item) => !primary || helperId(item) !== helperId(primary)).filter((item) => item.kind !== 'shelf');
   const member = primary?.kind === 'instant' ? NOAH_WISH_CAST[primary.id] : null;
@@ -323,7 +327,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
   return <section className={styles.wish} aria-label="願いの結果">
     <Link href="/noah" className={styles.back}><ArrowLeft size={18} aria-hidden="true" />入口へ</Link>
     {wish && <h2 className={styles.said}>「{reading.text}」</h2>}
-    {!forced && reading.say && reading.need && <p className={styles.say}>{reading.say}</p>}
+    {!forced && reading.say && reading.need && <p className={styles.say}><NoahText text={reading.say} /></p>}
     {reading.note && <p className={styles.note} role="note">{reading.note}</p>}
 
     {primary?.kind === 'instant' && member && result && <article className={styles.answer} aria-label={member.name}>
@@ -347,6 +351,8 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
       <header><NoahCharacterTile character={noahCharacterOf('eve')} motion="sway" size="mini" /><div><strong>Eve</strong><small>話を聞いて、あなたの Agent を作ります。</small></div></header>
       <button type="button" className={styles.open} onClick={() => askEve(reading.text)}><span>Eve に「{reading.text}」を頼む</span><ArrowRight size={18} aria-hidden="true" /></button>
     </article>}
+
+    {primary?.kind === 'earn' && earn.view && <EveEarnPlanCard view={earn.view} onPick={earn.pick} />}
 
     {primary?.kind === 'deck' && <article className={styles.answer}>
       <Link href="/noah#noah-collection" className={styles.open}><span>Agent を、1 枚ずつめくって見る</span><ArrowDown size={18} aria-hidden="true" /></Link>
