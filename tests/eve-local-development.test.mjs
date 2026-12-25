@@ -10,15 +10,27 @@ import os from 'node:os';
 import { engineeringModels } from '../lib/eve-agent-engineering.ts';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { develop } from '../scripts/eve-local-development.mjs';
+import {
+  CODE_RUNS,
+  develop,
+  developCode,
+} from '../scripts/eve-local-development.mjs';
+import {
+  codeArgs,
+  prepareCodeSandbox,
+  runCode,
+} from '../scripts/eve-code-sandbox.mjs';
+import { auditNoahContainerArgs } from '../lib/noah-screenless-audit.mjs';
 import { readNoahArchive } from '../lib/noah-source-archive.ts';
 import {
   refreshRegistrations,
@@ -300,5 +312,214 @@ void test('文章用Agentの開発中に端末の中のモデルが失敗した�
   assert.equal(chats.length, 1);
   assert.equal(registered, 0);
   assert.equal(existsSync(root), false);
+  assert.deepEqual(outside, []);
+});
+
+// 見せかけの docker。渡された引数を記録し、中の仕事だけを、作業用の一時フォルダで本当に動かす。
+// 本物のコンテナの壁は、この試験では確かめていない（引数の検査だけ）。
+function fakeDocker(t) {
+  const base = mkdtempSync(join(tmpdir(), 'noah-docker-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const log = join(base, 'calls.jsonl');
+  mkdirSync(join(base, 'bin'));
+  writeFileSync(
+    join(base, 'bin', 'docker'),
+    `#!${process.execPath}
+const { appendFileSync, mkdtempSync } = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(4);
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+if (args[0] === 'run') {
+  const cwd = mkdtempSync(${JSON.stringify(join(base, 'guest-'))});
+  const done = spawnSync(process.execPath, args.slice(args.indexOf('--eval')), { cwd, stdio: 'inherit' });
+  process.exit(done.status);
+}
+`,
+    { mode: 0o755 },
+  );
+  const { PATH } = process.env;
+  process.env.PATH = join(base, 'bin') + ':' + PATH;
+  t.after(() => {
+    process.env.PATH = PATH;
+  });
+  return () =>
+    readFileSync(log, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+}
+
+const addTest = `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { add } from './main.mjs';
+test('正の数', () => assert.equal(add(1, 2), 3));
+test('負の数', () => assert.equal(add(-1, -2), -3));`;
+const right = 'export const add = (a, b) => a + b;';
+const wrong = 'export const add = (a, b) => a - b;';
+
+function coder(t, codes) {
+  const base = mkdtempSync(join(tmpdir(), 'noah-code-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  writeFileSync(join(base, 'private.txt'), '本人のファイル');
+  const asked = [];
+  const runner = {
+    inferFields: async (messages, _signal, fields, operation) => {
+      assert.equal(operation, 'code');
+      asked.push({ fields, text: messages[1].content });
+      const written = asked.filter((row) => row.fields[0] === 'code').length;
+      return {
+        model: 'qwen2.5-coder',
+        parts: fields.includes('test')
+          ? { name: '足し算', criteria: '2つの数の和を返す。', test: addTest }
+          : { code: codes[Math.min(written, codes.length) - 1] },
+      };
+    },
+  };
+  return { base, asked, options: { root: join(base, 'agents'), runner } };
+}
+
+void test('落ちる試験のあるコードを、隔離した場所の結果を見て直し、通してから1つ保存する', async (t) => {
+  const calls = fakeDocker(t);
+  const { base, asked, options } = coder(t, [
+    wrong,
+    '```js\n' + right + '\n```',
+  ]);
+  const told = [];
+  const id = randomUUID();
+  const result = await developCode('2つの数を足す', id, {
+    ...options,
+    tell: (text) => told.push(text),
+  });
+  assert.deepEqual(
+    [result.passed, result.runs, result.reason],
+    [true, 2, undefined],
+  );
+  assert.equal(
+    readFileSync(join(result.path, 'main.mjs'), 'utf8'),
+    right + '\n',
+  );
+  assert.equal(
+    readFileSync(join(result.path, 'main.test.mjs'), 'utf8'),
+    addTest + '\n',
+  );
+  assert.equal(statSync(join(result.path, 'main.mjs')).mode & 0o777, 0o600);
+  // 作る前に合格の条件を出す。直す時は、前のコードと試験の結果を渡す。
+  assert.equal(told[0], '合格の条件　2つの数の和を返す。');
+  assert.equal(asked.length, 3);
+  assert.match(asked[2].text, /not ok 1/);
+  assert.ok(asked[2].text.includes('a - b'));
+  // 隔離の外のファイルは変わらない。成果のフォルダだけが増える。
+  assert.equal(
+    readFileSync(join(base, 'private.txt'), 'utf8'),
+    '本人のファイル',
+  );
+  assert.deepEqual(readdirSync(base).sort(), ['agents', 'private.txt']);
+  assert.deepEqual(readdirSync(options.root), ['code-' + id]);
+  // どの回も、通信なし・ホストのフォルダなしで動かす。
+  const runs = calls().filter((args) => args[0] === 'run');
+  assert.equal(runs.length, 2);
+  for (const args of runs) {
+    assert.deepEqual(auditNoahContainerArgs(args), []);
+    assert.equal(args[args.indexOf('--network') + 1], 'none');
+    assert.equal(args[args.indexOf('--pull') + 1], 'never');
+    assert.ok(!args.some((arg) => arg.includes(base)));
+  }
+  assert.ok(!calls().some((args) => args[0] === 'pull'));
+});
+
+void test('通らないコードは10回で止まり、理由と最後の結果を残す', async (t) => {
+  const { asked, options } = coder(t, [wrong]);
+  let ran = 0;
+  const result = await developCode('2つの数を足す', randomUUID(), {
+    ...options,
+    prepare: async () => {},
+    run: async () => {
+      ran++;
+      return { passed: false, output: 'not ok 1 - 正の数' };
+    },
+  });
+  assert.equal(CODE_RUNS, 10);
+  assert.deepEqual(
+    [ran, asked.length, result.passed, result.runs],
+    [10, 11, false, 10],
+  );
+  assert.match(result.reason, /10回で止めました/);
+  assert.match(result.output, /not ok 1/);
+});
+
+void test('同じ番号の依頼は、続けても同時でも成果が1つで、別の依頼には使えない', async (t) => {
+  const { asked, options } = coder(t, [right]);
+  const run = async () => ({ passed: true, output: '' });
+  const all = { ...options, prepare: async () => {}, run };
+  const id = randomUUID();
+  const both = await Promise.all([
+    developCode('2つの数を足す', id, all),
+    developCode('2つの数を足す', id, all),
+  ]);
+  assert.equal(both[0].path, both[1].path);
+  const before = asked.length;
+  assert.equal(
+    (await developCode('2つの数を足す', id, all)).path,
+    both[0].path,
+  );
+  assert.equal(asked.length, before);
+  assert.deepEqual(readdirSync(options.root), ['code-' + id]);
+  await assert.rejects(developCode('2つの数を引く', id, all), /別の依頼/);
+  for (const bad of ['../x', '', id + '/..'])
+    await assert.rejects(developCode('2つの数を足す', bad, all), /番号/);
+});
+
+void test('実行器かモデルが使えない時は、合格にせず、何も残さない', async (t) => {
+  const { asked, options } = coder(t, [right]);
+  const broken = async () => {
+    throw Error('実行環境を起動できません。');
+  };
+  const make = (more) =>
+    developCode('2つの数を足す', randomUUID(), { ...options, ...more });
+  await assert.rejects(make({ prepare: broken }), /起動できません/);
+  assert.equal(asked.length, 0);
+  await assert.rejects(
+    make({ prepare: async () => {}, run: broken }),
+    /起動できません/,
+  );
+  assert.equal(existsSync(options.root), false);
+  await assert.rejects(
+    developCode('a@example.invalid', randomUUID(), options),
+    /個人情報/,
+  );
+});
+
+void test('試験の前に終わる・試験を飛ばすコードは、合格にしない', async (t) => {
+  fakeDocker(t);
+  const signal = AbortSignal.timeout(60000);
+  await prepareCodeSandbox(signal);
+  const check = (code, test) => runCode({ code, test }, signal);
+  assert.equal((await check(right, addTest)).passed, true);
+  assert.equal((await check(wrong, addTest)).passed, false);
+  const early = await check(right + '\nprocess.exit(0);', addTest);
+  assert.equal(early.passed, false);
+  assert.match(early.output, /最後まで進みませんでした/);
+  const skipped = addTest.replace("test('負の数'", "test.skip('負の数'");
+  assert.equal((await check(right, skipped)).passed, false);
+  assert.deepEqual(auditNoahContainerArgs(codeArgs('x')), []);
+});
+
+void test('外への通信を全部止めても、コードを書いて試す開発が、端末の中のモデルだけで最後まで進む', async (t) => {
+  const { chats, port } = await localModel(t, {
+    name: '足し算',
+    criteria: '和を返す。',
+    test: addTest,
+    code: right,
+  });
+  const outside = onlyThisMac(t, port);
+  const { root } = folders(t);
+  // 実行器だけを見せかけにする（隔離した場所は、上の試験で確かめる）。
+  const result = await developCode('2つの数を足す', randomUUID(), {
+    root,
+    prepare: async () => {},
+    run: async () => ({ passed: true, output: '' }),
+  });
+  assert.equal(result.passed, true);
+  assert.equal(chats.length, 2);
   assert.deepEqual(outside, []);
 });
