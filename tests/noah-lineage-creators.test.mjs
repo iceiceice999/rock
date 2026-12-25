@@ -22,7 +22,7 @@ import { akiraLineageSplit } from '../lib/noah-akira.ts';
 import { NOAH_PUBLICATION_PARENT_SOURCES, noahRegisteredParentSource } from '../lib/noah-publication-parents.ts';
 import { createNoahPublisherApi } from '../lib/noah-publisher.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
-import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
+import { createSkyToolPackageDraft, parseSkyToolPackage } from '../lib/sky-tool-package.ts';
 import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
 import { SKY_REVIEW_CHECKS, skyToolReviewStore } from '../lib/sky-tool-review.ts';
 
@@ -424,7 +424,8 @@ void test('a published child pays the maker of its parent out of the 16%, even a
   const p = publishing(t, { sql: f.sql });
   await (await publish(p.db, 'alice', 'test.parent')).submit();
   // 親の名義は carol に売られた。遺伝子の作者は、最初の持ち主の alice のまま。
-  const title = f.sql.prepare("INSERT INTO noah_akira_titles VALUES (?, 'test', 'test.parent', ?, ?, ?, ?, 'akira', ?)");
+  // 作者は、本番（live）の名義の記録だけから引く。
+  const title = f.sql.prepare("INSERT INTO noah_akira_titles VALUES (?, 'live', 'test.parent', ?, ?, ?, ?, 'akira', ?)");
   title.run('t1', 'alice', 'first', null, 1, 1);
   title.run('t2', 'carol', 'trade', 'trade-1', 2, 2);
   f.sql.prepare("UPDATE sky_tool_packages SET user_id='carol' WHERE tool_id='test.parent'").run();
@@ -438,6 +439,68 @@ void test('a published child pays the maker of its parent out of the 16%, even a
   assert.equal(lineage.ownersMinor + lineage.tankMinor + lineage.companyMinor, trade.feeMinor);
   assert.equal((await f.operator({ action: 'collect', statement: line.statement_id, rail: 'akira_test' })).status, 200);
   assert.equal(f.balances()['person:alice'], 20_000);
+});
+
+void test('the parents are fixed by the first publication: a later version never adds, changes or removes a row', async (t) => {
+  const f = publishing(t);
+  const total = () => f.rows().reduce((sum, row) => sum + row[2] / row[3], 0);
+  const wide = Array.from({ length: 45 }, (_, i) => ({ familyKey: `test.p${i}`, weight: { num: 1, den: 45 }, ownerId: 'late' }));
+  const first = await publish(f.db, 'bob', 'test.child', from({ 'test.child': [half('test.a', 'alice'), half('test.b')] }));
+  // 2 つの公開が、どちらも親の行が無いうちに準備を終えてから、続けて来る形。先に流れた方の親だけが、全部入る。
+  const second = await publish(f.db, 'bob', 'test.child', from({ 'test.child': [half('test.a', 'mallory'), half('test.c', 'carol')] }), '2.0.0');
+  const ready = [];
+  const batch = f.db.batch;
+  f.db.batch = (statements) => new Promise((resolve, reject) => { ready.push(() => batch(statements).then(resolve, reject)); });
+  const both = [first.submit()];
+  while (ready.length < 1) await new Promise((resolve) => { setImmediate(resolve); });
+  both.push(second.submit());
+  while (ready.length < 2) await new Promise((resolve) => { setImmediate(resolve); });
+  assert.deepEqual(f.rows(), []);
+  f.db.batch = batch;
+  for (const run of ready) await run();
+  assert.deepEqual((await Promise.all(both)).map((row) => row.status), ['published_declared', 'published_declared']);
+  const fixed = [['test.child', 'test.a', 1, 2, 'alice'], ['test.child', 'test.b', 1, 2, null]];
+  assert.deepEqual(f.rows(), fixed);
+  assert.equal(total(), 1);
+  // 後の版で親が丸ごと変わっても（45 でも）、公開はできて、行は最初のまま。同じ公開をもう一度送っても同じ。
+  const third = await publish(f.db, 'bob', 'test.child', from({ 'test.child': wide }), '3.0.0');
+  assert.equal((await third.submit()).status, 'published_declared');
+  assert.equal(await third.submit(), null);
+  assert.equal(await first.submit(), null);
+  assert.deepEqual(f.rows(), fixed);
+  assert.equal(total(), 1);
+  // ほかの子の行は、関係なく入る。45 の親も、1 回で全部入る。
+  await (await publish(f.db, 'bob', 'test.wide', from({ 'test.wide': wide }))).submit();
+  assert.equal(f.rows().filter((row) => row[0] === 'test.wide').length, 45);
+});
+
+void test('a title in the test realm never makes its owner the recorded maker', async (t) => {
+  const f = akiraFixture(t, { rules: OPEN });
+  const p = publishing(t, { sql: f.sql });
+  await (await publish(p.db, 'alice', 'test.parent')).submit();
+  const title = f.sql.prepare("INSERT INTO noah_akira_titles VALUES (?, 'test', ?, ?, 'first', NULL, 1, 'akira', 1)");
+  title.run('t1', 'test.parent', 'trial-owner');
+  title.run('t2', 'test.only-trial', 'trial-owner');
+  await (await publish(p.db, 'bob', 'test.child', from({ 'test.child': [half('test.parent'), half('test.only-trial')] }))).submit();
+  assert.deepEqual(p.rows(), [['test.child', 'test.only-trial', 1, 2, null], ['test.child', 'test.parent', 1, 2, 'alice']]);
+});
+
+void test('the ids registered today do not fit the publication id, and an id that fits gets its rows from the real sources', async (t) => {
+  const fits = (id) => { try { return parseSkyToolPackage(manifestOf(id)).id === id; } catch (error) { assert.match(error.message, /Tool ID/u); return false; } };
+  assert.equal(fits('test.child'), true, '同じ仕様で、合う id は通る');
+  for (const id of ['affiliate:ai-tools:blog', 'affiliate:ai-tools:blog:rentracks', 'affiliate:ai-agent-cloud:blog:a8']) assert.equal(fits(id), false, id);
+  // 合う id が登録に入ったら、差し替えなしの出どころで、記録どおりの行ができる。
+  const genomes = noahGenomesFromLineage(eveCatalogLineage());
+  const recorded = noahParentRowsFromGenomes({ combinations: eveCombinationFiles(), genome: (id) => genomes.combination(id), lookup: genomes.lookup });
+  assert.ok(recorded.length >= 3);
+  const f = publishing(t);
+  for (const { familyKey, parents } of recorded) {
+    if (!fits(familyKey)) continue;
+    t.diagnostic(`公開の識別名に合う登録が入った: ${familyKey}（lib/noah-publication-parents.ts の注釈を直す）`);
+    await (await publish(f.db, 'bob', familyKey, NOAH_PUBLICATION_PARENT_SOURCES)).submit();
+    assert.deepEqual(f.rows().filter((row) => row[0] === familyKey).map((row) => row.slice(1, 4)),
+      parents.map((parent) => [parent.familyKey, parent.weight.num, parent.weight.den]));
+  }
 });
 
 void test('a quality number on units, parents or generations never changes the shares', async (t) => {

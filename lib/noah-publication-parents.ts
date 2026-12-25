@@ -6,9 +6,10 @@
  * 親は「出どころ」（NoahPublicationParentSource）に、先頭から順に聞く。知らない Agent なら null を返し、最初に知っていた 1 つを使う
  * （重みの合計は、1 つの出どころの中で 1 以下。混ぜると超えるため）。どこにも記録が無い Agent は、親の行を作らない。
  * 出どころを足す時は、NOAH_PUBLICATION_PARENT_SOURCES に 1 つ足す。
+ * 親は、最初の公開で決まる。もう行がある子の次の版は、親が変わっていても、行を足さない（lib/noah-lineage-creators.ts の noahAgentParentStatements）。
  *
  * 作者は、出どころが知らない時（null）だけ、ここで公開の記録から引く。名義が売られると包みの user_id は買った人に変わるので、
- * 名義の最初の記録（noah_akira_titles の first）を先に見る。記録が無い時は、空のまま（その分はタンク）。
+ * 名義の最初の記録（noah_akira_titles の first。本番の realm='live' だけ。試しの名義は作者にしない）を先に見る。記録が無い時は、空のまま（その分はタンク）。
  */
 import { eveCatalogLineage } from './eve-agent-lineage-catalog.ts';
 import type { EveLineageTable } from './eve-agent-lineage.ts';
@@ -26,7 +27,11 @@ export type NoahPublicationChild = { db: Database; toolId: string; ownerId: stri
 /** 親の出どころ。この Agent の記録を持たない時は null。親の familyKey は、親の名義の鍵（公開した包みの tool_id か、組み合わせの id）。 */
 export type NoahPublicationParentSource = (child: NoahPublicationChild) => Promise<readonly NoahParentInput[] | null>;
 
-/** 登録した組み合わせ: eveRecordParents が残した親と、工程で使う Agent。血の割合は、遺伝子の記録の数え方。 */
+/**
+ * 登録した組み合わせ: eveRecordParents が残した親と、工程で使う Agent。血の割合は、遺伝子の記録の数え方。
+ * 今の登録の id は「:」を含み、公開の識別名の形（lib/sky-tool-package.ts の Tool ID）に合わないので、公開の時には一度も当たらない。
+ * その分の行は、道具 scripts/noah-agent-parents-backfill.mjs で足す。id の対応は、ここで作らない。
+ */
 export function noahRegisteredParentSource(table: () => EveLineageTable = eveCatalogLineage): NoahPublicationParentSource {
   return async ({ toolId }) => {
     const { combinations } = table();
@@ -49,7 +54,7 @@ async function recordedMakers(db: Database, keys: readonly string[]) {
     for (const row of rows) if (!makers.has(row.key)) makers.set(row.key, row.owner);
   };
   try {
-    add(await read("SELECT agent_ref AS key, owner_id AS owner FROM noah_akira_titles WHERE cause='first' AND agent_ref IN (SELECT value FROM json_each(?)) ORDER BY effective_at, created_at"));
+    add(await read("SELECT agent_ref AS key, owner_id AS owner FROM noah_akira_titles WHERE realm='live' AND cause='first' AND agent_ref IN (SELECT value FROM json_each(?)) ORDER BY effective_at, created_at"));
   } catch (error) {
     // 名義の表が無い DB では、名義はまだ 1 つも売られていない。ほかの誤りは、そのまま投げる。
     if (!(error instanceof Error && /no such table:?\s*noah_akira_titles/iu.test(error.message))) throw error;
