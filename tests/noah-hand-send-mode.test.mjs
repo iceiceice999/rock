@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { handsFixture, handLine, reply, proposal, OWNER, AGENT, PLAN_H } from './fixtures/noah/hands.mjs';
 import { VENUE_SEND_ORDER, markSendCeiling, noahApplySendMode, noahHandRule, strictSendMode } from '../lib/noah-hands-rule.ts';
-import { NOAH_MANDATE_ACK_VERSION, NOAH_VENUES, sha256, venueSendMode } from '../lib/noah-hands.ts';
+import { NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, NOAH_VENUES, handDesignDigest, handMonthsLater, sha256, venueSendMode } from '../lib/noah-hands.ts';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handDispatchRoute, newHandDeviceKey } from '../lib/noah-hands-dispatch.ts';
 import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
@@ -144,4 +144,41 @@ void test('同意の無い silent の売り場: 応募の文が「あなたが�
   const text = /\{t\('(この注意を読んで[^']+)'\)\}/u.exec(readFileSync(new URL('../components/noah-hands.tsx', import.meta.url), 'utf8'))[1];
   assert.match(text, /入れない間は、応募の文を作り、あなたが送ります/);
   for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.notEqual(noahTranslate(locale, text), text, locale);
+});
+
+void test('前の版の同意: 注意の版が古ければ、本人が送る一覧へ。文の版が古ければ、送らない。箱で待っている間に版が上がった応募も、端末へ渡らない', async (t) => {
+  const DDL103 = readFileSync(new URL('../drizzle/0103_noah_hand_applications.sql', import.meta.url), 'utf8');
+  const OLD_ACK = 'noah-mandate-ack/2020-01-01', OLD_TEXT = 'noah-mandate/2020-01-01';
+  for (const scopes of [false, true]) {
+    const run = async ({ ackVersion = NOAH_MANDATE_ACK_VERSION, textVersion = NOAH_MANDATE_TEXT_VERSION, later } = {}) => {
+      const box = {};
+      const f = fixture(t, { executors: { 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) } });
+      if (scopes) f.sql.exec(DDL103);
+      const store = createNoahHandDispatchStore({ db: f.db });
+      box.execute = createProposalDispatchExecutor({ store, cipher: noahSnsCipher('cd'.repeat(32), NOAH_HAND_DISPATCH_CIPHER_INFO) });
+      const key = await sha256(newHandDeviceKey());
+      await store.addDevice({ id: f.uuid(), ownerId: OWNER, name: 'Mac', keySha256: key, now: f.time() });
+      await f.entrust();
+      const id = f.uuid(), now = f.time();
+      const { mandateScopeStatement } = await import('../lib/noah-hand-terms.ts');
+      await f.handsStore.agree({ id, ownerId: OWNER, agentId: AGENT, designDigest: await handDesignDigest(PLAN_H), hands: ['earn.proposal.send'], level: 'none', destinations: DESTINATIONS, future: 'auto', sendsPerDay: 10, signupsPerMonth: 5, mode: 'auto',
+        acks: [{ destination: 'coconala-requests', version: ackVersion }], textVersion, agreedAt: now, expiresAt: handMonthsLater(now, 12) }, scopes ? [mandateScopeStatement(f.db, { mandateId: id, scope: { workKinds: ['csv-cleanup'], priceCapYen: 5000 }, months: 12, now })] : []);
+      await f.readAll(['coconala_100']);
+      await f.round(reply(SEND()));
+      // 箱に入った後で版が上がった形: 委任状の行の版を、古い版に置き換えて作る（行を守る trigger は、試験の中だけで外す）。
+      if (later) { f.sql.exec('DROP TRIGGER noah_mandates_frozen'); f.sql.prepare(`UPDATE noah_mandates SET ${later[0]} = ?`).run(later[1]); }
+      const boxes = f.rows('noah_hand_dispatches').map((r) => (r.device_id ? 'device' : 'owner'));
+      const taken = await store.take(await store.deviceByKey(key), now + 1);
+      return { call: f.sends()[0].slice(1), boxes, job: !!taken.job, closed: taken.closed.length, waiting: (await store.ownerWaiting(OWNER, AGENT, now + 1)).length, after: f.sends()[0][3] };
+    };
+    const label = scopes ? '範囲の表がある' : '範囲の表が無い';
+    assert.deepEqual(await run(), { call: ['run', null, 'claimed'], boxes: ['device'], job: true, closed: 0, waiting: 0, after: 'claimed' }, label);
+    assert.deepEqual(await run({ ackVersion: OLD_ACK }), { call: ['run', null, 'claimed'], boxes: ['owner'], job: false, closed: 0, waiting: 1, after: 'claimed' }, label);
+    assert.deepEqual(await run({ textVersion: OLD_TEXT }), { call: ['skip', 'no_mandate', 'skipped'], boxes: [], job: false, closed: 0, waiting: 0, after: 'skipped' }, label);
+    // 版を上げる前に箱へ入った応募（最大 6 時間待つ）。
+    assert.deepEqual(await run({ later: ['text_version', OLD_TEXT] }), { call: ['run', null, 'failed'], boxes: ['device'], job: false, closed: 1, waiting: 0, after: 'failed' }, label);
+    assert.deepEqual(await run({ later: ['acks', JSON.stringify([{ destination: 'coconala-requests', version: OLD_ACK }])] }), { call: ['run', null, 'failed'], boxes: ['device'], job: false, closed: 1, waiting: 0, after: 'failed' }, label);
+    // 本人が送る一覧の応募も、文の版が古い委任状の物は出さない。
+    assert.equal((await run({ ackVersion: OLD_ACK, later: ['text_version', OLD_TEXT] })).waiting, 0, label);
+  }
 });

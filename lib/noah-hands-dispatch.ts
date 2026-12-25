@@ -12,7 +12,7 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
-import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, handEventKey, sha256, type ProposalSendArgs, type VenueSend } from './noah-hands.ts';
+import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, handEventKey, mandateAcked, sha256, type ProposalSendArgs, type VenueSend } from './noah-hands.ts';
 import { noahApplySendMode } from './noah-hands-rule.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { NoahHandsUnavailable } from './noah-hands-store.ts';
@@ -61,9 +61,9 @@ const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.me
 
 const BRAKE_FREE = `NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination))`;
-/** 渡してよいか。手の記録・委任状・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
+/** 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
 const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
-    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ?
+    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ? AND m.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
       AND ${BRAKE_FREE})`;
 /**
  * 委任状の範囲の表（drizzle/0103。noah_hand_mandate_scopes）がある時の LIVE。bind は同じく now の 1 つ。
@@ -72,11 +72,16 @@ const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.
  */
 const LIVE_RENEWED = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
     WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed'
-      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ?
+      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ? AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
         AND (n.id = m.id OR EXISTS (SELECT 1 FROM noah_hand_mandate_scopes a JOIN noah_hand_mandate_scopes b ON b.root_id = a.root_id WHERE a.mandate_id = m.id AND b.mandate_id = n.id)))
       AND ${BRAKE_FREE})`;
-/** 上に加えて、端末がまだ外されていない事。bind は now・端末の ID。 */
-const DEVICE_LIVE = ' AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)';
+/**
+ * 上に加えて、端末がまだ外されていない事と、その応募を端末へ渡す元になった注意への同意が、前の版でない事。bind は now・端末の ID。
+ * 委任状を延ばす時は、前の版の同意を写さない（lib/noah-hand-terms.ts の extend）ので、手の記録の委任状だけを見ればよい。
+ */
+const DEVICE_LIVE = ` AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id JOIN json_each(m.acks) k
+    WHERE c.id = noah_hand_dispatches.call_id AND json_extract(k.value, '$.destination') = c.destination AND json_extract(k.value, '$.version') <> '${NOAH_MANDATE_ACK_VERSION}')`;
 const REF = `d.call_id, d.owner_id, d.agent_id, d.run_id, d.seq, c.destination, c.target_key`;
 const refOf = (r: Row): HandDispatchRef => ({
   callId: str(r.call_id), ownerId: str(r.owner_id), agentId: str(r.agent_id), runId: str(r.run_id), seq: Number(r.seq), destination: str(r.destination), targetKey: strOrNull(r.target_key),
@@ -136,12 +141,12 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
         return changes(device) > 0;
       });
     },
-    /** その手の記録の委任状で、本人がその売り場の注意に同意しているか（門と同じ見方: 委任状の acks に、その相手がある）。 */
+    /** その手の記録の委任状で、本人がその売り場の注意に、今の版の文で同意しているか（門と同じ関数 mandateAcked）。 */
     async acked(ownerId: string, callId: string): Promise<boolean> {
       const r = await guard(() => db.prepare('SELECT c.destination, m.acks FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id WHERE c.id = ? AND c.owner_id = ?').bind(callId, ownerId).first<Row>());
       let acks: unknown = [];
       try { acks = JSON.parse(str(r?.acks)); } catch { acks = []; }
-      return !!r && Array.isArray(acks) && acks.some((a) => (a as { destination?: unknown } | null)?.destination === r.destination);
+      return !!r && mandateAcked(acks, str(r.destination));
     },
     async seen(deviceId: string, now: number): Promise<void> {
       await db.prepare('UPDATE noah_hand_devices SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL').bind(now, deviceId).run();

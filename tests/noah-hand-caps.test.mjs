@@ -233,7 +233,7 @@ void test('同じ募集に応募できる人は 3 人まで。4 人目は鍵を�
 
 void test('門の先の確かめ: 鍵を持っている → already。人数か売り場の数に達した → cap。様子が無い時（表が無い時）は、前と同じ', async () => {
   const now = Date.UTC(2026, 11, 14, 3);
-  const mandate = { id: 'm', ownerId: OWNER, agentId: AGENT, designDigest: 'd'.repeat(64), hands: ['earn.proposal.send'], level: 'none', destinations: ['coconala-requests'], future: 'auto', sendsPerDay: 10, signupsPerMonth: 5, mode: 'auto', acks: [], textVersion: 'v', agreedAt: now - 1000, expiresAt: handMonthsLater(now, 12), revokedAt: null };
+  const mandate = { id: 'm', ownerId: OWNER, agentId: AGENT, designDigest: 'd'.repeat(64), hands: ['earn.proposal.send'], level: 'none', destinations: ['coconala-requests'], future: 'auto', sendsPerDay: 10, signupsPerMonth: 5, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: now - 1000, expiresAt: handMonthsLater(now, 12), revokedAt: null };
   const input = (application) => ({
     now, open: true, bound: true, ownerId: OWNER, hand: 'earn.proposal.send', args: proposal(), destination: 'coconala-requests', target: { destination: 'coconala-requests', targetKey: 'coconala_100' }, level: 'none', known: true,
     design: { hands: ['earn.proposal.send'], digest: 'd'.repeat(64) }, mandate, rule: 'allowed', brakes: [], previous: null, today: '2026-12-14', offerFloorYen: () => 3000,

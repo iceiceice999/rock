@@ -11,7 +11,7 @@
 import { handGate, type HandCallState, type HandOwnerSetting, type HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
-  handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
+  handReady, handTarget, mandateAcked, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
@@ -141,7 +141,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       // 応募の鍵（本人・売り場・募集の番号）と、売り場ごとの数（lib/noah-hand-applications.ts。鍵の表がまだ無い時は null で、前と同じに動く）。
       const application = hand === 'earn.proposal.send' ? await store.application(owner, destination, (args as ProposalSendArgs).posting, now) : null;
       // 送り方は、その委任状の同意で変わる（同意が無い silent の売り場は、文を作って、本人が送る）。
-      const acked = (mandate?.acks ?? []).some((a) => a.destination === destination);
+      const acked = mandateAcked(mandate?.acks, destination);
       const gate = handGate({
         now, open: deps.open, bound: !!deps.executors[hand], ownerId: owner, hand, args, destination, target, level, known: !!info,
         design, mandate, rule: deps.rule?.(hand, destination, acked), brakes, previous, today: day, offerFloorYen: floor,

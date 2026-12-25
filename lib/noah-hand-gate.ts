@@ -7,7 +7,7 @@
  * 同じ条件を、手の記録を足す文（lib/noah-hands-store.ts の claim）がもう一度見る。ここは、理由の印を正しく付けるための先の確かめ。
  */
 import {
-  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs,
+  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, NOAH_MANDATE_TEXT_VERSION, handKind, handLevelRank, mandateAcked, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs,
 } from './noah-hands.ts';
 import type { HandApplicationUse } from './noah-hand-applications.ts';
 import { NOAH_EARN_CAPS, venueApplicationLimit } from './noah-hand-caps.ts';
@@ -110,7 +110,8 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   else if (input.mandate && input.mandate.designDigest !== input.design.digest) failures.push('design_changed');
   // 3
   const m = input.mandate;
-  if (!m) failures.push('no_mandate');
+  // 前の版の文への同意は、同意が無いのと同じ（読み直して、出し直してもらう）。
+  if (!m || (m.revokedAt === null && m.textVersion !== NOAH_MANDATE_TEXT_VERSION)) failures.push('no_mandate');
   else if (m.revokedAt !== null) failures.push('revoked');
   else if (m.expiresAt <= input.now) failures.push('expired');
   else {
@@ -134,7 +135,7 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   } else if (input.rule === 'forbidden') failures.push('rule_forbidden');
   else if (input.rule === 'unknown') failures.push('unverified');
   else if (input.rule === 'person') failures.push('person_only');
-  else if (input.rule === 'silent' && !(m?.acks ?? []).some((a) => a.destination === input.destination)) failures.push('rule_silent');
+  else if (input.rule === 'silent' && !mandateAcked(m?.acks, input.destination)) failures.push('rule_silent');
   // 5
   const scopes = new Set(['all', `destination:${input.destination}`, `owner:${input.ownerId}`, `pair:${input.ownerId}:${input.destination}`]);
   if (input.brakes.some((b) => scopes.has(b))) failures.push('brake');

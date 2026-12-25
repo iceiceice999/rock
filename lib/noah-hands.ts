@@ -170,6 +170,12 @@ export const NOAH_MANDATE_TEXT_VERSION = 'noah-mandate/2026-12-14';
 export const NOAH_MANDATE_TEXT = '範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。';
 export const NOAH_MANDATE_ACK_VERSION = 'noah-mandate-ack/2026-12-14';
 export const NOAH_MANDATE_ACK_TEXT = 'この売り場の決まりは、自動の応募を許すと書いていません。アカウントを止められる事があります。';
+/**
+ * その相手の注意に、今の版の文で同意しているか。同意を見る所は、全部この関数を呼ぶ（門・手を動かす役・箱へ入れる所）。
+ * 前の版への同意は、同意が無いのと同じ。acks は、委任状の行から読んだままの物でもよい（形の合わない物は数えない）。
+ */
+export const mandateAcked = (acks: unknown, destination: string): boolean => Array.isArray(acks)
+  && acks.some((a: { destination?: unknown; version?: unknown } | null) => a?.destination === destination && a?.version === NOAH_MANDATE_ACK_VERSION);
 
 // ---------------- 引数 ----------------
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);

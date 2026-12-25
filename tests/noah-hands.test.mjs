@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NOAH_HAND_LEDGER, designHands, handArgs, handTarget, handDesignDigest, handPromptLines, registrationFieldLevel, maxLevel, handMonthsLater,
+  NOAH_HAND_LEDGER, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, designHands, handArgs, handTarget, handDesignDigest, handPromptLines, mandateAcked, registrationFieldLevel, maxLevel, handMonthsLater,
 } from '../lib/noah-hands.ts';
 import { handGate, handGateFailures, HAND_GATE_REASONS } from '../lib/noah-hand-gate.ts';
 import { parseStandingResult } from '../lib/noah-standing-contract.ts';
@@ -16,7 +16,7 @@ const DIGEST = 'd'.repeat(64);
 const mandate = (over = {}) => ({
   id: '00000000-0000-4000-8000-0000000000aa', ownerId: OWNER, agentId: '11111111-1111-4111-8111-111111111111', designDigest: DIGEST,
   hands: ['earn.sources.read', 'registration.start', 'earn.proposal.send'], level: 'contact', destinations: ['coconala-requests', 'kyc-site', 'test-site'], future: 'auto', sendsPerDay: 10, signupsPerMonth: 5,
-  mode: 'auto', acks: [], textVersion: 'v', agreedAt: NOW - 1000, expiresAt: handMonthsLater(NOW, 12), revokedAt: null, ...over,
+  mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: NOW - 1000, expiresAt: handMonthsLater(NOW, 12), revokedAt: null, ...over,
 });
 /** 8 つの条件を全部満たす入力（応募の手）。 */
 const passing = (over = {}) => {
@@ -185,7 +185,7 @@ void test('門: 名乗る手の段・月の数。読む手は、決まりの関�
 });
 
 void test('門: silent は委任状の acks にその相手がある時だけ通る。ask は confirm で範囲だけ欠けた時', () => {
-  assert.equal(handGate(passing({ rule: 'silent', mandate: mandate({ acks: [{ destination: 'coconala-requests', version: 'v' }] }) })).decision, 'run');
+  assert.equal(handGate(passing({ rule: 'silent', mandate: mandate({ acks: [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }] }) })).decision, 'run');
   assert.equal(handGate(passing({ mandate: mandate({ mode: 'confirm', hands: ['earn.sources.read'] }) })).decision, 'ask');
   // 範囲のほかにも欠けている時は skip（聞かない）。
   assert.equal(handGate(passing({ mandate: mandate({ mode: 'confirm', hands: ['earn.sources.read'] }), brakes: ['all'] })).decision, 'skip');
@@ -214,4 +214,17 @@ void test('設計の digest: 試験に通った印が替わっても変わらず
   // 印を足す前の版で計算した値。
   const before = 'b87f70cc5e47666561cde2e5f5051bfb26ee4681c80e8a482b4aa1760e2b312e';
   for (const value of [plan, { ...plan, trial: 'untested' }, { ...plan, trial: 'passed' }]) assert.equal(await handDesignDigest(value), before);
+});
+
+void test('前の版の同意は使えない: 注意の版が違えば rule_silent、文の版が違えば no_mandate（止めた物は revoked のまま）', () => {
+  const ack = (version, destination = 'coconala-requests') => [{ destination, version }];
+  assert.equal(mandateAcked(ack(NOAH_MANDATE_ACK_VERSION), 'coconala-requests'), true);
+  for (const acks of [ack('noah-mandate-ack/2020-01-01'), ack(NOAH_MANDATE_ACK_VERSION, 'crowdworks-jobs'), ack(undefined), [], [null], [1], undefined, null, 'x', {}]) assert.equal(mandateAcked(acks, 'coconala-requests'), false, JSON.stringify(acks));
+  assert.deepEqual(handGate(passing({ rule: 'silent', mandate: mandate({ acks: ack('noah-mandate-ack/2020-01-01') }) })), { decision: 'skip', reason: 'rule_silent' });
+  const old = { textVersion: 'noah-mandate/2020-01-01' };
+  assert.deepEqual(handGate(passing({ mandate: mandate(old) })), { decision: 'skip', reason: 'no_mandate' });
+  assert.deepEqual(handGate(passing({ mandate: mandate({ ...old, mode: 'confirm' }) })), { decision: 'skip', reason: 'no_mandate' });
+  assert.deepEqual(handGate(passing({ mandate: mandate({ ...old, revokedAt: NOW - 1 }) })), { decision: 'skip', reason: 'revoked' });
+  const read = { hand: 'earn.sources.read', args: { source: 'coconala-requests' }, target: null, rule: undefined };
+  assert.equal(handGate(passing({ ...read, mandate: mandate(old) })).reason, 'no_mandate');
 });

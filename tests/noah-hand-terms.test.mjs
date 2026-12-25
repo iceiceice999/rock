@@ -351,6 +351,10 @@ void test('延ばす: 切れた後に押した時は、押した時から 1 期�
   // 文の版が変わった委任状・設計が変わった委任状は、読み直して出し直す（409）。
   const stale = await f.agree({ expiresAt: f.time() + DAY, textVersion: 'noah-mandate/old' });
   assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: stale })).status, 409);
+  // 売り場の注意の版が変わった同意も、次の期へ写さない（W-noah-trust-notify-6: 前の版の同意は使えない）。
+  const oldAck = await f.agree({ expiresAt: f.time() + DAY, acks: [{ destination: 'coconala-requests', version: 'noah-mandate-ack/2020-01-01' }] });
+  assert.deepEqual(await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: oldAck }), { status: 409, body: { error: '委任状の文が更新されました。読み直して同意してください。' } });
+  assert.deepEqual(f.rows('noah_mandates', 'revoked_at IS NULL').map((r) => r.id), [oldAck]);
   const kept = await f.agree({ expiresAt: f.time() + DAY });
   f.agents.set(`${OWNER}:${AGENT}`, { name: '鳩', revision: 2, plan: { ...PLAN_H, summary: '別の設計' } });
   assert.equal((await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: kept })).status, 409);
