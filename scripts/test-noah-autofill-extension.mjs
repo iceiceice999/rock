@@ -155,6 +155,114 @@ try {
   await options.locator('#toggle[aria-checked=true]').waitFor();
   assert.equal((await stored()).local.settings.enabled, true);
   report.agentSwitch = 'settings logo switched the existing registration Agent off and back on';
+  // Intercept every test page inside the isolated context, including the real seller origin.
+  {
+    const sellerURL = 'https://coconala.com/mypage/user_information';
+    const html = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>出品者情報</title>
+      <form method="post">
+        <label>氏名<input name="full" autocomplete="name" required></label>
+        <label>フリガナ<input name="kana" aria-label="氏名（フリガナ）" required></label>
+        <label>住所<input name="address" autocomplete="street-address" required></label>
+        <label>生年月日<input name="birth" type="date" autocomplete="bday" required></label>
+        <label>性別<select name="sex" required><option value="">選択</option><option value="2">女性</option><option value="1">男性</option></select></label>
+        <button>登録する</button>
+      </form>
+      <script>window.count=0;document.addEventListener('submit',e=>{e.preventDefault();window.count++})</script>`;
+    let body = html;
+    await context.route('https://coconala.com/**', route => route.fulfill({contentType:'text/html; charset=utf-8', body}));
+    const plain = await context.newPage();
+    await plain.goto(sellerURL);
+    await plain.waitForFunction(() => document.querySelector('[name=full]').value, null, {timeout:4000});
+    assert.equal((await values(plain)).birth, '');
+    assert.equal(await plain.evaluate(() => window.count), 0);
+    for (const path of ['/login', '/messages', '/mypage/user_information?redirect=other']) {
+      await plain.goto('https://coconala.com' + path);
+      await plain.waitForTimeout(300);
+      assert.equal((await values(plain)).full, '');
+    }
+    await plain.close();
+    await options.bringToFront();
+    const begin = options.locator('#seller-start');
+    for (const width of [390, 1280]) {
+      await options.setViewportSize({width, height: 850});
+      await options.evaluate(() => window.scrollTo(0, 0));
+      assert.equal(await options.evaluate(() => document.documentElement.scrollWidth), width);
+      for (const control of [begin, options.locator('#seller-gender')]) assert.ok((await control.boundingBox()).height >= 44);
+      await options.screenshot({ path: path.join(output, 'seller-' + width + '.png') });
+    }
+    await begin.click();
+    await options.getByText('ココナラで公開する性別を選んでください。').waitFor();
+    await options.locator('#seller-gender').selectOption({label:'女性'});
+    await options.locator('[name=familyName]').fill('未保存');
+    await begin.click();
+    await options.getByText('画面の登録情報と保存内容が異なります。', {exact:false}).waitFor();
+    await options.locator('[name=familyName]').fill('試験');
+    const register = async markup => {
+      body = markup;
+      const created = context.waitForEvent('page', {timeout:5000});
+      await begin.click();
+      const page = await created;
+      watch(page);
+      await page.waitForURL(sellerURL, {timeout:5000});
+      await page.waitForTimeout(900);
+      return page;
+    };
+    const seller = await register(html);
+    const fields = await values(seller);
+    assert.equal(fields.full, '試験 花子');
+    assert.equal(fields.kana, 'シケン ハナコ');
+    assert.equal(fields.birth, '1990-04-05');
+    assert.ok(fields.address.includes('千代田区'));
+    assert.equal(fields.sex, '2');
+    assert.equal(await seller.evaluate(() => window.count), 1);
+    await seller.reload();
+    await seller.waitForTimeout(800);
+    assert.equal(await seller.evaluate(() => window.count), 0);
+    assert.equal((await values(seller)).birth, '');
+    await seller.close();
+    for (const variant of [
+      html.replace('<button>', '<button disabled>').replace('</form>', '</form><script>document.onchange=()=>document.querySelector("button").disabled=false</script>'),
+      html.replace(/<label>性別.*<\/label>/, '<label><input type="radio" name="gender" value="F">女性</label><label><input type="radio" name="gender" value="M">男性</label>'),
+      html.replace('<label>生年月日', '<label hidden>生年月日').replace('</form>', '</form><script>setTimeout(()=>document.querySelector("[hidden]").hidden=false,250)</script>'),
+    ]) {
+      const page = await register(variant);
+      await page.waitForFunction(() => window.count === 1, null, {timeout:2500});
+      await page.close();
+    }
+    const manual = await register(html.replace('</form>', '</form><script>document.onchange=()=>{document.onchange=null;setTimeout(()=>document.forms[0].requestSubmit(),80)}</script>'));
+    assert.equal(await manual.evaluate(() => window.count), 1);
+    await manual.close();
+    const login = await register('<input type=password><script>window.count=0</script>');
+    await login.goto('https://coconala.com/login');
+    body = html;
+    await login.goto(sellerURL);
+    await login.waitForTimeout(800);
+    assert.equal(await login.evaluate(() => window.count), 0);
+    assert.equal((await values(login)).birth, '');
+    await login.close();
+    for (const invalid of [
+      html.replace('value="1"', 'value="2"'),
+      html.replace(/<label>性別.*<\/label>/, '<label><input type="radio" name="gender" value="F">女性</label><label><input type="radio" name="gender" value="F">男性</label>'),
+      html.replace('<form', '<form action="https://untrusted.example.test/"'),
+      html.replace('登録する', '更新する'),
+      html.replace('<button>', '<label><input type=checkbox required>規約に同意</label><button>'),
+      html.replace('<button>', '<input name="otp" autocomplete="one-time-code"><button>'),
+      html.replace('<button>', '<input type="file">本人確認書類<button>'),
+      html.replace('<button>', '<button formaction="/other">'),
+      html.replace('name="full"', 'name="full" value="入力済み"'),
+      html.replace('</form>', '</form><script>document.onchange=()=>setTimeout(()=>document.forms[0].action="/elsewhere",100)</script>'),
+      html.replace('method="post"', 'method="get"'),
+    ]) {
+      const page = await register(invalid);
+      assert.equal(await page.evaluate(() => window.count), 0);
+      if (!invalid.includes('setTimeout')) assert.equal((await values(page)).birth, '');
+      if (/untrusted|otp|本人確認書類|formaction/.test(invalid)) assert.equal((await values(page)).full, '');
+      if (invalid.includes('入力済み')) assert.equal((await values(page)).full, '入力済み');
+      await page.close();
+    }
+    report.seller = 'one initial registration, no resubmit on refresh, no submission on blocked forms';
+  }
+
   const [download] = await Promise.all([
     options.waitForEvent('download'),
     options.getByRole('button', { name: 'Agent設定を書き出す（JSON）' }).click(),

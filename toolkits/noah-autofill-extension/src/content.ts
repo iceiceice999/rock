@@ -12,6 +12,8 @@ import type { AutofillKey } from '../../../lib/noah-autofill-fields.ts';
 import { type AutofillFormSnapshot, autofillRootOf, autofillVisible, readAutofillForm, trackAutofillTouches, writeAutofillValues } from '../../../lib/noah-autofill-dom.ts';
 import { chrome } from './chrome.ts';
 import type { FormPlan } from './engine.ts';
+import { isCoconala, isSellerForm, type SellerIntent } from './coconala.ts';
+import { sellerSurface, fillSeller } from './coconala-form.ts';
 import { InlineChip } from './inline.ts';
 import { isPageRegistration } from './page-registration.ts';
 
@@ -38,6 +40,9 @@ async function refreshState(): Promise<void> {
   }
 }
 void refreshState().then(startPageAutofill);
+chrome.storage?.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && (changes.settings || changes.vault)) void refreshState().then(startPageAutofill);
+});
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void refreshState().then(startPageAutofill);
 });
@@ -160,7 +165,8 @@ function startPageAutofill(): void {
       window.clearTimeout(pageTimer);
       pageTimer = window.setTimeout(() => void fillPage(), 180);
     });
-    pageObserver.observe(document.body, { childList: true, subtree: true });
+    pageObserver.observe(document.body, { childList: true, subtree: true,
+      ...(isCoconala(new URL(location.href)) ? { attributes: true, attributeFilter: ['hidden','disabled','aria-hidden','style','class'] } : {}) });
   }
   void fillPage();
 }
@@ -168,20 +174,32 @@ function startPageAutofill(): void {
 async function fillPage(): Promise<void> {
   if (!state.pageAutomatic || document.hidden) return;
   // Only one visible registration form per pass, never an email-only or sign-in form.
+  const coconala = isCoconala(new URL(location.href));
   const match = Array.from(document.forms).flatMap(form => {
+    if (coconala) {
+      if (!sellerSurface(form)) return [];
+      const snapshot = readAutofillForm(form);
+      return isSellerForm(snapshot.fields) ? [{ form, snapshot }] : [];
+    }
     if (pageForms.has(form) || pageRequests.has(form)) return [];
     const snapshot = readAutofillForm(form);
     return isPageRegistration(snapshot.fields, state.device) ? [{ form, snapshot }] : [];
   });
   if (match.length !== 1) return;
   const { form, snapshot } = match[0];
+  if (pageForms.has(form) || pageRequests.has(form)) return;
   const target = destination(form);
   if (!target) return;
   pageRequests.add(form);
-  if (state.device) pageForms.add(form);
+  if (state.device && !coconala) pageForms.add(form);
   try {
     const fills = await chrome.runtime.sendMessage({ type: 'noah:page-fill', fields: withoutSecrets(snapshot) }).catch(() => null);
-    if (!Array.isArray(fills) || !unchanged(form,snapshot,target)) return;
+    if (!fills || !state.pageAutomatic || !unchanged(form,snapshot,target)) return;
+    if (coconala) {
+      if (await fillSeller(form, snapshot, fills as { fills: FormPlan['fills']; grant?: SellerIntent })) pageForms.add(form);
+      return;
+    }
+    if (!Array.isArray(fills)) return;
     if (writeAutofillValues(snapshot, fills).length) pageForms.add(form);
   } finally {
     pageRequests.delete(form);
