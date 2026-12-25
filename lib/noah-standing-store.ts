@@ -90,6 +90,11 @@ const messageOf = (r: Row): StandingMessageRow => ({
 });
 /** 本人 1 人に絞る時の、WHERE の後ろ。 */
 const scoped = (owner: string | undefined, column = 'owner_id') => (owner === undefined ? { sql: '', args: [] as unknown[] } : { sql: ` AND ${column} = ?`, args: [owner] as unknown[] });
+/**
+ * 実行の終わりが行の版を進めるのは、on の時だけ。止まっている行の版は、本人の操作（止める・やめる・また始める・設定を変える）でだけ進む。
+ * だから「また始める」は、届いた版が今の版と違えば「押した後に、本人が何かした」と分かる（lib/eve-earn-agent.ts）。
+ */
+const BUMP_ON = `revision = revision + (state = 'on')`;
 /** 成果を書くまとまりの守り: その実行の印が、まだその Agent に付いている時だけ書く（同じ実行を 2 回受けても 1 回分）。 */
 const GUARD = 'EXISTS (SELECT 1 FROM noah_standing_agents g WHERE g.owner_id = ? AND g.agent_id = ? AND g.running_run_id = ?)';
 
@@ -177,7 +182,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       return write(async () => changed(await db().prepare(`UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL, fail_streak = fail_streak + ?,
           state = CASE WHEN ? IS NOT NULL AND state = 'on' THEN 'attention' ELSE state END,
           reason = CASE WHEN ? IS NOT NULL AND state = 'on' THEN ? ELSE reason END,
-          updated_at = ?, revision = revision + 1
+          updated_at = ?, ${BUMP_ON}
         WHERE owner_id = ? AND agent_id = ? AND running_run_id = ?`)
         .bind(patch.failStreakDelta ?? 0, patch.attention ?? null, patch.attention ?? null, patch.attention ?? null, now, ownerId, agentId, runId).run()));
     },
@@ -505,7 +510,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         statements.push(d.prepare(`UPDATE noah_standing_messages SET used_run_id = ? WHERE owner_id = ? AND agent_id = ? AND kind = 'ask' AND state = 'answered' AND used_run_id IS NULL AND answered_at <= ? AND ${GUARD}`)
           .bind(input.runId, input.ownerId, input.agentId, input.answersBefore, ...g));
         statements.push(d.prepare(`UPDATE noah_standing_events SET status = 'done', payload_cipher = NULL, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND ${GUARD}`).bind(input.now, input.runId, ...g));
-        statements.push(d.prepare(`UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL, fail_streak = 0, last_run_at = ?, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND agent_id = ? AND running_run_id = ?`)
+        statements.push(d.prepare(`UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL, fail_streak = 0, last_run_at = ?, updated_at = ?, ${BUMP_ON} WHERE owner_id = ? AND agent_id = ? AND running_run_id = ?`)
           .bind(input.now, input.now, ...g));
         const results = await d.batch(statements);
         return changed(results[results.length - 1]);
@@ -517,7 +522,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         const d = db(), g = [ownerId, agentId, runId];
         const results = await d.batch([
           d.prepare(`UPDATE noah_standing_events SET status = ?, reason = ?, payload_cipher = NULL, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND ${GUARD}`).bind(status, status === 'unknown' ? 'unknown-run' : 'run-failed', now, runId, ...g),
-          d.prepare(`UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL, fail_streak = fail_streak + 1, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND agent_id = ? AND running_run_id = ?`).bind(now, ...g),
+          d.prepare(`UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL, fail_streak = fail_streak + 1, updated_at = ?, ${BUMP_ON} WHERE owner_id = ? AND agent_id = ? AND running_run_id = ?`).bind(now, ...g),
         ]);
         return changed(results[results.length - 1]);
       });
@@ -546,25 +551,29 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * 「稼ぐ」の印を付けて on にする（1 つの文）。
      * enabled: 作った。または、reopen の時に、止まっていた同じ Agent を on に戻した（回数は残す）。on: もう「稼ぐ」の印で on だった。
      * goal は、置く目的（予定の行）。印と同じまとまり（batch）で置くので、目的の無いまま on の行は、ほかの送信から見えない。予定がもうあれば置かない。
-     * replace の時は、止まっている行の、今ある予定と待ちの予定の合図を、先に片付ける（本人の別の依頼・読めない目的を、稼ぐ目的に替える）。
-     * paused: 止まっている（reopen が偽の時は、開けない）。other: 本人が、自分の依頼で動かしている。この 3 つの時は、行を何も変えない。
+     * reopen は、本人が「また始める」を押した時だけ渡す（revision は、押した時に画面が見ていた版。eventKey は、その押しの出来事の番号）。
+     * 行がその版のままで、その番号の出来事がまだ無い時だけ開ける。その間に本人が止めた・やめた物と、もう受け取った押しでは、行も予定も変えない。
+     * goal と reopen がある時は、止まっている行の、今ある予定と待ちの予定の合図を、先に片付ける（本人の別の依頼・読めない目的を、稼ぐ目的に替える）。
+     * paused: 止まっている（reopen を渡さない時と、開けてよい版でない時）。other: 本人が、自分の依頼で動かしている。この 3 つの時は、行を何も変えない。
      * taken: その本人に、ほかの「稼ぐ」の Agent がもうある（一意の索引に当たった）。誤りにしない。呼ぶ側は earnAgent で、今ある物を使う。
      */
-    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; reopen?: boolean; goal?: { id: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string } | null }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'taken'> {
+    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; reopen?: { revision: number; eventKey: string } | null; goal?: { id: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string } | null }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'taken'> {
       try {
-        const d = db(), key = [input.ownerId, input.agentId], goal = input.goal, statements: D1PreparedStatement[] = [];
-        if (goal && input.reopen) {
-          const halted = `EXISTS (SELECT 1 FROM noah_standing_agents a WHERE a.owner_id = ? AND a.agent_id = ? AND a.state <> 'on')`;
-          statements.push(d.prepare(`UPDATE noah_standing_timers SET state = 'done', updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND agent_id = ? AND state <> 'done' AND ${halted}`).bind(input.now, ...key, ...key));
-          statements.push(d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'replaced', payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND source IN ('schedule', 'follow_up') AND ${halted}`).bind(input.now, ...key, ...key));
+        const d = db(), key = [input.ownerId, input.agentId], goal = input.goal, reopen = input.reopen ?? null, statements: D1PreparedStatement[] = [];
+        const fresh = 'NOT EXISTS (SELECT 1 FROM noah_standing_events k WHERE k.owner_id = ? AND k.agent_id = ? AND k.event_key = ?)';
+        if (goal && reopen) {
+          const halted = `EXISTS (SELECT 1 FROM noah_standing_agents a WHERE a.owner_id = ? AND a.agent_id = ? AND a.state <> 'on' AND a.revision = ?) AND ${fresh}`;
+          const haltedArgs = [...key, reopen.revision, ...key, reopen.eventKey];
+          statements.push(d.prepare(`UPDATE noah_standing_timers SET state = 'done', updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND agent_id = ? AND state <> 'done' AND ${halted}`).bind(input.now, ...key, ...haltedArgs));
+          statements.push(d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'replaced', payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND source IN ('schedule', 'follow_up') AND ${halted}`).bind(input.now, ...key, ...haltedArgs));
         }
         const mark = statements.push(d.prepare(`INSERT INTO noah_standing_agents (owner_id, agent_id, state, reason, connection_id, profile_digest, agent_revision, time_zone, daily_runs, last_opened_at, approved_at, created_at, updated_at, revision, purpose)
           VALUES (?, ?, 'on', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'earn')
           ON CONFLICT(owner_id, agent_id) DO UPDATE SET purpose = 'earn', state = 'on', reason = NULL, connection_id = excluded.connection_id, profile_digest = excluded.profile_digest,
             agent_revision = excluded.agent_revision, time_zone = excluded.time_zone, daily_runs = excluded.daily_runs, fail_streak = 0,
             last_opened_at = excluded.last_opened_at, approved_at = excluded.approved_at, updated_at = excluded.updated_at, revision = noah_standing_agents.revision + 1
-          WHERE noah_standing_agents.state <> 'on' AND ? = 1`)
-          .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now, input.reopen ? 1 : 0)) - 1;
+          WHERE noah_standing_agents.state <> 'on' AND noah_standing_agents.revision = ? AND ${fresh}`)
+          .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now, reopen?.revision ?? -1, ...key, reopen?.eventKey ?? '')) - 1;
         if (goal) {
           statements.push(d.prepare(`INSERT INTO noah_standing_timers (id, owner_id, agent_id, kind, set_by, due_at, every_ms, until_at, note, request_cipher, state, created_at, updated_at)
             SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, '', ?, 'active', ?, ?

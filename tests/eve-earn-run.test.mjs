@@ -26,7 +26,8 @@ function world(t, { patch, ...options } = {}) {
     store: { ...f.store, ...patch?.(f.store) }, engine: f.engine, cipher: f.cipher, now: f.time, uuid: f.uuid, inspect, connect: async () => {}, authorize: async () => {},
     records: { ...agents, create: async (owner, id, plan) => { f.agents.set(`${owner}:${id}`, { name: plan.name, revision: 1, plan }); return agents.get(owner, id); } },
   });
-  const send = (sendId = 'say:1', { reopen = false, ...more } = {}) => agent.start(OWNER, { sendId, timeZone: 'Asia/Tokyo', facts: FACTS, plan: PLAN, ...more }, reopen);
+  /** 「また始める」（reopen）は、画面と同じく、見ていた行の版を付けて送る（書いた時は、その版）。 */
+  const send = async (sendId = 'say:1', { reopen = false, ...more } = {}) => agent.start(OWNER, { sendId, timeZone: 'Asia/Tokyo', facts: FACTS, plan: PLAN, ...(reopen ? { revision: (await row()).revision } : {}), ...more }, reopen);
   const swap = (optionId, sendId = 'say:1') => agent.switchTo(OWNER, { sendId, timeZone: 'Asia/Tokyo', facts: FACTS, plan: PLAN, optionId });
   const api = createNoahStandingApi({ open: true, store: f.store, engine: f.engine, cipher: f.cipher, now: f.time, uuid: f.uuid, agents, inspect, authenticate: async () => OWNER, authorize: async () => {}, closedRuns: async () => true });
   const post = async (body) => {
@@ -82,16 +83,24 @@ await test('本人が自分の依頼で動かしている Agent は、上書き�
 
 await test('置き場の側でも守る: 確かめている間に本人が止めた・自分の依頼で始めた時は、何も変えない', async (t) => {
   const w = await ownRequest(t), { f } = w, agentId = await eveEarnAgentId(OWNER);
-  const enable = (reopen) => f.store.enableEarnAgent({ ownerId: OWNER, agentId, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'UTC', dailyRuns: NOAH_STANDING_LIMITS.dailyRunsMax, now: f.time(), reopen });
+  const enable = async (press) => f.store.enableEarnAgent({ ownerId: OWNER, agentId, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'UTC', dailyRuns: NOAH_STANDING_LIMITS.dailyRunsMax, now: f.time(), reopen: press ? { revision: (await w.row()).revision, eventKey: 'earn-resume:x', ...press } : null });
   const before = JSON.stringify(await w.row());
   assert.equal(await enable(false), 'other');
-  assert.equal(await enable(true), 'other');
+  assert.equal(await enable({}), 'other');
   assert.equal(JSON.stringify(await w.row()), before);
   await w.halt();
   const halted = JSON.stringify(await w.row());
   assert.equal(await enable(false), 'paused');
   assert.equal(JSON.stringify(await w.row()), halted);
-  assert.equal(await enable(true), 'enabled');
+  // 見ていた版が古い押しと、もう受け取った押し（その番号の出来事がある）では、行も予定も変えない。
+  const goal = { id: f.uuid(), dueAt: f.time() + HOUR, everyMs: DAY, untilAt: null, requestCipher: 'x' };
+  f.sql.prepare("INSERT INTO noah_standing_events (id, owner_id, agent_id, source, event_key, status, created_at) VALUES (?, ?, ?, 'owner_message', 'earn-resume:seen', 'done', 1)").run(f.uuid(), OWNER, agentId);
+  const timers = JSON.stringify(f.rows('noah_standing_timers'));
+  for (const press of [{ revision: (await w.row()).revision - 1 }, { eventKey: 'earn-resume:seen' }]) {
+    assert.equal(await f.store.enableEarnAgent({ ownerId: OWNER, agentId, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'UTC', dailyRuns: 1, now: f.time(), goal, reopen: { revision: (await w.row()).revision, eventKey: 'earn-resume:x', ...press } }), 'paused');
+    assert.deepEqual([JSON.stringify(await w.row()), JSON.stringify(f.rows('noah_standing_timers'))], [halted, timers]);
+  }
+  assert.equal(await enable({}), 'enabled');
 });
 
 await test('「また始める」: 朝に始めて、昼に止めて、午後に押すと、実行が 1 つ始まる。同じ押しの送り直しは 1 回分', async (t) => {
@@ -115,6 +124,88 @@ await test('「また始める」: 朝に始めて、昼に止めて、午後に
     assert.equal(await w.send(day, { reopen: true, revision: (await w.view()).revision }), 'resumed');
     assert.equal(f.rt.starts.length, 3);
   }
+});
+
+await test('「また始める」の同じ送信が、本人が止めた・やめた後に、もう一度届いても、開けない。実行は増えない', async (t) => {
+  for (const action of ['pause', 'stop']) {
+    const w = world(t), { f } = w;
+    await w.send(); await w.settle(); await w.halt(); f.advance(MIN);
+    const { revision } = await w.view();
+    assert.equal(await w.send('day:1', { reopen: true, revision }), 'resumed');
+    await w.settle(); await w.halt();
+    if (action === 'stop') await w.halt('stop');
+    f.advance(MIN);
+    const snap = () => JSON.stringify([f.rows('noah_standing_agents'), f.rows('noah_standing_events'), f.rows('noah_standing_timers')]), before = snap(), starts = f.rt.starts.length;
+    for (let i = 0; i < 3; i += 1) assert.equal(await w.send('day:1', { reopen: true, revision }), 'paused', action);
+    assert.equal(await w.send('day:1', { reopen: true, revision: undefined }), 'paused', '版の無い求めでは、開けない');
+    assert.equal(snap(), before);
+    for (let i = 0; i < 5; i += 1) { f.advance(MIN); await f.engine.tick(); }
+    assert.equal(f.rt.starts.length, starts);
+    // 本人が、今の様子を見て、新しく押した時は開く。
+    assert.equal(await w.send('day:1', { reopen: true }), 'resumed');
+    assert.equal(f.rt.starts.length, starts + 1);
+  }
+});
+
+await test('用意を待つ間に、本人が別の画面で「やめる」「止める」を押したら、自動の送り直しは開けない', async (t) => {
+  for (const action of ['stop', 'pause']) {
+    const w = world(t), { f } = w;
+    await w.send(); await w.settle(); await w.halt(); f.advance(MIN);
+    w.cloud.connected = false;
+    const { revision } = await w.view();
+    assert.equal(await w.send('day:1', { reopen: true, revision }), 'connecting');
+    f.advance(3000);
+    assert.equal(await w.send('day:1', { reopen: true, revision }), 'connecting', '待っている間は、同じ版のまま');
+    await w.halt(action);
+    w.cloud.connected = true; f.advance(3000);
+    assert.equal(await w.send('day:1', { reopen: true, revision }), 'paused');
+    assert.deepEqual([(await w.row()).state, (await w.row()).reason, f.rt.starts.length], ['paused', action === 'stop' ? 'stopped' : 'owner', 1]);
+  }
+  // 接続を確かめている、ちょうどその間に止めた時も、置き場が開けない。
+  let halt = null;
+  const w = world(t, { patch: (store) => ({ enableEarnAgent: async (input) => { await halt?.(); return store.enableEarnAgent(input); } }) });
+  await w.send(); await w.settle(); await w.halt(); w.f.advance(MIN);
+  halt = () => w.halt('stop');
+  assert.equal(await w.send('day:1', { reopen: true }), 'paused');
+  assert.deepEqual([(await w.row()).reason, w.f.rt.starts.length], ['stopped', 1]);
+});
+
+await test('実行中に止めて、実行が終わった後に「また始める」: 送り直しても番号は 1 つ、実行は 1 回。終わり方がどれでも同じ', async (t) => {
+  for (const end of ['returned', 'failed', 'lost']) {
+    const w = world(t), { f } = w;
+    await w.send(); f.advance(MIN); await w.halt();
+    const { revision } = await w.view(); // 実行中に、画面が見ていた版
+    if (end === 'returned') f.finish('下書き'); else if (end === 'failed') f.fail(); else f.rt.jobs.clear();
+    f.advance(6 * MIN); await f.engine.tick();
+    assert.equal((await w.row()).running_run_id, null, end);
+    const starts = f.rt.starts.length;
+    assert.deepEqual([await w.send('day:1', { reopen: true, revision }), await w.send('day:1', { reopen: true, revision })], ['resumed', 'same'], end);
+    await w.settle('b'); for (let i = 0; i < 5; i += 1) { f.advance(MIN); await f.engine.tick(); }
+    assert.equal(f.rt.starts.length, starts + 1, end);
+    assert.deepEqual(f.rows('noah_standing_events', "event_key LIKE 'earn-resume:%'").map((row) => row.event_key), [`earn-resume:${revision}`]);
+  }
+});
+
+await test('「また始める」が同時に届いても、実行は 1 回。開けた後で途切れた時は、送り直しで始まる', async (t) => {
+  const w = world(t), { f } = w;
+  await w.send(); await w.settle(); await w.halt(); f.advance(MIN);
+  const { revision } = await w.view();
+  const both = await Promise.all([1, 2, 3].map(() => w.send('day:1', { reopen: true, revision })));
+  assert.deepEqual([...both].sort(), ['resumed', 'same', 'same']);
+  await w.settle(); for (let i = 0; i < 5; i += 1) { f.advance(MIN); await f.engine.tick(); }
+  assert.equal(f.rt.starts.length, 2);
+  // 行は開いたが、出来事を入れる所で落ちた。
+  await w.halt(); f.advance(MIN);
+  const seen = (await w.view()).revision, { enqueue } = f.engine;
+  f.engine.enqueue = async () => { f.engine.enqueue = enqueue; throw Error('D1 timeout'); };
+  await assert.rejects(() => w.send('day:1', { reopen: true, revision: seen }));
+  assert.equal((await w.row()).state, 'on');
+  assert.equal(await w.send('day:1', { reopen: true, revision: seen }), 'resumed');
+  assert.equal(f.rt.starts.length, 3);
+  // ずっと前の押しが、今ごろ届いた。動いている物は、そのまま。
+  assert.equal(await w.send('day:1', { reopen: true, revision }), 'same');
+  await w.settle(); f.advance(MIN); await f.engine.tick();
+  assert.equal(f.rt.starts.length, 3);
 });
 
 await test('「これに替える」: A→B→A→B と替えると、2 回目の B も始まる。目的を置いた所で途切れても、もう一度押せば始まる', async (t) => {

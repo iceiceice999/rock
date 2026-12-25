@@ -753,7 +753,8 @@ function earnWorld(f, { connected = true } = {}) {
     connect: async (owner, agentId, id) => { if (cloud.blocked) throw new EveEarnBlocked(cloud.blocked); cloud.connects.push({ owner, agentId, id }); },
     authorize: async () => { if (cloud.blocked) throw new EveEarnBlocked(cloud.blocked); },
   });
-  const send = (owner = OWNER, sendId = 'day:2026-12-13', facts = person(), reopen = false) => agent.start(owner, { sendId, timeZone: 'Asia/Tokyo', facts, plan: eveEarnPlan(facts) }, reopen);
+  /** 「また始める」（reopen）は、画面と同じく、見ていた行の版を付けて送る。 */
+  const send = async (owner = OWNER, sendId = 'day:2026-12-13', facts = person(), reopen = false) => agent.start(owner, { sendId, timeZone: 'Asia/Tokyo', facts, plan: eveEarnPlan(facts), ...(reopen ? { revision: earnRows(owner)[0].revision } : {}) }, reopen);
   const earnRows = (owner = OWNER) => f.rows('noah_standing_agents', "owner_id = ? AND purpose = 'earn'", owner);
   /** その本人の、n 番目の実行に渡した Standing context。 */
   const contextOf = (owner, n = 0) => JSON.parse(f.rt.starts.filter((start) => start.owner === owner)[n].prompt.split('\n').find((line) => line.startsWith('Standing context: ')).slice('Standing context: '.length));
