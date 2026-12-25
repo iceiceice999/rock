@@ -127,6 +127,14 @@ export const NOAH_VENUE_PAYERS: Readonly<Record<string, readonly string[]>> = Ob
 export const venuePayers = (source: string): readonly string[] => (Object.hasOwn(NOAH_VENUE_PAYERS, source) ? NOAH_VENUE_PAYERS[source] : []);
 /** 名義を比べる形。半角と全角・空白・英字の大小の違いだけをそろえる。一部が同じだけの名前は、同じにしない。 */
 const payerKey = (name: string) => name.normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
+/**
+ * 同じ振込の名義を持つ売り場（自分を含む）。1 つの着金を取り合うのは、この売り場どうしだけ。
+ * 名義が 1 つも重ならない売り場の行は、照らす期間の数の守りで数えない（別の売り場から同じ額が入っただけで、付かなくならないように）。
+ */
+export function samePayerSources(source: string, payersOf: (source: string) => readonly string[], sources: readonly string[] = Object.keys(NOAH_VENUES)): string[] {
+  const mine = new Set(payersOf(source).map(payerKey));
+  return [source, ...sources.filter((other) => other !== source && payersOf(other).some((name) => mine.has(payerKey(name))))];
+}
 /** 銀行が返す名義の長さの上（候補）。超えた物は、形の合わない物。 */
 const PAYER_CHARS = 200;
 const REFERENCE = /^[A-Za-z0-9_-]{1,100}$/u;

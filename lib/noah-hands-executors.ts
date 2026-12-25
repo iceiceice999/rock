@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, venuePayers,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, venuePayers,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type PaymentOpenWhy,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -188,7 +188,7 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     if (!await deps.store.proposalSent(ctx.ownerId, args.source, args.order)) return open('no_proposal');
     const desk = deps.desk(args.source);
     if (!desk?.payout) return open('no_desk');
-    const day = jstDay(ctx.now), payers = (deps.payers ?? venuePayers)(args.source);
+    const day = jstDay(ctx.now), payersOf = deps.payers ?? venuePayers, payers = payersOf(args.source);
     let record: unknown;
     try { record = await desk.payout(ctx.ownerId, args.order); } catch { return open('desk_unreadable'); }
     if (record === null || record === undefined) return open('no_payout');
@@ -222,7 +222,7 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     if (result.state !== 'reconciled') return unless(PAYMENT_OPEN_WHY[result.state]);
     const row = { bankYen: result.deposit.amountYen, feeYen: payout.feeYen, grossYen: payout.grossYen, postedOn: result.deposit.postedOn };
     // 数の守りに渡す数（もう付いた着金も入れて数える）。鍵が替わっても、銀行が番号を付け替えても、行の数は着金の数を超えない。
-    const seen = { onDay: near.filter((d) => d.postedOn === row.postedOn).length, from: range.from, until: range.to, inRange: near.length };
+    const seen = { onDay: near.filter((d) => d.postedOn === row.postedOn).length, from: range.from, until: range.to, inRange: near.length, sources: samePayerSources(args.source, payersOf) };
     let added: boolean;
     try {
       added = await deps.store.addPayment({

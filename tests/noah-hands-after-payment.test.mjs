@@ -217,9 +217,9 @@ void test('同じ売り場の入金の記録を、2 つの受注に付けない�
 });
 
 /** 別の本人の「応募を送った記録」を、表に直接 1 行足す（受注の番号は、この記録がある番号だけなので）。 */
-function sentProposal(f, owner, order) {
+function sentProposal(f, owner, order, source = SOURCE) {
   f.sql.prepare(`INSERT INTO noah_hand_calls (id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at)
-    VALUES (?, ?, ?, ?, 0, 'earn.proposal.send', ?, ?, ?, NULL, 'run', NULL, 'sent', ?, ?)`).run(f.uuid(), owner, AGENT, f.uuid(), SOURCE, order, '0'.repeat(64), f.time(), f.time());
+    VALUES (?, ?, ?, ?, 0, 'earn.proposal.send', ?, ?, ?, NULL, 'run', NULL, 'sent', ?, ?)`).run(f.uuid(), owner, AGENT, f.uuid(), source, order, '0'.repeat(64), f.time(), f.time());
 }
 let calls = 0;
 const ctxOf = (f, owner = OWNER, now = f.time()) => ({ ownerId: owner, agentId: AGENT, callId: `00000000-0000-4000-8000-0000000c${String(calls += 1).padStart(4, '0')}`, destination: SOURCE, level: 'none', now, today: TODAY });
@@ -496,13 +496,33 @@ void test('数の守り: 同じ日に、同じ額の着金が 2 つ。1 つが�
   assert.equal(f.payments().length, 2);
 });
 
+void test('数の守り: 名義の違う 2 つの売り場から、同じ額が別の日に入れば、両方に付く。名義が同じ売り場どうしは、1 つの着金を 2 回使わない', async (t) => {
+  const names = { [SOURCE]: ['カ)ミホンノウリバ'], 'crowdworks-jobs': ['カ)ベツノウリバ'] };
+  const payers = (source) => names[source] ?? [];
+  const desks = { payout: async (_owner, order) => PAYOUT({ reference: `p-${order}` }) };
+  const f = await afterFixture(t, { desk: desks });
+  sentProposal(f, OWNER, 'crowdworks_7', 'crowdworks-jobs');
+  const other = { source: 'crowdworks-jobs', order: 'crowdworks_7' };
+  f.bank.list = [DEPOSIT({ payer: names[SOURCE][0] }), DEPOSIT({ reference: 'deposit-test-2', postedOn: '2026-12-13', payer: names['crowdworks-jobs'][0] })];
+  assert.equal(answer(await readback(f, { payers })(ctxOf(f), payArgs())).postedOn, '2026-12-12');
+  // 2 つの売り場の名義が重なっている時（同じ会社の 2 つの売り場など）: 番号と日付が動いた 1 つの着金は、もう一方の売り場の受注に付かない。
+  names['crowdworks-jobs'].push('ｶ)ﾐﾎﾝﾉｳﾘﾊﾞ');
+  const list = f.bank.list;
+  f.bank.list = [DEPOSIT({ reference: 'renumbered-1', postedOn: '2026-12-13' })];
+  assert.equal(answer(await readback(f, { payers })(ctxOf(f), other)).why, 'deposit_used');
+  names['crowdworks-jobs'].pop();
+  f.bank.list = list;
+  assert.equal(answer(await readback(f, { payers })(ctxOf(f), other)).postedOn, '2026-12-13');
+  assert.deepEqual(f.payments().map((p) => [p.source, p.posted_on]), [[SOURCE, '2026-12-12'], ['crowdworks-jobs', '2026-12-13']]);
+});
+
 void test('数の守りは、足す文の中にある: 同じ日の数・期間の数のどちらかが足りなければ、印が全部新しくても足さない。同時に来ても、着金の数を超えない', async (t) => {
   const f = await afterFixture(t);
   let n = 0;
   const add = (seen, over = {}) => {
     n += 1;
     return f.store.addPayment({ id: f.uuid(), ownerId: OWNER, agentId: AGENT, source: SOURCE, order: `coconala_${900 + n}`, grossYen: 5000, feeYen: 1100, bankYen: 3900, paidOn: '2026-12-10', postedOn: '2026-12-12',
-      payoutDigest: `a${n}x`.padEnd(64, '0'), depositDigest: `b${n}x`.padEnd(64, '0'), callId: f.uuid(), now: f.time(), seen: { onDay: 1, from: '2026-12-10', until: '2026-12-13', inRange: 1, ...seen }, ...over });
+      payoutDigest: `a${n}x`.padEnd(64, '0'), depositDigest: `b${n}x`.padEnd(64, '0'), callId: f.uuid(), now: f.time(), seen: { onDay: 1, from: '2026-12-10', until: '2026-12-13', inRange: 1, sources: [SOURCE], ...seen }, ...over });
   };
   // 3 つが同時に来て、着金は 1 つ: 入るのは 1 つ。
   assert.deepEqual((await Promise.all([add(), add(), add()])).filter(Boolean).length, 1);
@@ -510,6 +530,10 @@ void test('数の守りは、足す文の中にある: 同じ日の数・期間�
   assert.equal(await add({ onDay: 9, inRange: 1 }), false, '期間の数');
   // 売り場が違っても、同じ額・同じ日の行は数える（1 つの着金を、2 つの売り場に付けない）。
   assert.equal(await add({}, { source: 'crowdworks-jobs', order: 'crowdworks_1' }), false, '別の売り場');
+  // 期間の数は、振込の名義が同じ売り場の行だけを数える。
+  const later = { source: 'crowdworks-jobs', order: 'crowdworks_2', postedOn: '2026-12-13' };
+  assert.equal(await add({ sources: ['crowdworks-jobs', SOURCE] }, later), false, '名義が同じ、別の売り場');
+  assert.equal(await add({ sources: ['crowdworks-jobs'] }, later), true, '名義が違う、別の売り場');
   // 別の本人・別の額・期間の外の行は、数えない。
   assert.equal(await add({}, { ownerId: OTHER }), true, '別の本人');
   assert.equal(await add({}, { bankYen: 3901, grossYen: 5001 }), true, '別の額');
