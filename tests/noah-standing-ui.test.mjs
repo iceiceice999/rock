@@ -129,8 +129,8 @@ void test('start: the button stays disabled until the check is ticked, any chang
 
 void test('「稼ぐ」の Agent の知らせ: 次の日へ回した時の文は、閉じても続く人と、開いている間だけの人で分かれる。取り消した時の文も、6 つの言葉で出る', async () => {
   const note = (code) => ({ id: `n-${code}`, agentId, kind: 'notice', code, title: '', body: '', question: null, choices: [], answer: null, state: 'new', revision: 1, createdAt: NOW - 60_000, askExpiresAt: null });
-  const show = async (closedRuns, locale) => {
-    const ui = screen({ now: NOW, locale, localStorage: memoryStore(), fetch: () => ({ body: view({ closedRuns, agents: [agent()], messages: [note('earn:full'), note('earn:expired')] }) }) });
+  const show = async (closedRuns, locale, codes = ['earn:full', 'earn:expired']) => {
+    const ui = screen({ now: NOW, locale, localStorage: memoryStore(), fetch: () => ({ body: view({ closedRuns, agents: [agent()], messages: codes.map(note) }) }) });
     const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '毎朝まとめて' });
     await page.tick(0);
     return page.nodes().filter(node => node.props['data-standing-kind'] === 'notice').map(node => page.text(node)).join('\n');
@@ -140,6 +140,11 @@ void test('「稼ぐ」の Agent の知らせ: 次の日へ回した時の文は
   assert.match(closed, /今は始められませんでした。明日、続きます。/u);
   for (const text of [open, closed]) assert.match(text, /1 日たっても始められなかったので、この回は取り消しました。/u);
   for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.doesNotMatch(await show(false, locale), /始められ|取り消し/u, locale);
+  // 失敗で終わった時の文。設定が閉じている時の文（-closed）は、「もう一度送ると」と誘わない。
+  assert.match(await show(true, undefined, ['earn:failed']), /うまくいかなかったので、この回は終わりにしました。もう一度「稼ぎたい」と送ると/u);
+  const shut = await show(true, undefined, ['earn:expired-closed', 'earn:failed-closed']);
+  assert.match(shut, /この回は取り消しました。/u); assert.match(shut, /この回は終わりにしました。/u); assert.doesNotMatch(shut, /もう一度/u);
+  for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.doesNotMatch(await show(true, locale, ['earn:expired-closed', 'earn:failed', 'earn:failed-closed']), /[ぁ-ん]/u, locale);
 });
 
 void test('closedRuns true shows the other line; paused and attention show the reason from the one code table', async () => {

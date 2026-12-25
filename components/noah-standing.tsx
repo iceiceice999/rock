@@ -63,6 +63,9 @@ export function standingCodeText(code: string | null | undefined, closedRuns = f
     case 'quota-all': return '今日はみんなの分の枠を使い切りました。次は明日 9 時ごろ';
     case 'earn:full': return closedRuns ? '今は始められませんでした。明日、続きます。' : '今は始められませんでした。明日、Noah を開くと続きます。';
     case 'earn:expired': return '1 日たっても始められなかったので、この回は取り消しました。もう一度「稼ぎたい」と送ると、また順番を待ちます。';
+    case 'earn:expired-closed': return '1 日たっても始められなかったので、この回は取り消しました。';
+    case 'earn:failed': return 'うまくいかなかったので、この回は終わりにしました。もう一度「稼ぎたい」と送ると、また順番を待ちます。';
+    case 'earn:failed-closed': return 'うまくいかなかったので、この回は終わりにしました。';
     case 'earn:reached': return 'ここまでできました。続きは、あなたの一言を待っています。';
     case 'unknown-run': return '1 回、結果を確かめられませんでした。送り直していません。「今すぐ動かす」で動かせます。';
     case 'ask-expired': return '答えが無かったので、質問を取り消しました。';
