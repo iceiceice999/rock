@@ -1,0 +1,91 @@
+/**
+ * 「仕事を作る」の 1 種類目: AI のインフルエンサー（インスタ）の部品（R-noah-job-create-02、W-noah-job-create-2）。
+ * 芯は lib/noah-create.ts。設計: docs/services/noah-create-influencer.md。
+ *
+ * インスタのアカウントは本人が作り、公式の連携で許可を出す。ここに、アカウントを作る口・本人確認をする口は無い。
+ * 計画と画像と文を作る口（モデル）は、外から渡す。返事と DM は、今ある SNS の仕組み（lib/noah-sns-engine.ts）が送る。
+ */
+import type { NoahCreateKind, NoahCreateMade, NoahCreatePlan, NoahCreatePlanItem, NoahCreateMetric } from './noah-create.ts';
+import { NOAH_CREATE_DAILY_REPLY_LIMIT } from './noah-create.ts';
+import { NOAH_SNS_NEVER, noahSnsFold, requireNoahSnsRule, type NoahSnsRuleSpec } from './noah-sns-core.ts';
+import { instagramAdapter } from './noah-sns-instagram.ts';
+
+export const NOAH_CREATE_INFLUENCER = 'ai-influencer';
+export const NOAH_CREATE_AI_LABEL = 'この人物と画像は、AI で作っています。 #AI生成';
+export const NOAH_CREATE_AD_LABEL = '【PR】';
+
+/** 計画に要る、人物の 3 つ。 */
+const PROFILE = ['setting', 'look', 'voice'] as const;
+
+/** 作る口が返す物。表示は、この口に任せず、下で必ず付ける。 */
+export type NoahInfluencerMaterial = { caption: string; assets: readonly { kind: 'image' | 'video'; url: string }[]; sponsored: boolean; likeness: { realPerson: boolean; copiedWork: boolean } };
+export type NoahInfluencerPorts = {
+  link: NoahCreateKind['link'];
+  /** Eve。最初は metrics が null。直す時は、前の計画と、読んだ数字を渡す。 */
+  plan(input: { ownerId: string; blueprintId: string; previous: NoahCreatePlan | null; metrics: readonly NoahCreateMetric[] | null }): Promise<NoahCreatePlan>;
+  material(input: { ownerId: string; postId: string; profile: Readonly<Record<string, string>>; item: NoahCreatePlanItem }): Promise<NoahInfluencerMaterial>;
+  publish: NoahCreateKind['publish'];
+  find?: NoahCreateKind['find'];
+  read: NoahCreateKind['read'];
+  replies?: NoahCreateKind['replies'];
+};
+
+/** AI の表示（いつも）と、広告の表示（広告・紹介の時）を本文に付ける。印は、本文に本当に有るかで決める。 */
+export function noahInfluencerDraft(postId: string, material: NoahInfluencerMaterial, item: Pick<NoahCreatePlanItem, 'sponsored'>): NoahCreateMade {
+  const sponsored = item.sponsored || material.sponsored;
+  let caption = material.caption.trim();
+  if (sponsored && !caption.startsWith(NOAH_CREATE_AD_LABEL)) caption = `${NOAH_CREATE_AD_LABEL}${caption}`;
+  if (!caption.includes(NOAH_CREATE_AI_LABEL)) caption = `${caption}\n\n${NOAH_CREATE_AI_LABEL}`;
+  return {
+    postId, caption,
+    media: material.assets.map(({ kind }) => ({ kind, aiGenerated: true })),
+    assets: material.assets.map(({ url }) => url),
+    aiLabel: caption.includes(NOAH_CREATE_AI_LABEL), sponsored, adLabel: caption.startsWith(NOAH_CREATE_AD_LABEL),
+    likeness: { ...material.likeness },
+  };
+}
+
+/** お金や体の約束の文は出さない（今ある SNS の「いつも入れない言葉」を使う）。 */
+export function noahInfluencerGuard(draft: Pick<NoahCreateMade, 'caption'>): string[] {
+  const text = noahSnsFold(draft.caption);
+  return NOAH_SNS_NEVER.some((word) => text.includes(noahSnsFold(word))) ? ['promise'] : [];
+}
+
+export function noahInfluencerKind(ports: NoahInfluencerPorts): NoahCreateKind {
+  const profiled = (plan: NoahCreatePlan) => {
+    if (PROFILE.some((name) => typeof plan?.profile?.[name] !== 'string' || !plan.profile[name].trim())) throw new Error('noah_create_profile_invalid');
+    return plan;
+  };
+  return {
+    id: NOAH_CREATE_INFLUENCER,
+    link: ports.link,
+    plan: async (input) => profiled(await ports.plan({ ...input, previous: null, metrics: null })),
+    make: async ({ ownerId, postId, plan, item }) => noahInfluencerDraft(postId, await ports.material({ ownerId, postId, profile: plan.profile, item }), item),
+    guard: noahInfluencerGuard,
+    publish: ports.publish,
+    ...(ports.find ? { find: ports.find } : {}),
+    read: ports.read,
+    revise: async ({ ownerId, blueprintId, plan, metrics }) => profiled(await ports.plan({ ownerId, blueprintId, previous: plan, metrics })),
+    ...(ports.replies ? { replies: ports.replies } : {}),
+  };
+}
+
+/**
+ * コメントと DM への返事を、今ある SNS のルール 1 つにする。送るのは、本人が許可したルールを読む今の仕組みだけ。
+ * 決めた言葉が 1 つも無い物は作れない（言葉の無いルールは、全部のコメントに当たる）。文はモデルに書かせず、決めた文だけ。
+ * 1 日の上限を 1 人あたりにするため、1 つの仕事に、このルールは 1 つだけ作る。
+ */
+export function noahInfluencerReplyRule(input: { name: string; keywords: readonly string[]; replyTexts: readonly string[]; dmTexts: readonly string[] }): NoahSnsRuleSpec {
+  if (!input.keywords.some((word) => word.trim())) throw new Error('noah_create_reply_keywords_required');
+  const reply = input.replyTexts.length > 0, dm = input.dmTexts.length > 0;
+  if (!reply && !dm) throw new Error('noah_create_reply_text_required');
+  return requireNoahSnsRule({
+    name: input.name,
+    trigger: { kinds: reply ? ['comment'] : ['comment', 'dm'], posts: 'all' },
+    condition: { keywords: [...input.keywords], match: 'any', from: 'anyone', hours: null },
+    action: reply && dm ? 'reply+dm' : reply ? 'reply' : 'dm',
+    writing: { mode: 'fixed', replyTexts: [...input.replyTexts], dmTexts: [...input.dmTexts], ai: null, links: [], disclose: true },
+    limits: { daily: NOAH_CREATE_DAILY_REPLY_LIMIT, perActorHours: 24 },
+    expiresInDays: 30,
+  }, instagramAdapter);
+}

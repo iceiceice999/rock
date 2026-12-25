@@ -5020,3 +5020,56 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
+
+// 「仕事を作る」の仕事と、予約した投稿。DDL は drizzle/0103_noah_create.sql。
+export const noahCreateRuns = sqliteTable('noah_create_runs', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  blueprintId: text('blueprint_id').notNull(),
+  state: text('state').notNull(),
+  stage: text('stage').notNull(),
+  progressJson: text('progress_json').notNull(),
+  leaseUntil: integer('lease_until').notNull(),
+  nextAdvanceAt: integer('next_advance_at').notNull(),
+  noticePending: integer('notice_pending').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  revision: integer('revision').notNull(),
+}, (t) => [
+  uniqueIndex('noah_create_runs_live').on(t.ownerId, t.blueprintId).where(sql`${t.state} <> 'stopped'`),
+  index('noah_create_runs_due').on(t.state, t.nextAdvanceAt),
+  index('noah_create_runs_notice').on(t.noticePending).where(sql`${t.noticePending} = 1`),
+  check('noah_create_runs_id', sql`length(${t.id}) BETWEEN 1 AND 64`),
+  check('noah_create_runs_owner', sql`length(${t.ownerId}) BETWEEN 1 AND 256`),
+  check('noah_create_runs_blueprint', sql`length(${t.blueprintId}) BETWEEN 1 AND 160`),
+  check('noah_create_runs_state', sql`${t.state} IN ('active', 'paused', 'stopped')`),
+  check('noah_create_runs_stage', sql`length(${t.stage}) BETWEEN 1 AND 40`),
+  check('noah_create_runs_notice_flag', sql`${t.noticePending} IN (0, 1)`),
+  check('noah_create_runs_revision', sql`${t.revision} >= 1`),
+]);
+
+export const noahCreatePosts = sqliteTable('noah_create_posts', {
+  ownerId: text('owner_id').notNull(),
+  postId: text('post_id').notNull(),
+  runId: text('run_id').notNull().references(() => noahCreateRuns.id),
+  cycle: integer('cycle').notNull(),
+  draftJson: text('draft_json'),
+  state: text('state').notNull(),
+  publishAt: integer('publish_at').notNull(),
+  nextAttemptAt: integer('next_attempt_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  claimId: text('claim_id'),
+  claimedAt: integer('claimed_at'),
+  externalId: text('external_id'),
+  publishedAt: integer('published_at'),
+  reasonsJson: text('reasons_json').notNull().default('[]'),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.postId] }),
+  index('noah_create_posts_run').on(t.runId, t.publishAt),
+  index('noah_create_posts_due').on(t.state, t.publishAt),
+  index('noah_create_posts_owner_day').on(t.ownerId, t.publishAt),
+  check('noah_create_posts_id', sql`length(${t.postId}) BETWEEN 1 AND 120`),
+  check('noah_create_posts_cycle', sql`${t.cycle} >= 1`),
+  check('noah_create_posts_state', sql`${t.state} IN ('scheduled', 'publishing', 'published', 'skipped', 'stopped', 'needs-owner')`),
+  check('noah_create_posts_claim', sql`${t.state} <> 'publishing' OR (${t.claimId} IS NOT NULL AND ${t.claimedAt} IS NOT NULL)`),
+  check('noah_create_posts_published', sql`${t.state} <> 'published' OR ${t.externalId} IS NOT NULL`),
+]);
