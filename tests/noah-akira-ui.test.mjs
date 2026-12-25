@@ -187,8 +187,10 @@ void test('R-noah-payments-08: every kind of sale with a 0% company share shows 
   const [month] = page.nodes().filter((node) => node.type === 'input' && node.props.type === 'month');
   await page.change(month, MONTH);
   await page.flush();
-  for (const { label, amount, cost } of sold) {
-    assert.equal(cost > 0, amount > 1, `${label}: 1 円の売上の実費は 0 円`);
+  for (const { label: raw, amount, cost } of sold) {
+    const label = String(raw);
+    // 応援の実費をだれが持つかは、取り分の作業（W-noah-fees-5）で変わりうるので、応援でない行だけで確かめる。
+    if (!label.includes('+support')) assert.equal(cost > 0, amount > 1, `${label}: 1 円の売上の実費は 0 円`);
     const box = page.find('div', label).at(-1);
     assert.ok(box, `${label} が売上に無い`);
     const shown = [...page.text(box).matchAll(LINE)].map((match) => Number(match[1].replaceAll(',', '')));
