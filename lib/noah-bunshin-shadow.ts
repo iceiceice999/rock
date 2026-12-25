@@ -4,20 +4,21 @@ import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { bunshinPredict, type BunshinGenerate } from './noah-bunshin-model.ts';
 import type { BunshinPut, BunshinQuestion, NoahBunshinStore } from './noah-bunshin-store.ts';
 import {
-  bunshinFreshness, bunshinOutcome, bunshinOverlap, bunshinPrivate, bunshinRate, bunshinRequiresOwner,
+  bunshinAskText, bunshinAutoClose, bunshinDecide, bunshinDecidedOpen, bunshinFreshness, bunshinGateTopics, bunshinOutcome, bunshinOverlap, bunshinPrivate, bunshinRate, bunshinRequiresOwner,
   bunshinStrictestTopic, bunshinTopicOfWords, bunshinTopics, NOAH_BUNSHIN_LIMITS as L,
-  type BunshinDecision, type BunshinEvidence, type BunshinTopic, type BunshinVerdict,
+  type BunshinDecision, type BunshinEvidence, type BunshinGateTopic, type BunshinJudgement, type BunshinTopic, type BunshinVerdict,
 } from './noah-bunshin.ts';
 
 const DAY = 86_400_000;
 const TEN_MINUTES = 600_000;
+const CORRECTED_MESSAGE = '本人が「違う」と言いました。止めて、本人と話してください。';
 const WAIT_MESSAGE = '本人に聞きました。分身は、まだ練習中です。';
 const CLOSED_PAIR = 'この相手には、今は聞けません。';
 const LIMITED = '今日は、もう聞けません。明日、聞いてください。';
 const conflict = () => new NoahAgentError('記録が変わりました。読み直してください。', 409);
 const missing = () => new NoahAgentError('not_found', 404);
 const length = (text: string) => Array.from(text).length;
-const keyOf = (row: BunshinQuestion) => ({ id: row.id, revision: row.revision, state: 'waiting' });
+const keyOf = (row: BunshinQuestion) => ({ id: row.id, revision: row.revision, state: row.state });
 const askOwner = (reason: Extract<BunshinDecision, { kind: 'ask' }>['reason'], evidence: BunshinEvidence[] = []): BunshinDecision =>
   ({ kind: 'ask', reason, evidence });
 const counts = (rows: BunshinQuestion[], now: number) => ({
@@ -30,10 +31,10 @@ const atLimit = (rows: BunshinQuestion[], now: number) => {
 };
 
 export function createBunshinShadow(deps: {
-  store: NoahBunshinStore; cipher: NoahSnsCipher; generate: BunshinGenerate | null; uuid: () => string;
+  store: NoahBunshinStore; cipher: NoahSnsCipher; generate: BunshinGenerate | null; uuid: () => string; answerOpen: boolean;
   notify: (owner: string, source: string) => Promise<void>; compare: (owner: string, now: number) => Promise<void>;
 }) {
-  const { store, cipher, generate, uuid, notify, compare } = deps;
+  const { store, cipher, generate, uuid, notify, compare, answerOpen } = deps;
   const send = (owner: string, key: string) => Promise.resolve().then(() => notify(owner, key)).catch(() => undefined);
   const questionOf = (row: BunshinQuestion) => cipher.open<string>(row.owner_id, 'question:' + row.id, row.question_cipher);
   const undoOf = (row: BunshinQuestion) => row.undo_cipher
@@ -47,7 +48,7 @@ export function createBunshinShadow(deps: {
   }
 
   async function predict(owner: string, pairId: string, resting: boolean, firstTopic: BunshinTopic, text: string,
-    undo: string | null, reversibleClaim: boolean, now: number): Promise<{ topic: BunshinTopic; decision: BunshinDecision }> {
+    undo: string | null, reversibleClaim: boolean, now: number): Promise<{ topic: BunshinTopic; decision: BunshinDecision; judgement?: BunshinJudgement }> {
     const answer = (reason: Extract<BunshinDecision, { kind: 'ask' }>['reason']) => ({ topic: firstTopic, decision: askOwner(reason) });
     if (resting) return answer('resting');
     if (await store.pending(owner)) return answer('reading');
@@ -87,21 +88,43 @@ export function createBunshinShadow(deps: {
     const firstTopic = bunshinStrictestTopic([topic as BunshinTopic, bunshinTopicOfWords(text)]);
     const prediction = await predict(owner.owner_id, pairId, owner.state === 'resting', firstTopic, text, undo, reversible, now);
     const id = uuid();
-    const { decision } = prediction;
-    const evidence = decision.evidence.map(({ statementId, kind, freshness, saidAt }) => ({ statementId, kind, freshness, saidAt }));
-    const quotes = decision.evidence.map(({ quote, saidAt, freshness }) => ({ quote, saidAt, freshness }));
+    const { decision, judgement } = prediction;
+    const gate = bunshinGateTopics.some((topic) => topic === prediction.topic) ? await store.gate(owner.owner_id, prediction.topic as BunshinGateTopic) : null;
+    let actual = judgement ? bunshinDecide({ topic: prediction.topic, judgement, undo, reversibleClaim: reversible,
+      decidedOpen: bunshinDecidedOpen({ setting: answerOpen, owner: owner.answer_decided === 1, gate: gate?.decided_open === 1 }),
+      provisionalOpen: false, openProvisionals: 0 }) : decision;
+    const guards: NonNullable<Parameters<typeof store.atomic>[1]> = [
+      { table: 'pairs' as const, where: { id: pairId, revision: pair.revision, state: 'active' } },
+      { table: 'owners' as const, where: { owner_id: owner.owner_id, revision: owner.revision } },
+    ];
+    let consistency = store.consistentQuestions(pairId, since, snapshot);
+    if (actual.kind === 'decided' && gate) {
+      const live = await Promise.all(actual.evidence.map(({ statementId }) => store.statement(statementId, owner.owner_id)));
+      const current = live.filter((row) => row !== null && row.state === 'active' && !row.private_forced &&
+        (JSON.parse(row.audience) as string[]).includes(pairId));
+      if (current.length !== live.length) actual = askOwner('unknown');
+      else {
+        guards.push({ table: 'gates', where: { owner_id: owner.owner_id, topic: gate.topic, revision: gate.revision, decided_open: 1 } });
+        for (const row of current) if (row) guards.push({ table: 'statements', where: { id: row.id, revision: row.revision } });
+        consistency = { sql: consistency.sql + " AND NOT EXISTS (SELECT 1 FROM noah_bunshin_sources WHERE owner_id=? AND state='pending') AND NOT EXISTS (SELECT 1 FROM noah_bunshin_statements WHERE owner_id=? AND state='new')",
+          values: [...consistency.values, owner.owner_id, owner.owner_id] };
+      }
+    }
+    const given = actual.kind === 'decided';
+    const displayEvidence = given ? actual.evidence : decision.evidence;
+    const evidence = displayEvidence.map(({ statementId, kind, freshness, saidAt }) => ({ statementId, kind, freshness, saidAt }));
+    const quotes = displayEvidence.map(({ quote, saidAt, freshness }) => ({ quote, saidAt, freshness }));
     const added = await store.atomic([{ table: 'questions', fields: {
       id, pair_id: pairId, owner_id: owner.owner_id, asker_id: asker, topic_asked: topic as BunshinTopic, topic_effective: prediction.topic,
       question_cipher: await cipher.seal(owner.owner_id, 'question:' + id, text),
       undo_cipher: undo !== null ? await cipher.seal(owner.owner_id, 'undo:' + id, undo) : null, reversible_claim: Number(reversible),
-      shadow: 1, predicted_kind: decision.kind, predicted_value: decision.kind === 'decided' ? decision.value : null,
-      predicted_reason: decision.kind === 'ask' ? decision.reason : null, answer_kind: 'ask', answer_reason: decision.kind === 'ask' ? decision.reason : 'gate',
+      shadow: Number(!owner.answer_decided), predicted_kind: decision.kind, predicted_value: decision.kind === 'decided' ? decision.value : null,
+      predicted_reason: decision.kind === 'ask' ? decision.reason : null, answer_kind: given ? 'decided' : 'ask',
+      answer_value: actual.kind === 'decided' ? actual.value : null, answer_reason: actual.kind === 'ask' ? actual.reason : null,
       evidence: JSON.stringify(evidence), quotes_cipher: quotes.length ? await cipher.seal(owner.owner_id, 'quotes:' + id, quotes) : null,
-      state: 'waiting', ask_expires_at: now + L.askTtlMs, created_at: now, updated_at: now,
-    } }], [
-      { table: 'pairs', where: { id: pairId, revision: pair.revision, state: 'active' } },
-      { table: 'owners', where: { owner_id: owner.owner_id, revision: owner.revision } },
-    ], store.consistentQuestions(pairId, since, snapshot));
+      state: given ? 'given' : 'waiting', ask_expires_at: given ? null : now + L.askTtlMs,
+      valid_until: given ? now + L.decidedValidMs : null, created_at: now, updated_at: now,
+    } }], guards, consistency);
     if (!added) {
       const current = await store.questionWindow(pairId, since);
       const same = await matchPrevious(current, text);
@@ -110,7 +133,7 @@ export function createBunshinShadow(deps: {
       throw conflict();
     }
     const start = now - (now % DAY);
-    if ((await store.questionNotices(owner.owner_id, start, start + DAY)).some((row) => row.id === id)) {
+    if (!given && (await store.questionNotices(owner.owner_id, start, start + DAY)).some((row) => row.id === id)) {
       await send(owner.owner_id, 'bunshin-ask:' + id);
     }
     return { id, repeated: false };
@@ -125,16 +148,21 @@ export function createBunshinShadow(deps: {
       throw new NoahAgentError('答えと一言を確認してください。', 400);
     }
     await store.expireQuestions(now, row.pair_id);
-    if (row.state !== 'waiting' || row.revision !== input.revision || (row.ask_expires_at ?? 0) <= now) throw conflict();
+    const given = row.state === 'given';
+    if ((!given && (row.state !== 'waiting' || (row.ask_expires_at ?? 0) <= now)) || row.owner_verdict !== null || row.revision !== input.revision) throw conflict();
     const settings = await store.owner(owner);
     if (!settings || settings.state === 'frozen') throw conflict();
     const key = keyOf(row);
+    const outcome = given ? (value === row.answer_value ? 'hit' : 'miss')
+      : bunshinOutcome({ kind: row.predicted_kind, value: row.predicted_value }, value);
+    const corrected = given && outcome === 'miss';
+    const addStatement = value !== 'conditional' && (!given || corrected);
     const puts: BunshinPut[] = [{ table: 'questions', where: key, fields: {
       owner_verdict: value, owner_note_cipher: note ? await cipher.seal(owner, 'note:' + id, note) : null,
-      outcome: bunshinOutcome({ kind: row.predicted_kind, value: row.predicted_value }, value), verdict_at: now,
-      state: 'answered', updated_at: now, revision: row.revision + 1,
+      outcome, verdict_at: now, ...(corrected ? { valid_until: now } : {}),
+      state: given ? 'given' : 'answered', updated_at: now, revision: row.revision + 1,
     } }];
-    if (value !== 'conditional') {
+    if (addStatement) {
       const quote = await questionOf(row);
       const suffix = `』に、本人は『${value === 'ok' ? '進めてよい' : 'だめ'}』と答えた。${note ? ' 一言: ' + note : ''}`;
       const room = L.statementChars - length(suffix) - 1;
@@ -152,12 +180,28 @@ export function createBunshinShadow(deps: {
           state: 'new', created_at: now, updated_at: now } },
       );
     }
-    if (!await store.atomic(puts, [
+    const ownerWhere = { owner_id: owner, revision: settings.revision };
+    const guards: NonNullable<Parameters<typeof store.atomic>[1]> = [
       { table: 'questions', where: key },
-      { table: 'owners', where: { owner_id: owner, revision: settings.revision } },
-    ], value !== 'conditional' ? store.remaining(owner, 1) : undefined)) throw conflict();
-    if (value !== 'conditional') await compare(owner, now).catch(() => undefined);
-    await send(row.asker_id, 'bunshin-answer:' + id);
+      { table: 'owners', where: ownerWhere },
+    ];
+    puts.push({ table: 'owners', where: ownerWhere, fields: { revision: settings.revision + 1, updated_at: now } });
+    if (corrected) {
+      const correctedOutcomes = (await store.givenOutcomes(owner, row.topic_effective, id))
+        .map((item) => item.id === id ? 'miss' as const : item.outcome).filter((item) => item !== null);
+      if (bunshinAutoClose(correctedOutcomes)) {
+        const gate = await store.gate(owner, row.topic_effective as BunshinGateTopic);
+        if (gate?.decided_open) {
+          const where = { owner_id: owner, topic: gate.topic, revision: gate.revision };
+          guards.push({ table: 'gates', where });
+          puts.push({ table: 'gates', where, fields: { decided_open: 0, decided_closed_reason: 'auto_miss',
+            updated_at: now, revision: gate.revision + 1 } });
+        }
+      }
+    }
+    if (!await store.atomic(puts, guards, addStatement ? store.remaining(owner, 1) : undefined)) throw conflict();
+    if (addStatement) await compare(owner, now).catch(() => undefined);
+    if (!given || corrected) await send(row.asker_id, 'bunshin-answer:' + id);
   }
 
   async function withdraw(asker: string, id: string, revision: unknown, now: number) {
@@ -188,17 +232,33 @@ export function createBunshinShadow(deps: {
       topic, decided: bunshinRate(await store.rating(owner, topic, 'decided')),
       provisional: bunshinRate(await store.rating(owner, topic, 'provisional')), overAsk: await store.overAsk(owner, topic),
     })));
-    return { waiting, rates };
+    const given = await Promise.all((await store.given(owner)).map(async (row) => ({
+      id: row.id, label: await label(row, owner, 'owner'), question: await questionOf(row), topic: row.topic_effective,
+      value: row.answer_value, validUntil: row.valid_until, seenAt: row.seen_at, createdAt: row.created_at,
+      ownerVerdict: row.owner_verdict, revision: row.revision,
+    })));
+    return { waiting, rates, given };
   }
 
-  async function asked(asker: string) {
-    return Promise.all((await store.askedQuestions(asker)).map(async (row) => ({
-      id: row.id, pairId: row.pair_id, label: await label(row, asker, 'asker'), topic: row.topic_asked,
-      question: await questionOf(row), undo: await undoOf(row), shadow: row.shadow === 1,
-      answer: { kind: 'ask' as const, value: null, reasonText: WAIT_MESSAGE }, state: row.state, ownerVerdict: row.owner_verdict,
-      ownerNote: row.owner_note_cipher ? await cipher.open<string>(row.owner_id, 'note:' + row.id, row.owner_note_cipher) : null,
-      createdAt: row.created_at, askExpiresAt: row.ask_expires_at, revision: row.revision,
-    })));
+  async function asked(asker: string, now: number) {
+    return Promise.all((await store.askedQuestions(asker)).map(async (row) => {
+      const given = row.answer_kind === 'decided';
+      const pair = given ? await store.pair(row.pair_id, asker) : null;
+      const expired = given && ((row.valid_until ?? 0) <= now || !pair || pair.state !== 'active' || pair.expires_at <= now);
+      const reasonText = row.shadow ? WAIT_MESSAGE : given ? row.outcome === 'miss' ? CORRECTED_MESSAGE
+        : row.answer_value === 'ok' ? '前に決めた事です: 進めてよい。' : '前に決めた事です: だめ。'
+        : bunshinAskText[row.answer_reason ?? 'unknown'];
+      const quotes = given && row.quotes_cipher
+        ? await cipher.open<{ quote: string; saidAt: number; freshness: string }[]>(row.owner_id, 'quotes:' + row.id, row.quotes_cipher) : [];
+      return {
+        id: row.id, pairId: row.pair_id, label: await label(row, asker, 'asker'), topic: row.topic_asked,
+        question: await questionOf(row), undo: await undoOf(row), shadow: row.shadow === 1,
+        answer: { kind: row.answer_kind, value: row.answer_value, reasonText, quotes, validUntil: row.valid_until, expired },
+        state: row.state, ownerVerdict: row.owner_verdict,
+        ownerNote: row.owner_note_cipher ? await cipher.open<string>(row.owner_id, 'note:' + row.id, row.owner_note_cipher) : null,
+        createdAt: row.created_at, askExpiresAt: row.ask_expires_at, revision: row.revision,
+      };
+    }));
   }
 
   return { ask, verdict, withdraw, ownerView, asked };
