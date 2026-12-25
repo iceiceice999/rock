@@ -9,6 +9,7 @@
  * - 送り方（本人の端末が送る・本人が自分で送る）は、lib/noah-hands-rule.ts の noahApplySendMode の 1 つで決める（W-noah-job-fetch-1）。
  *   売り場の表と売り場の印が違う時は、厳しい方。注意への同意は、その手の記録の委任状から読む。
  * - 委任状を延ばした時（W-noah-job-fetch-16）は、前の委任状の下で箱に入れた応募を、延ばした委任状の下で続ける。止めた時・出し直した時は、続けない。
+ * - 本人が自分で送る応募（端末の無い行）だけは、同意し直した時も、一覧に残す。止めた時は、残さない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
@@ -78,6 +79,17 @@ const LIVE_RENEWED = (brake: string) => `EXISTS (SELECT 1 FROM noah_hand_calls c
     WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed'
       AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ? AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
         AND (n.id = m.id OR EXISTS (SELECT 1 FROM noah_hand_mandate_scopes a JOIN noah_hand_mandate_scopes b ON b.root_id = a.root_id WHERE a.mandate_id = m.id AND b.mandate_id = n.id)))${brake})`;
+/**
+ * 本人が自分で送る応募を、本人の一覧に出してよいか（範囲の表がある時だけ使う。端末へ渡す所では使わない）。bind は now の 1 つ。
+ * 同じ本人・同じ Agent に、今の版の生きている委任状があり、その手の記録の委任状から今まで、本人が止めた所が無い。
+ * 同意し直す・延ばす時は、前の委任状を止めた時刻と、次の委任状の同意の時刻が同じになる（lib/noah-hands-store.ts の agree・lib/noah-hand-terms.ts の extend）。
+ * つながらない止め方が 1 つでもあれば、本人が止めたと読み、その後に同意しても、前の応募は出さない。
+ */
+const OWNER_LISTED = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
+    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed'
+      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ? AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}')
+      AND NOT EXISTS (SELECT 1 FROM noah_mandates x WHERE x.owner_id = m.owner_id AND x.agent_id = m.agent_id AND (x.id = m.id OR x.agreed_at > m.agreed_at) AND x.revoked_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM noah_mandates y WHERE y.owner_id = x.owner_id AND y.agent_id = x.agent_id AND y.id <> x.id AND y.agreed_at = x.revoked_at))${BRAKE_FREE})`;
 /** 端末がまだ外されていない事。bind は端末の ID。 */
 const DEVICE_LIVE = ' AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)';
 /**
@@ -97,14 +109,17 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
   const guard = async <T>(work: () => Promise<T>): Promise<T> => {
     try { return await work(); } catch (error) { if (missing(error)) throw new NoahHandsUnavailable(); throw error; }
   };
-  /** 委任状の範囲の表があるか（1 回だけ見る）。無い時は、前からある LIVE のまま。 */
   let renewals: boolean | null = null;
   async function liveSql(brake = BRAKE_FREE): Promise<string> {
+    return (await renewable() ? LIVE_RENEWED : LIVE)(brake);
+  }
+  /** 委任状の範囲の表があるか（1 回だけ見る）。無い時は、前からある LIVE のまま。 */
+  async function renewable(): Promise<boolean> {
     if (renewals === null) {
       try { await db.prepare('SELECT 1 FROM noah_hand_mandate_scopes LIMIT 1').first(); renewals = true; }
       catch (error) { if (!(error instanceof Error) || !/no such table: noah_hand_mandate_scopes/u.test(error.message)) throw error; renewals = false; }
     }
-    return (renewals ? LIVE_RENEWED : LIVE)(brake);
+    return renewals;
   }
   /** 箱の行を閉じ、手の記録も同じまとまりで進める。1 回だけ true。 */
   async function close(callId: string, from: 'waiting' | 'taken', state: 'failed' | 'unknown', now: number, where = '', args: unknown[] = []): Promise<boolean> {
@@ -214,11 +229,11 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
         return { outcome: settled !== state ? 'conflict' : changes(moved) > 0 ? 'first' : 'same', ref: refOf(row) };
       });
     },
-    /** 本人が送るのを待っている応募（生きている委任状の分だけ）。 */
+    /** 本人が送るのを待っている応募（生きている委任状の分だけ。同意し直した時は、前の委任状の分も残る）。 */
     async ownerWaiting(ownerId: string, agentId: string, now: number): Promise<{ callId: string; destination: string; cipher: string; expiresAt: number }[]> {
       return guard(async () => {
         const rows = await db.prepare(`SELECT call_id, payload_cipher, expires_at, (SELECT destination FROM noah_hand_calls WHERE id = call_id) AS destination FROM noah_hand_dispatches
-          WHERE owner_id = ? AND agent_id = ? AND state = 'waiting' AND device_id IS NULL AND expires_at > ? AND ${await liveSql()} ORDER BY created_at, call_id LIMIT 30`).bind(ownerId, agentId, now, now).all<Row>();
+          WHERE owner_id = ? AND agent_id = ? AND state = 'waiting' AND device_id IS NULL AND expires_at > ? AND ${await renewable() ? OWNER_LISTED : await liveSql()} ORDER BY created_at, call_id LIMIT 30`).bind(ownerId, agentId, now, now).all<Row>();
         return (rows.results ?? []).map((r) => ({ callId: str(r.call_id), destination: str(r.destination), cipher: str(r.payload_cipher), expiresAt: Number(r.expires_at) }));
       });
     },

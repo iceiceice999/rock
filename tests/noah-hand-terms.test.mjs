@@ -426,6 +426,56 @@ void test('千人の時: 文の版が上がった委任状が 120 あっても�
   assert.deepEqual(f.rows('noah_standing_messages', "code = 'hands:mandate-reagree'").map((m) => m.owner_id).toSorted(order), owners);
 });
 
+void test('同意し直しても、「あなたが送る応募」の文と一覧はそのまま残る。端末へは渡らない。本人が止めた後は、同意しても戻らない', async (t) => {
+  const box = {}, cipher = noahSnsCipher('cd'.repeat(32), NOAH_HAND_DISPATCH_CIPHER_INFO);
+  const start = async ({ textVersion } = {}) => {
+    const f = fixture(t, { executors: { 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) } });
+    const store = createNoahHandDispatchStore({ db: f.db });
+    box.execute = createProposalDispatchExecutor({ store, cipher });
+    const a = await api(f, { deps: { dispatch: store, dispatchCipher: cipher } });
+    await f.entrust(); await f.agree({ acks: [] }); await f.readAll(['coconala_100', 'coconala_101']);
+    await f.round(reply(SEND()));
+    if (textVersion) { f.sql.exec('DROP TRIGGER noah_mandates_frozen'); f.sql.prepare('UPDATE noah_mandates SET text_version = ?').run(textVersion); }
+    f.advance(MIN);
+    const again = async (over = {}) => { const r = await a.post(agreeBody({ workKinds: ['csv-cleanup'], priceCapYen: 5000, ...over })); assert.equal(r.status, 200); f.advance(MIN); return r.body; };
+    return { ...f, store, a, again };
+  };
+  const f = await start();
+  const before = (await f.a.get()).proposals;
+  assert.equal(before.length, 1);
+  // Mac をつないで、注意にも同意し直す（2 回）。文・期限・一覧は同じ。端末へは渡らず、行の形も変わらない。
+  const key = newHandDeviceKey();
+  await f.store.addDevice({ id: f.uuid(), ownerId: OWNER, name: 'Mac', keySha256: await sha256(key), now: f.time() });
+  for (let i = 0; i < 2; i += 1) assert.deepEqual((await f.again()).proposals, before, `${i + 1} 回目`);
+  const device = await f.store.deviceByKey(await sha256(key));
+  assert.deepEqual(await f.store.take(device, f.time()), { job: null, closed: [] });
+  assert.deepEqual(f.rows('noah_hand_dispatches').map((r) => [r.state, r.device_id]), [['waiting', null]]);
+  // 別の人・別の Agent には出ない。ブレーキの間は出さず、外れたらまた出る。
+  assert.deepEqual([await f.store.ownerWaiting(OTHER, AGENT, f.time()), (await f.a.get('b535ad77-8070-4019-9ed6-ba9ba224cd03')).proposals ?? []], [[], []]);
+  await f.handsStore.setBrake({ id: f.uuid(), scope: `owner:${OWNER}`, reason: 'x', setBy: 'operator', now: f.time() });
+  assert.deepEqual((await f.a.get()).proposals, []);
+  await f.handsStore.clearBrake(`owner:${OWNER}`, f.time());
+  // 残った応募に、1 回だけ答えられる。同じ募集へ、2 つ目は作らない。
+  await f.round(reply(SEND()));
+  assert.equal(f.count('noah_hand_dispatches'), 1);
+  const report = { action: 'proposal.report', agentId: AGENT, callId: before[0].callId, result: 'sent' };
+  const answered = await f.a.post(report);
+  assert.deepEqual([answered.status, answered.body.proposals, (await f.a.post(report)).status], [200, [], 404]);
+  // 文の版が古い間は出さず、出し直すと、また出る。
+  const g = await start({ textVersion: 'noah-mandate/2020-01-01' });
+  assert.deepEqual((await g.a.get()).proposals, []);
+  assert.equal((await g.again()).proposals.length, 1);
+  // 72 時間（候補）の期限は、延びない。
+  g.advance(72 * HOUR); assert.deepEqual((await g.a.get()).proposals, []);
+  // 本人が止めたら消える。その後に同意しても、もう一度同意し直しても、戻らない。
+  const h = await start();
+  await h.again();
+  const stopped = await h.a.post({ action: 'mandate.revoke', agentId: AGENT });
+  assert.deepEqual([stopped.status, stopped.body.proposals], [200, []]);
+  h.advance(MIN);
+  for (let i = 0; i < 2; i += 1) assert.deepEqual((await h.again()).proposals, []);
+});
+
 void test('仕事の種類の名前は、全部の言葉の辞書にある（英語の画面でも、何に同意するかが読める）', () => {
   assert.equal(mandateWorkKinds().length, SKY_GIG_OFFERS.length);
   for (const { label } of mandateWorkKinds()) for (const locale of NOAH_LOCALES.slice(1)) {
