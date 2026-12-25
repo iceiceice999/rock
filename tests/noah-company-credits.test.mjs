@@ -132,3 +132,15 @@ void test('the application record keeps one row per company and no personal deta
   assert.equal(facts.length, 8);
   for (const line of facts) assert.match(line, /\| (そろった|まだ) \|$/u);
 });
+
+void test('company facts that are not confirmed stay in brackets outside chapter 1', () => {
+  const doc = readFileSync(new URL('../docs/noah/startup-credits-applications-20261211.md', import.meta.url), 'utf8');
+  const start = doc.indexOf('## 1. '), end = doc.indexOf('## 1b.');
+  assert.ok(start > 0 && end > start);
+  const facts = doc.slice(start, end), rest = doc.slice(0, start) + doc.slice(end);
+  if (/^\| A[127] \|.*\| まだ \|$/mu.test(facts)) assert.doesNotMatch(rest.replace(/〔[^〕]*〕/gu, ''), /avocado LL[CM]|New York|ニューヨーク|Self-funded|2026年8月/iu);
+  // 申込の文の会社の欄は、どれも 1 章の番号のかっこを使う。
+  const company = rest.split('\n').filter(l => l.startsWith('> **Company**'));
+  assert.equal(company.length, 3);
+  for (const line of company) assert.match(line, /〔A1[^〕]*〕.*〔A2[^〕]*〕/u);
+});

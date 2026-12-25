@@ -6,7 +6,7 @@
 
 送る時の決まり:
 
-- 申込は、1 つのサービスに 1 回だけ。会社は avocado LLC の 1 社。
+- 申込は、1 つのサービスに 1 回だけ。申し込む会社は 1 社だけ〔A1: 会社の名前。1 章が決まってから書く〕。
 - アカウントを作る時のパスワードと確認コードは、本人か、本人のパスワード管理の道具が入れます。Claude（Opus も）は入れません。支払いの方法の登録も、本人が行います。
 - 利用規約への同意は、本人が行います。送る前に、その規約の名前と日付を本人に見せます。
 - 送れたかが分からない時は、もう 1 回送りません。相手の画面かメールで確かめます。
@@ -17,16 +17,18 @@
 
 答えは、このリポジトリに書きません。住所・メール・個人の名前・LinkedIn・アカウントの有無は、本人の手元のファイル（Git の外）に置きます。「まだ」が 1 つでもある会社の申込は、送りません。
 
-| # | 欄 | 要る会社 | 状態 |
-| --- | --- | --- | --- |
-| A1 | 会社の正式な名前（登記どおりの綴り） | 3 社 | まだ |
-| A2 | 設立した日と州（日付まで） | 3 社 | まだ |
-| A3 | 会社の住所 | 3 社 | まだ |
-| A4 | 申込に書く Web サイト（案: avoado.si） | 3 社 | まだ |
-| A5 | 申込に使う、会社のドメインのメール | Cloudflare・AWS（Azure は個人の Microsoft アカウント） | まだ |
-| A6 | 申込に出す人と、その LinkedIn | AWS・Cloudflare（会社の LinkedIn・X・GitHub のどれか） | まだ |
-| A7 | 資金調達（案: 自己資金だけ） | 3 社 | まだ |
-| A8 | 3 社のアカウントと、過去に受けた枠の有無 | 3 社 | まだ |
+「分かっている事」は、公開の記録にある事だけです。登記で確かめるまで、申込の欄には入れません。
+
+| # | 欄 | 要る会社 | 分かっている事（未確認） | 状態 |
+| --- | --- | --- | --- | --- |
+| A1 | 会社の正式な名前（登記どおりの綴り） | 3 社 | 記録では avocado LLC。2026-12-13 の答えでは、会社名は avokado。どちらが登記の綴りかは、登記の書類で確かめる | まだ |
+| A2 | 設立した日と州（日付まで） | 3 社 | 前のこの文書は「2026年8月」と書いた。決定の記録（[07](../structure/07-decisions-from-minutes.md) の 2026-10-07 の行）は 2026-09-27、ニューヨーク州。2 つは合わない。登記の書類で確かめる | まだ |
+| A3 | 会社の住所 | 3 社 | ここに書かない | まだ |
+| A4 | 申込に書く Web サイト | 3 社 | 案: avoado.si（公開中） | まだ |
+| A5 | 申込に使う、会社のドメインのメール | Cloudflare・AWS（Azure は個人の Microsoft アカウント） | ここに書かない | まだ |
+| A6 | 申込に出す人と、その LinkedIn | AWS・Cloudflare（会社の LinkedIn・X・GitHub のどれか） | ここに書かない | まだ |
+| A7 | 資金の出どころ | 3 社 | 記録なし。案: 自己資金だけ | まだ |
+| A8 | 3 社のアカウントと、過去に受けた枠の有無 | 3 社 | ここに書かない | まだ |
 
 ## 1b. 公式のページで確かめ直した条件（2026-12-25）
 
@@ -59,7 +61,7 @@
 
 申込の文（英語。事実の欄は〔 〕）:
 
-> **Company**: 〔A1〕 — founded 〔A2〕 in New York.
+> **Company**: 〔A1: 会社の名前。1 章が決まってから書く〕 — founded 〔A2: 日付と州。1 章が決まってから書く〕.
 >
 > **What we build**: Noah and Eve. Noah is a marketplace where people connect ready-made AI agents to their own devices and get finished work back. Eve is the builder: it takes a plain-language design and builds the agent.
 >
@@ -67,7 +69,7 @@
 >
 > **What the credits are for**: (1) Workers and D1 for the agent registry and usage ledger; (2) R2 storage for agent results, within the program's R2 limit.
 >
-> **Stage**: 〔A7〕. Public site: 〔A4〕. Source: https://github.com/iceiceice999/rock
+> **Stage**: 〔A7: 資金の出どころ。1 章が決まってから書く〕. Public site: 〔A4: サイト。1 章が決まってから書く〕. Source: https://github.com/iceiceice999/rock
 
 ## 3. AWS Activate（2 番目）
 
@@ -75,9 +77,9 @@
 
 申込の文（英語）:
 
-> **Company**: 〔A1〕, New York, founded 〔A2〕. Self-funded: 〔A7〕.
+> **Company**: 〔A1: 会社の名前。1 章が決まってから書く〕, founded 〔A2: 日付と州。1 章が決まってから書く〕. Funding: 〔A7: 資金の出どころ。1 章が決まってから書く〕.
 >
-> **Product**: Noah (AI agent marketplace) and Eve (agent builder). Website: 〔A4〕.
+> **Product**: Noah (AI agent marketplace) and Eve (agent builder). Website: 〔A4: サイト。1 章が決まってから書く〕.
 >
 > **Planned AWS use**: GPU instances for training small task-specific adapters (LoRA) on a shared base model — one adapter per task step (extraction, classification, formatting). In our measurement, one adapter trains in about one minute on a single modern GPU, so the workload is many short jobs rather than long ones. We also plan to use S3 for adapter and evaluation artifacts.
 >
@@ -89,7 +91,7 @@
 
 申込の文（英語）:
 
-> **Company**: 〔A1〕, New York, founded 〔A2〕. Website: 〔A4〕.
+> **Company**: 〔A1: 会社の名前。1 章が決まってから書く〕, founded 〔A2: 日付と州。1 章が決まってから書く〕. Website: 〔A4: サイト。1 章が決まってから書く〕.
 >
 > **Product**: Noah (AI agent marketplace) and Eve (agent builder).
 >
