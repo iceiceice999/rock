@@ -86,7 +86,8 @@ export function copyFromSource(file, source) {
   const push = (node, text) => { if (JA.test(text) || /[A-Za-z][^\n]*\s/u.test(text)) found.push({ text, line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1, start: node.getStart(tree), end: node.getEnd() }); };
   const template = (node) => node.head.text + node.templateSpans.map((span) => SLOT + span.literal.text).join('');
   const jsxText = (node) => {
-    if (ts.isJsxText(node)) return node.text.replace(/\s*\n\s*/gu, '');
+    // 改行で折れた文をつなぐ。画面では空白 1 つになるので、前後が英数字と記号なら空白を残す。日本語は詰める。
+    if (ts.isJsxText(node)) return node.text.replace(/(?<=[!-~\p{Script=Latin}])\s*\n\s*(?=[!-~\p{Script=Latin}])/gu, ' ').replace(/\s*\n\s*/gu, '');
     if (ts.isJsxExpression(node)) {
       const value = node.expression;
       if (!value) return '';

@@ -1,6 +1,6 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_INBOX_IMAGE_MAX_BYTES, NOAH_INBOX_REQUEST_MAX_BYTES, noahInboxKey, noahInboxKeyHash, noahInboxImageOk, parseNoahInboxInput, type NoahInboxSource, type NoahInboxState } from './noah-inbox.ts';
+import { NOAH_INBOX_IMAGE_MAX_BYTES, NOAH_INBOX_REQUEST_MAX_BYTES, noahInboxKey, noahInboxKeyHash, noahInboxImageOk, noahInboxRequestItemId, parseNoahInboxInput, type NoahInboxSource, type NoahInboxState } from './noah-inbox.ts';
 import { createNoahInboxStore, NoahInboxUnavailable, type NoahInboxStore } from './noah-inbox-store.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
@@ -82,12 +82,18 @@ async function putImage(deps: NoahInboxApiDeps, owner: string, id: string, image
   return key;
 }
 
-async function createItem(deps: NoahInboxApiDeps, owner: string, input: { url?: unknown; title?: unknown; text?: unknown; source: NoahInboxSource; image?: { bytes: Uint8Array; type: string } | null; imageText?: string }) {
+async function createItem(deps: NoahInboxApiDeps, owner: string, input: { url?: unknown; title?: unknown; text?: unknown; source: NoahInboxSource; image?: { bytes: Uint8Array; type: string } | null; imageText?: string; requestItemId?: string | null }) {
   const parsed = parseNoahInboxInput({ url: input.url, title: input.title, text: input.text, hasImage: Boolean(input.image) });
-  const id = crypto.randomUUID();
-  const imageKey = await putImage(deps, owner, id, input.image ?? null);
+  const attemptId = crypto.randomUUID(), id = input.requestItemId ?? attemptId;
+  // 写真の置き場所は送るたびに変える。同時に届いた 2 件目を片付ける時に、先に入った写真を消さないため。
+  const imageKey = await putImage(deps, owner, attemptId, input.image ?? null);
   try {
-    const item = await deps.store.create(owner, { ...parsed, source: input.source, imageKey, imageType: input.image?.type ?? '', imageText: typeof input.imageText === 'string' ? input.imageText.slice(0, 2_000) : '', id });
+    const value = { ...parsed, source: input.source, imageKey, imageType: input.image?.type ?? '', imageText: typeof input.imageText === 'string' ? input.imageText.slice(0, 2_000) : '', id };
+    const { item, created } = input.requestItemId ? await deps.store.createOnce(owner, value) : { item: await deps.store.create(owner, value), created: true };
+    if (!created) {
+      if (imageKey) await deps.bucket?.delete(imageKey).catch(() => undefined);
+      return item;
+    }
     if (input.image && deps.readImage && imageKey) {
       const work = deps.readImage(input.image.bytes, input.image.type).then((imageText) => imageText ? deps.store.update(owner, item.id, item.revision, { imageText }) : undefined).catch(() => undefined);
       if (deps.waitUntil) deps.waitUntil(work); else await work;
@@ -181,14 +187,19 @@ export function createNoahInboxApi(deps: NoahInboxApiDeps) {
       const hash = await noahInboxKeyHash(match[1]), authorized = await (deps.store.consumeKey ? deps.store.consumeKey(hash, now()) : deps.store.authorizeKey(hash));
       if (authorized === 'rate-limited') return respond({ ok: false, error: '送信回数が上限に達しました。' }, 429);
       if (!authorized) return respond({ ok: false, error: '鍵を確認してください。' }, 401);
+      // 端末が付けた番号。電波が切れて送り直した時、もう入っている物は読み直さずに成功を返す。
+      const requestId = request.headers.get('idempotency-key');
+      const requestItemId = requestId === null ? null : await noahInboxRequestItemId(authorized.ownerId, requestId);
+      const existing = requestItemId ? await deps.store.detail(authorized.ownerId, requestItemId) : null;
+      if (existing) return respond({ ok: true, title: existing.title });
       const contentType = request.headers.get('content-type') ?? '';
       let item;
       if (contentType.startsWith('multipart/form-data')) {
         const form = await formBody(request);
-        item = await createItem(deps, authorized.ownerId, { url: text(form.get('url')), title: text(form.get('title')), text: text(form.get('text')), source: 'shortcut', image: await imageBytes(form.get('image')), imageText: text(form.get('imageText')) });
+        item = await createItem(deps, authorized.ownerId, { url: text(form.get('url')), title: text(form.get('title')), text: text(form.get('text')), source: 'shortcut', image: await imageBytes(form.get('image')), imageText: text(form.get('imageText')), requestItemId });
       } else if (contentType.startsWith('application/json')) {
         const input = await jsonBody(request);
-        item = await createItem(deps, authorized.ownerId, { url: input.url, title: input.title, text: input.text, source: 'shortcut', imageText: input.imageText as string | undefined });
+        item = await createItem(deps, authorized.ownerId, { url: input.url, title: input.title, text: input.text, source: 'shortcut', imageText: input.imageText as string | undefined, requestItemId });
       } else return respond({ ok: false, error: 'JSON または写真つきフォームで送ってください。' }, 415);
       return respond({ ok: true, title: item.title });
     } catch (error) {

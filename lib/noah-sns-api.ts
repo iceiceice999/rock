@@ -7,9 +7,10 @@
  * GET  /api/noah/sns/<provider>/connect   同意の画面へ（state は本人と 10 分の期限の署名つき）
  * GET  /api/noah/sns/<provider>/callback  同意の後。トークンを暗号にして保存し、/noah/sns へ戻す
  * GET|POST /api/noah/sns/accounts          一覧・外す・全部を止める・また動かす・自分で試す
- * GET|POST /api/noah/sns/rules             一覧・下書きを作る
+ * GET|POST /api/noah/sns/rules             一覧・下書きを作る。?agent=<upload|personal>:<id> は、その Agent と、開いている下書き
  * GET|PUT|POST /api/noah/sns/rules/<id>    1 つ・直す・命令（approve・pause・resume・stop・renew・delete）
  * POST /api/noah/sns/rules/preview         試す（何も送らない・何も保存しない）
+ * GET|POST /api/noah/sns/posts            予約投稿の一覧・下書き・命令（create・edit・schedule・cancel）
  * GET  /api/noah/sns/events                記録（本人の物だけ。?id= で 1 件）
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -17,13 +18,18 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import {
   requireNoahSnsRule, ruleSnapshotSha256, NOAH_SNS_CONFIRMATION, NOAH_SNS_EVENT_KINDS, NOAH_SNS_LIMITS, NOAH_SNS_PROVIDERS,
-  type NoahSnsAdapter, type NoahSnsConfig, type NoahSnsEventKind, type NoahSnsFetch, type NoahSnsProvider, type NoahSnsRule,
+  NOAH_SNS_AGENT_UNUSABLE, NOAH_SNS_AGENT_WAITING, type NoahSnsAdapter, type NoahSnsConfig, type NoahSnsEventKind, type NoahSnsFetch, type NoahSnsProvider, type NoahSnsRule,
 } from './noah-sns-core.ts';
 import { noahSnsConnectState, noahSnsTokenAad, readNoahSnsConnectStateDetails, type NoahSnsCipher } from './noah-sns-accounts.ts';
 import { noahSnsTokyoDay, NoahSnsUnavailable, type NoahSnsStore } from './noah-sns-store.ts';
 import type { NoahSnsEngine } from './noah-sns-engine.ts';
+import { parseNoahSnsAgentKey } from './noah-sns-agent.ts';
+import type { NoahSnsAgentReader } from './noah-sns-agent-store.ts';
+import { sha256Hex } from './noah-connect-requirements.ts';
 import { noahSnsProviderViews } from './noah-sns-adapters.ts';
 import { noahXRuleProblem } from './noah-sns-x-policy.ts';
+import { noahSnsPostReason } from './noah-sns-post-draft.ts';
+import type { NoahSnsPost, NoahSnsPosts } from './noah-sns-posts.ts';
 import { MAIL_GMAIL_SEND_SCOPE } from './noah-sns-mail.ts';
 
 export const NOAH_SNS_CONSENT_VERSION = 'noah-sns-consent/1';
@@ -43,6 +49,12 @@ export type NoahSnsApiDeps = {
   waitUntil?: (work: Promise<unknown>) => void;
   /** モデル（Workers AI の結び付け）が使えるか。無い・偽の間は「モデルが書く」形を保存も動かしもしない。 */
   modelAvailable?: boolean;
+  /** 本人が使える Agent だけを返す。無い時は、Agent つきのルールを作れない。 */
+  agent?: NoahSnsAgentReader;
+  /** Agent がルールの文を書けるか（エンジンに、文を書くモデルと Agent の読み手がある）。偽の間は、試しも動かしもしない。 */
+  agentWriter?: boolean;
+  /** 予約投稿（設定 NOAH_SNS_POSTS が on の時だけ渡す）。 */
+  posts?: NoahSnsPosts;
 };
 
 const headers = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -99,6 +111,8 @@ function ruleView(rule: NoahSnsRule, sentToday: number, now: number) {
     createdAt: rule.createdAt, updatedAt: rule.updatedAt, revision: rule.revision,
   };
 }
+/** 画面に出す予約（本人の印は出さない）。 */
+const postView = ({ ownerId: _ownerId, ...post }: NoahSnsPost) => ({ ...post, reason: noahSnsPostReason(post.state, post.errorCode) });
 function accountView(account: Awaited<ReturnType<NoahSnsStore['listAccounts']>>[number], now: number) {
   const expired = account.provider === 'instagram' && account.status === 'active' &&
     account.tokenExpiresAt !== null && account.tokenExpiresAt <= now;
@@ -112,7 +126,7 @@ function accountView(account: Awaited<ReturnType<NoahSnsStore['listAccounts']>>[
 
 export function createNoahSnsApi(deps: NoahSnsApiDeps) {
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
-  const adapterFor = (provider: NoahSnsProvider) => { const adapter = deps.adapters[provider]; if (!adapter) throw new NoahAgentError('この SNS は準備中です。', 404); return adapter; };
+  const adapterFor = (provider: NoahSnsProvider) => { const adapter = deps.adapters[provider]; if (!adapter) throw new NoahAgentError('この SNS は、まだつなげません。札に理由があります。', 404); return adapter; };
 
   async function webhook(request: Request, providerName: string): Promise<Response> {
     try {
@@ -238,7 +252,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         const available = !!deps.cipher && await deps.store.available();
         const modelAvailable = !!deps.modelAvailable;
         if (!owner) return json({ signedIn: false, available, modelAvailable, providers, accounts: [], ownerScope: null });
-        return json({ signedIn: true, available, modelAvailable, providers, accounts: (await deps.store.listAccounts(owner)).map(account => accountView(account, deps.now())), ownerScope: await ownerScopeFor(owner) });
+        return json({ signedIn: true, available, modelAvailable, agentWriter: !!deps.agentWriter, providers, accounts: (await deps.store.listAccounts(owner)).map(account => accountView(account, deps.now())), ownerScope: await ownerScopeFor(owner) });
       }
       if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
       const { owner, ownerScope, value } = await writeInput(deps, request, 8 * 1024);
@@ -249,12 +263,14 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           exactly(value, ['action', 'provider', 'accountId']);
           const provider = providerOf(value.provider), accountId = accountIdOf(value.accountId);
           if (!await deps.store.disconnect(owner, provider, accountId)) throw new NoahAgentError('アカウントが見つかりません。', 404);
+          // 設定が閉じている時は posts が無く、投稿の表に触らない。ここが失敗しても外す操作は済んでいて、古い承認は送る直前に断る。
+          await deps.posts?.release(owner, provider, accountId).catch(() => 0);
           return json({ ok: true, ownerScope });
         }
         case 'connect': {
           exactly(value, ['action', 'provider', 'input']);
           const provider = providerOf(value.provider), adapter = adapterFor(provider);
-          if (!adapter.manualConnect || !deps.cipher || !await deps.store.available()) throw new NoahAgentError('この SNS は準備中です。', 503);
+          if (!adapter.manualConnect || !deps.cipher || !await deps.store.available()) throw new NoahAgentError('この SNS は、まだつなげません。札に理由があります。', 503);
           const done = await adapter.manualConnect(value.input, deps.config, { fetch: deps.fetch });
           const tokenCipher = await deps.cipher.seal(owner, noahSnsTokenAad(provider, done.accountId), done.token);
           const account = await deps.store.connectAccount({ ownerId: owner, provider, accountId: done.accountId, username: done.username, tokenCipher, tokenExpiresAt: done.expiresAt, scopes: done.scopes, consentVersion: NOAH_SNS_CONSENT_VERSION });
@@ -279,10 +295,43 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
     if (spec.writing.mode === 'ai' && !deps.modelAvailable) throw Object.assign(new NoahAgentError('今はモデルが使えません。「決めた文」を選んでください。', 409), { field: 'writing.mode' });
   }
 
+  /** Agent つきのルールは、本人が使える Agent の時だけ。画面の印は信じない。 */
+  async function requireAgent(owner: string, spec: NoahSnsRule['spec']) {
+    const ref = spec.writing.agent;
+    if (ref && (await deps.agent?.(owner, ref))?.name !== ref.name) throw Object.assign(new NoahAgentError(NOAH_SNS_AGENT_UNUSABLE, 404), { field: 'writing.agent' });
+  }
+  /** 文を書くモデルが無い間は、試しも動かしもしない。 */
+  function requireAgentWriter(spec: unknown) {
+    const writing = (spec as { writing?: { agent?: unknown } } | null)?.writing;
+    if (writing?.agent && !deps.agentWriter) throw Object.assign(new NoahAgentError(NOAH_SNS_AGENT_WAITING, 409), { field: 'writing.agent' });
+  }
+  const agentDraft = (rules: NoahSnsRule[], ref: { source: string; id: string }) => rules.find((item) => item.state === 'draft' && item.spec.writing.agent?.source === ref.source && item.spec.writing.agent.id === ref.id);
+  /**
+   * Agent つきの下書きを作る。1 つの Agent の下書きは 1 つだけ。番号を Agent から決めるので、同時に 2 回届いても 2 つにならない。
+   * 同じ中身がもう一度届いたら、今ある下書きを返す。中身が違えば、黙って上書きせずに断る。
+   */
+  async function createAgentDraft(owner: string, ref: { source: string; id: string }, checked: Awaited<ReturnType<typeof checkedRule>>): Promise<NoahSnsRule> {
+    const reuse = (found: NoahSnsRule) => { if (found.snapshotSha256 !== checked.snapshotSha256) throw new NoahAgentError('この Agent の下書きが、もうあります。一覧から開いてください。', 409); return found; };
+    const list = await deps.store.listRules(owner), draft = agentDraft(list, ref);
+    if (draft) return reuse(draft);
+    let id = '';
+    for (let n = 0; !id || list.some((item) => item.id === id); n += 1) {
+      const h = await sha256Hex(`noah-sns-agent-draft/1:${owner}:${ref.source}:${ref.id}:${n}`);
+      id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+    }
+    try { return await deps.store.createRule({ id, ownerId: owner, ...checked }); }
+    catch (error) {
+      const found = error instanceof NoahAgentError ? null : await deps.store.rule(owner, id);
+      if (!found) throw error;
+      return reuse(found);
+    }
+  }
+
   async function checkedRule(owner: string, value: Record<string, unknown>) {
     const provider = providerOf(value.provider), adapter = adapterFor(provider), accountId = accountIdOf(value.accountId);
     const spec = requireNoahSnsRule(value.spec, adapter);
     requireModelFor(spec);
+    await requireAgent(owner, spec);
     if (accountId) {
       const account = await deps.store.account(owner, provider, accountId);
       if (!account || account.status === 'revoked') throw new NoahAgentError('つないだアカウントを選んでください。', 409);
@@ -296,14 +345,21 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (request.method === 'GET') {
         const owner = await signedIn(deps, request);
         if (!owner) return json({ error: 'サインインしてください。', code: 'signin' }, 401);
+        const key = new URL(request.url).searchParams.get('agent');
+        if (key !== null) {
+          const ref = parseNoahSnsAgentKey(key), agent = ref && await deps.agent?.(owner, ref);
+          if (!agent) return json({ error: NOAH_SNS_AGENT_UNUSABLE }, 404);
+          const draft = agentDraft(await deps.store.listRules(owner), agent);
+          return json({ agent, draft: draft ? ruleView(draft, 0, deps.now()) : null, ownerScope: await ownerScopeFor(owner) });
+        }
         const now = deps.now(), list = await deps.store.listRules(owner), today = await deps.store.sentTodayByRule(owner, noahSnsTokyoDay(now).start);
         return json({ rules: list.map((rule) => ruleView(rule, today[rule.id] ?? 0, now)), available: !!deps.cipher && await deps.store.available(), ownerScope: await ownerScopeFor(owner) });
       }
       if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
       const { owner, ownerScope, value } = await writeInput(deps, request, 32 * 1024);
       exactly(value, ['provider', 'accountId', 'spec']);
-      const checked = await checkedRule(owner, value);
-      const created = await deps.store.createRule({ id: uuid(), ownerId: owner, ...checked });
+      const checked = await checkedRule(owner, value), ref = checked.spec.writing.agent;
+      const created = ref ? await createAgentDraft(owner, ref, checked) : await deps.store.createRule({ id: uuid(), ownerId: owner, ...checked });
       return json({ rule: ruleView(created, 0, deps.now()), ownerScope }, 201);
     } catch (error) { return failure(error); }
   }
@@ -342,11 +398,13 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           if (action === 'approve' && !['draft', 'expired'].includes(current.state)) throw new NoahAgentError('下書きのルールを動かしてください。', 409);
           if (!current.accountId) throw new NoahAgentError('先にアカウントをつないで、ルールに選んでください。', 409);
           requireModelFor(current.spec);
+          requireAgentWriter(current.spec);
+          await requireAgent(owner, current.spec);
           const account = await deps.store.account(owner, current.provider, current.accountId);
           if (!account || account.status !== 'active') throw new NoahAgentError('アカウントをつなぎ直してください。', 409);
           if (requiresMailSendConsent(current.provider, current.spec) && !account.scopes.includes(MAIL_GMAIL_SEND_SCOPE)) throw new NoahAgentError('Gmail の送信同意を先に確かめてください。', 409);
           const adapter = adapterFor(current.provider);
-          if (!adapter.ready(deps.config).ok) throw new NoahAgentError('この SNS は準備中です。', 503);
+          if (!adapter.ready(deps.config).ok) throw new NoahAgentError('この SNS は、まだつなげません。札に理由があります。', 503);
           const problem = current.provider === 'x' ? noahXRuleProblem(current.spec, deps.config) : null;
           if (problem) throw new NoahAgentError(problem, 422);
           requireNoahSnsRule(current.spec, adapter); // 能力の表が変わった時に、古いルールを動かさない
@@ -359,6 +417,8 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         case 'resume': {
           exactly(value, ['action', 'revision']);
           requireModelFor(current.spec);
+          requireAgentWriter(current.spec);
+          await requireAgent(owner, current.spec);
           const problem = current.provider === 'x' ? noahXRuleProblem(current.spec, deps.config) : null;
           if (problem) throw new NoahAgentError(problem, 422);
           const sha = await ruleSnapshotSha256(current);
@@ -388,6 +448,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (!sample || typeof sample !== 'object' || Array.isArray(sample)) throw new NoahAgentError('見本を入れてください。');
       exactly(sample, ['kind', 'text', 'name']);
       if (!NOAH_SNS_EVENT_KINDS.includes(sample.kind as NoahSnsEventKind) || typeof sample.text !== 'string' || sample.text.length > 1000 || typeof sample.name !== 'string' || sample.name.length > 60) throw new NoahAgentError('見本は 1000 字まで、名前は 60 字までで入れてください。');
+      requireAgentWriter(value.spec);
       const result = await deps.engine.preview({ ownerId: owner, provider, spec: value.spec, sample: { kind: sample.kind as NoahSnsEventKind, text: sample.text, name: sample.name } });
       return json({ ...result, ownerScope }, result.ok ? 200 : 400);
     } catch (error) { return failure(error); }
@@ -405,9 +466,39 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         return found ? json({ event: found, ownerScope }) : json({ error: '記録が見つかりません。' }, 404);
       }
       const before = Number(url.searchParams.get('before') ?? '');
-      return json({ events: await deps.store.listEvents(owner, 50, Number.isSafeInteger(before) && before > 0 ? before : undefined), ownerScope });
+      // waiting は、上限に当たって、まだ返していない人の数（消さずに、順に返す）。
+      return json({ events: await deps.store.listEvents(owner, 50, Number.isSafeInteger(before) && before > 0 ? before : undefined), waiting: await deps.store.waitingPeople(owner), ownerScope });
     } catch (error) { return failure(error); }
   }
 
-  return { webhook, connect, callback, accounts, rules, rule, preview, events };
+  /** 予約投稿。返信のルールとは別の口（相手の出来事を待たず、本人が決めた時刻に 1 回だけ出す）。 */
+  async function posts(request: Request): Promise<Response> {
+    try {
+      if (request.method === 'GET') {
+        const owner = await signedIn(deps, request);
+        if (!owner) return json({ error: 'サインインしてください。', code: 'signin' }, 401);
+        const ownerScope = await ownerScopeFor(owner);
+        if (!deps.posts) return json({ open: false, posts: [], ownerScope });
+        try { return json({ open: true, posts: (await deps.posts.list(owner)).map(postView), ownerScope }); }
+        catch (error) { if (error instanceof NoahSnsUnavailable) return json({ open: false, posts: [], ownerScope }); throw error; }
+      }
+      if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
+      const { owner, ownerScope, value } = await writeInput(deps, request, 64 * 1024);
+      if (!deps.posts) throw new NoahSnsUnavailable();
+      const id = value.id;
+      if (typeof id !== 'string' || !UUID.test(id)) throw new NoahAgentError('予約を確かめてください。');
+      const draft = () => { if (!value.post || typeof value.post !== 'object' || Array.isArray(value.post)) throw new NoahAgentError('入力の形を確かめてください。'); const post = value.post as Record<string, unknown>; exactly(post, ['provider', 'accountId', 'body', 'imageRefs', 'localTime', 'timeZone']); return post; };
+      let post: NoahSnsPost;
+      switch (value.action) {
+        case 'create': exactly(value, ['action', 'id', 'post']); post = await deps.posts.create(owner, id, draft()); break;
+        case 'edit': exactly(value, ['action', 'id', 'revision', 'post']); post = await deps.posts.edit(owner, id, revisionOf(value.revision), draft()); break;
+        case 'schedule': exactly(value, ['action', 'id', 'revision', 'snapshotSha256', 'confirmation']); post = await deps.posts.schedule(owner, id, revisionOf(value.revision), value.snapshotSha256, value.confirmation); break;
+        case 'cancel': exactly(value, ['action', 'id', 'revision']); post = await deps.posts.cancel(owner, id, revisionOf(value.revision)); break;
+        default: throw new NoahAgentError('操作を確かめてください。');
+      }
+      return json({ post: postView(post), ownerScope });
+    } catch (error) { return failure(error); }
+  }
+
+  return { webhook, connect, callback, accounts, rules, rule, preview, events, posts };
 }

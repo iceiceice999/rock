@@ -25,6 +25,7 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .hero { padding: 8px 0 4px; }
+.hero .row { margin-top: 8px; }
 .eyebrow { margin: 0 0 4px; color: var(--sns-ink); font-size: 13px; font-weight: 700; letter-spacing: .02em; }
 .title { margin: 0 0 8px; font-size: 26px; line-height: 1.3; letter-spacing: -.01em; }
 .title:focus { outline: none; }
@@ -39,7 +40,7 @@
 
 .section { margin-top: 32px; }
 .sectionHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
-.sectionHead h2 { margin: 0; font-size: 19px; line-height: 1.4; }
+.sectionHead h2 { margin: 0; font-size: 19px; line-height: 1.4; scroll-margin-top: 80px; }
 .sectionHead p { flex-basis: 100%; margin: 0; color: var(--sns-muted); font-size: 13px; line-height: 1.6; }
 .wishForm { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .wishField { display: flex; flex: 1 1 320px; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; font-weight: 700; }
@@ -48,7 +49,7 @@
 .wishResult p { margin: 0; color: var(--sns-muted); font-size: 13px; line-height: 1.6; }
 
 /* 押す所（全部 44px 以上） */
-.primary, .secondary, .danger, .dangerQuiet, .ghost, .go, .waitButton {
+.primary, .secondary, .danger, .dangerQuiet, .ghost, .go {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 18px; border-radius: 22px;
   font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-decoration: none; cursor: pointer;
@@ -59,10 +60,9 @@
 .danger { border: 1px solid var(--sns-danger); background: transparent; color: var(--sns-danger); }
 .dangerQuiet { min-width: 44px; padding: 0 12px; border: 1px solid var(--sns-line); background: transparent; color: var(--sns-danger); }
 .ghost { padding: 0 12px 0 6px; border: 0; background: transparent; color: var(--sns-text); }
-.waitButton { padding: 0 10px; border: 1px dashed var(--sns-line); background: transparent; color: var(--sns-muted); font-size: 13px; white-space: nowrap; }
 .go { width: 100%; min-height: 52px; font-size: 16px; }
 .primary:hover, .go:hover, .secondary:hover, .danger:hover { filter: brightness(1.06); }
-:is(.primary, .secondary, .danger, .dangerQuiet, .ghost, .go, .waitButton, .template, .chip, .iconButton, .link, .event):focus-visible { outline: 2px solid var(--sns-link); outline-offset: 2px; }
+:is(.primary, .secondary, .danger, .dangerQuiet, .ghost, .go, .template, .chip, .iconButton, .link, .event):focus-visible { outline: 2px solid var(--sns-link); outline-offset: 2px; }
 :is(.primary, .secondary, .danger, .dangerQuiet, .go):disabled { cursor: not-allowed; opacity: .5; filter: none; }
 .iconButton { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 22px; background: transparent; color: var(--sns-muted); cursor: pointer; }
 .iconButton:hover { background: var(--sns-raised); color: var(--sns-text); }
@@ -90,16 +90,22 @@
 .badge[data-tone="warning"] { background: color-mix(in srgb, var(--sns-warning) 14%, transparent); color: var(--sns-warning); }
 .badge[data-tone="error"] { background: color-mix(in srgb, var(--sns-danger) 14%, transparent); color: var(--sns-danger); }
 .small { margin: 6px 0 0; color: var(--sns-muted); font-size: 13px; line-height: 1.6; }
+output.small { display: block; }
 .small[data-tone="warning"] { color: var(--sns-warning); }
 .small[data-tone="error"] { color: var(--sns-danger); }
 .hint { margin: 8px 0 0; color: var(--sns-muted); font-size: 12.5px; line-height: 1.6; }
 
 /* つなぐ（8 つの札） */
+.stageCount { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; font-size: 15px; }
+.stageCount p { flex-basis: 100%; margin: 0; }
+.sentSummary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; font-size: 14px; }
+.sentSummary small { color: var(--sns-muted); font-size: 13px; }
 .providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .provider { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--sns-line); border-radius: 16px; background: var(--sns-panel); }
 .provider[data-state="connected"] { border-color: color-mix(in srgb, var(--sns-success) 45%, var(--sns-line)); }
 .provider[data-state="coming"] { background: transparent; }
-.provider .primary, .provider .waitButton { width: 100%; margin-top: auto; }
+.provider .primary { width: 100%; margin-top: auto; }
+.provider .sharePath { width: 100%; padding: 8px 12px; border-radius: 16px; font-size: 13px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
 .providerHead { display: flex; flex-direction: column; gap: 8px; }
 .providerIcon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--sns-soft); color: var(--sns-ink); }
 .provider[data-state="coming"] .providerIcon { background: var(--sns-raised); color: var(--sns-muted); }
@@ -125,9 +131,17 @@
 .template small { padding: 0 14px; color: var(--sns-muted); font-size: 12.5px; line-height: 1.55; }
 .templateArt { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 4px; background: var(--sns-soft); color: var(--sns-ink); }
 .templateArt[data-art="faq"], .templateArt[data-art="inbox"] { background: var(--sns-raised); }
-.templateArt[data-art="mention"], .templateArt[data-art="after-hours"] { background: color-mix(in srgb, var(--sns-soft) 55%, var(--sns-panel)); }
+.templateArt[data-art="comment-notify"], .templateArt[data-art="mention"], .templateArt[data-art="after-hours"] { background: color-mix(in srgb, var(--sns-soft) 55%, var(--sns-panel)); }
 .templateArt[data-art="blank"] { background: transparent; border-bottom: 1px dashed var(--sns-line); color: var(--sns-muted); }
 @media (prefers-reduced-motion: reduce) { .template { transition: none; } .template:hover:not(:disabled) { transform: none; } }
+
+/* 予約投稿 */
+.template[data-noah-sns-post-card="waiting"] { cursor: default; }
+.template[data-noah-sns-post-card="waiting"]:hover { transform: none; box-shadow: none; }
+.card h3, .postsHead { margin: 0; font-size: 16px; }
+.postsHead { margin: 20px 0 10px; }
+.focusHead:focus { outline: none; }
+.focusHead:focus-visible { outline: 2px solid var(--sns-link); outline-offset: 4px; border-radius: 4px; }
 
 /* ルールの一覧 */
 .rules { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }

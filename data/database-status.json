@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 397,
+    "tableCount": 398,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 320,
+    "tableCount": 321,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -228,6 +228,7 @@
       "noah_sns_accounts",
       "noah_sns_events",
       "noah_sns_model_usage",
+      "noah_sns_posts",
       "noah_sns_provider_quota",
       "noah_sns_rules",
       "noah_sns_x_opt_outs",
@@ -347,8 +348,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 101,
-    "latestMigration": "0124_noah_gene_permissions.sql",
+    "migrationCount": 102,
+    "latestMigration": "0125_noah_sns_posts.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -564,6 +565,7 @@
           "noah_sns_accounts",
           "noah_sns_events",
           "noah_sns_model_usage",
+          "noah_sns_posts",
           "noah_sns_provider_quota",
           "noah_sns_rules",
           "noah_sns_x_opt_outs",
@@ -655,7 +657,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 239
+        "tableCount": 240
       },
       {
         "id": "marketplace",
@@ -937,6 +939,7 @@
         "noah_sns_accounts",
         "noah_sns_events",
         "noah_sns_model_usage",
+        "noah_sns_posts",
         "noah_sns_provider_quota",
         "noah_sns_rules",
         "noah_sns_x_opt_outs",
@@ -1050,8 +1053,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0124_noah_gene_permissions.sql",
-      "tableCount": 320,
+      "expectedAppliedThrough": "0125_noah_sns_posts.sql",
+      "tableCount": 321,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

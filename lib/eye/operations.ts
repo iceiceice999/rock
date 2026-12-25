@@ -6,6 +6,7 @@ import { connectRevenue } from '../eve-revenue-connect.ts';
 import type { NoahAutomationSwitch } from '../noah-automation-status.ts';
 import type { NoahShelfAgentView, NoahShelfView } from '../noah-operator-desk.ts';
 import { eyeNeedText, type EyeNeedReport } from '../noah-eye-need.ts';
+import { snsApplicationStatus } from '../noah-sns-application.ts';
 
 type Status = {
   ownerScope: string;
@@ -115,13 +116,35 @@ export function showOperations(container: HTMLElement, changed?: () => void) {
   const refresh = button('更新', () => { changed?.(); void run('status'); });
   const info = node('div', '', 'op-info'),
     results = node('div', '', 'op-results');
-  for (const part of [info, actions, links, results])
+  // SNS の申請の束。運営者だと確かめた後にだけ中身を入れる。押す所は、全部そろった時の 1 つだけ。
+  const application = node('div', '', 'op-application');
+  for (const part of [info, actions, links, results, application])
     container.appendChild(part);
+  function showApplication() {
+    const status = snsApplicationStatus();
+    const parts = [node('h2', 'SNS の申請の束')];
+    if (status.action) {
+      const open = document.createElement('a');
+      open.className = 'btn';
+      open.href = status.action.href;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      open.textContent = status.action.label;
+      parts.push(node('p', '全部そろいました。押すと束が開きます。送信は、各社の画面で本人が行います。'), open);
+    } else {
+      parts.push(node('p', '足りない物　' + status.missing + '件　期限（候補）　' + status.due));
+      for (const group of status.groups)
+        parts.push(node('p', group.name + '　' + group.missing.length + '件\n' + group.missing.join('、')));
+      parts.push(node('p', '会社ごとの項目が足りない理由　' + status.reasons.map(([reason, count]) => reason + ' ' + count + '件').join('、')));
+    }
+    application.replaceChildren(...parts);
+  }
   async function run(action: 'start' | 'stop' | 'status', priority?: string, planOnly = false) {
     needsLine = false;
     actions.replaceChildren();
     results.replaceChildren();
     info.replaceChildren();
+    application.replaceChildren();
     note.textContent =
       action === 'start'
         ? '専用Agentを接続しています…'
@@ -131,6 +154,7 @@ export function showOperations(container: HTMLElement, changed?: () => void) {
     try {
       let state = await request<Status>(path);
       scope = state.ownerScope;
+      showApplication();
       if (action === 'start' && !state.running) {
         if (state.ready === false)
           throw Error('登録情報でスキルと再利用の設定を確認してください。');
