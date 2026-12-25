@@ -4,7 +4,8 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-20",
   "compatibility_flags": ["nodejs_compat"],
-  "triggers": { "crons": ["15 0 * * *"] },
+  // 1 つ目: 毎日の月締めと集金。2 つ目: 作者への送金（1 時間ごと。寄港日の中だけ動き、外では読むだけで戻る。lib/sky-linux-billing.ts の LINUX_PAYOUT_CRON と同じ文字）。
+  "triggers": { "crons": ["15 0 * * *", "45 * * * *"] },
   "vars": {
     "SKY_LINUX_SERVICE_ENABLED": "false",
     "SKY_LINUX_BILLING_ENABLED": "false",

@@ -1135,3 +1135,261 @@ void test('attempt2: negative reviews do not prevent stop, late CPU-once or owne
     assert.equal(await f.store.access('foreign', f.stamp), null);
   });
 });
+
+// ---- 作者の分にかける会社の取り分（審議の記録 noah-fees の R-noah-fees-01、W-noah-fees-2 の条件 1・2・4）----
+// 利用者が作った Agent は 0%。Agent でない Tool は 10%。この決まりの前に終わった仕事は、前のまま 10%（さかのぼらない）。
+// 種類は、保存の側が Noah の記録から読んで渡す（出品者が書けない印）。受けた時に、率を仕事に写す。
+
+import { linuxInvoiceHeld, linuxPackageKindKey, linuxTransferMinor, LINUX_ZERO_TAKE_STOP_TEXT, SKY_LINUX_FEE_RULE } from '../lib/sky-linux-service.ts';
+import { requireLinuxStripeCollectable } from '../lib/sky-linux-billing.ts';
+import { skyPackageKind } from '../lib/sky-package-kind.ts';
+
+const KIND_AGENT = { kind: 'agent', basis: 'noah_public_record' };
+const KIND_TOOL = { kind: 'tool', basis: 'no_noah_record' };
+const KIND_UNREADABLE = { kind: null, reason: 'noah_record_mismatch' };
+const kindsOf = (listing, answer) => ({ [linuxPackageKindKey(listing)]: answer });
+const LEGACY_ALLOCATION = { creatorId: 'creator', grossMinor: 100, commissionMinor: 10, payableMinor: 90,
+  transferRef: null, transferRequestedAt: null, recoveryRequired: false };
+
+/**
+ * 仕事を 1 つ受けて、結果まで進める。kinds を渡した時は、保存の側と同じ道（率を写す）。
+ * 利用者の Agent（0%）の仕事は、今は入口で断る。だから、断る前に受けた仕事の保存の形（写した率つき）を、ここで作る。
+ */
+async function feeJob(w, listing, kinds, { finish = true } = {}) {
+  const id = randomUUID();
+  const before = kinds?.[linuxPackageKindKey(listing)]?.kind === 'agent';
+  w = await linuxCommand(w, { action: 'run', listingId: listing.id, requestId: id, input: 'A short plan',
+    maximumMinor: 110, cpuLimitMs: 1000, accepted: true }, [listing], now, before ? undefined : kinds);
+  if (before) w.jobs.find((job) => job.id === id).take = { ...KIND_AGENT, bps: 0 };
+  w = await linuxCommand(w, { action: 'claim', jobId: id, claimId: 'worker-claim' }, [listing], now);
+  if (!finish) return { w, id };
+  const j = w.jobs.find((job) => job.id === id);
+  w = await applyLinuxEvent(w, event(w, 'result', { jobId: id, claimId: j.claimId, contractDigest: w.contractDigest,
+    listingDigest: listing.digest, inputSha256: j.inputSha256, outcome: 'succeeded', meter: 'linux-wait4-child-cpu/1',
+    cpuMs: 500, durationMs: 800, text: 'A result from a trusted worker' }), now);
+  return { w, id };
+}
+const closeOctober = (w, listing, kinds) => linuxCommand(w, { action: 'close-month', period: '2026-10' }, [listing], end, kinds);
+
+void test('fees-2: a job that finished before the change closes at the same amounts as before, even when the package is now known as a user Agent', async () => {
+  const { w: base, listing } = await setup();
+  const { w, id } = await feeJob(base, listing);
+  const job = w.jobs.find((j) => j.id === id);
+  assert.equal(job.feeRule, SKY_LINUX_FEE_RULE);
+  // この決まりの前に終わった仕事の保存の形（印も、写した率も無い）。
+  delete job.feeRule;
+  assert.equal(job.take, undefined);
+  for (const kinds of [undefined, kindsOf(listing, KIND_AGENT), kindsOf(listing, KIND_TOOL), kindsOf(listing, KIND_UNREADABLE), {}]) {
+    const closed = await closeOctober(w, listing, kinds);
+    assert.deepEqual(closed.invoices[0].allocations, [LEGACY_ALLOCATION]);
+    const invoice = closed.invoices[0];
+    assert.equal(invoice.authorMinor, 100);
+    assert.equal(invoice.amountMinor, invoice.baseMinor + invoice.computeMinor + 100);
+  }
+});
+
+void test('fees-2: a job accepted after the change copies the decided rate; a user Agent is 0%, a Tool stays 10%, and the customer pays the same', async () => {
+  const { w: base, listing } = await setup();
+  const agent = await feeJob(base, listing, kindsOf(listing, KIND_AGENT));
+  assert.deepEqual(agent.w.jobs[0].take, { kind: 'agent', basis: 'noah_public_record', bps: 0 });
+  const tool = await feeJob(base, listing, kindsOf(listing, KIND_TOOL));
+  assert.deepEqual(tool.w.jobs[0].take, { kind: 'tool', basis: 'no_noah_record', bps: 1_000 });
+
+  const agentClosed = await closeOctober(agent.w, listing, {});
+  assert.deepEqual(agentClosed.invoices[0].allocations, [{ ...LEGACY_ALLOCATION, commissionMinor: 0, payableMinor: 100, zeroTakeMinor: 100 }]);
+  const toolClosed = await closeOctober(tool.w, listing, {});
+  assert.deepEqual(toolClosed.invoices[0].allocations, [LEGACY_ALLOCATION], 'Tool は、前と同じ形・同じ額');
+  // 使った人が払う額は、種類で変わらない。
+  assert.equal(agentClosed.invoices[0].amountMinor, toolClosed.invoices[0].amountMinor);
+  // 写した率は、後から種類の答えが変わっても、変わらない（出品者が何かを書き替えても同じ）。
+  assert.deepEqual((await closeOctober(agent.w, listing, kindsOf(listing, KIND_TOOL))).invoices[0].allocations, agentClosed.invoices[0].allocations);
+  assert.deepEqual((await closeOctober(tool.w, listing, kindsOf(listing, KIND_AGENT))).invoices[0].allocations, [LEGACY_ALLOCATION]);
+  assert.deepEqual((await closeOctober(agent.w, listing, kindsOf(listing, KIND_UNREADABLE))).invoices[0].allocations, agentClosed.invoices[0].allocations);
+  // 同じ仕事をもう一度送っても、率を決め直さない。同じ月をもう一度締めても、請求書は 1 つ。
+  const again = await linuxCommand(agent.w, { action: 'run', listingId: listing.id, requestId: agent.id, input: 'A short plan',
+    maximumMinor: 110, cpuLimitMs: 1000, accepted: true }, [listing], now, kindsOf(listing, KIND_TOOL));
+  assert.deepEqual(again.jobs[0].take, { kind: 'agent', basis: 'noah_public_record', bps: 0 });
+  const twice = await closeOctober(agentClosed, listing, kindsOf(listing, KIND_TOOL));
+  assert.equal(JSON.stringify(twice), JSON.stringify(agentClosed));
+  // 写した率が、決めた 2 つの率のどちらでもない時は、月締めを止める。
+  const broken = structuredClone(agent.w);
+  broken.jobs[0].take.bps = 500;
+  await assert.rejects(closeOctober(broken, listing, {}), /写した率を確かめられません/u);
+});
+
+void test('fees-2: one creator with an Agent job and a Tool job in the same month: 10% only on the Tool part, and the Stripe transfer excludes the 0% part', async () => {
+  const { w: base, listing } = await setup();
+  let w = (await feeJob(base, listing, kindsOf(listing, KIND_AGENT))).w;
+  w = (await feeJob(w, listing, kindsOf(listing, KIND_TOOL))).w;
+  w = (await feeJob(w, listing, kindsOf(listing, KIND_TOOL))).w;
+  const closed = await closeOctober(w, listing, {});
+  const [allocation] = closed.invoices[0].allocations;
+  assert.deepEqual(allocation, { ...LEGACY_ALLOCATION, grossMinor: 300, commissionMinor: 20, payableMinor: 280, zeroTakeMinor: 100 });
+  // 作者の受け取り + 会社の取り分 = 作者の分。1 も消えない。
+  assert.equal(allocation.payableMinor + allocation.commissionMinor, closed.invoices[0].authorMinor);
+  assert.equal(linuxTransferMinor(allocation), 180);
+  assert.equal(linuxTransferMinor(LEGACY_ALLOCATION), 90, '前の請求書は、前と同じ額を送る');
+  for (const bad of [{ payableMinor: 10, zeroTakeMinor: 11 }, { payableMinor: 10, zeroTakeMinor: -1 }, { payableMinor: 1.5 }])
+    assert.throws(() => linuxTransferMinor(bad), /精算の額を確かめられません/u);
+  // 送金の記録は、0% の分を除いた額だけを受け付ける。
+  let paid = await applyLinuxEvent(closed, event(closed, 'payment', { invoiceId: closed.invoices[0].id, sequence: 1,
+    amountMinor: closed.invoices[0].amountMinor, currency: 'USD', state: 'paid', paymentRef: 'ch_paid' }, end), end);
+  const request = (amountMinor) => event(paid, 'transfer', { state: 'requested', invoiceId: closed.invoices[0].id,
+    creatorId: 'creator', amountMinor, currency: 'USD', paymentRef: 'ch_paid' }, end);
+  for (const amountMinor of [280, 300, 100]) await assert.rejects(applyLinuxEvent(paid, request(amountMinor), end), /送金が一致しません/u);
+  const first = request(180);
+  paid = await applyLinuxEvent(paid, first, end);
+  assert.equal(paid.invoices[0].allocations[0].transferRequestId, first.id);
+  // 2 つ目の頼みは受け付けるが、印を付けた出来事の番号は、最初の 1 つのまま。
+  const second = request(180);
+  paid = await applyLinuxEvent(paid, second, end + 1);
+  assert.deepEqual([paid.invoices[0].allocations[0].transferRequestId, paid.invoices[0].allocations[0].transferRequestedAt], [first.id, end]);
+});
+
+void test('fees-2: an allocation that is only the 0% part is never sent on the Stripe transfer path', async () => {
+  const { w: base, listing } = await setup();
+  const { w } = await feeJob(base, listing, kindsOf(listing, KIND_AGENT));
+  const closed = await closeOctober(w, listing, {});
+  assert.equal(linuxTransferMinor(closed.invoices[0].allocations[0]), 0);
+  const paid = await applyLinuxEvent(closed, event(closed, 'payment', { invoiceId: closed.invoices[0].id, sequence: 1,
+    amountMinor: closed.invoices[0].amountMinor, currency: 'USD', state: 'paid', paymentRef: 'ch_paid' }, end), end);
+  for (const amountMinor of [0, 100]) for (const state of ['requested', undefined])
+    await assert.rejects(applyLinuxEvent(paid, event(paid, 'transfer', { ...(state ? { state } : { transferRef: 'tr_x' }),
+      invoiceId: closed.invoices[0].id, creatorId: 'creator', amountMinor, currency: 'USD', paymentRef: 'ch_paid' }, end), end), /送金が一致しません/u);
+});
+
+void test('fees-2: a job accepted before the change that finishes after it is rated by the Noah record at close; an unreadable mark stops the close with the reason', async () => {
+  const { w: base, listing } = await setup();
+  // 受けたのは前（率を写していない）。終わったのは後（印が付く）。
+  const { w } = await feeJob(base, listing);
+  assert.deepEqual([w.jobs[0].take, w.jobs[0].feeRule], [undefined, SKY_LINUX_FEE_RULE]);
+  assert.deepEqual((await closeOctober(w, listing, kindsOf(listing, KIND_AGENT))).invoices[0].allocations,
+    [{ ...LEGACY_ALLOCATION, commissionMinor: 0, payableMinor: 100, zeroTakeMinor: 100 }]);
+  assert.deepEqual((await closeOctober(w, listing, kindsOf(listing, KIND_TOOL))).invoices[0].allocations, [LEGACY_ALLOCATION]);
+  for (const kinds of [kindsOf(listing, KIND_UNREADABLE), {}]) {
+    await assert.rejects(closeOctober(w, listing, kinds), /AgentかToolかを、Noahの記録で確かめられません/u);
+  }
+  assert.equal(w.invoices.length, 0, '率を決めずに止める。請求書は作らない');
+  // 作者の分が 0 の仕事（止めた仕事）は、種類が読めなくても、月締めを止めない。
+  const stopped = structuredClone(w);
+  stopped.jobs[0].authorMinor = 0;
+  assert.deepEqual((await closeOctober(stopped, listing, {})).invoices[0].allocations, []);
+});
+
+void test('fees-2: when the mark cannot be read, a job with an author fee is not accepted and nothing is written; a job without an author fee needs no rate', async () => {
+  const { w: base, listing } = await setup();
+  const command = { action: 'run', listingId: listing.id, requestId: randomUUID(), input: 'A short plan', maximumMinor: 110, cpuLimitMs: 1000, accepted: true };
+  for (const kinds of [kindsOf(listing, KIND_UNREADABLE), {}])
+    await assert.rejects(linuxCommand(base, command, [listing], now, kinds), (error) => error.status === 409 && /確かめられません/u.test(error.message));
+  assert.equal(base.jobs.length, 0);
+  const free = await makeLinuxListing({ id: 'creator.free.v1', packageKey: listing.packageKey, packageSha256: listing.packageSha256,
+    creatorId: 'creator', model, agent: { name: 'Free', instructions: 'Write a plan', modelId: model.id }, authorFeeMinor: 0 });
+  let w = await linuxCommand(base, { action: 'add', listingId: free.id }, [free], now);
+  w = await linuxCommand(w, { ...command, listingId: free.id }, [free], now, kindsOf(free, KIND_UNREADABLE));
+  assert.equal(w.jobs.length, 1);
+  assert.equal(w.jobs[0].take, undefined);
+});
+
+/** Noah の登録の表（この試験の DB は古い版の写しなので、要る列だけ作る）。 */
+function noahUploads(db) {
+  db.sqlite.exec('CREATE TABLE IF NOT EXISTS noah_agent_uploads (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, manifest_sha256 TEXT NOT NULL, source_sha256 TEXT, deleted_at INTEGER)');
+}
+const feeArtifact = (uploadId) => ({ schema: 'noah-source/1', uploadId, uploadManifestSha256: 'c'.repeat(64),
+  sha256: 'd'.repeat(64), originalSha256: 'd'.repeat(64), name: 'agent.zip', bytes: 1234 });
+
+void test('fees-2 (saved path): the store reads the kind from the Noah record, not from anything the seller can write, and copies the rate onto the job', async (t) => {
+  const stored = (f) => JSON.parse(f.db.sqlite.prepare('SELECT manifest FROM sky_tool_packages WHERE package_key=?').get(f.listing.packageKey).manifest);
+  const rewrite = (f, mutate) => { const manifest = stored(f); mutate(manifest);
+    f.db.sqlite.prepare('UPDATE sky_tool_packages SET manifest=? WHERE package_key=?').run(JSON.stringify(manifest), f.listing.packageKey); };
+  await t.test('a Tool stays a Tool at 10% whatever name, summary or other tags say', async (child) => {
+    const f = await runtimeAuthorityFixture(child);
+    rewrite(f, (m) => { m.fund = { categories: ['agent-tools'], tags: ['free', '0%'] }; m.name = 'Agent'; m.summary = 'This is an agent'; });
+    const saved = await f.store.command('buyer', 0, f.command, f.stamp);
+    assert.deepEqual(saved.payload.jobs[0].take, { kind: 'tool', basis: 'no_noah_record', bps: 1_000 });
+  });
+  await t.test('a package whose pinned source matches the Noah registration is a user Agent at 0%, also after the registration was removed', async (child) => {
+    const f = await runtimeAuthorityFixture(child);
+    noahUploads(f.db);
+    const uploadId = randomUUID();
+    rewrite(f, (m) => { m.source.artifact = feeArtifact(uploadId); });
+    f.db.sqlite.prepare('INSERT INTO noah_agent_uploads VALUES (?,?,?,?,?)').run(uploadId, 'creator', 'c'.repeat(64), 'd'.repeat(64), f.stamp);
+    assert.deepEqual(await skyPackageKind(f.db, f.listing.packageKey, f.listing.packageSha256), KIND_AGENT);
+    // 0% の Agent の有料の仕事は、受ける時に断る。何も書かない。
+    const saved = f.db.sqlite.prepare('SELECT revision, payload FROM sky_linux_service_documents WHERE id=?').get(f.key);
+    for (let round = 0; round < 2; round += 1)
+      await assert.rejects(f.store.command('buyer', 0, f.command, f.stamp), (error) => error.status === 409 && error.message === LINUX_ZERO_TAKE_STOP_TEXT);
+    assert.deepEqual(f.db.sqlite.prepare('SELECT revision, payload FROM sky_linux_service_documents WHERE id=?').get(f.key), saved);
+    assert.equal(f.db.sqlite.prepare('SELECT count(*) n FROM work_jobs').get().n, 0);
+  });
+  for (const [name, arrange, reason] of [
+    ['a pinned source that the Noah registration does not confirm', (f) => { noahUploads(f.db); rewrite(f, (m) => { m.source.artifact = feeArtifact(randomUUID()); }); }, /Noahの登録の記録と合いません/u],
+    ['the Noah registration table cannot be read', (f) => rewrite(f, (m) => { m.source.artifact = feeArtifact(randomUUID()); }), /今は読めません/u],
+    ['the seller labels the package as an Agent but there is no Noah record', (f) => rewrite(f, (m) => { m.fund = { categories: ['agent', 'エージェント'], tags: ['agent', 'Agent', 'エージェント'] }; }), /先に、AgentをNoahに登録してください/u],
+    ['a Noah publication id without a pinned source', (f) => rewrite(f, (m) => { m.id = `dev.noah-0123456789abcdef.agent-${randomUUID()}`; }), /配布の固定版の記録がありません/u],
+  ]) await t.test('no rate is decided: ' + String(name), async (child) => {
+    const f = await runtimeAuthorityFixture(child);
+    arrange(f);
+    const before = f.db.sqlite.prepare('SELECT revision, payload FROM sky_linux_service_documents WHERE id=?').get(f.key);
+    await assert.rejects(f.store.command('buyer', 0, f.command, f.stamp), reason);
+    assert.deepEqual(f.db.sqlite.prepare('SELECT revision, payload FROM sky_linux_service_documents WHERE id=?').get(f.key), before);
+    assert.equal(f.db.sqlite.prepare('SELECT count(*) n FROM work_jobs').get().n, 0);
+  });
+});
+
+// ---- 見直しで見つかった、払えない請求書（保留は、入口で。W-noah-fees-2 の条件 2）----
+
+void test('fees-2: a paid job of a user Agent is refused at the entrance; a free Agent and a Tool are accepted as before; a job already accepted is not refused again', async () => {
+  const { w: base, listing } = await setup();
+  const command = { action: 'run', listingId: listing.id, requestId: randomUUID(), input: 'A short plan', maximumMinor: 110, cpuLimitMs: 1000, accepted: true };
+  await assert.rejects(linuxCommand(base, command, [listing], now, kindsOf(listing, KIND_AGENT)),
+    (error) => error.status === 409 && error.message === LINUX_ZERO_TAKE_STOP_TEXT);
+  assert.equal(base.jobs.length, 0);
+  assert.equal((await linuxCommand(base, command, [listing], now, kindsOf(listing, KIND_TOOL))).jobs.length, 1);
+  const free = await makeLinuxListing({ id: 'creator.freeagent.v1', packageKey: listing.packageKey, packageSha256: listing.packageSha256,
+    creatorId: 'creator', model, agent: { name: 'Free', instructions: 'Write a plan', modelId: model.id }, authorFeeMinor: 0 });
+  let w = await linuxCommand(base, { action: 'add', listingId: free.id }, [free], now);
+  w = await linuxCommand(w, { ...command, listingId: free.id }, [free], now, kindsOf(free, KIND_AGENT));
+  assert.deepEqual(w.jobs[0].take, { ...KIND_AGENT, bps: 0 });
+  // 断る前に受けた仕事と同じ番号の頼みは、断らずに、今までどおり同じ 1 件。
+  const old = await feeJob(base, listing, kindsOf(listing, KIND_AGENT), { finish: false });
+  const again = await linuxCommand(old.w, { ...command, requestId: old.id }, [listing], now, kindsOf(listing, KIND_AGENT));
+  assert.equal(JSON.stringify(again), JSON.stringify(old.w));
+});
+
+/** 10 月に、断る前に受けた 0% の Agent の仕事が 1 つある契約。10 月の請求書は保留。利用権は、at まで続く。 */
+async function heldOctober(at) {
+  const { w: base, listing } = await setup();
+  const { w: used } = await feeJob(base, listing, kindsOf(listing, KIND_AGENT));
+  const w = await closeOctober(used, listing, {});
+  w.issuer = { ...w.issuer, state: 'active', validUntil: at + 86_400_000 };
+  return { w, listing, october: w.invoices[0] };
+}
+
+void test('fees-2: a held invoice is not counted as unpaid after its due date; an ordinary open invoice still stops new work', async () => {
+  const { w, october, listing } = await heldOctober(Date.UTC(2026, 10, 20));
+  const late = october.dueAt + 60_000;
+  assert.equal(october.collectionHold, 'zero_take');
+  assert.equal(linuxInvoiceHeld(october), true);
+  assert.deepEqual([linuxAccess(w, late).canExecute, linuxAccess(w, late).reason], [true, null]);
+  const command = { action: 'run', listingId: listing.id, requestId: randomUUID(), input: 'again', maximumMinor: 110, cpuLimitMs: 1000, accepted: true };
+  assert.equal((await linuxCommand(w, command, [listing], late, kindsOf(listing, KIND_TOOL))).jobs.length, 2);
+  // 返金・異議になった請求書は、印があっても、未払いのまま数える。
+  const reversed = structuredClone(w);
+  reversed.invoices[0].state = 'reversed';
+  assert.equal(linuxAccess(reversed, late).reason, 'payment_required');
+  // Tool だけの請求書は、今までどおり、期限の後に止まる。
+  const { w: toolBase, listing: toolListing } = await setup();
+  const tool = await closeOctober((await feeJob(toolBase, toolListing, kindsOf(toolListing, KIND_TOOL))).w, toolListing, {});
+  tool.issuer = w.issuer;
+  assert.equal('collectionHold' in tool.invoices[0], false);
+  assert.equal(linuxInvoiceHeld(tool.invoices[0]), false);
+  assert.equal(linuxAccess(tool, tool.invoices[0].dueAt - 1).canExecute, true);
+  assert.equal(linuxAccess(tool, late).reason, 'payment_required');
+  // 後から 0% の分の集金の道ができても、印が残っている間は、集金しない（運営が 1 つずつ解く）。
+  requireLinuxStripeCollectable(tool.invoices[0]);
+  // 精算の欄が無い請求書は、保留に数えず、集金もしない。
+  const { allocations: _removed, ...broken } = tool.invoices[0];
+  assert.equal(linuxInvoiceHeld(broken), false);
+  assert.throws(() => requireLinuxStripeCollectable(broken), (error) => error.status === 409);
+  assert.throws(() => requireLinuxStripeCollectable({ ...tool.invoices[0], collectionHold: 'zero_take' }), (error) => error.status === 409);
+});

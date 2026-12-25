@@ -2,6 +2,8 @@ import { stripeRequest } from '../shared/stripe.mjs';
 import { sha256Hex } from './rockstar-entitlement-claim.ts';
 import {
   LinuxServiceError,
+  linuxInvoiceHeld,
+  linuxTransferMinor,
   parseLinuxTerms,
   type LinuxTerms,
   type LinuxWorkspace,
@@ -39,10 +41,48 @@ export type LinuxBillingConfig = {
 const check = (condition: unknown, message: string) => {
   if (!condition) throw new LinuxServiceError(message);
 };
+/**
+ * 会社からお金を出してよいかを答える口（R-noah-port-day-03、W-noah-port-day-8）。よければ null、だめなら断る文と番号。
+ * 形は lib/noah-port-day.ts の keptClosedReason と同じ（書かない読み方）。入口（lib/sky-linux-payment-handler.ts）が、寄港日の口を渡す。
+ */
+export type LinuxPayoutGuard = (now: number) => Promise<{ message: string; status: number } | null>;
+/** 寄港日の外で送金を断る時の文の頭。 */
+export const LINUX_PAYOUT_PORT_DAY_TEXT = '作者への送金は、寄港日に出します。';
+/**
+ * 前の送金の頼みの結果が分からない時、提供元に「無い」と確かめた後でも、この時間が過ぎるまでは、もう一度頼まない
+ * （前の頼みが、まだ動いている事があるため）。候補の数。
+ */
+export const LINUX_TRANSFER_RETRY_AFTER_MS = 10 * 60_000;
+/** 寄港日の残りがこれより短い時は、新しい頼みの印を付けない（印を付けた直後に閉じて、送れない印だけが残るのを避けるため）。候補の数。 */
+export const LINUX_PAYOUT_LAST_CALL_MS = 10 * 60_000;
+/** 送金の合図（1 時間ごと）。services/sky-linux-service/wrangler.example.jsonc の crons と同じ文字にする。候補の数。 */
+export const LINUX_PAYOUT_CRON = '45 * * * *';
+/** 寄港日の中の、送金の 1 回の回に使う時間の上限。残りは、次の合図（1 時間後）が続きから回す。候補の数。 */
+export const LINUX_PAYOUT_RUN_MS = 10 * 60_000;
+/** 送金の 1 回の回で、選ぶ請求書の最大の数。候補の数。 */
+export const LINUX_PAYOUT_RUN_INVOICES = 2_000;
+/**
+ * この請求書を、Stripe で集金してよいか確かめる（R-noah-fees-01・R-noah-payments-03、W-noah-fees-2 の条件 2）。
+ * 会社の取り分が 0% の分（利用者が作った Agent の分）を Stripe で集めると、その分の決済の実費を会社が払う形になる。
+ * だから、その分がある請求書は、集金の頼みの印も付けず、提供元へ何も送らずに止める。請求書は、未入金のまま残る（利用者は止めない）。
+ * 仕事を受ける時に断る（lib/sky-linux-service.ts）ので、ここに来るのは、断る前に受けた仕事の請求書だけ。
+ */
+export function requireLinuxStripeCollectable(i: Pick<LinuxInvoice, 'collectionHold' | 'allocations'>) {
+  if (!Array.isArray(i.allocations))
+    throw new LinuxServiceError('請求書の精算を確かめられません。', 409);
+  if (linuxInvoiceHeld(i))
+    throw new LinuxServiceError(
+      'この請求書には、利用者が作ったAgentの利用料があります。会社の手数料は0%で、決済の会社の実費は受け取る側が持つ決まりのため、この決済（Stripe）では集金できません。請求を保留しています。',
+      409,
+    );
+}
+/** 提供元へ送金を聞きに行く時に読む、最大のページ数（1 ページ 100 件）。超えたら、止めて人が照合する。 */
+const TRANSFER_LOOKUP_PAGES = 10;
 /** Reuses the canonical Stripe transport. No amount, customer or recipient comes from the browser. */
 export function linuxStripeBilling(
   config: LinuxBillingConfig,
   fetcher: typeof fetch = fetch,
+  payoutGuard?: LinuxPayoutGuard,
 ) {
   const call = (
     path: string,
@@ -91,10 +131,128 @@ export function linuxStripeBilling(
     kind,
     payload,
   });
+  /** 会社からお金を出すのは、寄港日の中だけ（R-noah-port-day-03）。提供元へ送金を頼む前に、毎回確かめる。 */
+  async function requirePayoutOpen() {
+    const closed = payoutGuard ? await payoutGuard(Date.now()) : null;
+    if (closed) throw new LinuxServiceError(closed.message, closed.status);
+  }
+  /** 送ってよい作者の分と、送る額（会社の取り分が 0% の分を除いた額。この決まりの前の請求書では、payableMinor と同じ）。提供元へは、つながない。 */
+  function payable(i: LinuxInvoice, creatorId: string, accountId: string) {
+    const allocation = i.allocations.find((a) => a.creatorId === creatorId);
+    const sendMinor = allocation ? linuxTransferMinor(allocation) : 0;
+    check(
+      allocation &&
+        allocation.payableMinor > 0 &&
+        sendMinor > 0 &&
+        sendMinor <= allocation.payableMinor &&
+        !allocation.transferRef &&
+        i.state === 'paid' &&
+        /^ch_[A-Za-z0-9]+$/.test(i.paymentRef ?? '') &&
+        /^acct_[A-Za-z0-9]+$/.test(accountId),
+      '入金済みの作者精算を選んでください。',
+    );
+    return { allocation: allocation!, sendMinor };
+  }
+  /** 頼みの印があり、前の冪等キーがまだ効いている間（20 時間）だけ、提供元へ頼んでよい。 */
+  function requireFreshRequest(allocation: LinuxInvoice['allocations'][number]) {
+    check(
+      allocation.transferRequestedAt &&
+        Date.now() - allocation.transferRequestedAt < 20 * 3600000,
+      '結果不明の古い送金は提供元で照合してください。',
+    );
+  }
+  /** 読むだけの確かめ: 入金が生きているか・作者の受取口座が有効か。頼みの印を付ける前に通す（W-noah-port-day-8）。 */
+  async function checkTransfer(i: LinuxInvoice, creatorId: string, accountId: string) {
+    payable(i, creatorId, accountId);
+    const charge = await call(`/v1/charges/${i.paymentRef}`, 'GET');
+    check(
+      charge.paid === true &&
+        charge.amount_refunded === 0 &&
+        charge.disputed === false &&
+        charge.currency === 'usd' &&
+        charge.livemode === (config.mode === 'live'),
+      '入金が返金・異議状態です。',
+    );
+    const accountUrl = new URL(
+      `https://api.stripe.com/v2/core/accounts/${accountId}`,
+    );
+    accountUrl.searchParams.set('include[0]', 'configuration.recipient');
+    const response = await fetcher(accountUrl.href, {
+      method: 'GET',
+      redirect: 'error',
+      headers: {
+        Authorization: `Bearer ${config.secretKey}`,
+        'Stripe-Version': '2026-08-26.dahlia',
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    const raw = await response.text();
+    check(
+      response.ok && raw.length <= 100000,
+      '作者の受取口座を確認できません。',
+    );
+    const account = JSON.parse(raw);
+    check(
+      account.id === accountId &&
+        account.configuration?.recipient?.capabilities?.stripe_balance
+          ?.stripe_transfers?.status === 'active',
+      '作者の受取能力が有効ではありません。',
+    );
+  }
+  /** 提供元へ、送金を頼む。頼みの印を付けた後にだけ呼ぶ。頼む直前に、寄港日をもう 1 回確かめる。 */
+  async function sendTransfer(
+    w: LinuxWorkspace,
+    i: LinuxInvoice,
+    creatorId: string,
+    accountId: string,
+  ) {
+    const { allocation, sendMinor } = payable(i, creatorId, accountId);
+    requireFreshRequest(allocation);
+    // 冪等キーは、請求書・作者・頼んだ寄港日の月で決まる。同じ寄港日の中の頼み直しは、同じキー。
+    const key = await sha256Hex(
+      `sky-linux-transfer:${config.mode}:${i.id}:${creatorId}` +
+        (allocation.transferKeyPeriod ? `:${allocation.transferKeyPeriod}` : ''),
+    );
+    await requirePayoutOpen();
+    const result = await call(
+      '/v1/transfers',
+      'POST',
+      {
+        amount: sendMinor,
+        currency: 'usd',
+        destination: accountId,
+        source_transaction: i.paymentRef,
+        transfer_group: `sky_linux_${w.id}`,
+        metadata: { sky_linux_invoice: i.id, creator_id: creatorId },
+      },
+      `sky-linux-transfer:${key}`,
+    );
+    check(
+      typeof result.id === 'string' &&
+        /^tr_[A-Za-z0-9]+$/.test(result.id) &&
+        result.amount === sendMinor &&
+        result.currency === 'usd' &&
+        result.destination === accountId &&
+        result.source_transaction === i.paymentRef &&
+        result.livemode === (config.mode === 'live'),
+      '作者送金の結果が一致しません。',
+    );
+    return event(w, 'transfer', {
+      invoiceId: i.id,
+      creatorId,
+      amountMinor: sendMinor,
+      currency: 'USD',
+      paymentRef: i.paymentRef,
+      transferRef: result.id,
+    });
+  }
   return {
+    checkTransfer,
+    sendTransfer,
     /** Durable collection binding must be committed before finalization/collection. */
     async prepare(w: LinuxWorkspace, i: LinuxInvoice) {
       check(i.state === 'open', '未入金の請求書を選んでください。');
+      requireLinuxStripeCollectable(i);
       if (i.providerInvoiceId) {
         const current = await verify(
           (await call(
@@ -172,6 +330,7 @@ export function linuxStripeBilling(
     },
     async finalize(w: LinuxWorkspace, i: LinuxInvoice) {
       check(i.providerInvoiceId, '請求書の保存を先に完了してください。');
+      requireLinuxStripeCollectable(i);
       const current = await verify(
         (await call(
           `/v1/invoices/${i.providerInvoiceId}`,
@@ -272,88 +431,78 @@ export function linuxStripeBilling(
       creatorId: string,
       accountId: string,
     ) {
+      // 印のある頼みを、もう一度頼む時の道。提供元へ何も送る前に、寄港日と印を確かめ、読むだけの確かめを通してから頼む。
+      await requirePayoutOpen();
+      requireFreshRequest(payable(i, creatorId, accountId).allocation);
+      await checkTransfer(i, creatorId, accountId);
+      return sendTransfer(w, i, creatorId, accountId);
+    },
+    /**
+     * 前の送金の頼みの結果が分からない時に、送り直さずに、提供元へ結果を聞きに行く（W-noah-port-day-8 のお金の条件）。
+     * この請求書・この作者の送金が、提供元に 1 件あれば、その記録を返す（新しい送金は作らない）。無ければ null。
+     * 2 件以上ある・額や宛先が違う・取り消されている・全部を読み切れない時は、止めて、人が照合する。
+     */
+    async findTransfer(
+      w: LinuxWorkspace,
+      i: LinuxInvoice,
+      creatorId: string,
+      accountId: string,
+    ) {
       const allocation = i.allocations.find((a) => a.creatorId === creatorId);
+      const sendMinor = allocation ? linuxTransferMinor(allocation) : 0;
       check(
         allocation &&
-          allocation.payableMinor > 0 &&
+          sendMinor > 0 &&
           !allocation.transferRef &&
-          i.state === 'paid' &&
+          // 入金が返金・異議になった後でも聞く（送った物があれば、記録して取り消すため）。聞くだけなので、寄港日も待たない。
+          (i.state === 'paid' || i.state === 'reversed') &&
           /^ch_[A-Za-z0-9]+$/.test(i.paymentRef ?? '') &&
           /^acct_[A-Za-z0-9]+$/.test(accountId),
         '入金済みの作者精算を選んでください。',
       );
-      check(
-        allocation?.transferRequestedAt &&
-          Date.now() - allocation.transferRequestedAt < 20 * 3600000,
-        '結果不明の古い送金は提供元で照合してください。',
-      );
-      const charge = await call(`/v1/charges/${i.paymentRef}`, 'GET');
-      check(
-        charge.paid === true &&
-          charge.amount_refunded === 0 &&
-          charge.disputed === false &&
-          charge.currency === 'usd' &&
-          charge.livemode === (config.mode === 'live'),
-        '入金が返金・異議状態です。',
-      );
-      const accountUrl = new URL(
-        `https://api.stripe.com/v2/core/accounts/${accountId}`,
-      );
-      accountUrl.searchParams.set('include[0]', 'configuration.recipient');
-      const response = await fetcher(accountUrl.href, {
-        method: 'GET',
-        redirect: 'error',
-        headers: {
-          Authorization: `Bearer ${config.secretKey}`,
-          'Stripe-Version': '2026-08-26.dahlia',
-        },
-        signal: AbortSignal.timeout(15000),
-      });
-      const raw = await response.text();
-      check(
-        response.ok && raw.length <= 100000,
-        '作者の受取口座を確認できません。',
-      );
-      const account = JSON.parse(raw);
-      check(
-        account.id === accountId &&
-          account.configuration?.recipient?.capabilities?.stripe_balance
-            ?.stripe_transfers?.status === 'active',
-        '作者の受取能力が有効ではありません。',
-      );
-      const key = await sha256Hex(
-        `sky-linux-transfer:${config.mode}:${i.id}:${creatorId}`,
-      );
-      const result = await call(
-        '/v1/transfers',
-        'POST',
-        {
-          amount: allocation!.payableMinor,
-          currency: 'usd',
-          destination: accountId,
-          source_transaction: i.paymentRef,
+      const matches: StripeObject[] = [];
+      let after: string | undefined;
+      for (let page = 0; ; page++) {
+        check(page < TRANSFER_LOOKUP_PAGES, '送金の記録が多く、結果を確かめ切れません。提供元で照合してください。');
+        const list = await call('/v1/transfers', 'GET', {
           transfer_group: `sky_linux_${w.id}`,
-          metadata: { sky_linux_invoice: i.id, creator_id: creatorId },
-        },
-        `sky-linux-transfer:${key}`,
-      );
+          limit: 100,
+          ...(after ? { starting_after: after } : {}),
+        });
+        const data = list.data;
+        check(Array.isArray(data) && typeof list.has_more === 'boolean', '送金の結果を確かめられません。');
+        const rows = data as StripeObject[];
+        for (const row of rows) {
+          const metadata = (row?.metadata ?? {}) as Record<string, unknown>;
+          if (metadata.sky_linux_invoice === i.id && metadata.creator_id === creatorId) matches.push(row);
+        }
+        if (!list.has_more) break;
+        const last = rows.at(-1)?.id;
+        check(typeof last === 'string' && /^tr_[A-Za-z0-9]+$/.test(last), '送金の結果を確かめられません。');
+        after = last as string;
+      }
+      if (!matches.length) return null;
+      const found = matches[0];
       check(
-        typeof result.id === 'string' &&
-          /^tr_[A-Za-z0-9]+$/.test(result.id) &&
-          result.amount === allocation!.payableMinor &&
-          result.currency === 'usd' &&
-          result.destination === accountId &&
-          result.source_transaction === i.paymentRef &&
-          result.livemode === (config.mode === 'live'),
-        '作者送金の結果が一致しません。',
+        matches.length === 1 &&
+          typeof found.id === 'string' &&
+          /^tr_[A-Za-z0-9]+$/.test(found.id) &&
+          found.amount === sendMinor &&
+          found.currency === 'usd' &&
+          found.destination === accountId &&
+          found.source_transaction === i.paymentRef &&
+          found.livemode === (config.mode === 'live') &&
+          found.reversed !== true &&
+          (found.amount_reversed === undefined || found.amount_reversed === 0),
+        '提供元にある作者送金が、精算と一致しません。提供元で照合してください。',
       );
       return event(w, 'transfer', {
         invoiceId: i.id,
         creatorId,
-        amountMinor: allocation!.payableMinor,
+        amountMinor: sendMinor,
         currency: 'USD',
         paymentRef: i.paymentRef,
-        transferRef: result.id,
+        transferRef: found.id,
       });
     },
     async reverse(w: LinuxWorkspace, i: LinuxInvoice, creatorId: string) {
@@ -362,14 +511,16 @@ export function linuxStripeBilling(
         i.state === 'reversed' && a?.transferRef && a.recoveryRequired,
         '取消対象の作者送金がありません。',
       );
+      // 取り消す額は、送った額（会社の取り分が 0% の分は、もともと送っていない）。
+      const sentMinor = linuxTransferMinor(a!);
       const result = await call(
         `/v1/transfers/${a!.transferRef}/reversals`,
         'POST',
-        { amount: a!.payableMinor },
+        { amount: sentMinor },
         `sky-linux-reversal:${await sha256Hex(i.id + ':' + creatorId)}`,
       );
       check(
-        result.amount === a!.payableMinor &&
+        result.amount === sentMinor &&
           result.transfer === a!.transferRef &&
           result.currency === 'usd',
         '作者送金の取消を確認できません。',
@@ -378,7 +529,7 @@ export function linuxStripeBilling(
         state: 'reversed',
         invoiceId: i.id,
         creatorId,
-        amountMinor: a!.payableMinor,
+        amountMinor: sentMinor,
         currency: 'USD',
         transferRef: a!.transferRef,
       });
