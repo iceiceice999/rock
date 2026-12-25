@@ -70,15 +70,20 @@ void test('Jev の検収を通らない版は、納めない。本人の一覧�
 void test('今ある Jev の式: 設計の合格の条件と、できた物を、機械で照らす。条件が無い・読めない時は、合格にしない', async () => {
   const jev = (acceptance) => noahAfterJev({ get: async (owner, id) => (owner === OWNER && id === AGENT ? { plan: acceptance === undefined ? {} : { acceptance } } : null) });
   const ask = (acceptance, text, owner = OWNER) => jev(acceptance)({ ownerId: owner, agentId: AGENT, source: SOURCE, order: 'coconala_100', version: 1, text });
-  assert.equal(await ask('「変更の一覧」を含む', '整えた表と、変更の一覧です。'), 'pass');
-  assert.equal(await ask('「変更の一覧」を含む', '整えた表です。'), 'fail');
-  assert.equal(await ask(['「変更の一覧」を含む', '200 文字以内'], '変更の一覧です。'), 'pass');
-  assert.equal(await ask(['「変更の一覧」を含む', '5 文字以内'], '変更の一覧です。'), 'fail');
+  const TWO = '「整えた表」と「変更の一覧」を含む';
+  assert.equal(await ask(TWO, '整えた表と、変更の一覧です。'), 'pass');
+  assert.equal(await ask(TWO, '整えた表です。'), 'fail');
+  assert.equal(await ask([TWO, '200 文字以内'], '整えた表と、変更の一覧です。'), 'pass');
+  assert.equal(await ask([TWO, '5 文字以内'], '整えた表と、変更の一覧です。'), 'fail');
+  // 語が 1 つだけの条件は、途中の物でも・別の依頼者の物でも通るので、合格にしない。同じ語の重なり・ほかの語の中に入っている語も、1 つと数える。
+  for (const weak of ['「表」を含む', ['「表」を含む', '200 文字以内'], ['「表」を含む', '「表」を含む'], '「表」と「整えた表」を含む']) {
+    for (const text of ['整えた表です。', '作業は途中ですが、表は後日お送りします。']) assert.equal(await ask(weak, text), 'unknown', `${String(weak)} / ${text}`);
+  }
   // 断りの短い返事は、語が入っていても合格にしない。
-  assert.equal(await ask('「変更の一覧」を含む', '変更の一覧は作れません。'), 'fail');
+  assert.equal(await ask(TWO, '整えた表と、変更の一覧は作れません。'), 'fail');
   // 機械で読めない条件・条件が無い設計・設計が無い Agent は、合格にしない（unknown）。
   for (const acceptance of ['依頼者が満足する', '3 品', '', undefined, 5, [1, 2]]) assert.equal(await ask(acceptance, '変更の一覧です。'), 'unknown', String(acceptance));
-  assert.equal(await ask('「変更の一覧」を含む', '変更の一覧です。', 'someone-else'), 'unknown');
+  assert.equal(await ask(TWO, '整えた表と、変更の一覧です。', 'someone-else'), 'unknown');
 });
 
 void test('ココナラの納品: 今の表と印では、Noah は送らない。検収を通った物だけが、本人が納める一覧に出る', async (t) => {

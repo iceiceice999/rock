@@ -6,7 +6,7 @@
  * - 納品の検収は、今ある Jev の式（lib/jev-trial.ts の jevTrialVerdict）で、設計の合格の条件と、できた物を照らす。条件を機械で読めない時は、合格にしない。
  */
 import { jevTrialNeeds, jevTrialVerdict } from './jev-trial.ts';
-import { afterDigester, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
+import { NOAH_AFTER_LIMITS, afterDigester, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
 import { createNoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from './noah-hands-executors.ts';
 import type { HandName } from './noah-hands.ts';
@@ -30,9 +30,17 @@ export const NOAH_AFTER_SENT_NOTICE = 'hands:sent';
 export const NOAH_AFTER_ACCEPTANCE_NOTICE = 'hands:acceptance';
 
 const acceptanceText = (raw: unknown): string => (typeof raw === 'string' ? raw : Array.isArray(raw) && raw.every((line) => typeof line === 'string') ? raw.join('。') : '');
-/** 設計の合格の条件を、納品の検収（下の noahAfterJev）が機械で読めるか。委任状の画面が、同意の前に見る。 */
-export const noahAfterAcceptanceReadable = (plan: Record<string, unknown> | undefined): boolean => jevTrialNeeds(acceptanceText(plan?.acceptance)) !== null;
-/** Jev の検収。設計の合格の条件（文か、文の並び）と、できた物を、機械で照らす。設計が無い・条件が無い・読めない時は unknown。 */
+/**
+ * 設計の合格の条件を、納品の検収（下の noahAfterJev）に使えるか。委任状の画面が、同意の前に見る。
+ * 機械で読めない条件と、語が 1 つだけの条件（「表」を含む、など。「表は後日お送りします」でも通る）は、使えない。ほかの語の中に入っている語は、数えない。
+ */
+export function noahAfterAcceptanceReadable(plan: Record<string, unknown> | undefined): boolean {
+  const needs = jevTrialNeeds(acceptanceText(plan?.acceptance));
+  if (!needs) return false;
+  const words = [...new Set(needs.flatMap((need) => (need.kind === 'include' ? [need.word] : [])))];
+  return words.filter((word) => !words.some((other) => other !== word && other.includes(word))).length >= NOAH_AFTER_LIMITS.acceptanceWords;
+}
+/** Jev の検収。設計の合格の条件（文か、文の並び）と、できた物を、機械で照らす。設計が無い・条件が無い・読めない・語が 1 つだけの時は unknown。 */
 export function noahAfterJev(agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> }): AfterJev {
   return async ({ ownerId, agentId, text }) => {
     const plan = (await agents.get(ownerId, agentId))?.plan;
