@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { instagramAdapter } from '../lib/noah-sns-instagram.ts';
+import { SNS_APPLICATION_BUNDLE, SNS_APPLICATION_DUE, SNS_APPLICATION_HREF, SNS_APPLICATION_ITEMS, snsApplicationStatus } from '../lib/noah-sns-application.ts';
 import { mailAdapter } from '../lib/noah-sns-mail.ts';
 import { slackAdapter } from '../lib/noah-sns-slack.ts';
 import { threadsAdapter } from '../lib/noah-sns-threads.ts';
@@ -80,4 +81,43 @@ void test('記録の欄: 日付のある行には記録の場所がある。7 �
     if (DATE.test(passed)) assert.match(applied, DATE, `${target}: 通った日だけは書けない`);
     if (DATE.test(applied)) assert.ok(place && place !== '—', `${target}: 記録の場所`);
   }
+});
+
+void test('eye に出す印が、文書の束と同じ（会社・項目・確かめた日・空の欄・提出の前に足りない物）', () => {
+  assert.deepEqual([...SNS_APPLICATION_ITEMS], ITEMS);
+  assert.deepEqual(SNS_APPLICATION_BUNDLE.companies.map(({ name }) => name), COMPANIES);
+  for (const { name, items } of SNS_APPLICATION_BUNDLE.companies) {
+    assert.equal(items.length, ITEMS.length, name);
+    for (const [index, item] of items.entries()) {
+      const heading = ITEMS[index], body = section(section(doc, '### 申請の束: ' + String(name)), `#### ${heading}`);
+      const date = body.match(/^公式の文書で確かめた日: (\S+?)(?:（.*）)?$/mu)[1];
+      assert.equal(item.checked, date === '未実施' ? null : date, `${name} / ${heading}: 確かめた日`);
+      assert.equal(item.blank === true, body.includes('（　　）'), `${name} / ${heading}: 本人が入れる欄`);
+    }
+  }
+  const before = section(doc, '### 提出の前に足りない物').split('\n').filter((line) => line.startsWith('- '));
+  assert.equal(SNS_APPLICATION_BUNDLE.before.length, before.length);
+  assert.ok(section(doc, '## 申請の束').includes(`そろえる期限は ${SNS_APPLICATION_DUE}（候補）`));
+});
+
+void test('そろう前は足りない物の名前と数だけ、そろったら本人が押す所が 1 つだけ', () => {
+  const now = snsApplicationStatus();
+  assert.equal(now.missing, now.groups.reduce((sum, group) => sum + group.missing.length, 0));
+  assert.equal(now.action === null, now.missing > 0);
+  const full = { companies: COMPANIES.map((name) => ({ name, items: ITEMS.map(() => ({ checked: '2026-01-01' })) })), before: [] };
+  assert.deepEqual(snsApplicationStatus(full).action, { label: 'そろった束を見て、申請を送信する', href: SNS_APPLICATION_HREF });
+  assert.deepEqual([snsApplicationStatus(full).missing, snsApplicationStatus(full).groups], [0, []]);
+  for (const lack of [{ checked: null }, { checked: '2026-01-01', blank: true }, { checked: '2026-01-01', unwritten: true }]) {
+    const one = structuredClone(full); one.companies[1].items[2] = lack;
+    const status = snsApplicationStatus(one);
+    assert.deepEqual([status.missing, status.groups, status.action], [1, [{ name: 'X', missing: ['プライバシーの説明'] }], null]);
+  }
+  assert.equal(snsApplicationStatus({ ...full, before: ['記録を消す操作'] }).action, null);
+  assert.equal(snsApplicationStatus({ companies: [], before: [] }).action, null, '空の束を、そろったと読まない');
+  // eye の区画: 押す所を作るのは 1 か所。申請を送る通信は持たない。未申請の物を済んだと書かない。
+  const eye = readFileSync(new URL('../lib/eye/operations.ts', import.meta.url), 'utf8');
+  const block = eye.slice(eye.indexOf('function showApplication()'), eye.indexOf('application.replaceChildren(...parts)'));
+  assert.equal(block.match(/createElement\('a'\)|button\(/gu)?.length, 1);
+  assert.doesNotMatch(block, /fetch\(|request[<(]/u);
+  for (const text of [block, readFileSync(new URL('../lib/noah-sns-application.ts', import.meta.url), 'utf8')]) assert.deepEqual(text.split('\n').filter((line) => CLAIM.test(line)), []);
 });
