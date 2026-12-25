@@ -13,6 +13,7 @@
 //                               測定の記録を、その月の台帳の行の exam へ写す
 //   close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--records-dir <dir>]
 //                               前の月の台帳から、次の月の台帳を作る（表 eve_step_shadow から書き出した行を読む）
+//        [--build-rows <file>]  Eve が作り終えた成績（表 eve_build_results から書き出した行）も数える
 //   影の計算のまとめは、審査者の口 GET /api/noah/step-shadow（task 247・PR #268）が同じ表を出す。
 //
 //   どの命令も --data-dir <dir> で、data/ の代わりの置き場を使える（試験用）。
@@ -26,7 +27,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readShelfLedger, shelfDigest, shelfDateJst, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
 import { readShelfExamSet, readShelfExamRecord, runShelfExam, EVE_SHELF_EXAM_RULES } from '../lib/eve-shelf-exam.ts';
-import { closeShelfMonth, shelfMonthSample } from '../lib/eve-shelf-month.ts';
+import { closeShelfMonth, shelfBuildSample, shelfMonthSample } from '../lib/eve-shelf-month.ts';
 import { eveCloudCostMilliYen } from '../lib/eve-step-shadow.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_YEN_PER_USD, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
@@ -41,7 +42,7 @@ const USAGE = `使い方: node --experimental-strip-types scripts/eve-shelf.mjs 
   digest --set <名前>
   exam --set <名前> --model <名前> --place <cloud|device> --base-url <URL> --out <file> [--api-key-env <環境変数の名前>] [--allow-remote] [--measured-on <YYYY-MM-DD>] [--input-usd-per-million <数> --output-usd-per-million <数>]
   apply --month <YYYY-MM> --record <file> [--record <file> …]
-  close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--records-dir <dir>]
+  close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--build-rows <file>] [--records-dir <dir>]
   （どの命令も --data-dir <dir> で data/ の代わりの置き場を使える）`;
 
 class UsageError extends Error {}
@@ -56,7 +57,7 @@ const OPTIONS = {
     'input-usd-per-million': { type: 'string' }, 'output-usd-per-million': { type: 'string' },
   },
   apply: { month: { type: 'string' }, record: { type: 'string', multiple: true } },
-  close: { from: { type: 'string' }, to: { type: 'string' }, 'shadow-rows': { type: 'string' }, 'records-dir': { type: 'string' } },
+  close: { from: { type: 'string' }, to: { type: 'string' }, 'shadow-rows': { type: 'string' }, 'build-rows': { type: 'string' }, 'records-dir': { type: 'string' } },
 };
 
 const need = (values, name) => {
@@ -90,10 +91,10 @@ async function loadAllSets(d) {
   for (const file of jsonFiles(d.exams)) out.push(await loadSet(d, file.slice(0, -5)));
   return out;
 }
-/** 表 eve_step_shadow から書き出した行。行の配列か、wrangler d1 execute --json の形（[{ "results": [行…] }]）。 */
-function loadShadowRows(path) {
+/** 表 eve_step_shadow・eve_build_results から書き出した行。行の配列か、wrangler d1 execute --json の形（[{ "results": [行…] }]）。 */
+function loadShadowRows(path, option = '--shadow-rows') {
   const value = readJson(path);
-  if (!Array.isArray(value)) throw new Stop('--shadow-rows の file は、行の配列か、wrangler d1 execute --json の形にしてください。');
+  if (!Array.isArray(value)) throw new Stop(option + ' の file は、行の配列か、wrangler d1 execute --json の形にしてください。');
   return value.flatMap((item) => (item && typeof item === 'object' && Array.isArray(item.results) ? item.results : [item]));
 }
 
@@ -237,7 +238,10 @@ async function close(d, values) {
   const rows = values['shadow-rows'] ? loadShadowRows(resolve(values['shadow-rows'])) : [];
   const samples = rows.map(shelfMonthSample).filter(Boolean);
   if (rows.length !== samples.length) console.error(`読めなかった行: ${rows.length - samples.length} 行（工程・モデル・実費の無い行と、形の合わない行）。`);
-  const next = closeShelfMonth({ previous, toMonth: to, examSets, records, samples });
+  const buildRows = values['build-rows'] ? loadShadowRows(resolve(values['build-rows']), '--build-rows') : [];
+  const builds = buildRows.map(shelfBuildSample).filter(Boolean);
+  if (buildRows.length !== builds.length) console.error(`数えなかった成績の行: ${buildRows.length - builds.length} 行（工程か実費の無い行・端末の行・形の合わない行）。`);
+  const next = closeShelfMonth({ previous, toMonth: to, examSets, records, samples: [...samples, ...builds] });
   writeJson(target, next);
   console.log(`${to}.json を作りました。lib/eve-shelf-current.ts の読み込みの一覧に 1 行足してください。`);
 }

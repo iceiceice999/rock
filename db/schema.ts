@@ -4694,6 +4694,30 @@ export const eveBuildEvents = sqliteTable('eve_build_events', {
   index('eve_build_events_design').on(t.designId, t.kind, t.at),
 ]);
 
+// Eve が作り終えた Agent の成績（W-company-role-4）。中身と人の番号は入れない。DDL は drizzle/0103_eve_build_results.sql。
+export const eveBuildResults = sqliteTable('eve_build_results', {
+  buildId: text('build_id').primaryKey().notNull(),
+  agentRef: text('agent_ref').notNull(),
+  stepRef: text('step_ref'),
+  modelRef: text('model_ref').notNull(),
+  place: text('place').notNull(),
+  passed: integer('passed').notNull(),
+  costMilliYen: integer('cost_milli_yen'),
+  durationMs: integer('duration_ms'),
+  recordedAt: integer('recorded_at').notNull(),
+}, t => [
+  index('eve_build_results_agent').on(t.agentRef, t.recordedAt),
+  index('eve_build_results_month').on(t.recordedAt, t.stepRef, t.modelRef),
+  check('eve_build_results_id', sql`length(${t.buildId}) = 36`),
+  check('eve_build_results_agent_ref', sql`length(${t.agentRef}) BETWEEN 3 AND 300`),
+  check('eve_build_results_step', sql`${t.stepRef} IS NULL OR length(${t.stepRef}) BETWEEN 1 AND 64`),
+  check('eve_build_results_model', sql`length(${t.modelRef}) BETWEEN 1 AND 200`),
+  check('eve_build_results_place', sql`${t.place} IN ('cloud', 'device')`),
+  check('eve_build_results_passed', sql`${t.passed} IN (0, 1)`),
+  check('eve_build_results_cost', sql`${t.costMilliYen} IS NULL OR ${t.costMilliYen} BETWEEN 0 AND 1000000000000`),
+  check('eve_build_results_duration', sql`${t.durationMs} IS NULL OR ${t.durationMs} >= 0`),
+]);
+
 // 寄港日の控え（W-noah-port-day-1）。知らせた月の日だけを残す。DDL は drizzle/0101_noah_port_days.sql。
 export const noahPortDays = sqliteTable('noah_port_days', {
   month: text('month').primaryKey().notNull(),

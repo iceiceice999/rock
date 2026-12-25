@@ -87,6 +87,8 @@ void test('database status inventories every boundary and keeps production readb
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
   // Dove の箱と端末（drizzle/0095_noah_hand_dispatches.sql）は、Web D1 の表。
+  // Eve が作り終えた Agent の成績（drizzle/0103_eve_build_results.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('eve_build_results')).map(boundary => boundary.id), ['web-d1']);
   // 学習の入口の同意・判定・束（drizzle/0074_eve_learning_gate.sql）は、Web D1 の表。
   for (const name of ['eve_learning_consents', 'eve_learning_decisions', 'eve_learning_batches']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
@@ -94,14 +96,14 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0102_noah_income_evidence.sql');
+  assert.equal(report.webSchema.latestMigration, '0103_eve_build_results.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
   assert.deepEqual(
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
-      ['core', 41],
+      ['core', 42],
       ['sky', 213],
       ['marketplace', 7],
       ['csv', 5],
