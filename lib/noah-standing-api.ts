@@ -36,8 +36,8 @@ const fail = (message: string, status = 400): never => { throw new NoahAgentErro
 /** 本人の任せ方が「毎回の確認」の時（409 と confirmationRequired: true を返す）。 */
 class ConfirmationRequired extends NoahAgentError { constructor(message: string) { super(message, 409); } }
 const KEYS: Record<string, string[]> = {
-  enable: ['agentId', 'confirm', 'connectionId', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone'],
-  update: ['agentId', 'revision', 'confirm', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone'],
+  enable: ['agentId', 'confirm', 'connectionId', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger'],
+  update: ['agentId', 'revision', 'confirm', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger'],
   pause: ['agentId', 'revision'],
   resume: ['agentId', 'revision', 'confirm'],
   stop: ['agentId', 'revision'],
@@ -52,7 +52,7 @@ const KEYS: Record<string, string[]> = {
 };
 const revisionOf = (value: unknown) => (Number.isSafeInteger(value) && (value as number) >= 1 ? value as number : fail('版を確認してください。'));
 const agentIdOf = (value: unknown) => (noahCloudId(value) ? value : fail('Agent を確認してください。'));
-type ScheduleInput = { request: string; firstAt: number; everyMs: number; untilAt: number | null; dailyRuns: number; timeZone: string };
+type ScheduleInput = { request: string; firstAt: number; everyMs: number; untilAt: number | null; dailyRuns: number; timeZone: string; trigger?: 'every' | 'new' };
 function scheduleOf(b: Record<string, unknown>, now: number): ScheduleInput {
   const request = b.request, firstAt = b.firstAt, everyMs = b.everyMs, untilAt = b.untilAt ?? null, dailyRuns = b.dailyRuns, timeZone = b.timeZone;
   if (typeof request !== 'string' || !request.trim() || standingChars(request) > L.requestChars) fail('毎回の依頼を確認してください。');
@@ -61,7 +61,9 @@ function scheduleOf(b: Record<string, unknown>, now: number): ScheduleInput {
   if (untilAt !== null && (!Number.isSafeInteger(untilAt) || (untilAt as number) <= (firstAt as number))) fail('いつまでを確認してください。');
   if (!Number.isSafeInteger(dailyRuns) || (dailyRuns as number) < 1 || (dailyRuns as number) > L.dailyRunsMax) fail('1 日の上限を確認してください。');
   if (!standingTimeZone(timeZone)) fail('タイムゾーンを確認してください。');
-  return { request: request as string, firstAt: firstAt as number, everyMs: everyMs as number, untilAt: untilAt as number | null, dailyRuns: dailyRuns as number, timeZone: timeZone as string };
+  // new は、くり返しの予定だけ。省いた時は、時刻が来たら動く（update では、今の選び方のまま）。
+  if (b.trigger !== undefined && b.trigger !== 'every' && !(b.trigger === 'new' && everyMs !== 0)) fail('動かすきっかけを確認してください。');
+  return { request: request as string, firstAt: firstAt as number, everyMs: everyMs as number, untilAt: untilAt as number | null, dailyRuns: dailyRuns as number, timeZone: timeZone as string, ...(b.trigger === undefined ? {} : { trigger: b.trigger as 'every' | 'new' }) };
 }
 
 export function createNoahStandingApi(deps: NoahStandingApiDeps) {
@@ -69,7 +71,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
   const { store, cipher } = deps;
   const openText = async (owner: string, aad: string, text: string | null) => {
     if (!text) return null;
-    try { return await cipher.open<{ text?: string; items?: unknown[] }>(owner, aad, text); } catch { return null; }
+    try { return await cipher.open<{ text?: string; items?: unknown[]; trigger?: string }>(owner, aad, text); } catch { return null; }
   };
 
   /** GET と同じ形の今の状態（何も変えない）。 */
@@ -81,11 +83,12 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
     for (const row of rows) {
       const record = await deps.agents.get(owner, row.agentId).catch(() => null);
       const schedule = await store.ownerSchedule(owner, row.agentId);
-      const request = schedule ? (await openText(owner, standingTimerAad(row.agentId, schedule.id), schedule.requestCipher))?.text ?? '' : '';
+      const sealed = schedule ? await openText(owner, standingTimerAad(row.agentId, schedule.id), schedule.requestCipher) : null;
+      const request = sealed?.text ?? '';
       agents.push({
         agentId: row.agentId, name: record?.name ?? '', state: row.state, reason: row.reason, revision: row.revision,
         running: row.runningRunId !== null, runsToday: row.runDay === day ? row.runCount : 0, dailyRuns: row.dailyRuns, timeZone: row.timeZone,
-        schedule: schedule ? { id: schedule.id, dueAt: schedule.dueAt, everyMs: schedule.everyMs, untilAt: schedule.untilAt, request, state: schedule.state } : null,
+        schedule: schedule ? { id: schedule.id, dueAt: schedule.dueAt, everyMs: schedule.everyMs, untilAt: schedule.untilAt, request, state: schedule.state, ...(sealed?.trigger === 'new' ? { trigger: 'new' } : {}) } : null,
         followUps: (await store.followUps(owner, row.agentId)).map((t) => ({ id: t.id, dueAt: t.dueAt, note: t.note, revision: t.revision })),
         unread: unread[row.agentId] ?? 0,
       });
@@ -121,7 +124,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
   }
   async function placeSchedule(owner: string, agentId: string, s: ScheduleInput) {
     const id = uuid();
-    await store.replaceOwnerSchedule({ id, ownerId: owner, agentId, dueAt: s.firstAt, everyMs: s.everyMs, untilAt: s.untilAt, requestCipher: await cipher.seal(owner, standingTimerAad(agentId, id), { text: s.request }), now: now() });
+    await store.replaceOwnerSchedule({ id, ownerId: owner, agentId, dueAt: s.firstAt, everyMs: s.everyMs, untilAt: s.untilAt, requestCipher: await cipher.seal(owner, standingTimerAad(agentId, id), { text: s.request, ...(s.trigger === 'new' ? { trigger: 'new' } : {}) }), now: now() });
   }
   async function owned(owner: string, agentId: string) {
     const row = await store.agent(owner, agentId);
@@ -152,6 +155,10 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       const row = await owned(owner, agentId);
       sameRevision(row, revision);
       if (row.reason === 'stopped') fail('やめた Agent は、始め直してください。', 409);
+      if (s.trigger === undefined && s.everyMs !== 0) {
+        const current = await store.ownerSchedule(owner, agentId);
+        if (current && (await openText(owner, standingTimerAad(agentId, current.id), current.requestCipher))?.trigger === 'new') s.trigger = 'new';
+      }
       if (row.runningRunId) fail('実行中です。終わってから変えてください。', 409);
       if (!await store.updateAgent(owner, agentId, revision, { dailyRuns: s.dailyRuns, timeZone: s.timeZone }, now(), { notRunning: true })) fail('他の所で変わりました。読み直してください。', 409);
       await placeSchedule(owner, agentId, s);
