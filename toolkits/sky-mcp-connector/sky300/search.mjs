@@ -1,4 +1,4 @@
-// Search the Sky300 ledger. Pure code: no files, no network. The PC connector and the cloud read-only API share it.
+// Search the Sky300 ledger. Pure code: no files, no network.
 export const LEDGER_PAGE = 3;
 export const LEDGER_MODES = ['local', 'api', 'review'];
 const COMMERCIAL_OK = ['対象範囲で可', '条件付き'];
@@ -20,19 +20,6 @@ export function matchLedger(catalog, { query, mode = 'local' }, extra = () => []
     const fields = [row.name, row.category, row.purpose, ...row.tools, ...extra(row)].map(normalize);
     return words.every(word => /^\d+$/.test(word) ? row.id === Number(word) : fields.some(v => v.includes(word)));
   });
-}
-
-/** 依頼の文から、番号（32番）・サービス名・用途が出てくる行を選ぶ。端末内で使える行を先に並べる。 */
-export function ledgerForRequest(catalog, request, limit = LEDGER_PAGE) {
-  const text = normalize(request);
-  const ids = new Set([...text.matchAll(/(?<!\d)(\d{1,3})\s*番/g)].map(m => Number(m[1])));
-  return catalog.flatMap(row => {
-    if (row.excluded) return [];
-    const name = normalize(row.name);
-    const purposes = row.purpose.split('・').map(normalize).filter(v => v.length > 1);
-    const score = ids.has(row.id) ? 100 : text.includes(name) ? 50 : purposes.some(v => text.includes(v)) ? 10 : 0;
-    return score ? [{ row, score: score + Number(callable(row)) }] : [];
-  }).sort((a, b) => b.score - a.score || a.row.id - b.row.id).slice(0, limit).map(v => v.row);
 }
 
 export const eveInput = candidates =>
