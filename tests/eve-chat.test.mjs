@@ -101,3 +101,32 @@ void test('naming Sky300 sends the ledger excerpt with the consultation; other c
   assert.match(sent[0], /heroicons\.com/); assert.match(sent[0], /未確認|条件付き/);
   assert.doesNotMatch(sent[1], /heroicons\.com/);
 });
+
+void test('the Sky300 excerpt follows only the latest request, needs the exact name, and never costs a consultation', async () => {
+  const owner = 'sky300-owner-2', scope = await ownerScopeFor(owner), sent = [];
+  let refuseLedger = false;
+  const api = createEveChatApi({ authenticate: async () => owner, available: true, directory: async () => [], authorize: async () => {},
+    runtime: async body => {
+      const last = body.messages.at(-1).content; sent.push(last);
+      return refuseLedger && last.includes('Sky300調査台帳の抜粋です。') ? Response.json({ error: 'chat_too_large' }, { status: 400 }) : Response.json({ reply: '比べます。', plan: null });
+    } });
+  const post = messages => api(new Request('https://noah.test/api/noah/eve-chat', { method: 'POST',
+    headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify({ id, messages }) }));
+  const earlier = [{ role: 'user', content: 'Sky300 で 32番 のアイコンを比べて' }, { role: 'assistant', content: '比べます。' }];
+  for (const content of ['ありがとう。別の話で、旅行の計画を立てて', 'Sky3000円の 32番 のアイコン', 'blue sky300x の 32番']) {
+    assert.equal((await post([...earlier.slice(0, content.startsWith('あ') ? 2 : 0), { role: 'user', content }])).status, 200);
+    assert.equal(sent.at(-1), content);
+  }
+  assert.equal((await post([...earlier, { role: 'user', content: 'ＳＫＹ 300 の 32番 をもう一度' }])).status, 200);
+  assert.match(sent.at(-1), /heroicons\.com/);
+  // 台帳を添えた分で受け側が断った時は、台帳なしで 1 回だけ送り直す。台帳なしでも断られた時は、送り直さない。
+  refuseLedger = true; sent.length = 0;
+  assert.equal((await post([{ role: 'user', content: 'Sky300 で 32番 を比べて' }])).status, 200);
+  assert.equal(sent.length, 2); assert.match(sent[0], /Sky300調査台帳の抜粋/); assert.equal(sent[1], 'Sky300 で 32番 を比べて');
+  sent.length = 0;
+  const plain = createEveChatApi({ authenticate: async () => owner, available: true, directory: async () => [], authorize: async () => {},
+    runtime: async body => { sent.push(body.messages.at(-1).content); return Response.json({ error: 'chat_too_large' }, { status: 400 }); } });
+  assert.equal((await plain(new Request('https://noah.test/api/noah/eve-chat', { method: 'POST',
+    headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify({ id, messages: [{ role: 'user', content: '32番 を比べて' }] }) }))).status, 503);
+  assert.equal(sent.length, 1);
+});

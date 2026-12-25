@@ -27,13 +27,13 @@ export function searchSky300(params: URLSearchParams) {
 }
 
 /**
- * 会話で本人が「Sky300」と書いた時だけ、最後の依頼に台帳の抜粋を添える。
+ * 本人が最後の依頼に「Sky300」と書いた時だけ、その依頼に台帳の抜粋を添える。前の発言に書いてあっても、後の別の依頼には添えない。
  * 会話の大きさの上限を超える時は、候補を減らす。1 件も入らない時と、当たりが無い時は、元の会話のまま。
  */
 export function withSky300Ledger(messages: EveChatMessage[], source: EveChatMessage[] = messages): EveChatMessage[] {
-  const request = source.filter(m => m.role === 'user').map(m => m.content).join('\n');
-  if (!/sky\s*300/i.test(request.normalize('NFKC')) || request.includes('Sky300調査台帳の抜粋です。')) return messages;
   const last = messages.at(-1)!;
+  const request = source.findLast(m => m.role === 'user')?.content ?? '';
+  if (last.role !== 'user' || !/(?<![a-z0-9])sky\s*300(?![a-z0-9])/i.test(request.normalize('NFKC')) || request.includes('Sky300調査台帳の抜粋です。')) return messages;
   const rows = ledgerForRequest(catalog, request) as LedgerRow[];
   for (let count = rows.length; count > 0; count--) {
     const next = [...messages.slice(0, -1), { role: last.role, content: last.content + '\n\n' + eveInput(rows.slice(0, count)) }];

@@ -57,7 +57,11 @@ export function createEveChatApi(deps: Dependencies) {
       try { await deps.authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), body.confirm === true); }
       catch (error) { if (error instanceof NoahAgentError && error.status === 409) return json({ error: error.message, confirmationRequired: true }, 409); throw error; }
       const candidates = eveChatCandidates(await deps.directory(), body.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content).join(' ').slice(-6000));
-      const response = await deps.runtime({ action: 'chat', owner: await noahCloudDigest(owner), id: body.id, messages: withSky300Ledger(messages, body.messages), candidates, ...(body.model ? { model: body.model } : {}) });
+      const ledgered = withSky300Ledger(messages, body.messages), chatOwner = await noahCloudDigest(owner);
+      const send = (sent: typeof messages) => deps.runtime({ action: 'chat', owner: chatOwner, id: body.id, messages: sent, candidates, ...(body.model ? { model: body.model } : {}) });
+      let response = await send(ledgered);
+      // 台帳を添えた分だけで、選んだモデルの上限を超えた時は、台帳なしで 1 回だけ送り直す（この拒否は、枠を取る前に返る）。
+      if (response.status === 400 && ledgered !== messages) { await response.body?.cancel(); response = await send(messages); }
       if (!response.ok) {
         // ニューロンの残りで断られた時は、本当の理由（戻る時刻つき）をそのまま渡す。ほかの理由（同時に動く数など）は、今までの文。
         const reason = response.status === 429 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : null;
