@@ -7,27 +7,15 @@ import { noahSnsCipher } from './noah-sns-accounts';
 import { NOAH_BUNSHIN_CIPHER_INFO } from './noah-bunshin';
 import { closedNoahBunshin, createNoahBunshinService } from './noah-bunshin-api';
 import { createNoahBunshinStore } from './noah-bunshin-store';
-import type { BunshinGenerate } from './noah-bunshin-model';
+import { bunshinModelText, type BunshinGenerate } from './noah-bunshin-model';
 
 type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
 type Config = { DB?: D1Database; AI?: AiBinding; NOAH_BUNSHIN?: string; NOAH_BUNSHIN_KEY?: string;
   NOAH_REVIEWER_USER_IDS?: string; NOAH_REVIEWER_OWNER_SCOPES?: string };
 
-function modelText(value: unknown): string {
-  const reply = value as { output_text?: unknown; response?: unknown; output?: { content?: { text?: unknown }[] }[] } | null;
-  if (typeof reply?.output_text === 'string') return reply.output_text;
-  if (typeof reply?.response === 'string') return reply.response;
-  for (const item of Array.isArray(reply?.output) ? reply.output : []) {
-    for (const part of Array.isArray(item?.content) ? item.content : []) {
-      if (typeof part?.text === 'string') return part.text;
-    }
-  }
-  return '';
-}
-
 function generator(ai: AiBinding | undefined): BunshinGenerate | null {
   if (!ai || typeof ai.run !== 'function') return null;
-  return async ({ system, user, maxOutputTokens }) => modelText(await ai.run(NOAH_CLOUD_MODEL, {
+  return async ({ system, user, maxOutputTokens }) => bunshinModelText(await ai.run(NOAH_CLOUD_MODEL, {
     instructions: system, input: user, max_output_tokens: maxOutputTokens,
   }));
 }
