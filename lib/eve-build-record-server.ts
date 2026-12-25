@@ -2,6 +2,7 @@ import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { noahReviewerAccess } from './noah-reviewer';
 import { eveStepShadowHook } from './eve-step-shadow-server';
+import { eveBuildResultsHook } from './eve-build-results-server';
 import { eveBuildFirstResultHook, eveBuildWeeks, type EveBuildRecorder } from './eve-build-record';
 import { eveBuildRecordRead, type EveBuildRecordView } from './eve-build-record-api';
 import { ownerScopeFor } from './owner-intent';
@@ -21,14 +22,14 @@ export function eveBuildRecorder(db = database()): EveBuildRecorder | undefined 
 
 /**
  * クラウドの仕事が終わった時に 1 回だけ呼ぶ口（lib/noah-cloud-api.ts の stepShadow）。
- * 影の計算（EVE_STEP_PRICE_SHADOW）と、最初の成果の記録（EVE_BUILD_RECORD）を並べる。両方閉なら undefined（今の動きのまま）。
+ * 影の計算（EVE_STEP_PRICE_SHADOW）・最初の成果の記録（EVE_BUILD_RECORD）・成績と名義の台帳（EVE_BUILD_RESULTS）を並べる。
+ * 開いている物だけを順に呼ぶ。全部閉なら undefined（今の動きのまま）。
  */
 export function eveWorkFinishedHook(db = database()) {
-  const shadow = eveStepShadowHook(db), first = eveBuildFirstResultHook(eveBuildRecorder(db));
-  if (!shadow || !first) return shadow ?? first;
+  const hooks = [eveBuildFirstResultHook(eveBuildRecorder(db)), eveBuildResultsHook(db), eveStepShadowHook(db)].filter(hook => hook !== undefined);
+  if (!hooks.length) return undefined;
   return async (owner: string, work: WorkJob) => {
-    await first(owner, work);
-    await shadow(owner, work);
+    for (const hook of hooks) await hook(owner, work);
   };
 }
 

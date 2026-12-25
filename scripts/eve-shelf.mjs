@@ -91,11 +91,22 @@ async function loadAllSets(d) {
   for (const file of jsonFiles(d.exams)) out.push(await loadSet(d, file.slice(0, -5)));
   return out;
 }
-/** 表 eve_step_shadow・eve_build_results から書き出した行。行の配列か、wrangler d1 execute --json の形（[{ "results": [行…] }]）。 */
-function loadShadowRows(path, option = '--shadow-rows') {
+/** 表 eve_step_shadow から書き出した行。行の配列か、wrangler d1 execute --json の形（[{ "results": [行…] }]）。 */
+function loadShadowRows(path) {
   const value = readJson(path);
-  if (!Array.isArray(value)) throw new Stop(option + ' の file は、行の配列か、wrangler d1 execute --json の形にしてください。');
+  if (!Array.isArray(value)) throw new Stop('--shadow-rows の file は、行の配列か、wrangler d1 execute --json の形にしてください。');
   return value.flatMap((item) => (item && typeof item === 'object' && Array.isArray(item.results) ? item.results : [item]));
+}
+
+/** Eve が作り終えた成績（表 eve_build_results）から書き出した行を、月の締めが数える形にする。file の形は --shadow-rows と同じ。 */
+function loadBuildSamples(path) {
+  if (!path) return [];
+  const value = readJson(resolve(path));
+  if (!Array.isArray(value)) throw new Stop('--build-rows の file は、行の配列か、wrangler d1 execute --json の形にしてください。');
+  const rows = value.flatMap((item) => (item && typeof item === 'object' && Array.isArray(item.results) ? item.results : [item]));
+  const samples = rows.map(shelfBuildSample).filter(Boolean);
+  if (rows.length !== samples.length) console.error(`数えなかった成績の行: ${rows.length - samples.length} 行（工程か実費の無い行・端末の行・形の合わない行）。`);
+  return samples;
 }
 
 async function check(d) {
@@ -238,10 +249,7 @@ async function close(d, values) {
   const rows = values['shadow-rows'] ? loadShadowRows(resolve(values['shadow-rows'])) : [];
   const samples = rows.map(shelfMonthSample).filter(Boolean);
   if (rows.length !== samples.length) console.error(`読めなかった行: ${rows.length - samples.length} 行（工程・モデル・実費の無い行と、形の合わない行）。`);
-  const buildRows = values['build-rows'] ? loadShadowRows(resolve(values['build-rows']), '--build-rows') : [];
-  const builds = buildRows.map(shelfBuildSample).filter(Boolean);
-  if (buildRows.length !== builds.length) console.error(`数えなかった成績の行: ${buildRows.length - builds.length} 行（工程か実費の無い行・端末の行・形の合わない行）。`);
-  const next = closeShelfMonth({ previous, toMonth: to, examSets, records, samples: [...samples, ...builds] });
+  const next = closeShelfMonth({ previous, toMonth: to, examSets, records, samples: [...samples, ...loadBuildSamples(values['build-rows'])] });
   writeJson(target, next);
   console.log(`${to}.json を作りました。lib/eve-shelf-current.ts の読み込みの一覧に 1 行足してください。`);
 }

@@ -32,6 +32,7 @@
 
 - `EVE_BUILD_RECORD`: `on` で開く。それ以外は閉。閉の間は、書く口が無く、運営の口は 404、画面には何も出さない。開けるのは本人（AGENTS.md §6）。
 - 開ける前に、移行 `0097_eve_build_events` を本番 D1 に当てる（足すだけ。AGENTS.md §6 の手順）。
+- `EVE_BUILD_RESULTS`: 成績の台帳（表 `eve_build_results`）と名義の台帳（`noah_akira_titles`）をつなぐ設定。`on` で開く。それ以外は閉。自分用 Agent の仕事が成果つきで終わり、Jev が機械で判定できた最初の 1 回だけ、成績 1 行と名義 1 行を同じ `agent_ref` で足す。開ける前に、移行 `0103_eve_build_results` を当てる。
 
 ## 守る事
 
