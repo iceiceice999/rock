@@ -293,6 +293,11 @@ git apply /home/claude/noah-kaizen-assets/noah-cover-title-wrap.patch
 
 ### 4.4 「使い方」のカード（`components/noah-howto-card.tsx`）
 
+> 2026-12-25 に足した（R-noah-home-04・05。W-noah-home-3・4）。
+> - ホームには、使い方のカードとは別に、何をするサイトかの 1 文をいつも出す（検索の結果には出さない）。
+> - カードの「場所を見る」を押すと、ホームの本物の部品を 1 つずつ囲む（`components/noah-home-guide.tsx`・`lib/noah-home-guide.ts`）。指す部品には `data-noah-guide` の印を付ける。段は「見つける」がジャンルの列、「接続する」が Noah からつなげる最初のカード、「頼む」がその場で頼める小さな Agent（無ければ同じカード）、「受け取る」が成果の所。部品が無い段は飛ばす。自動では開かない。
+> - もう一度開く入口は、`/noah/help`（`/noah?guide=1`）と、一覧の表示設定の「場所を見る」。
+
 初めての人に、一覧の 1 枚目で、使い方の 4 行を 1 回だけ見せます。
 
 - `useNoahHowtoCard()`:
