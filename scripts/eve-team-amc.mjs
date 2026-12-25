@@ -6,6 +6,7 @@ import { read, json } from './eve-language-files.mjs';
 import { localCompletion, localJson, selectedModel, selectEngine } from './eve-language-local.mjs';
 import { crewChat, engineMatches, lookUp, SEARCH_HOST, seatEngine } from './eve-crew.mjs';
 import { checkCrew, crewEngine } from '../lib/eve-crew.ts';
+import { OPERATION_WORK } from '../lib/eve-operation-model.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import { readGoalCycle, readCycleJson, writeCycleJson } from './amc-goal-cycle.mjs';
 
@@ -29,7 +30,7 @@ function workload(c) {
 
 // The program may name a kind of work. The owner's crew decides which engine does it.
 function crewWork(c) {
-  return c.work ?? ({extract:'chores',classify:'chores',plan:'design'}[workload(c)] ?? 'write');
+  return c.work ?? OPERATION_WORK[workload(c)];
 }
 
 export async function pinTeam(request,options) {
@@ -71,6 +72,7 @@ export function teamContract(request) {
     dependsOn:c.inputs.filter(n => n !== '依頼').map(n => taskId(indexOf(p,n))),
     scope:(crewEngine(request.engines[i].seat)?.external
       ? '文章作成。依頼と前の担当の成果を ' + request.engines[i].model + ' に送る。' : '端末内の文章作成。') +
+      (request.engines[i].fallback ? '返事が無い時は、端末内の ' + request.engines[i].fallback.model + ' で続ける。' : '') +
       (request.engines[i].work === 'search' ? '検索の言葉を ' + SEARCH_HOST + ' に送る。' : '') +
       c.name + ' は最大' + c.tries + '回。外部操作なし。',
     steps:[c.goal], durationMinutes:null,
@@ -174,9 +176,9 @@ export function teamStatus(state,p,request) {
   };
 }
 
-async function generate(engine, child, inputs, feedback, signal, chat, look) {
+async function generate(engine, child, inputs, feedback, signal, chat, look, onSwitch) {
   const model = engine.model;
-  const crewed = engine.seat && chat(engine,{signal});
+  const crewed = engine.seat && chat(engine,{signal,onSwitch});
   // Select a source span by number. A model never has to retype an exact quote.
   const quote = child.rules.find(r=>r.kind==='quote');
   if (quote) {
@@ -241,13 +243,13 @@ export function teamAdapters(request,p,{chat = crewChat, look = lookUp} = {}) {
       async run({repo,spec,attempt,feedback,signal}) {
         const {child,inputs,file,engine} = context(repo,spec);
         if (attempt > child.tries) throw Error('担当の上限を超えています。');
-        let answer = null, issue = null;
+        let answer = null, issue = null, switched = null;
         if (child.scheme !== 'think') answer = compute(child,inputs);
         else if (request.replay) {
           answer = request.replay[child.name]?.[attempt-1] ?? null;
           if (answer === null) issue = '回答記録なし';
         } else {
-          try { answer = await generate(engine,child,inputs,feedback,signal,chat,look); }
+          try { answer = await generate(engine,child,inputs,feedback,signal,chat,look,row=>{switched=row.message;}); }
           catch (error) {
             // A cut-off answer is an ordinary failed attempt: the same engine may try again.
             if (error.cut) answer = '';
@@ -259,9 +261,9 @@ export function teamAdapters(request,p,{chat = crewChat, look = lookUp} = {}) {
         }
         signal.throwIfAborted();
         const tmp = join(repo,'.child-'+randomUUID());
-        writeCycleJson(tmp,{name:child.name,attempt,answer,issue,engine,evaluated:false});
+        writeCycleJson(tmp,{name:child.name,attempt,answer,issue,engine,...(switched ? {switched} : {}),evaluated:false});
         renameSync(tmp,file);
-        return {status:'completed',summary:child.role + 'の第' + attempt + '回の結果を保存。'};
+        return {status:'completed',summary:child.role + 'の第' + attempt + '回の結果を保存。' + (switched ?? '')};
       },
     },
     reviewer:{
@@ -275,7 +277,7 @@ export function teamAdapters(request,p,{chat = crewChat, look = lookUp} = {}) {
         const state = readGoalCycle(repo);
         const pending = state.goal.tasks.filter(t=>t.status==='pending').length;
         const safeForLocalRework = !accepted && !record.issue && attempt < child.tries && state.totalAttempts + pending < p.budget;
-        const summary = child.role + '　' + (accepted ? '機械検査に一致。内容は本人確認待ち。' : missing.join(' '));
+        const summary = child.role + '　' + (record.switched ?? '') + (accepted ? '機械検査に一致。内容は本人確認待ち。' : missing.join(' '));
         return {accepted,safeForLocalRework,summary,missing,
           criteria:spec.acceptanceCriteria.map(item=>({criterionId:item.id,passed:accepted,detail:summary}))};
       },

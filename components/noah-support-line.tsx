@@ -14,7 +14,7 @@ import styles from './noah-akira-money.module.css';
 type SupportItem = { id: string; amountMinor: number; state: 'pending' | 'charged' | 'cancelled' };
 type Summary = {
   totalMinor: number; people: number; mineMinor: number; mine: SupportItem[]; canSupport: boolean;
-  reason: 'no_creator' | 'own_agent' | null; portDayAt: number; maxMinor: number; ownerScope: string | null;
+  reason: 'no_creator' | 'own_agent' | null; maxMinor: number; ownerScope: string | null;
 };
 
 export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
@@ -43,7 +43,6 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
   const yen = (minor: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY' }).format(minor);
   const amount = preset === 'free' ? Number(free) : preset;
   const valid = noahSupportAmountOk(amount) && amount <= summary.maxMinor;
-  const date = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(summary.portDayAt));
   const signedIn = summary.ownerScope !== null;
 
   async function send(body: Record<string, unknown>, done: string) {
@@ -92,7 +91,7 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
         <input id={fieldId} type="number" inputMode="numeric" min={1} max={summary.maxMinor} step={1} value={free} onChange={(event) => setFree(event.target.value)} />
       </label>}
       <ul className={styles.terms}>
-        <li>{t('寄港日（{date}）にまとめて請求します', { date })}</li>
+        <li>{t('次の月の寄港日に、まとめて請求します。日は、近づいたら知らせます')}</li>
         <li>{t('会社の取り分 0 円。決済の会社の実費は、作った人の受け取りから引きます')}</li>
         {valid && <li>{t('お礼に、ニューロン {neurons} が届きます。お金は戻りません', { neurons: new Intl.NumberFormat(locale).format(noahSupportThanksNeurons(amount)) })}</li>}
         <li>{t('請求の前なら、取り消せます')}</li>

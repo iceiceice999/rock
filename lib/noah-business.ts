@@ -144,11 +144,12 @@ const COCONALA_TERMS = 'https://coconala.com/pages/terms_user';
 /** 持ち主の決め（2026-11-18。07 の「完全自動化する」の行。docs/sky-work-loop.md 7.3 も同じ）。 */
 const OWNER_FULL_AUTO: NoahBasis = { text: '完全自動化する。やれない理由を探さないで', source: 'docs/structure/07-decisions-from-minutes.md', checkedOn: '2026-11-18' };
 const COCONALA_EARN: NoahAccountEarn = {
-  // company は、NOAH_COMPANY_BASIS に account:coconala が入るまで効かない（今は own だけ）。own は、手が本人の端末で動く時だけ（第 74 条第 2 項）。
-  routes: ['company', 'own'],
+  // 本人の口だけ（2026-12-18 の本人の決定。会社でまとめて仕事を取らない。R-noah-job-fetch-02）。own は、手が本人の端末で動く時だけ（第 74 条第 2 項）。
+  routes: ['own'],
   signup: { level: 'document', live: true, basis: { text: 'スマートフォンでQRコードを読み取り、画面に沿って撮影（本人確認書類・顔写真）を開始してください。', source: 'https://help.coconala.com/hc/ja/articles/218832717', checkedOn: '2026-12-14' } },
   // 第 13 条第 2 項第 22 号（利用規約。最後の改定日 2026-11-13）。応募（apply）に当たるかは分からない（設計書 11 章の専門家への問い）。
   forbids: { reply: { text: '当社が認める場合を除いて、出品者より提供されたサービス・コンテンツ等に対し、自動的に応答する等の機能を有する装置、ソフトウェア、アルゴリズム等を利用する行為', source: COCONALA_TERMS, checkedOn: '2026-12-14' } },
+  // 会社の口だけに効く記録。会社の口は使わないので、今は何も許さない（消さずに残す）。
   accepted: { apply: OWNER_FULL_AUTO, reply: OWNER_FULL_AUTO },
 };
 /** Agentboard の公式の登録 API（docs/services/noah-registration-agent.md「2026-11-22 公式APIの登録実行基盤」が使う口）。Agent が有償の仕事を受けられるとは、確かめていない（auto は無し）。 */
@@ -157,6 +158,37 @@ const AGENTBOARD_REGISTER: NoahBasis = { text: 'Register. POST https://www.agent
 const AGENTBOARD_EARN: NoahAccountEarn = { routes: ['agent'], signup: { level: 'contact', live: false, basis: AGENTBOARD_REGISTER }, api: AGENTBOARD_REGISTER };
 /** 会社で受けてよい根拠（NOAH_COMPANY_BASIS の account:<id>）がある紹介の会社。登録のやり方（顔の確認が要るか）は確かめていない。段は needs の口座から。 */
 const ASP_COMPANY_EARN: NoahAccountEarn = { routes: ['company'], signup: { level: 'payout', live: null } };
+const UPWORK_AUTOMATION: NoahBasis = {
+  text: 'We are not able to approve or make exceptions for tools that automate interactions with Upwork.',
+  source: 'https://support.upwork.com/hc/en-us/articles/43342677368467-Use-bots-and-other-automation-properly',
+  checkedOn: '2026-12-24',
+};
+const UPWORK_EARN: NoahAccountEarn = {
+  routes: ['own'],
+  signup: { level: 'document', live: true },
+  api: {
+    text: 'How to request an API key from Upwork',
+    source: 'https://support.upwork.com/hc/en-us/articles/115015857647-How-to-request-an-API-key-from-Upwork',
+    checkedOn: '2026-12-24',
+  },
+  forbids: { apply: UPWORK_AUTOMATION, reply: UPWORK_AUTOMATION },
+};
+const FIVERR_EARN: NoahAccountEarn = {
+  routes: ['own'],
+  signup: {
+    level: 'document', live: true,
+    basis: {
+      text: 'You will need a smartphone with a working camera to take photos of your ID and a selfie.',
+      source: 'https://help.fiverr.com/hc/en-us/articles/6348992414097-Verifying-your-identity-as-a-new-freelancer',
+      checkedOn: '2026-12-24',
+    },
+  },
+  api: {
+    text: 'Write and send your message from your AI agent. You review each message before it goes out.',
+    source: 'https://help.fiverr.com/hc/en-us/articles/53902507852561-Using-Fiverr-MCP-as-a-freelancer',
+    checkedOn: '2026-12-24',
+  },
+};
 const A = (id: string, label: string, kind: NoahAccount['kind'], needs: NoahAccountNeed[], extra: Partial<NoahAccount> = {}): NoahAccount => ({ id, label, kind, needs, ...extra });
 export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('asp-a8', 'A8.net', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-a8'], earn: ASP_COMPANY_EARN }),
@@ -180,7 +212,23 @@ export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('coconala', 'ココナラ', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['coconala'], earn: COCONALA_EARN }),
   A('lancers', 'ランサーズ', 'marketplace', ['email', 'phone', 'identity', 'bank']),
   A('crowdworks', 'クラウドワークス', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['crowdworks'] }),
-  A('fiverr', 'Fiverr', 'marketplace', ['email', 'phone', 'identity', 'bank', 'tax']),
+  A('fiverr', 'Fiverr', 'marketplace', ['email', 'phone', 'identity', 'bank', 'tax'], { earn: FIVERR_EARN }),
+  A('upwork', 'Upwork', 'marketplace', ['email', 'identity'], { earn: UPWORK_EARN }),
+  A('mercor', 'Mercor', 'marketplace', ['email', 'phone', 'identity'], {
+    earn: {
+      routes: ['own'],
+      signup: { level: 'document', live: true },
+      forbids: {
+        deliver: {
+          text: 'Produce your deliverables yourself, using only approved tools.',
+          source: 'https://talent.docs.mercor.com/policies/account-security-conduct',
+          checkedOn: '2026-12-24',
+        },
+      },
+    },
+  }),
+  A('atsoho', '@SOHO', 'marketplace', ['email'], { earn: { routes: ['own'], signup: { level: 'contact', live: null } } }),
+  A('doska', 'DOSKA', 'marketplace', []),
   A('pixta', 'PIXTA', 'marketplace', ['email', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['pixta'] }),
   A('adobe-stock', 'Adobe Stock（コントリビューター）', 'marketplace', ['email', 'identity', 'bank', 'tax']),
   A('line-creators', 'LINE Creators Market', 'marketplace', ['email', 'bank'], { facts: NOAH_ACCOUNT_FACTS['line-creators'] }),
@@ -775,6 +823,21 @@ export function noahAccountKit(plans: readonly NoahBlueprintPlan[], limit = 100)
   const top = plans.slice(0, limit), count = new Map<string, number>();
   for (const p of top) for (const a of p.accounts) count.set(a, (count.get(a) ?? 0) + 1);
   return [...count].map(([id, unlocks]) => ({ ...ACCOUNT.get(id)!, unlocks })).sort((a, b) => b.unlocks - a.unlocks || a.id.localeCompare(b.id));
+}
+/**
+ * 登録情報（add）を足すと、登録情報がそろう物がいくつ増えるか（W-eve-earn-phrase-4）。画面に出す「n つ増えます」は、この数だけを使う。
+ * markets: 応募できる売り場（仕事を受ける設計図の売り場）の番号。ways: 稼ぎ方の数。売り場ごとに 1 つと数え、同じ売り場で扱う物が違うだけの設計図は足さない（多く見せない）。
+ * 売り場は、設計図の 1 つ目のアカウント（紹介に使う X・Instagram などは数えない）。owned は、もう持っているアカウント。
+ */
+export function noahAccountGain(plans: readonly NoahBlueprintPlan[], has: readonly NoahAccountNeed[], add: readonly NoahAccountNeed[], owned: ReadonlySet<string> = new Set()) {
+  const kit = noahAccountKit(plans, plans.length);
+  const open = (needs: ReadonlySet<NoahAccountNeed>) => {
+    const accounts = new Set(kit.filter(a => owned.has(a.id) || a.needs.every(n => needs.has(n))).map(a => a.id));
+    const ready = plans.filter(p => p.accounts.every(a => accounts.has(a)));
+    return { markets: [...new Set(ready.filter(p => p.model === 'gig').flatMap(p => p.accounts))].sort(), ways: new Set(ready.map(p => p.accounts[0])).size };
+  };
+  const before = open(new Set(has)), after = open(new Set([...has, ...add]));
+  return { markets: after.markets.filter(id => !before.markets.includes(id)), ways: after.ways - before.ways };
 }
 /** Eve が作る物の一覧: 足りない能力を、それで止まっている設計図の数の多い順に。 */
 export function noahEveBacklog(plans: readonly NoahBlueprintPlan[]) {

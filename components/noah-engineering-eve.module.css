@@ -32,7 +32,7 @@
 .composer label { font-weight: 650; }
 .composer textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; min-height: 96px; max-height: 360px; color: inherit; background: transparent; border: 0; padding: 8px 0; line-height: 1.7; }
 .consultation .primary { background: #a44208; color: white; border-color: #a44208; }
-.composer > button { justify-self: end; }
+.composer > :is(button, [data-noah-slap]) { justify-self: end; }
 .importDesign { margin-block: 12px; }
 .importDesign p { margin: 0; }
 .note, .privacy { font-size: .85rem; line-height: 1.65; color: var(--noah-theme-muted, #6b625a); }
@@ -213,7 +213,7 @@
 .plan .fold, .plan .reactions { border-block-start:1px solid var(--edge); }
 .plan .buildModel { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; margin:0; padding-top:12px; border-top:1px solid var(--edge); }
 .plan .actions { margin-block:14px; }
-.actions > button { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.actions > button, .actions > [data-noah-slap] > button { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .plan > .actions > .primary { flex:auto; }
 .trial { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:14px 0; font-size:.94rem; }
 .trial label { display:grid; gap:6px; font-weight:600; min-width:0; }
@@ -227,7 +227,7 @@
 .conversationField > textarea { grid-column:1/-1; grid-row:1; min-height:54px; padding:4px 8px; }
 .conversationField > :is(.quick,.composerModel) { grid-area:2/1; padding-right:50px; min-width:0; }
 .conversationField > button[data-eve-voice] { grid-area:2/1; justify-self:end; min-width:44px; padding:0; border-radius:50%; }
-.composer:has(.conversationField) > button[type=submit] { grid-area:2/2; }
+.composer:has(.conversationField) > [data-noah-slap] { grid-area:2/2; }
 .composer:has(.conversationField) > output { grid-column:1/-1; }
 .quick > button:first-child { border-radius:50%; min-width:44px; padding:0; }
 .quick > button:nth-of-type(2) { border:none; background:transparent; padding:0 4px; overflow-wrap:anywhere; min-width:0; }
@@ -235,11 +235,11 @@
 .modelPanel > div:has(.attachment) { display:grid; gap:6px; margin:0 0 8px; }
 @media(max-width:540px) {
   .plan { padding:12px; }
-  .plan > .actions > button { width:100%; }
+  .plan > .actions > button, .plan > .actions > [data-noah-slap], .plan > .actions > [data-noah-slap] > button { width:100%; }
   .stages { font-size:.75rem; gap:5px; }
   .stages span { gap:5px; }
   .stages span + span::before { width:6px; }
-  .composer:has(.conversationField) > button[type=submit] { width:44px; height:44px; border-radius:50%; padding:0; font-size:0; gap:0; }
+  .composer:has(.conversationField) > [data-noah-slap] > button[type=submit] { width:44px; height:44px; border-radius:50%; padding:0; font-size:0; gap:0; }
   .quick { gap:4px; }
 }
 
@@ -271,3 +271,13 @@
 }
 .buildComposer[data-agent-mode] textarea { grid-area: 1 / 1 / 2 / -1; padding: 6px; }
 .buildComposer[data-agent-mode] .composerModel { justify-self: start; }
+
+/* 1 回押しで作っている間の 4 段（components/eve-one-tap-progress.tsx）。390px では 2 列に折り返す。 */
+.oneTap { display: grid; gap: 10px; min-width: 0; margin-block: 16px; padding: 14px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 16px; background: var(--noah-theme-panel, #fff); line-height: 1.7; overflow-wrap: anywhere; }
+.oneTap ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 8px; }
+.oneTap ol li { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--noah-theme-muted, #6b625a); }
+.oneTap ol li[data-done='true'] { color: var(--noah-theme-text, #29251f); font-weight: 650; }
+.oneTap ol li[aria-current] { color: var(--noah-theme-link, #a44208); }
+.oneTap ul { margin: 6px 0; padding-inline-start: 20px; }
+.oneTap p { margin: 0; }
+.oneTap [role='alert'] { display: grid; gap: 8px; justify-items: start; min-width: 0; }

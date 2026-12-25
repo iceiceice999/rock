@@ -192,6 +192,8 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     await shot('8-visitor');
     await pressCard(await detailCard(2));
     await page.waitForURL(DETAIL, { timeout: 30_000 }).catch(() => undefined);
+    // A full document navigation resolves before the new Eye controller has mounted.
+    await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 });
     check('visitorLikeNormalSite', DETAIL.test(page.url()) && await sh("s.querySelector('#cmd').hidden"), page.url());
     check('visitorLinkStaysUnderEye', new URL(page.url()).pathname.startsWith('/eye/'), page.url());
     await page.goBack(); await resume();

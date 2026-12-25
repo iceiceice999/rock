@@ -28,7 +28,7 @@ const CLOUD_URL = 'https://avoado.si/api/noah/cloud-agents';
 const ORIGIN = 'https://avoado.si';
 
 /** 初回の仕事の実行枠（lib/noah-first-earning.ts の reserve と、実行器の trialNotStarted）が断った時の文。 */
-const TRIAL_TEXTS = ['初回利用を完了しました', '準備に使えるAI枠の上限です', 'この案件は停止中です', '無料AI枠の上限です', 'この実行枠は再利用できません', 'この実行枠の受付期限を過ぎました'];
+const TRIAL_TEXTS = ['初回利用を完了しました', 'この案件は停止中です', '無料AI枠の上限です', 'この実行枠は再利用できません', 'この実行枠の受付期限を過ぎました'];
 /**
  * クラウドの入口の start の返事を読む（仕様書 6.4 の表）。文は lib/noah-cloud-api.ts と services/noah-cloud-agents/worker.mjs が今返している物。
  * 確かに始めていないと分かる物だけを not-started・attention にし、そのほかは uncertain（送り直さない）。

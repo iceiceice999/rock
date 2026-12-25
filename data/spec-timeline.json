@@ -77,6 +77,223 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "15:50",
+      "area": "eve",
+      "title": "イブは設計だけ。工程ごとに合う・安いエンジンへ振り分ける",
+      "detail": "2026-12-19 の設計を実装する。純粋関数で、同じ入力なら同じ割り当て。無検閲は自動で選ばない。断られた工程は held: content-review にして本人を待つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（15:50 音声メモ、2 人の会話「イブは設計し"
+      },
+      "status": "code",
+      "evidence": "lib/eve-engine-router.ts",
+      "also": [
+        "noah-connect",
+        "safety"
+      ],
+      "id": "2026-12-25-eve-76a31a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "device",
+      "title": "無検閲のモデルの出す先を、携帯だけの利用者へ広げる",
+      "detail": "携帯は、通常版でブラウザを測る所から始める。無検閲を携帯で開ける条件は 6 つ。開けるのは本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（14:53「Macない人はどうするの？携帯だけ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/368-eve-phone-local-model.md",
+      "also": [
+        "eve",
+        "safety"
+      ],
+      "id": "2026-12-25-device-41fd51"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "earn",
+      "title": "登録は、情報を 1 回入れて、いろいろな所へ",
+      "detail": "本人に戻るのは、本人確認の撮影・CAPTCHA・売り場が本人だけと決めている所。自動で登録できる先は、今は 1 つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（14:53「情報一回だけ入れて、あとは同じもの"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/earn-button-20261225.md",
+      "also": [
+        "noah-connect"
+      ],
+      "id": "2026-12-25-earn-12297d"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "earn",
+      "title": "稼ぐ入口を、会話からボタンに変える",
+      "detail": "最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。設定は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（14:53「稼ぐボタンを作る感じ」「会話なくても"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/369-eve-earn-button.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-75fb88"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "eve",
+      "title": "新しいモデルを、公式の口だけで集めて候補の表を作る",
+      "detail": "Hugging Face・GitHub・Hacker News・Zenn・Qiita などの口とフィードを読む。Reddit・Ollama の一覧・X は読まない。モデルを取らず、選ばない。入れるかは、人が測って決める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（14:53「最新がわかるように検索を工夫して」）"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-model-watch.mjs",
+      "also": [
+        "safety",
+        "device"
+      ],
+      "id": "2026-12-25-eve-384ff7"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "eve",
+      "title": "本人の端末で動くモデルを、役割表の「手元の席」に座らせる",
+      "detail": "つなぐ先は 127.0.0.1 だけ。無検閲の席は、本人の同意が要る。Mac に入れてある物を、通常版と比べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。本人の端末で動いてい"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/366-eve-local-seat.md",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-afe04e"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "eve",
+      "title": "無検閲のモデルを、携帯だけの人まで届ける仕組みを設計する",
+      "detail": "作る順は、新着モデルの見張り・手元の席・止める物の検査・携帯の 4 つ。利用者へ出す前に、止める物の検査と 18 歳以上の確かめが要る。断られた工程を自動で回さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（14:53「無検閲の仕組み実装までやってほしいか"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/unfiltered-phone-20261225.md",
+      "also": [
+        "safety",
+        "device"
+      ],
+      "id": "2026-12-25-eve-eb5735"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "money",
+      "title": "「月200万…50万を配布」は、読み方が決まっていない",
+      "detail": "3 通りに読める。2026-12-21 の決定とぶつかる読み方がある。決定にしない。計算も表示も作らない。本人に聞く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（14:53。読み方が決まっていない）「月200"
+      },
+      "status": "unchecked",
+      "evidence": "docs/noah/earn-button-20261225.md",
+      "also": [
+        "earn"
+      ],
+      "id": "2026-12-25-money-dc6db7"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "safety",
+      "title": "無検閲でも止める物の既定案は 5 つ",
+      "detail": "子どもを性的に扱う内容は外せない。検査が動かない時は、無検閲のモデルも動かさない。決めるのは本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。無検閲でも止める物の"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/367-unfiltered-stop-check.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-safety-6d3395"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:38",
+      "area": "earn",
+      "title": "広報は X の公式の口で出す。本数と費用の上限はコード",
+      "detail": "投稿 1 本 0.015 ドル。URL は入れない。公式の口を通さない出し方は作らない。設定は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。広報は X の公式の"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/363-eve-publicity-x.md",
+      "also": [
+        "eve",
+        "safety"
+      ],
+      "id": "2026-12-25-earn-b24f2f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:38",
+      "area": "eve",
+      "title": "設計の席を無検閲にするかは、比べてから決める",
+      "detail": "同じ目標を役割表ごとに設計させ、機械の検査と、作者を隠した人の採点で比べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 音声メモ（13:38「設計だけ無検閲のやつ多分入れた。でも"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-design-trial.mjs",
+      "id": "2026-12-25-eve-1044ce"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:38",
+      "area": "eve",
+      "title": "会社の18の役を、席・コード・Jev・本人に分ける",
+      "detail": "モデルに持たせるのは、考える・書く・案を出す事だけ。起きる・数える・売り場の決まり・合否・お金は持たせない。表は Claude の案で、本人の確認待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人依頼（13:38、音声メモ「どこに役割持たせるか」「そ"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/eve-company-roles-20261225.md",
+      "id": "2026-12-25-eve-9e6002"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:38",
+      "area": "eve",
+      "title": "会社の目標の設計を、18の役から選ぶ形にする",
+      "detail": "役ごとの席は表が決める。設計の席は、モデルに持たせる役の中から選ぶ。作業票 362 の結果の後。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。会社の目標を Eve"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/364-eve-company-seats.md",
+      "id": "2026-12-25-eve-cdda44"
+    },
+    {
+      "date": "2026-12-25",
       "time": "06:23",
       "area": "earn",
       "title": "応募の採点（案を複数作り、作者を隠して選ぶ）",
@@ -248,6 +465,34 @@
       "date": "2026-12-25",
       "time": null,
       "area": "other",
+      "title": "審議の記録のとおりに実装（P-20261222-793e20・P-2026122",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 審議の記録のとおりに実装（P-20261222-793e2"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-89fdc2"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "審議の記録（寄港日。R-noah-port-day-02・03、先例 P-202",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 審議の記録（寄港日。R-noah-port-day-02・"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-afa0c0"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
       "title": "ローカルのEveで継続的に仕事を作るAgentを設計してCodexに引き継ぐ。最",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {
@@ -322,13 +567,13 @@
       "time": "02:30",
       "area": "ops",
       "title": "録音の控え・封をした予測・止まっている物の 1 枚（発案）",
-      "detail": "Claude の発案で、決定ではない。録音の話題ごとに行き先を付け、無ければ検査で分かるようにする。作業票 354〜356。",
+      "detail": "Claude の発案。録音の話題の行き先、止まっている作業、期日まで封をする予測を調べる道具を追加。予測は通信せず、最初の封は本人か Claude が作る。作業票 354〜356。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-24 Claude の発案（決定ではない）"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/354-voice-minutes.md",
+      "status": "code",
+      "evidence": "scripts/sealed-forecast.mjs",
       "id": "2026-12-24-ops-ae04ee"
     },
     {
@@ -350,13 +595,13 @@
       "time": "23:53",
       "area": "noah-connect",
       "title": "一人に 1 つの分身が、代わりに答える",
-      "detail": "前に決めた事・仮の OK（後で取り消せる）・本人に聞く、の 3 つで答える。最新の考えは録音から取り込む。だれの発言かは未確認。設定は閉じたまま。作業票 328〜332。",
+      "detail": "本人が前に決めた事、取り消せる仮の OK、本人に聞くの3つを、質問と証拠に応じて使う。取り消し後は聞いた人が戻せたかを記録する。練習の線に届いた種類を本人が開ける。設定は既定で閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-23 本人指示（23:53・23:56、分身）"
       },
-      "status": "docs",
-      "evidence": "docs/noah/proxy-agent-design-20261224.md",
+      "status": "code",
+      "evidence": "lib/noah-bunshin-shadow.ts",
       "id": "2026-12-23-noah-connect-5bfa73"
     },
     {
@@ -451,12 +696,12 @@
       "time": null,
       "area": "esim",
       "title": "SORACOM実回線1本でEndorseを確かめる",
-      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。購入・発行は本人。作業票 327。",
+      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。ログを限定する確認用の道具と手順を準備。実回線の合否は未確認。作業票 327。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（「eSIM を普通に買ったらクラウドにつなげられ"
       },
-      "status": "docs",
+      "status": "code",
       "evidence": "codex/tasks/327-esim-endorse-live.md",
       "id": "2026-12-22-esim-737dea"
     },
@@ -697,6 +942,20 @@
       "id": "2026-12-21-noah-connect-ba2abd"
     },
     {
+      "date": "2026-12-20",
+      "time": "05:37",
+      "area": "ops",
+      "title": "設計に関わる発言と判断を年表へ記録する",
+      "detail": "発言、設計案、決まったことの状態を分ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-20 年表の記録。設計に関わる発言と判断を年表へ記録する"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-20-ops-5b44cf"
+    },
+    {
       "date": "2026-12-19",
       "time": "16:29",
       "area": "eve",
@@ -769,6 +1028,111 @@
     {
       "date": "2026-12-19",
       "time": null,
+      "area": "chat",
+      "title": "同意した家族の話者を端末上で照合する案",
+      "detail": "判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。同意した家族の話者を端末上で照合する案"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-19-chat-5c0e5f"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "compute",
+      "title": "電力は将来の調達を考え、先に需要を減らす",
+      "detail": "推論先の振り分けと端末内計算を優先する。電力事業への着手は未決。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。電力は将来の調達を考え、先に需要を減らす"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "other"
+      ],
+      "id": "2026-12-19-compute-f52a78"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "earn",
+      "title": "最初の仕事は利用者本人の名義で扱う",
+      "detail": "会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。最初の仕事は利用者本人の名義で扱う"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "safety",
+        "money"
+      ],
+      "id": "2026-12-19-earn-13974c"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "earn",
+      "title": "仕事を探す前に本人の登録情報と不足を整理する",
+      "detail": "利用できる方法と足りない条件を表示し、本人が選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。仕事を探す前に本人の登録情報と不足を整理する"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "esim"
+      ],
+      "id": "2026-12-19-earn-70d3b4"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "esim",
+      "title": "登録 Agent と回線の継続利用を検討した",
+      "detail": "月800円は当時の案。料金の現行判断は2026-12-21の日常利用無料の決定を参照。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。登録 Agent と回線の継続利用を検討した"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "money",
+        "earn"
+      ],
+      "id": "2026-12-19-esim-eb428a"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の作成工程ごとに推論先を選ぶ",
+      "detail": "調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。Eve の作成工程ごとに推論先を選ぶ"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "compute",
+        "ops"
+      ],
+      "id": "2026-12-19-eve-c30c65"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
       "area": "eve",
       "title": "Eveの相談で決めた設計をMacで試す",
       "detail": "最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。",
@@ -779,6 +1143,23 @@
       "status": "code",
       "evidence": "scripts/eve-conversation-trial.mjs",
       "id": "2026-12-19-eve-c4783e"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "money",
+      "title": "自動取得の利用料と通常利用を分けて検討した",
+      "detail": "自動取得の利用料率は仮の X%、ほかは0%とした当時の案。最新の料金は2026-12-21の決定を参照。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。自動取得の利用料と通常利用を分けて検討した"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "earn"
+      ],
+      "id": "2026-12-19-money-1be6dd"
     },
     {
       "date": "2026-12-18",
@@ -835,6 +1216,20 @@
       "status": "code",
       "evidence": "scripts/eve-revenue-connection.mjs",
       "id": "2026-12-18-earn-f50212"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "earn",
+      "title": "Eve が本人名義で仕事を取り、会社ではまとめて受けない",
+      "detail": "2026-12-18 の本人決定。会社の名義でまとめて受ける経路を閉じ、本人名義と本人の操作範囲を売り場ごとの根拠で確かめる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人の決定（2 人の会話。記録は 2026-12-25）。"
+      },
+      "status": "code",
+      "evidence": "lib/noah-hands.ts",
+      "id": "2026-12-18-earn-ffd5af"
     },
     {
       "date": "2026-12-18",
@@ -957,6 +1352,34 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "other",
+      "title": "「稼ぎたい」の一言だけで Eve が動き出す。本人の登録情報を読み、できる稼ぎ方",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人希望。「稼ぎたい」の一言だけで Eve が動き出す。本"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-18-other-754e7c"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "other",
+      "title": "登録が足りない時は、足すと何が増えるかを言う。額は約束しない（P-2026121",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人希望。登録が足りない時は、足すと何が増えるかを言う。額"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-18-other-9d170c"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "safety",
       "title": "大切な人の詐欺チェックと連絡",
       "detail": "本人が選んだ内容を端末で確認し、同意した組だけに危険の種類と時刻を知らせる。",
@@ -1037,6 +1460,20 @@
       "status": "unchecked",
       "evidence": "",
       "id": "2026-12-16-other-41832f"
+    },
+    {
+      "date": "2026-12-15",
+      "time": null,
+      "area": "brand",
+      "title": "avokado の入口で会社の目的を伝える",
+      "detail": "短い見出しと画像で問いと取り組みを示し、最初の利用先へつなぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-15 年表の記録。avokado の入口で会社の目的を伝える"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-15-brand-699626"
     },
     {
       "date": "2026-12-14",
@@ -1130,8 +1567,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "速い便: 払う人は並列で速くなる"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "lib/noah-compute-pool-store.ts",
       "id": "2026-12-14-compute-8f4055"
     },
     {
@@ -1186,8 +1623,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "Dove の選び方: Dove（03:52 のメモの設計書"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "lib/noah-reward-lens.ts",
       "id": "2026-12-14-earn-c314c5"
     },
     {
@@ -1530,6 +1967,23 @@
       "status": "code",
       "evidence": "components/noah-timeline-models.tsx",
       "id": "2026-12-14-eve-17a837"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の作成画面を三つの案で比較する",
+      "detail": "計器・遺伝子・一点集中の三案を検討。どれを採用するかは未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 年表の記録。Eve の作成画面を三つの案で比較する"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-14-eve-89cdab"
     },
     {
       "date": "2026-12-14",
@@ -2152,6 +2606,20 @@
         "key": "2026-12-13 本人指示「フロントのエージェントディティールを…の仕様と全"
       },
       "id": "2026-12-13-noah-detail-b5d0a3"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "noah-find",
+      "title": "不要なファイルの候補を端末内で分ける",
+      "detail": "対象は利用者が選び、判定後は候補フォルダへ移す。自動削除はしない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 年表の記録。不要なファイルの候補を端末内で分ける"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-13-noah-find-c194e2"
     },
     {
       "date": "2026-12-13",
@@ -3136,6 +3604,20 @@
         "key": "2026-12-08 本人決定（task 193、READMEの作り直し）。RE"
       },
       "id": "2026-12-08-brand-4d640c"
+    },
+    {
+      "date": "2026-12-08",
+      "time": null,
+      "area": "brand",
+      "title": "入口ページは商品ページを参考に組み立てる",
+      "detail": "大きい画像と短い説明を使い、見本を順に差し替える。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-08 年表の記録。入口ページは商品ページを参考に組み立てる"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-08-brand-63effb"
     },
     {
       "date": "2026-12-08",

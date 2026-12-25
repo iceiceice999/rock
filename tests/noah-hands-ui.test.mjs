@@ -120,3 +120,13 @@ void test('Dove（作業票 350）: 注意の印を入れた時だけ acks に�
   await press('パソコンを外す');
   assert.match(page.text(), /パソコンを 1 台つなぐ/);
 });
+
+void test('本人がする登録の行: 入る項目の名前と、今ある登録の画面へのリンクが出る。ほかの行には出ない', async () => {
+  const row = (id, extra) => ({ id, hand: 'registration.start', destination: 'coconala', target: 'coconala', decision: 'ask', reason: 'person_only', state: 'skipped', createdAt: NOW - 1000, ...extra });
+  const calls = [row('c1', { handoff: { name: '見本', url: '/noah/registration?agent=agent-x', fields: ['氏名', 'メール'] } }), row('c2', { reason: 'cap', decision: 'skip' })];
+  const page = screen({ now: NOW, fetch: () => ({ body: view({ calls }) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
+  await page.tick(0);
+  assert.match(page.text(), /この登録は、あなたがします。登録情報から入る項目: 氏名・メール/);
+  const links = page.find('a').filter((node) => page.text(node) === '登録の画面を開く');
+  assert.deepEqual(links.map((node) => node.props.href), ['/noah/registration?agent=agent-x']);
+});

@@ -18,6 +18,8 @@ type MonthSummary = {
   people: number;
   netCashMinor: number;
   poolMinor: number;
+  carryInMinor?: number;
+  carryOutMinor?: number;
   companyMinor: number;
   shortfallMinor: number;
   planPriceMinor: number | null;
@@ -43,6 +45,7 @@ type Entry = {
   kind: string;
   amountMinor: number;
   source: string;
+  origin?: string | null;
   reference: string;
   note: string;
   voided: boolean;
@@ -67,7 +70,7 @@ type Preview = {
   lines: number;
   deductionsMinor: number;
   staleConsents?: number;
-  settlement: { netCashMinor: number; feesMinor: number; reserveMinor: number; surplusMinor: number; dividendPoolMinor: number; companyMinor: number; companyShortfallMinor: number };
+  settlement: { netCashMinor: number; feesMinor: number; reserveMinor: number; surplusMinor: number; dividendPoolMinor: number; carryInMinor?: number; carryOutMinor?: number; companyMinor: number; companyShortfallMinor: number };
   sample: { code: string | null; feeMinor: number; dividendMinor: number; deductionMinor: number; cashMinor: number; goodsMinor: number }[];
 };
 type Line = { code: string; feeMinor: number; dividendMinor: number; deductionMinor: number; cashMinor: number; goodsMinor: number; payoutState: string; payoutRef: string | null; goodsState: string; goodsRef: string | null };
@@ -88,6 +91,10 @@ type PersonRow = { code: string; verified: boolean; method: string | null; revok
 
 const KIND_LABELS: Record<string, string> = { income: '入金', refund: '返金', platform_fee: '手数料', direct_cost: '実費', creator_share: '作った人の分' };
 const SOURCE_LABELS: Record<string, string> = { coconala: 'ココナラ', noah: 'Noah', cloud: 'クラウド', ai: 'AI', bank: '銀行', other: 'その他' };
+/** 入金の元（lib/noah-teikibin.ts の TEIKIBIN_ORIGINS）。入金の記録には必ず選ぶ。 */
+const ORIGIN_LABELS: Record<string, string> = { product_price: '完成した製品の代金', esim_fee: 'eSIM の利用料', title_sale_fee: '丸ごとの売り買いの手数料' };
+/** 入金の記録にだけ、入金の元と、会社の売上である事の確かめを添える。 */
+const originField = (form: HTMLFormElement) => (field(form, 'kind') === 'income' ? { origin: field(form, 'origin'), companyRevenue: field(form, 'companyRevenue') === 'on' } : {});
 const CONTRIBUTION_LABELS: Record<string, string> = { compute: '計算資源', judgment: '人の確認', referral: '紹介' };
 const STATE_LABELS: Record<string, string> = { none: '—', pending: '待ち', held: '保留', paid: '振込済み', assigned: '割当済み' };
 const yen = (value: number) => `${value.toLocaleString('ja-JP')} 円`;
@@ -358,7 +365,8 @@ export default function NoahTeikibinOperator() {
     try {
       const response = await fetch(`/api/noah/teikibin?export=${encodeURIComponent(month)}`, { cache: 'no-store' });
       if (!response.ok) {
-        setNotice('一覧を受け取れませんでした。');
+        const refused = (await response.json().catch(() => null)) as { error?: string } | null;
+        setNotice(refused?.error ?? '一覧を受け取れませんでした。');
         return;
       }
       const url = URL.createObjectURL(await response.blob());
@@ -376,7 +384,7 @@ export default function NoahTeikibinOperator() {
 
   function submitEntry(form: HTMLFormElement) {
     void post(
-      { action: 'entry', month, kind: field(form, 'kind'), amount: whole(field(form, 'amount')), source: field(form, 'source'), reference: field(form, 'reference'), note: field(form, 'note') },
+      { action: 'entry', month, kind: field(form, 'kind'), amount: whole(field(form, 'amount')), source: field(form, 'source'), ...originField(form), reference: field(form, 'reference'), note: field(form, 'note') },
       () => form.reset(),
     );
   }
@@ -391,6 +399,7 @@ export default function NoahTeikibinOperator() {
         kind: field(form, 'kind'),
         amount: whole(field(form, 'amount')),
         source: field(form, 'source'),
+        ...originField(form),
         reference: field(form, 'reference'),
         note: field(form, 'note'),
         reason: field(form, 'reason'),
@@ -498,7 +507,7 @@ export default function NoahTeikibinOperator() {
                 <td>{row.state === 'closed' ? '締めた' : '締めの途中'}（{row.form === 'cash' ? '現金' : '定期便'}）</td>
                 <td>{row.people}</td>
                 <td>{yen(row.netCashMinor)}</td>
-                <td>{yen(row.poolMinor)}</td>
+                <td>{yen(row.poolMinor)}{!!row.carryOutMinor && <span className={styles.sub}>うち端数 {yen(row.carryOutMinor)} は次の月へ</span>}</td>
                 <td>{yen(row.companyMinor)}{row.shortfallMinor > 0 ? `（持ち出し ${yen(row.shortfallMinor)}）` : ''}</td>
                 <td>{row.pendingPayouts} 人・{yen(row.pendingCashMinor)}</td>
               </tr>
@@ -518,11 +527,14 @@ export default function NoahTeikibinOperator() {
             <dl className={styles.facts}>
               {Object.entries(detail.sums).map(([kind, amount]) => <div key={kind}><dt>{KIND_LABELS[kind] ?? kind}</dt><dd>{yen(amount)}</dd></div>)}
             </dl>
+            {missing.includes('noah_teikibin_entry_origins') && <p role="alert" className={styles.warn}>新しい入金を記録する前に、drizzle/0102_noah_income_evidence.sql を DB に当ててください。費用などの記録と、今までの記録の表示は使えます。</p>}
             {!closed && (
               <form className={styles.grid} onSubmit={(event) => { event.preventDefault(); submitEntry(event.currentTarget); }}>
                 <label>種類<select name="kind">{Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>金額（円）<input name="amount" inputMode="numeric" required /></label>
                 <label>出どころ<select name="source">{Object.entries(SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label>入金の元（入金の時は必ず）<select name="origin" defaultValue=""><option value="">選んでください</option>{Object.entries(ORIGIN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label><input name="companyRevenue" type="checkbox" value="on" />入金の時: 会社の売上です（本人の名義の仕事の入金・応援・寄付ではありません）</label>
                 <label>受領番号<input name="reference" required minLength={3} maxLength={120} /></label>
                 <label><NoahText text={"メモ"} /><input name="note" maxLength={200} /></label>
                 <button type="submit" disabled={busy}>記録する</button>
@@ -535,7 +547,7 @@ export default function NoahTeikibinOperator() {
                   <tr key={entry.id} className={entry.voided ? styles.voided : undefined}>
                     <td>{KIND_LABELS[entry.kind] ?? entry.kind}</td>
                     <td>{yen(entry.amountMinor)}</td>
-                    <td>{SOURCE_LABELS[entry.source] ?? entry.source}</td>
+                    <td>{SOURCE_LABELS[entry.source] ?? entry.source}{entry.kind === 'income' && <span className={styles.sub}>{entry.origin ? ORIGIN_LABELS[entry.origin] ?? entry.origin : '種類がまだ無い'}</span>}</td>
                     <td>{entry.reference}</td>
                     <td>
                       {entry.voided ? `取り消し: ${entry.voidReason ?? ''}` : entry.note}
@@ -576,6 +588,8 @@ export default function NoahTeikibinOperator() {
                 <label>種類<select name="kind" defaultValue="refund">{Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>金額（円）<input name="amount" inputMode="numeric" required /></label>
                 <label>出どころ<select name="source" defaultValue={correcting.source}>{Object.entries(SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label>入金の元（入金の時は必ず）<select name="origin" defaultValue={correcting.origin ?? ''}><option value="">選んでください</option>{Object.entries(ORIGIN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label><input name="companyRevenue" type="checkbox" value="on" />入金の時: 会社の売上です（本人の名義の仕事の入金・応援・寄付ではありません）</label>
                 <label>直しの番号（受領番号など）<input name="reference" required minLength={3} maxLength={120} /></label>
                 <label><NoahText text={"メモ"} /><input name="note" maxLength={200} /></label>
                 <label>理由<input name="reason" required minLength={2} maxLength={200} /></label>
@@ -679,6 +693,8 @@ export default function NoahTeikibinOperator() {
                 <div><dt>予備</dt><dd>{yen(preview.result.settlement.reserveMinor)}</dd></div>
                 <div><dt>余剰</dt><dd>{yen(preview.result.settlement.surplusMinor)}</dd></div>
                 <div><dt>等分に回す額</dt><dd>{yen(preview.result.settlement.dividendPoolMinor)}</dd></div>
+                <div><dt>前の月から足す端数</dt><dd>{yen(preview.result.settlement.carryInMinor ?? 0)}</dd></div>
+                <div><dt>次の月へ回す端数</dt><dd>{yen(preview.result.settlement.carryOutMinor ?? 0)}</dd></div>
                 <div><dt>会社に残る額</dt><dd>{yen(preview.result.settlement.companyMinor)}</dd></div>
                 <div><dt>会社の持ち出し</dt><dd>{yen(preview.result.settlement.companyShortfallMinor)}</dd></div>
                 <div><dt>有料の差し引き</dt><dd>{yen(preview.result.deductionsMinor)}</dd></div>

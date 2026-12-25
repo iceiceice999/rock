@@ -1,7 +1,7 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_PROFILES, noahCloudDigest, noahCloudId } from './noah-cloud-contract.ts';
+import { NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_PROFILES, noahCloudDigest, noahCloudId, noahNeuronsOut } from './noah-cloud-contract.ts';
 import { noahSearchTerms, noahSearchMatcher } from './noah-search-terms.ts';
 import { eveAgentModeMessages, eveKeptHands, eveWorkHands, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
 import { isEveCloudBuildModel } from './eve-personal-build.ts';
@@ -57,7 +57,12 @@ export function createEveChatApi(deps: Dependencies) {
       catch (error) { if (error instanceof NoahAgentError && error.status === 409) return json({ error: error.message, confirmationRequired: true }, 409); throw error; }
       const candidates = eveChatCandidates(await deps.directory(), body.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content).join(' ').slice(-6000));
       const response = await deps.runtime({ action: 'chat', owner: await noahCloudDigest(owner), id: body.id, messages, candidates, ...(body.model ? { model: body.model } : {}) });
-      if (!response.ok) { await response.body?.cancel(); return json({ error: response.status === 429 ? 'クラウドの利用枠が埋まっています。時間をおいて再送できます。会話はこの端末に残っています。' : '返答を受け取れませんでした。時間をおいてもう一度送信してください。' }, response.status === 429 ? 429 : 503); }
+      if (!response.ok) {
+        // ニューロンの残りで断られた時は、本当の理由（戻る時刻つき）をそのまま渡す。ほかの理由（同時に動く数など）は、今までの文。
+        const reason = response.status === 429 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : null;
+        if (noahNeuronsOut(reason)) return json({ error: reason }, 429);
+        if (response.status !== 429) await response.body?.cancel();
+        return json({ error: response.status === 429 ? 'クラウドの利用枠が埋まっています。時間をおいて再送できます。会話はこの端末に残っています。' : '返答を受け取れませんでした。時間をおいてもう一度送信してください。' }, response.status === 429 ? 429 : 503); }
       const result = parseEveChatReply(await response.json(), candidates);
       if (!result) return json({ error: '設計案を読み取れませんでした。もう一度送信してください。' }, 502);
       if (result.plan) {

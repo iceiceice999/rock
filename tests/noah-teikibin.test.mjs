@@ -20,7 +20,7 @@ const sums = (values) => ({ income: 0, refund: 0, platform_fee: 0, direct_cost: 
 const base = { month: '2026-11', form: 'cash', reserveBps: 0, dividendBps: 5000, planPriceMinor: null, contributions: [], people: [] };
 const total = (lines, pick) => lines.reduce((sum, line) => sum + pick(line), 0);
 
-void test('close math: shares add up to cash, fees are paid even when the surplus is negative, a zero rate shares nothing, remainders go by ID', () => {
+void test('close math: shares add up to cash, fees are paid even when the surplus is negative, a zero rate shares nothing, everyone gets the same amount and the remainder is carried', () => {
   // 入金 100,000 − 手数料 10,000 − 実費 20,000 − 作った人の分 10,000 − 予備 10,000 − 作業料 5,000 = 余剰 45,000。半分を 3 人で等分。
   const result = teikibinClose({
     ...base,
@@ -56,7 +56,9 @@ void test('close math: shares add up to cash, fees are paid even when the surplu
   assert.deepEqual(short.lines.map((line) => [line.personId, line.feeMinor, line.cashMinor]), [[P1, 0, 0], [P2, 5000, 5000]]);
 
   const remainder = teikibinClose({ ...base, dividendBps: 10_000, sums: sums({ income: 10 }), people: [{ id: P3, planOptIn: false }, { id: P1, planOptIn: false }, { id: P2, planOptIn: false }] });
-  assert.deepEqual(remainder.lines.map((line) => [line.personId, line.dividendMinor]), [[P1, 4], [P2, 3], [P3, 3]]);
+  // 2026-12-25（R-noah-distribution-01）: 全員に同じ額。割り切れない 1 円は、ID の若い人に寄せず、次の月へ回す。
+  assert.deepEqual(remainder.lines.map((line) => [line.personId, line.dividendMinor]), [[P1, 3], [P2, 3], [P3, 3]]);
+  assert.deepEqual([remainder.settlement.dividendPoolMinor, remainder.settlement.carryOutMinor], [10, 1]);
   assert.throws(() => teikibinClose({ ...base, sums: sums({ income: 100, refund: 101 }) }), /返金が入金を超えています/);
 });
 
@@ -116,7 +118,7 @@ void test('months, codes, switches and identity keys are read strictly', async (
 
 void test('records are idempotent by reference, refuse a different body, and can be recorded again after a void', async (t) => {
   const f = teikibinFixture(t);
-  const entry = { action: 'entry', month: '2026-11', kind: 'income', amount: 39_500, source: 'coconala', reference: 'coconala:order-1', note: '3件' };
+  const entry = { action: 'entry', month: '2026-11', kind: 'income', amount: 39_500, source: 'noah', reference: 'noah:order-1', note: '3件' };
   const first = await f.operator(entry);
   assert.equal(first.status, 200);
   const again = await f.operator(entry);
@@ -223,6 +225,7 @@ void test('closing writes many people in bounded batches', async (t) => {
     insert.run(`00000000-0000-4000-8000-00000000${n}`, `owner-${n}`, `AAAA-${['2', '3', '4', '5', '6', '7', '8', '9'][i % 8]}${'ABCDEFGH'[Math.floor(i / 8) % 8]}${'JKMNPQRS'[Math.floor(i / 64) % 8]}${'TUVWXYZ2'[Math.floor(i / 512) % 8]}`, n.padStart(64, '0'));
   }
   await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 1_000_000, source: 'noah', reference: 'n-1' });
+  f.batches.length = 0; // 入金の記録（行と、入金の元）の batch は数えない。締めの batch だけを見る。
   const closed = await f.close('2026-11', { dividend: 10_000 });
   assert.equal(closed.status, 200);
   assert.equal(closed.body.month.people, 1000);
@@ -237,6 +240,7 @@ void test('payouts are marked paid once with a unique transfer number; hold, rel
   const bob = await f.member('bob');
   await f.operator({ action: 'entry', month: '2026-10', kind: 'income', amount: 4000, source: 'noah', reference: 'n-10' });
   await f.close('2026-10', { dividend: 10_000 });
+  f.goto(PORT_DAY); // 振込の表は、寄港日にだけ出る（下の試験で確かめる）。
   const csv = await f.call(REVIEWER, 'GET', '?export=2026-10');
   assert.match(csv.type, /text\/csv/);
   assert.equal(csv.bom, true);
@@ -269,8 +273,8 @@ void test('people see only closed months; a closed switch hides amounts and refu
 
   const f = teikibinFixture(t);
   const code = await f.member('alice');
-  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 9000, source: 'coconala', reference: 'c-1' });
-  await f.operator({ action: 'entry', month: '2026-12', kind: 'income', amount: 9_000_000, source: 'coconala', reference: 'c-2' });
+  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 9000, source: 'noah', reference: 'c-1' });
+  await f.operator({ action: 'entry', month: '2026-12', kind: 'income', amount: 9_000_000, source: 'noah', reference: 'c-2' });
   await f.close('2026-11', { dividend: 10_000 });
   const mine = await f.call('alice', 'GET');
   assert.equal(mine.body.person.code, code);
@@ -320,7 +324,7 @@ void test('the operator overview promises only what the worst closed month cover
   await f.member('alice');
   await f.member('bob');
   for (const [month, amount] of [['2026-09', 30_000], ['2026-10', 10_000], ['2026-11', 50_000]]) {
-    await f.operator({ action: 'entry', month, kind: 'income', amount, source: 'coconala', reference: `c-${month}` });
+    await f.operator({ action: 'entry', month, kind: 'income', amount, source: 'noah', reference: `c-${month}` });
     await f.close(month, { dividend: 10_000 });
   }
   const state = await f.call(REVIEWER, 'GET', '?state=1&target=150000');
@@ -409,6 +413,9 @@ import { teikibinPlanSource } from '../lib/noah-teikibin-store.ts';
 import { noahPlanActive, noahPlanOf } from '../lib/noah-plan.ts';
 import { KEY } from './fixtures/noah/teikibin.mjs';
 
+/** 試験の種の、2026 年 12 月の寄港日が開く時刻（tests/fixtures/noah/port-day.mjs）。 */
+const PORT_DAY = Date.UTC(2026, 11, 24);
+
 const DAY = 86_400_000;
 const TERMS = TEIKIBIN_PLAN_TERMS_VERSION;
 
@@ -450,7 +457,7 @@ void test('the switch opens only with the flag, a valid key and every ledger tab
   const oldState = await old.call(REVIEWER, 'GET', '?state=1');
   assert.equal(oldState.status, 200);
   assert.equal(oldState.body.open, false);
-  assert.deepEqual(oldState.body.missingTables, ['noah_teikibin_plan_consents', 'noah_teikibin_corrections']);
+  assert.deepEqual(oldState.body.missingTables, ['noah_teikibin_plan_consents', 'noah_teikibin_corrections', 'noah_teikibin_entry_origins']);
   assert.match(oldState.body.warnings.join('\n'), /要る D1 の表がありません/);
 
   // 表が 1 つも無い: 運営の全体は空で読め、無い表を全部知らせる。
@@ -579,6 +586,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
   const f = teikibinFixture(t);
   const person = f.sql.prepare("INSERT INTO noah_teikibin_people(id, owner_id, code, identity_key, method, verified_by, verified_at, created_at) VALUES (?, ?, ?, ?, 'bank_account', 'op', 1, 1)");
   const entry = f.sql.prepare("INSERT INTO noah_teikibin_entries(id, month, kind, amount_minor, source, reference, note, recorded_by, created_at) VALUES (?, '2026-11', 'income', ?, 'noah', ?, '', 'op', ?)");
+  const origin = f.sql.prepare("INSERT INTO noah_teikibin_entry_origins(entry_id, origin, confirmed_by, recorded_at) VALUES (?, 'product_price', 'op', 1)");
   const work = f.sql.prepare("INSERT INTO noah_teikibin_contributions(id, month, person_id, kind, accepted_units, unit_rate_minor, reference, recorded_by, created_at) VALUES (?, '2026-11', ?, 'judgment', 1, ?, ?, 'op', ?)");
   const codes = [];
   for (let i = 0; i < 501; i++) {
@@ -587,6 +595,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
     person.run(id, `owner-${i}`, pageCode(i), String(i).padStart(64, '0'));
     // 3 行ずつ同じ時刻にして、時刻が同じ行も、ID の順で漏れなく次の頁に続く事を確かめる。
     entry.run(`00000000-0000-4000-8000-2${String(i).padStart(11, '0')}`, 1000 + i, `bulk-${i}`, NOW - Math.floor(i / 3));
+    origin.run(`00000000-0000-4000-8000-2${String(i).padStart(11, '0')}`);
     work.run(`00000000-0000-4000-8000-3${String(i).padStart(11, '0')}`, id, 10 + (i % 7), `review-${i}`, NOW - Math.floor(i / 3));
   }
   // 月の記録（入金 501 行・寄与 501 行）は、頁に分けて最後まで読める。頁の合計は、月の合計と合う。
@@ -627,13 +636,17 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
   const sum = (rows, pick) => rows.reduce((total, row) => total + pick(row), 0);
   assert.equal(totals.lines, 501);
   assert.equal(totals.dividendMinor, sum(lines, (line) => line.dividendMinor));
-  assert.equal(totals.dividendMinor, closed.body.month.poolMinor);
+  // 割り切れない端数は、次の月へ回す分として締めの結果に残る（2026-12-25、R-noah-distribution-01）。
+  const { carryInMinor, carryOutMinor } = closed.body.month;
+  assert.ok(carryInMinor === 0 && carryOutMinor > 0 && carryOutMinor < 501);
+  assert.equal(totals.dividendMinor + carryOutMinor, closed.body.month.poolMinor);
   assert.equal(totals.feeMinor, sum(lines, (line) => line.feeMinor));
   assert.equal(totals.feeMinor, closed.body.month.feesMinor);
   assert.equal(totals.feeMinor, sum(contributions, (row) => row.feeMinor));
   assert.equal(totals.cashMinor, sum(lines, (line) => line.cashMinor));
-  assert.equal(totals.cashMinor, closed.body.month.netCashMinor);
+  assert.equal(totals.cashMinor + carryOutMinor, closed.body.month.netCashMinor);
   assert.deepEqual(totals.payouts.pending, { count: 501, cashMinor: totals.cashMinor });
+  f.goto(PORT_DAY);
   const csv = (await f.call(REVIEWER, 'GET', '?export=2026-11')).body.trim().split('\r\n').slice(1);
   assert.equal(csv.length, 501);
   assert.equal(sum(csv, (row) => Number(row.split(',')[2])), totals.cashMinor);
@@ -648,7 +661,7 @@ void test('the 501st person is listed for payouts and can be marked paid; the pa
 void test('a close resent with different content is refused; a correction links the original entry and month, the reason and the approver, and counts in a later open month', async (t) => {
   const f = teikibinFixture(t);
   await f.member('alice');
-  const income = await f.operator({ action: 'entry', month: '2026-08', kind: 'income', amount: 10_000, source: 'coconala', reference: 'coconala:order-8' });
+  const income = await f.operator({ action: 'entry', month: '2026-08', kind: 'income', amount: 10_000, source: 'noah', reference: 'noah:order-8' });
   const typo = await f.operator({ action: 'entry', month: '2026-08', kind: 'direct_cost', amount: 999, source: 'cloud', reference: 'cloud-typo' });
   assert.equal((await f.operator({ action: 'void-entry', id: typo.body.entry.id, reason: '打ち間違い' })).status, 200);
   assert.equal((await f.close('2026-08', { dividend: 10_000 })).status, 200);
@@ -680,7 +693,7 @@ void test('a close resent with different content is refused; a correction links 
   assert.equal(fixed.status, 200);
   assert.equal(fixed.body.entry.month, '2026-12');
   assert.deepEqual(fixed.body.entry.correction, {
-    originalId: income.body.entry.id, originalMonth: '2026-08', originalReference: 'coconala:order-8', reason: '8月の注文の一部返金', approvedBy: REVIEWER, approvedAt: NOW,
+    originalId: income.body.entry.id, originalMonth: '2026-08', originalReference: 'noah:order-8', reason: '8月の注文の一部返金', approvedBy: REVIEWER, approvedAt: NOW,
   });
   assert.deepEqual({ ...f.sql.prepare('SELECT * FROM noah_teikibin_corrections').get() }, {
     entry_id: fixed.body.entry.id, original_entry_id: income.body.entry.id, original_month: '2026-08', applied_month: '2026-12',
@@ -918,4 +931,37 @@ void test('planDeductionFor (task 216): none, wait, deducted and not_deducted', 
   assert.equal(await f.store.planDeductionFor('alice', '2026-12'), 'deducted');
   await f.post('bob', { action: 'plan', optIn: true });
   assert.equal(await f.store.planDeductionFor('bob', '2026-12'), 'not_deducted');
+});
+
+void test('the transfer table comes out on a port day only; the date stays hidden until 72 hours before; recording a finished transfer is never blocked', async (t) => {
+  const HOUR = 3_600_000;
+  const f = teikibinFixture(t);
+  const alice = await f.member('alice');
+  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 4000, source: 'noah', reference: 'n-11' });
+  assert.equal((await f.close('2026-11', { dividend: 10_000 })).status, 200);
+  const table = () => f.call(REVIEWER, 'GET', '?export=2026-11');
+  for (const [at, status, text] of [
+    [PORT_DAY - 72 * HOUR - 1, 409, /寄港日に出します。次の寄港日は、開く 72 時間前に知らせます。$/u],
+    [PORT_DAY - 72 * HOUR, 409, /次の寄港日: 2026-12-24（UTC）/u],
+    [PORT_DAY - 1, 409, /次の寄港日: 2026-12-24（UTC）/u],
+    [PORT_DAY, 200, new RegExp(alice, 'u')],
+    [PORT_DAY + 48 * HOUR - 1, 200, new RegExp(alice, 'u')],
+    [PORT_DAY + 48 * HOUR, 409, /開く 72 時間前に知らせます。$/u],
+  ]) {
+    f.goto(at);
+    const reply = await table();
+    assert.equal(reply.status, status, new Date(at).toISOString());
+    assert.match(status === 200 ? reply.body : reply.body.error, text);
+  }
+  // 寄港日に振り込んだ記録は、次の日でも書ける（お金は、もう出ている）。
+  assert.equal((await f.operator({ action: 'paid', month: '2026-11', code: alice, payoutRef: 'gmo-1' })).status, 200);
+  // 種が無い環境では、どの日も出さない。
+  const closed = teikibinFixture(t, { portDaySeed: null });
+  for (const at of [PORT_DAY, PORT_DAY + 7 * 24 * HOUR]) {
+    closed.goto(at);
+    const reply = await closed.call(REVIEWER, 'GET', '?export=2026-11');
+    assert.equal(reply.status, 503);
+    assert.match(reply.body.error, /NOAH_PORT_DAY_SEED/u);
+  }
+  assert.equal((await f.call('alice', 'GET', '?export=2026-11')).status, 404, '運営でない人には、今までどおり 404');
 });

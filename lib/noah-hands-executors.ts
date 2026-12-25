@@ -1,15 +1,16 @@
 /**
- * この作業票（293）でつなぐ、手の実行する役（3.6）。どれも、外との通信は外から渡す関数でだけ行う（試験では偽物を渡す）。
+ * 手の実行する役のうち、読む手と登録の手（作業票 293 の 3.6）。どれも、外との通信は外から渡す関数でだけ行う（試験では偽物を渡す）。
  * - earn.sources.read: 今ある公開の募集の読み取り（lib/noah-coconala-pages.ts）と、今ある triageGig（lib/sky-gig-desk.ts）。
  *   出来事に入れるのは、1 件ごとの「ID・題・予算・期限・出してよいか・理由」だけ。依頼者の名前と本文は入れない。
  * - registration.start: 今ある登録の入口（lib/noah-registration.ts の createNoahRegistrationApi）を呼ぶだけ。
  *   渡すのは、登録先の ID と項目の名前だけ。値は、今ある registrationProfileResolver が送る直前に入れる。
- * - earn.proposal.send は、つながない（unbound）。作業票 296 がつなぐ。
+ * - earn.proposal.send は、この file には無い。NOAH_DOVE が開いている時だけ、lib/noah-hands-dispatch.ts の createProposalDispatchExecutor がつながる
+ *   （組み立ては lib/noah-hands-server.ts。閉じている時は unbound）。サーバーは売り場へ送らず、箱へ入れるだけ。
  */
 import type { HandOwnerSetting } from './noah-hand-gate.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
 import type { NoahProfile } from './noah-profile-contract.ts';
-import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
+import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { COCONALA_BOARD_URL, postingFromCoconalaPage, readCoconalaBoard, readCoconalaPublicPage, readCoconalaRequest } from './noah-coconala-pages.ts';
 import { CROWDWORKS_BOARD_URL, postingFromCrowdworksPage, readCrowdworksBoard, readCrowdworksPublicPage } from './noah-crowdworks-pages.ts';
 import { pickPostingsToRead } from './noah-work-share.ts';
@@ -21,11 +22,13 @@ const head = (text: string, n: number) => Array.from(text).slice(0, Math.max(0, 
 
 type VenueCard = { requestId: string; title: string; category: string; open: boolean; read: () => Promise<GigPosting> };
 type ReadPage = (url: string) => Promise<string>;
-/** 売り場ごとの読み方（一覧 → 1 件）。鍵は NOAH_HAND_SOURCES と同じ。 */
+/** 売り場ごとの読み方（一覧 → 1 件）。鍵は、売り場の表（NOAH_VENUES）で readReady が true の売り場と同じ。読んだ物は、必ず triageGig（中で screenPosting）を通してから選ぶ。 */
 const VENUES: Readonly<Record<string, { prefix: string; cards: (readPage: ReadPage) => Promise<VenueCard[]> }>> = {
   'coconala-requests': { prefix: 'coconala_', cards: async (readPage) => readCoconalaBoard(await readPage(COCONALA_BOARD_URL)).map((card) => ({ ...card, read: async () => postingFromCoconalaPage(readCoconalaRequest(await readPage(card.url), card.url)) })) },
   'crowdworks-jobs': { prefix: 'crowdworks_', cards: async (readPage) => readCrowdworksBoard(await readPage(CROWDWORKS_BOARD_URL)).map((card) => ({ ...card, category: card.digest, read: async () => postingFromCrowdworksPage(await readPage(card.url), card) })) },
 };
+/** 読む部品がある売り場の ID。 */
+export const VENUE_READER_IDS: readonly string[] = Object.keys(VENUES);
 /** 公開の頁の読み手。知らない URL は読まない。 */
 export const readVenuePublicPage = (url: string) => (url.startsWith('https://crowdworks.jp/') ? readCrowdworksPublicPage(url) : readCoconalaPublicPage(url));
 
@@ -35,7 +38,7 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
   if (!readPage) return undefined;
   return async (ctx, raw) => {
     const args = raw as SourcesReadArgs;
-    const venue = Object.hasOwn(VENUES, args.source) ? VENUES[args.source] : null;
+    const venue = readableVenue(args.source) && Object.hasOwn(VENUES, args.source) ? VENUES[args.source] : null;
     if (!venue) return { state: 'failed', summary: 'この源は、まだ読めません。' };
     const cards = await venue.cards(readPage);
     const lines: string[] = [];
@@ -62,6 +65,15 @@ export function registrationDestinationLevel(provider: ConfiguredRegistration): 
   if (!HAND_DESTINATION.test(provider.id)) return null;
   if (provider.fields.some((f) => f.type === 'password' || (f.required && !f.profileField))) return null;
   return maxLevel(provider.fields.map((f) => registrationFieldLevel(f.profileField)));
+}
+
+/** 本人がする登録（手の記録の印が person_only）に渡す物。fields は、その画面に登録情報から入る項目の名前だけ（値は入れない）。url は、今ある登録の画面。 */
+export type RegistrationHandoff = { name: string; url: string; fields: string[] };
+export function registrationHandoff(provider: ConfiguredRegistration): RegistrationHandoff {
+  return {
+    name: provider.name, url: `/noah/registration?${new URLSearchParams(provider.agentIds[0] ? { agent: provider.agentIds[0] } : {})}`,
+    fields: provider.fields.filter((f) => f.profileField && f.type !== 'password').map((f) => f.label),
+  };
 }
 
 export type RegistrationStartCall = (owner: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;

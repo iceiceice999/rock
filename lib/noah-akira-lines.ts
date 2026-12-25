@@ -5,17 +5,44 @@
  * - 月額は、定期便の差し引きで払った人には足さない（R30）。前の月の締めの前は、待つ。
  * - 使った分は、本人が決めた月の上限を超えた分を請求しない（超えた分は会社が持つ）。
  * - 取り込みは、定期便の行を先に「払い済み」にしてから、帳簿に書く。途中で止まっても、次の回が続きを書く。
+ * - 月額（plan）は eSIM の利用料（名目は esim_fee）。入口で使える月額の鍵は、eSIM の物だけ（akiraEsimPlanKey）。
+ * - 使った分（accrueUsage）のうち cloud_usage は、2026-12-21 の本人決定で使わない（R-noah-fees-02）。入口は、運営の操作も 409。関数と試験は残す。
+ *   agent_usage（使った人から、作った人へ渡る代金。会社の取り分 0）は、今までどおり使う（R-noah-fees-01）。
  * - creditOpen の既定は偽。開けるのは本人。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { akiraAccounts, akiraAmount, akiraCanCharge, akiraMonth, akiraMonthOf, type AkiraLineKind } from './noah-akira.ts';
+import { AKIRA_CHARGE_CLOSED, akiraAccounts, akiraAmount, akiraCanCharge, akiraMonth, akiraMonthOf, type AkiraLineKind } from './noah-akira.ts';
 import type { NoahAkiraStore } from './noah-akira-store.ts';
 
 const REFERENCE_MAX = 200;
 const PLAN_KEY = /^[a-z0-9-]{2,24}$/u;
+const ESIM_PLAN_KEY = /^esim(?:-[a-z0-9]+)*$/u;
 const DAY = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
 const CREDIT_PER_RUN = 100;
 const JST_OFFSET_MS = 9 * 3_600_000;
+
+/** 入口で受ける月額の鍵。eSIM の利用料（esim、esim-…）だけ。ほかの月額は、2026-12-21 の決定で使わない（R-noah-fees-02）。 */
+export function akiraEsimPlanKey(value: unknown): string {
+  if (typeof value !== 'string' || !PLAN_KEY.test(value) || !ESIM_PLAN_KEY.test(value)) throw new NoahAgentError(AKIRA_CHARGE_CLOSED, 409);
+  return value;
+}
+
+/**
+ * 運営の line.add で受ける月額の行の番号。plan.accrue と同じ形（plan:<eSIM の鍵>:<本人>:<月>）だけ。
+ * 同じ番号になるので、2 つの入口から同じ月の月額を 2 回足せない。
+ * 中身も plan.accrue と同じにするため、鍵と、detail の本人の同意（terms・agreedAt）を返す。書くのは accruePlan だけ（契約の日に集める印を、必ず付ける）。
+ */
+export function akiraEsimPlanLine(input: Record<string, unknown>) {
+  const key = akiraEsimPlanKey(typeof input.reference === 'string' ? input.reference.split(':')[1] : undefined);
+  if (input.reference !== akiraLineReference({ kind: 'plan', planKey: key, ownerId: input.ownerId as string, month: input.month as string })) {
+    throw new NoahAgentError('月額の行の番号を確かめてください。', 400);
+  }
+  if (input.creatorOwnerId != null || input.agentRef != null || input.titleTradeId != null) throw new NoahAgentError('月額の行に、作者や Agent は付けられません。', 400);
+  const detail = (input.detail ?? {}) as Record<string, unknown>;
+  if (typeof detail !== 'object' || Array.isArray(detail) || Object.keys(detail).some(name => !['planKey', 'terms', 'agreedAt'].includes(name))
+    || (detail.planKey !== undefined && detail.planKey !== key)) throw new NoahAgentError('行の中身を確かめてください。', 400);
+  return { planKey: key, consent: { terms: detail.terms, agreedAt: detail.agreedAt } };
+}
 
 type UsageKind = 'cloud_usage' | 'agent_usage';
 export type AkiraPlanDeduction = 'none' | 'wait' | 'deducted' | 'not_deducted';
@@ -53,6 +80,17 @@ export function akiraLineReference(input:
   }
   if (reference.length > REFERENCE_MAX) throw new NoahAgentError('番号が長すぎます。', 400);
   return reference;
+}
+
+/** eSIM の月額の鍵（esim・esim-…）。契約の日に請求し、寄港日を待たない（W-noah-port-day-7。設計 5.1）。 */
+export const akiraContractPlan = (planKey: unknown) => typeof planKey === 'string' && /^esim(?:-|$)/u.test(planKey);
+
+/** その月（日本時間）の契約の日の 0 時。契約した月は、契約した時刻。短い月は、月の最後の日。 */
+export function akiraContractDueAt(month: string, agreedAt: number): number {
+  if (akiraMonthOf(agreedAt) >= month) return agreedAt;
+  const [year, mon] = month.split('-').map(Number);
+  const day = Math.min(new Date(agreedAt + JST_OFFSET_MS).getUTCDate(), new Date(Date.UTC(year, mon, 0)).getUTCDate());
+  return Date.UTC(year, mon - 1, day) - JST_OFFSET_MS;
 }
 
 const todayOf = (ms: number) => new Date(ms + JST_OFFSET_MS).toISOString().slice(0, 10);
@@ -97,6 +135,17 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
       if (deduction === 'deducted') return { ok: false as const, reason: 'paid_by_teikibin' as const };
       if (deduction === 'wait') return { ok: false as const, reason: 'teikibin_not_closed' as const };
     }
+    if (akiraContractPlan(input.planKey)) {
+      // 後払いの明細・しきい値・上限に混ぜない、その行だけの明細にする（instant）。足せるかどうかの確かめは、ほかの月額と同じ。
+      if (!(await store.lineByReference('plan', reference))) {
+        const check = await mayUse(ownerId, { kind: 'plan', amountMinor: input.amountMinor });
+        if (!check.ok) return { ok: false as const, reason: check.reason };
+      }
+      return store.addLine({
+        ownerId, kind: 'plan', amountMinor: input.amountMinor as number, reference, label: input.label as string, month, instant: true,
+        detail: { planKey: input.planKey, terms: consent.terms, agreedAt: consent.agreedAt, contractDueAt: akiraContractDueAt(month, consent.agreedAt) },
+      });
+    }
     return store.addLine({
       ownerId, kind: 'plan', amountMinor: input.amountMinor as number, reference, label: input.label as string, month,
       detail: { planKey: input.planKey, terms: consent.terms, agreedAt: consent.agreedAt },
@@ -133,7 +182,9 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
       });
     }
     const me = await store.person(ownerId);
-    const room = Math.max(0, me.capMinor - await store.usageOf(ownerId, month));
+    // 寄港日まで請求を待つ間は、まだ払っていない額の合計も、同じ上限までにする（W-noah-port-day-7）。
+    const waiting = rules.portDayOnly ? await store.capUnpaid(ownerId) : 0;
+    const room = Math.max(0, me.capMinor - Math.max(await store.usageOf(ownerId, month), waiting));
     const charge = Math.min(usedMinor, room);
     if (charge === 0) return { ok: false as const, reason: 'cap_reached' as const, overCapMinor: usedMinor };
     const extra = input.detail && typeof input.detail === 'object' && !Array.isArray(input.detail) ? input.detail as Record<string, unknown> : {};
@@ -156,7 +207,7 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
     return akiraCanCharge({
       open: true, restricted: me.restricted, kind, capMinor: me.capMinor, usageThisMonthMinor: usage,
       unpaidMinor: await store.unpaid(ownerId), amountMinor: akiraAmount(input.amountMinor), hasMethod: me.hasMethod,
-      balanceMinor: await store.balance(akiraAccounts.person(ownerId)), offsetAllowed: me.offset,
+      balanceMinor: await store.balance(akiraAccounts.person(ownerId)), offsetAllowed: me.offset, ...(rules.portDayOnly ? { capUnpaidMinor: await store.capUnpaid(ownerId) } : {}),
     });
   }
 

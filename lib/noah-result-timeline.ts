@@ -58,3 +58,14 @@ export async function readTimelinePage(jobs: NoahAskItem[], scope: string, signa
   }
   return { entries, failed };
 }
+
+/** 仕事が動いている間に、成果を読み直す間（候補）。同じ仕事が長く動く時は、30 秒 → 60 秒 → 120 秒と延ばす。 */
+export const TIMELINE_POLL_MS = [30_000, 60_000, 120_000] as const;
+export type TimelinePoll = { jobs: string; step: number };
+/** 次に読み直すまでの間。待つ仕事が無ければ null（読み直さない）。待つ仕事が変わったら、30 秒から数え直す。 */
+export function nextTimelinePoll(previous: TimelinePoll | null, asks: readonly Pick<NoahAskItem, 'id' | 'state'>[]): (TimelinePoll & { delay: number }) | null {
+  const jobs = asks.filter(ask => ask.state === 'running' || ask.state === 'queued').map(ask => ask.id).sort().join('\n');
+  if (!jobs) return null;
+  const step = previous?.jobs === jobs ? Math.min(previous.step + 1, TIMELINE_POLL_MS.length - 1) : 0;
+  return { jobs, step, delay: TIMELINE_POLL_MS[step] };
+}

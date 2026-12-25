@@ -152,7 +152,7 @@ export function startNoahMascotWalk(layer: HTMLDivElement, still = false) {
     elapsed += dt;
     for (const walker of walkers) {
       if (!walker.path) continue;
-      const paused = still || walker.element.matches(':focus-visible, :active') || (canHover && walker.element.matches(':hover'));
+      const paused = still || walker.element.matches(':focus-visible, :active, [data-noah-guide-active]') || (canHover && walker.element.matches(':hover'));
       const travel = paused ? 0 : advance(walker, walker.path, dt, width < 540);
       walker.step = (walker.step + travel / (walker.width * .66)) % 1;
       const point = positionOnPath(walker.path, walker.progress);

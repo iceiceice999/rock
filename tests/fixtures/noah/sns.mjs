@@ -21,13 +21,22 @@ export function d1(sql) {
         bind(...args) { return { ...statement, args }; },
         async first() { return sql.prepare(query).get(...this.args) ?? null; },
         async all() { return { results: sql.prepare(query).all(...this.args) }; },
-        async run() { if (!/^\s*select/iu.test(query)) writes.push(query); return { meta: { changes: Number(sql.prepare(query).run(...this.args).changes) } }; },
+        runSync() {
+          if (!/^\s*select/iu.test(query)) writes.push(query);
+          const prepared = sql.prepare(query);
+          if (/\breturning\b/iu.test(query)) {
+            const results = prepared.all(...this.args);
+            return { results, meta: { changes: results.length } };
+          }
+          return { results: [], meta: { changes: Number(prepared.run(...this.args).changes) } };
+        },
+        async run() { return this.runSync(); },
       };
       return statement;
     },
     async batch(statements) {
       sql.exec('BEGIN');
-      try { const out = []; for (const s of statements) out.push(await s.run()); sql.exec('COMMIT'); return out; } catch (error) { sql.exec('ROLLBACK'); throw error; }
+      try { const results = statements.map((s) => s.runSync()); sql.exec('COMMIT'); return results; } catch (error) { sql.exec('ROLLBACK'); throw error; }
     },
   };
   return { db, writes };

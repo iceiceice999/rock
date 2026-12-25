@@ -3,6 +3,7 @@ import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { noahEsimMonthlyYenText } from '@/lib/noah-esim-price';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import type { NoahRewardMode, NoahRewardScenario, NoahRewardView } from '@/lib/noah-rewards-estimate';
 import NoahRewardObservations from './noah-reward-observations';
@@ -75,7 +76,7 @@ export default function NoahRewardPreview() {
     finally { action.current = null; if (!ctl.signal.aborted) setBusy(false); }
   }
   return <section className={styles.esimCatalog} aria-labelledby="rewards-preview">
-    <div className={styles.esimCatalogTitle}><h2 id="rewards-preview">{t('eSIM月800円と定期便の試算')}</h2>
+    <div className={styles.esimCatalogTitle}><h2 id="rewards-preview">{t('eSIM月{yen}円と定期便の試算', { yen: noahEsimMonthlyYenText(locale) })}</h2>
       <p>{t('初回の無料体験を終えた後の2つの案です。試算や選択の保存で請求は発生しません。')}</p></div>
     {view && form ? <>
       <p className={styles.subtle}>{t('受取人{recipients}人、受注する人{owners}人。1人あたりの還元は月{allocation}、生活必需品1箱は送料・梱包込み{boxCost}と仮定します。', { recipients: view.scenario.recipientCount, owners: view.scenario.profitableOwnerCount, allocation: yen(view.estimate.grossAllocationYen), boxCost: yen(view.scenario.boxCostYen) })}</p>

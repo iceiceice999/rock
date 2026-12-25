@@ -166,9 +166,12 @@ void test('門: 条件を 1 つだけ欠くと、その印で skip（条件ご�
   assert.deepEqual(handGate(passing(registration({ owner: 'confirm' }))), { decision: 'ask', reason: 'owner_confirm' });
   assert.deepEqual(handGate(passing(registration({ owner: 'changed' }))), { decision: 'ask', reason: 'changed' });
   assert.deepEqual(handGate(passing(registration({ owner: 'none' }))), { decision: 'run', reason: null });
+  // 本人だけがする工程がある登録: 動かさずに、本人に知らせる。
+  assert.deepEqual(handGate(passing(registration({ rule: 'person' }))), { decision: 'ask', reason: 'person_only' });
+  assert.equal(handGate(passing(registration({ rule: 'person', brakes: ['all'] }))).decision, 'skip');
   // 聞く印でも、ほかが 1 つ欠けたら skip（ブレーキの時は聞かない）。
   assert.equal(handGate(passing(registration({ owner: 'confirm', brakes: ['all'] }))).decision, 'skip');
-  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed']).size, HAND_GATE_REASONS.length);
+  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed', 'person_only']).size, HAND_GATE_REASONS.length);
 });
 
 void test('門: 名乗る手の段・月の数。読む手は、決まりの関数が無くても通る', () => {
@@ -204,4 +207,11 @@ void test('設計の digest: 棚の記録と選んだモデルでは変わらず
   assert.equal(await handDesignDigest({ ...plan, model: 'other', shelf: { at: 1 } }), d);
   assert.notEqual(await handDesignDigest({ ...plan, hands: ['earn.sources.read', 'earn.proposal.send'] }), d);
   assert.notEqual(await handDesignDigest({ ...plan, build: { model: 'm', instructions: 'y' } }), d);
+});
+
+void test('設計の digest: 試験に通った印が替わっても変わらず、印の無い今までの Agent の値も変わらない', async () => {
+  const plan = { name: '鳩', steps: [{ role: 'a', output: 'b' }], hands: ['earn.sources.read'], build: { model: 'm', instructions: 'x' } };
+  // 印を足す前の版で計算した値。
+  const before = 'b87f70cc5e47666561cde2e5f5051bfb26ee4681c80e8a482b4aa1760e2b312e';
+  for (const value of [plan, { ...plan, trial: 'untested' }, { ...plan, trial: 'passed' }]) assert.equal(await handDesignDigest(value), before);
 });

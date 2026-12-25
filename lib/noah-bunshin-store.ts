@@ -1,0 +1,238 @@
+import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_BUNSHIN_LIMITS as L, type BunshinDecision, type BunshinGateTopic, type BunshinOutcome, type BunshinReason, type BunshinSourceKind, type BunshinTopic, type BunshinVerdict, type BunshinStatementKind, type BunshinStatementState } from './noah-bunshin.ts';
+
+export type BunshinOwner = {
+  owner_id: string; state: 'on' | 'resting' | 'frozen'; rest_reason: string | null; min_rate: number;
+  answer_decided: number; answer_provisional: number; revoke_window_ms: number; revision: number; last_seen_at: number;
+};
+export type BunshinPair = {
+  id: string; owner_id: string; asker_id: string | null; state: 'invited' | 'active' | 'ended';
+  owner_label_cipher: string; asker_label_cipher: string | null; expires_at: number; revision: number;
+};
+export type BunshinSource = {
+  id: string; owner_id: string; kind: BunshinSourceKind; body_cipher: string | null;
+  body_sha256: string; given_kind: BunshinStatementKind | null; recorded_at: number; received_at: number;
+  audience: string; state: 'pending' | 'done' | 'empty' | 'failed'; processed_at: number | null;
+  attempts: number; statements: number; dropped_lines: number;
+};
+export type BunshinStatement = {
+  id: string; owner_id: string; source_id: string; kind: BunshinStatementKind; state: BunshinStatementState; text_cipher: string | null;
+  other_id: string | null; said_at: number; confirmed_at: number | null; private_forced: number; audience: string; revision: number;
+};
+export type BunshinCheck = {
+  id: string; owner_id: string; kind: 'conflict' | 'aging'; statement_id: string; other_id: string | null;
+  day: string; state: 'open' | 'answered' | 'skipped'; revision: number;
+};
+
+export type BunshinGate = {
+  owner_id: string; topic: BunshinGateTopic; decided_open: number; provisional_open: number; revision: number;
+  decided_closed_reason: 'owner' | 'auto_miss' | null; provisional_closed_reason: 'owner' | 'auto_miss' | 'auto_undo' | null;
+};
+export type BunshinQuestion = {
+  id: string; pair_id: string; owner_id: string; asker_id: string; topic_asked: BunshinTopic; topic_effective: BunshinTopic;
+  question_cipher: string; undo_cipher: string | null; reversible_claim: number; shadow: number;
+  predicted_kind: BunshinDecision['kind']; predicted_value: 'ok' | 'no' | null; predicted_reason: BunshinReason | null;
+  answer_kind: BunshinDecision['kind']; answer_value: 'ok' | 'no' | null; answer_reason: BunshinReason | null;
+  evidence: string; quotes_cipher: string | null; owner_verdict: BunshinVerdict | null; owner_note_cipher: string | null;
+  verdict_at: number | null; outcome: BunshinOutcome | null;
+  state: 'waiting' | 'answered' | 'expired' | 'given' | 'provisional' | 'confirmed' | 'revoked' | 'settled' | 'unseen' | 'withdrawn';
+  ask_expires_at: number | null; valid_until: number | null; revoke_until: number | null; seen_at: number | null;
+  undo_state: 'needed' | 'undone' | 'cannot' | null; undo_note_cipher: string | null;
+  created_at: number; updated_at: number; revision: number;
+};
+
+type Value = string | number | null;
+type Fields = Record<string, Value>;
+type Table = 'owners' | 'pairs' | 'sources' | 'statements' | 'checks' | 'questions' | 'gates';
+type Put = { table: Table; fields: Fields; where?: Fields; guard?: { sql: string; values: Value[] } };
+
+type QuestionNotice = { id: string; asker_id: string };
+const openProvisionals = "state IN ('provisional','settled','unseen') AND owner_verdict IS NULL";
+const noticeKinds = "answer_kind IN ('ask','provisional')";
+const live = "'candidate','new','active','held'";
+const missing = (error: unknown) => error instanceof Error && /no such table: noah_bunshin_/i.test(error.message);
+const changed = (result: D1Result) => (result.meta.changes ?? 0) > 0;
+
+export function createNoahBunshinStore({ db }: { db: D1Database }) {
+  const bind = (sql: string, values: Value[]) => db.prepare(sql).bind(...values);
+  async function rows<T>(sql: string, ...values: Value[]): Promise<T[]> {
+    try { return (await bind(sql, values).all<T>()).results; } catch (error) {
+      if (missing(error)) return [];
+      throw error;
+    }
+  }
+  async function first<T>(sql: string, ...values: Value[]): Promise<T | null> {
+    return (await rows<T>(sql, ...values))[0] ?? null;
+  }
+  async function write(sql: string, ...values: Value[]) {
+    try { return changed(await bind(sql, values).run()); } catch (error) {
+      if (missing(error)) throw new NoahAgentError('setup-required', 503);
+      if (error instanceof Error && /UNIQUE constraint failed/i.test(error.message)) return false;
+      throw error;
+    }
+  }
+  function where(fields: Fields) {
+    return Object.keys(fields).map((name) => `${name} IS ?`).join(' AND ');
+  }
+  function prepare(put: Put) {
+    const table = 'noah_bunshin_' + put.table;
+    const columns = Object.keys(put.fields);
+    const values = Object.values(put.fields);
+    if (!put.where) {
+      const target = `INSERT INTO ${table}(${columns.join(',')})`;
+      const args = columns.map(() => '?').join(',');
+      return put.guard ? bind(`${target} SELECT ${args} WHERE ${put.guard.sql}`, [...values, ...put.guard.values])
+        : bind(`${target} VALUES (${args})`, values);
+    }
+    const update = columns.map((key) => `${key} = ?`).join(',');
+    return bind(`UPDATE ${table} SET ${update} WHERE ${where(put.where)}`, [...values, ...Object.values(put.where)]);
+  }
+  async function atomic(puts: Put[], guards: { table: Table; where: Fields }[] = [], guard?: { sql: string; values: Value[] }) {
+    try {
+      const assertions = guards.map((guard) => bind(`SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_${guard.table} WHERE ${where(guard.where)}) THEN 1 ELSE abs(-9223372036854775808) END`, Object.values(guard.where)));
+      if (guard) assertions.push(bind(`SELECT CASE WHEN ${guard.sql} THEN 1 ELSE abs(-9223372036854775808) END`, guard.values));
+      const results = await db.batch([...assertions, ...puts.map(prepare)]);
+      return results.slice(assertions.length).every(changed);
+    } catch (error) {
+      if (missing(error)) throw new NoahAgentError('setup-required', 503);
+      if (error instanceof Error && /integer overflow|UNIQUE constraint failed/i.test(error.message)) return false;
+      throw error;
+    }
+  }
+  const revoke = (scope: string, value: Value, now: number) => bind(
+    `UPDATE noah_bunshin_questions SET state='revoked',undo_state='needed',updated_at=?,revision=revision+1
+      WHERE ${openProvisionals} AND (${scope}) RETURNING id,asker_id`, [now, value]);
+  return {
+    atomic,
+    owner: (owner: string) => first<BunshinOwner>('SELECT * FROM noah_bunshin_owners WHERE owner_id = ?', owner),
+    pairs: (owner: string, now: number) => rows<BunshinPair>('SELECT * FROM noah_bunshin_pairs WHERE (owner_id=? OR asker_id=?) AND state<>\'ended\' AND expires_at>? ORDER BY invited_at DESC', owner, owner, now),
+    pair: (id: string, owner: string) => first<BunshinPair>('SELECT * FROM noah_bunshin_pairs WHERE id=? AND (owner_id=? OR asker_id=?)', id, owner, owner),
+    issuedInvite: (hash: string, now: number) => first<BunshinPair>("SELECT * FROM noah_bunshin_pairs WHERE invite_sha256=? AND state='invited' AND expires_at>?", hash, now),
+    activePair: (owner: string, asker: string, now: number) => first<BunshinPair>("SELECT * FROM noah_bunshin_pairs WHERE owner_id=? AND asker_id=? AND state='active' AND expires_at>?", owner, asker, now),
+    invite: (fields: Fields, owner: string, now: number) => atomic([{
+      table: 'pairs', fields,
+      guard: { sql: "(SELECT COUNT(*) FROM noah_bunshin_pairs WHERE owner_id=? AND state<>'ended' AND expires_at>?) < ?", values: [owner, now, L.pairsPerOwner] },
+    }]),
+    expirePairs: async (now: number) => {
+      const result = await db.batch<QuestionNotice>([
+        bind("UPDATE noah_bunshin_pairs SET state='ended',end_reason='expired',ended_at=?,invite_sha256=NULL,revision=revision+1 WHERE state<>'ended' AND expires_at<=?", [now, now]),
+        bind("UPDATE noah_bunshin_questions SET valid_until=?,updated_at=?,revision=revision+1 WHERE state='given' AND valid_until>? AND pair_id IN (SELECT id FROM noah_bunshin_pairs WHERE expires_at<=?)", [now, now, now, now]),
+        revoke('pair_id IN (SELECT id FROM noah_bunshin_pairs WHERE expires_at<=?)', now, now),
+      ]);
+      return result[2].results;
+    },
+    restIdle: (now: number) => rows<{ owner_id: string }>(
+      "UPDATE noah_bunshin_owners SET state='resting',rest_reason='idle',updated_at=?,revision=revision+1 WHERE state='on' AND last_seen_at<=? RETURNING owner_id", now, now - L.idleRestMs),
+    ownerPage: (after: string) => rows<BunshinOwner>('SELECT * FROM noah_bunshin_owners WHERE owner_id>? ORDER BY owner_id LIMIT 200', after),
+    gates: (owner: string) => rows<BunshinGate>('SELECT * FROM noah_bunshin_gates WHERE owner_id=?', owner),
+    gate: (owner: string, topic: BunshinGateTopic) => first<BunshinGate>('SELECT * FROM noah_bunshin_gates WHERE owner_id=? AND topic=?', owner, topic),
+    given: (owner: string) => rows<BunshinQuestion>(
+      "SELECT * FROM noah_bunshin_questions WHERE owner_id=? AND answer_kind='decided' ORDER BY created_at DESC, rowid DESC LIMIT ?", owner, L.listRows),
+    actualOutcomes: (owner: string, topic: BunshinTopic, answer: 'decided' | 'provisional', corrected: string) => rows<{ id: string; outcome: 'hit' | 'miss' | null }>(
+      "SELECT id,outcome FROM noah_bunshin_questions WHERE owner_id=? AND topic_effective=? AND answer_kind=? AND (outcome IN ('hit','miss') OR id=?) ORDER BY created_at DESC, rowid DESC LIMIT ?",
+      owner, topic, answer, corrected, L.autoCloseWindow),
+    provisionals: (owner: string) => rows<BunshinQuestion>(
+      `SELECT * FROM noah_bunshin_questions WHERE owner_id=? AND (${openProvisionals} OR state IN ('confirmed','revoked'))
+        AND answer_kind='provisional' ORDER BY CASE WHEN owner_verdict IS NULL AND state<>'revoked' THEN 0 ELSE 1 END,created_at DESC,rowid DESC LIMIT ?`, owner, L.listRows),
+    provisionalCount: async (owner: string) => (await first<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM noah_bunshin_questions WHERE owner_id=? AND ${openProvisionals}`, owner))?.n ?? 0,
+    provisionalCapacity: (owner: string, start: number, end: number) => ({
+      sql: `(SELECT COUNT(*) FROM noah_bunshin_questions WHERE owner_id=? AND ${openProvisionals}) < ?
+        AND (SELECT COUNT(*) FROM noah_bunshin_questions WHERE owner_id=? AND ${noticeKinds} AND created_at>=? AND created_at<?) < ?`,
+      values: [owner, L.provisionalOpenMax, owner, start, end, L.pushPerOwnerDaily],
+    }),
+    // The inclusive seen-at boundary matches bunshinSettle. Updating only pending rows claims each notification once.
+    settleProvisionals: (now: number, actor: string | null = null) => rows<QuestionNotice & { state: 'settled' | 'unseen' }>(
+      `UPDATE noah_bunshin_questions SET state=CASE WHEN seen_at<=revoke_until THEN 'settled' ELSE 'unseen' END,updated_at=?,revision=revision+1
+        WHERE state='provisional' AND revoke_until<=? AND (? IS NULL OR owner_id=? OR asker_id=?) RETURNING id,asker_id,state`,
+      now, now, actor, actor, actor),
+    seeGiven: (owner: string, ids: string[], now: number) => write(
+      `UPDATE noah_bunshin_questions SET seen_at=? WHERE owner_id=? AND answer_kind<>'ask' AND seen_at IS NULL AND id IN (${ids.map(() => '?').join(',')})`,
+      now, owner, ...ids),
+    endPair: async (pair: BunshinPair, actor: string, now: number) => {
+      try {
+        const result = await db.batch<QuestionNotice>([
+          bind("SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_pairs WHERE id=? AND revision=? AND state<>'ended' AND expires_at>?) THEN 1 ELSE abs(-9223372036854775808) END", [pair.id, pair.revision, now]),
+          bind("UPDATE noah_bunshin_pairs SET state='ended',end_reason=?,ended_at=?,invite_sha256=NULL,revision=revision+1 WHERE id=?", [pair.owner_id === actor ? 'owner' : 'asker', now, pair.id]),
+          bind("UPDATE noah_bunshin_questions SET state='expired',updated_at=?,revision=revision+1 WHERE pair_id=? AND state='waiting'", [now, pair.id]),
+          bind("UPDATE noah_bunshin_questions SET valid_until=?,updated_at=?,revision=revision+1 WHERE pair_id=? AND state='given' AND valid_until>?", [now, now, pair.id, now]),
+          revoke('pair_id=?', pair.id, now),
+        ]);
+        return result[4].results;
+      } catch (error) {
+        if (error instanceof Error && /integer overflow/i.test(error.message)) return false;
+        throw error;
+      }
+    },
+    panic: async (owner: string, revision: number, now: number) => {
+      try {
+        const result = await db.batch<QuestionNotice>([
+          bind("SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_owners WHERE owner_id=? AND revision=? AND state<>'frozen') THEN 1 ELSE abs(-9223372036854775808) END", [owner, revision]),
+          bind("UPDATE noah_bunshin_owners SET state='resting',rest_reason='panic',answer_decided=0,answer_provisional=0,updated_at=?,revision=revision+1 WHERE owner_id=? AND revision=?", [now, owner, revision]),
+          bind("UPDATE noah_bunshin_gates SET decided_open=0,provisional_open=0,decided_closed_reason='owner',provisional_closed_reason='owner',updated_at=?,revision=revision+1 WHERE owner_id=?", [now, owner]),
+          bind("UPDATE noah_bunshin_pairs SET state='ended',end_reason='panic',ended_at=?,invite_sha256=NULL,revision=revision+1 WHERE owner_id=? AND state<>'ended'", [now, owner]),
+          bind("UPDATE noah_bunshin_questions SET state=CASE WHEN state='waiting' THEN 'expired' ELSE 'given' END,valid_until=MIN(valid_until,?),updated_at=?,revision=revision+1 WHERE owner_id=? AND state IN ('waiting','given')", [now, now, owner]),
+          revoke('owner_id=?', owner, now),
+        ]);
+        return result[5].results;
+      } catch (error) {
+        if (error instanceof Error && /integer overflow/i.test(error.message)) return false;
+        throw error;
+      }
+    },
+    seen: (owner: string, now: number) => write('UPDATE noah_bunshin_owners SET last_seen_at=? WHERE owner_id=? AND last_seen_at<=?', now, owner, now - 3_600_000),
+    source: (id: string, owner: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE id=? AND owner_id=?', id, owner),
+    matchingSource: (owner: string, hash: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE owner_id=? AND body_sha256=?', owner, hash),
+    lastSource: (owner: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE owner_id=? ORDER BY received_at DESC, rowid DESC LIMIT 1', owner),
+    due: () => rows<BunshinSource>("SELECT * FROM noah_bunshin_sources WHERE state='pending' ORDER BY received_at, rowid LIMIT ?", L.sourcesPerTick),
+    pending: (owner: string) => first<{ id: string }>("SELECT id FROM noah_bunshin_sources WHERE owner_id=? AND state='pending' LIMIT 1", owner),
+    history: (owner: string) => rows<{ receivedAt: number; processedAt: number }>("SELECT received_at AS receivedAt,processed_at AS processedAt FROM noah_bunshin_sources WHERE owner_id=? AND state='done' ORDER BY received_at DESC LIMIT ?", owner, L.listRows),
+    statements: (owner: string) => rows<BunshinStatement>(`SELECT * FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live}) ORDER BY said_at DESC, rowid DESC LIMIT ?`, owner, L.statementsPerOwner),
+    recent: (owner: string) => rows<BunshinStatement>('SELECT * FROM noah_bunshin_statements WHERE owner_id=? AND text_cipher IS NOT NULL ORDER BY said_at DESC, rowid DESC LIMIT ?', owner, L.listRows),
+    statement: (id: string, owner: string) => first<BunshinStatement>('SELECT * FROM noah_bunshin_statements WHERE id=? AND owner_id=?', id, owner),
+    newOwners: () => rows<{ owner_id: string }>("SELECT owner_id FROM noah_bunshin_statements WHERE state='new' GROUP BY owner_id ORDER BY MIN(updated_at) LIMIT ?", L.sourcesPerTick),
+    liveCount: async (owner: string) => (await first<{ n: number }>(`SELECT COUNT(*) n FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live})`, owner))?.n ?? 0,
+    consistent: (owner: string, snapshot: BunshinStatement[]) => ({
+      sql: `COALESCE((SELECT group_concat(id || ':' || revision) FROM (
+        SELECT id, revision FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live}) ORDER BY id
+      )), '') = ?`,
+      values: [owner, snapshot.map(({ id, revision }) => id + ':' + revision).sort().join(',')],
+    }),
+    remaining: (owner: string, size: number) => ({
+      sql: `(SELECT COUNT(*) FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live})) + ? <= ?`,
+      values: [owner, size, L.statementsPerOwner],
+    }),
+    question: (id: string, actor: string) => first<BunshinQuestion>('SELECT * FROM noah_bunshin_questions WHERE id=? AND (owner_id=? OR asker_id=?)', id, actor, actor),
+    questionWindow: (pair: string, since: number) => rows<BunshinQuestion>(
+      'SELECT * FROM noah_bunshin_questions WHERE pair_id=? AND created_at>=? ORDER BY created_at DESC, rowid DESC', pair, since),
+    revokedQuestions: (pair: string) => rows<BunshinQuestion>(
+      "SELECT * FROM noah_bunshin_questions WHERE pair_id=? AND state='revoked' AND owner_verdict='no' ORDER BY created_at DESC,rowid DESC",
+      pair),
+    consistentQuestions: (pair: string, since: number, snapshot: BunshinQuestion[]) => ({
+      sql: `COALESCE((SELECT group_concat(id || ':' || revision) FROM (
+        SELECT id,revision FROM noah_bunshin_questions WHERE pair_id=? AND created_at>=? ORDER BY id)), '') = ?`,
+      values: [pair, since, snapshot.map(({ id, revision }) => id + ':' + revision).sort().join(',')],
+    }),
+    questionNotices: (owner: string, start: number, end: number) => rows<{ id: string }>(
+      `SELECT id FROM noah_bunshin_questions WHERE owner_id=? AND ${noticeKinds} AND created_at>=? AND created_at<? ORDER BY created_at, rowid LIMIT ?`,
+      owner, start, end, L.pushPerOwnerDaily),
+    waitingQuestions: (owner: string, now: number) => rows<BunshinQuestion>(
+      "SELECT * FROM noah_bunshin_questions WHERE owner_id=? AND state='waiting' AND ask_expires_at>? ORDER BY created_at DESC, rowid DESC LIMIT ?", owner, now, L.listRows),
+    askedQuestions: (asker: string) => rows<BunshinQuestion>(
+      'SELECT * FROM noah_bunshin_questions WHERE asker_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?', asker, L.listRows),
+    rating: (owner: string, topic: BunshinTopic, kind: 'decided' | 'provisional') => rows<{ outcome: 'hit' | 'miss' }>(
+      "SELECT outcome FROM noah_bunshin_questions WHERE owner_id=? AND topic_effective=? AND predicted_kind=? AND outcome IN ('hit','miss') ORDER BY verdict_at DESC, rowid DESC LIMIT ?",
+      owner, topic, kind, L.rateWindow),
+    overAsk: async (owner: string, topic: BunshinTopic) => (await first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM noah_bunshin_questions WHERE owner_id=? AND topic_effective=? AND outcome='over_ask'", owner, topic))?.n ?? 0,
+    expireQuestions: (now: number, pair: string | null = null) => write(`UPDATE noah_bunshin_questions SET state='expired',updated_at=?,revision=revision+1
+      WHERE state='waiting' AND (? IS NULL OR pair_id=?)
+      AND (ask_expires_at<=? OR pair_id IN (SELECT id FROM noah_bunshin_pairs WHERE state='ended' OR expires_at<=?))`, now, pair, pair, now, now),
+    check: (owner: string) => first<BunshinCheck>("SELECT * FROM noah_bunshin_checks WHERE owner_id=? AND state='open'", owner),
+    today: (owner: string, day: string) => first<{ id: string }>('SELECT id FROM noah_bunshin_checks WHERE owner_id=? AND day=? AND auto=1', owner, day),
+    skipPrevious: (owner: string, day: string) => write("UPDATE noah_bunshin_checks SET state='skipped',revision=revision+1 WHERE owner_id=? AND day<? AND state='open'", owner, day),
+  };
+}
+
+export type NoahBunshinStore = ReturnType<typeof createNoahBunshinStore>;
+export type BunshinPut = Put;

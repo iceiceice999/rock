@@ -1,4 +1,5 @@
 import SkyHelpPage from '@/app/sky/help/page';
+import { NoahHomeGuideEntry } from '@/components/noah-home-guide';
 import NoahComputeSharingFaq from '../terms/compute-sharing/faq';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import { noahHowToJsonLd, noahJsonLdScript } from '@/lib/noah-structured-data';
@@ -13,7 +14,7 @@ export default function NoahHelpPage() {
     steps: NOAH_FIRST_STEPS.map(([name, text]) => ({ name, text })),
   });
   return <>
-    <SkyHelpPage><NoahComputeSharingFaq /></SkyHelpPage>
+    <SkyHelpPage><NoahHomeGuideEntry /><NoahComputeSharingFaq /></SkyHelpPage>
     {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: noahJsonLdScript(jsonLd) }}/>} 
   </>;
 }

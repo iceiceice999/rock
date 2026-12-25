@@ -8,6 +8,7 @@ function handle(request: Request) {
   return createNoahFirstEarningApi({
     db: database(),
     open: config.NOAH_FIRST_EARNING === 'true',
+    evidenceKey: config.NOAH_FIRST_EARNING_KEY,
     ...noahReviewerAccess(
       (req) => requestUser(req, { allowEsimCloudIdentity: false, allowDeviceSession: false }),
       config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES,

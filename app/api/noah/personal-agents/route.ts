@@ -7,6 +7,8 @@ import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from '@/lib/noah-cloud-contract';
 import { noahProfileStore } from '@/lib/noah-profile-server';
 import { eveShelfServer } from '@/lib/eve-shelf-server';
+import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
+import { eveBuildRecorder } from '@/lib/eve-build-record-server';
 import { noahHandsOpen } from '@/lib/noah-hands-server';
 
 function handle(request: Request) {
@@ -19,7 +21,10 @@ function handle(request: Request) {
       await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), true),
     runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 55000 }),
     shelf: eveShelfServer().choose,
+    // Eve の精度の記録（作業票 295）。EVE_BUILD_RECORD が閉なら undefined。
+    buildRecord: eveBuildRecorder(),
     handsOpen: noahHandsOpen(),
+    oneTapOpen: eveOneTapConfig().open,
   })(request);
 }
 export const GET = handle;
