@@ -2,7 +2,7 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 102
+[年表の入口](README.md)　点 103
 
 ## 2026-12
 
@@ -27,6 +27,8 @@
 ● 2026-12-25　**MacのEveでAgentを設計し、別のLLMに渡す**　— 端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。　〔コードあり: `scripts/eve-mac.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1332)<br>
 │<br>
 ● 2026-12-25　**次の仕事を作るAgent**　— 新着と前回の成果から、重複しない仕事を提案する設計例をホームから開く。　〔コードあり: `lib/noah-engineering-eve.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L32)<br>
+│<br>
+● 2026-12-25　**Eveが世界に与えた変化を証拠から可視化する**　— 本人のWork台帳から仕事の接続と応答・検査・受領を分けて表示。外部の前後差分は未計測。　〔コードあり: `components/noah-world-impact.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1335)<br>
 │<br>
 ● 2026-12-25　**設計をQwenへ引き継ぐ**　— Macの設計で許可済みのCodex・Claudeが無応答なら端末内に一度引き継ぐ。Webでは本人が設計だけ切り替える。　〔コードあり: `scripts/eve-operation.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L31)<br>
 │<br>
