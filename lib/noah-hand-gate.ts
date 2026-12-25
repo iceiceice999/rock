@@ -8,7 +8,7 @@
  * 同じ条件を、手の記録を足す文（lib/noah-hands-store.ts の claim）がもう一度見る。ここは、理由の印を正しく付けるための先の確かめ。
  */
 import {
-  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, NOAH_MANDATE_TEXT_VERSION, handKind, handLevelRank, mandateAcked, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs,
+  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, NOAH_MANDATE_TEXT_VERSION, handDayLimit, handKind, handLevelRank, mandateAcked, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs,
 } from './noah-hands.ts';
 import { handNeedsRegistration, type HandRegistration } from './noah-hands-registration.ts';
 import type { HandApplicationUse } from './noah-hand-applications.ts';
@@ -87,7 +87,7 @@ export type HandGateInput = {
   /** 7. 中身の検査に使う物。 */
   today: string;
   offerFloorYen?: (offer: string) => number | null;
-  /** 8. 数。 */
+  /** 8. 数。sendsToday は、その手（応募・返信・納品のどれか）だけの、直前の 24 時間の数。 */
   counts: { sendsToday: number; signupsThisMonth: number; runsThisRun: number };
 };
 export type HandGateResult = { decision: HandDecision; reason: HandGateReason | null; previous?: HandCallState; missing?: string[] };
@@ -175,7 +175,7 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   const applicationCap = !!app && !app.held
     && (app.owners >= NOAH_EARN_CAPS.ownersPerPosting || app.venueTaken >= venueApplicationLimit(app.venueFirstAt, input.now));
   if (input.counts.runsThisRun >= L.usesPerRun || applicationCap
-    || (kind === 'send' && (!m || input.counts.sendsToday >= m.sendsPerDay))
+    || (kind === 'send' && (!m || input.counts.sendsToday >= handDayLimit(input.hand, m.sendsPerDay)))
     || (kind === 'identity' && (!m || input.counts.signupsThisMonth >= m.signupsPerMonth))) failures.push('cap');
   return previous ? { failures, previous } : { failures };
 }

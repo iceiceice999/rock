@@ -11,17 +11,17 @@
 import { handGate, type HandCallState, type HandOwnerSetting, type HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
-  NOAH_INSIDE_HANDS, handReady, handTarget, mandateAcked, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
+  handReadsInside, handReady, handTarget, mandateAcked, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import { handNeedsRegistration, HAND_REGISTRATION_NONE, type HandRegistration } from './noah-hands-registration.ts';
 import { mandateStoppedKey } from './noah-hand-terms.ts';
-import type { NoahHandsStore } from './noah-hands-store.ts';
+import { AFTER_SEND_HANDS, type NoahHandsStore } from './noah-hands-store.ts';
 import type { HandTrust } from './noah-hands-trust.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
 export type HandExecutorContext = { ownerId: string; agentId: string; callId: string; destination: string; level: HandLevel; now: number; today: string;
-  /** 本人が自分で送る道と決めて、任せ方を聞かずに通した応募。実行する役は、必ず本人の一覧に入れる（パソコンにも、クラウドにも渡さない）。 */
+  /** 本人が自分で送る道と決めて、任せ方を聞かずに通した応募・返信・納品。実行する役は、必ず本人の一覧に入れる（パソコンにも、クラウドにも渡さない）。 */
   ownerSends?: true;
 };
 export type HandExecutorResult = {
@@ -29,11 +29,19 @@ export type HandExecutorResult = {
   state: 'sent' | 'failed' | 'unknown' | 'pending'; summary: string;
   /** 本人にしかできない事を待っている（知らせる）。pending: 応募を本人が送る。登録の手の sent: 本人の確かめが要る。 */
   waitsOwner?: boolean;
+  /** pending の時だけ: 送ったが、結果が分からない（後で売り場の記録で確かめる）。害の合図には、結果不明として数える。 */
+  unsure?: boolean;
+  /** false は、外へ何も出さずに止まった（検収で落ちた・応募の記録が無い・表が無い・数の上限など）。害の合図に数えない。省くと、外へ出した物として数える。 */
+  external?: boolean;
   /** earn.sources.read だけ: 読んだ募集ごとの判定（noah_hand_postings に置く。依頼者の名前と本文は入れない）。 */
   postings?: { posting: string; propose: boolean; floorYen: number | null }[];
 };
 /** 実行する役（外から渡す。この作業票でつなぐのは earn.sources.read と registration.start だけ）。 */
-export type HandExecutor = (ctx: HandExecutorContext, args: HandArgs) => Promise<HandExecutorResult>;
+export type HandExecutor = {
+  (ctx: HandExecutorContext, args: HandArgs): Promise<HandExecutorResult>;
+  /** 頼みの形で、つながっているかが違う手だけが持つ（入金を読み戻す手）。false の頼みは、門で unbound になる。無い時は、どの頼みも受ける。 */
+  bound?: (args: HandArgs) => boolean;
+};
 
 export type NoahHandsRunnerDeps = {
   /** 設定（NOAH_HANDS === 'on'）。 */
@@ -52,12 +60,14 @@ export type NoahHandsRunnerDeps = {
   registration: (ownerId: string, hand: HandName, destination: string) => Promise<HandRegistration>;
   /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。acked は、今の委任状で、その相手の注意に同意しているか。渡さない間は、読む手だけ通る。 */
   rule?: (hand: HandName, destination: string, acked: boolean) => HandRuleVerdict;
+  /** 門を通った後、手の記録に足す前に見る: 今は動かさない理由の印（無ければ null）。見送った行は、2 回出さない鍵を使わないので、後でもう一度頼める。 */
+  held?: (ownerId: string, hand: HandName, args: HandArgs, now: number) => Promise<string | null>;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
   offerFloorYen?: (offer: string) => number | null;
   /** 本人の任せ方（lib/noah-hands-trust.ts）。NOAH_TRUST が閉じている間は渡さない（渡さない時の動きは、今のまま）。 */
   trust?: HandTrust;
-  /** その応募が、本人が自分で送る道へ入るか（lib/noah-hands-dispatch.ts の handOwnerSends）。その時は、本人が 1 件ずつ押すので、任せ方を重ねない。渡さない時・読めない時は、いつも任せ方を読む。 */
-  ownerSends?: (ownerId: string, destination: string, today: string, acked: boolean) => Promise<boolean>;
+  /** その応募・返信・納品が、本人が自分で送る道へ入るか（応募は lib/noah-hands-dispatch.ts の handOwnerSends、返信と納品は lib/noah-hands-after-server.ts の noahAfterOwnerSends）。その時は、本人が 1 件ずつ押すので、任せ方を重ねない。渡さない時・読めない時は、いつも任せ方を読む。 */
+  ownerSends?: (ownerId: string, destination: string, today: string, acked: boolean, hand: HandName) => Promise<boolean>;
   rewardOrder?: (owner: string) => Promise<{ ids: string[] } | null>;
   log?: (line: Record<string, unknown>) => void;
 };
@@ -86,10 +96,18 @@ export function handResultText(input: { hand: string; destination: string | null
 /**
  * 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止める。新しく止めた時 true。
  * 手をその場で動かした時（下の act）と、後から結果が届いた時（lib/noah-hands-dispatch.ts）の両方から呼ぶ。
+ * hand は、今だめだった手（省くと応募。後から結果が届くのは、応募だけ）。
+ * - 応募: 応募だけで数える。間に、読む手・返信・納品・入金の読み戻しの結果が何回入っても、数えないし、続きを切りもしない。
+ * - ほかの手: その手だけで続いていて（返信と納品は、合わせて 1 つ）、間にほかの手の成功も無い時だけ。応募の失敗に足して、止める事は無い。
  */
-export async function noahHandHarm(store: NoahHandsStore, input: { ownerId: string; destination: string; id: string; now: number }): Promise<boolean> {
-  const streak = await store.streak(input.ownerId, input.destination, L.harmStreak);
-  if (streak.length < L.harmStreak || !streak.every((s) => s === 'failed' || s === 'unknown')) return false;
+export async function noahHandHarm(store: NoahHandsStore, input: { ownerId: string; destination: string; hand?: HandName; id: string; now: number }): Promise<boolean> {
+  const hand = input.hand ?? 'earn.proposal.send';
+  const lasts = async (hands?: readonly HandName[]) => {
+    const streak = await store.streak(input.ownerId, input.destination, L.harmStreak, hands);
+    return streak.length >= L.harmStreak && streak.every((s) => s === 'failed' || s === 'unknown');
+  };
+  if (!await lasts(AFTER_SEND_HANDS.includes(hand) ? AFTER_SEND_HANDS : [hand])) return false;
+  if (hand !== 'earn.proposal.send' && !await lasts()) return false;
   return store.setBrake({ id: input.id, scope: `pair:${input.ownerId}:${input.destination}`, reason: 'harm-streak', setBy: 'auto', now: input.now });
 }
 /** 登録が、本人の確かめ待ちになった知らせの鍵（同じ登録につき 1 回）。後から分かった時（lib/noah-hands-server.ts）も同じ鍵を使う。 */
@@ -150,14 +168,14 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       // 委任状・ブレーキ・数は、手を 1 つ動かすたびに読み直す（途中で止めた後に、残りの手を通さない）。
       const now = deps.now(), day = today(now);
       const mandate = await store.mandate(owner, agentId);
-      const brakes = (await store.brakes()).map((b) => b.scope);
+      const brakes = (await store.brakes(now)).map((b) => b.scope);
       const hand = use.hand;
       const destination = handDestination(hand, args), target = handTarget(hand, args);
       const info = deps.destination(hand, destination);
       const level: HandLevel = hand === 'registration.start' ? maxLevel([(args as RegistrationStartArgs).level, info?.level ?? 'none']) : 'none';
       const previous = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
       const bounds = handWindows(now);
-      const counts = await store.counts(owner, agentId, bounds);
+      const counts = await store.counts(owner, agentId, bounds, handKind(hand) === 'send' ? hand : undefined);
       const owned = handKind(hand) === 'identity' && deps.ownerSetting ? await deps.ownerSetting(owner, hand, destination).catch(() => 'paused' as const) : undefined;
       const registration = handNeedsRegistration(hand) ? await deps.registration(owner, hand, destination).catch(() => HAND_REGISTRATION_NONE) : undefined;
       const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
@@ -166,7 +184,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       // 送り方は、その委任状の同意で変わる（同意が無い silent の売り場は、文を作って、本人が送る）。
       const acked = mandateAcked(mandate?.acks, destination);
       const gate = handGate({
-        now, open: deps.open, bound: !!deps.executors[hand], ownerId: owner, hand, args, destination, target, level, known: !!info,
+        now, open: deps.open, bound: !!deps.executors[hand] && (deps.executors[hand]!.bound?.(args) ?? true), ownerId: owner, hand, args, destination, target, level, known: !!info,
         design, mandate, rule: deps.rule?.(hand, destination, acked), brakes, previous, today: day, offerFloorYen: floor,
         ...(owned ? { owner: owned } : {}), ...(registration ? { registration } : {}), ...(posting !== undefined ? { posting } : {}), ...(application ? { application } : {}),
         counts: { ...counts, runsThisRun: runs },
@@ -188,8 +206,14 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         if (done === 'gone') break; // 実行の印が外れた（もう受け終えた）。後の手も足さない。
         continue;
       }
-      // 本人が自分で送る応募は、外へ出る前に本人が押す。任せ方の「たずねる」を重ねると、2 回押す事になるので、聞かない。
-      const ownerSends = !!deps.trust && hand === 'earn.proposal.send' && !!deps.ownerSends && await deps.ownerSends(owner, destination, day, acked).catch(() => false);
+      // 今は動かさない理由がある時は、任せ方を聞く前に見送る（許可を使わない・聞かない）。
+      const held = deps.held ? await deps.held(owner, hand, args, now) : null;
+      if (held) {
+        if (await skip(held, 'skip') === 'gone') break;
+        continue;
+      }
+      // 本人が自分で送る応募・返信・納品は、外へ出る前に本人が押す。任せ方の「たずねる」を重ねると、2 回押す事になるので、聞かない。
+      const ownerSends = !!deps.trust && handKind(hand) === 'send' && !!deps.ownerSends && await deps.ownerSends(owner, destination, day, acked, hand).catch(() => false);
       // 本人の任せ方。同じ実行の同じ番がもうある（2 回受けた）時は、許可を使わない。
       if (deps.trust && !ownerSends && !await store.bySeq(runId, seq)) {
         // 種類は、相手の欄へ実際に出す項目の段で決める（Agent が高い段を名乗っても、出さない身分証の事を聞かない・記録しない）。
@@ -208,7 +232,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         // 同じ実行の同じ番がもうある（2 回受けた）→ 何もしない。そうでなければ、同時に来た物（止める・ブレーキ・同じ対象・数）が先に入った。
         if (await store.bySeq(runId, seq)) continue;
         const fresh = await store.mandate(owner, agentId);
-        const braked = (await store.brakes()).some((b) => brakeScopes.includes(b.scope));
+        const braked = (await store.brakes(deps.now())).some((b) => brakeScopes.includes(b.scope));
         const raced = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
         // 門の後に、本人が期限を延ばした・同意し直した時は、委任状の ID が変わる。門で見た委任状は止まっているので、理由は revoked（数の上限ではない）。
         const reason = !fresh || fresh.revokedAt !== null || fresh.id !== mandate!.id ? 'revoked' : fresh.expiresAt <= deps.now() ? 'expired' : braked ? 'brake' : raced ? 'already' : 'cap';
@@ -220,13 +244,20 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       let out: HandExecutorResult;
       try {
         const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day, ...(ownerSends ? { ownerSends: true as const } : {}) }, args);
-        out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(result.waitsOwner ? { waitsOwner: true } : {}), ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
+        out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(result.waitsOwner ? { waitsOwner: true } : {}), ...(result.unsure ? { unsure: true } : {}), ...(result.external === false ? { external: false } : {}), ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
       } catch { out = { state: 'unknown', summary: '' }; }
+      // 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止めて知らせる。
+      const harm = async () => {
+        if (!await noahHandHarm(store, { ownerId: owner, destination, hand, id: uuid(), now: deps.now() })) return;
+        notices.push({ code: 'hands:brake', key: handBrakeNoticeKey(destination, deps.now()), immediate: true });
+        log({ stage: 'brake', outcome: 'auto' });
+      };
       if (out.state === 'pending') {
-        // まだ終わっていない。記録は claimed のまま。失敗の続きにも数えない。
-        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'claimed', reason: null, summary: out.summary }));
+        // まだ終わっていない。記録は claimed のまま。失敗の続きにも数えない（送って結果が分からない物だけは、結果不明として数える）。
+        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: out.unsure ? 'unknown' : 'claimed', reason: null, summary: out.summary }));
         if (out.waitsOwner) notices.push({ code: 'hands:proposal', key: `hands:proposal:${call.id}`, immediate: false });
-        log({ stage: 'hand', hand, kind: handKind(hand), outcome: 'pending' });
+        log({ stage: 'hand', hand, kind: handKind(hand), outcome: out.unsure ? 'unknown' : 'pending' });
+        if (out.unsure) await harm();
         continue;
       }
       await store.settle(call.id, out.state, deps.now());
@@ -240,13 +271,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       if (hand === 'registration.start' && level === 'document') notices.push({ code: 'hands:document', key: `hands:document:${call.id}`, immediate: true });
       // 登録が、本人の確かめを待っている時は、すぐ知らせる。
       if (hand === 'registration.start' && out.state === 'sent' && out.waitsOwner) notices.push({ code: 'hands:needs-user', key: handNeedsUserKey(call.id), immediate: true });
-      // 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止めて知らせる。
-      if (out.state !== 'sent' && !NOAH_INSIDE_HANDS.includes(hand)) {
-        if (await noahHandHarm(store, { ownerId: owner, destination, id: uuid(), now: deps.now() })) {
-          notices.push({ code: 'hands:brake', key: handBrakeNoticeKey(destination, deps.now()), immediate: true });
-          log({ stage: 'brake', outcome: 'auto' });
-        }
-      }
+      // Noah の中の記録だけを読む頼みと、外へ何も出さずに止まった物は、相手の害ではない。
+      if (out.state !== 'sent' && out.external !== false && !handReadsInside(hand, args)) await harm();
     }
     return { events, notices };
   }

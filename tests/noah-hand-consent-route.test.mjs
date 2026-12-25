@@ -46,7 +46,7 @@ async function wired({ dove = true, trust = closedNoahTrust() } = {}) {
   const real = new Map(Object.entries({
     'cloudflare:workers': { env: { NOAH_HANDS: 'on', ...(dove ? { NOAH_DOVE: 'on', NOAH_HANDS_KEY: KEY } : {}) }, waitUntil: () => {} },
     './noah-hands-runner': { createNoahHandsRunner: (d) => { given = d; return {}; } },
-    './noah-hands-executors': { ...stub, registrationDestinationLevel: () => 'document', registrationNeedsImage: () => false, createPaymentReadbackExecutor: () => undefined, createRegistrationExecutor: () => undefined, createSourcesReadExecutor: () => undefined, firstEarningStatus: () => undefined },
+    './noah-hands-executors': { ...stub, registrationDestinationLevel: () => 'document', registrationNeedsImage: () => false, createPaymentReadback: () => undefined, createPaymentReadbackExecutor: () => undefined, createRegistrationExecutor: () => undefined, createSourcesReadExecutor: () => undefined, firstEarningStatus: () => undefined },
     './noah-registration': { parseRegistrationProviders: () => [provider] }, './noah-registration-runtime-server': { noahRegistrationRuntime: () => ({ providers: [] }) },
     './noah-identity-seal-server': { noahIdentitySealEnabled: () => false },
     './noah-hands': await import('../lib/noah-hands.ts'), './noah-hands-rule': { noahHandRule }, './noah-sns-accounts': { noahSnsCipher }, './noah-hands-trust': { createHandTrust },
@@ -67,7 +67,7 @@ void test('組み立て: 「本人が送る道か」を渡すのは、任せ方�
   assert.ok(!('ownerSends' in (await wired()).given));
   assert.ok(!('ownerSends' in (await wired({ dove: false, trust: open })).given));
   const { given, looked } = await wired({ trust: open });
-  assert.equal(await given.ownerSends(OWNER, 'coconala-requests', TODAY, true), true, 'パソコンがつながっていない');
+  assert.equal(await given.ownerSends(OWNER, 'coconala-requests', TODAY, true, 'earn.proposal.send'), true, 'パソコンがつながっていない');
   assert.deepEqual(looked, [OWNER]);
 });
 

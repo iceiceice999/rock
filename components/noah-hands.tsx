@@ -12,13 +12,16 @@ import { NOAH_PROFILE_DATA_HREF, noahManagementHref } from '@/lib/noah-managemen
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
+import NoahHandsAfter, { NOAH_AFTER_HAND_NAMES } from './noah-hands-after';
 import styles from './noah-standing.module.css';
 
 type Level = 'none' | 'contact' | 'payout' | 'document';
 type HandsView = {
   open: true; ownerScope: string;
-  ledger: { name: string; kind: string; status: string; label: string; summary: string }[];
+  ledger: { name: string; kind: string; status: string; label: string; summary: string; connected?: boolean }[];
   agentHands?: string[];
+  /** この Agent の合格の条件を、納品の検収が機械で読めない。 */
+  acceptanceUnread?: boolean;
   destinations: { id: string; level: Level; label: string; needsAck?: boolean; venue?: string }[];
   device?: { id: string; name: string; lastSeenAt: number | null } | null;
   proposals?: { callId: string; venue: string; url: string; message: string; price: number; due: string; expiresAt: number }[];
@@ -27,7 +30,7 @@ type HandsView = {
   outcomes?: { callId: string; posting: string; sentAt: string; outcome: string }[];
   dove?: { waiting: number; unknown: number; sentToday: number };
   mandate: { text: string; textVersion: string; ackText: string };
-  limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
+  limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; repliesPerDay?: number; deliveriesPerDay?: number; monthsDefault: number; monthsMax: number };
   /** 委任状の範囲（仕事の種類・1 件の金額の上限）。範囲の表がある時だけ届く。数字は、サーバーの表から届いた物（候補）。 */
   scope?: { workKinds: { id: string; label: string }[]; priceCapYenDefault: number; priceCapYenMax: number; firstDays: number; firstPerDay: number; widen: boolean };
   mandates: {
@@ -35,10 +38,17 @@ type HandsView = {
     workKinds?: string[]; priceCapYen?: number; renewable?: boolean; reagree?: boolean;
   }[];
   summary?: { day: string; counts: { hand: string; count: number }[] } | null;
-  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] }; missing?: string[] }[];
+  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; after?: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] }; missing?: string[] }[];
 };
 const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
 const STATE_LABEL: Record<string, string> = { claimed: '動かしています', sent: '渡しました', failed: '失敗しました', unknown: '結果が分かりません（送り直していません）', skipped: '見送りました' };
+/** 返信と納品の、まだ終わっていない時の言葉。送っていない物を「渡しました」と書かない。確かめている間は、本人にも送ってもらわない（2 回届くため）。 */
+const AFTER_WAITING: Record<string, string> = { waiting_owner: 'あなたが送るのを待っています', sending: '売り場の記録で確かめています', unknown: '売り場の記録で確かめています' };
+const UNSENT_LABEL: Record<string, string> = { owner_declined: '送らないと決めました', expired_unsent: '「送った」の返事がないまま、期限が来ました' };
+const AFTER_SEND_HANDS: readonly string[] = ['earn.reply.send', 'earn.delivery.submit'];
+const callStateText = (call: Pick<HandsView['calls'][number], 'hand' | 'state' | 'reason' | 'after'>): string => (
+  AFTER_SEND_HANDS.includes(call.hand) && call.state === 'claimed' ? AFTER_WAITING[call.after ?? 'waiting_owner'] ?? AFTER_WAITING.waiting_owner
+    : call.state === 'failed' && call.reason && UNSENT_LABEL[call.reason] ? UNSENT_LABEL[call.reason] : STATE_LABEL[call.state] ?? call.state);
 /** 送った応募の結果。next は、今の結果から押せる物だけ（戻せない向きは出さない）。 */
 type Outcome = 'replied' | 'hired' | 'none';
 const OUTCOME_BUTTON: Record<Outcome, string> = { replied: '返事が来た', hired: '採用された', none: '返事なし' };
@@ -134,7 +144,9 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   if (!view || !hands.length) return null;
   const live = view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.expiresAt > readAt);
   const label = (name: string) => t(view.ledger.find(h => h.name === name)?.label ?? name);
-  const chosen = picked ?? hands;
+  // つながっていない手は「予定」と出し、選べない（connected が無い返事は、前のとおり全部選べる）。
+  const usable = (name: string) => view.ledger.find(h => h.name === name)?.connected !== false;
+  const chosen = (picked ?? hands).filter(usable);
   const L = view.limits;
   const sendsValue = sends ?? L.sendsPerDayDefault, signupsValue = signups ?? L.signupsPerMonthDefault, monthsValue = months ?? L.monthsDefault;
   const scope = view.scope;
@@ -157,7 +169,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
 
   return <div className={styles.messages} data-noah-hands="">
     <h4>{t('この Agent が持つ手')}</h4>
-    <ul>{hands.map(name => <li key={name}>{label(name)}</li>)}</ul>
+    <ul>{hands.map(name => <li key={name} data-hand-planned={usable(name) ? undefined : ''}>{label(name)}{usable(name) ? '' : t('（予定）')}</li>)}</ul>
+    {!hands.every(usable) && <p className={styles.note}>{t('「予定」の手は、まだつながっていないので動きません。委任状にも入りません。')}</p>}
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {notice && <p className={styles.note}>{t(notice)}</p>}
     {lapsed && <div className={styles.status} data-hands-lapsed="">
@@ -176,7 +189,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <h5>{t('委任状')}</h5>
       <fieldset className={styles.choices}>
         <legend>{t('任せる手')}</legend>
-        {hands.map(name => <label key={name} className={styles.check}><input type="checkbox" checked={chosen.includes(name)} disabled={pending}
+        {hands.filter(usable).map(name => <label key={name} className={styles.check}><input type="checkbox" checked={chosen.includes(name)} disabled={pending}
           onChange={event => { setPicked(event.target.checked ? [...chosen, name] : chosen.filter(h => h !== name)); setAgreed(false); }} />{label(name)}</label>)}
       </fieldset>
       <label>{t('どの段の本人情報まで')}<select value={level} disabled={pending} onChange={event => { setLevel(event.target.value as Level); setAgreed(false); }}>
@@ -186,7 +199,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <ul>{view.destinations.map(d => <li key={d.id}>{d.label}{d.venue && VENUE_LABELS[d.venue] ? ` · ${t(VENUE_LABELS[d.venue])}` : ''}</li>)}</ul>
       <label className={styles.check}><input type="checkbox" checked={future === 'auto'} disabled={pending}
         onChange={event => { setFuture(event.target.checked ? 'auto' : 'ask'); setAgreed(false); }} />{t('同意の後に Noah が足した相手にも、聞かずに進める（本人確認の書類を渡す相手は、1 回だけ知らせます）')}</label>
-      <label>{t('24 時間の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label>{t('24 時間に送る応募の数')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
+      {hands.some(name => AFTER_SEND_HANDS.includes(name)) && L.repliesPerDay !== undefined && L.deliveriesPerDay !== undefined && <p className={styles.note} data-hands-after-limits="">{t('返信は 24 時間に {replies} 件まで、納品は {deliveries} 件までです。応募の数には入れません。', { replies: L.repliesPerDay.toLocaleString(locale), deliveries: L.deliveriesPerDay.toLocaleString(locale) })}</p>}
       <label>{t('30 日の新しい登録の数')}<input type="number" min={0} max={L.signupsPerMonthMax} value={signupsValue} disabled={pending} onChange={event => { setSignups(Number(event.target.value)); setAgreed(false); }} /></label>
       <label>{t('期限（か月）')}<input type="number" min={1} max={L.monthsMax} value={monthsValue} disabled={pending} onChange={event => { setMonths(Number(event.target.value)); setAgreed(false); }} /></label>
       {scope && <>
@@ -207,6 +221,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <label data-eye-lock="caution" className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
           onChange={event => { setAcked(event.target.checked); setAgreed(false); }} />{t('この注意を読んで、それでも応募を任せます。（入れない間は、応募の文を作り、あなたが送ります）')}</label>
       </>}
+      {view.acceptanceUnread && chosen.includes('earn.delivery.submit') && <p className={styles.note} data-hands-acceptance="">{t('この Agent の合格の条件は、機械で読めないか、語が 1 つだけです。このままでは「納品する」の手は納められません。条件を「〇〇」と「△△」を含む、のような形に直すか、あなたが確かめて納めてください。')}</p>}
       <p data-eye-lock="consent" className={styles.body}>{t(view.mandate.text)}</p>
       <label data-eye-lock="consent" className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
       <div className={styles.actions}>
@@ -215,7 +230,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         {live && rescope && !live.reagree && <button type="button" disabled={pending} onClick={() => setRescope(false)}>{t('やめる')}</button>}
       </div>
     </form> : <div className={styles.status}>
-      <p>{t('委任状: {hands}。{level}。24 時間に {sends} 件・30 日に {signups} 件まで。{date} まで。', {
+      <p>{t('委任状: {hands}。{level}。応募は 24 時間に {sends} 件・新しい登録は 30 日に {signups} 件まで。{date} まで。', {
         hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: new Date(live.expiresAt).toLocaleDateString(locale),
       })}</p>
       {live.workKinds && live.priceCapYen !== undefined && <p data-eye-lock="consent" className={styles.note}>{t('仕事の種類: {kinds}。1 件 {cap} 円まで。', { kinds: live.workKinds.map(kindLabel).join('・'), cap: live.priceCapYen.toLocaleString(locale) })}</p>}
@@ -287,13 +302,14 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <h5>{t('1 日のまとめ（{day}）', { day: new Date(`${view.summary.day}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC' }) })}</h5>
       <ul className={styles.rows}>{view.summary.counts.map(row => <li key={row.hand} className={styles.row}><strong>{label(row.hand)}</strong><span>{t('{n} 件', { n: row.count.toLocaleString(locale) })}</span></li>)}</ul>
     </div>}
+    {hands.some(name => NOAH_AFTER_HAND_NAMES.includes(name)) && <NoahHandsAfter personalAgentId={personalAgentId} />}
     {!!view.calls.length && <>
       <h5>{t('手の記録')}</h5>
       <ul className={styles.rows}>{view.calls.map(call => <li key={call.id} className={styles.row} data-hand-state={call.state}>
         <strong>{label(call.hand)}</strong>
         <span>{time(call.createdAt)}</span>
         <span>{call.destination}</span>
-        <span>{t(STATE_LABEL[call.state] ?? call.state)}</span>
+        <span>{t(callStateText(call))}</span>
         {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
           && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
         {!!call.missing?.length && <><span>{t('必要な情報：')}{call.missing.map(field => t(field)).join('・')}</span>

@@ -10,7 +10,7 @@ import { eveShelfServer } from '@/lib/eve-shelf-server';
 import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
 import { eveBuildRecorder } from '@/lib/eve-build-record-server';
 import { eveAgentRecordsPort } from '@/lib/eve-agent-records';
-import { noahHandsOpen } from '@/lib/noah-hands-server';
+import { noahHandConnected, noahHandsOpen } from '@/lib/noah-hands-server';
 
 function handle(request: Request) {
   const config = env as unknown as { NOAH_CLOUD_URL?: string; NOAH_CLOUD_KEY?: string };
@@ -25,6 +25,7 @@ function handle(request: Request) {
     // Eve の精度の記録（作業票 295）。EVE_BUILD_RECORD が閉なら undefined。
     buildRecord: eveBuildRecorder(),
     handsOpen: noahHandsOpen(),
+    handConnected: noahHandConnected,
     oneTapOpen: eveOneTapConfig().open,
     // 自分の Agent の名義と成績を受け取る口（W-company-role-5）。EVE_BUILD_RESULTS が閉なら undefined。
     records: eveAgentRecordsPort(env as unknown as Record<string, string | undefined>, database()),

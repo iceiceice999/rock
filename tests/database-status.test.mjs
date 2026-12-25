@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 403);
+  assert.equal(report.summary.tableCount, 405);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 326);
-  assert.equal(report.webSchema.migrationCount, 104);
+  assert.equal(report.webSchema.tableCount, 328);
+  assert.equal(report.webSchema.migrationCount, 105);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -146,7 +146,11 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_hand_applications', 'noah_hand_mandate_scopes', 'noah_hand_mandate_notices']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0140_noah_hand_applications.sql');
+  // 受注の後の手（drizzle/0141_noah_hand_after.sql）は、Web D1 の表。
+  for (const name of ['noah_hand_after_items', 'noah_hand_payments']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  assert.equal(report.webSchema.latestMigration, '0141_noah_hand_after.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
@@ -154,7 +158,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 43],
-      ['sky', 245],
+      ['sky', 247],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 26],

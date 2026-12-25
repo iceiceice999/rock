@@ -29,9 +29,12 @@ const passing = (over = {}) => {
   };
 };
 
-void test('台帳: ready は 4 つ、planned は 2 つ。planned と台帳に無い手の引数は null', () => {
-  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.payment.readback']);
+// W-noah-job-fetch-3 で、返信・納品・入金を読み戻す手が ready になった（前は ready 3 つ・planned 3 つ）。形の合わない引数が null になる事は、前と同じ。
+void test('台帳: ready は 6 つ、planned は 0。台帳に無い手・形の合わない引数は null', () => {
+  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.reply.send', 'earn.delivery.submit', 'earn.payment.readback']);
   for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
+  // 入金を読み戻す手だけは、受注を指さない頼みがある。
+  assert.deepEqual(handArgs('earn.payment.readback', { source: 'coconala-requests' }), { source: 'coconala-requests' });
 });
 
 void test('引数: 形と大きさ。これ以外の鍵は拒む', () => {
@@ -71,9 +74,21 @@ void test('設計の手: 4 つまで・ready だけ・重なりなし・台帳�
   assert.equal(designHands([]), undefined);
   assert.deepEqual(designHands(['earn.proposal.send', 'earn.sources.read']), ['earn.sources.read', 'earn.proposal.send']);
   assert.equal(designHands(['earn.sources.read', 'earn.sources.read']), null);
-  assert.equal(designHands(['earn.reply.send']), null);
+  assert.equal(designHands(['web.open']), null);
   assert.equal(designHands(['a', 'b', 'c', 'd', 'e']), null);
   assert.equal(designHands('earn.sources.read'), null);
+});
+
+// 前の試験が「台帳にあるが planned の手」で守っていた事を、今つながっていない手で守る（見直し 8 番）。台帳に無い手（web.open）とは、別の事を見ている。
+void test('設計の手: 台帳にあっても、今つながっていない手は、新しい設計に入らない（1 つでも混ざれば、全部を断る）。もう保存した設計は読める', () => {
+  const connected = (hand) => hand !== 'earn.payment.readback';
+  assert.equal(NOAH_HAND_LEDGER['earn.payment.readback'].status, 'ready');
+  assert.equal(designHands(['earn.payment.readback'], connected), null);
+  assert.equal(designHands(['earn.sources.read', 'earn.payment.readback'], connected), null);
+  assert.deepEqual(designHands(['earn.reply.send', 'earn.sources.read'], connected), ['earn.sources.read', 'earn.reply.send']);
+  assert.equal(designHands([], connected), undefined);
+  assert.equal(designHands(['web.open'], () => true), null);
+  assert.deepEqual(designHands(['earn.payment.readback']), ['earn.payment.readback']);
 });
 
 void test('手を持たない設計は、保存した JSON の差が 0（hands の鍵を足さない）', () => {
@@ -82,7 +97,7 @@ void test('手を持たない設計は、保存した JSON の差が 0（hands �
   assert.equal(JSON.stringify(evePersonalPlan(input)), JSON.stringify(expected));
   assert.equal(JSON.stringify(evePersonalPlan({ ...input, hands: [] })), JSON.stringify(expected));
   assert.equal(JSON.stringify(evePersonalPlan({ ...input, hands: ['earn.proposal.send', 'earn.sources.read'] })), JSON.stringify({ ...expected, hands: ['earn.sources.read', 'earn.proposal.send'] }));
-  assert.equal(evePersonalPlan({ ...input, hands: ['earn.reply.send'] }), null);
+  assert.equal(evePersonalPlan({ ...input, hands: ['web.open'] }), null);
 });
 
 void test('v1 の文: 手を持つ設計でも、手の無い設計と 1 字も変わらない。版は v1 のまま', () => {

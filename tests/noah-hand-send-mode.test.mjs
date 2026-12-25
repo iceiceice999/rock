@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
 import { handsFixture, handLine, reply, proposal, OWNER, AGENT, PLAN_H } from './fixtures/noah/hands.mjs';
 import { VENUE_SEND_ORDER, markSendCeiling, noahApplySendMode, noahHandRule, strictSendMode } from '../lib/noah-hands-rule.ts';
-import { NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, NOAH_VENUES, handDesignDigest, handMonthsLater, sha256, venueSendMode } from '../lib/noah-hands.ts';
+import { NOAH_HAND_SOURCES, isAfterHand, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, NOAH_VENUES, handDesignDigest, handMonthsLater, sha256, venueSendMode } from '../lib/noah-hands.ts';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handDispatchRoute, newHandDeviceKey } from '../lib/noah-hands-dispatch.ts';
 import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
@@ -117,7 +117,7 @@ void test('本番のつなぎ（lib/noah-hands-server.ts）は、同意の有無
     ['cloudflare:workers', { env: { NOAH_HANDS: 'on' }, waitUntil: () => {} }],
     ['./fund-store', { database: () => assert.fail('D1 に触らない'), requestUser: async () => OWNER }],
     ['./noah-hands-api', stub(['createNoahHandsApi'])],
-    ['./noah-hands-executors', stub(['createRegistrationExecutor', 'createSourcesReadExecutor', 'createPaymentReadbackExecutor', 'firstEarningStatus', 'readVenuePublicPage', 'registrationDestinationLevel', 'registrationHandoff', 'registrationOwnerSetting'])],
+    ['./noah-hands-executors', stub(['createRegistrationExecutor', 'createSourcesReadExecutor', 'createPaymentReadback', 'createPaymentReadbackExecutor', 'firstEarningStatus', 'readVenuePublicPage', 'registrationDestinationLevel', 'registrationHandoff', 'registrationOwnerSetting'])],
     ['./noah-connect-requirements', stub(['canonicalJson', 'sha256Hex'])],
     ['./noah-reward-lens-server', stub(['noahRewardOrder'])],
     // 本体に渡る部品を、そのまま受け取る。
@@ -134,7 +134,8 @@ void test('本番のつなぎ（lib/noah-hands-server.ts）は、同意の有無
     // 決まりは本物。日付だけ、決まりを確かめた日に固める。
     ['./noah-hands-rule', { noahHandRule: (hand, id, _today, level, how) => { asked.push(how.acked); return noahHandRule(hand, id, TODAY, level, how); } }],
     ['./noah-sns-accounts', { noahSnsCipher: () => null }],
-    ['./noah-hands', { NOAH_HAND_SOURCES }],
+    ['./noah-hands', { NOAH_HAND_SOURCES, isAfterHand }],
+    ['./noah-hands-after', stub(['noahAfterHandRule'])], ['./noah-hands-after-server', stub(['noahAfterExecutors', 'noahAfterHeld', 'noahAfterOwnerSends', 'noahOrderPaymentExecutor'])],
     ['./noah-hand-terms', stub(['createNoahHandTerms'])],
     // 登録・任せ方・初回の売上の部品（この試験では、呼ばれない）。
     ['./esim-cloud-access', stub(['esimCloudAccessStore'])], ['./noah-first-earning', stub(['noahFirstEarningStore'])], ['./noah-hands-registration', stub(['handNeedsRegistration', 'handRegistration', 'handSeat', 'withHandSeat'])],

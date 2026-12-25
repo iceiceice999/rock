@@ -18,7 +18,7 @@ import type { HandExecutor } from './noah-hands-runner.ts';
 import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, handEventKey, mandateAcked, sha256, type ProposalSendArgs, type VenueSend } from './noah-hands.ts';
 import { noahApplySendMode } from './noah-hands-rule.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
-import { NoahHandsUnavailable } from './noah-hands-store.ts';
+import { NoahHandsUnavailable, handBrakeOn } from './noah-hands-store.ts';
 
 export const NOAH_HAND_DISPATCH_CIPHER_INFO = 'noah-hand-dispatch-v1';
 export const NOAH_HAND_DISPATCH_LIMITS = Object.freeze({
@@ -62,19 +62,22 @@ const strOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_hand_/u.test(error.message);
 const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
 
-/** 4 つの範囲のブレーキが、どれも掛かっていない。 */
+/** 今の時刻を 1 回だけ渡して、期限とブレーキの両方で読む（bind は 1 つ）。 */
+const AT = 'JOIN (SELECT ? AS at) t';
+/** 4 つの範囲のブレーキが、どれも掛かっていない（時間が過ぎて外れた物は、掛かっていないと読む）。今の時刻は、上の AT から読む。 */
 const BRAKE_FREE = `
-      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn('t.at')}
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination))`;
 /**
- * 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。箱と、採点の途中の仕事（作業票 361）の両方が使う。
+ * 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。箱・採点の途中の仕事（作業票 361）・受注の後の、本人が送るのを待つ返信と納品（lib/noah-hands-after-store.ts）が使う。写しを作らない。
  * renewed: 委任状の範囲の表（drizzle/0140。noah_hand_mandate_scopes）がある時に渡す。その手の記録の委任状か、その委任状を延ばした物（同じ root_id）が、同じ本人・同じ Agent で生きていればよい。
  *   本人が止めた時と、出し直した時（別の root_id）は、渡さない。文の版と期限は、いつも、今生きている方（n）で見る。
  * brake: false は、ブレーキだけを見ない形（ブレーキのほかに、渡せない理由があるかを見る時）。
+ * claimed: false は、手の記録の段を見ない形（返信と納品の一覧だけ。売り場が受け付けなかった後に本人へ回した物は、手の記録がもう failed になっている）。
  */
-export const liveHandCall = (table: 'noah_hand_dispatches' | 'noah_proposal_scorings', { renewed = false, brake = true }: { renewed?: boolean; brake?: boolean } = {}) => `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
-    WHERE c.id = ${table}.call_id AND c.owner_id = ${table}.owner_id AND c.state = 'claimed'
-      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ? AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
+export const liveHandCall = (table: 'noah_hand_dispatches' | 'noah_proposal_scorings' | 'noah_hand_after_items', { renewed = false, brake = true, claimed = true }: { renewed?: boolean; brake?: boolean; claimed?: boolean } = {}) => `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id ${AT}
+    WHERE c.id = ${table}.call_id AND c.owner_id = ${table}.owner_id${claimed ? " AND c.state = 'claimed'" : ''}
+      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > t.at AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
         AND (n.id = m.id${renewed ? ' OR EXISTS (SELECT 1 FROM noah_hand_mandate_scopes a JOIN noah_hand_mandate_scopes b ON b.root_id = a.root_id WHERE a.mandate_id = m.id AND b.mandate_id = n.id)' : ''}))${brake ? BRAKE_FREE : ''})`;
 /** 委任状の範囲の表があるか（1 回だけ見る）。上の renewed に渡す。 */
 export function handRenewals(db: D1Database): () => Promise<boolean> {
@@ -93,9 +96,9 @@ export function handRenewals(db: D1Database): () => Promise<boolean> {
  * 同意し直す・延ばす時は、前の委任状を止めた時刻と、次の委任状の同意の時刻が同じになる（lib/noah-hands-store.ts の agree・lib/noah-hand-terms.ts の extend）。
  * つながらない止め方が 1 つでもあれば、本人が止めたと読み、その後に同意しても、前の応募は出さない。
  */
-const OWNER_LISTED = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
+const OWNER_LISTED = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id ${AT}
     WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed'
-      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ? AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}')
+      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > t.at AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}')
       AND NOT EXISTS (SELECT 1 FROM noah_mandates x WHERE x.owner_id = m.owner_id AND x.agent_id = m.agent_id AND (x.id = m.id OR x.agreed_at > m.agreed_at) AND x.revoked_at IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM noah_mandates y WHERE y.owner_id = x.owner_id AND y.agent_id = x.agent_id AND y.id <> x.id AND y.agreed_at = x.revoked_at))${BRAKE_FREE})`;
 /** 端末がまだ外されていない事。bind は端末の ID。 */

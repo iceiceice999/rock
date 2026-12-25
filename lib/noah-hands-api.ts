@@ -12,8 +12,8 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
-  HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
-  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, isHandName, noahVenue, type HandLevel, type HandName,
+  HAND_DESTINATION, NOAH_AFTER_DAY_LIMITS, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
+  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, isHandName, noahVenue, type HandConnected, type HandLevel, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
 import type { HandRegistration } from './noah-hands-registration.ts';
@@ -31,6 +31,8 @@ export type NoahHandsApiDeps = {
   store: NoahHandsStore;
   /** 本人の自分用 Agent（lib/noah-personal-agents.ts の personalAgents）。本人の物でなければ null。 */
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
+  /** その手が、今つながっているか（lib/noah-hands-server.ts の noahHandConnected）。省くと、全部つながっている物として読む。 */
+  connected?: HandConnected;
   /** 確かめた登録先（ID と要る段）。 */
   destinations: () => { id: string; level: HandLevel }[];
   /** 本人ごとの、売り場の状態（登録を頼んだ売り場だけ。VenueState）。無い時・読めない時は、画面に出さない。 */
@@ -48,6 +50,8 @@ export type NoahHandsApiDeps = {
   /** 応募を渡す本人のパソコン（作業票 350。NOAH_DOVE が開いている時だけ渡す。無い時は、画面にも入口にも出ない）。 */
   dispatch?: NoahHandDispatchStore;
   dispatchCipher?: NoahSnsCipher;
+  /** 納品の検収が、設計の合格の条件を機械で読めるか（lib/noah-hands-after-server.ts）。渡さない間は、注意を出さない。 */
+  acceptanceReadable?: (plan: Record<string, unknown> | undefined) => boolean;
   /** 本人が「送った」「送らない」を押した後の仕事（Agent への出来事）。 */
   settled?: (ref: HandDispatchRef, state: 'sent' | 'failed') => Promise<void>;
   /** 応募の採点（作業票 361。NOAH_DOVE_SCORING が開いている時だけ渡す。無い時は、画面にも入口にも出ない）。 */
@@ -90,6 +94,7 @@ const int = (value: unknown, min: number, max: number, message: string) => (Numb
 const venueOf = (id: string, venues: Record<string, string>): string | undefined => { const venue = noahVenue(id)?.id; return venue && Object.hasOwn(venues, venue) ? venues[venue] : undefined; };
 export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   const now = deps.now ?? Date.now, uuid = deps.uuid ?? (() => crypto.randomUUID());
+  const connected: HandConnected = deps.connected ?? (() => true);
   const known = () => new Map<string, HandLevel>([...Object.keys(NOAH_HAND_SOURCES).map((id) => [id, 'none'] as const), ...deps.destinations().map((d) => [d.id, d.level] as const)]);
   /** 決まりに何も書いていない相手（本人が注意に同意した時だけ応募できる）。 */
   const silent = (id: string) => !!deps.rule && NOAH_HAND_NAMES.some((h) => deps.rule!(h, id) === 'silent');
@@ -122,14 +127,15 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const reagree = (m: ScopedMandate) => scoped && m.revokedAt === null && mandateNeedsReagree(m, digests.get(m.agentId) ?? null);
     return {
       open: true, ownerScope,
-      ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
+      ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary, connected: connected(name) })),
       ...(agentId ? { agentHands: designHands(plan?.hands) ?? [] } : {}),
+      ...(deps.acceptanceReadable && plan && designHands(plan.hands)?.includes('earn.delivery.submit') && !deps.acceptanceReadable(plan) ? { acceptanceUnread: true } : {}),
       destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}), ...(venueOf(id, venues) ? { venue: venueOf(id, venues) } : {}) })),
       mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: NOAH_MANDATE_ACK_TEXT },
       // 初めの値は、上限の表（lib/noah-hand-caps.ts。数字は候補）から引く。上の端は、表の CHECK と同じ lib/noah-hands.ts の数。
       limits: {
         sendsPerDayDefault: NOAH_EARN_CAPS.applications.perWindow, sendsPerDayMax: L.sendsPerDayMax, signupsPerMonthDefault: NOAH_EARN_CAPS.signupsPerMonth,
-        signupsPerMonthMax: L.signupsPerMonthMax, monthsDefault: NOAH_EARN_CAPS.mandateMonths, monthsMax: L.monthsMax,
+        signupsPerMonthMax: L.signupsPerMonthMax, repliesPerDay: NOAH_AFTER_DAY_LIMITS['earn.reply.send'], deliveriesPerDay: NOAH_AFTER_DAY_LIMITS['earn.delivery.submit'], monthsDefault: NOAH_EARN_CAPS.mandateMonths, monthsMax: L.monthsMax,
       },
       ...(scoped ? { scope: {
         workKinds: mandateWorkKinds(), priceCapYenDefault: NOAH_MANDATE_TERMS.priceCapYenDefault, priceCapYenMax: L.priceMaxYen,
@@ -140,7 +146,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       summary: await deps.store.lastSends(owner, now(), agentId ?? undefined),
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
       calls: recent.map((c) => ({
-        id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,
+        id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt, ...(c.after ? { after: c.after } : {}),
         ...(c.reason === 'person_only' && deps.handoff?.(c.destination) ? { handoff: deps.handoff(c.destination) } : {}),
         ...(missing(c) ? { missing: missing(c) } : {}),
       })),
@@ -184,6 +190,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const designed = designHands(record!.plan.hands) ?? [];
     if (!Array.isArray(b.hands) || !b.hands.length || new Set(b.hands).size !== b.hands.length || !b.hands.every((h) => designed.includes(h as HandName))) fail('この Agent が持つ手から選んでください。');
     const hands = NOAH_HAND_NAMES.filter((h) => (b.hands as unknown[]).includes(h));
+    if (!hands.every(connected)) fail('まだつながっていない手は、任せられません。');
     if (!isHandLevel(b.level)) fail('本人情報の段を確認してください。');
     const table = known();
     // 相手は、同意した時の一覧で固める（後から広がる値は受けない）。

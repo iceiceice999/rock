@@ -162,7 +162,9 @@ void test('同じ募集への応募は 1 回だけ。結果が分からない後
   assert.equal(w.sends(), 1);
 });
 
-void test('予定の手を持つ設計は、作る前に止めて、どの手が無いかを出す。使える手だけの設計は、この理由で止まらない', async () => {
+void test('予定の手を持つ設計は、作る前に止めて、どの手が無いかを出す。使える手だけの設計は、この理由で止まらない', async (t) => {
+  // 台帳の予定の手は、今は 0。予定の手が在る時の動きは残すので、2 つを、この試験の間だけ予定にして確かめる。
+  for (const hand of ['earn.reply.send', 'earn.delivery.submit']) { const entry = NOAH_HAND_LEDGER[hand], before = entry.status; entry.status = 'planned'; t.after(() => { entry.status = before; }); }
   assert.deepEqual(plannedHands(['earn.delivery.submit', 'earn.sources.read', 'earn.reply.send', 'web.open']), ['earn.reply.send', 'earn.delivery.submit']);
   assert.deepEqual(plannedHands([HAND]), []);
   for (const value of [undefined, null, 'earn.reply.send', {}]) assert.deepEqual(plannedHands(value), []);

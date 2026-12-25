@@ -613,13 +613,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       }
       if (!pending.current) return;
       const response = await fetch('/api/noah/eve-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: starting.owner }, body: JSON.stringify({ ...pending.current, confirm: confirmed || !!auto?.consent }), signal: AbortSignal.timeout(60000) });
-      const result = await response.json() as { error?: string; confirmationRequired?: boolean; ownerScope?: string; reply: string; plan: EveChatPlan | null; candidates: EveChatCandidate[] };
+      const result = await response.json() as { error?: string; confirmationRequired?: boolean; ownerScope?: string; reply: string; plan: EveChatPlan | null; candidates: EveChatCandidate[]; plannedHands?: string[] };
       if (!mounted.current) return;
       if (result.confirmationRequired) { setConfirmation(true); return { confirm: true }; }
       setConfirmation(false);
       if (!response.ok) throw Object.assign(new Error(result.error || '返答を受け取れませんでした。'), { status: response.status });
       if (result.ownerScope !== starting.owner || typeof result.reply !== 'string') throw new Error('利用者が変わりました。画面を読み直してください。');
-      const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: result.candidates };
+      const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: result.candidates, ...(Array.isArray(result.plannedHands) && result.plannedHands.length ? { plannedHands: result.plannedHands } : {}) };
       await persist({ ...current.current!, ...(auto ? { draft: draftNow.current } : {}), messages: [...current.current!.messages, message] });
       pending.current = null;
       return { message };
@@ -1135,7 +1135,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <p className={styles.note}>{t('自分用Agentは、この設計を使って文章の整理や計画の下書きを作ります。実行先はNoahの無料クラウドです。外部サービスを使う工程には別途接続が必要です。')}</p>
           </details>
           {!!message.plan.hands?.length && <p data-eve-hands="">{t('この Agent が持つ手')}: {message.plan.hands.filter(isHandName).map(h=>`${t(NOAH_HAND_LEDGER[h].label)}（${t(NOAH_HAND_LEDGER[h].summary)}）`).join(' ')}</p>}
-          {!!message.plan.hands?.length && <p data-eve-hands-planned="">{t('予定（まだ使えません）')}: {Object.values(NOAH_HAND_LEDGER).filter(h=>h.status==='planned').map(h=>t(h.label)).join('・')}</p>}
+          {!!message.plan.hands?.length && Object.values(NOAH_HAND_LEDGER).some(h=>h.status==='planned') && <p data-eve-hands-planned="">{t('予定（まだ使えません）')}: {Object.values(NOAH_HAND_LEDGER).filter(h=>h.status==='planned').map(h=>t(h.label)).join('・')}</p>}
+          {!!message.plannedHands?.length && <p data-eve-planned-hands="">{t('予定の手（まだつながっていないので、この設計には入れていません）')}: {message.plannedHands.filter(isHandName).map(h=>t(NOAH_HAND_LEDGER[h].label)).join('・')}</p>}
           <details className={styles.fold}><summary>{t('工程と接続先')} · {message.plan.steps.length}</summary>
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}

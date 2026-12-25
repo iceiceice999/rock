@@ -77,6 +77,9 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'hands:mandate-soon-reagree': return '委任状の期限が近づいています。続ける時は、委任状を読み直して、もう一度同意してください。';
     case 'hands:mandate-reagree': return '委任状の文が新しくなったので、手を止めました。続ける時は、委任状を読み直して、もう一度同意してください。';
     case 'hands:mandate-expired-reagree': return '委任状の期限が切れたので、手を止めました。続ける時は、委任状を読み直して、もう一度同意してください。';
+    case 'hands:after': return 'あなたが送る返信か納品があります。「続けて任せる」の中の一覧を見てください。';
+    case 'hands:sent': return '委任状の範囲の中で、返信か納品を Noah が送りました。手の記録を見てください。';
+    case 'hands:acceptance': return '合格の条件を機械で読めないので、納められません。条件を直すか、あなたが確かめて納めてください。';
     default: return null;
   }
 }

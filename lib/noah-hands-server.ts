@@ -11,7 +11,7 @@
 import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
-import { createPaymentReadbackExecutor, createRegistrationExecutor, createSourcesReadExecutor, firstEarningStatus, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationNeedsImage, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
+import { createPaymentReadback, createPaymentReadbackExecutor, createRegistrationExecutor, createSourcesReadExecutor, firstEarningStatus, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationNeedsImage, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { noahRewardOrder } from './noah-reward-lens-server';
 import { createNoahHandsRunner, handNeedsUserKey, type HandExecutor, type NoahHandsRunnerDeps, type StandingHands } from './noah-hands-runner';
@@ -32,6 +32,9 @@ import { noahReviewerAccess } from './noah-reviewer';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handOwnerSends, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
+import { noahAfterHandRule } from './noah-hands-after';
+import { noahAfterAcceptanceReadable, noahAfterExecutors, noahAfterHandConnected, noahAfterHeld, noahAfterOwnerSends, noahOrderPaymentExecutor } from './noah-hands-after-server';
+import { isAfterHand } from './noah-hands';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createHandTrust } from './noah-hands-trust';
 import { noahTrustService } from './noah-trust-server';
@@ -51,6 +54,8 @@ const ruleFor = (known: readonly { id: string; level: HandLevel; numberOnly: boo
   const found = known.find((d) => d.id === destination);
   return noahHandRule(hand, destination, day(), found?.level, { acked, numberOnly: found?.numberOnly });
 };
+/** 受注の後の 3 つの手（入金を読み戻す・返信・納品）は、その手の決まり（lib/noah-hands-after.ts）で見る。ほかの手は、上のまま（同意の有無と numberOnly は、上が名前で渡す）。 */
+const ruleWithAfter = (known: Parameters<typeof ruleFor>[0]) => (hand: HandName, destination: string, acked?: boolean) => (isAfterHand(hand) ? noahAfterHandRule(hand, destination) : ruleFor(known)(hand, destination, acked));
 /** Dove（応募を本人のパソコンへ渡す）の部品。どれかが欠けたら null。 */
 export function noahDoveParts(db: D1Database) {
   if (!noahHandsOpen() || config().NOAH_DOVE !== 'on') return null;
@@ -64,6 +69,24 @@ export function noahDoveOpen() {
 /** 応募の案を複数作り、採点して選ぶ流れ（作業票 361）を使うか。Dove が開いていて、NOAH_DOVE_SCORING が 'on' の時だけ。 */
 export function noahDoveScoringOpen(): boolean {
   return config().NOAH_DOVE_SCORING === 'on' && noahDoveOpen();
+}
+
+/** 照合の記録（今ある「最初の入金」）を読んでよいか。 */
+const firstEarningOpen = () => config().NOAH_FIRST_EARNING === 'true';
+/** 登録の受付の印（NOAH_REGISTRATION_AGENT_TOKEN）。短い物は使わない。 */
+const registrationToken = () => { const token = config().NOAH_REGISTRATION_AGENT_TOKEN; return typeof token === 'string' && token.length >= 32 ? token : null; };
+/**
+ * その手が、今つながっているか。下の noahHandsRunner の executors と同じ条件で見る（つながっていない手は、門で unbound になる）。
+ * 画面の「予定」・Eve の設計・委任状が、これを読む。
+ */
+export function noahHandConnected(hand: HandName): boolean {
+  if (!noahHandsOpen()) return false;
+  if (hand === 'earn.sources.read') return config().NOAH_WORK_SHARE_PUBLIC_READ === 'true';
+  if (hand === 'registration.start') return registrationToken() !== null;
+  const dove = config().NOAH_DOVE === 'on' && !!noahSnsCipher(config().NOAH_HANDS_KEY, NOAH_HAND_DISPATCH_CIPHER_INFO);
+  // 入金を読み戻す手は、2 つの読み方を別々に見る: 受注を指さない頼み（最初の入金の記録。Dove と別の設定）と、受注ごとの照合（下と同じ）。どちらかがつながっていれば、使える手として出す。
+  if (hand === 'earn.payment.readback' && firstEarningOpen()) return true;
+  return dove && (!isAfterHand(hand) || noahAfterHandConnected(hand));
 }
 
 function registrationProviders(): ConfiguredRegistration[] {
@@ -98,8 +121,8 @@ function registrationCheck(providers: ConfiguredRegistration[]) {
 }
 /** 今ある登録の入口を、本人として呼ぶ（値は渡さない。項目の名前と版だけ）。本人の「毎回確かめる」は越えない（confirmed: false）。 */
 function registrationStart(providers: ConfiguredRegistration[]): RegistrationStartCall | null {
-  const token = config().NOAH_REGISTRATION_AGENT_TOKEN;
-  if (typeof token !== 'string' || token.length < 32) return null;
+  const token = registrationToken();
+  if (!token) return null;
   return async (owner, body, agentId) => {
     const id = String(body.id), key = await registrationJobKey(token, owner, id);
     // 受付の返事は、登録の実行を待たずに返る（いつも running）。実行が終わった所で状況を読み、本人の確かめ待ちなら、すぐ 1 回知らせる。
@@ -145,6 +168,11 @@ export const registrationNeeds = (providers: ConfiguredRegistration[]) => async 
   return withHandSeat(handRegistration(profile, hand, providers.find((p) => p.id === id)?.fields), seat);
 };
 
+/** その応募・返信・納品が、本人が自分で送る道へ入るか。どれも、実行する役と同じ決め方で見る。 */
+const ownerSendsFor = (store: Parameters<typeof handOwnerSends>[0]): NonNullable<NoahHandsRunnerDeps['ownerSends']> => async (owner, destination, today, acked, hand) => {
+  if (hand === 'earn.proposal.send') return handOwnerSends(store)(owner, destination, today, acked);
+  return hand === 'earn.reply.send' || hand === 'earn.delivery.submit' ? noahAfterOwnerSends(hand, destination, today, acked) : false;
+};
 /** 手を動かす役に渡す部品。 */
 function runnerDeps(db: D1Database, providers: ConfiguredRegistration[]): NoahHandsRunnerDeps {
   const known = destinations(providers);
@@ -156,14 +184,26 @@ function runnerDeps(db: D1Database, providers: ConfiguredRegistration[]): NoahHa
   return {
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
     // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
-    rule: ruleFor(known),
+    rule: ruleWithAfter(known),
+    ...(dove ? { held: noahAfterHeld({ db }) } : {}),
     rewardOrder: (owner) => noahRewardOrder(owner, db),
-    ...(trust.open ? { trust: createHandTrust(trust), ...(dove ? { ownerSends: handOwnerSends(dove.store) } : {}) } : {}),
+    ...(trust.open ? { trust: createHandTrust(trust), ...(dove ? { ownerSends: ownerSendsFor(dove.store) } : {}) } : {}),
     executors: {
       ...(dove ? { 'earn.proposal.send': proposalExecutor(dove) } : {}),
+      // 受注の後の、返信と納品の手（W-noah-job-fetch-3）。応募の手と同じく、NOAH_DOVE が開いていて、手の鍵が正しい時だけつながる。
+      ...(dove ? noahAfterExecutors({
+        db, cipher: dove.cipher, hands: createNoahHandsStore({ db }),
+        agents: { get: async (owner, id) => { const record = await personalAgents(db).get(owner, id); return record ? { plan: record.noahAutomation.value as unknown as Record<string, unknown> } : null; } },
+        // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
+        notice: async (owner, agentId, code, key, immediate) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().handNotice(owner, agentId, code, key, immediate); },
+        gather: async (owner, agentId, code) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().gatherNotice(owner, agentId, code); },
+      }) : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
-      // 照合の記録（今ある「最初の入金」）が開いている時だけつながる。
-      'earn.payment.readback': createPaymentReadbackExecutor({ status: firstEarningStatus(config().NOAH_FIRST_EARNING, () => noahFirstEarningStore(db)) }),
+      // 入金を読み戻す手は 1 つ。first（受注を指さない頼み）は、照合の記録（今ある「最初の入金」）が開いている時だけ、order（受注を指す頼み）は、Dove と、口座の着金を読む役がある時だけつながる。
+      'earn.payment.readback': createPaymentReadback({
+        first: createPaymentReadbackExecutor({ status: firstEarningStatus(config().NOAH_FIRST_EARNING, () => noahFirstEarningStore(db)) }),
+        order: dove ? noahOrderPaymentExecutor({ db, key: config().NOAH_HANDS_KEY }) : undefined,
+      }),
       'registration.start': createRegistrationExecutor({
         providers, start: registrationStart(providers),
         profile: async (owner, provider) => {
@@ -212,8 +252,8 @@ export function noahHandsService() {
     const providers = registrationProviders();
     const dove = noahDoveParts(db);
     return createNoahHandsApi({
-      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? {
-        rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher,
+      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), connected: noahHandConnected, ...(dove ? {
+        rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher, acceptanceReadable: noahAfterAcceptanceReadable,
         // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
         settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
           const { settleOwnerProposal } = await import('./noah-hands-device-server');
@@ -234,8 +274,8 @@ export function noahHandsService() {
       terms: createNoahHandTerms({ db }),
       handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
       registrationKey: (() => {
-        const token = c.NOAH_REGISTRATION_AGENT_TOKEN;
-        return typeof token === 'string' && token.length >= 32 ? (owner: string, jobId: string) => registrationJobKey(token, owner, jobId) : undefined;
+        const token = registrationToken();
+        return token ? (owner: string, jobId: string) => registrationJobKey(token, owner, jobId) : undefined;
       })(),
       isOperator: async (owner) => {
         const access = noahReviewerAccess(async () => owner, c.NOAH_REVIEWER_USER_IDS, c.NOAH_REVIEWER_OWNER_SCOPES);

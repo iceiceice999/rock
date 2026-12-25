@@ -18,7 +18,7 @@ import {
 } from './noah-standing-contract.ts';
 import type { NoahStandingStore, StandingAgentRow, StandingMessageRow, StandingNewMessage } from './noah-standing-store.ts';
 import { wakeWork } from './eve-next-work.ts';
-import { NOAH_HAND_EVENT_PREFIX, NOAH_HAND_RESULT_SOURCE, noahVenue } from './noah-hands.ts';
+import { NOAH_HANDS_LIMITS, NOAH_HAND_EVENT_PREFIX, NOAH_HAND_RESULT_SOURCE, noahVenue } from './noah-hands.ts';
 import type { StandingHands } from './noah-hands-runner.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 
@@ -78,17 +78,27 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     try { return await cipher.open<T>(owner, aad, text); } catch { return null; }
   }
   /** Noah からの知らせ（文は置かず、符号だけ）。 */
-  async function notice(agent: Pick<StandingAgentRow, 'ownerId' | 'agentId' | 'timeZone'>, code: string, dedupeKey: string, immediate = false, id = uuid()) {
+  async function notice(agent: Pick<StandingAgentRow, 'ownerId' | 'agentId' | 'timeZone'>, code: string, dedupeKey: string, immediate = false, id = uuid(), pushAfter?: number) {
     const now = deps.now();
     await store.insertMessage({
       id, ownerId: agent.ownerId, agentId: agent.agentId, runId: null, dedupeKey: standingHead(dedupeKey, 120), kind: 'notice', code,
-      contentCipher: null, bodySha256: null, askExpiresAt: null, state: 'new', push: 'pending', pushAfter: immediate ? now : standingPushAfter(now, agent.timeZone), createdAt: now,
+      contentCipher: null, bodySha256: null, askExpiresAt: null, state: 'new', push: 'pending', pushAfter: pushAfter ?? (immediate ? now : standingPushAfter(now, agent.timeZone)), createdAt: now,
     }).catch(() => false);
   }
-  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。immediate が false の時は、夜は鳴らさない。 */
+  /** 後から届いた手の結果の知らせ（作業票 350。lib/noah-hands-device-server.ts から）。その Agent が無ければ何もしない。immediate が false の時は、夜を避ける。 */
   async function handNotice(ownerId: string, agentId: string, code: string, dedupeKey: string, immediate = true) {
     const agent = await store.agent(ownerId, agentId);
     if (agent) await notice(agent, code, dedupeKey, immediate);
+  }
+  /**
+   * 続けて出る知らせを、まとめて 1 回にする（返信・納品。W-noah-job-fetch-3）。今の区切りの終わりに鳴らし、夜なら朝まで待つ。鳴らす時刻が同じ物は、1 つの知らせになる。
+   * 区切りの終わりに鳴らすので、知らせの後に、同じ区切りの物が黙って増える事は無い。
+   */
+  async function gatherNotice(ownerId: string, agentId: string, code: string) {
+    const agent = await store.agent(ownerId, agentId);
+    if (!agent) return;
+    const slot = NOAH_HANDS_LIMITS.noticeGatherMs, at = standingPushAfter((Math.floor(deps.now() / slot) + 1) * slot, agent.timeZone);
+    await notice(agent, code, `${code}:${String(at)}`, false, uuid(), at);
   }
   const dayNotice = (agent: StandingAgentRow, code: string) => notice(agent, code, `${code}:${standingUtcDay(deps.now())}`);
 
@@ -557,7 +567,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       if (made > 0 && late(scope)) break;
       try {
         const owner = agent.ownerId, agentId = agent.agentId, since = Math.max(agent.lastOpenedAt, lastAt ?? 0), id = uuid();
-        const facts = await store.digestFacts(owner, agentId, await ownerScopeFor(owner), since);
+        const facts = await store.digestFacts(owner, agentId, await ownerScopeFor(owner), since, now);
         const digest: NoahStandingDigestBody = {
           since, ...(facts.runs === null ? {} : { runs: facts.runs }), ...(facts.incomeYen ? { incomeYen: facts.incomeYen } : {}),
           ...(facts.venues?.length ? { venues: facts.venues.slice(0, L.digestVenues).map((v) => noahVenue(v)?.label ?? v) } : {}),
@@ -629,7 +639,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     return { ran: true, ...await run({ ownerId }) };
   }
 
-  return { enqueue, handNotice, checkClosed, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
+  return { enqueue, handNotice, gatherNotice, checkClosed, fireTimers, startRuns, settleRuns, dispatch, sweep, tick, pump };
 }
 export type NoahStandingEngine = ReturnType<typeof createNoahStandingEngine>;
 /** 画面に返す知らせの形に開く（開けない行は、題名と本文を空にして返す。行は隠さない）。 */

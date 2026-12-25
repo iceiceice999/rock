@@ -67,7 +67,7 @@ void test('上限の表を引く所: 委任状の初めの値・起きる回数�
   const f = fixture(t);
   const api = createNoahHandsApi({ open: true, authenticate: async () => OWNER, store: f.handsStore, agents: { get: async () => ({ plan: PLAN_H }) }, destinations: () => [], isOperator: async () => false, now: f.time });
   const { limits } = await (await api(new Request(`https://noah.test/api/noah/hands?agentId=${AGENT}`))).json();
-  assert.deepEqual(limits, { sendsPerDayDefault: 10, sendsPerDayMax: 30, signupsPerMonthDefault: 5, signupsPerMonthMax: 10, monthsDefault: 12, monthsMax: 12 });
+  assert.deepEqual(limits, { sendsPerDayDefault: 10, sendsPerDayMax: 30, signupsPerMonthDefault: 5, signupsPerMonthMax: 10, repliesPerDay: 30, deliveriesPerDay: 10, monthsDefault: 12, monthsMax: 12 });
 });
 
 void test('応募の数: 始めの 7 日は 24 時間に 1 件。7 日ちょうどから 10 件。試作は、その日に出せる応募の数を超えない', () => {
@@ -287,6 +287,7 @@ void test('門の先の確かめ: 鍵を持っている → already。人数か�
 // ---------------- migration を当てる前・設定が閉じている時 ----------------
 void test('表が無い時（migration を当てる前）と、設定が閉じている時: 入口の返事は、前と 1 文字も変わらない', async (t) => {
   // tests/fixtures/noah/hands-replies-before-0140.json は、この変更を合わせる前の土台（c260e31a6）で、下と同じ筋書きを流して控えた返事。
+  // その後、受注の後の手を合わせた時に取り直した。前の控えとの違いは、台帳の connected と、受注の後の 3 つの手の行と、limits の repliesPerDay・deliveriesPerDay だけ。
   // ほかの変更が、わざと入口の返事を変えた時だけ、その変更の中で控えを取り直す（NOAH_HANDS_REPLIES_WRITE=1 を付けて、この試験だけを流す）。
   const file = new URL('./fixtures/noah/hands-replies-before-0140.json', import.meta.url);
   const before = JSON.parse(readFileSync(file, 'utf8'));

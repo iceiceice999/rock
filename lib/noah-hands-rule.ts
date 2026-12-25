@@ -59,7 +59,7 @@ export function noahApplySendMode(destination: string, today: string, acked: boo
  */
 export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none', { acked = true, numberOnly = false }: { acked?: boolean; numberOnly?: boolean } = {}): HandRuleVerdict {
   if (hand === 'earn.sources.read') return 'allowed';
-  // 入金を読み戻す手は、Noah の中の照合済みの記録を読むだけ。売り場へは、つながない。
+  // 入金を読み戻す手の、受注を指さない頼みは、Noah の中の照合済みの記録を読むだけ。売り場へは、つながない（受注の後の手としての決まりは、lib/noah-hands-after.ts の noahAfterHandRule）。
   if (hand === 'earn.payment.readback') return 'allowed';
   if (hand === 'registration.start') return (level !== 'document' || numberOnly) && noahVenue(destination)?.personOnly.length === 0 ? 'allowed' : 'person';
   if (hand !== 'earn.proposal.send') return 'unknown';
