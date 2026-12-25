@@ -20,7 +20,7 @@
 │<br>
 ◐ 2026-12-25 14:53　**無検閲のモデルの出す先を、携帯だけの利用者へ広げる**　— 携帯は、通常版でブラウザを測る所から始める。無検閲を携帯で開ける条件は 6 つ。開けるのは本人。　〔設計書だけ: `codex/tasks/368-eve-phone-local-model.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)　（主な分野: mii・RockstarOS）<br>
 │<br>
-◐ 2026-12-25 14:53　**稼ぐ入口を、会話からボタンに変える**　— 最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。設定は閉じたまま。　〔設計書だけ: `codex/tasks/369-eve-earn-button.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-25 14:53　**稼ぐ入口を、会話からボタンに変える**　— 最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。紙の読み取りは実装。開始・送信と本番公開は未実施。設定は閉じたまま。　〔コードあり: `codex/tasks/380-publish-all-and-earn-button-live.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-25 14:53　**新しいモデルを、公式の口だけで集めて候補の表を作る**　— Hugging Face・GitHub・Hacker News・Zenn・Qiita などの口とフィードを読む。Reddit・Ollama の一覧・X は読まない。モデルを取らず、選ばない。入れるかは、人が測って決める。　〔コードあり: `scripts/eve-model-watch.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L10)<br>
 │<br>
