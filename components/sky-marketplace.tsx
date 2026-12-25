@@ -32,6 +32,8 @@ import {
 import SkyToolCard from '@/components/sky-tool-card';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
 import { groupNoahAgentPackages, isNoahAgentPackage } from '@/lib/noah-agent-package-view';
+import { NOAH_FEE_RULE_TEXT, NOAH_SALE_KIND_TEXT } from '@/lib/noah-fee-text';
+import { NoahText } from '@/components/noah-locale';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 import dynamic from 'next/dynamic';
 import SkyToolOverview from '@/components/sky-tool-overview';
@@ -231,6 +233,9 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         : initialPackageItem ? 'available' : 'missing';
   const activeSelection = selected ?? (!initialPackageDismissed ? initialPackageItem : null);
   const activeOffer = activeSelection ? offersByPackage.get(activeSelection.packageKey) : undefined;
+  // この決済では買えない物（利用者の Agent・決められない物）。値段も押す所も出さず、理由だけを出す。
+  const activeUnsold = activeSelection && commerce.data?.configured
+    ? commerce.data.unsold?.find((item) => item.packageKey === activeSelection.packageKey) : undefined;
   const activePackageIncluded = activeSelection !== null && includedPackageKeys.has(activeSelection.packageKey);
   const activePackagePrice = entitlementReadState === 'loading' ? 'SIM/eSIMの利用権を確認中'
     : entitlementReadState === 'unavailable' ? 'SIM/eSIMの利用権を確認できません'
@@ -250,7 +255,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
       </> : activeOffer ? <MarketplacePurchase key={activeSelection.packageKey} offer={activeOffer} mode={commerce.data?.mode ?? null} provider={commerce.data?.provider} identity={commerce.data?.identity}
         compatible={Boolean(host && !registryHostMismatch(activeSelection.manifest.capabilities.executionTargets, host))} onOfferChanged={commerce.refresh} />
         : <>
-          <p className={packageNote}>{commerce.loading ? '販売情報を確認しています。' : commerce.error ? '販売情報を取得できませんでした。購入履歴を確認するか、再度開いてください。' : 'Noahでの販売設定はありません。料金と利用方法は提供元の案内を確認してください。'}審査済みは実行・購入・自動接続の完了を意味しません。</p>
+          <p className={packageNote}>{commerce.loading ? '販売情報を確認しています。' : commerce.error ? '販売情報を取得できませんでした。購入履歴を確認するか、再度開いてください。' : activeUnsold ? <NoahText text={NOAH_SALE_KIND_TEXT.buyer[activeUnsold.saleKind]} /> : 'Noahでの販売設定はありません。料金と利用方法は提供元の案内を確認してください。'}審査済みは実行・購入・自動接続の完了を意味しません。</p>
           <Link className={packageAction} href="/noah/network">Noahで接続先を確認</Link>
         </>);
 
@@ -530,6 +535,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         <p className={styles.inventory}>
           Noahのツール {readyCount} · 導入候補 {candidateCount} · 審査済み外部 {registryState === 'ready' ? registry.length : '—'}
           <span>基本登録・接続は0円。売上が発生するToolのNoah手数料は10%。外部API・モデル費用は別表示します。</span>
+          <span><NoahText text={NOAH_FEE_RULE_TEXT} /></span>
           <span>掲載数は、接続済み・本番稼働数を意味しません。</span>
         </p>
         <section className={styles.developerStrip} aria-labelledby="developer-title">

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { AKIRA_CLOSED, AKIRA_DECIDED, parseAkiraFlags, parseAkiraRules } from '../lib/noah-akira-config.ts';
-import { SKY_MARKETPLACE_COMMISSION_BPS } from '../lib/sky-marketplace-policy.ts';
+import { SKY_TOOL_COMMISSION_BPS } from '../lib/sky-marketplace-policy.ts';
 import {
   AKIRA_REALMS, AKIRA_LINE_KINDS, AKIRA_ENTRY_KINDS, AKIRA_MOVE_KINDS, AKIRA_STATEMENT_CAUSES, AKIRA_RAILS,
   akiraAccounts, akiraAmount, akiraMonth, akiraReference, akiraLabel, akiraMonthOf, akiraMonthStart,
@@ -24,7 +24,7 @@ void test('decided rules match all 30 contract values and the marketplace policy
   assert.deepEqual(AKIRA_DECIDED, rules);
   // 2026-12-11 の本人の決定（利用者が作った Agent の使用・買い切りの会社の取り分は 0%）で、10%（SKY_MARKETPLACE_COMMISSION_BPS）から 0 に変わった。Sky の Stripe の道は 10% のまま。
   assert.equal(AKIRA_DECIDED.takeBps, 0);
-  assert.equal(SKY_MARKETPLACE_COMMISSION_BPS, 1_000);
+  assert.equal(SKY_TOOL_COMMISSION_BPS, 1_000);
 });
 
 void test('missing rules and flags preserve closed feature defaults', () => {

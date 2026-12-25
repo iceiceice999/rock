@@ -432,3 +432,36 @@ void test('組み立て: 種は環境の値から読み、公開の部品には�
   assert.match(read('app/noah/activity/page.tsx'), /portDayNews=\{await noahPortDayNewsOpen\(/u);
   assert.match(read('app/api/noah/automation/tick/route.ts'), /async \(\) => \{ await noahPortDayNotices\(\)\.tick\(\); \}\)\.catch\(\(\) => null\);/u);
 });
+
+void test('the read-only check never decides or writes the day: no row means closed, a kept row opens only its 48 hours, and the text never tells the date', async () => {
+  const db = portDb();
+  const rows = () => db.sql.prepare('SELECT month, day FROM noah_port_days').all().map((row) => ({ ...row }));
+  const port = createPortDay({ seed: PORT_DAY_SEED, db });
+  const start = Date.UTC(2027, 2, 1);
+  const seeded = await port.next(start);
+  for (let at = start; at < Date.UTC(2027, 3, 1); at += 6 * HOUR) {
+    assert.equal(await port.keptToday(at), null);
+    const closed = await port.keptClosedReason(at, '外です。');
+    assert.equal(closed.status, 409);
+    assert.doesNotMatch(closed.message, /2027/u);
+  }
+  assert.deepEqual(rows(), [], '確かめだけでは、日を決めて書かない');
+  // 知らせの側が日を残した後は、その日の 48 時間だけ開く。
+  await port.notice(seeded.opensAt - 72 * HOUR);
+  assert.deepEqual(rows(), [{ month: '2027-03', day: new Date(seeded.opensAt).getUTCDate() }]);
+  for (const [at, open] of [[seeded.opensAt - 1, false], [seeded.opensAt, true], [seeded.closesAt - 1, true], [seeded.closesAt, false]]) {
+    assert.equal((await port.keptToday(at)) !== null, open);
+    assert.equal((await port.keptClosedReason(at, '')) === null, open);
+  }
+  assert.doesNotMatch((await port.keptClosedReason(seeded.opensAt - 1, '')).message, /2027/u);
+  // 「この月は無し」の行（day = 1）は、1 日でも開かない。
+  db.sql.prepare('INSERT INTO noah_port_days (month, day, announced_at) VALUES (?, 1, 1)').run('2027-04');
+  assert.equal(await port.keptToday(Date.UTC(2027, 3, 1, 1)), null);
+  // 種が無い・弱い・表が無い時は 503（closedReason と同じ文）。
+  for (const [seed, table] of [[undefined, true], ['a'.repeat(40), true], [PORT_DAY_SEED, false]]) {
+    const other = createPortDay({ seed, db: portDb(table) });
+    assert.equal(await other.keptToday(seeded.opensAt), null);
+    assert.deepEqual(await other.keptClosedReason(seeded.opensAt, ''), await other.closedReason(seeded.opensAt, ''));
+    assert.equal((await other.keptClosedReason(seeded.opensAt, '')).status, 503);
+  }
+});

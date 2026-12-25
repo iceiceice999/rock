@@ -8,6 +8,7 @@ import {
   type EsimCloudConfig,
 } from './esim-cloud-grant.ts';
 import { sha256Hex } from './rockstar-entitlement-claim.ts';
+import { skyPackageKind } from './sky-package-kind.ts';
 import {
   requireServiceSetupReady,
   type ServiceSetup,
@@ -22,9 +23,12 @@ import {
   makeLinuxListing,
   parseLinuxTerms,
   LinuxServiceError,
+  linuxPackageKindKey,
+  SKY_LINUX_FEE_RULE,
   type LinuxCommand,
   type LinuxEvent,
   type LinuxListing,
+  type LinuxPackageKinds,
   type LinuxWorkspace,
 } from './sky-linux-service.ts';
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
@@ -107,6 +111,28 @@ export function linuxServiceStore(db: Database, config: LinuxServiceConfig,
       if (packages.get(pin)) admitted.push(listing);
     }
     return admitted;
+  }
+  /**
+   * 作者の分にかける率を決めるための、包みの種類（出品者が書けない印。lib/sky-package-kind.ts。W-noah-fees-2 の条件 1）。
+   * 読むのは、仕事を受ける時（その 1 つの包み）と、月締めの時（その月の、率をまだ写していない仕事の包み）だけ。ほかの操作では読まない。
+   */
+  async function packageKinds(
+    w: LinuxWorkspace,
+    command: LinuxCommand,
+    listings: LinuxListing[],
+  ): Promise<LinuxPackageKinds | undefined> {
+    const pins = new Map<string, Pick<LinuxListing, 'packageKey' | 'packageSha256'>>();
+    if (command.action === 'run') {
+      const item = listings.find((l) => l.id === command.listingId && l.active);
+      if (item) pins.set(linuxPackageKindKey(item), item);
+    } else if (command.action === 'close-month') {
+      for (const j of w.jobs)
+        if (j.period === command.period && !j.take && j.feeRule === SKY_LINUX_FEE_RULE && j.authorMinor > 0)
+          pins.set(linuxPackageKindKey(j.listing), j.listing);
+    } else return undefined;
+    const kinds: LinuxPackageKinds = {};
+    for (const [key, pin] of pins) kinds[key] = await skyPackageKind(db, pin.packageKey, pin.packageSha256);
+    return kinds;
   }
   async function persist(
     before: Document<LinuxWorkspace>,
@@ -521,7 +547,8 @@ export function linuxServiceStore(db: Database, config: LinuxServiceConfig,
       const reads = captureEsimAuthorityReads(db);
       const grant = dispatch ? await liveGrant(before.payload, now, false, reads.database) : null;
       const listings = await catalog(dispatch ? reads.database : db, now);
-      const after = await linuxCommand(before.payload, command, listings, now);
+      const after = await linuxCommand(before.payload, command, listings, now,
+        await packageKinds(before.payload, command, listings));
       const checks = dispatch ? reads.assertions() : [];
       if (dispatch && grant) {
         let validUntil = Math.min(grant.expiresAt, before.payload.issuer.validUntil);

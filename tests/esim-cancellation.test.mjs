@@ -237,7 +237,7 @@ function visitor({ signedIn, failFirst = false }) {
       '@/components/noah-reward-preview': { default: none }, '@/components/workspace-shell': { default: pass },
       '@/components/esim-purchase-setup': { EsimPurchaseSetup: none },
       '@/components/ui/dialog': { Dialog: pass, DialogContent: pass, DialogDescription: pass, DialogTitle: pass },
-      '@/lib/sky-marketplace-policy': { marketplaceCommissionMinor: () => 0 },
+      '@/lib/sky-marketplace-policy': { skyToolCommissionMinor: () => 0 },
       '@/components/noah-akira-money': { AkiraReceipt: none, useAkiraStatus: none },
       '@/lib/noah-profile-contract': { PROFILE_CONSENT_TEXT: '', PROFILE_CONSENT_DETAILS: [] },
     } });

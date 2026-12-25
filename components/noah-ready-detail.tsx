@@ -25,7 +25,7 @@ import { NOAH_CONNECT_HANDOFF_MS, NOAH_READY_TEXT, noahBadgeText, noahCheckedTex
 import NoahRegistrationSheet from './noah-registration-sheet';
 import NoahAsk from './noah-ask';
 import NoahWorkList from './noah-work-list';
-import NoahConnectButton from './noah-connect-button';
+import NoahConnectButton, { useNoahConnectShare } from './noah-connect-button';
 import NoahPassLine from './noah-pass-line';
 import type { NoahPass } from '@/lib/noah-pass';
 import NoahTrialReport from './noah-trial-report';
@@ -39,16 +39,17 @@ import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-det
 import { NOAH_DETAIL_DEFINITIONS_ID, noahDetailActionNote, noahDetailCoverShown, noahPlainUses } from '@/lib/noah-detail-plain';
 import { noahTrainingFilm } from '@/lib/noah-theater-films';
 import { NoahExplanationIo, NoahExplanationSection, NoahPackageExplanation, noahExplanationHasIo } from './noah-agent-explanation';
-import { noahExplanationWithConnection, noahToolFieldText } from '@/lib/noah-agent-explanation';
+import { noahExplanationWithConnection } from '@/lib/noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
 import NoahAgentLineage from './noah-agent-lineage';
-import NoahGeneMerge from './noah-gene-merge';
-import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
+import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailQuality, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import { standingCodeText } from './noah-standing';
 import NoahDetailExport from './noah-detail-export';
+import { noahAgentDelivery } from './noah-detail-delivery';
+import NoahGeneMerge from './noah-gene-merge';
 import NoahAgentData from './noah-agent-data';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
@@ -91,6 +92,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // 頼むたびに進める数（下の「仕事」が、すぐ読み直す）。
   const [asked, setAsked] = useState(0);
   const connectForm = useId();
+  // 接続のボタンは、一番上の箱と、詳細の一番下の 2 か所に置く（R-noah-detail-08）。進んでいる操作と、理由・知らせの文は、この 1 つを分け合う。
+  const connectShare = useNoahConnectShare();
   const request = useRef<HTMLDivElement>(null);
   const askIntent = useRef<{ id: string; example: boolean } | null>(null);
   const [exampleConnection, setExampleConnection] = useState<string | null>(null);
@@ -257,14 +260,10 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // 一番上の箱の材料（設計書 3.3）。b の材料が無い Agent は a で出す。数は作らない（noahDetailHolders は 1 より小さい時 null）。
   // 紹介文を「返る物」と呼ばない（2026-12-25、R-noah-detail-04）。だから summary は渡さない。
   const demo = noahDetailDemo({ example: guide?.examples[0], starter, pin: detail.pin });
-  // An explicitly selected tool takes precedence over a general example.
   const steps = detail.explanation?.steps.filter(step => step.id.startsWith('tool:')) ?? [];
-  const selected = tool ? steps.find(step => step.label === tool) : steps[0];
-  // 「届くものの例」に入れてよいのは、返る物を表す物だけ（返答の例・ピンの返る物・道具の定義が返す項目）。
-  // 道具の説明や紹介文では代わりをしない。どれも無い時は、画面が「まだ分からない」と出す。
-  const returned = selected?.flow?.outputs?.slice(0, 4).map((label) => noahToolFieldText(label, locale, t)).join(' · ');
-  const sampleResult = tool ? undefined : preview?.output || detail.pin?.get;
-  const example = sampleResult || returned;
+  // 「何がどこに届くか」は、ほかの画面（送っていくカード・モデルを選ぶ画面・Eve の試す画面）と同じ式で作る（R-noah-detail-04）。
+  // 例にしてよいのは、返る物だけ。カードで道具を選んだ時は、その道具の定義が返す項目だけを見る。
+  const delivery = noahAgentDelivery(detail, { tool, connected, locale, t });
   const topSample = noahDetailTopSample(noahDetailTopParam(top), { demo });
   const uses = noahDetailUses([...noahPlainUses(detail.explanation?.steps).map((use) => (locale === 'ja' && use.nameJa) || use.name), ...(guide?.examples.map((example) => example.title) ?? [])]);
   const outcome = observation && observation.agent === outcomeAgent && observation.owner === outcomeOwner ? observation.outcome : undefined;
@@ -273,12 +272,21 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const topConfig = detail.listed && !marketPage ? {
     sample: topSample, line: noahDetailLine({ pin: detail.pin, summary: lead }), demo, uses,
     holders: noahDetailHolders({ pass: detail.pass, users: detail.users }), connected, version: detail.lineage?.self.version ?? null,
+    // 質の言葉（R-noah-detail-13）は、Noah が確かめた記録（握手の表の段）だけから作る。記録が無い時は、空。
+    quality: noahDetailQuality({ level: detail.connect.level, badge: detail.connect.badge }),
     ...(topSample === 'd' ? { outcome, doing: noahDetailDoing({ standing: notice?.fixed ? { ...notice, text: t(notice.text) } : notice, pending, now: standing?.now ?? observation?.now ?? 0 }), outcomeScoped, peers: null } : {}),
   } : undefined;
   const triedStarter = tried && live && tried.connection === live.id && detail.host
     ? { host: detail.host, headline: '', summary: '', input: tried.input, tool: tried.tool, field: tried.field } : null;
 
   const shownName = assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name;
+  // 接続のボタン。一番上の箱と、詳細の一番下（R-noah-detail-08）に、同じ部品を、同じ材料で置く。
+  // つながっているかの状態（connection）と、進んでいる操作（connectShare）は 1 つ。2 つを同時に押しても、つなぐ操作は 1 回分。
+  const askLabel = topConfig?.sample === 'c' ? t('頼む') : t('依頼する');
+  const connectProps = { agentId: detail.id, listed: detail.listed, signedIn, ownerScope: detail.ownerScope, connection: live, onChange: setConnection, askAs: 'none' as const,
+    packageId: from, initialTool: tool, connectLabel: topConfig?.sample === 'c' ? '開ける' : undefined, share: connectShare };
+  const beforeConnect = (example: boolean) => rememberAsk(detail.id, example);
+  const passLine = detail.listed && <NoahPassLine pass={detail.pass} connected={live?.pass ?? null} />;
 
   // 書き出しは 1 つの物。詳細の節と、「この Agent のデータ」の枠のボタンが、同じ物を呼ぶ。
   const dataExport = (compact: boolean) => detail.listed && detail.dataExport && <NoahDetailExport key={`data:${detail.id}`} compact={compact} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
@@ -287,10 +295,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={shownName} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
     market={marketPage}
-    delivery={detail.listed ? {
-      // つなげない物でも、もうつながっている人は頼める。その人には、今までどおり受け取る場所を出す。
-      destination: detail.connect.badge === 'blocked' && !connected ? 'none' : 'work', example: example?.trim().slice(0, 220), fields: !sampleResult, connect: !connected,
-    } : undefined}
+    delivery={detail.listed ? delivery : undefined}
     dataExport={dataExport(false)}
     top={topConfig}
     marketPhase={phase}
@@ -307,11 +312,18 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
     meta={<>{!marketPage && topSample !== 'd' && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
     action={<>
-      {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{topConfig?.sample === 'c' ? t('頼む') : t('依頼する')}</a>}
-      <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn={signedIn} ownerScope={detail.ownerScope} connection={live} onChange={setConnection} resume askAs="none" packageId={from} initialTool={tool} onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect: (example) => rememberAsk(detail.id, example) }}
-        connectLabel={topConfig?.sample === 'c' ? '開ける' : undefined} />
-      {detail.listed && <NoahPassLine pass={detail.pass} connected={live?.pass ?? null} />}
+      {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{askLabel}</a>}
+      <NoahConnectButton {...connectProps} resume onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect }} />
+      {passLine}
     </>}
+    // 一番下のボタン（2 つ目）。サインインから戻った時の続きと、待ちの読み直しは、1 つ目だけが行う。
+    // つなぐ前の字は「つなぐ」（見出し「この Agent をつなぎますか」への答え）。押した時の動きは、一番上の「接続」と同じ。
+    // 「依頼する」のリンクは、頁に 1 つ（一番上の箱）。一番下は、同じ動きのボタン。
+    endAction={topConfig ? <>
+      {connected && <button type="button" className={styles.primary} onClick={focusRequest}>{askLabel}</button>}
+      <NoahConnectButton {...connectProps} connectLabel="つなぐ" second onboarding={{ formId: starter ? `${connectForm}-end` : undefined, host: detail.host, beforeConnect }} />
+      {passLine}
+    </> : undefined}
     intro={starterExample}
     listingInfo={<>
       <NoahDetailSafety host={detail.host} provider={detail.provider} />

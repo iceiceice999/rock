@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { Wallet } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
+import { NOAH_SUPPORT_FEE_LABEL } from '@/lib/noah-support';
 import NoahAkiraTitle, { type AkiraTitleLimits, type AkiraTradeItem } from './noah-akira-title';
 import NoahPortDayLine from './noah-port-day-line';
 import NoahTitleCare from './noah-title-care';
@@ -52,6 +53,12 @@ const PAYOUT_STATES: Record<string, string> = {
 };
 const PAYER_KEYS = [['paid', '払った額'], ['toCreator', '作者へ'], ['toCompany', 'Noah へ']] as const;
 const CREATOR_KEYS = [['sold', '売れた額'], ['company', 'Noah の分'], ['pspShare', '決済の実費'], ['receive', '受け取る額']] as const;
+
+/** 行の名前。応援の上乗せの行の名前だけは、こちらで決めた文なので、見る人の言葉にする。ほかの名前は、書いた人の文のまま。 */
+function useLineName() {
+  const { t } = useNoahLocale();
+  return (label: string) => (label === NOAH_SUPPORT_FEE_LABEL ? t(label) : label);
+}
 
 function useYen() {
   const { locale } = useNoahLocale();
@@ -119,6 +126,7 @@ export function NoahAkiraMoneyMenuItem({ onClick, href, current, editingAgent, a
 export default function NoahAkiraMoney() {
   const { t, locale } = useNoahLocale();
   const yen = useYen();
+  const lineName = useLineName();
   const [view, setView] = useState<AkiraView | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -285,7 +293,7 @@ export default function NoahAkiraMoney() {
         {me.capReached && <p data-noah-cap-reached="">{t('上限に届きました。次の寄港日に請求します')}</p>}
         <ul className={styles.list}>
           {(view.openLines ?? []).slice(-20).reverse().map((line) => (
-            <li key={line.id}><span>{line.label}</span><span>{dayName(line.createdAt)}</span><strong>{yen(line.amountMinor)}</strong></li>
+            <li key={line.id}><span>{lineName(line.label)}</span><span>{dayName(line.createdAt)}</span><strong>{yen(line.amountMinor)}</strong></li>
           ))}
         </ul>
       </section>
@@ -328,7 +336,7 @@ export default function NoahAkiraMoney() {
                     <p>{statementAmounts(s)}</p>
                     {opened.lines.map((line) => (
                       <div key={line.id} className={styles.openedLine}>
-                        <span>{line.label}</span><strong>{yen(line.amountMinor)}</strong>
+                        <span>{lineName(line.label)}</span><strong>{yen(line.amountMinor)}</strong>
                         {line.receipt && <AkiraReceipt receipt={line.receipt} view="payer" />}
                       </div>
                     ))}
@@ -424,7 +432,7 @@ export default function NoahAkiraMoney() {
           <input type="month" value={salesMonth} onChange={(event) => void readSales(event.target.value)} />
         </label>
         {sales && (sales.lines.length === 0 ? <p className={styles.muted}>{t('まだ売上はありません。')}</p> : sales.lines.map((line) => (
-          <div key={line.id} className={styles.openedLine}><span>{line.label}</span><AkiraReceipt receipt={line.receipt} view="creator" /></div>
+          <div key={line.id} className={styles.openedLine}><span>{lineName(line.label)}</span><AkiraReceipt receipt={line.receipt} view="creator" /></div>
         )))}
       </section>
     </main>

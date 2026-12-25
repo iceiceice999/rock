@@ -61,7 +61,8 @@ type DirectoryReply = { ownerScope: string; host?: string; tools?: NoahAskTool[]
 export type TimelineModel = { model: string } | { connectionId: string };
 export type TimelineVisit = {
   token: string; owner: string; chat: string; design?: string; expires: number;
-  available: { id: string; label: string }[]; selection?: TimelineModel;
+  /** provider は、一覧に出す提供元の名前（W-eve-engine-router-4）。ここに並ぶのは、準備が済んで選べる物だけ。 */
+  available: { id: string; label: string; provider?: string }[]; selection?: TimelineModel;
 };
 export const timelineVisitKey = 'noah.eve.timeline-model';
 export function timelineVisit(token: string | null, storage: Storage): TimelineVisit | undefined {
