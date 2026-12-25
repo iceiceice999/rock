@@ -22,6 +22,7 @@ import {
 } from '../scripts/eve-revenue-evidence.mjs';
 import {
   allocate,
+  returnRatio,
   report,
   render,
   writeReport,
@@ -67,6 +68,7 @@ function fixture(t) {
       deposit = 'private-deposit-' + route,
       direct = 1000,
       legacy = false,
+      terms = {},
     } = {},
   ) {
     const root = orderRoot(base, legacy ? undefined : route);
@@ -79,92 +81,88 @@ function fixture(t) {
     }
     const trust = trustFor(config);
     save(join(privateDir(root), 'keys.json'), JSON.stringify(config));
-    const ledger = journal(root);
-    try {
-      ledger.bind(trust);
-      ledger.add({
-        source: { id: '12', url: 'https://coconala.com/requests/12' },
-        price: 10000,
-        quantity: 1,
-        due: '2026-12-30',
-        projected: 999999,
-        terms: 'x',
-      });
-      const entry = ledger.rows()[0];
-      const folder = privateDir(join(root, entry.id));
-      function proof(step, role, fields, values) {
-        const request = orderRequest(entry, trust, step, fields);
-        const body = { request: digest(request), ...values };
-        const signature = sign(
-          null,
-          Buffer.from(JSON.stringify(body)),
-          keys[role],
-        ).toString('base64');
-        save(
-          join(folder, step + '.proof.json'),
-          JSON.stringify({ body, signature }),
+    // 同じ台帳に、入金が済んだ案件を 1 件足す。
+    function pay(id, at, deposit) {
+      const ledger = journal(root);
+      try {
+        ledger.bind(trust);
+        ledger.add({
+          source: { id, url: 'https://coconala.com/requests/' + id },
+          price: 10000,
+          quantity: 1,
+          due: '2026-12-30',
+          projected: 999999,
+          terms: 'x',
+        });
+        const entry = ledger.rows().find((row) => row.id === id);
+        const folder = privateDir(join(root, entry.id));
+        function proof(step, role, fields, values) {
+          const request = orderRequest(entry, trust, step, fields);
+          const body = { request: digest(request), ...values };
+          const signature = sign(
+            null,
+            Buffer.from(JSON.stringify(body)),
+            keys[role],
+          ).toString('base64');
+          save(
+            join(folder, step + '.proof.json'),
+            JSON.stringify({ body, signature }),
+          );
+          return digest(body);
+        }
+        const work = {
+          room: '4' + id,
+          order: 'signed-order',
+          artifact: 'private-work',
+        };
+        ledger.update(entry, 'delivered', { ...work, agent: 'worker' });
+        const acceptance = proof(
+          'accepted',
+          'market',
+          { ...work, requestId: entry.deliver },
+          { status: 'accepted', acceptedAt: at },
         );
-        return digest(body);
-      }
-      const work = {
-        room: '42',
-        order: 'signed-order',
-        artifact: 'private-work',
-      };
-      ledger.update(entry, 'delivered', { ...work, agent: 'worker' });
-      const acceptance = proof(
-        'accepted',
-        'market',
-        { ...work, requestId: entry.deliver },
-        { status: 'accepted', acceptedAt: now },
-      );
-      const reference = proof(
-        'paid',
-        'wallet',
-        { ...work, acceptance },
-        {
-          status: 'bank_posted',
-          postedAt: now,
-          currency: 'JPY',
-          gross: 10000,
-          fee: 1000,
-          bank: 9000,
-          costFinal: true,
-          direct,
+        const reference = proof(
+          'paid',
+          'wallet',
+          { ...work, acceptance },
+          {
+            status: 'bank_posted',
+            postedAt: at,
+            currency: 'JPY',
+            gross: 10000,
+            fee: 1000,
+            bank: 9000,
+            costFinal: true,
+            direct,
+            deposit,
+          },
+        );
+        ledger.update(entry, 'paid', {
+          acceptance,
+          acceptedAt: at,
+          reference,
           deposit,
-        },
-      );
-      ledger.update(entry, 'paid', {
-        acceptance,
-        acceptedAt: now,
-        reference,
-        deposit,
-        bank: 9000,
-        fee: 1000,
-        month: plan.month,
-        direct,
-        net: 9000 - direct,
-      });
-      save(
-        join(root, 'reinvestment-owner.json'),
-        JSON.stringify({
-          owner: route,
-          scope: digest([trust.pin, entry.device]),
-        }),
-      );
-      const policy = join(dir, route + '.json');
-      save(
-        policy,
-        JSON.stringify({
-          ...plan,
-          owner: route,
-          scope: digest([trust.pin, entry.device]),
-        }),
-      );
-      return { root, folder, policy };
-    } finally {
-      ledger.close();
+          bank: 9000,
+          fee: 1000,
+          month: new Date(at + 9 * 3_600_000).toISOString().slice(0, 7),
+          direct,
+          net: 9000 - direct,
+        });
+        return { folder, device: entry.device };
+      } finally {
+        ledger.close();
+      }
     }
+    const { folder, device } = pay('12', now, deposit);
+    const scope = digest([trust.pin, device]);
+    save(
+      join(root, 'reinvestment-owner.json'),
+      JSON.stringify({ owner: route, scope }),
+    );
+    const policy = join(dir, route + '.json');
+    save(policy, JSON.stringify({ ...plan, ...terms, owner: route, scope }));
+    return { root, folder, policy, pay };
   }
   return { base, dir, book };
 }
@@ -322,3 +320,133 @@ await test('専用台帳を別名義に付け替えた場合は保留', (t) => {
   assert.equal(report(base, now).accounts.company.status, 'unverified');
   assert.equal(report(base, now).accounts.own.netYen, null);
 });
+
+const paid = (id, kind, costYen, paidOn = '2026-12-10') => ({
+  id,
+  kind,
+  costYen,
+  paidOn,
+});
+const ratioLines = (text) =>
+  text.split('\n').filter((line) => line.startsWith('回した割合'));
+
+await test('回した割合は、支払い済みの給与・設備・開発・作った人の分だけ。予定・分類なし・その他・別の月は数えない', () => {
+  const books = { ...account, bankYen: 9000, today: '2026-12-20' };
+  const ratio = (committed, extra = {}) =>
+    allocate(books, { ...plan, adjustmentsYen: 0, ...extra, committed })
+      .returnBps;
+  const all = [
+    paid('a', 'salary', 1000),
+    paid('b', 'equipment', 1000),
+    paid('c', 'development', 1000),
+    paid('d', 'creator', 1000),
+  ];
+  assert.equal(ratio(all), 4444);
+  assert.equal(
+    ratio([
+      ...all,
+      { id: 'planned', kind: 'salary', costYen: 500 },
+      paid('future', 'salary', 500, '2026-12-21'),
+      paid('november', 'salary', 500, '2026-11-30'),
+      paid('other', 'other', 500),
+      { id: 'old', costYen: 500, paidOn: '2026-12-10' },
+    ]),
+    4444,
+  );
+  // 何も支払っていない月は 0%。計算できない月とは違う。
+  assert.equal(ratio([]), 0);
+  // 返金は、入金から引く。
+  assert.equal(ratio(all, { adjustmentsYen: 1000 }), 5000);
+  assert.equal(ratio(all, { adjustmentsYen: 9000 }), null);
+  for (const bad of [
+    paid('x', 'dividend', 1),
+    paid('x', 'salary', 1, '2026-02-30'),
+    paid('x', 'salary', 1, 20261210),
+    paid('x', 'salary', 1, null),
+  ])
+    assert.throws(() => ratio([bad]));
+});
+
+await test('入金が 0 の月は計算できない。大きい額でも整数のまま', () => {
+  const of = (bankYen, returnedYen, adjustmentsYen = 0) =>
+    returnRatio({ bankYen, returnedYen, adjustmentsYen });
+  assert.equal(of(0, 100), null);
+  assert.equal(of(undefined, 100), null);
+  assert.equal(of(1_000_000, 900_000), 9000);
+  assert.equal(of(3_000_000_000_000, 2_999_999_999_999), 9999);
+});
+
+await test('個人の支払いを会社の割合に入れない。同じ記録から 2 回作っても同じ', (t) => {
+  const { base, book } = fixture(t);
+  const terms = { adjustmentsYen: 0 };
+  book('own', {
+    terms: { ...terms, committed: [paid('pay', 'salary', 4500)] },
+  });
+  book('company', {
+    terms: { ...terms, committed: [paid('pay', 'development', 900)] },
+  });
+  const first = writeReport(base, now);
+  assert.equal(first.accounts.own.returnBps, 5000);
+  assert.equal(first.accounts.company.returnBps, 1000);
+  assert.deepEqual(writeReport(base, now), first);
+  const lines = ratioLines(render(first));
+  assert.equal(lines.length, 2);
+  assert.match(
+    lines[0],
+    /50\.00%　前の月 計算できません　目安 9割（本人の例の数字）$/,
+  );
+  assert.match(lines[1], /10\.00%/);
+});
+
+await test('入金 0 の月・未接続・停止は「計算できません」と出し、0% と出さない', (t) => {
+  const { base, book, dir } = fixture(t);
+  const check = (at, status) => {
+    const result = report(base, at);
+    assert.equal(result.accounts.own.status, status);
+    assert.equal(result.accounts.own.returnBps, null);
+    const [line] = ratioLines(render(result));
+    assert.match(line, /^回した割合 計算できません/);
+    assert.doesNotMatch(line, /%|下がりました/);
+  };
+  check(now, 'unlinked');
+  book('own');
+  check(now + 1000, 'empty');
+  save(join(dir, 'STOP'), '');
+  check(now, 'stopped');
+});
+
+for (const [name, committed, dropped] of [
+  ['下がった', [paid('p', 'salary', 2700)], true],
+  ['同じ', [paid('p', 'salary', 4500)], false],
+  ['上がった', [paid('p', 'salary', 8100)], false],
+])
+  await test('前の月と比べる: ' + name, (t) => {
+    const { base, book, dir } = fixture(t);
+    const { pay, policy } = book('own', {
+      terms: { adjustmentsYen: 0, committed: [paid('p', 'salary', 4500)] },
+    });
+    writeReport(base, now);
+    const kept = join(dir, 'own-2026-12.json');
+    const before = readFileSync(kept);
+    assert.equal(statSync(kept).mode & 0o777, 0o600);
+    const january = Date.parse('2027-01-20T00:00:00Z');
+    pay('13', january, 'private-deposit-january');
+    const terms = JSON.parse(readFileSync(policy));
+    save(
+      policy,
+      JSON.stringify({
+        ...terms,
+        month: '2027-01',
+        committed: committed.map((c) => ({ ...c, paidOn: '2027-01-10' })),
+      }),
+    );
+    const result = writeReport(base, january);
+    assert.equal(result.accounts.own.previousReturnBps, 5000);
+    const [line] = ratioLines(render(result));
+    assert.match(line, /前の月 50\.00%/);
+    assert.equal(line.includes('下がりました'), dropped);
+    assert.deepEqual(readFileSync(kept), before, '前の月の控えは書き直さない');
+    // 控えが無い・壊れている時は、比べない。
+    writeFileSync(kept, '{}');
+    assert.equal(report(base, january).accounts.own.previousReturnBps, null);
+  });

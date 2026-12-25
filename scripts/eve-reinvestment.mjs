@@ -21,6 +21,22 @@ const names = { own: '個人', company: '会社' };
 const routes = Object.keys(names);
 const money = (n) =>
   Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000_000_000;
+// Kinds of payment that count as money put back into the business. A line
+// without a kind is "other" and never counts.
+const returnKinds = ['salary', 'equipment', 'development', 'creator'];
+const kinds = [...returnKinds, 'other'];
+// The owner's own example ("90 of 100"). A guide to compare with, not a promise.
+const RETURN_GUIDE_BPS = 9000;
+const validDay = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const at = Date.parse(value + 'T00:00:00Z');
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(value);
+};
+function monthBefore(month) {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
+}
 const validId = (id) =>
   typeof id === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(id);
 function requireMatch(ok) {
@@ -127,6 +143,35 @@ function readJournal(root, expected, now) {
   }
 }
 
+// Payments made in the month for salary, equipment, development and creators.
+// A line counts only once it carries the day it was paid (paidOn).
+function returned({ month, today }, committed) {
+  for (const { kind, paidOn } of committed)
+    requireMatch(
+      (kind === undefined || kinds.includes(kind)) &&
+        (paidOn === undefined || validDay(paidOn)),
+    );
+  return total(
+    committed.filter(
+      ({ kind, paidOn }) =>
+        returnKinds.includes(kind) &&
+        paidOn?.slice(0, 7) === month &&
+        (!today || paidOn <= today),
+    ),
+    (item) => item.costYen,
+  );
+}
+
+// Returned money / verified deposits after refunds, in 1/10,000 (integer).
+// null means "cannot be calculated"; it is never reported as 0%.
+export function returnRatio({ bankYen, adjustmentsYen, returnedYen }) {
+  if (![bankYen, adjustmentsYen, returnedYen].every(Number.isSafeInteger))
+    return null;
+  const received = bankYen - adjustmentsYen;
+  if (received <= 0) return null;
+  return Number((BigInt(returnedYen) * 10_000n) / BigInt(received));
+}
+
 // Monthly cap applies to commitments as well as proposals. freeCashYen is the
 // owner's additional cash ceiling AFTER holds and existing spending.
 export function allocate(account, policy) {
@@ -155,6 +200,7 @@ export function allocate(account, policy) {
     );
     ids.add(item.id);
   }
+  const returnedYen = returned(account, policy.committed);
   const committedYen = total(policy.committed, (item) => item.costYen);
   const surplusYen =
     netYen - policy.reserveYen - policy.adjustmentsYen - committedYen;
@@ -199,6 +245,12 @@ export function allocate(account, policy) {
   return {
     ...account,
     status: 'review',
+    returnedYen,
+    returnBps: returnRatio({
+      bankYen: account.bankYen,
+      adjustmentsYen: policy.adjustmentsYen,
+      returnedYen,
+    }),
     reserveYen: policy.reserveYen,
     adjustmentsYen: policy.adjustmentsYen,
     monthLimitYen: policy.monthLimitYen,
@@ -233,7 +285,35 @@ function hold(route, month, status) {
     netYen: null,
     budgetYen: 0,
     proposedYen: 0,
+    returnBps: null,
+    previousReturnBps: null,
   };
+}
+
+function monthAccount(base, entries, month) {
+  const current = entries.filter((e) => e.month === month);
+  const bankYen = total(current, (e) => e.bank),
+    directYen = total(current, (e) => e.direct);
+  return {
+    ...base,
+    month,
+    confirmed: current.length,
+    bankYen,
+    directYen,
+    netYen: bankYen - directYen,
+  };
+}
+
+// Recalculated from the journal and the conditions kept for that month, so the
+// same records always give the same number.
+function previousRatio(dir, { route, scope, month }, entries) {
+  try {
+    const before = monthAccount({ route, scope }, entries, monthBefore(month));
+    const policy = readInput(join(dir, route + '-' + before.month + '.json'));
+    return policy ? allocate(before, policy).returnBps : null;
+  } catch {
+    return null;
+  }
 }
 
 export function report(base, now = Date.now()) {
@@ -290,20 +370,15 @@ export function report(base, now = Date.now()) {
       accounts[route] = hold(route, month, 'stopped');
       continue;
     }
-    const current = entries.filter((e) => e.month === month);
-    const bankYen = total(current, (e) => e.bank),
-      directYen = total(current, (e) => e.direct);
-    const account = {
-      ...accounts[route],
-      scope,
-      confirmed: current.length,
-      bankYen,
-      directYen,
-      netYen: bankYen - directYen,
-      status: current.length ? 'conditions' : 'empty',
-    };
+    const account = monthAccount(
+      { ...accounts[route], scope, today: day(now) },
+      entries,
+      month,
+    );
+    account.status = account.confirmed ? 'conditions' : 'empty';
+    account.previousReturnBps = previousRatio(dir, account, entries);
     accounts[route] = account;
-    if (!current.length) continue;
+    if (!account.confirmed) continue;
     try {
       const policy = readInput(join(dir, route + '.json'));
       if (policy) accounts[route] = allocate(account, policy);
@@ -325,6 +400,19 @@ const states = {
   'check-policy': '設定の対象月・名義・金額・候補を確認してください。',
   review: '事業への再投資案です。支出前に本人の判断が必要です。',
 };
+const percent = (bps) => (bps / 100).toFixed(2) + '%';
+function returnLine({ returnBps: now, previousReturnBps: before }) {
+  return (
+    '回した割合 ' +
+    (now === null ? '計算できません' : percent(now)) +
+    '　前の月 ' +
+    (before === null ? '計算できません' : percent(before)) +
+    '　目安 ' +
+    RETURN_GUIDE_BPS / 1000 +
+    '割（本人の例の数字）' +
+    (now !== null && before !== null && now < before ? '　下がりました' : '')
+  );
+}
 const yen = (n) => n.toLocaleString('ja-JP') + '円';
 export function render(result) {
   const when = new Date(result.asOf).toLocaleString('ja-JP', {
@@ -351,6 +439,7 @@ export function render(result) {
           ' ＝ ' +
           yen(a.netYen),
       );
+    lines.push(returnLine(a));
     if (a.status !== 'review') continue;
     lines.push(
       '返金・調整 ' +
@@ -392,6 +481,17 @@ export function render(result) {
 export function writeReport(base, now = Date.now()) {
   const dir = privateDir(join(base, 'reinvestment'));
   const result = report(base, now);
+  // Keep this month's conditions for next month's comparison. Files of past
+  // months are never rewritten here.
+  for (const { route, month, status } of Object.values(result.accounts)) {
+    if (status !== 'review') continue;
+    const policy = readInput(join(dir, route + '.json'));
+    if (policy?.month === month)
+      save(
+        join(dir, route + '-' + month + '.json'),
+        JSON.stringify(policy, null, 2) + '\n',
+      );
+  }
   save(join(dir, 'latest.json'), JSON.stringify(result, null, 2) + '\n');
   save(join(dir, 'latest.txt'), render(result));
   return result;
