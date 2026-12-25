@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createEveChatRequest } from './fixtures/noah/era.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 import * as navigation from '../lib/eve-engineering-navigation.ts';
@@ -148,4 +150,51 @@ void test('the former registration landing opens the author connection step', as
   assert.equal(noahRedirectURL(legacy, noahPageRedirect(legacy.pathname)).href,
     'https://avoado.si/noah/engineering?lang=ja&step=connect#engineering-work');
   assert.equal(noahPageRedirect('/noah/registration'), null);
+});
+
+// docs/precedents/rulings/eve-character.md の W-eve-character-1・2、eve-create-screen.md の W-eve-create-screen-3・4。
+const proposal = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
+async function makingScreen({ plan = proposal, stage, reply } = {}) {
+  const scope = await intent.ownerScopeFor('eve-create-screen');
+  const base = createEveChatRequest();
+  const ui = screen({ ...base, fetch: ({ method, url, body }) => {
+    if (method === 'GET') return { body: { ownerScope: scope, available: true } };
+    if (url === '/api/noah/personal-agents') return { body: { ownerScope: scope, agent: { id: body.id } } };
+    return reply ?? { body: { ownerScope: scope, reply: '案を作りました。', plan, candidates: [] } };
+  } });
+  const page = ui.mount('components/noah-engineering-eve.tsx', { ...(stage ? { stage } : { emptyDraft: true, buildHome: true }), onExistingAgent() {} });
+  await page.flush();
+  const marked = (name) => page.nodes().filter((node) => node.props?.[name] !== undefined);
+  return { ui, page, marked, moment: () => marked('data-eve-figure').map((node) => node.props['data-eve-figure']),
+    steps: () => marked('data-eve-step').map((node) => node.props['data-eve-step']),
+    send: async (text) => { await page.change(page.find('textarea').at(-1), text); await page.submit(page.find('form').at(-1)); await page.flush(); } };
+}
+
+void test('the page Eve opens has Eve in its heading and no Noah tiger, before and during the conversation', async () => {
+  const s = await makingScreen();
+  const [figure] = s.marked('data-eve-figure');
+  assert.deepEqual([s.marked('data-eve-figure').length, figure.props['aria-label'], figure.props['data-size']], [1, 'Eve', 'page']);
+  assert.equal(s.page.find('h1', 'what do u want？').length, 1);
+  assert.doesNotMatch(readFileSync(new URL('../components/noah-engineering-eve.tsx', import.meta.url), 'utf8'), /NoahTiger/u);
+  assert.match(readFileSync(new URL('../components/noah-wish-home.tsx', import.meta.url), 'utf8'), /<NoahTiger/u, 'Noah の画面のトラは減らない');
+  await s.send('会議メモを整理したい');
+  assert.deepEqual(s.marked('data-eve-figure').map((node) => [node.props['data-size'], node.props['aria-hidden']]), [['band', true]]);
+});
+
+void test('the four steps and the thread follow what really happened, and hatch only after the Agent exists', async () => {
+  const s = await makingScreen();
+  assert.deepEqual([s.steps(), s.moment()], [['yet', 'yet', 'yet', 'yet'], ['wait']]);
+  await s.send('会議メモを整理したい');
+  assert.deepEqual([s.steps(), s.moment()], [['done', 'done', 'done', 'yet'], ['wait']]);
+  assert.equal(s.marked('data-eve-hatched').length, 0);
+  assert.doesNotMatch(s.page.text(), /稼働/u, '前の 6 つの段は、4 つに寄せた');
+  await s.page.click('この設計で自分用Agentを作る');
+  assert.deepEqual([s.steps(), s.moment(), s.marked('data-eve-hatched').length], [['done', 'done', 'done', 'yet'], ['made'], 1], '試していないので、最後の工程は終わりにしない');
+
+  const asked = await makingScreen({ plan: null });
+  await asked.send('いい感じに');
+  assert.deepEqual([asked.steps(), asked.moment()], [['yet', 'yet', 'yet', 'yet'], ['wait']], '質問が返っただけでは、何も終わっていない');
+  const failed = await makingScreen({ reply: { status: 500, body: { error: '返答を受け取れませんでした。' } } });
+  await failed.send('会議メモを整理したい');
+  assert.deepEqual([failed.steps(), failed.moment()], [['yet', 'yet', 'yet', 'yet'], ['failed']]);
 });

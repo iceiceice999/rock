@@ -188,7 +188,7 @@
 .modelDialog > button, .modelDialog > div > button { display: block; width: 100%; margin-top: 12px; background: transparent; color: inherit; border: 1px solid var(--noah-theme-line, #8886); border-radius: 12px; font: inherit; }
 .modelDialog strong { display: block; margin-bottom: 12px; }
 
-.studioBar, .actions, .quick, .stages { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.studioBar, .actions, .quick { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .studioBar { margin-block:8px 18px; }
 .studioBar > strong { font-size:1.35rem; letter-spacing:-.04em; margin-inline-end:auto; }
 .studioBar:has(.utilities[open]) .utilities { width:100%; }
@@ -205,10 +205,6 @@
 .plan { --edge:var(--noah-theme-line,#ddd); background:var(--noah-theme-bg,transparent); scroll-margin-top:100px; }
 .plan h3 { scroll-margin-block-start:100px; letter-spacing:-.025em; }
 .plan h3 + p { margin:4px 0 14px; }
-.stages { gap:6px 10px; font-size:.82rem; color:var(--noah-theme-muted,#6b625a); }
-.stages span { display:inline-flex; align-items:center; gap:10px; }
-.stages span + span::before { content:''; height:1px; width:12px; background:var(--edge); }
-.stages [aria-current] { font-weight:750; color:var(--noah-theme-link,#a44208); }
 .next { border-inline-start:3px solid var(--noah-theme-link,#a44208); padding-inline-start:12px; margin:12px 0 18px; font-size:.96rem; font-weight:550; }
 .plan .fold, .plan .reactions { border-block-start:1px solid var(--edge); }
 .plan .buildModel { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; margin:0; padding-top:12px; border-top:1px solid var(--edge); }
@@ -236,9 +232,6 @@
 @media(max-width:540px) {
   .plan { padding:12px; }
   .plan > .actions > button, .plan > .actions > [data-noah-slap], .plan > .actions > [data-noah-slap] > button { width:100%; }
-  .stages { font-size:.75rem; gap:5px; }
-  .stages span { gap:5px; }
-  .stages span + span::before { width:6px; }
   .composer:has(.conversationField) > [data-noah-slap] > button[type=submit] { width:44px; height:44px; border-radius:50%; padding:0; font-size:0; gap:0; }
   .quick { gap:4px; }
 }
@@ -281,3 +274,13 @@
 .oneTap ul { margin: 6px 0; padding-inline-start: 20px; }
 .oneTap p { margin: 0; }
 .oneTap [role='alert'] { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+
+/* Eve がする事の 4 つ（聞く → 確かめ方 → 部品 → 作って試す）。印は、本当に終わった工程だけに付ける。 */
+.work { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 0; font-size: .82rem; color: var(--noah-theme-muted, #6b625a); word-break: auto-phrase; }
+.work li { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; }
+.work li > svg, .work li > span[aria-hidden] { display: grid; place-items: center; box-sizing: border-box; flex: none; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: .72rem; }
+.work li[data-eve-step='done'] { color: var(--noah-theme-text, #29251f); font-weight: 650; }
+.work li[data-eve-step='done'] > svg { padding: 2px; border-color: var(--noah-theme-text, #29251f); background: var(--noah-theme-text, #29251f); color: var(--noah-theme-panel, #fff); }
+.work li[aria-current] { color: var(--noah-theme-link, #a44208); font-weight: 650; }
+.studioBar .work { flex: 1 1 16rem; }
+.buildHead .work { justify-content: center; margin-top: 10px; }

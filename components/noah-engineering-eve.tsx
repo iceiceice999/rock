@@ -31,7 +31,8 @@ import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSamp
 import { jevTrialJoin, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
-import { NoahTiger } from './noah-character';
+import NoahEveFigure, { type EveMade } from './noah-eve-figure';
+import { EVE_WORK_STEPS, eveMoment, eveWorkSteps } from '@/lib/eve-figure';
 import { neuronsOutError, NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
@@ -376,6 +377,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   }, [ownerScope, revision]);
 
   const [buildingId, setBuildingId] = useState<string | null>(null);
+  /** この画面で、できた Agent（design は、元の設計案の番号）。別の設計案に替わったら、もう「できた」とは言わない。 */
+  const [made, setMade] = useState<{ design: string; agent: EveMade; tested: boolean } | null>(null);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
   const [pendingTools, setPendingTools] = useState<{ chat: string; design?: string; tools: McpChoice[] }>();
   const editedWhileOpening = useRef(false);
@@ -691,6 +694,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         const passed = await markPassed(work.agentId, work.plan, work.jobId);
         if (!tapHere() || stop.signal.aborted) return;
         if (!passed?.id) return haltTap(3, remakes, passed?.error, 'trial');
+        setMade({ design: work.designId, agent: { id: work.agentId, name: work.plan.name, summary: work.plan.summary }, tested: true });
         setTap({ done: 4, state: 'running', remakes });
         window.location.assign('/noah/engineering?personal=' + encodeURIComponent(work.agentId));
         return;
@@ -836,8 +840,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   async function createPersonalAgent(designId: string, plan: EveChatPlan, mcpAskId?: string) {
     if (trialBusy) return;
     const built = await buildAgent(designId, plan, mcpAskId);
-    if (built?.id) window.location.assign('/noah/engineering?personal=' + encodeURIComponent(built.id));
-    else if (built) setError(built.error?.message ?? '自分用Agentを保存できませんでした。');
+    if (built?.id) {
+      setMade({ design: designId, agent: { id: built.id, name: plan.name, summary: plan.summary }, tested: reviewed === designId });
+      window.location.assign('/noah/engineering?personal=' + encodeURIComponent(built.id));
+    } else if (built) setError(built.error?.message ?? '自分用Agentを保存できませんでした。');
   }
   /** 設計の番号から決まる番号で、自分用 Agent を 1 つ作る。同じ番号がもうあれば、今ある物が返る（2 つ作らない）。 */
   async function buildAgent(designId: string, plan: EveChatPlan, mcpAskId?: string, auto = false): Promise<{ id?: string; error?: Error } | undefined> {
@@ -1067,9 +1073,21 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   </div>;
   const reactions=chat && <EveReactions key={chat.id+(latest?.id??'')} owner={chat.owner} candidates={candidates}
     disabled={busy||confirmation||!!storageError} onDraft={suggest}/>;
+  const finished = made && made.design === latest?.id ? made : null;
+  const moment = eveMoment({ busy, building: !!buildingId || trialPending, made: !!finished, failed: !!error || !!storageError || !!neurons.refusal, tap });
+  const work = eveWorkSteps({ plan: latest?.plan, made: !!finished, tested: finished?.tested,
+    working: !!latest && (buildingId === latest.id || testing === latest.id || reviewed === latest.id) });
+  /** Eve がする事の 4 つ。印は、本当に終わった工程だけに付ける。1 回押しの流れが出ている間は、そちらの 4 段だけを見せる。 */
+  const workSteps = !tap && <ol className={styles.work} aria-label={t('Eve がする事')}>{EVE_WORK_STEPS.map((step, index) =>
+    <li key={step.short} data-eve-step={work.done[index] ? 'done' : 'yet'} aria-current={index === work.current ? 'step' : undefined}>
+      {work.done[index] ? <Check size={15} aria-hidden="true" /> : <span aria-hidden="true">{index + 1}</span>}
+      {t(buildLanding ? step.long : step.short)}<span className={styles.srOnly}> · {t(work.done[index] ? '済み' : 'まだ')}</span>
+    </li>)}</ol>;
   return <section id="eve-compose" className={styles.consultation} data-eve-build-home={buildLanding ? '' : undefined} aria-label="Eve">
     {!buildLanding && <div className={styles.studioBar}>
+      <NoahEveFigure size="band" moment={moment} agent={finished?.agent} />
       <strong>Eve</strong>
+      {workSteps}
       {latest && <button type="button" onClick={()=>document.getElementById('eve-imported-'+latest.id)?.focus()}>{t('最新の設計へ')}</button>}
       {utilities}
     </div>}
@@ -1091,9 +1109,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     </form>}
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
-      <NoahTiger />
+      <NoahEveFigure label="Eve" moment={moment} agent={finished?.agent} />
       <h1>what do u want？</h1>
-      <p>{t('話すか、書くだけ。EveがAgentの設計を手伝います。')}</p>
+      <p>{t('困りごとを渡すと、Eve が Agent を作って試します。')}</p>
+      {workSteps}
     </div>}
     {!buildLanding && !chat?.messages.length && <div className={styles.intro}>
       <h2>{t('どんなAgentを作りますか？')}</h2>
@@ -1104,10 +1123,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <strong>{message.role === 'user' ? t('あなた') : 'Eve'}</strong><p>{message.content}</p>
         {message.plan && <div className={styles.plan} data-eve-proposal>
           <h3 id={'eve-imported-' + message.id} tabIndex={-1}>{message.plan.name}</h3><p>{message.plan.summary}</p>
-          <div className={styles.stages} aria-label={t('開発の流れ')}>
-            {['相談','設計','接続','テスト','Build','稼働'].map((stageName,index)=><span key={stageName}
-              aria-current={index===(reviewed===message.id||buildingId===message.id?4:testing===message.id?3:message.plan?.steps.some(s=>s.agentId)?2:1)?'step':undefined}>{t(stageName)}</span>)}
-          </div>
           <p className={styles.next}>{t(reviewed===message.id?'次は、採用したモデルで自分用Agentを作りましょう。': testing===message.id?
             '入力例を確認して、出力が合格条件に合うか試しましょう。':message.plan.steps.some(s=>s.agentId)?
             '接続候補を確認しましょう。文章だけなら先に試せます。':'まず入力例で試し、期待どおりか確認しましょう。')}</p>

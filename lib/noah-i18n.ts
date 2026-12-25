@@ -68,6 +68,7 @@ import { NOAH_LINK_PAGE_MESSAGES } from './noah-i18n-link-page.ts';
 import { NOAH_INBOX_MESSAGES } from './noah-i18n-inbox.ts';
 import { NOAH_SEARCH_MAKE_MESSAGES } from './noah-i18n-search-make.ts';
 import { NOAH_EVE_ONE_TAP_MESSAGES } from './noah-i18n-eve-one-tap.ts';
+import { NOAH_EVE_CREATE_MESSAGES } from './noah-i18n-eve-create.ts';
 import { NOAH_LOCALES, noahTranslateWith, type NoahLocale } from './noah-i18n-core.ts';
 export { NOAH_LANGUAGE_NAMES, NOAH_LOCALE_KEY, resolveNoahLocale } from './noah-i18n-core.ts';
 export { NOAH_LOCALES } from './noah-i18n-core.ts';
@@ -84,6 +85,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_INBOX_MESSAGES,
   ...NOAH_SEARCH_MAKE_MESSAGES,
   ...NOAH_EVE_ONE_TAP_MESSAGES,
+  ...NOAH_EVE_CREATE_MESSAGES,
   ...NOAH_SCHEDULE_MESSAGES,
   ...NOAH_STANDING_MESSAGES,
   ...NOAH_TRUST_MESSAGES,
