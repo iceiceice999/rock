@@ -18,6 +18,9 @@ type HandsView = {
   destinations: { id: string; level: Level; label: string; needsAck?: boolean }[];
   device?: { id: string; name: string; lastSeenAt: number | null } | null;
   proposals?: { callId: string; venue: string; url: string; message: string; price: number; due: string; expiresAt: number }[];
+  /** 採点が割れた応募（本人が 1 つ選ぶ）と、送った応募の結果（作業票 361。採点の設定が閉じている時は無い）。 */
+  choices?: { callId: string; venue: string; options: { label: string; text: string }[] }[];
+  outcomes?: { callId: string; posting: string; sentAt: string; outcome: string }[];
   dove?: { waiting: number; unknown: number; sentToday: number };
   mandate: { text: string; textVersion: string; ackText: string };
   limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
@@ -26,6 +29,13 @@ type HandsView = {
 };
 const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
 const STATE_LABEL: Record<string, string> = { claimed: '動かしています', sent: '渡しました', failed: '失敗しました', unknown: '結果が分かりません（送り直していません）', skipped: '見送りました' };
+/** 送った応募の結果。next は、今の結果から押せる物だけ（戻せない向きは出さない）。 */
+type Outcome = 'replied' | 'hired' | 'none';
+const OUTCOME_BUTTON: Record<Outcome, string> = { replied: '返事が来た', hired: '採用された', none: '返事なし' };
+const OUTCOMES: Record<string, { label: string; next: Outcome[] }> = {
+  pending: { label: 'まだ分かりません', next: ['replied', 'hired', 'none'] }, viewed: { label: '読まれた', next: ['replied', 'hired', 'none'] },
+  replied: { label: '返事が来た', next: ['hired'] }, none: { label: '返事なし', next: ['replied', 'hired'] }, hired: { label: '採用された', next: [] },
+};
 
 /** 操作の後に読んだ時刻（描く時には呼ばない）。 */
 const clock = () => Date.now();
@@ -152,9 +162,17 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <button type="button" disabled={pending} onClick={() => void act({ action: 'mandate.revoke', agentId: personalAgentId })}>{t('委任状を止める')}</button>
       </div>
     </div>}
-    {sendsProposals && !!view.proposals?.length && <div data-noah-proposals="">
+    {sendsProposals && !!(view.proposals?.length || view.choices?.length || view.outcomes?.length) && <div data-noah-proposals="">
       <h5>{t('あなたが送る応募')}</h5>
-      <p className={styles.note}>{t('文をコピーして、募集の頁に貼って送ってください。送った後に「送った」を押すと、Agent に伝わります。')}</p>
+      {view.choices?.map(choice => <div key={choice.callId} data-noah-choice="">
+        <p>{t('採点が割れました。1 つ選んでください。')}</p>
+        <ul className={styles.rows}>{choice.options.map(option => <li key={option.label} className={styles.row}>
+          <strong>{choice.venue}・{option.label}</strong>
+          <p className={styles.body} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{option.text}</p>
+          <div className={styles.actions}><button type="button" disabled={pending} onClick={() => void act({ action: 'proposal.choose', agentId: personalAgentId, callId: choice.callId, label: option.label })}>{t('これにする')}</button></div>
+        </li>)}</ul>
+      </div>)}
+      {!!view.proposals?.length && <><p className={styles.note}>{t('文をコピーして、募集の頁に貼って送ってください。送った後に「送った」を押すと、Agent に伝わります。')}</p>
       <ul className={styles.rows}>{view.proposals.map(p => <li key={p.callId} className={styles.row}>
         <strong>{p.venue}</strong>
         <span>{t('{price} 円・納品 {due}・{until} まで', { price: p.price.toLocaleString(locale), due: p.due, until: time(p.expiresAt) })}</span>
@@ -165,7 +183,18 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
           <button type="button" disabled={pending} onClick={() => void act({ action: 'proposal.report', agentId: personalAgentId, callId: p.callId, result: 'sent' })}>{t('送った')}</button>
           <button type="button" disabled={pending} onClick={() => void act({ action: 'proposal.report', agentId: personalAgentId, callId: p.callId, result: 'failed' })}>{t('送らない')}</button>
         </div>
-      </li>)}</ul>
+      </li>)}</ul></>}
+      {!!view.outcomes?.length && <div data-noah-outcomes="">
+        <h5>{t('送った応募の結果')}</h5>
+        <p className={styles.note}>{t('採点の点は、返事が来るかどうかの予想です。')}</p>
+        <ul className={styles.rows}>{view.outcomes.map(sent => <li key={sent.callId} className={styles.row}>
+          <strong>{sent.posting}</strong>
+          <span>{time(Date.parse(sent.sentAt))}</span>
+          <span>{t(OUTCOMES[sent.outcome]?.label ?? sent.outcome)}</span>
+          <div className={styles.actions}>{OUTCOMES[sent.outcome]?.next.map(result => <button key={result} type="button" disabled={pending}
+            onClick={() => void act({ action: 'proposal.outcome', agentId: personalAgentId, callId: sent.callId, result })}>{t(OUTCOME_BUTTON[result])}</button>)}</div>
+        </li>)}</ul>
+      </div>}
     </div>}
     {sendsProposals && <div data-noah-dove="">
       <h5>{t('このパソコンで応募を送る')}</h5>

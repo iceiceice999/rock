@@ -16,7 +16,7 @@
 - 未着手 [364 会社の 18 の役を、役割表の席に対応させる（発案）](364-eve-company-seats.md)（先に要る物: 362 の結果）
 - 未着手 [363 広報の手（X の公式の口で、決めた本数だけ投稿する。発案）](363-eve-publicity-x.md)（先に要る物: 231・236。設定は閉。X の鍵とクレジットは本人）
 - ✅（2026-12-25、PR #428）[362 設計の席を、役割表どうしで比べる](362-eve-design-seat-trial.md)。試験 15 件。Mac の本物のモデルでの確かめは、まだ。
-- 未着手 [361 応募の採点を、Dove のサーバーの流れへつなぐ](361-dove-proposal-scoring.md)（先に要る物: 350・351。計算と記録の道具は `lib/noah-proposal-scoring.ts` にある）
+- ✅（2026-12-25、PR #439）[361 応募の採点を、Dove のサーバーの流れへつなぐ](361-dove-proposal-scoring.md)。試験 25 件。設定は閉。本番の D1・実行器・本物のモデルでの確かめは、まだ。
 - ✅ [360 設計と成果から次の仕事を作る](360-eve-progress.md)（2026-12-25、main直接反映 `071e9291e19`）。Macで提案1件、次の定期実行で新規0件・推論0回を確認。
 - ✅ [359 MacのEveでAgentを設計して別のLLMに渡す](359-eve-mac.md)（2026-12-25、main直接反映 `03b3c710236`）。端末で設計・編集・保存を確認。Codexへの送信は模擬検証。
 - ✅ [358 仮想素子の未知の応答を測り、記憶と判断を移す](358-material-transfer.md)（2026-12-25、実装 `0a7ab66d2de`）。数値実験と7件のテストを検収。実物への移行は未検証。
@@ -33,9 +33,9 @@
 - ✅（2026-12-25、PR #370）[343 PR #370（投函口の箱）を入れる](343-land-identity-seal-370.md)（先に要る物: 340）
 - ✅（2026-12-25、PR #368）[344 PR #368（Eve の精度の記録）を入れる](344-land-eve-build-record-368.md)（先に要る物: 343）
 - ✅（2026-12-25、PR #366）[345 PR #366（速い便）を入れる](345-land-compute-express-366.md)（先に要る物: 344）
-- 未着手 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（先に要る物: 342）
-- 未着手 [347 PR #353（手放す物。#329 を含む）を入れる](347-land-letting-go-353.md)（先に要る物: 346）
-- 未着手 [348 入れない PR の一覧と理由](348-hold-and-close-list.md)（先に要る物: 341・347）
+- 保留 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（2026-12-25 に main は取り込み済み。native OS の検査が緑になるまで待つ）
+- ✅ [347 PR #353（手放す物。#329 を含む）を入れる](347-land-letting-go-353.md)（[PR #353](https://github.com/iceiceice999/rock/pull/353)。Mac の受入は未実施）
+- ✅（2026-12-25、[PR #353](https://github.com/iceiceice999/rock/pull/353)）[348 入れない PR の一覧と理由](348-hold-and-close-list.md)。PR は閉じていない。#343・#357 は本人待ち
 - ✅（2026-12-24、PR #395）[350 Dove のサーバー側（決まり・渡す箱・端末の口・Eve の提案）。296 を置き換える](350-noah-dove-server.md)
 - ✅（2026-12-24、PR #395）[351 Dove の応募を、本人の Mac が受け取って 1 回だけ送る](351-noah-dove-mac.md)
 - ✅（2026-12-25、PR #404）[352 登録した売り場の決まりを読んで印を付ける](352-earn-venue-terms.md)（先に要る物: なし）
@@ -429,6 +429,8 @@
 | 272 | [272-codex-all-remaining-20261211.md](272-codex-all-remaining-20261211.md) | 12-10〜12-11 の設計書と引き継ぎ書を残らず実装して main へ入れる（Codex への指示書。Sol が指揮、Luna Max が作る） | ✅ [PR #318](https://github.com/iceiceice999/rock/pull/318)。履歴台帳と本報告を記録。Q/R/S/Z は一部、T/U は容量保留 |
 | 275 | [275-eve-agent-builder.md](275-eve-agent-builder.md) | Eve の子を作る Codex エージェントを、Noah の遺伝子の式につなぐ。登録スキルで有償募集を探し試作を改善する（Mac・クラウド・Eyeとみんなの計算） | ✅ main への直接反映（f9d8adaa5f3、3b28e85a8ca、88079567d39、eSIM引継ぎはmain直接反映）。✅ [相談からMacで試作](275-eve-agent-builder.md#conversation-trial)（b80b17ad700） |
 | 276 | [276-noah-detail-as-prediction-market.md](276-noah-detail-as-prediction-market.md) | 掲載中の Agent の詳細を、予測市場の詳細ページと同じ仕様にする（題名 → 月の札 → チャート → 月の行と売り買いのボタン → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 一番下に「つなげる」。右に売り買いのカード、スマホは下からの板）。設計は [spec-276](../../docs/noah/spec-276-detail-as-prediction-market.md) | ✅ PR #323（公開と本番の確かめはまだ） |
+| 277 | [277-noah-letting-go-complete.md](277-noah-letting-go-complete.md) | Noah「手放す物を見分ける」を完成品にする（判定の AI を PC の中の Gemma 4 だけに・1 回のダブルクリックで起動・結果を来た順に・本人が三択で決める・お別れのことば・部屋の物の写真） | ✅ [PR #353](https://github.com/iceiceice999/rock/pull/353)（#329 を含む。Mac の受入は 278 で未実施）|
+| 278 | [278-noah-letting-go-mac-acceptance.md](278-noah-letting-go-mac-acceptance.md) | 「手放す物を見分ける」を本人の Mac で確かめる（doctor・Gemma 4 を入れる・評価の組・読むだけの見分け・公開） | 未実施（Mac の空き容量不足で (a)-4-2 で停止。同じ所から再開）|
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 278 | [278-money-rules-port-day.md](278-money-rules-port-day.md) | お金の決まり 4 つ（寄港日＝満月の日にだけ出し入れ・決済の実費は取り分 0% なら受け取る側・16% の内訳に遺伝子の作者・最低 5,000 円を外す）。2026-12-13 本人指示。「満月の日」は 2026-12-25 に「秘密の種で決める日」へ置き換わった | ✅ PR #334 |
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | ✅ PR #332 |

@@ -39,7 +39,7 @@ export default {
     try {
       const body = await read(request);
       if (body?.action === 'eve-models') return json({ models: env.NOAH_CLOUD_MODE === 'free' ? eveCloudModels : [] });
-      if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
+      if (['chat', 'eve-build', 'proposal-draft', 'proposal-judge'].includes(body?.action)) return await eveChat(body, env, ctx);
       if (['owner-usage', 'tiger-ticket', 'tiger-claim', 'character-grant'].includes(body?.action)) {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);
         if (body.action === 'tiger-ticket') {
