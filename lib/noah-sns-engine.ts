@@ -40,7 +40,7 @@ export type NoahSnsEngineDeps = {
   agentGuide?: NoahSnsAgentGuideReader;
   /** 1 つのモデルを待つ時間（候補は MODEL_WAIT_MS）。 */
   modelWaitMs?: number;
-  /** モデルから返事が無くて送らなかった事を、本人に知らせる（ルールごとに 1 日 1 回にまとめるのは、渡す側）。 */
+  /** モデルから返事が無い・モデルが断ったので送らなかった事を、本人に知らせる（ルールごとに 1 日 1 回にまとめるのは、渡す側）。 */
   tellSilent?: (input: { ownerId: string; provider: NoahSnsProvider; ruleId: string; day: string }) => Promise<unknown>;
   /** 任せ方（lib/noah-trust-server.ts の noahTrustService）。出す直前に send の段を読む。 */
   trust?: { request(ownerId: string, input: NoahTrustRequestInput): Promise<NoahTrustOutcome>; consume(ownerId: string, requestId: string): Promise<boolean> };
@@ -228,6 +228,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     const account = await deps.store.account(record.ownerId, record.provider, record.accountId);
     if (!adapter || !account || account.status !== 'active' || account.sending !== 'on' ||
       (deps.config && !adapter.ready(deps.config).ok)) return finish({ status: 'skipped', skipReason: 'account-off' });
+    // 外してつなぎ直す前に受けた物は、新しいルールで返さない（createdAt は、つなぎ直した時刻）。
+    if (record.receivedAt < account.createdAt) return finish({ status: 'skipped', skipReason: 'account-off' });
     const now = deps.now();
     // 受けた文を外せない物（モデルがこれから読む物）は、待っていても 24 時間で終える。
     const textUntil = record.receivedAt + NOAH_SNS_LIMITS.pendingTtlMs;
@@ -235,6 +237,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     let rule: NoahSnsRule | null = null;
     for (const candidate of await deps.store.approvedRules(record.ownerId, record.provider, record.accountId)) {
       if (!candidate.approval || candidate.approval.expiresAt <= now) { await deps.store.systemSetRule(candidate.id, 'expired', 'expired'); continue; }
+      // ルールを動かす（また動かす）前に受けた物は、そのルールでは返さない。
+      if ((candidate.approval.startedAt ?? 0) > record.receivedAt) continue;
       if (candidate.spec && matchNoahSnsRule(candidate.spec, event, now)) { rule = candidate; break; }
     }
     if (!rule) return finish({ status: 'no_rule' });
@@ -264,8 +268,11 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       const said = noahSnsFold(source.text), words = live.spec.condition.keywords.filter((word) => said.includes(noahSnsFold(word))).join(' ');
       const next: Held = { trimmed, allowed, made: Object.keys(texts).length ? { ruleId: live.id, sha: live.snapshotSha256, texts } : null };
       const pendingCipher = await deps.cipher!.seal(record.ownerId, aad, { ...source, ...(trimmed ? { text: words, shares: [] } : {}), held: next });
-      await deps.store.holdEvent(record.id, { reason, ruleId: live.id, retryAt: trimmed ? retryAt : Math.min(retryAt, textUntil), pendingCipher,
+      const kept = await deps.store.holdEvent(record.id, { reason, ruleId: live.id, ruleRevision: live.revision, accountRevision: account.revision, retryAt: trimmed ? retryAt : Math.min(retryAt, textUntil), pendingCipher,
         sentReplyText: sent?.text ?? record.sentReplyText, replyExternalId: sent?.externalId ?? already });
+      // 処理の間に本人が止めた。待たせずに終える（この回で返事を送れていれば、その記録は残す）。
+      if (!kept) return finish(sent ? { status: 'sent', ruleId: live.id, sentReplyText: sent.text, replyExternalId: sent.externalId, errorCode: 'account-off' } : { status: 'skipped', ruleId: live.id, skipReason: 'account-off' });
+      if (reason === 'quota' || reason === 'budget') await deps.store.deferLimited(record.provider, record.accountId, retryAt);
       log({ id: record.id, provider: record.provider, status: 'held', reason });
       return 'held';
     };
@@ -294,7 +301,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       if (texts[which]) continue;
       const made = await textFor(rule, event, which, adapter, guide);
       if ('skip' in made) {
-        if (made.skip === 'model-silent') await deps.tellSilent?.({ ownerId: rule.ownerId, provider: rule.provider, ruleId: rule.id, day: noahSnsTokyoDay(now).day }).catch(() => undefined);
+        if (made.skip !== 'guard') await deps.tellSilent?.({ ownerId: rule.ownerId, provider: rule.provider, ruleId: rule.id, day: noahSnsTokyoDay(now).day }).catch(() => undefined);
         return finish({ status: 'skipped', ruleId: rule.id, skipReason: made.skip });
       }
       texts[which] = made.text;
@@ -440,7 +447,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
    */
   async function preview(input: { ownerId: string; provider: NoahSnsProvider; spec: unknown; sample: { kind: NoahSnsEventKind; text: string; name: string } }) {
     const adapter = deps.adapters[input.provider];
-    if (!adapter) return { ok: false as const, field: 'provider', message: 'このSNSは準備中です。' };
+    if (!adapter) return { ok: false as const, field: 'provider', message: 'この SNS は、まだつなげません。札に理由があります。' };
     let spec: NoahSnsRuleSpec;
     try { spec = requireNoahSnsRule(input.spec, adapter); } catch (error) { return { ok: false as const, field: (error as { field?: string }).field ?? 'spec', message: (error as Error).message }; }
     if (input.provider === 'x') {

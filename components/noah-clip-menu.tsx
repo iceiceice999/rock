@@ -7,7 +7,7 @@ import { NoahText, useNoahLocale } from '@/components/noah-locale';
 import { noahDeepDay } from '@/lib/noah-deep-cite';
 import {
   NOAH_CLIP_HANDOFF_KEY, NOAH_CLIP_KEY, NOAH_CLIP_LIMIT, NOAH_CLIP_MINUTES, NOAH_CLIP_REPS_MAX, NOAH_CLIP_SHELVES, noahClipChapters, noahClipEmbedUrl,
-  NOAH_CLIP_SHELF_LIMIT, noahClipHandoffRead, noahClipId, noahClipImport, noahClipInboxRead, noahClipInboxSync, noahClipUnread, noahClipMenu, noahClipParse, noahClipPlan,
+  NOAH_CLIP_SHELF_LIMIT, noahClipEdit, noahClipHandoffOwner, noahClipHandoffRead, noahClipId, noahClipImport, noahClipInboxRead, noahClipInboxSync, noahClipUnread, noahClipMenu, noahClipParse, noahClipPlan,
   noahClipPlanShelf, noahClipSeconds, noahClipShelfGuess, noahClipStore, noahClipTime, noahClipVisible,
   type NoahClip, type NoahClipLibrary, type NoahClipStep,
 } from '@/lib/noah-clip-menu';
@@ -16,9 +16,11 @@ import shared from './noah-unified.module.css';
 import styles from './noah-clip-menu.module.css';
 
 const OUT = { target: '_blank', rel: 'noopener noreferrer' } as const;
+const CHANGED_ELSEWHERE = 'ほかの画面で変わっていたので、変えていません。今の一覧を出しました。';
 const EMPTY_LIBRARY: NoahClipLibrary = { version: 1, clips: [], shelves: [...NOAH_CLIP_SHELVES], minutes: 15, done: [], taken: [] };
 
-type Editing = { id: string; shelf: string; start: string; end: string; reps: string };
+/** from は、直し始めた時の物。本人が変えた欄だけを保存するために持つ。 */
+type Editing = { id: string; from: NoahClip; shelf: string; start: string; end: string; reps: string };
 /** 受け取り箱を読めたか。読めて持ち主が分かるまで、受け取り箱から入った物は出さない。 */
 type InboxStatus = 'checking' | 'ok' | 'signin' | 'failed';
 type Player = { steps: NoahClipStep[]; shelf: string; index: number; remaining: number; playing: boolean; finished: boolean };
@@ -129,6 +131,7 @@ export default function NoahClipMenu() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [inboxStatus, setInboxStatus] = useState<InboxStatus>('checking');
+  const [inboxOwner, setInboxOwner] = useState('');
   const [unlinked, setUnlinked] = useState(0);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
@@ -136,24 +139,33 @@ export default function NoahClipMenu() {
   const libraryRef = useRef(library);
   const endsAt = useRef<number | null>(null);
   const syncing = useRef(false);
+  /** 端末に保存できなかった後は、画面が持つ物を使い続ける。 */
+  const unsaved = useRef(false);
 
   const chapters = useMemo(() => noahClipChapters(description), [description]);
   const day = today || '1970-01-01';
-  const visible = useMemo(() => noahClipVisible(library.clips, inboxStatus === 'ok'), [inboxStatus, library.clips]);
+  const visible = useMemo(() => noahClipVisible(library.clips, inboxStatus === 'ok' && library.owner === inboxOwner), [inboxOwner, inboxStatus, library.clips, library.owner]);
   const shelvesToday = useMemo(() => library.shelves.filter((name) => visible.some((clip) => clip.shelf === name)), [library.shelves, visible]);
   const current = player && !player.finished ? player.steps[player.index] : null;
   const totalRemaining = player && !player.finished ? player.remaining + player.steps.slice(player.index + 1).reduce((total, step) => total + step.seconds, 0) : 0;
 
+  const show = useCallback((next: NoahClipLibrary) => { libraryRef.current = next; setLibrary(next); }, []);
+  /** 今の保存。ほかのタブで変えた物を消さないように、変える時はいつも、ここで読み直した物に当てる。 */
+  const latestOn = useCallback((onDay: string): NoahClipLibrary => {
+    if (unsaved.current) return libraryRef.current;
+    try { return noahClipStore.read(window.localStorage.getItem(NOAH_CLIP_KEY), onDay); } catch { return libraryRef.current; }
+  }, []);
   const saveOn = useCallback((next: NoahClipLibrary, onDay: string) => {
     const clean = noahClipStore.read(JSON.stringify(next), onDay);
-    libraryRef.current = clean;
-    setLibrary(clean);
+    show(clean);
     try {
       window.localStorage.setItem(NOAH_CLIP_KEY, noahClipStore.write(clean, onDay));
+      unsaved.current = false;
     } catch {
+      unsaved.current = true;
       setNotice(t('この端末には保存できません。今の画面だけで続けます。'));
     }
-  }, [t]);
+  }, [show, t]);
   const persist = useCallback((next: NoahClipLibrary) => saveOn(next, day), [day, saveOn]);
 
   /** 受け取り箱で選んだ物を、1 回だけ受け取る。 */
@@ -165,7 +177,9 @@ export default function NoahClipMenu() {
     } catch { return; }
     const items = noahClipHandoffRead(raw);
     if (items.length === 0) return;
-    const result = noahClipImport(libraryRef.current, items);
+    const owner = noahClipHandoffOwner(raw);
+    if (!owner) { setError(t('だれの受け取り箱の物か分からないので、入れていません。受け取り箱から、もう一度入れてください。')); return; }
+    const result = noahClipImport(latestOn(onDay), items, { owner });
     setNotice([
       t('受け取り箱から {count} 本を入れました。', { count: result.added.length }),
       result.merged > 0 ? t('同じリンクを 1 つにまとめました。') : '',
@@ -179,11 +193,12 @@ export default function NoahClipMenu() {
       if (clip.provider !== 'youtube' || !result.untitled.includes(clip.id)) continue;
       void readYouTubeTitle(clip.url).then((title) => {
         if (!title) return;
-        saveOn({ ...libraryRef.current, clips: libraryRef.current.clips.map((row) => row.id === clip.id && row.title === clip.title
+        const latest = latestOn(onDay);
+        saveOn({ ...latest, clips: latest.clips.map((row) => row.id === clip.id && row.title === clip.title
           ? { ...row, title, shelf: row.shelf === NOAH_CLIP_LATER ? noahClipKind({ ...row, title }).kind : row.shelf } : row) }, onDay);
       });
     }
-  }, [saveOn, t]);
+  }, [latestOn, saveOn, t]);
 
   /** 受け取り箱に入っている物を写す。本人は何も押さない。YouTube の題も、ここでは読みに行かない。 */
   const syncInbox = useCallback(async (onDay: string) => {
@@ -192,21 +207,20 @@ export default function NoahClipMenu() {
     const read = await noahClipInboxRead((path) => fetch(path, { cache: 'no-store' }));
     syncing.current = false;
     if (read.status !== 'ok') { setInboxStatus(read.status); return; }
-    const result = noahClipInboxSync(libraryRef.current, read.rows, { owner: read.owner, day: onDay });
+    const result = noahClipInboxSync(latestOn(onDay), read.rows, { owner: read.owner, day: onDay });
     saveOn(result.library, onDay);
     setUnlinked(result.unlinked);
+    setInboxOwner(read.owner);
     setInboxStatus('ok');
     if (result.full > 0) setNotice(t('200本までです。使わない動画を外してください。'));
-  }, [saveOn, t]);
+  }, [latestOn, saveOn, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const nextDay = noahDeepDay(Date.now());
       setToday(nextDay);
       try {
-        const next = noahClipStore.read(window.localStorage.getItem(NOAH_CLIP_KEY), nextDay);
-        libraryRef.current = next;
-        setLibrary(next);
+        show(noahClipStore.read(window.localStorage.getItem(NOAH_CLIP_KEY), nextDay));
       } catch {
         setNotice(t('この端末には保存できません。今の画面だけで続けます。'));
       }
@@ -215,19 +229,20 @@ export default function NoahClipMenu() {
       void syncInbox(nextDay);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [receiveHandoff, syncInbox, t]);
+  }, [receiveHandoff, show, syncInbox, t]);
 
-  // ほかのアプリで共有してから、この画面に戻った時も読み直す。
+  // ほかのアプリで共有してから、またはほかのタブで変えてから、この画面に戻った時も読み直す。
   useEffect(() => {
     const onReturn = () => {
       if (document.hidden) return;
       const nextDay = noahDeepDay(Date.now());
       setToday(nextDay);
+      show(latestOn(nextDay));
       void syncInbox(nextDay);
     };
     document.addEventListener('visibilitychange', onReturn);
     return () => document.removeEventListener('visibilitychange', onReturn);
-  }, [syncInbox]);
+  }, [latestOn, show, syncInbox]);
 
   const setPlayerState = useCallback((next: Player | null) => {
     playerRef.current = next;
@@ -237,9 +252,10 @@ export default function NoahClipMenu() {
   const finishPlayer = useCallback((currentPlayer: Player) => {
     endsAt.current = null;
     setPlayerState({ ...currentPlayer, playing: false, remaining: 0, finished: true });
-    const done = [...libraryRef.current.done.filter((item) => !(item.day === day && item.shelf === currentPlayer.shelf)), { day, shelf: currentPlayer.shelf }];
-    persist({ ...libraryRef.current, done });
-  }, [day, persist, setPlayerState]);
+    const latest = latestOn(day);
+    const done = [...latest.done.filter((item) => !(item.day === day && item.shelf === currentPlayer.shelf)), { day, shelf: currentPlayer.shelf }];
+    persist({ ...latest, done });
+  }, [day, latestOn, persist, setPlayerState]);
 
   const moveNext = useCallback((currentPlayer: Player) => {
     if (currentPlayer.index + 1 >= currentPlayer.steps.length) {
@@ -282,9 +298,10 @@ export default function NoahClipMenu() {
   function addShelf() {
     const name = textLimit(newShelf, 20);
     if (!name) return;
-    if (library.shelves.includes(name)) { setShelf(name); setNewShelf(''); return; }
-    if (library.shelves.length >= NOAH_CLIP_SHELF_LIMIT) { setError(t('棚は {max} 個までです。', { max: NOAH_CLIP_SHELF_LIMIT })); return; }
-    persist({ ...library, shelves: [...library.shelves, name] });
+    const latest = latestOn(day);
+    if (latest.shelves.includes(name)) { show(latest); setShelf(name); setNewShelf(''); return; }
+    if (latest.shelves.length >= NOAH_CLIP_SHELF_LIMIT) { setError(t('棚は {max} 個までです。', { max: NOAH_CLIP_SHELF_LIMIT })); return; }
+    persist({ ...latest, shelves: [...latest.shelves, name] });
     setShelf(name); setNewShelf('');
   }
 
@@ -303,7 +320,7 @@ export default function NoahClipMenu() {
     const endSec = endText.trim() ? noahClipTime(endText) : null;
     if (startSec === null || endSec === null && endText.trim() || endSec !== null && endSec <= startSec) { setError(t('始めと終わりの時刻を確認してください。')); return; }
     if (noahClipSeconds({ startSec, endSec }) === 0) { setError(t('使う所は5秒以上にしてください。')); return; }
-    if (library.clips.length >= NOAH_CLIP_LIMIT) { setError(t('200本までです。使わない動画を外してください。')); return; }
+    if (latestOn(day).clips.length >= NOAH_CLIP_LIMIT) { setError(t('200本までです。使わない動画を外してください。')); return; }
     setBusy(true);
     let nextTitle = textLimit(title, 180);
     if (parsed.provider === 'youtube') {
@@ -312,33 +329,37 @@ export default function NoahClipMenu() {
     }
     if (!nextTitle) { setBusy(false); setError(t('題を入れてください。')); return; }
     const id = noahClipId(raw, parsed.provider, parsed.provider === 'youtube' ? parsed.videoId : null, startSec, endSec);
-    if (library.clips.some((clip) => clip.id === id)) { setBusy(false); setNotice(t('この動画は、同じ使う所ですでに入っています。')); return; }
+    // 題を読んでいる間に変わった分も、ここで読み直す。
+    const latest = latestOn(day);
+    if (latest.clips.length >= NOAH_CLIP_LIMIT) { setBusy(false); setError(t('200本までです。使わない動画を外してください。')); return; }
+    if (latest.clips.some((clip) => clip.id === id)) { show(latest); setBusy(false); setNotice(t('この動画は、同じ使う所ですでに入っています。')); return; }
     const guessedShelf = noahClipShelfGuess(nextTitle);
     const clipShelf = shelf === NOAH_CLIP_SHELVES[0] && guessedShelf ? guessedShelf : shelf;
     const clip: NoahClip = { id, provider: parsed.provider, videoId: parsed.provider === 'youtube' ? parsed.videoId : null, url: raw, title: nextTitle, shelf: clipShelf, startSec, endSec };
-    persist({ ...libraryRef.current, clips: [...libraryRef.current.clips, clip] });
+    persist({ ...latest, clips: [...latest.clips, clip] });
     setTitle(''); setUrl(''); setStartText('0:00'); setEndText(''); setDescription(''); setBusy(false); setNotice(t('動画を保存しました。動画そのものは保存しません。'));
   }
 
   function removeClip(id: string) {
-    persist({ ...library, clips: library.clips.filter((clip) => clip.id !== id) });
+    const latest = latestOn(day);
+    if (!latest.clips.some((clip) => clip.id === id)) { show(latest); setNotice(t(CHANGED_ELSEWHERE)); return; }
+    persist({ ...latest, clips: latest.clips.filter((clip) => clip.id !== id) });
     if (player) setPlayerState(null);
     setNotice(t('動画を外しました。'));
   }
 
   function saveEditing() {
     if (!editing) return;
-    const clip = library.clips.find((row) => row.id === editing.id);
-    if (!clip) { setEditing(null); return; }
     const startSec = editing.start.trim() ? noahClipTime(editing.start) : 0;
     const endSec = editing.end.trim() ? noahClipTime(editing.end) : null;
     if (startSec === null || endSec === null && editing.end.trim() || endSec !== null && endSec <= startSec) { setError(t('始めと終わりの時刻を確認してください。')); return; }
     if (noahClipSeconds({ startSec, endSec }) === 0) { setError(t('使う所は5秒以上にしてください。')); return; }
     const reps = editing.reps.trim() ? Number(editing.reps) : undefined;
     if (reps !== undefined && (!Number.isInteger(reps) || reps < 1 || reps > NOAH_CLIP_REPS_MAX)) { setError(t('回数は 1 から {max} で入れてください。', { max: NOAH_CLIP_REPS_MAX })); return; }
-    const id = noahClipId(clip.url, clip.provider, clip.videoId, startSec, endSec);
-    if (id !== clip.id && library.clips.some((row) => row.id === id)) { setError(t('この動画は、同じ使う所ですでに入っています。')); return; }
-    persist({ ...library, clips: library.clips.map((row) => row.id === clip.id ? { ...row, id, shelf: editing.shelf, startSec, endSec, reps } : row) });
+    const latest = latestOn(day), edited = noahClipEdit(latest, editing.from, { shelf: editing.shelf, startSec, endSec, reps });
+    if (edited.status === 'gone') { show(latest); setEditing(null); setError(''); setNotice(t(CHANGED_ELSEWHERE)); return; }
+    if (edited.status === 'same') { setError(t('この動画は、同じ使う所ですでに入っています。')); return; }
+    persist(edited.library);
     if (player) setPlayerState(null);
     setEditing(null); setError(''); setNotice(t('変えました。'));
   }
@@ -346,7 +367,7 @@ export default function NoahClipMenu() {
   function updateMinutes(value: string) {
     const minutes = Number(value);
     if (!NOAH_CLIP_MINUTES.includes(minutes as (typeof NOAH_CLIP_MINUTES)[number])) return;
-    persist({ ...library, minutes });
+    persist({ ...latestOn(day), minutes });
   }
 
   function startPlayer(steps: NoahClipStep[], shelf: string) {
@@ -427,7 +448,7 @@ export default function NoahClipMenu() {
           <label className={styles.field}><span className={styles.help}><NoahText text="回数（空でも可）" /></span><input value={editing.reps} onChange={(event) => setEditing({ ...editing, reps: event.target.value })} inputMode="numeric" /></label>
           <div className={styles.clipActions}><button type="submit" className={shared.primary}><Check size={16} /><NoahText text="保存" /></button><button type="button" className={shared.secondary} onClick={() => setEditing(null)}><NoahText text="やめる" /></button></div>
         </form>}
-        <div className={styles.clipActions}><a className={shared.secondary} href={clip.url} {...OUT}><ExternalLink size={16} /><NoahText text="元のリンク" /></a>{editing?.id !== clip.id && <button type="button" className={shared.secondary} onClick={() => setEditing({ id: clip.id, shelf: clip.shelf, start: formatSeconds(clip.startSec), end: clip.endSec === null ? '' : formatSeconds(clip.endSec), reps: clip.reps ? String(clip.reps) : '' })}><Pencil size={16} /><NoahText text="時間と回数を変える" /></button>}<button type="button" className={styles.danger} onClick={() => removeClip(clip.id)}><Trash2 size={16} /><NoahText text="外す" /></button></div></li>)}</ul>}
+        <div className={styles.clipActions}><a className={shared.secondary} href={clip.url} {...OUT}><ExternalLink size={16} /><NoahText text="元のリンク" /></a>{editing?.id !== clip.id && <button type="button" className={shared.secondary} onClick={() => setEditing({ id: clip.id, from: clip, shelf: clip.shelf, start: formatSeconds(clip.startSec), end: clip.endSec === null ? '' : formatSeconds(clip.endSec), reps: clip.reps ? String(clip.reps) : '' })}><Pencil size={16} /><NoahText text="時間と回数を変える" /></button>}<button type="button" className={styles.danger} onClick={() => removeClip(clip.id)}><Trash2 size={16} /><NoahText text="外す" /></button></div></li>)}</ul>}
     </section>
 
   </main>;

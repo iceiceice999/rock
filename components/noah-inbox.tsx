@@ -164,7 +164,8 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
 
   /** 「今日の分」へ渡す。リンクは頁の URL に載せず、この端末の一時的な置き場所だけを使う。 */
   function handoffClips(batch: NoahInboxItem[]) {
-    const draft = noahClipHandoffWrite(batch);
+    if (!ownerScope) return;
+    const draft = noahClipHandoffWrite(batch, ownerScope);
     if (!draft) { setError(t('今日の分に入れられるリンクがありません。https のリンクがある物を選んでください。')); return; }
     try { sessionStorage.setItem(NOAH_CLIP_HANDOFF_KEY, draft); } catch { setError('この端末では一時的な渡しが使えません。'); return; }
     window.location.assign('/noah/clips');

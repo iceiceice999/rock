@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  noahClipHandoffRead, noahClipHandoffWrite, noahClipImport, noahClipInboxRead, noahClipInboxSync, noahClipLinkKey, noahClipPlan, noahClipUnread, noahClipVisible,
+  NOAH_CLIP_HANDOFF_KEY, NOAH_CLIP_KEY, noahClipEdit, noahClipHandoffOwner, noahClipHandoffRead, noahClipHandoffWrite, noahClipImport, noahClipInboxRead, noahClipInboxSync, noahClipLinkKey, noahClipPlan, noahClipUnread, noahClipVisible,
   noahClipChapters, noahClipEmbedUrl, noahClipMenu, noahClipParse, noahClipSeconds, noahClipShelfGuess, noahClipStore, noahClipTime,
 } from '../lib/noah-clip-menu.ts';
 import { noahClipKind, noahClipRecipe, noahClipShopping } from '../lib/noah-clip-kinds.ts';
@@ -9,6 +9,7 @@ import { createNoahInboxApi } from '../lib/noah-inbox-api.ts';
 import { noahInboxKey, noahInboxKeyHash } from '../lib/noah-inbox.ts';
 import { NOAH_CLIP_FINDS_PER_DAY, noahClipFindCandidates } from '../lib/noah-clip-finds.ts';
 import { NOAH_INBOX_MESSAGES } from '../lib/noah-i18n-inbox.ts';
+import { screen } from './fixtures/noah/screen.mjs';
 
 const videoId = 'dQw4w9WgXcQ';
 const clip = (id, shelf = '運動', endSec = null) => ({
@@ -308,4 +309,88 @@ void test('前の版の棚「そのほか」は「あとで見る」へ移り、
   assert.deepEqual(stored.clips.map((item) => item.shelf), ['あとで見る', '棚7']);
   assert.deepEqual(stored.done, [{ day, shelf: 'あとで見る' }]);
   assert.equal(stored.shelves.includes('そのほか'), false);
+});
+
+void test('渡す物は持ち主の印を持つ。印が無い時と違う時は、前からある受け取り箱の物を本人の物と見なさない', () => {
+  const secret = inbox('https://example.com/a', '前の人の題', '前の人のメモ');
+  assert.equal(noahClipHandoffOwner(noahClipHandoffWrite([secret], 'a')), 'a');
+  for (const raw of [null, '{', '[]', '{"version":1,"items":[]}', '{"owner":""}', '{"owner":3}', JSON.stringify({ owner: 'x'.repeat(201) })]) assert.equal(noahClipHandoffOwner(raw), null);
+  const own = { ...empty(), clips: [clip('own')] };
+  const given = noahClipImport(own, [secret], { owner: 'a' }).library;
+  assert.equal(given.owner, 'a');
+  const { owner: _owner, ...unmarked } = given;
+  for (const library of [given, unmarked]) {
+    for (const next of [sync(library, [], { owner: 'b' }).library, noahClipImport(library, [], { owner: 'b' }).library]) {
+      assert.deepEqual(next.clips.map((item) => item.id), ['own']);
+      assert.equal(JSON.stringify(next).includes('前の人'), false);
+    }
+  }
+  assert.equal(sync(given, []).library.clips.length, 2);
+});
+
+void test('時間と回数を変える時は、変えた欄だけを今の保存に当てる', () => {
+  const from = clip('yt-' + videoId + '-0-auto'), latest = { ...empty(), clips: [{ ...from, reps: 12, shelf: '学ぶ' }, clip('b')] };
+  const { library } = noahClipEdit(latest, from, { shelf: '運動', startSec: 0, endSec: 60, reps: undefined });
+  assert.deepEqual([library.clips[0].endSec, library.clips[0].reps, library.clips[0].shelf, library.clips.length], [60, 12, '学ぶ', 2]);
+  assert.equal(noahClipEdit({ ...latest, clips: [clip('b')] }, from, { shelf: '運動', startSec: 0, endSec: 60, reps: undefined }).status, 'gone');
+  const taken = { ...latest, clips: [...latest.clips, library.clips[0]] };
+  assert.equal(noahClipEdit(taken, from, { shelf: '運動', startSec: 0, endSec: 60, reps: undefined }).status, 'same');
+});
+
+/** 画面そのもの（components/noah-clip-menu.tsx）を、同じ端末の保存（disk）で開く。 */
+async function clipsTab(disk, { reply = () => ({ status: 401 }), storage, full = false } = {}) {
+  const listeners = [];
+  const modules = Object.fromEntries(await Promise.all(['noah-clip-menu', 'noah-clip-kinds', 'noah-deep-cite'].map(async (name) => ['@/lib/' + name, await import(`../lib/${name}.ts`)])));
+  const ui = screen({ modules, storage, now: Date.parse(day + 'T03:00:00Z'), fetch: async (request) => reply(request),
+    localStorage: { getItem: (key) => disk.get(key) ?? null, setItem: (key, value) => { if (full) throw new Error('quota'); disk.set(key, value); } },
+    document: { hidden: false, addEventListener: (_name, listen) => listeners.push(listen) } });
+  const page = ui.mount('components/noah-clip-menu.tsx');
+  await page.flush(); await page.tick(1); await page.flush();
+  return { page, back: async () => { for (const listen of listeners) listen(); await page.flush(); } };
+}
+const inboxOf = (owner, items = []) => () => ({ status: 200, body: { items, nextCursor: null, ownerScope: owner } });
+const saved = (disk) => noahClipStore.read(disk.get(NOAH_CLIP_KEY) ?? null, day);
+
+void test('画面: A が渡した後に読み込みが失敗し、次に B がサインインしても、A の物は 0 件', async () => {
+  const disk = new Map(), storage = { [NOAH_CLIP_HANDOFF_KEY]: noahClipHandoffWrite([inbox('https://example.com/a', '前の人の題', '前の人のメモ')], 'a') };
+  const first = await clipsTab(disk, { storage, reply: () => ({ status: 503 }) });
+  assert.doesNotMatch(first.page.text(), /前の人/u);
+  assert.equal(saved(disk).owner, 'a');
+  const second = await clipsTab(disk, { reply: inboxOf('b') });
+  assert.doesNotMatch(second.page.text(), /前の人/u);
+  assert.equal(saved(disk).clips.length, 0);
+  assert.doesNotMatch(disk.get(NOAH_CLIP_KEY), /前の人/u);
+  // 本人が渡した物は、読めた時に出る。
+  const mine = await clipsTab(new Map(), { storage, reply: inboxOf('a') });
+  assert.match(mine.page.text(), /前の人の題/u);
+  // 印の無い物は入れず、理由を出す。
+  const unmarked = new Map();
+  const none = await clipsTab(unmarked, { storage: { [NOAH_CLIP_HANDOFF_KEY]: noahClipHandoffWrite([inbox('https://example.com/a', '前の人の題')]) }, reply: inboxOf('b') });
+  assert.match(none.page.text(), /だれの受け取り箱の物か分からない/u);
+  assert.equal(saved(unmarked).clips.length, 0);
+});
+
+void test('画面: 2 つのタブで開いていても、別のタブで変えた時間・回数・外した物が戻らない', async () => {
+  const link = (id) => ({ ...clip(id), provider: 'link', videoId: null, url: 'https://example.com/' + id });
+  const disk = new Map([[NOAH_CLIP_KEY, noahClipStore.write({ ...empty(), clips: ['a', 'b', 'c'].map(link) }, day)]]);
+  const old = await clipsTab(disk, { reply: inboxOf('a') });
+  const changed = saved(disk);
+  disk.set(NOAH_CLIP_KEY, noahClipStore.write({ ...changed, minutes: 30, clips: changed.clips.filter((item) => item.id !== 'b').map((item) => item.id === 'a' ? { ...item, endSec: 60, reps: 12 } : item) }, day));
+  const others = () => saved(disk).clips.map((item) => [item.id, item.endSec, item.reps]);
+  // 古い一覧を出したままのタブで、別の物を外す。
+  await old.page.press(old.page.find('button', '外す')[2]); await old.page.flush();
+  assert.deepEqual(others(), [['a', 60, 12]]);
+  assert.equal(saved(disk).minutes, 30);
+  disk.set(NOAH_CLIP_KEY, noahClipStore.write({ ...saved(disk), clips: [] }, day));
+  await old.back();
+  assert.deepEqual(others(), []);
+  assert.equal(old.page.find('button', '外す').length, 0, '戻った画面に、今の一覧が出る');
+});
+
+void test('画面: 端末に保存できない時は、変えた物を画面の中で持ち続ける', async () => {
+  const { page, back } = await clipsTab(new Map(), { full: true });
+  await page.change(page.find('input').find((node) => node.props.placeholder === '新しい棚'), '仕事');
+  await page.click('足す'); await page.flush();
+  await back();
+  assert.ok(page.find('option', '仕事').length > 0);
 });

@@ -23,6 +23,7 @@ export const NOAH_CLIP_REPS_MAX = 999;
 /** 受け取り箱のメモの上限と同じ。途中で切ると、材料の一覧が欠けるため。 */
 const NOTE_LIMIT = 2_000;
 const TAKEN_LIMIT = 1_000;
+const OWNER_LIMIT = 200;
 export type NoahClipProvider = 'youtube' | 'link';
 export type NoahClip = {
   id: string; provider: NoahClipProvider; videoId: string | null; url: string; title: string;
@@ -257,7 +258,7 @@ function readStorage(raw: string | null, day: string): NoahClipLibrary {
   }
   const minutes = NOAH_CLIP_MINUTES.find((minutes) => minutes === value.minutes) ?? 15;
   const taken = Array.isArray(value.taken) ? [...new Set(value.taken.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 100))].slice(-TAKEN_LIMIT) : [];
-  const owner = typeof value.owner === 'string' && value.owner && value.owner.length <= 200 ? value.owner : null;
+  const owner = typeof value.owner === 'string' && value.owner && value.owner.length <= OWNER_LIMIT ? value.owner : null;
   return { version: 1, clips: [...clips.values()], shelves, minutes, done, taken, ...(owner ? { owner } : {}) };
 }
 
@@ -290,10 +291,10 @@ export function noahClipLinkKey(raw: string): string | null {
 
 export type NoahClipHandoffItem = { url: string; title: string; note: string; imageText: string; id?: string };
 
-/** 受け取り箱で選んだ物を、渡す形にする。使えるリンクが 1 つも無ければ null。 */
-export function noahClipHandoffWrite(items: readonly NoahClipHandoffItem[]): string | null {
+/** 受け取り箱で選んだ物を、持ち主の印を付けて、渡す形にする。使えるリンクが 1 つも無ければ null。 */
+export function noahClipHandoffWrite(items: readonly NoahClipHandoffItem[], owner: string): string | null {
   if (!items.some((item) => noahClipParse(item.url))) return null;
-  return JSON.stringify({ version: 1, items: items.slice(0, NOAH_CLIP_HANDOFF_LIMIT)
+  return JSON.stringify({ version: 1, owner, items: items.slice(0, NOAH_CLIP_HANDOFF_LIMIT)
     .map(({ url, title, note, imageText, id }) => ({ url, title, note, imageText, id })) });
 }
 
@@ -306,6 +307,13 @@ export function noahClipHandoffRead(raw: string | null): NoahClipHandoffItem[] {
     .map((item) => ({ url: text(item.url), title: text(item.title), note: text(item.note), imageText: text(item.imageText), ...(text(item.id) ? { id: text(item.id) } : {}) }));
 }
 
+/** 渡した人の印。無い時は null（だれの物か分からないので、入れない）。 */
+export function noahClipHandoffOwner(raw: string | null): string | null {
+  let value: unknown;
+  try { value = raw ? JSON.parse(raw) : null; } catch { return null; }
+  return record(value) && typeof value.owner === 'string' && value.owner && value.owner.length <= OWNER_LIMIT ? value.owner : null;
+}
+
 const LISTED = /\n|材料|作り方|つくり方|手順|ingredients/iu;
 /** 2 つの文をつなぐ。材料や手順のある文は、混ざらないように行を分ける。 */
 const joinText = (left: string, right: string) => !right || left.includes(right) ? left
@@ -316,8 +324,10 @@ const hostOf = (url: string) => new URL(url).hostname;
  * 受け取り箱の物を、保存した動画に足す。題と棚は、付いていた題・メモ・写真の文だけから決める。
  * 手がかりが無い物は、サイトの名前を題にして「あとで見る」に入れる（中身を作らない）。
  * もう入っている物は足さず、受け取り箱で後から書いたメモと題だけを写す。
+ * owner は、物を渡した人の印。前の持ち主の物は、先に消す。
  */
-export function noahClipImport(library: NoahClipLibrary, items: readonly NoahClipHandoffItem[], options: { day?: string } = {}) {
+export function noahClipImport(stored: NoahClipLibrary, items: readonly NoahClipHandoffItem[], options: { day?: string; owner?: string } = {}) {
+  const library = options.owner ? ownedBy(stored, options.owner) : stored;
   const known = new Set(library.clips.map((clip) => noahClipLinkKey(clip.url)));
   const groups = new Map<string, NoahClipHandoffItem>();
   let merged = 0, existing = 0, skipped = 0;
@@ -372,17 +382,32 @@ const withoutInboxText = ({ note: _note, imageText: _imageText, ...clip }: NoahC
 export const noahClipVisible = (clips: readonly NoahClip[], confirmed: boolean): NoahClip[] =>
   confirmed ? [...clips] : clips.filter((clip) => !clip.inbox).map(withoutInboxText);
 
+/** 持ち主の印が違う時も、印が無い時も、受け取り箱から来た物を本人の物と見なさず、消す。 */
+const ownedBy = (library: NoahClipLibrary, owner: string): NoahClipLibrary =>
+  library.owner === owner ? library : { ...library, owner, clips: noahClipVisible(library.clips, false), taken: [] };
+
+/** 時間・回数・棚を変える。from は、直し始めた時の物。本人が変えていない欄は、library（今の保存）の値を残す。 */
+export function noahClipEdit(library: NoahClipLibrary, from: NoahClip, to: Pick<NoahClip, 'shelf' | 'startSec' | 'endSec' | 'reps'>):
+  { status: 'ok'; library: NoahClipLibrary } | { status: 'gone' } | { status: 'same' } {
+  const clip = library.clips.find((row) => row.id === from.id);
+  if (!clip) return { status: 'gone' };
+  const id = noahClipId(clip.url, clip.provider, clip.videoId, to.startSec, to.endSec);
+  if (id !== clip.id && library.clips.some((row) => row.id === id)) return { status: 'same' };
+  const next = { ...clip, id, startSec: to.startSec, endSec: to.endSec,
+    shelf: to.shelf !== from.shelf && library.shelves.includes(to.shelf) ? to.shelf : clip.shelf, reps: to.reps === from.reps ? clip.reps : to.reps };
+  return { status: 'ok', library: { ...library, clips: library.clips.map((row) => row === clip ? next : row) } };
+}
+
 export type NoahClipInboxRow = NoahClipHandoffItem & { id: string; source: string; state: string };
 /** 「済んだ」物と、「探してくる」の候補は、本人が選ぶまで今日の分に入れない。 */
 const entersToday = (row: NoahClipInboxRow) => row.state !== 'done' && !row.source.startsWith('sns:find:');
 
 /**
  * 受け取り箱に入っている物を、本人が何も押さなくても、保存した動画へ写す。
- * rows は新しい順。一度入れた後に本人が外した物は戻さない。持ち主が替わった時は、前の人の物を消してから入れる。
+ * rows は新しい順。一度入れた後に本人が外した物は戻さない。持ち主が替わった時と、持ち主の印が無い時は、前からある受け取り箱の物を消してから入れる。
  */
 export function noahClipInboxSync(library: NoahClipLibrary, rows: readonly NoahClipInboxRow[], options: { owner: string; day: string }) {
-  const same = library.owner === undefined || library.owner === options.owner;
-  const base: NoahClipLibrary = { ...library, owner: options.owner, ...(same ? {} : { clips: noahClipVisible(library.clips, false), taken: [] }) };
+  const base = ownedBy(library, options.owner);
   const taken = new Set(base.taken), known = new Set(base.clips.map((clip) => noahClipLinkKey(clip.url)));
   const groups = new Map<string, NoahClipInboxRow[]>();
   let unlinked = 0;

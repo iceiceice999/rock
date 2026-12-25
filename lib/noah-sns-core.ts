@@ -83,7 +83,8 @@ export type NoahSnsRuleSpec = {
   expiresInDays: (typeof NOAH_SNS_EXPIRES)[number];
 };
 
-export type NoahSnsApproval = { ownerScope: string; snapshotSha256: string; expiresAt: number; confirmation: string; approvedAt: number };
+/** startedAt は、動いていない所から動かした時刻（保存の時に書く）。これより前に受けた物には返さない。 */
+export type NoahSnsApproval = { ownerScope: string; snapshotSha256: string; expiresAt: number; confirmation: string; approvedAt: number; startedAt?: number };
 export type NoahSnsRule = {
   id: string;
   ownerId: string;

@@ -162,6 +162,20 @@ function wishHours(value: string): { start: number; end: number; open: [number, 
   return /営業/u.test(text) && from < to ? { start: to, end: from, open: [from, to] } : { start: from, end: to, open: null };
 }
 
+/** 探すために NFKC でそろえた文と、そろえた文の範囲から、元の一言の同じ所を取り出す関数。そろえると字の数が変わるので、位置を控える。 */
+function foldedWish(raw: string): { text: string; original: (from: number, to: number) => string } {
+  const starts: number[] = [];
+  let text = '', part = '', begin = 0;
+  const flush = () => { const folded = part.normalize('NFKC'); for (let index = 0; index < folded.length; index += 1) starts.push(begin); text += folded; begin += part.length; part = ''; };
+  for (const char of raw) {
+    // 「か」と濁点のように、つなぐと 1 字になる物は、分けない。
+    if (part && (part + char).normalize('NFKC') === part.normalize('NFKC') + char.normalize('NFKC')) flush();
+    part += char;
+  }
+  flush();
+  return { text, original: (from, to) => raw.slice(starts[from] ?? raw.length, starts[to] ?? raw.length) };
+}
+
 /**
  * 型の下書きの欄を、一言から埋める。言っていない欄は型の値のまま。リンクと時間帯だけは、作り話になるので、分からなければ gaps に入れる。
  * answers は、聞いた欄への本人の答え。
@@ -169,15 +183,22 @@ function wishHours(value: string): { start: number; end: number; open: [number, 
 export function noahSnsWishDraft(card: NoahSnsCardId, view: NoahSnsWishView, wish: string, answers: Partial<Record<NoahSnsWishGap, string>> = {}): NoahSnsWishDraft | null {
   const spec = noahSnsTemplateSpec(card, view);
   if (!spec) return null;
-  const text = wish.normalize('NFKC'), gaps: NoahSnsWishGap[] = [];
+  const { text, original } = foldedWish(wish), gaps: NoahSnsWishGap[] = [];
   const { writing, condition } = spec, both = (change: (value: string) => string) => { writing.replyTexts = writing.replyTexts.map(change); writing.dmTexts = writing.dmTexts.map(change); };
   const heard = [...new Set([...text.matchAll(HEARD)].map((match) => match[1].trim()))].filter((word) => word && Array.from(word).length <= NOAH_SNS_LIMITS.keywordMax);
   const topics = card === 'faq' || card === 'line-faq' || card === 'youtube-questions' ? TOPICS.flatMap(([pattern, words]) => pattern.test(text) ? words : []) : [];
   if (heard.length || topics.length) condition.keywords = (heard.length ? heard : topics).slice(0, NOAH_SNS_LIMITS.keywordsMax);
 
   const links = noahSnsWishLinks(`${wish}\n${answers.link ?? ''}`), needsLink = writing.links.length > 0;
-  const said = SAID.exec(text)?.[1].trim();
-  if (said && spec.action !== 'reply+dm' && (writing.replyTexts.length || writing.dmTexts.length)) both(() => said);
+  // 返す文は、本人が書いた字のまま使う。かぎかっこは、そろえた後も 1 字。
+  const found = SAID.exec(text), said = found ? original(found.index + 1, found.index + 1 + found[1].length).trim() : '';
+  if (said) {
+    // 呼ばれた時の型は知らせるだけなので、知らせてと言っていない一言では、返事に替える。X は、言葉の無い返事をできない。
+    if (card === 'mention' && !/知らせ|通知/u.test(text) && view.actions.includes('reply') && (view.provider !== 'x' || condition.keywords.length)) { spec.action = 'reply'; spec.name = '呼ばれたら返す'; writing.replyTexts = [said]; }
+    // コメントに返して DM も送る型では、DM の文に入れる。「DM を送りました」のような文だけは、コメントへの返事に入れる。
+    else if (writing.dmTexts.length && !(writing.replyTexts.length && /(?<![a-z])DM/iu.test(said) && !noahSnsLinksIn(said).length)) writing.dmTexts = [said];
+    else if (writing.replyTexts.length) writing.replyTexts = [said];
+  }
   if (card === 'after-hours') {
     const hours = wishHours(answers.hours ?? wish);
     // 営業時間は、本人が言った時だけ文に書く。

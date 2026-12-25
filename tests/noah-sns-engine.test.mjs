@@ -941,3 +941,199 @@ void test('任せ方の本物の関数に、同じ形で渡せる（送り先の
     assert.equal(sends(f), 1, adapter.label);
   }
 });
+
+// ---- 1 人の待ちが、ほかの人の返事を止めない（R-eve-sns-extension-18）
+const OTHER = 'user-owner-2';
+/** 出来事を直接保存する（その場の処理を通さず、合図だけで返る事を見る）。 */
+async function queue(f, accountId, ownerId, events) {
+  for (const event of events) {
+    const own = { ...event, accountId, eventKey: `${event.eventKey}:${accountId}` };
+    await f.store.insertEvent({ id: crypto.randomUUID(), ownerId, provider: 'instagram', accountId, eventKey: own.eventKey, kind: own.kind, actorId: own.actorId, targetRef: own.targetRef, occurredAt: own.occurredAt, pendingCipher: await f.cipher.seal(ownerId, noahSnsEventAad('instagram', accountId, own.eventKey), own) });
+  }
+}
+/** A（acct1）と B（acct2）。A の送信は、limited の間 429。送った物は done に残る。 */
+async function twoOwners(t, engineDeps = {}) {
+  const state = { limited: true, tries: 0, done: [] };
+  const f = snsFixture(t, { engineDeps, adapterOver: { send: async ({ event }) => {
+    if (event.accountId === 'acct1' && state.limited) { state.tries += 1; return busy; }
+    state.done.push([event.accountId, event.targetRef]);
+    return { ok: true, externalId: `ext-${state.done.length}` };
+  } } });
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  const wide = fixedSpec({ limits: { daily: 500, perActorHours: 24 } });
+  await f.connect(); await f.rule(wide);
+  await f.connect({ ownerId: OTHER, accountId: 'acct2' }); await f.rule(wide, { ownerId: OTHER, accountId: 'acct2' });
+  const of = (accountId) => state.done.filter(([account]) => account === accountId).map(([, target]) => target);
+  /** B に 1 件来て、30 秒より長くたった次の合図。 */
+  const askB = async (id) => { await queue(f, 'acct2', OTHER, [comment({ id, actorId: id, text: '料金' })]); await minutes(f, 1); return of('acct2').includes(id); };
+  /** A の n 件を、受けた時刻を 1 ミリ秒ずつずらして入れる。 */
+  const fillA = async (n) => { for (const event of crowd(n)) { f.advance(1); await queue(f, 'acct1', OWNER, [event]); } };
+  return { f, state, of, askB, fillA };
+}
+
+void test('A が 429 で 300 件待つ間も、B の出来事は次の合図で返る。上限が戻った後、A の待ちは全部、受けた順に 1 回ずつ返る', async (t) => {
+  const { f, state, of, askB, fillA } = await twoOwners(t);
+  await fillA(300);
+  for (let i = 0; i < 40; i += 1) assert.ok(await askB(`b${i}`), `${i} 分目`);
+  assert.equal(of('acct1').length, 0);
+  assert.equal(await f.store.waitingPeople(OWNER), 300);
+  assert.ok(state.tries <= 4, `上限の間、相手の会社を呼ぶのは 15 分に 1 回（${state.tries}）`);
+  state.limited = false;
+  await minutes(f, 35);
+  assert.deepEqual(of('acct1'), crowd(300).map((event) => event.targetRef));
+  assert.equal(await f.store.waitingPeople(OWNER), 0);
+});
+
+void test('上限が 24 時間より長く続いても、B は次の合図で返り、A の待ちは消えずに受けた順に返る', async (t) => {
+  const { f, state, of, askB, fillA } = await twoOwners(t);
+  await fillA(60);
+  await minutes(f, 10);
+  f.advance(23 * 3600000 + 45 * 60000);
+  for (let i = 0; i < 40; i += 1) assert.ok(await askB(`b${i}`), `${i} 分目`);
+  assert.equal(await f.store.waitingPeople(OWNER), 60);
+  state.limited = false;
+  await minutes(f, 25);
+  assert.deepEqual(of('acct1'), crowd(60).map((event) => event.targetRef));
+});
+
+void test('モデルがこれから読む文は、上限の待ちをまとめて延ばしても、24 時間より長く残らない', async (t) => {
+  const f = snsFixture(t, { generate: async () => modelText, adapterOver: { send: async () => busy } });
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  await f.connect(); await f.rule(silentSpec);
+  await f.engine.receive('instagram', Array.from({ length: 5 }, (_, i) => dm({ mid: `m${i}`, actorId: `a${i}` })));
+  await minutes(f, 24 * 60 + 2);
+  const left = f.events().filter((event) => event.pending_cipher);
+  for (const row of left) assert.equal((await f.cipher.open(OWNER, noahSnsEventAad('instagram', 'acct1', row.event_key), row.pending_cipher)).held.trimmed, true);
+  assert.ok(f.events().some((event) => event.skip_reason === 'expired'));
+});
+
+void test('A の許可の待ちが 200 件ある間も、B の出来事と A の新しい出来事は次の合図で見る。許可の後、A の全部が 1 回ずつ返る', async (t) => {
+  let approved = false; const seen = new Set();
+  const trust = { request: async (owner, input) => { seen.add(input.actionKey); return owner === OWNER ? { decision: 'ask', request: { id: input.actionKey, state: approved ? 'approved' : 'waiting' } } : { decision: 'trust' }; }, consume: async () => true };
+  const { f, state, of, askB, fillA } = await twoOwners(t, { trust });
+  state.limited = false;
+  await fillA(200);
+  for (let i = 0; i < 40; i += 1) assert.ok(await askB(`b${i}`), `${i} 分目`);
+  assert.equal(seen.size, 240, '待ちが多くても、A の全部の許可を聞いている');
+  await queue(f, 'acct1', OWNER, [comment({ id: 'new', actorId: 'new', text: '料金' })]);
+  await minutes(f, 1);
+  assert.equal(seen.size, 241);
+  approved = true;
+  await minutes(f, 30);
+  assert.equal(of('acct1').length, 201);
+  assert.equal(new Set(of('acct1')).size, 201);
+});
+
+void test('ほかの人が一度に 300 件受けた時も、後から来た B の出来事は次の合図で返る', async (t) => {
+  const { state, askB, fillA } = await twoOwners(t);
+  state.limited = false;
+  await fillA(300);
+  assert.ok(await askB('b'));
+});
+
+// ---- 止めた時点で待っていた分は、また動かしても送らない
+void test('外す・全部を止める・送信を止める・ルールを止める、の後にすぐ戻しても、前の待ちへの送信が 0 件で、本文も消える', async (t) => {
+  const current = async (f) => (await f.store.listRules(OWNER))[0];
+  const setRule = async (f, patch) => { const rule = await current(f); return f.store.setRuleState(OWNER, rule.id, rule.revision, patch); };
+  const again = {
+    disconnect: async (f) => { await f.store.disconnect(OWNER, 'instagram', 'acct1'); f.advance(1); await f.connect(); await f.rule(); },
+    all: async (f) => { await f.store.setSendingAll(OWNER, 'off'); await f.store.setSendingAll(OWNER, 'on'); },
+    account: async (f) => { await f.store.updateAccount(OWNER, 'instagram', 'acct1', { sending: 'off' }); await f.store.updateAccount(OWNER, 'instagram', 'acct1', { sending: 'on' }); },
+    rule: async (f) => { await setRule(f, { state: 'paused', pauseReason: 'owner' }); f.advance(1); await setRule(f, { state: 'approved', pauseReason: null }); },
+  };
+  for (const [name, stopAndStart] of Object.entries(again)) {
+    const f = snsFixture(t);
+    f.fake.adapter.capabilities.pollEveryMs = null;
+    await f.connect(); await f.rule();
+    f.fake.results.push({ ok: true, externalId: 'first' }, busy);
+    await f.engine.receive('instagram', crowd(8)); // 1 件返り、4 件は上限の待ち、3 件はまだ試していない。
+    const before = sends(f);
+    f.advance(1);
+    await stopAndStart(f);
+    assert.equal(await f.store.waitingPeople(OWNER), 0, name);
+    await minutes(f, 30);
+    assert.equal(sends(f), before, name);
+    assert.ok(f.events().every((event) => event.status !== 'received' && event.pending_cipher === null), name);
+    assert.equal(f.events().filter((event) => event.skip_reason === 'account-off').length, name === 'rule' ? 4 : 7, name);
+    await f.engine.receive('instagram', [comment({ id: 'after', actorId: 'after', text: '料金' })]);
+    assert.equal(targets(f).at(-1), 'after', `${name}: また動かした後に来た人には返る`);
+  }
+});
+
+void test('止めている間に来て、まだ見ていない出来事も、また動かした後に送らない', async (t) => {
+  const f = snsFixture(t);
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  await f.connect(); await f.rule();
+  await f.store.setSendingAll(OWNER, 'off');
+  await f.engine.receive('instagram', crowd(8));
+  await f.store.setSendingAll(OWNER, 'on');
+  await minutes(f, 3);
+  assert.equal(sends(f), 0);
+});
+
+void test('つなぎ直す前に受けた行が残っていても、本体が送らない', async (t) => {
+  const f = snsFixture(t);
+  await f.connect(); await f.rule();
+  const id = await store(f, comment(), '90000000-0000-4000-8000-000000000009');
+  f.advance(1);
+  f.sql.prepare('UPDATE noah_sns_accounts SET created_at = ?').run(f.time());
+  await f.engine.process(id);
+  assert.deepEqual([sends(f), f.events()[0].skip_reason], [0, 'account-off']);
+});
+
+void test('送っている間に止めてすぐ戻し、その送信が上限で断られた時は、待たせずに終える。先に出た公開の返事の記録は残る', async (t) => {
+  for (const [spec, results, status] of [[fixedSpec(), [busy], 'skipped'], [fixedSpec({ action: 'reply+dm', writing: { ...fixedSpec().writing, dmTexts: ['受け取りました。'] } }), [{ ok: true, externalId: 'reply-1' }, busy], 'sent']]) {
+    let calls = 0;
+    const f = snsFixture(t, { adapterOver: { send: async () => {
+      calls += 1;
+      const result = results[calls - 1];
+      if (result === busy) { await f.store.setSendingAll(OWNER, 'off'); await f.store.setSendingAll(OWNER, 'on'); }
+      return result;
+    } } });
+    f.fake.adapter.capabilities.pollEveryMs = null;
+    await f.connect(); await f.rule(spec);
+    await f.engine.receive('instagram', [comment()]);
+    await minutes(f, 20);
+    const [event] = f.events();
+    assert.deepEqual([calls, event.status, event.pending_cipher], [results.length, status, null]);
+    assert.equal(event.reply_external_id, status === 'sent' ? 'reply-1' : null);
+  }
+});
+
+void test('動いているルールの期限を続けても（renew）、待っている分は消えない。revision の違う操作でも消えない', async (t) => {
+  const f = snsFixture(t);
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  await f.connect(); const rule = await f.rule();
+  f.fake.results.push(busy);
+  await f.engine.receive('instagram', crowd(3));
+  f.advance(1000);
+  const { startedAt, ...approval } = rule.approval;
+  assert.ok(startedAt > 0);
+  const renewed = await f.store.setRuleState(OWNER, rule.id, rule.revision, { state: 'approved', pauseReason: null, approval: { ...approval, approvedAt: f.time() } });
+  assert.equal(renewed.approval.startedAt, startedAt);
+  await assert.rejects(f.store.setRuleState(OWNER, rule.id, rule.revision, { state: 'paused' }), (e) => e.status === 409);
+  await assert.rejects(f.store.updateAccount(OWNER, 'instagram', 'acct1', { sending: 'off' }, 99), (e) => e.status === 409);
+  await minutes(f, 20);
+  assert.deepEqual(targets(f).slice(1), ['p000', 'p001', 'p002']);
+});
+
+// ---- 断りの見分け
+void test('「対応できません」を含む普通の返事は送られる。断りだけの文は、送らず、引き継がず、本人に知らせる', async (t) => {
+  const run = async (text) => {
+    let next = 0; const told = [];
+    const f = snsFixture(t, { generate: async () => text, engineDeps: { generateNext: async () => { next += 1; return modelText; }, tellSilent: async (input) => { told.push(input); } } });
+    await f.connect(); const rule = await f.rule(silentSpec);
+    await f.engine.receive('instagram', [dm()]);
+    return { sent: sends(f), next, told, rule, reason: f.events()[0].skip_reason };
+  };
+  for (const text of ['日曜の配達には対応できません。月曜以降にお届けします。', '日曜の配達には対応できません。', '申し訳ありませんが、その件にはお答えできません。持ち主が後でお返事します。',
+    '在庫の数は分からないので、今はお答えできません。', 'Sorry, I can’t help with Sunday deliveries, but Monday works.']) {
+    const { sent, next, told } = await run(text);
+    assert.deepEqual([sent, next, told.length], [1, 0, 0], text);
+  }
+  for (const text of ['対応できません。', '申し訳ございません。お手伝いできません。', '申し訳ありませんが、そのご依頼には対応いたしかねます。', 'ご質問にはお答えすることができません', 'I cannot assist with that request.', 'Sorry, but I can\'t comply.']) {
+    const { sent, next, told, rule, reason } = await run(text);
+    assert.deepEqual([sent, next, reason], [0, 0, 'model-refused'], text);
+    assert.deepEqual(told, [{ ownerId: OWNER, provider: 'instagram', ruleId: rule.id, day: '2026-12-11' }], text);
+  }
+});

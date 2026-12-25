@@ -203,6 +203,29 @@ void test('一言にある言葉・返す文・時間帯を、それぞれの欄
   assert.deepEqual(draft('LINE で営業時間の外、19時半から10時に返して').gaps, ['hours']);
 });
 
+void test('一言の返す文は、下書きのどこかの欄に、本人が書いた字のまま入る', () => {
+  const said = '承りました！　①番の席です㊗️ﾖﾛｼｸ〜';
+  for (const [wish, provider, field] of [
+    [`インスタで「詳しく」とコメントされたら「${said}」と返して https://shop.example.org/c も送って`, 'instagram', 'dmTexts'],
+    [`インスタで「席」とコメントされたら「${said}」と返して`, 'instagram', 'replyTexts'],
+    [`インスタで営業時間を聞かれたら「${said}」と返して`, 'instagram', 'replyTexts'],
+    [`ＬＩＮＥ㈱で、か\u3099く「予約」と送られたら「${said}」と返して`, 'line', 'dmTexts'],
+    [`LINE で夜の DM に「${said}」と返して`, 'line', 'dmTexts'],
+    [`メールが届いたら「${said}」と返して`, 'mail', 'replyTexts'],
+    [`X で「カタログ」と返信した人に「${said}」と返して、リンク https://shop.example.org/c も送って`, 'x', 'replyTexts'],
+    [`Threads で呼ばれたら「${said}」と返して`, 'threads', 'replyTexts'],
+  ]) {
+    const { spec } = noahSnsWishDraft(noahSnsWishPlan(wish, views, [provider]).choices[0].card, view(provider), wish);
+    assert.ok(spec.writing[field].some((text) => text.includes(said)), wish);
+    const checked = validateNoahSnsRule(spec, adapters[provider]);
+    assert.equal(checked.ok, true, `${wish}: ${checked.message}`);
+  }
+  // DM を送った事を伝える文は、DM ではなく、コメントへの返事に入れる。
+  const told = noahSnsWishDraft('link-dm', view('instagram'), 'インスタで「詳しく」とコメントされたら「DM を送りました」と返して https://shop.example.org/c を送って').spec.writing;
+  assert.deepEqual(told.replyTexts, ['DM を送りました']);
+  assert.match(told.dmTexts[0], /https:\/\/shop\.example\.org\/c/u);
+});
+
 void test('決められない欄が 1 つの時だけ、その 1 つを聞く。2 つ以上なら、下書きを開かない', () => {
   const wish = 'X で「カタログ」と返信した人にリンクを返したい', plan = noahSnsWishPlan(wish, views, ['x']);
   assert.deepEqual(noahSnsWishNext(plan, views, wish), { kind: 'answer', missing: ['link'] });

@@ -4,6 +4,7 @@
  * ルールと承認の更新は revision を比べる（違えば 409）。トークンの暗号の中身は、ここで開かない（本体が開く）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_SNS_LIMITS } from './noah-sns-core.ts';
 import type { NoahSnsAccount, NoahSnsApproval, NoahSnsProvider, NoahSnsRule, NoahSnsRuleSpec, NoahSnsRuleState, NoahSnsEventKind } from './noah-sns-core.ts';
 
 export class NoahSnsUnavailable extends NoahAgentError {
@@ -24,6 +25,13 @@ const CLAIM_MS = 5 * 60_000;
 /** 上限に当たって、消さずに待たせている理由（待ちの行は status が received のまま、skip_reason に理由を持つ）。 */
 export type NoahSnsHoldReason = 'daily' | 'quota' | 'budget' | 'trust-wait';
 const LIMIT_HOLDS = "('daily', 'quota', 'budget')";
+/**
+ * 本人が止めた（全部を止める・ルールを止める・外す）時に、待っていた行を終わりにする。暗号で置いた本文も消す。
+ * 行は記録に残す。もう公開の返事を送れた行は「送った」のまま、残りを送らなかった理由を残す（本体の finish と同じ）。最初の ? は、終えた時刻。
+ */
+const END_WAITING = `UPDATE noah_sns_events SET status = CASE WHEN reply_external_id IS NULL THEN 'skipped' ELSE 'sent' END,
+  skip_reason = CASE WHEN reply_external_id IS NULL THEN 'account-off' END, error_code = CASE WHEN reply_external_id IS NULL THEN error_code ELSE 'account-off' END,
+  processed_at = ?, pending_cipher = NULL WHERE status = 'received'`;
 /** 記録の 1 件。受け取った文（他の人の本文）は持たない。 */
 export type NoahSnsEventRecord = {
   id: string; ownerId: string; provider: NoahSnsProvider; accountId: string; eventKey: string; kind: NoahSnsEventKind;
@@ -78,6 +86,18 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
   const clock = deps.now ?? Date.now;
   const db = () => { if (!deps.db) throw new NoahSnsUnavailable(); return deps.db; };
   const readDb = () => deps.db ?? null;
+  /** ルールを変える文と、動いていないルールの待ちを終える文を、続けて 1 つにまとめて流す。変えられなければ（revision の違いなど）false。 */
+  const changeRule = async (id: string, change: (d: D1Database) => D1PreparedStatement) => {
+    const d = db();
+    const [changed] = await d.batch([change(d),
+      d.prepare(`${END_WAITING} AND rule_id = ? AND NOT EXISTS (SELECT 1 FROM noah_sns_rules r WHERE r.id = ? AND r.state = 'approved')`).bind(clock(), id, id)]);
+    return (changed?.meta?.changes ?? 0) > 0;
+  };
+  /** 送信の on・off を変えるアカウントの、待っていた行を終える文（変える前に流す）。 */
+  const endSwitched = (d: D1Database, sending: 'on' | 'off', ownerId: string, one?: { provider: string; accountId: string; revision?: number }) =>
+    d.prepare(`${END_WAITING} AND owner_id = ?${one ? ' AND provider = ? AND account_id = ?' : ''} AND EXISTS (SELECT 1 FROM noah_sns_accounts a
+      WHERE a.owner_id = noah_sns_events.owner_id AND a.provider = noah_sns_events.provider AND a.account_id = noah_sns_events.account_id AND a.status <> 'revoked' AND a.sending <> ?${one?.revision ? ' AND a.revision = ?' : ''})`)
+      .bind(clock(), ownerId, ...(one ? [one.provider, one.accountId] : []), sending, ...(one?.revision ? [one.revision] : []));
   const api = {
     /** 表と D1 があるか（無ければ画面は「準備中」）。 */
     async available(): Promise<boolean> {
@@ -133,23 +153,35 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
         if (!sets.length) return false;
         const touchesUser = patch.sending !== undefined || patch.selfTest !== undefined;
         if (touchesUser) sets.push('revision = revision + 1');
-        const result = await db().prepare(`UPDATE noah_sns_accounts SET ${sets.join(', ')} WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'${revision ? ' AND revision = ?' : ''}`)
-          .bind(...args, ownerId, provider, accountId, ...(revision ? [revision] : [])).run();
-        if (revision && !result.meta.changes) throw conflict();
-        return result.meta.changes > 0;
+        const d = db();
+        const update = d.prepare(`UPDATE noah_sns_accounts SET ${sets.join(', ')} WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'${revision ? ' AND revision = ?' : ''}`)
+          .bind(...args, ownerId, provider, accountId, ...(revision ? [revision] : []));
+        const results = await d.batch([...(patch.sending ? [endSwitched(d, patch.sending, ownerId, { provider, accountId, revision })] : []), update]);
+        const changes = results.at(-1)?.meta?.changes ?? 0;
+        if (revision && !changes) throw conflict();
+        return changes > 0;
       });
     },
-    /** 全部を止める（本人のすべてのアカウントの送信を止める）。また動かす時は on。 */
+    /**
+     * 全部を止める（本人のすべてのアカウントの送信を止める）。また動かす時は on。
+     * 止めた時に待っていた分と、止めている間に来た分は、どちらも終わりにする（また動かしても送らない）。
+     */
     async setSendingAll(ownerId: string, sending: 'on' | 'off'): Promise<number> {
-      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET sending = ?, revision = revision + 1 WHERE owner_id = ? AND status <> 'revoked' AND sending <> ?`).bind(sending, ownerId, sending).run()).meta.changes);
+      return write(async () => {
+        const d = db();
+        const [, changed] = await d.batch([endSwitched(d, sending, ownerId),
+          d.prepare(`UPDATE noah_sns_accounts SET sending = ?, revision = revision + 1 WHERE owner_id = ? AND status <> 'revoked' AND sending <> ?`).bind(sending, ownerId, sending)]);
+        return changed?.meta?.changes ?? 0;
+      });
     },
-    /** 外す: トークンを消し、そのアカウントのルールを全部 stopped にする（承認も消す）。 */
+    /** 外す: トークンを消し、そのアカウントのルールを全部 stopped にし（承認も消す）、待っていた行を終わりにする。 */
     async disconnect(ownerId: string, provider: string, accountId: string): Promise<boolean> {
       return write(async () => {
         const d = db(), now = clock();
         const [account] = await d.batch([
           d.prepare(`UPDATE noah_sns_accounts SET status = 'revoked', token_cipher = NULL, token_expires_at = NULL, sending = 'off', revision = revision + 1 WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'`).bind(ownerId, provider, accountId),
           d.prepare(`UPDATE noah_sns_rules SET state = 'stopped', approval_json = NULL, pause_reason = 'disconnected', updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND provider = ? AND account_id = ? AND state <> 'stopped'`).bind(now, ownerId, provider, accountId),
+          d.prepare(`${END_WAITING} AND owner_id = ? AND provider = ? AND account_id = ?`).bind(now, ownerId, provider, accountId),
         ]);
         return (account?.meta?.changes ?? 0) > 0;
       });
@@ -215,32 +247,37 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
     /** 直す: 下書きに戻り、承認が消える。 */
     async editRule(ownerId: string, id: string, revision: number, input: { provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; snapshotSha256: string }): Promise<NoahSnsRule> {
       return write(async () => {
-        const result = await db().prepare(`UPDATE noah_sns_rules SET provider = ?, account_id = ?, spec_json = ?, snapshot_sha256 = ?, state = 'draft', approval_json = NULL, pause_reason = NULL, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ?`)
-          .bind(input.provider, input.accountId, JSON.stringify(input.spec), input.snapshotSha256, clock(), ownerId, id, revision).run();
-        if (!result.meta.changes) throw conflict();
+        const changed = await changeRule(id, (d) => d.prepare(`UPDATE noah_sns_rules SET provider = ?, account_id = ?, spec_json = ?, snapshot_sha256 = ?, state = 'draft', approval_json = NULL, pause_reason = NULL, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ?`)
+          .bind(input.provider, input.accountId, JSON.stringify(input.spec), input.snapshotSha256, clock(), ownerId, id, revision));
+        if (!changed) throw conflict();
         return (await api.rule(ownerId, id))!;
       });
     },
-    /** 状態と承認を変える（approve・pause・resume・stop・renew）。 */
+    /**
+     * 状態と承認を変える（approve・pause・resume・stop・renew）。止めた時は、そのルールの待ちを終わりにする。
+     * 動いていない所から動かした時は、承認に startedAt を書く（本体は、それより前に受けた物を送らない）。続ける（renew）時は、前の時刻のまま。
+     */
     async setRuleState(ownerId: string, id: string, revision: number, patch: { state: NoahSnsRuleState; approval?: NoahSnsApproval | null; pauseReason?: string | null }): Promise<NoahSnsRule> {
       return write(async () => {
         const sets = ['state = ?', 'updated_at = ?', 'revision = revision + 1'], args: unknown[] = [patch.state, clock()];
-        if (patch.approval !== undefined) { sets.push('approval_json = ?'); args.push(patch.approval ? JSON.stringify(patch.approval) : null); }
+        const approval = patch.approval ? JSON.stringify(patch.approval) : null;
+        if (patch.state === 'approved') {
+          sets.push(`approval_json = json_set(${patch.approval === undefined ? 'approval_json' : '?'}, '$.startedAt', CASE WHEN state = 'approved' THEN coalesce(json_extract(approval_json, '$.startedAt'), 0) ELSE ? END)`);
+          args.push(...(patch.approval === undefined ? [] : [approval]), clock());
+        } else if (patch.approval !== undefined) { sets.push('approval_json = ?'); args.push(approval); }
         if (patch.pauseReason !== undefined) { sets.push('pause_reason = ?'); args.push(patch.pauseReason); }
-        const result = await db().prepare(`UPDATE noah_sns_rules SET ${sets.join(', ')} WHERE owner_id = ? AND id = ? AND revision = ?`).bind(...args, ownerId, id, revision).run();
-        if (!result.meta.changes) throw conflict();
+        if (!await changeRule(id, (d) => d.prepare(`UPDATE noah_sns_rules SET ${sets.join(', ')} WHERE owner_id = ? AND id = ? AND revision = ?`).bind(...args, ownerId, id, revision))) throw conflict();
         return (await api.rule(ownerId, id))!;
       });
     },
     async deleteRule(ownerId: string, id: string, revision: number): Promise<void> {
       return write(async () => {
-        const result = await db().prepare('DELETE FROM noah_sns_rules WHERE owner_id = ? AND id = ? AND revision = ?').bind(ownerId, id, revision).run();
-        if (!result.meta.changes) throw conflict();
+        if (!await changeRule(id, (d) => d.prepare('DELETE FROM noah_sns_rules WHERE owner_id = ? AND id = ? AND revision = ?').bind(ownerId, id, revision))) throw conflict();
       });
     },
     /** 本体が止める（同じ失敗が続いた・期限が過ぎた）。本人の revision を比べず、今の状態が approved の時だけ変える。 */
     async systemSetRule(id: string, state: 'paused' | 'expired', reason: string): Promise<boolean> {
-      return write(async () => (await db().prepare(`UPDATE noah_sns_rules SET state = ?, pause_reason = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND state = 'approved'`).bind(state, reason.slice(0, 80), clock(), id).run()).meta.changes > 0);
+      return write(() => changeRule(id, (d) => d.prepare(`UPDATE noah_sns_rules SET state = ?, pause_reason = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND state = 'approved'`).bind(state, reason.slice(0, 80), clock(), id)));
     },
     async bumpSent(id: string): Promise<void> {
       await write(async () => db().prepare('UPDATE noah_sns_rules SET sent_count = sent_count + 1 WHERE id = ?').bind(id).run());
@@ -296,10 +333,24 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
     /**
      * 待たせる（上限に当たった・本人の許可を待つ）。送っていない分を残し、retryAt を過ぎたら、受けた順に取り直せる。
      * claimed_at に次の時刻を入れるので、それまでは claimEvent も dueEvents も取らない。
+     * 処理の間に、本人がルールを止めた・送信を止めた・外した時（revision が違う時）は、待たせずに false を返す。
      */
-    async holdEvent(id: string, patch: { reason: NoahSnsHoldReason; ruleId: string; retryAt: number; pendingCipher: string; sentReplyText?: string | null; replyExternalId?: string | null }): Promise<void> {
-      await write(async () => db().prepare(`UPDATE noah_sns_events SET status = 'received', processed_at = NULL, rule_id = ?, skip_reason = ?, claimed_at = ?, pending_cipher = ?, sent_reply_text = ?, reply_external_id = ? WHERE id = ? AND status IN ('received', 'sending')`)
-        .bind(patch.ruleId, patch.reason, patch.retryAt - CLAIM_MS, patch.pendingCipher, patch.sentReplyText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, id).run());
+    async holdEvent(id: string, patch: { reason: NoahSnsHoldReason; ruleId: string; ruleRevision: number; accountRevision: number; retryAt: number; pendingCipher: string; sentReplyText?: string | null; replyExternalId?: string | null }): Promise<boolean> {
+      return write(async () => (await db().prepare(`UPDATE noah_sns_events SET status = 'received', processed_at = NULL, rule_id = ?, skip_reason = ?, claimed_at = ?, pending_cipher = ?, sent_reply_text = ?, reply_external_id = ? WHERE id = ? AND status IN ('received', 'sending')
+          AND EXISTS (SELECT 1 FROM noah_sns_rules r WHERE r.id = ? AND r.revision = ?)
+          AND EXISTS (SELECT 1 FROM noah_sns_accounts a WHERE a.owner_id = noah_sns_events.owner_id AND a.provider = noah_sns_events.provider AND a.account_id = noah_sns_events.account_id AND a.revision = ?)`)
+        .bind(patch.ruleId, patch.reason, patch.retryAt - CLAIM_MS, patch.pendingCipher, patch.sentReplyText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, id, patch.ruleId, patch.ruleRevision, patch.accountRevision).run()).meta.changes > 0);
+    },
+    /**
+     * 外の会社の上限が続いている間、同じアカウントの上限の待ちを、1 つの文でまとめて先へ延ばす（1 件ずつ見に行かない）。
+     * 受けた文を外せていないかもしれない行は、受けてから 24 時間より先へは延ばさない（その時刻に本体が見て、終えるか、外して待たせる）。
+     * 24 時間より先の時刻を持つ行は、もう文を外してある（本体が、外せない物の時刻を 24 時間までにしている）。
+     */
+    async deferLimited(provider: string, accountId: string, retryAt: number): Promise<number> {
+      const next = retryAt - CLAIM_MS, textFor = NOAH_SNS_LIMITS.pendingTtlMs - CLAIM_MS;
+      return write(async () => (await db().prepare(`UPDATE noah_sns_events SET claimed_at = CASE WHEN claimed_at > received_at + ? THEN ? ELSE min(?, received_at + ?) END
+        WHERE provider = ? AND account_id = ? AND status = 'received' AND skip_reason IN ('quota', 'budget') AND claimed_at < ? AND claimed_at <> received_at + ?`)
+        .bind(textFor, next, next, textFor, provider, accountId, next, textFor).run()).meta.changes);
     },
     /** そのアカウントが、外の会社の上限で待っている間の、次に試す時刻。待っていなければ null。 */
     async limitedUntil(provider: string, accountId: string): Promise<{ at: number; reason: 'quota' | 'budget' } | null> {
@@ -315,9 +366,18 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       const d = readDb(); if (!d) return 0;
       return read(async () => Number((await d.prepare(`SELECT count(*) AS total FROM (SELECT DISTINCT provider, account_id, actor_id FROM noah_sns_events WHERE owner_id = ? AND status = 'received' AND skip_reason IN ${LIMIT_HOLDS})`).bind(ownerId).first<{ total: number }>())?.total ?? 0), 0);
     },
+    /**
+     * 合図で処理する物。アカウントごとに 1 件ずつ順番に取る（1 人の待ちが、ほかの人の返事を止めない）。同じ順番の中では、まだ試していない物が先。
+     * アカウントの中は、受けた順。許可の待ち（と、途中で止まった物）は別の列にして、次に見る時刻の順に回す（待ちが多くても、全部を見に行ける）。
+     */
     async dueEvents(receivedBefore: number, limit: number): Promise<string[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT id FROM noah_sns_events WHERE status = 'received' AND received_at <= ? AND (claimed_at IS NULL OR claimed_at <= ?) ORDER BY received_at, id LIMIT ?`).bind(receivedBefore, clock() - CLAIM_MS, limit))).map((row) => str(row.id)), []);
+      return read(async () => (await all(d.prepare(`WITH due AS (
+          SELECT id, provider, account_id, received_at, skip_reason IS NOT NULL AS tried, coalesce(skip_reason IN ('trust-wait', 'retry'), 0) AS asking,
+            CASE WHEN skip_reason IN ('trust-wait', 'retry') THEN claimed_at ELSE received_at END AS place
+          FROM noah_sns_events WHERE status = 'received' AND received_at <= ? AND (claimed_at IS NULL OR claimed_at <= ?))
+        SELECT id FROM (SELECT *, row_number() OVER (PARTITION BY provider, account_id, asking ORDER BY place, received_at, id) AS turn FROM due)
+        ORDER BY turn, asking, tried, received_at, id LIMIT ?`).bind(receivedBefore, clock() - CLAIM_MS, limit))).map((row) => str(row.id)), []);
     },
     /**
      * 24 時間たった、処理の前の出来事の本文を消す（その出来事は「飛ばした（期限）」にする）。
