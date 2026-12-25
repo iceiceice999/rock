@@ -103,8 +103,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 音声メモ（13:38「設計だけ無検閲のやつ多分入れた。でも"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/362-eve-design-seat-trial.md",
+      "status": "code",
+      "evidence": "scripts/eve-design-trial.mjs",
       "id": "2026-12-25-eve-1044ce"
     },
     {

@@ -198,4 +198,10 @@ node scripts/eve-design-trial.mjs aggregate --out ~/eve-design-trial-20261225 --
 
 ## 確かめた記録
 
-（実装した人が、試験の結果と、動かした命令を書く）
+2026-12-25（実装: Opus。Linux・Node 22.24.0。モデルは全部、偽の応答）
+
+- `node --experimental-strip-types --test tests/eve-design-trial.test.mjs tests/eve-crew.test.mjs`: 23 件中 23 件が通った（新しい試験 15、前からの試験 8）。
+- `npm run typecheck`: メモリの既定の上限では、途中で止まった（この票の変更の前から同じ）。`NODE_OPTIONS=--max-old-space-size=6000` を付けると、誤り 0。
+- `npm run lint:product`: そのままでは、メモリ不足で途中で止まった（この票の変更の前から同じ）。`GOMAXPROCS=1 GOGC=25 GOMEMLIMIT=5GiB` を付けると、誤り 0。
+- `npm run map:check` と `npm run repository:check`: 通った。新しい 3 つのファイルは、今ある `eve` の決まりに入る。`data/repo-areas.json` は変えていない。
+- 本物のモデルでは、まだ動かしていない。上の「Mac での確かめ」が残っている。

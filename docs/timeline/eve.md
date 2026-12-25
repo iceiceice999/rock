@@ -8,7 +8,7 @@
 
 ◐ 2026-12-25 13:38　**広報は X の公式の口で出す。本数と費用の上限はコード**　— 投稿 1 本 0.015 ドル。URL は入れない。公式の口を通さない出し方は作らない。設定は閉じたまま。　〔設計書だけ: `codex/tasks/363-eve-publicity-x.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-◐ 2026-12-25 13:38　**設計の席を無検閲にするかは、比べてから決める**　— 同じ目標を役割表ごとに設計させ、機械の検査と、作者を隠した人の採点で比べる。　〔設計書だけ: `codex/tasks/362-eve-design-seat-trial.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
+● 2026-12-25 13:38　**設計の席を無検閲にするかは、比べてから決める**　— 同じ目標を役割表ごとに設計させ、機械の検査と、作者を隠した人の採点で比べる。　〔コードあり: `scripts/eve-design-trial.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
 ◐ 2026-12-25 13:38　**会社の18の役を、席・コード・Jev・本人に分ける**　— モデルに持たせるのは、考える・書く・案を出す事だけ。起きる・数える・売り場の決まり・合否・お金は持たせない。表は Claude の案で、本人の確認待ち。　〔設計書だけ: `docs/noah/eve-company-roles-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
 │<br>
