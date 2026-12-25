@@ -65,7 +65,8 @@ void test('every firmware source belongs to exactly one listed function, and eve
   const base = named('土台（機能ではない）'), waiting = named('準備中（本体にまだ入れていない）');
   const listed = [...rows.flatMap((row) => codes(row[4])), ...base, ...waiting];
   assert.equal(new Set(listed).size, listed.length, 'a source is listed twice');
-  assert.deepEqual(listed.toSorted(), readdirSync(new URL('src/', LITE)).toSorted());
+  const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  assert.deepEqual(listed.toSorted(byName), readdirSync(new URL('src/', LITE)).toSorted(byName));
   // 準備中の物は、本体のどのファイルからも読み込まれない（電波を出さない）。
   for (const name of readdirSync(new URL('src/', LITE))) {
     if (waiting.includes(name)) continue;
@@ -101,7 +102,7 @@ void test('the seven original partitions stay, and device settings use only the 
 });
 
 const compiler = ['c++', 'g++', 'clang++'].find((name) => spawnSync(name, ['--version']).status === 0);
-for (const [name, flags] of [['work', ['-Itests', '-lz']], ['meet', []]]) {
+for (const { name, flags } of [{ name: 'work', flags: ['-Itests', '-lz'] }, { name: 'meet', flags: [] }]) {
   void test(`firmware host test: ${name}`, { skip: compiler ? false : 'no C++ compiler' }, (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'noah-lite-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
