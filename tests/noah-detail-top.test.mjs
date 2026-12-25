@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  NOAH_DETAIL_TOP_DEFAULT, NOAH_DETAIL_TOP_SAMPLES, noahClip, noahDetailComments, noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailStanding,
+  NOAH_DETAIL_TOP_DEFAULT, NOAH_DETAIL_TOP_SAMPLES, noahClip, noahDetailComments, noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailQuality, noahDetailStanding,
   noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahGlanceNews, noahGlanceOutlook, noahGlanceShown, noahJstMonth, noahSparkPath,
 } from '../lib/noah-detail-top.ts';
 import { NOAH_MARKET_PHASE_ERROR, noahMarketOrderAllowed, noahMarketPhase } from '../lib/noah-market-phase.ts';
@@ -175,4 +175,17 @@ void test('R-noah-detail-03: a stopped Agent or a notice older than 24 hours is 
   const day = 24 * 3_600_000;
   assert.equal(standing([notice({ createdAt: NOW - day })])?.at, NOW - day);
   assert.equal(standing([notice({ createdAt: NOW - day - 1 })]), null);
+});
+
+void test('R-noah-detail-13: quality words come only from the handshake record; no record, an unknown level or a blocked Agent gives none, and there is no score', () => {
+  assert.deepEqual(noahDetailQuality({ level: 1, badge: 'unverified' }), ['responded']);
+  assert.deepEqual(noahDetailQuality({ level: 2, badge: 'one_click' }), ['responded', 'returned']);
+  assert.deepEqual(noahDetailQuality({ level: 2 }), ['responded', 'returned']);
+  for (const [index, level] of [0, undefined, null, '1', '2', 3, -1, 1.5, Number.NaN, Infinity, true, [2], { level: 2 }].entries()) assert.deepEqual(noahDetailQuality({ level, badge: 'one_click' }), [], `case ${index}`);
+  for (const level of [0, 1, 2]) assert.deepEqual(noahDetailQuality({ level, badge: 'blocked' }), []);
+  assert.deepEqual(noahDetailQuality({}), []);
+  // 返すのは、決まった 2 つの言葉の名前だけ（数や点は返さない）。
+  for (const word of noahDetailQuality({ level: 2 })) assert.match(word, /^(?:responded|returned)$/u);
+  // 既定の見本は、この作業で変えていない。
+  assert.equal(NOAH_DETAIL_TOP_DEFAULT, 'a');
 });

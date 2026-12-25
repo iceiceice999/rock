@@ -6,6 +6,7 @@ import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import type { NoahProjectDetail } from '@/lib/noah-project-view';
 import type { NoahReadyDetailData } from './noah-ready-detail';
 import NoahConnectButton from './noah-connect-button';
+import NoahDetailDelivery, { noahAgentDelivery } from './noah-detail-delivery';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-engineering-eve.module.css';
 
@@ -16,7 +17,7 @@ async function read<T>(path: string, id: string, signal: AbortSignal): Promise<T
 }
 
 function Candidate({ card, owner, select }: { card: NoahAgentCard; owner: string; select: (value: TimelineModel) => void }) {
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
   const [detail, setDetail] = useState<NoahReadyDetailData>();
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -43,6 +44,8 @@ function Candidate({ card, owner, select }: { card: NoahAgentCard; owner: string
   const live = detail?.connection;
   return <div aria-live="polite">
     {detail && <p data-eye-lock="destination">{[detail.name !== card.name && detail.name, detail.host].filter(Boolean).join(' · ')}</p>}
+    {/* つなぐ前に、何がどこに届くかを 1 行ずつ出す（R-noah-detail-04）。文は、その Agent の詳細と同じ式から読む。 */}
+    {detail?.listed && live?.state !== 'connected' && <NoahDetailDelivery compact here={false} info={noahAgentDelivery(detail, { locale, t })} />}
     {!detail ? t(notice || '接続先を確認中…') : live?.state === 'connected' ?
       <button type="button" onClick={() => select({ connectionId: live.id })}>{t('この接続を使う')}</button> :
       <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn ownerScope={owner} connection={live ?? null} askAs="none"

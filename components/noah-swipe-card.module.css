@@ -85,5 +85,15 @@
 }
 .card[data-noah-swipe-fill] .provider { flex-shrink: 0; margin-block: 8px 10px; }
 .card[data-noah-swipe-fill] .actions { flex-shrink: 0; }
-.destination { display: block; margin-block-start: 3px; color: var(--noah-theme-text, #242329); font-size: .875rem; }
-.card[data-noah-swipe-fill]:has(.destination) > a > span:first-child { max-height: min(48svh, 500px); }
+/* 係の顔の舞台は、空いた高さより大きくならない（下の「届くもの」「受け取る場所」と押す所に、重ならない）。 */
+.stage { grid-template-rows: minmax(0, 1fr); }
+@container (min-height: 150px) {
+  .stage > p { grid-template-rows: minmax(0, 1fr); min-height: 0; overflow: hidden; border-radius: 20px; }
+  .stage > p > span:first-child { min-height: 0; }
+}
+/* つなぐ前の「届くもの」「受け取る場所」（components/noah-detail-delivery.tsx の狭い形。1 行ずつ）。
+   全画面の 1 枚では、絵を少し低くして、押す所が画面の中に残るようにする。 */
+.provider:has(+ [data-noah-delivery]), .card[data-noah-swipe-fill] .provider:has(+ [data-noah-delivery]) { margin-block-end: 4px; }
+.card > [data-noah-delivery] { margin: 0 4px 12px; color: var(--noah-theme-text, #242329); }
+.card[data-noah-swipe-fill] > [data-noah-delivery] { flex-shrink: 0; margin-block: 0 10px; }
+.card[data-noah-swipe-fill]:has(> [data-noah-delivery]) > a > span:first-child { max-height: min(44svh, 480px); }
