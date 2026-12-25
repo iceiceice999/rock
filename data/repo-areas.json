@@ -701,6 +701,20 @@
           "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md", "docs/services/noah-dove.md", "docs/services/noah-proposal-scoring.md", "docs/services/noah-earn-venues.md"]
         },
         {
+          "id": "reward-lens",
+          "name": "Dove の選び方（稼ぎ方を見る組）",
+          "words": [
+            "reward-lens"
+          ],
+          "design": [
+            "docs/services/noah-reward-lens.md",
+            "codex/tasks/299-noah-reward-lens.md"
+          ],
+          "also": [
+            "Dove の選び方"
+          ]
+        },
+        {
           "id": "trust",
           "ownerRole": "DEV03",
           "name": "任せ方（種類ごとに、たずねる・知らせる・任せる。許可を待つ事）",
