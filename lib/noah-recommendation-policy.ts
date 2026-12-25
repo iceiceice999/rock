@@ -1,6 +1,7 @@
 export const noahRuntimePreferences = ['any', 'headless', 'local-model', 'codex'] as const;
 export type NoahRuntimePreference = typeof noahRuntimePreferences[number];
 export type NoahRecommendationSettings = { revision: number; historyEnabled: boolean; historySince: number; runtime: NoahRuntimePreference };
+/** Agent のおすすめの並びに使う、本人の側の材料。性別を、割り当ての条件にも並び順の材料にもしない。ここに性別の項目を足さない（R-philosophy-06）。 */
 export type NoahRecommendationContext = {
   enabled: boolean; fingerprint: string; interests: string[]; followed: string[]; hidden: string[];
   historyTags: string[]; runtime: NoahRuntimePreference;

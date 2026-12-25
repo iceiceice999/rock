@@ -22,6 +22,7 @@ export type EveEarnNeed = (typeof EVE_EARN_NEEDS)[number];
 export const EVE_EARN_NEED_LABELS: Readonly<Record<EveEarnNeed, string>> = {
   email: 'メール', phone: '電話番号', address: '住所', bank: '受取口座', identity: '本人確認書類',
 };
+/** 本人に合う仕事を選ぶ材料。性別を、割り当ての条件にも並び順の材料にもしない。ここに性別の項目を足さない（R-philosophy-06）。 */
 export type EveEarnFacts = {
   /** ok: 使ってよい。stopped: 登録情報はあるが、再利用に同意していないか、止めている。unknown: 本人を確かめられない（登録情報があるかどうかも分からない）。 */
   reuse: 'ok' | 'stopped' | 'unknown';

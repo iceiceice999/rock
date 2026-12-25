@@ -502,6 +502,7 @@ export function noahCardNumbers(evidence: NoahCardEvidence | null): { resultPerc
   return { resultPercent: percent(evidence.succeeded, evidence.asks), againPercent: percent(evidence.returned, evidence.firstUsers), seconds: evidence.medianSeconds };
 }
 
+/** 棚の並びの材料。性別を、割り当ての条件にも並び順の材料にもしない。ここに性別の項目を足さない（R-philosophy-06）。 */
 export type NoahShelfCardInput = {
   /** 載せると決まったカードだけを渡す（noahPackageListing が listed: true の物）。 */
   pkg: Pick<NoahPackage, 'id' | 'topic' | 'position'>;

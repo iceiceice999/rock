@@ -164,6 +164,7 @@ export function checkWorkConditions(posting: GigPosting, triage: GigTriage, offe
 // 3. 受注の前の空き容量
 // ---------------------------------------------------------------------------
 
+/** 人の確認を配る相手の空き。性別を、割り当ての条件にも並び順の材料にもしない。ここに性別の項目を足さない（R-philosophy-06）。 */
 export type WorkMemberCapacity = {
   /** 参加者の本人（owner-v1:…）。 */
   scope: string;

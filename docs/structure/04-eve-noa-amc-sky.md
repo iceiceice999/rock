@@ -556,6 +556,7 @@ sequenceDiagram
 3. 課金は Wallet の既存契約（earnings 天引き / 月額 / 都度）から選ぶ。新しい課金型を作らない。
 4. 合格条件が書けないサービスは作らない（Jev が評価できない）。
 5. 書式を満たしたら Codex task 1件 = 実装。
+6. 設計書を出す前に、[全体に効く原則](../precedents/principles.md)の問いに答える。
 
 ## 4. Sky の位置
 

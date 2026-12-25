@@ -688,6 +688,7 @@ export type JudgmentTask = {
   rateYen: number;
 };
 
+/** 仕事を配る相手。性別を、割り当ての条件にも並び順の材料にもしない。ここに性別の項目を足さない（R-philosophy-06）。 */
 export type DeskMember = {
   ref: string;
   /** 今回引き受けられる件数。 */
