@@ -67,6 +67,7 @@ export const NOAH_EVE_ONE_TAP_MESSAGES = {
   '作って試す': ['Build and test', '创建并测试', '만들고 시험', 'Crear y probar', 'الإنشاء والاختبار'],
   // 確かめた型の候補（W-eve-search-to-build-3）。「すぐ使える」「使う」の訳は、今ある物を使う。
   'つなげば使える': ['Usable once connected', '连接后即可使用', '연결하면 사용 가능', 'Listo al conectar', 'يصبح جاهزًا بعد الربط'],
+  '合わない時は、この Agent を作る': ['Not a match? Build this agent', '不合适时，创建这个 Agent', '맞지 않으면 이 Agent 만들기', 'Si no encaja, crear este agente', 'إن لم يكن مناسبًا، أنشئ هذا الوكيل'],
   'つなぐ物': ['To connect', '需要连接', '연결할 것', 'Para conectar', 'ما يجب ربطه'],
   'つないで作る': ['Connect and build', '连接并创建', '연결해서 만들기', 'Conectar y crear', 'اربط وأنشئ'],
   '確認済みの型を、いま使える部品で動かせます。': ['A verified design can run now with the parts available.', '已确认的型可以用现有部件立即运行。', '확인된 형을 지금 쓸 수 있는 부품으로 실행할 수 있습니다.', 'Un diseño verificado puede funcionar ya con las piezas disponibles.', 'يمكن تشغيل تصميم موثَّق الآن بالأجزاء المتاحة.'],

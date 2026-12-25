@@ -6,7 +6,7 @@ import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import { noahMakeSearchAnswer } from '@/lib/noah-make-on-miss';
-import { NOAH_MAKE_TYPES_PATH, NOAH_MAKE_TYPES_REUSE_MS, noahMakeEvidence, noahMakeTypeListRead, type NoahMakeTypeList } from '@/lib/noah-make-candidates';
+import { NOAH_MAKE_TYPES_PATH, noahMakeEvidence, noahMakeTypeListRead, noahMakeTypesReuse, type NoahMakeTypeList, type NoahMakeTypesKept } from '@/lib/noah-make-candidates';
 import { eveMakeHref, eveMakePress } from '@/lib/eve-make-handoff';
 import { useEveOneTap } from './eve-one-tap';
 import { useNoahLocale } from './noah-locale';
@@ -37,37 +37,55 @@ export function noahSearchHandOver(key: string, value: string) {
 
 /**
  * 確かめた型の一覧（W-eve-search-to-build-3）。検索の言葉を付けずに、まとめて読む（URL にも本文にも、言葉を載せない）。
- * 5 分（候補）は、同じ答えを使い回す。読めなかった時も、その間は読み直さない。読めない時は null（今の「待つ」が出る）。
+ * 5 分（候補）は、同じ答えを使い回す。使い回すのは、同じ本人の印（ownerScope）の時だけ。返事の本人が違う時は、使わず、残さない。
+ * 読めなかった時も、その間は読み直さない。ただし、本人を確かめられなかった時（401）は残さない（使い始めた後に、すぐ読めるように）。
+ * 読めない時は null（今の「待つ」が出る）。
  */
-let makeTypes: { at: number; list: NoahMakeTypeList | null; pending?: Promise<NoahMakeTypeList | null> } | null = null;
-function loadMakeTypes(): Promise<NoahMakeTypeList | null> {
+let makeTypes: (NoahMakeTypesKept & { pending?: Promise<NoahMakeTypeList | null> }) | null = null;
+function loadMakeTypes(asked: string): Promise<NoahMakeTypeList | null> {
   const at = Date.now();
-  if (makeTypes && at - makeTypes.at < NOAH_MAKE_TYPES_REUSE_MS) return makeTypes.pending ?? Promise.resolve(makeTypes.list);
+  if (makeTypes && noahMakeTypesReuse(makeTypes, asked, at)) return makeTypes.pending ?? Promise.resolve(makeTypes.list);
+  let keep = true;
   const pending: Promise<NoahMakeTypeList | null> = fetch(NOAH_MAKE_TYPES_PATH, { signal: AbortSignal.timeout(8000) })
-    .then(async response => (response.ok ? noahMakeTypeListRead(await response.json()) : null)).catch(() => null)
-    .then(list => { if (makeTypes?.pending === pending) makeTypes = { at, list }; return list; });
-  makeTypes = { at, list: null, pending };
+    .then(async response => {
+      if (!response.ok) { keep = response.status !== 401; return null; }
+      const body = await response.json() as { ownerScope?: unknown };
+      if (asked && body.ownerScope !== asked) { keep = false; return null; }
+      return noahMakeTypeListRead(body);
+    }).catch(() => null)
+    .then(list => { if (makeTypes?.pending === pending) makeTypes = keep ? { at, asked, list } : null; return list; });
+  makeTypes = { at, asked, list: null, pending };
   return pending;
 }
-/** enabled は、設定（EVE_MAKE_ONE_TAP と EVE_MAKE_READY）が両方開いている時だけ true。閉じている時は、通信しない。 */
-function useNoahMakeTypes(enabled: boolean) {
-  const [list, setList] = useState<NoahMakeTypeList | null>(null);
+/**
+ * enabled は、設定（EVE_MAKE_ONE_TAP と EVE_MAKE_READY）が両方開いている時だけ true。閉じている時は、通信しない。
+ * ownerScope は、画面が知っている本人の印。null（まだ分からない・使い始めていない）の間は、読まない。
+ */
+function useNoahMakeTypes(enabled: boolean, ownerScope: string | null | undefined) {
+  const [loaded, setLoaded] = useState<{ asked: string; list: NoahMakeTypeList | null } | null>(null);
+  const asked = ownerScope ?? '', read = enabled && ownerScope !== null;
   useEffect(() => {
-    if (!enabled) return;
+    if (!read) return;
     let active = true;
-    void loadMakeTypes().then(next => { if (active) setList(next); });
+    void loadMakeTypes(asked).then(list => { if (active) setLoaded({ asked, list }); });
     return () => { active = false; };
-  }, [enabled]);
-  return enabled ? list : null;
+  }, [read, asked]);
+  return read && loaded?.asked === asked ? loaded.list : null;
 }
 
-export function NoahSearchMakeOffer({ words, compact = false }: { words: string; compact?: boolean }) {
+export function NoahSearchMakeOffer({ words, compact = false, ownerScope }: { words: string; compact?: boolean; ownerScope?: string | null }) {
   const { t, locale } = useNoahLocale();
   const { open, ready } = useEveOneTap();
   // 候補を渡す。言葉と型を合わせるのは、この端末の中だけ。一覧が無い時・合う型が無い時は、今までと同じ答えになる。
-  const list = useNoahMakeTypes(open && ready === true);
+  const list = useNoahMakeTypes(open && ready === true, ownerScope);
   const evidence = useMemo(() => noahMakeEvidence(words, list), [words, list]);
   const answer = noahMakeSearchAnswer(words, evidence);
+  // 出した型が合わない時も、作る方へ進める（R-eve-search-to-build-05）。押した 1 回が「送って作る」の合図なので、送る事を、押す所のすぐ上に書く。
+  const anyway = <>
+    <p>{t('この言葉を Eve のクラウドへ送って作ります。')}</p>
+    <Link className={styles.recovery} href={eveMakeHref(noahSearchEveHref(locale))} data-noah-make-anyway=""
+      onClick={() => { eveMakePress(t('「{query}」に合う Agent を作りたいです。', { query: words })); }}>{t('合わない時は、この Agent を作る')}</Link>
+  </>;
   if (answer?.kind === 'ready') return <section className={own.makeOffer} data-noah-make-offer="ready">
     <h2 className={own.heading}>{t('すぐ使える')}</h2>
     <p>{t(answer.reason)}</p>
@@ -77,6 +95,7 @@ export function NoahSearchMakeOffer({ words, compact = false }: { words: string;
         return type ? <li key={id}><Link className={own.helper} href={type.href} data-noah-make-ready={id}><strong>{type.name}</strong><span>{t('使う')}</span></Link></li> : null;
       })}
     </ul>
+    {anyway}
   </section>;
   const connectType = answer?.kind === 'connect' ? evidence.types.get(answer.candidateId) : undefined;
   if (answer?.kind === 'connect' && connectType) return <section className={own.makeOffer} data-noah-make-offer="connect">
@@ -84,6 +103,7 @@ export function NoahSearchMakeOffer({ words, compact = false }: { words: string;
     <p>{t(answer.reason)}</p>
     <p>{t('つなぐ物')}: {answer.connections.map(id => connectType.connections.find(item => item.id === id)?.name ?? id).join('、')}</p>
     <Link className={compact ? styles.recovery : unified.primary} href={connectType.href} data-noah-make-connect={connectType.id}>{t('つないで作る')}</Link>
+    {anyway}
   </section>;
   if (answer?.kind === 'unavailable') return <section className={own.makeOffer} data-noah-make-offer="unavailable">
     <h2 className={own.heading}>{t('できない')}</h2>
@@ -109,12 +129,13 @@ export function NoahSearchMakeOffer({ words, compact = false }: { words: string;
 /**
  * 一覧が 0 件の時の画面（docs/noah/spec-250-first-look.md の 3.1）。
  * query は入れた言葉（絞り込みだけで 0 件の時は空）。onClear は「検索条件をクリア」を押した時。
+ * ownerScope は、画面が知っている本人の印（確かめた型の一覧を、本人ごとに分けて使い回すため）。まだ分からない時は null。
  * 形（名前と引数）は、呼ぶ側（components/noah-pin-home.tsx）との約束。変えない。
  *
  * 上から: 見出し → その場で答える小さな Agent（日本語の時だけ。0〜3 個）→ 作れるかの案内 → 困りごとから選ぶ → クリアと、すぐ使える Agent。
  * 入れた言葉は、URL に載せない。外へ送らない。渡すのは、本人が押した時に、このタブの中の保存先（sessionStorage）だけ。
  */
-export default function NoahSearchEmpty({ query, onClear }: { query: string; onClear?: () => void }) {
+export default function NoahSearchEmpty({ query, onClear, ownerScope }: { query: string; onClear?: () => void; ownerScope?: string | null }) {
   const { t, locale } = useNoahLocale();
   const words = query.trim();
   // 願いの入口（/noah?wish=）と同じ読み方で、当たった小さな Agent を、当たりの強い順に 3 つまで。
@@ -144,7 +165,7 @@ export default function NoahSearchEmpty({ query, onClear }: { query: string; onC
       </ul>
     </section>}
 
-    {words && <NoahSearchMakeOffer words={words} />}
+    {words && <NoahSearchMakeOffer words={words} ownerScope={ownerScope} />}
     <div className={own.actions}>
       <Link className={styles.recovery} href={noahSearchPainHref} data-noah-search-pain=""
         onClick={() => { if (words) noahSearchHandOver(PAIN_DRAFT_KEY, words.slice(0, PAIN_DRAFT_MAX_CHARS)); }}>

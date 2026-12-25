@@ -14,6 +14,12 @@ export const NOAH_MAKE_TYPES_MAX = 200;
 export const NOAH_MAKE_TYPES_REUSE_MS = 5 * 60_000;
 /** 「すぐ使える」を出してよい型の数（候補）。そろう前は、一覧を 1 件も返さない（R-eve-search-to-build-09）。 */
 export const NOAH_MAKE_READY_MIN_TYPES = 20;
+/**
+ * 「合う」と言ってよい線（候補）。語が NOAH_MAKE_MATCH_MIN_KEYS 個以上当たるか、NOAH_MAKE_MATCH_LONG_KEY_CHARS 文字以上の語が 1 つ当たる時だけ、候補にする。
+ * 「一覧」「期限」のような、よくある短い語が 1 つ当たっただけの物を、「すぐ使える」と出さないため（R-eve-search-to-build-05）。
+ */
+export const NOAH_MAKE_MATCH_MIN_KEYS = 2;
+export const NOAH_MAKE_MATCH_LONG_KEY_CHARS = 3;
 export const NOAH_MAKE_TYPES_PATH = '/api/noah/make-candidates';
 
 /** 端末へ返す型の 1 件。本人の言葉・名前・個人の中身は入らない（型は設計）。 */
@@ -69,6 +75,12 @@ export function noahMakeTypesServe(rows: readonly unknown[], min = NOAH_MAKE_REA
   }
   return types.length < min ? [] : types.slice(0, max);
 }
+/** 一覧の使い回し 1 つ。asked は、読んだ時の画面の本人の印（画面が渡さない時は空）。list が null の時は、読めなかった印。 */
+export type NoahMakeTypesKept = { at: number; asked: string; list: NoahMakeTypeList | null };
+/** 使い回してよいか。同じ本人の印で読んだ物を、5 分（候補）の間だけ。 */
+export const noahMakeTypesReuse = (kept: Pick<NoahMakeTypesKept, 'at' | 'asked'> | null, asked: string, now: number) =>
+  !!kept && kept.asked === asked && now - kept.at < NOAH_MAKE_TYPES_REUSE_MS;
+
 /** 口の返事を、端末の側で確かめる。形が違う時は null（候補が無い時と同じに扱う）。 */
 export function noahMakeTypeListRead(value: unknown): NoahMakeTypeList | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -90,8 +102,8 @@ export function noahMakeEvidence(words: string, list: NoahMakeTypeList | null | 
   if (!list || !text || list.execution !== 'cloud') return { candidates: [], connected: null, types };
   const scored: { type: NoahMakeType; score: number; order: number }[] = [];
   list.types.forEach((type, order) => {
-    const score = type.keys.reduce((sum, key) => sum + (text.includes(key) ? Array.from(key).length : 0), 0);
-    if (score > 0) scored.push({ type, score, order });
+    const hits = type.keys.filter(key => text.includes(key)), score = hits.reduce((sum, key) => sum + Array.from(key).length, 0);
+    if (hits.length >= NOAH_MAKE_MATCH_MIN_KEYS || hits.some(key => Array.from(key).length >= NOAH_MAKE_MATCH_LONG_KEY_CHARS)) scored.push({ type, score, order });
   });
   scored.sort((a, b) => b.score - a.score || a.order - b.order);
   const candidates: NoahMakeCandidate[] = scored.map(({ type }) => {

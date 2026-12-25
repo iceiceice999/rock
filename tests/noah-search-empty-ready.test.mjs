@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
 import { NOAH_MAKE_TYPES_PATH, NOAH_MAKE_TYPES_REUSE_MS } from '../lib/noah-make-candidates.ts';
+import { EVE_MAKE_KEY } from '../lib/eve-make-handoff.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
 import * as painIntake from '../lib/eve-pain-intake.ts';
 import * as partCards from '../lib/noah-part-cards.ts';
@@ -16,9 +17,9 @@ const modules = (config) => ({ '@/lib/eve-pain-intake': painIntake, '@/lib/noah-
   ...(config ? { '@/components/eve-one-tap': { useEveOneTap: () => ({ extensionId: null, ...config }) } } : {}) });
 const offer = page => page.nodes().find(node => node.props['data-noah-make-offer'])?.props['data-noah-make-offer'];
 
-function open(reply, { config = { open: true, ready: true }, file = FILE, words = query } = {}) {
+function open(reply, { config = { open: true, ready: true }, file = FILE, words = query, props = {} } = {}) {
   const ui = screen({ now, modules: modules(config), fetch: () => (typeof reply === 'function' ? reply() : reply) });
-  return { ui, page: ui.mount(file, { query: words }), mount: (other = words) => ui.mount(file, { query: other }) };
+  return { ui, page: ui.mount(file, { query: words, ...props }), mount: (other = words, more = props) => ui.mount(file, { query: other, ...more }) };
 }
 const listed = (types, extra = {}) => ({ body: { ownerScope: 'scope', types, connected: null, execution: 'cloud', ...extra } });
 
@@ -79,7 +80,7 @@ void test('5 分（候補）は、同じ答えを使い回す。過ぎたら、�
   let reads = 0;
   const { ui, page, mount } = open(() => { reads += 1; return listed([type(reads)]); }); await page.flush();
   assert.equal(reads, 1);
-  const again = mount('期限のメモ'); await again.flush();
+  const again = mount('請求書のメモ'); await again.flush();
   assert.equal(reads, 1, '別の言葉で開いても、読み直さない（言葉は、端末の中で合わせる）');
   assert.equal(again.find('a').filter(node => node.props['data-noah-make-ready'])[0].props['data-noah-make-ready'], 'type-1');
   await again.tick(NOAH_MAKE_TYPES_REUSE_MS - 1000);
@@ -95,6 +96,41 @@ void test('5 分（候補）は、同じ答えを使い回す。過ぎたら、�
   assert.equal(fails, 1);
 });
 
+void test('合う物が出ている時も、合わなければ作る方へ進める。押した時だけ、言葉を札にして渡す', async () => {
+  const connect = type(1, { connections: [{ id: 'gmail', name: 'Gmail' }] });
+  for (const [reply, kind] of [[listed([type(1)]), 'ready'], [listed([connect], { connected: [] }), 'connect']]) {
+    const { ui, page } = open(reply); await page.flush();
+    assert.equal(offer(page), kind);
+    const [link] = page.find('a').filter(node => node.props['data-noah-make-anyway'] !== undefined);
+    assert.equal(page.text(link), '合わない時は、この Agent を作る');
+    assert.match(page.text(), /この言葉を Eve のクラウドへ送って作ります。/u);
+    assert.match(link.props.href, /make=1/u); assert.ok(!decodeURIComponent(link.props.href).includes('請求書')); assert.equal(ui.storage.size, 0);
+    await page.press(link);
+    assert.match(JSON.parse(ui.storage.get(EVE_MAKE_KEY)).words, /請求書の期限を一覧にしたい/u);
+    assert.equal(ui.calls.length, 1, '押しても、この画面からは送らない');
+  }
+});
+
+void test('一覧の使い回しは、本人ごと。違う本人の返事は使わない。本人がまだ分からない間は読まない。401 は残さない', async () => {
+  let owner = 'scope-a', reads = 0;
+  const { ui, page, mount } = open(() => { reads += 1; return owner ? listed([type(reads)], { ownerScope: owner }) : { status: 401, body: {} }; }, { props: { ownerScope: 'scope-a' } }); await page.flush();
+  assert.equal(offer(page), 'ready'); assert.equal(reads, 1);
+  const same = mount(); await same.flush(); assert.equal(reads, 1);
+  // 本人が替わった。前の人の一覧を使わない。
+  owner = 'scope-b';
+  const other = mount(query, { ownerScope: 'scope-b' }); assert.equal(offer(other), 'wait'); await other.flush();
+  assert.equal(reads, 2); assert.equal(offer(other), 'ready');
+  // 画面の本人と、返事の本人が違う時は、使わない・残さない。
+  const mixed = mount(query, { ownerScope: 'scope-c' }); await mixed.flush(); assert.equal(offer(mixed), 'wait'); assert.equal(reads, 3);
+  owner = 'scope-c'; const settled = mount(query, { ownerScope: 'scope-c' }); await settled.flush(); assert.equal(offer(settled), 'ready'); assert.equal(reads, 4);
+  // まだ分からない間は、読まない。
+  const early = mount(query, { ownerScope: null }); await early.flush(); assert.equal(reads, 4); assert.equal(offer(early), 'wait');
+  // 401 の後は、すぐ読み直せる。
+  owner = null; const out = mount(query, { ownerScope: 'scope-d' }); await out.flush(); assert.equal(offer(out), 'wait'); assert.equal(reads, 5);
+  owner = 'scope-d'; const back = mount(query, { ownerScope: 'scope-d' }); await back.flush(); assert.equal(offer(back), 'ready'); assert.equal(reads, 6);
+  assert.ok(ui.calls.every(call => call.url === NOAH_MAKE_TYPES_PATH));
+});
+
 void test('できない物（公式の口が無い物）は、型があっても「できない」のまま。近い物の画面でも同じ絵が出る', async () => {
   const insta = open(listed([type(1, { keys: ['instagram', '保存'] })]), { words: 'Instagram の保存済み投稿を一覧にする' }); await insta.page.flush();
   assert.equal(offer(insta.page), 'unavailable');
@@ -103,6 +139,6 @@ void test('できない物（公式の口が無い物）は、型があっても
 });
 
 void test('足した文は、5 つの言葉に訳がある', () => {
-  for (const text of ['すぐ使える', '使う', 'つなげば使える', 'つなぐ物', 'つないで作る', '確認済みの型を、いま使える部品で動かせます。', '確認済みの型を使うには、連携が必要です。'])
+  for (const text of ['すぐ使える', '使う', 'つなげば使える', 'つなぐ物', 'つないで作る', '合わない時は、この Agent を作る', '確認済みの型を、いま使える部品で動かせます。', '確認済みの型を使うには、連携が必要です。'])
     assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
 });

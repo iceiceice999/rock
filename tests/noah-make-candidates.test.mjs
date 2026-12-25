@@ -2,7 +2,7 @@
 // 記録 docs/precedents/rulings/eve-search-to-build.md の 8 章の 3・5・8 を確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NOAH_MAKE_READY_MIN_TYPES, NOAH_MAKE_TYPES_MAX, NOAH_MAKE_TYPES_PATH, NOAH_MAKE_TYPES_REUSE_MS, noahMakeEvidence, noahMakeTypeListRead, noahMakeTypeRead, noahMakeTypesServe } from '../lib/noah-make-candidates.ts';
+import { NOAH_MAKE_MATCH_LONG_KEY_CHARS, NOAH_MAKE_MATCH_MIN_KEYS, NOAH_MAKE_READY_MIN_TYPES, NOAH_MAKE_TYPES_MAX, NOAH_MAKE_TYPES_PATH, NOAH_MAKE_TYPES_REUSE_MS, noahMakeEvidence, noahMakeTypeListRead, noahMakeTypeRead, noahMakeTypesServe } from '../lib/noah-make-candidates.ts';
 import { createNoahMakeCandidatesApi, NOAH_MAKE_TYPES_NO_WORDS } from '../lib/noah-make-candidates-api.ts';
 import { noahMakeSearchAnswer } from '../lib/noah-make-on-miss.ts';
 import { noahMakeEntryAnswer } from '../lib/noah-make-entry.ts';
@@ -92,6 +92,16 @@ void test('受入 3: 端末の中で言葉と合わせる。合う型があれ�
   assert.equal(evidence.types.get('type-5').name, '型 5');
   // 全角・大文字の違いは、合わせる前にそろえる。
   assert.equal(noahMakeSearchAnswer('ＰＤＦ を要約', noahMakeEvidence('ＰＤＦ を要約', list([row(1, { keys: ['pdf'] })]))).kind, 'ready');
+});
+
+void test('よくある短い語が 1 つ当たっただけでは、「すぐ使える」にしない（語 2 つ以上か、長い語 1 つ。数は候補）', () => {
+  assert.deepEqual([NOAH_MAKE_MATCH_MIN_KEYS, NOAH_MAKE_MATCH_LONG_KEY_CHARS], [2, 3]);
+  const types = list([row(1, { name: '請求書の期限一覧', keys: ['請求書', '期限', '一覧'] })]);
+  const kind = (words, from = types) => noahMakeSearchAnswer(words, noahMakeEvidence(words, from)).kind;
+  for (const words of ['犬の散歩の写真を一覧にしたい', '賞味期限が近い物で献立を考えたい', '猫の名前を考えたい']) assert.equal(kind(words), 'wait', words);
+  for (const words of ['請求書の期限を一覧にしたい', '期限を一覧にしたい', '請求書をまとめたい']) assert.equal(kind(words), 'ready', words);
+  // 同じ語を 2 回書いた型でも、1 つと数える。
+  assert.equal(kind('写真を消したい', list([row(1, { keys: ['写真', '写真'] })])), 'wait');
 });
 
 void test('合う型が無い時・一覧が無い時・今すぐ動かせる場所が無い時は、今の「待つ」のまま', () => {
