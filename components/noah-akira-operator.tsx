@@ -28,7 +28,7 @@ const AUDIT_NAMES: Record<string, string> = {
   J8: '終わった明細・払い出し・売り買いの預かりの残り', J9: '残高が負の人への払い出し', J10: '同じ月に 2 回の払い出し',
   J11: '書きかけのまま 10 分を過ぎた取引', J12: '決済会社の記録と合わない数', J13: '円を足す・人へ送る・計算枠と換える入口',
   J14: '参加アプリの値段・買う・払うの押す所', J15: '設定が無い時に変わった数', J16: '試験の買い切りの注文と帳簿のずれ',
-  J17: '定期便の取り込みのずれ', J18: '払い出しの分担を戻していない数',
+  J17: '定期便の取り込みのずれ', J18: '払い出しの分担を戻していない数', J19: '応援の行と上乗せの行の、片方だけが返金済みの数（応援を開けた後）',
 };
 const yen = (value: number) => new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 }).format(value);
 const thisMonth = () => new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Tokyo' }).format(new Date()).slice(0, 7);

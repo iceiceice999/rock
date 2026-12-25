@@ -9,6 +9,7 @@ import { AKIRA_CLOSED, AKIRA_DECIDED } from '../lib/noah-akira-config.ts';
 import { akiraAllocateWithin, akiraPaidMoves, akiraSplit, akiraTestFee } from '../lib/noah-akira.ts';
 import { SUPPORT_SURCHARGE_BPS } from '../lib/noah-fee-policy.ts';
 import { NOAH_SUPPORT_MESSAGES } from '../lib/noah-i18n-support.ts';
+import { createNoahSupportStore } from '../lib/noah-support-store.ts';
 import {
   NOAH_SUPPORT_FEE_LABEL, NOAH_SUPPORT_MAX_MINOR, noahSupportFeeBps, noahSupportFeeEstimate, noahSupportQuote, noahSupportSurcharge,
 } from '../lib/noah-support.ts';
@@ -680,6 +681,139 @@ void test('the number of a cancelled support is refused, not answered as support
     // 新しい番号なら、応援できる。
     assert.equal((await f.give(FAN, 500, extra)).status, 200);
   }
+});
+
+void test('the operator refund by line returns the pair, whichever line is named, stops the thanks, and does it once', async (t) => {
+  for (const named of ['base', 'fee']) {
+    const f = supportFixture(t);
+    await f.ready(FAN, 30_000);
+    const support = (await f.give(FAN, 1_000, on(1_000))).body.support;
+    const refund = async (line, reason = '本人の申し出') => f.operator({ action: 'refund', line, reason });
+    const [base] = f.lines("json_extract(detail, '$.surcharge') = 1");
+    const quoted = f.feeLines("state='void'")[0];
+    // 請求の前と、取り消した上乗せの行は、返せない。何も書かない。
+    assert.equal((await refund(base.id)).status, 409);
+    assert.equal((await refund(quoted.id)).status, 409);
+    assert.equal((await f.collect()).status, 200);
+    assert.equal((await refund(quoted.id)).status, 409);
+    assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='refund'").get().n, 0);
+    assert.equal((await f.audit()).J19, 0);
+    const [fee] = f.feeLines("state='paid'");
+    // 審査者でない人には 404。理由が無い時は 400。
+    assert.equal((await f.post(FAN, { action: 'refund', line: base.id, reason: 'x' })).status, 404);
+    assert.equal((await refund(base.id, ' ')).status, 400);
+
+    const line = named === 'base' ? base : fee;
+    const done = await refund(line.id);
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.deepEqual([done.body.line.id, done.body.line.state, done.body.duplicate, done.body.refundedMinor, done.body.feeMinor], [line.id, 'refunded', false, 1_038, 38]);
+    assert.deepEqual(f.lines("state <> 'void'").map(row => row.state), ['refunded', 'refunded']);
+    assert.equal(f.moved('refund_out'), 1_038);
+    const balances = f.balances();
+    assert.deepEqual([balances[`person:${FAN}`] ?? 0, balances[`person:${CREATOR}`] ?? 0, balances.company], [0, 0, -akiraTestFee(1_038, BPS)]);
+    // お礼を止める印が、support.refund と同じに付く。
+    const row = f.sql.prepare('SELECT state, thanks_at, settled_at FROM noah_supports WHERE id=?').get(support.id);
+    assert.equal(row.state, 'charged');
+    assert.ok(row.thanks_at !== null && row.settled_at !== null);
+    // どちらの行・どちらの操作で送り直しても、1 回分。
+    for (const again of [await refund(base.id), await refund(fee.id), await f.operator({ action: 'support.refund', support: support.id, reason: 'もう一度' })]) {
+      assert.deepEqual([again.status, again.body.duplicate], [200, true]);
+    }
+    assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='refund'").get().n, 2);
+    assert.deepEqual(f.balances(), balances);
+    assert.equal((await f.audit()).J19, 0);
+    await assertAudit(f);
+  }
+});
+
+void test('a refund by line that cannot return the pair writes nothing; a processor that stops half way shows in J19 and the next call finishes', async (t) => {
+  const setup = async (stripe) => {
+    const f = supportFixture(t, stripe ? { stripe } : {});
+    await f.ready(FAN, 30_000);
+    const support = (await f.give(FAN, 1_000, on(1_000))).body.support;
+    assert.equal((await f.collect()).status, 200);
+    // 本物の決済の会社で集めた形にする（通信はしない）。
+    f.sql.prepare("UPDATE noah_akira_collections SET rail='stripe_card', provider_ref='pi_test_1'").run();
+    const [base] = f.lines("json_extract(detail, '$.surcharge') = 1");
+    const [fee] = f.feeLines("state='paid'");
+    return { f, support, base, fee };
+  };
+  const untouched = (f, support) => {
+    assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='refund'").get().n, 0);
+    assert.deepEqual(f.lines("state <> 'void'").map(row => row.state), ['paid', 'paid']);
+    assert.equal(f.sql.prepare('SELECT thanks_at FROM noah_supports WHERE id=?').get(support.id).thanks_at, null);
+  };
+  // 決済の接続が無い。
+  const closed = await setup(null);
+  const refused = await closed.f.operator({ action: 'refund', line: closed.base.id, reason: '試験' });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /接続設定/u);
+  untouched(closed.f, closed.support);
+
+  const sent = [];
+  let stopped = null;
+  const stripe = { refund: async (input) => {
+    sent.push(input);
+    if (input.lineId === stopped) throw Error('timeout');
+    return { refundRef: 're_1', status: 'succeeded' };
+  } };
+  const { f, support, base, fee } = await setup(stripe);
+  // 決済の番号が無い。決済の会社へは、何も送らない。
+  f.sql.prepare('UPDATE noah_akira_collections SET provider_ref=NULL').run();
+  assert.equal((await f.operator({ action: 'refund', line: fee.id, reason: '試験' })).status, 409);
+  assert.equal(sent.length, 0);
+  untouched(f, support);
+  f.sql.prepare("UPDATE noah_akira_collections SET provider_ref='pi_test_1'").run();
+  // 上乗せの行の途中で、決済の会社の答えが止まった。監査に 1 と出る。もう一度呼ぶと、残りだけを返す。
+  stopped = fee.id;
+  assert.equal((await f.operator({ action: 'refund', line: base.id, reason: '試験' })).status, 409);
+  assert.equal((await f.audit()).J19, 1);
+  // 応援の行は、もう返した。お礼は、この時点で止まっている。
+  assert.notEqual(f.sql.prepare('SELECT thanks_at FROM noah_supports WHERE id=?').get(support.id).thanks_at, null);
+  stopped = null;
+  const done = await f.operator({ action: 'refund', line: base.id, reason: '試験' });
+  assert.deepEqual([done.status, done.body.duplicate, done.body.refundedMinor], [200, false, 1_038]);
+  assert.deepEqual(sent.map(item => [item.lineId, item.amountMinor]), [[base.id, 1_000], [fee.id, 38], [fee.id, 38]]);
+  assert.equal((await f.audit()).J19, 0);
+});
+
+void test('when only the fee line cannot be returned, the support line is not returned either', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  const support = (await f.give(FAN, 1_000, on(1_000))).body.support;
+  assert.equal((await f.collect()).status, 200);
+  const [base] = f.lines("json_extract(detail, '$.surcharge') = 1");
+  const [fee] = f.feeLines("state='paid'");
+  const supports = createNoahSupportStore(f.store, { db: f.deps.db, now: f.deps.now, facts: null, pool: null });
+  const checked = [];
+  const port = {
+    check: async (id) => { checked.push(id); if (id === fee.id) throw Error('fee line cannot be returned'); },
+    refund: async () => assert.fail('nothing may be returned'),
+  };
+  for (const run of [() => supports.refundByLine(base.id, REVIEWER, port), () => supports.refundByLine(fee.id, REVIEWER, port), () => supports.refund({ support: support.id, actor: REVIEWER }, port)]) {
+    await assert.rejects(run, /fee line cannot be returned/u);
+  }
+  assert.deepEqual(checked, [base.id, fee.id, base.id, fee.id, base.id, fee.id]);
+  assert.equal(f.sql.prepare('SELECT thanks_at FROM noah_supports WHERE id=?').get(support.id).thanks_at, null);
+});
+
+void test('refund by line without the surcharge returns the one line; other lines keep the old road; J19 is absent while supports are closed', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  const support = (await f.give(FAN, 700)).body.support;
+  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount: 400, reference: 'use-1', label: 'use', month: '2026-12', creatorOwnerId: 'creator-3' })).status, 200);
+  assert.equal((await f.collect()).status, 200);
+  const [usage] = f.lines("kind='agent_usage'");
+  // 応援でない行は、今までの道（決済の接続が無い時は 409）。
+  assert.deepEqual((await f.operator({ action: 'refund', line: usage.id, reason: '試験' })).body, { error: '決済の接続設定が完了していません。' });
+  assert.deepEqual((await f.operator({ action: 'refund', line: 'x', reason: '試験' })).body, { error: '決済の接続設定が完了していません。' });
+  const [base] = f.lines("json_extract(detail, '$.support') = 1");
+  const done = await f.operator({ action: 'refund', line: base.id, reason: '試験' });
+  assert.deepEqual([done.status, done.body.refundedMinor, done.body.feeMinor], [200, 700, 0]);
+  assert.equal(f.lines("kind='agent_usage'")[0].state, 'paid');
+  assert.notEqual(f.sql.prepare('SELECT thanks_at FROM noah_supports WHERE id=?').get(support.id).thanks_at, null);
+  const closed = supportFixture(t, { support: { open: false, pool: null } });
+  assert.equal(Object.hasOwn(await closed.audit(), 'J19'), false);
 });
 
 void test('the name of the fee line and every new refusal are in the dictionary of 6 languages', () => {

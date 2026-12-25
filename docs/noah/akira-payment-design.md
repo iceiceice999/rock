@@ -658,7 +658,7 @@ realm の決まり方: `SKY_PAYMENTS_MODE` が `live` で、`NOAH_AKIRA_LIVE` �
 | 利用者 | POST | `{ action: 'pay', statement, method? }` | 今すぐ払う。支払いの画面の URL か、結果を返す。高い額は、銀行振込も選べる。`pay.cancel` で、待っている銀行振込を取り消す |
 | 利用者 | GET | `?quote=<額>` | その額を今買うと、残高からいくら・カードからいくらになるか（読むだけ） |
 | 利用者 | GET・POST | `?trade=<番号>`、`title.offer`・`title.agree`・`title.deposit.sent`・`title.deposit.received`・`title.balance.sent`・`title.balance.received`・`title.cancel`・`title.freeze` | 名義の売り買い（`titleOpen` が真の時だけ。4.7） |
-| 運営 | GET | `?audit=1` | 12 章の合格条件（J1〜J18 のうち、数えられる物）を、今の数で返す |
+| 運営 | GET | `?audit=1` | 12 章の合格条件（J1〜J19 のうち、数えられる物）を、今の数で返す |
 | 運営 | GET | `?ledger=<口>`・`?statements=<月>`・`?payouts=<月>`・`?export=<月>` | 一覧（頁に分ける） |
 | 運営 | GET | `?ready=1`・`?trades=1` | 本番の準備の確かめ（値そのものは返さない）。進行中の名義の売り買い |
 | 運営 | POST | `line.add`・`close`・`collect`・`collect.due`・`statement.void`・`refund`・`reconcile`・`adjust` | 行・締め・集金・返金・突き合わせ・直し |
@@ -708,6 +708,7 @@ realm の決まり方: `SKY_PAYMENTS_MODE` が `live` で、`NOAH_AKIRA_LIVE` �
 | J16 | アキラ決済の買い切りの注文と、帳簿の行が合わない数（確定した注文に、入金になった行が無い。返金した注文の行が、返金になっていない） | 0 |
 | J17 | 定期便の行が `akira:` の番号で払い済みなのに、帳簿に `credit` の取引が無い数（取り込みを使う時だけ） | 0 |
 | J18 | 払い出しの分担が、外の実費より多いまま、差を戻していない数（実額を書いた月と、実額を入れた銀行振込だけを数える） | 0 |
+| J19 | 応援の行と、その上乗せの行の、片方だけが返金済みの数（応援が開いている時と、0 でない時だけ返す。設計: [応援](../services/noah-support.md)） | 0 |
 
 ## 13. 失敗した時と、止め方
 

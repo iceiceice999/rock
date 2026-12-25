@@ -144,6 +144,20 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (plan?.paid && plan.line.state === 'paid' && plan.paid.rail !== 'akira_test' && plan.paid.row.cardPartMinor > 0) return needCollect().refund(lineId, actor);
     return store.refundLine(lineId, actor);
   }
+  /** 上の返金を、今できるかを、何も書かずに確かめる。できない時は 409 で理由を出す。 */
+  async function checkSupportRefund(lineId: string) {
+    const plan = await store.refundPlan(lineId);
+    if (!plan?.paid || plan.line.state !== 'paid') throw new NoahAgentError('この支払いは返金できません。', 409);
+    if (plan.paid.rail === 'akira_test' || plan.paid.row.cardPartMinor === 0) return;
+    needCollect();
+    if (!plan.collection?.provider_ref) throw new NoahAgentError('決済の番号がまだ無いため、返金できません。集金の結果を確かめてください。', 409);
+  }
+  const supportRefundPort = { check: checkSupportRefund, refund: refundSupportLine };
+  /** J19 は、応援が開いている時か、合わない数がある時だけ出す（応援を使っていない時の監査の答えは変えない）。 */
+  async function supportAudit() {
+    const J19 = await support.auditJ19();
+    return J19 > 0 || await supportOpen() ? { J19 } : {};
+  }
 
   async function read(url: URL, owner: string | null, reviewer: boolean) {
     const query = url.searchParams;
@@ -151,7 +165,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (operator) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (!(await store.ready())) return json({ open: false, ready: false });
-      if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: { ...(await store.audit()), J17: await lines.auditJ17(), J18: await payout.auditJ18() }, ownerScope: await ownerScopeFor(owner as string) });
+      if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: { ...(await store.audit()), J17: await lines.auditJ17(), J18: await payout.auditJ18(), ...(await supportAudit()) }, ownerScope: await ownerScopeFor(owner as string) });
       if (query.has('payouts')) return json(await payout.list(query.get('payouts'), cursor(query.get('after')) ?? ''));
       if (query.has('export')) {
         return new Response(await payout.exportCsv(query.get('export')), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -382,7 +396,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
         exactly(input, ['support', 'reason']);
         if (typeof input.reason !== 'string' || !input.reason.trim()) throw new NoahAgentError('理由を書いてください。');
-        const refunded = await support.refund({ support: input.support, actor: owner }, refundSupportLine);
+        const refunded = await support.refund({ support: input.support, actor: owner }, supportRefundPort);
         return json({ support: await support.view(refunded.support), duplicate: refunded.duplicate, refundedMinor: refunded.refundedMinor, feeMinor: refunded.feeMinor });
       }
       case 'close':
@@ -492,6 +506,12 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       case 'refund': {
         exactly(input, ['line', 'reason']);
         if (typeof input.reason !== 'string' || !input.reason.trim()) throw new NoahAgentError('理由を書いてください。');
+        // 応援の行と、その上乗せの行は、どちらの番号でも、2 つを 1 つのまとまりで返す（support.refund と同じ道）。
+        const pair = typeof input.line === 'string' && ID.test(input.line) ? await support.refundByLine(input.line, owner, supportRefundPort) : null;
+        if (pair) {
+          const line = (await store.refundPlan(input.line as string))?.line;
+          return json({ line: line ? akiraLineView(line, 'operator') : null, duplicate: pair.duplicate, refundedMinor: pair.refundedMinor, feeMinor: pair.feeMinor });
+        }
         const result = await needCollect().refund(recordId(input.line), owner);
         return json({ line: akiraLineView(result.line, 'operator'), duplicate: result.duplicate });
       }

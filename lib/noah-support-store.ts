@@ -2,7 +2,7 @@
  * 応援の保存（作業票 284）。お金の行は、アキラ決済の明細の行（kind='purchase'、detail に support）。この file は、応援の記録（noah_supports）と、お礼のニューロンを持つ。
  * - 上乗せ（W-noah-fees-5。R-noah-fees-06）: 応援する人が、決済の実費を上乗せで払う形を選べる。選んだ応援は、行の detail に surcharge と quote（押す前に見せた上乗せの額）を書き、
  *   同じ batch で、見せた額の「上乗せの行」を 1 つ置く（見せた合計が、そのまま月の上限に数えられる）。寄港日の明細を作る時に、アキラ決済の側が、まとめて 1 回の計算に置き換える。
- * - 返金（運営）: 応援の行と、その上乗せの行を返す。作った人は、受け取った額だけを返す。
+ * - 返金（運営）: 応援の行と、その上乗せの行を、1 つのまとまりで返す（応援の番号からでも、どちらかの行の番号からでも同じ）。作った人は、受け取った額だけを返す。
  * - 行と応援の記録は、1 つの batch で書く（store.addLine の with）。月の上限の確かめも、同じ batch の中で行う（同時に 2 つ来ても、上限を超えない）。
  * - 請求が済んだ（行が paid）応援を charged にし、お礼のニューロンを計算枠の台帳に渡す（grant。出どころ pool。運営の口 pool:treasury から渡した印を counterparty に書く）。
  * - お礼は、1 人 1 日（日本の暦の日）NOAH_SUPPORT_THANKS_DAILY_CAP まで。超えた分は、次の日以降に残りを渡す。同じ日に 2 回呼んでも、1 回だけ（操作の ref が日ごとに 1 つ）。
@@ -59,6 +59,16 @@ function amountOf(value: unknown) {
 /** 取り消した応援の番号の送り直し。画面も、同じ文を出す（components/noah-support-line.tsx）。 */
 const CANCELLED = 'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。';
 
+/**
+ * 行の返金の口（アキラ決済の側が渡す）。check は、その行を今返せるかを、何も書かずに確かめる（返せない時は 409 で理由を投げる）。
+ * refund は、カードへ戻す所と、帳簿の取引。もう返した行は、何もしないで duplicate を真にする。
+ */
+export type NoahSupportRefundPort = {
+  check: (lineId: string) => Promise<void>;
+  refund: (lineId: string, actor: string) => Promise<{ duplicate: boolean }>;
+};
+
+type SupportMoneyLine = { id: string; kind: 'purchase'; state: string; statement_id: string | null; amount_minor: number; detail: string };
 
 /** 日本の暦の日の始まり（UTC のミリ秒）。 */
 function jstDayStart(ms: number) {
@@ -362,45 +372,77 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     };
   }
 
+  const moneyLine = (id: string) => one<SupportMoneyLine>(
+    `SELECT id, kind, state, statement_id, amount_minor, detail FROM noah_akira_lines WHERE id=? AND realm=? AND ${SUPPORT_LINE}`, id, realm,
+  );
+
   /**
-   * 返金（運営。W-noah-fees-5）。応援の行と、その上乗せの行を返す。寄港日を待たない。同じ返金を 2 回送っても、1 回分。
-   * 行の返金そのものは、渡された口（refundLine。カードへ戻す所と、帳簿の取引）がする。途中で止まっても、もう一度呼べば、続きから進む。
-   * 請求の前の応援は、返金ではなく、取り消し。まだ渡していないお礼は、渡さない（渡した分は、そのまま）。
+   * 応援の行と、その上乗せの行を、1 つのまとまりで返す。寄港日を待たない。同じ返金を 2 回送っても、1 回分。
+   * 先に、返す行の全部を確かめる。1 つでも返せない時は、何も書かずに 409。行の返金の途中で決済の会社の答えが止まった時は、もう一度呼べば、残りの行から進む
+   * （その間は、監査の J19 が 1 になる）。
+   * 応援の行を返した後に、応援の記録に、請求が済んだ印（まだ付いていなければ）を付け、まだ渡していないお礼を止める。渡した分は、そのまま。
    */
-  async function refund(input: { support: unknown; actor: string }, refundLine: (lineId: string, actor: string) => Promise<{ duplicate: boolean }>) {
+  async function refundPair(base: SupportMoneyLine, actor: string, port: NoahSupportRefundPort) {
+    const fees = await all<SupportMoneyLine>(
+      `SELECT id, kind, state, statement_id, amount_minor, detail FROM noah_akira_lines WHERE realm=? AND statement_id=? AND ${SUPPORT_LINE}
+        AND json_extract(detail, '$.supportFee')=? AND state<>'void' ORDER BY id`,
+      realm, base.statement_id, base.id,
+    );
+    const pair = [base, ...fees];
+    for (const line of pair) if (line.state !== 'refunded') await port.check(line.id);
+    let { duplicate } = await port.refund(base.id, actor);
+    // 応援の行を返したら、すぐにお礼を止める（上乗せの行の返金が途中で止まっても、返した応援のお礼を渡さない）。応援の記録の表が無い DB では、行だけを返す。
+    if ((await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='noah_supports'"))?.name === 'noah_supports') {
+      const at = now();
+      await db.prepare(
+        `UPDATE noah_supports SET state='charged', settled_at=COALESCE(settled_at, ?), thanks_at=COALESCE(thanks_at, ?) WHERE line_id=? AND state IN ('pending', 'charged')`,
+      ).bind(at, at, base.id).run();
+    }
+    for (const line of fees) {
+      if (!(await port.refund(line.id, actor)).duplicate) duplicate = false;
+    }
+    const feeMinor = fees.reduce((sum, line) => sum + line.amount_minor, 0);
+    return { duplicate, refundedMinor: base.amount_minor + feeMinor, feeMinor };
+  }
+
+  /** 返金（運営。W-noah-fees-5）。応援の番号から。請求の前の応援は、返金ではなく、取り消し。 */
+  async function refund(input: { support: unknown; actor: string }, port: NoahSupportRefundPort) {
     const id = requestIdOf(input.support);
     const row = await byId(id);
     if (!row) throw new NoahAgentError('見つかりません。', 404);
-    const base = await one<{ id: string; state: string; statement_id: string | null; amount_minor: number }>(
-      'SELECT id, state, statement_id, amount_minor FROM noah_akira_lines WHERE id=? AND realm=?', row.line_id, realm,
-    );
+    const base = await moneyLine(row.line_id);
     if (!base || !base.statement_id || (base.state !== 'paid' && base.state !== 'refunded')) {
       throw new NoahAgentError(row.state === 'cancelled' ? 'この応援は、取り消してあります。' : '請求が済んだ応援だけ、返金できます。請求の前は、取り消してください。', 409);
     }
-    const fees = await all<{ id: string; state: string; amount_minor: number }>(
-      `SELECT id, state, amount_minor FROM noah_akira_lines WHERE realm=? AND statement_id=? AND kind='purchase'
-        AND json_extract(detail, '$.supportFee')=? AND state IN ('paid', 'refunded') ORDER BY id`,
-      realm, base.statement_id, base.id,
-    );
-    let duplicate = true;
-    for (const line of [base, ...fees]) {
-      const done = await refundLine(line.id, input.actor);
-      if (!done.duplicate) duplicate = false;
-    }
-    // 返金が全部済んだ後に、請求が済んだ印（まだ付いていなければ）を付け、まだ渡していないお礼を止める。何回呼んでも同じ。
-    const at = now();
-    await db.prepare(
-      `UPDATE noah_supports SET state='charged', settled_at=COALESCE(settled_at, ?), thanks_at=COALESCE(thanks_at, ?) WHERE id=? AND state IN ('pending', 'charged')`,
-    ).bind(at, at, id).run();
-    const after = await byId(id);
-    return {
-      support: after ?? row, duplicate,
-      refundedMinor: base.amount_minor + fees.reduce((sum, line) => sum + line.amount_minor, 0),
-      feeMinor: fees.reduce((sum, line) => sum + line.amount_minor, 0),
-    };
+    const done = await refundPair(base, input.actor, port);
+    return { support: (await byId(id)) ?? row, ...done };
   }
 
-  return { ready, create, cancel, refund, settle, summary, creatorOf, view };
+  /**
+   * 返金（運営）。行の番号から。応援の行でも、上乗せの行でも、対の行と一緒に返す。応援に関わらない行の時は null（ほかの行と同じ、行ごとの返金へ）。
+   */
+  async function refundByLine(lineId: string, actor: string, port: NoahSupportRefundPort) {
+    const line = await moneyLine(lineId);
+    if (!line) return null;
+    const base = akiraSupportFeeRole(line) === 'fee' ? await moneyLine(String((JSON.parse(line.detail) as { supportFee: string }).supportFee)) : line;
+    const settled = (item: SupportMoneyLine | null) => !!item && !!item.statement_id && (item.state === 'paid' || item.state === 'refunded');
+    // 請求の前・取り消した行と、応援の行が見つからない上乗せの行は、返せない。何も書かない。
+    if (!base || !settled(line) || !settled(base) || base.statement_id !== line.statement_id) throw new NoahAgentError('この支払いは返金できません。', 409);
+    return refundPair(base, actor, port);
+  }
+
+  /** 監査の J19。応援の行と、その上乗せの行の、片方だけが返金済みの数（合格の値は 0）。 */
+  async function auditJ19() {
+    const row = await one<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM (SELECT state, json_extract(detail, '$.supportFee') AS base_id FROM noah_akira_lines
+          WHERE realm=?1 AND ${SUPPORT_LINE} AND json_extract(detail, '$.supportFee') IS NOT NULL AND state IN ('paid', 'refunded')) x
+        JOIN noah_akira_lines b ON b.id=x.base_id AND b.realm=?1
+        WHERE (b.state='refunded' AND x.state='paid') OR (b.state='paid' AND x.state='refunded')`, realm,
+    );
+    return Number(row?.n ?? 0);
+  }
+
+  return { ready, create, cancel, refund, refundByLine, auditJ19, settle, summary, creatorOf, view };
 }
 
 export type NoahSupportStore = ReturnType<typeof createNoahSupportStore>;
