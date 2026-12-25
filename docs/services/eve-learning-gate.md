@@ -13,6 +13,10 @@
 
 設計: [モデルの棚の設計書](../noah/model-shelf-design-20261211.md) の 3 章と 8.2。作業票: [task 246](../../codex/tasks/246-eve-learning-gate.md)（判定の関数）、[task 248](../../codex/tasks/248-eve-learning-gate-stage2.md)（同意と判定の保存・API・画面）。
 
+決まりの番号: 使うのは全員・検収に通った物だけ（R-eve-own-llm-data-01）、本人の同意と 8 つの条件（同 05）、返しは作らない（同 02）、研究機関の記録は 9 つ（同 03）、使い道と動かす場所（同 04・06・07。下の「自社の LLM の使い道と、動かす場所」）。
+
+開ける前の条件: 下の「今も学習に入る記録が 0 件の理由」の 7 つがそろう事、Spider の検査の限界と注意の文の 3 の差を決める事、W-1 と W-2 の試験が通る事、移行 0074 が当たっている事。開けるのは本人。
+
 ## 条件（全部を満たした記録だけが通る。設計書 3.2）
 
 | # | 条件 | 落ちた時の理由 |
@@ -108,7 +112,7 @@
 
 | 番号 | 物 | 中身 |
 | --- | --- | --- |
-| W-1 | `lib/eve-learning-work.ts`・`lib/eve-learning-record.ts` | 仕事の記録の欄 `eveLearning` に印（工程・棚・種類・モデル・Jev の検収・手直しと再依頼の回数）を書く関数と、その読み方。印が無い欄は「読めない」のまま。今の仕事の道筋が書いているのは、工程とモデルの印だけ |
+| W-1 | `lib/eve-learning-work.ts`・`lib/eve-learning-record.ts` | 仕事の記録の欄 `eveLearning` に印（工程・棚・種類・モデル・Jev の検収・手直しと再依頼の回数）を書く関数と、その読み方。印が無い欄は「読めない」のまま。今の仕事の道筋が書いているのは、自分の Agent のクラウドの仕事の、工程・合格条件の写し・モデル・Jev の検収の結果（`jev.accepted` と `jev.evaluationVersion`）と、端末の実行のモデルだけ。検収は、仕事が終わった時に 1 回、頼んだ時の合格条件を Jev の式（`lib/jev-trial.ts`）に当てる。式が読めない条件は、欄を書かない（未検収）。**検収の結果の欄はこの 1 組だけ**で、[モデルの棚](eve-model-shelf.md) の影の計算も、同じ欄を読む |
 | W-2 | `toolkits/spider-guard/personal-text.mjs`・`lib/eve-learning-inspect.ts` | 氏名・連絡先・住所・鍵らしい文字列を消し、消した後の文をもう一度検査する。残りが 0 件で最後まで終わった時だけ、本文と hash を返す |
 | W-3 | `lib/eve-learning-run.ts`・`lib/eve-learning-server.ts` | 定期の合図からの判定。1 回 100 件（候補）まで。欄の欠けた仕事と、問いの集まりが無い工程の仕事は、W-2 の検査へ流さない。問いの集まりが 1 つも無い時は、DB に問い合わせず `no-exam-sets` を返す |
 | W-4 | `lib/eve-learning-corpus.ts` | 通った記録の本文を R2 に 1 記録 1 ファイルで置く。取り消しで本文を消して `removed_at` を書く。工程ごとに月 1 回（候補）束を作り、行を書く文の中で同意をもう一度確かめる。1 人の記録は束の 5%（候補）まで |
@@ -122,9 +126,9 @@ Spider の検査の限界: 決まった式で探すので、見つけられな�
 
 設定 `EVE_LEARNING_GATE` を開けても、学習に入る記録は今も 0 件。通しの試験は、足りない印と問いの集まりを試験の中で用意しているので通る。実際の仕事では、次の 7 つが足りない。
 
-1. Jev の検収の結果を、仕事に書く所がまだ無い（`acceptedByJev`・`evaluationVersion` が読めない）。
+1. Jev の検収の結果を書くのは、自分の Agent のクラウドの仕事だけ。合格条件が、語・字数・行数のほかの文を含む時は、式が読めず、未検収のまま（`acceptedByJev`・`evaluationVersion` が読めない）。端末の実行の仕事には付かない。
 2. 棚・仕事の種類・手直しと再依頼の回数の印を、書く所がまだ無い（`shelf`・`kind`・`fixCount`・`reRequestCount` が読めない）。
-3. 工程の印を書くのは、自分の Agent のクラウドの仕事（`noahRemote`）だけ。本文と完了の時刻を読むのは、端末の実行（`noahExecution`）だけ。両方がそろう仕事が無い。
+3. 工程と検収の印を書くのは、自分の Agent のクラウドの仕事（`noahRemote`）だけ。本文と完了の時刻を読むのは、端末の実行（`noahExecution`）だけ。両方がそろう仕事が無い。
 4. 端末の実行の仕事は、結果が返ると status が `review` で止まり、`completed` にならない。判定は `completed` の仕事だけを読む。
 5. クラウドのモデルは、モデルの一覧（`lib/noah-model-catalog.mjs`）に無い。無検閲かどうか（`modelUnfiltered`）が「読めない」になる。
 6. 工程ごとの、評価用の問いの hash の集まりがまだ無い。C8 を確かめられないので、判定を 1 件も保存しない。今の合図は、ここで止まる。
@@ -133,3 +137,11 @@ Spider の検査の限界: 決まった式で探すので、見つけられな�
 印の無い仕事の記録から取れる欄は、`workId`・`ownerScope`・`completedAt` の 3 つだけ。残りの 11 の欄は、印か Spider の検査の結果から読む。欄ごとの元と読めない理由は `lib/eve-learning-record.ts` の `EVE_LEARNING_FIELD_SOURCES` にある。読めない欄に、0 や false を仮に入れる事はしない。
 
 作っていない物: 上の 7 つを埋める所と、学習の実行。研究機関向けの入口（設計書 3.8）は、判定の条件 C9 だけがある（`decideLearning` の 5 つ目の引数と `readLearningInstitution`）。入口の画面の選択肢と、機関の許可を記録する所は、相手の研究機関が決まるまで作らない。`decideLearningAll` と `saveDecisions` は、機関の値を渡さない。
+
+## 自社の LLM の使い道と、動かす場所
+
+- 使い道は、Eve が Agent を作る工程など。最初に出すのは、抽出・分類・形を整える、の 3 つ全部（R-eve-own-llm-data-04。工程の一覧は `EVE_LEARNING_STEPS`）。
+- 工程のモデルを自社の物に替えるのは、工程ごとの例題で、今のモデルより悪くない時だけ（R-eve-own-llm-data-06）。替えた記録には、例題の結果と Jev の判定を付ける。今、替えた工程は 0。
+- 動かす場所は、みんなの計算を目指す（R-eve-own-llm-data-07）。みんなの計算で動く自社の LLM は、まだできていない。動くかは、[作業票 182](../../codex/tasks/182-device-llm-lot.md) の測った数（`docs/noah/compute-pool-llm-lot-results.md`。まだ無い）で決める。「動く」と書く時は、同じ文に、その結果へのリンクを付ける。
+- 学習は、束が工程ごとに数千件（候補: 2,000 件から）たまるまで動かさない。その間は、[作業票 240](../../codex/tasks/240-eve-swarm-next.md) と 182 で、作り物の例題と公開の文だけを使って測る。合格を決めるのは Jev。
+- 見張り: `tests/eve-own-llm-status.test.mjs`。

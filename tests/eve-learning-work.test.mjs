@@ -79,7 +79,8 @@ void test('Jev の検収: 終わった時に、頼んだ時の合格条件で判
   // 検収の結果の欄は、仕事の記録の全体で 1 組だけ。
   const fields = [];
   JSON.stringify(work, (key, value) => { if (/^(?:jev|verdict|judge|accepted\w*|evaluationVersion)$/i.test(key)) fields.push(key); return value; });
-  assert.deepEqual(fields.sort(), ['accepted', 'evaluationVersion', 'jev']);
+  assert.equal(fields.length, 3);
+  assert.deepEqual(new Set(fields), new Set(['jev', 'accepted', 'evaluationVersion']));
   assert.equal((await cloudMarks(t, 'extract', miss)).jev.accepted, false);
   // 頼んだ後に設計を直しても、頼んだ時の条件で判定する。
   assert.equal((await cloudMarks(t, 'extract', { ...pass, edit: '「合計」を含む' })).jev.accepted, true);
