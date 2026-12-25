@@ -84,3 +84,28 @@ export function requireNoahSnsPost(input: Record<string, unknown>, rules: NoahSn
 export const noahSnsPostSha256 = (post: NoahSnsPostContent) => sha256Hex(canonicalJson({
   provider: post.provider, accountId: post.accountId, body: post.body, imageRefs: post.imageRefs, localTime: post.localTime, timeZone: post.timeZone, publishAt: post.publishAt,
 }));
+
+// ---- 画面の、通信しない部分 ----
+/** 一覧の札の言葉と色。 */
+export const NOAH_SNS_POST_STATE_LABELS: Record<NoahSnsPostState, { label: string; tone: 'ok' | 'warning' | 'error' | 'muted' }> = {
+  draft: { label: 'まだ予約していない下書き', tone: 'muted' }, scheduled: { label: '予約済み', tone: 'ok' }, sending: { label: '送っている', tone: 'warning' }, posted: { label: '出した', tone: 'ok' },
+  unknown: { label: '出たか分かりません', tone: 'warning' }, failed: { label: '出ませんでした', tone: 'error' }, cancelled: { label: '取り消した', tone: 'muted' },
+};
+type PostProviderView = { provider: NoahSnsProvider; label: string; status: string; posting: (NoahSnsPostRules & { scope: string }) | null };
+type PostAccountView = { provider: NoahSnsProvider; accountId: string; username: string; status: string; sending: string; scopes: readonly string[] };
+export type NoahSnsPostTarget = { provider: NoahSnsProvider; accountId: string; label: string; name: string; posting: NoahSnsPostRules & { scope: string } };
+/** 予約投稿の出る先。選べる物と、つないであるのに選べない物（理由つき）に分ける。外したアカウントは出さない。 */
+export function noahSnsPostTargets(providers: readonly PostProviderView[], accounts: readonly PostAccountView[]) {
+  const ready: NoahSnsPostTarget[] = [], blocked: { provider: NoahSnsProvider; accountId: string; label: string; name: string; reason: string }[] = [];
+  for (const account of accounts) {
+    const view = providers.find((item) => item.provider === account.provider);
+    if (!view || account.status === 'revoked') continue;
+    const item = { provider: account.provider, accountId: account.accountId, label: view.label, name: account.username ? `@${account.username}` : account.accountId };
+    if (view.status !== 'ready' || !view.posting) blocked.push({ ...item, reason: 'この SNS の予約投稿は準備中です。' });
+    else if (account.status !== 'active') blocked.push({ ...item, reason: 'アカウントをつなぎ直すと使えます。' });
+    else if (account.sending !== 'on') blocked.push({ ...item, reason: '送信を止めています。「全部をまた動かす」を押すと使えます。' });
+    else if (!account.scopes.includes(view.posting.scope)) blocked.push({ ...item, reason: '投稿の権限がありません。アカウントをつなぎ直すと使えます。' });
+    else ready.push({ ...item, posting: view.posting });
+  }
+  return { ready, blocked };
+}

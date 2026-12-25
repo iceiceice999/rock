@@ -29,7 +29,7 @@ export const NOAH_SNS_CARDS: Record<NoahSnsProvider, { label: string; can: strin
   threads: { label: 'Threads', can: '自分の投稿への返信と、@ に返す', waiting: 'Meta の審査と会社の確認を待っています。' },
   x: { label: 'X', can: '自分の投稿への返信・@・DM に返す', waiting: 'X の開発者の鍵と、従量の料金の確かめを待っています。' },
   youtube: { label: 'YouTube', can: '自分の動画のコメントに返す', waiting: 'Google の同意の画面の審査と、1 日の枠の申請を待っています。' },
-  tiktok: { label: 'TikTok', can: '承認対象の事業アカウントでコメントに対応', waiting: 'TikTok の承認と、対象地域の確認を待っています。' },
+  tiktok: { label: 'TikTok', can: 'コメントへの対応は準備中です（今は使えません）', waiting: 'TikTok の承認と、対象地域の確認を待っています。' },
   line: { label: 'LINE', can: '公式アカウントへのメッセージに返す', waiting: 'LINE Developers で公式アカウントの秘密とトークンを用意します。管理画面の応答メッセージはオフにしてください。' },
   mail: { label: 'メール', can: '届いたメールに返す（送り主を確かめたメールだけ）', waiting: '受け取り用ドメインの設定を待っています。DMARC が Cloudflare で合格したメールだけ自動返信します。' },
   slack: { label: 'Slack', can: 'DM・@・選んだチャンネルに返す', waiting: 'Slack アプリの鍵・署名用の秘密・管理者の許可を用意します。返信はアプリ名で行います。' },

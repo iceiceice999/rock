@@ -79,7 +79,7 @@ export function noahSnsTemplateSpec(id: NoahSnsCardId, view: NoahSnsWishView): N
     case 'youtube-questions': return open && canReply ? make('コメントの質問に返す', [open], ['質問', '教えて', '?'], 'reply', { reply: ['ご質問ありがとうございます。確認してお返事します。'] }) : null;
     case 'dm-ack': return canDm ? make('DM の受け取り', ['dm'], [], 'dm', { dm: ['メッセージありがとうございます。内容を確かめて、改めてお返事します。'] }) : noahSnsTemplateSpec('mail-ack', view);
     case 'mail-ack': return receives('mail') && canReply ? make('メールの受け取り', ['mail'], [], 'reply', { reply: ['メールを受け取りました。確認して改めてお返事します。'] }) : null;
-    case 'slack-away': return canDm ? make('Slack の不在返事', ['dm'], [], 'dm', { dm: ['メッセージありがとうございます。{name}さんは戻る日に改めてお返事します。'] }) : null;
+    case 'slack-away': return canDm ? make('Slack の不在返事', ['dm'], [], 'dm', { dm: ['メッセージありがとうございます。今は不在にしています。戻りましたら、改めてお返事します。'] }) : null;
     case 'mention': return receives('mention') ? make('呼ばれたら知らせる', ['mention'], [], 'notify') : null;
     case 'comment-notify': return open ? make('コメントが来たら知らせる', [open], [], 'notify') : null;
     case 'inbox': return receives('dm') ? make('共有を受け取り箱へ', ['dm'], [], 'inbox') : null;

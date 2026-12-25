@@ -130,6 +130,14 @@
 .templateArt[data-art="blank"] { background: transparent; border-bottom: 1px dashed var(--sns-line); color: var(--sns-muted); }
 @media (prefers-reduced-motion: reduce) { .template { transition: none; } .template:hover:not(:disabled) { transform: none; } }
 
+/* 予約投稿 */
+.template[data-noah-sns-post-card="waiting"] { opacity: 1; }
+.template .badge { margin-inline-start: 14px; }
+.card h3, .postsHead { margin: 0; font-size: 16px; }
+.postsHead { margin: 20px 0 10px; }
+.focusHead:focus { outline: none; }
+.focusHead:focus-visible { outline: 2px solid var(--sns-link); outline-offset: 4px; border-radius: 4px; }
+
 /* ルールの一覧 */
 .rules { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .rule { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--sns-line); border-radius: 16px; background: var(--sns-panel); }

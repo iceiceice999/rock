@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { createNoahSnsPosts } from '../lib/noah-sns-posts.ts';
-import { noahSnsLocalToUtc, noahSnsPostProblem, noahSnsPostReason, noahSnsPostSha256, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_LIMITS } from '../lib/noah-sns-post-draft.ts';
+import { noahSnsLocalToUtc, noahSnsPostProblem, noahSnsPostReason, noahSnsPostSha256, noahSnsPostTargets, requireNoahSnsPost, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_LIMITS, NOAH_SNS_POST_STATES, NOAH_SNS_POST_STATE_LABELS } from '../lib/noah-sns-post-draft.ts';
+import { NOAH_SNS_MESSAGES } from '../lib/noah-i18n-sns.ts';
 import { createNoahSnsApi } from '../lib/noah-sns-api.ts';
 import { noahSnsProviderViews } from '../lib/noah-sns-adapters.ts';
 import { xAdapter } from '../lib/noah-sns-x.ts';
@@ -288,4 +289,29 @@ void test('確かめた SNS だけが投稿の決まりを持つ。返信のき�
   const { NOAH_SNS_EVENT_KINDS } = await import('../lib/noah-sns-core.ts');
   assert.deepEqual([...NOAH_SNS_EVENT_KINDS], ['comment', 'reply', 'mention', 'dm', 'mail', 'message']);
   assert.ok(NOW > 0 && noahSnsTokenAad('x', '1'));
+});
+
+void test('画面: 選べる出る先は、投稿できる SNS の、動いていて権限のあるアカウントだけ。ほかは理由を出す', () => {
+  const posting = { maxChars: 500, weight: 'threads', maxImages: 0, scope: 'post' };
+  const providers = [{ provider: 'threads', label: 'Threads', status: 'ready', posting }, { provider: 'x', label: 'X', status: 'ready', posting: null }, { provider: 'instagram', label: 'Instagram', status: 'setup', posting }];
+  const account = (accountId, over = {}) => ({ provider: 'threads', accountId, username: accountId, status: 'active', sending: 'on', scopes: ['post'], ...over });
+  const { ready, blocked } = noahSnsPostTargets(providers, [account('ok'), account('noname', { username: '' }), account('error', { status: 'error' }), account('off', { sending: 'off' }), account('scope', { scopes: ['read'] }),
+    account('gone', { status: 'revoked' }), account('x', { provider: 'x' }), account('ig', { provider: 'instagram' }), account('line', { provider: 'line' })]);
+  assert.deepEqual(ready.map((item) => [item.accountId, item.name, item.posting.maxChars]), [['ok', '@ok', 500], ['noname', 'noname', 500]]);
+  assert.deepEqual(blocked.map((item) => item.accountId), ['error', 'off', 'scope', 'x', 'ig']);
+  assert.match(blocked.find((item) => item.accountId === 'x').reason, /準備中/u);
+  assert.equal(new Set(blocked.map((item) => item.reason)).size, 4);
+  for (const { reason } of blocked) assert.equal(NOAH_SNS_MESSAGES[reason]?.length, 5, reason);
+});
+
+void test('画面: 状態・出せなかった理由・入力の誤りの文が、全部の言葉の辞書にある。「分からない」を「出した」と読ませない', () => {
+  assert.deepEqual(Object.keys(NOAH_SNS_POST_STATE_LABELS), [...NOAH_SNS_POST_STATES]);
+  assert.notEqual(NOAH_SNS_POST_STATE_LABELS.unknown.tone, 'ok');
+  const texts = [...Object.values(NOAH_SNS_POST_STATE_LABELS).map(({ label }) => label),
+    ...[null, 'late', 'stuck', 'approval', 'account-off', 'setup-required', 'token-unavailable', 'guard', 'budget', 'rate-limited'].flatMap((code) => [noahSnsPostReason('failed', code), noahSnsPostReason('unknown', code)])];
+  const now = Date.parse('2026-12-11T03:00:00Z'), rules = { maxChars: 5, maxImages: 0 };
+  for (const over of [{ provider: 'none' }, { accountId: '' }, { body: '' }, { body: 'a\u202eb' }, { body: '長すぎる文です' }, { body: '完治' }, { imageRefs: 'a' }, { imageRefs: ['a'] }, { localTime: null }, { localTime: '' }, { localTime: '2026-12-11T11:00' }, { localTime: '2027-06-11T11:00' }]) {
+    assert.throws(() => requireNoahSnsPost(draft({ body: '開店', ...over }), rules, now), (error) => { assert.ok(error.field); texts.push(error.message); return true; }, JSON.stringify(over));
+  }
+  for (const text of texts) assert.equal(NOAH_SNS_MESSAGES[text]?.length, 5, text);
 });
