@@ -7,5 +7,4 @@ export const NOAH_ERA_MESSAGES = {
     'Con una eSIM, la pantalla pasa a la de 2027',
     'أضف eSIM لتحصل على شاشة 2027',
   ],
-  'くわしく': ['Details', '详情', '자세히', 'Más información', 'التفاصيل'],
 } as const;

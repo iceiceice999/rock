@@ -735,7 +735,9 @@
 :is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .eraBanner > span:first-child { white-space: pre; color: #FFFFFF !important; }
 /* 部品が直に書いた字の色のうち、黒地で読めなくなる物（メニューの「eSIMへ」は、緑の地に暗い緑の字だった）。 */
 :is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .creditsActionCta { color: #FFFF00 !important; border: 1px solid #FFFF00 !important; }
-:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .eraBanner a { display: inline-flex; align-items: center; min-height: 44px; }
+/* キャラクターの押す所は、昭和でも出す（動かさない）。地の絵を消す決まりの後に、白黒の絵として戻す。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) [data-noah-mascot="byakko"] [data-noah-mascot-art] { background-image: url('/noah/mascots/byakko-walk.png') !important; background-color: transparent !important; filter: grayscale(1) contrast(1.6); }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) [data-noah-mascot="eve"] [data-noah-mascot-art] { background-image: url('/noah/mascots/eve-walk.png') !important; background-color: transparent !important; filter: grayscale(1) contrast(1.6); }
 /* キーボードで選んだ時の輪は、黄の 2px。 */
 :is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :focus-visible { outline: 2px solid #FFFF00 !important; outline-offset: 2px; }
 /* 動きは全部止める。例外は、ページの題の後ろで点滅する四角いカーソルだけ（1 秒に 1 回。動きを減らす設定の時は点滅しない）。 */

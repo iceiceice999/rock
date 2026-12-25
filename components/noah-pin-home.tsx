@@ -403,7 +403,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
             <summary>{t('おすすめの設定')}</summary>
             {showRecommendations && <NoahRecommendations key={current.page.ownerScope} ownerScope={current.page.ownerScope} onChange={() => setAttempt(n => n + 1)} />}
           </details>}
-          {mascotEra !== undefined && <NoahMascotMotionToggle eraParam={mascotEra} />}
+          {mascotEra !== undefined && <NoahMascotMotionToggle />}
           {current?.page && <span>{t('{count}件', { count: current.page.total.toLocaleString(locale) })}</span>}
         </div>
       </details>
