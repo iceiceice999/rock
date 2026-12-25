@@ -1280,8 +1280,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "速い便: 払う人は並列で速くなる"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "lib/noah-compute-pool-store.ts",
       "id": "2026-12-14-compute-8f4055"
     },
     {

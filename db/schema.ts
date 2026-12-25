@@ -3501,6 +3501,9 @@ export const noahComputePoolJobs = sqliteTable('noah_compute_pool_jobs', {
   status: text('status').notNull(),
   settled: integer('settled').notNull().default(0),
   finishedAt: integer('finished_at'),
+  // 速い便（drizzle/0098_noah_compute_express.sql、作業票 300）。
+  speed: text('speed').notNull().default('normal'),
+  surchargeBps: integer('surcharge_bps').notNull().default(0),
 }, t => [
   unique().on(t.ownerScope, t.requestId),
   index('noah_compute_pool_jobs_owner').on(t.ownerScope, t.createdAt),
@@ -3513,6 +3516,8 @@ export const noahComputePoolJobs = sqliteTable('noah_compute_pool_jobs', {
   check('noah_compute_pool_jobs_status', sql`${t.status} IN ('open','done','failed','cancelled','expired')`),
   check('noah_compute_pool_jobs_settled', sql`${t.settled} IN (0,1)`),
   check('noah_compute_pool_jobs_finished', sql`(${t.status} = 'open') = (${t.finishedAt} IS NULL)`),
+  check('noah_compute_pool_jobs_speed', sql`${t.speed} IN ('normal','express','express-wide')`),
+  check('noah_compute_pool_jobs_surcharge', sql`typeof(${t.surchargeBps}) = 'integer' AND ${t.surchargeBps} BETWEEN 0 AND 100000`),
 ]);
 
 export const noahComputePoolLots = sqliteTable('noah_compute_pool_lots', {
