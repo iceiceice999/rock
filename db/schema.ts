@@ -5020,3 +5020,30 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
+
+// 本人の鍵: 包んだデータの鍵だけ（作業票 104）。DEK・PRF の値・復旧コードは置かない。
+export const noahOwnerKeyWraps = sqliteTable('noah_owner_key_wraps', {
+  ownerId: text('owner_id').notNull(),
+  method: text('method').notNull(),
+  credentialId: text('credential_id').notNull(),
+  keyId: text('key_id').notNull(),
+  version: integer('version').notNull(),
+  salt: text('salt').notNull(),
+  nonce: text('nonce').notNull(),
+  wrappedKey: text('wrapped_key').notNull(),
+  revision: integer('revision').notNull().default(1),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.method, t.credentialId] }),
+  check('noah_owner_key_wraps_owner', sql`length(${t.ownerId}) BETWEEN 1 AND 256`),
+  check('noah_owner_key_wraps_method', sql`${t.method} IN ('passkey_prf', 'recovery_code')`),
+  check('noah_owner_key_wraps_credential', sql`length(${t.credentialId}) <= 1366`),
+  check('noah_owner_key_wraps_key', sql`length(${t.keyId}) = 36`),
+  check('noah_owner_key_wraps_version', sql`${t.version} >= 1`),
+  check('noah_owner_key_wraps_salt', sql`length(${t.salt}) = 44`),
+  check('noah_owner_key_wraps_nonce', sql`length(${t.nonce}) = 16`),
+  check('noah_owner_key_wraps_wrapped', sql`length(${t.wrappedKey}) = 64`),
+  check('noah_owner_key_wraps_revision', sql`${t.revision} >= 1`),
+  check('noah_owner_key_wraps_recovery', sql`(${t.method} = 'recovery_code') = (${t.credentialId} = '')`),
+]);
