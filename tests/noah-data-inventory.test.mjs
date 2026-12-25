@@ -154,13 +154,14 @@ const BEFORE_D1 = new Set(`
 `.trim().split(/\s+/u));
 /**
  * 台帳と同じ日（2026-12-25）に、ほかの作業が足した表。上の表の仲間で、上と同じく、まだ台帳に入れていない。
- * 仲間: 解約の受け付け（esim_*）・作り終えた物の成績（人の番号は無い）・出す段・分身・Eye・投函口・リンクのページ（人を示す物は無い）・包んだ鍵・まとめを送った印・遺伝子の生まれの記録と作者の印（0122〜0125）。
+ * 仲間: 解約の受け付け（esim_*）・作り終えた物の成績（人の番号は無い）・出す段・分身・Eye・投函口・リンクのページ（人を示す物は無い）・包んだ鍵・まとめを送った印・遺伝子の生まれの記録と作者の印（0122〜0125）・ホームのランキングの集計（0143。Agent ごとの人数だけで、人を示す物は無い）・定期便の送った印と、戻ってきた振込（0144。人の番号を持つ。定期便のほかの表と同じ扱い）。
  */
 for (const name of `
   esim_cancellations eve_build_results noah_agent_stages noah_bunshin_gate_openings noah_bunshin_model_days noah_bunshin_question_askers
   noah_bunshin_source_claims noah_bunshin_source_speakers noah_bunshin_statement_points noah_eye_asks noah_eye_icons noah_identity_permits
   noah_identity_seal_notices noah_link_page_uses noah_owner_key_wraps noah_proposal_ledger noah_proposal_scorings noah_trust_digests
-  noah_agent_births noah_agent_census noah_gene_births noah_gene_permissions
+  noah_agent_births noah_agent_census noah_gene_births noah_gene_permissions noah_rank_counts noah_rank_rollups
+  noah_teikibin_sent_marks noah_teikibin_sent_returns
 `.trim().split(/\s+/u)) BEFORE_D1.add(name);
 /** コードにある R2 の鍵の頭（「noah…/名前/」「eve…/名前/」で始まる文字。鍵の版などは、その後ろ）。 */
 const r2Places = text => [...text.matchAll(/['"`]((?:noah|eve)[a-z-]*\/[a-z0-9-]+\/)([^'"`$\s]*)/gu)].map(([, head, rest]) => ({ store: 'R2', name: head + rest }));

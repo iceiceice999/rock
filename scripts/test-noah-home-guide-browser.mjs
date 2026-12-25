@@ -1,4 +1,4 @@
-// 本物のホームを Chromium で開き、「場所を見る」案内と、上の 3 つ（1 文・成果・使い方）の見え方を測る（docs/precedents/rulings/noah-home.md の R-noah-home-03・04・05）。
+// 本物のホームを Chromium で開き、「場所を見る」案内と、上の 3 つ（1 文・成果・使い方）の見え方を測る（docs/precedents/rulings/noah-home.md の R-noah-home-03・04・05・10・11）。
 // 印が付いただけでなく「見えている」を見る: 指す部品の 81 点のうち、案内の箱にも、頭の帯や下のボタンにも隠れずに押せる点の割合。
 //   npm run dev -- --port 8872   （訳の表は predev が作る。無いと、どの言葉でも日本語のままになる）
 //   NOAH_PLAYWRIGHT_PACKAGE=<playwright> NOAH_CHROME_PATH=<chrome> [NOAH_TEST_URL=http://localhost:8872] [NOAH_TEST_OUTPUT=<Git の外の dir>] node --experimental-strip-types scripts/test-noah-home-guide-browser.mjs
@@ -158,6 +158,56 @@ try {
     console.log(JSON.stringify({ size: `${width}x${height}`, owner: owner ? 'other' : 'guest', ...row }));
     assert.ok(row.tallest > 0 && row.tallest <= 60 && row.memory === null, JSON.stringify(row));
     await context.close();
+  }
+  // 成果が無い人: 最初の動く表紙の上の端が、最初の 1 画面の中にある。一覧より上にあるのは、1 文・成果の 1 行・案内のカードだけ（R-noah-home-10。受入 10・11）。
+  // 初めての人（案内のカードが出ている）と、2 回目の人（閉じた後）の両方で測る。390x664 は、測った値を出すだけ（合否は 390x844 と 1280x800 で見る）。
+  for (const [width, height] of [[390, 664], [390, 844], [1280, 800]]) for (const seen of [false, true]) {
+    const { context, page, home } = await open({ width, height, lang: 'ja', seen });
+    await home();
+    await page.locator('[data-noah-results="line"]').waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(2500);
+    const row = await page.evaluate(() => {
+      const first = document.querySelector('[data-agent-pin-id]'), top = first.getBoundingClientRect().top + scrollY;
+      const shown = selector => [...document.querySelectorAll(selector)].filter(element => element.getClientRects().length);
+      // 3 つのどれでもない物（願いの入口・パッケージの列・動く表紙の段の後へ移した段）が、最初の表紙より上に出ていないか。
+      const above = ['[data-noah-wish-hero]', '[data-noah-package-row]', '[data-noah-after-covers]'].filter(selector => shown(selector).some(element => element.getBoundingClientRect().top + scrollY < top));
+      return { firstCoverTop: Math.round(top), first: first.getAttribute('data-agent-pin-id'), above, lines: shown('[data-noah-purpose]').map(element => Math.round(element.getBoundingClientRect().height)),
+        howto: shown('[data-noah-howto]').length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    console.log(JSON.stringify({ size: `${width}x${height}`, seen, ...row }));
+    assert.equal(row.first, 'family-0', '一覧の 1 枚目は、動く表紙（この file の見本の 1 枚目）');
+    assert.deepEqual(row.above, [], JSON.stringify(row));
+    assert.equal(row.howto, seen ? 0 : 1, JSON.stringify(row));
+    assert.ok(row.over <= 0, JSON.stringify(row));
+    if (height >= 800) assert.ok(row.firstCoverTop < height, `最初の動く表紙の上の端が、最初の 1 画面の外: ${JSON.stringify(row)}`);
+    await context.close();
+  }
+  // 昭和の画面と 2027 の画面で、カードの順が同じ。シルバと Eve への文字の入口が、一覧の表示設定の中で押せる（44px 以上）。中身の無い段は隠れる（R-noah-home-10・11。受入 7・12）。
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    const orders = [];
+    for (const era of ['showa', '2027']) {
+      const { context, page, errors, home } = await open({ width, height, lang: 'ja', seen: true });
+      await home('/noah?era=' + era);
+      await page.waitForTimeout(2500);
+      assert.equal(await page.locator('[data-era]').first().getAttribute('data-era'), era);
+      orders.push(await page.locator('[data-agent-pin-id]').evaluateAll(cards => cards.slice(0, 20).map(card => card.getAttribute('data-agent-pin-id'))));
+      assert.ok(await page.locator('li[data-noah-after-covers]').evaluateAll(rows => rows.every(row => row.offsetHeight === 0 || row.textContent.trim())), '空の 1 段が見えている');
+      if (width < 600) await page.locator('[popovertarget="noah-mobile-feed-controls"]').first().click();
+      await page.locator('summary[aria-label="一覧の表示設定"]').first().click();
+      await page.waitForTimeout(500);
+      const entrances = await page.locator('[data-noah-text-entrances] > *').evaluateAll(all => all.map(element => { const box = element.getBoundingClientRect(); return { text: element.textContent, height: Math.round(box.height), inside: box.left >= 0 && box.right <= innerWidth }; }));
+      await page.screenshot({ path: join(output, `${width}x${height}-${era}-entrances.png`) });
+      await page.locator('[data-noah-text-entrances] button').click();
+      await page.locator('dialog[open] #noah-silva-title').waitFor({ timeout: 10_000 });
+      console.log(JSON.stringify({ size: `${width}x${height}`, era, entrances }));
+      assert.deepEqual(entrances.map(row => row.text), ['シルバ: 銘柄情報', 'Eve を開く']);
+      assert.ok(entrances.every(row => row.height >= 44 && row.inside), JSON.stringify(entrances));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    assert.ok(orders[0].length > 0);
+    assert.deepEqual(orders[0], orders[1]);
   }
 } finally { await browser.close(); }
 const low = {};

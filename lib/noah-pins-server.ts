@@ -19,5 +19,7 @@ export function noahPinsDependencies() {
       return { ...item, feedbackId, sources, ...(pinVideo ? { pinVideo } : {}) };
     });
   }, db: database(), now: Date.now, waitUntil, flags: parseNoahFlags(config), births: noahAgentBirthsOpen(config.NOAH_AGENT_BIRTHS),
+    // 「ランキング」で数えない運営者（lib/noah-directory-rank.ts）。
+    rankOperators: { ids: config.NOAH_REVIEWER_USER_IDS, scopes: config.NOAH_REVIEWER_OWNER_SCOPES },
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES) };
 }

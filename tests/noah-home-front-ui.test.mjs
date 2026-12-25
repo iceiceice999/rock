@@ -311,11 +311,14 @@ void test('成果の所が無い表示（検索・ジャンルや提供元・道
   assert.deepEqual([purposes(page).length, slots(page)], [1, 1]);
 });
 
-void test('並びは「おすすめ順・出た順・この 1 か月」。値段の順は無い。選ぶと order=month で読み直す', async () => {
+void test('並びは「おすすめ順・出た順・この 1 か月・ランキング」。値段の順は無い。選ぶと order=month で読み直す', async () => {
   const { ui, page } = home({ items: [plainCard], props: { mobileHome: true } });
   await page.flush();
   const sort = page.find('select').find(node => node.props['aria-label'] === '並び');
-  assert.deepEqual(page.nodes(sort).filter(node => node.type === 'option').map(node => [node.props.value, page.text(node)]), [['hot', 'おすすめ順'], ['new', '出た順'], ['month', 'この 1 か月']]);
+  // 2026-12-25: 「ランキング」を足した（W-noah-home-5 の残り）。値段の順は、今も無い（R-noah-home-12）。
+  const options = page.nodes(sort).filter(node => node.type === 'option').map(node => [node.props.value, page.text(node)]);
+  assert.deepEqual(options, [['hot', 'おすすめ順'], ['new', '出た順'], ['month', 'この 1 か月'], ['rank', 'ランキング']]);
+  assert.ok(!options.some(([value, label]) => /price|value/.test(value) || /値段|価格|評価額|売り値/.test(label)));
   await page.change(sort, 'month');
   assert.equal(discover(ui).at(-1).get('order'), 'month');
   assert.equal(discover(ui).at(-1).has('homeVideos'), false, '動く表紙を一番上に集めるのは、おすすめ順の時だけ');
@@ -325,4 +328,232 @@ void test('並びは「おすすめ順・出た順・この 1 か月」。値段
   await searching.page.change(searching.page.find('select').find(node => node.props['aria-label'] === '並び'), 'month');
   assert.equal(discover(searching.ui).at(-1).get('order'), 'month');
   assert.equal(discover(searching.ui).at(-1).get('q'), '文章');
+});
+
+// ここから W-noah-home-5 の残り（ランキング。R-noah-home-06・R-noah-home-12）。
+const sortOf = page => page.find('select').find(node => page.nodes(node).some(option => option.type === 'option' && option.props.value === 'hot'));
+/** 一覧の入口と同じく、順位は order=rank で、絞っていない時の返事にだけ入れる。 */
+function rankHome({ items, locale = 'ja', matchMedia, props = {} }) {
+  const ui = screen({ locale, matchMedia, width: matchMedia ? 390 : 1280, modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} } },
+    fetch: async ({ url }) => {
+      if (url === '/api/noah/combinations') return { body: [] };
+      if (url === '/api/noah/profile/companion') return { body: { ownerScope: null, available: false } };
+      const query = new URL(url, 'https://noah.test').searchParams, ranked = query.get('order') === 'rank' && !['q', 'source', 'topic'].some(name => query.get(name));
+      const shown = items.map(({ rank, ...card }) => ranked && rank ? { ...card, rank } : card);
+      return { body: { items: shown, nextCursor: null, total: shown.length, ownerScope: null } };
+    } });
+  return { ui, page: ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, ...props }) };
+}
+const rankMarks = page => page.nodes().filter(node => node.props?.['data-noah-rank'] !== undefined);
+const rankNotes = page => page.nodes().filter(node => node.props?.['data-noah-rank-empty'] !== undefined);
+const rankedCards = [{ ...plainCard, id: 'rank-a', name: 'Rank A', rank: 1 }, { ...plainCard, id: 'rank-b', name: 'Rank B', rank: 2 }, { ...plainCard, id: 'rank-c', name: 'Rank C', rank: 2 }, { ...plainCard, id: 'rank-d', name: 'Rank D' }];
+
+void test('「ランキング」を選ぶと order=rank で読み直し、カードに順位が出る。つないだ人がいないカードと、検索の結果には出ない（検索でも並びは選べる）', async () => {
+  for (const props of [{ mobileHome: true }, { mobileHome: true, searchQuery: '文章' }]) {
+    const { ui, page } = rankHome({ items: rankedCards, props });
+    await page.flush();
+    assert.equal(rankMarks(page).length, 0, 'おすすめ順では、順位を出さない');
+    await page.change(sortOf(page), 'rank');
+    const last = discover(ui).at(-1);
+    assert.equal(last.get('order'), 'rank');
+    assert.equal(last.has('homeVideos'), false, '動く表紙を一番上に集めるのは、おすすめ順の時だけ');
+    assert.equal(last.get('q'), props.searchQuery ?? '');
+    const cards = page.find('li').filter(node => String(node.props['data-agent-pin-id'] ?? '').startsWith('rank-'));
+    assert.deepEqual(cards.map(card => [card.props['data-agent-pin-id'], page.nodes(card).filter(node => node.props?.['data-noah-rank'] !== undefined).map(node => page.text(node))]),
+      props.searchQuery ? ['rank-a', 'rank-b', 'rank-c', 'rank-d'].map(id => [id, []]) : [['rank-a', ['1 位']], ['rank-b', ['2 位']], ['rank-c', ['2 位']], ['rank-d', []]]);
+    assert.equal(rankNotes(page).length, 0, '絞った時に数字が無いのは、順位がまだ無いからではない');
+    // カードに、人の順位や、人数・金額は出さない（出すのは、Agent の順位だけ）。
+    for (const card of cards) assert.doesNotMatch(page.text(card), /人|あなた|円|¥/);
+  }
+});
+
+for (const { name, matchMedia } of [{ name: '1280 px' }, { name: '390 px', matchMedia: () => phoneMedia() }]) void test(`ジャンルで絞ると、順位の数字も「まだ順位がありません」も出ない。絞りを外すと、また出る（${name}）`, async () => {
+  const { ui, page } = rankHome({ items: rankedCards, matchMedia, props: { mobileHome: true } });
+  await page.flush();
+  await page.change(sortOf(page), 'rank');
+  assert.equal(rankMarks(page).length, 3);
+  await page.click('稼ぎたい');
+  await page.flush();
+  assert.ok(discover(ui).at(-1).get('topic'));
+  assert.equal(discover(ui).at(-1).get('order'), 'rank', '並びは、ランキングの順のまま');
+  assert.deepEqual([rankMarks(page).length, rankNotes(page).length], [0, 0]);
+  await page.click('すべて');
+  await page.flush();
+  assert.equal(rankMarks(page).length, 3);
+});
+
+void test('順位は、ほかの言葉でも出る。絵には重ねず、カードの下の字で出す', async () => {
+  const { page } = rankHome({ items: rankedCards, locale: 'en', props: { mobileHome: true } });
+  await page.flush();
+  await page.change(sortOf(page), 'rank');
+  assert.deepEqual(rankMarks(page).map(node => page.text(node)), ['#1', '#2', '#2']);
+  // ほかの並べ方に戻すと、順位は消える。
+  await page.change(sortOf(page), 'hot');
+  assert.equal(rankMarks(page).length, 0);
+  await page.change(sortOf(page), 'rank');
+  assert.ok(page.nodes(sortOf(page)).some(node => node.type === 'option' && node.props.value === 'rank' && page.text(node) === 'Ranking'));
+  const css = readFileSync(new URL('../components/noah-pins.module.css', import.meta.url), 'utf8');
+  assert.match(css, /\.rank \{ display:block;[^}]*\}/);
+  assert.doesNotMatch(/\.rank \{[^}]*\}/.exec(css)[0], /position:\s*absolute/);
+});
+
+void test('まだ順位が 1 つも無い時は、1 行で伝える（一覧は出る）。ほかの並べ方では出さない', async () => {
+  const { page } = home({ items: [plainCard, { ...plainCard, id: 'family-plain-2', name: 'Plain Agent 2' }], props: { mobileHome: true } });
+  await page.flush();
+  assert.equal(rankNotes(page).length, 0);
+  await page.change(sortOf(page), 'rank');
+  assert.deepEqual(rankNotes(page).map(node => [page.text(node), node.type]), [['まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。', 'output']]);
+  assert.match(page.text(), /Plain Agent 2/);
+  await page.change(sortOf(page), 'new');
+  assert.equal(rankNotes(page).length, 0);
+  // 1 枚も無い時は、今ある「見つかりません」の画面だけ（1 行を重ねない）。
+  const none = home({ items: [], props: { mobileHome: true, searchQuery: '文章' } });
+  await none.page.flush();
+  await none.page.change(sortOf(none.page), 'rank');
+  assert.equal(rankNotes(none.page).length, 0);
+});
+
+void test('ランキングの言葉は、5 つの言葉に訳がある', async () => {
+  const { NOAH_HOWTO_MESSAGES } = await import('../lib/noah-i18n-howto.ts');
+  for (const key of ['ランキング', 'まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。']) {
+    assert.equal(NOAH_HOWTO_MESSAGES[key]?.length, 5, key);
+    for (const value of NOAH_HOWTO_MESSAGES[key]) assert.ok(value.trim() && value !== key, key);
+    assert.doesNotMatch(key, /円|万|¥|\$|必ず|稼げ/);
+  }
+});
+
+// ここから W-noah-home-8（R-noah-home-10）: 一覧より上に置くのは、1 文・成果の所・案内のカードの 3 つだけ。
+const EXTRAS = { wish: 'Noah の係が名乗り出ます', companion: 'COMPANION ROW', need: 'NEED PANEL', shelf: 'PACKAGE ROW' };
+function aboveHome({ phone = false, view, items = [...covers, plainCard], nextCursor = null, status = 200, modules = {}, props = {} } = {}) {
+  const ui = screen({ width: phone ? 390 : 1280, matchMedia: phone ? phoneMedia : undefined,
+    modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} },
+      './noah-need-panel': { default: () => ({ type: 'section', props: { children: EXTRAS.need }, key: null }) }, ...modules },
+    fetch: async ({ url }) => {
+      if (url === '/api/noah/combinations') return { body: [] };
+      if (url === '/api/noah/ask') return { body: { asks: [], ownerScope: null } };
+      if (status !== 200) return { status, body: { error: '一覧を読み込めませんでした。' } };
+      return { body: { items, nextCursor, total: items.length + (nextCursor ? 20 : 0), ownerScope: null } };
+    } });
+  const page = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, mobileHome: true, view, companion: EXTRAS.companion, packages: EXTRAS.shelf, initialHowto: true, ...props });
+  /** 画面に出ている字（スマホで、押すまで隠れている操作の箱の中は除く）。 */
+  const shown = () => { const hidden = page.nodes().find(node => node.props?.popover === 'auto'); return hidden ? page.text().replace(page.text(hidden), '') : page.text(); };
+  return { ui, page, shown };
+}
+const beforeFirstCover = text => text.slice(0, text.indexOf('Cover 1'));
+
+for (const [name, phone] of [['1280 px', false], ['390 px', true]]) void test(`成果が無い人のホームで、最初の動く表紙より上にあるのは、1 文・成果の 1 行・案内のカードだけ（${name}）`, async () => {
+  for (const view of [undefined, 'discover']) {
+    const { page, shown } = aboveHome({ phone, view });
+    await page.flush();
+    const text = shown(), above = beforeFirstCover(text);
+    assert.ok(text.includes('Cover 1'), String(view));
+    // 3 つは、最初の動く表紙より上にある。
+    assert.ok(above.includes('頼むと、Agent が仕事をして、成果がここに届く。'), '何をするサイトかの 1 文');
+    assert.ok(above.includes('Agent に頼んだ仕事の成果が、ここに届きます'), '成果の所（成果が無い人は 1 行）');
+    assert.equal(page.nodes().find(node => node.props?.['data-noah-results'])?.props['data-noah-results'], 'line');
+    assert.ok(above.includes('はじめての方へ'), '案内のカード');
+    // 3 つのどれでもない物は、最初の動く表紙より上に 1 つも無い。
+    for (const [key, mark] of Object.entries(EXTRAS)) assert.ok(!above.includes(mark), `${key} が一覧より上にある（${String(view)}）`);
+    // 最初の動く表紙より前にある、字のある段は、1 文・操作（ジャンルと並び）・成果の 1 行・案内のカードだけ。
+    const first = page.find('li').find(node => node.props['data-agent-pin-id'] === 'cover-1');
+    const order = page.nodes();
+    const blocks = order.slice(0, order.indexOf(first)).filter(node => node.props?.['data-noah-purpose'] !== undefined || node.props?.id === 'noah-results' || node.props?.['data-noah-howto'] !== undefined
+      || node.props?.['data-noah-after-covers'] !== undefined || node.props?.['data-noah-wish-hero'] !== undefined);
+    assert.deepEqual(blocks.map(node => node.props['data-noah-purpose'] !== undefined ? '1 文' : node.props.id === 'noah-results' ? '成果' : node.props['data-noah-howto'] !== undefined ? '案内' : 'ほか'), ['1 文', '成果', '案内']);
+    // 消していない: 動く表紙の段の後、ほかのカードより前に、1 回ずつある（スマホは、相棒の欄は操作の箱の中、棚は今までどおり）。
+    const after = text.slice(text.indexOf('Cover 2'), text.indexOf('Plain Agent'));
+    const expected = phone ? (view ? ['need'] : ['wish', 'need']) : (view ? ['companion', 'need', 'shelf'] : ['wish', 'companion', 'need', 'shelf']);
+    for (const [key, mark] of Object.entries(EXTRAS)) assert.equal(after.includes(mark), expected.includes(key), `${key}（${String(view)}）: ${after.slice(0, 120)}`);
+    for (const key of expected) assert.equal(text.split(EXTRAS[key]).length, 2, key + ' は 1 回だけ');
+    const [slot] = page.find('li').filter(node => node.props['data-noah-after-covers'] !== undefined);
+    assert.equal(slot.props.style.gridColumn, '1 / -1');
+  }
+});
+
+// 動く表紙が、棚の所（5 枚目の後）より多い時。棚だけが 5 枚目の後で、ほかの物は、動く表紙の段の途中に入らない。
+for (const era of ['showa', '2027']) void test(`スマホで棚が出る時も、願いの入口と目的の欄は、動く表紙の段の後（390 px・${era}）`, async () => {
+  const moving = Array.from({ length: 12 }, (_, n) => ({ ...plainCard, id: 'moving-' + n, name: 'Moving ' + (n + 1) + '.', homeVideo: true,
+    pinVideo: { url: 'https://media.test/a.mp4', poster: null, width: 576, height: 324, seconds: 6, source: 'other', sourceId: 'a', sourceUrl: 'https://media.test/a', ai: false } }));
+  const rest = { ...plainCard, name: 'Rest 1.' };
+  // 動かない表紙のカードは、題を絵の中と下に 2 回書くので、続けて出た同じ名前は 1 つに数える。
+  const marks = text => text.match(/Moving \d+\.|Rest 1\.|PACKAGE ROW|NEED PANEL|Noah の係が名乗り出ます/g).filter((mark, n, all) => mark !== rest.name || all[n - 1] !== mark);
+  const names = (from, to) => moving.slice(from, to).map(card => card.name);
+  const props = { mascotEra: era, initialHowto: false };
+  const phone = aboveHome({ phone: true, items: [...moving, rest], props });
+  await phone.page.flush();
+  assert.deepEqual(marks(phone.shown()), [...names(0, 5), EXTRAS.shelf, ...names(5, 12), EXTRAS.wish, EXTRAS.need, rest.name]);
+  for (const mark of ['data-noah-package-slot', 'data-noah-after-covers']) {
+    const rows = phone.page.find('li').filter(node => node.props[mark] !== undefined);
+    assert.deepEqual(rows.map(node => node.props.style.gridColumn), ['1 / -1'], mark);
+  }
+  // 動く表紙がまだ続くか分からない間: 棚は今までどおり出て、ほかの物はまだ置かない（後で動かさない）。
+  const waiting = aboveHome({ phone: true, items: moving, nextCursor: '20.' + 'a'.repeat(64), props });
+  await waiting.page.flush();
+  assert.deepEqual(marks(waiting.shown()), [...names(0, 5), EXTRAS.shelf, ...names(5, 12)]);
+  // 動く表紙がちょうど 5 枚: 棚が先で、ほかの物はその後。
+  const five = aboveHome({ phone: true, items: [...moving.slice(0, 5), rest], props });
+  await five.page.flush();
+  assert.deepEqual(marks(five.shown()), [...names(0, 5), EXTRAS.shelf, EXTRAS.wish, EXTRAS.need, rest.name]);
+  // PC は、4 つとも、動く表紙の段の後の 1 段。
+  const pc = aboveHome({ items: [...moving, rest], props });
+  await pc.page.flush();
+  assert.deepEqual(marks(pc.shown()), [...names(0, 12), EXTRAS.wish, EXTRAS.need, EXTRAS.shelf, rest.name]);
+});
+
+void test('動く表紙が無い並び（出た順など）では、移した物は先頭の 6 枚（候補）の後。動く表紙が続くか分からない間は置かず、30 枚の後で止める', async () => {
+  const cards = Array.from({ length: 9 }, (_, n) => ({ ...plainCard, id: 'plain-' + n, name: 'Card ' + n + '.' }));
+  const plain = aboveHome({ view: 'discover', items: cards });
+  await plain.page.flush();
+  inOrder(plain.shown(), ['Card 5.', EXTRAS.shelf, 'Card 6.']);
+  // 1 頁目が全部動く表紙で、続きがある間は、まだ置かない（後で動かさない）。
+  const moving = Array.from({ length: 20 }, (_, n) => ({ ...video, id: 'moving-' + n, feedbackId: 'moving-' + n, name: 'Moving ' + n + '.', homeVideo: true }));
+  const waiting = aboveHome({ view: 'discover', items: moving, nextCursor: '20.' + 'a'.repeat(64) });
+  await waiting.page.flush();
+  assert.ok(!waiting.shown().includes(EXTRAS.shelf));
+  assert.equal(waiting.page.find('li').filter(node => node.props['data-noah-after-covers'] !== undefined).length, 0);
+  // 動く表紙が 30 枚より多い時は、30 枚の後。
+  const long = Array.from({ length: 34 }, (_, n) => ({ ...video, id: 'moving-' + n, feedbackId: 'moving-' + n, name: 'Moving ' + n + '.', homeVideo: true }));
+  const many = aboveHome({ view: 'discover', items: long });
+  await many.page.flush();
+  inOrder(many.shown(), ['Moving 29.', EXTRAS.shelf, 'Moving 30.']);
+});
+
+void test('一覧を読めなかった時も、移した物は消えない（知らせの後に出る）。中身が無い段は、CSS が隠す', async () => {
+  const failed = aboveHome({ view: 'discover', status: 503 });
+  await failed.page.flush();
+  inOrder(failed.shown(), ['一覧を読み込めませんでした。', EXTRAS.need, EXTRAS.shelf]);
+  // 置く物が 1 つも無い表示（検索の結果）では、段を作らない。
+  const searching = aboveHome({ view: 'discover', props: { searchQuery: '文章', showFirstJobs: false, companion: undefined, packages: undefined } });
+  await searching.page.flush();
+  assert.match(searching.shown(), /Cover 1/);
+  assert.equal(searching.page.nodes().filter(node => node.props?.['data-noah-after-covers'] !== undefined).length, 0);
+  const css = readFileSync(new URL('../components/noah-pins.module.css', import.meta.url), 'utf8');
+  assert.match(css, /\.desktopGrid li\[data-noah-after-covers\]:not\(:has\(> div > :not\(:empty\)\)\) \{ display:none; \}/);
+});
+
+for (const [name, phone] of [['1280 px', false], ['390 px', true]]) void test(`願いの欄に打った字は、並べ方・ジャンルを変えて一覧を読み直しても消えない。頼んだ後は空になる（${name}）`, async () => {
+  const pushed = [];
+  const { page } = aboveHome({ phone, modules: { 'next/navigation': { useRouter: () => ({ push: href => pushed.push(href) }) } }, props: { initialHowto: false } });
+  await page.flush();
+  const box = () => page.find('input').find(node => node.props.name === 'wish');
+  await page.change(box(), '京都の宿を探して');
+  assert.equal(box().props.value, '京都の宿を探して');
+  for (const order of ['new', 'rank', 'hot']) {
+    await page.change(sortOf(page), order);
+    await page.flush();
+    assert.equal(box().props.value, '京都の宿を探して', order);
+  }
+  await page.click('稼ぎたい');
+  await page.flush();
+  assert.equal(box().props.value, '京都の宿を探して', 'ジャンル');
+  // 頼んだら、欄は空。その後で読み直しても、前の字は戻らない。
+  const form = page.find('form').find(node => page.nodes(node).includes(box()));
+  form.props.onSubmit({ preventDefault() {} });
+  page.render();
+  await page.flush();
+  assert.equal(pushed.length, 1);
+  assert.equal(box().props.value, '');
+  await page.change(sortOf(page), 'new');
+  await page.flush();
+  assert.equal(box().props.value, '');
 });

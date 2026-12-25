@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 400,
+    "tableCount": 404,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 323,
+    "tableCount": 327,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -216,6 +216,8 @@
       "noah_proposal_ledger",
       "noah_proposal_scorings",
       "noah_puzzle_progress",
+      "noah_rank_counts",
+      "noah_rank_rollups",
       "noah_recommendation_settings",
       "noah_referral_codes",
       "noah_referral_links",
@@ -251,6 +253,8 @@
       "noah_teikibin_months",
       "noah_teikibin_people",
       "noah_teikibin_plan_consents",
+      "noah_teikibin_sent_marks",
+      "noah_teikibin_sent_returns",
       "noah_trial_channel_packages",
       "noah_trial_channels",
       "noah_trial_entries",
@@ -350,8 +354,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 103,
-    "latestMigration": "0126_noah_sns_posts.sql",
+    "migrationCount": 106,
+    "latestMigration": "0144_noah_teikibin_sent.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -555,6 +559,8 @@
           "noah_proposal_ledger",
           "noah_proposal_scorings",
           "noah_puzzle_progress",
+          "noah_rank_counts",
+          "noah_rank_rollups",
           "noah_recommendation_settings",
           "noah_referral_codes",
           "noah_referral_links",
@@ -590,6 +596,8 @@
           "noah_teikibin_months",
           "noah_teikibin_people",
           "noah_teikibin_plan_consents",
+          "noah_teikibin_sent_marks",
+          "noah_teikibin_sent_returns",
           "noah_trial_channel_packages",
           "noah_trial_channels",
           "noah_trial_entries",
@@ -661,7 +669,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 242
+        "tableCount": 246
       },
       {
         "id": "marketplace",
@@ -931,6 +939,8 @@
         "noah_proposal_ledger",
         "noah_proposal_scorings",
         "noah_puzzle_progress",
+        "noah_rank_counts",
+        "noah_rank_rollups",
         "noah_recommendation_settings",
         "noah_referral_codes",
         "noah_referral_links",
@@ -966,6 +976,8 @@
         "noah_teikibin_months",
         "noah_teikibin_people",
         "noah_teikibin_plan_consents",
+        "noah_teikibin_sent_marks",
+        "noah_teikibin_sent_returns",
         "noah_trial_channel_packages",
         "noah_trial_channels",
         "noah_trial_entries",
@@ -1059,8 +1071,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0126_noah_sns_posts.sql",
-      "tableCount": 323,
+      "expectedAppliedThrough": "0144_noah_teikibin_sent.sql",
+      "tableCount": 327,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

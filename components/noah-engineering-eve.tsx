@@ -1398,7 +1398,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           </details>
           <EveDesignUsageLine messages={chat.messages} designId={message.id} />
         </div>}
-        {message.id === earnPhrase && <EveEarnInChat />}
+        {message.id === earnPhrase && <EveEarnInChat sendId={message.id} />}
       </article>)}
     </div>
     {tap && <EveOneTapProgress view={tap} since={tapStart} kept={tapKept} owner={ownerScope} advice={!!latest && !!painAdvice.routeFor(latest.id)} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}

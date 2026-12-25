@@ -31,6 +31,11 @@ export type NoahStandingApiDeps = {
   closedRuns: (owner: string) => Promise<boolean>;
   /** 運営の人か（人数の上限に数えられても、いつも始められる）。省くと、だれも運営ではない。 */
   staff?: (owner: string) => Promise<boolean>;
+  /**
+   * 操作 earn（W-eve-earn-phrase-3。「稼ぎたい」は、続けて任せる Agent を 1 つ作って起こす。lib/eve-earn-api.ts の createEveEarnAction）。
+   * 返すのは、結果の符号。開いていない人・形の合わない求めには null（知らない操作と同じ返事になる）。渡さない時の動きは、今と同じ。
+   */
+  earn?: (owner: string, body: Record<string, unknown>) => Promise<string | null>;
   now?: () => number;
   uuid?: () => string;
 };
@@ -54,10 +59,13 @@ const KEYS: Record<string, string[]> = {
   forget: ['agentId', 'path'],
   cancelTimer: ['timerId', 'revision'],
   pump: [],
+  earn: ['op', 'sendId', 'timeZone', 'pick', 'optionId', 'revision'],
 };
 const revisionOf = (value: unknown) => (Number.isSafeInteger(value) && (value as number) >= 1 ? value as number : fail('版を確認してください。'));
 const agentIdOf = (value: unknown) => (noahCloudId(value) ? value : fail('Agent を確認してください。'));
 type ScheduleInput = { request: string; firstAt: number; everyMs: number; untilAt: number | null; dailyRuns: number; timeZone: string; trigger?: 'every' | 'new' };
+/** 予定の依頼が持つ「稼ぐ」の目的。goalId は、その目的を初めに置いた予定の番号（回数や時刻を変えても、同じ目的）。 */
+type EarnGoal = { earn: string; goalId: string; stops?: string[] };
 function scheduleOf(b: Record<string, unknown>, now: number): ScheduleInput {
   const request = b.request, firstAt = b.firstAt, everyMs = b.everyMs, untilAt = b.untilAt ?? null, dailyRuns = b.dailyRuns, timeZone = b.timeZone;
   if (typeof request !== 'string' || !request.trim() || standingChars(request) > L.requestChars) fail('毎回の依頼を確認してください。');
@@ -86,7 +94,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
   const { store, cipher } = deps;
   const openText = async (owner: string, aad: string, text: string | null) => {
     if (!text) return null;
-    try { return await cipher.open<{ text?: string; items?: unknown[]; trigger?: string; quietAt?: number }>(owner, aad, text); } catch { return null; }
+    try { return await cipher.open<{ text?: string; items?: unknown[]; trigger?: string; quietAt?: number; earn?: string; goalId?: string; stops?: string[] }>(owner, aad, text); } catch { return null; }
   };
 
   /** GET と同じ形の今の状態（何も変えない）。 */
@@ -105,12 +113,15 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       // 最後の回に新しい事が無かった時だけ、その時刻（画面に 1 行だけ出す。文は入れない）。
       const lastRow = await store.memoryOne(owner, row.agentId, 'last-result');
       const quietAt = lastRow ? (await openText(owner, standingMemoryAad(row.agentId, 'last-result'), lastRow.bodyCipher))?.quietAt : undefined;
+      // 「稼ぐ」の目的を持つ Agent だけ、その依頼の文を付ける（画面が、文を変えると目的から外れる事を、先に言うため）。やめた物は、終わった予定から読む。
+      const last = !schedule && row.reason === 'stopped' ? await store.lastOwnerSchedule(owner, row.agentId) : null;
+      const earn = last ? await openText(owner, standingTimerAad(row.agentId, last.id), last.requestCipher) : sealed;
       agents.push({
         agentId: row.agentId, name: record?.name ?? '', state: row.state, reason: row.reason, revision: row.revision,
         running: row.runningRunId !== null, runsToday: row.runDay === day ? row.runCount : 0, dailyRuns: row.dailyRuns, timeZone: row.timeZone,
         schedule: schedule ? { id: schedule.id, dueAt: schedule.dueAt, everyMs: schedule.everyMs, untilAt: schedule.untilAt, request, state: schedule.state, ...(sealed?.trigger === 'new' ? { trigger: 'new' } : {}) } : null,
         followUps: (await store.followUps(owner, row.agentId)).map((t) => ({ id: t.id, dueAt: t.dueAt, note: t.note, revision: t.revision })),
-        unread: unread[row.agentId] ?? 0, pauseWhenUnseen: row.pauseWhenUnseen, ...(goal ? { goal } : {}), ...(Number.isSafeInteger(quietAt) ? { quietAt } : {}),
+        unread: unread[row.agentId] ?? 0, pauseWhenUnseen: row.pauseWhenUnseen, ...(goal ? { goal } : {}), ...(Number.isSafeInteger(quietAt) ? { quietAt } : {}), ...(typeof earn?.earn === 'string' ? { earnRequest: earn.text ?? '' } : {}),
       });
     }
     const messages = await Promise.all((await store.messages(owner, L.messagesInList, filter.agentId)).map((m) => openStandingMessage(cipher, m)));
@@ -144,9 +155,20 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
     catch (error) { if (error instanceof NoahAgentError && error.status === 409) throw new ConfirmationRequired(error.message); throw error; }
     return { record: record!, connectionId: inspected.connectionId!, digest: inspected.digest };
   }
-  async function placeSchedule(owner: string, agentId: string, s: ScheduleInput) {
+  /**
+   * 「稼ぐ」の印の Agent か。そうなら、依頼の文が同じ時は目的（稼ぎ方・目的の番号・止まる所）を引き継ぎ、変わった時は印も目的も外す。
+   * 目的を持つ所は、予定の依頼の 1 つだけ（lib/eve-earn-agent.ts の goalOf が置いた物）。
+   */
+  async function earnGoal(owner: string, agentId: string, request: string): Promise<{ kept: EarnGoal | null; drop: boolean }> {
+    if ((await store.earnAgent(owner))?.agentId !== agentId) return { kept: null, drop: false };
+    const last = await store.lastOwnerSchedule(owner, agentId);
+    const sealed = last ? await openText(owner, standingTimerAad(agentId, last.id), last.requestCipher) : null;
+    if (!last || typeof sealed?.earn !== 'string' || sealed.text !== request) return { kept: null, drop: true };
+    return { kept: { earn: sealed.earn, goalId: sealed.goalId ?? last.id, ...(sealed.stops ? { stops: sealed.stops } : {}) }, drop: false };
+  }
+  async function placeSchedule(owner: string, agentId: string, s: ScheduleInput, goal: EarnGoal | null) {
     const id = uuid();
-    await store.replaceOwnerSchedule({ id, ownerId: owner, agentId, dueAt: s.firstAt, everyMs: s.everyMs, untilAt: s.untilAt, requestCipher: await cipher.seal(owner, standingTimerAad(agentId, id), { text: s.request, ...(s.trigger === 'new' ? { trigger: 'new' } : {}) }), now: now() });
+    await store.replaceOwnerSchedule({ id, ownerId: owner, agentId, dueAt: s.firstAt, everyMs: s.everyMs, untilAt: s.untilAt, requestCipher: await cipher.seal(owner, standingTimerAad(agentId, id), { text: s.request, ...(s.trigger === 'new' ? { trigger: 'new' } : {}), ...goal }), now: now() });
   }
   /** 大きい目標を書く。書けるのは本人のこの入口だけ（Agent の返事からは書けない。standingAgentPath）。 */
   async function placeGoal(owner: string, agentId: string, goal: string | undefined) {
@@ -177,10 +199,11 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       const maxOwners = await deps.staff?.(owner).catch(() => false) ? undefined : L.ownersOpen;
       const full = '今は、続けて任せられる人の数がいっぱいです。';
       if (maxOwners !== undefined && !await store.seat(owner, maxOwners)) fail(full, 409);
-      if (!await store.enableAgent({ ownerId: owner, agentId, connectionId: checked.connectionId, profileDigest: checked.digest, agentRevision: checked.record.revision, timeZone: s.timeZone, dailyRuns: s.dailyRuns, now: now(), maxOwners })) fail((await store.agent(owner, agentId))?.state === 'on' ? 'もう続けて任せています。' : full, 409);
+      const earn = existing ? await earnGoal(owner, agentId, s.request) : { kept: null, drop: false };
+      if (!await store.enableAgent({ ownerId: owner, agentId, connectionId: checked.connectionId, profileDigest: checked.digest, agentRevision: checked.record.revision, timeZone: s.timeZone, dailyRuns: s.dailyRuns, now: now(), maxOwners, dropEarn: earn.drop })) fail((await store.agent(owner, agentId))?.state === 'on' ? 'もう続けて任せています。' : full, 409);
       await placeGoal(owner, agentId, goal);
-      await placeSchedule(owner, agentId, s);
-      return { agentId, status: 201 };
+      await placeSchedule(owner, agentId, s, earn.kept);
+      return { agentId, status: 201, ...(earn.drop ? { result: { earnReleased: true } } : {}) };
     }
     if (action === 'update') {
       const agentId = agentIdOf(b.agentId) as string, revision = revisionOf(b.revision);
@@ -194,10 +217,11 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
         if (current && (await openText(owner, standingTimerAad(agentId, current.id), current.requestCipher))?.trigger === 'new') s.trigger = 'new';
       }
       if (row.runningRunId) fail('実行中です。終わってから変えてください。', 409);
-      if (!await store.updateAgent(owner, agentId, revision, { dailyRuns: s.dailyRuns, timeZone: s.timeZone }, now(), { notRunning: true })) fail('他の所で変わりました。読み直してください。', 409);
+      const earn = await earnGoal(owner, agentId, s.request);
+      if (!await store.updateAgent(owner, agentId, revision, { dailyRuns: s.dailyRuns, timeZone: s.timeZone }, now(), { notRunning: true, dropEarn: earn.drop })) fail('他の所で変わりました。読み直してください。', 409);
       await placeGoal(owner, agentId, goal);
-      await placeSchedule(owner, agentId, s);
-      return { agentId };
+      await placeSchedule(owner, agentId, s, earn.kept);
+      return { agentId, ...(earn.drop ? { result: { earnReleased: true } } : {}) };
     }
     if (action === 'pause' || action === 'stop') {
       const agentId = agentIdOf(b.agentId) as string, revision = revisionOf(b.revision);
@@ -296,6 +320,12 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       if (!timer || timer.setBy !== 'agent') fail('予定が見つかりません。', 404);
       if (!await store.cancelFollowUp(owner, timer!.id, revision, now())) fail('他の所で変わりました。読み直してください。', 409);
       return { agentId: timer!.agentId };
+    }
+    if (action === 'earn') {
+      // Agent の番号は受け取らない。動かすのは、確かめた本人の「稼ぐ」の Agent だけ。
+      const earn = deps.earn ? await deps.earn(owner, b) : null;
+      if (earn === null) fail('操作を確認してください。');
+      return { result: { earn } };
     }
     // pump
     const pumped = await deps.engine.pump(owner);

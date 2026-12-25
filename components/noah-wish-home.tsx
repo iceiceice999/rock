@@ -81,11 +81,22 @@ export function useNoahWishStore(): [NoahWishState, (change: (state: NoahWishSta
   return [state, update];
 }
 
+/** 願いの欄に打った途中の字を、欄の外で持つ物。欄が作り直されても（一覧の読み直しなど）、続きから書ける。 */
+export type NoahWishDraft = { read: () => string; write: (text: string) => void };
+export function newNoahWishDraft(): NoahWishDraft {
+  let kept = '';
+  return { read: () => kept, write: text => { kept = text; } };
+}
+
 /** 言う・書く所。声は、端末の中だけで文字にする。使えないブラウザでは、文字の欄へ移って、キーボードのマイクを使ってもらう。 */
-function WishForm({ inputId, question, hint = '甘いもの食べたい', onSubmit }: { inputId?: string; question?: string; hint?: string; onSubmit: (text: string) => void }) {
-  const [text, setText] = useState(''), [listening, setListening] = useState(false), [notice, setNotice] = useState('');
+function WishForm({ inputId, question, hint = '甘いもの食べたい', draft, onSubmit }: { inputId?: string; question?: string; hint?: string; draft?: NoahWishDraft; onSubmit: (text: string) => void }) {
+  const [text, setTyped] = useState(() => draft?.read() ?? ''), [listening, setListening] = useState(false), [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null), stop = useRef<(() => void) | null>(null), heard = useRef('');
   useEffect(() => () => stop.current?.(), []);
+  function setText(value: string) {
+    setTyped(value);
+    draft?.write(value);
+  }
   function send(value: string) {
     const clean = value.trim();
     if (!clean) return;
@@ -195,9 +206,11 @@ function useAskEve() {
   }, [router]);
 }
 
-export function NoahWishHero({ compact = false, children }: {
-  /** PC の、一覧の上に置く形。 */
-  compact?: boolean; children?: ReactNode;
+export function NoahWishHero({ compact = false, draft, children }: {
+  /** PC の、一覧の中に置く形。 */
+  compact?: boolean;
+  /** 打った途中の字の置き場所。渡すと、この部品が作り直されても字が残る。 */
+  draft?: NoahWishDraft; children?: ReactNode;
 }) {
   const router = useRouter(), now = useNoahNow(), askEve = useAskEve();
   const [state, update] = useNoahWishStore();
@@ -209,7 +222,7 @@ export function NoahWishHero({ compact = false, children }: {
       <h2 id="noah-wish-title"><NoahText text={"なにが ほしい？"} /></h2>
       <p>話すか、書くだけ。Noah の係が名乗り出ます。</p>
     </div>
-    <WishForm inputId="noah-wish-input" onSubmit={go} />
+    <WishForm inputId="noah-wish-input" draft={draft} onSubmit={go} />
     {chips.length > 0 && <ul className={styles.chips} aria-label="今の時間の例">
       {chips.map((chip) => <li key={chip}><Link href={noahWishHref(chip)}>{chip}</Link></li>)}
     </ul>}
