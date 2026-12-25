@@ -129,7 +129,7 @@ export function createNoahProfileStore(bucket: ProfileBucket | undefined, keys: 
     if (!file || file.size > PROFILE_MAX_DOCUMENT * 1.5) bad('書類を取得できません。',404);
     return {meta, bytes:await unseal(owner,`document/${id}`,await file.text())};
   }
-  /** 前の入れ方（サーバーの鍵）。入口（lib/noah-profile-api.ts の documents）は閉じた。前に置いた書類の形を作る試験だけが呼ぶ。 */
+  /** 前の入れ方（サーバーの鍵）。入口（lib/noah-profile-api.ts の documents）は 410 で閉じた。画面にも道は無い。前に置いた書類の形を作る試験だけが呼ぶ（tests/noah-identity-box.test.mjs が、呼ぶ所が無い事を確かめる）。 */
   async function addDocument(owner:string, revision:number, name:string, type:string, bytes:Uint8Array, consentVersion?:string) {
     const signature = type==='application/pdf' ? new TextDecoder().decode(bytes.slice(0,5))==='%PDF-' : type==='image/png' ? [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v) : type==='image/jpeg' && bytes[0]===255 && bytes[1]===216 && bytes[2]===255;
     if (!signature || !bytes.length || bytes.length > PROFILE_MAX_DOCUMENT || !name || name.length>160 || controls(name)) bad('5MB以内のPDF・JPEG・PNGを選んでください。');

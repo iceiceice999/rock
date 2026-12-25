@@ -1,6 +1,6 @@
 import type { ProfileField } from './noah-profile-contract.ts';
-/** seal: 投函口の箱（作業票 292）の部品から入れる項目。execution: 'browser' の登録先だけが持てる。値は登録を実行する Worker だけが開ける。 */
-export type RegistrationSealPart = 'number' | 'file1' | 'file2';
+/** seal: 投函口の箱（作業票 292）の部品から入れる項目。番号だけ（画像は預からない）。execution: 'browser' の登録先だけが持てる。値は登録を実行する Worker だけが開ける。 */
+export type RegistrationSealPart = 'number';
 export type RegistrationField = { key: string; label: string; type: 'text' | 'email' | 'password' | 'file'; profileField?: ProfileField | 'identityDocument'; seal?: RegistrationSealPart; required: boolean; maxLength: number };
 /** 本人確認の書類が要ると読める、公式の文の引用・URL（登録先の origin）・確かめた日。無い・90 日より古い時は、封を渡さない。 */
 export type RegistrationIdentityBasis = { text: string; source: string; checkedOn: string };

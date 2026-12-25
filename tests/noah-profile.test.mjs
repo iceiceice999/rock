@@ -109,13 +109,33 @@ void test('a profile with only an older consent receipt cannot be reused for the
   const resolve=registrationProfileResolver(f.store,f.authenticate),request=await f.request({});
   await assert.rejects(()=>resolve(request,providers()[0],{revision:1,fields:['contact']}),{status:409});
 });
-void test('selected document reaches resolver in memory, never as a public URL; stale profile is rejected',async()=>{
+void test('a stored document never reaches the resolver output; stale profile is rejected',async()=>{
   const f=fixture();const p=await f.store.addDocument('alice',0,'identity.pdf','application/pdf',new TextEncoder().encode('%PDF-1.7\nsynthetic'),PROFILE_CONSENT_VERSION);
+  await f.store.change('alice',1,p=>({...p,fields:{email:'synthetic@example.test'}}));
   const resolve=registrationProfileResolver(f.store,f.authenticate),provider=providers()[0],request=await f.request({});
-  const resolved=await resolve(request,provider,{revision:1,fields:['identity'],documentId:p.documents[0].id});assert.equal(resolved.documents.identity.type,'application/pdf');assert.match(Buffer.from(resolved.documents.identity.base64,'base64').toString(),/^%PDF/);assert.equal(resolved.values.identity,'identity.pdf');
-  await f.store.change('alice',1,p=>({...p,fields:{name:'changed'}}));await assert.rejects(()=>resolved.beforeSend(),{status:409});
+  for(const reuse of [{revision:2,fields:['identity'],documentId:p.documents[0].id},{revision:2,fields:['identity']}])await assert.rejects(()=>resolve(request,provider,reuse));
+  const resolved=await resolve(request,provider,{revision:2,fields:['contact']});assert.deepEqual(resolved.documents,{});
+  await f.store.change('alice',2,p=>({...p,fields:{name:'changed'}}));await assert.rejects(()=>resolved.beforeSend(),{status:409});
 });
 
+// 仮の決め（R-noah-registration-agent-02）: 前に預けた書類も、登録先へは渡さない。画像を求める欄には、Noah は何も入れない。
+void test('a stored identity document is never sent to a registration agent; a file field stays empty and nothing is read or started',async t=>{
+ const f=fixture(),sql=new DatabaseSync(':memory:');t.after(()=>sql.close());sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT,revision INTEGER,updated_at TEXT)');
+ const db={prepare(query){const s={args:[],bind(...args){return {...s,args};},async first(){return sql.prepare(query).get(...this.args)??null;},async run(){return {meta:{changes:Number(sql.prepare(query).run(...this.args).changes)}};}};return s;}};
+ const old=await f.store.addDocument('alice',0,'identity.pdf','application/pdf',new TextEncoder().encode('%PDF-1.7\nsynthetic'),PROFILE_CONSENT_VERSION);
+ await f.store.change('alice',1,p=>({...p,fields:{email:'reusable@example.test'}}));
+ const sent=[];let read=0;const store={...f.store,document:async(...args)=>{read++;return f.store.document(...args);}};
+ const api=createNoahRegistrationApi({db,providers:providers(),token:'synthetic-token-'.repeat(4),resolveProfile:registrationProfileResolver(store,f.authenticate),fetcher:async(_url,init)=>{const body=JSON.parse(init.body);sent.push(body);return Response.json({id:body.id,state:'needs_user'});}});
+ const start=async(profile,values={})=>api(new Request('https://noah.test/api/noah/registration',{method:'POST',headers:{Origin:'https://noah.test','Content-Type':'application/json','X-Test-User':'alice','X-Rock-Owner-Scope':await ownerScopeFor('alice'),'X-Noah-Registration-Key':randomBytes(32).toString('hex')},body:JSON.stringify({action:'start',id:randomUUID(),providerId:'one',agentId:'one',revision:1,termsVersion:'v1',values,profile,consent:true,termsAccepted:true})}));
+ const refused=await start({revision:2,fields:['contact','identity'],documentId:old.documents[0].id});
+ assert.equal(refused.status,409);assert.match((await refused.json()).error,/あなたが直接出してください/);
+ assert.notEqual((await start({revision:2,fields:['contact','identity']})).status,202);
+ assert.notEqual((await start({revision:2,fields:['contact']},{identity:'data:image/png;base64,AAAA'})).status,202);
+ assert.deepEqual([sent.length,read,sql.prepare('SELECT COUNT(*) AS n FROM work_jobs').get().n],[0,0,0]);
+ assert.equal((await start({revision:2,fields:['contact']})).status,202);
+ assert.deepEqual(sent[0].values,{contact:'reusable@example.test',identity:''});assert.equal(Object.hasOwn(sent[0],'documents'),false);assert.equal(read,0);
+ assert.equal((await f.store.load('alice')).profile.documents.length,1,'the document is kept until the owner deletes it');
+});
 void test('registration HTTP dispatch reuses an encrypted profile across two providers without copying it into Work',async t=>{
  const f=fixture(),sql=new DatabaseSync(':memory:');t.after(()=>sql.close());sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT,revision INTEGER,updated_at TEXT)');
  const db={prepare(query){const s={args:[],bind(...args){return {...s,args};},async first(){return sql.prepare(query).get(...this.args)??null;},async run(){return {meta:{changes:Number(sql.prepare(query).run(...this.args).changes)}};}};return s;}};
@@ -145,18 +165,22 @@ void test('profile screen persists through the API, records consent and keeps fi
  const f=fixture(),listeners=new Set(),document={hidden:false,addEventListener(_name,fn){listeners.add(fn);},removeEventListener(_name,fn){listeners.delete(fn);}};
  const ui=screen({document,modules:{'@/lib/owner-intent':ownerIntent},fetch:async r=>{
   if(r.url==='/api/noah/profile'){const response=await f.api.collection(await f.request(r.body));return {status:response.status,body:await response.json()};}
-  // 書類を選ぶ欄は、投函口（封をする箱）にだけある（W-noah-registration-agent-1）。
   if(r.url==='/api/noah/profile/seal')return {body:{available:true,ownerScope:await ownerScopeFor('alice'),keys:[{kid:'k1',jwk:{}}],consentVersion:'1',seals:[],handovers:[]}};
   if(r.url.startsWith('/api/noah/intake'))return {body:{items:[]}};
   if(r.url.startsWith('/api/noah/registration'))return {body:{providers:[]}};
+  if(photos)return {status:404,body:{}};
   throw Error('Unexpected request');
  }});
+ let photos=false;
  const page=ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings');await page.flush();
  assert.doesNotMatch(page.text(),/再利用は停止中|再利用を再開/);
  const name=page.find('label').find(n=>page.text(n)==='氏名');
  assert.equal(page.nodes(name).find(n=>n.type==='input').props.autoComplete,'name');
  await page.submit(page.find('form')[0], {name:'Synthetic profile'});assert.match(page.text(),/保存済み/);const persisted=(await f.store.load('alice')).profile;assert.equal(persisted.fields.name,'Synthetic profile');assert.equal(persisted.consents.length,1);
- const pickers=()=>page.find('input').filter(n=>n.props.type==='file').length,before=pickers();assert.ok(before>0);const picker=page.find('input').find(n=>n.props.type==='file');await page.press(picker);document.hidden=true;listeners.forEach(fn=>fn());await page.flush();assert.equal(pickers(),before,'file chooser must not unmount during background transition');
+ // 登録情報の画面には、画像や書類を選ぶ欄が無い（R-noah-registration-agent-02）。選ぶ欄が残るのは、プロフィールの写真だけ。
+ assert.equal(page.find('input').filter(n=>n.props.type==='file').length,0);
+ photos=true;const profile=ui.mount('components/noah-profile.tsx');await profile.flush();await profile.click('プロフィールを編集');
+ const pickers=()=>profile.find('input').filter(n=>n.props.type==='file').length,before=pickers();assert.ok(before>0);const picker=profile.find('input').find(n=>n.props.type==='file');await profile.press(picker);document.hidden=true;listeners.forEach(fn=>fn());await profile.flush();assert.equal(pickers(),before,'file chooser must not unmount during background transition');
  document.hidden=false;listeners.forEach(fn=>fn());await page.flush();assert.match(page.text(),/Synthetic profile|保存済み/);
  await page.click('再利用を停止');assert.equal((await f.store.load('alice')).profile.reuseEnabled,false);
 });

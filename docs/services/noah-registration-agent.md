@@ -52,15 +52,15 @@
 ## 共通情報と委任（2026-11-22 本人承認の追加開発）
 
 - 本人の認証で既存R2へ暗号化して保存する。AES-256-GCM、ランダムnonce、owner/用途をAADに固定。鍵はSites秘密設定 `NOAH_PROFILE_KEYS`（activeとkeys）、ブラウザ・Git・ログへ出さない。プロフィール/書類は公開データやWork本文に入れない。既存D1 schemaの変更は不要。
-- 基本/活動/受取口座/本人確認のメタデータを一度保存し、必要な項目だけ接続先へ渡す。本人確認書類はPNG/JPEG/PDF、1件5MiBまで、2件まで。認証した本人だけにattachmentとして返す。保存・削除・委任変更はETag相当の版を照合し、他画面の変更を上書きしない。
-- `GET/POST /api/noah/profile` は本人情報・接続先別の委任・一括停止を扱う。`/api/noah/profile/document` は書類の保存/本人ダウンロード。mutationはsame-origin、owner-scope、版、容量、型を検査。鍵未設定時は保存を閉じる。
+- 基本/活動/受取口座/本人確認のメタデータを一度保存し、必要な項目だけ接続先へ渡す。本人確認書類の新しい保存は止めた（2026-12-25。下の節）。前に置いた書類は、認証した本人だけにattachmentとして返し、本人が消せる。保存・削除・委任変更はETag相当の版を照合し、他画面の変更を上書きしない。
+- `GET/POST /api/noah/profile` は本人情報・接続先別の委任・一括停止を扱う。`/api/noah/profile/document` は本人ダウンロードだけ（保存の入口は 410 で断る。2026-12-25）。mutationはsame-origin、owner-scope、版、容量、型を検査。鍵未設定時は保存を閉じる。
 - 登録先設定のprofileFieldだけを共通情報と対応付ける。パスワードは保存/再利用しない。利用者が今回の提出先/規約/項目を確認して送信する。保存版が変わったら再確認。背景の実行直前にも委任停止と版を読み直す。
 - 任せる範囲は接続先・道具の定義hashごとに保存。任せない/一括停止は受付と送信直前に拒否、確認して実行は依頼ごとに確認、任せるも既存のBroker/Wallet/初回確認を省略しない。停止前に相手へ送った操作の取消を保証しない。
 - 合格条件: 他owner読取/更新0、平文の永続保存0、未選択項目の送信0、未同意送信0、版競合による上書き0、停止後の新規配送0、登録情報の再入力を2つ目の設定済み接続先で省略できる。UIは390px/desktopで確認する。
 
 ### 送信アダプターへの保存情報の受け渡し
 
-`fields[].profileField` に保存先キーを明記した項目だけ再利用可能。passwordには指定不可。fileは `profileField: identityDocument` に限定する。ブラウザは `profile: {revision, fields: [外部項目key], documentId?}` と `X-Rock-Owner-Scope` を送る。値と再利用指定の二重指定、保存版の変更、本人変更は拒否する。書類は公開URLにせず、送信時だけ `documents: {外部項目key: {name, type, base64}}` に展開する。adapterはこの追加契約を受け付ける場合だけfile項目を宣言する。Workに残すのは鍵付き入力指紋と状態のみ。
+`fields[].profileField` に保存先キーを明記した項目だけ再利用可能。passwordには指定不可。fileは `profileField: identityDocument` に限定し、Noah は何も入れない（2026-12-25。本人が登録先の画面で出す）。ブラウザは `profile: {revision, fields: [外部項目key]}` と `X-Rock-Owner-Scope` を送る。値と再利用指定の二重指定、保存版の変更、本人変更は拒否する。`documentId` が付いた依頼は、書類を読む前に断る。Workに残すのは鍵付き入力指紋と状態のみ。
 
 `NOAH_PROFILE_KEYS` は `{active:"v1",keys:{v1:"64桁のランダムhex"}}`。Sitesのsecretへ置く。最大3世代で旧keyを保持し、新規保存からactive keyに切り替える。旧keyを失うと復号できない。鍵や保管領域を利用できない場合、委任の検査は拒否し、停止や拒否設定を回避しない。`/api/noah/profile/documents` は認証・同一origin・本人scope・revisionを必須にする。取得は本人にattachmentとして返し、共有URLは発行しない。
 
@@ -142,8 +142,8 @@ HMAC付きのサーバー間通信、登録前の本人別暗号化CAS、入力�
 
 ## 2026-12-14 本人確認の書類を、投函口の箱で預かる（作業票 292）
 
-- 本人確認の書類（種類・発行国・番号・有効期限・画像 1〜2 枚）は、新しい箱 [投函口の箱](noah-identity-seal.md) に入れる。本人のブラウザの中で、登録を実行する Worker の公開鍵で封をしてから送る。Noah の画面のサーバーは、封をした物を置くだけで、開ける鍵を持たない。入れた物は、本人にも表示しない。消す事はできる。
-- 登録先の `fields[]` に `seal: 'number' | 'file1' | 'file2'` を足せるのは `execution: 'browser'` の登録先だけ。`identityBasis`（公式の文の引用・URL・確かめた日）が無い・90 日より古い登録先には、封を渡さない（本人が画面で入れる）。
+- 本人確認の書類の文字の項目（種類・発行国・番号・有効期限。画像は預からない）は、新しい箱 [投函口の箱](noah-identity-seal.md) に入れる。本人のブラウザの中で、登録を実行する Worker の公開鍵で封をしてから送る。Noah の画面のサーバーは、封をした物を置くだけで、開ける鍵を持たない。入れた物は、本人にも表示しない。消す事はできる。
+- 登録先の `fields[]` に `seal: 'number'` を足せるのは `execution: 'browser'` の登録先だけ。`identityBasis`（公式の文の引用・URL・確かめた日）が無い・90 日より古い登録先には、封を渡さない（本人が画面で入れる）。
 - 渡す時は、足すだけの表 `noah_identity_handovers` に、いつ・どこへ・どの項目の名前を渡したかを残す（値は残さない）。結果が分からなかった封は、同じ登録先へ二度と自動では渡さない。
-- 今ある書類の入れ物（`documents`。アプリの鍵で暗号。本人がダウンロードできる）と、今ある登録の流れ（Agentboard・固定フォーム）は変えない。古い入れ物から新しい箱へは写さない。
-- 設定 `NOAH_IDENTITY_SEAL` は閉じたまま。公開鍵のファイル `data/noah-identity-seal-keys.json` は空。開け方は [投函口の箱](noah-identity-seal.md) の「開け方」。
+- 今ある書類の入れ物（`documents`。アプリの鍵で暗号）は、新しい保存を止めた（2026-12-25。W-noah-registration-agent-1 の (b)）。もう入っている書類は、本人が見る事と消す事だけできる。消すのは、本人が「消す」を押した時だけで、Noah からは消さない。箱へ移す道は無く、登録先へも渡さない（渡さない事は仮の決め。根拠は R-noah-registration-agent-02）。今ある登録の流れ（Agentboard・固定フォーム）は変えない。
+- 設定 `NOAH_IDENTITY_SEAL` は閉じたまま。公開鍵のファイル `data/noah-identity-seal-keys.json` は空。開け方は [投函口の箱](noah-identity-seal.md) の「設定を開けてよい条件」と「開け方」。R-noah-registration-agent-10 の 3 つがそろうまで開けない。
