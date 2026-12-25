@@ -782,6 +782,34 @@
     {
       "date": "2026-12-25",
       "time": null,
+      "area": "market",
+      "title": "生まれの記録の台帳を、書き換えられない鎖で残す",
+      "detail": "コードはある。設定 NOAH_AGENT_BIRTHS は閉。本番の表は無い。姿の画面は、絵のそろいが決まるまで出さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 遺伝子・系統: 【仮の決め】親子の記録は、最初の公開の時"
+      },
+      "status": "code",
+      "evidence": "lib/noah-agent-birth-store.ts",
+      "id": "2026-12-25-market-a0da33"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "market",
+      "title": "2 つの Agent を合わせて、新しい Agent の設計を生む",
+      "detail": "コードはある。設定 NOAH_GENE_MERGE は閉。本番の表は無い。ほかの作者の Agent は、作者が印を入れた物だけを親に選べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 遺伝子・系統: ほかの作者の Agent を親にできるのは"
+      },
+      "status": "code",
+      "evidence": "lib/noah-gene.ts",
+      "id": "2026-12-25-market-fea026"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
       "area": "money",
       "title": "応援した人に、作った人が選ぶ 2 つの物（要望・名前）が開く",
       "detail": "応援の額で使える範囲は変えない。返金・取り消しで外れる。設定 NOAH_SUPPORT は閉。本番の表は未適用。",
@@ -1114,6 +1142,20 @@
       "date": "2026-12-25",
       "time": null,
       "area": "other",
+      "title": "遺伝子・系統: 【仮の決め】質の数は、血の割合とは別の数にし、作者への分配には使",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 遺伝子・系統: 【仮の決め】質の数は、血の割合とは別の数に"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-ac7cca"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
       "title": "審議の記録（寄港日。R-noah-port-day-02・03、先例 P-202",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {
@@ -1123,6 +1165,34 @@
       "status": "unchecked",
       "evidence": "",
       "id": "2026-12-25-other-afa0c0"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "遺伝子・系統: 【仮の決め】登録した組み合わせと、外の台帳から載せた Agent",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 遺伝子・系統: 【仮の決め】登録した組み合わせと、外の台帳"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-b79851"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "other",
+      "title": "遺伝子・系統: 【仮の決め】利用者が合わせる操作は 2 つずつを基本にする。3",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 遺伝子・系統: 【仮の決め】利用者が合わせる操作は 2 つ"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-25-other-d76dd5"
     },
     {
       "date": "2026-12-25",
@@ -3346,7 +3416,7 @@
       "time": "18:54",
       "area": "market",
       "title": "名義の 16% は残す。その中から遺伝子の作者へ分ける",
-      "detail": "「うん、あと遺伝子分の遺伝子の作者の分配も」。会社 8%・遺伝子の作者 8%（候補）。最低 5,000 円は外す。",
+      "detail": "「うん、あと遺伝子分の遺伝子の作者の分配も」。会社 8%・遺伝子の作者 8%（候補）。最低 5,000 円は外す。ある物: 分配の式、帳簿、公開の時に親子を記録するコード（2026-12-25）。まだの物: もうある Agent の親子の行、本番の表の確かめ、名義の売り場（閉じたまま）。親子の行が無い Agent が売れた時は、作者の分は会社の側の口に残る。",
       "status": "code",
       "evidence": "lib/noah-lineage-creators.ts",
       "source": {
@@ -4609,9 +4679,9 @@
       "time": null,
       "area": "brand",
       "title": "入口のページを Apple の製品ページのような形で作る",
-      "detail": "要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。",
-      "status": "none",
-      "evidence": "",
+      "detail": "要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。下書きと、部品を 1 個ずつ替える道具がある（作業票 380）。手本との照合と、出す事は、まだ。",
+      "status": "docs",
+      "evidence": "design/avokado-entrance/README.md",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 記録の補い（会話だけに残っていて"
