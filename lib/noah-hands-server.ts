@@ -26,6 +26,8 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
 import { noahSnsCipher } from './noah-sns-accounts';
+import { createHandTrust } from './noah-hands-trust';
+import { noahTrustService } from './noah-trust-server';
 import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
 
 const ORIGIN = 'https://avoado.si';
@@ -89,11 +91,14 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   const profiles = noahProfileStore();
   const dove = noahDoveParts(db);
   const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? readVenuePublicPage : null;
+  // 任せ方は、NOAH_TRUST が開いている時だけ読む（閉じている時の答えは「たずねる」なので、使うと委任状の動きが止まる）。
+  const trust = noahTrustService();
   return createNoahHandsRunner({
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
     // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
     rule: ruleFor(known),
     rewardOrder: (owner) => noahRewardOrder(owner, db),
+    ...(trust.open ? { trust: createHandTrust(trust) } : {}),
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),

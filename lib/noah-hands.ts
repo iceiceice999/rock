@@ -4,6 +4,7 @@
  * ここは通信しない決まりだけを置く: 台帳・引数の形・2 回出さないための鍵・委任状の数・設計の digest・画面の名前。
  * 数は全部 NOAH_HANDS_LIMITS に置く。モデルが書いた引数は、データとして読む（承認や権限にはならない）。
  */
+import type { NoahTrustCategory } from './noah-trust.ts';
 
 export const NOAH_HANDS_LIMITS = Object.freeze({
   /** 1 つの設計が持てる手の数。 */
@@ -75,6 +76,27 @@ export const NOAH_HAND_NAMES = Object.keys(NOAH_HAND_LEDGER) as HandName[];
 export const isHandName = (value: unknown): value is HandName => typeof value === 'string' && Object.hasOwn(NOAH_HAND_LEDGER, value);
 export const handReady = (value: unknown): value is HandName => isHandName(value) && NOAH_HAND_LEDGER[value].status === 'ready';
 export const handKind = (hand: HandName) => NOAH_HAND_LEDGER[hand].kind;
+
+/**
+ * 手と、任せ方の種類（lib/noah-trust.ts の NOAH_TRUST_CATEGORIES）の表。台帳に手を足したら、ここにも足す（足し忘れは、型と試験で落ちる）。
+ * 登録の手は、出す本人情報の段で種類が増える（handTrustCategories）。
+ */
+export const NOAH_HAND_TRUST: Readonly<Record<HandName, readonly NoahTrustCategory[]>> = Object.freeze({
+  'earn.sources.read': ['work'],
+  'registration.start': ['signup', 'personal'],
+  'earn.proposal.send': ['send'],
+  'earn.reply.send': ['send'],
+  'earn.delivery.submit': ['send'],
+  'earn.payment.readback': ['work'],
+} as const);
+export function handTrustCategories(hand: HandName, level: HandLevel): NoahTrustCategory[] {
+  const more: NoahTrustCategory[] = [];
+  if (hand === 'registration.start') {
+    if (handLevelRank(level) >= handLevelRank('payout')) more.push('payout_account');
+    if (level === 'document') more.push('identity');
+  }
+  return [...NOAH_HAND_TRUST[hand], ...more];
+}
 
 /** 募集の読み方。none は、読まない（売り場の決まりが機械の読み取りを禁じている・仕事の募集を読む所ではない）。 */
 export type VenueRead = 'api' | 'page' | 'mail' | 'none';

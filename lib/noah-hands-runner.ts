@@ -14,6 +14,7 @@ import {
   handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
+import type { HandTrust } from './noah-hands-trust.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
@@ -46,6 +47,8 @@ export type NoahHandsRunnerDeps = {
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
   offerFloorYen?: (offer: string) => number | null;
+  /** 本人の任せ方（lib/noah-hands-trust.ts）。NOAH_TRUST が閉じている間は渡さない（渡さない時の動きは、今のまま）。 */
+  trust?: HandTrust;
   rewardOrder?: (owner: string) => Promise<{ ids: string[] } | null>;
   log?: (line: Record<string, unknown>) => void;
 };
@@ -160,6 +163,15 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         const done = await skip(gate.reason!, gate.decision, gate.previous);
         if (done === 'gone') break; // 実行の印が外れた（もう受け終えた）。後の手も足さない。
         continue;
+      }
+      // 本人の任せ方。同じ実行の同じ番がもうある（2 回受けた）時は、許可を使わない。
+      if (deps.trust && !await store.bySeq(runId, seq)) {
+        const answer = await deps.trust({ ownerId: owner, agentId, runId, seq, hand, args, destination, level });
+        if (answer !== 'run') {
+          // 本人への知らせは、任せ方の側が鳴らす（ここでは重ねない）。
+          if (await skip(answer === 'wait' ? 'trust_wait' : 'trust_denied', 'skip') === 'gone') break;
+          continue;
+        }
       }
       const brakeScopes = ['all', `destination:${destination}`, `owner:${owner}`, `pair:${owner}:${destination}`];
       if (!await store.claim(call, { mandateId: mandate!.id, now, brakeScopes, sendsPerDay: mandate!.sendsPerDay, signupsPerMonth: mandate!.signupsPerMonth, ...bounds })) {

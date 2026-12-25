@@ -4458,6 +4458,7 @@ export const noahTrustSettings = sqliteTable('noah_trust_settings', {
   capMinor: integer('cap_minor'),
   revision: integer('revision').notNull().default(1),
   updatedAt: integer('updated_at').notNull(),
+  quiet: integer('quiet').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.category] })]);
 
 export const noahTrustRequests = sqliteTable('noah_trust_requests', {
@@ -4479,12 +4480,23 @@ export const noahTrustRequests = sqliteTable('noah_trust_requests', {
   decidedAt: integer('decided_at'),
   usedAt: integer('used_at'),
   revision: integer('revision').notNull().default(1),
+  quiet: integer('quiet').notNull().default(0),
+  notifiedAt: integer('notified_at'),
 }, (t) => [
   uniqueIndex('noah_trust_requests_owner_action').on(t.ownerId, t.actionKey),
   index('noah_trust_requests_owner_state').on(t.ownerId, t.state, t.createdAt),
   index('noah_trust_requests_owner_created').on(t.ownerId, t.createdAt),
   index('noah_trust_requests_kind_created').on(t.kind, t.createdAt),
+  index('noah_trust_requests_unrung').on(t.createdAt).where(sql`notified_at IS NULL AND quiet = 0`),
 ]);
+
+// 「ほか n 件」のまとめを送り終えた本人と日。DDL は drizzle/0103_noah_trust_notify.sql。
+export const noahTrustDigests = sqliteTable('noah_trust_digests', {
+  ownerId: text('owner_id').notNull(),
+  day: text('day').notNull(),
+  moreCount: integer('more_count').notNull(),
+  sentAt: integer('sent_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.day] })]);
 
 // Eye（共通の管理者画面）の段 2。押して変えた物を本番へ出す（作業票 304）。DDL は drizzle/0093_noah_eye.sql。行は消さず、state を変えるだけ。鍵そのものは入れない。
 export const noahEyeKeys = sqliteTable('noah_eye_keys', {

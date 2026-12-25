@@ -14,10 +14,11 @@ const OWNER = 'user-trust-1', OTHER = 'user-trust-2';
 const NOW = Date.UTC(2026, 11, 14, 3, 0, 0);
 const HOUR = 3_600_000, DAY = 86_400_000;
 const DDL = readFileSync(new URL('../drizzle/0090_noah_trust.sql', import.meta.url), 'utf8');
+const DDL_NOTIFY = readFileSync(new URL('../drizzle/0103_noah_trust_notify.sql', import.meta.url), 'utf8');
 
 function world(t, { open = true, delegation, notifyFails = false } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
-  sql.exec(DDL); sql.exec(DDL); // IF NOT EXISTS なので、2 回当てても壊れない。
+  sql.exec(DDL); sql.exec(DDL); sql.exec(DDL_NOTIFY); // IF NOT EXISTS なので、2 回当てても壊れない。
   const { db } = d1(sql);
   const store = createNoahTrustStore({ db });
   let clock = NOW, n = 0, owner = OWNER;

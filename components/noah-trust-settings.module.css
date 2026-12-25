@@ -12,6 +12,7 @@
 .panel button[aria-pressed=true]{background:var(--noah-theme-raised, #fff1e2);border-color:#b15b1b;font-weight:650}
 .panel button:focus-visible,.panel input:focus-visible{outline:3px solid #ab4a08;outline-offset:3px}
 .waiting{margin:16px 0;padding:14px 0;border-top:1px solid var(--noah-theme-line, #eee9f2);border-bottom:1px solid var(--noah-theme-line, #eee9f2)}
+.recent{margin-top:16px;padding-top:14px;border-top:1px solid var(--noah-theme-line, #eee9f2)}
 .list,.rows{list-style:none;margin:0;padding:0}
 .list li{display:flex;flex-direction:column;gap:2px;padding:12px 0;min-width:0}
 .list li+li,.rows li+li{border-top:1px solid var(--noah-theme-line, #eee9f2)}
