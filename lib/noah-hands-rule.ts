@@ -6,10 +6,48 @@
  *   （本人が委任状で注意に同意した時だけ通る）。会社の口は使わない（2026-12-18 の本人の決定）。
  * - 登録は、表の personOnly が空の所（本人確認が要らないと確かめた所）だけ allowed。ほかは person（項目をそろえて、本人に渡す）。
  * - それ以外は unknown（止まったまま）。
+ *
+ * 応募の送り方を決めるのは、noahApplySendMode の 1 つだけ（R-noah-job-fetch-14。W-noah-job-fetch-1）。
+ * 門の判定（下の noahHandRule）・箱へ入れる所（lib/noah-hands-dispatch.ts）・これから作るクラウドから送る道は、どれもこの関数を呼ぶ。
  */
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
-import { NOAH_ACCOUNTS, noahEarnRule } from './noah-business.ts';
-import { noahVenue, readableVenue, venueSendMode, type HandLevel, type HandName } from './noah-hands.ts';
+import { NOAH_ACCOUNTS, noahEarnRule, type NoahEarnRule } from './noah-business.ts';
+import { NOAH_VENUES, noahVenue, readableVenue, venueSendMode, type HandLevel, type HandName, type VenueSend } from './noah-hands.ts';
+
+/** 送り方の厳しさの順。後ろほど、本人の手が入る（api: 聞かずにクラウドから。owner-device: 本人の端末から。api-confirm: 本人が 1 件ずつ押す。owner-manual: 本人が自分で送る）。 */
+export const VENUE_SEND_ORDER: readonly VenueSend[] = ['api', 'owner-device', 'api-confirm', 'owner-manual'];
+const strictness = (send: VenueSend) => VENUE_SEND_ORDER.indexOf(send);
+
+/**
+ * 売り場の印（応募・本人の口）が許す、いちばん自動に近い送り方。
+ * allowed: 自動を許す新しい根拠がある → api まで。silent: 許す文も禁じる文も無い → 本人が注意に同意した時だけ、本人の端末まで。
+ * forbidden: 自動を禁じる文がある → 本人が 1 件ずつ押す形まで。unknown と accepted（会社の口だけの記録）: 本人が自分で送る。
+ */
+export function markSendCeiling(mark: NoahEarnRule, acked: boolean): VenueSend {
+  if (mark === 'allowed') return 'api';
+  if (mark === 'silent') return acked ? 'owner-device' : 'owner-manual';
+  if (mark === 'forbidden') return 'api-confirm';
+  return 'owner-manual';
+}
+
+/**
+ * 売り場の表の答え（table）と、売り場の印（mark）が違う時は、厳しい方に従う。
+ * 表の答えが、印の許す所より自動に近い時は、どの途中の形にもせず、本人が自分で送る（分からない時は、本人が送る側に倒す）。
+ */
+export function strictSendMode(table: VenueSend, mark: NoahEarnRule, acked: boolean): VenueSend {
+  return strictness(table) >= strictness(markSendCeiling(mark, acked)) ? table : 'owner-manual';
+}
+
+/**
+ * 応募の送り方を決める、ただ 1 つの関数。destination は、売り場の表の ID。acked は、本人が委任状で、その売り場の注意に同意しているか。
+ * 表の答え（lib/noah-hands.ts の venueSendMode）と、売り場の印（noahEarnRule の apply・本人の口）の、厳しい方を返す。売り場の表に無い相手は null（何もしない）。
+ */
+export function noahApplySendMode(destination: string, today: string, acked: boolean): VenueSend | null {
+  const venue = Object.hasOwn(NOAH_VENUES, destination) ? NOAH_VENUES[destination] : null;
+  if (!venue) return null;
+  const account = NOAH_ACCOUNTS.find((a) => a.id === venue.account);
+  return strictSendMode(venueSendMode(venue, acked), account ? noahEarnRule(account, 'apply', 'own', today) : 'unknown', acked);
+}
 
 /** level は、登録先の項目から決めた本人情報の段。本人確認の書類（document）が要る登録は、表に何と書いてあっても本人がする。 */
 export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none'): HandRuleVerdict {
@@ -19,7 +57,7 @@ export function noahHandRule(hand: HandName, destination: string, today: string,
   const venue = readableVenue(destination);
   if (!venue) return 'unknown';
   // 注意に同意しても本人が送る売り場だけ、Noah は何も送らないので通す。同意すれば端末が送る売り場は、下で silent になり、門が同意を確かめる。
-  if (venueSendMode(venue, true) === 'owner-manual') return 'allowed';
+  if (noahApplySendMode(destination, today, true) === 'owner-manual') return 'allowed';
   const account = NOAH_ACCOUNTS.find((a) => a.id === venue.account);
   return account ? noahEarnRule(account, 'apply', 'own', today) : 'unknown';
 }

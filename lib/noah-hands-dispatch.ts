@@ -5,11 +5,15 @@
  * - 渡す直前に、同じ 1 つの UPDATE 文で、手の記録が claimed・委任状が生きている・ブレーキが無い事を確かめる。
  * - 結果が分からない物（unknown）は、送り直さない。
  * - 提案文は暗号だけ、端末の鍵は SHA-256 だけを置く。ログに、どちらも出さない。
+ * - 送り方（本人の端末が送る・本人が自分で送る）は、lib/noah-hands-rule.ts の noahApplySendMode の 1 つで決める（W-noah-job-fetch-1）。
+ *   売り場の表と売り場の印が違う時は、厳しい方。注意への同意は、その手の記録の委任状から読む。
+ * - 委任状を延ばした時（W-noah-job-fetch-16）は、前の委任状の下で箱に入れた応募を、延ばした委任状の下で続ける。止めた時・出し直した時は、続けない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
-import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, handEventKey, sha256, type ProposalSendArgs } from './noah-hands.ts';
+import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, handEventKey, sha256, type ProposalSendArgs, type VenueSend } from './noah-hands.ts';
+import { noahApplySendMode } from './noah-hands-rule.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { NoahHandsUnavailable } from './noah-hands-store.ts';
 
@@ -55,14 +59,24 @@ const strOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_hand_/u.test(error.message);
 const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
 
+const BRAKE_FREE = `NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
+        AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination))`;
 /** 渡してよいか。手の記録・委任状・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
 const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
     WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ?
-      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
-        AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
+      AND ${BRAKE_FREE})`;
+/**
+ * 委任状の範囲の表（drizzle/0103。noah_hand_mandate_scopes）がある時の LIVE。bind は同じく now の 1 つ。
+ * その手の記録の委任状が生きているか、その委任状を延ばした物（同じ root_id）が、同じ本人・同じ Agent で生きている。
+ * 本人が止めた時と、出し直した時（別の root_id）は、前と同じく渡さない。
+ */
+const LIVE_RENEWED = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
+    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed'
+      AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ?
+        AND (n.id = m.id OR EXISTS (SELECT 1 FROM noah_hand_mandate_scopes a JOIN noah_hand_mandate_scopes b ON b.root_id = a.root_id WHERE a.mandate_id = m.id AND b.mandate_id = n.id)))
+      AND ${BRAKE_FREE})`;
 /** 上に加えて、端末がまだ外されていない事。bind は now・端末の ID。 */
-const PASS = `${LIVE}
-  AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)`;
+const DEVICE_LIVE = ' AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)';
 const REF = `d.call_id, d.owner_id, d.agent_id, d.run_id, d.seq, c.destination, c.target_key`;
 const refOf = (r: Row): HandDispatchRef => ({
   callId: str(r.call_id), ownerId: str(r.owner_id), agentId: str(r.agent_id), runId: str(r.run_id), seq: Number(r.seq), destination: str(r.destination), targetKey: strOrNull(r.target_key),
@@ -74,6 +88,15 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
   const guard = async <T>(work: () => Promise<T>): Promise<T> => {
     try { return await work(); } catch (error) { if (missing(error)) throw new NoahHandsUnavailable(); throw error; }
   };
+  /** 委任状の範囲の表があるか（1 回だけ見る）。無い時は、前からある LIVE のまま。 */
+  let renewals: boolean | null = null;
+  async function liveSql(): Promise<string> {
+    if (renewals === null) {
+      try { await db.prepare('SELECT 1 FROM noah_hand_mandate_scopes LIMIT 1').first(); renewals = true; }
+      catch (error) { if (!(error instanceof Error) || !/no such table: noah_hand_mandate_scopes/u.test(error.message)) throw error; renewals = false; }
+    }
+    return renewals ? LIVE_RENEWED : LIVE;
+  }
   /** 箱の行を閉じ、手の記録も同じまとまりで進める。1 回だけ true。 */
   async function close(callId: string, from: 'waiting' | 'taken', state: 'failed' | 'unknown', now: number, where = '', args: unknown[] = []): Promise<boolean> {
     const [, row] = await db.batch([
@@ -113,6 +136,13 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
         return changes(device) > 0;
       });
     },
+    /** その手の記録の委任状で、本人がその売り場の注意に同意しているか（門と同じ見方: 委任状の acks に、その相手がある）。 */
+    async acked(ownerId: string, callId: string): Promise<boolean> {
+      const r = await guard(() => db.prepare('SELECT c.destination, m.acks FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id WHERE c.id = ? AND c.owner_id = ?').bind(callId, ownerId).first<Row>());
+      let acks: unknown = [];
+      try { acks = JSON.parse(str(r?.acks)); } catch { acks = []; }
+      return !!r && Array.isArray(acks) && acks.some((a) => (a as { destination?: unknown } | null)?.destination === r.destination);
+    },
     async seen(deviceId: string, now: number): Promise<void> {
       await db.prepare('UPDATE noah_hand_devices SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL').bind(now, deviceId).run();
     },
@@ -129,6 +159,7 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
     async take(device: HandDevice, now: number): Promise<{ job: { callId: string; cipher: string; sha256: string } | null; closed: HandDispatchRef[] }> {
       const closed: HandDispatchRef[] = [];
       return guard(async () => {
+        const PASS = `${await liveSql()}${DEVICE_LIVE}`;
         const held = await db.prepare(`SELECT call_id, payload_cipher, payload_sha256 FROM noah_hand_dispatches WHERE owner_id = ? AND device_id = ? AND state = 'taken' AND lease_until > ? AND ${PASS} ORDER BY taken_at LIMIT 1`)
           .bind(device.ownerId, device.id, now, now, device.id).first<Row>();
         if (held) return { job: { callId: str(held.call_id), cipher: str(held.payload_cipher), sha256: str(held.payload_sha256) }, closed };
@@ -170,7 +201,7 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
     async ownerWaiting(ownerId: string, agentId: string, now: number): Promise<{ callId: string; destination: string; cipher: string; expiresAt: number }[]> {
       return guard(async () => {
         const rows = await db.prepare(`SELECT call_id, payload_cipher, expires_at, (SELECT destination FROM noah_hand_calls WHERE id = call_id) AS destination FROM noah_hand_dispatches
-          WHERE owner_id = ? AND agent_id = ? AND state = 'waiting' AND device_id IS NULL AND expires_at > ? AND ${LIVE} ORDER BY created_at, call_id LIMIT 30`).bind(ownerId, agentId, now, now).all<Row>();
+          WHERE owner_id = ? AND agent_id = ? AND state = 'waiting' AND device_id IS NULL AND expires_at > ? AND ${await liveSql()} ORDER BY created_at, call_id LIMIT 30`).bind(ownerId, agentId, now, now).all<Row>();
         return (rows.results ?? []).map((r) => ({ callId: str(r.call_id), destination: str(r.destination), cipher: str(r.payload_cipher), expiresAt: Number(r.expires_at) }));
       });
     },
@@ -209,18 +240,36 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
   };
 }
 
-/** 応募の手の、実行する役。箱に入れるだけ（送るのは、本人のパソコンの dove.mjs）。 */
-export function createProposalDispatchExecutor(deps: { store: NoahHandDispatchStore; cipher: NoahSnsCipher }): HandExecutor {
+/**
+ * 箱の中の道。device: 本人のパソコンへ渡す。owner: 本人が募集の頁を開いて送る。
+ * 送り方（noahApplySendMode の答え）から決める。api と api-confirm は、クラウドから送る部品（W-noah-job-fetch-4）がつながるまで、本人が送る側に倒す。
+ */
+export function handDispatchRoute(mode: VenueSend, connected: boolean): 'device' | 'owner' {
+  switch (mode) {
+    case 'owner-device': return connected ? 'device' : 'owner';
+    case 'api': case 'api-confirm': case 'owner-manual': return 'owner';
+  }
+}
+
+/**
+ * 応募の手の、実行する役。箱に入れるだけ（送るのは、本人のパソコンの dove.mjs）。
+ * sendMode は、送り方を決める関数（省くと noahApplySendMode。試験で、作り物の売り場の表を渡す時だけ替える）。
+ */
+export function createProposalDispatchExecutor(deps: { store: NoahHandDispatchStore; cipher: NoahSnsCipher; sendMode?: (destination: string, today: string, acked: boolean) => VenueSend | null }): HandExecutor {
+  const sendMode = deps.sendMode ?? noahApplySendMode;
   return async (ctx, raw) => {
     const args = raw as ProposalSendArgs;
-    // 本人の Mac が送るのは、送る部品がある売り場で、Mac がつながっている時だけ。ほかは、本人が募集の頁を開いて送る。
-    const device = NOAH_HAND_SOURCES[args.source]?.send === 'device' ? await deps.store.device(ctx.ownerId) : null;
-    const payload = device ? handDispatchPayload(args) : handOwnerPayload(args);
+    // 送り方は、1 つの関数で決める。本人の Mac が送るのは、その答えが owner-device で、Mac がつながっている時だけ。ほかは、本人が募集の頁を開いて送る。
+    const mode = sendMode(args.source, ctx.today, await deps.store.acked(ctx.ownerId, ctx.callId));
+    if (!mode) return { state: 'failed', summary: '売り場を確かめられませんでした。送っていません。' };
+    const device = mode === 'owner-device' ? await deps.store.device(ctx.ownerId) : null;
+    const target = device && handDispatchRoute(mode, true) === 'device' ? device : null;
+    const payload = target ? handDispatchPayload(args) : handOwnerPayload(args);
     if (!payload) return { state: 'failed', summary: '募集の番号を確かめられませんでした。' };
     const payloadSha256 = await sha256(JSON.stringify(payload));
     const payloadCipher = await deps.cipher.seal(ctx.ownerId, aad(ctx.callId), payload);
-    const added = await deps.store.add({ callId: ctx.callId, deviceId: device?.id ?? null, payloadCipher, payloadSha256, now: ctx.now });
-    if (added) return device ? { state: 'pending', summary: '応募を送るを本人のパソコンへ渡しました。結果は後で届きます。' }
+    const added = await deps.store.add({ callId: ctx.callId, deviceId: target?.id ?? null, payloadCipher, payloadSha256, now: ctx.now });
+    if (added) return target ? { state: 'pending', summary: '応募を送るを本人のパソコンへ渡しました。結果は後で届きます。' }
       : { state: 'pending', waitsOwner: true, summary: '応募の文を作りました。本人が募集の頁を開いて送ります。結果は後で届きます。' };
     return { state: 'failed', summary: '応募を箱に入れられませんでした。送っていません。' };
   };
