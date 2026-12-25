@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { timelineVisit, timelineVisitKey, modelDirectory, type TimelineModel, type TimelineVisit, type ModelConnection } from '@/lib/eve-model-source';
+import type { EveShelfResult } from '@/lib/eve-shelf-results';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import type { NoahProjectDetail } from '@/lib/noah-project-view';
 import type { NoahReadyDetailData } from './noah-ready-detail';
@@ -52,7 +53,24 @@ function Candidate({ card, owner, select }: { card: NoahAgentCard; owner: string
   </div>;
 }
 
-export default function NoahTimelineModels({ token, card, onClose }: { token: string; card?: NoahAgentCard; onClose: () => void }) {
+/** 棚のモデルごとの、例題の合格の数。並びは lib/eve-shelf-results.ts が決める。 */
+function ShelfResults({ results, available }: { results: EveShelfResult[]; available?: TimelineVisit['available'] }) {
+  const { t } = useNoahLocale();
+  return <section className={styles.modelGroup} aria-label={t('例題での検証')}>
+    <div className={styles.modelProvider}>{t('例題での検証')}</div>
+    {results.map(result => <div className={styles.modelHint} key={result.modelRef + ' ' + result.place} data-shelf-model={result.modelRef}>
+      <span><strong>{available?.find(model => model.id === result.modelRef)?.label ?? result.modelRef}</strong>
+        {result.place === 'device' && <> · {t('端末')}</>}
+        {result.sponsored && <> · {t('広告枠')}</>}</span>
+      {!result.measured ? <span>{t('まだ測っていない')}</span> : result.steps.map(step => <span key={step.stepRef}>
+        {t('例題（' + step.nameJa + '）')}: {step.exam
+          ? <>{t('{total} 問中 {passed} 問 合格', { total: step.exam.total, passed: step.exam.passed })} <time dateTime={step.exam.measuredOn}>{t('測った日 {date}', { date: step.exam.measuredOn })}</time></>
+          : t('まだ測っていない')}</span>)}
+    </div>)}
+  </section>;
+}
+
+export default function NoahTimelineModels({ token, card, results, onClose }: { token: string; results?: EveShelfResult[]; card?: NoahAgentCard; onClose: () => void }) {
   const { t } = useNoahLocale();
   const [visit, setVisit] = useState<TimelineVisit>();
   const [connections, setConnections] = useState<ModelConnection[]>([]);
@@ -93,6 +111,7 @@ export default function NoahTimelineModels({ token, card, onClose }: { token: st
         onClick={() => select({ model: model.id })}>{model.label}</button>)}
       {connections.map(c => <button type="button" className={styles.modelOption} key={c.id}
         onClick={() => select({ connectionId: c.id })}>{c.name} <small>MCP</small></button>)}
+      {Boolean(results?.length) && <ShelfResults results={results!} available={visit?.available} />}
       <button type="button" className={styles.modelBack} onClick={() => window.history.back()}>{t('相談に戻る')}</button>
     </div>
     {card && <dialog ref={dialog} className={styles.modelDialog} aria-label={card.name} onClose={onClose}>

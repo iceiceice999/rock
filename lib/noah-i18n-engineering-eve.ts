@@ -352,4 +352,15 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "例題に通り、品質が同じ幅の候補 {n} 件のうち、一番速い物を選びました。": ["Passed the test set. Chose the fastest option among {n} candidates in the same quality range.", "已通过测试题。在质量处于同一范围的 {n} 个候选中，选择了最快的一个。", "예제를 통과했습니다. 품질이 같은 범위인 후보 {n}개 중 가장 빠른 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el más rápido entre {n} candidatos con calidad en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأسرع من بين {n} من المرشحين ضمن نطاق الجودة نفسه."],
   "つなげたLLM": ["Connected LLM", "已连接的 LLM", "연결한 LLM", "LLM conectado", "نموذج LLM المتصل"],
   "例題 {examSet}・棚 {month}": ["Test set {examSet} · Shelf {month}", "测试题 {examSet} · 模型架 {month}", "예제 {examSet} · 선반 {month}", "Ejemplos {examSet} · Estante {month}", "أمثلة {examSet} · الرف {month}"],
+  // LLM のタブの、例題での検証（W-eve-model-shelf-6）。工程の文は「例題（棚の台帳の nameJa）」。
+  "例題での検証": ["Test results", "测试题验证结果", "예제 검증 결과", "Resultados de las pruebas", "نتائج الاختبار"],
+  "まだ測っていない": ["Not measured yet", "尚未测试", "아직 측정하지 않음", "Aún sin medir", "لم يُختبر بعد"],
+  "広告枠": ["Ad placement", "广告位", "광고 게재", "Espacio publicitario (anuncio)", "مساحة إعلانية (إعلان)"],
+  "{total} 問中 {passed} 問 合格": ["{passed} of {total} passed", "{total} 题中通过 {passed} 题", "{total}문제 중 {passed}문제 통과", "{passed} de {total} superadas", "اجتاز {passed} من {total}"],
+  "測った日 {date}": ["Measured {date}", "测试日期 {date}", "측정일 {date}", "Medido el {date}", "تاريخ القياس {date}"],
+  "例題（抽出）": ["Extraction test", "提取测试题", "추출 예제", "Prueba de extracción", "اختبار الاستخراج"],
+  "例題（分類）": ["Classification test", "分类测试题", "분류 예제", "Prueba de clasificación", "اختبار التصنيف"],
+  "例題（統合）": ["Synthesis test", "整合测试题", "통합 예제", "Prueba de síntesis", "اختبار الدمج"],
+  "例題（計画）": ["Planning test", "规划测试题", "계획 예제", "Prueba de planificación", "اختبار التخطيط"],
+  "例題（形を整える）": ["Reformatting test", "格式整理测试题", "형식 정리 예제", "Prueba de cambio de formato", "اختبار إعادة التنسيق"],
 } as const;
