@@ -11,7 +11,9 @@ import { localProposer, selectedModel } from './eve-language-local.mjs';
 import { pinTeam, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
 import { designTeam } from './eve-team-design.mjs';
 import { crewStatus } from './eve-crew.mjs';
+import { loadEveRules, rulesWarning } from './eve-rules.mjs';
 import { readCrew } from '../lib/eve-crew.ts';
+import { describeEveRules } from '../lib/eve-rules.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import {
   approveGoalCycle, createGoalCycle, goalCycleStatus, readCycleJson, readGoalCycle,
@@ -216,7 +218,17 @@ export async function runJobs(directories) {
   return results;
 }
 
+// The owner's own file supplies the crew when the command names none.
+export function standingCrew(load = loadEveRules, warn = console.error) {
+  const { rules, error } = load();
+  if (error) warn(rulesWarning(error));
+  if (!rules.crew) return undefined;
+  warn('決まりのファイルの役割表を使います。');
+  return rules.crew;
+}
+
 const help = [
+  'node scripts/eve-amc.mjs rules',
   'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
   'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --crew CREW | --replay ANSWERS.json] [--company NAME]',
@@ -234,7 +246,12 @@ async function main([command, directory, ...args]) {
     if (rows.some(row => !row.ready)) process.exitCode = 3;
     return console.log(JSON.stringify(rows,null,2));
   }
-  if (!directory) throw Error(help);
+  if (command === 'rules' && directory === undefined) {
+    const { path, found, error, rules } = loadEveRules();
+    if (error) process.exitCode = 2;
+    return console.log(JSON.stringify({ path, found, ...(error ? { error } : {}), rules:describeEveRules(rules) },null,2));
+  }
+  if (!directory || command === 'rules') throw Error(help);
   if (command === 'timeline') return console.log(JSON.stringify(companyReport([directory,...args])));
   let identity = {};
   if (['init','goal'].includes(command) && args.length >= 3 && args.at(-2) === '--company') {
@@ -243,7 +260,7 @@ async function main([command, directory, ...args]) {
   }
   if (command === 'goal') {
     if (args.length !== 1 && !(args.length === 3 && ['--model','--crew'].includes(args[1]))) throw Error(help);
-    const crew = args[1] === '--crew' ? readCrew(args[2]) : undefined;
+    const crew = args[1] === '--crew' ? readCrew(args[2]) : args.length === 1 ? standingCrew() : undefined;
     const model = crew ? undefined : args[2] ?? 'auto';
     let designer;
     const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;},
@@ -259,7 +276,11 @@ async function main([command, directory, ...args]) {
     if (args[0] === '--model') request.model = args[1];
     else if (args[0] === '--crew') request.crew = readCrew(args[1]);
     else if (args[0] === '--replay') request.replay = json(args[1]);
-    else if (team) request.model = 'auto';
+    else if (team) {
+      const crew = standingCrew();
+      if (crew) request.crew = crew;
+      else request.model = 'auto';
+    }
     await draft(directory, {...request,...identity});
   } else if (command === 'run') {
     const results = await runJobs([directory,...args]);

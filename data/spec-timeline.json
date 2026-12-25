@@ -79,6 +79,34 @@
       "date": "2026-12-25",
       "time": "15:50",
       "area": "eve",
+      "title": "Mac の画面から、設計書を担当に分けて AMC へ渡す",
+      "detail": "分ける → 分担の表 → 採用 → 進み具合 → 成果。発案。Codex 向けの作業票。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。Mac の Agen"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/378-eve-mac-team.md",
+      "id": "2026-12-25-eve-4c070a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "15:50",
+      "area": "eve",
+      "title": "絵を作る仕事を任せるモデルは未定",
+      "detail": "モデルの名前が確かでない。本人の返事まで、仕事の種類に「絵」を足さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 音声メモ（同じ録音）。絵を作る仕事を、絵のモデルに任せる話"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-25-eve-6e7675"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "15:50",
+      "area": "eve",
       "title": "イブは設計だけ。工程ごとに合う・安いエンジンへ振り分ける",
       "detail": "2026-12-19 の設計を実装する。純粋関数で、同じ入力なら同じ割り当て。無検閲は自動で選ばない。断られた工程は held: content-review にして本人を待つ。",
       "source": {
@@ -92,6 +120,48 @@
         "safety"
       ],
       "id": "2026-12-25-eve-76a31a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "15:50",
+      "area": "eve",
+      "title": "Eve は端末の中で設計し、仕事の種類ごとに渡す",
+      "detail": "設計書に書くのは担当ごとの仕事の種類まで。外のモデルへは文章だけを渡すので、承認の画面は出ない。今ある作りの確かめ。役割表を自動の振り分けより先にするのは Claude の案。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 音声メモ（「イブがまずローカルで設計する」「この作業はこれ"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-team-design.mjs",
+      "id": "2026-12-25-eve-af0372"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "15:50",
+      "area": "eve",
+      "title": "外のモデルを使えない時は、送らずに端末で続ける",
+      "detail": "ネットにつながっていない・ログインを確かめられない・本人の確認が無い時。何も送っていない時だけ。断られた工程は回さない。本物の Mac では未確認（作業票 379）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 音声メモ（「出てきたら、その瞬間に…切り替える」「完全に触"
+      },
+      "status": "code",
+      "evidence": "lib/eve-handoff.ts",
+      "id": "2026-12-25-eve-ec6754"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "15:50",
+      "area": "eve",
+      "title": "決まりを 1 つのファイル（EVE.md）に書く",
+      "detail": "役割表、Mac の「Codexに渡す」の確認の要否と 1 日の上限、止まった時に続けるか。読むのはプログラム。置くのは本人。手の許可は書けない（委任状が持つ）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 音声メモ（「MD ファイル作って、そのルールちゃんと決めと"
+      },
+      "status": "code",
+      "evidence": "lib/eve-rules.ts",
+      "id": "2026-12-25-eve-eed268"
     },
     {
       "date": "2026-12-25",

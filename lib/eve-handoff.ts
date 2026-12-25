@@ -12,7 +12,10 @@ export function handoffTimeoutMs(operation: EveOperation, timeouts: HandoffTimeo
   return ms;
 }
 
-export type HandoffCause = 'timeout' | 'empty' | 'unreachable';
+export type HandoffCause = 'timeout' | 'empty' | 'unreachable' | 'offline' | 'signed-out' | 'unanswered';
+export const HANDOFF_CAUSES = ['timeout', 'empty', 'unreachable', 'offline', 'signed-out', 'unanswered'] as const;
+/** 送る前に分かった理由。この時は、外へ何も送っていない。 */
+export const UNSENT_CAUSES = ['offline', 'signed-out', 'unanswered'] as const;
 export type HandoffSwitch = { stepId: string; from: string; to: string; cause: HandoffCause; message: string };
 
 export function engineLabel(engine: string) {
@@ -20,8 +23,18 @@ export function engineLabel(engine: string) {
   if (engine === 'claude') return 'Claude';
   return /^qwen/iu.test(engine) ? 'Qwen（' + engine + '）' : engine;
 }
-export const handoffMessage = (from: string, to: string) =>
-  engineLabel(from) + ' から返事が無かったので、' + engineLabel(to).replace(/[a-z0-9]$/iu, '$& ') + 'で続けました。';
+function causeText(from: string, cause?: HandoffCause) {
+  const name = engineLabel(from);
+  if (cause === 'offline') return 'この端末がネットにつながっていないので、' + name + ' へは送らず、';
+  if (cause === 'signed-out') return name + ' のログインを確かめられないので、送らず、';
+  if (cause === 'unanswered') return '本人の確認が無かったので、' + name + ' へは送らず、';
+  return name + ' から返事が無かったので、';
+}
+export const handoffMessage = (from: string, to: string, cause?: HandoffCause) =>
+  causeText(from, cause) + engineLabel(to).replace(/[a-z0-9]$/iu, '$& ') + 'で続けました。';
+/** 決まりのファイルに「止める」とある時の文。 */
+export const handoffHeldMessage = (from: string, cause: HandoffCause) =>
+  causeText(from, cause) + '止めました（決まりのファイルのとおり）。';
 
 const UNREACHABLE = new Set(['ENOENT', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
 /** 返事が届かなかった事がはっきりしている失敗だけ。ほかの失敗は null（止めて、本人の確認を待つ）。 */
@@ -54,12 +67,21 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+type Preflight = (signal: AbortSignal) => HandoffCause | null | undefined | Promise<HandoffCause | null | undefined>;
+/** 送る前の確かめ。続けるためだけに使うので、確かめ自体の失敗と、送る前の理由でない値は無視する。 */
+export async function unsentCause(preflight: Preflight, signal: AbortSignal): Promise<HandoffCause | null> {
+  const found = await untilAborted(Promise.resolve().then(() => preflight(signal)), signal).catch(() => null);
+  signal.throwIfAborted();
+  return UNSENT_CAUSES.find(cause => cause === found) ?? null;
+}
+
 type Engine<T> = { engine: string; run: (signal: AbortSignal) => T | Promise<T> };
 /**
  * 1つの工程を外のモデルに渡す。時間切れ・空・つながらない時だけ、next（席の次のモデル）で1回だけやり直す。
  * 時間切れの後に届いた返事は使わない。本人が止めた時は、どちらも止める。
+ * preflight が送る前の理由を返した時は、first を呼ばずに next へ進む。continueOn が false の理由では、続けずに止める。
  */
-export async function handoffStep<T>({ stepId, first, next, signal, timeoutMs, book = createStepBook<T>(), onSwitch }: {
+export async function handoffStep<T>({ stepId, first, next, signal, timeoutMs, book = createStepBook<T>(), onSwitch, preflight, continueOn }: {
   stepId: string;
   first: Engine<T>;
   next: () => Engine<T> | null | Promise<Engine<T> | null>;
@@ -67,29 +89,34 @@ export async function handoffStep<T>({ stepId, first, next, signal, timeoutMs, b
   timeoutMs: number;
   book?: ReturnType<typeof createStepBook<T>>;
   onSwitch?: (row: HandoffSwitch) => void;
+  preflight?: Preflight;
+  continueOn?: (cause: HandoffCause) => boolean;
 }): Promise<{ engine: string; reply: T; switched: HandoffSwitch | null }> {
   signal.throwIfAborted();
-  const turn = new AbortController();
-  let cause: HandoffCause | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    // The deadline decides even when the engine ignores the abort and never settles.
-    timer = setTimeout(() => turn.abort(new DOMException('Timed out', 'TimeoutError')), timeoutMs);
-    const both = AbortSignal.any([signal, turn.signal]);
-    const reply = await untilAborted(Promise.resolve().then(() => first.run(both)), both);
-    signal.throwIfAborted();
-    if (!isEmpty(reply)) return { ...book.settle(stepId, first.engine, reply), switched: null };
-    cause = 'empty';
-  } catch (error) {
-    signal.throwIfAborted();
-    cause = turn.signal.aborted ? 'timeout' : silenceOf(error);
-    if (!cause) throw error;
-  } finally {
-    clearTimeout(timer);
+  let cause: HandoffCause | null = preflight ? await unsentCause(preflight, signal) : null;
+  if (!cause) {
+    const turn = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // The deadline decides even when the engine ignores the abort and never settles.
+      timer = setTimeout(() => turn.abort(new DOMException('Timed out', 'TimeoutError')), timeoutMs);
+      const both = AbortSignal.any([signal, turn.signal]);
+      const reply = await untilAborted(Promise.resolve().then(() => first.run(both)), both);
+      signal.throwIfAborted();
+      if (!isEmpty(reply)) return { ...book.settle(stepId, first.engine, reply), switched: null };
+      cause = 'empty';
+    } catch (error) {
+      signal.throwIfAborted();
+      cause = turn.signal.aborted ? 'timeout' : silenceOf(error);
+      if (!cause) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  if (continueOn?.(cause) === false) throw Object.assign(Error(handoffHeldMessage(first.engine, cause)), { held: cause });
   const second = await untilAborted(Promise.resolve(next()), signal);
   if (!second) throw Error('続けるモデルがありません。');
-  const switched = { stepId, from: first.engine, to: second.engine, cause, message: handoffMessage(first.engine, second.engine) };
+  const switched = { stepId, from: first.engine, to: second.engine, cause, message: handoffMessage(first.engine, second.engine, cause) };
   onSwitch?.(switched);
   const reply = await untilAborted(Promise.resolve().then(() => second.run(signal)), signal);
   return { ...book.settle(stepId, second.engine, reply), switched };
