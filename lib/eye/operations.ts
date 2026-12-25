@@ -3,6 +3,7 @@ import { roles } from '../eve-revenue-roles.ts';
 import { noahNeedStoreLoad } from '../noah-need-store.ts';
 import { OWNER_SCOPE_HEADER } from '../owner-intent.ts';
 import { connectRevenue } from '../eve-revenue-connect.ts';
+import { eyeNeedText, type EyeNeedReport } from '../noah-eye-need.ts';
 
 type Status = {
   ownerScope: string;
@@ -267,6 +268,21 @@ export function showOperations(container: HTMLElement) {
           ),
           info.firstChild,
         );
+      // 負の解決の 4 つの数。読めなくても、ほかの並びは止めない。
+      const need = eyeNeedText(
+        await request<EyeNeedReport>('/api/noah/eye?need=1').catch(() => null),
+      );
+      if (!controller.signal.aborted && actions.contains(toggle)) {
+        info.appendChild(node('p', need.main, 'op-pool'));
+        if (need.kinds.length) {
+          const kinds = document.createElement('details');
+          kinds.appendChild(node('summary', '負の種類ごと'));
+          for (const kind of need.kinds)
+            kinds.appendChild(node('p', kind.label + '\n' + kind.text));
+          info.appendChild(kinds);
+        }
+        if (need.note) info.appendChild(node('p', need.note));
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       note.textContent =

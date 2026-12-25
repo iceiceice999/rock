@@ -8,6 +8,7 @@ import { noahProfileStore } from './noah-profile-server';
 import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
 import { closedNoahEye, createNoahEyeService } from './noah-eye-api';
 import { createNoahEyeStore } from './noah-eye-store';
+import { eyeNeedResponse } from './noah-eye-need';
 
 type Config = NoahOperatorConfig & { NOAH_EYE_PUBLISH?: string; DB?: D1Database };
 
@@ -35,6 +36,12 @@ export function noahEyeService() {
   } catch {
     return closedNoahEye();
   }
+}
+
+/** 負の解決の 4 つの数（lib/noah-eye-need.ts）。「運転」と同じ運営者の確かめを通った人だけに返す。 */
+export function noahEyeNeed(request: Request): Promise<Response> {
+  const config = env as unknown as Config;
+  return eyeNeedResponse(request, { db: config.DB, account: revenueAccount, operator: owner => noahIsOperator(owner, config) });
 }
 
 /** 0093 の適用前後の照合専用。check-0093 の間も公開は閉。行、表名、SQL は返さない。 */
