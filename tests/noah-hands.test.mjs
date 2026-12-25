@@ -208,3 +208,10 @@ void test('設計の digest: 棚の記録と選んだモデルでは変わらず
   assert.notEqual(await handDesignDigest({ ...plan, hands: ['earn.sources.read', 'earn.proposal.send'] }), d);
   assert.notEqual(await handDesignDigest({ ...plan, build: { model: 'm', instructions: 'y' } }), d);
 });
+
+void test('設計の digest: 試験に通った印が替わっても変わらず、印の無い今までの Agent の値も変わらない', async () => {
+  const plan = { name: '鳩', steps: [{ role: 'a', output: 'b' }], hands: ['earn.sources.read'], build: { model: 'm', instructions: 'x' } };
+  // 印を足す前の版で計算した値。
+  const before = 'b87f70cc5e47666561cde2e5f5051bfb26ee4681c80e8a482b4aa1760e2b312e';
+  for (const value of [plan, { ...plan, trial: 'untested' }, { ...plan, trial: 'passed' }]) assert.equal(await handDesignDigest(value), before);
+});

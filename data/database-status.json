@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 367,
+    "tableCount": 368,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 290,
+    "tableCount": 291,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -189,6 +189,7 @@
       "noah_point_accounts",
       "noah_point_markets",
       "noah_point_orders",
+      "noah_port_days",
       "noah_probe_hosts",
       "noah_puzzle_progress",
       "noah_recommendation_settings",
@@ -317,8 +318,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 79,
-    "latestMigration": "0101_noah_income_evidence.sql",
+    "migrationCount": 80,
+    "latestMigration": "0102_noah_income_evidence.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -496,6 +497,7 @@
           "noah_point_accounts",
           "noah_point_markets",
           "noah_point_orders",
+          "noah_port_days",
           "noah_probe_hosts",
           "noah_puzzle_progress",
           "noah_recommendation_settings",
@@ -596,7 +598,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 212
+        "tableCount": 213
       },
       {
         "id": "marketplace",
@@ -838,6 +840,7 @@
         "noah_point_accounts",
         "noah_point_markets",
         "noah_point_orders",
+        "noah_port_days",
         "noah_probe_hosts",
         "noah_puzzle_progress",
         "noah_recommendation_settings",
@@ -960,8 +963,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0101_noah_income_evidence.sql",
-      "tableCount": 290,
+      "expectedAppliedThrough": "0102_noah_income_evidence.sql",
+      "tableCount": 291,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

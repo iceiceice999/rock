@@ -245,7 +245,8 @@ void test('decided rules: offset on, cap 0 until saved, 30,000 cap, due in 14 da
   assert.equal(instant.ok, true);
   assert.equal(await f.store.usageOf('new-person', '2026-11'), 0);
   const usage = await f.store.addLine({ ownerId: 'new-person', kind: 'cloud_usage', amountMinor: 1_000, reference: 'usage-1', label: '従量', month: MONTH });
-  assert.equal(usage.statement.due_at, NOW + AKIRA_DECIDED.graceDays * 86_400_000);
+  // しきい値の明細も、寄港日まで待つ（2026-12-25、W-noah-port-day-7）。集める前の仮の期限は、次の月の、いちばん遅い寄港日（25 日）から。
+  assert.equal(usage.statement.due_at, Date.UTC(2027, 0, 25) + AKIRA_DECIDED.graceDays * 86_400_000);
   assert.equal(usage.statement.line_count, 1);
   assert.equal(await f.store.usageOf('new-person', MONTH), 1_000);
   const closed = await f.store.closeMonth('2026-11', { actor: 'operator-1' });

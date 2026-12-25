@@ -6,6 +6,7 @@ import test from 'node:test';
 import * as cloud from '../lib/noah-cloud-contract.ts';
 import * as chatProtocol from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
+import { EVE_MAKE_KEY, EVE_MAKE_TTL_MS } from '../lib/eve-make-handoff.ts';
 import * as intent from '../lib/owner-intent.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
@@ -133,16 +134,19 @@ void test('the bounce is about 0.4 s from one named constant and stops for peopl
 // Eve の画面（相談・設計の読み込み・組み立て・試運転）も、同じ部品で跳ね返す。
 const scope = await intent.ownerScopeFor('eve-neurons');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function openEve({ allowances, reply, file = 'components/noah-engineering-eve.tsx', props = { emptyDraft: true } } = {}) {
+function openEve({ allowances, reply, saved = false, oneTap = false, session, file = 'components/noah-engineering-eve.tsx', props = { emptyDraft: true } } = {}) {
   const storage = new Map();
   const ui = screen({
-    now,
+    now, storage: session, search: oneTap ? '?step=create&lang=ja&make=1' : undefined,
     modules: {
+      '@/components/eve-one-tap': { useEveOneTap: () => ({ open: oneTap, extensionId: null }) },
       '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
       '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async () => [...storage.values()], get: async (_owner, key) => storage.get(key) ?? null, save: async (chat) => { const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
       '@/components/noah-surface-context': { useNoahSurface: () => ({ allowances: { status: 'ready', allowances, checkedAt: now, partial: false }, reloadAllowances: () => {} }) },
     },
-    fetch: (request) => request.method === 'GET' ? { body: { ownerScope: scope, available: true } } : reply?.(request) ?? { body: { ownerScope: scope, reply: '案を作りました。', plan, candidates: [] } },
+    fetch: (request) => request.method === 'GET' && request.url.startsWith('/api/noah/personal-agents?')
+      ? saved === true ? { body: { ownerScope: scope, agent: { id: new URL(request.url, 'https://noah.test').searchParams.get('id') } } } : { status: saved || 404, body: { error: 'x' } }
+      : request.method === 'GET' ? { body: { ownerScope: scope, available: true } } : reply?.(request) ?? { body: { ownerScope: scope, reply: '案を作りました。', plan, candidates: [] } },
   });
   const page = ui.mount(file, props);
   const shown = (name) => page.nodes().filter((node) => node.props[name] !== undefined);
@@ -220,4 +224,44 @@ void test('both trial buttons of Eve bounce on their own place and send nothing'
     assert.ok(w.page.text(slap).includes(label));
     assert.deepEqual(w.posts(), []);
   }
+});
+
+void test('an Agent that is already built opens with too few neurons; only a real build is stopped, and an unreadable save place is not taken as "not built"', async () => {
+  const press = async (options) => {
+    const w = openEve({ allowances: [day(1300)], ...options });
+    await w.page.flush();
+    await readDesign(w.page);
+    await w.page.click('この設計で自分用Agentを作る');
+    await w.page.flush();
+    return w;
+  };
+  const opened = await press({ saved: true });
+  assert.equal(opened.ui.visits.length, 1);
+  assert.match(opened.ui.visits[0], /^\/noah\/engineering\?personal=[0-9a-f-]{36}$/u);
+  assert.deepEqual([opened.posts(), opened.shown('data-noah-neuron-hand').length], [[], 0]);
+  const real = await press({ saved: false });
+  assert.deepEqual([real.posts(), real.ui.visits], [[], []]);
+  real.bounced('新しい組み立て');
+  const broken = await press({ saved: 503 });
+  assert.deepEqual([broken.posts(), broken.ui.visits, broken.shown('data-noah-neuron-hand').length], [[], [], 0]);
+  assert.match(broken.page.text(), /保存先を確認できません/u);
+  // 足りている時は、今までどおり、1 回の要求で済ませる。
+  const enough = await press({ allowances: [day(0)], reply: ({ body }) => ({ body: { ownerScope: scope, agent: { id: body.id } } }) });
+  assert.deepEqual([enough.posts(), enough.ui.visits.length], [['/api/noah/personal-agents'], 1]);
+  assert.ok(!enough.ui.calls.some((call) => call.method === 'GET' && call.url.startsWith('/api/noah/personal-agents?')));
+});
+
+void test('the one-tap flow stops before sending with the same hand and reason, keeps the words, and bounces again on the next press', async () => {
+  const words = '請求書の期限を一覧にしたい';
+  const session = { [EVE_MAKE_KEY]: JSON.stringify({ token: '11111111-1111-4111-8111-111111111111', words, expiresAt: now + EVE_MAKE_TTL_MS }) };
+  const w = openEve({ allowances: [day(1300)], oneTap: true, session });
+  await w.page.flush();
+  assert.deepEqual(w.posts(), []);
+  w.bounced('1 回押し');
+  assert.equal(w.page.nodes().find((node) => node.props['data-eve-one-tap']).props['data-eve-one-tap'], 'full');
+  assert.equal(w.page.find('textarea').at(-1).props.value, words);
+  await w.page.click('続きから作る');
+  await w.page.flush();
+  w.bounced('続きから作る');
+  assert.deepEqual(w.posts(), []);
 });

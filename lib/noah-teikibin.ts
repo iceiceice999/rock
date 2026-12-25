@@ -119,7 +119,7 @@ export const TEIKIBIN_LEDGER_TABLES = [
   'noah_teikibin_months',
   'noah_teikibin_lines',
 ] as const;
-/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正、0101 の入金の元）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
+/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正、0102 の入金の元）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
 export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections', 'noah_teikibin_entry_origins'] as const;
 
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {

@@ -20,6 +20,9 @@ export const NOAH_NEURON_BOUNCE_MS = 400;
 /** place は、押したボタンの名前（1 つの画面に、止まるボタンがいくつもある時の見分け）。count は、戻る数（分からない時は null）。 */
 export type NoahNeuronRefusal = { place: string; turn: number; at: number; message: string; resetsAt: number; count: number | null };
 
+/** 送る前に止めた時に、流れの側へ返す誤り（受付が断った時と同じ文と番号）。 */
+export const neuronsOutError = () => Object.assign(Error(NOAH_CLOUD_OWNER_OUT_TEXT), { status: 429 });
+
 export function useNoahNeuronGate() {
   const surface = useNoahSurface();
   const cloudDay = surface?.allowances?.status === 'ready' ? surface.allowances.allowances.find((item) => item.kind === 'cloud-day') ?? null : null;
@@ -29,14 +32,15 @@ export function useNoahNeuronGate() {
     // 残りが増えていたら（ごほうびなど）、次に押した時に送れるようにする。
     surface?.reloadAllowances?.();
   };
+  /** クラウドの 1 件分に足りないと、画面が知っているか。残りを読めていない時・戻る時刻を過ぎた時は false。 */
+  const short = () => !!cloudDay && !cloudDay.canStart && (cloudDay.resetsAt === null || Date.now() < cloudDay.resetsAt);
   return {
-    refusal,
+    refusal, short,
     clear: () => setRefusal(null),
     /** 送る前に呼ぶ。足りないと分かっていれば、跳ね返して true（呼ぶ側は送らない）。残りを読めていない時は false（受付がもう一度確かめる）。 */
     stop(place: string): boolean {
-      const at = Date.now();
-      if (!cloudDay || cloudDay.canStart || (cloudDay.resetsAt !== null && at >= cloudDay.resetsAt)) return false;
-      show(place, NOAH_CLOUD_OWNER_OUT_TEXT, at);
+      if (!short()) return false;
+      show(place, NOAH_CLOUD_OWNER_OUT_TEXT, Date.now());
       return true;
     },
     /** 断られた文を渡す。ニューロンの残りが理由なら、同じ見せ方をして true。 */

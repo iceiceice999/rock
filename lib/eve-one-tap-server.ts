@@ -1,0 +1,15 @@
+/**
+ * 「この Agent を作る」を 1 回押すと、作り終わるまで進む流れの設定（W-eve-search-to-build-1・4）。環境変数を読むのは、この file だけ。
+ * - EVE_MAKE_ONE_TAP: 'true' の時だけ開く。既定は閉じる（今までどおり、相談の下書きで止まる）。開けるのは本人（AGENTS.md §6）。
+ * - NOAH_IN_PLACE_EXTENSION_ID: 言葉を受け取ってよい、ただ 1 つの Chrome 拡張の番号（a〜p の 32 文字）。無い時は、拡張に聞かない。
+ */
+import { env } from 'cloudflare:workers';
+import { noahInPlaceExtensionId } from './noah-in-place-make';
+
+export function eveOneTapConfig(): { open: boolean; extensionId: string | null } {
+  try {
+    const config = env as unknown as Record<string, string | undefined>;
+    const open = config.EVE_MAKE_ONE_TAP === 'true';
+    return { open, extensionId: open ? noahInPlaceExtensionId(config.NOAH_IN_PLACE_EXTENSION_ID) : null };
+  } catch { return { open: false, extensionId: null }; }
+}

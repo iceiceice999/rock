@@ -36,7 +36,7 @@ void test('every Japanese text on the title screen is translated, and no rate or
 
 const LIMITS = {
   capDefaultMinor: 3000, capMaxMinor: 30000, thresholdMinor: 1000, minChargeMinor: 50, graceDays: 14, payoutMinMinor: 3000,
-  payerTerms: 'akira-payer-1', payoutTerms: 'akira-payout-1', payoutStripeMonthlyMinor: 200, payoutStripePerPayoutMinor: 250,
+  payerTerms: 'akira-payer-2', payoutTerms: 'akira-payout-1', payoutStripeMonthlyMinor: 200, payoutStripePerPayoutMinor: 250,
   payoutStripeBps: 25, payoutBankFeeMinor: 0, bankFromMinor: 50000, brokerFeeBps: 1600, brokerFeeMinMinor: 5000,
   brokerFeeTiers: [{ upToMinor: null, bps: 1600 }], brokerFeePayer: 'seller',
 };

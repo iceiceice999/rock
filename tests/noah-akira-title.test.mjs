@@ -351,7 +351,7 @@ void test('same opaque payment mark excludes income and blocks a market buy with
   const mark = 'a'.repeat(64), replacement = 'd'.repeat(64);
   partyMark(f, { owner: 'seller', mark });
   assert.equal(await f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: mark, label: 'Visa 4242', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: mark, label: 'Visa 4242', terms: 'akira-payer-2',
   }), true);
   const beforeChange = await f.store.addLine({
     ownerId: 'fan-0', kind: 'purchase', amountMinor: 1_000, reference: 'snapshot-before-card-change', label: '買い切り',
@@ -363,7 +363,7 @@ void test('same opaque payment mark excludes income and blocks a market buy with
   for (const line of f.sql.prepare("SELECT id FROM noah_akira_lines WHERE owner_id='fan-0'").all()) partyMark(f, { owner: 'fan-0', mark, line: line.id });
   // カードを替えても、current の印だけを差し替え、過去の行の印は残す。
   assert.equal(await f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: replacement, label: 'Visa 1111', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: replacement, label: 'Visa 1111', terms: 'akira-payer-2',
   }), true);
   assert.equal(f.sql.prepare("SELECT active FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(mark).active, 0);
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id=? AND mark=?").get(beforeChange.line.id, mark).n, 1);
@@ -406,11 +406,11 @@ void test('payment marks and ledger snapshots roll back with their owning write'
   f.method('fan-0');
   const first = '1'.repeat(64), second = '2'.repeat(64);
   assert.equal(await f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: first, label: 'Visa 4242', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: first, label: 'Visa 4242', terms: 'akira-payer-2',
   }), true);
   f.hooks.failBatch = (_batch, index) => index === 1;
   await assert.rejects(() => f.store.setMethod('fan-0', {
-    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: second, label: 'Visa 1111', terms: 'akira-payer-1',
+    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: second, label: 'Visa 1111', terms: 'akira-payer-2',
   }), /Synthetic batch failure/u);
   assert.equal(f.sql.prepare("SELECT method_ref FROM noah_akira_people WHERE owner_id='fan-0'").get().method_ref, 'pm_test_old');
   assert.equal(f.sql.prepare("SELECT active FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(first).active, 1);

@@ -8,7 +8,7 @@ import { createNoahCharacterStore } from '../lib/noah-character-store.ts';
 const migration = readFileSync(new URL('../drizzle/0082_noah_characters.sql', import.meta.url), 'utf8');
 const base = 'https://noah.test';
 const REVIEWER = 'reviewer-1';
-// 2026-11-24（満月の寄港日の 1 日目）から 2026-12-24 までが 1 つの期間。AT は、その 5 日目。
+// 2026-11-24（月の満ち欠けの 1 回りの 1 日目）から 2026-12-24 までが 1 つの期間。AT は、その 5 日目。
 const AT = Date.UTC(2026, 10, 28, 3);
 
 function setup(t, options = {}) {
@@ -125,7 +125,7 @@ void test('puzzle: one piece a day, 409 the second time, nine pieces make the ch
   f.state.at = Date.UTC(2026, 11, 23, 20); // 期間の 30 日目
   assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 409, 'a character already held cannot be drawn again');
   // 期間が変わると、新しいパズル。
-  f.state.at = Date.UTC(2026, 11, 24, 1); // 次の寄港日の 1 日目
+  f.state.at = Date.UTC(2026, 11, 24, 1); // 次の期間の 1 日目
   const next = (await f.call('u1', 'GET')).body.puzzle;
   assert.notEqual(next.characterId, mine.puzzle.characterId);
   assert.equal(next.pieces, 0);

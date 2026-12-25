@@ -37,6 +37,7 @@ import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
 import { NOAH_ENGINEERING_EVE_MESSAGES } from './noah-i18n-engineering-eve.ts';
 import { NOAH_WISH_MESSAGES } from './noah-i18n-wish.ts';
+import { NOAH_EARN_MESSAGES } from './noah-i18n-earn.ts';
 import { NOAH_NAVIGATION_MESSAGES } from './noah-i18n-navigation.ts';
 import { NOAH_ENTRANCE_MESSAGES } from './noah-i18n-entrance.ts';
 import { NOAH_HELP_MESSAGES } from './noah-i18n-help.ts';
@@ -66,6 +67,7 @@ import { NOAH_DETAIL_PLAIN_MESSAGES } from './noah-i18n-detail-plain.ts';
 import { NOAH_LINK_PAGE_MESSAGES } from './noah-i18n-link-page.ts';
 import { NOAH_INBOX_MESSAGES } from './noah-i18n-inbox.ts';
 import { NOAH_SEARCH_MAKE_MESSAGES } from './noah-i18n-search-make.ts';
+import { NOAH_EVE_ONE_TAP_MESSAGES } from './noah-i18n-eve-one-tap.ts';
 import { NOAH_LOCALES, noahTranslateWith, type NoahLocale } from './noah-i18n-core.ts';
 export { NOAH_LANGUAGE_NAMES, NOAH_LOCALE_KEY, resolveNoahLocale } from './noah-i18n-core.ts';
 export { NOAH_LOCALES } from './noah-i18n-core.ts';
@@ -77,8 +79,11 @@ export const NOAH_MESSAGES: Record<
 > = {
   // SNS の自動の返事（task 231）。先頭に置き、同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_SNS_MESSAGES,
+  // 「稼ぎたい」の答え。同じ文が他の辞書にあれば、そちらの訳が勝つ。
+  ...NOAH_EARN_MESSAGES,
   ...NOAH_INBOX_MESSAGES,
   ...NOAH_SEARCH_MAKE_MESSAGES,
+  ...NOAH_EVE_ONE_TAP_MESSAGES,
   ...NOAH_SCHEDULE_MESSAGES,
   ...NOAH_STANDING_MESSAGES,
   ...NOAH_TRUST_MESSAGES,

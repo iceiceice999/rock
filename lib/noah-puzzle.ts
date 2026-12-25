@@ -4,7 +4,7 @@
  * 期間の 15 日目からは、持っていないピースだけが出る（毎日引く人は 22 日目までに必ずそろう）。
  * お金や券でピースを早く集める道は、作らない（9.4）。乱数 rand は、入口で 1 回作った 0 以上 1 未満の数。
  */
-import { noahPortPeriod } from './noah-port-day.ts';
+import { noahMoonPeriod } from './noah-moon-period.ts';
 
 export const NOAH_PUZZLE_PIECES = 9;
 export const NOAH_PUZZLE_FULL = (1 << NOAH_PUZZLE_PIECES) - 1; // 511
@@ -37,11 +37,12 @@ export function noahPuzzleFor(periodIndex: number, order: readonly string[]) {
 const DAY_MS = 86_400_000;
 
 /**
- * パズルの期間（1 つの口）。寄港日から次の寄港日まで（lib/noah-port-day.ts の noahPortPeriod。設計 9.3）。
- * dayIndex は、期間の始まり（寄港日の 1 日目の UTC 0 時）を 1 日目とした日数で、29 か 30 まで。
+ * パズルの期間（1 つの口）。月の満ち欠けの 1 回り（lib/noah-moon-period.ts の noahMoonPeriod。設計 9.3）。
+ * 寄港日とは関係が無い（2026-12-25。期間の終わりは画面に出るので、寄港日とそろえると、お金の動く日が前もって分かってしまう）。
+ * dayIndex は、期間の始まりの日の UTC 0 時を 1 日目とした日数で、29 か 30 まで。
  */
 export function noahPuzzlePeriod(now: number) {
-  const period = noahPortPeriod(now);
+  const period = noahMoonPeriod(now);
   return { ...period, dayIndex: Math.floor((now - period.startsAt) / DAY_MS) + 1 };
 }
 

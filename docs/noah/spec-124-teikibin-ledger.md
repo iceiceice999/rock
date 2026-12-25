@@ -178,7 +178,7 @@
 | `reason` | text | 理由（200 字まで） |
 | `approved_by`・`approved_at` | text・integer | 承認した人（直しを入れた審査者）と時刻 |
 
-### 4.8 `noah_teikibin_entry_origins`（入金の元。2026-12-25、`drizzle/0101_noah_income_evidence.sql`）
+### 4.8 `noah_teikibin_entry_origins`（入金の元。2026-12-25、`drizzle/0102_noah_income_evidence.sql`）
 
 | 列 | 型 | 意味 |
 | --- | --- | --- |
@@ -266,7 +266,7 @@
 
 ### 7.3 払い出し
 
-1. 運営は `GET ?export=YYYY-MM` で、振込待ちの一覧（受け取り番号・額）を CSV で受け取る。口座番号は台帳に無いので、運営が自分の記録と合わせる。
+1. 運営は `GET ?export=YYYY-MM` で、振込待ちの一覧（受け取り番号・額）を CSV で受け取る。受け取れるのは寄港日の 48 時間だけ（2026-12-25、R-noah-port-day-03。外では 409「振込の表は、寄港日に出します」。種 `NOAH_PORT_DAY_SEED` か表 `noah_port_days` が無い時は 503。設定が閉じていて、種か表が無い間は、前と同じに出る）。口座番号は台帳に無いので、運営が自分の記録と合わせる。
 2. 運営が振り込む（台帳の外。Claude は振り込まない）。
 3. 運営は行ごとに `POST paid`（受け取り番号・振込の番号）を送る。`pending` の行だけが `paid` になる（R10）。
 
@@ -316,7 +316,7 @@
 | `GET ?preview=YYYY-MM&reserve=&dividend=&price=&form=` | 締めの下書き（7.2 章の 1）。`staleConsents` は、前の値段にしか同意していないので、この値段では引かない人の数 |
 | `GET ?people=1&after=` | 受け取る人の一覧（受け取り番号の順に 200 人ずつ）。有料の同意（`planConsent`）を添える |
 | `GET ?payouts=YYYY-MM&after=` | その月の人ごとの結果（受け取り番号の順に 500 行ずつ。`after` は前の頁の `next`）と、頁に関係なく、その月の全部の件数と総額（`totals`。2026-12-04。それまでは 500 行で切れた） |
-| `GET ?export=YYYY-MM` | 振込待ちの CSV（全部。1 か月の行は R17 で 1 万行まで） |
+| `GET ?export=YYYY-MM` | 振込待ちの CSV（寄港日だけ。全部。1 か月の行は R17 で 1 万行まで） |
 | `POST entry` | `month`・`kind`・`amount`・`source`・`reference`・`note` |
 | `POST void-entry` | `id`・`reason` |
 | `POST correction` | `originalId`・`month`（反映する月）・`kind`・`amount`・`source`・`reference`・`note`・`reason`（7.5 章。2026-12-04） |
