@@ -92,6 +92,7 @@ export default function NoahGeneMerge({ base }: { base?: Picked }) {
           <Units units={parent.units} />
           {parent.resting.length > 0 && <details><summary>{t('今回は使わない物: {count}', { count: parent.resting.length })}</summary><Units units={parent.resting} /></details>}
         </div>)}</div>
+        {preview.parents.some((parent) => parent.private) && <p>{t('自分だけの Agent の名前と中身が、新しい設計に入ります。公開する前に、名前と説明を確かめてください。')}</p>}
         <p className={styles.muted}>{t('「生む」を押すと、設計の下書きが 1 つできます。親の Agent は変わりません。')}</p>
       </>}
       <div className={styles.row}>

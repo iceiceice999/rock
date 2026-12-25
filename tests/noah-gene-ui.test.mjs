@@ -43,6 +43,21 @@ void test('open, choose one, see what is inherited, give birth; a retry sends th
   assert.ok(page.text().includes('まだ公開していません'));
 });
 
+void test('a private parent is announced before the birth, and only then', async () => {
+  const notice = '自分だけの Agent の名前と中身が、新しい設計に入ります。公開する前に、名前と説明を確かめてください。';
+  for (const hidden of [true, false]) {
+    const ui = screen({ fetch: async ({ url }) => ({ body: url.includes('a=')
+      ? { ownerScope: SCOPE, preview: { name: 'A × B', parents: [parent('a', { private: false }), parent('b', { private: hidden })] } }
+      : { ownerScope: SCOPE, choices: [choice('b')] } }) });
+    const page = ui.mount(FILE, { base: { key: 'a', name: '名前 a' } });
+    await page.click('ほかの Agent と合わせる');
+    assert.equal(page.text().includes(notice), false);
+    await page.click('名前 b');
+    assert.equal(page.find('button', '生む').length, 1, 'the notice is on the screen before the birth');
+    assert.equal(page.text().includes(notice), hidden);
+  }
+});
+
 void test('on the Eve screen both Agents are chosen there, and choosing again starts over', async () => {
   const { ui, page } = open({});
   await page.click('ほかの Agent と合わせる');

@@ -113,6 +113,11 @@ function weightsOf(inherited: readonly NoahGeneInherited[]) {
     .map(({ familyKey, share }) => ({ key: inherited[Number(familyKey)].key, num: Number(share.n), den: Number(share.d) }));
 }
 
+/** 本人の自分用 Agent（本人だけが見られる）の鍵。personal:<番号>。 */
+const PERSONAL = 'personal:';
+export const noahGenePersonalKey = (id: string) => `${PERSONAL}${id}`;
+export const isNoahGenePersonalKey = (key: string) => key.startsWith(PERSONAL);
+
 /** 設計から作った下書きの識別名に付ける印。公開の時に、合わせた記録をたどる（lib/noah-gene-store.ts）。 */
 const MARK = /^eve-gene-([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/u;
 export const noahGeneManifestId = (birthId: string) => `eve-gene-${birthId}`;

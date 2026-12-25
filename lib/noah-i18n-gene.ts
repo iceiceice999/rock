@@ -14,6 +14,13 @@ export const NOAH_GENE_MESSAGES: Record<string, readonly [string, string, string
     'شروط إعادة الاستخدام غير معروفة، لذا يُستخدم الاسم فقط. لا يُنسخ الوصف ولا الشيفرة.',
   ],
   '今回は使わない物: {count}': ['Not used this time: {count}', '本次不使用：{count}', '이번에 쓰지 않는 것: {count}', 'Sin usar esta vez: {count}', 'غير مستخدم هذه المرة: {count}'],
+  '自分だけの Agent の名前と中身が、新しい設計に入ります。公開する前に、名前と説明を確かめてください。': [
+    'The name and contents of your private Agent will go into the new design. Check the name and description before you publish it.',
+    '仅您可见的 Agent 的名称和内容会写入新设计。公开之前，请确认名称和说明。',
+    '나만 볼 수 있는 Agent의 이름과 내용이 새 설계에 들어갑니다. 공개하기 전에 이름과 설명을 확인하세요.',
+    'El nombre y el contenido de tu agente privado se incluirán en el nuevo diseño. Revisa el nombre y la descripción antes de publicarlo.',
+    'سيدخل اسم وكيلك الخاص ومحتواه في التصميم الجديد. تحقق من الاسم والوصف قبل النشر.',
+  ],
   '「生む」を押すと、設計の下書きが 1 つできます。親の Agent は変わりません。': [
     'Pressing “Create” makes one design draft. The parent Agents do not change.',
     '按下“诞生”后会生成一份设计草稿。亲代 Agent 不会改变。',
@@ -40,6 +47,13 @@ export const NOAH_GENE_MESSAGES: Record<string, readonly [string, string, string
   'この Agent を生んでいる途中です。少し待ってから、もう一度押してください。': ['This Agent is being created. Wait a moment and try again.', '正在生成此 Agent。请稍候再按一次。', '이 Agent를 만드는 중입니다. 잠시 후 다시 눌러 주세요.', 'Este agente se está creando. Espera un momento y vuelve a intentarlo.', 'يجري إنشاء هذا الوكيل. انتظر قليلاً ثم حاول مجدداً.'],
   'この番号は、別の組み合わせに使われています。画面を開き直してください。': ['This request was already used for another combination. Reopen the screen.', '此编号已用于其他组合。请重新打开页面。', '이 번호는 다른 조합에 쓰였습니다. 화면을 다시 열어 주세요.', 'Esta solicitud ya se usó para otra combinación. Vuelve a abrir la pantalla.', 'استُخدم هذا الطلب لدمج آخر. أعد فتح الشاشة.'],
   '下書きの保存数か保存量が上限です。不要な下書きを削除してから、もう一度押してください。': ['Your draft count or storage is at its limit. Delete drafts you do not need and try again.', '草稿数量或存储量已达上限。请删除不需要的草稿后再试。', '초안 개수나 저장 용량이 한도에 도달했습니다. 필요 없는 초안을 지운 뒤 다시 눌러 주세요.', 'Has llegado al límite de borradores o de almacenamiento. Elimina los que no necesites e inténtalo de nuevo.', 'بلغ عدد المسودات أو مساحة تخزينها الحد الأقصى. احذف ما لا تحتاجه ثم حاول مجدداً.'],
+  'この組み合わせで生んだ設計は、登録したか削除したので、もう下書きにありません。もう一度生む時は、相手を選び直してください。': [
+    'The design made from this combination is no longer in your drafts because it was registered or deleted. To create another, choose the Agents again.',
+    '由此组合生成的设计已登记或删除，草稿中已不存在。如需再次生成，请重新选择 Agent。',
+    '이 조합으로 만든 설계는 등록했거나 삭제해서 더 이상 초안에 없습니다. 다시 만들려면 상대를 다시 고르세요.',
+    'El diseño creado con esta combinación ya no está en tus borradores porque se registró o se eliminó. Para crear otro, vuelve a elegir los agentes.',
+    'لم يعد التصميم الناتج عن هذا الدمج ضمن مسوداتك لأنه سُجّل أو حُذف. لإنشاء تصميم آخر، اختر الوكيلين من جديد.',
+  ],
   '今は合わせられません。少し待ってから、もう一度押してください。': ['Combining is unavailable right now. Wait a moment and try again.', '目前无法合并。请稍候再试。', '지금은 합칠 수 없습니다. 잠시 후 다시 눌러 주세요.', 'Ahora no se puede combinar. Espera un momento y vuelve a intentarlo.', 'الدمج غير متاح الآن. انتظر قليلاً ثم حاول مجدداً.'],
   'Agentが見つかりません。': ['Agent not found.', '未找到 Agent。', 'Agent를 찾을 수 없습니다.', 'No se encontró el agente.', 'لم يُعثر على الوكيل.'],
   '検索は2〜80文字で入力してください。': ['Enter 2 to 80 characters to search.', '请输入 2 至 80 个字符进行搜索。', '검색어는 2~80자로 입력하세요.', 'Escribe entre 2 y 80 caracteres para buscar.', 'أدخل من 2 إلى 80 حرفاً للبحث.'],

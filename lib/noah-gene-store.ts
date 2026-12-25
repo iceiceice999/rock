@@ -13,13 +13,11 @@ import { evePlanDraft } from './eve-chat.ts';
 import type { EveCombination } from './eve-combination.ts';
 import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import { draftInputBytesSql, draftObjectBytesSql, NOAH_DRAFT_STORAGE } from './noah-draft-storage.ts';
-import { noahGeneBirthOf, noahGeneManifestId, type NoahGeneDesign, type NoahGeneParent } from './noah-gene.ts';
+import { isNoahGenePersonalKey, noahGeneBirthOf, noahGeneManifestId, type NoahGeneDesign, type NoahGeneParent } from './noah-gene.ts';
 import { noahLineageOwner, type NoahParentInput } from './noah-lineage-creators.ts';
 import { noahMarketplaceHref } from './noah-marketplace-view.ts';
 
 type Db = Pick<D1Database, 'prepare' | 'batch'>;
-/** 本人だけの Agent の鍵（lib/noah-gene-parents.ts の noahGenePersonalKey と同じ印）。あの file は登録の一式を読み込むので、ここでは読まない（公開の道を通して、別の Worker の束にも入るため）。 */
-const isNoahGenePersonalKey = (key: string) => key.startsWith('personal:');
 /** 途中で止まった「生む」を片付けるまでの時間（候補）。生む処理は LLM を呼ばず、数秒で終わる。 */
 export const NOAH_GENE_LEASE_MS = 60_000;
 /** 祖先・子孫をたどる数の上限（候補）。超えた時は、確かめられないので断る（途中まで見て通さない）。 */
@@ -37,6 +35,7 @@ type BirthRow = {
   parent_a_key: string; parent_a_name: string; parent_a_owner_id: string | null; parent_a_num: number; parent_a_den: number;
   parent_b_key: string; parent_b_name: string; parent_b_owner_id: string | null; parent_b_num: number; parent_b_den: number;
 };
+export const NOAH_GENE_GONE = 'この組み合わせで生んだ設計は、登録したか削除したので、もう下書きにありません。もう一度生む時は、相手を選び直してください。';
 /** 画面に返してよい形（作者の番号は入れない）。 */
 export type NoahGeneBirth = { id: string; draftId: string; name: string; bornAt: number; parents: { key: string; name: string }[] };
 const present = (row: BirthRow): NoahGeneBirth => ({ id: row.id, draftId: row.id, name: row.child_name, bornAt: row.born_at!,
@@ -58,14 +57,20 @@ export function createNoahGeneStore(deps: { db: Db; now?: () => number; combinat
   const { db } = deps, now = deps.now ?? (() => Date.now());
   const read = (id: string) => db.prepare('SELECT * FROM noah_gene_births WHERE id=?').bind(id).first<BirthRow>();
 
-  /** 今ある家系の記録（親子の表と、登録した組み合わせ）で、祖先（up）か子孫（down）を全部たどる。complete が false の時は、数え切れていない。 */
-  async function kin(key: string, way: 'up' | 'down'): Promise<{ keys: Set<string>; complete: boolean }> {
+  /**
+   * 今ある家系の記録（親子の表・登録した組み合わせ・生んだ記録）で、祖先（up）か子孫（down）を全部たどる。complete が false の時は、数え切れていない。
+   * 公開の前の子は、生んだ記録でたどる。down で見るのは、owner の子だけ（ほかの人の公開の前の Agent は、owner には選べない）。
+   */
+  async function kin(key: string, way: 'up' | 'down', owner = ''): Promise<{ keys: Set<string>; complete: boolean }> {
     const records = (deps.combinations ?? eveCombinationFiles)();
     const keys = new Set<string>(), [from, to] = way === 'up' ? ['family_key', 'parent_family_key'] : ['parent_family_key', 'family_key'];
+    const mine = way === 'down' && owner ? await bornEdges(db, owner, null) : [];
     let frontier = [key], table = true;
     for (let depth = 0; frontier.length; depth += 1) {
       if (depth >= KIN_DEPTH) return { keys, complete: false };
-      const next = catalogNext(records, new Set(frontier), way);
+      const at = new Set(frontier), next = catalogNext(records, at, way);
+      if (way === 'up') next.push(...(await bornEdges(db, owner, frontier)).map((edge) => edge.parent));
+      else next.push(...mine.filter((edge) => at.has(edge.parent)).map((edge) => edge.child));
       if (table) try {
         const rows = (await db.prepare(`SELECT DISTINCT ${to} AS key FROM noah_agent_parents WHERE ${from} IN (SELECT value FROM json_each(?)) LIMIT ?`)
           .bind(JSON.stringify(frontier), KIN_MAX + 1).all<{ key: string }>()).results;
@@ -83,19 +88,23 @@ export function createNoahGeneStore(deps: { db: Db; now?: () => number; combinat
   }
 
   /** 片方がもう片方の子孫なら、その理由。そうでなければ null。 */
-  async function kinProblem(a: string, b: string): Promise<string | null> {
-    const [aboveA, aboveB] = [await kin(a, 'up'), await kin(b, 'up')];
+  async function kinProblem(a: string, b: string, owner = ''): Promise<string | null> {
+    const [aboveA, aboveB] = [await kin(a, 'up', owner), await kin(b, 'up', owner)];
     if (aboveA.keys.has(b) || aboveB.keys.has(a)) return NOAH_GENE_KIN;
     return aboveA.complete && aboveB.complete ? null : NOAH_GENE_KIN_LARGE;
   }
 
-  /** もう生んである時は、その結果。途中・別の人・別の親の時は断る。まだ無い時は null。 */
+  /** もう生んである時は、その結果。途中・別の人・別の親の時と、できた下書きがもう無い時は断る（2 つ目は作らない）。まだ無い時は null。 */
   async function settled(owner: string, birthId: string, keys: readonly string[]): Promise<NoahGeneBirth | null> {
     const row = await read(birthId);
     if (!row) return null;
     const same = row.owner_id === owner && keys.length === 2 && [row.parent_a_key, row.parent_b_key].every((key) => keys.includes(key));
     if (!same) throw new NoahAgentError(NOAH_GENE_REUSED, 409);
-    if (row.state === 'born') return present(row);
+    if (row.state === 'born') {
+      // 登録した下書きも、ごみ箱に入る（deleted_at が付く）。どちらも、下書きの画面では開けない。
+      if (!(await db.prepare('SELECT 1 AS ok FROM noah_agent_drafts WHERE id=? AND owner_id=? AND deleted_at IS NULL').bind(birthId, owner).first())) throw new NoahAgentError(NOAH_GENE_GONE, 410);
+      return present(row);
+    }
     if (row.started_at > now() - NOAH_GENE_LEASE_MS) throw new NoahAgentError(NOAH_GENE_MAKING, 409);
     return null;
   }
@@ -196,6 +205,50 @@ async function uploadedManifestId(db: Pick<D1Database, 'prepare'>, owner: string
     if (error instanceof Error && NO_BIRTHS.test(error.message)) return null;
     throw error;
   }
+}
+
+/**
+ * 生んだ記録にある親子。鍵（包みの tool_id か、下書きの識別名）ごとに、下の noahGeneParentSource と同じ順で、生んだ番号を引く:
+ * 登録した元の下書き → 登録した時の識別名の印 → 鍵の印。公開の前でも引ける。keys が null の時は、owner の包みの全部。
+ * ほかの人の公開の前の版は、その Agent に公開した版がまだ無い時だけ見る（見えない版のせいで、公開した Agent を断らない）。
+ */
+async function bornEdges(db: Pick<D1Database, 'prepare'>, owner: string, keys: readonly string[] | null): Promise<{ child: string; parent: string }[]> {
+  const asked = keys?.filter((key) => !isNoahGenePersonalKey(key)) ?? null;
+  if (asked && !asked.length) return [];
+  const read = async <Row>(query: string, ...args: string[]) => {
+    try { return (await db.prepare(query).bind(...args).all<Row>()).results; } catch (error) {
+      // 表がまだ無い DB では、その表から分かる親子も無い。
+      if (error instanceof Error && NO_BIRTHS.test(error.message)) return [];
+      throw error;
+    }
+  };
+  const packages = await read<{ child: string; owner: string; upload: string | null }>(`SELECT p.tool_id AS child, p.user_id AS owner,
+      CASE WHEN json_valid(p.manifest) THEN json_extract(p.manifest,'$.source.artifact.uploadId') END AS upload FROM sky_tool_packages p
+    WHERE ${asked ? `p.tool_id IN (SELECT value FROM json_each(?)) AND (p.user_id=? OR p.published_at IS NOT NULL
+      OR NOT EXISTS (SELECT 1 FROM sky_tool_packages o WHERE o.tool_id=p.tool_id AND o.published_at IS NOT NULL))` : 'p.user_id=?'}`,
+    ...(asked ? [JSON.stringify(asked)] : []), owner);
+  const known = new Set(packages.map((row) => row.child));
+  const found = [...packages, ...(asked ?? []).filter((key) => !known.has(key)).map((child) => ({ child, owner, upload: null }))]
+    .map((row) => ({ ...row, upload: row.upload ?? UPLOAD_OF.exec(row.child)?.[1] ?? null, mark: noahGeneBirthOf(row.child) }))
+    .filter((row) => row.upload || row.mark);
+  if (!found.length) return [];
+  const uploads = JSON.stringify([...new Set(found.flatMap((row) => row.upload ?? []))]);
+  const [drafts, manifests] = await Promise.all([
+    read<{ upload: string; owner: string; id: string }>(`SELECT d.registered_upload_id AS upload, d.owner_id AS owner, d.id FROM noah_agent_drafts d JOIN noah_gene_births b ON b.id=d.id
+      WHERE d.registered_upload_id IN (SELECT value FROM json_each(?)) ORDER BY d.updated_at DESC`, uploads),
+    read<{ upload: string; owner: string; id: string | null }>(`SELECT id AS upload, owner_id AS owner, json_extract(manifest,'$.id') AS id FROM noah_agent_uploads
+      WHERE id IN (SELECT value FROM json_each(?)) AND json_valid(manifest)`, uploads),
+  ]);
+  const wanted = found.map((row) => {
+    const same = (item: { upload: string; owner: string }) => item.upload === row.upload && item.owner === row.owner;
+    return { ...row, ids: [drafts.find(same)?.id, noahGeneBirthOf(manifests.find(same)?.id), row.mark].filter((id): id is string => !!id) };
+  });
+  const births = new Map((await read<BirthRow>("SELECT * FROM noah_gene_births WHERE state='born' AND id IN (SELECT value FROM json_each(?))",
+    JSON.stringify([...new Set(wanted.flatMap((row) => row.ids))]))).map((row) => [row.id, row]));
+  return wanted.flatMap(({ child, owner: maker, ids }) => {
+    const birth = ids.map((id) => births.get(id)).find((row) => row?.owner_id === maker);
+    return birth ? [birth.parent_a_key, birth.parent_b_key].filter((parent) => parent !== child).map((parent) => ({ child, parent })) : [];
+  });
 }
 
 /**

@@ -8,13 +8,13 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { noahCloudId } from './noah-cloud-contract.ts';
-import { NOAH_GENE_BLOCKED, NOAH_GENE_SAME, noahGeneDesign, noahGenePairProblem, type NoahGeneParent, type NoahGeneScope, type NoahGeneUnit } from './noah-gene.ts';
+import { isNoahGenePersonalKey, NOAH_GENE_BLOCKED, NOAH_GENE_SAME, noahGeneDesign, noahGenePairProblem, type NoahGeneParent, type NoahGeneScope, type NoahGeneUnit } from './noah-gene.ts';
 import type { NoahGeneParents } from './noah-gene-parents.ts';
 import { NOAH_GENE_KIN, type NoahGeneBirth, type NoahGeneStore } from './noah-gene-store.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 
 export type NoahGeneChoice = { key: string; name: string; summary: string; scope: NoahGeneScope; own: boolean; /** 選べない理由。選べる時は null。 */ reason: string | null };
-export type NoahGenePreview = { name: string; parents: { key: string; name: string; scope: NoahGeneScope; units: NoahGeneUnit[]; resting: NoahGeneUnit[] }[] };
+export type NoahGenePreview = { name: string; parents: { key: string; name: string; scope: NoahGeneScope; units: NoahGeneUnit[]; resting: NoahGeneUnit[]; /** 本人だけの Agent。名前と中身が設計に入る事を、生む前に知らせる。 */ private: boolean }[] };
 export type NoahGeneBorn = NoahGeneBirth & { href: string };
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -33,14 +33,14 @@ export function createNoahGeneApi(deps: {
       if (parent.scope === 'blocked') throw new NoahAgentError(NOAH_GENE_BLOCKED, 403);
       pair.push(parent);
     }
-    const kin = await deps.store().kinProblem(pair[0].key, pair[1].key);
+    const kin = await deps.store().kinProblem(pair[0].key, pair[1].key, owner);
     if (kin) throw new NoahAgentError(kin, 409);
     return pair;
   }
   async function choices(owner: string, url: URL): Promise<NoahGeneChoice[]> {
     const base = url.searchParams.get('with'), found = await deps.parents().search(owner, url.searchParams.get('q') ?? '');
     const store = deps.store();
-    const related = base ? [await store.kin(base, 'up'), await store.kin(base, 'down')] : [];
+    const related = base ? [await store.kin(base, 'up', owner), await store.kin(base, 'down', owner)] : [];
     return found.map((parent) => ({
       key: parent.key, name: parent.name, summary: parent.scope === 'blocked' ? '' : parent.summary, scope: parent.scope, own: parent.ownerId === owner,
       reason: parent.key === base ? NOAH_GENE_SAME : parent.scope === 'blocked' ? NOAH_GENE_BLOCKED : related.some(({ keys }) => keys.has(parent.key)) ? NOAH_GENE_KIN : null,
@@ -55,7 +55,7 @@ export function createNoahGeneApi(deps: {
       if (request.method === 'GET') {
         if (!url.searchParams.has('a') && !url.searchParams.has('b')) return json({ ownerScope, choices: await choices(owner, url) });
         const design = noahGeneDesign(await pairOf(owner, [url.searchParams.get('a'), url.searchParams.get('b')]));
-        return json({ ownerScope, preview: { name: design.plan.name, parents: design.inherited } satisfies NoahGenePreview });
+        return json({ ownerScope, preview: { name: design.plan.name, parents: design.inherited.map((parent) => ({ ...parent, private: isNoahGenePersonalKey(parent.key) })) } satisfies NoahGenePreview });
       }
       if (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') throw new NoahAgentError('同じNoahから操作してください。', 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
@@ -66,7 +66,7 @@ export function createNoahGeneApi(deps: {
       const birthId = body.birthId.toLowerCase(), problem = noahGenePairProblem(body.parents);
       if (problem) throw new NoahAgentError(problem);
       const store = deps.store();
-      // もう生んである番号は、親が後で一覧から外れていても、同じ結果を返す。
+      // もう生んである番号は、親が後で一覧から外れていても、同じ結果を返す。下書きがもう無い時は、行き先を返さずに断る。
       const birth = await store.settled(owner, birthId, body.parents as string[]);
       if (birth) return json({ ownerScope, birth: born(birth) });
       const pair = await pairOf(owner, body.parents);

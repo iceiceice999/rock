@@ -11,7 +11,7 @@
 import { eveCombinationFiles } from './eve-combination-catalog.ts';
 import type { EveCombination } from './eve-combination.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { noahGeneLicenseScope, type NoahGeneParent } from './noah-gene.ts';
+import { isNoahGenePersonalKey, noahGeneLicenseScope, noahGenePersonalKey, type NoahGeneParent } from './noah-gene.ts';
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import { personalAgents, type SavedPersonalPlan } from './noah-personal-agents.ts';
@@ -20,9 +20,7 @@ import type { SkyToolPackage } from './sky-tool-package.ts';
 type Db = Pick<D1Database, 'prepare' | 'batch'>;
 /** 相手を選ぶ一覧で、種類ごとに出す数（候補）。残りは、名前で探す。 */
 export const NOAH_GENE_CHOICES = 12;
-const PERSONAL = 'personal:';
-export const noahGenePersonalKey = (id: string) => `${PERSONAL}${id}`;
-export const isNoahGenePersonalKey = (key: string) => key.startsWith(PERSONAL);
+export { noahGenePersonalKey };
 export const isNoahGeneKey = (value: unknown): value is string => typeof value === 'string' && /^[^\s\p{Cc}]{1,300}$/u.test(value);
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -80,7 +78,7 @@ export function createNoahGeneParents(deps: { db: Db; combinations?: () => reado
   async function find(owner: string, key: string): Promise<NoahGeneParent | null> {
     if (!isNoahGeneKey(key)) return null;
     if (isNoahGenePersonalKey(key)) {
-      const id = key.slice(PERSONAL.length), row = await personalAgents(db).get(owner, id);
+      const id = key.slice(noahGenePersonalKey('').length), row = await personalAgents(db).get(owner, id);
       return row ? fromPersonal(owner, id, row.noahAutomation.value) : null;
     }
     const combination = newest().get(key);

@@ -12,7 +12,7 @@ import { parseEveChatReply } from '../lib/eve-chat.ts';
 import { NOAH_GENE_BLOCKED, NOAH_GENE_COUNT, NOAH_GENE_SAME, noahGeneBirthOf, noahGeneDesign, noahGeneLicenseScope, noahGeneManifestId, noahGeneMergeOpen } from '../lib/noah-gene.ts';
 import { createNoahGeneApi } from '../lib/noah-gene-api.ts';
 import { createNoahGeneParents, noahGenePersonalKey } from '../lib/noah-gene-parents.ts';
-import { createNoahGeneStore, NOAH_GENE_BUSY, NOAH_GENE_FULL, NOAH_GENE_KIN, NOAH_GENE_LEASE_MS, NOAH_GENE_REUSED, noahGeneBirthParents, noahGeneParentSource, noahLineageWithRecordedParents } from '../lib/noah-gene-store.ts';
+import { createNoahGeneStore, NOAH_GENE_BUSY, NOAH_GENE_FULL, NOAH_GENE_GONE, NOAH_GENE_KIN, NOAH_GENE_LEASE_MS, NOAH_GENE_REUSED, noahGeneBirthParents, noahGeneParentSource, noahLineageWithRecordedParents } from '../lib/noah-gene-store.ts';
 import { noahAgentParentsRecord } from '../lib/noah-lineage-creators.ts';
 import { eveLineageTable, eveLineageView } from '../lib/eve-agent-lineage.ts';
 import { finishDraftRegistration } from '../lib/noah-draft-registration.ts';
@@ -128,6 +128,33 @@ void test('the same number twice is one Agent and one record, also at the same m
   assert.deepEqual([w.rows('noah_gene_births').length, w.rows('noah_agent_drafts').length], [1, 1]);
   // 同じ番号で、別の親・別の人は断る。
   assert.deepEqual([(await w.give([LISTED(1), LISTED(3)], birthId)).body.error, (await w.give(pair, birthId, { owner: 'bob' })).body.error], [NOAH_GENE_REUSED, NOAH_GENE_REUSED]);
+});
+
+void test('the same number after its draft is gone gives the reason, no link, and no second Agent', async (t) => {
+  const w = await world(t), pair = [LISTED(1), LISTED(2)], birthId = randomUUID();
+  assert.equal((await w.give(pair, birthId)).status, 201);
+  const gone = async () => {
+    const reply = await w.give(pair, birthId);
+    assert.deepEqual([reply.status, reply.body], [410, { error: NOAH_GENE_GONE }]);
+    assert.equal(w.rows('noah_gene_births').length, 1);
+  };
+  const drafts = createNoahDraftApi({ authenticate: async () => 'alice', db: w.db });
+  w.sql.prepare('UPDATE noah_agent_drafts SET deleted_at=? WHERE id=?').run(w.time(), birthId);
+  assert.equal((await drafts.get(new Request(`${ORIGIN}/x`), birthId)).status, 404, 'the link would not open');
+  await gone();
+  assert.equal(w.rows('noah_agent_drafts').length, 1);
+  // ごみ箱から戻した下書きは、また開ける。
+  w.sql.prepare('UPDATE noah_agent_drafts SET deleted_at=NULL WHERE id=?').run(birthId);
+  assert.equal((await w.give(pair, birthId)).status, 200);
+  w.sql.prepare('DELETE FROM noah_agent_drafts WHERE id=?').run(birthId);
+  await gone();
+  assert.equal(w.rows('noah_agent_drafts').length, 0);
+});
+
+void test('the preview marks the private parent only', async (t) => {
+  const w = await world(t), own = await w.personal('alice', '要約係');
+  const marks = async (a, b) => (await w.get({ a, b })).body.preview.parents.map((parent) => parent.private);
+  assert.deepEqual([await marks(own, LISTED(1)), await marks(LISTED(1), LISTED(2))], [[true, false], [false, false]]);
 });
 
 void test('one birth at a time per person; a stopped one opens after the lease', async (t) => {
@@ -358,6 +385,62 @@ void test('the parents are still found without a code file, and after the draft 
   w.sql.prepare('UPDATE noah_agent_drafts SET deleted_at=NULL, registered_upload_id=NULL WHERE id=?').run(birthId);
   await (await w.save('alice', 'test.restored', upload))();
   assert.deepEqual(w.edges('test.restored').map((row) => row.parent_family_key).sort(), pair);
+});
+
+void test('a child that is registered but not published cannot be combined with its parents or grandparents', async (t) => {
+  const w = await publishing(t), own = await w.personal('alice', '要約係'), scope = await ownerScopeFor('alice');
+  const refused = async (a, b, options) => {
+    for (const pair of [[a, b], [b, a]]) {
+      const reply = await w.give(pair, randomUUID(), options);
+      assert.deepEqual([reply.status, reply.body.error], [409, NOAH_GENE_KIN], pair.join());
+    }
+  };
+  const born = async (pair) => { const id = randomUUID(); assert.equal((await w.give(pair, id)).status, 201); return id; };
+
+  // 子の選ばれ方 4 つ: コードつきの包み・コードなしの包み（公開の画面が作る識別名）・下書きの識別名のままの包み・下書きを戻した後の包み。
+  const first = await born([own, LISTED(1)]);
+  // 登録の前の下書きも、その識別名でたどれる。
+  assert.equal(await w.store().kinProblem(noahGeneManifestId(first), own, 'alice'), NOAH_GENE_KIN);
+  assert.equal(await w.store().kinProblem(noahGeneManifestId(first), LISTED(2), 'alice'), null);
+  const upload = await w.register('alice', first), plain = noahPublicationAgentId(scope, upload), marked = noahGeneManifestId(first);
+  await w.save('alice', 'test.child', upload);
+  await w.save('alice', plain);
+  await w.save('alice', marked);
+  const all = ['test.child', plain, marked];
+  for (const child of all) for (const parent of [own, LISTED(1)]) await refused(child, parent);
+  assert.deepEqual(w.rows('noah_agent_parents'), [], 'none of them is published');
+
+  // 選ぶ一覧でも、両方の向きで理由が出る。関係の無い物は選べる。
+  const reasons = async (base) => new Map((await w.get({ with: base })).body.choices.map((choice) => [choice.key, choice.reason]));
+  const down = await reasons(own), up = await reasons('test.child');
+  for (const child of all) assert.equal(down.get(child), NOAH_GENE_KIN);
+  assert.deepEqual([up.get(own), up.get(LISTED(1)), up.get(LISTED(2)), down.get(LISTED(2))], [NOAH_GENE_KIN, NOAH_GENE_KIN, null, null]);
+
+  // 孫も断る（子も孫も、公開の前）。関係の無い 2 つと、同じ親の片方だけを持つ 2 つは通る。
+  await w.save('alice', 'test.grandchild', await w.register('alice', await born(['test.child', LISTED(2)])));
+  for (const parent of [own, LISTED(1), LISTED(2), 'test.child']) await refused('test.grandchild', parent);
+  assert.equal((await reasons(own)).get('test.grandchild'), NOAH_GENE_KIN);
+  await born(['test.child', LISTED(3)]);
+  await born(['test.grandchild', LISTED(3)]);
+
+  // 下書きを戻して、下書き側の登録の番号が消えても、登録の記録の印でたどる。
+  w.sql.prepare('UPDATE noah_agent_drafts SET deleted_at=NULL, registered_upload_id=NULL WHERE id=?').run(first);
+  await refused('test.child', own);
+  await refused('test.grandchild', own);
+});
+
+void test('a birth counts only for the person who gave it, and an unpublished version nobody else can see refuses nobody', async (t) => {
+  const w = await publishing(t), birthId = randomUUID();
+  await w.give([LISTED(1), LISTED(2)], birthId);
+  const upload = await w.register('alice', birthId);
+  // ほかの人が、番号を自分の包みに書いても、子孫にならない。
+  await (await w.save('bob', noahGeneManifestId(birthId)))();
+  assert.equal((await w.give([noahGeneManifestId(birthId), LISTED(1)])).status, 201);
+  // alice の公開した Agent に、生んだ設計を新しい版として出した（公開の前）。alice だけが断られる。
+  w.tool('test.mine', 'MIT', { user: 'alice' });
+  await w.save('alice', 'test.mine', upload, '2.0.0');
+  assert.equal((await w.give(['test.mine', LISTED(1)])).body.error, NOAH_GENE_KIN);
+  assert.equal((await w.give(['test.mine', LISTED(1)], randomUUID(), { owner: 'bob' })).status, 201);
 });
 
 void test('publishing the child as a new version of one parent still works, and an Agent is never its own parent', async (t) => {
