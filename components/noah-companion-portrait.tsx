@@ -17,7 +17,7 @@ export default function NoahCompanionPortrait({ characterId, slot, size = 72, mo
 }) {
   const view = useNoahWorn(Boolean(slot));
   const look = slot ? noahWornCharacter(slot, view, characterId) : null;
-  if (look?.worn) return <span aria-hidden="true" className={styles.portrait} data-worn="" data-companion-mood={mood} style={{ width: size }}>
+  if (look && look.characterId === null) return <span aria-hidden="true" className={styles.portrait} data-worn={look.worn ? "" : undefined} data-companion-mood={mood} style={{ width: size }}>
     <span className={styles.sprite}><Image unoptimized alt="" aria-hidden="true" src={look.image} width={size} height={size} className={`${styles.base} ${styles.worn}`} onError={() => noahWornImageFailed(look.image)}/></span>
   </span>;
   return <span aria-hidden="true" className={styles.portrait} data-character={characterId} data-companion-mood={mood} style={{ width: size }}>

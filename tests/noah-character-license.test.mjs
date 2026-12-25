@@ -1,4 +1,4 @@
-// 外の権利元のキャラクターの許諾（W-noah-character-6。R-noah-character-06・13）と、受入 4・8・9（docs/precedents/rulings/noah-character.md の 8 章）。
+// 外の権利元のキャラクターの許諾（W-noah-character-6。R-noah-character-06・13）と、受入 4・8・9。
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
