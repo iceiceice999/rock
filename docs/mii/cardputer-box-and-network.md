@@ -68,7 +68,7 @@ A〜C は同じ通信部品 SIM7080G（LTE-M・NB-IoT 用）を載せていま�
 | 候補 | つなぎ方 | 電源 | 大きさ | SIM | 値段・在庫 | 出典 |
 | --- | --- | --- | --- | --- | --- | --- |
 | A. M5Stack Unit CatM（U128） | Grove の UART（115200） | 5V。待機 49.4 mA、通信の最大 249 mA | 72 × 24 × 8 mm、19.4 g | nano のカード | 税込 6,996 円、売り切れ | [M5Stack](https://docs.m5stack.com/en/unit/Unit_CatM)、[スイッチサイエンス](https://www.switch-science.com/products/11052) |
-| B. M5Stack CAT-M/NB-IoT+GNSS ユニット | Grove の UART | 5V（Grove）か 9〜24V の入力。待機は 12V で 13 mA。通信の最大は **未調査** | メーカーの頁は 61.6 × 40.0 × 14.8 mm、販売店の頁は 62 × 40 × 18.4 mm。25.1 g | micro のカード | 税込 9,317 円、在庫あり | [M5Stack](https://docs.m5stack.com/en/unit/catm_gnss)、[スイッチサイエンス](https://www.switch-science.com/products/8191) |
+| B. M5Stack CAT-M/NB-IoT+GNSS ユニット | Grove の UART | 5V（Grove）か 9〜24V の入力。待機は 12V で 13 mA。通信の最大は **未調査** | メーカーの頁は 61.6 × 40.0 × 14.8 mm、販売店の頁は 62 × 40 × 18.4 mm・25.1 g（重さは、見直しで読んだメーカーの頁では 84.0 g） | micro のカード | 税込 9,317 円、在庫あり | [M5Stack](https://docs.m5stack.com/en/unit/catm_gnss)、[スイッチサイエンス](https://www.switch-science.com/products/8191) |
 | C. M5Stamp CAT-M モジュール | UART（115200）。ピンの並びは **未調査** | 5V。待機 46 mA、通信時 71 mA | 30.1 × 20.1 × 5.5 mm、4.5 g | micro のカード | 税込 7,282 円、在庫あり。メーカーの店では 38.50 USD | [M5Stack](https://shop.m5stack.com/products/m5stamp-cat-m-module-sim7080g)、[スイッチサイエンス](https://www.switch-science.com/products/8194) |
 | D. 村田製作所 Type 1SC-iSIM（SORACOM の契約を書き込み済み） | 専用の基板が要る。詳細は **未調査** | **未調査** | **未調査** | 部品の中（カードもチップも要らない） | 1 個 19.50 USD、1,000 個から。受注生産で納期 30 週以上。税・送料は別 | [SORACOM](https://soracom.jp/store/30618/)、村田の頁では[「開発中」](https://www.murata.com/ja-jp/products/connectivitymodule/lpwa/overview/lineup/type-1sc-isim) |
 
@@ -83,6 +83,7 @@ A と B は本体の Grove の口につながる形です。送信と受信の�
 | 項目 | 分かった事 | 出典 |
 | --- | --- | --- |
 | SORACOM での動作 | SIM7080G は、plan-D・plan-KM1・plan01s のデータ通信が「動作確認済み」。製品（A〜C）ごとの確認ではない | [SORACOM の一覧](https://soracom.jp/store/soracom-confirmed-modules/) |
+| 03 eSIM の 0.4 にある plan-K2 と費用の目安 | A〜C で使えるかは **未確認**。上の一覧の LTE-M の表に plan-K2 は無かったので、0.4 の月の費用をこの候補に当てはめない | 同上 |
 | チップ型の SIM（量産の候補） | MFF2。1 枚 6.6 USD、100 枚から（plan01s・Industrial） | [SORACOM](https://www.soracom.jp/store/5259/) |
 | チップ型で eSIM の遠隔の書き込み（SGP.32）ができるか | **未調査**（上の頁に記載が無い） | — |
 | 試作に使うカード型 SIM の型番・月額・初期費用 | **未調査** | — |
