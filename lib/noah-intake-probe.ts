@@ -7,6 +7,7 @@
  * 仕様: docs/noah/spec-86-remote-mouth.md の 6 章・10.3、spec-88-mass-probe.md の 9.3・9.4・9.7・9.8。
  */
 import { intakeStatement } from './noah-intake-db.ts';
+import { createNoahBirthStore } from './noah-agent-birth-store.ts';
 import { noahListing, NOAH_LISTING_SQL, type NoahListingInput } from './noah-intake-listing.ts';
 import type { IntakeDependencies } from './noah-intake-sync.ts';
 import { NOAH_PATROL_BUDGET } from './noah-intake-wake.ts';
@@ -75,6 +76,11 @@ function target(row: Claimed, family: Family | undefined): { url: string; host: 
   }
 }
 
+/** 握手の結果で、その系列を一覧に載せるか（取り下げ・隠した印は、別の列。ここでは見ない）。 */
+function probeListing(family: NoahProbeFamily, s: NoahProbeWrite['state']) {
+  return noahListing({ source: family.source, familyId: family.family_id, candidateState: 'active', withdrawn: false, hidden: false,
+    check: { mouth: 'mcp-remote', setup: false, auth: s.auth, result: s.result, level: s.level, formTools: s.formTools, oneTapTools: s.oneTapTools } });
+}
 /**
  * 握手の表に書いた値を、その候補が代表の系列へ写す文（次の名寄せを待たない）。書く事が無ければ空。
  * 巡回の握手（下の save）と、利用者の操作から始めた握手が 401・402 を受けた時（lib/noah-user-handshake.ts）が、同じ決まりで写す。
@@ -87,8 +93,7 @@ export function noahFamilyWrites(db: IntakeDependencies['db'], family: NoahProbe
   if (write.hide && !hidden) statements.push(prepare('UPDATE noah_intake_families SET hidden_at=?,updated_at=?,revision=revision+1 WHERE id=? AND representative_id=? AND hidden_at IS NULL', at, at, family.family_id, candidateId));
   if (write.unhide && hidden) statements.push(prepare('UPDATE noah_intake_families SET hidden_at=NULL,updated_at=?,revision=revision+1 WHERE id=? AND representative_id=? AND hidden_at IS NOT NULL', at, family.family_id, candidateId));
   // 系列の行の値は、名寄せの SQL と同じ決まりで出す（隠した印・取り下げの印は、別の列。ここでは見ない）。
-  const listing = noahListing({ source: family.source, familyId: family.family_id, candidateState: 'active', withdrawn: false, hidden: false,
-    check: { mouth: 'mcp-remote', setup: false, auth: s.auth, result: s.result, level: s.level, formTools: s.formTools, oneTapTools: s.oneTapTools } });
+  const listing = probeListing(family, s);
   const want = { level: s.level, l2_at: s.level === 2 ? s.l2At : null, badge_hint: s.level < 2 ? 'unverified' : s.auth === 'oauth' ? 'taps' : 'one_click', listed: Number(listing.listed), one_tap: Number((s.oneTapTools ?? 0) >= 1) };
   const same = family.family_level === want.level && family.family_l2_at === want.l2_at && family.family_badge === want.badge_hint && family.family_listed === want.listed && family.family_one_tap === want.one_tap;
   if (!same) statements.push(intakeStatement(db, NOAH_LISTING_SQL.touch, { ...want, now: at, candidate_id: candidateId }));
@@ -167,6 +172,11 @@ export function createIntakeProbe(deps: IntakeDependencies) {
   async function save(going: Target[], outcomes: { outcome: NoahProbeOutcome; handshake?: NoahHandshakeSnapshot }[], lease: number, counts: IntakeProbeCounts) {
     const at = now();
     const writes = going.map((item, index) => planNoahProbeWrite(noahCheckState(item.row), outcomes[index].outcome, { now: at, connected: item.family.connected === 1 }));
+    // 新しく一覧に載る系列は、握手の結果を書く前に、生まれを台帳に書く。書けなければ、この回の結果は書かれず、載らない（取り置きが切れた後に、握手し直す）。
+    if (deps.births) {
+      const newborn = going.filter(({ family, row }, index) => family.representative_id === row.candidate_id && family.family_listed !== 1 && probeListing(family, writes[index].state).listed);
+      if (newborn.length) await createNoahBirthStore({ db, now }).ensureFamilies(newborn.map(({ family }) => family.family_id));
+    }
     const first: D1PreparedStatement[] = [];
     for (const [index, write] of writes.entries()) {
       const s = write.state, item = going[index];

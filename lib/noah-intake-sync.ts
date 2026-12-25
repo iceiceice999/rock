@@ -5,6 +5,7 @@ import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import { NOAH_PATROL_BUDGET } from './noah-intake-wake.ts';
 import { intakeStatement, type IntakeDb } from './noah-intake-db.ts';
 import { NOAH_PROBE } from './noah-probe.ts';
+import { createNoahBirthStore } from './noah-agent-birth-store.ts';
 import type { NoahToolDef } from './noah-mouth-mcp-remote.ts';
 
 export type IntakeSource = {
@@ -18,6 +19,8 @@ export type IntakeDependencies = {
   /** Only user-initiated handshakes receive owner-specific credentials. Patrol never does. */
   ownerFetch?: (owner:string,url:string)=>Promise<typeof fetch>;
   budget?: typeof NOAH_PATROL_BUDGET;
+  /** 生まれの記録の台帳（作業票 201。NOAH_AGENT_BIRTHS=on の時だけ true）。開いている時は、台帳に行を書いてから一覧に載せる。閉じている間は、台帳を読みも書きもしない。 */
+  births?: boolean;
   /** 握手の前に、名前を引いた先のアドレスを確かめる差し込み口。Node で動かす時だけ渡す（Workers からは、内部のアドレスへ届かない。spec-86 の 4.4）。 */
   probeCheck?: (url: URL) => Promise<void>;
   /**
@@ -135,7 +138,28 @@ export function createIntakeSync(deps: IntakeDependencies) {
     prepare(`UPDATE noah_intake_checks SET next_check_at=? WHERE result='unchecked' AND setup=0 AND mouth='mcp-remote' AND next_check_at>?
       AND candidate_id IN (SELECT c.id FROM noah_intake_candidates c JOIN noah_intake_families f ON f.id=c.family_id WHERE c.state='active' AND c.family_id NOT LIKE 'bulk:%' AND f.withdrawn_at IS NULL)`, now(), now() + 86_400_000),
   ];
-  async function regroup(lease: string, deadline = Infinity) { await batch(regroupStatements(), lease, deadline); }
+  // 名寄せで新しく載った系列は、同じ transaction の中でいったん下げ、生まれを台帳に書いてから載せる（生まれの無い個体を、一覧に出さない）。
+  // 途中で止まっても、次の名寄せが続きをやる。
+  const UNBORN = "NOT EXISTS (SELECT 1 FROM noah_agent_births b WHERE b.line='p:'||noah_intake_families.id)";
+  const holdUnborn = () => prepare(`UPDATE noah_intake_families SET listed=0 WHERE listed=1 AND ${UNBORN}`);
+  async function listNewborns(lease: string, deadline: number) {
+    const births = createNoahBirthStore({ db, now });
+    for (;;) {
+      // 載せる条件は、上の名寄せの SQL（NOAH_REGROUP_SQL の listed）と同じ。
+      const ids = (await prepare(`SELECT id FROM noah_intake_families WHERE listed=0 AND id NOT LIKE 'bulk:%' AND ${UNBORN} AND EXISTS (
+        SELECT 1 FROM noah_intake_candidates c JOIN noah_intake_checks k ON k.candidate_id=c.id WHERE c.id=noah_intake_families.representative_id AND c.family_id=noah_intake_families.id
+          AND c.state='active' AND c.source='mcp-registry' AND k.mouth='mcp-remote' AND k.setup=0 AND k.auth='none' AND k.level>=1 AND COALESCE(k.form_tools,0)>=1)
+        ORDER BY id LIMIT 40`).all<{ id: string }>()).results.map(row => row.id);
+      if (!ids.length) return;
+      if (now() >= deadline) throw new IntakeBudgetExhausted();
+      await births.ensureFamilies(ids);
+      await batch([prepare(`UPDATE noah_intake_families SET listed=1,updated_at=?,revision=revision+1 WHERE id IN (${ids.map(() => '?').join(',')})`, now(), ...ids)], lease);
+    }
+  }
+  async function regroup(lease: string, deadline = Infinity) {
+    await batch(deps.births ? [...regroupStatements(), holdUnborn()] : regroupStatements(), lease, deadline);
+    if (deps.births) await listNewborns(lease, deadline);
+  }
   const touch = (id: string) => intakeStatement(db, NOAH_LISTING_SQL.touch, { level: 0, l2_at: null, listed: 0, one_tap: 0, badge_hint: 'unverified', now: now(), candidate_id: id });
   async function savePage(entries: unknown[], lease: string, deadline: number) {
     // 形の違う記録は、その 1 件だけを読み飛ばす（1 件のために、その頁から先を読めなくしない）。読み飛ばした記録は、保存も更新もしない。

@@ -22,6 +22,8 @@ import { noahPinTopic } from './noah-pins';
 import { readPoolConfig } from './noah-compute-pool-config';
 import { noahMarketPhase } from './noah-market-phase';
 import { noahDetailExportOpen } from './noah-detail-export';
+import { noahGeneMergeOpen } from './noah-gene';
+import { noahAgentBirthsOpen } from './noah-agent-birth-store';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
@@ -37,6 +39,10 @@ export function noahIntakeDependencies() {
     marketPhase: noahMarketPhase(config.NOAH_MARKET_PHASE),
     // 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。'on' の時だけ開く。既定は閉。
     detailExportOpen: noahDetailExportOpen(config.NOAH_DETAIL_EXPORT),
+    // 生まれの記録の台帳（作業票 201）。'on' の時だけ開く。既定は閉。開ける前に、migration 0104 と、前からいる個体の写しを済ませる。
+    births: noahAgentBirthsOpen(config.NOAH_AGENT_BIRTHS),
+    // 家系図の「ほかの Agent と合わせる」（W-noah-gene-3）。'on' の時だけ開く。既定は閉。
+    geneMergeOpen: noahGeneMergeOpen(config.NOAH_GENE_MERGE),
     explainPublic: config.NOAH_EXPLAIN_PUBLIC === 'true',
     generatedPinsPublic: () => noahGeneratedPinsPublic(config.BUCKET, config),
     explainLabels: config.NOAH_EXPLAIN_LABELS === 'true',

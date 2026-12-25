@@ -2,6 +2,10 @@ import { noahAgentStore } from './noah-agent-store.ts';
 import { createIntakeSync, type IntakeDependencies, type IntakeSource } from './noah-intake-sync.ts';
 import { createIntakeProbe } from './noah-intake-probe.ts';
 import { intakeStatement } from './noah-intake-db.ts';
+import type { NoahBirthRow } from './noah-agent-birth.ts';
+import { createNoahBirthStore } from './noah-agent-birth-store.ts';
+import { noahAgentLine } from './noah-genome-lineage.ts';
+import type { NoahPinTopic } from './noah-pins.ts';
 import { noahListing, NOAH_LISTING_SQL, type NoahListingInput } from './noah-intake-listing.ts';
 import { parseNoahConnect, noahPublicHttpsUrl } from './noah-connect-requirements.ts';
 import { planNoahConnection } from './noah-connect-plan.ts';
@@ -69,7 +73,7 @@ async function noahReadyPins(db: IntakeDependencies['db'], ids: readonly string[
  * 系列の ID の並びから、一覧のカード（NoahReadyItem の形）を作る。並びはそのまま、載せていない物は落とす。
  * 一覧（list）と、ピンタレスト風の一覧（lib/noah-boards-store.ts）が同じ関数を使う（カードの中身と、印がずれない）。D1 の 1 文の引数の上限（100）を越えないよう、90 件ずつ読む。
  */
-export async function noahReadyItems(db: IntakeDependencies['db'], ids: readonly string[], signedIn: boolean, showGeneratedPins = false) {
+export async function noahReadyItems(db: IntakeDependencies['db'], ids: readonly string[], signedIn: boolean, showGeneratedPins = false, births = false) {
   const keys = [...new Set(ids)], byId = new Map<string, Row>(), users = new Map<string, number>();
   for (let index = 0; index < keys.length; index += 90) {
     const part = keys.slice(index, index + 90), marks = part.map(() => '?').join(',');
@@ -78,9 +82,12 @@ export async function noahReadyItems(db: IntakeDependencies['db'], ids: readonly
     for (const row of used) users.set(row.family, row.users);
   }
   const pins = await noahReadyPins(db, keys, showGeneratedPins);
-  return ids.flatMap((id) => { const row = byId.get(id); return row && listing(row).listed ? [item(row, signedIn, users.get(id) ?? 0, pins.get(id))] : []; });
+  const born = births ? await createNoahBirthStore({ db }).birthsOf(keys.map(noahAgentLine)) : null;
+  return ids.flatMap((id) => { const row = byId.get(id); return row && listing(row).listed ? [{ ...item(row, signedIn, users.get(id) ?? 0, pins.get(id)), ...birthFields(born?.get(noahAgentLine(id))) }] : []; });
 }
-export type NoahReadyListItem = ReturnType<typeof item>;
+/** 台帳の行があるカードにだけ足す物。分野の表示も、生まれた時の分野にする（絵の科と食い違わないように）。 */
+const birthFields = (row?: NoahBirthRow | null): { topic?: NoahPinTopic; birth?: { born: string; seed: string } } => (row ? { topic: row.topic, birth: { born: row.born, seed: row.seed } } : {});
+export type NoahReadyListItem = ReturnType<typeof item> & ReturnType<typeof birthFields>;
 export type IntakeStatus = {
   sources: Pick<IntakeSource, 'id' | 'next_run_at' | 'last_success_at' | 'error_code' | 'failure_count' | 'observed' | 'withdrawn' | 'request_count' | 'sweep_started_at'>[];
   mouths: { remote: number; terminal: number; remoteReady: number; terminalReady: number }; families: { id: string; name: string; members: number; mouth: string | null; level: number; revision: number; withdrawn: boolean }[]; nextOffset: number | null; reasons: Record<string, number>; unsupported: Record<string, number>; listed: number;
@@ -122,7 +129,7 @@ export function createIntakeStore(deps: IntakeDependencies) {
     }
     if (params.get('limit') === '0') ids = [];
     // 行と利用人数を、1 回の batch で読む（D1 への往復を増やさない）。
-    return { items: ids.length ? await noahReadyItems(db, ids.map(r => r.id), !!owner, showGeneratedPins) : [], nextCursor: params.get('limit') === '0' ? null : nextCursor, counts: await counts(), source: 'Official MCP Registry' };
+    return { items: ids.length ? await noahReadyItems(db, ids.map(r => r.id), !!owner, showGeneratedPins, deps.births) : [], nextCursor: params.get('limit') === '0' ? null : nextCursor, counts: await counts(), source: 'Official MCP Registry' };
   }
   async function detail(id: string, owner: string | null, reviewer: boolean, showGeneratedPins = false) {
     // One database round trip for the public row, usage, and this owner's connection.
@@ -139,7 +146,8 @@ export function createIntakeStore(deps: IntakeDependencies) {
     let website: string | null = null;
     try { const record = JSON.parse(row.record_json) as { websiteUrl?: string }; if (record.websiteUrl) website = noahPublicHttpsUrl(record.websiteUrl, 'website').href; } catch { /* Untrusted informational link. */ }
     const pin = (await noahReadyPins(db, [id], showGeneratedPins)).get(id);
-    return { ...item(row, !!owner, used?.users ?? 0, pin), listed, members: row.members, revision: row.revision, website, repository: row.repository, sourceUpdatedAt: row.source_updated_at, connection: connection ? { ...connection } : null };
+    const born = deps.births ? await createNoahBirthStore({ db }).birthOf(noahAgentLine(id)) : null;
+    return { ...item(row, !!owner, used?.users ?? 0, pin), ...birthFields(born), listed, members: row.members, revision: row.revision, website, repository: row.repository, sourceUpdatedAt: row.source_updated_at, connection: connection ? { ...connection } : null };
   }
   async function status(params = new URLSearchParams()): Promise<IntakeStatus> {
     const mouth = params.get('mouth') ?? '', level = params.get('level') ?? '', q = (params.get('q') ?? '').trim(), offsetText = params.get('offset') ?? '0';
@@ -166,6 +174,8 @@ export function createIntakeStore(deps: IntakeDependencies) {
     const row = await db.prepare(`${ROW} WHERE f.id=?`).bind(id).first<Row>();
     if (!row) throw new NoahAgentError('Agentが見つかりません。', 404);
     const eligible = listing(row, true);
+    // 載せ直す前に、生まれを台帳に書く（行があれば、何も変わらない）。
+    if (deps.births && action === 'restore' && eligible.listed) await createNoahBirthStore({ db, now }).ensureListed([row]);
     const result = await db.prepare('UPDATE noah_intake_families SET withdrawn_at=?,listed=?,one_tap=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=?').bind(action === 'withdraw' ? now() : null, action === 'restore' && eligible.listed ? 1 : 0, eligible.listed && eligible.oneTap ? 1 : 0, now(), id, revision).run();
     if (result.meta.changes !== 1) throw new NoahAgentError('内容が更新されました。再読込してください。', 409);
     return { id, revision: revision + 1 };
