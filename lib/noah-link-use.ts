@@ -77,7 +77,9 @@ export function createNoahLinkUseRecorder(deps: Dependencies): NoahLinkUseRecord
     const handle = parseNoahLinkVia(request.headers.get(NOAH_LINK_VIA_HEADER));
     if (!handle) return;
     const work = record(handle, read).catch(() => undefined);
-    if (deps.waitUntil) deps.waitUntil(work); else await work;
+    if (!deps.waitUntil) return await work;
+    // 応答の後に続ける先が使えない時も、依頼は成功のまま。
+    try { deps.waitUntil(work); } catch { /* 数えられないだけ。 */ }
   };
 }
 

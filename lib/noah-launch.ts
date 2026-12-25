@@ -943,11 +943,14 @@ export function createNoahLaunchApi(deps: Deps) {
         return json(await service.revoke(owner, input.id));
       const accepted = await service.enqueue(owner, input);
       // 数えるのは、公開した版への依頼（run）だけ。つなぐ（connect）だけでは数えない。
-      if (accepted.kind === 'run' && accepted.agent.kind === 'release')
-        await deps.linkUse?.(request, () => ({
-          entry: 'launch', requestId: accepted.id, user: owner,
-          manifestSha256: accepted.agent.manifestSha256, acceptedAt: accepted.createdAt,
-        }));
+      if (accepted.kind === 'run' && accepted.agent.kind === 'release') {
+        try {
+          await deps.linkUse?.(request, () => ({
+            entry: 'launch', requestId: accepted.id, user: owner,
+            manifestSha256: accepted.agent.manifestSha256, acceptedAt: accepted.createdAt,
+          }));
+        } catch { /* 数えられなくても、受け付けた依頼は成功のまま。 */ }
+      }
       return json(accepted, 202);
     } catch (e) {
       const status =
