@@ -252,6 +252,7 @@ export async function revenueTick(deps: RevenueDeps) {
               async () =>
                 (await deps.read())?.etag === lease &&
                 (await deps.profile(s.owner))?.revision === profile.revision,
+              s.owner,
             );
             s.pool = result.report;
             return prioritize(
@@ -270,7 +271,8 @@ export async function revenueTick(deps: RevenueDeps) {
     s.lastChecked = deps.now();
     if (s.pool?.via === 'waiting') {
       s.state = s.pool.reason;
-      s.due = deps.now() + 60000;
+      // A device answers within minutes. The neurons come back once a day, so look less often.
+      s.due = deps.now() + (s.pool.jobId ? 60000 : interval);
       if (!(await deps.save(s, lease))) await deps.cancelPool?.(s.pool);
       return;
     }

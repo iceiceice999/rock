@@ -1,0 +1,5 @@
+{
+ "schema": "eve-open-datasets/1",
+ "note": "Agent を作るのに足りないデータへの案内。公開されているデータの名前・元の頁・持ち主・利用の条件・確かめた日・何に使うかだけを書く。ファイルそのものは預からない。運営が元の頁と利用の条件を自分で確かめた物だけを入れる。まだ確かめた物が無いので、空にしている。1 件の形: name・url（https）・holder・license・checkedAt（YYYY-MM-DD）・for。",
+ "datasets": []
+}

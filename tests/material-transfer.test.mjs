@@ -127,3 +127,21 @@ await test('reversing only the stored cue reverses the decisions, until erased',
   assert.deepEqual(b.transferred, flashes.map(x => x < 0));
   assert.deepEqual(a.noCue, b.noCue);
 });
+
+await test('a public measurement without retention is refused, not filled in', () => {
+  const measured = JSON.parse(readFileSync(file('measured-tio2.json'), 'utf8'));
+  assert.equal(measured.license, 'CC BY 4.0');
+  assert.match(measured.doi, /^10\.5281\/zenodo\./);
+  assert.throws(() => experiment(42, 1, { table: measured.table }), /after32/);
+  // 仮定した保持率でだけ結果が分かれる。測った結果として扱わない。
+  const assume = keep => ({ drive: measured.table.drive, ...Object.fromEntries([1, 4, 16].map(width => {
+    const { initial } = measured.table[width];
+    return [width, { initial, after32: initial.map(v => v * keep) }];
+  })) });
+  assert.equal(experiment(42, 20, { table: assume(1) }).accepted, 20);
+  assert.equal(experiment(42, 20, { table: assume(0.5) }).refused, 20);
+});
+
+await test('the explanation keeps the numerical experiment apart from a real material', () => {
+  assert.match(readFileSync(file('README.md'), 'utf8'), /実物の物質では未検証/);
+});

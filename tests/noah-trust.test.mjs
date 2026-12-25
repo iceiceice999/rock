@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   NOAH_TRUST_CATEGORIES, NOAH_TRUST_CATEGORY_CODES, NOAH_TRUST_LEVELS, NOAH_TRUST_WAIT_MS, NOAH_TRUST_TELL_PUSHES_PER_DAY,
   noahTrustDecide, noahTrustLevelProblem, noahTrustCapProblem, noahTrustDisabledLevels, noahTrustClosedDecision, noahTrustDelegationOf,
-  noahTrustTarget, noahTrustItems, noahTrustNoticeText, noahTrustPushSource, noahTrustMoreSource, noahTrustRule,
+  noahTrustStored, noahTrustChosen, noahTrustEased, noahTrustTarget, noahTrustItems, noahTrustNoticeText, noahTrustPushSource, noahTrustMoreSource, noahTrustRule,
 } from '../lib/noah-trust.ts';
 
 void test('種類の表は設計書 6.1 のとおり（符号・名前・既定・床）', () => {
@@ -15,7 +15,7 @@ void test('種類の表は設計書 6.1 のとおり（符号・名前・既定�
     ['identity', '身分証・本人確認の書類を出す', '身分証の画像の提出', 'tell', 'tell', false],
     ['personal', '名前・住所・電話・メールを出す', '会員登録の欄', 'trust', null, false],
     ['signup', '新しいサービスに登録する・規約に同意する', '仕事のサイトへの登録', 'tell', null, false],
-    ['send', '応募・返信・納品を送る', '案件への応募', 'trust', null, false],
+    ['send', '応募・返信・納品を送る', '案件への応募', 'tell', null, false],
     ['publish', '人に見える所へ出す', '記事・投稿・出品', 'tell', null, false],
     ['work', '下ごしらえ', '調べる・下書き・加工', 'trust', null, false],
   ]);
@@ -77,14 +77,17 @@ void test('決め方: 手で書いた代表の答え', () => {
   assert.equal(noahTrustDecide({ category: 'publish', level: 'bogus' }), 'tell', '知らない段は既定');
 });
 
-void test('保存してよい段: 床より低い段はだめ。money_out の任せるは上限額がある時だけ', () => {
+void test('保存してよい段: 全部の種類で 3 つとも選べる。money_out の任せるは上限額がある時だけ', () => {
   for (const category of NOAH_TRUST_CATEGORY_CODES)
     for (const level of NOAH_TRUST_LEVELS)
       for (const cap of [null, 100]) {
         const problem = noahTrustLevelProblem(category, level, cap);
-        const below = ['payout_account', 'identity'].includes(category) && level === 'trust';
         const moneyTrustNoCap = category === 'money_out' && level === 'trust' && cap === null;
-        assert.equal(problem !== null, below || moneyTrustNoCap, `${category} ${level} ${cap}`);
+        assert.equal(problem !== null, moneyTrustNoCap, `${category} ${level} ${cap}`);
+        // 口座・身分証・支払いの「任せる」は、「知らせる」と「鳴らさない」の組。行を書かない段（trust）では、決して保存しない。
+        const floored = ['money_out', 'payout_account', 'identity'].includes(category), stored = noahTrustStored(category, level);
+        assert.deepEqual(stored, floored && level === 'trust' ? { level: 'tell', quiet: true } : { level, quiet: false });
+        assert.equal(noahTrustChosen(stored), level, '開き直しても、選んだ段に戻る');
       }
   assert.equal(noahTrustCapProblem('money_out', 1), null);
   assert.equal(noahTrustCapProblem('money_out', null), null);
@@ -92,9 +95,19 @@ void test('保存してよい段: 床より低い段はだめ。money_out の任
   assert.ok(noahTrustCapProblem('money_out', 1.5));
   assert.ok(noahTrustCapProblem('money_out', 10_000_001));
   assert.ok(noahTrustCapProblem('send', 100), 'ほかの種類は上限額を持てない');
-  assert.deepEqual(noahTrustDisabledLevels('identity'), { trust: 'この種類は「知らせる」より下げられません。' });
-  assert.deepEqual(noahTrustDisabledLevels('money_out'), {});
-  assert.deepEqual(noahTrustDisabledLevels('work'), {});
+  for (const category of NOAH_TRUST_CATEGORY_CODES) assert.deepEqual(noahTrustDisabledLevels(category), {}, category);
+});
+
+void test('守りを軽くしたか: 口座・身分証・支払いで、段が下がった時と、聞かずに進む額が増えた時だけ', () => {
+  const at = (level, capMinor = null) => ({ level, capMinor });
+  for (const category of NOAH_TRUST_CATEGORY_CODES)
+    for (const [i, before] of NOAH_TRUST_LEVELS.entries())
+      for (const [j, after] of NOAH_TRUST_LEVELS.entries())
+        assert.equal(noahTrustEased(category, at(before), at(after)), ['money_out', 'payout_account', 'identity'].includes(category) && j > i, `${category} ${before} ${after}`);
+  assert.equal(noahTrustEased('money_out', at('trust', 100), at('trust', 200)), true, '上限額を上げた');
+  assert.equal(noahTrustEased('money_out', at('trust', 100), at('tell')), true, '上限額を外した');
+  assert.equal(noahTrustEased('money_out', at('trust', 200), at('trust', 100)), false);
+  assert.equal(noahTrustEased('money_out', at('ask', 100), at('ask', 200)), false, 'たずねるのままなら、軽くならない');
 });
 
 void test('閉じている時: work は trust、ほかは ask（screen-only）', () => {
@@ -126,5 +139,5 @@ void test('値を入れない門: 送り先の名前と項目の種類', () => {
   assert.equal(noahTrustItems('name'), null);
   assert.equal(noahTrustNoticeText('identity', 'lancers.jp'), '身分証・本人確認の書類を出す: lancers.jp');
   assert.equal(noahTrustPushSource('00000000-0000-4000-8000-000000000001'), 'noah-trust:00000000-0000-4000-8000-000000000001');
-  assert.equal(noahTrustMoreSource('2026-12-14', 3), 'noah-trust:more:2026-12-14:3');
+  assert.equal(noahTrustMoreSource('2026-12-14'), 'noah-trust:more:2026-12-14');
 });

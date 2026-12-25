@@ -1,5 +1,5 @@
 'use client';
-import { NoahText } from '@/components/noah-locale';
+import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -10,10 +10,55 @@ import NoahLoading from './noah-loading';
 import detailStyles from './noah-project-detail.module.css';
 import { noahInviteCoverUrl } from '@/lib/noah-cover';
 import type { NoahInvite, NoahSharedAgent } from '@/lib/noah-invites';
+import type { NoahReferralView } from '@/lib/noah-referral';
 import NoahManagedInstallation from './noah-managed-installation';
 import { startNoahVisiblePolling } from '@/lib/noah-visible-polling';
 import WorkspaceShell from './workspace-shell';
 import styles from './noah-agent-catalog.module.css';
+
+/** 友だちの紹介の番号と、紹介された番号の登録（W-noah-launch-6）。切り替え NOAH_REFERRAL が閉じている時は、何も出さない。
+ *  scope が空の時（招待の入口を読めない eSIM のサインイン）は、紹介の入口が返した本人の印（ownerScope）を使う。 */
+export function NoahReferralBox({ scope }: { scope: string }) {
+  const { t } = useNoahLocale();
+  const [view,setView] = useState<Extract<NoahReferralView,{open:true}>|null>(null), [code,setCode] = useState(''), [error,setError] = useState(''), [busy,setBusy] = useState(false), [copied,setCopied] = useState(false);
+  const lock = useRef(false);
+  useEffect(() => {
+    const c=new AbortController();
+    void fetch('/api/noah/referral',{cache:'no-store',signal:c.signal}).then(async r=>{
+      const d=await r.json() as NoahReferralView;
+      if(!c.signal.aborted)setView(r.ok && d.open && (!scope || d.ownerScope===scope)?d:null);
+    }).catch(()=>{if(!c.signal.aborted)setView(null);});
+    return ()=>c.abort();
+  },[scope]);
+  async function act(body:{action:'issue'}|{action:'claim';code:string}) {
+    if(lock.current || !view)return;lock.current=true;setBusy(true);setError('');
+    try {
+      const r=await fetch('/api/noah/referral',{method:'POST',headers:{'Content-Type':'application/json',[OWNER_SCOPE_HEADER]:view.ownerScope},body:JSON.stringify(body)});
+      const d=await r.json() as NoahReferralView & {error?:string};
+      if(!r.ok || !d.open)throw new Error(d.error || '紹介を確かめられません。もう一度お試しください。');
+      setView(d);setCode('');
+    }catch(e){setError(e instanceof Error?e.message:'紹介を確かめられません。もう一度お試しください。');}finally{lock.current=false;setBusy(false);}
+  }
+  if(!view)return null;
+  return <section className={styles.notice} aria-label={t('友だちを紹介する')}><h2>{t('友だちを紹介する')}</h2>
+    <p>{t('紹介した人と、紹介された人の両方に、ニューロンを {points} ずつ渡します。',{points:view.terms.points.toLocaleString('en-US')})}</p>
+    <p>{t('渡すのは、紹介された人が eSIM の最初の月を払い、最初の仕事を 1 つ終え、eSIM の回線を端末で確かめた後です。')}</p>
+    <p>{t('ニューロンは Noah の中だけで使えます。紹介した人の分は、1 か月に {people} 人までです。',{people:view.terms.monthlyPeople})}</p>
+    <p>{t('渡したニューロンを使えるのは {days} 日です。',{days:view.terms.validDays})}</p>
+    <div className={styles.fields}>
+      {view.code?<><label>{t('あなたの紹介の番号')}<input readOnly value={view.code} /></label>
+        <button type="button" onClick={()=>{void navigator.clipboard.writeText(view.code!).then(()=>setCopied(true)).catch(()=>setCopied(false));}}>{t(copied?'番号をコピーしました':'番号をコピー')}</button>
+        <p>{t('条件を待っている人 {waiting} 人・お礼を受け取った紹介 {rewarded} 人',{waiting:view.waiting,rewarded:view.rewarded})}</p></>
+        :<button type="button" disabled={busy} onClick={()=>{void act({action:'issue'});}}>{t('紹介の番号を出す')}</button>}
+    </div>
+    {view.linked?<p>{t('紹介の番号を登録してあります。')}</p>:<form className={styles.fields} onSubmit={e=>{e.preventDefault();void act({action:'claim',code});}}>
+      <label>{t('紹介された番号')}<input value={code} maxLength={40} autoCapitalize="characters" autoComplete="off" onChange={e=>setCode(e.target.value)} /></label>
+      <p>{t('登録できるのは 1 回だけです。後から変えられません。')}</p>
+      <button disabled={busy || !code.trim()}>{t('番号を登録する')}</button>
+    </form>}
+    {error && <p className={styles.error} role="alert">{t(error)}</p>}
+  </section>;
+}
 
 export function NoahInviteManager({ agentId, scope, hasSource, hasRuntime }: { agentId: string; scope: string; hasSource: boolean; hasRuntime: boolean }) {
   const [invites,setInvites] = useState<NoahInvite[]>([]), [error,setError] = useState(''), [busy,setBusy] = useState(false), [tick,setTick] = useState(0);
@@ -53,7 +98,7 @@ export function NoahInviteManager({ agentId, scope, hasSource, hasRuntime }: { a
       if(link.includes(`/invites/${invite.id}#`))setLink('');setTick(n=>n+1);
     }catch(e){setError(e instanceof Error?e.message:'撤回できません。');}finally{lock.current=false;setBusy(false);}
   }
-  return <section className={styles.notice} aria-label="限定共有の招待"><h2>招待して限定共有</h2><p>この版の内容を指定した人数に共有します。受け取りにはNoahのサインインが必要です。公開タイムラインには載りません。</p>
+  return <><section className={styles.notice} aria-label="限定共有の招待"><h2>招待して限定共有</h2><p>この版の内容を指定した人数に共有します。受け取りにはNoahのサインインが必要です。公開タイムラインには載りません。</p>
     <fieldset className={styles.fields} disabled={busy || !scope}>
       <div className={styles.columns}><label>有効期間<select value={days} onChange={e=>setDays(e.target.value)}><option value="1">1日</option><option value="7">7日</option><option value="30">30日</option></select></label><label>受け取れる人数<input type="number" min={1} max={100} value={maxUses} onChange={e=>setMaxUses(e.target.value)} /></label></div>
       <label>受取人のアカウントID（任意）<input value={recipient} maxLength={200} onChange={e=>setRecipient(e.target.value)} placeholder="空欄ならリンクを持つ人が先着で受取" /></label>
@@ -65,7 +110,7 @@ export function NoahInviteManager({ agentId, scope, hasSource, hasRuntime }: { a
     {link && <div className={styles.fields}><label>発行した招待リンク（この画面でのみ確認できます）<input readOnly value={link} /></label><button onClick={()=>{void navigator.clipboard.writeText(link).then(()=>setCopied(true)).catch(()=>setError('コピーできません。表示したリンクを選択してコピーしてください。'));}}>{copied?'コピーしました':'リンクをコピー'}</button><p>まだ相手には送信していません。</p></div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!!invites.length && <details><summary>発行済みの招待 · {invites.length}件</summary>{invites.map(i=><div key={i.id}><p>{i.recipient || 'リンクを持つ人'} · {i.usedCount}/{i.maxUses}人 · {i.executionAllowed?'閲覧・コード取得・実行':i.access==='source'?'閲覧とコード取得':'閲覧のみ'} · 期限{new Date(i.expiresAt).toLocaleString('ja-JP')}</p>{i.revokedAt!==null?<p>撤回済み</p>:i.expiresAt<=checkedAt?<p>期限切れ</p>:<button disabled={busy} onClick={()=>{void revoke(i);}}>この招待を撤回</button>}</div>)}</details>}
-  </section>;
+  </section>{scope && <NoahReferralBox key={scope} scope={scope} />}</>;
 }
 
 const subscribe=()=>()=>{};
@@ -112,12 +157,12 @@ export function NoahSharedDetail({id}:{id:string}) {
       category="限定共有"
       cover={manifest.cover ? {type:manifest.cover.type,url:noahInviteCoverUrl(agent.inviteId)} : undefined}
       action={canInstall ? <a className={detailStyles.primary} href="#noah-shared-installation"><NoahText text={"接続する"} /></a> : undefined}
-      intro={<section className={styles.notice}>
+      intro={<><section className={styles.notice}>
         {error && <p className={styles.error} role="alert">{error}</p>}
         <p>{manifest.priceNote}</p><p>共有の期限：{new Date(agent.expiresAt).toLocaleString('ja-JP')}</p>
         {agent.source && <p><a href={`/api/noah/invites/${id}/source`}>保存版コードを取得（{agent.source.name}）</a></p>}
         <p>{agent.executionAllowed?'接続すると専用環境を裏側で準備します。期限切れ・撤回時は実行を停止します。外部操作の許可は含みません。':'閲覧と、許可された場合のコード取得ができます。この招待では実行は許可されていません。'}</p>
-      </section>}
+      </section>{scope && <NoahReferralBox key={scope} scope={scope} />}</>}
       requestForm={canInstall && <div id="noah-shared-installation" className={detailStyles.toolInput}>
         <NoahManagedInstallation key={`${id}/${scope}/${agent.revision}`} id={`invite-${id}`} terminal />
       </div>}
@@ -130,5 +175,6 @@ export function NoahSharedDetail({id}:{id:string}) {
     {loaded && token && scope && <section className={styles.notice}><p>このアカウントで招待を受け取ると、共有されたAgentの内容を確認できます。Agentの実行は開始しません。</p><button disabled={busy} onClick={()=>{void claim();}}>このアカウントで受け取る</button></section>}
     {signedOut && <p><Link href={noahEsimAccessHref(`/noah/invites/${id}`)}><NoahText text={"eSIMの利用案内"} /></Link>。接続後、招待リンクをもう一度開いてください。</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
+    {loaded && <NoahReferralBox key={scope} scope={scope} />}
   </main></WorkspaceShell>;
 }

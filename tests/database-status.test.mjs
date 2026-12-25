@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 368);
+  assert.equal(report.summary.tableCount, 396);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 291);
-  assert.equal(report.webSchema.migrationCount, 80);
+  assert.equal(report.webSchema.tableCount, 319);
+  assert.equal(report.webSchema.migrationCount, 98);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -86,26 +86,64 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_teikibin_entry_origins', 'noah_first_earning_receipts']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
+  // 任せ方のまとめを送った印（drizzle/0103_noah_trust_notify.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_trust_digests')).map(boundary => boundary.id), ['web-d1']);
+  // 紹介の番号・記録・お礼（drizzle/0104_noah_referrals.sql）は、Web D1 の表。
+  for (const name of ['noah_referral_codes', 'noah_referral_links', 'noah_referral_rewards']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  // リンクのページの、二重を防ぐ指紋（drizzle/0107_noah_link_page_uses.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_link_page_uses')).map(boundary => boundary.id), ['web-d1']);
+  // 応援した人の段（drizzle/0108_noah_supporters.sql）は、Web D1 の表。
+  for (const name of ['noah_supporter_perks', 'noah_supporter_requests', 'noah_supporter_names']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  // 負の台帳の記録と、公開の同意の数（drizzle/0114_noah_pain_records.sql）は、Web D1 の表。
+  for (const name of ['noah_pain_records', 'noah_pain_consent_epochs']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  // 分身の足し（drizzle/0117_noah_bunshin_scale.sql）は、Web D1 の表。
+  for (const name of ['noah_bunshin_source_claims', 'noah_bunshin_model_days', 'noah_bunshin_gate_openings', 'noah_bunshin_statement_points', 'noah_bunshin_question_askers', 'noah_bunshin_source_speakers']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  // 「仕事を作る」の仕事・予約・返事の印（drizzle/0119_noah_create.sql）は、Web D1 の表。
+  for (const name of ['noah_create_runs', 'noah_create_posts', 'noah_create_replies']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  // 登録エージェントの続き（drizzle/0120_noah_registration_agent.sql）は、Web D1 の表。
+  for (const name of ['noah_identity_seal_notices', 'noah_identity_permits']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
   // Dove の箱と端末（drizzle/0095_noah_hand_dispatches.sql）は、Web D1 の表。
+  // Eve が作り終えた Agent の成績（drizzle/0109_eve_build_results.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('eve_build_results')).map(boundary => boundary.id), ['web-d1']);
   // 学習の入口の同意・判定・束（drizzle/0074_eve_learning_gate.sql）は、Web D1 の表。
   for (const name of ['eve_learning_consents', 'eve_learning_decisions', 'eve_learning_batches']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
+  // Eye で変えたカードのアイコン（drizzle/0105_noah_eye_icons.sql）は、Web D1 の表。
+  for (const name of ['noah_eye_icons']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  // 自分たちが作って一般へ出す Agent の段（drizzle/0106_noah_agent_stages.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_agent_stages')).map(boundary => boundary.id), ['web-d1']);
+  // Eye の言葉の頼みの数と前の返事（drizzle/0118_noah_eye_asks.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_eye_asks')).map(boundary => boundary.id), ['web-d1']);
   for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0102_noah_income_evidence.sql');
+  assert.equal(report.webSchema.latestMigration, '0120_noah_registration_agent.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
   assert.deepEqual(
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
-      ['core', 41],
-      ['sky', 213],
+      ['core', 43],
+      ['sky', 238],
       ['marketplace', 7],
       ['csv', 5],
-      ['business', 25],
+      ['business', 26],
     ],
   );
   assert.equal(

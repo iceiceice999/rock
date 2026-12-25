@@ -175,7 +175,7 @@ export default function NoahTaskDetail({ id }: { id: string }) {
         <>
           {!result && <h2>{t(noahOperationLabel(ask.tool))}</h2>}
           {ask.mode === 'revenue' && <h2>{ask.tool}</h2>}
-          {ask.host && <p className={styles.meta}>{ask.host}</p>}
+          {ask.host && <p data-eye-lock="destination" className={styles.meta}>{ask.host}</p>}
           <output className={styles.state}>{t(noahWorkState(ask))}</output>
           {!result && (
             <ol className={styles.track}>
@@ -214,7 +214,7 @@ export default function NoahTaskDetail({ id }: { id: string }) {
           )}
           <details className={styles.meta}>
             <summary>{t('履歴')}</summary>
-            <p>
+            <p data-eye-lock="destination">
               {ask.tool} · {ask.host}
             </p>
             <p>

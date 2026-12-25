@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { Check, ClipboardPaste, Copy, ExternalLink, Image as ImageIcon, Inbox, Link2, RotateCcw, Send, Trash2, X } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
 import { NOAH_PAIN_DRAFT_KEY } from '@/lib/eve-pain-intake';
-import { noahInboxText, parseNoahInboxInput, type NoahInboxItem, type NoahInboxState } from '@/lib/noah-inbox';
+import { noahHandoffPath, noahHandoffPut } from '@/lib/noah-handoff';
+import { noahInboxDeepText, noahInboxText, parseNoahInboxInput, type NoahInboxItem, type NoahInboxState } from '@/lib/noah-inbox';
 import styles from './noah-inbox.module.css';
 
 type InboxResponse = { items?: NoahInboxItem[]; item?: NoahInboxItem | null; nextCursor?: string | null; ownerScope?: string | null; available?: boolean; error?: string };
@@ -43,6 +44,9 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   const [busy, setBusy] = useState(false);
 
   const detail = detailId ? items.find((item) => item.id === detailId) ?? null : null;
+  // 詳細の窓が開いている時は、窓の中に出す（窓の裏に隠れないように）。
+  const errorNotice = error ? <div className={styles.notice} data-tone="error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="閉じる"><X size={18} /></button></div> : null;
+  const deepText = detail ? noahInboxDeepText(detail) : '';
   const visible = useMemo(() => filter === 'all' ? items : items.filter((item) => item.state === filter), [filter, items]);
 
   useEffect(() => {
@@ -161,6 +165,14 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     window.location.assign('/noah/pain');
   }
 
+  /** 文を、この端末の中だけの渡しに置いて、奥の入口へ移る（URL に文を載せない。サーバーへも送らない）。 */
+  function toDeep(text: string) {
+    let storage: Storage | null = null;
+    try { storage = window.sessionStorage; } catch { storage = null; }
+    if (!noahHandoffPut(storage, 'deep', text, Date.now())) { setError('この端末では一時的な渡しが使えません。'); return; }
+    window.location.assign(noahHandoffPath('deep'));
+  }
+
   async function updateState(item: NoahInboxItem, state: NoahInboxState) {
     if (!ownerScope) return;
     const response = await fetch('/api/noah/inbox', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': ownerScope }, body: JSON.stringify({ action: 'state', id: item.id, revision: item.revision, state }) });
@@ -236,7 +248,7 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   return <main className={styles.page}>
     <header className={styles.header}><div><p className={styles.eyebrow}><Inbox size={17} aria-hidden="true" />Noah</p><h1>{t('受け取り箱')}</h1><p>{t('受け取った物はここに並びます。')}</p></div><Link className={styles.homeLink} href="/noah">Noahへ戻る</Link></header>
     {!signedIn && <div className={styles.notice} data-tone="warning">サインインすると、共有した物を本人の受け取り箱へ入れられます。</div>}
-    {error && <div className={styles.notice} data-tone="error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="閉じる"><X size={18} /></button></div>}
+    {!detail && errorNotice}
     {notice && <div className={styles.notice} data-tone="ok"><Check size={18} /><output>{notice}</output>
       {shareUndo && <button type="button" className={styles.secondary} onClick={() => void undoShare()}>{t('取り消す')}</button>}
       <button type="button" onClick={() => { setNotice(''); setShareUndo(null); }} aria-label="閉じる"><X size={18} /></button>
@@ -263,6 +275,6 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     {keyControls}
     {undo && <output className={styles.undo}><span>{t('受け取り箱に入れました')}</span><button type="button" onClick={undoDelete}><RotateCcw size={16} />{t('取り消す')}</button></output>}
 
-    {detail && <div className={styles.dialogBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}><dialog open className={styles.dialog} aria-labelledby="inbox-detail-title"><button className={styles.close} type="button" onClick={() => setDetailId(null)} aria-label="閉じる"><X /></button><h2 id="inbox-detail-title">{detail.title}</h2>{detail.image && <img className={styles.detailImage} src={`/api/noah/inbox/image/${detail.id}`} alt={detail.title} />}{detail.url && <a href={detail.url} target="_blank" rel="noreferrer noopener" className={styles.original}>{detail.host || detail.url}<ExternalLink size={16} /></a>}<label className={styles.wide}><span>{t('メモ')}</span><textarea value={editingNote} onChange={(event) => setEditingNote(event.target.value)} rows={6} maxLength={2_000} /></label>{detail.imageText && <div className={styles.readText}><strong>{t('写真')}</strong><p>{detail.imageText}</p></div>}{detail.image && !detail.imageText && <p className={styles.muted}>{t('写真の読み取りは準備中です。')}</p>}<div className={styles.dialogActions}><button type="button" className={styles.primary} onClick={() => void saveNote()}>{t('保存')}</button><button type="button" className={styles.secondary} onClick={() => handoff([detail])}>{t('これで何かする')}</button><button type="button" className={styles.danger} onClick={() => askDelete(detail)}><Trash2 size={16} />{t('消す')}</button></div></dialog></div>}
+    {detail && <div className={styles.dialogBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}><dialog open className={styles.dialog} aria-labelledby="inbox-detail-title"><button className={styles.close} type="button" onClick={() => setDetailId(null)} aria-label="閉じる"><X /></button><h2 id="inbox-detail-title">{detail.title}</h2>{detail.image && <img className={styles.detailImage} src={`/api/noah/inbox/image/${detail.id}`} alt={detail.title} />}{detail.url && <a href={detail.url} target="_blank" rel="noreferrer noopener" className={styles.original}>{detail.host || detail.url}<ExternalLink size={16} /></a>}<label className={styles.wide}><span>{t('メモ')}</span><textarea value={editingNote} onChange={(event) => setEditingNote(event.target.value)} rows={6} maxLength={2_000} /></label>{detail.imageText && <div className={styles.readText}><strong>{t('写真')}</strong><p>{detail.imageText}</p></div>}{detail.image && !detail.imageText && <p className={styles.muted}>{t('写真の読み取りは準備中です。')}</p>}<div className={styles.dialogActions}><button type="button" className={styles.primary} onClick={() => void saveNote()}>{t('保存')}</button><button type="button" className={styles.secondary} onClick={() => handoff([detail])}>{t('これで何かする')}</button>{deepText && <button type="button" className={styles.secondary} aria-describedby="inbox-deep-note" onClick={() => toDeep(deepText)}>{t('奥を見る')}</button>}<button type="button" className={styles.danger} onClick={() => askDelete(detail)}><Trash2 size={16} />{t('消す')}</button></div>{errorNotice}{deepText && <p id="inbox-deep-note" className={styles.muted}>{t('受け取り箱の文は、Noah のサーバーにあります。奥の入口でたずねた事は、サーバーに残りません。')}</p>}</dialog></div>}
   </main>;
 }

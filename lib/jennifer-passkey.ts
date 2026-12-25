@@ -18,6 +18,8 @@ const SESSION_IDLE_TTL_MS = 7 * 24 * 60 * 60_000;
 const SESSION_TOKEN = /^jennifer_session_[A-Za-z0-9_-]{43}$/;
 const CREDENTIAL_ID = /^[A-Za-z0-9_-]{16,1400}$/;
 const PASSKEY_COOKIE = '__Host-jennifer_access';
+/** jennifer_passkey_credentials.label で、現物の鍵とほかのパスキーを分ける。 */
+export const MEMBER_KEY_LABEL = 'eSIM member key';
 
 type ChallengeRow = {
   id: string;
@@ -391,37 +393,42 @@ export function jenniferPasskeyStore(db: Database) {
       await consumeChallenge(challengeRow, now);
       const recovery = await hasCredential(userId);
       const recoveryWrites: D1PreparedStatement[] = [];
+      // A gateway sign-in alone must not replace a member's physical keys.
+      // Checked in every write, so a key added meanwhile is kept as well.
+      const noMemberKey = `NOT EXISTS (SELECT 1 FROM jennifer_passkey_credentials
+        WHERE user_id = ? AND label = ? AND revoked_at IS NULL)`;
+      const guard = [userId, MEMBER_KEY_LABEL];
       if (recovery) {
         recoveryWrites.push(
           db
             .prepare(
-              `UPDATE jennifer_passkey_credentials SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`,
+              `UPDATE jennifer_passkey_credentials SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND ${noMemberKey}`,
             )
-            .bind(now, userId),
+            .bind(now, userId, ...guard),
           db
             .prepare(
-              `UPDATE jennifer_passkey_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`,
+              `UPDATE jennifer_passkey_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND ${noMemberKey}`,
             )
-            .bind(now, userId),
+            .bind(now, userId, ...guard),
           db
             .prepare(
-              `UPDATE rockstar_accounts SET revision = revision + 1, updated_at = ? WHERE user_id = ?`,
+              `UPDATE rockstar_accounts SET revision = revision + 1, updated_at = ? WHERE user_id = ? AND ${noMemberKey}`,
             )
-            .bind(now, userId),
+            .bind(now, userId, ...guard),
           db
             .prepare(
-              `UPDATE rockstar_account_enrollments SET consumed_at = ? WHERE user_id = ? AND consumed_at IS NULL`,
+              `UPDATE rockstar_account_enrollments SET consumed_at = ? WHERE user_id = ? AND consumed_at IS NULL AND ${noMemberKey}`,
             )
-            .bind(now, userId),
+            .bind(now, userId, ...guard),
         );
       }
-      await db.batch([
+      const results = await db.batch([
         ...recoveryWrites,
         db
           .prepare(`INSERT INTO jennifer_passkey_credentials
           (credential_id, user_id, public_key_cose, sign_count, transports_json, label,
            device_type, backed_up, rp_id, created_at, last_used_at, revoked_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL WHERE ${noMemberKey}`)
           .bind(
             credentialId,
             userId,
@@ -433,11 +440,12 @@ export function jenniferPasskeyStore(db: Database) {
             info.credentialBackedUp ? 1 : 0,
             challengeRow.rpId,
             now,
+            ...guard,
           ),
         db
           .prepare(`INSERT INTO jennifer_passkey_events
           (id, user_id, event_type, credential_id, details_json, created_at)
-          VALUES (?, ?, ?, ?, ?, ?)`)
+          SELECT ?, ?, ?, ?, ?, ? WHERE ${noMemberKey}`)
           .bind(
             crypto.randomUUID(),
             userId,
@@ -445,8 +453,11 @@ export function jenniferPasskeyStore(db: Database) {
             credentialId,
             JSON.stringify({ rpId: challengeRow.rpId }),
             now,
+            ...guard,
           ),
       ]);
+      if (changes(results[recoveryWrites.length]) !== 1)
+        throw new Error('MEMBER_KEY_RECOVERY_REQUIRED');
       return issueSession(userId, credentialId, request, now);
     },
 
@@ -615,11 +626,38 @@ export function jenniferPasskeyStore(db: Database) {
         throw new Error('UNAUTHORIZED');
       const value = sessionToken(request)!;
       const row = await db
-        .prepare(`SELECT id FROM jennifer_passkey_sessions WHERE token_sha256 = ?
+        .prepare(`SELECT credential_id AS credentialId FROM jennifer_passkey_sessions WHERE token_sha256 = ?
         AND user_id = ? AND revoked_at IS NULL AND created_at > ?`)
         .bind(await sha256(value), userId, now - CHALLENGE_TTL_MS)
-        .first();
+        .first<{ credentialId: string }>();
       if (!row) throw new Error('PASSKEY_REAUTH_REQUIRED');
+      return row.credentialId;
+    },
+
+    /** The session must have been opened moments ago by a member key that is still active. */
+    async requireMemberKeySession(
+      request: Request,
+      userId: string,
+      now = Date.now(),
+    ) {
+      let credentialId: string;
+      try {
+        credentialId = await this.requireRecentSession(request, userId, now);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          ['UNAUTHORIZED', 'PASSKEY_REAUTH_REQUIRED'].includes(error.message)
+        )
+          throw new Error('MEMBER_KEY_PROOF_REQUIRED');
+        throw error;
+      }
+      const key = await db
+        .prepare(`SELECT credential_id FROM jennifer_passkey_credentials
+        WHERE credential_id = ? AND user_id = ? AND label = ? AND revoked_at IS NULL`)
+        .bind(credentialId, userId, MEMBER_KEY_LABEL)
+        .first();
+      if (!key) throw new Error('MEMBER_KEY_PROOF_REQUIRED');
+      return credentialId;
     },
 
     hasCredential,

@@ -8,23 +8,27 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../../../lib/owner-intent.ts'
 import { d1 } from './sns.mjs';
 
 export const ddl = readFileSync(new URL('../../../drizzle/0099_noah_bunshin.sql', import.meta.url), 'utf8');
+// 0117 は、取り込みの印・モデルの回数・仮の OK を開けた理由・聞いた物の種類の表を足す（審議 noah-proxy の W-2・4・5・7）。
+export const ddlScale = readFileSync(new URL('../../../drizzle/0117_noah_bunshin_scale.sql', import.meta.url), 'utf8');
 export const ORIGIN = 'https://noah.test';
 export const OWNER = 'bunshin-test-owner';
 export const OTHER = 'bunshin-test-asker';
 export const NOW = Date.UTC(2026, 11, 24, 3);
 export const DAY = 86_400_000;
 
-export function bunshinWorld(t, { open = true, replies = [], model = true, answerOpen = false, provisionalOpen = false, operators = [] } = {}) {
+export function bunshinWorld(t, { open = true, replies = [], model = true, answerOpen = false, provisionalOpen = false, operators = [], dailyModelCalls } = {}) {
   const sql = new DatabaseSync(':memory:');
   sql.exec(ddl);
   sql.exec(ddl);
+  sql.exec(ddlScale);
+  sql.exec(ddlScale);
   t.after(() => sql.close());
   const { db, writes } = d1(sql);
   const cipher = noahSnsCipher('ab'.repeat(32), NOAH_BUNSHIN_CIPHER_INFO);
   const prompts = [], notices = [];
   let time = NOW, next = 0, active = OWNER, authCalls = 0, code = 0;
   const service = createNoahBunshinService({
-    open, answerOpen, provisionalOpen,
+    open, answerOpen, provisionalOpen, dailyModelCalls,
     authenticate: async (request) => { authCalls++; return request.headers.get('x-bunshin-test-actor') ?? active; },
     store: createNoahBunshinStore({ db }),
     cipher,

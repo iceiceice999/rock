@@ -1,5 +1,6 @@
 import { NOAH_STORE_GUIDE_MESSAGES } from './noah-i18n-store-guide.ts';
 import { NOAH_DISCOVER_MARKET_MESSAGES } from './noah-i18n-discover-market.ts';
+import { NOAH_CREATE_MESSAGES } from './noah-i18n-create.ts';
 import { NOAH_FIRST_EARNING_MESSAGES } from './noah-i18n-first-earning.ts';
 import { NOAH_COMBINATION_CATALOG_MESSAGES } from './noah-i18n-combination-catalog.ts';
 import { NOAH_NATIVE_ROUTE_MESSAGES } from './noah-i18n-native-routes.ts';
@@ -56,6 +57,7 @@ import { NOAH_DETAIL_TOP_MESSAGES } from './noah-i18n-detail-top.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_LEARNING_MESSAGES } from './noah-i18n-learning.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
+import { NOAH_REFERRAL_MESSAGES } from './noah-i18n-referral.ts';
 import { NOAH_SNS_MESSAGES } from './noah-i18n-sns.ts';
 import { NOAH_HOME_FIRST_MESSAGES } from './noah-i18n-home-first.ts';
 import { NOAH_SEARCH_EMPTY_MESSAGES } from './noah-i18n-search-empty.ts';
@@ -68,7 +70,10 @@ import { NOAH_LINK_PAGE_MESSAGES } from './noah-i18n-link-page.ts';
 import { NOAH_INBOX_MESSAGES } from './noah-i18n-inbox.ts';
 import { NOAH_SEARCH_MAKE_MESSAGES } from './noah-i18n-search-make.ts';
 import { NOAH_EVE_ONE_TAP_MESSAGES } from './noah-i18n-eve-one-tap.ts';
+import { NOAH_HOME_POWER_MESSAGES } from './noah-i18n-home-power.ts';
+import { NOAH_OPEN_CONSENT_MESSAGES } from './noah-i18n-open-consent.ts';
 import { NOAH_LOCALES, noahTranslateWith, type NoahLocale } from './noah-i18n-core.ts';
+import { NOAH_DEEP_MESSAGES } from './noah-i18n-deep.ts';
 export { NOAH_LANGUAGE_NAMES, NOAH_LOCALE_KEY, resolveNoahLocale } from './noah-i18n-core.ts';
 export { NOAH_LOCALES } from './noah-i18n-core.ts';
 export type { NoahLocale } from './noah-i18n-core.ts';
@@ -77,8 +82,14 @@ export const NOAH_MESSAGES: Record<
   string,
   readonly [string, string?, string?, string?, string?]
 > = {
+  // 奥の入口（task 261 の 3）。一番先に置き、同じ文が他の辞書にあれば、そちらの訳が勝つ。
+  ...NOAH_DEEP_MESSAGES,
   // SNS の自動の返事（task 231）。先頭に置き、同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_SNS_MESSAGES,
+  // 同じ文が他の辞書にあれば、そちらの訳が勝つ。
+  ...NOAH_HOME_POWER_MESSAGES,
+  // ホームの「仕事を作る」。同じ文が他の辞書にあれば、そちらの訳が勝つ。
+  ...NOAH_CREATE_MESSAGES,
   // 「稼ぎたい」の答え。同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_EARN_MESSAGES,
   ...NOAH_INBOX_MESSAGES,
@@ -144,9 +155,11 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,
   ...NOAH_WORK_SHARE_MESSAGES,
+  ...NOAH_REFERRAL_MESSAGES,
   ...NOAH_STOREFRONT_MESSAGES,
   ...NOAH_LINK_PAGE_MESSAGES,
   ...NOAH_LEARNING_MESSAGES,
+  ...NOAH_OPEN_CONSENT_MESSAGES,
   ...NOAH_MARKET_DETAIL_MESSAGES,
   ...NOAH_DETAIL_TOP_MESSAGES,
   '使った量: モデル {calls} 回・{neurons} ニューロン（無料の枠の中。有料プランの値段なら 約 {yen} 円）': ['Used: {calls} model calls, {neurons} neurons (within the free allowance; about ¥{yen} at paid-plan prices)', '用量：模型 {calls} 次、{neurons} neuron（在免费额度内；按付费方案约 {yen} 日元）', '사용량: 모델 {calls}회, {neurons} neuron(무료 한도 내. 유료 요금으로는 약 {yen}엔)', 'Uso: {calls} llamadas al modelo, {neurons} neuronas (dentro del cupo gratuito; unos {yen} ¥ con precios del plan de pago)', 'الاستخدام: {calls} من استدعاءات النموذج، {neurons} نيورون (ضمن الحصة المجانية؛ نحو {yen} ين بأسعار الخطة المدفوعة)'],

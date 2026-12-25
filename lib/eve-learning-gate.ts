@@ -2,6 +2,7 @@
  * 学習の入口（task 246。設計: docs/noah/model-shelf-design-20261211.md の 3 章と 8.2）。
  *
  * - 使うのは全員。学習に入るのは、条件 C1〜C8 を全部満たした記録だけ。
+ *   研究機関の入口から来た記録だけは、C9（機関としての許可がある）も要る（設計書 3.8）。
  * - 通信も保存もしない、純粋な関数だけを置く。今の時刻は引数 now で受け取り、中で読まない。
  * - 分からない時は通さない。欄が欠けた記録・型が違う記録・知らない鍵がある記録は、読み取り（readLearningRecord）で
  *   null にして、呼ぶ側（decideLearningAll）が数える。
@@ -56,16 +57,28 @@ export type LearningReason =
   | 'no-consent' | 'consent-revoked' | 'consent-expired' | 'step-not-covered'
   | 'third-party-unconfirmed' | 'not-accepted' | 'too-many-fixes' | 're-requested'
   | 'excluded-kind' | 'spider-findings' | 'spider-incomplete' | 'unfiltered-model'
-  | 'exam-overlap' | 'owner-mismatch';
+  | 'exam-overlap' | 'owner-mismatch' | 'no-institution-grant';
+
+/** C9: 研究機関の入口から来た記録だけに当てる。ふつうの記録では渡さない（undefined・null）。 */
+export type LearningInstitution = {
+  ref: string;                   // 機関の番号。工程の名前と同じ形
+  granted: boolean;              // 機関としての許可がある
+};
 
 export const EVE_LEARNING_EXCLUDED_KINDS: readonly string[] = ['health-note', 'customer-reply'];
 export const EVE_LEARNING_MAX_FIXES = 1;
 
+/**
+ * institution は、研究機関の入口から来た記録の時だけ渡す。渡さない時（undefined・null）は、C1〜C8 だけで決める。
+ * 研究機関の記録では、受け取った値をそのまま渡す。readLearningInstitution の結果を渡すと、読めない値が null になり、
+ * ふつうの記録として扱われてしまう。
+ */
 export function decideLearning(
   record: LearningRecord,
   consents: readonly LearningConsent[],
   examHashes: ReadonlySet<string>,
   now: number,
+  institution?: LearningInstitution | null,
 ): LearningDecision {
   const reasons: LearningReason[] = [];
   const mine = consents.filter(c => c.ownerScope === record.ownerScope && c.purpose === EVE_LEARNING_PURPOSE);
@@ -85,6 +98,11 @@ export function decideLearning(
   else if (record.spiderFindings > 0) reasons.push('spider-findings');
   if (record.modelUnfiltered) reasons.push('unfiltered-model');
   if (examHashes.has(record.textSha256)) reasons.push('exam-overlap');
+  // C9。C1〜C8 に足す条件なので、理由も最後に並べる（今ある並びを変えない）。許可は本人の同意の代わりにならない。
+  // 渡されたが読めない時は、許可が無い物として落とす。
+  if (institution !== undefined && institution !== null && readLearningInstitution(institution)?.granted !== true) {
+    reasons.push('no-institution-grant');
+  }
   return reasons.length === 0 && covering
     ? { eligible: true, gate: EVE_LEARNING_GATE_VERSION, consentId: covering.id }
     : { eligible: false, gate: EVE_LEARNING_GATE_VERSION, reasons };
@@ -118,6 +136,7 @@ const RECORD_KEYS = [
 const CONSENT_KEYS = [
   'id', 'ownerScope', 'purpose', 'stepRefs', 'startsAt', 'endsAt', 'thirdPartyFree', 'revokedAt',
 ] as const satisfies readonly (keyof LearningConsent)[];
+const INSTITUTION_KEYS = ['ref', 'granted'] as const satisfies readonly (keyof LearningInstitution)[];
 
 /** 鍵がちょうど keys だけの、ふつうの object か。知らない鍵・欠けた鍵があれば null。 */
 function exactObject(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
@@ -195,6 +214,15 @@ export function readLearningConsent(value: unknown): LearningConsent | null {
   if (typeof thirdPartyFree !== 'boolean') return null;
   if (revokedAt !== null && !count(revokedAt)) return null;
   return { id, ownerScope, purpose, stepRefs: Object.freeze(steps), startsAt, endsAt, thirdPartyFree, revokedAt };
+}
+
+/** 研究機関の許可を読む。ref は工程の名前と同じ形、granted は真偽値。それ以外は null。 */
+export function readLearningInstitution(value: unknown): LearningInstitution | null {
+  const o = exactObject(value, INSTITUTION_KEYS);
+  if (!o) return null;
+  const { ref, granted } = o;
+  if (!stepRef(ref) || typeof granted !== 'boolean') return null;
+  return { ref, granted };
 }
 
 // ---------------------------------------------------------------------------

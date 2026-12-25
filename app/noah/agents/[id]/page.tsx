@@ -1,3 +1,6 @@
+import { env } from 'cloudflare:workers';
+import NoahHomePowerDetail from '@/components/noah-home-power-detail';
+import { HOME_POWER_ID, homePowerOpen } from '@/lib/noah-home-power';
 import { featuredCard, featuredMetadata } from '@/lib/noah-featured-cards';
 import { previewMetadata } from '@/lib/noah-social-preview';
 import { publicPreview } from '@/lib/noah-social-preview-server';
@@ -11,4 +14,6 @@ export async function generateMetadata({ params, searchParams }: { searchParams:
   return card ? previewMetadata('catalog', id, '/noah/agents/' + encodeURIComponent(id), card.name, card.summary) : {};
 }
 
-export default async function Page({params}:{params:Promise<{id:string}>}){const {id}=await params;return /^[a-f0-9-]{36}$/.test(id)?<NoahAgentDetail id={id} remote/>:<NoahPublicDetail id={id}/>;}
+export default async function Page({params}:{params:Promise<{id:string}>}){const {id}=await params;
+  if (id === HOME_POWER_ID && homePowerOpen((env as unknown as Record<string, unknown>).NOAH_HOME_POWER)) return <NoahHomePowerDetail />;
+  return /^[a-f0-9-]{36}$/.test(id)?<NoahAgentDetail id={id} remote/>:<NoahPublicDetail id={id}/>;}

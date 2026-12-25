@@ -39,6 +39,7 @@ export function chooseEvePlacement({
   requesterDeviceId: string;
   devices: readonly EvePlacementDevice[];
   agent: EvePlacementAgent;
+  /** 本人がクラウドを選んだ時だけ true。既定の値や、端末の遅さを理由に true にしない（W-eve-local-llm-1）。 */
   allowCloud: boolean;
   now?: number;
 }): EvePlacement {

@@ -343,3 +343,40 @@ export function noahAgentCharacterLabel(character: NoahAgentCharacter): string {
   const dressed = shape.kind === 'human' || shape.kind === 'animal';
   return `${color.ja}の${dressed ? `${outfit.ja}を着た` : ''}${shape.ja}。${prop.ja}。しぐさは、${gesture.ja}`;
 }
+
+// ---- 姿（頭の形・目・持ち物） ----
+// 小さな線の絵で見分けるための 3 つ。上の属性から決める。姿を線の絵で描く画面は、どれもここから読み、自分の表を持たない（R-noah-character-09）。
+
+export const NOAH_AGENT_LOOK_HEADS = ['round', 'slim', 'sturdy'] as const;
+export const NOAH_AGENT_LOOK_EYES = ['open', 'smile', 'wide', 'side', 'wink', 'calm'] as const;
+export const NOAH_AGENT_LOOK_ITEMS = ['coin', 'device', 'book', 'paper', 'board', 'bag', 'cone', 'wrench', 'stick', 'lens', 'cap', 'cup', 'umbrella', 'flag', 'key'] as const;
+export type NoahAgentLookHead = (typeof NOAH_AGENT_LOOK_HEADS)[number];
+export type NoahAgentLookEyes = (typeof NOAH_AGENT_LOOK_EYES)[number];
+export type NoahAgentLookItem = (typeof NOAH_AGENT_LOOK_ITEMS)[number];
+export type NoahAgentLook = { base: NoahCharacterKind; hex: string; head: NoahAgentLookHead; eyes: NoahAgentLookEyes; item?: NoahAgentLookItem };
+
+/** 目は、しぐさの属性から選ぶ。 */
+const LOOK_EYES: Readonly<Record<string, NoahAgentLookEyes>> = { wave: 'open', nod: 'smile', bounce: 'wide', look: 'side', thumbs: 'wink', tap: 'calm' };
+/** 持ち物の属性を、線の絵 15 個に寄せる。同じ分野の 4 つは、必ず違う絵になる。 */
+const LOOK_ITEMS: Readonly<Record<string, NoahAgentLookItem>> = {
+  coin: 'coin', calculator: 'device', ledger: 'book', receipt: 'paper', clipboard: 'board', briefcase: 'bag', megaphone: 'cone', calendar: 'paper',
+  wrench: 'wrench', laptop: 'device', screwdriver: 'stick', blueprint: 'paper', magnifier: 'lens', map: 'paper', book: 'book', telescope: 'stick',
+  pencil: 'stick', cards: 'paper', cap: 'cap', teacup: 'cup', basket: 'bag', umbrella: 'umbrella', spoon: 'stick',
+  chart: 'board', folders: 'book', ruler: 'stick', abacus: 'device', paintbrush: 'stick', camera: 'device', clapperboard: 'board', headphones: 'cap',
+  quill: 'stick', letter: 'paper', notebook: 'board', dictionary: 'book', smartphone: 'device', remote: 'stick', checklist: 'paper', tablet: 'board',
+  flag: 'flag', lantern: 'cup', backpack: 'bag', key: 'key',
+};
+
+/** 決まったキャラクター（親から受け継いだ物も）から、姿を決める。頭の形は、体つきの属性から選ぶ。 */
+export function noahAgentCharacterLook(character: NoahAgentCharacter): NoahAgentLook {
+  const item = LOOK_ITEMS[character.prop.id];
+  return {
+    base: character.motif.kind, hex: character.color.hex,
+    head: NOAH_AGENT_LOOK_HEADS.find((head) => head === character.build.id) ?? 'round',
+    eyes: LOOK_EYES[character.gesture.id] ?? 'open',
+    ...(item ? { item } : {}),
+  };
+}
+
+/** Agent の id と名前から、姿を決める。同じ Agent なら、いつも同じ。 */
+export const noahAgentLook = (input: NoahAgentCharacterInput): NoahAgentLook => noahAgentCharacterLook(noahAgentCharacter(input));

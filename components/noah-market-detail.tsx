@@ -414,7 +414,7 @@ export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon,
           {!wide && (!gated ? <button type="button" className={styles.barTrade} onClick={() => setSheet(true)}>{t('取引')}</button>
             : canRelease && <button type="button" className={styles.barTrade} onClick={() => { const item = markets.find(holding); if (item) release(item); }}>{t('手放す')}</button>)}
           {actionNote && <p className={styles.barNote}>{actionNote}</p>}
-          <div className={styles.barAction}>{connectAction}</div>
+          <div data-eye-lock="connect" className={styles.barAction}>{connectAction}</div>
         </div>
       </div>
 

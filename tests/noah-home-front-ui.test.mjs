@@ -142,6 +142,56 @@ void test('LLMタブから一覧を開き、すべてに戻るとLLM検索を解
   assert.equal(ui.visits.at(-1), '/noah?evePick=example#timeline');
 });
 
+void test('Eveから開くモデルの一覧: 大きな選択枠は 0。候補の名前は、一覧にも、押した後の確認にも 1 回だけ', async () => {
+  const owner = 'owner-v1:' + 'e'.repeat(64);
+  const visit = { token: 'example', owner, chat: 'chat-example', expires: Date.now() + 60000,
+    available: [{ id: 'model-a', label: 'Model A' }, { id: 'model-b', label: 'Model B' }] };
+  const linked = { ...plainCard, id: 'family-linked', name: 'Linked Agent' };
+  const connection = (state, over = {}) => ({ id: 'connection-' + state, agentId: linked.id, name: linked.name, state, revision: 1, ...over });
+  const phone = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  // 同じ接続先の名前と、掲載の名前と違う接続先の名前。違う時は、どこへつなぐかが分かるように、名前も出す。
+  for (const [matchMedia, detailName] of [[undefined, plainCard.name], [phone, plainCard.name], [undefined, 'Resolved Agent']]) {
+    const ui = screen({
+      search: '?q=LLM&evePick=example', matchMedia, storage: { 'noah.eve.timeline-model': JSON.stringify(visit) },
+      modules: {
+        './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} },
+        './noah-connect-button': { default: () => null },
+      },
+      fetch: async ({ url }) => {
+        if (url === '/api/noah/combinations') return { body: [] };
+        if (url === '/api/noah/connect') return { body: { ownerScope: owner, connections: [connection('connected'), connection('failed', { agentId: plainCard.id, name: plainCard.name })] } };
+        if (url.startsWith('/api/noah/intake?')) return { body: { id: plainCard.id, name: detailName, host: plainCard.host, listed: true, ownerScope: owner, connection: null } };
+        return { body: { items: [plainCard, linked], nextCursor: null, total: 2, ownerScope: owner } };
+      },
+    });
+    const page = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, searchQuery: 'LLM', mobileHome: true });
+    await page.flush();
+    const count = (node, text) => page.text(node).split(text).length - 1;
+    // モデルの一覧は 1 つだけ。押すまで開かない popover で、開く所は「LLM」の 1 つだけ。
+    const panels = page.nodes().filter(node => node.props?.id === 'noah-llm-choices');
+    assert.equal(panels.length, 1);
+    assert.equal(panels[0].props.popover, 'auto');
+    assert.equal(page.find('button').filter(node => node.props.popoverTarget === 'noah-llm-choices').length, 1);
+    // 一覧の外に、大きな選択枠（Eve の画面の枠と同じ見た目）も、候補の名前も出さない。
+    assert.equal(page.nodes().filter(node => /\btimelineModels\b/.test(node.props?.className ?? '')).length, 0);
+    for (const { label } of visit.available) {
+      assert.equal(count(panels[0], label), 1, label);
+      assert.equal(page.text().split(label).length - 1, 1, label);
+    }
+    assert.equal(count(panels[0], linked.name), 1);
+    assert.equal(count(panels[0], plainCard.name), 0, 'つながっていない接続は、一覧に出さない');
+    // 並びのカードも、候補 1 つに 1 枚。
+    for (const card of [plainCard, linked]) assert.equal(page.find('li').filter(node => node.props['data-agent-pin-id'] === card.id).length, 1);
+    // カードを押した後の確認。
+    await page.click(plainCard.name);
+    await page.flush();
+    const [dialog] = page.find('dialog');
+    assert.equal(count(dialog, plainCard.name), 1);
+    assert.equal(count(dialog, plainCard.host), 1);
+    assert.equal(count(dialog, 'Resolved Agent'), detailName === plainCard.name ? 0 : 1);
+  }
+});
+
 void test('一覧は七つの目的で絞り込み、活動記録を同じ画面で開く。LLMの選択はEveからだけ',async()=>{
   const list = home({items:[plainCard],props:{mobileHome:true,activity:'本人の活動'}});
   await list.page.flush();

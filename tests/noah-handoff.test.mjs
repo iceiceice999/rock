@@ -1,6 +1,9 @@
 // 「渡し」と、頁と拡張の間の「知らせ」（task 260。lib/noah-handoff.ts、spec-260 の 7 章）。通信はしない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { noahWebManifest } from '../app/web-app-manifests.ts';
+import { noahInboxDeepText } from '../lib/noah-inbox.ts';
 import {
   NOAH_BRIDGE_TAG, NOAH_HANDOFF_KEY, NOAH_HANDOFF_KINDS, NOAH_HANDOFF_MAX, NOAH_HANDOFF_TTL_MS, noahBridgeMessage, noahHandoffPack, noahHandoffParse,
   noahHandoffPath, noahHandoffPut, noahHandoffTake, noahPainNote, noahBridgeTerms, noahHandoffKindOfPath,
@@ -145,4 +148,26 @@ void test('頁の path から渡しの種類: /noah/deep と /noah/pain と、�
   for (const value of ['/noah/deeper', '/noah/painful', '/noah', '/', '/noah/preferences', 'noah/deep', '', null, 1]) {
     assert.equal(noahHandoffKindOfPath(value), null, String(value));
   }
+});
+
+void test('受け取り箱から渡した文は、奥の入口で 1 回だけ読まれて消える。2,000 字を超えた分は切る', () => {
+  const storage = memory();
+  const text = noahInboxDeepText({ note: '少子化対策の財源', imageText: '', url: 'https://example.com/a' });
+  assert.equal(noahHandoffPut(storage, 'deep', text, NOW), true);
+  assert.equal(noahHandoffTake(storage, 'deep', NOW + 1), '少子化対策の財源 https://example.com/a');
+  assert.equal(storage.map.size, 0, '置き場に残らない');
+  assert.equal(noahHandoffTake(storage, 'deep', NOW + 2), null);
+  noahHandoffPut(storage, 'deep', 'あ'.repeat(3000), NOW);
+  assert.equal(noahHandoffTake(storage, 'deep', NOW).length, 2000);
+  assert.equal(noahHandoffPut(broken, 'deep', text, NOW), false, '置けない端末では、移らずに知らせる');
+});
+
+void test('受け取り箱の「奥を見る」は、文を URL に載せず、サーバーへ送らない。共有の受け口は受け取り箱のまま', () => {
+  const screen = readFileSync(new URL('../components/noah-inbox.tsx', import.meta.url), 'utf8');
+  const body = screen.slice(screen.indexOf('function toDeep('), screen.indexOf('async function updateState('));
+  assert.match(body, /noahHandoffPut\(storage, 'deep', text, Date\.now\(\)\)/u);
+  assert.match(body, /location\.assign\(noahHandoffPath\('deep'\)\)/u);
+  assert.doesNotMatch(body, /fetch|encodeURIComponent|\?/u);
+  assert.equal(noahWebManifest().share_target.action, '/api/noah/inbox/share-target');
+  assert.deepEqual(noahWebManifest().share_target.params.files[0].accept, ['image/jpeg', 'image/png', 'image/webp']);
 });

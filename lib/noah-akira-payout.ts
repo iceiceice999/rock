@@ -11,7 +11,7 @@ import {
   akiraAccounts, akiraAllocate, akiraMonth, akiraMonthOf, akiraPayoutFailedMoves, akiraPayoutHoldMoves, akiraPayoutPaidMoves,
   akiraPayoutPlan, akiraMonthStart,
 } from './noah-akira.ts';
-import type { AkiraStripe } from './noah-akira-stripe.ts';
+import { akiraLedgerMoney, akiraSameMoney, type AkiraProvider } from './noah-akira-provider.ts';
 import type { NoahAkiraStore } from './noah-akira-store.ts';
 
 type Rail = 'akira_test' | 'stripe_connect' | 'bank_manual';
@@ -27,7 +27,9 @@ const UNKNOWN_WAIT_MS = 10 * 60_000;
 const PAGE = 200;
 
 export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
-  db: D1Database; now: () => number; uuid?: () => string; stripe: AkiraStripe | null;
+  db: D1Database; now: () => number; uuid?: () => string;
+  /** 決済の会社（型は lib/noah-akira-provider.ts）。鍵の名前 stripe は、前からの呼び名。 */
+  stripe: AkiraProvider | null;
 }) {
   const { db } = deps;
   const rules = store.rules;
@@ -290,7 +292,7 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
     } catch {
       return { payout, needsReview: false };
     }
-    if (found.length === 1 && found[0].amountMinor === payout.net_minor && found[0].destination === payout.destination_ref) {
+    if (found.length === 1 && akiraSameMoney(found[0], payout.net_minor) && found[0].destination === payout.destination_ref) {
       return { payout: await markPaid(payout, { providerRef: found[0].id, actor: input.actor }), needsReview: false };
     }
     if (found.length === 0) {
@@ -325,7 +327,7 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
     if (changed !== 1) throw new NoahAgentError('今の状態では、送金できません。', 409);
     let transfer;
     try {
-      transfer = await deps.stripe.transfer({ payoutId: payout.id, attempt: payout.attempt, amountMinor: payout.net_minor, destination: payout.destination_ref });
+      transfer = await deps.stripe.transfer({ payoutId: payout.id, attempt: payout.attempt, ...akiraLedgerMoney(payout.net_minor), destination: payout.destination_ref });
     } catch (error) {
       if (error instanceof Error && 'status' in error && (error as { status: number }).status === 422) {
         return payoutFail(payout.id, { reason: 'declined', actor: input.actor });
@@ -333,7 +335,7 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
       await run("UPDATE noah_akira_payouts SET state='unknown' WHERE realm=? AND id=? AND state='requested'", realm, payout.id);
       return load(payout.id);
     }
-    if (transfer.amountMinor !== payout.net_minor || transfer.destination !== payout.destination_ref) {
+    if (!akiraSameMoney(transfer, payout.net_minor) || transfer.destination !== payout.destination_ref) {
       await run("UPDATE noah_akira_payouts SET state='unknown' WHERE realm=? AND id=? AND state='requested'", realm, payout.id);
       return load(payout.id);
     }
@@ -486,7 +488,7 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
       const payment = await deps.stripe.readPayment(row.provider_ref).catch(() => null);
       if (!payment) { mismatched.push({ kind: 'collection', ref: row.provider_ref, field: 'missing' }); continue; }
       if (payment.status !== 'succeeded') mismatched.push({ kind: 'collection', ref: row.provider_ref, field: 'status' });
-      if (payment.amountMinor !== row.amount_minor) mismatched.push({ kind: 'collection', ref: row.provider_ref, field: 'amount' });
+      if (!akiraSameMoney(payment, row.amount_minor)) mismatched.push({ kind: 'collection', ref: row.provider_ref, field: 'amount' });
       if (payment.feeMinor !== row.fee_minor) mismatched.push({ kind: 'collection', ref: row.provider_ref, field: 'fee' });
     }
     const payouts = await all<AkiraPayoutRow>(
@@ -497,7 +499,7 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
       checked++;
       const transfer = await deps.stripe.readTransfer(row.provider_ref as string).catch(() => null);
       if (!transfer) { mismatched.push({ kind: 'payout', ref: row.provider_ref as string, field: 'missing' }); continue; }
-      if (transfer.amountMinor !== row.net_minor) mismatched.push({ kind: 'payout', ref: row.provider_ref as string, field: 'amount' });
+      if (!akiraSameMoney(transfer, row.net_minor)) mismatched.push({ kind: 'payout', ref: row.provider_ref as string, field: 'amount' });
       if (transfer.destination !== row.destination_ref) mismatched.push({ kind: 'payout', ref: row.provider_ref as string, field: 'destination' });
       if (transfer.reversed) mismatched.push({ kind: 'payout', ref: row.provider_ref as string, field: 'status' });
     }

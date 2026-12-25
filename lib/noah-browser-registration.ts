@@ -6,9 +6,10 @@ import type { ConfiguredRegistration,RegistrationExecutor } from './noah-registr
 import type { RegistrationState } from './noah-registration-contract.ts';
 import { boundedJson,headSignature,signature,validInput } from '../services/noah-registration-browser/protocol.mjs';
 import type { NoahIdentityHandovers, NoahHandoverState, NoahIdentitySealStore } from './noah-identity-seal-store.ts';
+import { permitShape, type NoahSealPermit } from './noah-identity-permit.ts';
 import { sealDeliverable, type SealedRegistration } from './noah-registration-profile.ts';
 
-type SealOutcome='filled'|'after_submit'|'pending'|'withheld'|'cleared'|'rejected'|'host'|'form';
+type SealOutcome='filled'|'after_submit'|'pending'|'withheld'|'cleared'|'rejected'|'permit'|'host'|'form';
 type BrowserReply={id:string;state:RegistrationState;expiresAt?:number;sequence?:number;requiresReview?:boolean;image?:string;width?:number;height?:number;verified?:{credential:string;externalId:string};seal?:SealOutcome;reason?:string;sealEntered?:boolean;ended?:boolean};
 type Dependencies={url?:string;key?:string;store:NoahExternalAccountStore;providers:ConfiguredRegistration[];authenticate:(r:Request)=>Promise<string>;fetcher?:typeof fetch;handovers?:NoahIdentityHandovers;seals?:Pick<NoahIdentitySealStore,'sealedFor'>;now?:()=>number};
 /** Worker が仕事を受ける前に断った（混雑・根拠・ホスト・大きさなど）。封は開いていないので、渡した記録は failed にしてよい。 */
@@ -18,13 +19,13 @@ export class NoahBrowserRejected extends NoahAgentError { readonly reason:string
  * - pending（本人の「続ける」待ち）と withheld（この要求では封を使わなかった）は、記録を変えない（null）。
  * - filled（送れた）は sent。
  * - failed にしてよいのは、Worker が「封の値を 1 つも入れていない」（sealEntered === false）とはっきり言い、
- *   開ける前・入れる前に止まった時（rejected・host・form）だけ。
+ *   開ける前・入れる前に止まった時（rejected・permit＝本人の署名が合わない・host・form）だけ。
  * - 値を入れた後の終わり方（cleared・2 回目の host・after_submit）と、印が無い・読めない返事は、全部 unknown（送り直さない）。
  */
 export const handoverState=(reply:BrowserReply):NoahHandoverState|null=>{
   if(reply.seal==='pending'||reply.seal==='withheld')return null;
   if(reply.seal==='filled')return 'sent';
-  if(reply.sealEntered===false&&(reply.seal==='rejected'||reply.seal==='host'||reply.seal==='form'))return 'failed';
+  if(reply.sealEntered===false&&(reply.seal==='rejected'||reply.seal==='permit'||reply.seal==='host'||reply.seal==='form'))return 'failed';
   return 'unknown';
 };
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
@@ -91,7 +92,7 @@ export function createNoahBrowserRegistration(deps:Dependencies){
         if(sealed&&sealed.ownerId===user&&sealed.fields.length&&deps.handovers?.available&&sealDeliverable(provider,(deps.now??Date.now)()))
           handover=await deps.handovers.start({id,ownerId:user,sealId:sealed.envelope.sealId,destination:provider.id,revision:provider.revision,fields:sealed.fields});
         let reply:BrowserReply;
-        try{reply=await call(user,provider,id,'register',{revision:provider.revision,values,...(handover&&sealed?{sealed:{ownerScope:sealed.ownerScope,envelope:sealed.envelope,parts:sealed.parts}}:{})});}
+        try{reply=await call(user,provider,id,'register',{revision:provider.revision,values,...(handover&&sealed?{sealed:{ownerScope:sealed.ownerScope,envelope:sealed.envelope,parts:sealed.parts,permit:sealed.permit}}:{})});}
         catch(e){if(handover)await deps.handovers!.settle(id,user,e instanceof NoahBrowserRejected?'failed':'unknown').catch(()=>{});throw e;}
         if(handover){const state=handoverState(reply);if(state)await deps.handovers!.settle(id,user,state);}
         return finish(user,provider,id,reply);
@@ -109,19 +110,23 @@ export function createNoahBrowserRegistration(deps:Dependencies){
     if(!id||!/^[a-f0-9-]{36}$/.test(id)||!provider||!matches(provider))return json({error:'登録先が見つかりません。'},404);
     const slot=await deps.store.load(user,provider.id);if(slot.account?.job!==id||slot.account.configurationDigest!==await digest(provider))return json({error:'この登録は開けません。'},404);
     if(slot.account.state==='ready')return json({id,state:'completed'});
+    // 封を待っている仕事: 本人の画面が、「確認できた」を押す時に署名する物の名前（値は無い）。
+    const waiting=deps.handovers?.available&&deps.seals&&sealDeliverable(provider,(deps.now??Date.now)())?await deps.handovers.get(id,user):null;
+    const sealWaiting=waiting?.state==='started'&&waiting.sealId?{sealId:waiting.sealId,revision:provider.revision}:null;
+    let permit:NoahSealPermit|null=null;
     let action='frame',extra:Record<string,unknown>={};
     if(request.method==='POST'){
       if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return json({error:'入力形式を確認してください。'},415);
-      const data=await boundedJson(request,8192) as {action?:string;input?:unknown};
+      const data=await boundedJson(request,8192) as {action?:string;input?:unknown;permit?:unknown};
       if(!data||!['input','resume','cancel'].includes(data.action??''))return json({error:'操作を確認してください。'},400);
       action=data.action!;if(action==='input'){if(!validInput(data.input))return json({error:'入力を確認してください。'},400);extra={input:data.input};}
+      if(action==='resume'&&permitShape(data.permit))permit=data.permit;
     }
-    // 本人が「続ける」を押した時だけ、まだ終わっていない封の渡しを、封をしたまま、もう 1 回送る（状態の確かめの自動の resume では送らない）。
+    // 本人が「続ける」を押した時だけ、本人の鍵の署名と一緒に、まだ終わっていない封の渡しを、封をしたまま、もう 1 回送る（状態の確かめの自動の resume では送らない）。
     let handover=false;
-    if(action==='resume'&&deps.handovers?.available&&deps.seals&&sealDeliverable(provider,(deps.now??Date.now)())){
-      const row=await deps.handovers.get(id,user);
-      const found=row?.state==='started'&&row.sealId?await deps.seals.sealedFor(user,row.sealId).catch(()=>null):null;
-      if(found){handover=true;extra={sealed:{ownerScope:await ownerScopeFor(user),envelope:found.envelope,parts:found.parts}};}
+    if(action==='resume'&&sealWaiting&&permit){
+      const found=await deps.seals!.sealedFor(user,sealWaiting.sealId).catch(()=>null);
+      if(found){handover=true;extra={sealed:{ownerScope:await ownerScopeFor(user),envelope:found.envelope,parts:found.parts,permit}};}
     }
     let reply:BrowserReply;
     try{reply=await call(user,provider,id,action,extra);}
@@ -129,7 +134,7 @@ export function createNoahBrowserRegistration(deps:Dependencies){
     if(handover){const settled=handoverState(reply);if(settled)await deps.handovers!.settle(id,user,settled);}
     const state=action==='resume'?await finish(user,provider,id,reply):reply.state;
     // Never return the service credential, remote session ID, target URLs, or internal verification reply.
-    return json({id,state,expiresAt:reply.expiresAt,sequence:reply.sequence,requiresReview:Boolean(reply.requiresReview),...(reply.reason==='after_submit'||reply.seal==='after_submit'?{reason:'after_submit'}:{}),...(action==='frame'&&reply.image&&reply.image.length<=900_000?{image:reply.image,width:390,height:640}:{})});
+    return json({id,state,expiresAt:reply.expiresAt,sequence:reply.sequence,requiresReview:Boolean(reply.requiresReview),...(sealWaiting&&!handover&&reply.ended!==true?{sealWaiting}:{}),...(reply.reason==='after_submit'||reply.seal==='after_submit'?{reason:'after_submit'}:{}),...(action==='frame'&&reply.image&&reply.image.length<=900_000?{image:reply.image,width:390,height:640}:{})});
   }catch(e){return json({error:e instanceof NoahAgentError?e.message:'登録の画面を確認できません。'},e instanceof NoahAgentError?e.status:503);}}
   function ownerFetch(user:string,url:string):typeof fetch|undefined{
     const provider=deps.providers.find(p=>matches(p)&&p.mcpUrl===url);if(!provider)return undefined;

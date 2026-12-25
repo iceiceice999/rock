@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nextTimelinePoll, receivedJobs, resultExcerpt } from '../lib/noah-result-timeline.ts';
-import { screen } from './fixtures/noah/screen.mjs';
+import { screen as baseScreen } from './fixtures/noah/screen.mjs';
+import * as workPanels from '../lib/noah-work-panels.ts';
 import { MARKET_MODULES, marketDetail } from './fixtures/noah/market-detail.mjs';
+
+/** 画面の試験の台に、コマの lib の本物を足す（通信も保存もしない式だけ）。 */
+const screen = options => baseScreen({ ...options, modules: { '@/lib/noah-work-panels': workPanels, ...options.modules } });
 
 const ownerScope = 'owner-v1:' + 'a'.repeat(64);
 const job = (n, extra = {}) => ({ id: 'job-' + n, finishedAt: 1000 * n, tool: 'lookup', mode: 'cloud',
@@ -202,4 +206,23 @@ void test('前の人の記憶がある端末を、未サインインの人・別
     assert.equal(held(), undefined, name);
     assert.equal(saved.size, 0, name);
   }
+});
+
+// 漫画のコマの部品へ渡した値を見るための、差し替え。
+const panelProps = () => { const seen = []; return { seen, './noah-work-panels': { NoahWorkPanels: props => { seen.push(props); return { type: 'work-panels', props: {}, key: null }; } } }; };
+void test('成果のタイムライン: 各行に、終わりの 1 枚だけを小さく、文字とリンクより前に出す。通信は増えない', async () => {
+  const { seen, ...stub } = panelProps();
+  const ui = screen({ modules: stub, fetch: async ({ url }) => url === '/api/noah/ask' ? { body: { asks: jobs, ownerScope } }
+    : { body: { ...jobs.find(j => url.endsWith('/' + j.id)), ownerScope, result: { text: '成果' } } } });
+  const page = ui.mount('components/noah-result-timeline.tsx', { ownerScope });
+  await page.flush();
+  const rows = page.find('ol').flatMap(list => page.nodes(list)).filter(node => node.type === 'li');
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    const nodes = page.nodes(row), link = nodes.find(node => node.type === 'a');
+    assert.ok(nodes.findIndex(node => node.type === 'work-panels') < nodes.indexOf(link));
+    assert.ok(!page.nodes(link).some(node => node.type === 'work-panels'), '押せるコマを、リンクの中に入れない');
+  }
+  assert.ok(seen.length && seen.every(props => props.compact === true && props.run.state === 'succeeded' && props.sign.title));
+  assert.equal(ui.calls.length, 3);
 });

@@ -21,6 +21,21 @@ const names = { own: '個人', company: '会社' };
 const routes = Object.keys(names);
 const money = (n) =>
   Number.isSafeInteger(n) && n >= 0 && n <= 1_000_000_000_000;
+// Kinds of payment that count as money put back into the business. A line
+// without a kind is "other" and never counts.
+const reinvestedKinds = ['equipment', 'development', 'creator'];
+const kinds = [...reinvestedKinds, 'other'];
+const validDay = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const at = Date.parse(value + 'T00:00:00Z');
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(value);
+};
+// The last day of the month before the given one.
+const lastDayBefore = (month) =>
+  new Date(Date.parse(month + '-01T00:00:00Z') - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 const validId = (id) =>
   typeof id === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(id);
 function requireMatch(ok) {
@@ -127,6 +142,35 @@ function readJournal(root, expected, now) {
   }
 }
 
+// Payments made in the month for equipment, development and Agent creators.
+// A line counts only once it carries the day it was paid (paidOn).
+function reinvested({ month, today }, committed) {
+  for (const { kind, paidOn } of committed)
+    requireMatch(
+      (kind === undefined || kinds.includes(kind)) &&
+        (paidOn === undefined || validDay(paidOn)),
+    );
+  return total(
+    committed.filter(
+      ({ kind, paidOn }) =>
+        reinvestedKinds.includes(kind) &&
+        paidOn?.slice(0, 7) === month &&
+        (!today || paidOn <= today),
+    ),
+    (item) => item.costYen,
+  );
+}
+
+// Reinvested money / verified deposits after refunds, in 1/10,000 (integer).
+// null means "cannot be calculated"; it is never reported as 0%.
+export function reinvestedRatio({ bankYen, adjustmentsYen, reinvestedYen }) {
+  if (![bankYen, adjustmentsYen, reinvestedYen].every(Number.isSafeInteger))
+    return null;
+  const received = bankYen - adjustmentsYen;
+  if (received <= 0) return null;
+  return Number((BigInt(reinvestedYen) * 10_000n) / BigInt(received));
+}
+
 // Monthly cap applies to commitments as well as proposals. freeCashYen is the
 // owner's additional cash ceiling AFTER holds and existing spending.
 export function allocate(account, policy) {
@@ -155,6 +199,7 @@ export function allocate(account, policy) {
     );
     ids.add(item.id);
   }
+  const reinvestedYen = reinvested(account, policy.committed);
   const committedYen = total(policy.committed, (item) => item.costYen);
   const surplusYen =
     netYen - policy.reserveYen - policy.adjustmentsYen - committedYen;
@@ -199,6 +244,12 @@ export function allocate(account, policy) {
   return {
     ...account,
     status: 'review',
+    reinvestedYen,
+    reinvestedBps: reinvestedRatio({
+      bankYen: account.bankYen,
+      adjustmentsYen: policy.adjustmentsYen,
+      reinvestedYen,
+    }),
     reserveYen: policy.reserveYen,
     adjustmentsYen: policy.adjustmentsYen,
     monthLimitYen: policy.monthLimitYen,
@@ -233,11 +284,62 @@ function hold(route, month, status) {
     netYen: null,
     budgetYen: 0,
     proposedYen: 0,
+    reinvestedBps: null,
+    previousReinvestedBps: null,
+    previousCopy: null,
+    previousSavedOn: null,
   };
 }
 
-export function report(base, now = Date.now()) {
-  const month = day(now).slice(0, 7);
+function monthAccount(base, entries, month) {
+  const current = entries.filter((e) => e.month === month);
+  const bankYen = total(current, (e) => e.bank),
+    directYen = total(current, (e) => e.direct);
+  return {
+    ...base,
+    month,
+    confirmed: current.length,
+    bankYen,
+    directYen,
+    netYen: bankYen - directYen,
+  };
+}
+
+// Recalculated from the journal and the conditions kept for that month, so the
+// same records always give the same number. The day the copy was saved stands
+// in for "today": a payment dated after it was only a plan at that time.
+// A copy without a usable save date cannot confirm any payment, so the ratio is
+// "cannot be calculated" rather than a guess or 0%.
+function previousRatio(dir, { route, scope, month, today }, entries) {
+  const result = {
+    previousReinvestedBps: null,
+    previousCopy: 'unreadable',
+    previousSavedOn: null,
+  };
+  try {
+    const lastDay = lastDayBefore(month);
+    const before = lastDay.slice(0, 7);
+    const policy = readInput(join(dir, route + '-' + before + '.json'));
+    if (!policy) return { ...result, previousCopy: 'missing' };
+    const { savedOn } = policy;
+    if (!validDay(savedOn) || savedOn > today)
+      return { ...result, previousCopy: 'undated' };
+    const account = monthAccount(
+      { route, scope, today: savedOn },
+      entries,
+      before,
+    );
+    return {
+      previousReinvestedBps: allocate(account, policy).reinvestedBps,
+      previousCopy: savedOn < lastDay ? 'partial' : 'full',
+      previousSavedOn: savedOn,
+    };
+  } catch {
+    return result;
+  }
+}
+
+export function report(base, now = Date.now(), month = day(now).slice(0, 7)) {
   const dir = join(base, 'reinvestment');
   const accounts = Object.fromEntries(
     routes.map((route) => [route, hold(route, month, 'unlinked')]),
@@ -290,23 +392,26 @@ export function report(base, now = Date.now()) {
       accounts[route] = hold(route, month, 'stopped');
       continue;
     }
-    const current = entries.filter((e) => e.month === month);
-    const bankYen = total(current, (e) => e.bank),
-      directYen = total(current, (e) => e.direct);
-    const account = {
-      ...accounts[route],
-      scope,
-      confirmed: current.length,
-      bankYen,
-      directYen,
-      netYen: bankYen - directYen,
-      status: current.length ? 'conditions' : 'empty',
-    };
+    const account = monthAccount(
+      { ...accounts[route], scope, today: day(now) },
+      entries,
+      month,
+    );
+    account.status = account.confirmed ? 'conditions' : 'empty';
+    Object.assign(account, previousRatio(dir, account, entries));
     accounts[route] = account;
-    if (!current.length) continue;
+    if (!account.confirmed) continue;
     try {
       const policy = readInput(join(dir, route + '.json'));
-      if (policy) accounts[route] = allocate(account, policy);
+      if (!policy) continue;
+      const proposal = allocate(account, policy);
+      // paidOn is the day a payment was made, so it cannot be in the future.
+      requireMatch(
+        policy.committed.every(
+          ({ paidOn }) => !paidOn || paidOn <= account.today,
+        ),
+      );
+      accounts[route] = proposal;
     } catch {
       account.status = 'check-policy';
     }
@@ -322,9 +427,34 @@ const states = {
   conflict: '名義または入金明細が重複しています。照合が済むまで保留します。',
   empty: '当月の照合済み着金はありません。',
   conditions: '留保額・月上限・使える現金と事業候補の設定を待っています。',
-  'check-policy': '設定の対象月・名義・金額・候補を確認してください。',
+  'check-policy': '設定の対象月・名義・金額・支払いの分類・支払日・候補を確認してください。',
   review: '事業への再投資案です。支出前に本人の判断が必要です。',
 };
+const percent = (bps) => (bps / 100).toFixed(2) + '%';
+const copyNotes = {
+  missing: '前の月の控えがありません。前の月とは比べていません。',
+  undated:
+    '前の月の控えに、正しい保存日がありません。支払い済みか確かめられないため、比べていません。',
+  unreadable: '前の月の控えを読めません。前の月とは比べていません。',
+};
+function reinvestedLine({
+  reinvestedBps: now,
+  previousReinvestedBps: before,
+  previousCopy,
+  previousSavedOn,
+}) {
+  const show = (bps) => (bps === null ? '計算できません' : percent(bps));
+  return (
+    '再投資に使った割合 ' +
+    show(now) +
+    '　前の月' +
+    (previousCopy === 'partial'
+      ? '（' + previousSavedOn.slice(5).replace('-', '/') + ' 時点の控え）'
+      : '') +
+    ' ' +
+    show(before)
+  );
+}
 const yen = (n) => n.toLocaleString('ja-JP') + '円';
 export function render(result) {
   const when = new Date(result.asOf).toLocaleString('ja-JP', {
@@ -351,6 +481,8 @@ export function render(result) {
           ' ＝ ' +
           yen(a.netYen),
       );
+    lines.push(reinvestedLine(a));
+    if (copyNotes[a.previousCopy]) lines.push(copyNotes[a.previousCopy]);
     if (a.status !== 'review') continue;
     lines.push(
       '返金・調整 ' +
@@ -389,9 +521,35 @@ export function render(result) {
   return lines.join('\n') + '\n';
 }
 
+// Keep the month's conditions, with the day they were saved, for the next
+// month's comparison.
+function keepConditions(dir, { accounts, month }, savedOn) {
+  for (const { route, status } of Object.values(accounts)) {
+    if (status !== 'review') continue;
+    const policy = readInput(join(dir, route + '.json'));
+    if (policy?.month === month)
+      save(
+        join(dir, route + '-' + month + '.json'),
+        JSON.stringify({ ...policy, savedOn }, null, 2) + '\n',
+      );
+  }
+}
+
+// Only for a past month the owner names: refresh its copy, nothing else.
+export function refreshCopy(base, month, now = Date.now()) {
+  if (!validDay(month + '-01') || month >= day(now).slice(0, 7))
+    throw Error('--save の後には、過ぎた月を 2026-12 の形で書きます。');
+  const dir = privateDir(join(base, 'reinvestment'));
+  const result = report(base, now, month);
+  keepConditions(dir, result, day(now));
+  return result;
+}
+
 export function writeReport(base, now = Date.now()) {
   const dir = privateDir(join(base, 'reinvestment'));
   const result = report(base, now);
+  // Files of past months are never rewritten here.
+  keepConditions(dir, result, day(now));
   save(join(dir, 'latest.json'), JSON.stringify(result, null, 2) + '\n');
   save(join(dir, 'latest.txt'), render(result));
   return result;
@@ -402,11 +560,23 @@ if (import.meta.main) {
   const base = join(homedir(), 'Library', 'Application Support', 'Noah');
   const args = process.argv.slice(2);
   if (
-    args.length > 1 ||
+    args.length > (args[0] === '--save' ? 2 : 1) ||
     (args.length && !['--save', '--json'].includes(args[0]))
   )
-    throw Error('引数なしで確認、--json で内訳、--save で報告書を保存します。');
-  if (args[0] === '--save') writeReport(base);
+    throw Error(
+      '引数なしで確認、--json で内訳、--save で報告書を保存します。--save 2026-12 で過ぎた月の控えを更新します。',
+    );
+  if (args.length === 2) {
+    const { accounts } = refreshCopy(base, args[1]);
+    for (const { route, status } of Object.values(accounts))
+      process.stdout.write(
+        names[route] +
+          (status === 'review'
+            ? 'の控えを更新しました。'
+            : 'の控えは更新していません。' + states[status]) +
+          '\n',
+      );
+  } else if (args[0] === '--save') writeReport(base);
   else {
     const summary = report(base);
     process.stdout.write(

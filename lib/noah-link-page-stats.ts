@@ -65,7 +65,9 @@ export async function readNoahLinkStatsRows(db: Database, ownerHash: string, now
 type HitDependencies = {
   db: () => Database;
   /** 名前から、今の頁の持ち主（ハッシュ）と、数えてよい物の名前を返す。頁が無ければ null。 */
-  readPage: (handle: string) => Promise<{ ownerHash: string; countable: ReadonlySet<string> } | null>;
+  readPage: (handle: string) => Promise<{ owner?: string; ownerHash: string; countable: ReadonlySet<string> } | null>;
+  /** 開いた人の番号（サインインしていない人は null）。持ち主かどうかをその場で比べるだけで、残さない。無い時は `open` を数えない。 */
+  viewer?: (request: Request) => Promise<string | null>;
   now?: () => number;
 };
 
@@ -93,6 +95,8 @@ export function createNoahLinkPageHitApi(deps: HitDependencies) {
       const db = deps.db();
       if (!await withinMinuteLimit(db, page.ownerHash, 'noah-link:hit', NOAH_LINK_HITS_PER_MINUTE, now)) return noContent();
       await recordNoahLinkHit(db, page.ownerHash, item, now);
+      // 外から開かれたページの数（lib/noah-link-market.ts の NOAH_LINK_OPEN_ITEM）。持ち主が自分で開いた分は入れない。
+      if (item === 'view' && deps.viewer && await deps.viewer(request) !== page.owner) await recordNoahLinkHit(db, page.ownerHash, 'open', now);
       return noContent();
     } catch { return noContent(); }
   };

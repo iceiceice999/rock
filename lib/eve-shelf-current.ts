@@ -34,7 +34,7 @@ function load() {
 }
 
 /** その時刻に使う棚の台帳と、その中身の hash。使える台帳が無ければ null。 */
-export async function eveShelfCurrent(atMs: number): Promise<{ ledger: ShelfLedger; sha256: string; onDate: string } | null> {
+export async function eveShelfCurrent(atMs: number = Date.now()): Promise<{ ledger: ShelfLedger; sha256: string; onDate: string } | null> {
   const onDate = shelfDateJst(atMs);
   const ledger = pickShelfLedger(load().ledgers, onDate);
   if (!ledger) return null;

@@ -291,9 +291,9 @@ async function movePhase(width, height, name, mobile, audience) {
     await tap(spotX, spotY); await page.waitForTimeout(700);
     check('pressDuringWelcomeOpensBar', !(await sh("!s.querySelector('#tip').hidden")) && await barOpen(), JSON.stringify({ kind: await kind() }));
     await shot('1-welcome-press');
-    // 2. バーのいちばん上が「このページを開く」。
+    // 2. バーのいちばん上は入力欄と「言葉で頼む」（W-noah-eye-4）。操作の一覧の最初が「このページを開く」。
     const firstRows = await rows();
-    check('openRowFirst', firstRows?.[0]?.startsWith(W.open), JSON.stringify(firstRows));
+    check('openRowFirst', firstRows?.[1]?.startsWith(W.open), JSON.stringify(firstRows));
     check('stripFits', await stripFits());
     await escape();
     // 3. 1 回押す → 間を空けて（0.9 秒）もう一度押す → 詳細へ。帯はそのまま。住所は /eye/… のまま。
@@ -332,7 +332,7 @@ async function movePhase(width, height, name, mobile, audience) {
     const search = page.locator('header[data-public-navigation] [class*="_trigger_"]').filter({ visible: true }).first();
     if (await search.count()) {
       await pressEl(search);
-      check('searchUseRow', (await rows())?.[0]?.startsWith(W.use), JSON.stringify(await rows()));
+      check('searchUseRow', (await rows())?.[1]?.startsWith(W.use), JSON.stringify(await rows()));
       await pressEl(search, 900);
       check('searchSecondPressOpens', await page.evaluate(() => !!document.querySelector('[role="dialog"], dialog[open], input[type="search"]:not([hidden])')), 'no dialog');
       await shot('4-search'); await escape(); await escape();

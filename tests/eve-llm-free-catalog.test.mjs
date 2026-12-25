@@ -36,7 +36,7 @@ void test('pinned extract keeps attribution, distinct families and tier filters,
   assert.equal(catalog.source.providerCount, 89);
   assert.equal(catalog.providers.length, 80);
   assert.match(catalog.source.attribution, /@RitOnchain/);
-  assert.match(catalog.source.license, /creativecommons.org\/licenses\/by\/4.0/);
+  assert.equal(new URL(catalog.source.license).href, 'https://creativecommons.org/licenses/by/4.0/');
   assert.doesNotMatch(JSON.stringify(catalog.providers), /https?:|uncensor|abliterat|local-ollama|api_key/i);
   const all = compareFreeCatalog(catalog, null, { step, inputBytes: 4096 });
   assert.deepEqual([all.providerCount, all.routeCount, all.familyCount], [80, 401, 224]);
@@ -44,6 +44,15 @@ void test('pinned extract keeps attribution, distinct families and tier filters,
   for (const tier of ['permanent', 'renewable', 'trial']) {
     const result = compareFreeCatalog(catalog, null, { step, inputBytes: 4096, tier, noCard: true });
     assert.ok(result.routeCount > 0 && result.routes.every(r => r.tier === tier && !r.card));
+  }
+});
+
+void test('R-company-credits-03: every compared route has the seven columns and null means unconfirmed', () => {
+  const { routes } = compareFreeCatalog(catalog, null, { step, inputBytes: 4096 });
+  for (const r of routes) {
+    for (const key of ['provider', 'model', 'limit', 'until', 'card', 'page', 'confirmed']) assert.ok(r[key] !== undefined, key);
+    if (r.provider !== provider) assert.deepEqual([r.limit, r.until, r.page, r.confirmed], [null, null, null, null]);
+    else assert.ok(r.limit && r.page.startsWith('https://') && r.confirmed && r.until === null);
   }
 });
 

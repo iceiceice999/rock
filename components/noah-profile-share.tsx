@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import type { NoahProfileLink } from '@/lib/noah-profile-links';
 import { useNoahLocale } from './noah-locale';
 import dynamic from 'next/dynamic';
 import type { NoahLinkShareState } from './noah-link-page-editor';
@@ -12,7 +13,9 @@ const endpoint = '/api/noah/profile/share';
 // リンクのページの編集は、共有を始めた人が共有の設定を開いた時だけ読む（task 233）。
 const NoahLinkPageEditor = dynamic(() => import('./noah-link-page-editor'), { ssr: false });
 
-export default function NoahProfileShare({ ownerScope, profileRevision }: { ownerScope: string; profileRevision: number }) {
+export default function NoahProfileShare({ ownerScope, profileRevision, links, saveLinks }: {
+  ownerScope: string; profileRevision: number; links?: readonly NoahProfileLink[]; saveLinks?: (links: NoahProfileLink[]) => Promise<boolean>;
+}) {
   const { t } = useNoahLocale();
   const [status, setStatus] = useState<NoahLinkShareState | null>(null);
   const [editing, setEditing] = useState(false);
@@ -75,7 +78,7 @@ export default function NoahProfileShare({ ownerScope, profileRevision }: { owne
         {status.href && <button type="button" className={styles.profileAgentAction} disabled={busy} onClick={() => void update('unpublish')}>{t('公開を停止')}</button>}
       </div>}
       {!status && !error && <output>{t('読み込み中…')}</output>}
-      {status?.href && <NoahLinkPageEditor ownerScope={ownerScope} status={status} onChange={setStatus} />}
+      {status?.href && <NoahLinkPageEditor ownerScope={ownerScope} status={status} onChange={setStatus} links={links} saveLinks={saveLinks} />}
     </div>}
   </div>;
 }

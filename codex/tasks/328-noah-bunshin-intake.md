@@ -222,3 +222,46 @@ export type NoahBunshinDeps = {
 ## 終わりの記録
 
 `CHANGELOG.md` の先頭、`docs/products/noah.md` の「新しい記録」、`codex/tasks/00-index.md` の行に ✅ と PR 番号。PR 本文に、動かした命令・結果・残りを書く。本番の D1 へ当てるのは、main に入った後に AGENTS.md §6 の 4 つを満たした時だけ。
+
+## 2026-12-25｜モデルの 1 日の上限（W-noah-proxy-5）
+
+- 分身がモデルを呼ぶ回数に、全員で 1 日（UTC の日付）の上限を置く。数は `lib/noah-cloud-contract.ts` の `NOAH_BUNSHIN_CLOUD_LIMITS.dailyModelCalls`（50。候補）。無料の Agent の枠（全員で 1 日 60 件）とは別に数える。
+- 呼ぶ前に、`noah_bunshin_model_days`（0117）を 1 文で「枠があれば 1 増やす」。取れない時・表が無い時は、モデルを呼ばない。
+- 枠が無い日の材料は `pending` のままで、失敗の回数（`attempts`）に数えない。比べる相手がある言葉は `new` のまま残る。どちらも、枠が戻った後の tick で続ける。本人が種類を付けた言葉は、モデルを使わずに取り込む。
+- 未完了: 使うモデルは `NOAH_CLOUD_MODEL` を既定として使っている。Eve の役割表は本人の端末の会話にだけ保存され、サーバーから読む口が無い。役割表をアカウントに保存する口ができたら、`lib/noah-bunshin-server.ts` の `generator` をそこから読む形に直す。
+- 試験: `tests/noah-bunshin-budget.test.mjs`
+
+## 2026-12-25｜千人の時の取り込みの量（W-noah-proxy-4）
+
+- 1 回の合図で取る数を、待ちの半分（5〜50 に収める。候補）にする。`lib/noah-bunshin-intake.ts` の `bunshinTickSize`。`NOAH_BUNSHIN_LIMITS` は変えない。
+- 本人ごとに 1 件ずつ回す。最近順番が回った人は、その時刻に並び直すので、合図をまたいでも 1 人が列を占めない。
+- 取る時に、`noah_bunshin_source_claims`（0117）へ 3 分（候補）の印を 1 文で付ける。取れなかった材料は飛ばす。終わらなかった材料は印を外し、途中で切れた印は期限の後に取り直す。その場で取り込む短い材料も、同じ印を使う。
+- 合図の始めから 90 秒（候補）を過ぎたら、新しい材料を始めない。比べ直しは 150 秒（候補）まで。呼び出し側は 240 秒で切り、分身の後にも仕事が続くため。
+- 未完了: 1,000 人が 1 件ずつ渡すと、モデルが速くても 24 回の合図（24 分）かかる。「95% が 5 分以内」（候補）には、1 回に 190 件が要り、上限 50（候補）では届かない。モデルの 1 日の上限（上の節）が 50 回の間は、1 日に約 50 件で止まる。
+- 試験: `tests/noah-bunshin-intake.test.mjs`
+
+## 2026-12-25｜聞いた物の種類の欄（W-noah-proxy-2）
+
+- 聞いた物が人か Agent かの欄 `asker_kind`（`person`・`agent`）を、0117 の `noah_bunshin_question_askers` に置く。質問 1 つに 1 行。0099 はもう main にあって変えられず、`ALTER TABLE … ADD COLUMN` は 2 回流すと止まるので、別の表にした（仮の決め）。
+- 今は `person` だけを受ける。`ask` の `askerKind` が無い時は `person`。`agent` やほかの値は 400 で断り、何も書かない。
+- 試験: `tests/noah-bunshin-asker-kind.test.mjs`
+
+## 2026-12-25｜新しい言葉が続けて入る道（W-noah-proxy-8）
+
+- 道筋・新しさの数え方・保留は、`docs/services/noah-bunshin.md` の「新しい言葉が入る道」に書いた。
+- `statement.set` の `confirm` は、`confirmed_at` を入れない（R-noah-proxy-11）。入れると、古い書き出しの言葉が、押した日から新しい扱いになる。
+- `quotes_cipher` の中身を `{ quotes, wordsUntil }` にした。前の形（引用の配列）も読める。列と表は足していない。
+- 未完了: 自動でつなぐ形は、公式の口の有無をまだ確かめていないので、作っていない。
+- 試験: `tests/noah-bunshin-fresh-words.test.mjs`
+
+## 2026-12-25｜発言の辞書の写しと、まとめて確かめる所（W-noah-proxy-3、R-noah-proxy-10）
+
+- 形: 0099 の言葉の行に無い欄（番号・話し手・辞書での種類・読み・置き換えの関係）を、0117 の `noah_bunshin_statement_points` に、言葉の行の id につなげて置く。日付は `said_at`、原文は `text_cipher`。読みは `reading_cipher`（`aad` は `reading:<言葉の id>`）。`ALTER TABLE … ADD COLUMN` は 2 回流すと止まるので、別の表にした（仮の決め）。
+- `ingest` の論点の形: `kind: 'conversation'`・`madeAt`（ファイルを作った時刻）・`ids`（今の辞書から渡す番号の全部）・`points`（40 個まで）・`audience`・`consent`。`body` などの欄とは混ぜられない。話し手が `N` でない物・知らない欄がある物は 400。返事の `ingest.points` に、足した・直した・使わなくした・入らなかった数が入る。番号の無い、今までの形も受ける。
+- 番号は本人ごとに 1 つ。同じ番号を渡しても行は増えない。原文・種類・日付が変わった時は、前の行の文を消して `withdrawn` にし、新しい id の行へ番号をつなぎ替える（前の文を根拠にした返事を使い回さないため）。「私の言葉です」の印と見せる相手は引き継ぐ。
+- `ids` に無い番号は、文と読みを消して `withdrawn` にする。`madeAt` が前より古いファイルは 409。
+- 辞書から来た言葉は、`withdraw` を 409 で断る。`reject`（自分の言葉ではない）は、確かめた後でも受け、流し直しても戻さない。1 日 1 問で「もう違う」と答えた時は、文を消さず `superseded` にする。
+- 辞書の言葉どうしは、モデルで比べない。新旧は、辞書の「置き換える」が決める。ぶつかったままの論点は、道具が両方とも渡さない。辞書でない言葉とは、今までどおり比べる。
+- `statement.batch`: `confirm`・`reject` に `{ id, revision }` を並べる。受けるのは、`conversation` の材料で、ほかの人の行を捨てていない物の候補だけ。1 つでも合わなければ 409 で、何も書かない。新しさは戻さない（R-noah-proxy-11）。
+- `GET` の `candidates` に `reading` と `batch`（`{ conversation, day }`。まとめて押せない物は `null`）、`statements` に `dictionary` を足した。まとめて押せる候補は、30 件で切らずに全部返す。
+- 試験: `tests/noah-bunshin-points.test.mjs`・`tests/noah-bunshin-from-precedents.test.mjs`・`tests/noah-bunshin-ui.test.mjs`

@@ -118,3 +118,11 @@
 .lpFrame { display: block; width: 100%; height: 640px; border: 0; border-top: 1px solid var(--os-line); border-radius: 0 0 10px 10px; background: #fff; }
 .turnLine { display: block; margin-top: 4px; }
 .muted { color: var(--os-muted); font-size: .875rem; }
+
+/* みんなの困りごと（W-noah-data-commons-4・7）。案内は 1 件を 1 枚のカードにする。 */
+.eveLink { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; max-width: 100%; padding: .4rem 1rem; border: 1px solid var(--os-accent); border-radius: .7rem; background: var(--os-panel); color: var(--os-accent); font-size: .94rem; font-weight: 650; text-decoration: none; }
+.eveLink:hover { text-decoration: underline; text-underline-offset: 4px; }
+.shareExample .lineFacts > * { border-bottom: 0; }
+.datasets { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.dataset { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--os-line); border-radius: 10px; background: var(--os-panel); }
+.dataset .facts { margin: 4px 0 14px; }

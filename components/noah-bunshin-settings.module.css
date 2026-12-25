@@ -19,6 +19,10 @@
 .fields { display:grid; gap:10px; min-width:0; }
 .fields label:not(.check) { display:grid; gap:4px; min-width:0; }
 .check { display:flex; align-items:center; gap:8px; min-height:44px; }
+.batch { display:grid; min-width:0; max-height:360px; overflow-y:auto; }
+.batch .check { align-items:start; padding-block:8px; }
+.batch span { min-width:0; }
+.batch small { display:block; opacity:.8; }
 .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:start; }
 .panel :is(button, select, input, textarea) {
   box-sizing:border-box;

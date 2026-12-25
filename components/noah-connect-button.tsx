@@ -197,15 +197,15 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     </form> : <button ref={inline?.button} type="button" className={styles.primary} disabled={view.disabled} aria-busy={busy || undefined} onClick={() => press()}>{busy ? <NoahLoading compact label={t(view.label)} /> : t(view.label)}</button>;
   // 出す物が無い時（詳細の画面で、つながった後）は、区切りの線も出さない。
   if (!main && !notice && !note) return null;
-  return <div className={styles.connect} data-noah-inline-connect={inline ? '' : undefined}>
+  return <div data-eye-lock="connect" className={styles.connect} data-noah-inline-connect={inline ? '' : undefined}>
     {waiting && (inline ? <output>{t('接続しています…')}</output> :
       <div className={styles.connectionOverlay} data-noah-connection-loading="true"><NoahLoading variant="connection" label={t('接続しています…')} /></div>)}
     {main}
-    {onboarding && confirmation !== null && <fieldset id={confirmationId} className={overview.confirmation} data-noah-connect-confirmation>
+    {onboarding && confirmation !== null && <fieldset id={confirmationId} className={overview.confirmation} data-noah-connect-confirmation data-eye-lock="confirm">
       <legend>{t('接続を確認')}</legend>
-      {onboarding.host && <p>{t('送信先: {host}', { host: onboarding.host })}</p>}
-      <p>{t('依頼に入力した内容は、依頼を送るときに提供元へ送信されます。')}</p>
-      {!signedIn && <p>{t('接続にはNoahへのログインが必要です。')}</p>}
+      {onboarding.host && <p data-eye-lock="destination">{t('送信先: {host}', { host: onboarding.host })}</p>}
+      <p data-eye-lock="destination">{t('依頼に入力した内容は、依頼を送るときに提供元へ送信されます。')}</p>
+      {!signedIn && <p data-eye-lock="signin">{t('接続にはNoahへのログインが必要です。')}</p>}
       <div className={overview.confirmationActions}>
         <button ref={cancel} type="button" className={styles.secondary} onClick={dismissConfirmation} onKeyDown={(event) => { if (event.key === 'Escape') dismissConfirmation(); }}>{t('戻る')}</button>
         <button type="button" className={styles.primary} onClick={() => {

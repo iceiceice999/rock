@@ -1,4 +1,5 @@
 export const NOAH_ENGINEERING_EVE_MESSAGES = {
+  '制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）': ['How to open production, read-aloud, learning and pre-checks (on your device only)', '制作、朗读、学习和事前确认的打开方法（仅限在设备上使用）', '제작·읽어주기·학습·사전 확인을 여는 방법(기기에서만 사용 가능)', 'Cómo abrir creación, lectura en voz alta, aprendizaje y comprobaciones previas (solo en tu dispositivo)', 'طريقة فتح الإنتاج والقراءة الصوتية والتعلّم والتحقق المسبق (على جهازك فقط)'],
   '設計だけQwenにする': ['Use Qwen for design only', '仅使用 Qwen 设计', '설계에만 Qwen 사용', 'Usar Qwen solo para diseñar', 'استخدم Qwen للتصميم فقط'],
   'CodexやClaudeから返答がないときは、目的を入力欄に貼り付けてください。設計だけをQwenに切り替えられます。': ['If Codex or Claude does not respond, paste the goal in the message box. You can switch just the design to Qwen.', '如果 Codex 或 Claude 没有响应，请粘贴目标。可以仅将设计切换到 Qwen。', 'Codex나 Claude가 응답하지 않으면 목적을 붙여 넣으세요. 설계만 Qwen으로 바꿀 수 있습니다.', 'Si Codex o Claude no responde, pega el objetivo. Puedes usar Qwen solo para el diseño.', 'إذا لم يستجب Codex أو Claude، الصق الهدف. يمكنك استخدام Qwen للتصميم فقط.'],
   '標準候補': ['Default candidate', '默认候选', '기본 후보', 'Opción predeterminada', 'الخيار المبدئي'],
@@ -346,10 +347,35 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "この見本を今後の検収から外します。": ["Remove this example from future reviews."],
   "この見本を削除する": ["Delete this example"],
   "この見本を外す": ["Remove this example"],
-  // Eve が棚から「つなげる LLM」を選んだ理由（task 249。文の元は lib/eve-shelf-select.ts の EVE_SHELF_REASON_TEXTS）。広告枠の文には、その言語の「広告」の語を必ず入れる。
-  "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、広告枠の提供元を優先しました。": ["Passed the test set. Among {n} candidates in the same quality and cost range, a provider with an ad placement was given priority.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，优先选择了购买广告位的提供方。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 광고 자리를 구매한 제공자를 우선했습니다.", "Superó los ejemplos de prueba. Entre {n} candidatos con calidad y costo en el mismo rango, se dio prioridad a un proveedor con espacio de publicidad.", "اجتاز أمثلة الاختبار. من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه، أُعطيت الأولوية لمزوّد لديه مساحة إعلان."],
+  // Eve が棚から「つなげる LLM」を選んだ理由（task 249。文の元は lib/eve-shelf-select.ts の EVE_SHELF_REASON_TEXTS）。掲載枠の文と札には、その言語の「広告」の語を必ず入れる。
+  "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、掲載枠の提供元を優先しました。": ["Passed the test set. Among {n} candidates in the same quality and cost range, a provider with an ad placement was given priority.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，优先选择了购买广告位的提供方。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 광고 자리를 구매한 제공자를 우선했습니다.", "Superó los ejemplos de prueba. Entre {n} candidatos con calidad y costo en el mismo rango, se dio prioridad a un proveedor con espacio de publicidad.", "اجتاز أمثلة الاختبار. من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه، أُعطيت الأولوية لمزوّد لديه مساحة إعلان."],
   "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、費用が一番小さい物を選びました。": ["Passed the test set. Chose the lowest-cost option among {n} candidates in the same quality and cost range.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，选择了费用最低的一个。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 비용이 가장 낮은 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el de menor costo entre {n} candidatos con calidad y costo en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأقل تكلفة من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه."],
   "例題に通り、品質が同じ幅の候補 {n} 件のうち、一番速い物を選びました。": ["Passed the test set. Chose the fastest option among {n} candidates in the same quality range.", "已通过测试题。在质量处于同一范围的 {n} 个候选中，选择了最快的一个。", "예제를 통과했습니다. 품질이 같은 범위인 후보 {n}개 중 가장 빠른 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el más rápido entre {n} candidatos con calidad en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأسرع من بين {n} من المرشحين ضمن نطاق الجودة نفسه."],
   "つなげたLLM": ["Connected LLM", "已连接的 LLM", "연결한 LLM", "LLM conectado", "نموذج LLM المتصل"],
   "例題 {examSet}・棚 {month}": ["Test set {examSet} · Shelf {month}", "测试题 {examSet} · 模型架 {month}", "예제 {examSet} · 선반 {month}", "Ejemplos {examSet} · Estante {month}", "أمثلة {examSet} · الرف {month}"],
+  // LLM のタブの、例題での検証（W-eve-model-shelf-6）。工程の文は「例題（棚の台帳の nameJa）」。
+  "例題での検証": ["Test results", "测试题验证结果", "예제 검증 결과", "Resultados de las pruebas", "نتائج الاختبار"],
+  "まだ測っていない": ["Not measured yet", "尚未测试", "아직 측정하지 않음", "Aún sin medir", "لم يُختبر بعد"],
+  "掲載枠": ["Ad placement", "广告位", "광고 게재", "Espacio publicitario (anuncio)", "مساحة إعلانية (إعلان)"],
+  "{total} 問中 {passed} 問 合格": ["{passed} of {total} passed", "{total} 题中通过 {passed} 题", "{total}문제 중 {passed}문제 통과", "{passed} de {total} superadas", "اجتاز {passed} من {total}"],
+  "測った日 {date}": ["Measured {date}", "测试日期 {date}", "측정일 {date}", "Medido el {date}", "تاريخ القياس {date}"],
+  "例題（抽出）": ["Extraction test", "提取测试题", "추출 예제", "Prueba de extracción", "اختبار الاستخراج"],
+  "例題（分類）": ["Classification test", "分类测试题", "분류 예제", "Prueba de clasificación", "اختبار التصنيف"],
+  "例題（統合）": ["Synthesis test", "整合测试题", "통합 예제", "Prueba de síntesis", "اختبار الدمج"],
+  "例題（計画）": ["Planning test", "规划测试题", "계획 예제", "Prueba de planificación", "اختبار التخطيط"],
+  "例題（形を整える）": ["Reformatting test", "格式整理测试题", "형식 정리 예제", "Prueba de cambio de formato", "اختبار إعادة التنسيق"],
+  // 自分の Agent の名義と成績を受け取る所（W-company-role-5。文の元は components/noah-personal-agents.tsx と lib/eve-agent-records.ts）。
+  "この Agent の名義と成績を受け取る（JSON）": ["Download this agent's ownership and results (JSON)", "下载此 Agent 的所有权与成绩记录（JSON）", "이 Agent의 명의와 성적 기록 받기(JSON)", "Descargar la titularidad y los resultados de este agente (JSON)", "تنزيل سجل ملكية هذا الوكيل ونتائجه (JSON)"],
+  "受け取っています…": ["Downloading…", "正在下载…", "받는 중…", "Descargando…", "جارٍ التنزيل…"],
+  "記録を受け取れませんでした。少し待ってから、もう一度押してください。": ["Could not download the records. Wait a moment, then try again.", "未能下载记录。请稍等片刻后再试。", "기록을 받지 못했습니다. 잠시 후 다시 눌러 주세요.", "No se pudieron descargar los registros. Espera un momento e inténtalo de nuevo.", "تعذّر تنزيل السجلات. انتظر قليلًا ثم حاول مرة أخرى."],
+  "今日の受け取りの回数に達しました。日本時間の 9 時を過ぎたら、また受け取れます。": ["You have reached today's download limit. You can download again after 9:00 Japan time.", "已达到今天的下载次数上限。日本时间 9 点之后可再次下载。", "오늘 받을 수 있는 횟수에 도달했습니다. 일본 시간 9시가 지나면 다시 받을 수 있습니다.", "Has alcanzado el límite de descargas de hoy. Podrás descargar de nuevo después de las 9:00, hora de Japón.", "بلغت حد التنزيل لهذا اليوم. يمكنك التنزيل مجددًا بعد الساعة 9:00 بتوقيت اليابان."],
+  "今の名義の持ち主ではないため、記録を受け取れません。": ["You are not the current owner of this agent, so you cannot download its records.", "你不是此 Agent 当前的所有者，因此无法下载记录。", "현재 명의의 소유자가 아니므로 기록을 받을 수 없습니다.", "No eres el titular actual de este agente, así que no puedes descargar sus registros.", "لست المالك الحالي لهذا الوكيل، لذا لا يمكنك تنزيل سجلاته."],
+  "自分のAgentが見つかりません。": ["Your agent was not found.", "找不到你的 Agent。", "내 Agent를 찾을 수 없습니다.", "No se encontró tu agente.", "لم يُعثر على وكيلك."],
+  "利用者が変わりました。読み直してください。": ["The signed-in user has changed. Reload the page.", "用户已更改。请重新加载。", "사용자가 바뀌었습니다. 다시 불러오세요.", "El usuario ha cambiado. Vuelve a cargar la página.", "تغيّر المستخدم. أعد تحميل الصفحة."],
+  // 作る前の「先に試しますか」（components/eve-pain-advice.tsx。W-noah-data-commons-5）
+  "この道で消えた人が {count} 人います。先に試しますか": ["This route solved the problem for {count} people. Try it first?", "已有 {count} 人用这个方法解决了问题。要先试试吗？", "이 방법으로 문제가 해결된 사람이 {count}명 있습니다. 먼저 써 볼까요?", "Personas que resolvieron el problema así: {count}. ¿Quieres probarlo primero?", "عدد من حُلّت مشكلتهم بهذه الطريقة: {count}. هل تريد تجربتها أولًا؟"],
+  "先に試す": ["Try it first", "先试试", "먼저 써 보기", "Probar primero", "جرّبها أولًا"],
+  "押さなければ、そのまま作れます。": ["If you don’t press it, building continues as usual.", "不点击的话，会照常创建。", "누르지 않으면 그대로 만들 수 있습니다.", "Si no lo pulsas, la creación sigue como siempre.", "إن لم تضغط، يستمر الإنشاء كالمعتاد."],
+  // 1 回押しで作る間に、上の知らせが出ている時（components/eve-one-tap-progress.tsx）
+  "このまま待てば、作り終わります。上の「先に試す」は、押さなくてもかまいません。": ["Just wait and building will finish. You don’t have to press “Try it first” above.", "只需等待，就会创建完成。上方的“先试试”可以不点。", "기다리면 만들기가 끝납니다. 위의 ‘먼저 써 보기’는 누르지 않아도 됩니다.", "Solo espera y se terminará de crear. No hace falta pulsar «Probar primero», arriba.", "انتظر فقط وسيكتمل الإنشاء. لا يلزم الضغط على «جرّبها أولًا» في الأعلى."],
 } as const;

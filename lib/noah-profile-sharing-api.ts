@@ -5,6 +5,7 @@ import type { createNoahProfileSharing } from './noah-profile-sharing.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { NOAH_LINK_PAGE_DEFAULTS, NOAH_LINK_PINNED_LIMIT, noahLinkPageSettings, parseNoahLinkHandle } from './noah-link-page.ts';
 import type { NoahLinkStats } from './noah-link-page-view.ts';
+import type { NoahLinkAgents } from './noah-link-agents.ts';
 
 type Dependencies = {
   authenticate: (request: Request) => Promise<string>;
@@ -16,6 +17,10 @@ type Dependencies = {
   findPublishedAgent?: (packageKey: string) => Promise<{ packageKey: string; name: string } | null>;
   /** リンクのページの数（今日・7 日・30 日）。表がまだ無い時は null（画面は「準備中」と出す）。 */
   readStats?: (owner: string, handle: string | undefined) => Promise<NoahLinkStats | null>;
+  /** 編集に出す Agent（自分の掲載中の物と、ページに Agent が 0 の時の候補）。pinned は、足した Agent の packageKey。 */
+  readAgents?: (owner: string, pinned: readonly string[]) => Promise<NoahLinkAgents>;
+  /** 初めて名前を決めて、ページができた後に呼ぶ。失敗しても、名前の保存は成功のまま。 */
+  pageMade?: (owner: string) => Promise<void>;
 };
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: {
@@ -60,6 +65,7 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
         }
         const status = await deps.sharing.status(owner);
         if (query.get('stats') === '1') return json({ stats: deps.readStats ? await deps.readStats(owner, status.handle) : null, ownerScope });
+        if (query.get('agents') === '1') return json({ agents: deps.readAgents ? await deps.readAgents(owner, status.page?.pinned ?? []) : null, ownerScope });
         return json({ ...await withPinned(status), ownerScope });
       }
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -76,7 +82,10 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
       if (body.action === 'unpublish') return json({ ...await withPinned(await deps.sharing.update(owner, revision, null)), ownerScope });
       if (body.action === 'handle') {
         if (typeof body.handle !== 'string') return json({ error: '共有設定を確認してください。' }, 400);
-        return json({ ...await withPinned(await deps.sharing.claimHandle(owner, revision, body.handle)), ownerScope });
+        const first = Boolean(deps.pageMade) && !(await deps.sharing.status(owner)).handle;
+        const claimed = await deps.sharing.claimHandle(owner, revision, body.handle);
+        if (first) await deps.pageMade?.(owner).catch(() => undefined);
+        return json({ ...await withPinned(claimed), ownerScope });
       }
       if (body.action === 'page') {
         // 画面が直すのは、ひとこと・順番・検索に出すか。足した Agent は「pin」で変える（ここでは今の物を残す）。

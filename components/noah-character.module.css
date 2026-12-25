@@ -1,5 +1,6 @@
 /* 係の顔（components/noah-character.tsx）。点の絵なので、動きは段で刻む（steps）。動きを減らす設定の時は、止める。 */
 .tile {
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;

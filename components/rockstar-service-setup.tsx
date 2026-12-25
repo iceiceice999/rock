@@ -269,8 +269,8 @@ export default function RockstarServiceSetup() {
                 <Link className="rock-button" href="/chat">
                   Eveに依頼する
                 </Link>
-                <Link className="rock-button" href="/noah/explore">
-                  Noahで最初のAgentを選ぶ
+                <Link className="rock-button" href="/noah#first-jobs">
+                  Noahで最初の1件を選ぶ
                 </Link>
               </nav>
             ) : null}

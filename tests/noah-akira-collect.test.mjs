@@ -18,7 +18,7 @@ const WHSEC = 'whsec_AkiraCollectFixture';
 /** 偽の決済会社。f.confirm で確定の結果、f.fee で実費、f.setup で登録の結果を決める。 */
 function fakeStripe() {
   const state = { creates: 0, refunds: [], customers: 0, confirm: 'succeeded', fee: 54, setup: { status: 'complete', customer: 'cus_1' }, intents: new Map(), sessions: new Map(), disputes: new Map(), seq: 0 };
-  const charge = (intent) => ({ id: `ch_${intent.id.slice(3)}`, amount_refunded: 0, disputed: false, balance_transaction: intent.fee === null ? null : { fee: intent.fee } });
+  const charge = (intent) => ({ id: `ch_${intent.id.slice(3)}`, amount_refunded: 0, disputed: false, balance_transaction: intent.fee === null ? null : { fee: intent.fee, currency: 'jpy' } });
   const view = (intent) => ({ ...intent, livemode: false, currency: 'jpy', latest_charge: intent.status === 'succeeded' ? charge(intent) : null });
   async function fetcher(url, init = {}) {
     const u = new URL(url);
@@ -339,7 +339,7 @@ void test('disputes hold shares, then return them on a win or refund and restric
     const statement = await p4(f);
     await collect.collectStatement(statement.id);
     const paymentRef = f.sql.prepare("SELECT provider_ref FROM noah_akira_collections WHERE state='succeeded'").get().provider_ref;
-    fake.state.disputes.set('dp_1', { id: 'dp_1', status: 'needs_response', amount: 1_493, payment_intent: fake.state.intents.get(paymentRef), balance_transactions: [{ fee: 1_500 }] });
+    fake.state.disputes.set('dp_1', { id: 'dp_1', status: 'needs_response', amount: 1_493, payment_intent: fake.state.intents.get(paymentRef), balance_transactions: [{ fee: 1_500, currency: 'jpy' }] });
     await collect.handleEvent({ type: 'charge.dispute.created', livemode: false, data: { object: { id: 'dp_1' } } });
     const held = f.balances();
     assert.equal(held[`hold:dispute:${statement.id}`], 0, '集金の額は決済会社が引き、残りの相殺は 0');

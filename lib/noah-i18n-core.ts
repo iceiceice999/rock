@@ -38,6 +38,7 @@ export function noahTranslateWith(
       [/^([\d,]+) 人が利用$/, '{count} 人が利用', 'count'],
       [/^相手のサーバー（(.+)）$/, '相手のサーバー（{host}）', 'host'],
       [/^最後に確かめた日 (.+)$/, '最後に確かめた日 {date}', 'date'],
+      [/^この端末で同時に動かせるのは (\d+) 個までです。止めるか、順番を待ちます$/, 'この端末で同時に動かせるのは {limit} 個までです。止めるか、順番を待ちます', 'limit'],
     ];
     for (const [pattern, key, field] of patterns) {
       const match = source.match(pattern);

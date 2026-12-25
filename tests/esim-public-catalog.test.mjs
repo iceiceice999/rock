@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createEsimPublicCatalog, readEsimPublicCatalog } from '../lib/esim-public-catalog.ts';
 import { parseEsimServerPlanCatalog } from '../lib/esim-plan-catalog.ts';
 import { createSkyToolPackageDraft, skyToolPackageKey, skyToolPackageSha256 } from '../lib/sky-tool-package.ts';
+import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
+import { NOAH_ESIM_MESSAGES } from '../lib/noah-i18n-esim.ts';
+import { renderEsimComponent } from './fixtures/noah/esim-markup.mjs';
 
 const starterPackage = createSkyToolPackageDraft({
   sourceKind: 'github', sourceUrl: 'https://github.com/example/offline-guide',
@@ -116,5 +119,53 @@ void test('unreviewed, expired, or manifest-altered starter packages are never s
     assert.deepEqual(result?.plans[0].starterAgentPack.packages, [{
       packageKey: starterPackageKey, name: null, summary: null, reviewState: 'unavailable',
     }]);
+  }
+});
+
+const UNLIMITED = /無制限|使い放題|unlimited|无限|無限|不限|무제한|ilimitad|sin límite|غير محدود|بلا حدود/iu;
+const renderCatalog = async (locale, dataAllowance, props = {}) => renderEsimComponent('components/esim-catalog.tsx', {
+  locale,
+  props: {
+    initialError: false,
+    initialCatalog: await createEsimPublicCatalog(
+      JSON.stringify({ version: 'public-v1', plans: [{ ...customerTerms, dataAllowance }] }), serverCatalog),
+    ...props,
+  },
+});
+
+void test('an unlimited plan says to read the terms, links to them, and never says unlimited in any language', async () => {
+  for (const [key, translations] of Object.entries(NOAH_ESIM_MESSAGES))
+    for (const text of [key, ...translations]) assert.doesNotMatch(text, UNLIMITED);
+  for (const locale of NOAH_LOCALES) {
+    const html = await renderCatalog(locale, { kind: 'unlimited' });
+    assert.doesNotMatch(html, UNLIMITED, locale);
+    assert.ok(html.includes(noahTranslate(locale, 'データ量は、提供条件を読んでください')), locale);
+    const link = html.match(/<a href="#conditions"[^>]*>([^<]+)<\/a>/u);
+    assert.equal(link?.[1], noahTranslate(locale, '提供条件を読む'), locale);
+    assert.match(html, /<section id="conditions"/u);
+  }
+  assert.match(await renderCatalog('ja', { kind: 'fixed', amountMb: 1024 }), /1,024 MB/u);
+});
+
+void test('cancel any time appears with its button and its screen, in every language, or not at all', async () => {
+  const fixed = { kind: 'fixed', amountMb: 1024 };
+  for (const locale of NOAH_LOCALES) {
+    const sentence = noahTranslate(locale, 'いつでも解約できます');
+    if (locale !== 'ja') assert.notEqual(sentence, 'いつでも解約できます', locale);
+    const open = await renderCatalog(locale, fixed, { cancellation: true });
+    assert.ok(open.includes(sentence), locale);
+    assert.match(open, /<a href="#esim-cancel"/u);
+    assert.match(open, /<section id="esim-cancel"/u);
+    const closed = await renderCatalog(locale, fixed);
+    assert.equal(closed.includes(sentence), false, locale);
+    assert.doesNotMatch(closed, /esim-cancel/u);
+
+    const storefront = (available) => renderEsimComponent('components/noah-storefront.tsx', {
+      locale, available, props: { cards: [], params: {} },
+    });
+    const offer = await storefront(true);
+    assert.ok(offer.includes(sentence), locale);
+    assert.match(offer, /<a href="\/noah\/esim#esim-cancel"/u);
+    assert.equal((await storefront(false)).includes(sentence), false, locale);
   }
 });

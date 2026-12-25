@@ -1,6 +1,7 @@
 /**
  * 任せ方（作業票 298・設計書 docs/noah/memo-20261214-design.md の 6 章・サービス定義 docs/services/noah-trust.md）。通信しない決まりだけ。
  * Agent が本人の代わりに何かをする時、その「種類」ごとに、本人が段（たずねる・知らせる・任せる）を決める。
+ * 本人がまだ選んでいない種類（設定の行が無い）の「知らせる」は、1 件ごとに鳴らさず、1 日 1 回のまとめに入れる（R-noah-trust-notify-08）。
  * noahTrustDecide は、本人の段・種類の床・接続ごとの任せる範囲・上限額のうち、いちばん厳しい段を返す。
  * 任せ方は、門（Dove の設計書 docs/noah/dove-and-registration-20261214.md の 6.2）が委任状（同 6.3）を見た後に読む本人の好み。
  * 委任状の無い動きを通す力は持たない（設計書 2 章 K6）。
@@ -25,7 +26,7 @@ export type NoahTrustCategoryRule = {
   example: string;
   /** 本人が何も決めていない時の段。 */
   defaultLevel: NoahTrustLevel;
-  /** それより下げられない段。null は床なし。 */
+  /** 記録の床。tell の種類は、本人が「任せる」を選んでも、記録の行を必ず 1 つ残す（鳴らすかどうかは別）。null は床なし。 */
   floor: NoahTrustLevel | null;
   /** 真なら、「任せる」は 1 回の上限額がある時だけ選べる（money_out）。 */
   trustNeedsCap: boolean;
@@ -41,7 +42,7 @@ export const NOAH_TRUST_CATEGORIES: readonly NoahTrustCategoryRule[] = [
   { category: 'identity', label: '身分証・本人確認の書類を出す', example: '身分証の画像の提出', defaultLevel: 'tell', floor: 'tell', trustNeedsCap: false },
   { category: 'personal', label: '名前・住所・電話・メールを出す', example: '会員登録の欄', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
   { category: 'signup', label: '新しいサービスに登録する・規約に同意する', example: '仕事のサイトへの登録', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
-  { category: 'send', label: '応募・返信・納品を送る', example: '案件への応募', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
+  { category: 'send', label: '応募・返信・納品を送る', example: '案件への応募', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
   { category: 'publish', label: '人に見える所へ出す', example: '記事・投稿・出品', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
   { category: 'work', label: '下ごしらえ', example: '調べる・下書き・加工', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
 ];
@@ -51,8 +52,19 @@ export const NOAH_TRUST_LEVEL_LABELS = { ask: 'たずねる', tell: '知らせ�
 
 /** 待ちの期限（候補。設計書 6.3）。許可も、この期限の後には使えない。 */
 export const NOAH_TRUST_WAIT_MS = 24 * 60 * 60 * 1000;
-/** 1 日に送る「知らせる」の push の上限（設計書 6.5）。超えた分は、次の日に「ほか n 件」を 1 回。 */
+/** 1 日に、1 件ごとに鳴らす「知らせる」（本人が選んだ種類だけ）の上限（設計書 6.5。候補）。超えた分は、次の日のまとめに入れる。 */
 export const NOAH_TRUST_TELL_PUSHES_PER_DAY = 20;
+/** 1 人が同時に持てる、許可の待ちの数（候補）。超えたら、新しい動きを止めて知らせる。 */
+export const NOAH_TRUST_WAITING_MAX = 50;
+/** 知らせの前に止まった行を、鳴らし直す範囲（候補）と、1 回の合図で進める数（候補）。 */
+export const NOAH_TRUST_RERING_AFTER_MS = 60_000;
+export const NOAH_TRUST_RERING_UNTIL_MS = 24 * 60 * 60 * 1000;
+export const NOAH_TRUST_TICK_ROWS = 50;
+/** 送り先に断られた（5xx・429）知らせを、次に試すまでの間（候補。寄港日の知らせと同じ）。 */
+export const NOAH_TRUST_PUSH_GAP_MS = 10 * 60_000;
+/** 段を軽くした事の記録に使う、仕組みの名前と送り先の名前。 */
+export const NOAH_TRUST_SETTING_SOURCE = 'noah-trust';
+export const NOAH_TRUST_SETTING_TARGET = '任せ方の変更';
 /** GET の recent の件数。 */
 export const NOAH_TRUST_RECENT = 20;
 /** 1 回の上限額の上限（最小単位。円なら 1,000 万円）。 */
@@ -80,13 +92,27 @@ export function noahTrustRule(category: NoahTrustCategory): NoahTrustCategoryRul
 
 /**
  * その段を、その種類に保存してよいか（設計書 6.1・6.4）。よい時は null、だめな時は理由の文（日本語が元）。
- * 床より低い段はだめ。ただし money_out の「任せる」は、1 回の上限額がある時だけよい（決め方では床が効くので、知らせは必ず届く）。
+ * money_out の「任せる」は、1 回の上限額がある時だけよい。記録の床がある種類の「任せる」は、noahTrustStored の形で保存する。
  */
 export function noahTrustLevelProblem(category: NoahTrustCategory, level: NoahTrustLevel, capMinor: number | null): string | null {
-  const rule = noahTrustRule(category);
-  if (rule.trustNeedsCap && level === 'trust') return capMinor === null ? '任せる時は、1 回の上限額を決めてください。' : null;
-  if (rule.floor && RANK[level] < RANK[rule.floor]) return 'この種類は「知らせる」より下げられません。';
-  return null;
+  return noahTrustRule(category).trustNeedsCap && level === 'trust' && capMinor === null ? '任せる時は、1 回の上限額を決めてください。' : null;
+}
+
+/** 本人が選んだ段を、表の形にする。記録の床がある種類の「任せる」は、「知らせる」と「鳴らさない」（quiet）の組（行は必ず残る）。 */
+export function noahTrustStored(category: NoahTrustCategory, level: NoahTrustLevel): { level: NoahTrustLevel; quiet: boolean } {
+  return noahTrustRule(category).floor && level === 'trust' ? { level: 'tell', quiet: true } : { level, quiet: false };
+}
+/** 表の形を、本人が選んだ段に戻す。 */
+export const noahTrustChosen = (stored: { level: NoahTrustLevel; quiet: boolean }): NoahTrustLevel => (stored.quiet ? 'trust' : stored.level);
+
+/**
+ * 記録の床がある種類（口座・身分証・支払い）の守りを、軽くしたか。軽くした時は、本人に必ず 1 回知らせる（乗っ取った人が、静かに下げるのを防ぐ）。
+ * 段が下がった時と、支払いで、聞かずに進む額が増えた時（上限額を上げた・外した）。
+ */
+export function noahTrustEased(category: NoahTrustCategory, before: { level: NoahTrustLevel; capMinor: number | null }, after: { level: NoahTrustLevel; capMinor: number | null }): boolean {
+  if (!noahTrustRule(category).floor) return false;
+  if (RANK[after.level] < RANK[before.level]) return true;
+  return after.level !== 'ask' && before.level !== 'ask' && (after.capMinor ?? Infinity) > (before.capMinor ?? Infinity);
 }
 
 /** 上限額の欄の確かめ。money_out だけが持てる。ほかは null だけ。 */
@@ -97,15 +123,9 @@ export function noahTrustCapProblem(category: NoahTrustCategory, capMinor: unkno
   return null;
 }
 
-/** 画面の 3 つの段のうち、押せない段と理由（設計書 6.6）。 */
-export function noahTrustDisabledLevels(category: NoahTrustCategory): Partial<Record<NoahTrustLevel, string>> {
-  const rule = noahTrustRule(category);
-  const out: Partial<Record<NoahTrustLevel, string>> = {};
-  for (const level of NOAH_TRUST_LEVELS) {
-    if (rule.trustNeedsCap && level === 'trust') continue;
-    if (rule.floor && RANK[level] < RANK[rule.floor]) out[level] = 'この種類は「知らせる」より下げられません。';
-  }
-  return out;
+/** 画面の 3 つの段のうち、押せない段と理由（設計書 6.6）。今は、どの種類でも 3 つとも選べる（R-noah-trust-notify-03）。 */
+export function noahTrustDisabledLevels(_category: NoahTrustCategory): Partial<Record<NoahTrustLevel, string>> {
+  return {};
 }
 
 export type NoahTrustDecideInput = {
@@ -193,12 +213,15 @@ export function noahTrustItems(value: unknown): string[] | null {
 export function noahTrustNoticeText(category: NoahTrustCategory, target: string): string {
   return `${noahTrustRule(category).label}: ${target}`;
 }
-/** その日の「ほか n 件」の文。 */
+/** 1 日のまとめの数（1 件ごとに鳴らさなかった物の合計）の文。 */
 export const noahTrustMoreText = (n: number) => `ほか ${n} 件`;
 
 /** push の source（記録に残る名前）。行の id と日付と数だけで、値は入らない。 */
 export const noahTrustPushSource = (requestId: string) => `noah-trust:${requestId}`;
-export const noahTrustMoreSource = (day: string, n: number) => `noah-trust:more:${day}:${n}`;
+/** 待ちが上限に当たって、新しい動きを止めた知らせ（1 日 1 回）。 */
+export const noahTrustFullSource = (day: string) => `noah-trust:full:${day}`;
+/** 1 日のまとめ。数は入れない（数が変わっても、push の側が同じ 1 通と見分けて、2 回鳴らさない）。 */
+export const noahTrustMoreSource = (day: string) => `noah-trust:more:${day}`;
 /** UTC の日（YYYY-MM-DD）と、その日の始まり。 */
 export const noahTrustDay = (at: number) => new Date(at).toISOString().slice(0, 10);
 export const noahTrustDayStart = (at: number) => Date.UTC(new Date(at).getUTCFullYear(), new Date(at).getUTCMonth(), new Date(at).getUTCDate());

@@ -280,3 +280,171 @@ await test('a pinned managed desktop survives polling and confirms the same remo
     null,
   );
 });
+
+await test('the SIM binding verifier refuses expired, foreign and unbound lines, and an outage never passes', async (t) => {
+  const { readFileSync } = await import('node:fs');
+  const { build } = await import('esbuild');
+  const { exportSPKI, generateKeyPair, SignJWT } = await import('jose');
+  const { handleSimProof, simLineVerifier } =
+    await import('../lib/sim-proof-http.ts');
+  const { outputFiles } = await build({
+    entryPoints: ['services/noah-test-runtime/src/cloud-entry.mjs'],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'browser',
+    plugins: [
+      {
+        name: 'workers-stub',
+        setup(b) {
+          b.onResolve({ filter: /^cloudflare:workers$/ }, () => ({
+            path: 'workers',
+            namespace: 'stub',
+          }));
+          b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
+            contents:
+              'export class WorkerEntrypoint {} export class DurableObject {}',
+          }));
+        },
+      },
+    ],
+  });
+  const { default: entry } = await import(
+    'data:text/javascript;base64,' +
+      Buffer.from(outputFiles[0].contents).toString('base64')
+  );
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: 'export default { fetch() { return new Response("fixture") } }',
+      compatibilityDate: '2026-10-01',
+      d1Databases: ['DB'],
+    }),
+  );
+  t.after(() => mf.dispose());
+  const DB = await mf.getD1Database('DB');
+  const migration = readFileSync(
+    new URL('../drizzle/0056_sim_bindings.sql', import.meta.url),
+    'utf8',
+  );
+  for (const sql of migration.split('--> statement-breakpoint'))
+    await DB.prepare(sql).run();
+  const key = await generateKeyPair('RS256', { extractable: true });
+  const config = {
+    DB,
+    SIM_PROOF_HASH_SECRET: 'synthetic-line-verifier-secret-32',
+    SIM_PROOF_PUBLIC_KEYS_JSON: JSON.stringify({
+      fixture: await exportSPKI(key.publicKey),
+    }),
+  };
+  const seconds = Math.floor(Date.now() / 1000);
+  const proof = (imsi, exp = seconds + 120) =>
+    new SignJWT({
+      iss: 'https://soracom.io',
+      aud: 'soracom-endorse-audience',
+      sub: 'soracom-endorse',
+      iat: seconds - 10,
+      exp,
+      'soracom-endorse-claim': { imsi, imei: '004400000000301' },
+    })
+      .setProtectedHeader({ alg: 'RS256', kid: 'fixture' })
+      .sign(key.privateKey);
+  const bound = await proof('001010000000301');
+  const bind = await handleSimProof(
+    new Request('https://line.invalid/api/devices/sim-proof', {
+      method: 'POST',
+      headers: {
+        origin: 'https://line.invalid',
+        'oai-authenticated-user-id': 'owner-1',
+      },
+      body: JSON.stringify({ token: bound }),
+    }),
+    'bind',
+    config,
+  );
+  assert.equal(bind.status, 200);
+  const started = [];
+  const JOBS = {
+    idFromName: (name) => name,
+    get: () => ({
+      fetch: async (_url, options) => {
+        started.push(options.headers['X-Trial-Owner']);
+        return Response.json({});
+      },
+    }),
+  };
+  const open = (evidence, LINE = simLineVerifier(config), path = '/start', account = 'owner-1') =>
+    entry.fetch(
+      new Request('https://noah.test' + root + path, {
+        method: path === '/start' ? 'POST' : 'GET',
+        headers: {
+          'X-Noah-Account': account,
+          'X-Noah-Carrier-Proof': evidence,
+          ...(path === '/start'
+            ? { 'Content-Type': 'application/x-www-form-urlencoded' }
+            : { 'X-Noah-Order': 'order-one', 'X-Noah-Device': 'device-one' }),
+        },
+        ...(path === '/start' ? { body: 'agent=text-check' } : {}),
+      }),
+      { LINE, JOBS },
+    );
+  assert.equal((await open(bound)).status, 303);
+  assert.deepEqual(started, ['owner-1']);
+  for (const [name, evidence, account] of [
+    ['expired proof', await proof('001010000000301', seconds - 1)],
+    ['another SIM', await proof('001010000000302')],
+    ['no binding for this account', bound, 'owner-2'],
+  ]) {
+    const response = await open(evidence, undefined, '/start', account);
+    assert.equal(response.status, 403, name);
+    assert.equal(await response.text(), '回線を確認できません。', name);
+  }
+  // sim_bindings has no order or device, so metered work must stay refused.
+  assert.equal((await open(bound, undefined, '/metered')).status, 403);
+  const failing = {
+    prepare() {
+      throw Error('D1 unavailable');
+    },
+  };
+  for (const [name, line] of [
+    ['storage outage', simLineVerifier({ ...config, DB: failing })],
+    ['missing storage', simLineVerifier({ ...config, DB: undefined })],
+    [
+      'missing carrier keys',
+      simLineVerifier({ ...config, SIM_PROOF_PUBLIC_KEYS_JSON: undefined }),
+    ],
+    ['carrier 5xx', { fetch: async () => new Response(null, { status: 502 }) }],
+    ['carrier unreachable', { fetch: async () => { throw Error('down'); } }],
+    ['unreadable reply', { fetch: async () => new Response('not json') }],
+  ]) {
+    const response = await open(bound, line);
+    assert.equal(response.status, 503, name);
+    assert.equal(await response.text(), '回線を確かめられません。', name);
+    const page = await open(bound, line, '');
+    assert.equal(page.status, 503, name);
+    assert.match(await page.text(), /回線を確かめられません。/, name);
+  }
+  assert.equal((await open(bound, null)).status, 503);
+  assert.deepEqual(started, ['owner-1']);
+  // The verifier has no /permit answer, so it cannot start paid or background work.
+  assert.equal(
+    (
+      await simLineVerifier(config).fetch('https://line.invalid/permit', {
+        method: 'POST',
+        body: '{}',
+      })
+    ).status,
+    404,
+  );
+  // Not connected to the deployed Worker until the real-line record passes.
+  assert.doesNotMatch(
+    readFileSync(
+      new URL(
+        '../services/noah-test-runtime/wrangler.cloud-work.jsonc',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+    /"LINE"/,
+  );
+});
