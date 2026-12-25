@@ -4966,6 +4966,38 @@ export const noahBunshinChecks = sqliteTable('noah_bunshin_checks', {
   check('noah_bunshin_checks_rule_12', sql`(state = 'answered') = (answer IS NOT NULL)`),
 ]);
 
+// 分身の足し（取り込みの印・モデルの回数・仮の OK を開けた理由）。文は置かない。DDL は drizzle/0103_noah_bunshin_scale.sql。
+export const noahBunshinSourceClaims = sqliteTable('noah_bunshin_source_claims', {
+  sourceId: text('source_id').primaryKey().notNull(),
+  claimUntil: integer('claim_until').notNull(),
+  claimedAt: integer('claimed_at').notNull(),
+}, (t) => [
+  index('noah_bunshin_source_claims_until').on(t.claimUntil),
+  check('noah_bunshin_source_claims_rule_1', sql`length(source_id) = 36`),
+  check('noah_bunshin_source_claims_rule_2', sql`claim_until > 0`),
+]);
+
+export const noahBunshinModelDays = sqliteTable('noah_bunshin_model_days', {
+  day: text('day').primaryKey().notNull(),
+  calls: integer('calls').notNull().default(0),
+  updatedAt: integer('updated_at').notNull(),
+}, () => [
+  check('noah_bunshin_model_days_rule_1', sql`length(day) = 10`),
+  check('noah_bunshin_model_days_rule_2', sql`calls >= 0`),
+]);
+
+export const noahBunshinGateOpenings = sqliteTable('noah_bunshin_gate_openings', {
+  ownerId: text('owner_id').notNull(),
+  topic: text('topic').notNull(),
+  openedBy: text('opened_by').notNull(),
+  openedAt: integer('opened_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.topic] }),
+  check('noah_bunshin_gate_openings_rule_1', sql`length(owner_id) BETWEEN 1 AND 200`),
+  check('noah_bunshin_gate_openings_rule_2', sql`topic IN ('work', 'plan')`),
+  check('noah_bunshin_gate_openings_rule_3', sql`opened_by IN ('rate', 'owner_early')`),
+]);
+
 // 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0102_noah_income_evidence.sql。
 export const noahTeikibinEntryOrigins = sqliteTable('noah_teikibin_entry_origins', {
   entryId: text('entry_id').primaryKey().notNull().references(() => noahTeikibinEntries.id),
