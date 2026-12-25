@@ -9,6 +9,8 @@ import { noahShelfOpenToPublic } from '@/lib/noah-shelf-server';
 import { NoahEraProvider } from '@/components/noah-era';
 import { noahEraFirstPaintScript } from '@/lib/noah-era';
 import { noahEraPaid, noahEraSplitOpen } from '@/lib/noah-era-server';
+import { EveOneTapProvider } from '@/components/eve-one-tap';
+import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
 import NoahStandingPump from '@/components/noah-standing-pump';
 import EyeGate from '@/components/eye-gate';
 import { noahEyePublishOpen } from '@/lib/noah-eye-server';
@@ -36,4 +38,4 @@ async function NoahEraRoot({ splitOpen, children }: { splitOpen: boolean; childr
 // Eye の門（作業票 304）も殻の外のすぐ隣。住所だけで決め、普通の住所（/noah・/noah/…・短い住所）では、何が保存されていても Eye を出さない。
 // Eye が動くのは /eye/<普通の住所>（書き換えでこの殻の中に来る）だけ。設定 NOAH_EYE_PUBLISH が開いている時だけ、印 <meta name="noah-eye-publish"> を置き、門が公開中の変更を 1 回読む（Eye の本体は読まない）。
 // 印は、非同期の部分（NoahEraRoot）より前の、いちばん先に置く（後から流れて来ると、門が読む時にまだ無い事がある）。
-export default function Layout({children}:{children:React.ReactNode}) {return <>{noahEyePublishOpen() ? <meta name="noah-eye-publish" content="on" /> : null}<style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahEraRoot splitOpen={noahEraSplitOpen()}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /><EyeGate /></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraRoot></>;}
+export default function Layout({children}:{children:React.ReactNode}) {return <>{noahEyePublishOpen() ? <meta name="noah-eye-publish" content="on" /> : null}<style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahEraRoot splitOpen={noahEraSplitOpen()}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><EveOneTapProvider value={eveOneTapConfig()}><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /><EyeGate /></EveOneTapProvider></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraRoot></>;}

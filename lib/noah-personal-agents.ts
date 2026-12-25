@@ -4,6 +4,7 @@ import { automationStore, type AutomationDb } from './noah-automation-store.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
+import { createEveOneTapQuota, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_FULL } from './eve-one-tap-quota.ts';
 import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -112,6 +113,9 @@ export function createNoahPersonalAgentsApi(deps: {
   shelf?: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
   /** 設定 NOAH_HANDS が開いているか（作業票 293）。閉じている時は、手を持つ設計を保存させない。 */
   handsOpen?: boolean;
+  /** 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP）が開いているか。閉じている時は、oneTap の求めを受け付けない。 */
+  oneTapOpen?: boolean;
+  now?: () => number;
 }) {
   return async (request: Request) => {
     try {
@@ -133,7 +137,7 @@ export function createNoahPersonalAgentsApi(deps: {
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 22000)));
-      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel','mcpAskId','runModel'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
+      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel','mcpAskId','runModel', ...(deps.oneTapOpen ? ['oneTap'] : [])].includes(k)) || (body.oneTap !== undefined && body.oneTap !== true)) throw new NoahAgentError('自分用に保存する設計を確認してください。');
       const plan = evePersonalPlan(body.plan);
       if (!plan || (plan.hands && !deps.handsOpen)) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
       const runModel = body.runModel;
@@ -150,14 +154,22 @@ export function createNoahPersonalAgentsApi(deps: {
       if (!record) {
         if (localModel && !deviceBuild) throw new NoahAgentError('指定した端末モデルでビルドできませんでした。', 409);
         await deps.authorizeBuild(owner);
-        const mcp = mcpId ? mcpBuildResult(await deps.readMcpAsk!(owner, mcpId), mcpId) : null;
-        if (mcpId && !mcp) throw new NoahAgentError('MCPの結果を確認できません。', 409);
-        if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
-        const build = mcp ?? deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
-        // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
-        const shelf = deps.shelf;
-        const pick = shelf && !runModel ? await Promise.resolve().then(() => shelf(plan, !!mcp || body.buildModel !== undefined)).catch(() => null) : null;
-        record = await store.create(owner, store.record(body.id, { ...plan, build, ...(runModel ? { model: runModel } : {}), ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
+        // 自動で作る時だけ、本人ごとに「同時に 1 つ・1 日 5 つ」を確かめる。同じ番号の Agent がもうある時は、ここへ来ない（数えない）。
+        const slot = body.oneTap ? await createEveOneTapQuota(deps.db, deps.now)(owner) : null;
+        if (slot && slot.state !== 'open') throw new NoahAgentError(slot.state === 'busy' ? EVE_ONE_TAP_BUSY : EVE_ONE_TAP_FULL, slot.state === 'busy' ? 409 : 429);
+        try {
+          const mcp = mcpId ? mcpBuildResult(await deps.readMcpAsk!(owner, mcpId), mcpId) : null;
+          if (mcpId && !mcp) throw new NoahAgentError('MCPの結果を確認できません。', 409);
+          if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
+          const build = mcp ?? deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
+          // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
+          const shelf = deps.shelf;
+          const pick = shelf && !runModel ? await Promise.resolve().then(() => shelf(plan, !!mcp || body.buildModel !== undefined)).catch(() => null) : null;
+          record = await store.create(owner, store.record(body.id, { ...plan, build, ...(runModel ? { model: runModel } : {}), ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
+        } finally {
+          // 作れなかった分は数えない。戻せなくても、作った結果は変えない（鍵は 90 秒で開く）。
+          if (slot?.state === 'open') await slot.close(!!record).catch(() => undefined);
+        }
       }
       if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
       const { model: _runtimeModel, build: savedBuild, shelf: _savedShelf, ...savedPlan } = record.noahAutomation.value;

@@ -7,6 +7,7 @@ import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from '@/lib/noah-cloud-contract';
 import { noahProfileStore } from '@/lib/noah-profile-server';
 import { eveShelfServer } from '@/lib/eve-shelf-server';
+import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
 import { noahHandsOpen } from '@/lib/noah-hands-server';
 
 function handle(request: Request) {
@@ -20,6 +21,7 @@ function handle(request: Request) {
     runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 55000 }),
     shelf: eveShelfServer().choose,
     handsOpen: noahHandsOpen(),
+    oneTapOpen: eveOneTapConfig().open,
   })(request);
 }
 export const GET = handle;
