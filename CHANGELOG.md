@@ -1,4 +1,5 @@
 ## 2026-12-25
+- [エンジンの振り分け](docs/noah/engine-router-design-20261219.md)を実装（作業票 370）。工程ごとに一番合う・安いエンジンを当てる純粋関数（`lib/eve-engine-router.ts`・`data/eve/step-profiles.json`・`app/api/eve/route-plan/route.ts`。試験 12 件）。断る仕組みを弱めたモデルは自動で選ばない。断られた工程は held: content-review にして本人を待つ。
 - [無検閲のモデルを、携帯だけの人まで](docs/noah/unfiltered-phone-20261225.md)を追加（設計。案を含む）。今ある物と足りない物、モデルを動かす場所、今日の候補、新着モデルの見張り、同意・年齢・止める物、作る順。作業票 365〜368。
 - [稼ぐボタン](docs/noah/earn-button-20261225.md)を追加（設計。案を含む）。最初の 1 回の同意だけで始める形、売り場ごとの送り方、登録の自動化、携帯だけの人、Jev とお金の今の状態。作業票 369。
 - [新着モデルの見張り](docs/services/eve-model-watch.md)を追加。公式の口とフィードだけで、断る仕組みを弱めたモデルと通常のモデルの候補の表を作る（`lib/eve-model-watch.ts`・`scripts/eve-model-watch.mjs`・`data/eve-model-watch-sources.json`。試験 28 件）。モデルの重みは取らない。選ばない。作業票 365。
