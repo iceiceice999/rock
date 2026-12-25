@@ -243,7 +243,7 @@ export default function NoahAkiraOperator() {
         <label className={styles.field}><span>行の番号</span><input value={refundLine} onChange={(event) => setRefundLine(event.target.value.trim())} /></label>
         <label className={styles.field}><span>理由（10 字以上）</span><input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} /></label>
         <button type="button" className={styles.secondary} disabled={busy || !refundLine || Array.from(refundReason.trim()).length < 10}
-          onClick={() => setDraft({ title: '返金する', body: { action: 'refund', line: refundLine, reason: refundReason }, lines: [`行 ${refundLine} を全額返金します。カードで払った分はカードへ、残高で払った分は残高へ戻します。`, `理由: ${refundReason}`] })}>返金する</button>
+          onClick={() => setDraft({ title: '返金する', body: { action: 'refund', line: refundLine, reason: refundReason }, lines: [`行 ${refundLine} を全額返金します。カードで払った分はカードへ、残高で払った分は残高へ戻します。`, '応援の行か、その決済の実費の行の時は、対の行も一緒に返します（決済の実費は会社が持ちます）。', `理由: ${refundReason}`] })}>返金する</button>
       </section>
 
       <section className={styles.box}>

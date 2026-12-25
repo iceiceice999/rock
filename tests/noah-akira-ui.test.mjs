@@ -211,6 +211,24 @@ void test('port day rules on the money screen: billing on the port day, the cap 
   assert.doesNotMatch(operator, /href=\{`\/api/u);
 });
 
+void test('the operator refund draft says the paired support line goes back too, before anything is sent', async () => {
+  const desk = screen({ modules, fetch: async () => ({ body: { audit: {}, statements: [], ownerScope: 'scope-a' } }) });
+  const ui = desk.mount('components/noah-akira-operator.tsx', {});
+  await ui.flush();
+  const type = async (label, value) => {
+    const [field] = ui.find('label', label);
+    ui.nodes(field).find((node) => node.type === 'input').props.onChange({ target: { value } });
+    await ui.flush();
+  };
+  await type('行の番号', 'line-1');
+  await type('理由（10 字以上）', '本人の申し出のため返金する');
+  await ui.click('返金する');
+  await ui.flush();
+  assert.match(ui.text(), /行 line-1 を全額返金します。/u);
+  assert.match(ui.text(), /応援の行か、その決済の実費の行の時は、対の行も一緒に返します（決済の実費は会社が持ちます）。/u);
+  assert.equal(desk.calls.filter((call) => call.method === 'POST').length, 0);
+});
+
 void test('changed terms: a registered person sees the new text once and can agree without registering the card again', async () => {
   let agreed = false;
   const view = () => ({ ...OPEN, portDayOnly: true, portDay: { announced: false }, me: { ...OPEN.me, method: { label: 'Visa 4242' }, payerAgreed: agreed } });
