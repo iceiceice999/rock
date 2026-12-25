@@ -1,4 +1,8 @@
 ## 2026-12-25
+- [無検閲のモデルを、携帯だけの人まで](docs/noah/unfiltered-phone-20261225.md)を追加（設計。案を含む）。今ある物と足りない物、モデルを動かす場所、今日の候補、新着モデルの見張り、同意・年齢・止める物、作る順。作業票 365〜368。
+- [稼ぐボタン](docs/noah/earn-button-20261225.md)を追加（設計。案を含む）。最初の 1 回の同意だけで始める形、売り場ごとの送り方、登録の自動化、携帯だけの人、Jev とお金の今の状態。作業票 369。
+- [新着モデルの見張り](docs/services/eve-model-watch.md)を追加。公式の口とフィードだけで、断る仕組みを弱めたモデルと通常のモデルの候補の表を作る（`lib/eve-model-watch.ts`・`scripts/eve-model-watch.mjs`・`data/eve-model-watch-sources.json`。試験 28 件）。モデルの重みは取らない。選ばない。作業票 365。
+- 作業票を 5 枚追加（発案・設計）。[366 手元の席](codex/tasks/366-eve-local-seat.md)・[367 止める物の検査](codex/tasks/367-unfiltered-stop-check.md)・[368 携帯で動かす](codex/tasks/368-eve-phone-local-model.md)・[369 稼ぐボタン](codex/tasks/369-eve-earn-button.md)・[370 エンジンの振り分けの実装](codex/tasks/370-eve-engine-router.md)。
 - [会社として動く Eve](docs/noah/eve-company-roles-20261225.md)を追加。会社の 18 の役（`data/amc/company-roles.json`）を、役割表の席・コード・Jev・本人のどれが持つかの表にした（表は案で、本人の確認待ち）。作業票 362・363（広報の手。発案）・364（会社の役を席に対応させる。発案）を追加。作業票 362 の[設計の席を比べる道具](docs/services/eve-language.md#crew-trial)を実装（`lib/eve-design-trial.ts`・`scripts/eve-design-trial.mjs`・`tests/eve-design-trial.test.mjs`。試験 15 件。Mac の本物のモデルでの確かめは、まだ）（[PR #428](https://github.com/iceiceice999/rock/pull/428)）。
 
 ## 2026-12-13
