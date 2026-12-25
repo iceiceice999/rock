@@ -363,7 +363,7 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 
 ## 5. 道具（この環境で使える物）
 
-- 依存は入っている（`node_modules`）。Playwright は `/tmp/claude-0/s/261434908499/scratchpad/pw/node_modules/playwright/index.mjs`（Chromium 入り。無くなっていたら、同じ場所に `npm i playwright@1.63.0` と `npx playwright install chromium`）。
+- 依存は入っている（`node_modules`）。Playwright は、作業場所の外に置く（リポジトリの依存には足さない。無い時は `npm i playwright@1.63.0` と `npx playwright install chromium`）。
 - 画面の確かめ用の組み立て（1 つの node のファイルで）: 作り物の home（Documents・Downloads と例のファイル）を作る → `createLettingGoApp({ options: { dir, client: <偽のモデル>, folderOptions: { home, platform: 'linux' } }, localToolDirectory, logger: { warn() {} } }).start()` → `createConnector({ registryPath, port: 38479, localToolDirectory, allowedOrigins: new Set(['http://127.0.0.1:3459']) })`。ページの側は、`POST http://127.0.0.1:38479/connect`（`Origin: http://127.0.0.1:3459`）でもらった `token` を `sessionStorage['loop.device.session']` に入れてから「このPCを接続」を押す。作った物は最後に片付ける。
 - commit の author は、この clone の設定のまま使う。push は `git -c push.negotiate=true push`。GitHub は REST だけ（`gh api repos/iceiceice999/rock/...`。`gh pr` は使えない）。
 

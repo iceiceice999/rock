@@ -1,5 +1,5 @@
 /**
- * 「仕事を作る」の保存（W-noah-job-create-2）。表は drizzle/0119_noah_create.sql。決まりは lib/noah-create.ts の NoahCreateStore。
+ * 「仕事を作る」の保存（W-noah-job-create-2）。表は drizzle-pending/0119_noah_create.sql（まだ本番の並びに入れていない。無い間、読む側は空、書く側は 503）。決まりは lib/noah-create.ts の NoahCreateStore。
  * 表がまだ無い時（本番で migration を当てる前）は、読む関数は「空」を返し、書く関数は 503 を返す。
  */
 import { NOAH_CREATE_UNKNOWN } from './noah-create.ts';

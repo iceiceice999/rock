@@ -263,7 +263,7 @@ async function eye(t, { signedIn = false, keyMode = null, key = '', open = true,
   }
   const world = { signedIn, dataAsked: 0, hold: /** @type {Promise<void> | null} */ (null) };
   const service = createNoahEyeService({
-    open, store, now: () => NOW, owner: async () => world.signedIn ? { owner: 'secret-owner', name: 'Noelle' } : null,
+    open, store, now: () => NOW, owner: async () => world.signedIn ? { owner: 'secret-owner', name: 'Sample' } : null,
     data: () => loadNoahDataView({ now: NOW, db: null, bucket: bucket(SECRET_BUCKET) }),
   });
   let waiting = 0;

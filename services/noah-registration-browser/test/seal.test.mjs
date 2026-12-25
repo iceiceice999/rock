@@ -30,7 +30,7 @@ async function sealed(owner = 'alice', { scope = {}, life = 60_000, job } = {}) 
   const ownerScope = await ownerScopeFor(owner);
   const { key, signer } = await createPermitKey(), sealId = randomUUID();
   const { envelope, blobs } = await sealIdentity({ kid: 'k1', jwk: pub }, { ownerScope, sealId, signer, kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
-  const sign = async (over = {}, ms = life) => signPermit(key, { ownerScope, sealId, destination: 'kyc', revision: 3, ...(over.job ? {} : { values: { name: 'Kaiya' } }), ...over }, Date.now() + ms);
+  const sign = async (over = {}, ms = life) => signPermit(key, { ownerScope, sealId, destination: 'kyc', revision: 3, ...(over.job ? {} : { values: { name: 'Sample' } }), ...over }, Date.now() + ms);
   const payload = { ownerScope, envelope, parts: Object.fromEntries(Object.entries(blobs).map(([k, v]) => [k, sealBase64(v)])), permit: await sign({ ...scope, ...(job ? { job } : {}) }) };
   return { priv, payload, sign };
 }
@@ -81,7 +81,7 @@ void test('one automatic run: open, fill the number, submit, wait, close; the se
   const { priv, payload } = await sealed();
   const s = await session({}, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
   await withPuppeteer(s, async () => {
-    const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+    const r = await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
     assert.equal(r.reply.seal, 'filled'); assert.equal(r.reply.state, 'completed'); assert.equal(s.seen.submits, 1); assert.equal(s.seen.closed, 1);
     assert.deepEqual(s.seen.evals.map(e => e.selector), ['#name', '#passport']);
     assert.equal(s.seen.evals[1].value, NUMBER);
@@ -97,7 +97,7 @@ void test('a form that needs a person first: no seal is opened, the owner gets t
   const { priv, payload, sign } = await sealed();
   const s = await session({ safe: false }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
   await withPuppeteer(s, async () => {
-    const first = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+    const first = await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
     assert.equal(first.reply.seal, 'pending'); assert.equal(first.reply.state, 'needs_user');
     assert.deepEqual(s.seen.evals, [], 'nothing was opened or entered');
     assert.equal((await s.send('frame')).reply.image, 'SCREEN', 'the owner sees the page before any sealed value is entered');
@@ -116,7 +116,7 @@ void test('(c) after submit the page does not move: close the browser, failed wi
   const { priv, payload } = await sealed();
   const s = await session({ navigates: false }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
   await withPuppeteer(s, async () => {
-    const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+    const r = await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
     assert.equal(r.reply.seal, 'after_submit'); assert.equal(r.reply.state, 'failed'); assert.equal(r.reply.reason, 'after_submit');
     assert.equal(s.seen.submits, 1); assert.equal(s.seen.closed, 1);
     assert.deepEqual(s.seen.clears, [['#passport']]);
@@ -129,7 +129,7 @@ void test('(d) a page or form target on another host: nothing is opened, the bro
   for (const options of [{ host: 'evil.example.com' }, { action: 'collector.example.net' }]) {
     const s = await session(options, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
     await withPuppeteer(s, async () => {
-      const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+      const r = await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
       assert.equal(r.reply.seal, 'host'); assert.equal(r.reply.state, 'failed'); assert.equal(s.seen.closed, 1);
       assert.deepEqual(s.seen.evals, []); assert.equal(s.seen.submits, 0);
     });
@@ -142,13 +142,13 @@ void test('unknown kid, another owner or no key: the seal is never used; a fill 
   for (const [env, body] of [[{}, payload], [{ NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k9: priv }) }, payload], [{ NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) }, { ...payload, ownerScope: other.payload.ownerScope }]]) {
     const s = await session({}, env);
     await withPuppeteer(s, async () => {
-      const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: body, sealFields, revision: 3 });
+      const r = await s.send('register', { values: { name: 'Sample' }, sealed: body, sealFields, revision: 3 });
       assert.ok(['rejected', 'permit'].includes(r.reply.seal)); assert.deepEqual(s.seen.evals.map(e => e.selector), ['#name'], 'only the plain field is filled for the owner'); assert.doesNotMatch(JSON.stringify(s.seen.evals), new RegExp(NUMBER)); assert.equal(s.seen.submits, 0);
     });
   }
   const s = await session({ sealVerify: false }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
   await withPuppeteer(s, async () => {
-    const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+    const r = await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
     assert.equal(r.reply.seal, 'cleared'); assert.equal(r.reply.state, 'failed'); assert.equal(s.seen.submits, 0); assert.equal(s.seen.closed, 1);
     assert.deepEqual(s.seen.clears, [['#passport']]);
     assert.equal((await s.send('frame')).reply.image, undefined);
@@ -157,7 +157,7 @@ void test('unknown kid, another owner or no key: the seal is never used; a fill 
 
 void test('(a)(e) routing: the fixture never takes a seal; the recipe needs its own fresh basis and the same seal fields and revision', async () => {
   const { payload } = await sealed();
-  const base = { id: randomUUID(), owner: 'a'.repeat(64), revision: 3, values: { name: 'Kaiya' }, sealed: payload, sealFields };
+  const base = { id: randomUUID(), owner: 'a'.repeat(64), revision: 3, values: { name: 'Sample' }, sealed: payload, sealFields };
   const list = recipes(JSON.stringify([recipe()]));
   assert.equal(list.length, 1);
   assert.deepEqual(routeRequest({ ...base, providerId: 'fixture', action: 'register', revision: 1 }, true, list).reject, [{ state: 'rejected', reason: 'fixture' }, 400]);
@@ -172,7 +172,7 @@ void test('(a)(e) routing: the fixture never takes a seal; the recipe needs its 
   assert.deepEqual(routeRequest({ ...base, providerId: 'kyc', action: 'register', revision: 2 }, true, list).reject[0], { error: 'unavailable_provider' });
   assert.deepEqual(routeRequest({ ...base, providerId: 'kyc', action: 'frame' }, true, list).reject[0], { error: 'invalid_request' });
   assert.deepEqual(routeRequest({ ...base, providerId: 'kyc', action: 'register' }, false, list).reject[0], { error: 'invalid_request' }, 'a seal without the sealed header is refused');
-  assert.deepEqual(routeRequest({ ...base, providerId: 'kyc', action: 'register', values: { name: 'Kaiya', passport: NUMBER } }, true, list).reject[0], { error: 'unavailable_provider' }, 'a seal field never arrives as a plain value');
+  assert.deepEqual(routeRequest({ ...base, providerId: 'kyc', action: 'register', values: { name: 'Sample', passport: NUMBER } }, true, list).reject[0], { error: 'unavailable_provider' }, 'a seal field never arrives as a plain value');
 });
 
 void test('(f) nothing is read before the size, time and signature shape are checked; a signed sealed request passes', async () => {
@@ -188,7 +188,7 @@ void test('(f) nothing is read before the size, time and signature shape are che
     if (sealedHeader && head !== null && length !== null) headers['X-Noah-Head-Signature'] = head ?? await headSignature(key, time, headers['Content-Length'], true);
     return new Request('https://worker.example/v1/session', { method: 'POST', headers, body: text });
   };
-  const base = { id: randomUUID(), owner: 'a'.repeat(64), providerId: 'kyc', revision: 3, values: { name: 'Kaiya' }, action: 'register', sealed: payload, sealFields };
+  const base = { id: randomUUID(), owner: 'a'.repeat(64), providerId: 'kyc', revision: 3, values: { name: 'Sample' }, action: 'register', sealed: payload, sealFields };
   assert.equal((await worker.fetch(await make(base), env)).status, 200); assert.equal(forwarded.length, 1);
   for (const [options, status] of [[{ length: null }, 413], [{ length: 33 * 1024 }, 413], [{ sealedHeader: false }, 400], [{ time: String(Date.now() - 60_000) }, 401], [{ signed: false }, 401]]) {
     const request = await make(base, options);
@@ -216,7 +216,7 @@ void test('busy is a refusal before any work, marked so Noah knows the seal was 
   const ctx = context();
   const runtime = new RegistrationSession(ctx, { BROWSER: {}, BUDGET: { idFromName: v => v, get: () => ({ fetch: async () => new Response(null, { status: 429 }) }) } });
   const { payload } = await sealed();
-  const response = await runtime.fetch(new Request('https://session.invalid', { method: 'POST', body: JSON.stringify({ id: randomUUID(), owner: 'a'.repeat(64), providerId: 'kyc', recipe: recipe(), action: 'register', values: { name: 'Kaiya' }, sealed: payload }) }));
+  const response = await runtime.fetch(new Request('https://session.invalid', { method: 'POST', body: JSON.stringify({ id: randomUUID(), owner: 'a'.repeat(64), providerId: 'kyc', recipe: recipe(), action: 'register', values: { name: 'Sample' }, sealed: payload }) }));
   assert.equal(response.status, 429); assert.deepEqual(await response.json(), { state: 'rejected', reason: 'busy' });
 });
 
@@ -226,7 +226,7 @@ void test('(1.1) every reply says whether a sealed value was entered: false befo
   for (const [options, seal, entered] of [[{}, 'filled', true], [{ sealVerify: false }, 'cleared', true], [{ navigates: false }, 'after_submit', true], [{ host: 'evil.example.com' }, 'host', false], [{ sameForm: false }, 'host', false]]) {
     const s = await session(options, env);
     await withPuppeteer(s, async () => {
-      const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+      const r = await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
       assert.equal(r.reply.seal, seal, JSON.stringify(options)); assert.equal(r.reply.sealEntered, entered, JSON.stringify(options)); assert.equal(r.reply.ended, true);
     });
   }
@@ -236,7 +236,7 @@ void test('(1.4) after the person step, the same form check runs again before op
   const { priv, payload } = await sealed();
   const s = await session({ safe: false, resumeSafe: false }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
   await withPuppeteer(s, async () => {
-    assert.equal((await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 })).reply.seal, 'pending');
+    assert.equal((await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 })).reply.seal, 'pending');
     const r = await s.send('resume', { sealed: payload, sealFields, revision: 3 });
     assert.equal(r.reply.seal, 'form'); assert.equal(r.reply.sealEntered, false); assert.equal(r.reply.state, 'failed');
     assert.deepEqual(s.seen.evals, []); assert.equal(s.seen.submits, 0); assert.equal(s.seen.closed, 1);
@@ -269,7 +269,7 @@ void test('(1.5) the host check reads formaction, the button\'s own form, and a 
 void test('W-10: another owner, another destination, another account, an expired, an oversized or a copied signature opens nothing', async () => {
   const good = await sealed(), env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: good.priv }) };
   const stranger = await createPermitKey(), ownerScope = good.payload.ownerScope, sealId = good.payload.envelope.sealId;
-  const forged = await signPermit(stranger.key, { ownerScope, sealId, destination: 'kyc', revision: 3, values: { name: 'Kaiya' } }, Date.now() + 60_000);
+  const forged = await signPermit(stranger.key, { ownerScope, sealId, destination: 'kyc', revision: 3, values: { name: 'Sample' } }, Date.now() + 60_000);
   const attempts = [
     { ...good.payload, permit: forged },
     // 鍵ごと差し替える: 署名は合うが、封の結び付けが違うので開かない。
@@ -287,7 +287,7 @@ void test('W-10: another owner, another destination, another account, an expired
   for (const [index, payload] of attempts.entries()) {
     const s = await session({}, env);
     await withPuppeteer(s, async () => {
-      const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+      const r = await s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
       if (JSON.stringify(s.seen.evals).includes(NUMBER)) opened += 1;
       assert.equal(r.reply.sealEntered, false, String(index)); assert.equal(r.reply.state, 'needs_user'); assert.equal(s.seen.submits, 0);
     });
@@ -299,13 +299,13 @@ void test('W-10: one signature opens once, even when two different sessions use 
   const { priv, payload, sign } = await sealed(), env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) }, budgets = new Map();
   const first = await session({ budgets, id: randomUUID() }, env), second = await session({ budgets, id: randomUUID() }, env);
   budgets.set('global', { fetch: async () => Response.json({ accepted: true, duration: 60_000 }) });
-  const send = s => s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+  const send = s => s.send('register', { values: { name: 'Sample' }, sealed: payload, sealFields, revision: 3 });
   const launch = puppeteer.launch.bind(puppeteer), fakes = [first.browser, second.browser]; puppeteer.launch = async () => fakes.shift();
   let replies; try { replies = await Promise.all([send(first), send(second)]); } finally { puppeteer.launch = launch; }
   assert.deepEqual(replies.map(r => r.reply.seal).sort((a, b) => a.localeCompare(b)), ['filled', 'permit']);
   const waiting = await session({ down: name => name.startsWith('permit:') }, env);
   await withPuppeteer(waiting, async () => {
-    const r = await waiting.send('register', { values: { name: 'Kaiya' }, sealed: { ...payload, permit: await sign() }, sealFields, revision: 3 });
+    const r = await waiting.send('register', { values: { name: 'Sample' }, sealed: { ...payload, permit: await sign() }, sealFields, revision: 3 });
     assert.equal(r.reply.seal, 'pending'); assert.equal(r.reply.sealEntered, false);
     assert.doesNotMatch(JSON.stringify(waiting.seen.evals), new RegExp(NUMBER));
   });

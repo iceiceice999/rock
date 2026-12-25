@@ -249,15 +249,15 @@ void test('the model: only on this machine, never a cloud model, and the prompt 
 });
 
 void test('folders: only inside home or an external drive, never home itself or the whole disk', () => {
-  const options = { home: '/Users/noelle', platform: 'darwin' };
-  assert.equal(allowedFolder('/Users/noelle/Documents', options), true);
-  assert.equal(allowedFolder('/Users/noelle/Library/CloudStorage/GoogleDrive-x/My Drive', options), true);
+  const options = { home: '/Users/sample', platform: 'darwin' };
+  assert.equal(allowedFolder('/Users/sample/Documents', options), true);
+  assert.equal(allowedFolder('/Users/sample/Library/CloudStorage/GoogleDrive-x/My Drive', options), true);
   assert.equal(allowedFolder('/Volumes/Backup/2019', options), true);
   assert.equal(allowedFolder('/Volumes/Backup', options), true);
-  assert.equal(allowedFolder('/Users/noelle', options), false);
+  assert.equal(allowedFolder('/Users/sample', options), false);
   assert.equal(allowedFolder('/', options), false);
   assert.equal(allowedFolder('/Users/someone-else/Documents', options), false);
-  assert.equal(allowedFolder('/Users/noelle/../someone/Documents', options), false);
+  assert.equal(allowedFolder('/Users/sample/../someone/Documents', options), false);
   assert.equal(allowedFolder('Documents', options), false);
 });
 
@@ -267,13 +267,13 @@ void test('the usual places: what exists, Google Drive by its "My Drive", and ~ 
   await mkdir(join(home, 'Documents'));
   await mkdir(join(home, 'Downloads'));
   await mkdir(join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs'), { recursive: true });
-  await mkdir(join(home, 'Library', 'CloudStorage', 'GoogleDrive-noelle@example.com', 'My Drive'), { recursive: true });
+  await mkdir(join(home, 'Library', 'CloudStorage', 'GoogleDrive-sample@example.com', 'My Drive'), { recursive: true });
   const places = await usualPlaces({ home, platform: 'linux' });
   assert.deepEqual(places.map((p) => [p.label, p.kind, p.folder]), [
     ['書類', 'home', '~/Documents'],
     ['ダウンロード', 'home', '~/Downloads'],
     ['iCloud Drive', 'cloud', '~/Library/Mobile Documents/com~apple~CloudDocs'],
-    ['Google ドライブ（noelle@example.com）', 'cloud', '~/Library/CloudStorage/GoogleDrive-noelle@example.com/My Drive'],
+    ['Google ドライブ（sample@example.com）', 'cloud', '~/Library/CloudStorage/GoogleDrive-sample@example.com/My Drive'],
   ]);
   assert.equal(expandHome('~/Documents', '/Users/n'), '/Users/n/Documents');
   assert.equal(expandHome('/Volumes/X', '/Users/n'), '/Volumes/X');

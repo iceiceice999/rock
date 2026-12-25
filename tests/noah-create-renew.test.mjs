@@ -21,7 +21,7 @@ const runRow = (over = {}) => ({
   metrics: [], readAt: null, leaseUntil: 0, nextAdvanceAt: 0, failures: 0, emptyPlans: 0, stoppedAt: null, stopReason: null, linkLost: null, noticePending: false, createdAt: START, revision: 1, ...over,
 });
 
-const DDL = readFileSync(new URL('../drizzle/0119_noah_create.sql', import.meta.url), 'utf8');
+const DDL = readFileSync(new URL('../drizzle-pending/0119_noah_create.sql', import.meta.url), 'utf8');
 /** D1 の形をした、記憶の中の SQLite。batch は 1 つの取引。 */
 function sqliteDb() {
   const sql = new DatabaseSync(':memory:');
@@ -298,7 +298,8 @@ void test('D1: 鍵は（本人・前の物の番号）。migration は 2 回流�
   const before = shape();
   sql.exec(DDL);
   assert.equal(shape(), before);
-  assert.equal(readFileSync(new URL('../drizzle-main/0119_noah_create.sql', import.meta.url), 'utf8'), DDL);
+  // 決まるまで本番に当てない表。公開の時に当たる 2 つの並びには、入れない（drizzle-pending/README.md）。
+  for (const lineage of ['drizzle', 'drizzle-main']) assert.doesNotMatch(readFileSync(new URL(`../${lineage}/meta/_journal.json`, import.meta.url), 'utf8'), /noah_create/u, lineage);
   const add = (id, owner, blueprint, prev) => sql.prepare("INSERT INTO noah_create_runs (id, owner_id, blueprint_id, state, stage, progress_json, lease_until, next_advance_at, prev_run_id, created_at, revision) VALUES (?, ?, ?, 'active', 'planning', '{}', 0, 0, ?, 1, 1)").run(id, owner, blueprint, prev);
   const stop = () => sql.exec("UPDATE noah_create_runs SET state = 'stopped'");
   add('a', 'o1', 'b1', 'prev'); add('b', 'o2', 'b1', 'prev');

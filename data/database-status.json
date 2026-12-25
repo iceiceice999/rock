@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 396,
+    "tableCount": 393,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 319,
+    "tableCount": 316,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -154,9 +154,6 @@
       "noah_compute_review_quota_adjustments",
       "noah_compute_subscriptions",
       "noah_connections",
-      "noah_create_posts",
-      "noah_create_replies",
-      "noah_create_runs",
       "noah_discovery_candidates",
       "noah_discovery_sources",
       "noah_discovery_versions",
@@ -346,7 +343,7 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 98,
+    "migrationCount": 97,
     "latestMigration": "0120_noah_registration_agent.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
@@ -489,9 +486,6 @@
           "noah_compute_review_quota_adjustments",
           "noah_compute_subscriptions",
           "noah_connections",
-          "noah_create_posts",
-          "noah_create_replies",
-          "noah_create_runs",
           "noah_discovery_candidates",
           "noah_discovery_sources",
           "noah_discovery_versions",
@@ -653,7 +647,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 238
+        "tableCount": 235
       },
       {
         "id": "marketplace",
@@ -861,9 +855,6 @@
         "noah_compute_review_quota_adjustments",
         "noah_compute_subscriptions",
         "noah_connections",
-        "noah_create_posts",
-        "noah_create_replies",
-        "noah_create_runs",
         "noah_discovery_candidates",
         "noah_discovery_sources",
         "noah_discovery_versions",
@@ -1048,7 +1039,7 @@
         "work_jobs"
       ],
       "expectedAppliedThrough": "0120_noah_registration_agent.sql",
-      "tableCount": 319,
+      "tableCount": 316,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

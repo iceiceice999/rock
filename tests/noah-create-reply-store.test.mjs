@@ -9,7 +9,7 @@ import { createNoahCreateReplyStore, createNoahCreateStore } from '../lib/noah-c
 import { comment } from './fixtures/noah/sns.mjs';
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, START = Date.UTC(2026, 11, 25, 3), OWNER = 'owner-1';
-const DDL = readFileSync(new URL('../drizzle/0119_noah_create.sql', import.meta.url), 'utf8');
+const DDL = readFileSync(new URL('../drizzle-pending/0119_noah_create.sql', import.meta.url), 'utf8');
 /** D1 の形をした、記憶の中の SQLite。batch は 1 つの取引。 */
 function sqliteDb(migrate = true) {
   const sql = new DatabaseSync(':memory:');

@@ -206,7 +206,7 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
       if (consentDropped) setOpenConsent(false);
       if (response.ok) void noahNeedRemember({ source: 'noah-outcome', text: asked, at: Date.now(), outcome: { cardKey: evePainCardKey(plan.chosen), result: accepted ? 'solved' : 'not-solved' } });
       setLedger(response.ok
-        ? { kind: 'saved', text: `${accepted ? '「消えた」と記録しました。同じ困りごとの人に、この道が先に出ます。' : '「消えなかった」と記録しました。この道は、同じ困りごとの人に後で出ます。'}${consentDropped ? t('みんなの表には足していません。足す時は、印を付け直してから、もう一度押してください。') : ''}` }
+        ? { kind: 'saved', text: `${!openData ? (accepted ? '「消えた」と記録しました。' : '「消えなかった」と記録しました。') : accepted ? '「消えた」と記録しました。同じ困りごとの人に、この道が先に出ます。' : '「消えなかった」と記録しました。この道は、同じ困りごとの人に後で出ます。'}${consentDropped ? t('みんなの表には足していません。足す時は、印を付け直してから、もう一度押してください。') : ''}` }
         : { kind: 'error', text: body.error ?? '記録できませんでした。少し待ってから、もう一度押してください。' });
     } catch {
       setLedger({ kind: 'error', text: '記録できませんでした。通信を確かめてから、もう一度押してください。' });

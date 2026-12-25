@@ -23,7 +23,7 @@ const SHA = 'a'.repeat(64), OTHER_SHA = 'b'.repeat(64), FAKE_SHA = 'c'.repeat(64
 // ---- 印の形 ----
 
 void test('印: 下線の入った名前が残る。試行の札・大文字・短い・長い・使えない名前は null', () => {
-  for (const handle of ['ab_c', 'a_b_c', 'noelle', 'shop_', 'a12', 'a'.repeat(30)]) assert.equal(parseNoahLinkVia(noahLinkViaValue(handle)), handle);
+  for (const handle of ['ab_c', 'a_b_c', 'sample', 'shop_', 'a12', 'a'.repeat(30)]) assert.equal(parseNoahLinkVia(noahLinkViaValue(handle)), handle);
   assert.equal(parseNoahLinkVia(new URL(noahLinkVia('/noah/x?a=1', 'a_b_c'), 'https://avoado.si').searchParams.get('via')), 'a_b_c');
   for (const value of ['trial-300', 'ab_c', 'u-abc', 'u_', 'u_ab', `u_${'a'.repeat(31)}`, 'U_abc', 'u_Abc', 'u_ abc', 'u_abc ', 'u_1abc', 'u__abc', 'u_a-bc', 'u_abc\n', 'u_\u212Aabc', 'u_noah', 'u_admin', '', null, undefined, 3, ['u_abc']])
     assert.equal(parseNoahLinkVia(value), null, JSON.stringify(value));

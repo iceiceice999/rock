@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 396);
+  assert.equal(report.summary.tableCount, 393);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 319);
-  assert.equal(report.webSchema.migrationCount, 98);
+  assert.equal(report.webSchema.tableCount, 316);
+  assert.equal(report.webSchema.migrationCount, 97);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -106,9 +106,9 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_bunshin_source_claims', 'noah_bunshin_model_days', 'noah_bunshin_gate_openings', 'noah_bunshin_statement_points', 'noah_bunshin_question_askers', 'noah_bunshin_source_speakers']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  // 「仕事を作る」の仕事・予約・返事の印（drizzle/0119_noah_create.sql）は、Web D1 の表。
+  // 「仕事を作る」の仕事・予約・返事の印は、まだ並びに入れない（drizzle-pending/0119_noah_create.sql）。
   for (const name of ['noah_create_runs', 'noah_create_posts', 'noah_create_replies']) {
-    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), [], name);
   }
   // 登録エージェントの続き（drizzle/0120_noah_registration_agent.sql）は、Web D1 の表。
   for (const name of ['noah_identity_seal_notices', 'noah_identity_permits']) {
@@ -140,7 +140,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 43],
-      ['sky', 238],
+      ['sky', 235],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 26],

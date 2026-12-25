@@ -22,7 +22,7 @@ const ORIGIN = 'https://noah.test', URL_ = `${ORIGIN}/api/noah/create`, OWNER = 
 
 function db(migrate = true) {
   const sql = new DatabaseSync(':memory:');
-  if (migrate) sql.exec(source('drizzle/0119_noah_create.sql'));
+  if (migrate) sql.exec(source('drizzle-pending/0119_noah_create.sql'));
   const statement = (query, args = []) => ({
     bind: (...next) => statement(query, next), first: async () => sql.prepare(query).get(...args) ?? null,
     all: async () => ({ results: sql.prepare(query).all(...args) }), run: async () => ({ meta: { changes: Number(sql.prepare(query).run(...args).changes) } }),

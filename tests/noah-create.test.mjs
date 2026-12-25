@@ -21,7 +21,7 @@ const BP = kinds.NOAH_CREATE_FIRST_BLUEPRINT;
 const profile = { setting: '架空の本屋の店員', look: '短い髪・緑のエプロン', voice: 'ていねい' };
 const daily = (days, over = {}) => ({ profile, items: Array.from({ length: days }, (_, i) => ({ day: i + 1, minute: 9 * 60, brief: `本の紹介 ${i + 1}`, sponsored: false, ...over })) });
 
-const DDL = readFileSync(new URL('../drizzle/0119_noah_create.sql', import.meta.url), 'utf8');
+const DDL = readFileSync(new URL('../drizzle-pending/0119_noah_create.sql', import.meta.url), 'utf8');
 /** D1 の形をした、記憶の中の SQLite。batch は 1 つの取引。 */
 function sqliteDb(migrate = true) {
   const sql = new DatabaseSync(':memory:');
@@ -731,7 +731,8 @@ void test('保存: migration は 2 回流しても同じ。表が無い時、読
   const before = shape(); db.sql.exec(DDL);
   assert.equal(shape(), before);
   assert.doesNotMatch(DDL.replace(/--.*$/gmu, ''), /\b(?:DROP|DELETE|ALTER|INSERT|UPDATE|REPLACE|TRIGGER)\b/iu);
-  assert.equal(readFileSync(new URL('../drizzle-main/0119_noah_create.sql', import.meta.url), 'utf8'), DDL);
+  // 決まるまで本番に当てない表。公開の時に当たる 2 つの並びには、入れない（drizzle-pending/README.md）。
+  for (const lineage of ['drizzle', 'drizzle-main']) assert.doesNotMatch(readFileSync(new URL(`../${lineage}/meta/_journal.json`, import.meta.url), 'utf8'), /noah_create/u, lineage);
   const empty = createNoahCreateStore(sqliteDb(false));
   assert.equal(await empty.latestRun('o', BP), null);
   assert.deepEqual(await empty.duePosts(1, 10), []);
