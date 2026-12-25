@@ -1,5 +1,6 @@
 import { requestUser } from './request-auth.ts';
-import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
+import { skyToolCommissionMinor } from './sky-marketplace-policy.ts';
+import { skyPackageKindOfManifest, skyPackageKindStopMessage, skyPackageKindStopStatus, skyPackageTake } from './sky-package-kind.ts';
 import { skyCommerceStore, type CommerceOrder, type CommerceStatus } from './sky-commerce-store.ts';
 import { readSkyStripeConfig, skyStripe, type SkyStripeConfig, type StripeAccount, type StripeCheckoutSession, type StripePaymentIntent } from './sky-stripe.ts';
 import { AKIRA_DEMO_ENDPOINT, AKIRA_DEMO_ORIGIN, AKIRA_DEMO_PACKAGE, akiraDemoMcp, akiraDemoSecret } from './sky-akira-demo.ts';
@@ -100,6 +101,24 @@ export function skyCommerce(
   async function isIncludedInActiveServiceOffer(userId: string, packageKey: string) {
     try { return await includedSkyPackage(db, userId, packageKey, serviceOfferProfiles); }
     catch { throw new SkyPaymentError('SIM/eSIMのPackage構成を検証できません。購入を保留してください。', 503); }
+  }
+  /**
+   * Stripe の道で売ってよい Package か（R-noah-fees-01、W-noah-fees-2 の条件 1・2）。
+   * 利用者が作った Agent の買い切りは、会社の取り分が 0% で、決済の実費は受け取る側が持つ。
+   * Stripe の道は、会社が実費を持つ形なので、利用者の Agent を扱わない。Agent でない Tool だけを、今までどおり 10% で扱う。
+   * 見分けは、出品者が書けない印（lib/sky-package-kind.ts）。印が読めない時は、率を決めずに止めて、理由を返す。
+   */
+  async function stripeSaleTake(manifestText: string, seller: boolean) {
+    const answer = await skyPackageKindOfManifest(db, manifestText);
+    // 売る側の画面は、409 を「販売条件の版が食い違った」と読む。この断りは版の話ではないので、売る側には 403 で返す。
+    const refused = (status: 409 | 503) => (seller && status === 409 ? 403 : status);
+    if (answer.kind === null)
+      throw new SkyPaymentError(skyPackageKindStopMessage(answer.reason), refused(skyPackageKindStopStatus(answer.reason)));
+    if (answer.kind !== 'tool')
+      throw new SkyPaymentError(seller
+        ? '利用者が作ったAgentの買い切りは、この決済（Stripe）では販売できません。会社の手数料は0%で、決済の会社の実費は受け取る側が持つ決まりのためです。「マーケットで販売する」を外す保存はできます。'
+        : 'このAgentの買い切りは、この決済（Stripe）では扱っていません。利用者が作ったAgentの売上は、会社の手数料が0%で、決済の会社の実費は受け取る側が持つ決まりのためです。', refused(409));
+    return skyPackageTake(answer);
   }
   async function purchaseView(order: CommerceOrder, seller = false) {
     const manifest = await store.access(order);
@@ -268,6 +287,8 @@ export function skyCommerce(
       if (typeof input.active !== 'boolean' || !Number.isSafeInteger(input.amountMinor) ||
         (input.amountMinor as number) < 50 || (input.amountMinor as number) > 99_999_999 || input.currency !== 'jpy')
         throw new SkyPaymentError('価格は50〜99,999,999円で入力してください。', 400);
+      // Stripe の道で、売り始める保存だけを確かめる。止める保存（active=false）は、いつでも通す。
+      if (!local && input.active) await stripeSaleTake(item.manifest, true);
       const termsUrl = secureUrl(input.termsUrl);
       const refundPolicy = string(input.refundPolicy, 2000);
       const seller = await store.seller(userId, mode);
@@ -298,13 +319,18 @@ export function skyCommerce(
       if (order?.sessionId || (local && order?.paymentIntentId)) order = await sync(order);
       if (order && ['expired','failed','refunded'].includes(order.status)) order = null;
       if (!order) {
+        // 新しい注文だけを確かめる。この変更の前に作った未払いの注文は、注文に写した額のまま払える（W-noah-fees-2 の条件 3）。
+        const take = local ? null : await stripeSaleTake(item.manifest, false);
         const now = Date.now();
-        order = await store.reserveOrder({ id: crypto.randomUUID(), buyerUserId: userId, sellerUserId: item.userId, mode,
+        const id = crypto.randomUUID();
+        order = await store.reserveOrder({ id, buyerUserId: userId, sellerUserId: item.userId, mode,
           packageKey, manifestSha256: item.manifestSha256, name: item.definition.name, amountMinor: offer.amountMinor,
-          commissionMinor: local ? akiraCommissionMinor(offer.amountMinor, akiraRules) : marketplaceCommissionMinor(offer.amountMinor), currency: offer.currency,
+          commissionMinor: local ? akiraCommissionMinor(offer.amountMinor, akiraRules) : skyToolCommissionMinor(offer.amountMinor), currency: offer.currency,
           refundedMinor: 0,
           accountId: seller.accountId, offerRevision: offer.revision, termsUrl: offer.termsUrl, refundPolicy: offer.refundPolicy,
           status: 'pending', createdAt: now, updatedAt: now });
+        // 決めた率と根拠の控え。この呼び出しが作った注文にだけ書く。書けなくても、注文の結果は変えない（払う額は、注文の行にある）。
+        if (take && order.id === id) await store.noteOrderTake(order.id, take).catch(() => undefined);
       }
       if (order.status === 'paid') return { owned: true, orderId: order.id };
       if (order.status !== 'pending') throw new SkyPaymentError('この購入は確認中です。購入履歴を確認してください。', 409);

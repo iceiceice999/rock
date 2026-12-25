@@ -32,6 +32,8 @@ import {
 import SkyToolCard from '@/components/sky-tool-card';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
 import { groupNoahAgentPackages, isNoahAgentPackage } from '@/lib/noah-agent-package-view';
+import { NOAH_FEE_RULE_TEXT } from '@/lib/noah-fee-text';
+import { NoahText } from '@/components/noah-locale';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 import dynamic from 'next/dynamic';
 import SkyToolOverview from '@/components/sky-tool-overview';
@@ -514,6 +516,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         <p className={styles.inventory}>
           Noahのツール {readyCount} · 導入候補 {candidateCount} · 審査済み外部 {registryState === 'ready' ? registry.length : '—'}
           <span>基本登録・接続は0円。売上が発生するToolのNoah手数料は10%。外部API・モデル費用は別表示します。</span>
+          <span><NoahText text={NOAH_FEE_RULE_TEXT} /></span>
           <span>掲載数は、接続済み・本番稼働数を意味しません。</span>
         </p>
         <section className={styles.developerStrip} aria-labelledby="developer-title">

@@ -7,7 +7,7 @@ import * as compatibility from '../lib/sky-tool-compatibility.ts';
 import * as packageView from '../lib/noah-agent-package-view.ts';
 import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
 import { SKY_CITATION_AGENT_ID } from '../lib/sky-citation-agent.ts';
-import { marketplaceCommissionMinor, marketplaceProviderNetMinor } from '../lib/sky-marketplace-policy.ts';
+import { skyToolCommissionMinor, skyToolProviderNetMinor } from '../lib/sky-marketplace-policy.ts';
 import { skyAiMarketplaceEntries } from '../lib/sky-ai-marketplace.ts';
 import { skyToolDetailActionLabel, skyToolUiState } from '../lib/sky-tool-ui.ts';
 import { esimIosInstallCard } from '../lib/esim-ios-install.ts';
@@ -150,8 +150,8 @@ void test('Noah Market treats LLMs as MCP-routable marketplace entries', () => {
 });
 
 void test('Noah Market quotes the explicit ten percent commission without charging at UI stage', () => {
-  assert.equal(marketplaceCommissionMinor(10_000), 1_000);
-  assert.equal(marketplaceProviderNetMinor(10_000), 9_000);
+  assert.equal(skyToolCommissionMinor(10_000), 1_000);
+  assert.equal(skyToolProviderNetMinor(10_000), 9_000);
   assert.match(marketplace, /売上が発生するToolのNoah手数料は10%/);
 });
 

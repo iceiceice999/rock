@@ -1,5 +1,22 @@
+import { NOAH_FEE_RULE_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from './noah-fee-text.ts';
+
 /** 使い方の頁（/noah/help）。en / zh-CN / ko / es / ar の順。 */
 export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  // 会社の手数料の決まりの文（R-noah-fees-01・R-noah-fees-03、W-noah-fees-2）。「何を売っても 0%」と読める訳にしない。
+  [NOAH_FEE_RULE_TEXT]: [
+    'When an Agent you made is used, or sold as a one-time purchase, the company fee is 0% (the payment processor’s actual cost is separate). When you sell a whole Agent, the fee is 16% of the price. A Tool that is not an Agent is 10%.',
+    '你自己制作的 Agent 被使用或以买断方式售出时，公司手续费为 0%（支付公司的实际费用另计）。整体出售 Agent 时，手续费为价款的 16%。不是 Agent 的 Tool 为 10%。',
+    '직접 만든 Agent가 사용되거나 일회성 구매로 판매될 때 회사 수수료는 0%입니다(결제 회사의 실비는 별도입니다). Agent를 통째로 판매할 때는 대금의 16%입니다. Agent가 아닌 Tool은 10%입니다.',
+    'Cuando se usa un Agent creado por ti, o se vende como compra única, la comisión de la empresa es del 0 % (el coste real del procesador de pagos es aparte). Cuando vendes un Agent completo, es el 16 % del precio. Un Tool que no es un Agent paga el 10 %.',
+    'عند استخدام Agent صنعته بنفسك أو بيعه بالشراء لمرة واحدة، تكون عمولة الشركة 0% (والتكلفة الفعلية لشركة الدفع تُحسب بشكل منفصل). عند بيع Agent كاملًا تكون العمولة 16% من الثمن. أما Tool الذي ليس Agent فعمولته 10%.',
+  ],
+  [NOAH_STRIPE_TOOL_ONLY_TEXT]: [
+    'With this payment method (Stripe), you can sell only a Tool that is not an Agent. One-time purchases of an Agent you made are not handled here.',
+    '通过此支付方式（Stripe）只能销售不是 Agent 的 Tool。你自己制作的 Agent 的买断销售不在此处理。',
+    '이 결제(Stripe)로 판매할 수 있는 것은 Agent가 아닌 Tool뿐입니다. 직접 만든 Agent의 일회성 구매는 여기에서 다루지 않습니다.',
+    'Con este método de pago (Stripe) solo puedes vender un Tool que no sea un Agent. La compra única de un Agent creado por ti no se gestiona aquí.',
+    'بهذه الطريقة للدفع (Stripe) يمكنك بيع Tool ليس Agent فقط. أما الشراء لمرة واحدة لـ Agent صنعته بنفسك فلا يُعالج هنا.',
+  ],
   'Noahの使い方': ['How to use Noah', '如何使用 Noah', 'Noah 사용법', 'Cómo usar Noah', 'طريقة استخدام Noah'],
   'Noahは、仕事を任せられるAgentを見つけて、つないで、頼む所です。アプリを入れずに、ブラウザだけで使えます。': [
     'Noah is where you find agents that can do work for you, connect them, and ask them. It runs in your browser. You do not install an app.',

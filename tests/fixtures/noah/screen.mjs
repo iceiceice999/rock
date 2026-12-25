@@ -306,6 +306,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
+      // 会社の手数料の決まりの文（W-noah-fees-2。文字だけで、通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-fee-text') return load('lib/noah-fee-text.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
       if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');

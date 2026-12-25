@@ -8,9 +8,10 @@ import { ArrowLeft, ArrowRight, Check, Copy, CreditCard, ExternalLink, Package, 
 import WorkspaceShell from '@/components/workspace-shell';
 import { EsimPurchaseSetup } from '@/components/esim-purchase-setup';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { marketplaceCommissionMinor } from '@/lib/sky-marketplace-policy';
+import { skyToolCommissionMinor } from '@/lib/sky-marketplace-policy';
+import { NOAH_FEE_RULE_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from '@/lib/noah-fee-text';
 import styles from '@/components/sky-commerce.module.css';
-import { useNoahLocale } from '@/components/noah-locale';
+import { NoahText, useNoahLocale } from '@/components/noah-locale';
 import { AkiraReceipt, useAkiraStatus } from '@/components/noah-akira-money';
 
 export type CommerceOffer = {
@@ -360,8 +361,8 @@ export function OfferEditor({ item, offer, ready, onSave, sandbox = false }: { i
   const submitting = useRef(false);
   const amountMinor = Number(price);
   const validPrice = Number.isSafeInteger(amountMinor) && amountMinor >= 50 && amountMinor <= 99_999_999;
-  // アキラ決済の道は、会社の取り分 0（2026-12-11 の本人の決定。作業票 220 の手順 4）。Stripe の道は 10% のまま。
-  const commission = validPrice && !sandbox ? marketplaceCommissionMinor(amountMinor) : 0;
+  // アキラ決済の道は、会社の取り分 0（2026-12-11 の本人の決定。作業票 220 の手順 4）。Stripe の道は、Agent でない Tool だけを扱い、10% のまま（W-noah-fees-2）。
+  const commission = validPrice && !sandbox ? skyToolCommissionMinor(amountMinor) : 0;
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || conflict || reviewing || !validPrice || !ready || !item.installable) return;
@@ -506,7 +507,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
         {!sandbox && !data.seller?.connected && <label className={styles.selectLabel}>Stripeに登録するメール<input type="email" autoComplete="email" maxLength={254} value={sellerEmail} onChange={event => setSellerEmail(event.target.value)} /></label>}
         <div className={styles.actions}>{!data.seller?.ready && <button type="button" className={styles.primary} disabled={pending || (!sandbox && !data.seller?.connected && !sellerEmail.trim())} onClick={() => void onboard()}>{pending ? '準備中…' : sandbox ? 'テスト用受取先を登録' : data.seller?.connected ? '受取先の登録を続ける' : '売上の受取先を登録'} <ArrowRight size={16} /></button>}<button type="button" className={styles.secondary} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw size={15} />{loading ? '確認中…' : '接続を確認'}</button></div>
       </section>
-      <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p></div><span className={styles.feeBadge}>{sandbox ? '手数料 0%' : '手数料 10%'}</span></div>
+      <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p><p><NoahText text={NOAH_FEE_RULE_TEXT} /></p>{!sandbox && <p><NoahText text={NOAH_STRIPE_TOOL_ONLY_TEXT} /></p>}</div><span className={styles.feeBadge}>{sandbox ? '手数料 0%' : '手数料 10%'}</span></div>
         {selected ? <><label className={styles.selectLabel}>ツールを選択<select value={selected.packageKey} onChange={(event) => setSelectedKey(event.target.value)}>{salePackages.map((item) => <option key={item.packageKey} value={item.packageKey}>{item.name}</option>)}</select></label>{selectedOffer && selectedOffer.currency.toLowerCase() !== 'jpy' ? <p className={styles.notice}>この商品の価格は{commerceAmount(selectedOffer.amountMinor, selectedOffer.currency)}です。この画面での価格設定は現在、日本円の販売に対応しています。</p> : <OfferEditor key={selected.packageKey} item={selected} offer={selectedOffer} ready={data.seller?.ready === true} onSave={refresh} sandbox={sandbox} />}</> : <div className={styles.noTools}><p>買い切り条件で登録した、審査済みのツールがここに表示されます。定額・従量プランは現在準備中です。</p><Link href="/noah/register" className={styles.secondary}>ツールを登録 <ArrowRight size={16} /></Link></div>}
       </section>
     </>}

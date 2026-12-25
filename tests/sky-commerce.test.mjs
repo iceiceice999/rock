@@ -980,3 +980,210 @@ void test('public offers identify the hosted purchase demo while seller reads an
   assert.equal((await call('POST')).status, 404);
   assert.deepEqual(f.stripe.calls, []);
 });
+
+// ---- 利用者の Agent と、Agent でない Tool（審議の記録 noah-fees の R-noah-fees-01、W-noah-fees-2 の条件 1〜3）----
+// Stripe の道は、利用者の Agent の買い切りを扱わない。Agent でない Tool は、今までどおり 10%。
+// 見分けは、出品者が書けない印（Noah の登録の行と合う、配布の固定版。lib/sky-package-kind.ts）。
+
+const feeHex = (text) => createHash('sha256').update(text).digest('hex');
+const AGENT_NOT_SOLD = /この決済（Stripe）では/u;
+const KIND_UNREADABLE = /AgentかToolかを、Noahの記録で確かめられません/u;
+
+/** 審査済みの包みを 1 つ足す。artifact を付ける時は、包みの表の本物の入口（create）が、Noah の登録の行と突き合わせる。 */
+async function feePackage(f, { name, id, tags, categories, artifact } = {}) {
+  const draft = createSkyToolPackageDraft({ sourceKind: 'github', sourceUrl: `https://github.com/example/${name}`,
+    developerName: 'Test Seller', developerId: 'test-seller', name, license: 'MIT' });
+  draft.pricing.model = 'external_contract';
+  if (id) draft.id = id;
+  if (tags) draft.fund.tags = tags;
+  if (categories) draft.fund.categories = categories;
+  if (artifact) draft.source.artifact = artifact;
+  const saved = await skyToolPackageStore(f.db).create('seller', draft);
+  if (!saved) return null;
+  f.db.prepare("UPDATE sky_tool_packages SET status = 'verified', published_at = ? WHERE package_key = ?").bind(Date.now(), saved.packageKey).run();
+  f.db.prepare(`INSERT INTO sky_tool_package_reviews
+    (id,package_key,manifest_sha256,reviewer_id,decision,checks_json,evidence_json,notes,reviewed_at,expires_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(`review-${saved.packageKey}`, saved.packageKey, saved.manifestSha256,
+    'reviewer', 'verified', '{}', '[]', 'Fixture review', Date.now(), Date.now() + 60_000).run();
+  return saved;
+}
+
+/** 利用者が Noah に登録した Agent の行（Noah が書く行）と、それを指す配布の固定版。 */
+function noahUpload(f, owner = 'seller') {
+  const uploadId = crypto.randomUUID();
+  const artifact = { schema: 'noah-source/1', uploadId, uploadManifestSha256: feeHex(`manifest:${uploadId}`),
+    sha256: feeHex(`source:${uploadId}`), originalSha256: feeHex(`source:${uploadId}`), name: 'agent.zip', bytes: 1234 };
+  f.db.prepare(`INSERT INTO noah_agent_uploads
+    (id, owner_id, manifest, manifest_sha256, source_key, source_name, source_bytes, source_sha256, upload_state, created_at)
+    VALUES (?,?,?,?,?,?,?,?,'ready',?)`)
+    .bind(uploadId, owner, '{}', artifact.uploadManifestSha256, `noah/uploads/${uploadId}`, artifact.name, artifact.bytes, artifact.sha256, Date.now()).run();
+  return { uploadId, artifact };
+}
+
+/** この変更の前からある、売っている条件（入口を通さずに置く）。 */
+function oldOffer(f, saved, amountMinor = 10_000) {
+  f.db.prepare(`INSERT INTO sky_commerce_offers
+    (package_key,seller_user_id,mode,manifest_sha256,amount_minor,currency,revision,active,terms_url,refund_policy,updated_at)
+    VALUES (?,?,?,?,?,?,1,1,?,?,?)`)
+    .bind(saved.packageKey, 'seller', 'test', saved.manifestSha256, amountMinor, 'jpy', 'https://seller.example/terms', '返金は提供者へ。', Date.now()).run();
+}
+const feeCounts = (f) => ({
+  orders: f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_orders').first().n,
+  sessions: f.stripe.calls.filter((call) => call.path === '/v1/checkout/sessions').length,
+});
+const feeOffer = (saved, extra = {}) => ({ expectedRevision: 0, packageKey: saved.packageKey, amountMinor: 10_000, currency: 'jpy', active: true,
+  termsUrl: 'https://seller.example/terms', refundPolicy: '返金は提供者へ。', ...extra });
+
+void test('fees-2: seller-written tags, categories, name and price never change the rate; a Tool stays at 10% and the order keeps the decided rate', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const plain = f.order((await f.checkout()).data.orderId);
+  // 1 回目の実装は、ここで 0% になった（出品者がタグを 1 つ書くだけ）。
+  const tagged = await feePackage(f, { name: 'agent-tagged-tool', tags: ['agent', 'エージェント', 'Agent'], categories: ['agent', 'エージェント'] });
+  assert.equal((await f.call('offers', feeOffer(tagged), { user: 'seller' })).status, 200);
+  const bought = await f.call('checkout', { packageKey: tagged.packageKey, offerRevision: 1 });
+  assert.equal(bought.status, 200, JSON.stringify(bought.data));
+  const order = f.order(bought.data.orderId);
+  assert.deepEqual([order.amount_minor, order.commission_minor], [plain.amount_minor, plain.commission_minor]);
+  assert.equal(order.commission_minor, 1_000);
+  for (const id of [plain.id, order.id])
+    assert.equal(f.db.prepare("SELECT status FROM sky_commerce_events WHERE id = ?").bind(`fee-rule:${id}`).first().status, 'take:tool:1000:no_noah_record');
+  const creation = f.stripe.calls.filter((call) => call.path === '/v1/checkout/sessions').at(-1);
+  assert.equal(creation.parameters.get('payment_intent_data[application_fee_amount]'), '1000');
+});
+
+void test('fees-2: a user Agent confirmed by the Noah record cannot start a sale or a new order on the Stripe path, and no 0% charge is ever created there', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const { artifact } = noahUpload(f);
+  const agent = await feePackage(f, { name: 'user-agent', artifact });
+  assert.ok(agent, '登録の行と合う固定版は、包みの表に入る');
+  // 売り始める保存は断る。止める保存は通る。
+  const start = await f.call('offers', feeOffer(agent), { user: 'seller' });
+  // 売る側の画面は 409 を「版の食い違い」と読むので、この断りは 403。
+  assert.equal(start.status, 403, JSON.stringify(start.data));
+  assert.match(start.data.error, AGENT_NOT_SOLD);
+  assert.match(start.data.error, /会社の手数料は0%/u);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_offers WHERE package_key = ?').bind(agent.packageKey).first().n, 0);
+  const stop = await f.call('offers', feeOffer(agent, { active: false }), { user: 'seller' });
+  assert.equal(stop.status, 200, JSON.stringify(stop.data));
+  assert.equal(stop.data.offer.active, 0);
+  // この変更の前から売っていた条件が残っていても、新しい注文は作らない。
+  f.db.prepare('UPDATE sky_commerce_offers SET active = 1 WHERE package_key = ?').bind(agent.packageKey).run();
+  const before = feeCounts(f);
+  for (let round = 0; round < 2; round += 1) {
+    const refused = await f.call('checkout', { packageKey: agent.packageKey, offerRevision: 1 });
+    assert.equal(refused.status, 409, JSON.stringify(refused.data));
+    assert.match(refused.data.error, AGENT_NOT_SOLD);
+  }
+  assert.deepEqual(feeCounts(f), before, '注文も、Stripe の支払い画面も、増えない');
+  // Stripe の道に、会社の取り分が 0 の請求は 1 つも無い（会社が決済の実費を払う行が 0）。
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM sky_commerce_orders WHERE mode IN ('test','live') AND commission_minor = 0").first().n, 0);
+  assert.equal(f.stripe.calls.filter((call) => call.path === '/v1/checkout/sessions' &&
+    call.parameters.get('payment_intent_data[application_fee_amount]') !== String(Math.floor(Number(call.parameters.get('line_items[0][price_data][unit_amount]')) / 10))).length, 0);
+  // 出品者が、ほかの人の Agent の固定版を写しても、包みの表に入らない（印を自分で書けない）。
+  const other = noahUpload(f, 'someone-else');
+  assert.equal(await feePackage(f, { name: 'copied-artifact', artifact: other.artifact }), null);
+});
+
+void test('fees-2: an unpaid order made before the change at 10% is still payable at the amount copied on the order', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const { artifact } = noahUpload(f);
+  const agent = await feePackage(f, { name: 'user-agent-old-order', artifact });
+  oldOffer(f, agent);
+  const at = Date.now() - 60_000;
+  const insert = (id, buyer) => f.db.prepare(`INSERT INTO sky_commerce_orders
+    (id,buyer_user_id,seller_user_id,mode,package_key,manifest_sha256,name,amount_minor,commission_minor,currency,
+     account_id,offer_revision,terms_url,refund_policy,status,active_key,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .bind(id, buyer, 'seller', 'test', agent.packageKey, agent.manifestSha256, 'user-agent-old-order', 10_000, 1_000, 'jpy',
+      'acct_1', 1, 'https://seller.example/terms', '返金は提供者へ。', 'pending', JSON.stringify(['test', buyer, agent.packageKey]), at, at).run();
+  // 1. 支払い画面を、まだ作っていない注文。
+  insert('00000000-0000-4000-8000-00000000000a', 'buyer');
+  const resumed = await f.call('checkout', { packageKey: agent.packageKey, offerRevision: 1 });
+  assert.equal(resumed.status, 200, JSON.stringify(resumed.data));
+  assert.equal(resumed.data.orderId, '00000000-0000-4000-8000-00000000000a');
+  const creation = f.stripe.calls.filter((call) => call.path === '/v1/checkout/sessions').at(-1);
+  assert.equal(creation.parameters.get('payment_intent_data[application_fee_amount]'), '1000');
+  // 2. もう一度押しても、同じ支払い画面（注文は 1 つのまま）。
+  assert.equal((await f.call('checkout', { packageKey: agent.packageKey, offerRevision: 1 })).data.url, resumed.data.url);
+  const order = f.order(resumed.data.orderId);
+  f.stripe.pay(order.session_id);
+  assert.equal((await f.webhook('checkout.session.completed', { id: order.session_id })).status, 200);
+  const paid = f.order(order.id);
+  assert.deepEqual([paid.status, paid.amount_minor, paid.commission_minor], ['paid', 10_000, 1_000]);
+  assert.equal(f.stripe.intents.get(paid.payment_intent_id).application_fee_amount, 1_000);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_events WHERE id = ?').bind(`fee-rule:${order.id}`).first().n, 0, '前の注文に、率の控えを後から足さない');
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_orders WHERE package_key = ?').bind(agent.packageKey).first().n, 1);
+  // 3. 別の人の新しい注文は、作らない。
+  assert.equal((await f.call('checkout', { packageKey: agent.packageKey, offerRevision: 1 }, { user: 'another-buyer' })).status, 409);
+});
+
+void test('fees-2: when the mark cannot be read, no rate is decided; the order is not created and the reason is returned', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const { artifact, uploadId } = noahUpload(f);
+  const agent = await feePackage(f, { name: 'user-agent-unreadable', artifact });
+  oldOffer(f, agent);
+  const formId = await feePackage(f, { name: 'noah-form-id', id: `dev.noah-0123456789abcdef.agent-${crypto.randomUUID()}` });
+  oldOffer(f, formId);
+  const before = feeCounts(f);
+  const buy = (saved) => f.call('checkout', { packageKey: saved.packageKey, offerRevision: 1 });
+  // Noah の公開の ID なのに、Noah が作った固定版が無い。
+  const form = await buy(formId);
+  assert.equal(form.status, 409);
+  assert.match(form.data.error, KIND_UNREADABLE);
+  assert.match(form.data.error, /配布の固定版の記録がありません/u);
+  assert.equal((await f.call('offers', feeOffer(formId, { expectedRevision: 1 }), { user: 'seller' })).status, 403);
+  // 固定版が、Noah の登録の行と合わない。
+  f.db.prepare('UPDATE noah_agent_uploads SET source_sha256 = ? WHERE id = ?').bind('0'.repeat(64), uploadId).run();
+  const mismatch = await buy(agent);
+  assert.equal(mismatch.status, 409);
+  assert.match(mismatch.data.error, /Noahの登録の記録と合いません/u);
+  // Noah の登録の表が読めない。
+  f.db.sqlite.exec('ALTER TABLE noah_agent_uploads RENAME TO noah_agent_uploads_away');
+  const unreadable = await buy(agent);
+  assert.equal(unreadable.status, 503);
+  assert.match(unreadable.data.error, /今は読めません/u);
+  assert.deepEqual(feeCounts(f), before);
+  // Tool は、Noah の登録の表を読まないので、表が無い所でも、今までどおり 10% で買える。
+  const tool = await f.checkout();
+  assert.equal(tool.status, 200, JSON.stringify(tool.data));
+  assert.equal(f.order(tool.data.orderId).commission_minor, 1_000);
+  // 登録を消した後（行は残る）も、Agent は Agent のまま。
+  f.db.sqlite.exec('ALTER TABLE noah_agent_uploads_away RENAME TO noah_agent_uploads');
+  f.db.prepare('UPDATE noah_agent_uploads SET source_sha256 = ?, deleted_at = ? WHERE id = ?').bind(artifact.sha256, Date.now(), uploadId).run();
+  const removed = await buy(agent);
+  assert.equal(removed.status, 409);
+  assert.match(removed.data.error, AGENT_NOT_SOLD);
+});
+
+void test('fees-2: two checkouts at the same time make one order and one copy of the decided rate', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const [first, second] = await Promise.all([f.checkout(), f.checkout()]);
+  assert.equal(first.status, 200, JSON.stringify(first.data));
+  assert.equal(second.data.orderId, first.data.orderId);
+  await f.checkout();
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_orders').first().n, 1);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM sky_commerce_events WHERE id LIKE 'fee-rule:%'").first().n, 1);
+});
+
+void test('fees-2: with payments unconfigured, the existing answers are byte-for-byte the same and nothing is read to decide a rate', async (t) => {
+  const f = await setup(t);
+  const closed = { prepare() { throw new Error('閉じている時は、DB を読まない'); }, batch() { throw new Error('閉じている時は、DB を読まない'); } };
+  const send = async (action, method, body) => {
+    const response = await handleSkyCommerce(new Request(`${origin}/api/sky/commerce/${action}`, {
+      method, headers: { 'oai-authenticated-user-id': 'buyer', ...(method === 'POST' ? { origin, 'content-type': 'application/json' } : {}) },
+      ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
+    }), action, closed, {}, f.stripe.fetcher);
+    return [response.status, await response.text()];
+  };
+  const unconfigured = '{"configured":false,"mode":null,"offers":[],"packages":[],"seller":null,"sales":[],"purchases":[]}';
+  for (const action of ['offers', 'seller', 'purchases']) assert.deepEqual(await send(action, 'GET'), [200, unconfigured], action);
+  const refused = '{"error":"決済の接続設定が完了していません。"}';
+  assert.deepEqual(await send('checkout', 'POST', { packageKey: f.saved.packageKey, offerRevision: 1 }), [503, refused]);
+  assert.deepEqual(await send('offers', 'POST', f.offerInput), [503, refused]);
+  assert.deepEqual(f.stripe.calls, []);
+});
