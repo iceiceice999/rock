@@ -5,7 +5,7 @@
  * 2 回出さない守りは、表の一意の索引（同じ実行の同じ番・同じ本人と手と相手と対象）でする。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_HAND_NAMES, NOAH_HAND_LEDGER, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
+import { NOAH_HAND_NAMES, NOAH_HAND_LEDGER, NOAH_INSIDE_HANDS, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
 import type { HandCallState, HandDecision, HandPostingRecord } from './noah-hand-gate.ts';
 
 export class NoahHandsUnavailable extends NoahAgentError {
@@ -213,8 +213,8 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
     /** 同じ本人・同じ相手の、動かした行の新しい順の state（n 件まで）。 */
     async streak(ownerId: string, destination: string, n: number): Promise<HandCallState[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT state FROM noah_hand_calls WHERE owner_id = ? AND destination = ? AND decision = 'run' AND state <> 'claimed' ORDER BY coalesce(settled_at, created_at) DESC, created_at DESC LIMIT ?`)
-        .bind(ownerId, destination, n))).map((r) => str(r.state) as HandCallState), []);
+      return read(async () => (await all(d.prepare(`SELECT state FROM noah_hand_calls WHERE owner_id = ? AND destination = ? AND decision = 'run' AND state <> 'claimed' AND hand NOT IN (${NOAH_INSIDE_HANDS.map(() => '?').join(', ')}) ORDER BY coalesce(settled_at, created_at) DESC, created_at DESC LIMIT ?`)
+        .bind(ownerId, destination, ...NOAH_INSIDE_HANDS, n))).map((r) => str(r.state) as HandCallState), []);
     },
     // ---------------- ブレーキ ----------------
     async brakes(): Promise<HandBrakeRow[]> {

@@ -76,6 +76,8 @@ export const NOAH_HAND_LEDGER: Readonly<Record<HandName, HandEntry>> = Object.fr
     args: '{"source":"<source id>"}',
   },
 });
+/** 相手（売り場）に触れず、Noah の中の記録だけを読む手。失敗しても、相手の害（自動のブレーキ）に数えない。 */
+export const NOAH_INSIDE_HANDS: readonly HandName[] = ['earn.payment.readback'];
 export const NOAH_HAND_NAMES = Object.keys(NOAH_HAND_LEDGER) as HandName[];
 export const isHandName = (value: unknown): value is HandName => typeof value === 'string' && Object.hasOwn(NOAH_HAND_LEDGER, value);
 export const handReady = (value: unknown): value is HandName => isHandName(value) && NOAH_HAND_LEDGER[value].status === 'ready';

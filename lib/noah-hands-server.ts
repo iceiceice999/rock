@@ -11,7 +11,7 @@
 import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
-import { createPaymentReadbackExecutor, createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
+import { createPaymentReadbackExecutor, createRegistrationExecutor, createSourcesReadExecutor, firstEarningStatus, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { noahRewardOrder } from './noah-reward-lens-server';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
@@ -104,7 +104,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       // 照合の記録（今ある「最初の入金」）が開いている時だけつながる。
-      'earn.payment.readback': createPaymentReadbackExecutor({ status: config().NOAH_FIRST_EARNING === 'true' ? async (owner, now) => noahFirstEarningStore(db).status(await ownerScopeFor(owner), now) : null }),
+      'earn.payment.readback': createPaymentReadbackExecutor({ status: firstEarningStatus(config().NOAH_FIRST_EARNING, () => noahFirstEarningStore(db)) }),
       'registration.start': createRegistrationExecutor({
         providers, start: registrationStart(providers, runtime),
         profile: async (owner) => {

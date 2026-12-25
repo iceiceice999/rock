@@ -11,7 +11,7 @@
 import { handGate, type HandCallState, type HandOwnerSetting, type HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
-  handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
+  NOAH_INSIDE_HANDS, handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import type { HandTrust } from './noah-hands-trust.ts';
@@ -208,7 +208,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       // 本人確認の段の登録を出した時は、すぐ知らせる（夜の決まりの外）。
       if (hand === 'registration.start' && level === 'document') notices.push({ code: 'hands:document', key: `hands:document:${call.id}`, immediate: true });
       // 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止めて知らせる。
-      if (out.state !== 'sent') {
+      if (out.state !== 'sent' && !NOAH_INSIDE_HANDS.includes(hand)) {
         if (await noahHandHarm(store, { ownerId: owner, destination, id: uuid(), now: deps.now() })) {
           notices.push({ code: 'hands:brake', key: handBrakeNoticeKey(destination, deps.now()), immediate: true });
           log({ stage: 'brake', outcome: 'auto' });

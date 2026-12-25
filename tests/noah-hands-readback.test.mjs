@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handsFixture, handLine, reply, proposal, OWNER, OTHER, AGENT, PLAN } from './fixtures/noah/hands.mjs';
-import { createPaymentReadbackExecutor } from '../lib/noah-hands-executors.ts';
+import { handsFixture, handLine, reply, proposal, OWNER, OTHER, AGENT, PLAN, NOW } from './fixtures/noah/hands.mjs';
+import { createPaymentReadbackExecutor, firstEarningStatus } from '../lib/noah-hands-executors.ts';
 import { noahFirstEarningStore } from '../lib/noah-first-earning.ts';
 import { noahHandRule } from '../lib/noah-hands-rule.ts';
 import { NOAH_HAND_LEDGER, handArgs, handTarget, plannedHands } from '../lib/noah-hands.ts';
@@ -30,7 +30,7 @@ async function setup(t, { bound = true, broken = false } = {}) {
     f.sql.exec(readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8'));
   }
   const store = noahFirstEarningStore(f.db, { evidenceKey: KEY });
-  status = broken ? async () => { throw Error('D1'); } : async (owner, now) => store.status(await ownerScopeFor(owner), now);
+  status = broken ? async () => { throw Error('D1'); } : firstEarningStatus('true', () => store);
   const scope = await ownerScopeFor(OWNER);
   await store.enroll(scope, 'reviewer', f.time());
   const confirm = async (over = {}, target = scope) => {
@@ -102,7 +102,7 @@ void test('読むだけ: 照合の記録は 1 行も変わらない。読めな�
   assert.doesNotMatch(result.summary, /verified/u);
 });
 
-void test('門: 照合の記録の設定が閉じている時は unbound。止めた委任状・手を任せていない委任状では動かない', async (t) => {
+void test('門: 照合の記録の設定が閉じている時は unbound。手を任せていない委任状・ブレーキの間・途中で止めた委任状では動かない', async (t) => {
   assert.equal(createPaymentReadbackExecutor({ status: null }), undefined);
   const closed = await setup(t, { bound: false });
   assert.equal((await closed.run()).reason, 'unbound');
@@ -112,6 +112,41 @@ void test('門: 照合の記録の設定が閉じている時は unbound。止�
   const braked = await setup(t);
   await braked.f.handsStore.setBrake({ id: braked.f.uuid(), scope: 'all', reason: 'x', setBy: 'operator', now: braked.f.time() });
   assert.equal((await braked.run()).reason, 'brake');
+  // Agent が考えている間に、本人が委任状を止めた。
+  const { f } = await setup(t);
+  await f.engine.enqueue({ ownerId: OWNER, agentId: AGENT, source: 'owner_message', eventKey: `now:${f.uuid()}`, payload: { at: f.time(), text: '進めて' } });
+  await f.engine.tick();
+  await f.handsStore.revoke(OWNER, AGENT, f.time());
+  f.rt.jobs.set(f.rt.starts.at(-1).runId, { state: 'returned', text: reply(line()) });
+  await f.engine.tick();
+  assert.deepEqual(f.rows('noah_hand_calls').map((r) => [r.hand, r.state, r.reason]), [[HAND, 'skipped', 'revoked']]);
+});
+
+void test('つなぎ: 設定が true の時だけ読む口を作る。本人の ID ではなく、本人の印で読む', async () => {
+  const seen = [], store = () => { seen.push('store'); return { status: async (...args) => { seen.push(args); return null; } }; };
+  for (const setting of [undefined, '', 'false', 'on', 'TRUE', '1']) assert.equal(firstEarningStatus(setting, store), null);
+  assert.deepEqual(seen, []);
+  assert.equal(await firstEarningStatus('true', store)(OWNER, NOW), null);
+  assert.deepEqual(seen, ['store', [await ownerScopeFor(OWNER), NOW]]);
+});
+
+void test('害に数えない: 入金の記録を 3 回読めなくても、応募は止まらず、害の知らせも出ない。応募の失敗は、間に読む手が挟まっても数える', async (t) => {
+  const send = (n) => handLine('earn.proposal.send', proposal(`coconala_${n}`));
+  const quiet = await setup(t, { broken: true });
+  await quiet.f.read(['coconala_1']);
+  await quiet.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: 'x' }] });
+  await quiet.f.round(reply(line(), line(), line()));
+  assert.equal(quiet.f.count('noah_hand_calls', "hand = ? AND state = 'failed'", HAND), 3);
+  assert.equal(quiet.f.count('noah_hand_brakes'), 0);
+  assert.equal(quiet.f.count('noah_standing_messages', "code = 'hands:brake'"), 0);
+  assert.equal((await quiet.run(send(1))).state, 'unknown');
+  assert.equal(quiet.sends(), 1);
+  const harmed = await setup(t);
+  await harmed.f.read(['coconala_1', 'coconala_2', 'coconala_3']);
+  await harmed.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: 'x' }] });
+  for (const n of [1, 2, 3]) { await harmed.f.round(reply(send(n), line())); harmed.f.advance(1000); }
+  assert.equal(harmed.sends(), 3);
+  assert.equal(harmed.f.count('noah_hand_brakes', "set_by = 'auto'"), 1);
 });
 
 void test('同じ募集への応募は 1 回だけ。結果が分からない後は、送り直さずに、前の結果（unknown）を返す', async (t) => {
