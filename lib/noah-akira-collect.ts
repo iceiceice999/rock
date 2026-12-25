@@ -366,6 +366,8 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraPro
     }
     const dispute = await provider.readDispute(notice.disputeRef);
     if (!dispute.statementId || !(await store.statementById(dispute.statementId))) return;
+    // 不審請求の知らせが、入金の知らせより先に来る事がある。先に集金を読み直して入金を書かないと、帳簿が断って知らせが失われる。
+    await statementCollections(dispute.statementId);
     const opened = { statementId: dispute.statementId, disputeRef: dispute.id, feeMinor: dispute.feeMinor, actor: provider.id };
     const outcome = dispute.status === 'won' || dispute.status === 'lost' ? dispute.status : null;
     if (notice.kind === 'dispute_opened' || !outcome) await store.disputeOpened(opened);

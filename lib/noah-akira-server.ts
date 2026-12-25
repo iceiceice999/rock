@@ -26,7 +26,7 @@ function teikibinPort(config: Record<string, string | undefined>) {
 
 /**
  * 決済の会社の部品。鍵が無い・realm と鍵の種類が違う時は null（鍵の値は、どこにも出さない）。
- * 決済の会社を替える時は、この関数と、下の verify の 2 か所だけを替える（R-noah-payments-02。契約が済むまで、本物のお金は開けない）。
+ * 決済の会社を替える時は、この関数と、下の noahAkiraWebhookDependencies の secret・verify を替える（R-noah-payments-02。契約が済むまで、本物のお金は開けない）。
  */
 function akiraProviderFor(config: Record<string, string | undefined>, realm: AkiraRealm): AkiraProvider | null {
   try {

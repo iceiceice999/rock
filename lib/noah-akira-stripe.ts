@@ -43,6 +43,14 @@ function yenOnly(currency: AkiraCurrency | undefined) {
   if (currency !== undefined && currency !== AKIRA_LEDGER_CURRENCY) throw new SkyPaymentError('この通貨の支払いは、まだ扱えません。', 409);
 }
 
+/** 実費の額。帳簿の円でない額（決済会社の残高がドルの時など）は、読めない事にする。円として足さない。 */
+function yenFee(value: unknown): number | null {
+  const transaction = object(value);
+  const fee = transaction?.fee;
+  if (transaction?.currency !== undefined && transaction.currency !== AKIRA_LEDGER_CURRENCY) return null;
+  return typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0 ? fee : null;
+}
+
 export const verifyAkiraStripeNotice: AkiraNoticeVerifier = async (raw, headers, secret) => {
   await verifyStripeSignature(raw, headers.get('stripe-signature'), secret);
 };
@@ -139,8 +147,6 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
     const amountMinor = intent.amount;
     if (typeof amountMinor !== 'number' || !Number.isSafeInteger(amountMinor)) bad();
     const charge = object(intent.latest_charge);
-    const balance = object(charge?.balance_transaction);
-    const fee = balance?.fee;
     const refunded = charge?.amount_refunded;
     const meta = metadataOf(intent);
     return {
@@ -153,7 +159,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       statementId: meta.statementId,
       realm: meta.realm,
       attempt: meta.attempt,
-      feeMinor: typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0 ? fee : null,
+      feeMinor: yenFee(charge?.balance_transaction),
       refundedMinor: typeof refunded === 'number' ? refunded : 0,
       disputed: charge?.disputed === true,
       chargeRef: charge ? optionalId(charge.id, 'ch_') : null,
@@ -321,8 +327,8 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       const transactions = Array.isArray(dispute.balance_transactions) ? dispute.balance_transactions : null;
       let feeMinor: number | null = null;
       if (transactions && transactions.length) {
-        const fees = transactions.map(item => object(item)?.fee);
-        if (fees.every(fee => typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0)) feeMinor = (fees as number[]).reduce((a, b) => a + b, 0);
+        const fees = transactions.map(yenFee);
+        if (fees.every(fee => fee !== null)) feeMinor = (fees as number[]).reduce((a, b) => a + b, 0);
       }
       const intent = object(dispute.payment_intent);
       return {

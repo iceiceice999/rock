@@ -44,7 +44,7 @@ export type AkiraProviderPayment = AkiraMoney & {
   statementId: string | null;
   realm: AkiraRealm | null;
   attempt: number | null;
-  /** 決済の実費。まだ読めない時は null。 */
+  /** 決済の実費（この支払いと同じ通貨の額）。まだ読めない時と、ほかの通貨の時は null。 */
   feeMinor: number | null;
   refundedMinor: number;
   disputed: boolean;
@@ -53,6 +53,7 @@ export type AkiraProviderPayment = AkiraMoney & {
   failure: string | null;
 };
 export type AkiraProviderTransfer = AkiraMoney & { id: string; destination: string | null; reversed: boolean };
+/** 額は帳簿の通貨。ほかの通貨の実費は null にする。 */
 export type AkiraProviderDispute = {
   id: string; status: string; amountMinor: number | null; paymentRef: string | null; statementId: string | null; feeMinor: number | null;
 };
