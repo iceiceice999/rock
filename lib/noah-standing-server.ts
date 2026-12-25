@@ -162,11 +162,13 @@ export function noahStandingService() {
     };
     // 手（作業票 293）: NOAH_HANDS が閉じている時は undefined（本体の動きは今のまま）。
     const hands = noahHandsRunner(db);
-    // 「稼ぐ」の印の Agent は、登録情報の利用を止めた人の分を始めない（W-eve-earn-phrase-3）。
+    // 「稼ぐ」の印の Agent は、設定が閉じた人・登録情報の利用を止めた人の分を始めない。確かめが読めない時も、今回は始めない（W-eve-earn-phrase-3）。
     // ほかの Agent では、印を 1 回読むだけで、何もしない。「稼ぎたい」の口の部品（lib/eve-earn-server.ts）は、要る時にだけ読み込む。
     const preflight = async (agent: StandingAgentRow) => {
-      if ((await store.earnAgent(agent.ownerId))?.agentId !== agent.agentId) return null;
-      return (await import('./eve-earn-server')).eveEarnPreflightFor(agent);
+      const marked = await store.earnAgent(agent.ownerId).catch(() => undefined);
+      if (marked !== undefined && marked?.agentId !== agent.agentId) return null;
+      try { return await (await import('./eve-earn-server')).eveEarnPreflightFor(agent, marked === undefined); }
+      catch { return marked ? 'later' as const : null; }
     };
     const engine = createNoahStandingEngine({
       store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), preflight,

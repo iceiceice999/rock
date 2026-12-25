@@ -58,7 +58,8 @@ export function eveEarnFacts(profile: NoahProfile | null, accounts: readonly str
     identity: Boolean(profile?.documents.length) && !(expiry && expiry < new Date(now).toISOString().slice(0, 10)),
   };
   if (reusable) return { reuse: 'ok', has, roles: revenueSkills(profile), accounts };
-  return { reuse: stored ? 'stopped' : 'ok', has: { email: false, phone: false, address: false, bank: false, identity: false }, roles: [], accounts: [] };
+  // 全部の停止をした人は、登録情報が空でも止まる（何も作らない・始めない）。
+  return { reuse: stored || profile?.paused ? 'stopped' : 'ok', has: { email: false, phone: false, address: false, bank: false, identity: false }, roles: [], accounts: [] };
 }
 
 const json = (body: EveEarnView | { error: string }, status = 200) => Response.json(body, {

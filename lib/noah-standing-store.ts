@@ -281,6 +281,10 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         ]);
       });
     },
+    /** 待ちの出来事を、notBefore まで待たせる（失敗に数えない。試した数も変えない）。 */
+    async deferPending(ownerId: string, agentId: string, notBefore: number): Promise<void> {
+      await write(async () => db().prepare(`UPDATE noah_standing_events SET not_before = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before < ?`).bind(notBefore, ownerId, agentId, notBefore).run());
+    },
     /** やめた: 待ちの出来事を skipped にする。 */
     async skipPending(ownerId: string, agentId: string, reason: string, now: number): Promise<number> {
       return write(async () => (await db().prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = ?, payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending'`)

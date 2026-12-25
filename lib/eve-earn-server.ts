@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers';
-import { createEveEarnAgent, EveEarnBlocked, eveEarnPreflight, type EveEarnAgent } from './eve-earn-agent';
-import { createEveEarnAction, createEveEarnApi, eveEarnFacts, type EveEarnDependencies } from './eve-earn-api';
+import { createEveEarnAgent, eveEarnAgentId, EveEarnBlocked, eveEarnPreflight, type EveEarnAgent } from './eve-earn-agent';
+import { createEveEarnAction, createEveEarnApi, eveEarnFacts, eveEarnOpen, type EveEarnDependencies } from './eve-earn-api';
 import { database, requestUser } from './fund-store';
 import { NoahAgentError } from './noah-agent-upload';
+import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota';
 import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
 import { PERSONAL_AGENT_CAP, personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
@@ -24,7 +25,11 @@ function earnAgent(parts: StandingParts): EveEarnAgent {
     store: parts.store, engine: parts.engine, cipher: parts.cipher, now: Date.now, uuid: () => crypto.randomUUID(),
     records: {
       get: (owner, id) => records.get(owner, id),
-      create: (owner, id, plan) => records.create(owner, records.record(id, plan, plan.name), PERSONAL_AGENT_CAP),
+      async create(owner, id, plan) {
+        // ブラウザーだけの本人の、全員で 1 日の上限（今ある Agent の作り口と同じ数え方）。サインインした本人は、数えずに通る。
+        if (!await createNoahBrowserQuota(parts.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
+        return records.create(owner, records.record(id, plan, plan.name), PERSONAL_AGENT_CAP);
+      },
     },
     inspect: (owner, agentId) => parts.runtime.inspect(owner, agentId),
     async connect(owner, agentId, id) {
@@ -65,6 +70,15 @@ export const eveEarnRequest = (request: Request) => {
 /** 「続けて任せる」の口の操作 earn（lib/noah-standing-server.ts が、要る時に読み込んで呼ぶ）。本人は、その口が確かめた物。 */
 export const eveEarnAct = (parts: StandingParts, owner: string, body: Record<string, unknown>) => createEveEarnAction(dependencies(parts))(owner, body);
 
-/** 続けて任せる本体の、始める前の確かめ（「稼ぐ」の印の Agent だけに呼ばれる）。登録情報の利用を止めた人の分は、始めない。 */
-export const eveEarnPreflightFor = (agent: { ownerId: string }) =>
-  eveEarnPreflight({ reuse: async (owner) => eveEarnFacts((await noahProfileStore().load(owner)).profile, [], Date.now()).reuse })(agent);
+/**
+ * 続けて任せる本体の、始める前の確かめ（「稼ぐ」の印の Agent だけに呼ばれる）。設定が閉じた人・登録情報の利用を止めた人・確かめが読めない時は、始めない。
+ * unsure は、印を読めなかった時。「稼ぐ」の決まった番号の Agent だけ、次の合図まで待つ（ほかの Agent は、今のまま始まる）。
+ */
+export async function eveEarnPreflightFor(agent: { ownerId: string; agentId: string }, unsure = false) {
+  if (unsure) return agent.agentId === await eveEarnAgentId(agent.ownerId) ? 'later' as const : null;
+  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string };
+  return eveEarnPreflight({
+    open: (owner) => eveEarnOpen(config.EVE_EARN_PHRASE, owner, (who) => noahIsOperator(who, config)),
+    reuse: async (owner) => eveEarnFacts((await noahProfileStore().load(owner)).profile, [], Date.now()).reuse,
+  })(agent);
+}

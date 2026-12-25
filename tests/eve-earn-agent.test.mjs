@@ -9,6 +9,7 @@ import { eveEarnPlan, eveEarnStop, EVE_EARN_NEEDS, EVE_EARN_PICKS } from '../lib
 import { goalRequest, goalStanding } from '../lib/eve-goal-contract.ts';
 import { NOAH_ACCOUNTS } from '../lib/noah-business.ts';
 import { noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
+import { NOAH_BROWSER_DAILY, noahQuotaWindow } from '../lib/noah-browser-quota.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 import { emptyNoahProfile, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 import { createNoahStandingApi } from '../lib/noah-standing-api.ts';
@@ -235,9 +236,9 @@ async function wired(t, { setting = 'on', purpose = true } = {}) {
   standingDeps.set('./noah-plan-server', { noahPlanSource: () => async () => null });
   const standing = loadRouteFixture(new URL('../lib/noah-standing-server.ts', import.meta.url), standingDeps);
   const earnDeps = new Map([
-    ['cloudflare:workers', { env }], ['./eve-earn-agent', await lib('eve-earn-agent')], ['./eve-earn-api', await lib('eve-earn-api')], ['./noah-agent-upload', await lib('noah-agent-upload')],
+    ['cloudflare:workers', { env }], ['./eve-earn-agent', await lib('eve-earn-agent')], ['./eve-earn-api', await lib('eve-earn-api')], ['./noah-agent-upload', await lib('noah-agent-upload')], ['./noah-browser-quota', await lib('noah-browser-quota')],
     ['./noah-personal-agents', await lib('noah-personal-agents')], ['./fund-store', { requestUser, database: () => f.db }],
-    ['./noah-operator', { noahIsOperator: async () => false }], ['./noah-profile-server', { noahProfileStore: () => ({ load: async () => ({ profile: world.person }) }) }],
+    ['./noah-operator', { noahIsOperator: async () => false }], ['./noah-profile-server', { noahProfileStore: () => ({ load: async () => { if (world.broken) throw Error('R2'); return { profile: world.person }; } }) }],
     ['./noah-sns-store', { createNoahSnsStore: () => ({ listAccounts: async () => [] }) }], ['./noah-standing-server', standing],
   ]);
   const earn = loadRouteFixture(new URL('../lib/eve-earn-server.ts', import.meta.url), earnDeps);
@@ -249,7 +250,7 @@ async function wired(t, { setting = 'on', purpose = true } = {}) {
   };
   const get = async () => { const response = await earn.eveEarnRequest(new Request('https://avoado.si/api/eve/earn')); return { status: response.status, text: await response.text() }; };
   const earnRows = (owner = world.owner) => f.sql.prepare("SELECT * FROM noah_standing_agents WHERE owner_id = ? AND purpose = 'earn'").all(owner);
-  return { f, world, rpc, jobs, standing, earn, post, get, earnRows };
+  return { f, world, env, rpc, jobs, standing, earn, post, get, earnRows };
 }
 const START = { action: 'earn', op: 'start', sendId: 'say:m1', timeZone: 'Asia/Tokyo' };
 
@@ -338,3 +339,68 @@ await test('本物のつなぎ: 設定が閉じている時・印の列が無い
   }
 });
 
+
+/** 「稼ぐ」の Agent の 1 回目が終わり、次の出来事が待っている所。 */
+async function waiting(t) {
+  const w = await wired(t), service = () => w.standing.noahStandingService();
+  await w.post(START); await w.post(START);
+  const [job] = [...w.jobs.values()];
+  w.jobs.set(job.id, { ...job, state: 'failed', error: 'x' });
+  await service().tick();
+  const id = await eveEarnAgentId('owner-a');
+  assert.equal((await service().enqueue({ ownerId: 'owner-a', agentId: id, source: 'owner_message', eventKey: 'now:again', payload: { at: Date.now() } })).accepted, true);
+  const event = () => ({ ...w.f.sql.prepare("SELECT status, attempts, not_before FROM noah_standing_events WHERE event_key = 'now:again'").get() });
+  return { ...w, tick: () => service().tick(), event, starts: () => w.rpc.filter((call) => call.action === 'start').length };
+}
+await test('本物のつなぎ: 始める前の確かめが読めない時は、今回は始めない。失敗にも、確かめの要る物にも数えず、読めたら続く', async (t) => {
+  const w = await waiting(t), streak = w.earnRows()[0].fail_streak;
+  w.world.broken = true;
+  for (let i = 0; i < 5; i += 1) assert.equal((await w.tick()).started, 0);
+  assert.equal(w.starts(), 1, '読めない間に始まった実行 0');
+  assert.deepEqual([w.earnRows()[0].state, w.earnRows()[0].fail_streak, w.event().status, w.event().attempts], ['on', streak, 'pending', 0]);
+  assert.equal(Number(w.f.sql.prepare("SELECT count(*) AS n FROM noah_standing_messages WHERE code LIKE 'attention%'").get().n), 0);
+  w.world.broken = false;
+  await w.tick();
+  assert.equal(w.starts(), 2, '次の合図で、やり直す');
+});
+
+await test('本物のつなぎ: 設定 EVE_EARN_PHRASE を後から閉じると、もうある「稼ぐ」の Agent の新しい回も始まらない。開けると続く', async (t) => {
+  const w = await waiting(t);
+  for (const setting of ['', 'operator', undefined]) {
+    w.env.EVE_EARN_PHRASE = setting;
+    w.f.sql.exec('UPDATE noah_standing_events SET not_before = 0');
+    assert.equal((await w.tick()).started, 0);
+    assert.deepEqual([w.starts(), w.earnRows()[0].state, w.event().status], [1, 'on', 'pending']);
+    assert.ok(w.event().not_before > Date.now(), '待ちの列の先頭に居続けない（ほかの Agent の番を使わない）');
+  }
+  w.env.EVE_EARN_PHRASE = 'on';
+  w.f.sql.exec('UPDATE noah_standing_events SET not_before = 0');
+  await w.tick();
+  assert.equal(w.starts(), 2);
+});
+
+await test('全部の停止をした人は、登録情報が空でも止まる。自分用 Agent の行も作らない', async (t) => {
+  const w = await wired(t);
+  w.world.person = { ...emptyNoahProfile(), paused: true };
+  assert.equal(JSON.parse((await w.get()).text).plan.state, 'stopped');
+  assert.equal((await w.post(START)).body.result.earn, 'consent');
+  assert.equal((await personalAgents(w.f.db).list('owner-a')).length, 0);
+  assert.equal(w.rpc.filter((call) => call.action === 'connect').length, 0);
+});
+
+await test('ブラウザーだけの本人は、全員で 1 日の上限を通る。越えたら、Agent の行も接続も作らない。サインインした本人は数えない', async (t) => {
+  const w = await wired(t);
+  w.f.sql.exec('CREATE TABLE IF NOT EXISTS rockstar_account_rate_limits (request_key TEXT NOT NULL, window INTEGER NOT NULL, attempts INTEGER NOT NULL, PRIMARY KEY (request_key, window))');
+  const used = () => w.f.sql.prepare("SELECT attempts FROM rockstar_account_rate_limits WHERE request_key = 'noah-quota:agents'").get()?.attempts ?? 0;
+  await w.post(START);
+  assert.equal(used(), 0);
+  w.world.owner = 'noah-browser:one';
+  await w.post(START); await w.post(START);
+  assert.equal(used(), 1, '同じ人の送り直しは、数えない');
+  w.f.sql.prepare('UPDATE rockstar_account_rate_limits SET attempts = ? WHERE window = ?').run(NOAH_BROWSER_DAILY.agents, noahQuotaWindow(Date.now()));
+  w.world.owner = 'noah-browser:two';
+  const connects = w.rpc.length, refused = await w.post(START);
+  assert.equal(refused.status, 429);
+  assert.match(refused.body.error, /上限/u);
+  assert.deepEqual([(await personalAgents(w.f.db).list('noah-browser:two')).length, w.rpc.length], [0, connects]);
+});

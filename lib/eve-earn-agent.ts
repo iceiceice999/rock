@@ -271,8 +271,15 @@ export type EveEarnAgent = ReturnType<typeof createEveEarnAgent>;
 
 /**
  * 続けて任せる本体が、実行を始める前に呼ぶ確かめ（lib/noah-standing-engine.ts の preflight）。呼ぶ側が、「稼ぐ」の印の Agent の時だけ呼ぶ。
- * 登録情報の利用を止めた人の分は、始めない（確かめが要る状態にする）。読めない時は、呼ぶ側が「止めない」として扱う（全部の停止は、クラウドの入口の任せ方の確かめが止める）。
+ * - 設定 EVE_EARN_PHRASE が、その人に閉じている: 始めない（closed。閉じれば、もうある「稼ぐ」の Agent も止まる。開けると続く）。
+ * - 登録情報の利用を止めた人: 始めない（authorize。確かめが要る状態にする）。
+ * - 読めない: 始めない（later。止めたかどうかが分からないので、安全な側。出来事は残り、次の合図でやり直す）。
  */
-export function eveEarnPreflight(deps: { reuse(owner: string): Promise<EveEarnFacts['reuse']> }) {
-  return async (agent: { ownerId: string }): Promise<'authorize' | null> => (await deps.reuse(agent.ownerId) === 'stopped' ? 'authorize' : null);
+export function eveEarnPreflight(deps: { reuse(owner: string): Promise<EveEarnFacts['reuse']>; open?(owner: string): Promise<boolean> }) {
+  return async (agent: { ownerId: string }): Promise<'authorize' | 'later' | 'closed' | null> => {
+    try {
+      if (deps.open && !await deps.open(agent.ownerId)) return 'closed';
+      return await deps.reuse(agent.ownerId) === 'stopped' ? 'authorize' : null;
+    } catch { return 'later'; }
+  };
 }
