@@ -19,6 +19,8 @@ type Dependencies = {
   readStats?: (owner: string, handle: string | undefined) => Promise<NoahLinkStats | null>;
   /** 編集に出す Agent（自分の掲載中の物と、ページに Agent が 0 の時の候補）。pinned は、足した Agent の packageKey。 */
   readAgents?: (owner: string, pinned: readonly string[]) => Promise<NoahLinkAgents>;
+  /** 初めて名前を決めて、ページができた後に呼ぶ。失敗しても、名前の保存は成功のまま。 */
+  pageMade?: (owner: string) => Promise<void>;
 };
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: {
@@ -80,7 +82,10 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
       if (body.action === 'unpublish') return json({ ...await withPinned(await deps.sharing.update(owner, revision, null)), ownerScope });
       if (body.action === 'handle') {
         if (typeof body.handle !== 'string') return json({ error: '共有設定を確認してください。' }, 400);
-        return json({ ...await withPinned(await deps.sharing.claimHandle(owner, revision, body.handle)), ownerScope });
+        const first = Boolean(deps.pageMade) && !(await deps.sharing.status(owner)).handle;
+        const claimed = await deps.sharing.claimHandle(owner, revision, body.handle);
+        if (first) await deps.pageMade?.(owner).catch(() => undefined);
+        return json({ ...await withPinned(claimed), ownerScope });
       }
       if (body.action === 'page') {
         // 画面が直すのは、ひとこと・順番・検索に出すか。足した Agent は「pin」で変える（ここでは今の物を残す）。

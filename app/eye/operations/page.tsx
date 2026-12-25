@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import EyeOperations from './panel';
+import EyeLinkPages from './link-pages';
 import styles from '../eye.module.css';
 export const metadata = {
   title: '収益Agentの運転 | Eye',
@@ -21,6 +22,7 @@ export default function Operations() {
         <div className={styles.operations}>
           <EyeOperations />
         </div>
+        <EyeLinkPages />
       </div>
     </main>
   );

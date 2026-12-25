@@ -69,3 +69,36 @@
   display: block;
   margin-top: 36px;
 }
+
+.linkPages {
+  margin-top: 56px;
+}
+.linkPages h2 {
+  font-size: 19px;
+  margin: 0 0 12px;
+}
+.linkPages table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.linkPages th,
+.linkPages td {
+  padding: 12px 4px;
+  border-bottom: 1px solid #38383c;
+  text-align: right;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.linkPages th:first-child {
+  text-align: left;
+}
+.linkPages thead th {
+  color: #b4b4bb;
+}
+.page .linkPages p {
+  margin: 14px 0 0;
+  font-size: 13px;
+}

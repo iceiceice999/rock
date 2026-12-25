@@ -9,6 +9,9 @@ import { parseNoahProfileLinks } from './noah-profile-links';
 import { sha256Hex } from './noah-connect-requirements';
 import { noahLinkPageCountable, noahLinkPageView, noahLinkStatsSummary } from './noah-link-page-view';
 import { noahLinkUseOpen, noahLinkUsesReady } from './noah-link-use';
+import { createNoahLinkMarketApi, readNoahLinkMarket, recordNoahLinkPageMade } from './noah-link-market';
+import { revenueAccount } from './eve-revenue-identity';
+import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
 import { noahLinkAgents, readNoahLinkOffers } from './noah-link-agents';
 import { parseAkiraFlags } from './noah-akira-config';
 import { parseNoahSupportFlag } from './noah-support';
@@ -17,6 +20,11 @@ import { NOAH_LINK_HANDLE_CHECKS_PER_MINUTE, createNoahLinkPageHitApi, readNoahL
 function sharing() {
   const { BUCKET } = env as unknown as { BUCKET?: R2Bucket };
   return BUCKET ? createNoahProfileSharing(BUCKET) : null;
+}
+
+/** 「使われた」の数を出してよいか（設定が開いていて、表がある時だけ）。 */
+async function linkUsesReady() {
+  return noahLinkUseOpen((env as unknown as Record<string, string | undefined>).NOAH_LINK_USE_STATS) && await noahLinkUsesReady(database());
 }
 
 /** 掲載中の Agent を packageKey で引く。掲載が止まった物・Agent でない物は null。 */
@@ -36,9 +44,9 @@ export async function noahProfileShareRequest(request: Request) {
       const rows = await readNoahLinkStatsRows(database(), await sha256Hex(owner));
       if (!rows) return null;
       const page = handle ? await readNoahLinkPage(handle).catch(() => null) : null;
-      const usesReady = noahLinkUseOpen((env as unknown as Record<string, string | undefined>).NOAH_LINK_USE_STATS) && await noahLinkUsesReady(database());
-      return noahLinkStatsSummary(rows, page, Date.now(), usesReady);
+      return noahLinkStatsSummary(rows, page, Date.now(), await linkUsesReady());
     },
+    pageMade: async owner => { await recordNoahLinkPageMade(database(), await sha256Hex(owner)); },
     readAgents: async (owner, pinned) => {
       const store = skyToolPackageStore(database()), config = env as unknown as Record<string, string | undefined>;
       const akira = parseAkiraFlags(config);
@@ -91,4 +99,15 @@ export async function readNoahLinkPageOwner(handle: string) {
 }
 
 /** POST /api/noah/link-page/hit。 */
-export const noahLinkPageHitRequest = createNoahLinkPageHitApi({ db: database, readPage: readNoahLinkPageOwner });
+export const noahLinkPageHitRequest = createNoahLinkPageHitApi({
+  db: database, readPage: readNoahLinkPageOwner, viewer: request => requestUser(request).catch(() => null),
+});
+
+/** GET /api/noah/link-page/market。運営の人の確かめは、Eye の「運転」と同じ（lib/noah-operator.ts）。 */
+export const noahLinkMarketRequest = createNoahLinkMarketApi({
+  operator: async request => {
+    const owner = await revenueAccount(request);
+    return Boolean(owner) && noahIsOperator(owner!, env as unknown as NoahOperatorConfig);
+  },
+  read: async () => readNoahLinkMarket(database(), Date.now(), await linkUsesReady()),
+});

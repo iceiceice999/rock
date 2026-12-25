@@ -18,11 +18,14 @@ import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
 import { NOAH_LINK_PAGE_MESSAGES } from '../lib/noah-i18n-link-page.ts';
 import { noahManagementHref, noahOwnerManagementView } from '../lib/noah-management-routes.ts';
+import { createNoahLinkMarketApi, NOAH_LINK_MARKET_WEEKS, noahLinkWeekStart, readNoahLinkMarket, recordNoahLinkPageMade } from '../lib/noah-link-market.ts';
 import { noahLinkAgents, NOAH_LINK_CANDIDATE_LIMIT, readNoahLinkOffers } from '../lib/noah-link-agents.ts';
 import { noahLinkPasteMerge, readNoahLinkPaste } from '../lib/noah-link-paste.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** 管理の「公開プロフィール」。リンクのページの編集は、ここにある（components/noah-profile.tsx の id）。 */
+const MAKE_PAGE_HREF = '/noah/manage/cloud?view=profile#profile-sharing-title';
 
 /** 偽の R2（今の共有の試験 tests/noah-profile-sharing.test.mjs と同じ型。条件つきの保存を、その場で 1 つずつ決める）。 */
 function bucketFixture() {
@@ -359,14 +362,14 @@ void test('数のまとめ: 今日・7 日・30 日（日本時間）。今の�
 
 // ---- 口（名前の空き・名前・設定・載せる） ----
 
-async function apiFixture({ published = ['other-1@1'], allow = () => true } = {}) {
+async function apiFixture({ published = ['other-1@1'], allow = () => true, pageMade } = {}) {
   const sharing = createNoahProfileSharing(bucketFixture());
   const origin = 'https://avoado.si';
   const owner = 'owner-a';
   const ownerScope = await ownerScopeFor(owner);
   let checks = 0;
   const api = createNoahProfileSharingApi({
-    authenticate: async () => owner, sharing,
+    authenticate: async () => owner, sharing, pageMade,
     loadProfile: async () => ({ revision: 1, fields: { displayName: 'のえる', email: 'private@example.test', name: '本名の見本' }, avatar: 'data:image/jpeg;base64,AAAA' }),
     allowHandleCheck: async () => { checks++; return allow(checks); },
     findPublishedAgent: async key => published.includes(key) ? { packageKey: key, name: `名前 ${key}` } : null,
@@ -464,13 +467,13 @@ void test('頁: indexable が false の時は noindex。題は「<名前> — No
   assert.match(source, /notFound\(\)/);
 });
 
-void test('頁: Agent が 0 個でリンクも 0 個の時は「まだ何も載っていません」。下の帯は /noah へ', async () => {
+void test('頁: Agent が 0 個でリンクも 0 個の時は「まだ何も載っていません」。下の帯は、自分のページを作る所へ', async () => {
   const ui = screen({ modules: { '@/lib/noah-link-page': linkPage, '@/components/noah-art-motion': { NoahPinMotion: () => null } } });
   const page = ui.mount('components/noah-link-page.tsx#NoahLinkPage', { displayName: '', handle: 'empty_page', bio: '', order: 'agents-first', indexable: false, agents: [], links: [] });
   await page.flush();
   assert.match(page.text(), /まだ何も載っていません。/);
   assert.match(page.text(), /empty_page/);
-  assert.ok(page.find('a').some(node => node.props.href === '/noah' && /Noahで自分のページを作る/.test(page.text(node))));
+  assert.ok(page.find('a').some(node => node.props.href === MAKE_PAGE_HREF && /Noahで自分のページを作る/.test(page.text(node))));
 });
 
 // ---- 詳細の頁の「自分のページに載せる」 ----
@@ -572,8 +575,9 @@ void test('数のまとめ: 表が無い・切り替えが閉じている時、�
   }
   // 数える設定と表の両方がそろった時だけ、開く。
   const server = readFileSync(new URL('../lib/noah-profile-sharing-server.ts', import.meta.url), 'utf8');
-  assert.match(server, /usesReady = noahLinkUseOpen\([^;]*NOAH_LINK_USE_STATS\) && await noahLinkUsesReady\(/);
-  assert.match(server, /noahLinkStatsSummary\(rows, page, Date\.now\(\), usesReady\)/);
+  assert.match(server, /async function linkUsesReady\(\) \{\s*return noahLinkUseOpen\([^;]*NOAH_LINK_USE_STATS\) && await noahLinkUsesReady\(/);
+  assert.match(server, /noahLinkStatsSummary\(rows, page, Date\.now\(\), await linkUsesReady\(\)\)/);
+  assert.match(server, /readNoahLinkMarket\(database\(\), Date\.now\(\), await linkUsesReady\(\)\)/);
 });
 
 void test('数のまとめ: 返す形に、日ごと・時刻・来た人の欄が無い（行に余分な欄があっても出ない）', () => {
@@ -794,7 +798,7 @@ void test('頁: 設定をまだ保存していない人のページは、Agent �
   assert.deepEqual(page.find('a').map(node => node.props['data-link-page-item']).filter(Boolean), ['agent:own-1', 'link:0']);
 });
 
-void test('頁: 下の 1 行「Noahで自分のページを作る」は、どのページにも 1 つだけ。最後のリンクで、Noah の入口へ行く', async () => {
+void test('頁: 下の 1 行「Noahで自分のページを作る」は、どのページにも 1 つだけ。最後のリンクで、自分のページを作る所へ行く', async () => {
   const agents = [{ id: 'own-1', name: 'Agent 1', summary: '', href: '/noah?package=own-1%401' }];
   const links = [{ label: 'Shop', url: 'https://shop.example/' }];
   for (const [index, body] of [{ agents, links }, { agents, links: [] }, { agents: [], links }, { agents: [], links: [] }, { agents, links, order: 'links-first' }].entries()) {
@@ -804,6 +808,89 @@ void test('頁: 下の 1 行「Noahで自分のページを作る」は、どの
     assert.equal(page.text().split('Noahで自分のページを作る').length - 1, 1, `ページ ${index}`);
     const last = page.find('a').at(-1);
     assert.match(page.text(last), /Noahで自分のページを作る/);
-    assert.equal(last.props.href, '/noah');
+    assert.equal(last.props.href, MAKE_PAGE_HREF);
   }
+});
+
+// ---- 市場の 3 つの数（W-eve-link-page-8・R-eve-link-page-06） ----
+
+const put = (sqlite, owner, day, item, count = 1) => sqlite.prepare('INSERT INTO noah_link_page_stats VALUES (?, ?, ?, ?)').run(owner.repeat(64), day, item, count);
+
+void test('市場の数: 作られた・外から開かれた・Agent が使われたページを、週ごと（月曜始まり）に、ページの数で出す', async () => {
+  // 2026-12-25 は金曜。その週は 12/21（月）〜12/27（日）。
+  const now = Date.UTC(2026, 11, 25, 3);
+  assert.equal(noahLinkWeekStart(now), '2026-12-21');
+  assert.equal(noahLinkWeekStart(Date.UTC(2026, 11, 27, 14, 59)), '2026-12-21', '日曜の終わり（日本時間）');
+  assert.equal(noahLinkWeekStart(Date.UTC(2026, 11, 27, 15)), '2026-12-28', '月曜の始まり（日本時間）');
+  const sqlite = statsDatabase();
+  put(sqlite, 'a', '2026-12-21', 'made'); put(sqlite, 'b', '2026-12-20', 'made');
+  put(sqlite, 'a', '2026-12-21', 'open', 9); put(sqlite, 'a', '2026-12-27', 'open', 4); put(sqlite, 'b', '2026-12-25', 'open');
+  put(sqlite, 'a', '2026-12-25', 'used:x', 5); put(sqlite, 'a', '2026-12-25', 'used:y', 5);
+  // 持ち主が自分で開いた分（view だけ）と、押された数は、入らない。
+  put(sqlite, 'c', '2026-12-25', 'view', 50); put(sqlite, 'c', '2026-12-25', 'agent:used:x', 50); put(sqlite, 'd', '2026-01-01', 'open');
+  const weeks = await readNoahLinkMarket(d1(sqlite), now, true);
+  assert.equal(weeks.length, NOAH_LINK_MARKET_WEEKS);
+  assert.deepEqual(weeks.slice(0, 3), [{ week: '2026-12-21', made: 1, opened: 2, used: 1 }, { week: '2026-12-14', made: 1, opened: 0, used: 0 }, { week: '2026-12-07', made: 0, opened: 0, used: 0 }]);
+  assert.ok((await readNoahLinkMarket(d1(sqlite), now, false)).every(week => week.used === null), '使われた数が準備中の間は、0 と見せない');
+  assert.equal(await readNoahLinkMarket(d1(statsDatabase({ table: false })), now, true), null);
+  assert.doesNotMatch(JSON.stringify(weeks), /a{64}|b{64}|used:/);
+});
+
+void test('市場の数: 作られたページは 1 つにつき 1 回。同時に来ても、名前を変えても増えない。残せなくても名前は決まる', async () => {
+  const sqlite = statsDatabase(), db = d1(sqlite);
+  await Promise.all([1, 2, 3].map(() => recordNoahLinkPageMade(db, 'a'.repeat(64), Date.UTC(2026, 11, 25))));
+  await recordNoahLinkPageMade(db, 'a'.repeat(64), Date.UTC(2027, 0, 25));
+  assert.deepEqual(sqlite.prepare('SELECT day, item, count FROM noah_link_page_stats').all().map(row => ({ ...row })), [{ day: '2026-12-25', item: 'made', count: 1 }]);
+  await recordNoahLinkPageMade(d1(statsDatabase({ table: false })), 'a'.repeat(64));
+  const made = [];
+  const { post } = await apiFixture({ pageMade: async owner => { made.push(owner); throw new Error('D1 unavailable'); } });
+  await post({ action: 'publish', revision: 0, profileRevision: 1 });
+  assert.equal((await post({ action: 'handle', revision: 1, handle: 'admin' })).status, 400);
+  assert.deepEqual(made, [], '名前が決まらない時は数えない');
+  assert.equal((await (await post({ action: 'handle', revision: 1, handle: 'noelle' })).json()).handle, 'noelle');
+  assert.equal((await post({ action: 'handle', revision: 2, handle: 'noelle_new' })).status, 200);
+  assert.deepEqual(made, ['owner-a']);
+});
+
+void test('市場の数: 外から開かれた数は、持ち主でない人が開いた時だけ増える。だれでも送れる口に open・made を送っても増えない', async () => {
+  const sqlite = statsDatabase(), db = d1(sqlite), countable = new Set(['view', 'agent:own-1']);
+  const send = (viewer, item = 'view') => createNoahLinkPageHitApi({ db: () => db, readPage: async () => ({ owner: 'me', ownerHash: 'f'.repeat(64), countable }), viewer: async () => viewer })(
+    new Request('https://avoado.si/x', { method: 'POST', body: JSON.stringify({ handle: 'noelle', item }), headers: { 'User-Agent': 'Mozilla/5.0' } }));
+  const rows = () => Object.fromEntries(sqlite.prepare('SELECT item, count FROM noah_link_page_stats').all().map(row => [row.item, row.count]));
+  await send('me');
+  assert.deepEqual(rows(), { view: 1 });
+  await send(null); await send('visitor-secret'); await send(null, 'agent:own-1');
+  for (const item of ['open', 'made', 'used:own-1']) await send(null, item);
+  assert.deepEqual(rows(), { view: 3, open: 2, 'agent:own-1': 1 });
+  assert.doesNotMatch(JSON.stringify(sqlite.prepare('SELECT * FROM noah_link_page_stats').all()), /visitor-secret/);
+});
+
+void test('市場の数の口: 運営の人だけ。ほかの人には DB を読む前に断る。返すのは週と 3 つの数だけ', async () => {
+  let reads = 0;
+  const make = operator => createNoahLinkMarketApi({ operator, read: async () => { reads++; return [{ week: '2026-12-21', made: 1, opened: 2, used: null }]; } });
+  const get = new Request('https://avoado.si/api/noah/link-page/market');
+  assert.equal((await make(async () => false)(get)).status, 403);
+  assert.equal((await make(async () => { throw new Error('x'); })(get)).status, 503);
+  assert.equal((await make(async () => true)(new Request(get.url, { method: 'POST' }))).status, 405);
+  assert.equal(reads, 0);
+  const open = await make(async () => true)(get);
+  assert.equal(open.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await open.json(), { weeks: [{ week: '2026-12-21', made: 1, opened: 2, used: null }] });
+  const server = readFileSync(new URL('../lib/noah-profile-sharing-server.ts', import.meta.url), 'utf8');
+  assert.match(server, /noahLinkMarketRequest = createNoahLinkMarketApi\(\{\s*operator: async request => \{\s*const owner = await revenueAccount\(request\);\s*return Boolean\(owner\) && noahIsOperator\(/);
+});
+
+void test('運営の画面: 3 つの数が週ごとに並ぶ。運営の人でない時は何も出さない。使われた数が無い時は「準備中」', async () => {
+  const styles = new Proxy({}, { get: (_, key) => String(key) });
+  const mount = async reply => {
+    const ui = screen({ modules: { '../eye.module.css': { default: styles, __esModule: true } }, fetch: async () => reply });
+    const view = ui.mount('app/eye/operations/link-pages.tsx');
+    await view.flush();
+    return view;
+  };
+  assert.equal((await mount({ status: 403, body: {} })).text().trim(), '');
+  const view = await mount({ status: 200, body: { weeks: [{ week: '2026-12-21', made: 1, opened: 2, used: null }, { week: '2026-12-14', made: 3, opened: 4, used: 5 }] } });
+  assert.deepEqual(Array.from(view.find('tr'), row => Array.from(row.props.children, cell => view.text(cell))), [['週の始まり', '作られた', '外から開かれた', 'Agentが使われた'], ['12/21', '1', '2', '準備中'], ['12/14', '3', '4', '5']]);
+  assert.match((await mount({ status: 200, body: { weeks: null } })).text(), /数は準備中です。/);
+  assert.match(readFileSync(new URL('../app/eye/operations/page.tsx', import.meta.url), 'utf8'), /<EyeLinkPages \/>/);
 });
