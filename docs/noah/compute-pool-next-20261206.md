@@ -148,13 +148,15 @@ sequenceDiagram
 | 順 | 足りない所 | 作業票 | 済んだと確かめる方法 | 状態（2026-12-25） |
 | --- | --- | --- | --- | --- |
 | 1 | 本番の台帳の確かめと、運営の 2 人の一周 | [185](../../codex/tasks/185-compute-pool-go-live.md) | 185 の手順 9 が全部できた | まだ。止まっていた理由（本番の台帳を読む方法）は、審査者だけの口を先に使う形に票を直した。本番で読めるかは、作業の時に確かめる |
-| 2 | 共有を端末のトークンだけで続ける。パソコンの登録 | [190](../../codex/tasks/190-compute-sharing-device-token.md) | 利用権の印が切れても共有が止まらない | コードと試験はある（2026-12-25 分担 G11。まだ main に入っていない）。390px・1280px の画面と Android の実機の確かめが残る |
-| 3 | 1 人が集めすぎない上限 | [189](../../codex/tasks/189-compute-pool-open-guard.md) | 1 人 1 日の上限を超えた発行 0 | 未着手 |
-| 4 | ブラウザーの確かめの道具 | [191](../../codex/tasks/191-compute-sharing-check-tool.md) | 1 つの命令で 50 項目が通る | 未着手 |
-| 5 | 速い便 | [300](../../codex/tasks/300-noah-compute-express.md)・[345](../../codex/tasks/345-land-compute-express-366.md) | 画面に円の値段が 0 件。閉じている時、配る順と枠の差が 0。開いた時の模擬で、速い便がふつうより遅い件数 0 | コードは main にある（PR #366）。設定は既定で閉じている。計算枠が足りない時の案内（「ふつうの速さで進める」）は、コードと試験がある（2026-12-25 分担 G11。まだ main に入っていない） |
-| 6 | 端末でモデルを動かす測り | [182](../../codex/tasks/182-device-llm-lot.md) | 測った表がある | 測る道具・公開の問い 200 本・表の形まである（2026-12-25 分担 G11）。実機とモデルの測定は、まだ無い |
-| 7 | Android の直し・Mac・Windows・iPhone のアプリ | [192](../../codex/tasks/192-compute-pool-android-fixes.md)・[174](../../codex/tasks/174-compute-pool-mac.md)・[183](../../codex/tasks/183-compute-pool-windows.md)・[173](../../codex/tasks/173-compute-pool-iphone.md) | 実機の記録がある | 4 つとも未着手 |
-| 8 | 自分の仕事を自分の端末で動かす | [184](../../codex/tasks/184-own-work-on-device.md) | ターミナルの操作 0 回で動く | 未着手 |
+| 2 | 自分の仕事を自分の端末で動かす（最初は Mac だけ）。先に、Mac のアプリと、Mac の分の測りが要る | [184](../../codex/tasks/184-own-work-on-device.md)（[174](../../codex/tasks/174-compute-pool-mac.md)・[182](../../codex/tasks/182-device-llm-lot.md) の Mac の分） | ターミナルの操作 0 回で動く。本人の端末が使える時に、ほかの人の端末へ出た件数 0 | 場所を選ぶ所（つながっている・空いている・力が足りる）と試験はある（2026-12-25 分担 G11。まだ main に入っていない）。本物の Mac へ仕事を渡す道は、174 と 182 の後に作る |
+| 3 | 共有を端末のトークンだけで続ける。パソコンの登録 | [190](../../codex/tasks/190-compute-sharing-device-token.md) | 利用権の印が切れても共有が止まらない | コードと試験はある（2026-12-25 分担 G11。まだ main に入っていない）。390px・1280px の画面と Android の実機の確かめが残る |
+| 4 | 1 人が集めすぎない上限 | [189](../../codex/tasks/189-compute-pool-open-guard.md) | 1 人 1 日の上限を超えた発行 0 | 未着手 |
+| 5 | ブラウザーの確かめの道具 | [191](../../codex/tasks/191-compute-sharing-check-tool.md) | 1 つの命令で 50 項目が通る | 未着手 |
+| 6 | 速い便 | [300](../../codex/tasks/300-noah-compute-express.md)・[345](../../codex/tasks/345-land-compute-express-366.md) | 画面に円の値段が 0 件。閉じている時、配る順と枠の差が 0。開いた時の模擬で、速い便がふつうより遅い件数 0。eSIM が無い人が速い便を使えた件数 0 | コードは main にある（PR #366）。設定は既定で閉じている。計算枠が足りない時の案内（「ふつうの速さで進める」）は、コードと試験がある（2026-12-25 分担 G11。まだ main に入っていない） |
+| 7 | ほかの端末でモデルを動かす測り | [182](../../codex/tasks/182-device-llm-lot.md) の残り | 測った表がある | 測る道具・公開の問い 200 本・表の形まである（2026-12-25 分担 G11）。実機とモデルの測定は、まだ無い。最初に測るモデルは Qwen |
+| 8 | Android の直し・Windows・iPhone のアプリ | [192](../../codex/tasks/192-compute-pool-android-fixes.md)・[183](../../codex/tasks/183-compute-pool-windows.md)・[173](../../codex/tasks/173-compute-pool-iphone.md) | 実機の記録がある | 3 つとも未着手 |
+
+順 2 を一周のすぐ後に置くのは、各自の端末での計算を優先する決まり（R-noah-compute-pool-13・04。P-20261218-b59d06）のためです。
 
 下の表は、2026-12-06 に決めた作業の分け方です。
 

@@ -151,6 +151,8 @@ await test('E3: 速さは時計から出す。電力は電力計の数がある�
 const cells = (text) => text.split('\n').filter((l) => l.startsWith('|') && !l.startsWith('| ---')).map((l) => l.slice(2, -2).split(' | '));
 await test('表: 記録が無い所は、全部「測っていない」。数字を 1 つも書かない', () => {
   const rows = cells(renderTables({ questions, questionsSha256 }));
+  // 最初に測るモデルは Qwen（R-noah-compute-pool-08）。
+  assert.match(renderTables({ questions, questionsSha256 }).split('\n').find((line) => line.includes('測っていない')), /\| qwen/);
   const data = rows.filter((r) => r[0].startsWith('qwen') || r[1].startsWith('qwen'));
   assert.equal(data.length, 8 + 2 + 7 + 6);
   for (const r of data) {
