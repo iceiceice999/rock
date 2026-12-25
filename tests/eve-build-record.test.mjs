@@ -17,7 +17,7 @@ import { createEveBuildRecordApi } from '../lib/eve-build-record-api.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const migration = readFileSync(new URL('../drizzle/0096_eve_build_events.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../drizzle/0097_eve_build_events.sql', import.meta.url), 'utf8');
 const distribution = NOAH_CLOUD_PROFILES.hermes.sha256, version = NOAH_CLOUD_PROFILES.hermes.version;
 const project = NOAH_EVE_HERMES_PROJECT, origin = 'https://noah.test', owner = 'owner-a', secret = 's'.repeat(64);
 const entry = { cloudProfile: 'hermes', card: { id: project, feedbackId: project, href: 'https://github.com/NousResearch/hermes-agent', name: 'Hermes', sources: [] }, families: [] };

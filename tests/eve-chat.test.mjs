@@ -68,6 +68,7 @@ void test('stateless API checks owner/origin/delegation before sending bounded c
   const coached = calls.at(-1)[1];
   assert.equal(coached.action, 'chat');
   assert.match(coached.messages.at(-1).content, /Agent作成アシスタント.*日本語.*reply本文/);
+  assert.match(coached.messages.at(-1).content, /最小工程.*成果と受取先.*測れる合格条件.*workload/);
   assert.match(coached.messages.at(-1).content, /会議メモを整理$/);
   assert.ok(validEveMessages(coached.messages));
   assert.deepEqual(coached.candidates, sent.candidates);

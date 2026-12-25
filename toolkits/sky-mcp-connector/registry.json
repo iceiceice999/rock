@@ -21,6 +21,16 @@
       "args": ["fashion-brand-ops/src/server.mjs"],
       "cwd": "..",
       "required": false
+    },
+    {
+      "id": "sky300",
+      "name": "Sky300",
+      "description": "利用条件の比較、調査票、フロー図、暗記カード、パレット、アイコン、配色、書体、書誌、ブラウザ対応、ライセンス、開発用除外設定、二要素認証方式、定跡、人口、コマンドの用例、バッジURL。端末内のみ",
+      "transport": "stdio",
+      "command": "node",
+      "args": ["sky300/server.mjs"],
+      "cwd": ".",
+      "required": false
     }
   ]
 }

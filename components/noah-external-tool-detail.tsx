@@ -26,6 +26,7 @@ export default function NoahExternalToolDetail({ toolId, language }: { toolId: s
     category={tool.category}
     summary={tool.description}
     overviewTitle={citations ? '本文の出典リンクをひとつの欄にまとめる。' : '完全版の原稿から無料で読める紹介記事を作る。'}
+    delivery={{ destination: 'browser', example: citations ? t('出典を一覧にまとめたMarkdown') : t('要点と出典を残した紹介記事') }}
     actionNote={t('入力欄を開きます。実行にはNoah用eSIMの接続が必要です。')}
     facts={[t('eSIMの接続が必要'), t('ブラウザ内で処理'), t('無料')]}
     example={citations ? '下書きに散らばった出典リンクを整理して、末尾の出典一覧にまとめたい。' : '完全版の原稿から、要点と出典を残した無料の紹介記事を作りたい。'}

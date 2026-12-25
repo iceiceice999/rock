@@ -3,7 +3,7 @@
 - 本人が言う一言: 「エージェントを作るプラットフォームを持ってるんでしょ？使えるような精度じゃないとみんな使ってくれない。確かに。じゃあイブもどんどん使った方がいいね。そうしよう。」（2026-12-14 03:52 の音声メモ）
 - 設計の正本: [Dove と登録エージェント](../noah/dove-and-registration-20261214.md) の 8 章。作業票: `codex/tasks/295-eve-build-record.md`。決まりは [エージェントエンジニアリングのルール](agent-engineering-rules.md) の 17 章「会社は、まず Eve で作る」。
 - Goal（Eveが作る）: 目的＝Eve で自分用 Agent を作った時の出来事を、中身なしで数え、Eve の精度を毎週 4 つの数で出す / 入力＝ビルドの始まり・出来た・失敗・最初の成果の出来事、運営が書く「Eve の穴」 / 期待成果＝最近 8 週 × 4 つの数の表 / 予算上限＝表に 1 出来事 1 行。読むのは最近 8 週だけ / 要る権限＝運営（審査者）だけが読み書きする
-- Eveがつなぐもの: `lib/noah-personal-agents.ts` の `createNoahPersonalAgentsApi`（新しい設計のビルドの前後と失敗）、`lib/noah-cloud-api.ts` の、仕事が終わった時に 1 回だけ呼ぶ口（最初の成果）、表 `eve_build_events`（`drizzle/0096_eve_build_events.sql`）、運営の口 `/api/eve/build-record`、運営の画面 `/noah/review/stats/internal`
+- Eveがつなぐもの: `lib/noah-personal-agents.ts` の `createNoahPersonalAgentsApi`（新しい設計のビルドの前後と失敗）、`lib/noah-cloud-api.ts` の、仕事が終わった時に 1 回だけ呼ぶ口（最初の成果）、表 `eve_build_events`（`drizzle/0097_eve_build_events.sql`）、運営の口 `/api/eve/build-record`、運営の画面 `/noah/review/stats/internal`
 - AMCの工程:
   1. 始めた（担当: Eve）— 合格条件: 新しい設計のビルドの前に 1 行（`started`）。保存済みの設計を開き直した時は書かない。
   2. 出来た・失敗した（担当: Eve）— 合格条件: 保存できたら `built`（理由 `measured`・`named`・`device`・`mcp`）。失敗したら `failed`（理由 `busy`・`no_model`・`quota`・`bad_result`・`unavailable`・`save`）。
@@ -31,7 +31,7 @@
 ## 設定
 
 - `EVE_BUILD_RECORD`: `on` で開く。それ以外は閉。閉の間は、書く口が無く、運営の口は 404、画面には何も出さない。開けるのは本人（AGENTS.md §6）。
-- 開ける前に、移行 `0096_eve_build_events` を本番 D1 に当てる（足すだけ。AGENTS.md §6 の手順）。
+- 開ける前に、移行 `0097_eve_build_events` を本番 D1 に当てる（足すだけ。AGENTS.md §6 の手順）。
 
 ## 守る事
 

@@ -21,6 +21,7 @@ export const engineeringAdvice = {
 } as const satisfies Record<NoahEngineeringStep, { tip: string; question: string }>;
 
 export const engineeringStarters = {
+  'work-planner': '次の仕事を作るAgentを設計してください。目的、新着情報、進行中の仕事、前回の成果を受け取り、目的に近づく未着手の仕事を優先順に最大3件提案します。各案に根拠、担当、渡すもの、成果物、合格条件を付け、独立した仕事は並行できると示します。重複する案を除き、変化がなければ次の確認まで待ちます。目標達成・予算上限・本人の停止で終了します。提案はNoahの仕事に返し、自動発注、応募、送信、支払いはしません。',
   'club-agenda': 'Help me design an agent for our Princeton student club. Turn our meeting notes into a short agenda for the next meeting and a list of follow-up tasks. Keep any owners and deadlines stated in the notes. Mark missing owners or deadlines as “to confirm.” Show me the draft so I can review it before sharing it with the club.',
 } as const;
 export type EngineeringStarter = keyof typeof engineeringStarters;

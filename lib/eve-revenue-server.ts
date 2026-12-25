@@ -1,3 +1,5 @@
+import { tradeGateway } from './eve-revenue-gateway';
+import { cloudCopyPrice, orderSummary, tradeProfile, tradeTick } from './eve-revenue-trade';
 import { revenuePool } from './eve-revenue-pool';
 import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
@@ -22,6 +24,7 @@ import {
 const path = 'noah-private/eve-revenue/v1/operation';
 const config = env as unknown as {
   BUCKET?: R2Bucket;
+  EVE_CLOUD_ORDERS?: string;
   NOAH_PROFILE_KEYS?: string;
   NOAH_REVIEWER_USER_IDS?: string;
   NOAH_REVIEWER_OWNER_SCOPES?: string;
@@ -71,7 +74,18 @@ async function service(): Promise<RevenueDeps> {
   };
 }
 export async function tickRevenue() {
-  await revenueTick(await service());
+  const deps = await service();
+  // Process funded work before looking for new work. An upstream outage or
+  // missing/invalid trade configuration must not disable existing draft jobs.
+  if (config.EVE_CLOUD_ORDERS) {
+    try {
+      const gateway = await tradeGateway(config.EVE_CLOUD_ORDERS);
+      if (gateway) await tradeTick(deps, gateway);
+    } catch {
+      console.warn('Eve cloud orders unavailable');
+    }
+  }
+  await revenueTick(deps);
 }
 const json = (body: unknown, status = 200) =>
   Response.json(body, {
@@ -94,11 +108,17 @@ export async function revenueRequest(request: Request) {
     const show = (s?: RevenueState, ready?: boolean) =>
       json({
         ownerScope,
+        orders: orderSummary(s?.orders),
+        ordersConfigured: Boolean(config.EVE_CLOUD_ORDERS),
         ready,
         priority: s?.priority,
         running: s?.running ?? false,
         state: s?.state ?? '停止中',
         turns: s?.turns ?? 0,
+        planOnly: s?.planOnly ?? false,
+        lastChecked: s?.lastChecked ?? null,
+        proposed: s?.proposed ?? 0,
+        inferenceAttempts: s?.inferenceAttempts ?? 0,
         compute: s?.pool ?? null,
         results: s?.results ?? [],
         due: s?.due ?? null,
@@ -122,14 +142,33 @@ export async function revenueRequest(request: Request) {
       if (!row || !row.value.running) return show(row?.value);
       delete row.value.priority;
       row.value.running = false;
+      if (row.value.orders) row.value.orders.enabled = false;
       row.value.state = '停止中';
       if (!(await deps.save(row.value, row.etag)))
         return json({ error: 'retry' }, 409);
       await deps.cancelPool?.(row.value.pool);
       return show(row.value);
     }
+    if (input.action === 'start-orders') {
+      if (!row || input.confirm !== true || input.policy !== 'copy-review/1' ||
+          input.agentId !== row.value.agentId || input.price !== cloudCopyPrice)
+        return json({ error: 'request' }, 400);
+      const gateway = await tradeGateway(config.EVE_CLOUD_ORDERS);
+      if (!gateway) return json({ error: 'orders-unconfigured' }, 409);
+      const s = row.value;
+      const revision = await tradeProfile(deps, s, gateway);
+      if (revision === null || (s.orders && s.orders.pin !== gateway.pin) ||
+          (s.orders?.job && s.orders.revision !== revision))
+        return json({ error: 'changed' }, 409);
+      if (s.orders?.enabled) return show(s);
+      s.orders = { closed: {}, ...s.orders, enabled: true, revision, pin: gateway.pin,
+        due: Date.now(), status: '売り場と委任の確認待ち' };
+      if (!(await deps.save(s, row.etag))) return json({ error: 'retry' }, 409);
+      return show(s);
+    }
     if (
       input.action !== 'start' ||
+      (input.planOnly !== undefined && typeof input.planOnly !== 'boolean') ||
       !noahCloudId(input.agentId) ||
       input.confirm !== true
     )
@@ -147,6 +186,8 @@ export async function revenueRequest(request: Request) {
     if (!connected || !connectionId || !digest)
       return json({ error: 'connection' }, 409);
     const old = row?.value;
+    if (old?.pending && input.planOnly === true)
+      return json({ error: 'pending' }, 409);
     if (
       old &&
       (old.agentId !== agentId ||
@@ -164,6 +205,8 @@ export async function revenueRequest(request: Request) {
       results: [],
       seen: [],
       ...old,
+      orders: old?.orders && { ...old.orders, enabled: false },
+      planOnly: input.planOnly === true,
       priority: input.priority,
       running: true,
       due: Date.now(),

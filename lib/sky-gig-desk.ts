@@ -159,6 +159,20 @@ export function parseCoconalaPosting(input: { id: string; text: string; url?: st
   };
 }
 
+/**
+ * 本人の体・声・顔・居場所・資格・実体験が要る仕事（2026-12-24 本人「遠隔で完結する物しか受けちゃだめ。全部 AI がやるから」）。
+ * 当たった語を返す。無ければ null。「面談なし」「撮影はありません」のように、要らないと書いてある物は数えない。
+ */
+const PERSON_NEEDED = /電話(?:対応|応対|で|にて|連絡|営業|受付)|通話|テレアポ|架電|面談|面接|(?:ビデオ|オンライン|web|zoom)(?:通話|会議|ミーティング|打ち?合わ?せ)|zoom(?:で|にて)の?(?:説明|顔合わせ|研修)|顔出し|顔写真|自撮り|出社|出勤|常駐|来社|来店|訪問(?:して|できる|調査|営業)|対面|現地(?:で|へ|に|調査|確認|スタッフ)|(?:[都道府県市区内外]|国内|海外|近郊)に?(?:在住|お住まい)|在住の?方|撮影(?:して|できる|スタッフ|を(?:お願い|依頼))|(?:音声|声)の?(?:録音|収録)|録音して|声優|ナレーター|出演|(?:看護師|医師|薬剤師|弁護士|税理士|社労士|行政書士|医療従事者)(?:の(?:方|資格)|限定)|体験談|実体験|(?:あなた|ご自身|ご本人)の(?:経験|体験)|資格(?:が)?(?:必須|必要|をお持ち)/giu;
+export function personNeeded(posting: Pick<GigPosting, 'title' | 'body'>): string | null {
+  const text = `${posting.title}\n${posting.body}`.normalize('NFKC');
+  for (const match of text.matchAll(PERSON_NEEDED)) {
+    const after = text.slice(match.index + match[0].length, match.index + match[0].length + 10);
+    if (!/^[^。\n]{0,4}(?:なし|無し|不要|必要(?:は)?(?:なし|ありません|ない)|ありません|ございません|しません)/u.test(after)) return match[0];
+  }
+  return null;
+}
+
 /** 文面から読み取れる条件。書かれていないことは「未確認」のままにする。 */
 export function readPostingConstraints(posting: GigPosting) {
   const text = `${posting.title}\n${posting.body}`.normalize('NFKC');
@@ -333,6 +347,9 @@ export function triageGig(input: {
     return skip([`応募が${posting.applicants}人。${policy.maximumApplicants}人を超える募集は見送る`]);
   const constraints = readPostingConstraints(posting);
   if (constraints.aiUse === 'not_allowed') return skip(['AIでの制作を認めない募集']);
+
+  const person = personNeeded(posting);
+  if (person) return skip([`本人が動く必要がある募集（「${person}」）。AIだけで終わらない`]);
 
   const haystack = `${posting.title}\n${posting.category ?? ''}\n${posting.body}`.normalize('NFKC').toLowerCase();
   const matched = input.offers

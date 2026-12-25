@@ -121,3 +121,30 @@ void test('lost response never causes second dispatch', async () => {
   assert.equal(f.state().state, '実行結果不明');
   assert.equal(f.calls.length, 1);
 });
+
+void test('proposal-only mode keeps checking, even if a source replays the same id', async () => {
+  const f=fixture();
+  f.state().planOnly=true;
+  f.deps.discover=async()=>listing;
+  await Promise.all([f.tick(),f.tick()]);
+  await f.tick(900001);
+  const current=f.state();
+  assert.equal(current.turns,2);
+  assert.equal(current.proposed,1);
+  assert.equal(current.running,true);
+  assert.ok(current.due>current.lastChecked);
+  assert.match(current.results[0].result,/担当　開発の提案担当/);
+  assert.match(current.results[0].result,/合格条件/);
+  assert.equal(f.calls.length,0);
+});
+void test('empty cycles and completed IDs do not start the model, even in draft mode', async () => {
+  const f=fixture();
+  f.deps.discover=async()=>undefined;
+  await f.tick();
+  f.state().seen.push(listing.id);
+  f.deps.discover=async()=>listing;
+  await f.tick(900001);
+  assert.equal(f.state().turns,2);
+  assert.equal(f.calls.length,0);
+  assert.equal(f.state().running,true);
+});

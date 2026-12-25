@@ -204,7 +204,8 @@ async function worker(db, token) {
 }
 
 async function cloudControl(action) {
-  const browser = await openBrowser(true);
+  const probe = action === 'cloud-probe';
+  const browser = await openBrowser(!probe);
   const origin = 'https://avoado.si';
   const path = '/api/noah/eve-revenue';
   let scope;
@@ -229,6 +230,16 @@ async function cloudControl(action) {
     }
   }
   try {
+    if (probe) {
+      try {
+        const { running, state, turns, due, ordersConfigured, orders } = await call(path);
+        console.log({ running, state, turns, due, ordersConfigured, orders });
+      } catch (error) {
+        console.error(error.message.includes('サインイン') ? 'Noahへのサインイン待ち' : 'クラウドの状態を取得できません。');
+        process.exitCode = 1;
+      }
+      return;
+    }
     await browser
       .pages()[0]
       .goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
@@ -245,6 +256,12 @@ async function cloudControl(action) {
     }
     if (!state) throw Error('サインイン待ちのため操作は未実施です');
     scope = state.ownerScope;
+    if (action === 'cloud-orders') {
+      if (!state.ordersConfigured) throw Error('取引の署名元と専用接続が未設定です');
+      if (!state.running || state.planOnly) throw Error('クラウドの制作接続を確認してください');
+      state = await call(path, { action: 'start-orders', agentId: '203eabfb-9025-45a1-9b99-4143f2b41d0d',
+        policy: 'copy-review/1', price: 8000, confirm: true });
+    }
     if (action === 'cloud-stop') state = await call(path, { action: 'stop' });
     if (action === 'cloud-start' && !state.running) {
       const view = await call('/api/noah/profile');
@@ -258,6 +275,8 @@ async function cloudControl(action) {
       state: state.state,
       turns: state.turns,
       due: state.due,
+      ordersConfigured: state.ordersConfigured,
+      orders: state.orders,
     });
     if (action === 'cloud-review') console.log(state.results);
   } finally {
@@ -268,6 +287,7 @@ async function cloudControl(action) {
 async function main(action, arg) {
   process.umask(0o077);
   const path = join(root, 'work.sqlite');
+  if (action === 'cloud-probe') return cloudControl(action);
   if (action === 'status' && !existsSync(path))
     return console.log({ running: false, state: '停止中' });
   if (action !== 'status') mkdirSync(root, { recursive: true, mode: 0o700 });
@@ -290,7 +310,7 @@ async function main(action, arg) {
     CREATE TABLE IF NOT EXISTS runner(id INTEGER PRIMARY KEY,token TEXT,heartbeat INTEGER,state TEXT,owner TEXT,turn INTEGER,last TEXT);
     INSERT OR IGNORE INTO runner VALUES(1,NULL,0,'停止中',NULL,0,NULL);`);
   if (
-    ['cloud-start', 'cloud-stop', 'cloud-status', 'cloud-review'].includes(
+    ['cloud-start', 'cloud-stop', 'cloud-status', 'cloud-review', 'cloud-orders'].includes(
       action,
     )
   ) {

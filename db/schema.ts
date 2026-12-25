@@ -4605,7 +4605,74 @@ export const noahHandPostings = sqliteTable('noah_hand_postings', {
   check('noah_hand_postings_decision', sql`${t.decision} IN ('propose', 'skip')`),
 ]);
 
-// Eve の精度の記録（作業票 295）。中身は入れない。DDL は drizzle/0096_eve_build_events.sql。
+// Dove の応募を本人のパソコンへ 1 回だけ渡す箱と端末（作業票 350）。DDL は drizzle/0095_noah_hand_dispatches.sql。
+export const noahHandDevices = sqliteTable('noah_hand_devices', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  name: text('name').notNull(),
+  keySha256: text('key_sha256').notNull(),
+  createdAt: integer('created_at').notNull(),
+  lastSeenAt: integer('last_seen_at'),
+  revokedAt: integer('revoked_at'),
+}, (t) => [
+  uniqueIndex('noah_hand_devices_key').on(t.keySha256),
+  uniqueIndex('noah_hand_devices_live').on(t.ownerId).where(sql`${t.revokedAt} IS NULL`),
+]);
+
+export const noahHandDispatches = sqliteTable('noah_hand_dispatches', {
+  callId: text('call_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  seq: integer('seq').notNull(),
+  hand: text('hand').notNull(),
+  payloadCipher: text('payload_cipher'),
+  payloadSha256: text('payload_sha256').notNull(),
+  state: text('state').notNull(),
+  deviceId: text('device_id'),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  takenAt: integer('taken_at'),
+  leaseUntil: integer('lease_until'),
+  finishedAt: integer('finished_at'),
+}, (t) => [
+  index('noah_hand_dispatches_owner').on(t.ownerId, t.state, t.createdAt),
+  index('noah_hand_dispatches_due').on(t.state, t.expiresAt),
+  check('noah_hand_dispatches_state', sql`${t.state} IN ('waiting', 'taken', 'done', 'expired')`),
+]);
+
+// 本人確認の書類の「投函口の箱」（作業票 292）。封をした中身は R2。表は、種類・国・期限・大きさだけ。DDL は drizzle/0096_noah_identity_seals.sql。
+export const noahIdentitySeals = sqliteTable('noah_identity_seals', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  kid: text('kid').notNull(),
+  kind: text('kind').notNull(),
+  country: text('country').notNull(),
+  bytes: integer('bytes').notNull(),
+  expiresOn: text('expires_on').notNull(),
+  createdAt: integer('created_at').notNull(),
+  deletedAt: integer('deleted_at'),
+}, (t) => [index('noah_identity_seals_owner').on(t.ownerId, t.deletedAt)]);
+
+// 渡した記録（足すだけ。値は入れない。state は started からだけ変えられる）。
+export const noahIdentityHandovers = sqliteTable('noah_identity_handovers', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  sealId: text('seal_id'),
+  destination: text('destination').notNull(),
+  destinationRevision: integer('destination_revision').notNull(),
+  level: text('level').notNull(),
+  fields: text('fields').notNull(),
+  mandateId: text('mandate_id'),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+}, (t) => [
+  index('noah_identity_handovers_owner').on(t.ownerId, t.createdAt),
+  index('noah_identity_handovers_seal').on(t.ownerId, t.destination, t.sealId),
+]);
+
+// Eve の精度の記録（作業票 295）。中身は入れない。DDL は drizzle/0097_eve_build_events.sql。
 export const eveBuildEvents = sqliteTable('eve_build_events', {
   id: text('id').primaryKey().notNull(),
   ownerDigest: text('owner_digest').notNull(),

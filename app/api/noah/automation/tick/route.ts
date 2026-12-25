@@ -1,6 +1,7 @@
 import { tickRevenue } from '@/lib/eve-revenue-server';
 import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
+import { sweepNoahHandDispatches } from '@/lib/noah-hands-device-server';
 import { noahPushService } from '@/lib/noah-push-server';
 import { noahScheduleService } from '@/lib/noah-cloud-server';
 import { noahSnsService } from '@/lib/noah-sns-server';
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
   const xLikes = await Promise.resolve().then(() => noahXLikesService().tick()).catch(() => null);
   // 続けて任せる Agent（task 290）。閉じている時は D1 に触らず { disabled: true }。
   const standing = await Promise.resolve().then(() => noahStandingService().tick()).catch(() => null);
+  // Dove の箱（task 350）。期限を過ぎた応募を閉じる。閉じている時は D1 に触らない。
+  await Promise.resolve().then(() => sweepNoahHandDispatches()).catch(() => null);
   // 任せ方（task 298）。前の日の「知らせる」が 20 件を超えた人へ「ほか n 件」を 1 回。閉じている時は D1 に触らず { disabled: true }。
   // 返事の形は変えない（tests/noah-standing-server.test.mjs）。
   await Promise.resolve().then(async () => { await noahTrustService().tick(); }).catch(() => null);

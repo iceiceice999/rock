@@ -1,6 +1,6 @@
 'use client';
 /**
- * 掲載中の Agent の詳細の「一番上の箱」（作業票 297。設計: docs/noah/memo-20261214-design.md の 3.3）。見本は 3 つで、型を全部変える。
+ * 掲載中の Agent の詳細の「一番上の箱」（作業票 297。設計: docs/noah/memo-20261214-design.md の 3.3）。見本ごとに、型を全部変える。
  * - a「ひとこと」: 文字が主役（店の棚の札）。小さい表紙・名前・提供元・1 文・接続のボタン・数の行。
  * - b「やってみせる」: 動きが主役（実演）。渡す物 → 動いている所 → 返る物 の 3 コマが 1 回だけ順に進む。押すと、もう 1 回。
  * - c「箱」: 物が主役（商品の箱）。窓に表紙、札に名前、箱の中身にできる事を 3 つまで、シールに「つないだ人」。丸い大きいボタンが接続のボタン。
@@ -9,10 +9,11 @@
  */
 import { useState, type ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
-import type { NoahDetailDemo, NoahDetailTopSample } from '@/lib/noah-detail-top';
+import type { NoahDetailDemo, NoahDetailOutcome, NoahDetailTopSample, noahDetailDoing } from '@/lib/noah-detail-top';
 import styles from './noah-detail-top.module.css';
 
 export type NoahDetailTopProps = {
+  delivery?: ReactNode;
   sample: NoahDetailTopSample;
   name: string;
   provider?: string;
@@ -36,6 +37,10 @@ export type NoahDetailTopProps = {
   actionNote?: ReactNode;
   /** つながっているか（c のふたを開けたままにする）。 */
   connected: boolean;
+  outcome?: NoahDetailOutcome;
+  doing?: ReturnType<typeof noahDetailDoing>;
+  outcomeScoped?: boolean;
+  peers?: { owners: number; medianPaidYen: number } | null;
 };
 
 function Counts({ holders, comments }: { holders: number | null; comments: number | null }) {
@@ -58,11 +63,66 @@ function Who({ name, provider, meta, level = 1 }: { name: string; provider?: str
   </div>;
 }
 
+function Outcome({ outcome, line, scoped }: { outcome: NoahDetailOutcome; line: NoahDetailTopProps['line']; scoped?: boolean }) {
+  const { t, locale } = useNoahLocale();
+  const number = new Intl.NumberFormat(locale);
+  const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
+  const yen = (value: number) => currency.format(value).replace('￥', '¥');
+  if (outcome.kind === 'unknown') return null;
+  return <div className={styles.outcome} data-noah-outcome={outcome.kind}>
+    {outcome.kind === 'paid' && <>
+      <h2>{scoped ? t('今月の着金') : t('今月の着金（あなたの全部の Agent）')}</h2>
+      <p className={styles.amount}>{yen(outcome.paidYen)}</p>
+      {(outcome.matched !== null || outcome.pending !== null) && <p>{[
+        outcome.matched === null ? null : t('照合済み {count} 件', { count: number.format(outcome.matched) }),
+        outcome.pending === null ? null : t('進めている仕事 {count} 件', { count: number.format(outcome.pending) }),
+      ].filter(Boolean).join(t('・'))}</p>}
+      {outcome.partial && <p>{t('照合の途中です')}</p>}
+      {outcome.costYen !== null && outcome.netYen !== null && <p>{t('費用 {cost}・差し引き {net}', { cost: yen(outcome.costYen), net: yen(outcome.netYen) })}</p>}
+    </>}
+    {outcome.kind === 'none' && <>
+      <h2 className={styles.line}>{t('まだ着金はありません')}</h2>
+      {outcome.pending !== null && outcome.pending > 0 && <p>{t('進めている仕事 {count} 件', { count: number.format(outcome.pending) })}</p>}
+    </>}
+    {outcome.kind === 'signed-out' && <>
+      {line && ('text' in line ? <p className={styles.line}>{line.text}</p>
+        : <p className={styles.line}><span>{line.give}</span><span className={styles.arrow} aria-hidden="true">→</span><span>{line.get}</span></p>)}
+      <p>{t('つなぐと、ここに今月の着金が出ます')}</p>
+    </>}
+    {outcome.kind === 'over-limit' && <p>{t('件数が多いため、ここでは合計を出せません')}</p>}
+  </div>;
+}
+
+function Doing({ doing }: { doing: NonNullable<NoahDetailTopProps['doing']> }) {
+  const { t, locale } = useNoahLocale();
+  const [now] = useState(() => Date.now());
+  const minutes = 'at' in doing && doing.at !== null ? Math.max(0, Math.floor((now - doing.at) / 60_000)) : null;
+  return <p className={styles.note} data-noah-doing>
+    {'pending' in doing
+      ? t('いま: 仕事を {count} 件進めています', { count: new Intl.NumberFormat(locale).format(doing.pending) })
+      : t('いま: {text}', { text: doing.text })}
+    {minutes !== null && t('（{time}）', { time: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-minutes, 'minute') })}
+  </p>;
+}
+
 export default function NoahDetailTop(props: NoahDetailTopProps) {
   const { t, locale } = useNoahLocale();
   const [run, setRun] = useState(0);
   const [opened, setOpened] = useState(false);
   const { sample, name, provider, meta, icon, visual, thumb, line, demo, uses, holders, comments, action, actionNote, connected } = props;
+
+  if (sample === 'd') return <section className={`${styles.top} ${styles.outcomes}`} data-noah-detail-top="d" aria-label={name}>
+    <div className={styles.showHead}>
+      <span className={styles.icon} aria-hidden="true">{icon}</span>
+      <Who name={name} provider={provider} meta={meta} />
+    </div>
+    <Outcome outcome={props.outcome ?? { kind: 'unknown' }} line={line} scoped={props.outcomeScoped} />
+    {props.delivery}
+    <div className={styles.action}>{action}</div>
+    {actionNote && <p className={styles.note}>{actionNote}</p>}
+    {props.doing && <Doing doing={props.doing} />}
+    <Counts holders={holders} comments={comments} />
+  </section>;
 
   if (sample === 'b' && demo) return <section className={`${styles.top} ${styles.show}`} data-noah-detail-top="b" aria-label={name}>
     <div className={styles.showHead}>
@@ -75,6 +135,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
       <li className={styles.frame} data-frame="3"><span className={styles.frameLabel}>{t('返る物')}</span><p className={styles.frameText}>{demo.get}</p></li>
     </ol>
     <button type="button" className={styles.again} onClick={() => setRun((n) => n + 1)}>{t('もう一度見る')}</button>
+    {props.delivery}
     <div className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={holders} comments={comments} />
@@ -96,6 +157,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
       </div>
     </div>
     {/* 押した時に、ふたが開く（短い動き。CSS だけ）。押した物は、今の接続のボタンそのもの。 */}
+    {props.delivery}
     <div className={`${styles.action} ${styles.round}`} onClickCapture={() => setOpened(true)}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={null} comments={comments} />
@@ -108,6 +170,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     </div>
     {line && ('text' in line ? <p className={styles.line}>{line.text}</p>
       : <p className={styles.line}><span>{line.give}</span><span className={styles.arrow} aria-hidden="true">→</span><span>{line.get}</span></p>)}
+    {props.delivery}
     <div className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     <Counts holders={holders} comments={comments} />

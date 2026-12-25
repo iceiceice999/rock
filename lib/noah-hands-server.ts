@@ -5,16 +5,16 @@
  * - earn.sources.read は NOAH_WORK_SHARE_PUBLIC_READ === 'true' の時だけつながる（今ある「探す」と同じ読み方）。
  * - registration.start は、今ある登録の入口（createNoahRegistrationApi）を、サーバーの中から本人として呼ぶ。中身は変えない。
  *   値は、今ある registrationProfileResolver が送る直前に入れる。登録の受付の鍵（X-Noah-Registration-Key）は、本人ごとに HMAC で決める。
- * - earn.proposal.send は、つながない（作業票 296）。
+ * - earn.proposal.send は、NOAH_DOVE === 'on' で NOAH_HANDS_KEY（16 進 64 文字）が正しい時だけつながる（作業票 350）。
+ *   つながっても、サーバーは売り場へ送らない。本人のパソコンに渡す箱へ入れるだけ。
  */
 import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
-import { createRegistrationExecutor, createSourcesReadExecutor, registrationDestinationLevel, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
+import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
 import { createNoahHandsStore } from './noah-hands-store';
-import { readCoconalaPublicPage } from './noah-coconala-pages';
 import { personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
 import { createNoahRegistrationApi, parseRegistrationProviders, registrationFingerprint, type ConfiguredRegistration } from './noah-registration';
@@ -22,12 +22,27 @@ import { registrationProfileResolver } from './noah-registration-profile';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
-import type { HandLevel } from './noah-hands';
+import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
+import { noahHandRule } from './noah-hands-rule';
+import { noahSnsCipher } from './noah-sns-accounts';
+import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
 
 const ORIGIN = 'https://avoado.si';
 type Config = Record<string, string | undefined>;
 const config = () => env as unknown as Config;
 export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
+const day = () => new Date().toISOString().slice(0, 10);
+const rule = (hand: HandName, destination: string) => noahHandRule(hand, destination, day());
+/** Dove（応募を本人のパソコンへ渡す）の部品。どれかが欠けたら null。 */
+export function noahDoveParts(db: D1Database) {
+  if (!noahHandsOpen() || config().NOAH_DOVE !== 'on') return null;
+  const cipher = noahSnsCipher(config().NOAH_HANDS_KEY, NOAH_HAND_DISPATCH_CIPHER_INFO);
+  return cipher ? { cipher, store: createNoahHandDispatchStore({ db }) } : null;
+}
+/** Eve が、応募の手を持つ設計を出してよいか。 */
+export function noahDoveOpen() {
+  try { return config().NOAH_STANDING === 'on' && noahDoveParts(database()) !== null; } catch { return false; }
+}
 
 function registrationProviders(): { providers: ConfiguredRegistration[]; runtime: ReturnType<typeof noahRegistrationRuntime> } {
   const runtime = noahRegistrationRuntime();
@@ -70,10 +85,13 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   const { providers, runtime } = registrationProviders();
   const known = destinations(providers);
   const profiles = noahProfileStore();
-  const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? (url: string) => readCoconalaPublicPage(url) : null;
+  const dove = noahDoveParts(db);
+  const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? readVenuePublicPage : null;
   return createNoahHandsRunner({
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
+    ...(dove ? { rule } : {}),
     executors: {
+      ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       'registration.start': createRegistrationExecutor({
         providers, start: registrationStart(providers, runtime),
@@ -85,7 +103,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
     },
     destination: (hand, id) => {
       if (hand === 'registration.start') { const d = known.find((k) => k.id === id); return d ? { level: d.level } : null; }
-      return id === 'coconala-requests' ? { level: 'none' } : null;
+      return Object.hasOwn(NOAH_HAND_SOURCES, id) ? { level: 'none' } : null;
     },
     knownDestinations: () => known.map((d) => d.id),
     ownerSetting: async (owner, hand, id) => {
@@ -107,8 +125,16 @@ export function noahHandsService() {
   try {
     const db = database();
     const { providers } = registrationProviders();
+    const dove = noahDoveParts(db);
     return createNoahHandsApi({
-      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }),
+      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? {
+        rule, dispatch: dove.store, dispatchCipher: dove.cipher,
+        // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
+        settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
+          const { settleOwnerProposal } = await import('./noah-hands-device-server');
+          await settleOwnerProposal(ref, state);
+        },
+      } : {}),
       agents: {
         async get(owner, id) {
           const record = await personalAgents(db).get(owner, id);
