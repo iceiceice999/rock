@@ -1,0 +1,394 @@
+/**
+ * Eve が、本人の頼みを本当に作る番（W-eve-need-resolution-2・3・8。R-eve-need-resolution-02・03・06）。
+ *
+ * 1 回の合図（毎分）で、番を 1 つだけ進める。
+ *   queued（順番待ち）→ building（作る）→ trial（例で試し、Jev が見る）→ offered（本人に差し出す）→ accepted / declined
+ *                                                                          └ 3 回だめなら failed（理由を本人に出す）
+ *  - 作る物は lib/eve-need-birth.ts の eveNeedBuildPlan が選ぶ。設計図は eveNeedSpec。作る口は、今ある自分用 Agent の口
+ *    （lib/noah-personal-agents.ts）を、その本人の名義で呼ぶ。1 日の数（全体 20・1 人 5。候補）も、その口が今ある表で数える。
+ *  - 作る前に、確かめた型 → マスの部品の順に棚を見る。部品がそろっていれば、LLM を呼ばずに、つないで組む。
+ *    足りない時は、その番で部品を 1 つだけ作り、本人の行は順番待ちに戻す。
+ *  - 試験は、設計図の例を、本人のクラウドの口で 1 つずつ動かし、Jev（lib/jev-trial.ts）が合格条件だけで見る。
+ *    合格の印は、作る口が仕事の記録をもう一度 Jev に見せて付ける。Eve は合格にしない。
+ *  - 二重に作らない: 同じ人の同じ負は 1 日 1 行。番は期限（lease_until）つきで、書いた時刻（updated_at）が合う時だけ取れる。
+ *    Agent と依頼の番号は行から決まるので、途中で止まって続きから始めても、同じ物を指す。
+ *  - 枠・クラウドの都合で進めない時は、失敗に数えずに待つ。
+ * 本人の 1 文は、表・記録（ログ）・型・部品に書かない。外への送信・登録・支払いはしない（作る物は、文を返すだけの Agent）。
+ */
+import { EVE_SHARED_BUILD_MIN_PEOPLE, eveNeedBuildPlan, eveNeedGroups, type EveNeedRequest } from './eve-need-birth.ts';
+import { eveCellBrief, eveCellKey, type EveCellKey } from './eve-need-cells.ts';
+import { eveNeedBuildText, type EveNeedBuildAction, type EveNeedBuildState, type EveNeedBuildView, type EveNeedFailReason } from './eve-need-offer.ts';
+import { createEveNeedRequestStore, type EveNeedBuilderDesk, type EveNeedRequestBucket } from './eve-need-requests.ts';
+import { eveNeedSpec, type EveNeedCoarseFrame, type EveNeedSpec } from './eve-need-spec.ts';
+import { createEveNeedShelf, eveNeedType, eveNeedTypeKey, type EveNeedCellPart, type EveNeedType } from './eve-need-types.ts';
+import { EVE_ONE_TAP_BUSY, EVE_ONE_TAP_CROWDED, EVE_ONE_TAP_FULL, EVE_ONE_TAP_SAME, takeEveDailyBuild } from './eve-one-tap-quota.ts';
+import { EVE_BUILD_INSTRUCTIONS_LIMIT, eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, type PersonalPlan } from './eve-personal-build.ts';
+import { jevTrialVerdict } from './jev-trial.ts';
+import { automationId, type AutomationDb } from './noah-automation-store.ts';
+import { NOAH_CLOUD_ALL_OUT_TEXT, NOAH_CLOUD_MODEL, NOAH_CLOUD_OWNER_OUT_TEXT, noahCloudDigest } from './noah-cloud-contract.ts';
+import { sha256Hex } from './noah-connect-requirements.ts';
+import type { NoahCardRole, NoahPainKind } from './noah-need-concepts.ts';
+import { createNoahPersonalAgentsApi, PERSONAL_AGENT_CAP, PERSONAL_AGENT_FULL, personalAgents } from './noah-personal-agents.ts';
+import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
+
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+/** 番を持てる時間。作る口の時間切れ（55 秒）と、その口の鍵（90 秒）より長くする。 */
+export const EVE_NEED_LEASE_MS = 180_000;
+/** この回数だめなら、理由を出して終わる。 */
+export const EVE_NEED_MAX_ATTEMPTS = 3;
+/** クラウドが止まっている時・混んでいる時に、次に試すまでの間（候補）。 */
+const CLOUD_WAIT_MS = 10 * MINUTE;
+/** 1 回の合図で読む、順番待ちの行と、同じ負を数えるための行の数。 */
+const SCAN = 40;
+const ORIGIN = 'https://avoado.si';
+
+export type EveNeedBuildRow = {
+  id: string; owner_id: string; signature_hash: string; day: string; request_key: string; type_key: string | null; state: EveNeedBuildState;
+  via: 'built' | 'type' | null; agent_id: string | null; people: number; attempts: number; run_no: number; reason: string | null;
+  lease_until: number | null; solved_at: number | null; created_at: number; updated_at: number;
+};
+type Reply = { status: number; body: Record<string, unknown> };
+export type EveNeedBuilderDeps = {
+  db: AutomationDb;
+  bucket: EveNeedRequestBucket;
+  now?: () => number;
+  /** 無料のクラウドの受付（eve-build）。 */
+  runtime: (body: Record<string, unknown>) => Promise<Response>;
+  /** 本人のクラウドの口（GET /api/noah/cloud-agents と同じ物）を、本人の名義で呼ぶ。post が無い時は読むだけ。 */
+  cloud: (owner: string, agentId: string, request: { jobId?: string; post?: Record<string, unknown> }) => Promise<Reply>;
+  authorizeBuild: (owner: string) => Promise<void>;
+  /** 本人が開いた画面外の知らせ。中身は渡さない。 */
+  notify: (owner: string, source: string) => Promise<unknown>;
+};
+
+/** 次に無料の枠が戻る時刻（UTC 0 時）。「明日の順番」は、この時刻まで待つ事。 */
+const tomorrow = (now: number) => (Math.floor(now / DAY) + 1) * DAY;
+
+/** 種類ごとの、できた文章に必ず入る見出し。Jev が機械で判定できる形にするため、語で決める。 */
+const HEADINGS: Readonly<Record<NoahPainKind, readonly [string, string]>> = Object.freeze({
+  time: ['できた物', '次にする事'], money: ['一覧', '減らせる所'], forget: ['期日', '次にする事'], unknown: ['手順', '出典'], decide: ['候補', '比べる軸'],
+  find: ['候補', '条件'], worry: ['公式の相談先', '相談の目安'], body: ['公式の相談先', '相談の目安'], people: ['下書き', '本人が送る'],
+});
+const MAX_LINES = 40;
+
+/** 設計図を、自分用 Agent の設計の形（evePersonalPlan が受け取る形）に直す。brief は本人の分だけに入る。 */
+export function eveNeedPersonalPlan(spec: EveNeedSpec, brief: string | null): PersonalPlan | null {
+  const kind = spec.scheme.id.split(':')[0] as NoahPainKind;
+  const [first, second] = HEADINGS[kind];
+  const steps = spec.parts.filter((part) => part.role !== 'act').slice(0, 4);
+  return evePersonalPlan({
+    name: spec.title.slice(0, 100),
+    summary: spec.pain.slice(0, 500),
+    input: `困っている事と、その材料の文。渡された物だけを使う。${brief ? `頼まれた事: ${brief}` : ''}`.slice(0, 300),
+    outcome: `「${first}」と「${second}」の見出しを付けた、短い文章。分からない事は、分からないと書く。目当ては、${spec.proof.check}。`.slice(0, 300),
+    acceptance: `「${first}」と「${second}」を含む。${MAX_LINES}行以内`,
+    steps: steps.map((part) => ({ agentId: null, role: part.label, output: (part.build ?? part.label).slice(0, 180) })),
+  });
+}
+
+/** 部品の手順を 1 つにつなぐ。長い部品は、行の切れ目までで短くする。入り切らない時は、部品の説明と合格条件だけを使う。 */
+export function eveNeedCompose(parts: readonly EveNeedCellPart[]): string | null {
+  if (!parts.length) return null;
+  const share = Math.floor(EVE_BUILD_INSTRUCTIONS_LIMIT / parts.length) - 1;
+  return eveBuildInstructions(parts.map((part, index) => {
+    const head = `${index + 1}. ${part.does}\n`;
+    let text = '';
+    for (const line of part.instructions.split('\n')) {
+      const next = text ? `${text}\n${line}` : line;
+      if (head.length + next.length > share) break;
+      text = next;
+    }
+    return (text ? head + text : `${head}合格: ${part.accept}`).slice(0, share);
+  }).join('\n'));
+}
+
+type Halt = { kind: 'wait'; until: number; everyone?: boolean } | { kind: 'fail'; reason: EveNeedFailReason } | { kind: 'again' };
+/** 作る口・クラウドの口の断りを読む。待てば進める物・すぐ終わる物・1 回の失敗に数える物に分ける。 */
+export function eveNeedHalt(status: number, message: unknown, now: number): Halt {
+  const text = typeof message === 'string' ? message : '';
+  if (text === EVE_ONE_TAP_CROWDED || text === NOAH_CLOUD_ALL_OUT_TEXT) return { kind: 'wait', until: tomorrow(now), everyone: true };
+  if (text === EVE_ONE_TAP_FULL || text === NOAH_CLOUD_OWNER_OUT_TEXT) return { kind: 'wait', until: tomorrow(now) };
+  if (text === PERSONAL_AGENT_FULL) return { kind: 'fail', reason: 'full' };
+  if (text === EVE_ONE_TAP_BUSY || text === EVE_ONE_TAP_SAME || /ビルド中|前の依頼が終わるか|もう一度接続|接続し直して/u.test(text)) return { kind: 'wait', until: now + 2 * MINUTE };
+  if (status === 429 || status >= 500 || status === 0) return { kind: 'wait', until: now + CLOUD_WAIT_MS };
+  if (status === 401 || status === 403) return { kind: 'fail', reason: 'authorize' };
+  return { kind: 'again' };
+}
+
+export function createEveNeedBuilder(deps: EveNeedBuilderDeps) {
+  const { db } = deps;
+  const now = deps.now ?? Date.now;
+  const requests = createEveNeedRequestStore(deps.bucket, now);
+  const shelf = createEveNeedShelf(deps.bucket);
+  const agents = personalAgents(db);
+
+  // ---------------------------------------------------------------- 表
+  /** 取った時の updated_at が変わっていない時だけ書く。止まった番が後から戻って来ても、次の番の結果を消さない。 */
+  async function write(row: EveNeedBuildRow, change: Partial<EveNeedBuildRow>, guard = '', binds: (string | number)[] = []): Promise<EveNeedBuildRow | null> {
+    const next = { ...change, updated_at: Math.max(now(), row.updated_at + 1) };
+    const keys = Object.keys(next) as (keyof typeof next)[];
+    return db.prepare(`UPDATE eve_need_builds SET ${keys.map((key) => `${key} = ?`).join(', ')} WHERE id = ? AND state = ? AND updated_at = ?${guard} RETURNING *`)
+      .bind(...keys.map((key) => next[key] ?? null), row.id, row.state, row.updated_at, ...binds).first<EveNeedBuildRow>();
+  }
+  /** 番を取る。作る番は、全体で 1 つだけ（同じマスの部品を 2 つ作らないためにも要る）。 */
+  const claim = (row: EveNeedBuildRow, change: Partial<EveNeedBuildRow>) => write(row, { ...change, lease_until: now() + EVE_NEED_LEASE_MS },
+    ` AND (lease_until IS NULL OR lease_until <= ?)${change.state === 'building' ? " AND NOT EXISTS (SELECT 1 FROM eve_need_builds other WHERE other.state = 'building' AND other.lease_until > ?)" : ''}`,
+    change.state === 'building' ? [now(), now()] : [now()]);
+
+  async function halt(row: EveNeedBuildRow, stop: Halt, reason: EveNeedFailReason, waiting: 'queued' | 'trial'): Promise<void> {
+    if (stop.kind === 'wait') {
+      await write(row, { state: waiting, lease_until: stop.until });
+      // みんなの枠が無くなった時は、待っている行を全部「明日の順番」にする。
+      if (stop.everyone) await db.prepare("UPDATE eve_need_builds SET lease_until = ?, updated_at = updated_at + 1 WHERE state = 'queued' AND (lease_until IS NULL OR lease_until < ?)").bind(stop.until, stop.until).run();
+      return;
+    }
+    if (stop.kind === 'fail') { await dropAgent(row); await write(row, { state: 'failed', reason: stop.reason, agent_id: null, lease_until: null }); return; }
+    const attempts = row.attempts + 1;
+    await dropAgent(row);
+    await write(row, attempts >= EVE_NEED_MAX_ATTEMPTS ? { state: 'failed', reason, attempts, agent_id: null, lease_until: null }
+      : { state: 'queued', attempts, agent_id: null, run_no: 0, lease_until: null });
+  }
+  /** 差し出す前にだめだった Agent・いらないと言われた Agent を、本人の一覧から外す。 */
+  async function dropAgent(row: EveNeedBuildRow): Promise<void> {
+    const saved = row.agent_id ? await agents.get(row.owner_id, row.agent_id) : null;
+    if (saved) await agents.remove(row.owner_id, saved).catch(() => undefined);
+  }
+
+  // ---------------------------------------------------------------- 設計
+  type Design = { spec: EveNeedSpec; plan: PersonalPlan; roles: NoahCardRole[]; cells: EveCellKey[]; inputs: string[] };
+  /** 行と頼みから、いつも同じ設計を作る（途中で止まっても、同じ設計で続けるため）。 */
+  function design(row: EveNeedBuildRow, request: EveNeedRequest): Design | null {
+    const shared = row.people >= EVE_SHARED_BUILD_MIN_PEOPLE && !request.sensitive;
+    const coarse = coarseOf(request);
+    const spec = eveNeedSpec({ mode: shared ? 'shared' : 'personal', coarse, signature: request.signature, brief: shared ? null : request.brief });
+    return complete(spec, coarse, shared ? null : request.brief);
+  }
+  function typed(type: EveNeedType): Design | null {
+    const design = complete(eveNeedSpec({ mode: 'shared', coarse: type.coarse, signature: [], brief: null }), type.coarse, null);
+    return design && design.plan.acceptance === type.acceptance && design.cells.join() === type.parts.join() ? design : null;
+  }
+  function complete(spec: EveNeedSpec, coarse: EveNeedCoarseFrame, brief: string | null): Design | null {
+    const plan = eveNeedPersonalPlan(spec, brief);
+    const roles = spec.parts.filter((part) => part.role !== 'act').slice(0, 4).map((part) => part.role);
+    return plan && roles.length ? { spec, plan, roles, cells: roles.map((role) => eveCellKey(role, coarse.domain)), inputs: [...new Set([...spec.examples.map((example) => example.input), ...(spec.examples.length ? [] : [spec.pain])])] } : null;
+  }
+  const coarseOf = (request: EveNeedRequest): EveNeedCoarseFrame => {
+    const frame = request.frame ?? { kind: null, stage: null, domain: null, period: null, bucket: null };
+    return request.sensitive ? { ...frame, domain: null, bucket: null } : frame;
+  };
+  const requestOf = async (row: EveNeedBuildRow) => (await requests.keyed(row.owner_id)).get(row.request_key) ?? null;
+
+  // ---------------------------------------------------------------- 作る
+  async function save(owner: string, body: Record<string, unknown>, composed: string | null): Promise<Reply> {
+    const api = createNoahPersonalAgentsApi({
+      db, now, oneTapOpen: true, authenticate: async () => owner, authorizeBuild: deps.authorizeBuild,
+      // 部品がそろっている時は、つないだ手順をそのまま返す（LLM を呼ばない）。
+      runtime: async (input) => composed && input.action === 'eve-build'
+        ? Response.json({ id: input.id, model: evePersonalBuildModel(input.plan as PersonalPlan), instructions: composed }) : deps.runtime(input),
+    });
+    const response = await api(new Request(`${ORIGIN}/api/noah/personal-agents`, {
+      method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) }, body: JSON.stringify(body),
+    }));
+    return { status: response.status, body: await response.json().catch(() => ({})) as Record<string, unknown> };
+  }
+
+  /** 足りないマスの部品を 1 つ作って棚に置く。材料は役割と分野だけ。 */
+  async function makeCell(owner: string, key: EveCellKey): Promise<Halt | null> {
+    const back = await takeEveDailyBuild(db, now());
+    if (!back) return { kind: 'wait', until: tomorrow(now()), everyone: true };
+    let made = false;
+    try {
+      const brief = eveCellBrief(key);
+      const plan = evePersonalPlan({ name: brief.title, summary: brief.does, input: '渡された文だけ', outcome: brief.does, acceptance: brief.accept, steps: [{ agentId: null, role: brief.title, output: brief.does }] });
+      if (!plan) return { kind: 'again' };
+      const response = await deps.runtime({ action: 'eve-build', owner: await noahCloudDigest(owner), id: await automationId(`eve-need-cell:${key}`), plan });
+      const body = await response.json().catch(() => null) as { error?: unknown; instructions?: unknown } | null;
+      if (!response.ok) return eveNeedHalt(response.status, body?.error, now());
+      const instructions = eveBuildInstructions(body?.instructions);
+      if (!instructions) return { kind: 'again' };
+      made = !!await shelf.addCell({ schema: 'eve-need-cell/1', key, does: brief.does, accept: brief.accept, instructions });
+      return made ? null : { kind: 'again' };
+    } catch { return { kind: 'wait', until: now() + CLOUD_WAIT_MS }; }
+    finally { if (!made) await back().catch(() => undefined); }
+  }
+
+  const peopleOfType = async (key: string) => (await db.prepare('SELECT COUNT(DISTINCT owner_id) AS people FROM eve_need_builds WHERE type_key = ? AND created_at > ?').bind(key, now() - 30 * DAY).first<{ people: number }>())?.people ?? 0;
+
+  async function build(row: EveNeedBuildRow, request: EveNeedRequest): Promise<void> {
+    // 1. 確かめた型があれば、作らずに使う。型は、もう Jev の試験に通っていて、別の人の困りごとを消した物。
+    const type = row.type_key && !row.attempts ? await shelf.type({ ...coarseOf(request), bucket: null }, await peopleOfType(row.type_key)) : null;
+    const ready = type && typed(type);
+    if (ready) {
+      const composed = eveNeedCompose((await Promise.all(ready.cells.map(shelf.cell))).filter((part) => part !== null));
+      if (composed && (await Promise.all(ready.cells.map(shelf.cell))).every(Boolean)) {
+        const id = await automationId(`eve-need-agent:${row.id}:0`);
+        const saved = await agents.create(row.owner_id, agents.record(id, { ...ready.plan, build: { model: NOAH_CLOUD_MODEL, instructions: composed }, trial: 'passed' }, ready.plan.name), PERSONAL_AGENT_CAP);
+        if (!saved) return halt(row, { kind: 'fail', reason: 'full' }, 'full', 'queued');
+        return offer(row, { agent_id: id, via: 'type' });
+      }
+    }
+    // 2. 道の空いたマスを先に見る。無い部品は、この番で 1 つだけ作る。
+    const made = design(row, request);
+    if (!made) return halt(row, { kind: 'again' }, 'build', 'queued');
+    const parts = await Promise.all(made.cells.map(shelf.cell));
+    const empty = parts.findIndex((part) => !part);
+    if (empty >= 0) {
+      const stop = await makeCell(row.owner_id, made.cells[empty]);
+      if (stop) return halt(row, stop, 'build', 'queued');
+      await write(row, { state: 'queued', lease_until: null });
+      return;
+    }
+    // 3. 部品をつないで、本人の Agent を組む。前の組み方が試験に落ちた時は、Eve が手順を書き直す。
+    const reply = await save(row.owner_id, { id: row.agent_id, plan: made.plan, confirm: true, oneTap: true }, row.attempts ? null : eveNeedCompose(parts.filter((part) => part !== null)));
+    if (reply.status !== 200) return halt(row, eveNeedHalt(reply.status, reply.body.error, now()), 'build', 'queued');
+    await write(row, { state: 'trial', via: 'built', run_no: 0, lease_until: null });
+  }
+
+  // ---------------------------------------------------------------- 試す
+  async function trial(row: EveNeedBuildRow, request: EveNeedRequest): Promise<void> {
+    const made = design(row, request), agentId = row.agent_id, owner = row.owner_id;
+    if (!made || !agentId) return halt(row, { kind: 'again' }, 'trial', 'trial');
+    const pause = (ms: number, change: Partial<EveNeedBuildRow> = {}) => write(row, { ...change, lease_until: now() + ms });
+    let last = '';
+    for (const [index, input] of made.inputs.entries()) {
+      const jobId = last = await automationId(`eve-need-trial:${agentId}:${index}:${row.run_no}`);
+      const poll = await deps.cloud(owner, agentId, { jobId });
+      if (poll.status === 404) {
+        const status = await deps.cloud(owner, agentId, {});
+        if (status.status !== 200) return halt(row, eveNeedHalt(status.status, status.body.error, now()), 'trial', 'trial');
+        const connection = status.body.connection as { id?: unknown; state?: unknown } | null | undefined;
+        if (connection?.state !== 'connected') {
+          if (connection?.state === 'preparing') { await pause(MINUTE / 2); return; }
+          const connected = await deps.cloud(owner, agentId, { post: { action: 'connect', id: await automationId(`eve-need-connect:${agentId}:${Math.floor(now() / CLOUD_WAIT_MS)}`), confirm: true } });
+          if (connected.status >= 300) return halt(row, eveNeedHalt(connected.status, connected.body.error, now()), 'trial', 'trial');
+          await pause(MINUTE / 2); return;
+        }
+        const started = await deps.cloud(owner, agentId, { post: { action: 'start', jobId, connectionId: connection.id, prompt: input, confirm: true } });
+        if (started.status < 300) { await pause(MINUTE / 2); return; }
+        const stop = eveNeedHalt(started.status, started.body.error, now());
+        // 受付で断られた依頼の番号は、もう使えない。待った後は、次の番号で始める。
+        if (stop.kind === 'wait') { await write(row, { run_no: row.run_no + 1, lease_until: stop.until }); return; }
+        return halt(row, stop, 'trial', 'trial');
+      }
+      if (poll.status !== 200) return halt(row, eveNeedHalt(poll.status, poll.body.error, now()), 'trial', 'trial');
+      const job = poll.body.job as { state?: unknown; error?: unknown; result?: { text?: unknown } } | undefined;
+      if (job?.state === 'queued' || job?.state === 'running') { await pause(MINUTE / 2); return; }
+      if (job?.state === 'failed' && typeof job.error === 'string') {
+        const stop = eveNeedHalt(409, job.error, now());
+        if (stop.kind === 'wait') { await write(row, { run_no: row.run_no + 1, lease_until: stop.until }); return; }
+      }
+      const text = job?.state === 'returned' && typeof job.result?.text === 'string' ? job.result.text : null;
+      if (text === null || jevTrialVerdict(made.plan.acceptance, text).verdict !== 'pass') return halt(row, { kind: 'again' }, 'trial', 'trial');
+    }
+    const passed = await save(owner, { id: agentId, plan: made.plan, confirm: true, oneTap: true, trialJobId: last }, null);
+    if (passed.status !== 200) return halt(row, eveNeedHalt(passed.status, passed.body.error, now()), 'trial', 'trial');
+    return offer(row, {});
+  }
+  async function offer(row: EveNeedBuildRow, change: Partial<EveNeedBuildRow>): Promise<void> {
+    if (await write(row, { ...change, state: 'offered', reason: null, lease_until: null })) await Promise.resolve().then(() => deps.notify(row.owner_id, `eve-need:${row.id}`)).catch(() => undefined);
+  }
+
+  // ---------------------------------------------------------------- 番
+  /** 順番待ちの中から、eveNeedBuildPlan が先に選んだ 1 つを返す。頼みの文が無くなった行は、ここで終わらせる。 */
+  async function pick(waiting: EveNeedBuildRow[]): Promise<{ row: EveNeedBuildRow; request: EveNeedRequest; people: number } | null> {
+    const near = (await db.prepare("SELECT * FROM eve_need_builds WHERE state NOT IN ('queued', 'failed') AND created_at > ? ORDER BY created_at DESC LIMIT ?").bind(now() - 30 * DAY, SCAN).all<EveNeedBuildRow>()).results;
+    const files = new Map(await Promise.all([...new Set([...waiting, ...near].map((row) => row.owner_id))].map(async (owner) => [owner, await requests.keyed(owner)] as const)));
+    const found = new Map<EveNeedRequest, EveNeedBuildRow>();
+    const all: EveNeedRequest[] = [];
+    for (const row of near) { const request = files.get(row.owner_id)?.get(row.request_key); if (request) all.push(request); }
+    for (const row of waiting) {
+      const request = files.get(row.owner_id)?.get(row.request_key);
+      if (!request) { await write(row, { state: 'failed', reason: 'missing', lease_until: null }); continue; }
+      if (!all.includes(request)) all.push(request);
+      found.set(request, row);
+    }
+    if (!found.size) return null;
+    const at = now();
+    // 1 日の数は、作る口が今ある表で数える。ここでは順番だけを使う。
+    const plan = eveNeedBuildPlan({ requests: all, now: at, dailyBuilds: Number.MAX_SAFE_INTEGER });
+    const groups = eveNeedGroups(all, at);
+    for (const item of [...plan.today, ...plan.later]) {
+      if (item.action === 'reuse') continue;
+      const group = groups.find((one) => one.signature.join(',') === item.key);
+      const chosen = item.action === 'build-shared'
+        ? group?.requests.filter((request) => found.has(request)).sort((a, b) => a.at - b.at)[0]
+        : group?.requests.find((request) => request.person === item.person && found.has(request));
+      if (chosen) return { row: found.get(chosen)!, request: chosen, people: item.action === 'build-shared' ? item.people : 1 };
+    }
+    // 同じ人の似た頼みにまとめられて、選ばれなかった行。待たせ続けないように、古い順に進める。
+    const [request, row] = [...found].sort((a, b) => a[1].created_at - b[1].created_at)[0];
+    return { row, request, people: 1 };
+  }
+
+  /** 1 回の合図で、番を 1 つだけ進める。返すのは、何をしたかだけ（人の印も文も返さない）。 */
+  async function tick(): Promise<{ step: 'idle' | 'build' | 'trial' }> {
+    const due = async (state: EveNeedBuildState, limit: number) => (await db.prepare('SELECT * FROM eve_need_builds WHERE state = ? AND (lease_until IS NULL OR lease_until <= ?) ORDER BY updated_at, created_at LIMIT ?').bind(state, now(), limit).all<EveNeedBuildRow>()).results;
+    const [testing] = await due('trial', 1);
+    if (testing) {
+      const row = await claim(testing, {});
+      if (row) {
+        const request = await requestOf(row);
+        await (request ? trial(row, request) : halt(row, { kind: 'fail', reason: 'missing' }, 'missing', 'trial'));
+      }
+      return { step: 'trial' };
+    }
+    // 途中で止まった番。続きから 1 回だけ始める（止まった事は 1 回の失敗に数える。3 回で終わる）。
+    const [stuck] = await due('building', 1);
+    if (stuck) {
+      if (stuck.attempts + 1 >= EVE_NEED_MAX_ATTEMPTS) { await dropAgent(stuck); await write(stuck, { state: 'failed', reason: 'stopped', attempts: EVE_NEED_MAX_ATTEMPTS, agent_id: null, lease_until: null }); return { step: 'build' }; }
+      const row = await claim(stuck, { state: 'building', attempts: stuck.attempts + 1 });
+      if (row) await begin(row, await requestOf(row));
+      return { step: 'build' };
+    }
+    const waiting = await due('queued', SCAN);
+    const next = waiting.length ? await pick(waiting) : null;
+    if (!next) return { step: 'idle' };
+    const row = await claim(next.row, { state: 'building', people: next.people, agent_id: next.row.agent_id ?? await automationId(`eve-need-agent:${next.row.id}:${next.row.attempts}`) });
+    if (row) await begin(row, next.request);
+    return { step: 'build' };
+  }
+  const begin = (row: EveNeedBuildRow, request: EveNeedRequest | null) => request ? build(row, request) : halt(row, { kind: 'fail', reason: 'missing' }, 'missing', 'queued');
+
+  // ---------------------------------------------------------------- 本人の画面
+  const desk: EveNeedBuilderDesk = {
+    async enqueue(owner, { request, key }) {
+      const at = now(), signature = await sha256Hex(request.signature.join(',')), day = new Date(at).toISOString().slice(0, 10);
+      // 同じ負が、まだ作っている途中か、差し出したままの時は、足さない。同じ日の 2 回目も足さない。
+      await db.prepare(`INSERT INTO eve_need_builds (id, owner_id, signature_hash, day, request_key, type_key, state, created_at, updated_at)
+        SELECT ?, ?, ?, ?, ?, ?, 'queued', ?, ? WHERE NOT EXISTS (SELECT 1 FROM eve_need_builds WHERE owner_id = ? AND signature_hash = ? AND state IN ('queued', 'building', 'trial', 'offered'))
+        ON CONFLICT DO NOTHING`).bind(await automationId(`eve-need-build:${owner}:${signature}:${day}`), owner, signature, day, key, eveNeedTypeKey(coarseOf(request)), at, at, owner, signature).run();
+    },
+    async views(owner) {
+      const rows = (await db.prepare("SELECT * FROM eve_need_builds WHERE owner_id = ? AND state <> 'declined' AND created_at > ? ORDER BY created_at DESC LIMIT 20").bind(owner, now() - 30 * DAY).all<EveNeedBuildRow>()).results;
+      if (!rows.length) return [];
+      const file = await requests.keyed(owner);
+      return Promise.all(rows.map(async (row): Promise<EveNeedBuildView> => {
+        const request = file.get(row.request_key), shown = row.state === 'offered' || row.state === 'accepted';
+        const name = shown && row.agent_id ? (await agents.get(owner, row.agent_id))?.title ?? '' : '';
+        return {
+          id: row.id, state: row.state, agentId: shown ? row.agent_id : null, solved: row.solved_at !== null, createdAt: row.created_at,
+          text: eveNeedBuildText({ state: row.state, people: row.people, reason: row.reason, solved: row.solved_at !== null, tomorrow: row.lease_until === tomorrow(now()) }, name || '新しいエージェント'),
+          signature: [...request?.signature ?? []], coarse: request ? coarseOf(request) : null, sensitive: request?.sensitive ?? true,
+        };
+      }));
+    },
+    async answer(owner, id, action: EveNeedBuildAction) {
+      const row = await db.prepare('SELECT * FROM eve_need_builds WHERE id = ? AND owner_id = ?').bind(id, owner).first<EveNeedBuildRow>();
+      if (!row) return false;
+      if (action !== 'solved') {
+        if (row.state !== 'offered' || !await write(row, { state: action === 'accept' ? 'accepted' : 'declined' })) return false;
+        if (action === 'decline') await dropAgent(row);
+        return true;
+      }
+      if (row.state !== 'accepted' || row.solved_at !== null || !await write(row, { solved_at: now() })) return false;
+      // Jev に通り、本人が「消えた」と答えた。粗い欄からだけ型を作る（本人の文は渡さない）。
+      const request = row.via === 'built' ? await requestOf(row) : null, made = request && design(row, request);
+      const type = request && made ? eveNeedType({ coarse: coarseOf(request), sensitive: request.sensitive, roles: made.roles, parts: made.cells, acceptance: made.plan.acceptance }) : null;
+      if (type) await shelf.addType(type).catch(() => undefined);
+      return true;
+    },
+  };
+  return { tick, desk };
+}
+export type EveNeedBuilder = ReturnType<typeof createEveNeedBuilder>;

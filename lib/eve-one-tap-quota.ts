@@ -54,3 +54,15 @@ export function createEveOneTapQuota(db: Pick<D1Database, 'prepare'>, now: () =>
     } };
   };
 }
+
+/**
+ * Agent ではない物（負の周期表のマスの部品。W-eve-need-resolution-8）を 1 つ作る時の、みんなの 1 日の枠。
+ * 上と同じ「eve-one-tap-all」の 20 の中で数える。取れない時は null。作れなかった時は、返した関数で数を戻す。
+ */
+export async function takeEveDailyBuild(db: Pick<D1Database, 'prepare'>, now: number): Promise<(() => Promise<void>) | null> {
+  const window = noahQuotaWindow(now), key = 'eve-one-tap-all', table = 'rockstar_account_rate_limits';
+  const got = await db.prepare(`INSERT INTO ${table}(request_key, window, attempts) VALUES (?, ?, 1)
+    ON CONFLICT(request_key, window) DO UPDATE SET attempts = attempts + 1 WHERE ${table}.attempts < ? RETURNING attempts`).bind(key, window, EVE_NEED_DAILY_BUILDS).first();
+  if (!got) return null;
+  return async () => { await db.prepare(`UPDATE ${table} SET attempts = attempts - 1 WHERE request_key = ? AND window = ? AND attempts > 0`).bind(key, window).run(); };
+}

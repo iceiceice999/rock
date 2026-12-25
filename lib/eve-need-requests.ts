@@ -2,6 +2,9 @@
  * Eve に「足りない道を作って」と本人が押した頼みの保存（task 176 §7,
  * task 177 §1）。個人の言葉は本人の行だけに残り、GET の応答から owner
  * と person hash は落とす。D1 には保存しない。
+ *
+ * 置き場は、人ごとのファイル（eve/need-requests/v2/<本人の印>.json）。全員で 1 つだった古いファイル（v1.json）は、読むだけにして消さない。
+ * 作る処理（lib/eve-need-builder.ts）が開いている時だけ、保存した頼みを作る列へ入れ、本人の分の様子を返す。
  */
 
 import { eveNeedRequest, EveNeedRequestError, type EveNeedRequest } from './eve-need-birth.ts';
@@ -9,9 +12,12 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
+import { eveNeedBuildAnswer, type EveNeedBuildAction, type EveNeedBuildView } from './eve-need-offer.ts';
 
 export const EVE_NEED_REQUEST_KEY = 'eve/need-requests/v1.json';
-export const EVE_NEED_REQUEST_LIMITS = Object.freeze({ days: 30, records: 5_000, bodyBytes: 2_048 });
+/** 人ごとの置き場。person は本人の印（eveNeedPerson）。 */
+export const eveNeedRequestFile = (person: string) => `eve/need-requests/v2/${person}.json`;
+export const EVE_NEED_REQUEST_LIMITS = Object.freeze({ days: 30, records: 5_000, personRecords: 300, bodyBytes: 2_048, attempts: 8 });
 
 type StoredRequest = EveNeedRequest;
 type RequestFile = { schema: 'eve-need-requests/1'; requests: StoredRequest[] };
@@ -56,36 +62,51 @@ export function eveNeedRequestView(requests: readonly StoredRequest[], now = Dat
 }
 
 export function createEveNeedRequestStore(bucket: EveNeedRequestBucket, now: () => number = Date.now) {
-  async function read() {
-    const object = await bucket.get(EVE_NEED_REQUEST_KEY);
+  async function read(file = EVE_NEED_REQUEST_KEY) {
+    const object = await bucket.get(file);
     return { etag: object?.etag ?? null, file: parseFile(object ? await object.text() : null) };
   }
-  async function requestsFor(owner: string) {
-    const person = await eveNeedPerson(owner);
-    // The view deliberately has no person. Filtering is done before exposing it.
-    const raw = (await read()).file.requests.filter((request) => request.person === person);
-    return eveNeedRequestView(raw, now());
+  /** 本人の頼み。人ごとのファイルと、古いファイルの本人の分を、重なりを除いて合わせる。 */
+  async function own(person: string): Promise<StoredRequest[]> {
+    const [mine, old] = await Promise.all([read(eveNeedRequestFile(person)), read()]);
+    const seen = new Set<string>();
+    return [...mine.file.requests, ...old.file.requests].filter((request) => {
+      const key = requestKey(request);
+      return request.person === person && !seen.has(key) && !!seen.add(key);
+    });
   }
-  async function record(owner: string, value: unknown): Promise<boolean> {
+  async function requestsFor(owner: string) {
+    // The view deliberately has no person. Filtering is done before exposing it.
+    return eveNeedRequestView(await own(await eveNeedPerson(owner)), now());
+  }
+  /** 頼みを保存する。保存した（または、もうある）時は、その頼みと、指す鍵を返す。ぶつかり続けた時は null。 */
+  async function record(owner: string, value: unknown): Promise<{ request: StoredRequest; key: string } | null> {
     const parsed = eveNeedRequest(value);
-    const person = await eveNeedPerson(owner);
+    const person = await eveNeedPerson(owner), file = eveNeedRequestFile(person);
     const at = now();
     const entry: StoredRequest = { ...parsed, person, at };
     const key = requestKey(entry);
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const { etag, file } = await read();
-      const live = file.requests.filter((request) => ageLimit(request.at, at));
-      if (live.some((request) => requestKey(request) === key)) return true;
-      const next: RequestFile = { schema: 'eve-need-requests/1', requests: [entry, ...live].sort((a, b) => b.at - a.at).slice(0, EVE_NEED_REQUEST_LIMITS.records) };
-      const saved = await bucket.put(EVE_NEED_REQUEST_KEY, JSON.stringify(next), {
+    for (let attempt = 0; attempt < EVE_NEED_REQUEST_LIMITS.attempts; attempt += 1) {
+      const { etag, file: current } = await read(file);
+      const live = current.requests.filter((request) => request.person === person && ageLimit(request.at, at));
+      const same = live.find((request) => requestKey(request) === key);
+      if (same) return { request: same, key: await sha256Hex(key) };
+      const next: RequestFile = { schema: 'eve-need-requests/1', requests: [entry, ...live].sort((a, b) => b.at - a.at).slice(0, EVE_NEED_REQUEST_LIMITS.personRecords) };
+      const saved = await bucket.put(file, JSON.stringify(next), {
         onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
         httpMetadata: { contentType: 'application/json' },
       });
-      if (saved) return true;
+      if (saved) return { request: entry, key: await sha256Hex(key) };
     }
-    return false;
+    return null;
   }
-  return { read, requestsFor, record };
+  /** 作る番が、表の request_key から頼みを読む。人ごとのファイルだけを見る。 */
+  async function keyed(owner: string): Promise<Map<string, StoredRequest>> {
+    const person = await eveNeedPerson(owner);
+    const requests = (await read(eveNeedRequestFile(person))).file.requests.filter((request) => request.person === person);
+    return new Map(await Promise.all(requests.map(async (request) => [await sha256Hex(requestKey(request)), request] as const)));
+  }
+  return { read, requestsFor, record, keyed };
 }
 
 const json = (value: unknown, status = 200) => Response.json(value, {
@@ -93,10 +114,18 @@ const json = (value: unknown, status = 200) => Response.json(value, {
   headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie, Authorization' },
 });
 
+export type EveNeedBuilderDesk = {
+  enqueue(owner: string, saved: { request: EveNeedRequest; key: string }): Promise<void>;
+  views(owner: string): Promise<EveNeedBuildView[]>;
+  answer(owner: string, id: string, action: EveNeedBuildAction): Promise<boolean>;
+};
+
 export function createEveNeedRequestsApi(deps: {
   authenticate: (request: Request) => Promise<string>;
   bucket?: EveNeedRequestBucket | null;
   now?: () => number;
+  /** 作る処理。設定 EVE_NEED_BUILDER が閉じている時は渡さない（返事の形も、今までと同じ）。 */
+  builder?: EveNeedBuilderDesk | null;
 }) {
   return async (request: Request) => {
     try {
@@ -108,12 +137,21 @@ export function createEveNeedRequestsApi(deps: {
       const scope = await ownerScopeFor(owner);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== scope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);
       const store = createEveNeedRequestStore(deps.bucket, deps.now);
-      if (request.method === 'GET') return json({ requests: await store.requestsFor(owner), ownerScope: scope });
+      const builder = deps.builder;
+      const present = async () => ({ requests: await store.requestsFor(owner), ownerScope: scope, ...(builder ? { builder: true, builds: await builder.views(owner) } : {}) });
+      if (request.method === 'GET') return json(await present());
       if (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') return json({ error: '同じNoahから操作してください。' }, 403);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで頼んでください。' }, 415);
       const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, EVE_NEED_REQUEST_LIMITS.bodyBytes)));
-      if (!await store.record(owner, body)) return json({ error: '同時に頼まれたので、少し待ってからもう一度押してください。' }, 409);
-      return json({ recorded: true, requests: await store.requestsFor(owner), ownerScope: scope });
+      const answer = builder ? eveNeedBuildAnswer(body) : null;
+      if (builder && answer) {
+        if (!await builder.answer(owner, answer.id, answer.action)) return json({ error: 'もう答えた物か、見つからない物です。読み直してください。' }, 409);
+        return json({ answered: true, ...await present() });
+      }
+      const saved = await store.record(owner, body);
+      if (!saved) return json({ error: '同時に頼まれたので、少し待ってからもう一度押してください。' }, 409);
+      if (builder) await builder.enqueue(owner, saved);
+      return json({ recorded: true, ...await present() });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof EveNeedRequestError) return json({ error: error.message }, 400);

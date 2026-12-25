@@ -5020,3 +5020,29 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
+
+// Eve が作る列（W-eve-need-resolution-2）。本人の 1 文は書かない。DDL は drizzle/0103_eve_need_builds.sql。
+export const eveNeedBuilds = sqliteTable('eve_need_builds', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  signatureHash: text('signature_hash').notNull(),
+  day: text('day').notNull(),
+  requestKey: text('request_key').notNull(),
+  typeKey: text('type_key'),
+  state: text('state').notNull().default('queued'),
+  via: text('via'),
+  agentId: text('agent_id'),
+  people: integer('people').notNull().default(1),
+  attempts: integer('attempts').notNull().default(0),
+  runNo: integer('run_no').notNull().default(0),
+  reason: text('reason'),
+  leaseUntil: integer('lease_until'),
+  solvedAt: integer('solved_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  uniqueIndex('eve_need_builds_once').on(t.ownerId, t.signatureHash, t.day),
+  index('eve_need_builds_turn').on(t.state, t.leaseUntil, t.updatedAt),
+  index('eve_need_builds_owner').on(t.ownerId, t.createdAt),
+  index('eve_need_builds_type').on(t.typeKey, t.createdAt),
+]);

@@ -2,6 +2,82 @@
  * 合う物が無い負を頼んだ後に、本人の画面へ出す文と形（W-eve-need-resolution-1・2・9）。
  * 画面（components/noah-need-panel.tsx）とサーバーの両方が読む。通信も保存も時計も持たない。
  */
+import { EVE_SHARED_BUILD_MIN_PEOPLE, eveNeedOffer } from './eve-need-birth.ts';
+import type { EveReplay } from './eve-need-replay.ts';
+import type { EveNeedCoarseFrame } from './eve-need-spec.ts';
+import { NOAH_NEED_DOMAIN_LABEL, NOAH_PAIN_KIND_LABEL, NOAH_PAIN_STAGE_LABEL } from './noah-need-concepts.ts';
+import { NOAH_RECURRENCE_LABEL, NOAH_TIME_BUCKET_LABEL } from './noah-need-frame.ts';
+
+export type EveNeedBuildState = 'queued' | 'building' | 'trial' | 'offered' | 'accepted' | 'declined' | 'failed';
+export const EVE_NEED_BUILD_ACTIONS = ['accept', 'decline', 'solved'] as const;
+export type EveNeedBuildAction = (typeof EVE_NEED_BUILD_ACTIONS)[number];
+/** 作れなかった理由。表には、この鍵だけを書く。 */
+export const EVE_NEED_FAIL_TEXT = Object.freeze({
+  missing: '頼みの文が見つからないので、作れませんでした。もう一度頼めます。',
+  stopped: '3 回試しましたが、途中で止まりました。もう一度頼めます。',
+  build: '3 回試しましたが、作れませんでした。Eve の画面で、自分で直しながら作れます。',
+  trial: '3 回作りましたが、試験に通りませんでした。Eve の画面で、自分で直しながら作れます。',
+  full: '自分用 Agent の数が上限に達しているので、作れませんでした。',
+  authorize: 'クラウドで動かす許可を確かめられませんでした。登録情報の画面で確かめてから、もう一度頼めます。',
+});
+export type EveNeedFailReason = keyof typeof EVE_NEED_FAIL_TEXT;
+
+/** 本人の画面へ返す、頼み 1 つの様子。本人の物だけを、本人にだけ返す。 */
+export type EveNeedBuildView = {
+  id: string;
+  state: EveNeedBuildState;
+  /** 画面に出す 1 文。 */
+  text: string;
+  agentId: string | null;
+  solved: boolean;
+  createdAt: number;
+  signature: string[];
+  coarse: EveNeedCoarseFrame | null;
+  sensitive: boolean;
+};
+
+/** 画面からの答えを読む。答えの形でなければ null（頼みとして読む）。 */
+export function eveNeedBuildAnswer(value: unknown): { id: string; action: EveNeedBuildAction } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { id, action, ...rest } = value as Record<string, unknown>;
+  return typeof id === 'string' && /^[a-f0-9-]{36}$/u.test(id) && EVE_NEED_BUILD_ACTIONS.includes(action as EveNeedBuildAction) && !Object.keys(rest).length
+    ? { id, action: action as EveNeedBuildAction } : null;
+}
+
+export function eveNeedBuildText(row: { state: EveNeedBuildState; people: number; reason: string | null; tomorrow: boolean; solved: boolean }, name: string): string {
+  switch (row.state) {
+    case 'queued': return row.tomorrow ? '明日の順番です。' : '順番を待っています。';
+    case 'building': return 'Eve が作っています。';
+    case 'trial': return '作った物を、試しています。';
+    case 'offered': return eveNeedOffer(row.people >= EVE_SHARED_BUILD_MIN_PEOPLE
+      ? { action: 'build-shared', kind: 'gap', key: '', people: row.people, signature: [], weight: 0 }
+      : { action: 'trial-personal', kind: 'gap', key: '', person: '', brief: '', weight: 0 }, name);
+    case 'accepted': return row.solved ? `「${name}」で、困りごとが消えました。` : `「${name}」を使っています。困りごとは消えましたか？`;
+    case 'declined': return 'いらないと答えました。';
+    case 'failed': return EVE_NEED_FAIL_TEXT[row.reason as EveNeedFailReason] ?? EVE_NEED_FAIL_TEXT.build;
+  }
+}
+
+/** 「なぜこれか」。読んだ欄のうち、決め手になった 2 つ。慎重な負は、中身を出さない。 */
+export function eveNeedWhy(coarse: EveNeedCoarseFrame | null, sensitive: boolean): string {
+  if (sensitive) return 'あなたが頼んだ事に合わせました。中身は、ここには出しません。';
+  const fields = coarse ? [
+    coarse.kind && `困り方は「${NOAH_PAIN_KIND_LABEL[coarse.kind]}」`,
+    coarse.domain && `分野は「${NOAH_NEED_DOMAIN_LABEL[coarse.domain]}」`,
+    coarse.period && `起きる間は「${NOAH_RECURRENCE_LABEL[coarse.period]}」`,
+    coarse.stage && `今の段階は「${NOAH_PAIN_STAGE_LABEL[coarse.stage]}」`,
+    coarse.bucket && `時間帯は「${NOAH_TIME_BUCKET_LABEL[coarse.bucket]}」`,
+  ].filter(Boolean).slice(0, 2) : [];
+  return fields.length ? `${fields.join('、')}と読みました。` : 'あなたが書いた文から選びました。';
+}
+export const EVE_NEED_REPLAY_UNKNOWN = 'まだ数えられません。';
+/**
+ * 過去に当てた結果の 1 文（端末の中だけ）。本当の記録から数えた時だけ、数の入った文を返す。
+ * 結果が無い時・記録が足りない時・慎重な負は、数を出さない。
+ */
+export function eveNeedReplayText(replay: Pick<EveReplay, 'basis' | 'occurrences' | 'sentence'> | null, sensitive: boolean): string {
+  return !sensitive && replay && replay.basis !== 'none' && replay.occurrences > 0 && replay.sentence ? replay.sentence : EVE_NEED_REPLAY_UNKNOWN;
+}
 
 /** 頼んだ直後の 1 文。作る処理が閉じている間は、作ると言わない（R-eve-need-resolution-02）。 */
 export function eveNeedSentText(mode: 'building' | 'manual'): string {
