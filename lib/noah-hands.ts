@@ -23,6 +23,10 @@ export const NOAH_HANDS_LIMITS = Object.freeze({
   recentCalls: 30,
   /** 同じ本人・同じ相手で、失敗か結果不明がこの数だけ続いたら、その組を止める（害の合図）。 */
   harmStreak: 3,
+  /** 見回りが自動で掛けた、売り場の全員のブレーキ（destination:<売り場>）が続く時間（候補）。過ぎたら、読む側が「外れた」と読む。 */
+  venueRestMs: 60 * 60_000,
+  /** 返信・納品の知らせをまとめる時間（候補）。この時間の区切りの中に出来た物は、区切りの終わりに 1 回だけ鳴らす。 */
+  noticeGatherMs: 10 * 60_000,
   readMax: 4,
   proposalMinChars: 200,
   proposalMaxChars: 3000,
@@ -68,15 +72,23 @@ export const NOAH_HAND_LEDGER: Readonly<Record<HandName, HandEntry>> = Object.fr
     prompt: 'Send one proposal to one posting. The text must say that AI is used and that a person checks the work before delivery. No URLs.',
     args: '{"source":"<source id>","posting":"<posting id>","offer":"<offer id>","priceYen":<integer>,"dueOn":"YYYY-MM-DD","text":"<200-3000 characters>"}',
   },
-  'earn.reply.send': { kind: 'send', status: 'planned', label: '返信を送る', summary: '依頼者への返信（予定。まだ使えません）。', prompt: '', args: '' },
-  'earn.delivery.submit': { kind: 'send', status: 'planned', label: '納品する', summary: '納品物を送る（予定。まだ使えません）。', prompt: '', args: '' },
+  'earn.reply.send': {
+    kind: 'send', status: 'ready', label: '返信を送る', summary: '依頼者の文 1 つに、返信を 1 回だけ出します。売り場の決まりで自動にできない時と、値段・納期・個人の情報の話の時は、文を作り、本人が送ります。',
+    prompt: 'Answer one client message once. Write only the reply text. Do not change the price or the deadline, and do not give or ask for personal or contact details: those go to the owner. Where the venue does not allow automatic replies, the owner sends your text.',
+    args: '{"source":"<source id>","order":"<posting id you proposed to>","message":"<client message id>","text":"<1-2000 characters>"}',
+  },
+  'earn.delivery.submit': {
+    kind: 'send', status: 'ready', label: '納品する', summary: '作った物を、Jev の検収を通ってから、1 つの版につき 1 回だけ納めます。売り場の決まりで自動にできない時は、本人が納めます。',
+    prompt: 'Submit one version of the finished work for one order once. Jev inspects it against the acceptance condition of your design first; you cannot pass it yourself. A version that fails is never submitted: fix the work and use the next version number.',
+    args: '{"source":"<source id>","order":"<posting id you proposed to>","version":<1-99>,"text":"<the finished work, 1-8000 characters>"}',
+  },
   'earn.payment.readback': {
-    kind: 'read', status: 'ready', label: '入金を読み戻す', summary: '売り場ごとに、照合が済んだ最初の入金を読みます。本人の申告だけの物と、2 件目からの入金は、まだ出ません。',
-    prompt: 'Read back the first payment that was verified for one source. It never includes unverified reports or later payments. "verified":0 means no verified record, not that nothing was paid.',
-    args: '{"source":"<source id>"}',
+    kind: 'read', status: 'ready', label: '入金を読み戻す', summary: '照合が済んだ入金を読みます。受注を指すと、その受注の売り場の記録と、口座の着金を照らします。指さない時は、Noah の中の、照合が済んだ最初の入金だけを読みます。お金は動かしません。',
+    prompt: 'Read back money. Read-only: money is never moved. With "order", check that one order: the venue payout record and the owner bank deposit are read and reconciled, and the next run receives whether the deposit was reconciled. Without "order", read only the first payment that was verified for one source: it never includes unverified reports or later payments, and "verified":0 means no verified record, not that nothing was paid.',
+    args: '{"source":"<source id>","order":"<posting id you proposed to, optional>"}',
   },
 });
-/** 相手（売り場）に触れず、Noah の中の記録だけを読む手。失敗しても、相手の害（自動のブレーキ）に数えない。 */
+/** 相手（売り場）に触れず、Noah の中の記録だけを読む事がある手。どの頼みがそうかは、下の handReadsInside。 */
 export const NOAH_INSIDE_HANDS: readonly HandName[] = ['earn.payment.readback'];
 export const NOAH_HAND_NAMES = Object.keys(NOAH_HAND_LEDGER) as HandName[];
 export const isHandName = (value: unknown): value is HandName => typeof value === 'string' && Object.hasOwn(NOAH_HAND_LEDGER, value);
@@ -215,6 +227,12 @@ export const NOAH_MANDATE_TEXT_VERSION = 'noah-mandate/2026-12-25';
 export const NOAH_MANDATE_TEXT = '範囲の中は、初めての相手でも、聞かずに進めます。送った事は、1 日 1 回のまとめで知らせます。止まった時は、すぐ知らせます。知らせ方は、任せ方で変えられます。いつでも止められます。出した後の物は取り消せません。';
 export const NOAH_MANDATE_ACK_VERSION = 'noah-mandate-ack/2026-12-14';
 export const NOAH_MANDATE_ACK_TEXT = 'この売り場の決まりは、自動の応募を許すと書いていません。アカウントを止められる事があります。';
+/**
+ * その相手の注意に、今の版の文で同意しているか。同意を見る所は、全部この関数を呼ぶ（門・手を動かす役・箱へ入れる所）。
+ * 前の版への同意は、同意が無いのと同じ。acks は、委任状の行から読んだままの物でもよい（形の合わない物は数えない）。
+ */
+export const mandateAcked = (acks: unknown, destination: string): boolean => Array.isArray(acks)
+  && acks.some((a: { destination?: unknown; version?: unknown } | null) => a?.destination === destination && a?.version === NOAH_MANDATE_ACK_VERSION);
 
 // ---------------- 引数 ----------------
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -233,8 +251,9 @@ const validDay = (value: unknown): value is string => {
 export type SourcesReadArgs = { source: string; max?: number };
 export type RegistrationStartArgs = { destination: string; level: Exclude<HandLevel, 'none'> };
 export type ProposalSendArgs = { source: string; posting: string; offer: string; priceYen: number; dueOn: string; text: string };
+/** 入金を読み戻す手の、受注を指さない頼み（Noah の中の、照合が済んだ最初の入金だけを読む）。受注を指す頼みは、下の OrderPaymentArgs。 */
 export type PaymentReadbackArgs = { source: string };
-export type HandArgs = SourcesReadArgs | RegistrationStartArgs | ProposalSendArgs | PaymentReadbackArgs;
+export type HandArgs = SourcesReadArgs | RegistrationStartArgs | ProposalSendArgs | PaymentReadbackArgs | AfterHandArgs;
 
 /** 引数の形と大きさを確かめる。台帳に無い手・予定の手・合わない引数は null（これ以外の鍵は拒む）。 */
 export function handArgs(hand: unknown, value: unknown): HandArgs | null {
@@ -252,9 +271,8 @@ export function handArgs(hand: unknown, value: unknown): HandArgs | null {
     if (!['contact', 'payout', 'document'].includes(value.level as string)) return null;
     return { destination: value.destination, level: value.level as RegistrationStartArgs['level'] };
   }
-  if (hand === 'earn.payment.readback') {
-    return exactKeys(value, ['source']) && typeof value.source === 'string' && Object.hasOwn(NOAH_HAND_SOURCES, value.source) ? { source: value.source } : null;
-  }
+  // 受注の後の 3 つの手（入金を読み戻す・返信・納品）。形は、下の afterHandArgs。
+  if (isAfterHand(hand)) return afterHandArgs(hand, value);
   // earn.proposal.send
   if (!exactKeys(value, ['source', 'posting', 'offer', 'priceYen', 'dueOn', 'text'])) return null;
   const { source, posting, offer, priceYen, dueOn, text } = value;
@@ -277,6 +295,7 @@ export function handDestination(hand: HandName, args: HandArgs): string {
 export function handTarget(hand: HandName, args: HandArgs): { destination: string; targetKey: string } | null {
   if (handKind(hand) === 'read') return null;
   if (hand === 'registration.start') { const a = args as RegistrationStartArgs; return { destination: a.destination, targetKey: a.destination }; }
+  if (isAfterHand(hand)) return afterHandTarget(hand, args as AfterHandArgs);
   const a = args as ProposalSendArgs;
   return { destination: a.source, targetKey: a.posting };
 }
@@ -294,15 +313,74 @@ export async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// ---------------- 受注の後の手（入金を読み戻す・返信・納品。W-noah-job-fetch-3） ----------------
+export type AfterHandName = 'earn.payment.readback' | 'earn.reply.send' | 'earn.delivery.submit';
+export const isAfterHand = (hand: unknown): hand is AfterHandName => hand === 'earn.payment.readback' || hand === 'earn.reply.send' || hand === 'earn.delivery.submit';
+/**
+ * order は受注の番号。応募した募集の番号と同じ物を使う（売り場の表の posting の形。応募から着金まで、1 つの仕事を 1 つの番号で追う）。
+ * message は相手の文の番号（売り場が付けた番号）。version は納品物の版（直したら、次の番号）。
+ */
+export type OrderPaymentArgs = { source: string; order: string };
+export type ReplySendArgs = { source: string; order: string; message: string; text: string };
+export type DeliverySubmitArgs = { source: string; order: string; version: number; text: string };
+export type AfterHandArgs = PaymentReadbackArgs | OrderPaymentArgs | ReplySendArgs | DeliverySubmitArgs;
+/** 入金を読み戻す手の 2 つの頼みを見分ける、ただ 1 つの所。true は、受注を指す頼み（売り場の入金の記録と、口座の着金を照らす）。 */
+export const readsOrderPayment = (args: HandArgs): args is OrderPaymentArgs => typeof (args as Partial<OrderPaymentArgs>).order === 'string';
+/** 相手（売り場）に触れず、Noah の中の記録だけを読む頼みか。失敗しても、相手の害（自動のブレーキ）に数えない。受注を指す入金の頼みは、売り場の記録を読むので、数える。 */
+export const handReadsInside = (hand: HandName, args: HandArgs): boolean => NOAH_INSIDE_HANDS.includes(hand) && !readsOrderPayment(args);
+/** 文の長さと版の上限（候補）。 */
+export const NOAH_AFTER_ARG_LIMITS = Object.freeze({ replyMaxChars: 2000, deliveryMaxChars: 8000, versionMax: 99 });
+/** 相手の文の番号。2 回出さない鍵に入るので、決まった形だけ（合わない物は、直さずに拒む）。 */
+const AFTER_MESSAGE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/u;
+function afterHandArgs(hand: AfterHandName, value: Record<string, unknown>): AfterHandArgs | null {
+  const { source, order } = value;
+  // 募集を読める売り場（応募の手が出せる売り場）だけ。受注の番号は、その売り場の募集の番号の形だけ。
+  if (typeof source !== 'string' || !Object.hasOwn(NOAH_HAND_SOURCES, source)) return null;
+  // 受注を指さない入金の頼み。鍵ごと無い時だけで、空や形の合わない order は、直さずに拒む。
+  if (hand === 'earn.payment.readback' && !Object.hasOwn(value, 'order')) return exactKeys(value, ['source']) ? { source } : null;
+  if (typeof order !== 'string' || !NOAH_HAND_SOURCES[source].posting.test(order)) return null;
+  if (hand === 'earn.payment.readback') return exactKeys(value, ['source', 'order']) ? { source, order } : null;
+  const text = value.text;
+  if (typeof text !== 'string' || !text.trim()) return null;
+  if (hand === 'earn.reply.send') {
+    if (!exactKeys(value, ['source', 'order', 'message', 'text'])) return null;
+    if (typeof value.message !== 'string' || !AFTER_MESSAGE.test(value.message) || chars(text) > NOAH_AFTER_ARG_LIMITS.replyMaxChars) return null;
+    return { source, order, message: value.message, text };
+  }
+  // earn.delivery.submit
+  if (!exactKeys(value, ['source', 'order', 'version', 'text'])) return null;
+  const version = value.version;
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1 || version > NOAH_AFTER_ARG_LIMITS.versionMax || chars(text) > NOAH_AFTER_ARG_LIMITS.deliveryMaxChars) return null;
+  return { source, order, version, text };
+}
+/** 受注の後の手の、2 回出さない鍵の中の番号。返信は相手の文の番号、納品は納品物の版。入金は鍵を作らない（読むだけ）。 */
+export function afterItemKey(hand: AfterHandName, args: AfterHandArgs): string | null {
+  if (hand === 'earn.reply.send') return (args as ReplySendArgs).message;
+  if (hand === 'earn.delivery.submit') return String((args as DeliverySubmitArgs).version);
+  return null;
+}
+/** 返信は（受注の番号・相手の文の番号）、納品は（受注の番号・納品物の版）。同じ鍵の 2 回目は、門が前の結果を返す。 */
+function afterHandTarget(hand: AfterHandName, args: AfterHandArgs): { destination: string; targetKey: string } | null {
+  const item = afterItemKey(hand, args);
+  return item === null ? null : { destination: args.source, targetKey: `${(args as ReplySendArgs | DeliverySubmitArgs).order}:${hand === 'earn.reply.send' ? 'm' : 'v'}:${item}` };
+}
+
 // ---------------- 設計の手 ----------------
+/**
+ * その手が、今つながっているか（実行する役があり、設定が開いているか）。台帳の status（ready）は「コードがある」で、「使える」ではない。
+ * 正本は lib/noah-hands-server.ts の noahHandConnected。つながっていない手は、画面で「予定」と出し、新しい設計と委任状では選べない。
+ */
+export type HandConnected = (hand: HandName) => boolean;
 /**
  * 設計の `hands` を読む。undefined は「手が無い」（undefined を返す。`hands: []` を足さない）。
  * 4 つまで・ready の手だけ・重なりなし。台帳の順に並べる。合わない時は null。
+ * connected は、新しい設計を受ける所だけが渡す（つながっていない手が 1 つでもあれば null）。もう保存してある設計を読む時は渡さない（つなぎ方が変わっても、設計は読める）。
  */
-export function designHands(value: unknown): HandName[] | undefined | null {
+export function designHands(value: unknown, connected?: HandConnected): HandName[] | undefined | null {
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || value.length > NOAH_HANDS_LIMITS.handsPerDesign) return null;
   if (!value.every(handReady) || new Set(value).size !== value.length) return null;
+  if (connected && !value.every(connected)) return null;
   if (!value.length) return undefined;
   return NOAH_HAND_NAMES.filter((name) => value.includes(name));
 }
@@ -341,12 +419,16 @@ export function maxLevel(levels: readonly HandLevel[]): HandLevel {
 }
 
 /**
- * 数える幅。応募は「直前の 24 時間」、新しい登録は「直前の 30 日」で、本人と Agent ごとに数える。
+ * 数える幅。応募・返信・納品は「直前の 24 時間」（手ごとに別々に数える）、新しい登録は「直前の 30 日」で、本人と Agent ごとに数える。
  * 地域の日や月で区切らない（本人が地域を変えるだけで、数をやり直せないように）。委任状を作り直しても、数は戻らない。
  */
 export const HAND_SEND_WINDOW_MS = 24 * 3_600_000;
 export const HAND_SIGNUP_WINDOW_MS = 30 * 86_400_000;
 export const handWindows = (now: number) => ({ sendsSince: now - HAND_SEND_WINDOW_MS, signupsSince: now - HAND_SIGNUP_WINDOW_MS });
+/** 返信と納品の、直前の 24 時間の上限（候補）。応募の数（委任状の sendsPerDay）とは別に、手ごとに数える。 */
+export const NOAH_AFTER_DAY_LIMITS = Object.freeze({ 'earn.reply.send': 30, 'earn.delivery.submit': 10 });
+/** 外へ出す手 1 つの、直前の 24 時間の上限。返信と納品は上の数、応募は委任状の数。 */
+export const handDayLimit = (hand: HandName, sendsPerDay: number): number => (hand === 'earn.reply.send' || hand === 'earn.delivery.submit' ? NOAH_AFTER_DAY_LIMITS[hand] : sendsPerDay);
 /** 読んだ募集に応募してよい日数。 */
 export const NOAH_HAND_POSTING_DAYS = 14;
 /** 期限（同意した時から n か月）。 */

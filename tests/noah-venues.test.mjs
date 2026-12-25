@@ -55,7 +55,7 @@ void test('出し方: allowed は表のとおり。silent は注意への同意�
   assert.equal(venueSendMode(coconala), 'owner-manual');
 });
 
-void test('表から決めた答えは、箱へ入れる所が今読んでいる答えと同じ（門が、同意の無い silent を先に止める）', async (t) => {
+void test('表から決めた答えは、箱へ入れる所が今読んでいる答えと同じ（同意の無い silent は、門を通り、本人が送る形になる）', async (t) => {
   for (const [id, source] of Object.entries(NOAH_HAND_SOURCES)) {
     assert.equal(venueSendMode(NOAH_VENUES[id], true) === 'owner-device', source.send === 'device', id);
     // 端末が送り得る売り場は、必ず silent か allowed で門に掛かる。
@@ -64,13 +64,13 @@ void test('表から決めた答えは、箱へ入れる所が今読んでいる
   for (const acked of [false, true]) {
     const modes = [];
     const f = handsFixture(t, {
-      rule: (hand, destination) => noahHandRule(hand, destination, TODAY),
-      executors: { 'earn.proposal.send': async (_ctx, args) => { modes.push(venueSendMode(NOAH_VENUES[args.source], true)); return { state: 'sent', summary: '' }; } },
+      rule: (hand, destination, acked) => noahHandRule(hand, destination, TODAY, undefined, { acked }),
+      executors: { 'earn.proposal.send': async (_ctx, args) => { modes.push(venueSendMode(NOAH_VENUES[args.source], acked)); return { state: 'sent', summary: '' }; } },
     });
     await f.entrust(); await f.agree({ acks: acked ? [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }] : [] }); await f.read(['coconala_100']);
     await f.round(reply(handLine('earn.proposal.send', proposal('coconala_100'))));
-    assert.deepEqual(modes, acked ? ['owner-device'] : []);
-    if (!acked) assert.equal(f.rows('noah_hand_calls')[0].reason, 'rule_silent');
+    assert.deepEqual(modes, acked ? ['owner-device'] : ['owner-manual']);
+    assert.equal(f.rows('noah_hand_calls')[0].reason, null);
   }
 });
 
@@ -102,8 +102,8 @@ void test('登録: 本人確認が要らないと確かめた所だけ通る。�
   assert.equal(noahHandRule('registration.start', AGENTBOARD_PROVIDER.id, TODAY, 'contact'), 'allowed');
   assert.equal(noahHandRule('registration.start', AGENTBOARD_PROVIDER.id, TODAY, 'document'), 'person', '書類が要る時は、表に何と書いてあっても本人');
   // 求めるのが身分証の番号だけなら、表の personOnly で決める（R-noah-registration-agent-07）。
-  assert.equal(noahHandRule('registration.start', AGENTBOARD_PROVIDER.id, TODAY, 'document', true), 'allowed');
-  assert.equal(noahHandRule('registration.start', 'elsewhere', TODAY, 'document', true), 'person');
+  assert.equal(noahHandRule('registration.start', AGENTBOARD_PROVIDER.id, TODAY, 'document', { numberOnly: true }), 'allowed');
+  assert.equal(noahHandRule('registration.start', 'elsewhere', TODAY, 'document', { numberOnly: true }), 'person');
   for (const v of venues.filter((x) => x.id !== 'agentboard')) {
     assert.ok(v.personOnly.length > 0, v.id);
     for (const id of [v.id, v.account]) assert.equal(noahHandRule('registration.start', id, TODAY), 'person', id);

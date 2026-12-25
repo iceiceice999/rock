@@ -10,7 +10,7 @@ import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type No
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
-import { NOAH_HAND_LEDGER, plannedHands } from './noah-hands.ts';
+import { NOAH_HAND_LEDGER, designHands, plannedHands, type HandConnected } from './noah-hands.ts';
 import type { WorkJob } from './workflow.ts';
 import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
 import type { EveAgentRecordsPort } from './eve-agent-records.ts';
@@ -134,6 +134,8 @@ export function createNoahPersonalAgentsApi(deps: {
   shelf?: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
   /** 設定 NOAH_HANDS が開いているか（作業票 293）。閉じている時は、手を持つ設計を保存させない。 */
   handsOpen?: boolean;
+  /** その手が、今つながっているか（lib/noah-hands-server.ts の noahHandConnected）。つながっていない手を持つ設計は、保存させない。省くと、見ない。 */
+  handConnected?: HandConnected;
   /** 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP）が開いているか。閉じている時は、oneTap の求めを受け付けない。 */
   oneTapOpen?: boolean;
   now?: () => number;
@@ -172,6 +174,7 @@ export function createNoahPersonalAgentsApi(deps: {
       if (planned.length) throw new NoahAgentError(`まだ使えない手（予定）が入っているので、作れません: ${planned.map(h => NOAH_HAND_LEDGER[h].label).join('・')}`);
       const plan = evePersonalPlan(body.plan);
       if (!plan || (plan.hands && !deps.handsOpen)) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
+      if (plan.hands && deps.handConnected && !designHands(plan.hands, deps.handConnected)) throw new NoahAgentError('この設計には、まだつながっていない手が入っています。Eve に、今使える手だけの設計を頼んでください。');
       const runModel = body.runModel;
       if (runModel !== undefined && !isEveCloudBuildModel(runModel)) throw new NoahAgentError('実行モデルを選び直してください。');
       const cloudModel = isEveCloudBuildModel(body.buildModel) ? body.buildModel : undefined;

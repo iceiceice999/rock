@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NOAH_HAND_LEDGER, designHands, handArgs, handTarget, handDesignDigest, handPromptLines, registrationFieldLevel, maxLevel, handMonthsLater,
+  NOAH_HAND_LEDGER, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, designHands, handArgs, handTarget, handDesignDigest, handPromptLines, mandateAcked, registrationFieldLevel, maxLevel, handMonthsLater,
 } from '../lib/noah-hands.ts';
 import { handGate, handGateFailures, HAND_GATE_REASONS } from '../lib/noah-hand-gate.ts';
 import { parseStandingResult } from '../lib/noah-standing-contract.ts';
@@ -16,7 +16,7 @@ const DIGEST = 'd'.repeat(64);
 const mandate = (over = {}) => ({
   id: '00000000-0000-4000-8000-0000000000aa', ownerId: OWNER, agentId: '11111111-1111-4111-8111-111111111111', designDigest: DIGEST,
   hands: ['earn.sources.read', 'registration.start', 'earn.proposal.send'], level: 'contact', destinations: ['coconala-requests', 'kyc-site', 'test-site'], future: 'auto', sendsPerDay: 10, signupsPerMonth: 5,
-  mode: 'auto', acks: [], textVersion: 'v', agreedAt: NOW - 1000, expiresAt: handMonthsLater(NOW, 12), revokedAt: null, ...over,
+  mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: NOW - 1000, expiresAt: handMonthsLater(NOW, 12), revokedAt: null, ...over,
 });
 /** 8 つの条件を全部満たす入力（応募の手）。 */
 const passing = (over = {}) => {
@@ -29,9 +29,12 @@ const passing = (over = {}) => {
   };
 };
 
-void test('台帳: ready は 4 つ、planned は 2 つ。planned と台帳に無い手の引数は null', () => {
-  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.payment.readback']);
+// W-noah-job-fetch-3 で、返信・納品・入金を読み戻す手が ready になった（前は ready 3 つ・planned 3 つ）。形の合わない引数が null になる事は、前と同じ。
+void test('台帳: ready は 6 つ、planned は 0。台帳に無い手・形の合わない引数は null', () => {
+  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.reply.send', 'earn.delivery.submit', 'earn.payment.readback']);
   for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
+  // 入金を読み戻す手だけは、受注を指さない頼みがある。
+  assert.deepEqual(handArgs('earn.payment.readback', { source: 'coconala-requests' }), { source: 'coconala-requests' });
 });
 
 void test('引数: 形と大きさ。これ以外の鍵は拒む', () => {
@@ -71,9 +74,21 @@ void test('設計の手: 4 つまで・ready だけ・重なりなし・台帳�
   assert.equal(designHands([]), undefined);
   assert.deepEqual(designHands(['earn.proposal.send', 'earn.sources.read']), ['earn.sources.read', 'earn.proposal.send']);
   assert.equal(designHands(['earn.sources.read', 'earn.sources.read']), null);
-  assert.equal(designHands(['earn.reply.send']), null);
+  assert.equal(designHands(['web.open']), null);
   assert.equal(designHands(['a', 'b', 'c', 'd', 'e']), null);
   assert.equal(designHands('earn.sources.read'), null);
+});
+
+// 前の試験が「台帳にあるが planned の手」で守っていた事を、今つながっていない手で守る（見直し 8 番）。台帳に無い手（web.open）とは、別の事を見ている。
+void test('設計の手: 台帳にあっても、今つながっていない手は、新しい設計に入らない（1 つでも混ざれば、全部を断る）。もう保存した設計は読める', () => {
+  const connected = (hand) => hand !== 'earn.payment.readback';
+  assert.equal(NOAH_HAND_LEDGER['earn.payment.readback'].status, 'ready');
+  assert.equal(designHands(['earn.payment.readback'], connected), null);
+  assert.equal(designHands(['earn.sources.read', 'earn.payment.readback'], connected), null);
+  assert.deepEqual(designHands(['earn.reply.send', 'earn.sources.read'], connected), ['earn.sources.read', 'earn.reply.send']);
+  assert.equal(designHands([], connected), undefined);
+  assert.equal(designHands(['web.open'], () => true), null);
+  assert.deepEqual(designHands(['earn.payment.readback']), ['earn.payment.readback']);
 });
 
 void test('手を持たない設計は、保存した JSON の差が 0（hands の鍵を足さない）', () => {
@@ -82,7 +97,7 @@ void test('手を持たない設計は、保存した JSON の差が 0（hands �
   assert.equal(JSON.stringify(evePersonalPlan(input)), JSON.stringify(expected));
   assert.equal(JSON.stringify(evePersonalPlan({ ...input, hands: [] })), JSON.stringify(expected));
   assert.equal(JSON.stringify(evePersonalPlan({ ...input, hands: ['earn.proposal.send', 'earn.sources.read'] })), JSON.stringify({ ...expected, hands: ['earn.sources.read', 'earn.proposal.send'] }));
-  assert.equal(evePersonalPlan({ ...input, hands: ['earn.reply.send'] }), null);
+  assert.equal(evePersonalPlan({ ...input, hands: ['web.open'] }), null);
 });
 
 void test('v1 の文: 手を持つ設計でも、手の無い設計と 1 字も変わらない。版は v1 のまま', () => {
@@ -185,7 +200,7 @@ void test('門: 名乗る手の段・月の数。読む手は、決まりの関�
 });
 
 void test('門: silent は委任状の acks にその相手がある時だけ通る。ask は confirm で範囲だけ欠けた時', () => {
-  assert.equal(handGate(passing({ rule: 'silent', mandate: mandate({ acks: [{ destination: 'coconala-requests', version: 'v' }] }) })).decision, 'run');
+  assert.equal(handGate(passing({ rule: 'silent', mandate: mandate({ acks: [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }] }) })).decision, 'run');
   assert.equal(handGate(passing({ mandate: mandate({ mode: 'confirm', hands: ['earn.sources.read'] }) })).decision, 'ask');
   // 範囲のほかにも欠けている時は skip（聞かない）。
   assert.equal(handGate(passing({ mandate: mandate({ mode: 'confirm', hands: ['earn.sources.read'] }), brakes: ['all'] })).decision, 'skip');
@@ -223,4 +238,17 @@ void test('設計の digest: 試験に通った印が替わっても変わらず
   // 印を足す前の版で計算した値。
   const before = 'b87f70cc5e47666561cde2e5f5051bfb26ee4681c80e8a482b4aa1760e2b312e';
   for (const value of [plan, { ...plan, trial: 'untested' }, { ...plan, trial: 'passed' }]) assert.equal(await handDesignDigest(value), before);
+});
+
+void test('前の版の同意は使えない: 注意の版が違えば rule_silent、文の版が違えば no_mandate（止めた物は revoked のまま）', () => {
+  const ack = (version, destination = 'coconala-requests') => [{ destination, version }];
+  assert.equal(mandateAcked(ack(NOAH_MANDATE_ACK_VERSION), 'coconala-requests'), true);
+  for (const acks of [ack('noah-mandate-ack/2020-01-01'), ack(NOAH_MANDATE_ACK_VERSION, 'crowdworks-jobs'), ack(undefined), [], [null], [1], undefined, null, 'x', {}]) assert.equal(mandateAcked(acks, 'coconala-requests'), false, JSON.stringify(acks));
+  assert.deepEqual(handGate(passing({ rule: 'silent', mandate: mandate({ acks: ack('noah-mandate-ack/2020-01-01') }) })), { decision: 'skip', reason: 'rule_silent' });
+  const old = { textVersion: 'noah-mandate/2020-01-01' };
+  assert.deepEqual(handGate(passing({ mandate: mandate(old) })), { decision: 'skip', reason: 'no_mandate' });
+  assert.deepEqual(handGate(passing({ mandate: mandate({ ...old, mode: 'confirm' }) })), { decision: 'skip', reason: 'no_mandate' });
+  assert.deepEqual(handGate(passing({ mandate: mandate({ ...old, revokedAt: NOW - 1 }) })), { decision: 'skip', reason: 'revoked' });
+  const read = { hand: 'earn.sources.read', args: { source: 'coconala-requests' }, target: null, rule: undefined };
+  assert.equal(handGate(passing({ ...read, mandate: mandate(old) })).reason, 'no_mandate');
 });

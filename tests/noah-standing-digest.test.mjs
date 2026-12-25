@@ -200,6 +200,20 @@ void test('まとめの中身: 回数・確かめた着金だけ・止まって�
   assert.deepEqual(opened.digest, { since: NOW, runs: 2, incomeYen: 5000, venues: ['ココナラの公開の募集'], permitUntil: f.rows('noah_mandates')[0].expires_at });
 });
 
+void test('まとめの「止まっている売り場」: 自動で掛けた売り場の全員のブレーキは、60 分で外れた後は出さない。運営が掛けた物と、本人だけの物は、外すまで出す', async (t) => {
+  const f = handsFixture(t);
+  await f.entrust(); await f.agree();
+  const venues = async () => (await f.store.digestFacts(OWNER, AGENT, await ownerScopeFor(OWNER), NOW, f.time())).venues;
+  const brake = (scope, setBy) => f.handsStore.setBrake({ id: f.uuid(), scope, reason: 'x', setBy, now: f.time() });
+  await brake('destination:coconala-requests', 'auto'); await brake('destination:kyc-site', 'operator'); await brake(`pair:${OWNER}:test-site`, 'auto');
+  f.advance(HOUR - 1);
+  assert.deepEqual(await venues(), ['coconala-requests', 'kyc-site', 'test-site']);
+  f.advance(1);
+  assert.deepEqual(await venues(), ['kyc-site', 'test-site']);
+  f.advance(30 * DAY);
+  assert.deepEqual(await venues(), ['kyc-site', 'test-site']);
+});
+
 void test('取れない項目は、空にせず省く（手と初回の売上の表が無い時）', async (t) => {
   const f = standingFixture(t);
   await unseen(f);

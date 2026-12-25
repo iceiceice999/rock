@@ -5,6 +5,7 @@
  * 数は lib/noah-standing-contract.ts の NOAH_STANDING_LIMITS から渡される（ここに数を書かない）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { handBrakeOn } from './noah-hands-store.ts';
 import type { NoahStandingDigest, NoahStandingEventStatus, NoahStandingMessageKind, NoahStandingMessageState, NoahStandingPush, NoahStandingSource, NoahStandingState } from './noah-standing-contract.ts';
 
 export class NoahStandingUnavailable extends NoahAgentError {
@@ -309,16 +310,16 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
     /**
      * まとめの材料（今ある表から数えるだけ）。表がまだ無い物は null。
      * incomeYen は、確かめた着金の証拠（noah_first_earning_receipts）だけ。本人の合計で、Agent ごとには分かれていない。
-     * venues は、この Agent の相手のうち、ブレーキが掛かっている物の ID。permitUntil は、生きている委任状の期限。
+     * venues は、この Agent の相手のうち、now の時に、ブレーキが掛かっている物の ID（時間で外れた物は入れない。lib/noah-hands-store.ts の handBrakeOn）。permitUntil は、生きている委任状の期限。
      */
-    async digestFacts(ownerId: string, agentId: string, ownerScope: string, since: number): Promise<{ runs: number | null; incomeYen: number | null; venues: string[] | null; permitUntil: number | null }> {
+    async digestFacts(ownerId: string, agentId: string, ownerScope: string, since: number, now: number): Promise<{ runs: number | null; incomeYen: number | null; venues: string[] | null; permitUntil: number | null }> {
       const d = db();
       const runs = await optional(async () => Number((await d.prepare(`SELECT count(DISTINCT run_id) AS n FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'done' AND finished_at > ?`).bind(ownerId, agentId, since).first<Row>())?.n ?? 0));
       const incomeYen = await optional(async () => Number((await d.prepare(`SELECT coalesce(sum(amount_yen), 0) AS n FROM noah_first_earning_receipts WHERE owner_scope = ? AND kind IN ('payout', 'bank') AND voided_at IS NULL AND verified_at > ?`).bind(ownerScope, since).first<Row>())?.n ?? 0));
       const mandate = await optional(async () => d.prepare('SELECT destinations, expires_at FROM noah_mandates WHERE owner_id = ? AND agent_id = ? AND revoked_at IS NULL').bind(ownerId, agentId).first<Row>());
       const venues = await optional(async () => {
         const pair = `pair:${ownerId}:`;
-        const scopes = new Set((await all(d.prepare(`SELECT scope FROM noah_hand_brakes WHERE cleared_at IS NULL AND (scope IN ('all', ?) OR scope LIKE 'destination:%' OR substr(scope, 1, length(?)) = ?)`).bind(`owner:${ownerId}`, pair, pair))).map((r) => str(r.scope)));
+        const scopes = new Set((await all(d.prepare(`SELECT b.scope FROM noah_hand_brakes b WHERE ${handBrakeOn('?')} AND (b.scope IN ('all', ?) OR b.scope LIKE 'destination:%' OR substr(b.scope, 1, length(?)) = ?)`).bind(now, `owner:${ownerId}`, pair, pair))).map((r) => str(r.scope)));
         if (!scopes.size) return [];
         const used = (await all(d.prepare('SELECT DISTINCT destination FROM noah_hand_calls WHERE owner_id = ? AND agent_id = ?').bind(ownerId, agentId))).map((r) => str(r.destination));
         let listed: unknown = [];

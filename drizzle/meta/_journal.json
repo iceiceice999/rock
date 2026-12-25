@@ -743,6 +743,20 @@
       "when": 4102444800098,
       "tag": "0144_noah_teikibin_sent",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "6",
+      "when": 4102444800099,
+      "tag": "0140_noah_hand_applications",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "6",
+      "when": 4102444800100,
+      "tag": "0141_noah_hand_after",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,8 @@ import { sweepNoahHandDispatches } from '@/lib/noah-hands-device-server';
 import { tickNoahLinkUses } from '@/lib/noah-link-use-server';
 import { noahMandateDigestTick } from '@/lib/noah-daily-digest-server';
 import { noahIdentitySealKeeper } from '@/lib/noah-identity-seal-server';
+import { sweepNoahMandateTerms } from '@/lib/noah-hand-terms-server';
+import { sweepNoahHandsAfter } from '@/lib/noah-hands-after-service';
 import { noahPortDayNotices } from '@/lib/noah-port-day-server';
 import { stepNoahProposalScoring } from '@/lib/noah-proposal-scoring-server';
 import { noahPushService } from '@/lib/noah-push-server';
@@ -41,6 +43,10 @@ export async function POST(request: Request) {
   await Promise.resolve().then(() => sweepNoahHandDispatches()).catch(() => null);
   // 応募の採点（task 361）。1 行の 1 段だけ進める。閉じている時は D1 にもクラウドにも触らない。
   await Promise.resolve().then(() => stepNoahProposalScoring()).catch(() => null);
+  // 委任状の期限の知らせ（切れる 30 日前・7 日前と、切れた時）。閉じている時・表が無い時は D1 に何も書かない。返事の形は変えない。
+  await Promise.resolve().then(() => sweepNoahMandateTerms()).catch(() => null);
+  // 受注の後の手（W-noah-job-fetch-3）。期限を過ぎた待ちを閉じ、結果が分からない物を売り場の記録で確かめる。閉じている時は D1 に触らない。返事の形は変えない。
+  await Promise.resolve().then(() => sweepNoahHandsAfter()).catch(() => null);
   // 任せ方（task 298）。前の日の 1 日のまとめを 1 人 1 通。閉じている時は D1 に触らず { disabled: true }。
   // 返事の形は変えない（tests/noah-standing-server.test.mjs）。
   await Promise.resolve().then(async () => { await noahTrustService().tick(); }).catch(() => null);

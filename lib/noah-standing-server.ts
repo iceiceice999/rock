@@ -161,7 +161,8 @@ const closed = () => ({
     : Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })),
   tick: async () => ({ disabled: true as const }),
   enqueue: async (_input: unknown) => ({ accepted: false }),
-  handNotice: async (_owner: string, _agent: string, _code: string, _key: string) => undefined,
+  handNotice: async (_owner: string, _agent: string, _code: string, _key: string, _immediate?: boolean) => undefined,
+  gatherNotice: async (_owner: string, _agent: string, _code: string) => undefined,
 });
 
 export function noahStandingService() {
@@ -208,7 +209,7 @@ export function noahStandingService() {
       // 操作 earn（W-eve-earn-phrase-3）。設定 EVE_EARN_PHRASE がその人に閉じている時・印の列が無い時は null（知らない操作と同じ返事になる）。
       earn: async (owner, body) => (await import('./eve-earn-server')).eveEarnAct(parts, owner, body),
     });
-    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice, parts };
+    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice, gatherNotice: engine.gatherNotice, parts };
   } catch {
     return closed();
   }

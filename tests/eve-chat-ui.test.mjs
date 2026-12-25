@@ -473,7 +473,9 @@ void test('the work planner starts in Agent mode without sending and respects a 
   assert.ok(resumed.ui.calls.every(c => c.method === 'GET'));
 });
 
-void test('設計が手を持つ時だけ「予定（まだ使えません）」の行が出る。並ぶのは台帳の予定の手だけ。文と名前は全部の言葉にある', async () => {
+void test('設計が手を持つ時だけ「予定（まだ使えません）」の行が出る。並ぶのは台帳の予定の手だけ。文と名前は全部の言葉にある', async (t) => {
+  // 台帳の予定の手は、今は 0。予定の手が在る時の動きは残すので、2 つを、この試験の間だけ予定にして確かめる。
+  for (const hand of ['earn.reply.send', 'earn.delivery.submit']) { const entry = NOAH_HAND_LEDGER[hand], before = entry.status; entry.status = 'planned'; t.after(() => { entry.status = before; }); }
   const planned = Object.values(NOAH_HAND_LEDGER).filter(hand => hand.status === 'planned').map(hand => hand.label);
   const ready = Object.values(NOAH_HAND_LEDGER).filter(hand => hand.status === 'ready').map(hand => hand.label);
   assert.ok(planned.length && ready.length);
