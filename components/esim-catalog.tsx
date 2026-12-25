@@ -8,6 +8,7 @@ import type { EsimPublicCatalogState } from '@/lib/esim-public-catalog';
 import { PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS } from '@/lib/noah-profile-contract';
 import { noahEsimMonthlyYenText } from '@/lib/noah-esim-price';
 import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
+import EsimCancellationSection from './esim-cancellation';
 import NoahRewardPreview from './noah-reward-preview';
 import { useNoahLocale } from './noah-locale';
 import styles from '@/components/sky-commerce.module.css';
@@ -46,7 +47,7 @@ type NoahTranslate = (source: string, values?: Record<string, string | number>) 
 
 function formatData(plan: PublicPlan, t: NoahTranslate, number: Intl.NumberFormat) {
   return plan.dataAllowance.kind === 'unlimited'
-    ? t('無制限（提供条件の確認が必要）')
+    ? <>{t('データ量は、提供条件を読んでください')}<br /><Link href="#conditions" className={styles.secondary}>{t('提供条件を読む')}</Link></>
     : t('{amount} MB', { amount: number.format(plan.dataAllowance.amountMb) });
 }
 
@@ -54,10 +55,12 @@ function formatStart(value: PublicPlan['serviceStarts'], t: NoahTranslate) {
   return value === 'after_profile_installation' ? t('プロファイル導入後') : t('対応網へ初回接続後');
 }
 
-export default function EsimCatalog({ initialCatalog, initialError, returnTo }: {
+export default function EsimCatalog({ initialCatalog, initialError, returnTo, cancellation = false }: {
   initialCatalog: EsimPublicCatalogState | null;
   initialError: boolean;
   returnTo?: string;
+  /** 解約の操作が開いている時だけ true。文・ボタン・操作を一緒に出す。 */
+  cancellation?: boolean;
 }) {
   const { t, locale } = useNoahLocale();
   const pathname = usePathname();
@@ -127,9 +130,9 @@ export default function EsimCatalog({ initialCatalog, initialError, returnTo }: 
       <section className={styles.esimCatalog} aria-labelledby="esim-company-keeps-title">
         <div className={styles.esimCatalogTitle}><h2 id="esim-company-keeps-title">{t('eSIMの利用で、会社に残る物')}</h2></div>
         <dl className={styles.connectionFees}>
-          <div><dt>{t('会社に残る物')}</dt><dd>{t('注文・請求・利用権の記録です。')}</dd></div>
+          <div><dt>{t('会社に残る物')}</dt><dd>{t('注文・請求・利用権の記録です。ほかに、保存した登録情報・Memory・成果も残ります。公開の鍵と、番号から作った照合用の値（ハッシュ）も置きます。eSIMを追加するための情報は、受け取りを確認するまで会社の鍵で暗号にして預かり、その後に消します。')}</dd></div>
           <div><dt>{t('通信の会社に残る物')}</dt><dd>{t('回線の契約の情報です。通信の会社が持ちます。')}</dd></div>
-          <div><dt>{t('会社に置かない物')}</dt><dd>{t('あなたの秘密の鍵です。会社に置くのは、公開の鍵と、番号から作った照合用の値（ハッシュ）です。eSIMを追加するための情報は、受け取りを確認するまで会社の鍵で暗号にして預かり、その後に消します。')}</dd></div>
+          <div><dt>{t('会社に置かない物')}</dt><dd>{t('あなたの秘密の鍵です。')}</dd></div>
         </dl>
       </section>
       <section className={styles.esimCatalog} aria-labelledby="esim-registration-title">
@@ -145,12 +148,15 @@ export default function EsimCatalog({ initialCatalog, initialError, returnTo }: 
         <p>{t('このページを開いただけでは情報を保存・送信しません。Apple・Googleからの自動取込みと、eSIM事業者への申込連携は準備中です。')}</p>
         <Link href={NOAH_PROFILE_DATA_HREF} className={styles.secondary}>{t('登録情報を確認・保存する')}</Link>
       </section>
+      {cancellation && <EsimCancellationSection />}
       <NoahRewardPreview />
       <section className={styles.esimCatalog} aria-labelledby="esim-catalog-title">
         <div className={styles.esimCatalogTitle}>
           <h2 id="esim-catalog-title"><RadioTower size={17} /> {t('回線とサービス利用条件')}</h2>
           <p>{t('回線料金とCloud LLM/Agentの従量料金は分けて表示します。販売主体・契約・料金条件が確定し、端末で開通確認できるまでは購入できません。')}</p>
+          {cancellation && <p>{t('いつでも解約できます')}</p>}
         </div>
+        {cancellation && <Link href="#esim-cancel" className={styles.secondary}>{t('解約の手続きへ')}</Link>}
         {error && <p className={styles.error} role="alert"><AlertCircle size={16} /> {t('eSIM情報を取得できません。購入操作は停止中です。時間をおいて再確認してください。')}</p>}
         {!error && loading && <output className={styles.subtle}>{t('eSIM提供条件を読み込んでいます。')}</output>}
         {!error && !loading && <output className={styles.esimContractState}>

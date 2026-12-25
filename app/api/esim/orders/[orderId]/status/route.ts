@@ -153,6 +153,7 @@ export async function GET(request: Request, context: { params: Promise<{ orderId
     return json({
       orderId,
       state,
+      ...((env as unknown as { ESIM_CANCELLATION_ENABLED?: string }).ESIM_CANCELLATION_ENABLED === 'true' ? { cancellationAvailable: true } : {}),
       providerProfileBoundToOrder: row.profileBound === 1,
       deviceInstallState: installationVerified ? 'verified_installed_enabled' : 'unverified',
       esimDeviceEntitlementState: entitlementActive ? 'active'

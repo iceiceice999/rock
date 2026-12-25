@@ -12,9 +12,11 @@ void test('the eSIM guide, which the storefront links to, shows the three lines'
   assert.match(read('components/noah-storefront.tsx'), /href="\/noah\/esim#conditions"/u);
   const lines = [...section.matchAll(/<dt>\{t\('([^']+)'\)\}<\/dt><dd>\{t\('([^']+)'\)\}<\/dd>/gu)].map(([, title, text]) => `${title} ${text}`);
   assert.equal(lines.length, 3);
-  assert.match(lines[0], /^会社に残る物 .*注文・請求・利用権/u);
+  assert.match(lines[0], /^会社に残る物 .*注文・請求・利用権.*ほかに、保存した登録情報・Memory・成果も残ります。.*公開の鍵.*ハッシュ.*eSIMを追加するための情報/u);
   assert.match(lines[1], /^通信の会社に残る物 .*契約の情報/u);
-  assert.match(lines[2], /^会社に置かない物 .*秘密の鍵.*公開の鍵.*ハッシュ/u);
+  assert.match(lines[2], /^会社に置かない物 .*秘密の鍵/u);
+  // 会社が置く物は、「会社に置かない物」の見出しの下に書かない。
+  assert.doesNotMatch(lines[2], /公開の鍵|ハッシュ|預かり/u);
 });
 
 void test('every sentence of the section is translated in every language', () => {

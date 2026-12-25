@@ -32,6 +32,7 @@ type EsimStatus = {
   };
   installMaterialAvailable?: boolean;
   installMaterialAcknowledged?: boolean;
+  cancellationAvailable?: boolean;
 };
 
 type CloudAccess = {
@@ -231,6 +232,10 @@ export function EsimPurchaseSetup({ orderId, iosConnect = false }: { orderId: st
       </button>
     </div>
     {status && <output className={styles.esimState}><ShieldCheck size={15} />{stateLabel(status)}</output>}
+    {status?.cancellationAvailable && <div className={styles.esimLinks}>
+      <span className={styles.subtle}>いつでも解約できます</span>
+      <Link className={styles.secondary} href="/noah/esim#esim-cancel">解約の手続きへ</Link>
+    </div>}
     {!iosConnect && eligibleOrder &&
       <p className={status.esimDeviceEntitlementState === 'active' ? styles.success : styles.notice}>
         {status.esimDeviceEntitlementState === 'active'

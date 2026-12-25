@@ -5047,3 +5047,18 @@ export const noahOwnerKeyWraps = sqliteTable('noah_owner_key_wraps', {
   check('noah_owner_key_wraps_revision', sql`${t.revision} >= 1`),
   check('noah_owner_key_wraps_recovery', sql`(${t.method} = 'recovery_code') = (${t.credentialId} = '')`),
 ]);
+
+// eSIM の解約の受け付け（R-esim-design-12）。注文ごとに 1 行。請求の側は、この行を読んで次の請求を作らない。
+export const esimCancellations = sqliteTable('esim_cancellations', {
+  skyOrderId: text('sky_order_id').primaryKey().notNull(),
+  ownerUserId: text('owner_user_id').notNull(),
+  cancelledAt: integer('cancelled_at').notNull(),
+  usableUntil: integer('usable_until'),
+  carrierNoticeState: text('carrier_notice_state').notNull().default('pending'),
+  carrierNotifiedAt: integer('carrier_notified_at'),
+}, t => [
+  check('esim_cancellations_order', sql`length(${t.skyOrderId}) = 36`),
+  check('esim_cancellations_owner', sql`length(${t.ownerUserId}) BETWEEN 1 AND 256`),
+  check('esim_cancellations_carrier_state', sql`${t.carrierNoticeState} IN ('pending', 'sent')`),
+  check('esim_cancellations_carrier_time', sql`(${t.carrierNoticeState} = 'sent') = (${t.carrierNotifiedAt} IS NOT NULL)`),
+]);
