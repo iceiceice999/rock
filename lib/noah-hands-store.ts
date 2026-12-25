@@ -5,7 +5,7 @@
  * 2 回出さない守りは、表の一意の索引（同じ実行の同じ番・同じ本人と手と相手と対象）でする。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_HANDS_LIMITS, NOAH_HAND_NAMES, NOAH_HAND_LEDGER, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
+import { NOAH_HANDS_LIMITS, NOAH_HAND_NAMES, NOAH_HAND_LEDGER, handDayLimit, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
 import type { HandCallState, HandDecision, HandPostingRecord } from './noah-hand-gate.ts';
 
 export class NoahHandsUnavailable extends NoahAgentError {
@@ -26,7 +26,6 @@ const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number
 const all = async (statement: D1PreparedStatement) => ((await statement.all<Row>()).results ?? []) as Row[];
 const changed = (result: { meta?: { changes?: number } } | undefined) => Number(result?.meta?.changes ?? 0) > 0;
 const parse = (text: unknown, fallback: unknown) => { try { return JSON.parse(str(text)); } catch { return fallback; } };
-const SEND_HANDS = NOAH_HAND_NAMES.filter((h) => NOAH_HAND_LEDGER[h].kind === 'send');
 const IDENTITY_HANDS = NOAH_HAND_NAMES.filter((h) => NOAH_HAND_LEDGER[h].kind === 'identity');
 const inList = (names: readonly string[]) => names.map((n) => `'${n.replace(/'/gu, "''")}'`).join(', ');
 /** 実行の印が、まだその Agent に付いている時だけ書く（受け終えた実行の手を、後から足さない）。 */
@@ -141,14 +140,14 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
       return read(async () => strOrNull((await d.prepare(`SELECT state FROM noah_hand_calls WHERE owner_id = ? AND hand = ? AND destination = ? AND target_key = ? AND state <> 'skipped' LIMIT 1`)
         .bind(ownerId, hand, destination, targetKey).first<Row>())?.state) as HandCallState | null, null);
     },
-    /** 直前の 24 時間に出した外へ出す手の数と、直前の 30 日の新しい登録の数（本人と Agent ごと。skipped は数えない）。 */
-    async counts(ownerId: string, agentId: string, since: { sendsSince: number; signupsSince: number }): Promise<{ sendsToday: number; signupsThisMonth: number }> {
+    /** 直前の 24 時間に出した、その手（応募・返信・納品のどれか。省くと応募）だけの数と、直前の 30 日の新しい登録の数（本人と Agent ごと。skipped は数えない）。返信と納品は、応募の数に入れない。 */
+    async counts(ownerId: string, agentId: string, since: { sendsSince: number; signupsSince: number }, hand: HandName = 'earn.proposal.send'): Promise<{ sendsToday: number; signupsThisMonth: number }> {
       const d = readDb(); if (!d) return { sendsToday: 0, signupsThisMonth: 0 };
       return read(async () => {
         const row = await d.prepare(`SELECT
-            (SELECT count(*) FROM noah_hand_calls WHERE owner_id = ? AND agent_id = ? AND state <> 'skipped' AND hand IN (${inList(SEND_HANDS)}) AND created_at > ?) AS sends,
+            (SELECT count(*) FROM noah_hand_calls WHERE owner_id = ? AND agent_id = ? AND state <> 'skipped' AND hand = ? AND created_at > ?) AS sends,
             (SELECT count(*) FROM noah_hand_calls WHERE owner_id = ? AND agent_id = ? AND state <> 'skipped' AND hand IN (${inList(IDENTITY_HANDS)}) AND created_at > ?) AS signups`)
-          .bind(ownerId, agentId, since.sendsSince, ownerId, agentId, since.signupsSince).first<Row>();
+          .bind(ownerId, agentId, hand, since.sendsSince, ownerId, agentId, since.signupsSince).first<Row>();
         return { sendsToday: Number(row?.sends ?? 0), signupsThisMonth: Number(row?.signups ?? 0) };
       }, { sendsToday: 0, signupsThisMonth: 0 });
     },
@@ -164,8 +163,8 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
           AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn('?')} AND b.scope IN (${guard.brakeScopes.map(() => '?').join(', ')}))`;
         const args: unknown[] = [guard.mandateId, call.ownerId, guard.now, guard.now, ...guard.brakeScopes];
         if (kind === 'send') {
-          extra += ` AND (SELECT count(*) FROM noah_hand_calls c WHERE c.owner_id = ? AND c.agent_id = ? AND c.state <> 'skipped' AND c.hand IN (${inList(SEND_HANDS)}) AND c.created_at > ?) < ?`;
-          args.push(call.ownerId, call.agentId, guard.sendsSince, guard.sendsPerDay);
+          extra += ` AND (SELECT count(*) FROM noah_hand_calls c WHERE c.owner_id = ? AND c.agent_id = ? AND c.state <> 'skipped' AND c.hand = ? AND c.created_at > ?) < ?`;
+          args.push(call.ownerId, call.agentId, call.hand, guard.sendsSince, handDayLimit(call.hand as HandName, guard.sendsPerDay));
         } else if (kind === 'identity') {
           extra += ` AND (SELECT count(*) FROM noah_hand_calls c WHERE c.owner_id = ? AND c.agent_id = ? AND c.state <> 'skipped' AND c.hand IN (${inList(IDENTITY_HANDS)}) AND c.created_at > ?) < ?`;
           args.push(call.ownerId, call.agentId, guard.signupsSince, guard.signupsPerMonth);

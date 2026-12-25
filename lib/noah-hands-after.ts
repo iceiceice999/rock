@@ -9,14 +9,14 @@
  */
 import { NOAH_ACCOUNTS, noahEarnRule, type NoahAccount, type NoahEarnOp, type NoahEarnRule } from './noah-business.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
-import { NOAH_VENUES, isAfterHand, venueSendMode, type HandName, type NoahVenue } from './noah-hands.ts';
+import { NOAH_AFTER_DAY_LIMITS, NOAH_VENUES, isAfterHand, venueSendMode, type HandName, type NoahVenue } from './noah-hands.ts';
 import { orderPersonHold } from './sky-gig-desk.ts';
 
 /** 数は全部ここに置く。どれも候補（変えるのは本人）。 */
 export const NOAH_AFTER_LIMITS = Object.freeze({
-  /** 1 人の 1 つの Agent が、直前の 24 時間に出せる返信と納品（門の 24 時間の数とは別の、最後の守り）。 */
-  repliesPerDay: 30,
-  deliveriesPerDay: 10,
+  /** 1 人の 1 つの Agent が、直前の 24 時間に出せる返信と納品（門と同じ数。1 件を表に足す文でも、もう一度見る）。 */
+  repliesPerDay: NOAH_AFTER_DAY_LIMITS['earn.reply.send'],
+  deliveriesPerDay: NOAH_AFTER_DAY_LIMITS['earn.delivery.submit'],
   /** 本人が送るのを待つ時間。過ぎた物は、送らずに閉じる。 */
   ownerWaitMs: 72 * 3_600_000,
   /** 結果が分からない時に、売り場の記録で確かめる間（1 分・5 分・30 分。3 回まで）。 */
@@ -28,6 +28,8 @@ export const NOAH_AFTER_LIMITS = Object.freeze({
   venueDownOwners: 3,
   /** 売り場が払い出した日から、口座に入るまでに待つ日数。 */
   depositDays: 14,
+  /** 納品の検収で、合格の条件に要る語（「〇〇」を含む、の〇〇）の数。これより少ない条件は、途中の物や別の物でも通るので、合格にしない。 */
+  acceptanceWords: 2,
   sweepRows: 50,
   ownerRows: 30,
   paymentRows: 30,

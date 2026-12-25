@@ -73,18 +73,25 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'La condición de aceptación no se puede comprobar de forma automática, así que no se puede entregar. Cambia la condición o revisa el trabajo y entrégalo tú.',
     'لا يمكن قراءة شرط القبول آليًا، لذلك لا يمكن التسليم. عدّل الشرط، أو تحقق من العمل وسلّمه بنفسك.',
   ],
-  'この Agent の合格の条件は、機械で読めません。このままでは「納品する」の手は納められません。条件を「〇〇」と「△△」を含む、のような形に直すか、あなたが確かめて納めてください。': [
-    'The acceptance condition of this agent cannot be read by machine. As it is, the "Deliver" hand cannot deliver. Rewrite the condition in a form such as: contains "A" and "B" — or check the work and deliver it yourself.',
-    '此 Agent 的验收条件无法由机器读取。目前“交付”操作无法交付。请把条件改成 包含“A”和“B” 这样的形式，或由你确认后交付。',
-    '이 Agent의 합격 조건은 기계로 읽을 수 없습니다. 이대로는 "납품하기" 손이 납품할 수 없습니다. 조건을 "A"와 "B"를 포함한다 같은 형태로 고치거나, 직접 확인하고 납품해 주세요.',
-    'La condición de aceptación de este agente no se puede leer de forma automática. Así, la acción «Entregar» no puede entregar. Escribe la condición con una forma como: contiene «A» y «B», o revisa el trabajo y entrégalo tú.',
-    'لا يمكن قراءة شرط القبول لهذا الوكيل آليًا. بهذا الشكل لا تستطيع يد «التسليم» أن تسلّم. اكتب الشرط بصيغة مثل: يحتوي على «أ» و«ب»، أو تحقق من العمل وسلّمه بنفسك.',
+  'この Agent の合格の条件は、機械で読めないか、語が 1 つだけです。このままでは「納品する」の手は納められません。条件を「〇〇」と「△△」を含む、のような形に直すか、あなたが確かめて納めてください。': [
+    'The acceptance condition of this agent cannot be read by machine, or it has only one word. As it is, the "Deliver" hand cannot deliver. Rewrite the condition in a form such as: contains "A" and "B" — or check the work and deliver it yourself.',
+    '此 Agent 的验收条件无法由机器读取，或只有一个词。目前“交付”操作无法交付。请把条件改成 包含“A”和“B” 这样的形式，或由你确认后交付。',
+    '이 Agent의 합격 조건은 기계로 읽을 수 없거나 단어가 하나뿐입니다. 이대로는 "납품하기" 손이 납품할 수 없습니다. 조건을 "A"와 "B"를 포함한다 같은 형태로 고치거나, 직접 확인하고 납품해 주세요.',
+    'La condición de aceptación de este agente no se puede leer de forma automática, o tiene una sola palabra. Así, la acción «Entregar» no puede entregar. Escribe la condición con una forma como: contiene «A» y «B», o revisa el trabajo y entrégalo tú.',
+    'لا يمكن قراءة شرط القبول لهذا الوكيل آليًا، أو أنه كلمة واحدة فقط. بهذا الشكل لا تستطيع يد «التسليم» أن تسلّم. اكتب الشرط بصيغة مثل: يحتوي على «أ» و«ب»، أو تحقق من العمل وسلّمه بنفسك.',
   ],
   // 手の記録に出す、返信と納品の、まだ終わっていない時と、送らなかった時の言葉。
   'あなたが送るのを待っています': ['Waiting for you to send it', '等待你发送', '직접 보내기를 기다리고 있습니다', 'Esperando a que lo envíes tú', 'بانتظار أن ترسله أنت'],
   '売り場の記録で確かめています': ['Checking the marketplace record', '正在核对平台记录', '판매처 기록으로 확인하고 있습니다', 'Comprobando el registro de la plataforma', 'جارٍ التحقق من سجل المنصة'],
   '送らないと決めました': ['You decided not to send it', '你决定不发送', '보내지 않기로 했습니다', 'Decidiste no enviarlo', 'قررت عدم الإرسال'],
   '「送った」の返事がないまま、期限が来ました': ['The time ran out without a "Sent" answer', '在没有收到“已发送”的回答的情况下已到期', '"보냈음" 답이 없는 채 기한이 지났습니다', 'Se acabó el plazo sin la respuesta «Enviada»', 'انتهت المدة دون إجابة «أُرسل»'],
+  '返信は 24 時間に {replies} 件まで、納品は {deliveries} 件までです。応募の数には入れません。': [
+    'Replies are limited to {replies} and deliveries to {deliveries} per 24 hours. They do not count as proposals.',
+    '每 24 小时回复最多 {replies} 件，交付最多 {deliveries} 件。不计入应征数量。',
+    '답장은 24시간에 {replies}건까지, 납품은 {deliveries}건까지입니다. 응모 수에는 넣지 않습니다.',
+    'Hasta {replies} respuestas y {deliveries} entregas cada 24 horas. No cuentan como propuestas.',
+    'حتى {replies} من الردود و{deliveries} من التسليمات كل 24 ساعة. ولا تُحسب ضمن العروض.',
+  ],
   // つながっていない手（予定）。
   '「予定」の手は、まだつながっていないので動きません。委任状にも入りません。': [
     'Hands marked "planned" are not connected yet, so they do not run. They are not part of the mandate either.',

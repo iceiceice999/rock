@@ -139,7 +139,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       const level: HandLevel = hand === 'registration.start' ? maxLevel([(args as RegistrationStartArgs).level, info?.level ?? 'none']) : 'none';
       const previous = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
       const bounds = handWindows(now);
-      const counts = await store.counts(owner, agentId, bounds);
+      const counts = await store.counts(owner, agentId, bounds, handKind(hand) === 'send' ? hand : undefined);
       const owned = handKind(hand) === 'identity' && deps.ownerSetting ? await deps.ownerSetting(owner, hand, destination).catch(() => 'paused' as const) : undefined;
       const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
       const gate = handGate({

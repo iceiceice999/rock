@@ -4,7 +4,7 @@
  * skip は本人に聞かない・鳴らさない。ask は、欠けたのが「聞いてよい印」（new_destination・owner_confirm・changed・person_only。委任状が confirm の時は out_of_scope も）だけの時。
  */
 import {
-  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
+  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handDayLimit, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
 } from './noah-hands.ts';
 
 export type HandGateReason =
@@ -68,7 +68,7 @@ export type HandGateInput = {
   /** 7. 中身の検査に使う物。 */
   today: string;
   offerFloorYen?: (offer: string) => number | null;
-  /** 8. 数。 */
+  /** 8. 数。sendsToday は、その手（応募・返信・納品のどれか）だけの、直前の 24 時間の数。 */
   counts: { sendsToday: number; signupsThisMonth: number; runsThisRun: number };
 };
 export type HandGateResult = { decision: HandDecision; reason: HandGateReason | null; previous?: HandCallState };
@@ -142,7 +142,7 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   // 8
   const L = NOAH_HANDS_LIMITS;
   if (input.counts.runsThisRun >= L.usesPerRun
-    || (kind === 'send' && (!m || input.counts.sendsToday >= m.sendsPerDay))
+    || (kind === 'send' && (!m || input.counts.sendsToday >= handDayLimit(input.hand, m.sendsPerDay)))
     || (kind === 'identity' && (!m || input.counts.signupsThisMonth >= m.signupsPerMonth))) failures.push('cap');
   return previous ? { failures, previous } : { failures };
 }

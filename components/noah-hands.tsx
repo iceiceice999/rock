@@ -23,7 +23,7 @@ type HandsView = {
   proposals?: { callId: string; venue: string; url: string; message: string; price: number; due: string; expiresAt: number }[];
   dove?: { waiting: number; unknown: number; sentToday: number };
   mandate: { text: string; textVersion: string; ackText: string };
-  limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
+  limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; repliesPerDay?: number; deliveriesPerDay?: number; monthsDefault: number; monthsMax: number };
   mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
   calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; after?: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] } }[];
 };
@@ -142,7 +142,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <ul>{view.destinations.map(d => <li key={d.id}>{d.label}</li>)}</ul>
       <label className={styles.check}><input type="checkbox" checked={future === 'auto'} disabled={pending}
         onChange={event => { setFuture(event.target.checked ? 'auto' : 'ask'); setAgreed(false); }} />{t('同意の後に Noah が足した相手にも、聞かずに進める（本人確認の書類を渡す相手は、1 回だけ知らせます）')}</label>
-      <label>{t('24 時間の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label>{t('24 時間に送る応募の数')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
+      {hands.some(name => AFTER_SEND_HANDS.includes(name)) && L.repliesPerDay !== undefined && L.deliveriesPerDay !== undefined && <p className={styles.note} data-hands-after-limits="">{t('返信は 24 時間に {replies} 件まで、納品は {deliveries} 件までです。応募の数には入れません。', { replies: L.repliesPerDay.toLocaleString(locale), deliveries: L.deliveriesPerDay.toLocaleString(locale) })}</p>}
       <label>{t('30 日の新しい登録の数')}<input type="number" min={0} max={L.signupsPerMonthMax} value={signupsValue} disabled={pending} onChange={event => { setSignups(Number(event.target.value)); setAgreed(false); }} /></label>
       <label>{t('期限（か月）')}<input type="number" min={1} max={L.monthsMax} value={monthsValue} disabled={pending} onChange={event => { setMonths(Number(event.target.value)); setAgreed(false); }} /></label>
       <label>{t('進め方')}<select value={mode} disabled={pending} onChange={event => { setMode(event.target.value === 'confirm' ? 'confirm' : 'auto'); setAgreed(false); }}>
@@ -154,12 +155,12 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <label className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
           onChange={event => { setAcked(event.target.checked); setAgreed(false); }} />{t('この注意を読んで、それでも応募を任せます。（入れない間は、応募を送りません）')}</label>
       </>}
-      {view.acceptanceUnread && chosen.includes('earn.delivery.submit') && <p className={styles.note} data-hands-acceptance="">{t('この Agent の合格の条件は、機械で読めません。このままでは「納品する」の手は納められません。条件を「〇〇」と「△△」を含む、のような形に直すか、あなたが確かめて納めてください。')}</p>}
+      {view.acceptanceUnread && chosen.includes('earn.delivery.submit') && <p className={styles.note} data-hands-acceptance="">{t('この Agent の合格の条件は、機械で読めないか、語が 1 つだけです。このままでは「納品する」の手は納められません。条件を「〇〇」と「△△」を含む、のような形に直すか、あなたが確かめて納めてください。')}</p>}
       <p className={styles.body}>{t(view.mandate.text)}</p>
       <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
       <button type="submit" disabled={!ready || pending}>{t('同意する')}</button>
     </form> : <div className={styles.status}>
-      <p>{t('委任状: {hands}。{level}。24 時間に {sends} 件・30 日に {signups} 件まで。{date} まで。', {
+      <p>{t('委任状: {hands}。{level}。応募は 24 時間に {sends} 件・新しい登録は 30 日に {signups} 件まで。{date} まで。', {
         hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: new Date(live.expiresAt).toLocaleDateString(locale),
       })}</p>
       <div className={styles.actions}>

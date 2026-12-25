@@ -10,7 +10,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
-  HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
+  HAND_DESTINATION, NOAH_AFTER_DAY_LIMITS, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
   NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandConnected, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
@@ -91,7 +91,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       mandate: { text: NOAH_MANDATE_TEXT, textVersion: NOAH_MANDATE_TEXT_VERSION, ackText: NOAH_MANDATE_ACK_TEXT },
       limits: {
         sendsPerDayDefault: L.sendsPerDayDefault, sendsPerDayMax: L.sendsPerDayMax, signupsPerMonthDefault: L.signupsPerMonthDefault,
-        signupsPerMonthMax: L.signupsPerMonthMax, monthsDefault: L.monthsDefault, monthsMax: L.monthsMax,
+        signupsPerMonthMax: L.signupsPerMonthMax, repliesPerDay: NOAH_AFTER_DAY_LIMITS['earn.reply.send'], deliveriesPerDay: NOAH_AFTER_DAY_LIMITS['earn.delivery.submit'], monthsDefault: L.monthsDefault, monthsMax: L.monthsMax,
       },
       mandates: mandates.map(mandateView),
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),

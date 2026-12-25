@@ -359,12 +359,16 @@ export function maxLevel(levels: readonly HandLevel[]): HandLevel {
 }
 
 /**
- * 数える幅。応募は「直前の 24 時間」、新しい登録は「直前の 30 日」で、本人と Agent ごとに数える。
+ * 数える幅。応募・返信・納品は「直前の 24 時間」（手ごとに別々に数える）、新しい登録は「直前の 30 日」で、本人と Agent ごとに数える。
  * 地域の日や月で区切らない（本人が地域を変えるだけで、数をやり直せないように）。委任状を作り直しても、数は戻らない。
  */
 export const HAND_SEND_WINDOW_MS = 24 * 3_600_000;
 export const HAND_SIGNUP_WINDOW_MS = 30 * 86_400_000;
 export const handWindows = (now: number) => ({ sendsSince: now - HAND_SEND_WINDOW_MS, signupsSince: now - HAND_SIGNUP_WINDOW_MS });
+/** 返信と納品の、直前の 24 時間の上限（候補）。応募の数（委任状の sendsPerDay）とは別に、手ごとに数える。 */
+export const NOAH_AFTER_DAY_LIMITS = Object.freeze({ 'earn.reply.send': 30, 'earn.delivery.submit': 10 });
+/** 外へ出す手 1 つの、直前の 24 時間の上限。返信と納品は上の数、応募は委任状の数。 */
+export const handDayLimit = (hand: HandName, sendsPerDay: number): number => (hand === 'earn.reply.send' || hand === 'earn.delivery.submit' ? NOAH_AFTER_DAY_LIMITS[hand] : sendsPerDay);
 /** 読んだ募集に応募してよい日数。 */
 export const NOAH_HAND_POSTING_DAYS = 14;
 /** 期限（同意した時から n か月）。 */
