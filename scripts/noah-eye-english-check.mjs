@@ -52,11 +52,11 @@ try {
     await page.waitForURL(u => u.pathname === '/eye/noah/ready/agent' && !!u.searchParams.get('id'));
     const heading = page.locator('[data-noah-fullscreen-detail] h1:visible').first();
     await heading.waitFor();
-    await page.getByText('Connect', { exact: true }).last().waitFor();
+    await page.getByRole('button', { name: 'Connect', exact: true }).first().waitFor();
     await english('detail');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await heading.waitFor();
-    await page.getByText('Connect', { exact: true }).last().waitFor();
+    await page.getByRole('button', { name: 'Connect', exact: true }).first().waitFor();
     await english('reload');
     await press(page.locator('#eye-host #bExit'));
     await page.waitForURL(u => u.pathname.startsWith('/noah/'));
