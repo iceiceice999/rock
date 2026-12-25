@@ -162,3 +162,26 @@ void test('「届いた」と「入金した」を同じ言葉で書かない。
   await page.flush();
   assert.doesNotMatch(page.text(), /入金|着金|振込|円/);
 });
+void test('前に成果があった同じ本人には、読む間、同じ高さを取っておく。中身は覚えない。別の本人・違う幅・壊れた記憶では取らない', async () => {
+  const saved = new Map(), localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) };
+  const mount = (props, asks = jobs, width = 390) => {
+    const ui = screen({ localStorage, width, hostElement: type => type === 'section' ? { offsetHeight: 380 } : null, fetch: async ({ url }) => url === '/api/noah/ask' ? { body: { asks, ownerScope } }
+      : { body: { ...jobs.find(j => url.endsWith('/' + j.id)), ownerScope, result: { text: '秘密の中身' } } } });
+    const page = ui.mount('components/noah-result-timeline.tsx', props);
+    return { page, held: () => page.nodes().find(node => node.props.id === 'noah-results').props.style?.minHeight };
+  };
+  const first = mount({ ownerScope });
+  assert.equal(first.held(), undefined, '初めての時は、1 行の高さ');
+  await first.page.flush();
+  assert.deepEqual(JSON.parse(saved.get('noah-results-space')), { scope: ownerScope, height: 380, narrow: true });
+  assert.equal(mount({ ownerScope }).held(), 380);
+  assert.equal(mount({ ownerScope: null, waiting: true }).held(), 380, '本人の印を待つ間も');
+  assert.equal(mount({ ownerScope: null }).held(), undefined, 'つないでいないと分かった人には取らない');
+  assert.equal(mount({ ownerScope: 'owner-v1:' + 'b'.repeat(64) }).held(), undefined);
+  assert.equal(mount({ ownerScope }, jobs, 1280).held(), undefined);
+  const none = mount({ ownerScope }, []);
+  await none.page.flush();
+  assert.equal(none.held(), undefined);
+  assert.equal(saved.size, 0, '成果が無くなったら忘れる');
+  for (const broken of ['x', 'null', '{"scope":1}', JSON.stringify({ scope: ownerScope, height: 1e9, narrow: true })]) { saved.set('noah-results-space', broken); assert.equal(mount({ ownerScope }).held(), undefined, broken); }
+});

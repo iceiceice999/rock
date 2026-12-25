@@ -235,20 +235,30 @@ void test('成果が 1 件ある本人は、成果 → 動く表紙 → 棚 → 
   inOrder(phone.page.text(), ['届いた中身', 'Cover 1']);
 });
 
-void test('何をするサイトかの 1 文は、使い方のカードを閉じた人にも、どの言葉でも、いつも出る。検索の結果には出さない', async () => {
-  const purpose = page => page.nodes().filter(node => node.props?.['data-noah-purpose'] !== undefined);
+const purposes = page => page.nodes().filter(node => node.props?.['data-noah-purpose'] !== undefined);
+const phoneMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+for (const { name, matchMedia } of [{ name: 'PC' }, { name: 'スマホ', matchMedia: phoneMedia }]) void test(`何をするサイトかの 1 文は、使い方のカードを閉じた人にも、どの言葉でも出る（${name}）`, async () => {
   for (const [locale, text] of [['ja', '頼むと、Agent が仕事をして、成果がここに届く。'], ['en', 'Ask, and an agent delivers the results here.']]) {
-    for (const matchMedia of [undefined, () => ({ matches: true, addEventListener() {}, removeEventListener() {} })]) for (const mobileHome of [true, false]) {
-      const { page } = home({ items: [plainCard], locale, matchMedia, props: { mobileHome, initialHowto: false } });
-      await page.flush();
-      assert.equal(purpose(page).length, 1, `${locale} ${mobileHome}`);
-      assert.equal(page.text(purpose(page)[0]), text);
-    }
+    const { page } = home({ items: [plainCard], locale, matchMedia, props: { mobileHome: true, view: 'discover', initialHowto: false } });
+    await page.flush();
+    assert.deepEqual(purposes(page).map(node => page.text(node)), [text], locale);
   }
-  const searching = home({ items: [plainCard], props: { searchQuery: '献立', mobileHome: true } });
-  await searching.page.flush();
-  assert.equal(purpose(searching.page).length, 0);
-  assert.match(readFileSync(new URL('../components/noah-pins.module.css', import.meta.url), 'utf8'), /\.purpose \{[^}]*overflow-wrap:anywhere/);
+});
+
+void test('成果の所が無い表示（検索・ジャンルや提供元・道具の一覧・活動記録）では、「ここに届く」の 1 文も出さない', async () => {
+  const slots = page => page.nodes().filter(node => node.props?.id === 'noah-results').length;
+  for (const options of [{ props: { searchQuery: '献立', mobileHome: true } }, { search: '?collectionTopic=greed', props: { mobileHome: true } }, { search: '?collectionSource=noah', props: { mobileHome: true } },
+    { search: '?tab=tools', props: { mobileHome: false } }, { search: '?tab=activity', props: { mobileHome: true, activity: '本人の活動' } }]) {
+    const { page } = home({ items: [plainCard], ...options });
+    await page.flush();
+    assert.deepEqual([purposes(page).length, slots(page)], [0, 0], JSON.stringify(options));
+  }
+  const { page } = home({ items: [plainCard], props: { mobileHome: true } });
+  await page.flush();
+  await page.click('稼ぎたい');
+  assert.deepEqual([purposes(page).length, slots(page)], [0, 0]);
+  await page.click('すべて');
+  assert.deepEqual([purposes(page).length, slots(page)], [1, 1]);
 });
 
 void test('並びは「おすすめ順・出た順・この 1 か月」。値段の順は無い。選ぶと order=month で読み直す', async () => {

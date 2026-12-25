@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FileText, History, RefreshCw } from 'lucide-react';
 import { NOAH_CLOUD_ACTIVITY_HREF } from '@/lib/noah-management-routes';
 import { noahOperationLabel } from '@/lib/noah-operation-labels';
@@ -14,13 +14,31 @@ import styles from './noah-result-timeline.module.css';
 /** 受け取った仕事（ホームの活動記録）。シルバの画面のリンクと同じ行き先。 */
 const RECEIVED_HREF = '/noah?tab=activity#noah-activity';
 
+/** 前に成果が出た時の、所の高さ（この端末だけ。本人の印と高さの数だけで、成果の中身は書かない）。読む間に同じ高さを取り、下の表紙が後から跳ばないようにする。 */
+const SPACE_KEY = 'noah-results-space';
+export type NoahResultsSpace = { scope: string; height: number; narrow: boolean };
+const narrow = () => window.innerWidth <= 600;
+const readSpace = () => { try { return window.localStorage.getItem(SPACE_KEY); } catch { return null; } };
+const never = () => () => {};
+export function useNoahResultsSpace(): NoahResultsSpace | null {
+  const raw = useSyncExternalStore(never, readSpace, () => null);
+  if (!raw) return null;
+  try {
+    const space = JSON.parse(raw) as Partial<NoahResultsSpace> | null;
+    return space && typeof space.scope === 'string' && typeof space.height === 'number' && space.height > 0 && space.height <= 2000 && space.narrow === narrow()
+      ? space as NoahResultsSpace : null;
+  } catch { return null; }
+}
+
 type State = 'loading' | 'ready' | 'signed-out' | 'error' | 'changed';
 
 /**
  * 本人の成果のタイムライン。成果が 1 件以上ある時だけ、枠と一覧を出す。読み込みの間・成果が無い時・つないでいない時・読めない時は、同じ高さの 1 行だけ
  * （下の動く表紙が、読み込みの間に動かないように。docs/precedents/rulings/noah-home.md の R-noah-home-03）。
  */
-export default function NoahResultTimeline({ ownerScope, onResults }: { ownerScope: string | null;
+export default function NoahResultTimeline({ ownerScope, waiting = false, onResults }: { ownerScope: string | null;
+  /** 本人がまだ分からない（一覧か本人の印を待っている）。 */
+  waiting?: boolean;
   /** 読み終わった時に知らせる。成果が 1 件以上あれば、その本人の印。無い時と読めない時は null。 */
   onResults?: (ownerScope: string | null) => void }) {
   const { t, locale } = useNoahLocale();
@@ -99,7 +117,18 @@ export default function NoahResultTimeline({ ownerScope, onResults }: { ownerSco
   }, [attempt, ownerScope]);
 
   const hasResults = Boolean(ownerScope) && state === 'ready' && entries.length > 0;
-  const settled = !ownerScope || state !== 'loading';
+  const settled = ownerScope ? state !== 'loading' : !waiting;
+  const section = useRef<HTMLElement>(null);
+  const space = useNoahResultsSpace();
+  const reserved = !settled && space && (!ownerScope || space.scope === ownerScope) ? space.height : undefined;
+  useEffect(() => {
+    if (!ownerScope || state !== 'ready') return;
+    try {
+      const height = section.current?.offsetHeight;
+      if (hasResults && height) window.localStorage.setItem(SPACE_KEY, JSON.stringify({ scope: ownerScope, height, narrow: narrow() } satisfies NoahResultsSpace));
+      else if (!hasResults) window.localStorage.removeItem(SPACE_KEY);
+    } catch { /* 覚えられない時は、1 行の高さで待つ。 */ }
+  }, [ownerScope, state, hasResults]);
   useEffect(() => {
     if (settled) onResults?.(hasResults ? ownerScope : null);
   }, [settled, hasResults, ownerScope, onResults]);
@@ -135,13 +164,13 @@ export default function NoahResultTimeline({ ownerScope, onResults }: { ownerSco
     : state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。'
     : remaining.length ? '詳細を開いて内容を確認できます' : null;
   // 読み込みの間も、成果が無い時と同じ文を出す（読み終わった時に、行の高さが変わらないように）。
-  if (!hasResults) return <section id="noah-results" className={`${styles.feed} ${styles.line}`} aria-labelledby="noah-results-title"
+  if (!hasResults) return <section id="noah-results" className={`${styles.feed} ${reserved ? styles.reserved : styles.line}`} style={reserved ? { minHeight: reserved } : undefined} aria-labelledby="noah-results-title"
     aria-busy={!settled} data-noah-results="line" data-noah-guide="results">
     <output id="noah-results-title">{notice ? t(notice) : <Link href={RECEIVED_HREF}>{t('Agent に頼んだ仕事の成果が、ここに届きます')}</Link>}</output>
     {ownerScope && state === 'error' && <button type="button" onClick={() => setAttempt(n => n + 1)} aria-label={t('成果を読み直す')}><RefreshCw size={16} aria-hidden="true" /></button>}
     {moreButton}
   </section>;
-  return <section id="noah-results" className={styles.feed} aria-labelledby="noah-results-title" data-noah-results="list" data-noah-guide="results">
+  return <section ref={section} id="noah-results" className={styles.feed} aria-labelledby="noah-results-title" data-noah-results="list" data-noah-guide="results">
     <header>
       <h2 id="noah-results-title"><History size={19} aria-hidden="true" /><Link href={RECEIVED_HREF}>{t('成果のタイムライン')}</Link></h2>
       <Link href={NOAH_CLOUD_ACTIVITY_HREF}>{t('すべての仕事')}</Link>

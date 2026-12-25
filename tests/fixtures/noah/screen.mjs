@@ -180,6 +180,7 @@ export function screen(options = {}) {
     // 画面の幅（頼んだ画面の幅の区分に使う）。既定は、スマホの幅。
     innerWidth: options.width ?? 390,
     scrollTo: options.scrollTo,
+    scrollBy: options.scrollBy ?? (() => {}),
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
   };
   if (options.notifications) {
