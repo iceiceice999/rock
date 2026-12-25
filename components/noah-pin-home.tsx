@@ -487,8 +487,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && needPanel}
     {shelfHere && packages}
   </>;
-  // 中身が 1 つも無い時（目的の欄が何も出さない時など）は、CSS が段ごと隠す（格子に、空の 1 段を作らない）。
-  const packagesSlot = mobile || slotAfter === null ? undefined : { after: slotAfter,
+  // 置く物が 1 つも無い表示（検索の結果・絞った一覧など）では、段を作らない。置いた部品が何も出さなかった時（目的の欄が空の時など）は、CSS が段ごと隠す（格子に、空の 1 段を作らない）。
+  const movedAny = Boolean((!mobile && wishHome) || (!controlsInPopover && companion) || (!mobile && needPanel) || shelfHere);
+  const packagesSlot = !movedAny || mobile || slotAfter === null ? undefined : { after: slotAfter,
     node: <li key="noah-packages" data-noah-after-covers="" data-noah-package-slot={shelfHere ? '' : undefined} style={{ gridColumn: '1 / -1' }}><div style={{ display: 'flow-root' }}>{afterCovers}</div></li> };
   if (learn) return <main data-noah-learn-home="">
     <h1 className={styles.feedTitle}>{t('学ぶ')}</h1>
@@ -553,7 +554,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && feedEnd}
     {current?.error && !current.page && fallback}
     {/* 一覧を読めなかった時は、一覧の中に置く所が無いので、動く表紙の段の後へ移した物（R-noah-home-10）を、知らせの後に出す（消さない）。 */}
-    {!mobile && current?.error && !current.page && <div data-noah-after-covers="">{afterCovers}</div>}
+    {!mobile && movedAny && current?.error && !current.page && <div data-noah-after-covers="">{afterCovers}</div>}
     {(guide === 'open' || (guide === 'auto' && showFirstJobs && howto.show)) && <NoahHomeGuide key={guide} auto={guide === 'auto'} ready={Boolean(current?.page || current?.error)} onClose={closeGuide} />}
   </section></>;
 }

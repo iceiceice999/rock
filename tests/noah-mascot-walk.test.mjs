@@ -228,3 +228,32 @@ void test('the text entrances sit inside the list settings, are at least 44px ta
   await searching.flush();
   assert.equal(searching.nodes().filter(node => node.props?.['data-noah-text-entrances'] !== undefined || node.props?.['data-noah-mascot']).length, 0);
 });
+
+void test('the card order and the directory requests are the same on the showa and 2027 screens, for every order', async () => {
+  // 受入 12（R-noah-home-11）: 昭和で変えるのは見た目だけ。一覧に頼む内容も、カードの順も同じ。
+  const seen = [];
+  for (const era of ['showa', '2027']) {
+    const requests = [];
+    const mixed = ['c', 'a', 'd', 'b'].map((id, n) => ({ ...homeCards[0], id: 'order-' + id, name: 'Order ' + id, ...(n < 2 ? { homeVideo: true, pinVideo: { url: 'https://media.test/a.mp4', poster: null, width: 576, height: 324, seconds: 6, source: 'other', sourceId: 'a', sourceUrl: 'https://media.test/a', ai: false } } : {}) }));
+    const ui = screen({ modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} } }, fetch: async ({ url }) => {
+      if (url === '/api/noah/combinations') return { body: [] };
+      if (url === '/api/noah/ask') return { body: { asks: [], ownerScope: null } };
+      requests.push(url);
+      return { body: { items: url.includes('order=new') ? [...mixed].reverse() : mixed, nextCursor: null, total: mixed.length, ownerScope: null } };
+    } });
+    const page = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, mobileHome: true, view: 'discover', mascotEra: era, initialHowto: false });
+    await page.flush();
+    const orders = [];
+    for (const order of ['hot', 'new', 'month', 'rank']) {
+      if (order !== 'hot') await page.change(page.find('select').find(node => node.props['aria-label'] === '並び'), order);
+      orders.push(page.find('li').map(node => node.props['data-agent-pin-id']).filter(Boolean));
+    }
+    // 返ってきた順のまま並ぶ（組み込みのカードは、ここでは見ない。昭和と 2027 の比べ方には、全部のカードを入れる）。
+    const returned = ids => ids.filter(id => id.startsWith('order-'));
+    assert.deepEqual(returned(orders[0]), ['order-c', 'order-a', 'order-d', 'order-b'], era);
+    assert.deepEqual(returned(orders[1]), ['order-b', 'order-d', 'order-a', 'order-c'], era);
+    seen.push({ requests, orders });
+  }
+  assert.ok(seen[0].requests.some(url => url.includes('order=rank')));
+  assert.deepEqual(seen[0], seen[1]);
+});

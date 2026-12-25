@@ -427,6 +427,11 @@ void test('一覧を読めなかった時も、移した物は消えない（知
   const failed = aboveHome({ view: 'discover', status: 503 });
   await failed.page.flush();
   inOrder(failed.shown(), ['一覧を読み込めませんでした。', EXTRAS.need, EXTRAS.shelf]);
+  // 置く物が 1 つも無い表示（検索の結果）では、段を作らない。
+  const searching = aboveHome({ view: 'discover', props: { searchQuery: '文章', showFirstJobs: false, companion: undefined, packages: undefined } });
+  await searching.page.flush();
+  assert.match(searching.shown(), /Cover 1/);
+  assert.equal(searching.page.nodes().filter(node => node.props?.['data-noah-after-covers'] !== undefined).length, 0);
   const css = readFileSync(new URL('../components/noah-pins.module.css', import.meta.url), 'utf8');
   assert.match(css, /\.desktopGrid li\[data-noah-after-covers\]:not\(:has\(> div > :not\(:empty\)\)\) \{ display:none; \}/);
 });
