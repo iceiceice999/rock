@@ -119,7 +119,7 @@ void test('ココナラの返信を頼むと、文だけができて、送った
   assert.deepEqual(view.items.map((i) => [i.kind, i.venue, i.url, i.order, i.item, i.why, i.group, i.text]), [['reply', 'ココナラの公開の募集', 'https://coconala.com/requests/100', 'coconala_100', 'm1', 'rule_forbidden', 'rule', TEXT]]);
   assert.deepEqual((await get(OTHER)).items, []);
   // 本人への知らせは 1 回。Agent には「まだ届いていない」と伝わる。
-  assert.deepEqual(f.notices, [`hands:after:${call.id}`]);
+  assert.deepEqual(f.notices, [`hands:after:${String(call.id)}`]);
   assert.equal(f.count('noah_standing_messages', "code = 'hands:after'"), 1);
   const [event] = (await results(f)).filter((e) => e.hand === 'earn.reply.send');
   assert.deepEqual([event.state, event.summary], ['sent', AFTER_TEXT.ownerReply]);
