@@ -442,6 +442,6 @@ void test('backlog pumps only public shelf promises and reuses the normalized in
   assert.deepEqual(await backlog.pumpCompanyBacklog(now), { submitted: 1, already: 1, stopped: null, refused: 1 });
   const stored = app.f.sql.prepare('SELECT l.input_json AS input FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id WHERE j.owner_scope=?')
     .all(POOL_SYSTEM.company).map(({ input }) => JSON.parse(input).docs[0]);
-  assert.deepEqual(stored.sort(), [publicPromise, goodPromise].sort());
+  assert.deepEqual(stored.sort((a, b) => a.localeCompare(b)), [publicPromise, goodPromise].sort((a, b) => a.localeCompare(b)));
   assert.deepEqual(await backlog.pumpCompanyBacklog(now), { submitted: 0, already: 2, stopped: null, refused: 1 });
 });

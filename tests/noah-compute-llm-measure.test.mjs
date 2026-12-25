@@ -48,7 +48,7 @@ await test('問いは 200 本。短い問いと長い問いが半分ずつで、
   assert.equal(questions.length, 200);
   assert.equal(new Set(questions.map((q) => q.id)).size, 200);
   assert.equal(small.length, 100);
-  assert.deepEqual([...new Set(questions.map((q) => q.kind))].sort(), ['extract', 'rephrase', 'score']);
+  assert.deepEqual([...new Set(questions.map((q) => q.kind))].sort((a, b) => a.localeCompare(b)), ['extract', 'rephrase', 'score']);
   assert.equal(qHeader.source, SOURCE);
   const raw = readFileSync(new URL('../' + SOURCE, import.meta.url), 'utf8');
   // 棚の説明が後で変わっても、測った問いは変えない。同じ版の時だけ、作り直して丸ごと比べる。
@@ -151,10 +151,10 @@ await test('E3: 速さは時計から出す。電力は電力計の数がある�
 const cells = (text) => text.split('\n').filter((l) => l.startsWith('|') && !l.startsWith('| ---')).map((l) => l.slice(2, -2).split(' | '));
 await test('表: 記録が無い所は、全部「測っていない」。数字を 1 つも書かない', () => {
   const rows = cells(renderTables({ questions, questionsSha256 }));
-  const data = rows.filter((r) => /^qwen/.test(r[0]) || /^qwen/.test(r[1]));
+  const data = rows.filter((r) => r[0].startsWith('qwen') || r[1].startsWith('qwen'));
   assert.equal(data.length, 8 + 2 + 7 + 6);
   for (const r of data) {
-    const values = r.slice(/^qwen/.test(r[0]) ? 1 : 2);
+    const values = r.slice(r[0].startsWith('qwen') ? 1 : 2);
     assert.ok(values.length && values.every((c) => c === NOT_MEASURED), r.join(' | '));
   }
 });
