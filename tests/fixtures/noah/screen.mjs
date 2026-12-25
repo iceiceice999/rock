@@ -16,6 +16,7 @@ import * as eveCrew from '../../../lib/eve-crew.ts';
 import * as eveEngineReason from '../../../lib/eve-engine-reason.ts';
 import * as eveStepEngine from '../../../lib/eve-step-engine.ts';
 import * as eveDesignUsage from '../../../lib/eve-design-usage.ts';
+import * as eveShelfNotice from '../../../lib/eve-shelf-notice.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
 import * as importParts from '../../../lib/noah-intake-import-parts.ts';
@@ -294,6 +295,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-engine-reason') return eveEngineReason;
       if (id === '@/lib/eve-step-engine') return eveStepEngine;
       if (id === '@/lib/eve-design-usage') return eveDesignUsage;
+      if (id === '@/lib/eve-shelf-notice') return eveShelfNotice;
       if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent' || id === './owner-intent.ts') return load('lib/owner-intent.ts');

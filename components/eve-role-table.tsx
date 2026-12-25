@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { EveRoleModels } from '@/lib/eve-chat-local';
 import { CREW_WORK_LABEL, EVE_WEB_ROLES, webRoleWorks, type EveWebRole } from '@/lib/eve-crew';
 import { eveWebRoleReason } from '@/lib/eve-step-engine';
+import { EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, type EveShelfNotice } from '@/lib/eve-shelf-notice';
 import { eveCloudModels, isEveCloudBuildModel, type EveCloudBuildModel } from '@/lib/eve-personal-build';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-engineering-eve.module.css';
@@ -19,7 +20,9 @@ const roleText: Record<EveWebRole, readonly [label: string, standard: string]> =
 const roles = EVE_WEB_ROLES.map(role => [role, ...roleText[role]] as const);
 
 /** 本人が、仕事ごとにモデルを選ぶ表。選べるのは、今動いているクラウドが受け付ける物だけ。 */
-export default function EveRoleTable({ owner, models, disabled, onChange, agentMode }: {
+export default function EveRoleTable({ owner, models, disabled, onChange, agentMode, shelf }: {
+  /** 作る時に、実行のモデルを棚から選ぶ設定が開いている時の知らせ。 */
+  shelf?: EveShelfNotice;
   agentMode?: boolean;
   owner: string; models: EveRoleModels; disabled: boolean; onChange: (models: EveRoleModels) => void;
 }) {
@@ -56,7 +59,8 @@ export default function EveRoleTable({ owner, models, disabled, onChange, agentM
       </label>
         {/* 仕事の種類は、正本の表（lib/eve-crew.ts）から出す。理由は、測った結果か・決めた順か・本人が選んだかを、言葉で分ける。 */}
         <small className={styles.note} data-eve-role-works={role}>{t('仕事の種類')}: {webRoleWorks(role).map(work => t(CREW_WORK_LABEL[work])).join(' ・ ')}</small>
-        <small className={styles.note} data-eve-role-reason={role}>{t('選び方')}: {t(eveWebRoleReason(role, models[role]).text)}</small>
+        <small className={styles.note} data-eve-role-reason={role}>{t('選び方')}: {role === 'run' && shelf && !models.run && !models.build
+          ? <>{t(EVE_SHELF_PENDING_TEXT, { model: names[small] })}{shelf.sponsor && <> {t(EVE_SHELF_SPONSOR_TEXT)}</>}</> : t(eveWebRoleReason(role, models[role]).text)}</small>
       </div>)}
       <div className={styles.actions}>
         <button type="button" disabled={disabled || !usable(qwen)} onClick={() => onChange({ design: qwen, build: qwen, run: qwen })}>{t('全部Qwenにする')}</button>

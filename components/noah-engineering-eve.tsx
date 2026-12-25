@@ -31,6 +31,7 @@ import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSamp
 import { jevTrialJoin, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
 import EveRoleTable, { eveCloudModelName } from './eve-role-table';
 import { eveWebStepCandidates } from '@/lib/eve-step-engine';
+import { readEveShelfNotice, type EveShelfNotice } from '@/lib/eve-shelf-notice';
 import { EveDesignUsageLine, EveStepEngines } from './eve-design-engines';
 import { eveBuildUsage, eveDesignTurnUsage, eveUsageAdd, type EveUsageRow } from '@/lib/eve-design-usage';
 import EveParticipantRun from './eve-participant-run';
@@ -305,6 +306,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [testing, setTesting] = useState<string>();
   const [reviewed, setReviewed] = useState<string>();
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
+  // 作る時に、実行のモデルを棚から選ぶ設定（EVE_SHELF_SELECT）が開いているか。閉じている時は undefined。
+  const [shelf, setShelf] = useState<EveShelfNotice>();
   const latest = chat?.messages.findLast(message=>message.plan);
   // 「稼ぎたい」の一言の下に、登録情報でできる事を出す。同じ一言が何回あっても、一番新しい 1 つだけ。
   const earnPhrase = chat?.messages.findLast(message => message.role === 'user' && noahIsEarnPhrase(message.content))?.id;
@@ -445,9 +448,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       // 札は消えたので、クラウドにつながらない時も、言葉は欄に残す。
       if (ticket) { wish = ticket.words; setDraft(ticket.words); }
       const response = await fetch('/api/noah/eve-chat', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
-      const status = await response.json() as { ownerScope: string; available: boolean };
+      const status = await response.json() as { ownerScope: string; available: boolean; shelf?: unknown };
       if (!response.ok || !readOwnerScope(status.ownerScope)) throw new Error('Eveに接続できません。接続を確認して画面を読み直してください。');
       if (controller.signal.aborted) return;
+      setShelf(readEveShelfNotice(status.shelf));
       store.current = eveLocalStore();
       let saved: EveLocalSummary[] = [];
       try { saved = await store.current.list(status.ownerScope); }
@@ -1078,7 +1082,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const manualDesign = device.models.find(model => model.id === eveManualModel && usable(model));
   const coachingDisabled = busy || trialBusy || confirmation || !!storageError || voiceState !== 'idle';
   const roleTable = chat && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
-    disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} />;
+    disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} shelf={shelf} />;
   const coaching = chat && !importOpen && !confirmation && <div className={styles.coach}>
     <button type="button" aria-pressed={!!chat.assist} disabled={coachingDisabled || (!ready && !manualDesign && !chat.assist)}
       onClick={() => void persist({ ...chat, draft, assist: !chat.assist })}>
@@ -1163,7 +1167,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
-          <EveStepEngines plan={message.plan} owner={runModelFor(message.id)} />
+          {/* 棚は、本人がビルド用のモデルを選んだ時は使わない（lib/noah-personal-agents.ts）。その時は、今の標準のまま。 */}
+          <EveStepEngines plan={message.plan} owner={runModelFor(message.id)} shelf={modelForDesign(message.id) ? undefined : shelf} />
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
           <button type="button" disabled={busy} onClick={()=>suggest('「'+message.plan!.name+'」の入力元と必要な接続先を確認し、未接続でも試せる工程を提案してください。')}>{t('必要な接続をEveに相談')}</button>
           </details>

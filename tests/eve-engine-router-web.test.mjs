@@ -16,6 +16,8 @@ import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveM
 import { ENGINE_CANDIDATES_MAX, assignEngine, chooseEngineWithReason, validateStepProfile } from '../lib/eve-engine-router.ts';
 import { LEGACY_PIXEL_PROFILE } from '../lib/rockstar-device-profile.ts';
 import { EVE_USAGE_IDS_MAX, EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
+import { EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, eveShelfNotice, readEveShelfNotice } from '../lib/eve-shelf-notice.ts';
+import { createEveChatApi } from '../lib/eve-chat-api.ts';
 import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel, evePersonalPlan } from '../lib/eve-personal-build.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
@@ -114,9 +116,9 @@ void test('理由の行は、測った結果・決めた順・本人が選んだ
 });
 
 void test('理由と使った計算の文は、どの言語にも訳があり、掲載枠と見込みの語が訳にも残る', () => {
-  const sources = [...Object.values(ENGINE_REASON_TEXTS), ENGINE_SPONSORED_WORD, EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, ...Object.values(EVE_USAGE_TEXTS),
+  const sources = [...Object.values(ENGINE_REASON_TEXTS), ENGINE_SPONSORED_WORD, EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, ...Object.values(EVE_USAGE_TEXTS),
     ...Object.values(CREW_WORK_LABEL), '仕事の種類', '選び方', 'モデル', '選べるモデルがありません', '手順ごとの仕事の種類とモデル'];
-  const values = { n: 3, used: 11, estimate: 22, diff: 11 };
+  const values = { model: 'GPT-OSS 20B', n: 3, used: 11, estimate: 22, diff: 11 };
   const estimateWord = { en: /estimate/i, 'zh-CN': /预估/, ko: /예상/, es: /estimación/i, ar: /التقدير/ };
   for (const locale of otherLocales) {
     for (const source of sources) {
@@ -126,7 +128,7 @@ void test('理由と使った計算の文は、どの言語にも訳があり、
       for (const key of Object.keys(values)) if (source.includes('{' + key + '}')) assert.ok(text.includes(String(values[key])), text);
     }
     const word = noahTranslate(locale, ENGINE_SPONSORED_WORD).toLowerCase();
-    assert.ok(noahTranslate(locale, ENGINE_REASON_TEXTS.sponsored).toLowerCase().includes(word), locale);
+    for (const text of [ENGINE_REASON_TEXTS.sponsored, EVE_SHELF_SPONSOR_TEXT]) assert.ok(noahTranslate(locale, text).toLowerCase().includes(word), locale);
     for (const kind of ['preference', 'least', 'shelf', 'owner', 'atBuild', 'none']) assert.ok(!noahTranslate(locale, ENGINE_REASON_TEXTS[kind], values).toLowerCase().includes(word), locale + ' ' + kind);
     for (const kind of ['less', 'notLess', 'probed']) assert.match(noahTranslate(locale, EVE_USAGE_TEXTS[kind], values), estimateWord[locale], locale);
   }
@@ -586,7 +588,7 @@ void test('使った計算の1行の画面: 記録が無ければ出さず、あ
 
 // ---- 設計の画面の通し（相談 → 手順の行 → 試運転 → ビルド）
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '担当者を抜き出す', output: '一覧' }, { agentId: null, role: '優先順位を付ける', output: '計画' }] };
-function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, brokenNotes = false, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
+function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, brokenNotes = false, shelf, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
   const storage = new Map(chats.map(chat => [chat.id, structuredClone(chat)])), jobs = new Map();
   const ui = screen({ now, search, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
@@ -611,7 +613,7 @@ function eve({ design = plan, candidates = [], trial = '結果の文', failTrial
       const id = [...jobs.keys()].at(-1);
       return { body: { ownerScope: scope, job: { id, state: 'returned', result: { text: jobs.get(id) } } } };
     }
-    if (method === 'GET') return { body: { ownerScope: scope, available: true } };
+    if (method === 'GET') return { body: { ownerScope: scope, available: true, ...(shelf === undefined ? {} : { shelf }) } };
     if (url === '/api/noah/personal-agents') return { body: { ownerScope: scope, agent: { id: body.id, build: { model: small, instructions: '担当者を抜き出し、順に並べる。' } } } };
     return { body: { ownerScope: scope, reply: '案を作りました。', plan: design, candidates } };
   } });
@@ -924,6 +926,58 @@ void test('設計の画面: 別のタブが先に保存した後で、モデル�
   await tried.page.flush();
   assert.ok(tried.page.text().includes(local.EVE_LOCAL_CONFLICT));
   assert.ok(tried.saved().messages.some(message => message.content === '別のタブの発言'));
+});
+
+void test('棚の設定が開いている時だけ、相談の口が知らせを返す。閉じている時の返事は、今までと1文字も変わらない', async () => {
+  assert.equal(eveShelfNotice({}), null);
+  for (const value of ['false', '', 'TRUE', '1']) assert.equal(eveShelfNotice({ EVE_SHELF_SELECT: value, EVE_SHELF_SPONSOR: 'true' }), null);
+  assert.deepEqual(eveShelfNotice({ EVE_SHELF_SELECT: 'true' }), { sponsor: false });
+  assert.deepEqual(eveShelfNotice({ EVE_SHELF_SELECT: 'true', EVE_SHELF_SPONSOR: 'true' }), { sponsor: true });
+  const read = async env => (await createEveChatApi({ authenticate: async () => 'eve-router-web', available: true, directory: async () => [], authorize: async () => {}, runtime: async () => Response.json({}),
+    ...(env ? { shelf: () => eveShelfNotice(env) } : {}) })(new Request('https://noah.test/api/noah/eve-chat'))).text();
+  const closed = await read();
+  assert.deepEqual(JSON.parse(closed), { ownerScope: scope, available: true });
+  assert.equal(await read({}), closed);
+  assert.equal(await read({ EVE_SHELF_SELECT: 'false', EVE_SHELF_SPONSOR: 'true' }), closed);
+  assert.deepEqual(JSON.parse(await read({ EVE_SHELF_SELECT: 'true' })), { ownerScope: scope, available: true, shelf: { sponsor: false } });
+  // 形の合わない知らせは、閉じている物として扱う。掲載枠の印が分からない時は、知らせる側に倒す。
+  for (const value of [undefined, null, true, 'x', 7, []]) assert.equal(readEveShelfNotice(value), undefined);
+  assert.deepEqual(readEveShelfNotice({ sponsor: false }), { sponsor: false });
+  assert.deepEqual(readEveShelfNotice({ sponsor: 'x' }), { sponsor: true });
+});
+
+void test('設計の画面: 棚の設定が開いていて本人が選んでいない時は、モデルを言い切らず、掲載枠の優先があり得る事を知らせる', async () => {
+  const lines = s => s.page.nodes().filter(node => node.props['data-eve-step-engine']).map(node => s.page.text(node));
+  const sponsorLines = s => s.page.nodes().filter(node => 'data-eve-shelf-sponsor' in node.props).length;
+  const run = s => s.page.text(s.page.nodes().find(node => node.props['data-eve-role-reason'] === 'run'));
+  const s = eve({ shelf: { sponsor: true } });
+  await ask(s);
+  for (const line of lines(s)) {
+    assert.match(line, /モデル: 作る時に決まります。今の標準: GPT-OSS 20B$/);
+    assert.ok(!line.includes('決めた順'));
+  }
+  assert.equal(sponsorLines(s), 1);
+  assert.ok(run(s).includes('作る時に決まります') && run(s).includes(ENGINE_SPONSORED_WORD));
+  // 本人がビルド用のモデルを選ぶと、棚は使われない。今の標準のモデルと理由に戻る。
+  const [design] = s.saved().messages.filter(message => message.plan).map(message => message.id);
+  await s.page.press(s.page.nodes(s.page.nodes().find(node => node.props.id === 'eve-build-model-' + design)).find(node => node.type === 'button' && s.page.text(node).startsWith('GPT-OSS 120B')));
+  await s.page.flush();
+  for (const line of lines(s)) assert.match(line, /モデル: GPT-OSS 20B · 決めた順/);
+  assert.equal(sponsorLines(s), 0);
+  // 本人が実行のモデルを選んでいる時も、棚は使われない。
+  const chosen = eve({ shelf: { sponsor: true }, chats: [{ ...local.newEveChat(scope), revision: 1, models: { run: large }, messages: [{ id: 'd', role: 'assistant', content: '案', plan, candidates: [] }] }] });
+  await chosen.page.flush();
+  for (const line of lines(chosen)) assert.match(line, /モデル: GPT-OSS 120B · 本人が選んだモデルを使用/);
+  assert.equal(sponsorLines(chosen), 0);
+  assert.ok(run(chosen).includes(ENGINE_OWNER_TEXT));
+  // 掲載枠の設定が閉じている時は、掲載枠の事を言わない。設定が閉じている時は、今までの文のまま。
+  const plain = eve({ shelf: { sponsor: false } });
+  await ask(plain);
+  assert.ok(lines(plain).every(line => line.includes('作る時に決まります')));
+  assert.ok(sponsorLines(plain) === 0 && !run(plain).includes(ENGINE_SPONSORED_WORD));
+  const closed = eve();
+  await ask(closed);
+  assert.ok(!closed.page.text().includes('作る時に決まります') && !closed.page.text().includes(ENGINE_SPONSORED_WORD));
 });
 
 void test('設計の画面: 記録の保存が失敗しても止まらず、画面の数と選択は残り、次の保存で一緒に残る', async () => {

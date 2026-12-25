@@ -11,14 +11,18 @@ import { env } from 'cloudflare:workers';
 import { parseEveShelfFlags } from './eve-shelf-flags';
 import { eveShelfCurrent } from './eve-shelf-current';
 import { eveShelfRunChoice, parseEveShelfSelect, type EveShelfChoiceRecord } from './eve-shelf-select';
+import { eveShelfNotice, type EveShelfNotice } from './eve-shelf-notice';
 import type { PersonalPlan } from './eve-personal-build';
 import type { NoahPersonalModel } from './noah-cloud-contract';
 
 export function eveShelfServer(): {
+  /** 画面に知らせる設定の状態。閉じている時は null（返事に何も足さない）。 */
+  notice: () => EveShelfNotice | null;
   choose: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
 } {
   const config = () => env as unknown as Record<string, string | undefined>;
   return {
+    notice: () => eveShelfNotice(config()),
     choose: async (plan, namedByUser) => {
       const { select } = parseEveShelfSelect(config());
       // 閉じている間は、台帳を読まない。
