@@ -1,0 +1,335 @@
+{
+  "_id": "6b25af4e9f37e99b565da2e9",
+  "id": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+  "private": false,
+  "pipeline_tag": "image-text-to-text",
+  "library_name": "transformers",
+  "tags": [
+    "transformers",
+    "gguf",
+    "unsloth",
+    "meta",
+    "muse_glimmer",
+    "image-text-to-text",
+    "arxiv:2504.13181",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B",
+    "base_model:quantized:meta-models/Muse-Glimmer-1.5-30B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "downloads": 2784389,
+  "likes": 924,
+  "modelId": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+  "author": "unsloth",
+  "sha": "3fd47b689ebdc2e160b537717cae869a85e1811a",
+  "lastModified": "2026-12-21T00:34:32.000Z",
+  "gated": false,
+  "disabled": false,
+  "widgetData": [
+    {
+      "text": "Hi, what can you help me with?"
+    },
+    {
+      "text": "What is 84 * 3 / 2?"
+    },
+    {
+      "text": "Tell me an interesting fact about the universe!"
+    },
+    {
+      "text": "Explain quantum computing in simple terms."
+    }
+  ],
+  "model-index": null,
+  "config": {},
+  "cardData": {
+    "license": "apache-2.0",
+    "library_name": "transformers",
+    "pipeline_tag": "image-text-to-text",
+    "tags": [
+      "unsloth",
+      "meta",
+      "gguf",
+      "muse_glimmer"
+    ],
+    "base_model": [
+      "meta-models/Muse-Glimmer-1.5-30B"
+    ]
+  },
+  "transformersInfo": {
+    "auto_model": "AutoModel"
+  },
+  "gguf": {
+    "total": 27854794240,
+    "architecture": "muse-glimmer",
+    "context_length": 1048576,
+    "chat_template": "{%- set tools = tools | default(none) -%}\n{%- set add_generation_prompt = add_generation_prompt | default(false) -%}\n{%- set reasoning_effort = reasoning_effort | default('xhigh', true) -%}\n{%- set cutoff_date = cutoff_date | default('2026-02-28') -%}\n{%- set current_date = current_date | default(strftime_now('%Y-%m-%d') if strftime_now is defined else none) -%}\n{%- set reasoning_effort_map = {'low': 8, 'medium': 32, 'high': 256, 'xhigh': 512} -%}\n{%- if not (reasoning_effort is string and reasoning_effort in reasoning_effort_map) -%}\n    {{- raise_exception('Unsupported reasoning_effort: ' ~ reasoning_effort ~ '. Expected one of: low, medium, high, xhigh.') -}}\n{%- endif -%}\n{%- set deferred_render_mode = deferred_render_mode | default('tool_name_and_description') -%}\n\n{#- Neutralise control sequences in caller-supplied text so it cannot be\n    tokenized as structure. \"<|\" is broken because every special token has the\n    form \"<|...|>\"; the bare media placeholders are broken because the\n    multimodal processor rewrites them positionally and a literal one in text\n    would desynchronise placeholders from the attached media. -#}\n{%- macro esc(value) -%}\n    {{- value | string\n        | replace('<|', '< |')\n        | replace('<image>', '< image>')\n        | replace('<video>', '< video>') -}}\n{%- endmacro -%}\n\n{%- macro esc_header(value) -%}\n    {{- esc(value) | replace('\\r', ' ') | replace('\\n', ' ') -}}\n{%- endmacro -%}\n\n{%- macro esc_attr(value) -%}\n    {{- esc_header(value)\n        | replace('&', '&amp;')\n        | replace('\"', '&quot;')\n        | replace(\"'\", '&#39;')\n        | replace('<', '&lt;')\n        | replace('>', '&gt;') -}}\n{%- endmacro -%}\n\n{%- macro render_content(content) -%}\n    {%- if content is string -%}\n        {{- esc(content) -}}\n    {%- elif content is not none -%}\n        {%- for part in content -%}\n            {%- set part_type = part.get('type', '') -%}\n            {%- if part_type in ['image', 'input_image', 'image_url'] -%}\n                {{- '<|patch|>' -}}\n            {%- elif part_type in ['video', 'input_video', 'video_url'] -%}\n                {{- '<|video|>' -}}\n            {%- elif part_type in ['text', 'input_text', 'output_text'] -%}\n                {{- esc(part.get('text', '')) -}}\n            {%- endif -%}\n        {%- endfor -%}\n    {%- endif -%}\n{%- endmacro -%}\n\n{%- macro render_atem(tc) -%}\n    {%- set args = tc.function.arguments -%}\n    {%- if args is not mapping -%}\n        {{- raise_exception('This chat template requires tool_call.function.arguments to be a dict (mapping). The jinja sandbox has no JSON parser, so deserialize the arguments string before calling apply_chat_template.') -}}\n    {%- endif -%}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"' -}}{{- esc_attr(tc.function.name) -}}{{- '\">\\n' -}}\n    {%- for k, v in args.items() -%}\n        {{- '<atem:parameter name=\"' -}}{{- esc_attr(k) -}}{{- '\">' -}}\n        {%- if v is boolean -%}\n            {%- if v -%}\n                true\n            {%- else -%}\n                false\n            {%- endif -%}\n        {%- elif v is none -%}\n            null\n        {%- elif v is mapping or (v is iterable and v is not string) -%}\n            {{- esc(v | tojson) -}}\n        {%- else -%}\n            {{- esc(v) -}}\n        {%- endif -%}\n        {{- '</atem:parameter>\\n' -}}\n    {%- endfor -%}\n    {{- '</atem:invoke>\\n</atem:function_calls>' -}}\n{%- endmacro -%}\n\n{#- One function line, as the training renderer prints it. Deferred: name plus description and annotation\n    (tool_name_and_description) or annotation only (tool_name_only). Full: \"additionalProperties\": false is added\n    when the schema lacks it, and empty parameters become an empty object schema. -#}\n{%- macro fn_line(name, fn, deferred) -%}\n    {%- set desc = fn.description if fn.description is defined and fn.description else '' -%}\n    {%- set p = fn.parameters if fn.parameters is defined and fn.parameters else {} -%}\n    {%- if deferred -%}\n        {%- set desc = ('' if deferred_render_mode == 'tool_name_only' else desc ~ ' ') ~ '[deferred: use tool_search to load full schema]' -%}\n        {{- '\\n{\"name\": ' ~ esc(name | tojson) ~ ', \"description\": ' ~ esc(desc | tojson) ~ ', \"defer_loading\": true}' -}}\n    {%- else -%}\n        {%- if p is mapping and p | length == 0 -%}\n            {%- set p = '{\"type\": \"object\", \"properties\": {}, \"additionalProperties\": false}' -%}\n        {%- elif p is mapping and 'additionalProperties' not in p -%}\n            {%- set p = (p | tojson)[:-1] ~ ', \"additionalProperties\": false}' -%}\n        {%- else -%}\n            {%- set p = p | tojson -%}\n        {%- endif -%}\n        {{- '\\n{\"name\": ' ~ esc(name | tojson) ~ ', \"description\": ' ~ esc(desc | tojson) ~ ', \"parameters\": ' ~ esc(p) ~ '}' -}}\n    {%- endif -%}\n{%- endmacro -%}\n\n{#- tools: OpenAI function tools, plus namespace tools {\"type\": \"namespace\", \"name\", \"description\", \"defer_loading\",\n    \"tools\": [function, ...]}. In a deferred namespace, functions without their own flag inherit the deferral; only\n    when some are true and some explicitly false do the explicitly eager ones keep their full schema. -#}\n{%- macro render_tool_defs(tools) -%}\n    {{- 'In this environment you have access to a set of tools you can use to answer the user\\'s question.\\n\\n' -}}\n    {{- 'You can invoke a function by writing a \"<atem:function_calls>\" block like the following:\\n' -}}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"$FUNCTION_NAME\">\\n<atem:parameter name=\"$PARAMETER_NAME\">$PARAMETER_VALUE</atem:parameter>\\n...\\n</atem:invoke>\\n</atem:function_calls>\\n\\n' -}}\n    {{- 'String and scalar parameters should be specified as is, while lists and objects should use JSON format. Note that spaces for string values are not stripped. The output is not expected to be valid XML and is parsed with regular expressions.\\n' -}}\n    {{- 'Here are the functions available in JSONSchema format:\\n' -}}\n    {%- set td = namespace(meta='', fns='', loose=false) -%}\n    {%- for tool in tools -%}\n        {%- if tool.type is defined and tool.type == 'namespace' -%}\n            {%- set ns_deferred = tool.defer_loading is defined and tool.defer_loading -%}\n            {%- set ns_desc = tool.description if tool.description is defined and tool.description else '' -%}\n            {%- set members = tool.tools if tool.tools is defined and tool.tools else [] -%}\n            {%- set flags = namespace(t=false, f=false) -%}\n            {%- for m in members -%}\n                {%- set d = (m.function if m.function is defined else m).defer_loading -%}\n                {%- set flags.t = flags.t or d is not sameas false -%}\n                {%- set flags.f = flags.f or d is sameas false -%}\n            {%- endfor -%}\n            {%- if ns_deferred -%}\n                {%- set ns_desc = '[deferred: use tool_search to load descriptions and schemas]' if deferred_render_mode == 'tool_name_only' else (ns_desc ~ ' ' if ns_desc else '') ~ '[deferred: use tool_search to discover functions]' -%}\n            {%- endif -%}\n            {%- set td.meta = td.meta ~ '\\n{\"name\": ' ~ esc(tool.name | tojson) ~ ', \"description\": ' ~ esc(ns_desc | tojson) ~ (', \"has_deferred_functions\": true}' if ns_deferred else '}') -%}\n            {%- for m in members -%}\n                {%- set mfn = m.function if m.function is defined else m -%}\n                {%- set eager = flags.t and flags.f and mfn.defer_loading is defined and mfn.defer_loading is sameas false -%}\n                {%- if not ns_deferred or eager or deferred_render_mode == 'tool_name_only' -%}\n                    {%- set td.fns = td.fns ~ fn_line(tool.name ~ '.' ~ mfn.name, mfn, (not eager) if ns_deferred else (mfn.defer_loading is defined and mfn.defer_loading)) -%}\n                {%- endif -%}\n            {%- endfor -%}\n        {%- else -%}\n            {%- set fn = tool.function if tool.function is defined else tool -%}\n            {%- set td.meta = td.meta ~ ('' if td.loose else '\\n{\"name\": \"\", \"description\": \"\"}') -%}\n            {%- set td.loose = true -%}\n            {%- set td.fns = td.fns ~ fn_line(fn.name, fn, fn.defer_loading is defined and fn.defer_loading) -%}\n        {%- endif -%}\n    {%- endfor -%}\n    {{- '// Tool metadata' ~ td.meta ~ '\\n// Function schemas' ~ td.fns -}}\n    {{- '\\n\\n' -}}\n    {{- 'Here are examples of how to call functions in the tool set. To make parallel tool calls, emit each call as its own message (one tool call per message) in consecutive messages, as shown below:\\n' -}}\n    {{- '(If the tool namespace is not specified, invoke the function directly as `example_function_name_1` rather than `example_tool_name_1.example_function_name_1`)\\n\\n' -}}\n    {{- 'to=example_tool_name_1.example_function_name_1\\n\\n' -}}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"example_tool_name_1.example_function_name_1\">\\n' -}}\n    {{- '<atem:parameter name=\"example_parameter_1\">value_1</atem:parameter>\\n' -}}\n    {{- '</atem:invoke>\\n</atem:function_calls>\\n\\n' -}}\n    {{- 'to=example_tool_name_2.example_function_name_2\\n\\n' -}}\n    {{- '<atem:function_calls>\\n<atem:invoke name=\"example_tool_name_2.example_function_name_2\">\\n' -}}\n    {{- '<atem:parameter name=\"example_parameter_2\">This is the value for the second parameter\\nthat can span\\n\"multiple\" lines\\n</atem:parameter>\\n' -}}\n    {{- '<atem:parameter name=\"example_parameter_3\">value_3</atem:parameter>\\n' -}}\n    {{- '</atem:invoke>\\n</atem:function_calls>\\n\\n' -}}\n    {{- 'Tool Use Constraints:\\n' -}}\n    {{- 'You can only invoke one tool call in a single message. To invoke multiple tools in parallel, emit them across separate messages in the same assistant turn, one per message.' -}}\n{%- endmacro -%}\n\n{%- macro render_valid_recipients(tools) -%}\n    {%- set rns = namespace(recipients=[]) -%}\n    {{- 'Use the appropriate recipient for each message:\\n\\n' -}}\n    {%- set rns.recipients = rns.recipients + ['\"self\"'] -%}\n    {{- '- \"self\": private reasoning and tool planning.\\n' -}}\n    {%- set rns.recipients = rns.recipients + ['\"commentary\"'] -%}\n    {{- '- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\\n' -}}\n    {%- if tools -%}\n        {%- set rt = namespace(first=none, names=[]) -%}\n        {%- for tool in tools -%}\n            {%- if tool.type is defined and tool.type == 'namespace' -%}\n                {%- set rt.names = rt.names + [tool.name ~ '.*'] -%}\n            {%- elif rt.first is none -%}\n                {%- set rt.first = (tool.function if tool.function is defined else tool).name -%}\n                {%- set rt.names = rt.names + ['[func_name] (e.g., ' ~ rt.first ~ ')'] -%}\n            {%- endif -%}\n        {%- endfor -%}\n        {#- Sorted by code point, as the training renderer does. -#}\n        {%- for name in rt.names | unique(case_sensitive=true) | sort(case_sensitive=true) -%}\n            {%- set rns.recipients = rns.recipients + ['\"' ~ esc_header(name) ~ '\"'] -%}\n        {%- endfor -%}\n        {{- '- \"tool\" or \"[tool name]\": the name of the tool to call.\\n' -}}\n    {%- endif -%}\n    {%- set rns.recipients = rns.recipients + ['\"user\"'] -%}\n    {{- '- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user\\'s reply; do not use for pre-tool updates or partial responses.\\n' -}}\n    {{- '\\n# Valid recipients: ' ~ rns.recipients | join(', ') ~ '.' -}}\n{%- endmacro -%}\n\n{{- bos_token -}}\n{%- set ns = namespace(instructions=none, rest=messages) -%}\n{%- if messages and messages[0]['role'] in ['system', 'developer'] -%}\n    {%- set ns.instructions = render_content(messages[0]['content'])\n          | replace('Reasoning effort', 'Reasoning strength')\n          | replace('Reasoning Effort', 'Reasoning Strength')\n          | replace('reasoning effort', 'reasoning strength')\n          | replace('REASONING EFFORT', 'REASONING STRENGTH') -%}\n    {%- set ns.rest = messages[1:] -%}\n{%- endif -%}\n{%- set sys = namespace(parts=['You are an open source large language model trained by Meta Superintelligence Labs', 'Knowledge cutoff: ' ~ cutoff_date ~ '.']) -%}\n{%- if current_date -%}\n    {%- set sys.parts = sys.parts + ['Current date: ' ~ current_date ~ '.'] -%}\n{%- endif -%}\n{%- if ns.instructions -%}\n    {%- set sys.parts = sys.parts + [ns.instructions] -%}\n{%- endif -%}\n{%- if tools -%}\n    {%- set sys.parts = sys.parts + [render_tool_defs(tools) | trim] -%}\n{%- endif -%}\n{%- if response_format is defined and response_format is mapping and response_format.get('type') == 'json_schema' and response_format.get('json_schema') is mapping and response_format.json_schema.get('schema') is mapping -%}\n    {%- set sys.parts = sys.parts + [\"In your final response to the user's latest message the output must adhere to the following json schema: \" ~ esc(response_format.json_schema.schema | tojson)] -%}\n{%- endif -%}\n{%- if 'reasoning strength:' not in ((ns.instructions if ns.instructions else '') | lower) -%}\n    {%- set sys.parts = sys.parts + ['Reasoning strength: ' ~ reasoning_effort_map[reasoning_effort] ~ '.'] -%}\n{%- endif -%}\n{%- set sys.parts = sys.parts + [render_valid_recipients(tools) | trim] -%}\n{{- '<|start|>system<|message|>' ~ sys.parts | join('\\n\\n') ~ '<|eot|>' -}}\n{%- for message in ns.rest -%}\n    {%- set role = message['role'] -%}\n    {%- set end_token = '<|eom|>' if (not loop.last and ns.rest[loop.index0 + 1]['role'] == role) else '<|eot|>' -%}\n    {%- if role in ['system', 'developer'] -%}\n        {{- '<|start|>' + role + '<|message|>' -}}\n        {{- render_content(message['content']) -}}\n        {{- '<|eot|>' -}}\n    {%- elif role == 'user' -%}\n        {{- '<|start|>user<|message|>' -}}\n        {%- if message.get('render_timestamp') and message.get('timestamp') -%}\n            {%- set ts = message['timestamp'] -%}\n            {%- if ts is string -%}\n                {{- '[' ~ esc_header(ts) ~ '] ' -}}\n            {%- elif ts.strftime is defined -%}\n                {{- '[' ~ (ts.strftime('%a %Y-%m-%d %H:%M %Z') | trim) ~ '] ' -}}\n            {%- endif -%}\n        {%- endif -%}\n        {{- render_content(message['content']) -}}\n        {{- '<|eot|>' -}}\n    {%- elif role == 'tool' -%}\n        {%- set tname = message.get('name') -%}\n        {%- if not tname -%}\n            {%- set tcid = message.get('tool_call_id') -%}\n            {%- set tns = namespace(name=tcid if tcid else '') -%}\n            {%- for m in messages -%}\n                {%- if m.get('tool_calls') -%}\n                    {%- for tc in m['tool_calls'] -%}\n                        {%- if tcid is not none and tc.id is defined and tc.id == tcid -%}\n                            {%- set tns.name = tc.function.name -%}\n                        {%- endif -%}\n                    {%- endfor -%}\n                {%- endif -%}\n            {%- endfor -%}\n            {%- set tname = tns.name -%}\n        {%- endif -%}\n        {%- if not tname -%}\n            {{- raise_exception('tool message has no name and no matching tool_call_id') -}}\n        {%- endif -%}\n        {{- '<|start|>tool ' -}}{{- esc_header(tname) -}}{{- '<|message|><tool_output name=\"' -}}{{- esc_attr(tname) -}}{{- '\">\\n' -}}\n        {{- render_content(message['content']) -}}\n        {{- '\\n</tool_output><|eot|>' -}}\n    {%- elif role == 'assistant' -%}\n        {%- generation %}\n        {%- set reasoning = message.get('reasoning_content') or message.get('reasoning') -%}\n        {%- if reasoning -%}\n            {{- '<|start|>assistant to=self<|message|>' -}}{{- esc(reasoning) -}}{{- '<|eom|>' -}}\n        {%- endif -%}\n        {%- set body = render_content(message.get('content')) -%}\n        {%- if message.get('tool_calls') -%}\n            {%- if body -%}\n                {{- '<|start|>assistant to=commentary<|message|>' + body + '<|eom|>' -}}\n            {%- endif -%}\n            {%- for tc in message['tool_calls'] -%}\n                {{- '<|start|>assistant to=' -}}{{- esc_header(tc.function.name) -}}{{- '<|message|>' -}}\n                {{- render_atem(tc) -}}\n                {{- (end_token if loop.last else '<|eom|>') -}}\n            {%- endfor -%}\n        {%- elif body or not reasoning -%}\n            {%- set recipient = message.get('recipient') or 'user' -%}\n            {%- if recipient == 'user' -%}\n                {%- set end_turn = true -%}\n            {%- elif recipient in ['self', 'commentary'] -%}\n                {%- set end_turn = false -%}\n            {%- elif message.get('end_turn') is not none -%}\n                {%- set end_turn = message.get('end_turn') -%}\n            {%- else -%}\n                {%- set end_turn = false -%}\n            {%- endif -%}\n            {{- '<|start|>assistant to=' -}}{{- esc_header(recipient) -}}{{- '<|message|>' -}}\n            {{- body -}}\n            {{- ('<|eot|>' if end_turn else '<|eom|>') -}}\n        {%- endif -%}\n        {%- endgeneration %}\n    {%- endif -%}\n{%- endfor -%}\n{%- if add_generation_prompt -%}\n    {{- '<|start|>assistant' -}}\n{%- endif -%}\n",
+    "bos_token": "<|begin_of_text|>",
+    "eos_token": "<|end_of_text|>",
+    "totalFileSize": 55725521120
+  },
+  "siblings": [
+    {
+      "rfilename": ".gitattributes",
+      "blobId": "82afb0ce9d09ffb6feb8b6747a657bb492a6a6aa",
+      "size": 3261
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-BF16.gguf",
+      "blobId": "6571ecf4b7f334a69568924007c4eda443e99c8a",
+      "size": 55725521120,
+      "lfs": {
+        "sha256": "f370c4c7b51cf69b9e53070555a724067efb1e11ac64b324cc17e802dd953e87",
+        "size": 55725521120,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-NVFP4.gguf",
+      "blobId": "ff106b86c5014c8bbd0c2973f7e282bbdf9662ec",
+      "size": 16358746144,
+      "lfs": {
+        "sha256": "5d663ba8062efe86452504283ce17ade96e9696582b7a2e82a712dfb21308a24",
+        "size": 16358746144,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+      "blobId": "d9782ada778a814cee0c2cd1751f947c9bcc4d65",
+      "size": 29612982336,
+      "lfs": {
+        "sha256": "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f",
+        "size": 29612982336,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-IQ2_M.gguf",
+      "blobId": "bf19a62efd11a2c71af43c9c89dcc7edae71d911",
+      "size": 12251578656,
+      "lfs": {
+        "sha256": "83973dd66f8775abfddc37c5cf19c84be5e5834fd07ae50c1cfbe0dcfacd5043",
+        "size": 12251578656,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-IQ2_XS.gguf",
+      "blobId": "9e855d845718a7a7389cbf98040ea0537b655b27",
+      "size": 11508309792,
+      "lfs": {
+        "sha256": "156983ef904295d7f4d729ea319eb59c305b182d9c58dd7659a256675c2b8909",
+        "size": 11508309792,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf",
+      "blobId": "cd6c7d6bb39eff3bbee9402b47adbe9548140021",
+      "size": 10740580128,
+      "lfs": {
+        "sha256": "e47bd96abd79f277b86a73869b8cdcd29236b8a3a292940aff608cf5ea921339",
+        "size": 10740580128,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-IQ3_M.gguf",
+      "blobId": "adef96f1c72d37d5ceee32050d41b39a660ecf6b",
+      "size": 13354025248,
+      "lfs": {
+        "sha256": "35f3b01dde6e168d973ce8af4b6a7495acd92c4d05eb116af53f991168e71595",
+        "size": 13354025248,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-IQ3_XXS.gguf",
+      "blobId": "4beed9f22fba10d7e1cca8b2e0578ce9c7e538b1",
+      "size": 13124419872,
+      "lfs": {
+        "sha256": "918bf98a2073289dae48e07bfcd3de764140a68ae1fda41e472cc99328ad4de1",
+        "size": 13124419872,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-IQ4_XS.gguf",
+      "blobId": "70ae1228a5caf47ea9ba03a33d239e92d9dc947a",
+      "size": 15678766368,
+      "lfs": {
+        "sha256": "99ffe674d68fe1fa100f27b635cf7f75387f08a1660accad96a27609b89f412b",
+        "size": 15678766368,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-Q2_K_XL.gguf",
+      "blobId": "67cb0ac25aa8615993721e249aa1dc1b86b88e69",
+      "size": 12439331104,
+      "lfs": {
+        "sha256": "757a054e63a25605232c29a333909737d67536b99e1ba04416fdcd706ce95b26",
+        "size": 12439331104,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-Q3_K_XL.gguf",
+      "blobId": "13fb6efed364c300bcef680be0a7d1b2e6573469",
+      "size": 14115152160,
+      "lfs": {
+        "sha256": "8a52c27e22b8b87391d601a379ba122d27dc7e23b97ac7a477e85ea34cf8e5e0",
+        "size": 14115152160,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf",
+      "blobId": "6ea14a76d992ece6b5531169c2961df5134d95d3",
+      "size": 15686273120,
+      "lfs": {
+        "sha256": "638bff03d01a73b9a6efb869f8044e629f42664e947d1fc41956cdc192d584fa",
+        "size": 15686273120,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-Q5_K_L.gguf",
+      "blobId": "31293935bf922b13738cf01b36fc2077a4258e6e",
+      "size": 19768552224,
+      "lfs": {
+        "sha256": "4f458a45a6bf5e9d58652ec482935ea43933432d017cec881510059433507ca4",
+        "size": 19768552224,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-Q5_K_M.gguf",
+      "blobId": "b56f048d83eb5c23863584a2aec780934ddb4c46",
+      "size": 19194299168,
+      "lfs": {
+        "sha256": "522167651d54599f1531eff28071d08617be6128256eb2079afae07f0662f349",
+        "size": 19194299168,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-Q5_K_XL.gguf",
+      "blobId": "f79d66f454ab10d736226ba63e3c89293dd14c7c",
+      "size": 21777060128,
+      "lfs": {
+        "sha256": "875403b2b9fa8764ad62953b323f196814361ef3067f50e645f329f31869cb54",
+        "size": 21777060128,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf",
+      "blobId": "85204a84400b085048006eb5fbf30661e2ffef8c",
+      "size": 26245435936,
+      "lfs": {
+        "sha256": "0ebdc4f468f57a18a26afb9bb1d62cef9afb8d98d88c2dc669a6632412606bfc",
+        "size": 26245435936,
+        "pointerSize": 136
+      }
+    },
+    {
+      "rfilename": "README.md",
+      "blobId": "020f2fb9e3807f138d4e3f2be7b05c298b3c5d47",
+      "size": 13935
+    },
+    {
+      "rfilename": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+      "blobId": "63a94c1454f5eb67db8e3903cd3679eaa7cc937c",
+      "size": 1883987232,
+      "lfs": {
+        "sha256": "06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9",
+        "size": 1883987232,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "dflash/dflash-Muse-Glimmer-1.5-30B-BF16.gguf",
+      "blobId": "64fcb3f10137e5bcdad5d7e1249a541426df0f39",
+      "size": 5558099616,
+      "lfs": {
+        "sha256": "0ef1a45525ce9ef643c0b6a5d8d9f42e9abfed4992e3bb46387d73ee2c41e180",
+        "size": 5558099616,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "dflash/dflash-Muse-Glimmer-1.5-30B-NVFP4.gguf",
+      "blobId": "61f7a466a67c6002e366aa86e5f73984a18a6c17",
+      "size": 1883991360,
+      "lfs": {
+        "sha256": "65e1f9aae928b3555b774c087addcad58ec9190f06448288c18ca436d9314b31",
+        "size": 1883991360,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "dflash/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf",
+      "blobId": "36cbf3d1ca1e98c1e466c462ecee06d655a39162",
+      "size": 2959526912,
+      "lfs": {
+        "sha256": "39f9f578c3a57b6280387c65c9f7092ec25d9c72239a3656506bd666c2d2e164",
+        "size": 2959526912,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "imatrix_unsloth.gguf_file",
+      "blobId": "dac03844822aabac20d8cc32a2a763f4a0a71aa8",
+      "size": 13422912,
+      "lfs": {
+        "sha256": "154313c14878098a17c43e6a2b014847cb95671c6fe892865c07a0944ca92138",
+        "size": 13422912,
+        "pointerSize": 133
+      }
+    },
+    {
+      "rfilename": "mmproj-Muse-Glimmer-1.5-30B-BF16.gguf",
+      "blobId": "e79d790a16dbce7f9f5e10ad44ccc264b64fc0ff",
+      "size": 3852786720,
+      "lfs": {
+        "sha256": "96ae317bb6741636efe642451abe709c223b6d435977b0ba3134e0483ad2f057",
+        "size": 3852786720,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
+      "blobId": "78028cc2490559a2a1c364ce40bec4ba7ac3387c",
+      "size": 1664293824,
+      "lfs": {
+        "sha256": "117d56155de6e58119cc05d29ec1a7a9870c27430ec519648c3323bd3179a629",
+        "size": 1664293824,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf",
+      "blobId": "d07abd1c9b12f701cb71091b8a2d6434ad2419fc",
+      "size": 2055298080,
+      "lfs": {
+        "sha256": "c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48",
+        "size": 2055298080,
+        "pointerSize": 135
+      }
+    }
+  ],
+  "spaces": [
+    "VIDraft/AI-Model-Market",
+    "apathy-exe/Muse-Glimmer-1-5-30B",
+    "paulccg/which-gguf",
+    "realmistaking/muse-glimmer-goodput-maxx-16gb",
+    "dev72372672/muse-glimmer-which-quant-fits"
+  ],
+  "createdAt": "2026-12-18T22:10:22.000Z",
+  "usedStorage": 354921617568,
+  "hashAlgorithm": "sha1",
+  "storageVersion": 1
+}
