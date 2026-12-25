@@ -714,3 +714,14 @@ void test('表（0104）がまだ無い時は、売り場の口も本人の口�
   assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).reconciled, true);
   assert.deepEqual([desk.payoutReads, f.bank.reads], [1, 1]);
 });
+
+void test('振込の名義の表に、空か空白だけの名前しか無い売り場: 名義を置いていないのと同じ。本人の口座を 1 回も読まない', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: PAYOUT() } }) });
+  f.bank.list = [DEPOSIT()];
+  const exec = (names) => createPaymentReadbackExecutor({ store: f.store, desk: () => f.desk, bank: f.bank, digest: f.digest, payers: () => names, uuid: f.uuid });
+  for (const names of [[], [''], [' ', ''], ['　', '\t']]) assert.equal(answer(await exec(names)(ctxOf(f), payArgs())).why, 'payer_unreadable');
+  assert.deepEqual([f.bank.reads, f.payments().length], [0, 0]);
+  // 使える名前が 1 つでもあれば、それで照らす。
+  assert.equal(answer(await exec([' ', SAMPLE_PAYERS[0]])(ctxOf(f), payArgs())).reconciled, true);
+  assert.equal(f.bank.reads, 1);
+});

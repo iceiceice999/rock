@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, deskAnswer, foreignPayout, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, venuePayers,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, deskAnswer, foreignPayout, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, usablePayers, venuePayers,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type PaymentOpenWhy,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -201,8 +201,8 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     if (reading.state !== 'ok') return open(reading.state === 'zero' ? 'payout_zero' : 'payout_later');
     const payout = reading.payout;
     if (payoutTooOld(payout, day)) return open('payout_old');
-    // 売り場の名義を置いていない時は、照合済みにできない。口座も読まない。
-    if (!payers.length) return open('payer_unreadable');
+    // 売り場の名義を置いていない時（空白だけの名前しか無い時も）は、照合済みにできない。口座も読まない。
+    if (!usablePayers(payers).length) return open('payer_unreadable');
     // 口座に頼むのは、照らす期間（払い出した日から 14 日の内で、今日まで）だけ。
     const range = depositRange(payout, day);
     let deposits: BankDeposit[] | 'too_many' | null;
