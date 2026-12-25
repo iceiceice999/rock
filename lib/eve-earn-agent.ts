@@ -75,13 +75,16 @@ export type EveEarnAgentView = {
   begun: boolean;
   /** 今の目的の試作が止まる所（設計図の順）。 */
   stops: EveEarnStop[];
+  /** 行の版。無い時（none）は付かない。「また始める」の送り直しに使う。 */
+  revision?: number;
   /** 本人が、この Agent を、自分の別の依頼で任せている（「稼ぐ」の印は無い）。稼ぐ運転としては見せない。 */
   own?: true;
 };
 export type EveEarnRunView = { state: 'running' | 'stopped'; updatedAt: number };
 /**
  * 送った後の結果。
- * started: 作って起こした。woken: 今ある Agent に出来事を入れた。resumed: 本人が押して、また始めた。switched: 目的を替えた。same: もう、その目的。
+ * started: 作って起こした。woken: 今ある Agent に出来事を入れた。resumed: 本人が押して、また始めた。switched: 目的を替えた。
+ * same: 同じ番号の求めを、もう受け取っている（新しい実行は始まらない）。替える操作では、もう、その目的。
  * connecting: 動かす場所を用意している（同じ番号で、もう一度送る）。paused: 止まっている（本人が「また始める」を押す）。
  * consent: 登録情報の再利用が止まっている。confirm・denied: 本人の任せ方が、続けて任せる事を許していない。
  * full: Agent の数の上限。none: 選べる稼ぎ方か、替える先が無い。other: この Agent は、本人の別の依頼で動いている（何も変えない）。
@@ -112,14 +115,15 @@ export type EveEarnAgentDeps = {
   now(): number;
   uuid(): string;
 };
-export type EveEarnSend = { sendId: string; timeZone?: unknown; facts: EveEarnFacts; plan: EveEarnPlan };
+/** revision は、本人が「また始める」を押した時に、画面が見ていた行の版（EveEarnAgentView の revision）。同じ押しの送り直しは、同じ版を送る。 */
+export type EveEarnSend = { sendId: string; revision?: number; timeZone?: unknown; facts: EveEarnFacts; plan: EveEarnPlan };
 
 export function createEveEarnAgent(deps: EveEarnAgentDeps) {
   const { store } = deps;
   const stopped = (row: { state: string; reason: string | null }) => row.state === 'paused' && row.reason === 'stopped';
 
-  /** 今の予定が持つ目的（稼ぎ方の番号）と、その目的になった時刻。 */
-  async function current(owner: string, agentId: string): Promise<{ target: string | null; since: number } | null> {
+  /** 今の予定の番号と、それが持つ目的（稼ぎ方の番号）と、その目的になった時刻。 */
+  async function current(owner: string, agentId: string): Promise<{ id: string; target: string | null; since: number } | null> {
     const schedule = await store.ownerSchedule(owner, agentId);
     if (!schedule) return null;
     let target: string | null = null;
@@ -129,9 +133,9 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
         if (typeof earn === 'string') target = earn;
       } catch { target = null; }
     }
-    return { target, since: schedule.createdAt };
+    return { id: schedule.id, target, since: schedule.createdAt };
   }
-  /** 目的を、続けて任せる予定の依頼として置く（今の予定は終わりにして、新しく置く）。 */
+  /** 目的を、続けて任せる予定の依頼として置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。 */
   async function place(owner: string, agentId: string, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
     const now = deps.now(), id = deps.uuid();
     const goal = goalStanding(eveEarnGoal(option, eveEarnStop(option.id, accounts), now), timeZone);
@@ -139,6 +143,7 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       id, ownerId: owner, agentId, dueAt: goal.firstAt, everyMs: goal.everyMs, untilAt: goal.untilAt, now,
       requestCipher: await deps.cipher.seal(owner, standingTimerAad(agentId, id), { text: goal.request, trigger: goal.trigger, earn: option.id }),
     });
+    return id;
   }
   /** 自分用 Agent・クラウドの接続・任せ方を確かめる。足りない物は、ここで用意する。どれも、2 回しても同じ。 */
   async function prepare(owner: string, agentId: string): Promise<{ kind: 'ready'; connectionId: string; digest: string; revision: number } | { kind: 'connecting' | 'confirm' | 'denied' | 'full' }> {
@@ -158,14 +163,16 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       throw error;
     }
   }
-  /** 出来事を 1 つ入れて起こす。同じ番号は 1 行（続けて任せる仕組みの、一意の索引）。 */
-  async function wake(owner: string, agentId: string, key: string, text: string): Promise<boolean> {
+  /** 出来事を 1 つ入れて起こす。同じ番号は 1 行（続けて任せる仕組みの、一意の索引）。same: その番号は、もう受け取っている（新しい実行は始まらない）。off: 止まっている。 */
+  async function wake(owner: string, agentId: string, key: string, text: string): Promise<'new' | 'same' | 'off'> {
     const result = await deps.engine.enqueue({ ownerId: owner, agentId, source: 'owner_message', eventKey: key, payload: { at: deps.now(), text } });
-    if (!result.accepted) return false;
+    if (!result.accepted) return 'off';
     // 画面を開いている間の合図と同じ。始められなくても、出来事は箱に残り、次の合図で始まる。
     await deps.engine.pump(owner).catch(() => undefined);
-    return true;
+    return result.duplicate ? 'same' : 'new';
   }
+  /** 起こした結果を、送った後の返事にする。新しい実行が始まらない時に、「始める」と言わない。 */
+  const told = (woke: 'new' | 'same' | 'off', done: EveEarnResult): EveEarnResult => (woke === 'off' ? 'paused' : woke === 'same' ? 'same' : done);
 
   /**
    * 「稼ぎたい」を送った時（reopen が偽）と、本人が「また始める」を押した時（reopen が真）。
@@ -184,7 +191,11 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     for (let turn = 0; turn < 2; turn += 1) {
       const row = await store.earnAgent(owner, fixed);
       if (row?.own && row.state === 'on') return 'other';
-      if (row?.state === 'on') return await wake(owner, row.agentId, `earn:${input.sendId}`, EVE_EARN_WORDS) ? 'woken' : 'paused';
+      if (row?.state === 'on') {
+        // もう on なのに「また始める」が来た: 返事が届かずに送り直した時（同じ版なので 1 回分）か、ほかの画面で開けた後。
+        const key = reopen ? `earn-resume:${String(input.revision ?? row.revision)}` : `earn:${input.sendId}`;
+        return told(await wake(owner, row.agentId, key, EVE_EARN_WORDS), reopen ? 'resumed' : 'woken');
+      }
       if (row && !reopen) return 'paused';
       const agentId = row?.agentId ?? fixed;
       const option = input.plan.options[0];
@@ -202,8 +213,9 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       if (enabled === 'paused' || enabled === 'other') return enabled;
       // 目的が無い時だけ置く（初めての時と、やめた後）。もう置いてあれば、本人が替えた物を、そのまま使う。
       if (option && (row?.own || !await store.ownerSchedule(owner, agentId))) await place(owner, agentId, option, input.facts.accounts, row?.timeZone ?? timeZone);
-      if (!await wake(owner, agentId, `earn:${input.sendId}`, EVE_EARN_WORDS)) return 'paused';
-      return row ? 'resumed' : 'started';
+      // 「また始める」の番号は、開ける前の行の版。送った番号（その日で 1 つ）を使うと、朝の「稼ぎたい」と重なって、実行が始まらない。
+      const key = row ? `earn-resume:${String(row.revision)}` : `earn:${input.sendId}`;
+      return told(await wake(owner, agentId, key, EVE_EARN_WORDS), row ? 'resumed' : 'started');
     }
     return 'paused';
   }
@@ -214,11 +226,16 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     const row = await store.earnAgent(owner);
     const option = input.plan.options.find((item) => item.id === input.optionId);
     if (!row || stopped(row) || !option) return 'none';
-    if ((await current(owner, row.agentId))?.target === option.id) return 'same';
-    await place(owner, row.agentId, option, input.facts.accounts, row.timeZone);
+    const text = `目的を「${option.what} × ${option.where}」に替えます。前の試作は、そのまま残します。`;
+    const now = await current(owner, row.agentId);
+    if (now?.target === option.id) {
+      // もう、その目的。前の送りが、目的を置いた所で途切れていた時だけ、ここで起きる（出来事の番号は予定の番号なので、2 回は起きない）。
+      return row.state === 'on' && await wake(owner, row.agentId, `earn-switch:${now.id}`, text) === 'new' ? 'switched' : 'same';
+    }
+    const id = await place(owner, row.agentId, option, input.facts.accounts, row.timeZone);
     // 前の目的の依頼を持つ、待ちの予定の合図を外す（次の回が、前の目的で動かないように）。
     await store.skipPendingSchedule(owner, row.agentId, 'replaced', deps.now());
-    if (row.state === 'on') await wake(owner, row.agentId, `earn-switch:${option.id}:${input.sendId}`, `目的を「${option.what} × ${option.where}」に替えます。前の試作は、そのまま残します。`);
+    if (row.state === 'on') await wake(owner, row.agentId, `earn-switch:${id}`, text);
     return 'switched';
   }
 
@@ -227,7 +244,7 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     const row = await store.earnAgent(owner, await eveEarnAgentId(owner));
     if (!row) return { run: null, earn: { ownerScope, state: 'none', reason: null, target: null, begun: false, stops: [] } };
     // 本人の別の依頼の運転を、「稼ぐ」の運転として見せない。
-    if (row.own) return { run: null, earn: { ownerScope, state: row.state, reason: row.reason, target: null, begun: false, stops: [], own: true } };
+    if (row.own) return { run: null, earn: { ownerScope, state: row.state, reason: row.reason, target: null, begun: false, stops: [], revision: row.revision, own: true } };
     const now = await current(owner, row.agentId), since = now?.since ?? 0, target = now?.target ?? null;
     const running = row.runningRunId !== null && row.runningSince !== null;
     const result = await store.memoryOne(owner, row.agentId, 'last-result');
@@ -236,7 +253,7 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       earn: {
         ownerScope, state: row.state, reason: row.reason, target,
         begun: Boolean(target) && ((running && row.runningSince! >= since) || (!!result && result.updatedAt >= since)),
-        stops: target ? eveEarnStop(target, accounts) : [],
+        stops: target ? eveEarnStop(target, accounts) : [], revision: row.revision,
       },
     };
   }

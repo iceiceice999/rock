@@ -81,7 +81,7 @@ await test('動かす操作: 開いていない人・つなげない時・形の
   }
   assert.equal((await run(good, {}, '')).result, null, '本人がいない時は、作らない・起こさない');
   for (const body of [{}, { ...good, op: 'enable' }, { ...good, op: undefined }, { ...good, sendId: undefined }, { ...good, sendId: '' }, { ...good, sendId: 'a b' }, { ...good, sendId: 'x'.repeat(81) }, { ...good, sendId: 5 },
-    { ...good, pick: 'cooking' }, { ...good, timeZone: 9 }, { ...good, optionId: 'digital:ebook:note' }, { ...good, op: 'switch' }, { ...good, op: 'switch', optionId: '' }, { ...good, op: 'switch', optionId: 'x'.repeat(121) }]) {
+    { ...good, pick: 'cooking' }, { ...good, timeZone: 9 }, { ...good, optionId: 'digital:ebook:note' }, { ...good, revision: 3 }, { ...good, op: 'resume', revision: 0 }, { ...good, op: 'resume', revision: '3' }, { ...good, op: 'switch' }, { ...good, op: 'switch', optionId: '' }, { ...good, op: 'switch', optionId: 'x'.repeat(121) }]) {
     const { result, agent } = await run(body);
     assert.equal(result, null, JSON.stringify(body));
     assert.deepEqual(agent.calls, []);
@@ -98,6 +98,7 @@ await test('動かす操作: 開いていない人・つなげない時・形の
   assert.deepEqual(call.send.plan, eveEarnPlan(call.send.facts, 'video'));
   for (const secret of Object.values(SECRET).filter((value) => value !== '普通')) assert.equal(JSON.stringify(call.send).includes(secret), false, secret);
   assert.equal((await run({ ...good, op: 'resume' })).agent.calls[0].op, 'resume');
+  assert.equal((await run({ ...good, op: 'resume', revision: 7 })).agent.calls[0].send.revision, 7);
   const swapped = await run({ ...good, op: 'switch', optionId: 'gig:writing:coconala' });
   assert.deepEqual([swapped.result, swapped.agent.calls[0].op, swapped.agent.calls[0].send.optionId], ['switched', 'switch', 'gig:writing:coconala']);
   // 登録情報の利用を止めた人: 止めた事（stopped）だけが渡る。「ある・無い」も渡さない。
@@ -284,7 +285,7 @@ await test('本物のつなぎ: 送ると、自分用 Agent を 1 つ作り、�
   assert.deepEqual([seen.run.state, seen.earn.state, seen.earn.target, seen.earn.begun], ['running', 'on', before.plan.options[0].id, true]);
   assert.ok(seen.earn.stops.length > 0);
   // 3 回・同時に 2 回送っても、同じ 1 つ。出来事は 1 行。
-  assert.deepEqual((await Promise.all([w.post(START), w.post(START), w.post(START)])).map((reply) => reply.body.result.earn), ['woken', 'woken', 'woken']);
+  assert.deepEqual((await Promise.all([w.post(START), w.post(START), w.post(START)])).map((reply) => reply.body.result.earn), ['same', 'same', 'same'], '同じ番号は、もう受け取っている');
   assert.equal(w.earnRows().length, 1);
   assert.equal(Number(w.f.sql.prepare('SELECT count(*) AS n FROM noah_standing_events').get().n), 1);
   assert.equal(w.rpc.filter((call) => call.action === 'start').length, 1);

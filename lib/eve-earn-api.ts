@@ -101,7 +101,7 @@ export function createEveEarnApi(deps: EveEarnDependencies) {
 const OPS = ['start', 'resume', 'switch'] as const;
 /**
  * 送った時に動かす操作（「続けて任せる」の口の操作 earn が呼ぶ。本人は、その口が確かめた物）。
- * body: { op: start（「稼ぎたい」を送った）・resume（本人が「また始める」を押した）・switch（別の候補を押した）, sendId, timeZone?, pick?, optionId? }。
+ * body: { op: start（「稼ぎたい」を送った）・resume（本人が「また始める」を押した）・switch（別の候補を押した）, sendId, timeZone?, pick?, optionId?, revision? }。revision は、resume の時だけ（画面が見ていた行の版）。
  * 返すのは結果の符号。その人に開いていない時・運転につなげない時・形の合わない求めには null（呼んだ口が「知らない操作」と同じ返事をする）。
  */
 export function createEveEarnAction(deps: Pick<EveEarnDependencies, 'setting' | 'operator' | 'profile' | 'accounts' | 'agent' | 'now'>) {
@@ -112,10 +112,11 @@ export function createEveEarnAction(deps: Pick<EveEarnDependencies, 'setting' | 
     if (!agent || !op || typeof body.sendId !== 'string' || !EVE_EARN_SEND_ID.test(body.sendId)
       || (body.pick !== undefined && body.pick !== null && pickOf(body.pick) === null)
       || (body.timeZone !== undefined && typeof body.timeZone !== 'string')
+      || (body.revision !== undefined && !(op === 'resume' && Number.isSafeInteger(body.revision) && (body.revision as number) >= 1))
       || ((op === 'switch') !== (typeof body.optionId === 'string' && body.optionId.length > 0 && body.optionId.length <= 120))) return null;
     const [profile, accounts] = await Promise.all([deps.profile(owner), deps.accounts(owner)]);
     const facts = eveEarnFacts(profile, accounts, deps.now());
-    const send = { sendId: body.sendId, timeZone: body.timeZone, facts, plan: eveEarnPlan(facts, pickOf(body.pick)) };
+    const send = { sendId: body.sendId, ...(body.revision === undefined ? {} : { revision: body.revision as number }), timeZone: body.timeZone, facts, plan: eveEarnPlan(facts, pickOf(body.pick)) };
     return op === 'switch' ? agent.switchTo(owner, { ...send, optionId: body.optionId as string }) : agent.start(owner, send, op === 'resume');
   };
 }

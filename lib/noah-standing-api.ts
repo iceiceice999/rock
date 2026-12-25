@@ -54,7 +54,7 @@ const KEYS: Record<string, string[]> = {
   forget: ['agentId', 'path'],
   cancelTimer: ['timerId', 'revision'],
   pump: [],
-  earn: ['op', 'sendId', 'timeZone', 'pick', 'optionId'],
+  earn: ['op', 'sendId', 'timeZone', 'pick', 'optionId', 'revision'],
 };
 const revisionOf = (value: unknown) => (Number.isSafeInteger(value) && (value as number) >= 1 ? value as number : fail('版を確認してください。'));
 const agentIdOf = (value: unknown) => (noahCloudId(value) ? value : fail('Agent を確認してください。'));

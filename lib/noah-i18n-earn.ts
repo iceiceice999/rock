@@ -90,6 +90,7 @@ export const NOAH_EARN_MESSAGES: Record<string, readonly [string, string, string
   'まだ Eve ができません。': ['Eve cannot do this yet.', 'Eve 还做不了。', 'Eve가 아직 할 수 없습니다.', 'Eve aún no puede hacerlo.', 'لا تستطيع Eve فعل هذا بعد.'],
   'あなたが許すまで、進めません。': ['Eve will not go further until you allow it.', '在你允许之前，不会继续。', '허락하기 전에는 진행하지 않습니다.', 'No sigue hasta que lo permitas.', 'لن تتابع حتى تسمح بذلك.'],
   '受け付けました。順番が来たら、作り始めます。': ['Received. Eve will start when its turn comes.', '已收到。轮到时开始制作。', '접수했습니다. 차례가 오면 만들기 시작합니다.', 'Recibido. Empezará cuando llegue su turno.', 'تم الاستلام. ستبدأ عندما يحين دورها.'],
+  '今日の分は、もう受け取りました。': ['Today’s request has already been received.', '今天的请求已经收到了。', '오늘 요청은 이미 받았습니다.', 'La petición de hoy ya se ha recibido.', 'تم استلام طلب اليوم بالفعل.'],
   '始める用意をしています。少し待ってください。': ['Getting ready to start. Please wait a moment.', '正在准备开始，请稍等。', '시작할 준비를 하고 있습니다. 잠시 기다려 주세요.', 'Preparando el inicio. Espera un momento.', 'جارٍ التحضير للبدء. انتظر لحظة.'],
   また始める: ['Start again', '重新开始', '다시 시작', 'Empezar de nuevo', 'البدء من جديد'],
   'あなたが止めています。': ['You have paused this.', '你已暂停。', '본인이 멈췄습니다.', 'Lo has pausado.', 'لقد أوقفت هذا مؤقتًا.'],

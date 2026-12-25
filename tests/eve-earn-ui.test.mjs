@@ -463,3 +463,23 @@ await test('本人の別の依頼で任せている Agent: 動いている時は
     assert.doesNotMatch(page.text(cards(page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
   }
 });
+
+await test('「また始める」は、見ていた行の版を付けて送る。用意を待つ間の送り直しも、同じ版。新しい実行が始まらない時は「作り始めます」と言わない', async () => {
+  const halted = { state: 'paused', reason: 'owner', target: 'digital:ebook:note', begun: false, stops: [], revision: 9 };
+  let turn = 0;
+  const { page, world } = earnWorld({ earn: halted, reply: () => { turn += 1; if (turn < 3) { world.earn = { ...halted, revision: 9 + turn }; return 'connecting'; } world.earn = { ...halted, state: 'on', reason: null, revision: 20 }; return 'resumed'; } });
+  await page.flush();
+  await page.click('また始める');
+  await page.tick(3_000); await page.tick(3_000);
+  assert.deepEqual(world.posts.map((post) => [post.body.op, post.body.revision]), [['resume', 9], ['resume', 9], ['resume', 9]]);
+  assert.match(page.text(), /受け付けました。順番が来たら、作り始めます。/u);
+  // 同じ日の 2 回目（重複）。
+  const again = earnWorld({ earn: { ...halted, state: 'on', reason: null }, reply: () => 'same' });
+  await again.page.flush();
+  assert.equal('revision' in again.world.posts[0].body, false);
+  assert.match(again.page.text(), /今日の分は、もう受け取りました。/u);
+  assert.doesNotMatch(again.page.text(), /作り始めます/u);
+  const other = earnWorld({ locale: 'en', earn: { ...halted, state: 'on', reason: null }, reply: () => 'same' });
+  await other.page.flush();
+  assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
+});

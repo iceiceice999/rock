@@ -774,7 +774,7 @@ void test('37. 「稼ぎたい」を 10 回・同時に 2 回送っても、「�
   for (let i = 0; i < 10; i += 1) results.push(await w.send());
   results.push(...await Promise.all([w.send(), w.send()]));
   assert.equal(results[0], 'started');
-  assert.ok(results.slice(1).every((result) => result === 'woken'), results.join());
+  assert.ok(results.slice(1).every((result) => result === 'same'), results.join()); // 同じ番号の 2 回目からは、新しい実行が始まらないので same
   assert.equal(w.earnRows().length, 1);
   assert.equal(f.count('noah_standing_agents', 'owner_id = ?', OWNER), 1);
   assert.equal(f.count('noah_standing_events', "owner_id = ? AND source = 'owner_message'", OWNER), 1, '同じ番号は 1 回だけ');
@@ -782,7 +782,10 @@ void test('37. 「稼ぎたい」を 10 回・同時に 2 回送っても、「�
   assert.equal(f.rt.starts.length, 1, '運転が 1 つ始まり、試作が 1 つ始まる');
   assert.equal(f.rt.starts[0].agentId, await eveEarnAgentId(OWNER));
   // 初めての人が、同時に 2 回送った時も同じ（2 つのタブ）。
-  assert.deepEqual(await Promise.all([w.send(OTHER, 'say:a'), w.send(OTHER, 'say:a')]), ['started', 'started']);
+  // 出来事を入れた方だけが「始める」と言い、もう片方は same（どちらが先に入れるかは、決まっていない）。
+  const both = await Promise.all([w.send(OTHER, 'say:a'), w.send(OTHER, 'say:a')]);
+  assert.equal(both.filter((result) => result === 'same').length, 1, both.join());
+  assert.equal(both.filter((result) => ['started', 'woken'].includes(result)).length, 1, both.join());
   assert.equal(w.earnRows(OTHER).length, 1);
   assert.equal(f.count('noah_standing_events', 'owner_id = ?', OTHER), 1);
   assert.equal(f.count('noah_standing_timers', "owner_id = ? AND state = 'active'", OTHER), 1);

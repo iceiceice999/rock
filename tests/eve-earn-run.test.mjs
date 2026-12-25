@@ -61,7 +61,7 @@ await test('本人が自分の依頼で任せて止めた Agent を、「稼ぎ�
     for (const id of ['say:2', 'say:3']) assert.equal(await w.send(id), 'paused');
     assert.equal(snap(), before, '行は 1 つも変わらない');
     assert.equal(f.rt.starts.length, 0);
-    assert.deepEqual(await w.view(), { ownerScope: 'scope', state: 'paused', reason: action === 'stop' ? 'stopped' : 'owner', target: null, begun: false, stops: [], own: true, run: null });
+    assert.deepEqual(await w.view(), { ownerScope: 'scope', state: 'paused', reason: action === 'stop' ? 'stopped' : 'owner', target: null, begun: false, stops: [], revision: (await w.row()).revision, own: true, run: null });
     // 本人が「また始める」を押した時だけ、稼ぐ準備に替わる。本人が決めた 1 日の回数は残す。
     assert.equal(await w.send('say:4', { reopen: true }), 'resumed');
     assert.deepEqual([(await w.row()).state, (await w.row()).purpose, (await w.row()).daily_runs, (await w.view()).target], ['on', 'earn', 2, FIRST.id]);
@@ -92,4 +92,62 @@ await test('置き場の側でも守る: 確かめている間に本人が止め
   assert.equal(await enable(false), 'paused');
   assert.equal(JSON.stringify(await w.row()), halted);
   assert.equal(await enable(true), 'enabled');
+});
+
+await test('「また始める」: 朝に始めて、昼に止めて、午後に押すと、実行が 1 つ始まる。同じ押しの送り直しは 1 回分', async (t) => {
+  for (const reason of ['owner', 'stopped', 'failures']) {
+    const w = world(t), { f } = w, day = 'day:2026-12-13';
+    assert.equal(await w.send(day), 'started');
+    await w.settle();
+    if (reason === 'failures') f.sql.exec("UPDATE noah_standing_agents SET state = 'paused', reason = 'failures', fail_streak = 3");
+    else { await w.halt(); if (reason === 'stopped') await w.halt('stop'); }
+    f.advance(MIN);
+    const { revision } = await w.view();
+    assert.equal(await w.send(day, { reopen: true, revision }), 'resumed', reason);
+    assert.equal(f.rt.starts.length, 2, '押すと、始まる');
+    // 返事が届かずに、同じ押しをもう一度送った（もう on）。実行も出来事も増えない。
+    const events = f.count('noah_standing_events');
+    assert.equal(await w.send(day, { reopen: true, revision }), 'same');
+    await w.settle(); f.advance(HOUR); await f.engine.tick();
+    assert.deepEqual([f.rt.starts.length, f.count('noah_standing_events')], [2, events]);
+    // もう一度止めて、もう一度押す（同じ日・同じ番号）。版が進んでいるので、また 1 つ始まる。
+    await w.halt(); f.advance(MIN);
+    assert.equal(await w.send(day, { reopen: true, revision: (await w.view()).revision }), 'resumed');
+    assert.equal(f.rt.starts.length, 3);
+  }
+});
+
+await test('「これに替える」: A→B→A→B と替えると、2 回目の B も始まる。目的を置いた所で途切れても、もう一度押せば始まる', async (t) => {
+  let cut = false;
+  const w = world(t), { f } = w;
+  const enqueue = f.engine.enqueue;
+  await w.send(); await w.settle();
+  for (const option of [SECOND, FIRST, SECOND, FIRST]) {
+    f.advance(MIN);
+    const before = f.rt.starts.length;
+    assert.equal(await w.swap(option.id), 'switched');
+    assert.equal(await w.swap(option.id), 'same');
+    assert.equal(f.rt.starts.length, before + 1, option.id);
+    assert.ok(f.context().request.includes(`「${option.what} × ${option.where}」`));
+    await w.settle();
+  }
+  // 予定は置けたが、起こす所で落ちた。
+  f.engine.enqueue = async (input) => { if (!cut) { cut = true; throw Error('D1 timeout'); } return enqueue(input); };
+  const before = f.rt.starts.length;
+  f.advance(MIN);
+  await assert.rejects(() => w.swap(SECOND.id));
+  assert.equal(await w.swap(SECOND.id), 'switched');
+  assert.equal(f.rt.starts.length, before + 1);
+});
+
+await test('同じ日に頁を開き直して送っても、新しい実行は始まらない。「受け付けました」（woken）ではなく same を返す', async (t) => {
+  const w = world(t), { f } = w, day = 'day:2026-12-13';
+  await w.send(day); await w.settle();
+  f.advance(HOUR);
+  assert.equal(await w.send(day), 'same');
+  f.advance(HOUR); await f.engine.tick();
+  assert.deepEqual([f.rt.starts.length, f.count('noah_standing_events')], [1, 1]);
+  f.advance(DAY);
+  assert.equal(await w.send('day:2026-12-14'), 'woken');
+  assert.equal(f.rt.starts.length, 2);
 });

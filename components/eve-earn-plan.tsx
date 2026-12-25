@@ -24,7 +24,7 @@ import styles from './eve-earn-plan.module.css';
 type OpenView = Extract<EveEarnView, { open: true }> & { readAt: number; pick?: string | null };
 /** closed は、この人には動かせない時（本人を確かめられない・続けて任せる仕組みが閉じた・その人に開いていない）。文は出さない。 */
 type Note = EveEarnResult | 'error' | 'closed';
-type Sent = { note: Note; next: OpenView | null };
+type Sent = { note: Note | null; next: OpenView | null };
 const NEED_LABELS: Record<EveEarnNeed, string> = { email: 'メール', phone: '電話番号', address: '住所', bank: '受取口座', identity: '本人確認書類' };
 const SEND_LABELS: Record<EveEarnSend, string> = {
   owner: '応募は、あなたが送ります（Eve は文を作ります）。',
@@ -34,7 +34,7 @@ const SEND_LABELS: Record<EveEarnSend, string> = {
 const STOP_LABELS: Record<EveEarnStopWhy, string> = { yours: 'あなたがする所です。', gap: 'まだ Eve ができません。', outside: 'あなたが許すまで、進めません。' };
 const ACCEPTED = '受け付けました。順番が来たら、作り始めます。', BLOCKED = '任せ方の設定で、続けて任せられません。設定を変えると、始められます。';
 const NOTES: Partial<Record<Note, string>> = {
-  started: ACCEPTED, woken: ACCEPTED, resumed: ACCEPTED,
+  started: ACCEPTED, woken: ACCEPTED, resumed: ACCEPTED, same: '今日の分は、もう受け取りました。',
   connecting: '始める用意をしています。少し待ってください。',
   switched: '次の回から、替えた物を作ります。前の試作は、そのまま残ります。',
   confirm: BLOCKED, denied: BLOCKED,
@@ -95,7 +95,7 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   const [busy, setBusy] = useState(false);
   /** 用意を待った回数（増えるたびに、同じ番号でもう一度送る）。 */
   const [waits, setWaits] = useState(0);
-  const polls = useRef(0), last = useRef<'start' | 'resume'>('start');
+  const polls = useRef(0), last = useRef<'start' | 'resume'>('start'), revision = useRef<number | undefined>(undefined);
   const shown = fresh && fresh.readAt >= view.readAt && (fresh.pick ?? null) === (view.pick ?? null) ? fresh : view;
   const earn = shown.earn, ownerScope = earn?.ownerScope, pick = view.pick ?? null;
   const number = sendNumber(sendId, view.readAt);
@@ -103,13 +103,13 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   /** 送るだけ。結果と、送った後の様子を返す（ここでは、画面の状態を変えない）。 */
   const send = useCallback(async (op: 'start' | 'resume' | 'switch', optionId?: string): Promise<Sent> => {
     if (!ownerScope) return { note: 'error', next: null };
-    // 送った番号を覚える（「また始める」も、同じ番号で出来事を入れる。その後に、もう一度は送らない）。
+    // 送った番号を覚える（同じ頁で、もう一度は送らない）。
     if (op !== 'switch') { last.current = op; sent.add(`${ownerScope}|${number}`); }
     try {
       const response = await fetch('/api/noah/standing', {
         method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(30_000),
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
-        body: JSON.stringify({ action: 'earn', op, sendId: number, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pick ? { pick } : {}), ...(optionId ? { optionId } : {}) }),
+        body: JSON.stringify({ action: 'earn', op, sendId: number, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(pick ? { pick } : {}), ...(optionId ? { optionId } : {}), ...(op === 'resume' && revision.current ? { revision: revision.current } : {}) }),
       });
       // 動かせないだけの時は、誤りとして出さない（選び出しは、出したまま）。
       if ([400, 401, 404].includes(response.status)) return { note: 'closed', next: null };
@@ -117,7 +117,8 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
       if (!response.ok || !result) throw Error();
       // Noah を開いている間の合図（components/noah-standing-pump.tsx）が、この端末でも動くようにする。
       if (['started', 'woken', 'resumed', 'switched'].includes(result)) noteStandingFlag({ ownerScope, agents: [{ state: 'on' }] }, false);
-      return { note: result, next: await readEarn(pick).catch(() => null) };
+      // 替える操作の same は「もう、その目的」。今日の分の話ではないので、文は出さない。
+      return { note: op === 'switch' && result === 'same' ? null : result, next: await readEarn(pick).catch(() => null) };
     } catch { return { note: 'error', next: null }; }
   }, [ownerScope, number, pick]);
   /** 送った結果を、画面に出す。 */
@@ -129,8 +130,10 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   /** 本人が押した時。終わるまで、押す所を止める。 */
   const press = useCallback((op: 'resume' | 'switch', optionId?: string) => {
     setBusy(true);
+    // 「また始める」は、押した時に見ていた行の版を付ける。用意を待つ間の送り直しも、同じ版を送る（同じ押しは 1 回分）。
+    if (op === 'resume') revision.current = earn?.revision;
     void send(op, optionId).then((done) => settle(done)).finally(() => setBusy(false));
-  }, [send, settle]);
+  }, [send, settle, earn?.revision]);
 
   // 送った時（この部品が出た時）: 無ければ作って起こす。もう動いていれば、出来事を 1 つ入れる。止まっている物は、開けない（下の「また始める」を待つ）。
   const state = earn?.own ? undefined : earn?.state, startable = shown.plan.options.length > 0 && (shown.plan.state === 'ready' || shown.plan.state === 'empty');
@@ -197,7 +200,7 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
     ? (halted ? 'この Agent は、あなたの別の依頼で止まっています。また始めると、稼ぐ準備に替わります。' : NOTES.other)
     : halted
     ? (halted.state === 'paused' && halted.reason === 'owner' ? 'あなたが止めています。' : halted.state === 'paused' && halted.reason === 'stopped' ? 'あなたがやめました。' : '止まっています。確かめてから、また始められます。')
-    : note && !(running && NOTES[note] === ACCEPTED) ? NOTES[note] : undefined;
+    : note && !(running && (note === 'same' || NOTES[note] === ACCEPTED)) ? NOTES[note] : undefined;
   // 今の目的が、今の選び出しに無い時も、止まる所を出す。
   const loose = earn && earn.target && earn.stops.length > 0 && !plan.options.some((option) => option.id === earn.target) ? earn.stops : null;
   return <article className={`${wish.answer} ${styles.earn}`} aria-label={t('あなたにできる事')} data-eve-earn={plan.state}>
