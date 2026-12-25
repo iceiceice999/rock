@@ -317,7 +317,7 @@ void test('「ランキング」を選ぶと order=rank で読み直し、カー
   }
 });
 
-for (const [name, matchMedia] of [['1280 px', undefined], ['390 px', () => phoneMedia()]]) void test(`ジャンルで絞ると、順位の数字も「まだ順位がありません」も出ない。絞りを外すと、また出る（${name}）`, async () => {
+for (const { name, matchMedia } of [{ name: '1280 px' }, { name: '390 px', matchMedia: () => phoneMedia() }]) void test(`ジャンルで絞ると、順位の数字も「まだ順位がありません」も出ない。絞りを外すと、また出る（${name}）`, async () => {
   const { ui, page } = rankHome({ items: rankedCards, matchMedia, props: { mobileHome: true } });
   await page.flush();
   await page.change(sortOf(page), 'rank');
@@ -418,6 +418,36 @@ for (const [name, phone] of [['1280 px', false], ['390 px', true]]) void test(`�
     const [slot] = page.find('li').filter(node => node.props['data-noah-after-covers'] !== undefined);
     assert.equal(slot.props.style.gridColumn, '1 / -1');
   }
+});
+
+// 動く表紙が、棚の所（5 枚目の後）より多い時。棚だけが 5 枚目の後で、ほかの物は、動く表紙の段の途中に入らない。
+for (const era of ['showa', '2027']) void test(`スマホで棚が出る時も、願いの入口と目的の欄は、動く表紙の段の後（390 px・${era}）`, async () => {
+  const moving = Array.from({ length: 12 }, (_, n) => ({ ...plainCard, id: 'moving-' + n, name: 'Moving ' + (n + 1) + '.', homeVideo: true,
+    pinVideo: { url: 'https://media.test/a.mp4', poster: null, width: 576, height: 324, seconds: 6, source: 'other', sourceId: 'a', sourceUrl: 'https://media.test/a', ai: false } }));
+  const rest = { ...plainCard, name: 'Rest 1.' };
+  // 動かない表紙のカードは、題を絵の中と下に 2 回書くので、続けて出た同じ名前は 1 つに数える。
+  const marks = text => text.match(/Moving \d+\.|Rest 1\.|PACKAGE ROW|NEED PANEL|Noah の係が名乗り出ます/g).filter((mark, n, all) => mark !== rest.name || all[n - 1] !== mark);
+  const names = (from, to) => moving.slice(from, to).map(card => card.name);
+  const props = { mascotEra: era, initialHowto: false };
+  const phone = aboveHome({ phone: true, items: [...moving, rest], props });
+  await phone.page.flush();
+  assert.deepEqual(marks(phone.shown()), [...names(0, 5), EXTRAS.shelf, ...names(5, 12), EXTRAS.wish, EXTRAS.need, rest.name]);
+  for (const mark of ['data-noah-package-slot', 'data-noah-after-covers']) {
+    const rows = phone.page.find('li').filter(node => node.props[mark] !== undefined);
+    assert.deepEqual(rows.map(node => node.props.style.gridColumn), ['1 / -1'], mark);
+  }
+  // 動く表紙がまだ続くか分からない間: 棚は今までどおり出て、ほかの物はまだ置かない（後で動かさない）。
+  const waiting = aboveHome({ phone: true, items: moving, nextCursor: '20.' + 'a'.repeat(64), props });
+  await waiting.page.flush();
+  assert.deepEqual(marks(waiting.shown()), [...names(0, 5), EXTRAS.shelf, ...names(5, 12)]);
+  // 動く表紙がちょうど 5 枚: 棚が先で、ほかの物はその後。
+  const five = aboveHome({ phone: true, items: [...moving.slice(0, 5), rest], props });
+  await five.page.flush();
+  assert.deepEqual(marks(five.shown()), [...names(0, 5), EXTRAS.shelf, EXTRAS.wish, EXTRAS.need, rest.name]);
+  // PC は、4 つとも、動く表紙の段の後の 1 段。
+  const pc = aboveHome({ items: [...moving, rest], props });
+  await pc.page.flush();
+  assert.deepEqual(marks(pc.shown()), [...names(0, 12), EXTRAS.wish, EXTRAS.need, EXTRAS.shelf, rest.name]);
 });
 
 void test('動く表紙が無い並び（出た順など）では、移した物は先頭の 6 枚（候補）の後。動く表紙が続くか分からない間は置かず、30 枚の後で止める', async () => {
