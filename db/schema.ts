@@ -5020,3 +5020,30 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
+
+// 負の台帳の記録（1 件 1 行）と、R2 から写し終えた印（W-noah-data-commons-1）。DDL は drizzle/0103_noah_pain_records.sql。
+export const noahPainRecords = sqliteTable('noah_pain_records', {
+  person: text('person').notNull(),
+  want: text('want').notNull(),
+  routeKey: text('route_key').notNull(),
+  day: text('day').notNull(),
+  accepted: integer('accepted').notNull(),
+  evidence: text('evidence').notNull(),
+  expectedMinor: integer('expected_minor').notNull(),
+  at: integer('at').notNull(),
+  openConsentVersion: text('open_consent_version'),
+}, (t) => [
+  primaryKey({ columns: [t.person, t.want, t.routeKey, t.day] }),
+  index('noah_pain_records_day').on(t.person, t.day),
+  index('noah_pain_records_route').on(t.want, t.routeKey, t.person),
+  check('noah_pain_records_person', sql`length(${t.person}) = 64`),
+  check('noah_pain_records_accepted', sql`${t.accepted} IN (0, 1)`),
+  check('noah_pain_records_evidence', sql`${t.evidence} IN ('external-record', 'machine-check', 'owner-accept')`),
+  check('noah_pain_records_expected', sql`${t.expectedMinor} BETWEEN 0 AND 100000000`),
+]);
+
+export const noahPainCopies = sqliteTable('noah_pain_copies', {
+  source: text('source').primaryKey().notNull(),
+  copiedAt: integer('copied_at').notNull(),
+  rows: integer('rows').notNull(),
+});
