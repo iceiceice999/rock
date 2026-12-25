@@ -13,13 +13,14 @@
  * - 一度訪ねた名義の鍵は、もう訪ねない（自分自身が祖先にいる輪でも止まる。後の代に同じ祖先が出ても、早い代の 1 回だけ数える）。
  * - 推測で親を足さない。表に無い親子は、無い。
  */
+import { AKIRA_LINEAGE_GENERATIONS } from './noah-akira-config.ts';
 import {
   noahFraction, noahFractionAdd, noahFractionCompare, noahFractionMul, noahFractionNumber, noahGenomeLine,
   type NoahFraction, type NoahGenome, type NoahGenomeLookup, type NoahGenomeRef,
 } from './noah-genome.ts';
 
-/** 祖先の代の数（akiraLineageShares の AKIRA_LINEAGE_GENERATIONS と同じ。こちらは DB を引く側の上限）。 */
-export const NOAH_LINEAGE_GENERATIONS = 5;
+/** 祖先の代の数。値は、割合と同じ所（lib/noah-akira-config.ts）で決める。こちらは DB を引く側の上限。 */
+export const NOAH_LINEAGE_GENERATIONS = AKIRA_LINEAGE_GENERATIONS;
 /** 1 代で読む親子の行の上限。これを超える時は、途中で切らずに止める（読めた分だけで払うと、額が合わなくなるため）。 */
 export const NOAH_LINEAGE_ROWS_MAX = 5000;
 /** 1 つの子に書ける親の数。行は最初の 1 回しか書かないので、版を重ねても、この数を超えない。 */

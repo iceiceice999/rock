@@ -519,3 +519,12 @@ void test('a quality number on units, parents or generations never changes the s
   assert.ok(low.ownersMinor > 0);
   assert.deepEqual(await paid(100), low);
 });
+
+void test('R-noah-gene-08: the share and the number of generations are set in one file, and both say 候補', async () => {
+  const [config, akira, creators] = ['noah-akira-config', 'noah-akira', 'noah-lineage-creators'].map((name) => readFileSync(new URL(`../lib/${name}.ts`, import.meta.url), 'utf8'));
+  const before = (words) => { const at = config.indexOf(words); assert.ok(at > 0, words); return config.slice(Math.max(0, at - 260), at); };
+  for (const words of ['export const AKIRA_LINEAGE_GENERATIONS = 5;', 'brokerLineageShareBps: 5_000,']) assert.match(before(words), /候補/u, words);
+  for (const source of [akira, creators]) assert.doesNotMatch(source, /LINEAGE_GENERATIONS\s*=\s*\d/u);
+  const { AKIRA_LINEAGE_GENERATIONS } = await import('../lib/noah-akira-config.ts');
+  assert.deepEqual([(await import('../lib/noah-akira.ts')).AKIRA_LINEAGE_GENERATIONS, (await import('../lib/noah-lineage-creators.ts')).NOAH_LINEAGE_GENERATIONS], [AKIRA_LINEAGE_GENERATIONS, AKIRA_LINEAGE_GENERATIONS]);
+});
