@@ -29,6 +29,10 @@
   margin: 0;
   font-size: 1.1rem;
 }
+.card h3 {
+  margin: 6px 0 0;
+  font-size: 1rem;
+}
 .help {
   margin: 0;
   color: var(--os-muted, #71717a);
@@ -160,4 +164,20 @@ button:disabled {
   white-space: normal;
   font-size: 0.8rem;
   color: var(--os-muted, #71717a);
+}
+/* 送る人の表と、戻ってきた振込。スマホ幅でも、番号・額・印の欄が 1 画面に入るように、入力欄を縮める。押す所は 44px。 */
+.send {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.send input,
+.send button {
+  min-height: 44px;
+}
+.send .inline input {
+  width: 9em;
+  min-width: 0;
 }

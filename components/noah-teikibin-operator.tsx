@@ -9,6 +9,7 @@ import { NoahText } from '@/components/noah-locale';
  */
 import { useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import NoahTeikibinSend from './noah-teikibin-send';
 import styles from './noah-teikibin-operator.module.css';
 
 type MonthSummary = {
@@ -137,6 +138,8 @@ export default function NoahTeikibinOperator() {
   const [target, setTarget] = useState('150000');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  /** 操作を送った回数。送る人の表（NoahTeikibinSend）は、増えるたびに読み直す。 */
+  const [revision, setRevision] = useState(0);
   /** 読んだ頁の数。操作の後に読み直す時は、同じ数まで読む（「続きを読む」で出した行が消えないように）。月を変えたら 1 に戻す。 */
   const pages = useRef<PageCounts>({ ...FIRST_PAGES });
   /** 直しの形（「直す」を押した時に、最初の欄へ移るため）。 */
@@ -353,6 +356,7 @@ export default function NoahTeikibinOperator() {
     } catch {
       setNotice('通信できませんでした。もう一度試してください。');
     } finally {
+      setRevision((current) => current + 1);
       setBusy(false);
     }
   }
@@ -733,6 +737,8 @@ export default function NoahTeikibinOperator() {
               <div><dt><NoahText text={"振込済み"} /></dt><dd>{totals.payouts.paid.count} 人・{yen(totals.payouts.paid.cashMinor)}</dd></div>
             </dl>
           )}
+          {closed.state === 'closed' && <NoahTeikibinSend key={month} month={month} revision={revision} busy={busy} notice={notice} post={post} />}
+          <h3>人ごとの結果</h3>
           <table className={styles.table}>
             <thead><tr><th>番号</th><th><NoahText text={"作業料"} /></th><th><NoahText text={"等分"} /></th><th><NoahText text={"差し引き"} /></th><th><NoahText text={"現金"} /></th><th>振込</th><th>物</th><th><NoahText text={"定期便"} /></th><th><NoahText text={"操作"} /></th></tr></thead>
             <tbody>
