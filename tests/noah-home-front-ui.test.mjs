@@ -237,7 +237,7 @@ void test('成果が 1 件ある本人は、成果 → 動く表紙 → 棚 → 
 
 void test('何をするサイトかの 1 文は、使い方のカードを閉じた人にも、どの言葉でも、いつも出る。検索の結果には出さない', async () => {
   const purpose = page => page.nodes().filter(node => node.props?.['data-noah-purpose'] !== undefined);
-  for (const [locale, text] of [['ja', 'やってほしい事を選ぶと、Agent が仕事をして、成果をここに届けます。'], ['en', 'Choose what you want done. An agent does the work and delivers the results here.']]) {
+  for (const [locale, text] of [['ja', '頼むと、Agent が仕事をして、成果がここに届く。'], ['en', 'Ask, and an agent delivers the results here.']]) {
     for (const matchMedia of [undefined, () => ({ matches: true, addEventListener() {}, removeEventListener() {} })]) for (const mobileHome of [true, false]) {
       const { page } = home({ items: [plainCard], locale, matchMedia, props: { mobileHome, initialHowto: false } });
       await page.flush();
@@ -259,4 +259,10 @@ void test('並びは「おすすめ順・出た順・この 1 か月」。値段
   await page.change(sort, 'month');
   assert.equal(discover(ui).at(-1).get('order'), 'month');
   assert.equal(discover(ui).at(-1).has('homeVideos'), false, '動く表紙を一番上に集めるのは、おすすめ順の時だけ');
+  // 検索の結果でも、同じ並べ方を選べる。
+  const searching = home({ items: [plainCard], props: { mobileHome: true, searchQuery: '文章' } });
+  await searching.page.flush();
+  await searching.page.change(searching.page.find('select').find(node => node.props['aria-label'] === '並び'), 'month');
+  assert.equal(discover(searching.ui).at(-1).get('order'), 'month');
+  assert.equal(discover(searching.ui).at(-1).get('q'), '文章');
 });

@@ -34,9 +34,9 @@ export function NoahInstantArt({ id }: { id: NoahInstantId }) {
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert, guide }: {
-  /** ホームの「場所を見る」案内が、「接続する」と「頼む」の段で指すカードの id（lib/noah-home-guide.ts）。 */
-  guide?: { connect?: string; ask?: string };
+export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert, guideCard }: {
+  /** ホームの「場所を見る」案内が、1 段目で指すカードの id（lib/noah-home-guide.ts）。 */
+  guideCard?: string;
   /** カードの並びの、いちばん前に置く key の付いた 1 つ（仕様書 250 の 2.4 の 2。初めての人への「使い方」のカード）。 */
   onPickModel?: (item: NoahPinView) => void;
   lead?: ReactNode;
@@ -55,7 +55,7 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
   const params = useSearchParams();
   const [saving, setSaving] = useState<NoahPinView | null>(null);
   const cards = items.map((item, index) => {
-      const guided = [item.id === guide?.connect && 'connect', item.id === guide?.ask && 'ask'].filter(Boolean).join(' ') || undefined;
+      const guided = guideCard !== undefined && item.id === guideCard;
       const taskLinks = jobs?.filter(job => new URL(job.href, 'https://avoado.si').searchParams.get('id') === (item.feedbackId ?? item.id));
       const tasks = taskLinks?.map(job => <Link key={job.id} className={styles.taskLink} href={job.href}>{t(job.title)}</Link>);
       const runStatus = item.external ? t('Noahで接続を確認')

@@ -11,6 +11,9 @@ import { readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-result-timeline.module.css';
 
+/** 受け取った仕事（ホームの活動記録）。シルバの画面のリンクと同じ行き先。 */
+const RECEIVED_HREF = '/noah?tab=activity#noah-activity';
+
 type State = 'loading' | 'ready' | 'signed-out' | 'error' | 'changed';
 
 /**
@@ -126,21 +129,21 @@ export default function NoahResultTimeline({ ownerScope, onResults }: { ownerSco
   const moreButton = remaining.length > 0 && <button className={styles.more} type="button" disabled={busy} onClick={() => void more()}>
     {t(busy ? '読み込んでいます…' : '前の成果を見る')}
   </button>;
+  const notice = !ownerScope ? null
+    : state === 'error' || moreError ? '成果を読み込めませんでした。もう一度お試しください。'
+    : state === 'changed' ? '利用者が変わりました。画面を読み直してください。'
+    : state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。'
+    : remaining.length ? '詳細を開いて内容を確認できます' : null;
   // 読み込みの間も、成果が無い時と同じ文を出す（読み終わった時に、行の高さが変わらないように）。
   if (!hasResults) return <section id="noah-results" className={`${styles.feed} ${styles.line}`} aria-labelledby="noah-results-title"
-    aria-busy={!settled} data-noah-results="line" data-noah-guide="receive">
-    <output id="noah-results-title">{t(
-      state === 'error' || moreError ? '成果を読み込めませんでした。もう一度お試しください。' :
-      state === 'changed' ? '利用者が変わりました。画面を読み直してください。' :
-      state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。' :
-      remaining.length ? '詳細を開いて内容を確認できます' : 'Agent に頼んだ仕事の成果が、ここに届きます。'
-    )}</output>
+    aria-busy={!settled} data-noah-results="line" data-noah-guide="results">
+    <output id="noah-results-title">{notice ? t(notice) : <Link href={RECEIVED_HREF}>{t('Agent に頼んだ仕事の成果が、ここに届きます')}</Link>}</output>
     {ownerScope && state === 'error' && <button type="button" onClick={() => setAttempt(n => n + 1)} aria-label={t('成果を読み直す')}><RefreshCw size={16} aria-hidden="true" /></button>}
     {moreButton}
   </section>;
-  return <section id="noah-results" className={styles.feed} aria-labelledby="noah-results-title" data-noah-results="list" data-noah-guide="receive">
+  return <section id="noah-results" className={styles.feed} aria-labelledby="noah-results-title" data-noah-results="list" data-noah-guide="results">
     <header>
-      <h2 id="noah-results-title"><History size={19} aria-hidden="true" />{t('成果のタイムライン')}</h2>
+      <h2 id="noah-results-title"><History size={19} aria-hidden="true" /><Link href={RECEIVED_HREF}>{t('成果のタイムライン')}</Link></h2>
       <Link href={NOAH_CLOUD_ACTIVITY_HREF}>{t('すべての仕事')}</Link>
       <button type="button" onClick={() => setAttempt(n => n + 1)} aria-label={t('成果を読み直す')}><RefreshCw size={16} aria-hidden="true" /></button>
     </header>

@@ -138,15 +138,15 @@ void test('時間で読み直す間は、成果を出したまま。その間に
     assert.equal(told.at(-1), null);
   }
 });
-void test('成果が 0 件・読み込みの間・つないでいない時は、同じ文の 1 行だけ。枠の見出しとリンクを出さない', async () => {
+void test('成果が 0 件・読み込みの間・つないでいない時は、同じ文の 1 行だけ。枠の見出しを出さない', async () => {
   const line = page => page.nodes().filter(node => node.props['data-noah-results'] !== undefined).map(node => node.props['data-noah-results']);
   const loading = timeline({ '/api/noah/ask': { body: { asks: [], ownerScope } } });
   const before = loading.page.text();
   assert.deepEqual(line(loading.page), ['line']);
   await loading.page.flush();
   assert.equal(loading.page.text(), before, '読み終わっても、文も高さも変わらない');
-  assert.equal(before, 'Agent に頼んだ仕事の成果が、ここに届きます。');
-  assert.equal(loading.page.find('a').length, 0);
+  assert.equal(before, 'Agent に頼んだ仕事の成果が、ここに届きます');
+  assert.deepEqual(loading.page.find('a').map(node => node.props.href), ['/noah?tab=activity#noah-activity'], '1 行を押すと、受け取った仕事へ行く');
   const guest = timeline({}, null);
   assert.equal(guest.page.text(), before);
   const full = timeline();

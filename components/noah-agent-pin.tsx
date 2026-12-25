@@ -191,9 +191,9 @@ export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summa
   return <div {...attributes}>{contents}</div>;
 }
 
-export function NoahAgentPin({ meta, actions, menu = false, instant = false, guide, ...face }: PinFaceProps & { meta?: ReactNode; actions?: ReactNode;
-  /** ホームの「場所を見る」案内が指す段（lib/noah-home-guide.ts。空白で区切る）。 */
-  guide?: string;
+export function NoahAgentPin({ meta, actions, menu = false, instant = false, guide = false, ...face }: PinFaceProps & { meta?: ReactNode; actions?: ReactNode;
+  /** ホームの「場所を見る」案内が指すカード（lib/noah-home-guide.ts）。 */
+  guide?: boolean;
   /** 保存と「その他」を、PC はマウスを乗せた時だけ絵の上に、スマホはカードの右下の「…」から出すカード（ホームの並び）。題名だけのカードも同じ。 */
   menu?: boolean;
   /** Noah の小さな Agent のカード（スマホの格子で、絵の形をそろえる）。 */
@@ -201,7 +201,7 @@ export function NoahAgentPin({ meta, actions, menu = false, instant = false, gui
   const topic = face.topic ?? noahPinTopic(face.name, face.summary ?? '');
   const shape = face.shape ?? noahPinShape(face.id);
   // 保存と「その他」を、PC はマウスを乗せた時だけ絵の上に、スマホは絵に重ねず右下の「…」から出す（本人の決定 2026-11-25「乗せた時だけ出す」）。
-  return <li data-agent-pin-id={face.id} data-topic={topic} data-shape={shape} data-noah-instant={instant ? '' : undefined} data-noah-guide={guide}>
+  return <li data-agent-pin-id={face.id} data-topic={topic} data-shape={shape} data-noah-instant={instant ? '' : undefined} data-noah-guide={guide ? 'card' : undefined}>
     <article className={styles.card} aria-label={face.name} data-plain={face.plain ? '' : undefined} data-menu={menu || face.plain ? '' : undefined}>
       <NoahAgentPinFace {...face} topic={topic} shape={shape} />
       {meta && <div className={styles.meta}>{meta}</div>}

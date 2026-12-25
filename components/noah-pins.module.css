@@ -159,7 +159,7 @@
 /* A single compact, horizontally scrollable feed navigation. */
 .feedTitle { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 /* 何をするサイトかの 1 文（R-noah-home-04）。いつも見える。 */
-.purpose { margin:0 0 8px; padding:0 4px; color:var(--noah-theme-text, #202026); font-size:15px; font-weight:600; line-height:1.5; overflow-wrap:anywhere; }
+.purpose { margin:0 0 4px; padding:0 4px; color:var(--noah-theme-text, #202026); font-size:clamp(14px, 1.2vw, 15px); font-weight:600; line-height:1.5; overflow-wrap:anywhere; }
 .timelineTools { scroll-margin-top: 80px; display:flex; align-items:stretch; position:relative; margin:0 0 16px; border-bottom:1px solid var(--noah-theme-line, #e7e1ef); }
 .timelineTabs { margin:0; padding:0; border:0; display:flex; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .timelineTabs::-webkit-scrollbar { display:none; }
