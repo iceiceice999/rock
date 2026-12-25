@@ -35,8 +35,8 @@ export const permitShape = (value: unknown): value is NoahSealPermit => {
 };
 /** 預ける時に、この端末で作る鍵。秘密の半分は取り出せない。 */
 export async function createPermitKey(): Promise<{ key: CryptoKey; signer: string }> {
-  const pair = await crypto.subtle.generateKey(ALGORITHM, false, ['sign', 'verify']);
-  return { key: pair.privateKey, signer: sealBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))) };
+  const pair = await crypto.subtle.generateKey(ALGORITHM, false, ['sign', 'verify']) as CryptoKeyPair;
+  return { key: pair.privateKey, signer: sealBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer)) };
 }
 export async function signPermit(key: CryptoKey, scope: NoahPermitScope, expiresAt: number): Promise<NoahSealPermit> {
   const permit = { nonce: crypto.randomUUID(), expiresAt };
