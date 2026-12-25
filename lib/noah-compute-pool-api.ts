@@ -1,6 +1,6 @@
 import { NoahAgentError, noahUploadId } from './noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
-import { poolAdmits, type PoolConfig } from './noah-compute-pool-config.ts';
+import { isPoolSpeed, poolAdmits, type PoolConfig, type PoolSpeed } from './noah-compute-pool-config.ts';
 import {
   POOL_DEVICE_KINDS,
   POOL_HOST_CONSENT,
@@ -51,6 +51,27 @@ function consent(input: Record<string, unknown>, version: string) {
       '第三者の参加端末での処理に明示的な同意が必要です。',
       403,
     );
+}
+/**
+ * Only public input may go to other people's devices (design 9.2): keys, signed-in sessions and
+ * a person's own material never do, at any speed. A request may state its scope and placement;
+ * anything other than `public` and `grid_allowed` is refused. Unstated means the public input
+ * the person consented to send.
+ */
+function publicOnly(input: Record<string, unknown>) {
+  if (
+    (input.dataScope !== undefined && input.dataScope !== 'public') ||
+    (input.placement !== undefined && input.placement !== 'grid_allowed')
+  )
+    throw new NoahAgentError(
+      'ほかの人の端末へ送れるのは、公開してよい入力だけです。鍵・ログインした状態・本人だけの資料は送れません。',
+      403,
+    );
+}
+function speedOf(input: Record<string, unknown>): PoolSpeed {
+  if (input.speed === undefined) return 'normal';
+  if (!isPoolSpeed(input.speed)) throw inputError();
+  return input.speed;
 }
 async function body(request: Request) {
   const reader = request.body?.getReader();
@@ -103,6 +124,8 @@ export function createComputePoolApi(deps: {
   report?: (error: unknown) => void;
   /** A prepared store (tests). By default one is made from `db` and `config`. */
   store?: ComputePoolStore | null;
+  /** Whether this signed-in person holds the Noah eSIM entitlement. Express needs it; absent = no. */
+  expressEntitled?: (user: string, now: number) => Promise<boolean>;
 }) {
   const random = deps.random ?? Math.random;
   const store =
@@ -281,6 +304,10 @@ export function createComputePoolApi(deps: {
           return respond(
             await store.revoke(owner, noahUploadId(input.deviceId), now),
           );
+        case 'estimate':
+          keys(input, ['action', 'workload', 'lots', 'dataScope', 'placement']);
+          publicOnly(input);
+          return respond(await store.estimate(input.workload, input.lots));
         case 'submit': {
           keys(input, [
             'action',
@@ -289,8 +316,28 @@ export function createComputePoolApi(deps: {
             'lots',
             'consentVersion',
             'acceptThirdParty',
+            'speed',
+            'dataScope',
+            'placement',
           ]);
           consent(input, POOL_JOB_CONSENT);
+          publicOnly(input);
+          const speed = speedOf(input);
+          if (speed !== 'normal') {
+            if (!deps.config?.expressEnabled)
+              throw new NoahAgentError('速い便は、いま受け付けていません。', 503);
+            let entitled = false;
+            try {
+              entitled = (await deps.expressEntitled?.(user, now)) === true;
+            } catch {
+              entitled = false;
+            }
+            if (!entitled)
+              throw new NoahAgentError(
+                '速い便は、Noah用eSIMの利用権がある人だけが選べます。ふつうの速さなら依頼できます。',
+                403,
+              );
+          }
           return respond(
             await store.submit(
               owner,
@@ -299,6 +346,7 @@ export function createComputePoolApi(deps: {
               input.lots,
               await delegated(user, 'run'),
               now,
+              speed,
             ),
           );
         }

@@ -16,7 +16,7 @@
 │<br>
 ◐ 2026-12-14 03:56　**鍵を使う工程は、人の端末へ出さない**　— 預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303（設計書 9.2）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L99)<br>
 │<br>
-◐ 2026-12-14 03:56　**速い便: 払う人は並列で速くなる**　— つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH\_COMPUTE\_EXPRESS（設計書 9 章、作業票 300）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L98)<br>
+● 2026-12-14 03:56　**速い便: 払う人は並列で速くなる**　— つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH\_COMPUTE\_EXPRESS（設計書 9 章、作業票 300）。　〔コードあり: `lib/noah-compute-pool-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L98)<br>
 │<br>
 ● 2026-12-14　**収益Agentの計算を共通管理画面から運用する**　— 収益Agentにみんなの計算を使い、運営者はEyeからクラウドの動作を確認して操作する。　〔コードあり: `lib/eve-revenue-pool.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L87)<br>
 │<br>
