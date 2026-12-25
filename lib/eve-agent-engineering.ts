@@ -3,6 +3,7 @@ import { parseNoahAgentManifest } from './noah-agent-upload.ts';
 import { NOAH_MODELS, isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import { TERMINAL_MODELS } from './noah-terminal-contract.mjs';
 import { selectEveBuildModel } from './eve-build-model-select.ts';
+import { engineReason } from './eve-engine-reason.ts';
 import { LEGACY_PIXEL_PROFILE } from './rockstar-device-profile.ts';
 
 const workloads = ['extract', 'classify', 'synthesize', 'plan'] as const;
@@ -59,7 +60,7 @@ export function recommendEngineeringModel(rules: EngineeringRules): EngineeringS
     workload: rules.workload, place: 'device', profile: LEGACY_PIXEL_PROFILE,
     candidates: engineeringModels.map(model => ({ id: model.id, digest: model.digest })),
   });
-  return { model: selection.model, reason: selection.reason };
+  return { model: selection.model, reason: engineReason(selection.measured ? 'measured' : 'preference', selection.measured ? selection.reason : '') };
 }
 export function buildEngineeringAgent(rules: EngineeringRules, selection = recommendEngineeringModel(rules)) {
   if (!engineeringModels.some(m => m.id === selection.model)) throw new Error('対応する文章モデルを選んでください。');

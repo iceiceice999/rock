@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { operationRunner, cliDraft } from './eve-operation.mjs';
 import { readEveExportPlan } from '../lib/eve-personal-build.ts';
+import { engineLabel, handoffStep, handoffTimeoutMs } from '../lib/eve-handoff.ts';
 import { validDesign, handoff } from './eve-mac-plan.ts';
 
 export function validGoal(data) {
@@ -56,21 +57,48 @@ export async function sendDesign(
   signal,
   confirm = allowCodex,
   request = cliDraft,
+  {
+    // Codex stays silent: the same design goes to this Mac's own model once.
+    local = () => operationRunner({ localOnly: true }, { trace: () => {} }),
+    timeoutMs = handoffTimeoutMs('code'),
+  } = {},
 ) {
   const content = handoff(design);
   if (!(await confirm(signal))) return null;
   signal.throwIfAborted();
-  const raw = await request(
-    'codex',
-    [{ role: 'user', content }],
-    {
-      type: 'object',
-      properties: { proposal: { type: 'string' }, tests: { type: 'string' } },
-      required: ['proposal', 'tests'],
-      additionalProperties: false,
-    },
+  const messages = [{ role: 'user', content }];
+  const schema = {
+    type: 'object',
+    properties: { proposal: { type: 'string' }, tests: { type: 'string' } },
+    required: ['proposal', 'tests'],
+    additionalProperties: false,
+  };
+  const { reply: raw, switched } = await handoffStep({
+    stepId: 'implementation',
     signal,
-  );
+    timeoutMs,
+    first: {
+      engine: 'codex',
+      run: (each) => request('codex', messages, schema, each),
+    },
+    async next() {
+      const runner = local();
+      return {
+        engine: (await runner.select('code', signal)).model,
+        run: async (each) =>
+          JSON.stringify(
+            (
+              await runner.inferFields(
+                messages,
+                each,
+                ['proposal', 'tests'],
+                'code',
+              )
+            ).parts,
+          ),
+      };
+    },
+  });
   signal.throwIfAborted();
   const { proposal, tests } = JSON.parse(raw);
   if (
@@ -83,7 +111,14 @@ export async function sendDesign(
     )
   )
     throw Error('incomplete');
-  return { proposal, tests };
+  return switched
+    ? {
+        proposal,
+        tests,
+        engine: engineLabel(switched.to),
+        note: switched.message,
+      }
+    : { proposal, tests };
 }
 
 export function eveMacServer(
@@ -151,7 +186,8 @@ export function eveMacServer(
     res.on('close', () => cancel.abort());
     const signal = AbortSignal.any([
       cancel.signal,
-      AbortSignal.timeout(check ? 15000 : 190000),
+      // Sending waits for the owner's click, then Codex, then this Mac's model.
+      AbortSignal.timeout(check ? 15000 : transfer ? 290000 : 190000),
     ]);
     let model;
     if (!check) busy = true;
@@ -178,7 +214,7 @@ export function eveMacServer(
       if (!res.destroyed)
         json(503, {
           error: transfer
-            ? 'Codexの回答を確認できません。再送していません。ログインと利用状況を確認してください。'
+            ? 'Codexの回答を確認できません。Codexには再送していません。ログインと利用状況を確認してください。'
             : !model
               ? 'Ollamaを起動し、端末モデルの準備を確認してください。'
               : '設計書を完成できませんでした。目的を短くしてもう一度お試しください。',
