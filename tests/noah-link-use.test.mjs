@@ -226,7 +226,9 @@ void test('記録が止まっていても、例外を外へ出さない。数だ
 });
 
 void test('応答を待たせない: waitUntil がある時は、数え終わる前に戻る', async () => {
-  let work, release;
+  /** @type {Promise<unknown> | undefined} */
+  let work;
+  let release;
   const held = new Promise(resolve => { release = resolve; });
   const f = useFixture({ waitUntil: value => { work = value; }, readPage: async () => { await held; return null; } });
   await f.send();
@@ -253,7 +255,7 @@ void test('残す物: 使った人の番号・IP・Cookie・依頼の文・依�
   const columns = f.sqlite.prepare('PRAGMA table_info(noah_link_page_uses)').all().map(column => column.name);
   assert.deepEqual(columns, ['use_hash', 'day']);
   const tables = f.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name);
-  const everything = tables.map(name => JSON.stringify(f.sqlite.prepare(`SELECT * FROM "${name}"`).all())).join('\n');
+  const everything = tables.map(name => JSON.stringify(f.sqlite.prepare(`SELECT * FROM "${String(name)}"`).all())).join('\n');
   assert.ok(everything.includes('used:agent-1'));
   for (const secret of [USER, await sha256Hex(USER), OWNER, '203.0.113.9', 'session=secret', 'Mozilla', 'private prompt', 'request-1', 'a_b_c']) assert.ok(!everything.includes(secret), secret);
 });
