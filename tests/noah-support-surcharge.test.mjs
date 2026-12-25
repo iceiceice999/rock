@@ -285,7 +285,7 @@ void test('paid from the receiving balance only: no surcharge row; part balance:
   await assertAudit(g);
 });
 
-void test('several creators and a usage line in one statement: no creator gets less than the support, other lines keep their split', async (t) => {
+void test('several creators and a usage line in one statement: no creator gets less than the support, and in this mix the usage line carries the same fee as without the marks', async (t) => {
   const makers = { [AGENT]: CREATOR, 'tool-agent-2': 'creator-2' };
   const f = supportFixture(t, { makers });
   await f.ready(FAN, 3_000);
@@ -303,7 +303,7 @@ void test('several creators and a usage line in one statement: no creator gets l
   assert.deepEqual(f.feeLines().map(line => line.amount_minor), [1, 1]);
   assert.deepEqual([balances[`person:${CREATOR}`], balances['person:creator-2']], [26, 2]);
   for (const line of f.lines("json_extract(detail, '$.surcharge') = 1")) assert.equal(f.moved('sale', line.id), line.amount_minor);
-  // 使った分の行の分け方は、上乗せの印が無い時の計算と同じ。
+  // この組み合わせでは、使った分の行の実費は、上乗せの印が無い時の計算と同じ（ほかの組み合わせでは、端数で 1 円か 2 円動く事がある）。
   const rows = f.lines("state='paid'");
   const plain = akiraSplit({
     lines: rows.map(line => ({ id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id, takeBps: line.take_bps, pspBearer: line.psp_bearer })),

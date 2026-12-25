@@ -209,7 +209,9 @@ export type AkiraSplitLine = {
   pspBearer: AkiraPspBearer;
   /**
    * 応援の上乗せの印（W-noah-fees-5）。base は、決済の実費の上乗せを選んだ応援の行。fee は、その上乗せの行。
-   * 印の無い行の分け方は、今までと同じ。印のある行の分け方は、下の akiraSurchargeParts。
+   * 上乗せの行（fee）が無い明細の分け方は、印が無い時と同じ。
+   * 上乗せの行がある明細では、印の無い行も、カードの分は動かないが、決済の実費が、印が無い時の分け方から 1 円か 2 円動く事がある（合計で −1〜+2 円。
+   * 受け取り残高と一部だけ相殺した明細では、行の額の 0.033% までの、額に比例したずれも出る）。分け方は、下の akiraSurchargeParts。
    */
   surcharge?: 'base' | 'fee';
 };
