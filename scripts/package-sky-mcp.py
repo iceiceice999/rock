@@ -12,6 +12,8 @@ sources = [
     root / 'toolkits/fashion-brand-ops',
     # Device-repair agents run as Sky Tool SDK local tools beside the connector.
     root / 'toolkits/noah-print-queue',
+    # The letting-go agent (手放す物を見分ける) also runs as a local tool beside the connector.
+    root / 'toolkits/noah-letting-go',
     root / 'toolkits/sky-tool-sdk',
 ]
 

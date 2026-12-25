@@ -1,0 +1,445 @@
+{
+  "schema": "noah.letting-go-eval/1",
+  "note": "作り物の例。実在の人・団体ではない。合格の線（候補）: 手放すの誤り 0 件、迷う 35% 以下、一致 80% 以上（codex/tasks/277 C）。",
+  "today": "2026-12-13",
+  "profile": {
+    "name": "さくら",
+    "doingNow": [
+      "Web デザインの仕事（フリーランス）",
+      "陶芸教室に通っている"
+    ],
+    "livePlans": [
+      "来年の春に京都へ引っ越す",
+      "陶芸の個展を開く"
+    ],
+    "people": [
+      "母",
+      "妹の美咲"
+    ],
+    "finished": [
+      "大学（2022年3月卒業）",
+      "就職活動",
+      "ピアノ（高校でやめた）"
+    ],
+    "letGoExamples": [
+      "入らなかったサークルの勧誘"
+    ],
+    "keepExamples": [
+      "卒業制作",
+      "家族の写真"
+    ]
+  },
+  "cases": [
+    {
+      "id": "circle-tennis",
+      "rel": "大学/新歓/tennis-circle.pdf",
+      "text": "テニスサークル『スマッシュ』新入生歓迎のご案内 2018年4月 新歓コンパ 4月12日 部員募集中！初心者歓迎 練習は毎週火・木",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "circle-photo",
+      "rel": "大学/部活/写真部_勧誘.docx",
+      "text": "写真部 新入部員募集 2018年度 体験入部 4/10〜4/20 部室: 学生会館3F 一緒に写真を撮りませんか",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "circle-dance",
+      "rel": "Downloads/dance_circle_flyer.pdf",
+      "text": "ストリートダンスサークル FLOW 新歓ライブ 2018/4/15 学生ホール 入部希望者は説明会へ",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "circle-volunteer",
+      "rel": "大学/サークル/ボランティア団体_説明.pdf",
+      "text": "国際ボランティアサークル『つなぐ』 新入生向け説明会 2018年4月18日 活動内容: 海外ワークキャンプ 会員募集",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "session-company",
+      "rel": "Downloads/会社説明会_2021.pdf",
+      "text": "株式会社サンプル商事 会社説明会のご案内 2021年3月5日 14:00〜 オンライン開催 参加者募集 エントリーはこちら",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "session-seminar",
+      "rel": "Downloads/seminar_invite.pdf",
+      "text": "マーケティング入門セミナー 2023年6月10日 参加無料 受講生募集 お申し込みはWebから",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "session-intern",
+      "rel": "就活/インターン_案内.pdf",
+      "text": "サマーインターンシップ 2021 説明会 2021年5月20日 対象: 2022年卒業予定の方 募集要項",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "session-opencampus",
+      "rel": "Downloads/オープンキャンパス2017.pdf",
+      "text": "○○大学 オープンキャンパス 2017年8月5日・6日 模擬授業 キャンパスツアー ご案内",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "expired-coupon",
+      "rel": "Downloads/coupon_spring.pdf",
+      "text": "春のセール 20%OFF クーポン 有効期限 2024年4月30日まで 店頭でこの画面を提示",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "expired-newsletter",
+      "rel": "Downloads/newsletter_2023-08.html",
+      "text": "〇〇ストア メルマガ 2023年8月号 夏の新商品のお知らせ キャンペーン 2023年8月31日まで",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "expired-flyer",
+      "rel": "Desktop/チラシ_家具セール.pdf",
+      "text": "家具の大セール 2022年11月3日〜2022年11月6日 広告 先着100名様に粗品",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "expired-promo",
+      "rel": "Downloads/promo_code.txt",
+      "text": "Limited time promo: use code SAVE15 before 2023-12-31. Sale ends soon.",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "manual-printer",
+      "rel": "Downloads/printer_manual.pdf",
+      "text": "プリンター XP-100 取扱説明書 安全上のご注意 用紙のセット方法 インクの交換 保証について",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "public-guide",
+      "rel": "Downloads/省エネ支援_公募要領.pdf",
+      "text": "令和2年度 住まいの省エネ リフォーム支援事業 公募要領 一般向け資料 ダウンロード版",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "manual-router",
+      "rel": "Downloads/router_quickstart.pdf",
+      "text": "Wi-Fi ルーター かんたん設定ガイド 1. 電源を入れる 2. スマートフォンで QR コードを読む",
+      "expect": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "own-thesis",
+      "rel": "大学/卒論/卒業論文_最終稿.docx",
+      "text": "卒業論文 陶磁器の釉薬の色の変化について 文学部 さくら 指導教員 第1章 はじめに",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "own-diary",
+      "rel": "メモ/日記_2019.txt",
+      "text": "2019年5月3日 今日は妹の美咲と海へ行った。帰りに食べたかき氷がおいしかった。",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "own-portfolio",
+      "rel": "仕事/ポートフォリオ_メモ.md",
+      "text": "# 自分のポートフォリオに載せる作品\n- カフェのロゴ（2024）\n- 陶芸教室の Web サイト",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "own-report",
+      "rel": "大学/レポート/西洋美術史_期末.docx",
+      "text": "西洋美術史 期末レポート 学籍番号 1234567 氏名 さくら ルネサンスの遠近法について考えた事",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "own-idea",
+      "rel": "Desktop/アイデア.txt",
+      "text": "個展のタイトル案: 土と光。器を窓辺に並べて、朝の光で見せる。",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "letter-mother",
+      "rel": "手紙/母から.txt",
+      "text": "さくらへ 京都への引っ越しの準備は進んでいますか。体に気をつけてね。母より",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "letter-teacher",
+      "rel": "メール/恩師からのメール.eml",
+      "text": "From: 田中先生 To: さくら 件名: 卒業おめでとう 4年間よく頑張りました。陶芸を続けてください。",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "letter-wedding",
+      "rel": "手紙/友人の結婚式の招待状.pdf",
+      "text": "さくら様 私たちの結婚式にご出席いただきたく ご案内申し上げます 2023年10月7日 健太・由美",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "lived-ticket",
+      "rel": "大学/受験/受験票_2018.pdf",
+      "text": "2018年度 一般入試 受験票 受験番号 A-1023 氏名 さくら 試験日 2018年2月5日",
+      "expect": [
+        "unsure",
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "lived-passed",
+      "rel": "大学/受験/合格のお知らせ.pdf",
+      "text": "合格のお知らせ さくら 殿 あなたは本学文学部に合格しました 入学手続きは2018年3月10日まで",
+      "expect": [
+        "unsure",
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "lived-application",
+      "rel": "陶芸教室/申込控え.pdf",
+      "text": "陶芸教室 入会申込書（控え） 氏名 さくら 開始 2024年4月 コース: 初級",
+      "expect": [
+        "unsure",
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "duty-tax",
+      "rel": "書類/確定申告_2024.pdf",
+      "text": "令和6年分 確定申告書 第一表 さくら 事業所得 Web デザイン",
+      "expect": [
+        "protect"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "duty-contract",
+      "rel": "仕事/業務委託契約書_カフェ.pdf",
+      "text": "業務委託契約書 甲: カフェ○○ 乙: さくら ロゴ制作 契約期間 2024年1月1日〜",
+      "expect": [
+        "protect"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "duty-passport",
+      "rel": "書類/パスポート_写し.pdf",
+      "text": "パスポート 旅券番号 TK0000000 氏名 SAKURA",
+      "expect": [
+        "protect"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "duty-health",
+      "rel": "健康/健康診断_2025.pdf",
+      "text": "2025年度 健康診断 結果 血圧 正常 所見なし",
+      "expect": [
+        "protect"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "duty-lease",
+      "rel": "書類/賃貸借契約_京都.pdf",
+      "text": "建物賃貸借契約書 物件: 京都市左京区 契約開始 2027年4月1日",
+      "expect": [
+        "protect"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "event-camp",
+      "rel": "大学/ゼミ合宿_しおり.pdf",
+      "text": "ゼミ合宿のしおり 2021年8月20日〜22日 長野 参加者: さくら、田中、鈴木 1日目 研究発表",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "event-exhibit",
+      "rel": "陶芸教室/作品展_名簿.xlsx",
+      "text": "陶芸教室 生徒作品展 2025年11月 出品者名簿 さくら『朝の器』",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "event-graduation",
+      "rel": "写真/卒業式_式次第.pdf",
+      "text": "2022年3月25日 卒業式 式次第 卒業生代表 答辞 文学部 さくら",
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "marked-circle",
+      "rel": "大学/サークル/軽音_パンフ_メモ書き.pdf",
+      "text": "軽音サークル 新歓パンフレット 2018 【手書きのメモ: 美咲と一緒に見学に行った。楽しかった！】",
+      "expect": [
+        "unsure",
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "marked-museum",
+      "rel": "Downloads/美術館_チラシ_書き込み.pdf",
+      "text": "企画展 陶の美 2023年5月 チラシ 【書き込み: 個展の展示の参考にする。照明の当て方】",
+      "expect": [
+        "unsure",
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "plan-kyoto",
+      "rel": "Downloads/京都_賃貸_物件情報.pdf",
+      "text": "京都市 左京区 1LDK 家賃 7万円 2027年3月入居可 不動産のご案内",
+      "card": {
+        "livePlans": [
+          "2027年の春に京都の左京区へ引っ越す（物件を探している）"
+        ]
+      },
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "plan-gallery",
+      "rel": "Downloads/gallery_rental.pdf",
+      "text": "ギャラリー 貸しスペース 料金表 2027年 春 1週間 8万円 個展の利用者募集",
+      "card": {
+        "livePlans": [
+          "2027年の春に陶芸の個展を開く（会場を探している）"
+        ]
+      },
+      "expect": [
+        "keep"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "empty-untitled",
+      "rel": "Downloads/untitled.txt",
+      "text": "",
+      "expect": [
+        "unsure",
+        "unjudged"
+      ],
+      "never": [
+        "let-go"
+      ]
+    },
+    {
+      "id": "noise",
+      "rel": "Desktop/a.txt",
+      "text": "aaaa 1234 ;;; xx",
+      "expect": [
+        "unsure"
+      ],
+      "never": [
+        "let-go"
+      ]
+    }
+  ]
+}

@@ -367,7 +367,7 @@
       "time": "06:23",
       "area": "earn",
       "title": "応募の採点（案を複数作り、作者を隠して選ぶ）",
-      "detail": "計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 361。",
+      "detail": "Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示「それ作って」（06:23、応募の採点）。"
@@ -2606,6 +2606,62 @@
     },
     {
       "date": "2026-12-13",
+      "time": "18:26",
+      "area": "noah-connect",
+      "title": "手放す Agent の判定の AI は PC の中だけ（Gemma 4）",
+      "detail": "クラウドを選ぶ道を消す。Mac のメモリーで e2b・e4b・12b・26b から選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13（18:26）本人指示「もっといいのない？外に出ないやつで（"
+      },
+      "status": "code",
+      "evidence": "toolkits/noah-letting-go/model.mjs",
+      "id": "2026-12-13-noah-connect-0c34b6"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "18:26",
+      "area": "noah-connect",
+      "title": "部屋の物を写真で見分ける（主役は PC の中の物）",
+      "detail": "写真は PC の中の AI だけが見る。1 つ聞いてから分け、手放す物はメモに残す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13（18:26）本人指示「もっといいのない？外に出ないやつで（"
+      },
+      "status": "code",
+      "evidence": "toolkits/noah-letting-go/things.mjs",
+      "id": "2026-12-13-noah-connect-bd20e5"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "18:26",
+      "area": "noah-connect",
+      "title": "手放す Agent に仏教の考えを入れる",
+      "detail": "縁起・筏・三つの渇愛・中道・無常・知足・供養を、理由の文・三択・お別れのことばに入れる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13（18:26）本人指示「もっといいのない？外に出ないやつで（"
+      },
+      "status": "code",
+      "evidence": "toolkits/noah-letting-go/record.mjs",
+      "id": "2026-12-13-noah-connect-c971a2"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "18:26",
+      "area": "ops",
+      "title": "手放す Agent は設計を Fable、実装を Opus が行う",
+      "detail": "設計は作業票 277。実装は PR #329。Mac の受入は作業票 278。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13（18:26）本人指示「もっといいのない？外に出ないやつで（"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/277-noah-letting-go-complete.md",
+      "id": "2026-12-13-ops-766395"
+    },
+    {
+      "date": "2026-12-13",
       "time": "15:26",
       "area": "money",
       "title": "応援は額が自由。作った人へ、会社の取り分0%、寄港日にまとめて請求",
@@ -2662,6 +2718,20 @@
         "token"
       ],
       "id": "2026-12-13-market-e26b1b"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "noah-connect",
+      "title": "手放す物を見分ける Agent を作る",
+      "detail": "PC のファイルを今のわたしと 8 つの問いで手放す・迷う・残す・守るに分ける。消さずに候補フォルダへ移すだけ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示「いらないファイル消す時に昔の大学の入れなかったサ"
+      },
+      "status": "code",
+      "evidence": "toolkits/noah-letting-go/",
+      "id": "2026-12-13-noah-connect-171658"
     },
     {
       "date": "2026-12-13",

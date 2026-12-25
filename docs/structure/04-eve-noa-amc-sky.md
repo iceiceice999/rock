@@ -746,6 +746,8 @@ Noahの共通画面から左サイドバーを外し、本文を1列で表示す
 
 2026-12-04 機器を直す Agent の最初の段として、印刷キューの復旧を `toolkits/noah-print-queue/`（本人の PC の Sky Tool SDK の Tool）に置く。Noah の詳細（`/noah/tools/noah-print-queue-recovery`）から Sky MCP 接続の一回券で、診断 → 本人の承認で再開と受付 → 読み戻しと試し印刷まで通す。仕事を消すのは確認の文の後だけ。上の模擬の説明器とは別の Agent で、Linux の本物の CUPS で受入した。[設計と受入](../services/noah-device-repair.md)
 
+2026-12-13 手放す物を見分ける Agent を `toolkits/noah-letting-go/`（本人の PC の Sky Tool SDK の Tool）に置く。Noah の詳細（`/noah/tools/noah-letting-go`）から Sky MCP 接続の一回券で、「今のわたし」のカード → 選んだフォルダの見分け（裏で動き、進み具合を読む）→ 本人が選んで承認した「手放す」だけを `_手放す候補` へ移す → いつでも元に戻す、まで通す。消さない。判定の既定のモデルは本人の PC の Ollama で、中身は外へ出さない。考え方の正本は [letting-go-philosophy.md](../noah/letting-go-philosophy.md)、設計は [noah-letting-go.md](../services/noah-letting-go.md)。 同日の版 1.1（作業票 277）で、判定の AI を本人の PC の Ollama（Gemma 4。メモリーで選ぶ）だけにし、クラウドを選ぶ道を製品から消した。結果は 1 件ずつ出し、迷う物は本人が決め、決めた事は次の判定の手本になる。
+
 2026-11-27 仕事の資料と検品: Noahの保存画面と既存クラウド依頼画面から、選んだ資料・固定条件だけを本人のWorkに保存する。元の成果を保持して修正し、本人確認後の文を次の資料へ渡す。未確認事項と機械的な条件照合を表示し、実行・送信・Jevの許可は既存ゲートへ戻す。別チャットのEve組み合わせ実行・参加端末・月額契約と担当を分ける。受入範囲と残件は[task143](../../codex/tasks/143-noah-work-materials.md)。
 
 2026-12-18 [スマホで計算する体験版](../../toolkits/noah-compute-trial/README.md) は配布したファイルだけで動く。Eve の表整理と、募集の類似判定を端末内で試せる。登録と計算の共有は既存の画面で別に行う。
