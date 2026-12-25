@@ -555,6 +555,23 @@
       "date": "2026-12-25",
       "time": null,
       "area": "earn",
+      "title": "登録用のChrome拡張をココナラで使う",
+      "detail": "保存済み情報で個人出品者の初回登録を進める。本人確認は本人に戻す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（登録拡張"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/157-noah-autofill-everywhere.md",
+      "also": [
+        "noah-connect"
+      ],
+      "id": "2026-12-25-earn-c07295"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "earn",
       "title": "お年寄りの小さい試しは、お礼のお金を渡さない形で準備する",
       "detail": "仮の決め。渡すと決められるのは本人だけ。同意の文と説明の紙は、お礼のお金が無い形。",
       "source": {
