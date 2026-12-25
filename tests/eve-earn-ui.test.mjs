@@ -567,13 +567,13 @@ await test('「また始める」を受け付けた直後に様子を読めな�
   const reads = (world) => world.ui.calls.filter((call) => call.url.startsWith('/api/eve/earn')).length;
   const halted = { state: 'paused', reason: 'owner', target: 'digital:ebook:note', begun: false, stops: [], revision: 9 };
   // how は、読めない形。口が誤りを返す時と、選び出しだけを返す時（運転の様子を読めない）。same は、届いたかが分からない押しの、2 回目の答え。
-  const start = async (how, result = 'resumed') => {
-    const made = earnWorld({ earn: halted, reply: () => { world.earn = world.aim(halted.target, { revision: 10 }); if (how === '誤り') world.down = true; else cut = true; return result; } }), { world, page } = made;
+  const start = async (how, result = 'resumed', more = {}) => {
+    const made = earnWorld({ ...more, earn: halted, reply: () => { world.earn = world.aim(halted.target, { revision: 10 }); if (how === '誤り') world.down = true; else cut = true; return result; } }), { world, page } = made;
     let cut = false, now = halted;
     Object.defineProperty(world, 'earn', { configurable: true, get() { if (cut) throw Error('D1'); return now; }, set(value) { now = value; } });
     await page.flush();
-    assert.match(page.text(), /あなたが止めています。/u);
-    await page.click('また始める');
+    assert.match(page.text(), more.locale ? /Start again/u : /あなたが止めています。/u);
+    await page.click(more.locale ? 'Start again' : 'また始める');
     return { ...made, mend: () => { cut = false; world.down = false; } };
   };
   for (const how of ['誤り', '選び出しだけ']) for (const result of ['resumed', 'same']) {
@@ -590,6 +590,16 @@ await test('「また始める」を受け付けた直後に様子を読めな�
   const dead = await start('選び出しだけ'), before = reads(dead);
   await dead.page.tick(3 * 3_600_000);
   assert.equal(reads(dead) - before, 6);
+  // 6 回とも読めなかった時は、開き直すと分かる 1 行を足す（まだ読み直している間は、出さない）。
+  const blind = (page) => page.nodes().filter((node) => node.props['data-eve-earn-blind'] !== undefined).map((node) => page.text(node));
+  assert.deepEqual(blind(dead.page), ['今の様子を読めませんでした。ページを開き直してください。']);
+  assert.match(dead.page.text(), /受け付けました。/u);
+  const waiting = await start('誤り'); await waiting.page.tick(25_000); assert.deepEqual(blind(waiting.page), []);
+  await waiting.page.tick(5_000); assert.equal(blind(waiting.page).length, 1);
+  const { NOAH_EARN_MESSAGES } = await import('../lib/noah-i18n-earn.ts');
+  const told = NOAH_EARN_MESSAGES['今の様子を読めませんでした。ページを開き直してください。'];
+  assert.equal(told.length, 5); for (const text of told) assert.doesNotMatch(text, /[ぁ-んァ-ヶ]/u);
+  const english = await start('誤り', 'resumed', { locale: 'en' }); await english.page.tick(60_000); assert.deepEqual(blind(english.page), [told[0]]);
   assert.doesNotMatch(dead.page.text(), /あなたが止めています。/u);
   assert.equal(dead.world.posts.length, 1);
   // 受け付けた後に、本人がほかの画面で止めていた時は、読めた所で、その様子を出す（押す所も、また出る）。
@@ -598,6 +608,13 @@ await test('「また始める」を受け付けた直後に様子を読めな�
   await again.page.tick(5_000);
   assert.match(again.page.text(), /あなたが止めています。/u);
   assert.equal(again.page.find('button', 'また始める').length, 1);
+  // 受け付けた後に、1 問に答えて選び出しを読み直した時は、その新しい様子を、次の読み直しを待たずに出す。
+  const picked = await start('選び出しだけ', 'resumed', { person: emptyNoahProfile() });
+  picked.mend(); picked.world.earn = { ...halted, revision: 11 };
+  await picked.page.tick(1_000);
+  const [choice] = picked.page.nodes(picked.page.find('fieldset')[0]).filter((node) => node.type === 'button');
+  choice.props.onClick(); await picked.page.flush();
+  assert.match(picked.page.text(), /あなたが止めています。/u);
 });
 
 await test('ブラウザだけの本人の、1 日の上限に当たった時は、戻る時刻（日本時間の 9 時）を言う。「もう一度始める」で送れる', async () => {
