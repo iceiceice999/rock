@@ -5,6 +5,7 @@ import { compileEve } from '../lib/eve-language.ts';
 import { parseEveJson } from '../lib/eve-language-run.ts';
 import { inventory } from './eve-operation.mjs';
 import { chooseOperationModel } from '../lib/eve-operation-model.ts';
+import { engineReason } from '../lib/eve-engine-reason.ts';
 import { eveShelfCurrent } from '../lib/eve-shelf-current.ts';
 import { localModel } from './noah-isolated-runtime.mjs';
 
@@ -34,7 +35,7 @@ export async function selectEngine(operation, id = 'auto', options = {}) {
       try {
         const candidate = chooseOperationModel(operation,policy,{ ...live,installed:small },records);
         return {operation,model:candidate.model,digest:candidate.digest,basis:'preference',
-          reason:'工程の比較記録がないため、出力上限2048トークンで設計・提案に使える小型版を優先'};
+          reason:engineReason('preference','出力上限2048トークンで設計・提案に使える小型版を優先')};
       } catch { /* Not eligible in the current shelf. Keep the original selection. */ }
     }
   }
