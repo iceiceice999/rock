@@ -1387,5 +1387,9 @@ void test('fees-2: a held invoice is not counted as unpaid after its due date; a
   assert.equal(linuxAccess(tool, late).reason, 'payment_required');
   // 後から 0% の分の集金の道ができても、印が残っている間は、集金しない（運営が 1 つずつ解く）。
   requireLinuxStripeCollectable(tool.invoices[0]);
+  // 精算の欄が無い請求書は、保留に数えず、集金もしない。
+  const { allocations: _removed, ...broken } = tool.invoices[0];
+  assert.equal(linuxInvoiceHeld(broken), false);
+  assert.throws(() => requireLinuxStripeCollectable(broken), (error) => error.status === 409);
   assert.throws(() => requireLinuxStripeCollectable({ ...tool.invoices[0], collectionHold: 'zero_take' }), (error) => error.status === 409);
 });

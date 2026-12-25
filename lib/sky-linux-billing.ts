@@ -68,6 +68,8 @@ export const LINUX_PAYOUT_RUN_INVOICES = 2_000;
  * 仕事を受ける時に断る（lib/sky-linux-service.ts）ので、ここに来るのは、断る前に受けた仕事の請求書だけ。
  */
 export function requireLinuxStripeCollectable(i: Pick<LinuxInvoice, 'collectionHold' | 'allocations'>) {
+  if (!Array.isArray(i.allocations))
+    throw new LinuxServiceError('請求書の精算を確かめられません。', 409);
   if (linuxInvoiceHeld(i))
     throw new LinuxServiceError(
       'この請求書には、利用者が作ったAgentの利用料があります。会社の手数料は0%で、決済の会社の実費は受け取る側が持つ決まりのため、この決済（Stripe）では集金できません。請求を保留しています。',

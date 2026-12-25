@@ -147,7 +147,11 @@ export function linuxTransferMinor(a: Pick<LinuxAllocation, 'payableMinor' | 'ze
 }
 /** 集金を保留している請求書か。印のある物と、会社の取り分が 0% の分がある物（R-noah-fees-01・R-noah-payments-03、W-noah-fees-2 の条件 2）。 */
 export function linuxInvoiceHeld(i: Pick<LinuxInvoice, 'collectionHold' | 'allocations'>) {
-  return i.collectionHold !== undefined || i.allocations.some((a) => (a.zeroTakeMinor ?? 0) !== 0);
+  // 精算の欄が無い（壊れた・古い）請求書は、保留とは言えない。未払いの判定では、今までどおり未払いに数える。
+  return (
+    i.collectionHold !== undefined ||
+    (Array.isArray(i.allocations) && i.allocations.some((a) => (a.zeroTakeMinor ?? 0) !== 0))
+  );
 }
 /** 決済の会社が、同じ冪等キーの頼みを同じ 1 つと見る時間（24 時間）。これより古い頼みは、前のキーでは送らない。 */
 export const LINUX_TRANSFER_KEY_LIFE_MS = 24 * 3_600_000;
