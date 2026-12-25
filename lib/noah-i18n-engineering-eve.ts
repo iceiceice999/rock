@@ -356,4 +356,6 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "この道で消えた人が {count} 人います。先に試しますか": ["This route solved the problem for {count} people. Try it first?", "已有 {count} 人用这个方法解决了问题。要先试试吗？", "이 방법으로 문제가 해결된 사람이 {count}명 있습니다. 먼저 써 볼까요?", "Personas que resolvieron el problema así: {count}. ¿Quieres probarlo primero?", "عدد من حُلّت مشكلتهم بهذه الطريقة: {count}. هل تريد تجربتها أولًا؟"],
   "先に試す": ["Try it first", "先试试", "먼저 써 보기", "Probar primero", "جرّبها أولًا"],
   "押さなければ、そのまま作れます。": ["If you don’t press it, building continues as usual.", "不点击的话，会照常创建。", "누르지 않으면 그대로 만들 수 있습니다.", "Si no lo pulsas, la creación sigue como siempre.", "إن لم تضغط، يستمر الإنشاء كالمعتاد."],
+  // 1 回押しで作る間に、上の知らせが出ている時（components/eve-one-tap-progress.tsx）
+  "このまま待てば、作り終わります。上の「先に試す」は、押さなくてもかまいません。": ["Just wait and building will finish. You don’t have to press “Try it first” above.", "只需等待，就会创建完成。上方的“先试试”可以不点。", "기다리면 만들기가 끝납니다. 위의 ‘먼저 써 보기’는 누르지 않아도 됩니다.", "Solo espera y se terminará de crear. No hace falta pulsar «Probar primero», arriba.", "انتظر فقط وسيكتمل الإنشاء. لا يلزم الضغط على «جرّبها أولًا» في الأعلى."],
 } as const;

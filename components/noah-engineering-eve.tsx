@@ -663,7 +663,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!plan) return setTap({ done: 1, state: 'ask', remakes });
     tapWork.current = { designId: id, plan };
     // 消えた道の知らせを、作り始める前に出す。長くて 2 秒で、押されなければそのまま作る。
-    await painAdvice.ask(current.current!.messages, id);
+    // 待つ間も、送信中と同じ鍵を掛ける。空けておくと、「下書きに保存」などの 1 押しが sending を取り、続きの作る所が止まる。
+    sending.current = true; setBusy(true);
+    try { await painAdvice.ask(current.current!.messages, id); }
+    finally { sending.current = false; if (mounted.current) setBusy(false); }
     await tapBuild(remakes);
   }
   async function tapBuild(remakes: number) {
@@ -1159,7 +1162,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {message.id === earnPhrase && <EveEarnInChat />}
       </article>)}
     </div>
-    {tap && <EveOneTapProgress view={tap} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
+    {tap && <EveOneTapProgress view={tap} advice={!!latest && !!painAdvice.routeFor(latest.id)} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
     {busy && !tap && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
