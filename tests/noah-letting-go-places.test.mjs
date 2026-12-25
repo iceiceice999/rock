@@ -12,9 +12,10 @@ import { DRIVE_LOST, DRIVE_TRIES, driveOwners, isGoogleDrivePath } from '../tool
 import { lookOver, publicItem } from '../toolkits/noah-letting-go/judge.mjs';
 import { moveToCandidates } from '../toolkits/noah-letting-go/move.mjs';
 import { PLACES, allowedFolder, checkFolders, placeKind, usualPlaces } from '../toolkits/noah-letting-go/places.mjs';
-import { CATEGORIES } from '../toolkits/noah-letting-go/record.mjs';
+import { CANDIDATE_DIR, CATEGORIES } from '../toolkits/noah-letting-go/record.mjs';
 import { DEFAULT_LIMITS, walkRoots } from '../toolkits/noah-letting-go/scan.mjs';
 import { NOW, byName } from './noah-letting-go-fixtures.mjs';
+import { fakeGoogle } from './noah-letting-go-google-fake.mjs';
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -54,25 +55,6 @@ function flyerModel() {
     return JSON.stringify({ what: 'テニスサークルの新歓のチラシ', evidence: 'テニスサークル 新歓', q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', question: '' });
   };
   return client;
-}
-
-/** A fake Google: the id is the file's name, and `facts(id)` is the answer. */
-async function fakeGoogle(state, facts) {
-  await mkdir(state, { recursive: true });
-  await writeFile(join(state, 'google-drive.json'), JSON.stringify({ accessToken: 'fake-permission' }), { mode: 0o600 });
-  const requests = [];
-  const waits = [];
-  const owners = driveOwners({
-    dir: state,
-    exec: async (_command, args) => ({ stdout: `id-0000000000-${args.at(-1).split('/').pop().replace(/\W/g, '_')}\n` }),
-    fetchImpl: async (url, init) => {
-      requests.push({ url: new URL(typeof url === 'string' ? url : url.href), method: init?.method ?? 'GET', body: init?.body ?? null });
-      const answer = facts(requests.at(-1).url.pathname.split('/').pop());
-      return new Response(JSON.stringify(answer.body ?? answer), { status: answer.status ?? 200 });
-    },
-    sleep: async (ms) => void waits.push(ms),
-  });
-  return { owners, requests, waits };
 }
 
 const look = (roots, state, more = {}) => lookOver({ roots, client: flyerModel(), dir: state, now: NOW, platform: 'linux', ...more });
@@ -151,13 +133,14 @@ void test('Google Drive: shared and other people\'s files are listed, never open
   const { home, state } = await newHome(t);
   const root = join(home, DRIVE);
   for (const name of ['mine.txt', 'shared.txt', 'others.txt', 'team.txt', 'strange.txt']) await put(join(root, name));
-  const google = await fakeGoogle(state, (id) => {
+  const google = await fakeGoogle(state, { facts: (id) => {
     if (id.includes('mine')) return { ownedByMe: true, shared: false };
     if (id.includes('shared')) return { ownedByMe: true, shared: true };
     if (id.includes('others')) return { ownedByMe: false, shared: true };
     if (id.includes('team')) return { driveId: 'drive-1' };
     return { status: 404, body: {} };
-  });
+  } });
+  await mkdir(join(root, CANDIDATE_DIR));
   const opened = [];
   const deps = { driveOwners: google.owners, readExcerpt: async (path) => (opened.push(path.split('/').pop()), { kind: 'text', text: FLYER, readable: true, method: 'head' }) };
   const report = await look([root], state, { deps });
@@ -170,13 +153,18 @@ void test('Google Drive: shared and other people\'s files are listed, never open
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: report.items.map((item) => item.id), dir: state, now: NOW, owners: google.owners });
   assert.deepEqual(moved.moved.map((entry) => entry.from), [join(root, 'mine.txt')]);
   for (const name of ['shared.txt', 'others.txt', 'team.txt', 'strange.txt']) assert.ok((await stat(join(root, name))).isFile(), name);
-  // Only Google's reading address was asked, with the id alone.
+  // Google was asked by the id alone: to read the facts, and once to change the parent of the one file that moved.
   for (const { url, method, body } of google.requests) {
     assert.equal(url.origin, 'https://www.googleapis.com');
     assert.match(url.pathname, /^\/drive\/v3\/files\/[\w-]+$/);
-    assert.deepEqual([method, body], ['GET', null]);
-    assert.equal(url.search, '?fields=ownedByMe,shared,driveId&supportsAllDrives=true');
+    assert.equal(body, null);
+    if (method === 'GET') assert.equal(url.search, '?fields=ownedByMe,shared,driveId,parents,trashed&supportsAllDrives=true');
   }
+  const changes = google.writes();
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].method, 'PATCH');
+  assert.match(changes[0].url.pathname, /-mine_txt$/);
+  assert.match(changes[0].url.search, /^\?addParents=[\w-]+&removeParents=[\w-]+&fields=id$/);
 });
 
 void test('Google Drive without the person\'s permission: Google is not asked, and nothing moves', async (t) => {
@@ -200,7 +188,7 @@ void test('Google says "too many requests": five tries, each wait longer; then o
   for (const name of ['a.txt', 'b.txt', 'c.txt']) await put(join(drive, name));
   await put(join(docs, 'local.txt'));
   const facts = (id) => (!id.includes('a_txt') ? { status: 429, body: {} } : { ownedByMe: true, shared: false });
-  const google = await fakeGoogle(state, facts);
+  const google = await fakeGoogle(state, { facts });
   const report = await look([drive, docs], state, { deps: { driveOwners: google.owners } });
   assert.equal(google.requests.length, 1 + DRIVE_TRIES, 'after five tries Google is not asked again');
   assert.equal(google.waits.length, DRIVE_TRIES - 1);
@@ -210,14 +198,14 @@ void test('Google says "too many requests": five tries, each wait longer; then o
   assert.deepEqual(['a.txt', 'b.txt', 'c.txt', 'local.txt'].map(verdict), ['candidate', 'unread', 'unread', 'candidate']);
   // A short crowd passes: the answer comes on a later try.
   let tries = 0;
-  const short = await fakeGoogle(state, () => (++tries < DRIVE_TRIES ? { status: 403, body: { error: { errors: [{ reason: 'userRateLimitExceeded' }] } } } : { ownedByMe: true, shared: false }));
+  const short = await fakeGoogle(state, { facts: () => (++tries < DRIVE_TRIES ? { status: 403, body: { error: { errors: [{ reason: 'userRateLimitExceeded' }] } } } : { ownedByMe: true, shared: false }) });
   assert.equal(await short.owners.ownerOf(join(drive, 'a.txt')), 'mine');
   assert.equal(short.owners.busy, false);
 });
 
 void test('no network: Google is asked a few times and then left, so a look never hangs on it', async (t) => {
   const { state } = await newHome(t);
-  await fakeGoogle(state, () => ({}));
+  await fakeGoogle(state);
   let asked = 0;
   const owners = driveOwners({ dir: state, exec: async () => ({ stdout: 'id-0000000000' }), fetchImpl: async () => { asked++; throw new TypeError('fetch failed'); } });
   for (let i = 0; i < 20; i++) assert.equal(await owners.ownerOf(`/x/${i}`), 'unknown');
@@ -299,9 +287,9 @@ void test('files left unread because Google was busy come first in the next look
   const root = join(home, DRIVE);
   for (const name of ['a.txt', 'b.txt', 'c.txt']) await put(join(root, name));
   const limits = { ...DEFAULT_LIMITS, maxFiles: 2 };
-  const crowded = await fakeGoogle(state, () => ({ status: 429, body: {} }));
+  const crowded = await fakeGoogle(state, { facts: () => ({ status: 429, body: {} }) });
   await look([root], state, { limits, deps: { driveOwners: crowded.owners } });
-  const quiet = await fakeGoogle(state, () => ({ ownedByMe: true, shared: false }));
+  const quiet = await fakeGoogle(state);
   const next = await look([root], state, { limits, deps: { driveOwners: quiet.owners } });
   assert.deepEqual(next.items.map((item) => [item.name, item.category]).sort(byCode), [['b.txt', CATEGORIES.letGo], ['c.txt', CATEGORIES.letGo]]);
 });
@@ -313,10 +301,12 @@ void test('acceptance 3: each place gives a candidate, and it moves into that pl
   t.after(() => rm(disk, { recursive: true, force: true }));
   const roots = [join(home, 'Documents'), join(home, DRIVE), join(home, ICLOUD), disk];
   for (const [index, root] of roots.entries()) await put(join(root, `flyer-${index}.txt`), `${FLYER} ${index}`);
-  const google = await fakeGoogle(state, () => ({ ownedByMe: true, shared: false }));
+  const google = await fakeGoogle(state);
   const report = await look(roots, state, { deps: { driveOwners: google.owners } });
   assert.deepEqual(roots.slice(0, 3).map((root) => report.items.find((item) => item.root === root).place), [PLACES.mac, PLACES.googleDrive, PLACES.icloud]);
   const candidates = report.items.filter((item) => item.category === CATEGORIES.letGo);
+  // In Google Drive the person makes the candidate folder; the agent makes none there (R-noah-letting-go-10).
+  await mkdir(join(home, DRIVE, CANDIDATE_DIR));
   assert.equal(candidates.length, 4);
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: candidates.map((item) => item.id), dir: state, now: NOW, owners: google.owners });
   assert.equal(moved.moved.length, 4);
@@ -326,7 +316,7 @@ void test('acceptance 3: each place gives a candidate, and it moves into that pl
 void test('without Google Drive chosen, Google is never asked', async (t) => {
   const { home, state } = await newHome(t);
   for (const place of ['Documents', ICLOUD]) await put(join(home, place, 'flyer.txt'), `${FLYER} ${place}`);
-  const google = await fakeGoogle(state, () => ({ ownedByMe: true, shared: false }));
+  const google = await fakeGoogle(state);
   const report = await look([join(home, 'Documents'), join(home, ICLOUD)], state, { deps: { driveOwners: google.owners } });
   await moveToCandidates({ reportId: report.reportId, itemIds: report.items.map((item) => item.id), dir: state, now: NOW, owners: google.owners });
   assert.equal(google.requests.length, 0);

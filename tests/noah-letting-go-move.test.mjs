@@ -16,6 +16,7 @@ import { saveReport } from '../toolkits/noah-letting-go/judge.mjs';
 import { listMoves, moveToCandidates, restoreAll, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
 import { readMoves, settle } from '../toolkits/noah-letting-go/journal.mjs';
 import { takeLock } from '../toolkits/noah-letting-go/lock.mjs';
+import { fakeGoogle } from './noah-letting-go-google-fake.mjs';
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -367,12 +368,13 @@ void test('over the bulk threshold a move needs the phrase, then all of it moves
 });
 
 const CLOUDS = { icloud: 'Library/Mobile Documents/com~apple~CloudDocs', google: 'Library/CloudStorage/GoogleDrive-sample/My Drive' };
-const MINE = { ownerOf: async () => 'mine' };
 
-void test('in a cloud folder moves.json holds no reason and no farewell; on this Mac it does; both come back', async (t) => {
+void test('in iCloud Drive moves.json holds no reason and no farewell; in Google Drive there is no list at all; on this Mac both are kept; all come back', async (t) => {
   const { home, dir, roots, reportId, ids } = await places(t, { Documents: ['a.txt', 'b.txt'], [CLOUDS.icloud]: ['a.txt', 'b.txt'], [CLOUDS.google]: ['a.txt', 'b.txt'] });
   const original = await snapshot(roots);
-  const { batch } = await moveToCandidates({ reportId, itemIds: ids, dir, now: NOW, owners: MINE });
+  await mkdir(join(roots[CLOUDS.google], CANDIDATE_DIR));
+  const { owners } = await fakeGoogle(dir);
+  const { batch } = await moveToCandidates({ reportId, itemIds: ids, dir, now: NOW, owners });
   const list = async (place) => JSON.parse(await readFile(join(roots[place], CANDIDATE_DIR, batch, 'moves.json'), 'utf8'));
   const assertBare = (manifest, count) => {
     assert.equal(manifest.entries.length, count);
@@ -385,7 +387,9 @@ void test('in a cloud folder moves.json holds no reason and no farewell; on this
   };
   const local = await list('Documents');
   assert.ok(local.farewell.length && local.entries.every((entry) => entry.reason && entry.basis));
-  for (const place of Object.values(CLOUDS)) assertBare(await list(place), 2);
+  assertBare(await list(CLOUDS.icloud), 2);
+  // Writing a list there would be a second kind of change at Google (R-noah-letting-go-10).
+  assert.deepEqual((await readdir(join(roots[CLOUDS.google], CANDIDATE_DIR))).sort(byCode), ['a.txt', 'b.txt']);
   assert.ok((await readMoves({ dir })).every((row) => row.reason && row.basis), 'the record on this Mac keeps the reasons');
 
   // A list an older version wrote with the reasons loses them when it is written again.
@@ -397,8 +401,8 @@ void test('in a cloud folder moves.json holds no reason and no farewell; on this
 
   // One place from another Mac, by its list alone; the rest from here.
   const other = join(home, '.other-mac');
-  assert.equal((await restoreAll({ roots: [roots[CLOUDS.google]], dir: other })).restored.length, 2);
-  assert.equal((await restoreAll({ roots: Object.values(roots), dir })).restored.length, 3);
+  assert.equal((await restoreAll({ roots: [roots[CLOUDS.icloud]], dir: other })).restored.length, 1);
+  assert.equal((await restoreAll({ roots: Object.values(roots), dir, owners })).restored.length, 4);
   assert.deepEqual(await snapshot(roots), original);
 });
 

@@ -6,6 +6,7 @@
 import { REPORT_ID_PATTERN, TOOL_NAMES, modelSizeGB, notLocalMessage } from '../record.mjs';
 import { loadProfile, loadReport, reportPage, saveProfile } from '../judge.mjs';
 import { DEFAULT_MODEL, modelClient } from '../model.mjs';
+import { driveNotice, driveOwners, isGoogleDrivePath } from '../drive.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price, usualPlaces } from '../places.mjs';
 import { doctorText, runDoctor } from '../doctor.mjs';
 import { BUSY_MESSAGE, takeLock } from '../lock.mjs';
@@ -34,6 +35,8 @@ export function thingsOpen(options = {}, env = process.env) {
 }
 
 export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
+  // Which permission for Google Drive the person has given (R-noah-letting-go-10). Read from this Mac; Google is not asked.
+  const drive = async () => driveNotice(await (options.owners ?? driveOwners({ dir })).permission());
   return sky
     .tool({
       name: TOOL_NAMES.doctor,
@@ -53,7 +56,7 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
     .tool({
       name: TOOL_NAMES.places,
       title: '見られる場所',
-      description: 'このコンピューターにある、書類・デスクトップ・ダウンロード・iCloud Drive・Google ドライブ・外付けドライブの場所を読みます。中身は読みません。',
+      description: 'このコンピューターにある、書類・デスクトップ・ダウンロード・iCloud Drive・Google ドライブ・外付けドライブの場所と、Google ドライブの許可の状態（無い・読むだけ・書くもある）を読みます。中身は読みません。',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       outputSchema,
       sideEffects: ['none'],
@@ -62,7 +65,7 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
       timeoutSeconds: 10,
       handler: async () => {
         const places = await usualPlaces(folderOptions);
-        return { status: 'listed', writes: 'none', message: `見られる場所は ${places.length} か所です。`, places, features: { things: thingsOpen(options) } };
+        return { status: 'listed', writes: 'none', message: `見られる場所は ${places.length} か所です。`, places, features: { things: thingsOpen(options) }, drive: await drive() };
       },
     })
     .tool({
@@ -83,7 +86,7 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
     .tool({
       name: TOOL_NAMES.scan,
       title: 'いらない物を見分ける',
-      description: '選んだフォルダのファイルを読み、手放す・迷う・残す・守るに分ける見分けを、裏で始めます。ファイルは動かしません。雲の上だけにあるファイルは、件数と大きさを出し、本人が選んだ時だけ落として読みます。Google ドライブの、ほかの人と共有している物と、ほかの人が持ち主の物は、一覧に出すだけです。1 回に 2,000 件まで見て、残りは次の回に見ます。結果は「見分けの進み具合」で、来た順に読みます。',
+      description: '選んだフォルダのファイルを読み、手放す・迷う・残す・守るに分ける見分けを、裏で始めます。ファイルは動かしません。雲の上だけにあるファイルは、件数と大きさを出し、本人が選んだ時だけ落として読みます。Google ドライブの、ほかの人と共有している物と、ほかの人が持ち主の物は、一覧に出すだけです。Google ドライブは、読む許可だけで見ます。1 回に 2,000 件まで見て、残りは次の回に見ます。結果は「見分けの進み具合」で、来た順に読みます。',
       inputSchema: {
         type: 'object',
         properties: {
@@ -112,8 +115,9 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
         }
         const release = await takeLock({ dir });
         if (!release) return { status: 'already-running', writes: 'none', message: BUSY_MESSAGE };
+        const roots = args.folders.map((path) => expandHome(path, folderOptions.home));
         const { jobId } = jobs.start({
-          roots: args.folders.map((path) => expandHome(path, folderOptions.home)),
+          roots,
           client,
           limits: { ...DEFAULT_LIMITS, maxFiles: args.maxFiles ?? DEFAULT_LIMITS.maxFiles },
           downloadCloud: args.downloadCloud === true,
@@ -122,7 +126,7 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
           now: options.now,
           platform: folderOptions.platform,
         });
-        return { status: 'started', writes: 'none', message: '見分け始めました。ファイルは動かしません。', jobId, model: client?.spec ?? null, vision: Boolean(client?.vision) };
+        return { status: 'started', writes: 'none', message: '見分け始めました。ファイルは動かしません。', jobId, model: client?.spec ?? null, vision: Boolean(client?.vision), ...(roots.some((root) => isGoogleDrivePath(root, folderOptions)) ? { drive: await drive() } : {}) };
       },
     })
     .tool({

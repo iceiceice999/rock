@@ -23,11 +23,12 @@ async function movedRoots(folders, { dir, folderOptions }) {
 }
 
 export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
+  const google = options.owners ? { owners: options.owners } : {};
   return sky
     .tool({
       name: TOOL_NAMES.move,
       title: '手放す候補へ移す',
-      description: '本人が選んだ「手放す」のファイルを、見たフォルダの中の「_手放す候補」へ移します。消しません。上書きしません。別のディスクへは移しません。移した記録から元に戻せます。',
+      description: '本人が選んだ「手放す」のファイルを、見たフォルダの中の「_手放す候補」へ移します。消しません。上書きしません。別のディスクへは移しません。Google ドライブの物は、本人が書く許可を出した時だけ、Google に親フォルダを変えてもらって移します。書く許可は、候補フォルダへ移すためだけに使います。移した記録から元に戻せます。',
       inputSchema: {
         type: 'object',
         properties: {
@@ -43,7 +44,7 @@ export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
       permissions: ['move_files'],
       price,
       timeoutSeconds: 55,
-      handler: (args) => moveToCandidates({ reportId: args.reportId, itemIds: args.itemIds, confirmation: args.confirmation, dir, ...(options.owners ? { owners: options.owners } : {}) }),
+      handler: (args) => moveToCandidates({ reportId: args.reportId, itemIds: args.itemIds, confirmation: args.confirmation, dir, ...google }),
     })
     .tool({
       name: TOOL_NAMES.moves,
@@ -60,7 +61,7 @@ export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
     .tool({
       name: TOOL_NAMES.restore,
       title: '元に戻す',
-      description: '「_手放す候補」へ移したまとまりを、元の場所へ戻します。itemIds を渡すと、その物だけを戻します。元の場所に別の物がある時は、上書きせずに知らせます。',
+      description: '「_手放す候補」へ移したまとまりを、元の場所へ戻します。itemIds を渡すと、その物だけを戻します。元の場所に別の物がある時は、上書きせずに知らせます。Google ドライブの物を戻す時も、書く許可が要ります。',
       inputSchema: {
         type: 'object',
         properties: { folder: { type: 'string' }, batch: { type: 'string' }, itemIds: { type: 'array', items: { type: 'string' } } },
@@ -72,18 +73,18 @@ export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
       permissions: ['move_files'],
       price,
       timeoutSeconds: 55,
-      handler: (args) => checkFolders([args.folder], folderOptions) ?? restoreBatch({ root: expandHome(args.folder, folderOptions.home), batch: args.batch, itemIds: args.itemIds, dir }),
+      handler: (args) => checkFolders([args.folder], folderOptions) ?? restoreBatch({ root: expandHome(args.folder, folderOptions.home), batch: args.batch, itemIds: args.itemIds, dir, ...google }),
     })
     .tool({
       name: TOOL_NAMES.restoreAll,
       title: '全部戻す',
-      description: '見たフォルダの「_手放す候補」にある物を、全部、元の場所へ戻します。元の場所に別の物がある時は、上書きせずに知らせます。',
+      description: '見たフォルダの「_手放す候補」にある物を、全部、元の場所へ戻します。元の場所に別の物がある時は、上書きせずに知らせます。Google ドライブの物を戻す時も、書く許可が要ります。',
       inputSchema: { type: 'object', properties: { folders: restoreFoldersSchema }, required: ['folders'], additionalProperties: false },
       outputSchema,
       sideEffects: ['local_write'],
       permissions: ['move_files'],
       price,
       timeoutSeconds: 55,
-      handler: (args) => checkFolders(args.folders, folderOptions) ?? restoreAll({ roots: args.folders.map((path) => expandHome(path, folderOptions.home)), dir }),
+      handler: (args) => checkFolders(args.folders, folderOptions) ?? restoreAll({ roots: args.folders.map((path) => expandHome(path, folderOptions.home)), dir, ...google }),
     });
 }
