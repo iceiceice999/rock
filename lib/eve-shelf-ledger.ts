@@ -25,7 +25,8 @@ export type ShelfLedgerRow = {
   exam: ShelfLedgerExam | null;
   accepted30d: number; attempts30d: number; costMilliYen30d: number; medianMs30d: number;
 };
-export type ShelfLedgerSponsor = { providerRef: string; tier: 30 | 50 | 100; startsOn: string; endsOn: string; receiptRef: string };
+/** 掲載の契約 1 件（1 つの提供元が 1 月に持てる枠は 1 つ）。endsOn は、効かなくなる最初の日。receiptRef は入金の記録の番号で、照合できていない間は null（段 0 として扱う）。 */
+export type ShelfLedgerSponsor = { providerRef: string; tier: 30 | 50 | 100; startsOn: string; endsOn: string; receiptRef: string | null };
 export type ShelfLedgerPrice = {
   stepRef: string; bucket: StepBucket; baselineModelRef: string;
   baselineMilliYen: number; accepted: number; attempts: number; markupBps: number; priceMilliYen: number;
@@ -158,23 +159,30 @@ export function readShelfLedger(value: unknown): ShelfLedger {
     };
   });
 
-  const sponsors = shelfArray(top.sponsors, '掲載の契約（sponsors）', 0, 200).map((raw, i): ShelfLedgerSponsor => {
+  const contracts = shelfArray(top.sponsors, '掲載の契約（sponsors）', 0, 200).map((raw, i): ShelfLedgerSponsor => {
     const label = `掲載の契約 ${i + 1}`;
     const s = shelfExactObject(raw, ['providerRef', 'tier', 'startsOn', 'endsOn', 'receiptRef'], label);
     const providerRef = shelfRef(s.providerRef, `${label}の providerRef`);
     const tier = oneOf(s.tier, TIERS, `${label}の段（tier）`);
     if (typeof s.startsOn !== 'string' || !MONTH_START.test(s.startsOn)) fail(`${label}の startsOn は、月の 1 日（YYYY-MM-01）にしてください。`);
-    if (typeof s.endsOn !== 'string' || !MONTH_START.test(s.endsOn)) fail(`${label}の endsOn は、月の 1 日（YYYY-MM-01）にしてください。`);
-    if (!((s.endsOn as string) > (s.startsOn as string))) fail(`${label}: 終わりが、始まり以前です。`);
-    if (typeof s.receiptRef !== 'string' || !shelfNoControl(s.receiptRef) || s.receiptRef.trim().length < 1 || s.receiptRef.trim().length > 120) fail(`${label}の receiptRef（入金の記録の番号）は、制御文字の無い 1〜120 文字にしてください。入金を確かめる前の契約は載せません。`);
+    // 月の途中で終わった枠も書ける（終わりの日から段 0）。
+    const endsOn = shelfRealDate(s.endsOn, `${label}の endsOn`);
+    if (!(endsOn > (s.startsOn as string))) fail(`${label}: 終わりが、始まり以前です。`);
+    if (s.receiptRef !== null && (typeof s.receiptRef !== 'string' || !shelfNoControl(s.receiptRef) || s.receiptRef.trim().length < 1 || s.receiptRef.trim().length > 120)) fail(`${label}の receiptRef（入金の記録の番号）は、制御文字の無い 1〜120 文字か、入金を照合できていない間は null にしてください。`);
     if (!rows.some((r) => r.ownerKind === 'provider' && r.providerRef === providerRef)) fail(`${label}: 提供元「${providerRef}」の他社の行がありません。`);
     if (rows.some((r) => r.ownerKind !== 'provider' && r.providerRef === providerRef)) fail(`${label}: 提供元「${providerRef}」は、自社か利用者の行に使われています。`);
-    return { providerRef, tier, startsOn: s.startsOn as string, endsOn: s.endsOn as string, receiptRef: s.receiptRef as string };
+    return { providerRef, tier, startsOn: s.startsOn as string, endsOn, receiptRef: s.receiptRef as string | null };
+  });
+  // 同じ契約を 2 回（または、2 人が同時に）入れても 1 行。1 つでも違う所があれば、下の重なりの検査で止める。
+  const seen = new Set<string>();
+  const sponsors = contracts.filter((s) => {
+    const key = JSON.stringify([s.providerRef, s.tier, s.startsOn, s.endsOn, s.receiptRef]);
+    return !seen.has(key) && Boolean(seen.add(key));
   });
   for (let i = 0; i < sponsors.length; i++) {
     for (let j = i + 1; j < sponsors.length; j++) {
       const a = sponsors[i], b = sponsors[j];
-      if (a.providerRef === b.providerRef && a.startsOn < b.endsOn && b.startsOn < a.endsOn) fail(`掲載の契約 ${i + 1} と ${j + 1}: 同じ提供元の期間が重なっています。`);
+      if (a.providerRef === b.providerRef && a.startsOn < b.endsOn && b.startsOn < a.endsOn) fail(`掲載の契約 ${i + 1} と ${j + 1}: 同じ提供元の期間が重なっています。1 つの提供元が 1 月に持てる枠は 1 つです。`);
     }
   }
 
@@ -218,9 +226,9 @@ export function pickShelfLedger(ledgers: readonly ShelfLedger[], onDate: string)
   return best;
 }
 
-/** その日に有効な掲載の契約の段（startsOn <= onDate < endsOn）。無ければ 0。 */
+/** その日に有効な掲載の契約の段（startsOn <= onDate < endsOn で、入金を照合できた物）。無ければ 0。 */
 export function shelfSponsorTier(ledger: ShelfLedger, providerRef: string, onDate: string): 0 | 30 | 50 | 100 {
-  const contract = ledger.sponsors.find((s) => s.providerRef === providerRef && s.startsOn <= onDate && onDate < s.endsOn);
+  const contract = ledger.sponsors.find((s) => s.providerRef === providerRef && s.startsOn <= onDate && onDate < s.endsOn && s.receiptRef !== null);
   return contract ? contract.tier : 0;
 }
 

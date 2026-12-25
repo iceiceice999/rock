@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readShelfLedger } from '../lib/eve-shelf-ledger.ts';
+import { readShelfLedger, shelfDigest, shelfSponsorTier } from '../lib/eve-shelf-ledger.ts';
 import { eveShelfRunChoice } from '../lib/eve-shelf-select.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 
@@ -21,8 +21,8 @@ const ledger = (rows, sponsors = [contract()]) => ({
   rows, sponsors, prices: [],
 });
 const plan = { name: '計画', summary: '予定を立てる', input: 'メモ', outcome: '段取り', acceptance: '日付が合う', workload: 'plan', steps: [{ role: '並べる', output: '段取り' }] };
-const choose = (rows, sponsorOpen = true) => eveShelfRunChoice({
-  plan, namedByUser: false, select: true, sponsorOpen, ledger: readShelfLedger(ledger(rows)), ledgerSha256: 'd'.repeat(64), onDate: '2026-12-15',
+const choose = (rows, sponsorOpen = true, sponsors = [contract()], onDate = '2026-12-15') => eveShelfRunChoice({
+  plan, namedByUser: false, select: true, sponsorOpen, ledger: readShelfLedger(ledger(rows, sponsors)), ledgerSha256: 'd'.repeat(64), onDate,
 });
 const notPassed = {
   'not measured': { exam: null },
@@ -58,8 +58,8 @@ void test('T4: only tiers 30, 50 and 100 can be read; any other value fails the 
   }
 });
 
-void test('T5: a contract without a payment record number cannot be read', () => {
-  for (const receiptRef of ['', '   ', null]) assert.throws(() => readShelfLedger(ledger([other, paid()], [contract({ receiptRef })])), NoahAgentError);
+void test('T5: a blank payment record number cannot be read; it is a number, or null until the payment is matched', () => {
+  for (const receiptRef of ['', '   ', undefined, 0, false]) assert.throws(() => readShelfLedger(ledger([other, paid()], [contract({ receiptRef })])), NoahAgentError);
 });
 
 void test('T6: the example in the procedure is a contract the ledger can read', () => {
@@ -68,4 +68,34 @@ void test('T6: the example in the procedure is a contract the ledger can read', 
   assert.ok(block, 'example not found');
   const example = JSON.parse(block[1]);
   assert.deepEqual(readShelfLedger(ledger([other, paid()], [example])).sponsors, [example]);
+});
+
+void test('T7: the same contract entered twice, or by two people at once, is one row; the ledger is the same as with one', async () => {
+  const once = readShelfLedger(ledger([other, paid()])), twice = readShelfLedger(ledger([other, paid()], [contract(), contract(), contract()]));
+  assert.equal(twice.sponsors.length, 1);
+  assert.equal(await shelfDigest(twice), await shelfDigest(once));
+});
+
+void test('T8: one provider holds one slot a month: any second, different contract in the same month stops the ledger', () => {
+  for (const second of [{ tier: 30 }, { receiptRef: 'EXAMPLE-0002' }, { receiptRef: null }, { endsOn: '2026-12-10' }, { startsOn: '2026-11-01', endsOn: '2026-12-15' }]) {
+    assert.throws(() => readShelfLedger(ledger([other, paid()], [contract(), contract(second)])), NoahAgentError, JSON.stringify(second));
+  }
+  // 月の途中で終わった後の枠も、同じ月にはもう 1 つ入れられない（始まりは月の 1 日だけ）。
+  const ended = contract({ endsOn: '2026-12-15' });
+  assert.throws(() => readShelfLedger(ledger([other, paid()], [ended, contract({ startsOn: '2026-12-15' })])), NoahAgentError);
+  assert.equal(readShelfLedger(ledger([other, paid()], [ended, contract({ startsOn: '2027-01-01', endsOn: '2027-02-01' })])).sponsors.length, 2);
+});
+
+void test('T9: a slot that ended in the middle of a month is tier 0 from the day it ended', () => {
+  const sponsors = [contract({ endsOn: '2026-12-16' })], book = readShelfLedger(ledger([other, paid()], sponsors));
+  assert.deepEqual(['2026-11-30', '2026-12-01', '2026-12-15', '2026-12-16', '2026-12-31'].map((day) => shelfSponsorTier(book, 'example-provider', day)), [0, 100, 100, 0, 0]);
+  assert.equal(choose([other, paid()], true, sponsors, '2026-12-15').record.sponsored, true);
+  const after = choose([other, paid()], true, sponsors, '2026-12-16');
+  assert.deepEqual([after.model, after.record.sponsored], [M20, false]);
+  for (const endsOn of ['2026-12-32', '2026-02-30', '2026-12', null]) assert.throws(() => readShelfLedger(ledger([other, paid()], [contract({ endsOn })])), NoahAgentError, String(endsOn));
+});
+
+void test('T10: a slot whose payment is not matched is tier 0, and the unpaid provider stays a candidate', () => {
+  const choice = choose([other, paid()], true, [contract({ receiptRef: null })]);
+  assert.deepEqual([choice.model, choice.record.sponsored, choice.record.band], [M20, false, 2]);
 });
