@@ -134,7 +134,8 @@ void test('範囲の外が 3 回続いたら、範囲を広げる案を 1 つ出
   await f.readAll(['coconala_100', 'coconala_101', 'coconala_102', 'coconala_103']);
   await f.round(reply(SEND('coconala_100', { priceYen: 6000 }), SEND('coconala_101', { priceYen: 6000 })));
   assert.equal((await a.get()).scope.widen, false);
-  await f.round(reply(SEND('coconala_102', { priceYen: 6000 })));
+  // 読む手が間に入っても、続きは切れない（読む手は、範囲の外にならない）。
+  await f.round(reply(handLine('earn.sources.read', { source: 'coconala-requests' }), SEND('coconala_102', { priceYen: 6000 }), handLine('earn.sources.read', { source: 'coconala-requests' })));
   assert.equal(NOAH_MANDATE_TERMS.widenStreak, 3);
   assert.equal((await a.get()).scope.widen, true);
   await f.round(reply(SEND('coconala_103')));

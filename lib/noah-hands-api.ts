@@ -13,7 +13,7 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
-  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandName,
+  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, isHandName, type HandLevel, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
 import type { RegistrationHandoff } from './noah-hands-executors.ts';
@@ -92,8 +92,9 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const mandates = (await deps.store.mandates(owner)).filter((m) => !agentId || m.agentId === agentId);
     const recent = await deps.store.recent(owner, L.recentCalls, agentId ?? undefined);
     // 範囲の外が続いた時は、範囲を広げる案を 1 つだけ出す（今の委任状の下の、新しい方から続けて n 回。n は候補）。
+    // 読むだけの手は、範囲の外にならないので、数えない（読む手が間に入っても、続きは切れない）。
     const live = agentId ? mandates.find((m) => m.revokedAt === null && m.expiresAt > now()) : undefined;
-    const streak = recent.slice(0, NOAH_MANDATE_TERMS.widenStreak);
+    const streak = recent.filter((c) => !isHandName(c.hand) || NOAH_HAND_LEDGER[c.hand].kind !== 'read').slice(0, NOAH_MANDATE_TERMS.widenStreak);
     const widen = !!live && streak.length === NOAH_MANDATE_TERMS.widenStreak && streak.every((c) => c.reason === 'out_of_scope' && c.mandateId === live.id);
     return {
       open: true, ownerScope,
