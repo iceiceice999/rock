@@ -95,7 +95,7 @@ export function noahPanelWindow(panels: readonly NoahWorkPanel[], steps: number)
   return { shown, hidden: panels.length - shown.length };
 }
 
-/** 終わりの 1 枚を押した時の動きの長さ（本人の言葉「5秒のギフ動画みたいなの」）。 */
+/** 終わりの 1 枚を押した時の動きの長さ（R-eve-work-panels-05）。 */
 export const NOAH_PANEL_REEL_MS = 5_000;
 /** 5 秒の中で見せる場面の上限（候補）。多い時は、初めから終わりまでを同じ間で選ぶ。 */
 const REEL_SCENES = 7;
