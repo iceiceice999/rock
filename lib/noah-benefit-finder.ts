@@ -33,7 +33,7 @@ export const BENEFIT_QUESTIONS = [
   { key: 'pensionerDied5y', text: 'この 5 年で、年金を受け取っていた家族が亡くなりましたか' },
 ] as const;
 
-export type BenefitField = 'ageYears' | Exclude<keyof BenefitAnswers, 'born' | 'city'>;
+export type BenefitField = 'ageYears' | Exclude<keyof BenefitAnswers, 'born'>;
 type Value = string | number | boolean;
 type Condition = { field: BenefitField; op: '>=' | '<=' | '==' | 'in'; value: Value | Value[]; sourceText: string };
 export type BenefitItem = {
@@ -45,7 +45,7 @@ export type BenefitCatalog = { schema: 'noah-benefits/1'; country: 'JP'; items: 
 export type BenefitMatch = { id: string; status: 'likely' | 'ask' | 'no'; met: BenefitField[]; unknown: BenefitField[]; failed: BenefitField[]; stale: boolean };
 
 const dayMillis = 86_400_000;
-const fields = { ageYears: true, household: true, pension: true, taxExempt: true,
+const fields = { ageYears: true, city: true, household: true, pension: true, taxExempt: true,
   housing: true, careCertified: true, highMedicalCost: true, pensionerDied5y: true };
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -66,6 +66,7 @@ function officialUrl(value: unknown) {
 }
 function fieldValue(field: BenefitField, value: unknown): boolean {
   if (field === 'ageYears') return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 150;
+  if (field === 'city') return typeof value === 'string' && /^[\p{L}\p{M} .・-]{1,80}$/u.test(value.trim());
   if (field === 'household' || field === 'pension' || field === 'housing') return typeof value === 'string' && Object.hasOwn(choices[field], value);
   return typeof value === 'boolean';
 }
@@ -101,6 +102,16 @@ export function parseBenefitCatalog(value: unknown): BenefitCatalog {
   return value as unknown as BenefitCatalog;
 }
 
+export function mergeBenefitCatalogs(national: BenefitCatalog, local: BenefitCatalog): BenefitCatalog {
+  const combined = parseBenefitCatalog({ ...national, items: [...national.items, ...local.items] });
+  for (const item of local.items) {
+    if (!new URL(item.sourceUrl).hostname.endsWith('.lg.jp') || !item.conditions.some(condition => condition.field === 'city')) {
+      throw new Error(`noah-benefits: ${item.id}.city`);
+    }
+  }
+  return combined;
+}
+
 export function benefitAge(born: BenefitAnswers['born'], today: string): number | null {
   if (!born || !validDate(today) || !Number.isInteger(born.year) || !Number.isInteger(born.month) || born.month < 1 || born.month > 12) return null;
   const [year, month] = today.split('-').map(Number);
@@ -110,6 +121,10 @@ export function benefitAge(born: BenefitAnswers['born'], today: string): number 
 }
 
 function matchesCondition(value: Value, condition: Condition): boolean {
+  if (condition.field === 'city') {
+    const city = (name: Value) => String(name).normalize('NFKC').replace(/\s+/gu, '');
+    return (Array.isArray(condition.value) ? condition.value : [condition.value]).some(name => city(name) === city(value));
+  }
   switch (condition.op) {
     case '>=': return Number(value) >= Number(condition.value);
     case '<=': return Number(value) <= Number(condition.value);

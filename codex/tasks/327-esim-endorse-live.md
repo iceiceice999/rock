@@ -112,4 +112,5 @@ npm run map:check
 - 状態は `GET /v1/sims/{sim_id}`。中断は `POST /v1/sims/{sim_id}/suspend`。再開は `POST /v1/sims/{sim_id}/activate`。[SIM API](https://docs.soracom.io/en/api#tag/SIM)
 - planX2 eSIM の基本料は Suspended でも月1.80 USD。状態変更への別課金はなく、再開後は通信モジュールを再起動する。復旧時間の数値は料金表に記載なし。[planX2 料金](https://soracom.jp/services/air/cellular/pricing/price_iot_sim_esim_profile_download/)
 - Arc でも Endorse に到達し、トークンを取得できると公式の接続先一覧に記載がある。Arc で `imsi` と `imei` の両方が得られるという記載は確認できないため、Arc の成功を実回線 E1 の合格に使わない。[接続先一覧](https://docs.soracom.io/en/developers/service-endpoints) · [Arc の仕組み](https://docs.soracom.io/en/services/arc)
-- 既存の `verifySimProof` は検証に失敗するとすべて `null` を返す。署名を二重に検証せず、読めない入力は `malformed`、検証で拒否されたものは `invalid_proof` として記録する。手順3.2・3.6が求める理由の区別には共通検証器の設計変更が必要。
+- トークンは既存の `verifySimProof` が成功した時だけ受け入れる。既存の関数は失敗を `null` に統一するため、CLI の理由は拒否した入力のヘッダーや項目から得る切り分けの目安。署名は二重に検証せず、入力の値や生の番号は表示しない。
+- 手元の使い捨て DB で試験用トークンを束ね、HTTP 200、保存行 1 件、応答・保存行・ログで生の番号の一致 0 件を確認した。本人の実回線の E1〜E3 は未実施。

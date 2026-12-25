@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import { createReadStream } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { decodeJwt, decodeProtectedHeader } from 'jose';
 import { MAX_SIM_PROOF_TOKEN_LENGTH, verifySimProof } from '../lib/sim-proof.ts';
 
 const maxInputBytes = MAX_SIM_PROOF_TOKEN_LENGTH + 128;
+const maxAgeMs = 600_000;
 
 function trustedKeys(raw) {
   if (!raw) return null;
@@ -34,6 +36,30 @@ async function readToken(input) {
   return response && typeof response.token === 'string' ? response.token : null;
 }
 
+// Unverified hints are used only after verifySimProof has rejected the token.
+function rejectedTokenReason(token, publicKeys, now) {
+  try {
+    if (token.length > MAX_SIM_PROOF_TOKEN_LENGTH || !/^[\w-]+\.[\w-]+\.[\w-]+$/u.test(token)) return 'malformed';
+    const header = decodeProtectedHeader(token);
+    const payload = decodeJwt(token);
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string') return 'malformed';
+    if (!publicKeys.has(header.kid)) return 'unknown_key';
+    if (payload.iss !== 'https://soracom.io') return 'bad_issuer';
+    if (typeof payload.exp !== 'number' || typeof payload.iat !== 'number') return 'malformed';
+    if (payload.exp * 1000 <= now || now - payload.iat * 1000 > maxAgeMs) return 'expired';
+    const claims = payload['soracom-endorse-claim'];
+    if (!claims || typeof claims !== 'object' || typeof claims.imsi !== 'string' || typeof claims.imei !== 'string'
+      || !/^\d{5,15}$/u.test(claims.imsi) || !/^\d{15,16}$/u.test(claims.imei)) return 'malformed';
+    if (payload.sub !== 'soracom-endorse' || payload.iat * 1000 > now
+      || (typeof payload.nbf === 'number' && payload.nbf * 1000 > now)) return 'malformed';
+    const audience = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!audience.includes('soracom-endorse-audience')) return 'malformed';
+    return 'bad_signature';
+  } catch {
+    return 'malformed';
+  }
+}
+
 export async function checkEndorse(args, { env = process.env, stdin = process.stdin, now = Date.now() } = {}) {
   const [file, compare, previous, ...extra] = args;
   if (!file || (file.startsWith('-') && file !== '-') || extra.length ||
@@ -55,15 +81,19 @@ export async function checkEndorse(args, { env = process.env, stdin = process.st
   if (!token || token.length > MAX_SIM_PROOF_TOKEN_LENGTH || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
     return { code: 1, output: { ok: false, reason: 'malformed' } };
   }
-  const proof = await verifySimProof(token, { publicKeys, hashSecret, now, maxAgeMs: 600_000 });
-  // The shared verifier deliberately discards the precise reason so it cannot disclose claims.
-  if (!proof) return { code: 1, output: { ok: false, reason: 'invalid_proof' } };
+  const proof = await verifySimProof(token, { publicKeys, hashSecret, now, maxAgeMs });
+  if (!proof) return { code: 1, output: { ok: false, reason: rejectedTokenReason(token, publicKeys, now) } };
+  const issuedAt = new Date(proof.issuedAt);
+  const expiresAt = new Date(proof.expiresAt);
+  if (!Number.isFinite(issuedAt.getTime()) || !Number.isFinite(expiresAt.getTime())) {
+    return { code: 1, output: { ok: false, reason: 'malformed' } };
+  }
   const output = {
     ok: true,
     simDigestHead: proof.simDigest.slice(0, 8),
     deviceDigestHead: proof.deviceDigest.slice(0, 8),
-    issuedAt: new Date(proof.issuedAt).toISOString(),
-    expiresAt: new Date(proof.expiresAt).toISOString(),
+    issuedAt: issuedAt.toISOString(),
+    expiresAt: expiresAt.toISOString(),
   };
   if (previous !== undefined) output.sameSim = output.simDigestHead === previous;
   return { code: 0, output };

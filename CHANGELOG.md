@@ -1,6 +1,11 @@
+## 2026-12-13
+- 音声メモ（mii で犯人の位置を見つける仕組み〔検討中〕・製品の裏を見せる管理者画面・遊びながら論文からデータを集める・分野ごとの予算）を整理した下書き `docs/noah/drafts/mii-police-location-and-visual-collection-20261213.md` を足し、`docs/noah/README.md` に1行書いた（PR は本文の末尾）。決定ではない。本人への質問13件は未回答。
 ## 2026-12-19
+- 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
+- [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。試験用トークンで端末内の照合と生の番号が残らないことを確認。実回線は未実施（PR #403）。
+- [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
 - 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
 - [作業票360](codex/tasks/360-eve-progress.md)。MacのEveで設計した進捗確認Agentを既存の巡回に追加。登録したAgentの実装と検証結果から次の仕事を決める（main直接反映 `071e9291e19`）。
@@ -13,8 +18,6 @@
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
 
 ## 2026-12-24
-- [作業票327](codex/tasks/327-esim-endorse-live.md)の Endorse 端末内検証、回線操作の試し実行、手順書・記録表をローカルで準備。実回線は未試験。
-
 - Noah の仕事の売り場 8 件について、公式根拠の確認状況と次に作れる操作を整理。
 - [止まっている物を全部終わらせる設計書](docs/noah/codex-master-design-20261223.md)と[分身の設計書](docs/noah/proxy-agent-design-20261224.md)、作業票 328〜332・340〜356 を追加（文書だけ）。
 
@@ -98,6 +101,7 @@
 - miiの音声確定後、Mac上のNoah workspaceで海辺の集中タイマーを版管理し、本体にプレビューを返す処理を追加（main 直接反映）。
 
 ## 2026-12-14
+- Eve の精度の記録（作業票 295）: 自分用 Agent のビルドの始まり・出来た・失敗・最初の成果を中身なしで表 `eve_build_events`（移行 0091）に残し、8 週 × 4 つの数と「Eve の穴」を運営の画面に出す。設定 `EVE_BUILD_RECORD` は閉のまま。「会社は、まず Eve で作る」を `docs/services/agent-engineering-rules.md` 17 章・CLAUDE.md・AGENTS.md に（PR #368）。
 - 登録エージェントが本人確認の書類まで預かる「投函口の箱」を追加（作業票 292。設定 `NOAH_IDENTITY_SEAL` は閉、公開鍵のファイルは空）。ブラウザで封をして置くだけの `/api/noah/profile/seal`、表 `0089_noah_identity_seals`（封と、足すだけの渡した記録）、登録を実行する Worker が封を開けて番号と画像を入れる道（`lib/noah-identity-seal*.ts`・`services/noah-registration-browser/seal.mjs`、[PR #370](https://github.com/iceiceice999/rock/pull/370)）。
 - Eye の帯が幅 320〜414px のスマホで、変更の数が出ても画面に収まり「出る」が切れないようにした（数はアイコンの右上に重ね、場所の印もメニューと一緒に縮む。lib/eye/kit-css.ts・scripts/noah-eye-check.mjs・tests/noah-eye.test.mjs、[PR #378](https://github.com/iceiceice999/rock/pull/378)）。
 - Eye のゲスト用ホームと詳細を英語に固定し、退出時に元の言語を使う。案内からカード名の編集と取り消しを試せるようにした。変更一覧に対象・時刻・運営者向けの鍵名を表示（作業票304、[PR #376](https://github.com/iceiceice999/rock/pull/376)）。

@@ -45,9 +45,16 @@ void test('verifier rejects expired, unknown key, edited signature and wrong iss
   const original = await sign();
   const [header, payload, signature] = original.split('.');
   const edited = [header, payload, (signature[0] === 'A' ? 'B' : 'A') + signature.slice(1)].join('.');
-  for (const token of [await sign({ expires: now / 1000 }), await sign({ keyId: 'unknown.pem' }),
-    await sign({ signingKey: other.privateKey }), edited, await sign({ issuer: 'https://demo.invalid' })]) {
-    assert.deepEqual(await run(token), { code: 1, output: { ok: false, reason: 'invalid_proof' } });
+  for (const [token, reason] of [
+    [await sign({ expires: now / 1000 }), 'expired'],
+    [await sign({ keyId: 'unknown.pem' }), 'unknown_key'],
+    [await sign({ signingKey: other.privateKey }), 'bad_signature'],
+    [edited, 'bad_signature'],
+    [await sign({ issuer: 'https://demo.invalid' }), 'bad_issuer'],
+  ]) {
+    const result = await run(token);
+    assert.deepEqual(result, { code: 1, output: { ok: false, reason } });
+    for (const hidden of [token, imsi, imei, secret]) assert.ok(!JSON.stringify(result).includes(hidden));
   }
   assert.deepEqual(await run('broken'), { code: 1, output: { ok: false, reason: 'malformed' } });
   assert.equal((await run(original, [], {})).code, 2);
