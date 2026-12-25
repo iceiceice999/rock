@@ -5,7 +5,8 @@
  * 審査者でない人・サインインしていない人には、口があることも見せない（404。lib/eve-fund-api.ts と同じ）。
  * 表が無い D1（移行 0073 の前）では state: 'preparing' を返す。書く操作は無い。
  */
-import { createEveStepShadowStore, type EveStepShadowTotalRow } from './eve-step-shadow.ts';
+import { createEveStepShadowStore, type EveStepShadowCostRow, type EveStepShadowPriceRow, type EveStepShadowTotalRow } from './eve-step-shadow.ts';
+import { EVE_STEP_PRICE_RULES } from './eve-step-price.ts';
 
 type Db = Pick<D1Database, 'prepare'>;
 export type EveStepShadowApiDependencies = {
@@ -69,6 +70,53 @@ export function eveStepShadowSummary(rows: EveStepShadowTotalRow[], since: numbe
   return { schema: 'eve-step-shadow-summary/1', state: 'ready', since, until, runs, steps: ordered, noStep };
 }
 
+export type EveStepShadowReport = {
+  /** 影の計算が始まった時刻。まだ 1 件も無ければ null。 */
+  firstAt: number | null;
+  /** 記録が 30 日続いたか。false の間の数字は途中の物。 */
+  complete: boolean;
+  /** 自社の専門家の値段の率（今の候補）。 */
+  ownPriceBps: number;
+  steps: {
+    stepRef: string; bucket: string;
+    /** 工程 1 件の値段の幅。値段を出せた実行が無ければ null。 */
+    price: { runs: number; lowMilliYen: number; highMilliYen: number } | null;
+    /** 検収済み 1 件あたりの実費。合格が 20 件に足りなければ unit は null。 */
+    provider: EveStepShadowUnit | null; own: EveStepShadowUnit | null;
+    /** 自社の実費 ÷ 他社の実費（bps）。両方の unit が出る時だけ。ownPriceBps より小さければ、0.7 倍の値段でも実費を下回らない。 */
+    ownCostBps: number | null;
+  }[];
+};
+export type EveStepShadowUnit = { attempts: number; accepted: number; unitCostMilliYen: number | null };
+
+/** 影の計算 30 日の後に見る表（通信も保存もしない）。足りない所は null のまま出し、推し量らない。 */
+export function eveStepShadowReport(rows: { firstAt: number | null; prices: EveStepShadowPriceRow[]; costs: EveStepShadowCostRow[] }, now: number): EveStepShadowReport {
+  const steps = new Map<string, EveStepShadowReport['steps'][number]>();
+  const at = (stepRef: string, bucket: string) => {
+    const key = `${stepRef}\u0000${bucket}`;
+    const step = steps.get(key) ?? { stepRef, bucket, price: null, provider: null, own: null, ownCostBps: null };
+    steps.set(key, step);
+    return step;
+  };
+  for (const row of rows.prices) at(row.stepRef, row.bucket).price = { runs: row.runs, lowMilliYen: row.low, highMilliYen: row.high };
+  for (const row of rows.costs) {
+    at(row.stepRef, row.bucket)[row.ownerKind] = {
+      attempts: row.attempts, accepted: row.accepted,
+      unitCostMilliYen: row.accepted >= EVE_STEP_PRICE_RULES.minAccepted ? Math.ceil(row.cost / row.accepted) : null,
+    };
+  }
+  for (const step of steps.values()) {
+    const own = step.own?.unitCostMilliYen ?? null, provider = step.provider?.unitCostMilliYen ?? null;
+    if (own !== null && provider !== null && provider > 0) step.ownCostBps = Math.ceil((own * 10000) / provider);
+  }
+  return {
+    firstAt: rows.firstAt,
+    complete: rows.firstAt !== null && now - rows.firstAt >= EVE_STEP_PRICE_RULES.windowDays * DAY_MS,
+    ownPriceBps: EVE_STEP_PRICE_RULES.ownDiscountBps,
+    steps: [...steps.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, step]) => step),
+  };
+}
+
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 
 export function createEveStepShadowApi(deps: EveStepShadowApiDependencies) {
@@ -87,9 +135,9 @@ export function createEveStepShadowApi(deps: EveStepShadowApiDependencies) {
       const days = raw === null ? EVE_STEP_SHADOW_DAYS.default : /^\d{1,3}$/.test(raw) ? Number(raw) : NaN;
       if (!Number.isSafeInteger(days) || days < 1 || days > EVE_STEP_SHADOW_DAYS.max) return json({ error: `days は 1〜${EVE_STEP_SHADOW_DAYS.max} の整数にしてください。` }, 400);
       const until = deps.now(), since = until - days * DAY_MS;
-      const rows = await store.totals(since);
-      if (rows === 'missing') return json({ schema: 'eve-step-shadow-summary/1', state: 'preparing', since, until } satisfies EveStepShadowView);
-      return json(eveStepShadowSummary(rows, since, until));
+      const [rows, report] = await Promise.all([store.totals(since), store.report(since)]);
+      if (rows === 'missing' || report === 'missing') return json({ schema: 'eve-step-shadow-summary/1', state: 'preparing', since, until } satisfies EveStepShadowView);
+      return json({ ...eveStepShadowSummary(rows, since, until), report: eveStepShadowReport(report, until) });
     } catch {
       return json({ error: '影の計算を読めませんでした。' }, 503);
     }

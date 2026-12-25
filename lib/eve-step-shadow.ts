@@ -225,8 +225,29 @@ export function createEveStepShadowStore(db: Db) {
         throw error;
       }
     },
+    /**
+     * 30 日の後に見る数字の元（W-eve-model-shelf-3）。値段の幅は値段を出せた実行だけ、実費は検収の結果（合格・不合格）がある実行だけで数える。
+     * firstAt は、いちばん古い影の記録の時刻（まだ無ければ null）。
+     */
+    async report(since: number): Promise<{ firstAt: number | null; prices: EveStepShadowPriceRow[]; costs: EveStepShadowCostRow[] } | 'missing'> {
+      try {
+        const first = await db.prepare('SELECT MIN(created_at) AS firstAt FROM eve_step_shadow').first<{ firstAt: number | null }>();
+        const prices = (await db.prepare(`SELECT step_ref AS stepRef, bucket, COUNT(*) AS runs, MIN(step_price_milli_yen) AS low, MAX(step_price_milli_yen) AS high
+            FROM eve_step_shadow WHERE created_at>=? AND step_price_milli_yen IS NOT NULL AND step_ref IS NOT NULL AND bucket IS NOT NULL
+            GROUP BY step_ref, bucket ORDER BY step_ref, bucket LIMIT 1000`).bind(since).all<EveStepShadowPriceRow>()).results;
+        const costs = (await db.prepare(`SELECT step_ref AS stepRef, bucket, owner_kind AS ownerKind, COUNT(*) AS attempts, SUM(accepted) AS accepted, SUM(cost_milli_yen) AS cost
+            FROM eve_step_shadow WHERE created_at>=? AND accepted IS NOT NULL AND cost_milli_yen IS NOT NULL AND step_ref IS NOT NULL AND bucket IS NOT NULL AND owner_kind IN ('own','provider')
+            GROUP BY step_ref, bucket, owner_kind ORDER BY step_ref, bucket, owner_kind LIMIT 1000`).bind(since).all<EveStepShadowCostRow>()).results;
+        return { firstAt: first?.firstAt ?? null, prices, costs };
+      } catch (error) {
+        if (missingTable(error)) return 'missing';
+        throw error;
+      }
+    },
   };
 }
+export type EveStepShadowPriceRow = { stepRef: string; bucket: string; runs: number; low: number; high: number };
+export type EveStepShadowCostRow = { stepRef: string; bucket: string; ownerKind: 'own' | 'provider'; attempts: number; accepted: number; cost: number };
 export type EveStepShadowStore = ReturnType<typeof createEveStepShadowStore>;
 export type EveStepShadowTotalRow = { stepRef: string | null; bucket: string | null; reason: string | null; runs: number; charged: number; stepPrice: number | null; cost: number | null };
 

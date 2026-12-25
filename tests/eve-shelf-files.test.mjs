@@ -3,8 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { readShelfLedger, shelfDigest } from '../lib/eve-shelf-ledger.ts';
+import { readShelfLedger, shelfDigest, shelfOwnProblems } from '../lib/eve-shelf-ledger.ts';
 import { readShelfExamSet } from '../lib/eve-shelf-exam.ts';
+import { eveChatWorkloads } from '../lib/eve-chat.ts';
+import { EVE_LEARNING_STEPS } from '../lib/eve-learning-contract.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -17,13 +19,13 @@ void test('F1: every ledger file reads, and its name is its month', () => {
   for (const { name, raw } of ledgers()) assert.equal(`${readShelfLedger(raw).month}.json`, name);
 });
 
-void test('F2: every exam set reads, and the four steps all have one', () => {
+void test('F2: every exam set reads, and the five steps all have one', () => {
   const read = sets().map(({ name, raw }) => {
     const set = readShelfExamSet(raw);
     assert.equal(`${set.id}.json`, name);
     return set.stepRef;
   });
-  for (const step of ['extract', 'classify', 'synthesize', 'plan']) assert.ok(read.includes(step), step);
+  for (const step of ['extract', 'classify', 'synthesize', 'plan', 'reformat']) assert.ok(read.includes(step), step);
 });
 
 void test('F3: every exam set system text equals the cloud runner personalTextInstructions', () => {
@@ -49,7 +51,8 @@ void test('F4: ledger exam hashes match the current exam sets', async () => {
 
 void test('F5: 2026-12.json holds no measured numbers, no sponsors and no prices', () => {
   const ledger = readShelfLedger(JSON.parse(read('data/eve-model-shelf/2026-12.json')));
-  assert.equal(ledger.rows.length, 8);
+  // 形を整える（reformat）の 2 行を足して 10 行（W-eve-model-shelf-2）。
+  assert.equal(ledger.rows.length, 10);
   for (const row of ledger.rows) {
     assert.equal(row.exam, null);
     assert.deepEqual([row.accepted30d, row.attempts30d, row.costMilliYen30d, row.medianMs30d], [0, 0, 0, 0]);
@@ -76,4 +79,18 @@ void test('F7: exam inputs contain no mail address, URL or long number', () => {
       }
     }
   }
+});
+
+void test('F8: the learning steps, the shelf steps, the exam sets and the design workloads share one set of names', () => {
+  const [ledger] = ledgers().map(({ raw }) => readShelfLedger(raw));
+  const steps = ledger.steps.map((step) => step.stepRef).sort();
+  assert.deepEqual(steps, [...eveChatWorkloads].sort());
+  assert.deepEqual(sets().map(({ raw }) => raw.stepRef).sort(), steps);
+  for (const { ref } of EVE_LEARNING_STEPS) assert.ok(steps.includes(ref), ref);
+  // 工程ごとに、同じ 2 つのモデルの行がある（測る相手の抜けが無い）。
+  for (const step of steps) assert.equal(ledger.rows.filter((row) => row.stepRef === step).length, 2, step);
+});
+
+void test('F9: a specialist of our own is on the shelf only after it passed every question', () => {
+  for (const { name, raw } of ledgers()) assert.deepEqual(shelfOwnProblems(readShelfLedger(raw)), [], name);
 });
