@@ -125,6 +125,11 @@ export type StandingNewMessage = {
   /** 前の知らせの id。同じ本人・同じ Agent の report でなければ、続きにしない（null で書く）。 */
   follows?: string | null;
 };
+/**
+ * 「稼ぐ」の印の Agent の出来事が、失敗で消える時に書く知らせ。出来事を消す文と同じまとまりで書くので、知らせだけが抜ける事が無い（受入 13）。
+ * notice は消えた事の知らせ（always が無い時は、on で、まだ止まらない時だけ）。paused は、失敗が limit 回続いて止まる時の知らせ。印の無い Agent では、どれも何もしない。
+ */
+export type StandingLostNotice = { notice: StandingNewMessage; always?: true; paused: StandingNewMessage; limit: number };
 export type StandingSettleInput = {
   ownerId: string; agentId: string; runId: string; now: number;
   memory: { path: string; cipher: string; bytes: number; writtenBy: 'agent' | 'system'; confirmed: boolean }[];
@@ -140,10 +145,22 @@ export type NoahStandingStore = ReturnType<typeof createNoahStandingStore>;
 export function createNoahStandingStore(deps: { db: D1Database | null | undefined }) {
   const db = () => { if (!deps.db) throw new NoahStandingUnavailable(); return deps.db; };
   const readDb = () => deps.db ?? null;
-  const insertMessageSql = (guarded: boolean, noOpenAsk: boolean) => `INSERT INTO noah_standing_messages (id, owner_id, agent_id, run_id, dedupe_key, kind, code, content_cipher, body_sha256, ask_expires_at, state, push, push_after, created_at, follows)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT p.id FROM noah_standing_messages p WHERE p.id = ? AND p.owner_id = ? AND p.agent_id = ? AND p.kind = 'report') WHERE 1 = 1${guarded ? ` AND ${GUARD}` : ''}${noOpenAsk ? " AND NOT EXISTS (SELECT 1 FROM noah_standing_messages o WHERE o.owner_id = ? AND o.agent_id = ? AND o.kind = 'ask' AND o.state IN ('new', 'read'))" : ''}
+  const insertMessageSql = (guarded: boolean, noOpenAsk: boolean, extra = '') => `INSERT INTO noah_standing_messages (id, owner_id, agent_id, run_id, dedupe_key, kind, code, content_cipher, body_sha256, ask_expires_at, state, push, push_after, created_at, follows)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT p.id FROM noah_standing_messages p WHERE p.id = ? AND p.owner_id = ? AND p.agent_id = ? AND p.kind = 'report') WHERE 1 = 1${guarded ? ` AND ${GUARD}` : ''}${noOpenAsk ? " AND NOT EXISTS (SELECT 1 FROM noah_standing_messages o WHERE o.owner_id = ? AND o.agent_id = ? AND o.kind = 'ask' AND o.state IN ('new', 'read'))" : ''}${extra}
     ON CONFLICT(owner_id, agent_id, dedupe_key) DO NOTHING`;
   const messageArgs = (m: StandingNewMessage) => [m.id, m.ownerId, m.agentId, m.runId, m.dedupeKey, m.kind, m.code, m.contentCipher, m.bodySha256, m.askExpiresAt, m.state, m.push, m.pushAfter, m.createdAt, m.follows ?? null, m.ownerId, m.agentId];
+
+  /** 失敗で消える出来事の知らせ（「稼ぐ」の印の Agent だけ）を、消す文と同じまとまりに入れる文。実行の印を外す文より前に置く。happened は、本当に消えた時だけ真になる条件。 */
+  const lostNotices = (d: D1Database, g: string[], lost: StandingLostNotice, happened = { sql: '', args: [] as unknown[] }) => {
+    const earn = (state: string) => ` AND EXISTS (SELECT 1 FROM noah_standing_agents l WHERE l.owner_id = ? AND l.agent_id = ? AND l.purpose = 'earn'${state})${happened.sql}`;
+    return [
+      d.prepare(insertMessageSql(true, false, earn(lost.always ? '' : " AND l.state = 'on' AND l.fail_streak + 1 < ?"))).bind(...messageArgs(lost.notice), ...g, g[0], g[1], ...(lost.always ? [] : [lost.limit]), ...happened.args),
+      d.prepare(insertMessageSql(true, false, earn(" AND l.state = 'on' AND l.fail_streak + 1 >= ?"))).bind(...messageArgs(lost.paused), ...g, g[0], g[1], lost.limit, ...happened.args),
+    ];
+  };
+  /** 失敗が続いた「稼ぐ」の印の Agent を、同じまとまりで止める文（失敗の数を足した後に置く）。 */
+  const lostPause = (d: D1Database, g: string[], limit: number, now: number) => d.prepare(`UPDATE noah_standing_agents SET state = 'paused', reason = 'failures', updated_at = ?, revision = revision + 1
+    WHERE owner_id = ? AND agent_id = ? AND purpose = 'earn' AND state = 'on' AND fail_streak >= ?`).bind(now, g[0], g[1], limit);
 
   const api = {
     /** 表と D1 があるか。 */
@@ -230,8 +247,9 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * 枠が毎日足りなくても、同じ人ばかりが先にならない。
      * 混雑のやり直しが triesBefore 回を越えた物は、ほかの待っている物の後ろにする（ほかの人の番を使わない）。
      * ふつうの Agent の待ちは、そこまでやり直さない（returnEvents の maxAttempts）ので、「稼ぐ」の Agent の混雑のやり直しだけに当たる。
+     * retrySeat は、後ろに回した物の先頭の 1 つを置く順番（1 回に始める数を渡すと、その最後の 1 つの番になる）。ほかの人が来続けても、番がまったく来ない事が無いように。
      */
-    async candidates(now: number, limit: number, ownerId?: string, triesBefore = Number.MAX_SAFE_INTEGER): Promise<StandingAgentRow[]> {
+    async candidates(now: number, limit: number, ownerId?: string, triesBefore = Number.MAX_SAFE_INTEGER, retrySeat = 1e9): Promise<StandingAgentRow[]> {
       const d = readDb(); if (!d) return [];
       const columns = AGENT_COLUMNS.split(', ').map((c) => `a.${c}`).join(', ');
       if (ownerId !== undefined) return read(async () => (await all(d.prepare(`SELECT ${columns}, min(e.created_at) AS oldest FROM noah_standing_agents a JOIN noah_standing_events e ON ${WAKING} AND e.not_before <= ?
@@ -241,8 +259,9 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
           WHERE a.closed_ok = 1 AND a.state = 'on' AND NOT EXISTS (SELECT 1 FROM noah_standing_agents r WHERE r.owner_id = a.owner_id AND r.running_run_id IS NOT NULL)
           GROUP BY a.owner_id, a.agent_id),
         turns AS (SELECT w.*, row_number() OVER (PARTITION BY w.owner_id ORDER BY w.retrying, w.oldest, coalesce(w.last_run_at, 0), w.agent_id) AS nth,
-          coalesce((SELECT max(l.last_run_at) FROM noah_standing_agents l WHERE l.owner_id = w.owner_id), 0) AS turn FROM waiting w)
-        SELECT ${AGENT_COLUMNS} FROM turns WHERE nth = 1 ORDER BY retrying, turn, oldest, owner_id LIMIT ?`).bind(triesBefore, now, limit))).map(agentOf), []);
+          coalesce((SELECT max(l.last_run_at) FROM noah_standing_agents l WHERE l.owner_id = w.owner_id), 0) AS turn FROM waiting w),
+        places AS (SELECT t.*, row_number() OVER (PARTITION BY t.retrying ORDER BY t.turn, t.oldest, t.owner_id) AS place FROM turns t WHERE t.nth = 1)
+        SELECT ${AGENT_COLUMNS} FROM places ORDER BY CASE WHEN retrying = 0 THEN place WHEN place = 1 THEN ? - 0.5 ELSE 1e9 + place END LIMIT ?`).bind(triesBefore, now, retrySeat, limit))).map(agentOf), []);
     },
     /** 閉じても続く人のうち、時の来た待ちがある人の数（1 回に始める数を決める）。 */
     async waitingOwners(now: number): Promise<number> {
@@ -381,6 +400,23 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         ]);
         return Number(failed?.meta?.changes ?? 0);
       });
+    },
+    /**
+     * 始められなかった実行を、「稼ぐ」の印の Agent のために、1 つのまとまりで片付ける: 出来事を待ちに戻す（maxAttempts を越えた物は failed）・消えた時の知らせ・実行の印を外す・失敗が続いた時に止める。
+     * 印の無い Agent に使っても、returnEvents と releaseRunning を続けて呼んだ時と同じ（知らせと止める文は何もしない）。印の列がまだ無い時は null（何も変えない）。failed にした数を返す。
+     */
+    async returnFailedStart(ownerId: string, agentId: string, runId: string, notBefore: number, now: number, maxAttempts: number, lost: StandingLostNotice): Promise<number | null> {
+      const d = db(), g = [ownerId, agentId, runId], happened = "EXISTS (SELECT 1 FROM noah_standing_events v WHERE v.run_id = ? AND v.status = 'failed')";
+      try {
+        const [failed] = await d.batch([
+          d.prepare(`UPDATE noah_standing_events SET status = 'failed', reason = 'not-started', payload_cipher = NULL, attempts = attempts + 1, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND attempts + 1 > ?`).bind(now, runId, maxAttempts),
+          d.prepare(`UPDATE noah_standing_events SET status = 'pending', run_id = NULL, claimed_at = NULL, reason = NULL, not_before = ?, attempts = attempts + 1 WHERE run_id = ? AND status = 'claimed'`).bind(notBefore, runId),
+          ...lostNotices(d, g, lost, { sql: ` AND ${happened}`, args: [runId] }),
+          d.prepare(`UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL, fail_streak = fail_streak + ${happened}, updated_at = ?, ${BUMP_ON} WHERE owner_id = ? AND agent_id = ? AND running_run_id = ?`).bind(runId, now, ...g),
+          lostPause(d, g, lost.limit, now),
+        ]);
+        return Number(failed?.meta?.changes ?? 0);
+      } catch (error) { if (missingPurpose(error)) return null; if (missing(error)) throw new NoahStandingUnavailable(); throw error; }
     },
     /** その実行の出来事を終える（本文を消す）。 */
     async finishEvents(runId: string, status: 'skipped' | 'failed' | 'unknown' | 'done', reason: string | null, now: number): Promise<number> {
@@ -682,15 +718,20 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         return changed(results[results.length - 1]);
       });
     },
-    /** 失敗・分からない: 出来事を終え、失敗の数を 1 足し、印を外す（1 つのまとまり）。書いた時 true。 */
-    async failRun(ownerId: string, agentId: string, runId: string, status: 'failed' | 'unknown', now: number): Promise<boolean> {
-      return write(async () => {
-        const d = db(), g = [ownerId, agentId, runId];
+    /** 失敗・分からない: 出来事を終え、失敗の数を 1 足し、印を外す（1 つのまとまり）。書いた時 true。lost は、「稼ぐ」の印の Agent かもしれない時だけ渡す（印の列がまだ無い時は、渡さない時と同じ）。 */
+    async failRun(ownerId: string, agentId: string, runId: string, status: 'failed' | 'unknown', now: number, lost?: StandingLostNotice): Promise<boolean> {
+      const d = db(), g = [ownerId, agentId, runId];
+      const run = async (told: StandingLostNotice | undefined) => {
         const results = await d.batch([
           d.prepare(`UPDATE noah_standing_events SET status = ?, reason = ?, payload_cipher = NULL, finished_at = ? WHERE run_id = ? AND status = 'claimed' AND ${GUARD}`).bind(status, status === 'unknown' ? 'unknown-run' : 'run-failed', now, runId, ...g),
+          ...(told ? lostNotices(d, g, told) : []),
           d.prepare(`UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL, fail_streak = fail_streak + 1, updated_at = ?, ${BUMP_ON} WHERE owner_id = ? AND agent_id = ? AND running_run_id = ?`).bind(now, ...g),
+          ...(told ? [lostPause(d, g, told.limit, now)] : []),
         ]);
-        return changed(results[results.length - 1]);
+        return changed(results[told ? results.length - 2 : results.length - 1]);
+      };
+      return write(async () => {
+        try { return await run(lost); } catch (error) { if (lost && missingPurpose(error)) return run(undefined); throw error; }
       });
     },
     // ---------------- 「稼ぐ」の印（W-eve-earn-phrase-3。drizzle/0142_noah_standing_purpose.sql） ----------------
