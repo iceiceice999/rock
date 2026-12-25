@@ -1,6 +1,6 @@
 # 382 — 絵の仕事（指示文は端末のモデルが書き、絵は端末の絵のモデルが作る）
 
-作成: 2026-12-25（Fable）。実装する人: Opus（この作業票と同じ PR）。先に要る物: [作業票 380](380-eve-send-guards-and-rewrite.md)・[作業票 381](381-eve-search-places.md)（同じ PR。先に入っている事）。設計: [設計して渡す Eve](../../docs/noah/eve-design-and-handoff-20261225.md) の 5.4。本物の Mac での確かめは [作業票 384](384-eve-picture-on-mac.md)。
+作成: 2026-12-25（Fable）。実装する人: Opus（この作業票と同じ PR）。先に要る物: [作業票 386](386-eve-send-guards-and-rewrite.md)・[作業票 381](381-eve-search-places.md)（同じ PR。先に入っている事）。設計: [設計して渡す Eve](../../docs/noah/eve-design-and-handoff-20261225.md) の 5.4。本物の Mac での確かめは [作業票 384](384-eve-picture-on-mac.md)。
 
 ## なぜ
 
@@ -33,7 +33,7 @@
 7. 試験は、通信をしない。偽の口（`transport`）と、試験の中で作った小さい PNG を使う。試験のコードでも、`statSync`・`existsSync` で確かめた同じ名前を、後で読み書きしない（CodeQL の指摘になる。確かめは、開いた記述子の `fstatSync` か、読んだ結果で行う）。
 8. npm の依存を足さない。`app/`・`components/`・`lib/eve-crew.ts` を変えない。
 
-## 0. 先に、380 の見直しの追加を 2 つ入れる
+## 0. 先に、386 の見直しの追加を 2 つ入れる
 
 `lib/eve-rules.ts` の `hasPersonalMarks` に、鍵らしい並びを足す。NFKC にした文に、英数字と `_`・`-` が 32 文字以上続く所（`/[A-Za-z0-9_-]{32,}/u`）があれば `true`（API の鍵・トークン・長い番号らしい物。確認なしで外へ渡さないため）。`tests/eve-rules.test.mjs` の `hasPersonalMarks` の試験に足す: `true` になる例（32 文字の英数字、`sk-` で始まる 40 文字）。`false` になる例（31 文字の英数字、`https://example.com/a/b/c` のような区切りのある URL、日本語の長い文）。
 
@@ -172,7 +172,7 @@ function pictureIssue(repo, index, answer) → string | null
 
 `teamStatus`: 済んだ絵の担当の行に `picture`（ファイルの名前）を足す。ほかの担当には足さない。
 
-### 4.6 書き直し（380）との関係
+### 4.6 書き直し（386）との関係
 
 - `rewriteParts`: 絵の担当は、引き継がない（`carry` に入れない）。端末のモデルで続けた担当が 1 人でもいる時は、絵の担当も、新しい計画で作り直す担当（`redo`）に数える（新しいフォルダに、前の絵のファイルが無いため。後ろの担当も作り直しになる）。**続けた担当が 1 人もいない時は、絵の担当がいても、`redo` は空**（書き直す物が無いので、`rewrite` は何も作らない）。
 - `teamContract`: `carry` に絵の担当の名前があれば `引き継ぐ成果の形を確認してください。`
@@ -188,7 +188,7 @@ function pictureIssue(repo, index, answer) → string | null
 
 - 381 で足した `standingRules(load, warn)` の返す物に、`picture`（`{ port, model, size }` か `null`）を足す。今ある `standingCrew(load, warn)` は、名前と動きを変えない。
 - `goal`: `designTeam` と `draft` に、`picture` を渡す（`designTeam(…, { crew, picture: !!picture, … })`、`draft(directory, request, { places, picture })`）。`--crew` を付けた時も、決まりのファイルの `picture` を使う。
-- `init` と `rewrite`（380）: `draft` に `picture` を渡す。
+- `init` と `rewrite`（386）: `draft` に `picture` を渡す。
 - 警告（決まりのファイルを読めない時の 1 行）が、1 回の命令で 2 回出ないようにする（381 のまま）。
 
 ## 7. 試験（`tests/eve-picture.test.mjs` を新しく作る。足す所は `tests/eve-rules.test.mjs` にも）

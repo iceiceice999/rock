@@ -1,6 +1,6 @@
 # Eve の決まりのファイル（EVE.md）と、送る前の確かめ
 
-2026-12-25 作成。設計は [設計して渡す Eve](../noah/eve-design-and-handoff-20261225.md) の 5.4・5.5・6 章・7 章。実装は作業票 [377](../../codex/tasks/377-eve-rules-and-ready-check.md)・[380](../../codex/tasks/380-eve-send-guards-and-rewrite.md)・[381](../../codex/tasks/381-eve-search-places.md)・[382](../../codex/tasks/382-eve-picture-work.md)。
+2026-12-25 作成。設計は [設計して渡す Eve](../noah/eve-design-and-handoff-20261225.md) の 5.4・5.5・6 章・7 章。実装は作業票 [377](../../codex/tasks/377-eve-rules-and-ready-check.md)・[386](../../codex/tasks/386-eve-send-guards-and-rewrite.md)・[381](../../codex/tasks/381-eve-search-places.md)・[382](../../codex/tasks/382-eve-picture-work.md)。
 
 - 本人が言う一言: 「Claude MD みたいな、MD ファイル作って、そのルールちゃんと決めとく」「毎回毎回指示するのめんどくさい」「完全に触らなくても勝手に進んでるような」（2026-12-25 の音声メモ。録音の控えは `2026-12-25-1550`）。
 - Goal（Eveが作る）: 目的＝本人が決まりを 1 回書けば、毎回の指定と確認が要らなくなり、外のモデルを使えない時も仕事が止まらない / 入力＝本人が書いた EVE.md / 期待成果＝読み取った決まりの一覧。入れ替えた時の理由の 1 行 / 予算上限＝増えない（外へ渡す回数と文字の数は、本人が書いた 1 日の上限まで）/ 要る権限＝増えない（外部操作の許可は Broker、手（操作）の許可は[委任状](noah-hands.md)のまま。このファイルでは開けない）。
@@ -68,7 +68,7 @@ node scripts/eve-amc.mjs rules
 
 ## 書き直し
 
-端末のモデルで続けた担当は、`status` の行に `switched`（理由の 1 行）が出る。Codex を使えるようになったら、`node scripts/eve-amc.mjs rewrite 前のフォルダ 新しいフォルダ` で、書き直しの下書きを作る。書き直すのは、続けた担当と、その成果を使った後ろの担当だけ。ほかの成果は引き継ぐ。前の計画は変えない。採用は、今までどおり `approve`。まだ使えない時は、理由を出して、何も作らない（終了値 3）。
+端末のモデルで続けた担当は、`status` の行に `switched`（理由の 1 行）が出る。Codex を使えるようになったら、`node scripts/eve-amc.mjs rewrite 前のフォルダ 新しいフォルダ` で、書き直しの下書きを作る。書き直すのは、続けた担当と、その成果を使った後ろの担当だけ。ほかの成果は引き継ぐ。絵の担当は引き継がず、書き直しをする時に作り直す（絵があるだけでは、書き直さない）。前の計画は変えない。採用は、今までどおり `approve`。まだ使えない時は、理由を出して、何も作らない（終了値 3）。
 
 ## 確かめた事と、まだの事
 

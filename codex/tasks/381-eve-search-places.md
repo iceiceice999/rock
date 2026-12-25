@@ -1,6 +1,6 @@
 # 381 — 調べ物で読む場所を、本人が選べるようにする（同じ運営者の 4 つ）
 
-作成: 2026-12-25（Fable）。実装する人: Opus（この作業票と同じ PR）。先に要る物: [作業票 380](380-eve-send-guards-and-rewrite.md)（同じ PR。先に入っている事）。設計: [設計して渡す Eve](../../docs/noah/eve-design-and-handoff-20261225.md) の 5.5。
+作成: 2026-12-25（Fable）。実装する人: Opus（この作業票と同じ PR）。先に要る物: [作業票 386](386-eve-send-guards-and-rewrite.md)（同じ PR。先に入っている事）。設計: [設計して渡す Eve](../../docs/noah/eve-design-and-handoff-20261225.md) の 5.5。
 
 ## なぜ
 
@@ -27,7 +27,7 @@
 6. 試験は、通信をしない（偽の `transport`）。
 7. npm の依存を足さない。`app/`・`components/`・`lib/eve-crew.ts` を変えない。
 
-## 0. 先に、380 の見直しの 1 点を直す（[作業票 380](380-eve-send-guards-and-rewrite.md) の 11 章の 4）
+## 0. 先に、386 の見直しの 1 点を直す（[作業票 386](386-eve-send-guards-and-rewrite.md) の 11 章の 4）
 
 - `lib/eve-handoff.ts` の `handoffStep`: 続けるモデルが無い時の誤りを `Object.assign(Error('続けるモデルがありません。'), { stalled: cause })` にする（文は変えない）。
 - `scripts/eve-crew.mjs` の `crewChat`: 誤りに `held` か `stalled` があれば、その理由で `onHeld` を呼んでから、同じ誤りを投げ直す。
@@ -69,7 +69,7 @@ export function validSearchHosts(value: unknown): value is SearchHost[]
 - 書いていない場所: 日本語版ウィキペディアは `読む`、ほかは `読まない`。
 - 節があって、読む場所が 1 つも無くなる時は、ファイルの最後で `「## 調べ物で読む場所」で、読む場所が 1 つもありません。` を投げる。
 - 型: `EveRules.places: SearchHost[] | null`。節が無ければ `null`（既定）。節があれば、読む場所のホストを、表の順で。凍らせる。
-- `describeEveRules`: `断られた時: …` の行の前に、1 行足す。`調べ物で読む場所: ` + 読む場所の `name` を `・` でつないだ物（`null` の時は `日本語版ウィキペディア`）。380 の後は 9 行なので、10 行になる。
+- `describeEveRules`: `断られた時: …` の行の前に、1 行足す。`調べ物で読む場所: ` + 読む場所の `name` を `・` でつないだ物（`null` の時は `日本語版ウィキペディア`）。386 の後は 9 行なので、10 行になる。
 
 ## 3. `scripts/eve-crew.mjs`（`lookUp`）
 
@@ -112,7 +112,7 @@ export function standingRules(load = loadEveRules, warn = console.error) → { c
 
 - `goal` と `init` と `rewrite`: `draft(directory, request, { places })`。`--crew` を付けた時も、決まりのファイルの `places` を使う（`null` なら渡さない）。
 - 決まりのファイルを読めない時の警告が、1 回の命令で 2 回出ないようにする。
-- `rewrite`（380）で作る新しい計画の場所は、その時の決まりのファイルの場所（前の計画の場所ではない）。
+- `rewrite`（386）で作る新しい計画の場所は、その時の決まりのファイルの場所（前の計画の場所ではない）。
 
 ## 6. 試験
 

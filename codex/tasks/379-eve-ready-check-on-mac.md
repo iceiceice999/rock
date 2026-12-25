@@ -27,7 +27,7 @@
    node scripts/build-eve-mac.mjs "$dir/eve.next.mjs" && mv "$dir/eve.next.mjs" "$dir/eve.mjs"
    ```
 
-2. 決まりのファイルを置き、読み取りを確かめる。`found` が `true`、終了値が 0 である事。`rules` の行の数は、main に入っている作業票で決まる（377 だけなら 7 行。380 までで 9 行。381 までで 10 行。382 までで 11 行）。数を結果に書く。
+2. 決まりのファイルを置き、読み取りを確かめる。`found` が `true`、終了値が 0 である事。`rules` の行の数は、main に入っている作業票で決まる（377 だけなら 7 行。PR #441 の 386・381・382 が入った後は 11 行）。数を結果に書く。
 
    ```sh
    cp examples/eve-agent-engineering/EVE.md "$HOME/Library/Application Support/Noah/EVE.md"
@@ -86,7 +86,7 @@
 
    見分けた後の動き（別の置き場へ 1 回回すか）は、[作業票 370](370-eve-engine-router.md) の `classifyStall`・`decideFallback`（`rate-limit`）が決める。この票が集めるのは、Codex の出力を `rate-limit` と見分ける材料だけ。
 
-## 2026-12-25 17:25 の本人の答えで足す手順（作業票 380 が main に入っている時。手順 9 の後に行う）
+## 2026-12-25 17:25 の本人の答えで足す手順（作業票 386 が main に入っている時。手順 9 の後に行う）
 
 10. **送る量の上限。** EVE.md の `## 外のモデル` に `- codex に送る量: 1日1000字まで` を足す。手順 5 と同じ計画を、新しいフォルダで、本物のログインのまま動かす。
 
@@ -115,7 +115,7 @@
 
 12. **おすすめの決まりを置く（本人の答え「適切に設定して」）。** 確かめが全部終わったら、`examples/eve-agent-engineering/EVE.recommended.md` を、`~/Library/Application Support/Noah/EVE.md` に写す（`chmod 600`）。`node scripts/eve-amc.mjs rules` の出力を、結果に書く。Mac の「Codexに渡す」を 1 回押し、窓が出ずに `今日 1 回目` の 1 行が出る事。**置いた事を、本人に知らせる。**（戻す時は、このファイルを消す。）
 
-返事が無かった後の 10 分の休み（380 の 4.2）は、本物の Codex を黙らせる方法が無いので、この票では確かめない（偽物での試験だけ）。
+返事が無かった後の 10 分の休み（386 の 4.2）は、本物の Codex を黙らせる方法が無いので、この票では確かめない（偽物での試験だけ）。
 
 ## 合格の条件
 
