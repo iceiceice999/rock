@@ -25,8 +25,8 @@
 
 ## Web D1
 
-- expected latest migration: 0102_noah_income_evidence.sql
-- migration files: 80
+- expected latest migration: 0107_noah_standing_purpose.sql
+- migration files: 81
 - accidental duplicate: 0
 - published convergence definitions: 25
 - Marketplace relation guards: 8

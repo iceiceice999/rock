@@ -4247,6 +4247,8 @@ export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
   revision: integer('revision').notNull().default(1),
+  // 「稼ぐ」の印（drizzle/0107_noah_standing_purpose.sql。W-eve-earn-phrase-3）。空か 'earn'。今ある行は空のまま。
+  purpose: text('purpose'),
 }, t => [
   primaryKey({ columns: [t.ownerId, t.agentId] }),
   index('noah_standing_agents_running').on(t.runningRunId).where(sql`${t.runningRunId} IS NOT NULL`),
@@ -4254,6 +4256,9 @@ export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   check('noah_standing_agents_state_values', sql`${t.state} IN ('on', 'paused', 'attention')`),
   check('noah_standing_agents_daily_runs', sql`${t.dailyRuns} BETWEEN 1 AND 12`),
   check('noah_standing_agents_running_pair', sql`(${t.runningRunId} IS NULL) = (${t.runningSince} IS NULL)`),
+  // 「稼ぐ」の印の Agent は、本人 1 人に 1 つ（R-eve-goal-agent-07）。
+  uniqueIndex('noah_standing_agents_earn').on(t.ownerId).where(sql`${t.purpose} = 'earn'`),
+  check('noah_standing_agents_purpose', sql`${t.purpose} IS NULL OR ${t.purpose} = 'earn'`),
 ]);
 export const noahStandingEvents = sqliteTable('noah_standing_events', {
   id: text('id').primaryKey().notNull(),
