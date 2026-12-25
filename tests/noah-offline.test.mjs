@@ -124,10 +124,11 @@ void test('Noah 単独の通知は本文を読まず、押すと自分の受信�
 });
 
 void test('いま鳴った任せ方の記録がある時だけ、押した先が「任せ方」の節になる', async () => {
-  const row = (patch) => ({ quiet: false, notifiedAt: Date.now(), ...patch });
+  const row = (patch) => ({ quiet: false, createdAt: Date.now(), notifiedAt: Date.now(), ...patch });
   for (const [reply, path] of [
     [{ open: true, recent: [row()] }, '/noah/preferences#noah-trust-title'],
     [{ open: true, recent: [row({ notifiedAt: null })] }, '/noah/preferences#noah-trust-title'],
+    [{ open: true, recent: [row({ notifiedAt: null, createdAt: Date.now() - 86_400_001 })] }, '/noah/activity'],
     [{ open: true, recent: [row({ notifiedAt: Date.now() - 3_600_000 }), row({ quiet: true, notifiedAt: null })] }, '/noah/activity'],
     [{ open: true, recent: [] }, '/noah/activity'],
     [{ open: false }, '/noah/activity'],

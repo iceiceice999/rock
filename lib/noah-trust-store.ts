@@ -142,6 +142,24 @@ export function createNoahTrustStore({ db }: { db: D1Database }) {
       return write(async () => changed(await db.prepare("UPDATE noah_trust_requests SET state = ?, decided_via = ?, decided_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ? AND state = 'waiting' AND expires_at > ?")
         .bind(input.answer === 'approve' ? 'approved' : 'denied', input.via, input.now, input.ownerId, input.id, input.revision, input.now).run()));
     },
+    /**
+     * 待ちの間に、本人が待たない段へ変えた時: 待ちの行を、進めた記録（told）に変える。時刻は進めた時刻にし、知らせはこれから（notified_at は空）。
+     * 読んだ版のまま待っている時だけ。ほかの所で答えた・変わった時は null。
+     */
+    async tellWaiting(row: TrustRequestRow, input: { sourceRef: string; quiet: boolean; now: number; expiresAt: number }): Promise<TrustRequestRow | null> {
+      const moved = await write(async () => changed(await db.prepare("UPDATE noah_trust_requests SET kind = 'tell', state = 'told', source_ref = ?, quiet = ?, notified_at = NULL, created_at = ?, expires_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ? AND state = 'waiting' AND expires_at > ?")
+        .bind(input.sourceRef, input.quiet ? 1 : 0, input.now, input.expiresAt, row.ownerId, row.id, row.revision, input.now).run()));
+      return moved ? this.request(row.ownerId, row.id) : null;
+    },
+    /**
+     * 許可が出て、まだ使っていない動き（期限内）。同じ 1 回の動き（source・source_ref が同じ）の行が 2 つ以上ある時は、
+     * 待ち・「やめる」が残っていない時だけ、id がいちばん小さい 1 行を返す（起こすのは 1 回）。of は、その動きだけを見る時。
+     */
+    async approvedReady(source: string, now: number, limit: number, of?: { ownerId: string; sourceRef: string }): Promise<TrustRequestRow[]> {
+      return read(async () => (await all(db.prepare(`SELECT ${REQUEST_COLUMNS} FROM noah_trust_requests r WHERE state = 'approved' AND source = ? AND expires_at > ?${of ? ' AND owner_id = ? AND source_ref = ?' : ''}
+        AND NOT EXISTS (SELECT 1 FROM noah_trust_requests s WHERE s.owner_id = r.owner_id AND s.source = r.source AND s.source_ref = r.source_ref AND s.expires_at > ? AND (s.state IN ('waiting', 'denied') OR (s.state = 'approved' AND s.id < r.id)))
+        ORDER BY random() LIMIT ?`).bind(source, now, ...(of ? [of.ownerId, of.sourceRef] : []), now, limit))).map(requestOf), []);
+    },
     /** 許可を 1 回使う（approved → used）。期限の前の時だけ。2 回目は偽。複数の時は、全部が使える時だけ、全部を 1 つの文で使う。 */
     async consume(owner: string, ids: readonly string[], now: number): Promise<boolean> {
       if (!ids.length) return false;

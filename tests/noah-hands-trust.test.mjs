@@ -18,7 +18,7 @@ const send = (id, extra) => reply(handLine('earn.proposal.send', proposal(id, ex
 const signup = (destination, level) => reply(handLine('registration.start', { destination, level }));
 
 /** 手の土台 + 本物の任せ方。levels は本人が選んだ段。between は、任せ方が答えた後・手の記録を取る前に挟む事。 */
-async function world(t, levels = {}, { between, agree } = {}) {
+async function world(t, levels = {}, { between, agree, wake } = {}) {
   let trust;
   const f = handsFixture(t, { trust: async (input) => { const answer = await trust(input); await between?.(f, answer); return answer; } });
   for (const name of ['0090_noah_trust.sql', '0103_noah_trust_notify.sql']) f.sql.exec(readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8'));
@@ -26,7 +26,7 @@ async function world(t, levels = {}, { between, agree } = {}) {
   const service = createNoahTrustService({
     open: true, store: createNoahTrustStore({ db: f.db }), now: f.time, uuid: f.uuid, authenticate: async () => OWNER,
     notify: async (_owner, source) => { pushes.push(source); },
-    approved: async (owner, row) => { const event = handApprovedEvent(owner, row, f.time()); if (event) await f.engine.enqueue(event); },
+    approved: async (owner, row) => { wake?.(row); const event = handApprovedEvent(owner, row, f.time()); if (event) await f.engine.enqueue(event); },
   });
   trust = createHandTrust(service);
   const post = async (body) => {
@@ -41,7 +41,7 @@ async function world(t, levels = {}, { between, agree } = {}) {
   const answer = (row, value = 'approve') => post({ action: 'decide', requestId: row.id, answer: value, via: 'screen', revision: row.revision });
   const reasons = () => f.rows('noah_hand_calls', '1 = 1 ORDER BY rowid').map((r) => [r.state, r.reason]);
   const requests = () => f.rows('noah_trust_requests', "source = 'noah-hands' ORDER BY rowid");
-  return { f, pushes, service, waiting, answer, reasons, requests };
+  return { f, pushes, service, post, waiting, answer, reasons, requests };
 }
 
 void test('手と種類の表: 台帳の手は全部載っていて、7 章の表と同じ。登録は段で種類が増える', () => {
@@ -199,4 +199,91 @@ void test('組み立て: NOAH_TRUST が閉じている時は、手に任せ方�
   };
   assert.ok(!('trust' in await build(closedNoahTrust())));
   assert.equal(typeof (await build({ open: true, pass: async () => ({ decision: 'run' }) })).trust, 'function');
+});
+
+void test('待ちの間に段を「知らせる」「任せる」に変えたら、次の同じ手が進む。記録の行は残る。「やめる」は期限まで効く', async (t) => {
+  for (const [level, quiet, rings] of [['tell', 0, 1], ['trust', 1, 0]]) {
+    const w = await world(t, { work: 'ask' }), { f } = w;
+    await f.round(reply(READ));
+    assert.equal(f.calls.length, 0);
+    await w.post({ action: 'set', category: 'work', level, revision: 1 });
+    w.pushes.length = 0;
+    await f.round(reply(READ));
+    assert.equal(f.calls.length, 1);
+    assert.deepEqual(w.requests().map((r) => [r.state, r.quiet]), [['told', quiet]]);
+    assert.equal(w.pushes.length, rings);
+  }
+  const w = await world(t, { work: 'ask' }), { f } = w;
+  await f.round(reply(READ));
+  await w.answer(w.waiting()[0], 'deny');
+  await w.post({ action: 'set', category: 'work', level: 'trust', revision: 1 });
+  await f.round(reply(READ));
+  assert.equal(f.calls.length, 0);
+  f.advance(25 * HOUR);
+  await f.round(reply(READ));
+  assert.equal(f.calls.length, 1);
+});
+
+void test('2 つの待ちのうち 1 つだけ軽くした時は、残りの許可まで進まない', async (t) => {
+  const w = await world(t, { signup: 'ask', personal: 'ask' }), { f } = w;
+  const go = () => f.round(signup('test-site', 'contact'));
+  await go();
+  await w.post({ action: 'set', category: 'personal', level: 'trust', revision: 1 });
+  await go();
+  assert.equal(f.calls.length, 0);
+  await w.answer(w.waiting().find((r) => r.category === 'signup'));
+  await go();
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(w.requests().map((r) => [r.category, r.state, r.quiet]), [['signup', 'used', 0], ['personal', 'told', 1]]);
+});
+
+void test('起こす合図が失敗しても、次の tick が入れ直す。何回 tick が来ても 1 回だけ。使った後・期限の後は入れない', async (t) => {
+  let down = true;
+  const w = await world(t, { work: 'ask' }, { wake: () => { if (down) throw new Error('止まった'); } }), { f } = w;
+  const woken = () => f.rows('noah_standing_events', "event_key LIKE 'trust:%'").map((e) => e.event_key);
+  await f.round(reply(READ));
+  const [row] = w.waiting();
+  await w.answer(row);
+  await w.service.tick();
+  assert.deepEqual(woken(), []);
+  down = false;
+  await w.service.tick(); await w.service.tick();
+  assert.deepEqual(woken(), [`trust:${row.id}`]);
+  await f.round(reply(READ));
+  assert.equal(f.calls.length, 1);
+  f.sql.exec("DELETE FROM noah_standing_events WHERE event_key LIKE 'trust:%'");
+  await w.service.tick();
+  assert.deepEqual(woken(), []);
+  down = true;
+  await f.round(reply(READ));
+  await w.answer(w.waiting()[0]);
+  down = false; f.advance(25 * HOUR);
+  await w.service.tick();
+  assert.deepEqual(woken(), []);
+});
+
+void test('種類が 2 つとも「たずねる」の登録: 全部の許可がそろった時に、1 回だけ起こす。1 つでも「やめる」なら起こさない', async (t) => {
+  for (const [second, count] of [['approve', 1], ['deny', 0]]) {
+    const w = await world(t, { signup: 'ask', personal: 'ask' }), { f } = w;
+    const woken = () => f.count('noah_standing_events', "event_key LIKE 'trust:%'");
+    await f.round(signup('test-site', 'contact'));
+    await w.answer(w.waiting()[0]); await w.service.tick();
+    assert.equal(woken(), 0);
+    await w.answer(w.waiting()[0], second); await w.service.tick(); await w.service.tick();
+    assert.equal(woken(), count);
+  }
+});
+
+void test('終わった行（使った・知らせた）と送り先の名前が違っても、次の回は新しく決め直す', async (t) => {
+  const w = await world(t, { work: 'tell' });
+  const pass = (target, sourceRef) => w.service.pass(OWNER, ['work'], { source: 'noah-hands', sourceRef, actionKey: 'g:1', target, items: [] });
+  assert.deepEqual(await pass('a.jp', 'r:1'), { decision: 'run' });
+  assert.deepEqual(await pass('b.jp', 'r:2'), { decision: 'run' });
+  await assert.rejects(pass('c.jp', 'r:2'), (e) => e.status === 409, '同じ 1 回の中では、別の中身にしない');
+  await w.post({ action: 'set', category: 'work', level: 'ask', revision: 1 });
+  assert.deepEqual(await pass('b.jp', 'r:3'), { decision: 'wait' });
+  await assert.rejects(pass('c.jp', 'r:4'), (e) => e.status === 409, '待っている許可は、本人が見た中身だけ');
+  await w.answer(w.waiting()[0]);
+  assert.deepEqual(await pass('b.jp', 'r:4'), { decision: 'run' });
+  assert.deepEqual(await pass('c.jp', 'r:5'), { decision: 'wait' });
 });

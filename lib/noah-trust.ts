@@ -59,6 +59,8 @@ export const NOAH_TRUST_WAITING_MAX = 50;
 export const NOAH_TRUST_RERING_AFTER_MS = 60_000;
 export const NOAH_TRUST_RERING_UNTIL_MS = 24 * 60 * 60 * 1000;
 export const NOAH_TRUST_TICK_ROWS = 50;
+/** 送り先に断られた（5xx・429）知らせを、次に試すまでの間（候補。寄港日の知らせと同じ）。 */
+export const NOAH_TRUST_PUSH_GAP_MS = 10 * 60_000;
 /** 段を軽くした事の記録に使う、仕組みの名前と送り先の名前。 */
 export const NOAH_TRUST_SETTING_SOURCE = 'noah-trust';
 export const NOAH_TRUST_SETTING_TARGET = '任せ方の変更';

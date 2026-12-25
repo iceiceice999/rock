@@ -7,9 +7,11 @@
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { noahCloudId } from './noah-cloud-contract.ts';
+import { NOAH_HANDS_TRUST_SOURCE } from './noah-hands-trust.ts';
 import type { DelegationMode } from './noah-profile-contract.ts';
+import type { createNoahPush } from './noah-push.ts';
 import {
-  NOAH_TRUST_BODY_BYTES, NOAH_TRUST_CATEGORIES, NOAH_TRUST_RECENT, NOAH_TRUST_RERING_AFTER_MS, NOAH_TRUST_RERING_UNTIL_MS, NOAH_TRUST_SETTING_SOURCE, NOAH_TRUST_SETTING_TARGET,
+  NOAH_TRUST_BODY_BYTES, NOAH_TRUST_CATEGORIES, NOAH_TRUST_PUSH_GAP_MS, NOAH_TRUST_RECENT, NOAH_TRUST_RERING_AFTER_MS, NOAH_TRUST_RERING_UNTIL_MS, NOAH_TRUST_SETTING_SOURCE, NOAH_TRUST_SETTING_TARGET,
   NOAH_TRUST_TELL_PUSHES_PER_DAY, NOAH_TRUST_TICK_ROWS, NOAH_TRUST_WAIT_MS, NOAH_TRUST_WAITING_MAX,
   noahTrustCapProblem, noahTrustCategory, noahTrustChosen, noahTrustClosedDecision, noahTrustDay, noahTrustDayStart, noahTrustDecide, noahTrustEased, noahTrustFullSource, noahTrustItems,
   noahTrustLevel, noahTrustLevelProblem, noahTrustMoreSource, noahTrustPushSource, noahTrustRef, noahTrustRule, noahTrustSource, noahTrustStored, noahTrustTarget,
@@ -64,15 +66,28 @@ export type NoahTrustServiceDeps = {
   open: boolean;
   authenticate: (request: Request) => Promise<string>;
   store: NoahTrustStore;
-  /** 知らせの口（lib/noah-push.ts の notifyOwner）。source は行の id と日付と数だけ。失敗しても行は残す。 */
+  /** 知らせの口（下の noahTrustNotifier）。source は行の id と日付と数だけ。送れなかった時は例外を出す事（印を付けず、次の合図で鳴らし直す）。 */
   notify: (owner: string, source: string) => Promise<void>;
   /** 接続ごとの任せる範囲を読む（lib/noah-trust.ts の noahTrustDelegationOf）。読めない時は 'deny' を返す事（止めを飛ばさない）。 */
   delegation?: (owner: string, connection: { target: string; action: string; digest: string }) => Promise<DelegationMode | null>;
-  /** 本人が許可した時に、頼んだ仕組みへ伝える（続けて任せる Agent を起こす）。失敗しても、許可は残る。 */
+  /** 本人が許可した時に、頼んだ仕組みへ伝える（続けて任せる Agent を起こす）。失敗しても許可は残り、次の合図が同じ行でもう一度呼ぶ（2 回呼ばれてもよい形にする事）。 */
   approved?: (owner: string, row: TrustRequestRow) => Promise<void>;
   now?: () => number;
   uuid?: () => string;
 };
+
+/**
+ * 今ある知らせ（lib/noah-push.ts）を、任せ方の知らせの口にする。閉じている・断られた（5xx・429）・鳴らす端末が無い時は、例外にする（未送信のまま残す）。
+ * 断られた時は 10 分（候補）空けて試し直す。回数では切らず、鳴らし直しの窓（24 時間。候補）で終わる。結果が分からない（時間切れ）物は、push の側の決まりどおり、送り直さない。
+ */
+export function noahTrustNotifier(push: Pick<ReturnType<typeof createNoahPush>, 'devices' | 'notifyWithRetry'>): NoahTrustServiceDeps['notify'] {
+  return async (owner, source) => {
+    const result = await push.notifyWithRetry(owner, source, { attempts: Infinity, gapMs: NOAH_TRUST_PUSH_GAP_MS, until: Infinity });
+    if (result !== 'done') throw new Error(`push-${result}`);
+    // 端末が 0 台の時も 'done' が返るので、ここで見分ける。
+    if (!(await push.devices.list(owner)).some((d) => d.noahAutomation.value.state === 'enabled')) throw new Error('push-no-device');
+  };
+}
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie, Authorization' } });
 const fail = (message: string, status = 400): never => { throw new NoahAgentError(message, status); };
@@ -165,14 +180,22 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
   /**
    * 行の知らせを鳴らし、済んだ印を付ける。鳴らす前や途中で止まった行は、印が無いので、次の合図（tick）が同じ source で鳴らし直す。
    * 「知らせる」は 1 日 20 件まで。超えた分は鳴らさず、次の日のまとめに回す。段を軽くした記録は、数に入れず必ず鳴らす。
+   * 待ちから「知らせる」に変わった行（版が 2 以上）は、たずねた時の合図と別の source にする（push の側が、同じ source を 2 回鳴らさないため）。
    */
   async function ring(row: TrustRequestRow): Promise<void> {
     if (row.quiet) return;
     try {
       const counted = row.kind === 'tell' && row.source !== NOAH_TRUST_SETTING_SOURCE;
-      if (!counted || await store.tellRank(row, noahTrustDayStart(row.createdAt)) <= NOAH_TRUST_TELL_PUSHES_PER_DAY) await deps.notify(row.ownerId, noahTrustPushSource(row.id));
+      if (!counted || await store.tellRank(row, noahTrustDayStart(row.createdAt)) <= NOAH_TRUST_TELL_PUSHES_PER_DAY) await deps.notify(row.ownerId, noahTrustPushSource(row.id) + (row.kind === 'tell' && row.revision > 1 ? ':told' : ''));
       await store.markNotified(row.id, now());
     } catch { /* 知らせが届かなくても、行（記録）は残っている。印が無いので、次の合図で鳴らし直す。 */ }
+  }
+
+  /** 待ちの行を、進めた記録に変えて知らせる。黙って進める段（trust）でも、鳴らさない行を残す。変えられなかった時は null。 */
+  async function tellWaiting(row: TrustRequestRow, sourceRef: string, quiet: boolean, at: number): Promise<TrustRequestRow | null> {
+    const told = await store.tellWaiting(row, { sourceRef, quiet, now: at, expiresAt: at + NOAH_TRUST_WAIT_MS });
+    if (told) await ring(told);
+    return told;
   }
 
   /** 仕組みの側が、動きの前に呼ぶ（HTTP ではない）。 */
@@ -182,7 +205,7 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
     const at = now();
     await store.expire(owner, at);
     const existing = await store.byAction(owner, action.actionKey);
-    if (existing) return outcomeOf(sameAction(existing, category, action), at);
+    if (existing && sameAction(existing, category, action).state !== 'waiting') return outcomeOf(existing, at);
     let delegation: DelegationMode | null = null;
     if (input.connection) {
       const c = input.connection;
@@ -190,6 +213,11 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
       delegation = deps.delegation ? await deps.delegation(owner, c).catch(() => 'deny' as const) : 'deny';
     }
     const { decision, quiet } = await decide(owner, category, action, delegation);
+    if (existing) {
+      // 待ちの間に、本人が待たない段へ変えた時は、待ちを閉じて進める。
+      if (decision !== 'tell' && decision !== 'trust') return outcomeOf(existing, at);
+      return outcomeOf(await tellWaiting(existing, action.sourceRef, quiet || decision === 'trust', at) ?? await store.byAction(owner, action.actionKey) ?? existing, at);
+    }
     if (decision === 'deny') return { decision: 'deny', reason: 'delegation' };
     if (decision === 'trust') return { decision: 'trust' };
     const row = await write(owner, category, action, decision, quiet, at);
@@ -200,21 +228,27 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
    * Agent の手のように、同じ中身の動きが何度も来て、種類が 2 つ以上になる動きの門。いちばん厳しい答えになる。
    * - run: 進めてよい（「知らせる」の行は書いた。許可は使った）。wait: 本人の許可を待つ。stop: 進めない。
    * - actionKey は、動きの中身の鍵（引数の指紋を入れる）。sourceRef は、1 回ごとの番号。前の回の許可を使い終えた後・期限の後は、新しい行で決め直す。
-   *   「やめる」の答えは、その行の期限まで効く。
+   *   「やめる」の答えは、その行の期限まで効く（後で段を軽くしても）。待ちの間に段を「知らせる」「任せる」に変えた時は、待ちを閉じて進む。
    * - 全部の種類の許可がそろうまで、1 つも使わず、「知らせる」の行も書かない（進まない動きを、知らせない）。
    */
   async function pass(...[owner, categories, input]: Parameters<NoahTrustPass>): ReturnType<NoahTrustPass> {
     if (!categories.length || !categories.every(noahTrustCategory)) fail('種類を確認してください。');
     const action = checked(owner, input), at = now();
     await store.expire(owner, at);
-    const asks: { row: TrustRequestRow }[] = [], fresh: { category: NoahTrustCategory; action: Action; decision: 'ask' | 'tell'; quiet: boolean }[] = [];
+    const asks: { row: TrustRequestRow }[] = [], eased: { row: TrustRequestRow; quiet: boolean }[] = [], fresh: { category: NoahTrustCategory; action: Action; decision: 'ask' | 'tell'; quiet: boolean }[] = [];
     for (const category of new Set(categories)) {
       const base = `${action.actionKey}:${category}`;
       const latest = await store.latestAction(owner, base);
       if (latest) {
-        const row = sameAction(latest.row, category, { ...action, actionKey: base });
-        const outcome = outcomeOf(row, at), again = row.sourceRef === action.sourceRef;
-        if (outcome.decision === 'ask') { asks.push({ row }); continue; }
+        const { row } = latest, outcome = outcomeOf(row, at), again = row.sourceRef === action.sourceRef;
+        // 終わった行とは比べない（新しい行で決め直す）。
+        if (outcome.decision === 'ask' || again) sameAction(row, category, action);
+        if (outcome.decision === 'ask') {
+          const current = row.state === 'waiting' ? await decide(owner, category, action, null) : null;
+          if (current?.decision === 'tell' || current?.decision === 'trust') eased.push({ row, quiet: current.quiet || current.decision === 'trust' });
+          else asks.push({ row });
+          continue;
+        }
         if (outcome.decision === 'deny' && (again || (outcome.reason === 'denied' && row.expiresAt > at))) return { decision: 'stop' };
         if (outcome.decision === 'tell' && again) continue;
       }
@@ -226,6 +260,8 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
     for (const f of newAsks) if (!await write(owner, f.category, f.action, 'ask', false, at)) return { decision: 'stop' };
     if (newAsks.length || asks.some(({ row }) => row.state !== 'approved')) return { decision: 'wait' };
     if (asks.length && !await store.consume(owner, asks.map(({ row }) => row.id), at)) return { decision: 'wait' };
+    // 読んだ後に、ほかの所で答えた・変わった待ちがあれば、進めない。
+    for (const { row, quiet } of eased) if (!await tellWaiting(row, action.sourceRef, quiet, at)) return { decision: 'wait' };
     for (const f of fresh) await write(owner, f.category, f.action, 'tell', f.quiet, at);
     return { decision: 'run' };
   }
@@ -237,12 +273,14 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
   }
 
   /**
-   * 毎分の合図。① 知らせの前に止まった行（1 分〜24 時間前）を鳴らし直す。② 前の日の「知らせる」が上限を超えた人へ、「ほか n 件」を 1 回。
-   * どちらも 1 回の合図で 50 件まで。まだ済んでいない分だけを進めるので、何人いても、くり返しの合図で全員に届く。同じ source は push の側で 2 回送らない。
+   * 毎分の合図。① 知らせの前に止まった行（1 分〜24 時間前）を鳴らし直す。② 許可が出たまま使われていない手（期限内）で、Agent を起こす合図を入れ直す（鍵が同じなので、二重には起きない）。
+   * ③ 前の日の「知らせる」が上限を超えた人へ、「ほか n 件」を 1 回。
+   * どれも 1 回の合図で 50 件まで。まだ済んでいない分だけを進めるので、何人いても、くり返しの合図で全員に届く。同じ source は push の側で 2 回送らない。
    */
   async function tick() {
     const at = now(), to = noahTrustDayStart(at), from = to - DAY, day = noahTrustDay(from);
     for (const row of await store.unrung(at - NOAH_TRUST_RERING_UNTIL_MS, at - NOAH_TRUST_RERING_AFTER_MS, at, NOAH_TRUST_TICK_ROWS)) await ring(row);
+    if (deps.approved) for (const row of await store.approvedReady(NOAH_HANDS_TRUST_SOURCE, at, NOAH_TRUST_TICK_ROWS)) await deps.approved(row.ownerId, row).catch(() => undefined);
     let processed = 0;
     if (await store.digestDone(day)) return { processed };
     const due = await store.tellOverflow(day, from, to, NOAH_TRUST_TELL_PUSHES_PER_DAY, NOAH_TRUST_TICK_ROWS);
@@ -310,7 +348,10 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
     if (row!.state !== 'waiting' || row!.expiresAt <= at) fail('この事には、もう答えられません。', 409);
     if (row!.revision !== b.revision) fail('他の所で変わりました。読み直してください。', 409);
     if (!await store.decide({ ownerId: owner, id: row!.id, revision: row!.revision, answer: b.answer as 'approve' | 'deny', via: b.via as TrustVia, now: at })) fail('この事には、もう答えられません。', 409);
-    if (b.answer === 'approve') await deps.approved?.(owner, row!).catch(() => undefined);
+    // 種類が 2 つ以上の動きは、全部の許可がそろった時に 1 回だけ起こす。失敗した時は、次の合図（tick）が入れ直す。
+    if (b.answer === 'approve' && deps.approved) {
+      try { for (const ready of await store.approvedReady(row!.source, at, 1, row!)) await deps.approved(owner, ready); } catch { /* 許可は残っている。 */ }
+    }
   }
 
   async function handle(request: Request): Promise<Response> {

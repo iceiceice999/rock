@@ -38,12 +38,12 @@ self.addEventListener('fetch', (event) => {
 });
 
 // 合図には中身が無い。いま鳴らした任せ方の記録があるかを、本人の Noah に聞く。読めない・遅い（3 秒。候補）・閉じている時は、偽。
-// 10 分（候補）より前に鳴らした物は、この合図の物とみなさない。
+// 10 分（候補）より前に鳴らした物と、鳴らさないまま 24 時間（候補。鳴らし直しの窓）を過ぎた物は、この合図の物とみなさない。
 async function trustNews() {
   try {
     const response = await fetch('/api/noah/trust', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
     const view = response.ok ? await response.json() : null;
-    return view?.open === true && view.recent.some(row => !row.quiet && (row.notifiedAt === null || Date.now() - row.notifiedAt < 600_000));
+    return view?.open === true && view.recent.some(row => !row.quiet && (row.notifiedAt === null ? Date.now() - row.createdAt < 86_400_000 : Date.now() - row.notifiedAt < 600_000));
   } catch { return false; }
 }
 
