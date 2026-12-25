@@ -301,7 +301,7 @@ void test('受入 5: 画面の文に金額が無い。全部の文に 5 つの�
 void test('受入 4: 新しいページを足していない。ホームの、成果のタイムラインの中に 1 つだけ。押す所は 44px', () => {
   const pages = readdirSync(new URL('../app/', import.meta.url), { recursive: true }).filter((file) => /(?:^|\/)page\.tsx$/u.test(file));
   assert.ok(!pages.includes('noah/create/page.tsx'));
-  for (const file of pages) assert.doesNotMatch(source(`app/${file}`), /noah-create/u, file);
+  for (const file of pages) assert.doesNotMatch(source("app/" + String(file)), /noah-create/u, file);
   const home = source('components/noah-pin-home.tsx');
   assert.equal(home.match(/<NoahCreateStart/gu).length, 1);
   assert.match(home, /<NoahCreateStart [^\n]*>\n\s*\{create => <NoahResultTimeline [\s\S]*?create=\{create\} \/>\}\n\s*<\/NoahCreateStart>/u, '自分の行を作らず、タイムラインの中へ渡すだけ');
