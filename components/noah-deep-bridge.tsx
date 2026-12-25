@@ -84,7 +84,7 @@ export default function NoahDeepBridge() {
   const [copied, setCopied] = useState<Record<string, Copied>>({});
   const [wayback, setWayback] = useState<Record<string, Wayback>>({});
   const [eveFailed, setEveFailed] = useState(false);
-  // 出どころつきで書く: 選んだ資料と本人の文は、この画面の中だけに置く。もう一度探しても、選んだ物は残す。
+  // 自分の文を書く: 資料を選ばなくても書いて出せる。選んだ資料と本人の文は、この画面の中だけに置く。もう一度探しても、選んだ物は残す。
   const [picked, setPicked] = useState<NoahDeepRecord[]>([]);
   const [ownText, setOwnText] = useState('');
   const [canShare, setCanShare] = useState(false);
@@ -282,7 +282,7 @@ export default function NoahDeepBridge() {
   const askedKinds = run ? run.rows.filter((row) => (run.states[row.place.id]?.state ?? 'needs-terms') !== 'needs-terms').map((row) => row.place.kind) : [];
   const spread = noahDeepSpread(picked, askedKinds);
   const pickedKeys = new Set(picked.map(noahDeepRecordKey));
-  const draftText = run ? noahDeepDraft(ownText, picked, run.day) : '';
+  const draftText = noahDeepDraft(ownText, picked, run?.day ?? '');
 
   return <main className={styles.page}>
     <Link className={styles.back} href="/noah"><NoahText text="ホームへ戻る" /></Link>
@@ -346,26 +346,30 @@ export default function NoahDeepBridge() {
               const key = `${record.place}:${record.ref}:${index}`;
               return <RecordItem key={key} record={record} place={row.place} day={run.day} copied={copied[key]} onCopy={(value) => void copy(key, value)} picked={pickedKeys.has(noahDeepRecordKey(record))} onPick={() => togglePick(record)} />;
             })}</ol>}
-            {state.state === 'failed' && <a className={own.outLink} href={noahDeepSearchHref(row.place, run.terms)} {...OUT}><NoahText text="その場所で探す" /></a>}
+            {state.state === 'failed' && <>
+              <a className={own.outLink} href={noahDeepSearchHref(row.place, run.terms)} {...OUT}><NoahText text="その場所で探す" /></a>
+              {noahDeepSearchHref(row.place, run.terms) !== row.place.home && <OpenNote />}
+            </>}
             <p className={own.small}>{t(row.place.why)}</p>
             <p className={own.small}><NoahText text="作った人: {maker}・確かめた日 {date}" values={{ maker: t(row.place.maker), date: row.place.checkedAt }} /></p>
           </li>;
         })}</ul>
       </section>}
 
-      {run && picked.length > 0 && <section className={styles.task} aria-labelledby="deep-write">
-        <h2 id="deep-write" className={own.h2}><NoahText text="出どころつきで書く" /></h2>
+      <section className={styles.task} aria-labelledby="deep-write">
+        <h2 id="deep-write" className={own.h2}><NoahText text="自分の文を書く" /></h2>
         <label className={own.field}>
           <span className={own.label}><NoahText text="あなたの文" /></span>
           <textarea value={ownText} rows={4} aria-describedby="deep-write-hint" onChange={(event) => { setOwnText(event.target.value); draftChanged(); }} />
         </label>
         <p id="deep-write-hint" className={own.small}><NoahText text="文は書き換えません。Noah のサーバーへ送らず、保存もしません。出すのは、あなたが押した時だけです。" /></p>
         <h3 className={own.h3}><NoahText text="付ける出どころ" /></h3>
-        <ul className={own.records}>{picked.map((record) => <li key={noahDeepRecordKey(record)} className={own.record}>
+        <p className={own.small}><NoahText text="出どころを付けるかどうかは、あなたが選びます。付けなくても、出せます。" /></p>
+        {picked.length > 0 && <ul className={own.records}>{picked.map((record) => <li key={noahDeepRecordKey(record)} className={own.record}>
           <p className={own.meta}>{record.title}</p>
           <p className={own.tagLine}>{noahDeepPlace(record.place)?.name} {record.url}</p>
           <div className={own.row}><button type="button" className={styles.secondary} aria-label={t('{title}を外す', { title: record.title })} onClick={() => togglePick(record)}><NoahText text="外す" /></button></div>
-        </li>)}</ul>
+        </li>)}</ul>}
         <div aria-live="polite">{spread.only && <>
           <p className={own.status} data-state="empty">{spread.others.length === 2
             ? t('{kind}だけです。{first}や{second}にも当たれます。', { kind: t(NOAH_DEEP_KIND_LABEL[spread.only]), first: t(NOAH_DEEP_KIND_LABEL[spread.others[0].kind]), second: t(NOAH_DEEP_KIND_LABEL[spread.others[1].kind]) })
@@ -373,12 +377,13 @@ export default function NoahDeepBridge() {
           <div className={own.row}>{spread.others.map((place) => <button key={place.id} type="button" className={styles.secondary} onClick={() => showPlace(place.id)}><NoahText text="{name}を見る" values={{ name: place.name }} /></button>)}</div>
         </>}</div>
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => void copy('draft', draftText)}><NoahText text="写す" /></button>
-          {canShare && <button type="button" className={styles.secondary} onClick={() => void shareDraft(draftText)}><NoahText text="共有する" /></button>}
+          {/* 押せないのは、写す物が 1 字も無い時だけ。文の中身や、出どころの有る無しでは止めない（R-noah-deep-05）。 */}
+          <button type="button" className={styles.primary} disabled={!draftText} onClick={() => void copy('draft', draftText)}><NoahText text="写す" /></button>
+          {canShare && <button type="button" className={styles.secondary} disabled={!draftText} onClick={() => void shareDraft(draftText)}><NoahText text="共有する" /></button>}
         </div>
         {shareFailed && <p role="alert" className={styles.error}><NoahText text="共有の画面を開けませんでした。「写す」を使ってください。" /></p>}
-        <CopyNote copied={copied.draft} label="出どころつきの文" />
-      </section>}
+        <CopyNote copied={copied.draft} label="あなたの文" />
+      </section>
 
       <details className={styles.task} open={hasTerms}>
         <summary className={own.placeSummary}><h2 className={own.h2}><NoahText text="その場所で探す" /></h2></summary>
@@ -389,7 +394,10 @@ export default function NoahDeepBridge() {
           <p className={own.small}>{t(row.place.why)}</p>
           {row.place.next && <p className={own.small}>{t(row.place.next)}</p>}
           {row.doorUrl
-            ? <a className={own.outLink} href={row.doorUrl} {...OUT}><NoahText text="{name}で探す" values={{ name: row.place.name }} /></a>
+            ? <>
+              <a className={own.outLink} href={row.doorUrl} {...OUT}><NoahText text="{name}で探す" values={{ name: row.place.name }} /></a>
+              <OpenNote />
+            </>
             : hasTerms && <p className={own.status} data-state="needs-terms">{line(noahDeepStatusLine(row.place, { state: 'needs-terms' }))}</p>}
           <p className={own.small}><NoahText text="作った人: {maker}・確かめた日 {date}" values={{ maker: t(row.place.maker), date: row.place.checkedAt }} /></p>
         </li>)}</ul>
@@ -470,7 +478,7 @@ export default function NoahDeepBridge() {
               {href && <a className={own.outLink} href={href} {...OUT}><NoahText text="{name}で探す" values={{ name: place.name }} /></a>}
               <button type="button" className={styles.secondary} aria-label={t('{name}を消す', { name: place.name })} onClick={() => changeOwnPlaces((current) => current.filter((item) => item.door !== place.door))}><NoahText text="消す" /></button>
             </div>
-            {!href && <p className={own.small}><NoahText text="探す言葉が要ります。" /></p>}
+            {href ? <OpenNote /> : <p className={own.small}><NoahText text="探す言葉が要ります。" /></p>}
           </li>;
         })}</ul>}
         <h3 className={own.h3}><NoahText text="Eve に頼む" /></h3>
@@ -506,6 +514,11 @@ function PlaceHead({ place }: { place: NoahDeepPlace }) {
     <p className={own.holder}>{place.holder}</p>
     <p className={own.holds}>{t(place.holds)}</p>
   </div>;
+}
+
+/** 「検索の頁を開く」ボタンの近くに出す 1 文。言葉を相手の場所の URL に入れて開くので、相手とブラウザの履歴には残る（R-noah-deep-03）。 */
+function OpenNote() {
+  return <p className={own.small}><NoahText text="探した言葉は、相手の場所と、このブラウザの履歴には残ります。Noah には残りません" /></p>;
 }
 
 /** 写した・写せなかった時の文。写せなかった時は、選んで写せる読み取り専用の欄を出す。 */

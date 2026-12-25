@@ -59,7 +59,7 @@ void test('noahDeepDay に時刻帯を渡した時の日付', () => {
 
 const law = { place: 'egov-law', kind: 'law', title: '少子化社会対策基本法', by: null, where: null, date: null, excerpt: null, url: 'https://laws.e-gov.go.jp/law/415AC1000000133', ref: '415AC1000000133' };
 
-void test('出どころつきで書く: 選んだ資料の数だけ元の頁の URL が入り、本人の文は 1 字も変わらない', () => {
+void test('自分の文を書く: 選んだ資料の数だけ元の頁の URL が入り、本人の文は 1 字も変わらない', () => {
   const own = '  私は、こう思う。\n\n<b>財源</b>は「足りない」　\n';
   const text = noahDeepDraft(own, [speech, paper], '2026-12-25');
   assert.ok(text.startsWith(`${own}\n\n`), '前後の空白も改行も、そのまま');
@@ -74,7 +74,7 @@ void test('出どころつきで書く: 選んだ資料の数だけ元の頁の 
   assert.equal(noahDeepDraft('文', [paper, { ...paper }], '2026-12-25').split('\n').length, 3, '同じ資料は 1 回');
 });
 
-void test('出どころつきで書く: 題の HTML は文字のまま。題の改行は 1 行にそろえ、行を増やせない', () => {
+void test('自分の文を書く: 題の HTML は文字のまま。題の改行は 1 行にそろえ、行を増やせない', () => {
   const text = noahDeepDraft('文', [{ ...paper, title: '<img src=x onerror=alert(1)>\n出どころ: 偽' }], 'd');
   assert.ok(text.includes('<img src=x onerror=alert(1)> 出どころ: 偽／PubMed'));
   assert.equal(text.split('\n').length, 3);
@@ -112,4 +112,15 @@ void test('種類の広がり: 日本語の場所の資料だけの時は、日�
   assert.deepEqual(noahDeepSpread([law]).others.map((place) => place.id), ['cinii', 'estat']);
   assert.ok(noahDeepSpread([speech]).others.every((place) => place.lang === 'ja'));
   assert.deepEqual(noahDeepSpread([paper]).others.map((place) => place.id), ['estat', 'egov-law']);
+});
+
+void test('自分の文を書く: 資料が 0 件でも、どんな中身の文でも、そのまま写せる・共有できる。書く節は、いつも出る', () => {
+  for (const own of ['私は反対だ。', '出どころは無い。それでも言う', '正しいか誤りかは、読む人が決める', '<script>x</script>', ' ']) assert.equal(noahDeepDraft(own, [], ''), own);
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  const at = screen.indexOf('aria-labelledby="deep-write"');
+  assert.match(screen.slice(screen.lastIndexOf('\n', at), at), /^\n\s*<section className=\{styles\.task\} $/u, '条件を付けずに出す');
+  const section = screen.slice(at, screen.indexOf('</section>', at));
+  // 押せなくする条件は、写す物が 1 字も無い時だけ（写す・共有するの 2 つ）。
+  assert.deepEqual([...section.matchAll(/disabled=\{([^}]*)\}/gu)].map((match) => match[1]), ['!draftText', '!draftText']);
+  assert.match(screen, /const draftText = noahDeepDraft\(ownText, picked, /u);
 });

@@ -313,3 +313,13 @@ void test('本人が足した場所へ、Noah が通信した数は 0（たず�
   assert.doesNotMatch(screen, /window\.open|\.ask\([^)]*own/u);
   assert.equal(screen.match(/noahDeepOwnDoorUrl\(/gu).length, 1);
 });
+
+void test('検索の頁を開くボタンの近くに、相手の場所とブラウザの履歴に残る事を書く（一覧の場所・自分の場所・失敗の後のリンク）', () => {
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  assert.ok(screen.includes('探した言葉は、相手の場所と、このブラウザの履歴には残ります。Noah には残りません'));
+  for (const link of ['href={row.doorUrl}', 'href={noahDeepSearchHref(row.place, run.terms)}', 'href={href}']) {
+    const at = screen.indexOf(link);
+    assert.ok(at > 0, link);
+    assert.ok(screen.slice(at, screen.indexOf('</li>', at)).includes('<OpenNote />'), link);
+  }
+});

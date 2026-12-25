@@ -1,4 +1,4 @@
-// 奥の入口の画面の文の、6 つの言語（R-noah-deep-04、作業票 261 の 3）。通信はしない。
+// 奥の入口の画面の文の、6 つの言語（R-noah-deep-07、作業票 261 の 3）。通信はしない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

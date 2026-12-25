@@ -1,5 +1,5 @@
 /**
- * 奥の入口（/noah/deep）の画面の文（R-noah-deep-04、作業票 261 の 3）。en / zh-CN / ko / es / ar の順。
+ * 奥の入口（/noah/deep）の画面の文（R-noah-deep-07、作業票 261 の 3）。en / zh-CN / ko / es / ar の順。
  * 場所の名前と、相手から来た文（題・抜粋・名前）は訳さない。
  */
 export const NOAH_DEEP_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
@@ -33,7 +33,7 @@ export const NOAH_DEEP_MESSAGES: Record<string, readonly [string, string, string
   '見つかった資料': ['Sources found', '找到的资料', '찾은 자료', 'Material encontrado', 'المواد التي عُثر عليها'],
   'その場所で探す': ['Search on the source’s own site', '前往该来源查找', '그 장소에서 찾기', 'Buscar en el propio sitio', 'ابحث في موقع المصدر نفسه'],
   '作った人: {maker}・確かめた日 {date}': ['Made by: {maker} · Checked on {date}', '制作：{maker}・确认日期 {date}', '만든 사람: {maker} · 확인한 날 {date}', 'Creado por: {maker} · Comprobado el {date}', 'أعدّه: {maker} · تاريخ التحقق {date}'],
-  '出どころつきで書く': ['Write with sources', '附上出处来写', '출처를 붙여 쓰기', 'Escribir con fuentes', 'اكتب مع ذكر المصادر'],
+  '自分の文を書く': ['Write your own text', '写自己的文字', '내 글 쓰기', 'Escribe tu propio texto', 'اكتب نصّك'],
   'あなたの文': ['Your text', '您的文字', '내 글', 'Tu texto', 'نصّك'],
   '文は書き換えません。Noah のサーバーへ送らず、保存もしません。出すのは、あなたが押した時だけです。': ['Your text is never rewritten, sent to Noah’s servers, or saved. It leaves this page only when you press a button.', '不会改写您的文字，不会发送到 Noah 的服务器，也不会保存。只有在您按下按钮时才会送出。', '글을 고쳐 쓰지 않으며, Noah 서버로 보내거나 저장하지 않습니다. 직접 눌렀을 때만 내보냅니다.', 'Tu texto no se reescribe, no se envía a los servidores de Noah ni se guarda. Solo sale de aquí cuando pulsas un botón.', 'لا يُعاد كتابة نصّك ولا يُرسل إلى خوادم Noah ولا يُحفظ. ولا يخرج من هنا إلا عندما تضغط زرًا.'],
   '付ける出どころ': ['Sources to attach', '要附上的出处', '붙일 출처', 'Fuentes que se añadirán', 'المصادر التي ستُرفق'],
@@ -43,7 +43,7 @@ export const NOAH_DEEP_MESSAGES: Record<string, readonly [string, string, string
   '写す': ['Copy', '复制', '복사', 'Copiar', 'نسخ'],
   '共有する': ['Share', '分享', '공유', 'Compartir', 'مشاركة'],
   '共有の画面を開けませんでした。「写す」を使ってください。': ['Could not open the share sheet. Use “Copy” instead.', '无法打开分享界面。请使用“复制”。', '공유 화면을 열지 못했습니다. ‘복사’를 사용해 주세요.', 'No se pudo abrir el menú de compartir. Usa «Copiar».', 'تعذّر فتح شاشة المشاركة. استخدم «نسخ».'],
-  '出どころつきの文': ['Text with sources', '附出处的文字', '출처가 붙은 글', 'Texto con fuentes', 'النص مع المصادر'],
+  '出どころを付けるかどうかは、あなたが選びます。付けなくても、出せます。': ['You choose whether to attach sources. You can post without them.', '是否附上出处由您决定。不附也可以发布。', '출처를 붙일지는 직접 정합니다. 붙이지 않아도 내보낼 수 있습니다.', 'Tú decides si añades fuentes. También puedes publicar sin ellas.', 'أنت من يقرر إرفاق المصادر. ويمكنك النشر من دونها.'],
   '次の場所は、決まりがあって、この場で結果を出せません。言葉を入れた形で、その場所の検索の頁を開きます。': ['Because of their rules, results from these places cannot be shown here. We open each site’s search page with your words filled in.', '由于规定限制，以下来源的结果无法在此显示。将带着您的词语打开该来源的搜索页面。', '다음 장소는 규정 때문에 여기에서 결과를 보여 줄 수 없습니다. 말을 넣은 상태로 그 장소의 검색 페이지를 엽니다.', 'Por sus normas, los resultados de estos lugares no pueden mostrarse aquí. Abrimos su página de búsqueda con tus palabras ya puestas.', 'بسبب قواعد هذه الأماكن لا يمكن عرض نتائجها هنا. نفتح صفحة البحث في كل موقع وفيها كلماتك.'],
   '{name}で探す': ['Search on {name}', '在 {name} 查找', '{name}에서 찾기', 'Buscar en {name}', 'ابحث في {name}'],
   '入口だけ案内する場所': ['Places we can only point you to', '仅提供入口的来源', '입구만 안내하는 장소', 'Lugares de los que solo damos la entrada', 'أماكن نرشدك إلى مدخلها فقط'],
@@ -59,6 +59,7 @@ export const NOAH_DEEP_MESSAGES: Record<string, readonly [string, string, string
   '今の姿を保存する': ['Save the page as it is now', '保存当前页面', '지금 모습 저장하기', 'Guardar la página tal como está ahora', 'احفظ الصفحة كما هي الآن'],
   'どこまで届くか': ['How deep this reaches', '能到达多深', '어디까지 닿는가', 'Hasta dónde llega', 'إلى أي عمق يصل'],
   '探したい場所が、ここに無い時': ['When the place you want is not here', '这里没有您想查找的来源时', '찾고 싶은 장소가 여기에 없을 때', 'Si el lugar que buscas no está aquí', 'إذا لم تجد هنا المكان الذي تريده'],
+  '探した言葉は、相手の場所と、このブラウザの履歴には残ります。Noah には残りません': ['Your search words stay with that site and in this browser’s history. They do not stay with Noah.', '查找用词会留在对方网站和此浏览器的历史记录中，不会留在 Noah。', '찾은 말은 상대 사이트와 이 브라우저의 방문 기록에 남습니다. Noah에는 남지 않습니다.', 'Tus palabras quedan en ese sitio y en el historial de este navegador. No quedan en Noah.', 'تبقى كلمات البحث لدى الموقع الآخر وفي سجل هذا المتصفح، ولا تبقى لدى Noah.'],
   '自分の場所を足す': ['Add your own place', '添加自己的来源', '내 장소 추가', 'Añadir tu propio lugar', 'أضف مكانك الخاص'],
   'その場所の検索の頁の URL を入れます。言葉が入る所を {slot} に替えてください。押した時だけ開きます。Noah は、足した場所へはたずねません。': ['Enter the URL of the site’s search page, replacing the search words with {slot}. It opens only when you press it. Noah never contacts places you add.', '输入该来源搜索页面的 URL，并将填入词语的位置替换为 {slot}。仅在您按下时打开。Noah 不会查询您添加的来源。', '그 장소의 검색 페이지 URL을 넣고, 말이 들어가는 곳을 {slot}(으)로 바꿔 주세요. 눌렀을 때만 열립니다. Noah는 추가한 장소에 묻지 않습니다.', 'Introduce la URL de la página de búsqueda y sustituye las palabras buscadas por {slot}. Solo se abre cuando la pulsas. Noah nunca consulta los lugares que añades.', 'أدخل رابط صفحة البحث في الموقع، وضع {slot} مكان كلمات البحث. لا يُفتح إلا عندما تضغط عليه. ولا يستعلم Noah من الأماكن التي تضيفها.'],
   '場所の名前': ['Name of the place', '来源名称', '장소 이름', 'Nombre del lugar', 'اسم المكان'],
