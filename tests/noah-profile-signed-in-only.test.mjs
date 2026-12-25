@@ -62,10 +62,10 @@ void test('ブラウザだけの本人は、本人確認の書類を足せない
   assert.equal(refused.status, 403);
   assert.match((await refused.json()).error, signedInOnly);
   assert.equal(f.objects.size, 0, '断った書類は保存先に書かない');
-  // W-noah-registration-agent-1 (b): 新しい保存は止めた。封をした箱（投函口）だけが受ける。
+  // W-noah-registration-agent-1 (b): 新しい保存は止めた。書類や顔の画像は、どこにも預からない（番号だけを、封をして預かる）。
   const closed = await upload('alice');
   assert.equal(closed.status, 410);
-  assert.match((await closed.json()).error, /封をした箱にだけ預かります/);
+  assert.match((await closed.json()).error, /書類や顔の画像は預かりません/);
   assert.equal(f.objects.size, 0, '閉じた入口は、保存先に何も書かない');
 });
 
