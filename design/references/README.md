@@ -131,7 +131,7 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 
 ### 作業の 1 コマ（漫画のコマ。2026-12-11）
 
-- **見本** `components/noah-work-panel-progress.html`（途中。スマホの幅）、`components/noah-work-panel-episode.html`（終わった後の 1 話）、`components/noah-work-panel-characters.html`（キャラクターの土台 4 つ）
+- **見本** `components/noah-work-panel-progress.html`（途中。スマホの幅）、`components/noah-work-panel-episode.html`（終わった後の 1 話）、`components/noah-work-panel-characters.html`（キャラクターの土台 4 つ。2026-12-25 に、違う Agent 4 体・同じ Agent の第 1 話と第 2 話・題と件数の看板が入った終わりの 1 枚と 5 秒の動きを足した。絵は `components/noah-work-panels.tsx` と同じ）
 - **取り入れる事** 黒い線（太さ 4）、白い面、分野の色を 1 色、点の網、吹き出し、擬音、左上の札。1 コマに、キャラクター 1 体と、吹き出し 1 つ。終わった後は、全部のコマを 1 ページに並べ、最後のコマだけ集中線と小さな動き。
 - **使う所** 組み合わせの仕事の進み具合（`components/noah-package-run.tsx`）。設計は `docs/services/noah-work-panels.md`、作業票は task 232。
 - **確かめる点** 390 px で今のコマが 1 つ大きく見え、文字の進み具合が下に残っている。1280 px で 2 列に並ぶ。コマの中に、本人の入力・成果の中身が無い。動きを減らす設定で動かない。
