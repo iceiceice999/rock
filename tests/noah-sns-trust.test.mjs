@@ -184,7 +184,7 @@ void test('送る前の確かめで落ちた返事: 任せ方の行 0・合図 0
     await w.f.engine.receive('instagram', [comment()]);
     const [event] = w.f.events();
     assert.equal(event.skip_reason ?? event.error_code, reason);
-    assert.deepEqual([w.requests().length, w.pushes.length, w.sends()], [0, 0, 0], [level, String(reason)].join(" "));
+    assert.deepEqual([w.requests().length, w.pushes.length, w.sends()], [0, 0, 0], JSON.stringify([level, reason]));
   }
 });
 
