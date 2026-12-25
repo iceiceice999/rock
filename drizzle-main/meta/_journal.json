@@ -575,6 +575,20 @@
       "when": 4102444800074,
       "tag": "0104_noah_referrals",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 4102444800075,
+      "tag": "0105_noah_eye_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "6",
+      "when": 4102444800076,
+      "tag": "0106_noah_agent_stages",
+      "breakpoints": true
     }
   ]
 }

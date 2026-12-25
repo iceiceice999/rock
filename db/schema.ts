@@ -4535,6 +4535,30 @@ export const noahEyeOps = sqliteTable('noah_eye_ops', {
   index('noah_eye_ops_key_created').on(t.keyId, t.createdAt),
   index('noah_eye_ops_state_created').on(t.state, t.createdAt),
 ]);
+// Eye で変えたカードのアイコン（W-noah-eye-5）。noah_eye_ops の type は 7 つに限っているので、足した表に入れる。DDL は drizzle/0105_noah_eye_icons.sql。
+export const noahEyeIcons = sqliteTable('noah_eye_icons', {
+  id: text('id').primaryKey().notNull(),
+  clientId: text('client_id').notNull(),
+  page: text('page').notNull(),
+  partKey: text('part_key').notNull(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  src: text('src').notNull(),
+  value: text('value').notNull(),
+  beforeValue: text('before_value'),
+  state: text('state').notNull(),
+  author: text('author').notNull(),
+  authorId: text('author_id'),
+  keyId: text('key_id').references(() => noahEyeKeys.id),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+}, (t) => [
+  uniqueIndex('noah_eye_icons_owner_client').on(t.authorId, t.clientId).where(sql`${t.author} = 'owner'`),
+  uniqueIndex('noah_eye_icons_key_client').on(t.keyId, t.clientId).where(sql`${t.author} = 'key'`),
+  index('noah_eye_icons_key_created').on(t.keyId, t.createdAt),
+  index('noah_eye_icons_state_created').on(t.state, t.createdAt),
+]);
 
 // Agent の「手」（委任状・手の記録・ブレーキ・手を持つ実行。作業票 293）。DDL は drizzle/0094_noah_hands.sql（消せない・書き換えられない守りは trigger）。
 export const noahMandates = sqliteTable('noah_mandates', {
@@ -5073,4 +5097,21 @@ export const noahReferralRewards = sqliteTable('noah_referral_rewards', {
   check('noah_referral_rewards_points', sql`${t.points} >= 0`),
   check('noah_referral_rewards_line_side', sql`(${t.side} = 'referred') = (${t.lineDigest} IS NOT NULL)`),
   check('noah_referral_rewards_referred', sql`${t.side} = 'referrer' OR (${t.ownerId} = ${t.referredId} AND ${t.points} > 0)`),
+]);
+
+// 管理者用の Agent の段（W-noah-eye-9）。行が無ければ「自分たちだけ」。1 段につき 1 行で、書き換えない。DDL は drizzle/0106_noah_agent_stages.sql。
+export const noahAgentStages = sqliteTable('noah_agent_stages', {
+  agentId: text('agent_id').notNull(),
+  stage: text('stage').notNull(),
+  listingKey: text('listing_key'),
+  raisedBy: text('raised_by').notNull(),
+  raisedAt: integer('raised_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.agentId, t.stage] }),
+  check('noah_agent_stages_agent', sql`length(${t.agentId}) BETWEEN 1 AND 80`),
+  check('noah_agent_stages_stage', sql`${t.stage} IN ('invited','public')`),
+  check('noah_agent_stages_listing', sql`${t.listingKey} IS NULL OR length(${t.listingKey}) BETWEEN 1 AND 300`),
+  check('noah_agent_stages_raised_by', sql`length(${t.raisedBy}) = 73`),
+  check('noah_agent_stages_raised_at', sql`${t.raisedAt} > 0`),
+  check('noah_agent_stages_listing_stage', sql`(${t.stage} = 'public') = (${t.listingKey} IS NOT NULL)`),
 ]);

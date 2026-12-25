@@ -9,11 +9,16 @@ void test('all review pages require authenticated reviewer access before returni
   const { runInNewContext } = await import('node:vm');
   const ts = (await import('typescript')).default;
   const source = ts.transpileModule(readFileSync(new URL('../app/noah/review/layout.tsx', import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
+  // 2026-12-25（W-noah-eye-3）: 確かめが済んだ人にだけ「Eye に戻る」を子の前に出すので、描いた HTML で比べる。
+  const jsx = await import('react/jsx-runtime');
+  const { renderToStaticMarkup } = await import('react-dom/server');
   for (const owner of ['approved-owner', 'other-owner', null, 'service-down']) {
     const modules = {
       'next/headers': { headers: async () => new Headers({ cookie: 'session-fixture' }) },
+      'react/jsx-runtime': jsx,
+      'next/link': { default: ({ prefetch: _prefetch, ...props }) => jsx.jsx('a', props) },
       'next/navigation': { notFound: () => { throw Error('NOT_FOUND'); } },
       '@/lib/noah-intake-server': { noahIntakeDependencies: () => {
         if (owner === 'service-down') throw Error('service unavailable');
@@ -26,7 +31,7 @@ void test('all review pages require authenticated reviewer access before returni
     };
     const exports = {};
     runInNewContext(source, { exports, Request, require: name => { assert.ok(name in modules, name); return modules[name]; } });
-    if (owner === 'approved-owner') assert.equal(await exports.default({ children: 'operator-controls' }), 'operator-controls');
+    if (owner === 'approved-owner') assert.match(renderToStaticMarkup(await exports.default({ children: 'operator-controls' })), /^<nav [^>]*><a href="\/eye\?for=avokado"[^>]*>← Eye に戻る<\/a><\/nav>operator-controls$/);
     else await assert.rejects(exports.default({ children: 'operator-controls' }), /NOT_FOUND/);
   }
 });

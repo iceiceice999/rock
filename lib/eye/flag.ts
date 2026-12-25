@@ -162,3 +162,23 @@ export function writeEyeKey(key: string, store: StorageLike | null = storage()) 
 export function clearEyeKey(store: StorageLike | null = storage()) {
   try { store?.removeItem(EYE_KEY_STORAGE_KEY); } catch { /* 同上 */ }
 }
+
+/**
+ * 公開した本人のブラウザだけ、少しの間、公開の一覧を新しく読み直すための印（W-noah-eye-2）。
+ * 普通の訪問者は、サーバーの付けた「30 秒持ってよい」のとおりに、持っている答えを使う。
+ * Eye で公開・取り下げ・承認をした時に印を置く。印がある間は、普通の頁の門が、持っている古い答えを使わない。
+ */
+export const EYE_FRESH_KEY = 'noah.eye.fresh';
+/** 印の長さ（候補）。サーバーの「30 秒持ってよい」より長くする。 */
+export const EYE_FRESH_MS = 60_000;
+
+export function markEyeFresh(now = Date.now(), store: StorageLike | null = storage()) {
+  try { store?.setItem(EYE_FRESH_KEY, String(now)); } catch { /* 残せない端末では、30 秒までに出る。 */ }
+}
+/** fetch の cache: 印がある間は reload（新しく読み、持っている答えも入れ替える）。それ以外は default。 */
+export function eyeFreshCache(now = Date.now(), store: StorageLike | null = storage()): 'reload' | 'default' {
+  try {
+    const at = Number(store?.getItem(EYE_FRESH_KEY) ?? NaN);
+    return now - at >= 0 && now - at < EYE_FRESH_MS ? 'reload' : 'default';
+  } catch { return 'default'; }
+}

@@ -52,6 +52,10 @@ svg{display:block}
 .row[aria-selected=true]{background:var(--blue);color:#fff}
 .row[aria-selected=true] svg,.row[aria-selected=true] em{color:rgba(255,255,255,.85)}
 .row.ai{margin-top:4px;border-top:0}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 9px 10px}
+.cmp div{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.cmp small{display:block;margin-bottom:3px;font-size:11px;color:var(--mut)}
+.askmsg{margin:0;padding:8px 9px;font-size:13px;line-height:1.5;color:var(--ink)}
 .sep{height:1px;background:var(--line);margin:5px 9px}
 .cmd .foot{display:flex;gap:14px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
 .cmd .foot span{display:inline-flex;gap:5px;align-items:center}
@@ -103,12 +107,27 @@ svg{display:block}
 .tree .n{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tree .n small{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6cb6ff;margin-right:7px}
 .tree .f{font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ico{display:block;flex:none;width:32px;height:24px;border-radius:5px;background:rgba(255,255,255,.1) center/cover no-repeat}
+.tree .agents{margin-bottom:8px;border-bottom:1px solid var(--line)}
+.tree .agents summary{min-height:44px;display:flex;align-items:center;padding:0 8px;font-size:13px;font-weight:600;cursor:pointer}
+.tree .agents .list{max-height:264px;overflow-y:auto;padding-bottom:8px}
+.tree .agents .agent{width:100%;grid-template-columns:32px minmax(0,1fr);column-gap:10px;min-height:44px}
+.tree .agents .ico{grid-row:1/3;align-self:center}
 .tree .gone .n{text-decoration:line-through;color:var(--mut)}
 .spider{display:flex;gap:12px;align-items:center;padding:6px 4px 14px}
 .spider svg{width:44px;height:44px;flex:none}
 .spider .lg{transform-origin:14px 14px;animation:leg .5s ease-in-out infinite alternate}
 .spider .lg:nth-child(even){animation-direction:alternate-reverse}
 @keyframes leg{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.spmark{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px}
+.spmark svg{width:18px;height:18px}
+.spmark .lg{transform-origin:14px 14px}
+.spmark.run .lg{animation:leg 1.2s ease-in-out infinite alternate}
+.spmark.run .lg:nth-child(even){animation-direction:alternate-reverse}
+.spmark i{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#ff9f0a;color:#000;display:inline-grid;place-items:center}
+.spmark i:empty{display:none}
+@media(prefers-reduced-motion:reduce){.spmark.run .lg{animation:none}}
+@media(max-width:520px){.spmark i{position:absolute;top:-8px;right:-6px;min-width:16px;height:16px;padding:0 4px;font-size:10px}}
 .spider b{display:block;font-size:15px}.spider span{font-size:12px;color:var(--mut);line-height:1.45;display:block}
 .chk{list-style:none;margin:0;padding:0;display:grid;gap:1px}
 .chk li{display:flex;gap:10px;align-items:baseline;padding:8px 6px;border-top:1px solid var(--line);font-size:13px}
@@ -153,7 +172,7 @@ svg{display:block}
 .toast[data-on]{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast button{height:28px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.14);font-size:12px;font-weight:600;flex:none}
-@media(max-width:700px){.toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:700px){.toast{bottom:calc(96px + env(safe-area-inset-bottom,0px));width:max-content;border-radius:20px}.toast span{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.panel,.toast{transition:none}.cmd{animation:none}.spider .lg{animation:none}}
 
 /* ── developer features (only drawn when the audience has dev: true) ── */
