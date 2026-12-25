@@ -1,0 +1,128 @@
+// 本人が 1 回書く決まりのファイル（EVE.md）を読む。純粋な関数だけで、ファイルも時刻も読まない。
+// 1 行でも読めなければ、全体を使わない。誤りの文には行の番号だけを入れ、行の中身は入れない。
+import { checkCrew, CREW_WORK, crewEngine, type Crew, type CrewWork } from './eve-crew.ts';
+import type { HandoffCause } from './eve-handoff.ts';
+
+export const EVE_RULES_NAME = 'EVE.md';
+export const EVE_RULES_MAX_CHARS = 65536;
+export type OutsideRule = { ask: 'each' } | { ask: 'standing'; perDay: number };
+export type StopChoice = 'continue' | 'stop';
+export type EveRules = {
+  crew: Crew | null; // 役割表の節が無ければ null
+  outside: { codex: OutsideRule };
+  stops: Record<HandoffCause, StopChoice>;
+};
+
+function sealed({ crew, outside, stops }: EveRules): EveRules {
+  if (crew) Object.freeze(crew.seats);
+  Object.freeze(outside.codex);
+  return Object.freeze({ crew: crew && Object.freeze(crew), outside: Object.freeze(outside), stops: Object.freeze(stops) });
+}
+const plain = (): EveRules => ({
+  crew: null,
+  outside: { codex: { ask: 'each' } },
+  stops: { timeout: 'continue', empty: 'continue', unreachable: 'continue', offline: 'continue', 'signed-out': 'continue', unanswered: 'continue' },
+});
+/** 決まりのファイルが無い時の決まり。 */
+export const EVE_RULES_DEFAULT: EveRules = sealed(plain());
+
+const SECTIONS = ['役割表', '外のモデル', '止まった時', '断られた時'] as const;
+type Section = (typeof SECTIONS)[number];
+const WORK_NAMES = new Map<string, CrewWork>([
+  ['設計', 'design'], ['コード', 'code'], ['文章', 'write'], ['調べ物', 'search'], ['雑用', 'chores'],
+  ...CREW_WORK.map((work): [string, CrewWork] => [work, work]),
+]);
+const STOP_NAMES = new Map<string, readonly HandoffCause[]>([
+  ['返事が無い時', ['timeout', 'empty', 'unreachable']],
+  ['ネットにつながっていない時', ['offline']],
+  ['ログインを確かめられない時', ['signed-out']],
+  ['本人の確認が無い時', ['unanswered']],
+]);
+const STOP_VALUES = new Map<string, StopChoice>([['端末のモデルで続ける', 'continue'], ['止める', 'stop']]);
+
+function readOutside(value: string): OutsideRule | null {
+  const text = value.replace(/\s/gu, '');
+  if (text === '毎回確認する') return { ask: 'each' };
+  const perDay = Number(/^確認なしで渡す\(1日(\d{1,3})回まで\)$/u.exec(text)?.[1]);
+  return perDay >= 1 && perDay <= 200 ? { ask: 'standing', perDay } : null;
+}
+
+export function readEveRules(text: string): EveRules {
+  if (typeof text !== 'string' || text.includes('\0') || text.length > EVE_RULES_MAX_CHARS)
+    throw Error('決まりのファイルを読めません。大きさと文字を確かめてください。');
+  const rules = plain();
+  const seats = Object.fromEntries(CREW_WORK.map(work => [work, 'qwen'])) as Crew['seats'];
+  const sections = new Set<Section>();
+  const names = new Set<string>();
+  let section: Section | undefined;
+
+  for (const [index, raw] of text.split(/\r?\n/u).entries()) {
+    const line = raw.trim().normalize('NFKC').trim();
+    const fail = (message: string) => Error((index + 1) + ' 行目' + message);
+    if (!line || line.startsWith('>') || line.startsWith('# ')) continue;
+    if (line.startsWith('## ')) {
+      const title = line.slice(3).trim();
+      section = SECTIONS.find(name => name === title);
+      if (!section) throw fail(': 節の名前は ' + SECTIONS.join(' / ') + ' から選んでください。');
+      if (sections.has(section)) throw fail(': 同じ節を 2 回書けません。');
+      sections.add(section);
+      names.clear();
+      continue;
+    }
+    if (!line.startsWith('- ')) throw fail('を読めません。メモは行の頭に「>」を付けてください。');
+    if (!section) throw fail(': 決まりの行は、節（## で始まる行）の下に書いてください。');
+    // 席の名前（ollama/モデル名:版）にも「:」があるため、最初の 1 つだけで分ける。
+    const at = line.indexOf(':');
+    const name = at < 0 ? '' : line.slice(2, at).trim();
+    const value = line.slice(at + 1).trim();
+    if (!name || !value) throw fail(': 「- 名前: 値」の形で書いてください。');
+    // 設計 と design のように、書き方が違っても同じ物は同じ名前と数える。
+    const key = section === '役割表' ? WORK_NAMES.get(name) ?? name : section === '外のモデル' ? name.toLowerCase() : name;
+    if (names.has(key)) throw fail(': 同じ名前を 2 回書けません。');
+    names.add(key);
+
+    if (section === '役割表') {
+      const work = WORK_NAMES.get(name);
+      if (!work) throw fail(': 仕事の種類は 設計 / コード / 文章 / 調べ物 / 雑用 から選んでください。');
+      if (value.toLowerCase() === 'claude') throw fail(': Claude は役割表に入れられません（2026-12-24 の決め）。');
+      const engine = crewEngine(value);
+      if (!engine)
+        throw fail(': モデルは qwen / qwen2.5:1.5b / qwen3:4b / huihui / codex / ollama/モデル名:版 から選んでください。');
+      // 設計は、本人が計画を採用する前に動く。ファイルに書くと、確かめる機会が無いまま目標が外へ出る。
+      if (work === 'design' && engine.external)
+        throw fail(': 設計は端末の中のモデルで行います。codex は設計に書けません。');
+      seats[work] = value;
+    } else if (section === '外のモデル') {
+      if (key === 'claude') throw fail(': Claude へ渡す決まりは書けません。');
+      if (key !== 'codex') throw fail(': 外のモデルの名前は codex だけです。');
+      const rule = readOutside(value);
+      if (!rule) throw fail(': 「毎回確認する」か「確認なしで渡す（1日20回まで）」の形で書いてください。回数は 1 から 200 です。');
+      rules.outside.codex = rule;
+    } else if (section === '止まった時') {
+      const causes = STOP_NAMES.get(name);
+      if (!causes) throw fail(': 名前は ' + [...STOP_NAMES.keys()].join(' / ') + ' から選んでください。');
+      const choice = STOP_VALUES.get(value);
+      if (!choice) throw fail(': 値は「端末のモデルで続ける」か「止める」です。');
+      for (const cause of causes) rules.stops[cause] = choice;
+    } else if (name !== '断られた時' || value !== '止めて本人に出す')
+      throw fail(': 断られた工程は、別のモデルへ回せません。書けるのは「- 断られた時: 止めて本人に出す」だけです。');
+  }
+  if (sections.has('役割表')) rules.crew = checkCrew({ name: EVE_RULES_NAME, seats });
+  return sealed(rules);
+}
+
+/** 読み取った決まりを、本人が確かめる文にする。 */
+export function describeEveRules({ crew, outside, stops }: EveRules): string[] {
+  const { codex } = outside;
+  return [
+    '役割表: ' + (crew
+      ? '設計 ' + crew.seats.design + '・コード ' + crew.seats.code + '・文章 ' + crew.seats.write +
+        '・調べ物 ' + crew.seats.search + '・雑用 ' + crew.seats.chores
+      : '書いていません（端末の中の自動の選び方を使います）'),
+    'Codex へ渡す時: ' + (codex.ask === 'standing'
+      ? '確認なしで渡します（1 日 ' + codex.perDay + ' 回まで）' : '毎回、Mac の窓で確認します'),
+    ...[...STOP_NAMES].map(([name, [cause]]) =>
+      name + ': ' + (stops[cause] === 'stop' ? '止めます' : '端末のモデルで続けます')),
+    '断られた時: 止めて本人に出します（変えられません）',
+  ];
+}
