@@ -55,6 +55,8 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
   const [amount, setAmount] = useState('');
   // 通帳や通知で確かめたかは、本人が答えるまで決めない。答えるまで記録に入れられない。
   const [confirmed, setConfirmed] = useState<boolean | null>(null);
+  // 数字として読めない字は、欄の値が空になる。空（件数だけ）と取り違えないように、別に覚える。
+  const [amountUnreadable, setAmountUnreadable] = useState(false);
   // 施設の共用の端末でも使うので、既定は残さない。
   const [keep, setKeep] = useState(false);
   const [keepFailed, setKeepFailed] = useState(false);
@@ -95,10 +97,11 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
     setRecording(null);
     setAmount('');
     setConfirmed(null);
+    setAmountUnreadable(false);
     setStep(-1);
   }
   const amountYen = confirmed && amount.trim() ? Number(amount) : null;
-  const amountValid = amountYen === null || (Number.isSafeInteger(amountYen) && amountYen >= 0);
+  const amountValid = !(confirmed && amountUnreadable) && (amountYen === null || (Number.isSafeInteger(amountYen) && amountYen >= 1));
   function saveReceived(item: BenefitItem) {
     if (confirmed === null || !amountValid) return;
     const items = recordBenefitReceipt(received, { id: item.id, date: todayInJapan(), confirmed, amount: amountYen });
@@ -166,13 +169,14 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
           {match.stale && <p>{t('情報が古い可能性があります。公式ページで確かめてください')}</p>}
           <div className={styles.actions}>
             <a href={item.sourceUrl} rel="noreferrer" target="_blank">{t('公式ページ')}</a>
-            <button type="button" onClick={() => { setRecording(item.id); setAmount(''); setConfirmed(null); }}>{t('受け取った')}</button>
+            <button type="button" onClick={() => { setRecording(item.id); setAmount(''); setAmountUnreadable(false); setConfirmed(null); }}>{t('受け取った')}</button>
           </div>
           {recording === item.id && <div className={styles.options} data-benefit-receipt>
             <p>{t('通帳や通知で、入金を確かめましたか')}</p>
             <button type="button" aria-pressed={confirmed === true} onClick={() => setConfirmed(true)}>{t('確かめた')}</button>
             <button type="button" aria-pressed={confirmed === false} onClick={() => setConfirmed(false)}>{t('まだ確かめていない')}</button>
-            {confirmed === true && <label>{t('金額（円）。話したくない時は、空のままにします。件数だけを残します')}<input type="number" inputMode="numeric" autoComplete="off" min="0" step="1" value={amount} onChange={event => setAmount(event.target.value)} /></label>}
+            {confirmed === true && <label>{t('金額（円）。話したくない時は、空のままにします。件数だけを残します')}<input type="number" inputMode="numeric" autoComplete="off" min="1" step="1" value={amount} onChange={event => { setAmount(event.target.value); setAmountUnreadable(event.target.validity?.badInput === true); }} /></label>}
+            {confirmed === true && !amountValid && <p role="alert">{t('金額は、1 円以上の数字で入れるか、空のままにしてください。')}</p>}
             {confirmed === false && <p>{t('確かめていない物は、入金の数に入れません。確かめた後で、もう一度押してください。')}</p>}
             <button type="button" className={styles.primary} disabled={confirmed === null || !amountValid} onClick={() => saveReceived(item)}>{t('本人の記録に入れる')}</button>
             <button type="button" onClick={() => setRecording(null)}>{t('取り消す')}</button>

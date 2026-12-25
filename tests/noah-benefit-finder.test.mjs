@@ -100,6 +100,14 @@ void test('W-noah-senior-1 (R-11): the receipt count holds only confirmed receip
   assert.deepEqual(countBenefitReceipts(records), { confirmed: 1, unconfirmed: 0 });
   records = recordBenefitReceipt(records, { id: second, date, confirmed: false, amount: null });
   assert.deepEqual(countBenefitReceipts(records), { confirmed: 1, unconfirmed: 1 });
+  // 確かめた記録は、後から「まだ」と入れても、金額を空で入れ直しても、消えない。
+  records = recordBenefitReceipt(records, { id: first, date, confirmed: true, amount: 12000 });
+  records = recordBenefitReceipt(records, { id: first, date: '2026-12-26', confirmed: false, amount: null });
+  records = recordBenefitReceipt(records, { id: first, date: '2026-12-27', confirmed: true, amount: null });
+  assert.deepEqual(records.find(record => record.id === first), { id: first, date: '2026-12-27', confirmed: true, amount: 12000 });
+  // 0 円や読めない金額は、金額として残さない。
+  assert.equal(recordBenefitReceipt([], { id: first, date, confirmed: true, amount: 0 })[0].amount, null);
+  assert.equal(recordBenefitReceipt([], { id: first, date, confirmed: true, amount: Number.NaN })[0].amount, null);
   // 記録が重なって渡されても、数は増えない。
   assert.deepEqual(countBenefitReceipts([...records, ...records]), { confirmed: 1, unconfirmed: 1 });
 });
@@ -112,7 +120,7 @@ void test('W-noah-senior-1 (R-11): stored receipts without a confirmation are ne
     { id: first, date: '2026-12-24', amount: 30000 }, { id: first, date: '2026-12-25', amount: null },
     { id: second, date: '2026-12-25', amount: 1000, confirmed: 'yes' },
     { id: 'made-up', date: '2026-12-25', amount: 1, confirmed: true }, { id: second, date: '2026-02-30', confirmed: true, amount: 1 },
-    { id: second, date: '2026-12-25', confirmed: true, amount: -1 }, null, 'text',
+    { id: second, date: '2026-12-25', confirmed: true, amount: -1 }, { id: second, date: '2026-12-25', confirmed: true, amount: 0 }, null, 'text',
   ];
   const records = parseBenefitReceipts(legacy, catalog);
   assert.deepEqual(records.map(record => record.id).sort(), [first, second].sort());

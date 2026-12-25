@@ -174,9 +174,19 @@ export function benefitMemo(answers: BenefitAnswers, matches: readonly BenefitMa
 /** 本人の記録。確かめた入金だけを数に入れる（確かめた物だけが金額を持てる）。 */
 export type BenefitReceipt = { id: string; date: string; confirmed: boolean; amount: number | null };
 
-/** 同じ給付は 1 件にまとめる。後から入れた答えが、前の答えに替わる。 */
+const receiptAmount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+
+/**
+ * 同じ給付は 1 件にまとめる。確かめた記録は、後から「まだ確かめていない」と入れても消えない。
+ * 確かめた記録に金額を空で入れ直した時は、前の金額を残す。消したい時は「答えを消す」。
+ */
 export function recordBenefitReceipt(records: readonly BenefitReceipt[], receipt: BenefitReceipt): BenefitReceipt[] {
-  return [...records.filter(record => record.id !== receipt.id), { ...receipt, amount: receipt.confirmed ? receipt.amount : null }];
+  const previous = records.findLast(record => record.id === receipt.id);
+  if (previous?.confirmed === true && !receipt.confirmed) return [...records.filter(record => record.id !== receipt.id), previous];
+  const amount = !receipt.confirmed ? null
+    : receiptAmount(receipt.amount) ? receipt.amount
+    : previous?.confirmed === true && receiptAmount(previous.amount) ? previous.amount : null;
+  return [...records.filter(record => record.id !== receipt.id), { id: receipt.id, date: receipt.date, confirmed: receipt.confirmed === true, amount }];
 }
 
 /** 端末に残した記録を読む。確かめたと書いていない古い記録は、確かめていない物として扱う。 */
@@ -187,7 +197,7 @@ export function parseBenefitReceipts(value: unknown, catalog: BenefitCatalog): B
   for (const item of value) {
     if (!isObject(item) || typeof item.id !== 'string' || !identifiers.has(item.id) || !validDate(item.date)) continue;
     const amount = item.amount ?? null;
-    if (amount !== null && !(typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0)) continue;
+    if (amount !== null && !receiptAmount(amount)) continue;
     records = recordBenefitReceipt(records, { id: item.id, date: item.date, confirmed: item.confirmed === true, amount });
   }
   return records;
