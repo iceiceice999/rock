@@ -37,6 +37,7 @@ import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
 import { noahTranslate } from '../../../lib/noah-i18n.ts';
 import * as resultPresentation from '../../../lib/noah-result-presentation.ts';
+import * as eveSourcedDraft from '../../../lib/eve-sourced-draft.ts';
 import * as resultMedia from '../../../lib/noah-result-media.ts';
 import * as workView from '../../../lib/noah-work-view.ts';
 import * as profileLinks from '../../../lib/noah-profile-links.ts';
@@ -234,6 +235,8 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-workspace')return workspace;
       if(id==='@/lib/noah-result-presentation')return resultPresentation;
       if(id==='@/lib/noah-result-media')return resultMedia;
+      // Eve や Agent の文に出どころを付ける式（W-noah-deep-9。通信も保存もしない）。本物をそのまま渡す。
+      if(id==='@/lib/eve-sourced-draft')return eveSourcedDraft;
       if(id==='@/components/noah-work-page')return load('components/noah-work-page.tsx');
       if(id==='@/lib/noah-profile-contract')return profileContract;
       if(id==='@/lib/noah-profile-links')return profileLinks;

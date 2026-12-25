@@ -323,3 +323,12 @@ void test('検索の頁を開くボタンの近くに、相手の場所とブラ
     assert.ok(screen.slice(at, screen.indexOf('</li>', at)).includes('<OpenNote />'), link);
   }
 });
+
+void test('探した言葉を Noah の URL・置き場に残さず、サインインの有る無しで押せる物を変えない（R-noah-deep-03・04・07）', () => {
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  // 置き場へ書くのは、本人が足した場所の名前と URL の形（noahDeepOwnSave）だけ。Noah の頁へ移る時に、言葉を載せない。
+  assert.doesNotMatch(screen, /setItem\(|document\.cookie|history\.(?:push|replace)State|indexedDB/u);
+  assert.deepEqual([...screen.matchAll(/router\.\w+\(([^)]*)\)/gu)].map((match) => match[1]), ['EVE_CREATE_HREF']);
+  // 本人・会員・契約を見る分かれ道が無い。
+  assert.doesNotMatch(screen, /owner-intent|ownerScope|signedIn|useSession|membership|subscription|\/api\//u);
+});

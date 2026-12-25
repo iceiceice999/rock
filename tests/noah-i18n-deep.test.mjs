@@ -19,6 +19,7 @@ const KEEP = new Set(['「（場所の名前）」から「（探したい物）
 function screenTexts() {
   const texts = [
     ...literals(read('components/noah-deep-bridge.tsx')),
+    ...literals(read('components/eve-sourced-draft.tsx')),
     ...literals(read('lib/noah-deep-view.ts')),
     ...Object.values(NOAH_DEEP_KIND_LABEL), ...Object.values(NOAH_DEEP_OWN_REASON), NOAH_DEEP_OWN_FULL, NOAH_DEEP_OWN_SAME,
     ...NOAH_DEEP_LADDER.flatMap((step) => [step.name, step.note]),

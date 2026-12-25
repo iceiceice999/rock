@@ -23,6 +23,7 @@ import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
 import { EveTrial, EveReactions, example, trialText } from './eve-studio';
+import EveSourcedDraftView from './eve-sourced-draft';
 import { useEveOneTap } from './eve-one-tap';
 import EveOneTapProgress from './eve-one-tap-progress';
 import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
@@ -1100,8 +1101,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <p>{t('いつも手間がかかることを一つ教えてください。何を渡し、何を受け取りたいかを一緒に決めます。')}</p>
     </div>}
     <div className={styles.messages} aria-label={t('Eveとの会話')}>
-      {chat?.messages.map(message => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
+      {chat?.messages.map((message, at) => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
         <strong>{message.role === 'user' ? t('あなた') : 'Eve'}</strong><p>{message.content}</p>
+        {message.role === 'assistant' && !message.plan && !!message.content && <details className={styles.fold}><summary>{t('この文を外へ出す')}</summary>
+          <EveSourcedDraftView answer={message.content} handed={chat.messages.slice(0, at).filter(item => item.role === 'user').map(item => item.content).join('\n')} />
+        </details>}
         {message.plan && <div className={styles.plan} data-eve-proposal>
           <h3 id={'eve-imported-' + message.id} tabIndex={-1}>{message.plan.name}</h3><p>{message.plan.summary}</p>
           <div className={styles.stages} aria-label={t('開発の流れ')}>

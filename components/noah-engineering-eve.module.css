@@ -221,7 +221,7 @@
 .trial p, .trial .actions { margin:0; }
 .comparison { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:10px; }
 .comparison section,.voice { background:var(--noah-theme-panel,#fff); border:1px solid var(--noah-theme-line,#ddd); border-radius:14px; padding:14px; min-width:0; }
-.comparison pre,.voice blockquote { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:8px 0 12px; max-height:22rem; overflow:auto; }
+.comparison pre,[data-eve-sourced] pre,.voice blockquote { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; margin:8px 0 12px; max-height:22rem; overflow:auto; }
 .composer:has(.conversationField) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px; align-items:end; }
 .composer .conversationField { display:contents; }
 .conversationField > textarea { grid-column:1/-1; grid-row:1; min-height:54px; padding:4px 8px; }

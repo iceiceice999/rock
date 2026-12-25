@@ -470,3 +470,17 @@ void test('the work planner starts in Agent mode without sending and respects a 
   assert.equal(resumed.page.find('button', 'Agentモード')[0].props['aria-pressed'], false);
   assert.ok(resumed.ui.calls.every(c => c.method === 'GET'));
 });
+
+void test('相談の返答（設計案の無い物）は、渡した資料の出どころを付けた形で外へ出せる。設計案の返答には出さない（W-noah-deep-9）', async () => {
+  const said = (id, role, content, more = {}) => ({ id, role, content, ...more });
+  const saved = [{ ...local.newEveChat(scope), messages: [
+    said('1', 'user', 'これを短くして\n甲の話 https://example.org/a'), said('2', 'assistant', '甲の話の短い文。https://made-up.example/x'),
+    said('3', 'user', '設計にして'), said('4', 'assistant', '案を作りました。', { plan }),
+  ] }];
+  const { page, ui } = setup({ saved, search: '?eveChat=' + saved[0].id });
+  await page.flush();
+  assert.equal(page.find('summary', 'この文を外へ出す').length, 1);
+  assert.match(page.text(), /甲の話の短い文。[\s\S]*出どころ: 甲の話／example\.org https:\/\/example\.org\/a/u);
+  assert.match(page.text(), /渡した資料に無い URL を 1 件/u);
+  assert.ok(ui.calls.every((call) => call.method === 'GET'));
+});

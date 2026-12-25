@@ -55,14 +55,19 @@ export const noahDeepRecordKey = (record: Pick<NoahDeepRecord, 'place' | 'url'>)
 
 const oneLine = (value: string) => value.replace(/\s+/gu, ' ').trim();
 
+/** 文に付ける出どころ 1 件。奥の入口の資料（NoahDeepRecord）は、そのまま渡せる。 */
+export type NoahDeepDraftSource = Pick<NoahDeepRecord, 'place' | 'title' | 'url'>;
+
 /**
  * 本人の文に、選んだ資料の出どころを付けた文。
  *  本人の文（1 字も変えない）
  *  （空の行）
  *  出どころ: 題／場所の名前（持ち主） URL（取得 取得日）   ← 資料ごとに 1 行
+ * day が空なら「（取得 …）」を書かない（開いていない頁に、取得日を付けないため）。
+ * 場所の一覧に無い資料は、place をそのまま場所の名前にする。
  * 本人の文が空なら、出どころの行だけ。同じ資料は 1 回。文字だけを返す（題に HTML があっても、そのままの文字）。
  */
-export function noahDeepDraft(own: string, records: readonly NoahDeepRecord[], day: string): string {
+export function noahDeepDraft(own: string, records: readonly NoahDeepDraftSource[], day: string): string {
   const seen = new Set<string>();
   const lines: string[] = [];
   for (const record of records) {
@@ -70,8 +75,8 @@ export function noahDeepDraft(own: string, records: readonly NoahDeepRecord[], d
     if (seen.has(key)) continue;
     seen.add(key);
     const place = noahDeepPlace(record.place);
-    const head = [oneLine(record.title), place ? sourceName(place) : ''].filter(Boolean).join('／');
-    lines.push(`出どころ: ${head} ${record.url}（取得 ${day}）`);
+    const head = [oneLine(record.title), place ? sourceName(place) : oneLine(record.place)].filter(Boolean).join('／');
+    lines.push(`出どころ: ${head} ${record.url}${day ? `（取得 ${day}）` : ''}`);
   }
   const sources = lines.join('\n');
   return own && sources ? `${own}\n\n${sources}` : own || sources;
