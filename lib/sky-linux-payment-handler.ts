@@ -7,6 +7,8 @@ import {
   requireLinuxStripeCollectable,
   LINUX_PAYOUT_LAST_CALL_MS,
   LINUX_PAYOUT_PORT_DAY_TEXT,
+  LINUX_PAYOUT_RUN_INVOICES,
+  LINUX_PAYOUT_RUN_MS,
   LINUX_TRANSFER_RETRY_AFTER_MS,
 } from './sky-linux-billing.ts';
 import { createNoahPortDay } from './noah-port-day.ts';
@@ -52,7 +54,8 @@ export function linuxPaymentHandler(
   // 作者への送金は、会社からの払い出しなので、月に 1 回の寄港日にだけ出す（R-noah-port-day-03、W-noah-port-day-8）。
   // 寄港日の種（NOAH_PORT_DAY_SEED）か、寄港日の表が無い所では、寄港日が来ないので、送金は出ない。
   const portDay = createNoahPortDay({ seed: runtime.NOAH_PORT_DAY_SEED, db });
-  const payoutGuard = (now: number) => portDay.closedReason(now, LINUX_PAYOUT_PORT_DAY_TEXT);
+  // 確かめは、書かない読み方だけ。その月の寄港日の行が、まだ無い時は「閉じている」。日を決めて書くのは、知らせの処理だけ。
+  const payoutGuard = (now: number) => portDay.keptClosedReason(now, LINUX_PAYOUT_PORT_DAY_TEXT);
   function billing(owner: string) {
     const customer = customers[owner];
     if (!/^cus_[A-Za-z0-9]+$/.test(customer ?? ''))
@@ -224,6 +227,45 @@ export function linuxPaymentHandler(
       return { url: i.collectionUrl, invoice: i };
     },
     reconcile,
+    /**
+     * 寄港日の中の、送金の回（W-noah-port-day-8）。入金済みで、まだ送っていない分がある請求書だけを選んで、時間の上限まで回す。
+     * 毎日の月締めの 1 回 100 契約の上限とは、別に動く。寄港日の外では、寄港日の表を読むだけで戻る。
+     * 並び: この寄港日にまだ回していない契約を先に、請求の月の古い順。止まった請求書は後ろへ回るので、後の人を待たせない。
+     * 2 重にならない守りは、頼みの印（settleCreator）。同じ時に 2 つの回が動いても、送るのは 1 回。
+     */
+    async payoutRun(clock: () => number = Date.now) {
+      const started = clock();
+      const day = await portDay.keptToday(started);
+      if (!day) return { open: false, done: 0, held: 0, left: 0 };
+      const rows = await db
+        .prepare(`SELECT d.id AS id,d.owner_user_id AS ownerId,json_extract(i.value,'$.id') AS invoiceId
+        FROM sky_linux_service_documents d,json_each(d.payload,'$.invoices') i
+        WHERE d.kind='workspace' AND json_extract(i.value,'$.state')='paid'
+          AND EXISTS(SELECT 1 FROM json_each(i.value,'$.allocations') a
+            WHERE json_extract(a.value,'$.transferRef') IS NULL
+              AND json_extract(a.value,'$.payableMinor')>COALESCE(json_extract(a.value,'$.zeroTakeMinor'),0)
+              AND EXISTS(SELECT 1 FROM sky_commerce_sellers s WHERE s.user_id=json_extract(a.value,'$.creatorId') AND s.mode=? AND s.account_id IS NOT NULL))
+        ORDER BY d.updated_at>=?,json_extract(i.value,'$.period'),d.updated_at,d.id LIMIT ?`)
+        .bind(config.mode, day.opensAt, LINUX_PAYOUT_RUN_INVOICES)
+        .all<{ id: string; ownerId: string; invoiceId: string }>();
+      let done = 0,
+        held = 0;
+      for (const row of rows.results) {
+        const now = clock();
+        if (now - started >= LINUX_PAYOUT_RUN_MS || now >= day.closesAt) break;
+        try {
+          await reconcile(row.ownerId, row.invoiceId, true);
+          done++;
+        } catch {
+          held++;
+        }
+        await db
+          .prepare(`UPDATE sky_linux_service_documents SET updated_at=? WHERE id=?`)
+          .bind(clock(), row.id)
+          .run();
+      }
+      return { open: true, done, held, left: rows.results.length - done - held };
+    },
     async webhook(raw: string, signature: string | null) {
       await verifyStripeSignature(raw, signature, config.webhookSecret);
       const event = JSON.parse(raw);

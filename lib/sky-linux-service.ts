@@ -104,6 +104,11 @@ export type LinuxInvoice = {
   providerInvoiceId: string | null;
   collectionUrl: string | null;
   collectionRequestedAt: number | null;
+  /**
+   * 集金を保留している印（月締めの時に付ける）。zero_take は、会社の取り分が 0% の分があり、この決済（Stripe）では集金できない請求書。
+   * この印がある間は、自動でも、本人が押しても、集金しない。集金の道が後からつながっても、運営が 1 つずつ解くまで、請求しない。
+   */
+  collectionHold?: 'zero_take';
   allocations: {
     creatorId: string;
     grossMinor: number;
@@ -139,6 +144,10 @@ export function linuxTransferMinor(a: Pick<LinuxAllocation, 'payableMinor' | 'ze
   if (!Number.isSafeInteger(a.payableMinor) || !Number.isSafeInteger(zero) || zero < 0 || zero > a.payableMinor)
     throw new LinuxServiceError('作者の精算の額を確かめられません。');
   return a.payableMinor - zero;
+}
+/** 集金を保留している請求書か。印のある物と、会社の取り分が 0% の分がある物（R-noah-fees-01・R-noah-payments-03、W-noah-fees-2 の条件 2）。 */
+export function linuxInvoiceHeld(i: Pick<LinuxInvoice, 'collectionHold' | 'allocations'>) {
+  return i.collectionHold !== undefined || i.allocations.some((a) => (a.zeroTakeMinor ?? 0) !== 0);
 }
 /** 決済の会社が、同じ冪等キーの頼みを同じ 1 つと見る時間（24 時間）。これより古い頼みは、前のキーでは送らない。 */
 export const LINUX_TRANSFER_KEY_LIFE_MS = 24 * 3_600_000;
@@ -182,6 +191,9 @@ export type LinuxWorkspace = {
   invoices: LinuxInvoice[];
   receipts: { id: string; digest: string }[];
 };
+/** 会社の取り分が 0% の仕事（利用者が作った有料の Agent）を、受ける時に断る文。 */
+export const LINUX_ZERO_TAKE_STOP_TEXT =
+  '利用者が作った有料のAgentの仕事は、今は受け付けていません。会社の手数料は0%で、決済の会社の実費は受け取る側が持つ決まりのため、この決済（Stripe）では扱えません。';
 function fail(message: string): never {
   throw new LinuxServiceError(message);
 }
@@ -370,7 +382,10 @@ export function linuxOwnerAccess(w: LinuxWorkspace, owner: string, recordOwner: 
 export function linuxAccess(w: LinuxWorkspace, now: number) {
   assertLinuxDispatchWorkspace(w);
   const debt = w.invoices.some(
-    (i) => i.state === 'reversed' || (i.state === 'open' && i.dueAt <= now),
+    // 会社の側で集金を保留している請求書は、本人に払う方法が無いので、未払いに数えない。
+    (i) =>
+      i.state === 'reversed' ||
+      (i.state === 'open' && i.dueAt <= now && !linuxInvoiceHeld(i)),
   );
   const unreconciled = w.jobs.some(
     (j) =>
@@ -546,6 +561,9 @@ export async function linuxCommand(
     if (kinds && item.authorFeeMinor > 0 && (!known || known.kind === null))
       fail(skyPackageKindStopMessage(known?.kind === null ? known.reason : 'package_missing'));
     const take = known && known.kind !== null ? skyPackageTake(known) : undefined;
+    // 集金の道が Stripe しか無い間は、会社の取り分が 0% で、作者の分がある仕事を受けない（W-noah-fees-2 の条件 2）。
+    // 受けると、集金できない請求書ができるため。0% の分を集金する道をつなぐ時に、ここを外す。
+    if (take && take.bps === 0 && item.authorFeeMinor > 0) fail(LINUX_ZERO_TAKE_STOP_TEXT);
     const agent = { ...item.agent, id: item.id, sha256: item.digest };
     const run = beginLinuxRun(
       agent,
@@ -707,6 +725,7 @@ export async function linuxCommand(
       providerInvoiceId: null,
       collectionUrl: null,
       collectionRequestedAt: null,
+      ...(allocations.some((a) => a.zeroTakeMinor) ? { collectionHold: 'zero_take' as const } : {}),
       allocations,
     });
   } else fail('対応する操作を選んでください。');

@@ -4,14 +4,16 @@
 // 決済の会社へは、つながない（にせの口で受ける）。
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
 import { applySourceSandboxSchema } from '../scripts/sky-monthly-sandbox-db.mjs';
 import { sha256Hex } from '../lib/rockstar-entitlement-claim.ts';
-import { LINUX_PAYOUT_LAST_CALL_MS, LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_TRANSFER_RETRY_AFTER_MS, linuxStripeBilling } from '../lib/sky-linux-billing.ts';
+import { LINUX_PAYOUT_CRON, LINUX_PAYOUT_LAST_CALL_MS, LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_PAYOUT_RUN_MS, LINUX_TRANSFER_RETRY_AFTER_MS, linuxStripeBilling } from '../lib/sky-linux-billing.ts';
 import { linuxPaymentHandler } from '../lib/sky-linux-payment-handler.ts';
 import { createLinuxWorkspace, linuxTransferRenewable } from '../lib/sky-linux-service.ts';
+import worker, { closeLinuxBillingMonths, payLinuxCreators } from '../services/sky-linux-service/src/worker.ts';
 
 const SEED = '0123456789abcdef'.repeat(4);
 const terms = { schema: 'sky.linux-terms/1', version: 'fixture-only', currency: 'USD', baseMinor: 1600, cpuUnitMs: 1000, cpuUnitMinor: 1,
@@ -137,7 +139,7 @@ async function fixture(t, { portDay = 'inside', allocations, state = 'paid', run
     const timestamp = Math.floor(Date.now() / 1000);
     return handler.webhook(raw, `t=${String(timestamp)},v1=${createHmac('sha256', runtimeBase.SKY_STRIPE_WEBHOOK_SECRET).update(`${String(timestamp)}.${raw}`).digest('hex')}`);
   };
-  return { db, sqlite, hooks, handler, invoiceId, calls, transfers, reversals, charge, behavior, doc, edit, allocation, posts, lookups, webhook, w };
+  return { db, sqlite, hooks, handler, invoiceId, calls, transfers, reversals, charge, behavior, fetcher, key, doc, edit, allocation, posts, lookups, webhook, w };
 }
 
 void test('port-day-8: outside the port day no transfer leaves through this path, and no request mark is left behind', async (t) => {
@@ -510,4 +512,165 @@ void test('port-day-8: with little time left on the port day no new mark is made
   assert.equal(linuxTransferRenewable(mark(at, 'tr_1'), at + 12 * day), false);
   assert.equal(linuxTransferRenewable(mark(null), at), false);
   assert.equal(linuxTransferRenewable(mark(at + 40 * day), at), false);
+});
+
+// ---- 寄港日の中の、送金の回（毎日の月締めの 100 契約の上限と、別に動く）と、書かない確かめ ----
+
+/** 毎日の処理と送金の回は、決済の会社へ、global の fetch でつなぐ。試験の間だけ、にせの口に替える。 */
+function useFetch(t, fetcher) {
+  const real = globalThis.fetch;
+  globalThis.fetch = fetcher;
+  t.after(() => { globalThis.fetch = real; });
+}
+const envOf = (f, extra = {}) => ({ DB: f.db, SKY_LINUX_SERVICE_ENABLED: 'true', ...runtimeBase, NOAH_PORT_DAY_SEED: SEED, ...extra });
+
+/** 入金済みで、まだ送っていない請求書を持つ契約を、あと n 件足す（それぞれ別の利用者。決済の会社の記録も足す）。 */
+async function manyContracts(f, n) {
+  const customers = { buyer: 'cus_Fixture' };
+  const invoices = new Map();
+  for (let k = 0; k < n; k += 1) {
+    const owner = `buyer${String(k)}`;
+    customers[owner] = `cus_${String(k)}`;
+    const w = f.doc();
+    Object.assign(w, { id: crypto.randomUUID(), ownerId: owner });
+    const id = `${w.id}:2026-10`;
+    Object.assign(w.invoices[0], { id, providerInvoiceId: `in_${String(k)}`, paymentRef: `ch_${String(k)}` });
+    invoices.set(String(k), { w, id });
+    f.sqlite.prepare("INSERT INTO sky_linux_service_documents (id,owner_user_id,kind,revision,payload,updated_at) VALUES (?,?,'workspace',0,?,?)")
+      .run(`workspace:${await sha256Hex(owner)}`, owner, JSON.stringify(w), k + 1);
+  }
+  const fetcher = async (input, init) => {
+    const url = new URL(input);
+    const match = /^\/v1\/(invoices\/in|payment_intents\/pi|charges\/ch)_(\d+)$/u.exec(url.pathname);
+    if (init.method !== 'GET' || !match) return f.fetcher(input, init);
+    const [, kind, k] = match;
+    const { w, id } = invoices.get(k);
+    const charge = { ...f.charge, id: `ch_${k}`, payment_intent: `pi_${k}` };
+    if (kind.startsWith('charges')) return Response.json(charge);
+    if (kind.startsWith('payment')) return Response.json({ id: `pi_${k}`, customer: `cus_${k}`, status: 'succeeded', amount_received: AMOUNT, currency: 'usd', livemode: false, latest_charge: charge });
+    return Response.json({ id: `in_${k}`, customer: `cus_${k}`, currency: 'usd', livemode: false, status: 'paid',
+      metadata: { sky_linux_workspace: w.id, sky_linux_invoice: id, contract_digest: w.contractDigest },
+      total: AMOUNT, amount_due: AMOUNT, amount_paid: AMOUNT, amount_remaining: 0, hosted_invoice_url: null,
+      payments: { data: [{ status: 'paid', amount_paid: AMOUNT, payment: { type: 'payment_intent', payment_intent: `pi_${k}` } }], has_more: false } });
+  };
+  return { fetcher, env: envOf(f, { SKY_LINUX_CUSTOMERS_JSON: JSON.stringify(customers) }) };
+}
+
+void test('port-day-8: the payout run on the port day is not limited to 100 contracts, pays each once, and outside the port day it only reads', async (t) => {
+  const f = await fixture(t, { portDay: 'outside' });
+  const { fetcher, env } = await manyContracts(f, 120);
+  useFetch(t, fetcher);
+  const before = f.sqlite.prepare('SELECT id,revision,updated_at,payload FROM sky_linux_service_documents ORDER BY id').all();
+  assert.deepEqual(await payLinuxCreators(env), { open: false, done: 0, held: 0, left: 0 });
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(f.sqlite.prepare('SELECT id,revision,updated_at,payload FROM sky_linux_service_documents ORDER BY id').all(), before);
+  portDayRow(f.sqlite, 'inside');
+  assert.deepEqual(await payLinuxCreators(env), { open: true, done: 121, held: 0, left: 0 });
+  assert.equal(f.transfers.length, 121);
+  assert.equal(new Set(f.transfers.map((item) => item.metadata.sky_linux_invoice)).size, 121);
+  // 送り終わった後の回は、選ぶ請求書が 0。
+  assert.deepEqual(await payLinuxCreators(env), { open: true, done: 0, held: 0, left: 0 });
+  assert.equal(f.transfers.length, 121);
+});
+
+void test('port-day-8: a payout run stops at its time limit and the next one goes on; a stuck invoice moves behind the others', async (t) => {
+  const f = await fixture(t);
+  const { fetcher, env } = await manyContracts(f, 5);
+  let clock = Date.now();
+  // 時計を読むたびに、上限の 6 分の 1 の時間が過ぎる。
+  const slow = () => { const at = clock; clock += LINUX_PAYOUT_RUN_MS / 6; return at; };
+  let failing = true;
+  useFetch(t, async (input, init) => {
+    if (failing && String(input).includes('/v1/invoices/in_0')) throw new Error('this one is stuck');
+    return fetcher(input, init);
+  });
+  const first = await payLinuxCreators(env, slow);
+  assert.equal(first.open, true);
+  assert.equal(first.held, 1);
+  assert.ok(first.left > 0, JSON.stringify(first));
+  const sent = f.transfers.length;
+  assert.equal(first.done, sent);
+  const second = await payLinuxCreators(env);
+  assert.deepEqual([second.held, second.left], [1, 0]);
+  assert.equal(f.transfers.length, 5, '止まった 1 件のほかは、全部送った');
+  failing = false;
+  assert.deepEqual(await payLinuxCreators(env), { open: true, done: 1, held: 0, left: 0 });
+  assert.equal(f.transfers.length, 6);
+  // 2 つの回が同じ時に動いても、1 回だけ。
+  const twice = await fixture(t);
+  globalThis.fetch = twice.fetcher;
+  await Promise.all([payLinuxCreators(envOf(twice)), payLinuxCreators(envOf(twice))]);
+  await payLinuxCreators(envOf(twice));
+  assert.equal(twice.transfers.length, 1);
+});
+
+void test('port-day-8: this path never decides or writes the port day; without a kept row it stays closed, also on the day the seed gives', async (t) => {
+  const f = await fixture(t, { portDay: null });
+  useFetch(t, f.fetcher);
+  const today = new Date();
+  const month = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1);
+  let clock = month;
+  t.mock.method(Date, 'now', () => clock);
+  for (; clock < month + 28 * 86_400_000; clock += 86_400_000) {
+    await f.handler.reconcile('buyer', f.invoiceId, true);
+    assert.equal((await payLinuxCreators(envOf(f))).open, false);
+  }
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM noah_port_days').get().n, 0);
+  assert.equal(f.posts().length, 0);
+  assert.equal(f.allocation().transferRequestedAt, null);
+});
+
+void test('port-day-8: the hourly signal runs only the payout, the daily one runs the month close, and the closed gates read nothing', async (t) => {
+  const config = readFileSync(new URL('../services/sky-linux-service/wrangler.example.jsonc', import.meta.url), 'utf8');
+  const crons = JSON.parse(/"crons": (\[[^\]]*\])/u.exec(config)[1]);
+  assert.deepEqual(crons, ['15 0 * * *', LINUX_PAYOUT_CRON]);
+  assert.match(config, /"SKY_LINUX_BILLING_ENABLED": "false"/u);
+  const untouched = { prepare() { throw new Error('閉じている時は、DB を読まない'); }, batch() { throw new Error('閉じている時は、DB を読まない'); } };
+  for (const extra of [{ SKY_LINUX_BILLING_ENABLED: 'false' }, { SKY_LINUX_BILLING_ENABLED: undefined }, { SKY_LINUX_SERVICE_ENABLED: undefined }]) {
+    const env = { DB: untouched, SKY_LINUX_SERVICE_ENABLED: 'true', ...runtimeBase, NOAH_PORT_DAY_SEED: SEED, ...extra };
+    assert.deepEqual(await payLinuxCreators(env), { open: false, done: 0, held: 0, left: 0 });
+    assert.deepEqual(await closeLinuxBillingMonths(env), { processed: 0, held: 0 });
+  }
+  const f = await fixture(t);
+  useFetch(t, f.fetcher);
+  const waits = [];
+  await worker.scheduled({ cron: LINUX_PAYOUT_CRON }, envOf(f), { waitUntil: (promise) => waits.push(promise) });
+  await Promise.all(waits);
+  assert.equal(f.transfers.length, 1);
+  assert.equal(f.doc().invoices.length, 1, '送金の合図では、月を締めない');
+});
+
+void test('fees-2: a held month does not stop later months in the daily run, and a held invoice is never collected automatically', async (t) => {
+  const f = await fixture(t, { state: 'open', allocations: [
+    { creatorId: 'creator', grossMinor: 100, commissionMinor: 0, payableMinor: 100, transferRef: null, transferRequestedAt: null, recoveryRequired: false, zeroTakeMinor: 100 },
+  ] });
+  const at = Date.UTC(2026, 11, 2);
+  f.edit((w) => {
+    Object.assign(w.invoices[0], { providerInvoiceId: null, collectionRequestedAt: null, paymentRef: null, paymentSequence: 0, dueAt: Date.UTC(2026, 10, 4), collectionHold: 'zero_take' });
+    Object.assign(w, { acceptedAt: Date.UTC(2026, 9, 1), serviceWindows: [{ start: Date.UTC(2026, 9, 1), end: null }], issuer: { sequence: 1, state: 'active', validUntil: at + 86_400_000 } });
+  });
+  const posts = [];
+  useFetch(t, async (input, init) => { if (init.method === 'POST') posts.push(new URLSearchParams(init.body)); throw new Error('no provider in this check'); });
+  const held = () => f.doc().invoices.find((i) => i.period === '2026-10');
+  const october = JSON.stringify(held());
+  assert.deepEqual(await closeLinuxBillingMonths(envOf(f), at), { processed: 0, held: 1 });
+  assert.deepEqual(f.doc().invoices.map((i) => `${i.period}:${i.state}:${i.collectionHold ?? 'none'}`), ['2026-10:open:zero_take', '2026-11:open:none']);
+  assert.equal(JSON.stringify(held()), october, '保留の請求書には、頼みの印も付けない');
+  assert.ok(posts.length > 0, '後の月の請求書は、集金へ進む');
+  assert.deepEqual([...new Set(posts.map((body) => body.get('metadata[sky_linux_invoice]')))], [f.doc().invoices[1].id]);
+  // 0% の分が無くなっても（集金の道がつながった後のつもり）、保留の印が残っている間は、自動では集金しない。
+  f.edit((w) => { delete w.invoices[0].allocations[0].zeroTakeMinor; });
+  posts.length = 0;
+  await closeLinuxBillingMonths(envOf(f), at + 86_400_000);
+  assert.equal(posts.filter((body) => body.get('metadata[sky_linux_invoice]') === held().id).length, 0);
+  assert.equal(held().collectionRequestedAt, null);
+  await assert.rejects(f.handler.collect('buyer', f.invoiceId), (error) => error.status === 409);
+  // 使用量が決まっていない月は、今までどおり、そこで止まる（後の月へ進まない）。
+  const stuck = await fixture(t);
+  stuck.edit((w) => {
+    Object.assign(w, { acceptedAt: Date.UTC(2026, 9, 1), serviceWindows: [{ start: Date.UTC(2026, 9, 1), end: null }], issuer: { sequence: 1, state: 'active', validUntil: at + 86_400_000 }, invoices: [],
+      jobs: [{ id: 'job', period: '2026-10', state: 'running', receiptId: null, reservedMinor: 1, cpuLimitMs: 1, cpuMs: 0, computeMinor: 0, authorMinor: 0, leaseUntil: 0 }] });
+  });
+  assert.deepEqual(await closeLinuxBillingMonths(envOf(stuck), at), { processed: 0, held: 1 });
+  assert.equal(stuck.doc().invoices.length, 0);
 });

@@ -2,6 +2,7 @@ import { stripeRequest } from '../shared/stripe.mjs';
 import { sha256Hex } from './rockstar-entitlement-claim.ts';
 import {
   LinuxServiceError,
+  linuxInvoiceHeld,
   linuxTransferMinor,
   parseLinuxTerms,
   type LinuxTerms,
@@ -42,7 +43,7 @@ const check = (condition: unknown, message: string) => {
 };
 /**
  * 会社からお金を出してよいかを答える口（R-noah-port-day-03、W-noah-port-day-8）。よければ null、だめなら断る文と番号。
- * 形は lib/noah-port-day.ts の closedReason と同じ。入口（lib/sky-linux-payment-handler.ts）が、寄港日の口を渡す。
+ * 形は lib/noah-port-day.ts の keptClosedReason と同じ（書かない読み方）。入口（lib/sky-linux-payment-handler.ts）が、寄港日の口を渡す。
  */
 export type LinuxPayoutGuard = (now: number) => Promise<{ message: string; status: number } | null>;
 /** 寄港日の外で送金を断る時の文の頭。 */
@@ -54,13 +55,20 @@ export const LINUX_PAYOUT_PORT_DAY_TEXT = '作者への送金は、寄港日に�
 export const LINUX_TRANSFER_RETRY_AFTER_MS = 10 * 60_000;
 /** 寄港日の残りがこれより短い時は、新しい頼みの印を付けない（印を付けた直後に閉じて、送れない印だけが残るのを避けるため）。候補の数。 */
 export const LINUX_PAYOUT_LAST_CALL_MS = 10 * 60_000;
+/** 送金の合図（1 時間ごと）。services/sky-linux-service/wrangler.example.jsonc の crons と同じ文字にする。候補の数。 */
+export const LINUX_PAYOUT_CRON = '45 * * * *';
+/** 寄港日の中の、送金の 1 回の回に使う時間の上限。残りは、次の合図（1 時間後）が続きから回す。候補の数。 */
+export const LINUX_PAYOUT_RUN_MS = 10 * 60_000;
+/** 送金の 1 回の回で、選ぶ請求書の最大の数。候補の数。 */
+export const LINUX_PAYOUT_RUN_INVOICES = 2_000;
 /**
  * この請求書を、Stripe で集金してよいか確かめる（R-noah-fees-01・R-noah-payments-03、W-noah-fees-2 の条件 2）。
  * 会社の取り分が 0% の分（利用者が作った Agent の分）を Stripe で集めると、その分の決済の実費を会社が払う形になる。
- * だから、その分がある請求書は、集金の頼みの印も付けず、提供元へ何も送らずに止める。請求書は、未入金のまま残る。
+ * だから、その分がある請求書は、集金の頼みの印も付けず、提供元へ何も送らずに止める。請求書は、未入金のまま残る（利用者は止めない）。
+ * 仕事を受ける時に断る（lib/sky-linux-service.ts）ので、ここに来るのは、断る前に受けた仕事の請求書だけ。
  */
-export function requireLinuxStripeCollectable(i: Pick<LinuxInvoice, 'allocations'>) {
-  if (i.allocations.some((a) => (a.zeroTakeMinor ?? 0) !== 0))
+export function requireLinuxStripeCollectable(i: Pick<LinuxInvoice, 'collectionHold' | 'allocations'>) {
+  if (linuxInvoiceHeld(i))
     throw new LinuxServiceError(
       'この請求書には、利用者が作ったAgentの利用料があります。会社の手数料は0%で、決済の会社の実費は受け取る側が持つ決まりのため、この決済（Stripe）では集金できません。請求を保留しています。',
       409,
@@ -320,6 +328,7 @@ export function linuxStripeBilling(
     },
     async finalize(w: LinuxWorkspace, i: LinuxInvoice) {
       check(i.providerInvoiceId, '請求書の保存を先に完了してください。');
+      requireLinuxStripeCollectable(i);
       const current = await verify(
         (await call(
           `/v1/invoices/${i.providerInvoiceId}`,

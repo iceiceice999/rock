@@ -17,6 +17,15 @@ export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string
     'Con este método de pago (Stripe) solo puedes vender un Tool que no sea un Agent. La compra única de un Agent creado por ti no se gestiona aquí.',
     'بهذه الطريقة للدفع (Stripe) يمكنك بيع Tool ليس Agent فقط. أما الشراء لمرة واحدة لـ Agent صنعته بنفسك فلا يُعالج هنا.',
   ],
+  // 専用 Linux の、集金を保留している請求書（components/sky-linux-service.tsx。W-noah-fees-2 の条件 2）。
+  '集金を保留中': ['Collection on hold', '收款已暂缓', '청구 보류 중', 'Cobro en espera', 'التحصيل معلّق'],
+  'この請求は、会社の側で保留しています。今は、支払いは要りません。': [
+    'The company has put this invoice on hold. You do not need to pay now.',
+    '此账单由公司方面暂缓处理。现在无需付款。',
+    '이 청구는 회사 쪽에서 보류하고 있습니다. 지금은 결제할 필요가 없습니다.',
+    'La empresa ha puesto esta factura en espera. Ahora no tienes que pagar.',
+    'وضعت الشركة هذه الفاتورة قيد الانتظار. لا يلزمك الدفع الآن.',
+  ],
   'Noahの使い方': ['How to use Noah', '如何使用 Noah', 'Noah 사용법', 'Cómo usar Noah', 'طريقة استخدام Noah'],
   'Noahは、仕事を任せられるAgentを見つけて、つないで、頼む所です。アプリを入れずに、ブラウザだけで使えます。': [
     'Noah is where you find agents that can do work for you, connect them, and ask them. It runs in your browser. You do not install an app.',
