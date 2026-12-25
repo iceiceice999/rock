@@ -1,7 +1,8 @@
 import type { CloudOrders } from './eve-revenue-trade.ts';
 import { prioritize } from './eve-revenue-roles.ts';
 import { nextWork, checkProposals, describeWork } from './eve-next-work.ts';
-import { personNeeded } from './sky-gig-desk.ts';
+import { screenPosting } from './sky-gig-desk.ts';
+import { readableVenue } from './noah-hands.ts';
 import type { RankBoard, PoolReport } from './eve-revenue-pool.ts';
 import { roles, revenueRules, inspectDraft } from './eve-revenue-rules.ts';
 import { engineeringInstructions } from './eve-agent-engineering.ts';
@@ -104,6 +105,8 @@ export async function discoverRevenue(
     cards: ReturnType<typeof readCoconalaBoard>,
   ) => Promise<ReturnType<typeof readCoconalaBoard>>,
 ) {
+  // 売り場の表（NOAH_VENUES）で読んでよい所だけ。この道が読めるのは、今はココナラの頁の形だけ。
+  if (!readableVenue('coconala-requests')) return;
   const board = readCoconalaBoard(
     await readCoconalaPublicPage(COCONALA_BOARD_URL),
   ).filter((c) => c.open && !seen.includes(c.requestId));
@@ -125,7 +128,7 @@ export async function discoverRevenue(
       !page.open ||
       page.requestId !== card.requestId ||
       page.title !== card.title ||
-      personNeeded({ title: page.title, body: text }) ||
+      !screenPosting({ title: page.title, body: text }).ok ||
       page.orderRate === null ||
       !brief ||
       !/[1-9１-９].*円/.test(page.budgetText) ||

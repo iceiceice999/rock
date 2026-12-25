@@ -1,0 +1,10 @@
+{
+  "now": 1798178400000,
+  "pulls": [
+    {"number": 41, "title": "緑のPR", "body": "", "updated_at": "2026-12-25T00:00:00Z", "draft": false, "conflicts": [], "checks": [{"name": "verify", "status": "success"}]},
+    {"number": 42, "title": "決定待ちの案", "updated_at": "2026-12-16T00:00:00Z", "draft": false, "conflicts": ["README.md"], "checks": [{"name": "verify", "status": "failure"}]},
+    {"number": 43, "title": "下書き", "updated_at": "2026-12-25T00:00:00Z", "draft": true, "conflicts": [], "checks": [{"name": "verify", "status": "success"}]},
+    {"number": 44, "title": "状態未確認", "updated_at": "2026-12-25T00:00:00Z", "draft": false, "conflicts": null, "checks": null},
+    {"number": 45, "title": "検査中", "updated_at": "2026-12-25T00:00:00Z", "draft": false, "conflicts": [], "checks": [{"name": "verify", "status": "pending"}]}
+  ]
+}

@@ -17,6 +17,7 @@ import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
 import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
 import { NOAH_STANDING_MESSAGES } from './noah-i18n-standing.ts';
 import { NOAH_TRUST_MESSAGES } from './noah-i18n-trust.ts';
+import { NOAH_BUNSHIN_MESSAGES } from './noah-i18n-bunshin.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
 import { NOAH_CHARACTER_MESSAGES } from './noah-i18n-characters.ts';
@@ -45,6 +46,8 @@ import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_PASS_MESSAGES } from './noah-i18n-pass.ts';
 import { NOAH_SUPPORT_MESSAGES } from './noah-i18n-support.ts';
 import { NOAH_CABIN_MESSAGES } from './noah-i18n-cabin.ts';
+import { NOAH_EVE_BUILD_RECORD_MESSAGES } from './noah-i18n-eve-build-record.ts';
+import { NOAH_IDENTITY_SEAL_MESSAGES } from './noah-i18n-identity-seal.ts';
 import { NOAH_HANDS_MESSAGES } from './noah-i18n-hands.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_MARKET_DETAIL_MESSAGES } from './noah-i18n-market-detail.ts';
@@ -79,6 +82,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_SCHEDULE_MESSAGES,
   ...NOAH_STANDING_MESSAGES,
   ...NOAH_TRUST_MESSAGES,
+  ...NOAH_BUNSHIN_MESSAGES,
   ...NOAH_PUBLIC_LABEL_MESSAGES,
   ...NOAH_COMPUTE_SHARE_MESSAGES,
   ...NOAH_POOL_MESSAGES,
@@ -128,6 +132,8 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_PASS_MESSAGES,
   ...NOAH_SUPPORT_MESSAGES,
   ...NOAH_CABIN_MESSAGES,
+  ...NOAH_EVE_BUILD_RECORD_MESSAGES,
+  ...NOAH_IDENTITY_SEAL_MESSAGES,
   ...NOAH_HANDS_MESSAGES,
   ...NOAH_MANAGEMENT_MESSAGES,
   ...NOAH_USAGE_DASHBOARD_MESSAGES,

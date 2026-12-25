@@ -10,6 +10,7 @@ import * as noahHands from '../../../lib/noah-hands.ts';
 import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
 import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
+import * as eveCrew from '../../../lib/eve-crew.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
 import * as importParts from '../../../lib/noah-intake-import-parts.ts';
@@ -277,15 +278,20 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;
       if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
       // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
+      if (id === '@/lib/eve-crew') return eveCrew;
       if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
-      if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
+      if (id === '@/lib/owner-intent' || id === './owner-intent.ts') return load('lib/owner-intent.ts');
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-standing-contract' || id === './noah-standing-contract.ts') return load('lib/noah-standing-contract.ts');
       // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-scam-guard') return load('lib/noah-scam-guard.ts');
       if (id === '@/components/noah-scam-guard') return load('components/noah-scam-guard.tsx');
       if (id === '@/lib/noah-trust') return trustRules;
+      if (id === '@/lib/noah-bunshin') return load('lib/noah-bunshin.ts');
+      if (id === '@/lib/noah-bunshin-client') return load('lib/noah-bunshin-client.ts');
+      if (id === './noah-i18n-bunshin.ts') return load('lib/noah-i18n-bunshin.ts');
+      if (id === '@/components/noah-bunshin-settings') return load('components/noah-bunshin-settings.tsx');
       if (id === '@/lib/noah-i18n-trust') return trustText;
       if (id === '@/components/noah-trust-settings') return load('components/noah-trust-settings.tsx');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
@@ -297,6 +303,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-port-day') return load('lib/noah-port-day.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
+      if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。

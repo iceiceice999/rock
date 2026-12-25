@@ -166,9 +166,12 @@ void test('門: 条件を 1 つだけ欠くと、その印で skip（条件ご�
   assert.deepEqual(handGate(passing(registration({ owner: 'confirm' }))), { decision: 'ask', reason: 'owner_confirm' });
   assert.deepEqual(handGate(passing(registration({ owner: 'changed' }))), { decision: 'ask', reason: 'changed' });
   assert.deepEqual(handGate(passing(registration({ owner: 'none' }))), { decision: 'run', reason: null });
+  // 本人だけがする工程がある登録: 動かさずに、本人に知らせる。
+  assert.deepEqual(handGate(passing(registration({ rule: 'person' }))), { decision: 'ask', reason: 'person_only' });
+  assert.equal(handGate(passing(registration({ rule: 'person', brakes: ['all'] }))).decision, 'skip');
   // 聞く印でも、ほかが 1 つ欠けたら skip（ブレーキの時は聞かない）。
   assert.equal(handGate(passing(registration({ owner: 'confirm', brakes: ['all'] }))).decision, 'skip');
-  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed']).size, HAND_GATE_REASONS.length);
+  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed', 'person_only']).size, HAND_GATE_REASONS.length);
 });
 
 void test('門: 名乗る手の段・月の数。読む手は、決まりの関数が無くても通る', () => {

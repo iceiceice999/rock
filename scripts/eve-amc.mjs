@@ -246,7 +246,8 @@ async function main([command, directory, ...args]) {
     const crew = args[1] === '--crew' ? readCrew(args[2]) : undefined;
     const model = crew ? undefined : args[2] ?? 'auto';
     let designer;
-    const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;}});
+    const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;},
+      onSwitch:row=>{designer={...designer,switched:row.message}; console.error(row.message);}});
     await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity});
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
