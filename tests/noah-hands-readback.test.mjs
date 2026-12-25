@@ -6,7 +6,7 @@ import { handsFixture, handLine, reply, proposal, OWNER, OTHER, AGENT, PLAN, NOW
 import { createPaymentReadbackExecutor, firstEarningStatus } from '../lib/noah-hands-executors.ts';
 import { noahFirstEarningStore } from '../lib/noah-first-earning.ts';
 import { noahHandRule } from '../lib/noah-hands-rule.ts';
-import { NOAH_HAND_LEDGER, handArgs, handTarget, plannedHands } from '../lib/noah-hands.ts';
+import { NOAH_HAND_LEDGER, NOAH_MANDATE_ACK_VERSION, handArgs, handTarget, plannedHands } from '../lib/noah-hands.ts';
 import { createNoahPersonalAgentsApi } from '../lib/noah-personal-agents.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
@@ -134,7 +134,7 @@ void test('害に数えない: 入金の記録を 3 回読めなくても、応�
   const send = (n) => handLine('earn.proposal.send', proposal(`coconala_${n}`));
   const quiet = await setup(t, { broken: true });
   await quiet.f.read(['coconala_1']);
-  await quiet.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: 'x' }] });
+  await quiet.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }] });
   await quiet.f.round(reply(line(), line(), line()));
   assert.equal(quiet.f.count('noah_hand_calls', "hand = ? AND state = 'failed'", HAND), 3);
   assert.equal(quiet.f.count('noah_hand_brakes'), 0);
@@ -143,7 +143,7 @@ void test('害に数えない: 入金の記録を 3 回読めなくても、応�
   assert.equal(quiet.sends(), 1);
   const harmed = await setup(t);
   await harmed.f.read(['coconala_1', 'coconala_2', 'coconala_3']);
-  await harmed.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: 'x' }] });
+  await harmed.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }] });
   for (const n of [1, 2, 3]) { await harmed.f.round(reply(send(n), line())); harmed.f.advance(1000); }
   assert.equal(harmed.sends(), 3);
   assert.equal(harmed.f.count('noah_hand_brakes', "set_by = 'auto'"), 1);
@@ -152,7 +152,7 @@ void test('害に数えない: 入金の記録を 3 回読めなくても、応�
 void test('同じ募集への応募は 1 回だけ。結果が分からない後は、送り直さずに、前の結果（unknown）を返す', async (t) => {
   const w = await setup(t);
   await w.f.read(['coconala_1']);
-  await w.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: 'x' }] });
+  await w.f.agree({ hands: LIST, acks: [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }] });
   const send = handLine('earn.proposal.send', proposal('coconala_1'));
   assert.equal((await w.run(send)).state, 'unknown');
   for (let i = 0; i < 2; i++) {
