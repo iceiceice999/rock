@@ -15,13 +15,13 @@ export function startEyePublished(path: string, body: unknown): EyePublishedCont
   const doc = document;
   let page = eyePageOf(path);
   let ops: EyePublishedOp[] = eyePublishedFrom(body);
-  let repaint: ((target: EyeTarget, name: string | null) => void) | undefined;
+  let repaint: ((target: EyeTarget, name: string | null, icon?: string) => void) | undefined;
   const store = { get ops() { return ops; } };
   const applier = new EyeApplier(store, {
     page: () => page,
     find: key => eyeFind(key, page, doc),
     appearanceTargets: () => [doc.documentElement, ...Array.from(doc.querySelectorAll('[data-theme]'))],
-    repaint: (target, name) => repaint?.(target, name),
+    repaint: (target, name, icon) => repaint?.(target, name, icon),
   });
   // 隠す操作のための 1 行だけ。Eye の時の頁の CSS（帯の分を下げる等）は入れない。
   let style = doc.getElementById(STYLE_ID);
@@ -37,9 +37,9 @@ export function startEyePublished(path: string, body: unknown): EyePublishedCont
     observer.disconnect();
     try { applier.apply(); } finally { observer.takeRecords(); watch(); }
   }
-  /** カードの名前を変えた時だけ、表紙を描き直す仕組みを読み込む（無い頁では読まない）。 */
+  /** カードの名前か表紙を変えた時だけ、表紙を描き直す仕組みを読み込む（無い頁では読まない）。 */
   function needCover() {
-    if (repaint || !ops.some(op => op.type === 'rename' && op.key.startsWith('card:'))) return;
+    if (repaint || !ops.some(op => (op.type === 'rename' || op.type === 'icon') && op.key.startsWith('card:'))) return;
     void import('./cover.ts').then(module => { repaint = module.repaintEyeCover; doc.querySelectorAll('li[data-agent-pin-id]').forEach(li => applier.repaintAgain(li)); run(); }).catch(() => undefined);
   }
   run(); needCover();

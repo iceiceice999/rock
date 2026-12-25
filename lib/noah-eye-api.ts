@@ -117,12 +117,9 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
     }
     switch (input.action) {
       case 'publish': {
-        if (key) {
-          const recent = await store.countKeyOps(key.id, at - EYE_KEY_RATE.windowMs), today = await store.countKeyOps(key.id, at - DAY);
-          if (recent + input.ops.length > EYE_KEY_RATE.perWindow || today + input.ops.length > EYE_KEY_RATE.perDay) return json({ error: 'rate', retryAfterMs: EYE_KEY_RATE.windowMs }, 429);
-        }
         const state = (type: string): EyeRowState => type === 'request' ? 'request' : key?.mode === 'approval' ? 'pending' : 'published';
-        const result = await store.insertOps(actor, input.ops.map(op => ({ ...op, id: uuid(), state: state(op.type) })), at);
+        const result = await store.insertOps(actor, input.ops.map(op => ({ ...op, id: uuid(), state: state(op.type) })), at, key ? EYE_KEY_RATE : null);
+        if (result.limited) return json({ error: 'rate', retryAfterMs: EYE_KEY_RATE.windowMs }, 429);
         return json({ ok: true, inserted: result.inserted, rows: result.rows });
       }
       case 'withdraw': {

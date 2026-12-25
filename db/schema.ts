@@ -4523,6 +4523,35 @@ export const noahEyeOps = sqliteTable('noah_eye_ops', {
   index('noah_eye_ops_key_created').on(t.keyId, t.createdAt),
   index('noah_eye_ops_state_created').on(t.state, t.createdAt),
 ]);
+// Eye の表紙の差し替え（noah_eye_ops と同じ形）と、管理者用の Agent の段。DDL は drizzle/0103_noah_eye_tools.sql。
+export const noahEyeIcons = sqliteTable('noah_eye_icons', {
+  id: text('id').primaryKey().notNull(),
+  clientId: text('client_id').notNull(),
+  page: text('page').notNull(),
+  partKey: text('part_key').notNull(),
+  type: text('type').notNull(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  src: text('src').notNull(),
+  value: text('value').notNull(),
+  beforeValue: text('before_value'),
+  state: text('state').notNull(),
+  author: text('author').notNull(),
+  authorId: text('author_id'),
+  keyId: text('key_id').references(() => noahEyeKeys.id),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+}, (t) => [
+  index('noah_eye_icons_page_state').on(t.page, t.state, t.createdAt),
+]);
+export const noahAgentStages = sqliteTable('noah_agent_stages', {
+  agentId: text('agent_id').notNull(),
+  revision: integer('revision').notNull(),
+  stage: text('stage').notNull(),
+  raisedBy: text('raised_by').notNull(),
+  raisedAt: integer('raised_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.agentId, t.revision] })]);
 
 // Agent の「手」（委任状・手の記録・ブレーキ・手を持つ実行。作業票 293）。DDL は drizzle/0094_noah_hands.sql（消せない・書き換えられない守りは trigger）。
 export const noahMandates = sqliteTable('noah_mandates', {
