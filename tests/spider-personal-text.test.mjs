@@ -211,10 +211,11 @@ void test('上限の長さの、意地の悪い文でも、長く止まらない
     ...afterLabel.flatMap(unit => [['参加者: ', unit, ' x'], ['CC は', unit, '1']]),
   ]) {
     const text = head + unit.repeat(PERSONAL_TEXT_LIMIT).slice(0, PERSONAL_TEXT_LIMIT - head.length - tail.length) + tail;
-    const started = performance.now();
+    // 経過の時間でなく、使った CPU の時間を測る（ほかの仕事で混んだ機械でも、同じ物を見るため）。
+    const started = process.cpuUsage();
     inspectPersonalText(text);
-    const ms = performance.now() - started;
-    // 手元では、いちばん遅い形で約 1 秒。混んだ機械の分だけ、余裕を持たせる。
+    const { user, system } = process.cpuUsage(started), ms = (user + system) / 1000;
+    // 手元では、いちばん遅い形で約 1 秒。
     assert.ok(ms < 3_000, `${JSON.stringify(head + unit)}: ${Math.round(ms)} ms`);
   }
 });
