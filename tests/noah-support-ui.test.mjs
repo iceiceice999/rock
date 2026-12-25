@@ -113,6 +113,22 @@ void test('a held number is dropped once its support is in the list; a cancelled
   assert.match(page.text(), /この応援は、取り消してあります/u);
 });
 
+void test('a refunded support is not shown as supported: the refusal drops the number, and a refunded answer shows the same text', async () => {
+  const error = 'この応援は、返金してあります。もう一度応援する時は、新しく押してください。';
+  for (const reply of [{ status: 409, body: { error } }, { status: 200, body: { support: { id: 's-1', amountMinor: 100, state: 'charged', refunded: true }, duplicate: true, summary: SUMMARY } }]) {
+    const { tab, open, posts } = panel([reply, DONE]);
+    const page = await open();
+    await page.submit(page.find('form')[0]);
+    assert.doesNotMatch(page.text(), /応援しました/u);
+    assert.match(page.text(), /この応援は、返金してあります/u);
+    assert.equal(tab.storage.has(`noah-support-pending:${AGENT}`), false);
+    // もう一度押すと、新しい番号。
+    await page.submit(page.find('form')[0]);
+    assert.notEqual(posts()[1].body.request, posts()[0].body.request);
+    assert.match(page.text(), /応援しました/u);
+  }
+});
+
 void test('a refusal and the fee line name are shown in the language of the viewer', async () => {
   const error = '合計の額が変わりました。画面を更新して、もう一度確かめてください。';
   const tab = screen({ locale: 'en', fetch: async (request) => (request.method === 'GET' ? { body: SUMMARY } : { status: 409, body: { error } }) });

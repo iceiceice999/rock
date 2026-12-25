@@ -683,6 +683,34 @@ void test('the number of a cancelled support is refused, not answered as support
   }
 });
 
+void test('the number of a refunded support is refused, not answered as supported, and a new number works', async (t) => {
+  for (const extra of [on(1_000), {}]) {
+    for (const by of ['support', 'line']) {
+      const f = supportFixture(t);
+      await f.ready(FAN, 30_000);
+      const id = request();
+      assert.equal((await f.give(FAN, 1_000, extra, AGENT, id)).status, 200);
+      assert.equal((await f.collect()).status, 200);
+      // 請求が済んだだけの応援の送り直しは、今までと同じ（重ねの 200）。
+      const charged = await f.give(FAN, 1_000, extra, AGENT, id);
+      assert.deepEqual([charged.status, charged.body.duplicate, charged.body.support.refunded], [200, true, false]);
+      const [base] = f.lines("state='paid' AND json_extract(detail, '$.supportFee') IS NULL");
+      const body = by === 'support' ? { action: 'support.refund', support: id } : { action: 'refund', line: base.id };
+      assert.equal((await f.operator({ ...body, reason: '本人の申し出' })).status, 200);
+      const before = [f.lines().length, f.balances()];
+      const again = await f.give(FAN, 1_000, extra, AGENT, id);
+      assert.equal(again.status, 409);
+      assert.match(again.body.error, /返金してあります/u);
+      assert.ok(Object.hasOwn(NOAH_SUPPORT_MESSAGES, again.body.error));
+      // ほかの人には、返金した事を教えない。
+      const other = await f.give('fan-2', 1_000, extra, AGENT, id);
+      assert.deepEqual([other.status, /返金/u.test(other.body.error)], [409, false]);
+      assert.deepEqual([f.lines().length, f.balances()], before);
+      assert.equal((await f.give(FAN, 1_000, extra)).status, 200);
+    }
+  }
+});
+
 void test('the operator refund by line returns the pair, whichever line is named, stops the thanks, and does it once', async (t) => {
   for (const named of ['base', 'fee']) {
     const f = supportFixture(t);
@@ -865,7 +893,8 @@ void test('refund by line without the surcharge returns the one line; other line
 void test('the name of the fee line and every new refusal are in the dictionary of 6 languages', () => {
   const source = readFileSync(new URL('../lib/noah-support-store.ts', import.meta.url), 'utf8');
   const texts = [NOAH_SUPPORT_FEE_LABEL, '上乗せの選び方を確かめてください。', '合計の額を確かめてください。', '今は、決済の実費の上乗せを選べません。画面を更新して、もう一度確かめてください。',
-    '合計の額が変わりました。画面を更新して、もう一度確かめてください。', 'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。'];
+    '合計の額が変わりました。画面を更新して、もう一度確かめてください。', 'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。',
+    'この応援は、返金してあります。もう一度応援する時は、新しく押してください。'];
   for (const text of texts) {
     if (text !== NOAH_SUPPORT_FEE_LABEL) assert.ok(source.includes(`'${text}'`), text);
     assert.equal(new Set(NOAH_SUPPORT_MESSAGES[text]).size, 5, text);

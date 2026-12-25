@@ -58,6 +58,8 @@ function amountOf(value: unknown) {
 
 /** 取り消した応援の番号の送り直し。画面も、同じ文を出す（components/noah-support-line.tsx）。 */
 const CANCELLED = 'この応援は、取り消してあります。もう一度応援する時は、新しく押してください。';
+/** 返金した応援の番号の送り直し。取り消した番号と同じ扱い。画面も、同じ文を出す。 */
+const REFUNDED = 'この応援は、返金してあります。もう一度応援する時は、新しく押してください。';
 
 /** 応援の行を返した後に、上乗せの行の返金が止まった時の、運営への文。もう一度押すと、残りの行だけを返す。 */
 const FEE_LINE_LEFT = '応援の行は返しました。上乗せの行が残っています。もう一度押してください。';
@@ -170,8 +172,9 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
       if (prior.owner_id !== ownerId || prior.family_key !== agentRef || prior.amount_minor !== amountMinor || priorOn !== on) {
         throw new NoahAgentError('同じ番号の応援が、違う内容であります。', 409);
       }
-      // 取り消した応援を「応援した」と答えない。
+      // 取り消した応援と、返金した応援を「応援した」と答えない。返金は、応援の行の状態で見分ける（表の state は charged のまま）。
       if (prior.state === 'cancelled') throw new NoahAgentError(CANCELLED, 409);
+      if (line?.state === 'refunded') throw new NoahAgentError(REFUNDED, 409);
       return { support: prior, duplicate: true };
     }
     // 押す前に見せた額の確かめ。上乗せが 0 になる時（率が 0・実費を会社が持つ決まり）は、上乗せを選べない。

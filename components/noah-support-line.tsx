@@ -15,7 +15,7 @@ import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_SUPPORT_PRESETS, noahSupportAmountOk, noahSupportQuote, noahSupportThanksNeurons } from '@/lib/noah-support';
 import styles from './noah-akira-money.module.css';
 
-type SupportItem = { id: string; amountMinor: number; state: 'pending' | 'charged' | 'cancelled'; feeMinor?: number };
+type SupportItem = { id: string; amountMinor: number; state: 'pending' | 'charged' | 'cancelled'; feeMinor?: number; refunded?: boolean };
 type Summary = {
   totalMinor: number; people: number; mineMinor: number; mine: SupportItem[]; canSupport: boolean;
   reason: 'no_creator' | 'own_agent' | null; maxMinor: number; ownerScope: string | null; feeBps?: number;
@@ -108,9 +108,13 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
       if (response.status === 200 && result.summary) {
         releaseListed(agentRef, pending, result.summary);
         setSummary(result.summary);
-        // 番号の応援が、もう取り消してある時は、「応援しました」と出さない。
+        // 番号の応援が、もう取り消してある時と、返金してある時は、「応援しました」と出さない。
         if (body.action === 'support.create' && result.support?.state === 'cancelled') {
           setMessage(t('この応援は、取り消してあります。もう一度応援する時は、新しく押してください。'));
+          return;
+        }
+        if (body.action === 'support.create' && result.support?.refunded === true) {
+          setMessage(t('この応援は、返金してあります。もう一度応援する時は、新しく押してください。'));
           return;
         }
         setMessage(t(done));
