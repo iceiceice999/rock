@@ -429,4 +429,19 @@ void test('backlog pumps only public shelf promises and reuses the normalized in
   const { leases } = await worker.claim(4);
   assert.equal(leases.length, 1);
   assert.deepEqual(leases[0].input, { docs: [publicPromise] });
+
+  // A listed card holding key-like text comes first: it is skipped, and the next new card still goes.
+  const badPromise = '選手の記録を返します。token=' + 'a1'.repeat(8);
+  const goodPromise = '選手の名前から最近の試合を返します。';
+  for (const [id, promise, position] of [['pkg:bad-test', badPromise, 1], ['pkg:good-test', goodPromise, 20]]) {
+    await shelf.put({ ...card, id, promise, position }, null);
+    assert.equal((await shelf.verify(owner, id, 1)).listed, true);
+  }
+  const order = (await shelf.list()).shelves.flatMap(({ cards }) => cards.map(({ promise }) => promise));
+  assert.equal(order[0], badPromise);
+  assert.deepEqual(await backlog.pumpCompanyBacklog(now), { submitted: 1, already: 1, stopped: null, refused: 1 });
+  const stored = app.f.sql.prepare('SELECT l.input_json AS input FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id WHERE j.owner_scope=?')
+    .all(POOL_SYSTEM.company).map(({ input }) => JSON.parse(input).docs[0]);
+  assert.deepEqual(stored.sort(), [publicPromise, goodPromise].sort());
+  assert.deepEqual(await backlog.pumpCompanyBacklog(now), { submitted: 0, already: 2, stopped: null, refused: 1 });
 });

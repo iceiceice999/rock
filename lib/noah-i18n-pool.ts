@@ -392,4 +392,11 @@ export const NOAH_POOL_MESSAGES: Record<string, readonly [string, string, string
     'El contenido parece incluir una clave, una sesión iniciada o un código de acceso. No se puede enviar a dispositivos de otras personas. Elimina esa parte e inténtalo de nuevo.',
     'يبدو أن المحتوى يتضمن مفتاحًا أو جلسة مسجّلة أو رمز مرور. لا يمكن إرساله إلى أجهزة الآخرين. احذف ذلك الجزء ثم أعد الطلب.',
   ],
+  '端末の提供を停止しました。もう一度参加する時は、Noahの画面で「同意して参加する」を押してください。共有がオンのままの時は、先に「この端末の共有を止める」を押してください。': [
+    'This device is no longer taking part. To join again, press “Agree and join” in Noah. If sharing is still on, press “Stop sharing this device” first.',
+    '此设备已停止提供算力。如要再次参与，请在 Noah 页面点按“同意并参与”。如果共享仍处于开启状态，请先点按“停止共享此设备”。',
+    '이 기기의 제공이 중지되었습니다. 다시 참여하려면 Noah 화면에서 ‘동의하고 참여하기’를 누르세요. 공유가 아직 켜져 있으면 먼저 ‘이 기기의 공유 중지’를 누르세요.',
+    'Este dispositivo dejó de participar. Para volver a participar, pulsa «Aceptar y participar» en Noah. Si sigue compartiendo, pulsa antes «Dejar de compartir este dispositivo».',
+    'توقف هذا الجهاز عن المشاركة. للمشاركة مجددًا، اضغط «الموافقة والمشاركة» في Noah. إذا كانت المشاركة لا تزال مفعّلة، فاضغط أولًا «إيقاف مشاركة هذا الجهاز».',
+  ],
 };

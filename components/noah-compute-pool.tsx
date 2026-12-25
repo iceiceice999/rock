@@ -96,7 +96,7 @@ export default function NoahComputePool() {
   const hasAndroidControls = android.state !== null && board?.open === true;
 
   useEffect(() => {
-    if (!hasAndroidControls || scrolledToAndroidControls.current || location.hash !== '#pool-join') return;
+    if (!hasAndroidControls || scrolledToAndroidControls.current || window.location.hash !== '#pool-join') return;
     scrolledToAndroidControls.current = true;
     document.getElementById('pool-join')?.scrollIntoView();
   }, [hasAndroidControls]);
@@ -132,6 +132,7 @@ export default function NoahComputePool() {
     if (device?.id !== sharingId) return;
     const controller = new AbortController();
     const read = makeBrowserPoolApi('/api/noah/shared-compute/pool', device.id, device.token);
+    // Every minute (候補).
     const timer = setInterval(() => {
       read('status', {}, controller.signal).then(status => {
         if (controller.signal.aborted) return;

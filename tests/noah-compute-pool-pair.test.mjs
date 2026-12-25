@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as pairing from '../lib/noah-compute-pool-pair.ts';
+import { allowPoolRejoin, clearPoolBrowserDevice } from '../lib/noah-compute-pool-embed.ts';
 import { NOAH_POOL_MESSAGES } from '../lib/noah-i18n-pool.ts';
 import { hostConsent, poolApp } from './fixtures/noah/compute-pool.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
@@ -50,6 +51,15 @@ void test('a computer registered by its hash works with its own token, which the
   assert.equal((await call(crypto.randomUUID(), 'status')).status, 403);
   assert.equal((await call(crypto.randomUUID(), 'claim', { workloads: ['eve-agent-chain-v1'] })).status, 403);
 
+  // The first answer was lost and the phone sends the same registration again.
+  const devices = () => app.f.sql.prepare('SELECT * FROM noah_compute_devices').all();
+  const registered = devices();
+  const again = await app.send('ann', enrollBody(pc));
+  assert.equal(again.status, 200);
+  assert.deepEqual(again.data, { ok: true });
+  assert.deepEqual(devices(), registered);
+  assert.equal((await app.send('bob', enrollBody(pc))).status, 409, 'the same hash from another person');
+
   // A live device id is not taken over, neither by its owner nor by another person.
   for (const who of ['ann', 'bob']) assert.equal((await app.send(who, enrollBody({ ...computer(), deviceId: pc.deviceId }))).status, 409);
   assert.equal((await call(pc.token, 'status')).status, 200);
@@ -75,7 +85,7 @@ const board = (values = {}) => ({
   limits: { giftMin: 10, giftMaxPerGift: 500 },
   ...values,
 });
-async function show(values, { search = '', run, device = null } = {}) {
+async function show(values, { search = '', run, device = null, storage } = {}) {
   const posts = [], reads = { account: 0, status: 0 };
   const plain = { default: new Proxy({}, { get: (_, key) => String(key) }) };
   const ui = screen({
@@ -84,7 +94,7 @@ async function show(values, { search = '', run, device = null } = {}) {
       '@/lib/noah-compute-pool-pair': pairing,
       '@/lib/noah-compute-pool-browser': { browserConditions: async () => ({}), browserEligible: () => true, makeBrowserPoolApi: () => async (action) => { assert.equal(action, 'status'); reads.status++; return { validTotal: 7, invalidTotal: 0 }; } },
       '@/lib/noah-compute-pool-embed': {
-        allowPoolRejoin() {}, clearPoolBrowserDevice() {}, readPoolBrowserDevice: () => device, runPoolBrowser: run,
+        allowPoolRejoin: (kind) => { if (storage) allowPoolRejoin(kind, storage); }, clearPoolBrowserDevice() {}, readPoolBrowserDevice: () => device, runPoolBrowser: run,
         callBrowserPool: async (_owner, body) => {
           if (!body) { reads.account++; return board(values); }
           posts.push(body);
@@ -175,7 +185,7 @@ void test('the texts of the pairing section and the fallback exist in every lang
   for (const text of [PAIR_TITLE, NORMAL, '登録しました。パソコンの画面に戻ってください。', '確かめの番号',
     'パソコンの画面に、同じ番号が出ている事を確かめてください。違う時は、登録しないでください。',
     'この速さには、計算枠が足りません（最大 {need} 枠、残り {have} 枠）。',
-    '端末の提供を停止しました。もう一度参加する時は、Noahの画面で「同意して参加する」を押してください。']) {
+    '端末の提供を停止しました。もう一度参加する時は、Noahの画面で「同意して参加する」を押してください。共有がオンのままの時は、先に「この端末の共有を止める」を押してください。']) {
     const lines = NOAH_POOL_MESSAGES[text];
     assert.equal(lines?.length, 5, text);
     for (const line of lines) for (const slot of text.match(/\{\w+\}/g) ?? []) assert.ok(line.includes(slot), line);
@@ -208,4 +218,44 @@ void test('while this browser shares, its own state is read every minute and the
   await page.flush();
   await page.tick(120_000);
   assert.equal(reads.status, 10, 'reading stops with the session');
+});
+
+void test('the agree button, and nothing before it, clears the stopped mark of this browser', async () => {
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
+  clearPoolBrowserDevice(storage);
+  assert.equal(values.size, 1, 'the stopped mark is set');
+  let marks = null;
+  const { page } = await show({}, { storage, run: async () => { marks = values.size; return { lots: 0, accepted: 0 }; } });
+  for (const box of page.find('input').filter((node) => node.props.type === 'checkbox').slice(0, 2))
+    box.props.onChange({ target: { checked: true } });
+  await page.flush();
+  assert.equal(values.size, 1, 'opening the screen and ticking the boxes is not agreeing');
+  const section = page.find('section').find((node) => node.props.id === 'pool-join');
+  await page.press(page.nodes(section).find((node) => node.type === 'button' && node.props.className === 'primary'));
+  assert.equal(marks, 0, 'the mark is gone before the device registers');
+});
+
+void test('on Android, stopping once and then agreeing clears the stopped mark before sharing turns on', async (t) => {
+  const key = 'noah.pool.stopped.v1.android';
+  const values = new Map([[key, '{"at":1}']]);
+  const storage = { getItem: (name) => values.get(name) ?? null, setItem: (name, value) => values.set(name, value), removeItem: (name) => values.delete(name) };
+  const native = { enabled: true, status: '', passed: 0, earned: 0 };
+  const turned = [];
+  // The screen harness makes its own `window`; the bridge reaches it through the prototype.
+  Object.defineProperty(Object.prototype, 'NoahAndroidSharing', { configurable: true, value: {
+    state: () => JSON.stringify(native), batterySettings() {},
+    setEnabled(enabled) { native.enabled = enabled; turned.push([enabled, values.has(key)]); },
+  } });
+  t.after(() => { delete Object.prototype.NoahAndroidSharing; });
+  const { ui, page } = await show({}, { storage });
+  const press = async (label) => {
+    const section = page.find('section').find((node) => node.props.id === 'pool-join');
+    await page.press(page.nodes(section).find((node) => node.type === 'button' && page.text(node) === label));
+    ui.dispatch(new Event('noah-android-sharing'));
+    await page.flush();
+  };
+  await press('この端末の共有を止める');
+  await press('同意して参加する');
+  assert.deepEqual(turned, [[false, true], [true, false]]);
 });

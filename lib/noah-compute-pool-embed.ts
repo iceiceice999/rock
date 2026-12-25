@@ -21,7 +21,7 @@ const readFailureLimit = 3;
 // A registered device reads its own state with its own token: every minute, and after a result
 // when the last read is at least 15 seconds old. The person's points are read only every ten
 // minutes, because a failed or signed-out account read must not stop a registered device
-// (docs/noah/compute-pool-next-20261206.md, 2.1-2.3). All candidates.
+// (docs/noah/compute-pool-next-20261206.md, 2.1-2.3). All three numbers are 候補.
 const statusIntervalMs = 60_000;
 const statusAfterResultMs = 15_000;
 const accountIntervalMs = 600_000;
@@ -71,7 +71,7 @@ const messages: Record<Phase, string> = {
 
 // After "提供を停止" (or any other refusal of the device's token) nothing registers this device
 // again until the person agrees again.
-const stoppedMessage = '端末の提供を停止しました。もう一度参加する時は、Noahの画面で「同意して参加する」を押してください。';
+const stoppedMessage = '端末の提供を停止しました。もう一度参加する時は、Noahの画面で「同意して参加する」を押してください。共有がオンのままの時は、先に「この端末の共有を止める」を押してください。';
 
 function readSaved<T>(key: string, storage?: StorageAccess): T | null {
   try { return JSON.parse((storage ?? localStorage).getItem(key) ?? 'null') as T | null; }
@@ -366,11 +366,8 @@ export function createPoolEmbed(
       if (lifetime.signal.aborted || !reply.open || deviceNow()?.id !== device.id) return;
       if (current?.owner && current.owner !== reply.ownerScope) {
         // Another person signed in on this page: this device was registered by someone else.
-        clearStoredDevice(kind, storage);
-        current = null;
-        ready = false;
-        session?.controller.abort();
-        return;
+        // The app shell restarts by itself, so nothing registers until this person agrees.
+        return refuseDevice();
       }
       update(state.phase, { balance: reply.points.total, earnedThisMonth: reply.earnedThisMonth, message: state.message });
     } catch { /* The last points that could be read stay on the screen. */ }

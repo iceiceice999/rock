@@ -219,11 +219,28 @@ export function createComputePoolStore(
         tokenHash,
       ),
     ]);
-    if (!enrolled.meta.changes)
+    if (!enrolled.meta.changes) {
+      // The answer to a computer's registration can be lost: the same person sending the same
+      // device and hash again is the same registration. Anything else is refused.
+      if (
+        givenTokenHash !== undefined &&
+        (await q(
+          `SELECT 1 FROM noah_compute_devices d JOIN noah_compute_pool_hosts h ON h.device_id=d.id
+          WHERE d.id=? AND d.owner_scope=? AND d.token_hash=? AND d.revoked_at IS NULL AND d.mode='pool'
+          AND d.stripe_account=? AND d.consent_version=?`,
+          deviceId,
+          owner,
+          givenTokenHash,
+          cohort,
+          POOL_HOST_CONSENT,
+        ).first())
+      )
+        return { ok: true as const };
       throw new NoahAgentError(
         '端末を追加できません。登録済みの端末の数と、任せる範囲の設定を確認してください。',
         409,
       );
+    }
     return token === null ? { ok: true as const } : { deviceToken: token };
   }
 
@@ -442,11 +459,11 @@ export function createComputePoolStore(
     // Who may choose express (the eSIM entitlement) is checked by the API before this call.
     if (speed !== 'normal' && !config.expressEnabled) throw draining('速い便の受付');
     const job = await prepareJob(workloadId, rawLots);
-    withoutSecrets(job.lots);
     const { inputHash } = job;
     const cost = job.cost + surchargeReserve(job.lots, poolSpeedTerms(config, speed).surchargeBps);
     const prior = await existingJob(owner, requestId, inputHash, speed);
     if (prior) return prior;
+    withoutSecrets(job.lots);
     const created = await writeJob({
       owner, requestId, job, consentVersion: POOL_JOB_CONSENT, revision, now, speed,
       deadline: now + config.jobTtlMs,
@@ -527,9 +544,9 @@ export function createComputePoolStore(
     const owner = POOL_SYSTEM.company;
     const deadline = companyDeadline(deadlineClass, now, config.jobTtlMs);
     const job = await prepareJob(workloadId, lots);
-    withoutSecrets(job.lots);
     const prior = await existingJob(owner, requestId, job.inputHash);
     if (prior) return { ...prior, already: true };
+    withoutSecrets(job.lots);
     const created = await writeJob({
       owner, requestId, job, consentVersion: 'company-v1', revision: 0, now, deadline,
       guard: {

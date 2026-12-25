@@ -7,6 +7,12 @@
 // 「トークンはJSON形式」, "Session: Introduction"). So a label alone, a rule about length, or a
 // plain word after a label is not a match. Every repeat is bounded: a long input made of
 // repeated labels must not make the check slow.
+//
+// Known limits: this filter alone does not guarantee that no secret ever leaves. It does not see
+// - a value in the next row of a CSV, under a header such as "password";
+// - a label and its value with only a space between them ("暗証番号 0000");
+// - a password of letters only after a Japanese label, or a short one after an English label;
+// - a key of a kind that is not listed below and has no label.
 
 // Letters that carry a digit, or a long unbroken run: a random value, not words with hyphens.
 const RANDOM = '(?=[A-Za-z0-9_-]{0,200}[0-9]|[A-Za-z0-9]{20})[A-Za-z0-9_-]{12}';
@@ -19,6 +25,13 @@ const SHAPES = [
   /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/u,
   new RegExp(`(?<![A-Za-z0-9])(?:sk-|sk_(?:live|test)_|rk_(?:live|test)_|whsec_|gh[pousr]_|github_pat_|glpat-|xox[abeprs]-|hf_)${RANDOM}`, 'u'),
   /(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/u,
+  /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30}/u,
+  /(?<![A-Za-z0-9])ya29\.[A-Za-z0-9_-]{20}/u,
+  /hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9]{1,40}\/[A-Za-z0-9]{1,40}\/[A-Za-z0-9]{8}/iu,
+  // A name and password inside an address: scheme://user:password@host
+  /[a-z0-9]:\/\/[^\s/:@]{0,128}:[^\s/@]{1,256}@[^\s]/iu,
+  // "Basic Information" is a heading: a capital or digit must come after the first letter.
+  /\b[Aa](?:uthorization|UTHORIZATION)["']?\s{0,4}[:=]\s{0,4}["']?[Bb](?:asic|ASIC)\s{1,4}(?=[A-Za-z0-9+/]{1,200}[0-9A-Z=])[A-Za-z0-9+/]{6}/u,
   /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{30}/u,
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,2000}\.[A-Za-z0-9_-]{8,8000}\.[A-Za-z0-9_-]/u,
   /\bBearer\s{1,4}(?=[A-Za-z0-9._~+/=-]{0,200}[0-9]|[A-Za-z0-9]{20})[A-Za-z0-9._~+/=-]{12}/iu,
@@ -26,7 +39,9 @@ const SHAPES = [
   /\b(?:set-)?cookie\s{0,4}[:=]\s{0,4}["']?[^\s=;,"']{1,128}=[^\s;,"']/iu,
   new RegExp(`\\b(?:session[ _-]?(?:id|token|key)|sessid|phpsessid|jsessionid|connect\\.sid|csrf[ _-]?token)${SEP}(?=[A-Za-z0-9._~%+/=-]{0,200}[0-9])[A-Za-z0-9._~%+/=-]{8}`, 'iu'),
   // Words that name a login value: a short value with a digit, or any longer value.
-  new RegExp(`(?<![A-Za-z0-9])(?:password|passwd|passcode|passphrase|(?:api|secret|private)[ _-]?key|(?:access|refresh|auth|api|device)[ _-]?token|client[ _-]?secret)${SEP}${REAL}(?:(?=[^\\s"',;]{0,200}[0-9])[^\\s"',;]{4}|[A-Za-z0-9._~+/=!@#$%^&*-]{8})`, 'iu'),
+  new RegExp(`(?<![A-Za-z0-9])(?:password|passwd|passcode|passphrase|(?:api|secret|private)[ _-]?key|secret[ _-]?access[ _-]?key|(?:access|refresh|auth|api|device)[ _-]?token|client[ _-]?secret)${SEP}${REAL}(?:(?=[^\\s"',;]{0,200}[0-9])[^\\s"',;]{4}|[A-Za-z0-9._~+/=!@#$%^&*-]{8})`, 'iu'),
+  // `pwd` is also the current folder: a path is not a password.
+  new RegExp(`(?<![A-Za-z0-9])pwd${SEP}(?![/~$.\\\\]|[A-Za-z]:)${REAL}(?:(?=[^\\s"',;]{0,200}[0-9])[^\\s"',;]{4}|[A-Za-z0-9._~+=!@#$%^&*-]{8})`, 'iu'),
   // Words with everyday meanings too: only a value that mixes letters and digits.
   new RegExp(`(?<![A-Za-z0-9])(?:token|secret|authorization)${SEP}${REAL}${MIXED}[A-Za-z0-9._~%+/=-]{8}`, 'iu'),
   new RegExp(`(?<![A-Za-z0-9])(?:pin(?:[ _-]?(?:code|number))?|otp|one[ _-]?time[ _-]?(?:code|password)|verification[ _-]?code)${SEP}[0-9]{4,8}(?![0-9A-Za-z.])`, 'iu'),
@@ -36,8 +51,9 @@ const SHAPES = [
 
 const holds = (value: unknown): boolean => {
   if (typeof value === 'string') {
-    // Full-width letters and signs are folded, so 「ｐａｓｓｗｏｒｄ：…」 is seen too.
-    const text = value.normalize('NFKC');
+    // Full-width letters and signs are folded, so 「ｐａｓｓｗｏｒｄ：…」 is seen too. Characters
+    // with no width are taken out: they could split a label without anybody seeing it.
+    const text = value.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '');
     return SHAPES.some((shape) => shape.test(text));
   }
   return !!value && typeof value === 'object' && Object.values(value).some(holds);

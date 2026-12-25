@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { POOL_DEFAULTS } from '../lib/noah-compute-pool-config.ts';
 import { poolInputHoldsSecret } from '../lib/noah-compute-pool-secrets.ts';
-import { poolWorkload } from '../lib/noah-compute-pool-workloads.ts';
+import { poolHash, poolWorkload } from '../lib/noah-compute-pool-workloads.ts';
 import { sampleSignatureInput } from '../public/noah-shared-compute/pool-programs.mjs';
 import { ALL_WORKLOADS, jobConsent, poolApp } from './fixtures/noah/compute-pool.mjs';
 
@@ -42,6 +43,17 @@ const SECRETS = [
   '認証コード: ' + '000000',
   'ｐａｓｓｗｏｒｄ：' + 'ｆａｋｅ１２３４',
   'APIキー: ' + x(8, 'a1'),
+  'postgres://' + 'user:' + 'fake@db.example.com/app',
+  'redis://' + ':' + 'fake1234@cache.example.com:6379',
+  'Authorization: ' + 'Basic ' + x(6, 'aB') + '==',
+  'aws_secret' + '_access_key=' + x(20, 'a/'),
+  'SecretAccess' + 'Key: ' + x(20, 'a1'),
+  'np' + 'm_' + x(36, 'a'),
+  'ya' + '29.' + x(12, 'a1'),
+  'https://hooks.slack' + '.com/services/' + x(9, 'T') + '/' + x(9, 'B') + '/' + x(24),
+  'pwd=' + 'fake1234',
+  'pass\u200bword: ' + 'fake\u20601234',
+  'パス\u200dワードは' + 'fake1234',
 ];
 const ORDINARY = [
   'パスワードの決め方と、暗証番号を忘れた時の手続き',
@@ -50,6 +62,9 @@ const ORDINARY = [
   'トークンはJSON形式です。', 'トークンは4096個まで使えます。', 'APIキーはGoogle Cloudで発行します。', '合言葉は「やま」と「かわ」',
   'Password: required', 'Password: 8-16 characters', 'password reset guide', 'How to choose a strong password',
   'Session: Introduction to databases', 'Session: 2025-2026', 'Secret: ingredients of the soup', 'Authorization: necessary',
+  'PWD=/home/user/project1', 'pwd: C:\\work\\2024', 'pwd: print the current folder', 'npm_config_registry', 'npm_lifecycle_event',
+  'Authorization: Basic Information', 'Authorization: Basic plan', 'https://example.com:8080/@user', 'mail to: info@example.com',
+  'https://example.com/a:b@c', 'https://hooks.slack.com/services/ の作り方', '家族 👨\u200d👩\u200d👧 の予定',
   'max token: 4096', 'token: https://example.com/docs/2024', 'Tokens: 128000', 'seed: 12345678',
   'the ring bearer responsibilities', 'Bearer transportation', 'sk-learning-resources-guide', 'hf_transformers_cache',
   'Chocolate cookie: butter, sugar, 200g flour', 'cookie policy', 'Pin: GPIO17', 'pin 4 of the connector', 'PIN: 3.1415',
@@ -81,11 +96,17 @@ void test('key-like text is seen; ordinary public text about keys is not', () =>
   for (const id of ALL_WORKLOADS)
     for (let seed = 0; seed < 300; seed++) assert.equal(poolInputHoldsSecret(poolWorkload(id).sample(seed)), false);
   assert.equal(poolInputHoldsSecret(sampleSignatureInput(1, 200, 60)), false);
+  // So does every string of the published tool descriptions.
+  const strings = [];
+  const walk = (value) => typeof value === 'string' ? strings.push(value) : value && typeof value === 'object' && Object.values(value).forEach(walk);
+  walk(JSON.parse(readFileSync(new URL('../data/noah-tool-plain-ja.json', import.meta.url), 'utf8')));
+  assert.ok(strings.length > 1000);
+  assert.deepEqual(strings.filter((text) => poolInputHoldsSecret(text)), []);
 });
 
 void test('the check stays fast on long inputs made of repeated labels', () => {
   const started = performance.now();
-  for (const part of ['token=', 'password:', 'cookie:', 'cookie:a', 'eyJ', 'eyJaaaaaaaa-', 'eyJaaaaaaaa.', 'sk-', 'Bearer ', '-----BEGIN ', 'パスワードは', 'a'])
+  for (const part of ['token=', 'password:', 'cookie:', 'cookie:a', 'eyJ', 'eyJaaaaaaaa-', 'eyJaaaaaaaa.', 'sk-', 'Bearer ', '-----BEGIN ', 'パスワードは', 'a', 'a://', 'a://:', 'a://a:a', 'pwd=', 'npm_', 'ya29.', 'authorization: basic ', 'hooks.slack.com/services/a/', 'secret_access_key', '\u200b'])
     poolInputHoldsSecret({ docs: [part.repeat(Math.ceil(256 * 1024 / part.length))] });
   assert.ok(performance.now() - started < 5_000, 'took ' + Math.round(performance.now() - started) + ' ms');
 });
@@ -126,6 +147,35 @@ void test('company work holding key-like text is refused even when it is declare
   assert.equal(jobs(app), 0);
   assert.deepEqual((await bob.claim()).leases, []);
   assert.equal((await send(ORDINARY)).already, false);
+  await balanced(app);
+});
+
+void test('a retry of a request accepted before the check existed returns that job; a new one is refused', async (t) => {
+  const app = poolApp(t, { canaryReward: 0, companyEnabled: true, companyMintDaily: 1000, companyBacklogMax: 10 });
+  await app.grant('ann', 1000);
+  await app.store.mintCompany(200, 'mint-1', app.f.time());
+  const workload = 'public-text-signature-v1';
+  const lots = [{ docs: [SECRETS[0]] }];
+  const company = (requestId) => app.store.submitCompany({
+    requestId, workloadId: workload, lots, placement: { placement: 'grid_allowed' }, dataScope: 'public', deadlineClass: 'now', now: app.f.time(),
+  });
+  // Make accepted jobs of an earlier version: submit plain text, then store the hash of the other input.
+  const old = await app.request('ann', [{ docs: ['公開の文'] }], workload);
+  const oldCompany = await app.store.submitCompany({
+    requestId: 'old', workloadId: workload, lots: [{ docs: ['公開の文'] }], placement: { placement: 'grid_allowed' }, dataScope: 'public', deadlineClass: 'now', now: app.f.time(),
+  });
+  const inputHash = await poolHash({ workload, lots });
+  for (const id of [old.jobId, oldCompany.jobId]) app.f.sql.prepare('UPDATE noah_compute_pool_jobs SET input_hash=? WHERE id=?').run(inputHash, id);
+  const points = await app.points('ann');
+  assert.equal((await app.request('ann', lots, workload, old.requestId)).jobId, old.jobId);
+  const again = await company('old');
+  assert.deepEqual([again.jobId, again.already], [oldCompany.jobId, true]);
+  // The same input under a new number is refused before anything is written or charged.
+  const fresh = await app.send('ann', { action: 'submit', requestId: crypto.randomUUID(), workload, lots, ...jobConsent });
+  assert.equal(fresh.status, 403);
+  await assert.rejects(() => company('new'), (error) => error.status === 403);
+  assert.equal(jobs(app), 2);
+  assert.equal(await app.points('ann'), points);
   await balanced(app);
 });
 

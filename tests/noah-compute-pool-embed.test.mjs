@@ -647,15 +647,24 @@ void test('one account read is enough to register and finish both test lots', as
 void test('another person signing in on the page stops the first person\'s device', async (t) => {
   const app = poolApp(t, { canaryReward: 0 });
   const joined = await app.join('bob', 'browser');
-  installFetch(t, app, { user: 'ann' });
+  const calls = installFetch(t, app, { user: 'ann' });
   const storage = memoryStorage();
   storage.setItem('noah.pool.browser-device.v1', JSON.stringify({
     owner: await ownerScopeFor('bob'), id: joined.deviceId, token: joined.deviceToken,
   }));
   const embed = testEmbed({ publish: () => {}, storage, runtime: workingRuntime(), online: () => true });
   await embed.start({ workers: 1, kind: 'browser' });
-  await eventually(() => embed.state().phase === 'idle' && embed.state().workers === 0, JSON.stringify(embed.state()));
+  await eventually(() => embed.state().phase === 'signedOut' && embed.state().workers === 0, JSON.stringify(embed.state()));
   assert.equal(storage.getItem('noah.pool.browser-device.v1'), null);
+  // The app shell starts again by itself; the new person has not agreed to anything.
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'signedOut');
+  assert.equal(actions(calls, 'enroll'), 0);
+  allowPoolRejoin('browser', storage);
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'sharing');
+  assert.equal(actions(calls, 'enroll'), 1);
+  await embed.stop();
   embed.dispose();
 });
 
