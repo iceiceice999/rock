@@ -46,7 +46,7 @@ async function computeRequest<T>(url: string, owner: string, signal: AbortSignal
 function errorText(error: unknown) {
   return error instanceof Error && error.name === 'Error' ? error.message : '通信できませんでした。接続を確認して、状況を更新してください。';
 }
-export default function EveParticipantRun({ plan, candidates, owner, requestId, onNewRun }: { plan: EveChatPlan; candidates: EveChatCandidate[]; owner: string; requestId: string; onNewRun: () => void }) {
+export default function EveParticipantRun({ plan, candidates, owner, requestId, onNewRun, newRunDisabled }: { plan: EveChatPlan; candidates: EveChatCandidate[]; owner: string; requestId: string; onNewRun: () => void; newRunDisabled?: boolean }) {
   const { locale, t } = useNoahLocale();
   const { agents, reason, step } = participantSteps(plan, candidates);
   const [open, setOpen] = useState(false), [board, setBoard] = useState<Board | null>(null);
@@ -131,7 +131,7 @@ export default function EveParticipantRun({ plan, candidates, owner, requestId, 
       {board?.reviewEnabled && job.status === 'completed' && job.result && job.receiptId && !job.reviewForgotten && job.reviewPlan &&
         <ParticipantReview key={owner + job.id} owner={owner} jobId={job.id} receiptId={job.receiptId} resultText={job.result.text}
           review={job.review ?? null} plan={job.reviewPlan} onRefresh={() => setRefresh(n => n + 1)} />}
-      {!pending && board?.canSubmitChain && <button type="button" onClick={onNewRun}>{t('別の入力で実行する')}</button>}
+      {!pending && board?.canSubmitChain && <button type="button" disabled={newRunDisabled} onClick={onNewRun}>{t('別の入力で実行する')}</button>}
     </> : board?.canSubmitChain ? <>
       {prospective && <ReviewPlanNotice plan={prospective} />}
       {planError && <p role="alert">{t(planError)} <button type="button" onClick={() => setRefresh(n => n + 1)}>{t('検収方法を再確認')}</button></p>}

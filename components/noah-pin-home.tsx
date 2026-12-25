@@ -407,7 +407,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 検索・ジャンル・提供元で絞っている時は、順位があっても出さない（lib/noah-agent-directory-api.ts の showRanks）ので、この 1 行も出さない。
   // 並びを選ぶ所（一覧の表示設定）の中に出す。一覧より上には、物を足さない（R-noah-home-10）。
   const rankEmpty = order === 'rank' && !searchQuery.trim() && !source && !topic && Boolean(current?.page) && !emptyPage && !loadedItems.some(item => item.rank)
-    && <output className={styles.rankNote} data-noah-rank-empty="">{t('まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。')}</output>;
+    && <output className={styles.rankNote} data-noah-rank-empty="">{t('まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。')} {t('詳細の「つないだ人」とは、数え方が違います。')}</output>;
   const genres = <>
     <fieldset className={styles.timelineTabs} aria-label={t('ジャンル')} data-noah-guide="genre">
       <button type="button" aria-pressed={!source && !topic && !llmTab} onClick={()=>chooseSource('')}>{t('すべて')}</button>

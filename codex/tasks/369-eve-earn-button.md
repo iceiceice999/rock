@@ -2,6 +2,8 @@
 
 作成: 2026-12-25（Fable の発案。決定ではない）。実装する人: Codex。設計の正本: [稼ぐボタン](../../docs/noah/earn-button-20261225.md) の 4 章。先に要る物: [手](../../docs/services/noah-hands.md)（293）・[Dove](../../docs/services/noah-dove.md)（350・351）・[続けて任せる](../../docs/noah/standing-agent-20261213.md)。
 
+先に要る物の追加（2026-12-25）: 稼ぐボタンは、1 人に 1 つの「稼ぐ」の Agent（`lib/eve-earn-agent.ts`。W-eve-earn-phrase-3。[PR #453](https://github.com/iceiceice999/rock/pull/453)。設定 `EVE_EARN_PHRASE` は閉じたまま）の上に作る。同じ事をする運転を、もう 1 つ作らない。
+
 **設定 `EVE_EARN_BUTTON` は、既定で閉じる。開けるのは本人。** ほかの設定（`NOAH_STANDING`・`NOAH_HANDS`・`NOAH_DOVE`）も、この作業では開けない。
 
 ## なぜ

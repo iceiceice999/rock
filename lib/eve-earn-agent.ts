@@ -14,7 +14,7 @@ import { eveEarnStop, type EveEarnFacts, type EveEarnOption, type EveEarnPlan, t
 import type { PersonalPlan } from './eve-personal-build.ts';
 import { automationId } from './noah-automation-store.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
-import { NOAH_STANDING_LIMITS as L, standingNextUtcMidnight, standingTimeZone, standingTimerAad, type NoahStandingState } from './noah-standing-contract.ts';
+import { NOAH_STANDING_LIMITS as L, standingEventAad, standingNextUtcMidnight, standingTimeZone, standingTimerAad, type NoahStandingState } from './noah-standing-contract.ts';
 import type { NoahStandingEngine } from './noah-standing-engine.ts';
 import type { NoahStandingStore } from './noah-standing-store.ts';
 
@@ -216,8 +216,8 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       const held = row && !row.own ? await current(owner, row.agentId) : null, aimed = Boolean(held?.target);
       if (!aimed && !option) return 'none';
       if (row?.state === 'on') {
-        // もう on なのに「また始める」が来た: 送り直しか、ほかの画面で開けた後。開けた直後で、まだ何も起きていない時だけ、その押しの番号で起こす
-        // （出来事を入れる前に途切れた時のため。もう入っていれば same）。それより古い押しでは、何も起こさない。
+        // もう on なのに「また始める」が来た: 送り直しか、ほかの画面で開けた後。押した事は、開けた時に、同じまとまりで入っている（だから same）。
+        // 開けた直後の版の時だけ、その押しの番号で起こす（まだ始まっていなければ、ここで進む）。それより古い押しでは、何も起こさない。
         if (reopen && pressed?.revision !== row.revision - 1) return 'same';
         if (!aimed) await place(owner, row.agentId, held?.id ?? null, option, input.facts.accounts, zone);
         return told(await wake(owner, row.agentId, pressed?.eventKey ?? `earn:${input.sendId}`, EVE_EARN_WORDS), reopen ? 'resumed' : 'woken');
@@ -229,9 +229,12 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       if (maxOwners !== undefined && !await store.seat(owner, maxOwners)) return 'crowded';
       const ready = await prepare(owner, agentId);
       if (ready.kind !== 'ready') return ready.kind;
+      const words = { at: deps.now(), text: EVE_EARN_WORDS };
       const enabled = await store.enableEarnAgent({
         ownerId: owner, agentId, connectionId: ready.connectionId, profileDigest: ready.digest, agentRevision: ready.revision,
-        timeZone: zone, dailyRuns: row?.dailyRuns ?? L.dailyRunsEarn, now: deps.now(), maxOwners, reopen: row ? pressed : null,
+        timeZone: zone, dailyRuns: row?.dailyRuns ?? L.dailyRunsEarn, now: deps.now(), maxOwners,
+        // 押した事（出来事）も、行を開ける文と同じまとまりで入れる。行だけが開いて、押した事が消える場面を作らない。
+        reopen: row && pressed ? { ...pressed, event: { id: deps.uuid(), payloadCipher: await deps.cipher.seal(owner, standingEventAad(agentId, pressed.eventKey), words) } } : null,
         // 印と目的を、1 つのまとまりで置く。片方だけが入って、目的の無いまま動く事が無い。
         goal: aimed ? null : await goalOf(owner, agentId, option, input.facts.accounts, zone),
       });
@@ -240,8 +243,12 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       if (enabled === 'paused' || enabled === 'other' || enabled === 'crowded') return enabled;
       // 同時に届いた、ほかの「また始める」が先に開けた。読み直して、上の on の決まりに当てる。
       if (row && enabled === 'on') continue;
-      // 送った番号（その日で 1 つ）を使うと、朝の「稼ぎたい」と重なって、実行が始まらない。
-      return told(await wake(owner, agentId, row && pressed ? pressed.eventKey : `earn:${input.sendId}`, EVE_EARN_WORDS), row ? 'resumed' : 'started');
+      if (row) {
+        // 出来事は、もう入っている。始められなくても箱に残り、次の合図で始まる。
+        await deps.engine.pump(owner).catch(() => undefined);
+        return 'resumed';
+      }
+      return told(await wake(owner, agentId, `earn:${input.sendId}`, EVE_EARN_WORDS), 'started');
     }
     return 'paused';
   }

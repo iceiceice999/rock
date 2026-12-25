@@ -402,7 +402,7 @@ void test('まだ順位が 1 つも無い時は、1 行で伝える（一覧は�
   await page.flush();
   assert.equal(rankNotes(page).length, 0);
   await page.change(sortOf(page), 'rank');
-  assert.deepEqual(rankNotes(page).map(node => [page.text(node), node.type]), [['まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。', 'output']]);
+  assert.deepEqual(rankNotes(page).map(node => [page.text(node), node.type]), [['まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。 詳細の「つないだ人」とは、数え方が違います。', 'output']]);
   assert.match(page.text(), /Plain Agent 2/);
   await page.change(sortOf(page), 'new');
   assert.equal(rankNotes(page).length, 0);
@@ -415,7 +415,7 @@ void test('まだ順位が 1 つも無い時は、1 行で伝える（一覧は�
 
 void test('ランキングの言葉は、5 つの言葉に訳がある', async () => {
   const { NOAH_HOWTO_MESSAGES } = await import('../lib/noah-i18n-howto.ts');
-  for (const key of ['ランキング', 'まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。']) {
+  for (const key of ['ランキング', 'まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。', '詳細の「つないだ人」とは、数え方が違います。']) {
     assert.equal(NOAH_HOWTO_MESSAGES[key]?.length, 5, key);
     for (const value of NOAH_HOWTO_MESSAGES[key]) assert.ok(value.trim() && value !== key, key);
     assert.doesNotMatch(key, /円|万|¥|\$|必ず|稼げ/);
@@ -556,4 +556,42 @@ for (const [name, phone] of [['1280 px', false], ['390 px', true]]) void test(`�
   await page.change(sortOf(page), 'new');
   await page.flush();
   assert.equal(box().props.value, '');
+});
+
+/** 端末の中の音声認識の作り物を渡したホーム。waits は、端末の用意を待たせる約束。 */
+async function speaking(phone, waits) {
+  const { NOAH_VOICE_TEXT, startNoahWishVoice } = await import('../lib/noah-wish-voice.ts');
+  const pushed = [], mics = [];
+  class Recognizer { static async available() { await waits; return 'available'; } processLocally = false; stopped = false; constructor() { mics.push(this); } start() { this.started = true; } abort() { this.stopped = true; } }
+  const { page } = aboveHome({ phone, props: { initialHowto: false }, modules: { 'next/navigation': { useRouter: () => ({ push: href => pushed.push(href) }) },
+    '@/lib/noah-wish-voice': { NOAH_VOICE_TEXT, startNoahWishVoice: (_, handlers, ms) => startNoahWishVoice(Recognizer, handlers, ms) } } });
+  await page.flush();
+  const settle = async () => { for (let n = 0; n < 5; n++) { await new Promise(resolve => { setTimeout(resolve, 1); }); page.render(); } await page.flush(); };
+  const mic = label => page.nodes().find(node => node.props?.['aria-label'] === label);
+  mic('声で言う').props.onClick(); await settle();
+  return { page, pushed, mics, settle, mic, box: () => page.find('input').find(node => node.props.name === 'wish'),
+    hear: async (transcript, isFinal = false) => { mics[0].onresult({ results: [Object.assign([{ transcript }], { isFinal })] }); await settle(); } };
+}
+for (const [name, phone] of [['1280 px', false], ['390 px', true]]) void test(`声で話している途中に並べ方を変えて欄が作り直されても、途中までの言葉で頼まない。聞いた字は欄に残る（${name}）`, async () => {
+  const v = await speaking(phone);
+  await v.hear('京都の');
+  assert.equal(v.box().props.value, '京都の');
+  await v.page.change(sortOf(v.page), 'new'); await v.settle();
+  assert.deepEqual(v.pushed, []);
+  assert.equal(v.mics[0].stopped, true, '消えた欄の声は、止める');
+  assert.equal(v.box().props.value, '京都の');
+  // 用意を待つ間に欄が作り直された時は、聞き始めない。
+  let ready; const waiting = await speaking(phone, new Promise(resolve => { ready = resolve; }));
+  await waiting.page.change(sortOf(waiting.page), 'new'); ready(); await waiting.settle();
+  assert.equal(waiting.mics[0].stopped, true); assert.deepEqual(waiting.pushed, []);
+});
+
+void test('声で話し終えた時と、本人が自分で止めた時は、今までどおり、聞いた言葉で頼む', async () => {
+  for (const how of ['話し終えた', '自分で止めた']) {
+    const v = await speaking(false);
+    await v.hear('京都の宿', true);
+    if (how === '話し終えた') v.mics[0].onend(); else v.mic('聞くのを止める').props.onClick();
+    await v.settle();
+    assert.equal(v.pushed.length, 1, how); assert.match(decodeURIComponent(v.pushed[0]), /wish=京都の宿/u); assert.equal(v.box().props.value, '', how);
+  }
 });

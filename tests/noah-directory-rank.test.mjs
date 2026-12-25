@@ -209,6 +209,29 @@ void test('長く止まっていた要求が後から動いても、数え終え
   assert.deepEqual({ ...w.f.sql.prepare('SELECT ready_slot, (SELECT COUNT(*) FROM noah_rank_counts) AS written FROM noah_rank_rollups').get() }, { ready_slot: null, written: 0 });
 });
 
+void test('追い越されて切り替えられなかった要求は、数え終えたと覚えない。追い越した側も途中で止まった時は、10 分後に自分でやり直せる', async t => {
+  for (const when of ['行を書く前', '行を書いた後']) {
+    const { w, connect, counts, now } = await ranked(t, 1), at = noahRankSlot(now).startsAt + 1000;
+    connect('user-a', 1, now - DAY);
+    let overtaken = false;
+    const db = { prepare: sql => w.f.db.prepare(sql), batch: async statements => {
+      if (overtaken) return w.f.db.batch(statements);
+      // ほかの要求が受け持ち直して、そのまま途中で止まった。
+      overtaken = true;
+      const overtake = () => { w.f.sql.prepare('UPDATE noah_rank_rollups SET started_at = ?').run(at + 1); };
+      if (when === '行を書く前') overtake();
+      const result = await w.f.db.batch(statements);
+      if (when === '行を書いた後') overtake();
+      return result;
+    } };
+    assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at }), { counted: null }, '書いていない時は、数えたと言わない');
+    assert.deepEqual(counts(), {});
+    assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + NOAH_RANK.retryMs - 1 }), { counted: null });
+    assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + NOAH_RANK.retryMs + 1 }), { counted: 1 }, when);
+    assert.deepEqual(counts(), people([1, 1]));
+  }
+});
+
 void test('何も入っていない DB に migration を 2 回流しても、定義が変わらない。足すだけ', async t => {
   const { w } = await ranked(t, 1);
   const schema = () => w.f.sql.prepare("SELECT name, sql FROM sqlite_master WHERE name LIKE 'noah_rank_%' ORDER BY name").all().map(row => String(row.name) + ':' + String(row.sql));

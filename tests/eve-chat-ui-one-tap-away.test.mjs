@@ -23,11 +23,11 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
   const next = list => (list.length > 1 ? list.shift() : list[0]);
   let now = start;
   /** 画面を 1 つ開く。ticket=true は、「この Agent を作る」を押して来た時。slow は、設計の返事を、slowFrom 回目から待たせる約束。 */
-  function visit({ ticket = false, search = '?step=create&lang=ja', held, slow, slowFrom = 1 } = {}) {
+  function visit({ ticket = false, search = '?step=create&lang=ja', held, slow, slowFrom = 1, modules = {} } = {}) {
     let asked = 0;
     const ui = screen({ now, ...(realIds ? { randomUUID: () => crypto.randomUUID() } : {}), ...(locks ? { navigator: { locks } } : {}), search: ticket ? search + '&make=1' : search, localStorage,
       storage: ticket ? { [EVE_MAKE_KEY]: JSON.stringify({ token: TOKEN, words, expiresAt: now + EVE_MAKE_TTL_MS }) } : {},
-      modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+      modules: { ...modules, '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
         '@/components/eve-one-tap': { useEveOneTap: () => ({ open, extensionId: null }) },
         '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async who => [...store.values()].filter(c => c.owner === who).sort((a, b) => b.revision - a.revision), get: async (_who, id) => store.get(id) ?? null, save: async value => { if (realIds && (store.get(value.id)?.revision ?? 0) !== value.revision) throw Error(local.EVE_LOCAL_CONFLICT); const row = { ...value, revision: value.revision + 1 }; store.set(value.id, structuredClone(row)); return row; } }) },
       },
@@ -329,6 +329,27 @@ void test('2 つ目のタブの入力欄に触って離れても、1 つ目は�
     assert.equal(b.state(), 'ended'); assert.equal(b.page.find('button', '新しい相談')[0].props.disabled, false);
     assert.equal(box().props.value, '後で書く文'); box().props.onBlur(); await settle(b.page);
     assert.equal(w.store.get(id).draft, '後で書く文'); assert.equal(b.page.find('button', '新しい相談')[0].props.disabled, false);
+  }
+});
+
+void test('2 つ目のタブの「モデルを繋ぐ」と、端末用の試運転の「別の入力で実行する」は、作っている会話を保存しない。1 つ目は最後まで進む', async () => {
+  for (const withLocks of [false, true]) for (const stage of ['設計を待つ間', '試す間']) {
+    const name = `${stage} ${String(withLocks)}`, trying = stage === '試す間';
+    let release; const slow = new Promise(resolve => { release = resolve; });
+    const w = world({ realIds: true, hold: trying ? { trial: true } : {}, locks: withLocks ? deviceLocks() : undefined }), a = w.visit({ ticket: true, ...(trying ? {} : { slow }) });
+    if (trying) await a.page.flush(); else await settle(a.page);
+    let run; const b = w.visit({ modules: { './eve-participant-run': { default: props => { run = props; return null; } } } }); await b.page.flush();
+    assert.equal(b.state(), 'other', name);
+    const id = w.run().chat, revision = w.store.get(id).revision;
+    const connects = b.page.find('button', 'モデルを繋ぐ').filter(node => b.page.text(node).trim().endsWith('モデルを繋ぐ'));
+    assert.ok(connects.length >= 1, name);
+    for (const node of connects) { assert.equal(node.props.disabled, true, name); node.props.onClick(); await settle(b.page); }
+    if (trying) { assert.equal(run.newRunDisabled, true); run.onNewRun(); await settle(b.page); }
+    assert.equal(w.store.get(id).revision, revision, name + ': 作っている会話を、2 つ目のタブが書き換えない');
+    assert.deepEqual(b.visits, [], name);
+    if (trying) w.hold.trial = false; else release();
+    await a.page.flush(); await a.page.tick(1500); await a.page.flush();
+    assert.equal(a.visits.length, 1, name); assert.equal(w.agents.size, 1); assert.equal(w.jobs.size, 1); assert.equal(w.all('/api/noah/eve-chat').length, 1);
   }
 });
 

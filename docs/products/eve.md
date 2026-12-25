@@ -13,9 +13,9 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 | 手: 募集を読む（`earn.sources.read`） | ある | 閉じている（`NOAH_HANDS`） | まだ | まだ | 2026-12-25 |
 | 手: 登録を始める（`registration.start`） | ある | 閉じている（`NOAH_HANDS`） | まだ | まだ | 2026-12-25 |
 | 手: 応募を送る（`earn.proposal.send`） | ある | 閉じている（`NOAH_HANDS`・`NOAH_DOVE`） | まだ | まだ | 2026-12-25 |
-| 手: 入金を読み戻す（`earn.payment.readback`） | ある（最初の入金 1 件だけ読める。2026-12-25 に追加） | 閉じている（`NOAH_HANDS`・`NOAH_FIRST_EARNING`） | まだ | まだ | 2026-12-25 |
-| 手: 返信を送る（`earn.reply.send`） | まだ無い（予定） | — | まだ | まだ | 2026-12-25 |
-| 手: 納品する（`earn.delivery.submit`） | まだ無い（予定） | — | まだ | まだ | 2026-12-25 |
+| 手: 入金を読み戻す（`earn.payment.readback`） | ある（最初の入金 1 件を読める。受注ごとの着金の照合のコードも 2026-12-25 に追加。口座を読む役と、振込の名義の表が空なので、照合はまだ動かない） | 閉じている（`NOAH_HANDS`・`NOAH_FIRST_EARNING`） | まだ | まだ | 2026-12-25 |
+| 手: 返信を送る（`earn.reply.send`） | ある（2026-12-25 に追加。売り場の公式の口がまだ無いので、本人が送る一覧に入る） | 閉じている（`NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING`） | まだ | まだ | 2026-12-25 |
+| 手: 納品する（`earn.delivery.submit`） | ある（2026-12-25 に追加。売り場の公式の口がまだ無いので、本人が送る一覧に入る） | 閉じている（`NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING`） | まだ | まだ | 2026-12-25 |
 | Eve の精度の表（毎週 4 つの数・Eve の穴） | ある | 閉じている（`EVE_BUILD_RECORD`） | まだ | まだ | 2026-12-25 |
 
 手の表（migration 0094・0095）は、作業票 328 の照合が済むまで、本番で「使える」と書きません。手の説明は [Agent の手](../services/noah-hands.md)、精度の表の説明は [Eve の精度の記録](../services/eve-build-record.md) にあります。
@@ -44,6 +44,10 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-26　「探して無ければ作る」の小さい直し: 「ほかの画面で作っています」と出ているタブでは、「モデルを繋ぐ」と端末用の試運転が、会話を保存しない（1 つ目のタブの作業を止めない）。設定 `EVE_MAKE_ONE_TAP` は閉じていて、まだ使えない（[PR #455](https://github.com/iceiceice999/rock/pull/455)）。
+- 2026-12-25　返信を送る手（`earn.reply.send`）と納品する手（`earn.delivery.submit`）のコードを足した（上の「できているかの表」の 2 行を「ある」に直した）。設定 `NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING` は閉じていて、まだ使えない。売り場の公式の口が無いので、どちらも本人が送る一覧に入る。表（0141）は本番に未適用（W-noah-job-fetch-3。[Agent の手](../services/noah-hands.md)。[PR #454](https://github.com/iceiceice999/rock/pull/454)）。
+- 2026-12-25　Web の Eve の設計案に、手順ごとの仕事の種類・モデル・選んだ理由と、使った計算の目安の 1 行が出る（設定は無く、main に入った時から）。今の Web は手順をまとめて 1 回で動かすので、出るモデルは「実行」のモデル 1 つ。モデルの棚から選ぶ設定 `EVE_SHELF_SELECT`・`EVE_SHELF_SPONSOR` は閉じていて、まだ使えない。本番では未確認（W-eve-engine-router-1・4・6・7。[手順ごとの表示](../services/eve-language.md#crew-web-steps)。[PR #451](https://github.com/iceiceice999/rock/pull/451)）。
+- 2026-12-25　Noah の検索で合う物が無い時に、Eve を 1 回押すと、設計・作る・試すまで進む流れを足した。2 つの画面で押しても Agent は 1 つ。試験に通っていない Agent には「もう一度試す」を出す。設定 `EVE_MAKE_ONE_TAP`・`EVE_MAKE_READY` は閉じていて、まだ使えない。今までどおり、相談の下書きで止まる。本物のスマホでは未確認（W-eve-search-to-build-3・9・10・12。[無ければ作る](../services/noah-make-on-miss.md)。[PR #451](https://github.com/iceiceice999/rock/pull/451)）。
 - 2026-12-25 本人の答え（17:25）で、4 つ足した。①[決まりのファイル](../services/eve-rules.md)に、Codexへ1日に送る文字の上限を書ける。届いた工程と、返事が無かった後の10分の工程は、送らずに端末のモデルで続ける。②端末のモデルで続けた担当を、Codexが戻った後に書き直す命令 `rewrite`（採用は本人）。③調べ物で読む場所を、同じ運営者の4つから選べる。④絵の仕事。文章の席が指示文を書き、この端末の中の絵の口へ送る。おすすめの決まりは `examples/eve-agent-engineering/EVE.recommended.md`。本物のMac・Codex・絵のモデルでは、まだ確かめていない（作業票 [386](../../codex/tasks/386-eve-send-guards-and-rewrite.md)・[381](../../codex/tasks/381-eve-search-places.md)・[382](../../codex/tasks/382-eve-picture-work.md)。確かめは [379](../../codex/tasks/379-eve-ready-check-on-mac.md)・[384](../../codex/tasks/384-eve-picture-on-mac.md)）。
 
 - 2026-12-25 [決まりのファイル](../services/eve-rules.md)（EVE.md）を追加。役割表、Macの「Codexに渡す」の確認、止まった時の扱いを1回書けば、毎回の指定が要らない。手（操作）の許可は書けない（それは委任状が持つ）。Codexを使えない時（ネットにつながっていない・ログインを確かめられない・確認の窓に答えが無い）は、送らずに端末のモデルで続け、理由を1行で出す。断られた工程は、今までどおり別のモデルへ回さない。本物のMacでは、まだ確かめていない（[作業票377](../../codex/tasks/377-eve-rules-and-ready-check.md)・[379](../../codex/tasks/379-eve-ready-check-on-mac.md)）。

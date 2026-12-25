@@ -197,7 +197,7 @@ await test('実行中に止めて、実行が終わった後に「また始め�
   }
 });
 
-await test('「また始める」が同時に届いても、実行は 1 回。開けた後で途切れた時は、送り直しで始まる', async (t) => {
+await test('「また始める」が同時に届いても、実行は 1 回。行を開ける事と、押した事を箱に入れる事は、1 つのまとまり（片方だけは起きない）。落ちた時は、送り直しで始まる', async (t) => {
   const w = world(t), { f } = w;
   await w.send(); await w.settle(); await w.halt(); f.advance(MIN);
   const { revision } = await w.view();
@@ -205,12 +205,13 @@ await test('「また始める」が同時に届いても、実行は 1 回。�
   assert.deepEqual([...both].sort(), ['resumed', 'same', 'same']);
   await w.settle(); for (let i = 0; i < 5; i += 1) { f.advance(MIN); await f.engine.tick(); }
   assert.equal(f.rt.starts.length, 2);
-  // 行は開いたが、出来事を入れる所で落ちた。
+  // 出来事を入れる所で落ちた時は、行も開かない。
   await w.halt(); f.advance(MIN);
-  const seen = (await w.view()).revision, { enqueue } = f.engine;
-  f.engine.enqueue = async () => { f.engine.enqueue = enqueue; throw Error('D1 timeout'); };
+  const seen = (await w.view()).revision;
+  f.sql.exec("CREATE TRIGGER no_event BEFORE INSERT ON noah_standing_events WHEN NEW.event_key LIKE 'earn-resume:%' BEGIN SELECT RAISE(ABORT, 'D1 timeout'); END");
   await assert.rejects(() => w.send('day:1', { reopen: true, revision: seen }));
-  assert.equal((await w.row()).state, 'on');
+  assert.deepEqual([(await w.row()).state, (await w.row()).revision], ['paused', seen]);
+  f.sql.exec('DROP TRIGGER no_event');
   assert.equal(await w.send('day:1', { reopen: true, revision: seen }), 'resumed');
   assert.equal(f.rt.starts.length, 3);
   // ずっと前の押しが、今ごろ届いた。動いている物は、そのまま。
@@ -357,6 +358,8 @@ async function live(w, days, reply) {
   return Object.values(perDay);
 }
 const codes = (f, code) => f.count('noah_standing_messages', 'code = ?', code);
+/** 設定が閉じている時の文の符号（-closed）も合わせた数。 */
+const told = (f, code) => codes(f, code) + codes(f, `${code}-closed`);
 
 await test('止まらない運転にならない: next: を書き続けても、新しい事が無ければ、続けて 2 回まで。その後は待ち、「ここまでできました」を 1 回だけ知らせる', async (t) => {
   const w = world(t), { f } = w;
@@ -461,19 +464,19 @@ await test('混雑で何回かやり直した後に、別の理由（その日�
   }
 });
 
-await test('設定を閉じたまま・確かめが読めないまま 1 日たった出来事は、始めずに消し、1 回だけ知らせる。待たせている間も、期限は延びない', async (t) => {
-  for (const stop of ['closed', 'later']) {
+await test('設定を閉じたまま・確かめが読めないまま 1 日たった出来事は、始めずに消し、1 回だけ知らせる。待たせている間も、期限は延びない。閉じている間は、「もう一度送ると」と誘わない', async (t) => {
+  for (const [stop, code] of [['closed', 'earn:expired-closed'], ['later', 'earn:expired']]) {
     let now = stop;
     const w = world(t, { preflight: async () => now }), { f } = w;
     await w.send(); await w.send('say:2');
     const hours = async (n) => { for (let i = 0; i < n * 6; i += 1) { f.advance(10 * MIN); await f.engine.tick(); } };
     await hours(23);
-    assert.deepEqual([codes(f, 'earn:expired'), f.count('noah_standing_events', "status = 'pending'")], [0, 2]);
+    assert.deepEqual([told(f, 'earn:expired'), f.count('noah_standing_events', "status = 'pending'")], [0, 2]);
     await hours(2);
     assert.deepEqual(f.rows('noah_standing_events', "source = 'owner_message'").map((row) => `${String(row.status)}/${String(row.reason)}`), ['skipped/expired', 'skipped/expired']);
-    assert.equal(codes(f, 'earn:expired'), 1, '2 つ消えても、知らせは 1 つ');
+    assert.deepEqual([codes(f, code), told(f, 'earn:expired')], [1, 1], '2 つ消えても、知らせは 1 つ');
     now = null; await hours(30);
-    assert.deepEqual([f.rt.starts.length, codes(f, 'earn:expired'), (await w.row()).state], [0, 1, 'on'], '開け直しても、消えた物は始まらない');
+    assert.deepEqual([f.rt.starts.length, told(f, 'earn:expired'), (await w.row()).state], [0, 1, 'on'], '開け直しても、消えた物は始まらない');
     assert.equal(await w.send('say:3'), 'woken');
     assert.equal(f.rt.starts.length, 1, 'もう一度送ると、始まる');
   }
@@ -482,7 +485,7 @@ await test('設定を閉じたまま・確かめが読めないまま 1 日た�
   const w = world(t, { preflight: async () => now });
   await w.send(); for (let i = 0; i < 20; i += 1) { w.f.advance(HOUR); await w.f.engine.tick(); }
   now = null; w.f.advance(HOUR); await w.f.engine.tick();
-  assert.deepEqual([w.f.rt.starts.length, codes(w.f, 'earn:expired')], [1, 0]);
+  assert.deepEqual([w.f.rt.starts.length, told(w.f, 'earn:expired')], [1, 0]);
 });
 
 await test('Noah を開いている間だけ進む人: 「明日、Noah を開くと続きます」と言う。次の日に開けば続き、開かずに 1 日過ぎたら、1 回知らせる', async (t) => {
@@ -503,7 +506,7 @@ await test('ほかの Agent の出来事が期限で消えた時と、本人が�
   await f.entrust(); await f.message();
   for (let i = 0; i < 30; i += 1) { f.advance(HOUR); await f.engine.tick(); }
   assert.ok(f.count('noah_standing_events', "reason = 'expired'") >= 2);
-  assert.equal(codes(f, 'earn:expired'), 0);
+  assert.equal(told(f, 'earn:expired'), 0);
 });
 
 await test('次の日へ回しても、待った順番は残る。一番先に送った人が、先に選ばれる', async (t) => {
@@ -728,4 +731,122 @@ await test('手の知らせと「稼ぐ」の知らせは別の物: 手の結果
   await w.send('say:2'); await result(2);
   f.advance(DAY + MIN); await f.engine.sweep({}); await f.engine.sweep({});
   assert.deepEqual([lost(), counts()], [2, [1, 1, 0]]);
+});
+
+await test('「また始める」を押した事は、ほかの出来事が動いても消えない: 押した分の出来事が必ず 1 つあり、その分の実行が 1 回始まる', async (t) => {
+  for (const mode of ['見るだけの合図の時刻が来た', '止める前の実行がまだ動いている', '前の一言が待っている']) {
+    const w = world(t), { f } = w;
+    await w.send();
+    if (mode !== '止める前の実行がまだ動いている') await w.settle();
+    if (mode === '前の一言が待っている') { f.rt.outcomes = [{ kind: 'not-started', why: 'busy' }]; f.advance(MIN); await w.send('say:2'); }
+    await w.halt(); if (mode === '見るだけの合図の時刻が来た') f.advance(DAY + HOUR);
+    // 起こす所（出来事を別に入れる関数）が落ちていても、押した事は残る。
+    const { revision } = await w.view(), before = f.rt.starts.length, { enqueue } = f.engine;
+    f.engine.enqueue = async () => { throw Error('D1 timeout'); };
+    assert.equal(await w.send('day:1', { reopen: true, revision }), 'resumed', mode);
+    f.engine.enqueue = enqueue;
+    if (mode === '止める前の実行がまだ動いている') f.finish('前の分');
+    for (let i = 0; i < 15; i += 1) { f.advance(MIN); await f.engine.tick(); if ((await w.row()).running_run_id && f.rt.starts.length > before) f.finish(`分 ${String(f.rt.starts.length)}`); }
+    const [event, ...more] = f.rows('noah_standing_events', "event_key LIKE 'earn-resume:%'");
+    assert.deepEqual([event.status, more.length, f.rt.starts.length > before], ['done', 0, true], mode);
+    assert.equal(await w.send('day:1', { reopen: true, revision }), 'same', mode);
+  }
+});
+
+await test('「稼ぐ」の Agent の出来事は、失敗で消える時も黙っていない: 1 日に 1 回知らせる。止まった理由が出る時・本人が止めている時・ほかの Agent では、出さない', async (t) => {
+  const busy = { kind: 'not-started', why: 'busy' }, other = { kind: 'not-started', why: 'other' }, steps = async (f, n) => { for (let i = 0; i < n; i += 1) { f.advance(MIN); await f.engine.tick(); } };
+  const failed = (f) => f.count('noah_standing_events', "status = 'failed'");
+  // 混雑でやり直した後に、別の理由で断られた時・初めから別の理由で断られ続けた時。
+  for (const outcomes of [[busy, busy, other], [busy, busy, busy, busy, busy, other], [other, other, other]]) {
+    const w = world(t), { f } = w; f.rt.outcomes = [...outcomes];
+    await w.send(); await steps(f, 70);
+    assert.deepEqual([failed(f), codes(f, 'earn:failed'), (await w.row()).state], [1, 1, 'on'], String(outcomes.length));
+  }
+  // 始まった実行が失敗した時。同じ日の 2 回目は重ねない。3 回続くと止まり、その理由だけが出る。
+  const w = world(t), { f } = w;
+  await w.send(); f.fail(); await steps(f, 1); assert.deepEqual([failed(f), told(f, 'earn:failed')], [1, 1]);
+  await w.send('say:2'); f.fail(); await steps(f, 1); assert.deepEqual([failed(f), told(f, 'earn:failed')], [2, 1]);
+  f.set(Date.UTC(2026, 11, 14, 1)); await w.send('say:3'); f.fail(); await steps(f, 1);
+  assert.deepEqual([(await w.row()).state, codes(f, 'paused:failures'), told(f, 'earn:failed')], ['paused', 1, 1]);
+  // 本人が止めている間に終わった失敗。
+  const quiet = world(t); await quiet.send(); await quiet.halt(); quiet.f.fail(); await steps(quiet.f, 1);
+  assert.deepEqual([failed(quiet.f), told(quiet.f, 'earn:failed')], [1, 0]);
+  // 動いている間に設定が閉じた時は、誘わない文にする。
+  let shut = null; const closing = world(t, { preflight: async () => shut }); await closing.send(); shut = 'closed'; closing.f.fail(); await steps(closing.f, 1);
+  assert.deepEqual([codes(closing.f, 'earn:failed'), codes(closing.f, 'earn:failed-closed')], [0, 1]);
+  // ほかの Agent は、今までと同じ（新しい知らせは 0）。
+  const plain = world(t); await plain.f.entrust(); await plain.f.message(); plain.f.rt.outcomes = Array.from({ length: 20 }, () => other); for (let i = 0; i < 50; i += 1) { await plain.f.engine.tick(); plain.f.advance(MIN); }
+  assert.ok(failed(plain.f) >= 1); assert.equal(told(plain.f, 'earn:failed'), 0);
+});
+
+/** 「稼ぐ」の Agent を、大勢の分、直に置く（人数の上限を掛けない）。 */
+async function manyEarning(f, count, name = 'user-e') {
+  const owners = Array.from({ length: count }, (_, i) => `${name}${String(i).padStart(4, '0')}`);
+  for (const ownerId of owners) {
+    const agentId = await eveEarnAgentId(ownerId);
+    f.agents.set(`${ownerId}:${agentId}`, { name: '稼ぐ', revision: 1, plan: { name: '稼ぐ', goal: 'x', input: 'x', output: 'x', steps: [{ role: 'x', output: 'x' }], acceptance: ['x'] } });
+    assert.equal(await f.store.enableEarnAgent({ ownerId, agentId, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 12, now: f.time() }), 'enabled');
+    await f.engine.enqueue({ ownerId, agentId, source: 'owner_message', eventKey: 'earn:say:1', payload: { at: f.time(), text: '稼ぎたい' } });
+  }
+  return owners;
+}
+
+await test('大勢の出来事が同じ時刻に期限で切れても、1 回の合図の DB への問い合わせに上限がある。知らせていない物は消さず、2 重にも知らせない。ほかの Agent の分も消える', async (t) => {
+  const most = NOAH_STANDING_LIMITS.expiredPerTick, asked = [];
+  for (const open of [true, false]) for (const count of [2 * most + 30, 3 * most + 30]) {
+    const w = world(t, { closed: [], preflight: async () => 'later' }), { f } = w, owners = await manyEarning(f, count);
+    await f.entrust({ owner: 'user-plain', agentId: OTHER_AGENT, firstAt: f.time() + 20 * DAY }); await f.message('user-plain', OTHER_AGENT);
+    if (open) f.sql.prepare("UPDATE noah_standing_agents SET closed_ok = 1 WHERE owner_id LIKE 'user-e%'").run();
+    f.advance(DAY + MIN);
+    const prepare = f.db.prepare.bind(f.db); let n = 0; f.db.prepare = (sql) => { n += 1; return prepare(sql); };
+    await f.engine.sweep({}); f.db.prepare = prepare; asked.push(n);
+    const gone = () => f.rows('noah_standing_events', "reason = 'expired' AND owner_id LIKE 'user-e%'").map((row) => String(row.owner_id)).sort(), notes = () => f.rows('noah_standing_messages', "code = 'earn:expired'").map((row) => String(row.owner_id)).sort();
+    assert.equal(gone().length, most); assert.deepEqual(notes(), gone(), '消した物は、全部知らせてある');
+    // 開いている間だけ進む人の分（1 つの文で消す）は、「稼ぐ」の Agent が残っていても、待たせない。閉じても続く人が上限まで並んでいる間は、今までどおり、次の合図へ回る。
+    assert.equal(f.count('noah_standing_events', "reason = 'expired' AND owner_id = 'user-plain'"), open ? 0 : 1);
+    for (let i = 0; i < 4; i += 1) { f.advance(MIN); await f.engine.sweep({}); }
+    assert.deepEqual([gone(), notes()], [owners, owners]);
+    assert.equal(f.count('noah_standing_events', "reason = 'expired' AND owner_id = 'user-plain'"), 1);
+  }
+  assert.deepEqual([asked[0], asked[2]], [asked[1], asked[3]], '人数が増えても、1 回の合図の問い合わせは増えない');
+  assert.ok(Math.max(...asked) <= 6 * most, String(asked));
+});
+
+await test('混雑のやり直しが続いている人は、待っているほかの人の後ろに並ぶ。やり直しが少ない間と、ほかの Agent の順番は、今までどおり', async (t) => {
+  const w = world(t, { closed: [OWNER, 'user-plain', ...Array.from({ length: 6 }, (_, i) => `user-e${String(i).padStart(4, '0')}`)] }), { f } = w, owners = await manyEarning(f, 6);
+  f.advance(MIN);
+  await f.entrust({ owner: 'user-plain', agentId: OTHER_AGENT, firstAt: f.time() + 20 * DAY }); await f.message('user-plain', OTHER_AGENT);
+  f.agents.set(`user-plain:${OTHER_AGENT}`, { name: '別の係', revision: 1, plan: f.agents.values().next().value.plan });
+  for (const owner of [...owners, 'user-plain']) await f.engine.checkClosed(owner);
+  const order = async () => (await f.store.candidates(f.time(), 50, undefined, NOAH_STANDING_LIMITS.startRetries)).map((agent) => agent.ownerId), tried = (n) => f.sql.prepare("UPDATE noah_standing_events SET attempts = ? WHERE owner_id LIKE 'user-e%'").run(n);
+  for (const n of [0, NOAH_STANDING_LIMITS.startRetries]) { tried(n); assert.deepEqual(await order(), [...owners, 'user-plain']); }
+  tried(NOAH_STANDING_LIMITS.startRetries + 1);
+  assert.deepEqual(await order(), ['user-plain', ...owners]);
+  // 同じ本人の、ほかの Agent も、やり直しの後ろで待たせない。
+  await f.entrust({ owner: owners[0], agentId: OTHER_AGENT, firstAt: f.time() + 20 * DAY }); await f.message(owners[0], OTHER_AGENT); await f.engine.checkClosed(owners[0]);
+  assert.deepEqual((await f.store.candidates(f.time(), 1, undefined, NOAH_STANDING_LIMITS.startRetries)).map((agent) => [agent.ownerId, agent.agentId]), [[owners[0], OTHER_AGENT]]);
+  // 本体も、この順で始める（1 回の合図で始める数は 3）。
+  f.rt.outcomes.shift = () => (f.rt.starts.at(-1).owner === 'user-plain' ? undefined : { kind: 'not-started', why: 'busy' });
+  f.sql.exec("DELETE FROM noah_standing_agents WHERE owner_id = 'user-e0000'");
+  await f.engine.tick();
+  assert.equal(f.rt.starts[0].owner, 'user-plain');
+});
+
+await test('確かめが通らずに待たせた印は、出来事を取った時と、1 日の上限で次の日へ回した時に消える。次の日に始まる前に、期限で消えない', async (t) => {
+  // 取った時: 目的の印（reason）と、待たせた印を、取り違えない。
+  const held = world(t, { preflight: async () => 'closed' }), agentId = await eveEarnAgentId(OWNER), reason = (f) => f.rows('noah_standing_events', "source = 'owner_message'")[0].reason;
+  await held.send();
+  assert.match(reason(held.f), /^held:\d+$/u);
+  held.f.advance(NOAH_STANDING_LIMITS.startRetryMs + MIN);
+  const runId = held.f.uuid(), [event] = await held.f.store.claimEvents(OWNER, agentId, runId, held.f.time(), 20);
+  assert.deepEqual([event.status, event.reason, await held.f.store.runGoal(runId)], ['claimed', null, null]);
+  // 1 日の上限: 朝 10 時に送って待たせ、開いた時には、その日の回数を使い切っていた。次の日の 11 時（送ってから 25 時間）に開いても、始まる。
+  let stop = 'closed';
+  const w = world(t, { closed: [], preflight: async () => stop }), { f } = w;
+  await w.send(); assert.match(reason(f), /^held:/u);
+  stop = null; f.sql.prepare("UPDATE noah_standing_agents SET run_count = daily_runs, run_day = '2026-12-13'").run();
+  f.advance(NOAH_STANDING_LIMITS.startRetryMs + MIN); await f.engine.pump(OWNER);
+  assert.deepEqual([f.rt.starts.length, reason(f), f.rows('noah_standing_events', "source = 'owner_message'")[0].not_before], [0, null, Date.UTC(2026, 11, 14)]);
+  f.set(Date.UTC(2026, 11, 14, 2)); await f.engine.pump(OWNER);
+  assert.deepEqual([f.rt.starts.length, told(f, 'earn:expired')], [1, 0]);
 });

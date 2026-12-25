@@ -228,19 +228,21 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * 全員の合図（ownerId を省いた時）は、閉じても続く人（closed_ok = 1）だけを、本人 1 人につき 1 つ。ほかの実行が動いている人は入れない。
      * 並びは「その人が最後に動いた時刻」の古い順（まだ動いていない人が先）。同じなら、出来事が来た順。一度動いた人は、待っている人の後ろに並び直す。
      * 枠が毎日足りなくても、同じ人ばかりが先にならない。
+     * 混雑のやり直しが triesBefore 回を越えた物は、ほかの待っている物の後ろにする（ほかの人の番を使わない）。
+     * ふつうの Agent の待ちは、そこまでやり直さない（returnEvents の maxAttempts）ので、「稼ぐ」の Agent の混雑のやり直しだけに当たる。
      */
-    async candidates(now: number, limit: number, ownerId?: string): Promise<StandingAgentRow[]> {
+    async candidates(now: number, limit: number, ownerId?: string, triesBefore = Number.MAX_SAFE_INTEGER): Promise<StandingAgentRow[]> {
       const d = readDb(); if (!d) return [];
       const columns = AGENT_COLUMNS.split(', ').map((c) => `a.${c}`).join(', ');
       if (ownerId !== undefined) return read(async () => (await all(d.prepare(`SELECT ${columns}, min(e.created_at) AS oldest FROM noah_standing_agents a JOIN noah_standing_events e ON ${WAKING} AND e.not_before <= ?
         WHERE a.state = 'on' AND a.running_run_id IS NULL AND a.owner_id = ?
         GROUP BY a.owner_id, a.agent_id ORDER BY oldest, a.owner_id, a.agent_id LIMIT ?`).bind(now, ownerId, limit))).map(agentOf), []);
-      return read(async () => (await all(d.prepare(`WITH waiting AS (SELECT ${columns}, min(e.created_at) AS oldest FROM noah_standing_agents a JOIN noah_standing_events e ON ${WAKING} AND e.not_before <= ?
+      return read(async () => (await all(d.prepare(`WITH waiting AS (SELECT ${columns}, min(e.created_at) AS oldest, max(e.attempts) > ? AS retrying FROM noah_standing_agents a JOIN noah_standing_events e ON ${WAKING} AND e.not_before <= ?
           WHERE a.closed_ok = 1 AND a.state = 'on' AND NOT EXISTS (SELECT 1 FROM noah_standing_agents r WHERE r.owner_id = a.owner_id AND r.running_run_id IS NOT NULL)
           GROUP BY a.owner_id, a.agent_id),
-        turns AS (SELECT w.*, row_number() OVER (PARTITION BY w.owner_id ORDER BY w.oldest, coalesce(w.last_run_at, 0), w.agent_id) AS nth,
+        turns AS (SELECT w.*, row_number() OVER (PARTITION BY w.owner_id ORDER BY w.retrying, w.oldest, coalesce(w.last_run_at, 0), w.agent_id) AS nth,
           coalesce((SELECT max(l.last_run_at) FROM noah_standing_agents l WHERE l.owner_id = w.owner_id), 0) AS turn FROM waiting w)
-        SELECT ${AGENT_COLUMNS} FROM turns WHERE nth = 1 ORDER BY turn, oldest, owner_id LIMIT ?`).bind(now, limit))).map(agentOf), []);
+        SELECT ${AGENT_COLUMNS} FROM turns WHERE nth = 1 ORDER BY retrying, turn, oldest, owner_id LIMIT ?`).bind(triesBefore, now, limit))).map(agentOf), []);
     },
     /** 閉じても続く人のうち、時の来た待ちがある人の数（1 回に始める数を決める）。 */
     async waitingOwners(now: number): Promise<number> {
@@ -416,12 +418,29 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         WHERE a.closed_ok = 1 AND a.state = 'on'${s.sql} AND EXISTS (SELECT 1 FROM noah_standing_events e WHERE ${WAKING} AND ${waitingSinceOf('e.')} <= ?)
         ORDER BY a.owner_id, a.agent_id LIMIT ?`).bind(...s.args, waitingSince, limit))).map(agentOf), []);
     },
-    /** 待ちのまま期限を過ぎた出来事を skipped（expired）にする。期限の数え方は expiredAgents と同じ（waitingSinceOf。枠が戻るまで待たせた物を、始められる前に消さない）。返すのは、消した物（waking は、Agent を起こす物か。手の結果は偽）。 */
-    async expirePending(waitingSince: number, now: number, ownerId?: string, agentId?: string): Promise<{ ownerId: string; agentId: string; source: NoahStandingSource; waking: boolean }[]> {
+    /**
+     * 期限を過ぎた事を知らせる「稼ぐ」の印の Agent（1 回に limit まで）。見るだけの合図（schedule）と手の結果だけが過ぎた物・本人が止めている物は入れない。
+     * 開いている間だけ進む人と、確かめが要る状態の物も入れる。印の列がまだ無い時は空。
+     */
+    async expiredEarnAgents(waitingSince: number, limit: number, ownerId?: string): Promise<StandingAgentRow[]> {
       const d = readDb(); if (!d) return [];
-      const o = scoped(ownerId), g = scoped(agentId, 'agent_id'), s = { sql: o.sql + g.sql, args: [...o.args, ...g.args] };
-      return read(async () => (await all(d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'expired', payload_cipher = NULL, finished_at = ? WHERE status = 'pending' AND ${waitingSinceOf()} <= ?${s.sql} RETURNING owner_id, agent_id, source, event_key NOT LIKE 'hand:%' AS waking`)
-        .bind(now, waitingSince, ...s.args))).map((r) => ({ ownerId: str(r.owner_id), agentId: str(r.agent_id), source: str(r.source) as NoahStandingSource, waking: Number(r.waking) === 1 })), []);
+      const s = scoped(ownerId, 'a.owner_id');
+      try {
+        return (await all(d.prepare(`SELECT ${AGENT_COLUMNS.split(', ').map((c) => `a.${c}`).join(', ')} FROM noah_standing_agents a
+          WHERE a.purpose = 'earn' AND a.state <> 'paused'${s.sql} AND EXISTS (SELECT 1 FROM noah_standing_events e WHERE ${WAKING} AND e.source <> 'schedule' AND ${waitingSinceOf('e.')} <= ?)
+          ORDER BY a.owner_id, a.agent_id LIMIT ?`).bind(...s.args, waitingSince, limit))).map(agentOf);
+      } catch (error) { if (missing(error) || missingPurpose(error)) return []; throw error; }
+    },
+    /**
+     * 待ちのまま期限を過ぎた出来事を skipped（expired）にする。期限の数え方は expiredAgents と同じ（waitingSinceOf。枠が戻るまで待たせた物を、始められる前に消さない）。返すのは、消した数。
+     * exceptEarn は、「稼ぐ」の印の Agent の分を残す（まだ知らせていない物を、黙って消さない）。印の列がある時だけ渡す。
+     */
+    async expirePending(waitingSince: number, now: number, which: { ownerId?: string; agentId?: string; exceptEarn?: boolean } = {}): Promise<number> {
+      const o = scoped(which.ownerId), g = scoped(which.agentId, 'agent_id');
+      if (!readDb()) return 0;
+      const except = which.exceptEarn ? " AND NOT EXISTS (SELECT 1 FROM noah_standing_agents p WHERE p.owner_id = noah_standing_events.owner_id AND p.agent_id = noah_standing_events.agent_id AND p.purpose = 'earn')" : '';
+      return read(async () => Number((await db().prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'expired', payload_cipher = NULL, finished_at = ? WHERE status = 'pending' AND ${waitingSinceOf()} <= ?${o.sql}${g.sql}${except}`)
+        .bind(now, waitingSince, ...o.args, ...g.args).run()).meta.changes), 0);
     },
     async events(ownerId: string, agentId: string): Promise<StandingEventRow[]> {
       const d = readDb(); if (!d) return [];
@@ -699,13 +718,14 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * enabled: 作った。または、reopen の時に、止まっていた同じ Agent を on に戻した（回数は残す）。on: もう「稼ぐ」の印で on だった。
      * goal は、置く目的（予定の行）。印と同じまとまり（batch）で置くので、目的の無いまま on の行は、ほかの送信から見えない。予定がもうあれば置かない。
      * reopen は、本人が「また始める」を押した時だけ渡す（revision は、押した時に画面が見ていた版。eventKey は、その押しの出来事の番号）。
+     * event は、その押しの出来事。行を開ける文と同じまとまりで入れるので、行だけ開いて出来事が無い（押した事が消える）場面が無い。
      * 行がその版のままで、その番号の出来事がまだ無い時だけ開ける。その間に本人が止めた・やめた物と、もう受け取った押しでは、行も予定も変えない。
      * goal と reopen がある時は、止まっている行の、今ある予定と待ちの予定の合図を、先に片付ける（本人の別の依頼・読めない目的を、稼ぐ目的に替える）。
      * paused: 止まっている（reopen を渡さない時と、開けてよい版でない時）。other: 本人が、自分の依頼で動かしている。
      * crowded: 続けて任せられる人の数（maxOwners）がいっぱい（enableAgent と同じ数え方。もう任せている人は、いつも入る。省いた時は数えない）。この 4 つの時は、行も予定も、何も変えない。
      * taken: その本人に、ほかの「稼ぐ」の Agent がもうある（一意の索引に当たった）。誤りにしない。呼ぶ側は earnAgent で、今ある物を使う。
      */
-    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; maxOwners?: number; reopen?: { revision: number; eventKey: string } | null; goal?: { id: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string } | null }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'crowded' | 'taken'> {
+    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; maxOwners?: number; reopen?: { revision: number; eventKey: string; event?: { id: string; payloadCipher: string } } | null; goal?: { id: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string } | null }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'crowded' | 'taken'> {
       try {
         const d = db(), key = [input.ownerId, input.agentId], goal = input.goal, reopen = input.reopen ?? null, statements: D1PreparedStatement[] = [];
         const seat = [input.maxOwners ?? null, input.ownerId, input.ownerId, input.maxOwners ?? null]; // enableAgent と同じ守り。片付ける文にも掛ける（入れない時に、予定だけが消えないように）。
@@ -723,6 +743,14 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
             last_opened_at = excluded.last_opened_at, digest = 'day', approved_at = excluded.approved_at, updated_at = excluded.updated_at, revision = noah_standing_agents.revision + 1
           WHERE noah_standing_agents.state <> 'on' AND noah_standing_agents.revision = ? AND ${fresh}`)
           .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now, ...seat, reopen?.revision ?? -1, ...key, reopen?.eventKey ?? '')) - 1;
+        // 上の文が、この押しで行を開けた時だけ入る（開けると、版が 1 つ進む）。
+        if (reopen?.event) {
+          statements.push(d.prepare(`INSERT INTO noah_standing_events (id, owner_id, agent_id, source, event_key, payload_cipher, status, attempts, not_before, created_at)
+            SELECT ?, ?, ?, 'owner_message', ?, ?, 'pending', 0, 0, ?
+            WHERE EXISTS (SELECT 1 FROM noah_standing_agents a WHERE a.owner_id = ? AND a.agent_id = ? AND a.state = 'on' AND a.purpose = 'earn' AND a.revision = ?)
+            ON CONFLICT(owner_id, agent_id, event_key) DO NOTHING`)
+            .bind(reopen.event.id, ...key, reopen.eventKey, reopen.event.payloadCipher, input.now, ...key, reopen.revision + 1));
+        }
         if (goal) {
           statements.push(d.prepare(`INSERT INTO noah_standing_timers (id, owner_id, agent_id, kind, set_by, due_at, every_ms, until_at, note, request_cipher, state, created_at, updated_at)
             SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, '', ?, 'active', ?, ?

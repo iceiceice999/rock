@@ -319,7 +319,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   /** 今の下書き（待っている間に本人が書いた文を、自動の送信が消さないため）。 */
   const draftNow = useRef(draft);
   useEffect(() => { draftNow.current = draft; }, [draft]);
-  const trialBusy = trialPending || tap?.state === 'running' || tap?.state === 'other';
+  /** ほかの画面が作っている間。この画面は、会話を保存しない（会話の版が進むと、作っている画面が設計を保存できずに止まる）。 */
+  const madeElsewhere = tap?.state === 'other';
+  const trialBusy = trialPending || tap?.state === 'running' || madeElsewhere;
   const [testing, setTesting] = useState<string>();
   const [reviewed, setReviewed] = useState<string>();
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
@@ -425,7 +427,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   }
   async function openTimeline(design?: string) {
     const active = current.current;
-    if (!active || busy || storageError) return;
+    if (!active || busy || madeElsewhere || storageError) return;
     setBusy(true);
     try {
       if (!await persist({ ...active, draft }) || current.current?.id !== active.id || !mounted.current) return;
@@ -1204,7 +1206,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <strong>{t(pendingTools.tools.length ? '文章生成ツールを選択' : '利用できる文章生成ツールがありません。')}</strong>
       <div>{pendingTools.tools.map(choice => <button key={choice.tool.sha256} type="button"
         onClick={() => applyChoice(pendingTools.chat, design, choice)}>{choiceLabel(choice)}</button>)}
-        <button type="button" onClick={() => void openTimeline(design)}>{t('別のモデルを探す')}</button>
+        <button type="button" disabled={madeElsewhere} onClick={() => void openTimeline(design)}>{t('別のモデルを探す')}</button>
         <button type="button" onClick={() => setPendingTools(undefined)}>{t('自動選択に戻す')}</button>
       </div>
     </section>;
@@ -1388,9 +1390,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           {buildingId === message.id && <output className={styles.note}>{t('EveがAgentをビルド中…')}</output>}
           <details className={styles.fold}><summary>{t('端末で試す・掲載用に保存')}</summary>
           <EveParticipantRun key={message.participantRequestId ?? message.id} plan={message.plan} candidates={message.candidates ?? []} owner={chat.owner} requestId={message.participantRequestId ?? message.id}
-            onNewRun={() => {
+            newRunDisabled={madeElsewhere} onNewRun={() => {
               const active = current.current;
-              if (!active || active.id !== chat.id || active.owner !== chat.owner || storageError) return;
+              if (!active || active.id !== chat.id || active.owner !== chat.owner || madeElsewhere || storageError) return;
               const participantRequestId = crypto.randomUUID();
               void persist({ ...active, messages: active.messages.map(item => item.id === message.id ? { ...item, participantRequestId } : item) });
             }} />
@@ -1423,13 +1425,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={buildLanding ? wish.field : styles.conversationField}>
         {chat && !latest && <BuildModelPicker extras={<>{attachments}<a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a></>} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
-          directory={directory} device={device} cloudReady={ready} disabled={busy || !!storageError} compact
+          directory={directory} device={device} cloudReady={ready} disabled={busy || madeElsewhere || !!storageError} compact
           onChange={model => { setPendingTools(undefined); setConversationModels(previous => ({ ...previous, [chat.id]: model })); }} />}
         {!buildLanding && latest && <div className={styles.quick}>
           <button type="button" aria-label={t('ファイル・モデル・Agentを追加')} popoverTarget="eve-add"><Plus size={20}/></button>
           <div className={styles.modelPanel} popover="auto" id="eve-add">
             {attachments}
-            <button type="button" className={styles.modelOption} onClick={()=>void openTimeline(latest.id)}>{t('モデルを繋ぐ')}</button>
+            <button type="button" className={styles.modelOption} disabled={madeElsewhere} onClick={()=>void openTimeline(latest.id)}>{t('モデルを繋ぐ')}</button>
             <button type="button" className={styles.modelOption} popoverTarget={'eve-build-model-'+latest.id}>{t('LLM・MCPを選ぶ')}</button>
             <a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
           </div>
@@ -1441,8 +1443,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             event.preventDefault();
             event.currentTarget.form?.requestSubmit();
           }} placeholder={t(chat?.assist && !chat.messages.length ? '例：会議メモから担当者と期限の一覧を作りたい' : 'やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => {
-            // ほかの画面が作っている間は、会話を保存しない（会話の版が進むと、その画面が設計を保存できずに止まる）。
-            if (current.current && editedDraft !== null && !busy && !storageError && tap?.state !== 'other') void persist({ ...current.current, draft });
+            if (current.current && editedDraft !== null && !busy && !storageError && !madeElsewhere) void persist({ ...current.current, draft });
           }} />
         <>
           <button type="button" className={wish.mic} data-eve-voice disabled={busy || voiceState === 'starting'} onClick={() => void toggleVoice()} aria-pressed={voiceState === 'listening'} aria-label={t(voiceState === 'listening' ? '聞くのを止める' : '声で言う')}>

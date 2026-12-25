@@ -90,10 +90,12 @@ export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{
   for (const part of chunk(writes, 40)) await db.batch(part);
   // 数え終えた回を、一覧が読む回にする（1 回の書き込みで切り替わる）。切り替わった時だけ、古い回の行を消す。
   // 数えている間に、次の回が始まっていたら・ほかの要求が受け持ち直していたら、切り替えない（新しい方の数え直しに任せる）。
-  await db.batch([
+  const [ready] = await db.batch([
     prepare("UPDATE noah_rank_rollups SET ready_slot = ? WHERE id = 'connected' AND started_at = ?", slot, at),
     prepare("DELETE FROM noah_rank_counts WHERE slot <> ? AND EXISTS (SELECT 1 FROM noah_rank_rollups WHERE id = 'connected' AND ready_slot = ?)", slot, slot),
   ]);
+  // 追い越されて、切り替えられなかった時は、数え終えたと覚えない（追い越した側も途中で止まった時に、retryMs の後に、やり直せるように）。
+  if (Number(ready?.meta?.changes ?? 0) !== 1) return { counted: null };
   tried.set(db, { slot, again: Infinity });
   return { counted: counts.length };
 }
