@@ -617,7 +617,23 @@ a.usageSummary:focus-visible { outline: 2px solid var(--noah-theme-link, var(--n
   color: var(--noah-theme-text, #29242f);
   cursor: pointer;
 }
-.closetWear[aria-pressed="true"] { color: var(--noah-theme-muted, #77717e); cursor: default; }
+.closetWear:disabled { opacity: .5; cursor: default; }
+.closetName { min-width: 0; }
+.closetName small { display: block; color: var(--noah-theme-muted, #77717e); font-size: .8125rem; }
+.closetRow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.closetAgent { display: grid; gap: .25rem; margin: 1rem 0 0; font-size: .875rem; }
+.closetAgent select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 .75rem;
+  border: 1px solid var(--noah-theme-line, #ded9e5);
+  border-radius: 10px;
+  background: var(--noah-theme-panel, #fff);
+  color: var(--noah-theme-text, #29242f);
+  font-size: 16px;
+}
 .closetNotice { display: block; margin: 1rem 0 0; font-size: .875rem; }
 /* 割合の表は、.receipts（12px・small を段落にする）を使うが、星は同じ行に、字は読める大きさに。 */
 .closet .receipts { font-size: .875rem; }

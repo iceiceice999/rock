@@ -2,47 +2,49 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { NOAH_CHARACTERS_API, noahClosetNotice, type NoahClosetNotice } from './noah-character-view';
+import { createNoahDailyPiece, NOAH_CHARACTERS_API, NOAH_DAILY_PIECE_ACTION, noahClosetNotice, noahPageLooking, type NoahClosetNotice } from './noah-character-view';
+import { useNoahBrowserReady } from './noah-browser-ready';
 import { useNoahLocale } from './noah-locale';
 import { loadNoahWorn } from './use-noah-worn';
 import styles from './noah-daily-piece.module.css';
 
-/** 本人が今見ている（裏の tab・先読みではない）。 */
-const looking = () => typeof document !== 'undefined' && document.visibilityState === 'visible' && !(document as Document & { prerendering?: boolean }).prerendering;
+/** ホームを離れて戻っても 1 日 1 回にするため、部品の外に 1 つだけ置く。 */
+const drawToday = createNoahDailyPiece<unknown>({
+  now: () => Date.now(),
+  looking: () => typeof document !== 'undefined' && noahPageLooking(document as Document & { prerendering?: boolean }),
+  readView: () => loadNoahWorn(),
+  draw: async () => {
+    const response = await fetch(NOAH_CHARACTERS_API, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: NOAH_DAILY_PIECE_ACTION }),
+    });
+    void loadNoahWorn(true);
+    return { status: response.status, result: response.ok ? await response.json() as unknown : null };
+  },
+});
 
-async function drawToday(): Promise<NoahClosetNotice | null> {
-  if (!(await loadNoahWorn(true))?.canDrawToday || !looking()) return null;
-  const response = await fetch(NOAH_CHARACTERS_API, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'puzzle.draw' }),
-  });
-  // 同じ日の 2 回目（別の tab が先に引いた）や、失敗は、何も出さない。相棒のページの「今日のピース」は残る。
-  if (response.status !== 200) return null;
-  const result = await response.json() as { characterId?: unknown; name?: unknown };
-  void loadNoahWorn(true);
-  const names = new Map(typeof result.characterId === 'string' && typeof result.name === 'string' ? [[result.characterId, result.name]] : []);
-  return noahClosetNotice('puzzle.draw', 200, result, names);
+function noticeOf(result: unknown) {
+  const { characterId, name } = (result ?? {}) as { characterId?: unknown; name?: unknown };
+  return noahClosetNotice(NOAH_DAILY_PIECE_ACTION, 200, result, new Map(typeof characterId === 'string' && typeof name === 'string' ? [[characterId, name]] : []));
 }
 
 /**
  * その日の最初にホームを開いた時に、今日のピースを 1 回だけ自動で引き、小さい知らせで見せる（R-noah-character-03。W-noah-character-4）。
- * 引くのは、設定 NOAH_CHARACTERS が開いていて、画面を本人が見ている時だけ。1 日 1 回を守るのは入口（2 回目は 409）。
+ * 引くのは、設定 NOAH_CHARACTERS が開いていて、画面を本人が見ている時だけ。1 日 1 回を守るのは入口（2 回目は 409 で、何も出さない）。
  */
 export default function NoahDailyPiece() {
   const { t } = useNoahLocale();
   const [notice, setNotice] = useState<NoahClosetNotice | null>(null);
 
+  // 本人の印ができる前に読むと 401 になり、その日は引かずに終わってしまうので、できるまで待つ。
+  const browserReady = useNoahBrowserReady();
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    let gone = false, started = false;
-    const start = () => {
-      if (started || !looking()) return;
-      started = true;
-      drawToday().then(next => { if (!gone) setNotice(next); }, () => { /* 引けなくても、ホームは止めない。 */ });
-    };
+    if (!browserReady) return;
+    let gone = false;
+    const start = () => { void drawToday().then(result => { if (!gone && result) setNotice(noticeOf(result)); }); };
     start();
     document.addEventListener('visibilitychange', start);
     return () => { gone = true; document.removeEventListener('visibilitychange', start); };
-  }, []);
+  }, [browserReady]);
 
   if (!notice) return null;
   const values = { ...notice.values, ...(typeof notice.values?.name === 'string' ? { name: t(notice.values.name) } : {}) };

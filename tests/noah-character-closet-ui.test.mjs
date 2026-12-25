@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { screen } from './fixtures/noah/screen.mjs';
+import * as wornLook from '../lib/noah-worn-character.ts';
 import * as view from '../components/noah-character-view.ts';
 import { NOAH_CHARACTER_MESSAGES } from '../lib/noah-i18n-characters.ts';
 import { NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
@@ -112,4 +114,117 @@ void test('it sits on the companion page, dresses only the companion slot, and i
     const body = css.slice(css.indexOf(`${rule} {`)).split('}')[0];
     assert.match(body, /min-height: 44px/, rule);
   }
+});
+
+// ---- 部品を、試験の台で動かす（W-noah-character-2・5、千人の条件）。入口は、中身を持つ偽物。 ----
+const WOODBLOCK = 'byakko-02-woodblock';
+const AGENTS = [{ key: 'mcp-registry:ac.mizan/registry', name: 'Mizan' }, { key: 'bulk:ns@host', name: null }];
+function open(extra = {}, reply = {}) {
+  const state = answer({ worn: {}, agents: AGENTS, gifts: 0, lastDraw: null, ...extra });
+  let refreshed = 0;
+  const change = (body) => {
+    const character = state.characters.find((item) => item.id === body.characterId);
+    if (body.action === 'wear') state.worn[body.slot] = body.characterId;
+    if (body.action === 'wear.clear') delete state.worn[body.slot];
+    if (body.action === 'store') { character.stored = true; for (const slot of Object.keys(state.worn)) if (state.worn[slot] === body.characterId) delete state.worn[slot]; }
+    if (body.action === 'restore') character.stored = false;
+    if (body.action === 'tickets.claim') { const granted = state.gifts; state.gifts = 0; state.tickets += granted; return { granted, tickets: state.tickets }; }
+    return {};
+  };
+  const ui = screen({
+    modules: { './use-noah-worn': { loadNoahWorn: async (force) => { if (force) refreshed++; return null; } }, '@/lib/noah-worn-character': wornLook, './noah-character-view': view },
+    fetch: async ({ method, body }) => method === 'GET' ? { body: structuredClone(state) } : reply[body.action]?.(state) ?? { body: change(body) },
+  });
+  const page = ui.mount('components/noah-character-closet.tsx', {});
+  return { page, state, refreshed: () => refreshed, posts: () => ui.calls.filter((call) => call.method === 'POST').map((call) => call.body) };
+}
+
+void test('an Agent the person connected can be chosen, dressed and undressed, and other pictures are refreshed', async () => {
+  const { page, posts, refreshed } = open();
+  await page.flush();
+  const [select] = page.find('select');
+  assert.equal(page.find('option').length, 2);
+  assert.match(page.text(), /Mizan/);
+  assert.match(page.text(), /bulk:ns@host/, 'a missing name falls back to the key');
+  await page.change(select, 'bulk:ns@host');
+  await page.click('選んだ Agent に着せる');
+  assert.deepEqual(posts().at(-1), { action: 'wear', slot: 'agent:bulk:ns@host', characterId: WOODBLOCK });
+  assert.equal(refreshed(), 1);
+  assert.match(page.text(), /着ている Agent：bulk:ns@host/);
+  await page.click('選んだ Agent から外す');
+  assert.deepEqual(posts().at(-1), { action: 'wear.clear', slot: 'agent:bulk:ns@host' });
+  assert.doesNotMatch(page.text(), /着ている Agent/);
+  await page.click('相棒に着せる');
+  assert.match(page.text(), /相棒が着ています/);
+  await page.click('相棒から外す');
+  assert.deepEqual(posts().at(-1), { action: 'wear.clear', slot: 'companion' });
+});
+
+void test('with no connected Agent there is nothing to choose, only the companion', async () => {
+  const { page } = open({ agents: [] });
+  await page.flush();
+  assert.equal(page.find('select').length, 0);
+  assert.doesNotMatch(page.text(), /選んだ Agent/);
+  assert.match(page.text(), /相棒に着せる/);
+});
+
+void test('putting away removes it from the list and says it was taken off; bringing it back shows the same one', async () => {
+  const { page, posts } = open({ worn: { companion: WOODBLOCK } });
+  await page.flush();
+  assert.match(page.text(), /着ている物をしまうと、外れます。/);
+  await page.click('しまう');
+  assert.deepEqual(posts().at(-1), { action: 'store', characterId: WOODBLOCK });
+  assert.match(page.text(), /しまいました。着ていたので、外れました。/);
+  assert.match(page.text(), /しまった物（1）/);
+  assert.match(page.text(), /全部しまってあります。/);
+  assert.doesNotMatch(page.text(), /相棒に着せる/);
+  await page.click('戻す');
+  assert.deepEqual(posts().at(-1), { action: 'restore', characterId: WOODBLOCK });
+  assert.match(page.text(), /相棒に着せる/);
+  assert.doesNotMatch(page.text(), /しまった物（/);
+});
+
+void test('waiting tickets are claimed once on opening and counted; none waiting sends nothing', async () => {
+  const some = open({ gifts: 2 });
+  await some.page.flush();
+  assert.deepEqual(some.posts(), [{ action: 'tickets.claim' }]);
+  assert.match(some.page.text(), /たまご券が2枚届きました。/);
+  assert.match(some.page.text(), /たまご券 4枚/);
+  const none = open();
+  await none.page.flush();
+  assert.deepEqual(none.posts(), []);
+  const refused = open({ gifts: 1 }, { 'tickets.claim': () => ({ status: 503, body: { error: 'unavailable' } }) });
+  await refused.page.flush();
+  assert.doesNotMatch(refused.page.text(), /届きました|うまくいきません/);
+  await refused.page.click('相棒に着せる');
+  assert.equal(refused.posts().at(-1).action, 'wear', 'a refused claim does not block the page');
+});
+
+void test('the last egg result is shown again, also when the answer to a draw was lost', async () => {
+  const lost = open({}, { 'egg.draw': (state) => { state.lastDraw = { characterId: WOODBLOCK, duplicate: true, at: now }; throw new Error('network'); } });
+  await lost.page.flush();
+  assert.doesNotMatch(lost.page.text(), /最後にたまごから出た/);
+  await lost.page.click('かえす');
+  assert.match(lost.page.text(), /うまくいきませんでした/);
+  assert.match(lost.page.text(), /最後にたまごから出た：白虎（木版画）（持っていたキャラクター）/);
+});
+
+void test('neurons that could not be added are said on the page, and the hour the day changes is written', async () => {
+  const { page } = open({}, { 'puzzle.draw': () => ({ body: { piece: 0, duplicate: true, granted: 0, capped: true } }) });
+  await page.flush();
+  assert.match(page.text(), /日が変わるのは、UTC の 0 時（日本の朝 9 時）です。/);
+  await page.click('今日のピース');
+  assert.match(page.text(), /ニューロンは増えませんでした。/);
+  assert.deepEqual(view.noahClosetNotice('puzzle.draw', 200, { duplicate: true, granted: 5, capped: true }, new Map()),
+    { source: '持っていたピースでした。ニューロン{granted}に変わりました。残りは足せませんでした。', values: { granted: 5 } });
+});
+
+void test('new answer fields are read safely, and the Agent select is at least 44px', () => {
+  const read = view.readNoahCloset(answer({ agents: [{ key: 'a b', name: 'x' }, { key: 'ok:one', name: 3 }, null], gifts: -1, lastDraw: { characterId: 'nobody', duplicate: false, at: 1 } }));
+  assert.deepEqual([read.agents, read.gifts, read.lastDraw], [[{ key: 'ok:one', name: null }], 0, null]);
+  assert.equal(view.readNoahCloset(answer()).characters.some((character) => character.stored), false);
+  const css = source('components/noah-profile.module.css');
+  const body = css.slice(css.indexOf('.closetAgent select {')).split('}')[0];
+  assert.match(body, /min-height: 44px/);
+  assert.match(body, /min-width: 0/);
 });

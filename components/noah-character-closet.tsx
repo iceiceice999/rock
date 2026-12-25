@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { noahAgentSlot, NOAH_COMPANION_SLOT } from '@/lib/noah-worn-character';
 import { useNoahLocale } from './noah-locale';
+import { loadNoahWorn } from './use-noah-worn';
 import {
   NOAH_CHARACTERS_API, noahClosetNotice, noahOddsPercent, noahPuzzleDaysLeft, noahPuzzleHeld, noahPuzzleTiles, noahPuzzleWhole, noahStars, readNoahCloset,
   type NoahCloset, type NoahClosetCharacter, type NoahClosetNotice,
@@ -11,6 +13,21 @@ import styles from './noah-profile.module.css';
 async function loadCloset(signal?: AbortSignal) {
   const response = await fetch(NOAH_CHARACTERS_API, { cache: 'no-store', signal });
   return response.ok ? readNoahCloset(await response.json()) : null;
+}
+
+async function post(action: string, input: Record<string, unknown> = {}) {
+  const response = await fetch(NOAH_CHARACTERS_API, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...input }),
+  });
+  return { status: response.status, result: await response.json().catch(() => null) as unknown };
+}
+
+/** 届いた券を受け取る。受け取れない時は、何も言わずに、次に開いた時にまた試す。 */
+async function claimTickets() {
+  try {
+    const { status, result } = await post('tickets.claim');
+    return { notice: noahClosetNotice('tickets.claim', status, result, new Map()), closet: await loadCloset() };
+  } catch { return null; }
 }
 
 /**
@@ -61,11 +78,24 @@ export default function NoahCharacterCloset() {
   const [now, setNow] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoahClosetNotice | null>(null);
+  const [agentKey, setAgentKey] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
     void loadCloset(controller.signal)
-      .then(data => { if (!controller.signal.aborted) { setCloset(data); setNow(Date.now()); } })
+      .then(async data => {
+        if (controller.signal.aborted) return;
+        setCloset(data);
+        setNow(Date.now());
+        if (!data?.gifts) return;
+        // 券を足している間は、ほかの操作を待たせる（枚数の表示が古い答えに戻らない）。
+        setBusy('tickets.claim');
+        const claimed = await claimTickets();
+        if (controller.signal.aborted) return;
+        if (claimed?.closet) setCloset(claimed.closet);
+        if (claimed?.notice) setNotice(claimed.notice);
+        setBusy(null);
+      })
       .catch(() => { if (!controller.signal.aborted) setCloset(null); });
     return () => controller.abort();
   }, []);
@@ -76,23 +106,28 @@ export default function NoahCharacterCloset() {
   const byId = new Map(closet.characters.map(character => [character.id, character]));
   const puzzleCharacter = byId.get(closet.puzzle.characterId)!;
   const odds = closet.odds[0];
-  const owned = closet.characters.filter(character => character.owned);
-  const worn = closet.worn.companion;
+  const owned = closet.characters.filter(character => character.owned && !character.stored);
+  const stored = closet.characters.filter(character => character.owned && character.stored);
+  const { worn, agents, lastDraw } = closet;
+  const agent = agents.find(item => item.key === agentKey) ?? agents[0];
+  const agentSlot = agent && noahAgentSlot(agent.key);
 
   async function act(action: string, input: Record<string, unknown> = {}) {
     if (busy) return;
     setBusy(action);
     setNotice(null);
     try {
-      const response = await fetch(NOAH_CHARACTERS_API, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...input }),
-      });
-      const result: unknown = await response.json().catch(() => null);
-      setNotice(noahClosetNotice(action, response.status, result, names));
+      const { status, result } = await post(action, input);
+      setNotice(noahClosetNotice(action, status, result, names, Object.values(worn).some(id => id === input.characterId)));
+      // ほかの絵（相棒・ホーム・Agent の詳細）も、着せた姿に合わせる。
+      if (status === 200) void loadNoahWorn(true);
       const next = await loadCloset();
       if (next) { setCloset(next); setNow(Date.now()); }
     } catch {
       setNotice({ source: 'うまくいきませんでした。もう一度試してください。' });
+      // 答えが届く前に通信が切れても、引けていた時は「最後に出た」に結果が出る。
+      const next = await loadCloset().catch(() => null);
+      if (next) { setCloset(next); setNow(Date.now()); }
     } finally {
       setBusy(null);
     }
@@ -119,6 +154,7 @@ export default function NoahCharacterCloset() {
         {!closet.puzzle.canDrawToday && !closet.puzzle.completed && <span className={styles.muted}>{t('今日のピースは引きました。また明日。')}</span>}
       </div>
       <p className={styles.closetNote}>{t('15日目からは、持っていないピースだけが出ます。お金や券では集められません。')}</p>
+      <p className={styles.closetNote}>{t('日が変わるのは、UTC の 0 時（日本の朝 9 時）です。')}</p>
     </section>
 
     {odds && <section className={styles.closetBlock} aria-labelledby="noah-egg-title">
@@ -151,15 +187,50 @@ export default function NoahCharacterCloset() {
 
     <section className={styles.closetBlock} aria-labelledby="noah-owned-title">
       <h3 id="noah-owned-title">{t('持っているキャラクター')}</h3>
-      {owned.length === 0 ? <p className={styles.muted}>{t('まだいません。たまごか、毎日のパズルで手に入ります。')}</p> :
-        <ul className={styles.closetList}>{owned.map(character => <li key={character.id}>
+      {lastDraw && <p className={styles.closetNote}>
+        {t(lastDraw.duplicate ? '最後にたまごから出た：{name}（持っていたキャラクター）' : '最後にたまごから出た：{name}', { name: t(names.get(lastDraw.characterId)!) })}
+        {' '}<time dateTime={new Date(lastDraw.at).toISOString()}>{new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(lastDraw.at)}</time>
+      </p>}
+      {owned.length > 0 && agent && <label className={styles.closetAgent}>
+        <span>{t('着せる Agent')}</span>
+        <select value={agent.key} disabled={busy !== null} onChange={event => setAgentKey(event.target.value)}>
+          {agents.map(item => <option key={item.key} value={item.key}>{item.name ?? item.key}</option>)}
+        </select>
+      </label>}
+      {owned.length === 0 ? <p className={styles.muted}>{t(stored.length ? '全部しまってあります。' : 'まだいません。たまごか、毎日のパズルで手に入ります。')}</p> :
+        <ul className={styles.closetList}>{owned.map(character => {
+          const onCompanion = worn[NOAH_COMPANION_SLOT] === character.id;
+          const onAgent = agentSlot !== undefined && worn[agentSlot] === character.id;
+          const wearers = agents.filter(item => worn[noahAgentSlot(item.key)] === character.id).map(item => item.name ?? item.key);
+          return <li key={character.id}>
+            <Face character={character}/>
+            <div className={styles.closetName}>
+              <strong>{t(character.name)}</strong>
+              {onCompanion && <small>{t('相棒が着ています')}</small>}
+              {wearers.length > 0 && <small>{t('着ている Agent：{names}', { names: wearers.join(', ') })}</small>}
+            </div>
+            <div className={styles.closetRow}>
+              <button type="button" className={styles.closetWear} disabled={busy !== null}
+                onClick={() => void (onCompanion ? act('wear.clear', { slot: 'companion' }) : act('wear', { slot: 'companion', characterId: character.id }))}>
+                {t(onCompanion ? '相棒から外す' : '相棒に着せる')}
+              </button>
+              {agentSlot && <button type="button" className={styles.closetWear} disabled={busy !== null}
+                onClick={() => void (onAgent ? act('wear.clear', { slot: agentSlot }) : act('wear', { slot: agentSlot, characterId: character.id }))}>
+                {t(onAgent ? '選んだ Agent から外す' : '選んだ Agent に着せる')}
+              </button>}
+              <button type="button" className={styles.closetWear} disabled={busy !== null} onClick={() => void act('store', { characterId: character.id })}>{t('しまう')}</button>
+            </div>
+          </li>;
+        })}</ul>}
+      {owned.length > 0 && <p className={styles.closetNote}>{t('着ている物をしまうと、外れます。')}</p>}
+      {stored.length > 0 && <details className={styles.receipts}>
+        <summary>{t('しまった物（{count}）', { count: stored.length })}</summary>
+        <ul className={styles.closetList}>{stored.map(character => <li key={character.id}>
           <Face character={character}/>
           <strong>{t(character.name)}</strong>
-          <button type="button" className={styles.closetWear} aria-pressed={worn === character.id} disabled={busy !== null || worn === character.id}
-            onClick={() => void act('wear', { slot: 'companion', characterId: character.id })}>
-            {t(worn === character.id ? '相棒が着ています' : '相棒に着せる')}
-          </button>
-        </li>)}</ul>}
+          <button type="button" className={styles.closetWear} disabled={busy !== null} onClick={() => void act('restore', { characterId: character.id })}>{t('戻す')}</button>
+        </li>)}</ul>
+      </details>}
     </section>
 
     {message && <output className={styles.closetNotice}>{message}</output>}
