@@ -124,6 +124,14 @@ export default function EsimCatalog({ initialCatalog, initialError, returnTo }: 
         </dl>
         <Link href="/noah/guides/how-to-use-noah" className={styles.secondary}>{t('初回の使い方を見る')}</Link>
       </section>
+      <section className={styles.esimCatalog} aria-labelledby="esim-company-keeps-title">
+        <div className={styles.esimCatalogTitle}><h2 id="esim-company-keeps-title">{t('eSIMの利用で、会社に残る物')}</h2></div>
+        <dl className={styles.connectionFees}>
+          <div><dt>{t('会社に残る物')}</dt><dd>{t('注文・請求・利用権の記録です。')}</dd></div>
+          <div><dt>{t('通信の会社に残る物')}</dt><dd>{t('回線の契約の情報です。通信の会社が持ちます。')}</dd></div>
+          <div><dt>{t('会社に置かない物')}</dt><dd>{t('あなたの秘密の鍵です。会社に置くのは、公開の鍵と、番号から作った照合用の値（ハッシュ）です。eSIMを追加するための情報は、受け取りを確認するまで会社の鍵で暗号にして預かり、その後に消します。')}</dd></div>
+        </dl>
+      </section>
       <section className={styles.esimCatalog} aria-labelledby="esim-registration-title">
         <div className={styles.esimCatalogTitle}>
           <h2 id="esim-registration-title">{t('登録情報を次のAgentでも使う')}</h2>
