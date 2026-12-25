@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { noahFindNumber, noahReadNumber, noahWishChoices, noahWishDay, noahWishFold, noahWishHash } from '../lib/noah-wish-text.ts';
 import { NOAH_INSTANT_IDS, NOAH_INSTANT_PARENTS, noahCraving, noahInstant, noahMenuPlan } from '../lib/noah-wish-instant.ts';
-import { NOAH_DOORS, NOAH_DOOR_IDS, NOAH_WISH_HELPER_LIMIT, NOAH_WISH_NEED_IDS, noahReadWish, noahWishChips, noahWishObject } from '../lib/noah-wish.ts';
+import { NOAH_DOORS, NOAH_DOOR_IDS, NOAH_WISH_HELPER_LIMIT, NOAH_WISH_NEED_IDS, noahIsEarnPhrase, noahReadWish, noahWishChips, noahWishObject } from '../lib/noah-wish.ts';
 
 const friday = new Date(2026, 11, 4, 15, 30);
 const first = (text, now = friday) => noahReadWish(text, now).helpers[0];
@@ -260,4 +260,50 @@ void test('Eve への受け渡し: 願いの言葉は、新しい会話の下書
   const again = ui.mount('components/noah-engineering-eve.tsx', {});
   await again.flush();
   assert.equal(again.find('textarea')[0].props.value, '前の下書き');
+});
+
+void test('「稼ぎたい」の一言: 開いている時だけ、登録情報でできる事（earn）が 1 つ目、棚の検索が 2 つ目に来る', () => {
+  for (const text of ['稼ぎたい', '副業したい', 'お金ほしい', '副業で稼ぎたい', 'お金が欲しい', '収入を増やしたい', '月に少しでも稼ぎたい', '収入増やしたい', 'お金もっとほしい', '稼ぎたい？', '稼ぎたいんだけど', '副業がしたい', '楽して稼ぎたいな', 'Eve、稼ぎたい', 'お金ない', 'お金がない']) {
+    const open = noahReadWish(text, friday, { earn: 'ready' });
+    assert.deepEqual(open.helpers.slice(0, 2), [{ kind: 'earn' }, { kind: 'shelf', query: '稼げる' }], text);
+    assert.equal(open.unmet, false, text);
+    // 閉じている時は、今までと同じ。earn のほかの並びも変わらない。
+    const closed = noahReadWish(text, friday);
+    assert.deepEqual(closed, noahReadWish(text, friday, { earn: undefined }), text);
+    assert.equal(open.say, 'あなたの登録情報でできる事を、選びました。', text);
+    assert.equal(noahReadWish(text, friday, { earn: 'start' }).say, '今、始められる事を選びました。', text);
+    assert.deepEqual(closed.helpers[0], { kind: 'shelf', query: '稼げる' }, text);
+    assert.equal(closed.say, '稼ぐ仕事を手伝う Agent を探します。', text);
+    assert.equal(closed.unmet, true, text);
+    assert.deepEqual(open.helpers.slice(1), closed.helpers, text);
+    assert.equal(noahIsEarnPhrase(text), true, text);
+  }
+});
+
+void test('「稼ぎたい」の一言: ほかの行き先がある言葉は、開いていても今の行き先のまま', () => {
+  for (const text of ['転職したい', '求人を探して', '履歴書を書きたい', '節約したい', '確定申告どうしよう', '甘いもの食べたい', 'ワイヤレスイヤホンが欲しい', '死にたい', '彼女が欲しい', '']) {
+    assert.deepEqual(noahReadWish(text, friday, { earn: 'ready' }), noahReadWish(text, friday), text);
+    assert.ok(noahReadWish(text, friday, { earn: 'ready' }).helpers.every((helper) => helper.kind !== 'earn'), text);
+    assert.equal(noahIsEarnPhrase(text), false, text);
+  }
+  // 型（棚の検索の行き先）は今のまま。稼ぎ方の部品を出す条件だけを狭くする（2026-12-25 の見直しで流した文）。
+  for (const text of ['副業したくない', '副業は禁止されてる', 'もう稼ぎたいとは思わない', '副業がばれた時どうする？', 'メルカリに出品したい', '出品の説明文を直して', '集客したい', 'お客さんが増えない', '収入が減った',
+    'お金ほしいって言う子どもへの返事', '商品を売りたいお客さん向けのアプリ', '稼ぎたくない', '稼ぎたいけど不安', '稼ぎたい人を集めたい', '子どもが稼ぎたい']) {
+    assert.equal(noahIsEarnPhrase(text), false, text);
+    assert.deepEqual(noahReadWish(text, friday, { earn: 'ready' }), noahReadWish(text, friday), text);
+  }
+  for (const text of ['稼ぎたい', '副業したい', 'お金がほしい', '月に少しでも稼ぎたい', '稼ぎたいです。', '  稼ぎたい！ ', '月５万円くらい稼ぎたい', '家で稼ぎたいな', 'AIで稼ぎたい', '稼ぎたいんだけど何からやればいい', 'お金をもっと欲しい', '収入をもっと増やしたい', '収入もっと増やしたい']) assert.equal(noahIsEarnPhrase(text), true, text);
+  // ほかの型の言葉が混ざっても、開いている時は earn。閉じている時は、今までの型（やる事の一覧）のまま。
+  const start = '稼ぎたいんだけど何からやればいい';
+  assert.deepEqual(noahReadWish(start, friday, { earn: 'ready' }).helpers.slice(0, 2), [{ kind: 'earn' }, { kind: 'shelf', query: '稼げる' }]);
+  assert.equal(noahReadWish(start, friday).need, 'list');
+  // 40 字の意地悪な言葉でも、10 ミリ秒以内（混んだ機械の揺れを除くため、5 回のうち一番速い回で見る）。
+  for (const piece of ['㋀に', '月に1', '1', '1,', '少しでも', 'お金', '副業で', '、', 'もっと', '稼ぎたい', '〜', '私も1万円']) {
+    const text = piece.repeat(40).slice(0, 39);
+    for (const word of [text, `${text}x`]) {
+      const best = Math.min(...Array.from({ length: 5 }, () => { const started = performance.now(); noahIsEarnPhrase(word); return performance.now() - started; }));
+      assert.ok(best < 10, `${piece}: ${best}`);
+    }
+  }
+  assert.equal(noahIsEarnPhrase(`稼ぎたい。${'店の在庫と注文を毎朝まとめる係がほしい。'.repeat(3)}`), false, '長い相談は、一言ではない');
 });
