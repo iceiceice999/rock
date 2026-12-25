@@ -10,8 +10,10 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 import {
   NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, noahSupportAmountOk, noahSupportThanksNeurons, parseNoahSupportFlag,
 } from '../lib/noah-support.ts';
+import { noahAgentRange } from '../lib/noah-cabin.ts';
 
 const POOL_SQL = readFileSync(new URL('../drizzle/0067_noah_compute_pool.sql', import.meta.url), 'utf8');
+const SUPPORTER_SQL = readFileSync(new URL('../drizzle/0103_noah_supporters.sql', import.meta.url), 'utf8');
 const SUPPORT_SQL = readFileSync(new URL('../drizzle/0086_noah_supports.sql', import.meta.url), 'utf8');
 const POOL = readPoolConfig({ NOAH_COMPUTE_POOL: 'on' });
 const AGENT = 'tool-agent-1';
@@ -296,6 +298,53 @@ void test('with the pool closed, charged supports wait for thanks and get them l
   assert.deepEqual({ ...row }, { state: 'charged', thanks_given: 0, thanks_at: null });
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_compute_point_ops').get().n, 0);
   assert.ok(REVIEWER);
+});
+
+/** 応援して、本物の道で請求まで済ませる。返すのは、応援の番号と明細の行の番号。 */
+async function charged(f, who, amount) {
+  const { id } = (await f.give(who, amount)).body.support;
+  const formed = await f.store.formStatement({ ownerId: who, cause: 'threshold' });
+  await f.store.simulateCollection(formed.statement.id);
+  return { id, line: f.sql.prepare('SELECT line_id FROM noah_supports WHERE id=?').get(id).line_id };
+}
+
+void test('W-company-capital-5: a refund removes what support opened; people without support keep the same range', async (t) => {
+  const f = supportFixture(t, { support: { open: true, pool: null } });
+  f.sql.exec(SUPPORTER_SQL.replaceAll('--> statement-breakpoint', ''));
+  await f.ready(FAN);
+  const see = async (who) => (await f.call(who, 'GET', `?support=${AGENT}`)).body;
+  assert.equal((await f.post(CREATOR, { action: 'support.perks', agentRef: AGENT, monthlyRequest: true, nameListed: true })).status, 200);
+  const before = await see('nobody');
+  const given = await charged(f, FAN, 500);
+  assert.equal((await see(FAN)).supporter.supporter, true);
+  assert.equal((await f.post(FAN, { action: 'support.name', agentRef: AGENT, name: 'はな' })).status, 200);
+  await f.store.refundLine(given.line, 'operator-1');
+  const after = await see(FAN);
+  assert.deepEqual([after.supporter.supporter, after.supporter.names, after.totalMinor, after.people, after.mineMinor, after.mine], [false, [], 0, 0, 0, []]);
+  // 応援の無い人は、だれかが応援しても返金しても、前と同じ。範囲は、応援の額が 0 の時と、額を渡さない時で同じ。
+  assert.deepEqual(await see('nobody'), before);
+  assert.equal(before.supporter.supporter, false);
+  for (const hasPass of [true, false]) {
+    const base = { tier: hasPass ? 'pass' : 'none', dailyRuns: null, priority: false, heavyModel: false, commercial: false };
+    assert.deepEqual(noahAgentRange({ hasPass, hasCabin: false, perks: null }), base);
+    assert.deepEqual(noahAgentRange({ hasPass, hasCabin: false, supportMinor: 0, perks: null }), base);
+  }
+});
+
+void test('W-company-capital-5: a support and a refund at the same time leave a total equal to the ledger', async (t) => {
+  const f = supportFixture(t, { support: { open: true, pool: null } });
+  await f.ready(FAN, 3_000);
+  const first = await charged(f, FAN, 500);
+  const id = request();
+  const [given, , again] = await Promise.all([
+    f.give(FAN, 200, AGENT, id), f.store.refundLine(first.line, 'operator-1'), f.give(FAN, 200, AGENT, id),
+  ]);
+  assert.deepEqual([given.status, again.status], [200, 200]);
+  const summary = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body;
+  const ledger = f.sql.prepare("SELECT COALESCE(SUM(amount_minor), 0) AS n FROM noah_akira_lines WHERE json_extract(detail, '$.support')=1 AND state IN ('open', 'billed', 'paid')").get().n;
+  assert.equal(ledger, 200);
+  assert.deepEqual([summary.totalMinor, summary.mineMinor, summary.people, summary.mine.length], [ledger, ledger, 1, 1]);
+  assert.equal(Object.values(f.balances()).reduce((a, b) => a + b, 0), 0);
 });
 
 void test('the support panel: every text is in the dictionary of 6 languages, and no investment words', async () => {

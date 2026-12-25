@@ -128,7 +128,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const support = createNoahSupportStore(store, { db: deps.db, now: () => deps.now(), facts: deps.agentFacts ?? null, pool: deps.support?.pool ?? null });
   // 応援は、NOAH_SUPPORT=on で、アキラ決済も開いていて、表がある時だけ開く。閉の時は、入口が 404（画面は何も出さない）。
   const supportOpen = async () => deps.support?.open === true && enabled() && (await support.ready());
-  // 応援した人の段（W-company-capital-4）。読めない時は null（基本の範囲のまま。応援は今までどおり使える）。
+  // 応援した人に開く物（W-company-capital-4）。読めない時は null（基本の範囲のまま。応援は今までどおり使える）。
   const supporter = createNoahSupporterStore({ db: deps.db, realm: store.realm, now: () => deps.now(), creatorOf: support.creatorOf });
   async function supportSummary(agentRef: unknown, owner: string | null) {
     if (owner) await support.settle();
@@ -343,8 +343,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         return json(await supportSummary(input.agentRef, owner));
       }
       if (action === 'support.perks') {
-        exactly(input, ['agentRef', 'earlyAgentRef', 'monthlyRequest', 'nameListed']);
-        const agentRef = await supporter.setPerks(owner, { agentRef: input.agentRef, earlyAgentRef: input.earlyAgentRef, monthlyRequest: input.monthlyRequest, nameListed: input.nameListed });
+        exactly(input, ['agentRef', 'monthlyRequest', 'nameListed']);
+        const agentRef = await supporter.setPerks(owner, { agentRef: input.agentRef, monthlyRequest: input.monthlyRequest, nameListed: input.nameListed });
         return json({ summary: await supportSummary(agentRef, owner) });
       }
       if (action === 'support.request') {

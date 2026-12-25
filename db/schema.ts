@@ -5021,16 +5021,14 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
 
-// 応援した人の段（W-company-capital-4）。DDL は drizzle/0103_noah_supporters.sql。段は保存しない（照合済みの応援から、読むたびに決める）。
+// 応援した人に開く物（W-company-capital-4）。DDL は drizzle/0103_noah_supporters.sql。応援した人かどうかは保存しない（照合済みの応援から、読むたびに決める）。字数の上限は、コードで見る。
 export const noahSupporterPerks = sqliteTable('noah_supporter_perks', {
   familyKey: text('family_key').primaryKey().notNull(),
   creatorOwnerId: text('creator_owner_id').notNull(),
-  earlyAgentRef: text('early_agent_ref'),
   monthlyRequest: integer('monthly_request').notNull(),
   nameListed: integer('name_listed').notNull(),
   updatedAt: integer('updated_at').notNull(),
 }, (t) => [
-  check('noah_supporter_perks_early', sql`${t.earlyAgentRef} IS NULL OR length(${t.earlyAgentRef}) BETWEEN 3 AND 300`),
   check('noah_supporter_perks_request', sql`${t.monthlyRequest} IN (0, 1)`),
   check('noah_supporter_perks_name', sql`${t.nameListed} IN (0, 1)`),
 ]);
@@ -5047,7 +5045,6 @@ export const noahSupporterRequests = sqliteTable('noah_supporter_requests', {
   uniqueIndex('noah_supporter_requests_month').on(t.ownerId, t.familyKey, t.month),
   index('noah_supporter_requests_inbox').on(t.creatorOwnerId, t.familyKey, t.createdAt),
   check('noah_supporter_requests_month_length', sql`length(${t.month}) = 7`),
-  check('noah_supporter_requests_body', sql`length(${t.body}) BETWEEN 1 AND 500`),
   check('noah_supporter_requests_people', sql`${t.ownerId} <> ${t.creatorOwnerId}`),
 ]);
 
@@ -5059,5 +5056,4 @@ export const noahSupporterNames = sqliteTable('noah_supporter_names', {
 }, (t) => [
   primaryKey({ columns: [t.ownerId, t.familyKey] }),
   index('noah_supporter_names_family').on(t.familyKey, t.createdAt),
-  check('noah_supporter_names_length', sql`length(${t.name}) BETWEEN 1 AND 30`),
 ]);

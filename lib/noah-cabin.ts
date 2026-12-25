@@ -81,42 +81,25 @@ export function noahCabinSplit(input: {
   };
 }
 
-/** 応援した人に開く 3 つの物。どれを開くかは、作った人が選ぶ（W-company-capital-4）。額では変わらない。 */
-export type NoahSupporterPerks = {
-  /** 新しい版を先に試せる。 */
-  earlyVersion: boolean;
-  /** 作った人へ、要望を 1 月に 1 つ送れる。 */
-  monthlyRequest: boolean;
-  /** 詳細の「応援した人」に、名前が残る（本人が出すと選んだ時だけ）。 */
-  nameListed: boolean;
-};
-
 export type NoahAgentRange = {
-  /** none: つないでいない。pass: 基本の範囲（今の動き）。supporter: 基本の範囲 + 応援した人に開く物。cabin: 広い範囲。 */
-  tier: 'none' | 'pass' | 'supporter' | 'cabin';
+  /** none: つないでいない。pass: 基本の範囲（今の動き）。cabin: 広い範囲。 */
+  tier: 'none' | 'pass' | 'cabin';
   /** 1 日の回数。null は「今の決まりのまま」（せまくしない）。 */
   dailyRuns: number | null;
   priority: boolean;
   heavyModel: boolean;
   commercial: boolean;
-  /** 照合済みの応援がある人にだけ付く。無い人の範囲は、段を足す前と同じ形のまま。 */
-  supporter?: NoahSupporterPerks;
 };
 
 /**
  * その人の使える範囲（設計 6.2 の 4 つの物差し）。Pass だけの人・つないでいない人は、基本の範囲（今の動き。何も足さない）。
- * Cabin を持つ人だけ、作った人が決めた物差しを足す。
- * supported は「照合済みの応援が 1 回でもあるか」だけ。額は受け取らない（額で段を分けない。R-company-capital-03）。
- * 応援では、1 日の回数・優先の順番・重いモデル・仕事に使えるかを変えない。
+ * Cabin を持つ人だけ、作った人が決めた物差しを足す。supportMinor（応援した額）は、作った人が応援した人に広げる物差しを、
+ * まだ決めていないので、今は範囲を変えない（docs/services/noah-cabin.md の「まだ決まっていない事」）。
  */
-export function noahAgentRange(input: {
-  hasPass: boolean; hasCabin: boolean; supported?: boolean; supporterPerks?: NoahSupporterPerks | null; perks: NoahCabinPerks | null;
-}): NoahAgentRange {
+export function noahAgentRange(input: { hasPass: boolean; hasCabin: boolean; supportMinor?: number; perks: NoahCabinPerks | null }): NoahAgentRange {
   const base = { dailyRuns: null, priority: false, heavyModel: false, commercial: false };
-  const supporter = input.supported === true
-    ? { supporter: input.supporterPerks ?? { earlyVersion: false, monthlyRequest: false, nameListed: false } } : {};
-  if (input.hasCabin && input.perks) return { tier: 'cabin', ...input.perks, ...supporter };
-  return { tier: input.hasCabin ? 'cabin' : input.supported === true ? 'supporter' : input.hasPass ? 'pass' : 'none', ...base, ...supporter };
+  if (input.hasCabin && input.perks) return { tier: 'cabin', ...input.perks };
+  return { tier: input.hasCabin ? 'cabin' : input.hasPass ? 'pass' : 'none', ...base };
 }
 
 /**

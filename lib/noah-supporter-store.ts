@@ -1,16 +1,22 @@
 /**
- * 応援した人の段（W-company-capital-4・5。R-company-capital-03）。NOAH_SUPPORT の中だけで動く（入口は lib/noah-akira-api.ts の support.*）。
- * - 段は保存しない。照合済みの応援（明細の行が paid）があるかを、読むたびに決める。返金・取り消しをすると、次に読む時には外れている。
- * - 額は読まない。1 円でも 100,000 円でも、何回応援しても、同じ段。
- * - 開く物は、作った人が選ぶ。今は 2 つ（要望を 1 月に 1 つ・名前）。1 日の回数・優先の順番・重いモデルは変えない。
- * - 「新しい版を先に試せる」は、まだ開けない（いつも閉）。載せていない Agent を、応援した人にだけ見せて接続させる門が無いため（docs/services/noah-support.md）。
+ * 応援した人に開く物（W-company-capital-4・5。R-company-capital-06）。NOAH_SUPPORT の中だけで動く（入口は lib/noah-akira-api.ts の support.*）。
+ * - 応援した人かどうかは保存しない。照合済みの応援（明細の行が paid）があるかを、読むたびに決める。返金・取り消しをすると、次に読む時には外れている。
+ * - 開く物は、作った人が選ぶ 2 つだけ（要望を 1 月に 1 つ・名前）。
+ * - 使える範囲（lib/noah-cabin.ts の noahAgentRange）には触らない。応援の額で範囲を広げる仕組みは、W-noah-stake-pass-6 が 1 つだけ持つ。
  * - 選んだ事が効くのは、選んだ人が今も作った人である間だけ。名義が移ったら、新しい作った人が選び直すまで、全部閉じる。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { akiraMonthOf } from './noah-akira.ts';
-import { noahAgentRange, type NoahSupporterPerks } from './noah-cabin.ts';
 
-/** 要望の字数・名前の字数・一度に返す件数の上限（候補）。 */
+/** 応援した人に開く 2 つの物。どれを開くかは、作った人が選ぶ。 */
+export type NoahSupporterPerks = {
+  /** 作った人へ、要望を 1 月に 1 つ送れる。 */
+  monthlyRequest: boolean;
+  /** 詳細の「応援した人」に、名前が残る（本人が出すと選んだ時だけ）。 */
+  nameListed: boolean;
+};
+
+/** 要望の字数・名前の字数・一度に返す件数の上限（候補）。字数は、ここだけで見る（表では縛らない）。 */
 export const NOAH_SUPPORTER_LIMITS = Object.freeze({ request: 500, name: 30, names: 50, inbox: 50 });
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -80,10 +86,10 @@ export function createNoahSupporterStore(deps: {
   /** 開いている物。今の作った人が選んだ行だけを読む（前の作った人の行・作った人が分からない時は、全部閉）。 */
   async function choice(agentRef: string, creator: string | null): Promise<NoahSupporterPerks> {
     const row = await one<PerksRow>('SELECT monthly_request, name_listed FROM noah_supporter_perks WHERE family_key=? AND creator_owner_id=?', agentRef, creator);
-    return { earlyVersion: false, monthlyRequest: row?.monthly_request === 1, nameListed: row?.name_listed === 1 };
+    return { monthlyRequest: row?.monthly_request === 1, nameListed: row?.name_listed === 1 };
   }
 
-  /** 詳細に出す物。本人の段と、その人に見せてよい物だけ。本人の名前は、段が外れた後も返す（自分で消せるように）。 */
+  /** 詳細に出す物。応援した人かどうかと、その人に見せてよい物だけ。本人の名前は、応援が外れた後も返す（自分で消せるように）。 */
   async function view(agentRefValue: unknown, ownerId: string | null) {
     if (!(await ready())) return null;
     const agentRef = refOf(agentRefValue);
@@ -91,7 +97,6 @@ export function createNoahSupporterStore(deps: {
     const perks = await choice(agentRef, creator);
     const isSupporter = ownerId !== null && await supported(ownerId, agentRef);
     const isCreator = ownerId !== null && creator === ownerId;
-    const range = noahAgentRange({ hasPass: false, hasCabin: false, supported: isSupporter, supporterPerks: perks, perks: null });
     const names = perks.nameListed ? await all<{ name: string }>(
       `SELECT n.name FROM noah_supporter_names n WHERE n.family_key=?2 AND ${nameChosen('?1')} ORDER BY n.created_at, n.owner_id LIMIT ?3`,
       realm, agentRef, NOAH_SUPPORTER_LIMITS.names,
@@ -106,8 +111,7 @@ export function createNoahSupporterStore(deps: {
       'SELECT * FROM noah_supporter_requests WHERE creator_owner_id=? AND family_key=? ORDER BY created_at DESC, id LIMIT ?', ownerId, agentRef, NOAH_SUPPORTER_LIMITS.inbox,
     ) : [];
     return {
-      supporter: range.tier === 'supporter', isCreator, perks,
-      earlyAgentRef: null,
+      supporter: isSupporter, isCreator, perks,
       requestSent: sent !== null, name: mine?.name ?? null, nameShown: perks.nameListed && mine?.shown === 1, names: names.map((row) => row.name),
       // 送った人の口座の番号は、作った人にも返さない。
       inbox: inbox.map((row) => ({ id: row.id, body: row.body, createdAt: row.created_at })),
@@ -118,23 +122,22 @@ export function createNoahSupporterStore(deps: {
     if (!(await ready())) throw new NoahAgentError('見つかりません。', 404);
   }
 
-  /** 開く物を選ぶ。作った人だけ。新しい版は、まだ開けないので断る（保存したように見せない）。 */
-  async function setPerks(ownerId: string, input: { agentRef: unknown; earlyAgentRef: unknown; monthlyRequest: unknown; nameListed: unknown }) {
+  /** 開く物を選ぶ。作った人だけ。 */
+  async function setPerks(ownerId: string, input: { agentRef: unknown; monthlyRequest: unknown; nameListed: unknown }) {
     await open();
     const agentRef = refOf(input.agentRef);
     const monthlyRequest = flagOf(input.monthlyRequest), nameListed = flagOf(input.nameListed);
     if ((await deps.creatorOf(agentRef)) !== ownerId) throw new NoahAgentError('作った人だけが選べます。', 403);
-    if (input.earlyAgentRef !== null) throw new NoahAgentError('新しい版を先に試せるようにする事は、まだできません。', 409);
     await stmt(
-      `INSERT INTO noah_supporter_perks (family_key, creator_owner_id, early_agent_ref, monthly_request, name_listed, updated_at) VALUES (?, ?, NULL, ?, ?, ?)
-        ON CONFLICT(family_key) DO UPDATE SET creator_owner_id=excluded.creator_owner_id, early_agent_ref=excluded.early_agent_ref,
+      `INSERT INTO noah_supporter_perks (family_key, creator_owner_id, monthly_request, name_listed, updated_at) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(family_key) DO UPDATE SET creator_owner_id=excluded.creator_owner_id,
           monthly_request=excluded.monthly_request, name_listed=excluded.name_listed, updated_at=excluded.updated_at`,
       agentRef, ownerId, monthlyRequest ? 1 : 0, nameListed ? 1 : 0, deps.now(),
     ).run();
     return agentRef;
   }
 
-  /** 作った人への要望。1 人が 1 つの Agent に 1 月 1 件。段と「開いているか」は、書く文の中でもう一度見る（同時に返金・変更されても通さない）。 */
+  /** 作った人への要望。1 人が 1 つの Agent に 1 月 1 件。照合済みの応援と「開いているか」は、書く文の中でもう一度見る（同時に返金・変更されても通さない）。 */
   async function request(ownerId: string, input: { request: unknown; agentRef: unknown; body: unknown }) {
     await open();
     const agentRef = refOf(input.agentRef);
@@ -163,7 +166,7 @@ export function createNoahSupporterStore(deps: {
     throw new NoahAgentError('要望は、応援した人だけが送れます。', 403);
   }
 
-  /** 「応援した人」に出す名前。本人が出すと選んだ時だけ書き、やめたら消す（やめる操作は、段が外れた後でもできる）。 */
+  /** 「応援した人」に出す名前。本人が出すと選んだ時だけ書き、やめたら消す（やめる操作は、応援が外れた後でもできる）。 */
   async function setName(ownerId: string, input: { agentRef: unknown; name: unknown }) {
     await open();
     const agentRef = refOf(input.agentRef);

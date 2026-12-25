@@ -1,11 +1,11 @@
--- 応援した人の段（W-company-capital-4。R-company-capital-03）。足すだけ。今ある表・列・行は変えない。
--- 段そのものは保存しない。照合済み（明細の行が paid）の応援があるかを、読むたびに noah_supports と noah_akira_lines から決める。だから、返金・取り消しですぐに外れる。
--- 額は、この 3 つの表のどこにも書かない（額で段を分けない）。
--- 作った人が選ぶ、応援した人に開く 3 つの物。
+-- 応援した人に開く物（W-company-capital-4。R-company-capital-06）。足すだけ。今ある表・列・行は変えない。
+-- 応援した人かどうかは保存しない。照合済み（明細の行が paid）の応援があるかを、読むたびに noah_supports と noah_akira_lines から決める。だから、返金・取り消しですぐに外れる。
+-- 額で広がる範囲は、ここに書かない（W-noah-stake-pass-6）。
+-- 字数の上限は候補なので、表では縛らない。書く前に lib/noah-supporter-store.ts の NOAH_SUPPORTER_LIMITS で見る。
+-- 作った人が選ぶ、応援した人に開く 2 つの物。
 CREATE TABLE IF NOT EXISTS noah_supporter_perks (
   family_key TEXT PRIMARY KEY NOT NULL,
   creator_owner_id TEXT NOT NULL,
-  early_agent_ref TEXT CHECK (early_agent_ref IS NULL OR length(early_agent_ref) BETWEEN 3 AND 300),
   monthly_request INTEGER NOT NULL CHECK (monthly_request IN (0, 1)),
   name_listed INTEGER NOT NULL CHECK (name_listed IN (0, 1)),
   updated_at INTEGER NOT NULL
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS noah_supporter_requests (
   family_key TEXT NOT NULL,
   creator_owner_id TEXT NOT NULL,
   month TEXT NOT NULL CHECK (length(month) = 7),
-  body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 500),
+  body TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   CHECK (owner_id <> creator_owner_id)
 );
@@ -31,7 +31,7 @@ CREATE INDEX IF NOT EXISTS noah_supporter_requests_inbox ON noah_supporter_reque
 CREATE TABLE IF NOT EXISTS noah_supporter_names (
   owner_id TEXT NOT NULL,
   family_key TEXT NOT NULL,
-  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 30),
+  name TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (owner_id, family_key)
 );
