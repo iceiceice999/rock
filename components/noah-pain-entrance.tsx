@@ -29,6 +29,9 @@ type LedgerState = { kind: 'idle' | 'saving' | 'saved' | 'error'; text: string }
 /** サーバーが返した epoch（取り消しか消去のたびに 1 増える数）。形が違う時は null。 */
 const ledgerEpoch = (body: { epoch?: unknown }) => (Number.isSafeInteger(body.epoch) ? body.epoch as number : null);
 
+/** 記録の枠を出した時の epoch の読み取りを待つ長さ（候補）。切れたら、epoch を付けずに送る。 */
+const EPOCH_TIMEOUT_MS = 2_000;
+
 /** Eve に作ってもらう相談の入口（URL には段と言語だけを載せ、困りごとの文は載せない）。 */
 const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
 
@@ -99,7 +102,7 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
     epoch.current = (async () => {
       try {
         if (!browserReady) await noahBrowserStarted();
-        const response = await fetch('/api/noah/pain-ledger?view=mine', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const response = await fetch('/api/noah/pain-ledger?view=mine', { headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(EPOCH_TIMEOUT_MS) });
         return response.ok ? ledgerEpoch((await response.json()) as { epoch?: unknown }) : null;
       } catch { return null; }
     })();

@@ -154,6 +154,37 @@ void test('epoch を読めない時は、付けずに送る', async () => {
   }
 });
 
+void test('epoch の読み取りが返らない時も、2 秒で切れて、epoch を付けずに送る。「記録しています…」で止まらない', async (t) => {
+  const timer = new AbortController(), waits = [];
+  t.mock.method(AbortSignal, 'timeout', (ms) => { waits.push(ms); return timer.signal; });
+  const ui = screen({ modules, fetch: ({ url }) => {
+    if (url === MINE) return new Promise((_, reject) => { timer.signal.addEventListener('abort', () => reject(timer.signal.reason)); });
+    return Promise.resolve({ body: url === '/api/noah/profile' ? { ownerScope: SCOPE } : { recorded: true, rows: [], epoch: 0 } });
+  } });
+  const page = ui.mount('components/noah-pain-entrance.tsx', { cards });
+  // 返らない通信があるので、落ち着くまで待つ click は使わない。
+  const press = async (label) => {
+    page.find('button', label)[0].props.onClick();
+    page.render();
+    for (let i = 0; i < 10; i++) await new Promise((resolve) => { setImmediate(resolve); });
+    page.render();
+  };
+  await press(painWords.NOAH_PAIN_EXAMPLES[0]);
+  await press('消えた');
+  const posted = () => ui.calls.filter((call) => call.method === 'POST');
+  assert.deepEqual(waits, [2_000]);
+  assert.match(page.text(), /記録しています…/u);
+  assert.equal(posted().length, 0);
+  timer.abort();
+  await page.flush();
+  assert.equal(posted().length, 1);
+  assert.equal('epoch' in bodyOf(posted()[0]), false);
+  assert.match(page.text(), /「消えた」と記録しました/u);
+  assert.doesNotMatch(page.text(), /記録しています…/u);
+  // 台の fetch は signal を受け取らないので、読み取りに渡している事は、書いた物で確かめる。
+  assert.match(read('components/noah-pain-entrance.tsx'), /fetch\('\/api\/noah\/pain-ledger\?view=mine', \{[^\n]*signal: AbortSignal\.timeout\(EPOCH_TIMEOUT_MS\) \}\)/u);
+});
+
 void test('消去の後の古い画面（409 stale）: 記録したと言わず、開き直すよう伝える。もう一度押しても、古い epoch のまま', async () => {
   const { page, sent } = await pain({ openData: true }, { mine: { body: { epoch: 1, records: [] } }, ledger: { status: 409, body: { error: 'x', stale: true, epoch: 2 } } });
   await page.click('消えた');
@@ -263,6 +294,44 @@ void test('自分の記録を読めない時は、記録が無いとは言わな
   const { page } = own(() => ({ body: {} }), 'ja', []);
   await page.click('自分の記録を見る');
   assert.match(page.text(), /記録はありません/u);
+});
+
+void test('保存先がまだ無い時（503）: 消したとも、記録が無いとも言わない。前に 0 件と出ていても消す', async () => {
+  const { page } = own(() => ({ status: 503, body: { error: 'まだ消せません。少し待ってから、もう一度押してください。' } }), 'en');
+  for (const label of ['Show my records', 'Delete this record', 'Delete permanently']) await page.click(label);
+  assert.match(page.text(), /Records cannot be deleted yet/u);
+  assert.doesNotMatch(page.text(), /was deleted/u);
+  assert.equal(page.find('li').length, 2);
+  let reply = { body: { epoch: 0, records: [] } };
+  const { page: mine } = withdraw(async () => reply);
+  await mine.click('自分の記録を見る');
+  assert.match(mine.text(), /記録はありません/u);
+  reply = { status: 503, body: { error: '自分の記録は、まだ読めません。' } };
+  await mine.click('自分の記録を見る');
+  assert.match(mine.text(), /自分の記録は、まだ読めません/u);
+  assert.doesNotMatch(mine.text(), /記録はありません/u);
+});
+
+void test('続きを見る: まだある時だけ出し、続きを下に足す。読めない時は、前の行とボタンを残す', async () => {
+  const older = { ...RECORDS[1], day: '2026-12-01' };
+  let more = { status: 503, body: {} };
+  const { ui, page } = withdraw(async ({ url, method }) => (url === '/api/noah/profile' ? { body: { ownerScope: SCOPE } } : method === 'POST' ? { body: { deleted: true, epoch: 4 } }
+    : url === MINE ? { body: { epoch: 3, records: RECORDS, more: true, next: 77 } } : more));
+  const days = () => page.find('li').map((row) => /2026-12-\d\d/u.exec(page.text(row))[0]);
+  await page.click('自分の記録を見る');
+  await page.click('続きを見る');
+  assert.equal(ui.calls.at(-1).url, `${MINE}&before=77`);
+  assert.match(page.text(), /記録を読めませんでした/u);
+  assert.deepEqual(days(), ['2026-12-24', '2026-12-23']);
+  // 出ている行を全部消しても、続きがある間は、無いと言わない。
+  for (let i = 0; i < 2; i++) { await page.click('この記録を消す'); await page.click(SURE); }
+  assert.deepEqual(days(), []);
+  assert.doesNotMatch(page.text(), /記録はありません/u);
+  await page.click('自分の記録を見る');
+  more = { body: { epoch: 3, records: [older] } };
+  await page.click('続きを見る');
+  assert.deepEqual(days(), ['2026-12-24', '2026-12-23', '2026-12-01']);
+  assert.equal(page.find('button', '続きを見る').length, 0);
 });
 
 void test('画面の文は、対応している 5 つの言葉の全部にある', async () => {

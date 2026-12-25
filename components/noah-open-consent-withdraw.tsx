@@ -40,11 +40,14 @@ export default function NoahOpenConsentWithdraw() {
   const browserReady = useNoahBrowserReady();
   const [state, setState] = useState<ActionState>(IDLE);
   const [records, setRecords] = useState<PainRecord[] | null>(null);
+  // 続きの印。まだ古い記録がある時だけ入る。
+  const [next, setNext] = useState<number | null>(null);
   const [list, setList] = useState<ActionState>(IDLE);
   const [confirming, setConfirming] = useState('');
   // 描き直しの前に 2 回押されても、要求を重ねない。取り消し・読み取り・消去は、1 つずつ行う。
   const running = useRef(false);
   const recordsHeading = useRef<HTMLHeadingElement | null>(null);
+  const recordsList = useRef<HTMLUListElement | null>(null);
   const confirmText = useRef<HTMLParagraphElement | null>(null);
   const busy = state.kind === 'sending' || list.kind === 'sending';
 
@@ -71,17 +74,22 @@ export default function NoahOpenConsentWithdraw() {
     }
   });
 
-  const load = () => run(async () => {
+  /** before が無ければ最初から読み直し、あれば続きを足す。 */
+  const load = (before: number | null = null) => run(async () => {
     setConfirming('');
     setList({ kind: 'sending', text: '記録を読んでいます…' });
     try {
       if (!browserReady) await noahBrowserStarted();
-      const response = await fetch('/api/noah/pain-ledger?view=mine', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      const response = await fetch(`/api/noah/pain-ledger?view=mine${before === null ? '' : `&before=${before}`}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
       if (response.status === 401) { setList({ kind: 'error', text: '記録を見るには、Noah を開き直してから、もう一度押してください。' }); return; }
-      const body = (await response.json().catch(() => ({}))) as { records?: PainRecord[]; error?: string };
+      const body = (await response.json().catch(() => ({}))) as { records?: PainRecord[]; more?: boolean; next?: number; error?: string };
       if (!response.ok || !Array.isArray(body.records)) { setList({ kind: 'error', text: body.error ?? '記録を読めませんでした。少し待ってから、もう一度押してください。' }); return; }
-      setRecords(body.records);
+      const found = body.records, shown = before === null ? 0 : records?.length ?? 0;
+      setRecords((current) => (before === null ? found : [...(current ?? []), ...found]));
+      setNext(body.more === true && typeof body.next === 'number' ? body.next : null);
       setList(IDLE);
+      // 押したボタンが下へ動くか消えるので、足した最初の記録へ移る。
+      if (before !== null) requestAnimationFrame(() => (recordsList.current?.children[shown] as HTMLElement | undefined)?.focus());
     } catch {
       setList({ kind: 'error', text: '記録を読めませんでした。通信を確かめてから、もう一度押してください。' });
     }
@@ -138,11 +146,12 @@ export default function NoahOpenConsentWithdraw() {
         </div>
         {list.kind === 'error' && <p role="alert" className={styles.error}>{t(list.text)}</p>}
         {(list.kind === 'sending' || list.kind === 'done') && <output>{t(list.text)}</output>}
-        {records?.length === 0 && <p>{t('記録はありません。')}</p>}
-        {records && records.length > 0 && <ul className={own.records} aria-labelledby="noah-own-records-title">
+        {/* 読めなかった時と、続きが残っている時は、無いと言わない。 */}
+        {records?.length === 0 && next === null && (list.kind === 'idle' || list.kind === 'done') && <p>{t('記録はありません。')}</p>}
+        {records && records.length > 0 && <ul className={own.records} ref={recordsList} aria-labelledby="noah-own-records-title">
           {records.map((record, index) => {
             const key = recordKey(record), facts = `noah-own-record-${index}`;
-            return <li key={key}>
+            return <li key={key} tabIndex={-1}>
               <dl className={own.facts} id={facts}>
                 <div><dt>{t('使った道')}</dt><dd title={record.routeKey}>{routeLabel(record.routeKey)}</dd></div>
                 <div><dt>{t('困りごとの型')}</dt><dd>{record.want}</dd></div>
@@ -165,6 +174,9 @@ export default function NoahOpenConsentWithdraw() {
             </li>;
           })}
         </ul>}
+        {records && next !== null && <div className={styles.actions}>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void load(next)}>{t('続きを見る')}</button>
+        </div>}
       </div>
     </div>
   </section>;

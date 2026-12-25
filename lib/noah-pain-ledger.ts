@@ -7,6 +7,7 @@
  * GET  /api/noah/pain-ledger?view=open  みんなに公開する表（lib/noah-open-data.ts）。設定 NOAH_OPEN_DATA が on の時だけ。閉じている間は 404。
  *                                     &uses=1 を付けると、1 枚目に「こう使えます」の文の全部（uses）も入る。文も集計と一緒に作る。
  * GET  /api/noah/pain-ledger?view=mine  サインインした本人の記録（新しい順）と、今の epoch。NOAH_OPEN_DATA には関係しない。
+ *                                     1 回に 200 件（候補）まで。まだある時は more: true と next を返し、&before=<next> で続きを読める。
  * POST /api/noah/pain-ledger          サインインした本人だけ。本文で 3 つに分かれる。
  *                                     記録: want・routeKey・accepted・expectedMinor と、あってもよい openConsent・epoch。
  *                                     { "action": "withdraw-open-consent" } … その人の公開の同意を、全部取り消す。
@@ -15,11 +16,13 @@
  * 決まり:
  *  - 保存先は D1 の表 noah_pain_records（W-noah-data-commons-1）。1 人・1 日（日本時間）・1 つの道につき 1 行で、最後の答えが残る。
  *  - D1 が無い所と、表をまだ足していない所では、前の置き場所（R2 の 1 つの物 noah/pain-ledger/v1.json）を使う。R2 には公開の同意を残さない（同意なしと同じ）。
+ *    R2 だけの時は、記録の消去（delete-record）と自分の記録（?view=mine）は 503。していない事を、したと言わないため。取り消しは、外す同意が無いので成功。
  *  - R2 に書く時は、読んだ時の版（etag）と同じ時だけ書く。違えば読み直して 1 回だけやり直す。
  *  - 人は、本人の id の hash（noah-pain-ledger/1 の前置き付き SHA-256）だけを持ち、応答には出さない（人数を数えるためだけ）。
  *  - 同じ人が同じ道を 1 日に何度押しても、最後の 1 件だけを残す。台帳の行は、新しい 5,000 件から作る（D1 の古い記録は、本人が消した時だけ消える）。
  *  - 本番の入口は、公開に同意した記録だけを数える（requireConsent。W-noah-data-commons-13）。印なしの GET・?want=・POST の後の rows・?view=open は、
  *    どれも openRecords を通る。同意を読めない時は「同意なし」と数え、前の置き場所の記録を代わりに出さない。NOAH_OPEN_DATA にもサインインにも関係しない。
+ *  - 同意で絞った時は、期待総額（expectedMinor）をどの応答でも 0 にする。行の値は、だれか 1 人の額そのもので、同意した「表に出る物」に入っていないため。
  *  - 本番の入口は、同じ型・同じ道に違う人が 3 人（候補）以上いる物だけを返す（minPeople）。NOAH_OPEN_DATA には関係なく効く。
  *  - 本番の入口は、型も道も今ある部品のカードにある物だけを返す（knownOnly）。道の鍵に書き込まれた連絡先などを、外へ出さないため。
  *  - 公開の設定が閉じている間は、同意が送られて来ても残さない（同意なしで記録する）。
@@ -64,6 +67,8 @@ export type NoahPainInput = Omit<EvePainRecord, 'person' | 'evidence'> & { openC
 export type NoahPainPlace = { want: string; routeKey: string; day: string };
 /** 自分の記録 1 件。open は、公開の同意が残っているか。 */
 export type NoahPainMine = NoahPainPlace & { accepted: boolean; open: boolean };
+/** 自分の記録の 1 回分。more と next は、まだ古い記録がある時だけ付く。next を before に渡すと、続きを読める。 */
+export type NoahPainMinePage = { epoch: number; records: NoahPainMine[]; more?: true; next?: number };
 
 const MATERIAL = /^[a-z][a-z0-9-]{0,47}$/u;
 const ROUTE = /^[\x21-\x7e]{3,400}$/u;
@@ -241,13 +246,22 @@ export function createNoahPainRecordStore(db: NoahPainDatabase, now: () => numbe
         ON CONFLICT (person) DO UPDATE SET epoch = epoch + 1, erase_epoch = epoch + 1`).bind(person),
     ], person)).epoch;
   }
-  /** 本人の記録だけ（新しい順）。人の印は返さない。epoch を先に読むので、間に取り消しが入っても、古い epoch の側（同意なし）に倒れる。 */
-  async function mine(owner: string): Promise<{ epoch: number; records: NoahPainMine[] }> {
+  /**
+   * 本人の記録だけ（新しい順）。人の印は返さない。epoch を先に読むので、間に取り消しが入っても、古い epoch の側（同意なし）に倒れる。
+   * before を渡すと、その時刻より前の記録だけ。続きがあるかは、1 件多く引いて見る。
+   */
+  async function mine(owner: string, before?: number): Promise<NoahPainMinePage> {
     const person = await noahPainPerson(owner);
     const epochs = await db.prepare(READ_EPOCHS).bind(person).all<Epochs>();
-    const { results } = await db.prepare(`SELECT want, route_key AS routeKey, day, accepted, open_consent_version IS NOT NULL AS open
-      FROM noah_pain_records WHERE person = ?1 ORDER BY at DESC LIMIT ${NOAH_PAIN_MINE_ROWS}`).bind(person).all<NoahPainPlace & { accepted: number; open: number }>();
-    return { epoch: epochs.results[0].epoch, records: results.map((row) => ({ want: row.want, routeKey: row.routeKey, day: row.day, accepted: row.accepted === 1, open: row.open === 1 })) };
+    const { results } = await db.prepare(`SELECT want, route_key AS routeKey, day, at, accepted, open_consent_version IS NOT NULL AS open
+      FROM noah_pain_records WHERE person = ?1 AND at < ?2 ORDER BY at DESC LIMIT ${NOAH_PAIN_MINE_ROWS + 1}`)
+      .bind(person, before ?? Number.MAX_SAFE_INTEGER).all<NoahPainPlace & { at: number; accepted: number; open: number }>();
+    let shown = results.slice(0, NOAH_PAIN_MINE_ROWS);
+    const rest = results.at(NOAH_PAIN_MINE_ROWS);
+    // 続きは時刻で指すので、同じ時刻の記録がページの境で割れたら、その時刻の分を全部次へ回す（抜けないように）。1 日の上限があるので、1 ページの全部が同じ時刻にはならない。
+    if (rest && shown[0].at !== rest.at) shown = shown.filter((row) => row.at !== rest.at);
+    return { epoch: epochs.results[0].epoch, records: shown.map((row) => ({ want: row.want, routeKey: row.routeKey, day: row.day, accepted: row.accepted === 1, open: row.open === 1 })),
+      ...(rest ? { more: true as const, next: shown[shown.length - 1].at } : {}) };
   }
   return { record, records, openRecords, consentVersion, withdrawOpenConsent, deleteRecord, mine };
 }
@@ -396,6 +410,14 @@ function deletePlace(value: unknown): NoahPainPlace | null {
   return { want, routeKey, day };
 }
 
+/** 自分の記録の続きの印（&before=）。無ければ undefined。0 以上の安全な整数だけ。 */
+function mineBefore(value: string | null): number | undefined {
+  if (value === null) return undefined;
+  const before = /^\d{1,16}$/u.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(before)) throw new NoahAgentError('続きの印を確認してください。');
+  return before;
+}
+
 /** 設定 NOAH_OPEN_DATA。'on' の時だけ開く。既定は閉。 */
 export const noahOpenDataEnabled = (env: { NOAH_OPEN_DATA?: string }) => env.NOAH_OPEN_DATA === 'on';
 
@@ -410,7 +432,7 @@ export type NoahPainLedgerApiDeps = {
   minPeople?: number;
   /**
    * 公開に同意した記録だけを返すか（GET・?want=・POST の rows）。既定は絞らない。本番の入口は true を渡す。
-   * 真の時に同意を読めなければ（D1 が無い・表が無い・読みの失敗）、同意なし＝ 0 件と数える。?view=open は、これに関係なくいつも絞る。
+   * 真の時は、期待総額も 0 にそろえる（だれか 1 人の額を出さない）。同意を読めなければ（D1 が無い・表が無い・読みの失敗）、同意なし＝ 0 件と数える。?view=open は、これに関係なくいつも絞る。
    */
   requireConsent?: boolean;
   /** 型も道も、今ある部品のカードにある物だけを返すか（GET・?want=・POST の rows）。既定は絞らない。本番の入口は true を渡す。 */
@@ -437,7 +459,7 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
   }
   const consented = async (want?: string): Promise<StoredRecord[]> => {
     if (!table) return [];
-    try { return await table.openRecords({ want }); } catch { return []; }
+    try { return (await table.openRecords({ want })).map((row) => ({ ...row, expectedMinor: 0 })); } catch { return []; }
   };
   const records = async (want?: string) => {
     const found = deps.requireConsent ? await consented(want) : await either<StoredRecord[]>(
@@ -463,7 +485,8 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
       if (request.method === 'GET' && url.searchParams.get('view') === 'mine') {
         let owner: string;
         try { owner = await deps.authenticate(request); } catch { return json({ error: '自分の記録を見るには、Noah を開き直してください。' }, 401); }
-        return json(await either((store) => store.mine(owner), async () => ({ epoch: 0, records: [] as NoahPainMine[] })));
+        const before = mineBefore(url.searchParams.get('before'));
+        return json(await either((store) => store.mine(owner, before), async () => { throw new NoahAgentError('自分の記録は、まだ読めません。', 503); }));
       }
       if (request.method === 'GET') {
         const want = url.searchParams.get('want');
@@ -486,8 +509,8 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
         return json({ withdrawn: true, epoch: await either((store) => store.withdrawOpenConsent(owner), async () => 0) });
       }
       const place = deletePlace(body);
-      // R2 だけの時は何もしない（?view=mine が空なので、画面から選べる行も無い）。
-      if (place) return json({ deleted: true, epoch: await either((store) => store.deleteRecord(owner, place), async () => 0) });
+      if (place) return json({ deleted: true, epoch: await either((store) => store.deleteRecord(owner, place),
+        async () => { throw new NoahAgentError('まだ消せません。少し待ってから、もう一度押してください。', 503); }) });
       const sent = noahPainInput(body);
       const input = deps.openData ? sent : { ...sent, openConsent: false };
       const { result, epoch } = await either<{ result: 'saved' | 'limit' | 'stale' | 'busy'; epoch: number }>(

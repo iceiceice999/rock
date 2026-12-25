@@ -316,7 +316,8 @@ void test('昨日は同意あり・消えた、今日は同意なし・消えな
 // ---- 同意は最後の送信の印に従う（W-noah-data-commons-2・R-noah-data-commons-13） ----
 const consents = (f) => f.sql.prepare('SELECT count(*) AS n FROM noah_pain_records WHERE open_consent_version IS NOT NULL').get().n;
 const epochRow = async (f, owner) => ({ ...f.sql.prepare('SELECT epoch, erase_epoch FROM noah_pain_consent_epochs WHERE person = ?').get(await noahPainPerson(owner)) });
-const mineOf = async (f, owner) => (await f.api(new Request(`${origin}/api/noah/pain-ledger?view=mine`, { headers: { 'x-test-owner': owner } }))).json();
+const mineReply = (f, owner, query = '') => f.api(new Request(`${origin}/api/noah/pain-ledger?view=mine${query}`, { headers: { 'x-test-owner': owner } }));
+const mineOf = async (f, owner, query) => (await mineReply(f, owner, query)).json();
 const TODAY = '2026-12-25';
 
 void test('W-2 (a) 印あり → 印なしで押すと、同意が残らない。10 分の間でも、次の読み取りから外れる', async (t) => {
@@ -491,21 +492,50 @@ void test('view=mine: 本人の記録だけを新しい順に返す。ほかの�
   const text = await response.text();
   assert.equal(JSON.parse(text).records.length, 2);
   assert.doesNotMatch(text, /[a-f0-9]{64}|secret-route/u);
-  // 新しい 200 件（候補）まで。
-  const insert = f.sql.prepare("INSERT INTO noah_pain_records VALUES (?, 'out-many', ?, '2026-12-24', 1, 'owner-accept', 0, ?, NULL)");
-  for (let i = 0; i < 205; i++) insert.run(await noahPainPerson('owner-9'), `route-${i}`, i);
-  const many = (await mineOf(f, 'owner-9')).records;
-  assert.equal(many.length, NOAH_PAIN_MINE_ROWS);
-  assert.equal(many[0].routeKey, 'route-204');
 });
 
-void test('R2 だけの時と、表がまだ無い時: 取り消しと消去は何もせず成功し、自分の記録は空', async (t) => {
+const many = async (f, owner, times, prefix = 'route') => {
+  const insert = f.sql.prepare("INSERT INTO noah_pain_records VALUES (?, 'out-many', ?, '2026-12-24', 1, 'owner-accept', 0, ?, NULL)");
+  const person = await noahPainPerson(owner);
+  for (const [i, at] of times.entries()) insert.run(person, `${prefix}-${i}`, at);
+};
+
+void test('view=mine の続き: 1 回に新しい 200 件（候補）まで。205 件を 2 回で全部読め、ほかの人の行は混ざらない', async (t) => {
+  const f = setup(t);
+  const times = Array.from({ length: 205 }, (_, i) => i);
+  await many(f, 'owner-9', times);
+  await many(f, 'owner-8', times, 'secret');
+  const first = await mineOf(f, 'owner-9');
+  assert.equal(first.records.length, NOAH_PAIN_MINE_ROWS);
+  assert.deepEqual([first.more, first.next], [true, 5]);
+  const second = await mineOf(f, 'owner-9', `&before=${first.next}`);
+  assert.deepEqual(Object.keys(second), ['epoch', 'records'], '続きが無ければ、印も無い');
+  assert.deepEqual([...first.records, ...second.records].map((row) => row.routeKey), times.map((i) => `route-${204 - i}`));
+  // ちょうど 200 件なら、続きは無い。
+  await many(f, 'owner-7', times.slice(0, 200));
+  assert.equal('more' in await mineOf(f, 'owner-7'), false);
+  assert.deepEqual((await mineOf(f, 'owner-9', '&before=0')).records, []);
+  for (const before of ['', '-1', '1.5', 'x', '1e3', ' 5', '9007199254740992']) assert.equal((await mineReply(f, 'owner-9', `&before=${encodeURIComponent(before)}`)).status, 400, before);
+  assert.equal((await mineReply(f, '', '&before=5')).status, 401);
+});
+
+void test('view=mine の続き: 同じ時刻の記録がページの境にあっても、抜けも重なりもない', async (t) => {
+  const f = setup(t);
+  await many(f, 'owner-9', Array.from({ length: 205 }, (_, i) => (i < 10 ? 0 : i)));
+  const first = await mineOf(f, 'owner-9'), second = await mineOf(f, 'owner-9', `&before=${first.next}`);
+  assert.deepEqual([first.records.length, second.records.length], [195, 10]);
+  assert.equal(new Set([...first.records, ...second.records].map((row) => row.routeKey)).size, 205);
+});
+
+void test('R2 だけの時と、表がまだ無い時: 取り消しは成功（外す同意が無い）。消去と自分の記録は、したと言わずに 503', async (t) => {
   const puts = [];
   const bucket = { async get() { return null; }, async put(...args) { puts.push(args); return {}; } };
   for (const f of [setup(t, { db: null, bucket }), (() => { const missing = painDatabase(t, { table: false }); return setup(t, { db: missing.db, bucket }); })()]) {
     assert.deepEqual(await (await f.post('owner-1', { action: 'withdraw-open-consent' })).json(), { withdrawn: true, epoch: 0 });
-    assert.deepEqual(await (await f.post('owner-1', { action: 'delete-record', ...place, day: TODAY })).json(), { deleted: true, epoch: 0 });
-    assert.deepEqual(await mineOf(f, 'owner-1'), { epoch: 0, records: [] });
+    for (const [response, error] of [[await f.post('owner-1', { action: 'delete-record', ...place, day: TODAY }), 'まだ消せません。少し待ってから、もう一度押してください。'], [await mineReply(f, 'owner-1'), '自分の記録は、まだ読めません。']]) {
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), { error });
+    }
   }
   assert.equal(puts.length, 0);
 });

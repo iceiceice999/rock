@@ -74,4 +74,8 @@ export const NOAH_OPEN_CONSENT_MESSAGES: Record<string, readonly [string, string
   '消すには、Noah を開き直してから、もう一度押してください。': ['To delete the record, reopen Noah and press again.', '如要删除，请重新打开 Noah 后再点击。', '지우려면 Noah를 다시 연 뒤 한 번 더 누르세요.', 'Para eliminarlo, vuelve a abrir Noah y pulsa otra vez.', 'للحذف، أعد فتح Noah ثم اضغط مرة أخرى.'],
   '消せませんでした。少し待ってから、もう一度押してください。': ['Could not delete the record. Wait a moment and press again.', '未能删除。请稍候再点击。', '지우지 못했습니다. 잠시 후 다시 누르세요.', 'No se pudo eliminar. Espera un momento y pulsa otra vez.', 'تعذر الحذف. انتظر قليلًا ثم اضغط مرة أخرى.'],
   '消せませんでした。通信を確かめてから、もう一度押してください。': ['Could not delete the record. Check your connection and press again.', '未能删除。请检查网络后再点击。', '지우지 못했습니다. 통신을 확인한 뒤 다시 누르세요.', 'No se pudo eliminar. Comprueba la conexión y pulsa otra vez.', 'تعذر الحذف. تحقق من الاتصال ثم اضغط مرة أخرى.'],
+  // 保存先がまだできていない時と、自分の記録の続き。
+  'まだ消せません。少し待ってから、もう一度押してください。': ['Records cannot be deleted yet. Wait a moment and press again.', '目前还不能删除。请稍候再点击。', '아직 지울 수 없습니다. 잠시 후 다시 누르세요.', 'Todavía no se puede eliminar. Espera un momento y pulsa otra vez.', 'لا يمكن الحذف بعد. انتظر قليلًا ثم اضغط مرة أخرى.'],
+  '自分の記録は、まだ読めません。': ['Your records cannot be loaded yet.', '目前还无法读取您的记录。', '아직 내 기록을 읽을 수 없습니다.', 'Todavía no se pueden cargar tus registros.', 'لا يمكن تحميل سجلاتك بعد.'],
+  '続きを見る': ['Show more', '查看更多', '더 보기', 'Ver más', 'عرض المزيد'],
 };

@@ -373,6 +373,20 @@ void test('W-13 同意を読めない時は 0 件: R2 だけ・表が無い・�
   assert.equal(f.count(), 4);
 });
 
+void test('同意で絞った応答には、だれの期待総額も出ない（GET・?want=・POST の rows・?view=open）。絞らない入口は今までどおり', async (t) => {
+  const f = guarded(t), texts = [], amounts = [7777, 9000, 12000];
+  const ask = async (api, query) => (await api(new Request(`${origin}/api/noah/pain-ledger${query}`))).text();
+  for (const [i, expectedMinor] of amounts.entries()) texts.push(JSON.stringify(await f.say(`owner-${i}`, { openConsent: true, expectedMinor })));
+  assert.equal(JSON.parse(texts.at(-1)).rows[0].people, 3, 'POST の rows に行がある');
+  for (const query of ['', `?want=${known.want}`, '?view=open', '?view=open&uses=1']) texts.push(await ask(f.api, query));
+  assert.equal(JSON.parse(texts[3]).rows[0].routes[0].expectedMinor, 0, '応答の形は変えない');
+  assert.equal(JSON.parse(texts[4]).route.expectedMinor, 0);
+  assert.equal(JSON.parse(texts[5]).rows.length, 1);
+  for (const text of texts) for (const amount of amounts) assert.ok(!text.includes(String(amount)), `${amount}: ${text}`);
+  const plain = createNoahPainLedgerApi({ authenticate: testOwner, bucket: null, db: f.db });
+  assert.equal(JSON.parse(await ask(plain, '')).rows[0].routes[0].expectedMinor, 7777);
+});
+
 void test('W-13 (d) 本番の入口が requireConsent を真で渡している', () => {
   const route = readFileSync(new URL('../app/api/noah/pain-ledger/route.ts', import.meta.url), 'utf8');
   assert.match(route, /^\s+minPeople: NOAH_OPEN_DATA_LIMITS\.minPeople, .*\brequireConsent: true\b/mu);
