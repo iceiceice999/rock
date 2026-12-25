@@ -23,7 +23,7 @@ function validDay(value) {
 function safeText(text, allowEmpty = false) {
   return typeof text === 'string' && (allowEmpty || text.length > 0) && text.length <= 500 &&
     text === text.trim().normalize('NFC') && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text) &&
-    !/[@＠]|\p{Nd}{6,}|\b[a-z][a-z\d+.-]*:\/\/|\b(?:[a-z\d-]+\.)+[a-z]{2,}\b/iu.test(text.normalize('NFKC'));
+    !/[@＠]|\p{Nd}{6,}|\b(?:https?|ftp|file|data|mailto):|\b[a-z][a-z\d+.-]*:\/\/|\b(?:[a-z\d-]+\.)+[a-z]{2,}\b/iu.test(text.normalize('NFKC'));
 }
 
 function ensure(ok, message) {
@@ -141,9 +141,11 @@ export async function forecastCommand(args, { ledger, vault, today, input }) {
       return `${id} ${proof}`;
     }
     const { id, outcome } = values;
+    const message = '未開封のID、期日、結果、注記を確認してください。';
+    if (typeof id !== 'string' || typeof outcome !== 'string') throw new Error(message);
     const original = sealed.get(id);
     const note = (values.note ?? '').trim().normalize('NFC');
-    ensure(original && !opened.has(id) && today > original.due && outcomes.includes(outcome) && safeText(note, true), '未開封のID、期日、結果、注記を確認してください。');
+    ensure(original && !opened.has(id) && today > original.due && outcomes.includes(outcome) && safeText(note, true), message);
     const secret = JSON.parse(readFileSync(join(vault, `${id}.json`), 'utf8'));
     ensure(safeText(secret.text) && hash.test(secret.nonce) && commitment(secret.nonce, secret.text) === original.commitment, '手元の予測と封の指紋が一致しません。');
     entries.push(chainEntry({ type: 'open', id, date: today, outcome, note, text: secret.text, nonce: secret.nonce }, prev));

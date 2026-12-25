@@ -61,7 +61,7 @@ void test('an altered previous row fails validation and overdue reporting respec
 });
 
 void test('contact information and multiline predictions fail without changing the ledger', async t => {
-  for (const text of ['name＠example.test', 'コード 123456', 'https://sample.test/', 'sample.test/path', '1行目\n2行目']) {
+  for (const text of ['name＠example.test', 'コード 123456', 'https://sample.test/', 'sample.test/path', 'file:/synthetic/note', '1行目\n2行目']) {
     const f = fixture(t, text);
     await assert.rejects(f.seal(), /個人情報/u);
     assert.equal(readFileSync(f.ledger, 'utf8'), '[]\n');
