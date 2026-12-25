@@ -280,17 +280,17 @@ const actionAt = (page, box) => page.nodes(box).findIndex((node) => String(node.
 
 void test('R-noah-detail-04: every sample shows what arrives and where, once and above the connect button — with an example, without one, and when it cannot be connected', async () => {
   const cases = [
-    ['pin', { pin: { title: 'Market Agent', give: '駅の名前', get: '次の電車', scene: 'sort' } }, '次の電車', false],
-    ['declared outputs', withTool({ flow: { inputs: ['station'], outputs: ['departures（一覧）'] } }), 'departures（一覧）', false],
-    ['only a tool description', withTool(), null, false],
-    ['only a summary', {}, null, false],
-    ['blocked with an example', { pin: { title: 'Market Agent', give: '駅の名前', get: '次の電車', scene: 'sort' } }, '次の電車', true],
-    ['blocked without one', withTool(), null, true],
+    { name: 'pin', extra: { pin: { title: 'Market Agent', give: '駅の名前', get: '次の電車', scene: 'sort' } }, example: '次の電車', blocked: false },
+    { name: 'declared outputs', extra: withTool({ flow: { inputs: ['station'], outputs: ['departures（一覧）'] } }), example: 'departures（一覧）', blocked: false },
+    { name: 'only a tool description', extra: withTool(), example: null, blocked: false },
+    { name: 'only a summary', extra: {}, example: null, blocked: false },
+    { name: 'blocked with an example', extra: { pin: { title: 'Market Agent', give: '駅の名前', get: '次の電車', scene: 'sort' } }, example: '次の電車', blocked: true },
+    { name: 'blocked without one', extra: withTool(), example: null, blocked: true },
   ];
   let current;
   // 台は 1 つを使い回す（組が多いため）。画面は、組ごとに新しく開く。
   const ui = screen({ modules: MARKET_MODULES, now: NOW, fetch: async ({ url }) => url.startsWith('/api/noah/intake?') ? { body: current } : url.startsWith('/api/noah/point-market') ? { body: reply() } : { status: 404 } });
-  for (const top of SAMPLES) for (const [name, extra, example, blocked] of cases) {
+  for (const top of SAMPLES) for (const { name, extra, example, blocked } of cases) {
     const detail = marketDetail(true, extra);
     if (blocked) detail.connect = { ...detail.connect, badge: 'blocked', taps: 0, need: null };
     current = detail;

@@ -165,7 +165,7 @@ function open({ detail = {}, reply = () => ({ body: { results: [result()], next:
     if (request.url.includes('results=saved')) return reply(request);
     return { status: 404 };
   } });
-  const original = URL.createObjectURL;
+  const original = URL.createObjectURL.bind(URL);
   URL.createObjectURL = (blob) => { files.push(blob); return 'blob:test'; };
   const page = ui.mount('components/noah-ready-detail.tsx', { id: item.id, initialDetail: item, ...props });
   const reads = () => ui.calls.filter((call) => call.url.includes('results=saved'));
