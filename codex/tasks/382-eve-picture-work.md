@@ -30,8 +30,14 @@
 4. 絵の口が応えない時・断られた時・形の合わない返事の時に、別の口・別のモデル・外のサービスへ回さない。その担当を止め、理由を出す。
 5. 絵の指示文を書くのは、通常版のモデルだけ。無検閲モデル（`huihui`）の席では、絵の仕事を計画できない。
 6. 依頼の文・指示文・絵の中身を、誤りの文に入れない。誤りの文は、この作業票に書いた決まった文だけ。
-7. 試験は、通信をしない。偽の口（`transport`）と、試験の中で作った小さい PNG を使う。
+7. 試験は、通信をしない。偽の口（`transport`）と、試験の中で作った小さい PNG を使う。試験のコードでも、`statSync`・`existsSync` で確かめた同じ名前を、後で読み書きしない（CodeQL の指摘になる。確かめは、開いた記述子の `fstatSync` か、読んだ結果で行う）。
 8. npm の依存を足さない。`app/`・`components/`・`lib/eve-crew.ts` を変えない。
+
+## 0. 先に、380 の見直しの追加を 2 つ入れる
+
+`lib/eve-rules.ts` の `hasPersonalMarks` に、鍵らしい並びを足す。NFKC にした文に、英数字と `_`・`-` が 32 文字以上続く所（`/[A-Za-z0-9_-]{32,}/u`）があれば `true`（API の鍵・トークン・長い番号らしい物。確認なしで外へ渡さないため）。`tests/eve-rules.test.mjs` の `hasPersonalMarks` の試験に足す: `true` になる例（32 文字の英数字、`sk-` で始まる 40 文字）。`false` になる例（31 文字の英数字、`https://example.com/a/b/c` のような区切りのある URL、日本語の長い文）。
+
+`tests/eve-rewrite.test.mjs` の、フォルダの中身とハッシュを並べる関数（`files`）は、`statSync` でファイルかどうかを確かめた同じ名前を、後で `readFileSync` で読んでいる。CodeQL の指摘の形なので、`readdirSync(directory, { recursive:true, withFileTypes:true })` の `isFile()` で選ぶ形に直す（確かめる中身は変えない）。同じファイルの `existsSync(next)` は、その後で `next` を読み書きしていなければ、そのままでよい。読み書きしている時は、開いて `ENOENT` を確かめる形に直す。
 
 ## 1. `lib/eve-team.ts`（仕事の種類に `image` を足す）
 
@@ -160,7 +166,7 @@ function pictureIssue(repo, index, answer) → string | null
 - `readPictureNote(answer)` が `null` → `絵の控えの形が合いません。`
 - 控えの `file` が `taskId(index) + '-picture.png'` でない → `絵のファイルの名前が違います。`
 - ファイルを読めない・20,000,000 バイトより大きい・ハッシュが控えと違う・PNG の印が無い・幅と高さが控えの大きさと違う → `絵のファイルを確かめられません。`
-- ファイルは、`repo` の中の、その名前の、ふつうのファイルだけを読む（リンクは読まない。`lstatSync` で見る）。
+- ファイルは、`repo` の中の、その名前の、ふつうのファイルだけを読む。**リンクを開かない旗（`constants.O_RDONLY | constants.O_NOFOLLOW`）で 1 回だけ開き、開いた物（ファイル記述子）に `fstatSync` を当てて種類と大きさを確かめ、同じ記述子から読む。** `lstatSync` や `existsSync` で確かめてから、名前で読む形にしない（PR #436 で、CodeQL が「確かめた後に、ファイルが変わるかもしれない」と 4 件指摘した形。`scripts/eve-rules.mjs` の `loadEveRules` と同じ作りにする）。記述子は、必ず閉じる。
 
 `reviewer.review`: `record.issue` が無い時、`missing` に `pictureIssue` の文を足す。`verifiedOutputs`: 絵の担当で `pictureIssue` が文を返したら、今の誤り（`保存した成果を再現できません。`）。
 
@@ -168,7 +174,7 @@ function pictureIssue(repo, index, answer) → string | null
 
 ### 4.6 書き直し（380）との関係
 
-- `rewriteParts`: 絵の担当は、引き継がない（`carry` に入れない）。`switched` が無くても、新しい計画で作り直す担当（`redo`）に数える。理由: 新しいフォルダに、前の絵のファイルが無いため。後ろの担当も、今の決まりどおり作り直しになる。
+- `rewriteParts`: 絵の担当は、引き継がない（`carry` に入れない）。端末のモデルで続けた担当が 1 人でもいる時は、絵の担当も、新しい計画で作り直す担当（`redo`）に数える（新しいフォルダに、前の絵のファイルが無いため。後ろの担当も作り直しになる）。**続けた担当が 1 人もいない時は、絵の担当がいても、`redo` は空**（書き直す物が無いので、`rewrite` は何も作らない）。
 - `teamContract`: `carry` に絵の担当の名前があれば `引き継ぐ成果の形を確認してください。`
 
 ## 5. `scripts/eve-team-design.mjs`（設計の席に、絵を教える）
@@ -192,7 +198,7 @@ function pictureIssue(repo, index, answer) → string | null
 1. 言葉: `work image` が読める。`work image` に `quote` や `carries` を書くと SyntaxError。`work qwen` は今までどおり SyntaxError。
 2. `pictureNote` と `readPictureNote`: 行って戻る。行が多い・少ない・名前が違う・大きさが一覧に無い・指紋が大文字・指示文が 19 文字・801 文字・改行入り → `null`。
 3. `pictureBlocked`: 真になる例（`a nude figure`・`NSFW`・`pornographic`・`sexually`・`裸の人`・`性的な絵`）と、偽になる例（`a cat on a sofa`・`Essex county map`・`sextant on a desk`・`裸足`は「裸」を含むので真になる事を確かめ、そう決める）。
-4. 決まりのファイル: `## 絵` の読める形（大きさ無し → 1024x1024。`１０２４×１０２４` も読める）。読めない形（口が 80・11434・70000・数字でない。モデルの名前に空白や `/`。大きさが一覧に無い。口だけ・モデルだけ。知らない名前。同じ名前 2 回）。`describeEveRules` の行。
+4. 決まりのファイル: `## 絵` の読める形（大きさ無し → 1024x1024。`１０２４×１０２４` も読める）。おすすめの見本（`examples/eve-agent-engineering/EVE.recommended.md`。Fable が書いた。直さない）が読めて、次の決まりになる事: 役割表は、設計 `qwen`・コード `codex`・文章 `qwen`・調べ物 `qwen`・雑用 `qwen`。Codex へ渡す時は、確認なしで 1 日 20 回。送る量は 200000。止まった時は、全部「続ける」。読む場所は `ja.wikipedia.org`・`en.wikipedia.org`・`ja.wikibooks.org`。`picture` は `null`（`> ` の付いた行はメモなので）。同じ見本の `> ## 絵` から下の 4 行の頭の `> ` を取った文は、`picture` が `{ port: 8129, model: 'flux2-klein-4b', size: '1024x1024' }` になる事。読めない形（口が 80・11434・70000・数字でない。モデルの名前に空白や `/`。大きさが一覧に無い。口だけ・モデルだけ。知らない名前。同じ名前 2 回）。`describeEveRules` の行。
 5. `paintPicture`（偽の `transport`）: 送る先が `http://127.0.0.1:<port>/v1/images/generations`。送る物が 5 つの欄だけ。正しい PNG が返る。次は全部、決まった文で投げる: 応えない（`ECONNREFUSED`）、503、JSON でない、`data` が 2 つ、`b64_json` が無い、base64 でない、PNG でない、幅が違う、大きすぎる、時間切れ（偽の時計か、短い `signal`）。**決まりにどんな値を入れても、送る先のホストが `127.0.0.1` である事。**
 6. `pictureReady`: 応える → 通る。応えない・404 → 決まった文。
 7. `pinTeam` と `teamContract`: 絵の担当のある計画が、偽の席と偽の口で出来る。`scope` に 4.3 の文がある。`--model` の依頼 → 誤り。`picture` 無し → 誤り。文章の席が `huihui` → 誤り。口が応えない → 誤り。`engines` の `draw` を書き換える（ポート・モデル・大きさ・余分な欄）→ `計画の工程とモデルの版が一致しません。`。絵でない担当に `draw` を足す → 同じ誤り。
@@ -222,3 +228,13 @@ function pictureIssue(repo, index, answer) → string | null
 ## 10. 報告に書く事
 
 変えたファイルの一覧。8 章の 1〜3 の結果（件数）。作業票と違う作りにした所と、その理由。分からなかった所。
+
+## 11. 見直しで変えた事（2026-12-25、Fable。Opus の実装を読んだ後）
+
+1. **絵だけでは、書き直しにしない**（4.6）。最初の実装は、絵の担当をいつも `redo` に入れたので、続けた担当がいない計画でも、`rewrite` が下書きを作った。続けた担当がいる時だけ、絵の担当を作り直す。
+2. **文章の席が無検閲の時は、設計の席に `image` を教えない**（`scripts/eve-amc.mjs` の `designsPictures`）。教えると、設計が終わった後に、計画が断られる。`pinTeam` の確かめは、そのまま残す。
+3. **絵の口の番号・モデルの名前・大きさは、送る前にも、もう一度確かめる**（`paintPicture`・`pictureReady`）。計画のファイルを書き換えて、番号の所に別のホストを入れる事を防ぐ。合わない時は `計画の工程とモデルの版が一致しません。`
+4. `paintPicture` に、待つ時間を渡せる 5 つ目の引数（既定 280,000 ミリ秒）を足した。時間切れを試験するため。
+5. base64 の確かめは、短い 2 つの形に分けた（2,000 万字に、1 つの長い形を当てない）。PNG の確かめに、`IHDR` の印を足した。指示文は、U+2028・U+2029（行の区切り）も断る。
+6. `tests/eve-handoff-ready.test.mjs` の 2 か所に、`picture: null` を足した（`standingRules` の返す物が増えたため。このファイルは、この PR の前の PR #436 で足した物）。
+7. 分かっている残り: 指示文を書く時間と、絵を作る 280 秒は、同じ 1 工程（600 秒）の中。遅い端末では、足りない事がある（[作業票 384](384-eve-picture-on-mac.md) で測る）。本物の `sd-server` が、`/v1/models` に答えるか・`output_format` を受け取るか・頼んだ大きさで返すかは、384 で確かめる。
