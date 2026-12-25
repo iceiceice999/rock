@@ -243,7 +243,7 @@ npm run dev
 ![仕様の年表の全体図](docs/assets/spec-timeline.svg)
 
 <details>
-<summary><b>Eve の仕様</b>　点 102・最新 2026-12-25</summary>
+<summary><b>Eve の仕様</b>　点 103・最新 2026-12-25</summary>
 
 ◐ 2026-12-25 13:38　**広報は X の公式の口で出す。本数と費用の上限はコード**　— 投稿 1 本 0.015 ドル。URL は入れない。公式の口を通さない出し方は作らない。設定は閉じたまま。　（主な分野: 稼ぐ仕組み）<br>
 │<br>
@@ -265,7 +265,7 @@ npm run dev
 │<br>
 ● 2026-12-25　**MacのEveでAgentを設計し、別のLLMに渡す**　— 端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。<br>
 
-[この分野の全部の点（102）](docs/timeline/eve.md)
+[この分野の全部の点（103）](docs/timeline/eve.md)
 
 </details>
 
