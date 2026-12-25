@@ -9,6 +9,7 @@ import { Check, Copy, ExternalLink } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_LINK_BIO_LIMIT, NOAH_LINK_PAGE_DEFAULTS, noahLinkTextLength, parseNoahLinkHandle, type NoahLinkPageOrder, type NoahLinkPageSettings } from '@/lib/noah-link-page';
 import type { NoahLinkStats } from '@/lib/noah-link-page-view';
+import { noahManagementHref } from '@/lib/noah-management-routes';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-link-page-editor.module.css';
 
@@ -181,6 +182,7 @@ export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
       <div className={styles.field}>
         <span className={styles.label}>{t('載せるAgent')}</span>
         <p className={styles.hint}>{t('自分の掲載中のAgentは、初めから載ります。ほかの人のAgentは、Agentの詳細の「自分のページに載せる」から足せます。合わせて12個までです。')}</p>
+        <p className={styles.hint}>{t('自分のAgentが使われた時の受け取りは、今の作者の決まりのままです。')} <a className={styles.inline} href={noahManagementHref('cloud', 'money')}>{t('受け取りの説明を見る')}</a></p>
         {status.pinnedAgents?.length ? <ul className={styles.pinned}>{status.pinnedAgents.map(agent => <li key={agent.packageKey}>
           <span dir="auto">{agent.available ? agent.name : t('掲載が止まったAgent')}{!agent.available && <small>{t('ページには出ません')}</small>}</span>
           <button type="button" className={styles.secondary} disabled={busy !== ''} aria-label={`${t('外す')}: ${agent.available ? agent.name : t('掲載が止まったAgent')}`}
@@ -199,8 +201,15 @@ export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
         {stats.state === 'error' && <p className={styles.error} role="alert">{t('数を読み込めませんでした。')} <button type="button" className={styles.secondary} onClick={() => setStatsAttempt(n => n + 1)}>{t('読み直す')}</button></p>}
         {stats.state === 'ready' && stats.value && <dl className={styles.stats}>
           <div><dt>{t('開いた数')}</dt><dd>{stats.value[period].views}</dd></div>
-          {stats.value[period].items.map(item => <div key={item.key}><dt dir="auto">{item.label}</dt><dd>{item.count}</dd></div>)}
+          {stats.value[period].items.map(item => {
+            const agent = item.key.startsWith('agent:'), used = stats.value?.[period].uses?.[item.key];
+            return <div key={item.key}><dt dir="auto">{item.label}</dt><dd className={styles.steps3}>
+              <span>{t('押した')} {item.count}</span>
+              {agent && <><span aria-hidden="true">→</span><span>{t('使われた')} {used ?? t('準備中')}</span></>}
+            </dd></div>;
+          })}
         </dl>}
+        {stats.state === 'ready' && <p className={styles.hint}>{t('「使われた」は、このページから来た人の最初の依頼が受け付けられた数です。自分で使った分は入りません。')}</p>}
       </div>
     </>}
 
