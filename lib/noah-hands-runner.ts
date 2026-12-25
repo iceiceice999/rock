@@ -172,7 +172,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         const fresh = await store.mandate(owner, agentId);
         const braked = (await store.brakes()).some((b) => brakeScopes.includes(b.scope));
         const raced = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
-        const reason = !fresh || fresh.revokedAt !== null ? 'revoked' : fresh.expiresAt <= deps.now() ? 'expired' : braked ? 'brake' : raced ? 'already' : 'cap';
+        // 門の後に、本人が期限を延ばした・同意し直した時は、委任状の ID が変わる。門で見た委任状は止まっているので、理由は revoked（数の上限ではない）。
+        const reason = !fresh || fresh.revokedAt !== null || fresh.id !== mandate!.id ? 'revoked' : fresh.expiresAt <= deps.now() ? 'expired' : braked ? 'brake' : raced ? 'already' : 'cap';
         const done = await skip(reason, 'skip', raced ?? undefined);
         if (done === 'gone') break;
         continue;

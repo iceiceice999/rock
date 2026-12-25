@@ -13,6 +13,7 @@ import { noahHandRule } from '../lib/noah-hands-rule.ts';
 import { NOAH_HANDS_LIMITS, NOAH_MANDATE_ACK_VERSION, NOAH_MANDATE_TEXT_VERSION, handDesignDigest, handMonthsLater, sha256 } from '../lib/noah-hands.ts';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDeviceApi, createNoahHandDispatchStore, createProposalDispatchExecutor, newHandDeviceKey } from '../lib/noah-hands-dispatch.ts';
 import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
+import { createNoahHandsRunner } from '../lib/noah-hands-runner.ts';
 import { SKY_GIG_OFFERS } from '../lib/sky-gig-offers.ts';
 import { noahSnsCipher } from '../lib/noah-sns-accounts.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
@@ -117,10 +118,12 @@ void test('門: 仕事の種類の外・金額の上限の外は out_of_scope �
   await f.entrust(); await f.agree({ workKinds: ['csv-cleanup'], priceCapYen: 5000 });
   await f.readAll(['coconala_100', 'coconala_101', 'coconala_102']); await f.readAll(['crowdworks_1'], 'crowdworks-jobs');
   await f.round(reply(SEND('coconala_100', { offer: 'slides' }), SEND('coconala_101', { priceYen: 5001 }), SEND('coconala_102', { priceYen: 5000 })));
-  assert.deepEqual(f.sends(), [['coconala_100', 'skip', 'out_of_scope', 'skipped'], ['coconala_101', 'skip', 'out_of_scope', 'skipped'], ['coconala_102', 'run', null, 'sent']]);
-  // 範囲の外の応募は、鍵も取らない。聞かない（進め方が auto）。知らせも待ちも 0。
+  assert.deepEqual(f.sends(), [['coconala_100', 'ask', 'out_of_scope', 'skipped'], ['coconala_101', 'ask', 'out_of_scope', 'skipped'], ['coconala_102', 'run', null, 'sent']]);
+  // 範囲の外の応募は、鍵も取らない。種類か金額だけが外の時は、進め方が auto でも、本人に 1 回だけ知らせる（R-noah-job-fetch-15）。何回続いても、同じ委任状・同じ相手なら増えない。
   assert.deepEqual(f.rows('noah_hand_applications').map((r) => r.posting), ['102']);
-  assert.equal(f.count('noah_standing_messages', "code = 'hands:ask'"), 0);
+  assert.equal(f.count('noah_standing_messages', "code = 'hands:ask'"), 1);
+  await f.round(reply(SEND('coconala_100', { offer: 'slides' }), SEND('coconala_101', { priceYen: 5001 })));
+  assert.equal(f.count('noah_standing_messages', "code = 'hands:ask'"), 1);
   // 初めての売り場でも、範囲の中なら待たない（受入 14）。
   await f.round(reply(handLine('earn.proposal.send', proposal('crowdworks_1', { source: 'crowdworks-jobs' }))));
   assert.deepEqual(f.sends().at(-1), ['crowdworks_1', 'run', null, 'sent']);
@@ -136,6 +139,44 @@ void test('門: 仕事の種類の外・金額の上限の外は out_of_scope �
 void test('範囲の行が無い委任状（表を足す前に同意した物）: 応募は 0 件。読む手は動く。同意し直すと、また動く', async (t) => {
   const f = fixture(t);
   await f.entrust(); await f.agree({ scope: false });
+void test('門: 聞くのは、欠けたのが種類か金額だけの時。手・相手・段の外と、ほかの条件も欠けた時は、auto では聞かない', async (t) => {
+  const f = fixture(t);
+  await f.agree({ workKinds: ['csv-cleanup'], priceCapYen: 5000 });
+  const mandate = await f.handsStore.mandate(OWNER, AGENT), now = f.time();
+  const gate = (over = {}, m = {}) => handGate({
+    now, open: true, bound: true, ownerId: OWNER, hand: 'earn.proposal.send', args: proposal('coconala_100', { priceYen: 5001 }), destination: 'coconala-requests', target: { destination: 'coconala-requests', targetKey: 'coconala_100' }, level: 'none', known: true,
+    design: { hands: ['earn.sources.read', 'earn.proposal.send'], digest: mandate.designDigest }, mandate: { ...mandate, ...m }, rule: 'allowed', brakes: [], previous: null, today: TODAY, offerFloorYen: () => 3000,
+    posting: { decision: 'propose', floorYen: 3000, readAt: now }, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 }, ...over,
+  });
+  assert.deepEqual(gate(), { decision: 'ask', reason: 'out_of_scope' });
+  assert.deepEqual(gate({}, { scope: null }), { decision: 'ask', reason: 'out_of_scope' });
+  assert.deepEqual(gate({}, { hands: ['earn.sources.read'] }), { decision: 'skip', reason: 'out_of_scope' });
+  assert.deepEqual(gate({ known: false }), { decision: 'skip', reason: 'out_of_scope' });
+  assert.deepEqual(gate({ level: 'contact' }), { decision: 'skip', reason: 'out_of_scope' });
+  assert.deepEqual(gate({ brakes: ['all'] }), { decision: 'skip', reason: 'out_of_scope' });
+  assert.deepEqual(gate({ counts: { sendsToday: 30, signupsThisMonth: 0, runsThisRun: 0 } }), { decision: 'skip', reason: 'out_of_scope' });
+});
+
+void test('門の後・鍵を取る前に「期限を延ばす」が入った時: 理由は revoked（数の上限と書かない）。送信も鍵も 0。次の回は、新しい委任状で動く', async (t) => {
+  const f = fixture(t);
+  await f.entrust(); const id = await f.agree({ expiresAt: f.time() + 5 * DAY });
+  await f.readAll(['coconala_100']);
+  const digest = f.rows('noah_mandates')[0].design_digest;
+  const extend = () => f.terms.extend({ ownerId: OWNER, agentId: AGENT, mandateId: id, newId: f.uuid(), textVersion: NOAH_MANDATE_TEXT_VERSION, designDigest: digest, now: f.time() });
+  const run = f.uuid(), sent = [];
+  f.sql.prepare('UPDATE noah_standing_agents SET running_run_id = ?, running_since = ? WHERE owner_id = ? AND agent_id = ?').run(run, f.time(), OWNER, AGENT);
+  const runner = createNoahHandsRunner({
+    open: true, store: { ...f.handsStore, claim: async (...a) => { assert.equal(await extend(), 'extended'); return f.handsStore.claim(...a); } }, now: f.time, uuid: f.uuid, rule: () => 'allowed', destination: () => ({ level: 'none' }),
+    executors: { 'earn.proposal.send': async () => { sent.push(1); return { state: 'sent', summary: '' }; } }, log: () => undefined,
+  });
+  await runner.act({ ownerId: OWNER, agentId: AGENT, runId: run, plan: PLAN_H, uses: [{ hand: 'earn.proposal.send', args: proposal('coconala_100') }] });
+  assert.deepEqual(f.sends(), [['coconala_100', 'skip', 'revoked', 'skipped']]);
+  assert.deepEqual([sent.length, f.count('noah_hand_applications')], [0, 0]);
+  f.sql.prepare('UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL WHERE owner_id = ? AND agent_id = ?').run(OWNER, AGENT);
+  await f.round(reply(SEND('coconala_100')));
+  assert.deepEqual(f.sends().at(-1), ['coconala_100', 'run', null, 'sent']);
+});
+
   assert.equal((await f.handsStore.mandate(OWNER, AGENT)).scope, null);
   await f.readAll(['coconala_100', 'coconala_101']);
   await f.round(reply(handLine('earn.sources.read', { source: 'coconala-requests' }), SEND('coconala_100', { priceYen: 9_000_000 }), SEND('coconala_101')));
