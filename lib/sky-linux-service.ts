@@ -122,6 +122,11 @@ export type LinuxInvoice = {
      * 同時に来た別の呼び出しと、この欄の無い前の頼みは、送り直さずに、結果を聞きに行く（W-noah-port-day-8）。
      */
     transferRequestId?: string;
+    /**
+     * 冪等キーに入れる、頼んだ寄港日の月（'YYYY-MM'）。同じ寄港日の中の頼み直しは同じキー、次の寄港日の頼み直しは新しいキーになる。
+     * この欄の無い前の頼みは、月の入らない前のキーのまま。
+     */
+    transferKeyPeriod?: string;
   }[];
 };
 export type LinuxAllocation = LinuxInvoice['allocations'][number];
@@ -134,6 +139,22 @@ export function linuxTransferMinor(a: Pick<LinuxAllocation, 'payableMinor' | 'ze
   if (!Number.isSafeInteger(a.payableMinor) || !Number.isSafeInteger(zero) || zero < 0 || zero > a.payableMinor)
     throw new LinuxServiceError('作者の精算の額を確かめられません。');
   return a.payableMinor - zero;
+}
+/** 決済の会社が、同じ冪等キーの頼みを同じ 1 つと見る時間（24 時間）。これより古い頼みは、前のキーでは送らない。 */
+export const LINUX_TRANSFER_KEY_LIFE_MS = 24 * 3_600_000;
+/**
+ * 結果の分からない古い送金の頼みを、新しい冪等キーで頼み直してよい時か（W-noah-port-day-8 のお金の条件）。
+ * 頼みの印から 24 時間より後で、頼んだ月と違う月（寄港日は月に 1 回なので、次の寄港日）だけ。
+ * 呼ぶ側は、同じ回の中で、提供元に「無い」と確かめた後にだけ使う。
+ */
+export function linuxTransferRenewable(a: Pick<LinuxAllocation, 'transferRef' | 'transferRequestedAt'>, now: number) {
+  return (
+    !a.transferRef &&
+    a.transferRequestedAt !== null &&
+    a.transferRequestedAt > 0 &&
+    now - a.transferRequestedAt > LINUX_TRANSFER_KEY_LIFE_MS &&
+    linuxPeriod(now) > linuxPeriod(a.transferRequestedAt)
+  );
 }
 export type LinuxWorkspace = {
   schema: 'sky.linux-workspace/1';
@@ -870,8 +891,10 @@ export async function applyLinuxEvent(
         fail('作者送金の取消と一致しません。');
       a.recoveryRequired = false;
     } else {
+      // 新しく頼むのは、入金済みの時だけ。結果の記録は、入金が返金・異議になった後でも受ける
+      // （送った物が帳簿に無いと、取り消せないため。W-noah-port-day-8）。
       if (
-        invoice.state !== 'paid' ||
+        !(invoice.state === 'paid' || (invoice.state === 'reversed' && p.state !== 'requested')) ||
         p.paymentRef !== invoice.paymentRef ||
         a.transferRef ||
         sendMinor <= 0 ||
@@ -880,13 +903,22 @@ export async function applyLinuxEvent(
       )
         fail('入金確認と作者への送金が一致しません。');
       if (p.state === 'requested') {
-        if (!a.transferRequestedAt) {
+        const renew = p.renewOf !== undefined;
+        // 古い頼みの置き換えは、見た印と今の印が同じ時だけ（同時に来た 2 つのうち、1 つだけが通る）。
+        if (
+          renew &&
+          (p.renewOf !== a.transferRequestedAt || !linuxTransferRenewable(a, now))
+        )
+          fail('古い送金の頼みを、まだ置き換えられません。提供元で照合してください。');
+        if (renew || !a.transferRequestedAt) {
           a.transferRequestedAt = now;
           a.transferRequestId = event.id;
+          a.transferKeyPeriod = linuxPeriod(now);
         }
       } else {
         if (!a.transferRequestedAt) fail('作者送金の受付記録がありません。');
         a.transferRef = linuxText(p.transferRef);
+        a.recoveryRequired = invoice.state === 'reversed';
       }
     }
   } else fail('証拠の種類を確認してください。');

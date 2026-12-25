@@ -2,18 +2,27 @@ import {
   linuxServiceStore,
   type LinuxServiceConfig,
 } from './sky-linux-service-store.ts';
-import { linuxStripeBilling, requireLinuxStripeCollectable, LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_TRANSFER_RETRY_AFTER_MS } from './sky-linux-billing.ts';
+import {
+  linuxStripeBilling,
+  requireLinuxStripeCollectable,
+  LINUX_PAYOUT_LAST_CALL_MS,
+  LINUX_PAYOUT_PORT_DAY_TEXT,
+  LINUX_TRANSFER_RETRY_AFTER_MS,
+} from './sky-linux-billing.ts';
 import { createNoahPortDay } from './noah-port-day.ts';
 import { readSkyStripeConfig, SkyPaymentError } from './sky-stripe.ts';
 import { skyCommerceStore } from './sky-commerce-store.ts';
 import {
   LinuxServiceError,
   linuxTransferMinor,
+  linuxTransferRenewable,
   type LinuxInvoice,
   type LinuxEvent,
 } from './sky-linux-service.ts';
 import { verifyStripeSignature } from '../services/sky-billing/src/stripe-signature.ts';
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
+/** 送金の結果を帳簿に書く時の、最大の試行の回数。候補の数。 */
+const RECORD_ATTEMPTS = 5;
 export function linuxPaymentHandler(
   db: Database,
   runtime: Record<string, unknown>,
@@ -67,6 +76,104 @@ export function linuxPaymentHandler(
   async function apply(event: LinuxEvent) {
     return store.event(event);
   }
+  /**
+   * 提供元が答えた送金の結果を、帳簿に書く。別の書き込みと重なって書けなかった時だけ、読み直して書き直す
+   * （同じ出来事の番号なので、2 重には入らない）。書き切れない時は、次の回に、提供元へ聞いて記録する。
+   */
+  async function record(event: LinuxEvent) {
+    for (let left = RECORD_ATTEMPTS - 1; ; left -= 1) {
+      try {
+        return await apply(event);
+      } catch (error) {
+        if (error instanceof LinuxServiceError || left <= 0) throw error;
+      }
+    }
+  }
+  /**
+   * 1 つの請求書の、1 人の作者の精算を進める（W-noah-port-day-8）。順番は、次のとおり。
+   * 1. 前の頼みの結果が分からなければ、提供元へ聞く（読むだけ。寄港日の外でも、入金が返金になった後でも）。
+   * 2. 入金が返金・異議になっていれば、送った物を取り消す（寄港日を待たない）。
+   * 3. 寄港日の中だけ、送金を頼む。読むだけの確かめを通してから、頼みの印を付ける。
+   */
+  async function settleCreator(
+    adapter: ReturnType<typeof billing>,
+    owner: string,
+    id: string,
+    creatorId: string,
+  ) {
+    const read = async () => {
+      const { w, i } = await current(owner, id);
+      const a = i.allocations.find((item) => item.creatorId === creatorId);
+      if (!a) throw new LinuxServiceError('作者の精算が見つかりません。');
+      return { w, i, a };
+    };
+    const account = async () =>
+      (await skyCommerceStore(db).seller(creatorId, config.mode))?.accountId ?? null;
+    let { w, i, a } = await read();
+    if (!['paid', 'reversed'].includes(i.state)) return;
+    // 会社の取り分が 0% の分だけの精算は、この Stripe の道では送らない（W-noah-fees-2 の条件 2）。
+    if (linuxTransferMinor(a) <= 0) return;
+    if (!a.transferRef && a.transferRequestedAt) {
+      const asked = await account();
+      if (!asked)
+        throw new LinuxServiceError('送金を頼んだ作者の受取先の記録がありません。提供元で照合してください。');
+      const found = await adapter.findTransfer(w, i, creatorId, asked);
+      if (found) {
+        await record(found);
+        ({ w, i, a } = await read());
+      }
+    }
+    if (i.state === 'reversed') {
+      if (a.recoveryRequired) await record(await adapter.reverse(w, i, creatorId));
+      return;
+    }
+    if (i.state !== 'paid' || a.transferRef) return;
+    // ここから先は、新しくお金を出す道。寄港日の外では、送らない。頼みの印も付けない。
+    if ((await payoutGuard(Date.now())) !== null) return;
+    const accountId = await account();
+    if (!accountId) return;
+    const renew = linuxTransferRenewable(a, Date.now());
+    if (a.transferRequestedAt && !renew) {
+      // 提供元に無い事は、上で確かめた。前の頼みがまだ動いている事があるので、決めた時間が過ぎるまでは待つ。
+      if (Date.now() - a.transferRequestedAt < LINUX_TRANSFER_RETRY_AFTER_MS) return;
+      // 同じ寄港日の中の頼み直しは、同じ冪等キー（最初の頼みから 20 時間まで。transfer の中で確かめる）。
+      await record(await adapter.transfer(w, i, creatorId, accountId));
+      return;
+    }
+    // 新しい頼み。読むだけの確かめ（寄港日の残り時間・入金の状態・受取口座）を、印より先に通す。
+    if ((await payoutGuard(Date.now() + LINUX_PAYOUT_LAST_CALL_MS)) !== null) return;
+    await adapter.checkTransfer(i, creatorId, accountId);
+    const reserved: LinuxEvent = {
+      schema: 'sky.linux-event/1',
+      id: crypto.randomUUID(),
+      workspaceId: w.id,
+      kind: 'transfer',
+      issuedAt: Date.now(),
+      payload: {
+        state: 'requested',
+        invoiceId: i.id,
+        creatorId,
+        amountMinor: linuxTransferMinor(a),
+        currency: 'USD',
+        paymentRef: i.paymentRef,
+        // 前の寄港日の頼みが、提供元に無いと確かめた時だけ、印を新しくする（冪等キーも、この寄港日の物になる）。
+        ...(renew ? { renewOf: a.transferRequestedAt } : {}),
+      },
+    };
+    const before = a.transferRequestedAt;
+    let refused: unknown = null;
+    try {
+      await apply(reserved);
+    } catch (error) {
+      refused = error;
+    }
+    ({ w, i, a } = await read());
+    // 印を付けられず、ほかの呼び出しの印も無い時は、送らずに理由を返す。
+    if (refused && a.transferRequestedAt === before) throw refused;
+    // 同時に来た別の呼び出しが、先に頼みの印を付けていた時は、送らない（送るのは、印を付けた 1 つだけ）。
+    if (i.state !== 'paid' || a.transferRef || a.transferRequestId !== reserved.id) return;
+    await record(await adapter.sendTransfer(w, i, creatorId, accountId));
+  }
   async function reconcile(owner: string, id: string, payouts: boolean) {
     let { w, i } = await current(owner, id);
     const adapter = billing(owner),
@@ -76,70 +183,16 @@ export function linuxPaymentHandler(
       ({ w, i } = await current(owner, id));
     }
     if (!payouts) return { workspace: w, invoice: i };
-    // 寄港日の中か。この 1 回の照合の中で、1 回だけ確かめる。
-    let payoutOpen: boolean | undefined;
-    for (const allocation of i.allocations) {
-      if (i.state === 'reversed' && allocation.recoveryRequired) {
-        await apply(await adapter.reverse(w, i, allocation.creatorId));
-        continue;
+    // 1 人の作者で止まっても、同じ請求書の、ほかの作者へ進む。止まった理由は、全員を回した後に返す。
+    const failures: unknown[] = [];
+    for (const { creatorId } of i.allocations) {
+      try {
+        await settleCreator(adapter, owner, id, creatorId);
+      } catch (error) {
+        failures.push(error);
       }
-      if (
-        i.state !== 'paid' ||
-        allocation.transferRef ||
-        !allocation.payableMinor
-      )
-        continue;
-      // 会社の取り分が 0% の分だけの精算は、この Stripe の道では送らない（W-noah-fees-2 の条件 2）。
-      if (linuxTransferMinor(allocation) <= 0) continue;
-      // 寄港日の外では、送らない。頼みの印も付けない（次の寄港日に、最初から頼む）。
-      payoutOpen ??= (await payoutGuard(Date.now())) === null;
-      if (!payoutOpen) continue;
-      const seller = await skyCommerceStore(db).seller(
-        allocation.creatorId,
-        config.mode,
-      );
-      if (!seller?.accountId) continue;
-      if (allocation.transferRequestedAt) {
-        // 前の頼みの結果が分からない。送り直さずに、先に、提供元へ結果を聞きに行く。
-        const found = await adapter.findTransfer(w, i, allocation.creatorId, seller.accountId);
-        if (found) {
-          await apply(found);
-          ({ w, i } = await current(owner, id));
-          continue;
-        }
-        // 提供元に無い。前の頼みがまだ動いている事があるので、決めた時間が過ぎるまでは待つ。
-        if (Date.now() - allocation.transferRequestedAt < LINUX_TRANSFER_RETRY_AFTER_MS) continue;
-        // 無い事を確かめた後だけ、同じ冪等キーで、もう一度頼む（最初の頼みから 20 時間まで。transfer の中で確かめる）。
-        await apply(
-          await adapter.transfer(w, i, allocation.creatorId, seller.accountId),
-        );
-        ({ w, i } = await current(owner, id));
-        continue;
-      }
-      const reserved: LinuxEvent = {
-        schema: 'sky.linux-event/1',
-        id: crypto.randomUUID(),
-        workspaceId: w.id,
-        kind: 'transfer',
-        issuedAt: Date.now(),
-        payload: {
-          state: 'requested',
-          invoiceId: i.id,
-          creatorId: allocation.creatorId,
-          amountMinor: linuxTransferMinor(allocation),
-          currency: 'USD',
-          paymentRef: i.paymentRef,
-        },
-      };
-      await apply(reserved);
-      ({ w, i } = await current(owner, id));
-      // 同時に来た別の呼び出しが、先に頼みの印を付けていた時は、送らない（送るのは、印を付けた 1 つだけ）。
-      if (i.allocations.find((a) => a.creatorId === allocation.creatorId)?.transferRequestId !== reserved.id) continue;
-      await apply(
-        await adapter.transfer(w, i, allocation.creatorId, seller.accountId),
-      );
-      ({ w, i } = await current(owner, id));
     }
+    if (failures.length) throw failures[0];
     return current(owner, id);
   }
   return {

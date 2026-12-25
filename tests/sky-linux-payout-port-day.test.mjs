@@ -9,9 +9,9 @@ import test from 'node:test';
 
 import { applySourceSandboxSchema } from '../scripts/sky-monthly-sandbox-db.mjs';
 import { sha256Hex } from '../lib/rockstar-entitlement-claim.ts';
-import { LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_TRANSFER_RETRY_AFTER_MS, linuxStripeBilling } from '../lib/sky-linux-billing.ts';
+import { LINUX_PAYOUT_LAST_CALL_MS, LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_TRANSFER_RETRY_AFTER_MS, linuxStripeBilling } from '../lib/sky-linux-billing.ts';
 import { linuxPaymentHandler } from '../lib/sky-linux-payment-handler.ts';
-import { createLinuxWorkspace } from '../lib/sky-linux-service.ts';
+import { createLinuxWorkspace, linuxTransferRenewable } from '../lib/sky-linux-service.ts';
 
 const SEED = '0123456789abcdef'.repeat(4);
 const terms = { schema: 'sky.linux-terms/1', version: 'fixture-only', currency: 'USD', baseMinor: 1600, cpuUnitMs: 1000, cpuUnitMinor: 1,
@@ -44,6 +44,7 @@ async function fixture(t, { portDay = 'inside', allocations, state = 'paid', run
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   applySourceSandboxSchema(sqlite);
+  const hooks = { afterBatch: null };
   const db = {
     sqlite,
     prepare: (sql) => new Statement(sqlite, sql),
@@ -52,6 +53,7 @@ async function fixture(t, { portDay = 'inside', allocations, state = 'paid', run
       try {
         const results = statements.map((statement) => statement.run());
         sqlite.exec('COMMIT');
+        hooks.afterBatch?.();
         return Promise.resolve(results);
       } catch (error) {
         sqlite.exec('ROLLBACK');
@@ -76,8 +78,9 @@ async function fixture(t, { portDay = 'inside', allocations, state = 'paid', run
   // にせの決済の会社。送金は、冪等キーごとに 1 つだけ作る。
   const calls = [];
   const transfers = [];
+  const reversals = [];
   const byKey = new Map();
-  const behavior = { transfer: 'ok', list: 'ok' };
+  const behavior = { transfer: 'ok', list: 'ok', account: {} };
   const charge = { id: 'ch_Fixture', payment_intent: 'pi_Fixture', amount: AMOUNT, paid: true, currency: 'usd', livemode: false,
     amount_refunded: state === 'reversed' ? AMOUNT : 0, refunded: state === 'reversed', disputed: false };
   const fetcher = async (input, init) => {
@@ -96,7 +99,7 @@ async function fixture(t, { portDay = 'inside', allocations, state = 'paid', run
       return Response.json({ id: 'pi_Fixture', customer: 'cus_Fixture', status: 'succeeded', amount_received: AMOUNT, currency: 'usd', livemode: false, latest_charge: charge });
     if (init.method === 'GET' && url.pathname === '/v1/charges/ch_Fixture') return Response.json(charge);
     if (init.method === 'GET' && /^\/v2\/core\/accounts\/acct_[A-Za-z0-9]+$/u.test(url.pathname))
-      return Response.json({ id: url.pathname.split('/').at(-1), configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: 'active' } } } } } });
+      return Response.json({ id: url.pathname.split('/').at(-1), configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: behavior.account[url.pathname.split('/').at(-1)] ?? 'active' } } } } } });
     if (init.method === 'POST' && url.pathname === '/v1/transfers') {
       const key = headers.get('idempotency-key');
       assert.match(key ?? '', /^sky-linux-transfer:[a-f0-9]{64}$/u);
@@ -116,8 +119,11 @@ async function fixture(t, { portDay = 'inside', allocations, state = 'paid', run
       if (behavior.list === 'down') throw new Error('provider unavailable');
       return Response.json({ object: 'list', has_more: false, data: transfers.filter((item) => item.transfer_group === url.searchParams.get('transfer_group')) });
     }
-    if (init.method === 'POST' && /^\/v1\/transfers\/tr_[A-Za-z0-9]+\/reversals$/u.test(url.pathname))
-      return Response.json({ amount: Number(parameters.get('amount')), currency: 'usd', transfer: url.pathname.split('/')[3] });
+    if (init.method === 'POST' && /^\/v1\/transfers\/tr_[A-Za-z0-9]+\/reversals$/u.test(url.pathname)) {
+      const reversal = { amount: Number(parameters.get('amount')), currency: 'usd', transfer: url.pathname.split('/')[3] };
+      reversals.push(reversal);
+      return Response.json(reversal);
+    }
     throw new Error(`Unexpected provider request: ${init.method} ${url.pathname}`);
   };
   const handler = linuxPaymentHandler(db, { ...runtimeBase, NOAH_PORT_DAY_SEED: SEED, ...runtime }, fetcher);
@@ -126,12 +132,12 @@ async function fixture(t, { portDay = 'inside', allocations, state = 'paid', run
   const allocation = (creator = 'creator') => doc().invoices[0].allocations.find((a) => a.creatorId === creator);
   const posts = () => calls.filter((call) => call.method === 'POST' && call.path === '/v1/transfers');
   const lookups = () => calls.filter((call) => call.method === 'GET' && call.path === '/v1/transfers');
-  const webhook = (type) => {
-    const raw = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, type, livemode: false, data: { object: { id: 'in_Fixture' } } });
+  const webhook = (type, object = { id: 'in_Fixture' }) => {
+    const raw = JSON.stringify({ id: `evt_${crypto.randomUUID()}`, type, livemode: false, data: { object } });
     const timestamp = Math.floor(Date.now() / 1000);
     return handler.webhook(raw, `t=${String(timestamp)},v1=${createHmac('sha256', runtimeBase.SKY_STRIPE_WEBHOOK_SECRET).update(`${String(timestamp)}.${raw}`).digest('hex')}`);
   };
-  return { db, sqlite, handler, invoiceId, calls, transfers, behavior, doc, edit, allocation, posts, lookups, webhook, w };
+  return { db, sqlite, hooks, handler, invoiceId, calls, transfers, reversals, charge, behavior, doc, edit, allocation, posts, lookups, webhook, w };
 }
 
 void test('port-day-8: outside the port day no transfer leaves through this path, and no request mark is left behind', async (t) => {
@@ -327,4 +333,181 @@ void test('port-day-8: with the billing gate closed, the entry answers exactly a
   const untouched = { prepare() { throw new Error('閉じている時は、DB を読まない'); }, batch() { throw new Error('閉じている時は、DB を読まない'); } };
   for (const runtime of [{}, { ...runtimeBase, SKY_LINUX_BILLING_ENABLED: 'false', NOAH_PORT_DAY_SEED: SEED }, { NOAH_PORT_DAY_SEED: SEED }])
     assert.throws(() => linuxPaymentHandler(untouched, runtime), (error) => error.message === '月次決済はまだ準備中です。' && error.status === 503);
+});
+
+// ---- 見直しで見つかった、返事の無い送金・残る印・1 人の失敗（W-noah-port-day-8 のお金の条件）----
+
+const twoCreators = () => [
+  { creatorId: 'creator', grossMinor: 100, commissionMinor: 10, payableMinor: 90, transferRef: null, transferRequestedAt: null, recoveryRequired: false },
+  { creatorId: 'second', grossMinor: 50, commissionMinor: 5, payableMinor: 45, transferRef: null, transferRequestedAt: null, recoveryRequired: false },
+];
+const sentTo = (f, creator) => f.transfers.filter((item) => item.metadata.creator_id === creator);
+/** 前の寄港日に付いた印にする（32 日前。必ず前の月より前になる）。 */
+const markLastPortDay = (f, creators = ['creator']) => f.edit((w) => {
+  const at = Date.now() - 32 * 86_400_000;
+  for (const a of w.invoices[0].allocations) if (creators.includes(a.creatorId) && a.transferRequestedAt) {
+    a.transferRequestedAt = at;
+    if (a.transferKeyPeriod) a.transferKeyPeriod = new Date(at).toISOString().slice(0, 7);
+  }
+});
+
+void test('port-day-8: a transfer whose answer was lost is asked for outside the port day too, and recorded without sending', async (t) => {
+  const f = await fixture(t);
+  f.behavior.transfer = 'lost-after';
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true));
+  f.behavior.transfer = 'ok';
+  portDayRow(f.sqlite, 'outside');
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.equal(f.lookups().length, 1);
+  assert.equal(f.allocation().transferRef, 'tr_1');
+  assert.equal(f.allocation().recoveryRequired, false);
+  assert.equal(f.posts().length, 1, '寄港日の外では、新しく頼まない');
+  // 記録した後の返金は、寄港日を待たずに、送った額だけを 1 回取り消す。
+  Object.assign(f.charge, { refunded: true, amount_refunded: AMOUNT });
+  await f.webhook('charge.refunded', { id: 'ch_Fixture' });
+  await f.webhook('charge.refunded', { id: 'ch_Fixture' });
+  assert.deepEqual(f.reversals, [{ amount: 90, currency: 'usd', transfer: 'tr_1' }]);
+  assert.equal(f.allocation().recoveryRequired, false);
+});
+
+void test('port-day-8: when the payment is refunded before the lost answer was found, the transfer is found, recorded and taken back', async (t) => {
+  const f = await fixture(t);
+  f.behavior.transfer = 'lost-after';
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true));
+  f.behavior.transfer = 'ok';
+  portDayRow(f.sqlite, 'outside');
+  Object.assign(f.charge, { refunded: true, amount_refunded: AMOUNT });
+  // 提供元へ聞けない間は、取り消しも、新しい送金も出さない。
+  f.behavior.list = 'down';
+  await assert.rejects(f.webhook('charge.refunded', { id: 'ch_Fixture' }));
+  assert.equal(f.doc().invoices[0].state, 'reversed');
+  assert.equal(f.reversals.length, 0);
+  f.behavior.list = 'ok';
+  await f.webhook('charge.refunded', { id: 'ch_Fixture' });
+  assert.deepEqual(f.reversals, [{ amount: 90, currency: 'usd', transfer: 'tr_1' }]);
+  assert.deepEqual([f.allocation().transferRef, f.allocation().recoveryRequired], ['tr_1', false]);
+  // 次の寄港日に流しても、もう一度送る事も、もう一度取り消す事も無い。
+  portDayRow(f.sqlite, 'inside');
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.deepEqual([f.posts().length, f.transfers.length, f.reversals.length], [1, 1, 1]);
+  // 提供元に何も無い時は、返金の後に、送金も取り消しも出さない。
+  const none = await fixture(t);
+  none.behavior.transfer = 'lost-before';
+  await assert.rejects(none.handler.reconcile('buyer', none.invoiceId, true));
+  none.behavior.transfer = 'ok';
+  Object.assign(none.charge, { refunded: true, amount_refunded: AMOUNT });
+  await none.webhook('charge.refunded', { id: 'ch_Fixture' });
+  markLastPortDay(none);
+  await none.handler.reconcile('buyer', none.invoiceId, true);
+  assert.deepEqual([none.posts().length, none.transfers.length, none.reversals.length], [1, 0, 0]);
+});
+
+void test('port-day-8: a creator whose account is not active gets no request mark and does not stop the next creator; once fixed, the creator is paid once', async (t) => {
+  const f = await fixture(t, { allocations: twoCreators() });
+  f.behavior.account.acct_creator = 'inactive';
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true), /受取能力が有効ではありません/u);
+  assert.equal(f.allocation('creator').transferRequestedAt, null);
+  assert.deepEqual([sentTo(f, 'creator').length, sentTo(f, 'second').length], [0, 1]);
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true), /受取能力が有効ではありません/u);
+  assert.deepEqual([sentTo(f, 'creator').length, sentTo(f, 'second').length], [0, 1]);
+  f.behavior.account.acct_creator = 'active';
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.deepEqual([sentTo(f, 'creator').map((item) => item.amount), sentTo(f, 'second').map((item) => item.amount)], [[90], [45]]);
+  // 入金が返金になっていた時も、印は付かない。
+  const refunded = await fixture(t);
+  Object.assign(refunded.charge, { disputed: true });
+  await refunded.handler.reconcile('buyer', refunded.invoiceId, true);
+  assert.deepEqual([refunded.allocation().transferRequestedAt, refunded.posts().length], [null, 0]);
+});
+
+void test('port-day-8: when the port day closes right after the mark, nothing is sent; on the next port day a new key is used once, also with four requests at once', async (t) => {
+  const f = await fixture(t, { allocations: twoCreators() });
+  let batches = 0;
+  f.hooks.afterBatch = () => { batches += 1; if (batches === 1) portDayRow(f.sqlite, 'outside'); };
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true), (error) => error.status === 409 && error.message.startsWith(LINUX_PAYOUT_PORT_DAY_TEXT));
+  f.hooks.afterBatch = null;
+  assert.equal(f.posts().length, 0, '頼む直前にも寄港日を確かめる。外では送らない');
+  assert.ok(f.allocation('creator').transferRequestedAt > 0);
+  assert.equal(f.allocation('second').transferRequestedAt, null);
+  // 寄港日の外では、古い印も、そのまま（聞くだけ）。
+  markLastPortDay(f);
+  const old = f.allocation('creator');
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.deepEqual(f.allocation('creator'), old);
+  // 次の寄港日。
+  portDayRow(f.sqlite, 'inside');
+  await Promise.allSettled([1, 2, 3, 4].map(() => f.handler.reconcile('buyer', f.invoiceId, true)));
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.deepEqual([sentTo(f, 'creator').map((item) => item.amount), sentTo(f, 'second').map((item) => item.amount)], [[90], [45]]);
+  assert.equal(f.allocation('creator').transferKeyPeriod, new Date().toISOString().slice(0, 7));
+  assert.equal(new Set(f.posts().filter((call) => call.parameters.get('metadata[creator_id]') === 'creator').map((call) => call.key)).size, 1);
+});
+
+void test('port-day-8: the key changes only for the next port day, after the provider says there is no transfer; an existing transfer is only recorded', async (t) => {
+  const f = await fixture(t);
+  // 2 つの月の 10 日から、それぞれ 48 時間の寄港日。
+  const today = new Date();
+  const opens = [0, 1].map((step) => Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + step, 10));
+  for (const at of opens)
+    f.sqlite.prepare('INSERT OR REPLACE INTO noah_port_days (month, day, announced_at) VALUES (?, 10, 1)').run(new Date(at).toISOString().slice(0, 7));
+  let clock = opens[0] + 3_600_000;
+  const time = t.mock.method(Date, 'now', () => clock);
+  f.behavior.transfer = 'lost-before';
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true));
+  // 24 時間を過ぎても、同じ寄港日の中では、新しいキーを作らず、人の照合に回す。
+  clock = opens[0] + 30 * 3_600_000;
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true), /結果不明の古い送金/u);
+  assert.equal(f.posts().length, 1);
+  clock = opens[1] + 3_600_000;
+  // 聞けない時は、頼まない。
+  f.behavior.list = 'down';
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true));
+  assert.equal(f.posts().length, 1);
+  f.behavior.list = 'ok';
+  // 新しいキーの頼みも届かなかった時、同じ寄港日の中の頼み直しは、同じ新しいキー。
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true));
+  f.behavior.transfer = 'ok';
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.equal(f.posts().length, 2, '10 分（候補）が過ぎるまでは、待つ');
+  clock += LINUX_TRANSFER_RETRY_AFTER_MS + 1_000;
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  const keys = f.posts().map((call) => call.key);
+  assert.equal(keys.length, 3);
+  assert.notEqual(keys[0], keys[1]);
+  assert.equal(keys[1], keys[2]);
+  assert.equal(f.transfers.length, 1);
+  time.mock.restore();
+  // 提供元に「ある」時は、次の寄港日でも、記録するだけ。
+  const found = await fixture(t);
+  found.behavior.transfer = 'lost-after';
+  await assert.rejects(found.handler.reconcile('buyer', found.invoiceId, true));
+  found.behavior.transfer = 'ok';
+  markLastPortDay(found);
+  await found.handler.reconcile('buyer', found.invoiceId, true);
+  assert.deepEqual([found.posts().length, found.transfers.length, found.allocation().transferRef], [1, 1, 'tr_1']);
+});
+
+void test('port-day-8: with little time left on the port day no new mark is made, and the renewal rule needs both 24 hours and another month', async (t) => {
+  const f = await fixture(t);
+  // 今月 10 日から 48 時間の寄港日。終わりの少し前の時刻で流す。
+  const today = new Date();
+  const closesAt = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 12);
+  f.sqlite.prepare('INSERT OR REPLACE INTO noah_port_days (month, day, announced_at) VALUES (?, 10, 1)').run(today.toISOString().slice(0, 7));
+  let clock = closesAt - LINUX_PAYOUT_LAST_CALL_MS + 1;
+  t.mock.method(Date, 'now', () => clock);
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.deepEqual([f.allocation().transferRequestedAt, f.posts().length], [null, 0]);
+  clock = closesAt - LINUX_PAYOUT_LAST_CALL_MS - 60_000;
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.equal(f.allocation().transferRef, 'tr_1');
+  const day = 86_400_000;
+  const at = Date.UTC(2026, 10, 24);
+  const mark = (transferRequestedAt, transferRef = null) => ({ transferRequestedAt, transferRef });
+  assert.equal(linuxTransferRenewable(mark(at), at + 47 * 3_600_000), false, '同じ寄港日の中');
+  assert.equal(linuxTransferRenewable(mark(Date.UTC(2026, 10, 30, 12)), Date.UTC(2026, 11, 1, 11)), false, '24 時間より前');
+  assert.equal(linuxTransferRenewable(mark(at), at + 12 * day), true);
+  assert.equal(linuxTransferRenewable(mark(at, 'tr_1'), at + 12 * day), false);
+  assert.equal(linuxTransferRenewable(mark(null), at), false);
+  assert.equal(linuxTransferRenewable(mark(at + 40 * day), at), false);
 });
