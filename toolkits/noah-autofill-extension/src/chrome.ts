@@ -8,7 +8,7 @@ type StorageArea = {
   remove(keys: string | string[]): Promise<void>;
 };
 /** ブラウザが付ける送り主。url と frameId はブラウザが決めるので、ページは偽れない。 */
-export type MessageSender = { tab?: { id?: number }; url?: string; id?: string; frameId?: number };
+export type MessageSender = { documentId?: string; tab?: { id?: number }; url?: string; id?: string; frameId?: number };
 /** 右クリックの項目が押された時に、ブラウザが渡す物のうち、ここで使う所。 */
 export type ContextMenuInfo = { menuItemId: string | number; selectionText?: string };
 type ChromeApi = {
@@ -38,6 +38,9 @@ type ChromeApi = {
   tabs: {
     query(query: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<{ id?: number; url?: string; title?: string }[]>;
     create(details: { url: string; active: boolean }): Promise<{ id?: number }>;
+    update(tabId: number, details: { url: string; active: boolean }): Promise<unknown>;
+    onUpdated?: { addListener(listener: (tabId: number, change: { url?: string }) => void): void };
+    onRemoved?: { addListener(listener: (tabId: number) => void): void };
     remove(tabId: number): Promise<void>;
     get(tabId: number): Promise<{ id?: number; url?: string; title?: string }>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;

@@ -12,12 +12,16 @@ import { EVE_EARN_UNKNOWN, eveEarnPlan, type EveEarnFacts, type EveEarnPlan } fr
 import { revenueSkills } from './eve-revenue-cloud.ts';
 import { hasCurrentProfileConsent, type NoahProfile, type ProfileField } from './noah-profile-contract.ts';
 import { ownerScopeFor } from './owner-intent.ts';
+import { earnButtonOpen, earnSheet, earnState, type EarnSheet } from './eve-earn-button.ts';
+import { NOAH_VENUES } from './noah-hands.ts';
 
 /** 本人の運転の記録（次の組 W-eve-earn-phrase-3 が作る）。画面は、これが動いている時だけ「探しています」を出す。 */
 export type EveEarnRun = { state: 'running' | 'stopped'; updatedAt: number };
-export type EveEarnView = { open: false } | { open: true; plan: EveEarnPlan; run: EveEarnRun | null };
+export type EveEarnView = { open: false } | { open: true; plan: EveEarnPlan; run: EveEarnRun | null; sheetAvailable?: true };
+export type EveEarnSheetView = { open: true; sheet: EarnSheet; state: 'setup' };
 export type EveEarnDependencies = {
   setting: string | undefined;
+  buttonSetting?: string;
   /** 本人。サインインしていない時は、Error('UNAUTHORIZED')。 */
   authenticate(request: Request): Promise<string>;
   operator: (owner: string) => Promise<boolean>;
@@ -52,7 +56,7 @@ export function eveEarnFacts(profile: NoahProfile | null, accounts: readonly str
   return { reuse: stored ? 'stopped' : 'ok', has: { email: false, phone: false, address: false, bank: false, identity: false }, roles: [], accounts: [] };
 }
 
-const json = (body: EveEarnView | { error: string }, status = 200) => Response.json(body, {
+const json = (body: EveEarnView | EveEarnSheetView | { error: string }, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' },
 });
 
@@ -60,16 +64,27 @@ export function createEveEarnApi(deps: EveEarnDependencies) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'GET') return json({ error: '対応しない操作です。' }, 405);
     try {
-      if (!deps.setting?.trim()) return json({ open: false });
+      const params = new URL(request.url).searchParams;
+      const sheetRequested = params.get('action') === 'sheet';
+      if (sheetRequested ? !deps.buttonSetting?.trim() : !deps.setting?.trim()) return json({ open: false });
       let owner: string | null = null;
       try { owner = await deps.authenticate(request); }
       catch (error) { if (!(error instanceof Error && error.message === 'UNAUTHORIZED')) throw error; }
+      if (sheetRequested) {
+        const state = earnState(await earnButtonOpen(deps.buttonSetting, owner, deps.operator));
+        if (state.kind !== 'setup' || !owner) return json({ open: false });
+        const [profile, accounts] = await Promise.all([deps.profile(owner), deps.accounts(owner)]);
+        const facts = eveEarnFacts(profile, accounts, deps.now());
+        const plan = eveEarnPlan(facts, params.get('pick'));
+        return json({ open: true, state: state.kind, sheet: await earnSheet(facts, plan, NOAH_VENUES['upwork-jobs']) });
+      }
       if (!await eveEarnOpen(deps.setting, owner, deps.operator)) return json({ open: false });
       const [profile, accounts, run] = owner
         ? await Promise.all([deps.profile(owner), deps.accounts(owner), deps.run?.(owner) ?? null])
         : [null, [], null];
-      const plan = eveEarnPlan(owner ? eveEarnFacts(profile, accounts, deps.now()) : EVE_EARN_UNKNOWN, new URL(request.url).searchParams.get('pick'));
-      return json({ open: true, plan, run: run && { state: run.state, updatedAt: run.updatedAt } });
+      const plan = eveEarnPlan(owner ? eveEarnFacts(profile, accounts, deps.now()) : EVE_EARN_UNKNOWN, params.get('pick'));
+      return json({ open: true, plan, run: run && { state: run.state, updatedAt: run.updatedAt },
+        ...(await earnButtonOpen(deps.buttonSetting, owner, deps.operator) ? { sheetAvailable: true as const } : {}) });
     } catch {
       // 読めなかった時に「登録情報が無い」とは言わない。画面は、今までの棚の検索のまま動く。
       return json({ error: '登録情報を読めませんでした。' }, 503);

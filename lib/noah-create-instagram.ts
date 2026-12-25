@@ -159,7 +159,8 @@ export function noahCreateInstagramPorts(deps: NoahCreateInstagramDeps) {
     const window = instagramAdapter.canSend(action, event, now());
     if (!window.ok) return { ok: false, kind: 'rejected', code: window.reason };
     if (!await stillAllowed()) return { ok: false, kind: 'rejected', code: 'stopped' };
-    const gate = noahSnsGate(deps.fetch, deps.trust, { ownerId, eventId: event.eventKey, version: await sha256Hex(text), actions: [action], label: 'Instagram' });
+    // DM の番号は長く、任せ方の鍵に入らない事があるので、指紋にする。
+    const gate = noahSnsGate(deps.fetch, deps.trust, { ownerId, eventId: await sha256Hex(event.eventKey), version: await sha256Hex(text), actions: [action], label: 'Instagram' });
     try {
       const sent = await instagramAdapter.send({ action, account, event, text }, gate.deps);
       if (sent.ok) return sent;

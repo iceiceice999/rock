@@ -51,11 +51,12 @@ async function world(t, { births = true, parents = true, combinations = [], open
   if (parents) f.sql.exec(read('0085_noah_agent_parents.sql'));
   if (births) f.sql.exec(BIRTHS);
   f.sql.exec(PERMISSIONS);
+  if (!have('sky_tool_package_reviews')) f.sql.exec(TABLE('sky_tool_package_reviews'));
   const store = () => createNoahGeneStore({ db: f.db, now: f.time, combinations: () => combinations });
   const touched = [];
   const api = createNoahGeneApi({ open,
     authenticate: async (request) => { touched.push('auth'); const owner = request.headers.get('test-owner'); if (!owner) throw Error('UNAUTHORIZED'); return owner; },
-    parents: () => { touched.push('parents'); return createNoahGeneParents({ db: f.db, combinations: () => combinations }); },
+    parents: () => { touched.push('parents'); return createNoahGeneParents({ db: f.db, now: f.time, combinations: () => combinations }); },
     store: () => { touched.push('store'); return store(); } });
   const get = async (query, owner = 'alice') => {
     const response = await api(new Request(`${ORIGIN}/api/noah/gene?${new URLSearchParams(query)}`, { headers: owner ? { 'test-owner': owner } : {} }));
@@ -68,12 +69,16 @@ async function world(t, { births = true, parents = true, combinations = [], open
   };
   const give = (parents_, birthId = randomUUID(), options) => post({ birthId, parents: parents_, confirm: true }, options);
   const tool = (id, license, change = {}) => {
-    const { user = 'bob', status = 'published_declared', version = '1.0.0', at = 1, name = `道具 ${id}`, allowed = true } = change;
+    const { user = 'bob', status = 'verified', version = '1.0.0', at = 1, name = `道具 ${id}`, allowed = true } = change;
     f.sql.prepare('INSERT INTO sky_tool_packages VALUES (?,?,?,?,?,?,?,?,?,?)').run(`${id}@${version}`, id, version, user, JSON.stringify({ id, version, name, summary: `秘伝の説明 ${id}`,
       source: { kind: 'inline_code', license }, llm: { purpose: `秘伝の手順 ${id}` }, verification: { successCondition: `秘伝の合格 ${id}` } }), 'a'.repeat(64), status, at, at, status === 'submitted' ? null : at);
+    if (status === 'verified') reviewed(`${id}@${version}`, change.expires);
     if (allowed) f.sql.prepare('INSERT OR IGNORE INTO noah_gene_permissions VALUES (?,?,1,1,1)').run(id, user);
     return id;
   };
+  // 審査を通った物には、審査の記録も入れる（ほかの人の物は、記録が期限内の時だけ見える）。
+  const reviewed = (key, expires = null) => f.sql.prepare(`INSERT INTO sky_tool_package_reviews (id, package_key, manifest_sha256, reviewer_id, decision, checks_json, evidence_json, notes, reviewed_at, expires_at)
+    SELECT ?, package_key, manifest_sha256, 'x', 'verified', '{}', '{}', '', 1, ? FROM sky_tool_packages WHERE package_key=?`).run(randomUUID(), expires, key);
   const permit = (id, allowed, owner = 'bob') => noahGenePermissions(f.db, f.time).set(owner, id, allowed);
   for (const i of [1, 2, 3]) tool(P(i), 'GPL-3.0', { name: `Agent ${i}` });
   const personal = async (owner, name) => {
@@ -83,7 +88,7 @@ async function world(t, { births = true, parents = true, combinations = [], open
     return noahGenePersonalKey(id);
   };
   const rows = (table) => f.sql.prepare(`SELECT * FROM ${table}`).all().map((row) => ({ ...row }));
-  return { ...f, get, post, give, tool, permit, personal, rows, store, touched };
+  return { ...f, get, post, give, tool, reviewed, permit, personal, rows, store, touched };
 }
 
 /** 文字の順に並べる（並べ方を決めて、結果がいつも同じになるようにする）。 */
@@ -503,6 +508,8 @@ void test('a birth counts only for the person who gave it, and an unpublished ve
   // ほかの人が、番号を自分の包みに書いても、子孫にならない。
   await (await w.save('bob', noahGeneManifestId(birthId)))();
   await w.permit(noahGeneManifestId(birthId), true);
+  w.sql.prepare("UPDATE sky_tool_packages SET status='verified' WHERE tool_id=?").run(noahGeneManifestId(birthId));
+  w.reviewed(`${noahGeneManifestId(birthId)}@1.0.0`);
   assert.equal((await w.give([noahGeneManifestId(birthId), P(1)])).status, 201);
   // alice の公開した Agent に、生んだ設計を新しい版として出した（公開の前）。alice だけが断られる。
   w.tool('test.mine', 'MIT', { user: 'alice' });
@@ -547,7 +554,7 @@ void test('Agent detail shows both recorded parents; a private one has no name o
 
   // 本人だけの Agent・審査の前の包み・一覧から外れた Agent は、名前も番号も出ない。審査を通った包みは、掲載ページへ。
   const secret = await w.personal('maker-internal-id', '秘密係');
-  w.tool('waiting.tool', 'MIT');
+  w.tool('waiting.tool', 'MIT', { status: 'published_declared' });
   const verified = w.tool('verified.tool', 'MIT', { status: 'verified' });
   w.sql.prepare("INSERT INTO sky_tool_package_reviews (id, package_key, manifest_sha256, reviewer_id, decision, checks_json, evidence_json, notes, reviewed_at) VALUES ('r', 'verified.tool@1.0.0', ?, 'x', 'verified', '{}', '{}', '', 1)").run('a'.repeat(64));
   await record(LISTED(3), [secret, 'waiting.tool', verified, LISTED(2)]);
@@ -611,4 +618,18 @@ void test('the page of a published package shows both parents after give birth, 
   assert.deepEqual([(await noahPackagePageReply(w.db, plain, { now: w.time, combinations: () => [], geneMerge: true })).geneMerge, (await page_(plain)).geneMerge], [true, undefined]);
   // 本番の入口も、同じ関数を通す。
   assert.match(readFileSync(new URL('../app/api/sky/tool-registry/route.ts', import.meta.url), 'utf8'), /packageKey \? await noahPackagePageReply\(database\(\), packageKey, \{ geneMerge: noahGeneOpen\(\) \}\)/u);
+});
+
+void test('another maker\'s Agent is a choice only while its review is valid: a waiting or expired one shows no name', async (t) => {
+  const w = await world(t);
+  w.tool('waiting.secret', 'MIT', { status: 'published_declared', name: '審査待ちの名前' });
+  w.tool('expired.secret', 'MIT', { name: '期限切れの名前', expires: w.time() - 1 });
+  w.tool('ok.tool', 'MIT', { name: '審査を通った名前', expires: w.time() + 60_000 });
+  w.tool('ok.tool', 'MIT', { status: 'published_declared', version: '2.0.0', at: 2, name: '次の版の名前' });
+  for (const q of ['審査待ち', '期限切れ', '次の版']) assert.doesNotMatch(JSON.stringify((await w.get({ q })).body), /secret|の名前/u, q);
+  assert.deepEqual((await w.get({ q: '審査を通った' })).body.choices.map((row) => row.key), ['ok.tool'], 'a newer waiting version never hides the reviewed one');
+  for (const key of ['waiting.secret', 'expired.secret']) assert.equal((await w.give([key, P(1)])).status, 404, key);
+  // 作者本人は、審査を待っている自分の物を選べる。
+  w.tool('waiting.mine', 'MIT', { user: 'alice', status: 'published_declared', name: '自分の審査待ち' });
+  assert.deepEqual((await w.get({ q: '自分の審査待ち' })).body.choices.map((row) => row.key), ['waiting.mine']);
 });
