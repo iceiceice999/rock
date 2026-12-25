@@ -103,6 +103,7 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   // 2026-12-13（Claude の決め）: 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ。同 5.4
   pspBearerZeroTake: 'creator',
   // 2026-12-13（Claude の決め）: 名義を売った時の 16% のうち、遺伝子の作者へ渡す割合（5000 = 半分 = 8%）。同 5.5
+  // 16% の中で作者へ渡す割合（今は半分）は候補。第 2 段階を開ける前に本人が決める（R-noah-fees-03）
   brokerLineageShareBps: 5_000,
 });
 
@@ -224,7 +225,24 @@ const RULE_CHECKS = {
 const DECIDED_RULES: AkiraRules = Object.freeze({ ...AKIRA_DECIDED, invalid: false });
 const CLOSED_RULES: AkiraRules = Object.freeze({ ...AKIRA_CLOSED, invalid: true });
 
+/** lib/noah-fee-policy.ts の決めた値。設定では変えられない（R-noah-fees-01・03）。違う値は、設定の誤り。 */
+function keepsPolicyRates(rules: AkiraRuleValues): boolean {
+  return rules.takeBps === USAGE_TAKE_BPS && rules.brokerFeeBps === TITLE_SALE_FEE_BPS
+    && rules.brokerFeeTiers.length === 1 && rules.brokerFeeTiers[0].bps === TITLE_SALE_FEE_BPS
+    && rules.brokerFeePayer === TITLE_SALE_FEE_PAYER && rules.brokerFeeMinMinor === TITLE_SALE_FEE_MIN_MINOR;
+}
+
 export function parseAkiraRules(value: unknown): AkiraRules {
+  const rules = readRules(value);
+  return rules.invalid || keepsPolicyRates(rules) ? rules : CLOSED_RULES;
+}
+
+/** 試験だけの口。昔の率（10%・3%・買い手払い）で作った行の計算を確かめるために、率も変えられる。動く側の file から呼ばない（試験で見張る）。 */
+export function akiraRulesForTest(overrides: Partial<AkiraRuleValues>): AkiraRules {
+  return readRules(JSON.stringify(overrides));
+}
+
+function readRules(value: unknown): AkiraRules {
   if (value === undefined || value === null || value === '') return DECIDED_RULES;
   if (typeof value !== 'string') return CLOSED_RULES;
 

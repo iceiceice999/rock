@@ -6,7 +6,8 @@
  * - 使った分は、本人が決めた月の上限を超えた分を請求しない（超えた分は会社が持つ）。
  * - 取り込みは、定期便の行を先に「払い済み」にしてから、帳簿に書く。途中で止まっても、次の回が続きを書く。
  * - 月額（plan）は eSIM の利用料（名目は esim_fee）。入口で使える月額の鍵は、eSIM の物だけ（akiraEsimPlanKey）。
- * - 使った分（accrueUsage）は、2026-12-21 の本人決定で使わない（R-noah-fees-02）。入口は、運営の操作も 409。関数と試験は残す。
+ * - 使った分（accrueUsage）のうち cloud_usage は、2026-12-21 の本人決定で使わない（R-noah-fees-02）。入口は、運営の操作も 409。関数と試験は残す。
+ *   agent_usage（使った人から、作った人へ渡る代金。会社の取り分 0）は、今までどおり使う（R-noah-fees-01）。
  * - creditOpen の既定は偽。開けるのは本人。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -24,6 +25,17 @@ const JST_OFFSET_MS = 9 * 3_600_000;
 export function akiraEsimPlanKey(value: unknown): string {
   if (typeof value !== 'string' || !PLAN_KEY.test(value) || !ESIM_PLAN_KEY.test(value)) throw new NoahAgentError(AKIRA_CHARGE_CLOSED, 409);
   return value;
+}
+
+/**
+ * 運営の line.add で受ける月額の行の番号。plan.accrue と同じ形（plan:<eSIM の鍵>:<本人>:<月>）だけ。
+ * 同じ番号になるので、2 つの入口から同じ月の月額を 2 回足せない。
+ */
+export function akiraAssertEsimPlanLine(input: { reference: unknown; ownerId: unknown; month: unknown }) {
+  const key = akiraEsimPlanKey(typeof input.reference === 'string' ? input.reference.split(':')[1] : undefined);
+  if (input.reference !== akiraLineReference({ kind: 'plan', planKey: key, ownerId: input.ownerId as string, month: input.month as string })) {
+    throw new NoahAgentError('月額の行の番号を確かめてください。', 400);
+  }
 }
 
 type UsageKind = 'cloud_usage' | 'agent_usage';

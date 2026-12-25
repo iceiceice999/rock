@@ -315,13 +315,6 @@ export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string
     'El registro y la conexión básicos cuestan 0 ¥. La comisión de Noah sobre las ventas de Tool es del 10 %. Los costes de pagos externos, API, modelos y nube son aparte. No se puede comprar ni vender mientras la conexión de pagos esté pendiente.',
     'التسجيل والاتصال الأساسيان مجانيان (0 ين). عمولة Noah على مبيعات Tool هي 10%. وتُحسب تكاليف الدفع الخارجي وAPI والنماذج والسحابة بشكل منفصل. لا يمكن الشراء أو البيع أثناء انتظار اتصال الدفع.',
   ],
-  '自分で作ったAgentの売上のNoah手数料は0%です。': [
-    'Noah’s fee on sales of an Agent you made is 0%.',
-    '你自己制作的 Agent 的销售，Noah 手续费为 0%。',
-    '직접 만든 Agent의 판매에 대한 Noah 수수료는 0%입니다.',
-    'La comisión de Noah sobre las ventas de un Agent creado por ti es del 0 %.',
-    'عمولة Noah على مبيعات Agent الذي صنعته بنفسك هي 0%.',
-  ],
   計算共有: ['Compute sharing', '算力共享', '계산 공유', 'Uso compartido de cálculo', 'مشاركة الحوسبة'],
   計算共有の規約: ['Compute sharing terms', '算力共享条款', '계산 공유 약관', 'Términos de uso compartido de cálculo', 'شروط مشاركة الحوسبة'],
   '何を計算しているのですか。': ['What do you compute?', '计算什么？', '무엇을 계산하나요?', '¿Qué se calcula?', 'ما الذي تتم حوسبته؟'],

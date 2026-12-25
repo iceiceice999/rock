@@ -1,6 +1,5 @@
 import { requestUser } from './request-auth.ts';
-import { listedPackageCommissionMinor } from './sky-marketplace-policy.ts';
-import { isNoahAgentPackage } from './noah-agent-package-view.ts';
+import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
 import { skyCommerceStore, type CommerceOrder, type CommerceStatus } from './sky-commerce-store.ts';
 import { readSkyStripeConfig, skyStripe, type SkyStripeConfig, type StripeAccount, type StripeCheckoutSession, type StripePaymentIntent } from './sky-stripe.ts';
 import { AKIRA_DEMO_ENDPOINT, AKIRA_DEMO_ORIGIN, AKIRA_DEMO_PACKAGE, akiraDemoMcp, akiraDemoSecret } from './sky-akira-demo.ts';
@@ -122,7 +121,7 @@ export function skyCommerce(
   function assertIntent(order: CommerceOrder, intent: StripePaymentIntent) {
     if (intent.livemode !== (config.mode === 'live') || intent.metadata?.order_id !== order.id ||
       intent.amount !== order.amountMinor || intent.currency !== order.currency ||
-      (intent.application_fee_amount ?? 0) !== order.commissionMinor ||
+      intent.application_fee_amount !== order.commissionMinor ||
       objectId(intent.transfer_data?.destination) !== order.accountId ||
       intent.transfer_data?.amount != null ||
       (order.paymentIntentId && intent.id !== order.paymentIntentId))
@@ -232,7 +231,7 @@ export function skyCommerce(
       return {
         seller: { connected: Boolean(seller?.accountId), ready: await sellerReady(seller) },
         packages: packages.map((item) => { const definition = JSON.parse(item.manifest) as SkyToolPackage;
-          return { packageKey: item.packageKey, name: definition.name, installable: Boolean(item.installable) && (!local || canConnect(definition)), pricingModel: definition.pricing.model, noahAgent: isNoahAgentPackage(definition) }; }),
+          return { packageKey: item.packageKey, name: definition.name, installable: Boolean(item.installable) && (!local || canConnect(definition)), pricingModel: definition.pricing.model }; }),
         offers, sales: await Promise.all(sales.map((order) => purchaseView(order, true))),
       };
     },
@@ -283,8 +282,6 @@ export function skyCommerce(
       const packageKey = string(input.packageKey);
       const item = await validPackage(packageKey);
       const managed = canConnect(item.definition);
-      // Noah に載る利用者の Agent の買い切りから、会社は取らない（R-noah-fees-01）。
-      const noahAgent = isNoahAgentPackage(item.definition);
       if (local && !managed) throw new SkyPaymentError('このAgentは自動接続のテスト対象に設定されていません。', 409);
       if (await isIncludedInActiveServiceOffer(userId, packageKey))
         throw new SkyPaymentError('このPackageは有効なSIM/eSIM利用権に含まれています。別購入は不要です。Cloud実行等に別料金がかかる場合は、依頼前に見積を確認してください。', 409);
@@ -304,7 +301,7 @@ export function skyCommerce(
         const now = Date.now();
         order = await store.reserveOrder({ id: crypto.randomUUID(), buyerUserId: userId, sellerUserId: item.userId, mode,
           packageKey, manifestSha256: item.manifestSha256, name: item.definition.name, amountMinor: offer.amountMinor,
-          commissionMinor: local ? akiraCommissionMinor(offer.amountMinor, akiraRules) : listedPackageCommissionMinor(offer.amountMinor, noahAgent), currency: offer.currency,
+          commissionMinor: local ? akiraCommissionMinor(offer.amountMinor, akiraRules) : marketplaceCommissionMinor(offer.amountMinor), currency: offer.currency,
           refundedMinor: 0,
           accountId: seller.accountId, offerRevision: offer.revision, termsUrl: offer.termsUrl, refundPolicy: offer.refundPolicy,
           status: 'pending', createdAt: now, updatedAt: now });
@@ -323,7 +320,7 @@ export function skyCommerce(
       if (Date.now() - order.createdAt > 20 * 60 * 60 * 1000)
         throw new SkyPaymentError('この注文の決済結果を確認できません。提供者へ注文番号を伝えてください。', 409);
       const session = await stripe().createCheckout({ id: order.id, packageKey, name: order.name, amountMinor: order.amountMinor,
-        currency: order.currency, commissionMinor: order.commissionMinor, noahAgent, accountId: order.accountId,
+        currency: order.currency, commissionMinor: order.commissionMinor, accountId: order.accountId,
         connectBeforeCapture: managed }, `sky-checkout:${order.id}`);
       await store.attachSession(order.id, session.id, session.url ?? null);
       if (!session.url) throw new SkyPaymentError('支払い画面を取得できませんでした。購入履歴から確認してください。', 503);
@@ -368,7 +365,7 @@ export function skyCommerce(
         throw new SkyPaymentError('返金の結果をStripeで確認してください。自動で再送しません。', 409);
       if (order.status !== 'refund_pending') order = await store.record(order, 'refund_pending', `refund-request:${order.id}`, order.paymentIntentId, order.receiptUrl);
       if (order.status !== 'refund_pending') throw new SkyPaymentError('支払い状態が変わりました。売上を再確認してください。', 409);
-      const result = await stripe().refund(order.paymentIntentId!, `sky-refund:${order.id}`, order.commissionMinor > 0);
+      const result = await stripe().refund(order.paymentIntentId!, `sky-refund:${order.id}`);
       if (result.status === 'failed' || result.status === 'canceled')
         throw new SkyPaymentError('返金が完了していません。Stripeで確認してください。', 409);
       return purchaseView(await sync(order), true);

@@ -9,7 +9,7 @@ import { AKIRA_TITLE_TERMS } from '../lib/noah-akira-title.ts';
 const MONTH = '2026-12';
 const AGENT = 'noah.agent-x';
 const OPEN = JSON.stringify({ titleOpen: true });
-const LEGACY = JSON.stringify({ titleOpen: true, brokerFeePayer: 'buyer', brokerFeeBps: 300 });
+const LEGACY = { titleOpen: true, brokerFeePayer: 'buyer', brokerFeeBps: 300 };
 const PASS = { J1: 0, J2: 0, J3: 0, J4: 0, J5: 0, J6: 0, J7: 0, J8: 0, J9: 0, J10: 0, J11: 0 };
 
 async function sell(f, owner = 'seller', ref = 'p-first') {
@@ -188,13 +188,13 @@ void test('the fee payer is fixed at the offer even if the setting changes later
   const f = akiraFixture(t, { rules: OPEN });
   await sell(f);
   const trade = await offer(f, 3_000_000, 600_000);
-  const later = akiraFixture(t, { rules: LEGACY });
+  const later = akiraFixture(t, { testRules: LEGACY });
   void later;
   assert.equal(f.sql.prepare('SELECT fee_payer FROM noah_akira_trades WHERE id=?').get(trade.id).fee_payer, 'seller');
 });
 
 void test('legacy B1: a buyer-pays override keeps the task 217 cycle at 3%', async (t) => {
-  const f = akiraFixture(t, { rules: LEGACY });
+  const f = akiraFixture(t, { testRules: LEGACY });
   await sell(f);
   const trade = await offer(f, 3_000_000, 300_000);
   assert.equal(trade.feeMinor, 90_000);

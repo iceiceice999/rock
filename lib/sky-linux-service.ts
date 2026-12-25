@@ -7,7 +7,7 @@ import {
   type LinuxLocalRun,
 } from './sky-linux-local.ts';
 import { parseLinuxModel, type LinuxModel } from './sky-linux-models.ts';
-import { listedPackageCommissionMinor } from './sky-marketplace-policy.ts';
+import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
 import { sha256Hex } from './rockstar-entitlement-claim.ts';
 
 /** Amounts are USD cents. These are service records, never evidence of money movement. */
@@ -43,8 +43,6 @@ export type LinuxListing = {
   authorFeeMinor: number;
   digest: string;
   active: boolean;
-  /** Noah に載る利用者の Agent（lib/sky-linux-service-store.ts の catalog が、審査済み Package から付ける。digest には入らない）。 */
-  noahAgent?: boolean;
 };
 export type LinuxJob = {
   id: string;
@@ -556,21 +554,13 @@ export async function linuxCommand(
       fail('使用量未確定の仕事があります。照合してから締めてください。');
     const computeMinor = jobs.reduce((s, j) => s + j.computeMinor, 0),
       authorMinor = jobs.reduce((s, j) => s + j.authorMinor, 0);
-    // 利用者が作った Agent が使われた分から、会社は取らない（R-noah-fees-01）。今の目録の印を先に見て、無ければ依頼の時の印を見る。
-    const noahAgent = (j: LinuxJob) =>
-      (catalog.find((l) => l.digest === j.listing.digest) ?? j.listing).noahAgent === true;
     const creators = [...new Set(jobs.map((j) => j.listing.creatorId))];
     const allocations = creators
       .map((creatorId) => {
-        const own = jobs.filter((j) => j.listing.creatorId === creatorId);
-        const gross = (agent: boolean) =>
-          own
-            .filter((j) => noahAgent(j) === agent)
-            .reduce((s, j) => s + j.authorMinor, 0);
-        const grossMinor = gross(true) + gross(false);
-        const commissionMinor =
-          listedPackageCommissionMinor(gross(true), true) +
-          listedPackageCommissionMinor(gross(false), false);
+        const grossMinor = jobs
+          .filter((j) => j.listing.creatorId === creatorId)
+          .reduce((s, j) => s + j.authorMinor, 0);
+        const commissionMinor = marketplaceCommissionMinor(grossMinor);
         return {
           creatorId,
           grossMinor,

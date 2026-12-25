@@ -17,7 +17,7 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { akiraAgentRef, akiraAmount, akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import type { NoahAkiraStore } from './noah-akira-store.ts';
-import { AKIRA_TITLE_TERMS, type NoahAkiraTitle } from './noah-akira-title.ts';
+import { AKIRA_TITLE_TERMS, akiraTitlePrice, type NoahAkiraTitle } from './noah-akira-title.ts';
 import type { NoahGenome } from './noah-genome.ts';
 import { noahTitleEligible, noahUnitOverlap, NOAH_TITLE_RULES, type NoahTitleCheck } from './noah-title-eligible.ts';
 import { noahTitleIncome, noahTitleValue, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
@@ -276,7 +276,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
   async function list(ownerId: string, input: { agentRef: unknown; mode: unknown; askMinor?: unknown; depositMinor?: unknown; handover: unknown }) {
     const agentRef = ref(input.agentRef);
     if (input.mode !== 'ask' && input.mode !== 'open') throw new NoahAgentError('売り方を確かめてください。');
-    const ask = input.mode === 'ask' ? akiraAmount(input.askMinor) : null;
+    const ask = input.mode === 'ask' ? akiraTitlePrice(input.askMinor) : null;
     const deposit = input.mode === 'ask' ? (input.depositMinor === 0 ? 0 : akiraAmount(input.depositMinor)) : null;
     if (input.mode === 'open' && (input.askMinor !== undefined || input.depositMinor !== undefined)) throw new NoahAgentError('申し出を受ける時は、値段を付けません。');
     if (ask !== null && deposit !== null && deposit > ask) throw new NoahAgentError('手付は、値段より少なくしてください。', 400);
@@ -337,7 +337,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
   /** 申し出（作業票 222 の 2.5）。本人の確認は、読めないので、あてない（PR 本文に書いた）。 */
   async function want(buyerId: string, input: { agentRef: unknown; priceMinor: unknown }) {
     const agentRef = ref(input.agentRef);
-    const priceMinor = akiraAmount(input.priceMinor);
+    const priceMinor = akiraTitlePrice(input.priceMinor);
     const row = await current(agentRef);
     if (!row) throw new NoahAgentError('今は、申し出を受けていません。', 409);
     if (row.owner_id === buyerId) throw new NoahAgentError('自分の Agent には、申し出を出せません。', 409);

@@ -30,7 +30,7 @@ function supportFixture(t, options = {}) {
   const f = akiraFixture(t, { agentFacts: facts(options.makers), support: options.support === undefined ? { open: true, pool: POOL } : options.support });
   f.sql.exec(POOL_SQL.replaceAll('--> statement-breakpoint', ''));
   if (options.table !== false) f.sql.exec(SUPPORT_SQL.replaceAll('--> statement-breakpoint', ''));
-  const give = (who, amount, agentRef = AGENT, id = request(), extra = {}) => f.post(who, { action: 'support.create', request: id, agentRef, amount, ...extra });
+  const give = (who, amount, agentRef = AGENT, id = request()) => f.post(who, { action: 'support.create', request: id, agentRef, amount });
   const ready = async (who, capMinor = 3_000) => {
     f.method(who);
     assert.equal((await f.post(who, { action: 'settings', capMinor })).status, 200);
@@ -175,7 +175,7 @@ void test('one cycle: support → statement → port-day charge → creator rece
   const f = supportFixture(t);
   await f.ready(FAN);
   // ほかの行（月額）と一緒に、1 つの明細にまとまる。
-  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'plan', amount: 300, reference: 'plan-1', label: 'plan', month: '2026-12' })).status, 200);
+  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'plan', amount: 300, reference: `plan:esim:${FAN}:2026-12`, label: 'plan', month: '2026-12' })).status, 200);
   const support = (await f.give(FAN, 500)).body.support;
   f.advance(40 * DAY);
   const closed = await f.operator({ action: 'close', month: '2026-12' });
@@ -216,77 +216,6 @@ void test('one cycle: support → statement → port-day charge → creator rece
   assert.ok(row.thanks_at);
   // 作った人には、お礼は行かない。
   assert.equal(await f.neurons(CREATOR), 0);
-});
-
-void test('covering the processing fee: the creator receives at least the support in both small and large amounts, once per request (R-noah-fees-04)', async (t) => {
-  for (const [amount, charged] of [[1, 2], [999, 1_037], [28_900, 29_980]]) {
-    const f = supportFixture(t);
-    await f.ready(FAN, 30_000);
-    const id = request();
-    const created = await f.give(FAN, amount, AGENT, id, { coverFee: true });
-    assert.equal(created.status, 200, JSON.stringify(created.body));
-    assert.deepEqual([created.body.support.amountMinor, created.body.support.chargedMinor], [amount, charged]);
-    // お礼と合計は、応援の額で数える。
-    assert.equal(created.body.support.thanksNeurons, noahSupportThanksNeurons(amount));
-    assert.equal(created.body.summary.totalMinor, amount);
-    // 同じ番号の送り直しは 1 回分。切り替えが違えば断る。
-    assert.equal((await f.give(FAN, amount, AGENT, id, { coverFee: true })).body.duplicate, true);
-    assert.equal((await f.give(FAN, amount, AGENT, id)).status, 409);
-    const line = f.sql.prepare('SELECT * FROM noah_akira_lines').get();
-    assert.deepEqual([line.amount_minor, line.take_bps, line.psp_bearer], [charged, 0, 'creator']);
-    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_lines').get().n, 1);
-    // 1 円の時は最小の請求額（50 円）に届くよう、eSIM の月額と一緒の明細にする。
-    if (amount === 1) assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'plan', amount: 800, reference: 'plan-1', label: 'plan', month: '2026-12' })).status, 200);
-    f.advance(40 * DAY);
-    await f.operator({ action: 'close', month: '2026-12' });
-    const statement = f.sql.prepare('SELECT id FROM noah_akira_statements').get();
-    assert.equal((await f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test' })).status, 200);
-    const balances = f.balances();
-    assert.ok(balances[`person:${CREATOR}`] >= amount, `${amount}: ${balances[`person:${CREATOR}`]}`);
-    assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_moves WHERE line_id=? AND kind='market_take'").get(line.id).n, 0);
-    assert.equal(Object.values(balances).reduce((a, b) => a + b, 0), 0);
-    const audit = await f.store.audit();
-    assert.deepEqual([audit.J1, audit.J2], [0, 0]);
-  }
-});
-
-void test('covering the processing fee: wrong values are refused, and the monthly cap counts what is really charged', async (t) => {
-  const f = supportFixture(t);
-  await f.ready(FAN, 1_000);
-  for (const coverFee of ['true', 1, null]) assert.equal((await f.give(FAN, 100, AGENT, request(), { coverFee })).status, 400);
-  assert.equal((await f.give(FAN, 990, AGENT, request(), { coverFee: true })).status, 409, '応援 990 円の請求は 1,027 円');
-  assert.equal((await f.give(FAN, 990, AGENT, request(), { coverFee: false })).status, 200);
-  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, 1);
-  assert.equal(f.sql.prepare('SELECT detail FROM noah_akira_lines').get().detail, '{"support":true}', '切の時の行は、今までと同じ');
-  const line = (detail, extra = {}) => f.operator({ action: 'line.add', ownerId: FAN, kind: 'purchase', amount: 10, reference: 'direct', label: '応援', month: '2026-12', creatorOwnerId: CREATOR, detail, ...extra });
-  for (const detail of [{ coverFee: true }, { support: true, coverFee: true }, { support: true, coverFee: true, supportMinor: 11 }, { support: true, coverFee: true, supportMinor: 0 }]) {
-    assert.equal((await line(detail)).status, 400, JSON.stringify(detail));
-  }
-});
-
-void test('the support panel: the fee switch is off by default, shows the real charge, and sends coverFee only when on', async () => {
-  const { screen } = await import('./fixtures/noah/screen.mjs');
-  const summary = { totalMinor: 0, people: 0, mineMinor: 0, mine: [], canSupport: true, reason: null, portDayAt: Date.UTC(2027, 0, 22), maxMinor: NOAH_SUPPORT_MAX_MINOR, ownerScope: 'owner-v1:test' };
-  const ui = screen({ fetch: async (call) => ({ body: call.method === 'GET' ? summary : { summary } }) });
-  const page = ui.mount('components/noah-support-line.tsx', { agentRef: AGENT });
-  await page.flush();
-  const box = () => page.find('input').find((node) => node.props.type === 'checkbox');
-  const submit = async () => { await page.submit(page.find('form')[0]); await page.flush(); };
-  await page.click('応援する');
-  assert.equal(box().props.checked, false);
-  assert.match(page.text(), /作った人の受け取りから引きます/u);
-  assert.doesNotMatch(page.text(), /請求額は/u);
-  await submit();
-  await page.click('応援する');
-  box().props.onChange({ target: { checked: true } });
-  await page.flush();
-  assert.match(page.text(), /請求額は .*104 です（応援 .*100・決済の実費の見込み .*4）/u);
-  assert.match(page.text(), /応援の額は、全部、作った人に届きます/u);
-  await submit();
-  const sent = ui.calls.filter((call) => call.method === 'POST').map((call) => [call.body.amount, call.body.coverFee]);
-  assert.deepEqual(sent, [[100, undefined], [100, true]]);
-  await page.click('応援する');
-  assert.equal(box().props.checked, false, '送った後は、切に戻る');
 });
 
 void test('thanks above the daily cap are given over the next days, once a day', async (t) => {
@@ -388,12 +317,12 @@ void test('the support panel: every text is in the dictionary of 6 languages, an
 
 void test('rate switch (2026-12-11 decision): new creator lines take 0%; a line made at 10% keeps its split; lines without a creator stay 100%', async (t) => {
   const { createNoahAkiraStore } = await import('../lib/noah-akira-store.ts');
-  const { parseAkiraRules, AKIRA_DECIDED } = await import('../lib/noah-akira-config.ts');
+  const { akiraRulesForTest, AKIRA_DECIDED } = await import('../lib/noah-akira-config.ts');
   const f = akiraFixture(t);
   f.method('payer');
   await f.store.saveSettings('payer', { capMinor: 5_000 });
   assert.equal(AKIRA_DECIDED.takeBps, 0);
-  const before = createNoahAkiraStore({ ...f.deps, rules: parseAkiraRules(JSON.stringify({ takeBps: 1_000 })), realm: 'test' });
+  const before = createNoahAkiraStore({ ...f.deps, rules: akiraRulesForTest({ takeBps: 1_000 }), realm: 'test' });
   const old = await before.addLine({ ownerId: 'payer', kind: 'agent_usage', amountMinor: 300, reference: 'old', label: 'old', month: '2026-12', creatorOwnerId: 'maker-a' });
   const now = await f.store.addLine({ ownerId: 'payer', kind: 'agent_usage', amountMinor: 300, reference: 'new', label: 'new', month: '2026-12', creatorOwnerId: 'maker-b' });
   const plan = await f.store.addLine({ ownerId: 'payer', kind: 'plan', amountMinor: 300, reference: 'plan', label: 'plan', month: '2026-12' });

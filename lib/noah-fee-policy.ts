@@ -4,11 +4,14 @@
  * 変えるのは本人。自動で稼いだ分から会社が取る形は、決まっていないので置かない（R-noah-fees-05）。
  */
 
-/** R-noah-fees-02: 会社が受け取ってよい名目は 3 つだけ。完成した製品の代金・eSIM の利用料・Agent の売り買いが成立した時の手数料。 */
+/**
+ * R-noah-fees-02: 使う人と作り手から会社が受け取ってよい名目は 3 つだけ。完成した製品の代金・eSIM の利用料・Agent の丸ごとの売り買いが成立した時の手数料。
+ * OPERATOR_REVENUE_KINDS は、使う人と作り手に請求して、会社に入る行だけに当てる。モデルの提供元からの掲載料（R-eve-model-shelf-02）には当てない。
+ */
 export const OPERATOR_REVENUE_KINDS = ['product_price', 'esim_fee', 'title_sale_fee'] as const;
 export type OperatorRevenueKind = (typeof OPERATOR_REVENUE_KINDS)[number];
 
-/** R-noah-fees-03: Agent の売り買いが成立した時の手数料は、代金の 16%（1 万分率）。元の Agent の作者への分配を、この中に含む。 */
+/** R-noah-fees-03: Agent の丸ごとの売り買いが成立した時の手数料は、代金の 16%（1 万分率）。元の Agent の作者への分配を、この中に含む。 */
 export const TITLE_SALE_FEE_BPS = 1_600;
 /** R-noah-fees-03: 払うのは売り手。買い手に手数料を足さない。 */
 export const TITLE_SALE_FEE_PAYER = 'seller' as const;

@@ -1,4 +1,4 @@
-import { listedPackageCommissionMinor } from './sky-marketplace-policy.ts';
+import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
 
 import { SkyPaymentError } from './sky-payment-error.ts';
 
@@ -83,8 +83,6 @@ export type SkyStripeOrder = {
   amountMinor: number;
   currency: string;
   commissionMinor: number;
-  /** Noah に載る利用者の Agent。会社の取り分は 0%（R-noah-fees-01）。 */
-  noahAgent?: boolean;
   accountId: string;
   connectBeforeCapture?: boolean;
 };
@@ -324,7 +322,7 @@ export function skyStripe(
         order.amountMinor > 99_999_999 ||
         !Number.isSafeInteger(order.commissionMinor) ||
         order.commissionMinor !==
-          listedPackageCommissionMinor(order.amountMinor, order.noahAgent === true) ||
+          marketplaceCommissionMinor(order.amountMinor) ||
         !/^[a-z]{3}$/.test(order.currency) ||
         ![order.id, order.packageKey, order.name].every(
           (value) =>
@@ -359,14 +357,9 @@ export function skyStripe(
             'line_items[0][price_data][currency]': order.currency,
             'line_items[0][price_data][unit_amount]': String(order.amountMinor),
             'line_items[0][price_data][product_data][name]': order.name,
-            // 取り分が 0 の時は、手数料の項目そのものを送らない。
-            ...(order.commissionMinor > 0
-              ? {
-                  'payment_intent_data[application_fee_amount]': String(
-                    order.commissionMinor,
-                  ),
-                }
-              : {}),
+            'payment_intent_data[application_fee_amount]': String(
+              order.commissionMinor,
+            ),
             'payment_intent_data[transfer_data][destination]': stripeId(
               order.accountId,
               'acct',
@@ -476,7 +469,6 @@ export function skyStripe(
     async refund(
       paymentIntentId: string,
       idempotencyKey: string,
-      hasCommission = true,
     ): Promise<StripeRefund> {
       return validateResultId(
         await request<StripeRefund>(
@@ -485,8 +477,7 @@ export function skyStripe(
           {
             payment_intent: stripeId(paymentIntentId, 'pi'),
             reverse_transfer: 'true',
-            // 手数料を取っていない支払いに、手数料の返金は頼めない。
-            ...(hasCommission ? { refund_application_fee: 'true' } : {}),
+            refund_application_fee: 'true',
           },
           validateIdempotencyKey(idempotencyKey),
         ),

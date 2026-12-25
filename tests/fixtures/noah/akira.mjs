@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createNoahAkiraApi } from '../../../lib/noah-akira-api.ts';
 import { createNoahAkiraStore } from '../../../lib/noah-akira-store.ts';
-import { parseAkiraRules } from '../../../lib/noah-akira-config.ts';
+import { akiraRulesForTest, parseAkiraRules } from '../../../lib/noah-akira-config.ts';
 import { parseNoahMarketRules } from '../../../lib/noah-market-config.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../../../lib/owner-intent.ts';
 
@@ -58,7 +58,8 @@ export function akiraFixture(t, options = {}) {
     },
   };
   let clock = options.now ?? NOW, ids = 0;
-  const rules = parseAkiraRules(options.rules);
+  // options.testRules は、昔の率（10%・3%・買い手払い）の計算を確かめる時だけ使う（設定では変えられない）。
+  const rules = options.testRules ? akiraRulesForTest(options.testRules) : parseAkiraRules(options.rules);
   const realm = options.realm ?? 'test';
   const deps = {
     db,

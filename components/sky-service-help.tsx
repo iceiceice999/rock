@@ -86,7 +86,7 @@ export default function SkyServiceHelp({ children }: { children?: ReactNode }) {
       </section>
       {children}
       <section aria-labelledby="noah-help-mac"><h2 id="noah-help-mac">{t('自分のMacでAgentを動かす')}</h2><p>{t('Apple Silicon Macを実行先に選ぶ人は、専用のLinux環境を使えます。')}</p><Link href="/noah/devices#mac">{t('Mac用Noahと導入手順を見る')}</Link></section>
-      <section id="providers" aria-labelledby="noah-help-providers"><h2 id="noah-help-providers">{t('Agentを提供する')}</h2><p>{t('掲載には、作者・版・配布元・ライセンス・権限・料金・扱うデータを書きます。申請しただけで、公開される事はありません。')}</p><p><Link href="/noah/register">{t('掲載申請')}</Link> · <Link href="/noah/publish">{t('SDK・Studio')}</Link> · <Link href="/noah/sell">{t('販売設定')}</Link></p><p>{t('基本登録・接続は0円。Tool売上のNoah手数料は10%。外部決済・API・モデル・cloudの費用は別です。決済の接続待ちでは購入・販売できません。')}</p><p>{t('自分で作ったAgentの売上のNoah手数料は0%です。')}</p></section>
+      <section id="providers" aria-labelledby="noah-help-providers"><h2 id="noah-help-providers">{t('Agentを提供する')}</h2><p>{t('掲載には、作者・版・配布元・ライセンス・権限・料金・扱うデータを書きます。申請しただけで、公開される事はありません。')}</p><p><Link href="/noah/register">{t('掲載申請')}</Link> · <Link href="/noah/publish">{t('SDK・Studio')}</Link> · <Link href="/noah/sell">{t('販売設定')}</Link></p><p>{t('基本登録・接続は0円。Tool売上のNoah手数料は10%。外部決済・API・モデル・cloudの費用は別です。決済の接続待ちでは購入・販売できません。')}</p></section>
       <section id="bot" className={styles.notice} aria-labelledby="noah-help-bot" hidden={!bot.shown}>
         <h2 id="noah-help-bot">{bot.title}</h2>
         {bot.paragraphs.map(text => <p key={text}>{text}</p>)}

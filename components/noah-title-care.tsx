@@ -2,7 +2,7 @@
 /**
  * 手入れの選び方（codex/tasks/223 の段 2。設計は docs/noah/agent-market.md の 6 章）。「お金」の画面の、名義の箱の下に置く。
  * - 持ち主だけが変えられる。既定は「自分でする」。「Eve に任せる」は、設定 careOpen が真の時だけ（入口が careOpen を返した時だけ、この箱を出す）。
- * - 任せた時に払う物は、Eve を使った分だけ。月の上限を超える手入れは、Eve が持ち主に聞く。
+ * - 任せても、今はお金はかからない（請求の入口 care.charge は 409。R-noah-fees-02）。
  * - Eve がした事は、全部ここに出す（いつ・何を・なぜ・いくら）。
  * - 出す額は、入口が返した実数だけ。率・上限の数を、この file に書かない。
  */
@@ -61,7 +61,7 @@ function CareOne({ agentRef, ownerScope }: { agentRef: string; ownerScope: strin
     <label className={styles.check}><input type="radio" name={`care-${agentRef}`} checked={mode === 'self'} onChange={() => setMode('self')} /><span>{t('自分で手入れする')}</span></label>
     <label className={styles.check}><input type="radio" name={`care-${agentRef}`} checked={mode === 'eve'} disabled={!care.careOpen} onChange={() => setMode('eve')} /><span>{t('Eve に手入れを任せる')}</span></label>
     {mode === 'eve' && <>
-      <p className={styles.muted}>{t('払う物は、Eve を使った分だけです。月の上限を超える時・値段を変える時・公開をやめる時・売る時は、Eve が先に聞きます。')}</p>
+      <p className={styles.muted}>{t('今は、お金はかかりません。値段を変える時・公開をやめる時・売る時は、Eve が先に聞きます。')}</p>
       <label className={styles.field}><span>{t('月の上限（円。{max} まで）', { max: yen(care.capMaxMinor) })}</span>
         <input inputMode="numeric" value={cap} onChange={(event) => setCap(event.target.value)} /></label>
     </>}

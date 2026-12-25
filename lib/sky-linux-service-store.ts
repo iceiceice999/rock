@@ -7,7 +7,6 @@ import {
   ESIM_COMMIT_NOW_SQL,
   type EsimCloudConfig,
 } from './esim-cloud-grant.ts';
-import { isNoahAgentPackage } from './noah-agent-package-view.ts';
 import { sha256Hex } from './rockstar-entitlement-claim.ts';
 import {
   requireServiceSetupReady,
@@ -100,13 +99,12 @@ export function linuxServiceStore(db: Database, config: LinuxServiceConfig,
     for (const row of rows.results) {
       const listing = JSON.parse(row.payload) as LinuxListing;
       const relevant = reviews.results.filter(r => r.id === `review:${listing.id}` || r.listingId === listing.id);
-      const registered = registry.find(p => p.packageKey === listing.packageKey &&
-        p.manifestSha256 === listing.packageSha256 && p.installable);
       if (!listing.active || relevant.length !== 1 || relevant[0].admissible !== 1 ||
-        relevant[0].digest !== listing.digest || !registered) continue;
+        relevant[0].digest !== listing.digest || !registry.some(p => p.packageKey === listing.packageKey &&
+          p.manifestSha256 === listing.packageSha256 && p.installable)) continue;
       const pin = `${listing.packageKey}:${listing.packageSha256}`;
       if (!packages.has(pin)) packages.set(pin, await currentEsimPackageReview(readDb, listing.packageKey, listing.packageSha256, now));
-      if (packages.get(pin)) admitted.push(isNoahAgentPackage(registered.manifest) ? { ...listing, noahAgent: true } : listing);
+      if (packages.get(pin)) admitted.push(listing);
     }
     return admitted;
   }
