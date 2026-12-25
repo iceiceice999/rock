@@ -20,6 +20,7 @@
  * unknown の時、呼ぶ側は、率を決めずに止めて、理由を出す。
  */
 import { labelsNoahAgent } from './noah-agent-package-view.ts';
+import { NOAH_AGENT_LABEL_LINUX_USER_TEXT, NOAH_AGENT_LABEL_SELLER_TEXT } from './noah-fee-text.ts';
 import { USAGE_TAKE_BPS } from './noah-fee-policy.ts';
 import { SKY_TOOL_COMMISSION_BPS } from './sky-marketplace-policy.ts';
 
@@ -51,7 +52,7 @@ const REASON_TEXT: Record<SkyPackageKindReason, string> = {
   noah_record_unreadable: 'Noahの登録の記録を、今は読めません',
   noah_record_mismatch: '配布の固定版が、Noahの登録の記録と合いません',
   noah_id_without_record: 'Noahの公開のIDですが、配布の固定版の記録がありません',
-  agent_label_without_record: '分類かタグがAgentですが、Noahの登録の記録がありません。先に、AgentをNoahに登録してください',
+  agent_label_without_record: '分類かタグがAgentですが、Noahの登録の記録がありません',
 };
 
 /** 種類ごとの、会社の取り分（1 万分率）。Agent は lib/noah-fee-policy.ts の 0%。Tool は lib/sky-marketplace-policy.ts の 10%。 */
@@ -66,6 +67,16 @@ export function skyPackageTake(known: SkyPackageKindKnown): SkyPackageTake {
 /** 率を決められない理由（そのまま返事に出す文）。 */
 export function skyPackageKindStopMessage(reason: SkyPackageKindReason): string {
   return `このPackageがAgentかToolかを、Noahの記録で確かめられません（${REASON_TEXT[reason]}）。手数料の率を決められないため、ここで止めています。`;
+}
+
+/** 売る人に出す、率を決められない理由。Agent と分類された物は、今できる事も言う。 */
+export function skyPackageKindSellerStopMessage(reason: SkyPackageKindReason): string {
+  return skyPackageKindStopMessage(reason) + (reason === 'agent_label_without_record' ? NOAH_AGENT_LABEL_SELLER_TEXT : '');
+}
+
+/** 専用 Linux で有料の仕事を頼んだ人に出す、断りの文。Agent と分類された物は、売る人向けの理由を出さない。 */
+export function skyPackageKindLinuxUserStopMessage(reason: SkyPackageKindReason): string {
+  return reason === 'agent_label_without_record' ? NOAH_AGENT_LABEL_LINUX_USER_TEXT : skyPackageKindStopMessage(reason);
 }
 
 /** 読めない理由のうち、時間をおけば直りうる物（503）。それ以外は、記録が合わない物（409）。 */

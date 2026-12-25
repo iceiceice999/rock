@@ -158,7 +158,7 @@ export function linuxStripeBilling(
     check(
       allocation.transferRequestedAt &&
         Date.now() - allocation.transferRequestedAt < 20 * 3600000,
-      '結果不明の古い送金は提供元で照合してください。',
+      '前の送金の頼みの結果を、次の寄港日に確かめてから進めます。',
     );
   }
   /** 読むだけの確かめ: 入金が生きているか・作者の受取口座が有効か。頼みの印を付ける前に通す（W-noah-port-day-8）。 */

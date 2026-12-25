@@ -272,6 +272,19 @@ void test('fees-2: the rate by kind comes from the two policies, and the screen 
       assert.doesNotMatch(line, /(?<!\d)0\s?%/u);
     }
   }
+  // Agent と分類された物の文: 登録すれば売れる、とは読ませない。今できる事（無料か応援・分類とタグの見直し）を言う。
+  const { NOAH_AGENT_LABEL_LINUX_USER_TEXT, NOAH_AGENT_LABEL_SELLER_TEXT } = await import('../lib/noah-fee-text.ts');
+  assert.ok(NOAH_SALE_KIND_TEXT.seller.unknown.endsWith(NOAH_AGENT_LABEL_SELLER_TEXT));
+  assert.doesNotMatch(NOAH_SALE_KIND_TEXT.seller.unknown, /先に、?(?:Agent|Noah)/u);
+  // 専用 Linux の画面が、断りの文を出す時に通す所（skyError）を通しても、訳が引ける。
+  const { skyError } = await import('../lib/sky-presentation.ts');
+  assert.equal(skyError(NOAH_AGENT_LABEL_LINUX_USER_TEXT).message, NOAH_AGENT_LABEL_LINUX_USER_TEXT);
+  // 送金の、次の寄港日を待つ文と、専用 Linux の使う人の文にも、6 つの言葉がある。
+  const waiting = /'(前の送金の頼みの結果を、[^']+)'/u.exec(read('lib/sky-linux-billing.ts'))?.[1] ?? '';
+  for (const text of [NOAH_AGENT_LABEL_LINUX_USER_TEXT, waiting]) {
+    assert.equal(NOAH_HELP_MESSAGES[text]?.length, 5, text);
+    for (const line of NOAH_HELP_MESSAGES[text]) assert.ok(line.trim().length > 10, line);
+  }
   assert.doesNotMatch(read('components/sky-commerce.tsx'), /feeBadge\}>\{sandbox \? '手数料 0%'/u);
   // 5 つの言葉の訳にも、3 つの数字が全部ある。
   for (const line of NOAH_HELP_MESSAGES[NOAH_FEE_RULE_TEXT]) for (const number of ['0', '16', '10']) assert.match(line, new RegExp(`(?<!\\d)${number}\\s?%`, 'u'), line);

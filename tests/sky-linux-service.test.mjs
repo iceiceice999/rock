@@ -1140,6 +1140,7 @@ void test('attempt2: negative reviews do not prevent stop, late CPU-once or owne
 // 利用者が作った Agent は 0%。Agent でない Tool は 10%。この決まりの前に終わった仕事は、前のまま 10%（さかのぼらない）。
 // 種類は、保存の側が Noah の記録から読んで渡す（出品者が書けない印）。受けた時に、率を仕事に写す。
 
+import { NOAH_AGENT_LABEL_LINUX_USER_TEXT } from '../lib/noah-fee-text.ts';
 import { linuxInvoiceHeld, linuxPackageKindKey, linuxTransferMinor, LINUX_ZERO_TAKE_STOP_TEXT, SKY_LINUX_FEE_RULE } from '../lib/sky-linux-service.ts';
 import { requireLinuxStripeCollectable } from '../lib/sky-linux-billing.ts';
 import { skyPackageKind } from '../lib/sky-package-kind.ts';
@@ -1324,7 +1325,7 @@ void test('fees-2 (saved path): the store reads the kind from the Noah record, n
   for (const [name, arrange, reason] of [
     ['a pinned source that the Noah registration does not confirm', (f) => { noahUploads(f.db); rewrite(f, (m) => { m.source.artifact = feeArtifact(randomUUID()); }); }, /Noahの登録の記録と合いません/u],
     ['the Noah registration table cannot be read', (f) => rewrite(f, (m) => { m.source.artifact = feeArtifact(randomUUID()); }), /今は読めません/u],
-    ['the seller labels the package as an Agent but there is no Noah record', (f) => rewrite(f, (m) => { m.fund = { categories: ['agent', 'エージェント'], tags: ['agent', 'Agent', 'エージェント'] }; }), /先に、AgentをNoahに登録してください/u],
+    ['the seller labels the package as an Agent but there is no Noah record', (f) => rewrite(f, (m) => { m.fund = { categories: ['agent', 'エージェント'], tags: ['agent', 'Agent', 'エージェント'] }; }), (error) => error.status === 409 && error.message === NOAH_AGENT_LABEL_LINUX_USER_TEXT],
     ['a Noah publication id without a pinned source', (f) => rewrite(f, (m) => { m.id = `dev.noah-0123456789abcdef.agent-${randomUUID()}`; }), /配布の固定版の記録がありません/u],
   ]) await t.test('no rate is decided: ' + String(name), async (child) => {
     const f = await runtimeAuthorityFixture(child);

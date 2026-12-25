@@ -1,4 +1,4 @@
-import { NOAH_FEE_RULE_TEXT, NOAH_LEDGER_FEE_BADGE, NOAH_SALE_KIND_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from './noah-fee-text.ts';
+import { NOAH_AGENT_LABEL_LINUX_USER_TEXT, NOAH_FEE_RULE_TEXT, NOAH_LEDGER_FEE_BADGE, NOAH_SALE_KIND_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from './noah-fee-text.ts';
 
 /** 使い方の頁（/noah/help）。en / zh-CN / ko / es / ar の順。 */
 export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
@@ -35,11 +35,11 @@ export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string
     'هذه الحزمة Agent صنعه أحد المستخدمين. لا يمكن بيعها بهذه الطريقة للدفع (Stripe).',
   ],
   [NOAH_SALE_KIND_TEXT.seller.unknown]: [
-    'We cannot decide whether this package is an Agent or a Tool, so it cannot be sold with this payment method (Stripe). Register an Agent in Noah first.',
-    '无法判断此 Package 是 Agent 还是 Tool，因此无法通过此支付方式（Stripe）销售。如果是 Agent，请先在 Noah 中登记。',
-    '이 Package가 Agent인지 Tool인지 정할 수 없어 이 결제(Stripe)로는 판매할 수 없습니다. Agent는 먼저 Noah에 등록해 주세요.',
-    'No podemos decidir si este paquete es un Agent o un Tool, así que no se puede vender con este método de pago (Stripe). Si es un Agent, regístralo primero en Noah.',
-    'لا يمكننا تحديد ما إذا كانت هذه الحزمة Agent أم Tool، لذلك لا يمكن بيعها بهذه الطريقة للدفع (Stripe). سجّل Agent في Noah أولًا.',
+    'We cannot decide whether this package is an Agent or a Tool, so it cannot be sold with this payment method (Stripe). A package labeled as an Agent cannot be sold with the current payment method. An Agent registered in Noah can be offered for free or with support from users. To sell it as a Tool, review its categories and tags.',
+    '无法判断此 Package 是 Agent 还是 Tool，因此无法通过此支付方式（Stripe）销售。被归类为 Agent 的 Package 无法通过当前的支付方式销售。在 Noah 中登记的 Agent 可以免费提供，或以接受支持的方式提供。如果要作为 Tool 销售，请重新检查分类和标签。',
+    '이 Package가 Agent인지 Tool인지 정할 수 없어 이 결제(Stripe)로는 판매할 수 없습니다. Agent로 분류된 Package는 현재 결제로는 판매할 수 없습니다. Noah에 등록한 Agent는 무료 또는 응원으로 제공할 수 있습니다. Tool로 판매하려면 분류와 태그를 다시 확인해 주세요.',
+    'No podemos decidir si este paquete es un Agent o un Tool, así que no se puede vender con este método de pago (Stripe). Un paquete clasificado como Agent no se puede vender con el método de pago actual. Un Agent registrado en Noah se puede ofrecer gratis o con apoyo de los usuarios. Para venderlo como Tool, revisa sus categorías y etiquetas.',
+    'لا يمكننا تحديد ما إذا كانت هذه الحزمة Agent أم Tool، لذلك لا يمكن بيعها بهذه الطريقة للدفع (Stripe). لا يمكن بيع حزمة مصنّفة على أنها Agent بطريقة الدفع الحالية. يمكن تقديم Agent المسجّل في Noah مجانًا أو بدعم من المستخدمين. لبيعها على أنها Tool، راجع التصنيفات والوسوم.',
   ],
   [NOAH_SALE_KIND_TEXT.buyer.tool]: [
     'This is a Tool that is not an Agent. The Noah fee is 10% and is included in the price.',
@@ -61,6 +61,22 @@ export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string
     'Agent인지 Tool인지 정할 수 없어 이 결제(Stripe)로는 구매할 수 없습니다.',
     'No podemos decidir si es un Agent o un Tool, así que no se puede comprar con este método de pago (Stripe).',
     'لا يمكننا تحديد ما إذا كان هذا Agent أم Tool، لذلك لا يمكن شراؤه بهذه الطريقة للدفع (Stripe).',
+  ],
+  // 専用 Linux で、Agent と分類された Package の有料の仕事を断る時に、使う人へ出す文（R-noah-fees-01）。
+  [NOAH_AGENT_LABEL_LINUX_USER_TEXT]: [
+    'Paid jobs for this Agent are not being accepted right now.',
+    '目前不接受此 Agent 的付费工作。',
+    '지금은 이 Agent의 유료 작업을 받지 않습니다.',
+    'Por ahora no se aceptan trabajos de pago para este Agent.',
+    'لا تُقبل حاليًا الأعمال المدفوعة لهذا Agent.',
+  ],
+  // 専用 Linux の送金で、同じ寄港日の中で 20 時間を過ぎた頼み（lib/sky-linux-billing.ts。W-noah-port-day-8）。
+  '前の送金の頼みの結果を、次の寄港日に確かめてから進めます。': [
+    'We will check the result of the earlier transfer request on the next port day, and then continue.',
+    '将在下一个寄港日确认上一次汇款请求的结果，然后再继续。',
+    '이전 송금 요청의 결과를 다음 입항일에 확인한 뒤 진행합니다.',
+    'Comprobaremos el resultado de la solicitud de transferencia anterior el próximo día de puerto y después continuaremos.',
+    'سنتحقق من نتيجة طلب التحويل السابق في يوم الميناء التالي، ثم نتابع.',
   ],
   // 専用 Linux の、集金を保留している請求書（components/sky-linux-service.tsx。W-noah-fees-2 の条件 2）。
   '集金を保留中': ['Collection on hold', '收款已暂缓', '청구 보류 중', 'Cobro en espera', 'التحصيل معلّق'],
