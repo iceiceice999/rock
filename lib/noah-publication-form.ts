@@ -30,7 +30,7 @@ export const NOAH_PUBLICATION_PRICE_CANDIDATE = 1_000;
 export const NOAH_PUBLICATION_EARNING_REASONS = {
   declaredFree: { plan: 'support', text: '登録した料金の説明に、無料と書いてあるためです。' },
   publicSource: { plan: 'support', text: 'コードの配布元の URL が登録されていて、買わなくても手に入る事があるためです。' },
-  externalCost: { plan: 'purchase', text: '外部サービスの料金がかかる事があり、無料で出すと、その実費があなたの負担になる事があるためです。' },
+  externalCost: { plan: 'purchase', text: '外部サービスの料金がかかる事があるので、その実費の分を、値段に入れられる形にしました。' },
   oneResult: { plan: 'purchase', text: '頼まれた仕事を 1 回ごとに成果として渡す Agent で、登録した内容に外部サービスの利用がなく、買い切りにしても後から実費が増えにくいためです。' },
   unknown: { plan: 'support', text: '成果の渡し方や実費が登録の内容から分からないので、値段を決めなくても出せる形にしました。' },
 } as const satisfies Record<string, { plan: keyof typeof NOAH_PUBLICATION_EARNINGS; text: string }>;
@@ -84,7 +84,8 @@ export function noahPublicationDraft(source?: DraftSource, t: (text: string) => 
     // 自分で書いたガイドは「公開時に使うか選べる」と約束しているので、入れない。Eve が書いた物だけを入れる。
     guide: eve ? normalizedNoahGuide(source?.guideMarkdown) ?? '' : '',
     earning,
-    pricing: earning.pricing as SkyPricing,
+    // Eve が作った Agent だけ、案の形を先に選んでおく。ほかの登録は今までどおり無料から始め、案は見せるだけにする。
+    pricing: (eve ? earning.pricing : 'free') as SkyPricing,
     priceNote: oneLine(costs, 300),
     priceNoteShortened: costs.length > 300,
   };

@@ -39,10 +39,13 @@ void test('案は 1 つだけ選び、Agent の事実によって変わる。無
     const earning = noahPublicationEarning(source);
     assert.equal(earning.plan, plan, reason);
     assert.equal(earning.reason, NOAH_PUBLICATION_EARNING_REASONS[reason].text);
-    assert.equal(noahPublicationDraft(source).pricing, NOAH_PUBLICATION_EARNINGS[plan].pricing);
+    const byEve = [planned.id, terminal.id].includes(source?.id);
+    assert.equal(noahPublicationDraft(source).pricing, byEve ? NOAH_PUBLICATION_EARNINGS[plan].pricing : 'free', '案の形を先に選ぶのは、Eve が作った Agent だけ');
     assert.deepEqual(noahPublicationEarning(source), earning, '同じ Agent からは同じ案');
   }
-  assert.equal(new Set(expected.map(([source]) => noahPublicationDraft(source).pricing)).size, 2);
+  assert.equal(noahPublicationDraft(planned).pricing, 'external_contract');
+  assert.equal(noahPublicationDraft(terminal).pricing, 'external_contract');
+  assert.equal(noahPublicationDraft(noahAgentTemplate).pricing, 'free');
 });
 
 void test('理由は 1 文。見込みと約束を書かず、値段の数字には候補と付け、会社の取り分は 0', () => {
@@ -174,6 +177,15 @@ void test('案は本人が直せる。買い切りの案でも、無料に替え
   assert.equal(JSON.parse(field('公開する仕様', 'textarea').props.value).pricing.model, 'free');
   assert.deepEqual(rows(), []);
   assert.equal(ui.calls.filter(c => c.method !== 'GET').length, 0);
+});
+
+void test('自分で登録した Agent は、買い切りの案を見せるだけで、料金は無料から始まる。本人が選べば替わる', async t => {
+  const { page, field } = await publisher(t, { ...noahAgentTemplate, author: 'Alice', license: 'MIT', adapter: 'mcp_http', endpointUrl: 'https://tools.example.com/mcp', permissions: ['network'] });
+  assert.match(page.text(), /稼ぎ方の案：買い切りで売る/);
+  assert.ok(page.text().includes(NOAH_PUBLICATION_EARNING_REASONS.externalCost.text));
+  assert.equal(field('公開時の料金', 'select').props.value, 'free');
+  await page.change(field('公開時の料金', 'select'), 'external_contract');
+  assert.equal(field('公開時の料金', 'select').props.value, 'external_contract');
 });
 
 void test('応援の案から、本人が値段を付ける形へ替えられる', async t => {
