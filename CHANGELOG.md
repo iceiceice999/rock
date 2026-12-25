@@ -4,7 +4,7 @@
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
-- [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。試験用トークンで端末内の照合と生の番号が残らないことを確認。実回線は未実施（PR #403）。
+- [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。回線操作の試し実行と、試験用トークンの照合・生の番号の扱いを確認。実回線は未実施（PR #403）。
 - [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
 - 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
 - [応募の採点](docs/services/noah-proposal-scoring.md)の道具を追加。応募文の案を複数並べ、作者を隠した採点をまとめ、結果から基準を直す（`lib/noah-proposal-scoring.ts`・`scripts/proposal-scoring.mjs`）。手元のコマンドだけで、Dove へのつなぎは[作業票361](codex/tasks/361-dove-proposal-scoring.md)（[PR #400](https://github.com/iceiceice999/rock/pull/400)）。
@@ -18,6 +18,7 @@
 - [作業票352](codex/tasks/352-noah-result-timeline.md)。Noahで届いた成果と接続前の受取先を表示。Eveに次の仕事を提案する設計例を追加。Macの設計用コマンドで応答がない時は端末内のQwenに引き継ぐ。main 直接反映 `a6b07eef2e5`、Sites v431。WebのQwenは準備中。
 
 ## 2026-12-24
+
 - Noah の仕事の売り場 8 件について、公式根拠の確認状況と次に作れる操作を整理。
 - [止まっている物を全部終わらせる設計書](docs/noah/codex-master-design-20261223.md)と[分身の設計書](docs/noah/proxy-agent-design-20261224.md)、作業票 328〜332・340〜356 を追加（文書だけ）。
 
