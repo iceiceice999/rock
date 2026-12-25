@@ -2,6 +2,10 @@
 export const NOAH_CREATE_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
   '仕事を作る': ['Create work', '创造工作', '일 만들기', 'Crear trabajo', 'أنشئ عملاً'],
   'AI の人物の投稿を、あなたのインスタで Agent が続けます': ['An agent keeps posting as an AI character on your Instagram', 'Agent 会在你的 Instagram 上持续发布 AI 人物的帖子', 'Agent가 당신의 인스타그램에서 AI 인물의 게시물을 이어 갑니다', 'Un agente publica como un personaje de IA en tu Instagram', 'ينشر وكيل باستمرار باسم شخصية ذكاء اصطناعي على حسابك في إنستغرام'],
+  '止める': ['Stop', '停止', '멈추기', 'Detener', 'إيقاف'],
+  '止めています…': ['Stopping…', '正在停止…', '멈추는 중…', 'Deteniendo…', 'جارٍ الإيقاف…'],
+  '投稿の予約は止めました。返事はまだ止まっていません。もう一度「止める」を押してください': ['Scheduled posts are stopped, but replies are still on. Press Stop again', '已停止预约发布，但回复尚未停止。请再次点击“停止”', '예약된 게시는 멈췄지만 답장은 아직 멈추지 않았습니다. ‘멈추기’를 다시 눌러 주세요', 'Las publicaciones programadas se detuvieron, pero las respuestas siguen activas. Pulsa Detener otra vez', 'توقفت المنشورات المجدولة، لكن الردود لم تتوقف بعد. اضغط «إيقاف» مرة أخرى'],
+  '止められませんでした。もう一度お試しください': ['Could not stop. Please try again', '未能停止，请重试', '멈추지 못했습니다. 다시 시도해 주세요', 'No se pudo detener. Inténtalo de nuevo', 'تعذر الإيقاف. حاول مرة أخرى'],
   '始めています…': ['Starting…', '正在开始…', '시작하는 중…', 'Empezando…', 'جارٍ البدء…'],
   '30 日の投稿の計画を作っています': ['Planning 30 days of posts', '正在制定 30 天的发布计划', '30일 게시 계획을 만들고 있습니다', 'Planificando 30 días de publicaciones', 'جارٍ إعداد خطة منشورات لمدة 30 يومًا'],
   '受け付けました。計画を作る仕組みは準備中で、まだ何も作っていません': ['Request received. Planning is not available yet, so nothing has been made', '已收到。计划功能仍在准备中，目前尚未制作任何内容', '접수했습니다. 계획 기능은 준비 중이며 아직 아무것도 만들지 않았습니다', 'Solicitud recibida. La planificación aún no está disponible y no se ha creado nada', 'تم استلام الطلب. ميزة التخطيط قيد الإعداد ولم يُنشأ أي شيء بعد'],

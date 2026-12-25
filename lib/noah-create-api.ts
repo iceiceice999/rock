@@ -3,6 +3,7 @@
  *
  * GET  /api/noah/create   今の様子（切り替えが閉じている時は { open: false } だけ。本人も保存先も読まない）
  * POST /api/noah/create   { action: 'start' }。足りない物が有れば、それだけを missing で返す。2 回押しても仕事は 1 つ
+ *                         { action: 'stop' }。予約の全部を止める。切り替えが閉じていても、本人は止められる
  *
  * 本人の確かめ・origin・OWNER_SCOPE_HEADER・JSON だけ・本文の上限は、lib/noah-first-earning-api.ts と同じ型。
  */
@@ -20,13 +21,16 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 export type NoahCreateInstagramNeed = 'connect' | 'reconnect' | 'resume' | 'preparing';
 export type NoahCreateMissingView = { kind: 'instagram'; need: NoahCreateInstagramNeed } | { kind: 'registration' };
 export type NoahCreateView = {
-  open: true; ownerScope: string | null;
+  /** 閉じている時に止めた後の返事だけ false。 */
+  open: boolean; ownerScope: string | null;
   /** 仕事がまだ無い時は null。 */
   stage: NoahCreateStage | null;
   waitingFor: 'instagram-link' | null;
   /** 計画を作る口がまだ無いので、計画の前で待っている。 */
   preparing: boolean;
   missing: readonly NoahCreateMissingView[];
+  /** 予約は止めたが、返事のルールをまだ止められていない。もう一度 stop を呼ぶ。 */
+  repliesRunning?: true;
 };
 
 /** つないだアカウントの様子から、次にする事を決める。canPublish は、Noah の連携が「投稿を出す許可」を求められるか。 */
@@ -47,8 +51,8 @@ export type NoahCreateApiDeps = {
   /** parseNoahCreateFlag の結果。 */
   open: boolean;
   authenticate(request: Request): Promise<string>;
-  /** 切り替えが開いていて、本人が分かった後にだけ呼ぶ。 */
-  engine(): Pick<NoahCreateEngine, 'start' | 'view'>;
+  /** 本人が分かった後にだけ呼ぶ。切り替えが閉じている時は、止める時だけ。 */
+  engine(): Pick<NoahCreateEngine, 'start' | 'stop' | 'view'>;
   /** 指定が無い時の設計図。 */
   blueprintId: string;
   /** 計画を作る口が有るか。 */
@@ -67,29 +71,39 @@ export function createNoahCreateApi(deps: NoahCreateApiDeps) {
   async function viewOf(owner: string, ownerScope: string, blueprintId: string, missing: readonly NoahCreateMissingView[] = []): Promise<NoahCreateView> {
     const view = await deps.engine().view(owner, blueprintId);
     return {
-      open: true, ownerScope, stage: view.runId ? view.stage : null, waitingFor: view.waitingFor,
+      open: deps.open, ownerScope, stage: view.runId ? view.stage : null, waitingFor: view.waitingFor,
       preparing: view.runId !== null && view.stage === 'planning' && !deps.canPlan, missing,
     };
   }
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'GET' && request.method !== 'POST') return respond({ error: '対応しない操作です。' }, 405);
-    if (!deps.open) return request.method === 'GET' ? respond({ open: false }) : respond({ error: PREPARING }, 404);
+    if (!deps.open && request.method === 'GET') return respond({ open: false });
     try {
       const url = new URL(request.url);
       if (request.method === 'POST' && (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site')) return respond({ error: 'Noahの画面から操作してください。' }, 403);
-      const owner = await signedIn(request);
       if (request.method === 'GET') {
+        const owner = await signedIn(request);
         if (!owner) return respond({ open: true, ownerScope: null, stage: null, waitingFor: null, preparing: false, missing: [] } satisfies NoahCreateView);
         return respond(await viewOf(owner, await ownerScopeFor(owner), deps.blueprintId));
       }
-      if (!owner) return respond({ error: 'サインインしてください。' }, 401);
-      const ownerScope = await ownerScopeFor(owner);
-      if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return respond({ error: 'アカウントが変わりました。画面を読み直してください。' }, 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return respond({ error: '入力形式を確認してください。' }, 415);
       const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, 1024)));
       if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some((key) => key !== 'action' && key !== 'blueprintId')) throw new NoahAgentError('入力形式を確認してください。');
       const { action, blueprintId = deps.blueprintId } = input as { action?: unknown; blueprintId?: unknown };
-      if (action !== 'start' || typeof blueprintId !== 'string') throw new NoahAgentError('操作を確認してください。');
+      if ((action !== 'start' && action !== 'stop') || typeof blueprintId !== 'string') throw new NoahAgentError('操作を確認してください。');
+      if (!deps.open && action !== 'stop') return respond({ error: PREPARING }, 404);
+      const owner = await signedIn(request);
+      if (!owner) return respond({ error: 'サインインしてください。' }, 401);
+      const ownerScope = await ownerScopeFor(owner);
+      if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return respond({ error: 'アカウントが変わりました。画面を読み直してください。' }, 409);
+      if (action === 'stop') {
+        const engine = deps.engine();
+        // 予約は 1 回目で止まる。返事を止められなかった時だけ、もう 1 回呼ぶ。
+        const { repliesStopped } = await engine.stop(owner, blueprintId);
+        const done = repliesStopped || (await engine.stop(owner, blueprintId)).repliesStopped;
+        const view = await viewOf(owner, ownerScope, blueprintId);
+        return respond(!done && view.stage !== null ? { ...view, repliesRunning: true } satisfies NoahCreateView : view);
+      }
       const started = await deps.engine().start(owner, blueprintId);
       if (started.ok) return respond(await viewOf(owner, ownerScope, blueprintId));
       if (started.reason !== 'missing') return respond({ error: PREPARING }, 404);

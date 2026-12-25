@@ -42,6 +42,8 @@ export function noahCreateApi() {
         // この仕事に要る登録の項目の一覧は、まだ無い（登録の口は、登録先ごとの項目だけを持つ）。インスタは、公式の連携だけで足りる。
         registrationMissing: async () => [],
         notify: notReady,
+        // Broker と Wallet の門は、まだつないでいない。投げる間、芯は計画も投稿もしない。
+        authorize: notReady,
       });
     },
     instagramNeed: async (ownerId) => noahCreateInstagramNeed({

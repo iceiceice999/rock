@@ -39,7 +39,7 @@ const needOf = (item: NoahCreateMissingView) => item.kind === 'instagram' ? NEED
 export default function NoahCreateStart({ ready }: { /** 本人の印が決まった後に読む。 */ ready: boolean }) {
   const { t } = useNoahLocale();
   const [view, setView] = useState<NoahCreateView | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'start' | 'stop' | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -54,34 +54,38 @@ export default function NoahCreateStart({ ready }: { /** 本人の印が決ま�
 
   if (!view) return null;
 
-  async function start(ownerScope: string) {
+  async function send(action: 'start' | 'stop', ownerScope: string) {
     if (busy) return;
-    setBusy(true);
+    const failed = action === 'start' ? '始められませんでした。もう一度お試しください' : '止められませんでした。もう一度お試しください';
+    setBusy(action);
     setError('');
     try {
-      const response = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope }, body: JSON.stringify({ action: 'start' }) });
+      const response = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope }, body: JSON.stringify({ action }) });
       const body = await response.json() as NoahCreateView & { error?: string };
       if (response.ok) setView(body);
-      else setError(body.error ?? '始められませんでした。もう一度お試しください');
-    } catch { setError('始められませんでした。もう一度お試しください'); } finally { setBusy(false); }
+      else setError(body.error ?? failed);
+    } catch { setError(failed); } finally { setBusy(null); }
   }
 
   const { ownerScope, stage, missing } = view;
   const paused = view.waitingFor === 'instagram-link';
-  // 動いている間は、ボタンを出さない（1 人に 1 つ）。
-  const running = stage !== null && stage !== 'stopped' && !paused;
-  const line = busy ? '始めています…'
+  // 動いている間は、始めるボタンを出さない（1 人に 1 つ）。返事が止まりきるまでは、始め直させず、「止める」を残す。
+  const running = stage !== null && (view.repliesRunning || (stage !== 'stopped' && !paused));
+  const stoppable = running || paused;
+  const line = busy ? busy === 'start' ? '始めています…' : '止めています…'
     : error || (missing.length ? '' : paused ? 'インスタの連携が切れて、止まっています。つなぎ直してから、もう一度押してください'
+      : view.repliesRunning ? '投稿の予約は止めました。返事はまだ止まっていません。もう一度「止める」を押してください'
       : view.preparing ? '受け付けました。計画を作る仕組みは準備中で、まだ何も作っていません'
       : stage ? LINES[stage] : 'AI の人物の投稿を、あなたのインスタで Agent が続けます');
   const needs = busy || error ? [] : missing.length ? missing.map(needOf) : paused ? [{ ...NEEDS.reconnect, text: '' }] : [];
   return <section className={styles.create} aria-label={t('仕事を作る')} data-noah-create={stage ?? 'none'}>
     {running ? <strong>{t('仕事を作る')}</strong>
-      : ownerScope ? <button type="button" disabled={busy} onClick={() => void start(ownerScope)}>{t('仕事を作る')}</button>
+      : ownerScope ? <button type="button" disabled={busy !== null} onClick={() => void send('start', ownerScope)}>{t('仕事を作る')}</button>
       : <a className={styles.go} href={noahEsimAccessHref('/noah')}>{t('仕事を作る')}</a>}
     <output>
       {line && <span>{t(line)}</span>}
       {needs.map(({ text, href, label }) => <span key={label ?? text}>{text && t(text)}{href && label && <Link href={href}>{t(label)}</Link>}</span>)}
     </output>
+    {stoppable && ownerScope && <button type="button" disabled={busy !== null} onClick={() => void send('stop', ownerScope)}>{t('止める')}</button>}
   </section>;
 }

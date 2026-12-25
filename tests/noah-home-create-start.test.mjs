@@ -24,16 +24,16 @@ function db(migrate = true) {
     bind: (...next) => statement(query, next), first: async () => sql.prepare(query).get(...args) ?? null,
     all: async () => ({ results: sql.prepare(query).all(...args) }), run: async () => ({ meta: { changes: Number(sql.prepare(query).run(...args).changes) } }),
   });
-  return { sql, prepare: (query) => statement(query), batch: async () => { throw new Error('unused'); } };
+  return { sql, prepare: (query) => statement(query), batch: async (list) => { const out = []; for (const item of list) out.push(await item.run()); return out; } };
 }
 function world(over = {}) {
   const w = { owner: OWNER, link: 'linked', registration: [], need: 'connect', engines: 0, outside: 0, db: db(over.migrate), ...over.state };
   const outside = async () => { w.outside += 1; throw new Error('must not be called'); };
-  const kind = noahInfluencerKind({ link: async () => w.link, plan: outside, material: outside, publish: outside, read: outside });
+  const kind = noahInfluencerKind({ link: async () => w.link, plan: outside, material: outside, publish: outside, read: outside, ...over.ports });
   w.api = createNoahCreateApi({
     open: true, blueprintId: NOAH_CREATE_FIRST_BLUEPRINT, canPlan: false, instagramNeed: async () => w.need,
     authenticate: async () => { if (!w.owner) throw new Error('UNAUTHORIZED'); return w.owner; },
-    engine: () => { w.engines += 1; return createNoahCreateEngine({ open: true, store: createNoahCreateStore(w.db), kindFor: noahCreateKindFor([kind]), registrationMissing: async () => w.registration, notify: outside }); },
+    engine: () => { w.engines += 1; return createNoahCreateEngine({ open: true, store: createNoahCreateStore(w.db), kindFor: noahCreateKindFor([kind]), registrationMissing: async () => w.registration, notify: outside, authorize: outside }); },
     ...over.deps,
   });
   w.get = async () => { const response = await w.api(new Request(URL_)); return { status: response.status, body: await response.json() }; };
@@ -61,7 +61,7 @@ void test('受入 4: そろっていれば、1 回押すだけで始まる。計
   assert.equal(ui.calls.filter((call) => call.method === 'POST').length, 1);
   assert.match(page.text(), /受け付けました。計画を作る仕組みは準備中で、まだ何も作っていません/);
   assert.doesNotMatch(page.text(), /できました|出しました|完了/);
-  assert.equal(page.find('button').length, 0, '動いている間は、もう一度押させない');
+  assert.equal(page.find('button', '仕事を作る').length, 0, '動いている間は、もう一度押させない');
   assert.equal(w.outside, 0);
   const again = start(w).page;
   await again.flush();
@@ -150,13 +150,71 @@ void test('本人でない人・別の画面からの操作・印の無い設計
     [{ action: 'start' }, { [OWNER_SCOPE_HEADER]: await ownerScopeFor('owner-2') }, 409],
     [{ action: 'start' }, { 'content-type': 'text/plain' }, 415],
     [{ action: 'start', blueprintId: 'no-mark' }, {}, 404],
-    [{ action: 'stop' }, {}, 400], [{ action: 'start', ownerId: 'owner-2' }, {}, 400], ['[]', {}, 400], ['{', {}, 400],
+    [{ action: 'pause' }, {}, 400], [{ action: 'stop' }, { origin: 'https://evil.test' }, 403], [{ action: 'stop' }, { [OWNER_SCOPE_HEADER]: await ownerScopeFor('owner-2') }, 409], [{ action: 'start', ownerId: 'owner-2' }, {}, 400], ['[]', {}, 400], ['{', {}, 400],
   ]) assert.equal((await w.post(body, headers)).status, status, JSON.stringify([body, headers]));
   assert.equal((await w.api(new Request(URL_, { method: 'DELETE' }))).status, 405);
   assert.equal(w.runs(), 0);
   await w.post();
   w.owner = 'owner-2';
   assert.equal((await w.get()).body.stage, null, '別の人の仕事は見えない');
+});
+
+void test('「止める」を 1 回押すと、仕事も予約の全部も止まり、止まった事が 1 行で出る。もう一度始めると、新しい仕事になる', async () => {
+  const w = world(), { page } = start(w);
+  await page.flush();
+  assert.equal(page.find('button', '止める').length, 0, '始める前は出さない');
+  await page.click('仕事を作る');
+  await page.flush();
+  const { id } = w.db.sql.prepare('SELECT id FROM noah_create_runs').get();
+  const add = w.db.sql.prepare("INSERT INTO noah_create_posts (owner_id, post_id, run_id, cycle, state, publish_at, next_attempt_at, external_id) VALUES (?, ?, ?, 1, ?, 1, 1, ?)");
+  add.run(OWNER, 'a', id, 'scheduled', null); add.run(OWNER, 'b', id, 'scheduled', null); add.run(OWNER, 'c', id, 'published', 'ext');
+  await page.click('止める');
+  await page.flush();
+  assert.match(page.text(), /止まっています。もう一度押すと、新しく始めます/);
+  assert.equal(page.find('button', '止める').length, 0);
+  assert.equal((await w.get()).body.stage, 'stopped');
+  assert.deepEqual(w.db.sql.prepare('SELECT state FROM noah_create_posts ORDER BY post_id').all().map((row) => row.state), ['stopped', 'stopped', 'published']);
+  assert.equal((await w.post({ action: 'stop' })).body.stage, 'stopped', '2 回止めても同じ');
+  await page.click('仕事を作る');
+  await page.flush();
+  assert.equal(w.runs(), 2);
+});
+
+void test('別の本人・サインインしていない人は止められない。切り替えが閉じていても、本人は止められる（始める事はできない）', async () => {
+  const w = world();
+  await w.post();
+  w.owner = 'owner-2';
+  const other = await w.post({ action: 'stop' });
+  assert.deepEqual([other.status, other.body.stage, other.body.repliesRunning], [200, null, undefined]);
+  w.owner = null;
+  assert.equal((await w.post({ action: 'stop' })).status, 401);
+  w.owner = OWNER;
+  assert.equal((await w.get()).body.stage, 'planning');
+  const closed = world({ state: { db: w.db }, deps: { open: false } });
+  assert.equal((await closed.post()).status, 404);
+  const stopped = await closed.post({ action: 'stop' });
+  assert.deepEqual([stopped.status, stopped.body.stage, stopped.body.open], [200, 'stopped', false]);
+  assert.equal((await w.get()).body.stage, 'stopped');
+});
+
+void test('返事を止められない時は、もう 1 回呼び、それでもだめなら、止まったと言わずに「止める」を残す', async () => {
+  let fails = 1, calls = 0;
+  const w = world({ ports: { replies: { prepare: async () => {}, stop: async () => { calls += 1; if (fails-- > 0) throw new Error('down'); } } } });
+  await w.post();
+  assert.equal((await w.post({ action: 'stop' })).body.repliesRunning, undefined);
+  assert.equal(calls, 2);
+  await w.post();
+  fails = 2;
+  const { page } = start(w);
+  await page.flush();
+  await page.click('止める');
+  await page.flush();
+  assert.match(page.text(), /返事はまだ止まっていません/);
+  assert.equal(page.find('button', '仕事を作る').length, 0);
+  await page.click('止める');
+  await page.flush();
+  assert.match(page.text(), /止まっています/);
+  assert.equal(page.find('button', '仕事を作る').length, 1);
 });
 
 void test('表がまだ無い時は、始まったと言わない。連携が切れて止まった時は、つなぎ直しを案内し、押すと続きから動く', async () => {
@@ -172,6 +230,7 @@ void test('表がまだ無い時は、始まったと言わない。連携が切
   const { page } = start(w);
   await page.flush();
   assert.match(page.text(), /連携が切れて、止まっています/);
+  assert.equal(page.find('button', '止める').length, 1);
   assert.deepEqual(links(page), ['/noah/sns']);
   await page.click('仕事を作る');
   await page.flush();
