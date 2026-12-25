@@ -59,7 +59,7 @@ void test('reading: a real .docx is read from its zip, and Spotlight facts keep 
   assert.ok(zipFile.entries.has('word/document.xml'));
   const excerpt = await readExcerpt(join(docs, 'university', 'circles', 'tennis.docx'), 'tennis.docx', { platform: 'linux' });
   assert.equal(excerpt.readable, true);
-  assert.match(excerpt.text, /テニスサークル 新歓/);
+  assert.match(excerpt.text, /テニスの集まり 新入生歓迎/);
   const image = await readExcerpt(join(docs, 'research', 'fieldtrip.jpg'), 'fieldtrip.jpg', { platform: 'linux' });
   assert.equal(image.readable, false);
   const facts = factsFromPlist(`<plist><dict>
@@ -96,7 +96,7 @@ void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is
   const pamphlet = byName(report, 'tennis.docx');
   assert.equal(pamphlet.category, CATEGORIES.letGo);
   assert.equal(pamphlet.basis, 'not-taken');
-  assert.match(pamphlet.reason, /サークル/);
+  assert.match(pamphlet.reason, /テニスの集まりの案内/);
   assert.equal(pamphlet.signals.datesAllPast, true);
   assert.equal(byName(report, '2023.txt').category, CATEGORIES.protect);
   assert.equal(byName(report, 'thesis-notes.md').category, CATEGORIES.keep);
@@ -115,8 +115,8 @@ void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is
   // 277 C: the question is the model's own sentence; the three answer buttons replace the long tail of 1.0.
   assert.equal(piano.question, 'ピアノは今も続けていますか。');
   // The quote is shown only when it really is in the file; a made-up one is dropped.
-  assert.equal(pamphlet.evidence, 'テニスサークル 新歓');
-  assert.equal(pamphlet.what, 'テニスサークルの新歓のパンフレット');
+  assert.equal(pamphlet.evidence, 'テニスの集まり 新入生歓迎');
+  assert.equal(pamphlet.what, 'テニスの集まりの案内');
   assert.equal(byName(report, 'thesis-notes.md').evidence, '');
   // The protected file and the copy were never shown to the model.
   assert.ok(!model.seen.some((text) => text.includes('税理士')));

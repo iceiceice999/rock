@@ -40,7 +40,7 @@ import {
 } from './record.mjs';
 import { DEFAULT_LIMITS, findDuplicates, sha256File, spotlightFacts, walkRoots } from './scan.mjs';
 import { driveOwners, isGoogleDrivePath } from './drive.mjs';
-import { MAIL_UNREAD, contentKind, pageImage, readExcerpt } from './extract.mjs';
+import { MAIL_UNREAD, clearOldWork, contentKind, pageImage, readExcerpt } from './extract.mjs';
 import { EXCERPT_FIRST, EXCERPT_REVIEW, askQuestions } from './model.mjs';
 import {
   ensureState,
@@ -64,6 +64,12 @@ export { loadProfile, localDate, saveProfile, stateDirectory };
 export const FEW_WORDS = 200;
 const SECOND_LOOK_BASES = new Set(['undecided', 'duplicate', 'unread', 'conflict-keep-vs-discard', 'conflict-discard-vs-keep']);
 const DISPLAY_ORDER = [CATEGORIES.letGo, CATEGORIES.unsure, CATEGORIES.keep, CATEGORIES.protect, CATEGORIES.unjudged];
+/**
+ * True when the content was not read and a picture shown to the model does not
+ * change that: a photo, a screenshot, a PDF (R-noah-letting-go-09), and a mail
+ * with an attached file that was not read (R-noah-letting-go-02).
+ */
+const staysUnread = (excerpt) => !excerpt.readable && (['image', 'pdf'].includes(excerpt.kind) || excerpt.method === MAIL_UNREAD);
 /** One reply of the connector is cut at 1,000,000 bytes; a page of items stays well below. */
 export const PAGE_ITEMS = 100;
 export const PAGE_BYTES = 400_000;
@@ -191,6 +197,7 @@ export async function lookOver({
   const examples = decisions ?? (await recentDecisions({ dir }));
   const today = localDate(now);
   const tmpDir = tmpDirectory(dir);
+  await clearOldWork(tmpDir);
   if (client?.vision) await ensureState(dir, 'tmp');
   // A cloud-only file that was not opened is marked apart, so it is looked at when the person chooses to download.
   const unopenedKey = (file) => `${roundKey(file)}:cloud`;
@@ -292,13 +299,15 @@ export async function lookOver({
     else if (driveBusy) excerpt = { kind: contentKind(file.name), text: '', readable: false, method: 'drive-busy' };
     else if (cloudOnly) excerpt = { kind: 'cloud-only', text: '', readable: false, method: 'not-downloaded' };
     else if (isReobtainableType(file.name)) excerpt = { kind: 'other', text: '', readable: false, method: 'installer' };
-    else if (askable && client.vision && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { ...(await read()), kind: 'image', readable: true, method: 'picture' };
-    else excerpt = await read();
+    else {
+      excerpt = await read();
+      if (askable && client.vision && excerpt.readable && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { ...excerpt, method: 'picture' };
+    }
     if (!excerpt.readable && !settled && !cloudOnly && (await rootGone(file.root))) continue;
     const signals = signalsFor(file, excerpt, today, copyOf);
     const subject = { ...file, cloudOnly, owner, guard, kept: wasKept, facts, openedUnknown: platform === 'darwin' && !facts.lastOpenedAt, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
     // The model is asked only when its answer can change the split.
-    const needsModel = askable && !signals.protectWords.length;
+    const needsModel = askable && !signals.protectWords.length && !staysUnread(excerpt);
     let answer = null;
     let reviewed = false;
     let malformed = false;
@@ -310,7 +319,7 @@ export async function lookOver({
         reviewed = cached.reviewed === true;
         remembered++;
       } else if (!modelDown()) {
-        if (!image && client.vision && excerpt.text.length < FEW_WORDS && excerpt.method !== MAIL_UNREAD) image = await picture(file);
+        if (!image && client.vision && excerpt.text.length < FEW_WORDS) image = await picture(file);
         // What could not be read is not asked: a name alone decides nothing (R-noah-letting-go-02).
         if (excerpt.readable || image) answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_FIRST });
         if (answer?.malformed) {

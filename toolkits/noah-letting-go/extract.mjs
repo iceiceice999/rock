@@ -5,14 +5,16 @@
  * - Saved e-mail (.eml): the subject, the words and every attached file.
  * - Word / PowerPoint / Excel / OpenDocument: the XML inside the zip.
  * - PDF: macOS PDFKit (first pages), or `pdftotext` where it exists.
- * - Images: macOS Vision text recognition (Japanese and English).
+ * - Images, and a PDF without words in it (a scanned paper): the text
+ *   recognition that is part of macOS (Vision, Japanese and English). It runs
+ *   on this Mac (R-noah-letting-go-09). Elsewhere they are not read.
  *
  * Nothing is sent anywhere. Files that live only in the cloud are never
  * opened (the caller checks `cloudOnly` first).
  */
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -22,6 +24,12 @@ const run = promisify(execFile);
 export const EXCERPT_CHARS = 3000;
 const TEXT_BYTES = 96 * 1024;
 const ZIP_MAX_BYTES = 64 * 1024 ** 2;
+/** Reading the words of a picture or a scanned PDF (W-noah-letting-go-9). All three numbers are candidates (候補). */
+export const OCR_LIMITS = Object.freeze({
+  minLetters: 20, // fewer letters than this: 読めなかった
+  maxPages: 20, // of one PDF without words
+  timeoutMs: 30_000, // for one file, a mail with all its attached files included
+});
 
 /** `method` of a mail with an attached file that could not be read: the whole mail counts as not read (R-noah-letting-go-02). */
 export const MAIL_UNREAD = 'mail-attachment-unread';
@@ -42,40 +50,53 @@ export function contentKind(name) {
 /**
  * Returns { kind, text, readable, method, protectWords }. Never throws.
  * `text` is the first part, for the model; `protectWords` are looked for in
- * everything that was read (R-noah-letting-go-07).
+ * everything that was read (R-noah-letting-go-07), also when `readable` is false.
  * `tmpDir` holds a PDF or a picture attached to a mail while it is read.
+ * `exec` runs the programs of this machine; after `timeoutMs` they are killed.
  */
-export async function readExcerpt(path, name, options = {}) {
-  const read = await readAll(path, name, options);
+export async function readExcerpt(path, name, { timeoutMs = OCR_LIMITS.timeoutMs, ...options } = {}) {
+  const read = await readAll(path, name, { ...options, stopAt: Date.now() + timeoutMs });
   return { ...read, text: read.text.slice(0, EXCERPT_CHARS), protectWords: protectWordsIn(read.text) };
 }
 
 /** The same with every word that was read, not cut. */
-async function readAll(path, name, { platform = process.platform, exec = run, tmpDir } = {}) {
+async function readAll(path, name, { platform = process.platform, exec = run, tmpDir, stopAt }) {
   const kind = contentKind(name);
   try {
     if (extensionOf(name) === 'eml') {
-      const mail = await mailText(await readWhole(path), { platform, exec, tmpDir });
+      const mail = await mailText(await readWhole(path), { platform, exec, tmpDir, stopAt });
       const read = done(kind, mail.text, 'mail');
       return mail.unread ? { ...read, readable: false, method: MAIL_UNREAD } : read;
     }
     if (kind === 'text') return done(kind, cleanText(await readHead(path, TEXT_BYTES), extensionOf(name)), 'head');
     if (kind === 'office') return done(kind, await officeText(await readWhole(path), extensionOf(name)), 'zip-xml');
-    if (kind === 'pdf') return done(kind, await pdfText(path, { platform, exec }), platform === 'darwin' ? 'pdfkit' : 'pdftotext');
+    if (kind === 'pdf') {
+      const words = await pdfText(path, { platform, exec, stopAt });
+      if (enoughLetters(words)) return done(kind, words, platform === 'darwin' ? 'pdfkit' : 'pdftotext');
+      // A scanned paper. A page number or a stamp on it may be real letters; they are kept for the protect words.
+      if (platform !== 'darwin') return { ...done(kind, words, 'no-ocr-here'), readable: false };
+      const seen = await recognize(PDF_OCR_SCRIPT, [path, String(OCR_LIMITS.maxPages)], { exec, stopAt });
+      return { ...done(kind, `${words}\n${seen}`, 'vision-ocr'), readable: enoughLetters(seen) };
+    }
     if (kind === 'image') {
       if (platform !== 'darwin') return { kind, text: '', readable: false, method: 'no-ocr-here' };
-      return done(kind, await imageText(path, { exec }), 'vision-ocr', true);
+      const seen = await recognize(IMAGE_OCR_SCRIPT, [path], { exec, stopAt });
+      return { ...done(kind, seen, 'vision-ocr'), readable: enoughLetters(seen) };
     }
-  } catch {
-    return { kind, text: '', readable: false, method: 'failed' };
+  } catch (error) {
+    return { kind, text: '', readable: false, method: error?.killed ? 'too-slow' : 'failed' };
   }
   return { kind, text: '', readable: false, method: 'not-supported' };
 }
 
-// An image with no words in it is still "read": the recognizer looked and found none.
-function done(kind, text, method, emptyIsRead = false) {
+function done(kind, text, method) {
   const value = (text ?? '').replace(/\s+/g, ' ').trim();
-  return { kind, text: value, readable: value.length > 0 || emptyIsRead, method };
+  return { kind, text: value, readable: value.length > 0, method };
+}
+
+/** Spaces are not counted: the recognizer puts them between Japanese letters. */
+function enoughLetters(text) {
+  return [...(text ?? '').replace(/\s+/g, '')].length >= OCR_LIMITS.minLetters;
 }
 
 async function readHead(path, bytes) {
@@ -190,8 +211,8 @@ async function mailText(bytes, options, depth = 0) {
   let unread = false;
   const attached = [];
   for (const part of files) {
-    const text = await partText(part, options, depth).catch(() => '');
-    if (!text.trim()) unread = true;
+    const { text, readable } = await partText(part, options, depth).catch(() => NOT_READ);
+    if (!readable || !text.trim()) unread = true;
     attached.push(`添付「${part.name || part.type}」: ${text.trim() || '（読めなかった）'}`);
   }
   const lines = [['件名', 'subject'], ['差出人', 'from'], ['日付', 'date']].filter(([, key]) => headers.has(key)).map(([label, key]) => `${label}: ${headerText(headers.get(key))}`);
@@ -199,24 +220,25 @@ async function mailText(bytes, options, depth = 0) {
   return { text: [...lines, letter.slice(0, 1000), ...attached, letter.slice(1000)].join('\n'), unread };
 }
 
-/** The words of one attached file, or '' when it could not be read. A picture without words was not read either. */
+const NOT_READ = Object.freeze({ text: '', readable: false });
+
+/** The words of one attached file: { text, readable }. A picture with almost no words was not read. */
 async function partText(part, options, depth) {
   const ext = contentKind(part.name) === 'other' ? PART_TYPES[part.type] ?? '' : extensionOf(part.name);
   if (ext === 'eml') {
     const inner = await mailText(part.data, options, depth + 1);
-    return inner.unread ? '' : inner.text;
+    return { text: inner.text, readable: !inner.unread };
   }
   const kind = contentKind(`part.${ext}`);
-  if (kind === 'text') return cleanText(decodeText(part.data, part.charset), ext);
-  if (kind === 'office') return officeText(part.data, ext);
-  if ((kind !== 'pdf' && kind !== 'image') || !options.tmpDir) return '';
+  if (kind === 'text') return { text: cleanText(decodeText(part.data, part.charset), ext), readable: true };
+  if (kind === 'office') return { text: await officeText(part.data, ext), readable: true };
+  if ((kind !== 'pdf' && kind !== 'image') || !options.tmpDir) return NOT_READ;
   const work = join(options.tmpDir, randomUUID());
   try {
     await mkdir(work, { recursive: true, mode: 0o700 });
     const path = join(work, `part.${ext}`);
     await writeFile(path, part.data, { mode: 0o600 });
-    const read = await readAll(path, `part.${ext}`, options);
-    return read.readable ? read.text : '';
+    return await readAll(path, `part.${ext}`, options);
   } finally {
     await removeOwnWork(work, options.tmpDir, { rm });
   }
@@ -329,16 +351,14 @@ function run(argv) {
 }`;
 
 // macOS: Vision text recognition (Japanese and English). Runs on this Mac only.
-const OCR_SCRIPT = `
+const RECOGNIZE = `
 ObjC.import('Vision');
-function run(argv) {
+function wordsOf(handler) {
   const request = $.VNRecognizeTextRequest.alloc.init;
   request.setRecognitionLevel(0);
   request.setUsesLanguageCorrection(true);
   request.setRecognitionLanguages($(['ja-JP', 'en-US']));
-  const handler = $.VNImageRequestHandler.alloc.initWithURLOptions($.NSURL.fileURLWithPath(argv[0]), $({}));
-  const ok = handler.performRequestsError($([request]), $());
-  if (!ok) return '';
+  if (!handler.performRequestsError($([request]), $())) throw new Error('NOT_RECOGNIZED');
   const results = request.results;
   const lines = [];
   for (let i = 0; i < results.count && i < 200; i++) {
@@ -348,18 +368,42 @@ function run(argv) {
   return lines.join('\\n');
 }`;
 
-async function pdfText(path, { platform, exec }) {
-  if (platform === 'darwin') {
-    const { stdout } = await exec('/usr/bin/osascript', ['-l', 'JavaScript', '-e', PDFKIT_SCRIPT, path], { timeout: 20_000, maxBuffer: 1024 * 1024 });
-    return stdout;
+const IMAGE_OCR_SCRIPT = `${RECOGNIZE}
+function run(argv) {
+  return wordsOf($.VNImageRequestHandler.alloc.initWithURLOptions($.NSURL.fileURLWithPath(argv[0]), $({})));
+}`;
+
+// Each page is drawn in memory (2,000 points on the longer side) and never written to the disk.
+const PDF_OCR_SCRIPT = `${RECOGNIZE}
+ObjC.import('Quartz');
+ObjC.import('AppKit');
+function run(argv) {
+  const doc = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(argv[0]));
+  if (!doc || doc.isNil() || doc.isLocked) return '';
+  const pages = Math.min(doc.pageCount, Number(argv[1]));
+  const out = [];
+  for (let i = 0; i < pages; i++) {
+    const image = doc.pageAtIndex(i).thumbnailOfSizeForBox($.NSMakeSize(2000, 2000), 1);
+    out.push(wordsOf($.VNImageRequestHandler.alloc.initWithDataOptions(image.TIFFRepresentation, $({}))));
   }
-  const { stdout } = await exec('pdftotext', ['-l', '3', '-q', '-enc', 'UTF-8', path, '-'], { timeout: 20_000, maxBuffer: 1024 * 1024 });
+  return out.join('\\n');
+}`;
+
+/** Runs one program of this machine. At the end of the file's time it is killed (not asked to stop), so none is left. */
+async function runUntil(exec, stopAt, file, args, atMostMs = Infinity) {
+  const left = Math.min(atMostMs, stopAt - Date.now());
+  if (left <= 0) throw Object.assign(new Error('TOO_SLOW'), { killed: true });
+  const { stdout } = await exec(file, args, { timeout: left, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 });
   return stdout;
 }
 
-async function imageText(path, { exec }) {
-  const { stdout } = await exec('/usr/bin/osascript', ['-l', 'JavaScript', '-e', OCR_SCRIPT, path], { timeout: 30_000, maxBuffer: 1024 * 1024 });
-  return stdout;
+function pdfText(path, { platform, exec, stopAt }) {
+  if (platform === 'darwin') return runUntil(exec, stopAt, '/usr/bin/osascript', ['-l', 'JavaScript', '-e', PDFKIT_SCRIPT, path], 20_000);
+  return runUntil(exec, stopAt, 'pdftotext', ['-l', '3', '-q', '-enc', 'UTF-8', path, '-'], 20_000);
+}
+
+function recognize(script, args, { exec, stopAt }) {
+  return runUntil(exec, stopAt, '/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, ...args]);
 }
 
 // Pictures a model can take as they are, without a converter.
@@ -409,6 +453,28 @@ export async function pageImage(path, name, { platform = process.platform, exec 
     return null;
   } finally {
     if (work) await removeOwnWork(work, tmpDir, fs);
+  }
+}
+
+const WORK_NAME = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** Far longer than any work on one file, so a work folder in use is never taken (候補). */
+const OLD_WORK_MS = 60 * 60_000;
+
+/**
+ * Removes the work folders that a run left behind when it was killed: they may
+ * hold a copy of an attached file. Only folders with this agent's own kind of
+ * name, right inside its own tmp folder, are touched. Never throws.
+ */
+export async function clearOldWork(tmpDir, { now = Date.now() } = {}) {
+  try {
+    if (!(await lstat(tmpDir)).isDirectory()) return;
+    for (const entry of await readdir(tmpDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !WORK_NAME.test(entry.name)) continue;
+      const work = join(tmpDir, entry.name);
+      if (now - (await lstat(work)).mtimeMs > OLD_WORK_MS) await removeOwnWork(work, tmpDir, { rm });
+    }
+  } catch {
+    // No tmp folder yet, or another run cleaned it first.
   }
 }
 
