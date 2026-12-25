@@ -26,9 +26,8 @@ export default function NoahProfileReadiness({profile}:{profile:NoahProfileView}
     return()=>{active=false;};
   },[profile]);
   const names=(items:readonly string[])=>items.map(item=>t(item)).join('・');
-  // 書類は新しく足せない。前に預けた書類が使えない時、書類が必須の登録先は、本人が登録先の画面で登録する（direct）。足りない情報には数えない。
-  const documentUsable=Boolean(profile.documents.length&&!(profile.fields.identityExpiry&&profile.fields.identityExpiry<new Date().toISOString().slice(0,10)));
-  const extra=providers.filter(provider=>!provider.accountState).map(provider=>({provider,direct:!documentUsable&&provider.fields.some(f=>f.required&&f.profileField==='identityDocument'),missing:provider.fields.filter(f=>f.required&&(!profile.reuseEnabled||(f.profileField!=='identityDocument'&&(!profileField(f.profileField)||!profile.fields[f.profileField])))).map(f=>f.label)}));
+  // 書類や顔の画像が必須の登録先は、本人が登録先の画面で登録する（direct）。足りない情報には数えない。
+  const extra=providers.filter(provider=>!provider.accountState).map(provider=>({provider,direct:provider.fields.some(f=>f.required&&f.profileField==='identityDocument'),missing:provider.fields.filter(f=>f.required&&(!profile.reuseEnabled||(f.profileField!=='identityDocument'&&(!profileField(f.profileField)||!profile.fields[f.profileField])))).map(f=>f.label)}));
   const pending = providers.filter(p => p.accountState === 'pending' || p.accountState === 'unavailable');
   return <section className={styles.readiness} aria-label={t('使えるAgent')}>
     <h2>{t('今使える')}</h2>

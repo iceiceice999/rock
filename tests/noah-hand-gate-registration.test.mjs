@@ -152,6 +152,7 @@ void test('書類が要る登録: 書類が無い人は person_only で本人に
   const next = (await signup()).find((c) => c.id !== first.id);
   assert.deepEqual([next.decision, next.reason, next.state, next.missing], ['ask', 'person_only', 'skipped', undefined]);
   assert.equal(next.handoff.url, '/noah/registration?agent=agent-x');
+  assert.ok(!next.handoff.fields.includes('identityDocument'), '書類は、登録情報から入る項目に数えない');
   assert.equal(f.calls.length, 0);
 });
 

@@ -113,14 +113,11 @@ void test('a service that needs an ID document is never listed as a detail to ad
   const field = (profileField, type = 'text') => ({ key: profileField.toLowerCase(), label: `欄-${profileField}`, type, profileField, required: true, maxLength: 100 });
   const providers = [{ id: 'kyc', name: '見本の登録先', agentIds: ['kyc'], fields: [field('name'), field('identityDocument', 'file')] }];
   const documents = [{ id: 'd', name: 'x', type: 'image/png', bytes: 1, uploadedAt: 1 }];
-  for (const [fields, docs] of [[fieldsOf(['name']), []], [{}, []], [{ ...fieldsOf(['name']), identityExpiry: '2020-01-01' }, documents]]) {
+  for (const [fields, docs] of [[fieldsOf(['name']), []], [{}, []], [fieldsOf(['name']), documents], [{ ...fieldsOf(['name']), identityExpiry: '2020-01-01' }, documents]]) {
     const text = await mount(fields, true, { providers, documents: docs });
     assert.match(text, /この登録は、登録先の画面で、あなたが直接します。/u);
     assert.doesNotMatch(text, /必要な情報：|保存情報で登録できます/u);
   }
-  // 前に預けた書類が使える人は、今までどおり。
-  assert.match(await mount(fieldsOf(['name']), true, { providers, documents }), /保存情報で登録できます/u);
-  assert.match(await mount({}, true, { providers, documents }), /必要な情報：欄-name/u);
 });
 
 void test('every sentence, kind and reason has all languages, keeps its placeholders and never mentions money', () => {

@@ -11,10 +11,13 @@ import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import { NOAH_ACCOUNTS, noahEarnRule } from './noah-business.ts';
 import { noahVenue, readableVenue, venueSendMode, type HandLevel, type HandName } from './noah-hands.ts';
 
-/** level は、登録先の項目から決めた本人情報の段。本人確認の書類（document）が要る登録は、表に何と書いてあっても本人がする。 */
-export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none'): HandRuleVerdict {
+/**
+ * level は、登録先の項目から決めた本人情報の段。document の登録は、表に何と書いてあっても本人がする。
+ * ただし numberOnly（求めるのが身分証の番号だけで、書類や顔の画像を求めない）の時は、表の personOnly で決める（R-noah-registration-agent-07: 番号を入れる事は、委任状と任せ方の段に従う）。
+ */
+export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none', numberOnly = false): HandRuleVerdict {
   if (hand === 'earn.sources.read') return 'allowed';
-  if (hand === 'registration.start') return level !== 'document' && noahVenue(destination)?.personOnly.length === 0 ? 'allowed' : 'person';
+  if (hand === 'registration.start') return (level !== 'document' || numberOnly) && noahVenue(destination)?.personOnly.length === 0 ? 'allowed' : 'person';
   if (hand !== 'earn.proposal.send') return 'unknown';
   const venue = readableVenue(destination);
   if (!venue) return 'unknown';

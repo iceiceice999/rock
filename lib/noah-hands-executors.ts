@@ -14,6 +14,7 @@ import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrat
 import { COCONALA_BOARD_URL, postingFromCoconalaPage, readCoconalaBoard, readCoconalaPublicPage, readCoconalaRequest } from './noah-coconala-pages.ts';
 import { CROWDWORKS_BOARD_URL, postingFromCrowdworksPage, readCrowdworksBoard, readCrowdworksPublicPage } from './noah-crowdworks-pages.ts';
 import { pickPostingsToRead } from './noah-work-share.ts';
+import type { NoahSealPermit } from './noah-identity-permit.ts';
 import type { ConfiguredRegistration } from './noah-registration.ts';
 import { COCONALA_DESK_POLICY, triageGig, type GigPosting } from './sky-gig-desk.ts';
 import { SKY_GIG_CAPABILITIES, SKY_GIG_OFFERS } from './sky-gig-offers.ts';
@@ -60,31 +61,35 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
   };
 }
 
-/** 登録先の項目から、自動で頼めるか・要る段を決める。本人が書く欄（profileField の無い必須の欄・パスワード）がある登録先は、頼めない（null）。 */
+/** 登録先の項目から、自動で頼めるか・要る段を決める。本人が書く欄（profileField の無い必須の欄・パスワード）がある登録先は、頼めない（null）。身分証の番号（封から入れる欄）は、document の段。 */
 export function registrationDestinationLevel(provider: ConfiguredRegistration): HandLevel | null {
   if (!HAND_DESTINATION.test(provider.id)) return null;
-  if (provider.fields.some((f) => f.type === 'password' || (f.required && !f.profileField))) return null;
-  return maxLevel(provider.fields.map((f) => registrationFieldLevel(f.profileField)));
+  if (provider.fields.some((f) => f.type === 'password' || (f.required && !f.profileField && !f.seal))) return null;
+  return maxLevel(provider.fields.map((f) => (f.seal ? 'document' : registrationFieldLevel(f.profileField))));
 }
+/** 書類や顔の画像を求める登録先か。求める所は、段や委任状に関わらず、本人が登録先の画面で出す（R-noah-registration-agent-07）。 */
+export const registrationNeedsImage = (provider: Pick<ConfiguredRegistration, 'fields'>) => provider.fields.some((f) => f.type === 'file' || f.profileField === 'identityDocument');
 
 /** 本人がする登録（手の記録の印が person_only）に渡す物。fields は、その画面に登録情報から入る項目の名前だけ（値は入れない）。url は、今ある登録の画面。 */
 export type RegistrationHandoff = { name: string; url: string; fields: string[] };
 export function registrationHandoff(provider: ConfiguredRegistration): RegistrationHandoff {
   return {
     name: provider.name, url: `/noah/registration?${new URLSearchParams(provider.agentIds[0] ? { agent: provider.agentIds[0] } : {})}`,
-    fields: provider.fields.filter((f) => f.profileField && f.type !== 'password').map((f) => f.label),
+    fields: provider.fields.filter((f) => f.profileField && f.type !== 'password' && f.type !== 'file').map((f) => f.label),
   };
 }
 
 export type RegistrationStartCall = (owner: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
 /**
  * 登録を頼む手。start は、今ある登録の入口（POST /api/noah/registration と同じ関数）を、サーバーの中から呼ぶ。
- * profile は、本人の登録情報の版と、本人確認の書類の ID だけを返す（値は返さない）。
+ * profile は、本人の登録情報の版と、保存した登録情報から入れられる項目の鍵だけを返す（値は返さない）。
+ * identity は、番号を求める登録先の時に、預けた番号の封と、本人が先に出した 1 回分の許可を選ぶ。無い時・任せ方が「たずねる」の時は null で、番号を入れずに、本人へ画面を渡す。
  */
 export function createRegistrationExecutor(deps: {
   providers: ConfiguredRegistration[];
   start: RegistrationStartCall | null;
-  profile: (owner: string) => Promise<{ revision: number; documentIds: string[] }>;
+  profile: (owner: string, provider: ConfiguredRegistration) => Promise<{ revision: number; fields: string[] }>;
+  identity?: (owner: string, provider: ConfiguredRegistration, jobId: string) => Promise<{ sealId: string; permit: NoahSealPermit } | null>;
 }): HandExecutor | undefined {
   const start = deps.start;
   if (!start) return undefined;
@@ -92,14 +97,13 @@ export function createRegistrationExecutor(deps: {
     const args = raw as RegistrationStartArgs;
     const provider = deps.providers.find((p) => p.id === args.destination);
     if (!provider || registrationDestinationLevel(provider) === null) return { state: 'failed', summary: 'この登録先には、自動で頼めません。' };
-    const profile = await deps.profile(ctx.ownerId);
-    const fields = provider.fields.filter((f) => f.profileField && f.type !== 'password').map((f) => f.key);
-    const needsDocument = provider.fields.some((f) => f.profileField === 'identityDocument');
-    if (needsDocument && !profile.documentIds.length) return { state: 'failed', summary: `${provider.name}: 本人確認の書類がまだありません。` };
+    if (registrationNeedsImage(provider)) return { state: 'failed', summary: `${provider.name}: 書類や顔の画像が要ります。本人が、登録先の画面で直接します。` };
+    const profile = await deps.profile(ctx.ownerId, provider);
+    const number = provider.fields.some((f) => f.seal) ? await deps.identity?.(ctx.ownerId, provider, ctx.callId).catch(() => null) ?? null : null;
     const body = {
       action: 'start', id: ctx.callId, providerId: provider.id, agentId: provider.agentIds[0], revision: provider.revision, termsVersion: provider.termsVersion,
       values: {}, consent: true, termsAccepted: true,
-      profile: { revision: profile.revision, fields, ...(needsDocument ? { documentId: profile.documentIds[0] } : {}) },
+      profile: { revision: profile.revision, fields: profile.fields, ...(number ? { sealId: number.sealId, permit: number.permit } : {}) },
     };
     let reply: { status: number; body: unknown };
     try { reply = await start(ctx.ownerId, body); } catch { return { state: 'unknown', summary: `${provider.name}: 結果を確かめられませんでした。送り直していません。` }; }

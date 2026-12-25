@@ -109,10 +109,12 @@ void test('a profile with only an older consent receipt cannot be reused for the
   const resolve=registrationProfileResolver(f.store,f.authenticate),request=await f.request({});
   await assert.rejects(()=>resolve(request,providers()[0],{revision:1,fields:['contact']}),{status:409});
 });
-void test('selected document reaches resolver in memory, never as a public URL; stale profile is rejected',async()=>{
+void test('an ID image saved earlier is never put into a registration; stale profile is rejected',async()=>{
   const f=fixture();const p=await f.store.addDocument('alice',0,'identity.pdf','application/pdf',new TextEncoder().encode('%PDF-1.7\nsynthetic'),PROFILE_CONSENT_VERSION);
   const resolve=registrationProfileResolver(f.store,f.authenticate),provider=providers()[0],request=await f.request({});
-  const resolved=await resolve(request,provider,{revision:1,fields:['identity'],documentId:p.documents[0].id});assert.equal(resolved.documents.identity.type,'application/pdf');assert.match(Buffer.from(resolved.documents.identity.base64,'base64').toString(),/^%PDF/);assert.equal(resolved.values.identity,'identity.pdf');
+  await assert.rejects(()=>resolve(request,provider,{revision:1,fields:['identity']}),/あなたが直接出してください/);
+  await assert.rejects(()=>resolve(request,provider,{revision:1,fields:['identity'],documentId:p.documents[0].id}),{status:409});
+  const resolved=await resolve(request,provider,{revision:1,fields:[]});assert.deepEqual([resolved.values,resolved.documents],[{},{}]);
   await f.store.change('alice',1,p=>({...p,fields:{name:'changed'}}));await assert.rejects(()=>resolved.beforeSend(),{status:409});
 });
 

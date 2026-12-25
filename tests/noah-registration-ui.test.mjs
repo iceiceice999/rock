@@ -360,12 +360,12 @@ void test('registration dialogue has a distinct line for each character and pres
   }
 });
 
-void test('a required ID document that cannot be added hands the owner to the registration site instead of a dead button', async t => {
+void test('a required ID image, even with one saved earlier, hands the owner to the registration site instead of a dead button', async t => {
   const p = { ...provider, verificationUrl: provider.providerOrigin + '/signup', fields: [{ ...provider.fields[0], profileField: 'email' }, { key: 'name', label: '氏名', type: 'text', required: true, maxLength: 120, profileField: 'name' }, { key: 'doc', label: '書類', type: 'file', required: true, maxLength: 200, profileField: 'identityDocument' }] };
   const documents = [{ id: 'd1', name: 'old.png', type: 'image/png', bytes: 1, uploadedAt: 1 }];
   const open = async profile => { const h = harness(async (_u, o) => o.method === 'POST' ? Response.json({ job: job('running') }) : Response.json({ providers: [p] }), [], { profile }); t.after(() => h.close()); await h.flush(); return h; };
   const fields = { email: 'saved@example.com', name: 'Test Name' };
-  for (const profile of [null, reusableProfile({ email: fields.email }), reusableProfile({ ...fields, identityExpiry: '2020-01-01' }, { documents }), profileWithCompanion('tora', fields)]) {
+  for (const profile of [null, reusableProfile({ email: fields.email }), reusableProfile({ ...fields, identityExpiry: '2020-01-01' }, { documents }), reusableProfile(fields, { documents }), profileWithCompanion('tora', fields)]) {
     const h = await open(profile);
     assert.match(h.text(), /この登録は、登録先の画面で、あなたが直接します。/);
     assert.match(h.text(), /本人確認の書類は、登録先の画面で、あなたが直接出してください。/);
@@ -376,11 +376,6 @@ void test('a required ID document that cannot be added hands the owner to the re
     h.submit(); await h.flush();
     assert.equal(h.calls.some(c => c.options.method === 'POST'), false);
   }
-  // 前に預けた書類が使える人は、今までどおり登録できる。書類の欄は、外して行き止まりにできない。
-  const h = await open(reusableProfile(fields, { documents }));
-  assert.equal(h.nodes().filter(n => n.type === 'button' && n.props.children === '編集').length, 2);
-  h.submit(); await h.flush();
-  assert.equal(JSON.parse(h.calls.find(c => c.options.method === 'POST').options.body).profile.documentId, 'd1');
 });
 
 void test('a number taken from the sealed box does not block registration, and nothing is sent without the signature of this device', async t => {
@@ -397,5 +392,5 @@ void test('a number taken from the sealed box does not block registration, and n
   allow = true;
   h.submit(); await h.flush();
   assert.equal(JSON.parse(h.calls.find(c => c.options.method === 'POST').options.body).profile.sealId, 'seal-1');
-  assert.deepEqual([signed[1].sealId, signed[1].destination, signed[1].values], ['seal-1', p.id, { [p.fields[0].key]: 'saved@example.com' }]);
+  assert.deepEqual([signed[1].sealId, signed[1].destination, structuredClone(signed[1].values)], ['seal-1', p.id, { [p.fields[0].key]: 'saved@example.com' }]);
 });

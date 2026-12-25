@@ -20,12 +20,12 @@ const refused = (key, value, label) => assert.throws(() => validateProfileFields
 }, `${key}: ${value}`);
 
 const forbiddenFields = (fields) => Object.entries(fields).filter(([key, field]) =>
-  /card|cvv|cvc|pin|pass|secret|my_?number|personalNumber/i.test(key) || /カード|暗証|パスワード|パスコード|個人番号|マイナンバー|セキュリティコード/.test(field.label)).map(([key]) => key);
+  /card|cvv|cvc|pin|pass|secret|my_?number|personalNumber/i.test(key) || /カード|暗証|パスワード|パスコード|個人番号|マイナンバー|セキュリティコード|画像|写真/.test(field.label) || /image|photo|picture|selfie|document|scan/i.test(key)).map(([key]) => key);
 
-void test('カードの番号・暗証番号・個人番号の欄が無い', () => {
+void test('支払いカードの番号・暗証番号・個人番号・画像の欄が無い', () => {
   assert.deepEqual(forbiddenFields(NOAH_PROFILE_FIELDS), []);
   // この試験が、欄を足した時に落ちる事: 名前だけ、見出しだけでも見つける。
-  const added = { cardNumber: { label: '番号' }, pinCode: { label: '番号' }, myNumber: { label: '番号' }, a: { label: 'カード番号' }, b: { label: '暗証番号' }, c: { label: '個人番号' } };
+  const added = { cardNumber: { label: '番号' }, pinCode: { label: '番号' }, myNumber: { label: '番号' }, a: { label: 'カード番号' }, b: { label: '暗証番号' }, c: { label: '個人番号' }, idPhoto: { label: '身分証' }, d: { label: '顔の画像' } };
   assert.deepEqual(forbiddenFields({ ...NOAH_PROFILE_FIELDS, ...added }), Object.keys(added));
 });
 

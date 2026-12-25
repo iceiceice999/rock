@@ -14,8 +14,11 @@ import {
 import { createNoahIdentitySealStore, createNoahIdentityHandovers, NOAH_SEAL_PENDING_MS } from '../lib/noah-identity-seal-store.ts';
 import { createPermitKey, signPermit } from '../lib/noah-identity-permit.ts';
 import { createNoahIdentitySealApi } from '../lib/noah-identity-seal-api.ts';
-import { parseRegistrationProviders } from '../lib/noah-registration.ts';
-import { sealDeliverable } from '../lib/noah-registration-profile.ts';
+import { createNoahRegistrationApi, parseRegistrationProviders } from '../lib/noah-registration.ts';
+import { createNumberChooser } from '../lib/noah-hands-number.ts';
+import { createNoahProfileStore } from '../lib/noah-profile-store.ts';
+import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
+import { registrationProfileResolver, sealDeliverable } from '../lib/noah-registration-profile.ts';
 import { createNoahBrowserRegistration, handoverState } from '../lib/noah-browser-registration.ts';
 import { createNoahExternalAccountStore } from '../lib/noah-external-account-store.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
@@ -579,4 +582,46 @@ void test('W-10: a permit given ahead goes to one job only, belongs to its owner
   assert.deepEqual((await f.call('alice', 'GET')).body.permits, []);
   await f.call('alice', 'POST', { ...body, permit: await make() }); clock += 61_000;
   assert.equal(await permits.claim('alice', { ...want, job: 'j4' }), null, 'an expired permit is not handed out');
+});
+
+void test('W-3・W-9: the number goes with an agent registration only when the stage does not ask, once per permit, and never for someone else', async (t) => {
+  const f = await fixture(t), ownerScope = await ownerScopeFor('alice');
+  const { sealId } = await f.deposit();
+  const give = async (revision = 1) => f.store.permit('alice', { sealId, destination: 'example', revision, permit: await signPermit(OWNER_KEY, { ownerScope, sealId, destination: 'example', revision, values: { email: 'a@provider.test' } }, Date.now() + 60_000) });
+  let stage = 'ask', reads = 0;
+  const choose = createNumberChooser({ seals: f.store, stage: async () => { reads += 1; if (stage === 'broken') throw Error('trust'); return stage; } });
+  await give();
+  for (const next of ['ask', 'deny', 'broken']) { stage = next; assert.equal(await choose('alice', browserProvider(), `job-${next}`), null, next); }
+  stage = 'tell';
+  assert.equal(await choose('bob', browserProvider(), 'job-b'), null);
+  assert.equal(await choose('alice', browserProvider({ identityBasis: undefined }), 'job-x'), null, 'no basis, no number');
+  assert.equal(await choose('alice', browserProvider({ revision: 2 }), 'job-x'), null, 'a changed destination');
+  const both = await Promise.all([choose('alice', browserProvider(), 'job-1'), choose('alice', browserProvider(), 'job-2')]);
+  assert.equal(both.filter(Boolean).length, 1); assert.equal(both.find(Boolean).sealId, sealId);
+  await give(); stage = 'trust';
+  assert.equal((await choose('alice', browserProvider(), 'job-3')).sealId, sealId, 'no waiting when the owner entrusts it');
+  assert.ok(reads > 0);
+});
+
+void test('W-9: through the real registration entry, the chosen number reaches the Worker once; a seal of someone else and an unsigned one are refused', async (t) => {
+  const provider = browserProvider({ name: 'Example', agentIds: ['agent'], revision: 1, providerOrigin: 'https://provider.test/', verificationUrl: 'https://provider.test/verify', termsUrl: 'https://provider.test/terms', termsVersion: '1', executorName: 'Noah',
+    fields: [{ key: 'email', label: 'メール', type: 'email', profileField: 'email', required: true, maxLength: 200 }, { key: 'passport', label: '番号', type: 'text', seal: 'number', required: true, maxLength: 12 }], requiresAccount: true });
+  const f = await browserFixture(t, provider);
+  f.data.sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT,revision INTEGER,updated_at TEXT)');
+  const profiles = createNoahProfileStore(memoryBucket(), { active: 'v1', keys: { v1: randomBytes(32).toString('hex') } });
+  for (const owner of ['alice', 'bob']) await profiles.change(owner, 0, p => ({ ...p, reuseEnabled: true, fields: { email: 'a@provider.test' }, consents: [{ version: PROFILE_CONSENT_VERSION, at: 1, action: 'save', fields: ['email'], documents: [] }] }));
+  const post = async (owner, id, profile) => {
+    const api = createNoahRegistrationApi({ db: f.data.db, providers: [provider], token: 't'.repeat(40), executor: f.runtime.executor, resolveProfile: registrationProfileResolver(profiles, async () => owner, true, f.store) });
+    const response = await api(new Request('https://avoado.si/api/noah/registration', { method: 'POST', headers: { origin: 'https://avoado.si', 'Content-Type': 'application/json', 'x-user': owner, 'X-Noah-Registration-Key': 'a'.repeat(64), 'X-Rock-Owner-Scope': await ownerScopeFor(owner) },
+      body: JSON.stringify({ action: 'start', id, providerId: 'example', agentId: 'agent', revision: 1, termsVersion: '1', values: {}, consent: true, termsAccepted: true, profile: { revision: 1, fields: ['email'], ...profile } }) }));
+    return response.status;
+  };
+  const { permit } = await f.sealedFor('alice'), sealId = f.done.sealId, id = randomUUID();
+  assert.equal(await post('alice', randomUUID(), { sealId }), 409, 'no signature');
+  assert.equal(await post('bob', randomUUID(), { sealId, permit }), 409, 'a seal of someone else');
+  assert.equal(f.bodies.length, 0);
+  assert.deepEqual(await Promise.all([post('alice', id, { sealId, permit }), post('alice', id, { sealId, permit })]).then(all => all.every(status => status < 300)), true);
+  const sealed = f.bodies.filter(body => body.sealed);
+  assert.equal(sealed.length, 1); assert.equal(sealed[0].sealed.envelope.sealId, sealId); assert.deepEqual(sealed[0].sealed.permit, permit);
+  assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(NUMBER));
 });
