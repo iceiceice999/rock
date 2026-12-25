@@ -41,3 +41,101 @@ void test('Noah eSIM guidance preserves the Agent handoff and rejects unrelated 
   assert.equal(noahEsimAccessHref('https://evil.test/'), '/noah/esim?returnTo=%2Fnoah');
   assert.equal(noahEsimAccessHref('/noah/esim#conditions'), '/noah/esim');
 });
+
+void test('one eSIM order leaves one owner, and a failed save leaves nothing behind', async (t) => {
+  // There is no member table. rockstar_accounts holds sign-in recovery, so the entitlement row
+  // (one per order, owned by the buyer) is the only record that eSIM use has started.
+  const { readFileSync } = await import('node:fs');
+  const { Miniflare, convertV4MiniflareOptions } = await import('miniflare');
+  const { esimDeviceEntitlementStore } = await import('../lib/esim-device-entitlement-store.ts');
+  const worker = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: 'export default {fetch(){return new Response("fixture")}}',
+    compatibilityDate: '2026-08-18', d1Databases: ['DB'],
+  }));
+  t.after(() => worker.dispose());
+  const db = await worker.getD1Database('DB');
+  for (const file of ['0018_sky_commerce', '0030_esim_provider_order_once', '0034_esim_install_receipts',
+    '0035_esim_device_gateway_entitlements', '0036_nostalgic_miek', '0038_android_attested_gateway_keys']
+    .map(name => `../drizzle-legacy/post-site-bridge/${name}.sql`).concat('../drizzle/0028_rockstar_accounts.sql'))
+    for (const sql of readFileSync(new URL(file, import.meta.url), 'utf8').split('--> statement-breakpoint').filter(part => part.trim()))
+      await db.prepare(sql).run();
+  const now = Date.now(), hash = character => character.repeat(64);
+  const insert = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`)
+    .bind(...Object.values(row)).run();
+  const count = async (sql, ...values) => (await db.prepare(sql).bind(...values).first()).n;
+  async function order(owner) {
+    const id = crypto.randomUUID(), challenge = crypto.randomUUID();
+    await insert('sky_commerce_orders', { id, buyer_user_id: owner, seller_user_id: 'seller', mode: 'live', package_key: 'esim',
+      manifest_sha256: hash('1'), name: 'eSIM', amount_minor: 1500, commission_minor: 150, refunded_minor: 0, currency: 'jpy',
+      account_id: 'account', offer_revision: 1, terms_url: 'https://example.invalid/terms', refund_policy: 'fixture',
+      status: 'paid', created_at: now, updated_at: now });
+    await insert('esim_provider_orders', { sky_order_id: id, provider: 'esim-go-v3', owner_user_id: owner, package_key: 'esim',
+      manifest_sha256: hash('1'), provider_bundle_name: 'bundle', quote_digest: hash('2'), quote_total: '10.00', quote_currency: 'USD',
+      state: 'profile_bound', provider_order_reference: `provider-${id}`, profile_digest: hash('a'), created_at: now, updated_at: now });
+    await insert('esim_device_install_receipts', { challenge_id: `install-${id}`, sky_order_id: id, owner_user_id: owner,
+      profile_digest: hash('a'), device_ref: 'device', issuer_id: 'carrier', key_id: 'key', receipt_sha256: hash('b'),
+      evidence_source: 'carrier_privileged', observed_at: now, verified_at: now });
+    const shared = { profileDigest: hash('a'), deviceRef: 'device', installReceiptSha256: hash('b'), starterPackId: 'pack',
+      starterPackVersion: '1.0.0', starterPackManifestSha256: hash('c'), nonceSha256: hash('d') };
+    await esimDeviceEntitlementStore(db).createChallenge({ id: challenge, skyOrderId: id, ownerUserId: owner, ...shared,
+      createdAt: now, expiresAt: now + 60_000, consumedAt: null });
+    return { challengeId: challenge, skyOrderId: id, ownerUserId: owner, ...shared, authorityId: 'authority', keyId: 'key',
+      signatureAlgorithm: 'ES256', devicePublicKeySha256: hash('e'), receiptSha256: hash('f'), observedAt: now, activatedAt: now };
+  }
+  const store = esimDeviceEntitlementStore(db);
+  const members = id => count('SELECT COUNT(DISTINCT owner_user_id) AS n FROM esim_device_entitlements WHERE sky_order_id=?', id);
+
+  const first = await order('buyer-one');
+  assert.equal(await store.saveEntitlement(first, now), 'activated');
+  assert.equal(await store.saveEntitlement(first, now), 'already_active');
+  assert.equal(await count('SELECT COUNT(*) AS n FROM esim_device_entitlements WHERE sky_order_id=?', first.skyOrderId), 1);
+  assert.equal(await members(first.skyOrderId), 1);
+  assert.equal((await store.entitlementByOrder('buyer-one', first.skyOrderId)).ownerUserId, 'buyer-one');
+
+  // The last statement of the batch fails, after the entitlement insert: everything must roll back.
+  const second = await order('buyer-two');
+  await db.prepare(`CREATE TRIGGER fail_consume BEFORE UPDATE ON esim_device_gateway_challenges
+    BEGIN SELECT RAISE(ABORT, 'storage failure'); END`).run();
+  await assert.rejects(store.saveEntitlement(second, now), /storage failure/);
+  assert.equal(await members(second.skyOrderId), 0);
+  await db.prepare('DROP TRIGGER fail_consume').run();
+  assert.equal(await store.saveEntitlement(second, now), 'activated');
+  assert.equal(await members(second.skyOrderId), 1);
+  // Starting eSIM use must not fabricate a sign-in record whose recovery code nobody was shown.
+  assert.equal(await count('SELECT COUNT(*) AS n FROM rockstar_accounts'), 0);
+});
+
+void test('the eSIM screens hold no registration form or password input, and lead to the first job', async () => {
+  const { existsSync, readFileSync, statSync } = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const base = fileURLToPath(new URL('../', import.meta.url));
+  const files = new Map();
+  function resolve(from, id) {
+    const target = id.startsWith('@/') ? path.join(base, id.slice(2)) : id.startsWith('.') ? path.join(path.dirname(from), id) : null;
+    return target && ['', '.tsx', '.ts', '.mjs'].map(suffix => target + suffix)
+      .find(file => /\.(tsx?|mjs)$/.test(file) && existsSync(file) && statSync(file).isFile());
+  }
+  function walk(file) {
+    if (files.has(file)) return;
+    const source = readFileSync(file, 'utf8');
+    files.set(file, source);
+    for (const [, id] of source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+      const next = resolve(file, id);
+      if (next) walk(next);
+    }
+  }
+  for (const page of ['noah/esim', 'noah/purchases', 'connect', 'connect/service', 'connect/done'])
+    walk(path.join(base, 'app', page, 'page.tsx'));
+  const names = [...files.keys()].map(file => path.relative(base, file));
+  for (const reached of ['components/esim-catalog.tsx', 'components/sky-commerce.tsx', 'components/esim-purchase-setup.tsx',
+    'components/rockstar-service-setup.tsx']) assert.ok(names.includes(reached), reached);
+  assert.ok(!names.includes('components/rockstar-account.tsx'));
+  const matching = pattern => names.filter(name => pattern.test(files.get(path.join(base, name))));
+  assert.deepEqual(matching(/type=(?:\{\s*)?["'`]password/), []);
+  assert.deepEqual(matching(/解約しにくい/), []);
+  // Known gap: buying (before the eSIM exists) still needs one platform sign-in. No other eSIM screen may add one.
+  assert.deepEqual(matching(/href=[^>\n]*signin-with-chatgpt/).filter(name => name !== 'components/sky-commerce.tsx'), []);
+  for (const name of ['components/esim-purchase-setup.tsx', 'components/rockstar-service-setup.tsx'])
+    assert.match(files.get(path.join(base, name)), /href="\/noah#first-jobs"/, name);
+});
