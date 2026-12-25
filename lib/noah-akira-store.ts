@@ -544,7 +544,9 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     let statement: AkiraStatementRow | null = null;
     if (!line.instant) {
       const open = await one<{ total: number }>(
-        `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM noah_akira_lines WHERE realm=? AND owner_id=? AND state='open' AND ${NOT_INSTANT}`,
+        // 応援の上乗せの行は、しきい値に数えない（上乗せを選んだだけで、明細に入って取り消せなくなる事が無い）。
+        `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM noah_akira_lines WHERE realm=? AND owner_id=? AND state='open' AND ${NOT_INSTANT}
+          AND json_extract(detail, '$.supportFee') IS NULL`,
         realm, line.ownerId,
       );
       if (Number(open?.total ?? 0) >= rules.thresholdMinor) {

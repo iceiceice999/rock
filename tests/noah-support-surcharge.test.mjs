@@ -637,6 +637,32 @@ void test('one support never gets more surcharge than it was shown: 1 yen and 26
   }
 });
 
+void test('the threshold does not count the surcharge: 964 to 999 yen supports stay open and can be cancelled, as without the surcharge', async (t) => {
+  for (const [amount, statements] of [[963, 0], [964, 0], [999, 0], [1_000, 1]]) {
+    for (const extra of [on(amount), {}]) {
+      const f = supportFixture(t);
+      await f.ready(FAN, 30_000);
+      const created = await f.give(FAN, amount, extra);
+      assert.equal(created.status, 200);
+      assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_statements').get().n, statements, String(amount));
+      const cancelled = await f.post(FAN, { action: 'support.cancel', support: created.body.support.id });
+      assert.equal(cancelled.status, statements ? 409 : 200, String(amount));
+    }
+  }
+});
+
+void test('unpaid lines of an earlier month count for the surcharge too: 1 yen over the cap writes nothing', async (t) => {
+  // 前の月の使った分 2,481 円が未払い。500 円 + 19 円で、ちょうど 3,000 円。
+  for (const [capMinor, status] of [[3_000, 200], [2_999, 409], [2_981, 409], [2_980, 409]]) {
+    const f = supportFixture(t);
+    await f.ready(FAN, capMinor);
+    assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount: 2_481, reference: 'use-nov', label: 'use', month: '2026-11', creatorOwnerId: 'creator-3' })).status, 200);
+    assert.equal((await f.give(FAN, 500, on(500))).status, status, String(capMinor));
+    assert.equal(f.lines().length, status === 200 ? 3 : 1, String(capMinor));
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, status === 200 ? 1 : 0);
+  }
+});
+
 void test('two closes at once form one statement with one surcharge; more than 1,000 rows are split without losing a line', async (t) => {
   const f = supportFixture(t);
   await f.ready(FAN, 3_000);
