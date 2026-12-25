@@ -28,6 +28,7 @@
 | 物 | 名前 |
 | --- | --- |
 | 表 | `noah_hand_devices`（鍵は SHA-256 だけ。本人ごとに、生きている物は 1 つ）・`noah_hand_dispatches`（`drizzle/0095_noah_hand_dispatches.sql`） |
+| 応募の鍵と上限 | `noah_hand_applications`（本人・売り場・募集の番号は 1 行だけ。`drizzle/0103_noah_hand_applications.sql`）。数は `lib/noah-hand-caps.ts` の表。送り方は `lib/noah-hands-rule.ts` の `noahApplySendMode` の 1 つで決める。[手の 3.2](noah-hands.md) |
 | 端末の口 | `POST /api/noah/hands/device`（`take`・`report`。鍵だけで見分ける。Cookie は読まない） |
 | 本人の入口 | `/api/noah/hands` の `device.add`・`device.revoke`・`proposal.report`。鍵を返すのは、足した時の 1 回だけ |
 | 見回り | `/api/noah/automation/tick` |
@@ -45,7 +46,7 @@
 1. 本番の D1 に migration を当てる（足すだけ。`AGENTS.md` §6 の 4 つの条件）。
 2. 2 章の設定を置いて、配備し直す。
 3. Eve に「ココナラで仕事を取ってきて」と頼み、手を持つ設計から Agent を作る。
-4. 委任状の応募の数を「24 時間に 1 件」にし、売り場の注意を読んで同意する。
+4. 売り場の注意を読んで、委任状に同意する。応募の数は、1 つの売り場で、始めの 7 日は 24 時間に 1 件に、自動でなる（その後は 24 時間に 10 件。どれも候補。`lib/noah-hand-caps.ts` の表。`drizzle/0103_noah_hand_applications.sql` を当てた後に効く。当てる前は、委任状の応募の数を「24 時間に 1 件」にする）。
 5. 「パソコンを 1 台つなぐ」を押し、[README の手順](../../toolkits/noah-coconala/README.md#dove)で Mac をつなぐ。
 6. 最初の 1 件は、`--once` で、画面を見ながら送る。
 

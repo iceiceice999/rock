@@ -52,19 +52,33 @@
 - **手が頼んだ登録は、本人が開ける。** 手の記録の行から `registration.open` を押すと、その仕事だけの鍵（本人と仕事の ID からの HMAC）を受け取り、今ある登録の入口で状況を読み、確かめの頁へ進みます。開けるのは、手が登録を頼んでから 24 時間以内だけです（`registration.open` が手の記録の時刻を見る。登録の入口も、仕事の期限〔1 日〕を過ぎた物は 410 で読ませない）。別の本人は開けません。
 - **足すだけの表は、REPLACE でも消せない**（`BEFORE INSERT` の trigger。同じ `id` は止める〔ABORT〕。別の `id` でも、一意の索引〔同じ実行の同じ番・同じ対象・1 つの Agent に生きている委任状 1 つ〕に当たる行は、黙って入らない〔`RAISE(IGNORE)`。REPLACE が古い行を消す前に止まる。`ON CONFLICT DO NOTHING` と同じ結果〕）。
 
+## 3.2 2026-12-25 に足した決まり（応募の鍵・上限の表・委任状の範囲と期限）
+
+決まりの番号は、仕事を取ってくる Agent の R-noah-job-fetch-01・14・15。作業の番号は W-noah-job-fetch-1（残り）・16 と、「千人が使っても壊れない条件」。**どれも、表（`drizzle/0103_noah_hand_applications.sql`）を当てるまでは効かず、手・入口・画面は前と同じ形で動きます。**
+
+- **応募の送り方は、1 つの関数で決める。** `lib/noah-hands-rule.ts` の `noahApplySendMode` が、売り場の表（`venueSendMode`）と、売り場の印（`NOAH_ACCOUNTS` の応募・本人の口）の両方を見て、厳しい方を返します。表の答えが、印の許す所より自動に近い時は、本人が自分で送ります。箱へ入れる所（`lib/noah-hands-dispatch.ts`）と門の判定は、この関数を呼びます。クラウドから送る道を足す時も、同じ関数を呼びます。
+- **同じ募集に 2 回応募しない。** （本人・売り場・募集の番号）は、表 `noah_hand_applications` の主キーです。売り場は売り場の印の ID、番号は募集の ID の `_` より後ろです。鍵は、手の記録に `claimed` を足すのと同じ 1 つのまとまりで取ります（箱へ入れる前）。行は足すだけで、消せません・書き換えられません。
+- **数の上限は、1 つの表から引く。** 正本は `lib/noah-hand-caps.ts` の `NOAH_EARN_CAPS`（数字は全部候補）。応募は、1 つの売り場で、始めの 7 日は 24 時間に 1 件、その後は 24 時間に 10 件です。「始め」は、その本人がその売り場で最初に鍵を取った時です。同じ募集に応募できる人は 3 人までです。上限に当たった応募は鍵を取らず、手の記録は `skipped`（印は `cap`）になります。失敗にも害の合図にも数えず、次の日にまた出せます。委任状の 24 時間の数（本人が選んだ数）と、ブレーキは、今までどおり別に効きます。
+- **委任状の範囲は 5 つ。** Agent・売り場・仕事の種類・金額の上限・期限。足したのは、仕事の種類（売る型の ID。`lib/sky-gig-offers.ts`）と、1 件の金額の上限（初めの値 100,000 円は候補）です。表は `noah_hand_mandate_scopes`（委任状 1 つに 1 行）。範囲の外の応募は `out_of_scope` で、送りません。範囲の外が 3 回（候補）続いたら、画面に、範囲を広げる案を 1 つ出します。
+- **期限は、黙って切らさない。** 期限の 30 日前と 7 日前（候補）と、切れた時に、知らせを 1 回ずつ入れます（符号は `hands:mandate-soon`・`hands:mandate-expired`。送った印は `noah_hand_mandate_notices`）。知らせが表に入った事を確かめてから、印を置きます。
+- **本人が 1 回押すと、1 期ぶん延びる。** 入口は `mandate.extend`。延ばせるのは、30 日前の知らせが出る幅に入ってからです。委任状の行は書き換えられないので、同じ範囲の新しい委任状を 1 つ足し、前の物に止めた時刻を入れます。2 つは `root_id` でつながり、同じ `root_id` の同じ期は 1 行しか入りません。同じ委任状に 2 回押しても、延びるのは 1 回分です。切れた後に押した時は、押した時から 1 期です。文の版か設計が変わった委任状と、本人が止めた委任状は、延びません。
+- **延ばした時は、箱で待っていた応募を続ける。** 箱の「渡してよいか」の文は、その手の記録の委任状か、その委任状を延ばした物（同じ `root_id`）が生きている事を見ます。止めた時と、出し直した時（別の `root_id`）は、前と同じく渡しません。
+
 ## 4. 表と入口
 
 | 物 | 名前 |
 | --- | --- |
 | 表 | `noah_mandates`・`noah_hand_calls`・`noah_hand_brakes`・`noah_hand_runs`・`noah_hand_postings`（`drizzle/0094_noah_hands.sql`） |
-| 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`・`registration.open`。運営だけ `brake.set`・`brake.clear`。範囲の本人の部分は `:` を含んでよい） |
+| 表（2026-12-25） | `noah_hand_applications`・`noah_hand_mandate_scopes`・`noah_hand_mandate_notices` と、`noah_mandates` の期限の索引（`drizzle/0103_noah_hand_applications.sql`。本番の D1 には、まだ当てていない） |
+| 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`・`registration.open`。運営だけ `brake.set`・`brake.clear`。範囲の本人の部分は `:` を含んでよい）。範囲の表がある時だけ: `mandate.agree` が `workKinds`・`priceCapYen` を受け、`mandate.extend` が在り、返事に `scope` が付く |
+| 見回り | `/api/noah/automation/tick` が、委任状の期限の知らせを入れる（`lib/noah-hand-terms-server.ts`。`NOAH_HANDS` か `NOAH_STANDING` が閉じている時は、D1 に何も書かない） |
 | 設定 | `NOAH_HANDS`（`on` で開く） |
 | 応募の手（作業票 350・351） | [Dove](noah-dove.md)。`NOAH_DOVE` が開いている時だけつながる |
 | 296 がつなぐと決めていた所 | `createNoahHandsRunner` の `rule(hand, destination) => 'allowed' \| 'accepted' \| 'silent' \| 'forbidden' \| 'unknown' \| 'person'` と `executors['earn.proposal.send']: (ctx, args) => Promise<{ state, summary }>`、入口の `rule` |
 
 ## 5. 開け方（本人が行う）
 
-1. 本番の D1 に migration を当てる（足すだけ。`AGENTS.md` §6 の 4 つの条件）。
+1. 本番の D1 に migration を当てる（足すだけ。`AGENTS.md` §6 の 4 つの条件）。`0094` の後に `0103` も当てる（`0103` は、`noah_mandates` に索引を 1 つ足すので、`0094` が先）。`0103` が無い間は、応募の鍵・数の上限の表・委任状の範囲と期限は効かない。
 2. `NOAH_STANDING` が開いている事を確かめる（手は、続けて任せるの中でだけ動く）。
 3. `NOAH_HANDS=on` を置いて、今の保存版を配備し直す。最初は、会社の自分のアカウントだけで回す。
 4. 止める時は、`NOAH_HANDS` を外して配備し直す。続けて任せる Agent は、v1 の文に戻る。委任状と手の記録は残る。
