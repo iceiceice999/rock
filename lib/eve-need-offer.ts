@@ -3,10 +3,13 @@
  * 画面（components/noah-need-panel.tsx）とサーバーの両方が読む。通信も保存も時計も持たない。
  */
 import { EVE_SHARED_BUILD_MIN_PEOPLE, eveNeedOffer } from './eve-need-birth.ts';
-import type { EveReplay } from './eve-need-replay.ts';
-import type { EveNeedCoarseFrame } from './eve-need-spec.ts';
+import { eveNeedReplayFit, type EveReplay } from './eve-need-replay.ts';
+import { eveNeedSpec, type EveNeedCoarseFrame } from './eve-need-spec.ts';
+import { evePainTerms } from './eve-pain-intake.ts';
 import { NOAH_NEED_DOMAIN_LABEL, NOAH_PAIN_KIND_LABEL, NOAH_PAIN_STAGE_LABEL } from './noah-need-concepts.ts';
-import { NOAH_RECURRENCE_LABEL, NOAH_TIME_BUCKET_LABEL } from './noah-need-frame.ts';
+import type { NoahNeedGapOffer } from './noah-need-engine.ts';
+import { NOAH_RECURRENCE_LABEL, NOAH_TIME_BUCKET_LABEL, type NoahNeedFrame } from './noah-need-frame.ts';
+import type { NoahNeedEvent } from './noah-need-sources.ts';
 
 export type EveNeedBuildState = 'queued' | 'building' | 'trial' | 'offered' | 'accepted' | 'declined' | 'failed';
 export const EVE_NEED_BUILD_ACTIONS = ['accept', 'decline', 'solved'] as const;
@@ -40,7 +43,7 @@ export type EveNeedBuildView = {
 export function eveNeedBuildAnswer(value: unknown): { id: string; action: EveNeedBuildAction } | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const { id, action, ...rest } = value as Record<string, unknown>;
-  return typeof id === 'string' && /^[a-f0-9-]{36}$/u.test(id) && EVE_NEED_BUILD_ACTIONS.includes(action as EveNeedBuildAction) && !Object.keys(rest).length
+  return typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(id) && EVE_NEED_BUILD_ACTIONS.includes(action as EveNeedBuildAction) && !Object.keys(rest).length
     ? { id, action: action as EveNeedBuildAction } : null;
 }
 
@@ -54,8 +57,16 @@ export function eveNeedBuildText(row: { state: EveNeedBuildState; people: number
       : { action: 'trial-personal', kind: 'gap', key: '', person: '', brief: '', weight: 0 }, name);
     case 'accepted': return row.solved ? `「${name}」で、困りごとが消えました。` : `「${name}」を使っています。困りごとは消えましたか？`;
     case 'declined': return 'いらないと答えました。';
-    case 'failed': return EVE_NEED_FAIL_TEXT[row.reason as EveNeedFailReason] ?? EVE_NEED_FAIL_TEXT.build;
+    case 'failed': return EVE_NEED_FAIL_TEXT[row.reason && Object.hasOwn(EVE_NEED_FAIL_TEXT, row.reason) ? row.reason as EveNeedFailReason : 'build'];
   }
+}
+
+/** 画面に出す 1 文。慎重な負は、Agent の名前（困り方と分野から付く）を出さない。 */
+export function eveNeedBuildLine(build: Pick<EveNeedBuildView, 'state' | 'text' | 'solved' | 'sensitive'>): string {
+  if (!build.sensitive) return build.text;
+  if (build.state === 'offered') return '頼まれた物を、試しに作っておきました。使う？';
+  if (build.state === 'accepted') return build.solved ? '困りごとが消えました。' : '頼まれた物を使っています。困りごとは消えましたか？';
+  return build.text;
 }
 
 /** 「なぜこれか」。読んだ欄のうち、決め手になった 2 つ。慎重な負は、中身を出さない。 */
@@ -77,6 +88,38 @@ export const EVE_NEED_REPLAY_UNKNOWN = 'まだ数えられません。';
  */
 export function eveNeedReplayText(replay: Pick<EveReplay, 'basis' | 'occurrences' | 'sentence'> | null, sensitive: boolean): string {
   return !sensitive && replay && replay.basis !== 'none' && replay.occurrences > 0 && replay.sentence ? replay.sentence : EVE_NEED_REPLAY_UNKNOWN;
+}
+
+/** 端末の中の過去の記録。frames の events は、この events の番号を指す。サーバーへ送る形には入れない。 */
+export type EveNeedPast = { frames: readonly NoahNeedFrame[]; events: readonly NoahNeedEvent[]; now: number; tzOffsetMinutes: number };
+/** 頼んだ負と同じ流れとみなす、負の印の重なり。 */
+const SAME_NEED = 0.5;
+
+/** 届いた物を、同じ負の過去の記録に当てる（端末の中だけ）。同じ負の記録が無い時と、慎重な負は null。 */
+export function eveNeedBuildReplay(build: Pick<EveNeedBuildView, 'signature' | 'coarse' | 'sensitive'>, past: EveNeedPast | null): EveReplay | null {
+  if (!past || build.sensitive || !build.coarse || !build.signature.length) return null;
+  let best: NoahNeedFrame | null = null, bestShare = 0;
+  for (const frame of past.frames) {
+    if (frame.sensitive) continue;
+    const terms = new Set(frame.events.flatMap((index) => [...evePainTerms(past.events[index].text)]));
+    const share = build.signature.filter((term) => terms.has(term)).length / build.signature.length;
+    if (share >= SAME_NEED && share > bestShare) { best = frame; bestShare = share; }
+  }
+  if (!best) return null;
+  const spec = eveNeedSpec({ mode: 'personal', coarse: build.coarse, signature: build.signature, brief: null });
+  return eveNeedReplayFit(spec, best, past.events, past).replay;
+}
+
+/**
+ * 画面が Eve へ頼む時に送る本文。送るのは、負の印・本人が直した 1 文・慎重か・粗い欄・足りない役割だけ。
+ * 過去の記録（replay・設計図・出来事）は、渡されても写さない。
+ */
+export function eveNeedRequestBody(gap: Pick<NoahNeedGapOffer, 'signature' | 'sensitive' | 'coarse' | 'missing'>, brief: string) {
+  const { kind, stage, domain, period, bucket } = gap.coarse;
+  return {
+    signature: gap.signature, brief: brief.trim().slice(0, 200), sensitive: gap.sensitive, frame: { kind, stage, domain, period, bucket },
+    ...(gap.missing.length ? { missing: gap.missing } : {}),
+  };
 }
 
 /** 頼んだ直後の 1 文。作る処理が閉じている間は、作ると言わない（R-eve-need-resolution-02）。 */
