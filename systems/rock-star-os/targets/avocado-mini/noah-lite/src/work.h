@@ -85,6 +85,15 @@ struct Book {
         ++failures;
         return true;
     }
+    // Seconds until the next look. A local cause never reached the site, so it
+    // does not wait out the widened interval. A moved clock cannot exceed 15 min.
+    uint32_t rest(const char *status,uint32_t now) const {
+        if(!strcmp(status,"CACHED")) {
+            const uint32_t left=refreshAt>now?refreshAt-now:1;
+            return left<period?left:period;
+        }
+        return blocked(status) && !unread(status)?period:wait();
+    }
     static bool unread(const char *status) {
         for(auto s:{"TLS","CONNECT","HTTP","FORMAT","LENGTH","TIMEOUT"}) if(!strcmp(status,s)) return true;
         return false;

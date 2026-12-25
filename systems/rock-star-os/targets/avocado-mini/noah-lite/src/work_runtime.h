@@ -24,8 +24,9 @@ static void afterBoot() {
     shown=healthy && book.enabled;
     if(!book.network) status="LOCAL";
     book.mend();
-    // A restart must not shorten the interval of a board that keeps failing.
-    if(book.failures) nextScan=book.wait()*1000;
+    // The failure count survives a restart. Look once after 15 minutes: waiting
+    // the full interval would never read on a device switched off sooner.
+    if(book.failures) nextScan=Book::period*1000;
 }
 static bool stale(){return book.enabled && book.network && !fetching && (book.failures || Book::blocked(status));}
 
@@ -120,8 +121,7 @@ static void tick(){
         fetching=inbox::busy=false;
         status=cancel?"STOP":b.status;
         if(book.settle(status) && strcmp(status,"OK")) persist();
-        nextScan=millis()+book.wait()*1000;
-        if(!strcmp(status,"CACHED")) nextScan=millis()+1000*(book.refreshAt>time(nullptr)?book.refreshAt-time(nullptr):1);
+        nextScan=millis()+book.rest(status,time(nullptr))*1000;
         if(!strcmp(status,"OK") && healthy && book.enabled && book.network) {
             // Shortlist the affordable, less contended partial offers first.
             for(unsigned pass=0;pass<2;pass++) for(unsigned i=0;i<b.used;i++) {
@@ -136,6 +136,8 @@ static void tick(){
         }
         panel::dirty=true;
     }
+    // Once due, stay due: a pause over 24 days must not wrap into a long wait.
+    if(!fetching && int32_t(millis()-nextScan)>0) nextScan=millis();
     if(!healthy || !book.enabled) return;
     if(millis()-lastStep>=1000) {
         lastStep=millis();

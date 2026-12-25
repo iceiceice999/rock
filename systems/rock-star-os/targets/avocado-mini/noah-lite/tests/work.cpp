@@ -23,7 +23,7 @@ static void unreadable(){
     const auto page=card()+card("456","PR投稿","説明","5千円未満");
     { Batch b; assert(!strcmp(load(b,page,page.size()),"OK") && b.used==2); }
     // 1. A different page. Any renamed part must not pass as an empty or uncontested board.
-    for(auto name:{"c-searchItem-bordered","c-itemInfo_title","inner-budget","emphasis-proposalCount","remainingDays"}){
+    for(auto name:{"c-searchItem-bordered","c-itemInfo_title","inner-budget","tile-proposalCount","あと","円","emphasis-proposalCount","remainingDays"}){
         Batch b;
         assert(!strcmp(load(b,swap(page,name,"renamed"),swap(page,name,"renamed").size()),"FORMAT"));
     }
@@ -52,6 +52,11 @@ static void unreadable(){
     for(auto s:{"WIFI","CLOCK","RADIO","SET WIFI","RAM","STOP","CACHED","WAIT"}) assert(!b.settle(s) && b.failures==2);
     for(auto s:{"WIFI","CLOCK","FORMAT","TIMEOUT","HTTP"}) assert(Book::blocked(s));
     for(auto s:{"STOP","CACHED","WAIT","OK","LOCAL"}) assert(!Book::blocked(s));
+    // Even after a wide interval a local cause retries in 15 minutes; the site does not.
+    b.failures=6;
+    for(auto s:{"WIFI","CLOCK","RADIO","SET WIFI","RAM"}) assert(b.rest(s,1800000000)==900);
+    for(auto s:{"TLS","CONNECT","HTTP","FORMAT","LENGTH","TIMEOUT","STOP"}) assert(b.rest(s,1800000000)==21600);
+    b.failures=2;
     // The interval survives a restart, and one good read restores 15 minutes.
     memset(flash,0xff,sizeof flash);
     Job j{};
@@ -61,11 +66,17 @@ static void unreadable(){
     assert(s.saveBook(j));
     Store again;
     assert(again.restore(j) && again.workState.book.failures==2 && again.workState.book.wait()==1800);
+    const Book &kept=again.workState.book;
+    kept.lastRead(line,sizeof line);
+    assert(!strcmp(line,"1/15 17:00 の一覧 20件") && kept.rows[0].lead.id==9);
     assert(b.settle("OK") && !b.failures && b.wait()==900 && !b.settle("OK"));
     b.failures=200; b.mend(); assert(!b.failures);
     // 3. Clock: unset never reads; within 15 minutes waits; a clock corrected backwards does not block.
     assert(!strcmp(b.gate(0),"CLOCK") && !strcmp(b.gate(1767225599),"CLOCK"));
     assert(!strcmp(b.gate(1800000000),"CACHED") && !b.gate(1800000900) && !b.gate(1790000000));
+    // The clock may move between the check and the reply. The wait stays 1 to 900 seconds.
+    assert(b.rest("CACHED",1800000300)==600 && b.rest("CACHED",1800000900)==1 && b.rest("CACHED",1900000000)==1);
+    assert(b.rest("CACHED",1790000000)==900 && b.rest("CACHED",0)==900 && b.rest("OK",0)==900);
 }
 int main(){
     unreadable();
