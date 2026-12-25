@@ -83,23 +83,29 @@ void test('記録（ログ）に、何も書かない', async t => {
 });
 
 void test('受入 3: 端末の中で言葉と合わせる。合う型があれば「すぐ使える」が 3 つまで出る', () => {
-  const types = [row(1, { keys: ['領収書'] }), row(2, { keys: ['請求書'] }), row(3, { keys: ['請求書', '期限'] }), row(4, { keys: ['期限', '一覧'] }), row(5, { keys: ['請求書', '期限', '一覧'] })];
+  const types = [row(1, { keys: ['領収書'] }), row(2, { keys: ['請求', '期限'] }), row(3, { keys: ['請求書', '期限'] }), row(4, { keys: ['期限', '一覧'] }), row(5, { keys: ['請求書', '期限', '一覧'] }), row(6, { keys: ['請求書'] })];
   const evidence = noahMakeEvidence('請求書の期限を一覧にしたい', list(types));
-  assert.deepEqual(evidence.candidates.map(c => c.id), ['type-5', 'type-3', 'type-4', 'type-2'], '合い方の強い順。同じ時は、一覧の順');
+  assert.deepEqual(evidence.candidates.map(c => c.id), ['type-5', 'type-3', 'type-2', 'type-4'], '合い方の強い順。同じ時は、一覧の順。語 1 つ（3 文字）だけの型は入らない');
   const answer = noahMakeSearchAnswer('請求書の期限を一覧にしたい', evidence);
-  assert.equal(answer.kind, 'ready'); assert.deepEqual(answer.candidateIds, ['type-5', 'type-3', 'type-4']);
+  assert.equal(answer.kind, 'ready'); assert.deepEqual(answer.candidateIds, ['type-5', 'type-3', 'type-2']);
   assert.deepEqual(noahMakeEntryAnswer('請求書の期限を一覧にしたい', evidence), answer, '入口の薄い関数も、同じ候補を渡せる');
   assert.equal(evidence.types.get('type-5').name, '型 5');
   // 全角・大文字の違いは、合わせる前にそろえる。
-  assert.equal(noahMakeSearchAnswer('ＰＤＦ を要約', noahMakeEvidence('ＰＤＦ を要約', list([row(1, { keys: ['pdf'] })]))).kind, 'ready');
+  assert.equal(noahMakeSearchAnswer('ＰＤＦ を要約', noahMakeEvidence('ＰＤＦ を要約', list([row(1, { keys: ['pdf', '要約'] })]))).kind, 'ready');
 });
 
 void test('よくある短い語が 1 つ当たっただけでは、「すぐ使える」にしない（語 2 つ以上か、長い語 1 つ。数は候補）', () => {
-  assert.deepEqual([NOAH_MAKE_MATCH_MIN_KEYS, NOAH_MAKE_MATCH_LONG_KEY_CHARS], [2, 3]);
+  assert.deepEqual([NOAH_MAKE_MATCH_MIN_KEYS, NOAH_MAKE_MATCH_LONG_KEY_CHARS], [2, 5]);
   const types = list([row(1, { name: '請求書の期限一覧', keys: ['請求書', '期限', '一覧'] })]);
   const kind = (words, from = types) => noahMakeSearchAnswer(words, noahMakeEvidence(words, from)).kind;
-  for (const words of ['犬の散歩の写真を一覧にしたい', '賞味期限が近い物で献立を考えたい', '猫の名前を考えたい']) assert.equal(kind(words), 'wait', words);
-  for (const words of ['請求書の期限を一覧にしたい', '期限を一覧にしたい', '請求書をまとめたい']) assert.equal(kind(words), 'ready', words);
+  for (const words of ['犬の散歩の写真を一覧にしたい', '賞味期限が近い物で献立を考えたい', '猫の名前を考えたい', '請求書をまとめたい']) assert.equal(kind(words), 'wait', words);
+  for (const words of ['請求書の期限を一覧にしたい', '期限を一覧にしたい', '請求書の期限を知りたい']) assert.equal(kind(words), 'ready', words);
+  // 「PDF」「メール」「リスト」の 1 語だけでは、関係の無い型に当てない。
+  const common = list([row(1, { name: 'PDF の要点', keys: ['pdf', '要約'] }), row(2, { name: '返信メールの下書き', keys: ['メール', '返信', '下書き'] }), row(3, { name: '買い物リスト', keys: ['買い物', 'リスト'] })]);
+  for (const words of ['PDF を結合したい', 'メールアドレスを変えたい', 'リストラされた']) assert.equal(kind(words, common), 'wait', words);
+  for (const words of ['PDF を要約したい', '長いメールに返信したい', '買い物のリストがほしい']) assert.equal(kind(words, common), 'ready', words);
+  // 長い語の線は、ちょうど 5 文字（候補）から。4 文字では当てない。
+  for (const [key, want] of [['チェック', 'wait'], ['アンケート', 'ready']]) assert.equal(kind(key + 'を手伝って', list([row(1, { keys: [key] })])), want, key);
   // 同じ語を 2 回書いた型でも、1 つと数える。
   assert.equal(kind('写真を消したい', list([row(1, { keys: ['写真', '写真'] })])), 'wait');
 });
