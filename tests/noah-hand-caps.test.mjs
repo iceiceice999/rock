@@ -3,7 +3,7 @@
 // 手元の記憶の中の D1 だけ。実在の売り場への送信は 0（実行する役は、全部この中の偽物か、箱へ入れるだけの物）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { handsFixture, handLine, reply, proposal, OWNER, OTHER, AGENT, AGENT2, PLAN_H, HOUR, DAY } from './fixtures/noah/hands.mjs';
 import { NOAH_EARN_CAPS, mandateNoticeWindowMs, prototypeLimit, venueApplicationLimit } from '../lib/noah-hand-caps.ts';
 import { applicationKey, applicationUse } from '../lib/noah-hand-applications.ts';
@@ -254,7 +254,9 @@ void test('門の先の確かめ: 鍵を持っている → already。人数か�
 // ---------------- migration を当てる前・設定が閉じている時 ----------------
 void test('表が無い時（migration を当てる前）と、設定が閉じている時: 入口の返事は、前と 1 文字も変わらない', async (t) => {
   // tests/fixtures/noah/hands-replies-before-0103.json は、この変更の前の main（e11428114）で、下と同じ筋書きを流して控えた返事。
-  const before = JSON.parse(readFileSync(new URL('./fixtures/noah/hands-replies-before-0103.json', import.meta.url), 'utf8'));
+  // ほかの変更が、わざと入口の返事を変えた時だけ、その変更の中で控えを取り直す（NOAH_HANDS_REPLIES_WRITE=1 を付けて、この試験だけを流す）。
+  const file = new URL('./fixtures/noah/hands-replies-before-0103.json', import.meta.url);
+  const before = JSON.parse(readFileSync(file, 'utf8'));
   const box = {};
   const f = handsFixture(t, {
     rule: (hand, id) => noahHandRule(hand, id, TODAY),
@@ -290,6 +292,7 @@ void test('表が無い時（migration を当てる前）と、設定が閉じ�
   out.busy = await get(api);
   out.rows = JSON.stringify({ calls: f.rows('noah_hand_calls').map((r) => [r.seq, r.hand, r.destination, r.target_key, r.decision, r.reason, r.state]), boxes: f.rows('noah_hand_dispatches').map((r) => [r.state, r.device_id, r.expires_at - r.created_at]), mandates: f.rows('noah_mandates').length, events: f.count('noah_standing_events'), messages: f.rows('noah_standing_messages').map((m) => m.code) });
   out.revoke = await post(api, { action: 'mandate.revoke', agentId: AGENT });
+  if (process.env.NOAH_HANDS_REPLIES_WRITE === '1') { writeFileSync(file, JSON.stringify(out, null, 1)); return; }
   assert.deepEqual(Object.keys(out), Object.keys(before));
   for (const key of Object.keys(before)) assert.deepEqual(out[key], before[key], key);
   // 鍵の表が無い D1 では、様子は「無い」。期限の見回りは、何も書かない。端末の口も、前と同じに動く。
