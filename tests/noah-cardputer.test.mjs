@@ -45,7 +45,8 @@ const {readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync} = await im
 const {execFileSync, spawnSync} = await import('node:child_process');
 const {tmpdir} = await import('node:os');
 const {fileURLToPath} = await import('node:url');
-const {join} = await import('node:path');
+const nodePath = await import('node:path');
+const join = (...parts) => nodePath.join(...parts);
 const firmwareDir = fileURLToPath(new URL('../systems/rock-star-os/targets/avocado-mini/noah-lite/src/', import.meta.url));
 const firmware = () => readdirSync(firmwareDir, {recursive:true,withFileTypes:true})
   .filter(entry => entry.isFile())

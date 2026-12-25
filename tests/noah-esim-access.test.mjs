@@ -60,7 +60,7 @@ void test('one eSIM order leaves one owner, and a failed save leaves nothing beh
     for (const sql of readFileSync(new URL(file, import.meta.url), 'utf8').split('--> statement-breakpoint').filter(part => part.trim()))
       await db.prepare(sql).run();
   const now = Date.now(), hash = character => character.repeat(64);
-  const insert = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`)
+  const insert = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map(() => "?").join(",")})`)
     .bind(...Object.values(row)).run();
   const count = async (sql, ...values) => (await db.prepare(sql).bind(...values).first()).n;
   async function order(owner) {

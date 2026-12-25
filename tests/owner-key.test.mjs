@@ -131,7 +131,7 @@ void test('a recovery code carries 128 random bits and survives being copied by 
     assert.equal(bytes.length, 16);
     seen.add(Buffer.from(bytes).toString('hex'));
     for (let bit = 0; bit < 128; bit++) ones[bit] += (bytes[bit >> 3] >> (bit & 7)) & 1;
-    const wide = [...code].map((c) => (c === '-' ? '　' : String.fromCharCode(c.charCodeAt(0) + 0xfee0))).join('');
+    const wide = code.split('').map((c) => (c === '-' ? '　' : String.fromCharCode(c.charCodeAt(0) + 0xfee0))).join('');
     for (const copied of [code.toLowerCase(), code.replaceAll('-', ' '), wide, code.replaceAll('0', 'o').replaceAll('1', 'l')]) assert.deepEqual(readRecoveryCode(copied), bytes);
   }
   assert.equal(seen.size, 400);
