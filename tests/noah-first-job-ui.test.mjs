@@ -85,7 +85,8 @@ void test('the public home has one collection and available task links inside th
   // ホームを開いた事を 1 回数える通信（POST /api/noah/home-signal。docs/noah/spec-250-first-look.md の 5 章）が加わった。
   // W-noah-character-1: 本人が着せた姿も 1 回だけ読む（GET。読むだけ）。
   assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), [
-    '/api/noah/characters', '/api/noah/combinations', '/api/noah/discover', '/api/noah/home-signal',
+    // W-noah-job-create-4: 「仕事を作る」が開いているかを 1 回だけ読む（GET。閉じている間は、画面は変わらない）。
+    '/api/noah/characters', '/api/noah/combinations', '/api/noah/create', '/api/noah/discover', '/api/noah/home-signal',
   ]);
   assert.ok(ui.calls.every(call => call.method === 'GET' || call.url === '/api/noah/home-signal'));
 });
@@ -111,8 +112,9 @@ void test('catalog cards appear once with or without an available featured job',
       assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/discover/agent?id=${encodeURIComponent(id)}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
-    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion', '/api/noah/home-signal', '/api/noah/characters?view=worn'].includes(call.url))));
+    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion', '/api/noah/home-signal', '/api/noah/characters?view=worn', '/api/noah/create'].includes(call.url))));
     assert.ok(ui.calls.filter(call => call.url === '/api/noah/characters?view=worn').length <= 1);
+    assert.ok(ui.calls.filter(call => call.url === '/api/noah/create').length <= 1);
   }
 });
 

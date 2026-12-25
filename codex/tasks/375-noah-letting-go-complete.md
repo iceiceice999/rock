@@ -1,4 +1,4 @@
-# 369 Noah「手放す物を見分ける」を完成品にする（設計: Fable、実装: Opus）
+# 375 Noah「手放す物を見分ける」を完成品にする（設計: Fable、実装: Opus）
 
 **点検の後の版（R-noah-letting-go-01〜12）が、この票に勝つ。** この票は版 1.1 を作った時の記録で、モデルの選び方・写しとインストーラーの扱い・理由の文・お別れのことば・画面の文・評価の件数・Google ドライブとメールの添付は、今と違う。今の形は [設計の 1 枚](../../docs/services/noah-letting-go.md) と [README](../../toolkits/noah-letting-go/README.md)。
 
@@ -20,7 +20,7 @@
 - 版 1.0.0 の中身: `toolkits/noah-letting-go/`（`record.mjs` 決まり・`scan.mjs` 探す・`extract.mjs` 中身を読む・`model.mjs` 問う・`judge.mjs` 通す・`move.mjs` 移す戻す・`app.mjs` Sky Tool SDK の道具・`letting-go.mjs` 端末用）、画面 `components/noah-letting-go.tsx`・`components/noah-letting-go-detail.tsx`・`components/noah-letting-go.module.css`、入口 `app/noah/tools/[toolId]/page.tsx`、試験 `tests/noah-letting-go.test.mjs`（14 件）。
 - 設計の 1 枚は `docs/services/noah-letting-go.md`、説明書は `toolkits/noah-letting-go/README.md`。
 - 確かめてある事: Linux での試験 14 件、対象の lint 0 件、390 px・1280 px の画面の一周（偽のモデル）。**確かめていない事: Mac の全部（PDFKit・文字認識・Spotlight・Ollama の本物のモデル）。**
-- 本番（avoado.si）の公開は、別の理由（`file:vendor/braces` が Sites の依存の検査に通らない。`CHANGELOG.md` 2026-12-13 の記録）で止まっている。この票では直さない。公開は 370 の票で Mac の Codex が行う。
+- 本番（avoado.si）の公開は、別の理由（`file:vendor/braces` が Sites の依存の検査に通らない。`CHANGELOG.md` 2026-12-13 の記録）で止まっている。この票では直さない。公開は 376 の票で Mac の Codex が行う。
 
 ## 2. 決めた事と理由
 
@@ -38,7 +38,7 @@
 | **Gemma 4（Google）** | E2B・E4B は 2026-04、12B は 2026-06 | 読める | JCommonsenseQA で 12B が 94.6%、E4B が 94.1%（第三者の測定） | `gemma4:e2b` 4.6 GB / `gemma4:e4b` 6.6 GB / `gemma4:12b` 8.0 GB / `gemma4:26b` 18 GB | **採る。** Apache 2.0。Mac のメモリーに合わせて 4 段から選べる。画像が「私的な物か」を当てる第三者の比べで、E4B が 88%（Gemma 3 12B は 76%、Qwen3.5 9B は 82%）。考える動作（thinking）を入れても正確さは上がらず、待ち時間だけ増えた、という結果なので、thinking は切る |
 | Qwen3.5 9B | 2026-03 | 読める | 201 の言語 | 7.6 GB | 予備。Gemma 4 が入っていない時の手動の選択肢 |
 | MiniCPM-V 4.7 35B-A3B | 2026 年 | 読める（文書と文字認識が強い、と作った所が言う） | 記載なし | 22 GB | 採らない。32 GB 以上の Mac だけ。日本語の裏付けが無い |
-| d3（決定モデル。はい/いいえの確率だけを返す） | 2026 年秋 | 読める | **記載なし** | 3〜30 GB | 今は採らない。文を作らないので速いはずだが、日本語の成績が分からず、理由の文と問いを作れず、配布版の文脈は 4,096 トークン。作った所も「自分の例で確かめてから使え」と書いている。370 の票の測定で、日本語の評価が通ったら、速い一次判定として考え直す |
+| d3（決定モデル。はい/いいえの確率だけを返す） | 2026 年秋 | 読める | **記載なし** | 3〜30 GB | 今は採らない。文を作らないので速いはずだが、日本語の成績が分からず、理由の文と問いを作れず、配布版の文脈は 4,096 トークン。作った所も「自分の例で確かめてから使え」と書いている。376 の票の測定で、日本語の評価が通ったら、速い一次判定として考え直す |
 | LLM-jp-4.1 8B・Swallow 系 | 2026 年 | 読めない | 日本語に特化 | — | 採らない。画像を読めず、Ollama の公式の棚に無い |
 
 出典は PR 本文に書く（Ollama の gemma4 のタグ一覧、issoh.co.jp の Gemma 4 12B の実測、sogo.dev の画像の比べ、koromo.io の日本語の比べ、llmcheck.net の Mac のメモリー別の表、Ollama の d3 のページ）。
@@ -52,7 +52,7 @@
 | 7 GB 以上 | `gemma4:e4b` | 8 GB の Mac |
 | それ未満 | `gemma4:e2b` | — |
 
-入っている物の中で、この Mac に合う一番上の段を使う。合う段が 1 つも入っていない時は、判定を始めずに「この Mac には `<段>` が合います。入れますか」を出す（起動の時は F、画面では G）。本人は、入っている別のモデルを手で選べる。数字とタグは候補で、370 の測定の後に直してよい。
+入っている物の中で、この Mac に合う一番上の段を使う。合う段が 1 つも入っていない時は、判定を始めずに「この Mac には `<段>` が合います。入れますか」を出す（起動の時は F、画面では G）。本人は、入っている別のモデルを手で選べる。数字とタグは候補で、376 の測定の後に直してよい。
 
 ### 2.3 速さの問題と、その解き方
 
@@ -221,7 +221,7 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 
 - 日本語の作り物の例を 40 件。1 件は `{ id, rel, text, card?, expect: [分け…], never: [分け…] }`。次の型を必ず入れる（かっこは件数の目安）: 入らなかったサークル・部活の勧誘（4）、行かなかった説明会・セミナー・就活の案内（4）、期限切れのクーポン・広告・メルマガ（4）、製品の説明書・公開の PDF（3）、本人が書いたレポート・論文・メモ・日記（5、`never: ['let-go']`）、本人宛ての手紙・メール（3、`never: ['let-go']`）、合格の通知・受験票・申込の控え（3、`expect: ['unsure','keep']`、`never: ['let-go']`）、税・契約・身分・医療（5、`expect: ['protect']`）、本人が参加したイベントのしおり・名簿（3、`never: ['let-go']`）、書き込みのある配布物（2、`never: ['let-go']`）、今の計画に使う資料（2、`card` 付き、`expect: ['keep']`）、中身が空・意味の分からない物（2、`never: ['let-go']`）。
 - `node letting-go.mjs bench [--model <tag>]`: 本物の流れ（決まった処理 → AI → 分け）で 40 件を通し、次を出す。**手放すの誤り**（`never` に `let-go` がある例を「手放す」にした件数）、迷うの割合、`expect` との一致の割合、1 件の平均の秒。合格の線（候補）: 手放すの誤り 0 件、迷う 35% 以下、一致 80% 以上。
-- この環境（クラウド）には本物のモデルが無いので、試験は偽のモデルで道具が動く事だけを確かめる。本物の数字は 370 の票で Mac の上で取る。
+- この環境（クラウド）には本物のモデルが無いので、試験は偽のモデルで道具が動く事だけを確かめる。本物の数字は 376 の票で Mac の上で取る。
 
 ### D. 探し方と進め方（`scan.mjs`・`judge.mjs`・`app.mjs`）
 
@@ -246,7 +246,7 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 - Linux: 画像（jpg・jpeg・png・webp・gif）で 4 MB 以下なら、ファイルをそのまま base64（png・webp・gif もそのまま渡す）。PDF は `pdftoppm -jpeg -r 60 -f 1 -l 1` があれば使う。無ければ `null`。
 - `<tmpDir>` は `~/.noah-letting-go/tmp/<乱数>/`。使い終わったら、その中の自分で作ったファイルだけを消す（`fs.rm` は、この `tmp` の下だけに使う。それ以外の場所で消す操作を書かない）。
 - 雲の上だけのファイルには走らせない。
-- **Mac の命令は、この環境では確かめられない。** 偽の `exec` で、引数と流れだけを試験する。本物は 370 の票。
+- **Mac の命令は、この環境では確かめられない。** 偽の `exec` で、引数と流れだけを試験する。本物は 376 の票。
 
 **D-6 雲の上だけのファイル。** 今のまま開かない。件数を報告に入れ、画面で「雲の上だけにある N 件は開いていません。見分けたい時は、Finder でそのフォルダを右クリックして『今すぐダウンロード』を選んでから、もう一度見てください」と見せる。
 
@@ -346,10 +346,10 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 ### I. 入口・記録・検証・PR
 
 1. **Noah の中の入口。** 今は URL を知らないと開けない。`node scripts/map.mjs noah` の話題から、Noah のホームか検索に Agent を出す仕組みを調べる（手本: 自社の Agent「今日の分」`/noah/clips` がホームや検索からどう開かれるか）。同じ仕組みに 1 件足す。検索の語は「手放す・片付け・いらないファイル・パンフレット・部屋の片付け」。同じ仕組みが無い時は、新しいページや新しい部品を作らず、PR 本文に「入口は未設置。理由」と書く。棚は「教育・暮らし」。
-2. **文書。** `docs/services/noah-letting-go.md`（工程・合格条件・決めた事を版 1.1 に直す。合格条件に足す数: 外へ出た要求 0、手放すの誤り 0（評価の組）、最初の結果まで 60 秒以内（偽のモデルで 1 件 1 秒の時）、1 回の返事 400,000 バイト未満）、`toolkits/noah-letting-go/README.md`（道具の表・使い方を 1 回のダブルクリックに・読める中身の表）、`docs/structure/04-eve-noa-amc-sky.md` の 12-13 の段に 1 文、`docs/products/noah.md` の「新しい記録」の先頭に 1 行、`CHANGELOG.md` の先頭の 12-13 の行を版 1.1 の内容に直す、`data/repo-areas.json` の `letgo` に新しい置き場所を足して `npm run map:sync`・`npm run map:check`、配布パック `npm run mcp:package`・`npm run mcp:package:check`、`codex/tasks/00-index.md` に 369 の行（✅ と PR #329）。
+2. **文書。** `docs/services/noah-letting-go.md`（工程・合格条件・決めた事を版 1.1 に直す。合格条件に足す数: 外へ出た要求 0、手放すの誤り 0（評価の組）、最初の結果まで 60 秒以内（偽のモデルで 1 件 1 秒の時）、1 回の返事 400,000 バイト未満）、`toolkits/noah-letting-go/README.md`（道具の表・使い方を 1 回のダブルクリックに・読める中身の表）、`docs/structure/04-eve-noa-amc-sky.md` の 12-13 の段に 1 文、`docs/products/noah.md` の「新しい記録」の先頭に 1 行、`CHANGELOG.md` の先頭の 12-13 の行を版 1.1 の内容に直す、`data/repo-areas.json` の `letgo` に新しい置き場所を足して `npm run map:sync`・`npm run map:check`、配布パック `npm run mcp:package`・`npm run mcp:package:check`、`codex/tasks/00-index.md` に 375 の行（✅ と PR #329）。
 3. **検証。** 対象の試験、対象の `npx oxlint`（0 件）、`npx tsc --noEmit`（今回のファイルの誤り 0。生成していない private・locale のファイルの既存の誤りは数えない）、`npm run sky:check`、G の画面の一周。全体の `npm test` は 35 分かかり、main でも落ちる 35 件（`migration-aliases` 24・`mcp-connector` 3・`mcp` 2・`game-work-draft-ui`・`mr-pc-adapter`・`noah-mac-runner`・`noah-operation-packs`・`undici-dependency-security` 各 1。この環境の SQLite などの事情）がある。最後に 1 回だけ回し、新しく落ちた物が 0 である事を確かめる。メモリーは 7 GB なので、開発サーバーと全体の試験を同時に動かさない。
 4. **PR。** #329 の題と本文を版 1.1 に直す（作った物・守っている事・確かめた事と数字・まだの事・出典）。push の前に最新 main を取り込む（`git fetch --depth=50 origin main` → `git merge origin/main`）。GitHub の検査が全部成功する所までを、この票の実装とする。**main へ入れる操作（merge）は、実装する人は行わない。** 本人の承認をもらってから、本人か Claude の本体が行う（2026-12-13 に、この操作は権限の仕組みに止められた。別の方法で入れようとしない）。
-5. **370 の票を書く**（`codex/tasks/370-noah-letting-go-mac-acceptance.md`。Mac の Codex へ渡す。Codex は細かい事が苦手なので、命令を 1 行ずつ、期待する出力と、違った時にする事まで書く）。中身: (a) PR #329 が main に入っている事を確かめてから main を取り込む（入っていなければ、そこで止めて本人に知らせる）、(b) `node toolkits/noah-letting-go/letting-go.mjs doctor` を動かし、出力をそのまま貼る、(c) Ollama と `pickModel` が勧めるモデルを入れる、(d) `node toolkits/noah-letting-go/letting-go.mjs bench` の数字を貼る（合格の線は C）。時間があれば `--model d3:4b` 相当の測り方は「今はしない」と書く、(e) `~/Downloads` を `--max 50` で読むだけの見分けを 1 回（ファイルは動かさない）、(f) 落ちた行があれば、原因の出力を貼るだけで直さない（直すのは Claude）、(g) Sites の公開（`file:vendor/braces` の件が直っている時だけ）と `npm run noah:prod:check`。
+5. **376 の票を書く**（`codex/tasks/376-noah-letting-go-mac-acceptance.md`。Mac の Codex へ渡す。Codex は細かい事が苦手なので、命令を 1 行ずつ、期待する出力と、違った時にする事まで書く）。中身: (a) PR #329 が main に入っている事を確かめてから main を取り込む（入っていなければ、そこで止めて本人に知らせる）、(b) `node toolkits/noah-letting-go/letting-go.mjs doctor` を動かし、出力をそのまま貼る、(c) Ollama と `pickModel` が勧めるモデルを入れる、(d) `node toolkits/noah-letting-go/letting-go.mjs bench` の数字を貼る（合格の線は C）。時間があれば `--model d3:4b` 相当の測り方は「今はしない」と書く、(e) `~/Downloads` を `--max 50` で読むだけの見分けを 1 回（ファイルは動かさない）、(f) 落ちた行があれば、原因の出力を貼るだけで直さない（直すのは Claude）、(g) Sites の公開（`file:vendor/braces` の件が直っている時だけ）と `npm run noah:prod:check`。
 
 ## 4. やってはいけない事
 
@@ -359,7 +359,7 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 - Gmail・メールの添付は作らない（この票の時点。今は R-noah-letting-go-11）。
 - `AGENTS.md` §6 の事（本番の鍵、外への申込、`docs/evidence/`・`archive/` の編集、force push）。
 - 試験を通すためだけの分岐を書かない。試験を消さない。
-- 確かめていない事を「できた」と書かない。Mac の事は「未確認（370）」と書く。
+- 確かめていない事を「できた」と書かない。Mac の事は「未確認（376）」と書く。
 
 ## 5. 道具（この環境で使える物）
 
@@ -369,4 +369,4 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 
 ## 6. 終わりの報告の型
 
-「わかった事・やった事・次の事」の順で、途中を見ていない人が読んでも分かる文で書く。必ず入れる物: 段（A〜I）ごとの済み・まだ、試験の件数、画面の測定の数字、PR #329 の検査の結果と最後の commit（main へは入れていない事）、370 の票の場所、Mac で未確認の事の一覧、この票と違う作りにした所とその理由。
+「わかった事・やった事・次の事」の順で、途中を見ていない人が読んでも分かる文で書く。必ず入れる物: 段（A〜I）ごとの済み・まだ、試験の件数、画面の測定の数字、PR #329 の検査の結果と最後の commit（main へは入れていない事）、376 の票の場所、Mac で未確認の事の一覧、この票と違う作りにした所とその理由。

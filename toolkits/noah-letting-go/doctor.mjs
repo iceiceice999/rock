@@ -60,7 +60,7 @@ export async function runDoctor({
   const status = await ollamaStatus({ env, fetchImpl });
   add('Ollama', status.running, status.running ? `動いています（${status.version}）` : 'この Mac の AI を起動してください。Ollama が動いていません。入っていなければ https://ollama.com/download から入れてください');
   add('入っているモデル', status.running ? status.installed.length > 0 : false, status.installed.length ? status.installed.join('、') : 'ありません');
-  // A model on Ollama's cloud would send the file out; it is named here and never used (369 J-1).
+  // A model on Ollama's cloud would send the file out; it is named here and never used (375 J-1).
   const remote = status.remote ?? [];
   if (remote.length) add('クラウドの AI', true, `Ollama に、クラウドで動く AI が ${remote.length} 個あります（${remote.slice(0, 3).join('、')}）。この Agent は使いません。`);
   const pick = await chooseSavedModel({ dir, totalGB: memory, availableGB: free, installed: status.installed });

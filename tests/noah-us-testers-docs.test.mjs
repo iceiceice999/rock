@@ -8,13 +8,13 @@ const doc = (name) => read(`docs/noah/us-testers/${name}.md`);
 const names = ['posting', 'tasks', 'notes-sheet', 'consent', 'site-rules', 'records'];
 
 void test('6 枚の全部と作業票に、下書きの印がある。作業票から全部へ行ける', () => {
-  const ticket = read('codex/tasks/365-noah-us-testers.md');
+  const ticket = read('codex/tasks/372-noah-us-testers.md');
   for (const name of names) {
     assert.match(doc(name), /下書き。本人の許可の前は出さない/, name);
     assert.ok(ticket.includes(`us-testers/${name}.md`), name);
   }
   assert.match(ticket, /本人の許可の前は出さない/);
-  assert.ok(read('docs/services/noah-us-referral.md').includes('365-noah-us-testers.md'));
+  assert.ok(read('docs/services/noah-us-referral.md').includes('372-noah-us-testers.md'));
 });
 
 void test('求人の文: 要る事が 2 つの言葉でそろう。紹介のお礼と、稼げる額が無い', () => {
@@ -56,7 +56,7 @@ void test('払い方: 求人の文と同意の文が同じ事を言う。払い�
 
 void test('Claude が置いた数に、候補の印がある', () => {
   for (const name of ['posting', 'tasks']) assert.match(doc(name), /2 週間）・[^\n]*候補|10 個）・日数（2 週間）[^\n]*候補/, name);
-  assert.match(read('codex/tasks/365-noah-us-testers.md'), /日数と個数は候補/);
+  assert.match(read('codex/tasks/372-noah-us-testers.md'), /日数と個数は候補/);
 });
 
 void test('記録の表は 5 列だけ。番号のほかに、人を示す物が無い', () => {

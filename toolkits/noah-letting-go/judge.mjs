@@ -248,7 +248,7 @@ export async function lookOver({
   const picture = (file) => (deps.pageImage ?? pageImage)(file.path, file.name, { platform, tmpDir });
   const tag = client?.tag ?? client?.spec ?? null;
 
-  // 369 D-2: copies, files with protect words in the name and installers come out first.
+  // 375 D-2: copies, files with protect words in the name and installers come out first.
   // The rest is looked at in the order most likely to be let go, then oldest first.
   const fixedFirst = (file) => Boolean(duplicateOf(file)) || protectWordsIn(file.rel).length > 0 || isReobtainableType(file.name);
   const scored = new Map(walk.files.map((file) => [file.path, earlyScore(file, today)]));

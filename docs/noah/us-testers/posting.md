@@ -2,7 +2,7 @@
 
 **下書き。本人の許可の前は出さない。**
 
-- 作業票 365（`codex/tasks/365-noah-us-testers.md`）の 1 つ目の物。根拠: R-noah-launch-01、R-noah-launch-04、R-noah-launch-07。
+- 作業票 372（`codex/tasks/372-noah-us-testers.md`）の 1 つ目の物。根拠: R-noah-launch-01、R-noah-launch-04、R-noah-launch-07。
 - 出すのは本人の名前で、本人が読んで直した後。順番は、国内のお年寄りの小さい試し（5 人は候補）で見つかった困った所を直した後（R-noah-launch-02。仮の決め）。
 - 日数（2 週間）・作業の数（10 個）・時間（約 2 時間）・途中でやめた時も同じ額にする事は、Claude が置いた候補。変えるのは本人。
 - `[ ]` の所は、本人が決めて埋める。埋まっていない間は出さない。

@@ -48,7 +48,7 @@ export const TOOL_NAMES = Object.freeze({
  * Only a model that runs on this computer is on the ladder: a cloud name, or a
  * reviewed entry without the digest and size of a local file, is left out.
  * An unfiltered or derived model is never chosen by itself.
- * The numbers are candidates (候補); task 370 measures them on a real Mac.
+ * The numbers are candidates (候補); task 376 measures them on a real Mac.
  */
 const JUDGE_MIN_GB = 2; // smaller ones are too weak to judge a file (候補)
 const JUDGE_LARGE_GB = 16; // from here on a model is large: only when the person chooses it (候補)
@@ -74,7 +74,7 @@ export function isCloudModelTag(tag) {
   return /(^|[:\-_])cloud$/.test(typeof tag === 'string' ? tag.normalize('NFKC').trim().toLowerCase() : '');
 }
 
-/** The message when a model runs on Ollama's cloud (codex/tasks/369 J-1). */
+/** The message when a model runs on Ollama's cloud (codex/tasks/375 J-1). */
 export function notLocalMessage(tag) {
   return `その AI（${tag}）は、Ollama のクラウドで動く物です。ファイルの中身が PC の外へ出るので、この Agent では使いません。`;
 }
@@ -463,7 +463,7 @@ export function questionFor(item, words) {
 const LOOSE_PLACES = /(^|\/)(Downloads|Desktop|ダウンロード|デスクトップ)(\/|$)/i;
 
 /**
- * A score from the name and place only, before any content is read (369 D-2).
+ * A score from the name and place only, before any content is read (375 D-2).
  * Higher means more likely to be let go, so it is looked at sooner:
  * +2 per not-taken word in the name or place (6 at most), +3 for an
  * installer, +1 in Downloads or Desktop, +1 when last changed over 3 years ago.

@@ -129,7 +129,7 @@ async function main(argv) {
 }
 
 main(process.argv.slice(2)).catch((error) => {
-  // A model that cannot be used is explained in plain words (codex/tasks/369 J-1, K-1).
+  // A model that cannot be used is explained in plain words (codex/tasks/375 J-1, K-1).
   if (['MODEL_NOT_LOCAL', 'MODEL_MISSING', 'OLLAMA_NOT_RUNNING'].includes(error?.code)) {
     process.stderr.write(`${modelProblem(error).message}\n`);
     process.exitCode = 1;

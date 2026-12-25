@@ -1,10 +1,10 @@
-# 370 「手放す物を見分ける」を本人の Mac で確かめる（Mac の Codex へ）
+# 376 「手放す物を見分ける」を本人の Mac で確かめる（Mac の Codex へ）
 
-2026-12-13 作成（作業票 369 の I-5）。2026-12-25 に、版 1.2 の決まり（R-noah-letting-go-01〜12）へ合わせて書き直した。この票は、本人の Mac の Codex が、上から順に 1 行ずつ行う。**直すのは Claude。** この票では、何も直さない。違った時は、出た文をそのまま貼って止まる。
+2026-12-13 作成（作業票 375 の I-5）。2026-12-25 に、版 1.2 の決まり（R-noah-letting-go-01〜12）へ合わせて書き直した。この票は、本人の Mac の Codex が、上から順に 1 行ずつ行う。**直すのは Claude。** この票では、何も直さない。違った時は、出た文をそのまま貼って止まる。
 
 ## 0. 先に知っておく事
 
-- 対象は `toolkits/noah-letting-go/`（版 1.2）。使い方は [README](../../toolkits/noah-letting-go/README.md)、設計は [設計の 1 枚](../../docs/services/noah-letting-go.md)。[369 の票](369-noah-letting-go-complete.md) は版 1.1 の時の物で、違う所は README と設計の 1 枚が勝つ。
+- 対象は `toolkits/noah-letting-go/`（版 1.2）。使い方は [README](../../toolkits/noah-letting-go/README.md)、設計は [設計の 1 枚](../../docs/services/noah-letting-go.md)。[375 の票](375-noah-letting-go-complete.md) は版 1.1 の時の物で、違う所は README と設計の 1 枚が勝つ。
 - **順番を変えない。** 写しのフォルダで試験 (a)〜(i) を通す（手順 5）。その後で、本物のフォルダで「移さずに一覧だけ出す」を 1 回行う（手順 6）。**本物のフォルダでは、この票の間、1 件も移さない。**
 - Noah の詳細は、設定で閉じている。全部が通った後に開けるのは本人。Codex は本番の設定に触らない。
 - 本人の許可が要る所は 3 つ。どれも、1 つずつ別に聞く。

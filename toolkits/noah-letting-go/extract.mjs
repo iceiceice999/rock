@@ -415,7 +415,7 @@ const DIRECT_PICTURES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png
  *
  * - macOS: Quick Look makes the picture (`qlmanage -t`; PDF, images, HEIC,
  *   Word, PowerPoint, Excel, Pages, Numbers, Keynote), and `sips` turns it
- *   into a JPEG. Not checked on a real Mac yet (task 370).
+ *   into a JPEG. Not checked on a real Mac yet (task 376).
  * - Elsewhere: jpg/jpeg/png/webp/gif up to 4 MB as they are; a PDF's first
  *   page with `pdftoppm` where it exists; anything else gives null.
  *

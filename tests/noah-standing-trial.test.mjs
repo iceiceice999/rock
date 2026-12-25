@@ -11,7 +11,7 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { NOAH_STANDING_MESSAGES } from '../lib/noah-i18n-standing.ts';
 
 const lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
-const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-first-earning', 'noah-personal-agents', 'noah-reviewer', 'noah-sns-accounts',
+const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-first-earning', 'noah-personal-agents', 'noah-registration-after', 'noah-reviewer', 'noah-sns-accounts',
   'noah-standing-api', 'noah-standing-contract', 'noah-standing-engine', 'noah-standing-store', 'owner-intent'];
 async function server({ esim = new Set(), env = {}, cloud = null, user = OWNER } = {}) {
   const deps = new Map();
@@ -20,7 +20,8 @@ async function server({ esim = new Set(), env = {}, cloud = null, user = OWNER }
   deps.set('./fund-store', { requestUser: async () => user });
   deps.set('./noah-cloud-server', { noahCloudDependencies: () => cloud });
   deps.set('./noah-push-server', { noahPushService: () => ({ notifyOwner: async () => true }) });
-  deps.set('./noah-hands-server', { noahHandsRunner: () => undefined });
+  deps.set('./noah-hands-server', { noahHandsRunner: () => undefined, noahRegistrationAfterParts: () => null });
+  deps.set('./noah-daily-digest-server', { noahDigestedSince: () => async () => false });
   deps.set('./noah-plan-server', { noahPlanSource: () => async (owner) => { if (esim.broken) throw new Error('plan'); return esim.has(owner); } });
   return loadRouteFixture(new URL('../lib/noah-standing-server.ts', import.meta.url), deps);
 }

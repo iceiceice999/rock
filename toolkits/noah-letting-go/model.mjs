@@ -6,7 +6,7 @@
  * words never leave it. There is no cloud model: "nothing leaves this PC" is
  * a promise of the product, not a setting (codex/tasks/277 2.1).
  * Ollama can also forward a request to its own cloud ("…:cloud", "…-cloud", or a
- * model with remote_host / remote_model): such a model is never listed or used (369 J-1).
+ * model with remote_host / remote_model): such a model is never listed or used (375 J-1).
  * The model only answers; record.mjs `classify` decides the split.
  */
 import { execFile } from 'node:child_process';

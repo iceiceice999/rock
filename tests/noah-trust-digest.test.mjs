@@ -232,6 +232,7 @@ void test('登録の組み立て: 受付の返事の後で本人の確かめ待�
     const provider = { id: 'test-site', name: 'テスト登録先', agentIds: ['a'], fields: [], revision: 1, termsVersion: 't' };
     const real = new Map(Object.entries({
       'cloudflare:workers': { env: { NOAH_HANDS: 'on', NOAH_REGISTRATION_AGENT_TOKEN: 'x'.repeat(40) }, waitUntil: (run) => { waits.push(run); } },
+      './noah-registration-contract': await import('../lib/noah-registration-contract.ts'),
       './noah-hands': hands, './noah-hands-executors': executors,
       './noah-hands-runner': { createNoahHandsRunner: (deps) => { given = deps; return {}; }, handNeedsUserKey },
       './noah-registration': {

@@ -1,0 +1,195 @@
+{
+  "_id": "68953fea17ed4e94e552cbfb",
+  "id": "mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF",
+  "private": false,
+  "library_name": "transformers",
+  "tags": [
+    "transformers",
+    "gguf",
+    "abliterated",
+    "uncensored",
+    "en",
+    "base_model:huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated",
+    "base_model:quantized:huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "downloads": 75324,
+  "likes": 22,
+  "modelId": "mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF",
+  "author": "mradermacher",
+  "sha": "c9e90669eeb205d5af35c28a3e9983fc9293c2ec",
+  "lastModified": "2025-08-08T00:52:36.000Z",
+  "gated": false,
+  "disabled": false,
+  "model-index": null,
+  "config": {},
+  "cardData": {
+    "base_model": "huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated",
+    "language": [
+      "en"
+    ],
+    "library_name": "transformers",
+    "license": "apache-2.0",
+    "license_link": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE",
+    "mradermacher": {
+      "readme_rev": 1
+    },
+    "quantized_by": "mradermacher",
+    "tags": [
+      "abliterated",
+      "uncensored"
+    ]
+  },
+  "transformersInfo": {
+    "auto_model": "AutoModel"
+  },
+  "gguf": {
+    "total": 4022468096,
+    "architecture": "qwen3",
+    "context_length": 262144,
+    "chat_template": "{%- if tools %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if messages[0].role == 'system' %}\n        {{- messages[0].content + '\\n\\n' }}\n    {%- endif %}\n    {{- \"# Tools\\n\\nYou may call one or more functions to assist with the user query.\\n\\nYou are provided with function signatures within <tools></tools> XML tags:\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\\n\\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\\n<tool_call>\\n{\\\"name\\\": <function-name>, \\\"arguments\\\": <args-json-object>}\\n</tool_call><|im_end|>\\n\" }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {{- '<|im_start|>system\\n' + messages[0].content + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" and message.content is string and not(message.content.startswith('<tool_response>') and message.content.endswith('</tool_response>')) %}\n        {%- set ns.multi_step_tool = false %}\n        {%- set ns.last_query_index = index %}\n    {%- endif %}\n{%- endfor %}\n{%- for message in messages %}\n    {%- if message.content is string %}\n        {%- set content = message.content %}\n    {%- else %}\n        {%- set content = '' %}\n    {%- endif %}\n    {%- if (message.role == \"user\") or (message.role == \"system\" and not loop.first) %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- else %}\n            {%- if '</think>' in content %}\n                {%- set reasoning_content = content.split('</think>')[0].rstrip('\\n').split('<think>')[-1].lstrip('\\n') %}\n                {%- set content = content.split('</think>')[-1].lstrip('\\n') %}\n            {%- endif %}\n        {%- endif %}\n        {%- if loop.index0 > ns.last_query_index %}\n            {%- if loop.last or (not loop.last and reasoning_content) %}\n                {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content.strip('\\n') + '\\n</think>\\n\\n' + content.lstrip('\\n') }}\n            {%- else %}\n                {{- '<|im_start|>' + message.role + '\\n' + content }}\n            {%- endif %}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if (loop.first and content) or (not loop.first) %}\n                    {{- '\\n' }}\n                {%- endif %}\n                {%- if tool_call.function %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {{- '<tool_call>\\n{\"name\": \"' }}\n                {{- tool_call.name }}\n                {{- '\", \"arguments\": ' }}\n                {%- if tool_call.arguments is string %}\n                    {{- tool_call.arguments }}\n                {%- else %}\n                    {{- tool_call.arguments | tojson }}\n                {%- endif %}\n                {{- '}\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.first or (messages[loop.index0 - 1].role != \"tool\") %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if loop.last or (messages[loop.index0 + 1].role != \"tool\") %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n{%- endif %}",
+    "bos_token": "<|endoftext|>",
+    "eos_token": "<|im_end|>",
+    "totalFileSize": 8051285792
+  },
+  "siblings": [
+    {
+      "rfilename": ".gitattributes",
+      "blobId": "499b040dd4e34165b4ff0df5c260e8b62673deee",
+      "size": 2590
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.IQ4_XS.gguf",
+      "blobId": "8c6b0d27bdd6abc93da8ae02b9924ade7b93f7ba",
+      "size": 2286316832,
+      "lfs": {
+        "sha256": "58563093919bb4c5f132eed5b1f1f2670d63aa0267e5113062002f76ce86003a",
+        "size": 2286316832,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q2_K.gguf",
+      "blobId": "b81859e45f7251ee2fc200266f2888987ae01813",
+      "size": 1669500192,
+      "lfs": {
+        "sha256": "f68f240d7bda40c722f4d480a54e5b2b2fcff7dbc3f24f701d38babc523a401b",
+        "size": 1669500192,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q3_K_L.gguf",
+      "blobId": "89a13050017d92640c928dc1cdcedbc8583bf268",
+      "size": 2239786272,
+      "lfs": {
+        "sha256": "962e2487b322333b83b49e9db9cf295acd239a30116fda713f849ab07b619283",
+        "size": 2239786272,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q3_K_M.gguf",
+      "blobId": "e800e35b5b97ce9f8d10aac3dae420bbf47a40d6",
+      "size": 2075618592,
+      "lfs": {
+        "sha256": "99b57b42c71c47ba1322b86b57ecf76c25794161aab10f9de7ab3960de506602",
+        "size": 2075618592,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q3_K_S.gguf",
+      "blobId": "7e21becaa1481ae3db909d51d7c7d7db68eca8cc",
+      "size": 1886997792,
+      "lfs": {
+        "sha256": "ae164a1f16f6992041d06cc6c8acbbdbae58f8bb8597085bd531853fe31c2b6b",
+        "size": 1886997792,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q4_K_M.gguf",
+      "blobId": "0cfe8f7945e321fc3aa6a25e771e7dc152c7dc08",
+      "size": 2497281312,
+      "lfs": {
+        "sha256": "b1324e2f1bd2e0610d591f54f93e38d90b187f69d1f215f4cace349eade678d7",
+        "size": 2497281312,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q4_K_S.gguf",
+      "blobId": "896a07988c9350c0f5df7931b9cd0083c3c8b1e6",
+      "size": 2383310112,
+      "lfs": {
+        "sha256": "2997a9c36a8eae8dc3a49fc987050e8199095bd401084303f11e77536da80544",
+        "size": 2383310112,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q5_K_M.gguf",
+      "blobId": "3a04e4d60df78fe791d6028c0cc2924566fbf069",
+      "size": 2889514272,
+      "lfs": {
+        "sha256": "3b50bafc887098d7112b065f0d3c87ad093b779d438a7378a10676230383e6e8",
+        "size": 2889514272,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q5_K_S.gguf",
+      "blobId": "8f2e7dea1c6159c582cdde6a8694d9ca730bca15",
+      "size": 2823712032,
+      "lfs": {
+        "sha256": "874d8e1d8cfade47d07cfd3a4f09d7ab7120d64f9a7ccd17ab22701613f70e8c",
+        "size": 2823712032,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q6_K.gguf",
+      "blobId": "76d8a778959007b6f6e7279784bbe65984f1abce",
+      "size": 3306261792,
+      "lfs": {
+        "sha256": "af2b42201062d26bb4f22bd589a2fe206ea6c470be091609ce01c790af840ea2",
+        "size": 3306261792,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.Q8_0.gguf",
+      "blobId": "7381d02bcf7b72ec46dafed5911501ef054d5ca6",
+      "size": 4280405792,
+      "lfs": {
+        "sha256": "f3b6a790d226efadd863152415713d4d177a22e80eb37bc54537dab110062f31",
+        "size": 4280405792,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "Huihui-Qwen3-4B-Instruct-2507-abliterated.f16.gguf",
+      "blobId": "553899f9b9883282590cadab3b4985c2740144b6",
+      "size": 8051285792,
+      "lfs": {
+        "sha256": "a02397d9eedcc52b7d98fb8d675e07849dffce40ae5800d4339e1163d6288205",
+        "size": 8051285792,
+        "pointerSize": 135
+      }
+    },
+    {
+      "rfilename": "README.md",
+      "blobId": "023ee6e522d0a6b6a52b378b29a9f948a0af83f6",
+      "size": 4336
+    }
+  ],
+  "spaces": [],
+  "createdAt": "2025-08-08T00:08:10.000Z",
+  "usedStorage": 36389990784,
+  "hashAlgorithm": "sha1",
+  "storageVersion": 1
+}

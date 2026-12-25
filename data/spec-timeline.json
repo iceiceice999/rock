@@ -77,6 +77,163 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "15:50",
+      "area": "eve",
+      "title": "イブは設計だけ。工程ごとに合う・安いエンジンへ振り分ける",
+      "detail": "2026-12-19 の設計を実装する。純粋関数で、同じ入力なら同じ割り当て。無検閲は自動で選ばない。断られた工程は held: content-review にして本人を待つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（15:50 音声メモ、2 人の会話「イブは設計し"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/370-eve-engine-router.md",
+      "also": [
+        "noah-connect",
+        "safety"
+      ],
+      "id": "2026-12-25-eve-76a31a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "device",
+      "title": "無検閲のモデルの出す先を、携帯だけの利用者へ広げる",
+      "detail": "携帯は、通常版でブラウザを測る所から始める。無検閲を携帯で開ける条件は 6 つ。開けるのは本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（14:53「Macない人はどうするの？携帯だけ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/368-eve-phone-local-model.md",
+      "also": [
+        "eve",
+        "safety"
+      ],
+      "id": "2026-12-25-device-41fd51"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "earn",
+      "title": "登録は、情報を 1 回入れて、いろいろな所へ",
+      "detail": "本人に戻るのは、本人確認の撮影・CAPTCHA・売り場が本人だけと決めている所。自動で登録できる先は、今は 1 つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（14:53「情報一回だけ入れて、あとは同じもの"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/earn-button-20261225.md",
+      "also": [
+        "noah-connect"
+      ],
+      "id": "2026-12-25-earn-12297d"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "earn",
+      "title": "稼ぐ入口を、会話からボタンに変える",
+      "detail": "最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。設定は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（14:53「稼ぐボタンを作る感じ」「会話なくても"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/369-eve-earn-button.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-earn-75fb88"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "eve",
+      "title": "新しいモデルを、公式の口だけで集めて候補の表を作る",
+      "detail": "Hugging Face・GitHub・Hacker News・Zenn・Qiita などの口とフィードを読む。Reddit・Ollama の一覧・X は読まない。モデルを取らず、選ばない。入れるかは、人が測って決める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（14:53「最新がわかるように検索を工夫して」）"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-model-watch.mjs",
+      "also": [
+        "safety",
+        "device"
+      ],
+      "id": "2026-12-25-eve-384ff7"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "eve",
+      "title": "本人の端末で動くモデルを、役割表の「手元の席」に座らせる",
+      "detail": "つなぐ先は 127.0.0.1 だけ。無検閲の席は、本人の同意が要る。Mac に入れてある物を、通常版と比べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。本人の端末で動いてい"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/366-eve-local-seat.md",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-25-eve-afe04e"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "eve",
+      "title": "無検閲のモデルを、携帯だけの人まで届ける仕組みを設計する",
+      "detail": "作る順は、新着モデルの見張り・手元の席・止める物の検査・携帯の 4 つ。利用者へ出す前に、止める物の検査と 18 歳以上の確かめが要る。断られた工程を自動で回さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（14:53「無検閲の仕組み実装までやってほしいか"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/unfiltered-phone-20261225.md",
+      "also": [
+        "safety",
+        "device"
+      ],
+      "id": "2026-12-25-eve-eb5735"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "money",
+      "title": "「月200万…50万を配布」は、読み方が決まっていない",
+      "detail": "3 通りに読める。2026-12-21 の決定とぶつかる読み方がある。決定にしない。計算も表示も作らない。本人に聞く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（14:53。読み方が決まっていない）「月200"
+      },
+      "status": "unchecked",
+      "evidence": "docs/noah/earn-button-20261225.md",
+      "also": [
+        "earn"
+      ],
+      "id": "2026-12-25-money-dc6db7"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "14:53",
+      "area": "safety",
+      "title": "無検閲でも止める物の既定案は 5 つ",
+      "detail": "子どもを性的に扱う内容は外せない。検査が動かない時は、無検閲のモデルも動かさない。決めるのは本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の発案（決定ではない）。無検閲でも止める物の"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/367-unfiltered-stop-check.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-25-safety-6d3395"
+    },
+    {
+      "date": "2026-12-25",
       "time": "13:38",
       "area": "earn",
       "title": "広報は X の公式の口で出す。本数と費用の上限はコード",
