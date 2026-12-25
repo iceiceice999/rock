@@ -4671,3 +4671,20 @@ export const noahIdentityHandovers = sqliteTable('noah_identity_handovers', {
   index('noah_identity_handovers_owner').on(t.ownerId, t.createdAt),
   index('noah_identity_handovers_seal').on(t.ownerId, t.destination, t.sealId),
 ]);
+
+// Eve の精度の記録（作業票 295）。中身は入れない。DDL は drizzle/0097_eve_build_events.sql。
+export const eveBuildEvents = sqliteTable('eve_build_events', {
+  id: text('id').primaryKey().notNull(),
+  ownerDigest: text('owner_digest').notNull(),
+  designId: text('design_id').notNull(),
+  kind: text('kind').notNull(),
+  model: text('model'),
+  reason: text('reason'),
+  hands: integer('hands').notNull().default(0),
+  note: text('note'),
+  at: integer('at').notNull(),
+}, (t) => [
+  uniqueIndex('eve_build_events_once').on(t.designId, t.kind).where(sql`${t.kind} IN ('started','built','first_result')`),
+  index('eve_build_events_at').on(t.at),
+  index('eve_build_events_design').on(t.designId, t.kind, t.at),
+]);
