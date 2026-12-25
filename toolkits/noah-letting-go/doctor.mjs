@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { modelSizeGB, notLocalMessage, pickModel } from './record.mjs';
 import { pageImage, readExcerpt } from './extract.mjs';
-import { availableMemoryGB, memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
+import { memoryForModels, memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
 import { spotlightFacts } from './scan.mjs';
 import { ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 
@@ -18,7 +18,7 @@ import { ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 function modelProblemText(error, tag) {
   if (error.code === 'MODEL_NOT_LOCAL') return notLocalMessage(error.tag ?? tag);
   if (error.code === 'MODEL_MISSING') return `選んだ AI（${error.recommend ?? tag}）は、この PC の Ollama に入っていません。`;
-  return `判定の AI を動かす Ollama が、${error.recommend ?? tag} について答えませんでした。`;
+  return `この Mac の AI を起動してください。判定の AI を動かす Ollama が、${error.recommend ?? tag} について答えませんでした。`;
 }
 
 export const SAMPLES = fileURLToPath(new URL('./samples/', import.meta.url));
@@ -47,7 +47,7 @@ export async function runDoctor({
   clock = () => performance.now(),
 } = {}) {
   const memory = totalGB ?? memoryGB();
-  const free = availableGB ?? (totalGB === undefined ? await availableMemoryGB({ platform, ...(exec ? { exec } : {}) }) : null);
+  const free = availableGB ?? (totalGB === undefined ? await memoryForModels({ env, fetchImpl, platform, ...(exec ? { exec } : {}) }) : null);
   const rows = [];
   const add = (name, ok, detail) => rows.push({ name, ok, detail });
   const mac = platform === 'darwin';
@@ -55,9 +55,9 @@ export async function runDoctor({
 
   add('Node の版', Number(nodeVersion.split('.')[0]) >= 20, `${nodeVersion}（20 以上が要ります）`);
   add('OS', true, `${platform} ${release()}`);
-  add('メモリー', true, `${memory} GB${free === null ? '' : `（今空いているのは ${free} GB）`}`);
+  add('メモリー', true, `${memory} GB${free === null ? '' : `（今、判定の AI に使えるのは ${free} GB）`}`);
   const status = await ollamaStatus({ env, fetchImpl });
-  add('Ollama', status.running, status.running ? `動いています（${status.version}）` : '動いていません。https://ollama.com/download から入れて、起動してください');
+  add('Ollama', status.running, status.running ? `動いています（${status.version}）` : 'この Mac の AI を起動してください。Ollama が動いていません。入っていなければ https://ollama.com/download から入れてください');
   add('入っているモデル', status.running ? status.installed.length > 0 : false, status.installed.length ? status.installed.join('、') : 'ありません');
   // A model on Ollama's cloud would send the file out; it is named here and never used (277 J-1).
   const remote = status.remote ?? [];

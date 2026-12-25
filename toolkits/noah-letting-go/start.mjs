@@ -24,7 +24,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { APP_NAME, modelSizeGB, pickModel } from './record.mjs';
-import { availableMemoryGB, memoryGB, ollamaStatus } from './model.mjs';
+import { memoryForModels, memoryGB, ollamaStatus } from './model.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
@@ -129,7 +129,7 @@ export async function runStart({
 
   // 4. The model for this PC
   if (status.running) {
-    const free = availableGB ?? (totalGB === undefined ? await availableMemoryGB({ platform }) : null);
+    const free = availableGB ?? (totalGB === undefined ? await memoryForModels({ env, fetchImpl, platform }) : null);
     const pick = pickModel({ totalGB: totalGB ?? memoryGB(), availableGB: free, installed: status.installed });
     if (pick.use) {
       started.model = pick.use;

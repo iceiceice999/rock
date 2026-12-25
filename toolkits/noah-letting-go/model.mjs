@@ -172,7 +172,7 @@ export function memoryGB(bytes = totalmem()) {
 const run = promisify(execFile);
 
 /**
- * The memory a model can take now, in GB, or null when it cannot be told.
+ * The memory that is free now, in GB, or null when it cannot be told.
  * macOS keeps closed apps' pages, which it gives back at once, so those count
  * as free there (`vm_stat`).
  */
@@ -181,12 +181,31 @@ export async function availableMemoryGB({ platform = process.platform, exec = ru
   try {
     const { stdout } = await exec('/usr/bin/vm_stat', [], { timeout: 3_000 });
     const page = Number(/page size of (\d+) bytes/.exec(stdout)?.[1]);
-    const pages = ['free', 'inactive', 'speculative', 'purgeable'].map((kind) => Number(new RegExp(`Pages ${kind}:\\s+(\\d+)`).exec(stdout)?.[1] ?? 0));
+    const pages = ['free', 'inactive', 'speculative'].map((kind) => Number(new RegExp(`Pages ${kind}:\\s+(\\d+)`).exec(stdout)?.[1] ?? 0));
     const total = pages.reduce((sum, count) => sum + count, 0);
     return page > 0 && total > 0 ? memoryGB(page * total) : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * The memory a model can take now: what is free, and what the models Ollama
+ * already holds take (Ollama gives that back when it loads another one).
+ * Without the second part the model in use would look too big for the next look,
+ * and a smaller one would be chosen each time. Never more than the PC has.
+ */
+export async function memoryForModels({ env = process.env, fetchImpl = fetch, platform = process.platform, exec = run, totalGB = memoryGB(), freeGB } = {}) {
+  const free = freeGB ?? (await availableMemoryGB({ platform, exec }));
+  if (free === null) return null;
+  let held = 0;
+  try {
+    const response = await fetchImpl(new URL('/api/ps', ollamaBase(env)), { redirect: 'error', signal: AbortSignal.timeout(2_000) });
+    if (response.ok) for (const model of (await response.json())?.models ?? []) held += Number.isFinite(model?.size) && model.size > 0 ? model.size : 0;
+  } catch {
+    held = 0;
+  }
+  return Math.min(totalGB, Math.round((free + memoryGB(held)) * 10) / 10);
 }
 
 const filled = (value) => typeof value === 'string' && value.trim() !== '';
@@ -200,13 +219,13 @@ export async function ollamaStatus({ env = process.env, fetchImpl = fetch } = {}
   const base = ollamaBase(env);
   const stopped = { running: false, version: null, installed: [], remote: [] };
   try {
-    const response = await fetchImpl(new URL('/api/version', base), { signal: AbortSignal.timeout(2_000) });
+    const response = await fetchImpl(new URL('/api/version', base), { redirect: 'error', signal: AbortSignal.timeout(2_000) });
     if (!response.ok) return stopped;
     const version = String((await response.json())?.version ?? '');
     const installed = [];
     const remote = [];
     try {
-      const tags = await fetchImpl(new URL('/api/tags', base), { signal: AbortSignal.timeout(4_000) });
+      const tags = await fetchImpl(new URL('/api/tags', base), { redirect: 'error', signal: AbortSignal.timeout(4_000) });
       if (tags.ok) {
         for (const model of (await tags.json())?.models ?? []) {
           const name = String(model?.name ?? '');
@@ -235,6 +254,7 @@ export async function modelInfo(tag, { env = process.env, fetchImpl = fetch } = 
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ model: tag }),
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     });
     if (response.status === 404) return { capabilities: ['completion'], remote: false, state: 'missing' };
@@ -273,7 +293,7 @@ export async function modelClient(spec = 'auto', { env = process.env, fetchImpl 
   let tag;
   if (value === 'auto') {
     const status = await ollamaStatus({ env, fetchImpl });
-    const free = availableGB ?? (totalGB === undefined ? await availableMemoryGB() : null);
+    const free = availableGB ?? (totalGB === undefined && status.running ? await memoryForModels({ env, fetchImpl }) : null);
     const pick = pickModel({ totalGB: totalGB ?? memoryGB(), availableGB: free, installed: status.installed });
     const detail = { recommend: pick.recommend, sizeGB: modelSizeGB(pick.recommend) };
     if (!status.running) throw modelError('OLLAMA_NOT_RUNNING', detail);
@@ -322,6 +342,8 @@ export async function modelClient(spec = 'auto', { env = process.env, fetchImpl 
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
+        // A file's words are never passed on to another address.
+        redirect: 'error',
         signal: AbortSignal.timeout(120_000),
       });
       if (!response.ok) throw new Error(`OLLAMA_${response.status}`);

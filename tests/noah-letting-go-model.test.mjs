@@ -6,7 +6,7 @@ import * as record from '../toolkits/noah-letting-go/record.mjs';
 import { lookOver } from '../toolkits/noah-letting-go/judge.mjs';
 import { ANSWER_SCHEMA, SYSTEM_PROMPT, buildMessages, modelClient, ollamaStatus, parseReply } from '../toolkits/noah-letting-go/model.mjs';
 import { BENCH_LINES, loadCases, runBench } from '../toolkits/noah-letting-go/bench.mjs';
-import { NOW, byName, fakeModel, fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
+import { NOW, age, byName, fakeModel, fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
 import { createJobs } from '../toolkits/noah-letting-go/jobs.mjs';
 import { addFileTools } from '../toolkits/noah-letting-go/tools/files.mjs';
 
@@ -20,9 +20,9 @@ void test('choosing the model: the largest step that fits this PC, among the one
   assert.deepEqual(pick({ totalGB: 8, installed: ['gemma4:e2b'] }), { use: 'gemma4:e2b', recommend: 'gemma4:e4b', better: 'gemma4:e4b' });
   assert.deepEqual(pick({ totalGB: 16, installed: all }), { use: 'gemma4:12b', recommend: 'gemma4:12b', better: null });
   assert.deepEqual(pick({ totalGB: 16, installed: ['gemma4:26b', 'gemma4:e4b'] }), { use: 'gemma4:e4b', recommend: 'gemma4:12b', better: 'gemma4:12b' }, 'a step too big for the memory is never used');
-  assert.deepEqual(pick({ totalGB: 32, installed: all }), { use: 'gemma4:26b', recommend: 'gemma4:26b', better: null });
-  assert.deepEqual(pick({ totalGB: 32, installed: ['qwen3.5:9b'] }), { use: null, recommend: 'gemma4:26b', better: 'gemma4:26b' });
-  assert.deepEqual(pick({ totalGB: 64, installed: ['gemma4:12b'] }), { use: 'gemma4:12b', recommend: 'gemma4:26b', better: 'gemma4:26b' });
+  assert.deepEqual(pick({ totalGB: 32, installed: all }), { use: 'gemma4:12b', recommend: 'gemma4:12b', better: null }, 'a large model waits for the person to choose it (R-03)');
+  assert.deepEqual(pick({ totalGB: 32, installed: ['qwen3.5:9b'] }), { use: null, recommend: 'gemma4:12b', better: 'gemma4:12b' });
+  assert.deepEqual(pick({ totalGB: 64, installed: ['gemma4:12b'] }), { use: 'gemma4:12b', recommend: 'gemma4:12b', better: null });
   assert.deepEqual(pick({ totalGB: 4, installed: all }), { use: 'gemma4:e2b', recommend: 'gemma4:e2b', better: null });
   assert.equal(record.modelSizeGB('gemma4:12b'), 8);
 });
@@ -105,6 +105,7 @@ void test('pictures: sent when the model can see and the words are few, and the 
   const { docs, state } = await fixture(t);
   await writeFile(join(docs, 'scan.pdf'), '%PDF-1.4 no text layer');
   await writeFile(join(docs, 'long.txt'), `長い文の物 ${'あ'.repeat(400)}`);
+  for (const name of ['scan.pdf', 'long.txt']) await age(join(docs, name));
   const asked = [];
   const client = {
     spec: 'ollama:fake-vision',

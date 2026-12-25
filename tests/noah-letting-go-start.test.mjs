@@ -97,10 +97,11 @@ void test('start: a stopped connector is started from the pack, a sleeping Ollam
 void test('start: no Ollama -> a plain message and no install; a missing model is asked for only when the terminal can ask', async () => {
   const none = world({ connector: true });
   const started = await runStart({ ...none.options, platform: 'linux', isTTY: true });
-  assert.ok(none.said.includes('3/6 判定の AI を動かす Ollama が入っていません。https://ollama.com/download から入れてください。入れなくても、同じ物の写しとインストーラーだけは見分けます。'));
+  assert.ok(none.said.includes('3/6 判定の AI を動かす Ollama が入っていません。https://ollama.com/download から入れてください。AI が無い間は、見分けません。'));
+  assert.ok(none.said.some((line) => line.includes('この Mac の AI を起動してください')));
   assert.ok(!none.executed.some((call) => call[0] === '/usr/bin/open' && call[1] === '-a'));
   assert.deepEqual(none.asked, []);
-  assert.equal(started.status, 'started', 'the agent still starts (copies and installers only)');
+  assert.equal(started.status, 'started', 'the agent still starts, and a look waits for the AI');
 
   const quiet = world({ connector: true, ollama: true, installed: [] });
   await runStart({ ...quiet.options, platform: 'darwin', isTTY: false });
