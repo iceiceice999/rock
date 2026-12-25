@@ -2,11 +2,13 @@ import {
   linuxServiceStore,
   type LinuxServiceConfig,
 } from './sky-linux-service-store.ts';
-import { linuxStripeBilling } from './sky-linux-billing.ts';
+import { linuxStripeBilling, LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_TRANSFER_RETRY_AFTER_MS } from './sky-linux-billing.ts';
+import { createNoahPortDay } from './noah-port-day.ts';
 import { readSkyStripeConfig, SkyPaymentError } from './sky-stripe.ts';
 import { skyCommerceStore } from './sky-commerce-store.ts';
 import {
   LinuxServiceError,
+  linuxTransferMinor,
   type LinuxInvoice,
   type LinuxEvent,
 } from './sky-linux-service.ts';
@@ -38,6 +40,10 @@ export function linuxPaymentHandler(
   } catch {
     throw new LinuxServiceError('支払い先の設定を確認できません。', 503);
   }
+  // 作者への送金は、会社からの払い出しなので、月に 1 回の寄港日にだけ出す（R-noah-port-day-03、W-noah-port-day-8）。
+  // 寄港日の種（NOAH_PORT_DAY_SEED）か、寄港日の表が無い所では、寄港日が来ないので、送金は出ない。
+  const portDay = createNoahPortDay({ seed: runtime.NOAH_PORT_DAY_SEED, db });
+  const payoutGuard = (now: number) => portDay.closedReason(now, LINUX_PAYOUT_PORT_DAY_TEXT);
   function billing(owner: string) {
     const customer = customers[owner];
     if (!/^cus_[A-Za-z0-9]+$/.test(customer ?? ''))
@@ -48,6 +54,7 @@ export function linuxPaymentHandler(
     return linuxStripeBilling(
       { secretKey: config.secretKey, mode: config.mode, customerId: customer },
       fetcher,
+      payoutGuard,
     );
   }
   async function current(owner: string, id: string) {
@@ -69,6 +76,8 @@ export function linuxPaymentHandler(
       ({ w, i } = await current(owner, id));
     }
     if (!payouts) return { workspace: w, invoice: i };
+    // 寄港日の中か。この 1 回の照合の中で、1 回だけ確かめる。
+    let payoutOpen: boolean | undefined;
     for (const allocation of i.allocations) {
       if (i.state === 'reversed' && allocation.recoveryRequired) {
         await apply(await adapter.reverse(w, i, allocation.creatorId));
@@ -80,11 +89,33 @@ export function linuxPaymentHandler(
         !allocation.payableMinor
       )
         continue;
+      // 会社の取り分が 0% の分だけの精算は、この Stripe の道では送らない（W-noah-fees-2 の条件 2）。
+      if (linuxTransferMinor(allocation) <= 0) continue;
+      // 寄港日の外では、送らない。頼みの印も付けない（次の寄港日に、最初から頼む）。
+      payoutOpen ??= (await payoutGuard(Date.now())) === null;
+      if (!payoutOpen) continue;
       const seller = await skyCommerceStore(db).seller(
         allocation.creatorId,
         config.mode,
       );
       if (!seller?.accountId) continue;
+      if (allocation.transferRequestedAt) {
+        // 前の頼みの結果が分からない。送り直さずに、先に、提供元へ結果を聞きに行く。
+        const found = await adapter.findTransfer(w, i, allocation.creatorId, seller.accountId);
+        if (found) {
+          await apply(found);
+          ({ w, i } = await current(owner, id));
+          continue;
+        }
+        // 提供元に無い。前の頼みがまだ動いている事があるので、決めた時間が過ぎるまでは待つ。
+        if (Date.now() - allocation.transferRequestedAt < LINUX_TRANSFER_RETRY_AFTER_MS) continue;
+        // 無い事を確かめた後だけ、同じ冪等キーで、もう一度頼む（最初の頼みから 20 時間まで。transfer の中で確かめる）。
+        await apply(
+          await adapter.transfer(w, i, allocation.creatorId, seller.accountId),
+        );
+        ({ w, i } = await current(owner, id));
+        continue;
+      }
       const reserved: LinuxEvent = {
         schema: 'sky.linux-event/1',
         id: crypto.randomUUID(),
@@ -95,13 +126,15 @@ export function linuxPaymentHandler(
           state: 'requested',
           invoiceId: i.id,
           creatorId: allocation.creatorId,
-          amountMinor: allocation.payableMinor,
+          amountMinor: linuxTransferMinor(allocation),
           currency: 'USD',
           paymentRef: i.paymentRef,
         },
       };
       await apply(reserved);
       ({ w, i } = await current(owner, id));
+      // 同時に来た別の呼び出しが、先に頼みの印を付けていた時は、送らない（送るのは、印を付けた 1 つだけ）。
+      if (i.allocations.find((a) => a.creatorId === allocation.creatorId)?.transferRequestId !== reserved.id) continue;
       await apply(
         await adapter.transfer(w, i, allocation.creatorId, seller.accountId),
       );
