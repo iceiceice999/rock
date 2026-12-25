@@ -337,6 +337,13 @@ void test('仕事の種類は、言葉から見分けられる時だけ付ける
   for (const [role, kind] of [['担当者を抜き出す', 'chores'], ['日付を抽出する', 'chores'], ['文の形を整形する', 'chores'], ['Extract the owners', 'chores'], ['メールを分類する', 'chores'], ['Classify emails', 'chores'],
     ['2 つの案を比較する', 'write'], ['優先順位を付ける', 'design'], ['Plan the week', 'design']]) assert.equal(work(role), kind, role);
   for (const broken of [null, undefined, {}, { role: 7, output: [] }]) assert.equal(evePlanStepWork(broken), null);
+  // 道具やページを作る仕事・何の提案か分からない仕事に、「抜き出し・分類・整形」「設計・判断・見直し」の札を付けない。
+  for (const role of ['ログを分類するツールを開発する', '計画表をHTMLで作る', '返信文を提案する', '比較用のSQLを書く', '分類の機能を実装する', 'Develop a tool that classifies logs', 'Build the plan table in HTML', 'Propose a reply'])
+    assert.equal(work(role), null, role);
+  // 2 つの種類の言葉が混ざって、決めきれない時も付けない。同じ種類の中の 2 つ（抜き出しと分類）は、その種類のまま。
+  for (const role of ['メールを分類して優先順位を付ける', '担当者を抜き出して比較する', '案を比較して計画を立てる', 'Classify the emails and plan the week']) assert.equal(work(role), null, role);
+  assert.equal(work('担当者を抜き出す', '計画'), null);
+  assert.equal(work('担当者を抜き出して分類する'), 'chores');
   // 見分けられない手順には、種類の名前も付かない。モデルと理由は付く。
   const [row] = evePlanStepEngines({ steps: [{ agentId: null, role: 'Pythonのコードを書く', output: 'コード' }] }, { candidates: eveWebStepCandidates });
   assert.deepEqual([row.work, row.workLabel, row.engine.model, row.engine.reason.kind], [null, null, NOAH_CLOUD_MODEL, 'preference']);
