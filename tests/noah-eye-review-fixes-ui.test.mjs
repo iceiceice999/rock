@@ -103,3 +103,15 @@ void test('帯の「ページ」の注意は、メニューと同じく、公開
   const menu = readFileSync(new URL('../app/eye/page.tsx', import.meta.url), 'utf8');
   assert.ok(menu.includes(EYE_STRINGS.ja.notLive), 'メニューと同じ言葉');
 });
+
+void test('操作の札: 入力欄がいちばん上、言葉の頼みがその下、操作の一覧はその後。押した動きの中で、焦点が入力欄に移る', () => {
+  const html = kit.slice(kit.indexOf('<div class="cmd" id="cmd"'));
+  assert.ok(html.indexOf('id="ci"') > 0 && html.indexOf('id="ci"') < html.indexOf('id="rows"'));
+  const rows = kit.slice(kit.indexOf('function drawRows()'), kit.indexOf('function setActive('));
+  const order = ["}, 'ai');", "'open');", 'for (const k in OPS)'].map(part => rows.indexOf(part));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], String(order));
+  const open = kit.slice(kit.indexOf('function open(p: EyePart'), kit.indexOf('function close(keepSel'));
+  // 幅で分けた所の外（スマホでも通る所）で、時間を置かずに移す。
+  assert.match(open, /\n {4}if \(innerWidth > 700 \|\| !tour\.on\) ci\.focus\(\{ preventScroll: true \}\);\n/);
+  assert.equal(open.match(/ci\.focus/g).length, 1);
+});

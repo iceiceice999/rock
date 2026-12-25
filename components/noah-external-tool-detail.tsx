@@ -19,6 +19,7 @@ export default function NoahExternalToolDetail({ toolId, language }: { toolId: s
   const citations = tool.runner === 'citations';
   return <NoahGuidedDetail
     id={tool.id}
+    agentNumber={'market:tool:' + tool.id}
     meta={<NoahAgentShare kind="project" id={"market:tool:" + tool.id} name={tool.name} summary={tool.description} />}
     name={tool.name}
     provider="Mr."

@@ -4,11 +4,12 @@
  *
  * - モデルに渡すのは、部品の種類・今の文字・頁・頼みの文だけ。鍵・本人・公開の一覧は渡さない。道具も渡さない。
  * - 返事は、画面を変える 6 つの型だけを受ける（lib/eye/ask.ts の eyeAskChange）。ここでは何も保存せず、公開もしない。
- * - 1 日の上限は、呼ぶ前に数える。数えられない時は、呼ばない。頼みの文は、どこにも残さない。
+ * - 1 日の上限（1 人と、全員の合計）は、呼ぶ前に、表 noah_eye_asks（drizzle/0105_noah_eye_asks.sql）に 1 行足して数える。足せない時は、呼ばない。
+ * - 同じ番号の送り直しは、数えず、モデルも呼ばずに、前の返事を返す。
+ * - 残すのは、だれかの印・頼みの番号・日・返した変更の案・時刻だけ。頼みの文と、部品の今の文字は、どこにも残さない。
  */
 import { orderEveBuildCandidates } from './eve-build-model-select.ts';
-import { EYE_ASK_PER_DAY, eyeAskChange, type EyeAskChange, type EyeAskInput } from './eye/ask.ts';
-import { noahQuotaWindow } from './noah-browser-quota.ts';
+import { EYE_ASK_ALL_PER_DAY, EYE_ASK_PER_DAY, eyeAskChange, type EyeAskChange, type EyeAskInput } from './eye/ask.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 
 /** 返事を待つ長さ（候補）。 */
@@ -17,7 +18,7 @@ export const EYE_ASK_TIMEOUT_MS = 20_000;
 export const EYE_ASK_OUTPUT_TOKENS = 600;
 
 export type EyeAskGenerate = (prompt: { model: string; system: string; user: string; maxOutputTokens: number }) => Promise<string>;
-export type EyeAskResult = { ok: true; change: EyeAskChange | null } | { ok: false; reason: 'limit' | 'down' };
+export type EyeAskResult = { ok: true; change: EyeAskChange | null } | { ok: false; reason: 'limit' | 'full' | 'down' };
 export type NoahEyeAsk = (input: EyeAskInput, by: string, at: number) => Promise<EyeAskResult>;
 
 /** モデルの名前は、ここに書かない。Eve の、仕事の種類ごとの選び方（分類）で、クラウドの 1 番目を使う。 */
@@ -37,28 +38,46 @@ const SYSTEM = [
   'Write new text in the language of the current text unless the request names another language. Do not add facts that are not in the current text or the request.',
 ].join('\n');
 
-/** 返事の文から JSON を 1 つ読む（```json の囲みは外す）。読めない時は null。 */
+/** 返事の文から JSON を 1 つ読む（```json の囲みは、終わりまで届いた時だけ外す）。途中で切れた返事・読めない返事は null（何も当てない）。 */
 export function eyeAskReply(text: string): EyeAskChange | null {
   if (text.length > 4000) return null;
-  try { return eyeAskChange(JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''))); } catch { return null; }
+  try { return eyeAskChange(JSON.parse(text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1'))); } catch { return null; }
 }
 
-/** 1 日（UTC）の回数を 1 つ足す。足せたら true。数えるのと書くのは 1 つの文なので、同時に来ても上限を越えない（表は lib/noah-browser-quota.ts と同じ）。 */
-async function take(db: Pick<D1Database, 'prepare'>, by: string, at: number): Promise<boolean> {
-  return await db.prepare(`INSERT INTO rockstar_account_rate_limits(request_key, window, attempts) VALUES(?, ?, 1)
-    ON CONFLICT(request_key, window) DO UPDATE SET attempts = attempts + 1 WHERE rockstar_account_rate_limits.attempts < ? RETURNING attempts`)
-    .bind(`noah-eye-ask:${await ownerScopeFor(by)}`, noahQuotaWindow(at), EYE_ASK_PER_DAY).first() !== null;
+const DAY = 24 * 60 * 60 * 1000;
+type Taken = { is: 'new' } | { is: 'before'; result: EyeAskResult } | { is: 'limit' | 'full' };
+/**
+ * 頼みを 1 行足す（1 日は UTC）。1 人の数と全員の数を数える事と、足す事が、同じ 1 つの文なので、同時に来ても上限を越えない。
+ * 足せない時: 同じ番号の行があれば前の返事。無ければ、上限（その人の分か、全員の分）。
+ */
+async function take(db: Pick<D1Database, 'prepare'>, by: string, id: string, at: number): Promise<Taken> {
+  const day = Math.floor(at / DAY);
+  const added = await db.prepare(`INSERT INTO noah_eye_asks (asked_by, ask_id, day, state, asked_at)
+    SELECT ?1, ?2, ?3, 'waiting', ?4
+     WHERE (SELECT count(*) FROM noah_eye_asks WHERE day = ?3 AND asked_by = ?1) < ?5 AND (SELECT count(*) FROM noah_eye_asks WHERE day = ?3) < ?6
+    ON CONFLICT(asked_by, ask_id) DO NOTHING RETURNING ask_id`).bind(by, id, day, at, EYE_ASK_PER_DAY, EYE_ASK_ALL_PER_DAY).first();
+  if (added) return { is: 'new' };
+  const before = await db.prepare('SELECT state, reply FROM noah_eye_asks WHERE asked_by = ? AND ask_id = ?').bind(by, id).first<{ state: string; reply: string | null }>();
+  // まだ読んでいる途中・返事を受け取れなかった頼みは、もう一度モデルに送らない。
+  if (before) return { is: 'before', result: before.state === 'done' ? { ok: true, change: before.reply === null ? null : eyeAskReply(before.reply) } : { ok: false, reason: 'down' } };
+  const own = await db.prepare('SELECT count(*) AS n FROM noah_eye_asks WHERE day = ? AND asked_by = ?').bind(day, by).first<{ n: number }>();
+  return { is: Number(own?.n) >= EYE_ASK_PER_DAY ? 'limit' : 'full' };
+}
+/** 返事を、頼みの行に残す。残せない時も、今の返事は変えない（送り直しには「読めなかった」と答える）。 */
+async function settle(db: Pick<D1Database, 'prepare'>, by: string, id: string, result: EyeAskResult): Promise<void> {
+  try {
+    await db.prepare("UPDATE noah_eye_asks SET state = ?, reply = ? WHERE asked_by = ? AND ask_id = ? AND state = 'waiting'")
+      .bind(result.ok ? 'done' : 'down', result.ok && result.change ? JSON.stringify(result.change) : null, by, id).run();
+  } catch { /* 上のとおり */ }
 }
 
 export function createNoahEyeAsk({ db, generate, model = eyeAskModel, timeoutMs = EYE_ASK_TIMEOUT_MS }: {
   db: Pick<D1Database, 'prepare'>; generate: EyeAskGenerate; model?: () => string | undefined; timeoutMs?: number;
 }): NoahEyeAsk {
-  return async (input, by, at) => {
+  /** モデルに 1 回だけ読ませる。 */
+  const read = async (name: string, input: EyeAskInput): Promise<EyeAskResult> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const name = model();
-      if (!name) return { ok: false, reason: 'down' };
-      if (!await take(db, by, at)) return { ok: false, reason: 'limit' };
       const user = JSON.stringify({ kind: input.kind, title: input.title, description: input.desc, page: input.page, request: input.text });
       const text = await Promise.race([
         generate({ model: name, system: SYSTEM, user, maxOutputTokens: EYE_ASK_OUTPUT_TOKENS }),
@@ -72,5 +91,19 @@ export function createNoahEyeAsk({ db, generate, model = eyeAskModel, timeoutMs 
     } catch {
       return { ok: false, reason: 'down' };
     } finally { clearTimeout(timer); }
+  };
+  return async (input, by, at) => {
+    try {
+      const name = model();
+      if (!name) return { ok: false, reason: 'down' };
+      const who = await ownerScopeFor(by), taken = await take(db, who, input.id, at);
+      if (taken.is === 'before') return taken.result;
+      if (taken.is !== 'new') return { ok: false, reason: taken.is };
+      const result = await read(name, input);
+      await settle(db, who, input.id, result);
+      return result;
+    } catch {
+      return { ok: false, reason: 'down' }; // 表がまだ無い時も、ここに来る（モデルは呼んでいない）
+    }
   };
 }

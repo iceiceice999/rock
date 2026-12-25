@@ -30,7 +30,7 @@ export type EyeOp = {
   type: EyeOpType;
   /** 部品の鍵（eyeKey）。appearance は頁全体なので `page`。 */
   key: string;
-  /** 当てる頁（`/noah`・`/noah/agents/[id]` の実際の住所）。`*` はどの頁でも（カード・頭の帯など）。 */
+  /** 当てる頁（`/noah` など実際の住所。Agent の詳細は `<住所>#<Agent の番号>`、全部の詳細は EYE_ALL_DETAILS）。`*` はどの頁でも（カード・頭の帯など）。 */
   page: string;
   /** 部品の種類（card・tab・heading…）と、変える前の名前。表示と作業票のため。 */
   kind: string;
@@ -129,9 +129,22 @@ export class EyeOpsStore {
 export type EyeEffect = { text?: string; desc?: string; hidden?: boolean; order?: number; columns?: number; icon?: string };
 export type EyePlan = { parts: Map<string, EyeEffect>; appearance?: 'light' | 'dark' };
 
+/* ── Agent の詳細の頁の名前（R-noah-eye-20）。`<詳細の住所>#<Agent の番号>`。普通の住所には # が入らないので、番号と混ざらない。/noah/agents の new と verified は、Agent の詳細ではない頁。 ── */
+const DETAIL_PAGE = /^\/noah\/(?:agents\/(?!(?:new|verified)(?:#|$))[^/#]+|ready\/agent|discover\/agent)(?:#.+)?$/;
+/** 「全部の Agent の詳細」の頁の名前。運営者だけが公開できる。 */
+export const EYE_ALL_DETAILS = '/noah/agents#*';
+/** 番号を除いた頁の住所。 */
+export const eyeBasePage = (page: string) => page.split('#')[0];
+/** Agent の詳細の頁か（番号の有る名前・無い名前・「全部の詳細」）。 */
+export const eyeIsDetail = (page: string) => page === EYE_ALL_DETAILS || DETAIL_PAGE.test(page);
+/** 詳細の頁なのに、どの Agent か分からない名前か（番号の無い、前の形）。この名前の変更は、全員の画面に出さない。 */
+export const eyeAgentUnknown = (page: string) => eyeIsDetail(page) && !page.includes('#');
+/** Agent の番号として受けてよいか。鍵の区切り（|）・住所の ? と #・空白・制御文字と、「全部」の印（*）は受けない。長さは、頁の名前の上限（200 字）の中に収める。 */
+export const eyeAgentIdValid = (id: string) => id !== '*' && /^[^|#?\s\p{Cc}]{1,170}$/u.test(id);
+
 /** 頁の住所が、操作の頁に当たるか。 */
 export function eyeOpOnPage(op: Pick<EyeOp, 'page'>, page: string): boolean {
-  return op.page === '*' || op.page === page;
+  return op.page === '*' || op.page === page || (op.page === EYE_ALL_DETAILS && eyeIsDetail(page));
 }
 
 /**
@@ -161,8 +174,11 @@ export function planEyeOps(ops: readonly EyeOp[], page: string, preview?: EyeOpI
   return { parts, appearance };
 }
 
-/** 鍵から見つけた部品。root は部品そのもの。title・desc は文字を変える所（無ければ文字は変えない）。cover はアイコンを重ねる表紙。 */
-export type EyeTarget = { root: Element; title?: readonly Element[]; desc?: readonly Element[]; cover?: readonly Element[] };
+/**
+ * 鍵から見つけた部品。root は部品そのもの。title・desc は文字を変える所（無ければ文字は変えない）。cover はアイコンを重ねる表紙。
+ * wordsOnly は、カードの鍵で見つけた Agent の詳細（R-noah-eye-20）。名前と説明だけを当て、隠す・並べるは当てない（詳細の頁が消えないように）。
+ */
+export type EyeTarget = { root: Element; title?: readonly Element[]; desc?: readonly Element[]; cover?: readonly Element[]; wordsOnly?: boolean };
 
 export type EyeApplierOptions = {
   /** 今の頁の住所（`/noah` など）。 */
@@ -229,10 +245,10 @@ export class EyeApplier {
     const renamed: Array<{ target: EyeTarget; name: string }> = [];
     for (const [key, effect] of plan.parts) {
       for (const target of this.options.find(key)) {
-        if (effect.hidden) want(target.root).hidden = true;
-        if (effect.order !== undefined) (want(target.root).style ??= new Map()).set('order', String(effect.order));
-        if (effect.columns !== undefined) (want(target.root).style ??= new Map()).set('grid-template-columns', `repeat(${effect.columns},minmax(0,1fr))`);
-        if (effect.text !== undefined && target.title?.length) { for (const element of target.title) want(element).text = effect.text; renamed.push({ target, name: effect.text }); }
+        if (effect.hidden && !target.wordsOnly) want(target.root).hidden = true;
+        if (effect.order !== undefined && !target.wordsOnly) (want(target.root).style ??= new Map()).set('order', String(effect.order));
+        if (effect.columns !== undefined && !target.wordsOnly) (want(target.root).style ??= new Map()).set('grid-template-columns', `repeat(${effect.columns},minmax(0,1fr))`);
+        if (effect.text !== undefined && target.title?.length) { for (const element of target.title) want(element).text = effect.text; if (!target.wordsOnly) renamed.push({ target, name: effect.text }); }
         if (effect.desc !== undefined) for (const element of target.desc ?? []) want(element).text = effect.desc;
         if (effect.icon !== undefined) for (const element of target.cover ?? []) {
           const image = this.options.icon?.(effect.icon, target, element);

@@ -39,15 +39,17 @@ function kindOf(face: NoahLineageFace, t: Translate) {
 }
 
 /** 顔の札（飾り。同じ事は、横の文で書く）。 */
-function Face({ face, size = 'mini', delay = 0 }: { face: NoahLineageFace; size?: 'row' | 'mini'; delay?: number }) {
-  return <span className={styles.face} aria-hidden="true"><NoahCharacterTile character={noahSpeciesCharacter(face)} size={size} delay={delay} /></span>;
+function Face({ face, of, size = 'mini', delay = 0 }: { face: NoahLineageFace;
+  /** 顔の鍵（noahLineageFaceKey）。一覧の Agent（部品 p:番号）の時だけ、Agent の番号の印を付ける。 */
+  of: string; size?: 'row' | 'mini'; delay?: number }) {
+  return <span className={styles.face} aria-hidden="true"><NoahCharacterTile character={noahSpeciesCharacter(face)} size={size} delay={delay} agentId={of.startsWith('p:') ? of.slice(2) : undefined} /></span>;
 }
 
 /** 名前と、その横の顔・「種族・何代目」。顔が無い時（cast を渡していない時）は、名前だけ。 */
 function Who({ node, face, order, t }: { node: EveLineageNodeView; face: NoahLineageFace | undefined; order: number; t: Translate }) {
   if (!face) return <NodeName node={node} />;
   return <div className={styles.who}>
-    <Face face={face} delay={order * 240} />
+    <Face face={face} of={noahLineageFaceKey(node)} delay={order * 240} />
     <div className={styles.whoText}>
       <NodeName node={node} />
       <p className={styles.kind}>{t('{kind}・{count} 代目', { kind: kindOf(face, t), count: face.generation })}</p>
@@ -107,7 +109,7 @@ const PIPS = 12;
  * この Agent の顔の段。左に「親 ＋ 親 → この Agent」の絵（体のもと・頭のもと）、右に名前・種族・何代目・分野・更新の数。
  * 下に、体と頭をどの親から受け継いだかと、同じ混ざり方の数を、文で書く。
  */
-function SelfFace({ face, faces, title, t }: { face: NoahLineageFace; faces: NoahLineageCast['faces']; title: string; t: Translate }) {
+function SelfFace({ face, of, faces, title, t }: { face: NoahLineageFace; of: string; faces: NoahLineageCast['faces']; title: string; t: Translate }) {
   const kind = kindOf(face, t), species = NOAH_SPECIES[face.topic];
   const body = face.bodyFrom ? faces[face.bodyFrom.key] : undefined, head = face.earsFrom ? faces[face.earsFrom.key] : undefined;
   const one = face.bodyFrom && face.earsFrom && face.bodyFrom.key === face.earsFrom.key;
@@ -115,11 +117,11 @@ function SelfFace({ face, faces, title, t }: { face: NoahLineageFace; faces: Noa
   return <>
     <div className={styles.selfHead}>
       <div className={styles.mix} aria-hidden="true">
-        {body && <span className={styles.mixPart}><Face face={body} /><small>{t(one ? '体と頭' : '体')}</small></span>}
+        {body && <span className={styles.mixPart}><Face face={body} of={face.bodyFrom!.key} /><small>{t(one ? '体と頭' : '体')}</small></span>}
         {body && head && !one && <span className={styles.plus}>＋</span>}
-        {head && !one && <span className={styles.mixPart}><Face face={head} delay={240} /><small>{t('頭')}</small></span>}
+        {head && !one && <span className={styles.mixPart}><Face face={head} of={face.earsFrom!.key} delay={240} /><small>{t('頭')}</small></span>}
         {(body || head) && <span className={styles.arrow} />}
-        <Face face={face} size="row" delay={480} />
+        <Face face={face} of={of} size="row" delay={480} />
       </div>
       <div className={styles.whoText}>
         <p className={styles.selfName}>{title}</p>
@@ -207,7 +209,7 @@ export default function NoahAgentLineage({ view, name, cast, inheritance }: { vi
   return <section className={styles.lineage} id="noah-lineage" aria-labelledby="noah-lineage-title" lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-noah-lineage="">
     <h2 id="noah-lineage-title">{t('家系図')}</h2>
     {alone ? <>
-      {selfFace && <SelfFace face={selfFace} faces={faces} title={name ?? view.self.title} t={t} />}
+      {selfFace && <SelfFace face={selfFace} of={selfKey} faces={faces} title={name ?? view.self.title} t={t} />}
       <p className={styles.none}>{t('親の記録はありません。この Agent を受け継いだ Agent も、まだありません。')}</p>
       {inheritance && <InheritanceDetails value={inheritance} locale={locale} t={t} />}
     </> : <>
@@ -218,7 +220,7 @@ export default function NoahAgentLineage({ view, name, cast, inheritance }: { vi
             : <p className={styles.none}>{t(combination ? '元にした Agent の記録はありません。' : '親の記録はありません（単体の Agent）。')}</p>}
         </Generation>
         <Generation title={t('この Agent')} self>
-          {selfFace ? <SelfFace face={selfFace} faces={faces} title={name ?? view.self.title} t={t} /> : <p className={styles.selfName}>{name ?? view.self.title}</p>}
+          {selfFace ? <SelfFace face={selfFace} of={selfKey} faces={faces} title={name ?? view.self.title} t={t} /> : <p className={styles.selfName}>{name ?? view.self.title}</p>}
           {inheritance && <InheritanceDetails value={inheritance} locale={locale} t={t} />}
           {view.versions.length > 0 && <ol className={styles.versions} aria-label={t('版の流れ')}>
             {view.versions.map((version) => <li key={version.version} className={version.current ? styles.current : undefined} aria-current={version.current ? 'step' : undefined}>

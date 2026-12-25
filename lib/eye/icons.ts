@@ -5,6 +5,7 @@
  */
 import type { NoahAgentArtScene } from '../noah-agent-art.ts';
 import type { NoahInstantId } from '../noah-wish-instant.ts';
+import type { EyeOp } from './ops.ts';
 
 type Words = { en: string; ja: string };
 const COVERS: Record<NoahAgentArtScene, Words> = {
@@ -29,3 +30,24 @@ const names = new Map<string, Words>([
 export const EYE_ICONS: readonly string[] = [...names.keys()];
 export const eyeIconValid = (value: unknown): value is string => typeof value === 'string' && names.has(value);
 export const eyeIconName = (value: string, lang: 'en' | 'ja') => names.get(value)?.[lang] ?? value;
+
+/** Agent の姿を出している要素に付ける、Agent の番号の印（カード・詳細・家系図で同じ）。画面の側は、部品の id をそのまま書く。 */
+export const EYE_FACE_ATTRIBUTE = 'data-noah-agent-face';
+/** Eye で運営者が決めた姿。name と summary は、表紙の絵に書く字（どの画面でも同じ字にするため、頁の文字は読まない）。 */
+export type EyeDecidedFace = { id: string; value: string; name: string; summary?: string };
+/**
+ * Eye で運営者が決めた姿を、Agent の番号から引く読み口（R-noah-eye-25）。決めていない時は null。通信も DOM も使わない。
+ * ops は、公開中の並び（古い順。後の物が勝つ）。カード・詳細・家系図の 3 か所とも、これだけを通る。
+ * 姿の順番は「本人が着せた物 → これ → 決まった担当」。順番を決める file（W-noah-character-1）ができたら、そこからも、これを読む。
+ */
+export function eyeDecidedFace(ops: readonly Pick<EyeOp, 'type' | 'key' | 'name' | 'value'>[], id: string): EyeDecidedFace | null {
+  const key = 'card:' + id;
+  let icon: Pick<EyeOp, 'name' | 'value'> | null = null, name: string | undefined, summary: string | undefined;
+  for (const op of ops) {
+    if (!id || op.key !== key) continue;
+    if (op.type === 'icon' && eyeIconValid(op.value)) icon = op;
+    else if (op.type === 'rename') name = op.value;
+    else if (op.type === 'describe') summary = op.value;
+  }
+  return icon ? { id, value: icon.value!, name: name || icon.name, ...(summary ? { summary } : {}) } : null;
+}

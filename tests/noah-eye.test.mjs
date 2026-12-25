@@ -332,3 +332,144 @@ void test('Eye の帯: 狭いスマホでは、変更の数がアイコンに重
   const outside = EYE_KIT_CSS.split('\n').filter(line => !line.startsWith('@media')).join('\n');
   assert.doesNotMatch(outside, /#bChg i\{position:absolute/);
 });
+
+/* ── Agent の詳細（R-noah-eye-20・W-noah-eye-12） ── */
+/** 頁の部品を選ぶ所だけの、作り物の頁。選び方は、要素の名前・属性（= と *=）・#id・子孫・> を読む。 */
+class Node20 extends FakeElement {
+  constructor(tag, attrs = {}, children = []) {
+    super(tag, null, null);
+    for (const [name, value] of Object.entries(attrs)) this.setAttribute(name, value);
+    this.parentElement = null; this.offsetWidth = 1;
+    for (const child of children) this.append(child);
+  }
+  append(child) { if (typeof child === 'string') this.childNodes.push(new FakeText(child, this)); else { this.childNodes.push(child); child.parentElement = this; } }
+  appendChild(child) { this.append(child); }
+  set textContent(text) { this.reactSetText(text); }
+  get textContent() { return super.textContent; }
+  remove() {}
+  get children() { return this.childNodes.filter(node => node.nodeType === 1); }
+  get all() { return this.children.flatMap(child => [child, ...child.all]); }
+  one(simple) {
+    const m = simple.match(/^([a-z][a-z0-9]*|\*)?(#[\w-]+)?((?:\[[^\]]+\]|:not\(\[[^\]]+\]\))*)$/i);
+    if (!m) throw new Error('selector: ' + simple);
+    return (!m[1] || m[1] === '*' || m[1].toUpperCase() === this.tagName) && (!m[2] || this.getAttribute('id') === m[2].slice(1))
+      && [...m[3].matchAll(/(:not\()?\[([\w-]+)(?:(\*?=)"([^"]*)")?\]/g)].every(([, not, name, how, value]) => {
+        const has = this.getAttribute(name), ok = has !== null && (!how || (how === '=' ? has === value : has.includes(value)));
+        return not ? !ok : ok;
+      });
+  }
+  matches(selector) {
+    return selector.split(',').some(one => {
+      const steps = one.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/);
+      const fits = (el, i) => {
+        if (!el || !el.one(steps[i])) return false;
+        if (i === 0) return true;
+        if (steps[i - 1] === '>') return fits(el.parentElement, i - 2);
+        for (let up = el.parentElement; up; up = up.parentElement) if (fits(up, i - 1)) return true;
+        return false;
+      };
+      return fits(this, steps.length - 1);
+    });
+  }
+  closest(selector) { for (let el = this; el; el = el.parentElement) if (el.matches(selector)) return el; return null; }
+  querySelectorAll(selector) { return this.all.filter(el => el.matches(selector)); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  getElementsByTagName(tag) { return this.all.filter(el => el.tagName === tag.toUpperCase()); }
+  getClientRects() { return [1]; }
+}
+const h20 = (tag, attrs, ...children) => new Node20(tag, attrs, children);
+/** 詳細の頁を 1 つ開く。id が null の時は、番号の印が無い。 */
+function openDetail(t, id, ...more) {
+  const parts = { title: h20('h1', {}, 'Agent ' + id), summary: h20('p', { class: 'x_templateSummary_1' }, 'About ' + id), heading: h20('h2', {}, '口コミ・評価') };
+  const main = h20('main', { 'data-noah-fullscreen-detail': '', ...(id === null ? {} : { 'data-noah-agent-id': id }) }, parts.title, parts.summary, parts.heading);
+  const body = h20('body', {}, main, ...more), head = h20('head', {}), root = h20('html', {}, head, body);
+  const doc = { body, head, documentElement: root, createElement: tag => h20(tag, {}), getElementById: () => null, querySelectorAll: s => root.querySelectorAll(s), querySelector: s => root.querySelector(s), getElementsByTagName: s => root.getElementsByTagName(s) };
+  for (const el of [root, ...root.all]) el.ownerDocument = doc;
+  const old = [globalThis.document, globalThis.MutationObserver, globalThis.cancelAnimationFrame];
+  globalThis.document = doc; globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } }; globalThis.cancelAnimationFrame = () => {};
+  t.after(() => { [globalThis.document, globalThis.MutationObserver, globalThis.cancelAnimationFrame] = old; });
+  return { ...parts, main, body, doc };
+}
+const READY = '/noah/ready/agent', word = key => key;
+let seq20 = 0;
+/** 部品の鍵から、公開中の行を 1 つ作る。 */
+const live = (key, page, fields = {}) => ({ id: `00000000-0000-4000-9000-${String(++seq20).padStart(12, '0')}`, at: seq20, type: 'rename', key, page, kind: 'heading', name: 'x', src: 's', value: '変えた文字', ...fields });
+
+void test('A の詳細で、どの詳細にもある見出しを変えて公開しても、B の詳細は変わらない。「全部の詳細」だけが、どちらにも効く', async t => {
+  const { startEyePublished } = await import('../lib/eye/published.ts');
+  const { eyePartOf } = await import('../lib/eye/noah-parts.ts');
+  const { EYE_ALL_DETAILS } = await import('../lib/eye/ops.ts');
+  const a = openDetail(t, 'mcp-registry:io.example/a');
+  const part = eyePartOf(a.heading, READY, word, null);
+  assert.equal(part.page, READY + '#mcp-registry:io.example/a');
+  assert.equal(part.key, part.page + '|g:heading|h2|0|口コミ・評価');
+  const one = { ops: [live(part.key, part.page)] }, every = { ops: [live(EYE_ALL_DETAILS + part.key.slice(part.page.length), EYE_ALL_DETAILS)] };
+  let running = startEyePublished(READY, one);
+  assert.equal(a.heading.textContent, '変えた文字');
+  running.stop();
+  assert.equal(a.heading.textContent, '口コミ・評価');
+  const b = openDetail(t, 'mcp-registry:io.example/b');
+  running = startEyePublished(READY, one);
+  assert.equal(b.heading.textContent, '口コミ・評価');
+  running.update(READY, every);
+  assert.equal(b.heading.textContent, '変えた文字');
+  running.stop();
+  // ほかの頁には、「全部の詳細」も効かない。
+  running = startEyePublished('/noah/help', every);
+  assert.equal(b.heading.textContent, '口コミ・評価');
+  running.stop();
+});
+
+void test('カードで変えた名前と説明が、同じ Agent の詳細の題と説明に出る。ほかの Agent の詳細には出ない。カードを隠しても、詳細は消えない', async t => {
+  const { startEyePublished } = await import('../lib/eye/published.ts');
+  const ops = [live('card:a', '*', { value: '新しい名前' }), live('card:a', '*', { type: 'describe', value: '新しい説明' }), live('card:a', '*', { type: 'hide', value: undefined }), live('card:a', '*', { type: 'move', value: 'front' })];
+  const link = h20('li', { 'data-agent-pin-id': 'a' }, h20('strong', { class: 'x_name_1' }, 'Agent a'));
+  const a = openDetail(t, 'a', link);
+  let running = startEyePublished(READY, { ops });
+  assert.deepEqual([a.title.textContent, a.summary.textContent], ['新しい名前', '新しい説明']);
+  assert.equal(link.children[0].textContent, '新しい名前', '同じ頁のカードも同じ名前');
+  assert.equal(link.hasAttribute(EYE_HIDDEN_ATTRIBUTE), true);
+  assert.equal(a.main.hasAttribute(EYE_HIDDEN_ATTRIBUTE), false);
+  assert.equal(a.main.style.getPropertyValue('order'), '');
+  running.stop();
+  assert.equal(a.title.textContent, 'Agent a');
+  const b = openDetail(t, 'b');
+  running = startEyePublished(READY, { ops });
+  assert.deepEqual([b.title.textContent, b.summary.textContent], ['Agent b', 'About b']);
+  running.stop();
+});
+
+void test('詳細の題と説明は、カードと同じ鍵で覚える。番号の印が無い・形が合わない・2 つある詳細では、番号を足さない', async t => {
+  const { eyePageIn, eyePartOf, eyeFind, eyePageName } = await import('../lib/eye/noah-parts.ts');
+  const { eyeAgentUnknown, eyeIsDetail, EYE_ALL_DETAILS } = await import('../lib/eye/ops.ts');
+  const a = openDetail(t, 'a'), part = el => eyePartOf(el, READY, word, null);
+  assert.deepEqual([part(a.title).agent, part(a.summary).agent, part(a.heading).agent], [{ key: 'card:a', type: 'rename' }, { key: 'card:a', type: 'describe' }, undefined]);
+  // 隠すなど、文字でない操作の鍵は、この詳細の頁の物のまま（カードを隠す操作にならない）。
+  assert.equal(part(a.title).key, READY + '#a|title|h1|0|Agent a');
+  const none = openDetail(t, null);
+  assert.equal(eyePageIn(READY, none.doc), READY);
+  assert.equal(eyeAgentUnknown(eyePartOf(none.heading, READY, word, null).page), true);
+  assert.equal(eyePageIn(READY, openDetail(t, 'a?id=1').doc), READY);
+  assert.equal(eyePageIn(READY, openDetail(t, '*').doc), READY);
+  assert.equal(eyePageIn(READY, openDetail(t, 'a', h20('main', { 'data-noah-agent-id': 'b' })).doc), READY);
+  assert.equal(eyePageIn('/noah/help', openDetail(t, 'a').doc), '/noah/help');
+  // 頭の帯などの、どの頁でも同じ部品でない物を `*` の鍵で受けると、全部の詳細に効いてしまうので、当てない。
+  assert.deepEqual(eyeFind('*|g:heading|h2|0|口コミ・評価', READY, openDetail(t, 'a').doc), []);
+  assert.deepEqual(eyeFind('*|title|h1|0|Agent a', READY, openDetail(t, 'a').doc), []);
+  assert.deepEqual([eyeIsDetail(READY), eyeIsDetail(READY + '#a'), eyeIsDetail(EYE_ALL_DETAILS), eyeIsDetail('/noah/agents/x'), eyeIsDetail('/noah/agents/new'), eyeIsDetail('/noah/help')], [true, true, true, true, false, false]);
+  assert.equal(eyePageName(EYE_ALL_DETAILS, 'ja'), '全部の Agent の詳細');
+});
+
+void test('詳細の部品が、カードと同じ番号の印を出す。Eye は、題と説明をカードの鍵で残し、公開の前に効く所を選ばせる', () => {
+  const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+  const template = read('components/noah-detail-template.tsx');
+  assert.equal(template.match(/<main /g).length, template.match(/data-noah-agent-id=\{agentNumber \?\? undefined\}/g).length);
+  assert.match(read('components/noah-package-page.tsx'), /<main [^>]*data-noah-agent-id=\{id\}/);
+  const kit = read('lib/eye/kit.ts');
+  assert.match(kit, /key: p\.agent\.key, page: '\*', type: p\.agent\.type/);
+  assert.match(kit, /const publishable = .*!eyeAgentUnknown\(op\.page\)/);
+  assert.match(kit, /const isWide = .*role === 'owner' && oneAgent\(op\) && wide\.has\(op\.id\)/);
+  assert.match(kit, /if \(eyeAgentUnknown\(row\.page\)\) put\(li, ' ', el\('span', 'state', t\('agentUnknown'\)\)\)/);
+  assert.match(EYE_STRINGS.ja.scopeWarn, /全部の Agent の詳細が変わります/);
+  assert.match(EYE_STRINGS.ja.agentUnknown, /どの Agent か分からない/);
+});

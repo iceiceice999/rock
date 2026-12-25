@@ -3,11 +3,12 @@
  *
  * 読む口（誰でも）: GET ?path=/eye（住所そのもの）か ?page=/noah … その頁に公開中の操作だけ。誰が作ったか・どの鍵かは返さない。ブラウザが 30 秒まで持ってよい。
  * 立場を聞く口: GET ?who=1 … 運営者・鍵を持つ人・どちらでもない（理由つき）。運営者には全部の行と鍵の一覧と運営の頁の一覧、鍵を持つ人にはその鍵の行だけ。
- * つながっている Agent: GET ?agents=1 … 運営者だけ（ほかの人は 403）。名前・つないだ人の数・最後に動いた時刻。だれがつないだかは返さない。
+ * つながっている Agent: GET ?agents=1 … 運営者だけ（鍵の人も、ほかの人も、確かめに失敗した時も 403。数も日付も返さない）。名前・つないだ人の数・最後に動いた時刻。だれがつないだかは返さない。
  * 書く口: POST … 運営者（今ある運営者の確かめ。lib/noah-operator.ts）か、使える鍵を見出し X-Noah-Eye-Key で送った人だけ。
  *   同じ Noah から（Origin が同じ・Sec-Fetch-Site が cross-site でない）・JSON だけ・64KiB まで。運営者は OWNER_SCOPE_HEADER も合う事。
  *   全員の画面へ出せない部品（値段・同意・つなぐボタンなど。R-noah-eye-18）は、運営者でも鍵の人でも 403。1 件でも入っていれば、1 行も足さない。
- *   鍵を持つ人は文字・並び・アイコンの 7 つの型だけ、書き込みの上限つき、自分の鍵の行だけ取り下げられる。
+ *   鍵を持つ人は文字・並びの 6 つの型だけ（アイコンは運営者だけ。1 件でも入っていれば 403 で、1 行も足さない）、書き込みの上限つき、自分の鍵の行だけ取り下げられる。
+ *   Agent の詳細の変更は、頁の名前に Agent の番号が要る。無い物は 400（field: agent）。全部の詳細に効く物は、運営者だけ（鍵の人は 403）。R-noah-eye-20。
  * 閉じている時（open: false）は、GET が { open: false, ops: [] }、POST が 404。D1 にも本人の確かめにも触らない。
  * 鍵そのものは、作った時の答えで 1 回だけ返す。ほかのどの答えにも入れない。記録（console）にも出さない。
  */
@@ -20,9 +21,10 @@ import {
 } from './eye/publish.ts';
 import type { EyeActor, EyeKeyRow, NoahEyeStore } from './noah-eye-store.ts';
 import { eyePageOf } from './eye/noah-parts.ts';
+import { EYE_ALL_DETAILS, eyeAgentUnknown } from './eye/ops.ts';
 import { eyeOperatorEntries } from './eye/operator-pages.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { eyeAskInput } from './eye/ask.ts';
+import { eyeAskInput, eyeAskKeyLock } from './eye/ask.ts';
 import type { NoahEyeAsk } from './noah-eye-ask.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -78,7 +80,7 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
       if (!eyePageValid(page) || page === '*') return json({ error: 'page' }, 400);
       return json({ open: true, ops: await store.published(page) }, 200, PUBLIC);
     }
-    if (url.searchParams.get('agents') === '1') return await deps.owner(request) ? json(await store.connectedAgents()) : json({ error: 'forbidden' }, 403);
+    if (url.searchParams.get('agents') === '1') return await deps.owner(request).catch(() => null) ? json(await store.connectedAgents()) : json({ error: 'forbidden' }, 403);
     if (url.searchParams.get('who') !== '1') return json({ error: 'not_found' }, 404);
     const at = now();
     const owner = await deps.owner(request);
@@ -119,16 +121,27 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
     if (body && typeof body === 'object' && (body as { action?: unknown }).action === 'ask') {
       const wanted = eyeAskInput(body as Record<string, unknown>);
       if (typeof wanted === 'string') return json({ error: 'invalid', field: wanted }, 400);
+      // 出せない部品への頼み（R-noah-eye-18）は、数えず、モデルへも送らずに断る。
+      const locked = eyeAskKeyLock(wanted.key);
+      if (locked) return json({ error: 'locked', field: locked }, 403);
       if (!deps.ask) return json({ error: 'ask-unavailable' }, 503);
       const answer = await deps.ask(wanted, owner ? owner.owner : 'key:' + key!.id, at);
-      return answer.ok ? json({ ok: true, change: answer.change }) : answer.reason === 'limit' ? json({ error: 'ask-limit' }, 429) : json({ error: 'ask-unavailable' }, 503);
+      if (!answer.ok) return answer.reason === 'down' ? json({ error: 'ask-unavailable' }, 503) : json({ error: 'ask-' + answer.reason }, 429);
+      // 節を隠す案のように、頼みは読めても、その変更だけが出せない時。
+      const lock = answer.change && eyeAskKeyLock(wanted.key, answer.change.type);
+      return lock ? json({ error: 'locked', field: lock }, 403) : json({ ok: true, change: answer.change });
     }
+    // アイコン（みんなに見える姿）を決められるのは、運営者だけ（R-noah-eye-25）。承認待ちとしても残さない。
+    const sent = key ? (body as { action?: unknown; ops?: unknown } | null) : null;
+    if (sent?.action === 'publish' && Array.isArray(sent.ops) && sent.ops.some(op => (op as { type?: unknown } | null)?.type === 'icon')) return json({ error: 'forbidden', field: 'icon' }, 403);
     const input = eyeWrite(body, key ? EYE_KEY_TYPES : EYE_OWNER_TYPES);
     if (typeof input === 'string') return input.startsWith(EYE_LOCKED) ? json({ error: 'locked', field: input.slice(EYE_LOCKED.length) }, 403) : json({ error: 'invalid', field: input }, 400);
     const by = owner ? owner.owner : 'key:' + key!.id;
 
     if (key) {
       if (input.action !== 'publish' && input.action !== 'withdraw') return json({ error: 'forbidden' }, 403);
+      // 「全部の Agent の詳細」に効く変更は、運営者だけ（R-noah-eye-20）。1 件でも入っていれば、1 行も足さない。
+      if (input.action === 'publish' && input.ops.some(op => op.page === EYE_ALL_DETAILS)) return json({ error: 'forbidden', field: 'all-details' }, 403);
       await store.touchKey(key.id, at);
     }
     switch (input.action) {
@@ -147,6 +160,8 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
         // 承認も、全員の画面へ出す操作。前から待っていた行も、同じ表で見る。運営者の一覧に出ない行は、中身を見られないので承認しない。
         const wanted = new Set(input.ids), found = (await store.rows(null)).filter(row => wanted.has(row.id));
         for (const row of found) { const lock = eyeOpLock(row); if (lock) return json({ error: 'locked', field: lock }, 403); }
+        // どの Agent か分からない、前の形の行は、承認しても出せない（R-noah-eye-20）。
+        if (found.some(row => eyeAgentUnknown(row.page))) return json({ error: 'invalid', field: 'agent' }, 400);
         return json({ ok: true, changed: found.length ? await store.setState(found.map(row => row.id), ['pending'], 'published', by, at) : 0 });
       }
       case 'reject': return json({ ok: true, changed: await store.setState(input.ids, ['pending'], 'rejected', by, at) });

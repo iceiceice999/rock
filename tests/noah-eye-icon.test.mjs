@@ -7,7 +7,8 @@ import { d1 } from './fixtures/noah/sns.mjs';
 import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { createNoahEyeService } from '../lib/noah-eye-api.ts';
 import { EYE_KEY_TYPES, EYE_OWNER_TYPES, eyePublishInput, eyePublishedFrom } from '../lib/eye/publish.ts';
-import { EYE_ICONS, eyeIconName, eyeIconValid } from '../lib/eye/icons.ts';
+import { EYE_FACE_ATTRIBUTE, EYE_ICONS, eyeDecidedFace, eyeIconName, eyeIconValid } from '../lib/eye/icons.ts';
+import { eyeAppliers, startEyePublished } from '../lib/eye/published.ts';
 import { eyeFaceSvg, eyeIconImage } from '../lib/eye/icon-image.ts';
 import { EyeApplier, EyeOpsStore, EYE_ICON_ATTRIBUTE, EYE_ICON_CSS, parseEyeOps } from '../lib/eye/ops.ts';
 import { EYE_KEY_HEADER } from '../lib/eye/flag.ts';
@@ -53,7 +54,7 @@ void test('migration 0103: 2 回流しても同じ。両方の系列で同じ文
 void test('値は、今ある表紙と顔の番号だけ。画像の住所・data:・知らない番号・カードでない部品は受けない', () => {
   assert.equal(EYE_ICONS.filter(v => v.startsWith('cover:')).length, 21);
   assert.deepEqual(EYE_ICONS.filter(v => v.startsWith('face:')).map(v => v.slice(5)).sort(), [...NOAH_INSTANT_IDS].sort());
-  for (const value of EYE_ICONS) { assert.equal(typeof eyePublishInput(icon({ value }), EYE_KEY_TYPES), 'object', value); assert.ok(eyeIconName(value, 'ja') && eyeIconName(value, 'en') !== value, value); }
+  for (const value of EYE_ICONS) { assert.equal(typeof eyePublishInput(icon({ value }), EYE_OWNER_TYPES), 'object', value); assert.equal(eyePublishInput(icon({ value }), EYE_KEY_TYPES), 'type'); assert.ok(eyeIconName(value, 'ja') && eyeIconName(value, 'en') !== value, value); }
   for (const value of ['https://evil.test/x.png', 'data:image/png;base64,AA', 'cover:none', 'film', '', undefined, 'cover:toString', '__proto__']) {
     assert.equal(eyePublishInput(icon({ value }), EYE_OWNER_TYPES), 'value', String(value)); assert.equal(eyeIconValid(value), false);
   }
@@ -63,7 +64,7 @@ void test('値は、今ある表紙と顔の番号だけ。画像の住所・dat
   assert.deepEqual(kept.map(op => op.id), ['a']);
 });
 
-void test('公開と取り消し: 運営者も鍵の人もアイコンを公開でき、1 件ずつでも鍵ごとでも戻せる', async t => {
+void test('公開と取り消し: 運営者がアイコンを公開でき、1 件ずつ戻せる', async t => {
   const w = world(t); w.signIn(OWNER);
   const done = await w.post({ action: 'publish', ops: [icon(), { ...icon({ clientId: 'n1' }), type: 'rename', value: 'New' }] });
   assert.equal(done.status, 200); assert.equal(done.body.inserted, 2); assert.equal(done.body.rows.length, 2);
@@ -77,18 +78,25 @@ void test('公開と取り消し: 運営者も鍵の人もアイコンを公開�
   assert.equal((await w.get('who=1')).body.live.total, 2);
   assert.equal((await w.post({ action: 'withdraw', ids: second.body.rows.map(r => r.id) })).body.changed, 1);
   assert.deepEqual((await w.values()).sort(), ['New', 'cover:film']);
-  const made = (await w.post({ action: 'createKey', label: 'K', audience: 'guest', mode: 'approval' })).body;
-  w.signIn(null);
-  assert.equal((await w.post({ action: 'publish', ops: [icon({ clientId: 'k1', key: 'card:beta', value: 'cover:call' })] }, made.key)).status, 200);
-  assert.equal((await w.values()).includes('cover:call'), false, '承認の前は出ない');
+  assert.equal(w.sql.prepare('SELECT count(*) AS n FROM noah_eye_icons').get().n, 2, '行は消えない');
+});
+
+void test('鍵の人のアイコンの公開は、すぐ公開の鍵でも承認待ちの鍵でも 403。一緒に送った物も入らず、承認待ちにも残らない', async t => {
+  assert.equal(EYE_KEY_TYPES.includes('icon'), false); assert.equal(EYE_OWNER_TYPES.includes('icon'), true);
+  const w = world(t);
+  for (const mode of ['publish', 'approval']) {
+    w.signIn(OWNER);
+    const made = (await w.post({ action: 'createKey', label: mode, audience: 'guest', mode })).body;
+    w.signIn(null);
+    for (const ops of [[icon()], [{ ...icon({ clientId: 'n1' }), type: 'rename', value: 'New' }, icon()], [icon({ value: 'nope' })], [null, icon()]])
+      assert.deepEqual(await w.post({ action: 'publish', ops }, made.key), { status: 403, body: { error: 'forbidden', field: 'icon' } }, mode);
+    assert.equal((await w.post({ action: 'publish', ops: [{ ...icon({ clientId: 'n2' }), type: 'rename', value: 'New' }] }, made.key)).status, 200, '名前は、今までどおり出せる');
+  }
+  assert.equal((await w.post({ action: 'publish', ops: [icon()] })).status, 403, '何も持たない人');
+  assert.equal(w.sql.prepare('SELECT count(*) AS n FROM noah_eye_icons').get().n, 0);
+  assert.equal(w.sql.prepare('SELECT count(*) AS n FROM noah_eye_ops').get().n, 2);
   w.signIn(OWNER);
-  const who = (await w.get('who=1')).body, pending = who.rows.find(r => r.state === 'pending');
-  assert.equal(pending.keyLabel, 'K'); assert.equal(who.keys[0].changes, 1);
-  assert.equal((await w.post({ action: 'approve', ids: [pending.id] })).body.changed, 1);
-  assert.ok((await w.values()).includes('cover:call'));
-  assert.equal((await w.post({ action: 'withdrawKey', keyId: made.view.id })).body.changed, 1);
-  assert.equal((await w.values()).includes('cover:call'), false);
-  assert.equal(w.sql.prepare('SELECT count(*) AS n FROM noah_eye_icons').get().n, 3, '行は消えない');
+  assert.equal((await w.get('who=1')).body.rows.some(r => r.type === 'icon'), false);
 });
 
 void test('0103 がまだ無い本番でも、ほかの操作は今までどおり。アイコンだけを送ると「準備中」（503）で、1 件も入らない', async t => {
@@ -171,8 +179,25 @@ void test('つながっている Agent: 運営者だけに、名前・人数・�
   const made = (await w.post({ action: 'createKey', label: 'K', audience: 'guest', mode: 'publish' })).body;
   w.signIn(null);
   assert.equal((await w.get('agents=1', { [EYE_KEY_HEADER]: made.key })).status, 403, '鍵の人にも出さない');
+  assert.deepEqual((await w.get('agents=1', { [EYE_KEY_HEADER]: made.key })).body, { error: 'forbidden' });
   const empty = world(t); empty.signIn(OWNER);
   assert.deepEqual((await empty.get('agents=1')).body, { total: 0, agents: [] }, '表がまだ無い時は空');
+});
+
+void test('つながっている Agent: 運営者でない人・鍵の人・確かめの失敗の返事に、数も日付も名前も無い。一覧を読みもしない（R-noah-eye-19）', async () => {
+  let reads = 0;
+  const key = { id: 'k', label: 'x', mode: 'publish', audience: 'guest', expiresAt: NOW * 2, revokedAt: null };
+  const store = { connectedAgents: async () => { reads++; return { total: 7, agents: [{ id: 'fam-1', name: 'Orbit', people: 7, lastRunAt: 9000 }] }; }, keyByHash: async () => key, rows: async () => [], listKeys: async () => [], liveCount: async () => ({}) };
+  const ask = async (owner, query, headers = {}) => { const r = await createNoahEyeService({ open: true, store, owner, now: () => NOW }).handle(new Request(`${API}?${query}`, { headers })); return { status: r.status, body: await r.json() }; };
+  const nobody = async () => null, broken = async () => { throw Error('auth down'); }, held = { [EYE_KEY_HEADER]: 'ek1.' + 'a'.repeat(43) };
+  for (const [owner, headers] of [[nobody, {}], [nobody, held], [broken, {}], [broken, held]]) {
+    assert.deepEqual(await ask(owner, 'agents=1', headers), { status: 403, body: { error: 'forbidden' } });
+    assert.doesNotMatch(JSON.stringify((await ask(owner, 'who=1', headers)).body), /people|lastRunAt|agents|Orbit/);
+  }
+  assert.equal(reads, 0);
+  const operator = await ask(async () => ({ owner: OWNER, name: null }), 'agents=1');
+  assert.deepEqual(Object.keys(operator.body.agents[0]).sort((a, b) => a.localeCompare(b)), ['id', 'lastRunAt', 'name', 'people'], '人の番号の欄が無い');
+  assert.equal(reads, 1);
 });
 
 void test('一覧の SQL は、本物の表の定義でも動く', async t => {
@@ -181,10 +206,74 @@ void test('一覧の SQL は、本物の表の定義でも動く', async t => {
   assert.deepEqual(await w.get('agents=1'), { status: 200, body: { total: 0, agents: [] } });
 });
 
-void test('普通の頁は、アイコンの変更がある時だけ絵を描く仕組みを読み込む。Eye の構造の欄は、詳細の編集へ進む', () => {
+/* ── カード・詳細・家系図で同じ姿（受入の条件 8。R-noah-eye-25） ── */
+class Face extends El {
+  constructor(id, parent = null) { super(); this.parentElement = parent; this.setAttribute(EYE_FACE_ATTRIBUTE, id); }
+  closest(sel) { const name = sel.slice(1, -1); for (let el = this; el; el = el.parentElement) if (el.hasAttribute(name)) return el; return null; }
+  getBoundingClientRect() { return { width: 48, height: 48 }; }
+}
+const pageOf = places => ({ querySelectorAll: sel => (sel === `[${EYE_FACE_ATTRIBUTE}]` ? places : []) });
+
+void test('決めた姿は、Agent の番号から 1 つの読み口で引く。後の物が勝ち、名前と説明は公開中の物を使う', () => {
+  const op = over => ({ type: 'icon', key: 'card:alpha', name: 'Alpha', value: 'cover:film', ...over });
+  assert.equal(eyeDecidedFace([], 'alpha'), null); assert.equal(eyeDecidedFace([op()], 'beta'), null); assert.equal(eyeDecidedFace([op({ key: 'card:' })], ''), null);
+  assert.equal(eyeDecidedFace([op({ value: 'https://evil.test/x.png' })], 'alpha'), null);
+  assert.equal(eyeDecidedFace([op({ type: 'rename', value: 'New' })], 'alpha'), null, '名前だけの変更では、姿は決まらない');
+  assert.deepEqual(eyeDecidedFace([op(), op({ value: 'face:pick' })], 'alpha'), { id: 'alpha', value: 'face:pick', name: 'Alpha' });
+  assert.deepEqual(eyeDecidedFace([op(), op({ type: 'rename', value: 'New' }), op({ type: 'describe', value: 'What' })], 'alpha'), { id: 'alpha', value: 'cover:film', name: 'New', summary: 'What' });
+});
+
+void test('Eye で変えた後、カード・詳細・家系図が同じ番号・同じ絵になる。ほかの Agent と、出せない印の中は変わらない。取り消すと戻る', () => {
+  const card = new Face('alpha'), detail = new Face('alpha'), tree = new Face('alpha'), other = new Face('beta'), box = new El(), locked = new Face('alpha', box);
+  box.setAttribute('data-eye-lock', 'consent');
+  const store = new EyeOpsStore(null, () => 1), drawn = [], hidden = new El();
+  const applier = eyeAppliers(store, pageOf([card, detail, tree, other, locked]), { page: () => '/noah/ready/agent', find: () => [{ root: hidden }], face: decided => { drawn.push(decided); return eyeIconImage(decided.value, decided); } });
+  const input = icon({ value: 'face:pick' }); delete input.clientId;
+  store.add(input); applier.apply();
+  const images = [card, detail, tree].map(el => el.style.getPropertyValue('--eye-icon'));
+  assert.match(images[0], /^url\("data:image\/svg/); assert.equal(new Set(images).size, 1);
+  assert.equal(drawn.length, 3); for (const one of drawn) assert.deepEqual(one, { id: 'alpha', value: 'face:pick', name: 'Alpha' });
+  for (const el of [other, locked]) assert.equal(el.hasAttribute(EYE_ICON_ATTRIBUTE), false);
+  assert.equal(applier.apply().wrote, 0);
+  // カードを隠しても、詳細と家系図の絵は隠れない。
+  store.add({ ...input, type: 'hide', value: undefined }); applier.apply();
+  assert.equal(hidden.hasAttribute('data-eye-gone'), true); for (const el of [card, detail, tree]) assert.equal(el.hasAttribute('data-eye-gone'), false);
+  store.clear(); applier.apply();
+  for (const el of [card, detail, tree]) { assert.equal(el.hasAttribute(EYE_ICON_ATTRIBUTE), false); assert.equal(el.style.getPropertyValue('--eye-icon'), ''); }
+});
+
+void test('公開した姿は、普通の訪問者の頁でも 3 か所に同じ絵で出る', async t => {
+  const places = [new Face('alpha'), new Face('alpha'), new Face('alpha')], names = ['document', 'window', 'MutationObserver', 'cancelAnimationFrame'], old = names.map(name => globalThis[name]);
+  t.after(() => names.forEach((name, i) => { globalThis[name] = old[i]; }));
+  globalThis.document = { ...pageOf(places), documentElement: new El(), body: new El(), head: { appendChild() {} }, createElement: () => new El(), getElementById: () => null };
+  globalThis.window = { devicePixelRatio: 1 }; globalThis.cancelAnimationFrame = () => {};
+  globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
+  const { clientId: _clientId, ...op } = icon({ value: 'face:menu' });
+  const running = startEyePublished('/noah', { ops: [{ ...op, id: '00000000-0000-4000-8000-000000000001', at: 1 }] });
+  await import('../lib/eye/icon-image.ts'); await new Promise(done => setTimeout(done, 20));
+  assert.deepEqual(places.map(el => el.style.getPropertyValue('--eye-icon')), Array(3).fill(eyeIconImage('face:menu', { id: 'alpha', name: 'Alpha' })));
+  running.stop();
+  assert.ok(places.every(el => !el.hasAttribute(EYE_ICON_ATTRIBUTE)));
+});
+
+void test('画面の印: カード・詳細・家系図の絵に、Agent の番号の印が付いている', () => {
+  assert.match(read('components/noah-art-motion.tsx'), /data-noah-motion="pin" data-noah-agent-face=\{id \|\| undefined\}/);
+  assert.match(read('components/noah-app-icon.tsx'), /data-noah-agent-face=\{agentId\}/);
+  assert.match(read('components/noah-character.tsx'), /data-noah-agent-face=\{agentId\}/);
+  const detail = read('components/noah-detail-template.tsx');
+  assert.equal(detail.match(/<NoahAppIcon /g).length, detail.match(/<NoahAppIcon [^>]*agentId=\{id\}/g).length);
+  assert.match(read('components/noah-agent-lineage.tsx'), /agentId=\{of\.startsWith\('p:'\) \? of\.slice\(2\) : undefined\}/);
+});
+
+void test('普通の頁は、アイコンの変更がある時だけ絵を描く仕組みを読み込む。つながっている Agent は、運営者だけの別の組で、押すと詳細の編集へ進む', () => {
   const published = read('lib/eye/published.ts');
-  assert.match(published, /if \(icon \|\| !ops\.some\(op => op\.type === 'icon'\)\) return;\s+void import\('\.\/icon-image\.ts'\)/);
+  assert.match(published, /if \(face \|\| !ops\.some\(op => op\.type === 'icon'\)\) return;\s+void import\('\.\/icon-image\.ts'\)/);
   assert.doesNotMatch(published, /^import .*icon-image/m);
   assert.doesNotMatch(read('lib/eye/cover.ts'), /icon-image/);
-  assert.match(read('lib/eye/kit.ts'), /options\.navigate\('\/noah\/ready\/agent\?' \+ new URLSearchParams\(\{ id: agent\.id \}\)\)/);
+  const kit = read('lib/eye/kit.ts'), agents = kit.slice(kit.indexOf('function drawAgents()'), kit.indexOf('function drawTree()'));
+  assert.match(agents, /^function drawAgents\(\) \{\s+const old = [^\n]+\s+if \(role !== 'owner'\) \{[^\n]*return; \}/, '運営者でなければ、見出しも作らない');
+  assert.match(agents, /\$\('#p-chg'\)\.before\(box\)/, '「構造」の欄の中に置かない');
+  assert.match(kit, /wanted = role === 'owner' && dev && A\.dev;\s+if \(!wanted\) \{ known\?\.remove\(\); return; \}/, '「運転」のタブは運営者だけ');
+  assert.equal(kit.split("'運転'").length, 2); assert.doesNotMatch(read('lib/eye/audiences.ts'), /運転/);
+  assert.match(kit, /options\.navigate\('\/noah\/ready\/agent\?' \+ new URLSearchParams\(\{ id: agent\.id \}\)\)/);
 });

@@ -71,7 +71,7 @@ export type NoahDetailUnavailable = { sourceHref?: string | null; eveHref: strin
  */
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, delivery, actionNote, facts, explain,
-  cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
+  cover, pin, assignedVideo, mediaId = id, agentNumber = id, category, privateAgent = false, previewOnly = false,
   breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false, top, marketPhase = 1, dataExport,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
@@ -79,6 +79,8 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   /** summary が訳の時の、提供者が書いた元の説明。「自動翻訳 · 原文」を開くと読める（spec-74: 提供者の文を、いつでも読めるように）。 */
   original?: string; action?: ReactNode; children?: ReactNode;
   meta?: ReactNode; feedbackId?: string; cover?: NoahCoverView; pin?: NoahPin; assignedVideo?: NoahPinVideo; mediaId?: string;
+  /** 一覧のカードと同じ Agent の番号（data-agent-pin-id）。Eye が、変更をこの番号で覚える（R-noah-eye-20）。id と違う時だけ渡す。null は「1 つの Agent の詳細ではない」。 */
+  agentNumber?: string | null;
   category?: string; privateAgent?: boolean; previewOnly?: boolean; topic?: NoahPinTopic;
   icon?: ReactNode; overviewTitle?: string; intro?: ReactNode; requestForm?: ReactNode; detailsLabel?: string;
   breadcrumb?: ReactNode; media?: ReactNode; documentation?: ReactNode; guide?: ReactNode; usageCases?: readonly NoahUsageCase[]; listingInfo?: ReactNode;
@@ -125,7 +127,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   const coverShown = noahDetailCoverShown({ film: !!film, media: !!media, assignedVideo: !!assignedVideo, cover: !!cover, pin: !!pin });
   // 「こんな用途に使えます」は、用途の例か図解がある時だけ。説明を 1 枚に描くだけの時は、下の「詳細」と同じ文になるので出さない（3.3）。
   const usageExamples = noahUsageExamples(usageCases);
-  const usage = guide ?? (!previewOnly && (usageExamples.length > 0 || pin || summaryInGuide) ? <NoahUsageGuide name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
+  const usage = guide ?? (!previewOnly && (usageExamples.length > 0 || pin || summaryInGuide) ? <NoahUsageGuide agentId={id} name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
   // NoahUsageGuide renders the published pin only when there are no examples; keep the detail exchange in the examples case.
   const pinInGuide = !previewOnly && (guide === undefined || guide === null) && Boolean(pin) && usageExamples.length === 0;
   const current = action || <button data-eye-lock="consent" className={styles.primary} onClick={() => {
@@ -144,10 +146,10 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
     : privateAgent ? <section className={styles.privateFeedback}><h2>{t('口コミ・評価')}</h2><p>{t('自分のAgent')}</p></section> : null;
   // 掲載中の Agent（task 276 の 5.5）: 市場の部分を上に、今の Noah の節を今の順のまま下に、「つなげる」を一番下の帯に置く。
   // 「詳細」の説明文は「市場コンテキスト」へ動かすので、下では出さない（同じ文を 2 回出さない。2026-12-11 の決まり）。
-  if (market) return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-market-detail data-theme={theme}>
+  if (market) return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-agent-id={agentNumber ?? undefined} data-noah-market-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
     <NoahMarketDetail delivery={receipt} shareProjectId={/^project-[a-f0-9]{64}$/.test(mediaId) ? mediaId : undefined} agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
-      icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}
+      icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={id} />}
       meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
       context={<>
         {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
@@ -195,7 +197,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       : null);
     const visual = moving ?? <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
       diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} />;
-    const appIcon = icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />;
+    const appIcon = icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={id} />;
     // a の 80 px の小さい表紙: 動画か作者の絵。無い時は Agent の印（図解は横長なので、80 px の枠では切れる）。
     const thumb = moving ?? (cover ? <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover} /> : appIcon);
     const mainAction = unavailable ? <div className={overview.unavailableActions}>
@@ -204,7 +206,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       {current}
     </div> : current;
     // 掲載中の Agent（作業票 297 の 3.2）: 一番上の箱 → 今の節を今の順 → 口コミ → 相場とニュース → 掲載の情報。
-    return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-detail-glance data-theme={theme}>
+    return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-agent-id={agentNumber ?? undefined} data-noah-detail-glance data-theme={theme}>
       {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
       <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
         <NoahDetailTop delivery={receipt} sample={top.sample} name={name} provider={privateAgent ? undefined : provider}
@@ -240,7 +242,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       </div>
     </main>;
   }
-  return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-theme={theme}>
+  return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-agent-id={agentNumber ?? undefined} data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
     {coverShown && <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}
       data-noah-media-detail={media ? '' : undefined}>
@@ -252,7 +254,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
           diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>)}
     </section>}
     <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
-      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
+      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={id} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
         <div data-eye-lock="connect" className={styles.templateAction}>{unavailable ? <div className={overview.unavailableActions}>
           {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
           <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>

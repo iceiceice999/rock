@@ -156,7 +156,7 @@ export function NoahPinMotion({ id, name, summary, caption, cover, diagram, vide
   const source = cover && !failed.includes(cover.url) ? cover : undefined;
   const loop = !source && video && !failed.includes(video.url) ? video : undefined;
   const drawn = !source && !loop && diagram ? diagram : undefined;
-  return <span ref={ref} className={styles.pinArt} data-noah-motion="pin" data-noah-pin-video={loop ? '' : undefined} data-noah-pin-diagram={drawn ? '' : undefined} aria-hidden="true">
+  return <span ref={ref} className={styles.pinArt} data-noah-motion="pin" data-noah-agent-face={id || undefined} data-noah-pin-video={loop ? '' : undefined} data-noah-pin-diagram={drawn ? '' : undefined} aria-hidden="true">
     {source ? source.type.startsWith('video/') ?
       <AuthorVideo key={source.url} cover={source} onError={() => fail(source.url)} /> :
       /* oxlint-disable-next-line next/no-img-element -- Private author covers use their authenticated, same-origin URL. */

@@ -14,12 +14,13 @@ import { EYE_KIT_CSS } from './kit-css.ts';
 import { EYE_PAGE_CSS } from './page-css.ts';
 import { EYE_STRINGS } from './strings.ts';
 import { EYE_AUDIENCE_TEXT, type EyeAudienceText, type EyeTourStep } from './audiences.ts';
-import { EyeApplier, EyeOpsStore, EYE_HIDDEN_ATTRIBUTE, eyeCleanText, type EyeOp, type EyeOpInput, type EyeTarget } from './ops.ts';
-import { EYE_ASK_PER_DAY, eyeAskAnswer, eyeAskBody, eyeAskFits, eyeAskIsPlain, parseEyeRequest, type EyeAskChange, type EyeIntent } from './ask.ts';
+import { EyeOpsStore, EYE_ALL_DETAILS, EYE_HIDDEN_ATTRIBUTE, eyeAgentUnknown, eyeCleanText, type EyeOp, type EyeOpInput, type EyeTarget, type EyeOpType } from './ops.ts';
+import { EYE_ASK_PER_DAY, eyeAskAnswer, eyeAskBody, eyeAskFits, eyeAskId, eyeAskIsPlain, parseEyeRequest, type EyeAskChange, type EyeIntent } from './ask.ts';
 import { eyePublishAll, eyePublishBatches } from './publish-batches.ts';
-import { EYE_PAGES, EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyeCardCover, eyeIsDetail, eyeKeyLock, eyePageName, eyePageOf, eyePagePart, eyePartLock, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
+import { EYE_PAGES, EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyeCardCover, eyeIsDetail, eyeKeyLock, eyePageIn, eyePageName, eyePageOf, eyePagePart, eyePartLock, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
 import { createSpiderWatch, spiderMark } from './spider-watch.ts';
-import { EYE_ICONS, eyeIconName } from './icons.ts';
+import { eyeDecidedFace, EYE_FACE_ATTRIBUTE, EYE_ICONS, eyeIconName, type EyeDecidedFace } from './icons.ts';
+import { eyeAppliers } from './published.ts';
 import { EYE_KEY_TYPES, eyePageShareable, eyePublishedFrom, type EyeConnectedAgents, type EyeKeyProblem, type EyeKeyView, type EyeLiveCount, type EyePublishedOp, type EyeRole, type EyeOperatorEntry, type EyeRowView } from './publish.ts';
 import { eyeRemote } from './remote.ts';
 import { EYE_ROOT_ATTRIBUTE, eyeHref, eyeNormalHref, isEyePath, type EyeAudience } from './flag.ts';
@@ -37,8 +38,8 @@ export type EyeKitOptions = {
   openNormal?: () => void;
   /** 名前を変えたカードの表紙を、サイトの描く仕組みで描き直す（lib/eye/start.ts）。 */
   repaint?: (target: EyeTarget, name: string | null) => void;
-  /** カードのアイコンの絵（lib/eye/icon-image.ts）。cardIcon は頁のカードに、iconImage は Eye の中の小さな絵に使う。 */
-  cardIcon?: (value: string, target: EyeTarget, cover: Element) => string | null;
+  /** カードのアイコンの絵（lib/eye/icon-image.ts）。cardIcon は頁の Agent の姿（カード・詳細・家系図）に、iconImage は Eye の中の小さな絵に使う。 */
+  cardIcon?: (face: EyeDecidedFace, place: Element) => string | null;
   iconImage?: (value: string | null, subject: { id: string; name: string; summary?: string; width?: number; height?: number }) => string | null;
   /** 段 2 の設定が開いている（頁に <meta name="noah-eye-publish">）。偽なら、通信は 1 回もしない（今までと同じ）。 */
   publish?: boolean;
@@ -155,7 +156,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     '<div class="cmd" id="cmd" hidden role="dialog" data-sa="aria-label:cmdAria"><div class="in">' + I.spark + '<input id="ci" autocomplete="off" spellcheck="false" maxlength="600" data-sa="aria-label:inputAria"><span class="kbd">esc</span></div>' +
     '<div class="meta"><span class="k" id="mk"></span><a id="ms" target="_blank" rel="noopener noreferrer"></a></div><div class="rows" id="rows" role="listbox"></div>' +
     '<div class="foot"><span data-f="choose"><b class="kbd">↑↓</b> </span><span data-f="run"><b class="kbd">↵</b> </span><span class="say" id="say"></span></div></div>' +
-    '<aside class="panel" id="panel" hidden data-sa="aria-label:panelAria"><header><div class="seg" role="tablist"><button type="button" data-tab="chg" aria-pressed="true" data-s="changes"></button><button type="button" data-tab="str" aria-pressed="false" data-s="structure"></button><button type="button" data-tab="spi" aria-pressed="false" data-s="spider"></button>' + (dev ? '<button type="button" data-tab="ops" aria-pressed="false">運転</button>' : '') + '<button type="button" data-tab="key" aria-pressed="false" data-s="keys" hidden></button></div><button class="x" id="px" type="button" data-sa="aria-label:closePanel">' + I.x + '</button></header>' +
+    '<aside class="panel" id="panel" hidden data-sa="aria-label:panelAria"><header><div class="seg" role="tablist"><button type="button" data-tab="chg" aria-pressed="true" data-s="changes"></button><button type="button" data-tab="str" aria-pressed="false" data-s="structure"></button><button type="button" data-tab="spi" aria-pressed="false" data-s="spider"></button><button type="button" data-tab="key" aria-pressed="false" data-s="keys" hidden></button></div><button class="x" id="px" type="button" data-sa="aria-label:closePanel">' + I.x + '</button></header>' +
     '<div class="pane" id="p-chg"><ul class="chg" id="chg"></ul><div class="acts"><button class="btn go wide" id="bPub" type="button" hidden></button><button class="btn go" id="bCopy" type="button" data-s="copy"></button><button class="btn" id="bUndo" type="button" data-s="undoLast"></button><button class="btn" id="bReset" type="button" data-s="resetAll"></button>' + (dev ? '<button class="btn wide" id="bTicket" type="button" data-s="ticket"></button>' : '') + '</div><p class="note" id="note"></p><p class="note"><b id="reachNote"></b></p><div class="remote" id="remote" hidden></div></div>' +
     '<div class="pane" id="p-str" hidden><div class="tree" id="tree"></div></div>' +
     '<div class="pane" id="p-spi" hidden><div class="spider">' + I.spider + '<div><b data-s="spider"></b><span data-s="spiderText"></span></div></div><ul class="chk" id="chk"></ul></div><div class="pane" id="p-ops" hidden></div><div class="pane" id="p-key" hidden></div></aside>' +
@@ -178,6 +179,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     loc.textContent = role === 'owner' ? (ownerName ? t('loc.owner', { name: ownerName }) : t('loc.ownerNoName')) : role === 'key-publish' ? t('loc.keyNow') : role === 'key-approval' ? t('loc.keyWait') : t('localShort');
     loc.classList.toggle('live', role !== 'none');
     const keyTab = root.querySelector<HTMLElement>('[data-tab="key"]'); if (keyTab) keyTab.hidden = role !== 'owner';
+    drawOperatorTab(keyTab); drawAgents();
     drawPages();
     if (dev) {
       $$('[data-aud]').forEach(b => { const a = pool[b.dataset.aud as EyeAudience]; b.textContent = a.label; b.setAttribute('aria-pressed', String(a === A)); });
@@ -203,12 +205,12 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   /** 当てる並び: 公開中の物（全員に見える）→ 鍵の人の承認待ち（この人にだけ）→ このブラウザの物。後の物が勝つ。 */
   const pendingMine = (): EyeOp[] => role === 'key-approval' ? rows.filter(row => row.state === 'pending').map(row => ({ ...row, at: row.at })) : [];
   const view = { get ops(): readonly EyeOp[] { return [...published, ...pendingMine(), ...store.ops]; } };
-  const applier = new EyeApplier(view, {
-    page: () => page,
+  const applier = eyeAppliers(view, doc, {
+    page: () => eyePageIn(page, doc),
     find: key => eyeFind(key, page, doc),
     appearanceTargets: () => [R, ...Array.from(doc.querySelectorAll('[data-theme]'))],
     repaint: options.repaint,
-    icon: options.cardIcon,
+    face: options.cardIcon,
   });
   const watch = { observer: null as MutationObserver | null, frame: 0 };
   function applyNow() {
@@ -217,7 +219,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   }
   function observe() {
     if (!watch.observer) return;
-    watch.observer.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-scene-frame', 'data-theme', 'data-agent-pin-id'] });
+    watch.observer.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-scene-frame', 'data-theme', 'data-agent-pin-id', EYE_FACE_ATTRIBUTE] });
     watch.observer.observe(R, { attributes: true, attributeFilter: ['data-noah-appearance'] });
   }
   const schedule = () => { if (!watch.frame) watch.frame = requestAnimationFrame(() => { watch.frame = 0; applyNow(); place(); }); };
@@ -285,8 +287,10 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   }
   const opName = (op: EyeOp) => ({ rename: 'opRename', describe: 'opDescribe', hide: 'opHide', move: op.value === 'front' ? 'opFront' : 'opEnd', layout: 'opColumns', appearance: 'opAppearance', icon: 'opIcon', request: '' } as const)[op.type];
   function commit(p: EyePart, input: Omit<EyeOpInput, 'key' | 'page' | 'kind' | 'name' | 'src'> & Partial<EyeOpInput>) {
+    // Agent の詳細の名前と説明は、一覧のカードと同じ鍵で覚える（R-noah-eye-20）。
+    const words: Partial<EyeOpInput> = p.agent && (input.type === 'rename' || input.type === 'describe') ? { key: p.agent.key, page: '*', type: p.agent.type } : {};
     const lock = input.type === 'appearance' ? null : eyePartLock(p, input.type);
-    const op = store.add({ key: p.key, page: p.page, kind: p.type, name: p.name || kindOf(p), src: p.src, ...input, ...(lock ? { lock } : {}) });
+    const op = store.add({ key: p.key, page: p.page, kind: p.type, name: p.name || kindOf(p), src: p.src, ...input, ...words, ...(lock ? { lock } : {}) });
     toast(op.type === 'request' ? t('savedReq') : say(op) + (lock ? ' ' + t('lockedPart') : ''), true);
     return op;
   }
@@ -298,10 +302,14 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       const li = el('li', op.type === 'request' ? 'req' : '');
       put(li, el('small', '', changeLabel(op) + (op.type === 'request' ? t('reqTag') : '')), say(op));
       put(li, el('small', 'stamp', changeTime(op.at) + ' · ' + t('tag.local') + (lockedOp(op) ? ' · ' + t('lockedTag') : '')));
+      if (role !== 'none' && op.type !== 'request') drawScope(op, li);
       put(ul, li);
     }
     const stuck = role === 'none' ? 0 : lockedCount();
     if (stuck) put(ul, el('li', '', t('lockedStay', { n: stuck })));
+    const lost = role === 'none' ? 0 : unknownCount(), everywhere = publishable().filter(isWide).length;
+    if (lost) put(ul, el('li', '', t('agentStay', { n: lost })));
+    if (everywhere) put(ul, el('li', '', t('scopeCount', { n: everywhere })));
     const n = store.ops.length;
     $('#nChg').textContent = n ? String(n) : '';
     for (const id of ['#bCopy', '#bReset', '#bUndo'].concat(dev ? ['#bTicket'] : [])) ($(id) as HTMLButtonElement).disabled = !n;
@@ -314,12 +322,32 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   /** このブラウザの並びのうち、この人が出せる物（鍵の人は、文字・並び・アイコンの 7 つの型だけ）。運営の頁にいる時と、運営の頁で変えた物と、全員の画面へ出せない部品（R-noah-eye-18）は、出さない。 */
   const lockedOp = (op: EyeOp) => op.type !== 'request' && !!(op.lock || eyeKeyLock(op.key, op.type));
   const lockedCount = () => store.ops.filter(lockedOp).length;
-  const publishable = () => role === 'none' || !eyePageShareable(page) ? [] : store.ops.filter(op => eyePageShareable(op.page) && !lockedOp(op) && (role === 'owner' || EYE_KEY_TYPES.includes(op.type)));
+  const publishable = () => role === 'none' || !eyePageShareable(page) ? [] : store.ops.filter(op => eyePageShareable(op.page) && !lockedOp(op) && !eyeAgentUnknown(op.page) && (role === 'owner' || EYE_KEY_TYPES.includes(op.type)));
+  /** どの Agent の変更か分からない物（番号の読めない詳細で変えた物と、前の形で残っている物）。このブラウザに残し、公開しない（R-noah-eye-20）。 */
+  const unknownCount = () => store.ops.filter(op => !lockedOp(op) && eyeAgentUnknown(op.page)).length;
+  /** 運営者が「全部の Agent の詳細」を選んだ変更の番号。選ばない物は、その Agent だけに効く。頁を読み直すと、選んでいない形に戻る。 */
+  const wide = new Set<string>();
+  const oneAgent = (op: EyeOp) => eyeIsDetail(op.page) && !eyeAgentUnknown(op.page) && op.page !== EYE_ALL_DETAILS;
+  const isWide = (op: EyeOp) => role === 'owner' && oneAgent(op) && wide.has(op.id);
+  /** 公開の前に、Agent の詳細の変更がどこに効くかを見せる。「全部」を選べるのは運営者だけ。 */
+  function drawScope(op: EyeOp, li: HTMLElement) {
+    if (!oneAgent(op) || lockedOp(op)) return;
+    if (role !== 'owner') { put(li, el('span', 'state', t('scopeOne'))); return; }
+    const acts = el('span', 'racts'), group = el('span', 'seg'); group.setAttribute('role', 'group'); group.setAttribute('aria-label', t('scopeAria'));
+    for (const all of [false, true]) {
+      const b = el('button', '', t(all ? 'scopeAll' : 'scopeOne')) as HTMLButtonElement; b.type = 'button'; b.setAttribute('aria-pressed', String(isWide(op) === all));
+      b.onclick = () => { if (all) wide.add(op.id); else wide.delete(op.id); drawLog(); };
+      put(group, b);
+    }
+    put(acts, group); put(li, acts);
+    if (isWide(op)) put(li, el('small', 'stamp', t('scopeWarn')));
+  }
   const clean = (x: string | undefined, n: number) => x === undefined ? undefined : eyeCleanText(x, n);
   /** 古い順に、1 回に送れる数ずつ公開する。途中で止まったら、通った分だけを一覧から外し、残りの数を出す。 */
   async function publishNow() {
     const all = publishable(), keyed = role !== 'owner', done = role === 'key-approval' ? 'didAsk' : 'didPublish'; if (!all.length) return;
-    const wire = (op: EyeOp) => ({ clientId: op.id, type: op.type, key: op.key, page: op.page, kind: op.kind, name: clean(op.name, 400) ?? '', src: clean(op.src, 300) ?? '', ...(op.value !== undefined ? { value: op.value } : {}), ...(op.before !== undefined ? { before: clean(op.before, 2000) } : {}) });
+    const everywhere = new Set(all.filter(isWide).map(op => op.id)); // 押した時に見えていた選び方で送る
+    const wire = (op: EyeOp) => ({ clientId: op.id, type: op.type, ...(everywhere.has(op.id) ? { key: EYE_ALL_DETAILS + op.key.slice(op.page.length), page: EYE_ALL_DETAILS } : { key: op.key, page: op.page }), kind: op.kind, name: clean(op.name, 400) ?? '', src: clean(op.src, 300) ?? '', ...(op.value !== undefined ? { value: op.value } : {}), ...(op.before !== undefined ? { before: clean(op.before, 2000) } : {}) });
     const batches = eyePublishBatches(all, keyed, wire), planned = batches.reduce((n, batch) => n + batch.length, 0);
     const button = $<HTMLButtonElement>('#bPub'), stuck = lockedCount(); button.disabled = true;
     let refused = false;
@@ -343,6 +371,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     else if (failed !== null || !passed) words.push(t('publishFail'));
     else if (keyed && store.ops.some(op => op.type === 'request')) words.push(t('requestsStay'));
     if (stuck) words.push(t('lockedStay', { n: stuck }));
+    if (unknownCount()) words.push(t('agentStay', { n: unknownCount() }));
     toast(words.join(' '), false);
     if (words.length > 1) $('#note').textContent = words.join(' '); // 知らせは数秒で消えるので、残りの数を変更の欄にも残す
   }
@@ -364,10 +393,12 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       const who = role === 'owner' ? ' · ' + (row.author === 'owner' ? t('by.owner') : t('by.key', { label: row.keyLabel ?? '' })) : '';
       put(li, el('small', '', changeLabel(row)), say(row),
         el('small', 'stamp', changeTime(row.at) + who), el('span', 'state ' + row.state, t('tag.' + row.state)));
+      // 前の形の行（番号の無い詳細の頁）は、消さずに、どの Agent か分からない事を書く（R-noah-eye-20）。
+      if (eyeAgentUnknown(row.page)) put(li, ' ', el('span', 'state', t('agentUnknown')));
       const acts = el('span', 'racts');
       const button = (label: string, run: () => void) => { const b = el('button', 'btn sm', t(label)) as HTMLButtonElement; b.type = 'button'; b.onclick = run; put(acts, b); };
       if (row.state === 'published' || row.state === 'pending' || (role === 'owner' && row.state === 'request')) button(row.state === 'published' ? 'undoPublished' : 'withdraw', () => { void decide('withdraw', [row.id]); });
-      if (role === 'owner' && row.state === 'pending') { button('approve', () => { void decide('approve', [row.id]); }); button('reject', () => { void decide('reject', [row.id]); }); }
+      if (role === 'owner' && row.state === 'pending') { if (!eyeAgentUnknown(row.page)) button('approve', () => { void decide('approve', [row.id]); }); button('reject', () => { void decide('reject', [row.id]); }); }
       if (acts.childNodes.length) put(li, acts);
       put(ul, li);
     }
@@ -476,7 +507,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     hide: { label: 'hide', icon: 'hide', when: p => p.type !== 'page' && p.type !== 'header', run: p => { commit(p, { type: 'hide' }); } },
     front: { label: 'front', icon: 'front', when: p => p.movable, run: p => { move(p, true); } },
     end: { label: 'end', icon: 'end', when: p => p.movable, run: p => { move(p, false); } },
-    icon: { label: 'icon', icon: 'spark', when: p => p.type === 'card' && !!options.cardIcon && eyeCardCover(p.el).length > 0, run: () => { choosing = true; active = 0; const ci = $<HTMLInputElement>('#ci'); ci.value = ''; ci.placeholder = t('iconPick'); $('#mk').textContent = t('icon'); drawRows(); $('#say').textContent = ''; }, keep: true },
+    icon: { label: 'icon', icon: 'spark', when: p => !!options.cardIcon && (p.type === 'card' ? eyeCardCover(p.el).length > 0 : p.agent?.type === 'rename'), run: () => { choosing = true; active = 0; const ci = $<HTMLInputElement>('#ci'); ci.value = ''; ci.placeholder = t('iconPick'); $('#mk').textContent = t('icon'); drawRows(); $('#say').textContent = ''; }, keep: true },
     light: { label: 'op.light', icon: 'sun', when: p => (p.type === 'page' || p.type === 'header') && R.getAttribute('data-noah-appearance') !== 'light', run: () => appearance('light') },
     dark: { label: 'op.dark', icon: 'sun', when: p => (p.type === 'page' || p.type === 'header') && R.getAttribute('data-noah-appearance') === 'light', run: () => appearance('dark') },
     c4: { label: 'op.c4', icon: 'cols', when: p => (p.type === 'page' || p.type === 'grid') && !!gridPart() && innerWidth > 700, run: () => columns(4) },
@@ -490,6 +521,9 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   function ask(p: EyePart, text: string): boolean {
     // 短く言い切った頼みだけを、決まった読み方で当てる。ほかは、モデルか「頼み」へ（違う変更を当てない）。
     const read = parseEyeRequest(text, A.lang), intent: EyeIntent = eyeAskIsPlain(text, read, [p.name, kindOf(p)]) ? read : { type: 'request' };
+    // 出せない部品への頼み（R-noah-eye-18）は、運営者と鍵の人には、モデルへ送らずに断る。並び・明るさは、押した部品を変えないので見ない。
+    const about = intent.type === 'hide' ? 'hide' : intent.type === 'front' || intent.type === 'end' ? 'move' : intent.type === 'columns' ? 'layout' : intent.type === 'appearance' ? 'appearance' : 'rename';
+    if (role !== 'none' && askLock(p, about)) { suggest = { p, state: 'locked' }; commit(p, { type: 'request', value: text }); drawRows(); place(); return true; }
     if (intent.type === 'rename' && OPS.rename.when(p)) renamed(p, intent.to);
     else if (intent.type === 'hide' && OPS.hide.when(p)) OPS.hide.run(p);
     else if (intent.type === 'front' && OPS.front.when(p)) OPS.front.run(p);
@@ -503,22 +537,28 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   }
   /** モデルが使えるか（サーバーが who で知らせる）。閉じている時は、決まった読み方だけ。 */
   let askOpen = false;
-  type Suggest = { p: EyePart; state: 'wait' | 'show' | 'none'; change?: EyeAskChange };
+  type Suggest = { p: EyePart; state: 'wait' | 'show' | 'none' | 'locked'; change?: EyeAskChange };
+  const askLock = (p: EyePart, type: EyeOpType) => p.type === 'page' || type === 'layout' || type === 'appearance' ? null : eyePartLock(p, type);
   let suggest: Suggest | null = null;
   const nowText = (list: ArrayLike<{ textContent: string | null }>) => (list[0]?.textContent ?? '').replace(/\s+/g, ' ').trim();
   async function askModel(p: EyePart, text: string) {
     const mine: Suggest = { p, state: 'wait' };
     suggest = mine; drawRows(); $('#say').textContent = '';
-    const answer = eyeAskAnswer(await remote.write(eyeAskBody({ kind: p.type, title: nowText(p.title), desc: nowText(p.desc), page, text }), AbortSignal.timeout(25_000)));
+    const body = eyeAskBody({ id: eyeAskId(), key: p.key, kind: p.type, title: nowText(p.title), desc: nowText(p.desc), page, text });
+    let sent = await remote.write(body, AbortSignal.timeout(25_000));
+    // 返事が届かなかった時だけ、同じ番号で 1 回送り直す（1 回と数え、前の返事が返る）。
+    if (sent.status === 0 && suggest === mine) sent = await remote.write(body, AbortSignal.timeout(10_000));
+    const answer = eyeAskAnswer(sent);
     if (suggest !== mine) return; // 待つ間に、閉じた・書き直した・ほかの部品を選んだ
-    if (answer.is === 'limit' || answer.is === 'down') {
+    if (answer.is === 'limit' || answer.is === 'full' || answer.is === 'down') {
       commit(p, { type: 'request', value: text }); close(true);
       toast(t('ask.' + answer.is, { n: EYE_ASK_PER_DAY }), true);
       return;
     }
     const change = answer.is === 'change' ? answer.change : null;
     if (change?.type === 'appearance' && change.value === appearanceNow()) { close(true); toast(t('ap.already.' + change.value), false); return; }
-    if (change && eyeAskFits(change, { title: OPS.rename.when(p), desc: OPS.describe.when(p), hide: OPS.hide.when(p), move: p.movable, columns: !!gridPart() })) {
+    if (answer.is === 'locked' || (change && askLock(p, change.type))) { mine.state = 'locked'; commit(p, { type: 'request', value: text }); }
+    else if (change && eyeAskFits(change, { title: OPS.rename.when(p), desc: OPS.describe.when(p), hide: OPS.hide.when(p), move: p.movable, columns: !!gridPart() })) {
       mine.state = 'show'; mine.change = change;
     } else { mine.state = 'none'; commit(p, { type: 'request', value: text }); }
     drawRows(); place();
@@ -562,7 +602,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       row('spark', t('ask.apply'), () => { suggest = null; applyChange(s.p, change); close(true); });
       row('hide', t('ask.cancel'), () => { suggest = null; close(true); });
     } else {
-      put(box, el('p', 'askmsg', t('ask.none')));
+      put(box, el('p', 'askmsg', t(s.state === 'locked' ? 'ask.locked' : 'ask.none')));
       // 頼みは、もう一覧に入っている。今ある「作業票としてコピー」（無い人は「変えた物をコピー」）を押すのと同じ。
       row('lines', t(dev ? 'ticket' : 'copy'), () => {
         close(true); if ($('#panel').hidden || $('#panel').dataset.tab !== 'chg') panel('chg');
@@ -603,14 +643,14 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   /* ── the card's icon: pick one of the pictures the site already has (W-noah-eye-5) ── */
   let choosing = false;
   /** カードの今のアイコン（公開中・このブラウザの順で、後の物）。変えていなければ null。 */
-  const iconNow = (key: string) => view.ops.filter(op => op.type === 'icon' && op.key === key).pop()?.value ?? null;
+  const iconNow = (key: string) => eyeDecidedFace(view.ops, key.slice(5))?.value ?? null;
   const swatch = (image: string | null | undefined) => { const i = el('i', 'ico'); if (image) i.style.backgroundImage = image; return i; };
   function drawIconRows(p: EyePart, qy: string, add: (icon: string, text: string, hint: string, run: () => void, cls?: string) => void) {
-    const now = iconNow(p.key), subject = { id: p.key.slice(5), name: titleText(p) || p.name, summary: descText(p), width: 96, height: 72 };
+    const key = p.agent?.key ?? p.key, now = iconNow(key), subject = { id: key.slice(5), name: titleText(p) || p.name, summary: descText(p), width: 96, height: 72 };
     for (const value of EYE_ICONS) {
       const name = eyeIconName(value, A.lang);
       if (qy && !name.toLowerCase().includes(qy)) continue;
-      add('spark', name, value === now ? t('iconNow') : '', () => { if (value !== now) commit(p, { type: 'icon', value, ...(now ? { before: now } : {}) }); close(true); });
+      add('spark', name, value === now ? t('iconNow') : '', () => { if (value !== now) commit(p, { type: 'icon', key, page: '*', value, ...(now ? { before: now } : {}) }); close(true); });
       const row = rowsNow[rowsNow.length - 1]; row.querySelector('svg')?.replaceWith(swatch(options.iconImage?.(value, subject)));
     }
     setActive(Math.min(active, rowsNow.length - 1));
@@ -633,7 +673,13 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       r.setAttribute('role', 'option'); r.run = run; r.onclick = e => { e.preventDefault(); run(); }; r.onmousemove = () => setActive(rowsNow.indexOf(r)); put(box, r); rowsNow.push(r);
     };
     if (choosing) { drawIconRows(p, qy, add); return; }
-    // 開く・押すは、いつもいちばん上（押してすぐ見える所。Enter でも進む）。もう一度その部分を押しても同じ。
+    // 言葉の頼みは、入力欄のすぐ下（書いて Enter で頼める）。操作の一覧は、その下（W-noah-eye-4）。
+    add('spark', qy ? t('aiWith', { text: $<HTMLInputElement>('#ci').value.trim() }) : t('aiEmpty'), qy ? '↵' : '', () => {
+      const v = $<HTMLInputElement>('#ci').value.trim();
+      if (!v) { $('#ci').focus(); $('#say').textContent = t('aiNeedText'); return; }
+      if (!ask(p, v)) close(true);
+    }, 'ai');
+    // 開く・押すは、操作の一覧のいちばん上。もう一度その部分を押しても同じ。
     const a = linkOf(p), b = a ? null : pressOf(p);
     if (a) {
       const url = new URL(a.href, location.href), same = url.origin === location.origin;
@@ -641,15 +687,13 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       if (!qy || text.toLowerCase().includes(qy)) add(same ? 'go' : 'out', text, same ? shortPath(url) : t('openAgain'), () => { follow(p); }, 'open');
     } else if (b && (!qy || t('use').toLowerCase().includes(qy))) add('press', t('use'), t('openAgain'), () => { pressPart(p); }, 'open');
     for (const k in OPS) { const o = OPS[k]; if (o.when(p) && (!qy || t(o.label).toLowerCase().includes(qy))) add(o.icon, t(o.label), '', () => { o.run(p); if (!o.keep) close(true); }); }
-    if (rowsNow.length) put(box, el('div', 'sep'));
-    add('spark', qy ? t('aiWith', { text: $<HTMLInputElement>('#ci').value.trim() }) : t('aiEmpty'), qy ? '↵' : '', () => {
-      const v = $<HTMLInputElement>('#ci').value.trim();
-      if (!v) { $('#ci').focus(); $('#say').textContent = t('aiNeedText'); return; }
-      if (!ask(p, v)) close(true);
-    }, 'ai');
-    setActive(qy && rowsNow.length === 1 ? 0 : Math.min(active, rowsNow.length - 1));
+    if (rowsNow.length > 1) box.insertBefore(el('div', 'sep'), rowsNow[1]);
+    // 操作の名前をそのまま書いた時は、その操作を選んでおく（頼みにしない）。
+    const named = active === 0 && qy ? rowsNow.findIndex((r, i) => i > 0 && r.querySelector('span')?.textContent?.toLowerCase() === qy) : -1;
+    setActive(named > 0 ? named : Math.min(active, rowsNow.length - 1));
   }
   function setActive(i: number) { active = Math.max(0, i); rowsNow.forEach((r, j) => r.setAttribute('aria-selected', String(j === active))); }
+  let through = 0;
   function open(p: EyePart, x?: number, y?: number) {
     if (editing) commitEdit(false);
     suggest = null; choosing = false;
@@ -662,7 +706,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     if (p.type === 'page') { left = fitX((x ?? innerWidth / 2) - 28); top = fitY((y ?? 120) + 18); }
     else if (r.height > 150 && r.width < innerWidth * .5) { left = r.right + 14 + w <= innerWidth - 12 ? r.right + 14 : r.left - 14 - w >= 12 ? r.left - 14 - w : fitX((x || r.left) - 28); top = fitY(Math.max(r.top, 56)); }
     else { left = fitX(r.left); top = r.bottom + 10 + h <= innerHeight - 12 ? Math.max(56, r.bottom + 10) : fitY(r.top - h - 10); }
-    if (innerWidth > 700) { c.style.left = left + 'px'; c.style.top = top + 'px'; c.style.transformOrigin = (left > r.left ? '0' : '100%') + ' 20px'; ci.focus({ preventScroll: true }); }
+    if (innerWidth > 700) { c.style.left = left + 'px'; c.style.top = top + 'px'; c.style.transformOrigin = (left > r.left ? '0' : '100%') + ' 20px'; }
     else {
       c.style.left = c.style.top = ''; const room = innerHeight - h - 56;
       // スマホ: バーが下から出る間は、頁の下に余白を足す（一覧の最後の部分でも、バーの上へ送れる）。
@@ -673,9 +717,13 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       const top = below();
       if (p.type !== 'page' && p.type !== 'bar' && p.type !== 'header' && !p.el.closest('header[data-public-navigation]') && getComputedStyle(p.el).position !== 'fixed' && (r.top < top || r.top + Math.min(r.height, room) > innerHeight - h - 8)) {
         const was = p.el;
-        window.setTimeout(() => { if (picked?.el !== was || $('#cmd').hidden) return; const now = was.getBoundingClientRect(), edge = below(); if (now.top < edge || now.top + Math.min(now.height, room) > innerHeight - h - 8) scrollBy({ top: now.top - edge, behavior: still ? 'auto' : 'smooth' }); }, DOUBLE_PRESS_MS);
+        window.setTimeout(() => { if (picked?.el !== was || $('#cmd').hidden) return; const now = was.getBoundingClientRect(), edge = below(), keys = parseFloat(host.style.getPropertyValue('--kb')) || 0, high = $('#cmd').offsetHeight + keys; if (now.top < edge || now.top + Math.min(now.height, Math.max(0, innerHeight - high - 56)) > innerHeight - high - 8) scrollBy({ top: now.top - edge, behavior: still ? 'auto' : 'smooth' }); }, DOUBLE_PRESS_MS);
       }
+      // 文字の板が出ると、バーが上がる。2 回押しの間は、バーが押す所をさえぎらない（2 回目は、下の部分に届く）。
+      c.style.pointerEvents = 'none'; window.clearTimeout(through); through = window.setTimeout(() => { c.style.pointerEvents = ''; }, DOUBLE_PRESS_MS);
     }
+    // 押した直後から書ける（スマホも）。焦点は、押した動きの中で移す（後からでは、文字の板が出ない端末がある）。スマホの案内の途中だけは、案内の札を隠さないように移さない。
+    if (innerWidth > 700 || !tour.on) ci.focus({ preventScroll: true });
     place(); drawTree();
   }
   function close(keepSel?: boolean) {
@@ -780,7 +828,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
 
   /* ── panel: changes, structure, spider ── */
   function panel(tab: string) {
-    if (tab === 'ops' && dev && A.dev) { window.location.assign('/eye/operations'); return; }
+    if (tab === 'ops' && role === 'owner' && dev && A.dev) { window.location.assign('/eye/operations'); return; }
     const p = $('#panel'), same = !p.hidden && p.dataset.tab === tab; p.hidden = same; p.dataset.tab = tab;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     ['chg', 'str', 'spi', 'ops', 'key'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
@@ -792,35 +840,48 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   const closePanel = () => { $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); spiderWatch.sync(); };
   $('#bChg').onclick = () => panel('chg'); $('#bStr').onclick = () => panel('str'); $('#px').onclick = closePanel;
   $$('[data-tab]').forEach(b => { b.onclick = () => { $('#panel').hidden = true; panel(b.dataset.tab ?? 'chg'); }; });
-  /* つながっている Agent（運営者だけ。W-noah-eye-5）: アイコン・名前・つないだ人の数・最後に動いた日。押すと、その Agent の詳細の編集へ。 */
-  let connected: EyeConnectedAgents | null = null, connectedAt = -Infinity, connectedOpen = true, connectedTop = 0;
+  /** 「運転」のタブは、サーバーの立場の答えが運営者の時だけ作る（R-noah-eye-19）。ほかの人には、名前も出さない。 */
+  function drawOperatorTab(before: HTMLElement | null) {
+    const known = root.querySelector<HTMLElement>('[data-tab="ops"]'), wanted = role === 'owner' && dev && A.dev;
+    if (!wanted) { known?.remove(); return; }
+    if (known || !before) return;
+    const b = el('button', '', '運転') as HTMLButtonElement; b.type = 'button'; b.dataset.tab = 'ops'; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => panel('ops'); before.before(b);
+  }
+  /* つながっている Agent（運営者だけ。W-noah-eye-5・R-noah-eye-19）。だれでも開ける「構造」の中ではなく、欄の頭のすぐ下の、別の組: アイコン・名前・つないだ人の数・最後に動いた日。押すと、その Agent の詳細の編集へ。 */
+  let connected: EyeConnectedAgents | null = null, connectedAt = -Infinity, connectedOpen = false, connectedTop = 0;
   /** 読み直しの間（候補）。 */
   const CONNECTED_MS = 60_000;
-  function drawConnected(tr: HTMLElement) {
-    if (role !== 'owner') return;
+  function drawAgents() {
+    const old = root.querySelector('#agents');
+    if (role !== 'owner') { if (old) { old.remove(); connected = null; connectedAt = -Infinity; } return; }
+    if ($('#panel').hidden) return;
     if (performance.now() - connectedAt > CONNECTED_MS) {
       connectedAt = performance.now();
-      void remote.agents().then(found => { if (found) connected = found; drawTree(); });
+      void remote.agents().then(found => { if (role === 'owner' && found) { connected = found; drawAgents(); } });
     }
     if (!connected) return;
+    const box = el('div', 'tree'); box.id = 'agents'; box.style.cssText = 'flex:none;padding:8px 10px 0';
     const group = el('details', 'agents') as HTMLDetailsElement, list = el('div', 'list'); group.open = connectedOpen;
     group.ontoggle = () => { connectedOpen = group.open; };
     put(group, el('summary', '', t('agentsHead', { n: connected.total })), list);
     if (!connected.agents.length) put(list, el('p', 'note', t('agentsNone')));
     for (const agent of connected.agents) {
-      const b = el('button', 'agent') as HTMLButtonElement, words = el('span', 'n'); b.type = 'button';
+      const b = el('button', 'agent') as HTMLButtonElement, words = el('span', 'n'), face = eyeDecidedFace(view.ops, agent.id); b.type = 'button';
       put(words, agent.name || agent.id);
-      put(b, swatch(options.iconImage?.(iconNow('card:' + agent.id), { id: agent.id, name: agent.name, width: 96, height: 72 })), words,
+      put(b, swatch(options.iconImage?.(face?.value ?? null, { id: agent.id, name: agent.name, ...face, width: 96, height: 72 })), words,
         el('span', 'f', t('agentsStat', { n: agent.people, day: agent.lastRunAt ? new Date(agent.lastRunAt).toLocaleDateString(A.lang === 'ja' ? 'ja-JP' : 'en-US') : t('never') })));
       b.onclick = () => { close(); closePanel(); options.navigate('/noah/ready/agent?' + new URLSearchParams({ id: agent.id })); };
       put(list, b);
     }
     if (connected.total > connected.agents.length) put(list, el('p', 'note', t('agentsMore', { n: connected.total - connected.agents.length })));
     list.onscroll = () => { connectedTop = list.scrollTop; };
-    put(tr, group); list.scrollTop = connectedTop;
+    put(box, group); if (old) old.replaceWith(box); else $('#p-chg').before(box);
+    list.scrollTop = connectedTop;
   }
   function drawTree() {
-    if ($('#panel').hidden || $('#p-str').hidden) return; const tr = $('#tree'); tr.textContent = ''; drawConnected(tr);
+    drawAgents();
+    if ($('#panel').hidden || $('#p-str').hidden) return; const tr = $('#tree'); tr.textContent = '';
     for (const p of eyeAllParts(page, t, doc, shown)) {
       const b = el('button', p.el.closest('[' + EYE_HIDDEN_ATTRIBUTE + ']') ? 'gone' : '') as HTMLButtonElement; b.type = 'button'; b.style.setProperty('--d', String(p.d));
       if (picked && picked.el === p.el) b.setAttribute('aria-current', 'true');
@@ -952,7 +1013,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   $('#tNext').onclick = tourNext; $('#tBack').onclick = () => tourShow(Math.max(0, tour.i - 1)); $('#tSkip').onclick = tourEnd; $('#bTour').onclick = () => tourShow(0);
 
   /* ── developer: see what another audience sees, in place (its language, welcome card and tour) ── */
-  function previewAudience(k: EyeAudience) { const a = pool[k]; if (!a || a === A) return; if (tour.on) tourEnd(); close(); closePanel(); applyAudience(a); const operationsTab=root.querySelector<HTMLElement>('[data-tab="ops"]'); if(operationsTab)operationsTab.hidden=!a.dev; paint(); setMode(true); drawLog(); drawSpiderMark(); tourShow(0); }
+  function previewAudience(k: EyeAudience) { const a = pool[k]; if (!a || a === A) return; if (tour.on) tourEnd(); close(); closePanel(); applyAudience(a); paint(); setMode(true); drawLog(); drawSpiderMark(); tourShow(0); }
   if (dev) { $$('[data-aud]').forEach(b => { b.onclick = () => previewAudience(b.dataset.aud as EyeAudience); }); $<HTMLSelectElement>('#pvs').onchange = () => previewAudience($<HTMLSelectElement>('#pvs').value as EyeAudience); }
 
   /* ── sticky header under the strip, the phone keyboard ── */

@@ -2,13 +2,13 @@
  * Eye の段 2（本番へ出す）の決まり。ブラウザとサーバーの両方が読む。DOM・通信・環境変数を使わない（試験: tests/noah-eye-publish.test.mjs）。
  * docs/services/noah-eye.md の 5 章・作業票 304。
  *
- * - 出せるのは、2 章の操作の型だけ。運営者は全部の型（request は「頼み」として残すだけで、画面は変えない）。鍵を持つ人は、文字・並び・アイコンの 7 つだけ。
+ * - 出せるのは、2 章の操作の型だけ。運営者は全部の型（request は「頼み」として残すだけで、画面は変えない）。鍵を持つ人は、文字・並びの 6 つだけ（アイコンは運営者だけ。R-noah-eye-25）。
  * - 文字は eyeCleanText で 1 行にして上限で切る。当てる時は、いつも Text の data に入れる（HTML として読まない）。
  * - 公開の一覧を読む口は、誰が作ったか・どの鍵かを返さない（鍵そのものは、どの口も返さない）。
  */
 import { eyeIconValid } from './icons.ts';
 import { eyeKeyLock, eyeTextLock } from './noah-parts.ts';
-import { EYE_REQUEST_LIMIT, EYE_TEXT_LIMIT, eyeCleanText, type EyeOp, type EyeOpType } from './ops.ts';
+import { EYE_REQUEST_LIMIT, EYE_TEXT_LIMIT, EYE_ALL_DETAILS, eyeAgentIdValid, eyeAgentUnknown, eyeBasePage, eyeCleanText, eyeIsDetail, type EyeOp, type EyeOpType } from './ops.ts';
 
 /** 1 回に出せる操作の数。 */
 export const EYE_PUBLISH_BATCH = 50;
@@ -23,9 +23,11 @@ export const EYE_KEY_LABEL_LIMIT = 80;
 /** 公開の一覧を読む時に返す数の上限（1 頁あたり。部品と種類ごとに 1 つ。越えたら新しい物を残す）。 */
 export const EYE_PUBLISHED_LIMIT = 400;
 
-/** 鍵を持つ人が出せる型（文字・並び・アイコン）。request（AI への頼み）は出せない。 */
-export const EYE_KEY_TYPES: readonly EyeOpType[] = ['rename', 'describe', 'hide', 'move', 'layout', 'appearance', 'icon'];
-export const EYE_OWNER_TYPES: readonly EyeOpType[] = [...EYE_KEY_TYPES, 'request'];
+/** 鍵を持つ人が出せる型（文字・並び）。icon（姿）は運営者だけ（R-noah-eye-25）。request（AI への頼み）も出せない。 */
+export const EYE_KEY_TYPES: readonly EyeOpType[] = ['rename', 'describe', 'hide', 'move', 'layout', 'appearance'];
+export const EYE_OWNER_TYPES: readonly EyeOpType[] = [...EYE_KEY_TYPES, 'icon', 'request'];
+/** 公開中の並びを読む側が受ける型（画面を変えない request のほか全部）。 */
+const EYE_LIVE_TYPES: readonly EyeOpType[] = EYE_OWNER_TYPES.filter(type => type !== 'request');
 
 export type EyeAudienceName = 'avokado' | 'salon' | 'guest';
 export type EyeKeyMode = 'publish' | 'approval';
@@ -56,10 +58,17 @@ export type EyeStatus = { open: boolean; role: EyeRole; name?: string | null; ow
 export type EyePublishInput = { clientId: string; type: EyeOpType; key: string; page: string; kind: string; name: string; src: string; value?: string; before?: string };
 
 const PAGE = /^(?:\*|\/noah(?:\/[A-Za-z0-9._~%:@!$&'()*+,;=\-[\]]+)*)$/;
-/** 頁の住所（操作の頁）として受けてよいか。`*` か、/noah で始まる 200 字までの住所（? と # は入れない）。 */
+/**
+ * 頁の名前（操作の頁）として受けてよいか。`*` か、/noah で始まる 200 字までの住所（? は入れない）。
+ * # を受けるのは、Agent の詳細の頁の、番号の前だけ（R-noah-eye-20）。番号の無い詳細の頁は、読む時は受け、公開（eyePublishInput）では断る。
+ */
 export function eyePageValid(page: unknown): page is string {
-  return typeof page === 'string' && page.length <= 200 && PAGE.test(page);
+  if (typeof page !== 'string' || page.length > 200 || page === EYE_ALL_DETAILS) return page === EYE_ALL_DETAILS;
+  const base = eyeBasePage(page);
+  return PAGE.test(base) && (base === page || (eyeIsDetail(base) && eyeAgentIdValid(page.slice(base.length + 1))));
 }
+/** Agent の詳細の、名前と説明の鍵（題名と説明の部品）。文字の変更は、カードと同じ鍵に直す。 */
+const AGENT_WORDS: Partial<Record<EyeOpType, RegExp>> = { rename: /^[^|]*\|title\|/, describe: /^[^|]*\|summary\|/ };
 /**
  * 頁の文字を、モデルに渡す事（ask）と公開（publish）に使ってよいか。運営の頁（/noah/review とその下）は、どちらにも出さない。
  * サーバーとブラウザの両方が、この 1 つで決める。書き方を変えた住所（%72eview・大文字・後ろの ?…）も同じに扱う。
@@ -118,8 +127,18 @@ export function eyePublishInput(value: unknown, allowed: readonly EyeOpType[]): 
   if (type !== 'appearance' && v.key === 'page') return 'key';
   const lock = v.key === ASK_KEY ? null : eyeOpLock({ type, key: v.key as string, name: v.name as string, before: v.before as string | undefined });
   if (lock) return EYE_LOCKED + lock;
+  // Agent の詳細（R-noah-eye-20）: 番号の無い頁の名前は断る。鍵の中の頁と、頁の名前が違う物も断る（1 つの Agent の変更を、ほかの頁の名前で出せないように）。
+  let key = v.key as string, page = v.page as string;
+  const scope = key.includes('|') ? key.split('|')[0] : '';
+  if (eyeAgentUnknown(page) || eyeAgentUnknown(scope)) return 'agent';
+  if ((eyeIsDetail(page) || eyeIsDetail(scope)) && scope !== page) return 'page';
+  if (eyeIsDetail(page) && AGENT_WORDS[type]?.test(key)) {
+    // 名前と説明は Agent ごとの物なので、「全部の詳細」では変えられない。
+    if (page === EYE_ALL_DETAILS) return 'key';
+    key = 'card:' + page.slice(eyeBasePage(page).length + 1); page = '*';
+  }
   return {
-    clientId: v.clientId, type, key: v.key as string, page: v.page as string, kind: v.kind as string,
+    clientId: v.clientId, type, key, page, kind: v.kind as string,
     name: eyeCleanText(v.name as string, 400), src: eyeCleanText(v.src as string, 300),
     ...(clean !== undefined ? { value: clean } : {}),
     ...(typeof v.before === 'string' ? { before: eyeCleanText(v.before, 2000) } : {}),
@@ -170,7 +189,7 @@ export function eyePublishedFrom(body: unknown): EyePublishedOp[] {
     if (!item || typeof item !== 'object') continue;
     const v = item as Record<string, unknown>;
     if (!eyeRowId(v.id) || typeof v.at !== 'number') continue;
-    const checked = eyePublishInput({ clientId: 'x', type: v.type, key: v.key, page: v.page, kind: v.kind, name: v.name, src: v.src, value: v.value }, EYE_KEY_TYPES);
+    const checked = eyePublishInput({ clientId: 'x', type: v.type, key: v.key, page: v.page, kind: v.kind, name: v.name, src: v.src, value: v.value }, EYE_LIVE_TYPES);
     if (typeof checked === 'string') continue;
     out.push({ id: v.id, at: v.at, type: checked.type, key: checked.key, page: checked.page, kind: checked.kind, name: checked.name, src: checked.src, ...(checked.value !== undefined ? { value: checked.value } : {}) });
   }

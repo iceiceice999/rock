@@ -72,11 +72,12 @@ void test('並べ替え・隠す・名前は種類が違うので、どれも残
 
 void test('鍵の上限: 同時に 10 回送っても、10 分の上限を越えない。断った送信は 1 行も足さない', async t => {
   const w = world(t), made = await w.makeKey();
-  const answers = await Promise.all(Array.from({ length: 10 }, (_, i) => w.publish(Array.from({ length: 12 }, (_, j) => (j === 0 ? icon : rename)(`x${i}-${j}`)), made.key)));
+  const answers = await Promise.all(Array.from({ length: 10 }, (_, i) => w.publish(Array.from({ length: 12 }, (_, j) => rename(`x${i}-${j}`)), made.key)));
   assert.equal(answers.filter(a => a.status === 200).length, Math.floor(EYE_KEY_RATE.perWindow / 12));
   assert.ok(answers.every(a => a.status === 200 || a.status === 429));
   assert.equal(w.count() + w.count('noah_eye_icons'), 36);
-  assert.equal(w.count('noah_eye_icons'), 3, 'アイコンも同じ上限で数え、片方だけ入る事が無い');
+  // 鍵の人のアイコンは、上限を見る前に 403（R-noah-eye-25）。1 行も入らない。
+  assert.equal((await w.publish([icon('xi')], made.key)).status, 403); assert.equal(w.count('noah_eye_icons'), 0);
   // 残りの 4 件は入り、5 件目は入らない。
   assert.equal((await w.publish(Array.from({ length: 5 }, (_, j) => rename(`y${j}`)), made.key)).status, 429);
   assert.equal((await w.publish(Array.from({ length: 4 }, (_, j) => rename(`y${j}`)), made.key)).status, 200);

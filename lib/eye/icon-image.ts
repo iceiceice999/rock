@@ -9,8 +9,7 @@ import { resolveNoahAgentArt, type NoahAgentArtScene } from '../noah-agent-art.t
 import { noahPinColors } from '../noah-pin-diagram.ts';
 import { noahCastCharacter } from '../noah-wish-cast.ts';
 import type { NoahInstantId } from '../noah-wish-instant.ts';
-import { eyeIconValid } from './icons.ts';
-import type { EyeTarget } from './ops.ts';
+import { eyeIconValid, type EyeDecidedFace } from './icons.ts';
 
 export type EyeIconSubject = { id: string; name: string; summary?: string; width?: number; height?: number };
 /** 覚えておく絵の数（候補）。 */
@@ -46,9 +45,8 @@ export function eyeIconImage(value: string | null, subject: EyeIconSubject, doc?
   } catch { return null; }
 }
 
-/** カードのアイコンの絵（EyeApplier の icon）。名前と説明は、今カードに出ている文字。大きさは表紙に合わせる。 */
-export function eyeCardIcon(value: string, target: EyeTarget, cover: Element): string | null {
-  const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  const li = target.root, box = cover.getBoundingClientRect(), scale = Math.min(2, window.devicePixelRatio || 1);
-  return eyeIconImage(value, { id: li.getAttribute('data-agent-pin-id') ?? '', name: text(target.title?.[0]) || li.querySelector('article')?.getAttribute('aria-label') || '', summary: text(target.desc?.[0]), width: box.width * scale, height: box.height * scale });
+/** 決めた姿（lib/eye/icons.ts の eyeDecidedFace）の絵。カード・詳細・家系図で同じ物を描く。違うのは、出す所の大きさだけ。 */
+export function eyeCardIcon(face: EyeDecidedFace, place: Element): string | null {
+  const box = place.getBoundingClientRect(), scale = Math.min(2, window.devicePixelRatio || 1);
+  return eyeIconImage(face.value, { ...face, width: box.width * scale, height: box.height * scale });
 }

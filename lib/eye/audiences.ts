@@ -46,7 +46,7 @@ export const EYE_AUDIENCE_TEXT: Record<EyeAudience, EyeAudienceText> = {
     note: '変えた物は、このブラウザの中だけに残ります。本番のサイト avoado.si は変わりません。「作業票としてコピー」を押すと、Codex や Opus に渡せる形になります。',
     copied: 'コピーしました。',
     welcome: { eye: '管理者ページ · avokado', h: 'Noah を、ここで直します。', next: '案内を見る', skip: '飛ばして始める',
-      html: '<p>本物のホーム画面の上で、部分を押して変えます。名前・説明・並び・表示を、その場で試せます。</p><div class="why"><b>この画面の使い方</b><p>変えた物は「変更」に残ります。「作業票としてコピー」を押すと、元のコードのファイル名つきで、Codex や Opus に渡せる形になります。</p></div><p class="fine">{reach}「変更」→「運転」から開始・停止すると、本番の収益Agentに反映されます。</p>' },
+      html: '<p>本物のホーム画面の上で、部分を押して変えます。名前・説明・並び・表示を、その場で試せます。</p><div class="why"><b>この画面の使い方</b><p>変えた物は「変更」に残ります。「作業票としてコピー」を押すと、元のコードのファイル名つきで、Codex や Opus に渡せる形になります。</p></div><p class="fine">{reach}</p>' },
     steps: JA_STEPS,
     closing: { eye: '準備ができました', h: '変えた物を、作業票にします。', next: '始める',
       html: '<p>「作業票としてコピー」を押して、Codex か Opus に渡してください。</p>' },

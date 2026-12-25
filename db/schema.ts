@@ -5061,3 +5061,23 @@ export const noahAgentStages = sqliteTable('noah_agent_stages', {
   check('noah_agent_stages_raised_at', sql`${t.raisedAt} > 0`),
   check('noah_agent_stages_listing_stage', sql`(${t.stage} = 'public') = (${t.listingKey} IS NOT NULL)`),
 ]);
+
+// Eye の言葉の頼みの数と、前の返事（W-noah-eye-4）。頼みの文と人の番号は入れない。DDL は drizzle/0105_noah_eye_asks.sql。
+export const noahEyeAsks = sqliteTable('noah_eye_asks', {
+  askedBy: text('asked_by').notNull(),
+  askId: text('ask_id').notNull(),
+  day: integer('day').notNull(),
+  state: text('state').notNull(),
+  reply: text('reply'),
+  askedAt: integer('asked_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.askedBy, t.askId] }),
+  index('noah_eye_asks_day').on(t.day, t.askedBy),
+  check('noah_eye_asks_asked_by', sql`length(${t.askedBy}) = 73`),
+  check('noah_eye_asks_ask_id', sql`length(${t.askId}) = 32`),
+  check('noah_eye_asks_day_value', sql`${t.day} > 0`),
+  check('noah_eye_asks_state', sql`${t.state} IN ('waiting','done','down')`),
+  check('noah_eye_asks_reply', sql`${t.reply} IS NULL OR length(${t.reply}) <= 2000`),
+  check('noah_eye_asks_asked_at', sql`${t.askedAt} > 0`),
+  check('noah_eye_asks_reply_state', sql`${t.reply} IS NULL OR ${t.state} = 'done'`),
+]);

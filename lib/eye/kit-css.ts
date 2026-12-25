@@ -61,7 +61,7 @@ svg{display:block}
 .cmd .foot span{display:inline-flex;gap:5px;align-items:center}
 .cmd .foot .say{margin-left:auto;color:#6cb6ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes rise{from{opacity:0;transform:translateY(36px)}}
-@media(max-width:700px){.cmd{left:0;right:0;width:auto;top:auto;bottom:var(--kb,0px);border-radius:18px 18px 0 0;border-width:1px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);animation:rise .3s cubic-bezier(.2,.8,.2,1)}.cmd .in{height:56px}.cmd input{font-size:17px}.cmd .foot{min-height:10px;padding:0 14px}.cmd .foot span{display:none}.cmd .foot .say{display:block;margin:0;padding:8px 0 10px}.cmd .foot .say:empty{display:none}.rows{max-height:min(46svh,360px)}.row{min-height:46px;font-size:16px}.row svg{width:18px;height:18px}}
+@media(max-width:700px){.cmd{left:0;right:0;width:auto;top:auto;bottom:var(--kb,0px);border-radius:18px 18px 0 0;border-width:1px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);animation:rise .3s cubic-bezier(.2,.8,.2,1)}.cmd .in{height:56px}.cmd input{font-size:17px}.cmd .foot{min-height:10px;padding:0 14px}.cmd .foot span{display:none}.cmd .foot .say{display:block;margin:0;padding:8px 0 10px}.cmd .foot .say:empty{display:none}.rows{max-height:min(46svh,360px,max(120px,calc(100svh - var(--kb,0px) - 230px)))}.row{min-height:46px;font-size:16px}.row svg{width:18px;height:18px}}
 
 /* ── panel ── */
 #p-ops{font-size:14px;line-height:1.6;overflow-wrap:anywhere}

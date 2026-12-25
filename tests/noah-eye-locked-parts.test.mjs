@@ -18,7 +18,8 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
 const ORIGIN = 'https://noah.test', API = `${ORIGIN}/api/noah/eye`, OWNER = 'owner-1';
 const DDL = readFileSync(new URL('../drizzle/0093_noah_eye.sql', import.meta.url), 'utf8');
-const DETAIL = '/noah/ready/agent';
+// Agent の詳細の頁の名前は、Agent の番号まで入る（R-noah-eye-20）。
+const DETAIL = '/noah/ready/agent#pkg:alpha';
 /** 種類ごとの、本物の画面にある部品の鍵（種類・要素の名前・元の文字）。 */
 const SAMPLES = {
   price: ['g:text|p|0|月 ¥800', 'g:text|p|0|Amount (yen)'],

@@ -5,10 +5,10 @@
  * - どの頁でも: 頭の帯（ロゴ・学ぶ・検索・アカウント）と、下の帯。
  * - それ以外: 見出し・リンク・ボタン・画像・カードのようなまとまり・節を、汎用の部品として選べる（行き止まりの頁を作らない）。
  * 部品の鍵（key）は、頁の住所・種類・場所の手がかり（要素の名前・元の文字・同じ物の中の順番）から作る。
- * カードは data-agent-pin-id を使い、どの頁でも同じ鍵になる。
+ * カードは data-agent-pin-id を使い、どの頁でも同じ鍵になる。Agent の詳細は、頁の名前に Agent の番号を足す（eyePageIn。R-noah-eye-20）。
  */
 import { noahShortPageDestination } from '../../services/sky-web/noah-page-routes.mjs';
-import { EYE_ORIGINAL_ATTRIBUTE, type EyeOpType, type EyeTarget } from './ops.ts';
+import { EYE_ALL_DETAILS, EYE_ORIGINAL_ATTRIBUTE, eyeAgentIdValid, eyeBasePage, eyeIsDetail, type EyeOpType, type EyeTarget } from './ops.ts';
 
 export type EyeT = (key: string, values?: Record<string, string | number>) => string;
 export type EyePartDef = {
@@ -27,7 +27,9 @@ export type EyePartDef = {
   container?: boolean;
 };
 export type EyePart = { el: Element; type: string; src: string; d: number; key: string; page: string; movable: boolean; def: EyePartDef | null;
-  name: string; title: Element[]; desc: Element[]; lead?: boolean };
+  name: string; title: Element[]; desc: Element[]; lead?: boolean;
+  /** Agent の詳細の、名前か説明の所（R-noah-eye-20）。文字の変更は、一覧のカードと同じ鍵（key）で覚える。 */
+  agent?: { key: string; type: 'rename' | 'describe' } };
 
 export const EYE_REPO = 'https://github.com/iceiceice999/rock/blob/main/';
 /** 部品の鍵を覚えておく印（探し直す時の近道。確かめてから使う）。 */
@@ -47,8 +49,26 @@ export function eyePageOf(pathname: string): string {
   return (noahShortPageDestination(path)?.split('?')[0] ?? path) || '/';
 }
 
+/** Agent の詳細が、出している Agent の番号を書く印。番号は、一覧のカードの data-agent-pin-id と同じ物。 */
+export const EYE_AGENT_ATTRIBUTE = 'data-noah-agent-id';
+/** 詳細の外枠と、その番号。印が無い・形が合わない・2 つの違う番号がある時は null（どの Agent か分からない）。 */
+function agentDetail(doc: Document): { id: string; main: Element } | null {
+  const found = Array.from(doc.querySelectorAll(`main[${EYE_AGENT_ATTRIBUTE}]`)), id = found[0]?.getAttribute(EYE_AGENT_ATTRIBUTE) ?? '';
+  return eyeAgentIdValid(id) && found.every(main => main.getAttribute(EYE_AGENT_ATTRIBUTE) === id) ? { id, main: found[0] } : null;
+}
+/** 詳細の、名前の所（最初の h1）と説明の所。パッケージの中の画面（components/noah-package-page.tsx）は、詳細の型とは別の説明の所を持つ。 */
+const agentTitle = (main: Element) => Array.from(main.getElementsByTagName('h1')).slice(0, 1);
+const agentDesc = (main: Element) => all(main, '[class*="_templateSummary_"], [data-noah-package] > p[class*="_summary_"]').slice(0, 1);
+/** 今の画面での、頁の名前。Agent の詳細は、画面の印から読んだ番号を足す（R-noah-eye-20）。番号が読めない時は、住所だけ（公開できない名前）。 */
+export function eyePageIn(page: string, doc: Document): string {
+  if (!eyeIsDetail(page) || page.includes('#')) return page;
+  const detail = agentDetail(doc);
+  return detail ? `${page}#${detail.id}` : page;
+}
+
 /** 頁の元のコード（推定）。分かっている頁は決まったファイル、ほかは `≈ ` を付けた推定。 */
-export function eyePageSource(page: string): string {
+export function eyePageSource(name: string): string {
+  const page = eyeBasePage(name);
   if (page === '/noah' || page === '/') return 'app/noah/page.tsx';
   if (/^\/noah\/agents\/[^/]+$/.test(page)) return 'app/noah/agents/[id]/page.tsx';
   if (page === '/noah/ready/agent') return 'app/noah/ready/agent/page.tsx';
@@ -145,8 +165,11 @@ export function eyeKeyOf(el: Element, type: string, page: string, shared: boolea
 function makePart(el: Element, def: EyePartDef | null, type: string, d: number, page: string, t: EyeT, src: string): EyePart {
   const shared = !!def?.shared || type === 'card';
   const genericTitle = ['heading', 'link', 'button', 'text'].includes(type) ? [el] : [];
+  const detail = !shared && eyeIsDetail(page) ? agentDetail(el.ownerDocument) : null, at = detail ? eyePageIn(page, el.ownerDocument) : page;
+  const words = !detail ? null : agentTitle(detail.main).includes(el as HTMLHeadingElement) ? 'rename' : agentDesc(detail.main).includes(el) ? 'describe' : null;
   return {
-    el, type, d, src, def, page: shared ? '*' : page, key: eyeKeyOf(el, def ? type : 'g:' + type, page, shared), movable: !!def?.movable,
+    ...(detail && words ? { agent: { key: 'card:' + detail.id, type: words } } : {}),
+    el, type, d, src, def, page: shared ? '*' : at, key: eyeKeyOf(el, def ? type : 'g:' + type, at, shared), movable: !!def?.movable,
     name: short((def ? def.name(el, t) : genericName(el, type, t)) || t('kind.' + type), 60),
     title: def ? def.title?.(el) ?? [] : genericTitle, desc: def?.desc?.(el) ?? [],
   };
@@ -183,7 +206,7 @@ export function eyePartOf(node: Element | null, page: string, t: EyeT, host: Ele
   return eyePagePart(page, t, node?.ownerDocument ?? document);
 }
 export function eyePagePart(page: string, t: EyeT, doc: Document): EyePart {
-  return { el: doc.body, type: 'page', d: 0, src: eyePageSource(page), def: null, page, key: 'page', movable: false, name: t('n.page'), title: [], desc: [] };
+  return { el: doc.body, type: 'page', d: 0, src: eyePageSource(page), def: null, page: eyePageIn(page, doc), key: 'page', movable: false, name: t('n.page'), title: [], desc: [] };
 }
 /** 自分の直下に文字がある、短い文字の要素か（開ける物・見出し・段落・カードの中は除く）。 */
 const OUTER_TEXT = 'a[href], button, summary, [role="button"], [role="tab"], h1, h2, h3, h4, p, label, figcaption, blockquote, li[data-agent-pin-id]';
@@ -202,14 +225,18 @@ function visible(el: Element): boolean {
 /** 鍵から、今の頁の部品を探す（当てる仕組み・EyeApplier の find）。 */
 export function eyeFind(key: string, page: string, doc: Document): EyeTarget[] {
   if (key.startsWith('card:')) {
-    const id = key.slice(5);
-    return Array.from(doc.querySelectorAll(`${CARD}[data-agent-pin-id="${cssEscape(id)}"]`)).map(el => ({ root: el, title: cardTitle(el), desc: all(el, '[class*="_summary_"]').slice(0, 1), cover: eyeCardCover(el) }));
+    const id = key.slice(5), detail = eyeIsDetail(page) ? agentDetail(doc) : null;
+    const cards: EyeTarget[] = Array.from(doc.querySelectorAll(`${CARD}[data-agent-pin-id="${cssEscape(id)}"]`)).map(el => ({ root: el, title: cardTitle(el), desc: all(el, '[class*="_summary_"]').slice(0, 1), cover: eyeCardCover(el) }));
+    // 同じ Agent の詳細を開いている時は、カードで変えた名前と説明が、詳細の題と説明にも出る。
+    return detail?.id === id ? [...cards, { root: detail.main, title: agentTitle(detail.main), desc: agentDesc(detail.main), wordsOnly: true }] : cards;
   }
   const [scope, type, tag, nText, ...rest] = key.split('|');
-  if (!tag || (scope !== '*' && scope !== page)) return [];
+  if (!tag || (scope !== '*' && scope !== eyePageIn(page, doc) && !(scope === EYE_ALL_DETAILS && eyeIsDetail(page)))) return [];
   const text = rest.join('|'), n = Number(nText);
   const generic = type.startsWith('g:');
-  const def = generic ? null : eyePartDefs(page).filter(candidate => candidate.type === type);
+  // `*` の鍵で受けるのは、どの頁でも同じ部品だけ。ほかの部品を受けると、全部の Agent の詳細に効いてしまう（R-noah-eye-20）。
+  if (generic && scope === '*') return [];
+  const def = generic ? null : eyePartDefs(page).filter(candidate => candidate.type === type && (scope !== '*' || candidate.shared));
   if (def && !def.length) return [];
   const fits = (el: Element) => textKey(el) === text && (!def || def.some(candidate => el.matches(candidate.sel)));
   let found: Element | null = null;
@@ -294,7 +321,7 @@ export function eyeKeyLock(key: string, type: EyeOpType): EyeLock | null {
   const [scope, part, tag, n, ...rest] = key.split('|');
   const row = PART_TABLE.get(part ?? '');
   if (!row || !rest.length || !tag || !/^\d+$/.test(n) || !(scope === '*' || scope.startsWith('/')) || (row.tags && !row.tags.test(tag))) return 'unknown';
-  const page = LOCK_PAGES.find(([path]) => scope === path || scope.startsWith(path + '/'));
+  const base = eyeBasePage(scope), page = LOCK_PAGES.find(([path]) => base === path || base.startsWith(path + '/'));
   if (page) return page[1];
   if (row.rule === 'open') return null;
   // 頁の中の「button」は、詳細の主な操作（つなぐ・利用条件）だけ。頭の帯の button は、頁が `*`。
@@ -312,7 +339,7 @@ const lockAt = (el: Element): EyeLock => { const kind = el.getAttribute(EYE_LOCK
 const LOCKED = `[${EYE_LOCK_ATTRIBUTE}]`;
 /** 画面の印から、その部品にその操作を当ててはいけない理由を引く。当ててよい時は null。 */
 export function eyeTargetLock(target: EyeTarget, type: EyeOpType): EyeLock | null {
-  if (type === 'request' || type === 'appearance') return null;
+  if (type === 'request' || type === 'appearance' || (target.wordsOnly && type !== 'rename' && type !== 'describe')) return null;
   const outer = target.root.closest(LOCKED);
   if (outer) return lockAt(outer);
   // 中に印の付いた部品がある時、隠すと一緒に消え、文字を変えると一緒に書き換わる。カードを隠すのは、Agent を一覧から外す操作なので、別。
@@ -341,13 +368,14 @@ export const EYE_PAGES: ReadonlyArray<{ href: string; ja: string; en: string }> 
   { href: '/noah/preferences', ja: '設定', en: 'Settings' },
   { href: '/noah/engineering', ja: '作る', en: 'Build' },
 ];
-/** Agent の詳細の住所か（/noah/agents/…・/noah/ready/agent・/noah/discover/agent）。 */
-export const eyeIsDetail = (page: string) => /^\/noah\/(?:agents\/[^/]+|ready\/agent|discover\/agent)$/.test(page);
-/** 頁の短い名前（帯の「ページ」に出す）。表に無い頁は、住所の最後の部分。 */
+/** Agent の詳細の頁か（決め方は lib/eye/ops.ts）。 */
+export { eyeIsDetail };
+/** 頁の短い名前（帯の「ページ」と、変更の一覧に出す）。Agent の詳細は番号も出す。表に無い頁は、住所の最後の部分。 */
 export function eyePageName(page: string, lang: 'en' | 'ja'): string {
   const known = EYE_PAGES.find(entry => entry.href === page);
   if (known) return known[lang];
-  if (eyeIsDetail(page)) return lang === 'ja' ? 'Agent の詳細' : 'Agent detail';
+  if (page === EYE_ALL_DETAILS) return lang === 'ja' ? '全部の Agent の詳細' : 'Every Agent detail';
+  if (eyeIsDetail(page)) return (lang === 'ja' ? 'Agent の詳細' : 'Agent detail') + (page.includes('#') ? ` · ${short(page.slice(page.indexOf('#') + 1), 32)}` : '');
   const last = page.split('/').filter(Boolean).pop() ?? '';
   return last.length > 24 ? last.slice(0, 23) + '…' : last || (lang === 'ja' ? 'ホーム' : 'Home');
 }

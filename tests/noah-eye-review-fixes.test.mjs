@@ -77,7 +77,7 @@ void test('運営の頁の文字は、モデルにも公開の口にも出さな
 void test('0103 がまだ無い時: アイコンと名前を一緒に送ると、名前は入り、断ったアイコンの数が分かる', async t => {
   const w = world(t, { icons: false }), { key } = await w.makeKey();
   const mixed = id => [icon({ clientId: id + '-i1' }), rename({ clientId: id + '-r' }), icon({ clientId: id + '-i2', key: 'card:beta' })];
-  for (const [owner, by, id] of [[OWNER, undefined, 'o'], [null, key, 'k']]) {
+  for (const [owner, by, id] of [[OWNER, undefined, 'o']]) {
     w.as(owner);
     const done = await w.post({ action: 'publish', ops: mixed(id) }, by);
     assert.equal(done.status, 200, id);
@@ -88,11 +88,14 @@ void test('0103 がまだ無い時: アイコンと名前を一緒に送ると�
     const only = await w.post({ action: 'publish', ops: [icon({ clientId: id + '-only' })] }, by);
     assert.deepEqual([only.status, only.body.code], [503, 'setup-required']);
   }
-  assert.equal(w.count('noah_eye_ops'), 2);
-  // 鍵の上限は、入れる行だけで数えて守る。
-  const more = Array.from({ length: EYE_KEY_RATE.perWindow - 1 }, (_, i) => rename({ clientId: 'm' + i, key: 'card:m' + i }));
-  assert.equal((await w.post({ action: 'publish', ops: [...more, icon({ clientId: 'mi' })] }, key)).body.inserted, more.length);
-  assert.equal((await w.post({ action: 'publish', ops: [rename({ clientId: 'over' }), icon({ clientId: 'oi' })] }, key)).status, 429);
+  // 鍵の人のアイコンは、表が無くても 403（R-noah-eye-25）。一緒に送った名前も入らない。
+  w.as(null);
+  assert.deepEqual(await w.post({ action: 'publish', ops: mixed('k') }, key), { status: 403, body: { error: 'forbidden', field: 'icon' } });
+  assert.equal(w.count('noah_eye_ops'), 1);
+  // 鍵の上限は、アイコンの表が無くても守る。
+  const more = Array.from({ length: EYE_KEY_RATE.perWindow }, (_, i) => rename({ clientId: 'm' + i, key: 'card:m' + i }));
+  assert.equal((await w.post({ action: 'publish', ops: more }, key)).body.inserted, more.length);
+  assert.equal((await w.post({ action: 'publish', ops: [rename({ clientId: 'over' })] }, key)).status, 429);
   assert.equal(w.count('noah_eye_ops'), 1 + EYE_KEY_RATE.perWindow);
 });
 
@@ -102,7 +105,7 @@ void test('0103 がある時は、両方入り、断った数の項目は付か�
 });
 
 void test('鍵が card: だけのアイコンは、黙って捨てずに断る', async t => {
-  for (const allowed of [EYE_KEY_TYPES, EYE_OWNER_TYPES]) assert.equal(eyePublishInput(icon({ key: 'card:' }), allowed), 'key');
+  assert.equal(eyePublishInput(icon({ key: 'card:' }), EYE_OWNER_TYPES), 'key'); assert.equal(eyePublishInput(icon({ key: 'card:' }), EYE_KEY_TYPES), 'type');
   const w = world(t);
   assert.deepEqual(await w.post({ action: 'publish', ops: [icon({ key: 'card:' })] }), { status: 400, body: { error: 'invalid', field: 'key' } });
   assert.equal((await w.post({ action: 'publish', ops: [icon({ key: 'card:a' })] })).body.inserted, 1);

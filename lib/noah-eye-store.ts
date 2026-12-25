@@ -8,7 +8,7 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { EyeAudienceName, EyeKeyMode, EyeKeyView, EyePublishInput, EyePublishedOp, EyeRowState, EyeRowView } from './eye/publish.ts';
 import { EYE_PUBLISHED_LIMIT, type EyeConnectedAgents, type EyeLiveCount } from './eye/publish.ts';
-import type { EyeOpType } from './eye/ops.ts';
+import { EYE_ALL_DETAILS, eyeAgentUnknown, eyeBasePage, eyeIsDetail, type EyeOpType } from './eye/ops.ts';
 
 export class NoahEyeUnavailable extends NoahAgentError {
   code = 'setup-required';
@@ -131,17 +131,26 @@ export function createNoahEyeStore({ db }: { db: D1Database }) {
     /**
      * 全員に出す操作（公開中だけ。頼みは入れない）。頁そのものと、どの頁でも（`*`）の物。部品と種類ごとに、いちばん新しい 1 件だけ。
      * 上限（EYE_PUBLISHED_LIMIT）を越える時は、新しい物を残す。返す順は古い順（後の操作が勝つ）。
+     * Agent の詳細の住所では、その住所の下の、番号の付いた頁の全部と「全部の詳細」を返し、どの Agent の物かはブラウザが画面の印で選ぶ
+     * （住所の ? の後ろをサーバーに送らない）。番号の無い、前の形の行は返さない（R-noah-eye-20）。'$' は、文字の並びで '#' のすぐ次。
      */
-    published: (page: string) => read(async () => newestFirst(await readBoth(table => db.prepare(`SELECT * FROM (SELECT ${table.columns}, o.rowid AS n,
-        ROW_NUMBER() OVER (PARTITION BY ${table.part} ORDER BY o.created_at DESC, o.rowid DESC) AS newest FROM ${table.table} o WHERE o.state = 'published' AND o.page IN (?, '*'))
-      WHERE newest = 1 ORDER BY created_at DESC, n DESC LIMIT ?`).bind(page, EYE_PUBLISHED_LIMIT))).slice(0, EYE_PUBLISHED_LIMIT).reverse().map(publishedOf), [] as EyePublishedOp[]),
+    published: (page: string) => read(async () => { const base = eyeBasePage(page), detail = eyeIsDetail(page); return newestFirst(await readBoth(table => db.prepare(`SELECT * FROM (SELECT ${table.columns}, o.rowid AS n,
+        ROW_NUMBER() OVER (PARTITION BY ${table.part} ORDER BY o.created_at DESC, o.rowid DESC) AS newest FROM ${table.table} o WHERE o.state = 'published' AND (o.page IN (?, '*')${detail ? ' OR (o.page >= ? AND o.page < ?)' : ''}))
+      WHERE newest = 1 ORDER BY created_at DESC, n DESC LIMIT ?`).bind(...(detail ? [EYE_ALL_DETAILS, base + '#', base + '$'] : [page]), EYE_PUBLISHED_LIMIT))).slice(0, EYE_PUBLISHED_LIMIT).reverse().map(publishedOf); }, [] as EyePublishedOp[]),
     /** 公開中の数（部品と種類ごとに 1 つ）: 全部の数と、いちばん多い頁に出る数。運営者の画面に、上限と並べて出す。 */
     liveCount: () => read(async (): Promise<EyeLiveCount> => {
       const rows = await readBoth(table => db.prepare(`SELECT page, count(*) AS n FROM (SELECT DISTINCT o.page, ${table.part} FROM ${table.table} o WHERE o.state = 'published') GROUP BY page`));
       const pages = new Map<string, number>();
-      for (const r of rows) pages.set(str(r.page), (pages.get(str(r.page)) ?? 0) + Number(r.n));
+      // 上限は住所ごとに数える（published と同じ）。番号の無い詳細の行は、だれにも出ないので数えない。全部の詳細に効く物は、どの詳細の住所にも出る。
+      let everyDetail = 0;
+      for (const r of rows) {
+        const page = str(r.page), base = eyeBasePage(page), n = Number(r.n);
+        if (eyeAgentUnknown(page)) continue;
+        if (page === EYE_ALL_DETAILS) everyDetail += n; else pages.set(base, (pages.get(base) ?? 0) + n);
+      }
       const shared = pages.get('*') ?? 0; pages.delete('*');
-      return { total: shared + [...pages.values()].reduce((n, x) => n + x, 0), fullest: shared + Math.max(0, ...pages.values()), limit: EYE_PUBLISHED_LIMIT };
+      const most = Math.max(everyDetail, ...[...pages].map(([page, n]) => n + (eyeIsDetail(page) ? everyDetail : 0)));
+      return { total: shared + everyDetail + [...pages.values()].reduce((n, x) => n + x, 0), fullest: shared + most, limit: EYE_PUBLISHED_LIMIT };
     }, { total: 0, fullest: 0, limit: EYE_PUBLISHED_LIMIT } as EyeLiveCount),
     /** 運営者（keyId なし）と鍵を持つ人（その鍵の行だけ）が見る行。新しい 300 件。 */
     rows: (keyId: string | null) => read(async () => newestFirst(await readBoth(table => db.prepare(`SELECT ${table.columns}, k.label AS key_label FROM ${table.table} o LEFT JOIN noah_eye_keys k ON k.id = o.key_id
