@@ -76,15 +76,22 @@ export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{
   }
   const counts = totals.map(row => ({ family: row.family, people: Number(row.people) - (minus.get(row.family) ?? 0) })).filter(row => row.people >= 1);
 
+  // 書いてよいのは、その回を今も自分が受け持っていて、まだ数え終わっていない間だけ。長く止まっていた要求が後から動いても、
+  // ほかの要求が受け持ち直した回・数え終えた回・次の回の行を、消したり書き直したりしない。確かめるのは、書き込みと同じ 1 文の中。
+  // 受け持ちの印は started_at（受け持つたびに変わる。次の回が始まった時も、同じ回をやり直す時も）。
+  const MINE = "EXISTS (SELECT 1 FROM noah_rank_rollups WHERE id = 'connected' AND started_at = ? AND ready_slot IS NOT ?)";
+  const mine = [at, slot] as const;
   // 前に途中で止まった、同じ回の行を消してから書く（やり直しても、行が残らない）。
-  await prepare('DELETE FROM noah_rank_counts WHERE slot = ?', slot).run();
-  const writes = chunk(counts, 30).map(part => prepare(`INSERT INTO noah_rank_counts(slot, family_key, people) VALUES ${part.map(() => '(?, ?, ?)').join(',')}`,
-    ...part.flatMap(row => [slot, row.family, row.people])));
+  await prepare(`DELETE FROM noah_rank_counts WHERE slot = ? AND ${MINE}`, slot, ...mine).run();
+  if (!await prepare(`SELECT 1 AS mine WHERE ${MINE}`, ...mine).first()) return { counted: null };
+  const writes = chunk(counts, 500).map(part => prepare(`INSERT INTO noah_rank_counts(slot, family_key, people)
+    SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?) WHERE ${MINE}`,
+  slot, JSON.stringify(part.map(row => [row.family, row.people])), ...mine));
   for (const part of chunk(writes, 40)) await db.batch(part);
   // 数え終えた回を、一覧が読む回にする（1 回の書き込みで切り替わる）。切り替わった時だけ、古い回の行を消す。
-  // 数えている間に次の回が始まっていたら（slot が変わっていたら）、切り替えない（新しい回の数え直しに任せる）。
+  // 数えている間に、次の回が始まっていたら・ほかの要求が受け持ち直していたら、切り替えない（新しい方の数え直しに任せる）。
   await db.batch([
-    prepare("UPDATE noah_rank_rollups SET ready_slot = ? WHERE id = 'connected' AND slot = ?", slot, slot),
+    prepare("UPDATE noah_rank_rollups SET ready_slot = ? WHERE id = 'connected' AND started_at = ?", slot, at),
     prepare("DELETE FROM noah_rank_counts WHERE slot <> ? AND EXISTS (SELECT 1 FROM noah_rank_rollups WHERE id = 'connected' AND ready_slot = ?)", slot, slot),
   ]);
   tried.set(db, { slot, again: Infinity });
