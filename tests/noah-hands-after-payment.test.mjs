@@ -702,3 +702,15 @@ void test('本人の画面の入口: 出る着金は、照合が済んだ物だ�
   const empty = await createNoahHandsAfterApi({ open: true, authenticate: async () => OWNER, store: g.store, cipher: g.cipher, now: g.time })(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`));
   assert.deepEqual([empty.status, (await empty.json()).payments], [200, []]);
 });
+
+void test('表（0104）がまだ無い時は、売り場の口も本人の口座も、1 回も読まずに「準備ができていない」と答える', async (t) => {
+  const desk = sampleDesk({ payouts: { coconala_100: PAYOUT() } });
+  const f = await afterFixture(t, { desk, ddl: false });
+  f.bank.list = [DEPOSIT()];
+  assert.deepEqual(answer(await f.box.payment(ctxOf(f), payArgs())), { state: 'sent', order: 'coconala_100', reconciled: false, why: 'setup' });
+  assert.deepEqual([desk.payoutReads, f.bank.reads], [0, 0]);
+  // 表を当てた後は、そのまま照らす。
+  f.sql.exec(DDL);
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).reconciled, true);
+  assert.deepEqual([desk.payoutReads, f.bank.reads], [1, 1]);
+});

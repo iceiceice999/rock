@@ -180,6 +180,8 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     const line = (value: Record<string, unknown>) => JSON.stringify({ order: args.order, ...value });
     const done = (p: Pick<AfterPayment, 'bankYen' | 'feeYen' | 'grossYen' | 'postedOn'>): HandExecutorResult => ({ state: 'sent', summary: line({ reconciled: true, bankYen: p.bankYen, feeYen: p.feeYen, grossYen: p.grossYen, postedOn: p.postedOn }) });
     const open = (why: PaymentOpenWhy): HandExecutorResult => ({ state: 'sent', summary: line({ reconciled: false, why }) });
+    // 置く表（0104）がまだ無い時は、売り場の口も本人の口座も読まない。
+    if (!await deps.store.available()) return open('setup');
     // 同じ受注の 2 回目は、前の結果を返すだけ（もう一度は読まない）。
     const before = await deps.store.payment(ctx.ownerId, args.source, args.order);
     if (before) return done(before);
