@@ -271,6 +271,34 @@ void test('port-day-8 with fees-2: the 0% part of a user Agent is never sent on 
   assert.equal(f.transfers.filter((item) => item.metadata.creator_id === 'agentonly').length, 0);
 });
 
+void test('fees-2: an invoice with a 0% part is never collected on Stripe: no mark, no provider request, and the invoice stays open', async (t) => {
+  const open = (zeroTakeMinor) => ({ state: 'open', allocations: [{ creatorId: 'creator', grossMinor: 300, commissionMinor: zeroTakeMinor ? 20 : 30,
+    payableMinor: zeroTakeMinor ? 280 : 270, transferRef: null, transferRequestedAt: null, recoveryRequired: false, ...(zeroTakeMinor ? { zeroTakeMinor } : {}) }] });
+  const f = await fixture(t, open(100));
+  for (const providerInvoiceId of [null, 'in_Fixture']) {
+    f.edit((w) => { Object.assign(w.invoices[0], { providerInvoiceId, collectionRequestedAt: null, paymentRef: null }); });
+    const before = JSON.stringify(f.doc());
+    const settled = await Promise.allSettled([f.handler.collect('buyer', f.invoiceId), f.handler.collect('buyer', f.invoiceId)]);
+    for (const result of settled) {
+      assert.equal(result.status, 'rejected');
+      assert.equal(result.reason.status, 409);
+      assert.match(result.reason.message, /この決済（Stripe）では集金できません/u);
+    }
+    assert.equal(JSON.stringify(f.doc()), before);
+  }
+  assert.equal(f.calls.length, 0, '提供元へ何も送らない（会社が実費を払う行が 0）');
+  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM sky_linux_service_receipts').get().n, 0);
+  // 集金の部品だけを呼んでも、同じに止まる。
+  let calls = 0;
+  const adapter = linuxStripeBilling({ secretKey: 'rk_test_Fixture', mode: 'test', customerId: 'cus_Fixture' }, async () => { calls += 1; throw new Error('No provider request allowed'); });
+  await assert.rejects(adapter.prepare(f.doc(), f.doc().invoices[0]), (error) => error.status === 409);
+  assert.equal(calls, 0);
+  // Tool だけの請求書は、今までどおり、提供元へ頼みに行く。
+  const tool = await fixture(t, open(0));
+  await tool.handler.collect('buyer', tool.invoiceId).catch(() => undefined);
+  assert.ok(tool.calls.length > 0);
+});
+
 void test('port-day-8: taking a transfer back after the payment was reversed does not wait for the port day', async (t) => {
   const f = await fixture(t, { portDay: 'outside', state: 'reversed', allocations: [
     { creatorId: 'creator', grossMinor: 100, commissionMinor: 10, payableMinor: 90, transferRef: 'tr_1', transferRequestedAt: Date.now() - 86_400_000, recoveryRequired: true },

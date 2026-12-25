@@ -2,7 +2,7 @@ import {
   linuxServiceStore,
   type LinuxServiceConfig,
 } from './sky-linux-service-store.ts';
-import { linuxStripeBilling, LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_TRANSFER_RETRY_AFTER_MS } from './sky-linux-billing.ts';
+import { linuxStripeBilling, requireLinuxStripeCollectable, LINUX_PAYOUT_PORT_DAY_TEXT, LINUX_TRANSFER_RETRY_AFTER_MS } from './sky-linux-billing.ts';
 import { createNoahPortDay } from './noah-port-day.ts';
 import { readSkyStripeConfig, SkyPaymentError } from './sky-stripe.ts';
 import { skyCommerceStore } from './sky-commerce-store.ts';
@@ -146,6 +146,8 @@ export function linuxPaymentHandler(
     async collect(owner: string, id: string) {
       let { w, i } = await current(owner, id);
       const adapter = billing(owner);
+      // 会社の取り分が 0% の分がある請求書は、頼みの印を付ける前に止める（W-noah-fees-2 の条件 2）。
+      requireLinuxStripeCollectable(i);
       if (!i.providerInvoiceId) {
         await apply({
           schema: 'sky.linux-event/1',

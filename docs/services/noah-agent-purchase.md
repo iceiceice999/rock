@@ -69,6 +69,6 @@
 - 前の注文: この変更の前に作った未払いの注文は、注文に写した額（`commission_minor`）のまま払える。新しい注文には、決めた率と根拠の控えを 1 行残す（`sky_commerce_events` の `fee-rule:<注文の番号>`）。控えは、後から書き換えない。
 - アキラ決済の道（テスト台帳）は、今までどおり 0% で、決済の実費は受け取る側が持つ。
 - 専用 Linux の月締め（`lib/sky-linux-service.ts`）: 仕事を受ける時に、率を仕事に写す（Agent は 0%、Tool は 10%）。結果が来た仕事に、決まりの版の印を付ける。印の無い仕事（この変更の前に終わった仕事）は、前のまま 10%。さかのぼらない。
-- 専用 Linux の送金（`lib/sky-linux-billing.ts`）: 会社の取り分が 0% の分（`zeroTakeMinor`）は、Stripe の送金では送らない。会社が決済の実費を払う形にしないため。送金は、寄港日にだけ出す（R-noah-port-day-03。W-noah-port-day-8）。
-- まだ無い物: 専用 Linux で、会社の取り分が 0% の分を作者へ渡す道（会社の帳簿から、寄港日に、実費を引いて渡す）。審査者が種類を付ける口（固定版の無い Agent は、種類が決まらない）。売り場の一覧から、Stripe の道で買えない Agent の値段を隠す事。
+- 専用 Linux の集金と送金（`lib/sky-linux-billing.ts`）: 会社の取り分が 0% の分（`zeroTakeMinor`）がある請求書は、Stripe で集金しない（未入金のまま保留）。この分は、Stripe の送金でも送らない。会社が決済の実費を払う形にしないため。送金は、寄港日にだけ出す（R-noah-port-day-03。W-noah-port-day-8）。
+- まだ無い物: 専用 Linux で、会社の取り分が 0% の分を集金して、作者へ渡す道（会社の帳簿から、寄港日に、実費を引いて渡す）。審査者が種類を付ける口（固定版の無い Agent は、種類が決まらない）。売り場の一覧から、Stripe の道で買えない Agent の値段を隠す事。
 - 試験: `tests/sky-commerce.test.mjs`・`tests/sky-linux-service.test.mjs`・`tests/sky-linux-payout-port-day.test.mjs`・`tests/noah-fee-policy.test.mjs` の「fees-2」「port-day-8」。

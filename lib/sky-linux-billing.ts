@@ -52,6 +52,18 @@ export const LINUX_PAYOUT_PORT_DAY_TEXT = '作者への送金は、寄港日に�
  * （前の頼みが、まだ動いている事があるため）。候補の数。
  */
 export const LINUX_TRANSFER_RETRY_AFTER_MS = 10 * 60_000;
+/**
+ * この請求書を、Stripe で集金してよいか確かめる（R-noah-fees-01・R-noah-payments-03、W-noah-fees-2 の条件 2）。
+ * 会社の取り分が 0% の分（利用者が作った Agent の分）を Stripe で集めると、その分の決済の実費を会社が払う形になる。
+ * だから、その分がある請求書は、集金の頼みの印も付けず、提供元へ何も送らずに止める。請求書は、未入金のまま残る。
+ */
+export function requireLinuxStripeCollectable(i: Pick<LinuxInvoice, 'allocations'>) {
+  if (i.allocations.some((a) => (a.zeroTakeMinor ?? 0) !== 0))
+    throw new LinuxServiceError(
+      'この請求書には、利用者が作ったAgentの利用料があります。会社の手数料は0%で、決済の会社の実費は受け取る側が持つ決まりのため、この決済（Stripe）では集金できません。請求を保留しています。',
+      409,
+    );
+}
 /** 提供元へ送金を聞きに行く時に読む、最大のページ数（1 ページ 100 件）。超えたら、止めて人が照合する。 */
 const TRANSFER_LOOKUP_PAGES = 10;
 /** Reuses the canonical Stripe transport. No amount, customer or recipient comes from the browser. */
@@ -111,6 +123,7 @@ export function linuxStripeBilling(
     /** Durable collection binding must be committed before finalization/collection. */
     async prepare(w: LinuxWorkspace, i: LinuxInvoice) {
       check(i.state === 'open', '未入金の請求書を選んでください。');
+      requireLinuxStripeCollectable(i);
       if (i.providerInvoiceId) {
         const current = await verify(
           (await call(
