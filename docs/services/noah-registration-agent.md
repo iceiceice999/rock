@@ -139,3 +139,11 @@ HMAC付きのサーバー間通信、登録前の本人別暗号化CAS、入力�
 - Instagram のリード広告からの引き継ぎは作っていない（指示書 7 章の問い 8 の答えの後）。
 - どこでも自動入力（[task 157](noah-autofill-everywhere.md)、2026-12-05 に main へ入った）との分け方: どこでも自動入力は Noah の外の入力欄のための物なので、Noah 自身の画面（avoado.si と、その下のホスト）では動かさない。Noah の画面の名前とメールの欄は、ここの「Appleで続ける」「Google で続ける」と、保存した情報の再利用と、ブラウザの自動入力で埋める（同じ欄に 2 つの自動入力を重ねない。Noah の画面で打った値は、Noah の「同意して保存」だけが保存する）。確かめは `tests/noah-autofill-own-site.test.mjs` と、本物の Chrome に拡張機能を入れた `scripts/test-noah-identity-fill-autofill.mjs`。
 - 合格条件: 鍵が無い時のボタン 0 個、手入力だけで登録情報の保存と Agent の登録の依頼が通る、模擬の発行者で名前とメールが入る、偽の署名・違う宛先・期限切れ・state の不一致・nonce の不一致・発行者の不一致・alg none を拒む、別の本人は結果を読めない、トークンと名前・メールを平文で Cookie に置かない（`tests/noah-identity-fill.test.mjs`）。iPhone の Safari と Android の Chrome の実機は、鍵の登録の後（指示書 5 章）。
+
+## 2026-12-14 本人確認の書類を、投函口の箱で預かる（作業票 292）
+
+- 本人確認の書類（種類・発行国・番号・有効期限・画像 1〜2 枚）は、新しい箱 [投函口の箱](noah-identity-seal.md) に入れる。本人のブラウザの中で、登録を実行する Worker の公開鍵で封をしてから送る。Noah の画面のサーバーは、封をした物を置くだけで、開ける鍵を持たない。入れた物は、本人にも表示しない。消す事はできる。
+- 登録先の `fields[]` に `seal: 'number' | 'file1' | 'file2'` を足せるのは `execution: 'browser'` の登録先だけ。`identityBasis`（公式の文の引用・URL・確かめた日）が無い・90 日より古い登録先には、封を渡さない（本人が画面で入れる）。
+- 渡す時は、足すだけの表 `noah_identity_handovers` に、いつ・どこへ・どの項目の名前を渡したかを残す（値は残さない）。結果が分からなかった封は、同じ登録先へ二度と自動では渡さない。
+- 今ある書類の入れ物（`documents`。アプリの鍵で暗号。本人がダウンロードできる）と、今ある登録の流れ（Agentboard・固定フォーム）は変えない。古い入れ物から新しい箱へは写さない。
+- 設定 `NOAH_IDENTITY_SEAL` は閉じたまま。公開鍵のファイル `data/noah-identity-seal-keys.json` は空。開け方は [投函口の箱](noah-identity-seal.md) の「開け方」。
