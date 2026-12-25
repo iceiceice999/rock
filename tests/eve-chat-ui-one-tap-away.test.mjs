@@ -52,7 +52,7 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
         }
         if (url.startsWith('/api/noah/cloud-agents')) {
           if (body?.action === 'connect') return { body: { ownerScope: owner, connection: { id: 'connection', state: 'connected' } } };
-          if (body?.action === 'start') { jobs.set(body.jobId, next(trial)); return { body: { ownerScope: owner, job: { id: body.jobId, state: 'running' } } }; }
+          if (body?.action === 'start') { if (hold.start) await hold.start; jobs.set(body.jobId, next(trial)); return { body: { ownerScope: owner, job: { id: body.jobId, state: 'running' } } }; }
           const id = new URL(url, 'https://noah.test').searchParams.get('jobId');
           if (hold.lost) return { status: 404, body: { error: 'not_found' } };
           if (!jobs.has(id)) return { status: 404, body: { error: '依頼が見つかりません。' } };
@@ -399,6 +399,47 @@ void test('控えが別の会話の番に置き換えられた側には、「次
   // 知らせが開いている時は、控えが無くても鳴るので、「知らせます」のまま。
   const told = progress({ view: { done: 3, state: 'running', remakes: 0, cloud: true }, since: start - EVE_MAKE_LONG_MS - 1, kept: false }, pushed('enabled')); await told.page.tick(0);
   assert.equal(told.long(), EVE_MAKE_LONG_TOLD_NOTE);
+});
+
+void test('試す所で止まった番を 2 つのタブで開き、本当に同時に押しても、試す回は 1 つ増えるだけ（鍵のある端末・無い端末）', async () => {
+  for (const withLocks of [true, false]) {
+    const w = world({ realIds: true, locks: withLocks ? deviceLocks() : undefined, hold: { lost: true } }), a = w.visit({ ticket: true }); await a.page.flush(); await a.page.tick(1500); await a.page.flush();
+    const b = w.visit(); await b.page.flush(); assert.deepEqual([a.state(), b.state()], ['stopped', 'stopped']);
+    const before = w.jobs.size; w.hold.lost = false;
+    const press = v => v.page.find('button', 'もう一度試す')[0].props.onClick();
+    press(a); press(b);
+    for (let n = 0; n < 5; n++) { await settle(a.page); await settle(b.page); await a.page.tick(1500); await b.page.tick(1500); }
+    assert.equal(w.jobs.size - before, 1, '枠を 2 回使わない（' + (withLocks ? '鍵あり' : '鍵なし') + '）');
+    assert.equal(w.agents.size, 1); assert.equal(a.visits.length + b.visits.length, 1);
+  }
+});
+
+void test('設計を会話に保存できない時（ほかの画面が会話を先に進めた時）は、その設計から Agent を作らない。試さない', async () => {
+  let release; const slow = new Promise(resolve => { release = resolve; });
+  const w = world({ realIds: true }), v = w.visit({ ticket: true, slow }); await settle(v.page);
+  const saved = w.store.get(w.run().chat); w.store.set(saved.id, { ...saved, revision: saved.revision + 1 });
+  release(); await v.page.flush(); await v.page.tick(1500); await v.page.flush();
+  assert.equal(w.agents.size, 0); assert.equal(w.jobs.size, 0); assert.deepEqual(v.visits, []);
+  assert.equal(v.state(), 'stopped'); assert.match(v.page.text(), /会話をこの端末に保存できなかったので、ここで止めました。/u);
+});
+
+void test('Eve の質問に 11 分後に答えた後、時計が進んでも、10 分の文は早く出ない', async () => {
+  const w = world({ chat: [{ body: { ownerScope: scope, reply: 'どの請求書ですか？', plan: null, candidates: [] } }, undefined], hold: { trial: true } });
+  const v = w.visit({ ticket: true }); await v.page.flush(); assert.equal(v.state(), 'ask'); await v.page.tick(11 * 60_000);
+  v.page.find('textarea').at(-1).props.onChange({ target: { value: '全部です' }, currentTarget: { value: '全部です' } }); v.page.render();
+  v.page.find('form')[0].props.onSubmit({ preventDefault() {}, currentTarget: { values: {} } }); await v.page.flush();
+  await v.page.tick(3000); assert.equal(v.state(), 'running'); assert.equal(v.long(), undefined);
+});
+
+void test('試す回を頼んでから、クラウドが受け付けるまでは「閉じると、ここで止まります」。受け付けた後に「閉じても大丈夫です」', async () => {
+  let release; const w = world({ hold: { build: true, trial: true, start: new Promise(resolve => { release = resolve; }) } }), a = w.visit({ ticket: true }); await a.page.flush();
+  // 作る所で 11 分前から作っている控えを置いて、開き直す。
+  w.device.set(EVE_MAKE_RUN_KEY, JSON.stringify({ ...w.run(), state: 'running', next: undefined, waitAt: undefined, startedAt: a.ui.time() - 11 * 60_000, beat: a.ui.time() })); a.leave(EVE_MAKE_BEAT_FRESH_MS + 1000); w.hold.build = false;
+  const b = w.visit(); await b.page.flush(); b.page.find('button', '続きから作る')[0].props.onClick(); await settle(b.page);
+  assert.equal(b.starts().length, 1); assert.equal(w.jobs.size, 0, '頼んだが、まだ受け付けていない');
+  // tick は、返事を待つ通信が終わるまで戻らない。先に時計だけを進めて、文を見る。
+  const waiting = b.page.tick(0); await settle(b.page); assert.equal(b.long(), EVE_MAKE_LONG_HERE_NOTE);
+  release(); await waiting; await b.page.flush(); assert.equal(w.jobs.size, 1); assert.equal(b.long(), EVE_MAKE_LONG_LATER_NOTE);
 });
 
 void test('違う本人が Eve を開いた時は、前の人の控えを消す（合格条件の語が、端末に残らない）', async () => {
