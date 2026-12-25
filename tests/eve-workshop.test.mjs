@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build as bundle } from 'esbuild';
 import { runTeam } from '../lib/eve-team.ts';
-import { chapterLines, plans, protectDraft, workshopProgram, FREE_TIER_REVIEW_DAYS, freeTierRecords, freeTierRow, freeTierState } from '../lib/eve-workshop.ts';
+import { chapterLines, plans, protectDraft, workshopProgram, FREE_TIER_REVIEW_DAYS, freeTierRecords, freeTierRow, freeTierState, unlistedFreeTiers } from '../lib/eve-workshop.ts';
 import { compareFreeCatalog } from '../lib/eve-llm-free-catalog.ts';
 import catalog from '../scripts/eve-llm-free-catalog.json' with { type:'json' };
 import { eveLocalSynth } from '../lib/eve-voice.ts';
@@ -100,7 +100,7 @@ void test('制作室は単一のオフラインファイルを作り、既存の
   assert.throws(build);
   assert.equal(readFileSync(path,'utf8'),html);
 });
-void test('無料枠の行は、確かめた日と公式のページが無ければ「未確認」、30日を過ぎたら「見直しが要る」',()=>{
+void test('R-company-credits-03: 無料枠の行は、確かめた日と公式のページが無ければ「未確認」、30日を過ぎたら「見直しが要る」',()=>{
   const page='https://example.com/pricing';
   const state=(confirmed,today='2026-12-25')=>freeTierState({page,confirmed},today);
   assert.equal(FREE_TIER_REVIEW_DAYS,30);
@@ -118,14 +118,15 @@ void test('無料枠の行は、確かめた日と公式のページが無けれ
   assert.equal(freeTierState({page:null,confirmed:'2026-12-20'},'2026-12-25'),'未確認');
   assert.equal(freeTierState({page:null,confirmed:'2026-01-01'},'2026-12-25'),'未確認');
 });
-void test('無料枠の表は全部の行に7つの列があり、記録の無い提供元を確かめた事にしない',()=>{
+void test('R-company-credits-03: 無料枠の表は全部の行に7つの列があり、公式のページか確かめた日の無い行は「未確認」',()=>{
   const {routes}=compareFreeCatalog(catalog,null,{step:'extract',inputBytes:4096});
-  const rows=routes.map(r=>freeTierRow(r,'2026-12-25'));
-  assert.equal(rows.length,routes.length);
+  const all=[...routes,...unlistedFreeTiers];
+  const rows=all.map(r=>freeTierRow(r,'2026-12-25'));
+  assert.equal(rows.length,routes.length+1);
   for (const row of rows) {
     for (const key of ['provider','model','limit','until','card']) assert.ok(typeof row[key]==='string' && row[key],key);
     assert.ok('page' in row && 'confirmed' in row);
-    if (!row.page || !row.confirmed) assert.equal(row.state,'未確認');
+    if (!row.page || !row.confirmed) assert.deepEqual([row.state,row.label],['未確認','未確認']);
     else assert.equal(new URL(row.page).protocol,'https:');
   }
   // 一覧の調査日を、公式のページで確かめた日に使い回さない。
@@ -134,6 +135,16 @@ void test('無料枠の表は全部の行に7つの列があり、記録の無�
   const route={provider:'constructor',model:'m',card:true,flags:['limited-time']};
   assert.deepEqual(freeTierRow(route,'2026-12-25'),{provider:'constructor',model:'m',limit:'未確認',
     until:'期間限定（終わる日は未確認）',card:'必要（外部の一覧）',page:null,confirmed:null,state:'未確認',label:'未確認'});
+});
+void test('R-company-credits-03: 外部の一覧に無い製品は「未確認」の1行で、比較や自動の選定に入らない',()=>{
+  assert.deepEqual(unlistedFreeTiers.map(r=>freeTierRow(r,'2026-12-25')),[{provider:'Anthropic',model:'Claude Duet',
+    limit:'未確認',until:'未確認',card:'未確認',page:null,confirmed:null,state:'未確認',label:'未確認'}]);
+  // 行には、つなぐ先も接続の方式も無い。
+  assert.deepEqual(unlistedFreeTiers.map(r=>Object.keys(r)),[['provider','model','card','flags']]);
+  const {routes,shelfComparison}=compareFreeCatalog(catalog,null,{step:'extract',inputBytes:4096});
+  assert.equal(shelfComparison,null);
+  for (const {provider,model} of unlistedFreeTiers)
+    assert.ok(!routes.some(r=>r.provider===provider || r.model===model));
 });
 // 画面の部品を、そのまま HTML の文字にして調べる。ブラウザーは使わない。
 async function modelScreen() {
@@ -160,7 +171,7 @@ async function modelScreen() {
   }finally{rmSync(dir,{recursive:true,force:true});}
 }
 const badges=html=>[...html.matchAll(/<div><b>([^<]*)<\/b><small>確かめた日/g)].map(m=>m[1]);
-void test('モデルの行は、未確認・31日・確かめた範囲を札に出し、https でないページはリンクにしない',async t=>{
+void test('R-company-credits-03: モデルの行は、未確認・31日・確かめた範囲を札に出し、https でないページはリンクにしない',async t=>{
   const {row,screen,route}=await modelScreen();
   const page=freeTierRecords[route.provider].page;
   const fresh=row({route,today:'2027-01-12'}); // ちょうど 30 日
@@ -184,10 +195,18 @@ void test('モデルの行は、未確認・31日・確かめた範囲を札に�
     assert.deepEqual(badges(custom({page:bad})),['未確認']);
     assert.doesNotMatch(custom({page:bad}),/<a /);
   }
+  const extra=row({route:unlistedFreeTiers[0],today:'2026-12-25'});
+  assert.deepEqual(badges(extra),['未確認']);
+  assert.match(extra,/Claude Duet/);
+  assert.match(extra,/外部の一覧に無い/);
+  assert.match(extra,/無料枠の上限　未確認 · 期限　未確認 · カード　未確認/);
+  assert.match(extra,/確かめた日　なし<\/small>枠の種類は未確認/);
+  assert.doesNotMatch(extra,/<a |undefined/);
   // 一覧の画面は、開いた日の端末の日付で札を変える。
   t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,25,12)});
-  assert.deepEqual(badges(screen()),['上限は公式のページで確認済み','未確認']);
+  assert.deepEqual(badges(screen()),['上限は公式のページで確認済み','未確認','未確認']); // 最後は外部の一覧に無い行
+  assert.match(screen(),/2社　1系統　2経路/); // 数には入れない
   assert.match(screen(),/30 日（候補）を過ぎると「見直しが要る」/);
   t.mock.timers.setTime(new Date(2027,0,13,12).getTime());
-  assert.deepEqual(badges(screen()),['見直しが要る','未確認']);
+  assert.deepEqual(badges(screen()),['見直しが要る','未確認','未確認']);
 });

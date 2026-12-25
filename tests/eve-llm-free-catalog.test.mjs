@@ -47,6 +47,15 @@ void test('pinned extract keeps attribution, distinct families and tier filters,
   }
 });
 
+void test('R-company-credits-03: every compared route has the seven columns and null means unconfirmed', () => {
+  const { routes } = compareFreeCatalog(catalog, null, { step, inputBytes: 4096 });
+  for (const r of routes) {
+    for (const key of ['provider', 'model', 'limit', 'until', 'card', 'page', 'confirmed']) assert.ok(r[key] !== undefined, key);
+    if (r.provider !== provider) assert.deepEqual([r.limit, r.until, r.page, r.confirmed], [null, null, null, null]);
+    else assert.ok(r.limit && r.page.startsWith('https://') && r.confirmed && r.until === null);
+  }
+});
+
 void test('Noah caps, reservation and shelf quality are independent of provider free-tier labels', () => {
   const measured = shelf();
   const result = compareFreeCatalog(catalog, measured, request);

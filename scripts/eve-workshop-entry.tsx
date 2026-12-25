@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowDownToLine, ArrowUpRight, BookOpen, CircleCheck, HardDrive, Headphones, Layers, PenLine, Play, Square } from 'lucide-react';
-import { plans, workshopProgram, chapterLines, protectDraft, freeTierRow, FREE_TIER_REVIEW_DAYS, type PlanKey } from '../lib/eve-workshop.ts';
+import { plans, workshopProgram, chapterLines, protectDraft, freeTierRow, unlistedFreeTiers, FREE_TIER_REVIEW_DAYS, type PlanKey } from '../lib/eve-workshop.ts';
 import { eveLocalSynth } from '../lib/eve-voice.ts';
 import { guides } from '../lib/eve-workshop-guides.ts';
 import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
@@ -150,13 +150,14 @@ function Reader({text, setText, active}:{text:string;setText:(t:string)=>void;ac
 }
 
 const tiers:Record<string,string> = {permanent:'継続枠',renewable:'定期補充',trial:'初回のみ'};
-export function ModelRow({route:r,today,records}:{route:(typeof catalog.routes)[number];today:string;records?:Parameters<typeof freeTierRow>[2]}) {
-  const free = freeTierRow(r,today,records);
+type ListedRoute = (typeof catalog.routes)[number];
+export function ModelRow({route:r,today,records}:{route:ListedRoute | (typeof unlistedFreeTiers)[number];today:string;records?:Parameters<typeof freeTierRow>[2]}) {
+  const free = freeTierRow(r,today,records), listed = 'checked' in r ? r : null;
   return <div className="route"><div><b>{r.model}</b>
-    <small>{r.provider} · 一覧の調査日 {r.checked} {r.flags.length ? ' · 条件の再確認が必要':''}</small>
+    <small>{r.provider} · {listed ? '一覧の調査日 '+listed.checked : '外部の一覧に無い'} {r.flags.length ? ' · 条件の再確認が必要':''}</small>
     <small>無料枠の上限　{free.limit} · 期限　{free.until} · カード　{free.card}</small>
     <small>公式のページ　{free.page ? <a href={free.page} target="_blank" rel="noreferrer">{free.page}</a> : '未確認'}</small></div>
-    <div><b>{free.label}</b><small>確かめた日　{free.confirmed ?? 'なし'}</small>{tiers[r.tier]}{r.callNeuronsCap !== null && <small>Noahで入力4,096バイトの場合、上限 {r.callNeuronsCap} Neurons</small>}</div></div>;
+    <div><b>{free.label}</b><small>確かめた日　{free.confirmed ?? 'なし'}</small>{listed ? tiers[listed.tier] : '枠の種類は未確認'}{listed && listed.callNeuronsCap !== null && <small>Noahで入力4,096バイトの場合、上限 {listed.callNeuronsCap} Neurons</small>}</div></div>;
 }
 // 今日の日付は端末の時刻と地域で決まる。確かめた日より日付が遅れた地域では「未確認」の側に倒れる。
 const localDay = (d = new Date()) =>
@@ -167,8 +168,10 @@ export function Models() {
   const [tier, setTier] = useState('');
   const [noCard, setNoCard] = useState(false);
   const [limit,setLimit] = useState(15);
-  const rows = catalog.routes.filter(r=>(!tier||tier===r.tier)&&(!noCard||!r.card)&&
-    [r.provider,r.model,r.family].some(s=>s.toLowerCase().includes(term.trim().toLowerCase())));
+  const found = (...words:string[]) => words.some(s=>s.toLowerCase().includes(term.trim().toLowerCase()));
+  const rows = catalog.routes.filter(r=>(!tier||tier===r.tier)&&(!noCard||!r.card)&&found(r.provider,r.model,r.family));
+  // 枠の種類は分からないので、種類で絞った時は出さない。カードの要否が未確認の物を「カード不要」に入れない。
+  const unlisted = unlistedFreeTiers.filter(r=>!tier&&(!noCard||r.card===false)&&found(r.provider,r.model));
   return <section><h2>会話モデルの無料枠を比べる</h2>
     <p>調査時点の候補です。利用条件や残量は各社で確認してください。入力や設定は送信しません。枠の種類とカードの要否は、外部の一覧の値です。公式のページで確かめた記録が無い行は「未確認」と出します。確かめた日から {FREE_TIER_REVIEW_DAYS} 日（候補）を過ぎると「見直しが要る」と出ます。</p>
     <div className="tools">
@@ -180,6 +183,8 @@ export function Models() {
     <p role="status"><b>{new Set(rows.map(r=>r.provider)).size}社　{new Set(rows.map(r=>r.family)).size}系統　{rows.length}経路</b></p>
     {rows.slice(0,limit).map(r=><ModelRow route={r} today={today} key={r.provider+' '+r.model}/>)}
     {limit<rows.length && <button onClick={()=>setLimit(limit+15)}>次の15件を表示</button>}
+    {unlisted.length>0 && <><p>外部の一覧に無い候補（上の数に入れない）</p>
+      {unlisted.map(r=><ModelRow route={r} today={today} key={r.provider+' '+r.model}/>)}</>}
     <details><summary>端末内モデルと必要な容量</summary><p>実際に使うときは端末側で版と同意を照合します。この画面からインストールは行いません。</p>
       {NOAH_MODELS.filter(m=>!('unfiltered' in m && m.unfiltered)).map(m=><p key={m.id}>{m.name} · {(m.bytes/1e9).toFixed(2)} GB · {m.license}</p>)}</details>
     <p className="muted"><a href="https://github.com/RitOnchain/awesome-free-ai-apis" target="_blank" rel="noreferrer">Awesome Free AI APIs · @RitOnchain</a>　<a href={catalog.source.license} target="_blank" rel="noreferrer">CC BY 4.0</a>　{catalog.source.changes}</p>
