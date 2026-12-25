@@ -116,8 +116,6 @@ Eveが扱う技術に、avokadoは名前を付けています。**エージェ�
 
 2026年12月19日からは、この技術のための言語「[Eve言語](docs/services/eve-language.md)」も試作しています。選んだスキームと目標を書くと、Agentの分担、成果の受け渡し、やり直しまでを、端末の中で試せます。
 
-2026年12月19日からは、この技術のための言語「[Eve言語](docs/services/eve-language.md)」も試作しています。選んだスキームと目標を書くと、Agentの分担、成果の受け渡し、やり直しまでを、端末の中で試せます。
-
 *同じ言葉は他社も使いますが、1つのAgentの質を上げる話か、コードを書く作り方の話です。つなぎ目と証拠までを設計する意味で使うのは、avokadoの定義です（2026年11月24日に定め、12月4日に「入金」から「証拠」へ広げました）。* [定義と他社との違い](docs/services/eve-si-design.md#1-言葉の定義と他社の同じ言葉との違い) · [公式と決まり](docs/services/agent-engineering-rules.md) · [Eveの設計](docs/services/eve-si.md)
 
 <a name="compute"></a>

@@ -33,6 +33,7 @@ import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSamp
 import { jevTrialJoin, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
+import EveWorkChoices from './eve-work-choices';
 import { NoahTiger } from './noah-character';
 import { neuronsOutError, NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import { EveEarnInChat } from './eve-earn-plan';
@@ -1174,6 +1175,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {toolOptions()}
     {coaching}
+    {chat && !importOpen && !confirmation && !tap && <EveWorkChoices key={chat.id + chat.owner}
+      draft={draft} previous={chat.messages.findLast(message => message.role === 'user')?.content ?? ''}
+      disabled={coachingDisabled} append={text => {
+        if (current.current?.owner !== chat.owner || current.current?.id !== chat.id || coachingDisabled) return;
+        const combined = draft.trim() ? draft + '\n' + text : text;
+        if (combined.length > 3000) { setError(t('下書きが長いため追記できません。入力欄を短くしてください。')); return; }
+        editDraft(combined);
+        void persist({ ...current.current, draft: combined, assist: true });
+        question.current?.focus();
+      }} />}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
