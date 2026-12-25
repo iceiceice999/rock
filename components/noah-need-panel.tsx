@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { noahNeedRun, type NoahNeedEngineResult } from '@/lib/noah-need-engine';
 import { noahCardProfiles, type NoahCardProfile } from '@/lib/noah-need-route';
 import { NOAH_CARD_ROLE_LABEL } from '@/lib/noah-need-concepts';
@@ -9,6 +10,10 @@ import { noahNeedWorkerEmbedder } from '@/lib/noah-need-model';
 import { noahNeedClock, noahNeedRemember, noahNeedStoreLoad, noahNeedStoreUpdate, noahNeedTimezoneOffset, type NoahNeedStoreState } from '@/lib/noah-need-store';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
+import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
+import { eveNeedSentText } from '@/lib/eve-need-offer';
+import { noahSearchEveHref, noahSearchHandOver } from './noah-search-empty';
+import { useNoahLocale } from './noah-locale';
 import cardsFile from '@/data/noah-part-cards.json';
 import vectorsFile from '@/data/noah-part-card-vectors.json';
 import type { NoahPartCard } from '@/lib/noah-part-cards';
@@ -34,7 +39,9 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const [sent, setSent] = useState('');
+  /** 頼んだ後の様子。null: まだ頼んでいない。building: Eve が自動で作る。manual: まだ自動では作れない（続きは Eve の画面で本人がする）。 */
+  const [sent, setSent] = useState<{ mode: 'building' | 'manual'; brief: string } | null>(null);
+  const { locale } = useNoahLocale();
   const lastRun = useRef('');
 
   async function calculate(next: NoahNeedStoreState, now: number, tzOffsetMinutes: number) {
@@ -134,16 +141,16 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   async function sendGap() {
     if (!store || !result?.gaps[0] || !ownerScope || !brief.trim() || sending) return;
     const gap = result.gaps[0];
-    setSending(true); setError(''); setSent('');
+    setSending(true); setError(''); setSent(null);
     try {
       const body: Record<string, unknown> = { signature: gap.signature, brief: brief.trim().slice(0, 200), sensitive: gap.sensitive, frame: gap.coarse };
       if (gap.missing.length) body.missing = gap.missing;
       const response = await fetch('/api/eve/need-requests', {
         method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope }, body: JSON.stringify(body),
       });
-      const data = await response.json().catch(() => ({})) as { error?: string };
+      const data = await response.json().catch(() => ({})) as { error?: string; builder?: unknown };
       if (!response.ok) throw new Error(data.error || 'Eveに頼めませんでした。');
-      setSent('Eveに頼みました。試運転まで作り、使い始める前に確認してもらいます。');
+      setSent({ mode: data.builder === true ? 'building' : 'manual', brief: brief.trim() });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Eveに頼めませんでした。');
     } finally {
@@ -191,7 +198,8 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
         <button className={styles.decline} type="button" disabled={sending} onClick={() => void declineGap()}>今回はいらない</button>
         {!ownerScope && <span className={styles.note}>サインイン後に、押した時だけ送れます。</span>}
       </footer>
-      {sent && <output className={styles.sent}>{sent}</output>}
+      {sent && <output className={styles.sent}>{eveNeedSentText(sent.mode)}</output>}
+      {sent?.mode === 'manual' && <Link className={styles.try} href={noahSearchEveHref(locale)} onClick={() => noahSearchHandOver(NOAH_WISH_EVE_KEY, sent.brief)}>Eve の画面で続ける</Link>}
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </section>;
