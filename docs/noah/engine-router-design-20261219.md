@@ -135,6 +135,12 @@ export function decideFallback(cause: StallCause, profile: StepProfile):
 }
 ```
 
+> **残り（2026-12-25。まだ決まっていない。コードは変えていない）:** `app/api/eve/route-plan/route.ts` は、計画を返すだけで、モデルを呼ばない。その答えを、実際に呼ぶ所へつなぐ前に、次の 2 つが要る。
+> - 一番小さい守り（案）: 工程を割り当てる前に、次の 2 つをする。`assignEngine` は変えない。
+>   1. サーバーが確かめた許可（本人の契約の接続があり、その回に許した）が無ければ、`codex-local` と `claude-search` の候補を空にする。
+>   2. 利用者が送った `chosen`・`consented`・`permitted` は捨てる。
+> - `decideFallback`（案）: 呼ぶ所へつなぐ時は、[lib/eve-handoff.ts](../../lib/eve-handoff.ts) の `silenceOf` を正本にする。429 は `stop`、つながらない（ECONNREFUSED など）と空の返事は 1 回だけ続ける。今は、429 が別の置き場へ回り、ECONNREFUSED は止まる。今ある試験の期待と [作業票 370](../../codex/tasks/370-eve-engine-router.md) も変わるので、別の票にする。
+
 ## 5. 節約の会計（訴求の数字）
 
 > **2026-12-25 の注:** 会計は 2 つあり、使う所が違う。

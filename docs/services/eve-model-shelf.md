@@ -40,6 +40,7 @@
 - 例題: `data/eve-shelf-exams/`（`extract-v1`・`classify-v1`・`synthesize-v1`・`plan-v1`。読み取りと採点は `lib/eve-shelf-exam.ts`）。1 工程 10 問。本番と同じ文（実行器の決まった文と `personalWorkPrompt`）で問い、10 問の全部に通った時だけ「例題に通った」とします。
 - 道具: `node --experimental-strip-types scripts/eve-shelf.mjs <check|digest|exam|apply|close>`。`exam` は、自分の端末以外へは `--allow-remote` を付けた時だけ、`https:` でだけ送ります。鍵は環境変数の名前（`--api-key-env`）で受け取り、出力にも記録にも出しません。
 - 選ぶ所: `EVE_SHELF_SELECT`（新しい設定、既定は閉）が開いている時だけ、新しく作る自分用 Agent のつなげる LLM を棚から選び（`lib/eve-shelf-select.ts`）、選んだ理由の記録（`eve-shelf-choice/1`）を Agent に残して、Agent の詳細に出します。掲載の段で順が変わった記録には、6 つの言語の全部で「広告枠」の語を含む文を出します。本人がビルド用の LLM を名前で選んだ時は、棚を使いません。設定が開いている間は、Eve の設計の画面も、実行モデルを言い切らずに「作る時に決まります」と出し、掲載の段の設定も開いていれば、掲載枠の優先があり得る事を知らせます（`lib/eve-shelf-notice.ts`）。
+- 残り（`EVE_SHELF_SPONSOR` を開ける前に必ず）: 設計の画面の「掲載枠」と、作った Agent の画面の「広告枠」の言葉をそろえます。台帳の契約が 0 件の間は、開けません（起きない優先を「あります」と知らせてしまうため）。
 - 影の計算: 影の計算の記録は、task 247（PR #268）の表 `eve_step_shadow` を使います。この節では同じ物を作りません（仕事の記録に残す形は取りやめた。経過は [履歴](../history/20261211-model-shelf.md)）。
 - 月の締め: `scripts/eve-shelf.mjs close`（`lib/eve-shelf-month.ts`）が、前の月の台帳と測定の記録と、表 `eve_step_shadow` から書き出した行（`--shadow-rows <file>`。`wrangler d1 execute --json` の形も読めます）から、次の月の台帳を作ります。行の 30 日の数は、検収の結果がある件だけで数えます。
 - 正直な所: 自分用 Agent の成果には、まだ検収がありません。実行器が「返った」だけの件を、検収に通ったと数えません（検収の結果は今は全部「記録なし」）。そのため、掲載の段も工程 1 件の値段も、今は効きません。
