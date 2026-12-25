@@ -7,7 +7,14 @@ import {
   type LinuxLocalRun,
 } from './sky-linux-local.ts';
 import { parseLinuxModel, type LinuxModel } from './sky-linux-models.ts';
-import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
+import { SKY_TOOL_COMMISSION_BPS } from './sky-marketplace-policy.ts';
+import {
+  skyPackageKindStopMessage,
+  skyPackageTake,
+  skyPackageTakeBps,
+  type SkyPackageKindAnswer,
+  type SkyPackageTake,
+} from './sky-package-kind.ts';
 import { sha256Hex } from './rockstar-entitlement-claim.ts';
 
 /** Amounts are USD cents. These are service records, never evidence of money movement. */
@@ -19,6 +26,16 @@ export class LinuxServiceError extends Error {
     this.status = status;
   }
 }
+/**
+ * 作者の分にかける会社の取り分の決まりの版（R-noah-fees-01、W-noah-fees-2）。
+ * 2 = 利用者が作った Agent は 0%、Agent でない Tool は 10%。結果が来た仕事に、この番号を写す。
+ * 番号の無い仕事は、この決まりを入れる前に終わった仕事で、前のまま 10%（さかのぼらない。条件 4）。
+ */
+export const SKY_LINUX_FEE_RULE = 2;
+/** 包み（番号と、仕様の hash）ごとの種類。保存の側（lib/sky-linux-service-store.ts）が、Noah の記録から作って渡す。 */
+export type LinuxPackageKinds = Record<string, SkyPackageKindAnswer>;
+export const linuxPackageKindKey = (listing: Pick<LinuxListing, 'packageKey' | 'packageSha256'>) =>
+  `${listing.packageKey}:${listing.packageSha256}`;
 export type LinuxTerms = {
   schema: 'sky.linux-terms/1';
   version: string;
@@ -67,6 +84,10 @@ export type LinuxJob = {
   computeMinor: number;
   authorMinor: number;
   run: LinuxLocalRun;
+  /** 仕事を受けた時に決めて写した、会社の取り分の率と根拠。写した後は書き換えない。無い仕事は、この決まりの前に受けた仕事。 */
+  take?: SkyPackageTake;
+  /** 結果が来た時の決まりの版（SKY_LINUX_FEE_RULE）。無い仕事は、この決まりの前に終わった仕事。 */
+  feeRule?: number;
 };
 export type LinuxInvoice = {
   id: string;
@@ -91,8 +112,29 @@ export type LinuxInvoice = {
     transferRef: string | null;
     transferRequestedAt: number | null;
     recoveryRequired: boolean;
+    /**
+     * grossMinor のうち、会社の取り分が 0% の分（利用者が作った Agent の分）。0 の時は、この欄を置かない。
+     * この分の決済の実費は、受け取る側が持つ（R-noah-payments-03）。Stripe の送金（lib/sky-linux-billing.ts）は、この分を送らない。
+     */
+    zeroTakeMinor?: number;
+    /**
+     * 送金の頼みの印（transferRequestedAt）を最初に付けた出来事の番号。提供元へ送金を頼んでよいのは、この番号の呼び出しだけ。
+     * 同時に来た別の呼び出しと、この欄の無い前の頼みは、送り直さずに、結果を聞きに行く（W-noah-port-day-8）。
+     */
+    transferRequestId?: string;
   }[];
 };
+export type LinuxAllocation = LinuxInvoice['allocations'][number];
+/**
+ * Stripe の送金の道で、作者へ送ってよい額。会社の取り分が 0% の分は入れない（会社が決済の実費を払う形にしないため。W-noah-fees-2 の条件 2）。
+ * この決まりの前の請求書（zeroTakeMinor が無い）は、前と同じ額。
+ */
+export function linuxTransferMinor(a: Pick<LinuxAllocation, 'payableMinor' | 'zeroTakeMinor'>) {
+  const zero = a.zeroTakeMinor ?? 0;
+  if (!Number.isSafeInteger(a.payableMinor) || !Number.isSafeInteger(zero) || zero < 0 || zero > a.payableMinor)
+    throw new LinuxServiceError('作者の精算の額を確かめられません。');
+  return a.payableMinor - zero;
+}
 export type LinuxWorkspace = {
   schema: 'sky.linux-workspace/1';
   id: string;
@@ -413,11 +455,17 @@ export type LinuxCommand =
   | { action: 'cancel'; jobId: string }
   | { action: 'confirm'; jobId: string }
   | { action: 'close-month'; period: string };
+/**
+ * kinds は、保存の側が Noah の記録から作った、包みごとの種類（出品者が書けない印）。
+ * 渡された時は、作者の分がある仕事を受ける前に種類を確かめ、率を仕事に写す。種類が読めない時は、率を決めずに止める。
+ * 渡されない時（保存の側を通らない呼び出し）は、率を写さない。写した率の無い仕事は、月締めで前のまま 10%。
+ */
 export async function linuxCommand(
   original: LinuxWorkspace,
   command: LinuxCommand,
   catalog: LinuxListing[],
   now: number,
+  kinds?: LinuxPackageKinds,
 ) {
   assertLinuxDispatchWorkspace(original);
   if (!command || !['add', 'run', 'claim', 'heartbeat', 'cancel', 'confirm', 'close-month'].includes(command.action))
@@ -472,6 +520,11 @@ export async function linuxCommand(
         w.terms.monthlyCapMinor
     )
       fail('今回または月間の承認上限を超えます。');
+    // 受ける時に、会社の取り分の率を決めて、仕事に写す（W-noah-fees-2 の条件 1）。後から種類が変わっても、この仕事の率は変わらない。
+    const known = kinds?.[linuxPackageKindKey(item)];
+    if (kinds && item.authorFeeMinor > 0 && (!known || known.kind === null))
+      fail(skyPackageKindStopMessage(known?.kind === null ? known.reason : 'package_missing'));
+    const take = known && known.kind !== null ? skyPackageTake(known) : undefined;
     const agent = { ...item.agent, id: item.id, sha256: item.digest };
     const run = beginLinuxRun(
       agent,
@@ -496,6 +549,7 @@ export async function linuxCommand(
       computeMinor: 0,
       authorMinor: 0,
       run,
+      ...(take ? { take } : {}),
     });
   } else if (command.action === 'claim' || command.action === 'heartbeat') {
     requireAccess(w, now);
@@ -554,13 +608,42 @@ export async function linuxCommand(
       fail('使用量未確定の仕事があります。照合してから締めてください。');
     const computeMinor = jobs.reduce((s, j) => s + j.computeMinor, 0),
       authorMinor = jobs.reduce((s, j) => s + j.authorMinor, 0);
+    // 仕事ごとの、会社の取り分の率（1 万分率）。
+    // 1. 受けた時に写した率があれば、それ。2. この決まりの前に終わった仕事は、前のまま 10%（さかのぼらない。条件 4）。
+    // 3. 前に受けて、後に終わった仕事は、今の Noah の記録で決める。読めない時は、率を決めずに止める。
+    const takeBps = (j: LinuxJob) => {
+      if (j.take) {
+        if (j.take.bps !== skyPackageTakeBps(j.take.kind))
+          fail('仕事に写した率を確かめられません。月締めを止めています。');
+        return j.take.bps;
+      }
+      if (!kinds || j.feeRule !== SKY_LINUX_FEE_RULE) return SKY_TOOL_COMMISSION_BPS;
+      const known = kinds[linuxPackageKindKey(j.listing)];
+      if (!known || known.kind === null)
+        fail(skyPackageKindStopMessage(known?.kind === null ? known.reason : 'package_missing'));
+      return skyPackageTakeBps(known.kind);
+    };
     const creators = [...new Set(jobs.map((j) => j.listing.creatorId))];
     const allocations = creators
       .map((creatorId) => {
-        const grossMinor = jobs
-          .filter((j) => j.listing.creatorId === creatorId)
-          .reduce((s, j) => s + j.authorMinor, 0);
-        const commissionMinor = marketplaceCommissionMinor(grossMinor);
+        // 率ごとに作者の分を足してから、率をかける（同じ率の中の端数は、今までと同じ切り捨て）。
+        const pools = new Map<number, number>();
+        for (const j of jobs)
+          if (j.listing.creatorId === creatorId && j.authorMinor > 0) {
+            const bps = takeBps(j);
+            pools.set(bps, (pools.get(bps) ?? 0) + j.authorMinor);
+          }
+        let grossMinor = 0,
+          commissionMinor = 0,
+          zeroTakeMinor = 0;
+        for (const [bps, gross] of pools) {
+          const part = Number((BigInt(gross) * BigInt(bps)) / BigInt(10_000));
+          if (!Number.isSafeInteger(gross) || !Number.isSafeInteger(part))
+            fail('作者の分が、計算の上限を超えています。');
+          grossMinor += gross;
+          commissionMinor += part;
+          if (bps === 0) zeroTakeMinor += gross;
+        }
         return {
           creatorId,
           grossMinor,
@@ -569,6 +652,7 @@ export async function linuxCommand(
           transferRef: null,
           transferRequestedAt: null,
           recoveryRequired: false,
+          ...(zeroTakeMinor > 0 ? { zeroTakeMinor } : {}),
         };
       })
       .filter((a) => a.grossMinor > 0);
@@ -701,6 +785,8 @@ export async function applyLinuxEvent(
     }
     j.receiptId = event.id;
     j.leaseUntil = 0;
+    // この決まりの後に終わった仕事の印。月締めは、この印のある仕事から、新しい率を当てる。
+    j.feeRule = SKY_LINUX_FEE_RULE;
   } else if (event.kind === 'collection') {
     const invoice =
       w.invoices.find((i) => i.id === p.invoiceId) ??
@@ -771,12 +857,14 @@ export async function applyLinuxEvent(
     const a =
       invoice.allocations.find((a) => a.creatorId === p.creatorId) ??
       fail('作者の精算が見つかりません。');
+    // 送る額は、会社の取り分が 0% の分を除いた額（linuxTransferMinor）。この決まりの前の請求書では、payableMinor と同じ。
+    const sendMinor = linuxTransferMinor(a);
     if (p.state === 'reversed') {
       if (
         invoice.state !== 'reversed' ||
         !a.transferRef ||
         p.transferRef !== a.transferRef ||
-        p.amountMinor !== a.payableMinor ||
+        p.amountMinor !== sendMinor ||
         p.currency !== 'USD'
       )
         fail('作者送金の取消と一致しません。');
@@ -786,12 +874,16 @@ export async function applyLinuxEvent(
         invoice.state !== 'paid' ||
         p.paymentRef !== invoice.paymentRef ||
         a.transferRef ||
-        p.amountMinor !== a.payableMinor ||
+        sendMinor <= 0 ||
+        p.amountMinor !== sendMinor ||
         p.currency !== 'USD'
       )
         fail('入金確認と作者への送金が一致しません。');
       if (p.state === 'requested') {
-        if (!a.transferRequestedAt) a.transferRequestedAt = now;
+        if (!a.transferRequestedAt) {
+          a.transferRequestedAt = now;
+          a.transferRequestId = event.id;
+        }
       } else {
         if (!a.transferRequestedAt) fail('作者送金の受付記録がありません。');
         a.transferRef = linuxText(p.transferRef);
