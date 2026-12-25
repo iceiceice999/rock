@@ -62,14 +62,14 @@ const KEYS: Record<string, string[]> = {
   'brake.set': ['scope', 'reason'],
   'brake.clear': ['scope'],
 };
-/**
- * ブレーキの範囲。本人 ID は `:` を含む（例: `sites-email-sha256:<hex>`）ので、本人の部分は `:` を許す。
- * pair: は、最後の `:` の後ろを相手とみなす（相手 ID は HAND_DESTINATION の形で、`:` を含まない）。
- */
 /** 範囲の表がある時だけ受ける、省いてよい鍵（省くと、今ある種類の全部と、金額の上限の初めの値）。 */
 const SCOPE_KEYS: Record<string, string[]> = { 'mandate.agree': ['workKinds', 'priceCapYen'] };
 /** 範囲の表がある時だけ在る操作。 */
 const SCOPE_ACTIONS = ['mandate.extend'];
+/**
+ * ブレーキの範囲。本人 ID は `:` を含む（例: `sites-email-sha256:<hex>`）ので、本人の部分は `:` を許す。
+ * pair: は、最後の `:` の後ろを相手とみなす（相手 ID は HAND_DESTINATION の形で、`:` を含まない）。
+ */
 const BRAKE_SCOPE = /^(?:all|destination:[a-z0-9][a-z0-9_-]{0,79}|owner:[^\s]{1,200}|pair:[^\s]{1,200}:[a-z0-9][a-z0-9_-]{0,79})$/u;
 /** 手が頼んだ登録を開ける時間（登録の入口の仕事の期限と同じ 1 日）。 */
 const REGISTRATION_OPEN_MS = 86_400_000;
