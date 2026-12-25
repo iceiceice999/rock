@@ -95,9 +95,9 @@ function EveEarnSheetPreview() {
       if (sheet) setResult(null);
       else void readSheet();
     }}>{t(sheet ? '紙を閉じる' : '任せる事の紙を読む')}</button>
-    {status === 'loading' && <p role="status">{t('紙を読んでいます。')}</p>}
-    {status === 'closed' && <p role="status">{t('まだ開いていません。')}</p>}
-    {status === 'error' && <p role="status">{t('紙を読めませんでした。')}</p>}
+    {status === 'loading' && <output>{t('紙を読んでいます。')}</output>}
+    {status === 'closed' && <output>{t('まだ開いていません。')}</output>}
+    {status === 'error' && <output>{t('紙を読めませんでした。')}</output>}
     {sheet && <div data-eve-earn-sheet>
       <h3>{t('任せる事の紙')}</h3>
       <p>{t('下書きです。ここから仕事の運転は始まりません。')}</p>
