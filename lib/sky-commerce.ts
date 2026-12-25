@@ -1,6 +1,6 @@
 import { requestUser } from './request-auth.ts';
 import { skyToolCommissionMinor } from './sky-marketplace-policy.ts';
-import { skyPackageKindOfManifest, skyPackageKindStopMessage, skyPackageKindStopStatus, skyPackageSaleKind, skyPackageTake, type SkyPackageSaleKind } from './sky-package-kind.ts';
+import { skyPackageKindOfManifest, skyPackageKindSellerStopMessage, skyPackageKindStopMessage, skyPackageKindStopStatus, skyPackageSaleKind, skyPackageTake, type SkyPackageSaleKind } from './sky-package-kind.ts';
 import { skyCommerceStore, type CommerceOrder, type CommerceStatus } from './sky-commerce-store.ts';
 import { readSkyStripeConfig, skyStripe, type SkyStripeConfig, type StripeAccount, type StripeCheckoutSession, type StripePaymentIntent } from './sky-stripe.ts';
 import { AKIRA_DEMO_ENDPOINT, AKIRA_DEMO_ORIGIN, AKIRA_DEMO_PACKAGE, akiraDemoMcp, akiraDemoSecret } from './sky-akira-demo.ts';
@@ -113,7 +113,7 @@ export function skyCommerce(
     // 売る側の画面は、409 を「販売条件の版が食い違った」と読む。この断りは版の話ではないので、売る側には 403 で返す。
     const refused = (status: 409 | 503) => (seller && status === 409 ? 403 : status);
     if (answer.kind === null)
-      throw new SkyPaymentError(skyPackageKindStopMessage(answer.reason), refused(skyPackageKindStopStatus(answer.reason)));
+      throw new SkyPaymentError((seller ? skyPackageKindSellerStopMessage : skyPackageKindStopMessage)(answer.reason), refused(skyPackageKindStopStatus(answer.reason)));
     if (answer.kind !== 'tool')
       throw new SkyPaymentError(seller
         ? '利用者が作ったAgentの買い切りは、この決済（Stripe）では販売できません。会社の手数料は0%で、決済の会社の実費は受け取る側が持つ決まりのためです。「マーケットで販売する」を外す保存はできます。'

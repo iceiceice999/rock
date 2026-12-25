@@ -9,6 +9,7 @@ import {
 import { parseLinuxModel, type LinuxModel } from './sky-linux-models.ts';
 import { SKY_TOOL_COMMISSION_BPS } from './sky-marketplace-policy.ts';
 import {
+  skyPackageKindLinuxUserStopMessage,
   skyPackageKindStopMessage,
   skyPackageTake,
   skyPackageTakeBps,
@@ -563,7 +564,7 @@ export async function linuxCommand(
     // 受ける時に、会社の取り分の率を決めて、仕事に写す（W-noah-fees-2 の条件 1）。後から種類が変わっても、この仕事の率は変わらない。
     const known = kinds?.[linuxPackageKindKey(item)];
     if (kinds && item.authorFeeMinor > 0 && (!known || known.kind === null))
-      fail(skyPackageKindStopMessage(known?.kind === null ? known.reason : 'package_missing'));
+      fail(skyPackageKindLinuxUserStopMessage(known?.kind === null ? known.reason : 'package_missing'));
     const take = known && known.kind !== null ? skyPackageTake(known) : undefined;
     // 集金の道が Stripe しか無い間は、会社の取り分が 0% で、作者の分がある仕事を受けない（W-noah-fees-2 の条件 2）。
     // 受けると、集金できない請求書ができるため。0% の分を集金する道をつなぐ時に、ここを外す。

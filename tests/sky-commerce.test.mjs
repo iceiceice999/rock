@@ -985,6 +985,7 @@ void test('public offers identify the hosted purchase demo while seller reads an
 // Stripe の道は、利用者の Agent の買い切りを扱わない。Agent でない Tool は、今までどおり 10%。
 // 見分けは、出品者が書けない印（Noah の登録の行と合う、配布の固定版。lib/sky-package-kind.ts）。
 
+const { NOAH_AGENT_LABEL_SELLER_TEXT } = await import('../lib/noah-fee-text.ts');
 const feeHex = (text) => createHash('sha256').update(text).digest('hex');
 const AGENT_NOT_SOLD = /この決済（Stripe）では/u;
 const KIND_UNREADABLE = /AgentかToolかを、Noahの記録で確かめられません/u;
@@ -1046,12 +1047,15 @@ void test('fees-2: nothing the seller writes lowers the rate; a Tool stays at 10
     const start = await f.call('offers', feeOffer(labelled), { user: 'seller' });
     assert.equal(start.status, 403, JSON.stringify(start.data));
     assert.match(start.data.error, KIND_UNREADABLE);
-    assert.match(start.data.error, /先に、AgentをNoahに登録してください/u);
+    // 登録しても、この決済では売れない。「先に登録」とは言わず、今できる事だけを言う。
+    assert.ok(start.data.error.endsWith(NOAH_AGENT_LABEL_SELLER_TEXT), start.data.error);
+    assert.doesNotMatch(start.data.error, /先に、?Agent/u);
     oldOffer(f, labelled);
     const counts = feeCounts(f);
     const refused = await f.call('checkout', { packageKey: labelled.packageKey, offerRevision: 1 });
     assert.equal(refused.status, 409, JSON.stringify(refused.data));
     assert.match(refused.data.error, KIND_UNREADABLE);
+    assert.doesNotMatch(refused.data.error, /登録してください|見直してください/u, '買う人には、売る人向けの文を出さない');
     assert.deepEqual(feeCounts(f), counts);
     // 止める保存は通る。
     assert.equal((await f.call('offers', feeOffer(labelled, { active: false, expectedRevision: 1 }), { user: 'seller' })).status, 200);
