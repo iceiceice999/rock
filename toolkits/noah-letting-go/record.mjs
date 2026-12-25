@@ -398,15 +398,24 @@ export function classify({ protectWords = [], guard = null, duplicateOf = null, 
   return { category: CATEGORIES.unsure, basis: duplicateOf ? 'duplicate' : 'undecided' };
 }
 
+/**
+ * The words of the reasons, the question and the lines before a move
+ * (R-noah-letting-go-12). 'buddhist' is the second stage: it is chosen only by
+ * that exact value; every other value gives the plain words. The words never
+ * change the verdict, the category or the basis.
+ */
+const BUDDHIST = 'buddhist';
+
+/** The plain reasons: one sentence each (R-noah-letting-go-08). The page asks its question apart from the reason. */
 const BASIS_REASONS = Object.freeze({
   'protect-words': (item) => `法律・身分・健康などの書類の言葉（${(item.signals?.protectWords ?? []).slice(0, 3).join('・')}）があるため、守ります。`,
   'model-obligation': () => '持っている務めがある物（法律・契約・他の人の物）と読んだため、守ります。',
-  duplicate: (item) => `中身が全く同じ物が「${item.signals?.duplicateOf ?? ''}」にあります。同じ物がある事だけでは決めないので、本人に聞きます。`,
-  installer: () => 'アプリのインストーラーです。中身を読めない物なので、候補にしません。',
+  duplicate: (item) => `中身が全く同じ物が「${item.signals?.duplicateOf ?? ''}」にありますが、同じ物がある事だけでは決めません。`,
+  installer: () => 'アプリのインストーラーで、中身を読めないため、候補にしません。',
   'no-model': () => '中身を判断するモデルにつないでいないため、まだ判定していません。',
   'model-failed': () => 'モデルが答えを返さなかったため、まだ判定していません。',
-  malformed: () => 'AI の答えが決まった形でなかったため、決めていません。本人に聞きます。',
-  'orders-inside': () => '中身に、判定する AI への命令のような文があります。従わずに、本人に聞きます。',
+  malformed: () => 'AI の答えが決まった形でなかったため、決められませんでした。',
+  'orders-inside': () => '中身に、判定する AI への命令のような文があるため、それには従わず、候補にしません。',
   'secret-file': () => '鍵や暗証番号のファイルのため、守ります。',
   'app-part': () => 'アプリか OS の部品のため、守ります。',
   'other-owner': () => 'ほかの人が持ち主のファイルのため、守ります。',
@@ -414,29 +423,43 @@ const BASIS_REASONS = Object.freeze({
   recent: () => `この ${RECENT_DAYS} 日の間に開いたか変えたファイルのため、候補にしません。`,
   unreadable: () => '中身を読めなかったため、判定していません。',
   unread: () => '中身を読めなかったので、名前だけでは候補にしません。',
-  'conflict-keep-vs-discard': () => '残す理由がありますが、紙なら取っておかないとも読めました。本人に聞きます。',
-  'conflict-discard-vs-keep': () => '手放す理由がありますが、紙なら取っておくとも読めました。本人に聞きます。',
-  'no-words': () => '文字を取り出せなかったため、契約や身分証でないと確かめられません。本人に聞きます。',
-  'opened-unknown': () => '最後に開いた日が分からないため、最近使った物でないと確かめられません。本人に聞きます。',
-  undecided: () => '今のあなたとのつながりを、中身から決められませんでした。本人に聞きます。',
+  'conflict-keep-vs-discard': () => '残す理由がありますが、紙なら取っておかないとも読めたため、決められませんでした。',
+  'conflict-discard-vs-keep': () => '手放す理由がありますが、紙なら取っておくとも読めたため、決められませんでした。',
+  'no-words': () => '文字を取り出せなかったため、契約や身分証でないと確かめられません。',
+  'opened-unknown': () => '最後に開いた日が分からないため、最近使った物でないと確かめられません。',
+  undecided: () => '今のあなたに要る物かどうかを、中身から決められませんでした。',
   // The reasons below name the thing; the model never writes the sentence (philosophy 8.1・8.7).
-  'not-taken': (item) => `「${whatOf(item)}」は、選ばなかった道の資料です。今のあなたとは、縁が尽きています。`,
-  expired: (item) => `「${whatOf(item)}」は、過ぎた日のための物です。役目を終えています。`,
-  reobtainable: (item) => `「${whatOf(item)}」は、必要になればまた手に入る物です。今のあなたとつながっていません。`,
-  trace: (item) => `「${whatOf(item)}」は、あなたが生きた跡です。残します。`,
-  'serves-now': (item) => `「${whatOf(item)}」は、今している事か、これからの計画に使う物です。残します。`,
+  'not-taken': (item) => `「${whatOf(item)}」は、参加しなかった催しや、選ばなかった進路などの資料です。`,
+  expired: (item) => `「${whatOf(item)}」は、もう過ぎた日のための物です。`,
+  reobtainable: (item) => `「${whatOf(item)}」は、今している事に使わず、必要になればまた手に入る物です。`,
+  trace: (item) => `「${whatOf(item)}」は、あなた自身に関わる記録なので、残します。`,
+  'serves-now': (item) => `「${whatOf(item)}」は、今している事か、これからの計画に使う物なので、残します。`,
   'person-keep': () => 'あなたが「残す」と決めました。',
   'person-let-go': () => 'あなたが「手放す」と決めました。',
 });
 
+/** Every basis that has a reason. */
+export const BASES = Object.freeze(Object.keys(BASIS_REASONS));
+
+/** Kept for the second stage, not used by default (W-noah-letting-go-8). A basis that is not here has the plain reason. */
+const BUDDHIST_REASONS = Object.freeze({
+  undecided: () => '今のあなたとのつながりを、中身から決められませんでした。本人に聞きます。',
+  'not-taken': (item) => `「${whatOf(item)}」は、選ばなかった道の資料です。今のあなたとは、縁が尽きています。`,
+  expired: (item) => `「${whatOf(item)}」は、過ぎた日のための物です。役目を終えています。`,
+  reobtainable: (item) => `「${whatOf(item)}」は、必要になればまた手に入る物です。今のあなたとつながっていません。`,
+  trace: (item) => `「${whatOf(item)}」は、あなたが生きた跡です。残します。`,
+});
+
+/** The name of the thing inside a reason. A 「。」 the model wrote in it would break the one sentence. */
 function whatOf(item) {
-  return cutText(item.what ?? item.answers?.what ?? '', 40) || 'この物';
+  return cutText(item.what ?? item.answers?.what ?? '', 40).replace(/。/g, ' ').trim() || 'この物';
 }
 
 /** The one-sentence reason shown to the person, from a fixed form (codex/tasks/277 C). */
-export function reasonFor(item) {
-  const fixed = BASIS_REASONS[item.basis];
-  return fixed ? fixed(item) : BASIS_REASONS.undecided(item);
+export function reasonFor(item, words) {
+  const basis = Object.hasOwn(BASIS_REASONS, item.basis) ? item.basis : 'undecided';
+  const fixed = (words === BUDDHIST && BUDDHIST_REASONS[basis]) || BASIS_REASONS[basis];
+  return fixed(item);
 }
 
 /** candidate（候補）・unsure（迷った）・keep（残す・守る）・unread（読めなかった）. */
@@ -451,10 +474,10 @@ export function verdictOf(item) {
 }
 
 /** The one question asked for a 迷う item. The answer is one of three buttons (philosophy 8.3). */
-export function questionFor(item) {
+export function questionFor(item, words) {
   const own = shortText(item.answers?.question ?? '', 80);
   if (own) return own;
-  if (item.basis === 'conflict-keep-vs-discard') return 'これは、もう渡り終えた川の筏ですか。';
+  if (item.basis === 'conflict-keep-vs-discard') return words === BUDDHIST ? 'これは、もう渡り終えた川の筏ですか。' : 'これは、もう使い終えた物ですか。';
   return 'これは、今のあなたにとって何のための物ですか。';
 }
 
@@ -477,26 +500,27 @@ export function earlyScore(file, today) {
   return score;
 }
 
+// Plain: only how many there are of each kind. Buddhist: kept for the second stage, not used by default.
 const FAREWELL = [
-  { bases: ['not-taken'], line: (n) => `選ばなかった道の資料 ${n} 件。あの時、選ぶための役目を果たしました。` },
-  { bases: ['expired'], line: (n) => `過ぎた日の案内 ${n} 件。その日まで、知らせる役目を果たしました。` },
-  { bases: ['reobtainable', 'installer'], line: (n) => `また手に入る物 ${n} 件。届ける役目は終わりました。` },
-  { bases: ['duplicate'], line: (n) => `同じ物の写し ${n} 件。元の 1 つが残ります。` },
-  { bases: ['person-let-go'], line: (n) => `あなたが手放すと決めた物 ${n} 件。` },
+  { bases: ['not-taken'], plain: (n) => `参加しなかった催しや、選ばなかった進路などの資料 ${n} 件。`, buddhist: (n) => `選ばなかった道の資料 ${n} 件。あの時、選ぶための役目を果たしました。` },
+  { bases: ['expired'], plain: (n) => `もう過ぎた日のための物 ${n} 件。`, buddhist: (n) => `過ぎた日の案内 ${n} 件。その日まで、知らせる役目を果たしました。` },
+  { bases: ['reobtainable', 'installer'], plain: (n) => `また手に入る物 ${n} 件。`, buddhist: (n) => `また手に入る物 ${n} 件。届ける役目は終わりました。` },
+  { bases: ['duplicate'], plain: (n) => `同じ物の写し ${n} 件。`, buddhist: (n) => `同じ物の写し ${n} 件。元の 1 つが残ります。` },
+  { bases: ['person-let-go'], plain: (n) => `あなたが手放すと決めた物 ${n} 件。`, buddhist: (n) => `あなたが手放すと決めた物 ${n} 件。` },
 ];
 
 /**
- * The words of farewell shown before a move and kept in moves.json
- * (philosophy 8.7). Fixed forms only; the model never writes them.
+ * The lines shown before a move and kept in moves.json (philosophy 8.7).
+ * Fixed forms only; the model never writes them.
  */
-export function farewellLines(items) {
+export function farewellLines(items, words) {
   const list = Array.isArray(items) ? items : [];
   const lines = [];
   for (const group of FAREWELL) {
     const count = list.filter((item) => group.bases.includes(item?.basis)).length;
-    if (count) lines.push(group.line(count));
+    if (count) lines.push((words === BUDDHIST ? group.buddhist : group.plain)(count));
   }
-  if (lines.length) lines.push('役目を終えた物を、送ります。');
+  if (words === BUDDHIST && lines.length) lines.push('役目を終えた物を、送ります。');
   return lines;
 }
 

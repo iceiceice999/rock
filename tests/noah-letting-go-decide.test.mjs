@@ -55,10 +55,10 @@ void test('deciding: the person is stronger than the model, every decision is a 
   assert.equal((await stat(join(state, 'decisions.jsonl'))).mode & 0o777, 0o600);
   assert.deepEqual((await recentDecisions({ dir: state })).map((entry) => entry.decision), ['keep', 'let-go', 'let-go']);
 
-  // The person-let-go item moves like any 手放す, with its own words of farewell.
+  // The person-let-go item moves like any 手放す, with its own line.
   const moved = await moveToCandidates({ reportId: keepAgain.reportId, itemIds: [piano.id], dir: state, now: NOW });
   assert.equal(moved.status, 'moved');
-  assert.deepEqual(moved.farewell, ['あなたが手放すと決めた物 1 件。', '役目を終えた物を、送ります。']);
+  assert.deepEqual(moved.farewell, ['あなたが手放すと決めた物 1 件。']);
 });
 
 void test('the next look shows the person\'s decisions to the model as examples', async (t) => {
@@ -73,17 +73,16 @@ void test('the next look shows the person\'s decisions to the model as examples'
   assert.ok(after.every((text) => text.includes('本人が前に決めた例:\n「piano.txt」→ 手放す（ピアノはやめた）\n\nファイル:')));
 });
 
-void test('farewell: one line per kind that is there, and a last line', () => {
+void test('farewell: one plain line with the count per kind that is there', () => {
   const items = [
     { basis: 'not-taken' }, { basis: 'not-taken' }, { basis: 'expired' }, { basis: 'installer' }, { basis: 'reobtainable' }, { basis: 'duplicate' }, { basis: 'person-let-go' }, { basis: 'trace' },
   ];
   assert.deepEqual(record.farewellLines(items), [
-    '選ばなかった道の資料 2 件。あの時、選ぶための役目を果たしました。',
-    '過ぎた日の案内 1 件。その日まで、知らせる役目を果たしました。',
-    'また手に入る物 2 件。届ける役目は終わりました。',
-    '同じ物の写し 1 件。元の 1 つが残ります。',
+    '参加しなかった催しや、選ばなかった進路などの資料 2 件。',
+    'もう過ぎた日のための物 1 件。',
+    'また手に入る物 2 件。',
+    '同じ物の写し 1 件。',
     'あなたが手放すと決めた物 1 件。',
-    '役目を終えた物を、送ります。',
   ]);
   assert.deepEqual(record.farewellLines([{ basis: 'trace' }]), []);
 });
