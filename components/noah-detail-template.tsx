@@ -20,7 +20,7 @@ import NoahMarketDetail from './noah-market-detail';
 import { noahGuideShowsSummary } from '@/lib/noah-detail-guide';
 import { noahDetailCoverShown } from '@/lib/noah-detail-plain';
 import overview from './noah-detail-overview.module.css';
-import NoahDetailTop, { type NoahDetailTopProps } from './noah-detail-top';
+import NoahDetailTop, { NoahDetailEnd, type NoahDetailTopProps } from './noah-detail-top';
 import NoahMarketGlance from './noah-market-glance';
 import { noahDetailComments, type NoahDetailDemo, type NoahDetailTopSample } from '@/lib/noah-detail-top';
 import type { AgentFeedbackPage } from '@/lib/noah-feedback';
@@ -72,7 +72,7 @@ export type NoahDetailUnavailable = { sourceHref?: string | null; eveHref: strin
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, delivery, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false, top, marketPhase = 1, dataExport,
+  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false, top, marketPhase = 1, dataExport, endAction,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -107,6 +107,11 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   marketPhase?: 1 | 2;
   /** 「この Agent のデータを取りますか」（R-noah-detail-06）。「操作の流れと道具」のすぐ下に置く。 */
   dataExport?: ReactNode;
+  /**
+   * 詳細の一番下に置く、一番上の箱と同じ接続のボタン（R-noah-detail-08）。掲載中の Agent の並び（top）の時だけ出す。
+   * action と同じ部品を、同じ状態で渡す（つながっているかの状態は、呼ぶ側に 1 つ）。渡さない時は、出さない。
+   */
+  endAction?: ReactNode;
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
@@ -198,12 +203,15 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
     const appIcon = icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />;
     // a の 80 px の小さい表紙: 動画か作者の絵。無い時は Agent の印（図解は横長なので、80 px の枠では切れる）。
     const thumb = moving ?? (cover ? <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover} /> : appIcon);
-    const mainAction = unavailable ? <div className={overview.unavailableActions}>
+    // つなげない Agent では、接続のボタンの横に、代わりの入口（配布元を開く・似た物を作る）を出す。一番上と一番下で、同じ物。
+    const withAlternatives = (own: ReactNode) => unavailable ? <div className={overview.unavailableActions}>
       {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
       <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>
-      {current}
-    </div> : current;
-    // 掲載中の Agent（作業票 297 の 3.2）: 一番上の箱 → 今の節を今の順 → 口コミ → 相場とニュース → 掲載の情報。
+      {own}
+    </div> : own;
+    const mainAction = withAlternatives(current);
+    // 掲載中の Agent の並び（R-noah-detail-09。上から）: 一番上の箱（何がどこに届くかを含む）→ 使い方 → 説明（担当のキャラクターの行を含む）
+    // → 頼む所 → 操作の流れと道具（データを取るボタンは、ここ）→ 口コミ → 相場とニュース → 掲載の情報 → つなぐボタン。
     return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-detail-glance data-theme={theme}>
       {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
       <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
@@ -237,6 +245,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         <div id="noah-detail-feedback">{feedbackId ? <DetailFeedback key={feedbackId} id={feedbackId} onPage={setFeedbackPage} /> : feedbackSection}</div>
         <NoahMarketGlance agentRef={id} comment={latest ? { content: latest.content, createdAt: latest.createdAt } : null} version={top.version} />
         {listingInfo}
+        {endAction && <NoahDetailEnd connected={top.connected} action={withAlternatives(endAction)} />}
       </div>
     </main>;
   }

@@ -25,7 +25,7 @@ import { NOAH_CONNECT_HANDOFF_MS, NOAH_READY_TEXT, noahBadgeText, noahCheckedTex
 import NoahRegistrationSheet from './noah-registration-sheet';
 import NoahAsk from './noah-ask';
 import NoahWorkList from './noah-work-list';
-import NoahConnectButton from './noah-connect-button';
+import NoahConnectButton, { useNoahConnectShare } from './noah-connect-button';
 import NoahPassLine from './noah-pass-line';
 import type { NoahPass } from '@/lib/noah-pass';
 import NoahTrialReport from './noah-trial-report';
@@ -86,6 +86,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // 頼むたびに進める数（下の「仕事」が、すぐ読み直す）。
   const [asked, setAsked] = useState(0);
   const connectForm = useId();
+  // 接続のボタンは、一番上の箱と、詳細の一番下の 2 か所に置く（R-noah-detail-08）。進んでいる操作と、理由・知らせの文は、この 1 つを分け合う。
+  const connectShare = useNoahConnectShare();
   const request = useRef<HTMLDivElement>(null);
   const askIntent = useRef<{ id: string; example: boolean } | null>(null);
   const [exampleConnection, setExampleConnection] = useState<string | null>(null);
@@ -270,6 +272,13 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     ? { host: detail.host, headline: '', summary: '', input: tried.input, tool: tried.tool, field: tried.field } : null;
 
   const shownName = assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name;
+  // 接続のボタン。一番上の箱と、詳細の一番下（R-noah-detail-08）に、同じ部品を、同じ材料で置く。
+  // つながっているかの状態（connection）と、進んでいる操作（connectShare）は 1 つ。2 つを同時に押しても、つなぐ操作は 1 回分。
+  const askLabel = topConfig?.sample === 'c' ? t('頼む') : t('依頼する');
+  const connectProps = { agentId: detail.id, listed: detail.listed, signedIn, ownerScope: detail.ownerScope, connection: live, onChange: setConnection, askAs: 'none' as const,
+    packageId: from, initialTool: tool, connectLabel: topConfig?.sample === 'c' ? '開ける' : undefined, share: connectShare };
+  const beforeConnect = (example: boolean) => rememberAsk(detail.id, example);
+  const passLine = detail.listed && <NoahPassLine pass={detail.pass} connected={live?.pass ?? null} />;
 
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={shownName} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
@@ -292,11 +301,18 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
     meta={<>{!marketPage && topSample !== 'd' && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
     action={<>
-      {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{topConfig?.sample === 'c' ? t('頼む') : t('依頼する')}</a>}
-      <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn={signedIn} ownerScope={detail.ownerScope} connection={live} onChange={setConnection} resume askAs="none" packageId={from} initialTool={tool} onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect: (example) => rememberAsk(detail.id, example) }}
-        connectLabel={topConfig?.sample === 'c' ? '開ける' : undefined} />
-      {detail.listed && <NoahPassLine pass={detail.pass} connected={live?.pass ?? null} />}
+      {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{askLabel}</a>}
+      <NoahConnectButton {...connectProps} resume onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect }} />
+      {passLine}
     </>}
+    // 一番下のボタン（2 つ目）。サインインから戻った時の続きと、待ちの読み直しは、1 つ目だけが行う。
+    // つなぐ前の字は「つなぐ」（見出し「この Agent をつなぎますか」への答え）。押した時の動きは、一番上の「接続」と同じ。
+    // 「依頼する」のリンクは、頁に 1 つ（一番上の箱）。一番下は、同じ動きのボタン。
+    endAction={topConfig ? <>
+      {connected && <button type="button" className={styles.primary} onClick={focusRequest}>{askLabel}</button>}
+      <NoahConnectButton {...connectProps} connectLabel="つなぐ" second onboarding={{ formId: starter ? `${connectForm}-end` : undefined, host: detail.host, beforeConnect }} />
+      {passLine}
+    </> : undefined}
     intro={starterExample}
     listingInfo={<>
       <NoahDetailSafety host={detail.host} provider={detail.provider} />

@@ -26,7 +26,23 @@ const validPass = (value: unknown): value is NoahPass => !!value && typeof value
 const asConnection = (body: Reply): NoahReadyConnection | null =>
   typeof body.id === 'string' && typeof body.state === 'string' && typeof body.revision === 'number' ? { id: body.id, state: body.state, revision: body.revision, error: body.error ?? null, ...(validPass(body.pass) ? { pass: body.pass } : {}) } : null;
 
-export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline, connectLabel }: {
+/**
+ * 同じ画面に、同じ Agent の接続のボタンを 2 つ置く時に、2 つが分け合う状態（詳細の一番上と一番下。R-noah-detail-08）。
+ * 待ち・理由の文・知らせの文と、進んでいる操作の錠を 1 つにする。2 つを同時に押しても、つなぐ操作は 1 回分で、2 つの表示は同じになる。
+ * 作るのは、2 つのボタンの親（useNoahConnectShare）。渡さない時は、ボタンが自分の中に 1 つ持つ（今までの動き）。
+ */
+export type NoahConnectShare = {
+  busy: boolean; setBusy: (busy: boolean) => void; error: string; setError: (error: string) => void; notice: string; setNotice: (notice: string) => void;
+  /** 進んでいる操作があるか。押した時に、その場で立てる（描き直しを待たない）。 */
+  lockRef: { current: boolean };
+};
+export function useNoahConnectShare(): NoahConnectShare {
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const lockRef = useRef(false);
+  return { busy, setBusy, error, setError, notice, setNotice, lockRef };
+}
+
+export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline, connectLabel, share, second = false }: {
   /** 系列の ID。 */
   agentId: string;
   /** 棚のカードから来た時、そのカードの ID（つなげる数を、カードで数えるため）。 */
@@ -51,10 +67,15 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   };
   /** つなぐ前の主ボタンの字（詳細の見本 c「箱」の「開ける」。作業票 297）。押した時の動きは「接続」と同じ。渡さない時は「接続」。 */
   connectLabel?: string;
+  /** 同じ画面の、もう 1 つの接続のボタンと分け合う状態（R-noah-detail-08）。2 つとも、同じ物を渡す。 */
+  share?: NoahConnectShare;
+  /** 2 つ目のボタン（詳細の一番下）。待ちの読み直し・全画面の「接続しています…」・読み上げの知らせは、1 つ目が受け持つ。 */
+  second?: boolean;
 }) {
   const {t}=useNoahLocale();
 
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const own = useNoahConnectShare();
+  const { busy, setBusy, error, setError, notice, setNotice, lockRef } = share ?? own;
   const [confirmation, setConfirmation] = useState<boolean | null>(null);
   const confirmationId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -98,12 +119,12 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     else if (!next || !noahConnectionPreparing(next.state)) { clearFeedback(); if (next?.error) setError(next.error); }
   }
   async function run(action: () => Promise<void>) {
-    if (inFlight.current) return;
-    inFlight.current = true; feedbackPending.current = true;
+    if (inFlight.current || lockRef.current) return;
+    inFlight.current = true; lockRef.current = true; feedbackPending.current = true;
     inline?.onBusy(true);
     setBusy(true); setError(''); setNotice('');
     try { await action(); } catch { clearFeedback(); setError(NOAH_READY_TEXT.offline); } finally {
-      inFlight.current = false;
+      inFlight.current = false; lockRef.current = false;
       setBusy(false);
       inline?.onBusy(false);
     }
@@ -128,7 +149,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     settle(await call(`/api/noah/connect/${current.id}`, { action: 'retry', revision: current.revision }), null);
   });
   function press(useExample = false, confirmed = false) {
-    if (view.disabled || inFlight.current) return;
+    if (view.disabled || inFlight.current || lockRef.current) return;
     if (view.action === 'connect' && onboarding?.formId && !confirmed) {
       setConfirmation(useExample);
       return;
@@ -157,9 +178,11 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 3000);
     return () => clearTimeout(timer);
+    // setNotice は useState の setter（親と分け合う時も同じ物）で、変わらない。知らせの文が変わった時だけ、数え直す。
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [notice]);
   // 別の要求が進めている途中の接続（同時に 2 回押した時など）は、少し待って読み直す。
-  const pendingId = connection && noahConnectionPreparing(connection.state) && !busy ? connection.id : null;
+  const pendingId = !second && connection && noahConnectionPreparing(connection.state) && !busy ? connection.id : null;
   useEffect(() => {
     if (!pendingId) return;
     let stopped = false, tries = 0;
@@ -198,7 +221,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   // 出す物が無い時（詳細の画面で、つながった後）は、区切りの線も出さない。
   if (!main && !notice && !note) return null;
   return <div className={styles.connect} data-noah-inline-connect={inline ? '' : undefined}>
-    {waiting && (inline ? <output>{t('接続しています…')}</output> :
+    {waiting && !second && (inline ? <output>{t('接続しています…')}</output> :
       <div className={styles.connectionOverlay} data-noah-connection-loading="true"><NoahLoading variant="connection" label={t('接続しています…')} /></div>)}
     {main}
     {onboarding && confirmation !== null && <fieldset id={confirmationId} className={overview.confirmation} data-noah-connect-confirmation>
@@ -214,7 +237,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
         }} onKeyDown={(event) => { if (event.key === 'Escape') dismissConfirmation(); }}>{t('接続')}</button>
       </div>
     </fieldset>}
-    {notice && <output className={styles.notice}>{t(notice)}</output>}
-    {note && <p className={styles.reason} role={error ? 'alert' : undefined}>{note}</p>}
+    {notice && (second ? <p className={styles.notice}>{t(notice)}</p> : <output className={styles.notice}>{t(notice)}</output>)}
+    {note && <p className={styles.reason} role={error && !second ? 'alert' : undefined}>{note}</p>}
   </div>;
 }

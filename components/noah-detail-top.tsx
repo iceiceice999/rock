@@ -8,6 +8,7 @@
  * 数は 2 つだけ（つないだ人・コメント）。取れない数は出さない。動きを減らす設定の時は、動かない形で同じ中身を出す（CSS）。
  */
 import { useState, type ReactNode } from 'react';
+import { Plug } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
 import type { NoahDetailDemo, NoahDetailOutcome, NoahDetailTopSample, noahDetailDoing } from '@/lib/noah-detail-top';
 import styles from './noah-detail-top.module.css';
@@ -51,6 +52,19 @@ function Counts({ holders, comments }: { holders: number | null; comments: numbe
     {holders !== null && <span data-noah-count="holders">{t('つないだ人 {count}', { count: number.format(holders) })}</span>}
     {comments !== null && <a href="#noah-detail-feedback" data-noah-count="comments">{t('コメント {count}', { count: number.format(comments) })}</a>}
   </p>;
+}
+
+/**
+ * 詳細の一番下の「つなぐ」（R-noah-detail-08）。一番上の箱と同じ接続のボタン（呼ぶ側の操作）を、そのまま置く。2 つ目の接続の道は作らない。
+ * つながっているかの状態は、呼ぶ側に 1 つ。見出しは、その状態で変わる。
+ */
+export function NoahDetailEnd({ connected, action }: { connected: boolean; action: ReactNode }) {
+  const { t } = useNoahLocale();
+  const title = connected ? t('つながっています') : t('この Agent をつなぎますか');
+  return <section className={styles.end} aria-label={title} data-noah-detail-end={connected ? 'connected' : 'open'}>
+    <h2 className={styles.endTitle}><Plug size={20} strokeWidth={1.8} aria-hidden="true" />{title}</h2>
+    <div className={styles.action}>{action}</div>
+  </section>;
 }
 
 function Who({ name, provider, meta, level = 1 }: { name: string; provider?: string; meta?: ReactNode; level?: 1 | 2 }) {

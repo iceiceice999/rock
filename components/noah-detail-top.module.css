@@ -126,6 +126,13 @@
   .delivery dl > div { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* 詳細の一番下の「つなぐ」（R-noah-detail-08）。一番上の箱と同じ接続のボタンを置く。押す所は 44 px 以上（ボタンの決まりは noah-ready.module.css）。 */
+.end { display: grid; gap: 10px; min-width: 0; margin: 20px 0 8px; padding: 18px; border: 1px solid var(--noah-theme-line, #e5e5e8); border-radius: 18px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #242329); overflow-wrap: anywhere; }
+.end .endTitle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; line-height: 1.4; }
+.endTitle svg { flex: none; color: var(--noah-theme-link, #a14206); }
+.end .action :is(button, a) { min-width: 160px; }
+:global([data-theme="dark"]) .end { background: #121212; border-color: #333; }
+
 /* 狭いカード用（送っていくカード・モデルを選ぶ画面。components/noah-detail-delivery.tsx の compact）。「届く物」と「届く先」を 1 行ずつ。押す所は置かない。 */
 .deliveryCompact { margin-block: 0 8px; padding: 0; border-radius: 0; background: transparent; font-size: .875rem; line-height: 1.5; }
 .deliveryCompact dl > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
