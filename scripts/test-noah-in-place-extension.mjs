@@ -19,6 +19,7 @@ try {
 const manifest = JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8'));
 assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'sidePanel', 'storage']);
 assert.equal(manifest.host_permissions, undefined);
+assert.deepEqual(manifest.externally_connectable, { matches: ['https://avoado.si/*'] });
 assert.equal(manifest.content_scripts, undefined);
 const fixture = await readFile(new URL('../tests/fixtures/noah-in-place/page.html', import.meta.url));
 const server = createServer((_, response) => response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(fixture));
@@ -108,6 +109,25 @@ try {
   await panel.locator('#plan-output h2').waitFor();
   assert.equal(await panel.locator('#plan-output [data-noah-make-answer="wait"]').count(), 1);
   assert.match(await panel.locator('#plan-output').textContent(), /その場で作る判定/u);
+  // 押すまで外へ出ない。押すと、言葉は拡張の中だけに置かれ、開く URL には札の番号だけが載る。
+  assert.deepEqual(external, []);
+  await panel.evaluate(() => { globalThis.noahOpened = []; chrome.tabs.create = async ({ url }) => { globalThis.noahOpened.push(url); return {}; }; });
+  const oneTap = process.env.NOAH_IN_PLACE_ONE_TAP === 'true';
+  await panel.locator('#plan-output button', { hasText: oneTap ? 'この Agent を作る' : /^作る$/u }).click();
+  await panel.waitForFunction(() => globalThis.noahOpened.length === 1);
+  const opened = new URL(await panel.evaluate(() => globalThis.noahOpened[0]));
+  const ticket = (await worker.evaluate(() => chrome.storage.session.get('noah-make-ticket-v1')))['noah-make-ticket-v1'];
+  assert.equal(opened.origin, 'https://avoado.si');
+  assert.doesNotMatch(decodeURIComponent(opened.href), /宇宙船/u);
+  if (oneTap) {
+    assert.equal(opened.searchParams.get('makeTicket'), ticket.token);
+    assert.equal(ticket.words, '宇宙船の操縦をしたい');
+  } else {
+    // 既定の版は、前の「作る」のまま。札を作らず、「送って作ります」とも言わない。
+    assert.equal(opened.href, 'https://avoado.si/noah/engineering?step=create&lang=ja#eve-compose');
+    assert.equal(ticket, undefined);
+    assert.doesNotMatch(await panel.locator('#plan-output').textContent(), /送って作ります/u);
+  }
   await panel.locator('#pain').fill('Instagram の保存済み投稿を一覧にする');
   await panel.locator('#plan').click();
   assert.equal(await panel.locator('#plan-output [data-noah-make-answer]').count(), 0);

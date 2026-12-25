@@ -6,6 +6,8 @@ import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import { noahMakeSearchAnswer } from '@/lib/noah-make-on-miss';
+import { eveMakeHref, eveMakePress } from '@/lib/eve-make-handoff';
+import { useEveOneTap } from './eve-one-tap';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-pins.module.css';
 import unified from './noah-unified.module.css';
@@ -34,6 +36,7 @@ export function noahSearchHandOver(key: string, value: string) {
 
 export function NoahSearchMakeOffer({ words, compact = false }: { words: string; compact?: boolean }) {
   const { t, locale } = useNoahLocale();
+  const { open } = useEveOneTap();
   const answer = noahMakeSearchAnswer(words);
   if (answer?.kind === 'unavailable') return <section className={own.makeOffer} data-noah-make-offer="unavailable">
     <h2 className={own.heading}>{t('できない')}</h2>
@@ -44,11 +47,15 @@ export function NoahSearchMakeOffer({ words, compact = false }: { words: string;
   return <section className={own.makeOffer} data-noah-make-offer="wait">
     <h2 className={own.heading}>{t('作るのに少し待つ')}</h2>
     <p>{t(answer.reason)} {t(answer.timeEstimate)}</p>
-    <p>{t('Eve の相談画面に文を渡します。クラウドへの送信は相談画面で確認できます。')}</p>
-    <Link className={compact ? styles.recovery : unified.primary} href={noahSearchEveHref(locale)} data-noah-search-eve=""
+    {/* 設定 EVE_MAKE_ONE_TAP が開いている時は、押した 1 回が「送って作る」の合図になる。押す前には、言葉をどこへも送らない。 */}
+    <p>{t(open ? 'この言葉を Eve のクラウドへ送って作ります。' : 'Eve の相談画面に文を渡します。クラウドへの送信は相談画面で確認できます。')}</p>
+    {open ? <Link className={compact ? styles.recovery : unified.primary} href={eveMakeHref(noahSearchEveHref(locale))} data-noah-search-eve="" data-noah-make-one-tap=""
+      onClick={() => { eveMakePress(t('「{query}」に合う Agent を作りたいです。', { query: words })); }}>
+      {t('この Agent を作る')}
+    </Link> : <Link className={compact ? styles.recovery : unified.primary} href={noahSearchEveHref(locale)} data-noah-search-eve=""
       onClick={() => noahSearchHandOver(NOAH_WISH_EVE_KEY, t('「{query}」に合う Agent を作りたいです。', { query: words }))}>
       {t(compact ? 'Eve に作ってもらう' : 'この困りごとを Eve に伝えて、Agent を作る')}
-    </Link>
+    </Link>}
   </section>;
 }
 
