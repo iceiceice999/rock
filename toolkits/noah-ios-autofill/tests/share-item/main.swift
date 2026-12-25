@@ -55,11 +55,12 @@ precondition(!queued.mayResend(with: firstKey))
 var unmarked = item
 unmarked.waiting = true
 precondition(!unmarked.mayResend(with: firstKey))
-// 送っている間に鍵が替わった・消えた時は、失敗しても待ちに戻さない。
+// 送っている間に鍵が替わった時は、失敗しても待ちに戻さない。今の鍵が読めない時は、待ちのまま残す。
 let failed = NoahInboxSendResult.waiting("電波")
 precondition(NoahInboxSender.settle(failed, sentWith: firstKey, current: firstKey) == failed)
+guard case .refused = NoahInboxSender.settle(failed, sentWith: firstKey, current: secondKey) else { fatalError("key changed") }
+precondition(NoahInboxSender.settle(failed, sentWith: firstKey, current: nil) == failed)
 for current in [secondKey, nil] {
-    guard case .refused = NoahInboxSender.settle(failed, sentWith: firstKey, current: current) else { fatalError("key changed") }
     precondition(NoahInboxSender.settle(.sent, sentWith: firstKey, current: current) == .sent)
 }
 print("Noah share item: URL, text, image and resend rules passed")

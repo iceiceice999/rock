@@ -86,9 +86,11 @@ enum NoahInboxSender {
         return result
     }
 
-    /// 送れなかった物を自動で送り直すのは、送った鍵が今の鍵と同じ時だけ。
+    /// 送れなかった物は、鍵が別の鍵に替わったと分かった時だけ、待ちから外す。
+    /// 今の鍵が読めない時（画面ロック中など）は、替わったとは分からないので、待ちのまま残す。
+    /// 送り直す前に mayResend が鍵の指紋を比べるので、別の鍵では送られない。
     static func settle(_ result: NoahInboxSendResult, sentWith key: String, current: String?) -> NoahInboxSendResult {
-        guard case .waiting = result, current != key else { return result }
+        guard case .waiting = result, let current, current != key else { return result }
         return .refused("送っている間に鍵が替わりました。自動では送りません。")
     }
 

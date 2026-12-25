@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  noahClipHandoffRead, noahClipHandoffWrite, noahClipImport, noahClipLinkKey, noahClipUnread,
+  noahClipHandoffRead, noahClipHandoffWrite, noahClipImport, noahClipInboxRead, noahClipInboxSync, noahClipLinkKey, noahClipPlan, noahClipUnread, noahClipVisible,
   noahClipChapters, noahClipEmbedUrl, noahClipMenu, noahClipParse, noahClipSeconds, noahClipShelfGuess, noahClipStore, noahClipTime,
 } from '../lib/noah-clip-menu.ts';
+import { noahClipKind, noahClipRecipe, noahClipShopping } from '../lib/noah-clip-kinds.ts';
+import { createNoahInboxApi } from '../lib/noah-inbox-api.ts';
+import { noahInboxKey, noahInboxKeyHash } from '../lib/noah-inbox.ts';
 import { NOAH_CLIP_FINDS_PER_DAY, noahClipFindCandidates } from '../lib/noah-clip-finds.ts';
 import { NOAH_INBOX_MESSAGES } from '../lib/noah-i18n-inbox.ts';
 
@@ -130,7 +133,7 @@ void test('読めないリンクは中身を未確認とし、種目も題も作
   assert.equal(added.length, 1);
   assert.equal(noahClipUnread(added[0]), true);
   assert.equal(noahClipUnread(clip('x')), false);
-  assert.equal(added[0].shelf, 'そのほか');
+  assert.equal(added[0].shelf, 'あとで見る');
   assert.equal(added[0].title, 'www.instagram.com');
   assert.equal('note' in added[0], false);
   assert.equal(NOAH_INBOX_MESSAGES['中身は未確認'].length, 5);
@@ -171,4 +174,138 @@ void test('探してきた候補は、理由と元のリンクを持ち、1 日�
   for (const used of [20, 21, -1, Number.NaN]) assert.equal(noahClipFindCandidates([find(1)], options(used)).candidates.length, 0);
   assert.equal(noahClipFindCandidates([find(1), find(1)], options(0)).duplicates, 1);
   assert.equal(noahClipFindCandidates([find(1, { reason: ' ' }), find(2, { url: 'javascript:alert(1)' })], options(0)).rejected, 2);
+});
+
+const row = (id, url, title = '', note = '', more = {}) => ({ id, url, title, note, imageText: '', source: 'share', state: 'new', ...more });
+const sync = (library, rows, options = {}) => noahClipInboxSync(library, rows, { owner: 'a', day, ...options });
+
+void test('種類は決まった言葉で分け、使った言葉を返す。強く当たらない時と決められない時は「あとで見る」', () => {
+  assert.deepEqual(noahClipKind({ title: '朝のスクワット' }), { kind: '運動', words: ['スクワット'] });
+  assert.equal(noahClipKind({ title: '筋トレ飯のレシピ', note: '材料: 鶏むね肉 大さじ1' }).kind, '料理');
+  assert.equal(noahClipKind({ title: '京都のカフェ' }).kind, '場所');
+  assert.equal(noahClipKind({ title: '保存', imageText: '箱根の温泉' }).kind, '場所');
+  assert.equal(noahClipKind({ title: '料理入門' }).kind, '料理');
+  for (const title of ['', '東京の夜', '棚の作り方', 'プランクトン', 'ストレッチデニム', 'ヨガと旅行', 'チャレンジのガイダンス', '血の巡り']) {
+    assert.deepEqual(noahClipKind({ title }), { kind: 'あとで見る', words: [] }, title);
+  }
+});
+
+void test('共有した後、何も押さなくても、次に開いた時に今日の分へ入る', async () => {
+  const key = noahInboxKey(), hash = await noahInboxKeyHash(key), items = [];
+  const store = {
+    async available() { return true; },
+    async list(owner) { return { items: items.filter((item) => item.ownerId === owner), nextCursor: null }; },
+    async consumeKey(value) { return value === hash ? { ownerId: 'owner-a', keyHash: hash } : null; },
+    async create(ownerId, input) { const item = { ...input, ownerId, createdAt: 1, revision: 1 }; items.unshift(item); return item; },
+  };
+  const api = createNoahInboxApi({ store, authenticate: async () => 'owner-a' });
+  const shared = await api.shortcut(new Request('https://avoado.si/api/noah/inbox/shortcut', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://www.instagram.com/reel/abc/', title: '10分の筋トレ' }) }));
+  assert.equal(shared.status, 200);
+  const read = await noahClipInboxRead(async (path) => api.handle(new Request('https://avoado.si' + path)));
+  assert.equal(read.status, 'ok');
+  // 前からある動画が多くても、その日に入った物は先に出る。
+  const library = { ...empty(), clips: Array.from({ length: 20 }, (_, n) => clip(String(n))) };
+  const result = noahClipInboxSync(library, read.rows, { owner: read.owner, day });
+  const menu = noahClipMenu(result.library.clips, { minutes: 5, day, shelf: '運動' });
+  assert.equal(menu.steps[0].url, 'https://www.instagram.com/reel/abc/');
+  assert.equal(noahClipUnread(menu.steps[0]), true);
+  assert.deepEqual(noahClipStore.read(noahClipStore.write(result.library, day), day), result.library);
+});
+
+void test('料理 3 件から、作る順と買う物の一覧ができ、元のリンクが全部残る', () => {
+  const rows = [
+    row('3', 'https://www.instagram.com/p/c/', '自炊の記録'),
+    row('2', 'https://example.com/b', 'カレーのレシピ', '材料：玉ねぎ 2個、カレー粉 大さじ1 作り方：1. 炒める 2. 煮る'),
+    row('1', 'https://example.com/a', '肉じゃがの作り方', '材料（2人分）\n・牛肉 200g\n・玉ねぎ 1個\n\n調味料\n・しょうゆ 大さじ2\n作り方\n1. 切る\n2. 煮る\n#料理'),
+  ];
+  const { library } = sync(empty(), rows);
+  const plan = noahClipPlan(library.clips, { day, shelf: '料理' });
+  assert.deepEqual(plan.clips.map((item) => item.url), ['https://example.com/a', 'https://example.com/b', 'https://www.instagram.com/p/c/']);
+  assert.deepEqual(plan.clips.map((item) => noahClipRecipe(item).steps), [['切る', '煮る'], ['炒める', '煮る'], []]);
+  const shopping = noahClipShopping(plan.clips);
+  assert.deepEqual(shopping.map((item) => item.name), ['牛肉', '玉ねぎ', 'しょうゆ', 'カレー粉']);
+  assert.deepEqual(shopping[1].uses.map((use) => use.amount), ['1個', '2個']);
+  assert.equal(noahClipRecipe(plan.clips[2]).from, 'none');
+});
+
+void test('材料が分からない料理は、買う物を作らない。題に名前が出た物だけは、一部として出す', () => {
+  for (const note of ['', '材料は3つだけ！', '材料: プロフィールから', '材料費が安い', '卵なしで作れる', '材料 3つだけで簡単', '作り方はコメントに']) {
+    assert.deepEqual(noahClipRecipe({ title: '絶品レシピ', note }), { from: 'none', ingredients: [], steps: [] }, note);
+  }
+  assert.deepEqual(noahClipRecipe({ title: '鶏むね肉とブロッコリーの作り置き' }), { from: 'named', ingredients: [{ name: '鶏むね肉', amount: '' }, { name: 'ブロッコリー', amount: '' }], steps: [] });
+  assert.deepEqual(noahClipRecipe({ title: '', note: '材料: 鶏もも肉 300g 玉ねぎ1個 塩・こしょう 各少々\n今日もがんばった\n調理時間 30分' }).ingredients,
+    [{ name: '鶏もも肉', amount: '300g' }, { name: '玉ねぎ', amount: '1個' }, { name: '塩', amount: '' }, { name: 'こしょう', amount: '各少々' }]);
+});
+
+void test('場所は同じ地名を続けて回る順にし、分からない物は「あとで見る」に出す', () => {
+  const { library } = sync(empty(), [
+    row('4', 'https://example.com/4'), row('3', 'https://example.com/3', '京都の美術館'), row('2', 'https://example.com/2', '箱根の温泉'), row('1', 'https://example.com/1', '京都のカフェ'),
+  ]);
+  assert.deepEqual(noahClipPlan(library.clips, { day, shelf: '場所' }).clips.map((item) => item.title), ['京都のカフェ', '京都の美術館', '箱根の温泉']);
+  assert.deepEqual(noahClipPlan(library.clips, { day, shelf: 'あとで見る' }).clips.map((item) => item.url), ['https://example.com/4']);
+  const many = sync(empty(), Array.from({ length: 5 }, (_, n) => row('n' + n, 'https://example.com/n' + n)));
+  assert.equal(noahClipPlan(many.library.clips, { day, shelf: 'あとで見る' }).clips.length, 5);
+  assert.equal(noahClipPlan(many.library.clips, { day: '2026-12-12', shelf: 'あとで見る' }).clips.length, 3);
+});
+
+void test('開くたびに読んでも増えず、本人が外した物は戻らない。共有し直した物は入る', () => {
+  const rows = [row('2', 'https://www.instagram.com/p/abc/?igsh=1', 'ヨガ'), row('1', 'https://instagram.com/p/abc', '', '朝')];
+  const first = sync(empty(), rows);
+  assert.equal(first.added.length, 1);
+  assert.equal(first.added[0].note, '朝');
+  assert.deepEqual(sync(first.library, rows), { ...first, added: [] });
+  const removed = { ...first.library, clips: [] };
+  assert.equal(sync(removed, rows).library.clips.length, 0);
+  assert.equal(sync(removed, [row('3', 'https://instagram.com/p/abc', 'ヨガ'), ...rows]).added.length, 1);
+  // 後から受け取り箱でメモを書くと、写して分け直す。本人が選んだ棚は変えない。
+  const plain = sync(empty(), [row('1', 'https://example.com/a')]).library;
+  const noted = [row('1', 'https://example.com/a', '', 'レシピ')];
+  assert.equal(sync(plain, noted).library.clips[0].shelf, '料理');
+  const chosen = { ...plain, clips: plain.clips.map((item) => ({ ...item, shelf: '学ぶ' })) };
+  assert.equal(sync(chosen, noted).library.clips[0].shelf, '学ぶ');
+});
+
+void test('済んだ物・探してきた候補・リンクの無い物は自動で入れず、別の持ち主の物は残さない', () => {
+  const rows = [
+    row('1', 'https://example.com/1', '', '', { state: 'done' }), row('2', 'https://example.com/2', '', '', { source: 'sns:find:web' }),
+    row('3', '', '写真だけ'), row('4', 'https://example.com/4', 'ヨガ', '秘密のメモ'),
+  ];
+  const mine = sync({ ...empty(), clips: [clip('own')] }, rows);
+  assert.equal(mine.unlinked, 1);
+  assert.deepEqual(mine.added.map((item) => item.url), ['https://example.com/4']);
+  assert.deepEqual(noahClipVisible(mine.library.clips, false).map((item) => item.id), ['own']);
+  const other = sync(mine.library, [], { owner: 'b' });
+  assert.deepEqual(other.library.clips.map((item) => item.id), ['own']);
+  assert.equal(JSON.stringify(other.library).includes('秘密'), false);
+  assert.equal(sync(other.library, rows).added.length, 1);
+});
+
+void test('受け取り箱は全部の頁を読み、途中で失敗・持ち主が変わった時は使わない', async () => {
+  const pages = (list) => async (path) => list[path.includes('cursor') ? 1 : 0]();
+  const page = (id, nextCursor, ownerScope = 'a') => () => Response.json({ items: [row(id, 'https://example.com/' + id)], nextCursor, ownerScope });
+  assert.deepEqual((await noahClipInboxRead(pages([page('1', 'c'), page('2', null)]))).rows.map((item) => item.id), ['1', '2']);
+  assert.equal((await noahClipInboxRead(pages([page('1', 'c'), page('2', null, 'b')]))).status, 'failed');
+  assert.equal((await noahClipInboxRead(pages([page('1', 'c'), () => new Response('', { status: 503 })]))).status, 'failed');
+  assert.equal((await noahClipInboxRead(async () => Response.json({}, { status: 401 }))).status, 'signin');
+  assert.equal((await noahClipInboxRead(async () => { throw new Error('offline'); })).status, 'failed');
+});
+
+void test('入った日の次の日は、同じ物から始めない。空きが足りない時は新しい物から入れる', () => {
+  const library = sync({ ...empty(), clips: Array.from({ length: 4 }, (_, n) => clip(String(n))) }, [row('1', 'https://example.com/a', 'ヨガ')]).library;
+  const first = (on) => noahClipMenu(library.clips, { minutes: 15, day: on, shelf: '運動' }).steps[0].clipId;
+  const starts = [day, '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15'].map(first);
+  assert.equal(starts[0], library.clips[4].id);
+  for (let index = 1; index < starts.length; index += 1) assert.notEqual(starts[index], starts[index - 1]);
+  const full = sync({ ...empty(), clips: Array.from({ length: 199 }, (_, n) => clip(String(n))) }, [row('new', 'https://example.com/new'), row('old', 'https://example.com/old')]);
+  assert.deepEqual(full.added.map((item) => item.url), ['https://example.com/new']);
+  assert.equal(full.full, 1);
+});
+
+void test('前の版の棚「そのほか」は「あとで見る」へ移り、本人の棚と動画は減らない', () => {
+  const names = Array.from({ length: 8 }, (_, n) => '棚' + n);
+  const raw = JSON.stringify({ version: 1, minutes: 15, shelves: ['運動', '料理', '学ぶ', 'そのほか', ...names], clips: [clip('a', 'そのほか'), clip('b', '棚7')], done: [{ day, shelf: 'そのほか' }] });
+  const stored = noahClipStore.read(raw, day);
+  assert.deepEqual(stored.clips.map((item) => item.shelf), ['あとで見る', '棚7']);
+  assert.deepEqual(stored.done, [{ day, shelf: 'あとで見る' }]);
+  assert.equal(stored.shelves.includes('そのほか'), false);
 });
