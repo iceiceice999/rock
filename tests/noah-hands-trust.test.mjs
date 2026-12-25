@@ -19,8 +19,8 @@ const signup = (destination, level) => reply(handLine('registration.start', { de
 
 /** 手の土台 + 本物の任せ方。levels は本人が選んだ段。between は、任せ方が答えた後・手の記録を取る前に挟む事。 */
 async function world(t, levels = {}, { between, agree, wake } = {}) {
-  let trust;
-  const f = handsFixture(t, { trust: async (input) => { const answer = await trust(input); await between?.(f, answer); return answer; } });
+  const box = /** @type {{ trust?: any }} */ ({});
+  const f = handsFixture(t, { trust: async (input) => { const answer = await box.trust(input); await between?.(f, answer); return answer; } });
   for (const name of ['0090_noah_trust.sql', '0103_noah_trust_notify.sql']) f.sql.exec(readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8'));
   const pushes = [];
   const service = createNoahTrustService({
@@ -28,7 +28,7 @@ async function world(t, levels = {}, { between, agree, wake } = {}) {
     notify: async (_owner, source) => { pushes.push(source); },
     approved: async (owner, row) => { wake?.(row); const event = handApprovedEvent(owner, row, f.time()); if (event) await f.engine.enqueue(event); },
   });
-  trust = createHandTrust(service);
+  box.trust = createHandTrust(service);
   const post = async (body) => {
     const r = await service.handle(new Request(`${ORIGIN}/api/noah/trust`, { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(OWNER) }, body: JSON.stringify(body) }));
     assert.equal(r.status, 200);
@@ -64,7 +64,7 @@ void test('たずねる: 許可の前の実行 0。許可すると Agent が 1 �
   assert.equal(w.pushes.length, 1);
   const [row] = w.waiting(), before = f.rt.starts.length;
   await w.answer(row);
-  assert.deepEqual(f.rows('noah_standing_events', "event_key LIKE 'trust:%'").map((e) => [e.agent_id, e.event_key]), [[AGENT, `trust:${row.id}`]]);
+  assert.deepEqual(f.rows('noah_standing_events', "event_key LIKE 'trust:%'").map((e) => [e.agent_id, e.event_key]), [[AGENT, `trust:${String(row.id)}`]]);
   await f.engine.tick();
   assert.equal(f.rt.starts.length, before + 1);
   assert.ok(f.context().wokenBy.some((e) => e.text?.includes('本人が許可しました')));
@@ -92,7 +92,7 @@ void test('たずねる: 応募の額を変えたら、前の許可では進ま�
   await f.round(send('coconala_62'));
   const row = w.waiting().at(-1);
   await w.answer(row, 'deny');
-  assert.equal(f.count('noah_standing_events', 'event_key = ?', `trust:${row.id}`), 0);
+  assert.equal(f.count('noah_standing_events', 'event_key = ?', `trust:${String(row.id)}`), 0);
   await f.round(send('coconala_62'));
   assert.equal(f.calls.length, 1);
   assert.deepEqual(w.reasons().at(-1), ['skipped', 'trust_denied']);
@@ -193,8 +193,8 @@ void test('組み立て: NOAH_TRUST が閉じている時は、手に任せ方�
       ['./noah-trust-server', { noahTrustService: () => service }],
     ]);
     const deps = { has: () => true, get: (name) => real.get(name) ?? stub };
-    const module = await loadRouteFixture(new URL('../lib/noah-hands-server.ts', import.meta.url), deps);
-    module.noahHandsRunner({});
+    const loaded = loadRouteFixture(new URL('../lib/noah-hands-server.ts', import.meta.url), deps);
+    loaded.noahHandsRunner({});
     return given;
   };
   assert.ok(!('trust' in await build(closedNoahTrust())));
@@ -248,7 +248,7 @@ void test('起こす合図が失敗しても、次の tick が入れ直す。何
   assert.deepEqual(woken(), []);
   down = false;
   await w.service.tick(); await w.service.tick();
-  assert.deepEqual(woken(), [`trust:${row.id}`]);
+  assert.deepEqual(woken(), [`trust:${String(row.id)}`]);
   await f.round(reply(READ));
   assert.equal(f.calls.length, 1);
   f.sql.exec("DELETE FROM noah_standing_events WHERE event_key LIKE 'trust:%'");

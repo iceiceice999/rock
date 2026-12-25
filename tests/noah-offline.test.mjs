@@ -150,6 +150,6 @@ void test('いま鳴った任せ方の記録がある時だけ、押した先が
     assert.equal(shown.body, '確認できる更新があります。Noahを開いて確認してください。', '種類も送り先も、ロック画面に出さない');
     handlers.get('notificationclick')({ waitUntil, notification: { close() {}, data: shown.data } });
     await waiting;
-    assert.equal(opened, 'https://avoado.si' + path, JSON.stringify(reply));
+    assert.equal(opened, 'https://avoado.si' + /** @type {string} */ (path), JSON.stringify(reply));
   }
 });

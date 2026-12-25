@@ -471,24 +471,24 @@ void test('合格 7: 本物の知らせにつなぎ、503・429・閉・端末 0
     ['閉', { enabled: false }, 201, (p) => p.open()],
     ['端末 0 台', { device: false }, 201, (p) => p.addDevice()],
   ]) {
-    let w;
-    const p = await realPush(t, { ...options, now: () => w?.at() ?? NOW });
-    w = world(t, { notify: (owner, source) => noahTrustNotifier(p.push)(owner, source) });
+    const box = /** @type {{ w?: any }} */ ({});
+    const p = await realPush(t, { .../** @type {object} */ (options), now: () => box.w?.at() ?? NOW });
+    const w = box.w = world(t, { notify: (owner, source) => noahTrustNotifier(p.push)(owner, source) });
     p.status = broken;
     // 段を軽くした知らせ（必ず 1 回）と、「知らせる」の行。
     assert.equal((await w.post({ action: 'set', category: 'identity', level: 'trust', revision: 0 })).status, 200);
     await w.service.request(OWNER, w.ask({ actionKey: 'real:1' }));
     for (let i = 0; i < 12; i += 1) { w.tick(11 * 60_000); await w.service.tick(); }
     assert.equal(p.delivered, 0, name);
-    assert.ok(w.rows('noah_trust_requests').every((r) => r.notified_at === null), `${name}: 印を付けない`);
+    assert.ok(w.rows('noah_trust_requests').every((r) => r.notified_at === null), `${/** @type {string} */ (name)}: 印を付けない`);
     await fix(p);
     for (let i = 0; i < 3; i += 1) { w.tick(11 * 60_000); await w.service.tick(); }
-    assert.equal(p.delivered, 2, `${name}: 1 つの行に 1 回ずつ`);
+    assert.equal(p.delivered, 2, `${/** @type {string} */ (name)}: 1 つの行に 1 回ずつ`);
     assert.ok(w.rows('noah_trust_requests').every((r) => r.notified_at !== null), name);
   }
-  let w;
-  const p = await realPush(t, { now: () => w?.at() ?? NOW });
-  w = world(t, { notify: noahTrustNotifier(p.push) });
+  const box = /** @type {{ w?: any }} */ ({});
+  const p = await realPush(t, { now: () => box.w?.at() ?? NOW });
+  const w = box.w = world(t, { notify: noahTrustNotifier(p.push) });
   p.status = 'timeout';
   await w.service.request(OWNER, w.ask({ actionKey: 'real:2' }));
   p.status = 201; w.tick(HOUR); await w.service.tick();
@@ -496,9 +496,9 @@ void test('合格 7: 本物の知らせにつなぎ、503・429・閉・端末 0
 });
 
 void test('まとめ: 本物の知らせが 503 の間は印を付けず、直ったら 1 回だけ届く', async (t) => {
-  let w;
-  const p = await realPush(t, { now: () => w?.at() ?? NOW });
-  w = world(t, { notify: noahTrustNotifier(p.push) });
+  const box = /** @type {{ w?: any }} */ ({});
+  const p = await realPush(t, { now: () => box.w?.at() ?? NOW });
+  const w = box.w = world(t, { notify: noahTrustNotifier(p.push) });
   for (let i = 0; i < 21; i += 1) await w.service.request(OWNER, w.ask({ actionKey: `d:${i}` }));
   assert.equal(p.delivered, 20);
   w.tick(DAY); p.status = 503;
@@ -536,9 +536,9 @@ void test('待ちの間に段を軽くしたら、request は待ちを閉じて�
 });
 
 void test('組み立て（lib/noah-trust-server.ts）: 本物の知らせ・手の合図・任せる範囲につながる。閉じている時は D1 に触らない', async (t) => {
-  let w;
+  const box = /** @type {{ w?: any }} */ ({});
   const p = await realPush(t, { now: Date.now }), events = [];
-  w = world(t);
+  const w = box.w = world(t);
   const env = { NOAH_TRUST: 'on', DB: d1(w.sql).db };
   const load = () => loadRouteFixture(new URL('../lib/noah-trust-server.ts', import.meta.url), new Map([
     ['cloudflare:workers', { env }],
