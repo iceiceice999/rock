@@ -259,9 +259,11 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
 }
 
 const examples = ['会議メモから担当者別のタスクを作りたい', '毎朝ニュースを集めて短くまとめたい', '原稿の出典を整理して、記事の無料版を作りたい'];
-export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false, buildHome = false, starter, onExistingAgent }: {
+export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false, buildHome = false, starter, onExistingAgent, children }: {
   stage?: NoahEngineeringStep; draftLocale?: NoahLocale; emptyDraft?: boolean; buildHome?: boolean; starter?: EngineeringStarter;
   onExistingAgent?: (input: string, file?: File) => void;
+  /** 下の 1 行に、「履歴と設定」と並べて出すリンク。 */
+  children?: React.ReactNode;
 }) {
   const { locale, t } = useNoahLocale();
   // 会話ごとに履歴の1段を持たせる（spec-128）。戻ると前の会話、さらに戻るとEveの前の画面へ戻る。
@@ -1216,7 +1218,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     </ul>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     {!coaching && !!chat?.assist && roleTable}
-    <div className={styles.buildUtilities}>{utilities}{!latest && reactions}
+    <div className={styles.buildUtilities}>{utilities}{children}{!latest && reactions}
     <details className={styles.privacy}><summary>{t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>
       <p>{t('会話履歴はこのブラウザーのIndexedDBに保存します。ブラウザーのデータを消すと失われるため、書き出して保管できます。別の端末には同期しません。')}</p>

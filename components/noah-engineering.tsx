@@ -99,13 +99,19 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
   useEffect(() => {
     if (existingAgent) document.getElementById('eve-existing-title')?.focus();
   }, [existingAgent]);
+  /** Eve の画面では、下の 1 行（履歴と設定）の中に並べる。管理の画面には Eve が無いので、右の列に出す。 */
+  const resources = <nav className={styles.resources} aria-label="Eve">
+    <a href={links.catalog}><BookOpen size={17} aria-hidden="true" />{t('組み合わせ例')}</a>
+    <a href={links.device}><Monitor size={17} aria-hidden="true" />{t('自分の端末でEveに相談する')}</a>
+    <a href="/noah/engineering/table">負の周期表</a>
+  </nav>;
   return <div className={`${styles.page} ${columns.container}`}>
     {!management && step && <header className={styles.heading}>
       <h1>Eve</h1>
     </header>}
     <div className={columns.columns} data-engineering-columns data-single={!management ? '' : undefined}>
       <div className={columns.primary} data-engineering-primary>
-        {!management && <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} buildHome={!step && !existingAgent} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting} />}
+        {!management && <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} buildHome={!step && !existingAgent} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting}>{resources}</NoahEngineeringEve>}
         {existingAgent && <section id="eve-existing-agent" aria-labelledby="eve-existing-title" className={styles.work}>
           <h2 id="eve-existing-title" tabIndex={-1}>{t('既存Agentを整えて掲載する')}</h2>
           <p>{t('原本を保存 → 検査・リファクタ → 差分を確認 → 掲載申請')}</p>
@@ -125,14 +131,10 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
           {step === 'publish' && !manageListings && <a className={styles.textLink} href={noahEngineeringHref('publish', null, { management, manage: 'listings' }) + '#engineering-work'}>{t('掲載・公開を管理')} <ArrowRight size={16} /></a>}
         </section>}
       </div>
-      <div className={columns.secondary} data-engineering-secondary>
-        {management && <NoahEngineeringActions agent={agent} step={step} management />}
-          <nav className={styles.resources} aria-label="Eve">
-            <a href={links.catalog}><BookOpen size={17} aria-hidden="true" />{t('組み合わせ例')}</a>
-            <a href={links.device}><Monitor size={17} aria-hidden="true" />{t('自分の端末でEveに相談する')}</a>
-            <a href="/noah/engineering/table">負の周期表</a>
-          </nav>
-      </div>
+      {management && <div className={columns.secondary} data-engineering-secondary>
+        <NoahEngineeringActions agent={agent} step={step} management />
+        {resources}
+      </div>}
     </div>
     {!management && step && <section className={styles.contestInvitation} aria-labelledby="eve-contest-title">
       <h2 id="eve-contest-title">{t('コンテストに参加しませんか？')}</h2>

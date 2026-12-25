@@ -173,6 +173,10 @@
 .utilities > a, .actions a, .quick a, .plan dd a, .plan li a { display:inline-flex; align-items:center; min-height:44px; overflow-wrap:anywhere; color:var(--noah-theme-link,#a44208); }
 .buildUtilities { display:flex; justify-content:center; gap:6px 16px; flex-wrap:wrap; }
 .buildUtilities > details[open] { width:100%; }
+/* 渡されたリンクも、「履歴と設定」と同じ並び・同じ文字で見せる。 */
+.buildUtilities > nav { display:contents; }
+.buildUtilities > nav a { color:inherit; font-size:.92rem; font-weight:600; text-decoration:none; }
+.buildUtilities > nav a:hover { text-decoration:underline; }
 .plan { --edge:var(--noah-theme-line,#ddd); background:var(--noah-theme-bg,transparent); scroll-margin-top:100px; }
 .plan h3 { scroll-margin-block-start:100px; letter-spacing:-.025em; }
 .plan h3 + p { margin:4px 0 14px; }

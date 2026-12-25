@@ -5,6 +5,8 @@ import { createEveChatRequest } from './fixtures/noah/era.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 import * as navigation from '../lib/eve-engineering-navigation.ts';
+import * as existing from '../lib/eve-existing-agent.ts';
+import * as engineering from '../lib/noah-engineering.ts';
 import { noahEngineeringSteps } from '../lib/noah-engineering.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
@@ -346,4 +348,24 @@ void test('while the composer is replaced by the send confirmation, the plus men
   await s.send('会議メモを整理したい');
   assert.equal(s.page.find('button', '確認して送信').length, 1);
   for (const name of ['新しい相談', '会話を書き出す', '設計を読み込む']) assert.equal(s.page.find('button', name).length, 1, name);
+});
+
+// eve-create-screen.md の 7 章 W-3 の ⑤。「履歴」と「設定」は、1 つの見出し「履歴と設定」が受け持つ。
+void test('history, settings, combination examples and the device link share the one row below the composer', () => {
+  for (const step of [null, 'create', 'publish']) {
+    const base = createEveChatRequest();
+    const page = screen({ ...base, modules: { ...base.modules,
+      '@/lib/eve-existing-agent': existing, '@/lib/noah-engineering': engineering, '@/lib/eve-engineering-navigation': navigation,
+      './noah-agent-upload-form': { default: () => null }, './noah-agent-detail': { default: () => null }, './noah-publisher': { default: () => null },
+    }, fetch: () => ({ status: 401 }) }).mount('components/noah-engineering.tsx', { step, agent: null });
+    const rows = page.nodes().filter((node) => node.props?.className === 'buildUtilities');
+    assert.equal(rows.length, 1);
+    const within = (node) => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(within) : [node, ...within(node.props?.children)];
+    const row = within(rows[0]), named = (type, name) => row.filter((node) => node.type === type && page.text(node).trim() === name);
+    const links = navigation.eveEngineeringNavigation(step, 'ja');
+    assert.equal(named('summary', '履歴と設定').length, 1);
+    assert.deepEqual(named('a', '組み合わせ例').map((node) => node.props.href), [links.catalog]);
+    assert.deepEqual(named('a', '自分の端末でEveに相談する').map((node) => node.props.href), [links.device]);
+    for (const name of ['組み合わせ例', '自分の端末でEveに相談する', '負の周期表']) assert.equal(page.find('a', name).length, 1, `${name} は 1 か所だけ`);
+  }
 });
