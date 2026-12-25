@@ -2,7 +2,7 @@
 // 画面を閉じても、次に開いた時に、同じ番号で続きから進めるための、この端末だけの記録。言葉は入れない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVE_MAKE_BACK_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_CLOSE_MS, EVE_MAKE_FIRST_STEP_MS, EVE_MAKE_LONG_MS, EVE_MAKE_RUN_KEY, eveMakeRunBack, eveMakeRunClear, eveMakeRunClosed, eveMakeRunLong, eveMakeRunOf, eveMakeRunParse, eveMakeRunPut, eveMakeRunRead } from '../lib/eve-make-run.ts';
+import { EVE_MAKE_BACK_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_CLOSE_MS, EVE_MAKE_FIRST_STEP_MS, EVE_MAKE_LONG_MS, EVE_MAKE_RUN_KEY, eveMakeRunBack, eveMakeRunClear, eveMakeRunClosed, eveMakeRunDrop, eveMakeRunLong, eveMakeRunOf, eveMakeRunParse, eveMakeRunPut, eveMakeRunRead } from '../lib/eve-make-run.ts';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, now = Date.UTC(2026, 11, 25, 3);
 const base = { v: 1, owner: 'scope-a', chat: id(1), startedAt: now, done: 3, state: 'running', remakes: 0, designId: id(2), agentId: id(3), jobId: id(4), needs: [{ kind: 'include', word: '期限' }, { kind: 'maxLines', count: 10 }] };
@@ -22,6 +22,13 @@ void test('控えは、番号・段・合格条件だけ。知らない欄（言
   assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), ['agentId', 'chat', 'designId', 'done', 'jobId', 'needs', 'owner', 'remakes', 'startedAt', 'state', 'v']);
   assert.deepEqual(eveMakeRunRead(store), base);
   eveMakeRunClear(store); assert.equal(eveMakeRunRead(store), null);
+});
+
+void test('会話の番の控えを消す時は、その会話の番の物だけを消す', () => {
+  const store = device(); eveMakeRunPut(store, base);
+  eveMakeRunDrop(store, id(9)); assert.deepEqual(eveMakeRunRead(store), base, '別の会話の番の控えは残る');
+  eveMakeRunDrop(store, base.chat); assert.equal(eveMakeRunRead(store), null);
+  eveMakeRunDrop(store, base.chat); eveMakeRunDrop(null, base.chat);
 });
 
 void test('形の違う控え・置き場が無い時は、控えが無い時と同じ', () => {

@@ -21,11 +21,12 @@ async function readPush(owner: string, signal: AbortSignal) {
  * 作っている間の進み方の印（W-eve-search-to-build-2・10）。Eve の画面の印は、この 1 組だけ。名前は「聞く・確かめ方・部品・作って試す」。
  * 印は、本当に終わった工程だけに付ける。押せる物は、止まった時の 1 つだけ。
  */
-export default function EveOneTapProgress({ view, since = 0, owner, refusal, disabled, onNext }: { view: EveOneTapView; since?: number; owner?: string; refusal: NoahNeuronRefusal | null; disabled: boolean; onNext: () => void }) {
+export default function EveOneTapProgress({ view, since = 0, kept, owner, refusal, disabled, onNext }: { view: EveOneTapView; since?: number; kept?: boolean; owner?: string; refusal: NoahNeuronRefusal | null; disabled: boolean; onNext: () => void }) {
   const { t } = useNoahLocale();
   const { done, state, next } = view;
   const lit = eveOneTapMarks(done);
   // 作っている時間が 10 分（候補）を超えたら、閉じてよいかどうかを、本当の事だけで出す（W-eve-search-to-build-9）。
+  // kept は、端末の控えがこの番の物か。違う時は、「次に開くと続きから」と言わない。
   // since は、押した時刻に、本人を待った時間（Eve の質問に答えるまで など）を足した物。待った後は since が変わり、数え直しになる。
   const [longFor, setLongFor] = useState(0), [push, setPush] = useState<string | null>(null);
   const long = !!since && longFor === since && state === 'running' && done < 4;
@@ -48,7 +49,7 @@ export default function EveOneTapProgress({ view, since = 0, owner, refusal, dis
     </li>)}</ol>
     {state === 'running' && <p>{t(done >= 4 ? '試験に通りました。できた Agent を開いています。'
       : view.remakes ? '合格条件に届かなかったので、設計を直して作り直しています。' : 'このまま待つだけです。ほかに押す物はありません。')}</p>}
-    {long && <p data-eve-one-tap-long="">{t(eveMakeLongNote(view, !!owner && push === owner))}</p>}
+    {long && <p data-eve-one-tap-long="">{t(eveMakeLongNote(view, !!owner && push === owner, kept))}</p>}
     {state === 'other' && <p>{t('ほかの画面で作っています。この画面では、押す物はありません。')}</p>}
     {state === 'ended' && <p>{t('ほかの画面で、この番は終わりました。自分用 Agent の一覧で確かめられます。')}</p>}
     {state === 'ask' && <p>{t('Eve の質問に答えて送ると、続きから自動で作ります。')}</p>}
