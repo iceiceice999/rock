@@ -14,7 +14,7 @@ export const OTHER = 'bunshin-test-asker';
 export const NOW = Date.UTC(2026, 11, 24, 3);
 export const DAY = 86_400_000;
 
-export function bunshinWorld(t, { open = true, replies = [], model = true } = {}) {
+export function bunshinWorld(t, { open = true, replies = [], model = true, answerOpen = false, operators = [] } = {}) {
   const sql = new DatabaseSync(':memory:');
   sql.exec(ddl);
   sql.exec(ddl);
@@ -24,14 +24,14 @@ export function bunshinWorld(t, { open = true, replies = [], model = true } = {}
   const prompts = [], notices = [];
   let time = NOW, next = 0, active = OWNER, authCalls = 0, code = 0;
   const service = createNoahBunshinService({
-    open,
+    open, answerOpen,
     authenticate: async () => { authCalls++; return active; },
     store: createNoahBunshinStore({ db }),
     cipher,
     uuid: () => '00000000-0000-4000-8000-' + String(++next).padStart(12, '0'),
     code: () => (++code).toString(16).padStart(32, '0'),
     now: () => time,
-    isOperator: async () => false,
+    isOperator: async (owner) => operators.includes(owner),
     generate: model ? async (prompt) => {
       prompts.push(prompt);
       const reply = replies.shift();

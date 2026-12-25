@@ -199,3 +199,30 @@ export function bunshinRate(rows: { outcome: 'hit' | 'miss' }[]) {
   const hits = recent.filter((row) => row.outcome === 'hit').length;
   return { samples: recent.length, hits, rate: recent.length ? Math.floor(100 * hits / recent.length) : null };
 }
+
+export type BunshinGateTopic = 'work' | 'plan' | 'publish';
+export const bunshinGateTopics = ['work', 'plan', 'publish'] as const;
+
+export function bunshinDecidedOpen(input: { setting: boolean; owner: boolean; gate: boolean }) {
+  return input.setting && input.owner && input.gate;
+}
+
+export function bunshinCanOpen(rate: { samples: number; hits: number; rate: number | null }, minRate: number, needed: number) {
+  return rate.samples >= needed && rate.rate !== null && rate.rate >= minRate;
+}
+
+export function bunshinAutoClose(lastTen: ('hit' | 'miss')[]) {
+  return lastTen.slice(0, NOAH_BUNSHIN_LIMITS.autoCloseWindow).filter((outcome) => outcome === 'miss').length >= NOAH_BUNSHIN_LIMITS.autoCloseMisses;
+}
+
+export const bunshinAskText: Record<BunshinReason, string> = {
+  unknown: '分身は、この事をまだ知りません。本人に聞きました。',
+  conflict: '分身は、この事をまだ知りません。本人に聞きました。',
+  gate: '分身は、この事をまだ知りません。本人に聞きました。',
+  busy: '分身は、この事をまだ知りません。本人に聞きました。',
+  stale: '前の言葉が古くなっています。本人に聞きました。',
+  topic: 'この種類は、必ず本人が答えます。本人に聞きました。',
+  not_reversible: '戻せるか分からない事なので、本人に聞きました。',
+  reading: '分身は、新しい材料を読んでいる所です。本人に聞きました。',
+  resting: '分身は休んでいます。本人に直接聞いてください。',
+};
