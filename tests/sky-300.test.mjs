@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { stripTypeScriptTypes } from 'node:module';
 import { catalog, tools, run, withExample } from '../toolkits/sky-mcp-connector/sky300/tools.mjs';
 import { callable, matchLedger } from '../toolkits/sky-mcp-connector/sky300/search.mjs';
 import { LedgerQueryError, searchSky300, withSky300Ledger } from '../lib/sky300-ledger.ts';
@@ -139,10 +143,79 @@ void test('Eve receives the ledger only when the person names Sky300, within the
   assert.ok(rows.length <= 3 && rows.slice(1).every(r => r.purpose.includes('アイコン')));
   assert.ok(named[0].content.startsWith('Ｓｋｙ３００ で 47番'));
   assert.ok(!withSky300Ledger(user('Sky300 の 102番'))[0].content.includes('pdfdrive'));
+  const wrongNumber = user('Sky300 の 1032番');
+  assert.equal(withSky300Ledger(wrongNumber), wrongNumber);
   const pasted = user('Sky300調査台帳の抜粋です。[]');
   assert.equal(withSky300Ledger(pasted), pasted);
   const long = user('Sky300 アイコン' + 'x'.repeat(5980));
   assert.equal(withSky300Ledger(long), long);
   const tight = withSky300Ledger(user('Sky300 アイコン' + 'x'.repeat(4900)));
   assert.ok(validEveMessages(tight));
+});
+
+void test('all 300 rows carry three known judgements and their own check date, and the cloud shows them unchanged', () => {
+  const known = {
+    api: ['あり', 'SDK・CLI等', '公開ソース・データ', '公開提供なし', '未確認'],
+    commercial: ['対象範囲で可', '条件付き', '契約・許可を確認', '対象用途不可', '未確認'],
+    automation: ['指定API内', '自前環境のみ', '制限あり', '禁止・非対応', '未確認'],
+  };
+  assert.equal(catalog.length, 300);
+  for (const row of catalog) {
+    for (const [field, values] of Object.entries(known)) assert.ok(values.includes(row[field]), `${row.id} ${field}`);
+    assert.match(row.checked, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(new Date(row.checked + 'T00:00:00Z').toISOString().slice(0, 10), row.checked, String(row.id));
+    const { candidates } = searchSky300(new URLSearchParams({ q: String(row.id) }));
+    assert.deepEqual(candidates, row.excluded ? [] : [row]);
+  }
+});
+
+void test('every operation except the search belongs only to rows whose three judgements allow it', () => {
+  for (const { name } of tools.filter(tool => tool.name !== 'sky300_find')) {
+    const rows = catalog.filter(row => row.tools.includes(name));
+    assert.ok(rows.length > 0, name);
+    assert.ok(rows.every(callable), name);
+  }
+});
+
+void test('one failed call or broken line does not stop the calls after it', () => {
+  const call = (id, name, args) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+  const input = [call(1, 'sky300_icon', { set: 'unknown', key: 'heart' }), '{broken', 'x'.repeat(9000),
+    call(2, 'sky300_missing', {}), call(3, 'sky300_icon', { set: 'lucide', key: 'heart' })].join('\n') + '\n';
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL('../toolkits/sky-mcp-connector/sky300/server.mjs', import.meta.url))],
+    { input, encoding: 'utf8', timeout: 20_000 });
+  assert.equal(child.status, 0);
+  const replies = child.stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(replies.map(r => r.error?.code ?? r.result.isError), [true, -32700, -32700, true, false]);
+  assert.match(replies[4].result.structuredContent.svg, /^<svg/);
+});
+
+void test('the cloud route answers only signed-in people, rejects bad input and never calls out', async t => {
+  const stub = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
+  const modules = {
+    '@/lib/fund-store': stub(`export const requestUser = async request => {
+      const user = request.headers.get('x-test-user');
+      if (user === 'broken') throw new Error('private detail');
+      if (!user) throw new Error('UNAUTHORIZED');
+      return user; };`),
+    '@/lib/operations-api': stub('export const json = (value, status = 200) => Response.json(value, { status });'),
+    '@/lib/sky300-ledger': new URL('../lib/sky300-ledger.ts', import.meta.url).href,
+  };
+  let source = stripTypeScriptTypes(readFileSync(new URL('../app/api/sky/sky300/route.ts', import.meta.url), 'utf8'));
+  for (const [name, url] of Object.entries(modules)) source = source.replace(`'${name}'`, `'${url}'`);
+  const route = await import(stub(source));
+  assert.deepEqual(Object.keys(route), ['GET']);
+  const fetchMock = t.mock.method(globalThis, 'fetch', () => { throw new Error('network'); });
+  const get = (query, user) => route.GET(new Request('https://noah.test/api/sky/sky300' + query, { headers: user ? { 'x-test-user': user } : {} }));
+  assert.equal((await get('?q=32')).status, 401);
+  assert.equal((await get('', 'a')).status, 400);
+  assert.equal((await get('?q=' + 'x'.repeat(5000), 'a')).status, 400);
+  const broken = await get('?q=32', 'broken');
+  assert.equal(broken.status, 503);
+  assert.doesNotMatch(await broken.text(), /private detail/);
+  const ok = await get('?q=32', 'a');
+  assert.equal(ok.status, 200);
+  const data = await ok.json();
+  assert.equal(data.candidates[0].id, 32);
+  assert.equal(data.executionStarted, false);
+  assert.equal(fetchMock.mock.callCount(), 0);
 });

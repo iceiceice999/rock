@@ -25,7 +25,7 @@ export function matchLedger(catalog, { query, mode = 'local' }, extra = () => []
 /** 依頼の文から、番号（32番）・サービス名・用途が出てくる行を選ぶ。端末内で使える行を先に並べる。 */
 export function ledgerForRequest(catalog, request, limit = LEDGER_PAGE) {
   const text = normalize(request);
-  const ids = new Set([...text.matchAll(/(\d{1,3})\s*番/g)].map(m => Number(m[1])));
+  const ids = new Set([...text.matchAll(/(?<!\d)(\d{1,3})\s*番/g)].map(m => Number(m[1])));
   return catalog.flatMap(row => {
     if (row.excluded) return [];
     const name = normalize(row.name);
