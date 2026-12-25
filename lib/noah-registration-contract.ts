@@ -13,6 +13,9 @@ export type RegistrationProvider = {
   requiresAccount?: boolean; notice?: string; execution?: 'browser'; mcpUrl?: string;
   identityBasis?: RegistrationIdentityBasis;
 };
+/** Agent の手が登録する時に、保存した登録情報から入れる項目（名前だけ）。パスワードと書類は入れない。先に署名する画面と、手の側が、同じ式を使う。 */
+export const agentRegistrationFields = (fields: readonly RegistrationField[], saved: Partial<Record<ProfileField, string>>): RegistrationField[] =>
+  fields.filter(f => !f.seal && f.type !== 'password' && f.type !== 'file' && f.profileField && f.profileField !== 'identityDocument' && saved[f.profileField]?.trim());
 export type RegistrationState = 'running' | 'needs_user' | 'completed' | 'failed' | 'unknown';
 export type RegistrationOutcome = RegistrationState | { state: 'failed'; retryAt: number };
 export type RegistrationAvailability = 'ready' | 'pending' | 'unavailable' | { accountState: 'cooldown'; retryAt: number };

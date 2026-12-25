@@ -22,6 +22,8 @@ export function createNoahIdentitySealApi(deps: { store: NoahIdentitySealStore; 
       available: true, ownerScope: await ownerScopeFor(user), keys: [{ kid: key.kid, jwk: key.jwk }],
       consentVersion: NOAH_SEAL_CONSENT_VERSION, consentText: NOAH_SEAL_CONSENT_TEXT,
       seals: await deps.store.list(user), handovers: await deps.store.handovers.recent(user, 20),
+      // 先に出しておいた、まだ使っていない許可（登録先と期限だけ。署名は返さない）。
+      permits: await deps.store.permits.list(user),
     };
   }
   return async (request: Request): Promise<Response> => {
@@ -38,7 +40,7 @@ export function createNoahIdentitySealApi(deps: { store: NoahIdentitySealStore; 
       const body = await profileBody(request, MAX_BODY);
       const input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)) as Record<string, unknown> | null;
       if (!input || typeof input !== 'object' || Array.isArray(input)) return json({ error: '操作を確認してください。' }, 400);
-      const shape: Record<string, string[]> = { begin: ['envelope', 'consentVersion'], part: ['sealId', 'name', 'data'], commit: ['sealId'], delete: ['sealId'] };
+      const shape: Record<string, string[]> = { begin: ['envelope', 'consentVersion'], part: ['sealId', 'name', 'data'], commit: ['sealId'], delete: ['sealId'], permit: ['sealId', 'destination', 'revision', 'permit'] };
       const keys = shape[String(input.action)];
       if (!keys || Object.keys(input).length !== keys.length + 1 || !keys.every(key => Object.hasOwn(input, key))) return json({ error: '操作を確認してください。' }, 400);
       if (input.action === 'begin') await deps.store.begin(user, input.envelope, input.consentVersion);
@@ -51,6 +53,7 @@ export function createNoahIdentitySealApi(deps: { store: NoahIdentitySealStore; 
       }
       if (input.action === 'commit') await deps.store.commit(user, input.sealId);
       if (input.action === 'delete') await deps.store.remove(user, input.sealId);
+      if (input.action === 'permit') await deps.store.permit(user, { sealId: input.sealId, destination: input.destination, revision: input.revision, permit: input.permit });
       return json(await state(user));
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);

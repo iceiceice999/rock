@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { sealBasisFresh, type NoahSealKind } from '@/lib/noah-identity-seal';
 import type { RegistrationProvider } from '@/lib/noah-registration-contract';
+import { signableSeals } from '@/lib/noah-identity-signer';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-registration.module.css';
 
@@ -13,11 +14,12 @@ const KINDS: Record<NoahSealKind, string> = { passport: 'パスポート', drive
 export const registrationTakesSeal = (provider: RegistrationProvider | undefined, now: number) =>
   provider?.execution === 'browser' && provider.fields.some(field => field.seal) && sealBasisFresh(provider.identityBasis, now);
 
-export default function NoahRegistrationSeal({ provider, allowed, value, onChange, disabled }: {
-  provider: RegistrationProvider; allowed: boolean; value: string; onChange: (sealId: string) => void; disabled: boolean;
+export default function NoahRegistrationSeal({ provider, ownerScope, allowed, value, onChange, disabled }: {
+  provider: RegistrationProvider; ownerScope: string; allowed: boolean; value: string; onChange: (sealId: string) => void; disabled: boolean;
 }) {
   const { t } = useNoahLocale();
   const [seals, setSeals] = useState<Seal[]>([]);
+  const [elsewhere, setElsewhere] = useState(false);
   const [now] = useState(() => Date.now());
   const fields = provider.fields.filter(field => field.seal);
   const offer = allowed && registrationTakesSeal(provider, now);
@@ -26,10 +28,15 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
     const controller = new AbortController();
     void fetch('/api/noah/profile/seal', { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
       .then(async response => response.ok ? await response.json() as { available?: boolean; seals?: Seal[] } : null)
-      .then(body => { if (!controller.signal.aborted) setSeals(body?.available ? body.seals ?? [] : []); })
+      .then(async body => {
+        const all = body?.available ? body.seals ?? [] : [];
+        // 出せるのは、番号を預けた端末（本人の鍵がある端末）だけ。
+        const here = await signableSeals(ownerScope, all.map(seal => seal.id));
+        if (!controller.signal.aborted) { setSeals(all.filter(seal => here.includes(seal.id))); setElsewhere(all.length > here.length); }
+      })
       .catch(() => { if (!controller.signal.aborted) setSeals([]); });
     return () => controller.abort();
-  }, [offer, provider.id]);
+  }, [offer, provider.id, ownerScope]);
   if (!fields.length) return null;
   const today = new Date(now).toISOString().slice(0, 10);
   const usable = offer ? seals.filter(seal => seal.expiresOn >= today) : [];
@@ -41,6 +48,7 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
         {usable.map(seal => <option key={seal.id} value={seal.id}>{t('{kind} {country}（期限 {date}）を出す', { kind: t(KINDS[seal.kind as NoahSealKind] ?? seal.kind), country: seal.country, date: seal.expiresOn })}</option>)}
       </select>
     </label>}
+    {offer && !usable.length && elsewhere && <p className={styles.hint}>{t('番号を預けた端末でだけ、出せます。この端末から出す時は、番号を預け直してください。')}</p>}
     <p className={styles.hint}>{t(value
       ? '登録を押すと、この 1 回だけ、封をした箱から次の項目が入ります: {fields}。渡した記録は「登録情報」で見られます。'
       : '次の項目は、登録先の画面で、あなたが直接入れます: {fields}', { fields: names })}</p>

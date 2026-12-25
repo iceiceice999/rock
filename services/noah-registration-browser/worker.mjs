@@ -2,6 +2,7 @@ import puppeteer from '@cloudflare/puppeteer';
 import { SESSION_MS, authenticate, boundedJson, boundedText, json, preflight, recipes, sealFieldsMatch, validEnvelope, validInput, validSealed, validValues } from './protocol.mjs';
 import { openSealed } from './seal.mjs';
 import { sealBasisFresh } from '../../lib/noah-identity-seal.ts';
+import { permitValid } from '../../lib/noah-identity-permit.ts';
 
 // 内部の試験用の流れ。封（投函口の箱）は受けない（封の欄を持たない。要求に sealed が付いていたら断る）。
 const fixture = { id: 'fixture', revision: 1, domains: [], fields: [{ key: 'name', selector: '#name', required: true }], submit: '#start' };
@@ -55,7 +56,13 @@ export default worker;
 export class BrowserBudget {
   constructor(ctx) { this.ctx = ctx; }
   async fetch(request) {
-    const { id } = await request.json(), day = new Date().toISOString().slice(0, 10);
+    const { id, permit } = await request.json();
+    // 本人の署名の使い終わりの印（署名 1 つに、この物が 1 つ）。1 回目だけ accepted。
+    if (permit !== undefined) return this.ctx.storage.transaction(async tx => {
+      if (await tx.get('permit')) return json({ accepted: false }, 409);
+      await tx.put('permit', true); return json({ accepted: true });
+    });
+    const day = new Date().toISOString().slice(0, 10);
     return this.ctx.storage.transaction(async tx => {
       const record = await tx.get('budget') ?? { day, ids: [], last: 0 };
       if (record.day !== day) Object.assign(record, { day, ids: [], last: 0 });
@@ -149,9 +156,26 @@ export class RegistrationSession {
     if (typeof externalId !== 'string' || !externalId || externalId.length > 160) return null;
     return { credential, externalId };
   }
+  /** 署名を 1 回だけ使う。used: もう使った。down: 印を付ける所が止まっている（開けずに待つ）。 */
+  async usePermit(permit) {
+    try {
+      const response = await this.env.BUDGET.get(this.env.BUDGET.idFromName(`permit:${permit.nonce}`)).fetch(new Request('https://budget.invalid', { method: 'POST', body: JSON.stringify({ permit: true }) }));
+      return response.ok && (await response.json()).accepted === true ? 'ok' : response.status === 409 ? 'used' : 'down';
+    } catch { return 'down'; }
+  }
+  /** 封でない欄だけを入れて、送信はしない。本人に、入力の済んだ画面を渡すため。入らない欄は、そのまま本人に任せる。 */
+  async fillPlain(page, recipe, values) {
+    for (const field of values ? recipe.fields.filter(f => !f.seal && typeof values[f.key] === 'string' && values[f.key].trim()) : []) {
+      await page.$eval(field.selector, (element, value) => {
+        if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw Error('field');
+        Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype, 'value').set.call(element, value);
+        element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true }));
+      }, values[field.key]);
+    }
+  }
   /**
-   * 封を開けて入れる「最後の一続き」。①ホストの確かめ → ②開ける → ③入れて確かめる → ④送信 → ⑤結果を待つ → ⑥閉じる。
-   * ②から⑥の間に needs_user へ戻さない。封の値を入れた session は、この時から画面の写真も入力も返さない。
+   * 封を開けて入れる「最後の一続き」。①ホストの確かめ → ②本人の署名を確かめて開ける → ③入れて確かめる → ④送信 → ⑤結果を待つ → ⑥閉じる。
+   * 開けた後（③から⑥）は needs_user へ戻さない。封の値を入れた session は、この時から画面の写真も入力も返さない。
    * values が在る時（register）は、封でない欄も、ここで一緒に入れる。
    */
   async sealAndSubmit({ page, browser, record, input, recipe, values }) {
@@ -172,25 +196,27 @@ export class RegistrationSession {
     if (!await hostsAllowed()) return finish('failed', 'host', 'host');
     // 本人の工程の後（「続ける」）は、最初と同じフォームの確かめを、もう 1 回行う。落ちたら、開けずに閉じる。
     if (!values && !(await inspectForm(page, recipe, { values: null, sealParts: offered.parts, afterPerson: true })).safe) return finish('failed', 'form', 'form');
-    let unsealed = await openSealed(this.env, offered);
-    if (!unsealed) {
-      // 開けられない・検査に落ちた。何も入れていないので、本人に画面を渡す（封の欄は空）。
-      record.sealPending = false; record.requiresReview = true; record.state = 'needs_user';
+    // 封を使わずに、本人へ画面を渡す（封の欄は空。封でない欄は入れておく）。
+    const handBack = async (seal, wait = false) => {
+      await this.fillPlain(page, recipe, values).catch(() => {});
+      record.sealPending = wait; record.requiresReview = true; record.state = 'needs_user';
       await this.ctx.storage.put('record', record);
-      return json({ ...present(), seal: 'rejected' });
-    }
+      return json({ ...present(), seal });
+    };
+    // ② 本人の署名: 別の本人・別の登録先・別のアカウント・期限切れは、開けない。1 つの署名は 1 回だけ。印を付ける所が止まっている時は、開けずに待つ。
+    const scope = { ownerScope: offered.ownerScope, sealId: offered.envelope.sealId, destination: recipe.id, revision: recipe.revision, ...(values ? { values } : { job: input.id }) };
+    if (!await permitValid(offered.envelope, scope, offered.permit, Date.now())) return handBack('permit');
+    const used = await this.usePermit(offered.permit);
+    if (used !== 'ok') return used === 'down' ? handBack('pending', true) : handBack('permit');
+    let unsealed = await openSealed(this.env, offered);
+    // 開けられない・検査に落ちた。何も入れていない。
+    if (!unsealed) return handBack('rejected');
     try {
       // ここから先、この session は画面の写真も入力も返さない。値を入れる前に、印を残す（値は残さない）。
       record.sealed = true; record.sealPending = false; await this.ctx.storage.put('record', record);
       let filled = true;
       try {
-        for (const field of values ? recipe.fields.filter(f => !f.seal && typeof values[f.key] === 'string' && values[f.key].trim()) : []) {
-          await page.$eval(field.selector, (element, value) => {
-            if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw Error('field');
-            Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype, 'value').set.call(element, value);
-            element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true }));
-          }, values[field.key]);
-        }
+        await this.fillPlain(page, recipe, values);
         // ③ 番号は文字の入力と同じ。画像を求める欄（type=file）には、何も入れない。
         for (const field of sealFields) {
           await page.$eval(field.selector, (element, text) => {

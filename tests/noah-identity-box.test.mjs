@@ -13,11 +13,14 @@ import { createNoahIdentitySealApi } from '../lib/noah-identity-seal-api.ts';
 import { createNoahProfileStore } from '../lib/noah-profile-store.ts';
 import { createNoahProfileApi } from '../lib/noah-profile-api.ts';
 import { emptyNoahProfile, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
+import { createPermitKey, permitValid } from '../lib/noah-identity-permit.ts';
+import { memorySigner } from './fixtures/noah/signer.mjs';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 
-const migration = readFileSync(new URL('../drizzle/0096_noah_identity_seals.sql', import.meta.url), 'utf8');
+const migration = ['0096_noah_identity_seals', '0103_noah_registration_agent'].map(name => readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8')).join('\n');
 const NUMBER = 'TK1234567', MARKER = 'PLAINTEXT-DOCUMENT-MARKER';
 const pdf = (marker = MARKER) => new TextEncoder().encode(`%PDF-1.7\n${marker}`);
+const { signer: SIGNER } = await createPermitKey();
 const pair = await webcrypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
 const publicJwk = await webcrypto.subtle.exportKey('jwk', pair.publicKey), privateJwk = await webcrypto.subtle.exportKey('jwk', pair.privateKey);
 
@@ -38,7 +41,7 @@ function memoryBucket() {
 }
 
 /** 登録情報（サーバーの鍵）と箱（端末の封）を、本番と同じく 1 つの入れ物に置く。 */
-function world(t, { open = true } = {}) {
+function world(t, { open = true, providers = [], signer = memorySigner() } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close()); sql.exec(migration);
   const bucket = memoryBucket(), db = d1(sql).db, serverKey = randomBytes(32).toString('hex');
   const keys = sealFormat.parseSealPublicKeys({ keys: open ? [{ kid: 'k1', jwk: publicJwk, addedOn: '2026-12-14' }] : [] });
@@ -65,14 +68,14 @@ function world(t, { open = true } = {}) {
       return { status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) };
     }
     if (r.url.startsWith('/api/noah/intake')) return { body: { items: [] } };
-    if (r.url.startsWith('/api/noah/registration')) return { body: { providers: [] } };
+    if (r.url.startsWith('/api/noah/registration')) return { body: { providers } };
     throw Error(`Unexpected request ${r.url}`);
   };
-  return { sql, bucket, db, serverKey, profiles, seals, profileApi, sent, fail, fetch };
+  return { signer, sql, bucket, db, serverKey, profiles, seals, profileApi, sent, fail, fetch };
 }
 async function openSettings(w) {
   // 同じ台で開き直す（台の randomUUID は、台を作るたびに 1 から数え直すので、別の台だと封の ID が重なる）。
-  const ui = w.ui ??= screen({ now: Date.now(), fetch: w.fetch, modules: { '@/lib/noah-identity-seal': sealFormat } });
+  const ui = w.ui ??= screen({ now: Date.now(), fetch: w.fetch, signer: w.signer, modules: { '@/lib/noah-identity-seal': sealFormat } });
   const page = ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings'); await page.flush();
   return page;
 }
@@ -99,7 +102,7 @@ void test('受入 2: 新しい書類は封をした物だけがサーバーに�
   await assert.rejects(() => w.profiles.document('alice', seal.id));
   const server = await webcrypto.subtle.importKey('raw', Buffer.from(w.serverKey, 'hex'), 'AES-GCM', false, ['decrypt']);
   const scope = await ownerScopeFor('alice');
-  for (const part of envelope.parts) await assert.rejects(() => webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: sealFormat.sealFromBase64(part.iv), additionalData: sealFormat.sealAad(scope, seal.id, part.name, envelope.kind, envelope.country) }, server, blobs[part.name]), part.name);
+  for (const part of envelope.parts) await assert.rejects(() => webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: sealFormat.sealFromBase64(part.iv), additionalData: sealFormat.sealAad(scope, seal.id, part.name, envelope.kind, envelope.country, envelope.signer) }, server, blobs[part.name]), part.name);
   const opened = await sealFormat.unsealIdentity({ k1: privateJwk }, envelope, blobs, scope);
   // W-3: 番号・種類・発行国は、もうこの箱が持っている（登録情報の欄は増やさない）。
   assert.deepEqual([opened.number, opened.kind, opened.country], [NUMBER, 'passport', 'JP']);
@@ -192,7 +195,7 @@ void test('2 つの端末から同時に入れても、2 件の上限を超え�
   const w = world(t), ownerScope = await ownerScopeFor('alice');
   const put = async () => {
     const sealId = crypto.randomUUID();
-    const { envelope, blobs } = await sealFormat.sealIdentity({ kid: 'k1', jwk: publicJwk }, { ownerScope, sealId, kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now() });
+    const { envelope, blobs } = await sealFormat.sealIdentity({ kid: 'k1', jwk: publicJwk }, { ownerScope, sealId, kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', createdAt: Date.now(), signer: SIGNER });
     await w.seals.begin('alice', envelope, sealFormat.NOAH_SEAL_CONSENT_VERSION);
     for (const part of envelope.parts) await w.seals.part('alice', sealId, part.name, blobs[part.name]);
     await Promise.all([w.seals.commit('alice', sealId), w.seals.commit('alice', sealId)]);
@@ -227,10 +230,11 @@ const market = (id, extra = {}) => ({
   executorName: 'Noah', executorOrigin: 'https://browser.example.com', execution: 'browser', identityBasis: { text: '本人確認書類の提出が必要です。', source: `https://${id}.example.com/help`, checkedOn: new Date().toISOString().slice(0, 10) },
   fields: [{ key: 'email', label: 'メール', type: 'email', profileField: 'email', required: true, maxLength: 200 }, { key: 'passport', label: '旅券の番号', type: 'text', seal: 'number', required: true, maxLength: 12 }], ...extra,
 });
-async function registration({ providers = [market('one')], profile = {}, state = 'failed' } = {}) {
-  const posts = [];
+async function registration({ providers = [market('one')], profile = {}, state = 'failed', here = true } = {}) {
+  const posts = [], signer = memorySigner(), owner = await ownerScopeFor('alice');
+  const signers = here ? Object.fromEntries(await Promise.all(SEALS.map(async seal => [seal.id, await signer.createSealSigner(owner, seal.id)]))) : {};
   const vault = { ...emptyNoahProfile(), available: true, ownerScope: await ownerScopeFor('alice'), revision: 3, reuseEnabled: true, fields: { email: 'alice@example.test' }, consents: [{ version: PROFILE_CONSENT_VERSION, at: Date.now(), action: 'save', fields: ['email'], documents: [] }], ...profile };
-  const ui = screen({ now: Date.now(), modules: { '@/lib/noah-identity-seal': sealFormat }, fetch: async r => {
+  const ui = screen({ now: Date.now(), signer, modules: { '@/lib/noah-identity-seal': sealFormat }, fetch: async r => {
     if (r.url === '/api/noah/profile') return { body: vault };
     if (r.url === '/api/noah/profile/seal') return { body: { available: true, seals: SEALS, handovers: [] } };
     if (r.url.startsWith('/api/noah/registration')) {
@@ -241,7 +245,8 @@ async function registration({ providers = [market('one')], profile = {}, state =
   } });
   const page = ui.mount('components/noah-registration.tsx', { agentId: 'agent' }); await page.flush();
   const choice = () => page.find('label', 'この売り場に出す番号').flatMap(label => page.nodes(label).filter(n => n.type === 'select'))[0];
-  return { page, posts, choice, send: () => page.submit(page.find('form')[0]) };
+  const send = async () => { const before = posts.length; await page.submit(page.find('form')[0]); for (let i = 0; i < 200 && posts.length === before; i += 1) { await new Promise(resolve => setTimeout(resolve, 5)); await page.flush(); } };
+  return { page, posts, choice, signers, owner, send };
 }
 
 void test('W-3・受入 5: 番号を求める売り場でも、番号は聞き直さない。何も選ばなければ、書類は出ない', async () => {
@@ -261,6 +266,11 @@ void test('W-3: 「出す」を選んで登録を押した、その 1 回だけ�
   assert.match(r.page.text(), /この 1 回だけ/);
   await r.send();
   assert.equal(r.posts[0].profile.sealId, SEALS[0].id);
+  // W-10: この登録先・この登録情報のアカウントにだけ効く署名が、一緒に渡る。
+  const scope = { ownerScope: r.owner, sealId: SEALS[0].id, destination: 'one', revision: 1, values: { email: 'alice@example.test' } }, signed = { signer: r.signers[SEALS[0].id] }, permit = r.posts[0].profile.permit;
+  assert.equal(await permitValid(signed, scope, permit, Date.now()), true);
+  assert.equal(await permitValid(signed, { ...scope, values: { email: 'mallory@example.test' } }, permit, Date.now()), false);
+  assert.equal(await permitValid(signed, { ...scope, destination: 'two' }, permit, Date.now()), false);
   assert.ok(!Object.hasOwn(r.posts[0].values, 'passport'));
   await r.page.click('もう一度');
   assert.equal(r.choice().props.value, '', '次の登録では、「出さない」に戻る');
@@ -290,4 +300,30 @@ void test('W-3: 根拠が古い売り場・再利用を止めた人・ブラウ�
     assert.equal(r.choice(), undefined);
     assert.match(r.page.text(), /あなたが直接入れます: 旅券の番号/);
   }
+});
+
+void test('W-10: 番号を預けていない端末では選べず、何をすればよいかが出る', async () => {
+  const r = await registration({ here: false });
+  assert.equal(r.choice(), undefined);
+  assert.match(r.page.text(), /番号を預けた端末でだけ、出せます/);
+});
+
+void test('W-10: 本人が押した時だけ、登録先ごとに 1 回分の許可を置く。鍵を置けない端末では預からない', async (t) => {
+  const w = world(t, { providers: [market('one'), market('no-number', { fields: [market('one').fields[0]] })] });
+  await w.profiles.change('alice', 0, p => ({ ...p, fields: { email: 'alice@example.test' } }));
+  const page = await openSettings(w);
+  await deposit(page, {}, '封をして預けました。');
+  for (let i = 0; i < 50; i += 1) await page.flush();
+  const [seal] = await w.seals.list('alice');
+  assert.equal(page.find('button', '1 回だけ出す事を許す').length, 1, '番号を求める登録先だけ');
+  assert.deepEqual(await w.seals.permits.list('alice'), []);
+  await page.click('1 回だけ出す事を許す');
+  for (let i = 0; i < 200 && !page.text().includes('許可しました'); i += 1) { await new Promise(resolve => setTimeout(resolve, 5)); await page.flush(); }
+  assert.match(page.text(), /1 回だけ出してよい/);
+  const permit = await w.seals.permits.claim('alice', { sealId: seal.id, destination: 'one', revision: 1, job: 'job' });
+  const { envelope } = await w.seals.sealedFor('alice', seal.id);
+  assert.equal(await permitValid(envelope, { ownerScope: await ownerScopeFor('alice'), sealId: seal.id, destination: 'one', revision: 1, values: { email: 'alice@example.test' } }, permit, Date.now()), true);
+  const other = world(t, { signer: memorySigner({ broken: true }) });
+  await deposit(await openSettings(other), {}, 'この端末に鍵を置けない');
+  assert.deepEqual(await other.seals.list('alice'), []);
 });

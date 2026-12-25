@@ -132,7 +132,7 @@ export function NoahProfileRegistrationSettings() {
         </section>
         {state.guest?<div className={styles.empty}><Fingerprint size={32}/><h2>{t("次のAgentでも、入力は少なく。")}</h2><p>{t("保存すると、必要な項目だけ使い回せます。")}</p><a className={styles.primary} href={noahEsimAccessHref(NOAH_PROFILE_DATA_HREF)}>{t("接続を確認して続ける")}<ArrowUpRight size={17}/></a></div>:state.profile?<ProfileEditor key={state.profile.ownerScope} profile={state.profile} busy={state.busy} save={state.save}/>:!state.error?<NoahLoading label={t("保存情報を読み込んでいます…")}/>:null}
         {/* 本人確認の番号（投函口。作業票 292）。設定が閉じている時・鍵が無い時は、何も描かない。 */}
-        {state.profile&&!state.guest&&!state.profile.browserOwned&&<NoahIdentitySeal key={state.profile.ownerScope}/>}
+        {state.profile&&!state.guest&&!state.profile.browserOwned&&<NoahIdentitySeal key={state.profile.ownerScope} fields={state.profile.fields}/>}
         {state.error&&<div role="alert" className={styles.error}>{state.error}<button type="button" onClick={()=>void state.reload()}>{t("読み直す")}</button></div>}
         <NoahContractLinks/>
         {state.profile?.browserOwned&&<details className={styles.receipts}><summary>{t('このブラウザへの保存について')}</summary><p>{t('登録情報と成果は、このブラウザで再び開けます。共有端末では同じ保存先を開けるため、個人の端末を使ってください。')}</p><p>{t('ブラウザのデータを消した場合、別の端末を使う場合、180日以上利用しない場合は、保存先を引き継げません。')}</p></details>}

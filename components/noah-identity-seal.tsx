@@ -7,6 +7,11 @@ import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { checkIdentityInput, NOAH_SEAL_KINDS, NOAH_SEAL_NOTICE_DAYS, sealBase64, sealIdentity, type NoahSealKind, type NoahSealPublicKey } from '@/lib/noah-identity-seal';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { createSealSigner, forgetSealSigner, signableSeals, signSealPermit } from '@/lib/noah-identity-signer';
+import { NOAH_PERMIT_AGENT_MS } from '@/lib/noah-identity-permit';
+import type { ProfileField } from '@/lib/noah-profile-contract';
+import { agentRegistrationFields, type RegistrationProvider } from '@/lib/noah-registration-contract';
+import { registrationTakesSeal } from './noah-registration-seal';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-identity-seal.module.css';
 
@@ -14,6 +19,7 @@ type SealState = {
   available: true; ownerScope: string; keys: Pick<NoahSealPublicKey, 'kid' | 'jwk'>[]; consentVersion: string;
   seals: { id: string; kind: string; country: string; expiresOn: string; createdAt: number }[];
   handovers: { id: string; destination: string; kind: string | null; country: string | null; fields: string[]; state: string; createdAt: number }[];
+  permits: { sealId: string; destination: string; revision: number; expiresAt: number }[];
 };
 const KIND_LABELS: Record<NoahSealKind, string> = { passport: 'パスポート', drivers_license: '運転免許証' };
 const STATE_LABELS: Record<string, string> = { started: '渡しています', sent: '渡しました', failed: '渡せませんでした', unknown: '結果が分かりません' };
@@ -28,7 +34,17 @@ async function loadBox(): Promise<SealState | null> {
 }
 const holds = (box: SealState, sealId: string) => box.seals.some(seal => seal.id === sealId);
 
-export default function NoahIdentitySeal() {
+/** 番号を求める、今使える登録先（公開の一覧から）。 */
+async function loadDestinations(): Promise<RegistrationProvider[]> {
+  try {
+    const response = await fetch('/api/noah/registration?', { cache: 'no-store' });
+    const body = await response.json() as { providers?: RegistrationProvider[] };
+    return response.ok ? (body.providers ?? []).filter(provider => registrationTakesSeal(provider, Date.now())) : [];
+  } catch { return []; }
+}
+
+/** fields: 保存した登録情報。登録先に一緒に出す値を、署名に結び付けるために使う（ここから送らない）。 */
+export default function NoahIdentitySeal({ fields = {} }: { fields?: Partial<Record<ProfileField, string>> } = {}) {
   const { t, locale } = useNoahLocale();
   const [state, setState] = useState<SealState | null>(null);
   const [kind, setKind] = useState<NoahSealKind>('passport');
@@ -37,11 +53,20 @@ export default function NoahIdentitySeal() {
   const [notice, setNotice] = useState('');
   const [formKey, setFormKey] = useState(0);
   const [now] = useState(() => Date.now());
+  // この端末の鍵で署名できる封と、番号を求める登録先。
+  const [signable, setSignable] = useState<string[]>([]);
+  const [destinations, setDestinations] = useState<RegistrationProvider[]>([]);
   // commit の結果が分からない封。分かるまでは、同じ sealId の commit だけをやり直す（新しい封は作らない）。
   const [unsure, setUnsure] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void loadBox().then(box => { if (live) setState(box); });
+    void loadBox().then(async box => {
+      if (!live) return;
+      setState(box);
+      if (!box?.seals.length) return;
+      const [found, here] = await Promise.all([loadDestinations(), signableSeals(box.ownerScope, box.seals.map(seal => seal.id))]);
+      if (live) { setDestinations(found); setSignable(here); }
+    });
     return () => { live = false; };
   }, []);
   if (!state || !state.keys.length) return null;
@@ -69,6 +94,8 @@ export default function NoahIdentitySeal() {
     if (!box) { setUnsure(sealId); setNotice(t('預けられたかどうかが、まだ分かりません。「もう一度確かめる」を押してください。')); return; }
     setUnsure(null); setState(box);
     if (!holds(box, sealId)) { await discard(sealId); throw problem ?? new Error('預けられませんでした。もう一度お試しください。'); }
+    setSignable(list => [...list, sealId]);
+    void loadDestinations().then(setDestinations);
     form.reset(); setFormKey(value => value + 1);
     setNotice(t('封をして預けました。'));
   }
@@ -91,7 +118,8 @@ export default function NoahIdentitySeal() {
     const sealId = crypto.randomUUID();
     let begun = false;
     try {
-      const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, createdAt: at });
+      const signer = await createSealSigner(state!.ownerScope, sealId).catch(() => { throw new Error('この端末に鍵を置けないので、預かれません。ほかのブラウザでお試しください。'); });
+      const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, createdAt: at, signer });
       begun = true;
       await post({ action: 'begin', envelope, consentVersion: state!.consentVersion });
       for (const part of envelope.parts) await post({ action: 'part', sealId, name: part.name, data: sealBase64(blobs[part.name]!) });
@@ -105,8 +133,20 @@ export default function NoahIdentitySeal() {
   }
   async function remove(id: string) {
     setBusy(true); setNotice('');
-    try { setState(await post({ action: 'delete', sealId: id })); setNotice(t('消しました。')); }
+    try { setState(await post({ action: 'delete', sealId: id })); await forgetSealSigner(state!.ownerScope, id); setNotice(t('消しました。')); }
     catch (error) { setNotice(error instanceof Error ? t(error.message) : t('消せませんでした。')); }
+    finally { setBusy(false); }
+  }
+  /** 本人が押した時に、この登録先へ 1 回だけ出してよいと署名する。Agent は、この許可がある時だけ、待たずに番号を渡せる。 */
+  async function allow(sealId: string, provider: RegistrationProvider) {
+    setBusy(true); setNotice('');
+    try {
+      const values = Object.fromEntries(agentRegistrationFields(provider.fields, fields).map(field => [field.key, fields[field.profileField as ProfileField]!]));
+      const permit = await signSealPermit({ ownerScope: state!.ownerScope, sealId, destination: provider.id, revision: provider.revision, values }, NOAH_PERMIT_AGENT_MS);
+      if (!permit) throw new Error('番号を預けた端末でだけ、出せます。この端末から出す時は、番号を預け直してください。');
+      setState(await post({ action: 'permit', sealId, destination: provider.id, revision: provider.revision, permit }));
+      setNotice(t('許可しました。登録エージェントは、この登録先へ 1 回だけ出せます。'));
+    } catch (error) { setNotice(error instanceof Error ? t(error.message) : t('箱に接続できません。もう一度お試しください。')); }
     finally { setBusy(false); }
   }
   const date = (at: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at);
@@ -118,6 +158,12 @@ export default function NoahIdentitySeal() {
       {state.seals.map(seal => <li key={seal.id}>
         <span><strong>{t(KIND_LABELS[seal.kind as NoahSealKind] ?? seal.kind)}</strong> {seal.country}<small>{t('期限 {date}', { date: seal.expiresOn })}{Date.parse(seal.expiresOn) - now <= NOAH_SEAL_NOTICE_DAYS * 86_400_000 ? ` · ${t('期限が近づいています。新しい書類の番号を預け直してください。')}` : ''} · {t('入れた日 {date}', { date: date(seal.createdAt) })}</small></span>
         <button type="button" className={styles.remove} disabled={busy} onClick={() => void remove(seal.id)} aria-label={t('消す')}><Trash2 size={18} aria-hidden="true" />{t('消す')}</button>
+        {destinations.length > 0 && !signable.includes(seal.id) && <small className={styles.note}>{t('番号を預けた端末でだけ、出せます。この端末から出す時は、番号を預け直してください。')}</small>}
+        {signable.includes(seal.id) && destinations.map(provider => {
+          const given = state.permits.find(permit => permit.sealId === seal.id && permit.destination === provider.id && permit.revision === provider.revision);
+          return <span key={provider.id} data-seal-permit={provider.id}>{provider.name} {given ? <small>{t('1 回だけ出してよい（{date} まで）', { date: date(given.expiresAt) })}</small>
+            : <button type="button" className={styles.remove} disabled={busy} onClick={() => void allow(seal.id, provider)}>{t('登録エージェントに、1 回だけ出す事を許す')}</button>}</span>;
+        })}
       </li>)}
     </ul>}
     {(state.seals.length < 2 || unsure) && <form key={formKey} className={styles.form} onSubmit={event => { event.preventDefault(); void (unsure ? confirm(unsure, event.currentTarget) : submit(event.currentTarget)); }}>

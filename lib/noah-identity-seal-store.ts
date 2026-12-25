@@ -2,6 +2,7 @@
 // 置くのは、封をした物（封筒と暗号文の部品）だけ。開ける鍵は持たない。値を返す道（読み戻し）は作らない。
 // 封をした物は、登録情報と同じ R2 の入れ物の別の先頭 noah-seal/v1/<本人の digest>/<sealId>/ に置く。
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_PERMIT_AGENT_MS, permitShape, type NoahSealPermit } from './noah-identity-permit.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import {
   NOAH_SEAL_CONSENT_VERSION, NOAH_SEAL_LIMIT, sealBase64, sealEnvelopeValid, sealTotalBytes,
@@ -67,12 +68,42 @@ export function createNoahIdentityHandovers(db: SealDb | undefined, now: () => n
     },
   };
 }
+export type NoahIdentityPermitView = { sealId: string; destination: string; revision: number; expiresAt: number };
+/** 1 人が先に出しておける許可の数（候補）。 */
+export const NOAH_PERMIT_LIMIT = 40;
+/** Agent のために、本人が先に署名した許可の置き場所（W-noah-registration-agent-10）。1 つの許可は、1 つの仕事にだけ渡る。中身を確かめるのは Worker。 */
+export function createNoahIdentityPermits(db: SealDb | undefined, now: () => number = Date.now) {
+  const live = 'owner_id=? AND used_job IS NULL AND expires_at>?';
+  return {
+    async list(owner: string): Promise<NoahIdentityPermitView[]> {
+      if (!db) return [];
+      const rows = await db.prepare(`SELECT seal_id, destination, destination_revision, MAX(expires_at) AS expires_at FROM noah_identity_permits WHERE ${live} GROUP BY seal_id, destination, destination_revision ORDER BY destination, seal_id`)
+        .bind(owner, now()).all<{ seal_id: string; destination: string; destination_revision: number; expires_at: number }>();
+      return rows.results.map(row => ({ sealId: row.seal_id, destination: row.destination, revision: row.destination_revision, expiresAt: row.expires_at }));
+    },
+    async add(owner: string, input: { sealId: string; destination: string; revision: number; permit: NoahSealPermit }): Promise<boolean> {
+      if (!db) return false;
+      const result = await db.prepare(`INSERT OR IGNORE INTO noah_identity_permits(nonce,owner_id,seal_id,destination,destination_revision,signature,expires_at,created_at)
+        SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM noah_identity_permits WHERE ${live}) < ?`)
+        .bind(input.permit.nonce, owner, input.sealId, input.destination, input.revision, input.permit.signature, input.permit.expiresAt, now(), owner, now(), NOAH_PERMIT_LIMIT).run();
+      return result.meta.changes === 1;
+    },
+    /** 仕事 1 つに、許可を 1 つだけ渡す。同時に来た 2 つの仕事が、同じ許可を取る事は無い。無い時は null。 */
+    async claim(owner: string, input: { sealId: string; destination: string; revision: number; job: string }): Promise<NoahSealPermit | null> {
+      if (!db) return null;
+      const row = await db.prepare(`UPDATE noah_identity_permits SET used_job=?, used_at=? WHERE nonce=(SELECT nonce FROM noah_identity_permits WHERE ${live} AND seal_id=? AND destination=? AND destination_revision=? ORDER BY created_at DESC, nonce LIMIT 1) AND used_job IS NULL
+        RETURNING nonce, signature, expires_at`).bind(input.job, now(), owner, now(), input.sealId, input.destination, input.revision).first<{ nonce: string; signature: string; expires_at: number }>();
+      return row ? { nonce: row.nonce, signature: row.signature, expiresAt: row.expires_at } : null;
+    },
+  };
+}
 export type NoahIdentityHandovers = ReturnType<typeof createNoahIdentityHandovers>;
 
 export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: SealDb; keys: NoahSealPublicKey[]; now?: () => number }) {
   const now = deps.now ?? Date.now;
   const available = Boolean(deps.bucket && deps.db && deps.keys.length);
   const handovers = createNoahIdentityHandovers(deps.db, now);
+  const permits = createNoahIdentityPermits(deps.db, now);
   const need = () => { if (!deps.bucket || !deps.db || !deps.keys.length) fail('本人確認の書類の箱は準備中です。', 503); return { bucket: deps.bucket!, db: deps.db! }; };
   const root = noahSealRoot;
   const at = async (owner: string, sealId: string, name: string) => `${await root(owner)}/${sealId}/${name}`;
@@ -208,6 +239,14 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
     }
     return { envelope, parts };
   }
-  return { available, list, begin, part, commit, remove, sealedFor, handovers };
+  /** 本人が先に出しておく許可を置く。自分の生きた封にだけ。 */
+  async function permit(owner: string, input: { sealId: unknown; destination: unknown; revision: unknown; permit: unknown }) {
+    const sealId = sealIdOf(input.sealId), row = await liveRow(owner, sealId);
+    if (!row || row.deleted_at !== null) fail('書類が見つかりません。', 404);
+    if (typeof input.destination !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(input.destination) || !Number.isSafeInteger(input.revision) || Number(input.revision) < 1
+      || !permitShape(input.permit) || input.permit.expiresAt <= now() || input.permit.expiresAt > now() + NOAH_PERMIT_AGENT_MS + 60_000) fail('許可を確かめられません。もう一度お試しください。');
+    if (!await permits.add(owner, { sealId, destination: input.destination as string, revision: input.revision as number, permit: input.permit as NoahSealPermit })) fail('先に出しておける許可の数を超えています。', 409);
+  }
+  return { available, list, begin, part, commit, remove, sealedFor, handovers, permits, permit };
 }
 export type NoahIdentitySealStore = ReturnType<typeof createNoahIdentitySealStore>;

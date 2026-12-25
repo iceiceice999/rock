@@ -7,6 +7,9 @@ import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
+import * as registrationContract from '../../../lib/noah-registration-contract.ts';
+import * as identityPermit from '../../../lib/noah-identity-permit.ts';
+import { memorySigner } from './signer.mjs';
 import * as profileUnlocks from '../../../lib/noah-profile-unlocks.ts';
 import * as earningVenues from '../../../lib/noah-earning-venues.ts';
 import * as noahAllowance from '../../../lib/noah-allowance.ts';
@@ -94,6 +97,8 @@ const jsx = (type, props, key) => ({ type, props: props ?? {}, key: key ?? null 
  * 返す物: mount(file, props) → { text(), find(...), click(label), press(node), change(node, value), submit(form), type(value), flush(), tick(ms) } と、calls・storage・visits。
  */
 export function screen(options = {}) {
+  // 端末の鍵の置き場所（IndexedDB）は、台ごとに新しい記憶の中の物。同じ端末で開き直す時は options.signer を渡す。
+  const identitySigner = options.signer ?? memorySigner();
   const calls = [], visits = [], storage = new Map(Object.entries(options.storage ?? {}));
   const startTime = options.now ?? Date.UTC(2026, 10, 21, 3);
   let clock = startTime, timerId = 0, uuid = 0, inflight = 0;
@@ -310,6 +315,9 @@ export function screen(options = {}) {
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
       if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
+      if (id === '@/lib/noah-registration-contract') return registrationContract;
+      if (id === '@/lib/noah-identity-permit') return identityPermit;
+      if (id === '@/lib/noah-identity-signer') return identitySigner;
       if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');

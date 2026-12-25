@@ -5,10 +5,11 @@ import { hasCurrentProfileConsent, profileField } from './noah-profile-contract.
 import { toBase64, type NoahProfileStore } from './noah-profile-store.ts';
 import type { ConfiguredRegistration } from './noah-registration.ts';
 import { sealBasisFresh, type NoahSealEnvelope, type NoahSealPart } from './noah-identity-seal.ts';
+import { permitShape, type NoahSealPermit } from './noah-identity-permit.ts';
 import type { NoahIdentitySealStore } from './noah-identity-seal-store.ts';
 export type RegistrationDocument={name:string;type:string;base64:string};
 /** 投函口の箱（作業票 292）の封。封をしたまま、登録を実行する Worker に渡す。ここでは開けない。 */
-export type SealedRegistration={ownerId:string;ownerScope:string;envelope:NoahSealEnvelope;parts:Partial<Record<NoahSealPart,string>>;fields:string[]};
+export type SealedRegistration={ownerId:string;ownerScope:string;envelope:NoahSealEnvelope;parts:Partial<Record<NoahSealPart,string>>;permit:NoahSealPermit;fields:string[]};
 export type ResolvedRegistration={values:Record<string,string>;documents:Record<string,RegistrationDocument>;sealed?:SealedRegistration;beforeSend:()=>Promise<void>};
 /**
  * 封を渡してよい登録先か。execution: 'browser'・seal の項目がある・根拠の文が 90 日以内。
@@ -28,8 +29,8 @@ export function registrationProfileResolver(store:NoahProfileStore,authenticate:
     if(reuse!==undefined){
       if(!profile.reuseEnabled)throw new NoahAgentError('登録情報の再利用は停止中です。保存情報の設定から再開できます。',403);
       if(!hasCurrentProfileConsent(profile))throw new NoahAgentError('保存・再利用の説明が更新されました。登録情報で内容を確認して同意し直してください。',409);
-      const v=reuse as {revision?:unknown;fields?:unknown;documentId?:unknown;sealId?:unknown};
-      if(!v || typeof v!=='object' || Array.isArray(v) || Object.keys(v).some(k=>!['revision','fields','documentId','sealId'].includes(k)) || v.revision!==profile.revision || !Array.isArray(v.fields) || v.fields.length>16 || new Set(v.fields).size!==v.fields.length)throw new NoahAgentError('保存情報が更新されました。使う項目を確認し直してください。',409);
+      const v=reuse as {revision?:unknown;fields?:unknown;documentId?:unknown;sealId?:unknown;permit?:unknown};
+      if(!v || typeof v!=='object' || Array.isArray(v) || Object.keys(v).some(k=>!['revision','fields','documentId','sealId','permit'].includes(k)) || v.revision!==profile.revision || !Array.isArray(v.fields) || v.fields.length>16 || new Set(v.fields).size!==v.fields.length)throw new NoahAgentError('保存情報が更新されました。使う項目を確認し直してください。',409);
       for(const key of v.fields){
         const field=provider.fields.find(f=>f.key===key);
         if(!field || field.type==='password' || !field.profileField)throw new NoahAgentError('この項目は保存情報から渡せません。');
@@ -43,10 +44,12 @@ export function registrationProfileResolver(store:NoahProfileStore,authenticate:
       }
       if(v.sealId!==undefined){
         if(typeof v.sealId!=='string'||!seals?.available)throw new NoahAgentError('本人確認の書類の箱は準備中です。',503);
+        // 本人の鍵の署名が無い時は、封を渡さない。署名の中身を確かめるのは、登録を実行する Worker。
+        if(!permitShape(v.permit)||v.permit.expiresAt<=now())throw new NoahAgentError('この端末の署名を確かめられません。番号を預けた端末で、もう一度選んでください。',409);
         if(sealDeliverable(provider,now())){
           const found=await seals.sealedFor(user,v.sealId);
           if(!found)throw new NoahAgentError('預けた本人確認の書類を選び直してください。',409);
-          sealed={ownerId:user,ownerScope:await ownerScopeFor(user),envelope:found.envelope,parts:found.parts,fields:provider.fields.filter(f=>f.seal&&(f.seal==='number'||found.parts[f.seal])).map(f=>f.key)};
+          sealed={ownerId:user,ownerScope:await ownerScopeFor(user),envelope:found.envelope,parts:found.parts,permit:v.permit,fields:provider.fields.filter(f=>f.seal&&(f.seal==='number'||found.parts[f.seal])).map(f=>f.key)};
         }
       }
     }

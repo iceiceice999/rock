@@ -8,25 +8,25 @@ import {useNoahProfile} from './use-noah-profile';
 import {OWNER_SCOPE_HEADER} from '@/lib/owner-intent';
 import NoahLoading from './noah-loading';
 import styles from './noah-registration-browser.module.css';
-type Frame={id:string;state:string;image?:string;sequence?:number;requiresReview?:boolean;error?:string;reason?:string};
+type Frame={id:string;state:string;image?:string;sequence?:number;requiresReview?:boolean;error?:string;reason?:string;sealWaiting?:{sealId:string;revision:number}};
 export default function NoahRegistrationBrowser({job,provider}:{job:string;provider:string}){
   const {t}=useNoahLocale();
 
   const vault=useNoahProfile(),query=new URLSearchParams({job,provider}).toString();
   return <section className={styles.root}>
     <header><Link href="/noah/registration">{t("← 登録へ戻る")}</Link><h1>{t("本人確認をお願いします")}</h1><p>{t("必要な確認が終わったら「確認できた」を押してください。")}</p></header>
-    {vault.error?<p role="alert">{vault.error} <button onClick={()=>void vault.reload()}>{t("再読み込み")}</button></p>:vault.guest?<a href={noahEsimAccessHref(`/noah/registration/browser?${query}`)}>{t("eSIMの利用案内")}</a>:vault.profile?<BrowserSession key={`${query}:${vault.profile.ownerScope}`} query={query} ownerScope={vault.profile.ownerScope}/>:<NoahLoading label={t("登録画面を読み込み中")}/>}
+    {vault.error?<p role="alert">{vault.error} <button onClick={()=>void vault.reload()}>{t("再読み込み")}</button></p>:vault.guest?<a href={noahEsimAccessHref(`/noah/registration/browser?${query}`)}>{t("eSIMの利用案内")}</a>:vault.profile?<BrowserSession key={`${query}:${vault.profile.ownerScope}`} job={job} provider={provider} query={query} ownerScope={vault.profile.ownerScope}/>:<NoahLoading label={t("登録画面を読み込み中")}/>}
   </section>;
 }
-function BrowserSession({query,ownerScope}:{query:string;ownerScope:string}){
+function BrowserSession({job,provider,query,ownerScope}:{job:string;provider:string;query:string;ownerScope:string}){
   const {t}=useNoahLocale();
 
   const [frame,setFrame]=useState<Frame|null>(null),[error,setError]=useState(''),[text,setText]=useState(''),[busy,setBusy]=useState(false);
   const active=useRef(true),lock=useRef(false),sequence=useRef(0),reads=useRef(0),terminalRef=useRef(false);
-  const send=useCallback(async(action?:string,input?:Record<string,unknown>)=>{
+  const send=useCallback(async(action?:string,input?:Record<string,unknown>,extra?:Record<string,unknown>)=>{
     if(lock.current||!active.current)return;lock.current=true;setBusy(true);setError('');
     try{
-      const response=await fetch(`/api/noah/registration/browser?${query}`,{method:action?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(25000),...(action?{headers:{'Content-Type':'application/json',[OWNER_SCOPE_HEADER]:ownerScope},body:JSON.stringify({action,...(input?{input:{...input,sequence:sequence.current+1}}:{})})}:{})});
+      const response=await fetch(`/api/noah/registration/browser?${query}`,{method:action?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(25000),...(action?{headers:{'Content-Type':'application/json',[OWNER_SCOPE_HEADER]:ownerScope},body:JSON.stringify({action,...extra,...(input?{input:{...input,sequence:sequence.current+1}}:{})})}:{})});
       const data=await response.json() as Frame;
       if(!active.current)return;if(!response.ok)throw Error(data.error??'画面を読み直してください。');
       if(typeof data.sequence==='number')sequence.current=data.sequence;
@@ -41,6 +41,12 @@ function BrowserSession({query,ownerScope}:{query:string;ownerScope:string}){
     const tick=async()=>{if(stopped||terminalRef.current||reads.current>=80)return;if(document.visibilityState==='visible'){reads.current++;await send();}if(!stopped)timer=setTimeout(tick,3000);};
     void tick();return()=>{stopped=true;clearTimeout(timer);};
   },[send]);
+  // 「確認できた」: 番号を待っている仕事なら、この仕事に 1 回だけ出してよいと、この端末の鍵で署名して一緒に送る。鍵が無い端末では、番号は出ない（本人が画面で入れる）。
+  async function resume(){
+    const waiting=frame?.sealWaiting;
+    const permit=waiting?await import('@/lib/noah-identity-signer').then(m=>m.signSealPermit({ownerScope,sealId:waiting.sealId,destination:provider,revision:waiting.revision,job},10*60_000)).catch(()=>null):null;
+    await send('resume',undefined,permit?{permit}:undefined);
+  }
   const terminal=frame&&['completed','failed','unknown'].includes(frame.state);
   return <>
     {error&&<p role="alert">{t(error)} <button onClick={()=>void send()} disabled={busy}>{t("読み直す")}</button></p>}
@@ -51,7 +57,7 @@ function BrowserSession({query,ownerScope}:{query:string;ownerScope:string}){
       </div>
       <form onSubmit={event=>{event.preventDefault();const value=text;setText('');void send('input',{kind:'text',text:value});}} className={styles.input}><input type="password" value={text} autoComplete="off" aria-label={t("選んだ欄へ入力")} placeholder={t("画面の入力欄を選んで、ここに入力")} onChange={event=>setText(event.target.value)} maxLength={1024}/><button disabled={busy||!text}>{t("入力")}</button></form>
       <div className={styles.controls}><button disabled={busy} onClick={()=>void send('input',{kind:'key',key:'Tab'})}>{t("次の欄")}</button><button disabled={busy} onClick={()=>void send('input',{kind:'key',key:'Backspace'})}>{t("1文字消す")}</button><button disabled={busy} onClick={()=>void send('input',{kind:'scroll',delta:-480})}>↑</button><button disabled={busy} onClick={()=>void send('input',{kind:'scroll',delta:480})}>↓</button></div>
-      <footer><button disabled={busy} onClick={()=>void send('cancel')}>{t("停止する")}</button><button className={styles.primary} disabled={busy} onClick={()=>void send('resume')}>{t("確認できた")}</button></footer>
+      <footer><button disabled={busy} onClick={()=>void send('cancel')}>{t("停止する")}</button><button className={styles.primary} disabled={busy} onClick={()=>void resume()}>{t("確認できた")}</button></footer>
     </>}
   </>;
 }

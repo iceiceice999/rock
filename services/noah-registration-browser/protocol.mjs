@@ -1,3 +1,4 @@
+import { permitShape } from '../../lib/noah-identity-permit.ts';
 export const SESSION_MS = 240_000;
 const enc = new TextEncoder();
 export const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
@@ -93,8 +94,8 @@ export function validValues(recipe, values) {
 }
 /** 封をしたまま届く物の形（中身の検査は unsealIdentity）。 */
 export function validSealed(sealed) {
-  if (!sealed || typeof sealed !== 'object' || Array.isArray(sealed) || Object.keys(sealed).sort().join(',') !== 'envelope,ownerScope,parts') return false;
-  if (typeof sealed.ownerScope !== 'string' || !/^owner-v1:[a-f0-9]{64}$/.test(sealed.ownerScope) || !sealed.envelope || typeof sealed.envelope !== 'object') return false;
+  if (!sealed || typeof sealed !== 'object' || Array.isArray(sealed) || Object.keys(sealed).sort().join(',') !== 'envelope,ownerScope,parts,permit') return false;
+  if (typeof sealed.ownerScope !== 'string' || !/^owner-v1:[a-f0-9]{64}$/.test(sealed.ownerScope) || !sealed.envelope || typeof sealed.envelope !== 'object' || !permitShape(sealed.permit)) return false;
   const parts = sealed.parts;
   return Boolean(parts) && typeof parts === 'object' && !Array.isArray(parts) && Object.keys(parts).length === SEAL_PARTS.length && Object.entries(parts).every(([k, v]) => SEAL_PARTS.includes(k) && typeof v === 'string' && v.length <= 128 && /^[A-Za-z0-9+/]*={0,2}$/.test(v));
 }

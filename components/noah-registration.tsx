@@ -100,6 +100,15 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
         const saved=await vault.save({action:'fields',fields,consentVersion:PROFILE_CONSENT_VERSION,reuse:true});if(!saved)throw Error('情報を保存できませんでした。内容を確認してください。');profile=saved;
       }
       if (!active.current.mounted || current !== active.current.generation) return;
+      // 番号を出す時: この登録先に、この登録情報のアカウントで、1 回だけ出してよいと、この端末の鍵で署名する。署名できない時は、何も送らない。
+      let permit: unknown;
+      if (start && sealId && profile && provider) {
+        const { signSealPermit } = await import('@/lib/noah-identity-signer');
+        const account = Object.fromEntries(provider.fields.filter(f => !f.seal && shownValue(f.key).trim()).map(f => [f.key, shownValue(f.key)]));
+        permit = await signSealPermit({ ownerScope: profile.ownerScope, sealId, destination: provider.id, revision: provider.revision, values: account }, 10 * 60_000);
+        if (!permit) throw Error('番号を預けた端末でだけ、出せます。この端末から出す時は、番号を預け直してください。');
+        if (!active.current.mounted || current !== active.current.generation) return;
+      }
       if (start) {
         const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
         ticket = { id: crypto.randomUUID(), key };
@@ -111,7 +120,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       if (start) setActivity('sending');
       const response = await fetch(`/api/noah/registration${start ? '' : `?job=${encodeURIComponent(ticket.id)}`}`, {
         method: start ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(start && sealId ? 65_000 : 25_000), headers: { 'X-Noah-Registration-Key': ticket.key, ...(start ? { 'Content-Type': 'application/json', ...(profile?{[OWNER_SCOPE_HEADER]:profile.ownerScope}:{}) } : {}) },
-        ...(start ? { body: JSON.stringify({ action: 'start', id: ticket.id, providerId: provider!.id, agentId: agent, revision: provider!.revision, termsVersion: provider!.termsVersion, values:Object.fromEntries(Object.entries(values).filter(([key])=>!reusable.includes(key))), ...(profile&&(reusable.length||sealId)?{profile:{revision:profile.revision,fields:reusable,...(sealId?{sealId}:{}),...(provider!.fields.some(f=>f.profileField==='identityDocument'&&reusable.includes(f.key))?{documentId:usedDocument}:{})}}:{}), consent: true, termsAccepted: true }) } : {}),
+        ...(start ? { body: JSON.stringify({ action: 'start', id: ticket.id, providerId: provider!.id, agentId: agent, revision: provider!.revision, termsVersion: provider!.termsVersion, values:Object.fromEntries(Object.entries(values).filter(([key])=>!reusable.includes(key))), ...(profile&&(reusable.length||sealId)?{profile:{revision:profile.revision,fields:reusable,...(sealId?{sealId,permit}:{}),...(provider!.fields.some(f=>f.profileField==='identityDocument'&&reusable.includes(f.key))?{documentId:usedDocument}:{})}}:{}), consent: true, termsAccepted: true }) } : {}),
       });
       // No credentials survive a dispatch, including uncertain outcomes.
       if (current === active.current.generation) { setValues({}); setSealId(''); }
@@ -219,7 +228,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
         {identityFill && vault.profile && (identityKeys.name || identityKeys.email) ? identityFill({ ownerScope: vault.profile.ownerScope, returnTo: agent ? `/noah/registration?${new URLSearchParams({ agent })}` : '/noah/registration', apply: applyIdentity, disabled: busy || vault.busy }) : null}
         {newFields.some(f=>f.type!=='password'&&f.type!=='file') && <p className={styles.hint}>{t('Safari・Chromeに保存した情報を、入力欄の自動入力候補から使えます。')}</p>}
         {newFields.filter(f=>f.required).map(fieldInput)}
-        <NoahRegistrationSeal key={`${provider.id}:${vault.profile?.ownerScope??''}`} provider={provider} allowed={sealAllowed} value={sealId} onChange={setSealId} disabled={busy}/>
+        <NoahRegistrationSeal key={`${provider.id}:${vault.profile?.ownerScope??''}`} provider={provider} ownerScope={vault.profile?.ownerScope??''} allowed={sealAllowed} value={sealId} onChange={setSealId} disabled={busy}/>
         {newFields.some(f=>!f.required) && <details className={styles.optional} onInvalidCapture={event=>{event.currentTarget.open=true;}}><summary>{t('任意の情報を追加')}</summary>{newFields.filter(f=>!f.required).map(fieldInput)}</details>}
         {canSave && <div className={styles.reuseBanner}>
           <div><strong>{t('次のAgentでも、この情報を使う')}</strong><p>{t(saveNext ? '新しい入力をNoahに暗号化して保存します。' : '新しい入力は、今回の送信だけに使います。')}</p></div>
