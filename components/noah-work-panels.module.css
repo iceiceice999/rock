@@ -185,6 +185,25 @@
 }
 .play:focus-visible { outline: 4px solid var(--comic-ink); outline-offset: 3px; }
 
+/* 5 秒の動きを、端末に保存する所。動く絵が重ならないように、終わりの 1 枚の外に置く。 */
+.save { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 4px 14px; align-items: center; min-width: 0; font-weight: 850; }
+.save button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 3px solid var(--comic-ink);
+  background: var(--comic-paper);
+  color: var(--comic-ink);
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+.save button:disabled { opacity: 0.55; cursor: default; }
+.save button:focus-visible, .save input:focus-visible { outline: 4px solid var(--comic-ink); outline-offset: 3px; }
+.save label { display: flex; gap: 8px; align-items: center; min-width: 0; min-height: 44px; cursor: pointer; }
+.save input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--comic-ink); }
+.save output { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+
 /* 動かさない時の並び（動きを減らす設定の人が、押した時）。 */
 .reel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; min-width: 0; }
 .frame { display: grid; min-width: 0; }
