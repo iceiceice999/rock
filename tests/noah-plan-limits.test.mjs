@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { createNoahAskService } from '../lib/noah-ask.ts';
 import { noahToolSha256 } from '../lib/noah-form.ts';
 import { createNoahShelfApi } from '../lib/noah-shelf-api.ts';
+import { NOAH_ASK_END_MESSAGES } from '../lib/noah-ask-store.ts';
+import { createNoahSweep, noSweep, NOAH_SWEEP_LIMITS } from '../lib/noah-sweep.ts';
 import { parseNoahFlags } from '../lib/noah-flags.ts';
 import { NOAH_PLAN_SOURCE, noahPlanActive, noahPlanSourceWithEsim } from '../lib/noah-plan.ts';
 import { NOAH_DEVICE_ACTIVE, parseNoahShelfFlags } from '../lib/noah-shelf.ts';
@@ -254,8 +256,8 @@ void test('a plan reader that cannot read yet is treated like no reader: today\'
 const ACTIVE_FULL = 'この端末で同時に動かせるのは 6 個までです。止めるか、順番を待ちます';
 const settle = async (check) => { for (let i = 0; i < 400 && !check(); i++) await new Promise((resolve) => { setTimeout(resolve, 5); }); assert.ok(check(), 'settled'); };
 /** 有料の本人が、count 個の Agent につないだ世界。相手は、release を呼ぶまで返事をしない。 */
-async function busy(t, count, planLimits = OPEN_PLAN) {
-  const definition = lookup(), held = [], waiting = [];
+async function busy(t, count, planLimits = OPEN_PLAN, definition = lookup()) {
+  const held = [], waiting = [];
   const servers = Object.fromEntries(Array.from({ length: count }, (_, i) => [hostOf(i + 1), mcpServer({ tools: [definition], before: (body) => (body?.method === 'tools/call' ? new Promise((resolve) => { held.push({ query: body.params.arguments.query, release: resolve }); }) : undefined) })]));
   const w = await world(t, servers, { planLimits });
   // 本物の D1 は、batch を 1 つずつ通す。試験の表は、同時の batch を重ねてしまうので、順に通す。
@@ -270,7 +272,7 @@ async function busy(t, count, planLimits = OPEN_PLAN) {
   const states = () => w.asked().map((row) => row.state);
   const running = () => states().filter((state) => state === 'running').length;
   t.after(async () => { for (const item of held) item.release(); await Promise.all(waiting); });
-  return { w, a, ask, held, waiting, states, running };
+  return { w, a, ask, held, waiting, states, running, sha };
 }
 
 void test('W-mii-hardware-4: the seventh Agent waits with the words, starts by itself when one ends, and is called once', async (t) => {
@@ -365,4 +367,97 @@ void test('W-mii-hardware-4: a step of a running package is given back with the 
   held[0].release();
   await settle(() => w.asked()[0].state === 'succeeded');
   assert.equal((await service.ask('owner-p', false, step, parent)).status, 202);
+});
+
+/** 6 つが動き、7 つ目が待っている世界。slow: 6 つが、続けて始めてよい時間（10 秒）を過ぎてから終わった後まで進める。 */
+async function waitingSeventh(t, { slow = false, ...options } = {}) {
+  const b = await busy(t, 7, OPEN_PLAN, options.definition ?? lookup());
+  const first = b.waiting.length;
+  for (let i = 1; i <= 7; i++) { b.w.f.advance(100); assert.equal((await b.ask(i, 100 + i, options.form ? { form: { tool: 'lookup', toolSha256: b.sha, input: { query: `q${100 + i}` }, ...options.form } } : {})).status, 202); }
+  await settle(() => b.held.length === 6);
+  if (slow) {
+    b.w.f.advance(12_000);
+    for (const item of b.held) item.release();
+    await settle(() => b.running() === 0);
+    await Promise.all(b.waiting);
+    assert.deepEqual([b.states().at(-1), b.held.length], ['queued', 6]);
+  }
+  return { ...b, first, saved: () => 'waiting' in b.w.work(b.w.asked().at(-1).work_id).noahRemote };
+}
+
+void test('W-mii-hardware-4 review: after slow requests, a wait outlives the 60-second cleanup and starts when its owner reads it', async (t) => {
+  const { w, a, held, waiting, states } = await waitingSeventh(t, { slow: true });
+  w.f.advance(NOAH_SWEEP_LIMITS.queuedMs + 30_000);
+  assert.deepEqual(await createNoahSweep(w.f.deps)(), noSweep());
+  assert.equal(states().at(-1), 'queued');
+  await a.askGet(uuid(107));
+  await settle(() => held.length === 7);
+  held[6].release();
+  await Promise.all(waiting);
+  assert.deepEqual([states().at(-1), held[6].query], ['succeeded', 'q107']);
+});
+
+void test('W-mii-hardware-4 review: a wait past its time ends when read (patrol closed), on a new request, or by the patrol; the input goes and the place is free', async (t) => {
+  const ends = [
+    ({ a }) => a.asks(),
+    ({ ask }) => ask(1, 300),
+    async ({ w }) => assert.deepEqual(await createNoahSweep(w.f.deps)(), { ...noSweep(), asksFailed: 1 }),
+  ];
+  for (const end of ends) {
+    const b = await waitingSeventh(t, { slow: true });
+    assert.equal(b.saved(), true);
+    b.w.f.advance(NOAH_SWEEP_LIMITS.waitingMs + 1_000);
+    await end(b);
+    const row = () => b.w.asked('id=?', uuid(107))[0];
+    await settle(() => row().state !== 'queued');
+    assert.deepEqual([row().state, row().error, row().tool_calls], ['failed', NOAH_ASK_END_MESSAGES.notStarted, 0]);
+    assert.equal('waiting' in b.w.work(row().work_id).noahRemote, false);
+    assert.equal(b.w.asked('id=? AND finished_at IS NULL', uuid(107)).length, 0);
+    assert.ok(b.held.every((item) => item.query !== 'q107'), 'never sent');
+  }
+});
+
+void test('W-mii-hardware-4 review: a finished run does not wait for the next one it started', async (t) => {
+  const { held, waiting, first, states } = await waitingSeventh(t);
+  held[0].release();
+  const own = await Promise.race([waiting[first].then(() => 'ended'), new Promise((resolve) => { setTimeout(() => resolve('stuck'), 1_000); })]);
+  await settle(() => held.length === 7);
+  assert.deepEqual([own, states()[0], states()[6]], ['ended', 'succeeded', 'running']);
+});
+
+void test('W-mii-hardware-4 review: sending the same waiting request again repeats the words; once it runs, no words', async (t) => {
+  const { w, ask, held, states } = await waitingSeventh(t);
+  const again = await ask(7);
+  assert.deepEqual([again.status, again.body.state, again.body.waiting, again.body.notice, w.asked().length], [200, 'queued', true, ACTIVE_FULL, 7]);
+  held[0].release();
+  await settle(() => states()[6] === 'running');
+  assert.equal('waiting' in (await ask(7)).body, false);
+});
+
+void test('W-mii-hardware-4 review: six running requests of another person do not make me wait', async (t) => {
+  const { w, held, sha } = await waitingSeventh(t);
+  const other = w.as('owner-z', { waitUntil: () => undefined });
+  w.f.advance(100);
+  assert.equal((await other.connect(familyId(1), uuid(801))).body.state, 'connected');
+  const reply = await other.ask({ id: uuid(802), connectionId: uuid(801), form: { tool: 'lookup', toolSha256: sha, input: { query: 'mine' } } });
+  assert.deepEqual([reply.status, 'waiting' in reply.body], [202, false]);
+  await settle(() => held.some((item) => item.query === 'mine'));
+  assert.deepEqual((await other.list()).body.active, { live: 1, limit: 6, device: 'phone' });
+});
+
+void test('W-mii-hardware-4 review: a confirmed write request keeps its confirmation through the wait', async (t) => {
+  const definition = { ...lookup(), annotations: { readOnlyHint: false } };
+  const { w, held, states } = await waitingSeventh(t, { definition, form: { confirm: true } });
+  assert.equal(w.rows('id=?', uuid(7))[0].confirmed_tools_json, '[]');
+  held[0].release();
+  await settle(() => held.length === 7);
+  assert.deepEqual([states()[6], JSON.parse(w.rows('id=?', uuid(7))[0].confirmed_tools_json).map((item) => item.name)], ['running', ['lookup']]);
+});
+
+void test('W-mii-hardware-4 review: if the switch closes during a wait, the wait starts on the next read, with no limit and no words', async (t) => {
+  const { w, held, running, waiting } = await waitingSeventh(t);
+  const closed = w.as('owner-p', { planLimits: { open: false, source: OPEN_PLAN.source }, waitUntil: (work) => { waiting.push(work); } });
+  assert.equal('waiting' in (await closed.askGet(uuid(107))).body, false);
+  await settle(() => held.length === 7);
+  assert.equal(running(), 7);
 });

@@ -31,7 +31,7 @@ import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import { noahAskOwnerHostLimit } from './noah-limits.ts';
 import { NOAH_ACTIVE_AHEAD, NOAH_ACTIVE_OTHERS, noahDeviceActive } from './noah-plan.ts';
 import { noahDeviceActiveText } from './noah-shelf.ts';
-import { NOAH_SWEEP_LIMITS } from './noah-sweep.ts';
+import { finishNotStartedNoahAsk, NOAH_ASK_WAITING, NOAH_SWEEP_LIMITS } from './noah-sweep.ts';
 import { NOAH_CHECK_COLUMNS, NOAH_PROBE_FAMILY, noahCheckState, noahFamilyWrites, type NoahCheckRow, type NoahProbeFamily } from './noah-intake-probe.ts';
 import { NoahMouthError, noahMcpCall, type NoahHandshake, type NoahToolDef } from './noah-mouth-mcp-remote.ts';
 import { createNoahRemoteWork, startNoahRemoteWork, type NoahRemoteOutcome } from './noah-remote-work.ts';
@@ -55,7 +55,7 @@ export const NOAH_ASK_RUN_LIMITS = {
   callMs: 20_000,
   /** 実行の場が持つ時間。これを過ぎても `running` の依頼は、巡回の合図が「結果不明」にする（spec-88 の 9.5）。 */
   leaseMs: 30_000,
-  /** 依頼が終わった後、同じ実行の中で、待っている次の依頼を始めてよいのは、始めてからこの時間まで（lib/noah-package-run.ts の chainMs と同じ）。過ぎた分は、画面の読み直しが始める。 */
+  /** 依頼が終わった後、同じ実行の中で、待っている次の依頼を始めてよいのは、始めてからこの時間まで（lib/noah-package-run.ts の chainMs と同じ）。過ぎた分は、本人が依頼を読んだ時に始まる（NOAH_SWEEP_LIMITS.waitingMs まで待てる）。 */
   chainMs: 10_000,
   /** 一覧に出す数。 */
   listed: 50,
@@ -114,7 +114,20 @@ export function createNoahAskService(deps: NoahAskDependencies) {
   const afterwards = async (work: Promise<unknown>) => { if (deps.waitUntil) deps.waitUntil(work); else await work; };
 
   /** 同時の数を数える時の、時刻の下限 2 つ（実行の場がまだある lease・待ちと見る受付の時刻）。巡回の後始末と同じ決まり。 */
-  const activeSince = (at: number) => [at - NOAH_ASK_LEASE_GRACE_MS, at - NOAH_SWEEP_LIMITS.queuedMs] as const;
+  const activeSince = (at: number) => [at - NOAH_ASK_LEASE_GRACE_MS, at - NOAH_SWEEP_LIMITS.waitingMs] as const;
+  /** その依頼が、同時の数の空きを待っているなら、応答に添える印と文。 */
+  const waitingNote = async (row: NoahAskRow) => {
+    const active = row.state === 'queued' ? await noahDeviceActive(db, deps.planLimits, row.owner_id) : null;
+    if (!active) return {};
+    const since = activeSince(now());
+    return await prepare(`SELECT 1 AS waiting FROM noah_asks WHERE id=? AND ${NOAH_ACTIVE_AHEAD} >= ?`, row.id, since[0], ...since, active.limit).first() ? { waiting: true, notice: noahDeviceActiveText(active.limit) } : {};
+  };
+  /** 待てる長さを過ぎた、本人の待ちを終える（巡回が閉じていても、入力と依頼の枠を残し続けない）。 */
+  async function expireWaits(owner: string): Promise<void> {
+    const rows = (await prepare(`SELECT ${NOAH_ASK_COLUMNS} FROM noah_asks WHERE owner_id=? AND finished_at IS NULL AND state='queued' AND created_at<? AND ${NOAH_ASK_WAITING} ORDER BY created_at LIMIT ?`,
+      owner, now() - NOAH_SWEEP_LIMITS.waitingMs, NOAH_SWEEP_LIMITS.each).all<NoahAskRow>()).results;
+    for (const row of rows) await finishNotStartedNoahAsk(deps, row);
+  }
 
   /** 依頼 1 件の応答。終わって成果がある依頼は、Work から成果の文を読んで添える（正本は Work）。 */
   async function detail(row: NoahAskRow): Promise<Record<string, unknown>> {
@@ -138,7 +151,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
       const same = await prepare(`SELECT ${NOAH_ASK_COLUMNS} FROM noah_asks WHERE id=?`, input.id).first<NoahAskRow>();
       if (!same) return null;
       // 別の本人が使った ID も、同じ文で断る（その人の行を返さない）。
-      return same.owner_id === owner && same.request_sha256 === requestSha256 ? reply(200, await detail(same)) : failed(409, NOAH_ASK_MESSAGES.changedRequest);
+      return same.owner_id === owner && same.request_sha256 === requestSha256 ? reply(200, { ...await detail(same), ...await waitingNote(same) }) : failed(409, NOAH_ASK_MESSAGES.changedRequest);
     };
     const again = await replayed();
     if (again) return again;
@@ -149,6 +162,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     await deps.authorizeAction?.(owner, familyKey, input.tool, input.toolSha256, input.confirm);
 
     // 頼む前の上限。越えていれば、Work も行も作らない。相手へも送らない。
+    if (deps.planLimits?.open === true) await expireWaits(owner);
     const at = now();
     const counts = await intakeStatement(db, NOAH_LISTING_SQL.gate, { owner, host: target.host, minute_ago: at - 60_000, day_ago: at - 86_400_000 })
       .first<{ open: number; last_minute: number; last_day: number; host_last_minute: number }>();
@@ -188,7 +202,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
       const same = await replayed();
       if (same) return same;
       const busy = active && parent ? (await prepare(`SELECT ${NOAH_ACTIVE_OTHERS} AS n`, owner, input.connectionId, ...since).first<{ n: number }>())?.n ?? 0 : 0;
-      return failed(409, active && busy >= active.limit ? noahDeviceActiveText(active.limit) : NOAH_ASK_MESSAGES.full);
+      return active && busy >= active.limit ? failed(409, noahDeviceActiveText(active.limit), { waiting: true }) : failed(409, NOAH_ASK_MESSAGES.full);
     }
     const waiting = active && (results[2]?.results?.length ?? 0) > 0 ? { waiting: true, notice: noahDeviceActiveText(active.limit) } : {};
     return { ...reply(202, { id: input.id, workId, state: 'queued', mode: 'form', revision: 1, ...waiting }), run: () => run(owner, input.id, input.input, input.confirm, parent) };
@@ -344,28 +358,34 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     } finally {
       // 握手のセッションを閉じる（成果と状態を書き終えた後。届かなくても、依頼の結果は変わらない）。
       if (close) await afterwards(close().catch(() => undefined));
-      // 空きができたので、待っている次の依頼を始める。
-      if (active && now() <= until) await resume(owner, until);
+      // 空きができたので、待っている次の依頼を始める。自分の終わりを、次の依頼の終わりまで待たせない（預ける先が無い時、カードの実行の頼みは始めず、本人の読み直しに任せる）。
+      if (active && now() <= until) {
+        if (deps.waitUntil) deps.waitUntil(resume(owner, until)); else if (!parent) await resume(owner, until);
+      }
     }
   }
 
   /**
-   * 順番が来た、待っている依頼を始める（古い順）。依頼が終わった時と、画面が依頼を読み直した時に呼ぶ。切り替えが閉じている時は、何もしない。
+   * 順番が来た、待っている依頼を始める（古い順）。依頼が終わった時と、画面が依頼を読み直した時に呼ぶ。待てる長さを過ぎた物は、ここで終える。
+   * 待っている間に切り替えが閉じた時は、上限が無いので、残っている待ちを全部始める。
    * 何回呼んでも、同じ依頼は 1 回だけ動く（run が、queued の行を取れた時だけ進む）。
    */
   async function resume(owner: string, until?: number): Promise<void> {
     try {
       const active = await noahDeviceActive(db, deps.planLimits, owner);
-      if (!active) return;
+      await expireWaits(owner);
       const since = activeSince(now());
-      const ready = (await prepare(`SELECT id,work_id FROM noah_asks WHERE owner_id=? AND finished_at IS NULL AND state='queued' AND stop_requested=0 AND created_at>=?
-        AND ${NOAH_ACTIVE_AHEAD} < ? ORDER BY created_at,id LIMIT ?`, owner, since[1], since[0], ...since, active.limit, flags.askLimits.open).all<{ id: string; work_id: string }>()).results;
+      const ready = (await prepare(`SELECT id,work_id FROM noah_asks WHERE owner_id=? AND finished_at IS NULL AND state='queued' AND stop_requested=0 AND created_at>=? AND ${NOAH_ASK_WAITING}
+        ${active ? `AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} ORDER BY created_at,id LIMIT ?`, owner, since[1], ...(active ? [since[0], ...since, active.limit] : []), flags.askLimits.open).all<{ id: string; work_id: string }>()).results;
       await Promise.all(ready.map(async (row) => {
         const saved = (await jobs.get(owner, row.work_id))?.noahRemote?.waiting;
         if (saved) await run(owner, row.id, saved.input, saved.confirm, undefined, until);
       }));
     } catch { /* 始められなかった依頼は queued のまま。次の読み直しか、巡回の後始末が片付ける。 */ }
   }
+
+  /** 本人に、空きを待っている依頼が残っているか。 */
+  const waits = async (owner: string) => !!(await prepare(`SELECT 1 AS ok FROM noah_asks WHERE owner_id=? AND finished_at IS NULL AND state='queued' AND ${NOAH_ASK_WAITING} LIMIT 1`, owner).first());
 
   /** `GET /api/noah/ask/[id]`。成果の文は、この 1 件の方にだけ付ける。 */
   async function get(owner: string, id: string): Promise<NoahAskReply> {
@@ -428,7 +448,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     return after ? reply(200, await detail(after)) : failed(404, NOAH_ASK_MESSAGES.missing);
   }
 
-  return { ask, run, resume, get, list, stop };
+  return { ask, run, resume, waits, get, list, stop };
 }
 
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
@@ -473,9 +493,9 @@ export function createNoahAskApi(deps: NoahAskApiDependencies) {
     return value;
   };
   const missing = () => json({ error: NOAH_ASK_MESSAGES.missing }, 404);
-  /** 読んだ依頼の中に、順番を待つ物があれば、空きを見て始める（切り替えが閉じている時は、何もしない）。 */
+  /** 読んだ依頼の中に、順番を待つ物があれば、空きを見て始める（切り替えが閉じている時は、閉じる前から待っている物が残っている時だけ）。 */
   const wake = async (owner: string, asks: { state?: unknown }[]) => {
-    if (deps.planLimits?.open !== true || !asks.some((ask) => ask.state === 'queued')) return;
+    if (!asks.some((ask) => ask.state === 'queued') || !(await service.waits(owner).catch(() => false))) return;
     const work = service.resume(owner);
     if (deps.waitUntil) deps.waitUntil(work); else await work;
   };
