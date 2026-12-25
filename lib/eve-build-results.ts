@@ -6,6 +6,8 @@
  * - 合格は Jev だけが決める（AGENTS.md §7）。サーバーが受け取って保存した成果を、保存した合格条件で、ここで Jev の判定（jevTrialVerdict）に通す。
  *   呼ぶ側（Eve・画面）から「合格した」を受け取る引数は無い。機械で判定できない条件（unknown）の時は、行を足さない。
  * - 作った 1 回 = 自分用 Agent 1 つ。最初に判定できた 1 回だけが残る。後の仕事で書き換えない。
+ * - 続けて任せた回（cloud.standing。サーバーが仕事を作る時に付ける印）では、成績の行を足さない。作り終えた時の試しではなく、
+ *   文の末尾に成果でない制御の部分（@@noah）が付く事があるため。名義だけの修復は、この回でも動く。
  * - 成績だけ書けて名義で失敗した時は、同じ Agent の次の仕事が終わった時に、名義だけを足す。
  * - 設定 EVE_BUILD_RESULTS が閉じている間は、口が無い（undefined）。表を読みも書きもしない。失敗しても、仕事の結果は止めない。
  */
@@ -38,6 +40,7 @@ export function eveBuildResultHook(deps: {
       const agentRef = evePersonalAgentRef(id);
       const known = await db.prepare('SELECT 1 AS hit FROM eve_build_results WHERE build_id=?').bind(id).first<{ hit: number }>();
       if (!known) {
+        if (cloud.standing) return;
         const plan = (await personalAgents(db).get(owner, id))?.noahAutomation.value;
         if (!plan || typeof remote.result?.text !== 'string') return;
         const { verdict } = jevTrialVerdict(plan.acceptance, remote.result.text);

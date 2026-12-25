@@ -56,8 +56,10 @@ async function world(t, { design = plan, open = true, titleFirst } = {}) {
   };
   const api = createNoahCloudApi(deps), resultApi = createNoahCloudResultApi(deps), agents = personalAgents(f.db);
   await agents.create(OWNER, agents.record(AGENT, design, design.name), 32);
-  const start = async (jobId) => {
-    const response = await api(new Request(origin + '/api/noah/cloud-agents', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': await ownerScopeFor(OWNER) }, body: JSON.stringify({ projectId: project, action: 'start', connectionId: id(6), jobId, personalAgentId: AGENT, prompt: '秘密の依頼の文' }) }));
+  // 続けて任せた回は、本物の口に、lib/noah-standing-server.ts と同じ印を渡して始める。
+  const standingApi = createNoahCloudApi({ ...deps, personalPrompt: () => '続けて任せた回の文', workMark: { standing: true } });
+  const start = async (jobId, { standing = false } = {}) => {
+    const response = await (standing ? standingApi : api)(new Request(origin + '/api/noah/cloud-agents', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': await ownerScopeFor(OWNER) }, body: JSON.stringify({ projectId: project, action: 'start', connectionId: id(6), jobId, personalAgentId: AGENT, prompt: '秘密の依頼の文' }) }));
     assert.equal(response.status, 202);
   };
   const deliver = async (jobId, text = GOOD, patch = {}) => {
@@ -123,6 +125,39 @@ void test('when the title fails after the result is written, the job still succe
   assert.equal(w.titles().length, 1); assert.equal(w.titles()[0].agent_ref, written[0].agent_ref);
 });
 
+void test('a standing run never becomes the build result, even when only its control lines hold the passing words', async (t) => {
+  const w = await world(t);
+  const texts = ['新しい知らせはありません。\n@@noah\nsay: no', '変わりなし。\n@@noah\nsay: yes\ntitle: 金額と期日\nremember: 金額と期日', GOOD];
+  for (const [n, text] of texts.entries()) {
+    await w.start(id(10 + n), { standing: true });
+    assert.equal(await w.deliver(id(10 + n), text), 200);
+    assert.deepEqual([w.results(), w.titles()], [[], []], text);
+  }
+  await w.start(id(1));
+  assert.equal(await w.deliver(id(1), BAD), 200);
+  const written = w.results();
+  assert.deepEqual(written.map((row) => row.passed), [0], 'ふつうの仕事の判定だけが残る');
+  assert.equal(w.titles().length, 1);
+  await w.start(id(20), { standing: true });
+  assert.equal(await w.deliver(id(20), GOOD), 200);
+  assert.deepEqual(w.results(), written);
+  assert.deepEqual(w.warnings, []);
+});
+
+void test('a standing run still repairs a missing title when the result row is already there', async (t) => {
+  const w = await world(t);
+  w.state.titleDown = true;
+  await w.start(id(1));
+  assert.equal(await w.deliver(id(1)), 200);
+  const written = w.results();
+  assert.equal(written.length, 1); assert.deepEqual(w.titles(), []);
+  w.state.titleDown = false;
+  await w.start(id(2), { standing: true });
+  assert.equal(await w.deliver(id(2), '変わりなし。\n@@noah\nsay: no'), 200);
+  assert.deepEqual(w.results(), written);
+  assert.deepEqual(w.titles().map((row) => row.agent_ref), [written[0].agent_ref]);
+});
+
 void test('Eve cannot pass itself: claims in the design, the job and the result text are ignored', async (t) => {
   const w = await world(t, { design: { ...plan, trial: 'passed', passed: 1, verdict: 'pass' } });
   await w.start(id(1));
@@ -167,7 +202,7 @@ void test('the migration only adds, changes nothing when run twice, and the tabl
     sql.exec(migration); const first = schema();
     sql.exec(migration); assert.equal(schema(), first);
     const good = { build_id: AGENT, agent_ref: evePersonalAgentRef(AGENT), step_ref: 'extract', model_ref: 'm', place: 'cloud', passed: 1, cost_milli_yen: 0, duration_ms: 0, recorded_at: 1 };
-    const names = Object.keys(good), insert = (patch) => sql.prepare(`INSERT INTO eve_build_results (${names}) VALUES (${names.map(() => '?')})`).run(...names.map((name) => ({ ...good, ...patch })[name]));
+    const names = Object.keys(good), insert = (patch) => sql.prepare(`INSERT INTO eve_build_results (${names.join(',')}) VALUES (${names.map(() => '?').join(',')})`).run(...names.map((name) => ({ ...good, ...patch })[name]));
     for (const patch of [{ passed: 2 }, { passed: -1 }, { passed: null }, { passed: 0.5 }, { cost_milli_yen: -1 }, { duration_ms: -1 }, { place: 'home' }, { build_id: 'short' }, { agent_ref: '' }, { model_ref: '' }, { step_ref: '' }, { recorded_at: null }])
       assert.throws(() => insert(patch), /constraint failed/, JSON.stringify(patch));
     insert({});

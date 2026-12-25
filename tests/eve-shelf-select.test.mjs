@@ -131,7 +131,7 @@ void test('S10: swapping which rows are ours never changes the order of choice',
   const expected = { cost: [M120, 'model-x', M20], speed: ['model-x', M120, M20], 'few records': [M120, 'model-x', M20], 'no records': [M120, 'model-x', M20] };
   for (const [name, values] of Object.entries(sets)) for (const kinds of owners) {
     const rows = models.map((model, i) => row('plan', model, { exam: exam('plan-v1'), ...values[i], ...kinds[i] }));
-    assert.deepEqual(order(rows), expected[name], `${name}: ${kinds.map((k) => k.providerRef)}`);
+    assert.deepEqual(order(rows), expected[name], `${name}: ${kinds.map((k) => k.providerRef).join(",")}`);
     assert.deepEqual(order([...rows].reverse()), expected[name]);
   }
 });
