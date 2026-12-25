@@ -474,6 +474,25 @@ void test('standing runs are excluded from per-work notices; notifyOwner rings o
   const closed = createNoahPush({ ...f, config, enabled: false, fetcher: async () => { throw Error('must not send'); } });
   assert.equal(await closed.notifyOwner('alice', 'standing:x'), false);
 });
+void test('notifyOwnerDelivered is true only when a provider accepted the push', async (t) => {
+  const f = fixture(t),
+    config = await vapid();
+  let answer = () => new Response(null, { status: 201 }), sent = 0;
+  const service = createNoahPush({ ...f, config, enabled: true, fetcher: async () => { sent++; return answer(); } });
+  const ring = () => service.notifyOwnerDelivered('alice', 'guard-' + randomUUID());
+  assert.equal(await ring(), false, 'no device');
+  await f.call((r) => service.handle(r), { action: 'subscribe', revision: 0, endpoint: 'https://fcm.googleapis.com/fcm/send/guard' });
+  assert.equal(await ring(), true);
+  answer = () => new Response(null, { status: 503 });
+  assert.equal(await ring(), false, 'refused');
+  answer = () => { throw Error('network'); };
+  assert.equal(await ring(), false, 'unreachable');
+  assert.equal(sent, 3, 'each notice is sent once');
+  answer = () => new Response(null, { status: 410 });
+  assert.equal(await ring(), false, 'gone');
+  const closed = createNoahPush({ ...f, config, enabled: false, fetcher: async () => { throw Error('must not send'); } });
+  assert.equal(await closed.notifyOwnerDelivered('alice', 'guard-x'), false);
+});
 void test('push subscription rejects arbitrary endpoints, and ambiguity is not replayed after restart', async (t) => {
   for (const endpoint of [
     'http://fcm.googleapis.com/fcm/send/a',

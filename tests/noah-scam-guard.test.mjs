@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { screen } from './fixtures/noah/screen.mjs';
 import { d1 } from './fixtures/noah/sns.mjs';
@@ -65,16 +66,16 @@ void test('日常の会話・注意喚起・情報不足で自動連絡をしな
 });
 
 const origin = 'https://noah.test';
-function world(t, fail = false) {
+function world(t, fail = false, wrap = db => db) {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   sql.exec('CREATE TABLE work_jobs (id TEXT PRIMARY KEY, user_id TEXT, payload TEXT, revision INTEGER, updated_at TEXT)');
   let now = Date.UTC(2026, 11, 18);
   const calls = [];
   const api = createScamGuardApi({
-    db: d1(sql).db, now: () => now,
+    db: wrap(d1(sql).db), now: () => now,
     authenticate: async req => { const who = req.headers.get('actor'); if (!who) throw new Error('UNAUTHORIZED'); return who; },
-    notify: async (who, source) => { calls.push([who, source]); if (fail) throw Error('push failed'); },
+    notify: async (who, source) => { calls.push([who, source]); if (fail === true) throw Error('push failed'); return fail !== 'false'; },
   });
   async function send(user, body, headers) {
     const r = await api(new Request(origin + '/api/noah/scam-guard', {
@@ -263,4 +264,189 @@ void test('サインイン前の相談はサインイン後の通知に使わな
   assert.equal(page.find('textarea')[0].props.value, '');
   assert.ok(page.find('button', '確認する')[0].props.disabled);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+// 連絡の保存（UPDATE）の直前に、ほかの操作を割り込ませる。times 回まで。
+function between(db, act, times = 1) {
+  const race = { on: false, count: 0 };
+  return { race, db: { ...db, prepare(query) {
+    const statement = db.prepare(query);
+    if (!/^UPDATE work_jobs/.test(query)) return statement;
+    return { ...statement, bind: (...args) => {
+      const bound = statement.bind(...args);
+      return { ...bound, run: async () => {
+        if (race.on && race.count < times) { race.count++; race.on = false; await act(); race.on = true; }
+        return bound.run();
+      } };
+    } };
+  } } };
+}
+
+void test('「確認した」と重なった違う種類の連絡を落とさない。やり直しは決まった回数で止める', async t => {
+  let act;
+  const wrapped = {};
+  const w = world(t, false, db => { const b = between(db, () => act(), 1); wrapped.race = b.race; return b.db; });
+  const { pair, accept, alert } = await w.invite();
+  await w.send('member', accept);
+  await w.send('member', alert);
+  const first = (await w.send('guardian')).watching[0].latest;
+  let seen;
+  act = async () => { seen = await w.send('guardian', { action: 'seen', id: pair.id, key: pair.key, at: first.at }); };
+  wrapped.race.on = true;
+  const result = await w.send('member', { ...alert, kind: 'credentials' });
+  wrapped.race.on = false;
+  assert.equal(seen.status, 200);
+  assert.equal(result.status, 200);
+  assert.equal(result.recorded, true);
+  const latest = (await w.send('guardian')).watching[0].latest;
+  assert.equal(latest.kind, 'credentials');
+  assert.equal(latest.seen, null);
+  assert.deepEqual(latest.earlier, []); // 確認済みの物は、もう未確認の並びに戻さない
+});
+
+void test('確認していない違う種類の連絡どうしが重なっても、両方が残る', async t => {
+  const { invite, send } = world(t);
+  const { accept, alert } = await invite();
+  await send('member', accept);
+  const results = await Promise.all(['phishing', 'credentials', 'help'].map(kind => send('member', { ...alert, kind })));
+  assert.ok(results.every(r => r.recorded));
+  const { latest } = (await send('guardian')).watching[0];
+  assert.deepEqual([latest.kind, ...latest.earlier.map(a => a.kind)].sort(), ['credentials', 'help', 'phishing']);
+});
+
+void test('重なり続けた時は、読み直しを 3 回で止めて、残ったと答えない', async t => {
+  let guard, key, id;
+  const wrapped = {};
+  const w = world(t, false, db => {
+    // 毎回、別の画面の更新が先に入る。
+    const b = between(db, async () => { w.sql.prepare("UPDATE work_jobs SET revision=revision+1, payload=json_set(payload,'$.revision',revision+1) WHERE id=?").run(id); }, 99);
+    wrapped.race = b.race; return b.db;
+  });
+  ({ pair: { key, id }, accept: guard } = await w.invite());
+  await w.send('member', guard);
+  wrapped.race.on = true;
+  const result = await w.send('member', { action: 'alert', key, kind: 'phishing' });
+  wrapped.race.on = false;
+  assert.equal(result.status, 409);
+  assert.equal(result.recorded, undefined);
+  assert.equal(wrapped.race.count, 4); // 初めの 1 回と、やり直し 3 回
+  assert.equal(w.calls.length, 0);
+});
+
+for (const [name, again] of [['解除', false], ['解除してから再招待', true]]) {
+  void test('やり直しの間に' + name + 'されたら、連絡も通知も 0 件', async t => {
+    let act;
+    const wrapped = {};
+    const w = world(t, false, db => { const b = between(db, () => act()); wrapped.race = b.race; return b.db; });
+    const { pair, accept, alert } = await w.invite();
+    await w.send('member', accept);
+    act = async () => {
+      assert.equal((await w.send('guardian', { action: 'remove', id: pair.id, key: pair.key })).status, 200);
+      if (again) await w.invite();
+    };
+    wrapped.race.on = true;
+    const result = await w.send('member', alert);
+    wrapped.race.on = false;
+    assert.equal(result.status, 409);
+    assert.equal(result.recorded, undefined);
+    assert.equal(w.calls.length, 0);
+    assert.ok((await w.send('guardian')).watching.every(p => p.latest === null));
+  });
+}
+
+void test('同じ種類の連絡を 1 分に 2 回送っても、通知は 1 回。確認の後でも重ねて鳴らさない', async t => {
+  const { invite, send, calls, tick } = world(t);
+  const { pair, accept, alert } = await invite();
+  await send('member', accept);
+  assert.equal((await send('member', alert)).push, 'sent');
+  tick(1000);
+  assert.deepEqual(await send('member', alert), { status: 200, recorded: false, pending: true, push: 'held' });
+  const { latest } = (await send('guardian')).watching[0];
+  await send('guardian', { action: 'seen', id: pair.id, key: pair.key, at: latest.at });
+  tick(1000);
+  const again = await send('member', alert);
+  assert.equal(again.recorded, true);
+  assert.equal(again.push, 'held');
+  assert.equal(calls.length, 1);
+  tick(60000);
+  assert.equal((await send('member', { ...alert, kind: 'help' })).push, 'sent');
+  assert.equal(calls.length, 2);
+});
+
+for (const fail of [true, 'false']) {
+  void test('通知を出せない時（' + (fail === true ? '例外' : '届く端末が無い') + '）は、記録を残して failed と答える。続けた連絡の文は、届いたと言わない', async t => {
+    const { invite, send } = world(t, fail);
+    const { accept, alert } = await invite();
+    await send('member', accept);
+    const result = await send('member', alert);
+    assert.deepEqual(result, { status: 200, recorded: true, push: 'failed' }); // 理由や相手の携帯の状態は返さない
+    assert.equal((await send('guardian')).watching[0].latest.kind, 'phishing');
+    const ui = screen({ fetch: async request => { const body = await send('member', request.body, request.headers); return { status: body.status, body }; } });
+    const page = ui.mount('components/noah-scam-guard.tsx');
+    await page.tick(0);
+    await page.click('今すぐ相談を知らせる');
+    assert.match(page.text(), /続けての連絡なので、携帯の通知は重ねていません。急ぐときは電話してください。/);
+  });
+}
+
+void test('通知に失敗した時の画面の文。相手の携帯の状態は出さない', async t => {
+  const { invite, send } = world(t, true);
+  const { accept } = await invite();
+  await send('member', accept);
+  const ui = screen({ fetch: async request => { const body = await send('member', request.body, request.headers); return { status: body.status, body }; } });
+  const page = ui.mount('components/noah-scam-guard.tsx');
+  await page.tick(0);
+  await page.click('今すぐ相談を知らせる');
+  assert.match(page.text(), /相手のNoahには残りました。携帯の通知は出せませんでした。電話してください。/);
+});
+
+void test('仕事の画面の入口は、設定が済んだ人にだけ出る。押すと貼る欄と 5 つの選び方が開く', async t => {
+  const { invite, send, calls } = world(t);
+  const mount = user => {
+    const ui = screen({ fetch: async request => { const body = await send(user, request.body, request.headers); return { status: body.status, body }; } });
+    return { ui, page: ui.mount('components/noah-scam-guard.tsx', { inbox: true }) };
+  };
+  const { accept } = await invite();
+  const before = mount('member'), guardian = mount('guardian'), other = mount('third');
+  for (const { page } of [before, guardian, other]) { await page.tick(0); assert.equal(page.text(), ''); }
+  await send('member', accept);
+  const { ui, page } = mount('member');
+  await page.tick(0);
+  assert.equal(page.find('button', '怪しい連絡が来た').length, 1);
+  assert.equal(page.find('textarea').length, 0);
+  await page.click('怪しい連絡が来た');
+  assert.equal(page.find('textarea').length, 1);
+  assert.equal(page.find('button').filter(b => 'aria-pressed' in b.props).length, 5);
+  await page.change(page.find('textarea')[0], 'この暗証番号を教えて 123456 sample.invalid');
+  await page.click('確認する');
+  assert.match(page.text(), /いったん止めて/);
+  assert.match(page.text(), /相手のNoahに記録/);
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(JSON.stringify([ui.calls, [...ui.storage]]), /sample\.invalid|暗証番号を教えて/);
+});
+
+void test('開いた後に通信が切れても、判定と電話の案内は出る', async () => {
+  let down = false;
+  const ui = screen({ fetch: () => {
+    if (down) throw new Error('offline');
+    return { body: { ownerScope: 'a', code: 'x', received: { key: 'p', active: true, check: 'ABCDEF0123' }, watching: [] } };
+  } });
+  const page = ui.mount('components/noah-scam-guard.tsx', { inbox: true });
+  await page.tick(0);
+  await page.click('怪しい連絡が来た');
+  down = true;
+  await page.click('連絡状況を更新');
+  await page.click('もう払った');
+  await page.click('確認する');
+  assert.match(page.text(), /いったん止めて/);
+  assert.match(page.text(), /いつもの番号に電話/);
+});
+
+void test('仕事の画面の押す所は 44px 以上（高齢の人向けの候補 56px）、文字は 18px', () => {
+  const css = readFileSync(new URL('../components/noah-scam-guard.module.css', import.meta.url), 'utf8');
+  const [, selectors, height, size] = /(\.guard\.large button[^{]*)\{ min-height:(\d+)px; font-size:(\d+)px; \}/.exec(css);
+  assert.ok(Number(height) >= 56 && Number(size) >= 18);
+  for (const part of ['button', 'a', 'summary']) assert.ok(selectors.includes('.guard.large ' + part));
+  // 後の行で、小さい高さに戻していない。
+  assert.ok([...css.matchAll(/min-height:(\d+)px/g)].every(m => Number(m[1]) >= 44));
 });
