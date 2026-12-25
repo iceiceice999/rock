@@ -17,13 +17,14 @@ const NOW = Date.UTC(2026, 11, 11, 3), DAY = 86_400_000;
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 /** 名前から決まる UUID（試験を何回流しても同じ並びになる）。 */
 const id = (name) => { const h = sha(name); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
+const byText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const clean = (prompt, result) => `【依頼】\n${prompt}\n\n【成果】\n${result}`;
 
 function fixture(t, { migrate = true, noBucket = false } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,payload TEXT NOT NULL,revision INTEGER DEFAULT 0 NOT NULL,updated_at TEXT NOT NULL)');
   if (migrate) for (const part of MIGRATION.split('--> statement-breakpoint')) if (part.trim()) sql.exec(part);
-  const hooks = {}, queries = [], files = new Map();
+  const hooks = {}, queries = [], files = new Map(), marks = new Map();
   const db = { prepare(query) {
     const go = async (kind, args) => {
       queries.push(query);
@@ -35,9 +36,9 @@ function fixture(t, { migrate = true, noBucket = false } = {}) {
     return statement([]);
   } };
   const bucket = {
-    async put(key, value) { await hooks.put?.(key); files.set(key, value); await hooks.stored?.(key); return {}; },
+    async put(key, value, options) { await hooks.put?.(key); files.set(key, value); marks.set(key, options?.customMetadata); await hooks.stored?.(key); return {}; },
     async delete(key) { await hooks.delete?.(key); files.delete(key); },
-    async head(key) { return files.has(key) ? { key } : null; },
+    async head(key) { await hooks.head?.(key); return files.has(key) ? { key, customMetadata: marks.get(key) } : null; },
   };
   let clock = NOW;
   const f = {
@@ -115,7 +116,7 @@ void test('止まった後: R2 の失敗でも、表の書き込みの失敗で�
   assert.deepEqual({ ...f.row(workId) }, { object_key: null, removed_at: null });
   assert.equal(f.files.size, 0);
   delete f.hooks.put;
-  f.hooks.query = (query) => { if (/^UPDATE eve_learning_decisions AS d SET object_key/.test(query)) throw Error('d1 down'); };
+  f.hooks.query = (query) => { if (query.startsWith('UPDATE eve_learning_decisions AS d SET object_key')) throw Error('d1 down'); };
   assert.equal((await f.corpus.tick()).place.failed, 1);
   assert.equal(f.files.size, 1);
   assert.equal(f.row(workId).object_key, null);
@@ -159,7 +160,7 @@ void test('取り消し: 期限切れの記録は消さない。表に書けな�
   const f = fixture(t); await f.consent('old', { endsAt: NOW + DAY }); await f.consent('u');
   await f.record('old', 'old'); await f.corpus.place(); f.wait(2 * DAY);
   await f.record('u', 'a');
-  f.hooks.query = (query) => { if (/^UPDATE eve_learning_decisions AS d/.test(query)) throw Error('d1 down'); };
+  f.hooks.query = (query) => { if (query.startsWith('UPDATE eve_learning_decisions AS d')) throw Error('d1 down'); };
   await f.corpus.place(); delete f.hooks.query;
   assert.equal(f.files.size, 2);
   f.revoke('u');
@@ -233,7 +234,7 @@ void test('束: 一覧から計算し直した数と指紋が、束の行と同�
   assert.equal(row.record_count, hashesOf(manifest).length);
   assert.equal(row.records_sha256, sha(hashesOf(manifest).sort().join('\n')));
   // 36 件の 5% は 1 件。1 人 1 件まで、一番先に通った物が入る。
-  assert.deepEqual(hashesOf(manifest).sort(), users.map(u => sha(clean(`議事録 ${u}0 の日付を抜き出す`, `結果 ${u}0`))).sort());
+  assert.deepEqual(hashesOf(manifest).sort(), users.map(u => sha(clean(`議事録 ${u}0 の日付を抜き出す`, `結果 ${u}0`))).sort(byText));
   for (const r of manifest.records) assert.ok(f.files.has(r.objectKey));
   const text = JSON.stringify(manifest);
   for (const user of users) for (const mark of [(await ownerScopeFor(user)).slice(9), id(`consent ${user}`), id(`${user}0`)]) assert.ok(!text.includes(mark));
@@ -252,7 +253,7 @@ void test('束: 作っている間の取り消しでも、その人の記録が�
     assert.equal(made.state, 'created', point); assert.ok(done);
     assert.equal(f.batches()[0].record_count, 2);
     assert.equal(f.manifests().length, 1, point); // 書けなかった束の一覧は残らない
-    assert.deepEqual(hashesOf(f.manifests()[0]).sort(), [own.get('u'), own.get('w')].sort());
+    assert.deepEqual(hashesOf(f.manifests()[0]).sort(), [own.get('u'), own.get('w')].sort(byText));
   }
 });
 
@@ -267,7 +268,7 @@ void test('束: 毎回取り消しが入る時は、束を作らずに次の合�
 void test('束: 同じ月に 2 回・同時に 2 つ動かしても 1 つ。今ある束の中身は変わらない', { skip }, async (t) => {
   const f = fixture(t); for (const user of ['u', 'v']) { await f.consent(user); await f.record(user, user, { placed: true }); }
   const pair = await Promise.all([batchOf(f), batchOf(f)]);
-  assert.deepEqual(pair.map(r => r.state).sort(), ['created', 'exists']);
+  assert.deepEqual(pair.map(r => r.state).sort(byText), ['created', 'exists']);
   assert.equal(pair[0].id, pair[1].id);
   const before = f.batches(), list = f.manifests();
   assert.equal(before.length, 1); assert.equal(list.length, 1);
@@ -315,12 +316,12 @@ void test('束: 期限切れ・まだ置いていない・次の月の・消し�
 });
 
 void test('合図: 終わった月の束を、400 件たまった工程だけに 1 つ作る。1 つの失敗がほかを止めない', { skip }, async (t) => {
-  const f = fixture(t); f.setClock(Date.UTC(2027, 0, 2));
+  const f = fixture(t); f.setClock(Date.UTC(2027, 0, 2, 18)); // 束の候補を確かめる時刻
   for (let u = 0; u < 20; u++) { await f.consent(`p${u}`); for (let i = 0; i < 20; i++) if (u + i) await f.record(`p${u}`, `p${u}-${i}`, { placed: true }); }
   assert.equal(EVE_LEARNING_BATCH_MIN_RECORDS, 400);
   assert.deepEqual((await f.corpus.tick()).batch, { created: 0, exists: 0, tooFew: 3, retry: 0, preparing: 0, failed: 0 });
   for (let u = 20; u < 41; u++) { await f.consent(`p${u}`); for (let i = 0; i < 10; i++) await f.record(`p${u}`, `p${u}-${i}`, { placed: true }); }
-  const waiting = await f.record('p0', 'waiting');
+  const waiting = await f.record('p0', 'waiting'); f.wait(DAY); // 次の日の、確かめる番
   f.hooks.query = (query) => { if (/LEFT JOIN eve_learning_consents/.test(query)) throw Error('d1 down'); };
   const done = await f.corpus.tick();
   assert.deepEqual(done.sweep, { state: 'failed' });
@@ -329,6 +330,121 @@ void test('合図: 終わった月の束を、400 件たまった工程だけに
   assert.equal(f.manifests()[0].month, '2026-12');
   assert.equal((await f.corpus.tick()).batch.exists, 1);
   assert.equal(f.batches().length, 1);
+});
+
+void test('置いた後の失敗: 途中の取り消しと別の合図の片付けが重なっても、本文が残らない', { skip }, async (t) => {
+  const SAVE = 'UPDATE eve_learning_decisions AS d SET object_key', READ = 'SELECT object_key, removed_at';
+  // stop: put の直後に Worker が止まる（その後の D1 と R2 の呼び出しが、1 つも届かない）。
+  for (const point of [SAVE, READ, 'stop']) for (const shared of [false, true]) {
+    const f = fixture(t), same = { prompt: '同じ依頼', result: '同じ成果' }, label = `${point} ${shared}`;
+    await f.consent('u'); await f.consent('v');
+    const mine = await f.record('u', 'a', same);
+    f.hooks.put = async () => {
+      delete f.hooks.put; f.revoke('u');
+      assert.equal((await f.corpus.sweep()).erased, 1);
+      if (shared) { await f.record('v', 'b', same); assert.equal((await f.corpus.place()).placed, 1); }
+      if (point === 'stop') f.hooks.stored = () => { const down = () => { throw Error('stopped'); }; Object.assign(f.hooks, { query: down, head: down, delete: down }); throw Error('stopped'); };
+      else f.hooks.query = (query) => { if (query.startsWith(point)) throw Error('d1 down'); };
+    };
+    assert.equal((await f.corpus.place()).failed, 1, label);
+    assert.equal(f.row(mine.workId).removed_at, NOW, label);
+    if (point === 'stop') assert.equal(f.files.size, 1, label);
+    for (const name of ['query', 'head', 'delete', 'stored']) delete f.hooks[name];
+    for (let i = 0; i < 3; i++) { f.wait(60_000); await f.corpus.tick(); }
+    // 同じ本文を使う、生きている人の行がある時だけ残る。
+    assert.deepEqual([...f.files.keys()], shared ? [mine.key] : [], label);
+    if (shared) assert.equal(f.row(id('b')).object_key, mine.key, label);
+    assert.equal(f.row(mine.workId).object_key, null, label);
+  }
+});
+
+void test('見直し: 片付けが 1 回失敗しても次で消える。1 回の件数に上限があり、1 時間を過ぎた行は見ない', { skip }, async (t) => {
+  const f = fixture(t); await f.consent('u'); const rows = [];
+  for (let i = 0; i < 5; i++) rows.push(await f.record('u', `r${i}`));
+  f.revoke('u'); assert.equal((await f.corpus.sweep()).erased, 5);
+  for (const row of rows) f.files.set(row.key, row.text); // 消した後に、遅れた put が届いた
+  f.hooks.delete = () => { throw Error('r2 down'); };
+  assert.deepEqual(await f.corpus.sweep({ limit: 2 }), { state: 'ran', erased: 0, failed: 2 });
+  delete f.hooks.delete;
+  assert.equal(f.files.size, 5);
+  let calls = 0;
+  while (f.files.size && calls < 50) { f.wait(60_000); const { erased } = await f.corpus.sweep({ limit: 2 }); assert.ok(erased <= 4); calls++; }
+  assert.equal(f.files.size, 0); assert.ok(calls > 1);
+  f.wait(2 * 3_600_000); let heads = 0; f.hooks.head = () => { heads++; };
+  await f.corpus.sweep(); assert.equal(heads, 0);
+});
+
+void test('読む範囲: 1 回に見る判定の行は 2,000 まで。主キーで探し、外の行にも後の合図で順番が来る', { skip }, async (t) => {
+  const f = fixture(t); await f.consent('u'); await f.consent('v');
+  const owner = await ownerScopeFor('u');
+  const insert = f.sql.prepare("INSERT INTO eve_learning_decisions VALUES(?,'extract',?,'eve-learning-gate/1',0,'[]',NULL,?,NULL,?,NULL)");
+  for (let i = 0; i < 5_000; i++) insert.run(id(`other ${i}`), owner, sha('x'), NOW);
+  const gone = [], good = [];
+  for (let i = 0; i < 10; i++) { gone.push(await f.record('u', `gone ${i}`, { placed: true })); good.push(await f.record('v', `good ${i}`)); }
+  f.revoke('u');
+  const first = await f.corpus.tick();
+  assert.ok(first.sweep.erased < 10 && first.place.placed < 10); // 全部の行は見ていない
+  for (let i = 0; i < 12; i++) { f.wait(60_000); await f.corpus.tick(); }
+  assert.ok(gone.every(row => f.row(row.workId).removed_at && !f.files.has(row.key)));
+  assert.ok(good.every(row => f.row(row.workId).object_key === row.key));
+  const scans = [...new Set(f.queries)].filter(query => query.includes('LIMIT 2000'));
+  assert.equal(scans.length, 3); // 片付ける・見直す・置く
+  for (const query of scans) {
+    const plan = f.sql.prepare(`EXPLAIN QUERY PLAN ${query}`).all().map(row => row.detail);
+    assert.equal(plan.filter(line => line.startsWith('SEARCH eve_learning_decisions USING INDEX')).length, 2, plan.join('\n'));
+    assert.ok(!plan.some(line => /^SCAN (?:eve_learning|c\b)/.test(line)), plan.join('\n'));
+  }
+});
+
+void test('合図: 束の候補を確かめるのは、工程ごとに 1 日 1 回。時刻の外では確かめず、逃した日は次の日に確かめる', { skip }, async (t) => {
+  const f = fixture(t); await f.consent('u'); await f.record('u', 'a', { placed: true });
+  const asked = () => f.queries.filter(query => query.startsWith('WITH live')).length;
+  const day = Date.UTC(2027, 0, 2);
+  for (let minute = 0; minute < 24 * 60; minute += 7) { f.setClock(day + minute * 60_000); await f.corpus.tick(); }
+  assert.equal(asked(), 3);
+  f.setClock(day + DAY + 17 * 3_600_000); await f.corpus.tick(); f.setClock(day + DAY + 19 * 3_600_000); await f.corpus.tick();
+  assert.equal(asked(), 3);
+  // 確かめが失敗した日も、くり返さない。
+  f.hooks.query = (query) => { if (query.startsWith('WITH live')) throw Error('d1 down'); };
+  f.setClock(day + 2 * DAY + 18 * 3_600_000); assert.equal((await f.corpus.tick()).batch.failed, 3);
+  f.wait(60_000); assert.equal((await f.corpus.tick()).batch.failed, 0);
+  assert.equal(asked(), 6);
+  delete f.hooks.query; f.wait(DAY); assert.equal((await f.corpus.tick()).batch.tooFew, 3);
+});
+
+void test('合図: 時間の上限を過ぎたら、残りを次の合図へ回す。渡さなければ 20 秒', { skip }, async (t) => {
+  const f = fixture(t); await f.consent('u'); await f.consent('v');
+  for (let i = 0; i < 4; i++) { await f.record('u', `a${i}`); await f.record('v', `b${i}`, { placed: true }); }
+  f.revoke('v'); f.setClock(NOW + 15 * 3_600_000); // 束を確かめる時刻
+  const none = await f.corpus.tick({ deadline: NOW });
+  assert.deepEqual([none.sweep.erased, none.place.placed, none.batch.tooFew, none.timedOut], [0, 0, 0, true]);
+  f.hooks.delete = () => f.wait(7_000);
+  const some = await f.corpus.tick();
+  assert.deepEqual([some.sweep.erased, some.place.placed, some.batch.tooFew, some.timedOut], [3, 0, 0, true]);
+  const rest = await f.corpus.tick();
+  assert.deepEqual([rest.sweep.erased, rest.place.placed, rest.batch.tooFew, rest.timedOut], [1, 4, 3, undefined]);
+});
+
+void test('束: 同じ指紋の束が重なっても、一覧が残る。無くなった一覧は、同じ中身の時だけ作り直し、できなければ数える', { skip }, async (t) => {
+  const f = fixture(t); for (const user of ['u', 'v']) { await f.consent(user); await f.record(user, user, { placed: true }); }
+  const { key } = await f.record('u', 'u2', { placed: true, at: NOW }), first = id('u');
+  const point = (value) => f.sql.prepare('UPDATE eve_learning_decisions SET object_key=? WHERE work_id=?').run(value, first);
+  const firstKey = f.row(first).object_key;
+  // A の行の書き込みの間だけ、1 件が置き直しの途中。A が一覧を消す直前に、B が同じ指紋の束を作る。
+  f.hooks.query = (query) => { if (query.startsWith('INSERT OR IGNORE INTO eve_learning_batches')) { delete f.hooks.query; point(null); } };
+  f.hooks.delete = async () => { delete f.hooks.delete; point(firstKey); assert.equal((await batchOf(f)).state, 'created'); };
+  assert.equal((await batchOf(f)).state, 'exists');
+  assert.equal(f.batches().length, 1); assert.equal(f.manifests().length, 1);
+  const [row] = f.batches(), manifestKey = `learning/v1/batches/${row.id}/${row.records_sha256}.json`, body = f.files.get(manifestKey);
+  assert.equal(row.records_sha256, sha(hashesOf(f.manifests()[0]).join('\n')));
+  // 無くなった一覧は、合図の確かめる番で、同じ中身で戻る。
+  f.files.delete(manifestKey); f.setClock(Date.UTC(2027, 0, 2, 18));
+  const back = await f.corpus.tick();
+  assert.deepEqual([back.batch.exists, back.batch.manifestMissing, f.files.get(manifestKey)], [1, undefined, body]);
+  // 取り消しで中身が変わった後は、違う中身の一覧を置かずに数える。
+  f.files.delete(manifestKey); f.revoke('v'); f.wait(DAY);
+  assert.equal((await f.corpus.tick()).batch.manifestMissing, 1);
+  assert.equal(f.manifests().length, 0); assert.ok(f.files.has(key));
 });
 
 void test('学習の下の数: 足りない間は false', () => {
