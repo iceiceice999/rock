@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useNoahLocale } from './noah-locale';
 import { noteStandingFlag } from './noah-standing-pump';
-import { postStanding, readStanding, standingAskOpen, StandingMessageItem, standingStateLabel, type StandingMessage, type StandingView } from './noah-standing';
+import { postStanding, readStanding, standingAround, standingAskOpen, StandingMessageItem, standingStateLabel, standingThreads, type StandingMessage, type StandingView } from './noah-standing';
 import styles from './noah-standing.module.css';
 
 export default function NoahStandingInbox() {
@@ -44,6 +44,7 @@ export default function NoahStandingInbox() {
     } finally { setPending(false); }
   }
   const asks = view.messages.filter(standingAskOpen);
+  const threads = standingThreads(view.messages).slice(0, 5);
   const nameOf = (agentId: string) => view.agents.find(agent => agent.agentId === agentId)?.name || t('自分用Agent');
   return <section className={styles.panel} aria-labelledby="noah-standing-inbox-title" data-noah-standing-inbox="">
     <h2 id="noah-standing-inbox-title">{t('続けて任せている Agent')}</h2>
@@ -60,10 +61,21 @@ export default function NoahStandingInbox() {
         <Link className={styles.row} href={'/noah/engineering?personal=' + encodeURIComponent(agent.agentId)}>
           <strong>{agent.name || t('自分用Agent')}</strong>
           <span>{t(standingStateLabel(agent))}</span>
-          {agent.state === 'on' && agent.schedule?.state === 'active' && <span>{t('次は {time}', { time: new Date(agent.schedule.dueAt).toLocaleString(locale) })}</span>}
+          {agent.state === 'on' && agent.schedule?.state === 'active' && <span>{t('次は {time} ごろ', { time: standingAround(agent.schedule.dueAt, locale) })}</span>}
+          {agent.quietAt !== undefined && <span data-standing-quiet="">{t('{time} に確かめました。新しい事はありませんでした。', { time: new Date(agent.quietAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) })}</span>}
           {agent.unread > 0 && <span>{t('未読 {n} 件', { n: agent.unread.toLocaleString(locale) })}</span>}
         </Link>
       </li>)}
     </ul>}
+    {!!threads.length && <div className={styles.messages}>
+      <h3>{t('知らせ')}</h3>
+      {threads.map(([head, ...rest]) => <div key={head.id} data-standing-thread={head.id}>
+        <small className={styles.note}>{nameOf(head.agentId)}</small>
+        <StandingMessageItem message={head} answerChars={view.limits.answerChars} busy={pending} onAnswer={answer} />
+        {!!rest.length && <fieldset className={styles.follows} aria-label={t('この話の続き')}>
+          {rest.map(message => <StandingMessageItem key={message.id} message={message} answerChars={view.limits.answerChars} busy={pending} onAnswer={answer} />)}
+        </fieldset>}
+      </div>)}
+    </div>}
   </section>;
 }

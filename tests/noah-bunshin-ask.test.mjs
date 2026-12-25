@@ -233,7 +233,7 @@ void test('unshared, private and candidate words never enter either model prompt
   await typed(w, pairId, '一覧の見出しは家族だけに見せる');
   w.as(OWNER);
   w.replies.push({ statements: [{ line: 1, quote: '一覧の見出しは二つに変える', kind: 'decision' }] });
-  await post(w, { action: 'ingest', kind: 'transcript', consent: true, audience: [pairId], body: '一覧の見出しは二つに変える' });
+  await post(w, { action: 'ingest', kind: 'transcript', recordedAt: w.now(), consent: true, audience: [pairId], body: '一覧の見出しは二つに変える' });
   assert.ok(w.rows('statements').some(({ state }) => state === 'candidate'));
   w.prompts.length = 0;
   w.as(OTHER);

@@ -69,3 +69,54 @@
   display: block;
   margin-top: 36px;
 }
+.group {
+  font-size: 15px;
+  font-weight: 600;
+  color: #b4b4bb;
+  margin: 48px 0 0;
+}
+.notice {
+  border: 1px solid #38383c;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 0 0 28px;
+}
+.notice ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: #b4b4bb;
+  font-size: 14px;
+}
+
+.linkPages {
+  margin-top: 56px;
+}
+.linkPages h2 {
+  font-size: 19px;
+  margin: 0 0 12px;
+}
+.linkPages table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.linkPages th,
+.linkPages td {
+  padding: 12px 4px;
+  border-bottom: 1px solid #38383c;
+  text-align: right;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.linkPages th:first-child {
+  text-align: left;
+}
+.linkPages thead th {
+  color: #b4b4bb;
+}
+.page .linkPages p {
+  margin: 14px 0 0;
+  font-size: 13px;
+}

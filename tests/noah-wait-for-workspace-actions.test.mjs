@@ -35,7 +35,10 @@ void test('困りごとの「消えた」は、保存先ができるまで送ら
   await page.flush();
   assert.equal(ui.calls.length, 0, '保存先の前には送らない');
   g.release(); await pressing; await page.flush();
-  assert.deepEqual(ui.calls.map((call) => `${call.method ?? 'GET'} ${call.url}`), ['GET /api/noah/profile', 'POST /api/noah/pain-ledger']);
+  // 記録の枠を出した時の epoch も、保存先ができた後に 1 回だけ読む（R-noah-data-commons-13）。送るのは、その後の 1 回。
+  const calls = ui.calls.map((call) => `${call.method ?? 'GET'} ${call.url}`);
+  assert.deepEqual([...calls].sort((a, b) => a.localeCompare(b)), ['GET /api/noah/pain-ledger?view=mine', 'GET /api/noah/profile', 'POST /api/noah/pain-ledger']);
+  assert.equal(calls.at(-1), 'POST /api/noah/pain-ledger');
 });
 
 void test('詳細の「接続の準備」は、保存先ができるまで送らず、できた後に 1 回送る', async () => {

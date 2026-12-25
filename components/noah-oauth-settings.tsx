@@ -85,7 +85,7 @@ export default function NoahOAuthSettings() {
       {data?.providers.map((p) => (
         <article className={styles.review} key={p.id}>
           <strong>{p.name}</strong>
-          <p>
+          <p data-eye-lock="destination">
             {p.host} ·{' '}
             {p.state === 'connected'
               ? '接続済み'

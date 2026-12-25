@@ -5,6 +5,7 @@ import { skyToolPackageStore } from '@/lib/sky-tool-package-store';
 import { trustedEsimDeviceGatewayKeyFingerprint } from '@/lib/esim-device-entitlement';
 import { esimDeviceEntitlementStore } from '@/lib/esim-device-entitlement-store';
 import { hasTrustedEsimInstallIssuerKey, readIosEveEntitlement } from '@/lib/esim-install-proof';
+import { esimOwnerKeyEnabled, esimOwnerKeyView } from '@/lib/esim-owner-key';
 
 function json(body: unknown, status = 200) {
   return Response.json(body, {
@@ -150,9 +151,15 @@ export async function GET(request: Request, context: { params: Promise<{ orderId
       starterPackages.every((item) => item.reviewState === 'active') &&
       deviceKey !== null && deviceKey.algorithm === row.entitlementSignatureAlgorithm &&
       deviceKey.publicKeySha256 === row.entitlementDevicePublicKeySha256;
+    // 利用権が有効な人にだけ、本人の鍵の状態を付ける（R-esim-design-06）。設定が閉じている間は、読まない・付けない。
+    const ownerKey = esimOwnerKeyEnabled(env as unknown as { ESIM_OWNER_KEY_ENABLED?: string }) &&
+      (entitlementActive || (row.profileBound === 1 && await readIosEveEntitlement(database(), ownerUserId, orderId) === 'active'))
+      ? await esimOwnerKeyView(database(), ownerUserId) : null;
     return json({
       orderId,
       state,
+      ...(ownerKey ? { ownerKey } : {}),
+      ...((env as unknown as { ESIM_CANCELLATION_ENABLED?: string }).ESIM_CANCELLATION_ENABLED === 'true' ? { cancellationAvailable: true } : {}),
       providerProfileBoundToOrder: row.profileBound === 1,
       deviceInstallState: installationVerified ? 'verified_installed_enabled' : 'unverified',
       esimDeviceEntitlementState: entitlementActive ? 'active'

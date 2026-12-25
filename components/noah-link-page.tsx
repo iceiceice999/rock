@@ -11,10 +11,13 @@ import { ArrowUpRight, AtSign, Camera, CirclePlay, Globe, MessageCircle, Message
 import { noahLinkPageItems, noahLinkService, noahLinkVia, type NoahLinkService } from '@/lib/noah-link-page';
 import type { NoahLinkPageView } from '@/lib/noah-link-page-view';
 import { profileAgentCharacterVideo } from '@/lib/noah-profile-agent-view';
+import { noahManagementHref } from '@/lib/noah-management-routes';
 import { NoahPinMotion } from './noah-art-motion';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-link-page.module.css';
 
+/** 下の 1 行の行き先。自分のページを作る所（管理の「公開プロフィール」）。 */
+const MAKE_PAGE_HREF = `${noahManagementHref('cloud', 'profile')}#profile-sharing-title`;
 const HIT_ENDPOINT = '/api/noah/link-page/hit';
 /** 写真が無い時の影絵（共有プロフィールと同じ絵。components/noah-profile-portfolio.tsx の noahPortfolioPortrait）。 */
 const PORTRAIT = '/brand/noah-portfolio-silhouette.webp';
@@ -133,7 +136,7 @@ export function NoahLinkPage({ displayName, avatar, handle, bio, order, agents, 
       {order === 'links-first' ? <>{linkSection}{agentSection}</> : <>{agentSection}{linkSection}</>}
       {!agentItems.length && !linkItems.length && <p className={styles.empty}>{t('まだ何も載っていません。')}</p>}
       <footer className={styles.footer}>
-        <Link href="/noah" prefetch={false}>
+        <Link href={MAKE_PAGE_HREF} prefetch={false}>
           <Image src="/brand/noah-icon-v2.png" width={20} height={20} alt="" unoptimized />
           {t('Noahで自分のページを作る')}
         </Link>

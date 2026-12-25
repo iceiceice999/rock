@@ -1,6 +1,7 @@
 import type { NoahSnsAdapter, NoahSnsEvent } from './noah-sns-core.ts';
 import { noahMetaChallenge, verifyNoahMetaSignature } from './noah-sns-meta.ts';
 import { providerBearer, providerJson, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 import { threadsTextLength } from './noah-sns-text-weight.ts';
 export { threadsTextLength } from './noah-sns-text-weight.ts';
 
@@ -58,7 +59,7 @@ export const threadsAdapter: NoahSnsAdapter = {
     return action === 'reply' && (event.kind === 'reply' || event.kind === 'mention') && age >= 0 && age < day
       ? { ok: true } : { ok: false, reason: 'window' };
   },
-  async send({ action, account, event, text }, { fetch }) {
+  async send({ action, account, event, text }, deps) {
     const access = providerToken(account.token);
     if (!access) return providerSendError(401, 'no-token');
     if (action !== 'reply' || event.accountId !== account.accountId || !id(event.targetRef) ||
@@ -66,14 +67,14 @@ export const threadsAdapter: NoahSnsAdapter = {
         !text.trim() || threadsTextLength(text) > 500) return providerSendError(422, 'unsupported');
     const headers = new Headers(providerBearer(access));
     headers.set('Content-Type', 'application/x-www-form-urlencoded');
-    const made = await providerJson(fetch, `${graph}/me/threads`, {
+    const made = await providerJson(noahSnsOutbound('sns.reply', deps), `${graph}/me/threads`, {
       method: 'POST', headers,
       body: new URLSearchParams({ media_type: 'TEXT', text, reply_to_id: event.targetRef }),
     });
     const container = id(made.body?.id);
     if (!made.ok || !container) return providerSendError(made.ok ? 502 : made.status, 'threads-container');
     // Once publication is attempted, return one outcome. A missing response is not grounds to retry.
-    const posted = await providerJson(fetch, `${graph}/${account.accountId}/threads_publish`, {
+    const posted = await providerJson(noahSnsOutbound('sns.reply', deps), `${graph}/${account.accountId}/threads_publish`, {
       method: 'POST', headers, body: new URLSearchParams({ creation_id: container }),
     });
     const externalId = id(posted.body?.id);

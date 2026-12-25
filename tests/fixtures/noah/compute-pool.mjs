@@ -77,7 +77,7 @@ export function poolApp(t, overrides = {}, options = {}) {
     monthlyBase: options.monthlyBase,
     expressEntitled: options.expressEntitled,
     report: (error) => errors.push(error),
-    authenticate: (req) => requestUser(req, { allowEsimCloudIdentity: false, allowDeviceSession: false }),
+    authenticate: options.authenticate ?? ((req) => requestUser(req, { allowEsimCloudIdentity: false, allowDeviceSession: false })),
     authorize: profiles.authorizeRevision,
   });
   async function send(who, body, headers = {}) {

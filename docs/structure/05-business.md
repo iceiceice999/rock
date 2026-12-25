@@ -2,6 +2,8 @@
 
 現在の製品優先順位は[00 全体像](00-overview.md#1-一言で)を正本とする。主商品miiへ進む最小構成として、本人MacのNoahを先に受け入れる。
 
+会社の説明の文（2026-12-11 本人決定。R-company-role-01）：「Eve は Agent をビルドする道具。Noah は Agent の名義と取引を記録する場」。画面は `lib/noah-storefront.ts` の `NOAH_COMPANY_ROLE` から同じ文を読む。
+
 <a id="noah-fees"></a>
 
 ## 料金が発生する三つの場面（2026-12-21 本人決定）

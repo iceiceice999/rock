@@ -15,6 +15,7 @@ import { noahSnsTokyoDay, type NoahSnsStore } from './noah-sns-store.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import { noahSnsProviderText, noahXRuleProblem } from './noah-sns-x-policy.ts';
 import { xRequestsStop } from './noah-sns-x.ts';
+import { NOAH_SNS_TRUST_SOURCE, noahSnsOutboundPath, noahSnsSendDeps, type SnsTrust } from './noah-sns-trust.ts';
 
 export type NoahSnsGenerate = (prompt: { system: string; user: string }) => Promise<string>;
 export type NoahSnsInbox = { receive(input: { ownerId: string; source: string; title: string; note: string; links: string[] }): Promise<{ ref: string }> };
@@ -29,7 +30,11 @@ export type NoahSnsEngineDeps = {
   generate?: NoahSnsGenerate;
   inbox?: NoahSnsInbox;
   notify?: NoahSnsNotify;
-  budget?: { check(input: { ownerId: string; provider: NoahSnsProvider; action: NoahSnsSendAction }): Promise<NoahSnsBudgetDecision> };
+  budget?: { check(input: { ownerId: string; provider: NoahSnsProvider; action: NoahSnsSendAction }): Promise<NoahSnsBudgetDecision>;
+    /** 取った枠を返す（本人の任せ方で送らなかった時）。 */
+    release?(input: { ownerId: string; provider: NoahSnsProvider; action: NoahSnsSendAction }): Promise<void> };
+  /** 本人の任せ方（lib/noah-sns-trust.ts）。NOAH_TRUST が閉じている間は渡さない（渡さない時の動きは、今のまま）。 */
+  trust?: SnsTrust;
   xOptOut?: (input: { ownerId: string; accountId: string; actorId: string; suppress: boolean }) => Promise<boolean>;
   waitUntil?: (work: Promise<unknown>) => void;
   uuid?: () => string;
@@ -195,6 +200,15 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     const ownerScope = await ownerScopeFor(rule.ownerId);
     const sent: Partial<Record<NoahSnsSendAction, string>> = {};
     let failure: { status: number; code: string } | null = null;
+    // 本人の任せ方は、つなぎ役が最初に外へ書く、その直前に 1 回だけ読む。予算・文・トークン・SNS の枠・送る直前の確かめで落ちた返事では、
+    // 本人に聞かず、「知らせた」の行も書かず、許可も使わない。
+    let verdict: 'run' | 'wait' | 'stop' | null = deps.trust ? null : 'run';
+    const asked = { ownerId: rule.ownerId, eventId: record.id, ruleSha256: rule.snapshotSha256, actions: whichs, label: adapter.label };
+    const gate = async () => {
+      verdict ??= await deps.trust!(asked);
+      return verdict === 'run';
+    };
+    const sendDeps = noahSnsSendDeps(deps.fetch, whichs.map(noahSnsOutboundPath), gate);
     for (const which of whichs) {
       const text = texts[which]!;
       try {
@@ -208,7 +222,17 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
         await authorizeNoahSnsSend({ rule: currentRule, account: currentAccount, ownerScope, now: deps.now(), event, outgoing: { provider: rule.provider, accountId: rule.accountId, targetRef: event.targetRef, action: which, text }, adapter, budget: budgets[which] });
       } catch { failure = { status: 409, code: 'authorize' }; break; }
       let result: Awaited<ReturnType<NoahSnsAdapter['send']>>;
-      try { result = await adapter.send({ action: which, account: opened, event, text }, { fetch: deps.fetch }); } catch { result = { ok: false, status: 0, code: 'network' }; }
+      try { result = await adapter.send({ action: which, account: opened, event, text }, sendDeps); } catch { result = { ok: false, status: 0, code: 'network' }; }
+      // 任せ方が止めた時は、まだ何も外へ出ていない（つなぎ役の答えは見ない）。
+      const held = verdict as 'run' | 'wait' | 'stop' | null;
+      if (held === 'wait' || held === 'stop') {
+        for (const action of whichs) if (budgets[action]) await deps.budget?.release?.({ ownerId: rule.ownerId, provider: rule.provider, action }).catch(() => undefined);
+        if (held === 'stop') return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'trust' });
+        // 送る所の印を外し、出来事を「処理を待っている」に戻す。答えが出たら、次の合図（tick）が取る。
+        await deps.store.waitEvent(record.id, claimed.pendingCipher!);
+        log({ id: record.id, provider: record.provider, status: 'waiting', reason: 'trust' });
+        return 'waiting';
+      }
       if (!result.ok) {
         if (result.code === 'quota' && Object.keys(sent).length === 0) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'quota' });
         failure = { status: result.status, code: result.code || `http-${result.status}` }; break;
@@ -269,8 +293,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
   async function tick(): Promise<{ processed: number; polled: number; purged: number }> {
     const now = deps.now();
     let processed = 0, polled = 0;
-    for (const id of await deps.store.dueEvents(now - NOAH_SNS_LIMITS.processDelayMs, NOAH_SNS_LIMITS.tickBatch)) {
-      try { if (await process(id) !== 'not-claimed') processed += 1; } catch { /* 次の合図で取り直す。 */ }
+    for (const id of await deps.store.dueEvents(now - NOAH_SNS_LIMITS.processDelayMs, NOAH_SNS_LIMITS.tickBatch, deps.trust ? NOAH_SNS_TRUST_SOURCE : undefined)) {
+      try { if (!['not-claimed', 'waiting'].includes(await process(id))) processed += 1; } catch { /* 次の合図で取り直す。 */ }
     }
     for (const adapter of Object.values(deps.adapters)) {
       if (!adapter || (deps.config && !adapter.ready(deps.config).ok)) continue;

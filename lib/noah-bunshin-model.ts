@@ -4,6 +4,7 @@ import {
   type BunshinDecision, type BunshinEvidence, type BunshinFreshness, type BunshinJudgement, type BunshinLine,
   type BunshinReason, type BunshinStatementKind, type BunshinTopic,
 } from './noah-bunshin.ts';
+import { BunshinBudgetOut, bunshinNullWhenOut } from './noah-bunshin-budget.ts';
 
 export type BunshinGenerate = (prompt: { system: string; user: string; maxOutputTokens: number }) => Promise<string>;
 export const NOAH_BUNSHIN_EXTRACT_VERSION = 'noah-bunshin-extract/1';
@@ -138,7 +139,8 @@ export async function bunshinMatch(generate: BunshinGenerate, question: string, 
     };
     return { topic: result.topic as BunshinJudgement['topic'], reversible: result.reversible, covers: result.covers,
       supports: evidence(result.supports), against: evidence(result.against) };
-  } catch {
+  } catch (error) {
+    if (error instanceof BunshinBudgetOut) throw error;
     return unable();
   }
 }
@@ -164,7 +166,8 @@ export async function bunshinConfirm(generate: BunshinGenerate, question: string
     }
     return { ...judgement, supports: judgement.supports.filter((row) => answers.get(row.statementId) === 'allow'),
       against: judgement.against.filter((row) => answers.get(row.statementId) === 'forbid') };
-  } catch {
+  } catch (error) {
+    if (error instanceof BunshinBudgetOut) throw error;
     return unable();
   }
 }
@@ -195,10 +198,13 @@ export async function bunshinPredict(input: {
     .filter(({ overlap }) => overlap > 0).sort((a, b) => b.overlap - a.overlap).slice(0, NOAH_BUNSHIN_LIMITS.candidatesInPrompt);
   if (!candidates.length || !generate) return ask('unknown');
   if (candidates.some(({ state, overlap }) => state === 'held' && overlap >= NOAH_BUNSHIN_LIMITS.overlapMin)) return ask('conflict');
-  const judgement = await bunshinMatch(generate, question, candidates);
+  const judgement = await bunshinMatch(generate, question, candidates).catch(bunshinNullWhenOut);
+  if (!judgement) return ask('unknown'); // 枠が無い時は、モデルが無い時と同じ。
   const effective = bunshinStrictestTopic([topic, judgement.topic]);
   if (bunshinRequiresOwner(effective)) return ask('topic', effective);
-  const confirmed = await bunshinConfirm(generate, question, judgement, new Map(candidates.map((row) => [row.id, row.text])));
+  const confirmed = await bunshinConfirm(generate, question, judgement, new Map(candidates.map((row) => [row.id, row.text])))
+    .catch(bunshinNullWhenOut);
+  if (!confirmed) return ask('unknown', effective);
   const confirmedTopic = bunshinStrictestTopic([effective, confirmed.topic]);
   return { topic: confirmedTopic, judgement: confirmed, decision: bunshinDecide({ topic: confirmedTopic, judgement: confirmed,
     undo: input.undo, reversibleClaim: input.reversibleClaim, decidedOpen: true, provisionalOpen: true, openProvisionals: 0 }) };

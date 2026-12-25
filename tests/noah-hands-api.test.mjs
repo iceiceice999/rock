@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { handsFixture, OWNER, OTHER, AGENT, PLAN, PLAN_H, NOW } from './fixtures/noah/hands.mjs';
 import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
 import { createNoahHandsStore } from '../lib/noah-hands-store.ts';
-import { createRegistrationExecutor, createSourcesReadExecutor, registrationDestinationLevel, registrationOwnerSetting } from '../lib/noah-hands-executors.ts';
+import { createRegistrationExecutor, createSourcesReadExecutor, registrationDestinationLevel, registrationNeedsImage, registrationOwnerSetting } from '../lib/noah-hands-executors.ts';
 import { NOAH_MANDATE_TEXT_VERSION } from '../lib/noah-hands.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
@@ -119,27 +119,41 @@ void test('earn.sources.read: 読む設定が閉じていれば、つながら�
 void test('registration.start: 今ある登録の入口を呼ぶだけ。渡すのは登録先の ID と項目の名前と版だけ。値は渡さない', async () => {
   const provider = {
     id: 'test-site', name: 'テスト登録先', agentIds: ['agent-x'], revision: 2, termsVersion: '2026-12-01', providerOrigin: 'https://t.example', verificationUrl: 'https://t.example/v', termsUrl: 'https://t.example/t', executorName: 'x', executorUrl: 'https://t.example/e', executorOrigin: 'https://t.example',
-    fields: [{ key: 'name', label: '氏名', type: 'text', profileField: 'name', required: true, maxLength: 80 }, { key: 'doc', label: '書類', type: 'file', profileField: 'identityDocument', required: true, maxLength: 200 }],
+    execution: 'browser', identityBasis: { text: '身分証の番号が要ります。', source: 'https://t.example/help', checkedOn: '2026-12-01' },
+    fields: [{ key: 'name', label: '氏名', type: 'text', profileField: 'name', required: true, maxLength: 80 }, { key: 'passport', label: '旅券の番号', type: 'text', seal: 'number', required: true, maxLength: 12 }],
   };
   assert.equal(registrationDestinationLevel(provider), 'document');
   assert.equal(registrationDestinationLevel({ ...provider, fields: [{ key: 'pw', label: 'pw', type: 'password', required: true, maxLength: 10 }] }), null);
   assert.equal(registrationDestinationLevel({ ...provider, fields: [{ key: 'free', label: 'free', type: 'text', required: true, maxLength: 10 }] }), null);
-  assert.equal(createRegistrationExecutor({ providers: [provider], start: null, profile: async () => ({ revision: 1, documentIds: [] }) }), undefined);
+  const profile = async () => ({ revision: 7, fields: ['name'] });
+  assert.equal(createRegistrationExecutor({ providers: [provider], start: null, profile }), undefined);
   const sent = [];
-  const ex = createRegistrationExecutor({ providers: [provider], start: async (owner, body) => { sent.push({ owner, body }); return { status: 202, body: { job: { state: 'running' } } }; }, profile: async () => ({ revision: 7, documentIds: ['doc-new', 'doc-old'] }) });
+  const start = async (owner, body) => { sent.push({ owner, body }); return { status: 202, body: { job: { state: 'running' } } }; };
   const ctx = { ownerId: OWNER, agentId: AGENT, callId: '00000000-0000-4000-8000-000000000123', destination: 'test-site', level: 'document', now: NOW, today: '2026-12-13' };
-  const out = await ex(ctx, { destination: 'test-site', level: 'document' });
-  assert.equal(out.state, 'sent');
-  assert.deepEqual(sent[0].body, {
+  const args = { destination: 'test-site', level: 'document' };
+  const permit = { nonce: 'n', expiresAt: 1, signature: 's' }, asked = [];
+  const ex = createRegistrationExecutor({ providers: [provider], start, profile, identity: async (...input) => { asked.push(input); return { sealId: 'seal-1', permit }; } });
+  assert.equal((await ex(ctx, args)).state, 'sent');
+  assert.deepEqual(asked, [[OWNER, provider, ctx.callId]]);
+  const body = {
     action: 'start', id: ctx.callId, providerId: 'test-site', agentId: 'agent-x', revision: 2, termsVersion: '2026-12-01', values: {}, consent: true, termsAccepted: true,
-    profile: { revision: 7, fields: ['name', 'doc'], documentId: 'doc-new' },
-  });
-  const failing = createRegistrationExecutor({ providers: [provider], start: async () => ({ status: 409, body: { error: 'x' } }), profile: async () => ({ revision: 1, documentIds: ['d'] }) });
-  assert.equal((await failing(ctx, { destination: 'test-site', level: 'document' })).state, 'failed');
-  const lost = createRegistrationExecutor({ providers: [provider], start: async () => { throw new Error('net'); }, profile: async () => ({ revision: 1, documentIds: ['d'] }) });
-  assert.equal((await lost(ctx, { destination: 'test-site', level: 'document' })).state, 'unknown');
-  const noDoc = createRegistrationExecutor({ providers: [provider], start: async () => ({ status: 202, body: {} }), profile: async () => ({ revision: 1, documentIds: [] }) });
-  assert.equal((await noDoc(ctx, { destination: 'test-site', level: 'document' })).state, 'failed');
+    profile: { revision: 7, fields: ['name'], sealId: 'seal-1', permit },
+  };
+  assert.deepEqual(sent[0].body, body);
+  // W-3: 番号を出せない時（段が「たずねる」・許可が無い・読めない）は、番号を付けずに頼み、本人が画面で入れる。
+  for (const identity of [undefined, async () => null, async () => { throw new Error('box'); }]) {
+    await createRegistrationExecutor({ providers: [provider], start, profile, ...(identity ? { identity } : {}) })(ctx, args);
+    assert.deepEqual(sent.at(-1).body.profile, { revision: 7, fields: ['name'] });
+  }
+  // 書類や顔の画像を求める登録先には、前に預けた書類があっても、頼まない。
+  const before = sent.length, image = { ...provider, execution: undefined, fields: [provider.fields[0], { key: 'doc', label: '書類', type: 'file', profileField: 'identityDocument', required: true, maxLength: 200 }] };
+  assert.equal(registrationNeedsImage(image), true); assert.equal(registrationNeedsImage(provider), false);
+  assert.equal((await createRegistrationExecutor({ providers: [image], start, profile })(ctx, args)).state, 'failed');
+  assert.equal(sent.length, before);
+  const failing = createRegistrationExecutor({ providers: [provider], start: async () => ({ status: 409, body: { error: 'x' } }), profile });
+  assert.equal((await failing(ctx, args)).state, 'failed');
+  const lost = createRegistrationExecutor({ providers: [provider], start: async () => { throw new Error('net'); }, profile });
+  assert.equal((await lost(ctx, args)).state, 'unknown');
 });
 
 void test('画面の文: 手の部品の文は全部、6 つの言葉の辞書にあり、{穴} がそろう', async () => {

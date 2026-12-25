@@ -8,11 +8,23 @@ import { profilePublishedAgents } from './noah-profile-agent-view';
 import { parseNoahProfileLinks } from './noah-profile-links';
 import { sha256Hex } from './noah-connect-requirements';
 import { noahLinkPageCountable, noahLinkPageView, noahLinkStatsSummary } from './noah-link-page-view';
+import { noahLinkUseOpen, noahLinkUsesReady } from './noah-link-use';
+import { createNoahLinkMarketApi, readNoahLinkMarket, recordNoahLinkPageMade } from './noah-link-market';
+import { revenueAccount } from './eve-revenue-identity';
+import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
+import { noahLinkAgents, readNoahLinkOffers } from './noah-link-agents';
+import { parseAkiraFlags } from './noah-akira-config';
+import { parseNoahSupportFlag } from './noah-support';
 import { NOAH_LINK_HANDLE_CHECKS_PER_MINUTE, createNoahLinkPageHitApi, readNoahLinkStatsRows, withinMinuteLimit } from './noah-link-page-stats';
 
 function sharing() {
   const { BUCKET } = env as unknown as { BUCKET?: R2Bucket };
   return BUCKET ? createNoahProfileSharing(BUCKET) : null;
+}
+
+/** 「使われた」の数を出してよいか（設定が開いていて、表がある時だけ）。 */
+async function linkUsesReady() {
+  return noahLinkUseOpen((env as unknown as Record<string, string | undefined>).NOAH_LINK_USE_STATS) && await noahLinkUsesReady(database());
 }
 
 /** 掲載中の Agent を packageKey で引く。掲載が止まった物・Agent でない物は null。 */
@@ -32,7 +44,20 @@ export async function noahProfileShareRequest(request: Request) {
       const rows = await readNoahLinkStatsRows(database(), await sha256Hex(owner));
       if (!rows) return null;
       const page = handle ? await readNoahLinkPage(handle).catch(() => null) : null;
-      return noahLinkStatsSummary(rows, page, Date.now());
+      return noahLinkStatsSummary(rows, page, Date.now(), await linkUsesReady());
+    },
+    pageMade: async owner => { await recordNoahLinkPageMade(database(), await sha256Hex(owner)); },
+    readAgents: async (owner, pinned) => {
+      const store = skyToolPackageStore(database()), config = env as unknown as Record<string, string | undefined>;
+      const akira = parseAkiraFlags(config);
+      const [owned, listed, offers, pinnedAgents] = await Promise.all([
+        store.listOwner(owner), store.listRegistry({ owner, forTimeline: true }), readNoahLinkOffers(database(), owner),
+        Promise.all(pinned.map(key => findPublishedAgent(key).catch(() => null))),
+      ]);
+      const pinnedAvailable = pinnedAgents.filter(Boolean).length;
+      // ほかの人の物は、ページに Agent が 0 の時だけ読む。
+      const registry = pinnedAvailable || profilePublishedAgents(listed).length ? [] : await store.listRegistry();
+      return noahLinkAgents({ owned, listed, registry, pinnedAvailable, offers, support: akira.open && parseNoahSupportFlag(config) ? akira.realm : null });
     },
   })(request);
 }
@@ -67,11 +92,22 @@ async function loadNoahLinkPage(handle: string) {
   return { owner: shared.owner, view: noahLinkPageView({ card: shared.card, handle: shared.handle, page: shared.page, ownPackages, pinnedPackages, links: saved?.profile.links }) };
 }
 
+/** 数える時に読む、ページの持ち主と、今載っている物の名前。サーバーの中だけで使う（持ち主の番号を外へ出さない）。 */
+export async function readNoahLinkPageOwner(handle: string) {
+  const page = await loadNoahLinkPage(handle);
+  return page ? { owner: page.owner, ownerHash: await sha256Hex(page.owner), countable: noahLinkPageCountable(page.view) } : null;
+}
+
 /** POST /api/noah/link-page/hit。 */
 export const noahLinkPageHitRequest = createNoahLinkPageHitApi({
-  db: database,
-  readPage: async handle => {
-    const page = await loadNoahLinkPage(handle);
-    return page ? { ownerHash: await sha256Hex(page.owner), countable: noahLinkPageCountable(page.view) } : null;
+  db: database, readPage: readNoahLinkPageOwner, viewer: request => requestUser(request).catch(() => null),
+});
+
+/** GET /api/noah/link-page/market。運営の人の確かめは、Eye の「運転」と同じ（lib/noah-operator.ts）。 */
+export const noahLinkMarketRequest = createNoahLinkMarketApi({
+  operator: async request => {
+    const owner = await revenueAccount(request);
+    return Boolean(owner) && noahIsOperator(owner!, env as unknown as NoahOperatorConfig);
   },
+  read: async () => readNoahLinkMarket(database(), Date.now(), await linkUsesReady()),
 });

@@ -53,7 +53,8 @@
   - 画面に出した数と、台帳の数の食い違い0件。見込みの額の表示0件。
   - LLMのロットの答えを、Jevの検査を通さずに次の工程へ渡した件数0。
 - 2026-12-05 17:38 に足した物: 本番の開始の点検（task 185）、規約（task 186）、埋め込みページと共有の決まりの数（task 187）、運営の見張り（task 188）、一般に開く前の守り（task 189）。進め方は [Codex への指示書](../noah/compute-pool-codex-playbook-20261205.md)、iPhone のアプリの形は [iPhone の参加アプリの設計書](../noah/compute-pool-iphone-app-20261205.md)。
-- 設定（全部が既定で閉）: `NOAH_COMPUTE_POOL_COMPANY`、`NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY`、`NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX`、`NOAH_COMPUTE_POOL_LLM`。
+- 設定（全部が既定で閉）: `NOAH_COMPUTE_POOL_COMPANY`、`NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY`、`NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX`。
+- `NOAH_COMPUTE_POOL_LLM` は、設計だけ。コードはまだ無い（2026-12-25 に確かめた。R-noah-compute-pool-08）。端末でモデルを動かす仕事は、先に[作業票 182](../../codex/tasks/182-device-llm-lot.md) で測る。
 
 ## 速い便（2026-12-14）
 
@@ -108,6 +109,20 @@
 
 依頼・参加登録では、発行済みのNoah用eSIMクラウド利用権を検査する。登録済み端末の割当・返却は、その端末に発行したトークンを検査する。計算受付を試験だけに開く場合は、利用権の所有者に対応する試験用 `ownerScope` を列挙する。Macの模擬eSIMは本番で有効な利用権を発行しない。
 
+共有は、端末のトークンだけで続く（作業票 190）。共有中に読むのは端末の状態で、何も書かない。パソコンは、スマホで許して登録する。パソコンが作ったトークンは、パソコンの外へ出ない。止めた端末は、本人が同意し直すまで登録しない。
+
+最初の入金を確かめるまでの試しの人は、`NOAH_FIRST_EARNING` が開いている間、eSIM の人と同じに参加・依頼・速い便を使える（仮の決め。R-noah-compute-pool-10）。入口は `lib/noah-compute-pool-access.ts` の 1 か所。
+
+## 計算する場所と、だれが持つか（2026-12-25）
+
+収益 Agent の、似た募集を分ける計算は、次の順に場所を選ぶ（R-noah-compute-pool-04・11・12・13）。
+
+1. **本人の端末。** つながっている・空いている・その仕事ができる、の 3 つがそろう時だけ。みんなの計算へは出さない。計算枠もニューロンも動かない（`lib/noah-own-device-first.ts`）。そろわない時は、理由（未接続・力不足・使用中・停止）を 1 語で記録に残す。本物の端末へ渡す道は、まだ無い（作業票 184）。それまでの記録は「未接続」になる。
+2. **みんなの端末。** 渡すのは決まった語だけ。会社の計算枠で払う。
+3. **クラウド。** 本人のニューロンから、同じ仕事の番号で 1 回だけ引く（1 件 1 は候補の数字）。動かなかった時は戻す。残りが無い時は始めず、「計算の枠が戻るまで待っています」と出す。会社の仕事と、計算枠でもう払った仕事の分は、本人から引かない。
+
+`EVE_REVENUE_NEURONS` を開ける前の条件: ① 無料のクラウドの Worker（`services/noah-cloud-agents`）の、`compute-charge`・`compute-refund` がある版を配備した。② 試しの本人で、同じ仕事を 2 回送って、減った数が 1 回分である事を確かめた。Worker が古いまま開けると、引けないので、計算は始まらない。閉じている間は、クラウドの計算は前と同じに動き、ニューロンは引かれない。開けるのは本人。
+
 ## 設定
 
 | 設定 | 内容 |
@@ -118,6 +133,7 @@
 | `NOAH_COMPUTE_POOL_STARTER_POINTS` | はじめの枠（1人1回）。既定0 |
 | `NOAH_COMPUTE_POOL_MONTHLY_POINTS` | 月額契約がある人の月の基本枠。既定0 |
 | `NOAH_COMPUTE_EXPRESS` | `on` で速い便を開く。`NOAH_COMPUTE_POOL=on` の時だけ効く。未設定は閉（2026-12-14） |
+| `EVE_REVENUE_NEURONS` | `on` で、収益 Agent のクラウドの計算を本人のニューロンから引く。未設定は閉。開ける前の条件は上の節（2026-12-25） |
 
 そのほかの値（ロットの値段、期限、上限、信頼の条件）は `lib/noah-compute-pool-config.ts` の既定を使う。
 

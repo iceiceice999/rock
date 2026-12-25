@@ -244,16 +244,21 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     return { given: 0, capped: false };
   }
 
-  /** その Agent の応援の合計・人数と、本人の合計（作業票 284 の 2.3）。合計の額は、使える範囲を広げる元になる（設計 6.2。門は作業票 285）。 */
+  /**
+   * その Agent の応援の合計・人数と、本人の合計（作業票 284 の 2.3）。合計の額は、使える範囲を広げる元になる（設計 6.2。門は作業票 285）。
+   * 明細の行が返金・取り消しになった応援は、数えない（合計を、台帳の行と合わせる。W-company-capital-5）。
+   */
   async function summary(agentRef: unknown, ownerId: string | null) {
     const ref = agentRefOf(agentRef);
+    const live = `state IN ('pending', 'charged') AND NOT EXISTS (SELECT 1 FROM noah_akira_lines l
+      WHERE l.id=noah_supports.line_id AND l.realm=? AND l.state IN ('refunded', 'void'))`;
     const total = await one<{ total: number; people: number }>(
-      "SELECT COALESCE(SUM(amount_minor), 0) AS total, COUNT(DISTINCT owner_id) AS people FROM noah_supports WHERE family_key=? AND state IN ('pending', 'charged')",
-      ref,
+      `SELECT COALESCE(SUM(amount_minor), 0) AS total, COUNT(DISTINCT owner_id) AS people FROM noah_supports WHERE family_key=? AND ${live}`,
+      ref, realm,
     );
     const mine = ownerId ? await all<NoahSupportRow>(
-      "SELECT * FROM noah_supports WHERE owner_id=? AND family_key=? AND state IN ('pending', 'charged') ORDER BY created_at DESC, id LIMIT 20",
-      ownerId, ref,
+      `SELECT * FROM noah_supports WHERE owner_id=? AND family_key=? AND ${live} ORDER BY created_at DESC, id LIMIT 20`,
+      ownerId, ref, realm,
     ) : [];
     const creator = await creatorOf(ref);
     return {

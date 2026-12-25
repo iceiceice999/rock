@@ -59,6 +59,7 @@ function message(error: unknown) {
     return 'パスキー操作はキャンセルされました。何も変更していません。';
   const code = error instanceof Error ? error.message : 'PASSKEY_FAILED';
   if (code === 'UNAUTHORIZED') return '初回設定または復旧の確認が切れました。もう一度、本人用データの引き継ぎから進めてください。';
+  if (code === 'MEMBER_KEY_RECOVERY_REQUIRED') return '現物の鍵があるため、ここからは置き換えられません。現物の鍵でログインするか、アカウント画面で、保存した復旧コードを使って復旧してください。';
   if (code.includes('COUNTER')) return 'このパスキーの安全性を確認できませんでした。復旧から新しいパスキーを登録してください。';
   if (code.includes('CHALLENGE')) return '確認の有効時間が切れました。もう一度パスキーを開いてください。';
   if (code.includes('USER_VERIFICATION')) return '端末のロック解除による本人確認が必要です。';

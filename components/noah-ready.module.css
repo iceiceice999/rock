@@ -170,6 +170,13 @@
 .connectionMeta { display:flex; flex-wrap:wrap; gap:6px 16px; color:var(--noah-theme-muted, #62596b); font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
 .detail .connect { margin-top:12px; padding-top:0; border-top:0; }
 .agentDetails { margin-top:24px; border-top:1px solid var(--noah-theme-line, #e6deee); padding-top:8px; }
+.dataPart { min-width:0; margin:16px 0 0; }
+.dataPart h3 { margin:0 0 6px; font-size:15px; }
+.dataPart .quiet { margin:0; }
+.dataPart .quiet a { display:inline-flex; align-items:center; min-height:44px; max-width:100%; overflow-wrap:anywhere; color:var(--noah-theme-link, #a14206); text-decoration:underline; text-underline-offset:3px; }
+.dataPart > button[type="button"] { min-height:46px; border:1px solid var(--noah-theme-line, #dbc7ef); border-radius:10px; background:var(--noah-theme-panel, #fff); color:var(--noah-theme-link, #a14206); padding:0 22px; font-size:14px; font-weight:650; }
+.dataShare { display:flex; align-items:center; gap:10px; min-height:44px; margin-top:6px; font-size:14px; line-height:1.6; cursor:pointer; }
+.dataShare input { flex-shrink:0; width:20px; height:20px; margin:0; }
 .agentDetails > summary { min-height:48px; display:list-item; align-content:center; cursor:pointer; font-size:14px; color:var(--noah-theme-muted, #62596b); }
 .tools .toolDescription { font-size:14px; line-height:1.5; margin-top:6px; }
 .tools .form { margin:8px 12px 12px; }

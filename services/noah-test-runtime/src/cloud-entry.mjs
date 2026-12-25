@@ -142,6 +142,9 @@ export default {
     const bodySha256 = Array.from(new Uint8Array(digest), (b) =>
       b.toString(16).padStart(2, '0'),
     ).join('');
+    // An outage is not a rejection, and never a pass.
+    const unverifiable = () =>
+      connectionHelp('回線を確かめられません。', 503);
     const verified = await env.LINE.fetch('https://line.invalid/authorize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -153,13 +156,11 @@ export default {
         evidence,
       }),
       redirect: 'manual',
-    });
-    if (!verified.ok)
-      return connectionHelp(
-        '回線を確認できません。',
-        verified.status >= 500 ? 503 : 403,
-      );
-    const grant = await verified.json();
+    }).catch(() => null);
+    if (!verified || verified.status >= 500) return unverifiable();
+    if (!verified.ok) return connectionHelp('回線を確認できません。', 403);
+    const grant = await verified.json().catch(() => null);
+    if (!grant) return unverifiable();
     if (
       grant.active !== true ||
       grant.account !== account ||

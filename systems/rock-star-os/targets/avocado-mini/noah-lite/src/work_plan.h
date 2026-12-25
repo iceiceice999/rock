@@ -15,6 +15,19 @@ inline Plan plan(unsigned units) {
     return {units,price,margin,orders,orders*10};
 }
 
+// The trial against the operator's own target is for the owner's prototype only.
+// A device built without this flag never shows or reports it.
+#ifdef NOAH_OWNER_PROTOTYPE
+constexpr bool ownerTrial=true;
+#else
+constexpr bool ownerTrial=false;
+#endif
+// J on the overview. 0: overview, 1 to 3: trials, 4: the development lead.
+inline unsigned nextScenario(unsigned now,bool lead) {
+    if(ownerTrial) return (now+1)%(lead?5:4);
+    return lead && !now?4:0;
+}
+
 // USB format: role, public id, budget ceiling, applicants, days, observed Unix time.
 // Never accept URLs, titles, commands or client data. Development work has no
 // fixed deliverable here and stays as a single volatile review item.

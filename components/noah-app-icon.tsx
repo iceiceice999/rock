@@ -39,14 +39,16 @@ const catalog: ReadonlyMap<string, Mark> = new Map<string, Mark>([
   ['ec-production', [BriefcaseBusiness, 'jade']],
 ]);
 
-export default function NoahAppIcon({ name, topic = 'other', className = '' }: {
+export default function NoahAppIcon({ name, topic = 'other', className = '', agentId }: {
   name: string;
   topic?: NoahPinTopic;
   className?: string;
+  /** Agent の姿として出す時の、Agent の番号（Eye で決めた姿を当てる印）。 */
+  agentId?: string;
 }) {
   const ref = useArtEntrance();
   const [Icon, palette] = catalog.get(name.trim().toLowerCase()) ?? topics[topic] ?? topics.other;
-  return <span ref={ref} data-noah-motion="icon" className={`${styles.icon} ${className}`} data-palette={palette} aria-hidden="true">
+  return <span ref={ref} data-noah-motion="icon" data-noah-agent-face={agentId} className={`${styles.icon} ${className}`} data-palette={palette} aria-hidden="true">
     <Icon strokeWidth={2.05} focusable="false" />
   </span>;
 }

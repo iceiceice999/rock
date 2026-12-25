@@ -4,12 +4,15 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import {
   NOAH_INBOX_IMAGE_MAX_BYTES,
+  noahInboxDeepText,
   noahInboxImageOk,
   noahInboxKey,
   noahInboxKeyHash,
   noahInboxText,
   parseNoahInboxInput,
 } from '../lib/noah-inbox.ts';
+import { NOAH_HANDOFF_MAX, noahHandoffPut, noahHandoffTake } from '../lib/noah-handoff.ts';
+import { noahDeepRead } from '../lib/noah-deep-terms.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { createNoahInboxApi } from '../lib/noah-inbox-api.ts';
 import { createNoahInboxStore } from '../lib/noah-inbox-store.ts';
@@ -253,4 +256,39 @@ void test('inbox keys return private HTTP failures for authentication, origin, o
     assert.match(response.headers.get('cache-control'), /no-store/);
     assert.doesNotMatch(await response.text(), /private/);
   }
+});
+
+void test('奥の入口へ渡す文: メモ、無ければ写真の文。元の頁の URL を 1 回だけ付ける。文が無ければ空', () => {
+  const item = { note: '', imageText: '', url: '' };
+  assert.equal(noahInboxDeepText(item), '');
+  assert.equal(noahInboxDeepText({ ...item, url: 'https://example.com/a' }), '', '文が無い項目には出さない');
+  assert.equal(noahInboxDeepText({ ...item, note: ' 少子化対策 ' }), '少子化対策');
+  assert.equal(noahInboxDeepText({ ...item, imageText: '写真の文', url: 'https://example.com/a' }), '写真の文\nhttps://example.com/a');
+  assert.equal(noahInboxDeepText({ ...item, note: '見て https://example.com/a', url: 'https://example.com/a' }), '見て https://example.com/a');
+});
+
+void test('奥の入口へ渡す文: 上限を超える時は文の側を切り、元の URL は丸ごと残す。入らない URL は付けない', () => {
+  const url = 'https://www.example.com/articles/12345';
+  const through = (item) => {
+    const map = new Map();
+    const storage = { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => void map.set(key, value), removeItem: (key) => void map.delete(key) };
+    assert.equal(noahHandoffPut(storage, 'deep', noahInboxDeepText({ note: '', imageText: '', url: '', ...item }), 1), true);
+    const text = noahHandoffTake(storage, 'deep', 2);
+    assert.ok(Array.from(text).length <= NOAH_HANDOFF_MAX.deep);
+    return noahDeepRead(text).urls;
+  };
+  for (const length of [1, 1_960, 1_961, 1_962, 1_974, 2_000]) assert.deepEqual(through({ note: 'あ'.repeat(length), url }), [url], String(length));
+  assert.deepEqual(through({ note: '😀'.repeat(1_000) + 'あ'.repeat(974), url }), [url], '絵文字は 1 字と数える');
+  assert.deepEqual(through({ note: '㌀'.repeat(700), url }), [url], 'NFKC で字が増える文');
+  assert.deepEqual(through({ note: 'あ'.repeat(10), url: `https://www.example.com/${'a'.repeat(2_000)}` }), [], 'URL だけで上限を超える');
+  assert.deepEqual(through({ imageText: `${'あ'.repeat(1_980)} ${url}`, url }), [], '文の中の URL も、途中で切って渡さない');
+  assert.deepEqual(through({ imageText: `${'あ'.repeat(1_940)} https://other.example.com/abcdef`, url }), [url], '文の側の別の URL が切り目に来たら、それごと落とす');
+});
+
+void test('詳細の窓: 奥の入口へは保存済みの項目の文を渡し、誤りは窓の中に出す', async () => {
+  const source = await readFile(new URL('../components/noah-inbox.tsx', import.meta.url), 'utf8');
+  assert.match(source, /noahInboxDeepText\(detail\)/u);
+  assert.match(source, /\{!detail && errorNotice\}/u, '窓が開いている時は、裏に出さない');
+  const dialog = source.slice(source.indexOf('<dialog open'), source.indexOf('</dialog>'));
+  assert.ok(dialog.includes('{errorNotice}'));
 });

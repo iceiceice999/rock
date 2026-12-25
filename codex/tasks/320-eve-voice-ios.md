@@ -15,3 +15,18 @@
 - 確認したのは認識結果を模した文字列と合成したPCM信号。実機での日本語音声認識、DJI接続・抜去、画面ロックと通話中断、実機での共有は未確認。受信機を挿したままの送信機単体の電源断は、iOS側の入力変更に現れないことがある。
 - `xcodegen generate` とREADMEの `xcodebuild test`、署名なしの実機向けReleaseビルドが成功。iPhone専用のターゲットを確認した。実機は接続されておらず、有効な開発用署名IDもないため実機には未導入。
 - `node --experimental-strip-types --test --test-concurrency=2 tests/eve-*.test.mjs` は当初ローカル待ち受け制限で12件失敗。許可後の再実行で858件すべて成功。`npm run repository:check`（地図、担当、年表を含む）、`npm run baseline:check`、`npm run design:check`、`npm run sky:check` と `git diff --cached --check` が成功。年表は既存の未登録5件を増減させず今回の決定を1件追加。Macの空き容量が1GBを下回ったため、全体の `npm run verify` は未実行。
+
+## 実機の結果（W-eve-on-device-5）
+
+本人の iPhone と DJI マイクが要る。iPhone への導入には、本人の開発用の署名が要る。まだ 1 つも試していない。試した時に、日付と結果を書く。
+
+| 項目 | 結果 | 日付 |
+| --- | --- | --- |
+| iPhone を離して、DJI のミュートの前と後を再生する | 未確認 | |
+| 続けて 2 件の録音 | 未確認 | |
+| 1 分を超える録音 | 未確認 | |
+| 画面ロック | 未確認 | |
+| 受信機の抜去 | 未確認 | |
+| 通話の割り込み | 未確認 | |
+| 機内モード | 未確認 | |
+| 再起動の後の再生と共有 | 未確認 | |

@@ -22,6 +22,7 @@ import { noahPinTopic } from './noah-pins';
 import { readPoolConfig } from './noah-compute-pool-config';
 import { noahMarketPhase } from './noah-market-phase';
 import { noahDetailExportOpen } from './noah-detail-export';
+import { noahOpenDataEnabled } from './noah-pain-ledger';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
@@ -37,6 +38,8 @@ export function noahIntakeDependencies() {
     marketPhase: noahMarketPhase(config.NOAH_MARKET_PHASE),
     // 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。'on' の時だけ開く。既定は閉。
     detailExportOpen: noahDetailExportOpen(config.NOAH_DETAIL_EXPORT),
+    // 詳細の「この Agent のデータ」（W-noah-data-commons-11）。集計の入口と同じ設定・同じ判定。既定は閉。
+    openDataOpen: noahOpenDataEnabled({ NOAH_OPEN_DATA: config.NOAH_OPEN_DATA }),
     explainPublic: config.NOAH_EXPLAIN_PUBLIC === 'true',
     generatedPinsPublic: () => noahGeneratedPinsPublic(config.BUCKET, config),
     explainLabels: config.NOAH_EXPLAIN_LABELS === 'true',

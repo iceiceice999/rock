@@ -6,7 +6,7 @@
  * - 選ぶ順と柵は task 245 の chooseShelfModel のまま。ここで作り直さない。
  * - 棚を使わない時は null を返す。呼ぶ側は、今の動き（つなげる LLM は 20B）のまま進む。
  * - 選んだ理由の記録（eve-shelf-choice/1）は Agent に残すが、依頼の時にモデルへ渡す文には入れない。
- * - sponsored が true の記録を見せる時は、必ず「広告枠」の語を含む文を出す（理由の文の元は、下の 3 つだけ）。
+ * - sponsored が true の記録を見せる時は、必ず「掲載枠」の語を含む文と、モデルの名前のとなりの札（SHELF_PLACEMENT_BADGE）を出す（理由の文の元は、下の 3 つだけ）。
  */
 import { chooseShelfModel } from './eve-model-shelf.ts';
 import { eveChatWorkload } from './eve-chat.ts';
@@ -84,10 +84,13 @@ export function readEveShelfChoice(value: unknown): EveShelfChoiceRecord | null 
 
 /** 利用者に見せる理由の文の元（日本語）。{n} は band。訳は lib/noah-i18n-engineering-eve.ts。 */
 export const EVE_SHELF_REASON_TEXTS: { sponsored: string; cost: string; speed: string } = Object.freeze({
-  sponsored: '例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、広告枠の提供元を優先しました。',
+  sponsored: '例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、掲載枠の提供元を優先しました。',
   cost: '例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、費用が一番小さい物を選びました。',
   speed: '例題に通り、品質が同じ幅の候補 {n} 件のうち、一番速い物を選びました。',
 });
+
+/** 掲載枠の札。訳は lib/noah-i18n-engineering-eve.ts。画面は、この 1 つを読む。 */
+export const SHELF_PLACEMENT_BADGE = '掲載枠';
 
 /** 理由の文の元と、差し込む数。sponsored を先に見る（sponsored の記録に、ほかの 2 つの文を出す道を作らない）。 */
 export function eveShelfReasonText(record: EveShelfChoiceRecord): { source: string; values: { n: number } } {

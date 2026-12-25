@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { env } from 'cloudflare:workers';
 import EsimCatalog from '@/components/esim-catalog';
+import { esimCancellationEnabled } from '@/lib/esim-cancellation';
 import { noahReturnPath } from '@/lib/noah-navigation';
 import { readEsimPublicCatalog, type EsimPublicCatalogState } from '@/lib/esim-public-catalog';
 import { database } from '@/lib/fund-store';
@@ -16,6 +17,7 @@ export default async function EsimCatalogPage({ searchParams }: { searchParams?:
   const config = env as unknown as {
     ESIMGO_PLAN_CATALOG_JSON?: string;
     ESIM_PUBLIC_CATALOG_JSON?: string;
+    ESIM_CANCELLATION_ENABLED?: string;
   };
   let initialCatalog: EsimPublicCatalogState | null = null;
   let initialError = false;
@@ -33,5 +35,5 @@ export default async function EsimCatalogPage({ searchParams }: { searchParams?:
   } catch {
     initialError = true;
   }
-  return <EsimCatalog initialCatalog={initialCatalog} initialError={initialError} returnTo={returnTo ? noahReturnPath(returnTo) : undefined} />;
+  return <EsimCatalog initialCatalog={initialCatalog} initialError={initialError} cancellation={esimCancellationEnabled(config)} returnTo={returnTo ? noahReturnPath(returnTo) : undefined} />;
 }

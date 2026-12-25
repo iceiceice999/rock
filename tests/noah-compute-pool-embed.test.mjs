@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPoolEmbed } from '../lib/noah-compute-pool-embed.ts';
+import { allowPoolRejoin, clearPoolBrowserDevice, createPoolEmbed } from '../lib/noah-compute-pool-embed.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 import { poolWorkload } from '../lib/noah-compute-pool-workloads.ts';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
@@ -412,7 +412,9 @@ void test('a failed status read keeps the session; repeated failures end it and 
   const routed = globalThis.fetch;
   let readsFail = false;
   globalThis.fetch = async (input, init = {}) => {
-    if (readsFail && (init.method ?? 'GET') === 'GET') throw new TypeError('network down');
+    // Task 190: a registered device reads its own `status`, so that is the read that fails here.
+    const deviceRead = typeof init.body === 'string' && JSON.parse(init.body).action === 'status';
+    if (readsFail && ((init.method ?? 'GET') === 'GET' || deviceRead)) throw new TypeError('network down');
     return routed(input, init);
   };
   const embed = testEmbed({
@@ -517,4 +519,168 @@ void test('an idle embed leaves no timer behind and an outdated app version is n
 void test('routes the embed page exactly and rejects deeper paths', () => {
   assert.equal(mainPageStatus('/noah/shared-compute/embed'), 200);
   assert.equal(mainPageStatus('/noah/shared-compute/embed/x'), 404);
+});
+
+// ---- task 190: sharing continues on the device token alone ----
+const reads = (calls) => calls.filter((call) => call.method === 'GET').length;
+const actions = (calls, action) => calls.filter((call) => call.action === action).length;
+
+/** Requests with a device token go through; the person's own endpoint answers 401 when `signedOut()`. */
+function signOutWhen(signedOut) {
+  const routed = globalThis.fetch;
+  let refused = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    const deviceCall = typeof init.body === 'string' && JSON.parse(init.body).deviceToken;
+    if (!deviceCall && signedOut()) { refused++; return new Response(null, { status: 401 }); }
+    return routed(input, init);
+  };
+  return () => refused;
+}
+
+void test('a saved device shares and passes its test lots while the account answers 401', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const joined = await app.join('ann', 'browser');
+  const calls = installFetch(t, app);
+  const refused = signOutWhen(() => true);
+  const storage = memoryStorage();
+  storage.setItem('noah.pool.browser-device.v1', JSON.stringify({
+    owner: await ownerScopeFor('ann'), id: joined.deviceId, token: joined.deviceToken,
+  }));
+  const embed = testEmbed({ publish: () => {}, storage, runtime: workingRuntime(), online: () => true });
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'sharing', JSON.stringify(embed.state()));
+  await eventually(() => embed.state().passedTotal >= 2, 'the saved device did not work: ' + JSON.stringify(embed.state()));
+  await eventually(() => refused() === 1, 'the points were not asked for once');
+  assert.equal(embed.state().phase, 'sharing');
+  assert.equal(embed.state().balance, null, 'points that were never read must not look like zero');
+  assert.equal(actions(calls, 'enroll'), 0);
+  await embed.stop();
+  assert.equal(embed.state().phase, 'idle');
+  embed.dispose();
+});
+
+void test('signing out while sharing keeps the session and the last points that could be read', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  await app.grant('ann', 70);
+  installFetch(t, app);
+  let out = false;
+  const refused = signOutWhen(() => out);
+  const embed = testEmbed({ publish: () => {}, storage: memoryStorage(), runtime: workingRuntime(), online: () => true, accountMs: 15, statusMs: 15 });
+  await embed.start({ workers: 1, kind: 'browser' });
+  await eventually(() => embed.state().passedTotal >= 2 && embed.state().balance === 70, JSON.stringify(embed.state()));
+  out = true;
+  await eventually(() => refused() >= 3, 'the account was not read again');
+  await embed.refresh();
+  assert.equal(embed.state().phase, 'sharing');
+  assert.equal(embed.state().balance, 70);
+  await embed.stop();
+  embed.dispose();
+});
+
+void test('a device handed in by an app never reads the account or writes to the page', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const joined = await app.join('ann', 'node');
+  const calls = installFetch(t, app);
+  const writes = [];
+  const storage = { getItem: () => null, setItem: (key) => writes.push(key), removeItem: (key) => writes.push(key) };
+  const embed = testEmbed({ publish: () => {}, storage, runtime: workingRuntime(), online: () => true, accountMs: 10, statusMs: 10, recoveryMs: 20 });
+  const device = { id: joined.deviceId, token: joined.deviceToken };
+  await embed.start({ workers: 1, device });
+  await eventually(() => embed.state().passedTotal >= 2, JSON.stringify(embed.state()));
+  assert.equal(reads(calls), 0);
+  // Stopped from the person's screen: the app is told, and still nothing is registered or stored.
+  await app.ok('ann', { action: 'revoke', deviceId: joined.deviceId });
+  await eventually(() => embed.state().phase === 'signedOut' && embed.state().workers === 0, JSON.stringify(embed.state()));
+  await embed.start({ workers: 1, device });
+  assert.equal(embed.state().phase, 'signedOut');
+  assert.equal(reads(calls), 0);
+  assert.equal(actions(calls, 'enroll'), 0);
+  assert.deepEqual(writes, []);
+  embed.dispose();
+});
+
+void test('a stopped device is not registered again until the person agrees again', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const calls = installFetch(t, app);
+  const storage = memoryStorage();
+  const options = { publish: () => {}, search: '?app=android&v=0.4.0', storage, runtime: workingRuntime(), online: () => true, recoveryMs: 15, statusMs: 15 };
+  const embed = testEmbed(options);
+  await embed.start({ workers: 1, kind: 'android' });
+  await eventually(() => embed.state().passedTotal >= 2, JSON.stringify(embed.state()));
+  const [{ id }] = app.f.sql.prepare('SELECT id FROM noah_compute_devices').all();
+  await app.ok('ann', { action: 'revoke', deviceId: id });
+  await eventually(() => embed.state().phase === 'signedOut' && embed.state().workers === 0, JSON.stringify(embed.state()));
+  assert.equal(storage.getItem('noah.pool.embed-device.android'), null, 'the refused token stayed on the device');
+  // The Android shell starts again by itself; so does a reloaded page. Neither may register.
+  for (let i = 0; i < 3; i++) await embed.start({ workers: 1, kind: 'android' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  embed.dispose();
+  const reloaded = testEmbed(options);
+  await reloaded.refresh();
+  await reloaded.start({ workers: 1, kind: 'android' });
+  assert.equal(reloaded.state().phase, 'signedOut');
+  assert.match(reloaded.state().message, /同意して参加する/);
+  assert.equal(actions(calls, 'enroll'), 1);
+  // 「同意して参加する」 on the Noah screen removes the mark; the page notices by itself.
+  allowPoolRejoin('android', storage);
+  await eventually(() => reloaded.state().phase === 'idle', JSON.stringify(reloaded.state()));
+  assert.equal(actions(calls, 'enroll'), 1, 'only a start registers');
+  await reloaded.start({ workers: 1, kind: 'android' });
+  assert.equal(reloaded.state().phase, 'sharing');
+  assert.equal(actions(calls, 'enroll'), 2);
+  await reloaded.stop();
+  reloaded.dispose();
+});
+
+void test('one account read is enough to register and finish both test lots', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const calls = installFetch(t, app);
+  const embed = testEmbed({ publish: () => {}, storage: memoryStorage(), runtime: workingRuntime(), online: () => true });
+  await embed.start({ workers: 1, kind: 'browser' });
+  await eventually(() => embed.state().passedTotal >= 2, JSON.stringify(embed.state()));
+  assert.equal(reads(calls), 1);
+  assert.equal(actions(calls, 'status'), 0, 'a status read is not needed for each result');
+  await embed.stop();
+  embed.dispose();
+});
+
+void test('another person signing in on the page stops the first person\'s device', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const joined = await app.join('bob', 'browser');
+  const calls = installFetch(t, app, { user: 'ann' });
+  const storage = memoryStorage();
+  storage.setItem('noah.pool.browser-device.v1', JSON.stringify({
+    owner: await ownerScopeFor('bob'), id: joined.deviceId, token: joined.deviceToken,
+  }));
+  const embed = testEmbed({ publish: () => {}, storage, runtime: workingRuntime(), online: () => true });
+  await embed.start({ workers: 1, kind: 'browser' });
+  await eventually(() => embed.state().phase === 'signedOut' && embed.state().workers === 0, JSON.stringify(embed.state()));
+  assert.equal(storage.getItem('noah.pool.browser-device.v1'), null);
+  // The app shell starts again by itself; the new person has not agreed to anything.
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'signedOut');
+  assert.equal(actions(calls, 'enroll'), 0);
+  allowPoolRejoin('browser', storage);
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'sharing');
+  assert.equal(actions(calls, 'enroll'), 1);
+  await embed.stop();
+  embed.dispose();
+});
+
+void test('stopping this browser from the device list also waits for the person to agree again', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const calls = installFetch(t, app);
+  const storage = memoryStorage();
+  clearPoolBrowserDevice(storage);
+  const embed = testEmbed({ publish: () => {}, storage, runtime: workingRuntime(), online: () => true });
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'signedOut');
+  assert.equal(calls.length, 0);
+  allowPoolRejoin('browser', storage);
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'sharing');
+  assert.equal(actions(calls, 'enroll'), 1);
+  await embed.stop();
+  embed.dispose();
 });

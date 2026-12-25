@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog, tools, run } from '../toolkits/sky-mcp-connector/sky300/tools.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { catalog, tools, run, withExample } from '../toolkits/sky-mcp-connector/sky300/tools.mjs';
+import { callable, matchLedger } from '../toolkits/sky-mcp-connector/sky300/search.mjs';
 
 void test('Sky300 covers the upstream order with separate findings and implementation state', () => {
   assert.deepEqual(catalog.map(r=>r.id),Array.from({length:300},(_,i)=>i+1));
@@ -92,4 +95,62 @@ void test('reject unknown operations, malformed input and file or network parame
     ['2fa',{domain:'user@example.org'}],['find',{query:'logo',mode:'unsafe'}],
     ['ignore',{template:'node',path:'/tmp'}],['find',{query:'book',offset:-1}],
   ])) assert.throws(()=>run('sky300_'+name,args));
+});
+
+void test('a row with any unconfirmed or refused judgement is never offered as an operation, even if tools are written in', () => {
+  const blocked = catalog.filter(row => row.excluded || [row.api, row.commercial, row.automation].includes('未確認')
+    || row.api === '公開提供なし' || ['契約・許可を確認', '対象用途不可'].includes(row.commercial) || ['制限あり', '禁止・非対応'].includes(row.automation));
+  assert.ok(blocked.length > 150);
+  for (const row of blocked) {
+    assert.deepEqual(row.tools, []);
+    assert.equal(run('sky300_find', { query: String(row.id) }).total, 0);
+    assert.equal(run('sky300_find', { query: String(row.id), mode: 'review' }).candidates[0]?.local, undefined);
+  }
+  const good = catalog[31];
+  assert.equal(callable(good), true);
+  for (const change of [{ api: '未確認' }, { commercial: '未確認' }, { automation: '未確認' }, { api: '公開提供なし' },
+    { commercial: '対象用途不可' }, { automation: '禁止・非対応' }, { excluded: true }, { sources: [] }, { tools: [] }]) {
+    const row = { ...good, ...change };
+    assert.equal(callable(row), false, JSON.stringify(change));
+    assert.equal(withExample(row).local, undefined);
+    assert.equal(matchLedger([row], { query: 'アイコン' }).length, 0);
+  }
+});
+
+void test('all 300 rows carry three known judgements and their own check date, and the review search shows them unchanged', () => {
+  const known = {
+    api: ['あり', 'SDK・CLI等', '公開ソース・データ', '公開提供なし', '未確認'],
+    commercial: ['対象範囲で可', '条件付き', '契約・許可を確認', '対象用途不可', '未確認'],
+    automation: ['指定API内', '自前環境のみ', '制限あり', '禁止・非対応', '未確認'],
+  };
+  assert.equal(catalog.length, 300);
+  for (const row of catalog) {
+    for (const [field, values] of Object.entries(known)) assert.ok(values.includes(row[field]), `${row.id} ${field}`);
+    assert.match(row.checked, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(new Date(row.checked + 'T00:00:00Z').toISOString().slice(0, 10), row.checked, String(row.id));
+    const { candidates } = run('sky300_find', { query: String(row.id), mode: 'review' });
+    const local = candidates[0]?.local;
+    assert.equal(Boolean(local), callable(row), String(row.id));
+    assert.deepEqual(candidates, row.excluded ? [] : [local ? { ...row, local } : row]);
+  }
+});
+
+void test('every operation except the search belongs only to rows whose three judgements allow it', () => {
+  for (const { name } of tools.filter(tool => tool.name !== 'sky300_find')) {
+    const rows = catalog.filter(row => row.tools.includes(name));
+    assert.ok(rows.length > 0, name);
+    assert.ok(rows.every(callable), name);
+  }
+});
+
+void test('one failed call or broken line does not stop the calls after it', () => {
+  const call = (id, name, args) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+  const input = [call(1, 'sky300_icon', { set: 'unknown', key: 'heart' }), '{broken', 'x'.repeat(9000),
+    call(2, 'sky300_missing', {}), call(3, 'sky300_icon', { set: 'lucide', key: 'heart' })].join('\n') + '\n';
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL('../toolkits/sky-mcp-connector/sky300/server.mjs', import.meta.url))],
+    { input, encoding: 'utf8', timeout: 20_000 });
+  assert.equal(child.status, 0);
+  const replies = child.stdout.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(replies.map(r => r.error?.code ?? r.result.isError), [true, -32700, -32700, true, false]);
+  assert.match(replies[4].result.structuredContent.svg, /^<svg/);
 });

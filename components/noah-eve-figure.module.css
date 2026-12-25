@@ -1,0 +1,4 @@
+/* 止まった Eve の絵（components/noah-eve-figure.tsx）。1 コマは 152 × 184。2 段目（立っている絵）の 1 コマ目だけを見せる。 */
+.figure { position: relative; display: inline-block; flex: none; width: 92px; aspect-ratio: 152 / 184; overflow: hidden; }
+.figure[data-size='band'] { width: 36px; }
+.figure img { position: absolute; top: -100%; left: 0; width: 1600%; max-width: none; height: 200%; image-rendering: pixelated; }

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 0 900 580" role="img" aria-labelledby="t d">
+  <title id="t">C 一筆の N と波の尾：黄金比の図</title>
+  <desc id="d">黄金比の線と数字を重ねた図</desc>
+  <!-- 長さの列: 300 / 185.41 / 114.59 / 70.82 / 43.77 / 27.05。隣どうしの比は 1.618 -->
+  <rect x="-28" width="900" height="580" fill="#fff"/>
+  <g opacity=".4">
+  <rect width="512" height="512" rx="114.59" fill="#d34e06"/>
+  <!-- 後ろ足からしっぽへ続く線。弧の半径は 70.82 と 43.77 -->
+  <path d="M254.89 300V176.82A70.82 70.82 0 0 1 370.85 122.25A43.77 43.77 0 0 0 442.52 88.53V61.48" fill="none" stroke="#ffffff" stroke-width="43.77" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- N の三画を、三角の面で折る -->
+  <g stroke-linejoin="round">
+    <polygon points="47.6,128 162.19,128 104.89,214" fill="#ffffff" stroke="#ffffff"/>
+    <polygon points="47.6,128 104.89,214 47.6,242.59" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="162.19,128 104.89,214 162.19,242.59" fill="#e6e6e6" stroke="#e6e6e6"/>
+    <polygon points="47.6,242.59 104.89,214 162.19,242.59 118.42,271" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="47.6,242.59 118.42,271 47.6,427.88" fill="#ffffff" stroke="#ffffff"/>
+    <polygon points="118.42,271 47.6,427.88 118.42,427.88" fill="#d3d3d3" stroke="#d3d3d3"/>
+    <polygon points="162.19,128 162.19,242.59 233,313.32" fill="#ffffff" stroke="#ffffff"/>
+    <polygon points="162.19,242.59 118.42,257 233,427.88" fill="#e6e6e6" stroke="#e6e6e6"/>
+    <polygon points="162.19,242.59 233,313.32 233,427.88" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="233,313.32 233,427.88 276.77,427.88" fill="#d3d3d3" stroke="#d3d3d3"/>
+    <polygon points="233,290 276.77,290 276.77,427.88" fill="#f4f4f4" stroke="#f4f4f4"/>
+    <polygon points="233,290 233,313.32 276.77,427.88" fill="#e6e6e6" stroke="#e6e6e6"/>
+  </g>
+  <!-- 耳 -->
+  <circle cx="64.32" cy="122" r="27.05" fill="#ffffff"/>
+  <circle cx="64.32" cy="122" r="16.72" fill="#131313"/>
+  <circle cx="145.47" cy="122" r="27.05" fill="#ffffff"/>
+  <circle cx="145.47" cy="122" r="16.72" fill="#131313"/>
+  <polygon points="57.6,128 152.19,128 162.19,146 47.6,146" fill="#ffffff"/>
+  <!-- 額の三本線 -->
+  <g data-mark="forehead-stripes">
+    <polygon points="69.48,136 140.31,136 134.31,146.33 75.48,146.33" fill="#131313"/>
+    <polygon points="78.88,155 130.91,155 124.91,165.33 84.88,165.33" fill="#131313"/>
+    <polygon points="88.17,174 121.61,174 115.61,184.33 94.17,184.33" fill="#131313"/>
+  </g>
+  <!-- 目と鼻 -->
+  <polygon points="97.89,216 82.89,196 52.6,188 60.6,216 86.89,222" fill="#131313"/>
+  <polygon points="111.89,216 126.89,196 157.19,188 149.19,216 122.89,222" fill="#131313"/>
+  <g data-mark="eye">
+    <polygon points="91.89,214 79.89,203 63.6,199 67.6,212 84.89,217" fill="#f47b20"/>
+    <polygon points="117.89,214 129.89,203 146.19,199 142.19,212 124.89,217" fill="#f47b20"/>
+  </g>
+  <polygon points="91.89,227 117.89,227 104.89,241" fill="#131313"/>
+  <!-- 体としっぽの白と黒のしま -->
+  <g data-mark="stripes">
+    <polygon points="200,226.96 209.74,252.45 154.46,268.27" fill="#131313"/>
+    <polygon points="221.77,283.94 231.51,309.43 176.23,307.6" fill="#131313"/>
+    <polygon points="243.54,340.91 253.28,366.4 198,346.93" fill="#131313"/>
+    <polygon points="47.6,300 95.6,312 47.6,318" fill="#131313"/>
+    <polygon points="47.6,340 95.6,352 47.6,358" fill="#131313"/>
+    <polygon points="47.6,380 95.6,392 47.6,398" fill="#131313"/>
+    <polygon points="276.77,200 239,210 276.77,218" fill="#131313"/>
+    <polygon points="276.77,240 239,250 276.77,258" fill="#131313"/>
+    <path d="M289 139.5L262 111.4M323.5 123.8L321 87.5" stroke="#ffffff" stroke-width="16.72"/>
+    <path d="M281.14 159.17L238.58 142.32M305.3 133.45L285.81 92.03M340.52 131.23L354.67 87.7" stroke="#131313" stroke-width="16.72"/>
+    <path d="M394.5 154.6V110.9M464.4 88.53H420.6" stroke="#131313" stroke-width="16.72"/>
+  </g>
+  </g>
+  <g fill="none" stroke="#0a63c9" stroke-width="1.5">
+    <rect x="69.48" y="127.88" width="185.41" height="300"/>
+    <rect x="47.6" y="128" width="114.59" height="114.59"/>
+    <path d="M47.6 436.88H118.42"/>
+    <circle cx="64.32" cy="122" r="27.05"/>
+    <circle cx="145.47" cy="122" r="27.05"/>
+    <circle cx="325.71" cy="176.82" r="70.82"/>
+    <circle cx="398.75" cy="88.53" r="43.77"/>
+    <path d="M69.48 427.88V127.88L254.89 427.88V176.82A70.82 70.82 0 0 1 370.85 122.25A43.77 43.77 0 0 0 442.52 88.53V61.48" stroke="#c2185b"/>
+  </g>
+  <g font-family="monospace" font-size="13" fill="#0a63c9">
+    <text x="162.18" y="470" text-anchor="middle">N の横 185.41・縦 300・足 70.82</text>
+    <text x="47.6" y="84" text-anchor="start">顔 114.59</text>
+    <text x="345" y="267.64" text-anchor="middle">大きい弧 70.82</text>
+    <text x="398.75" y="34" text-anchor="middle">小さい弧 43.77</text>
+  </g>
+  <g font-family="monospace" font-size="14" fill="#131313">
+    <text x="560" y="40" text-anchor="start">φ = 1.618</text>
+    <text x="560" y="62" text-anchor="start">300.00</text>
+    <text x="560" y="84" text-anchor="start">185.41  (300.00 / 185.41 = 1.618)</text>
+    <text x="560" y="106" text-anchor="start">114.59  (185.41 / 114.59 = 1.618)</text>
+    <text x="560" y="128" text-anchor="start">70.82  (114.59 / 70.82 = 1.618)</text>
+    <text x="560" y="150" text-anchor="start">43.77  (70.82 / 43.77 = 1.618)</text>
+    <text x="560" y="172" text-anchor="start">27.05  (43.77 / 27.05 = 1.618)</text>
+    <text x="560" y="194" text-anchor="start"></text>
+    <text x="560" y="216" text-anchor="start">300    N の縦</text>
+    <text x="560" y="238" text-anchor="start">185.41 N の横</text>
+    <text x="560" y="260" text-anchor="start">114.59 顔の四角の一辺</text>
+    <text x="560" y="282" text-anchor="start">70.82  大きい弧の半径・前足の幅・額の線</text>
+    <text x="560" y="304" text-anchor="start">43.77  小さい弧・線の太さ</text>
+    <text x="560" y="326" text-anchor="start">27.05  耳の半径・しっぽの先の長さ</text>
+    <text x="560" y="348" text-anchor="start">赤 = 一筆の骨組みの線</text>
+  </g>
+</svg>

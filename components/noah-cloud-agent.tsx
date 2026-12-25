@@ -1,12 +1,14 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_CLOUD_TOKEN_SAMPLES, NOAH_FREE_CLOUD_LIMITS, noahCloudListYen, type NoahCloudConnection, type NoahCloudFile, type NoahCloudProfile, type NoahCloudUsage } from '@/lib/noah-cloud-contract';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { noahPanelEpisode, noahPanelRunFromCloud, noahPanelRunStarted, noahPanelSignFromText, type NoahPanelAgent } from '@/lib/noah-work-panels';
 import NoahSchedules from './noah-schedules';
 import NoahStanding from './noah-standing';
 import NoahLoading from './noah-loading';
 import NoahWorkspacePanel from './noah-workspace-panel';
+import { NoahWorkPanels } from './noah-work-panels';
 import type { EveProposal } from '@/lib/eve-consultation-proposal';
 import NoahReadyDetail from './noah-ready-detail';
 import { useNoahLocale } from './noah-locale';
@@ -55,7 +57,22 @@ function CombinationReply({ proposal }: { proposal: EveProposal }) {
     </li>)}</ol>
   </section>;
 }
-export default function NoahCloudAgent({ projectId, profile, providerFamilyId, eveDraft, proposeCombination = false, onExistingAgent, personal }: { personal?: { id: string; input: string; ownerScope: string }; projectId: string; profile: NoahCloudProfile; providerFamilyId: string | null; eveDraft?: string; proposeCombination?: boolean; onExistingAgent?: (input: string, file?: File) => void }) {
+/** 本人用の Agent の履歴は、サーバーが新しい順に 20 件まで返す（lib/noah-personal-agents.ts の personalWorks）。20 件に届いたら、もっとあるかもしれない。 */
+const PERSONAL_HISTORY_LIMIT = 20;
+const panelsEnded = (job: Job) => ['succeeded', 'failed', 'stopped'].includes(noahPanelRunFromCloud(job, null)?.state ?? '');
+/** 仕事 1 件の漫画のコマ。看板は、今読めている記録から毎回作る（仕事の記録が変わらない間だけ、計算を省く）。
+ * 履歴の中の、前に終わった仕事は、終わりの 1 枚だけを小さく出す。 */
+function JobPanels({ job, jobs, whole, agentId, agentName }: { job: Job; jobs: Job[]; whole: boolean; agentId?: string; agentName?: string }) {
+  const agent: NoahPanelAgent | null = agentId && agentName ? { id: agentId, name: agentName } : null;
+  const sign = useMemo(() => job.state === 'returned' ? noahPanelSignFromText(job.result, job.files?.[0]?.name) : null, [job]);
+  const run = noahPanelRunFromCloud(job, agent);
+  if (!run) return null;
+  const compact = jobs[0]?.id !== job.id && panelsEnded(job);
+  const episode = noahPanelEpisode(jobs, job.id, whole, panelsEnded);
+  return <NoahWorkPanels run={run} sign={sign} compact={compact}
+    episode={episode && { number: episode.number, previous: compact ? null : noahPanelRunFromCloud(episode.previous, agent) }} />;
+}
+export default function NoahCloudAgent({ projectId, profile, providerFamilyId, eveDraft, proposeCombination = false, onExistingAgent, personal }: { personal?: { id: string; /** 漫画のコマの姿を、続けて任せる画面と同じにするための名前。無い時は、姿を決めない。 */ name?: string; input: string; ownerScope: string }; projectId: string; profile: NoahCloudProfile; providerFamilyId: string | null; eveDraft?: string; proposeCombination?: boolean; onExistingAgent?: (input: string, file?: File) => void }) {
   const { t, locale } = useNoahLocale();
   const neurons = useNoahNeuronGate();
   const [state, setState] = useState<State | null>(null), [error, setError] = useState(''), [readError, setReadError] = useState('');
@@ -63,9 +80,11 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
   const [pending, setPending] = useState(false), [prompt, setPrompt] = useState(eveDraft ?? ''), [place, setPlace] = useState<'cloud' | 'provider'>('cloud');
   const [confirmation, setConfirmation] = useState<'connect' | 'start' | null>(null);
   const submission = useRef<{ id: string; prompt: string; connectionId: string; proposalLanguage?: string } | null>(null);
+  // 押したばかりで、記録がまだ一覧に無い依頼（R-eve-work-panels-10）。端末の中だけの印で、保存しない。
+  const [starting, setStarting] = useState<{ jobId: string; ownerScope: string; endpoint: string } | null>(null);
   const current = useRef(0);
   // 圏外の間の記録: queued は、この端末の中の送信待ち。offline は、最後の読み込みが応答を受け取れなかった（最後に確かめた状態を出している）。
-  const [queued, setQueued] = useState<NoahCloudQueued[]>([]), [offline, setOffline] = useState(false), [advances, setAdvances] = useState<Record<string, Advance>>({});
+  const [queued, setQueued] = useState<NoahCloudQueued[]>([]), [offline, setOffline] = useState(false), [stored, setStored] = useState(0), [advances, setAdvances] = useState<Record<string, Advance>>({});
   const watch = useRef<{ lost: boolean; seenAt: number | null; state: State | null }>({ lost: false, seenAt: null, state: null });
   const personalOwner = personal?.ownerScope;
   // 本人用の Agent の送信待ちは、その Agent ごとに分ける（同じ Hermes の掲載の画面や、ほかの本人用の Agent の画面には出さない）。
@@ -123,7 +142,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
         });
         watch.current = { lost: false, seenAt: at, state: data };
         setState(data); setReadError(''); setOffline(false);
-        setQueued(book.queued(data.ownerScope, projectId, purpose, personalId));
+        setQueued(book.queued(data.ownerScope, projectId, purpose, personalId)); setStored(book.stored(data.ownerScope));
       }
     } catch (e) { if (!signal?.aborted && current.current === generation) { watch.current.state = null; setState(null); setReadError(e instanceof Error ? e.message : '接続を確認できません。'); } }
   }, [endpoint, projectId, purpose, personalOwner, personalId]);
@@ -139,7 +158,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
     const stop = book.subscribe(() => {
       const next = book.queued(scope, projectId, purpose, personalId);
       const sent = known.some(item => item.state === 'waiting' && !next.some(entry => entry.jobId === item.jobId));
-      known = next; setQueued(next);
+      known = next; setQueued(next); setStored(book.stored(scope));
       if (sent) void refresh();
     });
     if (known.some(item => item.state === 'waiting') && !deviceOffline()) void book.flush().catch(() => {});
@@ -180,6 +199,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
     // 残りを読めていない時は送る（受付が、同じ残りをもう一度確かめる）。
     if (action === 'start' && !directThinking && !deviceOffline() && neurons.stop('start')) { setError(''); setConfirmation(null); return; }
     setPending(true); setError(''); if (action === 'start') neurons.clear();
+    let accepted = false;
     try {
       let extra: Record<string, unknown> = {};
       let start: NoahCloudQueued | null = null;
@@ -196,6 +216,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
           confirm: confirmed, queuedAt: Date.now(), attempts: 0, nextAt: 0, state: 'waiting', uncertain: false };
         // 機内モード・圏外: 送らずに、この端末の送信待ちに入れる（まだ端末の中にある）。
         if (deviceOffline()) { keep(start); return; }
+        setStarting({ jobId: start.jobId, ownerScope: state.ownerScope, endpoint });
       }
       const answer = await noahCloudAnswer(fetch, '/api/noah/cloud-agents', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: state.ownerScope }, body: JSON.stringify({ action, ...requestTarget, ...extra, confirm: confirmed }), signal: AbortSignal.timeout(25000) });
       // 送った後に応答が無い: 届いたかを確かめられない。同じ依頼 ID のまま送信待ちに残す（サーバーが二重の実行を防ぐ）。
@@ -208,16 +229,19 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
         if (action === 'start' && neurons.refused('start', data.error)) { setConfirmation(null); return; }
         throw Error(data.error || '操作できませんでした。');
       }
-      setConfirmation(null);
+      setConfirmation(null); accepted = true;
       if (action === 'start') { submission.current = null; setPrompt(''); }
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : '操作できませんでした。'); }
-    finally { setPending(false); }
+    // 受け付けられなかった依頼を、始まったと見せ続けない。受け付けた依頼の印は、記録が一覧に届くと使わなくなる。
+    finally { setPending(false); if (action === 'start' && !accepted) setStarting(null); }
   }
   function prepareExisting(file?: File) {
     try { onExistingAgent?.(prompt, file); setError(''); setConfirmation(null); }
     catch (e) { setError(e instanceof Error ? e.message : 'Agentの入力を確認してください。'); }
   }
+  const panelAgent = { id: personal ? personal.id : consultation ? 'eve' : projectId, name: personal ? personal.name : consultation ? 'Eve' : definition.name };
+  const showStarted = starting && state && starting.ownerScope === state.ownerScope && starting.endpoint === endpoint && !state.jobs.some(job => job.id === starting.jobId);
   return <section className={styles.panel} aria-label={t('クラウドで使う')}>
     {providerFamilyId && <div className={styles.places} aria-label={t('実行先')}><button aria-pressed={place === 'cloud'} onClick={() => setPlace('cloud')}>{t('Noahのクラウド')}</button><button aria-pressed={place === 'provider'} onClick={() => setPlace('provider')}>{t('提供元に直接接続')}</button></div>}
     {place === 'provider' && providerFamilyId ? <NoahReadyDetail id={providerFamilyId} internalOnly /> : <>
@@ -245,8 +269,9 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
       </div>}
       {readError && <div role="alert"><p>{t(readError)}</p><button onClick={() => void refresh()}>{t('再確認')}</button></div>}
       {offline && state && <output className={styles.offline}>{t('オフラインです。最後に確かめた状態を出しています。つながると自動で確かめ直します。')}</output>}
+      {state && stored > 0 && <p className={styles.note} data-noah-offline-stored={stored}>{t('通信が無い間にためた物 {count} 件', { count: stored })}</p>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
-      {confirmation && <div><p>{t('表示中の入力と送信先を確認して、この操作を実行します。')}</p><button disabled={pending || !state || (confirmation === 'start' && materialsPending)} onClick={() => void act(confirmation, undefined, true)}>{t(confirmation === 'connect' ? '確認して接続' : '確認して依頼')}</button><button disabled={pending} onClick={() => setConfirmation(null)}>{t('戻る')}</button></div>}
+      {confirmation && <div data-eye-lock="confirm"><p>{t('表示中の入力と送信先を確認して、この操作を実行します。')}</p><button disabled={pending || !state || (confirmation === 'start' && materialsPending)} onClick={() => void act(confirmation, undefined, true)}>{t(confirmation === 'connect' ? '確認して接続' : '確認して依頼')}</button><button disabled={pending} onClick={() => setConfirmation(null)}>{t('戻る')}</button></div>}
       {!state && !readError && <NoahLoading compact label={t('クラウドの接続を確認中')} />}
       {consultation && <><label htmlFor="eve-engineering-question">{t(onExistingAgent ? '相談したいこと・既存AgentのURLやコード' : '相談したいこと')}</label>
         <textarea id="eve-engineering-question" value={prompt} placeholder={onExistingAgent ? t('作りたいAgentの相談、または既存AgentのURL・コードを貼り付ける') : proposeCombination ? t('例：会議メモから要点をまとめ、担当者ごとのタスクを作りたい') : undefined} maxLength={onExistingAgent ? 65536 : 12000} rows={5} disabled={pending} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} /></>}
@@ -274,10 +299,11 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
               <button className={styles.primary} disabled={pending || materialsPending || !prompt.trim() || state.jobs.some(active) || queued.some(item => item.state !== 'rejected') || (state.firstEarning?.availableMs === 0 && !state.firstEarning.waits)}>{t(pending ? '受付中…' : consultation ? 'Eveに送る' : '依頼する')}</button>
             </NoahNeuronSlap>
             <NoahNeuronsOutText refusal={neurons.refusal} place="start" />
+            {showStarted && <NoahWorkPanels run={noahPanelRunStarted(panelAgent.name ? { id: panelAgent.id, name: panelAgent.name } : null)} />}
             {offline && <p className={styles.note}>{t('オフラインです。依頼は送信待ちとしてこの端末に残り、つながっている時にNoahを開くと送ります。')}</p>}
           </form>
           {!personal && !consultation && <NoahSchedules projectId={projectId} prompt={prompt} blocked={pending || materialsPending} />}
-          {personal && state.connection?.id && <NoahStanding personalAgentId={personal.id} connectionId={state.connection.id} prompt={prompt} blocked={pending || materialsPending} />}
+          {personal && state.connection?.id && <NoahStanding personalAgentId={personal.id} agentName={personal.name} connectionId={state.connection.id} prompt={prompt} blocked={pending || materialsPending} />}
         </> : <><button className={styles.primary} disabled={pending} onClick={() => void act('connect')}>{t(pending ? '接続中…' : '接続して使う')}</button>{state.connection?.error && <p role="alert">{t(state.connection.error)}</p>}</>}
         {!!(state.jobs.length || queued.length) && <div className={styles.history} aria-live={personal || consultation ? 'polite' : undefined}><h3>{t(personal ? '届いた成果と依頼履歴' : consultation ? '相談と返答' : '依頼と結果')}</h3>{queued.map(item => <article key={item.jobId} data-noah-cloud-queued={item.state}>
           <div className={styles.jobHeading}><strong>{t(queuedLabel[item.state])}</strong></div>
@@ -293,6 +319,8 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
             <button onClick={() => noahCloudOffline().remove(item.jobId)}>{t(item.state === 'rejected' ? '消す' : '送らずに消す')}</button>
           </div>
         </article>)}{state.jobs.map(job => <article key={job.id} data-job-id={job.id}>
+          <JobPanels job={job} jobs={state.jobs} whole={Boolean(personal) && state.jobs.length < PERSONAL_HISTORY_LIMIT}
+            agentId={panelAgent.id} agentName={panelAgent.name} />
           <div className={styles.jobHeading}><strong>{t(label[job.state] || job.state)}</strong>{active(job) && <button disabled={pending} onClick={() => void act('stop', job.id)}>{t('停止')}</button>}</div>
           {noahCloudStage(job.state) > 0 && <p className={styles.stage}>{t('全{total}段のうち{stage}段目', { total: NOAH_CLOUD_STAGE_COUNT, stage: noahCloudStage(job.state) })}</p>}
           {advances[job.id] && <output className={styles.advanced}>{t(advances[job.id].reason === 'offline' ? 'オフラインの間に{count}段進みました（全{total}段のうち{stage}段目まで）' : '前に確かめた時から{count}段進みました（全{total}段のうち{stage}段目まで）', { count: advances[job.id].count, total: NOAH_CLOUD_STAGE_COUNT, stage: advances[job.id].stage })}</output>}

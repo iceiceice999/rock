@@ -1,4 +1,6 @@
+import { env } from 'cloudflare:workers';
 import { database, requestUser } from '@/lib/fund-store';
+import { esimOwnerKeyEnabled, esimOwnerKeyView } from '@/lib/esim-owner-key';
 import { declareIosEsimInstall } from '@/lib/esim-install-proof';
 import { requestUsesEsimCloudIdentity } from '@/lib/request-identity-hint';
 
@@ -24,6 +26,8 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
     }
     const state = await declareIosEsimInstall(database(), ownerUserId, orderId);
     if (!state) return json({ error: 'order_not_found' }, 404);
+    if (state === 'active' && esimOwnerKeyEnabled(env as unknown as { ESIM_OWNER_KEY_ENABLED?: string }))
+      return json({ iosEveEntitlementState: state, ownerKey: await esimOwnerKeyView(database(), ownerUserId) });
     return json({ iosEveEntitlementState: state });
   } catch (error) {
     if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'unauthorized' }, 401);

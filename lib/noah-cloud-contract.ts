@@ -60,6 +60,15 @@ export function noahCloudSupported(mode?: string): readonly NoahCloudProfile[] {
  * 1 人の 1 日は ownerDailyNeurons まで（ふつうの依頼で 7〜10 件）。件数の上限は、安全のための 2 つ目の柵として残す。
  */
 export const NOAH_FREE_CLOUD_LIMITS = Object.freeze({ dailyJobs: 60, ownerDailyJobs: 12, modelCalls: 4, outputTokens: 1024, modelInputBytes: 32768, dailyNeurons: 8000, ownerDailyNeurons: 2400, jobNeurons: 1200 });
+/** 続けて任せた回が使ってよい、無料のクラウドの 1 日の枠の割合（候補: 半分）。残りは、今その場で頼む人の分（W-noah-standing-3）。 */
+export const NOAH_STANDING_CLOUD_SHARE = 0.5;
+/**
+ * 分身（noah-bunshin）がモデルを呼ぶ回数の、全員での 1 日の上限（UTC の日付で切る）。数字は候補。
+ * 上の無料の Agent の枠（全員で 1 日 60 件）とは別に数え、その枠を食わない。材料 1 つ・質問 1 つで、2 回ほど使う。
+ * 候補の置き方: Workers AI の無料の割当 10,000 neuron のうち、Agent の 8,000 を除いた残り 2,000 に、
+ * 短い材料と質問（1 回 40 neuron ほどと見積もり）なら収まる回数。neuron そのものは数えていない。
+ */
+export const NOAH_BUNSHIN_CLOUD_LIMITS = Object.freeze({ dailyModelCalls: 50 });
 export const NOAH_CLOUD_MODEL = '@cf/openai/gpt-oss-20b';
 export const NOAH_CLOUD_REASONING_MODEL = '@cf/openai/gpt-oss-120b';
 /** 本人が選んだ時だけ使う。出力 1 トークンの neuron が 20B の約 10 倍なので、自動選択には入れない。 */

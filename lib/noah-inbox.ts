@@ -1,3 +1,4 @@
+import { NOAH_HANDOFF_MAX } from './noah-handoff.ts';
 import { looksLikeNoahSecret, sha256Hex } from './noah-connect-requirements.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 
@@ -100,6 +101,36 @@ function cut(value: string, max: number): string {
 
 function noRawUrl(value: string): string {
   return value.replace(URL_IN_TEXT_ALL, '[リンク]').replace(/\bwww\.[^\s<>"'`]+/giu, '[リンク]');
+}
+
+/** 文を max 字までに切る。切り目が URL の途中に来る時は、その URL ごと落とす（途中で切れた URL は、別の頁を指すため）。 */
+function cutBeforeUrl(value: string, max: number): string {
+  const kept = cut(value, max);
+  if (kept.length === value.length) return value;
+  for (const found of value.matchAll(URL_IN_TEXT_ALL)) {
+    if (found.index < kept.length && found.index + found[0].length > kept.length) return kept.slice(0, found.index).trim();
+  }
+  return kept.trim();
+}
+
+/**
+ * 奥の入口へ渡す文（メモ。無ければ写真から読んだ文）と、元の頁の URL。文が無い項目は空（「奥を見る」を出さない）。
+ * 渡しの上限（NOAH_HANDOFF_MAX.deep）を超える時は、文の側を切って URL を丸ごと残す。URL を入れる余地が無い時は、URL を付けない。
+ */
+export function noahInboxDeepText(item: Pick<NoahInboxItem, 'note' | 'imageText' | 'url'>): string {
+  const text = item.note?.trim() || item.imageText?.trim() || '';
+  const max = NOAH_HANDOFF_MAX.deep;
+  // 渡しは NFKC でそろえてから数える（「㌀」が 4 字になるなど、字が増える事がある）。同じ形で数える。
+  const plain = text.normalize('NFKC');
+  const size = Array.from(plain).length;
+  const url = text && item.url && !text.includes(item.url) ? item.url : '';
+  const urlSize = url ? Array.from(url.normalize('NFKC')).length + 1 : 0;
+  if (size + urlSize <= max) return url ? `${text}\n${url}` : text;
+  if (url && urlSize < max) {
+    const head = cutBeforeUrl(plain, max - urlSize);
+    return head ? `${head}\n${url}` : url;
+  }
+  return cutBeforeUrl(plain, max);
 }
 
 /** 選んだ物を Eve/困りごとの入口へ渡す文。元の URL は意図的に含めない。 */
