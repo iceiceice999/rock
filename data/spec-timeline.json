@@ -451,12 +451,12 @@
       "time": null,
       "area": "esim",
       "title": "SORACOM実回線1本でEndorseを確かめる",
-      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。購入・発行は本人。作業票 327。",
+      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。ログを限定する確認用の道具と手順を準備。実回線の合否は未確認。作業票 327。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（「eSIM を普通に買ったらクラウドにつなげられ"
       },
-      "status": "docs",
+      "status": "code",
       "evidence": "codex/tasks/327-esim-endorse-live.md",
       "id": "2026-12-22-esim-737dea"
     },
@@ -975,6 +975,20 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "earn",
+      "title": "Eve が本人名義で仕事を取り、会社ではまとめて受けない",
+      "detail": "2026-12-18 の本人決定。会社の名義でまとめて受ける経路を閉じ、本人名義と本人の操作範囲を売り場ごとの根拠で確かめる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人の決定（2 人の会話。記録は 2026-12-25）。"
+      },
+      "status": "code",
+      "evidence": "lib/noah-hands.ts",
+      "id": "2026-12-18-earn-ffd5af"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "eve",
       "title": "登録Agentとオフラインでの開発",
       "detail": "本人が許可した項目で、この Mac だけで作者登録や外部向けの下書きを準備。開発Agentは状態だけを受け取る。",
@@ -1336,8 +1350,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "Dove の選び方: Dove（03:52 のメモの設計書"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "lib/noah-reward-lens.ts",
       "id": "2026-12-14-earn-c314c5"
     },
     {

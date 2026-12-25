@@ -34,7 +34,7 @@ void test('weights are bounded and midpoint ties follow the first parent', () =>
 void test('owner-specific selection and five-set limit hold in the database', async t => {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
-  sql.exec(readFileSync(new URL('../drizzle/0099_noah_reward_lens_sets.sql', import.meta.url), 'utf8'));
+  sql.exec(readFileSync(new URL('../drizzle/0100_noah_reward_lens_sets.sql', import.meta.url), 'utf8'));
   const store = noahRewardLensStore(d1(sql).db);
   const jobs = Array.from({ length: 6 }, (_, i) => store.change('owner', { action: 'save', name: `組 ${i}`, weights: { no_touch: i % 5 } }));
   assert.equal((await Promise.all(jobs)).filter(Boolean).length, 5);

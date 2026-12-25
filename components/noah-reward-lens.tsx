@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { RewardView, RewardWeights } from '@/lib/noah-reward-lens';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import styles from './noah-blueprint-levels.module.css';
 
 type RewardSet = { id: string; name: string; weights: RewardWeights; revision: number };
 type Reply = { open: true; selected: RewardSet; sets: RewardSet[]; presets: RewardSet[]; ownerScope: string; ranked: { id: string; label: string; scores: Partial<Record<RewardView, number | null>> }[] };
@@ -68,10 +69,10 @@ export default function NoahRewardLens() {
   if (!view) return error ? <output>{error}</output> : null;
   const sets = [...view.presets, ...view.sets];
   const measured = (Object.keys(LABEL) as RewardView[]).filter(key => view.ranked.some(item => item.scores[key] != null));
-  return <section aria-labelledby="reward-lens-title">
+  return <section className={`${styles.notes} ${styles.rewardLens}`} aria-labelledby="reward-lens-title">
     <h2 id="reward-lens-title">Dove が取りに行く順</h2>
-    <p>使用中の組は「{view.selected.name}」です。実績はまだ数えていません。</p>
-    <fieldset disabled={busy}>
+    <p><output>使用中の組は「{view.selected.name}」です。実績はまだ数えていません。</output></p>
+    <fieldset className={styles.rewardFields} disabled={busy}>
       <legend>見方の組</legend>
       <label>組を選ぶ <select value={id} onChange={event => pick(sets.find(set => set.id === event.target.value))}>
         <option value="">新しい組</option>
@@ -79,9 +80,11 @@ export default function NoahRewardLens() {
       </select></label>
       <div><label>組の名前 <input value={name} maxLength={40} onChange={event => setName(event.target.value)} /></label></div>
       {measured.map(key => <div key={key}><label>{LABEL[key]} {weights[key] ?? 0} <input type="range" min={0} max={5} step={1} value={weights[key] ?? 0} onChange={event => setWeights({ ...weights, [key]: Number(event.target.value) })} /></label></div>)}
+      <div className={styles.rewardActions}>
       <button type="button" disabled={!name.trim()} onClick={() => void submit('save')}>組を保存する</button>
       <button type="button" disabled={!id} onClick={() => void submit('use')}>この組で取りに行く</button>
       <button type="button" disabled={!view.sets.some(set => set.id === id)} onClick={() => void submit('remove')}>組を削除する</button>
+      </div>
       <div><label>合わせる組 <select value={parent} onChange={event => setParent(event.target.value)}>
         <option value="">選ぶ</option>
         {sets.filter(set => set.id !== id).map(set => <option key={set.id} value={set.id}>{set.name}</option>)}
@@ -89,7 +92,7 @@ export default function NoahRewardLens() {
       <button type="button" disabled={!id || !parent || id === parent || !name.trim()} onClick={() => void submit('combine')}>2つの組を合わせる</button></div>
     </fieldset>
     {error && <p role="alert">{error}</p>}
-    <ol>{view.ranked.map(item => <li key={item.id}>
+    <ol className={styles.rewardRanks}>{view.ranked.map(item => <li key={item.id}>
       <Link href={`/noah/review/business?id=${encodeURIComponent(item.id)}`}>{item.label}</Link>
       <dl>{measured.map(key => <div key={key}><dt>{LABEL[key]}</dt><dd>{item.scores[key] == null ? '未計測' : item.scores[key]?.toFixed(2)}</dd></div>)}</dl>
       {(item.scores.no_touch ?? 1) < 1 && <Link href="/noah/engineering#eve-compose">Eve で作る</Link>}
