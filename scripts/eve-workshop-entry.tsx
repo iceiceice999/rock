@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowDownToLine, ArrowUpRight, BookOpen, CircleCheck, HardDrive, Headphones, Layers, PenLine, Play, Square } from 'lucide-react';
-import { plans, workshopProgram, chapterLines, protectDraft, freeTierRow, type PlanKey } from '../lib/eve-workshop.ts';
+import { plans, workshopProgram, chapterLines, protectDraft, freeTierRow, FREE_TIER_REVIEW_DAYS, type PlanKey } from '../lib/eve-workshop.ts';
 import { eveLocalSynth } from '../lib/eve-voice.ts';
 import { guides } from '../lib/eve-workshop-guides.ts';
 import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
@@ -150,9 +150,18 @@ function Reader({text, setText, active}:{text:string;setText:(t:string)=>void;ac
 }
 
 const tiers:Record<string,string> = {permanent:'継続枠',renewable:'定期補充',trial:'初回のみ'};
+export function ModelRow({route:r,today,records}:{route:(typeof catalog.routes)[number];today:string;records?:Parameters<typeof freeTierRow>[2]}) {
+  const free = freeTierRow(r,today,records);
+  return <div className="route"><div><b>{r.model}</b>
+    <small>{r.provider} · 一覧の調査日 {r.checked} {r.flags.length ? ' · 条件の再確認が必要':''}</small>
+    <small>無料枠の上限　{free.limit} · 期限　{free.until} · カード　{free.card}</small>
+    <small>公式のページ　{free.page ? <a href={free.page} target="_blank" rel="noreferrer">{free.page}</a> : '未確認'}</small></div>
+    <div><b>{free.label}</b><small>確かめた日　{free.confirmed ?? 'なし'}</small>{tiers[r.tier]}{r.callNeuronsCap !== null && <small>Noahで入力4,096バイトの場合、上限 {r.callNeuronsCap} Neurons</small>}</div></div>;
+}
+// 今日の日付は端末の時刻と地域で決まる。確かめた日より日付が遅れた地域では「未確認」の側に倒れる。
 const localDay = (d = new Date()) =>
   [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-function Models() {
+export function Models() {
   const today = localDay();
   const [term, setTerm] = useState('');
   const [tier, setTier] = useState('');
@@ -161,7 +170,7 @@ function Models() {
   const rows = catalog.routes.filter(r=>(!tier||tier===r.tier)&&(!noCard||!r.card)&&
     [r.provider,r.model,r.family].some(s=>s.toLowerCase().includes(term.trim().toLowerCase())));
   return <section><h2>会話モデルの無料枠を比べる</h2>
-    <p>調査時点の候補です。利用条件や残量は各社で確認してください。入力や設定は送信しません。枠の種類とカードの要否は、外部の一覧の値です。公式のページで確かめた記録が無い行は「未確認」と出します。</p>
+    <p>調査時点の候補です。利用条件や残量は各社で確認してください。入力や設定は送信しません。枠の種類とカードの要否は、外部の一覧の値です。公式のページで確かめた記録が無い行は「未確認」と出します。確かめた日から {FREE_TIER_REVIEW_DAYS} 日（候補）を過ぎると「見直しが要る」と出ます。</p>
     <div className="tools">
       <label>モデル名・提供元<input type="search" placeholder="例　gpt-oss-20b" value={term} onChange={e=>{setTerm(e.target.value);setLimit(15);}}/></label>
       <label>枠の種類<select value={tier} onChange={e=>{setTier(e.target.value);setLimit(15);}}><option value="">すべて</option>
@@ -169,11 +178,7 @@ function Models() {
       <label className="tick"><input type="checkbox" checked={noCard} onChange={()=>setNoCard(!noCard)}/>カード不要</label>
     </div>
     <p role="status"><b>{new Set(rows.map(r=>r.provider)).size}社　{new Set(rows.map(r=>r.family)).size}系統　{rows.length}経路</b></p>
-    {rows.slice(0,limit).map(r=>{const free=freeTierRow(r,today);return <div className="route" key={r.provider+' '+r.model}><div><b>{r.model}</b>
-      <small>{r.provider} · 一覧の調査日 {r.checked} {r.flags.length ? ' · 条件の再確認が必要':''}</small>
-      <small>無料枠の上限　{free.limit} · 期限　{free.until} · カード　{free.card}</small>
-      <small>公式のページ　{free.page ? <a href={free.page} target="_blank" rel="noreferrer">{free.page}</a> : '未確認'}</small></div>
-      <div><b>{free.state}</b><small>確かめた日　{free.confirmed ?? 'なし'}</small>{tiers[r.tier]}{r.callNeuronsCap !== null && <small>Noahで入力4,096バイトの場合、上限 {r.callNeuronsCap} Neurons</small>}</div></div>;})}
+    {rows.slice(0,limit).map(r=><ModelRow route={r} today={today} key={r.provider+' '+r.model}/>)}
     {limit<rows.length && <button onClick={()=>setLimit(limit+15)}>次の15件を表示</button>}
     <details><summary>端末内モデルと必要な容量</summary><p>実際に使うときは端末側で版と同意を照合します。この画面からインストールは行いません。</p>
       {NOAH_MODELS.filter(m=>!('unfiltered' in m && m.unfiltered)).map(m=><p key={m.id}>{m.name} · {(m.bytes/1e9).toFixed(2)} GB · {m.license}</p>)}</details>

@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { build as bundle } from 'esbuild';
 import { runTeam } from '../lib/eve-team.ts';
 import { chapterLines, plans, protectDraft, workshopProgram, FREE_TIER_REVIEW_DAYS, freeTierRecords, freeTierRow, freeTierState } from '../lib/eve-workshop.ts';
 import { compareFreeCatalog } from '../lib/eve-llm-free-catalog.ts';
@@ -102,12 +104,16 @@ void test('無料枠の行は、確かめた日と公式のページが無けれ
   const page='https://example.com/pricing';
   const state=(confirmed,today='2026-12-25')=>freeTierState({page,confirmed},today);
   assert.equal(FREE_TIER_REVIEW_DAYS,30);
-  assert.equal(state('2026-12-25'),'公式のページを確認');
-  assert.equal(state('2026-11-25'),'公式のページを確認'); // ちょうど 30 日
+  assert.equal(state('2026-12-25'),'確認済み');
+  assert.equal(state('2026-11-25'),'確認済み'); // ちょうど 30 日
   assert.equal(state('2026-11-24'),'見直しが要る'); // 31 日
-  assert.equal(state('2026-12-15','2027-01-14'),'公式のページを確認'); // 年をまたぐ 30 日
+  assert.equal(state('2026-12-15','2027-01-14'),'確認済み'); // 年をまたぐ 30 日
   assert.equal(state('2026-12-15','2027-01-15'),'見直しが要る');
   for (const bad of [null,'','不明','2026/12/20','2026-02-30','2026-13-01','2026-12-26']) assert.equal(state(bad),'未確認',String(bad));
+  assert.equal(state('2028-02-29','2028-03-01'),'確認済み'); // うるう年
+  assert.equal(state('2027-02-29','2027-03-01'),'未確認');
+  for (const bad of ['http://example.com/','javascript:alert(1)','example.com',''])
+    assert.equal(freeTierState({page:bad,confirmed:'2026-12-20'},'2026-12-25'),'未確認',bad);
   assert.equal(state('2026-12-20','不明'),'未確認');
   assert.equal(freeTierState({page:null,confirmed:'2026-12-20'},'2026-12-25'),'未確認');
   assert.equal(freeTierState({page:null,confirmed:'2026-01-01'},'2026-12-25'),'未確認');
@@ -127,5 +133,61 @@ void test('無料枠の表は全部の行に7つの列があり、記録の無�
   assert.ok(Object.keys(freeTierRecords).every(id=>routes.some(r=>r.provider===id)));
   const route={provider:'constructor',model:'m',card:true,flags:['limited-time']};
   assert.deepEqual(freeTierRow(route,'2026-12-25'),{provider:'constructor',model:'m',limit:'未確認',
-    until:'期間限定（終わる日は未確認）',card:'必要',page:null,confirmed:null,state:'未確認'});
+    until:'期間限定（終わる日は未確認）',card:'必要（外部の一覧）',page:null,confirmed:null,state:'未確認',label:'未確認'});
+});
+// 画面の部品を、そのまま HTML の文字にして調べる。ブラウザーは使わない。
+async function modelScreen() {
+  const route={provider:'cloudflare-workers-ai',model:'m1',family:'f',tier:'permanent',card:false,checked:'2026-12-10',flags:[],callNeuronsCap:null};
+  const routes=[route,{...route,provider:'groq',model:'m2',card:true}];
+  const {outputFiles}=await bundle({
+    stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
+      import { renderToStaticMarkup } from 'react-dom/server';
+      import { ModelRow, Models } from './scripts/eve-workshop-entry.tsx';
+      export const row = props => renderToStaticMarkup(<ModelRow {...props}/>);
+      export const screen = () => renderToStaticMarkup(<Models/>);`},
+    outdir:'unused',bundle:true,banner:{js:'const document={getElementById:()=>null};'},write:false,format:'cjs',platform:'node',jsx:'automatic',logLevel:'silent',
+    define:{'process.env.NODE_ENV':'"production"',WORKSHOP_CATALOG:JSON.stringify({source:{license:'https://example.com/',changes:''},routes})},
+    plugins:[{name:'no-mount',setup(b){
+      b.onResolve({filter:/^react-dom\/client$/},()=>({path:'client',namespace:'no-mount'}));
+      b.onLoad({filter:/.*/,namespace:'no-mount'},()=>({contents:'export const createRoot = () => ({render(){}});'}));
+    }}],
+  });
+  const dir=mkdtempSync(join(tmpdir(),'eve-workshop-row-'));
+  try{
+    const file=join(dir,'row.cjs');
+    writeFileSync(file,outputFiles.find(f=>f.path.endsWith('.js')).text);
+    return {...createRequire(import.meta.url)(file),route};
+  }finally{rmSync(dir,{recursive:true,force:true});}
+}
+const badges=html=>[...html.matchAll(/<div><b>([^<]*)<\/b><small>確かめた日/g)].map(m=>m[1]);
+void test('モデルの行は、未確認・31日・確かめた範囲を札に出し、https でないページはリンクにしない',async t=>{
+  const {row,screen,route}=await modelScreen();
+  const page=freeTierRecords[route.provider].page;
+  const fresh=row({route,today:'2027-01-12'}); // ちょうど 30 日
+  assert.deepEqual(badges(fresh),['上限は公式のページで確認済み']);
+  assert.ok(fresh.includes('href="'+page+'"'));
+  assert.match(fresh,/1日 10,000 neuron（アカウント全体で共有）/);
+  assert.match(fresh,/カード　不要（外部の一覧）/);
+  assert.match(fresh,/確かめた日　2026-12-13/);
+  assert.deepEqual(badges(row({route,today:'2027-01-13'})),['見直しが要る']); // 31 日
+  const unknown=row({route:{...route,provider:'groq',card:true},today:'2026-12-25'});
+  assert.deepEqual(badges(unknown),['未確認']);
+  assert.match(unknown,/公式のページ　未確認/);
+  assert.match(unknown,/カード　必要（外部の一覧）/);
+  assert.match(unknown,/確かめた日　なし/);
+  assert.doesNotMatch(unknown,/<a /);
+  const record={limit:'1日 1回',until:null,page:'https://example.com/',confirmed:'2026-12-13'};
+  const custom=change=>row({route,today:'2026-12-25',records:{[route.provider]:{...record,...change}}});
+  assert.deepEqual(badges(custom({until:'2027-03-31'})),['上限と期限は公式のページで確認済み']);
+  assert.deepEqual(badges(custom({limit:null})),['未確認']);
+  for (const bad of ['http://example.com/','javascript:alert(1)']) {
+    assert.deepEqual(badges(custom({page:bad})),['未確認']);
+    assert.doesNotMatch(custom({page:bad}),/<a /);
+  }
+  // 一覧の画面は、開いた日の端末の日付で札を変える。
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,11,25,12)});
+  assert.deepEqual(badges(screen()),['上限は公式のページで確認済み','未確認']);
+  assert.match(screen(),/30 日（候補）を過ぎると「見直しが要る」/);
+  t.mock.timers.setTime(new Date(2027,0,13,12).getTime());
+  assert.deepEqual(badges(screen()),['見直しが要る','未確認']);
 });
