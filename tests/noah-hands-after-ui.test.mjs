@@ -95,7 +95,11 @@ void test('画面の文: 部品の文は全部、6 つの言葉の辞書にあ�
   const standing = readFileSync(new URL('../components/noah-standing.tsx', import.meta.url), 'utf8');
   const notice = /case 'hands:after': return '([^']+)';/u.exec(standing)?.[1];
   assert.ok(notice);
-  for (const text of [...used, ...labels, notice, '待っている返信・納品が見つかりません。', '返信・納品・着金を読み書きできませんでした。']) {
+  // 手の台帳の、受注の後の 3 つの手の名前と説明（Eve の設計案の画面に出る）。
+  const { NOAH_HAND_LEDGER } = await import('../lib/noah-hands.ts');
+  const ledger = ['earn.payment.readback', 'earn.reply.send', 'earn.delivery.submit'].flatMap((hand) => [NOAH_HAND_LEDGER[hand].label, NOAH_HAND_LEDGER[hand].summary]);
+  assert.ok(ledger.every((text) => !/予定|まだ使えません/u.test(text)));
+  for (const text of [...used, ...labels, ...ledger, notice, '待っている返信・納品が見つかりません。', '返信・納品・着金を読み書きできませんでした。']) {
     for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.notEqual(noahTranslate(locale, text), text, `${locale}: ${text}`);
   }
 });

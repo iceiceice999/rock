@@ -52,4 +52,26 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'Hay una respuesta o entrega que debes enviar tú. Revisa la lista en la sección de encargo continuo.',
     'هناك رد أو تسليم عليك إرساله. يرجى مراجعة القائمة في قسم التفويض المستمر.',
   ],
+  // 手の台帳（lib/noah-hands.ts）の、受注の後の 3 つの手の説明。Eve の設計案の画面に出る。
+  '受注 1 つについて、売り場の入金の記録と、口座の着金を照らします。読むだけで、お金は動かしません。': [
+    'For one order, it checks the marketplace payout record against the deposit in your bank account. It only reads; it never moves money.',
+    '针对一笔订单，核对平台的付款记录与银行入账。只读取，不动用资金。',
+    '수주 1건에 대해 판매처의 입금 기록과 계좌 입금을 대조합니다. 읽기만 하며, 돈은 움직이지 않습니다.',
+    'Para un pedido, comprueba el registro de pago de la plataforma con el ingreso en tu cuenta bancaria. Solo lee; nunca mueve dinero.',
+    'لطلب واحد، يطابق سجل الدفع في المنصة مع الإيداع في حسابك المصرفي. يقرأ فقط ولا يحرّك أي أموال.',
+  ],
+  '依頼者の文 1 つに、返信を 1 回だけ出します。売り場の決まりで自動にできない時と、値段・納期・個人の情報の話の時は、文を作り、本人が送ります。': [
+    'It answers one client message exactly once. When the marketplace rules do not allow automation, or the topic is price, deadline or personal information, it writes the text and you send it.',
+    '对客户的一条消息只回复一次。当平台规则不允许自动发送，或涉及价格、交期、个人信息时，只撰写文字，由你发送。',
+    '의뢰인의 글 1건에 답장을 한 번만 보냅니다. 판매처 규정상 자동으로 할 수 없을 때와 가격・납기・개인 정보에 관한 내용일 때는 글만 작성하고, 본인이 보냅니다.',
+    'Responde una sola vez a un mensaje del cliente. Si las normas de la plataforma no permiten automatizarlo, o se trata de precio, plazo o datos personales, redacta el texto y lo envías tú.',
+    'يرد مرة واحدة فقط على رسالة واحدة من العميل. عندما لا تسمح قواعد المنصة بالأتمتة، أو يتعلق الأمر بالسعر أو الموعد أو المعلومات الشخصية، يكتب النص وترسله أنت.',
+  ],
+  '作った物を、Jev の検収を通ってから、1 つの版につき 1 回だけ納めます。売り場の決まりで自動にできない時は、本人が納めます。': [
+    'It delivers the finished work exactly once per version, and only after it passes the Jev inspection. When the marketplace rules do not allow automation, you deliver it yourself.',
+    '完成的成果通过 Jev 的验收后，每个版本只交付一次。当平台规则不允许自动交付时，由你交付。',
+    '만든 결과물을 Jev 검수를 통과한 뒤, 한 버전에 한 번만 납품합니다. 판매처 규정상 자동으로 할 수 없을 때는 본인이 납품합니다.',
+    'Entrega el trabajo terminado una sola vez por versión, y solo después de pasar la inspección de Jev. Si las normas de la plataforma no permiten automatizarlo, lo entregas tú.',
+    'يسلّم العمل المنجز مرة واحدة فقط لكل نسخة، وبعد اجتياز فحص Jev فقط. عندما لا تسمح قواعد المنصة بالأتمتة، تسلّمه أنت.',
+  ],
 } as const;
