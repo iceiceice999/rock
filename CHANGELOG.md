@@ -11,6 +11,7 @@
 - [探して無い時に、1 回押すと Eve が作り終わるまで進む流れ](docs/services/noah-make-on-miss.md)を追加。1 回きりの札で言葉を渡し、作った Agent を試して Jev の線で合否を決める。困りごとの入口と Chrome の横の窓からも渡せる（`lib/eve-make-handoff.ts`・`lib/jev-trial.ts`・`lib/noah-in-place-make.ts`・`components/noah-engineering-eve.tsx`）。設定 `EVE_MAKE_ONE_TAP` は閉じたまま。拡張はストアへ出していない（W-eve-search-to-build-1・2・4・5・6）。
 - Noah の Agent の詳細を直した（W-noah-detail-1・2・4・5。`components/noah-ready-detail.tsx`・`lib/noah-detail-export.ts`）。見本 a〜d の全部で、つなぐボタンより上に「何が・どこに届くか」を出し、返る物の例が無い時は「まだ分からない」と出す。本人の成果を 1 つのファイルで保存する「この Agent のデータを取りますか」は、設定 `NOAH_DETAIL_EXPORT` の後ろで閉じている。本番は未確認。
 - 会社の取り分の決まりを `lib/noah-fee-policy.ts` に集めた（審議 noah-fees、R-noah-fees-01〜03）。会社へのクラウド代と eSIM 以外の月額の入口を閉じ（運営も 409）、作った人へ渡る代金は残す。丸ごとの売り買いは 99,999,999 円を超えたら 409。率は設定で変えられない。設定は閉じたまま（枝 `claude/impl-fee-policy-20261225`）。
+- Noah のホーム（審議 noah-home の W-noah-home-1〜5・7）。成果の有り無しで並びを変え、何をするサイトかの 1 文と、本物の部品を指す案内「場所を見る」を足した。成果の読み直しは 30 → 60 → 120 秒。並びに「この 1 か月」（`components/noah-pin-home.tsx`・`components/noah-home-guide.tsx`・`lib/noah-agent-directory.ts`）。ランキングは、運営の試しの接続を除ける集計が無いので未実装。本番は未確認。
 - [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。回線操作の試し実行と、試験用トークンの照合・生の番号の扱いを確認。実回線は未実施（PR #403）。
 - [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
 - [Eveの工程ごとのモデル選び](docs/services/eve-language.md#crew)を1つの仕事の表にそろえた。何も指定しない時はClaudeとCodexを選ばず、つないだ外のモデルから返事が無ければQwenで続け、理由に「測った結果」か「決めた順」かを出す。無検閲モデルの守りを試験で固定（`lib/eve-crew.ts`・`lib/eve-operation-model.ts`・`lib/eve-handoff.ts`。task branch、本物のCodexとClaudeの無応答は未確認）。

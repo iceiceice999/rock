@@ -167,7 +167,7 @@ export function screen(options = {}) {
   });
   // 画面が裏の間は読み直さない、の試験のため（試験が、hidden を書き換える）。
   context.document = { hidden:false, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(){}, removeEventListener(){}, ...options.document };
-  if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{})});
+  if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{}),querySelectorAll:options.document.querySelectorAll??(()=>[])});
   const windowEvents = new EventTarget();
   context.window = {
     localStorage: options.localStorage,
@@ -182,6 +182,7 @@ export function screen(options = {}) {
     // 画面の幅（頼んだ画面の幅の区分に使う）。既定は、スマホの幅。
     innerWidth: options.width ?? 390,
     scrollTo: options.scrollTo,
+    scrollBy: options.scrollBy ?? (() => {}),
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
   };
   if (options.notifications) {
@@ -314,6 +315,8 @@ export function screen(options = {}) {
       // 保存先を待たずに描く頁の式と、保存先ができるのを待つ約束（docs/noah/spec-251-first-result.md の 2.1・2.2）。通信しないので、本物をそのまま渡す（この台ごとに、新しい状態）。
       if (id === '@/lib/noah-open-pages') return load('lib/noah-open-pages.ts');
       if (id === '@/lib/noah-browser-start') return load('lib/noah-browser-start.ts');
+      // ホームの「場所を見る」案内の段と、部品の見つけ方（docs/precedents/rulings/noah-home.md の R-noah-home-05）。式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-home-guide') return load('lib/noah-home-guide.ts');
       if (id === '@/lib/noah-home-first-page-key') return load('lib/noah-home-first-page-key.ts');
 
       // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
@@ -493,5 +496,5 @@ export function screen(options = {}) {
     render();
     return api;
   }
-  return { mount, calls, visits, storage, time: () => clock };
+  return { mount, calls, visits, storage, time: () => clock, location: () => context.window.location, dispatch: (event) => windowEvents.dispatchEvent(event) };
 }
