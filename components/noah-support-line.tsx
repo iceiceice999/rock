@@ -7,6 +7,7 @@
  */
 import { useEffect, useId, useState } from 'react';
 import { useNoahLocale } from './noah-locale';
+import NoahSupporterBox, { type NoahSupporterView } from './noah-supporter-box';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_SUPPORT_PRESETS, noahSupportAmountOk, noahSupportThanksNeurons } from '@/lib/noah-support';
 import styles from './noah-akira-money.module.css';
@@ -15,6 +16,7 @@ type SupportItem = { id: string; amountMinor: number; state: 'pending' | 'charge
 type Summary = {
   totalMinor: number; people: number; mineMinor: number; mine: SupportItem[]; canSupport: boolean;
   reason: 'no_creator' | 'own_agent' | null; maxMinor: number; ownerScope: string | null;
+  supporter: NoahSupporterView | null;
 };
 
 export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
@@ -45,8 +47,8 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
   const valid = noahSupportAmountOk(amount) && amount <= summary.maxMinor;
   const signedIn = summary.ownerScope !== null;
 
-  async function send(body: Record<string, unknown>, done: string) {
-    if (busy || !summary?.ownerScope) return;
+  async function send(body: Record<string, unknown>, done: string): Promise<boolean> {
+    if (busy || !summary?.ownerScope) return false;
     setBusy(true); setMessage('');
     try {
       const response = await fetch('/api/noah/akira', {
@@ -59,10 +61,12 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
         setSummary(result.summary);
         setMessage(t(done));
         setOpen(false);
+        return true;
       } else setMessage(result.error ?? t('応援できませんでした。少し待ってから、もう一度お試しください'));
     } catch {
       setMessage(t('応援できませんでした。少し待ってから、もう一度お試しください'));
     } finally { setBusy(false); }
+    return false;
   }
 
   const blocked = summary.reason === 'own_agent' ? '自分の Agent は、応援できません'
@@ -105,6 +109,7 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
         {item.state === 'pending' && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void send({ action: 'support.cancel', support: item.id }, '取り消しました')}>{t('応援を取り消す')}</button>}
       </li>)}
     </ul>}
+    {summary.supporter && <NoahSupporterBox agentRef={agentRef} view={summary.supporter} busy={busy} send={send} />}
     {message && <output className={styles.muted}>{message}</output>}
   </section>;
 }

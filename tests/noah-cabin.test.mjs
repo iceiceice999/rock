@@ -89,6 +89,37 @@ void test('range: Pass only keeps the present range; a Cabin adds the maker\'s r
   assert.deepEqual(noahAgentRange({ hasPass: true, hasCabin: false, supportMinor: 5000, perks: PERKS }).dailyRuns, null);
 });
 
+void test('range: a verified support adds the supporter tier only; it never changes runs, priority, model or paid use', () => {
+  const chosen = { earlyVersion: true, monthlyRequest: true, nameListed: false };
+  const none = { dailyRuns: null, priority: false, heavyModel: false, commercial: false };
+  for (const hasPass of [true, false]) {
+    assert.deepEqual(noahAgentRange({ hasPass, hasCabin: false, supported: true, supporterPerks: chosen, perks: PERKS }), { tier: 'supporter', ...none, supporter: chosen });
+    // 応援の無い人は、段を足す前と、鍵の数まで同じ。
+    assert.deepEqual(noahAgentRange({ hasPass, hasCabin: false, supported: false, supporterPerks: chosen, perks: PERKS }), { tier: hasPass ? 'pass' : 'none', ...none });
+  }
+  // 作った人がまだ選んでいない時は、何も開かない。
+  assert.deepEqual(noahAgentRange({ hasPass: true, hasCabin: false, supported: true, perks: null }).supporter, { earlyVersion: false, monthlyRequest: false, nameListed: false });
+  // Cabin を持つ人の範囲は、応援してもしなくても同じ。応援した人に開く物だけが足される。
+  assert.deepEqual(noahAgentRange({ hasPass: true, hasCabin: true, supported: true, supporterPerks: chosen, perks: PERKS }), { tier: 'cabin', ...PERKS, supporter: chosen });
+  // 額を渡しても、段は変わらない（額を受け取る口が無い）。
+  const at = (supportMinor) => noahAgentRange({ hasPass: true, hasCabin: false, supported: true, supportMinor, supporterPerks: chosen, perks: null });
+  assert.deepEqual(at(1), at(100_000));
+});
+
+void test('the support texts pass the same forbidden-word table as the Cabin texts, in 6 languages', async () => {
+  const { NOAH_SUPPORT_MESSAGES } = await import('../lib/noah-i18n-support.ts');
+  const languages = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'];
+  for (const [source, rest] of Object.entries(NOAH_SUPPORT_MESSAGES)) {
+    for (const [i, text] of [source, ...rest].entries()) {
+      // 英語とスペイン語は、語の頭だけで引く（下の Cabin の文の検査と同じ引き方。again の中の gain を拾わない）。
+      for (const word of NOAH_CABIN_FORBIDDEN_WORDS[languages[i]]) {
+        const found = ['en', 'es'].includes(languages[i]) ? new RegExp(`(?<![\\p{L}])${word}`, 'iu').test(text) : text.includes(word);
+        assert.equal(found, false, `${languages[i]}: ${word}: ${text}`);
+      }
+    }
+  }
+});
+
 // ---- 台帳と売り買い ----
 async function setup(t, options = {}) {
   const f = poolFixture(t);

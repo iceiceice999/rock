@@ -23,6 +23,7 @@ import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
 import { createNoahSupportStore, noahSupportView } from './noah-support-store.ts';
+import { createNoahSupporterStore } from './noah-supporter-store.ts';
 import type { PoolConfig } from './noah-compute-pool-config.ts';
 import {
   AKIRA_LIMITS, akiraLineView, createNoahAkiraStore, type AkiraStoreDependencies,
@@ -127,9 +128,14 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const support = createNoahSupportStore(store, { db: deps.db, now: () => deps.now(), facts: deps.agentFacts ?? null, pool: deps.support?.pool ?? null });
   // 応援は、NOAH_SUPPORT=on で、アキラ決済も開いていて、表がある時だけ開く。閉の時は、入口が 404（画面は何も出さない）。
   const supportOpen = async () => deps.support?.open === true && enabled() && (await support.ready());
+  // 応援した人の段（W-company-capital-4）。読めない時は null（基本の範囲のまま。応援は今までどおり使える）。
+  const supporter = createNoahSupporterStore({ db: deps.db, realm: store.realm, now: () => deps.now(), creatorOf: support.creatorOf });
   async function supportSummary(agentRef: unknown, owner: string | null) {
     if (owner) await support.settle();
-    return { ...(await support.summary(agentRef, owner)), ownerScope: owner ? await ownerScopeFor(owner) : null };
+    return {
+      ...(await support.summary(agentRef, owner)), supporter: await supporter.view(agentRef, owner).catch(() => null),
+      ownerScope: owner ? await ownerScopeFor(owner) : null,
+    };
   }
   const needCollect = () => {
     if (!collect) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
@@ -335,6 +341,20 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (action === 'support.summary') {
         exactly(input, ['agentRef']);
         return json(await supportSummary(input.agentRef, owner));
+      }
+      if (action === 'support.perks') {
+        exactly(input, ['agentRef', 'earlyAgentRef', 'monthlyRequest', 'nameListed']);
+        const agentRef = await supporter.setPerks(owner, { agentRef: input.agentRef, earlyAgentRef: input.earlyAgentRef, monthlyRequest: input.monthlyRequest, nameListed: input.nameListed });
+        return json({ summary: await supportSummary(agentRef, owner) });
+      }
+      if (action === 'support.request') {
+        exactly(input, ['request', 'agentRef', 'body']);
+        const sent = await supporter.request(owner, { request: input.request, agentRef: input.agentRef, body: input.body });
+        return json({ duplicate: sent.duplicate, summary: await supportSummary(sent.agentRef, owner) });
+      }
+      if (action === 'support.name') {
+        exactly(input, ['agentRef', 'name']);
+        return json({ summary: await supportSummary(await supporter.setName(owner, { agentRef: input.agentRef, name: input.name }), owner) });
       }
       throw new NoahAgentError('対応しない操作です。');
     }
