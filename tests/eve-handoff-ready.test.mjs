@@ -531,11 +531,11 @@ void test('決まりのファイルを1回だけ読んで、役割表と読む�
   let loads = 0;
   const warn = line => said.push(line);
   const rules = readEveRules('## 役割表\n- コード: codex\n## 調べ物で読む場所\n- 英語版ウィキペディア: 読む');
-  assert.deepEqual(standingRules(() => { loads++; return { rules }; }, warn), { crew:rules.crew, places:['ja.wikipedia.org','en.wikipedia.org'] });
+  assert.deepEqual(standingRules(() => { loads++; return { rules }; }, warn), { crew:rules.crew, places:['ja.wikipedia.org','en.wikipedia.org'], picture:null });
   assert.equal(loads, 1);
   assert.deepEqual(said, []);
   const broken = () => ({ rules:EVE_RULES_DEFAULT, error:'99 行目を読めません。' });
-  assert.deepEqual(standingRules(broken, warn), { crew:undefined, places:null });
+  assert.deepEqual(standingRules(broken, warn), { crew:undefined, places:null, picture:null });
   // 同じ命令の中で、設計を Codex に渡しても、同じ警告は出さない。
   liveCrewChat(await seatEngine(readCrew('qwen+code=codex'), 'code', options), { load:broken, warn, ledger:() => ({}) });
   assert.deepEqual(said, ['99 行目を読めません。 直すまで、既定の決まりで動きます。']);

@@ -13,7 +13,7 @@ import { designTeam } from './eve-team-design.mjs';
 import { crewStatus, warned } from './eve-crew.mjs';
 import { outsideReady } from './eve-operation.mjs';
 import { loadEveRules, rulesWarning } from './eve-rules.mjs';
-import { readCrew } from '../lib/eve-crew.ts';
+import { crewEngine, readCrew } from '../lib/eve-crew.ts';
 import { describeEveRules } from '../lib/eve-rules.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import {
@@ -239,14 +239,15 @@ export async function runJobs(directories) {
   return results;
 }
 
-// The owner's own file: the crew when the command names none, and the places a search may read.
+// The owner's own file: the crew when the command names none, and the places a search may read,
+// and the picture model on this device.
 export function standingRules(load = loadEveRules, warn = console.error) {
   const { rules, error } = load();
   if (error) {
     warn(rulesWarning(error));
     warned.add(error); // the same command does not say it again when it calls Codex
   }
-  return { crew:rules.crew ?? undefined, places:rules.places };
+  return { crew:rules.crew ?? undefined, places:rules.places, picture:rules.picture };
 }
 function announced(crew, warn = console.error) {
   if (crew) warn('決まりのファイルの役割表を使います。');
@@ -255,7 +256,10 @@ function announced(crew, warn = console.error) {
 export function standingCrew(load = loadEveRules, warn = console.error) {
   return announced(standingRules(load, warn).crew, warn);
 }
-const placed = places => places ? { places } : undefined;
+// What a new plan takes from that file. Nothing is passed when the owner wrote nothing.
+const standingOptions = ({ places, picture } = {}) => ({ ...(places ? { places } : {}), ...(picture ? { picture } : {}) });
+// The writing seat words the picture, so the designer hears of pictures only when that seat may do it.
+export const designsPictures = (crew, picture) => !!crew && !!picture && crewEngine(crew.seats.write)?.provider !== 'huihui';
 
 const help = [
   'node scripts/eve-amc.mjs rules',
@@ -297,9 +301,9 @@ async function main([command, directory, ...args]) {
     const crew = chosen ?? announced(standing?.crew);
     const model = crew ? undefined : args[2] ?? 'auto';
     let designer;
-    const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;},
+    const source = await designTeam(args[0],model,{crew,picture:designsPictures(crew,standing?.picture),onEngine:e=>{designer=e;},
       onSwitch:row=>{designer={...designer,switched:row.message}; console.error(row.message);}});
-    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity},placed(standing?.places));
+    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity},standingOptions(standing));
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
     const source = read(args.shift());
@@ -320,10 +324,10 @@ async function main([command, directory, ...args]) {
       if (crew) request.crew = crew;
       else request.model = 'auto';
     }
-    await draft(directory, {...request,...identity}, placed(standing?.places));
+    await draft(directory, {...request,...identity}, standingOptions(standing));
   } else if (command === 'rewrite') {
     if (args.length !== 1 || !args[0]) throw Error(help);
-    const { created, reason, redo, carried } = await rewrite(directory, args[0], placed(standingRules().places));
+    const { created, reason, redo, carried } = await rewrite(directory, args[0], standingOptions(standingRules()));
     if (!created) {
       process.exitCode = 3;
       return console.log(JSON.stringify({ created, reason },null,2));

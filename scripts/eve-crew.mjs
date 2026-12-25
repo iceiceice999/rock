@@ -6,6 +6,7 @@ import { EVE_HANDOFF_TIMEOUTS, handoffChars, handoffStep, handoffTimeoutMs, SILE
 import { DEFAULT_SEARCH_HOSTS, SEARCH_PLACES, usualSearchHosts, validSearchHosts } from '../lib/eve-search-places.ts';
 import { parseEveJson } from '../lib/eve-language-run.ts';
 import { cliDraft, commandWithin, inventory, outsideReady, REFUSAL } from './eve-operation.mjs';
+import { isDraw } from '../lib/eve-team.ts';
 import { loadEveRules, rulesWarning, sendLedger } from './eve-rules.mjs';
 import { selectedModel, selectEngine } from './eve-language-local.mjs';
 
@@ -245,4 +246,84 @@ export async function lookUp(ask, child, inputs, signal, transport = fetch, host
   if (picked.length) return picked;
   if (failed && !answered) throw Error('検索先の応答なし');
   throw Object.assign(Error('資料なし'), { nothingFound:true });
+}
+
+// ---- Pictures. The writing seat proposes the words; the program sends them to one fixed address on this device.
+const PICTURE_WAIT_MS = 280000; // fetch gives up on the response headers at 300 seconds.
+const PICTURE_REPLY_CHARS = 40000000;
+export const PICTURE_MAX_BYTES = 20000000;
+const PICTURE_SILENT = '絵のモデルの口が応えません。モデルを先に起動してください。';
+const PICTURE_ODD = '絵のモデルの返事を確かめられません。';
+const pictureError = text => Object.assign(Error(text), { picture:true });
+
+/** PNG の幅と高さ（例: 1024x1024）。PNG でなければ null。 */
+export function pngSize(bytes) {
+  return bytes.length >= 24 && bytes.toString('latin1', 0, 8) === '\x89PNG\r\n\x1a\n' && bytes.toString('latin1', 12, 16) === 'IHDR'
+    ? bytes.readUInt32BE(16) + 'x' + bytes.readUInt32BE(20) : null;
+}
+
+// Only the number comes from the owner's file. Checked here too, so that no value can turn it into another host.
+function pictureUrl(draw, path) {
+  if (!isDraw(draw)) throw pictureError('計画の工程とモデルの版が一致しません。');
+  return 'http://127.0.0.1:' + draw.port + path;
+}
+
+/** 絵の口が応えるか。計画を作る前に確かめる。 */
+export async function pictureReady(draw, signal, transport = fetch) {
+  const url = pictureUrl(draw, '/v1/models');
+  let ok = false;
+  try {
+    const response = await transport(url, { redirect:'error',
+      signal:AbortSignal.any([AbortSignal.timeout(5000), ...(signal ? [signal] : [])]) });
+    ok = response.ok;
+    await response.body?.cancel();
+  } catch { /* The same as no answer. */ }
+  signal?.throwIfAborted();
+  if (!ok) throw pictureError(PICTURE_SILENT);
+}
+
+async function pictureText(response) {
+  const decoder = new TextDecoder(), parts = [];
+  let length = 0;
+  for await (const chunk of response.body) {
+    const part = decoder.decode(chunk, { stream:true });
+    length += part.length;
+    if (length > PICTURE_REPLY_CHARS) throw Error('長すぎます。');
+    parts.push(part);
+  }
+  return parts.join('') + decoder.decode();
+}
+// Two short checks instead of one pattern: a greedy match over millions of characters runs out of stack.
+const isBase64 = text => typeof text === 'string' && text.length > 2 && !/[^A-Za-z0-9+/]/u.test(text.slice(0, -2)) &&
+  /^(?:[A-Za-z0-9+/]{2}|[A-Za-z0-9+/]=|==)$/u.test(text.slice(-2));
+
+/** 指示文を絵の口へ送り、PNG のバイト列を返す。別の口や別のモデルへは回さない。 */
+export async function paintPicture(draw, prompt, signal, transport = fetch, waitMs = PICTURE_WAIT_MS) {
+  const url = pictureUrl(draw, '/v1/images/generations');
+  const late = AbortSignal.timeout(waitMs);
+  const step = async (work, message) => {
+    try { return await work(); }
+    catch {
+      signal?.throwIfAborted();
+      throw pictureError(late.aborted ? '絵のモデルが、280 秒の内に答えませんでした。' : message);
+    }
+  };
+  const response = await step(() => transport(url, {
+    method:'POST', redirect:'error', signal:AbortSignal.any([late, ...(signal ? [signal] : [])]),
+    headers:{ 'content-type':'application/json' },
+    body:JSON.stringify({ model:draw.model, prompt, n:1, size:draw.size, output_format:'png' }),
+  }), PICTURE_SILENT);
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    signal?.throwIfAborted();
+    throw pictureError(PICTURE_SILENT);
+  }
+  const bytes = await step(async () => {
+    const { data } = JSON.parse(await pictureText(response));
+    const image = Array.isArray(data) && data.length === 1 ? data[0]?.b64_json : null;
+    return isBase64(image) ? Buffer.from(image, 'base64') : null;
+  }, PICTURE_ODD);
+  signal?.throwIfAborted();
+  if (!bytes || bytes.length > PICTURE_MAX_BYTES || pngSize(bytes) !== draw.size) throw pictureError(PICTURE_ODD);
+  return bytes;
 }

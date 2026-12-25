@@ -1,4 +1,4 @@
-import { compileTeam } from '../lib/eve-team.ts';
+import { compileTeam, PICTURE_WORK } from '../lib/eve-team.ts';
 import { localJson, selectEngine } from './eve-language-local.mjs';
 import { liveCrewChat, seatEngine } from './eve-crew.mjs';
 import { CREW_WORK, CREW_WORK_LABEL } from '../lib/eve-crew.ts';
@@ -38,6 +38,8 @@ const crewInstruction = instruction + 'workは仕事の種類。' +
   '仕事の種類が変わる所で担当を分ける。goalには、別のモデルがそれだけ読んで作業できるよう、目的・範囲・返す形を省かず書く。' +
   'keywordは依頼に指定がある語に限り、なければ空文字。' +
   'searchは外の知識が要る時だけ置く。searchのquoteはfalse。';
+// Added only when the owner's rules name a picture model on this device.
+const pictureInstruction = 'imageは絵を1枚作る仕事。絵が要る時だけ置く。goalには、描く物・構図・雰囲気を書く。imageのkeywordは空文字、quoteはfalse。';
 const crewExample = [
   {role:'user',content:'QRコードの仕組みを調べて、文字をQRコードにする小さなコマンドを作り、使い方を書く。'},
   {role:'assistant',content:JSON.stringify({agents:[
@@ -47,20 +49,23 @@ const crewExample = [
   ]})},
 ];
 
-export function writeTeam(goal, plan, crew) {
+const worksFor = picture => [...CREW_WORK, ...(picture ? [PICTURE_WORK] : [])];
+
+export function writeTeam(goal, plan, crew, { picture = false } = {}) {
   if (!plan || Object.keys(plan).length !== 1 || !Array.isArray(plan.agents) ||
       !plan.agents.length || plan.agents.length > 6) throw Error('担当案は1〜6件必要です。');
   const quote = JSON.stringify;
   const agents = plan.agents;
   const names = agents.map((_,i) => '担当' + (i+1));
   const body = [];
-  const roles = new Set();
+  const roles = new Set(), works = worksFor(picture);
   for (const [i,a] of agents.entries()) {
     if (!a || Object.keys(a).length !== Object.keys(fields).length + Number(!!crew) ||
-        (crew && !CREW_WORK.includes(a.work)) ||
+        (crew && !works.includes(a.work)) ||
         !['role','goal','expect','keyword'].every(k => typeof a[k] === 'string') ||
         typeof a.quote !== 'boolean' || roles.has(a.role.trim()) || !fields.needs.enum.includes(a.needs) ||
-        (i === 0 && a.needs !== 'request'))
+        (i === 0 && a.needs !== 'request') ||
+        (crew && a.work === PICTURE_WORK && (a.quote || a.keyword.trim())))
       throw Error('担当' + (i+1) + 'の役名・依存先・完成条件' + (crew ? '・仕事の種類' : '') + 'を確認してください。');
     roles.add(a.role.trim());
     const args = ['依頼', ...names.slice(a.needs === 'previous' ? i-1 : a.needs === 'all' ? 0 : i,i)];
@@ -88,17 +93,17 @@ export function writeTeam(goal, plan, crew) {
 export async function designTeam(text, id, options) {
   const goal = text.trim();
   if (!goal || goal.length > 1200 || /\p{Cc}/u.test(goal)) throw Error('目標を1行で指定してください。');
-  const crew = options?.crew;
+  const crew = options?.crew, picture = !!(crew && options.picture);
   const engine = crew ? await seatEngine(crew,'design',options) : await selectEngine('plan',id,options);
   options?.onEngine?.(engine);
   const ask = crew ? (options.chat ?? liveCrewChat)(engine,options) : await localJson(engine.model,options);
-  const shape = crew ? planFormat({...fields,work:{type:'string',enum:[...CREW_WORK]}}) : format;
+  const shape = crew ? planFormat({...fields,work:{type:'string',enum:worksFor(picture)}}) : format;
   const messages = crew
-    ? [{role:'system',content:crewInstruction},...crewExample,{role:'user',content:goal}]
+    ? [{role:'system',content:crewInstruction + (picture ? pictureInstruction : '')},...crewExample,{role:'user',content:goal}]
     : [{role:'system',content:instruction},...example,{role:'user',content:goal}];
   for (let attempt=0; attempt<2; attempt++) {
     const plan = await ask(messages,shape);
-    try { return writeTeam(goal,plan,crew); }
+    try { return writeTeam(goal,plan,crew,{picture}); }
     catch (err) {
       if (attempt) throw err;
       messages.push({role:'assistant',content:JSON.stringify(plan)},

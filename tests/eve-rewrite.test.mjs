@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCrew } from '../lib/eve-crew.ts';
 import { compileTeam } from '../lib/eve-team.ts';
@@ -66,9 +66,11 @@ async function finished(dir, codex = silent, extra = {}) {
   const fake = fakes('一回目', codex);
   return { directory, fake, result:await run(directory, fake) };
 }
-const files = directory => readdirSync(directory, { recursive:true }).sort((a, b) => a.localeCompare(b)).filter(name => statSync(join(directory, name)).isFile())
+const files = directory => readdirSync(directory, { recursive:true, withFileTypes:true }).filter(entry => entry.isFile())
+  .map(entry => relative(directory, join(entry.parentPath, entry.name))).sort((a, b) => a.localeCompare(b))
   .map(name => [name, createHash('sha256').update(readFileSync(join(directory, name))).digest('hex')]);
 const record = (directory, n) => JSON.parse(readFileSync(join(directory, 'child' + n + '.json'), 'utf8'));
+const absent = path => assert.throws(() => closeSync(openSync(path, 'r')), { code:'ENOENT' });
 const ready = async () => null;
 
 void test('Codexが戻ったら、続けた担当とその後ろだけを新しい計画で書き直す', () => folder(async dir => {
@@ -122,7 +124,7 @@ void test('まだCodexを使えない時は、理由を言って何も作らず�
     const result = await rewrite(directory, next, { ...options, ready:async () => cause });
     assert.equal(result.created, false);
     assert.equal(result.reason, reason);
-    assert.equal(existsSync(next), false);
+    absent(next);
   }
   assert.equal((await rewrite(directory, next, { ...options, ready:() => { throw Error('x'); } })).created, true);
 }));
@@ -151,7 +153,7 @@ void test('続けた担当がいない計画、終わっていない計画、役
   const plain = join(dir, 'plain');
   await draft(plain, { source, replay:{} }, options);
   await assert.rejects(rewrite(plain, next, { ...options, ready }), { message:'書き直しは、役割表で作った Eve 2 の計画でだけ使えます。' });
-  assert.equal(existsSync(next), false);
+  absent(next);
 }));
 
 void test('引き継ぐ成果は、書き直す担当より前の、文章を作る担当の分だけを受ける', async () => {

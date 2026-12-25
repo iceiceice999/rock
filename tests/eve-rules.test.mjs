@@ -22,7 +22,7 @@ function folder(run) {
 void test('見本のファイルは、決まりのファイルが無い時と同じ決まりになる', () => {
   assert.deepEqual(readEveRules(sample), EVE_RULES_DEFAULT);
   assert.deepEqual(EVE_RULES_DEFAULT, { crew:null, outside:{ codex:{ ask:'each' }, codexCharsPerDay:null },
-    stops:Object.fromEntries(HANDOFF_CAUSES.map(cause => [cause, 'continue'])), places:null });
+    stops:Object.fromEntries(HANDOFF_CAUSES.map(cause => [cause, 'continue'])), places:null, picture:null });
   assert.deepEqual(readEveRules(''), EVE_RULES_DEFAULT);
   // 見本の役割表は、頭の「> 」を消せばそのまま読める。
   const opened = readEveRules(sample.replace('> ## 役割表', '## 役割表').replace(/^> (- [^\n]+: qwen\S*)$/gmu, '$1'));
@@ -118,6 +118,27 @@ void test('調べ物で読む場所は、表の4つから選び、書いてい�
     fails(head + ja + ': 読まない' + rest, '「## 調べ物で読む場所」で、読む場所が 1 つもありません。');
 });
 
+void test('絵の節は、この端末の口の番号・モデルの名前・大きさだけを受ける', () => {
+  const read = (...lines) => readEveRules(['## 絵', ...lines.map(line => '- ' + line)].join('\n')).picture;
+  const two = ['絵の口: 1234', '絵のモデル: flux2-klein-4b'];
+  assert.deepEqual(read(...two), { port:1234, model:'flux2-klein-4b', size:'1024x1024' });
+  assert.ok(Object.isFrozen(read(...two)));
+  for (const size of ['1024x768', '1024X768', '1024×768', '１０２４×７６８']) assert.equal(read(...two, '大きさ: ' + size).size, '1024x768');
+  for (const port of [1024, 11433, 11435, 65535]) assert.equal(read('絵の口: ' + port, two[1]).port, port);
+  assert.equal(read(two[0], '絵のモデル: ' + 'a'.repeat(60)).model, 'a'.repeat(60));
+  const bad = (line, message) => fails('## 絵\n- ' + line, '2 行目: ' + message);
+  for (const port of ['80', '1023', '11434', '１１４３４', '65536', '70000', '01234', '1234.0', '-1234', '1234@evil.example', 'evil.example:1234', 'localhost', 'いつもの'])
+    bad('絵の口: ' + port, '絵の口は、1024 から 65535 の番号で書いてください（11434 は使えません）。');
+  for (const model of ['flux 2', 'a/b', '.a', '絵', 'a'.repeat(61)])
+    bad('絵のモデル: ' + model, '絵のモデルの名前は、英数字と . _ - で 60 文字までです。');
+  for (const size of ['384x384', '1024', '1024x1024x1', '大きい'])
+    bad('大きさ: ' + size, '大きさは 512x512 / 768x768 / 1024x1024 / 1024x768 / 768x1024 から選んでください。');
+  for (const name of ['ホスト', 'url', '絵']) bad(name + ': 127.0.0.1', '絵の節に書けるのは、絵の口 / 絵のモデル / 大きさ です。');
+  for (const lines of [[], [two[0]], [two[1]], ['大きさ: 512x512']])
+    assert.throws(() => read(...lines), { message:'「## 絵」には、絵の口と絵のモデルの 2 行が要ります。' });
+  assert.throws(() => read(...two, two[0]), { message:'4 行目: 同じ名前を 2 回書けません。' });
+});
+
 void test('読めない行は行の番号つきで断り、行の中身を誤りの文に出さない', () => {
   const plainLine = ' 行目を読めません。メモは行の頭に「>」を付けてください。';
   const shape = ' 行目: 「- 名前: 値」の形で書いてください。';
@@ -129,16 +150,17 @@ void test('読めない行は行の番号つきで断り、行の中身を誤り
     ['## 止まった時\n- 秘密の言葉', '2' + shape],
     ['## 止まった時\n- 秘密の言葉:', '2' + shape],
     ['## 止まった時\n- : 秘密の言葉', '2' + shape],
-    ['## 秘密の言葉', '1 行目: 節の名前は 役割表 / 外のモデル / 止まった時 / 調べ物で読む場所 / 断られた時 から選んでください。'],
+    ['## 秘密の言葉', '1 行目: 節の名前は 役割表 / 外のモデル / 止まった時 / 調べ物で読む場所 / 絵 / 断られた時 から選んでください。'],
     ['## 役割表\n> 秘密の言葉\n## 役割表', '3 行目: 同じ節を 2 回書けません。'],
     ['## 役割表\n- コード: qwen\n- コード: 秘密の言葉', '3 行目: 同じ名前を 2 回書けません。'],
     ['## 役割表\n- コード: qwen\n- code: 秘密の言葉', '3 行目: 同じ名前を 2 回書けません。'],
     ['## 外のモデル\n- codex: 毎回確認する\n- Codex: 毎回確認する', '3 行目: 同じ名前を 2 回書けません。'],
-    ...['役割表', '外のモデル', '止まった時', '調べ物で読む場所', '断られた時'].map(name => ['## ' + name + '\n- 秘密の言葉: 秘密の言葉', null]),
+    ...['役割表', '外のモデル', '止まった時', '調べ物で読む場所', '絵', '断られた時'].map(name => ['## ' + name + '\n- 秘密の言葉: 秘密の言葉', null]),
     ['## 役割表\n- コード: 秘密の言葉', null],
     ['## 外のモデル\n- codex: 秘密の言葉', null],
     ['## 止まった時\n- 返事が無い時: 秘密の言葉', null],
     ['## 調べ物で読む場所\n- 英語版ウィキペディア: 秘密の言葉', null],
+    ...['絵の口', '絵のモデル', '大きさ'].map(name => ['## 絵\n- ' + name + ': 秘密の言葉', null]),
   ];
   for (const [text, message] of cases) assert.throws(() => readEveRules(text), error => {
     assert.ok(!error.message.includes('秘密'), text);
@@ -162,7 +184,7 @@ void test('メモ・題・空の行・改行の違いを読み、同じ文から
     fails(bad, '決まりのファイルを読めません。大きさと文字を確かめてください。');
 });
 
-void test('読み取った決まりを、10行の言葉で出す', () => {
+void test('読み取った決まりを、11行の言葉で出す', () => {
   assert.deepEqual(describeEveRules(EVE_RULES_DEFAULT), [
     '役割表: 書いていません（端末の中の自動の選び方を使います）',
     'Codex へ渡す時: 毎回、Mac の窓で確認します',
@@ -173,12 +195,13 @@ void test('読み取った決まりを、10行の言葉で出す', () => {
     '本人の確認が無い時: 端末のモデルで続けます',
     '送る上限に届いた時: 端末のモデルで続けます',
     '調べ物で読む場所: 日本語版ウィキペディア',
+    '絵: 書いていません（絵の仕事は使えません）',
     '断られた時: 止めて本人に出します（変えられません）',
   ]);
   assert.deepEqual(describeEveRules(readEveRules(['## 役割表', '- コード: codex', '- 雑用: qwen2.5:1.5b',
     '## 外のモデル', '- codex: 確認なしで渡す（1日20回まで）', '- codex に送る量: 1日200000字まで', '## 止まった時', '- 返事が無い時: 止める',
     '- ネットにつながっていない時: 止める', '- ログインを確かめられない時: 止める', '- 本人の確認が無い時: 止める', '- 送る上限に届いた時: 止める',
-    '## 調べ物で読む場所', '- 英語版ウィキペディア: 読む', '## 断られた時', '- 断られた時: 止めて本人に出す'].join('\n'))), [
+    '## 調べ物で読む場所', '- 英語版ウィキペディア: 読む', '## 絵', '- 絵の口: 1234', '- 絵のモデル: flux2-klein-4b', '## 断られた時', '- 断られた時: 止めて本人に出す'].join('\n'))), [
     '役割表: 設計 qwen・コード codex・文章 qwen・調べ物 qwen・雑用 qwen2.5:1.5b',
     'Codex へ渡す時: 確認なしで渡します（1 日 20 回まで）',
     'Codex へ送る量: 1 日 200000 字まで（届いた後は、確認なしでは送りません）',
@@ -188,6 +211,7 @@ void test('読み取った決まりを、10行の言葉で出す', () => {
     '本人の確認が無い時: 止めます',
     '送る上限に届いた時: 止めます',
     '調べ物で読む場所: 日本語版ウィキペディア・英語版ウィキペディア',
+    '絵: flux2-klein-4b（この端末の 1234 番の口。1024x1024）',
     '断られた時: 止めて本人に出します（変えられません）',
   ]);
 });
@@ -349,9 +373,10 @@ void test('数えている途中で鍵を取られたら、数えずに0を返�
 
 void test('本人の情報らしい文字は、あらい網で見つけ、分からない時は「ある」と言う', () => {
   for (const text of ['a@example.com', 'ａ＠example.com', '090-1234-5678', '０９０−１２３４−５６７８', '03ー1234ー5678', '03‐1234—5678', '09012345678',
-    '〒150', '150-0001', '郵便 150−0001 です', '123456', '番号は１２３４５６', undefined, null, 3, {}])
+    '〒150', '150-0001', '郵便 150−0001 です', '123456', '番号は１２３４５６', 'a1B2'.repeat(8), 'sk-' + 'aB_c-'.repeat(7) + 'xy', undefined, null, 3, {}])
     assert.equal(hasPersonalMarks(text), true, JSON.stringify(text));
-  for (const text of ['2026-12-25', '2026−12−25 に始める', 'QRコードを作る', '3 回まで', '12345', '1200 文字', '1150-0001', '150-00012', ''])
+  for (const text of ['2026-12-25', '2026−12−25 に始める', 'QRコードを作る', '3 回まで', '12345', '1200 文字', '1150-0001', '150-00012', '',
+    'aBcD'.repeat(8).slice(1), 'https://example.com/a/b/c', '抹茶の産地を調べて、説明を書く。'.repeat(20)])
     assert.equal(hasPersonalMarks(text), false, text);
 });
 

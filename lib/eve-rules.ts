@@ -3,6 +3,7 @@
 import { checkCrew, CREW_WORK, crewEngine, type Crew, type CrewWork } from './eve-crew.ts';
 import type { HandoffCause } from './eve-handoff.ts';
 import { DEFAULT_SEARCH_HOSTS, SEARCH_PLACES, type SearchHost } from './eve-search-places.ts';
+import { isPictureModel, isPicturePort, PICTURE_SIZES, type EveDraw } from './eve-team.ts';
 
 export const EVE_RULES_NAME = 'EVE.md';
 export const EVE_RULES_MAX_CHARS = 65536;
@@ -13,13 +14,15 @@ export type EveRules = {
   outside: { codex: OutsideRule; codexCharsPerDay: number | null }; // null は「上限を決めていない」
   stops: Record<HandoffCause, StopChoice>;
   places: SearchHost[] | null; // 調べ物で読む場所の節が無ければ null（既定の場所）
+  picture: EveDraw | null; // 絵の節が無ければ null（絵の仕事は使えない）
 };
 
-function sealed({ crew, outside, stops, places }: EveRules): EveRules {
+function sealed({ crew, outside, stops, places, picture }: EveRules): EveRules {
   if (crew) Object.freeze(crew.seats);
   Object.freeze(outside.codex);
   if (places) Object.freeze(places);
-  return Object.freeze({ crew: crew && Object.freeze(crew), outside: Object.freeze(outside), stops: Object.freeze(stops), places });
+  if (picture) Object.freeze(picture);
+  return Object.freeze({ crew: crew && Object.freeze(crew), outside: Object.freeze(outside), stops: Object.freeze(stops), places, picture });
 }
 const plain = (): EveRules => ({
   crew: null,
@@ -27,11 +30,12 @@ const plain = (): EveRules => ({
   stops: { timeout: 'continue', empty: 'continue', unreachable: 'continue', offline: 'continue', 'signed-out': 'continue',
     unanswered: 'continue', 'over-budget': 'continue', resting: 'continue' },
   places: null,
+  picture: null,
 });
 /** 決まりのファイルが無い時の決まり。 */
 export const EVE_RULES_DEFAULT: EveRules = sealed(plain());
 
-const SECTIONS = ['役割表', '外のモデル', '止まった時', '調べ物で読む場所', '断られた時'] as const;
+const SECTIONS = ['役割表', '外のモデル', '止まった時', '調べ物で読む場所', '絵', '断られた時'] as const;
 type Section = (typeof SECTIONS)[number];
 const WORK_NAMES = new Map<string, CrewWork>([
   ['設計', 'design'], ['コード', 'code'], ['文章', 'write'], ['調べ物', 'search'], ['雑用', 'chores'],
@@ -59,6 +63,8 @@ function readChars(value: string): number | null {
   return chars >= 1000 && chars <= 5_000_000 ? chars : null;
 }
 
+const PICTURE_NAMES = ['絵の口', '絵のモデル', '大きさ'];
+
 export function readEveRules(text: string): EveRules {
   if (typeof text !== 'string' || text.includes('\0') || text.length > EVE_RULES_MAX_CHARS)
     throw Error('決まりのファイルを読めません。大きさと文字を確かめてください。');
@@ -67,6 +73,7 @@ export function readEveRules(text: string): EveRules {
   const sections = new Set<Section>();
   const names = new Set<string>();
   const places = new Set<SearchHost>(DEFAULT_SEARCH_HOSTS);
+  const picture: { port?: number; model?: string; size: string } = { size: '1024x1024' };
   let section: Section | undefined;
 
   for (const [index, raw] of text.split(/\r?\n/u).entries()) {
@@ -129,6 +136,21 @@ export function readEveRules(text: string): EveRules {
       if (value === '読む') places.add(host);
       else if (value === '読まない') places.delete(host);
       else throw fail(': 値は「読む」か「読まない」です。');
+    } else if (section === '絵') {
+      if (!PICTURE_NAMES.includes(name)) throw fail(': 絵の節に書けるのは、' + PICTURE_NAMES.join(' / ') + ' です。');
+      if (name === '絵の口') {
+        // つなぐ先は、いつもこの端末の中。ここに書けるのは番号だけ。
+        const port = /^[1-9]\d{3,4}$/u.test(value) ? Number(value) : 0;
+        if (!isPicturePort(port)) throw fail(': 絵の口は、1024 から 65535 の番号で書いてください（11434 は使えません）。');
+        picture.port = port;
+      } else if (name === '絵のモデル') {
+        if (!isPictureModel(value)) throw fail(': 絵のモデルの名前は、英数字と . _ - で 60 文字までです。');
+        picture.model = value;
+      } else {
+        const size = PICTURE_SIZES.find(each => each === value.toLowerCase().replace('×', 'x'));
+        if (!size) throw fail(': 大きさは ' + PICTURE_SIZES.join(' / ') + ' から選んでください。');
+        picture.size = size;
+      }
     } else if (name !== '断られた時' || value !== '止めて本人に出す')
       throw fail(': 断られた工程は、別のモデルへ回せません。書けるのは「- 断られた時: 止めて本人に出す」だけです。');
   }
@@ -137,11 +159,16 @@ export function readEveRules(text: string): EveRules {
     if (!places.size) throw Error('「## 調べ物で読む場所」で、読む場所が 1 つもありません。');
     rules.places = [...PLACE_NAMES.values()].filter(host => places.has(host));
   }
+  if (sections.has('絵')) {
+    const { port, model, size } = picture;
+    if (port === undefined || model === undefined) throw Error('「## 絵」には、絵の口と絵のモデルの 2 行が要ります。');
+    rules.picture = { port, model, size };
+  }
   return sealed(rules);
 }
 
 /** 読み取った決まりを、本人が確かめる文にする。 */
-export function describeEveRules({ crew, outside, stops, places }: EveRules): string[] {
+export function describeEveRules({ crew, outside, stops, places, picture }: EveRules): string[] {
   const { codex, codexCharsPerDay } = outside;
   const hosts = places ?? DEFAULT_SEARCH_HOSTS;
   return [
@@ -156,6 +183,8 @@ export function describeEveRules({ crew, outside, stops, places }: EveRules): st
     ...[...STOP_NAMES].map(([name, [cause]]) =>
       name + ': ' + (stops[cause] === 'stop' ? '止めます' : '端末のモデルで続けます')),
     '調べ物で読む場所: ' + SEARCH_PLACES.filter(place => hosts.includes(place.host)).map(place => place.name).join('・'),
+    '絵: ' + (picture ? picture.model + '（この端末の ' + picture.port + ' 番の口。' + picture.size + '）'
+      : '書いていません（絵の仕事は使えません）'),
     '断られた時: 止めて本人に出します（変えられません）',
   ];
 }
@@ -166,8 +195,9 @@ const PERSONAL_MARKS = [
   /\p{Nd}{6,}/u,
   new RegExp('\\p{Nd}{2,4}' + LINE + '\\p{Nd}{2,4}' + LINE + '\\p{Nd}{3,4}', 'u'), // 電話番号の形
   new RegExp('(?<!\\p{Nd})\\p{Nd}{3}' + LINE + '\\p{Nd}{4}(?!\\p{Nd})', 'u'), // 郵便番号の形
+  /[A-Za-z0-9_-]{32,}/u, // API の鍵・トークンらしい、長い並び
 ];
-/** メール・電話番号・郵便番号・長い番号らしい文字があるか。あらい網で、確認なしで渡すかどうかにだけ使う。 */
+/** メール・電話番号・郵便番号・長い番号・鍵らしい文字があるか。あらい網で、確認なしで渡すかどうかにだけ使う。 */
 export function hasPersonalMarks(text: string): boolean {
   if (typeof text !== 'string') return true; // 分からない時は、確認する側へ倒す。
   const plainText = text.normalize('NFKC');
