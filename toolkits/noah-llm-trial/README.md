@@ -15,7 +15,7 @@ node --experimental-strip-types toolkits/noah-llm-trial/share.mjs <出力のフ�
 
 取り込みは、途中で切れても、もう一度押すと続きから始まります。配布を始め直しても、Mac の IP アドレスが同じなら続きから始まります。アドレスが変わると、携帯の中の置き場所も変わるので、最初からになります。
 
-試験は `tests/eve-phone-llm.test.mjs` と `tests/noah-model-fetch.test.mjs` です。
+試験は `tests/eve-phone-llm.test.mjs` と `tests/noah-model-fetch.test.mjs` です。携帯の中の置き場所（`store.mjs`）の試験は、Chrome がある機械だけで動きます。無い時は `ROCK_TEST_CHROME` に Chrome の場所を指定します。
 
 ## 測る物
 

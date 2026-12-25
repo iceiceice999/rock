@@ -25,14 +25,15 @@ function judge(measure) {
   $('verdict').textContent = verdict.ok ? 'この携帯の中で動かせます。' : `${REASONS[verdict.reason]}${['first-char', 'speed'].includes(verdict.reason) ? '本人の別の端末、無ければクラウドに回す機種です。' : ''}`;
 }
 
+// 取り込みと消すのを、同時にしない。http の頁では locks が無いので、その時は store.mjs の transaction が守る。
+const alone = run => navigator.locks ? navigator.locks.request('noah-llm-trial', { ifAvailable:true }, lock => { if (!lock) throw Error('別のタブで取り込んでいます。'); return run(); }) : run();
 async function get() {
   if (stop) return;
   stop = new AbortController(); buttons(false);
   let note = '', ready = false;
   const run = () => fetchNoahModel({ model, url:'./model.gguf', store, signal:stop.signal, onProgress:show, guard:problem, dropOld:() => dropOtherModels(model.digest) });
   try {
-    if (navigator.locks) await navigator.locks.request('noah-llm-trial', { ifAvailable:true }, lock => { if (!lock) throw Error('別のタブで取り込んでいます。'); return run(); });
-    else await run();
+    await alone(run);
     ready = true;
     note = '入りました。';
   } catch (error) { note = stop.signal.aborted ? '止めました。もう一度押すと、続きから取り込みます。' : error.name === 'QuotaExceededError' ? '端末の空きが足りません。' : error.message; }
@@ -77,7 +78,10 @@ async function design() {
 }
 
 $('get').onclick = get; $('pause').onclick = () => stop?.abort(); $('measure').onclick = measure; $('design').onclick = design;
-$('drop').onclick = async () => { await engine?.exit(); engine = undefined; await store.reset(); show(0); buttons(false); };
+$('drop').onclick = async () => {
+  try { await alone(async () => { await engine?.exit(); engine = undefined; await store.reset(); }); show(0); buttons(false); }
+  catch (error) { $('got').textContent = error.message; }
+};
 $('wifi-only').checked = saved(WIFI_ONLY) !== false; $('wifi-only').onchange = () => { save(WIFI_ONLY, $('wifi-only').checked); void rows(); };
 navigator.connection?.addEventListener?.('change', rows);
-await rows(); judge(saved(SAVED)); show(await store.size()); buttons(await store.verified());
+await rows(); judge(saved(SAVED)); show(await store.size()); buttons(await store.size() === model.bytes && await store.verified());

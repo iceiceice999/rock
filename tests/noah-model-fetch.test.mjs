@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readlinkSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { MODEL_SPARE_BYTES, createSha256, fetchNoahModel, modelFetchProblem } from '../lib/noah-model-fetch.mjs';
 import { WLLAMA, WLLAMA_COMPAT, checkPackage } from '../toolkits/noah-llm-trial/build.mjs';
-import { startModelShare } from '../toolkits/noah-llm-trial/share.mjs';
+import { shareHandler, startModelShare } from '../toolkits/noah-llm-trial/share.mjs';
 
 const body = randomBytes(100_003), chunkBytes = 10_000;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -14,7 +16,7 @@ const model = { digest: sha256(body), bytes: body.length };
 
 /** 端末の置き場所の代わり。末尾でない所への書き込みは失敗する（store.mjs と同じ約束）。 */
 function memoryStore(limit = Infinity) {
-  let parts = [], done = false;
+  let parts = [], mark, runs = 0;
   const size = () => parts.reduce((sum, part) => sum + part.length, 0);
   return {
     resets: 0,
@@ -23,11 +25,18 @@ function memoryStore(limit = Infinity) {
       if (size() !== offset) throw new Error('offset');
       if (offset + bytes.length > limit) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
       parts.push(bytes);
+      if (offset === 0) mark = `run-${++runs}`;
     },
     async *chunks() { yield* parts; },
-    async verified() { return done; },
-    async markVerified() { done = true; },
-    async reset() { parts = []; done = false; this.resets++; },
+    async verified() { return mark === true; },
+    async stamp() { return mark; },
+    async markVerified(stamp, bytes) {
+      const same = stamp !== undefined && mark === stamp && size() === bytes;
+      if (same) mark = true;
+      return same;
+    },
+    async reset() { parts = []; mark = undefined; this.resets++; },
+    leaveOnlyMark() { parts = []; mark = true; },
     bytes: () => Buffer.concat(parts),
   };
 }
@@ -200,4 +209,130 @@ void test('配る側も、台帳と合わないファイルと、家の外に出
   await assert.rejects(startModelShare({ ip: '0.0.0.0', directory, file, model }), /配布できません/);
   assert.throws(() => checkPackage(Buffer.from('x'), WLLAMA), /版が一致しません/);
   assert.throws(() => checkPackage(Buffer.from('x'), WLLAMA_COMPAT), /版が一致しません/);
+});
+
+void test('確かめている間に、別の画面が消した・取り直した時は、「確かめた」印を残さない', async () => {
+  for (const refill of [false, true]) {
+    const store = memoryStore(), bad = Buffer.from(body);
+    bad[1] ^= 1;
+    // hash の計算が終わり、印を書く直前に割り込む。
+    const disturbed = { ...store, markVerified: async (...args) => {
+      await store.reset();
+      if (refill) await store.append(0, bad);
+      return store.markVerified(...args);
+    } };
+    await assert.rejects(get(disturbed, source()), code('changed'));
+    assert.equal(await store.verified(), false);
+    if (refill) await assert.rejects(get(store, source()), code('digest'));
+    await get(store, source());
+    assert.ok(store.bytes().equals(body));
+  }
+});
+
+void test('印だけが残った状態から始めても、違う中身は通らない', async () => {
+  const bad = Buffer.from(body); bad[70_000] ^= 1;
+  const store = memoryStore();
+  store.leaveOnlyMark();
+  const stop = new AbortController();
+  // 全部届いた所で止め、hash を見る前に終わらせる。次の回が、古い印で近道しない事を見る。
+  await assert.rejects(get(store, { ...source(bad), signal: stop.signal, onProgress: have => { if (have === model.bytes) stop.abort(); } }), { name: 'AbortError' });
+  assert.equal(await store.size(), model.bytes);
+  await assert.rejects(get(store, source(bad)), code('digest'));
+  assert.equal(await store.verified(), false);
+});
+
+/** 決めた返し方をする、本物の配る元。 */
+async function serve(t, handler) {
+  const server = createServer(handler);
+  await new Promise(done => { server.listen(0, '127.0.0.1', done); });
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  return `http://127.0.0.1:${server.address().port}/`;
+}
+const ranged = (req, res) => {
+  const [from, to] = req.headers.range.slice(6).split('-').map(Number);
+  res.writeHead(206, { 'Content-Range': `bytes ${from}-${to}/${body.length}` });
+  return body.subarray(from, to + 1);
+};
+
+void test('途中で黙った配る元は時間切れにして取り直す。少しずつでも届いていれば切らない', { timeout: 20_000 }, async t => {
+  let asked = 0;
+  const url = await serve(t, async (req, res) => {
+    const part = ranged(req, res), first = ++asked;
+    if (first === 1) { res.write(part.subarray(0, 100)); return; } // 続きを送らない。
+    if (first === 2) for (let at = 0; at < 8_000; at += 1_000) { res.write(part.subarray(at, at + 1_000)); await new Promise(done => { setTimeout(done, 100); }); }
+    res.end(first === 2 ? part.subarray(8_000) : part);
+  });
+  const store = memoryStore();
+  await get(store, { url, stallMs: 500 }); // 2 回目は、全部で 800 ミリ秒かかる。
+  assert.equal(asked, 12);
+  assert.ok(store.bytes().equals(body));
+});
+
+void test('ずっと黙った配る元でも、待ち続けずに終わる。待っている間も止められる', { timeout: 20_000 }, async t => {
+  const url = await serve(t, () => {});
+  await assert.rejects(get(memoryStore(), { url, stallMs: 50 }), code('network'));
+  await assert.rejects(get(memoryStore(), { url, signal: AbortSignal.timeout(50) }), { name: 'TimeoutError' });
+});
+
+void test('受け取る側が途中で切っても、配る側はモデルのファイルを閉じる', { skip: !existsSync('/proc/self/fd') && '開いたファイルの一覧（/proc）がある機械だけ' }, async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'noah-model-share-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, 'blob'), bytes = 256 * 1024 * 1024;
+  writeFileSync(file, ''); truncateSync(file, bytes);
+  const opened = () => readdirSync('/proc/self/fd').filter(fd => { try { return readlinkSync(`/proc/self/fd/${fd}`) === file; } catch { return false; } }).length;
+  const url = await serve(t, shareHandler('/r/', {}, file, { bytes }));
+  const stop = new AbortController();
+  const response = await fetch(`${url}r/model.gguf`, { headers: { Range: `bytes=0-${bytes - 1}` }, signal: stop.signal });
+  await response.body.getReader().read();
+  assert.equal(opened(), 1);
+  stop.abort();
+  for (let i = 0; i < 50 && opened(); i++) await new Promise(done => { setTimeout(done, 20); });
+  assert.equal(opened(), 0);
+});
+
+// 本物の IndexedDB で確かめる。Chrome が無い機械では飛ばす。
+const chrome = process.env.ROCK_TEST_CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+void test('携帯の中の置き場所（IndexedDB）も、同じ約束を守る', { skip: !chrome && 'ROCK_TEST_CHROME に Chrome の場所を指定する', timeout: 60_000 }, async t => {
+  const { build } = await import('esbuild');
+  const local = path => JSON.stringify(new URL(path, import.meta.url).pathname);
+  const { outputFiles } = await build({ bundle: true, format: 'esm', write: false, stdin: { resolveDir: tmpdir(), contents: `
+    import { browserModelStore as open, dropOtherModels } from ${local('../toolkits/noah-llm-trial/store.mjs')};
+    import { fetchNoahModel } from ${local('../lib/noah-model-fetch.mjs')};
+    const is = (got, want, name) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(name + ': ' + JSON.stringify(got)); };
+    const fails = run => run().then(() => false, () => true);
+    const part = n => new Uint8Array(n).fill(7);
+    async function main() {
+      const a = await open('a'), other = await open('a'), old = await open('old');
+      await a.append(0, part(10)); await a.append(10, part(5));
+      is(await other.size(), 15, '別の画面からも見える');
+      is([await fails(() => a.append(10, part(5))), await fails(() => a.append(20, part(5))), await a.size()], [true, true, 15], '末尾のほかには書かない');
+      const both = await Promise.allSettled([a.append(15, part(3)), other.append(15, part(4))]);
+      is(both.map(r => r.status).sort(), ['fulfilled', 'rejected'], '同時に書くと片方だけ');
+      const bytes = await a.size(), stamp = await a.stamp();
+      is([await a.markVerified(stamp, bytes + 1), await a.verified()], [false, false], '大きさが違えば印を書かない');
+      await other.reset();
+      is([await a.markVerified(stamp, bytes), await a.markVerified(undefined, 0), await a.verified()], [false, false, false], '消された後は印を書かない');
+      await a.append(0, part(bytes));
+      is([await a.markVerified(stamp, bytes), await a.verified()], [false, false], '取り直した後は、前の番号で印を書かない');
+      is([await a.markVerified(await a.stamp(), bytes), await a.verified()], [true, true], '同じ中身なら印を書く');
+      await old.append(0, part(2)); await dropOtherModels('a');
+      is([await old.size(), await a.size(), await a.verified()], [0, bytes, true], 'ほかの版だけを消す');
+      const model = ${JSON.stringify(model)}, store = await open(model.digest);
+      const get = () => fetchNoahModel({ model, url: '/model', store, chunkBytes: 10000 });
+      is([await get(), await get(), (await store.blob()).size], [{ resumedFrom: 0 }, { resumedFrom: model.bytes }, model.bytes], '取り込み');
+    }
+    main().then(() => 'ok', error => error.stack).then(text => fetch('/done', { method: 'POST', body: text }));` } });
+  let finish;
+  const result = new Promise(done => { finish = done; });
+  const url = await serve(t, async (req, res) => {
+    if (req.url === '/model') { res.end(ranged(req, res)); return; }
+    if (req.url === '/done') { let text = ''; for await (const piece of req) text += piece; res.end(); finish(text); return; }
+    res.setHeader('Content-Type', req.url === '/app.js' ? 'text/javascript' : 'text/html; charset=utf-8');
+    res.end(req.url === '/app.js' ? outputFiles[0].text : '<!doctype html><script type="module" src="/app.js"></script>');
+  });
+  const profile = mkdtempSync(join(tmpdir(), 'noah-model-chrome-'));
+  const child = spawn(chrome, ['--headless=new', '--no-first-run', '--no-proxy-server', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${profile}`, url], { stdio: 'ignore' });
+  const closed = new Promise(done => { child.once('exit', done); child.once('error', done); });
+  t.after(async () => { child.kill('SIGKILL'); await closed; rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  assert.equal(await Promise.race([result, closed.then(() => 'Chrome が先に終わりました。')]), 'ok');
 });

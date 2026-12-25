@@ -1,6 +1,7 @@
 // 本人の Mac にあるモデルを、同じ Wi-Fi の本人の携帯へ写す（W-eve-local-llm-2 の段 2）。道は、体験の頁を配る handout.mjs と同じ。
 // 使い方: node --experimental-strip-types toolkits/noah-llm-trial/share.mjs <build.mjs の出力> [モデルのファイル] [Mac の IPv4]
 import { createServer } from 'node:http';
+import { pipeline } from 'node:stream';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
 import { randomBytes } from 'node:crypto';
@@ -43,7 +44,7 @@ export function shareHandler(route, pages, file, model) {
     if (!wanted || from > to) { res.writeHead(416, { 'Content-Range': `bytes */${model.bytes}` }).end(); return; }
     res.writeHead(206, { 'Content-Type': 'application/octet-stream', 'Content-Length': to - from + 1, 'Content-Range': `bytes ${from}-${to}/${model.bytes}` });
     if (req.method === 'HEAD') { res.end(); return; }
-    createReadStream(file, { start: from, end: to }).on('error', () => res.destroy()).pipe(res);
+    pipeline(createReadStream(file, { start: from, end: to }), res, () => {}); // 受け取る側が途中で切っても、ファイルを閉じる。
   };
 }
 
