@@ -7,7 +7,7 @@
  */
 
 import type { NoahDeepRecord } from './noah-deep-connectors.ts';
-import type { NoahDeepPlace } from './noah-deep-places.ts';
+import { NOAH_DEEP_KIND_ORDER, NOAH_DEEP_PLACES, noahDeepPlace, type NoahDeepKind, type NoahDeepPlace } from './noah-deep-places.ts';
 
 /**
  * 取得日（YYYY-MM-DD）。timeZone を渡さなければ、端末の時刻帯で数える。
@@ -44,4 +44,65 @@ export function noahDeepCitation(record: NoahDeepRecord, place: NoahDeepPlace, d
   lines.push(`出どころ: ${sourceName(place)} ${record.url}`);
   lines.push(`番号: ${record.ref}｜取得日: ${day}`);
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// 出どころつきで書く（R-noah-deep-05）
+// ---------------------------------------------------------------------------
+
+/** 資料 1 件の見出し（同じ資料を 2 回選ばないため）。 */
+export const noahDeepRecordKey = (record: Pick<NoahDeepRecord, 'place' | 'url'>) => `${record.place} ${record.url}`;
+
+const oneLine = (value: string) => value.replace(/\s+/gu, ' ').trim();
+
+/**
+ * 本人の文に、選んだ資料の出どころを付けた文。
+ *  本人の文（1 字も変えない）
+ *  （空の行）
+ *  出どころ: 題／場所の名前（持ち主） URL（取得 取得日）   ← 資料ごとに 1 行
+ * 本人の文が空なら、出どころの行だけ。同じ資料は 1 回。文字だけを返す（題に HTML があっても、そのままの文字）。
+ */
+export function noahDeepDraft(own: string, records: readonly NoahDeepRecord[], day: string): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const record of records) {
+    const key = noahDeepRecordKey(record);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const place = noahDeepPlace(record.place);
+    const head = [oneLine(record.title), place ? sourceName(place) : ''].filter(Boolean).join('／');
+    lines.push(`出どころ: ${head} ${record.url}（取得 ${day}）`);
+  }
+  const sources = lines.join('\n');
+  return own && sources ? `${own}\n\n${sources}` : own || sources;
+}
+
+/** 1 種類だけの時に、次に当たる先として出す順。 */
+const SUGGEST_ORDER: readonly NoahDeepKind[] = ['paper', 'statistics', 'law', 'minutes', ...NOAH_DEEP_KIND_ORDER.filter((kind) => !['paper', 'statistics', 'law', 'minutes'].includes(kind))];
+
+export type NoahDeepSpread = {
+  /** 選んだ資料の、種類ごとの数（種類の並びの順）。 */
+  kinds: { kind: NoahDeepKind; count: number }[];
+  /** 1 種類だけの時、その種類。0 件と 2 種類以上は null。 */
+  only: NoahDeepKind | null;
+  /** 1 種類だけの時、ほかの種類の場所（まだたずねていない種類から 2 つ）。それ以外は空。 */
+  others: NoahDeepPlace[];
+};
+
+/**
+ * 選んだ資料の種類の広がり。判定はしない（数えて、ほかの種類の場所を示すだけ）。
+ * asked は、もうたずねた種類。渡すと、その種類は示さない。
+ */
+export function noahDeepSpread(records: readonly NoahDeepRecord[], asked: readonly NoahDeepKind[] = []): NoahDeepSpread {
+  const unique = new Map(records.map((record) => [noahDeepRecordKey(record), record.kind]));
+  const counts = new Map<NoahDeepKind, number>();
+  for (const kind of unique.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const kinds = NOAH_DEEP_KIND_ORDER.filter((kind) => counts.has(kind)).map((kind) => ({ kind, count: counts.get(kind) as number }));
+  const only = kinds.length === 1 ? kinds[0].kind : null;
+  const others = only === null ? [] : SUGGEST_ORDER
+    .filter((kind) => kind !== only && !asked.includes(kind))
+    .map((kind) => NOAH_DEEP_PLACES.find((place) => place.kind === kind))
+    .filter((place): place is NoahDeepPlace => place !== undefined)
+    .slice(0, 2);
+  return { kinds, only, others };
 }

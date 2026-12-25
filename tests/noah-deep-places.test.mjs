@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NOAH_DEEP_KIND_LABEL, NOAH_DEEP_KIND_ORDER, NOAH_DEEP_LADDER, NOAH_DEEP_PLACES, noahDeepDoorUrl, noahDeepPlace, noahDeepPlaceProblems, noahDeepPlan, noahDeepQuery,
+  NOAH_DEEP_OWN_REASON, noahDeepOwnDoorUrl, noahDeepOwnPlace,
 } from '../lib/noah-deep-places.ts';
+import { NOAH_DEEP_OWN_FULL, NOAH_DEEP_OWN_KEY, NOAH_DEEP_OWN_MAX, NOAH_DEEP_OWN_SAME, noahDeepOwnAdd, noahDeepOwnLoad, noahDeepOwnParse, noahDeepOwnSave } from '../lib/noah-deep-own.ts';
 import { NOAH_DEEP_CONNECTORS } from '../lib/noah-deep-connectors.ts';
 
 const BOTH = { ja: ['少子化', '財源'], latin: ['birth rate', 'Japan'] };
@@ -121,4 +123,56 @@ void test('noahDeepPlaceProblems: 形の違う場所を見つける', () => {
   assert.ok(noahDeepPlaceProblems({ ...base, kind: 'darkweb' }).length >= 1);
   assert.ok(noahDeepPlaceProblems({ ...base, spacingMs: -1 }).length >= 1);
   assert.ok(noahDeepPlaceProblems(null).length >= 5);
+});
+
+const ownOk = (url, name = '町の図書館') => { const got = noahDeepOwnPlace({ name, url }); assert.equal(got.ok, true, `${url}: ${got.reason}`); return got.place; };
+const ownNo = (url, reason, name = '町の図書館') => assert.deepEqual(noahDeepOwnPlace({ name, url }), { ok: false, reason: NOAH_DEEP_OWN_REASON[reason] }, String(url));
+
+void test('自分の場所: 通る形。言葉は URL の {q} にだけ、エンコードして入る', () => {
+  const place = ownOk(' https://lib.example.jp/search?q={q}&lang=ja ');
+  assert.deepEqual(place, { name: '町の図書館', door: 'https://lib.example.jp/search?q={q}&lang=ja', host: 'lib.example.jp' });
+  assert.equal(noahDeepOwnDoorUrl(place, { ja: ['少子化', '財源'], latin: ['A&B'] }), `https://lib.example.jp/search?q=${encodeURIComponent('少子化 財源 A&B')}&lang=ja`);
+  assert.equal(noahDeepOwnDoorUrl(place, NONE), null, '言葉が無ければ開かない');
+  for (const url of ['HTTPS://example.org/{q}', 'https://example.org:8443/s?q={q}', 'https://example.org/#/s/{q}', 'https://8.8.8.8/?q={q}', 'https://[2606:4700::1111]/?q={q}', 'https://図書館.jp/?q={q}']) ownOk(url);
+  ownOk('https://example.org/?q={q}', 'あ'.repeat(40));
+});
+
+void test('自分の場所: 断る形と、その理由（https でない・{q} が 1 回でない・家の中・名前とパスワード・.onion）', () => {
+  for (const name of ['', '  ', 'あ'.repeat(41), 'a\u0000b', null]) ownNo('https://example.org/?q={q}', 'name', name);
+  for (const url of ['http://example.org/?q={q}', 'javascript:alert({q})', 'data:text/html,{q}', 'ftp://example.org/{q}']) ownNo(url, 'https');
+  for (const url of ['https://example.org/', 'https://example.org/?q={q}&r={q}', 'https://{q}.example.org/', 'https://example.org.{q}/', 'https://example{q}/']) ownNo(url, 'slot');
+  for (const url of ['', null, 'example.org/?q={q}', 'https://exa mple.org/?q={q}', 'https://example.org\\{q}', 'https://example.org/\n{q}', `https://example.org/?q={q}&${'a'.repeat(500)}`, 'https:///?q={q}#']) {
+    const got = noahDeepOwnPlace({ name: 'x', url });
+    assert.equal(got.ok, false, String(url));
+  }
+  for (const url of ['https://me:pw@example.org/?q={q}', 'https://me@example.org/?q={q}']) ownNo(url, 'login');
+  for (const host of ['localhost', 'app.localhost', 'router', 'nas.local', 'x.lan', 'x.home.arpa', 'x.internal', '127.0.0.1', '127.1', '0x7f000001', '2130706433', '0.0.0.0', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '224.0.0.1',
+    '[::1]', '[::]', '[::ffff:127.0.0.1]', '[fe80::1]', '[fd00::1]', '[2002:7f00:1::]', '[2001:0:1::1]', 'localhost.', 'nas.local.']) ownNo(`https://${host}/?q={q}`, 'inside');
+  for (const host of ['abc.onion', 'ABC.ONION', 'abc.onion.']) ownNo(`https://${host}/?q={q}`, 'onion');
+  for (const bad of [null, undefined, 3, [], {}]) assert.equal(noahDeepOwnPlace(bad).ok, false);
+});
+
+void test('自分の場所の置き場: 名前と URL の形だけを置く。20 個まで。同じ場所は 1 回。壊れた中身・使えない置き場でも止まらない', () => {
+  const map = new Map();
+  const storage = { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => void map.set(key, value) };
+  let places = [];
+  for (let index = 0; index < NOAH_DEEP_OWN_MAX; index += 1) {
+    const got = noahDeepOwnAdd(places, { name: `場所${index}`, url: `https://s${index}.example.org/?q={q}` });
+    assert.equal(got.ok, true);
+    places = got.places;
+  }
+  assert.equal(NOAH_DEEP_OWN_MAX, 20);
+  assert.deepEqual(noahDeepOwnAdd(places, { name: 'x', url: 'https://more.example.org/?q={q}' }), { ok: false, reason: NOAH_DEEP_OWN_FULL });
+  assert.deepEqual(noahDeepOwnAdd(places.slice(0, 1), { name: '別の名前', url: 'https://s0.example.org/?q={q}' }), { ok: false, reason: NOAH_DEEP_OWN_SAME });
+  assert.equal(noahDeepOwnSave(storage, places.map((place) => ({ ...place, words: '少子化' }))), true);
+  assert.deepEqual([...map.keys()], [NOAH_DEEP_OWN_KEY]);
+  assert.doesNotMatch(map.get(NOAH_DEEP_OWN_KEY), /少子化|words/u, '探した言葉を置かない');
+  assert.deepEqual(noahDeepOwnLoad(storage), places);
+  // 書き換えられた中身は、確かめに通る物だけを残す。
+  assert.deepEqual(noahDeepOwnParse(JSON.stringify([{ name: '悪', door: 'javascript:{q}' }, { name: '家', door: 'https://192.168.0.1/?q={q}' }, null, 3, { name: '良', door: 'https://ok.example.org/?q={q}' }])).map((place) => place.name), ['良']);
+  for (const raw of [null, '', '{', '3', 'null', '{}']) assert.deepEqual(noahDeepOwnParse(raw), []);
+  const broken = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
+  assert.equal(noahDeepOwnLoad(broken), null);
+  assert.equal(noahDeepOwnLoad(null), null);
+  assert.equal(noahDeepOwnSave(broken, places), false);
 });

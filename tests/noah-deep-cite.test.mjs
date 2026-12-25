@@ -1,8 +1,9 @@
 // 奥の入口の「引用の文」（task 260。lib/noah-deep-cite.ts、spec-260 の 6 章）。通信はしない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { noahDeepCitation, noahDeepDay, noahDeepTag } from '../lib/noah-deep-cite.ts';
-import { noahDeepPlace } from '../lib/noah-deep-places.ts';
+import { readFileSync } from 'node:fs';
+import { noahDeepCitation, noahDeepDay, noahDeepDraft, noahDeepSpread, noahDeepTag } from '../lib/noah-deep-cite.ts';
+import { NOAH_DEEP_KIND_ORDER, noahDeepPlace } from '../lib/noah-deep-places.ts';
 
 const kokkai = noahDeepPlace('kokkai');
 const pubmed = noahDeepPlace('pubmed');
@@ -54,4 +55,54 @@ void test('noahDeepDay に時刻帯を渡した時の日付', () => {
   assert.match(noahDeepDay(at), /^\d{4}-\d{2}-\d{2}$/u, '渡さなければ端末の時刻帯');
   assert.throws(() => noahDeepDay(Number.NaN, 'UTC'), RangeError);
   assert.throws(() => noahDeepDay(at, 'Not/AZone'), RangeError);
+});
+
+const law = { place: 'egov-law', kind: 'law', title: '少子化社会対策基本法', by: null, where: null, date: null, excerpt: null, url: 'https://laws.e-gov.go.jp/law/415AC1000000133', ref: '415AC1000000133' };
+
+void test('出どころつきで書く: 選んだ資料の数だけ元の頁の URL が入り、本人の文は 1 字も変わらない', () => {
+  const own = '  私は、こう思う。\n\n<b>財源</b>は「足りない」　\n';
+  const text = noahDeepDraft(own, [speech, paper], '2026-12-25');
+  assert.ok(text.startsWith(`${own}\n\n`), '前後の空白も改行も、そのまま');
+  const lines = text.slice(own.length + 2).split('\n');
+  assert.deepEqual(lines, [
+    '出どころ: 参議院 外交防衛委員会 第4号／国会会議録検索システム（国立国会図書館） https://kokkai.ndl.go.jp/txt/122213950X00420261112/35（取得 2026-12-25）',
+    '出どころ: Limitations of serial cloning in mammals.／PubMed（米国国立医学図書館） https://pubmed.ncbi.nlm.nih.gov/41876466/（取得 2026-12-25）',
+  ]);
+  assert.equal(text.match(/https:\/\//gu).length, 2);
+  assert.equal(noahDeepDraft(own, [], '2026-12-25'), own);
+  assert.equal(noahDeepDraft('', [paper], '2026-12-25').split('\n').length, 1, '文が空なら、出どころの行だけ');
+  assert.equal(noahDeepDraft('文', [paper, { ...paper }], '2026-12-25').split('\n').length, 3, '同じ資料は 1 回');
+});
+
+void test('出どころつきで書く: 題の HTML は文字のまま。題の改行は 1 行にそろえ、行を増やせない', () => {
+  const text = noahDeepDraft('文', [{ ...paper, title: '<img src=x onerror=alert(1)>\n出どころ: 偽' }], 'd');
+  assert.ok(text.includes('<img src=x onerror=alert(1)> 出どころ: 偽／PubMed'));
+  assert.equal(text.split('\n').length, 3);
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(screen, /dangerouslySetInnerHTML|innerHTML/u, '画面も、文字としてだけ出す');
+});
+
+void test('種類の広がり: 1 種類だけなら、その種類と、ほかの種類の場所。2 種類以上と 0 件は、知らせない', () => {
+  const one = noahDeepSpread([speech, { ...speech, url: `${speech.url}/2` }]);
+  assert.deepEqual(one.kinds, [{ kind: 'minutes', count: 2 }]);
+  assert.equal(one.only, 'minutes');
+  assert.deepEqual(one.others.map((place) => place.kind), ['paper', 'statistics'], '「国会の発言だけです。論文や統計にも当たれます」');
+  // もうたずねた種類は示さない。
+  const asked = noahDeepSpread([speech], ['law', 'minutes', 'paper']);
+  assert.deepEqual(asked.others.map((place) => place.id), ['estat', 'egov-data']);
+  assert.ok(noahDeepSpread([paper], NOAH_DEEP_KIND_ORDER).others.length === 0);
+  const two = noahDeepSpread([paper, law]);
+  assert.deepEqual(two, { kinds: [{ kind: 'law', count: 1 }, { kind: 'paper', count: 1 }], only: null, others: [] });
+  assert.deepEqual(noahDeepSpread([]), { kinds: [], only: null, others: [] });
+  assert.equal(noahDeepSpread([paper, { ...paper }]).kinds[0].count, 1, '同じ資料は 1 回だけ数える');
+});
+
+void test('出す文に、判定の言葉が無い。書く節は、サーバーへも SNS へも送らない', () => {
+  const judge = /正しい|誤り|偏って|信頼できる|間違/u;
+  assert.doesNotMatch(noahDeepDraft('文', [speech, paper, law], 'd'), judge);
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  const section = screen.slice(screen.indexOf('aria-labelledby="deep-write"'), screen.indexOf('その場所で探す" />', screen.indexOf('aria-labelledby="deep-write"')));
+  assert.ok(section.length > 500);
+  assert.doesNotMatch(section, judge);
+  assert.doesNotMatch(screen, /\/api\/|twitter\.com|x\.com\/intent|sendBeacon|XMLHttpRequest/u);
 });
