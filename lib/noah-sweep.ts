@@ -38,7 +38,7 @@ export const NOAH_SWEEP_LIMITS = {
 /** つなぐ途中で止まった接続に残す理由。 */
 export const NOAH_SWEEP_CONNECTING_MESSAGE = 'つなぐ途中で止まりました。もう一度試してください。';
 
-/** 空きを待っている依頼か（NOAH_PLAN_LIMITS が開いている時に、Work へ入力を置いた物だけ）。 */
+/** 空きを待っている依頼か（NOAH_PLAN_LIMITS が開いていて、端末の数が決まっている時に、Work へ入力を置いた物だけ）。 */
 export const NOAH_ASK_WAITING = "EXISTS (SELECT 1 FROM work_jobs w WHERE w.id=noah_asks.work_id AND json_extract(w.payload,'$.noahRemote.waiting') IS NOT NULL)";
 
 /**

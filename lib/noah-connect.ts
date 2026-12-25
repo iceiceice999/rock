@@ -271,7 +271,7 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     // 料金ごとの数を使っている時は、つないでいるカードの数と、上限を添える（「6 個のうち 4 個」）。
     const limits = deps.planLimits;
     const plan = noahPlanActive(limits) ? await noahPlanOf(limits.source, owner) : null;
-    // 1 台で同時に動かせる数（切り替えが開いている時だけ）。つなげる数とは別に数える。
+    // 1 台で同時に動かせる数（切り替えが開いている時だけ）。つなげる数とは別に数える。limit は、数がまだ決まっていない時 null。
     const device = await noahDeviceActive(db, limits, owner);
     const active = device ? { active: { live: (await prepare(NOAH_ACTIVE_LIVE, owner, now() - NOAH_ASK_LEASE_GRACE_MS).first<{ live: number }>())?.live ?? 0, ...device } } : {};
     if (!plan) return reply(200, { connections: rows.map(view), ...active });

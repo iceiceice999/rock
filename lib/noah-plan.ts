@@ -10,12 +10,12 @@
  * 切り替え NOAH_PLAN_LIMITS は、今のまま閉じておく（開けるのは本人）。
  */
 import type { IntakeDependencies } from './noah-intake-sync.ts';
-import { NOAH_DEVICE_ACTIVE, NOAH_PLAN_CARDS, type NoahDeviceKind, type NoahPlan } from './noah-shelf.ts';
+import { NOAH_DEVICE_ACTIVE, NOAH_PLAN_CARDS, type NoahDeviceActive, type NoahDeviceKind, type NoahPlan } from './noah-shelf.ts';
 
 /** 本人が有料なら true、無料なら false。今は読めない（台帳が開いていない）なら null で、読み方が無い時と同じに扱う（料金ごとの数を使わない）。 */
 export type NoahPlanSource = (owner: string) => Promise<boolean | null>;
-/** 料金ごとの数を使うか（切り替え）と、本人の料金の読み方。 */
-export type NoahPlanLimits = { open: boolean; source: NoahPlanSource | null };
+/** 料金ごとの数を使うか（切り替え）と、本人の料金の読み方。deviceActive は、試験が仮の数を渡す所（本番は渡さず、NOAH_DEVICE_ACTIVE を使う）。 */
+export type NoahPlanLimits = { open: boolean; source: NoahPlanSource | null; deviceActive?: NoahDeviceActive };
 
 /** 本人が決めるまで、置かない。 */
 export const NOAH_PLAN_SOURCE: NoahPlanSource | null = null;
@@ -63,18 +63,23 @@ export const NOAH_CARD_OF_FAMILY = `SELECT 1 AS ok FROM noah_package_steps s JOI
 
 // ---------------------------------------------------------------------------
 // 1 台で同時に動かせる Agent の数（端末の種類ごと。W-mii-hardware-4）。切り替えは、料金の数と同じ NOAH_PLAN_LIMITS。
+// 数は、実機で測って本人が決めるまで無い（NOAH_DEVICE_ACTIVE が null）。無い間は、数えるだけで、待ちにしない。
 // 料金の読み方（source）には依らない。「動いている」は、相手のサーバーで実行中の依頼（noah_asks）を、接続ごとに 1 と数えた物。
 // 依頼の行は、どの端末から頼んだかを持たないので、本人の全部の依頼を 1 台の分として数える（仮の決め）。
 // ---------------------------------------------------------------------------
 
 /** 登録した端末の記録（取り消していない物）に、マイコンがあるか。種類は、登録の入口が確かめて書く（lib/noah-launch.ts の enroll。今受けるのは Mac だけ）。 */
 const NOAH_MAICON_DEVICE = "SELECT 1 AS ok FROM noah_runner_devices WHERE owner_id = ? AND platform = 'maicon' AND revoked_at IS NULL LIMIT 1";
-/** 端末の種類と上限。切り替えが閉じている時は null（数えない）。画面が送った値は使わない。記録が無い時・読めない時は phone。 */
-export async function noahDeviceActive(db: IntakeDependencies['db'], limits: NoahPlanLimits | undefined, owner: string): Promise<{ device: NoahDeviceKind; limit: number } | null> {
+/** 端末の種類と上限。切り替えが閉じている時は null（数えない）。limit が null の時は、数がまだ決まっていない。画面が送った値は使わない。記録が無い時・読めない時は phone。 */
+export async function noahDeviceActive(db: IntakeDependencies['db'], limits: NoahPlanLimits | undefined, owner: string): Promise<{ device: NoahDeviceKind; limit: number | null } | null> {
   if (limits?.open !== true) return null;
   let device: NoahDeviceKind = 'phone';
-  try { if (await db.prepare(NOAH_MAICON_DEVICE).bind(owner).first()) device = 'maicon'; } catch { /* 小さい方の数にする。 */ }
-  return { device, limit: NOAH_DEVICE_ACTIVE[device] };
+  try { if (await db.prepare(NOAH_MAICON_DEVICE).bind(owner).first()) device = 'maicon'; } catch { /* phone として扱う。 */ }
+  return { device, limit: (limits.deviceActive ?? NOAH_DEVICE_ACTIVE)[device] };
+}
+/** 待ちにする時に使う上限。切り替えが閉じている時と、その端末の数がまだ決まっていない時は null（待ちにしない）。 */
+export async function noahDeviceLimit(db: IntakeDependencies['db'], limits: NoahPlanLimits | undefined, owner: string): Promise<number | null> {
+  return (await noahDeviceActive(db, limits, owner))?.limit ?? null;
 }
 
 /** 今動いている Agent の数。? は、本人・実行の場がまだあると見る lease の下限。 */

@@ -29,7 +29,7 @@ import { checkNoahToolArgs, noahAskGate, noahFormArgs, noahFormRequestSha256, no
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import { noahAskOwnerHostLimit } from './noah-limits.ts';
-import { NOAH_ACTIVE_AHEAD, NOAH_ACTIVE_OTHERS, noahDeviceActive } from './noah-plan.ts';
+import { NOAH_ACTIVE_AHEAD, NOAH_ACTIVE_OTHERS, noahDeviceLimit } from './noah-plan.ts';
 import { noahDeviceActiveText } from './noah-shelf.ts';
 import { finishNotStartedNoahAsk, NOAH_ASK_WAITING, NOAH_SWEEP_LIMITS } from './noah-sweep.ts';
 import { NOAH_CHECK_COLUMNS, NOAH_PROBE_FAMILY, noahCheckState, noahFamilyWrites, type NoahCheckRow, type NoahProbeFamily } from './noah-intake-probe.ts';
@@ -117,10 +117,10 @@ export function createNoahAskService(deps: NoahAskDependencies) {
   const activeSince = (at: number) => [at - NOAH_ASK_LEASE_GRACE_MS, at - NOAH_SWEEP_LIMITS.waitingMs] as const;
   /** その依頼が、同時の数の空きを待っているなら、応答に添える印と文。 */
   const waitingNote = async (row: NoahAskRow) => {
-    const active = row.state === 'queued' ? await noahDeviceActive(db, deps.planLimits, row.owner_id) : null;
-    if (!active) return {};
+    const limit = row.state === 'queued' ? await noahDeviceLimit(db, deps.planLimits, row.owner_id) : null;
+    if (!limit) return {};
     const since = activeSince(now());
-    return await prepare(`SELECT 1 AS waiting FROM noah_asks WHERE id=? AND ${NOAH_ACTIVE_AHEAD} >= ?`, row.id, since[0], ...since, active.limit).first() ? { waiting: true, notice: noahDeviceActiveText(active.limit) } : {};
+    return await prepare(`SELECT 1 AS waiting FROM noah_asks WHERE id=? AND ${NOAH_ACTIVE_AHEAD} >= ?`, row.id, since[0], ...since, limit).first() ? { waiting: true, notice: noahDeviceActiveText(limit) } : {};
   };
   /** 待てる長さを過ぎた、本人の待ちを終える（巡回が閉じていても、入力と依頼の枠を残し続けない）。 */
   async function expireWaits(owner: string): Promise<void> {
@@ -178,33 +178,33 @@ export function createNoahAskService(deps: NoahAskDependencies) {
 
     // Work と依頼の行を、1 回の書き込みで一緒に入れる（片方だけが残らない）。終わっていない依頼が上限に居れば、どちらも入らない。
     const workId = crypto.randomUUID();
-    // 1 台で同時に動かせる数（NOAH_PLAN_LIMITS が開いている時だけ）。越えた依頼は、断らずに queued のまま待つ。続けて動かす仕事の頼みは、行を入れずに返す（実行の側が、少し待って頼み直す）。
-    const active = await noahDeviceActive(db, deps.planLimits, owner), since = activeSince(at);
+    // 1 台で同時に動かせる数（NOAH_PLAN_LIMITS が開いていて、端末の数が決まっている時だけ）。越えた依頼は、断らずに queued のまま待つ。続けて動かす仕事の頼みは、行を入れずに返す（実行の側が、少し待って頼み直す）。
+    const limit = await noahDeviceLimit(db, deps.planLimits, owner), since = activeSince(at);
     const job = createNoahRemoteWork(workId, {
       connectionId: input.connectionId, familyKey, digest, agentName: connection.name, host: target.host,
       tool: input.tool, toolSha256: input.toolSha256, toolsSha256, args: input.input, inputSha256: requestSha256,
       // 続けて動かす仕事（parent）の頼みは、その実行が自分で待って頼み直すので、ここには残さない。
-      ...(active && !parent ? { waiting: { input: input.input, confirm: input.confirm } } : {}),
+      ...(limit && !parent ? { waiting: { input: input.input, confirm: input.confirm } } : {}),
     }, at);
     bindRevenueExecution(job, owner, deps.revenueConfig, target.url, input.tool);
     const results = await db.batch([
       prepare(`INSERT INTO work_jobs (id,user_id,payload,revision,updated_at) SELECT ?,?,?,?,?
-        WHERE (SELECT COUNT(*) FROM noah_asks WHERE owner_id=? AND finished_at IS NULL) < ? AND NOT EXISTS (SELECT 1 FROM noah_asks WHERE id=?)${active && parent ? ` AND ${NOAH_ACTIVE_OTHERS} < ?` : ''}`,
+        WHERE (SELECT COUNT(*) FROM noah_asks WHERE owner_id=? AND finished_at IS NULL) < ? AND NOT EXISTS (SELECT 1 FROM noah_asks WHERE id=?)${limit && parent ? ` AND ${NOAH_ACTIVE_OTHERS} < ?` : ''}`,
         job.id, owner, JSON.stringify(job), job.revision, job.updatedAt, owner, flags.askLimits.open, input.id,
-        ...(active && parent ? [owner, input.connectionId, ...since, active.limit] : [])),
+        ...(limit && parent ? [owner, input.connectionId, ...since, limit] : [])),
       prepare(`INSERT OR IGNORE INTO noah_asks (id,owner_id,connection_id,work_id,request_sha256,mode,host,tool,tool_sha256,screen,state,revision,created_at,updated_at)
         SELECT ?,?,?,?,?,'form',?,?,?,?,'queued',1,?,? WHERE EXISTS (SELECT 1 FROM work_jobs WHERE id=? AND user_id=?)`,
         input.id, owner, input.connectionId, workId, requestSha256, target.host, input.tool, input.toolSha256, input.screen, at, at, workId, owner),
-      ...(active && !parent ? [prepare(`SELECT 1 AS waiting FROM noah_asks WHERE id=? AND ${NOAH_ACTIVE_AHEAD} >= ?`, input.id, since[0], ...since, active.limit)] : []),
+      ...(limit && !parent ? [prepare(`SELECT 1 AS waiting FROM noah_asks WHERE id=? AND ${NOAH_ACTIVE_AHEAD} >= ?`, input.id, since[0], ...since, limit)] : []),
     ]);
     if (results[1]?.meta.changes !== 1) {
       // 同じ操作 ID の要求が、同時に先に入った時は、その行で答える。そうでなければ、終わっていない依頼が多い。
       const same = await replayed();
       if (same) return same;
-      const busy = active && parent ? (await prepare(`SELECT ${NOAH_ACTIVE_OTHERS} AS n`, owner, input.connectionId, ...since).first<{ n: number }>())?.n ?? 0 : 0;
-      return active && busy >= active.limit ? failed(409, noahDeviceActiveText(active.limit), { waiting: true }) : failed(409, NOAH_ASK_MESSAGES.full);
+      const busy = limit && parent ? (await prepare(`SELECT ${NOAH_ACTIVE_OTHERS} AS n`, owner, input.connectionId, ...since).first<{ n: number }>())?.n ?? 0 : 0;
+      return limit && busy >= limit ? failed(409, noahDeviceActiveText(limit), { waiting: true }) : failed(409, NOAH_ASK_MESSAGES.full);
     }
-    const waiting = active && (results[2]?.results?.length ?? 0) > 0 ? { waiting: true, notice: noahDeviceActiveText(active.limit) } : {};
+    const waiting = limit && (results[2]?.results?.length ?? 0) > 0 ? { waiting: true, notice: noahDeviceActiveText(limit) } : {};
     return { ...reply(202, { id: input.id, workId, state: 'queued', mode: 'form', revision: 1, ...waiting }), run: () => run(owner, input.id, input.input, input.confirm, parent) };
   }
 
@@ -266,10 +266,10 @@ export function createNoahAskService(deps: NoahAskDependencies) {
   async function run(owner: string, id: string, input: Record<string, unknown>, confirmed: boolean, parent?: PackageParent, until = now() + NOAH_ASK_RUN_LIMITS.chainMs): Promise<void> {
     const at = now();
     // 同時の数は、動かし始める 1 つの文の中で数える（同時に 2 つ始めても、越えた方は queued のまま残る）。
-    const active = await noahDeviceActive(db, deps.planLimits, owner);
+    const limit = await noahDeviceLimit(db, deps.planLimits, owner);
     const guard = () => parent ? [parent.id, owner, parent.revision, Number.MAX_SAFE_INTEGER, now(), Number.MAX_SAFE_INTEGER, now(), id] : [];
-    const row = await prepare(`UPDATE noah_asks SET state='running',lease_until=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND state='queued' AND stop_requested=0${active ? ` AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} RETURNING ${NOAH_ASK_COLUMNS}`,
-      at + NOAH_ASK_RUN_LIMITS.leaseMs, at, id, owner, ...(active ? [activeSince(at)[0], ...activeSince(at), active.limit] : [])).first<NoahAskRow>();
+    const row = await prepare(`UPDATE noah_asks SET state='running',lease_until=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND state='queued' AND stop_requested=0${limit ? ` AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} RETURNING ${NOAH_ASK_COLUMNS}`,
+      at + NOAH_ASK_RUN_LIMITS.leaseMs, at, id, owner, ...(limit ? [activeSince(at)[0], ...activeSince(at), limit] : [])).first<NoahAskRow>();
     if (!row || !row.tool || !row.tool_sha256) return;
     let sent = false;
     /** 終わりを書く。止める事が頼まれていて書けなかった時は、「止めた」で書き直す。その状態で書けた時だけ、true を返す。 */
@@ -359,7 +359,7 @@ export function createNoahAskService(deps: NoahAskDependencies) {
       // 握手のセッションを閉じる（成果と状態を書き終えた後。届かなくても、依頼の結果は変わらない）。
       if (close) await afterwards(close().catch(() => undefined));
       // 空きができたので、待っている次の依頼を始める。自分の終わりを、次の依頼の終わりまで待たせない（預ける先が無い時、カードの実行の頼みは始めず、本人の読み直しに任せる）。
-      if (active && now() <= until) {
+      if (limit && now() <= until) {
         if (deps.waitUntil) deps.waitUntil(resume(owner, until)); else if (!parent) await resume(owner, until);
       }
     }
@@ -372,11 +372,11 @@ export function createNoahAskService(deps: NoahAskDependencies) {
    */
   async function resume(owner: string, until?: number): Promise<void> {
     try {
-      const active = await noahDeviceActive(db, deps.planLimits, owner);
+      const limit = await noahDeviceLimit(db, deps.planLimits, owner);
       await expireWaits(owner);
       const since = activeSince(now());
       const ready = (await prepare(`SELECT id,work_id FROM noah_asks WHERE owner_id=? AND finished_at IS NULL AND state='queued' AND stop_requested=0 AND created_at>=? AND ${NOAH_ASK_WAITING}
-        ${active ? `AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} ORDER BY created_at,id LIMIT ?`, owner, since[1], ...(active ? [since[0], ...since, active.limit] : []), flags.askLimits.open).all<{ id: string; work_id: string }>()).results;
+        ${limit ? `AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} ORDER BY created_at,id LIMIT ?`, owner, since[1], ...(limit ? [since[0], ...since, limit] : []), flags.askLimits.open).all<{ id: string; work_id: string }>()).results;
       await Promise.all(ready.map(async (row) => {
         const saved = (await jobs.get(owner, row.work_id))?.noahRemote?.waiting;
         if (saved) await run(owner, row.id, saved.input, saved.confirm, undefined, until);

@@ -37,7 +37,7 @@ export type NoahRemoteExecution = {
   modelCalls: number; toolCalls: number; inputTokens: number; outputTokens: number;
   chargeMinor: 0; verification: 'relay_observed_unverified';
   startedAt?: number; completedAt?: number;
-  /** 順番を待つ依頼を、後から始めるための、入力の全部と、本人が確かめた印（NOAH_PLAN_LIMITS が開いている時だけ）。始めた時・終えた時に消す。 */
+  /** 順番を待つ依頼を、後から始めるための、入力の全部と、本人が確かめた印（NOAH_PLAN_LIMITS が開いていて、端末の数が決まっている時だけ）。始めた時・終えた時に消す。 */
   waiting?: { input: Record<string, unknown>; confirm: boolean };
   /** 成果の文（文字として出す。HTML として解釈しない）。truncated: 長いので切った。attachments: 添付の数。images: 検査済みラスター画像の実体。 */
   result?: NoahReceivedResult;
