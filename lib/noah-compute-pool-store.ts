@@ -737,9 +737,10 @@ export function createComputePoolStore(
     };
   }
 
-  /** Up to a fifth longer, fixed per device, so waiting devices do not all ask at once. */
+  /** Up to a fifth shorter (候補), fixed per device, so waiting devices do not all ask at once.
+   * Never longer: the device program caps its wait at 60 seconds, which would undo the spread. */
   const spread = (device: PoolDevice, ms: number) =>
-    ms + (parseInt(device.tokenHash.slice(0, 8), 16) % (Math.floor(ms / 5) + 1));
+    ms - (parseInt(device.tokenHash.slice(0, 8), 16) % (Math.floor(ms / 5) + 1));
 
   async function claim(
     device: PoolDevice,
@@ -756,10 +757,10 @@ export function createComputePoolStore(
         quarantinedUntil: device.quarantinedUntil,
         now,
       };
-    if (!supported.length) return { leases: [], retryAfterMs: 60_000, now };
+    if (!supported.length) return { leases: [], retryAfterMs: spread(device, 60_000), now };
     // Draining: leases already handed out may still finish, but nothing new is given.
     if (!config.accepting)
-      return { leases: [], retryAfterMs: 10 * 60_000, now, closing: true };
+      return { leases: [], retryAfterMs: spread(device, 10 * 60_000), now, closing: true };
     const seen = q(
       'UPDATE noah_compute_pool_hosts SET last_claim_at=? WHERE device_id=?',
       now,
@@ -769,7 +770,7 @@ export function createComputePoolStore(
     if (device.canaryTotal < config.newHostCanaries) {
       const lease = await leaseCanary(device, now);
       await seen.run();
-      return { leases: lease ? [lease] : [], retryAfterMs: 2_000, now };
+      return { leases: lease ? [lease] : [], retryAfterMs: spread(device, 2_000), now };
     }
     const limit = Math.max(1, Math.min(max, config.claimMax));
     const marks = supported.map(() => '?').join(',');
@@ -795,8 +796,8 @@ export function createComputePoolStore(
     const hedge = express
       ? { sql: `+CASE WHEN ${fast.sql} THEN ? ELSE 0 END`, bind: [...fast.bind, config.expressHedge] }
       : { sql: '', bind: [] };
-    // A normal lot that has waited too long goes out together with the fast ones, so a stream
-    // of express requests cannot hold it back for good. It gets no extra device.
+    // A normal lot that has waited too long gets the same rank as the fast ones, so later
+    // express requests do not all go before it. It gets no extra device.
     const fastOrder = express
       ? {
           sql: `CASE WHEN ${fast.sql} OR (j.speed='normal' AND l.created_at<=?) THEN 0 ELSE 1 END,`,
