@@ -9,6 +9,7 @@ export const NOAH_LINEAGE_MESSAGES: Record<string, readonly [string, string, str
   '血すじ': ['Ancestry', '血统', '혈통', 'Linaje', 'السلالة'],
   '働く単位と眠っている単位': ['Active and dormant units', '活跃与休眠单元', '활성 및 휴면 단위', 'Unidades activas e inactivas', 'الوحدات النشطة والكامنة'],
   '働いている単位: {count}': ['Active units: {count}', '活跃单元：{count}', '활성 단위: {count}', 'Unidades activas: {count}', 'الوحدات النشطة: {count}'],
+  '見ている版': ['Viewing', '正在查看', '보고 있는 버전', 'en pantalla', 'المعروض الآن'],
   '非公開の親': ['Private parent', '非公开的亲代', '비공개 부모', 'Padre privado', 'أصل خاص'],
   '元にした Agent': ['Source Agent', '所基于的 Agent', '바탕이 된 Agent', 'Agente de origen', 'الوكيل الأصلي'],
   '姿に出る親は {count} までです。ほかの親も、記録には全部残っています。': [

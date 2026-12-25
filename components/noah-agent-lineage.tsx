@@ -72,6 +72,7 @@ function Abilities({ abilities, t }: { abilities: readonly EveLineageAbility[]; 
 function ParentCard({ parent, face, self, order, t }: { parent: EveLineageParentView; face: NoahLineageFace | undefined; self: NoahLineageFace | undefined; order: number; t: Translate }) {
   const tag = parent.recorded ? t('元にした Agent') : parent.relation === 'combination' ? t('元にした組み合わせ') : parent.key.startsWith('eve-part:') ? t('Eve の部品') : t('部品');
   const key = noahLineageFaceKey(parent);
+  if (parent.hidden) return <li className={styles.node} data-relation={parent.relation}><NodeName node={parent} /></li>;
   return <li className={styles.node} data-relation={parent.relation} data-missing={parent.missing ? '' : undefined}>
     <span className={styles.tag}>{tag}</span>
     {self?.bodyFrom?.key === key && <span className={styles.role}>{t('体のもと')}</span>}
@@ -111,7 +112,9 @@ const PIPS = 12;
  * この Agent の顔の段。左に「親 ＋ 親 → この Agent」の絵（体のもと・頭のもと）、右に名前・種族・何代目・分野・更新の数。
  * 下に、体と頭をどの親から受け継いだかと、同じ混ざり方の数を、文で書く。
  */
-function SelfFace({ face, faces, title, t }: { face: NoahLineageFace; faces: NoahLineageCast['faces']; title: string; t: Translate }) {
+function SelfFace({ face, faces, title, recorded = false, t }: { face: NoahLineageFace; faces: NoahLineageCast['faces']; title: string;
+  /** 親が、記録から足した物だけの時。「元にした Agent の記録が無い」とは書かない。 */
+  recorded?: boolean; t: Translate }) {
   const kind = kindOf(face, t), species = NOAH_SPECIES[face.topic];
   const body = face.bodyFrom ? faces[face.bodyFrom.key] : undefined, head = face.earsFrom ? faces[face.earsFrom.key] : undefined;
   const one = face.bodyFrom && face.earsFrom && face.bodyFrom.key === face.earsFrom.key;
@@ -135,10 +138,10 @@ function SelfFace({ face, faces, title, t }: { face: NoahLineageFace; faces: Noa
         </p>}
       </div>
     </div>
-    <p className={styles.origin}>{face.bodyFrom && face.earsFrom
+    {!(recorded && !face.bodyFrom) && <p className={styles.origin}>{face.bodyFrom && face.earsFrom
       ? one ? t('体も頭も {name} から受け継ぎました。', { name: face.bodyFrom.title })
         : t('体は {body} から、頭は {head} から受け継ぎました。', { body: face.bodyFrom.title, head: face.earsFrom.title })
-      : t('元にした Agent の記録が無いので、{species}（{topic}）のもとの姿です。', { species: t(species.name), topic: t(NOAH_PIN_TOPIC_LABELS[face.topic]) })}</p>
+      : t('元にした Agent の記録が無いので、{species}（{topic}）のもとの姿です。', { species: t(species.name), topic: t(NOAH_PIN_TOPIC_LABELS[face.topic]) })}</p>}
     {face.sameMix !== null && <p className={styles.origin}>{face.sameMix <= 1
       ? t('この混ざり方（{kind}）は、記録の中でこの Agent だけです。', { kind })
       : t('同じ混ざり方（{kind}）の Agent は、記録の中に {count} 体です。', { kind, count: face.sameMix })}</p>}
@@ -208,6 +211,8 @@ export default function NoahAgentLineage({ view, name, cast, inheritance, merge 
   const combination = view.self.kind === 'combination';
   const faces = cast?.faces ?? {}, selfKey = noahLineageFaceKey(view.self), selfFace = faces[selfKey];
   const faceOf = (node: EveLineageNodeView) => faces[noahLineageFaceKey(node)];
+  // 版の流れは古い順。古い版も同じページで開く（?version=）。
+  const newest = view.versions.at(-1)?.version;
   const alone = !view.parents.length && !view.children.length && !view.grandchildren.length && view.versions.length <= 1 && !view.unfilledSteps && !view.cycles.length;
   return <section className={styles.lineage} id="noah-lineage" aria-labelledby="noah-lineage-title" lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-noah-lineage="">
     <h2 id="noah-lineage-title">{t('家系図')}</h2>
@@ -226,12 +231,12 @@ export default function NoahAgentLineage({ view, name, cast, inheritance, merge 
           {merge}
         </Generation>
         <Generation title={t('この Agent')} self>
-          {selfFace ? <SelfFace face={selfFace} faces={faces} title={name ?? view.self.title} t={t} /> : <p className={styles.selfName}>{name ?? view.self.title}</p>}
+          {selfFace ? <SelfFace face={selfFace} faces={faces} title={name ?? view.self.title} recorded={view.parents.some((parent) => parent.recorded)} t={t} /> : <p className={styles.selfName}>{name ?? view.self.title}</p>}
           {inheritance && <InheritanceDetails value={inheritance} locale={locale} t={t} />}
           {view.versions.length > 0 && <ol className={styles.versions} aria-label={t('版の流れ')}>
             {view.versions.map((version) => <li key={version.version} className={version.current ? styles.current : undefined} aria-current={version.current ? 'step' : undefined}>
-              {version.current ? <strong>{t('版 {version}', { version: version.version })}<span className={styles.now}> · {t('今の版')}</span></strong>
-                : <Link className={styles.versionLink} href={version.href}>{t('版 {version}', { version: version.version })}</Link>}
+              {version.current ? <strong>{t('版 {version}', { version: version.version })}<span className={styles.now}> · {t(version.version === newest ? '今の版' : '見ている版')}</span></strong>
+                : <Link className={styles.versionLink} href={`${view.self.href}?version=${version.version}`}>{t('版 {version}', { version: version.version })}{version.version === newest && <> · {t('今の版')}</>}</Link>}
               {version.changedParts.length > 0 && <small>{t('部品を替えた: {parts}', { parts: version.changedParts.map((part) => part.ref).join('・') })}</small>}
               {version.addedSteps > 0 && <small>{t('工程を {count} 足した', { count: version.addedSteps })}</small>}
               {version.removedSteps > 0 && <small>{t('工程を {count} 減らした', { count: version.removedSteps })}</small>}

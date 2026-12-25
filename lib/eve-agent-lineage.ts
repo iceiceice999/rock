@@ -84,7 +84,7 @@ export type EveLineageParentView = EveLineageNodeView & {
   abilities: readonly EveLineageAbility[];
   shape: EveLineageShape | null;
   missing: boolean;
-  /** 親子の表（noah_agent_parents）か、合わせた時の記録から来た親。画面は「元にした Agent」と出す。 */
+  /** 親子の表（noah_agent_parents）か、合わせた時の記録から来た親（eveLineageWithParents）。画面は「元にした Agent」と出す。 */
   recorded?: boolean;
 };
 export type EveLineageKinView = EveLineageNodeView & {
@@ -103,8 +103,6 @@ export type EveLineageVersionView = {
   changedParts: readonly { ref: string; from: string | null; to: string | null }[];
   addedSteps: number;
   removedSteps: number;
-  /** その版の詳細のページ（一番新しい版だけでなく、全部の版を開ける）。 */
-  href: string;
 };
 /** Agent の詳細のページの下に出す家系図。JSON のまま画面へ渡せる。 */
 export type EveLineageView = {
@@ -161,10 +159,6 @@ export function eveLineageHref(kind: 'combination' | 'part', key: string): strin
   if (key.startsWith('eve-part:')) return null;
   return `/noah/ready/agent?${new URLSearchParams({ id: key })}`;
 }
-
-/** 組み合わせの、決まった版のページ。古い版も同じページで開く。 */
-export const eveLineageVersionHref = (id: string, version: number) =>
-  `${eveLineageHref('combination', id)}?${new URLSearchParams({ version: String(version) })}`;
 
 // ---------------------------------------------------------------------------
 // 記録する（作った時）
@@ -354,7 +348,7 @@ function childrenOf(table: EveLineageTable, index: Index, node: string, via: Eve
 }
 
 /** 1 つ前の版からの違い（部品を替えた工程・足した工程・減らした工程）。 */
-function versionChange(before: EveCombination | undefined, after: EveCombination): Omit<EveLineageVersionView, 'version' | 'current' | 'href'> {
+function versionChange(before: EveCombination | undefined, after: EveCombination): Omit<EveLineageVersionView, 'version' | 'current'> {
   if (!before) return { changedParts: [], addedSteps: 0, removedSteps: 0 };
   const old = new Map(before.steps.map((step) => [step.id, step]));
   const now = new Set(after.steps.map((step) => step.id));
@@ -398,7 +392,7 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
       : { ...partNode(link.parent.ref), relation: 'part', version: link.parent.version, abilities: link.abilities, shape: null, missing: false });
     const { versions: numbers } = lineageOf(table.combinations, 'combination', c.id, c.version);
     versions = numbers.map((version, i) => ({
-      version, current: version === c.version, href: eveLineageVersionHref(c.id, version),
+      version, current: version === c.version,
       ...versionChange(line.find((x) => x.version === numbers[i - 1]), line.find((x) => x.version === version)!),
     }));
     unfilledSteps = c.steps.filter((s) => s.kind === 'auto' && !s.agent && !s.glue && !builtin(s.capability) && !c.keepForSelf.includes(s.id)).length;
@@ -436,6 +430,29 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
     schema: 'eve-lineage-view/1', self, parents, versions, children, grandchildren, unfilledSteps,
     cycles: [...cycles.values()].sort((a, b) => a.key.localeCompare(b.key)),
   };
+}
+
+/** 記録から足す親。isPublic は、だれでも開ける Agent だと確かめた時だけ true（分からない時は false）。 */
+export type EveLineageRecordedParent = { ref: string; title: string; isPublic: boolean };
+
+/**
+ * 親子の表や、合わせた時の記録にある親を、公開の家系図に足す（R-noah-gene-01）。元の view は変えない。
+ * 公開していない親は、数には入れるが、名前・番号・行き先を渡さない（画面は「非公開の親」とだけ出す）。並べ替えにも ref を使わない。
+ * 作者の内部の番号は、受け取らない。もう家系図にある親は、重ねて出さない。親は切らずに全部出す。
+ */
+export function eveLineageWithParents(view: EveLineageView, recorded: readonly EveLineageRecordedParent[]): EveLineageView {
+  const seen = new Set(view.parents.map((parent) => parent.key));
+  const added: EveLineageParentView[] = [];
+  let hidden = 0;
+  for (const { ref, title, isPublic } of recorded) {
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    const node: EveLineageNodeView = isPublic === true
+      ? { ...partNode(ref), title }
+      : { hidden: true, kind: 'part', key: `private-parent-${(hidden += 1)}`, title: '', href: null };
+    added.push({ ...node, relation: 'part', version: '', abilities: [], shape: null, missing: false, recorded: true });
+  }
+  return added.length ? { ...view, parents: [...view.parents, ...added] } : view;
 }
 
 // ---------------------------------------------------------------------------
