@@ -45,6 +45,7 @@ import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_PASS_MESSAGES } from './noah-i18n-pass.ts';
 import { NOAH_SUPPORT_MESSAGES } from './noah-i18n-support.ts';
 import { NOAH_CABIN_MESSAGES } from './noah-i18n-cabin.ts';
+import { NOAH_EVE_BUILD_RECORD_MESSAGES } from './noah-i18n-eve-build-record.ts';
 import { NOAH_IDENTITY_SEAL_MESSAGES } from './noah-i18n-identity-seal.ts';
 import { NOAH_HANDS_MESSAGES } from './noah-i18n-hands.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
@@ -129,6 +130,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_PASS_MESSAGES,
   ...NOAH_SUPPORT_MESSAGES,
   ...NOAH_CABIN_MESSAGES,
+  ...NOAH_EVE_BUILD_RECORD_MESSAGES,
   ...NOAH_IDENTITY_SEAL_MESSAGES,
   ...NOAH_HANDS_MESSAGES,
   ...NOAH_MANAGEMENT_MESSAGES,
