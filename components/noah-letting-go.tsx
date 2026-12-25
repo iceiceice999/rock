@@ -25,6 +25,7 @@ const SKIP_TEXT: Record<string, string> = {
   'other-disk': '別のディスクには移さない',
   missing: '見つからない',
   'not-in-report': '判定に無い',
+  'outside-root': '見たフォルダの外にある',
   'original-place-taken': '元の場所に別の物がある',
   'not-in-candidates': '候補フォルダに無い',
   'place-gone': '置き場所のディスクが外れた',
@@ -437,7 +438,7 @@ export default function NoahLettingGo() {
                 <span className={own.path}>
                   {batch.root.split('/').filter(Boolean).pop() ?? batch.root}/{CANDIDATE_DIR}/{batch.batch}
                 </span>
-                {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。困らなければ、このフォルダを Finder でゴミ箱へ入れてください。消すのはあなたです。</span>}
+                {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。要る物が残っていないか、Finder で確かめてください。要る物は、下から元に戻せます。</span>}
                 <div className={shared.actions}>
                   <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void revealBatch(batch)}>
                     Finder で開く

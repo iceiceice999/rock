@@ -74,6 +74,7 @@ async function main(argv) {
   if (command === 'look') {
     const model = option(args, '--model', DEFAULT_MODEL);
     const max = Number(option(args, '--max', String(DEFAULT_LIMITS.maxFiles)));
+    if (!Number.isInteger(max) || max < 1) throw new Error('--max には、1 以上の整数を書いてください。');
     const downloadCloud = flag(args, '--download-cloud');
     const json = flag(args, '--json');
     const counts = flag(args, '--counts');
@@ -91,6 +92,7 @@ async function main(argv) {
     }));
     if (report.status === 'already-running') throw new Error(report.message);
     process.stderr.write('\n');
+    if (report.truncated) process.stderr.write('1 回に見る数の上限まで見ました。もう一度動かすと、続きを見ます。\n');
     if (report.modelStopped) process.stderr.write('この Mac の AI を起動してください。AI が止まったため、見分けを止めました。\n');
     if (counts) return process.stdout.write(`${countsText(report, (Date.now() - started) / 1000)}\n`);
     return json ? print(report.items.map(publicItem)) : printReport(reportPage(report, { limit: 100 }));

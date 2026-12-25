@@ -91,8 +91,9 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
         <span>{item.reason}</span>
         {item.fixed && <span className={own.question}>Google ドライブの持ち主と共有を確かめられないので、一覧に出すだけで、移しません。</span>}
         {item.evidence && <span className={own.path}>決め手:「{item.evidence}」</span>}
-        {item.category === CATEGORIES.unsure && !item.later && (
+        {item.category === CATEGORIES.unsure && (
           <>
+            {item.later && <span className={own.path}>前に「まだ決めない」を選びました。</span>}
             <span className={own.question}>{item.question}</span>
             <label className={own.field}>
               <span>メモ（なくてもよい）</span>
@@ -101,32 +102,17 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
           </>
         )}
         <div className={shared.actions}>
-          {item.category === CATEGORIES.letGo && (
-            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'keep')}>
-              残す
+          <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'keep', note)}>
+            残す
+          </button>
+          {item.category === CATEGORIES.unsure && (
+            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'let-go', note)}>
+              役目は終わった（候補に入れる）
             </button>
           )}
           {item.category === CATEGORIES.unsure && !item.later && (
-            <>
-              <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'keep', note)}>
-                今もつながっている（残す）
-              </button>
-              <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'let-go', note)}>
-                役目は終わった（手放す）
-              </button>
-              <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'later')}>
-                まだ決めない
-              </button>
-            </>
-          )}
-          {item.category === CATEGORIES.unjudged && (
-            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'keep')}>
-              残す
-            </button>
-          )}
-          {item.category === CATEGORIES.keep && (
-            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'let-go')}>
-              これは手放す
+            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'later')}>
+              まだ決めない
             </button>
           )}
           {finder}
@@ -162,12 +148,14 @@ function Group({ title, items, props, open = false }: { title: string; items: It
   );
 }
 
-/** The results in three groups: 候補・迷った・読めなかった (W-noah-letting-go-7). What stays is only counted below them. No freed GB (philosophy 8.4). */
+/** The results in three groups: 候補・迷った・読めなかった (W-noah-letting-go-7). What stays is only counted. No freed GB (philosophy 8.4). */
 export function LettingGoResults(props: Props) {
   const { items, counts } = props;
   const of = (category: string) => items.filter((item) => item.category === category);
   const unsure = of(CATEGORIES.unsure);
   const letGo = of(CATEGORIES.letGo);
+  // Other people's and shared files are shown by name only; the agent never moves them (W-noah-letting-go-5).
+  const others = items.filter((item) => item.basis === 'other-owner' || item.basis === 'shared-drive');
   const unchosen = new Set(props.unchosen);
   const chosenCount = letGo.filter((item) => !item.fixed && !unchosen.has(item.id)).length;
   const ready = Boolean(props.reportId) && !props.running;
@@ -195,6 +183,19 @@ export function LettingGoResults(props: Props) {
           </ul>
         </details>
       )}
+      {others.length > 0 && (
+        <details className={shared.disclosure}>
+          <summary>ほかの人の物・ほかの人と共有している物 {others.length} 件は、動かしません</summary>
+          <ul className={shared.list}>
+            {others.slice(0, PAGE).map((item) => (
+              <li key={item.id}>
+                {item.rootName}/{item.rel}
+              </li>
+            ))}
+            {others.length > PAGE && <li>ほか {others.length - PAGE} 件</li>}
+          </ul>
+        </details>
+      )}
       {props.cloudOnlyCount > 0 && (
         <p className={own.question}>雲の上だけにある {props.cloudOnlyCount} 件（{sizeText(props.cloudOnlyBytes)}）は、まだ PC に落ちていないので、開いていません。</p>
       )}
@@ -205,12 +206,10 @@ export function LettingGoResults(props: Props) {
           </button>
         </div>
       )}
+      {items.length > 0 && <p className={styles.muted}>「残す」を押した物は、次から候補に出しません。その記録は、この PC の中にだけ置きます。</p>}
       <Group title="候補" items={letGo} props={props} open />
-      <Group title="迷った" items={unsure.filter((item) => !item.later)} props={props} open />
+      <Group title="迷った" items={[...unsure.filter((item) => !item.later), ...unsure.filter((item) => item.later)]} props={props} open />
       <Group title="読めなかった" items={of(CATEGORIES.unjudged)} props={props} />
-      <Group title="迷った · まだ決めない" items={unsure.filter((item) => item.later)} props={props} />
-      <Group title="そのまま残す物" items={of(CATEGORIES.keep)} props={props} />
-      <Group title="動かさない物（書類・鍵・最近開いた物など）" items={of(CATEGORIES.protect)} props={props} />
       {letGo.length > 0 && (
         <div className={shared.actions}>
           {chosenCount > BULK_MOVE_THRESHOLD && (
@@ -232,7 +231,7 @@ export function LettingGoResults(props: Props) {
           ))}
         </ol>
         <p className={styles.muted}>
-          法律・身分・健康・他の人の物は、AI が何と言っても「守る」にします。中身を読めなかった物は、候補に入れません。大きさ・日付・同じ物がある事だけでも、候補にしません。迷った物は、あなたが決めます。判定の AI: {props.modelSpec ?? 'なし'}（この PC の中）。
+          法律・身分・健康・他の人の物は、AI が何と言っても動かしません。中身を読めなかった物は、候補に入れません。大きさ・日付・同じ物がある事だけでも、候補にしません。迷った物は、あなたが決めます。判定の AI: {props.modelSpec ?? 'なし'}（この PC の中）。
         </p>
       </details>
     </section>

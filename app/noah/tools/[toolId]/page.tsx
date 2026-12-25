@@ -1,4 +1,5 @@
 import type SkyToolPage from '@/app/sky/tools/[toolId]/page';
+import { env } from 'cloudflare:workers';
 import { permanentRedirect } from 'next/navigation';
 import SkyToolWorkspace from '@/components/sky-tool-workspace';
 import NoahPrintQueueDetail from '@/components/noah-print-queue-detail';
@@ -14,7 +15,7 @@ type Props = Parameters<typeof SkyToolPage>[0];
 export default async function NoahToolPage(props: Props) {
   const { toolId } = await props.params;
   if (toolId === PRINT_QUEUE_AGENT_ID) return <NoahPrintQueueDetail />;
-  if (toolId === LETTING_GO_AGENT_ID && lettingGoOpen()) return <NoahLettingGoDetail />;
+  if (toolId === LETTING_GO_AGENT_ID && lettingGoOpen(env as unknown as Record<string, unknown>)) return <NoahLettingGoDetail />;
   const query = await props.searchParams;
   const target = noahExternalToolHref(toolId);
   if (target) {
