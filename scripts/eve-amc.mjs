@@ -10,7 +10,7 @@ import { json, read, replayProposer } from './eve-language-files.mjs';
 import { localProposer, selectedModel } from './eve-language-local.mjs';
 import { pinTeam, rewriteParts, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
 import { designTeam } from './eve-team-design.mjs';
-import { crewStatus } from './eve-crew.mjs';
+import { crewStatus, warned } from './eve-crew.mjs';
 import { outsideReady } from './eve-operation.mjs';
 import { loadEveRules, rulesWarning } from './eve-rules.mjs';
 import { readCrew } from '../lib/eve-crew.ts';
@@ -239,14 +239,23 @@ export async function runJobs(directories) {
   return results;
 }
 
-// The owner's own file supplies the crew when the command names none.
-export function standingCrew(load = loadEveRules, warn = console.error) {
+// The owner's own file: the crew when the command names none, and the places a search may read.
+export function standingRules(load = loadEveRules, warn = console.error) {
   const { rules, error } = load();
-  if (error) warn(rulesWarning(error));
-  if (!rules.crew) return undefined;
-  warn('決まりのファイルの役割表を使います。');
-  return rules.crew;
+  if (error) {
+    warn(rulesWarning(error));
+    warned.add(error); // the same command does not say it again when it calls Codex
+  }
+  return { crew:rules.crew ?? undefined, places:rules.places };
 }
+function announced(crew, warn = console.error) {
+  if (crew) warn('決まりのファイルの役割表を使います。');
+  return crew;
+}
+export function standingCrew(load = loadEveRules, warn = console.error) {
+  return announced(standingRules(load, warn).crew, warn);
+}
+const placed = places => places ? { places } : undefined;
 
 const help = [
   'node scripts/eve-amc.mjs rules',
@@ -282,12 +291,15 @@ async function main([command, directory, ...args]) {
   }
   if (command === 'goal') {
     if (args.length !== 1 && !(args.length === 3 && ['--model','--crew'].includes(args[1]))) throw Error(help);
-    const crew = args[1] === '--crew' ? readCrew(args[2]) : args.length === 1 ? standingCrew() : undefined;
+    const chosen = args[1] === '--crew' ? readCrew(args[2]) : undefined;
+    // Without a crew no step searches, so --model never needs the file.
+    const standing = args[1] === '--model' ? undefined : standingRules();
+    const crew = chosen ?? announced(standing?.crew);
     const model = crew ? undefined : args[2] ?? 'auto';
     let designer;
     const source = await designTeam(args[0],model,{crew,onEngine:e=>{designer=e;},
       onSwitch:row=>{designer={...designer,switched:row.message}; console.error(row.message);}});
-    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity});
+    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity},placed(standing?.places));
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
     const source = read(args.shift());
@@ -295,18 +307,23 @@ async function main([command, directory, ...args]) {
     if (!team && !args.length) throw Error(help);
     const request = team ? {source} : {source,data:json(args.shift())};
     if (args.length && !(args.length === 2 && ['--model','--replay',...(team ? ['--crew'] : [])].includes(args[0]))) throw Error(help);
+    let standing;
     if (args[0] === '--model') request.model = args[1];
-    else if (args[0] === '--crew') request.crew = readCrew(args[1]);
+    else if (args[0] === '--crew') {
+      request.crew = readCrew(args[1]);
+      standing = standingRules();
+    }
     else if (args[0] === '--replay') request.replay = json(args[1]);
     else if (team) {
-      const crew = standingCrew();
+      standing = standingRules();
+      const crew = announced(standing.crew);
       if (crew) request.crew = crew;
       else request.model = 'auto';
     }
-    await draft(directory, {...request,...identity});
+    await draft(directory, {...request,...identity}, placed(standing?.places));
   } else if (command === 'rewrite') {
     if (args.length !== 1 || !args[0]) throw Error(help);
-    const { created, reason, redo, carried } = await rewrite(directory, args[0]);
+    const { created, reason, redo, carried } = await rewrite(directory, args[0], placed(standingRules().places));
     if (!created) {
       process.exitCode = 3;
       return console.log(JSON.stringify({ created, reason },null,2));

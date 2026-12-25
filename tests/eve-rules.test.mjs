@@ -21,7 +21,7 @@ function folder(run) {
 void test('見本のファイルは、決まりのファイルが無い時と同じ決まりになる', () => {
   assert.deepEqual(readEveRules(sample), EVE_RULES_DEFAULT);
   assert.deepEqual(EVE_RULES_DEFAULT, { crew:null, outside:{ codex:{ ask:'each' }, codexCharsPerDay:null },
-    stops:Object.fromEntries(HANDOFF_CAUSES.map(cause => [cause, 'continue'])) });
+    stops:Object.fromEntries(HANDOFF_CAUSES.map(cause => [cause, 'continue'])), places:null });
   assert.deepEqual(readEveRules(''), EVE_RULES_DEFAULT);
   // 見本の役割表は、頭の「> 」を消せばそのまま読める。
   const opened = readEveRules(sample.replace('> ## 役割表', '## 役割表').replace(/^> (- [^\n]+: qwen\S*)$/gmu, '$1'));
@@ -97,6 +97,26 @@ void test('断られた時は、止めて本人に出す決まりだけを書け
       '2 行目: 断られた工程は、別のモデルへ回せません。書けるのは「- 断られた時: 止めて本人に出す」だけです。');
 });
 
+void test('調べ物で読む場所は、表の4つから選び、書いていない場所は既定のままになる', () => {
+  const read = (...lines) => readEveRules(['## 調べ物で読む場所', ...lines.map(line => '- ' + line)].join('\n')).places;
+  const [ja, en, books, words] = ['日本語版ウィキペディア', '英語版ウィキペディア', '日本語版ウィキブックス', '日本語版ウィクショナリー'];
+  assert.deepEqual(read(words + ': 読む', books + '：読む', en + ': 読む', ja + ': 読む'),
+    ['ja.wikipedia.org', 'en.wikipedia.org', 'ja.wikibooks.org', 'ja.wiktionary.org']);
+  assert.deepEqual(read(ja + ': 読む', en + ': 読む', books + ': 読まない', words + ': 読まない'), ['ja.wikipedia.org', 'en.wikipedia.org']);
+  assert.deepEqual(read(books + ': 読む'), ['ja.wikipedia.org', 'ja.wikibooks.org']);
+  assert.deepEqual(read(en + ': 読む', ja + ': 読まない'), ['en.wikipedia.org']);
+  assert.deepEqual(read(), ['ja.wikipedia.org']);
+  assert.ok(Object.isFrozen(read(en + ': 読む')));
+  assert.equal(readEveRules('## 止まった時\n- 返事が無い時: 止める').places, null);
+  const head = '## 調べ物で読む場所\n- ';
+  for (const name of ['フランス語版ウィキペディア', 'en.wikipedia.org', 'https', 'constructor'])
+    fails(head + name + ': 読む', '2 行目: 読む場所は 日本語版ウィキペディア / 英語版ウィキペディア / 日本語版ウィキブックス / 日本語版ウィクショナリー から選んでください。');
+  for (const value of ['はい', '読みます', 'evil.example']) fails(head + en + ': ' + value, '2 行目: 値は「読む」か「読まない」です。');
+  fails(head + en + ': 読む\n- ' + en + ': 読まない', '3 行目: 同じ名前を 2 回書けません。');
+  for (const rest of ['', '\n- ' + [en, books, words].map(name => name + ': 読まない').join('\n- ')])
+    fails(head + ja + ': 読まない' + rest, '「## 調べ物で読む場所」で、読む場所が 1 つもありません。');
+});
+
 void test('読めない行は行の番号つきで断り、行の中身を誤りの文に出さない', () => {
   const plainLine = ' 行目を読めません。メモは行の頭に「>」を付けてください。';
   const shape = ' 行目: 「- 名前: 値」の形で書いてください。';
@@ -108,15 +128,16 @@ void test('読めない行は行の番号つきで断り、行の中身を誤り
     ['## 止まった時\n- 秘密の言葉', '2' + shape],
     ['## 止まった時\n- 秘密の言葉:', '2' + shape],
     ['## 止まった時\n- : 秘密の言葉', '2' + shape],
-    ['## 秘密の言葉', '1 行目: 節の名前は 役割表 / 外のモデル / 止まった時 / 断られた時 から選んでください。'],
+    ['## 秘密の言葉', '1 行目: 節の名前は 役割表 / 外のモデル / 止まった時 / 調べ物で読む場所 / 断られた時 から選んでください。'],
     ['## 役割表\n> 秘密の言葉\n## 役割表', '3 行目: 同じ節を 2 回書けません。'],
     ['## 役割表\n- コード: qwen\n- コード: 秘密の言葉', '3 行目: 同じ名前を 2 回書けません。'],
     ['## 役割表\n- コード: qwen\n- code: 秘密の言葉', '3 行目: 同じ名前を 2 回書けません。'],
     ['## 外のモデル\n- codex: 毎回確認する\n- Codex: 毎回確認する', '3 行目: 同じ名前を 2 回書けません。'],
-    ...['役割表', '外のモデル', '止まった時', '断られた時'].map(name => ['## ' + name + '\n- 秘密の言葉: 秘密の言葉', null]),
+    ...['役割表', '外のモデル', '止まった時', '調べ物で読む場所', '断られた時'].map(name => ['## ' + name + '\n- 秘密の言葉: 秘密の言葉', null]),
     ['## 役割表\n- コード: 秘密の言葉', null],
     ['## 外のモデル\n- codex: 秘密の言葉', null],
     ['## 止まった時\n- 返事が無い時: 秘密の言葉', null],
+    ['## 調べ物で読む場所\n- 英語版ウィキペディア: 秘密の言葉', null],
   ];
   for (const [text, message] of cases) assert.throws(() => readEveRules(text), error => {
     assert.ok(!error.message.includes('秘密'), text);
@@ -140,7 +161,7 @@ void test('メモ・題・空の行・改行の違いを読み、同じ文から
     fails(bad, '決まりのファイルを読めません。大きさと文字を確かめてください。');
 });
 
-void test('読み取った決まりを、9行の言葉で出す', () => {
+void test('読み取った決まりを、10行の言葉で出す', () => {
   assert.deepEqual(describeEveRules(EVE_RULES_DEFAULT), [
     '役割表: 書いていません（端末の中の自動の選び方を使います）',
     'Codex へ渡す時: 毎回、Mac の窓で確認します',
@@ -150,12 +171,13 @@ void test('読み取った決まりを、9行の言葉で出す', () => {
     'ログインを確かめられない時: 端末のモデルで続けます',
     '本人の確認が無い時: 端末のモデルで続けます',
     '送る上限に届いた時: 端末のモデルで続けます',
+    '調べ物で読む場所: 日本語版ウィキペディア',
     '断られた時: 止めて本人に出します（変えられません）',
   ]);
   assert.deepEqual(describeEveRules(readEveRules(['## 役割表', '- コード: codex', '- 雑用: qwen2.5:1.5b',
     '## 外のモデル', '- codex: 確認なしで渡す（1日20回まで）', '- codex に送る量: 1日200000字まで', '## 止まった時', '- 返事が無い時: 止める',
     '- ネットにつながっていない時: 止める', '- ログインを確かめられない時: 止める', '- 本人の確認が無い時: 止める', '- 送る上限に届いた時: 止める',
-    '## 断られた時', '- 断られた時: 止めて本人に出す'].join('\n'))), [
+    '## 調べ物で読む場所', '- 英語版ウィキペディア: 読む', '## 断られた時', '- 断られた時: 止めて本人に出す'].join('\n'))), [
     '役割表: 設計 qwen・コード codex・文章 qwen・調べ物 qwen・雑用 qwen2.5:1.5b',
     'Codex へ渡す時: 確認なしで渡します（1 日 20 回まで）',
     'Codex へ送る量: 1 日 200000 字まで（届いた後は、確認なしでは送りません）',
@@ -164,6 +186,7 @@ void test('読み取った決まりを、9行の言葉で出す', () => {
     'ログインを確かめられない時: 止めます',
     '本人の確認が無い時: 止めます',
     '送る上限に届いた時: 止めます',
+    '調べ物で読む場所: 日本語版ウィキペディア・英語版ウィキペディア',
     '断られた時: 止めて本人に出します（変えられません）',
   ]);
 });

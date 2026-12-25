@@ -6,6 +6,7 @@ import { read, json } from './eve-language-files.mjs';
 import { localCompletion, localJson, selectedModel, selectEngine } from './eve-language-local.mjs';
 import { engineMatches, liveCrewChat, lookUp, SEARCH_HOST, seatEngine } from './eve-crew.mjs';
 import { checkCrew, crewEngine } from '../lib/eve-crew.ts';
+import { usualSearchHosts, validSearchHosts } from '../lib/eve-search-places.ts';
 import { OPERATION_WORK } from '../lib/eve-operation-model.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import { readGoalCycle, readCycleJson, writeCycleJson } from './amc-goal-cycle.mjs';
@@ -44,7 +45,12 @@ export async function pinTeam(request,options) {
     if (child.scheme !== 'think' || request.replay !== undefined) {
       engines.push({operation,model:null,reason:child.scheme !== 'think' ? '組込み処理' : '模擬回答'});
     } else if (carried(request,child)) engines.push({operation,model:null,reason:'前の計画の成果を引き継ぐ'});
-    else if (request.crew) engines.push({operation,...await seatEngine(request.crew,crewWork(child),options)});
+    else if (request.crew) {
+      const engine = {operation,...await seatEngine(request.crew,crewWork(child),options)};
+      // Only a choice other than the usual place is written down. The owner sees it before approving.
+      const places = engine.work === 'search' && options?.places;
+      engines.push(places && !usualSearchHosts(places) ? {...engine,places:[...places]} : engine);
+    }
     else engines.push(await selectEngine(operation,request.model,options));
   }
   return { ...request, engines };
@@ -83,7 +89,10 @@ export function teamContract(request) {
   if (request.engines?.length !== p.children.length || p.children.some((c,i) => {
     const engine = request.engines[i];
     if (engine?.operation !== workload(c)) return true;
-    if (c.scheme !== 'think' || replay !== undefined || carried(request,c)) return engine.model !== null;
+    const placed = Object.hasOwn(engine,'places');
+    if (placed && !(engine.work === 'search' && validSearchHosts(engine.places) && !usualSearchHosts(engine.places))) return true;
+    if (c.scheme !== 'think' || replay !== undefined || carried(request,c)) return placed || engine.model !== null;
+    if (placed && !crew) return true;
     if (crew) return !engineMatches(crew,crewWork(c),engine);
     return (model === 'auto' ? engine.model === 'huihui' : engine.model !== model) ||
       engine.digest !== selectedModel(engine.model).digest;
@@ -95,7 +104,7 @@ export function teamContract(request) {
     scope:(carried(request,c) ? '前の計画の成果を引き継ぐ。' : (crewEngine(request.engines[i].seat)?.external
       ? '文章作成。依頼と前の担当の成果を ' + request.engines[i].model + ' に送る。' : '端末内の文章作成。') +
       (request.engines[i].fallback ? '返事が無い時は、端末内の ' + request.engines[i].fallback.model + ' で続ける。' : '') +
-      (request.engines[i].work === 'search' ? '検索の言葉を ' + SEARCH_HOST + ' に送る。' : '')) +
+      (request.engines[i].work === 'search' ? '検索の言葉を ' + (request.engines[i].places ?? [SEARCH_HOST]).join('・') + ' に送る。' : '')) +
       c.name + ' は最大' + c.tries + '回。外部操作なし。',
     steps:[c.goal], durationMinutes:null,
     deliverables:[{path:filename(i),description:c.expect}],
@@ -252,7 +261,7 @@ async function generate(engine, child, inputs, feedback, signal, chat, look, onS
     search:'「調べた資料」に書いてある事実だけを、短い箇条書きにまとめる。資料にない事は「資料にない」と書く。',
   }[engine.work] ?? '4500文字以内で書く。同じ文を繰り返さない。');
   const complete = crewed || await localCompletion(model,{signal});
-  const pages = engine.work === 'search' ? await look(crewed,child,inputs,signal) : [];
+  const pages = engine.work === 'search' ? await look(crewed,child,inputs,signal,undefined,engine.places) : [];
   // Small models copy a JSON envelope back. Give the crew plain text, with the task last.
   if (crewed) messages[1].content = [
     ...Object.entries(inputs).map(([name,value]) => '【' + (name === '依頼' ? '全体の依頼' : '前の担当の成果 ' + name) + '】\n' + value),

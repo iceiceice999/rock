@@ -192,3 +192,18 @@ void test('引き継いだ成果が検査に通らない時は、モデルを呼
   assert.notEqual(result.agents[0].status, 'done');
   assert.equal(result.output, undefined);
 }));
+
+void test('書き直しの読む場所は、前の計画ではなく、その時の決まりの場所になる', () => folder(async dir => {
+  // 調べ物の担当を Codex にして、書き直す側に入れる。
+  const searching = readCrew('qwen+search=codex'), directory = join(dir, 'before');
+  await draft(directory, { source, crew:searching }, { ...options, places:['ja.wikipedia.org','en.wikipedia.org'] });
+  assert.match(readGoalCycle(directory).plan.tasks[0].scope, /検索の言葉を ja\.wikipedia\.org・en\.wikipedia\.org に送る。/u);
+  assert.equal((await run(directory, fakes('一回目', silent))).phase, 'awaiting_owner_acceptance');
+  for (const [name, places, hosts] of [['usual', undefined, 'ja.wikipedia.org'],
+    ['books', ['ja.wikipedia.org','ja.wikibooks.org'], 'ja.wikipedia.org・ja.wikibooks.org']]) {
+    const next = join(dir, name);
+    assert.equal((await rewrite(directory, next, { ...options, ready, ...(places ? { places } : {}) })).created, true);
+    assert.ok(readGoalCycle(next).plan.tasks[0].scope.includes('検索の言葉を ' + hosts + ' に送る。'));
+    assert.deepEqual(JSON.parse(readFileSync(join(next, 'request.json'), 'utf8')).engines[0].places, places);
+  }
+}));

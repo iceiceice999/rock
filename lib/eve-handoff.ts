@@ -123,7 +123,7 @@ export async function handoffStep<T>({ stepId, first, next, signal, timeoutMs, b
   }
   if (continueOn?.(cause) === false) throw Object.assign(Error(handoffHeldMessage(first.engine, cause)), { held: cause });
   const second = await untilAborted(Promise.resolve(next()), signal);
-  if (!second) throw Error('続けるモデルがありません。');
+  if (!second) throw Object.assign(Error('続けるモデルがありません。'), { stalled: cause });
   const switched = { stepId, from: first.engine, to: second.engine, cause, message: handoffMessage(first.engine, second.engine, cause) };
   onSwitch?.(switched);
   const reply = await untilAborted(Promise.resolve().then(() => second.run(signal)), signal);

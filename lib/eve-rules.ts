@@ -2,6 +2,7 @@
 // 1 行でも読めなければ、全体を使わない。誤りの文には行の番号だけを入れ、行の中身は入れない。
 import { checkCrew, CREW_WORK, crewEngine, type Crew, type CrewWork } from './eve-crew.ts';
 import type { HandoffCause } from './eve-handoff.ts';
+import { DEFAULT_SEARCH_HOSTS, SEARCH_PLACES, type SearchHost } from './eve-search-places.ts';
 
 export const EVE_RULES_NAME = 'EVE.md';
 export const EVE_RULES_MAX_CHARS = 65536;
@@ -11,23 +12,26 @@ export type EveRules = {
   crew: Crew | null; // 役割表の節が無ければ null
   outside: { codex: OutsideRule; codexCharsPerDay: number | null }; // null は「上限を決めていない」
   stops: Record<HandoffCause, StopChoice>;
+  places: SearchHost[] | null; // 調べ物で読む場所の節が無ければ null（既定の場所）
 };
 
-function sealed({ crew, outside, stops }: EveRules): EveRules {
+function sealed({ crew, outside, stops, places }: EveRules): EveRules {
   if (crew) Object.freeze(crew.seats);
   Object.freeze(outside.codex);
-  return Object.freeze({ crew: crew && Object.freeze(crew), outside: Object.freeze(outside), stops: Object.freeze(stops) });
+  if (places) Object.freeze(places);
+  return Object.freeze({ crew: crew && Object.freeze(crew), outside: Object.freeze(outside), stops: Object.freeze(stops), places });
 }
 const plain = (): EveRules => ({
   crew: null,
   outside: { codex: { ask: 'each' }, codexCharsPerDay: null },
   stops: { timeout: 'continue', empty: 'continue', unreachable: 'continue', offline: 'continue', 'signed-out': 'continue',
     unanswered: 'continue', 'over-budget': 'continue', resting: 'continue' },
+  places: null,
 });
 /** 決まりのファイルが無い時の決まり。 */
 export const EVE_RULES_DEFAULT: EveRules = sealed(plain());
 
-const SECTIONS = ['役割表', '外のモデル', '止まった時', '断られた時'] as const;
+const SECTIONS = ['役割表', '外のモデル', '止まった時', '調べ物で読む場所', '断られた時'] as const;
 type Section = (typeof SECTIONS)[number];
 const WORK_NAMES = new Map<string, CrewWork>([
   ['設計', 'design'], ['コード', 'code'], ['文章', 'write'], ['調べ物', 'search'], ['雑用', 'chores'],
@@ -41,6 +45,8 @@ const STOP_NAMES = new Map<string, readonly HandoffCause[]>([
   ['送る上限に届いた時', ['over-budget']],
 ]);
 const STOP_VALUES = new Map<string, StopChoice>([['端末のモデルで続ける', 'continue'], ['止める', 'stop']]);
+
+const PLACE_NAMES = new Map<string, SearchHost>(SEARCH_PLACES.map(place => [place.name, place.host]));
 
 function readOutside(value: string): OutsideRule | null {
   const text = value.replace(/\s/gu, '');
@@ -60,6 +66,7 @@ export function readEveRules(text: string): EveRules {
   const seats = Object.fromEntries(CREW_WORK.map(work => [work, 'qwen'])) as Crew['seats'];
   const sections = new Set<Section>();
   const names = new Set<string>();
+  const places = new Set<SearchHost>(DEFAULT_SEARCH_HOSTS);
   let section: Section | undefined;
 
   for (const [index, raw] of text.split(/\r?\n/u).entries()) {
@@ -116,16 +123,27 @@ export function readEveRules(text: string): EveRules {
       const choice = STOP_VALUES.get(value);
       if (!choice) throw fail(': 値は「端末のモデルで続ける」か「止める」です。');
       for (const cause of causes) rules.stops[cause] = choice;
+    } else if (section === '調べ物で読む場所') {
+      const host = PLACE_NAMES.get(name);
+      if (!host) throw fail(': 読む場所は ' + [...PLACE_NAMES.keys()].join(' / ') + ' から選んでください。');
+      if (value === '読む') places.add(host);
+      else if (value === '読まない') places.delete(host);
+      else throw fail(': 値は「読む」か「読まない」です。');
     } else if (name !== '断られた時' || value !== '止めて本人に出す')
       throw fail(': 断られた工程は、別のモデルへ回せません。書けるのは「- 断られた時: 止めて本人に出す」だけです。');
   }
   if (sections.has('役割表')) rules.crew = checkCrew({ name: EVE_RULES_NAME, seats });
+  if (sections.has('調べ物で読む場所')) {
+    if (!places.size) throw Error('「## 調べ物で読む場所」で、読む場所が 1 つもありません。');
+    rules.places = [...PLACE_NAMES.values()].filter(host => places.has(host));
+  }
   return sealed(rules);
 }
 
 /** 読み取った決まりを、本人が確かめる文にする。 */
-export function describeEveRules({ crew, outside, stops }: EveRules): string[] {
+export function describeEveRules({ crew, outside, stops, places }: EveRules): string[] {
   const { codex, codexCharsPerDay } = outside;
+  const hosts = places ?? DEFAULT_SEARCH_HOSTS;
   return [
     '役割表: ' + (crew
       ? '設計 ' + crew.seats.design + '・コード ' + crew.seats.code + '・文章 ' + crew.seats.write +
@@ -137,6 +155,7 @@ export function describeEveRules({ crew, outside, stops }: EveRules): string[] {
       ? '上限を決めていません' : '1 日 ' + codexCharsPerDay + ' 字まで（届いた後は、確認なしでは送りません）'),
     ...[...STOP_NAMES].map(([name, [cause]]) =>
       name + ': ' + (stops[cause] === 'stop' ? '止めます' : '端末のモデルで続けます')),
+    '調べ物で読む場所: ' + SEARCH_PLACES.filter(place => hosts.includes(place.host)).map(place => place.name).join('・'),
     '断られた時: 止めて本人に出します（変えられません）',
   ];
 }

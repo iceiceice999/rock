@@ -3,6 +3,7 @@
 import { CREW_WORK, CREW_WORK_LABEL, crewEngine } from '../lib/eve-crew.ts';
 import { WORK_OPERATION } from '../lib/eve-operation-model.ts';
 import { EVE_HANDOFF_TIMEOUTS, handoffChars, handoffStep, handoffTimeoutMs, SILENT_CAUSES } from '../lib/eve-handoff.ts';
+import { DEFAULT_SEARCH_HOSTS, SEARCH_PLACES, usualSearchHosts, validSearchHosts } from '../lib/eve-search-places.ts';
 import { parseEveJson } from '../lib/eve-language-run.ts';
 import { cliDraft, commandWithin, inventory, outsideReady, REFUSAL } from './eve-operation.mjs';
 import { loadEveRules, rulesWarning, sendLedger } from './eve-rules.mjs';
@@ -120,7 +121,8 @@ export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT)
         // The rest of this step stays on the model that answered.
         onSwitch:row => { active = local; onSwitch?.(row); },
       }).catch(error => {
-        if (error?.held) onHeld?.(error.held);
+        const cause = error?.held ?? error?.stalled;
+        if (cause) onHeld?.(cause);
         throw error;
       });
       reply = result.switched ? result.reply : parseEveJson(result.reply);
@@ -144,7 +146,7 @@ export function outsideRest(now = Date.now) {
 const liveRest = outsideRest();
 
 // The real run: check before sending, and follow the owner's rules when Codex cannot be used.
-const warned = new Set();
+export const warned = new Set();
 export function liveCrewChat(engine, { load = loadEveRules, warn = console.error, ledger = sendLedger, rest = liveRest,
   ready = outsideReady, ...options } = {}) {
   if (engine.provider !== 'codex') return crewChat(engine, options);
@@ -172,22 +174,34 @@ export function liveCrewChat(engine, { load = loadEveRules, warn = console.error
   });
 }
 
-// The model only proposes words. The program reads one fixed, public site and keeps the page URLs.
+// The model only proposes words. The program reads fixed, public sites from one table and keeps the page URLs.
 export const SEARCH_HOST = 'ja.wikipedia.org';
-export async function lookUp(ask, child, inputs, signal, transport = fetch) {
+const same = text => text.normalize('NFKC').toLowerCase();
+const terms = (list, max) => Array.isArray(list) ? list.filter(q => typeof q === 'string' && q.trim() && q.length <= max)
+  .map(q => q.trim()).slice(0, 3) : [];
+const wordList = maxLength => ({ type:'array', minItems:1, maxItems:3, items:{ type:'string', minLength:1, maxLength } });
+
+export async function lookUp(ask, child, inputs, signal, transport = fetch, hosts = DEFAULT_SEARCH_HOSTS,
+  pause = ms => new Promise(done => setTimeout(done, ms))) {
+  if (!validSearchHosts(hosts)) throw Error('計画の工程とモデルの版が一致しません。');
+  const places = SEARCH_PLACES.filter(place => hosts.includes(place.host));
+  const usual = usualSearchHosts(hosts), abroad = places.some(place => place.lang === 'en');
   const words = await ask([
-    { role:'system', content:'目的に答えるために百科事典で引く見出し語を、大事な順に1〜3個、queriesに返す。各語は、百科事典の見出しになる短い名詞1つ。文や「仕組み」「方法」を入れない。作る物の名前より、調べる題材を選ぶ。個人の名前、連絡先、番号は入れない。' },
+    { role:'system', content:'目的に答えるために百科事典で引く見出し語を、大事な順に1〜3個、queriesに返す。各語は、百科事典の見出しになる短い名詞1つ。文や「仕組み」「方法」を入れない。作る物の名前より、調べる題材を選ぶ。個人の名前、連絡先、番号は入れない。' +
+      (abroad ? 'englishには、同じ題材を英語の百科事典で引く見出し語を、大事な順に1〜3個入れる。各語は英語の短い名詞句1つ。' : '') },
     { role:'user', content:'{"目的":"QRコードの仕組みと、扱える文字の種類を調べる"}' },
-    { role:'assistant', content:'{"queries":["QRコード","文字コード"]}' },
+    { role:'assistant', content:'{"queries":["QRコード","文字コード"]' + (abroad ? ',"english":["QR code","Character encoding"]' : '') + '}' },
     { role:'user', content:JSON.stringify({ 目的:child.goal, 依頼:inputs.依頼 ?? '' }) },
-  ], { type:'object', required:['queries'], additionalProperties:false,
-    properties:{ queries:{ type:'array', minItems:1, maxItems:3, items:{ type:'string', minLength:1, maxLength:40 } } } });
-  const same = text => text.normalize('NFKC').toLowerCase();
-  const queries = Array.isArray(words?.queries) ? words.queries.filter(q => typeof q === 'string' && q.trim() && q.length <= 40)
-    .map(q => q.trim()).slice(0, 3) : [];
-  const pages = new Map();
-  async function read(params) {
-    const url = new URL('https://' + SEARCH_HOST + '/w/api.php');
+  ], { type:'object', required:['queries', ...(abroad ? ['english'] : [])], additionalProperties:false,
+    properties:{ queries:wordList(40), ...(abroad ? { english:wordList(60) } : {}) } });
+  const queries = { ja:terms(words?.queries, 40), en:terms(words?.english, 60) };
+  let started = false;
+  async function read(host, params) {
+    // One request at a time, with a short gap, as the operator asks.
+    if (started) await pause(100);
+    signal.throwIfAborted();
+    started = true;
+    const url = new URL('https://' + host + '/w/api.php');
     url.search = new URLSearchParams({ action:'query', format:'json', formatversion:'2', prop:'extracts|info', inprop:'url',
       explaintext:'1', ...params }).toString();
     const response = await transport(url, { signal:AbortSignal.any([signal, AbortSignal.timeout(20000)]), redirect:'error',
@@ -195,20 +209,40 @@ export async function lookUp(ask, child, inputs, signal, transport = fetch) {
     if (!response.ok) throw Error('検索先の応答なし');
     // Very short entries are lists of other pages, not material.
     return ((await response.json()).query?.pages ?? []).filter(page => typeof page.extract === 'string' &&
-      page.extract.trim().length >= 40 && page.fullurl?.startsWith('https://' + SEARCH_HOST + '/'));
+      page.extract.trim().length >= 40 && page.fullurl?.startsWith('https://' + host + '/'));
   }
-  for (const query of queries) {
-    // The article of that name first. "抹茶の産地" then falls back to "抹茶".
-    let found = [];
-    for (const title of new Set([query, query.split('の')[0]])) {
-      if (title.length > 1) found = await read({ titles:title, redirects:'1', exlimit:'1' });
-      if (found.length) break;
+  async function collect({ host, lang }, pages) {
+    for (const query of queries[lang]) {
+      // The article of that name first. "抹茶の産地" then falls back to "抹茶".
+      let found = [];
+      for (const title of new Set([query, ...(lang === 'ja' ? [query.split('の')[0]] : [])])) {
+        if (title.length > 1) found = await read(host, { titles:title, redirects:'1', exlimit:'1' });
+        if (found.length) break;
+      }
+      // Full-text search also returns loose matches. Keep a page only when its title carries the word.
+      if (!found.length) found = (await read(host, { generator:'search', gsrsearch:query, gsrlimit:'3', exintro:'1', exlimit:'3' }))
+        .filter(page => same(page.title).includes(same(query)));
+      for (const page of found) pages.set(page.fullurl, { title:page.title, url:page.fullurl, text:page.extract.trim().slice(0, 3000) });
     }
-    // Full-text search also returns loose matches. Keep a page only when its title carries the word.
-    if (!found.length) found = (await read({ generator:'search', gsrsearch:query, gsrlimit:'3', exintro:'1', exlimit:'3' }))
-      .filter(page => same(page.title).includes(same(query)));
-    for (const page of found) pages.set(page.fullurl, { title:page.title, url:page.fullurl, text:page.extract.trim().slice(0, 3000) });
   }
-  if (!pages.size) throw Object.assign(Error('資料なし'), { nothingFound:true });
-  return [...pages.values()].slice(0, 3);
+  const shelves = [];
+  let answered = false, failed = false;
+  for (const place of places) {
+    const pages = new Map();
+    try {
+      await collect(place, pages);
+      if (queries[place.lang].length) answered = true;
+    } catch (error) {
+      if (usual) throw error;
+      signal.throwIfAborted();
+      // Skip only this place. What it gave before it stopped answering is still material.
+      failed = true;
+    }
+    shelves.push([...pages.values()]);
+  }
+  // One from each place in turn, so that the first place does not fill the list.
+  const picked = [0, 1, 2].flatMap(i => shelves.flatMap(pages => pages.slice(i, i + 1))).slice(0, 3);
+  if (picked.length) return picked;
+  if (failed && !answered) throw Error('検索先の応答なし');
+  throw Object.assign(Error('資料なし'), { nothingFound:true });
 }

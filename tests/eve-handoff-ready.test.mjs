@@ -11,7 +11,7 @@ import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
 import { operationRunner, OUTSIDE_HOSTS, outsideReady, reachable, signInState } from '../scripts/eve-operation.mjs';
 import { crewChat, liveCrewChat, OUTSIDE_REST_MS, outsideRest, seatEngine } from '../scripts/eve-crew.mjs';
 import { designTeam } from '../scripts/eve-team-design.mjs';
-import { draft, eveAdapters, standingCrew, status } from '../scripts/eve-amc.mjs';
+import { draft, eveAdapters, standingCrew, standingRules, status } from '../scripts/eve-amc.mjs';
 import { approveGoalCycle, readGoalCycle, runGoalCycle } from '../scripts/amc-goal-cycle.mjs';
 import { allowCodex, eveMacServer, liveSend, sendDesign } from '../scripts/eve-mac.mjs';
 
@@ -215,8 +215,8 @@ void test('送る前の確かめには送る文字の数が届き、止めた時
 });
 
 // 決まり・記録・時計・確かめ・Codex を、全部偽の物にする。
-async function liveCodex(rules, { allow = true, ready = () => null, reply = () => '{"回答":"Codexの案"}' } = {}) {
-  const engine = await seatEngine(readCrew('qwen+code=codex'), 'code', options);
+async function liveCodex(rules, { allow = true, ready = () => null, reply = () => '{"回答":"Codexの案"}', seat = {} } = {}) {
+  const engine = { ...await seatEngine(readCrew('qwen+code=codex'), 'code', options), ...seat };
   const calls = [], spent = [], told = [], clock = { now:0 }, codex = { reply };
   const rest = outsideRest(() => clock.now);
   const run = () => liveCrewChat(engine, { load:() => ({ rules:readEveRules(rules) }), rest, list, transport:transport(calls),
@@ -253,6 +253,20 @@ void test('決まりが「止める」なら、黙った時も、その後の10�
   await assert.rejects(run(), { message:WHY.resting + HELD, held:'resting' });
   assert.deepEqual(calls, ['codex']);
   assert.deepEqual(told, ['timeout','resting']);
+});
+
+void test('続けるモデルが無くて止まった時も、返事が無かった事を覚えて、次の工程を待たせない', async () => {
+  const none = '続けるモデルがありません。';
+  await assert.rejects(step(late, { next:() => null }).job, { message:none, stalled:'timeout' });
+  await assert.rejects(step(() => '案', { next:() => null, preflight:() => 'offline' }).job, { message:none, stalled:'offline' });
+  const { run, calls, told } = await liveCodex('', { reply:late, seat:{ fallback:null } });
+  await assert.rejects(run(), { message:none, stalled:'timeout' });
+  await assert.rejects(run(), { message:none, stalled:'resting' });
+  assert.deepEqual(calls, ['codex']);
+  assert.deepEqual(told, ['timeout','resting']);
+  // 送る前の理由で止まった時は、休まない。
+  const offline = await liveCodex('', { ready:() => 'offline', seat:{ fallback:null } });
+  for (const _ of [1, 2]) await assert.rejects(offline.run(), { message:none, stalled:'offline' });
 });
 
 void test('送る量の上限の内だけCodexへ送り、超える時は送らずに続けるか止める', async () => {
@@ -510,4 +524,19 @@ void test('決まりのファイルに役割表があれば、毎回指定しな
   assert.deepEqual(said, []);
   assert.equal(standingCrew(() => ({ rules:EVE_RULES_DEFAULT, error:'3 行目を読めません。' }), warn), undefined);
   assert.deepEqual(said, ['3 行目を読めません。 直すまで、既定の決まりで動きます。']);
+});
+
+void test('決まりのファイルを1回だけ読んで、役割表と読む場所を渡し、読めない時の警告も1回だけ出す', async () => {
+  const said = [];
+  let loads = 0;
+  const warn = line => said.push(line);
+  const rules = readEveRules('## 役割表\n- コード: codex\n## 調べ物で読む場所\n- 英語版ウィキペディア: 読む');
+  assert.deepEqual(standingRules(() => { loads++; return { rules }; }, warn), { crew:rules.crew, places:['ja.wikipedia.org','en.wikipedia.org'] });
+  assert.equal(loads, 1);
+  assert.deepEqual(said, []);
+  const broken = () => ({ rules:EVE_RULES_DEFAULT, error:'99 行目を読めません。' });
+  assert.deepEqual(standingRules(broken, warn), { crew:undefined, places:null });
+  // 同じ命令の中で、設計を Codex に渡しても、同じ警告は出さない。
+  liveCrewChat(await seatEngine(readCrew('qwen+code=codex'), 'code', options), { load:broken, warn, ledger:() => ({}) });
+  assert.deepEqual(said, ['99 行目を読めません。 直すまで、既定の決まりで動きます。']);
 });
