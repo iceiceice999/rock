@@ -189,7 +189,36 @@ export type AkiraSplitLine = {
   creatorOwnerId: string | null;
   takeBps: number;
   pspBearer: AkiraPspBearer;
+  /**
+   * 応援の上乗せの印（W-noah-fees-5）。base は、決済の実費の上乗せを選んだ応援の行。fee は、その上乗せの行。
+   * 印の無い行の分け方は、今までと同じ。印のある行の分け方は、下の akiraSurchargeParts。
+   */
+  surcharge?: 'base' | 'fee';
 };
+
+/**
+ * 応援の上乗せがある明細の、カードの分と決済の実費の置き直し（W-noah-fees-5。R-noah-fees-06）。
+ * 印のある行（base と fee）に当たった合計は変えない。その中での置き場所だけを変える。印の無い行の数は、1 円も変わらない。
+ * - カードの分は、先に上乗せの行（fee）へ置く。残りを、応援の行（base）へ額の割合で置く。
+ * - 決済の実費は、先に上乗せの行で受ける。上乗せで足りない分だけを、応援の行へ置く（受け取る側が持つ。R-noah-payments-03）。
+ * だから、実費が上乗せの中に収まる時、応援の行の作った人の受け取りは、応援の額と同じになる。
+ */
+function akiraSurchargeParts(lines: readonly AkiraSplitLine[], amounts: readonly number[], cardParts: number[], feeParts: number[]) {
+  const fee = lines.flatMap((line, i) => line.surcharge === 'fee' ? [i] : []);
+  if (!fee.length) return;
+  const base = lines.flatMap((line, i) => line.surcharge === 'base' ? [i] : []);
+  const sum = (parts: readonly number[], at: readonly number[]) => at.reduce((total, i) => total + parts[i], 0);
+  const cardMinor = sum(cardParts, fee) + sum(cardParts, base);
+  const feeMinor = sum(feeParts, fee) + sum(feeParts, base);
+  const cardOnFee = Math.min(cardMinor, sum(amounts, fee));
+  const cardFee = akiraAllocate(cardOnFee, fee.map(i => amounts[i]));
+  const cardBase = akiraAllocate(cardMinor - cardOnFee, base.map(i => amounts[i]));
+  const feeOnFee = Math.min(feeMinor, cardOnFee);
+  const feeFee = akiraAllocate(feeOnFee, cardFee);
+  const feeBase = akiraAllocate(feeMinor - feeOnFee, cardBase);
+  fee.forEach((i, k) => { cardParts[i] = cardFee[k]; feeParts[i] = feeFee[k]; });
+  base.forEach((i, k) => { cardParts[i] = cardBase[k]; feeParts[i] = feeBase[k]; });
+}
 
 export type AkiraSplitRow = {
   id: string;
@@ -216,6 +245,8 @@ export function akiraSplit({ lines, offsetMinor, collectMinor, feeMinor }: {
   // 呼び出し側で作成時刻・id 順に並べる。同率の余りはこの順を使う。
   const cardParts = akiraAllocate(collectMinor, amounts);
   const feeParts = akiraAllocate(feeMinor, cardParts);
+  // 応援の上乗せの行がある明細だけ（W-noah-fees-5）。無い明細では、何もしない。
+  akiraSurchargeParts(lines, amounts, cardParts, feeParts);
   const rows = lines.map((line, i): AkiraSplitRow => {
     const { id, amountMinor, creatorOwnerId, takeBps, pspBearer } = line;
     const takeMinor = creatorOwnerId === null ? amountMinor : floorBps(amountMinor, takeBps);
@@ -537,7 +568,7 @@ export function akiraPaidMoves({ realm, payer, rail, statementId, lines, split }
   });
 }
 
-export function akiraRefundMoves({ realm, payer, rail, line, row, creatorAccount: source }: {
+export function akiraRefundMoves({ realm, payer, rail, line, row, creatorAccount: source, companyBearsFee = false }: {
   realm: AkiraRealm;
   payer: string;
   rail: AkiraCollectionRail;
@@ -545,15 +576,20 @@ export function akiraRefundMoves({ realm, payer, rail, line, row, creatorAccount
   row: AkiraSplitRow;
   /** 作者の分を戻す元の口（入金の時の行き先。預かり口など。task 217 の手順 10）。無ければ、作者の口。 */
   creatorAccount?: string;
+  /**
+   * 応援の行と、その上乗せの行の返金（W-noah-fees-5）。真の時、作った人は、受け取った額だけを返す（受け取りがマイナスにならない）。
+   * 入金の時に引いた決済の実費の分は、会社が返す（返金にかかる決済の実費は、会社が持つ。R-noah-port-day-03）。既定は偽で、今までと同じ。
+   */
+  companyBearsFee?: boolean;
 }) {
   checkSplitRow(row, line.id);
   const payerAccount = akiraAccounts.person(payer);
   return buildMoves(realm, add => {
-    const creatorRefundMinor = row.creatorNetMinor + row.feeShareMinor;
+    const creatorRefundMinor = companyBearsFee ? row.creatorNetMinor : row.creatorNetMinor + row.feeShareMinor;
     if (creatorRefundMinor !== 0) {
       add('refund_sale', source ?? creatorAccount(line.creatorOwnerId), payerAccount, creatorRefundMinor, line.id);
     }
-    add('refund_take', akiraAccounts.company, payerAccount, row.takeMinor, line.id);
+    add('refund_take', akiraAccounts.company, payerAccount, companyBearsFee ? row.takeMinor + row.feeShareMinor : row.takeMinor, line.id);
     add('refund_out', payerAccount, akiraAccounts.psp(rail), row.cardPartMinor, line.id);
   });
 }

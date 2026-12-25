@@ -22,7 +22,7 @@ import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
-import { createNoahSupportStore, noahSupportView } from './noah-support-store.ts';
+import { createNoahSupportStore } from './noah-support-store.ts';
 import type { PoolConfig } from './noah-compute-pool-config.ts';
 import {
   AKIRA_LIMITS, akiraLineView, createNoahAkiraStore, type AkiraStoreDependencies,
@@ -135,6 +135,15 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (!collect) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
     return collect;
   };
+  /**
+   * 応援の返金の、行 1 つ分（W-noah-fees-5）。カードへ戻す分がある行は、今ある返金の道（決済の会社で返してから、帳簿に書く）を使う。
+   * 試験用の決済会社で集めた行と、残高だけで払った行は、帳簿だけ。もう返金した行は、何もしないで同じ答え。
+   */
+  async function refundSupportLine(lineId: string, actor: string) {
+    const plan = await store.refundPlan(lineId);
+    if (plan?.paid && plan.line.state === 'paid' && plan.paid.rail !== 'akira_test' && plan.paid.row.cardPartMinor > 0) return needCollect().refund(lineId, actor);
+    return store.refundLine(lineId, actor);
+  }
 
   async function read(url: URL, owner: string | null, reviewer: boolean) {
     const query = url.searchParams;
@@ -320,17 +329,19 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       const done = await title.act(owner, action as Parameters<typeof title.act>[1], input as { trade: unknown; factsDigest?: unknown; terms?: unknown }, reviewer);
       return json({ trade: await title.view(done.id, owner, reviewer) });
     }
-    if (typeof action === 'string' && action.startsWith('support.') && action !== 'support.settle') {
+    // support.refund は運営の操作（下の switch）。審査者でない人には、ほかの運営の操作と同じ 404。
+    if (typeof action === 'string' && action.startsWith('support.') && action !== 'support.settle' && action !== 'support.refund') {
       if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
       if (action === 'support.create') {
-        exactly(input, ['request', 'agentRef', 'amount']);
-        const created = await support.create(owner, { request: input.request, agentRef: input.agentRef, amount: input.amount });
-        return json({ support: noahSupportView(created.support), duplicate: created.duplicate, summary: await supportSummary(created.support.family_key, owner) });
+        // surcharge: 決済の実費を上乗せで払うか（W-noah-fees-5）。total: 画面が、押す前に見せた合計。古い画面（どちらも送らない）は、今までと同じ。
+        exactly(input, ['request', 'agentRef', 'amount'], ['surcharge', 'total']);
+        const created = await support.create(owner, { request: input.request, agentRef: input.agentRef, amount: input.amount, surcharge: input.surcharge, total: input.total });
+        return json({ support: await support.view(created.support), duplicate: created.duplicate, summary: await supportSummary(created.support.family_key, owner) });
       }
       if (action === 'support.cancel') {
         exactly(input, ['support']);
         const cancelled = await support.cancel(owner, { support: input.support });
-        return json({ support: noahSupportView(cancelled.support), duplicate: cancelled.duplicate, summary: await supportSummary(cancelled.support.family_key, owner) });
+        return json({ support: await support.view(cancelled.support), duplicate: cancelled.duplicate, summary: await supportSummary(cancelled.support.family_key, owner) });
       }
       if (action === 'support.summary') {
         exactly(input, ['agentRef']);
@@ -366,6 +377,14 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         exactly(input, []);
         if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
         return json(await support.settle());
+      case 'support.refund': {
+        // 運営の返金（W-noah-fees-5）。応援の行と、その上乗せの行を返す。寄港日を待たない。応援が閉じている時は、今までと同じ 404。
+        if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
+        exactly(input, ['support', 'reason']);
+        if (typeof input.reason !== 'string' || !input.reason.trim()) throw new NoahAgentError('理由を書いてください。');
+        const refunded = await support.refund({ support: input.support, actor: owner }, refundSupportLine);
+        return json({ support: await support.view(refunded.support), duplicate: refunded.duplicate, refundedMinor: refunded.refundedMinor, feeMinor: refunded.feeMinor });
+      }
       case 'close':
         exactly(input, ['month']);
         return json(await store.closeMonth(akiraMonth(input.month), { actor: owner }));

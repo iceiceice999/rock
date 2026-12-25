@@ -1,17 +1,21 @@
 /**
  * 応援の保存（作業票 284）。お金の行は、アキラ決済の明細の行（kind='purchase'、detail に support）。この file は、応援の記録（noah_supports）と、お礼のニューロンを持つ。
+ * - 上乗せ（W-noah-fees-5。R-noah-fees-06）: 応援する人が、決済の実費を上乗せで払う形を選べる。選んだ応援は、行の detail に surcharge と quote（押す前に見せた上乗せの額）を書き、
+ *   同じ batch で、見せた額の「上乗せの行」を 1 つ置く（見せた合計が、そのまま月の上限に数えられる）。寄港日の明細を作る時に、アキラ決済の側が、まとめて 1 回の計算に置き換える。
+ * - 返金（運営）: 応援の行と、その上乗せの行を返す。作った人は、受け取った額だけを返す。
  * - 行と応援の記録は、1 つの batch で書く（store.addLine の with）。月の上限の確かめも、同じ batch の中で行う（同時に 2 つ来ても、上限を超えない）。
  * - 請求が済んだ（行が paid）応援を charged にし、お礼のニューロンを計算枠の台帳に渡す（grant。出どころ pool。運営の口 pool:treasury から渡した印を counterparty に書く）。
  * - お礼は、1 人 1 日（日本の暦の日）NOAH_SUPPORT_THANKS_DAILY_CAP まで。超えた分は、次の日以降に残りを渡す。同じ日に 2 回呼んでも、1 回だけ（操作の ref が日ごとに 1 つ）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { akiraMonthOf } from './noah-akira.ts';
-import type { NoahAkiraStore } from './noah-akira-store.ts';
+import { akiraSupportFeeRole, type NoahAkiraStore } from './noah-akira-store.ts';
 import { createPointsLedger } from './noah-compute-points.ts';
 import { POOL_SYSTEM, jstDayKey, type PoolConfig } from './noah-compute-pool-config.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import {
-  NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, NOAH_SUPPORT_THANKS_REF, noahSupportThanksNeurons,
+  NOAH_SUPPORT_FEE_LABEL, NOAH_SUPPORT_FEE_REF, NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, NOAH_SUPPORT_THANKS_REF,
+  noahSupportFeeBps, noahSupportSurcharge, noahSupportThanksNeurons,
 } from './noah-support.ts';
 
 export type NoahSupportRow = {
@@ -28,6 +32,8 @@ const JST_MS = 9 * 3_600_000;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 /** 応援の行（アキラ決済の行の中の、応援の印）。 */
 const SUPPORT_LINE = "kind='purchase' AND json_extract(detail, '$.support')=1";
+/** 返金していない応援（s は noah_supports）。返金は、応援の行の状態で見分ける（表の state は変えない）。 */
+const NOT_REFUNDED = "NOT EXISTS (SELECT 1 FROM noah_akira_lines l WHERE l.id=s.line_id AND l.state='refunded')";
 const SETTLE_BATCH = 50;
 /** 1 回の settle で、続きの 50 件へ進む回数の上限（無限に回らない）。 */
 const SETTLE_PAGES = 4;
@@ -55,10 +61,14 @@ function jstDayStart(ms: number) {
   return Math.floor((ms + JST_MS) / DAY_MS) * DAY_MS - JST_MS;
 }
 
-export function noahSupportView(row: NoahSupportRow) {
+/** 上乗せの見え方。surcharge は、上乗せを選んだか。feeMinor は、今の上乗せの額（請求の前は見せた額、明細に入った後は割り当てた額）。 */
+export type NoahSupportFee = { surcharge: boolean; feeMinor: number; refunded: boolean };
+
+export function noahSupportView(row: NoahSupportRow, fee?: NoahSupportFee) {
   return {
     id: row.id, agentRef: row.family_key, amountMinor: row.amount_minor, state: row.state,
     thanksNeurons: row.thanks_neurons, thanksGiven: row.thanks_given, createdAt: row.created_at, settledAt: row.settled_at,
+    ...(fee ? { surcharge: fee.surcharge, feeMinor: fee.feeMinor, refunded: fee.refunded } : {}),
   };
 }
 
@@ -93,16 +103,63 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     }
   }
 
-  async function create(ownerId: string, input: { request: unknown; agentRef: unknown; amount: unknown }) {
+  /** 応援の行（明細の行）と、生きている上乗せの行から、上乗せの見え方を読む。1 人の応援だけを渡す（その人の行だけを読む）。 */
+  async function feesOf(ownerId: string, rows: readonly NoahSupportRow[]): Promise<Map<string, NoahSupportFee>> {
+    const result = new Map<string, NoahSupportFee>();
+    if (!rows.length) return result;
+    const ids = JSON.stringify(rows.map(row => row.line_id));
+    const lines = await all<{ id: string; kind: 'purchase'; state: string; amount_minor: number; detail: string }>(
+      `SELECT id, kind, state, amount_minor, detail FROM noah_akira_lines WHERE realm=? AND owner_id=? AND ${SUPPORT_LINE} AND state<>'void'
+        AND (id IN (SELECT value FROM json_each(?)) OR json_extract(detail, '$.supportFee') IN (SELECT value FROM json_each(?)))`,
+      realm, ownerId, ids, ids,
+    );
+    const feeByBase = new Map<string, number>();
+    for (const line of lines) {
+      if (akiraSupportFeeRole(line) !== 'fee') continue;
+      const base = String((JSON.parse(line.detail) as { supportFee: string }).supportFee);
+      feeByBase.set(base, (feeByBase.get(base) ?? 0) + line.amount_minor);
+    }
+    for (const row of rows) {
+      const line = lines.find(item => item.id === row.line_id);
+      result.set(row.id, {
+        surcharge: !!line && akiraSupportFeeRole(line) === 'base', feeMinor: feeByBase.get(row.line_id) ?? 0, refunded: line?.state === 'refunded',
+      });
+    }
+    return result;
+  }
+
+  /** 1 つの応援の見え方（上乗せつき）。 */
+  async function view(row: NoahSupportRow) {
+    return noahSupportView(row, (await feesOf(row.owner_id, [row])).get(row.id));
+  }
+
+  /**
+   * 応援する。surcharge が真の時は、決済の実費を上乗せで払う（W-noah-fees-5）。total は、画面が押す前に見せた合計（応援 + 上乗せ）。
+   * 今の率で計算した合計と違う時は、受けない（見せた額と違う額を、請求しない）。同じ番号の送り直しは、率が変わっていても、前の応援を返す。
+   */
+  async function create(ownerId: string, input: { request: unknown; agentRef: unknown; amount: unknown; surcharge?: unknown; total?: unknown }) {
     const id = requestIdOf(input.request);
     const agentRef = agentRefOf(input.agentRef);
     const amountMinor = amountOf(input.amount);
+    if (input.surcharge !== undefined && typeof input.surcharge !== 'boolean') throw new NoahAgentError('上乗せの選び方を確かめてください。', 400);
+    if (input.total !== undefined && (typeof input.total !== 'number' || !Number.isSafeInteger(input.total) || input.total < 1)) {
+      throw new NoahAgentError('合計の額を確かめてください。', 400);
+    }
+    const on = input.surcharge === true;
     const prior = await byId(id);
     if (prior) {
-      if (prior.owner_id !== ownerId || prior.family_key !== agentRef || prior.amount_minor !== amountMinor) {
+      const line = await store.lineByReference('purchase', `support:${id}`);
+      const priorOn = !!line && akiraSupportFeeRole(line) === 'base';
+      if (prior.owner_id !== ownerId || prior.family_key !== agentRef || prior.amount_minor !== amountMinor || priorOn !== on) {
         throw new NoahAgentError('同じ番号の応援が、違う内容であります。', 409);
       }
       return { support: prior, duplicate: true };
+    }
+    // 押す前に見せた額の確かめ。上乗せが 0 になる時（率が 0・実費を会社が持つ決まり）は、上乗せを選べない。
+    const quoteMinor = on ? noahSupportSurcharge(amountMinor, noahSupportFeeBps(store.rules)) : 0;
+    if (on && quoteMinor === 0) throw new NoahAgentError('今は、決済の実費の上乗せを選べません。画面を更新して、もう一度確かめてください。', 409);
+    if (on ? input.total !== amountMinor + quoteMinor : input.total !== undefined && input.total !== amountMinor) {
+      throw new NoahAgentError('合計の額が変わりました。画面を更新して、もう一度確かめてください。', 409);
     }
     const creator = await creatorOf(agentRef);
     if (!creator) throw new NoahAgentError('この Agent は、作った人がいないため、応援できません。', 403);
@@ -112,13 +169,32 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     const month = akiraMonthOf(now());
     const at = now();
     const thanks = noahSupportThanksNeurons(amountMinor);
+    const feeLineId = crypto.randomUUID();
+    const hasPartyMarks = on && (await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='noah_akira_party_marks'"))?.name === 'noah_akira_party_marks';
+    // 寄港日まで請求を待つ間は、まだ払っていない額と合わせて、月の上限まで（アキラ決済の行と同じ確かめ）。超える時は額を 0 にして、CHECK で batch ごと断る。
+    const feeAmount = store.rules.portDayOnly ? `CASE WHEN ?2 + (
+        SELECT COALESCE(SUM(amount_minor), 0) FROM noah_akira_lines WHERE realm=?7 AND owner_id=b.owner_id AND state IN ('open', 'billed') AND json_extract(detail, '$.contractDueAt') IS NULL
+      ) <= COALESCE((SELECT monthly_cap_minor FROM noah_akira_people WHERE realm=?7 AND owner_id=b.owner_id), 0) THEN ?2 ELSE 0 END` : '?2';
     let result: Awaited<ReturnType<NoahAkiraStore['addLine']>>;
     try {
       result = await store.addLine({
         ownerId, kind: 'purchase', amountMinor, reference: `support:${id}`, label: '応援', month,
-        creatorOwnerId: creator, agentRef, detail: { support: true },
+        creatorOwnerId: creator, agentRef, detail: on ? { support: true, surcharge: true, quote: quoteMinor } : { support: true },
       }, {
-        with: (lineId, line) => [stmt(
+        with: (lineId, line) => [...(on ? [stmt(
+          // 上乗せの行（押す前に見せた額）。作った人・Agent・仮の名義・率・実費の持ち方・月は、今入れた応援の行から写す。
+          `INSERT INTO noah_akira_lines (id, realm, owner_id, kind, amount_minor, reference, label, month, creator_owner_id, agent_ref,
+            title_trade_id, take_bps, psp_bearer, detail, state, created_at)
+            SELECT ?1, b.realm, b.owner_id, b.kind, ${feeAmount}, ?3, ?4, b.month, b.creator_owner_id, b.agent_ref,
+              b.title_trade_id, b.take_bps, b.psp_bearer, ?5, 'open', b.created_at
+            FROM noah_akira_lines b WHERE b.id=?6 AND b.realm=?7 AND b.state='open'`,
+          feeLineId, quoteMinor, `${NOAH_SUPPORT_FEE_REF}${lineId}:quote`, NOAH_SUPPORT_FEE_LABEL,
+          JSON.stringify({ support: true, supportFee: lineId }), lineId, realm,
+        ), ...(hasPartyMarks ? [stmt(
+          `INSERT OR IGNORE INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at)
+            SELECT realm, owner_id, ?, kind, mark, active, observed_at FROM noah_akira_party_marks WHERE realm=? AND line_id=? AND kind='payment'`,
+          feeLineId, realm, lineId,
+        )] : [])] : []), stmt(
           // 月の上限: この月の、使った分の行と応援の行（今入れた行も含む）の合計が、その人の月の上限まで。超えたら額を 0 にして CHECK で batch ごと断る。
           `INSERT INTO noah_supports (id, owner_id, family_key, creator_owner_id, amount_minor, line_id, state, thanks_neurons, thanks_given, created_at)
             SELECT ?1, ?2, ?3, ?4, CASE WHEN (
@@ -157,6 +233,13 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     const at = now();
     await db.batch([
       stmt("UPDATE noah_akira_lines SET state='void', closed_at=?, close_reason='support_cancelled' WHERE id=? AND realm=? AND state='open'", at, row.line_id, realm),
+      // 上乗せの行も、一緒に取り消す（応援の行が取り消せた時だけ）。
+      stmt(
+        `UPDATE noah_akira_lines SET state='void', closed_at=?, close_reason='support_cancelled'
+          WHERE realm=? AND owner_id=? AND state='open' AND kind='purchase' AND json_extract(detail, '$.supportFee')=?
+            AND EXISTS (SELECT 1 FROM noah_akira_lines b WHERE b.id=? AND b.state='void' AND b.close_reason='support_cancelled')`,
+        at, realm, ownerId, row.line_id, row.line_id,
+      ),
       stmt(
         `UPDATE noah_supports SET state='cancelled', settled_at=? WHERE id=? AND state='pending'
           AND EXISTS (SELECT 1 FROM noah_akira_lines WHERE id=? AND state='void' AND close_reason='support_cancelled')`,
@@ -247,28 +330,70 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
   /** その Agent の応援の合計・人数と、本人の合計（作業票 284 の 2.3）。合計の額は、使える範囲を広げる元になる（設計 6.2。門は作業票 285）。 */
   async function summary(agentRef: unknown, ownerId: string | null) {
     const ref = agentRefOf(agentRef);
+    // 返金した応援は、合計にも、本人の一覧にも入れない。
     const total = await one<{ total: number; people: number }>(
-      "SELECT COALESCE(SUM(amount_minor), 0) AS total, COUNT(DISTINCT owner_id) AS people FROM noah_supports WHERE family_key=? AND state IN ('pending', 'charged')",
+      `SELECT COALESCE(SUM(amount_minor), 0) AS total, COUNT(DISTINCT owner_id) AS people FROM noah_supports s WHERE family_key=? AND state IN ('pending', 'charged') AND ${NOT_REFUNDED}`,
       ref,
     );
     const mine = ownerId ? await all<NoahSupportRow>(
-      "SELECT * FROM noah_supports WHERE owner_id=? AND family_key=? AND state IN ('pending', 'charged') ORDER BY created_at DESC, id LIMIT 20",
+      `SELECT * FROM noah_supports s WHERE owner_id=? AND family_key=? AND state IN ('pending', 'charged') AND ${NOT_REFUNDED} ORDER BY created_at DESC, id LIMIT 20`,
       ownerId, ref,
     ) : [];
     const creator = await creatorOf(ref);
+    const fees = ownerId ? await feesOf(ownerId, mine) : new Map<string, NoahSupportFee>();
     return {
       agentRef: ref,
       totalMinor: Number(total?.total ?? 0),
       people: Number(total?.people ?? 0),
       mineMinor: mine.reduce((sum, row) => sum + row.amount_minor, 0),
-      mine: mine.map(noahSupportView),
+      mine: mine.map(row => noahSupportView(row, fees.get(row.id))),
       canSupport: !!ownerId && !!creator && creator !== ownerId,
       reason: !creator ? 'no_creator' : ownerId && creator === ownerId ? 'own_agent' : null,
       maxMinor: NOAH_SUPPORT_MAX_MINOR,
+      // 画面が、押す前に見せる額を計算する率（1 万分率）。0 の時は、上乗せを出さない。
+      feeBps: noahSupportFeeBps(store.rules),
     };
   }
 
-  return { ready, create, cancel, settle, summary, creatorOf };
+  /**
+   * 返金（運営。W-noah-fees-5）。応援の行と、その上乗せの行を返す。寄港日を待たない。同じ返金を 2 回送っても、1 回分。
+   * 行の返金そのものは、渡された口（refundLine。カードへ戻す所と、帳簿の取引）がする。途中で止まっても、もう一度呼べば、続きから進む。
+   * 請求の前の応援は、返金ではなく、取り消し。まだ渡していないお礼は、渡さない（渡した分は、そのまま）。
+   */
+  async function refund(input: { support: unknown; actor: string }, refundLine: (lineId: string, actor: string) => Promise<{ duplicate: boolean }>) {
+    const id = requestIdOf(input.support);
+    const row = await byId(id);
+    if (!row) throw new NoahAgentError('見つかりません。', 404);
+    const base = await one<{ id: string; state: string; statement_id: string | null; amount_minor: number }>(
+      'SELECT id, state, statement_id, amount_minor FROM noah_akira_lines WHERE id=? AND realm=?', row.line_id, realm,
+    );
+    if (!base || !base.statement_id || (base.state !== 'paid' && base.state !== 'refunded')) {
+      throw new NoahAgentError(row.state === 'cancelled' ? 'この応援は、取り消してあります。' : '請求が済んだ応援だけ、返金できます。請求の前は、取り消してください。', 409);
+    }
+    const fees = await all<{ id: string; state: string; amount_minor: number }>(
+      `SELECT id, state, amount_minor FROM noah_akira_lines WHERE realm=? AND statement_id=? AND kind='purchase'
+        AND json_extract(detail, '$.supportFee')=? AND state IN ('paid', 'refunded') ORDER BY id`,
+      realm, base.statement_id, base.id,
+    );
+    let duplicate = true;
+    for (const line of [base, ...fees]) {
+      const done = await refundLine(line.id, input.actor);
+      if (!done.duplicate) duplicate = false;
+    }
+    // 返金が全部済んだ後に、請求が済んだ印（まだ付いていなければ）を付け、まだ渡していないお礼を止める。何回呼んでも同じ。
+    const at = now();
+    await db.prepare(
+      `UPDATE noah_supports SET state='charged', settled_at=COALESCE(settled_at, ?), thanks_at=COALESCE(thanks_at, ?) WHERE id=? AND state IN ('pending', 'charged')`,
+    ).bind(at, at, id).run();
+    const after = await byId(id);
+    return {
+      support: after ?? row, duplicate,
+      refundedMinor: base.amount_minor + fees.reduce((sum, line) => sum + line.amount_minor, 0),
+      feeMinor: fees.reduce((sum, line) => sum + line.amount_minor, 0),
+    };
+  }
+
+  return { ready, create, cancel, refund, settle, summary, creatorOf, view };
 }
 
 export type NoahSupportStore = ReturnType<typeof createNoahSupportStore>;

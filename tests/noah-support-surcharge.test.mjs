@@ -1,0 +1,511 @@
+// 応援の上乗せ（W-noah-fees-5。R-noah-fees-06）。応援する人が、決済の実費を上乗せで払う。作った人は、応援の額を受け取る。会社の取り分は 0。
+// 押す前に見せた合計を月の上限に数える → 寄港日の明細 1 つに、上乗せを 1 回だけ計算する → 入金 → 返金、の順に確かめる。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { akiraFixture, REVIEWER } from './fixtures/noah/akira.mjs';
+import { AKIRA_CLOSED, AKIRA_DECIDED, akiraRulesForTest } from '../lib/noah-akira-config.ts';
+import { akiraPaidMoves, akiraSplit, akiraTestFee } from '../lib/noah-akira.ts';
+import { createNoahAkiraStore } from '../lib/noah-akira-store.ts';
+import {
+  NOAH_SUPPORT_MAX_MINOR, noahSupportFeeBps, noahSupportFeeEstimate, noahSupportQuote, noahSupportSurcharge,
+} from '../lib/noah-support.ts';
+
+const SUPPORT_SQL = readFileSync(new URL('../drizzle/0086_noah_supports.sql', import.meta.url), 'utf8');
+const AGENT = 'tool-agent-1';
+const CREATOR = 'creator-1';
+const FAN = 'fan-1';
+const DAY = 86_400_000;
+const BPS = noahSupportFeeBps(AKIRA_DECIDED);
+let requests = 0;
+const request = () => `20000000-0000-4000-8000-${String(++requests).padStart(12, '0')}`;
+/** 上乗せを入れた時に、画面が送る物（押す前に見せた合計）。 */
+const on = (amount) => ({ surcharge: true, total: amount + noahSupportSurcharge(amount, BPS) });
+
+function supportFixture(t, options = {}) {
+  const makers = options.makers ?? { [AGENT]: CREATOR };
+  const f = akiraFixture(t, {
+    agentFacts: { agent: async (ref) => ({ maker: makers[ref] ?? null, companyRun: false }) },
+    support: options.support === undefined ? { open: true, pool: null } : options.support,
+    ...(options.rules ? { rules: options.rules } : {}),
+  });
+  if (options.table !== false) f.sql.exec(SUPPORT_SQL.replaceAll('--> statement-breakpoint', ''));
+  const give = (who, amount, extra = {}, agentRef = AGENT, id = request()) => f.post(who, { action: 'support.create', request: id, agentRef, amount, ...extra });
+  const ready = async (who, capMinor = 3_000) => {
+    f.method(who);
+    assert.equal((await f.post(who, { action: 'settings', capMinor })).status, 200);
+  };
+  const lines = (where = '1=1') => f.sql.prepare(`SELECT * FROM noah_akira_lines WHERE ${where} ORDER BY created_at, id`).all();
+  const feeLines = (where = "state <> 'void'") => lines(`json_extract(detail, '$.supportFee') IS NOT NULL AND ${where}`);
+  const close = async () => {
+    f.advance(40 * DAY);
+    return f.operator({ action: 'close', month: '2026-12' });
+  };
+  const collect = async (outcome = 'succeeded') => {
+    const statement = f.sql.prepare("SELECT id FROM noah_akira_statements WHERE state IN ('open', 'past_due') AND cause <> 'instant'").get();
+    return f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test', outcome });
+  };
+  const moved = (kind, lineId) => f.sql.prepare(`SELECT COALESCE(SUM(amount_minor), 0) AS n FROM noah_akira_moves WHERE kind=? ${lineId ? 'AND line_id=?' : ''}`).get(...(lineId ? [kind, lineId] : [kind])).n;
+  const audit = async () => (await f.call(REVIEWER, 'GET', '?audit=1')).body.audit;
+  return { ...f, give, ready, lines, feeLines, close, collect, moved, audit };
+}
+
+/** 監査の J1〜J11 が、全部 0。 */
+async function assertAudit(f) {
+  const audit = await f.audit();
+  for (const key of ['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'J8', 'J9', 'J10', 'J11']) assert.equal(audit[key], 0, key);
+}
+
+void test('the surcharge formula is ceil(S ÷ (1 − rate)) − S in whole yen, and one sum never costs more than its parts', () => {
+  assert.equal(BPS, 360);
+  for (const [amount, fee] of [[0, 0], [1, 1], [26, 1], [27, 2], [100, 4], [500, 19], [1_000, 38], [NOAH_SUPPORT_MAX_MINOR, 3_735]]) {
+    assert.equal(noahSupportSurcharge(amount, BPS), fee, String(amount));
+  }
+  // 率が 0 の時は 0。率が高い時も、整数のまま。
+  assert.equal(noahSupportSurcharge(1_000, 0), 0);
+  assert.equal(noahSupportSurcharge(3, 9_999), 3 * 9_999);
+  assert.equal(noahSupportSurcharge(99_999_999, 1), 10_001);
+  for (const bad of [[-1, BPS], [1.5, BPS], [1, -1], [1, 10_000], [1, 0.5], [Number.NaN, BPS]]) assert.throws(() => noahSupportSurcharge(...bad), RangeError);
+  // 合計から実費の率を引いた残りは、額を下回らない。1 円少ない上乗せでは、下回る（一番小さい上乗せ）。
+  let seed = 7;
+  const random = (max) => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return seed % max; };
+  for (let round = 0; round < 400; round += 1) {
+    const bps = 1 + random(2_000);
+    const parts = Array.from({ length: 1 + random(12) }, () => 1 + random(round % 3 === 0 ? 3 : 5_000));
+    const sum = parts.reduce((a, b) => a + b, 0);
+    const fee = noahSupportSurcharge(sum, bps);
+    assert.ok(BigInt(sum + fee) * BigInt(10_000 - bps) >= BigInt(sum) * 10_000n);
+    assert.ok(BigInt(sum + fee - 1) * BigInt(10_000 - bps) < BigInt(sum) * 10_000n);
+    // まとめた上乗せは、1 件ごとの上乗せの足し算を超えない。
+    assert.ok(fee <= parts.reduce((a, b) => a + noahSupportSurcharge(b, bps), 0), `${String(bps)}:${parts.join(',')}`);
+  }
+  // 率の読み方: 今ある定数から。会社が実費を持つ決まり・率が読めない時は 0（上乗せを取らない）。
+  assert.equal(noahSupportFeeBps(AKIRA_CLOSED), 0);
+  assert.equal(noahSupportFeeBps({ testFeeBps: 0, pspBearerZeroTake: 'creator' }), 0);
+  assert.equal(noahSupportFeeBps({ testFeeBps: 10_000, pspBearerZeroTake: 'creator' }), 0);
+  // 押す前に見せる 3 つの額。入り: 応援 + 実費 = 合計、作った人は応援の額。切り: 合計は応援の額、作った人は実費の計算を引いた額。
+  assert.deepEqual(noahSupportQuote(500, BPS, true), { surcharge: true, amountMinor: 500, feeMinor: 19, totalMinor: 519, creatorMinor: 500 });
+  assert.deepEqual(noahSupportQuote(500, BPS, false), { surcharge: false, amountMinor: 500, feeMinor: 18, totalMinor: 500, creatorMinor: 482 });
+  assert.deepEqual(noahSupportQuote(500, 0, true), { surcharge: false, amountMinor: 500, feeMinor: 0, totalMinor: 500, creatorMinor: 500 });
+  assert.equal(noahSupportFeeEstimate(500, BPS), akiraTestFee(500, BPS));
+});
+
+void test('pressing with the surcharge writes the support line and one fee line of the shown amount, and bills nothing yet', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN);
+  const summary = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body;
+  assert.equal(summary.feeBps, BPS);
+  const created = await f.give(FAN, 500, on(500));
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  assert.deepEqual(
+    { state: created.body.support.state, surcharge: created.body.support.surcharge, fee: created.body.support.feeMinor, refunded: created.body.support.refunded },
+    { state: 'pending', surcharge: true, fee: 19, refunded: false },
+  );
+  const [base, fee] = f.lines();
+  assert.equal(f.lines().length, 2);
+  assert.deepEqual(JSON.parse(base.detail), { support: true, surcharge: true, quote: 19 });
+  assert.deepEqual(JSON.parse(fee.detail), { support: true, supportFee: base.id });
+  assert.deepEqual(
+    { kind: fee.kind, amount: fee.amount_minor, creator: fee.creator_owner_id, agent: fee.agent_ref, take: fee.take_bps, bearer: fee.psp_bearer, state: fee.state, month: fee.month, owner: fee.owner_id },
+    { kind: 'purchase', amount: 19, creator: CREATOR, agent: AGENT, take: 0, bearer: 'creator', state: 'open', month: base.month, owner: FAN },
+  );
+  // その場で請求しない。
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_statements').get().n, 0);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 0);
+  // 見せた合計（応援 + 上乗せ）が、まだ払っていない額に入る。
+  assert.equal((await f.call(FAN, 'GET')).body.me.unpaidMinor, 519);
+  const mine = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body.mine;
+  assert.deepEqual(mine.map(item => [item.amountMinor, item.surcharge, item.feeMinor]), [[500, true, 19]]);
+});
+
+void test('the shown total must match: a different total, a missing total and a bad choice write nothing', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN);
+  assert.equal((await f.give(FAN, 500, { surcharge: true, total: 518 })).status, 409);
+  assert.equal((await f.give(FAN, 500, { surcharge: true, total: 520 })).status, 409);
+  assert.equal((await f.give(FAN, 500, { surcharge: true })).status, 409);
+  assert.equal((await f.give(FAN, 500, { surcharge: 'yes', total: 519 })).status, 400);
+  assert.equal((await f.give(FAN, 500, { surcharge: true, total: 0 })).status, 400);
+  assert.equal((await f.give(FAN, 500, { surcharge: false, total: 519 })).status, 409);
+  assert.equal((await f.give(FAN, 500, { extra: 1 })).status, 400);
+  assert.equal(f.lines().length, 0);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, 0);
+  // 切った時と、何も送らない古い画面は、今までと同じ 1 行（上乗せの行は無い）。
+  assert.equal((await f.give(FAN, 500, { surcharge: false, total: 500 })).status, 200);
+  const old = await f.give(FAN, 300);
+  assert.equal(old.status, 200);
+  assert.deepEqual([old.body.support.surcharge, old.body.support.feeMinor], [false, 0]);
+  assert.deepEqual(f.lines().map(line => line.detail), ['{"support":true}', '{"support":true}']);
+});
+
+void test('the monthly cap counts the shown total: exactly the cap passes, 1 yen over is refused and writes nothing', async (t) => {
+  for (const [capMinor, status] of [[519, 200], [518, 409], [500, 409]]) {
+    const f = supportFixture(t);
+    await f.ready(FAN, capMinor);
+    const result = await f.give(FAN, 500, on(500));
+    assert.equal(result.status, status, String(capMinor));
+    assert.equal(f.lines().length, status === 200 ? 2 : 0, String(capMinor));
+    assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, status === 200 ? 1 : 0);
+    // 上限ちょうどまで使った後は、1 円も足せない。
+    if (status === 200) assert.equal((await f.give(FAN, 1, on(1))).status, 409);
+  }
+});
+
+void test('the same press twice, a late duplicate and three presses at once never double the support or the surcharge', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 3_000);
+  const id = request();
+  const first = await f.give(FAN, 500, on(500), AGENT, id);
+  const again = await f.give(FAN, 500, on(500), AGENT, id);
+  assert.deepEqual([first.status, again.status, again.body.duplicate], [200, 200, true]);
+  assert.equal(again.body.support.feeMinor, 19);
+  // 同じ番号で、上乗せの選び方だけが違う物は、断る。
+  assert.equal((await f.give(FAN, 500, {}, AGENT, id)).status, 409);
+  assert.equal((await f.give(FAN, 500, { surcharge: false }, AGENT, id)).status, 409);
+  assert.equal(f.lines().length, 2);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, 1);
+
+  // 同時に 3 つ（2 つのタブ・押し直し）。合計が上限を超えない。通らなかった応援の上乗せの行は、残らない。
+  const g = supportFixture(t);
+  await g.ready(FAN, 3_000);
+  const results = await Promise.all([g.give(FAN, 1_400, on(1_400)), g.give(FAN, 1_400, on(1_400)), g.give(FAN, 1_400, on(1_400))]);
+  const passed = results.filter(result => result.status === 200).length;
+  assert.equal(passed, 2, JSON.stringify(results.map(result => result.status)));
+  assert.equal(results.filter(result => result.status === 409).length, 1);
+  const unpaid = g.sql.prepare("SELECT COALESCE(SUM(amount_minor), 0) AS n FROM noah_akira_lines WHERE state IN ('open', 'billed')").get().n;
+  assert.ok(unpaid <= 3_000, String(unpaid));
+  assert.equal(g.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, 2);
+  // 生きている上乗せの行は、応援 1 件に 1 つまで。
+  assert.equal(g.sql.prepare(`SELECT COUNT(*) AS n FROM (SELECT json_extract(detail, '$.supportFee') AS base FROM noah_akira_lines
+    WHERE json_extract(detail, '$.supportFee') IS NOT NULL AND state <> 'void' GROUP BY base HAVING COUNT(*) > 1)`).get().n, 0);
+});
+
+void test('a batch that fails at the fee line writes neither line nor the support', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN);
+  f.hooks.failBatch = (_n, _index, query) => query.includes('FROM noah_akira_lines b WHERE b.id=?6');
+  assert.equal((await f.give(FAN, 500, on(500))).status, 503);
+  f.hooks.failBatch = null;
+  assert.equal(f.lines().length, 0);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_supports').get().n, 0);
+});
+
+void test('100 supports of 1 yen: the surcharge is computed once on the sum, the creator receives the support amount, the company row is 0', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 3_000);
+  for (let n = 0; n < 100; n += 1) assert.equal((await f.give(FAN, 1, on(1))).status, 200);
+  // 押した時は、1 件ごとに見せた額（1 円 + 1 円）が、上限に数えられている。
+  assert.equal(f.lines("state='open'").reduce((sum, line) => sum + line.amount_minor, 0), 200);
+  assert.equal((await f.close()).body.formed, 1);
+  const statement = f.sql.prepare('SELECT * FROM noah_akira_statements').get();
+  // 上乗せは、まとめた 100 円に 1 回だけ（4 円）。1 件ごとの足し算（100 円）ではない。
+  assert.equal(noahSupportSurcharge(100, BPS), 4);
+  assert.deepEqual([statement.total_minor, statement.collect_minor, statement.line_count], [104, 104, 104]);
+  assert.equal(f.feeLines("state='billed'").reduce((sum, line) => sum + line.amount_minor, 0), 4);
+  assert.equal(f.feeLines("state='void' AND close_reason='support_fee_replaced'").length, 100);
+  assert.equal(f.lines("state='open'").length, 0);
+  // 本人の一覧では、割り当てた上乗せの合計が 4 円。
+  const mine = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body.mine;
+  assert.equal(mine.length, 20);
+
+  assert.equal((await f.collect()).status, 200);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 1);
+  const balances = f.balances();
+  assert.equal(balances[`person:${CREATOR}`], 100);
+  assert.equal(balances.company ?? 0, 0);
+  assert.equal(balances[`person:${FAN}`] ?? 0, 0);
+  assert.equal(f.moved('market_take'), 0);
+  assert.equal(f.moved('psp_share'), f.moved('psp_fee'));
+  assert.equal(Object.values(balances).reduce((a, b) => a + b, 0), 0);
+  // 応援の行は、どれも、作った人の受け取りが応援の額と同じ（実費は、上乗せの行で受ける）。
+  for (const line of f.lines("json_extract(detail, '$.surcharge') = 1")) {
+    assert.equal(f.moved('sale', line.id), line.amount_minor);
+    assert.equal(f.moved('psp_share', line.id), 0);
+  }
+  await assertAudit(f);
+});
+
+void test('a single 1 yen support stays below the minimum charge: nothing is billed and nothing is replaced', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN);
+  assert.equal((await f.give(FAN, 1, on(1))).status, 200);
+  const closed = await f.close();
+  assert.deepEqual([closed.body.formed, closed.body.carried], [0, 1]);
+  assert.deepEqual(f.lines().map(line => [line.amount_minor, line.state]), [[1, 'open'], [1, 'open']]);
+});
+
+void test('paid from the receiving balance only: no surcharge row; part balance: the surcharge covers the card part only', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN);
+  assert.equal((await f.operator({ action: 'adjust', from: 'company', to: `person:${FAN}`, amountMinor: 1_000, reference: 'seed-balance-1', note: '試験のために残高を入れる' })).status, 200);
+  assert.equal((await f.give(FAN, 500, on(500))).status, 200);
+  assert.equal((await f.close()).body.formed, 1);
+  const statement = f.sql.prepare('SELECT * FROM noah_akira_statements').get();
+  assert.deepEqual([statement.total_minor, statement.offset_minor, statement.collect_minor, statement.line_count], [500, 500, 0, 1]);
+  // 上乗せの行は 0（見せた額の行は、取り消した）。
+  assert.equal(f.feeLines().length, 0);
+  assert.equal((await f.collect()).status, 200);
+  const balances = f.balances();
+  assert.equal(balances[`person:${CREATOR}`], 500);
+  assert.equal(balances[`person:${FAN}`], 500);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 0);
+  await assertAudit(f);
+
+  // 残高が 200 円の時: カードで払う 300 円の分だけに、上乗せ（12 円）。
+  const g = supportFixture(t);
+  await g.ready(FAN);
+  await g.operator({ action: 'adjust', from: 'company', to: `person:${FAN}`, amountMinor: 200, reference: 'seed-balance-2', note: '試験のために残高を入れる' });
+  assert.equal((await g.give(FAN, 500, on(500))).status, 200);
+  await g.close();
+  const part = g.sql.prepare('SELECT * FROM noah_akira_statements').get();
+  assert.equal(noahSupportSurcharge(300, BPS), 12);
+  assert.deepEqual([part.total_minor, part.offset_minor, part.collect_minor], [512, 200, 312]);
+  assert.ok(12 <= 19);
+  assert.equal((await g.collect()).status, 200);
+  const fee = akiraTestFee(312, BPS);
+  const [base] = g.lines("json_extract(detail, '$.surcharge') = 1");
+  assert.equal(g.moved('sale', base.id), 500);
+  assert.equal(g.balances()[`person:${CREATOR}`], 500 + 12 - fee);
+  assert.equal(g.balances().company, -200);
+  await assertAudit(g);
+});
+
+void test('several creators and a usage line in one statement: no creator gets less than the support, other lines keep their split', async (t) => {
+  const makers = { [AGENT]: CREATOR, 'tool-agent-2': 'creator-2' };
+  const f = supportFixture(t, { makers });
+  await f.ready(FAN, 3_000);
+  assert.equal((await f.give(FAN, 26, on(26))).status, 200);
+  assert.equal((await f.give(FAN, 1, on(1), 'tool-agent-2')).status, 200);
+  assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount: 300, reference: 'use-1', label: 'use', month: '2026-12', creatorOwnerId: 'creator-3' })).status, 200);
+  await f.close();
+  const statement = f.sql.prepare('SELECT * FROM noah_akira_statements').get();
+  // 上乗せは、まとめた 27 円に 2 円。見せた額の足し算（1 円 + 1 円）を超えない。
+  assert.equal(statement.total_minor, 26 + 1 + 300 + 2);
+  assert.equal(f.feeLines().reduce((sum, line) => sum + line.amount_minor, 0), 2);
+  assert.equal((await f.collect()).status, 200);
+  const balances = f.balances();
+  assert.ok(balances[`person:${CREATOR}`] >= 26, String(balances[`person:${CREATOR}`]));
+  assert.equal(balances['person:creator-2'], 1);
+  for (const line of f.lines("json_extract(detail, '$.surcharge') = 1")) assert.equal(f.moved('sale', line.id), line.amount_minor);
+  // 使った分の行の分け方は、上乗せの印が無い時の計算と同じ。
+  const rows = f.lines("state='paid'");
+  const plain = akiraSplit({
+    lines: rows.map(line => ({ id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id, takeBps: line.take_bps, pspBearer: line.psp_bearer })),
+    offsetMinor: 0, collectMinor: statement.collect_minor, feeMinor: akiraTestFee(statement.collect_minor, BPS),
+  });
+  const usage = rows.find(line => line.kind === 'agent_usage');
+  assert.equal(f.moved('psp_share', usage.id), plain.rows.find(row => row.id === usage.id).feeShareMinor);
+  assert.equal(balances['person:creator-3'], plain.rows.find(row => row.id === usage.id).creatorNetMinor);
+  assert.equal(f.moved('market_take'), 0);
+  assert.equal(Object.values(balances).reduce((a, b) => a + b, 0), 0);
+  await assertAudit(f);
+});
+
+void test('a threshold statement is merged into the month statement: the surcharge is recomputed once and old fee lines are void', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  // 1,000 円 + 38 円で、しきい値の明細ができる（請求は寄港日まで待つ）。
+  assert.equal((await f.give(FAN, 1_000, on(1_000))).status, 200);
+  const early = f.sql.prepare('SELECT * FROM noah_akira_statements').get();
+  assert.deepEqual([early.cause, early.total_minor, early.line_count], ['threshold', 1_038, 2]);
+  assert.equal((await f.give(FAN, 500, on(500))).status, 200);
+  assert.equal((await f.close()).body.formed, 1);
+  const statements = f.sql.prepare('SELECT * FROM noah_akira_statements ORDER BY created_at, id').all();
+  assert.deepEqual(statements.map(row => [row.cause, row.state]), [['threshold', 'void'], ['month', 'open']]);
+  // まとめた 1,500 円に 1 回（57 円）。前の明細の上乗せの行と、見せた額の行は、取り消してある。
+  assert.equal(noahSupportSurcharge(1_500, BPS), 57);
+  assert.deepEqual([statements[1].total_minor, statements[1].line_count], [1_557, 4]);
+  assert.deepEqual(f.feeLines("state='billed'").map(line => line.amount_minor).sort((a, b) => a - b), [19, 38]);
+  assert.equal(f.feeLines("state='void' AND close_reason='support_fee_replaced'").length, 3);
+  assert.equal(f.lines("state='open'").length, 0);
+  assert.equal((await f.collect()).status, 200);
+  assert.equal(f.balances()[`person:${CREATOR}`], 1_500 + 57 - akiraTestFee(1_557, BPS));
+  for (const line of f.lines("json_extract(detail, '$.surcharge') = 1")) assert.equal(f.moved('sale', line.id), line.amount_minor);
+  await assertAudit(f);
+});
+
+void test('a failed charge keeps the same statement and the same surcharge; the retry charges once', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  assert.equal((await f.give(FAN, 1_000, on(1_000))).status, 200);
+  const statement = f.sql.prepare('SELECT * FROM noah_akira_statements').get();
+  assert.equal((await f.collect('failed')).status, 200);
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'past_due');
+  // 失敗の後に閉めても、押し直しても、明細も上乗せも増えない。
+  await f.close();
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_statements').get().n, 1);
+  assert.deepEqual(f.feeLines().map(line => [line.amount_minor, line.state, line.statement_id]), [[38, 'billed', statement.id]]);
+  assert.equal((await f.collect()).status, 200);
+  const collections = f.sql.prepare('SELECT state, amount_minor FROM noah_akira_collections ORDER BY attempt').all();
+  assert.deepEqual(collections.map(row => [row.state, row.amount_minor]), [['failed', 1_038], ['succeeded', 1_038]]);
+  assert.equal(f.balances()[`person:${CREATOR}`], 1_000 + 38 - akiraTestFee(1_038, BPS));
+  await assertAudit(f);
+});
+
+void test('cancel before billing voids both lines and frees the cap', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 519);
+  const support = (await f.give(FAN, 500, on(500))).body.support;
+  assert.equal((await f.give(FAN, 500, on(500))).status, 409);
+  const cancelled = await f.post(FAN, { action: 'support.cancel', support: support.id });
+  assert.equal(cancelled.status, 200);
+  assert.deepEqual(f.lines().map(line => [line.state, line.close_reason]), [['void', 'support_cancelled'], ['void', 'support_cancelled']]);
+  assert.equal((await f.give(FAN, 500, on(500))).status, 200);
+});
+
+void test('refund returns the support and its surcharge once; the creator returns only what the creator received', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  const support = (await f.give(FAN, 1_000, on(1_000))).body.support;
+  // 請求の前は、返金ではなく取り消し。
+  assert.equal((await f.operator({ action: 'support.refund', support: support.id, reason: '試験' })).status, 409);
+  assert.equal((await f.collect()).status, 200);
+  const fee = akiraTestFee(1_038, BPS);
+  const received = 1_000 + 38 - fee;
+  assert.equal(f.balances()[`person:${CREATOR}`], received);
+  // 審査者でない人には 404。番号が無い時も 404。
+  assert.equal((await f.post(FAN, { action: 'support.refund', support: support.id, reason: 'x' })).status, 404);
+  assert.equal((await f.operator({ action: 'support.refund', support: request(), reason: '試験' })).status, 404);
+  assert.equal((await f.operator({ action: 'support.refund', support: support.id })).status, 400);
+
+  const refunded = await f.operator({ action: 'support.refund', support: support.id, reason: '本人の申し出' });
+  assert.equal(refunded.status, 200, JSON.stringify(refunded.body));
+  assert.deepEqual([refunded.body.duplicate, refunded.body.refundedMinor, refunded.body.feeMinor, refunded.body.support.refunded], [false, 1_038, 38, true]);
+  const balances = f.balances();
+  // 応援した人には、払った全部（応援 + 上乗せ）が戻る。作った人は、受け取った額だけを返す（マイナスにならない）。
+  assert.equal(balances[`person:${FAN}`] ?? 0, 0);
+  assert.equal(balances[`person:${CREATOR}`] ?? 0, 0);
+  assert.equal(f.moved('refund_out'), 1_038);
+  assert.equal(f.moved('refund_sale'), received);
+  // 決済の会社が戻さない実費は、会社が持つ（返金にかかる決済の実費）。
+  assert.equal(balances.company, -fee);
+  assert.equal(Object.values(balances).reduce((a, b) => a + b, 0), 0);
+  assert.deepEqual(f.lines().filter(line => line.state !== 'void').map(line => line.state), ['refunded', 'refunded']);
+
+  // 同じ返金を 2 回送っても、1 回分。
+  const entries = f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='refund'").get().n;
+  const again = await f.operator({ action: 'support.refund', support: support.id, reason: '本人の申し出' });
+  assert.deepEqual([again.status, again.body.duplicate], [200, true]);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='refund'").get().n, entries);
+  assert.equal(entries, 2);
+  assert.deepEqual(f.balances(), balances);
+  // 返金した応援は、合計にも、本人の一覧にも出ない。
+  const summary = (await f.call(FAN, 'GET', `?support=${AGENT}`)).body;
+  assert.deepEqual([summary.totalMinor, summary.people, summary.mineMinor, summary.mine.length], [0, 0, 0, 0]);
+  await assertAudit(f);
+});
+
+void test('refund without the surcharge: the creator returns the net and never goes below zero for that support', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  const support = (await f.give(FAN, 1_000)).body.support;
+  assert.equal((await f.collect()).status, 200);
+  const fee = akiraTestFee(1_000, BPS);
+  assert.equal(f.balances()[`person:${CREATOR}`], 1_000 - fee);
+  const refunded = await f.operator({ action: 'support.refund', support: support.id, reason: '本人の申し出' });
+  assert.deepEqual([refunded.status, refunded.body.refundedMinor, refunded.body.feeMinor], [200, 1_000, 0]);
+  const balances = f.balances();
+  assert.equal(balances[`person:${CREATOR}`] ?? 0, 0);
+  assert.equal(balances[`person:${FAN}`] ?? 0, 0);
+  assert.equal(balances.company, -fee);
+  // 返金の後に、作った人の受け取り（入金 − 返金）がマイナスの行は 0。
+  const negative = f.sql.prepare(`SELECT COUNT(*) AS n FROM (SELECT line_id,
+      SUM(CASE kind WHEN 'sale' THEN amount_minor WHEN 'refund_sale' THEN -amount_minor ELSE 0 END) AS net
+    FROM noah_akira_moves WHERE line_id IS NOT NULL GROUP BY line_id HAVING net < 0)`).get().n;
+  assert.equal(negative, 0);
+});
+
+void test('if the rate changes after the press, the charge never passes the shown total', async (t) => {
+  for (const [bps, expected] of [[1_000, 19], [100, 6]]) {
+    const f = supportFixture(t);
+    await f.ready(FAN);
+    assert.equal((await f.give(FAN, 500, on(500))).status, 200);
+    f.advance(40 * DAY);
+    const later = createNoahAkiraStore({ ...f.deps, rules: akiraRulesForTest({ testFeeBps: bps }), realm: 'test' });
+    assert.equal((await later.closeMonth('2026-12', { actor: REVIEWER })).formed, 1);
+    const statement = f.sql.prepare('SELECT * FROM noah_akira_statements').get();
+    assert.equal(statement.total_minor, 500 + expected, String(bps));
+    assert.ok(statement.total_minor <= 519);
+  }
+});
+
+void test('with the rate 0 or the fee on the company there is no surcharge to choose, and the old flow is unchanged', async (t) => {
+  for (const rules of [{ testFeeBps: 0 }, { pspBearerZeroTake: 'company' }]) {
+    const f = supportFixture(t, { rules: JSON.stringify(rules) });
+    await f.ready(FAN);
+    assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.feeBps, 0);
+    assert.equal((await f.give(FAN, 500, { surcharge: true, total: 500 })).status, 409);
+    assert.equal((await f.give(FAN, 500, { surcharge: true, total: 519 })).status, 409);
+    assert.equal(f.lines().length, 0);
+    assert.equal((await f.give(FAN, 500, { surcharge: false, total: 500 })).status, 200);
+    assert.deepEqual(f.lines().map(line => line.detail), ['{"support":true}']);
+  }
+});
+
+void test('closed setting and missing table: the entrance answers exactly as before and writes nothing', async (t) => {
+  const answers = [];
+  for (const options of [{ support: { open: false, pool: null } }, { support: null }, { table: false }]) {
+    const f = supportFixture(t, options);
+    await f.ready(FAN);
+    const got = [
+      await f.give(FAN, 500, on(500)),
+      await f.give(FAN, 500),
+      await f.post(FAN, { action: 'support.refund', support: request(), reason: 'x' }),
+      await f.operator({ action: 'support.refund', support: request(), reason: 'x' }),
+      await f.operator({ action: 'support.refund' }),
+      await f.call(FAN, 'GET', `?support=${AGENT}`),
+    ];
+    for (const result of got) assert.deepEqual([result.status, result.body], [404, { error: '見つかりません。' }]);
+    assert.equal(f.lines().length, 0);
+    answers.push(JSON.stringify((await f.call(FAN, 'GET')).body));
+  }
+  // お金の画面の答えも、応援の設定で変わらない。
+  const open = supportFixture(t);
+  await open.ready(FAN);
+  const body = JSON.stringify((await open.call(FAN, 'GET')).body);
+  for (const answer of answers) assert.equal(answer, body);
+  // アキラ決済が閉じている時も、閉じる。
+  const closed = akiraFixture(t, { open: false, agentFacts: { agent: async () => ({ maker: CREATOR, companyRun: false }) }, support: { open: true, pool: null } });
+  closed.sql.exec(SUPPORT_SQL.replaceAll('--> statement-breakpoint', ''));
+  assert.equal((await closed.post(FAN, { action: 'support.create', request: request(), agentRef: AGENT, amount: 500, ...on(500) })).status, 404);
+  assert.equal((await closed.operator({ action: 'support.refund', support: request(), reason: 'x' })).status, 404);
+});
+
+void test('the split with surcharge marks: sums stay exact, unmarked rows never change, support rows keep their amount while the fee fits', () => {
+  let seed = 11;
+  const random = (max) => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return seed % max; };
+  for (let round = 0; round < 600; round += 1) {
+    const lines = [];
+    const supports = 1 + random(6);
+    for (let n = 0; n < supports; n += 1) lines.push({ id: `s${String(n)}`, kind: 'purchase', amountMinor: 1 + random(3_000), creatorOwnerId: `c${String(random(3))}`, takeBps: 0, pspBearer: 'creator', surcharge: 'base' });
+    for (let n = 0; n < random(4); n += 1) lines.push({ id: `u${String(n)}`, kind: 'agent_usage', amountMinor: 1 + random(3_000), creatorOwnerId: 'maker', takeBps: 0, pspBearer: 'creator' });
+    if (random(3) === 0) lines.push({ id: 'p', kind: 'plan', amountMinor: 800, creatorOwnerId: null, takeBps: 10_000, pspBearer: 'company' });
+    const bases = lines.filter(line => line.surcharge === 'base');
+    for (const base of bases) if (random(4) !== 0) lines.push({ id: `f-${base.id}`, kind: 'purchase', amountMinor: 1 + random(120), creatorOwnerId: base.creatorOwnerId, takeBps: 0, pspBearer: 'creator', surcharge: 'fee' });
+    const total = lines.reduce((sum, line) => sum + line.amountMinor, 0);
+    const offsetMinor = random(3) === 0 ? random(total + 1) : 0;
+    const collectMinor = total - offsetMinor;
+    const feeMinor = collectMinor === 0 ? 0 : random(Math.floor(collectMinor / 20) + 1);
+    const split = akiraSplit({ lines, offsetMinor, collectMinor, feeMinor });
+    const plain = akiraSplit({ lines: lines.map(({ surcharge: _mark, ...line }) => line), offsetMinor, collectMinor, feeMinor });
+    // 入金の取引の検査（行ごとの上限・合計）を通る。
+    akiraPaidMoves({ realm: 'test', payer: 'payer', rail: 'akira_test', statementId: 'st', lines: lines.map(line => ({ id: line.id, kind: line.kind, creatorOwnerId: line.creatorOwnerId })), split });
+    assert.equal(split.rows.reduce((sum, row) => sum + row.cardPartMinor, 0), collectMinor);
+    assert.equal(split.rows.reduce((sum, row) => sum + row.feePartMinor, 0), feeMinor);
+    lines.forEach((line, i) => {
+      if (!line.surcharge) assert.deepEqual(split.rows[i], plain.rows[i]);
+    });
+    const marked = lines.flatMap((line, i) => line.surcharge ? [i] : []);
+    const sum = (rows, key, at) => at.reduce((a, i) => a + rows[i][key], 0);
+    assert.equal(sum(split.rows, 'cardPartMinor', marked), sum(plain.rows, 'cardPartMinor', marked));
+    assert.equal(sum(split.rows, 'feePartMinor', marked), sum(plain.rows, 'feePartMinor', marked));
+    assert.equal(sum(split.rows, 'creatorNetMinor', marked), sum(plain.rows, 'creatorNetMinor', marked));
+    const fees = lines.flatMap((line, i) => line.surcharge === 'fee' ? [i] : []);
+    if (!fees.length) assert.deepEqual(split, plain);
+    // 実費が、上乗せの行のカードの分に収まる時、応援の行の受け取りは、応援の額と同じ。
+    if (fees.length && sum(split.rows, 'feePartMinor', marked) <= sum(split.rows, 'cardPartMinor', fees)) {
+      lines.forEach((line, i) => { if (line.surcharge === 'base') assert.equal(split.rows[i].creatorNetMinor, line.amountMinor); });
+    }
+  }
+});
