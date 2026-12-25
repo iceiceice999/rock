@@ -112,14 +112,22 @@ try {
   // 押すまで外へ出ない。押すと、言葉は拡張の中だけに置かれ、開く URL には札の番号だけが載る。
   assert.deepEqual(external, []);
   await panel.evaluate(() => { globalThis.noahOpened = []; chrome.tabs.create = async ({ url }) => { globalThis.noahOpened.push(url); return {}; }; });
-  await panel.locator('#plan-output button', { hasText: 'この Agent を作る' }).click();
+  const oneTap = process.env.NOAH_IN_PLACE_ONE_TAP === 'true';
+  await panel.locator('#plan-output button', { hasText: oneTap ? 'この Agent を作る' : /^作る$/u }).click();
   await panel.waitForFunction(() => globalThis.noahOpened.length === 1);
   const opened = new URL(await panel.evaluate(() => globalThis.noahOpened[0]));
   const ticket = (await worker.evaluate(() => chrome.storage.session.get('noah-make-ticket-v1')))['noah-make-ticket-v1'];
   assert.equal(opened.origin, 'https://avoado.si');
-  assert.equal(opened.searchParams.get('makeTicket'), ticket.token);
-  assert.equal(ticket.words, '宇宙船の操縦をしたい');
   assert.doesNotMatch(decodeURIComponent(opened.href), /宇宙船/u);
+  if (oneTap) {
+    assert.equal(opened.searchParams.get('makeTicket'), ticket.token);
+    assert.equal(ticket.words, '宇宙船の操縦をしたい');
+  } else {
+    // 既定の版は、前の「作る」のまま。札を作らず、「送って作ります」とも言わない。
+    assert.equal(opened.href, 'https://avoado.si/noah/engineering?step=create&lang=ja#eve-compose');
+    assert.equal(ticket, undefined);
+    assert.doesNotMatch(await panel.locator('#plan-output').textContent(), /送って作ります/u);
+  }
   await panel.locator('#pain').fill('Instagram の保存済み投稿を一覧にする');
   await panel.locator('#plan').click();
   assert.equal(await panel.locator('#plan-output [data-noah-make-answer]').count(), 0);

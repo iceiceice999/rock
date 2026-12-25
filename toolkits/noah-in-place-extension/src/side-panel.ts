@@ -10,6 +10,9 @@ import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakePut } from '../../../lib/noah-
 import { chrome } from './chrome.ts';
 import type { PanelRequest, PanelState } from './contract.ts';
 
+/** 組み立ての時の印（build.mjs）。Noah の側の設定が閉じている間に配る版は false。 */
+declare const NOAH_IN_PLACE_ONE_TAP: boolean;
+
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const pain = element<HTMLTextAreaElement>('pain');
 const voice = element<HTMLButtonElement>('speak');
@@ -107,6 +110,7 @@ function openNoah(path: string) {
 
 /** 押す所と、そのすぐ上の 1 文。押した時だけ、言葉を拡張の中の一時の保存先に置き、札の番号だけを URL に載せて Noah を開く。 */
 function makeAction() {
+  if (!NOAH_IN_PLACE_ONE_TAP) return button('作る', () => openNoah(engineeringEveHref('create', 'ja')));
   const words = asked;
   const row = document.createElement('div');
   row.className = 'make';

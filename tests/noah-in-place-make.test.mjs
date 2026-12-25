@@ -58,3 +58,14 @@ void test('拡張の設定: 聞けるのは https://avoado.si だけ。読める
   assert.equal(noahSearchQueryFromUrl('https://www.google.com/search?q=' + encodeURIComponent(words)), words);
   assert.equal(noahSearchQueryFromUrl('https://example.com/search?q=secret'), null);
 });
+void test('拡張の組み立ての印: 既定は閉。true の時だけ、札の道を使う', async t => {
+  const { execFileSync } = await import('node:child_process'), { mkdtempSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const { NOAH_IN_PLACE_ONE_TAP: _flag, ...env } = process.env;
+  const built = value => {
+    const out = mkdtempSync(join(tmpdir(), 'noah-in-place-flag-')); t.after(() => rmSync(out, { recursive: true, force: true }));
+    execFileSync(process.execPath, [new URL('../toolkits/noah-in-place-extension/build.mjs', import.meta.url).pathname, out], { env: { ...env, ...(value ? { NOAH_IN_PLACE_ONE_TAP: value } : {}) } });
+    const code = readFileSync(join(out, 'side-panel.js'), 'utf8'); return code.slice(code.indexOf('function makeAction()')).slice(0, 200);
+  };
+  for (const value of [undefined, 'false', '1']) assert.match(built(value), /if \((?:true|!false)\)\s+return button\("作る"|if \((?:true|!false)\)\s+return button\("\\u4F5C\\u308B"/u, String(value));
+  assert.match(built('true'), /if \((?:false|!true)\)/u);
+});
