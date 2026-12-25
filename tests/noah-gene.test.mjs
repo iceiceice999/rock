@@ -21,6 +21,7 @@ import { createIntakeApi } from '../lib/noah-intake-api.ts';
 import { noahPublicationAgentId } from '../lib/noah-publication-form.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
+import { noahPackagePageReply } from '../lib/noah-package-lineage.ts';
 import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
 import { personalAgents } from '../lib/noah-personal-agents.ts';
 
@@ -500,4 +501,48 @@ void test('Agent detail shows both recorded parents; a private one has no name o
   assert.deepEqual([old.id, old.lineage.parents], [LISTED(3), []]);
   // 本番の詳細も、同じ関数を通す。
   assert.match(readFileSync(new URL('../lib/noah-intake-server.ts', import.meta.url), 'utf8'), /noahLineageWithRecordedParents\(database\(\), view, id\)/u);
+});
+
+void test('the page of a published package shows both parents after give birth, register and publish; a private one has no name or number', async (t) => {
+  const w = await publishing(t);
+  w.sql.exec(TABLE('sky_tool_package_reviews'));
+  // 掲載ページは、審査を通った版だけを開く（今までの決まり）。
+  const verify = (key) => {
+    w.sql.prepare("UPDATE sky_tool_packages SET status='verified' WHERE package_key=?").run(key);
+    w.sql.prepare(`INSERT INTO sky_tool_package_reviews (id, package_key, manifest_sha256, reviewer_id, decision, checks_json, evidence_json, notes, reviewed_at)
+      SELECT ?, package_key, manifest_sha256, 'x', 'verified', '{}', '{}', '', 1 FROM sky_tool_packages WHERE package_key=?`).run(randomUUID(), key);
+  };
+  const publish = async (id, pair) => {
+    const birthId = randomUUID();
+    if (pair) assert.equal((await w.give(pair, birthId, { owner: 'maker-internal-id' })).status, 201);
+    const upload = pair ? await w.register('maker-internal-id', birthId) : w.uploaded('maker-internal-id', { id: 'my-agent' });
+    assert.equal((await (await w.save('maker-internal-id', id, upload))()).status, 'published_declared');
+    return `${id}@1.0.0`;
+  };
+  const page_ = (key) => noahPackagePageReply(w.db, key, { now: w.time, combinations: () => [] });
+  const parents = (reply) => reply.lineage.parents.map(({ hidden, title, href }) => (hidden ? 'hidden' : [title, href]));
+
+  const secret = await w.personal('maker-internal-id', '秘密係'), shared = w.tool('shared.tool', 'MIT', { status: 'verified' });
+  verify('shared.tool@1.0.0');
+  const open = await publish('test.open', [LISTED(1), shared]), mixed = await publish('test.mixed', [secret, LISTED(2)]), plain = await publish('test.plain');
+  assert.deepEqual(await page_(open), { packages: [] }, 'a version that is not reviewed is still not shown');
+  for (const key of [open, mixed, plain]) verify(key);
+
+  const two = await page_(open), one = await page_(mixed);
+  assert.equal(two.packages[0].packageKey, open);
+  assert.deepEqual(parents(two).sort(byText), [['Agent 1', `/noah/ready/agent?${new URLSearchParams({ id: LISTED(1) })}`], ['道具 shared.tool', '/noah?package=shared.tool%401.0.0']].sort(byText));
+  assert.deepEqual(parents(one).sort(byText), [['Agent 2', `/noah/ready/agent?${new URLSearchParams({ id: LISTED(2) })}`], 'hidden'].sort(byText));
+  assert.ok(two.lineageCast.faces['p:test.open']);
+  assert.doesNotMatch(JSON.stringify([two, one]), /maker-internal-id|personal:|秘密係/u);
+  assert.ok(!JSON.stringify(one).includes(secret.split(':').at(-1)));
+
+  // 親の記録が無い包みは、今までどおり包みだけ。無い版は空。
+  const before = async (key) => ({ packages: await skyToolPackageStore(w.db).listRegistry({ packageKey: key }) });
+  assert.deepEqual(await page_(plain), await before(plain));
+  assert.deepEqual(await page_('missing@1.0.0'), { packages: [] });
+  // 親子の表が無い時も、返事は返る。
+  w.sql.exec('DROP TABLE noah_agent_parents');
+  assert.deepEqual(await page_(open), await before(open));
+  // 本番の入口も、同じ関数を通す。
+  assert.match(readFileSync(new URL('../app/api/sky/tool-registry/route.ts', import.meta.url), 'utf8'), /packageKey \? await noahPackagePageReply\(database\(\), packageKey\)/u);
 });

@@ -1,5 +1,6 @@
 import { database } from '@/lib/fund-store';
 import { skyToolPackageStore } from '@/lib/sky-tool-package-store';
+import { noahPackagePageReply } from '@/lib/noah-package-lineage';
 import { isReleasePackageKey } from '@/lib/noah-release-contract.mjs';
 
 export async function GET(request: Request) {
@@ -11,7 +12,8 @@ export async function GET(request: Request) {
   }
   try {
     return Response.json(
-      { packages: await skyToolPackageStore(database()).listRegistry({ packageKey: packageKey ?? undefined }) },
+      // 1 つの版を開く時（掲載ページ）は、家系図も添える。
+      packageKey ? await noahPackagePageReply(database(), packageKey) : { packages: await skyToolPackageStore(database()).listRegistry() },
       { headers: { 'Cache-Control': packageKey ? 'no-store' : 'public, max-age=60' } },
     );
   } catch {
