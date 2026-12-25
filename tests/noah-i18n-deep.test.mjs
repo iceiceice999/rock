@@ -26,7 +26,7 @@ function screenTexts() {
   ];
   return [...new Set(texts)].filter((text) => !KEEP.has(text));
 }
-const slots = (text) => [...text.matchAll(/\{\w+\}/gu)].map((match) => match[0]).sort();
+const slots = (text) => [...text.matchAll(/\{\w+\}/gu)].map((match) => match[0]).sort((a, b) => a.localeCompare(b));
 
 void test('画面に出る日本語の文の全部に、ほかの 5 つの言語の文がある', () => {
   const texts = screenTexts();
