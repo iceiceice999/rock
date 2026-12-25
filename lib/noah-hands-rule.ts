@@ -9,7 +9,7 @@
  */
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import { NOAH_ACCOUNTS, noahEarnRule } from './noah-business.ts';
-import { NOAH_HAND_SOURCES, noahVenue, readableVenue, venueSendMode, type HandLevel, type HandName } from './noah-hands.ts';
+import { noahVenue, readableVenue, venueSendMode, type HandLevel, type HandName } from './noah-hands.ts';
 
 /** level は、登録先の項目から決めた本人情報の段。本人確認の書類（document）が要る登録は、表に何と書いてあっても本人がする。 */
 export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none'): HandRuleVerdict {
@@ -18,8 +18,8 @@ export function noahHandRule(hand: HandName, destination: string, today: string,
   if (hand !== 'earn.proposal.send') return 'unknown';
   const venue = readableVenue(destination);
   if (!venue) return 'unknown';
-  // 箱へ入れる所が、まだ表の send を直に読む間は、端末へ渡り得る売り場を「本人が送る」とみなさない（注意への同意を飛ばさないため）。
-  if (venueSendMode(venue) === 'owner-manual' && NOAH_HAND_SOURCES[venue.id].send === 'owner') return 'allowed';
+  // 注意に同意しても本人が送る売り場だけ、Noah は何も送らないので通す。同意すれば端末が送る売り場は、下で silent になり、門が同意を確かめる。
+  if (venueSendMode(venue, true) === 'owner-manual') return 'allowed';
   const account = NOAH_ACCOUNTS.find((a) => a.id === venue.account);
   return account ? noahEarnRule(account, 'apply', 'own', today) : 'unknown';
 }

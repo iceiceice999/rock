@@ -29,7 +29,7 @@
 | --- | --- | --- | --- |
 | `earn.sources.read` | 読む | ready | 公開の募集を読む（`NOAH_WORK_SHARE_PUBLIC_READ` が閉じていれば `unbound`） |
 | `registration.start` | 名乗る | ready | 今ある登録の入口を本人として呼ぶ。渡すのは登録先の ID と項目の名前だけ。本人確認が要らないと[売り場の表](noah-earn-venues.md)で確かめた所だけ動き、ほかは本人に渡す（`person_only`） |
-| `earn.proposal.send` | 外へ出す | ready | `NOAH_DOVE` が開いている時だけ、箱へ入れる役（`lib/noah-hands-dispatch.ts`）がつながる。サーバーは売り場へ送らない。閉じている時は `unbound`。[Dove](noah-dove.md) |
+| `earn.proposal.send` | 外へ出す | ready | `NOAH_DOVE` が開いている時だけ、箱へ入れる役（`lib/noah-hands-dispatch.ts`）がつながる。サーバーは売り場へ送らない。閉じている時は `unbound`。出し方は[売り場の表](noah-earn-venues.md)で決まる（ココナラは `silent`。本人が注意に同意した時だけ、本人の Mac が送る）。[Dove](noah-dove.md) |
 | `earn.reply.send`・`earn.delivery.submit`・`earn.payment.readback` | — | planned | 設計に入れられない |
 
 ## 3. 門の印（上から順。最初に欠けた所）

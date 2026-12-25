@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOAH_HAND_SOURCES, NOAH_VENUES, handArgs, handTarget, noahVenue, readableVenue, venueSendMode } from '../lib/noah-hands.ts';
+import { NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_VERSION, NOAH_VENUES, handArgs, handTarget, noahVenue, readableVenue, venueSendMode } from '../lib/noah-hands.ts';
 import { noahHandRule } from '../lib/noah-hands-rule.ts';
 import { VENUE_READER_IDS, createSourcesReadExecutor, registrationHandoff } from '../lib/noah-hands-executors.ts';
 import { AGENTBOARD_PROVIDER } from '../lib/noah-registration-native.ts';
@@ -23,9 +23,12 @@ void test('売り場の表: 文書の売り場が全部ある。ID・売り場�
     assert.ok(NOAH_ACCOUNTS.some((a) => a.id === v.account), `${id}: 売り場の印がある`);
     assert.ok(v.terms.basis.length > 5, id);
     assert.ok(v.terms.checkedOn === null || (/^\d{4}-\d{2}-\d{2}$/u.test(v.terms.checkedOn) && v.terms.checkedOn <= TODAY), id);
-    if (v.send === 'api') assert.equal(v.terms.state, 'allowed', `${id}: api は、確かめた売り場だけ`);
-    if (!v.readReady) assert.deepEqual([v.send, v.terms.state], ['owner-manual', 'unknown'], id);
+    assert.notEqual(v.send, 'api', `${id}: 聞かずにクラウドから送る売り場は、まだ 0`);
   }
+  assert.deepEqual(Object.fromEntries(venues.map((v) => [v.account, [v.send, v.terms.state]])), {
+    coconala: ['owner-device', 'silent'], crowdworks: ['owner-manual', 'unknown'], upwork: ['api-confirm', 'allowed'], lancers: ['owner-manual', 'unknown'],
+    atsoho: ['owner-manual', 'unknown'], mercor: ['owner-manual', 'manual-only'], fiverr: ['owner-manual', 'unknown'], agentboard: ['owner-manual', 'unknown'],
+  });
   for (const id of ['upwork', 'mercor', 'atsoho', 'doska']) {
     const a = NOAH_ACCOUNTS.find((x) => x.id === id);
     assert.ok(a, id); assert.equal(a.earn, undefined, `${id}: 確かめていない印は付けない`);
@@ -35,13 +38,34 @@ void test('売り場の表: 文書の売り場が全部ある。ID・売り場�
   assert.equal(new Set(NOAH_ACCOUNTS.map((a) => a.id)).size, NOAH_ACCOUNTS.length);
 });
 
-void test('出し方: 決まりが allowed でない売り場は、表に何と書いてあっても本人が送る', () => {
-  for (const send of ['api', 'owner-device', 'owner-manual']) {
-    assert.equal(venueSendMode({ send, terms: { state: 'unknown' } }), 'owner-manual');
-    assert.equal(venueSendMode({ send, terms: { state: 'manual-only' } }), 'owner-manual');
-    assert.equal(venueSendMode({ send, terms: { state: 'allowed' } }), send);
+void test('出し方: allowed は表のとおり。silent は注意への同意がある時だけ端末。unknown と manual-only は、同意があっても本人が送る', () => {
+  for (const send of ['api', 'api-confirm', 'owner-device', 'owner-manual']) for (const acked of [undefined, false, true]) {
+    for (const state of ['unknown', 'manual-only']) assert.equal(venueSendMode({ send, terms: { state } }, acked), 'owner-manual', `${state} ${send} ${acked}`);
+    assert.equal(venueSendMode({ send, terms: { state: 'silent' } }, acked), send === 'owner-device' && acked ? 'owner-device' : 'owner-manual', `silent ${send} ${acked}`);
+    assert.equal(venueSendMode({ send, terms: { state: 'allowed' } }, acked), send);
   }
-  for (const v of venues) if (v.terms.state === 'unknown') assert.equal(venueSendMode(v), 'owner-manual', v.id);
+  const coconala = NOAH_VENUES['coconala-requests'];
+  assert.equal(venueSendMode(coconala, true), 'owner-device');
+  assert.equal(venueSendMode(coconala), 'owner-manual');
+});
+
+void test('表から決めた答えは、箱へ入れる所が今読んでいる答えと同じ（門が、同意の無い silent を先に止める）', async (t) => {
+  for (const [id, source] of Object.entries(NOAH_HAND_SOURCES)) {
+    assert.equal(venueSendMode(NOAH_VENUES[id], true) === 'owner-device', source.send === 'device', id);
+    // 端末が送り得る売り場は、必ず silent か allowed で門に掛かる。
+    if (source.send === 'device') assert.equal(noahHandRule('earn.proposal.send', id, TODAY), 'silent', id);
+  }
+  for (const acked of [false, true]) {
+    const modes = [];
+    const f = handsFixture(t, {
+      rule: (hand, destination) => noahHandRule(hand, destination, TODAY),
+      executors: { 'earn.proposal.send': async (_ctx, args) => { modes.push(venueSendMode(NOAH_VENUES[args.source], true)); return { state: 'sent', summary: '' }; } },
+    });
+    await f.entrust(); await f.agree({ acks: acked ? [{ destination: 'coconala-requests', version: NOAH_MANDATE_ACK_VERSION }] : [] }); await f.read(['coconala_100']);
+    await f.round(reply(handLine('earn.proposal.send', proposal('coconala_100'))));
+    assert.deepEqual(modes, acked ? ['owner-device'] : []);
+    if (!acked) assert.equal(f.rows('noah_hand_calls')[0].reason, 'rule_silent');
+  }
 });
 
 void test('読む部品: 表の readReady・前からある形・読み手の 3 つが同じ売り場を指す。無い売り場は読まない・応募の引数も通らない', async () => {
