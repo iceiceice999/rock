@@ -54,13 +54,15 @@ void test('毎分の合図: 見回りを 1 行足しただけで、返事の形�
 });
 
 void test('今つながっている物: 売り場の公式の口は 0。口座の着金を読む役は無い（入金を読み戻す手は unbound）', async () => {
-  const { NOAH_AFTER_DESKS, NOAH_AFTER_BANK, noahAfterDesk, noahAfterExecutors } = await lib('noah-hands-after-server');
+  const { NOAH_AFTER_DESKS, NOAH_AFTER_BANK, noahAfterDesk, noahAfterExecutors, noahAfterHandConnected } = await lib('noah-hands-after-server');
   const { createNoahHandsStore } = await lib('noah-hands-store');
   assert.deepEqual(Object.keys(NOAH_AFTER_DESKS), []);
   assert.equal(NOAH_AFTER_BANK, null);
   assert.equal(noahAfterDesk('coconala-requests'), null);
   const executors = noahAfterExecutors({ db: null, cipher: { seal: async () => '', open: async () => null }, key: 'cd'.repeat(32), hands: createNoahHandsStore({ db: null }), agents: { get: async () => null } });
   assert.equal(executors['earn.payment.readback'], undefined);
+  // 「今つながっているか」は、実行する役の有無と、いつも同じ。
+  for (const [hand, executor] of Object.entries(executors)) assert.equal(noahAfterHandConnected(hand), executor !== undefined, hand);
   assert.equal(typeof executors['earn.reply.send'], 'function');
   assert.equal(typeof executors['earn.delivery.submit'], 'function');
 });

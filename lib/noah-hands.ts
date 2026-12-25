@@ -310,13 +310,20 @@ function afterHandTarget(hand: AfterHandName, args: AfterHandArgs): { destinatio
 
 // ---------------- 設計の手 ----------------
 /**
+ * その手が、今つながっているか（実行する役があり、設定が開いているか）。台帳の status（ready）は「コードがある」で、「使える」ではない。
+ * 正本は lib/noah-hands-server.ts の noahHandConnected。つながっていない手は、画面で「予定」と出し、新しい設計と委任状では選べない。
+ */
+export type HandConnected = (hand: HandName) => boolean;
+/**
  * 設計の `hands` を読む。undefined は「手が無い」（undefined を返す。`hands: []` を足さない）。
  * 4 つまで・ready の手だけ・重なりなし。台帳の順に並べる。合わない時は null。
+ * connected は、新しい設計を受ける所だけが渡す（つながっていない手が 1 つでもあれば null）。もう保存してある設計を読む時は渡さない（つなぎ方が変わっても、設計は読める）。
  */
-export function designHands(value: unknown): HandName[] | undefined | null {
+export function designHands(value: unknown, connected?: HandConnected): HandName[] | undefined | null {
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || value.length > NOAH_HANDS_LIMITS.handsPerDesign) return null;
   if (!value.every(handReady) || new Set(value).size !== value.length) return null;
+  if (connected && !value.every(connected)) return null;
   if (!value.length) return undefined;
   return NOAH_HAND_NAMES.filter((name) => value.includes(name));
 }

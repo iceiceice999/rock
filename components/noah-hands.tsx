@@ -14,7 +14,7 @@ import styles from './noah-standing.module.css';
 type Level = 'none' | 'contact' | 'payout' | 'document';
 type HandsView = {
   open: true; ownerScope: string;
-  ledger: { name: string; kind: string; status: string; label: string; summary: string }[];
+  ledger: { name: string; kind: string; status: string; label: string; summary: string; connected?: boolean }[];
   agentHands?: string[];
   /** この Agent の合格の条件を、納品の検収が機械で読めない。 */
   acceptanceUnread?: boolean;
@@ -105,7 +105,9 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   if (!view || !hands.length) return null;
   const live = view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.expiresAt > readAt);
   const label = (name: string) => t(view.ledger.find(h => h.name === name)?.label ?? name);
-  const chosen = picked ?? hands;
+  // つながっていない手は「予定」と出し、選べない（connected が無い返事は、前のとおり全部選べる）。
+  const usable = (name: string) => view.ledger.find(h => h.name === name)?.connected !== false;
+  const chosen = (picked ?? hands).filter(usable);
   const L = view.limits;
   const sendsValue = sends ?? L.sendsPerDayDefault, signupsValue = signups ?? L.signupsPerMonthDefault, monthsValue = months ?? L.monthsDefault;
   const ready = chosen.length > 0 && agreed && Number.isInteger(sendsValue) && sendsValue >= 0 && sendsValue <= L.sendsPerDayMax
@@ -117,7 +119,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
 
   return <div className={styles.messages} data-noah-hands="">
     <h4>{t('この Agent が持つ手')}</h4>
-    <ul>{hands.map(name => <li key={name}>{label(name)}</li>)}</ul>
+    <ul>{hands.map(name => <li key={name} data-hand-planned={usable(name) ? undefined : ''}>{label(name)}{usable(name) ? '' : t('（予定）')}</li>)}</ul>
+    {!hands.every(usable) && <p className={styles.note}>{t('「予定」の手は、まだつながっていないので動きません。委任状にも入りません。')}</p>}
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {notice && <p className={styles.note}>{t(notice)}</p>}
     {!live ? <form onSubmit={event => {
@@ -129,7 +132,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <h5>{t('委任状')}</h5>
       <fieldset className={styles.choices}>
         <legend>{t('任せる手')}</legend>
-        {hands.map(name => <label key={name} className={styles.check}><input type="checkbox" checked={chosen.includes(name)} disabled={pending}
+        {hands.filter(usable).map(name => <label key={name} className={styles.check}><input type="checkbox" checked={chosen.includes(name)} disabled={pending}
           onChange={event => { setPicked(event.target.checked ? [...chosen, name] : chosen.filter(h => h !== name)); setAgreed(false); }} />{label(name)}</label>)}
       </fieldset>
       <label>{t('どの段の本人情報まで')}<select value={level} disabled={pending} onChange={event => { setLevel(event.target.value as Level); setAgreed(false); }}>

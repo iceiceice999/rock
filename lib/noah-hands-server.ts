@@ -26,7 +26,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
 import { noahAfterHandRule } from './noah-hands-after';
-import { noahAfterAcceptanceReadable, noahAfterExecutors } from './noah-hands-after-server';
+import { noahAfterAcceptanceReadable, noahAfterExecutors, noahAfterHandConnected } from './noah-hands-after-server';
 import { isAfterHand } from './noah-hands';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { NOAH_HAND_SOURCES, type HandLevel, type HandName } from './noah-hands';
@@ -51,6 +51,20 @@ export function noahDoveOpen() {
   try { return config().NOAH_STANDING === 'on' && noahDoveParts(database()) !== null; } catch { return false; }
 }
 
+/** 登録の受付の印（NOAH_REGISTRATION_AGENT_TOKEN）。短い物は使わない。 */
+const registrationToken = () => { const token = config().NOAH_REGISTRATION_AGENT_TOKEN; return typeof token === 'string' && token.length >= 32 ? token : null; };
+/**
+ * その手が、今つながっているか。下の noahHandsRunner の executors と同じ条件で見る（つながっていない手は、門で unbound になる）。
+ * 画面の「予定」・Eve の設計・委任状が、これを読む。
+ */
+export function noahHandConnected(hand: HandName): boolean {
+  if (!noahHandsOpen()) return false;
+  if (hand === 'earn.sources.read') return config().NOAH_WORK_SHARE_PUBLIC_READ === 'true';
+  if (hand === 'registration.start') return registrationToken() !== null;
+  if (config().NOAH_DOVE !== 'on' || !noahSnsCipher(config().NOAH_HANDS_KEY, NOAH_HAND_DISPATCH_CIPHER_INFO)) return false;
+  return !isAfterHand(hand) || noahAfterHandConnected(hand);
+}
+
 function registrationProviders(): { providers: ConfiguredRegistration[]; runtime: ReturnType<typeof noahRegistrationRuntime> } {
   const runtime = noahRegistrationRuntime();
   const providers = [...parseRegistrationProviders(config().NOAH_REGISTRATION_PROVIDERS).filter((p) => p.execution !== 'browser' && !runtime.providers.some((v) => v.id === p.id)), ...runtime.providers];
@@ -69,8 +83,8 @@ async function registrationJobKey(token: string, owner: string, jobId: string) {
 }
 /** 今ある登録の入口を、本人として呼ぶ（値は渡さない。項目の名前と版だけ）。本人の「毎回確かめる」は越えない（confirmed: false）。 */
 function registrationStart(providers: ConfiguredRegistration[], runtime: ReturnType<typeof noahRegistrationRuntime>): RegistrationStartCall | null {
-  const token = config().NOAH_REGISTRATION_AGENT_TOKEN;
-  if (typeof token !== 'string' || token.length < 32) return null;
+  const token = registrationToken();
+  if (!token) return null;
   return async (owner, body) => {
     const api = createNoahRegistrationApi({
       db: database(), providers, executor: runtime.executor, accountStates: runtime.accountStates, token, waitUntil,
@@ -143,7 +157,7 @@ export function noahHandsService() {
     const { providers } = registrationProviders();
     const dove = noahDoveParts(db);
     return createNoahHandsApi({
-      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? {
+      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), connected: noahHandConnected, ...(dove ? {
         rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher, acceptanceReadable: noahAfterAcceptanceReadable,
         // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
         settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
@@ -160,8 +174,8 @@ export function noahHandsService() {
       destinations: () => destinations(providers),
       handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
       registrationKey: (() => {
-        const token = c.NOAH_REGISTRATION_AGENT_TOKEN;
-        return typeof token === 'string' && token.length >= 32 ? (owner: string, jobId: string) => registrationJobKey(token, owner, jobId) : undefined;
+        const token = registrationToken();
+        return token ? (owner: string, jobId: string) => registrationJobKey(token, owner, jobId) : undefined;
       })(),
       isOperator: async (owner) => {
         const access = noahReviewerAccess(async () => owner, c.NOAH_REVIEWER_USER_IDS, c.NOAH_REVIEWER_OWNER_SCOPES);

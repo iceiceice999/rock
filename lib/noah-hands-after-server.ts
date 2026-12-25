@@ -9,6 +9,7 @@ import { jevTrialNeeds, jevTrialVerdict } from './jev-trial.ts';
 import { afterDigester, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
 import { createNoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from './noah-hands-executors.ts';
+import type { HandName } from './noah-hands.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
@@ -18,6 +19,8 @@ export const NOAH_AFTER_DESKS: Readonly<Record<string, AfterDesk>> = Object.free
 export const noahAfterDesk = (source: string): AfterDesk | null => (Object.hasOwn(NOAH_AFTER_DESKS, source) ? NOAH_AFTER_DESKS[source] : null);
 /** 本人の口座の着金を読む役。まだ無い。 */
 export const NOAH_AFTER_BANK: AfterBank | null = null;
+/** 受注の後の手に、実行する役がつながるか（下の noahAfterExecutors と同じ条件。手の鍵と NOAH_DOVE は、lib/noah-hands-server.ts が見る）。 */
+export const noahAfterHandConnected = (hand: HandName): boolean => hand !== 'earn.payment.readback' || NOAH_AFTER_BANK !== null;
 /** 知らせの符号（components/noah-standing.tsx の standingCodeText）。本人が送る返信か納品が、一覧に入った時。 */
 export const NOAH_AFTER_NOTICE = 'hands:after';
 

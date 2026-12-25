@@ -77,6 +77,18 @@ void test('設計の手: 4 つまで・ready だけ・重なりなし・台帳�
   assert.equal(designHands('earn.sources.read'), null);
 });
 
+// 前の試験が「台帳にあるが planned の手」で守っていた事を、今つながっていない手で守る（見直し 8 番）。台帳に無い手（web.open）とは、別の事を見ている。
+void test('設計の手: 台帳にあっても、今つながっていない手は、新しい設計に入らない（1 つでも混ざれば、全部を断る）。もう保存した設計は読める', () => {
+  const connected = (hand) => hand !== 'earn.payment.readback';
+  assert.equal(NOAH_HAND_LEDGER['earn.payment.readback'].status, 'ready');
+  assert.equal(designHands(['earn.payment.readback'], connected), null);
+  assert.equal(designHands(['earn.sources.read', 'earn.payment.readback'], connected), null);
+  assert.deepEqual(designHands(['earn.reply.send', 'earn.sources.read'], connected), ['earn.sources.read', 'earn.reply.send']);
+  assert.equal(designHands([], connected), undefined);
+  assert.equal(designHands(['web.open'], () => true), null);
+  assert.deepEqual(designHands(['earn.payment.readback']), ['earn.payment.readback']);
+});
+
 void test('手を持たない設計は、保存した JSON の差が 0（hands の鍵を足さない）', () => {
   const input = { name: '献立', summary: '毎日の献立を考える', input: '冷蔵庫の中身', outcome: '献立', acceptance: '3 品', workload: 'plan', steps: [{ agentId: null, role: '考える', output: '献立' }] };
   const expected = { name: '献立', summary: '毎日の献立を考える', input: '冷蔵庫の中身', outcome: '献立', acceptance: '3 品', workload: 'plan', steps: [{ role: '考える', output: '献立' }] };

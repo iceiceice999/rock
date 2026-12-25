@@ -11,7 +11,7 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   HAND_DESTINATION, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
-  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandLevel, type HandMandate, type HandName,
+  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, type HandConnected, type HandLevel, type HandMandate, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
 import type { RegistrationHandoff } from './noah-hands-executors.ts';
@@ -25,6 +25,8 @@ export type NoahHandsApiDeps = {
   store: NoahHandsStore;
   /** 本人の自分用 Agent（lib/noah-personal-agents.ts の personalAgents）。本人の物でなければ null。 */
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
+  /** その手が、今つながっているか（lib/noah-hands-server.ts の noahHandConnected）。省くと、全部つながっている物として読む。 */
+  connected?: HandConnected;
   /** 確かめた登録先（ID と要る段）。 */
   destinations: () => { id: string; level: HandLevel }[];
   /** 本人がする登録に渡す物（登録先の名前・登録の画面・そろえてある項目の名前。値は入れない）。無い時は、画面に出さない。 */
@@ -68,6 +70,7 @@ const int = (value: unknown, min: number, max: number, message: string) => (Numb
 
 export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   const now = deps.now ?? Date.now, uuid = deps.uuid ?? (() => crypto.randomUUID());
+  const connected: HandConnected = deps.connected ?? (() => true);
   const known = () => new Map<string, HandLevel>([...Object.keys(NOAH_HAND_SOURCES).map((id) => [id, 'none'] as const), ...deps.destinations().map((d) => [d.id, d.level] as const)]);
   /** 決まりに何も書いていない相手（本人が注意に同意した時だけ応募できる）。 */
   const silent = (id: string) => !!deps.rule && NOAH_HAND_NAMES.some((h) => deps.rule!(h, id) === 'silent');
@@ -81,7 +84,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const mandates = (await deps.store.mandates(owner)).filter((m) => !agentId || m.agentId === agentId);
     return {
       open: true, ownerScope,
-      ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
+      ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary, connected: connected(name) })),
       ...(agentId ? { agentHands: designHands(plan?.hands) ?? [] } : {}),
       ...(deps.acceptanceReadable && plan && designHands(plan.hands)?.includes('earn.delivery.submit') && !deps.acceptanceReadable(plan) ? { acceptanceUnread: true } : {}),
       destinations: [...known()].map(([id, level]) => ({ id, level, label: NOAH_HAND_SOURCES[id]?.label ?? id, ...(silent(id) ? { needsAck: true } : {}) })),
@@ -117,6 +120,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const designed = designHands(record!.plan.hands) ?? [];
     if (!Array.isArray(b.hands) || !b.hands.length || new Set(b.hands).size !== b.hands.length || !b.hands.every((h) => designed.includes(h as HandName))) fail('この Agent が持つ手から選んでください。');
     const hands = NOAH_HAND_NAMES.filter((h) => (b.hands as unknown[]).includes(h));
+    if (!hands.every(connected)) fail('まだつながっていない手は、任せられません。');
     if (!isHandLevel(b.level)) fail('本人情報の段を確認してください。');
     const table = known();
     // 相手は、同意した時の一覧で固める（後から広がる値は受けない）。

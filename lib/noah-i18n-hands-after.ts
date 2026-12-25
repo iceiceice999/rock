@@ -78,6 +78,26 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
   '売り場の記録で確かめています': ['Checking the marketplace record', '正在核对平台记录', '판매처 기록으로 확인하고 있습니다', 'Comprobando el registro de la plataforma', 'جارٍ التحقق من سجل المنصة'],
   '送らないと決めました': ['You decided not to send it', '你决定不发送', '보내지 않기로 했습니다', 'Decidiste no enviarlo', 'قررت عدم الإرسال'],
   '「送った」の返事がないまま、期限が来ました': ['The time ran out without a "Sent" answer', '在没有收到“已发送”的回答的情况下已到期', '"보냈음" 답이 없는 채 기한이 지났습니다', 'Se acabó el plazo sin la respuesta «Enviada»', 'انتهت المدة دون إجابة «أُرسل»'],
+  // つながっていない手（予定）。
+  '「予定」の手は、まだつながっていないので動きません。委任状にも入りません。': [
+    'Hands marked "planned" are not connected yet, so they do not run. They are not part of the mandate either.',
+    '标为“计划”的操作尚未连接，因此不会执行，也不会写入委托书。',
+    '"예정"인 손은 아직 연결되지 않아 동작하지 않습니다. 위임장에도 들어가지 않습니다.',
+    'Las acciones marcadas como «previsto» aún no están conectadas, así que no funcionan. Tampoco entran en el mandato.',
+    'الأيدي المعلَّمة «مخطط له» غير متصلة بعد، لذلك لا تعمل ولا تدخل في التفويض.',
+  ],
+  '予定の手（まだつながっていないので、この設計には入れていません）': [
+    'Planned hands (not connected yet, so not included in this design)', '计划中的操作（尚未连接，因此未写入此设计）', '예정인 손(아직 연결되지 않아 이 설계에는 넣지 않았습니다)',
+    'Acciones previstas (aún no conectadas, por eso no están en este diseño)', 'أيدٍ مخطط لها (غير متصلة بعد، لذلك لم تُدرج في هذا التصميم)',
+  ],
+  'まだつながっていない手は、任せられません。': ['A hand that is not connected yet cannot be entrusted.', '尚未连接的操作无法委托。', '아직 연결되지 않은 손은 맡길 수 없습니다.', 'No se puede encargar una acción que aún no está conectada.', 'لا يمكن توكيل يد غير متصلة بعد.'],
+  'この設計には、まだつながっていない手が入っています。Eve に、今使える手だけの設計を頼んでください。': [
+    'This design contains a hand that is not connected yet. Please ask Eve for a design that uses only the hands available now.',
+    '此设计包含尚未连接的操作。请让 Eve 设计一个只使用目前可用操作的方案。',
+    '이 설계에는 아직 연결되지 않은 손이 들어 있습니다. Eve에게 지금 쓸 수 있는 손만으로 설계를 부탁해 주세요.',
+    'Este diseño incluye una acción que aún no está conectada. Pide a Eve un diseño que use solo las acciones disponibles ahora.',
+    'يتضمن هذا التصميم يدًا غير متصلة بعد. اطلب من Eve تصميمًا يستخدم الأيدي المتاحة الآن فقط.',
+  ],
   // 手の台帳（lib/noah-hands.ts）の、受注の後の 3 つの手の説明。Eve の設計案の画面に出る。
   '受注 1 つについて、売り場の入金の記録と、口座の着金を照らします。読むだけで、お金は動かしません。': [
     'For one order, it checks the marketplace payout record against the deposit in your bank account. It only reads; it never moves money.',

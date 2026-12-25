@@ -1,3 +1,4 @@
+import { designHands, type HandConnected } from './noah-hands.ts';
 import { mcpBuildResult, type McpBuild } from './eve-model-source.ts';
 import type { NoahAskItem } from './noah-ask-view.ts';
 import { automationStore, type AutomationDb } from './noah-automation-store.ts';
@@ -120,6 +121,8 @@ export function createNoahPersonalAgentsApi(deps: {
   shelf?: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
   /** 設定 NOAH_HANDS が開いているか（作業票 293）。閉じている時は、手を持つ設計を保存させない。 */
   handsOpen?: boolean;
+  /** その手が、今つながっているか（lib/noah-hands-server.ts の noahHandConnected）。つながっていない手を持つ設計は、保存させない。省くと、見ない。 */
+  handConnected?: HandConnected;
   /** 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP）が開いているか。閉じている時は、oneTap の求めを受け付けない。 */
   oneTapOpen?: boolean;
   now?: () => number;
@@ -148,6 +151,7 @@ export function createNoahPersonalAgentsApi(deps: {
       if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel','mcpAskId','runModel', ...(deps.oneTapOpen ? ['oneTap', 'trialJobId'] : [])].includes(k)) || (body.oneTap !== undefined && body.oneTap !== true) || (body.trialJobId !== undefined && (!body.oneTap || !noahCloudId(body.trialJobId)))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
       const plan = evePersonalPlan(body.plan);
       if (!plan || (plan.hands && !deps.handsOpen)) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
+      if (plan.hands && deps.handConnected && !designHands(plan.hands, deps.handConnected)) throw new NoahAgentError('この設計には、まだつながっていない手が入っています。Eve に、今使える手だけの設計を頼んでください。');
       const runModel = body.runModel;
       if (runModel !== undefined && !isEveCloudBuildModel(runModel)) throw new NoahAgentError('実行モデルを選び直してください。');
       const cloudModel = isEveCloudBuildModel(body.buildModel) ? body.buildModel : undefined;
