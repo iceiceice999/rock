@@ -1,7 +1,10 @@
 // Chrome の横の窓から言葉を渡す札（W-eve-search-to-build-4。lib/noah-in-place-make.ts）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { NOAH_IN_PLACE_MAKE_KEY as KEY, NOAH_IN_PLACE_MAKE_TTL_MS as TTL, noahInPlaceExtensionId, noahInPlaceMakeAsk, noahInPlaceMakeDesk, noahInPlaceMakePut } from '../lib/noah-in-place-make.ts';
 import { noahSearchQueryFromUrl } from '../lib/noah-need-signals.ts';
 
@@ -58,8 +61,7 @@ void test('拡張の設定: 聞けるのは https://avoado.si だけ。読める
   assert.equal(noahSearchQueryFromUrl('https://www.google.com/search?q=' + encodeURIComponent(words)), words);
   assert.equal(noahSearchQueryFromUrl('https://example.com/search?q=secret'), null);
 });
-void test('拡張の組み立ての印: 既定は閉。true の時だけ、札の道を使う', async t => {
-  const { execFileSync } = await import('node:child_process'), { mkdtempSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+void test('拡張の組み立ての印: 既定は閉。true の時だけ、札の道を使う', t => {
   const { NOAH_IN_PLACE_ONE_TAP: _flag, ...env } = process.env;
   const built = value => {
     const out = mkdtempSync(join(tmpdir(), 'noah-in-place-flag-')); t.after(() => rmSync(out, { recursive: true, force: true }));
