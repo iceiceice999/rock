@@ -5,7 +5,9 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runTeam } from '../lib/eve-team.ts';
-import { chapterLines, plans, protectDraft, workshopProgram } from '../lib/eve-workshop.ts';
+import { chapterLines, plans, protectDraft, workshopProgram, FREE_TIER_REVIEW_DAYS, freeTierRecords, freeTierRow, freeTierState } from '../lib/eve-workshop.ts';
+import { compareFreeCatalog } from '../lib/eve-llm-free-catalog.ts';
+import catalog from '../scripts/eve-llm-free-catalog.json' with { type:'json' };
 import { eveLocalSynth } from '../lib/eve-voice.ts';
 import { guides } from '../lib/eve-workshop-guides.ts';
 
@@ -89,7 +91,41 @@ void test('制作室は単一のオフラインファイルを作り、既存の
     assert.ok(new URL(guide.link).protocol==='https:');
     assert.ok(html.includes(guide.link));
   }
+  const readable=html.replace(/\\u([0-9a-f]{4})/giu,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
+  assert.ok(html.includes(freeTierRecords['cloudflare-workers-ai'].page));
+  for (const label of ['未確認','見直しが要る','無料枠の上限','期限','カード','公式のページ','確かめた日']) assert.ok(readable.includes(label),label);
   if (process.platform!=='win32') assert.equal(statSync(path).mode & 0o077,0);
   assert.throws(build);
   assert.equal(readFileSync(path,'utf8'),html);
+});
+void test('無料枠の行は、確かめた日と公式のページが無ければ「未確認」、30日を過ぎたら「見直しが要る」',()=>{
+  const page='https://example.com/pricing';
+  const state=(confirmed,today='2026-12-25')=>freeTierState({page,confirmed},today);
+  assert.equal(FREE_TIER_REVIEW_DAYS,30);
+  assert.equal(state('2026-12-25'),'公式のページを確認');
+  assert.equal(state('2026-11-25'),'公式のページを確認'); // ちょうど 30 日
+  assert.equal(state('2026-11-24'),'見直しが要る'); // 31 日
+  assert.equal(state('2026-12-15','2027-01-14'),'公式のページを確認'); // 年をまたぐ 30 日
+  assert.equal(state('2026-12-15','2027-01-15'),'見直しが要る');
+  for (const bad of [null,'','不明','2026/12/20','2026-02-30','2026-13-01','2026-12-26']) assert.equal(state(bad),'未確認',String(bad));
+  assert.equal(state('2026-12-20','不明'),'未確認');
+  assert.equal(freeTierState({page:null,confirmed:'2026-12-20'},'2026-12-25'),'未確認');
+  assert.equal(freeTierState({page:null,confirmed:'2026-01-01'},'2026-12-25'),'未確認');
+});
+void test('無料枠の表は全部の行に7つの列があり、記録の無い提供元を確かめた事にしない',()=>{
+  const {routes}=compareFreeCatalog(catalog,null,{step:'extract',inputBytes:4096});
+  const rows=routes.map(r=>freeTierRow(r,'2026-12-25'));
+  assert.equal(rows.length,routes.length);
+  for (const row of rows) {
+    for (const key of ['provider','model','limit','until','card']) assert.ok(typeof row[key]==='string' && row[key],key);
+    assert.ok('page' in row && 'confirmed' in row);
+    if (!row.page || !row.confirmed) assert.equal(row.state,'未確認');
+    else assert.equal(new URL(row.page).protocol,'https:');
+  }
+  // 一覧の調査日を、公式のページで確かめた日に使い回さない。
+  assert.deepEqual([...new Set(rows.filter(r=>r.state!=='未確認').map(r=>r.provider))],['cloudflare-workers-ai']);
+  assert.ok(Object.keys(freeTierRecords).every(id=>routes.some(r=>r.provider===id)));
+  const route={provider:'constructor',model:'m',card:true,flags:['limited-time']};
+  assert.deepEqual(freeTierRow(route,'2026-12-25'),{provider:'constructor',model:'m',limit:'未確認',
+    until:'期間限定（終わる日は未確認）',card:'必要',page:null,confirmed:null,state:'未確認'});
 });
