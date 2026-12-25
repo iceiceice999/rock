@@ -10,6 +10,7 @@ import { lstat, readdir, realpath } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
+import { placeKind } from './places.mjs';
 import { CANDIDATE_DIR } from './record.mjs';
 
 const run = promisify(execFile);
@@ -23,7 +24,9 @@ const SKIP_DIRS = new Set([
   '$RECYCLE.BIN', 'System Volume Information', CANDIDATE_DIR,
 ]);
 // Packages that look like folders on macOS. They are one thing; never look inside.
-const PACKAGE_SUFFIXES = ['.app', '.photoslibrary', '.musiclibrary', '.tvlibrary', '.fcpbundle', '.logicx', '.band', '.imovielibrary', '.bundle', '.framework', '.plugin', '.xcodeproj', '.xcworkspace', '.pages', '.numbers', '.key'];
+const PACKAGE_SUFFIXES = ['.app', '.photoslibrary', '.musiclibrary', '.tvlibrary', '.fcpbundle', '.logicx', '.band', '.imovielibrary', '.bundle', '.framework', '.plugin', '.xcodeproj', '.xcworkspace', '.pages', '.numbers', '.key',
+  // A mail box is never opened (審議 2 章 (4)); only saved attachments and .eml files are.
+  '.mbox'];
 const SKIP_FILES = new Set(['.DS_Store', 'Icon\r', 'desktop.ini', 'Thumbs.db', '.localized']);
 
 /**
@@ -61,7 +64,7 @@ export function isCloudOnly(stats) {
 
 /**
  * Lists the files under each root. Returns { files, truncated, skipped, bundles }.
- * Each file: { path, root, rel, name, size, modifiedAt, createdAt, cloudOnly }.
+ * Each file: { path, root, place, rel, name, size, modifiedAt, createdAt, cloudOnly }.
  * Each bundle: { root, rel, kind } (a project or vault that was not opened).
  * The chosen folder itself is walked even when it is a bundle, except a folder
  * in a project with .git (R-noah-letting-go-07).
@@ -87,6 +90,7 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, isSeen = () =>
       bundles.push({ root, rel: basename(root), kind: 'git' });
       continue;
     }
+    const place = placeKind(root);
     const stack = [{ dir: root, depth: 0 }];
     while (stack.length) {
       const { dir, depth } = stack.pop();
@@ -125,6 +129,7 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, isSeen = () =>
         const file = {
           path,
           root,
+          place,
           rel: relative(root, path).split(sep).join('/'),
           name: entry.name,
           size: stats.size,

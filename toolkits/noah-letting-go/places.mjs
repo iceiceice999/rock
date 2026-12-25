@@ -7,6 +7,7 @@ import { realpathSync } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
+import { isGoogleDrivePath } from './drive.mjs';
 
 export const price = {
   model: 'free',
@@ -25,12 +26,34 @@ export const foldersSchema = {
   description: '見るフォルダ（絶対パスか ~/ から）。ホームの中か、外付けドライブ（/Volumes/...）だけ',
 };
 
+/** The four places the agent looks in (R-noah-letting-go-04). */
+export const PLACES = Object.freeze({ mac: 'mac', googleDrive: 'google-drive', icloud: 'icloud', external: 'external' });
+
+/** Which of the four places a full path is in. */
+export function placeKind(path, { home = homedir() } = {}) {
+  const full = resolve(path);
+  if (isGoogleDrivePath(full, { home })) return PLACES.googleDrive;
+  if (/\/Library\/Mobile Documents(\/|$)/i.test(full)) return PLACES.icloud;
+  if (!full.startsWith(resolve(home) + sep) && /^\/(Volumes|media|mnt)\/[^/]+/.test(full)) return PLACES.external;
+  return PLACES.mac;
+}
+
+/**
+ * ~/Library holds mail boxes and other programs' data, and cloud drives that
+ * are not one of the four places. Only iCloud Drive and Google Drive are open.
+ */
+function closedLibrary(full, home) {
+  const rest = full.slice(resolve(home).length + 1);
+  if (!/^Library(\/|$)/i.test(rest)) return false;
+  return !/^Library\/(Mobile Documents\/[^/]+|CloudStorage\/GoogleDrive-[^/]+)(\/|$)/i.test(rest);
+}
+
 /** Only the person's own folders: inside home, or an external drive. Never home itself or the whole disk. */
 export function allowedFolder(path, { home = homedir(), platform = process.platform } = {}) {
   if (typeof path !== 'string' || !path.startsWith('/')) return false;
   const full = resolve(path);
   if (full === resolve(home)) return false;
-  if (full.startsWith(resolve(home) + sep)) return true;
+  if (full.startsWith(resolve(home) + sep)) return !closedLibrary(full, home);
   if (platform === 'darwin') return /^\/Volumes\/[^/]+(\/.*)?$/.test(full) && full.split('/').length >= 3;
   return /^\/(media|mnt)\/[^/]+\/[^/]+/.test(full);
 }
@@ -51,8 +74,8 @@ async function isFolder(path) {
 
 /**
  * The usual places a person keeps papers, that exist on this computer:
- * Documents, Desktop, Downloads, Pictures, iCloud Drive, each cloud drive
- * under ~/Library/CloudStorage (Google Drive's "My Drive"), and external drives.
+ * Documents, Desktop, Downloads, Pictures, iCloud Drive, Google Drive's
+ * "My Drive" (one per account), and external drives.
  */
 export async function usualPlaces({ home = homedir(), platform = process.platform } = {}) {
   const places = [];
@@ -66,8 +89,10 @@ export async function usualPlaces({ home = homedir(), platform = process.platfor
   await add('iCloud Drive', 'cloud', join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs'));
   const storage = join(home, 'Library', 'CloudStorage');
   for (const name of (await readdir(storage).catch(() => [])).sort()) {
+    // Other companies' drives are not one of the four places.
+    if (!name.startsWith('GoogleDrive-')) continue;
     const base = join(storage, name);
-    const label = name.startsWith('GoogleDrive-') ? `Google ドライブ（${name.slice(12)}）` : name.split('-')[0];
+    const label = `Google ドライブ（${name.slice(12)}）`;
     const myDrive = ['My Drive', 'マイドライブ'].map((part) => join(base, part));
     let added = false;
     for (const path of myDrive) {
@@ -78,6 +103,8 @@ export async function usualPlaces({ home = homedir(), platform = process.platfor
     }
     if (!added) await add(label, 'cloud', base);
   }
+  // The folder Google Drive for Mac makes in home when it keeps a full copy (a link to the above is not a folder).
+  for (const name of ['My Drive', 'マイドライブ']) await add('Google ドライブ（この Mac に写した物）', 'cloud', join(home, name));
   if (platform === 'darwin') {
     for (const name of (await readdir('/Volumes').catch(() => [])).sort()) {
       const path = join('/Volumes', name);
@@ -105,7 +132,7 @@ function realOrSelf(path) {
 // Checked on the path as written and on where it really points ("/Volumes/Macintosh HD" points at "/").
 export function checkFolders(list, options) {
   const bad = (list ?? []).map((path) => expandHome(path, options.home)).filter((path) => !allowedFolder(path, options) || !allowedFolder(realOrSelf(path), options));
-  if (bad.length) return { status: 'folder-not-allowed', writes: 'none', message: `見られるのは、ホームの中のフォルダか外付けドライブだけです（${bad.length} 件）。` };
+  if (bad.length) return { status: 'folder-not-allowed', writes: 'none', message: `見られるのは、ホームの中のフォルダ・iCloud Drive・Google ドライブ・外付けドライブだけです（${bad.length} 件）。` };
   return null;
 }
 
