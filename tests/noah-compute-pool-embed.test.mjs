@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { allowPoolRejoin, createPoolEmbed } from '../lib/noah-compute-pool-embed.ts';
+import { allowPoolRejoin, clearPoolBrowserDevice, createPoolEmbed } from '../lib/noah-compute-pool-embed.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 import { poolWorkload } from '../lib/noah-compute-pool-workloads.ts';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
@@ -656,5 +656,22 @@ void test('another person signing in on the page stops the first person\'s devic
   await embed.start({ workers: 1, kind: 'browser' });
   await eventually(() => embed.state().phase === 'idle' && embed.state().workers === 0, JSON.stringify(embed.state()));
   assert.equal(storage.getItem('noah.pool.browser-device.v1'), null);
+  embed.dispose();
+});
+
+void test('stopping this browser from the device list also waits for the person to agree again', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const calls = installFetch(t, app);
+  const storage = memoryStorage();
+  clearPoolBrowserDevice(storage);
+  const embed = testEmbed({ publish: () => {}, storage, runtime: workingRuntime(), online: () => true });
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'signedOut');
+  assert.equal(calls.length, 0);
+  allowPoolRejoin('browser', storage);
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'sharing');
+  assert.equal(actions(calls, 'enroll'), 1);
+  await embed.stop();
   embed.dispose();
 });

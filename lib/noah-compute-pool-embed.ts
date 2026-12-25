@@ -119,12 +119,10 @@ export function readPoolBrowserDevice(owner: string, kind: Kind = 'browser', sto
   return value && value.owner === owner && typeof value.id === 'string' && typeof value.token === 'string' && value.token ? value : null;
 }
 
-export function clearPoolBrowserDevice() {
-  try {
-    localStorage.removeItem(deviceKey('browser'));
-    localStorage.removeItem('noah.pool.embed-device.browser');
-  }
-  catch { /* Storage may be unavailable. */ }
+/** 「提供を停止」 on this browser: forget the device, and register none until the person agrees again. */
+export function clearPoolBrowserDevice(storage?: StorageAccess) {
+  clearStoredDevice('browser', storage);
+  writeSaved(stoppedKey('browser'), { at: Date.now() }, storage);
 }
 
 function savedDevice(board: HostBoard, kind: Kind, storage?: StorageAccess): Device | null {
@@ -345,6 +343,8 @@ export function createPoolEmbed(
       readFailures = 0;
       if (!reply.open || !reply.accepting) return closePool();
       board = reply;
+      // This read also covers the device that is about to be registered.
+      lastStatusAt = lastAccountAt;
       settle(0, 0, 0, { balance: reply.points.total, earnedThisMonth: reply.earnedThisMonth });
     } catch (failure) {
       if (lifetime.signal.aborted) return;

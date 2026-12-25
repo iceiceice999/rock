@@ -132,14 +132,16 @@ export default function NoahComputePool() {
     if (device?.id !== sharingId) return;
     const controller = new AbortController();
     const read = makeBrowserPoolApi('/api/noah/shared-compute/pool', device.id, device.token);
-    const timer = window.setInterval(() => {
+    const timer = setInterval(() => {
       read('status', {}, controller.signal).then(status => {
         if (controller.signal.aborted) return;
         const { validTotal, invalidTotal } = status as { validTotal: number; invalidTotal: number };
         setBoard(current => current && { ...current, devices: current.devices.map(row => row.id === sharingId ? { ...row, validTotal, invalidTotal } : row) });
       }).catch(() => { /* The work loop reports its own failures. */ });
     }, 60_000);
-    return () => { controller.abort(); window.clearInterval(timer); };
+    // The person's points change slowly: read the account every ten minutes (候補).
+    const account = setInterval(() => setRefresh(value => value + 1), 600_000);
+    return () => { controller.abort(); clearInterval(timer); clearInterval(account); };
   }, [sharingId, sharingOwner]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setPair(readPoolPair(window.location.search)));
@@ -191,7 +193,11 @@ export default function NoahComputePool() {
       const totals = await runPoolBrowser({
         board: board!, kind: 'browser', workers: 2, signal: controller.signal,
         eligible: async () => browserEligible(await browserConditions(), { power: onPower, network: onWifi }),
-        onDevice: deviceId => setSession({ deviceId, line: 'プログラムを確かめています…' }),
+        onDevice: deviceId => {
+          setSession({ deviceId, line: 'プログラムを確かめています…' });
+          // A device registered just now is not in the list yet.
+          if (!board!.devices.some(device => device.id === deviceId)) reload();
+        },
         log: line => setSession(current => current && { ...current, line }),
       });
       setNotice(t('参加を終えました。ロット {total} 件のうち {passed} 件が合格しました。', { total: n(totals.lots), passed: n(totals.accepted) }));
@@ -212,7 +218,7 @@ export default function NoahComputePool() {
       setShown({ requestId, text: data.results?.map(lot => lot.result?.text ?? '（結果の保存期間が終わりました）').join('\n\n') ?? '' });
     } catch (failure) { setError(failure instanceof Error ? failure.message : '成果を開けませんでした。'); }
   }
-  const chosenTotal = speed === 'express' ? estimate?.express?.total : speed === 'express-wide' ? estimate?.expressWide?.total : estimate?.normal.total;
+  const chosenTotal = speed === 'express' ? estimate?.express?.total : speed === 'express-wide' ? estimate?.expressWide?.total : undefined;
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const canTake = board.points.total < board.tank.needBelow && board.tank.stock >= board.tank.min && board.tank.withdrawnThisMonth < board.tank.monthlyCap;
 
@@ -375,9 +381,9 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
               : t('先に配り、{hedge} 台多く重ねます。同時に {width} ロットまで。合格したロットごとに上乗せ {percent}%。使わなかった分は戻ります。', { hedge: n(board.express!.hedge), width: n(width), percent: n(bps / 100) })}</span>
           </label>;
         })}
-        {speed !== 'normal' && chosenTotal !== undefined && chosenTotal > board.points.total && <div className={base.setup}>
+        {chosenTotal !== undefined && chosenTotal > board.points.total && <div className={base.setup}>
           <output>{t('この速さには、計算枠が足りません（最大 {need} 枠、残り {have} 枠）。', { need: n(chosenTotal), have: n(board.points.total) })}</output>
-          <button type="button" className={common.secondary} onClick={() => setSpeed('normal')}>{t('ふつうの速さで進める')}</button>
+          {estimate!.normal.total <= board.points.total && <button type="button" className={common.secondary} onClick={() => setSpeed('normal')}>{t('ふつうの速さで進める')}</button>}
         </div>}
         <p className={base.note}>{t('速い便は、Noah用eSIMの利用権がある人だけが選べます。鍵やログインが要る工程は、ほかの人の端末へ出しません。')}</p>
       </fieldset>}
