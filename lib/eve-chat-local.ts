@@ -79,6 +79,25 @@ export function eveLocalStore(factory: IDBFactory = indexedDB) {
         tx.onabort = () => reject(tx.error);
       }); } finally { db.close(); }
     },
+    /**
+     * 会話の文を変えない小さい変更（使った計算の記録・設計案ごとの選択）を、今ある会話に足す。読むのと書くのを 1 つの取引で行う。
+     * revision と updatedAt は進めない: 記録だけの保存で、同じ会話を開いている別のタブの次の送信を、食い違いとして止めないため。
+     * 会話がもう無い時と、変わらない時は、何も書かない。
+     */
+    async amend(owner: string, id: string, change: (chat: EveLocalChat) => EveLocalChat): Promise<void> {
+      const db = await open();
+      try { await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('chats', 'readwrite'), store = tx.objectStore('chats'), request = store.get([owner, id]);
+        request.onsuccess = () => {
+          const old = request.result as EveLocalChat | undefined;
+          if (!old) return;
+          const next = change(old);
+          if (next !== old) store.put({ ...next, id: old.id, owner: old.owner, revision: old.revision, updatedAt: old.updatedAt });
+        };
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error('会話を端末へ保存できませんでした。書き出して保管してください。'));
+      }); } finally { db.close(); }
+    },
     async save(chat: EveLocalChat): Promise<EveLocalChat> {
       const db = await open();
       try { return await new Promise((resolve, reject) => {

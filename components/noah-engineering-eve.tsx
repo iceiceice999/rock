@@ -13,7 +13,7 @@ import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/li
 import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { NOAH_HAND_LEDGER, isHandName } from '@/lib/noah-hands';
 import { eveChatContext, eveChatWorkload, parseEveChatReply, type EveChatReply, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
-import { eveDesignModel, eveDesignModelsWith, eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
+import { eveDesignModel, eveDesignModelSavable, eveDesignModelsWith, eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
 import type { LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
@@ -562,21 +562,36 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     try { await task; return true; }
     catch (err) { setStorageError(err instanceof Error ? err.message : '会話を端末へ保存できません。書き出して保管してください。'); return false; }
   }
+  /**
+   * 設計案の「記録」と「選んだモデル」だけの保存。会話の文は変えないので、失敗しても画面を止めない（storageError を立てない）。
+   * 端末に今ある会話を読み直し、そこへ同じ変更を足す。別のタブが先に保存していても、その発言は残る。
+   * 保存できなかった分は、この画面には残り、次に会話を保存する時に一緒に残る。
+   */
+  async function persistAside(change: (chat: EveLocalChat) => EveLocalChat) {
+    const active = current.current;
+    if (!active) return;
+    const next = change(active);
+    if (next === active) return;
+    current.current = next; setChat(next);
+    const task = queue.current.then(() => store.current?.amend(active.owner, active.id, change));
+    queue.current = task.catch(() => {});
+    await queue.current;
+  }
   // 設計案ごとに選んだモデルを、会話と一緒に保存する（W-eve-engine-router-4）。読み直しても、設計案ごとに別々の選択が残る。
   // 保存するのは通常版のモデルだけ。無検閲のモデルか MCP の道具を選んだ時と、自動選択へ戻した時は、保存してある選択を消す。
   useEffect(() => {
     const active = current.current;
     if (!active) return;
-    let designModels = active.designModels;
-    for (const [id, choice] of Object.entries(buildModels))
-      if (active.messages.some(message => message.id === id && message.plan)) designModels = eveDesignModelsWith(designModels, id, choice);
-    if (JSON.stringify(designModels ?? {}) !== JSON.stringify(active.designModels ?? {})) void persist({ ...active, designModels });
+    // 変わった選択だけを足す。別のタブで選んだ、ほかの設計案の選択は変えない。
+    const changed = Object.entries(buildModels).filter(([id, choice]) => active.messages.some(message => message.id === id && message.plan)
+      && eveDesignModel(active, id) !== (eveDesignModelSavable(choice) ? choice : undefined));
+    if (changed.length) void persistAside(chat => ({ ...chat, designModels: changed.reduce((models, [id, choice]) => eveDesignModelsWith(models, id, choice), chat.designModels) }));
   }, [buildModels]);
   /** 使った計算の記録（数だけ）を、その設計案に足す（W-eve-engine-router-6）。同じ番号の記録は 1 回分。設計案がもう無い時は、何もしない。 */
   async function noteUsage(designId: string, row: EveUsageRow | null) {
-    const active = current.current;
-    if (!row || !active || storageError || !active.messages.some(message => message.id === designId && message.plan)) return;
-    await persist({ ...active, messages: active.messages.map(message => message.id === designId ? { ...message, usage: eveUsageAdd(message.usage, row) } : message) });
+    if (!row) return;
+    await persistAside(chat => chat.messages.some(message => message.id === designId && message.plan)
+      ? { ...chat, messages: chat.messages.map(message => message.id === designId ? { ...message, usage: eveUsageAdd(message.usage, row) } : message) } : chat);
   }
   function chooseRoles(models: EveRoleModels) {
     const active = current.current;

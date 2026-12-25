@@ -586,11 +586,20 @@ void test('使った計算の1行の画面: 記録が無ければ出さず、あ
 
 // ---- 設計の画面の通し（相談 → 手順の行 → 試運転 → ビルド）
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '担当者を抜き出す', output: '一覧' }, { agentId: null, role: '優先順位を付ける', output: '計画' }] };
-function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
+function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, brokenNotes = false, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
   const storage = new Map(chats.map(chat => [chat.id, structuredClone(chat)])), jobs = new Map();
   const ui = screen({ now, search, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
-      save: async chat => { const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
+      // 本物（lib/eve-chat-local.ts）と同じ決まり: save は版が合わなければ断る。amend は、今ある会話に足し、版を進めない。
+      save: async chat => {
+        if ((storage.get(chat.id)?.revision ?? 0) !== chat.revision) throw new Error(local.EVE_LOCAL_CONFLICT);
+        const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next;
+      },
+      amend: async (owner, id, change) => {
+        if (brokenNotes) throw new Error('会話を端末へ保存できませんでした。書き出して保管してください。');
+        const old = storage.get(id);
+        if (old?.owner === owner) storage.set(id, { ...structuredClone(change(structuredClone(old))), revision: old.revision });
+      } }) },
   }, fetch({ method, body, url }) {
     if (url.startsWith('/api/noah/cloud-agents')) {
       if (body?.action === 'connect') return { body: { ownerScope: scope, connection: { id: 'connection', state: 'connected' } } };
@@ -836,6 +845,99 @@ void test('設計の画面: 設計案2つに違うモデルを選べて、読み
   assert.equal(s.saved().designModels, undefined);
   assert.equal(s.saved().models.build, large);
   assert.deepEqual([shown(s.page, a), shown(s.page, b)], ['GPT-OSS 120B', 'GPT-OSS 120B']);
+});
+
+/** 端末の保存（IndexedDB）の、試験用の小さい代わり。取引は 1 つずつ進み、abort すると書いた物を捨てる。 */
+function tinyIndexedDb() {
+  const rows = new Map(), key = value => JSON.stringify(value);
+  const request = (target, result) => { queueMicrotask(() => { target.result = structuredClone(result); target.onsuccess?.(); }); return target; };
+  const db = { close() {}, transaction() {
+    const writes = new Map();
+    let aborted = false;
+    const tx = { error: null, abort() { aborted = true; }, objectStore: () => ({
+      get: id => request({}, rows.get(key(id))),
+      put: value => { writes.set(key([value.owner, value.id]), structuredClone(value)); },
+    }) };
+    setImmediate(() => { if (aborted) return tx.onabort?.(); for (const [id, value] of writes) rows.set(id, value); tx.oncomplete?.(); });
+    return tx;
+  } };
+  return { open() { const opening = { result: db }; queueMicrotask(() => opening.onsuccess()); return opening; } };
+}
+void test('記録だけの保存は、今ある会話に足し、版を進めない。別のタブの発言を消さず、次の送信も止めない', async () => {
+  const store = local.eveLocalStore(tinyIndexedDb());
+  const first = await store.save({ ...local.newEveChat(scope), messages: [{ id: 'a', role: 'assistant', content: '案', plan: { name: 'A' } }] });
+  const second = await store.save({ ...first, messages: [...first.messages, { id: 'u', role: 'user', content: '別のタブの発言' }] });
+  // 古い版を持つタブの記録も、新しい会話に足される。2 つ同時でも、どちらも残る。
+  const note = id => chat => ({ ...chat, revision: 99, messages: chat.messages.map(message => message.id === 'a' ? { ...message, usage: eveUsageAdd(message.usage, eveUsageRow(id, 'run', small, 10, 5)) } : message) });
+  await store.amend(scope, first.id, note('run:1'));
+  await store.amend(scope, first.id, note('run:2'));
+  await store.amend(scope, first.id, note('run:1'));
+  const saved = await store.get(scope, first.id);
+  assert.deepEqual(saved.messages.map(message => message.content), ['案', '別のタブの発言']);
+  assert.deepEqual(saved.messages[0].usage.map(row => row.id), ['run:1', 'run:2']);
+  assert.deepEqual([saved.revision, saved.updatedAt], [second.revision, second.updatedAt]);
+  // 新しい版を持つ別のタブは、そのまま保存できる。古い版の会話の保存は、今までどおり断る。
+  await store.save({ ...second, draft: '続き' });
+  await assert.rejects(store.save({ ...first, draft: '古い' }), { message: local.EVE_LOCAL_CONFLICT });
+  // 無い会話・ほかの利用者の会話には、書かない。
+  await store.amend('other', first.id, () => { throw Error('読まない'); });
+  await store.amend(scope, 'missing', () => { throw Error('読まない'); });
+  assert.equal(await store.get('other', first.id), null);
+});
+
+void test('設計の画面: 別のタブが先に保存した後で、モデルを選んでも試運転をしても、画面は止まらず「作る」を押せる', async () => {
+  const other = s => {
+    const chat = s.saved();
+    s.storage.set(chat.id, { ...chat, revision: chat.revision + 1, designModels: { [chat.messages[0].id]: qwen }, messages: [...chat.messages, { id: 'other', role: 'user', content: '別のタブの発言' }] });
+    return s.saved().revision;
+  };
+  const open = s => {
+    assert.equal(s.page.find('button', 'この設計で自分用Agentを作る')[0].props.disabled, false);
+    assert.ok(!s.page.text().includes(local.EVE_LOCAL_CONFLICT));
+    assert.ok(s.saved().messages.some(message => message.content === '別のタブの発言'));
+  };
+  const chosen = eve();
+  await ask(chosen);
+  const [design] = chosen.saved().messages.filter(message => message.plan).map(message => message.id);
+  const revision = other(chosen);
+  await chosen.page.press(chosen.page.nodes(chosen.page.nodes().find(node => node.props.id === 'eve-build-model-' + design)).find(node => node.type === 'button' && chosen.page.text(node).startsWith('GPT-OSS 120B')));
+  await chosen.page.flush();
+  open(chosen);
+  assert.equal(chosen.saved().designModels[design], large);
+  assert.equal(chosen.saved().revision, revision);
+  const tried = eve();
+  await ask(tried);
+  other(tried);
+  await tried.page.click('試してみる');
+  await tried.page.click('接続して試す');
+  await tried.page.flush();
+  open(tried);
+  assert.deepEqual(tried.usage().map(row => row.stage), ['design', 'run']);
+  // そのまま作れて、ビルドの記録も、別のタブの会話に足される。
+  await tried.page.click('この設計で自分用Agentを作る');
+  await tried.page.flush();
+  assert.equal(tried.ui.visits.length, 1);
+  assert.deepEqual(tried.usage().map(row => row.stage), ['design', 'run', 'build']);
+  // 会話の文を送る時は、今までどおり止める（別のタブの発言を上書きしない）。
+  await tried.page.change(tried.page.find('textarea').at(-1), '続き');
+  await tried.page.submit(tried.page.find('form').at(-1));
+  await tried.page.flush();
+  assert.ok(tried.page.text().includes(local.EVE_LOCAL_CONFLICT));
+  assert.ok(tried.saved().messages.some(message => message.content === '別のタブの発言'));
+});
+
+void test('設計の画面: 記録の保存が失敗しても止まらず、画面の数と選択は残り、次の保存で一緒に残る', async () => {
+  const s = eve({ brokenNotes: true });
+  await ask(s);
+  await s.page.click('試してみる');
+  await s.page.click('接続して試す');
+  await s.page.flush();
+  assert.deepEqual(s.usage().map(row => row.stage), ['design']);
+  assert.ok(!s.page.text().includes('保存できませんでした'));
+  assert.equal(s.page.find('button', 'この設計で自分用Agentを作る')[0].props.disabled, false);
+  await s.page.click('試運転を閉じる');
+  await ask(s, 'もっと短く');
+  assert.deepEqual(s.usage().map(row => row.stage), ['design', 'run']);
 });
 
 void test('「モデルを繋ぐ」の一覧: 選べるモデルに提供元と準備の状況を出し、接続済みのMCPを並べる。書きかけの文は残る', async () => {
