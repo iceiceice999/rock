@@ -1,6 +1,7 @@
 'use client';
 
 import type { Place } from './noah-letting-go-types';
+import { DRIVE_NOTE, inGoogleDrive, lines } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
@@ -60,6 +61,7 @@ export function LettingGoPlaces(props: Props) {
         <span>ほかのフォルダ（1 行に 1 つ。~/ から、または /Volumes/ から）</span>
         <textarea rows={2} value={extraFolder} placeholder="~/Documents/大学" onChange={(event) => props.onExtraFolder(event.target.value)} />
       </label>
+      {[...folders, ...lines(extraFolder)].some(inGoogleDrive) && <p className={own.question}>{DRIVE_NOTE}</p>}
       <fieldset className={shared.choices}>
         <legend>判定の AI（この PC の中だけで動きます）</legend>
         <label className={shared.choice}>

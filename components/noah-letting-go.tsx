@@ -30,8 +30,12 @@ const SKIP_TEXT: Record<string, string> = {
   'not-in-candidates': '候補フォルダに無い',
   'place-gone': '置き場所のディスクが外れた',
   'move-failed': '動かせなかった',
-  'drive-shared': 'ほかの人と共有しているので動かさない',
-  'drive-not-confirmed': 'Google ドライブの持ち主を確かめられない',
+  'drive-shared': 'ほかの人の物か、ほかの人と共有している物なので動かさない',
+  'drive-not-confirmed': 'Google ドライブの物は、持ち主と共有を確かめられないので、今は移さない',
+  'category-keep': '「残す」になっている',
+  'category-unsure': '「迷った」になっている',
+  'category-protect': '守る物なので動かさない',
+  'category-unjudged': '中を読めなかったので動かさない',
 };
 
 function focusOnMount(node: HTMLElement | null) {
@@ -87,6 +91,8 @@ export default function NoahLettingGo() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [thingsOpen, setThingsOpen] = useState(false);
   const polling = useRef(false);
+  // Folders this Mac already accepted; the list of moved files looks there too (also for a batch another Mac moved).
+  const listed = useRef<string[]>([]);
   const queue = useRef(createCallQueue()).current;
 
   useEffect(() => () => {
@@ -135,6 +141,13 @@ export default function NoahLettingGo() {
     }
   }
 
+  /** The moved files of every folder in the record on this Mac, not only the ones chosen now. */
+  async function loadMoves() {
+    const result = await call(TOOL_NAMES.moves, listed.current.length ? { folders: listed.current } : {});
+    if (!result.batches) throw new Error(result.message ?? '移した物の一覧を読めませんでした。');
+    setBatches(result.batches);
+  }
+
   const connect = () =>
     guarded(async () => {
       if (!deviceToken()) await connectDevice();
@@ -146,12 +159,16 @@ export default function NoahLettingGo() {
       const [found, profile] = [await call(TOOL_NAMES.places, {}), await call(TOOL_NAMES.profile, {})];
       setPlaces(found.places ?? []);
       setThingsOpen(found.features?.things === true);
-      setFolders((found.places ?? []).filter((place) => place.kind === 'home' && /Documents|Downloads|Desktop/.test(place.folder)).map((place) => place.folder));
+      const usual = (found.places ?? []).filter((place) => place.kind === 'home' && /Documents|Downloads|Desktop/.test(place.folder)).map((place) => place.folder);
+      setFolders(usual);
+      listed.current = usual;
       if (profile.profile) {
         setCardName(profile.profile.name);
         setCardUpdatedAt(profile.profile.updatedAt);
         setCard(Object.fromEntries(CARD_FIELDS.map((field) => [field.key, (profile.profile?.[field.key] ?? []).join('\n')])));
       }
+      // Moving back needs no model, so the list is here before any look (R-noah-letting-go-05).
+      await loadMoves().catch((reason: unknown) => setError(messageOf(reason)));
       // What this PC can do; it asks the model one short question, so it runs beside the rest.
       void call(TOOL_NAMES.doctor, {}).then(
         (result) => setDoctor({ rows: result.rows ?? [], model: (result.model as DoctorModel | undefined) ?? null }),
@@ -211,12 +228,12 @@ export default function NoahLettingGo() {
         return;
       }
       if (started.status !== 'started' || !started.jobId) throw new Error(started.message ?? '見分けを始められませんでした。');
+      listed.current = allFolders;
       setJobId(started.jobId);
       setHead({ ...EMPTY_HEAD, model: typeof started.model === 'string' ? started.model : null });
       setProgress({ done: 0, total: 0, perHour: null });
       await poll(started.jobId);
-      const listed = await call(TOOL_NAMES.moves, { folders: allFolders });
-      setBatches(listed.batches ?? []);
+      await loadMoves();
     });
 
   // Stopping runs beside the look (which keeps reading until the report is saved).
@@ -322,14 +339,13 @@ export default function NoahLettingGo() {
       if (!current) return;
       setPending(null);
       const result = readResult(await queue(() => executeApprovedMcpTool(LOCAL_SERVER_ID, current.tool, current.args, current.token)));
-      const skipped = (result.skipped ?? []).filter((item) => !item.reason.startsWith('category-'));
+      const skipped = result.skipped ?? [];
       setNotice([result.message ?? result.status, ...skipped.slice(0, 5).map((item) => `${current.after === 'move' ? '移していない' : '戻していない'}: ${item.rel ? `${item.rel}（${SKIP_TEXT[item.reason] ?? item.reason}）` : SKIP_TEXT[item.reason] ?? item.reason}`)].join(' '));
       if (current.after === 'move') {
         const moved = new Set((result.moved ?? []).map((item) => item.id));
         setItems((list) => list.filter((item) => !moved.has(item.id)));
       }
-      const listed = await call(TOOL_NAMES.moves, { folders: allFolders });
-      setBatches(listed.batches ?? []);
+      await loadMoves();
     });
 
   return (
@@ -436,7 +452,7 @@ export default function NoahLettingGo() {
                   {day(batch.movedAt)} に {batch.count} 件
                 </span>
                 <span className={own.path}>
-                  {batch.root.split('/').filter(Boolean).pop() ?? batch.root}/{CANDIDATE_DIR}/{batch.batch}
+                  {batch.root}/{CANDIDATE_DIR}/{batch.batch}
                 </span>
                 {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。要る物が残っていないか、Finder で確かめてください。要る物は、下から元に戻せます。</span>}
                 <div className={shared.actions}>
@@ -461,6 +477,7 @@ export default function NoahLettingGo() {
                       </li>
                     ))}
                   </ul>
+                  {batch.count > (batch.items ?? []).length && <p className={own.path}>ほか {batch.count - (batch.items ?? []).length} 件は、上の「このまとまりを元に戻す」で戻せます。</p>}
                 </details>
               </li>
             ))}

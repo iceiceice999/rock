@@ -168,6 +168,19 @@ export function createCallQueue() {
   };
 }
 
+/** Google の許可を受け取る入口はまだ無いので、Google ドライブの物は移らない（W-noah-letting-go-5）。 */
+export const DRIVE_NOTE = 'Google ドライブの物は、持ち主と共有を確かめられないので、今は一覧に出すだけで移しません。';
+
+/** Google ドライブの中のフォルダか。Mac の側の isGoogleDrivePath（drive.mjs）と同じ場所を、画面が知る書き方（~/）でも見る。 */
+export function inGoogleDrive(folder: string) {
+  const path = folder.normalize('NFC');
+  return (
+    /\/Library\/CloudStorage\/GoogleDrive-[^/]+(\/|$)/.test(path) ||
+    /^\/Volumes\/GoogleDrive(-[^/]+)?(\/|$)/.test(path) ||
+    /^(~|\/Users\/[^/]+)\/(My Drive|マイドライブ|Google Drive|Google ドライブ)( ?\([^/)]*\))?(\/|$)/.test(path)
+  );
+}
+
 /** 件数と一緒に見せる大きさ（雲の上だけにある物を、落とすか決めるため）。 */
 export function sizeText(bytes: number) {
   if (bytes >= 1e9) return `約 ${(bytes / 1e9).toFixed(1)} GB`;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BULK_MOVE_THRESHOLD, CATEGORIES, QUESTIONS } from '@/toolkits/noah-letting-go/record.mjs';
 import type { Bundle, Counts, Item } from './noah-letting-go-types';
-import { day, sizeText } from './noah-letting-go-types';
+import { DRIVE_NOTE, day, sizeText } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
@@ -12,7 +12,7 @@ import own from './noah-letting-go.module.css';
 
 export type Decision = 'keep' | 'let-go' | 'later';
 const PAGE = 200;
-const BUNDLE_KIND: Record<string, string> = { git: 'Git', svn: 'Subversion', hg: 'Mercurial', obsidian: 'Obsidian の保管庫', node: 'Node のプロジェクト', python: 'Python のプロジェクト', rust: 'Rust のプロジェクト', go: 'Go のプロジェクト', ruby: 'Ruby のプロジェクト', cocoapods: 'CocoaPods', xcode: 'Xcode のプロジェクト' };
+const BUNDLE_KIND: Record<string, string> = { git: 'Git', svn: 'Subversion', hg: 'Mercurial', obsidian: 'Obsidian の保管庫', node: 'Node のプロジェクト', python: 'Python のプロジェクト', rust: 'Rust のプロジェクト', go: 'Go のプロジェクト', ruby: 'Ruby のプロジェクト', cocoapods: 'CocoaPods', xcode: 'Xcode のプロジェクト', closed: 'アプリ・保管庫・隠しフォルダ・候補フォルダ' };
 
 type Props = {
   items: Item[];
@@ -89,7 +89,7 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
           {item.cloudOnly ? ' · 雲の上だけ（開いていません）' : ''}
         </span>
         <span>{item.reason}</span>
-        {item.fixed && <span className={own.question}>Google ドライブの持ち主と共有を確かめられないので、一覧に出すだけで、移しません。</span>}
+        {item.fixed && <span className={own.question}>{DRIVE_NOTE}</span>}
         {item.evidence && <span className={own.path}>決め手:「{item.evidence}」</span>}
         {item.category === CATEGORIES.unsure && (
           <>

@@ -2,9 +2,25 @@
  * Tools that move: to the candidate folder after the person approved, the
  * list of moved batches, and back. Nothing is ever deleted.
  */
+import { realpath } from 'node:fs/promises';
+import { readMoves } from '../journal.mjs';
 import { TOOL_NAMES } from '../record.mjs';
 import { listMoves, moveToCandidates, restoreAll, restoreBatch } from '../move.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price } from '../places.mjs';
+
+// 「全部戻す」 names every folder in the list of moved files, which can be more than one look takes (候補の数字).
+const restoreFoldersSchema = { ...foldersSchema, maxItems: 500 };
+
+/** The given folders and every folder in the record of moves on this Mac, each once. */
+async function movedRoots(folders, { dir, folderOptions }) {
+  const recorded = [...new Set((await readMoves({ dir })).map((row) => row.root))].filter((root) => typeof root === 'string' && !checkFolders([root], folderOptions));
+  const roots = new Map();
+  for (const root of new Set([...folders.map((path) => expandHome(path, folderOptions.home)), ...recorded])) {
+    const real = await realpath(root).catch(() => root);
+    if (!roots.has(real)) roots.set(real, root);
+  }
+  return [...roots.values()];
+}
 
 export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
   return sky
@@ -32,14 +48,14 @@ export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
     .tool({
       name: TOOL_NAMES.moves,
       title: '移した物の一覧',
-      description: '見たフォルダの「_手放す候補」にある、移した日ごとのまとまりを読みます。何も書き換えません。',
-      inputSchema: { type: 'object', properties: { folders: foldersSchema }, required: ['folders'], additionalProperties: false },
+      description: '「_手放す候補」にある、移した日ごとのまとまりを読みます。この Mac の移した記録にあるフォルダの全部と、folders で渡したフォルダを見ます。何も書き換えません。',
+      inputSchema: { type: 'object', properties: { folders: foldersSchema }, additionalProperties: false },
       outputSchema,
       sideEffects: ['none'],
       permissions: ['read_files'],
       price,
       timeoutSeconds: 30,
-      handler: (args) => checkFolders(args.folders, folderOptions) ?? listMoves({ roots: args.folders.map((path) => expandHome(path, folderOptions.home)), dir }),
+      handler: async (args) => checkFolders(args.folders, folderOptions) ?? listMoves({ roots: await movedRoots(args.folders ?? [], { dir, folderOptions }), dir }),
     })
     .tool({
       name: TOOL_NAMES.restore,
@@ -62,7 +78,7 @@ export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
       name: TOOL_NAMES.restoreAll,
       title: '全部戻す',
       description: '見たフォルダの「_手放す候補」にある物を、全部、元の場所へ戻します。元の場所に別の物がある時は、上書きせずに知らせます。',
-      inputSchema: { type: 'object', properties: { folders: foldersSchema }, required: ['folders'], additionalProperties: false },
+      inputSchema: { type: 'object', properties: { folders: restoreFoldersSchema }, required: ['folders'], additionalProperties: false },
       outputSchema,
       sideEffects: ['local_write'],
       permissions: ['move_files'],

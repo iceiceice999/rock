@@ -2,7 +2,7 @@
 // 画面の部品を、ブラウザなしで動かす（tests/fixtures/noah/screen.mjs）。画面のコードを読んで確かめる物は、下の半分。
 // 390 px・1280 px の見え方は、ブラウザで確かめる。
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { compileFunction } from 'node:vm';
@@ -13,6 +13,9 @@ import { NOAH_FILE_JUDGE_MODELS, NOAH_MODELS } from '../lib/noah-model-catalog.m
 import { createLettingGoApp } from '../toolkits/noah-letting-go/app.mjs';
 import { lookOver, saveProfile } from '../toolkits/noah-letting-go/judge.mjs';
 import { decide } from '../toolkits/noah-letting-go/decide.mjs';
+import { isGoogleDrivePath } from '../toolkits/noah-letting-go/drive.mjs';
+import { writeMove } from '../toolkits/noah-letting-go/journal.mjs';
+import { addMoveTools } from '../toolkits/noah-letting-go/tools/move.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { byName, fakeModel, fixture } from './noah-letting-go-fixtures.mjs';
 
@@ -41,7 +44,7 @@ const ITEMS = [
 ];
 
 /** The page connected to a fake Mac: every call to the tools is recorded in `sent`. */
-async function openPage({ items = ITEMS, answer = {} } = {}) {
+async function openPage({ items = ITEMS, answer = {}, look = true } = {}) {
   const sent = [];
   const replies = {
     [TOOL_NAMES.places]: () => ({ status: 'listed', places: [{ label: '書類', kind: 'home', folder: '~/Documents' }], features: { things: false } }),
@@ -72,7 +75,7 @@ async function openPage({ items = ITEMS, answer = {} } = {}) {
   });
   const page = ui.mount('components/noah-letting-go.tsx');
   await page.click('このPCを接続');
-  await page.click('見分ける（');
+  if (look) await page.click('見分ける（');
   const results = () => page.nodes().find((node) => node.props['aria-label'] === '見分けた結果');
   const groups = () => page.nodes(results()).filter((node) => node.type === 'details' && page.nodes(node).some((child) => child.type === 'li' && child.props['data-category']));
   const row = (letter) => groups().flatMap((group) => page.nodes(group)).find((node) => node.type === 'li' && page.text(node).includes(`物${letter}`));
@@ -240,4 +243,112 @@ void test('the screen talks only to the tools on this PC: no fetch, no Noah API,
   assert.equal(main.match(/(?:prepareMcpTool|executeApprovedMcpTool)\(/gu).length, main.match(/(?:prepareMcpTool|executeApprovedMcpTool)\(LOCAL_SERVER_ID,/gu).length);
   assert.match(read('lib/device.ts'), /DEVICE_URL = 'http:\/\/127\.0\.0\.1:\d+'/u);
   assert.match(read('lib/mcp-hub.ts'), /fetch\(`\$\{DEVICE_URL\}\$\{path\}`/u);
+});
+
+const BATCHES = [
+  { root: '/Users/n/Documents', batch: '2026-12-01_10-00-00', movedAt: '2026-12-01T10:00:00.000Z', count: 2, askToEmpty: false, items: [{ id: id('a'), rel: 'places/a.pdf' }, { id: id('b'), rel: 'b.pdf' }] },
+  { root: '/Volumes/Backup/2019', batch: '2026-12-02_10-00-00', movedAt: '2026-12-02T10:00:00.000Z', count: 201, askToEmpty: false, items: [{ id: id('c'), rel: 'c.pdf' }] },
+];
+const withBatches = { [TOOL_NAMES.moves]: () => ({ status: 'listed', batches: BATCHES }), [TOOL_NAMES.scan]: () => ({ status: 'ollama-not-running', message: 'AI が動いていません。' }) };
+const movedList = (page) => page.nodes().find((node) => node.props['aria-label'] === '移した物');
+
+void test('R-05: connecting reads the moved files, so they can be moved back with no look and no AI', async () => {
+  const { page, sent } = await openPage({ look: false, answer: withBatches });
+  assert.equal(sent.filter((call) => call.tool === TOOL_NAMES.moves).length, 1);
+  assert.ok(!sent.some((call) => call.tool === TOOL_NAMES.scan));
+  const text = page.text(movedList(page));
+  // Also a folder that is not chosen now.
+  for (const part of ['/Users/n/Documents/', '/Volumes/Backup/2019/', '全部戻す', 'ほか 200 件']) assert.ok(text.includes(part), part);
+  await page.click('見分ける（');
+  assert.match(page.text(), /AI が動いていません。/u);
+  assert.ok(movedList(page), 'the list stays when the AI is not running');
+});
+
+void test('a list of moved files that cannot be read does not stop the connection, and the page says so', async () => {
+  const { page, sent } = await openPage({ look: false, answer: { [TOOL_NAMES.moves]: () => ({ status: 'folder-not-allowed', message: '一覧を読めません。' }) } });
+  assert.match(page.text(), /一覧を読めません。/u);
+  assert.ok(sent.some((call) => call.tool === TOOL_NAMES.doctor));
+  assert.ok(page.nodes().some((node) => node.props['aria-label'] === '見る場所'));
+});
+
+void test('W-6: one file and all files are each moved back after one approval', async () => {
+  const answer = { ...withBatches, [TOOL_NAMES.restore]: () => ({ status: 'restored', message: '1 件を戻しました。', restored: [], skipped: [] }), [TOOL_NAMES.restoreAll]: () => ({ status: 'restored', message: '全部を戻しました。', restored: [], skipped: [] }) };
+  const { page, sent } = await openPage({ look: false, answer });
+  const ones = page.nodes(movedList(page)).filter((node) => node.type === 'button' && page.text(node) === '元に戻す');
+  assert.equal(ones.length, 3, 'one button for every listed file');
+  await page.press(ones[1]);
+  assert.ok(!sent.some((call) => call.tool === TOOL_NAMES.restore), 'nothing moves before the approval');
+  await page.click('承認して実行');
+  // The page runs in its own realm, so the values are compared as text.
+  assert.equal(JSON.stringify(sent.find((call) => call.tool === TOOL_NAMES.restore).args), JSON.stringify({ folder: BATCHES[0].root, batch: BATCHES[0].batch, itemIds: [id('b')] }));
+  await page.click('全部戻す');
+  await page.click('承認して実行');
+  assert.equal(JSON.stringify(sent.find((call) => call.tool === TOOL_NAMES.restoreAll).args), JSON.stringify({ folders: BATCHES.map((batch) => batch.root) }));
+  assert.equal(sent.filter((call) => call.tool === TOOL_NAMES.moves).length, 3, 'the list is read again after each');
+});
+
+void test('on the Mac, the list holds every folder in the record, each once, and never a folder that is not allowed', async (t) => {
+  const { home: made, state } = await fixture(t);
+  const home = realpathSync(made);
+  const tools = new Map();
+  const sky = { tool: (value) => (tools.set(value.name, value), sky) };
+  addMoveTools(sky, { dir: state, folderOptions: { home, platform: 'linux' } });
+  const roots = [join(home, 'Documents'), join(home, 'old', 'by-hand'), ...Array.from({ length: 12 }, (_, index) => join(home, `place-${index}`)), join(home, 'Library', 'Mail')];
+  const batch = '2026-12-01_10-00-00';
+  for (const [index, root] of roots.entries()) {
+    const to = join(root, record.CANDIDATE_DIR, batch, 'x.txt');
+    mkdirSync(join(to, '..'), { recursive: true });
+    writeFileSync(to, 'x');
+    await writeMove({ moveId: `move-${index}`, id: id('a'), root, batch, from: join(root, 'x.txt'), to, size: 1, reason: '', basis: 'expired' }, 'done', { dir: state });
+  }
+  const allowed = roots.slice(0, -1);
+  const moves = tools.get(TOOL_NAMES.moves);
+  assert.ok(!moves.inputSchema.required?.length);
+  assert.deepEqual((await moves.handler({})).batches.map((entry) => entry.root), allowed);
+  assert.deepEqual((await moves.handler({ folders: ['~/Documents'] })).batches.map((entry) => entry.root), allowed);
+  assert.equal((await moves.handler({ folders: ['/etc'] })).status, 'folder-not-allowed');
+  // Everything in the list fits in one 「全部戻す」.
+  const all = tools.get(TOOL_NAMES.restoreAll);
+  assert.ok(all.inputSchema.properties.folders.maxItems > allowed.length);
+  assert.equal((await all.handler({ folders: allowed })).restored.length, allowed.length);
+  for (const root of allowed) assert.ok(existsSync(join(root, 'x.txt')), root);
+  assert.deepEqual((await moves.handler({})).batches, []);
+});
+
+void test('Google Drive: the page says, where it is chosen and on the row, that its files are only listed for now', async () => {
+  const note = 'Google ドライブの物は、持ち主と共有を確かめられないので、今は一覧に出すだけで移しません。';
+  const drive = '~/Library/CloudStorage/GoogleDrive-sample/My Drive';
+  const places = () => ({ status: 'listed', places: [{ label: '書類', kind: 'home', folder: '~/Documents' }, { label: 'Google ドライブ（sample）', kind: 'cloud', folder: drive }] });
+  const { page } = await openPage({ look: false, answer: { [TOOL_NAMES.places]: places } });
+  assert.ok(!page.text().includes(note), 'not shown when Google Drive is not chosen');
+  const box = page.nodes().filter((node) => node.type === 'input' && node.props.type === 'checkbox')[1];
+  box.props.onChange({ target: { checked: true } });
+  await page.flush();
+  assert.ok(page.text().includes(note));
+  const listed = await openPage({ items: [item('a', CATEGORIES.letGo, { fixed: true }), item('b', CATEGORIES.letGo)] });
+  assert.ok(listed.page.text(listed.row('a')).includes(note));
+  assert.ok(!listed.page.text(listed.row('b')).includes(note));
+});
+
+void test('the page knows the same Google Drive folders as the Mac', () => {
+  const unit = { exports: {} };
+  const code = ts.transpileModule(read('components/noah-letting-go-types.ts'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  compileFunction(code, ['exports', 'require', 'module'])(unit.exports, () => record, unit);
+  const home = '/Users/n';
+  for (const rest of ['Documents', 'Library/CloudStorage/GoogleDrive-a/My Drive/x', 'Library/CloudStorage/Dropbox', 'My Drive', 'My Drive (sample)/x', 'マイドライブ'.normalize('NFD'), 'Google Drive', 'My Driveway', 'Documents/My Drive'])
+    for (const path of [`~/${rest}`, `${home}/${rest}`]) assert.equal(unit.exports.inGoogleDrive(path), isGoogleDrivePath(`${home}/${rest}`, { home }), path);
+  for (const path of ['/Volumes/GoogleDrive/My Drive', '/Volumes/Backup/2019']) assert.equal(unit.exports.inGoogleDrive(path), isGoogleDrivePath(path, { home }), path);
+});
+
+void test('every reason the Mac gives for not moving a file has words on the page', async () => {
+  const reasons = new Set(read('toolkits/noah-letting-go/move.mjs').split('\n').filter((line) => /\breason:/u.test(line)).flatMap((line) => [...line.slice(line.indexOf('reason:')).matchAll(/(?<!=== )'([a-z]+(?:-[a-z]+)*)'/gu)].map((match) => match[1])));
+  for (const known of ['missing', 'drive-not-confirmed', 'drive-shared', 'place-gone', 'original-place-taken', 'other-disk']) assert.ok(reasons.has(known), known);
+  for (const category of Object.values(CATEGORIES)) if (category !== CATEGORIES.letGo) reasons.add(`category-${category}`);
+  for (const reason of reasons) {
+    const { page } = await openPage({ answer: { [TOOL_NAMES.move]: () => ({ status: 'nothing-moved', message: '0 件。', moved: [], skipped: [{ id: id('a'), rel: 'a.pdf', reason }] }) } });
+    await page.click('選んだ 1 件を移す内容');
+    await page.click('承認して実行');
+    assert.match(page.text(), /移していない: a\.pdf（[^）]*[ぁ-ん][^）]*）/u, reason);
+    assert.ok(!page.text().includes(reason), reason);
+  }
 });
