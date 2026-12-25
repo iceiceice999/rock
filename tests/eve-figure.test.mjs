@@ -43,6 +43,9 @@ void test('4 つの工程は、本当に終わった物だけに印が付く', (
   assert.deepEqual(eveWorkSteps({ plan: { ...plan, acceptance: ' ' } }).done, [true, false, true, false]);
   assert.deepEqual(eveWorkSteps({ plan: { ...plan, steps: [step(), step('market:x')] } }), { done: [true, true, false, false], current: 2 }, 'つながったか分からない部品は、終わりにしない');
   assert.equal(eveWorkSteps({ plan: { ...plan, hands: ['earn.listing.read'] } }).done[2], false);
+  for (const outside of [{ steps: [step(), step('market:x')] }, { hands: ['earn.listing.read'] }]) {
+    assert.deepEqual(eveWorkSteps({ plan: { ...plan, ...outside }, made: true, tested: true }), { done: [true, true, false, true], current: 2 }, 'Build は外の部品をつながないので、できた後も終わりにしない');
+  }
   assert.equal(eveWorkSteps({ plan, working: true }).current, 3);
   assert.equal(eveWorkSteps({ plan, made: true }).done[3], false, '作っただけでは、試した事にしない');
   assert.equal(eveWorkSteps({ plan, tested: true }).done[3], false, '試しただけでは、作った事にしない');

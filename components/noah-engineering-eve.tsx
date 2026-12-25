@@ -1,6 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square, Sparkles } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
@@ -273,7 +273,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
   const neurons = useNoahNeuronGate();
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
+  // failed は、送信・Build・試運転の失敗だけ。準備中や、下書きの長さなどの誤りでは、Eve の糸をほどかない。
+  const [{ text: error, failed }, setNotice] = useState({ text: '', failed: false });
+  const setError = (text: string, workFailed = false) => setNotice({ text, failed: workFailed });
+  const [busy, setBusy] = useState(false), [storageError, setStorageError] = useState('');
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
   const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening'>('idle');
   const [voiceNotice, setVoiceNotice] = useState('');
@@ -282,6 +285,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const question = useRef<HTMLTextAreaElement>(null);
   const [buildModels, setBuildModels] = useState<Record<string, Choice | undefined>>({});
   const [trialPending,setTrialBusy]=useState(false);
+  const trialChanged = useCallback((pending: boolean, workFailed = false) => { setTrialBusy(pending); setNotice(old => ({ ...old, failed: workFailed })); }, []);
   // 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP。閉じている時は tap はずっと null で、下の動きは今までと同じ）。
   const oneTap = useEveOneTap();
   const [tap, setTap] = useState<EveOneTapView | null>(null);
@@ -572,7 +576,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       setBuildModels(keep);
       setConversationModels(old => Object.fromEntries(Object.entries(old).filter(([id]) => id !== active.id)));
     }
-    if (models.run !== active.models?.run) setRunModels(keep);
+    // 採用した結果は、前の実行モデルの物。試運転の中でモデルを替えた時と同じく、もう一度試してもらう。
+    if (models.run !== active.models?.run) { setRunModels(keep); setReviewed(undefined); }
     void persist({ ...active, draft, models });
   }
   function openExisting(file?: File) {
@@ -600,7 +605,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         void noahNeedRemember({ source: 'eve-talk', text: draftText.trim(), at: eventTime() });
         const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draftText.trim() };
         const next = { ...starting, title: starting.messages.length ? starting.title : draftText.trim().slice(0, 40), draft: auto ? keptDraft(auto.text) : '', messages: [...starting.messages, message] };
-        if (!await persist(next)) return;
+        if (!await persist(next)) { setError('', true); return; }
         pending.current = { id: crypto.randomUUID(), ...(starting.assist ? { assist: true } : {}), ...(starting.models?.design ? { model: starting.models.design } : {}), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
         // 設計案の書き方の頼みは、送る文にだけ付ける。会話の記録と画面には、本人の言葉だけを残す。
         if (auto !== undefined) pending.current.messages[pending.current.messages.length - 1].content = eveOneTapRequest(draftText.trim(), locale);
@@ -621,7 +626,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       return { message };
     } catch (err) {
       const reason = err instanceof Error && err.name !== 'TimeoutError' ? err.message : '返答を受け取れませんでした。もう一度送信できます。';
-      if (!neurons.refused(auto ? 'tap' : 'send', reason) && auto === undefined) setError(reason);
+      if (!neurons.refused(auto ? 'tap' : 'send', reason) && auto === undefined) setError(reason, true);
       // Keep the question in history and restore it for editing; a retry gets a new admission ID.
       if (auto === undefined) setDraft(starting.draft || pending.current?.messages.at(-1)?.content || draft);
       pending.current = null; setConfirmation(false);
@@ -845,7 +850,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (built?.id) {
       setMade({ design: designId, agent: { id: built.id, name: plan.name, summary: plan.summary }, tested: reviewed === designId });
       window.location.assign('/noah/engineering?personal=' + encodeURIComponent(built.id));
-    } else if (built) setError(built.error?.message ?? '自分用Agentを保存できませんでした。');
+    } else if (built) setError(built.error?.message ?? '自分用Agentを保存できませんでした。', true);
   }
   /** 設計の番号から決まる番号で、自分用 Agent を 1 つ作る。同じ番号がもうあれば、今ある物が返る（2 つ作らない）。 */
   async function buildAgent(designId: string, plan: EveChatPlan, mcpAskId?: string, auto = false): Promise<{ id?: string; error?: Error } | undefined> {
@@ -1007,27 +1012,34 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     editDraft(combined);
     question.current?.focus();
   }
-  const closeAdd = () => document.querySelector<HTMLElement>('#eve-compose [popover]:popover-open')?.hidePopover();
+  const closeAdd = () => {
+    try { document.querySelector<HTMLElement>('#eve-compose [popover]:popover-open')?.hidePopover(); }
+    catch { /* :popover-open を知らないブラウザーでは、閉じる物が無い。押した操作は、そのまま進める。 */ }
+  };
   const needsWords = !draft.trim();
+  /** 「＋」の中の操作が押せない理由。誤りの文がもう画面に出ている時は、その文につなぐ。 */
+  const addWhy = storageError || (!chat && error) ? '' : !chat ? '会話を読み込んでいます。終わると押せます。' : busy || trialBusy ? '今の作業が終わると押せます。' : '';
+  const addWhyId = storageError ? 'eve-storage-error' : !chat && error ? 'eve-error' : addWhy ? 'eve-add-why' : undefined;
   /** 「＋」の中身。会話の前と途中で同じ物を出す。押せない時は、理由を 1 文で出す。 */
   const addItems = <div className={styles.addItems}>
-    {onExistingAgent && <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} onChange={event => {
+    {onExistingAgent && <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} aria-describedby={busy ? addWhyId : undefined} onChange={event => {
       const file = event.currentTarget.files?.[0];
       if (file) openExisting(file);
       event.currentTarget.value = '';
     }}/></label>}
-    <button type="button" aria-expanded={importOpen} aria-controls="eve-design-import" disabled={!chat || busy || trialBusy || !!storageError}
+    <button type="button" aria-expanded={importOpen} aria-controls="eve-design-import" disabled={!chat || busy || trialBusy || !!storageError} aria-describedby={addWhyId}
       onClick={() => {
         closeAdd(); setImportOpen(!importOpen); setError('');
         // 読み込む欄は画面の上に出るので、長い会話の下から開いても、そこへ移る。
         if (!importOpen) requestAnimationFrame(() => document.getElementById?.('eve-design-text')?.focus());
       }}>{t('設計を読み込む')}</button>
-    <button type="button" disabled={!chat || busy || trialBusy || !!storageError} onClick={() => { closeAdd(); void choose(); }}>{t('新しい相談')}</button>
-    <button type="button" disabled={!chat} onClick={() => { closeAdd(); download(); }}>{t('会話を書き出す')}</button>
+    <button type="button" disabled={!chat || busy || trialBusy || !!storageError} aria-describedby={addWhyId} onClick={() => { closeAdd(); void choose(); }}>{t('新しい相談')}</button>
+    <button type="button" disabled={!chat} aria-describedby={chat ? undefined : addWhyId} onClick={() => { closeAdd(); download(); }}>{t('会話を書き出す')}</button>
+    {addWhy && <small id="eve-add-why">{t(addWhy)}</small>}
     <a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
     {onExistingAgent && <>
-      <button type="button" disabled={busy || needsWords} aria-describedby={needsWords ? 'eve-existing-why' : undefined} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
-      {needsWords && <small id="eve-existing-why">{t('先に、Agent の説明を書いてください。')}</small>}
+      <button type="button" disabled={busy || needsWords} aria-describedby={busy ? addWhyId : needsWords ? 'eve-existing-why' : undefined} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
+      {needsWords && !busy && <small id="eve-existing-why">{t('先に、Agent の説明を書いてください。')}</small>}
     </>}
   </div>;
   const history = !!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || trialBusy || !!storageError} onChange={event => void choose(event.target.value)}>
@@ -1039,10 +1051,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const coachingDisabled = busy || trialBusy || confirmation || !!storageError || voiceState !== 'idle';
   const roleTable = chat && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
     disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} />;
-  /** 下の 1 行の「履歴と設定」。「＋」が押せない間（読み込み中・送る前の確認・保存できない時）は、「＋」の中身もここに出す。 */
+  /** 「＋」が押せるか。設計案ができる前の「＋」は、返事を待つ間と、保存できない時に押せない。「＋」の中身は、いつも 1 か所だけに出す。 */
+  const addInMenu = !!chat && !confirmation && (!!latest || (!busy && !storageError));
+  /** 下の 1 行の「履歴と設定」。「＋」が押せない間は、「＋」の中身をここに出す。 */
   const utilities=<details className={styles.utilities}>
     <summary>{t('履歴と設定')}</summary>
-    {(!chat || confirmation || !!storageError) && addItems}{history}
+    {!addInMenu && addItems}{history}
     {!chat?.assist && roleTable}
     <a href="/noah/contests">{t('コンテストを見る')}</a>
   </details>;
@@ -1080,7 +1094,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   /** 例は、本人が書き始めたら消える。工程の頁では、はじめから入っている文は、本人の文に数えない。 */
   const examplesShown = !chat?.assist && !chat?.messages.length && !confirmation && (needsWords || (editedDraft === null && !buildLanding));
   const finished = made && made.design === latest?.id ? made : null;
-  const moment = eveMoment({ busy, building: !!buildingId || trialPending, made: !!finished, failed: !!error || !!storageError || !!neurons.refusal, tap });
+  const moment = eveMoment({ busy, building: !!buildingId || trialPending, made: !!finished, failed: failed || (!!neurons.refusal && neurons.refusal.place !== 'import'), tap });
   const work = eveWorkSteps({ plan: latest?.plan, made: !!finished, tested: finished?.tested,
     working: !!latest && (buildingId === latest.id || testing === latest.id || reviewed === latest.id) });
   /** Eve がする事の 4 つ。印は、本当に終わった工程だけに付ける。1 回押しの流れが出ている間は、そちらの 4 段だけを見せる。 */
@@ -1152,7 +1166,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             {t('手順づくり')} · {t('自動選択')} · {t(workloadNames[eveChatWorkload(message.plan)])} · {t('標準候補')} {buildModelNames[evePersonalBuildModel(message.plan)]}
           </div>}
           <small className={styles.note}>{t('実行先')} · {runModelFor(message.id) ? buildModelNames[runModelFor(message.id)!] : t('無料クラウド（標準）')}</small>
-          {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModelFor(message.id)}
+          {testing===message.id && <EveTrial onPending={trialChanged} key={message.id} owner={chat.owner} plan={message.plan} selected={runModelFor(message.id)}
             disabled={busy||!!storageError||confirmation} onSelect={model=>setRunModels(old=>({...old,[message.id]:model}))}
             onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)}/>}
           <div className={styles.actions}>
@@ -1178,15 +1192,15 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     </div>
     {tap && <EveOneTapProgress view={tap} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
     {busy && !tap && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
-    {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
-    {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {storageError && <p id="eve-storage-error" role="alert" className={styles.error}>{t(storageError)}</p>}
+    {!importOpen && error && <p id="eve-error" role="alert" className={styles.error}>{t(error)}</p>}
     {toolOptions()}
     {coaching}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={styles.conversationField}>
-        {chat && !latest && <BuildModelPicker extras={addItems} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
+        {chat && !latest && <BuildModelPicker extras={addInMenu && addItems} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
           directory={directory} device={device} cloudReady={ready} disabled={busy || !!storageError} compact
           onChange={model => { setPendingTools(undefined); setConversationModels(previous => ({ ...previous, [chat.id]: model })); }} />}
         {!buildLanding && latest && <div className={styles.quick}>

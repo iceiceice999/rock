@@ -156,12 +156,16 @@ void test('the former registration landing opens the author connection step', as
 
 // docs/precedents/rulings/eve-character.md の W-eve-character-1・2、eve-create-screen.md の W-eve-create-screen-3・4。
 const proposal = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-async function makingScreen({ plan = proposal, stage, reply } = {}) {
+async function makingScreen({ plan = proposal, stage, reply, available = true, store, document, build, cloud: trial } = {}) {
   const scope = await intent.ownerScopeFor('eve-create-screen');
   const base = createEveChatRequest();
-  const ui = screen({ ...base, fetch: ({ method, url, body }) => {
-    if (method === 'GET') return { body: { ownerScope: scope, available: true } };
-    if (url === '/api/noah/personal-agents') return { body: { ownerScope: scope, agent: { id: body.id } } };
+  const chatStore = base.modules['@/lib/eve-chat-local'];
+  const modules = store ? { ...base.modules, '@/lib/eve-chat-local': { ...chatStore, eveLocalStore: () => ({ ...chatStore.eveLocalStore(), ...store }) } } : base.modules;
+  const ui = screen({ ...base, modules, document, fetch: ({ method, url, body }) => {
+    if (url === '/api/noah/eve-chat?view=models') return { body: { ownerScope: scope, models: ['@cf/openai/gpt-oss-20b', '@cf/openai/gpt-oss-120b'] } };
+    if (method === 'GET') return { body: { ownerScope: scope, available } };
+    if (url === '/api/noah/cloud-agents') return trial ?? { body: { ownerScope: scope, connection: { id: 'connection-1', state: 'connected' }, job: { id: body.jobId, state: 'returned', result: { text: '佐藤: 見積書' } } } };
+    if (url === '/api/noah/personal-agents') return build ?? { body: { ownerScope: scope, agent: { id: body.id } } };
     return reply ?? { body: { ownerScope: scope, reply: '案を作りました。', plan, candidates: [] } };
   } });
   const page = ui.mount('components/noah-engineering-eve.tsx', { ...(stage ? { stage } : { emptyDraft: true, buildHome: true }), onExistingAgent() {} });
@@ -368,4 +372,104 @@ void test('history, settings, combination examples and the device link share the
     assert.deepEqual(named('a', '自分の端末でEveに相談する').map((node) => node.props.href), [links.device]);
     for (const name of ['組み合わせ例', '自分の端末でEveに相談する', '負の周期表']) assert.equal(page.find('a', name).length, 1, `${name} は 1 か所だけ`);
   }
+});
+
+// 検収の指摘（受入 6・4、eve-character.md の 7 章 W-2）。
+void test('parts from outside stay unfinished after Build, because Build does not connect them', async () => {
+  for (const plan of [{ ...proposal, steps: [...proposal.steps, { agentId: 'market:x', role: '送信', output: '通知' }] }, { ...proposal, hands: ['earn.listing.read'] }]) {
+    const s = await makingScreen({ plan });
+    await s.send('会議メモを整理したい');
+    assert.equal(s.steps()[2], 'yet');
+    await s.page.click('この設計で自分用Agentを作る');
+    assert.deepEqual([s.steps(), s.moment()], [['done', 'done', 'yet', 'yet'], ['made']]);
+  }
+});
+
+void test('changing the run model in the role table asks for a new trial before the last step is done', async () => {
+  for (const change of [false, true]) {
+    const s = await makingScreen();
+    await s.send('会議メモを整理したい');
+    await s.page.click('試してみる');
+    await s.page.click('接続して試す');
+    await s.page.click('結果を確認して採用');
+    assert.match(s.page.text(), /次は、採用したモデルで/u);
+    if (change) {
+      const run = s.page.find('label').find((node) => s.page.text(node).startsWith('作ったAgentの実行'));
+      await s.page.change(s.page.nodes(run).find((node) => node.type === 'select'), '@cf/openai/gpt-oss-120b');
+      assert.doesNotMatch(s.page.text(), /次は、採用したモデルで/u);
+    }
+    await s.page.click('この設計で自分用Agentを作る');
+    assert.equal(s.steps()[3], change ? 'yet' : 'done');
+  }
+});
+
+const PLUS_ITEMS = ['設計を読み込む', '新しい相談', '会話を書き出す'];
+/** 「＋」の中身が画面に 1 組だけで、id が重ならず、つないだ理由の文が全部ある。 */
+function onePlusMenu(page, state) {
+  for (const name of PLUS_ITEMS) assert.equal(page.find('button', name).length, 1, `${state}: ${name}`);
+  assert.equal(page.find('a', '自分用Agentを開く').length, 1, state);
+  const ids = page.nodes().map((node) => node.props?.id).filter(Boolean);
+  assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), [], state);
+  for (const name of [...PLUS_ITEMS, '既存Agentを整えて掲載する']) {
+    const [button] = page.find('button', name), why = button.props['aria-describedby'];
+    if (button.props.disabled) assert.ok(why && page.nodes().some((node) => node.props?.id === why && page.text(node).trim()), `${state}: ${name} の理由`);
+    else assert.equal(why, undefined, `${state}: ${name}`);
+  }
+}
+const inside = (page, className) => page.nodes().filter((node) => node.props?.className === className).flatMap((node) => page.nodes(node));
+
+void test('the plus menu is on the page once in every state, reachable while Eve is thinking', async () => {
+  let release;
+  const s = await makingScreen({ reply: new Promise((resolve) => { release = resolve; }) });
+  onePlusMenu(s.page, '会話の前');
+  await s.page.change(s.page.find('textarea').at(-1), '会議メモを整理したい');
+  s.page.find('form').at(-1).props.onSubmit({ preventDefault() {} });
+  for (let turn = 0; turn < 20; turn++) { await new Promise((resolve) => setImmediate(resolve)); s.page.render(); }
+  assert.deepEqual(s.moment(), ['reply']);
+  onePlusMenu(s.page, '返事を待つ間');
+  assert.ok(inside(s.page, 'utilities').some((node) => node.type === 'button' && s.page.text(node) === '会話を書き出す' && !node.props.disabled), '押せない「＋」の中に残さない');
+  release({ status: 409, body: { confirmationRequired: true } });
+  await s.page.flush();
+  onePlusMenu(s.page, '送る前の確認');
+
+  let broken = false;
+  const saved = await makingScreen({ store: { save: async (value) => { if (broken) throw Error('会話を端末へ保存できません。書き出して保管してください。'); return value; } } });
+  await saved.send('会議メモを整理したい');
+  onePlusMenu(saved.page, '設計案の後');
+  broken = true;
+  await saved.page.click('AgentモードOFF');
+  assert.match(saved.page.text(), /会話を端末へ保存できません/u);
+  onePlusMenu(saved.page, '設計案の後に、保存できない');
+  const blocked = await makingScreen({ store: { list: async () => { throw Error('closed'); } } });
+  onePlusMenu(blocked.page, '会話の前に、保存できない');
+  for (const locale of NOAH_LOCALES.filter((value) => value !== 'ja')) for (const text of ['会話を読み込んでいます。終わると押せます。', '今の作業が終わると押せます。']) assert.notEqual(noahTranslate(locale, text), text, locale);
+});
+
+void test('the thread comes undone only when sending, Build or a trial fails', async () => {
+  const closed = await makingScreen({ available: false });
+  assert.match(closed.page.text(), /クラウドは準備中/u);
+  assert.deepEqual(closed.moment(), ['wait']);
+  const blocked = await makingScreen({ store: { list: async () => { throw Error('closed'); } } });
+  assert.deepEqual(blocked.moment(), ['wait']);
+
+  const long = await makingScreen({ build: { status: 500, body: { error: '自分用Agentを保存できませんでした。' } } });
+  await long.send('会議メモを整理したい');
+  await long.page.change(long.page.find('textarea').at(-1), 'あ'.repeat(2990));
+  await long.page.click('必要な接続をEveに相談');
+  assert.match(long.page.text(), /下書きが長いため追記できません/u);
+  assert.deepEqual(long.moment(), ['wait']);
+  await long.page.click('この設計で自分用Agentを作る');
+  assert.deepEqual([long.moment(), long.marked('data-eve-hatched').length], [['failed'], 0]);
+
+  const trial = await makingScreen({ cloud: { status: 500, body: { error: 'クラウドに接続できません。' } } });
+  await trial.send('会議メモを整理したい');
+  await trial.page.click('試してみる');
+  await trial.page.click('接続して試す');
+  assert.deepEqual(trial.moment(), ['failed']);
+});
+
+void test('a browser that does not know :popover-open can still use the plus menu', async () => {
+  const s = await makingScreen({ document: { querySelector() { throw new SyntaxError(':popover-open'); }, getElementById: () => null } });
+  await s.page.click('設計を読み込む');
+  assert.equal(s.page.find('label', '設計案を貼り付ける').length, 1);
 });

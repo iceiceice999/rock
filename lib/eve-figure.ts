@@ -40,7 +40,7 @@ export const EVE_WORK_STEPS = [
  * 4 つの工程の、本当に終わった物と、今の場所（全部終わった時は -1）。
  * - 聞く: 設計案が届いた。
  * - 確かめ方: その設計案に、合格条件が書いてある。
- * - 部品: 外の Agent も手も要らない設計案。要る設計案は、つながったかを画面が知らないので、Agent ができるまで終わりにしない。
+ * - 部品: 外の Agent も手も要らない設計案。要る設計案は、Agent ができた後でも終わりにしない（自分用 Agent の Build は外の Agent をつながず、つながったかを画面が知らないため）。
  * - 作って試す: Agent ができて、試した結果も通った。
  */
 export function eveWorkSteps({ plan, made = false, tested = false, working = false }: {
@@ -52,7 +52,7 @@ export function eveWorkSteps({ plan, made = false, tested = false, working = fal
   const done: [boolean, boolean, boolean, boolean] = [
     !!plan,
     !!plan?.acceptance.trim(),
-    !!plan && (made || (plan.steps.every(step => !step.agentId) && !plan.hands?.length)),
+    !!plan && plan.steps.every(step => !step.agentId) && !plan.hands?.length,
     !!plan && made && tested,
   ];
   return { done, current: plan && working ? 3 : done.indexOf(false) };

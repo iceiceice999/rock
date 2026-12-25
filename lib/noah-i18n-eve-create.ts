@@ -8,4 +8,6 @@ export const NOAH_EVE_CREATE_MESSAGES = {
   '確かめ方を決める': ['Decide the checks', '决定验收方式', '확인 방법 정하기', 'Definir los criterios', 'تحديد طريقة التحقق'],
   '部品を集める': ['Gather the parts', '收集部件', '부품 모으기', 'Reunir las piezas', 'جمع الأجزاء'],
   '先に、Agent の説明を書いてください。': ['Describe the agent first.', '请先写下 Agent 的说明。', '먼저 Agent 설명을 적어 주세요.', 'Primero describe el agente.', 'اكتب وصف الوكيل أولًا.'],
+  '会話を読み込んでいます。終わると押せます。': ['Loading your conversation. Available when it finishes.', '正在加载会话，完成后即可点击。', '대화를 불러오는 중입니다. 끝나면 누를 수 있습니다.', 'Cargando la conversación. Podrás pulsarlo cuando termine.', 'جارٍ تحميل المحادثة. سيتاح الضغط عند الانتهاء.'],
+  '今の作業が終わると押せます。': ['Available when the current work finishes.', '当前操作完成后即可点击。', '지금 작업이 끝나면 누를 수 있습니다.', 'Podrás pulsarlo cuando termine el trabajo actual.', 'سيتاح الضغط عند انتهاء العمل الحالي.'],
 } as const;
