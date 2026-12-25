@@ -48,7 +48,7 @@ const buildModelNames: Record<EveBuildModel, string> = {
   'qwen3:4b': 'Qwen 3 4B',
   [eveManualModel]: 'Huihui Qwen3 4B · 無検閲',
 };
-const workloadNames = { extract: '情報の抽出', classify: '分類', synthesize: '情報の統合', plan: '計画', reformat: '形を整える' };
+const workloadNames = { extract: '情報の抽出', classify: '分類', synthesize: '情報の統合', plan: '計画', reformat: '形を整える工程' };
 const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
 type DeviceModel = {
