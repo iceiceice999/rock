@@ -333,6 +333,11 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         return on ? 'merged' : 'off';
       });
     },
+    /** 時の来た待ちの出来事を、読むだけ（取らない）。並びと数は claimEvents と同じ。 */
+    async pendingEvents(ownerId: string, agentId: string, now: number, limit: number): Promise<StandingEventRow[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? ORDER BY created_at, id LIMIT ?`).bind(ownerId, agentId, now, limit))).map(eventOf), []);
+    },
     /** 待ちの出来事を、古い順に limit 件まで、その実行の物にする。 */
     async claimEvents(ownerId: string, agentId: string, runId: string, now: number, limit: number): Promise<StandingEventRow[]> {
       return write(async () => {

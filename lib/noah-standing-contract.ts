@@ -55,6 +55,8 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   /** まとめに入れる「期限の近い許可」の幅（候補）。次のまとめより先に切れる物が入る長さ。 */
   digestPermitMs: 40 * 86_400_000,
   digestVenues: 10,
+  /** 「試しが終わった」の知らせを出すのは、入金の確認から、この長さの間だけ（候補: 7 日）。ずっと後に eSIM をやめた人に、古い理由を言わない。 */
+  trialEndedNoticeMs: 7 * 86_400_000,
   digestsPerTick: 100,
   pushPerAgentDaily: 1,
   pushPerOwnerDaily: 5,
@@ -116,14 +118,15 @@ export type NoahStandingDigest = 'day' | 'month';
 /** 月 1 回のまとめの中身（暗号の中にだけ置く）。取れない物・無い物は、項目ごと入れない。 */
 export type NoahStandingDigestBody = { since: number; runs?: number; incomeYen?: number; venues?: string[]; permitUntil?: number };
 /**
- * 月 1 回のまとめの間に、この知らせを鳴らすか。always: すぐ鳴らす。once: 本人が開くまでに、同じ符号は 1 回だけ。never: 鳴らさない（画面には残る）。
+ * 月 1 回のまとめの間に、この知らせを鳴らすか。always: すぐ鳴らす。once: まとめの間に、同じ符号は 1 回だけ。never: 鳴らさない（画面には残る）。
  * すぐ鳴らすのは、止まった時と、本人にしかできない事だけ（R-noah-standing-06）。
+ * hands:proposal と hands:ask は always。知らせの一意の鍵が、応募の文 1 つ・見送りの理由と相手 1 組ごとなので、同じ物は 2 回鳴らない。
  */
 export function standingMonthlyRing(kind: NoahStandingMessageKind, code: string | null): 'always' | 'once' | 'never' {
   if (kind === 'ask') return 'always';
   if (kind !== 'notice' || !code) return 'never';
-  if (/^(?:paused|attention):/u.test(code) || ['digest', 'trial-ended', 'hands:document'].includes(code)) return 'always';
-  return ['too-large', 'hands:ask', 'hands:proposal'].includes(code) ? 'once' : 'never';
+  if (/^(?:paused|attention):/u.test(code) || ['digest', 'trial-ended', 'hands:document', 'hands:ask', 'hands:proposal'].includes(code)) return 'always';
+  return code === 'too-large' ? 'once' : 'never';
 }
 export type NoahStandingPush = 'none' | 'pending' | 'sent' | 'skipped';
 

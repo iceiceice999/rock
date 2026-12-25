@@ -115,20 +115,63 @@ void test('月 1 回の間も、聞いて待つ・止まった時は、すぐ 1 
 });
 
 void test('月 1 回の間の、鳴らす・鳴らさないの表', () => {
-  for (const code of ['paused:failures', 'paused:idle', 'attention:connection', 'digest', 'hands:document', 'trial-ended']) assert.equal(standingMonthlyRing('notice', code), 'always', code);
-  for (const code of ['too-large', 'hands:ask', 'hands:proposal']) assert.equal(standingMonthlyRing('notice', code), 'once', code);
+  for (const code of ['paused:failures', 'paused:idle', 'attention:connection', 'digest', 'hands:document', 'hands:ask', 'hands:proposal', 'trial-ended']) assert.equal(standingMonthlyRing('notice', code), 'always', code);
+  assert.equal(standingMonthlyRing('notice', 'too-large'), 'once');
   for (const code of ['quota', 'quota-all', 'expired', 'unknown-run', 'ask-expired', 'hands:brake']) assert.equal(standingMonthlyRing('notice', code), 'never', code);
   assert.equal(standingMonthlyRing('ask', null), 'always');
   assert.equal(standingMonthlyRing('report', null), 'never');
 });
 
-void test('本人の手が要る同じ符号の知らせは、開くまでに 1 回だけ鳴らす', async (t) => {
+void test('本人の手が要る知らせは、月 1 回の間も 1 件ごとにすぐ鳴る。同じ物は 2 回鳴らない', async (t) => {
   const f = standingFixture(t);
   await f.entrust({ firstAt: NOW + 900 * DAY });
   f.sql.prepare("UPDATE noah_standing_agents SET digest = 'month'").run();
   f.advance(MIN);
-  for (const key of ['a', 'b']) { await f.engine.handNotice(OWNER, AGENT, 'hands:proposal', `hands:proposal:${key}`); await f.engine.dispatch({}); }
-  assert.deepEqual(rang(f, "code = 'hands:proposal' ORDER BY dedupe_key"), ['sent', 'skipped']);
+  for (const code of ['hands:proposal', 'hands:ask']) {
+    f.notices.length = 0;
+    for (const key of ['a', 'b', 'a']) { await f.engine.handNotice(OWNER, AGENT, code, `${code}:${key}`); await f.engine.dispatch({}); }
+    assert.deepEqual(rang(f, `code = '${code}' ORDER BY dedupe_key`), ['sent', 'sent']);
+    assert.equal(f.notices.length, 2, code);
+  }
+});
+
+void test('day で鳴った後に month になり、新しい応募の文ができたら、すぐ 1 回鳴る', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: NOW + 5 * MIN });
+  await day(f);
+  const ring = async (key) => { f.notices.length = 0; await f.engine.handNotice(OWNER, AGENT, 'hands:proposal', `hands:proposal:${key}`); await f.engine.dispatch({}); return f.notices.length; };
+  assert.equal(f.agentRow().digest, 'day');
+  assert.equal(await ring('first'), 1);
+  for (let i = 0; i < 31; i += 1) await day(f);
+  assert.equal(f.agentRow().digest, 'month');
+  assert.equal(await ring('second'), 1, '新しい応募の文は、すぐ鳴る');
+  assert.equal(await ring('second'), 0, '同じ応募の文は、2 回鳴らない');
+});
+
+void test('長すぎて動かせない知らせは、day で鳴った後でも、month の間に 1 回だけ鳴る', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: NOW + 5 * MIN });
+  await day(f);
+  const ring = async (key) => { f.notices.length = 0; await f.engine.handNotice(OWNER, AGENT, 'too-large', `too-large:${key}`); await f.engine.dispatch({}); return f.notices.length; };
+  assert.equal(await ring('day'), 1);
+  for (let i = 0; i < 31; i += 1) await day(f);
+  assert.equal(f.agentRow().digest, 'month');
+  f.advance(MIN);
+  assert.deepEqual([await ring('month-1'), await ring('month-2')], [1, 0]);
+});
+
+void test('まとめの段は、合図の時間の上限を守る。残りは次の合図で作り、始める段の時間を残す', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: NOW + 900 * DAY });
+  await f.entrust({ agentId: AGENT2, firstAt: NOW + 900 * DAY });
+  await f.entrust({ owner: OTHER, firstAt: NOW + 900 * DAY });
+  f.sql.prepare("UPDATE noah_standing_agents SET digest = 'month'").run();
+  f.advance(31 * DAY);
+  const facts = f.store.digestFacts.bind(f.store);
+  f.store.digestFacts = async (...args) => { f.advance(10_000); return facts(...args); }; // 1 つ作るのに 10 秒かかる。
+  const made = [];
+  for (let i = 0; i < 3; i += 1) { await f.engine.tick(); made.push(digests(f).length); }
+  assert.deepEqual(made, [1, 2, 3]);
 });
 
 void test('まとめの中身: 回数・確かめた着金だけ・止まっている売り場・期限の近い委任状。本人のほかの物と、前の分は入れない。暗号で置く', async (t) => {

@@ -131,7 +131,22 @@ void test('戻った知らせは、Agent が 2 つでも、合図が重なって
   assert.equal(w.ended().length, 1);
   w.f.advance(DAY);
   await w.engine.dispatch({});
-  assert.deepEqual(w.pushes.filter(([, source]) => source === `standing:${row.id}`), [[OWNER, `standing:${row.id}`]], '鳴らすのも 1 回');
+  assert.deepEqual(w.pushes.filter(([, source]) => source === `standing:${String(row.id)}`), [[OWNER, `standing:${String(row.id)}`]], '鳴らすのも 1 回');
+});
+
+void test('入金の確認の時に eSIM だった人が、ずっと後に eSIM をやめても「試しが終わった」と言わない。7 日以内なら 1 回だけ言う', async (t) => {
+  for (const [days, times] of [[7, 1], [8, 0], [120, 0]]) {
+    const w = await world(t);
+    await w.enroll(OWNER); await w.waiting(OWNER); w.f.advance(1);
+    await w.stage(OWNER, 'bank_confirmed');
+    w.esim.add(OWNER);
+    await w.engine.checkClosed(OWNER);
+    assert.equal(w.ended().length, 0, 'eSIM の間は言わない');
+    w.f.advance(days * DAY);
+    w.esim.delete(OWNER);
+    for (let i = 0; i < 2; i += 1) assert.equal(await w.engine.checkClosed(OWNER), false);
+    assert.equal(w.ended().length, times, `${days} 日後`);
+  }
 });
 
 void test('戻っていない人には言わない: 入金の後に任せ始めた人・停止した人・参加していない人', async (t) => {
@@ -173,6 +188,7 @@ void test('期限で消えた待ちの知らせは、試しの人にも出る。
 
 void test('組み立て: 本番の入口も、試しの人を「閉じても続く」と返し、入金の確認の後は戻って、知らせを 1 つ見せる', async (t) => {
   const w = await world(t);
+  w.f.set(Date.now()); // 本番の入口は本物の時計を使う。入金の確認を、今の事にする。
   const cloud = { db: w.f.db, freeRuntime: true, firstEarning: true, authorize: async () => {}, directory: async () => [], runtime: async () => Response.json({}) };
   const { noahStandingService } = await server({ cloud, env: { NOAH_STANDING: 'on', NOAH_STANDING_KEY: SKEY } });
   w.f.sql.exec('CREATE TABLE IF NOT EXISTS work_jobs (id TEXT, user_id TEXT, payload TEXT, updated_at TEXT)');

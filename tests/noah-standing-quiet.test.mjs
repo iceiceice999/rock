@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { standingFixture, OWNER, OTHER, AGENT, HOUR, DAY, MIN } from './fixtures/noah/standing.mjs';
 import { d1 } from './fixtures/noah/sns.mjs';
+import { handsFixture, handLine, proposal, reply } from './fixtures/noah/hands.mjs';
 import { createNoahStandingApi } from '../lib/noah-standing-api.ts';
 import { standingTimerAad } from '../lib/noah-standing-contract.ts';
 import { createNoahSchedules } from '../lib/noah-schedules.ts';
@@ -82,6 +83,28 @@ void test('新しい事があった時だけ動く予定: モデルを呼ばず�
   assert.equal(f.context().lastResult, '前の成果');
 });
 
+void test('手を動かした回・手の結果がある回は、文が say: no でも「新しい事はありませんでした」と出さない。手の無い回は出す', async (t) => {
+  const quietAt = async (f) => (await look(f)).agents[0].quietAt;
+  const cases = [
+    ['手が動いた', handLine('earn.sources.read', { source: 'coconala-requests' }), false],
+    ['手を見送った', handLine('earn.proposal.send', proposal()), false],
+    ['台帳に無い手', handLine('no.such.hand', {}), false],
+    ['手の途中で失敗した', handLine('earn.sources.read', { source: 'coconala-requests' }), true],
+  ];
+  for (const [name, use, broken] of cases) {
+    const f = handsFixture(t);
+    await f.entrust(); await f.agree();
+    if (broken) f.handsStore.brakes = async () => { throw new Error('D1'); };
+    await f.round(reply('say: no', use));
+    assert.equal(f.rows('noah_standing_agents')[0].running_run_id, null, name);
+    assert.equal(await quietAt(f), undefined, name);
+  }
+  const f = handsFixture(t);
+  await f.entrust(); await f.agree();
+  await f.round(reply('say: no'));
+  assert.equal(await quietAt(f), f.time());
+});
+
 void test('本人が何も頼まない 3 日: 自分で起きて、2 回目からは前の回の進み具合を持って進む', async (t) => {
   const f = standingFixture(t);
   await f.entrust({ firstAt: f.time() + HOUR, everyMs: DAY });
@@ -137,13 +160,13 @@ async function morning(t) {
     const r = await handle(new Request('https://avoado.si/api/noah/test', { method: 'POST', headers: { Origin: 'https://avoado.si', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify(body) }));
     assert.ok(r.ok, await r.clone().text());
   };
-  await post(push.handle, { action: 'subscribe', revision: 0, endpoint: 'https://fcm.googleapis.com/fcm/send/synthetic' });
+  await post((r) => push.handle(r), { action: 'subscribe', revision: 0, endpoint: 'https://fcm.googleapis.com/fcm/send/synthetic' });
   const id = randomUUID();
-  await post(service.handle, { action: 'create', id, revision: 0, confirm: 'noah-schedule/1', spec: { ...target, prompt: '朝の知らせ', firstAt: time + HOUR, intervalMs: DAY, maxRuns: 9, expiresAt: time + 20 * DAY, timeZone: 'Asia/Tokyo' } });
+  await post((r) => service.handle(r), { action: 'create', id, revision: 0, confirm: 'noah-schedule/1', spec: { ...target, prompt: '朝の知らせ', firstAt: time + HOUR, intervalMs: DAY, maxRuns: 9, expiresAt: time + 20 * DAY, timeZone: 'Asia/Tokyo' } });
   const tick = async () => { await service.tick(); await push.tick(); };
   time += HOUR;
   return {
-    rings, tick, started, history: async () => (await service.store.get(owner, id)).noahAutomation.value.history,
+    rings, tick, started, view: async () => (await service.handle(new Request('https://avoado.si/api/noah/schedules'))).json(), history: async () => (await service.store.get(owner, id)).noahAutomation.value.history,
     /** 1 回分。仕事の行が先に終わりになり、通知の合図が予定の合図より先に来ても、確かめる。 */
     async run(job) {
       const n = started.length;
@@ -170,6 +193,7 @@ void test('予定の回: 前と同じ成果なら、鳴った数は 0 のまま�
   const history = await f.history();
   assert.deepEqual(history.map((h) => h.quiet ?? false), [true, true, false]);
   assert.equal(new Set(history.map((h) => h.id)).size, 3);
+  assert.equal((await f.view()).items[0].noahAutomation.value.history[0].quiet, true, '画面へも返す');
   assert.equal(JSON.stringify(history).includes('A 社'), false, '予定の記録に成果の文を残さない');
   await f.run(news('今朝の仕事: B 社'));
   assert.equal(f.rings.length, 2);

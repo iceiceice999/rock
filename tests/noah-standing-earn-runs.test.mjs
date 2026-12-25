@@ -103,3 +103,74 @@ void test('みんなの分の枠が無い合図でも、見張りはそのまま
   assert.deepEqual(new Set(f.rt.starts.slice(1).map((s) => s.owner)), new Set([OWNER, third]));
   assert.equal(f.rt.starts.length, 3);
 });
+
+/** 上限に達した日にする（今日はもう 1 回動いた）。 */
+const capped = (f) => f.sql.prepare('UPDATE noah_standing_agents SET run_day = ?, run_count = daily_runs').run(new Date(f.time()).toISOString().slice(0, 10));
+/** store の関数を 1 回だけ失敗させる。 */
+function failOnce(f, name) {
+  const real = f.store[name].bind(f.store);
+  let failed = 0;
+  f.store[name] = async (...args) => { if (!failed) { failed += 1; throw new Error('D1'); } return real(...args); };
+  return () => failed;
+}
+
+void test('上限の日・全体の枠が無い時、待っている仕事は取らない。途中で失敗しても、待ちのまま残り、失敗に数えない', async (t) => {
+  for (const [name, all] of [['capPending', false], ['deferPending', true]]) {
+    const f = standingFixture(t);
+    await f.entrust({ owner: OTHER, dailyRuns: 1 });
+    if (all) {
+      await f.entrust({ owner: OWNER });
+      for (const owner of [OWNER, OTHER]) await f.engine.checkClosed(owner);
+      await f.message(OWNER, AGENT);
+      f.advance(1);
+      f.rt.outcomes.push({ kind: 'not-started', why: 'quota-all' });
+    } else capped(f);
+    await f.message(OTHER, AGENT);
+    const taken = [], claim = f.store.claimRunning.bind(f.store);
+    f.store.claimRunning = async (...args) => { taken.push(args[0]); return claim(...args); };
+    const failed = failOnce(f, name);
+    await f.engine.startRuns(all ? {} : { ownerId: OTHER });
+    assert.equal(failed(), 1, name);
+    assert.equal(taken.includes(OTHER), false, `${name}: 実行の印を取らない`);
+    const state = () => [f.agentRow(OTHER).running_run_id, f.agentRow(OTHER).fail_streak, f.rows('noah_standing_events', 'owner_id = ?', OTHER)[0].status];
+    assert.deepEqual(state(), [null, 0, 'pending'], name);
+    f.advance(2 * HOUR); // 印が残っていれば、ここで「分からない」になる。
+    await f.engine.tick();
+    assert.deepEqual(state().slice(1), [0, all ? 'claimed' : 'pending'], name);
+    assert.equal(f.count('noah_standing_messages', "code = 'unknown-run'"), 0);
+  }
+});
+
+void test('上限の日の見張りを、取った後で失敗しても、出来事は待ちに戻り、失敗に数えず、次の合図で終わる', async (t) => {
+  for (const name of ['claimEvents', 'finishEvents', 'releaseRunning']) {
+    const f = standingFixture(t);
+    await watch(f);
+    capped(f);
+    f.advance(MIN);
+    await f.engine.fireTimers({ ownerId: OWNER });
+    const failed = failOnce(f, name);
+    await f.engine.startRuns({ ownerId: OWNER });
+    assert.equal(failed(), 1, name);
+    assert.deepEqual([f.agentRow().running_run_id, f.agentRow().fail_streak], [null, 0], name);
+    // 出来事を終えた後の失敗なら、もう終わっている。その前なら、待ちに戻る。
+    assert.equal(f.rows('noah_standing_events')[0].status, name === 'releaseRunning' ? 'skipped' : 'pending', name);
+    await f.engine.startRuns({ ownerId: OWNER });
+    assert.deepEqual([f.rows('noah_standing_events')[0].reason, f.agentRow().fail_streak], ['no-new-work', 0], name);
+    assert.equal(f.count('noah_standing_messages'), 0, name);
+  }
+});
+
+void test('上限の日に、見張りだけと読んだ直後に仕事が来ても、取った物を戻して、次の日へ回す', async (t) => {
+  const f = standingFixture(t);
+  await watch(f);
+  capped(f);
+  f.advance(MIN);
+  await f.engine.fireTimers({ ownerId: OWNER });
+  const read = f.store.pendingEvents.bind(f.store);
+  f.store.pendingEvents = async (...args) => { const rows = await read(...args); await f.message(); return rows; };
+  await f.engine.startRuns({ ownerId: OWNER });
+  assert.deepEqual([f.rt.starts.length, f.agentRow().running_run_id, f.agentRow().fail_streak], [0, null, 0]);
+  const [waiting] = f.rows('noah_standing_events', "source = 'owner_message'");
+  assert.deepEqual([waiting.status, waiting.attempts, waiting.not_before], ['pending', 0, standingNextUtcMidnight(f.time())]);
+  assert.equal(f.count('noah_standing_messages', "code = 'quota'"), 1);
+});
