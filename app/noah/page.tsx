@@ -10,6 +10,8 @@ import { noahHomeFirstPage } from '@/lib/noah-home-first-page';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import { publicCombinations } from '@/lib/noah-combinations';
 import { AKIRA_DEMO_PACKAGE } from '@/lib/sky-akira-demo';
+import { eveShelfCurrent } from '@/lib/eve-shelf-current';
+import { eveShelfResults } from '@/lib/eve-shelf-results';
 import { NOAH_REVENUE_PACK_SUMMARY, NOAH_REVENUE_PACK_TITLE } from '@/lib/noah-revenue-pack-copy';
 
 const timed = async <T,>(promise: Promise<T>, milliseconds: number): Promise<T | null> => {
@@ -61,5 +63,7 @@ export default async function Page({searchParams}:{searchParams:Promise<NoahPage
   const cookie = requestHeaders.get('cookie');
   const initialPage = listHome ? await noahHomeFirstPage({ cookie, url: 'https://avoado.si/noah' }) : null;
   const initialHowto = !cookie?.split(';').some(part => part.trim().startsWith('noah_howto='));
-  return <><NoahTrialEntry via={typeof p.via === 'string' ? p.via : ''}/><NoahHome mode="public" initialPage={initialPage ?? undefined} initialHowto={initialHowto} tools={p.tab === 'tools' ? <SkyWorkspace initialQuery={typeof p.q === 'string' ? p.q.slice(0, 200) : ''}/> : undefined}/></>;
+  // LLM のタブ（Eve の相談から開いた時だけ出る）に、棚の例題の結果を渡す。台帳そのものは画面へ渡さない。
+  const shelf = p.evePick ? await eveShelfCurrent() : null;
+  return <><NoahTrialEntry via={typeof p.via === 'string' ? p.via : ''}/><NoahHome mode="public" initialPage={initialPage ?? undefined} initialHowto={initialHowto} shelfResults={shelf ? eveShelfResults(shelf.ledger, shelf.onDate) : undefined} tools={p.tab === 'tools' ? <SkyWorkspace initialQuery={typeof p.q === 'string' ? p.q.slice(0, 200) : ''}/> : undefined}/></>;
 }

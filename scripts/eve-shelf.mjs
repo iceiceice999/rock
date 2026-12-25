@@ -24,7 +24,7 @@ import { parseArgs } from 'node:util';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readShelfLedger, shelfDigest, shelfDateJst, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
+import { readShelfLedger, shelfOwnProblems, shelfDigest, shelfDateJst, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
 import { readShelfExamSet, readShelfExamRecord, runShelfExam, EVE_SHELF_EXAM_RULES } from '../lib/eve-shelf-exam.ts';
 import { closeShelfMonth, shelfMonthSample } from '../lib/eve-shelf-month.ts';
 import { eveCloudCostMilliYen } from '../lib/eve-step-shadow.ts';
@@ -115,6 +115,7 @@ async function check(d) {
     try {
       const ledger = readShelfLedger(readJson(join(d.ledgers, file)));
       if (`${ledger.month}.json` !== file) problems.push(`${file}: ファイル名と month（${ledger.month}）が違います。`);
+      problems.push(...shelfOwnProblems(ledger).map((problem) => `${file}: ${problem}`));
       for (const step of ledger.steps) {
         const set = sets.get(step.examSet);
         if (!set) problems.push(`${file}: 工程「${step.stepRef}」の例題の組「${step.examSet}」がありません。`);

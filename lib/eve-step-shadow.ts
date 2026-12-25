@@ -4,14 +4,14 @@
  * - 請求は 1 円も変えない。今ある仕事の記録（work_jobs の JSON）も変えない。別の表 eve_step_shadow に、実行 1 件につき 1 行を足すだけ。
  * - 行に本文（依頼・成果）と人の ID は入れない。
  * - 設定 EVE_STEP_PRICE_SHADOW が閉の時は、eveStepShadowRecorder が undefined を返し、表を読みも書きもしない。
- * - 表が無い D1（移行 0072 を当てる前）では「準備中」として、何も読まず・書かず、仕事を止めない（lib/eve-fund-store.ts と同じ扱い）。
+ * - 表が無い D1（移行 0073 を当てる前）では「準備中」として、何も読まず・書かず、仕事を止めない（lib/eve-fund-store.ts と同じ扱い）。
  * - 影の記録の失敗で、仕事を失敗させない。失敗は握りつぶさず、警告（warn）に残す。
  * - 工程の名前は、Eve が自分の Agent の設計に書いた workload だけを使う。書いていない実行は no-step（推し量らない）。
- * - 検収に通ったか（accepted）は Jev の結果の写し。今はクラウドの実行に Jev の結果が無いので NULL のまま。
+ * - 検収に通ったか（accepted）は、仕事の記録にある Jev の結果の写し（lib/eve-work-acceptance.ts）。未検収は NULL のまま。
  *   NULL の記録が 1 件でもある間は no-acceptance で値段を出さない（勝手に「通った」と数えない。AGENTS.md §7）。
  */
 import { NOAH_CLOUD_NEURONS, NOAH_CLOUD_YEN_PER_USD, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudUsageOf, type NoahCloudUsage } from './noah-cloud-contract.ts';
-import { eveChatWorkloads } from './eve-chat.ts';
+import { eveStepRef, eveWorkAccepted } from './eve-work-acceptance.ts';
 import {
   EVE_STEP_PRICE_MAX_ROWS,
   EVE_STEP_PRICE_RULES,
@@ -24,6 +24,7 @@ import {
 import { personalAgents } from './noah-personal-agents.ts';
 import type { WorkJob } from './workflow.ts';
 
+export { eveStepRef };
 type Db = Pick<D1Database, 'prepare'>;
 
 /**
@@ -72,12 +73,6 @@ export function eveCloudCostMilliYen(usage: NoahCloudUsage): number {
   return Math.ceil((usage.neurons * microUsdPerThousand * NOAH_CLOUD_YEN_PER_USD) / 1_000_000);
 }
 
-/** 工程の名前。Eve が書いた workload（extract・classify・synthesize・plan）がある時だけ。本文から推し量らない。 */
-export function eveStepRef(plan: unknown): string | null {
-  const workload = plan && typeof plan === 'object' && !Array.isArray(plan) ? (plan as { workload?: unknown }).workload : undefined;
-  return eveChatWorkloads.find((value) => value === workload) ?? null;
-}
-
 /** 日本時間の前の月（'YYYY-MM'）。 */
 export function eveStepPreviousMonth(now: number): string {
   const jst = new Date(now + 9 * 3_600_000);
@@ -86,7 +81,7 @@ export function eveStepPreviousMonth(now: number): string {
   return `${previous.y}-${String(previous.m).padStart(2, '0')}`;
 }
 
-type Finished = { workId: string; state: RunState; usage: NoahCloudUsage | null; modelRef: string | null; chargedMilliYen: number };
+type Finished = { workId: string; state: RunState; usage: NoahCloudUsage | null; modelRef: string | null; chargedMilliYen: number; /** Jev の検収の結果。未検収は null（省いた時も同じ）。 */ accepted?: boolean | null };
 
 /** 終わったクラウドの実行だけを取り出す。クラウドでない・まだ終わっていない物は null。 */
 export function eveStepShadowRun(work: WorkJob): Finished | null {
@@ -94,7 +89,7 @@ export function eveStepShadowRun(work: WorkJob): Finished | null {
   if (!remote || !cloud || !STATES.includes(remote.state as RunState)) return null;
   const model = typeof cloud.runtimeModel === 'string' && cloud.runtimeModel.length >= 1 && cloud.runtimeModel.length <= 200 ? cloud.runtimeModel : null;
   // chargeMinor は円の最小単位（1 円）。今は 0 で固定。
-  return { workId: work.id, state: remote.state as RunState, usage: noahCloudUsageOf(cloud.usage), modelRef: model, chargedMilliYen: remote.chargeMinor * 1000 };
+  return { workId: work.id, state: remote.state as RunState, usage: noahCloudUsageOf(cloud.usage), modelRef: model, chargedMilliYen: remote.chargeMinor * 1000, accepted: eveWorkAccepted(cloud.jev) };
 }
 
 /** 基準のモデルの試行を読む必要があるか。要る時は、読む工程と段を返す。 */
@@ -137,7 +132,7 @@ export function eveStepShadowRow(input: {
     baseline_milli_yen: null,
     step_price_milli_yen: null,
     reason: null,
-    accepted: null,
+    accepted: run.accepted == null ? null : run.accepted ? 1 : 0,
     created_at: input.now,
   };
   const fail = (reason: StepShadowReason): EveStepShadowRow => ({ ...row, reason });
@@ -173,6 +168,16 @@ export function eveStepShadowRow(input: {
 
 const missingTable = (error: unknown) => error instanceof Error && /no such table/i.test(error.message);
 const uniqueFailure = (error: unknown) => error instanceof Error && /UNIQUE constraint failed/i.test(error.message);
+
+/** この仕事の影の行が、もうあるか。 */
+async function shadowSaved(db: Db, workId: string): Promise<boolean | 'missing'> {
+  try {
+    return await db.prepare('SELECT 1 AS saved FROM eve_step_shadow WHERE work_id=?').bind(workId).first() !== null;
+  } catch (error) {
+    if (missingTable(error)) return 'missing';
+    throw error;
+  }
+}
 
 /** 影の計算の表を読む・書く（D1）。表が無ければ 'missing'（準備中）。 */
 export function createEveStepShadowStore(db: Db) {
@@ -230,8 +235,29 @@ export function createEveStepShadowStore(db: Db) {
         throw error;
       }
     },
+    /**
+     * 30 日の後に見る数字の元（W-eve-model-shelf-3）。値段の幅は値段を出せた実行だけ、実費は検収の結果（合格・不合格）がある実行だけを、モデルごとに数える。
+     * firstAt は、いちばん古い影の記録の時刻（まだ無ければ null）。
+     */
+    async report(since: number): Promise<{ firstAt: number | null; prices: EveStepShadowPriceRow[]; costs: EveStepShadowCostRow[] } | 'missing'> {
+      try {
+        const first = await db.prepare('SELECT MIN(created_at) AS firstAt FROM eve_step_shadow').first<{ firstAt: number | null }>();
+        const prices = (await db.prepare(`SELECT step_ref AS stepRef, bucket, COUNT(*) AS runs, MIN(step_price_milli_yen) AS low, MAX(step_price_milli_yen) AS high
+            FROM eve_step_shadow WHERE created_at>=? AND step_price_milli_yen IS NOT NULL AND step_ref IS NOT NULL AND bucket IS NOT NULL
+            GROUP BY step_ref, bucket ORDER BY step_ref, bucket LIMIT 1000`).bind(since).all<EveStepShadowPriceRow>()).results;
+        const costs = (await db.prepare(`SELECT step_ref AS stepRef, bucket, owner_kind AS ownerKind, model_ref AS modelRef, COUNT(*) AS attempts, SUM(accepted) AS accepted, SUM(cost_milli_yen) AS cost
+            FROM eve_step_shadow WHERE created_at>=? AND accepted IS NOT NULL AND cost_milli_yen IS NOT NULL AND step_ref IS NOT NULL AND bucket IS NOT NULL AND model_ref IS NOT NULL AND owner_kind IN ('own','provider')
+            GROUP BY step_ref, bucket, owner_kind, model_ref ORDER BY step_ref, bucket, owner_kind, model_ref LIMIT 1000`).bind(since).all<EveStepShadowCostRow>()).results;
+        return { firstAt: first?.firstAt ?? null, prices, costs };
+      } catch (error) {
+        if (missingTable(error)) return 'missing';
+        throw error;
+      }
+    },
   };
 }
+export type EveStepShadowPriceRow = { stepRef: string; bucket: string; runs: number; low: number; high: number };
+export type EveStepShadowCostRow = { stepRef: string; bucket: string; ownerKind: 'own' | 'provider'; modelRef: string; attempts: number; accepted: number; cost: number };
 export type EveStepShadowStore = ReturnType<typeof createEveStepShadowStore>;
 export type EveStepShadowTotalRow = { stepRef: string | null; bucket: string | null; reason: string | null; runs: number; charged: number; stepPrice: number | null; cost: number | null };
 
@@ -245,7 +271,9 @@ export async function eveStepShadowContext(db: Db, owner: string, work: WorkJob)
   if (!cloud || cloud.runtimePurpose !== NOAH_PERSONAL_TEXT_PURPOSE || typeof cloud.personalAgentId !== 'string') return { stepRef: null, modelNamedByUser: false };
   const record = await personalAgents(db).get(owner, cloud.personalAgentId);
   const plan = record?.noahAutomation.value;
-  return { stepRef: eveStepRef(plan), modelNamedByUser: !!plan && typeof (plan as { model?: unknown }).model === 'string' };
+  // 工程は、頼んだ時の写しがあればそれを使う（合否と同じ元。頼んだ後に設計が変わっても食い違わない）。写しが無い古い仕事だけ、今の設計を読む。
+  const asked = (cloud as { eveStep?: { stepRef?: unknown } }).eveStep;
+  return { stepRef: asked ? eveStepRef({ workload: asked.stepRef }) : eveStepRef(plan), modelNamedByUser: !!plan && typeof (plan as { model?: unknown }).model === 'string' };
 }
 
 export type EveStepShadowHook = (owner: string, work: WorkJob) => Promise<void>;
@@ -270,7 +298,8 @@ export function eveStepShadowRecorder(deps: {
   return async (owner, work) => {
     try {
       const run = eveStepShadowRun(work);
-      if (!run) return;
+      // 同じ結果が 2 回届いた時は、試行を読み直さずに終わる。表が無い時（準備中）も、何も書かない。
+      if (!run || await shadowSaved(deps.db, run.workId) !== false) return;
       const now = deps.now();
       const facts = await context(owner, work);
       const needs = eveStepShadowNeeds(run, facts);

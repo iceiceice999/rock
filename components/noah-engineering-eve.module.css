@@ -142,6 +142,7 @@
 .modelPanel .modelOption:enabled:hover, .modelPanel .modelOption[aria-pressed='true'] { background: var(--noah-theme-raised, #f2f2f6); }
 .modelPanel .modelConfirm { display: grid; gap: 8px; padding: 10px; background: var(--noah-theme-raised, #f2f2f6); border-radius: 8px; }
 .modelPanel .modelHint { display: grid; gap: 6px; padding: 8px 10px; font-size: .8rem; color: var(--noah-theme-muted, #6b625a); }
+.modelPanel .modelHint time { display: inline-block; }
 .modelPanel .modelBack, .modelPanel .modelConnect {
   border: 0;
   background: transparent;
