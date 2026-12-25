@@ -76,7 +76,8 @@ void test('範囲の入力: 省くと、今ある種類の全部と、金額の�
   for (const kinds of [[], ['nothing'], [KINDS[0], KINDS[0]], 'all', [1], null, [KINDS[0], 'bank.transfer']]) assert.equal(mandateScopeInput(kinds, 5000), null, JSON.stringify(kinds));
   for (const cap of [0, -1, 1.5, '5000', null, NOAH_HANDS_LIMITS.priceMaxYen + 1, Number.NaN]) assert.equal(mandateScopeInput([KINDS[0]], cap), null, String(cap));
   assert.deepEqual(mandateScopeInput([KINDS[0]], NOAH_HANDS_LIMITS.priceMaxYen)?.priceCapYen, NOAH_HANDS_LIMITS.priceMaxYen);
-  // 範囲の行が無い委任状（表を足す前に同意した物）は、種類と金額を見ない。
+  // 範囲の表があるのに行が無い委任状（表を足す前に同意した物。scope は null）は、いつも外。表がまだ無い時（scope の鍵が無い）は、見ない。
+  assert.equal(mandateCoversProposal({ scope: null }, { offer: 'csv-cleanup', priceYen: 1 }), false);
   assert.equal(mandateCoversProposal({}, { offer: 'x', priceYen: 9e9 }), true);
   const scope = { workKinds: ['csv-cleanup'], priceCapYen: 5000 };
   assert.equal(mandateCoversProposal({ scope }, { offer: 'csv-cleanup', priceYen: 5000 }), true);
@@ -126,6 +127,19 @@ void test('門: 仕事の種類の外・金額の上限の外は out_of_scope �
   for (let i = 0; i < 2; i += 1) await g.round(reply(SEND('coconala_100', { offer: 'slides' }), SEND('coconala_101', { priceYen: 9000 })));
   assert.deepEqual(g.sends().map((r) => r.slice(1)), Array.from({ length: 4 }, () => ['ask', 'out_of_scope', 'skipped']));
   assert.deepEqual([g.count('noah_standing_messages', "code = 'hands:ask'"), g.calls.length], [1, 0]);
+});
+
+void test('範囲の行が無い委任状（表を足す前に同意した物）: 応募は 0 件。読む手は動く。同意し直すと、また動く', async (t) => {
+  const f = fixture(t);
+  await f.entrust(); await f.agree({ scope: false });
+  assert.equal((await f.handsStore.mandate(OWNER, AGENT)).scope, null);
+  await f.readAll(['coconala_100', 'coconala_101']);
+  await f.round(reply(handLine('earn.sources.read', { source: 'coconala-requests' }), SEND('coconala_100', { priceYen: 9_000_000 }), SEND('coconala_101')));
+  assert.deepEqual(f.sends().map((r) => [r[0], r[2], r[3]]), [['coconala_100', 'out_of_scope', 'skipped'], ['coconala_101', 'out_of_scope', 'skipped']]);
+  assert.deepEqual([f.count('noah_hand_applications'), f.calls.map((c) => c.hand)], [0, ['earn.sources.read']]);
+  await f.agree();
+  await f.round(reply(SEND('coconala_101')));
+  assert.deepEqual(f.sends().at(-1), ['coconala_101', 'run', null, 'sent']);
 });
 
 void test('範囲の外が 3 回続いたら、範囲を広げる案を 1 つ出す。範囲の中の手が 1 つ入れば、消える', async (t) => {

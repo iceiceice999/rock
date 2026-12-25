@@ -10,6 +10,7 @@ import { NOAH_STANDING_CIPHER_INFO, standingTimerAad } from '../../../lib/noah-s
 import { createNoahHandsStore } from '../../../lib/noah-hands-store.ts';
 import { createNoahHandsRunner } from '../../../lib/noah-hands-runner.ts';
 import { handDesignDigest, handMonthsLater, NOAH_MANDATE_TEXT_VERSION } from '../../../lib/noah-hands.ts';
+import { mandateScopeInput, mandateScopeStatement } from '../../../lib/noah-hand-terms.ts';
 import { SKEY, NOW, OWNER, OTHER, AGENT, AGENT2, CONN, DIGEST, PLAN, MIN, HOUR, DAY } from './standing.mjs';
 
 export { NOW, OWNER, OTHER, AGENT, AGENT2, CONN, DIGEST, PLAN, MIN, HOUR, DAY };
@@ -82,7 +83,10 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
   async function agree({ owner = OWNER, agentId = AGENT, hands: list = HANDS, level = 'contact', destinations = ['coconala-requests', 'kyc-site', 'test-site'], future = 'auto', sendsPerDay = 10, signupsPerMonth = 5, mode = 'auto', acks = [], months = 12, revoked = false } = {}) {
     const record = agents.get(`${owner}:${agentId}`);
     const id = uuid();
-    await handsStore.agree({ id, ownerId: owner, agentId, designDigest: await handDesignDigest(record.plan), hands: list, level, destinations, future, sendsPerDay, signupsPerMonth, mode, acks, textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: clock, expiresAt: handMonthsLater(clock, months) });
+    // 範囲の表（drizzle/0103）がある時は、入口と同じく、範囲の行を同じまとまりで置く（全部の種類と、金額の上限の初めの値）。
+    const scoped = sql.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'noah_hand_mandate_scopes'").get();
+    const also = scoped ? [mandateScopeStatement(db, { mandateId: id, scope: mandateScopeInput(undefined, undefined), months, now: clock })] : [];
+    await handsStore.agree({ id, ownerId: owner, agentId, designDigest: await handDesignDigest(record.plan), hands: list, level, destinations, future, sendsPerDay, signupsPerMonth, mode, acks, textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: clock, expiresAt: handMonthsLater(clock, months) }, also);
     if (revoked) await handsStore.revoke(owner, agentId, clock);
     return id;
   }

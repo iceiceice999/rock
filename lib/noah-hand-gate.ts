@@ -117,7 +117,7 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   else {
     // 相手は、同意した時の一覧で固める。後から足された相手は、future が auto で、本人確認の段でない時だけ聞かずに進む。
     const listed = m.destinations.includes(input.destination) && input.known;
-    // 仕事の種類（売る型）と、1 件の金額の上限も、委任状の範囲（範囲の行が無い委任状は、見ない）。
+    // 仕事の種類（売る型）と、1 件の金額の上限も、委任状の範囲（範囲の表があるのに行が無い委任状は、いつも外。表がまだ無い時は、見ない）。
     const covered = input.hand !== 'earn.proposal.send' || mandateCoversProposal(m, input.args as ProposalSendArgs);
     if (!m.hands.includes(input.hand) || !input.known || handLevelRank(input.level) > handLevelRank(m.level) || !covered) failures.push('out_of_scope');
     else if (!listed && (m.future !== 'auto' || input.level === 'document')) failures.push('new_destination');

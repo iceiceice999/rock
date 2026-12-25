@@ -15,8 +15,12 @@ import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
 /** 委任状の範囲のうち、範囲の行が持つ物。rootId は延ばす前の最初の委任状の ID（延ばしていない時は自分）。term は何期目か。months は 1 期の長さ。 */
 export type HandMandateScope = { workKinds: string[]; priceCapYen: number; rootId: string; term: number; months: number };
-/** 範囲の行がある委任状は scope を持つ。無い委任状（表を足す前に同意した物）は、仕事の種類と金額を見ない（前と同じ動き）。 */
-export type ScopedMandate = HandMandate & { scope?: HandMandateScope };
+/**
+ * 範囲の行がある委任状は scope を持つ。
+ * null: 範囲の表はあるのに、この委任状の行が無い（表を足す前に同意した物）。応募は、同意し直すまで送らない（安全な側）。
+ * undefined（鍵が無い）: 範囲の表がまだ無い（migration を当てる前）。仕事の種類と金額を見ない（前と同じ動き）。
+ */
+export type ScopedMandate = HandMandate & { scope?: HandMandateScope | null };
 
 export const NOAH_MANDATE_TERMS = Object.freeze({
   /** 1 件の金額の上限の、初めの値（円。候補）。仕事を取ってくる Agent の決まりの表には無い数字で、この実装が置いた。変えるのは本人。 */
@@ -47,9 +51,10 @@ export function mandateScopeInput(workKinds: unknown, priceCapYen: unknown): Pic
   return { workKinds: kinds, priceCapYen: cap as number };
 }
 
-/** 応募が、委任状の「仕事の種類」と「金額の上限」の中か。範囲の行が無い委任状は、見ない（true）。 */
+/** 応募が、委任状の「仕事の種類」と「金額の上限」の中か。範囲の表があるのに行が無い委任状は、いつも外（false）。表がまだ無い時は、見ない（true）。 */
 export function mandateCoversProposal(mandate: ScopedMandate, proposal: { offer: string; priceYen: number }): boolean {
   const scope = mandate.scope;
+  if (scope === null) return false;
   return !scope || (scope.workKinds.includes(proposal.offer) && proposal.priceYen <= scope.priceCapYen);
 }
 
@@ -92,14 +97,14 @@ export function mandateScopeStatement(db: D1Database, input: { mandateId: string
     .bind(input.months, JSON.stringify(input.scope.workKinds), input.scope.priceCapYen, input.now, input.mandateId);
 }
 
-/** 委任状に、範囲の行を付ける。表がまだ無い時は、付けずに返す（missing が true）。 */
-export async function attachMandateScopes<T extends HandMandate>(db: D1Database, mandates: T[]): Promise<{ mandates: (T & { scope?: HandMandateScope })[]; missing: boolean }> {
+/** 委任状に、範囲の行を付ける。行が無い委任状は scope を null にする。表がまだ無い時は、付けずに返す（missing が true）。 */
+export async function attachMandateScopes<T extends HandMandate>(db: D1Database, mandates: T[]): Promise<{ mandates: (T & { scope?: HandMandateScope | null })[]; missing: boolean }> {
   if (!mandates.length) return { mandates, missing: false };
   try {
     const rows = await db.prepare(`SELECT mandate_id, root_id, term, months, work_kinds, price_cap_yen FROM noah_hand_mandate_scopes WHERE mandate_id IN (${mandates.map(() => '?').join(', ')})`)
       .bind(...mandates.map((m) => m.id)).all<Row>();
     const byId = new Map((rows.results ?? []).map((r) => [str(r.mandate_id), scopeOf(r)]));
-    return { mandates: mandates.map((m) => (byId.has(m.id) ? { ...m, scope: byId.get(m.id)! } : m)), missing: false };
+    return { mandates: mandates.map((m) => ({ ...m, scope: byId.get(m.id) ?? null })), missing: false };
   } catch (error) { if (termsMissing(error)) return { mandates, missing: true }; throw error; }
 }
 
