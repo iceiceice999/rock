@@ -3,6 +3,7 @@
  * ここに、売り場へ送るコードは無い。する事は 4 つ: 箱に入れる・渡す・結果を受ける・期限を過ぎた物を閉じる。
  * 決まり:
  * - 渡す直前に、同じ 1 つの UPDATE 文で、手の記録が claimed・委任状が生きている・ブレーキが無い事を確かめる。
+ * - ブレーキが掛かっている間は、渡さないが、閉じもしない（待たせたまま。外れたら渡る。期限が来たら、今までどおり閉じる）。
  * - 結果が分からない物（unknown）は、送り直さない。
  * - 提案文は暗号だけ、端末の鍵は SHA-256 だけを置く。ログに、どちらも出さない。
  * - 送り方（本人の端末が送る・本人が自分で送る）は、lib/noah-hands-rule.ts の noahApplySendMode の 1 つで決める（W-noah-job-fetch-1）。
@@ -59,28 +60,31 @@ const strOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_hand_/u.test(error.message);
 const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
 
-const BRAKE_FREE = `NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
+const BRAKE_FREE = `
+      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination))`;
-/** 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
-const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
-    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ? AND m.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
-      AND ${BRAKE_FREE})`;
+/**
+ * 渡してよいか。手の記録・委任状（今の版の文に同意した物だけ）・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。
+ * brake に空の文字を渡すと、ブレーキだけを見ない形になる（ブレーキのほかに、渡せない理由があるかを見る時）。
+ */
+const LIVE = (brake: string) => `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
+    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ? AND m.text_version = '${NOAH_MANDATE_TEXT_VERSION}'${brake})`;
 /**
  * 委任状の範囲の表（drizzle/0103。noah_hand_mandate_scopes）がある時の LIVE。bind は同じく now の 1 つ。
  * その手の記録の委任状が生きているか、その委任状を延ばした物（同じ root_id）が、同じ本人・同じ Agent で生きている。
  * 本人が止めた時と、出し直した時（別の root_id）は、前と同じく渡さない。
  */
-const LIVE_RENEWED = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
+const LIVE_RENEWED = (brake: string) => `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
     WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed'
       AND EXISTS (SELECT 1 FROM noah_mandates n WHERE n.owner_id = m.owner_id AND n.agent_id = m.agent_id AND n.revoked_at IS NULL AND n.expires_at > ? AND n.text_version = '${NOAH_MANDATE_TEXT_VERSION}'
-        AND (n.id = m.id OR EXISTS (SELECT 1 FROM noah_hand_mandate_scopes a JOIN noah_hand_mandate_scopes b ON b.root_id = a.root_id WHERE a.mandate_id = m.id AND b.mandate_id = n.id)))
-      AND ${BRAKE_FREE})`;
+        AND (n.id = m.id OR EXISTS (SELECT 1 FROM noah_hand_mandate_scopes a JOIN noah_hand_mandate_scopes b ON b.root_id = a.root_id WHERE a.mandate_id = m.id AND b.mandate_id = n.id)))${brake})`;
+/** 端末がまだ外されていない事。bind は端末の ID。 */
+const DEVICE_LIVE = ' AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)';
 /**
- * 上に加えて、端末がまだ外されていない事と、その応募を端末へ渡す元になった注意への同意が、前の版でない事。bind は now・端末の ID。
+ * その応募を端末へ渡す元になった注意への同意が、前の版でない事（bind は無い）。
  * 委任状を延ばす時は、前の版の同意を写さない（lib/noah-hand-terms.ts の extend）ので、手の記録の委任状だけを見ればよい。
  */
-const DEVICE_LIVE = ` AND EXISTS (SELECT 1 FROM noah_hand_devices v WHERE v.id = ? AND v.owner_id = noah_hand_dispatches.owner_id AND v.revoked_at IS NULL)
-  AND NOT EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id JOIN json_each(m.acks) k
+const ACK_CURRENT = ` AND NOT EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id JOIN json_each(m.acks) k
     WHERE c.id = noah_hand_dispatches.call_id AND json_extract(k.value, '$.destination') = c.destination AND json_extract(k.value, '$.version') <> '${NOAH_MANDATE_ACK_VERSION}')`;
 const REF = `d.call_id, d.owner_id, d.agent_id, d.run_id, d.seq, c.destination, c.target_key`;
 const refOf = (r: Row): HandDispatchRef => ({
@@ -95,12 +99,12 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
   };
   /** 委任状の範囲の表があるか（1 回だけ見る）。無い時は、前からある LIVE のまま。 */
   let renewals: boolean | null = null;
-  async function liveSql(): Promise<string> {
+  async function liveSql(brake = BRAKE_FREE): Promise<string> {
     if (renewals === null) {
       try { await db.prepare('SELECT 1 FROM noah_hand_mandate_scopes LIMIT 1').first(); renewals = true; }
       catch (error) { if (!(error instanceof Error) || !/no such table: noah_hand_mandate_scopes/u.test(error.message)) throw error; renewals = false; }
     }
-    return renewals ? LIVE_RENEWED : LIVE;
+    return (renewals ? LIVE_RENEWED : LIVE)(brake);
   }
   /** 箱の行を閉じ、手の記録も同じまとまりで進める。1 回だけ true。 */
   async function close(callId: string, from: 'waiting' | 'taken', state: 'failed' | 'unknown', now: number, where = '', args: unknown[] = []): Promise<boolean> {
@@ -159,18 +163,24 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
     },
     /**
      * 1 件渡す。取ったまま報告の無い物があれば、それだけをもう一度渡す（次の物は渡さない）。
-     * 取り止め・期限切れ・ブレーキの物は、渡さずに閉じて次を見る。
+     * 取り止め・期限切れの物は、渡さずに閉じて次を見る。ブレーキだけが理由の物は、閉じずに待たせて、次を見る
+     * （閉じると、同じ募集へ二度と出せなくなる。ブレーキが外れたら渡り、期限が来たら閉じる）。
      */
     async take(device: HandDevice, now: number): Promise<{ job: { callId: string; cipher: string; sha256: string } | null; closed: HandDispatchRef[] }> {
       const closed: HandDispatchRef[] = [];
       return guard(async () => {
-        const PASS = `${await liveSql()}${DEVICE_LIVE}`;
+        const PASS = `${await liveSql()}${ACK_CURRENT}${DEVICE_LIVE}`;
         const held = await db.prepare(`SELECT call_id, payload_cipher, payload_sha256 FROM noah_hand_dispatches WHERE owner_id = ? AND device_id = ? AND state = 'taken' AND lease_until > ? AND ${PASS} ORDER BY taken_at LIMIT 1`)
           .bind(device.ownerId, device.id, now, now, device.id).first<Row>();
         if (held) return { job: { callId: str(held.call_id), cipher: str(held.payload_cipher), sha256: str(held.payload_sha256) }, closed };
         if (await db.prepare(`SELECT 1 FROM noah_hand_dispatches WHERE owner_id = ? AND state = 'taken' LIMIT 1`).bind(device.ownerId).first()) return { job: null, closed };
+        /** ブレーキと端末のほかは、渡してよい形。 */
+        const ALIVE = `${await liveSql('')}${ACK_CURRENT}`;
+        /** 今回、閉じずに待たせた物。 */
+        const parked: string[] = [];
         for (let i = 0; i < L.sweepRows; i += 1) {
-          const next = await db.prepare(`SELECT ${REF} FROM noah_hand_dispatches d JOIN noah_hand_calls c ON c.id = d.call_id WHERE d.owner_id = ? AND d.state = 'waiting' AND d.device_id IS NOT NULL ORDER BY d.created_at, d.call_id LIMIT 1`).bind(device.ownerId).first<Row>();
+          const next = await db.prepare(`SELECT ${REF} FROM noah_hand_dispatches d JOIN noah_hand_calls c ON c.id = d.call_id WHERE d.owner_id = ? AND d.state = 'waiting' AND d.device_id IS NOT NULL
+            ${parked.length ? `AND d.call_id NOT IN (${parked.map(() => '?').join(', ')}) ` : ''}ORDER BY d.created_at, d.call_id LIMIT 1`).bind(device.ownerId, ...parked).first<Row>();
           if (!next) return { job: null, closed };
           const callId = str(next.call_id);
           const taken = await db.prepare(`UPDATE noah_hand_dispatches SET state = 'taken', device_id = ?, taken_at = ?, lease_until = ? WHERE call_id = ? AND state = 'waiting' AND expires_at > ?
@@ -184,7 +194,9 @@ export function createNoahHandDispatchStore(deps: { db: D1Database }) {
           const busy = await db.prepare(`SELECT 1 FROM noah_hand_dispatches WHERE owner_id = ? AND state = 'taken' LIMIT 1`).bind(device.ownerId).first();
           const live = await db.prepare('SELECT 1 FROM noah_hand_devices WHERE id = ? AND revoked_at IS NULL').bind(device.id).first();
           if (busy || !live) return { job: null, closed };
-          if (await close(callId, 'waiting', 'failed', now)) closed.push(refOf(next));
+          // 閉じる文の中で、ブレーキのほかに渡せない理由（取り止め・期限）があるかを見る。先に読んでから閉じると、間にブレーキが外れた物を閉じてしまう。
+          if (await close(callId, 'waiting', 'failed', now, ` AND (expires_at <= ? OR NOT (${ALIVE}))`, [now, now])) closed.push(refOf(next));
+          else parked.push(callId);
         }
         return { job: null, closed };
       });
