@@ -4,6 +4,8 @@
 
 ## 1. 申請が済んだ場所を「その場で出す」に上げる
 
+**2026-12-25 の状態（W-noah-deep-3）。**4 つの場所とも、申請や登録が済んだ記録がリポジトリに無いので、届き方も接続口も変えていない。e-Stat は、サーバーを通る形の設計だけを書いた: [noah-deep-estat.md](../../docs/services/noah-deep-estat.md)。本人の確かめが出るまで作らない。
+
 本人が済ませた場所から、1 つずつ作る。場所の一覧（`lib/noah-deep-places.ts`）の `reach` を `direct` に変え、接続口を足し、`why` と `next` と `credit` を直す。見本は `tests/fixtures/noah-deep/next-*.{json,xml}`（2026-12-11 の実際の応答）。
 
 | 場所 | 本人がする事 | 作り方 |
