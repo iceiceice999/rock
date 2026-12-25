@@ -6,6 +6,7 @@ import type { EveChatPlan } from '@/lib/eve-chat';
 import type { AgentFeedbackPage } from '@/lib/noah-feedback';
 import { eveCloudBuildModels, NOAH_EVE_HERMES_PROJECT, type EveCloudBuildModel } from '@/lib/eve-personal-build';
 import { useNoahLocale } from './noah-locale';
+import { NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import styles from './noah-engineering-eve.module.css';
 
 type Model = EveCloudBuildModel;
@@ -72,6 +73,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
   onDraft:(text:string)=>void; onReview:(reviewed:boolean)=>void;
 }) {
   const {t}=useNoahLocale();
+  const neurons=useNoahNeuronGate();
   const [sample,setSample]=useState(()=>example(plan));
   const [rows,setRows]=useState<Row[]>([]);
   const [pending,setPending]=useState('');
@@ -81,6 +83,10 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
   useEffect(()=>()=>{if(active.current){active.current.abort();onPending?.(false);}},[onPending]);
   async function run(models:readonly Model[], resume?:Row) {
     if(active.current || disabled || !sample.trim()) return;
+    const place=models.length>1 ? 'compare' : 'trial';
+    // 結果の読み直し（jobId がある時）は、新しく計算しないので止めない。
+    if(!resume?.jobId && neurons.stop(place)) return;
+    neurons.clear();
     const controller=new AbortController();
     active.current=controller;onPending?.(true);
     const signal=controller.signal;
@@ -98,6 +104,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
         }catch(e){
           if(signal.aborted) return;
           const error=e instanceof Error ? e.message : '試運転を確認できません。';
+          if(neurons.refused(place,error)) break;
           setRows(prev=>[...prev.filter(r=>r.model!==model),{model,jobId,error}]);
           if(jobId || error.includes('利用者が変わり')) break;
         }
@@ -116,9 +123,11 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
       </select>
     </label>
     <div className={styles.actions}>
-      <button type="button" className={rows.length ? undefined : styles.primary} disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run([selected??eveCloudBuildModels[0]])}>{t('接続して試す')}</button>
-      <button type="button" disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run(eveCloudBuildModels)}>{t('20Bと120Bを比較')}</button>
+      <NoahNeuronSlap refusal={neurons.refusal} place="trial"><button type="button" className={rows.length ? undefined : styles.primary} disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run([selected??eveCloudBuildModels[0]])}>{t('接続して試す')}</button></NoahNeuronSlap>
+      <NoahNeuronSlap refusal={neurons.refusal} place="compare"><button type="button" disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run(eveCloudBuildModels)}>{t('20Bと120Bを比較')}</button></NoahNeuronSlap>
     </div>
+    <NoahNeuronsOutText refusal={neurons.refusal} place="trial" />
+    <NoahNeuronsOutText refusal={neurons.refusal} place="compare" />
     {pending && <output>{pending} · {t('試運転中…')}</output>}
     {rows.length>0 && <p>{t('合格条件')} · {plan.acceptance}</p>}
     <div className={styles.comparison}>{rows.map(row=><section key={row.model}>

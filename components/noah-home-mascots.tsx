@@ -63,12 +63,11 @@ export function NoahMascotMotionSetting() {
   </section>;
 }
 
-export function NoahMascotMotionToggle({ eraParam }: { eraParam: string | null }) {
+export function NoahMascotMotionToggle() {
   const { t } = useNoahLocale();
-  const era = useNoahEra(eraParam);
   const checked = useSyncExternalStore(subscribe, enabled, () => true);
   const reduceMotion = useSyncExternalStore(watchReduced, reduced, () => true);
-  if (era === 'showa' || reduceMotion) return null;
+  if (reduceMotion) return null;
   return <label className={styles.toggle} aria-label={t('キャラクターの散歩')}>
     {t('キャラクターの散歩')}
     <input type="checkbox" checked={checked} onChange={event => setEnabled(event.target.checked)} />
@@ -93,7 +92,9 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
   const layer = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const visible = idle && allowed && era !== 'showa';
+  // 昭和の画面でも出す（押せる物の数を同じにする。R-noah-free-paid-02）。昭和では歩かせず、置いたままにする。
+  const visible = idle && allowed;
+  const still = reduceMotion || era === 'showa';
 
   useEffect(() => {
     if (!visible || !layer.current) return;
@@ -101,13 +102,13 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
     let cancelled = false;
     let stop: (() => void) | undefined;
     void import('@/lib/noah-mascot-walk').then(({ startNoahMascotWalk }) => {
-      if (!cancelled) stop = startNoahMascotWalk(element, reduceMotion);
+      if (!cancelled) stop = startNoahMascotWalk(element, still);
     }, () => { /* The controls remain at their CSS positions. */ });
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [visible, reduceMotion]);
+  }, [visible, still]);
 
   if (!visible) return null;
   return <>

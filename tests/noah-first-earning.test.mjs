@@ -13,6 +13,7 @@ const origin = 'https://noah.test';
 const pilotPath = '/api/noah/first-earning';
 const cloudPath = '/api/noah/cloud-agents';
 const seller = 'first-seller', reviewer = 'pilot-reviewer', other = 'other-seller';
+const evidenceKey = 'test-only-evidence-'.repeat(2);
 const project = NOAH_EVE_HERMES_PROJECT;
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const profile = NOAH_CLOUD_PROFILES.hermes;
@@ -29,7 +30,7 @@ async function setup(t) {
   f.sql.exec(sql); // A local preview can apply the same migration again safely.
   const scope = await ownerScopeFor(seller);
   const authenticate = async req => req.headers.get('X-Test-User');
-  const pilot = createNoahFirstEarningApi({ db: f.db, now: f.time, authenticate, open: true, reviewers: [reviewer] });
+  const pilot = createNoahFirstEarningApi({ db: f.db, now: f.time, authenticate, open: true, reviewers: [reviewer], evidenceKey });
   const get = (who, target) => request(pilotPath + (target ? '?' + new URLSearchParams({ scope: target }) : ''), who).then(pilot);
   const post = (who, action, values) => request(pilotPath, who, { action, ...values }).then(pilot);
   const status = async () => (await (await get(seller)).json()).firstEarning;
@@ -38,7 +39,7 @@ async function setup(t) {
     assert.equal(result.status, 200, await result.clone().text());
     return (await result.json()).firstEarning;
   };
-  return { f, scope, authenticate, get, post, status, use, store: noahFirstEarningStore(f.db) };
+  return { f, scope, authenticate, get, post, status, use, store: noahFirstEarningStore(f.db, { evidenceKey }) };
 }
 
 void test('only an independently checked bank deposit unlocks the offer; seller can deliver and correct a report after the cap', async t => {
@@ -75,8 +76,16 @@ void test('only an independently checked bank deposit unlocks the offer; seller 
   assert.equal((await confirmation.json()).confirmationRequired, true);
   assert.equal((await start(id(81), true)).status, 202);
   assert.equal(starts[0].trial.ms, 1000);
-  assert.equal((await start(id(82), true)).status, 429);
-  assert.equal(starts.length, 1);
+  // お試しの枠が切れても、使う事は無料のまま（2026-12-25、R-noah-free-paid-01）。枠を付けずに、ふつうの無料のクラウドで受け付ける。
+  assert.equal((await start(id(82), true)).status, 202);
+  assert.equal(starts.length, 2);
+  assert.equal('trial' in starts[1], false);
+  // 応答を失って送り直しても、後から枠が付いて中身が変わる事は無い（空きができていても同じ）。
+  w.f.sql.prepare('UPDATE noah_first_earning_runs SET charged_ms = 0 WHERE job_id = ?').run(id(100));
+  assert.equal((await start(id(82), true)).status, 202);
+  assert.equal('trial' in starts[2], false);
+  assert.equal(await w.store.reserved(w.scope, id(82)), false);
+  w.f.sql.prepare('UPDATE noah_first_earning_runs SET charged_ms = 240000 WHERE job_id = ?').run(id(100));
   const result = createNoahCloudResultApi({ db: w.f.db, receiptKey: key, now: w.f.time });
   const receipt = (activeMs = 1000, text = '成果物') => result(new Request(origin + cloudPath + '/result', {
     method: 'POST', headers: { Authorization: `Bearer ${key}` },
@@ -124,21 +133,65 @@ void test('the reviewer can cancel and restart an invited case without duplicati
   assert.equal(second.stage, 'contracted');
 });
 
-void test('reservations are atomic and shared across runtimes, replays and calendar days', async t => {
+void test('reservations are atomic and shared across runtimes and replays; the preparation guide of 30 minutes never stops the trial', async t => {
   const w = await setup(t);
   await w.use(reviewer, 'enroll');
   const reserve = n => w.store.reserve(w.scope, id(n), 'free', w.f.time());
-  const runs = await Promise.allSettled(Array.from({ length: 12 }, (_, n) => reserve(n + 1)));
-  assert.equal(runs.filter(r => r.status === 'fulfilled').length, 8);
-  assert.equal((await w.status()).usedMs, 30 * 60_000);
+  // 150 分は、4 分の実行 37 回と、残りの 2 分。準備の段のまま、全部使える。
+  const runs = await Promise.allSettled(Array.from({ length: 41 }, (_, n) => reserve(n + 1)));
+  assert.equal(runs.filter(r => r.status === 'fulfilled').length, 38);
+  assert.equal(Math.min(...runs.filter(r => r.value).map(r => r.value.ms)), 120_000);
+  assert.ok(runs.filter(r => r.status === 'rejected').every(r => r.reason.status === 429));
+  const held = await w.status();
+  assert.deepEqual([held.stage, held.usedMs, held.availableMs], ['preparing', FIRST_EARNING_LIMIT_MS, 0]);
   assert.deepEqual(await reserve(1), await reserve(1));
   await assert.rejects(w.store.reserve(w.scope, id(1), 'managed', w.f.time()), { status: 409 });
   await w.store.settle(w.scope, id(1), 50);
   await w.store.settle(w.scope, id(1), 0);
-  await reserve(40);
-  w.f.advance(3 * 86_400_000);
-  await assert.rejects(reserve(41), { status: 429 });
-  await assert.rejects(reserve(2), { status: 409 });
-  await w.use(reviewer, 'contract', { reference: 'coconala-987654' });
-  assert.ok(await w.store.reserve(w.scope, id(41), 'managed', w.f.time()));
+  assert.equal((await reserve(50)).ms, 240_000 - 50);
+  await assert.rejects(reserve(51), { status: 429 });
+});
+
+void test('the fast compute comes back when the month changes in Japan, and only then', async t => {
+  const w = await setup(t);
+  await w.use(reviewer, 'enroll');
+  const at = Date.UTC(2026, 11, 31, 14, 59); // 日本時間の 12 月 31 日 23:59
+  const fill = w.f.sql.prepare("INSERT INTO noah_first_earning_runs VALUES (?, ?, 'free', 240000, ?, 240000)");
+  for (let n = 0; n < 38; n++) fill.run(w.scope, id(200 + n), at - 60_000);
+  assert.equal((await w.store.status(w.scope, at)).availableMs, 0);
+  await assert.rejects(w.store.reserve(w.scope, id(300), 'free', at), error => error.status === 429 && /月が替わると戻ります/u.test(error.message));
+  const next = at + 60_000; // 1 月 1 日 0:00
+  assert.deepEqual([(await w.store.status(w.scope, next)).usedMs, (await w.store.status(w.scope, next)).availableMs], [0, FIRST_EARNING_LIMIT_MS]);
+  assert.equal((await w.store.reserve(w.scope, id(301), 'free', next)).ms, 240_000);
+  assert.equal((await w.store.status(w.scope, next)).usedMs, 240_000);
+  // 何か月たっても、時間では終わらない。
+  const later = Date.UTC(2028, 5, 1);
+  assert.ok(await w.store.reserve(w.scope, id(302), 'free', later));
+});
+
+void test('at the monthly cap the free cloud goes on without a reservation, and the other cloud still answers 429', async t => {
+  const w = await setup(t);
+  await w.use(reviewer, 'enroll');
+  const fill = w.f.sql.prepare("INSERT INTO noah_first_earning_runs VALUES (?, ?, 'managed', 240000, ?, 240000)");
+  for (let n = 0; n < 38; n++) fill.run(w.scope, id(200 + n), w.f.time() + 240_000);
+  for (const freeRuntime of [true, false]) {
+    const starts = [];
+    const cloud = createNoahCloudApi({
+      db: w.f.db, now: w.f.time, authenticate: w.authenticate, firstEarning: true, freeRuntime, receiptKey: 'test-only-secret-'.repeat(3), authorize: async () => {},
+      directory: async () => [{ card: { id: project, href: profile.repository, name: 'Hermes', sources: [] }, families: [] }],
+      runtime: async input => {
+        if (input.action === 'status') return Response.json({ trialProtocol: 1 });
+        starts.push(input);
+        return Response.json({ id: input.jobId, profile: 'hermes', version: profile.version, distribution: profile.sha256, mode: 'run', state: 'running', calls: 0 });
+      },
+    });
+    const body = await (await request(`${cloudPath}?projectId=${project}`, seller).then(cloud)).json();
+    assert.deepEqual(body.firstEarning, { availableMs: 0, usedMs: 38 * 240_000, waits: freeRuntime, ended: false });
+    const started = await request(cloudPath, seller, { action: 'start', projectId: project, jobId: id(freeRuntime ? 90 : 91), connectionId: id(80), prompt: '制作例', confirm: true }).then(cloud);
+    if (freeRuntime) assert.deepEqual([started.status, starts.length, 'trial' in starts[0]], [202, 1, false]);
+    else {
+      assert.deepEqual([started.status, starts.length], [429, 0]);
+      assert.match((await started.json()).error, /今月の無料AI枠の上限/u);
+    }
+  }
 });

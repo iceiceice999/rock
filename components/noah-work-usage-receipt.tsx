@@ -19,7 +19,7 @@ const quantities = [
   ['providerTurns', '提供元への依頼', '{n} ターン'],
   ['inputTokens', 'モデルへの入力', '{n} トークン'],
   ['outputTokens', 'モデルからの出力', '{n} トークン'],
-  ['neurons', 'モデルの計算量', '{n} neuron'],
+  ['neurons', 'モデルの計算量', '{n} ニューロン'],
 ] as const;
 
 function Row({ label, children, primary }: { label: string; children: ReactNode; primary?: boolean }) {

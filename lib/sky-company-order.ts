@@ -79,6 +79,11 @@ export type CompanyOrderSettlementInput = {
   contributions: readonly Contribution[];
   /** 配当を受ける参加者。寄与がない月の参加者も含められる。 */
   dividendParticipants: readonly string[];
+  /**
+   * 前の回から回ってきた端数。渡した時だけ、全員を同じ額にし、割り切れない端数を次の回へ回す（だれかに寄せない・会社にも入れない）。
+   * 渡さない時（受注ごとの分配）は、今までどおり、端数を参照の順に 1 ずつ配る。
+   */
+  carryInMinor?: number;
 };
 
 export type ParticipantLine = {
@@ -100,6 +105,9 @@ export type CompanyOrderSettlement = {
   lines: ParticipantLine[];
   /** 余剰が負のとき、会社が負担する額。配当は0になる。 */
   companyShortfallMinor: number;
+  /** carryInMinor を渡した時だけ: 前の回から受け取った端数と、次の回へ回す端数。配った合計 = dividendPoolMinor + carryInMinor − carryOutMinor。 */
+  carryInMinor?: number;
+  carryOutMinor?: number;
   recordingAllowed: false;
   payoutAllowed: false;
 };
@@ -150,6 +158,7 @@ export function settleCompanyOrder(input: CompanyOrderSettlementInput): CompanyO
     '金額は0以上の整数で指定してください。',
   );
   requireValue(input.refundsMinor <= input.cashReceivedMinor, 'ORDER_REFUND', '返金額が入金額を超えています。');
+  requireValue(input.carryInMinor === undefined || amount(input.carryInMinor), 'ORDER_CARRY', '前の回の端数は0以上の整数で指定してください。');
   requireValue(bps(input.reserveBps) && bps(input.dividendBps), 'ORDER_BPS', '率はbasis pointsで指定してください。');
 
   const fees = new Map<string, number>();
@@ -179,10 +188,16 @@ export function settleCompanyOrder(input: CompanyOrderSettlementInput): CompanyO
   const dividendPoolMinor = participants.length && surplusMinor > 0
     ? Math.floor((surplusMinor * input.dividendBps) / 10_000)
     : 0;
-  const share = participants.length ? Math.floor(dividendPoolMinor / participants.length) : 0;
-  // 端数は参照の順で1ずつ配る。誰が何回目に得をするかを入力順に依存させない。
+  const keepsRemainder = input.carryInMinor !== undefined;
+  const carryInMinor = input.carryInMinor ?? 0;
+  // 前の回の端数は、この回に配当がある時だけ足す。配当が 0 の回は、そのまま次へ回す。
+  const distributableMinor = dividendPoolMinor > 0 ? dividendPoolMinor + carryInMinor : 0;
+  const share = participants.length ? Math.floor(distributableMinor / participants.length) : 0;
   const ordered = [...participants].sort();
-  const remainder = dividendPoolMinor - share * participants.length;
+  const leftover = distributableMinor - share * participants.length;
+  // 端数を回さない時は、参照の順で1ずつ配る。誰が何回目に得をするかを入力順に依存させない。
+  const remainder = keepsRemainder ? 0 : leftover;
+  const carryOutMinor = dividendPoolMinor + carryInMinor - share * participants.length - remainder;
   const dividends = new Map(ordered.map((ref, index) => [ref, share + (index < remainder ? 1 : 0)]));
 
   const lines = [...new Set([...fees.keys(), ...ordered])].sort().map((participantRef): ParticipantLine => {
@@ -193,7 +208,7 @@ export function settleCompanyOrder(input: CompanyOrderSettlementInput): CompanyO
   const companyMinor = surplusMinor - dividendPoolMinor;
   const paidOut = lines.reduce((sum, line) => sum + line.totalMinor, 0);
   requireValue(
-    paidOut + input.platformFeeMinor + input.directCostsMinor + reserveMinor + companyMinor === netCashMinor,
+    paidOut + input.platformFeeMinor + input.directCostsMinor + reserveMinor + companyMinor + carryOutMinor - carryInMinor === netCashMinor,
     'SETTLEMENT_BALANCE',
     '分配の合計が入金額と一致しません。',
   );
@@ -207,6 +222,7 @@ export function settleCompanyOrder(input: CompanyOrderSettlementInput): CompanyO
     companyMinor,
     lines,
     companyShortfallMinor: surplusMinor < 0 ? -surplusMinor : 0,
+    ...(keepsRemainder ? { carryInMinor, carryOutMinor } : {}),
     recordingAllowed: false,
     payoutAllowed: false,
   };

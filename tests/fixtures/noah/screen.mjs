@@ -7,6 +7,8 @@ import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
+import * as earningVenues from '../../../lib/noah-earning-venues.ts';
+import * as noahAllowance from '../../../lib/noah-allowance.ts';
 import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
 import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
@@ -271,6 +273,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/noah-hands') return noahHands;
+      if (id === '@/lib/noah-earning-venues') return earningVenues;
+      if (id === '@/lib/noah-allowance') return noahAllowance;
       if (id === '@/lib/noah-form') return noahform;
       if (id === '@/lib/noah-ask-view') return noahaskview;
       if (id === '@/lib/noah-ready-view') return noahreadyview;
@@ -300,6 +304,7 @@ export function screen(options = {}) {
       // 読み込み中に遊ぶ点のトラのゲーム。通信も保存もしない計算だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
+      if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
       if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');

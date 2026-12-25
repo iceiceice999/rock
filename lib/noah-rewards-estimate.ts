@@ -1,4 +1,5 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_ESIM_MONTHLY_YEN_CANDIDATE } from './noah-esim-price.ts';
 import { TEIKIBIN_LIMITS } from './noah-teikibin.ts';
 
 export type NoahRewardMode = 'reward' | 'card';
@@ -23,7 +24,7 @@ export const defaultRewardScenario: NoahRewardScenario = {
   companySurplusYen: 400000, agentCount: null, receivedContributionYen: null,
   openingReserveYen: 0, fundedMonthsRemaining: 0, openingGoodsYen: 0, monthlyUsageYen: 0, boxCostYen: 3000, cashGoalYen: 10000,
 };
-const esimPrice = 800;
+const esimPrice = NOAH_ESIM_MONTHLY_YEN_CANDIDATE;
 const floorPerPerson = 1000;
 const termMonths = 3;
 

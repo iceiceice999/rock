@@ -6,7 +6,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
 import { createEveOneTapQuota, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_CROWDED, EVE_ONE_TAP_FULL, EVE_ONE_TAP_SAME } from './eve-one-tap-quota.ts';
 import { jevTrialVerdict } from './jev-trial.ts';
-import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, type NoahPersonalModel } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
@@ -213,7 +213,10 @@ export function createNoahPersonalAgentsApi(deps: {
 async function buildInCloud(runtime: (body: Record<string, unknown>) => Promise<Response>, owner: string, id: string, plan: PersonalPlan, preferredModel?: EveCloudBuildModel): Promise<{ model: NoahPersonalModel; instructions: string }> {
   const response = await runtime({ action: 'eve-build', owner: await noahCloudDigest(owner), id, plan, ...(preferredModel ? { buildModel: preferredModel } : {}) });
   if (!response.ok) {
-    await response.body?.cancel();
+    // ニューロンの残りで断られた時は、本当の理由（戻る時刻つき）をそのまま渡す。
+    const reason = response.status === 429 ? (await response.json().catch(() => null) as { error?: unknown } | null)?.error : null;
+    if (noahNeuronsOut(reason)) throw new NoahAgentError(reason, 429);
+    if (response.status !== 429) await response.body?.cancel();
     if (response.status === 409) throw new NoahAgentError('このAgentはビルド中です。少し待ってからもう一度開いてください。', 409);
     if (response.status === 422) throw new NoahAgentError('ビルドの例題に通ったモデルがありません。ビルド用LLMを指定して再試行できます。', 422);
     if (response.status === 429) throw new NoahAgentError('無料クラウドの利用枠が埋まっています。時間をおいて試してください。', 429);

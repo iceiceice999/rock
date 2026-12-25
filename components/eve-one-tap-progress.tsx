@@ -2,12 +2,13 @@
 import { Check, Minus } from 'lucide-react';
 import { EVE_ONE_TAP_STEPS, eveOneTapNeedText, type EveOneTapView } from '@/lib/eve-one-tap';
 import { useNoahLocale } from './noah-locale';
+import { NoahNeuronSlap, NoahNeuronsOutText, type NoahNeuronRefusal } from './noah-neurons-out';
 import styles from './noah-engineering-eve.module.css';
 
 const NEXT = { send: '続きから作る', build: '続きから作る', trial: 'もう一度試す', remake: '直して作り直す' };
 
 /** 作っている間の 4 段（W-eve-search-to-build-2）。印は、本当に終わった段だけに付ける。押せる物は、止まった時の 1 つだけ。 */
-export default function EveOneTapProgress({ view, disabled, onNext }: { view: EveOneTapView; disabled: boolean; onNext: () => void }) {
+export default function EveOneTapProgress({ view, refusal, disabled, onNext }: { view: EveOneTapView; refusal: NoahNeuronRefusal | null; disabled: boolean; onNext: () => void }) {
   const { t } = useNoahLocale();
   const { done, state, next } = view;
   return <section className={styles.oneTap} data-eve-one-tap={state} aria-label={t('Agent を作る進み具合')} aria-live="polite">
@@ -21,11 +22,12 @@ export default function EveOneTapProgress({ view, disabled, onNext }: { view: Ev
     {state === 'confirm' && <p>{t('毎回の確認を選んでいるので、送る前に止めました。下で確かめてください。')}</p>}
     {(state === 'stopped' || state === 'full') && <div role="alert">
       <strong>{t('まだ使えません')}</strong>
-      {view.note && <p>{t(view.note)}</p>}
+      <NoahNeuronsOutText refusal={refusal} place="tap" />
+      {view.note && refusal?.place !== 'tap' && <p>{t(view.note)}</p>}
       {!!view.missing?.length && <ul>{view.missing.map((need, index) => <li key={index}>{t(...eveOneTapNeedText(need))}</li>)}</ul>}
       {view.missing?.some(need => need.kind === 'refused') && <p>{t('短い断りの文は、今は機械で見分けられないので、通りません。')}</p>}
       {state === 'full' && <p>{t('言葉は残してあります。枠が空いたら押してください。')}</p>}
-      {next && <button type="button" className={styles.primary} disabled={disabled} onClick={onNext}>{t(NEXT[next])}</button>}
+      {next && <NoahNeuronSlap refusal={refusal} place="tap"><button type="button" className={styles.primary} disabled={disabled} onClick={onNext}>{t(NEXT[next])}</button></NoahNeuronSlap>}
     </div>}
   </section>;
 }

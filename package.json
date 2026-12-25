@@ -45,7 +45,7 @@
     "timeline:sync": "node scripts/spec-timeline.mjs sync",
     "minutes:check": "node scripts/voice-minutes.mjs check",
     "timeline:check": "node scripts/spec-timeline.mjs check",
-    "repository:check": "node scripts/check-repository-map.mjs && node scripts/check-repository-hygiene.mjs && node scripts/map.mjs check && node scripts/amc-owners.mjs check && node scripts/spec-timeline.mjs check && npm run minutes:check",
+    "repository:check": "node scripts/check-repository-map.mjs && node scripts/check-repository-hygiene.mjs && node scripts/check-noah-wording.mjs && node scripts/map.mjs check && node scripts/amc-owners.mjs check && node scripts/spec-timeline.mjs check && npm run minutes:check",
     "map": "node scripts/map.mjs",
     "map:check": "node scripts/map.mjs check",
     "map:sync": "node scripts/map.mjs sync",

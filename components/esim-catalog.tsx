@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AlertCircle, ArrowLeft, RadioTower, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import type { EsimPublicCatalogState } from '@/lib/esim-public-catalog';
 import { PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS } from '@/lib/noah-profile-contract';
+import { noahEsimMonthlyYenText } from '@/lib/noah-esim-price';
 import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import NoahRewardPreview from './noah-reward-preview';
 import { useNoahLocale } from './noah-locale';
@@ -112,7 +113,7 @@ export default function EsimCatalog({ initialCatalog, initialError, returnTo }: 
       </header>
       <section id="conditions" className={styles.esimCatalog} aria-labelledby="noah-connection-conditions">
         <div className={styles.esimCatalogTitle}>
-          <h2 id="noah-connection-conditions">{t('継続利用のeSIM　月800円（予定）')}</h2>
+          <h2 id="noah-connection-conditions">{t('継続利用のeSIM　月{yen}円（予定）', { yen: noahEsimMonthlyYenText(locale) })}</h2>
           <p>{t('提供準備中です。初回体験は無料です。継続利用の契約・課金は現在受け付けていません。')}</p>
         </div>
         <dl className={styles.connectionFees}>

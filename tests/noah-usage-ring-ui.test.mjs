@@ -99,7 +99,7 @@ void test('summaries say what is left, why nothing can start, and when it comes 
   assert.match(view.noahAllowanceReset(cloud(600), ja, 'ja', when), /^9:00 に戻ります（.*時間後）$/);
   assert.match(view.noahAllowanceReset(compute(10), ja, 'ja', when), /1月1日.*9:00 に戻ります（.*日後）/);
   assert.equal(view.noahAllowanceReset(agents(1), ja, 'ja', when), '切ると空きができます');
-  assert.equal(view.noahAllowanceAmount(cloud(600), ja, 'ja'), '600 / 2,400 neuron');
+  assert.equal(view.noahAllowanceAmount(cloud(600), ja, 'ja'), '600 / 2,400 ニューロン');
   assert.equal(view.noahAllowanceAmount(agents(4), ja, 'ja'), '6 個のうち 4 個をつないでいます');
   assert.equal(view.noahAllowanceAmount(spend(1000), en, 'en'), '$10.00 / $34.00 (excluding the base fee)');
   assert.match(view.noahAllowanceAmount(compute(1_800_000), ja, 'ja'), /^CPU 30\s?分 \/ 60\s?分$/);
@@ -142,7 +142,7 @@ void test('the neuron bar replaces the duplicate cloud row and shows the daily b
   const dots = menu.find('li').filter(item => item.props['data-neuron-dot'] === true);
   assert.equal(dots.length, 33);
   assert.equal(dots.filter(item => item.props['data-state'] === 'expiring').length, 25);
-  assert.match(menu.text(), /1,800 \/ 2,400 neuron/);
+  assert.match(menu.text(), /1,800 \/ 2,400 ニューロン/);
   assert.doesNotMatch(menu.text(), /今日のクラウド · 残り/);
   assert.ok(menu.find('img').every(img => img.props.src === '/brand/companions/sora.png'));
   const [fill] = menu.find('circle').filter(node => node.props.pathLength === '100');
@@ -172,7 +172,7 @@ void test('the remaining-allowance section shows one card per allowance with wha
   assert.deepEqual(cards.map((card) => card.props['data-tone']), ['out', 'low', 'ok', 'out']);
   assert.deepEqual(cards.map((card) => card.props['data-primary'] ?? false), [true, false, false, false]);
   const text = page.text();
-  for (const expected of ['今日の無料クラウド', '新しい依頼は', '1,300 / 2,400 neuron', '今月の計算（専用クラウド）', '含まれる分を使い切りました', '今月の上限額（専用クラウド）', 'つなげるAgent', '新しいAgentは、どれかを切るまでつなげません。', '6 個のうち 6 個をつないでいます', '料金: 無料', '上の円に表示中']) {
+  for (const expected of ['今日の無料クラウド', '新しい依頼は', '1,300 / 2,400 ニューロン', '今月の計算（専用クラウド）', '含まれる分を使い切りました', '今月の上限額（専用クラウド）', 'つなげるAgent', '新しいAgentは、どれかを切るまでつなげません。', '6 個のうち 6 個をつないでいます', '料金: 無料', '上の円に表示中']) {
     assert.ok(text.includes(expected), expected);
   }
   const hrefs = page.find('a').map((link) => link.props.href);

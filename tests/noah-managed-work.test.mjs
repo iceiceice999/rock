@@ -112,7 +112,7 @@ void test('the common detail reads only meters attached to this owner and this W
   assert.match(lines, /Noah利用料（確定額）[￥¥]0（無料枠）/);
   assert.match(lines, /モデルへの入力3,000 トークン/);
   assert.match(lines, /モデルからの出力200 トークン/);
-  assert.match(lines, /モデルの計算量61 neuron/);
+  assert.match(lines, /モデルの計算量61 ニューロン/);
   assert.match(lines, /有料プラン換算（参考）約 [￥¥]0\.1/);
 
   // An older result from the same Agent can have recorded calls but no token meter.
