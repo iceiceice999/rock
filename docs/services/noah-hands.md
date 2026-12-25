@@ -61,6 +61,7 @@
 - **数の上限は、1 つの表から引く。** 正本は `lib/noah-hand-caps.ts` の `NOAH_EARN_CAPS`（数字は全部候補）。応募は、1 つの売り場で、始めの 7 日は 24 時間に 1 件、その後は 24 時間に 10 件です。「始め」は、その本人がその売り場で最初に鍵を取った時です。同じ募集に応募できる人は 3 人までです。送らずに閉じた応募（手の記録が `failed`）は、この 2 つの数に入れません（鍵は残るので、その本人が同じ募集へ 2 回目を出す事はありません）。上限に当たった応募は鍵を取らず、手の記録は `skipped`（印は `cap`）になります。失敗にも害の合図にも数えず、次の日にまた出せます。委任状の 24 時間の数（本人が選んだ数）と、ブレーキは、今までどおり別に効きます。
 - **委任状の範囲は 5 つ。** Agent・売り場・仕事の種類・金額の上限・期限。足したのは、仕事の種類（売る型の ID。`lib/sky-gig-offers.ts`）と、1 件の金額の上限（初めの値 100,000 円は候補）です。表は `noah_hand_mandate_scopes`（委任状 1 つに 1 行）。範囲の外の応募は `out_of_scope` で、送りません。範囲の表があるのに行が無い委任状（表を足す前に同意した物）は、応募を全部、範囲の外と読みます（同意し直すと、また動きます）。仕事の種類か金額だけが外の時は、本人に 1 回知らせます（同じ委任状・同じ相手につき 1 回）。範囲の外が 3 回（候補）続いたら、画面に、範囲を広げる案を 1 つ出します。
 - **期限は、黙って切らさない。** 期限の 30 日前と 7 日前（候補）と、切れた時に、知らせを 1 回ずつ入れます（符号は `hands:mandate-soon`・`hands:mandate-expired`。送った印は `noah_hand_mandate_notices`）。知らせが表に入った事を確かめてから、印を置きます。期限までが 31 日（候補）以下の委任状には、30 日前を知らせません。
+- **文の版が上がって止まった時も、黙っていない。** 委任状の文の版が今と違う、止めていない委任状は、期限が遠くても手が止まります。最初の見回りで、止まった事と出し直しを 1 回知らせます（符号は `hands:mandate-reagree`。鍵は、委任状と今の版）。2 回目は出しません。もう期限の知らせの幅に入っている時は、この 1 回にまとめます。その後に来る 7 日前と、切れた時の知らせは、今までどおりです。もう切れている委任状には、切れた知らせだけを出します。注意の文の版だけが上がった時は、手は止まらない（文を作って、本人が送る）ので、出しません。
 - **出し直しが要る委任状には、延ばすボタンを案内しない。** 文の版（委任状の文・注意の文）・Agent の設計・範囲の行のどれかが今と合わない委任状は、延ばせません。返事に `reagree` が付き（`renewable` は偽）、画面は期限の内でも同意の欄を出します。期限の知らせも、出し直しを案内する文になります（符号は `hands:mandate-soon-reagree`・`hands:mandate-expired-reagree`）。
 - **本人が 1 回押すと、1 期ぶん延びる。** 入口は `mandate.extend`。延ばせるのは、30 日前の知らせが出る幅に入ってからです。委任状の行は書き換えられないので、同じ範囲の新しい委任状を 1 つ足し、前の物に止めた時刻を入れます。2 つは `root_id` でつながり、同じ `root_id` の同じ期は 1 行しか入りません。同じ委任状に 2 回押しても、延びるのは 1 回分です。切れた後に押した時は、押した時から 1 期です。文の版か設計が変わった委任状と、本人が止めた委任状は、延びません。
 - **前の版の同意は使えない。** 委任状の文（`NOAH_MANDATE_TEXT_VERSION`）と、売り場の注意の文（`NOAH_MANDATE_ACK_VERSION`）には、版があります。委任状の文の版が今と違う委任状は、門が `no_mandate` で止めます。注意の版が今と違う同意は、同意が無いのと同じです（文を作って、本人が送る）。注意への同意を見る所は、どこも `lib/noah-hands.ts` の `mandateAcked` を呼びます。どちらかの版が違う委任状は、延ばさずに、出し直してもらいます。版を上げる前に箱へ入った応募も、端末へ渡しません（渡す文が、版をもう一度見る）。
@@ -73,7 +74,7 @@
 | 表 | `noah_mandates`・`noah_hand_calls`・`noah_hand_brakes`・`noah_hand_runs`・`noah_hand_postings`（`drizzle/0094_noah_hands.sql`） |
 | 表（2026-12-25） | `noah_hand_applications`・`noah_hand_mandate_scopes`・`noah_hand_mandate_notices` と、`noah_mandates` の期限の索引（`drizzle/0103_noah_hand_applications.sql`。本番の D1 には、まだ当てていない） |
 | 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`・`registration.open`。運営だけ `brake.set`・`brake.clear`。範囲の本人の部分は `:` を含んでよい）。範囲の表がある時だけ: `mandate.agree` に `workKinds`・`priceCapYen` が要り（省くと 409）、`mandate.extend` が在り、返事に `scope` が付く |
-| 見回り | `/api/noah/automation/tick` が、委任状の期限の知らせを入れる（`lib/noah-hand-terms-server.ts`。`NOAH_HANDS` か `NOAH_STANDING` が閉じている時は、D1 に何も書かない） |
+| 見回り | `/api/noah/automation/tick` が、委任状の期限の知らせと、文の版が上がった時の出し直しの知らせを入れる（`lib/noah-hand-terms-server.ts`。`NOAH_HANDS` か `NOAH_STANDING` が閉じている時は、D1 に何も書かない） |
 | 設定 | `NOAH_HANDS`（`on` で開く） |
 | 応募の手（作業票 350・351） | [Dove](noah-dove.md)。`NOAH_DOVE` が開いている時だけつながる |
 | 296 がつなぐと決めていた所 | `createNoahHandsRunner` の `rule(hand, destination) => 'allowed' \| 'accepted' \| 'silent' \| 'forbidden' \| 'unknown' \| 'person'` と `executors['earn.proposal.send']: (ctx, args) => Promise<{ state, summary }>`、入口の `rule` |

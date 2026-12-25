@@ -53,6 +53,7 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'hands:mandate-soon': return '委任状の期限が近づいています。続ける時は、委任状の「期限を延ばす」を 1 回押してください。';
     case 'hands:mandate-expired': return '委任状の期限が切れたので、手を止めました。続ける時は、委任状の「期限を延ばす」を 1 回押してください。';
     case 'hands:mandate-soon-reagree': return '委任状の期限が近づいています。続ける時は、委任状を読み直して、もう一度同意してください。';
+    case 'hands:mandate-reagree': return '委任状の文が新しくなったので、手を止めました。続ける時は、委任状を読み直して、もう一度同意してください。';
     case 'hands:mandate-expired-reagree': return '委任状の期限が切れたので、手を止めました。続ける時は、委任状を読み直して、もう一度同意してください。';
     default: return null;
   }
