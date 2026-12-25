@@ -28,7 +28,7 @@ const AUDIT_NAMES: Record<string, string> = {
   J8: '終わった明細・払い出し・売り買いの預かりの残り', J9: '残高が負の人への払い出し', J10: '同じ月に 2 回の払い出し',
   J11: '書きかけのまま 10 分を過ぎた取引', J12: '決済会社の記録と合わない数', J13: '円を足す・人へ送る・計算枠と換える入口',
   J14: '参加アプリの値段・買う・払うの押す所', J15: '設定が無い時に変わった数', J16: '試験の買い切りの注文と帳簿のずれ',
-  J17: '定期便の取り込みのずれ', J18: '払い出しの分担を戻していない数',
+  J17: '定期便の取り込みのずれ', J18: '払い出しの分担を戻していない数', J19: '応援の行と上乗せの行の、片方だけが返金済みの数（応援を開けた後）',
 };
 const yen = (value: number) => new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 }).format(value);
 const thisMonth = () => new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', timeZone: 'Asia/Tokyo' }).format(new Date()).slice(0, 7);
@@ -243,7 +243,7 @@ export default function NoahAkiraOperator() {
         <label className={styles.field}><span>行の番号</span><input value={refundLine} onChange={(event) => setRefundLine(event.target.value.trim())} /></label>
         <label className={styles.field}><span>理由（10 字以上）</span><input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} /></label>
         <button type="button" className={styles.secondary} disabled={busy || !refundLine || Array.from(refundReason.trim()).length < 10}
-          onClick={() => setDraft({ title: '返金する', body: { action: 'refund', line: refundLine, reason: refundReason }, lines: [`行 ${refundLine} を全額返金します。カードで払った分はカードへ、残高で払った分は残高へ戻します。`, `理由: ${refundReason}`] })}>返金する</button>
+          onClick={() => setDraft({ title: '返金する', body: { action: 'refund', line: refundLine, reason: refundReason }, lines: [`行 ${refundLine} を全額返金します。カードで払った分はカードへ、残高で払った分は残高へ戻します。`, '応援の行か、その決済の実費の行の時は、対の行も一緒に返します（決済の実費は会社が持ちます）。', `理由: ${refundReason}`] })}>返金する</button>
       </section>
 
       <section className={styles.box}>

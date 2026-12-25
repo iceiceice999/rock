@@ -1,8 +1,9 @@
 'use client';
-import { NoahText } from '@/components/noah-locale';
+import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { noahSchemaDeliveryFields } from './noah-detail-delivery';
 import NoahDetailPending from './noah-detail-pending';
 import NoahGuidedDetail from './noah-guided-detail';
 import NoahReleaseDownloads from './noah-release-downloads';
@@ -13,6 +14,7 @@ import styles from './noah-agent-catalog.module.css';
 type Release = { id: string; packageKey: string; manifestSha256: string; manifest: SkyToolPackage };
 export default function NoahReleaseDetail({ digest }: { digest: string }) {
   const [release,setRelease] = useState<Release|null>(null),[error,setError] = useState(''),[attempt,setAttempt] = useState(0);
+  const { t, locale } = useNoahLocale();
   useEffect(()=>{
     const c=new AbortController();
     void fetch(`/api/noah/releases?manifest=${encodeURIComponent(digest)}`,{cache:'no-store',signal:c.signal}).then(async r=>{
@@ -29,7 +31,8 @@ export default function NoahReleaseDetail({ digest }: { digest: string }) {
       name={manifest.name}
       provider={manifest.developer.displayName}
       summary={manifest.summary}
-      delivery={{ destination: 'mac', example: manifest.summary }}
+      // 紹介文を「届くものの例」と呼ばない（R-noah-detail-04）。配布版の定義が返すと言っている項目だけを「返る項目」として出す。無い時は「まだ分からない」。
+      delivery={{ destination: 'mac', example: noahSchemaDeliveryFields(manifest.io?.outputSchema, { locale, t }) || undefined, fields: true }}
       facts={[`v${manifest.version}`, manifest.source.license]}
       steps={[
         '購入した配布版と利用条件を確認する',

@@ -94,7 +94,8 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   brokerFeeMinMinor: TITLE_SALE_FEE_MIN_MINOR,
   // 問 11（2026-12-06）
   bankFromMinor: 50_000,
-  // 試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない
+  // 試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない。
+  // 応援の上乗せの率は、ここから読まない（lib/noah-fee-policy.ts の SUPPORT_SURCHARGE_BPS）
   testFeeBps: 360,
   // 支払い方法の保存の、同意の文の版
   payerTerms: 'akira-payer-2',

@@ -254,6 +254,12 @@
 .coachBody button { font-size: .9rem; }
 .roles { display:grid; gap:12px; padding-block:8px 12px; }
 .roles label { display:grid; gap:6px; font-size:.92rem; }
+.roles small { display:block; margin-top:4px; overflow-wrap:anywhere; }
+.stepEngines { display:grid; gap:4px; margin-block:8px 12px; min-width:0; overflow-wrap:anywhere; }
+.stepEngines strong { font-size:.85rem; }
+.stepEngines p { margin:0; }
+.stepEngines [data-eve-sponsored] { border:1px solid var(--noah-theme-line, #ddd); border-radius:6px; padding:0 6px; font-size:.78rem; }
+.plan > small[data-eve-usage] { display:block; margin-top:10px; overflow-wrap:anywhere; }
 .roles select { min-height:44px; width:100%; max-width:420px; border:1px solid var(--noah-theme-line, #ddd); border-radius:8px; padding:8px; background:transparent; color:inherit; font:inherit; font-size:16px; }
 
 .coachBody .fold { margin-block: 8px; }

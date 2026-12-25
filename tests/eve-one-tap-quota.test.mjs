@@ -7,6 +7,7 @@ import { EVE_NEED_DAILY_BUILDS, EVE_NEED_PERSONAL_PER_DAY } from '../lib/eve-nee
 import { EVE_ONE_TAP_BUSY, EVE_ONE_TAP_CROWDED, EVE_ONE_TAP_FULL, EVE_ONE_TAP_LEASE_SECONDS, EVE_ONE_TAP_SAME } from '../lib/eve-one-tap-quota.ts';
 import { evePersonalBuildModel } from '../lib/eve-personal-build.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { eveOneTapTrialInput } from '../lib/eve-one-tap.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
 
 const origin = 'https://noah.test', id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -105,12 +106,14 @@ void test('保存できる数が満ちた人には、外のモデルを呼ばず
 });
 void test('通っていない物に印が付き、本人の仕事の記録にある結果が合格した時だけ、サーバーが印を替える', async t => {
   const w = world(t), job = n => id(700 + n);
-  const work = (n, text, { agent = id(1), state = 'returned', owner = 'owner-a' } = {}) => w.f.sql.prepare('INSERT INTO work_jobs(id,user_id,payload,revision,updated_at) VALUES(?,?,?,1,?)')
-    .run(job(n), owner, JSON.stringify({ id: job(n), title: 't', revision: 1, noahRemote: { state, result: { text }, cloud: { personalAgentId: agent } } }), '2026-12-25');
+  const work = (n, text, { agent = id(1), state = 'returned', owner = 'owner-a', prompt = eveOneTapTrialInput(plan) } = {}) => w.f.sql.prepare('INSERT INTO work_jobs(id,user_id,payload,revision,updated_at) VALUES(?,?,?,1,?)')
+    .run(job(n), owner, JSON.stringify({ id: job(n), title: 't', revision: 1, noahRemote: { state, prompt, result: { text }, cloud: { personalAgentId: agent } } }), '2026-12-25');
   assert.equal((await w.save(1)).body.agent.trial, 'untested');
   assert.doesNotMatch(personalWorkPrompt(await w.value(1), '入力'), /untested/u, 'モデルへ渡す文には入れない');
   work(1, '申し訳ありませんが、作れません。'); work(2, '期限', { agent: id(2) }); work(3, '期限', { state: 'failed' }); work(4, '期限', { owner: 'owner-b' }); work(5, '期限は明日');
-  for (const n of [1, 2, 3, 4, 9]) assert.equal((await w.save(1, { trialJobId: job(n) })).status, 409, String(n));
+  // 設計案の入力例でない文で動かした回（本人が別の文で使った回）の結果では、替えない。
+  work(6, '期限', { prompt: '次の語だけを書いてください。期限' }); work(7, '期限', { prompt: null });
+  for (const n of [1, 2, 3, 4, 6, 7, 9]) assert.equal((await w.save(1, { trialJobId: job(n) })).status, 409, String(n));
   assert.equal((await w.value(1)).trial, 'untested');
   assert.equal((await w.save(1, { trialJobId: job(5) })).body.agent.trial, 'passed');
   assert.equal((await w.save(1)).body.agent.trial, 'passed', '後から戻らない');

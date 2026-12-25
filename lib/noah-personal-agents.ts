@@ -5,6 +5,7 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
 import { createEveOneTapQuota, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_CROWDED, EVE_ONE_TAP_FULL, EVE_ONE_TAP_SAME } from './eve-one-tap-quota.ts';
+import { eveOneTapTrialRun } from './eve-one-tap.ts';
 import { jevTrialVerdict } from './jev-trial.ts';
 import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
@@ -136,6 +137,8 @@ export function createNoahPersonalAgentsApi(deps: {
   handsOpen?: boolean;
   /** 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP）が開いているか。閉じている時は、oneTap の求めを受け付けない。 */
   oneTapOpen?: boolean;
+  /** サーバーの中から呼ぶ流れ（lib/eve-need-builder.ts）が、設計図の例題で試した時の入力。設計案の入力例のほかに、この文で試した回も「試験の回」と見る。要求の本文からは受け取らない。 */
+  trialInputs?: readonly string[];
   now?: () => number;
   buildRecord?: EveBuildRecorder;
   /** 自分の Agent の名義と成績を受け取る口（lib/eve-agent-records.ts）。設定が閉じている時は undefined。 */
@@ -220,7 +223,8 @@ export function createNoahPersonalAgentsApi(deps: {
       if (body.trialJobId && record.noahAutomation.value.trial === 'untested') {
         // 画面の「通った」を信じずに、本人の仕事の記録にある結果を、保存した合格条件で、もう一度 Jev が見る。
         const job = (await personalWorks(deps.db, owner, body.id)).find(item => item.id === body.trialJobId);
-        const text = job?.state === 'returned' ? (job.result as { text?: unknown } | undefined)?.text : undefined;
+        // 見るのは、設計案の入力例（と、サーバーの中の流れが渡した例題）で試した回だけ。本人が別の文で動かした回の結果では、印を替えない。
+        const text = job?.state === 'returned' && (eveOneTapTrialRun(record.noahAutomation.value, job.prompt) || (typeof job.prompt === 'string' && deps.trialInputs?.includes(job.prompt))) ? (job.result as { text?: unknown } | undefined)?.text : undefined;
         if (typeof text !== 'string' || jevTrialVerdict(plan.acceptance, text).verdict !== 'pass') throw new NoahAgentError('試した結果を確かめられませんでした。もう一度試してください。', 409);
         record = await store.save(owner, record, { ...record.noahAutomation.value, trial: 'passed' });
       }

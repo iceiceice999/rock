@@ -8,8 +8,9 @@
  * 数は 2 つだけ（つないだ人・コメント）。取れない数は出さない。動きを減らす設定の時は、動かない形で同じ中身を出す（CSS）。
  */
 import { useState, type ReactNode } from 'react';
+import { Plug } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
-import type { NoahDetailDemo, NoahDetailOutcome, NoahDetailTopSample, noahDetailDoing } from '@/lib/noah-detail-top';
+import type { NoahDetailDemo, NoahDetailOutcome, NoahDetailQuality, NoahDetailTopSample, noahDetailDoing } from '@/lib/noah-detail-top';
 import styles from './noah-detail-top.module.css';
 
 export type NoahDetailTopProps = {
@@ -32,6 +33,8 @@ export type NoahDetailTopProps = {
   uses: readonly string[];
   holders: number | null;
   comments: number | null;
+  /** 質の言葉（R-noah-detail-13。lib/noah-detail-top.ts の noahDetailQuality）。Noah が確かめた記録だけ。無い時は、何も出さない。 */
+  quality?: readonly NoahDetailQuality[];
   /** 今の主な操作（接続・依頼する・Pass の行）。 */
   action: ReactNode;
   actionNote?: ReactNode;
@@ -51,6 +54,35 @@ function Counts({ holders, comments }: { holders: number | null; comments: numbe
     {holders !== null && <span data-noah-count="holders">{t('つないだ人 {count}', { count: number.format(holders) })}</span>}
     {comments !== null && <a href="#noah-detail-feedback" data-noah-count="comments">{t('コメント {count}', { count: number.format(comments) })}</a>}
   </p>;
+}
+
+/** 質の言葉の文。点数や星は作らない（R-noah-detail-13）。returned の段は、成果が空の時・画像が未受取の時にも付くので、「成果が返った」とは書かない。 */
+const QUALITY_TEXT: Record<NoahDetailQuality, string> = { responded: '応答を確認済み', returned: 'Noah から動かした記録あり' };
+
+/** 人気の数（2 つまで）と、その隣の質の言葉。質の言葉が無い時は、今までどおり数の行だけ。 */
+function Signals({ holders, comments, quality }: { holders: number | null; comments: number | null; quality?: readonly NoahDetailQuality[] }) {
+  const { t } = useNoahLocale();
+  if (!quality?.length) return <Counts holders={holders} comments={comments} />;
+  return <div className={styles.signals}>
+    <Counts holders={holders} comments={comments} />
+    {/* Noah が確かめた記録なので、Eye で書き換えられない印を付ける（印の種類は、中身に一番近い「何が届くか」。R-noah-eye-18）。 */}
+    <ul data-eye-lock="what" className={styles.quality} aria-label={t('Noah が確かめた事')} data-noah-detail-quality>
+      {quality.map((word) => <li key={word} data-noah-quality={word}>{t(QUALITY_TEXT[word])}</li>)}
+    </ul>
+  </div>;
+}
+
+/**
+ * 詳細の一番下の「つなぐ」（R-noah-detail-08）。一番上の箱と同じ接続のボタン（呼ぶ側の操作）を、そのまま置く。2 つ目の接続の道は作らない。
+ * つながっているかの状態は、呼ぶ側に 1 つ。見出しは、その状態で変わる。
+ */
+export function NoahDetailEnd({ connected, action }: { connected: boolean; action: ReactNode }) {
+  const { t } = useNoahLocale();
+  const title = connected ? t('つながっています') : t('この Agent をつなぎますか');
+  return <section className={styles.end} aria-label={title} data-noah-detail-end={connected ? 'connected' : 'open'}>
+    <h2 className={styles.endTitle}><Plug size={20} strokeWidth={1.8} aria-hidden="true" />{title}</h2>
+    <div data-eye-lock="connect" className={styles.action}>{action}</div>
+  </section>;
 }
 
 function Who({ name, provider, meta, level = 1 }: { name: string; provider?: string; meta?: ReactNode; level?: 1 | 2 }) {
@@ -109,7 +141,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
   const { t, locale } = useNoahLocale();
   const [run, setRun] = useState(0);
   const [opened, setOpened] = useState(false);
-  const { sample, name, provider, meta, icon, visual, thumb, line, demo, uses, holders, comments, action, actionNote, connected } = props;
+  const { sample, name, provider, meta, icon, visual, thumb, line, demo, uses, holders, comments, quality, action, actionNote, connected } = props;
 
   if (sample === 'd') return <section className={`${styles.top} ${styles.outcomes}`} data-noah-detail-top="d" aria-label={name}>
     <div className={styles.showHead}>
@@ -121,7 +153,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     <div data-eye-lock="connect" className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
     {props.doing && <Doing doing={props.doing} />}
-    <Counts holders={holders} comments={comments} />
+    <Signals holders={holders} comments={comments} quality={quality} />
   </section>;
 
   if (sample === 'b' && demo) return <section className={`${styles.top} ${styles.show}`} data-noah-detail-top="b" aria-label={name}>
@@ -138,7 +170,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     {props.delivery}
     <div data-eye-lock="connect" className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
-    <Counts holders={holders} comments={comments} />
+    <Signals holders={holders} comments={comments} quality={quality} />
   </section>;
 
   if (sample === 'c') return <section className={`${styles.top} ${styles.package}`} data-noah-detail-top="c" aria-label={name}>
@@ -160,7 +192,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     {props.delivery}
     <div data-eye-lock="connect" className={`${styles.action} ${styles.round}`} onClickCapture={() => setOpened(true)}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
-    <Counts holders={null} comments={comments} />
+    <Signals holders={null} comments={comments} quality={quality} />
   </section>;
 
   return <section className={`${styles.top} ${styles.tag}`} data-noah-detail-top="a" aria-label={name}>
@@ -173,6 +205,6 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
     {props.delivery}
     <div data-eye-lock="connect" className={styles.action}>{action}</div>
     {actionNote && <p className={styles.note}>{actionNote}</p>}
-    <Counts holders={holders} comments={comments} />
+    <Signals holders={holders} comments={comments} quality={quality} />
   </section>;
 }

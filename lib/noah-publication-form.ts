@@ -5,7 +5,10 @@ import { normalizedNoahGuide } from './noah-author-guide.ts';
 import type { NoahAgentManifest } from './noah-agent-upload.ts';
 
 /**
- * 稼ぎ方の案（決まり R-noah-data-commons-09）。今ある料金の形のうち、市場で動く 2 つ（無料と応援・買い切り）から 1 つ選ぶ。
+ * 稼ぎ方の案（決まり R-noah-data-commons-09）。今ある料金の形のうち、利用者の Agent で動く「無料と応援」だけを出す。
+ * 買い切りは案にしない。利用者の Agent の売上の会社の取り分は 0% で、決済の実費は受け取る側が持つ決まりなので、
+ * 今の決済（Stripe）の道では扱わない（R-noah-fees-01、W-noah-fees-2 の条件 2。lib/sky-commerce.ts が、販売の保存と注文を断る）。
+ * 0% の道が開いたら、買い切りの案と値段の候補を足す。
  * 定額・従量は、市場の決済が準備中なので案にしない。売上の見込みは書かない。
  */
 export const NOAH_PUBLICATION_EARNINGS = {
@@ -13,25 +16,16 @@ export const NOAH_PUBLICATION_EARNINGS = {
     pricing: 'free',
     title: '稼ぎ方の案：無料で出して、応援を受け取る',
     receiving: 'お金を受け取る時は、受け取りの口座や本人確認が要る事があります。済むまでは、無料で公開できます。応援を受け取れるのは、応援の機能が開いている時だけです。',
-    price: '',
+    purchase: '利用者が作った Agent の買い切りは、今の決済（Stripe）では売れません。無料と応援で出せます。',
     take: 'この形での会社の取り分は 0 円です。決済にかかる実費は、受け取る額から引かれる事があります。',
   },
-  purchase: {
-    pricing: 'external_contract',
-    title: '稼ぎ方の案：買い切りで売る',
-    receiving: '売るには、先に受け取りの口座の登録や本人確認が要ります。済んで値段を決めるまで、ほかの人はこの版を買えません。済むまでは、下の「公開時の料金」で「無料で公開」を選ぶと、無料で公開できます。後で有料にする時は、新しい版で登録します。',
-    price: '値段の候補：{price} 円。販売の画面にある記入例と同じ数字で、相場から決めた額ではありません。値段は、審査の後に「価格と販売を管理」で、あなたが決めます。',
-    take: '会社の取り分は 0 円にする決まりです。販売の画面に手数料が出る時は、まだ切り替わっていない決済です。引かれる額をそこで確かめてください。決済にかかる実費は、受け取る額から引かれる事があります。',
-  },
 } as const satisfies Record<string, { pricing: SkyPricing } & Record<string, string>>;
-/** 買い切りの値段の候補（円）。販売の画面（components/sky-commerce.tsx）の記入例と同じ数字。保存も請求もしない。 */
-export const NOAH_PUBLICATION_PRICE_CANDIDATE = 1_000;
 /** 案を選んだ理由。どれも 1 文。上から順に、初めに当てはまった物を使う。 */
 export const NOAH_PUBLICATION_EARNING_REASONS = {
   declaredFree: { plan: 'support', text: '登録した料金の説明に、無料と書いてあるためです。' },
   publicSource: { plan: 'support', text: 'コードの配布元の URL が登録されていて、買わなくても手に入る事があるためです。' },
-  externalCost: { plan: 'purchase', text: '外部サービスの料金がかかる事があるので、その実費の分を、値段に入れられる形にしました。' },
-  oneResult: { plan: 'purchase', text: '頼まれた仕事を 1 回ごとに成果として渡す Agent で、登録した内容に外部サービスの利用がなく、買い切りにしても後から実費が増えにくいためです。' },
+  externalCost: { plan: 'support', text: '外部サービスの料金がかかる事があるので、その実費を料金の説明に書いて、無料で出せる形にしました。' },
+  oneResult: { plan: 'support', text: '頼まれた仕事を 1 回ごとに成果として渡す Agent で、登録した内容に外部サービスの利用がなく、無料で出しても後から実費が増えにくいためです。' },
   unknown: { plan: 'support', text: '成果の渡し方や実費が登録の内容から分からないので、値段を決めなくても出せる形にしました。' },
 } as const satisfies Record<string, { plan: keyof typeof NOAH_PUBLICATION_EARNINGS; text: string }>;
 export const NOAH_PUBLICATION_COSTS = {
@@ -84,8 +78,8 @@ export function noahPublicationDraft(source?: DraftSource, t: (text: string) => 
     // 自分で書いたガイドは「公開時に使うか選べる」と約束しているので、入れない。Eve が書いた物だけを入れる。
     guide: eve ? normalizedNoahGuide(source?.guideMarkdown) ?? '' : '',
     earning,
-    // Eve が作った Agent だけ、案の形を先に選んでおく。ほかの登録は今までどおり無料から始め、案は見せるだけにする。
-    pricing: (eve ? earning.pricing : 'free') as SkyPricing,
+    // 初めに選んでおく料金の形は、案の形（今は、どの登録も無料）。本人が替えられる。
+    pricing: earning.pricing as SkyPricing,
     priceNote: oneLine(costs, 300),
     priceNoteShortened: costs.length > 300,
   };
