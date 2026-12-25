@@ -57,8 +57,9 @@ void test('1 人の返信 1 件が 3 回分からなくても、止まるのは�
   assert.deepEqual([OWNER, OTHER].map((owner) => f.count('noah_standing_messages', "code = 'hands:brake' AND owner_id = ?", owner)), [1, 0]);
   await f.read(['coconala_201'], { owner: OTHER });
   await f.round(reply(READ, handLine('earn.proposal.send', proposal('coconala_201')), REPLY('coconala_200')), { owner: OTHER });
-  assert.deepEqual(f.rows('noah_hand_calls', 'owner_id = ? ORDER BY created_at DESC, seq LIMIT 3', OTHER).map((c) => [c.hand, c.decision, c.state]), [['earn.sources.read', 'run', 'sent'], ['earn.proposal.send', 'run', 'sent'], ['earn.reply.send', 'run', 'sent']]);
-  assert.deepEqual((await listOf(f, OTHER)).map((i) => i.item), ['q1']);
+  // 別の本人は、同じ受注に、本人待ちの返信（q1）を持っている。次の返信（m1）は、自動で送らずに、本人の一覧に入る（R-noah-job-fetch-14。値段の話などが本人待ちの間に、相手へ自動で答えない）。
+  assert.deepEqual(f.rows('noah_hand_calls', 'owner_id = ? ORDER BY created_at DESC, seq LIMIT 3', OTHER).map((c) => [c.hand, c.decision, c.state]), [['earn.sources.read', 'run', 'sent'], ['earn.proposal.send', 'run', 'sent'], ['earn.reply.send', 'run', 'claimed']]);
+  assert.deepEqual((await listOf(f, OTHER)).map((i) => i.item), ['q1', 'm1']);
   // 止まった本人の手は、門で止まる。
   await f.round(reply(REPLY('coconala_100', 'm2')));
   assert.equal(f.callsOf('earn.reply.send').findLast((c) => c.owner_id === OWNER).reason, 'brake');
