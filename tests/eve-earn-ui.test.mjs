@@ -152,11 +152,11 @@ await test('様子: 動いている運転の記録がある時だけ「探して
     await page.flush();
     return page.text();
   };
-  assert.equal(await show({ state: 'running', updatedAt: NOW - 60_000 }), 'Eve が探しています。');
+  assert.equal(await show({ state: 'running', updatedAt: NOW - 60_000 }), 'Eve が下書きを作っています。');
   for (const run of [null, undefined, {}, { state: 'running' }, { state: 'running', updatedAt: NaN }, { state: 'running', updatedAt: NOW - 31 * 60_000 }, { state: 'stopped', updatedAt: NOW }]) assert.equal(await show(run), '', JSON.stringify(run));
   const { page } = wishScreen('稼ぎたい', { run: { state: 'running', updatedAt: NOW } });
   await page.flush();
-  assert.match(page.text(), /Eve が探しています。/u);
+  assert.match(page.text(), /Eve が下書きを作っています。/u);
 });
 
 await test('ほかの言葉でも出る', async () => {
@@ -262,7 +262,7 @@ await test('受入 1: 「稼ぎたい」とだけ入れて送ると、ほかの�
   assert.match(body.sendId, /^day:\d{4}-\d{2}-\d{2}$/u);
   assert.equal(typeof body.timeZone, 'string');
   assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope, '本人の印を付けて送る');
-  assert.match(page.text(), /Eve が探しています。/u);
+  assert.match(page.text(), /Eve が下書きを作っています。/u);
   const first = world.options[0];
   assert.equal(page.find('em', 'これを作り始めました').length, 1);
   assert.ok(page.text().indexOf('これを作り始めました') < page.text().indexOf(world.options[1].what), '印は、1 つ目の稼ぎ方に付く');
@@ -283,7 +283,7 @@ await test('受入 4: 登録情報が 1 つも無い人にも、試作が 1 つ�
   await page.flush();
   assert.deepEqual(world.posts.map((post) => [post.body.op, 'pick' in post.body]), [['start', false]], '4 択を待たずに送る');
   assert.equal(page.find('fieldset').length, 1, '4 択は、横に出したまま');
-  assert.match(page.text(), /Eve が探しています。/u);
+  assert.match(page.text(), /Eve が下書きを作っています。/u);
   assert.equal(page.find('em', 'これを作り始めました').length, 1);
   assert.match(page.text(), /この試作が止まる所/u);
   assert.doesNotMatch(page.text(), /登録情報はそろっています/u, '足りない登録がある間は、そろっているとは言わない');
@@ -326,10 +326,10 @@ await test('受入 8: 運転の記録が無い時は、「探しています」�
   // 実行が終わった後は、「探しています」を出し続けない。止まる所は、出したまま。
   const done = earnWorld();
   await done.page.flush();
-  assert.match(done.page.text(), /Eve が探しています。/u);
+  assert.match(done.page.text(), /Eve が下書きを作っています。/u);
   done.world.run = { state: 'stopped', updatedAt: NOW + 60_000 };
   await done.page.tick(15_000);
-  assert.doesNotMatch(done.page.text(), /探しています/u);
+  assert.doesNotMatch(done.page.text(), /作っています/u);
   assert.match(done.page.text(), /これを作り始めました/u);
   assert.match(done.page.text(), /この試作が止まる所/u);
   assert.equal(done.world.posts.length, 1, '読み直すだけ。送り直さない');
@@ -347,7 +347,7 @@ await test('動かす場所の用意を待つ間は、同じ番号で送り直�
   await page.tick(3_000);
   assert.equal(world.posts.length, 3);
   assert.equal(new Set(world.posts.map((post) => post.body.sendId)).size, 1, '同じ番号');
-  assert.match(page.text(), /Eve が探しています。/u);
+  assert.match(page.text(), /Eve が下書きを作っています。/u);
   await page.tick(60_000);
   assert.equal(world.posts.length, 3, '始まった後は、送らない');
   // 用意が終わらない時は、決めた回数で送るのをやめる。
@@ -363,11 +363,11 @@ await test('本人が止めた物は、一言で開けない。「また始め�
     await page.flush();
     assert.equal(world.posts.length, 0, reason);
     assert.match(page.text(), text);
-    assert.doesNotMatch(page.text(), /探しています/u);
+    assert.doesNotMatch(page.text(), /作っています/u);
     assert.equal(page.find('button', 'これに替える').length, reason === 'stopped' ? 0 : world.options.length - 1);
     await page.click('また始める');
     assert.deepEqual(world.posts.map((post) => post.body.op), ['resume']);
-    assert.match(page.text(), /Eve が探しています。/u);
+    assert.match(page.text(), /Eve が下書きを作っています。/u);
     assert.equal(page.find('button', 'また始める').length, 0);
   }
   const { page, world } = earnWorld({ earn: { state: 'attention', reason: 'authorize', target: null, begun: false, stops: [] } });
@@ -405,7 +405,7 @@ await test('登録情報の利用を止めた人: 無ければ送らない。動
   assert.deepEqual(running.world.posts.map((post) => post.body.op), ['start']);
   assert.equal(running.page.find('button', 'また始める').length, 0, '同意の前は、また始められない');
   assert.equal(running.page.find('a', '登録情報の画面を開く').length, 1);
-  assert.doesNotMatch(running.page.text(), /探しています/u);
+  assert.doesNotMatch(running.page.text(), /作っています/u);
 });
 
 await test('Eve の相談: 送った一言の番号で、1 回だけ数える。番号が無い時は、その日で 1 つ', async () => {
@@ -493,4 +493,49 @@ await test('全体の枠が無くて次の日まで待つ時は、画面に 1 �
   const other = earnWorld({ locale: 'en', earn: wait, reply: () => 'woken' });
   await other.page.flush();
   assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
+});
+
+await test('用意が、決めた回数の送り直しで終わらない時: 「少し待ってください」を出したままにせず、「もう一度始める」を出す。押すと、同じ番号で送り直す', async () => {
+  let ready = false;
+  const { page, world } = earnWorld({ reply: () => { if (!ready) return 'connecting'; world.earn = world.aim(world.options[0].id); world.run = { state: 'running', updatedAt: NOW }; return 'started'; } });
+  await page.flush();
+  assert.equal(page.find('button', 'もう一度始める').length, 0, '待っている間は、出さない');
+  await page.tick(120_000);
+  assert.equal(world.posts.length, 6);
+  assert.doesNotMatch(page.text(), /少し待ってください/u);
+  assert.match(page.text(), /用意に時間がかかっています。少し後で、もう一度始めてください。/u);
+  ready = true;
+  await page.click('もう一度始める');
+  assert.equal(world.posts.length, 7);
+  assert.equal(new Set(world.posts.map((post) => post.body.sendId)).size, 1);
+  assert.match(page.text(), /Eve が下書きを作っています。/u);
+  assert.equal(page.find('button', 'もう一度始める').length, 0);
+});
+
+await test('届かなかった時: 送った番号を覚えたままにしない。もう一度「稼ぎたい」を出しても、「もう一度始める」を押しても、送る', async () => {
+  const { ui, page, world } = earnWorld();
+  world.fail = true;
+  await page.flush(); await page.tick(60_000);
+  assert.equal(world.posts.length, 1, '本人が動くまで、勝手に送り続けない');
+  assert.equal(page.find('button', 'もう一度始める').length, 1);
+  await page.click('もう一度始める');
+  assert.equal(world.posts.length, 2);
+  assert.match(page.text(), /今は始められませんでした。/u);
+  world.fail = false;
+  const again = ui.mount('components/noah-wish-home.tsx#NoahWishView', { wish: '稼ぎたい', helper: null });
+  await again.flush();
+  assert.equal(world.posts.length, 3);
+  assert.match(again.text(), /Eve が下書きを作っています。/u);
+});
+
+await test('続けて任せる口が本人を確かめられない時（401。eSIM の印だけの人）: 何も言わないのをやめ、「サインインすると、始められます」を出す', async () => {
+  for (const locale of [undefined, 'en']) {
+    const { page, world } = earnWorld({ locale });
+    world.fail = 401;
+    await page.flush(); await page.tick(60_000);
+    assert.equal(world.posts.length, 1);
+    assert.doesNotMatch(page.text(), DOING);
+    if (locale) { assert.match(page.text(), /Sign in to start\./u); assert.doesNotMatch(page.text(cards(page)[0]), /[ぁ-んァ-ヶ一-龠]/u); }
+    else assert.match(page.text(), /サインインすると、始められます。/u);
+  }
 });

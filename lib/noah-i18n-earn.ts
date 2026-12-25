@@ -1,7 +1,7 @@
 // 「稼ぎたい」の一言への答え（components/eve-earn-plan.tsx）の文。日本語が元。英語・中国語・韓国語・スペイン語・アラビア語の順。金額と約束の文は入れない。
 export const NOAH_EARN_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
   'あなたの登録情報でできる事を、選びました。': ['Here is what you can do with your saved information.', '已根据你的已存信息选出可以做的事。', '저장 정보로 할 수 있는 일을 골랐습니다.', 'Esto es lo que puedes hacer con tus datos guardados.', 'هذا ما يمكنك فعله ببياناتك المحفوظة.'],
-  'Eve が探しています。': ['Eve is searching.', 'Eve 正在寻找。', 'Eve가 찾고 있습니다.', 'Eve está buscando.', 'Eve تبحث الآن.'],
+  'Eve が下書きを作っています。': ['Eve is writing a draft.', 'Eve 正在写草稿。', 'Eve가 초안을 만들고 있습니다.', 'Eve está preparando un borrador.', 'تكتب Eve مسودة الآن.'],
   'スキルの「{skill}」に合うので、選びました。': ['Chosen because it fits your skill: {skill}.', '因为符合你的技能“{skill}”而选出。', '스킬 “{skill}”에 맞아 골랐습니다.', 'Elegido porque encaja con tu habilidad: {skill}.', 'اختير لأنه يناسب مهارتك: {skill}.'],
   '「{skill}」が得意と聞いて、選びました。': ['Chosen because you said you are good at {skill}.', '因为你说擅长“{skill}”而选出。', '“{skill}”을(를) 잘한다고 해서 골랐습니다.', 'Elegido porque dijiste que se te da bien: {skill}.', 'اختير لأنك قلت إنك تجيد: {skill}.'],
   '今、始められる事を選びました。': ['Here is what can start now.', '已选出现在可以开始的事。', '지금 시작할 수 있는 일을 골랐습니다.', 'Esto es lo que puede empezar ahora.', 'هذا ما يمكن بدؤه الآن.'],
@@ -105,6 +105,9 @@ export const NOAH_EARN_MESSAGES: Record<string, readonly [string, string, string
   '依頼が変わったので、稼ぐ目的から外れました。': ['The request changed, so this no longer works on the earning goal.', '委托已更改，因此脱离了赚钱的目的。', '의뢰가 바뀌어 돈을 버는 목적에서 벗어났습니다.', 'El encargo cambió, así que ya no sigue el objetivo de ganar dinero.', 'تغيّر الطلب، لذلك لم يعد يعمل على هدف الكسب.'],
   '今日は、クラウドの枠が空いていません。明日、続きます。': ['There is no cloud capacity left today. It continues tomorrow.', '今天的云端额度已没有空位。明天继续。', '오늘은 클라우드에 빈자리가 없습니다. 내일 계속합니다.', 'Hoy no queda capacidad en la nube. Continúa mañana.', 'لا توجد سعة سحابية متاحة اليوم. يستمر العمل غدًا.'],
   'ここまでできました。続きは、あなたの一言を待っています。': ['This is as far as it can go for now. Eve is waiting for a word from you to continue.', '目前做到这里。Eve 在等你的一句话再继续。', '여기까지 했습니다. 이어서 하려면 당신의 한마디를 기다리고 있습니다.', 'Hasta aquí ha llegado. Eve espera una palabra tuya para continuar.', 'وصل العمل إلى هنا. تنتظر Eve كلمة منك للمتابعة.'],
+  'サインインすると、始められます。': ['Sign in to start.', '登录后可以开始。', '로그인하면 시작할 수 있습니다.', 'Inicia sesión para empezar.', 'سجّل الدخول للبدء.'],
+  '用意に時間がかかっています。少し後で、もう一度始めてください。': ['Getting ready is taking a while. Please start again a little later.', '准备花的时间较长。请稍后再开始一次。', '준비에 시간이 걸리고 있습니다. 잠시 후 다시 시작해 주세요.', 'La preparación está tardando. Vuelve a empezar un poco más tarde.', 'يستغرق التحضير وقتًا. ابدأ مرة أخرى بعد قليل.'],
+  もう一度始める: ['Try starting again', '再开始一次', '다시 시작해 보기', 'Volver a intentarlo', 'حاول البدء مرة أخرى'],
   '今は始められませんでした。少し後で、もう一度送ってください。': ['It could not start just now. Please send again a little later.', '现在无法开始。请稍后再发送一次。', '지금은 시작하지 못했습니다. 잠시 후 다시 보내 주세요.', 'No se pudo empezar ahora. Envíalo de nuevo un poco más tarde.', 'تعذّر البدء الآن. أرسل مرة أخرى بعد قليل.'],
   募集に応募する: ['Apply to a posting', '应征招募', '모집에 응모하기', 'Postular a una oferta', 'التقدّم لإعلان'],
   商品を作る: ['Make the product', '制作商品', '상품 만들기', 'Crear el producto', 'صنع المنتج'],

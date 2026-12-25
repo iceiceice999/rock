@@ -19,7 +19,7 @@ import { revenueSkills } from './eve-revenue-cloud.ts';
 import { hasCurrentProfileConsent, type NoahProfile, type ProfileField } from './noah-profile-contract.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 
-/** 本人の運転の記録（「稼ぐ」の印の、続けて任せる Agent）。画面は、これが動いている時だけ「探しています」を出す。 */
+/** 本人の運転の記録（「稼ぐ」の印の、続けて任せる Agent）。画面は、これが動いている時だけ「下書きを作っています」を出す。 */
 export type EveEarnRun = { state: 'running' | 'stopped'; updatedAt: number };
 /** earn は、運転につなげる時だけ付く。無い時は、選び出しだけ（今までと同じ返事）。 */
 export type EveEarnView = { open: false } | { open: true; plan: EveEarnPlan; run: EveEarnRun | null; earn?: EveEarnAgentView };
