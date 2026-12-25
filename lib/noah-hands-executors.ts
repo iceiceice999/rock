@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, deskAnswer, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, venuePayers,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, deskAnswer, foreignPayout, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, venuePayers,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type PaymentOpenWhy,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -193,6 +193,8 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
     try { record = await desk.payout(ctx.ownerId, args.order); } catch { return open('desk_unreadable'); }
     if (record === null || record === undefined) return open('no_payout');
     const reading = readPayout(record, day);
+    // 円でないだけの記録は、照らさずに理由の印で返す（売り場の失敗ではないので、応募を止めない）。
+    if (reading.state === 'bad' && foreignPayout(record)) return open('payout_currency');
     if (reading.state === 'bad') return { state: 'failed', summary: AFTER_TEXT.readFailed };
     if (reading.state !== 'ok') return open(reading.state === 'zero' ? 'payout_zero' : 'payout_later');
     const payout = reading.payout;

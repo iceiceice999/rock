@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { afterFixture, sampleDesk, payArgs, handLine, reply, DDL, SAMPLE_PAYERS, proposal, SOURCE, KEY, TODAY, OWNER, OTHER, AGENT, AGENT2, NOW, MIN, DAY } from './fixtures/noah/hands-after.mjs';
 import { NOAH_HAND_LEDGER, handArgs, handTarget, handDestination, designHands } from '../lib/noah-hands.ts';
-import { NOAH_AFTER_LIMITS, NOAH_VENUE_PAYERS, afterDigester, afterPaymentOutcome, depositRange, noahAfterHandRule, readPayout, reconcilePayment, validDeposit, validPayout } from '../lib/noah-hands-after.ts';
+import { NOAH_AFTER_LIMITS, NOAH_VENUE_PAYERS, afterDigester, afterPaymentOutcome, depositRange, foreignPayout, noahAfterHandRule, readPayout, reconcilePayment, validDeposit, validPayout } from '../lib/noah-hands-after.ts';
 import { createPaymentReadbackExecutor } from '../lib/noah-hands-executors.ts';
 import { createNoahHandsAfterStore } from '../lib/noah-hands-after-store.ts';
 import { setOutcome, markSent } from '../lib/noah-proposal-scoring.ts';
@@ -298,8 +298,27 @@ void test('今日は、日本の日付で決める: UTC ではまだ前の日で
 void test('円でない払い出しの記録は、額が整数でも、円の着金として置かない', async (t) => {
   const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: { reference: 'usd-1', currency: 'USD', grossYen: 50, feeYen: 11, netYen: 39, paidOn: '2026-12-10' } } }) });
   f.bank.list = [DEPOSIT({ amountYen: 39 })];
-  assert.equal((await f.box.payment(ctxOf(f), payArgs())).state, 'failed');
+  assert.deepEqual(answer(await f.box.payment(ctxOf(f), payArgs())), { state: 'sent', order: 'coconala_100', reconciled: false, why: 'payout_currency' });
   assert.deepEqual([f.bank.reads, f.payments().length], [0, 0]);
+});
+
+void test('円でない払い出しの記録が 3 回続いても、その売り場への応募は止まらない。形の合わない記録は、円でなくても failed のまま', async (t) => {
+  const usd = (over = {}) => ({ reference: 'usd-1', currency: 'USD', grossYen: 50.3, feeYen: 11.1, netYen: 39.2, paidOn: '2026-12-10', ...over });
+  for (const record of [usd(), usd({ grossYen: 50, feeYen: 11, netYen: 39 }), usd({ grossYen: 11, feeYen: 11, netYen: 0 })]) {
+    const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: record } }) });
+    for (let i = 0; i < 3; i += 1) { f.advance(MIN); await f.round(reply(READBACK())); }
+    assert.deepEqual(f.callsOf('earn.payment.readback').map((c) => c.state), ['sent', 'sent', 'sent']);
+    assert.deepEqual(summaryOf((await results(f)).find((e) => e.hand === 'earn.payment.readback')), { order: 'coconala_100', reconciled: false, why: 'payout_currency' });
+    f.advance(MIN);
+    await f.read(['coconala_901']);
+    await f.round(reply(handLine('earn.proposal.send', proposal('coconala_901'))));
+    assert.deepEqual(f.callsOf('earn.proposal.send').map((c) => [c.target_key, c.state]).at(-1), ['coconala_901', 'sent']);
+    assert.deepEqual([f.rows('noah_hand_brakes').length, f.bank.reads, f.payments().length], [0, 0, 0]);
+  }
+  const g = await afterFixture(t, { desk: sampleDesk() });
+  for (const bad of [usd({ grossYen: 60 }), usd({ paidOn: '2026-12-32' }), usd({ reference: '' }), usd({ feeYen: -1 }), usd({ netYen: '39.2' }), usd({ grossYen: Number.NaN }), usd({ currency: 'usd' }), usd({ currency: undefined }), PAYOUT(), null, 'x']) assert.equal(foreignPayout(bad), false, JSON.stringify(bad));
+  g.desk.payouts.coconala_100 = usd({ grossYen: 60 });
+  assert.equal((await g.box.payment(ctxOf(g), payArgs())).state, 'failed');
 });
 
 void test('振込の名義: 売り場の名義と合う着金だけに付く。同じ額の、売り場でない入金には付かず、後から来た本物に付く', async (t) => {

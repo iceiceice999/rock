@@ -198,6 +198,17 @@ export function validPayout(value: unknown, today: string): VenuePayout | null {
   const reading = readPayout(value, today);
   return reading.state === 'ok' ? reading.payout : null;
 }
+/**
+ * 売り場の入金の記録が、円でないだけの、形の合った記録か（通貨は 3 文字の英大文字・番号・日・額の足し算が合う）。額は、円の小数の無い決まりでは見ない（ドルは小数を持つ）。
+ * 照らさない事は readPayout と同じ（bad）。ここで分けるのは、手の失敗に数えないため（売り場が壊れた記録を返したのではない）。
+ */
+export function foreignPayout(value: unknown): boolean {
+  const p = value as Partial<Record<keyof VenuePayout, unknown>> | null;
+  if (!p || typeof p !== 'object' || typeof p.reference !== 'string' || !REFERENCE.test(p.reference) || !validDay(p.paidOn)) return false;
+  if (typeof p.currency !== 'string' || !/^[A-Z]{3}$/u.test(p.currency) || p.currency === AFTER_CURRENCY) return false;
+  const amount = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1_000_000_000;
+  return amount(p.grossYen) && amount(p.feeYen) && amount(p.netYen) && Math.abs(p.grossYen - p.feeYen - p.netYen) < 0.001;
+}
 /** 払い出した日が古すぎるか（payoutAgeDays 日を超えた）。 */
 export const payoutTooOld = (payout: Pick<VenuePayout, 'paidOn'>, today: string): boolean => dayMs(today) - dayMs(payout.paidOn) > NOAH_AFTER_LIMITS.payoutAgeDays * 86_400_000;
 export function validDeposit(value: unknown, today: string): BankDeposit | null {
@@ -238,12 +249,12 @@ export function readDeposits(value: unknown, today: string): BankDeposit[] | 'to
 /**
  * 照合済みでない時の、理由の印。どれも「まだ入っていない・確かめられない」で、手の失敗ではない（同じ売り場への応募を止めない）。
  * no_proposal: 応募を送った記録が無い番号。no_desk: 売り場の口が無い。desk_unreadable: 売り場の口が読めない。no_payout: 払い出しの記録が、まだ無い。
- * payout_later: 払い出す日が、まだ来ていない。payout_zero: 払い出しの額が 0 円。payout_old: 払い出した日が古すぎる。payout_used: その記録は、別の受注に付いている。
+ * payout_later: 払い出す日が、まだ来ていない。payout_zero: 払い出しの額が 0 円。payout_currency: 払い出しが円でない（照らさない）。payout_old: 払い出した日が古すぎる。payout_used: その記録は、別の受注に付いている。
  * bank_unreadable: 銀行が読めない・形の合わない着金がある。too_many: 着金の数が多すぎる。payer_unreadable: 振込の名義を確かめられない。
  * no_deposit: 合う着金が、まだ無い。ambiguous: どの着金かを決められない。deposit_used: その着金は、別の受注に付いている。setup: 保存先の準備ができていない。
  */
 export type PaymentOpenWhy =
-  | 'no_proposal' | 'no_desk' | 'desk_unreadable' | 'no_payout' | 'payout_later' | 'payout_zero' | 'payout_old' | 'payout_used'
+  | 'no_proposal' | 'no_desk' | 'desk_unreadable' | 'no_payout' | 'payout_later' | 'payout_zero' | 'payout_currency' | 'payout_old' | 'payout_used'
   | 'bank_unreadable' | 'too_many' | 'payer_unreadable' | 'no_deposit' | 'ambiguous' | 'deposit_used' | 'setup';
 /** 照らす期間: 払い出した日から depositDays 日後まで。今日より先は見ない。 */
 export function depositRange(payout: Pick<VenuePayout, 'paidOn'>, today: string): { from: string; to: string } {

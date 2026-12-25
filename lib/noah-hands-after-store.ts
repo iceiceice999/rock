@@ -67,10 +67,10 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
   }
 
   return {
-    /** 表（0104）があるか。 */
+    /** 表（0104）が 2 つともあるか（1 つの問い合わせで見る）。 */
     async available(): Promise<boolean> {
       const d = readDb(); if (!d) return false;
-      return read(async () => { await d.prepare('SELECT 1 FROM noah_hand_after_items LIMIT 1').first(); await d.prepare('SELECT 1 FROM noah_hand_payments LIMIT 1').first(); return true; }, false);
+      return read(async () => { await d.prepare('SELECT (SELECT 1 FROM noah_hand_after_items LIMIT 1) AS items, (SELECT 1 FROM noah_hand_payments LIMIT 1) AS payments').first(); return true; }, false);
     },
     /** その本人が、その売り場のその募集に、応募を送った記録があるか（受注の番号は、この記録がある番号だけ）。 */
     async proposalSent(ownerId: string, source: string, order: string): Promise<boolean> {

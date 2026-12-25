@@ -6,7 +6,7 @@
  * - 納品の検収は、今ある Jev の式（lib/jev-trial.ts の jevTrialVerdict）で、設計の合格の条件と、できた物を照らす。条件を機械で読めない時は、合格にしない。
  */
 import { jevTrialNeeds, jevTrialVerdict } from './jev-trial.ts';
-import { NOAH_AFTER_LIMITS, afterDigester, venuePayers, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
+import { NOAH_AFTER_LIMITS, afterDigester, usablePayers, venuePayers, type AfterBank, type AfterDesk, type AfterJev } from './noah-hands-after.ts';
 import { createNoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { createDeliverySubmitExecutor, createPaymentReadbackExecutor, createReplySendExecutor } from './noah-hands-executors.ts';
 import { NOAH_VENUES, type HandArgs, type HandName, type ReplySendArgs } from './noah-hands.ts';
@@ -24,7 +24,7 @@ export const NOAH_AFTER_BANK: AfterBank | null = null;
  * 名義は、実行する役（createPaymentReadbackExecutor）と同じ表（venuePayers）で見る。名義の無い売り場では、実行する役も口座を読まずに返す（payer_unreadable）。
  */
 export const noahPaymentConnected = (bank: AfterBank | null, payersOf: (source: string) => readonly string[] = venuePayers, sources: readonly string[] = Object.keys(NOAH_VENUES)): boolean =>
-  bank !== null && sources.some((source) => payersOf(source).length > 0);
+  bank !== null && sources.some((source) => usablePayers(payersOf(source)).length > 0);
 /** 受注の後の手を、使える手として出してよいか（つながっていない手は、画面で「予定」）。手の鍵と NOAH_DOVE は、lib/noah-hands-server.ts が見る。 */
 export const noahAfterHandConnected = (hand: HandName): boolean => hand !== 'earn.payment.readback' || noahPaymentConnected(NOAH_AFTER_BANK);
 /** 知らせの符号（components/noah-standing.tsx の standingCodeText）。本人が送る返信か納品が、一覧に入った時。 */

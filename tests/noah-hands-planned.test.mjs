@@ -100,6 +100,8 @@ void test('入金の手: 口座を読む役があっても、振込の名義を�
   const bank = { deposits: async () => [] };
   const named = (source) => (source === 'coconala-requests' ? ['カ)ミホンノウリバ'] : []);
   assert.deepEqual([noahPaymentConnected(null), noahPaymentConnected(null, named), noahPaymentConnected(bank, () => []), noahPaymentConnected(bank, named)], [false, false, false, true]);
+  // 空白だけの名前は、名義に数えない。
+  assert.equal(noahPaymentConnected(bank, () => [' ', '', '　']), false);
   // 名義を置いた売り場とは別の売り場だけを見る時は、つながっていない。
   assert.deepEqual([noahPaymentConnected(bank, named, ['crowdworks-jobs']), noahPaymentConnected(bank, named, ['crowdworks-jobs', 'coconala-requests'])], [false, true]);
   // 今の本物の表は空なので、口座を読む役をつないだだけでは「予定」のまま。
