@@ -12,7 +12,7 @@ import styles from './noah-standing.module.css';
 
 /** この画面を出す手（設計に、どれかがある Agent だけ）。 */
 export const NOAH_AFTER_HAND_NAMES: readonly string[] = ['earn.payment.readback', 'earn.reply.send', 'earn.delivery.submit'];
-type Group = 'rule' | 'ask' | 'failed';
+type Group = 'rule' | 'ask' | 'look' | 'failed';
 type AfterView = {
   open: true; ownerScope: string;
   items: { callId: string; kind: 'reply' | 'delivery'; venue: string; url: string | null; group: Group; text: string; expiresAt: number }[];
@@ -22,6 +22,7 @@ const KIND_LABEL: Record<'reply' | 'delivery', string> = { reply: '返信', deli
 const GROUP_TEXT: Record<Group, string> = {
   rule: '売り場の決まりで、自動では送りません。あなたが送ってください。',
   ask: '値段・納期・個人の情報に関わる話です。あなたが決めて、送ってください。',
+  look: '受け取りの確認だけの返信ではないので、自動では送りません。中身を見て、あなたが送ってください。',
   failed: '自動では届きませんでした。あなたが送ってください。',
 };
 const isView = (body: unknown): body is AfterView => {

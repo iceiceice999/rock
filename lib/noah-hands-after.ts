@@ -43,14 +43,15 @@ export type AfterWay = 'auto' | 'owner';
  * rule_forbidden: 印に、自動を禁じる文がある。rule_unknown: 印が無い。rule_silent: 印に、許す文が無い。venue_manual: 表が「本人が送る」。
  * owner_confirm: 表が「本人が 1 件ずつ確かめて押す」。owner_device: 表が「本人の端末から」（返信と納品を端末が送る部品は、まだ無い）。no_desk: 売り場の公式の口がつながっていない。
  * ask_price・ask_due・ask_personal: 値段の変更・納期の変更・個人の情報の話なので、本人に聞く。ask_person: 本人が要る条件（電話・面談など）が出てきた。
+ * not_plain: 上のどれとも決められないが、受け取りの確認だけの文ではない（下の plainReceipt）。
  * message_unread: 相手の文を読めなかったので、範囲を確かめられない。send_failed: 売り場が受け付けなかった。not_delivered: 売り場の記録に無かった（届いていない）。
  */
 export type AfterWhy =
   | 'rule_forbidden' | 'rule_unknown' | 'rule_silent' | 'venue_manual' | 'owner_confirm' | 'owner_device' | 'no_desk'
-  | 'ask_price' | 'ask_due' | 'ask_personal' | 'ask_person' | 'message_unread' | 'send_failed' | 'not_delivered';
+  | 'ask_price' | 'ask_due' | 'ask_personal' | 'ask_person' | 'not_plain' | 'message_unread' | 'send_failed' | 'not_delivered';
 export const AFTER_WHYS: readonly AfterWhy[] = [
   'rule_forbidden', 'rule_unknown', 'rule_silent', 'venue_manual', 'owner_confirm', 'owner_device', 'no_desk',
-  'ask_price', 'ask_due', 'ask_personal', 'ask_person', 'message_unread', 'send_failed', 'not_delivered',
+  'ask_price', 'ask_due', 'ask_personal', 'ask_person', 'not_plain', 'message_unread', 'send_failed', 'not_delivered',
 ];
 export type AfterItemState = 'sending' | 'waiting_owner' | 'sent' | 'failed' | 'unknown' | 'declined' | 'expired';
 
@@ -97,17 +98,40 @@ const PRICE = /値段|価格|金額|料金|予算|報酬|値引|値下|値上|�
 const DUE = /納期|締め?切|期限|期日|前倒し|延長|延期|間に合|早めて|早くして|急ぎ|遅れ|いつまで|\b(?:deadline|due date|extension|extend|postpone|delay(?:ed)?|sooner|rush|by (?:tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/iu;
 const PERSONAL = /電話番号|携帯番号|住所|本名|氏名|フルネーム|生年月日|年齢|連絡先|メール(?:アドレス)?|\be-?mail\b|\bLINE\b|ライン(?:の)?(?:ID|交換)|口座|個人情報|マイナンバー|顔写真|直接(?:の)?(?:取引|連絡|やり取り)|外部(?:の)?(?:連絡|サイト|ツール)|[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/|www\.|\d{2,4}[-‐ー\s]\d{2,4}[-‐ー\s]\d{3,4}|\b(?:phone number|home address|real name|date of birth|contact (?:details|info(?:rmation)?)|whatsapp|telegram|skype|bank account|off[- ]platform)\b/iu;
 /**
- * 返信が、委任状の範囲の外か。相手の文（clientText）と、作った返信（replyText）の両方を見る。
- * 値段の変更（price）・納期の変更（due）・個人の情報（personal）・本人が要る条件（person。電話・面談など）のどれかに当たれば、その印。当たらなければ null。
- * 見分けるための例で、これだけではない。迷う言葉は、範囲の外に倒す（本人に聞く側）。
+ * 自動で送ってよい形: 受け取りの確認だけの文。止める言葉を並べる形では、言い換え（「半額で」「明日までに」「Discord で」など）がすり抜けるので、送ってよい言い方だけを並べる。
+ * 文を「。」「、」や行で区切り、区切りの 1 つずつが、下のどれかに全部当たる時だけ true。1 つでも当たらなければ false（数字・日付・名前・約束・連絡先・通話の誘いは、どれにも当たらない）。
+ * 聞いている文（？）は、いつも false。足す時は、約束・値段・日にち・本人の事を言わない言い方だけにする。
  */
-export function replyOutOfScope(clientText: string, replyText: string): 'ask_price' | 'ask_due' | 'ask_personal' | 'ask_person' | null {
+const THANKS = '(?:(?:ご|お)?(?:連絡|返信|返事|確認|共有|回答|依頼|説明)(?:を|いただき|頂き|くださり|下さり|をいただき|を頂き|をくださり|を下さり)?|(?:どうも|誠に|本当に|早速))?(?:ありがとうございま(?:す|した)|有難うございま(?:す|した))';
+const SEEN = '(?:(?:ご連絡|ご返信|内容|文|メッセージ|資料|素材|データ|条件)(?:を|は)?)?(?:確認(?:しました|いたしました|致しました|できました)|確かめました|受け取りました|拝見(?:しました|いたしました)|拝受しました)';
+const RECEIPT_JA = new RegExp(`^(?:${[
+  THANKS, SEEN, 'はい', '承知(?:しました|いたしました|致しました|です)?', '了解(?:です|しました|いたしました|致しました)?', 'かしこまりました', '(?:分|わ)かりました', '問題(?:ありません|ございません|ないです)',
+  '(?:この|その)まま(?:作業を)?(?:進めます|続けます|お進めください|進めてください|お願いします|お願いいたします)', '(?:引き続き|今後とも|どうぞ|何卒)?よろしくお願い(?:します|いたします|致します|申し上げます)',
+  'お世話になっております', 'お疲れ様です', '採用します',
+].join('|')})$`, 'u');
+const RECEIPT_EN = new RegExp(`^(?:${[
+  '(?:many )?thanks?(?: you)?(?: (?:so|very) much| a lot)?(?: for (?:your|the) (?:message|reply|update|confirmation|note))?', 'hi|hello', 'ok(?:ay)?|got it|understood|noted|received|confirmed|great|perfect|sounds good|looks good|no problem',
+  "(?:i(?: have|'ve)? )?(?:received|read|checked|reviewed|confirmed|got) (?:it|this|(?:your|the) (?:message|note|update|details|files?))", '(?:the|your) (?:outline|draft|result|table|file|list|work) looks (?:good|fine|great)',
+  '(?:please )?(?:continue|proceed|go ahead)(?: as (?:is|agreed|planned))?', "i(?: will|'ll) (?:continue|proceed)(?: as (?:is|agreed|planned))?", "i(?: will|'ll) follow the (?:guidelines?|outline|instructions?)",
+].join('|')})$`, 'iu');
+export function plainReceipt(text: string): boolean {
+  const whole = text.normalize('NFKC').replace(/[’‘]/gu, "'");
+  if (/[?？]/u.test(whole)) return false;
+  const parts = whole.split(/[。、.,!\n\r]+/u).map((part) => part.replace(/\s+/gu, ' ').trim()).filter(Boolean);
+  return parts.length > 0 && parts.every((part) => RECEIPT_JA.test(part) || RECEIPT_EN.test(part));
+}
+/**
+ * 返信が、委任状の範囲の外か。相手の文（clientText）と、作った返信（replyText）の両方を見る。
+ * 自動で送ってよい（null）のは、両方が、受け取りの確認だけの文（plainReceipt）の時だけ。それ以外は、本人に回す印を返す。
+ * 値段の変更（price）・納期の変更（due）・個人の情報（personal）・本人が要る条件（person。電話・面談など）は、本人に見せる理由を分けるための見分けで、これだけで送る・送らないを決めない。
+ */
+export function replyOutOfScope(clientText: string, replyText: string): 'ask_price' | 'ask_due' | 'ask_personal' | 'ask_person' | 'not_plain' | null {
   const both = `${flat(clientText)}\n${flat(replyText)}`;
   if (PERSONAL.test(both)) return 'ask_personal';
   if (PRICE.test(both)) return 'ask_price';
   if (DUE.test(both)) return 'ask_due';
-  if (orderPersonHold([clientText])) return 'ask_person';
-  return null;
+  if (orderPersonHold([clientText, replyText])) return 'ask_person';
+  return plainReceipt(clientText) && plainReceipt(replyText) ? null : 'not_plain';
 }
 
 // ---------------- 着金の照らし方 ----------------

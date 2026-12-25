@@ -25,6 +25,13 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'Esto trata de precio, plazo o datos personales. Decide tú y envíalo.',
     'هذا يتعلق بالسعر أو الموعد أو المعلومات الشخصية. يرجى أن تقرر وترسله بنفسك.',
   ],
+  '受け取りの確認だけの返信ではないので、自動では送りません。中身を見て、あなたが送ってください。': [
+    'This is more than a simple acknowledgement, so it is not sent automatically. Please check it and send it yourself.',
+    '这不只是确认收到的回复，因此不会自动发送。请查看内容后由你发送。',
+    '단순한 수신 확인 답장이 아니므로 자동으로 보내지 않습니다. 내용을 보고 직접 보내 주세요.',
+    'No es un simple acuse de recibo, así que no se envía automáticamente. Revísalo y envíalo tú.',
+    'هذا أكثر من مجرد تأكيد استلام، لذلك لا يُرسل تلقائيًا. يرجى مراجعته وإرساله بنفسك.',
+  ],
   '自動では届きませんでした。あなたが送ってください。': [
     'It could not be delivered automatically. Please send it yourself.',
     '未能自动送达。请由你发送。',

@@ -132,11 +132,12 @@ const venuePage = (source: string, order: string): string | null => {
   return venue && venue.posting.test(order) ? venue.page(order.slice(order.indexOf('_') + 1)) : null;
 };
 /** 本人に見せる、短い理由（文は画面の辞書に置く）。 */
-const WHY_GROUP: Readonly<Record<AfterWhy, 'rule' | 'ask' | 'failed'>> = Object.freeze({
+export type AfterWhyGroup = 'rule' | 'ask' | 'look' | 'failed';
+const WHY_GROUP: Readonly<Record<AfterWhy, AfterWhyGroup>> = Object.freeze({
   rule_forbidden: 'rule', rule_unknown: 'rule', rule_silent: 'rule', venue_manual: 'rule', owner_confirm: 'rule', owner_device: 'rule', no_desk: 'rule',
-  ask_price: 'ask', ask_due: 'ask', ask_personal: 'ask', ask_person: 'ask', message_unread: 'ask', send_failed: 'failed', not_delivered: 'failed',
+  ask_price: 'ask', ask_due: 'ask', ask_personal: 'ask', ask_person: 'ask', not_plain: 'look', message_unread: 'ask', send_failed: 'failed', not_delivered: 'failed',
 });
-export const afterWhyGroup = (why: AfterWhy | null): 'rule' | 'ask' | 'failed' => (why && Object.hasOwn(WHY_GROUP, why) ? WHY_GROUP[why] : 'rule');
+export const afterWhyGroup = (why: AfterWhy | null): AfterWhyGroup => (why && Object.hasOwn(WHY_GROUP, why) ? WHY_GROUP[why] : 'rule');
 
 export function createNoahHandsAfterApi(deps: NoahHandsAfterApiDeps) {
   const now = deps.now ?? Date.now;
