@@ -21,6 +21,7 @@ import {
 } from './record.mjs';
 import { loadReport, stateDirectory } from './judge.mjs';
 import { driveOwners, isGoogleDrivePath } from './drive.mjs';
+import { PLACES, placeKind } from './places.mjs';
 import { MOVE_STATES, onDisk, readMoves, settle, writeMove } from './journal.mjs';
 import { withLock } from './lock.mjs';
 import { sha256File } from './scan.mjs';
@@ -33,6 +34,22 @@ Agent は何も消していません。消すかどうかは、あなたが決�
 function inside(parent, child) {
   const rel = relative(parent, child);
   return rel !== '' && !rel.startsWith('..') && !rel.startsWith(sep) && !rel.split(sep).includes('..');
+}
+
+/**
+ * True when the folder a path is in really lies in `root` now. A folder on the
+ * way may have become a link to another place since the look. A folder that is
+ * not made yet is judged by the nearest one above it that is there.
+ */
+async function staysInside(root, path) {
+  for (let folder = dirname(path); ; folder = dirname(folder)) {
+    try {
+      const real = await realpath(folder);
+      return real === resolve(root) || inside(resolve(root), real);
+    } catch (error) {
+      if (!['ENOENT', 'ENOTDIR'].includes(error?.code) || dirname(folder) === folder) return false;
+    }
+  }
 }
 
 /** A free name: "name (2).pdf", "name (3).pdf"... */
@@ -50,9 +67,10 @@ async function freePath(path) {
 
 /**
  * Moves by name only. rename() would replace a file that is already there, so
- * the place is looked at once more just before.
+ * the place is looked at once more just before, and so are both folders.
  */
-async function renameFree(from, to, fs) {
+async function renameFree(root, from, to, fs) {
+  if (!(await staysInside(root, from)) || !(await staysInside(root, to))) throw Object.assign(new Error('OUTSIDE_ROOT'), { code: 'OUTSIDE_ROOT' });
   if (await onDisk(to)) throw Object.assign(new Error('PLACE_TAKEN'), { code: 'PLACE_TAKEN' });
   await fs.rename(from, to);
 }
@@ -115,6 +133,12 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
       skipped.push({ id, rel: item.rel, reason: 'changed-since-report' });
       continue;
     }
+    const batchDir = join(candidateRoot, batch);
+    // Before the file is read or a folder is made; renameFree looks once more.
+    if (!(await staysInside(item.root, source)) || !(await staysInside(item.root, join(batchDir, item.rel)))) {
+      skipped.push({ id, rel: item.rel, reason: 'outside-root' });
+      continue;
+    }
     // A shared file, or one Google did not confirm as the person's own, stays: moving it changes what others see.
     if (isGoogleDrivePath(source)) {
       const owner = await owners.ownerOf(source);
@@ -123,7 +147,6 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
         continue;
       }
     }
-    const batchDir = join(candidateRoot, batch);
     let entry = null;
     try {
       const target = await freePath(join(batchDir, item.rel));
@@ -132,11 +155,11 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
       await fs.mkdir(dirname(target), { recursive: true });
       entry = { moveId: randomUUID(), id, root: item.root, batch, reportId, from: source, to: target, size: item.size, sha256, reason: item.reason, basis: item.basis };
       await writeMove(entry, MOVE_STATES.planned, { dir, at: now });
-      await renameFree(source, target, fs);
+      await renameFree(item.root, source, target, fs);
     } catch (error) {
       const gone = !(await onDisk(item.root));
       if (entry && !gone) await writeMove(entry, MOVE_STATES.failed, { dir, at: now });
-      skipped.push({ id, rel: item.rel, reason: error?.code === 'EXDEV' ? 'other-disk' : gone ? 'place-gone' : 'move-failed' });
+      skipped.push({ id, rel: item.rel, reason: error?.code === 'EXDEV' ? 'other-disk' : gone ? 'place-gone' : error?.code === 'OUTSIDE_ROOT' ? 'outside-root' : 'move-failed' });
       continue;
     }
     await writeMove(entry, MOVE_STATES.done, { dir, at: now });
@@ -155,7 +178,7 @@ async function moveChosen({ report, reportId, wanted, dir, now, fs, owners }) {
   };
 }
 
-/** The list beside the moved files, or null when there is none that can be read. */
+/** The list beside the moved files, or null when there is none that can be read: the record on this Mac is used then. */
 async function readManifest(root, batch) {
   let manifest;
   try {
@@ -163,8 +186,19 @@ async function readManifest(root, batch) {
   } catch {
     return null;
   }
-  if (manifest?.schema !== MANIFEST_SCHEMA || !Array.isArray(manifest.entries)) throw new Error('MANIFEST_INVALID');
-  return manifest;
+  if (manifest?.schema !== MANIFEST_SCHEMA || !Array.isArray(manifest.entries) || typeof manifest.root !== 'string' || Number.isNaN(Date.parse(manifest.movedAt))) return null;
+  return { ...manifest, entries: manifest.entries.filter((entry) => typeof entry?.from === 'string' && typeof entry.to === 'string') };
+}
+
+/**
+ * The list as it is written beside the files. A cloud folder is sent to that
+ * company, so there the list holds only what a move back needs, not why a file
+ * was let go (R-noah-letting-go-03). The record on this Mac holds the reasons.
+ */
+function besideFiles(root, manifest) {
+  if (![PLACES.googleDrive, PLACES.icloud].includes(placeKind(root))) return manifest;
+  const { farewell: _farewell, ...rest } = manifest;
+  return { ...rest, entries: manifest.entries.map(({ reason: _reason, basis: _basis, ...entry }) => entry) };
 }
 
 function ofBatch(rows, root, batch) {
@@ -217,8 +251,10 @@ async function syncLists({ dir, roots, fs }) {
     try {
       const manifest = await readManifest(root, batch);
       const entries = await entriesNow(manifest, mine);
-      if (JSON.stringify(entries) === JSON.stringify(manifest?.entries ?? [])) continue;
-      await replaceFile(join(root, CANDIDATE_DIR, batch, 'moves.json'), `${JSON.stringify(manifestFor({ manifest, root, batch, rows: mine, entries }), null, 2)}\n`, fs);
+      if (!entries.length && !manifest) continue;
+      const next = besideFiles(root, manifestFor({ manifest, root, batch, rows: mine, entries }));
+      if (JSON.stringify(next.entries) === JSON.stringify(manifest?.entries)) continue;
+      await replaceFile(join(root, CANDIDATE_DIR, batch, 'moves.json'), `${JSON.stringify(next, null, 2)}\n`, fs);
       const readme = join(root, CANDIDATE_DIR, 'はじめに読む.txt');
       if (!(await onDisk(readme))) await fs.writeFile(readme, README);
     } catch {
@@ -344,14 +380,19 @@ async function restoreOne({ root, batch, itemIds, dir, fs }) {
     }
     // A list from another Mac has no line in the record here; the move back writes its own.
     const row = recorded.get(entry.moveId) ?? { ...entry, moveId: entry.moveId ?? randomUUID(), root, batch };
+    if (!(await staysInside(root, entry.from)) || !(await staysInside(root, entry.to))) {
+      skipped.push({ id: entry.id, rel, reason: 'outside-root' });
+      remaining.push(entry);
+      continue;
+    }
     try {
       await fs.mkdir(dirname(entry.from), { recursive: true });
       await writeMove(row, MOVE_STATES.returning, { dir });
-      await renameFree(entry.to, entry.from, fs);
+      await renameFree(root, entry.to, entry.from, fs);
     } catch (error) {
       const gone = !(await onDisk(root));
       if (!gone) await writeMove(row, MOVE_STATES.done, { dir });
-      skipped.push({ id: entry.id, rel, reason: error?.code === 'PLACE_TAKEN' ? 'original-place-taken' : error?.code === 'EXDEV' ? 'other-disk' : gone ? 'place-gone' : 'move-failed' });
+      skipped.push({ id: entry.id, rel, reason: error?.code === 'PLACE_TAKEN' ? 'original-place-taken' : error?.code === 'EXDEV' ? 'other-disk' : gone ? 'place-gone' : error?.code === 'OUTSIDE_ROOT' ? 'outside-root' : 'move-failed' });
       remaining.push(entry);
       continue;
     }
@@ -359,7 +400,7 @@ async function restoreOne({ root, batch, itemIds, dir, fs }) {
     restored.push({ id: entry.id, to: entry.from });
   }
   // The record already holds every move back; a list that cannot be written now is corrected from it later.
-  const next = { ...(manifest ?? manifestFor({ root, batch, rows, entries })), entries: remaining };
+  const next = besideFiles(root, { ...(manifest ?? manifestFor({ root, batch, rows, entries })), entries: remaining });
   await replaceFile(join(candidateRoot, batch, 'moves.json'), `${JSON.stringify(next, null, 2)}\n`, fs).catch(() => {});
   return restoreResult(restored, skipped);
 }

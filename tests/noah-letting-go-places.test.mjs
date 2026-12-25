@@ -336,3 +336,56 @@ void test('the walk names the place of every file', async (t) => {
   const { files } = await walkRoots([join(home, DRIVE)]);
   assert.equal(files[0].place, PLACES.googleDrive);
 });
+
+void test('a folder and a folder inside it both chosen: each file is listed once, in either order', async (t) => {
+  const { home, state } = await newHome(t);
+  const docs = join(home, 'Documents');
+  await put(join(docs, 'a.txt'));
+  await put(join(docs, '大学', 'b.txt'), `${FLYER} b`);
+  // A name that only starts the same is another folder, not one inside.
+  await put(join(home, 'Documents2', 'c.txt'), `${FLYER} c`);
+  await symlink(join(docs, '大学'), join(home, 'link'));
+  for (const roots of [[docs, join(docs, '大学')], [join(docs, '大学'), docs], [join(home, 'link'), docs, docs]]) {
+    const { files } = await walkRoots([...roots, join(home, 'Documents2')]);
+    assert.deepEqual(files.map((file) => [file.root, file.rel]), [[docs, 'a.txt'], [docs, '大学/b.txt'], [join(home, 'Documents2'), 'c.txt']]);
+  }
+  const report = await look([docs, join(docs, '大学')], state);
+  assert.equal(new Set(report.items.map((item) => item.id)).size, report.items.length);
+});
+
+void test('an app, a photo library, a hidden folder or the candidate folder is not read when it is chosen itself, or a folder inside it', async (t) => {
+  const { home } = await newHome(t);
+  for (const name of ['X.photoslibrary', 'My.app', '.ssh', '_手放す候補', 'Library/Mail', `${ICLOUD}/Y.app`, `${DRIVE}/_手放す候補`]) {
+    const root = join(home, name);
+    await put(join(root, 'inside', 'a.txt'));
+    for (const chosen of [root, join(root, 'inside')]) {
+      const walk = await walkRoots([chosen]);
+      assert.deepEqual(walk.files, [], chosen);
+      assert.deepEqual(walk.bundles, [{ root: chosen, rel: chosen.split('/').pop(), kind: 'closed' }]);
+    }
+  }
+  // A link with a plain name is refused by where it goes.
+  await symlink(join(home, '.ssh'), join(home, 'keys'));
+  assert.deepEqual((await walkRoots([join(home, 'keys')])).files, []);
+  for (const name of ['Documents', ICLOUD, DRIVE, `${ICLOUD}/大学`]) {
+    await put(join(home, name, 'plain.txt'));
+    assert.ok((await walkRoots([join(home, name)])).files.some((file) => file.name === 'plain.txt'), name);
+  }
+});
+
+void test('an external drive is read whatever its own name is, and an app on it is not', async () => {
+  // No drive can be mounted here, so the disk is a fake.
+  const entry = { name: 'a.txt', isSymbolicLink: () => false, isDirectory: () => false, isFile: () => true };
+  const fs = {
+    realpath: async (path) => path,
+    readdir: async () => [entry],
+    lstat: async (path) => {
+      if (path.endsWith('.git')) throw new Error('ENOENT');
+      return { size: 1, blocks: 8, mtimeMs: 0, birthtimeMs: 0, uid: 0 };
+    },
+  };
+  const walk = await walkRoots(['/Volumes/Backup', '/Volumes/.disk/2019', '/Volumes/USB/My.app', '/Volumes/USB/_手放す候補'], { fs });
+  assert.deepEqual(walk.files.map((file) => file.path), ['/Volumes/.disk/2019/a.txt', '/Volumes/Backup/a.txt']);
+  assert.ok(walk.files.every((file) => file.place === PLACES.external));
+  assert.deepEqual(walk.bundles.map((bundle) => bundle.rel), ['My.app', '_手放す候補']);
+});

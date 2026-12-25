@@ -48,6 +48,18 @@ function closedLibrary(full, home) {
   return !/^Library\/(Mobile Documents\/[^/]+|CloudStorage\/GoogleDrive-[^/]+)(\/|$)/i.test(rest);
 }
 
+/**
+ * The folder names a person passes on the way to a chosen folder: from home,
+ * or from the drive. The parts that only name one of the four places (home,
+ * the drive, iCloud Drive, Google Drive) are left out.
+ */
+export function namesOnTheWay(path, { home = homedir() } = {}) {
+  const full = resolve(path);
+  const base = resolve(home) + sep;
+  const rest = full.startsWith(base) ? full.slice(base.length) : full.replace(/^\/(Volumes|media|mnt)\/[^/]+/, '');
+  return rest.replace(/(^|\/)Library\/(Mobile Documents\/[^/]+|CloudStorage\/GoogleDrive-[^/]+)(?=\/|$)/i, '$1').split(sep).filter(Boolean);
+}
+
 /** Only the person's own folders: inside home, or an external drive. Never home itself or the whole disk. */
 export function allowedFolder(path, { home = homedir(), platform = process.platform } = {}) {
   if (typeof path !== 'string' || !path.startsWith('/')) return false;

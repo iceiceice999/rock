@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
@@ -363,3 +363,109 @@ void test('over the bulk threshold a move needs the phrase, then all of it moves
   assert.equal((await restoreAll({ roots: Object.values(roots), dir })).restored.length, ids.length);
   assert.deepEqual(await snapshot(roots), original);
 });
+
+const CLOUDS = { icloud: 'Library/Mobile Documents/com~apple~CloudDocs', google: 'Library/CloudStorage/GoogleDrive-sample/My Drive' };
+const MINE = { ownerOf: async () => 'mine' };
+
+void test('in a cloud folder moves.json holds no reason and no farewell; on this Mac it does; both come back', async (t) => {
+  const { home, dir, roots, reportId, ids } = await places(t, { Documents: ['a.txt', 'b.txt'], [CLOUDS.icloud]: ['a.txt', 'b.txt'], [CLOUDS.google]: ['a.txt', 'b.txt'] });
+  const original = await snapshot(roots);
+  const { batch } = await moveToCandidates({ reportId, itemIds: ids, dir, now: NOW, owners: MINE });
+  const list = async (place) => JSON.parse(await readFile(join(roots[place], CANDIDATE_DIR, batch, 'moves.json'), 'utf8'));
+  const assertBare = (manifest, count) => {
+    assert.equal(manifest.entries.length, count);
+    assert.equal('farewell' in manifest, false);
+    for (const entry of manifest.entries) {
+      assert.deepEqual(['reason', 'basis'].filter((key) => key in entry), []);
+      assert.ok(entry.moveId && entry.id && entry.from && entry.to);
+    }
+    assert.doesNotMatch(JSON.stringify(manifest), /入らなかった|not-taken|役目/);
+  };
+  const local = await list('Documents');
+  assert.ok(local.farewell.length && local.entries.every((entry) => entry.reason && entry.basis));
+  for (const place of Object.values(CLOUDS)) assertBare(await list(place), 2);
+  assert.ok((await readMoves({ dir })).every((row) => row.reason && row.basis), 'the record on this Mac keeps the reasons');
+
+  // A list an older version wrote with the reasons loses them when it is written again.
+  const icloud = join(roots[CLOUDS.icloud], CANDIDATE_DIR, batch, 'moves.json');
+  const bare = await list(CLOUDS.icloud);
+  await writeFile(icloud, JSON.stringify({ ...bare, farewell: ['役目'], entries: bare.entries.map((entry) => ({ ...entry, reason: '入らなかった', basis: 'not-taken' })) }));
+  await restoreBatch({ root: roots[CLOUDS.icloud], batch, itemIds: [ids[2]], dir });
+  assertBare(await list(CLOUDS.icloud), 1);
+
+  // One place from another Mac, by its list alone; the rest from here.
+  const other = join(home, '.other-mac');
+  assert.equal((await restoreAll({ roots: [roots[CLOUDS.google]], dir: other })).restored.length, 2);
+  assert.equal((await restoreAll({ roots: Object.values(roots), dir })).restored.length, 3);
+  assert.deepEqual(await snapshot(roots), original);
+});
+
+void test('a folder that became a link to outside after the look: nothing moves there or from there', async (t) => {
+  const names = { Documents: ['a.txt', 'sub/a.txt'] };
+  // The candidate folder is a link to outside.
+  const first = await places(t, names);
+  const outside = join(first.home, 'outside');
+  await mkdir(outside);
+  await symlink(outside, join(first.roots.Documents, CANDIDATE_DIR));
+  const original = await snapshot(first.roots);
+  const refused = await moveToCandidates({ reportId: first.reportId, itemIds: first.ids, dir: first.dir, now: NOW });
+  assert.deepEqual(refused.skipped.map((row) => row.reason), ['outside-root', 'outside-root']);
+  assert.deepEqual(await snapshot(first.roots), original);
+  assert.deepEqual(await readdir(outside), [], 'not even a folder is made there');
+
+  // A folder on the way to the file is a link to outside, with the very same file in it.
+  const second = await places(t, names);
+  const away = join(second.home, 'away');
+  await rename(join(second.roots.Documents, 'sub'), away);
+  await symlink(away, join(second.roots.Documents, 'sub'));
+  const result = await moveToCandidates({ reportId: second.reportId, itemIds: second.ids, dir: second.dir, now: NOW });
+  assert.deepEqual(result.moved.map((entry) => entry.id), [second.ids[0]]);
+  assert.deepEqual(result.skipped, [{ id: second.ids[1], rel: 'sub/a.txt', reason: 'outside-root' }]);
+  assert.equal(await there(join(away, 'a.txt')), true);
+
+  // The change comes in the last moment, after the folder was made.
+  const third = await places(t, names);
+  const late = join(third.home, 'late');
+  const swapped = await moveToCandidates({ reportId: third.reportId, itemIds: [third.ids[0]], dir: third.dir, now: NOW, fs: { ...REAL_FS, mkdir: async (path) => {
+    await mkdir(join(late, path.split('/').pop()), { recursive: true });
+    await symlink(late, join(third.roots.Documents, CANDIDATE_DIR));
+  } } });
+  assert.deepEqual(swapped.skipped.map((row) => row.reason), ['outside-root']);
+  assert.equal(await there(third.items[0].path), true);
+  assert.equal((await readMoves({ dir: third.dir }))[0].state, 'failed');
+});
+
+void test('moving back does not go through a link to outside either', async (t) => {
+  const { home, dir, roots, reportId, ids } = await places(t, { Documents: ['sub/a.txt'] });
+  const { moved } = await moveToCandidates({ reportId, itemIds: ids, dir, now: NOW });
+  const away = join(home, 'away');
+  await rename(join(roots.Documents, 'sub'), away);
+  await symlink(away, join(roots.Documents, 'sub'));
+  assert.deepEqual((await restoreAll({ roots: [roots.Documents], dir })).skipped.map((row) => row.reason), ['outside-root']);
+  assert.deepEqual(await readdir(away), []);
+  assert.equal(await there(moved[0].to), true);
+  // The folder is back: the file comes back too.
+  await rename(join(roots.Documents, 'sub'), join(home, 'old-link'));
+  assert.equal((await restoreAll({ roots: [roots.Documents], dir })).restored.length, 1);
+});
+
+for (const [name, spoil] of [
+  ['{}', () => '{}'],
+  ['null', () => 'null'],
+  ['half a file', (text) => text.slice(0, 40)],
+  ['rows that are not rows', (text) => JSON.stringify({ ...JSON.parse(text), entries: [null, 1, {}] })],
+  ['a time that is no time', (text) => JSON.stringify({ ...JSON.parse(text), movedAt: 'x' })],
+]) {
+  void test(`a broken moves.json (${name}): the batch is still listed and comes back from the record`, async (t) => {
+    const { dir, roots, reportId, ids } = await places(t);
+    const original = await snapshot(roots);
+    const { batch } = await moveToCandidates({ reportId, itemIds: ids, dir, now: NOW });
+    const path = join(roots.Documents, CANDIDATE_DIR, batch, 'moves.json');
+    await writeFile(path, spoil(await readFile(path, 'utf8')));
+    const listed = await listMoves({ roots: Object.values(roots), dir });
+    assert.deepEqual(listed.batches.map((entry) => entry.count), [3, 1]);
+    assert.equal((await restoreBatch({ root: roots.Documents, batch, itemIds: [ids[0]], dir })).restored.length, 1);
+    assert.equal((await restoreAll({ roots: Object.values(roots), dir })).restored.length, 3);
+    assert.deepEqual(await snapshot(roots), original);
+  });
+}

@@ -10,7 +10,7 @@ import { lstat, readdir, realpath } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { placeKind } from './places.mjs';
+import { namesOnTheWay, placeKind } from './places.mjs';
 import { CANDIDATE_DIR } from './record.mjs';
 
 const run = promisify(execFile);
@@ -67,7 +67,9 @@ export function isCloudOnly(stats) {
  * Each file: { path, root, place, rel, name, size, modifiedAt, createdAt, cloudOnly }.
  * Each bundle: { root, rel, kind } (a project or vault that was not opened).
  * The chosen folder itself is walked even when it is a bundle, except a folder
- * in a project with .git (R-noah-letting-go-07).
+ * in a project with .git, and one that is or lies in an app, a library, a
+ * hidden folder or the candidate folder (kind 'closed') (R-noah-letting-go-07).
+ * A chosen folder inside another chosen one is walked once, as part of it.
  * `isSeen(file)` leaves out files an earlier part of the same round looked at.
  */
 export async function walkRoots(roots, { limits = DEFAULT_LIMITS, isSeen = () => false, fs = { lstat, readdir, realpath } } = {}) {
@@ -75,17 +77,20 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, isSeen = () =>
   const skipped = [];
   const bundles = [];
   let truncated = false;
-  const seenRoots = new Set();
+  const realRoots = new Set();
   for (const given of roots) {
-    let root;
     try {
-      root = await fs.realpath(given);
+      realRoots.add(await fs.realpath(given));
     } catch {
       skipped.push({ path: given, reason: 'missing' });
+    }
+  }
+  for (const root of realRoots) {
+    if ([...realRoots].some((other) => root.startsWith(other + sep))) continue;
+    if (namesOnTheWay(root).some(skipDirectory)) {
+      bundles.push({ root, rel: basename(root), kind: 'closed' });
       continue;
     }
-    if (seenRoots.has(root)) continue;
-    seenRoots.add(root);
     if (await inGitProject(root, fs)) {
       bundles.push({ root, rel: basename(root), kind: 'git' });
       continue;
