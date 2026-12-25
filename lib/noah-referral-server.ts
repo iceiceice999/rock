@@ -9,10 +9,12 @@ import { createNoahReferralApi, createNoahReferralStore } from './noah-referral'
  * 開くのは NOAH_REFERRAL=on で、計算枠の台帳（NOAH_COMPUTE_POOL）が開いている時だけ。既定は閉。開けるのは本人。
  * eSIM の 1 回線で 1 人と見分ける仕組みと、月の請求が本番で動くまで、開けない（codex/tasks/363-noah-referral-reward.md）。
  */
-function store() {
-  const config = env as unknown as Record<string, string | undefined>;
+export function noahReferralPool(config: Record<string, string | undefined>) {
   if (config.NOAH_REFERRAL !== 'on') return null;
-  const pool = readPoolConfig(config);
+  return readPoolConfig(config);
+}
+function store() {
+  const pool = noahReferralPool(env as unknown as Record<string, string | undefined>);
   return pool ? createNoahReferralStore(database(), createPointsLedger(database(), pool)) : null;
 }
 export const noahReferralApi = () => createNoahReferralApi({ store: store(), authenticate: requestUser });

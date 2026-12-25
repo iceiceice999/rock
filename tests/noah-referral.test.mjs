@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { POOL_DEFAULTS, jstMonthStart } from '../lib/noah-compute-pool-config.ts';
+import ts from 'typescript';
+import { POOL_DEFAULTS, jstMonthStart, readPoolConfig } from '../lib/noah-compute-pool-config.ts';
 import { createPointsLedger } from '../lib/noah-compute-points.ts';
 import { NOAH_REFERRAL_MESSAGES } from '../lib/noah-i18n-referral.ts';
 import { NOAH_REFERRAL_TERMS, createNoahReferralApi, createNoahReferralStore, readNoahReferralCode } from '../lib/noah-referral.ts';
-import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
+import * as referral from '../lib/noah-referral.ts';
+import { screen } from './fixtures/noah/screen.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const sqlOf = (name) => read(`drizzle/${name}`).replaceAll('--> statement-breakpoint', '');
@@ -212,6 +215,8 @@ void test('入口: 閉じている時は何も読まない。書くのは同じ�
   assert.equal(claimed.status, 200);
   const body = await claimed.json();
   assert.equal(body.linked, true);
+  assert.equal(body.ownerScope, await ownerScopeFor('bob'));
+  assert.deepEqual(body.terms, { ...NOAH_REFERRAL_TERMS });
   assert.ok(!JSON.stringify(body).includes('alice'));
   assert.deepEqual({ waiting: 1, rewarded: 0 }, (({ waiting, rewarded }) => ({ waiting, rewarded }))(await (await api(new Request(url, { headers: { 'x-user': 'alice' } }))).json()));
 });
@@ -238,4 +243,107 @@ void test('migration は 2 回流しても、定義が変わらない。2 つの
   sql.exec(sqlOf('0103_noah_referrals.sql'));
   assert.equal(schema(), first);
   sql.close();
+});
+
+void test('紹介の後の仕事だけを数える。紹介の前に終わった仕事では出ない', async (t) => {
+  const w = world(t);
+  await w.store.claim('bob', await w.store.issue('alice', NOW), NOW);
+  w.work('bob', NOW - 1);
+  w.pay('bob');
+  w.line('bob', 'c1');
+  assert.equal(await w.store.settle(NOW + 20), 0);
+  assert.deepEqual(w.rewards(), []);
+  w.work('bob', NOW);
+  assert.equal(await w.store.settle(NOW + 20), 1);
+});
+
+void test('表に直接書いても、2 回目・同じ回線・自分の紹介・直接でない人の行は DB が断る', async (t) => {
+  const w = world(t);
+  const code = await w.store.issue('alice', NOW);
+  await w.store.claim('bob', code, NOW);
+  await w.store.claim('dave', code, NOW);
+  await w.store.claim('carol', await w.store.issue('bob', NOW), NOW);
+  let serial = 0;
+  const put = (referred, side, owner, digest = null, verb = 'INSERT') => w.sql.prepare(`${verb} INTO noah_referral_rewards(id,referred_id,side,owner_id,line_digest,month,points,created_at)
+    VALUES(?,?,?,?,?,'2026-12',1,?)`).run(`10000000-0000-4000-8000-${String(++serial).padStart(12, '0')}`, referred, side, owner, digest?.padEnd(64, '0') ?? null, NOW);
+  // 正しい行は入る。
+  put('bob', 'referred', 'bob', 'c1');
+  put('bob', 'referrer', 'alice');
+  const before = w.rewards();
+  // 同じ人・同じ側の 2 行目。
+  assert.throws(() => put('bob', 'referred', 'bob', 'c2'), /UNIQUE.*referred_id.*side/);
+  assert.throws(() => put('bob', 'referrer', 'alice'), /UNIQUE.*referred_id.*side/);
+  // 同じ回線の 2 行目。
+  assert.throws(() => put('dave', 'referred', 'dave', 'c1'), /UNIQUE.*line_digest/);
+  // 自分で自分。
+  assert.throws(() => w.sql.prepare('INSERT INTO noah_referral_links(referred_id,referrer_id,linked_at) VALUES(?,?,?)').run('alice', 'alice', NOW), /CHECK/);
+  // carol を直接紹介したのは bob。その前の alice・関係の無い人・carol 本人は断る。
+  for (const owner of ['alice', 'dave', 'carol']) {
+    assert.throws(() => put('carol', 'referrer', owner), /referrer must be direct/);
+    assert.throws(() => put('carol', 'referrer', owner, null, 'INSERT OR IGNORE'), /referrer must be direct/);
+  }
+  assert.deepEqual(w.rewards(), before);
+  put('carol', 'referrer', 'bob');
+});
+
+/** lib/noah-referral-server.ts を、渡した設定で動かす。DB と本人確認に触ったら落ちる。 */
+function serverWith(env) {
+  const untouched = () => { throw Error('must not run'); };
+  const modules = {
+    'cloudflare:workers': { env }, './fund-store': { database: untouched, requestUser: untouched },
+    './noah-compute-pool-config': { readPoolConfig }, './noah-compute-points': { createPointsLedger }, './noah-referral': referral,
+  };
+  const code = ts.transpileModule(read('lib/noah-referral-server.ts'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  const exports = {};
+  new Function('exports', 'require', code)(exports, (id) => modules[id] ?? assert.fail(id));
+  return exports;
+}
+
+void test('設定が空・off・on だが計算枠が閉の時は、開いていない。DB も本人確認も動かない', async () => {
+  for (const env of [{}, { NOAH_REFERRAL: '' }, { NOAH_COMPUTE_POOL: 'on' }, { NOAH_REFERRAL: 'off', NOAH_COMPUTE_POOL: 'on' },
+    { NOAH_REFERRAL: 'on' }, { NOAH_REFERRAL: 'on', NOAH_COMPUTE_POOL: 'off' }]) {
+    const server = serverWith(env), label = JSON.stringify(env);
+    assert.equal(server.noahReferralPool(env), null, label);
+    const url = 'https://noah.test/api/noah/referral';
+    assert.deepEqual(await (await server.noahReferralApi()(new Request(url))).json(), { open: false }, label);
+    assert.equal((await server.noahReferralApi()(new Request(url, { method: 'POST', body: '{}' }))).status, 404, label);
+    assert.deepEqual(await server.noahReferralService().tick(), { disabled: true }, label);
+  }
+  const open = { NOAH_REFERRAL: 'on', NOAH_COMPUTE_POOL: 'on' };
+  assert.ok(serverWith(open).noahReferralPool(open));
+});
+
+const SCOPE = `owner-v1:${'a'.repeat(64)}`;
+/** 招待を受け取る画面を開く。invites と referral は、それぞれの入口の答え。 */
+async function sharedPage({ invites, view }) {
+  const ui = screen({
+    document: { visibilityState: 'visible' },
+    modules: { '@/lib/noah-visible-polling': { startNoahVisiblePolling: (run) => { const c = new AbortController(); void run(c.signal); return () => c.abort(); } },
+      './noah-managed-installation': { default: () => null }, './workspace-shell': { default: ({ children }) => children } },
+    fetch: (request) => request.url.startsWith('/api/noah/referral') ? { body: view }
+      : request.url === '/api/noah/invites?received=1' ? invites : { status: 404, body: { error: '有効な招待を確認できません。' } },
+  });
+  const page = ui.mount('components/noah-invites.tsx#NoahSharedDetail', { id: 'x' });
+  await page.flush();
+  return { ui, page };
+}
+const openView = { open: true, ownerScope: SCOPE, terms: NOAH_REFERRAL_TERMS, code: null, linked: false, waiting: 0, rewarded: 0 };
+
+void test('画面: eSIM のサインインで招待を読めない人にも出る。操作には、紹介の入口が返した本人の印を使う', async () => {
+  const denied = { status: 401, body: { error: 'サインインしてください。' } };
+  const { ui, page } = await sharedPage({ invites: denied, view: openView });
+  assert.match(page.text(), /友だちを紹介する/);
+  assert.match(page.text(), /eSIM の回線を端末で確かめた後です。/);
+  assert.match(page.text(), /使えるのは 60 日です。/);
+  await page.click('紹介の番号を出す');
+  await page.flush();
+  const sent = ui.calls.filter((call) => call.method === 'POST');
+  assert.deepEqual(sent.map((call) => [call.url, call.headers[OWNER_SCOPE_HEADER], call.body]), [['/api/noah/referral', SCOPE, { action: 'issue' }]]);
+  // 閉じている時・サインインしていない時は、何も出さない。
+  for (const view of [{ open: false }, { error: 'サインインしてください。' }])
+    assert.doesNotMatch((await sharedPage({ invites: denied, view })).page.text(), /紹介する/);
+  // 招待を読める人は、同じ本人の答えの時だけ出る。
+  const signedIn = { body: { ownerScope: SCOPE, invites: [], shared: [] } };
+  assert.match((await sharedPage({ invites: signedIn, view: openView })).page.text(), /友だちを紹介する/);
+  assert.doesNotMatch((await sharedPage({ invites: signedIn, view: { ...openView, ownerScope: `owner-v1:${'b'.repeat(64)}` } })).page.text(), /紹介する/);
 });

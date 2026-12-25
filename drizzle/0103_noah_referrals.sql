@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS noah_referral_links_referrer ON noah_referral_links(r
 CREATE TRIGGER IF NOT EXISTS noah_referral_links_fixed BEFORE UPDATE ON noah_referral_links
 BEGIN SELECT RAISE(ABORT,'referral link is fixed'); END;
 --> statement-breakpoint
--- お礼。紹介された人（referred）と、直接紹介した人（referrer）の 2 行だけ。さらに前の人の行は、形として作れない。
+-- お礼。紹介された人（referred）と、直接紹介した人（referrer）の 2 行だけ。さらに前の人の行は、下の trigger が断る。
 -- line_digest は、紹介された人の eSIM の回線の印。1 回線で 1 人。points が 0 の行は、紹介した人が、その月の上限に届いていた記録。
 CREATE TABLE IF NOT EXISTS noah_referral_rewards (
   id TEXT PRIMARY KEY NOT NULL CHECK (length(id) = 36),
@@ -41,3 +41,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS noah_referral_rewards_once ON noah_referral_re
 CREATE UNIQUE INDEX IF NOT EXISTS noah_referral_rewards_line ON noah_referral_rewards(line_digest) WHERE line_digest IS NOT NULL;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_referral_rewards_owner ON noah_referral_rewards(owner_id, side, month);
+--> statement-breakpoint
+-- 紹介した人の行は、直接紹介した人（noah_referral_links の相手）だけ。
+CREATE TRIGGER IF NOT EXISTS noah_referral_rewards_direct BEFORE INSERT ON noah_referral_rewards
+WHEN NEW.side='referrer' AND NOT EXISTS (SELECT 1 FROM noah_referral_links l WHERE l.referred_id=NEW.referred_id AND l.referrer_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT,'referrer must be direct'); END;

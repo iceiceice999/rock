@@ -8,12 +8,12 @@ export const NOAH_REFERRAL_MESSAGES: Record<string, readonly [string, string, st
     'Tú y la persona que recomiendes recibís {points} neuronas cada uno.',
     'يحصل كل منكما، المُرشِّح والمُرشَّح، على {points} من النيورونات.',
   ],
-  '渡すのは、紹介された人が eSIM の最初の月を払い、最初の仕事を 1 つ終えた後です。': [
-    'They are given after the person you refer pays for their first eSIM month and finishes their first task.',
-    '在被推荐人支付首月 eSIM 费用并完成第一项任务之后发放。',
-    '추천받은 사람이 eSIM 첫 달 요금을 내고 첫 작업을 하나 마친 뒤에 드립니다.',
-    'Se entregan cuando la persona recomendada paga su primer mes de eSIM y termina su primera tarea.',
-    'تُمنح بعد أن يدفع الشخص المُرشَّح رسوم الشهر الأول من eSIM ويُنهي مهمته الأولى.',
+  '渡すのは、紹介された人が eSIM の最初の月を払い、最初の仕事を 1 つ終え、eSIM の回線を端末で確かめた後です。': [
+    'They are given after the person you refer pays for their first eSIM month, finishes their first task, and their eSIM line is verified on their device.',
+    '在被推荐人支付首月 eSIM 费用、完成第一项任务，并在设备上确认 eSIM 线路之后发放。',
+    '추천받은 사람이 eSIM 첫 달 요금을 내고 첫 작업을 하나 마치고, 기기에서 eSIM 회선이 확인된 뒤에 드립니다.',
+    'Se entregan cuando la persona recomendada paga su primer mes de eSIM, termina su primera tarea y se verifica su línea eSIM en su dispositivo.',
+    'تُمنح بعد أن يدفع الشخص المُرشَّح رسوم الشهر الأول من eSIM ويُنهي مهمته الأولى ويتم التحقق من خط eSIM على جهازه.',
   ],
   'ニューロンは Noah の中だけで使えます。紹介した人の分は、1 か月に {people} 人までです。': [
     'Neurons can be used only inside Noah. The referrer’s share is limited to {people} people a month.',
@@ -21,6 +21,13 @@ export const NOAH_REFERRAL_MESSAGES: Record<string, readonly [string, string, st
     '뉴런은 Noah 안에서만 쓸 수 있습니다. 추천한 사람의 몫은 한 달에 {people}명까지입니다.',
     'Las neuronas solo se pueden usar dentro de Noah. La parte de quien recomienda se limita a {people} personas al mes.',
     'لا يمكن استخدام النيورونات إلا داخل Noah. وتقتصر حصة المُرشِّح على {people} شخصًا في الشهر.',
+  ],
+  '渡したニューロンを使えるのは {days} 日です。': [
+    'Neurons you receive can be used for {days} days.',
+    '获得的神经元可在 {days} 天内使用。',
+    '받은 뉴런은 {days}일 동안 쓸 수 있습니다.',
+    'Las neuronas que recibas se pueden usar durante {days} días.',
+    'يمكن استخدام النيورونات التي تحصل عليها لمدة {days} يومًا.',
   ],
   紹介の番号を出す: ['Get my referral code', '获取我的推荐码', '내 추천 번호 받기', 'Obtener mi código', 'احصل على رمز الترشيح'],
   あなたの紹介の番号: ['Your referral code', '你的推荐码', '내 추천 번호', 'Tu código de recomendación', 'رمز الترشيح الخاص بك'],

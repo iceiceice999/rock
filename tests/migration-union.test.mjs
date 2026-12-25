@@ -682,9 +682,23 @@ await test('fresh and current production D1 databases converge without losing re
     }
     assert.doesNotMatch(sql.replace(/^--.*$/gm, ''), /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
   }
+  // The referral migration (0103) only adds its tables, indexes and two triggers. The triggers may only refuse a write.
+  {
+    const sql = readMain('0103_noah_referrals.sql').replace(/^--(?!>).*$/gm, '');
+    const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(TABLE|INDEX|TRIGGER) IF NOT EXISTS ([a-z0-9_]+)/g)];
+    assert.deepEqual(created.map(match => match[2]), ['noah_referral_codes', 'noah_referral_links', 'noah_referral_links_referrer', 'noah_referral_links_fixed',
+      'noah_referral_rewards', 'noah_referral_rewards_once', 'noah_referral_rewards_line', 'noah_referral_rewards_owner', 'noah_referral_rewards_direct']);
+    for (const match of created) {
+      assert.ok(await db.prepare('SELECT 1 FROM sqlite_master WHERE type=? AND name=?').bind(match[1].toLowerCase(), match[2]).first(), match[2]);
+    }
+    const bodies = [...sql.matchAll(/\bBEGIN\b([\s\S]*?)\bEND;/g)].map(match => match[1].trim());
+    assert.equal(bodies.length, 2);
+    for (const body of bodies) assert.match(body, /^SELECT RAISE\(ABORT, ?'[^']+'\);$/);
+    assert.doesNotMatch(sql.replace(/BEFORE (?:INSERT|UPDATE) ON noah_referral_[a-z]+/g, ''), /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
+  }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800072);
+  ).first()).created_at), 4102444800073);
   // 速い便（0098）は noah_compute_pool_jobs に 2 列を足すだけ。既定は今のまま（ふつう・上乗せ 0）。
   {
     const columns = (await db.prepare('PRAGMA table_info(noah_compute_pool_jobs)').all()).results;

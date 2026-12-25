@@ -133,7 +133,7 @@ export function createNoahReferralStore(db: Database, ledger: Pick<PointsLedger,
 export type NoahReferralStore = ReturnType<typeof createNoahReferralStore>;
 export type NoahReferralView =
   | { open: false }
-  | ({ open: true; ownerScope: string; terms: { points: number; monthlyPeople: number } } & Awaited<ReturnType<NoahReferralStore['view']>>);
+  | ({ open: true; ownerScope: string; terms: { points: number; monthlyPeople: number; validDays: number } } & Awaited<ReturnType<NoahReferralStore['view']>>);
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: {
   'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
@@ -156,8 +156,8 @@ export function createNoahReferralApi(deps: { store: NoahReferralStore | null; a
         else if (body?.action === 'claim') await store.claim(owner, body.code, now());
         else throw new NoahAgentError('操作を確かめてください。');
       }
-      const { points, monthlyPeople } = NOAH_REFERRAL_TERMS;
-      return json({ open: true, ownerScope, terms: { points, monthlyPeople }, ...await store.view(owner) } satisfies NoahReferralView);
+      const { points, monthlyPeople, validDays } = NOAH_REFERRAL_TERMS;
+      return json({ open: true, ownerScope, terms: { points, monthlyPeople, validDays }, ...await store.view(owner) } satisfies NoahReferralView);
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof SyntaxError || error instanceof TypeError) return json({ error: '操作を確かめてください。' }, 400);

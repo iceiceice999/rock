@@ -16,7 +16,8 @@ import { startNoahVisiblePolling } from '@/lib/noah-visible-polling';
 import WorkspaceShell from './workspace-shell';
 import styles from './noah-agent-catalog.module.css';
 
-/** 友だちの紹介の番号と、紹介された番号の登録（W-noah-launch-6）。切り替え NOAH_REFERRAL が閉じている時は、何も出さない。 */
+/** 友だちの紹介の番号と、紹介された番号の登録（W-noah-launch-6）。切り替え NOAH_REFERRAL が閉じている時は、何も出さない。
+ *  scope が空の時（招待の入口を読めない eSIM のサインイン）は、紹介の入口が返した本人の印（ownerScope）を使う。 */
 export function NoahReferralBox({ scope }: { scope: string }) {
   const { t } = useNoahLocale();
   const [view,setView] = useState<Extract<NoahReferralView,{open:true}>|null>(null), [code,setCode] = useState(''), [error,setError] = useState(''), [busy,setBusy] = useState(false), [copied,setCopied] = useState(false);
@@ -25,14 +26,14 @@ export function NoahReferralBox({ scope }: { scope: string }) {
     const c=new AbortController();
     void fetch('/api/noah/referral',{cache:'no-store',signal:c.signal}).then(async r=>{
       const d=await r.json() as NoahReferralView;
-      if(!c.signal.aborted)setView(r.ok && d.open && d.ownerScope===scope?d:null);
+      if(!c.signal.aborted)setView(r.ok && d.open && (!scope || d.ownerScope===scope)?d:null);
     }).catch(()=>{if(!c.signal.aborted)setView(null);});
     return ()=>c.abort();
   },[scope]);
   async function act(body:{action:'issue'}|{action:'claim';code:string}) {
-    if(lock.current)return;lock.current=true;setBusy(true);setError('');
+    if(lock.current || !view)return;lock.current=true;setBusy(true);setError('');
     try {
-      const r=await fetch('/api/noah/referral',{method:'POST',headers:{'Content-Type':'application/json',[OWNER_SCOPE_HEADER]:scope},body:JSON.stringify(body)});
+      const r=await fetch('/api/noah/referral',{method:'POST',headers:{'Content-Type':'application/json',[OWNER_SCOPE_HEADER]:view.ownerScope},body:JSON.stringify(body)});
       const d=await r.json() as NoahReferralView & {error?:string};
       if(!r.ok || !d.open)throw new Error(d.error || '紹介を確かめられません。もう一度お試しください。');
       setView(d);setCode('');
@@ -41,8 +42,9 @@ export function NoahReferralBox({ scope }: { scope: string }) {
   if(!view)return null;
   return <section className={styles.notice} aria-label={t('友だちを紹介する')}><h2>{t('友だちを紹介する')}</h2>
     <p>{t('紹介した人と、紹介された人の両方に、ニューロンを {points} ずつ渡します。',{points:view.terms.points.toLocaleString('en-US')})}</p>
-    <p>{t('渡すのは、紹介された人が eSIM の最初の月を払い、最初の仕事を 1 つ終えた後です。')}</p>
+    <p>{t('渡すのは、紹介された人が eSIM の最初の月を払い、最初の仕事を 1 つ終え、eSIM の回線を端末で確かめた後です。')}</p>
     <p>{t('ニューロンは Noah の中だけで使えます。紹介した人の分は、1 か月に {people} 人までです。',{people:view.terms.monthlyPeople})}</p>
+    <p>{t('渡したニューロンを使えるのは {days} 日です。',{days:view.terms.validDays})}</p>
     <div className={styles.fields}>
       {view.code?<><label>{t('あなたの紹介の番号')}<input readOnly value={view.code} /></label>
         <button type="button" onClick={()=>{void navigator.clipboard.writeText(view.code!).then(()=>setCopied(true)).catch(()=>setCopied(false));}}>{t(copied?'番号をコピーしました':'番号をコピー')}</button>
@@ -173,5 +175,6 @@ export function NoahSharedDetail({id}:{id:string}) {
     {loaded && token && scope && <section className={styles.notice}><p>このアカウントで招待を受け取ると、共有されたAgentの内容を確認できます。Agentの実行は開始しません。</p><button disabled={busy} onClick={()=>{void claim();}}>このアカウントで受け取る</button></section>}
     {signedOut && <p><Link href={noahEsimAccessHref(`/noah/invites/${id}`)}><NoahText text={"eSIMの利用案内"} /></Link>。接続後、招待リンクをもう一度開いてください。</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
+    {loaded && <NoahReferralBox key={scope} scope={scope} />}
   </main></WorkspaceShell>;
 }

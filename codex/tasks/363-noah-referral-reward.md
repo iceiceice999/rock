@@ -9,8 +9,8 @@
 | ① 1 人に 1 つの紹介の番号 | 表 `noah_referral_codes`、`lib/noah-referral.ts` の `issue` |
 | ② 紹介された人と番号を結ぶ記録。最初の 1 回だけ。後から変えない | 表 `noah_referral_links`（主キーと、変更を断る trigger）、`claim` |
 | ③ お礼の条件の確かめ | `QUALIFIED` と `settle`。定期の巡回（`app/api/noah/automation/tick`）で動く |
-| ④ 2 人へのお礼の帳簿の行 | 表 `noah_referral_rewards` と、計算枠の台帳の `awardStatements`（1 つの batch） |
-| 画面 | `components/noah-invites.tsx` の `NoahReferralBox`。招待を出す所と、招待を受け取った画面の中。新しいページは無い |
+| ④ 2 人へのお礼の帳簿の行 | 表 `noah_referral_rewards`（紹介した人の行は、直接紹介した人だけ。trigger が断る）と、計算枠の台帳の `awardStatements`（1 つの batch） |
+| 画面 | `components/noah-invites.tsx` の `NoahReferralBox`。招待を出す所と、招待を受け取った画面の中（eSIM のサインインで招待を読めない時も出る）。新しいページは無い |
 | 入口 | `GET`・`POST /api/noah/referral` |
 | migration | `0103_noah_referrals.sql`（足すだけ。番号は、main に入れる時に付け直す） |
 
@@ -37,8 +37,9 @@
 
 - 現金のお礼。実際のお金を出す時は、本人の許可が要る。
 - 偽のアカウントと分かった後の取り消しの操作（設計書の 4 章「失敗時」）。開ける前に要るかを、本人と決める。
+- iPhone の人の扱い。iPhone で eSIM を入れた記録は `esim_ios_install_declarations`（本人の申告）に入り、`esim_device_entitlements` の回線の印は付かない。今の条件では、紹介された人が iPhone だけを使うと、月額を払って仕事を終えても、待ったままになる。申告は端末の証明ではないので、そのまま条件に足さない。何を回線の印と見るかを、開ける前に本人と決める。
 - 定期便の差し引きで eSIM の月額を払った人の扱い。今は「払った」に数えない。
 
 ## 試験
 
-`node --experimental-strip-types --test tests/noah-referral.test.mjs`。同じ人・同じ回線で 1 回、自分を紹介できない、前の人に出ない、条件の前に出ない、途中で切れた時、月の上限、閉じた時、画面の文。
+`node --experimental-strip-types --test tests/noah-referral.test.mjs`。同じ人・同じ回線で 1 回、自分を紹介できない、前の人に出ない、条件の前に出ない、途中で切れた時、月の上限、閉じた時（設定が空・`off`・計算枠が閉）、表に直接書いた時、紹介の前の仕事だけの時、eSIM のサインインの画面、画面の文。
