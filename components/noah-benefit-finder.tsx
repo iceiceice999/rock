@@ -16,8 +16,18 @@ const todayInJapan = () => new Date(Date.now() + 9 * 3_600_000).toISOString().sl
 function readLocal(key: string): unknown {
   try { return JSON.parse(window.localStorage.getItem(key) ?? 'null'); } catch { return null; }
 }
-function saveLocal(key: string, value: unknown) {
-  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* Open page still works. */ }
+function forgetLocal() {
+  for (const key of [answersStorage, receivedStorage]) {
+    try { window.localStorage.removeItem(key); } catch { /* Open page still works without storage. */ }
+  }
+}
+/** 本人が「残す」を選んだ時だけ呼ぶ。片方でも書けなければ両方を消し、残っていない事を画面に出せるようにする。 */
+function keepLocal(answers: BenefitAnswers, received: Received[]): boolean {
+  try {
+    window.localStorage.setItem(answersStorage, JSON.stringify(answers));
+    window.localStorage.setItem(receivedStorage, JSON.stringify(received));
+    return true;
+  } catch { forgetLocal(); return false; }
 }
 function readAnswers(today: string): BenefitAnswers {
   const saved = readLocal(answersStorage) as Partial<BenefitAnswers> | null;
@@ -52,6 +62,9 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
   const [received, setReceived] = useState<Received[]>([]);
   const [recording, setRecording] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
+  // 施設の共用の端末でも使うので、既定は残さない。
+  const [keep, setKeep] = useState(false);
+  const [keepFailed, setKeepFailed] = useState(false);
   const total = BENEFIT_QUESTIONS.length;
   const question = BENEFIT_QUESTIONS[step];
   const number = new Intl.NumberFormat(locale);
@@ -62,18 +75,28 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
   function change<K extends keyof BenefitAnswers>(key: K, value: BenefitAnswers[K]) {
     setAnswers(current => ({ ...current, [key]: value }));
   }
+  function store(nextAnswers: BenefitAnswers, nextReceived: Received[]) {
+    const kept = keepLocal(nextAnswers, nextReceived);
+    setKeep(kept);
+    setKeepFailed(!kept);
+  }
+  function toggleKeep() {
+    if (!keep) return store(answers, received);
+    forgetLocal();
+    setKeep(false);
+    setKeepFailed(false);
+  }
   function advance() {
     const next = { ...answers, city: answers.city?.trim() || null };
     if (benefitAge(next.born, today) === null) next.born = null;
     setAnswers(next);
-    saveLocal(answersStorage, next);
+    if (keep) store(next, received);
     setStep(step + 1);
   }
   function clear() {
-    try {
-      window.localStorage.removeItem(answersStorage);
-      window.localStorage.removeItem(receivedStorage);
-    } catch { /* Open page is cleared even without storage. */ }
+    forgetLocal();
+    setKeep(false);
+    setKeepFailed(false);
     setAnswers({ ...BENEFIT_EMPTY_ANSWERS });
     setReceived([]);
     setRecording(null);
@@ -86,7 +109,7 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
     const date = todayInJapan();
     const items = [...received.filter(record => record.id !== item.id || record.date !== date), { id: item.id, date, amount: amountYen }];
     setReceived(items);
-    saveLocal(receivedStorage, items);
+    if (keep) store(answers, items);
     setRecording(null);
   }
 
@@ -95,12 +118,14 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
     {step < 0 && <section className={styles.panel}>
       <p>{t('9 つの問いに答えて、窓口で相談する制度を探せます。')}</p>
       <p>{t('答えはこの端末の中だけで使います。運営には送りません。')}</p>
+      <p>{t('この頁を閉じると、答えは残りません。残したい時は、答えた後に選べます。')}</p>
       <p>{t('申請するのはあなたです。この頁は、当てはまるかもしれない制度を並べるだけです。')}</p>
       <button type="button" className={styles.primary} onClick={() => {
         const date = todayInJapan();
         setToday(date);
         setAnswers(readAnswers(date));
         setReceived(readReceived(catalog));
+        setKeep(readLocal(answersStorage) !== null || readLocal(receivedStorage) !== null);
         setStep(0);
       }}>{t('はじめる')}</button>
     </section>}
@@ -108,10 +133,10 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
       <p className={styles.progress}>{step + 1} / {total}</p>
       <h2>{t(question.text)}</h2>
       {question.key === 'born' && <div className={styles.date}>
-        <label>{t('西暦の年')}<input type="number" inputMode="numeric" value={answers.born?.year || ''} onChange={event => change('born', { year: Number(event.target.value), month: answers.born?.month ?? 0 })} /></label>
-        <label>{t('月')}<input type="number" inputMode="numeric" min="1" max="12" value={answers.born?.month || ''} onChange={event => change('born', { year: answers.born?.year ?? 0, month: Number(event.target.value) })} /></label>
+        <label>{t('西暦の年')}<input type="number" inputMode="numeric" autoComplete="off" value={answers.born?.year || ''} onChange={event => change('born', { year: Number(event.target.value), month: answers.born?.month ?? 0 })} /></label>
+        <label>{t('月')}<input type="number" inputMode="numeric" autoComplete="off" min="1" max="12" value={answers.born?.month || ''} onChange={event => change('born', { year: answers.born?.year ?? 0, month: Number(event.target.value) })} /></label>
       </div>}
-      {question.key === 'city' && <label>{t('市区町村')}<input type="text" maxLength={80} value={answers.city ?? ''} onChange={event => change('city', event.target.value || null)} /></label>}
+      {question.key === 'city' && <label>{t('市区町村')}<input type="text" autoComplete="off" maxLength={80} value={answers.city ?? ''} onChange={event => change('city', event.target.value || null)} /></label>}
       <div className={styles.options}>
         {'options' in question && Object.entries(question.options).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={answers[question.key] === value} onClick={() => change(question.key, value as NonNullable<BenefitAnswers[typeof question.key]>)} data-benefit-option={value}>{t(label)}</button>
@@ -149,7 +174,7 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
             <button type="button" onClick={() => { setRecording(item.id); setAmount(''); }}>{t('受け取った')}</button>
           </div>
           {recording === item.id && <div className={styles.options}>
-            <label>{t('金額（円、入力しなくてもよい）')}<input type="number" inputMode="numeric" min="0" step="1" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+            <label>{t('金額（円、入力しなくてもよい）')}<input type="number" inputMode="numeric" autoComplete="off" min="0" step="1" value={amount} onChange={event => setAmount(event.target.value)} /></label>
             <button type="button" className={styles.primary} disabled={!!amount && (!Number.isSafeInteger(Number(amount)) || Number(amount) < 0)} onClick={() => saveReceived(item)}>{t('本人の記録に入れる')}</button>
             <button type="button" onClick={() => setRecording(null)}>{t('取り消す')}</button>
           </div>}
@@ -163,6 +188,10 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
         <button type="button" onClick={() => setStep(total - 1)}>{t('もどる')}</button>
         <button type="button" className={styles.primary} onClick={() => setStep(total + 1)}>{t('窓口に持って行くメモ')}</button>
       </div>
+      <button type="button" aria-pressed={keep} onClick={toggleKeep}>{t('この端末に答えと記録を残す')}</button>
+      <p role="status">{t(keepFailed ? 'この端末には残せませんでした。この頁を閉じると消えます。'
+        : keep ? 'この端末に残しています。もう一度押すと、残した物を消します。'
+          : '残していません。この頁を閉じると消えます。ほかの人も使う端末では、残さないでください。')}</p>
       <button type="button" onClick={clear}>{t('答えを消す')}</button>
     </section>}
     {step === total + 1 && <section className={styles.panel} data-benefit-memo>
