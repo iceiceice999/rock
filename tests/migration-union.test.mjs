@@ -684,7 +684,7 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800072);
+  ).first()).created_at), 4102444800073);
   // 速い便（0098）は noah_compute_pool_jobs に 2 列を足すだけ。既定は今のまま（ふつう・上乗せ 0）。
   {
     const columns = (await db.prepare('PRAGMA table_info(noah_compute_pool_jobs)').all()).results;
@@ -702,6 +702,19 @@ await test('fresh and current production D1 databases converge without losing re
     const before = (await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql;
     await migrate(drizzle(db), { migrationsFolder: mainFolder });
     assert.equal((await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql, before);
+  }
+  // 任せ方の知らせ（0103）は、列 3 つ・索引 1 つ・表 1 つを足すだけ。もう一度流しても、定義は変わらない。
+  {
+    const sql = readMain('0103_noah_trust_notify.sql');
+    assert.deepEqual(sql.replace(/^--(?!>).*$/gm, '').split('--> statement-breakpoint').map((part) => part.trim().split(/\s+/).slice(0, 6).join(' ')), [
+      'ALTER TABLE noah_trust_settings ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN notified_at',
+      'CREATE INDEX IF NOT EXISTS noah_trust_requests_unrung', 'CREATE TABLE IF NOT EXISTS noah_trust_digests',
+    ]);
+    const definitions = async () => (await db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'noah_trust_%' ORDER BY name").all()).results;
+    const before = await definitions();
+    assert.ok(before.some((row) => row.name === 'noah_trust_digests') && before.some((row) => row.name === 'noah_trust_requests_unrung'));
+    await migrate(drizzle(db), { migrationsFolder: mainFolder });
+    assert.deepEqual(await definitions(), before);
   }
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });

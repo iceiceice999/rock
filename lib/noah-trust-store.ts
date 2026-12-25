@@ -87,7 +87,8 @@ export function createNoahTrustStore({ db }: { db: D1Database }) {
           : db.prepare('UPDATE noah_trust_settings SET level = ?, cap_minor = ?, quiet = ?, revision = revision + 1, updated_at = ? WHERE owner_id = ? AND category = ? AND revision = ?')
             .bind(input.level, input.capMinor, quiet, input.now, input.ownerId, input.category, input.revision);
         if (!r) return changed(await save.run());
-        const [saved] = await db.batch([save, db.prepare(`INSERT INTO noah_trust_requests (${INSERT_COLUMNS}) SELECT ${INSERT_VALUES} WHERE changes() > 0 ON CONFLICT(owner_id, action_key) DO NOTHING`).bind(...insertArgs(r))]);
+        const [saved] = await db.batch([save, db.prepare(`INSERT INTO noah_trust_requests (${INSERT_COLUMNS}) SELECT ${INSERT_VALUES} WHERE EXISTS (SELECT 1 FROM noah_trust_settings WHERE owner_id = ? AND category = ? AND revision = ? AND level = ? AND quiet = ? AND updated_at = ?) ON CONFLICT(owner_id, action_key) DO NOTHING`)
+          .bind(...insertArgs(r), input.ownerId, input.category, input.revision + 1, input.level, quiet, input.now)]);
         return changed(saved);
       });
     },

@@ -60,6 +60,11 @@ export default function NoahTrustSettings() {
     const id = setTimeout(() => void read(), 0);
     return () => { clearTimeout(id); generation.current = version + 1; };
   }, [read]);
+  // 合図を押して来た時は、読み終えてから、この節を画面に出す（読むまでは、節そのものが無い）。
+  const open = view !== null;
+  useEffect(() => {
+    if (open && window.location.hash === '#noah-trust-title') document.getElementById('noah-trust-title')?.scrollIntoView({ block: 'start' });
+  }, [open]);
   if (!view) return null;
 
   async function send(body: Record<string, unknown>) {

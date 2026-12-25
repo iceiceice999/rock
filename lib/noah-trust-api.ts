@@ -45,6 +45,8 @@ export type NoahTrustRequestView = {
   usedAt: number | null; revision: number;
   /** 鳴らさずに、記録だけ残した。 */
   quiet: boolean;
+  /** 知らせを済ませた時刻。まだの時は null（合図を押した先を決めるのに使う）。 */
+  notifiedAt: number | null;
 };
 type Action = Pick<TrustRequestRow, 'source' | 'sourceRef' | 'actionKey' | 'target' | 'items' | 'amountMinor' | 'currency'>;
 export type NoahTrustOutcome =
@@ -82,9 +84,9 @@ const VIAS: readonly TrustVia[] = ['screen', 'device', 'push'];
 
 function viewOf(row: TrustRequestRow, now: number): NoahTrustRequestView {
   return {
-    id: row.id, category: row.category, kind: row.kind, state: row.state === 'waiting' && row.expiresAt <= now ? 'expired' : row.state,
+    id: row.id, category: row.category, kind: row.kind, state: ['waiting', 'approved'].includes(row.state) && row.expiresAt <= now ? 'expired' : row.state,
     source: row.source, target: row.target, items: row.items, amountMinor: row.amountMinor, currency: row.currency,
-    createdAt: row.createdAt, expiresAt: row.expiresAt, decidedAt: row.decidedAt, decidedVia: row.decidedVia, usedAt: row.usedAt, revision: row.revision, quiet: row.quiet,
+    createdAt: row.createdAt, expiresAt: row.expiresAt, decidedAt: row.decidedAt, decidedVia: row.decidedVia, usedAt: row.usedAt, revision: row.revision, quiet: row.quiet, notifiedAt: row.notifiedAt,
   };
 }
 
@@ -143,8 +145,10 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
     return row;
   }
   /** 本人の段から決める。quiet は「待たずに進め、鳴らさずに記録だけ残す」。 */
-  async function decide(owner: string, category: NoahTrustCategory, amountMinor: number | null, delegation: DelegationMode | null) {
+  async function decide(owner: string, category: NoahTrustCategory, action: Action, delegation: DelegationMode | null) {
     const setting = await store.setting(owner, category);
+    // 上限額は円。ほかの通貨の額は比べられないので、「額が分からない」と同じに扱う。
+    const amountMinor = action.currency === 'JPY' ? action.amountMinor : null;
     const decision = noahTrustDecide({ category, level: setting ? noahTrustChosen(setting) : null, capMinor: setting?.capMinor ?? null, delegation, amountMinor });
     return { decision, quiet: decision === 'tell' && setting?.quiet === true };
   }
@@ -185,7 +189,7 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
       if (typeof c.target !== 'string' || typeof c.action !== 'string' || typeof c.digest !== 'string') fail('接続を確認してください。');
       delegation = deps.delegation ? await deps.delegation(owner, c).catch(() => 'deny' as const) : 'deny';
     }
-    const { decision, quiet } = await decide(owner, category, action.amountMinor, delegation);
+    const { decision, quiet } = await decide(owner, category, action, delegation);
     if (decision === 'deny') return { decision: 'deny', reason: 'delegation' };
     if (decision === 'trust') return { decision: 'trust' };
     const row = await write(owner, category, action, decision, quiet, at);
@@ -214,7 +218,7 @@ export function createNoahTrustService(deps: NoahTrustServiceDeps) {
         if (outcome.decision === 'deny' && (again || (outcome.reason === 'denied' && row.expiresAt > at))) return { decision: 'stop' };
         if (outcome.decision === 'tell' && again) continue;
       }
-      const { decision, quiet } = await decide(owner, category, action.amountMinor, null);
+      const { decision, quiet } = await decide(owner, category, action, null);
       if (decision === 'deny') return { decision: 'stop' };
       if (decision !== 'trust') fresh.push({ category, action: { ...action, actionKey: latest ? `${base}.${latest.count + 1}` : base }, decision, quiet });
     }

@@ -10,14 +10,14 @@ import { stageSecureAssets } from '../scripts/stage-secure-assets.mjs';
 import { withAssetResponses } from '../services/sky-web/asset-responses.mjs';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 
-function worker(overrides = {}) {
+function worker({ fetch = async () => { throw new TypeError('Network unavailable'); }, ...self } = {}) {
   const handlers = new Map();
   let cached;
   const offline = new Response('Noah game');
   vm.runInNewContext(readFileSync(new URL('../scripts/noah-offline-worker.js', import.meta.url), 'utf8'), {
-    Request, Response, URL,
+    Request, Response, URL, AbortSignal,
     self: {
-      ...overrides,
+      ...self,
       location: { origin: 'https://avoado.si' },
       addEventListener: (type, handler) => handlers.set(type, handler),
     },
@@ -25,7 +25,7 @@ function worker(overrides = {}) {
       open: async () => ({ add: async (request) => { cached = request; } }),
       match: async (path) => path === new URL(cached.url).pathname ? offline.clone() : undefined,
     },
-    fetch: async () => { throw new TypeError('Network unavailable'); },
+    fetch,
   });
   return { handlers, cached: () => cached };
 }
@@ -121,4 +121,34 @@ void test('Noah 単独の通知は本文を読まず、押すと自分の受信�
   await waiting;
   assert.equal(closed, true);
   assert.equal(opened, 'https://avoado.si/noah/activity');
+});
+
+void test('いま鳴った任せ方の記録がある時だけ、押した先が「任せ方」の節になる', async () => {
+  const row = (patch) => ({ quiet: false, notifiedAt: Date.now(), ...patch });
+  for (const [reply, path] of [
+    [{ open: true, recent: [row()] }, '/noah/preferences#noah-trust-title'],
+    [{ open: true, recent: [row({ notifiedAt: null })] }, '/noah/preferences#noah-trust-title'],
+    [{ open: true, recent: [row({ notifiedAt: Date.now() - 3_600_000 }), row({ quiet: true, notifiedAt: null })] }, '/noah/activity'],
+    [{ open: true, recent: [] }, '/noah/activity'],
+    [{ open: false }, '/noah/activity'],
+    ['broken', '/noah/activity'],
+  ]) {
+    let shown, opened;
+    /** @type {Promise<unknown>} */
+    let waiting;
+    const asked = [];
+    const { handlers } = worker({
+      fetch: async (url) => { asked.push(url); return Response.json(reply); },
+      registration: { async showNotification(_title, detail) { shown = detail; } },
+      clients: { async openWindow(url) { opened = url; } },
+    });
+    const waitUntil = promise => { waiting = promise; };
+    handlers.get('push')({ waitUntil });
+    await waiting;
+    assert.deepEqual(asked, ['/api/noah/trust']);
+    assert.equal(shown.body, '確認できる更新があります。Noahを開いて確認してください。', '種類も送り先も、ロック画面に出さない');
+    handlers.get('notificationclick')({ waitUntil, notification: { close() {}, data: shown.data } });
+    await waiting;
+    assert.equal(opened, 'https://avoado.si' + path, JSON.stringify(reply));
+  }
 });

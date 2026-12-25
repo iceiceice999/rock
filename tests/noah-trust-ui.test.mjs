@@ -1,5 +1,5 @@
 // 任せ方の画面（作業票 298・docs/services/noah-trust.md の「画面」）。ブラウザなしの画面の台（tests/fixtures/noah/screen.mjs）で確かめる。
-// 確かめる事: 開いていない時は何も出ない。待ちの一覧と「許可する」「やめる」の body。8 行と 3 つの段。床より下は押せない。上限額の欄。6 つの言葉。
+// 確かめる事: 開いていない時は何も出ない。待ちの一覧と「許可する」「やめる」の body。8 行と 3 つの段。どの段も押せる。最近の記録。上限額の欄。6 つの言葉。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
@@ -55,20 +55,15 @@ void test('待ちの一覧: 種類・送り先・項目の種類・「許可す�
   assert.deepEqual(posts(ui2.calls)[0].body, { action: 'decide', requestId: RID, answer: 'deny', via: 'screen', revision: 1 });
 });
 
-void test('8 行と 3 つの段。床より下の段は押せず、理由が 1 行出る。押した段を送る', async () => {
+void test('8 行と 3 つの段。口座・身分証でも「任せる」を押せる。押した段を送る', async () => {
   const ui = screen({ now: NOW, fetch: ({ method, body }) => ({ body: method === 'POST' ? view({ categories: categories({ send: { level: body.level, revision: 1 } }) }) : view() }) });
   const page = ui.mount('components/noah-trust-settings.tsx');
   await page.tick(0);
   const rows = page.nodes().filter(node => node.type === 'li' && node.props['data-trust-category']);
   assert.deepEqual(rows.map(node => node.props['data-trust-category']), ['money_out', 'payout_account', 'identity', 'personal', 'signup', 'send', 'publish', 'work']);
-  for (const category of ['payout_account', 'identity']) {
-    const row = rowOf(page, category);
-    assert.equal(button(page, '任せる', row).props.disabled, true, category);
-    assert.equal(button(page, '知らせる', row).props.disabled, false, category);
-    assert.match(page.text(row), /この種類は「知らせる」より下げられません。/);
-  }
-  for (const category of ['personal', 'signup', 'send', 'publish', 'work', 'money_out'])
-    assert.equal(button(page, '任せる', rowOf(page, category)).props.disabled, false, category);
+  for (const row of rows)
+    for (const label of ['たずねる', '知らせる', '任せる'])
+      assert.equal(button(page, label, row).props.disabled, false, `${row.props['data-trust-category']} ${label}`);
   assert.equal(button(page, '知らせる', rowOf(page, 'identity')).props['aria-pressed'], true, '既定は知らせる（K7）');
   assert.equal(button(page, 'たずねる', rowOf(page, 'money_out')).props['aria-pressed'], true, '支払いだけは既定でたずねる');
   await page.press(button(page, 'たずねる', rowOf(page, 'send')));
@@ -82,7 +77,7 @@ void test('お金を払う・送る: 上限額が無いと「任せる」は送�
   const page = ui.mount('components/noah-trust-settings.tsx');
   await page.tick(0);
   const row = rowOf(page, 'money_out');
-  assert.match(page.text(row), /任せても、知らせは必ず届きます。/);
+  assert.match(page.text(row), /任せると、鳴らさずに記録だけを残します。上限額を超える時は、たずねます。/);
   await page.press(button(page, '任せる', row));
   await page.tick(0);
   assert.equal(posts(ui.calls).length, 0);
@@ -92,6 +87,46 @@ void test('お金を払う・送る: 上限額が無いと「任せる」は送�
   await page.press(button(page, '任せる', rowOf(page, 'money_out')));
   await page.tick(0);
   assert.deepEqual(posts(ui.calls)[0].body, { action: 'set', category: 'money_out', level: 'trust', capMinor: 5000, revision: 0 });
+});
+
+void test('合格 1: 8 つの種類の全部で、3 つの段を選んで送れ、開き直しても残っている', async () => {
+  let saved = categories();
+  const ui = screen({ now: NOW, fetch: ({ method, body }) => {
+    if (method === 'POST') saved = saved.map(row => row.category === body.category ? { ...row, level: body.level, capMinor: body.capMinor ?? null, revision: row.revision + 1 } : row);
+    return { body: view({ categories: saved }) };
+  } });
+  const page = ui.mount('components/noah-trust-settings.tsx');
+  await page.tick(0);
+  await page.change(page.nodes().find(node => node.type === 'input'), '5000');
+  for (const { category } of NOAH_TRUST_CATEGORIES)
+    for (const label of ['たずねる', '知らせる', '任せる']) {
+      await page.press(button(page, label, rowOf(page, category)));
+      await page.tick(0);
+      const again = ui.mount('components/noah-trust-settings.tsx');
+      await again.tick(0);
+      for (const other of ['たずねる', '知らせる', '任せる']) assert.equal(button(again, other, rowOf(again, category)).props['aria-pressed'], other === label, `${category} ${label}`);
+    }
+  assert.equal(posts(ui.calls).length, 24);
+});
+
+void test('最近の記録: 時刻・種類・送り先・たずねた／知らせた／鳴らさず記録した。項目と額は出さない。無い時は節を出さない', async () => {
+  const row = (n, patch) => ({ ...waiting[0], id: RID.slice(0, -1) + n, state: 'told', kind: 'tell', quiet: false, notifiedAt: NOW, items: ['bankNumber'], amountMinor: 4321, currency: 'JPY', ...patch });
+  const recent = [
+    row(1, { category: 'payout_account', target: 'クラウドワークス', quiet: true, notifiedAt: null }),
+    row(2, { category: 'signup' }),
+    row(3, { category: 'money_out', kind: 'ask', state: 'used', target: 'Google 広告' }),
+    row(4, { category: 'identity', source: 'noah-trust', target: '任せ方の変更' }),
+  ];
+  const open = async (options) => { const page = screen({ now: NOW, fetch: () => ({ body: view({ recent }) }), ...options }).mount('components/noah-trust-settings.tsx'); await page.tick(0); return page; };
+  const lines = page => page.nodes().filter(node => node.type === 'li' && node.props['data-trust-recent']).map(node => page.text(node));
+  const page = await open(), got = lines(page), time = new Date(recent[0].createdAt).toLocaleString('ja');
+  assert.match(page.text(), /最近の記録/);
+  assert.equal(got.length, 4);
+  for (const [i, words] of [['受け取り口座を出す・変える', 'クラウドワークス', '鳴らさず記録した'], ['新しいサービスに登録する', 'lancers.jp', '知らせた'], ['お金を払う・送る', 'Google 広告', 'たずねた'], ['身分証', '任せ方の変更', '知らせた']].entries())
+    for (const word of [...words, time]) assert.ok(got[i].includes(word), `${got[i]} に ${word}`);
+  assert.doesNotMatch(got.join(), /4,?321|bankNumber|口座番号/);
+  for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.doesNotMatch(lines(await open({ locale })).map(line => line.replace(/クラウドワークス|広告/g, '')).join(), /[ぁ-んァ-ヶ]/, locale);
+  assert.doesNotMatch((await open({ fetch: () => ({ body: view() }) })).text(), /最近の記録/);
 });
 
 void test('6 つの言葉: 画面の文は全部、5 つの訳がある', async () => {
