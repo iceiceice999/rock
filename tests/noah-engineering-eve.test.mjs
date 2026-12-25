@@ -54,6 +54,25 @@ void test('本人が選ぶ前は、作る画面にトラと今の見出しがあ
   assert.doesNotMatch(readFileSync(new URL('../components/noah-engineering-eve.tsx', import.meta.url), 'utf8'), /noah-eve-figure/u);
 });
 
+// W-eve-use-more-5。制作室は端末で開く 1 枚の HTML で、Web には無い。行き先は、開き方を書いた作業票。
+void test('相談の画面から、制作・読み上げ・学習・事前確認の開き方へ行ける。端末の中だけの物だと書いてある', () => {
+  const label = '制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）';
+  for (const locale of NOAH_LOCALES) {
+    if (locale !== 'ja') assert.notEqual(noahTranslate(locale, label), label, locale);
+    const ui = screen({ locale, modules: {
+      '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance, '@/lib/eve-engineering-navigation': navigation,
+      '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
+    } });
+    for (const props of [{ emptyDraft: true, buildHome: true }, { stage: 'create' }]) {
+      const links = ui.mount('components/noah-engineering-eve.tsx', props).find('a').filter(node => node.props['data-eve-workshop'] !== undefined);
+      assert.equal(links.length, 1);
+      assert.equal(links[0].props.children, noahTranslate(locale, label));
+      const file = links[0].props.href.replace('https://github.com/iceiceice999/rock/blob/main/', '').replace(/#.*/u, '');
+      assert.match(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), /eve-language\.mjs studio/u);
+    }
+  }
+});
+
 void test('the site router preserves the engineering composer on the public and local hosts', async () => {
   const seen = [];
   const router = withMiniSite({ fetch(request) { seen.push(request.url); return new Response('Eve'); } });

@@ -1030,6 +1030,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     <summary>{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
     <a href="/noah/contests">{t('コンテストを見る')}</a>
+    <a href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/322-avokado-adoption.md#使い方" target="_blank" rel="noreferrer" data-eve-workshop>{t('制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）')}</a>
   </details>;
   const candidates=(latest?.candidates??[]).filter(item=>latest?.plan?.steps.some(step=>step.agentId===item.id));
   const manualDesign = device.models.find(model => model.id === eveManualModel && usable(model));

@@ -1,4 +1,5 @@
 export const NOAH_ENGINEERING_EVE_MESSAGES = {
+  '制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）': ['How to open production, read-aloud, learning and pre-checks (on your device only)', '制作、朗读、学习和事前确认的打开方法（仅限在设备上使用）', '제작·읽어주기·학습·사전 확인을 여는 방법(기기에서만 사용 가능)', 'Cómo abrir creación, lectura en voz alta, aprendizaje y comprobaciones previas (solo en tu dispositivo)', 'طريقة فتح الإنتاج والقراءة الصوتية والتعلّم والتحقق المسبق (على جهازك فقط)'],
   '設計だけQwenにする': ['Use Qwen for design only', '仅使用 Qwen 设计', '설계에만 Qwen 사용', 'Usar Qwen solo para diseñar', 'استخدم Qwen للتصميم فقط'],
   'CodexやClaudeから返答がないときは、目的を入力欄に貼り付けてください。設計だけをQwenに切り替えられます。': ['If Codex or Claude does not respond, paste the goal in the message box. You can switch just the design to Qwen.', '如果 Codex 或 Claude 没有响应，请粘贴目标。可以仅将设计切换到 Qwen。', 'Codex나 Claude가 응답하지 않으면 목적을 붙여 넣으세요. 설계만 Qwen으로 바꿀 수 있습니다.', 'Si Codex o Claude no responde, pega el objetivo. Puedes usar Qwen solo para el diseño.', 'إذا لم يستجب Codex أو Claude، الصق الهدف. يمكنك استخدام Qwen للتصميم فقط.'],
   '標準候補': ['Default candidate', '默认候选', '기본 후보', 'Opción predeterminada', 'الخيار المبدئي'],
