@@ -521,19 +521,19 @@
 
 ## 18. 作る順と、今の状態（2026-12-25 に調べた）
 
-作る順は、仕事の継続と検収 → 開発用 MCP → 並列実行と追跡 → 記憶の再利用（2026-12-21 の本人の指示。[設計](../structure/04-eve-noa-amc-sky.md#durable-execution)、[作業票 317](../../codex/tasks/317-noah-durable-work.md)）。4 つの段とも、コードと試験は main にある。本番で動いた記録は、どの段にも無い。「コードがある」は「使える」ではない。
+作る順は、仕事の継続と検収 → 開発用 MCP → 並列実行と追跡 → 記憶の再利用（2026-12-21 の本人の指示。[設計](../structure/04-eve-noa-amc-sky.md#durable-execution)、[作業票 317](../../codex/tasks/317-noah-durable-work.md)）。最初に作るのは、継続と検収。残りの 3 つは、この順に検証する。4 つの段とも、コードと試験は main にある。同じ仕組みを新しく作らない。**本番の巡回と実機（iPhone）は、未確認。** 残りは、この 2 つの確かめだけで、確かめる事と結果は[作業票 317 の「本番での確かめ」](../../codex/tasks/317-noah-durable-work.md#production-check)に日付と一緒に書く。「コードがある」は「使える」ではない。
 
 調べた日は、全部の行が 2026-12-25。見たのはリポジトリの中だけで、本番の画面・設定・D1 は見ていない。
 
 | 段 | コード | 試験 | 本番で確かめたか |
 | --- | --- | --- | --- |
-| ① 継続 | `lib/noah-package-worker.ts`（巡回で取り直す）、`lib/noah-package-run-api.ts`・`lib/noah-package-run.ts`（版の照合・試行・上限）。Eve の端末の側は `scripts/amc-goal-cycle.mjs`・`scripts/eve-amc.mjs` | `tests/noah-package-run.test.mjs`、`tests/noah-patrol.test.mjs`、`tests/eve-language-amc.test.mjs`、`tests/eve-agent-engineering-order.test.mjs` | 記録に無い。[作業票 317](../../codex/tasks/317-noah-durable-work.md) の「検証と運用」に「本番での巡回、実機、iOS 26での試験は未確認」 |
-| ① 検収 | `lib/jev-noah-package.ts`（工程・原本・指定した語の照合）、`lib/noah-package-run-api.ts` の `accept`（受領の時にもう一度照合） | `tests/jev-noah-package.test.mjs`、`tests/noah-package-run.test.mjs`「受領時に原本を読み直す」 | 記録に無い。[Noah の記録](../products/noah.md) の 2026-12-21 の行に「本番・実機は未確認」 |
-| ② 開発用 MCP | `toolkits/noah-ios/Noah/Models/DebugMCP.swift`・`DebugMCPServer.swift`（開発用 Simulator の中だけ） | `toolkits/noah-ios/NoahTests/DebugMCPTests.swift`、`toolkits/noah-ios/Scripts/check-debug-mcp.py`。Xcode が要るので、この調べでは流していない。作業票 317 に、2026-12-21 の Simulator での成功の記録がある | 本番には入れない物（作業票 317 に、Release に入らない事を確かめた記録）。実機は「未確認」と記録 |
-| ③ 並列と追跡 | `lib/eve-team.ts`・`scripts/amc-goal-cycle.mjs`・`scripts/eve-team-amc.mjs`（同時に 2 人まで）。追跡は Eve の `trace` と `lib/noah-package-run.ts` の `trace`。Noah の工程どうしは直列 | `tests/eve-language-parallel.test.mjs`、`tests/noah-package-run.test.mjs`「仕事の上限を越えて送らず」 | 記録に無い。Eve の側は端末の中だけで動く |
-| ④ 記憶の再利用 | `lib/noah-package-memory.ts`（本人が受領した成果だけ。直近 5 件） | `tests/noah-package-run.test.mjs`「受領済み原本の再利用には…」 | 記録に無い（①の検収と同じ行） |
+| ① 継続 | `lib/noah-package-worker.ts`（巡回で取り直す）、`lib/noah-package-run-api.ts`・`lib/noah-package-run.ts`（版の照合・試行・上限）。Eve の端末の側は `scripts/amc-goal-cycle.mjs`・`scripts/eve-amc.mjs` | `tests/noah-package-run.test.mjs`、`tests/noah-patrol.test.mjs`、`tests/eve-language-amc.test.mjs`、`tests/eve-agent-engineering-order.test.mjs` | **未確認**。[作業票 317](../../codex/tasks/317-noah-durable-work.md) の「検証と運用」に「本番での巡回、実機、iOS 26での試験は未確認」 |
+| ① 検収 | `lib/jev-noah-package.ts`（工程・原本・指定した語の照合）、`lib/noah-package-run-api.ts` の `accept`（受領の時にもう一度照合） | `tests/jev-noah-package.test.mjs`、`tests/noah-package-run.test.mjs`「受領時に原本を読み直す」 | **未確認**。[Noah の記録](../products/noah.md) の 2026-12-21 の行に「本番・実機は未確認」 |
+| ② 開発用 MCP | `toolkits/noah-ios/Noah/Models/DebugMCP.swift`・`DebugMCPServer.swift`（開発用 Simulator の中だけ） | `toolkits/noah-ios/NoahTests/DebugMCPTests.swift`、`toolkits/noah-ios/Scripts/check-debug-mcp.py`。Xcode が要るので、この調べでは流していない。作業票 317 に、2026-12-21 の Simulator での成功の記録がある | 本番には入れない物（作業票 317 に、Release に入らない事を確かめた記録）。実機は**未確認** |
+| ③ 並列と追跡 | `lib/eve-team.ts`・`scripts/amc-goal-cycle.mjs`・`scripts/eve-team-amc.mjs`（同時に 2 人まで）。追跡は Eve の `trace` と `lib/noah-package-run.ts` の `trace`。Noah の工程どうしは直列 | `tests/eve-language-parallel.test.mjs`、`tests/noah-package-run.test.mjs`「仕事の上限を越えて送らず」 | **未確認**。Eve の側は端末の中だけで動く |
+| ④ 記憶の再利用 | `lib/noah-package-memory.ts`（本人が受領した成果だけ。直近 5 件） | `tests/noah-package-run.test.mjs`「受領済み原本の再利用には…」 | **未確認**（①の検収と同じ行） |
 
-**決まり: 並列・記憶に触る変更は、先に継続と検収の試験を回す。** 下のコマンドが全部通り、5 つの場面のどれでも二重に送らない時だけ入れる。1 つでも二重に送るなら、入れない。
+**決まり: 並列・記憶に触る変更は、先に継続と検収の試験を回す。** 下のコマンドが全部通り、5 つの場面のどれでも二重に送らない時だけ入れる。1 つでも二重に送るなら、入れない。並列・記憶に触る PR は、全部、本文にこのコマンドの結果（合格と不合格の数・流した日・commit）を付ける。結果が付いていない PR は、入れない。
 
 ```
 node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs
