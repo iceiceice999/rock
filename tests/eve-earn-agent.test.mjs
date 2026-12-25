@@ -14,7 +14,11 @@ import { emptyNoahProfile, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-c
 import { createNoahStandingApi } from '../lib/noah-standing-api.ts';
 import { NOAH_STANDING_LIMITS } from '../lib/noah-standing-contract.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT } from '../lib/noah-cloud-contract.ts';
+import { personalAgents } from '../lib/noah-personal-agents.ts';
+import { fixture } from './fixtures/noah/intake.mjs';
 import { standingFixture, OWNER, OTHER, CONN, DIGEST } from './fixtures/noah/standing.mjs';
+import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
 
 const NOW = Date.UTC(2026, 11, 25, 3);
 const MONEY = /[0-9０-９][0-9０-９,，]*\s*(?:円|万)|[¥￥$€]|月収|年収|必ず|絶対|稼げます|儲か/u;
@@ -191,3 +195,145 @@ await test('本人ごとの番号: 同じ人は同じ 1 つ。違う人は違う
   assert.equal(await agent.start('user-1', { sendId: 'say:1', timeZone: 'Mars/Base', facts, plan: eveEarnPlan(facts) }, false), 'full');
   assert.equal(enabled, 0);
 });
+
+// ---------------- 本物のつなぎを通す（lib/noah-standing-server.ts と lib/eve-earn-server.ts。クラウドの RPC・登録情報の置き場・cloudflare:workers だけ偽物） ----------------
+const lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
+async function wired(t, { setting = 'on', purpose = true } = {}) {
+  const f = fixture(t);
+  f.sql.exec(readFileSync(new URL('../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8'));
+  if (purpose) for (const statement of readFileSync(new URL('../drizzle/0107_noah_standing_purpose.sql', import.meta.url), 'utf8').split('--> statement-breakpoint')) f.sql.exec(statement);
+  const distribution = NOAH_CLOUD_PROFILES.hermes.sha256, version = NOAH_CLOUD_PROFILES.hermes.version;
+  const entry = { cloudProfile: 'hermes', card: { id: NOAH_EVE_HERMES_PROJECT, feedbackId: NOAH_EVE_HERMES_PROJECT, href: 'https://github.com/NousResearch/hermes-agent', name: 'Hermes', sources: [] }, families: [] };
+  // クラウドの偽物。つなぐと「用意中」になり、2 回聞かれた後に「接続済み」になる（本物と同じ順。用意には、少し時間がかかる）。
+  const rpc = [], connections = new Map(), jobs = new Map();
+  const cloud = {
+    db: f.db, now: () => Date.now(), receiptKey: 'k'.repeat(40), freeRuntime: true, profiles: undefined, directory: async () => [entry], authorize: async () => {},
+    runtime: async (input) => {
+      rpc.push(input);
+      const connection = connections.get(input.project) ?? null;
+      if (input.action === 'status') {
+        if (connection?.state === 'preparing' && (connection.waits -= 1) <= 0) connection.state = 'connected';
+        return Response.json({ connection: connection && { id: connection.id, state: connection.state } });
+      }
+      if (input.action === 'connect') { if (!connection) connections.set(input.project, { id: input.id, state: 'preparing', waits: 2 }); return Response.json({ connection: { id: connections.get(input.project).id, state: connections.get(input.project).state } }, { status: 202 }); }
+      if (input.action === 'start') { jobs.set(input.jobId, { id: input.jobId, purpose: input.purpose, model: input.model, profile: input.profile, version, distribution, mode: 'run', state: 'running', calls: 0 }); return Response.json(jobs.get(input.jobId)); }
+      if (input.action === 'job') return jobs.has(input.jobId) ? Response.json(jobs.get(input.jobId)) : Response.json({ error: 'not_found' }, { status: 404 });
+      return Response.json({ error: 'invalid_action' }, { status: 400 });
+    },
+  };
+  const world = { owner: 'owner-a', person: profile() };
+  const env = { NOAH_STANDING: 'on', NOAH_STANDING_KEY: 'ef'.repeat(32), EVE_EARN_PHRASE: setting, NOAH_REVIEWER_USER_IDS: 'owner-a,owner-b' };
+  const requestUser = async () => world.owner;
+  const standingDeps = new Map();
+  for (const name of ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-personal-agents', 'noah-plan', 'noah-reviewer', 'noah-sns-accounts', 'noah-standing-api', 'noah-standing-contract', 'noah-standing-engine', 'noah-standing-store', 'owner-intent']) standingDeps.set(`./${name}`, await lib(name));
+  standingDeps.set('cloudflare:workers', { env });
+  standingDeps.set('./fund-store', { requestUser, database: () => f.db });
+  standingDeps.set('./noah-cloud-server', { noahCloudDependencies: () => cloud });
+  standingDeps.set('./noah-push-server', { noahPushService: () => ({ notifyOwner: async () => false }) });
+  standingDeps.set('./noah-hands-server', { noahHandsRunner: () => undefined });
+  standingDeps.set('./noah-plan-server', { noahPlanSource: () => async () => null });
+  const standing = loadRouteFixture(new URL('../lib/noah-standing-server.ts', import.meta.url), standingDeps);
+  const earnDeps = new Map([
+    ['cloudflare:workers', { env }], ['./eve-earn-agent', await lib('eve-earn-agent')], ['./eve-earn-api', await lib('eve-earn-api')], ['./noah-agent-upload', await lib('noah-agent-upload')],
+    ['./noah-personal-agents', await lib('noah-personal-agents')], ['./fund-store', { requestUser, database: () => f.db }],
+    ['./noah-operator', { noahIsOperator: async () => false }], ['./noah-profile-server', { noahProfileStore: () => ({ load: async () => ({ profile: world.person }) }) }],
+    ['./noah-sns-store', { createNoahSnsStore: () => ({ listAccounts: async () => [] }) }], ['./noah-standing-server', standing],
+  ]);
+  const earn = loadRouteFixture(new URL('../lib/eve-earn-server.ts', import.meta.url), earnDeps);
+  // 続けて任せるつなぎは、「稼ぎたい」のつなぎを、要る時にだけ読み込む。
+  standingDeps.set('./eve-earn-server', earn);
+  const post = async (body) => {
+    const response = await standing.noahStandingService().handle(new Request('https://avoado.si/api/noah/standing', { method: 'POST', headers: { Origin: 'https://avoado.si', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(world.owner) }, body: JSON.stringify(body) }));
+    return { status: response.status, body: await response.json() };
+  };
+  const get = async () => { const response = await earn.eveEarnRequest(new Request('https://avoado.si/api/eve/earn')); return { status: response.status, text: await response.text() }; };
+  const earnRows = (owner = world.owner) => f.sql.prepare("SELECT * FROM noah_standing_agents WHERE owner_id = ? AND purpose = 'earn'").all(owner);
+  return { f, world, rpc, jobs, standing, earn, post, get, earnRows };
+}
+const START = { action: 'earn', op: 'start', sendId: 'say:m1', timeZone: 'Asia/Tokyo' };
+
+await test('本物のつなぎ: 送ると、自分用 Agent を 1 つ作り、クラウドへつなぎ、「稼ぐ」の印で続けて任せ、実行が 1 つ始まる。外へ送る手は無い', async (t) => {
+  const w = await wired(t);
+  const before = JSON.parse((await w.get()).text);
+  assert.deepEqual(before.earn, { ownerScope: await ownerScopeFor('owner-a'), state: 'none', reason: null, target: null, begun: false, stops: [] });
+  // 1 回目: 動かす場所を用意している。印の行は、まだ作らない。
+  const first = await w.post(START);
+  assert.deepEqual([first.status, first.body.result], [200, { earn: 'connecting' }]);
+  assert.equal(w.earnRows().length, 0);
+  const id = await eveEarnAgentId('owner-a');
+  const record = await personalAgents(w.f.db).get('owner-a', id);
+  assert.deepEqual(record.noahAutomation.value, EVE_EARN_DESIGN);
+  assert.equal(record.title, EVE_EARN_DESIGN.name);
+  // 2 回目（同じ番号）: 接続ができたので、作って起こす。
+  const second = await w.post(START);
+  assert.deepEqual([second.status, second.body.result], [200, { earn: 'started' }]);
+  assert.equal(w.earnRows().length, 1);
+  assert.deepEqual([w.earnRows()[0].agent_id, w.earnRows()[0].state, w.earnRows()[0].daily_runs], [id, 'on', NOAH_STANDING_LIMITS.dailyRunsMax]);
+  assert.equal(w.rpc.filter((call) => call.action === 'connect').length, 1, 'つなぐ求めは 1 回');
+  const starts = w.rpc.filter((call) => call.action === 'start');
+  assert.equal(starts.length, 1, '運転が 1 つ始まる');
+  assert.equal(starts[0].personalAgentId, id);
+  assert.match(starts[0].prompt, /The only permission is to return text\./u);
+  assert.ok(starts[0].prompt.includes(`「${before.plan.options[0].what} × ${before.plan.options[0].where}」`));
+  assert.ok(starts[0].prompt.includes('稼ぎたい'));
+  for (const secret of Object.values(SECRET).filter((value) => value !== '普通')) assert.equal(starts[0].prompt.includes(secret), false, secret);
+  // 続けて任せる口の様子にも、同じ 1 つが出る（別の運転は無い）。
+  assert.deepEqual(second.body.agents.map((agent) => [agent.agentId, agent.name, agent.state, agent.running]), [[id, '稼ぐ Agent', 'on', true]]);
+  // 読む口: 本当に動いている記録がある時だけ、running と「始めた」が出る。
+  const seen = JSON.parse((await w.get()).text);
+  assert.deepEqual([seen.run.state, seen.earn.state, seen.earn.target, seen.earn.begun], ['running', 'on', before.plan.options[0].id, true]);
+  assert.ok(seen.earn.stops.length > 0);
+  // 3 回・同時に 2 回送っても、同じ 1 つ。出来事は 1 行。
+  assert.deepEqual((await Promise.all([w.post(START), w.post(START), w.post(START)])).map((reply) => reply.body.result.earn), ['woken', 'woken', 'woken']);
+  assert.equal(w.earnRows().length, 1);
+  assert.equal(Number(w.f.sql.prepare('SELECT count(*) AS n FROM noah_standing_events').get().n), 1);
+  assert.equal(w.rpc.filter((call) => call.action === 'start').length, 1);
+  assert.equal((await personalAgents(w.f.db).list('owner-a')).length, 1);
+  // ほかの本人は、自分の 1 つ。中身は別。
+  w.world.owner = 'owner-b';
+  await w.post(START);
+  assert.equal((await w.post(START)).body.result.earn, 'started');
+  assert.equal(w.earnRows('owner-b').length, 1);
+  assert.notEqual(w.earnRows('owner-b')[0].agent_id, id);
+  assert.equal(w.earnRows('owner-a').length, 1);
+});
+
+await test('本物のつなぎ: 登録情報の利用を止めた人の「稼ぐ」の Agent は、端末を閉じている間の合図でも始まらない', async (t) => {
+  const w = await wired(t);
+  await w.post(START); await w.post(START);
+  const id = await eveEarnAgentId('owner-a');
+  // 1 回目の実行が終わり（失敗で終わった事にする）、次の出来事が待っている。
+  const [job] = [...w.jobs.values()];
+  w.jobs.set(job.id, { ...job, state: 'failed', error: 'x' });
+  await w.standing.noahStandingService().tick();
+  assert.equal(w.earnRows()[0].running_run_id, null);
+  w.world.person = profile({ reuseEnabled: false });
+  assert.equal((await w.standing.noahStandingService().enqueue({ ownerId: 'owner-a', agentId: id, source: 'owner_message', eventKey: 'now:again', payload: { at: Date.now() } })).accepted, true);
+  await w.standing.noahStandingService().tick();
+  assert.deepEqual([w.earnRows()[0].state, w.earnRows()[0].reason], ['attention', 'authorize']);
+  assert.equal(w.rpc.filter((call) => call.action === 'start').length, 1, '止めた後に始まった実行 0');
+  // 送っても、起こさない。
+  assert.equal((await w.post({ ...START, sendId: 'say:m2' })).body.result.earn, 'consent');
+  assert.equal(w.earnRows()[0].state, 'attention');
+});
+
+await test('本物のつなぎ: 設定が閉じている時・印の列が無い時は、読む口の返事が今までと同じで、送っても何も起きない', async (t) => {
+  const plain = async (w) => { const { status, text } = await w.get(); return { status, keys: Object.keys(JSON.parse(text)) }; };
+  // 印の列が無い（migration を当てる前）。
+  const bare = await wired(t, { purpose: false });
+  assert.deepEqual(await plain(bare), { status: 200, keys: ['open', 'plan', 'run'] });
+  assert.deepEqual(await bare.post(START), { status: 400, body: { error: '操作を確認してください。' } });
+  assert.deepEqual(await bare.post({ action: 'nope' }), { status: 400, body: { error: '操作を確認してください。' } });
+  assert.equal(Number(bare.f.sql.prepare('SELECT count(*) AS n FROM noah_standing_agents').get().n), 0);
+  assert.equal((await personalAgents(bare.f.db).list('owner-a')).length, 0, '自分用 Agent も作らない');
+  assert.equal(bare.rpc.length, 0, 'クラウドへも行かない');
+  // 設定 EVE_EARN_PHRASE が閉じている・その人に開いていない。
+  for (const setting of ['', 'operator', 'owner-v1:someone-else']) {
+    const closed = await wired(t, { setting });
+    assert.deepEqual(await closed.get(), { status: 200, text: '{"open":false}' });
+    assert.deepEqual(await closed.post(START), { status: 400, body: { error: '操作を確認してください。' } });
+    assert.equal(Number(closed.f.sql.prepare('SELECT count(*) AS n FROM noah_standing_agents').get().n), 0);
+    assert.equal(closed.rpc.length, 0);
+  }
+});
+
