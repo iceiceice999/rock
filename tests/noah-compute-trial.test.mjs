@@ -37,6 +37,8 @@ await test('配布ファイルは単体で完結。通信を閉じ、案内と�
   assert.match(html, /現金には換えられません/);
   assert.match(html, /提供を停止/);
   assert.match(html, /回線の解約/);
+  // W-noah-senior-3: 終わりに、感想を紙に書く案内を 1 行だけ出す。
+  assert.equal([...html.matchAll(/「できた」か「むずかしかった」を紙に書いて/g)].length, 1);
 });
 
 await test('配布はプライベートIPv4に限定し、指定した体験ファイルだけを読み取り可能にする', async () => {
