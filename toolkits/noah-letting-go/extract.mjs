@@ -16,7 +16,7 @@ import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { promisify } from 'node:util';
-import { extensionOf } from './record.mjs';
+import { extensionOf, protectWordsIn } from './record.mjs';
 
 const run = promisify(execFile);
 export const EXCERPT_CHARS = 3000;
@@ -40,10 +40,18 @@ export function contentKind(name) {
 }
 
 /**
- * Returns { kind, text, readable, method }. Never throws.
+ * Returns { kind, text, readable, method, protectWords }. Never throws.
+ * `text` is the first part, for the model; `protectWords` are looked for in
+ * everything that was read (R-noah-letting-go-07).
  * `tmpDir` holds a PDF or a picture attached to a mail while it is read.
  */
-export async function readExcerpt(path, name, { platform = process.platform, exec = run, tmpDir } = {}) {
+export async function readExcerpt(path, name, options = {}) {
+  const read = await readAll(path, name, options);
+  return { ...read, text: read.text.slice(0, EXCERPT_CHARS), protectWords: protectWordsIn(read.text) };
+}
+
+/** The same with every word that was read, not cut. */
+async function readAll(path, name, { platform = process.platform, exec = run, tmpDir } = {}) {
   const kind = contentKind(name);
   try {
     if (extensionOf(name) === 'eml') {
@@ -66,7 +74,7 @@ export async function readExcerpt(path, name, { platform = process.platform, exe
 
 // An image with no words in it is still "read": the recognizer looked and found none.
 function done(kind, text, method, emptyIsRead = false) {
-  const value = (text ?? '').replace(/\s+/g, ' ').trim().slice(0, EXCERPT_CHARS);
+  const value = (text ?? '').replace(/\s+/g, ' ').trim();
   return { kind, text: value, readable: value.length > 0 || emptyIsRead, method };
 }
 
@@ -207,7 +215,7 @@ async function partText(part, options, depth) {
     await mkdir(work, { recursive: true, mode: 0o700 });
     const path = join(work, `part.${ext}`);
     await writeFile(path, part.data, { mode: 0o600 });
-    const read = await readExcerpt(path, `part.${ext}`, options);
+    const read = await readAll(path, `part.${ext}`, options);
     return read.readable ? read.text : '';
   } finally {
     await removeOwnWork(work, options.tmpDir, { rm });
@@ -248,13 +256,7 @@ function wantedMembers(ext, names) {
 async function officeText(data, ext) {
   const zip = readZip(data);
   const parts = [];
-  let length = 0;
-  for (const name of wantedMembers(ext, [...zip.entries.keys()])) {
-    const text = stripXml(await zip.read(name));
-    parts.push(text);
-    length += text.length;
-    if (length > EXCERPT_CHARS * 2) break;
-  }
+  for (const name of wantedMembers(ext, [...zip.entries.keys()])) parts.push(stripXml(await zip.read(name)));
   return parts.join('\n');
 }
 

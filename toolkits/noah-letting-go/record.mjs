@@ -14,7 +14,7 @@ export const REPORT_SCHEMA = 'noah.letting-go-report/1';
 export const MANIFEST_SCHEMA = 'noah.letting-go-moves/1';
 export const PROFILE_SCHEMA = 'noah.letting-go-profile/1';
 /** Bump when the questions, prompt or split rules change, so old answers are not reused. */
-export const JUDGE_VERSION = 'letting-go-judge/3';
+export const JUDGE_VERSION = 'letting-go-judge/4';
 
 /** The local tool's app id. The connector lists it as `sdk-` + sha256(APP_ID)[0..24]. */
 export const APP_ID = 'si.avoado.noah.letting-go';
@@ -172,13 +172,14 @@ const PROTECT_WORDS = [
   '登記', '定款', '株主名簿', '株主総会', '議事録', 'パスポート', '旅券', '在留カード', 'ビザ', '運転免許',
   '卒業証明', '成績証明', '修了証明', '在学証明', '学位記', '学位授与', '合格通知', '診断書', '処方箋', '検査結果',
   'カルテ', '健康診断', '医療費', '遺言', '相続', '権利証', '登記識別', '固定資産', '納税', '所得税', '住民税',
-  '成績表', '成績通知', '成績評価', '通知表', '学生証', '社員証', '卒業証書', 'お薬手帳', '診療明細', '紹介状',
+  '成績表', '成績通知', '成績評価', '通知表', '学生証', '社員証', '卒業証書', 'お薬手帳', 'おくすり手帳', '診療明細', '紹介状',
+  '免許証', '身分証', '健康保険', '労働条件通知書', '賃貸契約',
   // Keys and passwords (R-noah-letting-go-07).
   'パスワード', '暗証番号', '秘密鍵', '復元コード', 'リカバリーコード', 'バックアップコード', 'シードフレーズ', '二段階認証',
-  'password', 'passphrase', 'private key', 'recovery code', 'recovery codes', 'backup codes', 'seed phrase', 'api key',
+  'password', 'passphrase', 'private key', 'recovery code', 'recovery codes', 'backup codes', 'seed phrase', 'api key', 'apiキー', 'id_rsa', '.pem',
   '法人税', '消費税申告', '課税証明', '非課税証明', '通帳', '残高証明', 'ローン', '借用書', '口座振替',
   'tax return', 'w-2', '1099', 'invoice', 'receipt', 'contract', 'agreement', 'non-disclosure', 'nda',
-  'passport', 'visa', 'driver license', "driver's license", 'diploma', 'transcript', 'certificate of',
+  'passport', 'visa', 'driver license', 'drivers license', "driver's license", 'diploma', 'transcript', 'certificate of',
   'medical record', 'prescription', 'insurance policy', 'lease', 'deed', 'last will', 'bank statement',
   'pay stub', 'payslip', 'social security',
 ];
@@ -247,21 +248,32 @@ export function lower(text) {
 export function protectWordsIn(text) {
   const value = lower(text);
   if (!value) return [];
-  return PROTECT_WORDS.filter((word) => matchesWord(value, lower(word)));
+  const joined = value.replace(/\s+/g, '');
+  return PROTECT_WORDS.filter((word) => matchesWord(value, joined, lower(word)));
 }
 
 export function notTakenWordsIn(text) {
   const value = lower(text);
   if (!value) return [];
-  return NOT_TAKEN_WORDS.filter((word) => matchesWord(value, lower(word)));
+  const joined = value.replace(/\s+/g, '');
+  return NOT_TAKEN_WORDS.filter((word) => matchesWord(value, joined, lower(word)));
 }
 
 // Short ASCII words (nda, visa, lease, deed...) must stand alone, or "agenda"
-// would protect a flyer. Japanese words have no spaces, so they match inside.
-function matchesWord(haystack, word) {
-  if (!/^[a-z0-9' -]+$/.test(word)) return haystack.includes(word);
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(haystack);
+// would protect a flyer; a plural s, and a space, _ or - between the words, are
+// the same word. A digit may touch a longer word (contract2018.pdf).
+// Japanese words match inside. Text taken from a PDF or a picture has spaces
+// between Japanese letters, so they are also looked for with the spaces removed.
+function matchesWord(haystack, joined, word) {
+  if (/^[a-z0-9' ._-]+$/.test(word)) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s_-]*');
+    const edge = /^[a-z ]{5,}$/.test(word) ? '[a-z]' : '[a-z0-9]';
+    return new RegExp(`${word.startsWith('.') ? '' : `(?<!${edge})`}${escaped}s?(?!${edge})`).test(haystack);
+  }
+  if (haystack.includes(word)) return true;
+  // Two letters meet by chance (2019年 金沢), so each must stand alone.
+  if (word.length <= 2) return new RegExp(`(?<!\\S)${[...word].join('\\s+')}(?!\\S)`).test(haystack);
+  return joined.includes(word);
 }
 
 export function extensionOf(name) {
@@ -345,12 +357,16 @@ export function shortText(text, max = 140) {
  * @param {string|null} [input.duplicateOf]  path of the copy that is kept. Never a reason to let go by itself (R-noah-letting-go-01)
  * @param {boolean} [input.orders]  the content tries to give the judge an order
  * @param {boolean} [input.malformed]  the model answered, but not in the fixed shape
+ * @param {boolean} [input.noWords]  not one word was read: the protect words could not be looked for
+ * @param {boolean} [input.openedUnknown]  the last opened day could not be known, so the 30 days could not be checked
  * @param {object|null} [input.answers]  normalised model answers, or null when no model ran
  * @param {boolean} [input.readable]  false when the content could not be read
  * @param {boolean} [input.reobtainableType]  installer and similar
  * @returns {{category: string, basis: string}}
  */
-export function classify({ protectWords = [], guard = null, duplicateOf = null, answers = null, readable = true, reobtainableType = false, orders = false, malformed = false }) {
+export function classify({ protectWords = [], guard = null, duplicateOf = null, answers = null, readable = true, reobtainableType = false, orders = false, malformed = false, noWords = false, openedUnknown = false }) {
+  // A key file says so itself, also when its name holds a protect word (.pem).
+  if (guard === 'secret-file') return { category: CATEGORIES.protect, basis: guard };
   if (protectWords.length) return { category: CATEGORIES.protect, basis: 'protect-words' };
   if (guard) return { category: CATEGORIES.protect, basis: guard };
   if (answers?.q5 === 'yes') return { category: CATEGORIES.protect, basis: 'model-obligation' };
@@ -373,6 +389,9 @@ export function classify({ protectWords = [], guard = null, duplicateOf = null, 
   if (answers.q1 === 'no' && answers.q3 === 'no' && reason) {
     if (orders) return { category: CATEGORIES.unsure, basis: 'orders-inside' };
     if (answers.q8 === 'keep') return { category: CATEGORIES.unsure, basis: 'conflict-discard-vs-keep' };
+    // A fixed rule of R-07 that could not be checked never counts as passed.
+    if (noWords) return { category: CATEGORIES.unsure, basis: 'no-words' };
+    if (openedUnknown) return { category: CATEGORIES.unsure, basis: 'opened-unknown' };
     const basis = answers.q2 === 'not-taken' ? 'not-taken' : answers.q6 === 'yes' ? 'expired' : 'reobtainable';
     return { category: CATEGORIES.letGo, basis };
   }
@@ -397,6 +416,8 @@ const BASIS_REASONS = Object.freeze({
   unread: () => '中身を読めなかったので、名前だけでは候補にしません。',
   'conflict-keep-vs-discard': () => '残す理由がありますが、紙なら取っておかないとも読めました。本人に聞きます。',
   'conflict-discard-vs-keep': () => '手放す理由がありますが、紙なら取っておくとも読めました。本人に聞きます。',
+  'no-words': () => '文字を取り出せなかったため、契約や身分証でないと確かめられません。本人に聞きます。',
+  'opened-unknown': () => '最後に開いた日が分からないため、最近使った物でないと確かめられません。本人に聞きます。',
   undecided: () => '今のあなたとのつながりを、中身から決められませんでした。本人に聞きます。',
   // The reasons below name the thing; the model never writes the sentence (philosophy 8.1・8.7).
   'not-taken': (item) => `「${whatOf(item)}」は、選ばなかった道の資料です。今のあなたとは、縁が尽きています。`,

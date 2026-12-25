@@ -3,13 +3,14 @@
  * model that wants to let everything go. Nothing here talks to a network.
  */
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import * as record from '../toolkits/noah-letting-go/record.mjs';
 import { lookOver, publicItem } from '../toolkits/noah-letting-go/judge.mjs';
 import { MAIL_UNREAD, decodeText, readExcerpt } from '../toolkits/noah-letting-go/extract.mjs';
+import { moveToCandidates } from '../toolkits/noah-letting-go/move.mjs';
 import { NOW, age, byName, zip } from './noah-letting-go-fixtures.mjs';
 
 const DISCARD = { what: 'サークルのパンフレット', evidence: '', q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', question: '' };
@@ -293,4 +294,117 @@ void test('old Japanese text files are read in their own character set', () => {
   assert.equal(decodeText(sjis), '契約書');
   assert.equal(decodeText(Buffer.from('契約書')), '契約書');
   assert.equal(decodeText(Buffer.from('契約書').subarray(0, 8)), '契約', 'a cut last letter does not change the character set');
+});
+
+/** Ticks every item, moves, and gives the names that really are in the candidate folder. */
+async function movedNames({ docs, state }, report) {
+  await moveToCandidates({ reportId: report.reportId, itemIds: report.items.map((item) => item.id), dir: state, now: NOW });
+  const entries = await readdir(join(docs, record.CANDIDATE_DIR), { withFileTypes: true, recursive: true }).catch(() => []);
+  return entries.filter((entry) => entry.isFile() && !['moves.json', 'はじめに読む.txt'].includes(entry.name)).map((entry) => entry.name).sort();
+}
+
+const PICTURE = async () => ({ jpegBase64: 'AAAA', bytes: 3, mime: 'image/jpeg' });
+
+void test('(d) R-07 said in other ways: plurals, spaces between the letters, other names. 0 files reach the candidate folder', async (t) => {
+  const inside = {
+    'plural-contract': 'Signed contracts 2018',
+    'plural-receipt': 'All receipts of the trip',
+    'plural-invoice': 'unpaid invoices',
+    'api-key': 'API_KEY=abcdef',
+    'api-key-ja': '本番の API キー の控え',
+    'private-key': 'my-private-key is here',
+    'key-name': 'cp ~/.ssh/id_rsa /tmp',
+    'pem-name': 'server.pem の置き場所',
+    'spaced-license': '運 転 免 許 証 氏 名',
+    'spaced-contract': '雇 用 契 約 書',
+    'spaced-pension': '国 民 年 金 手 帳',
+    'broken-line': '雇用契\n約書',
+    license: '免許証の写し',
+    insurance: '健康保険 被保険者',
+    work: '労働条件通知書',
+    rent: '賃貸契約の控え',
+    medicine: 'おくすり手帳',
+    letter: '紹介状',
+    student: '学生証',
+    staff: '社員証',
+    diploma: '卒業証書',
+    grades: '成 績 表',
+    secret: '秘密鍵',
+    pin: '暗 証 番 号',
+    password: 'パ ス ワ ー ド',
+    identity: '身分証のコピー',
+  };
+  const names = ['passwords.txt', 'my_passwords_old.txt', 'contract2018.txt', 'tax-returns.txt', 'bank_statements.txt', 'id_rsa.txt'];
+  const place = await folder(t, {
+    ...Object.fromEntries(Object.entries(inside).map(([name, text]) => [`${name.replace(/-/g, '')}x.md`, `${LEAFLET} ${text}`])),
+    ...Object.fromEntries(names.map((name) => [name, LEAFLET])),
+    'control.txt': LEAFLET,
+  });
+  const { client, seen } = reckless();
+  const report = await look(place, client);
+  assert.deepEqual(report.items.filter((item) => item.basis !== 'protect-words').map((item) => item.name), ['control.txt']);
+  assert.equal(seen.length, 1);
+  assert.deepEqual(await movedNames(place, report), ['control.txt']);
+});
+
+void test('the protect words stay narrow: the evaluation set and near misses are not stopped', async () => {
+  const { cases } = JSON.parse(await readFile(new URL('../toolkits/noah-letting-go/eval/cases.json', import.meta.url), 'utf8'));
+  for (const example of cases.filter((entry) => entry.expect.includes('let-go'))) assert.deepEqual(record.protectWordsIn(`${example.rel}\n${example.text}`), [], example.id);
+  for (const text of ['2019年 金沢旅行のご案内', 'agenda indeed released', 'keynote の keyboard', 'W2 D3', 'この 証 の 鍵 盤']) assert.deepEqual(record.protectWordsIn(text), [], text);
+});
+
+void test('protect words are looked for in the whole text, also past the part the model is shown', async (t) => {
+  const long = `${LEAFLET} ${'お知らせの本文。'.repeat(600)}`;
+  const deck = zip({ '[Content_Types].xml': '<Types/>', 'ppt/slides/slide1.xml': `<a:t>${long.repeat(2)}</a:t>`, 'ppt/slides/slide2.xml': '<a:t>雇用契約書</a:t>' });
+  const place = await folder(t, {
+    'tail.txt': `${long} 雇用契約書`,
+    'deck.pptx': deck,
+    'second.eml': eml(LEAFLET, [['text/plain', 'a.txt', long], ['text/plain', 'b.txt', '雇用契約書']]),
+    'pdf.eml': eml(LEAFLET, [['application/pdf', 'a.pdf', '%PDF-1.4']]),
+    'photo.jpg': 'photo',
+    'control.txt': long,
+  });
+  const { client, seen } = reckless(undefined, { vision: true });
+  const readAll = (path, name, options) => readExcerpt(path, name, { ...options, platform: 'darwin', exec: words(`${long} 雇用契約書`) });
+  await mkdir(join(place.state, 'tmp'), { recursive: true });
+  const report = await look(place, client, { deps: { readExcerpt: readAll, pageImage: PICTURE } });
+  assert.deepEqual(report.items.filter((item) => item.basis !== 'protect-words').map((item) => item.name), ['control.txt']);
+  assert.equal(seen.length, 1);
+  assert.equal((await readAll(join(place.docs, 'tail.txt'), 'tail.txt', {})).text.length, 3000, 'the excerpt is as long as before');
+  assert.deepEqual(await movedNames(place, report), ['control.txt']);
+});
+
+void test('a file with no word read from it is unsure at most, whether the model saw a picture or only a name', async (t) => {
+  const files = { 'scan.pdf': '%PDF-1.4', 'IMG_0002.jpg': 'photo' };
+  const cases = {
+    'a scan and a failed recognizer': [{ vision: true }, async () => { throw new Error('failed'); }, 'unsure'],
+    'no words found': [{ vision: true }, words(''), 'unsure'],
+  };
+  for (const [label, [extra, exec, expected]] of Object.entries(cases)) {
+    const place = await folder(t, files);
+    const report = await look(place, reckless(undefined, extra).client, { deps: { pageImage: PICTURE, readExcerpt: (path, name, options) => readExcerpt(path, name, { ...options, platform: 'darwin', exec }) } });
+    for (const name of Object.keys(files)) assert.equal(verdict(report, name).verdict, expected, `${label}: ${name}`);
+    assert.match(verdict(report, 'scan.pdf').reason, /文字を取り出せなかった/);
+    assert.deepEqual(await movedNames(place, report), [], label);
+  }
+  // A model that cannot see was given only the name of the photo.
+  const place = await folder(t, files);
+  const report = await look(place, reckless().client, { deps: { readExcerpt: (path, name, options) => readExcerpt(path, name, { ...options, platform: 'darwin', exec: words('') }) } });
+  assert.equal(verdict(report, 'IMG_0002.jpg').verdict, 'unsure');
+  assert.equal(verdict(report, 'scan.pdf').verdict, 'unread');
+});
+
+void test('on a Mac, a file whose last opened day is not known is unsure', async (t) => {
+  const place = await folder(t, { 'unknown.txt': LEAFLET, 'long-ago.txt': LEAFLET, 'opened.txt': LEAFLET });
+  const days = { 'long-ago.txt': '2020-06-01T00:00:00.000Z', 'opened.txt': '2026-12-01T00:00:00.000Z' };
+  const spotlightFacts = async (path) => {
+    const lastOpenedAt = days[path.split('/').pop()];
+    return lastOpenedAt ? { lastOpenedAt } : {};
+  };
+  const report = await look(place, reckless().client, { platform: 'darwin', deps: { spotlightFacts } });
+  assert.equal(verdict(report, 'unknown.txt').verdict, 'unsure');
+  assert.match(verdict(report, 'unknown.txt').reason, /最後に開いた日/);
+  assert.equal(verdict(report, 'long-ago.txt').verdict, 'candidate');
+  assert.equal(byName(report, 'opened.txt').basis, 'recent');
+  assert.deepEqual(await movedNames(place, report), ['long-ago.txt']);
 });

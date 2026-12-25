@@ -84,7 +84,8 @@ export function signalsFor(file, excerpt, today, duplicateOf = null) {
   const searchable = `${file.rel}\n${excerpt.text}`;
   const dates = datesIn(excerpt.text);
   return {
-    protectWords: protectWordsIn(searchable),
+    // The reader looked through the whole text; `excerpt.text` is only its first part.
+    protectWords: [...new Set([...protectWordsIn(searchable), ...(excerpt.protectWords ?? [])])],
     notTakenWords: notTakenWordsIn(searchable),
     dates,
     datesAllPast: allDatesPast(dates, today),
@@ -105,7 +106,7 @@ export function makeItem(subject, { answer = null, needsModel = false, client = 
   const orders = signals.orders || hasOrderWords(answers?.evidence);
   const split = subject.kept
     ? { category: CATEGORIES.keep, basis: 'person-keep' }
-    : classify({ protectWords: signals.protectWords, guard: subject.guard, duplicateOf: signals.duplicateOf, answers, readable, reobtainableType: signals.reobtainableType, orders, malformed: malformed || answers?.incomplete === true });
+    : classify({ protectWords: signals.protectWords, guard: subject.guard, duplicateOf: signals.duplicateOf, answers, readable, reobtainableType: signals.reobtainableType, orders, malformed: malformed || answers?.incomplete === true, noWords: !excerpt.text.trim(), openedUnknown: subject.openedUnknown === true });
   const basis = needsModel && client && !answers && split.category === CATEGORIES.unjudged ? 'model-failed' : split.basis;
   const item = {
     id: itemId(subject),
@@ -291,11 +292,11 @@ export async function lookOver({
     else if (driveBusy) excerpt = { kind: contentKind(file.name), text: '', readable: false, method: 'drive-busy' };
     else if (cloudOnly) excerpt = { kind: 'cloud-only', text: '', readable: false, method: 'not-downloaded' };
     else if (isReobtainableType(file.name)) excerpt = { kind: 'other', text: '', readable: false, method: 'installer' };
-    else if (askable && client.vision && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { kind: 'image', text: (await read()).text, readable: true, method: 'picture' };
+    else if (askable && client.vision && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { ...(await read()), kind: 'image', readable: true, method: 'picture' };
     else excerpt = await read();
     if (!excerpt.readable && !settled && !cloudOnly && (await rootGone(file.root))) continue;
     const signals = signalsFor(file, excerpt, today, copyOf);
-    const subject = { ...file, cloudOnly, owner, guard, kept: wasKept, facts, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
+    const subject = { ...file, cloudOnly, owner, guard, kept: wasKept, facts, openedUnknown: platform === 'darwin' && !facts.lastOpenedAt, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
     // The model is asked only when its answer can change the split.
     const needsModel = askable && !signals.protectWords.length;
     let answer = null;
