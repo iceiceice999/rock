@@ -15,6 +15,7 @@ export { NOAH_INTAKE_IMPORT_LIMITS } from './noah-intake-import-parts.ts';
 import type { IntakeDb } from './noah-intake-db.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
+import { createNoahBirthStore } from './noah-agent-birth-store.ts';
 import { noahListing } from './noah-intake-listing.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { verifyCollectionSignature } from './noah-collection.ts';
@@ -169,10 +170,18 @@ function listingOf(family: Row, candidates: Row[], checks: Map<unknown, Row>) {
  * 同じファイルを入れ直しても、本番の D1 の書き込みは増えない。返す rowsWritten は、この回に書いた行の数（D1 は索引を含む）。
  * 本番で人が動かした（L2）物は、道具の一覧が同じ間、L2 のまま。系列の取り下げ・隠した印・つないでいる人の数は、本番の値を残す。
  */
-export async function noahIntakeImport(db: IntakeDb, value: unknown, now: number) {
+export async function noahIntakeImport(db: IntakeDb, value: unknown, now: number, options: { births?: boolean } = {}) {
   const part = parseNoahIntakeImportPart(value);
   const checks = new Map(part.checks.map((row) => [row.candidate_id, row]));
   const prepare = (sql: string, ...args: (string | number | null)[]) => db.prepare(sql).bind(...args);
+  // 一覧に載る系列は、先に生まれを台帳に書く（作業票 201。NOAH_AGENT_BIRTHS=on の時だけ）。書けなければ、この回は何も入れない。
+  // 前から載っていて行の無い系列は、新しい個体としてではなく、写しの道具と同じ決まりで先に写す。
+  const births = options.births ? createNoahBirthStore({ db, now: () => now }) : null;
+  await births?.copyListed({ families: part.families.map((family) => String(family.id)) });
+  await births?.ensureListed(part.families.flatMap((family) => {
+    const members = part.candidates.filter((row) => row.family_id === family.id), face = members.find((row) => row.id === family.representative_id);
+    return face && listingOf(family, members, checks).listed ? [{ id: String(family.id), name: String(face.name), summary: String(face.summary ?? '') }] : [];
+  }));
   const statements: D1PreparedStatement[] = [prepare("INSERT OR IGNORE INTO noah_intake_sources(id) VALUES('mcp-registry')")];
   for (const row of part.candidates) {
     const values = CANDIDATE_COLUMNS.map((c) => row[c]);
@@ -253,7 +262,7 @@ export const NOAH_INTAKE_IMPORT_PATH = '/api/noah/intake/import';
  * 収集機は Origin を付けず、NOAH_COLLECTION_KEY の HMAC（時刻・POST・この path・本文の hash）で名乗る。紹介の掲載と同じ鍵だが、path が違うので、掲載の署名は使い回せない。
  * どちらも、入れる決まり（noahIntakeImport）は同じ。載せるかは、本番の決まりで計算し直す。
  */
-export function createIntakeImportApi(deps: { db: IntakeDb; now?: () => number; authenticate: (request: Request) => Promise<string>; reviewers: string[]; collectorKey?: string }) {
+export function createIntakeImportApi(deps: { db: IntakeDb; now?: () => number; authenticate: (request: Request) => Promise<string>; reviewers: string[]; collectorKey?: string; births?: boolean }) {
   return async (request: Request) => {
     try {
       if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
@@ -263,14 +272,14 @@ export function createIntakeImportApi(deps: { db: IntakeDb; now?: () => number; 
         if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで操作してください。' }, 415);
         const body = new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, NOAH_INTAKE_IMPORT_LIMITS.bytes));
         if (!await verifyCollectionSignature(deps.collectorKey, request.headers.get('x-noah-collector-time'), request.headers.get('x-noah-collector-signature'), body, now, NOAH_INTAKE_IMPORT_PATH)) return json({ error: '収集機の署名が違います。' }, 401);
-        return json(await noahIntakeImport(deps.db, JSON.parse(body), now));
+        return json(await noahIntakeImport(deps.db, JSON.parse(body), now, { births: deps.births }));
       }
       const owner = await deps.authenticate(request), url = new URL(request.url), ownerScope = await ownerScopeFor(owner);
       if (!deps.reviewers.includes(owner) || request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで操作してください。' }, 415);
       const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, NOAH_INTAKE_IMPORT_LIMITS.bytes)));
-      return json({ ...await noahIntakeImport(deps.db, input, (deps.now ?? Date.now)()), ownerScope });
+      return json({ ...await noahIntakeImport(deps.db, input, (deps.now ?? Date.now)(), { births: deps.births }), ownerScope });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message, ...(error.status === 400 ? { category: 'validation' as const } : {}) }, error.status);
       if (error instanceof SyntaxError) return json({ error: '入力形式を確認してください。', category: 'malformed' as const }, 400);

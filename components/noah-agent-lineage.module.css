@@ -49,6 +49,8 @@
 .versions li + li::before { content: '→'; position: absolute; inset-inline-start: -17px; inset-block-start: 50%; transform: translateY(-50%); color: var(--lineage-muted); font-size: 12px; }
 [dir='rtl'] .versions li + li::before { content: '←'; }
 .versions small { color: var(--lineage-muted); font-size: 11px; }
+.lineage a.versionLink { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--lineage-link); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.lineage a.versionLink:focus-visible { outline: 2px solid var(--lineage-accent); outline-offset: 2px; }
 .versions .current { border-color: var(--lineage-accent); }
 .now { color: var(--lineage-accent); }
 .note, .none { margin: 8px 0 0; color: var(--lineage-muted); font-size: 13px; line-height: 1.6; }

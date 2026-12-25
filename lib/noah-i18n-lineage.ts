@@ -16,6 +16,16 @@ export const NOAH_LINEAGE_MESSAGES: Record<string, readonly [string, string, str
   '血すじ': ['Ancestry', '血统', '혈통', 'Linaje', 'السلالة'],
   '働く単位と眠っている単位': ['Active and dormant units', '活跃与休眠单元', '활성 및 휴면 단위', 'Unidades activas e inactivas', 'الوحدات النشطة والكامنة'],
   '働いている単位: {count}': ['Active units: {count}', '活跃单元：{count}', '활성 단위: {count}', 'Unidades activas: {count}', 'الوحدات النشطة: {count}'],
+  '見ている版': ['Viewing', '正在查看', '보고 있는 버전', 'en pantalla', 'المعروض الآن'],
+  '非公開の親': ['Private parent', '非公开的亲代', '비공개 부모', 'Padre privado', 'أصل خاص'],
+  '元にした Agent': ['Source Agent', '所基于的 Agent', '바탕이 된 Agent', 'Agente de origen', 'الوكيل الأصلي'],
+  '姿に出る親は {count} までです。ほかの親も、記録には全部残っています。': [
+    'Up to {count} parents appear in the look. Every other parent is still kept in the record.',
+    '外观最多体现 {count} 个亲代。其余亲代也全部保留在记录中。',
+    '모습에는 부모가 {count}개까지 나타납니다. 나머지 부모도 기록에는 모두 남습니다.',
+    'El aspecto muestra hasta {count} padres. Los demás siguen guardados en el registro.',
+    'يظهر في الشكل ما يصل إلى {count} من الآباء. ويبقى جميع الآباء الآخرين محفوظين في السجل.',
+  ],
   '家系図': ['Family tree', '家谱', '가계도', 'Árbol genealógico', 'شجرة العائلة'],
   'この Agent が、どの Agent から能力を受け継ぎ、どの Agent に受け継がれたかの記録です。記録に無い線は引きません。': [
     'A record of which Agents this Agent inherited its abilities from, and which Agents inherited from it. Links that are not recorded are never drawn.',

@@ -32,7 +32,7 @@ import { noahAskOwnerHostLimit } from './noah-limits.ts';
 import { NOAH_ACTIVE_AHEAD, NOAH_ACTIVE_OTHERS, noahDeviceLimit } from './noah-plan.ts';
 import { noahDeviceActiveText } from './noah-shelf.ts';
 import { finishNotStartedNoahAsk, NOAH_ASK_WAITING, NOAH_SWEEP_LIMITS } from './noah-sweep.ts';
-import { NOAH_CHECK_COLUMNS, NOAH_PROBE_FAMILY, noahCheckState, noahFamilyWrites, type NoahCheckRow, type NoahProbeFamily } from './noah-intake-probe.ts';
+import { NOAH_CHECK_COLUMNS, NOAH_PROBE_FAMILY, noahCheckState, noahFamilyBirths, noahFamilyWrites, type NoahCheckRow, type NoahProbeFamily } from './noah-intake-probe.ts';
 import { NoahMouthError, noahMcpCall, type NoahHandshake, type NoahToolDef } from './noah-mouth-mcp-remote.ts';
 import { createNoahRemoteWork, startNoahRemoteWork, type NoahRemoteOutcome } from './noah-remote-work.ts';
 import { createNoahUserHandshake, type NoahUserHandshakeTarget } from './noah-user-handshake.ts';
@@ -219,7 +219,10 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     const row = await prepare(`SELECT ${NOAH_CHECK_COLUMNS} FROM noah_intake_checks WHERE candidate_id=?`, target.candidateId).first<NoahCheckRow>();
     const family = row ? await prepare(`${NOAH_PROBE_FAMILY}(?)`, target.candidateId).first<NoahProbeFamily>() : null;
     if (!row || !family) return;
-    const copies = noahFamilyWrites(db, family, target.candidateId, { state: noahCheckState(row), toolsChanged: false, hide: false, unhide: false, hostWaitUntil: null }, at);
+    const state = noahCheckState(row);
+    // 一覧から外れていた系列が載る時は、生まれを台帳に書いてから載せる（作業票 201）。書けない時は、系列へ写さない（握手の表の「動いた」は残り、次の名寄せが、台帳に書いてから載せる）。
+    try { await noahFamilyBirths(deps, [{ family, candidateId: target.candidateId, state }]); } catch { return; }
+    const copies = noahFamilyWrites(db, family, target.candidateId, { state, toolsChanged: false, hide: false, unhide: false, hostWaitUntil: null }, at);
     if (copies.length) await db.batch(copies);
   }
 

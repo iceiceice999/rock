@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 395,
+    "tableCount": 399,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 318,
+    "tableCount": 322,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -90,6 +90,8 @@
       "marketplace_reservations",
       "mercari_revenue_plans",
       "noah_agent_availability",
+      "noah_agent_births",
+      "noah_agent_census",
       "noah_agent_comments",
       "noah_agent_crowns",
       "noah_agent_drafts",
@@ -172,6 +174,8 @@
       "noah_first_earning_runs",
       "noah_first_earnings",
       "noah_forecast_prizes",
+      "noah_gene_births",
+      "noah_gene_permissions",
       "noah_hand_brakes",
       "noah_hand_calls",
       "noah_hand_devices",
@@ -345,8 +349,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 98,
-    "latestMigration": "0121_noah_proposal_scoring.sql",
+    "migrationCount": 102,
+    "latestMigration": "0125_noah_gene_permissions.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -424,6 +428,8 @@
           "agent_delegation_inputs",
           "agent_delegations",
           "noah_agent_availability",
+          "noah_agent_births",
+          "noah_agent_census",
           "noah_agent_comments",
           "noah_agent_crowns",
           "noah_agent_drafts",
@@ -506,6 +512,8 @@
           "noah_first_earning_runs",
           "noah_first_earnings",
           "noah_forecast_prizes",
+          "noah_gene_births",
+          "noah_gene_permissions",
           "noah_hand_brakes",
           "noah_hand_calls",
           "noah_hand_devices",
@@ -651,7 +659,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 237
+        "tableCount": 241
       },
       {
         "id": "marketplace",
@@ -795,6 +803,8 @@
         "marketplace_reservations",
         "mercari_revenue_plans",
         "noah_agent_availability",
+        "noah_agent_births",
+        "noah_agent_census",
         "noah_agent_comments",
         "noah_agent_crowns",
         "noah_agent_drafts",
@@ -877,6 +887,8 @@
         "noah_first_earning_runs",
         "noah_first_earnings",
         "noah_forecast_prizes",
+        "noah_gene_births",
+        "noah_gene_permissions",
         "noah_hand_brakes",
         "noah_hand_calls",
         "noah_hand_devices",
@@ -1044,8 +1056,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0121_noah_proposal_scoring.sql",
-      "tableCount": 318,
+      "expectedAppliedThrough": "0125_noah_gene_permissions.sql",
+      "tableCount": 322,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

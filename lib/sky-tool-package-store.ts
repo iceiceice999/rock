@@ -4,8 +4,10 @@ import {
   skyToolPackageSha256,
   type SkyToolPackage,
 } from './sky-tool-package.ts';
+import type { NoahPublicationParentSource } from './noah-publication-parents.ts';
 
-type Database = Pick<D1Database, 'prepare'>;
+/** batch は、親のある Agent を公開する時だけ使う（公開と親子の行を、1 つの取引で書く）。 */
+type Database = Pick<D1Database, 'prepare'> & Partial<Pick<D1Database, 'batch'>>;
 
 export type SkyToolPackageStatus =
   | 'submitted'
@@ -44,7 +46,8 @@ function stored(row: {
   };
 }
 
-export function skyToolPackageStore(db: Database) {
+/** parentSources は、公開の時に親を聞く先（省くと lib/noah-publication-parents.ts の一覧）。 */
+export function skyToolPackageStore(db: Database, { parentSources }: { parentSources?: readonly NoahPublicationParentSource[] } = {}) {
   return {
     async create(
       userId: string,
@@ -150,7 +153,10 @@ export function skyToolPackageStore(db: Database) {
       expectedSha256: string,
     ): Promise<StoredSkyToolPackage | null> {
       const publishedAt = Date.now();
-      const result = await db
+      // 親子の行（R-noah-gene-04）。この file は多くの入口が読むので、組み合わせの登録は、公開する時だけ読み込む。
+      const { noahPublicationParentStatements } = await import('./noah-publication-parents.ts');
+      const parents = await noahPublicationParentStatements(db, { packageKey, manifestSha256: expectedSha256, publishedAt }, parentSources);
+      const publish = db
         .prepare(
           `UPDATE sky_tool_packages
            SET status = 'published_declared', updated_at = ?, published_at = ?
@@ -164,15 +170,19 @@ export function skyToolPackageStore(db: Database) {
           packageKey,
           userId,
           expectedSha256,
-        )
-        .all<{
-          packageKey: string;
-          manifest: string;
-          manifestSha256: string;
-          status: SkyToolPackageStatus;
-          createdAt: number;
-          publishedAt: number | null;
-        }>();
+        );
+      type Row = {
+        packageKey: string;
+        manifest: string;
+        manifestSha256: string;
+        status: SkyToolPackageStatus;
+        createdAt: number;
+        publishedAt: number | null;
+      };
+      if (parents.length && !db.batch) throw new Error('Publishing an Agent with parents needs a batch');
+      const result = parents.length
+        ? (await db.batch!<Row>([publish, ...parents]))[0]
+        : await publish.all<Row>();
       const row = result.results[0];
       return row ? stored(row) : null;
     },

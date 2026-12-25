@@ -15,7 +15,7 @@ import { NoahOAuthRequired } from './noah-oauth-error.ts';
 import { NOAH_HOST_BUSY } from './noah-form.ts';
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
-import { NOAH_CHECK_COLUMNS, NOAH_PROBE_FAMILY, noahCheckState, noahFamilyWrites, type NoahCheckRow, type NoahProbeFamily } from './noah-intake-probe.ts';
+import { NOAH_CHECK_COLUMNS, NOAH_PROBE_FAMILY, noahCheckState, noahFamilyBirths, noahFamilyWrites, type NoahCheckRow, type NoahProbeFamily } from './noah-intake-probe.ts';
 import type { IntakeDependencies } from './noah-intake-sync.ts';
 import { createNoahGuardedFetch, NoahMouthError, noahMcpClose, noahMcpHandshake, type NoahHandshake, type NoahMouthCode, type NoahMouthContext } from './noah-mouth-mcp-remote.ts';
 import { planNoahProbeWrite } from './noah-probe.ts';
@@ -68,6 +68,8 @@ export function createNoahUserHandshake(deps: IntakeDependencies & { hostHandsha
     const family = row ? await prepare(`${NOAH_PROBE_FAMILY}(?)`, target.candidateId).first<NoahProbeFamily>() : null;
     if (!row || !family) return;
     const at = now(), write = planNoahProbeWrite(noahCheckState(row), { ok: false, code }, { now: at, connected: false }), s = write.state;
+    // 前から載っている系列は、下げる前に、生まれの台帳へ写す（作業票 201）。写せない時は、握手の表にも書かず、一覧から下げない（次の巡回の握手がやり直す）。本人への答えは変えない。
+    try { await noahFamilyBirths(deps, [{ family, candidateId: target.candidateId, state: s }]); } catch { return; }
     const written = await prepare('UPDATE noah_intake_checks SET level=?,result=?,auth=?,l1_at=?,l2_at=?,next_check_at=?,failures=?,first_failure_at=? WHERE candidate_id=? AND connect_sha256=?',
       s.level, s.result, s.auth, s.l1At, s.l2At, s.nextCheckAt, s.failures, s.firstFailureAt, target.candidateId, target.connectSha256).run();
     if (written.meta.changes !== 1) return;

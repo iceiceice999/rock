@@ -222,7 +222,9 @@ void test('一般の画面と API の返事には、評価額の数も「評価�
   };
   for (const dir of ['app/', 'components/', 'lib/']) walk(dir);
   const allowed = new Set(['lib/noah-agent-worth.ts', 'lib/noah-agent-valuation.ts', 'lib/eve-fund-api.ts', 'components/noah-fund-review.tsx',
-    'lib/noah-title-income.ts', 'lib/noah-title-eligible.ts', 'lib/noah-forecast-league.ts']);
+    'lib/noah-title-income.ts', 'lib/noah-title-eligible.ts', 'lib/noah-forecast-league.ts',
+    // 作業票 201 の 3.8: 珍しさの式（noahCensus・noahRarity など。通信しない関数）だけを使う。評価額は読まない。
+    'lib/noah-agent-birth-rarity.ts']);
   const importers = files.filter((path) => /from ['"][^'"]*noah-agent-(worth|valuation)(\.ts)?['"]/u.test(readFileSync(new URL(path, root), 'utf8')));
   assert.deepEqual(importers.filter((path) => !allowed.has(path)), []);
   const words = files.filter((path) => !path.startsWith('lib/') && !path.startsWith('app/noah/review/') && path !== 'components/noah-fund-review.tsx'
