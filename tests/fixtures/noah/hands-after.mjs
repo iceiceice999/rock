@@ -27,6 +27,7 @@ export const deliveryArgs = (order = 'coconala_100', version = 1, text = '納品
 
 /**
  * 見本の売り場の口（偽物）。delivered は、相手に届いた物。sendResult・receiptResult で、返事を変えられる。
+ * messages の値は、文だけ（ほかに答えていない文も、添付も無い）か、口の返事そのもの（{ text, unanswered, attachments }）。
  * 同じ鍵の 2 回目は、売り場の側でも受けない（届いた数は増えない）。
  */
 export function sampleDesk({ payouts = {}, messages = {} } = {}) {
@@ -34,7 +35,7 @@ export function sampleDesk({ payouts = {}, messages = {} } = {}) {
     delivered: [], sends: 0, receipts: 0, payoutReads: 0, messageReads: 0,
     sendResult: 'sent', receiptResult: null, payouts, messages,
     async payout(_owner, order) { desk.payoutReads += 1; const value = desk.payouts[order]; if (value instanceof Error) throw value; return value ?? null; },
-    async message(_owner, order, message) { desk.messageReads += 1; const text = desk.messages[`${order}:${message}`]; return typeof text === 'string' ? { text } : null; },
+    async message(_owner, order, message) { desk.messageReads += 1; const found = desk.messages[`${order}:${message}`]; return typeof found === 'string' ? { text: found, unanswered: false, attachments: false } : found ?? null; },
     async send(input) {
       desk.sends += 1;
       const result = typeof desk.sendResult === 'function' ? await desk.sendResult(input) : desk.sendResult;

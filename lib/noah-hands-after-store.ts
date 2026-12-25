@@ -40,6 +40,12 @@ const BRAKED = (at: string) => `EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE $
 const SENDABLE = `EXISTS (SELECT 1 FROM noah_mandates m JOIN (SELECT ? AS at) n WHERE m.owner_id = c.owner_id AND m.agent_id = c.agent_id AND m.id = coalesce(c.mandate_id, m.id)
       AND m.revoked_at IS NULL AND m.expires_at > n.at AND NOT ${BRAKED('n.at')})`;
 /**
+ * 同じ本人・同じ受注（別名 c の手の記録の本人。bind は 売り場・受注）に、まだ片付いていない返信がある: 本人が送るのを待っている・送っている途中・届いたかを確かめている。Noah が自分で返信する 1 件を足す、同じ文の中で見る。
+ * どの Agent の物でも数える。委任状を出し直して一覧から消えた下書きも数える（相手の話に、本人がまだ答えていない事は、変わらないため）。片付くのは、本人の答え・届いた印・期限（72 時間）。
+ */
+const REPLY_OPEN = `EXISTS (SELECT 1 FROM noah_hand_after_items p WHERE p.owner_id = c.owner_id AND p.kind = 'reply' AND p.source = ? AND p.order_key = ?
+      AND (p.state IN ('sending', 'waiting_owner') OR (p.state = 'unknown' AND p.payload_cipher IS NOT NULL)))`;
+/**
  * 生きている委任状があり、その売り場に掛かっているブレーキが無い。bind は now の 1 つ。見るのは、本人の一覧に出す前だけ。
  * 本人の答え（ownerReport）を受ける時は見ない: 本人が売り場でもう送った事は、委任状を止めた後でも・ブレーキの間でも、起きた事なので、そのまま受ける。
  */
@@ -97,19 +103,25 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
      * 1 件を足す。手の記録が claimed で、その手の行の時だけ。同じ鍵（本人・種類・売り場・受注・番号）がもう在れば、足さない（false）。
      * 数の上限も、同じ 1 つの文で見る（同時に来ても、上限を超えて入らない）。
      * Noah が自分で送る 1 件（sending）は、足す時に、生きている委任状があり、ブレーキが無い時だけ（SENDABLE）。at は、足す時の時刻（省くと now）。
+     * それが返信なら、同じ受注に、まだ片付いていない返信が無い事も見る（REPLY_OPEN。値段の話が本人待ちの間に、次の文へ「承知しました」と出さない）。
      */
     async add(input: { callId: string; kind: AfterKind; source: string; order: string; item: string; way: AfterWay; why: AfterWhy | null; payloadCipher: string; payloadSha256: string; state: 'sending' | 'waiting_owner'; now: number; perDay: number; at?: number }): Promise<boolean> {
-      const sending = input.state === 'sending';
+      const sending = input.state === 'sending', alone = sending && input.kind === 'reply';
       return write(async () => changes(await db().prepare(`INSERT INTO noah_hand_after_items (call_id, owner_id, agent_id, kind, source, order_key, item_key, way, why, payload_cipher, payload_sha256, state, checks, check_after, created_at, expires_at)
         SELECT c.id, c.owner_id, c.agent_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ? FROM noah_hand_calls c WHERE c.id = ? AND c.state = 'claimed' AND c.hand = ? AND c.destination = ?
-          AND (SELECT count(*) FROM noah_hand_after_items n WHERE n.owner_id = c.owner_id AND n.agent_id = c.agent_id AND n.kind = ? AND n.created_at > ?) < ?${sending ? ` AND ${SENDABLE}` : ''}
+          AND (SELECT count(*) FROM noah_hand_after_items n WHERE n.owner_id = c.owner_id AND n.agent_id = c.agent_id AND n.kind = ? AND n.created_at > ?) < ?${sending ? ` AND ${SENDABLE}` : ''}${alone ? ` AND NOT ${REPLY_OPEN}` : ''}
         ON CONFLICT DO NOTHING`).bind(input.kind, input.source, input.order, input.item, input.way, input.why, input.payloadCipher, input.payloadSha256, input.state, input.now, input.now + L.ownerWaitMs,
-        input.callId, AFTER_KIND_HAND[input.kind], input.source, input.kind, input.now - 86_400_000, input.perDay, ...(sending ? [input.at ?? input.now] : [])).run()) > 0);
+        input.callId, AFTER_KIND_HAND[input.kind], input.source, input.kind, input.now - 86_400_000, input.perDay, ...(sending ? [input.at ?? input.now] : []), ...(alone ? [input.source, input.order] : [])).run()) > 0);
     },
     /** その手の記録で、今、Noah が自分で送ってよいか（add が入らなかった理由を分ける時に見る。条件は add と同じ）。 */
     async sendable(callId: string, at: number): Promise<boolean> {
       const d = readDb(); if (!d) return false;
       return read(async () => !!await d.prepare(`SELECT 1 AS found FROM noah_hand_calls c WHERE c.id = ? AND ${SENDABLE}`).bind(callId, at).first(), false);
+    },
+    /** その手の記録の本人に、その受注の、まだ片付いていない返信があるか（条件は add と同じ）。 */
+    async replyOpen(callId: string, source: string, order: string): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      return read(async () => !!await d.prepare(`SELECT 1 AS found FROM noah_hand_calls c WHERE c.id = ? AND ${REPLY_OPEN}`).bind(callId, source, order).first(), false);
     },
     /** 終わりの状態へ進める（1 回だけ）。手の記録も進める。文の暗号は消す。進めた時 true。 */
     async finish(callId: string, from: readonly AfterItemState[], to: 'sent' | 'failed' | 'declined' | 'expired', now: number): Promise<boolean> {

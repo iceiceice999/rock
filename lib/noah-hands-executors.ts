@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, deskAnswer, foreignPayout, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, usablePayers, venuePayers,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, depositCandidates, depositRange, deskAnswer, foreignPayout, messageHold, payoutTooOld, readDeposits, readPayout, reconcilePayment, replyOutOfScope, samePayerSources, usablePayers, venuePayers,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type PaymentOpenWhy,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -276,9 +276,9 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   const decided = afterSendWay({ venue, stamp, acked, desk: afterDeskSends(desk, kind) });
   let way: AfterWay = decided.way, why: AfterWhy | null = decided.why;
   if (way === 'auto' && reply) {
-    // 相手の文を読む。範囲の外（値段の変更・納期の変更・個人の情報）なら、送らずに本人に聞く。読めない時も、本人に回す。
+    // 相手の文を読む。範囲の外（値段の変更・納期の変更・個人の情報）なら、送らずに本人に聞く。ほかにも答えていない文がある時・添付がある時・読めない時も、本人に回す。
     const client = await deskAnswer(() => desk!.message!(ctx.ownerId, input.order, input.item), deps.deskTimeoutMs).catch(() => null);
-    const outside = client && typeof client.text === 'string' ? replyOutOfScope(client.text, input.text) : 'message_unread';
+    const outside = client && typeof client.text === 'string' ? replyOutOfScope(client.text, input.text) ?? messageHold(client) : 'message_unread';
     if (outside) { way = 'owner'; why = outside; }
   }
   const text = input.text.trim();
@@ -287,16 +287,19 @@ async function afterSend(deps: AfterSendDeps, ctx: HandExecutorContext, input: {
   const payloadCipher = await deps.cipher.seal(ctx.ownerId, afterPayloadAad(ctx.callId), payload);
   const perDay = reply ? L.repliesPerDay : L.deliveriesPerDay;
   const now = deps.now ?? Date.now;
+  const add = () => deps.store.add({ callId: ctx.callId, kind, source: input.source, order: input.order, item: input.item, way, why, payloadCipher, payloadSha256, state: way === 'auto' ? 'sending' : 'waiting_owner', now: ctx.now, perDay, at: now() });
   let added: boolean;
   try {
     if (await deps.store.count(ctx.ownerId, ctx.agentId, kind, ctx.now - 86_400_000) >= perDay) return inside(AFTER_TEXT.cap);
-    added = await deps.store.add({ callId: ctx.callId, kind, source: input.source, order: input.order, item: input.item, way, why, payloadCipher, payloadSha256, state: way === 'auto' ? 'sending' : 'waiting_owner', now: ctx.now, perDay, at: now() });
+    added = await add();
+    if (!added && way === 'auto') {
+      // 門を通った後（相手の文を読んでいる間・検収の間）に、本人が委任状を止めた・ブレーキが掛かった。送らない。
+      if (!await deps.store.sendable(ctx.callId, now())) return inside(AFTER_TEXT.stopped);
+      // 同じ受注に、まだ片付いていない返信がある。この返信も、自動では送らずに、本人が送る一覧へ回す。
+      if (reply && await deps.store.replyOpen(ctx.callId, input.source, input.order)) { way = 'owner'; why = 'reply_waiting'; added = await add(); }
+    }
   } catch (error) { if (error instanceof NoahHandsUnavailable) return inside(AFTER_TEXT.setup); throw error; }
-  if (!added) {
-    // 門を通った後（相手の文を読んでいる間・検収の間）に、本人が委任状を止めた・ブレーキが掛かった。送らない。
-    if (way === 'auto' && !await deps.store.sendable(ctx.callId, now())) return inside(AFTER_TEXT.stopped);
-    return inside(AFTER_TEXT.duplicate);
-  }
+  if (!added) return inside(AFTER_TEXT.duplicate);
   const tell = () => deps.notice?.(ctx.ownerId, ctx.agentId, afterNoticeKey(ctx.callId)).catch(() => undefined);
   if (way === 'owner') {
     await tell();

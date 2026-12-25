@@ -48,6 +48,27 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'No pudimos leer el mensaje del cliente, así que no se envía automáticamente. Léelo en la página de la plataforma y envía tú la respuesta.',
     'تعذرت قراءة رسالة العميل، لذلك لا يُرسل هذا تلقائيًا. يرجى قراءة الرسالة في صفحة المنصة وإرسال الرد بنفسك.',
   ],
+  '同じ受注に、まだ片付いていない返信があります。先の話まで受けたと読まれないように、自動では送りません。続けて読んで、あなたが送ってください。': [
+    'Another reply on this order is still open. This one is not sent automatically, so it is not read as agreeing to the earlier topic. Please read them together and send it yourself.',
+    '同一订单还有尚未处理完的回复。为避免被理解为同意了之前的内容，不会自动发送。请一并查看后由你发送。',
+    '같은 수주에 아직 끝나지 않은 답장이 있습니다. 앞의 이야기까지 받아들인 것으로 읽히지 않도록 자동으로 보내지 않습니다. 이어서 읽고 직접 보내 주세요.',
+    'Hay otra respuesta pendiente en este pedido. Esta no se envía automáticamente, para que no parezca que aceptas lo anterior. Léelas juntas y envíala tú.',
+    'يوجد رد آخر على هذا الطلب لم يكتمل بعد. لا يُرسل هذا تلقائيًا حتى لا يُفهم أنه موافقة على ما سبق. يرجى قراءتهما معًا وإرساله بنفسك.',
+  ],
+  '相手の文が、ほかにもまだ答えずに残っています。自動では送りません。売り場の頁で全部の文を見て、あなたが送ってください。': [
+    'There are other client messages that have not been answered yet, so this is not sent automatically. Please read all the messages on the marketplace page and send it yourself.',
+    '还有其他客户消息尚未回复，因此不会自动发送。请在平台页面查看全部消息后由你发送。',
+    '의뢰인의 글 가운데 아직 답하지 않은 것이 더 있어 자동으로 보내지 않습니다. 판매처 페이지에서 모든 글을 보고 직접 보내 주세요.',
+    'Hay otros mensajes del cliente sin responder, así que no se envía automáticamente. Lee todos los mensajes en la página de la plataforma y envíalo tú.',
+    'هناك رسائل أخرى من العميل لم يُرد عليها بعد، لذلك لا يُرسل هذا تلقائيًا. يرجى قراءة كل الرسائل في صفحة المنصة وإرساله بنفسك.',
+  ],
+  '相手の文に添付があります。添付の中身は読めないので、自動では送りません。売り場の頁で見て、あなたが送ってください。': [
+    'The client message has an attachment. We cannot read it, so this is not sent automatically. Please check it on the marketplace page and send it yourself.',
+    '客户的消息带有附件。由于无法读取附件内容，不会自动发送。请在平台页面查看后由你发送。',
+    '의뢰인의 글에 첨부가 있습니다. 첨부 내용은 읽을 수 없어 자동으로 보내지 않습니다. 판매처 페이지에서 확인하고 직접 보내 주세요.',
+    'El mensaje del cliente tiene un archivo adjunto. No podemos leerlo, así que no se envía automáticamente. Revísalo en la página de la plataforma y envíalo tú.',
+    'تحتوي رسالة العميل على مرفق. لا يمكننا قراءته، لذلك لا يُرسل هذا تلقائيًا. يرجى مراجعته في صفحة المنصة وإرساله بنفسك.',
+  ],
   '電話・面談・資格など、あなた本人が要る条件が入っています。あなたが決めて、送ってください。': [
     'This includes a condition that needs you in person, such as a call, a meeting or a licence. Please decide and send it yourself.',
     '其中包含需要你本人参与的条件，例如电话、面谈或资格。请由你决定并发送。',

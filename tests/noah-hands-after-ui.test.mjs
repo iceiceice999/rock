@@ -168,3 +168,21 @@ void test('画面の文: 部品の文は全部、6 つの言葉の辞書にあ�
     for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.notEqual(noahTranslate(locale, text), text, `${locale}: ${text}`);
   }
 });
+
+void test('自動で答えなかった理由: 片付いていない返信がある・ほかにも答えていない文がある・添付がある。それぞれの文が、6 つの言葉で出る', async () => {
+  const { NOAH_HANDS_AFTER_MESSAGES } = await import('../lib/noah-i18n-hands-after.ts');
+  const { noahTranslate } = await import('../lib/noah-i18n.ts');
+  const { afterWhyGroup } = await import('../lib/noah-hands-after-api.ts');
+  const whys = ['reply_waiting', 'unanswered', 'attachment'];
+  assert.deepEqual(whys.map((why) => afterWhyGroup(why, 'coconala-requests')), ['look', 'look', 'look']);
+  const items = whys.map((why, index) => ({ ...ITEM, callId: `c${String(index)}`, why, group: 'look' }));
+  const page = screen({ now: NOW, fetch: () => ({ body: view({ items }) }) }).mount('components/noah-hands-after.tsx', { personalAgentId: agentId });
+  await page.tick(0);
+  const rows = page.find('li').map((node) => page.text(node));
+  for (const [index, text] of [/まだ片付いていない返信があります。/u, /ほかにもまだ答えずに残っています。/u, /相手の文に添付があります。/u].entries()) {
+    assert.match(rows[index], text);
+    assert.match(rows[index], /自動では送りません/u);
+    const source = Object.keys(NOAH_HANDS_AFTER_MESSAGES).find((key) => text.test(key));
+    assert.equal(new Set([source, ...['en', 'zh-CN', 'ko', 'es', 'ar'].map((locale) => noahTranslate(locale, source))]).size, 6);
+  }
+});

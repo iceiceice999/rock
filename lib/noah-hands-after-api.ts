@@ -147,7 +147,7 @@ const venuePage = (source: string, order: string): string | null => {
 export type AfterWhyGroup = 'rule' | 'unread' | 'desk' | 'ask' | 'look' | 'failed';
 const WHY_GROUP: Readonly<Record<AfterWhy, AfterWhyGroup>> = Object.freeze({
   rule_forbidden: 'rule', rule_unknown: 'unread', rule_silent: 'rule', venue_manual: 'rule', owner_confirm: 'rule', owner_device: 'rule', no_desk: 'desk',
-  ask_price: 'ask', ask_due: 'ask', ask_personal: 'ask', ask_person: 'ask', not_plain: 'look', message_unread: 'ask', send_failed: 'failed', not_delivered: 'failed',
+  ask_price: 'ask', ask_due: 'ask', ask_personal: 'ask', ask_person: 'ask', not_plain: 'look', reply_waiting: 'look', unanswered: 'look', attachment: 'look', message_unread: 'ask', send_failed: 'failed', not_delivered: 'failed',
 });
 /** 売り場の表が「本人が送る」でも、その理由が「決まりを読めていない」（terms: unknown）なら、決まりのせいにしない。 */
 export function afterWhyGroup(why: AfterWhy | null, source: string): AfterWhyGroup {

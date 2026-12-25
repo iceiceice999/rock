@@ -54,14 +54,15 @@ export type AfterWay = 'auto' | 'owner';
  * owner_confirm: 表が「本人が 1 件ずつ確かめて押す」。owner_device: 表が「本人の端末から」（返信と納品を端末が送る部品は、まだ無い）。no_desk: 売り場の公式の口がつながっていない。
  * ask_price・ask_due・ask_personal: 値段の変更・納期の変更・個人の情報の話なので、本人に聞く。ask_person: 本人が要る条件（電話・面談など）が出てきた。
  * not_plain: 上のどれとも決められないが、受け取りの確認だけの文ではない（下の plainReceipt）。
- * message_unread: 相手の文を読めなかったので、範囲を確かめられない。send_failed: 売り場が受け付けなかった。not_delivered: 売り場の記録に、2 回続けて無かった（届いていない）。まだ確かめている途中（unknown）の行に付いている時は、「前の 1 回は無かった」の意味。
+ * reply_waiting: 同じ受注に、あなたが送るのを待っている返信か、届いたかを確かめている返信が、まだ在る。unanswered: 相手の文が、ほかにもまだ答えずに残っている。attachment: 相手の文に、添付が付いている（中身は読めない）。
+ * message_unread: 相手の文を読めなかった（売り場の口が、上の 2 つの印を返さない時も）ので、範囲を確かめられない。send_failed: 売り場が受け付けなかった。not_delivered: 売り場の記録に、2 回続けて無かった（届いていない）。まだ確かめている途中（unknown）の行に付いている時は、「前の 1 回は無かった」の意味。
  */
 export type AfterWhy =
   | 'rule_forbidden' | 'rule_unknown' | 'rule_silent' | 'venue_manual' | 'owner_confirm' | 'owner_device' | 'no_desk'
-  | 'ask_price' | 'ask_due' | 'ask_personal' | 'ask_person' | 'not_plain' | 'message_unread' | 'send_failed' | 'not_delivered';
+  | 'ask_price' | 'ask_due' | 'ask_personal' | 'ask_person' | 'not_plain' | 'reply_waiting' | 'unanswered' | 'attachment' | 'message_unread' | 'send_failed' | 'not_delivered';
 export const AFTER_WHYS: readonly AfterWhy[] = [
   'rule_forbidden', 'rule_unknown', 'rule_silent', 'venue_manual', 'owner_confirm', 'owner_device', 'no_desk',
-  'ask_price', 'ask_due', 'ask_personal', 'ask_person', 'not_plain', 'message_unread', 'send_failed', 'not_delivered',
+  'ask_price', 'ask_due', 'ask_personal', 'ask_person', 'not_plain', 'reply_waiting', 'unanswered', 'attachment', 'message_unread', 'send_failed', 'not_delivered',
 ];
 export type AfterItemState = 'sending' | 'waiting_owner' | 'sent' | 'failed' | 'unknown' | 'declined' | 'expired';
 
@@ -142,6 +143,20 @@ export function replyOutOfScope(clientText: string, replyText: string): 'ask_pri
   if (DUE.test(both)) return 'ask_due';
   if (orderPersonHold([clientText, replyText])) return 'ask_person';
   return plainReceipt(clientText) && plainReceipt(replyText) ? null : 'not_plain';
+}
+/** 売り場の口が返す、相手の文 1 つ。印は 2 つとも要る（無い時は、確かめられないので、自動で答えない）。 */
+export type AfterMessage = {
+  text: string;
+  /** その受注に、この文のほかに、まだ答えていない相手の文がある（前の文も、後から来た文も）。true の時は、自動で答えない: 前の文の話（値段・納期など）まで「受けた」と読めるため。 */
+  unanswered: boolean;
+  /** 文のほかの物（添付・画像・見積もりの札など）が付いている。true の時は、自動で答えない: 中身を読んでいないのに「受けた」と読めるため。 */
+  attachments: boolean;
+};
+/** 相手の文に、自動で答えてはいけない印があるか（範囲の見分け replyOutOfScope とは別）。印が「無い」と、はっきり返った時だけ null。 */
+export function messageHold(message: Partial<Record<keyof AfterMessage, unknown>>): 'unanswered' | 'attachment' | 'message_unread' | null {
+  if (message.attachments) return 'attachment';
+  if (message.unanswered) return 'unanswered';
+  return message.attachments === false && message.unanswered === false ? null : 'message_unread';
 }
 
 // ---------------- 着金の照らし方 ----------------
@@ -356,8 +371,8 @@ export type AfterDesk = {
    * 額は、売り場が出した数字をそのまま使う（ここで割らない・丸めない・円に直さない）。通貨は、売り場の記録のとおりに入れる（円でない物は、照らす前に拒む）。
    */
   payout?: (ownerId: string, order: string) => Promise<unknown>;
-  /** 相手の文 1 つ（返信の前に読む）。無ければ null。 */
-  message?: (ownerId: string, order: string, message: string) => Promise<{ text: string } | null>;
+  /** 相手の文 1 つ（返信の前に読む）。無ければ null。「まだ答えていない前の文がある」「添付がある」の印も、必ず返す（AfterMessage）。売り場がどちらかを教えない時は、true を返す。 */
+  message?: (ownerId: string, order: string, message: string) => Promise<AfterMessage | null>;
   /** 返信・納品を 1 回送る。key は 2 回出さない鍵（売り場の側でも、同じ鍵の 2 回目を受けない）。分からない時は unknown を返す（送り直さない）。 */
   send?: (input: { ownerId: string; kind: AfterKind; order: string; item: string; text: string; key: string }) => Promise<'sent' | 'failed' | 'unknown'>;
   /** 送った物が売り場の記録にあるかを確かめる（送らない）。absent は、確かに無い。 */
