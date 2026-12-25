@@ -871,6 +871,63 @@ void test('when only the fee line cannot be returned, the support line is not re
   assert.equal(f.sql.prepare('SELECT thanks_at FROM noah_supports WHERE id=?').get(support.id).thanks_at, null);
 });
 
+/**
+ * 応援の対（1,000 円 + 38 円）と、その応援の行を指す印が付いた、別の人の・別の明細の行（1,200 円）。どちらも入金済み。
+ * ふつうの道では作れない。運営の line.add で印を付け、その場の明細（上乗せの置き換えをしない）で入金にする。
+ */
+async function strayFeeLine(t) {
+  const f = supportFixture(t);
+  for (const who of [FAN, 'fan-2']) await f.ready(who, 30_000);
+  assert.equal((await f.give(FAN, 1_000, on(1_000))).status, 200);
+  assert.equal((await f.collect()).status, 200);
+  const [base] = f.lines("json_extract(detail, '$.surcharge') = 1");
+  assert.equal((await f.operator({
+    action: 'line.add', ownerId: 'fan-2', kind: 'purchase', amount: 1_200, reference: 'stray-1', label: 'x', month: '2026-12', creatorOwnerId: 'creator-3', instant: true, detail: { support: true, supportFee: base.id },
+  })).status, 200);
+  const { statement } = await f.store.formStatement({ ownerId: 'fan-2', cause: 'instant', lineIds: [f.lines("reference='stray-1'")[0].id] });
+  await f.store.simulateCollection(statement.id);
+  const [stray] = f.lines("reference='stray-1'");
+  assert.equal(stray.state, 'paid');
+  assert.notEqual(stray.statement_id, base.statement_id);
+  const refunds = () => f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='refund'").get().n;
+  return { f, base, stray, refunds };
+}
+
+void test('a fee-marked line of another statement cannot return the support it points at: 409 and nothing is written', async (t) => {
+  const { f, base, stray, refunds } = await strayFeeLine(t);
+  const before = f.balances();
+  const refused = await f.operator({ action: 'refund', line: stray.id, reason: '試験' });
+  assert.deepEqual([refused.status, refused.body.error], [409, 'この支払いは返金できません。']);
+  assert.equal(refunds(), 0);
+  assert.deepEqual(f.balances(), before);
+  assert.deepEqual(f.lines(`id IN ('${base.id}', '${stray.id}')`).map(row => row.state), ['paid', 'paid']);
+});
+
+void test('returning a support takes only the fee lines of its own statement', async (t) => {
+  const { f, base, stray, refunds } = await strayFeeLine(t);
+  const done = await f.operator({ action: 'refund', line: base.id, reason: '試験' });
+  assert.deepEqual([done.status, done.body.refundedMinor, done.body.feeMinor], [200, 1_038, 38]);
+  assert.equal(refunds(), 2);
+  assert.equal(f.lines(`id='${stray.id}'`)[0].state, 'paid');
+  assert.equal(f.moved('refund_out'), 1_038);
+});
+
+void test('J19 counts a pair whose fee line alone is returned, and goes back to 0 once the support line is returned too', async (t) => {
+  const f = supportFixture(t);
+  await f.ready(FAN, 30_000);
+  assert.equal((await f.give(FAN, 1_000, on(1_000))).status, 200);
+  assert.equal((await f.collect()).status, 200);
+  assert.equal((await f.audit()).J19, 0);
+  const [fee] = f.feeLines("state='paid'");
+  // ふつうの道では起きない。帳簿の側から、上乗せの行だけを返す。
+  await f.store.refundLine(fee.id, REVIEWER);
+  assert.equal((await f.audit()).J19, 1);
+  const [base] = f.lines("json_extract(detail, '$.surcharge') = 1");
+  assert.equal((await f.operator({ action: 'refund', line: base.id, reason: '試験' })).status, 200);
+  assert.equal((await f.audit()).J19, 0);
+  assert.equal(f.moved('refund_out'), 1_038);
+});
+
 void test('refund by line without the surcharge returns the one line; other lines keep the old road; J19 is absent while supports are closed', async (t) => {
   const f = supportFixture(t);
   await f.ready(FAN, 30_000);
