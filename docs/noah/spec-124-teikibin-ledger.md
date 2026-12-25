@@ -178,7 +178,7 @@
 | `reason` | text | 理由（200 字まで） |
 | `approved_by`・`approved_at` | text・integer | 承認した人（直しを入れた審査者）と時刻 |
 
-### 4.8 `noah_teikibin_entry_origins`（入金の元。2026-12-25、`drizzle/0100_noah_income_evidence.sql`）
+### 4.8 `noah_teikibin_entry_origins`（入金の元。2026-12-25、`drizzle/0101_noah_income_evidence.sql`）
 
 | 列 | 型 | 意味 |
 | --- | --- | --- |

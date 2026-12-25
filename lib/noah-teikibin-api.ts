@@ -160,7 +160,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         missingTables,
         warnings: [
           ...deps.flags.warnings,
-          // 入金の元の表（0100）だけが無い時は、利用者の頁は止まらない。運営の画面が、当てる事を 1 行で知らせる。
+          // 入金の元の表（0101）だけが無い時は、利用者の頁は止まらない。運営の画面が、当てる事を 1 行で知らせる。
           ...(!(await store.tablesReady())
             ? [`要る D1 の表がありません（${missingTables.join('、')}）。migration を当てるまで、利用者には閉じたままにします。`]
             : []),

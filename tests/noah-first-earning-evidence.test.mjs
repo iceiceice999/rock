@@ -20,7 +20,7 @@ const KEY = 'test-only-evidence-'.repeat(2);
 async function setup(t, { evidence = true, akira = false, key = KEY } = {}) {
   const f = fixture(t);
   f.sql.exec(read('0060_noah_first_earning.sql'));
-  if (evidence) for (let i = 0; i < 2; i++) f.sql.exec(read('0100_noah_income_evidence.sql')); // 2 回流しても同じ。
+  if (evidence) for (let i = 0; i < 2; i++) f.sql.exec(read('0101_noah_income_evidence.sql')); // 2 回流しても同じ。
   if (akira) for (const name of ['0072_noah_akira_market.sql', '0086_noah_supports.sql']) f.sql.exec(read(name));
   const pilot = createNoahFirstEarningApi({ db: f.db, now: f.time, authenticate: async (request) => request.headers.get('X-Test-User'), open: true, reviewers: [reviewer], evidenceKey: key });
   const call = async (who, input, target) => {

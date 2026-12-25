@@ -4958,7 +4958,7 @@ export const noahBunshinChecks = sqliteTable('noah_bunshin_checks', {
   check('noah_bunshin_checks_rule_11', sql`(kind = 'conflict') = (other_id IS NOT NULL)`),
   check('noah_bunshin_checks_rule_12', sql`(state = 'answered') = (answer IS NOT NULL)`),
 
-// 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0100_noah_income_evidence.sql。
+// 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0101_noah_income_evidence.sql。
 export const noahTeikibinEntryOrigins = sqliteTable('noah_teikibin_entry_origins', {
   entryId: text('entry_id').primaryKey().notNull().references(() => noahTeikibinEntries.id),
   origin: text('origin').notNull(),
@@ -4994,4 +4994,21 @@ export const noahFirstEarningReceipts = sqliteTable('noah_first_earning_receipts
   check('noah_first_earning_receipts_verifier', sql`length(${t.verifiedBy}) BETWEEN 1 AND 256`),
   check('noah_first_earning_receipts_amount_kind', sql`(${t.kind} = 'order') = (${t.amountYen} IS NULL)`),
   check('noah_first_earning_receipts_date_kind', sql`(${t.kind} = 'order') = (${t.receivedOn} IS NULL)`),
+]);
+
+export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  name: text('name').notNull(),
+  weights: text('weights').notNull(),
+  parentA: text('parent_a'),
+  parentB: text('parent_b'),
+  active: integer('active').notNull().default(0),
+  revision: integer('revision').notNull().default(1),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [
+  index('noah_reward_lens_owner_idx').on(t.ownerId, t.id),
+  uniqueIndex('noah_reward_lens_active_idx').on(t.ownerId).where(sql`${t.active} <> 0`),
+  check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);

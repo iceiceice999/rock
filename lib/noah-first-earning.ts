@@ -19,7 +19,7 @@ type Run = { runtime: 'free' | 'managed'; reserved_ms: number; expires_at: numbe
 export type FirstEarningBudget = { ms: number; expiresAt: number };
 
 /**
- * 「最初の入金」の証拠（R-noah-free-paid-03）。売り場はココナラに限らない。表は noah_first_earning_receipts（drizzle/0100）。
+ * 「最初の入金」の証拠（R-noah-free-paid-03）。売り場はココナラに限らない。表は noah_first_earning_receipts（drizzle/0101）。
  * order は注文を確かめた記録で、着金ではない。最初の入金になるのは payout（売り場の払い出し）と bank（銀行の着金）だけ。
  * verifiedBy は、照合した別の担当者か、アキラ決済の払い出しの記録。本人の申告だけでは、行を作らない。
  */
@@ -66,7 +66,7 @@ export function noahFirstEarningStore(db: Db, options: { evidenceKey?: string | 
     return key;
   }
 
-  /** 証拠の表（0100）があるか。無い間は、今までどおりココナラの照合だけを使う。 */
+  /** 証拠の表（0101）があるか。無い間は、今までどおりココナラの照合だけを使う。 */
   async function receiptsReady() {
     if (!db.batch) return false;
     if (RECEIPTS_READY.has(db)) return true;
@@ -147,7 +147,7 @@ export function noahFirstEarningStore(db: Db, options: { evidenceKey?: string | 
     }
   }
 
-  /** 確かめた着金の出どころ。0100 の前に確かめた物は、ココナラの銀行の着金。 */
+  /** 確かめた着金の出どころ。0101 の前に確かめた物は、ココナラの銀行の着金。 */
   async function sourceOf(scope: string): Promise<NoahEarningSource> {
     const row = await receiptsReady() ? await db.prepare(`SELECT venue, kind FROM noah_first_earning_receipts
       WHERE owner_scope=? AND kind IN ('payout','bank') AND voided_at IS NULL LIMIT 1`).bind(scope).first<NoahEarningSource>() : null;

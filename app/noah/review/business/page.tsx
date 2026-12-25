@@ -8,6 +8,8 @@ import { noahStaffSignInHref } from '@/lib/noah-navigation';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import capabilities from '@/data/noah-business-capabilities.json';
+import NoahRewardLens from '@/components/noah-reward-lens';
+import { noahRewardLensOpen } from '@/lib/noah-reward-lens-server';
 import NoahBlueprintLevels from '@/components/noah-blueprint-levels';
 import { NOAH_MONEY_LABELS, NOAH_TOUCH_HANDS_NOW, NOAH_TOUCH_WHY_LABELS, noahBlueprintLevels, noahBlueprintTouch, noahPlanBlueprints, type NoahBlueprint, type NoahBlueprintPlan, type NoahMoneyRoute, type NoahTouch, type NoahVerifiedCapabilities } from '@/lib/noah-business';
 import { noahIntakeDependencies } from '@/lib/noah-intake-server';
@@ -89,6 +91,7 @@ function List({ plans }: { plans: readonly NoahBlueprintPlan[] }) {
   return (
     <main className={styles.page}>
       <h1>稼ぎ方の設計図</h1>
+      {noahRewardLensOpen() && <NoahRewardLens />}
       <p className={own.summary}>上ほど、お金と手間が少なく、すぐ回せる物です（並びの式は spec-122 の 4 章）。会社で受けられる物と、売り場を通さない物には、点を足しています（4.1 章）。押すと、工程を「何を待つか」で段に並べた説明が開きます。</p>
       <p className={own.summary}>本人が触る工程の合計: 今 {totalNow} → 委任の後 {totalAfter}。データでは自動だが、相手の決まりで止まる工程: {totalConflicts}。{TOUCH_NOTE}</p>
       {models.map((model, index) => {

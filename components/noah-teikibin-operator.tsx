@@ -526,7 +526,7 @@ export default function NoahTeikibinOperator() {
             <dl className={styles.facts}>
               {Object.entries(detail.sums).map(([kind, amount]) => <div key={kind}><dt>{KIND_LABELS[kind] ?? kind}</dt><dd>{yen(amount)}</dd></div>)}
             </dl>
-            {missing.includes('noah_teikibin_entry_origins') && <p role="alert" className={styles.warn}>新しい入金を記録する前に、drizzle/0100_noah_income_evidence.sql を DB に当ててください。費用などの記録と、今までの記録の表示は使えます。</p>}
+            {missing.includes('noah_teikibin_entry_origins') && <p role="alert" className={styles.warn}>新しい入金を記録する前に、drizzle/0101_noah_income_evidence.sql を DB に当ててください。費用などの記録と、今までの記録の表示は使えます。</p>}
             {!closed && (
               <form className={styles.grid} onSubmit={(event) => { event.preventDefault(); submitEntry(event.currentTarget); }}>
                 <label>種類<select name="kind">{Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

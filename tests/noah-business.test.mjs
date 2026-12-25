@@ -225,7 +225,7 @@ void test('the blueprint page (/noah/review/business) shows plans only to an aut
     const deps = noahReviewerAccess(async (request) => { assert.equal(request.headers.get('cookie'), 'session-fixture'); if (!owner) throw Error('UNAUTHORIZED'); return owner; }, 'reviewer', '');
     const modules = {
       'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'next/headers': { headers: async () => new Headers({ cookie: 'session-fixture' }) }, 'next/link': { default: 'a' },
-      '@/data/noah-business-capabilities.json': { default: capabilities }, '@/components/noah-blueprint-levels': { default: 'levels' }, '@/lib/noah-business': business,
+      '@/data/noah-business-capabilities.json': { default: capabilities }, '@/components/noah-blueprint-levels': { default: 'levels' }, '@/components/noah-reward-lens': { default: 'reward-lens' }, '@/lib/noah-reward-lens-server': { noahRewardLensOpen: () => false }, '@/lib/noah-business': business,
       '@/lib/noah-navigation': navigation,
       '@/lib/noah-intake-server': { noahIntakeDependencies: () => deps }, '@/components/noah-service.module.css': { default: {} }, '@/components/noah-blueprint-levels.module.css': { default: {} },
       '@/components/noah-locale': japaneseNoahLocale,
@@ -356,7 +356,7 @@ void test('basis from the terms (task 156): A8.net and Moshimo plans become comp
   const deps = noahReviewerAccess(async () => 'reviewer', 'reviewer', '');
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'next/headers': { headers: async () => new Headers({ cookie: 'session-fixture' }) }, 'next/link': { default: 'a' },
-    '@/data/noah-business-capabilities.json': { default: capabilities }, '@/components/noah-blueprint-levels': { default: 'levels' }, '@/lib/noah-business': business,
+    '@/data/noah-business-capabilities.json': { default: capabilities }, '@/components/noah-blueprint-levels': { default: 'levels' }, '@/components/noah-reward-lens': { default: 'reward-lens' }, '@/lib/noah-reward-lens-server': { noahRewardLensOpen: () => false }, '@/lib/noah-business': business,
     '@/lib/noah-navigation': navigation, '@/lib/noah-intake-server': { noahIntakeDependencies: () => deps },
     '@/components/noah-service.module.css': { default: {} }, '@/components/noah-blueprint-levels.module.css': { default: {} },
     '@/components/noah-locale': japaneseNoahLocale,

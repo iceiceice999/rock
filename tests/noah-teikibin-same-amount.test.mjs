@@ -122,7 +122,7 @@ void test('one order settlement without a carry keeps its old rule; an invalid c
 void test('every income row says which of the three company revenues it is; support, joining money and an unconfirmed entry are refused', async (t) => {
   assert.deepEqual([...TEIKIBIN_ORIGINS], ['product_price', 'esim_fee', 'title_sale_fee']);
   assert.doesNotMatch(Object.values(TEIKIBIN_ORIGIN_LABELS).join(''), /入会|会費|参加費|紹介料|応援|寄/u);
-  const ddl = readFileSync(new URL('../drizzle/0100_noah_income_evidence.sql', import.meta.url), 'utf8');
+  const ddl = readFileSync(new URL('../drizzle/0101_noah_income_evidence.sql', import.meta.url), 'utf8');
   assert.match(ddl, /CHECK \(origin IN \('product_price', 'esim_fee', 'title_sale_fee'\)\)/u);
 
   const f = teikibinFixture(t);
@@ -174,7 +174,7 @@ void test('income from a job done under a person’s own name never enters the l
     assert.match(refused.body.error, /本人の名義の仕事の入金/u);
   }
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_entries').get().n, 0);
-  // 0100 より前に入った、本人の仕事の入金の行がある月は、取り消すまで締められない（元にも入らない）。
+  // 0101 より前に入った、本人の仕事の入金の行がある月は、取り消すまで締められない（元にも入らない）。
   f.sql.prepare("INSERT INTO noah_teikibin_entries(id, month, kind, amount_minor, source, reference, note, recorded_by, created_at) VALUES ('00000000-0000-4000-8000-00000000beef', '2026-11', 'income', 9000, 'coconala', 'coconala:order-9', '', 'op', 1)").run();
   assert.equal((await f.close('2026-11', { dividend: 10_000 })).status, 409);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_lines').get().n, 0);
@@ -194,11 +194,11 @@ void test('with only the old tables the operator pages and cost records keep wor
   assert.deepEqual([state.missingTables, state.open, state.warnings], [['noah_teikibin_entry_origins'], true, []]);
   assert.equal((await f.call('alice', 'GET')).body.open, true, '利用者の頁は、今までどおり開いている');
   assert.equal((await f.call(REVIEWER, 'GET', '?month=2026-11')).body.entries[0].origin, null);
-  assert.match((await f.call(REVIEWER, 'GET', '?preview=2026-11&form=cash&reserve=0&dividend=0')).body.problems.join(), /0100_noah_income_evidence\.sql/u);
+  assert.match((await f.call(REVIEWER, 'GET', '?preview=2026-11&form=cash&reserve=0&dividend=0')).body.problems.join(), /0101_noah_income_evidence\.sql/u);
   assert.equal((await f.operator({ action: 'entry', month: '2026-11', kind: 'direct_cost', amount: 5, source: 'cloud', reference: 'cost-1' })).status, 200);
   const income = await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 5, source: 'noah', reference: 'n-1' });
   assert.equal(income.status, 409);
-  assert.match(income.body.error, /0100_noah_income_evidence\.sql/u);
+  assert.match(income.body.error, /0101_noah_income_evidence\.sql/u);
   assert.equal((await f.close('2026-11')).status, 409);
   assert.equal((await f.operator({ action: 'void-entry', id: '00000000-0000-4000-8000-00000000cafe', reason: '入れ直す' })).status, 200);
 });
