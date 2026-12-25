@@ -1,6 +1,6 @@
 # 402 — 紹介リンク（番号をリンクで運ぶ・登録・数える・PR の表示）【発案】
 
-作成: 2026-12-25（Fable の発案。数字と決まりは、本人の確認待ち）。実装する人: Codex。設計の正本: [Agent のカードと紹介リンク](../../docs/noah/agent-card-and-referral-20261225.md) の 7 章と 8 章。先に要る物: [400](400-noah-agent-card.md)、作業票 373（紹介のお礼。PR #435 が main に入っている事）。
+作成: 2026-12-25（Fable の発案。数字と決まりは、本人の確認待ち）。実装する人: Codex。設計の正本: [Agent のカードと紹介リンク](../../docs/noah/agent-card-and-referral-20261225.md) の 7 章と 8 章。先に要る物: [400](400-noah-agent-card.md)、[373](373-noah-referral-reward.md)（紹介のお礼。2026-12-25 に main に入った）。
 
 **設定 `NOAH_REFERRAL_LINK` は、既定で閉じる。開けるのは本人。** 373 の設定（`NOAH_REFERRAL`）が閉じている時は、この設定が `on` でも動かない。
 
@@ -23,7 +23,7 @@
 ## 読む物（この順）
 
 1. この票。設計の 7 章・8.1・8.2・11 章の X と Safari と日本の行・12.3 の「紹介リンク」の行。
-2. 作業票 373（`codex/tasks/373-noah-referral-reward.md`。PR #435 が入ると、main に来る）と、`lib/noah-referral.ts`（`newNoahReferralCode`・`readNoahReferralCode`・`issue`・`claim`・`settle`・`NOAH_REFERRAL_TERMS`）、`lib/noah-referral-server.ts`、`app/api/noah/referral/route.ts`、`components/noah-invites.tsx` の `NoahReferralBox`。
+2. [作業票 373](373-noah-referral-reward.md) と、`lib/noah-referral.ts`（`NOAH_REFERRAL_TERMS`・`newNoahReferralCode`・`readNoahReferralCode`・`createNoahReferralStore` の `issue`・`claim`・`settle`・`view`・入口の `createNoahReferralApi`）、`lib/noah-referral-server.ts`（設定を読む所）、`app/api/noah/referral/route.ts`（入口。中身は `createNoahReferralApi`）、`components/noah-invites.tsx` の `NoahReferralBox`。
 3. `lib/noah-link-page.ts` の `isLikelyBot`。`lib/noah-link-via.ts` と `lib/noah-link-use.ts`（「使われた」を、人を特定せずに 1 回だけ数える作り）。
 4. 400 で作った `lib/noah-agent-card.ts`・`lib/noah-agent-share.ts`・`components/noah-agent-share.tsx`。
 
@@ -35,7 +35,7 @@
 | 設定とサーバーの入口 | `lib/noah-referral-link-server.ts`（新しい。env を読むのは、ここだけ） |
 | migration（足すだけ） | `drizzle/<main の最新の次の番号>_noah_referral_link.sql` |
 | 着いた時の入口 | `app/api/noah/referral/arrival/route.ts`（ページの応答で Cookie を付けられる時は、作らない） |
-| 今ある入口の直し | `app/api/noah/referral/route.ts`（GET の答えに数を足す。`consent` を足す） |
+| 今ある入口の直し | `lib/noah-referral.ts` の `createNoahReferralApi`（GET の答えに数を足す。POST に `action: 'consent'` を足す。今ある、同じ Noah からの操作・アカウントの印・JSON の確かめは、そのまま通す） |
 | 画面 | `components/noah-agent-share.tsx`（切り替えと決まりの紙）、詳細の画面の接続のボタンの下（知らせの 1 行と、登録の箱）、`NoahReferralBox`（数） |
 | タグ | `lib/noah-agent-share.ts`（`r` で来た時だけ、絵の URL に `pr=1`） |
 | 試験 | `tests/noah-referral-link.test.mjs`（新しい） |
@@ -88,7 +88,7 @@
 
 ## 止まる条件（ここで止めて、作業記録に書いて本人に渡す）
 
-- PR #435 が main に入っていない。または、`lib/noah-referral.ts` の形が、この票の「読む物」と違う。
+- `lib/noah-referral.ts` の形が、この票の「読む物」と違う。
 - X の決まりの原文が、設計 11 章と違う（特に、対価と、カードの中のお金の誘い）。
 - Cookie を、サーバーの応答で付ける道が、どちらも作れない。
 - 数える表に、人の ID を書かないと作れない事が分かった。

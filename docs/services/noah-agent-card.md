@@ -13,7 +13,7 @@
 
 - 本人が言う一言:「エージェントごとのカードにしよう」「こういう負を解決しますみたいな、分かりやすくやった方がつなげやすい」「アフィリエイト報酬取ってあげて」
 - Goal（Eve が作る）: 目的＝Agent のリンクを貼った人の先で、何の困りごとを無くす Agent かが 1 枚で分かり、押すとつなげる。知らせた人に、本当に使われた分のお礼が出る / 入力＝公開の一覧に載っている Agent の ID、（紹介リンクの時）紹介の番号 / 出力＝1200×630 の絵とタグ、紹介の記録、開いた数・つないだ数・使われた数
-- Eve がつなぐもの: 今ある共有の入口（`app/api/noah/share-image/route.tsx`・`lib/noah-agent-share.ts`・`components/noah-agent-share.tsx`）。詳細の入口（`createIntakeStore(deps).detail`）。顔と色（`lib/noah-species.ts`・`lib/noah-pin-diagram.ts`）。困りごとの文（`data/noah-part-cards.json`）と道具の 1 行（`data/noah-tool-plain-ja.json`）。紹介のお礼（`lib/noah-referral.ts`。PR #435）。
+- Eve がつなぐもの: 今ある共有の入口（`app/api/noah/share-image/route.tsx`・`lib/noah-agent-share.ts`・`components/noah-agent-share.tsx`）。詳細の入口（`createIntakeStore(deps).detail`）。顔と色（`lib/noah-species.ts`・`lib/noah-pin-diagram.ts`）。困りごとの文（`data/noah-part-cards.json`）と道具の 1 行（`data/noah-tool-plain-ja.json`）。紹介のお礼（`lib/noah-referral.ts`。作業票 373）。
 - AMC の工程:
   1. カードの言葉を決める（担当: コード。書いた言葉 → 今ある困りごと → 説明の順）— 合格条件: 絵の中の数が、詳細の入口の答えと同じ。作った数 0。
   2. 絵を描く（担当: コード）— 合格条件: 型 a〜d が 200 を返す。字が枠から出ない。お礼と特典の字 0。
