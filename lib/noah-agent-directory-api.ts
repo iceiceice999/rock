@@ -3,7 +3,7 @@ import { noahHasMovingCover } from './noah-pin-video.ts';
 import { noahDirectoryRecommendationScores, rankNoahDirectory } from './noah-directory-ranking.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import { NOAH_COLLECTION_SOURCES } from './noah-collection.ts';
-import { searchNoahDirectory, type DirectoryEntry } from './noah-agent-directory.ts';
+import { NOAH_DIRECTORY_ORDERS, searchNoahDirectory, type DirectoryEntry, type NoahDirectoryOrder } from './noah-agent-directory.ts';
 import { createNoahBoardsStore } from './noah-boards-store.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import type { PinsApiDependencies } from './noah-pins-api.ts';
@@ -39,12 +39,12 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         return json({ownerScope:viewer?await ownerScopeFor(viewer):null});
       }
       const source=params.get('source')??'', q=params.get('q')??'', cursor=params.get('cursor')??'0';
-      const order=params.get('order')??'hot', topic=params.get('topic')??'', lang=params.get('lang')??'';
+      const order=(params.get('order')??'hot') as NoahDirectoryOrder, topic=params.get('topic')??'', lang=params.get('lang')??'';
       const genre = Object.hasOwn(NOAH_DESIRE_LABELS, topic);
       if(topic && !genre && !Object.hasOwn(NOAH_PIN_TOPIC_LABELS,topic)) return json({error:'カテゴリを確認してください。'},400);
       // 言葉（仕様書 251 の 1.1）。無い時は「言葉の指定なし」で、今と同じ動き。
       if(params.has('lang') && !(NOAH_LOCALES as readonly string[]).includes(lang)) return json({error:'言葉を確認してください。'},400);
-      if (!['','noah','discovered',...NOAH_COLLECTION_SOURCES].includes(source) || q.length>200 || !/^(0|[1-9]\d{0,5})(?:\.[a-f0-9]{64})?$/.test(cursor) || (order!=='hot' && order!=='new')) return json({error:'一覧の条件を確認してください。'},400);
+      if (!['','noah','discovered',...NOAH_COLLECTION_SOURCES].includes(source) || q.length>200 || !/^(0|[1-9]\d{0,5})(?:\.[a-f0-9]{64})?$/.test(cursor) || !NOAH_DIRECTORY_ORDERS.includes(order)) return json({error:'一覧の条件を確認してください。'},400);
       const ja = lang === 'ja';
       let owner: string|null=null;
       try {owner=await deps.authenticate(request);} catch(error) {if (!(error instanceof Error && error.message==='UNAUTHORIZED')) throw error;}
@@ -60,7 +60,7 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         (genre ? noahDesireGenre(card) : card.topic) === topic) : visible;
       const store=createNoahBoardsStore({...deps,decoratePins:undefined});
       const searching = q.trim().length > 0;
-      const selectedSearch = searchNoahDirectory(matching,source,q,order);
+      const selectedSearch = searchNoahDirectory(matching,source,q,order,(deps.now ?? Date.now)());
       const chosen = selectedSearch.entries;
       // 小さな Agent は、おすすめの順（lib/noah-directory-ranking.ts）にかけず、並べた後で置く。
       const instants=chosen.filter(entry=>entry.instant).sort((a,b)=>NOAH_INSTANT_IDS.indexOf(a.instant!)-NOAH_INSTANT_IDS.indexOf(b.instant!));

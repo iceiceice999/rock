@@ -27,7 +27,7 @@ export const NOAH_USAGE_MESSAGES = {
   '空きがありません': ['No free slots', '没有空位', '빈자리가 없습니다', 'No hay espacios libres', 'لا توجد أماكن شاغرة'],
   '{time} に戻ります（{relative}）': ['Resets {time} ({relative})', '{time} 恢复（{relative}）', '{time}에 다시 채워집니다({relative})', 'Se renueva: {time} ({relative})', 'يتجدد في {time} ({relative})'],
   '切ると空きができます': ['Disconnect one to free a slot', '断开一个即可空出位置', '하나를 끊으면 자리가 생깁니다', 'Desconecta uno para liberar un espacio', 'افصل أحدها لتحرير مكان'],
-  '{used} / {limit} neuron': ['{used} / {limit} neurons', '{used} / {limit} neuron', '{used} / {limit} neuron', '{used} / {limit} neuronas', '{used} / {limit} نيورون'],
+  '{used} / {limit} ニューロン': ['{used} / {limit} neurons', '{used} / {limit} neuron', '{used} / {limit} neuron', '{used} / {limit} neuronas', '{used} / {limit} نيورون'],
   'CPU {used} / {limit}': ['CPU {used} / {limit}', 'CPU {used} / {limit}', 'CPU {used} / {limit}', 'CPU {used} / {limit}', 'CPU {used} / {limit}'],
   '{used} / {limit}（基本料を除く）': ['{used} / {limit} (excluding the base fee)', '{used} / {limit}（不含基本费）', '{used} / {limit}(기본료 제외)', '{used} / {limit} (sin la cuota base)', '{used} / {limit} (بدون الرسوم الأساسية)'],
   '{limit} 個のうち {used} 個をつないでいます': ['{used} of {limit} connected', '已连接 {used} 个，共 {limit} 个', '{limit}개 중 {used}개 연결됨', '{used} de {limit} conectados', 'متصل {used} من أصل {limit}'],

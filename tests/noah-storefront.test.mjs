@@ -45,6 +45,6 @@ void test('all six menu languages cover storefront labels and descriptions', () 
     }
   }
   assert.equal(noahTranslate('en', '困りごとから選ぶ'), 'Start from a problem');
-  assert.equal(noahTranslate('en', '月800円'), '¥800 per month');
+  assert.equal(noahTranslate('en', '月{yen}円', { yen: '800' }), '¥800 per month');
   assert.equal(noahTranslate('en', '{title}を開く', { title: 'Eve Workshop' }), 'Open Eve Workshop');
 });

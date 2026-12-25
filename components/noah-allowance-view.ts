@@ -139,7 +139,7 @@ export function noahAllowanceStatus(allowance: NoahAllowance, t: Translate, loca
 }
 
 /** いつ戻るか。時刻で戻らない枠（つなげる Agent）は、空きの作り方を書く。 */
-export function noahAllowanceReset(allowance: NoahAllowance, t: Translate, locale: string, when: NoahAllowanceClock): string {
+export function noahAllowanceReset(allowance: Pick<NoahAllowance, 'resetsAt'>, t: Translate, locale: string, when: NoahAllowanceClock): string {
   if (allowance.resetsAt === null) return t('切ると空きができます');
   return t('{time} に戻ります（{relative}）', {
     time: clock(allowance.resetsAt, locale, when),
@@ -158,7 +158,7 @@ export function noahAllowanceAmount(allowance: NoahAllowance, t: Translate, loca
   const number = new Intl.NumberFormat(locale);
   switch (allowance.kind) {
     case 'cloud-day':
-      return t('{used} / {limit} neuron', { used: number.format(allowance.used), limit: number.format(allowance.limit ?? 0) });
+      return t('{used} / {limit} ニューロン', { used: number.format(allowance.used), limit: number.format(allowance.limit ?? 0) });
     case 'compute-month':
       return t('CPU {used} / {limit}', { used: duration(allowance.used, locale), limit: duration(allowance.limit ?? 0, locale) });
     case 'spend-month': {

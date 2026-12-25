@@ -66,6 +66,21 @@ void test('exact single distribution merges purchase into one existing card with
   assert.equal(shared.filter(row=>row.card.marketplace?.kind==='package').length,2,'shared repository cannot collapse distinct tools');
   assert.equal(shared.find(row=>row.card.feedbackId===id).card.marketplace,undefined);
 });
+void test('載った日は、版を上げても変わらない。前からある Agent が「この 1 か月」の一番上へ戻らない', async () => {
+  const day = 86_400_000, now = Date.UTC(2026, 11, 25), names = rows => selectNoahDirectory(rows, '', '', 'month', now).map(row => row.card.name);
+  const old = item('Old Agent', now - 90 * day), updated = item('Old Agent', now - day), fresh = item('Fresh Agent', now - 3 * day), freshAgain = item('Fresh Agent', now);
+  for (const registry of [[old, updated, fresh, freshAgain], [freshAgain, updated, fresh, old]]) {
+    const rows = await mergeNoahMarketplaceDirectory([], registry);
+    assert.deepEqual(names(rows), ['Fresh Agent']);
+    assert.equal(rows.find(row => row.card.name === 'Fresh Agent').listedAt, now - 3 * day);
+    assert.equal(rows.find(row => row.card.name === 'Old Agent').createdAt, now - day, '「出た順」は、今までどおり新しい版の日');
+  }
+  // 前から一覧にあった物（prior）は、早い方の日のまま。
+  const id = await noahCardIdentity(source, ''), prior = listedAt => ({ families: ['family'], observedAt: 50, listedAt, card: { id: 'family', feedbackId: id, name: 'Memo', provider: 'Collector', summary: '', savedIn: [], topic: 'work' } });
+  const merged = async listedAt => (await mergeNoahMarketplaceDirectory([prior(listedAt)], [item('Memo Agent', now)])).find(row => row.card.feedbackId === id).listedAt;
+  assert.equal(await merged(now - 200 * day), now - 200 * day);
+  assert.equal(await merged(undefined), now);
+});
 void test('legacy entry keeps selected package, model and search but cannot redirect offsite', () => {
   assert.equal(noahMarketplaceHref(),'/noah');
   const url=new URL(noahMarketplaceHref({package:['memo@1','ignored'],q:'memo',returnTo:'https://evil.test'}),'https://avoado.si');

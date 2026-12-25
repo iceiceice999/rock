@@ -32,6 +32,7 @@ import { jevTrialJoin, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from 
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
+import { neuronsOutError, NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
@@ -268,6 +269,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
+  const neurons = useNoahNeuronGate();
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
   const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening'>('idle');
@@ -580,7 +582,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (auto && current.current.id !== tapChat.current) return;
     const draftText = auto?.text ?? draft;
     if (!confirmed && (!draftText.trim() || draftText.length > 3000 || current.current.messages.length >= 100)) return;
-    sending.current = true; setBusy(true); setError('');
+    // ニューロンが足りない時は、送らずに跳ね返す。書いた文は、入力欄に残る。1 回押しの流れでは、理由を流れに返し、そこで止める。
+    if (neurons.stop(auto ? 'tap' : 'send')) {
+      if (!auto && pending.current) setDraft(draft || pending.current.messages.at(-1)?.content || '');
+      pending.current = null; setError(''); setConfirmation(false);
+      return auto ? { error: neuronsOutError() } : undefined;
+    }
+    sending.current = true; setBusy(true); setError(''); neurons.clear();
     const starting = current.current;
     try {
       if (!confirmed) {
@@ -607,7 +615,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       pending.current = null;
       return { message };
     } catch (err) {
-      if (auto === undefined) setError(err instanceof Error && err.name !== 'TimeoutError' ? err.message : '返答を受け取れませんでした。もう一度送信できます。');
+      const reason = err instanceof Error && err.name !== 'TimeoutError' ? err.message : '返答を受け取れませんでした。もう一度送信できます。';
+      if (!neurons.refused(auto ? 'tap' : 'send', reason) && auto === undefined) setError(reason);
       // Keep the question in history and restore it for editing; a retry gets a new admission ID.
       if (auto === undefined) setDraft(starting.draft || pending.current?.messages.at(-1)?.content || draft);
       pending.current = null; setConfirmation(false);
@@ -665,6 +674,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   async function tapTry(remakes: number) {
     const work = tapWork.current, owner = current.current?.owner;
     if (!work?.agentId || !owner || !tapHere()) return;
+    // 試すのも、クラウドの計算。結果の読み直し（jobId がある時）は、新しく計算しないので止めない。
+    if (!work.jobId && neurons.stop('tap')) return haltTap(3, remakes, neuronsOutError(), 'trial');
+    neurons.clear();
     setTap({ done: 3, state: 'running', remakes });
     const stop = tapStop.current = new AbortController();
     try {
@@ -692,6 +704,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!tapHere() || stop.signal.aborted) return;
       const status = (err as { status?: number })?.status ?? 0;
       if (status >= 400 && status < 500) work.jobId = undefined;
+      if (err instanceof Error) neurons.refused('tap', err.message);
       haltTap(3, remakes, err instanceof Error ? err : undefined, 'trial');
     }
   }
@@ -771,6 +784,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   async function importDesign(loadPlan: (owner: string) => Promise<EveChatPlan>) {
     const starting = current.current;
     if (!starting || sending.current || trialBusy || storageError) return;
+    if (loadPlan === organizeDesignText && neurons.stop('import')) { setError(''); return; }
+    neurons.clear();
     sending.current = true; setBusy(true); setError('');
     try {
       const plan = await loadPlan(starting.owner);
@@ -787,7 +802,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         endTap(); setDraft(''); setDesignText(''); setImportOpen(false); setConfirmation(false); pending.current = null;
         noahPushUrl(eveChatHref(window.location.href, imported.id));
       }
-    } catch (err) { if (mounted.current) setError(err instanceof Error ? err.message : 'Eveの設計を読み込めませんでした。'); }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Eveの設計を読み込めませんでした。';
+      if (mounted.current && !neurons.refused('import', reason)) setError(reason);
+    }
     finally { sending.current = false; if (mounted.current) setBusy(false); }
   }
   async function readDesignFile(file: File) {
@@ -825,7 +843,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   async function buildAgent(designId: string, plan: EveChatPlan, mcpAskId?: string, auto = false): Promise<{ id?: string; error?: Error } | undefined> {
     const owner = current.current?.owner;
     if (!owner || sending.current) return;
-    sending.current = true; setBusy(true); setBuildingId(designId); setError('');
+    const place = auto ? 'tap' : 'build:' + designId;
+    sending.current = true; setBusy(true); setBuildingId(designId); setError(''); neurons.clear();
     try {
       const headers = { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner };
       const choice = modelForDesign(designId);
@@ -837,16 +856,22 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const local = isDeviceHost();
       if (localModel && !local) throw Error('指定した端末モデルを使うには、このMacのNoahを開いてください。');
       let deviceBuild;
-      if (!mcpAskId && local && !isEveCloudBuildModel(buildModel)) {
+      /** 同じ番号の Agent がもう保存してあるか。あれば、作り直さずに開く。 */
+      const isSaved = async () => {
         const saved = await fetch('/api/noah/personal-agents?' + new URLSearchParams({ id }), {
           cache: 'no-store', signal: AbortSignal.timeout(15000),
         });
         if (saved.ok) {
           const data = await saved.json() as { ownerScope?: string; agent?: { id: string } };
           if (data.ownerScope !== owner || data.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
-          return { id };
+          return true;
         }
         if (saved.status !== 404) throw Error('保存先を確認できません。もう一度お試しください。');
+        return false;
+      };
+      const onDevice = !mcpAskId && local && !isEveCloudBuildModel(buildModel);
+      if (onDevice) {
+        if (await isSaved()) return { id };
         const local = await fetch('/__noah/models/build-agent', {
           method: 'POST', headers, body: JSON.stringify({ plan, buildModel: localModel }), signal: AbortSignal.timeout(155000),
         });
@@ -860,6 +885,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         }
       }
       if (localModel && !deviceBuild) throw Error('指定した端末モデルでビルドできませんでした。');
+      // ここから先は、Noah のクラウドで組み立てる時だけ、ニューロンが要る（この Mac で作った物と MCP で作った物は止めない）。
+      // もう作ってある Agent を開くのには、ニューロンは要らない。
+      if (!mcpAskId && !deviceBuild && neurons.short()) {
+        if (!onDevice && await isSaved()) return { id };
+        if (neurons.stop(place)) return auto ? { error: neuronsOutError() } : undefined;
+      }
       const response = await fetch('/api/noah/personal-agents', {
         method: 'POST', headers,
         body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId, runModel, ...(auto ? { oneTap: true } : {}) }), signal: AbortSignal.timeout(65000),
@@ -868,7 +899,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!response.ok) throw Object.assign(Error(result.error || '自分用Agentを保存できませんでした。'), { status: response.status });
       if (result.ownerScope !== owner || result.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
       return { id };
-    } catch (err) { return { error: err instanceof Error ? err : undefined }; }
+    } catch (err) {
+      const error = err instanceof Error ? err : undefined;
+      if (neurons.refused(place, error?.message) && !auto) return;
+      return { error };
+    }
     finally { sending.current = false; setBusy(false); setBuildingId(null); }
   }
   /** 作った Agent に「試験に通った」の印を付けてもらう。番号は、作った時の物を使う（その後にモデルを選び直していても、試した Agent は変わらない）。 */
@@ -952,8 +987,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       disabled={busy || trialBusy || !!storageError} save={askId => void createPersonalAgent(designId, plan, askId)} />;
     return <>
       {choice === eveManualModel && <p className={styles.note}>{t('手順をこのMacで生成し、設計案と手順をNoahに保存します。相談と完成後の実行はクラウドを使います。')}</p>}
-      <button type="button" className={reviewed===designId ? styles.primary : undefined} disabled={busy || trialBusy || !!storageError}
-        onClick={() => void createPersonalAgent(designId, plan)}><span className={styles.srOnly}>{t('この設計で自分用Agentを作る')}</span><span aria-hidden="true">Build · {t('自分用に作成')}</span><ArrowRight size={16} aria-hidden="true"/></button>
+      <NoahNeuronSlap refusal={neurons.refusal} place={'build:' + designId}><button type="button" className={reviewed===designId ? styles.primary : undefined} disabled={busy || trialBusy || !!storageError}
+        onClick={() => void createPersonalAgent(designId, plan)}><span className={styles.srOnly}>{t('この設計で自分用Agentを作る')}</span><span aria-hidden="true">Build · {t('自分用に作成')}</span><ArrowRight size={16} aria-hidden="true"/></button></NoahNeuronSlap>
+      <NoahNeuronsOutText refusal={neurons.refusal} place={'build:' + designId} />
     </>;
   }
   function suggest(text:string) {
@@ -1047,8 +1083,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         placeholder={t('Agentに渡すもの、作ってほしい成果、手順など')} onChange={event => setDesignText(event.target.value)} />
       <p id="eve-design-help" className={styles.note}>{t('文章をNoahの無料クラウドに送って設計案に整理します。設計案はビルド前に確認できます。')}</p>
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+      <NoahNeuronsOutText refusal={neurons.refusal} place="import" />
       <div>
-        <button className={styles.primary} type="submit" disabled={!ready || busy || trialBusy || !!storageError || !designText.trim()}>{t('設計案に整理する')}</button>
+        <NoahNeuronSlap refusal={neurons.refusal} place="import"><button className={styles.primary} type="submit" disabled={!ready || busy || trialBusy || !!storageError || !designText.trim()}>{t('設計案に整理する')}</button></NoahNeuronSlap>
         <button type="button" disabled={busy || trialBusy || !!storageError} onClick={() => importFile.current?.click()}>{t('書き出したJSONを選ぶ')}</button>
       </div>
     </form>}
@@ -1116,7 +1153,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {message.id === earnPhrase && <EveEarnInChat />}
       </article>)}
     </div>
-    {tap && <EveOneTapProgress view={tap} disabled={busy || !!storageError} onNext={tapNext} />}
+    {tap && <EveOneTapProgress view={tap} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
     {busy && !tap && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
@@ -1149,12 +1186,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <button type="button" className={wish.mic} data-eve-voice disabled={busy || voiceState === 'starting'} onClick={() => void toggleVoice()} aria-pressed={voiceState === 'listening'} aria-label={t(voiceState === 'listening' ? '聞くのを止める' : '声で言う')}>
             {voiceState === 'listening' ? <Square size={18} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
           </button>
-          {buildLanding && <button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError}><ArrowRight size={20} aria-hidden="true" /></button>}
+          {buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError}><ArrowRight size={20} aria-hidden="true" /></button></NoahNeuronSlap>}
         </>
       </div>
       {!latest && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {choiceLabel(conversationModel)}</output>}
       {voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
-      {!buildLanding && <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button>}
+      {!buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button></NoahNeuronSlap>}
+      <NoahNeuronsOutText refusal={neurons.refusal} place="send" />
       {buildLanding && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
         {examples.map(example => <li key={example}><button type="button" disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}>{t(example)}</button></li>)}
       </ul>}

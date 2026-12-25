@@ -204,7 +204,7 @@ export const NOAH_RESULT_MESSAGES: Record<
   "モデルの計算量": ["Model compute", "模型计算量", "모델 연산량", "Cómputo del modelo", "حوسبة النموذج"],
   "{n} 回": ["{n}", "{n} 次", "{n}회", "{n}", "{n}"],
   "{n} トークン": ["{n} tokens", "{n} 个 token", "{n} 토큰", "{n} tokens", "{n} رمزًا"],
-  "{n} neuron": ["{n} neurons", "{n} neuron", "{n} 뉴런", "{n} neuronas", "{n} نيورون"],
+  "{n} ニューロン": ["{n} neurons", "{n} neuron", "{n} 뉴런", "{n} neuronas", "{n} نيورون"],
   "{amount}（無料枠）": ["{amount} (free allowance)", "{amount}（免费额度）", "{amount}(무료 한도)", "{amount} (cupo gratuito)", "{amount} (ضمن الحصة المجانية)"],
   "有料プラン換算（参考）": ["Equivalent at paid rates (estimate)", "按付费费率折算（参考）", "유료 요금 환산(참고)", "Equivalente a tarifa de pago (estimación)", "تقدير وفق أسعار الخطة المدفوعة"],
   "約 {amount}": ["About {amount}", "约 {amount}", "약 {amount}", "Aprox. {amount}", "نحو {amount}"],

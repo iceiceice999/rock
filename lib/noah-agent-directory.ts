@@ -11,8 +11,10 @@ import type { NoahPin } from './noah-pin-scene.ts';
 import { noahBundledSummaryJa } from './noah-summary-ja.ts';
 import type { NoahInstantId } from './noah-wish-instant.ts';
 
-type Family = { id: string; name: string; summary: string; summary_ja: string | null; external_key: string; repository: string | null; record_json: string; connect_json: string | null };
+type Family = { id: string; name: string; summary: string; summary_ja: string | null; external_key: string; repository: string | null; record_json: string; connect_json: string | null; first_seen_at?: number };
 export type DirectoryEntry = { firstParty?: 'business-training' | 'wordpress-maintenance' | 'ec-production'; cloudProfile?: NoahCloudProfile; card: NoahAgentCard; families: string[]; observedAt: number; createdAt?: number; hot?: number;
+  /** 載った時（「この 1 か月」の並び）。Noah の台帳で初めて見た時か、出所に書かれた出た時。どちらも分からない物は無し（確かめた時刻で代わりにしない）。 */
+  listedAt?: number;
   recommendationTags?: readonly string[]; executionIds?: readonly string[]; useCases?: NoahCollectionUseCase[]; collectionSources?: NoahCollectionSource[];
   /** Noah の小さな Agent（lib/noah-wish-cast-directory.ts）の印。 */
   instant?: NoahInstantId;
@@ -46,7 +48,7 @@ export function noahFamilyUrl(row: Pick<Family, 'repository' | 'record_json' | '
 export async function readNoahDirectory(deps: DirectoryDependencies, target?: { id: string; family: string | null }): Promise<DirectoryEntry[]> {
   const now = (deps.now ?? Date.now)();
   const [rows, snapshots] = await Promise.all([
-    deps.listed ? deps.db.prepare(`SELECT f.id,c.name,c.summary,c.summary_ja,c.external_key,c.repository,c.record_json,k.connect_json
+    deps.listed ? deps.db.prepare(`SELECT f.id,c.name,c.summary,c.summary_ja,c.external_key,c.repository,c.record_json,c.first_seen_at,k.connect_json
       FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
       LEFT JOIN noah_intake_checks k ON k.candidate_id=f.representative_id
       WHERE f.listed=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL ORDER BY f.id`).all<Family>() : Promise.resolve({ results: [] as Family[] }),
@@ -82,10 +84,14 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
   for (const { row, url, feedbackId } of families) {
     if (target && feedbackId !== targetId) continue;
     const existing = entries.get(feedbackId);
-    if (existing) { existing.families.push(row.id); continue; }
+    if (existing) {
+      existing.families.push(row.id);
+      if (row.first_seen_at) existing.listedAt = Math.min(existing.listedAt ?? Infinity, row.first_seen_at);
+      continue;
+    }
     // 収集機が書いた日本語の 1 行（summary_ja）を先に、無ければ同梱の写し（説明が 1 字でも違えば使わない）。
     const summaryJa = row.summary_ja || noahBundledSummaryJa(row.id, row.summary);
-    entries.set(feedbackId, { families: [row.id], observedAt: 0, card: { ...base(row.id, row.name, row.summary, row.external_key.split('/')[0], url), feedbackId,
+    entries.set(feedbackId, { families: [row.id], observedAt: 0, ...(row.first_seen_at ? { listedAt: row.first_seen_at } : {}), card: { ...base(row.id, row.name, row.summary, row.external_key.split('/')[0], url), feedbackId,
       ...(summaryJa ? { summaryJa } : {}),
       ...(familyPins.has(row.id) ? { pin: familyPins.get(row.id) } : {}) } });
   }
@@ -126,6 +132,9 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
     }
     entry.observedAt = Math.max(...item.sources.map(source => source.observedAt));
     entry.createdAt = item.createdAt;
+    // item.createdAt は、出た時が書いていない出所では「確かめた時の 7 日前」になり、いつまでも新しく見える。書いてある時刻だけを使う。
+    const dated = item.sources.flatMap(source => source.createdAt ? [source.createdAt] : []);
+    if (entry.listedAt === undefined && dated.length) entry.listedAt = Math.max(...dated);
     entry.hot = item.hot;
     entries.set(feedbackId, entry);
   }
@@ -146,7 +155,18 @@ function sourceEntries(entries: DirectoryEntry[], source: string): DirectoryEntr
   });
 }
 
-function stableDirectoryOrder(entries: DirectoryEntry[], source: string, order: 'hot' | 'new'): DirectoryEntry[] {
+/** 一覧の並べ方。hot: おすすめ順 / new: 出た順 / month: この 1 か月（docs/precedents/rulings/noah-home.md の R-noah-home-06）。値段の順は作らない。 */
+export const NOAH_DIRECTORY_ORDERS = ['hot', 'new', 'month'] as const;
+export type NoahDirectoryOrder = typeof NOAH_DIRECTORY_ORDERS[number];
+const DAY_MS = 86_400_000;
+/** 直近 30 日に載った物を、新しい順。同じ時刻は id の順。始まりは UTC の日の頭にそろえる（続きを読む間に、端のカードが抜けて並びが変わらないように）。 */
+function directoryMonth(entries: DirectoryEntry[], now: number): DirectoryEntry[] {
+  const from = Math.floor(now / DAY_MS) * DAY_MS - 30 * DAY_MS;
+  return entries.filter(entry => entry.listedAt !== undefined && entry.listedAt >= from)
+    .sort((a, b) => b.listedAt! - a.listedAt! || a.card.id.localeCompare(b.card.id));
+}
+function stableDirectoryOrder(entries: DirectoryEntry[], source: string, order: NoahDirectoryOrder, now: number): DirectoryEntry[] {
+  if (order === 'month') return directoryMonth(entries, now);
   return [...entries].sort((a,b) => {
     const rank = source === 'noah' ? b.observedAt-a.observedAt : order === 'new'
       ? (b.createdAt ?? 0)-(a.createdAt ?? 0)
@@ -156,12 +176,12 @@ function stableDirectoryOrder(entries: DirectoryEntry[], source: string, order: 
 }
 
 /** Search and rank the directory without applying the recommendation ranking. */
-export function searchNoahDirectory(entries: DirectoryEntry[], source: string, query: string, order: 'hot' | 'new' = 'hot'):
+export function searchNoahDirectory(entries: DirectoryEntry[], source: string, query: string, order: NoahDirectoryOrder = 'hot', now = Date.now()):
   { entries: DirectoryEntry[]; near: boolean } {
   const filtered = sourceEntries(entries, source);
   const groups = noahSearchTerms(query).filter(group => group.length);
-  if (!groups.length) return { entries: stableDirectoryOrder(filtered, source, order), near: false };
-  const baseline = stableDirectoryOrder(filtered, source, order);
+  if (!groups.length) return { entries: stableDirectoryOrder(filtered, source, order, now), near: false };
+  const baseline = stableDirectoryOrder(filtered, source, order, now);
   const baselineOrder = new Map(baseline.map((entry, index) => [entry.card.id, index]));
   const scored = baseline.map(entry => {
     const labels = entry.useCases?.map(category => NOAH_USE_CASE_LABELS[category]).join(' ') ?? '';
@@ -183,6 +203,6 @@ export function searchNoahDirectory(entries: DirectoryEntry[], source: string, q
 }
 
 /** Backwards-compatible array-only selector used by existing callers/tests. */
-export function selectNoahDirectory(entries: DirectoryEntry[], source: string, query: string, order: 'hot' | 'new' = 'hot') {
-  return searchNoahDirectory(entries, source, query, order).entries;
+export function selectNoahDirectory(entries: DirectoryEntry[], source: string, query: string, order: NoahDirectoryOrder = 'hot', now = Date.now()) {
+  return searchNoahDirectory(entries, source, query, order, now).entries;
 }

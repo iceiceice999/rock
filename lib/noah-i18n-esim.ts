@@ -29,12 +29,12 @@ export const NOAH_ESIM_MESSAGES = {
     'Volver a comprobar la disponibilidad',
     'التحقق من التوفر مرة أخرى',
   ],
-  '継続利用のeSIM　月800円（予定）': [
-    'eSIM for continued use · ¥800/month (planned)',
-    '持续使用 eSIM　每月 800 日元（计划）',
-    '계속 이용하는 eSIM　월 800엔(예정)',
-    'eSIM de uso continuo · ¥800/mes (previsto)',
-    'eSIM للاستخدام المستمر · ‏800 ين شهريًا (مخطط)',
+  '継続利用のeSIM　月{yen}円（予定）': [
+    'eSIM for continued use · ¥{yen}/month (planned)',
+    '持续使用 eSIM　每月 {yen} 日元（计划）',
+    '계속 이용하는 eSIM　월 {yen}엔(예정)',
+    'eSIM de uso continuo · ¥{yen}/mes (previsto)',
+    'eSIM للاستخدام المستمر · ‏{yen} ين شهريًا (مخطط)',
   ],
   '提供準備中です。初回体験は無料です。継続利用の契約・課金は現在受け付けていません。': [
     'Still preparing. The first experience is free. Recurring-use contracts and billing are not currently available.',

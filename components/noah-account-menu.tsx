@@ -41,7 +41,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
   const dailyPercent = dailyLeft === null ? null : noahAllowancePercent(dailyLeft, locale);
   const number = new Intl.NumberFormat(locale);
   const dailyBalance = dailyAllowance
-    ? t('{remaining} / {limit} neuron', {
+    ? t('{remaining} / {limit} ニューロン', {
       remaining: number.format(dailyRemaining ?? 0),
       limit: number.format(dailyAllowance.limit ?? 0),
     })
@@ -50,7 +50,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
   const dailyDotCount = dailyLeft === null ? 0 : dailyRemaining === 0 ? 0 : Math.max(1, Math.round(dailyLeft * NEURON_DOT_COUNT));
   const neuronDotsLabel = dailyAllowance && dailyPercentLabel
     ? `${dailyBalance} · ${dailyPercentLabel}`
-    : t('neuron残高の内訳は未取得です');
+    : t('ニューロン残高の内訳は未取得です');
 
   useEffect(() => {
     if (!browserReady) return;
@@ -116,18 +116,17 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
             {/* 大きく出すのは「今日の無料クラウド」と「残り N%」。元の数は下に小さく（spec-250 の 4.2）。呼び名は利用状況の画面（noah-allowance-view.ts の cloud-day の title）と同じ。 */}
             <strong id={`${menuId}-neuron-title`}>{t(NOAH_ALLOWANCE_TEXT['cloud-day'].title)}</strong>
             <details className={styles.creditsDisclosure}>
-              <summary aria-label={t('neuronの丸の色について')}>
+              <summary aria-label={t('ニューロンの丸の色について')}>
                 <CircleHelp size={17} aria-hidden="true" />
                 <span className={styles.creditsVisuallyHidden}>{t('丸の色について')}</span>
               </summary>
               <div className={styles.creditsDisclosureBody}>
                 <p>{t('丸の色の意味は次の通りです。')}</p>
                 <ul className={styles.creditsLegend}>
-                  <li><span className={`${styles.creditsLegendChip} ${styles.creditsLegendPermanent}`} aria-hidden="true" />{t('永久neuron = 緑')}</li>
-                  <li><span className={`${styles.creditsLegendChip} ${styles.creditsLegendExpiring}`} aria-hidden="true" />{t('期限付きneuron = オレンジ')}</li>
+                  <li><span className={`${styles.creditsLegendChip} ${styles.creditsLegendExpiring}`} aria-hidden="true" />{t('期限付きニューロン = オレンジ')}</li>
                 </ul>
                 <p>{dailyAllowance
-                  ? t('確認できた今日のクラウド枠だけを期限付きneuronとして表示しています。')
+                  ? t('確認できた今日のクラウド枠だけを期限付きニューロンとして表示しています。')
                   : t('残高データはまだ取得できないため、現在は中立色の丸を表示しています。')}</p>
               </div>
             </details>
@@ -144,7 +143,9 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
         <Link href="/noah/esim" prefetch={false} className={styles.creditsAction} data-action="esim">
           <RadioTower size={19} aria-hidden="true" />
           <span className={styles.creditsActionCopy}>
-            <strong>{t('neuronを増やす')}</strong>
+            {/* 月の枠を配る仕組みは、まだ無い。押しても増えないので「準備中」と書く（W-noah-neuron-3）。 */}
+            <strong>{t('eSIM で月の枠が付きます')}</strong>
+            <small>{t('（準備中）')}</small>
           </span>
           <span className={styles.creditsActionCta}>{t('eSIMへ')}</span>
         </Link>
