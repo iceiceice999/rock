@@ -1,6 +1,7 @@
 // 定期便の台帳（task 124）の試験の台。本番と同じ migration（0055 と 0071）を、メモリの SQLite に流し、D1 の形（prepare・bind・first・all・run・batch）で包む。
 // batch は 1 回 50 文・1 文 100 個の値まで（D1 の上限と同じ）。hooks.failBatch が真を返す batch は、途中で失敗させる（締めの途中で止まった時の試験）。
 // options.migrations で流す migration を選べる（表が足りない時の試験）。options.arkChildren で、こどもの Ark を締めの人数に足す（作業票 286）。options.flags で、切り替えの読み方（parseNoahTeikibinFlags の結果）をそのまま渡せる。
+import { PORT_DAY_SEED } from './port-day.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createNoahTeikibinApi } from '../../../lib/noah-teikibin-api.ts';
@@ -64,6 +65,8 @@ export function teikibinFixture(t, options = {}) {
     // 決まった並びの乱数（受け取り番号が、試験ごとに同じになる）。
     random: (size) => Uint8Array.from({ length: size }, () => ((seed = (seed * 1103515245 + 12345) % 2147483648) >>> 16) & 255),
     // こどもの Ark（作業票 286）を締めの人数に足すか。渡さない時は、今までどおり閉じている。
+    // 寄港日の種。options.portDaySeed: null で、種の無い環境を作る。
+    portDaySeed: options.portDaySeed === undefined ? PORT_DAY_SEED : options.portDaySeed,
     ...(options.arkChildren ? { arkChildren: true } : {}),
   };
   const flags = options.flags ?? { open: options.open ?? true, key: options.key === undefined ? KEY : options.key, warnings: [] };
@@ -112,5 +115,5 @@ export function teikibinFixture(t, options = {}) {
     return operator({ action: 'close', month, form: p.form, reserveBps: p.reserve, dividendBps: p.dividend, planPrice: p.price, digest: preview.body.digest });
   }
   const store = createNoahTeikibinStore(deps);
-  return { sql, db, deps, hooks, batches, flags, call, post, operator, member, close, store, advance: (ms) => { clock += ms; } };
+  return { sql, db, deps, hooks, batches, flags, call, post, operator, member, close, store, advance: (ms) => { clock += ms; }, goto: (ms) => { clock = ms; } };
 }

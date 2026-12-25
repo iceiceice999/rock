@@ -358,7 +358,8 @@ export default function NoahTeikibinOperator() {
     try {
       const response = await fetch(`/api/noah/teikibin?export=${encodeURIComponent(month)}`, { cache: 'no-store' });
       if (!response.ok) {
-        setNotice('一覧を受け取れませんでした。');
+        const refused = (await response.json().catch(() => null)) as { error?: string } | null;
+        setNotice(refused?.error ?? '一覧を受け取れませんでした。');
         return;
       }
       const url = URL.createObjectURL(await response.blob());
