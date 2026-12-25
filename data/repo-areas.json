@@ -586,8 +586,8 @@
           "ownerRole": "DEV05",
           "name": "自動入力と登録の代行（ブラウザ・iOS・Android）",
           "words": ["autofill", "registration", "register", "registered", "browser", "identity", "ios", "signin"],
-          "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md"],
-          "also": ["オートフィル"]
+          "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md", "docs/services/noah-identity-seal.md"],
+          "also": ["オートフィル", "投函口", "パスポート", "本人確認の書類"]
         },
         {
           "id": "publish",
