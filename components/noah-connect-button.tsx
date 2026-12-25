@@ -37,11 +37,14 @@ export type NoahConnectShare = {
   lockRef: { current: boolean };
   /** 応答が届かなかった「接続」の操作 ID。もう片方のボタンで押し直しても、同じ ID で送る。 */
   operationRef: { current: string | null };
+  /** 開いている確かめの箱（「接続を確認」）。2 つのボタンで 1 つだけ。second は、2 つ目のボタンの箱か。example は、「この例を使う」から開いたか。 */
+  confirmation: { second: boolean; example: boolean } | null; setConfirmation: (confirmation: { second: boolean; example: boolean } | null) => void;
 };
 export function useNoahConnectShare(): NoahConnectShare {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [confirmation, setConfirmation] = useState<NoahConnectShare['confirmation']>(null);
   const lockRef = useRef(false), operationRef = useRef<string | null>(null);
-  return { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef };
+  return { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef, confirmation, setConfirmation };
 }
 
 export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline, connectLabel, share, second = false }: {
@@ -77,8 +80,9 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   const {t}=useNoahLocale();
 
   const own = useNoahConnectShare();
-  const { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef } = share ?? own;
-  const [confirmation, setConfirmation] = useState<boolean | null>(null);
+  const { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef, confirmation: opened, setConfirmation } = share ?? own;
+  // このボタンの下に出す確かめの箱。もう片方で開くと、こちらは閉じる。
+  const confirmation = opened?.second === second ? opened.example : null;
   const confirmationId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -124,7 +128,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     if (inFlight.current || lockRef.current) return;
     inFlight.current = true; lockRef.current = true; feedbackPending.current = true;
     inline?.onBusy(true);
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice(''); setConfirmation(null);
     try { await action(); } catch { clearFeedback(); setError(NOAH_READY_TEXT.offline); } finally {
       inFlight.current = false; lockRef.current = false;
       setBusy(false);
@@ -153,7 +157,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   function press(useExample = false, confirmed = false) {
     if (view.disabled || inFlight.current || lockRef.current) return;
     if (view.action === 'connect' && onboarding?.formId && !confirmed) {
-      setConfirmation(useExample);
+      setConfirmation({ second, example: useExample });
       return;
     }
     if (signedIn && (view.action === 'connect' || view.action === 'retry')) {
@@ -175,6 +179,13 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     // 1 回だけ（サインインの状態が分かった時）。
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [resume, signedIn]);
+  // つながったら、開いたままの確かめの箱を閉じる（別の要求がつないだ時も。「切る」の後に、押していない箱が出ない）。
+  const connected = connection?.state === 'connected';
+  useEffect(() => {
+    if (connected) setConfirmation(null);
+    // setConfirmation は useState の setter（親と分け合う時も同じ物）で、変わらない。
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected]);
   // 「つなぎました」は 3 秒で消す。
   useEffect(() => {
     if (!notice) return;

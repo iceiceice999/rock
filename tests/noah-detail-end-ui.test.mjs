@@ -278,6 +278,43 @@ void test('R-08: with a first-request example each button asks in its own place 
   same(page, 'connected');
 });
 
+void test('R-08: the two buttons share one confirmation box; it closes when the operation starts and when the Agent is connected, and it does not come back after cutting', async () => {
+  const detail = listed({ id: 'mcp-registry:ai.enzos/enzos', host: 'enzos.ai', pin: undefined });
+  const confirmations = (page) => page.nodes().filter((node) => node.props['data-noah-connect-confirmation'] !== undefined);
+  const inside = (page, box) => confirmations(page).every((node) => page.nodes(box).includes(node));
+  const submit = (page, box) => { page.nodes(box).find((node) => node.type === 'form').props.onSubmit({ preventDefault() {}, nativeEvent: { submitter: { getAttribute: () => null, focus() {} } } }); page.render(); };
+  for (const last of ['top', 'bottom']) {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const { ui, page } = open(detail, { connect: async () => { await gate; return { body: CONNECTED }; },
+      extra: ({ url, method }) => url === '/api/noah/connect/conn-1' && method === 'POST' ? { body: { id: 'conn-1', state: 'disconnected', revision: 2 } } : null });
+    await page.flush();
+    const boxOf = (place) => (place === 'top' ? topBox(page) : endBox(page));
+    // 上と下の両方で押しても、箱は、後に押した方に 1 つだけ。
+    submit(page, boxOf(last === 'top' ? 'bottom' : 'top'));
+    submit(page, boxOf(last));
+    assert.equal(confirmations(page).length, 1, last);
+    assert.ok(inside(page, boxOf(last)), last);
+    assert.equal(sent(ui).length, 0, last);
+    // 確かめて、つなぐ操作が始まった時に、もう無い。
+    page.nodes(confirmations(page)[0]).find((node) => node.type === 'button' && page.text(node) === '接続').props.onClick({ preventDefault() {} });
+    page.render();
+    assert.equal(confirmations(page).length, 0, `${last}: started`);
+    release();
+    await page.flush();
+    assert.equal(endBox(page).props['data-noah-detail-end'], 'connected', last);
+    assert.equal(confirmations(page).length, 0, `${last}: connected`);
+    // 知らせが消えた後も、「切る」の後も、押していない箱は出ない。押せば、また開く。
+    await page.tick(3100);
+    await page.click('切る');
+    assert.equal(endBox(page).props['data-noah-detail-end'], 'open', last);
+    assert.equal(confirmations(page).length, 0, `${last}: cut`);
+    assert.equal(ui.calls.filter((call) => call.method === 'POST' && call.url === '/api/noah/connect').length, 1, last);
+    submit(page, boxOf(last));
+    assert.equal(confirmations(page).length, 1, `${last}: again`);
+  }
+});
+
 void test('R-08: coming back from sign-in continues once, and a connection another request is preparing is re-read by one button only', async () => {
   // サインインから戻った時の続きは、1 つ目のボタンだけが行う（同じ操作 ID で 1 回）。
   const handoff = { agentId: 'io.example/market-agent', id: '00000000-0000-4000-8000-0000000000aa', at: NOW };
