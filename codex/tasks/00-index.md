@@ -3,6 +3,9 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- 未着手 [379 377 を本物の Mac と Codex で確かめる。利用枠切れの見分けの材料を集める](379-eve-ready-check-on-mac.md)（先に要る物: 377。Mac の上で動かす。確認の窓の 3 回は本人が押す）
+- 未着手 [378 Mac の Agent モードから、設計書を担当に分けて AMC へ渡す（発案）](378-eve-mac-team.md)（先に要る物: 377）
+- ✅（2026-12-25、PR #436）[377 Eve の決まりのファイル（EVE.md）と、送る前の確かめ](377-eve-rules-and-ready-check.md)。本物の Mac・Codex・確認の窓での確かめは 379。
 - ✅（2026-12-25、PR は本文で）[365 新着モデルの見張り（公式の口だけで候補の表）](365-eve-model-watch.md)。試験 28 件。本物の口で確かめ済み。
 - ✅（2026-12-25、PR は本文で）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。
 - 未着手 [369 稼ぐボタン（会話なし・最初の 1 回の同意だけ。発案）](369-eve-earn-button.md)（先に要る物: 293・350・351。本人の答え待ち）
@@ -30,9 +33,9 @@
 - ✅（2026-12-25、PR #370）[343 PR #370（投函口の箱）を入れる](343-land-identity-seal-370.md)（先に要る物: 340）
 - ✅（2026-12-25、PR #368）[344 PR #368（Eve の精度の記録）を入れる](344-land-eve-build-record-368.md)（先に要る物: 343）
 - ✅（2026-12-25、PR #366）[345 PR #366（速い便）を入れる](345-land-compute-express-366.md)（先に要る物: 344）
-- 未着手 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（先に要る物: 342）
-- 未着手 [347 PR #353（手放す物。#329 を含む）を入れる](347-land-letting-go-353.md)（先に要る物: 346）
-- 未着手 [348 入れない PR の一覧と理由](348-hold-and-close-list.md)（先に要る物: 341・347）
+- 保留 [346 PR #383（話した人を見分ける）を入れる](346-land-who-spoke-383.md)（2026-12-25 に main は取り込み済み。native OS の検査が緑になるまで待つ）
+- ✅ [347 PR #353（手放す物。#329 を含む）を入れる](347-land-letting-go-353.md)（[PR #353](https://github.com/iceiceice999/rock/pull/353)。Mac の受入は未実施）
+- ✅（2026-12-25、[PR #353](https://github.com/iceiceice999/rock/pull/353)）[348 入れない PR の一覧と理由](348-hold-and-close-list.md)。PR は閉じていない。#343・#357 は本人待ち
 - ✅（2026-12-24、PR #395）[350 Dove のサーバー側（決まり・渡す箱・端末の口・Eve の提案）。296 を置き換える](350-noah-dove-server.md)
 - ✅（2026-12-24、PR #395）[351 Dove の応募を、本人の Mac が受け取って 1 回だけ送る](351-noah-dove-mac.md)
 - ✅（2026-12-25、PR #404）[352 登録した売り場の決まりを読んで印を付ける](352-earn-venue-terms.md)（先に要る物: なし）
@@ -305,7 +308,7 @@
 
 | 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | ✅ 質問 14 個を [docs/noah/legal-questions.md](../../docs/noah/legal-questions.md) に作った（Claude、2026-12-04。ブランチ `claude/noah-legal-questions-20261204`。PR はまだ無い）。聞くのは本人 |
 
-| 157 | [157-noah-autofill-everywhere.md](157-noah-autofill-everywhere.md) | どこでも自動入力（登録Agentの端末側）: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き。端末に入れる部品は本人の回答の後 | 🔶 第 1 段（中核）と PC の Chrome の拡張機能の試作（欄の下の候補）を作った（Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。単体試験 14 件と本物の Chrome（3 本）で確認。iPhone・Android の部品と重要な項目の保存先は未実装。 ✅ 相棒とPCのChrome拡張をつなぎ、合成フォームへの入力と停止を確認（mainへ直接反映）。 ✅ iPhone用Safari拡張・iOS自動入力拡張を実装しビルドを確認（mainへ直接反映）。 ✅ Safari接続画面の中央ロゴで接続・解除を確認（mainへ直接反映）。 ✅ Pixel 10のVanadium・別アプリへの入力を確認（mainへ直接反映）。 ✅ Pixelのロゴ接続管理とNöahの表示名を更新（mainへ直接反映）。 ✅ iOS設定とSafariでもNöahの表示名を確認（mainへ直接反映）。 ✅ iPhone接続画面の写真背景を確認（mainへ直接反映）。 ✅ Pixel 10のプレビューでiPhoneと同じ接続画面の写真を確認（mainへ直接反映）。 ✅ Chromeの拡張名とロゴをNöahに更新（mainへ直接反映）。 ✅ Chromeのロゴと接続済みAgentの一括停止・再開を検証用ChromeとAPI試験で確認（mainへ直接反映）。 |
+| 157 | [157-noah-autofill-everywhere.md](157-noah-autofill-everywhere.md) | どこでも自動入力（登録Agentの端末側）: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き。端末に入れる部品は本人の回答の後 | 🔶 第 1 段（中核）と PC の Chrome の拡張機能の試作（欄の下の候補）を作った（Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。単体試験 14 件と本物の Chrome（3 本）で確認。iPhone・Android の部品と重要な項目の保存先は未実装。 ✅ 相棒とPCのChrome拡張をつなぎ、合成フォームへの入力と停止を確認（mainへ直接反映）。 ✅ iPhone用Safari拡張・iOS自動入力拡張を実装しビルドを確認（mainへ直接反映）。 ✅ Safari接続画面の中央ロゴで接続・解除を確認（mainへ直接反映）。 ✅ Pixel 10のVanadium・別アプリへの入力を確認（mainへ直接反映）。 ✅ Pixelのロゴ接続管理とNöahの表示名を更新（mainへ直接反映）。 ✅ iOS設定とSafariでもNöahの表示名を確認（mainへ直接反映）。 ✅ iPhone接続画面の写真背景を確認（mainへ直接反映）。 ✅ Pixel 10のプレビューでiPhoneと同じ接続画面の写真を確認（mainへ直接反映）。 ✅ Chromeの拡張名とロゴをNöahに更新（mainへ直接反映）。 ✅ Chromeのロゴと接続済みAgentの一括停止・再開を検証用ChromeとAPI試験で確認（mainへ直接反映）。 ✅ ココナラの個人出品者情報の初回登録を検証用Chromeで確認（0877fbde699）。実サイトの受理は未確認。 |
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
 | 160 | [160-codex-chat-backlog.md](160-codex-chat-backlog.md) | Codex のチャット（2026-11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書（進める順番・開いている PR との関係・節ごとの合格条件・ノエルに聞く事 17 個） | ✅ 指示書は [PR #218](https://github.com/iceiceice999/rock/pull/218)（2026-12-05 マージ）。4.1〜4.5・4.8〜4.14・4.16 の 1 番・5 章の 2 つの、15 の節は、それぞれの PR で main に入った（どの節がどの PR かは、指示書の「PR とマージ」の表）。渡していない節（4.6・4.7・4.15・4.16 の 2 番から後）は残る。 |
 
@@ -426,6 +429,8 @@
 | 272 | [272-codex-all-remaining-20261211.md](272-codex-all-remaining-20261211.md) | 12-10〜12-11 の設計書と引き継ぎ書を残らず実装して main へ入れる（Codex への指示書。Sol が指揮、Luna Max が作る） | ✅ [PR #318](https://github.com/iceiceice999/rock/pull/318)。履歴台帳と本報告を記録。Q/R/S/Z は一部、T/U は容量保留 |
 | 275 | [275-eve-agent-builder.md](275-eve-agent-builder.md) | Eve の子を作る Codex エージェントを、Noah の遺伝子の式につなぐ。登録スキルで有償募集を探し試作を改善する（Mac・クラウド・Eyeとみんなの計算） | ✅ main への直接反映（f9d8adaa5f3、3b28e85a8ca、88079567d39、eSIM引継ぎはmain直接反映）。✅ [相談からMacで試作](275-eve-agent-builder.md#conversation-trial)（b80b17ad700） |
 | 276 | [276-noah-detail-as-prediction-market.md](276-noah-detail-as-prediction-market.md) | 掲載中の Agent の詳細を、予測市場の詳細ページと同じ仕様にする（題名 → 月の札 → チャート → 月の行と売り買いのボタン → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 一番下に「つなげる」。右に売り買いのカード、スマホは下からの板）。設計は [spec-276](../../docs/noah/spec-276-detail-as-prediction-market.md) | ✅ PR #323（公開と本番の確かめはまだ） |
+| 277 | [277-noah-letting-go-complete.md](277-noah-letting-go-complete.md) | Noah「手放す物を見分ける」を完成品にする（判定の AI を PC の中の Gemma 4 だけに・1 回のダブルクリックで起動・結果を来た順に・本人が三択で決める・お別れのことば・部屋の物の写真） | ✅ [PR #353](https://github.com/iceiceice999/rock/pull/353)（#329 を含む。Mac の受入は 278 で未実施）|
+| 278 | [278-noah-letting-go-mac-acceptance.md](278-noah-letting-go-mac-acceptance.md) | 「手放す物を見分ける」を本人の Mac で確かめる（doctor・Gemma 4 を入れる・評価の組・読むだけの見分け・公開） | 未実施（Mac の空き容量不足で (a)-4-2 で停止。同じ所から再開）|
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 278 | [278-money-rules-port-day.md](278-money-rules-port-day.md) | お金の決まり 4 つ（寄港日＝満月の日にだけ出し入れ・決済の実費は取り分 0% なら受け取る側・16% の内訳に遺伝子の作者・最低 5,000 円を外す）。2026-12-13 本人指示。「満月の日」は 2026-12-25 に「秘密の種で決める日」へ置き換わった | ✅ PR #334 |
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | ✅ PR #332 |

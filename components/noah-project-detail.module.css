@@ -237,3 +237,6 @@
   gap: 6px;
 }
 .identityRow:has(.templateMeta button[aria-haspopup="dialog"]) { flex-wrap: wrap; }
+
+/* パンくずが最初に来る詳細も、上の帯の高さぶん下げる（277 K-2）。絵の無い詳細は上の規則、一番上の箱は noah-detail-top.module.css が下げるので、ここでは二重に下げない。 */
+.fullscreenDetail > .detailBreadcrumb:first-child { padding-top: calc(var(--noah-detail-header-height, 72px) + 14px); }
