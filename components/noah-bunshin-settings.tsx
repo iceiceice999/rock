@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { bunshinFreshnessLabel, bunshinKindLabel, bunshinTopicLabel, useBunshin, type BunshinPairView } from '@/lib/noah-bunshin-client';
-import type { BunshinStatementKind } from '@/lib/noah-bunshin';
+import { bunshinCanOpen, NOAH_BUNSHIN_LIMITS, type BunshinStatementKind } from '@/lib/noah-bunshin';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-bunshin-settings.module.css';
 
@@ -45,6 +45,7 @@ export default function NoahBunshinSettings() {
   const [audience, setAudience] = useState<string[]>([]);
   const [materialConsent, setMaterialConsent] = useState(false);
   const [status, setStatus] = useState<{ key: string; count: number; dropped: number } | null>(null);
+  const [confirmPanic, setConfirmPanic] = useState(false);
   if (!view) return null;
   const { me, limits, pairs } = view;
   const owned = pairs.filter((row) => row.side === 'owner');
@@ -113,7 +114,7 @@ export default function NoahBunshinSettings() {
     </> : <>
       <div className={styles.status}>
         <strong>{t(stateText(me.state, me.restReason))}</strong>
-        <p>{t('今は練習中です。分身は予想だけを書き、質問は全部あなたに届きます。')}</p>
+        {!me.answerDecided && <p>{t('今は練習中です。分身は予想だけを書き、質問は全部あなたに届きます。')}</p>}
         {me.state !== 'frozen' && <button type="button" disabled={pending}
           onClick={() => void send({ action: me.state === 'on' ? 'rest' : 'wake', revision: me.revision })}>
           {t(me.state === 'on' ? '分身を休ませる' : '分身を起こす')}
@@ -204,6 +205,49 @@ export default function NoahBunshinSettings() {
       </div>
       <div className={styles.section}>
         <h3>{t('当たりの数')}</h3>
+        {me.answerAvailable && <>
+          <label className={styles.check}>
+            <input type="checkbox" checked={me.answerDecided ?? false} disabled={disabled}
+              onChange={(event) => void send({ action: 'settings', revision: me.revision, answerDecided: event.target.checked })} />
+            {t('前に決めた事を、分身が返す')}
+          </label>
+          <form className={styles.fields} onSubmit={(event) => {
+            event.preventDefault();
+            const minRate = Number(new FormData(event.currentTarget).get('minRate'));
+            void send({ action: 'settings', revision: me.revision, minRate });
+          }}>
+            <label>{t('開けてよい線（%）')}<input key={me.minRate} name="minRate" type="number" required
+              min={NOAH_BUNSHIN_LIMITS.minRateFloor} max={100} defaultValue={me.minRate} disabled={disabled} /></label>
+            <button type="submit" disabled={disabled}>{t('保存')}</button>
+          </form>
+          {me.gates?.map((row) => {
+            const rate = me.rates.find((item) => item.topic === row.topic)?.decided ?? { samples: 0, hits: 0, rate: null };
+            const missing = Math.max(0, NOAH_BUNSHIN_LIMITS.samplesDecided - rate.samples);
+            const canOpen = bunshinCanOpen(rate, me.minRate, NOAH_BUNSHIN_LIMITS.samplesDecided);
+            return <div key={row.topic}>
+              <label className={styles.check}><input type="checkbox" checked={row.decided} disabled={disabled || (!row.decided && !canOpen)}
+                onChange={(event) => void send({ action: 'gate', which: 'decided', topic: row.topic, revision: row.revision, open: event.target.checked })} />
+                {t('{topic}: 前に決めた事を返す', { topic: t(bunshinTopicLabel[row.topic]) })}
+              </label>
+              <p>{t('{hits}／{samples} 件', { hits: formatNumber(rate.hits), samples: formatNumber(rate.samples) })}
+                {missing > 0 ? ' ・ ' + t('あと {n} 件', { n: formatNumber(missing) })
+                  : !canOpen ? ' ・ ' + t('当たりの線に届いていません。') : ''}</p>
+              {row.decidedReason === 'auto_miss' && <p>{t('外れが続いたので、閉じました。中身を見てから、開け直してください。')}</p>}
+              {row.decidedReason === 'owner' && <p>{t('本人が閉じています。')}</p>}
+            </div>;
+          })}
+        </>}
+        <button type="button" disabled={disabled} onClick={() => setConfirmPanic(true)}>{t('鍵を無くした')}</button>
+        {confirmPanic && <fieldset className={styles.fields} aria-label={t('鍵を無くした')}>
+          <p>{t('分身を休ませ、開いている仮の OK を全部取り消し、全部の相手とのつながりを終えます。')}</p>
+          <p>{t('本当に実行しますか。相手を招き直すまで、分身は使えません。')}</p>
+          <div className={styles.actions}>
+            <button type="button" disabled={disabled} onClick={async () => {
+              if (await send({ action: 'panic', revision: me.revision })) setConfirmPanic(false);
+            }}>{t('鍵を無くした')}</button>
+            <button type="button" disabled={pending} onClick={() => setConfirmPanic(false)}>{t('やめる')}</button>
+          </div>
+        </fieldset>}
         {me.rates.map((row) => <p key={row.topic}>{t('{topic}　前に決めた事: {rate}%（{hits}／{samples} 件）　仮の OK: {rate2}%（{hits2}／{samples2} 件）　聞きすぎ {overAsk} 件', {
           topic: t(bunshinTopicLabel[row.topic]), rate: formatNumber(row.decided.rate), hits: formatNumber(row.decided.hits),
           samples: formatNumber(row.decided.samples), rate2: formatNumber(row.provisional.rate), hits2: formatNumber(row.provisional.hits),

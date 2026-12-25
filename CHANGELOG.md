@@ -4,6 +4,7 @@
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
+- [作業票331](codex/tasks/331-noah-bunshin-decided.md)で前に決めた事を根拠と期限付きで返す段階を追加。訂正、自動停止、緊急停止を記録する。設定は既定で閉（[PR #423](https://github.com/iceiceice999/rock/pull/423)）。
 - 「稼ぎたい」の一言から、本人の登録情報でできる稼ぎ方を 3 つまで選んで出す（[願いの入口](docs/services/noah-wish.md)の 2 章の 6。`lib/eve-earn-plan.ts`・`GET /api/eve/earn`・`components/eve-earn-plan.tsx`。Eve の相談でも出る）。登録情報の中身は返さず、応募・公開・登録・支払いはしない。設定 `EVE_EARN_PHRASE` は既定で閉じる。探し続ける運転はまだ無い（W-eve-earn-phrase-1・2・4・5）。見直しの後、本人がする所・まだ Eve ができない所を一緒に出し、本人を確かめられない人には「足りない」と言わず、当たる一言を「稼ぎたい」の形だけに狭くした。
 - [探して無い時に、1 回押すと Eve が作り終わるまで進む流れ](docs/services/noah-make-on-miss.md)を追加。1 回きりの札で言葉を渡し、作った Agent を試して Jev の線で合否を決める。困りごとの入口と Chrome の横の窓からも渡せる（`lib/eve-make-handoff.ts`・`lib/jev-trial.ts`・`lib/noah-in-place-make.ts`・`components/noah-engineering-eve.tsx`）。設定 `EVE_MAKE_ONE_TAP` は閉じたまま。拡張はストアへ出していない（W-eve-search-to-build-1・2・4・5・6）。
 - [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。回線操作の試し実行と、試験用トークンの照合・生の番号の扱いを確認。実回線は未実施（PR #403）。

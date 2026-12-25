@@ -186,7 +186,7 @@ export function bunshinModelText(value: unknown): string {
 export async function bunshinPredict(input: {
   generate: BunshinGenerate | null; candidates: (BunshinCandidate & { state: string })[]; topic: BunshinTopic;
   question: string; undo: string | null; reversibleClaim: boolean;
-}): Promise<{ topic: BunshinTopic; decision: BunshinDecision }> {
+}): Promise<{ topic: BunshinTopic; decision: BunshinDecision; judgement?: BunshinJudgement }> {
   const { generate, topic, question } = input;
   const ask = (reason: BunshinReason, effective = topic) =>
     ({ topic: effective, decision: { kind: 'ask' as const, reason, evidence: [] } });
@@ -200,6 +200,6 @@ export async function bunshinPredict(input: {
   if (bunshinRequiresOwner(effective)) return ask('topic', effective);
   const confirmed = await bunshinConfirm(generate, question, judgement, new Map(candidates.map((row) => [row.id, row.text])));
   const confirmedTopic = bunshinStrictestTopic([effective, confirmed.topic]);
-  return { topic: confirmedTopic, decision: bunshinDecide({ topic: confirmedTopic, judgement: confirmed,
+  return { topic: confirmedTopic, judgement: confirmed, decision: bunshinDecide({ topic: confirmedTopic, judgement: confirmed,
     undo: input.undo, reversibleClaim: input.reversibleClaim, decidedOpen: true, provisionalOpen: true, openProvisionals: 0 }) };
 }
