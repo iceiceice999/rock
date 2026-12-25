@@ -71,9 +71,11 @@ export const eveOneTapTrialRun = (plan: { name: string; summary: string; input: 
   typeof prompt === 'string' && prompt === eveOneTapTrialInput(plan);
 /**
  * クラウドの理由を、画面に出してよい文にする。無い時と、英語の符号（not_found など。機械どうしの言葉）の時は、やさしい文に替える。
+ * 英語の文（通信が切れた時に、ブラウザーが作る「Failed to fetch」など）も、そのまま出さない。Noah の理由の文は日本語なので、英語の文字だけの文は、知らない文とみなす。
  */
 export const eveOneTapCloudReason = (reason: string | undefined) =>
-  !reason || /^[A-Za-z][A-Za-z0-9_-]*$/u.test(reason) ? 'クラウドで試せませんでした。時間をおいて、もう一度試してください。' : reason;
+  !reason?.trim() || /^[A-Za-z][A-Za-z0-9_-]*$/u.test(reason) ? 'クラウドで試せませんでした。時間をおいて、もう一度試してください。'
+    : /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u.test(reason) ? '通信できませんでした。もう一度試してください。' : reason;
 /** Jev の足りない所を、画面と Eve への頼みの両方に使う文と値にする。how が want の時は、守る条件の書き方。 */
 export function eveOneTapNeedText(need: JevTrialNeed, how: 'missing' | 'want' = 'missing'): [string, Record<string, string | number>] {
   if (how === 'want' && need.kind !== 'refused') return need.kind === 'include' ? ['「{word}」を含む', { word: need.word }]

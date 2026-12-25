@@ -38,6 +38,7 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
           if (slow && ++asked >= slowFrom) await slow;
           if (confirmEvery && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
           if (hold.full) return { status: 429, body: { error: '枠が埋まっています。' } };
+          if (hold.offline) throw TypeError('Failed to fetch');
           if (hold.chat) return { status: 503, body: { error: '返答を受け取れませんでした。' } };
           return next(chat) ?? { body: { ownerScope: owner, reply: '案です。', plan, candidates: [] } };
         }
@@ -432,6 +433,13 @@ void test('クラウドの英語の符号（not_found）を、画面に出さな
   w.hold.lost = true;
   const v = w.visit(); await v.page.flush();
   assert.equal(v.state(), 'stopped'); assert.doesNotMatch(v.page.text(), /not_found/u); assert.match(v.page.text(), /クラウドで試せませんでした/u);
+});
+
+void test('通信が切れて止まった時も、英語の文（Failed to fetch）を画面に出さない。押すと、続きから進む', async () => {
+  const w = world({ hold: { offline: true } }), v = w.visit({ ticket: true }); await v.page.flush();
+  assert.equal(v.state(), 'stopped'); assert.doesNotMatch(v.page.text(), /Failed to fetch/u); assert.match(v.page.text(), /通信できませんでした。もう一度試してください。/u);
+  w.hold.offline = false; await v.page.click('続きから作る'); await v.page.flush(); await v.page.tick(1500); await v.page.flush();
+  assert.equal(v.visits.length, 1); assert.equal(w.agents.size, 1);
 });
 
 void test('開き直した後の作り直しが、枠で止まった時も、本人の言葉が下書きに戻る', async () => {

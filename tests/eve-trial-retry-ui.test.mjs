@@ -133,6 +133,14 @@ void test('クラウドにまだ届いていない回を見て、英語の符号
   assert.equal(eveOneTapCloudReason('今日の枠を使い切りました。'), '今日の枠を使い切りました。');
 });
 
+void test('英語の文の理由（通信が切れた時など）は、そのまま画面に出さない。「通信できませんでした」に替える（6 つの言葉）', () => {
+  const offline = '通信できませんでした。もう一度試してください。';
+  for (const reason of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.', 'Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON', 'The user’s request was aborted.']) assert.equal(eveOneTapCloudReason(reason), offline, reason);
+  // Noah の理由の文は、英語の語や数が混ざっていても、そのまま出す。
+  for (const reason of ['Agent を作れませんでした。', 'クラウドの枠（12 回）を使い切りました。', '試す Agent を確認してください。']) assert.equal(eveOneTapCloudReason(reason), reason);
+  assert.equal(NOAH_MESSAGES[offline]?.length, 5);
+});
+
 void test('設定が閉じている時・印の無い Agent・通った Agent には、何も足さない（通信も増えない）', async () => {
   for (const options of [{ open: false }, { trial: 'passed' }, { trial: null }, { open: false, trial: null }]) {
     const s = setup(options); await s.page.flush(); await s.page.tick(0);
