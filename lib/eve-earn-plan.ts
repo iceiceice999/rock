@@ -105,10 +105,12 @@ const ANY_GIG = ['writing'];
 const TEXT_WORK: ReadonlySet<NoahCapability> = new Set<NoahCapability>(['content.script', 'content.article']);
 const ROLE_LABEL = new Map(revenueRoles.map(([id, , label]) => [id, label]));
 
-/** 一言で進めてよい工程は、調べる・作るまで（R-04）。応募・公開・返信・発送は入れない。 */
-const START: ReadonlySet<NoahCapability> = new Set<NoahCapability>([
-  'research.market', 'research.offer', 'content.script', 'content.article', 'content.image', 'content.video', 'content.voice', 'product.digital',
-]);
+/**
+ * 一言で進めてよい工程は、調べる・作るまで（R-04）。応募・公開・返信・発送は入れない。
+ * 画像・動画・声を作る工程（MEDIA）も入れない。「稼ぐ」の Agent は文しか返せないので、始められる所には出さず、止まる所に「まだ Eve ができない」と出す。
+ */
+const START: ReadonlySet<NoahCapability> = new Set<NoahCapability>(['research.market', 'research.offer', 'content.script', 'content.article', 'product.digital']);
+const MEDIA: ReadonlySet<NoahCapability> = new Set<NoahCapability>(['content.image', 'content.video', 'content.voice']);
 const KIND = { gig: 'job', digital: 'work', commerce: 'shop' } as const;
 const verified = capabilities.verified as NoahVerifiedCapabilities;
 const hasTools = (capability: NoahCapability) => (verified[capability]?.length ?? 0) > 0;
@@ -174,12 +176,12 @@ function yourSteps(plan: NoahBlueprintPlan): EveEarnOption['yours'] {
   return plan.steps.filter((step) => step.kind !== 'auto').flatMap(ownerSteps);
 }
 /**
- * 進めない工程 1 つの、理由。本人の工程は yours。確かめた部品が無い工程は gap。
+ * 進めない工程 1 つの、理由。本人の工程は yours。確かめた部品が無い工程と、文では作れない工程（MEDIA）は gap。
  * 部品はあるが、一言で進めてよい工程（START）に無い物は、外へ出す工程なので outside。
  */
 function stopOf(step: PlanStep): EveEarnStop[] {
   if (step.kind !== 'auto') return ownerSteps(step).slice(0, 1).map((item) => ({ ...item, why: 'yours' as const }));
-  const known = !step.capability || NOAH_BUILTIN_CAPABILITIES.includes(step.capability) || hasTools(step.capability);
+  const known = !step.capability || (!MEDIA.has(step.capability) && (NOAH_BUILTIN_CAPABILITIES.includes(step.capability) || hasTools(step.capability)));
   // 売り場の名前で始まる工程（規約を確かめる、など）は、名前を {place} に分ける（売り場の数だけ、訳を持たない）。
   const place = step.account ? PLACE.get(step.account) : undefined;
   const named = place && step.label.startsWith(place) ? { text: `{place}${step.label.slice(place.length)}`, place } : { text: step.label };

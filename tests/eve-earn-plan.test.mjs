@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createEveEarnApi, eveEarnFacts, eveEarnOpen } from '../lib/eve-earn-api.ts';
-import { EVE_EARN_LIMIT, EVE_EARN_UNKNOWN, EVE_EARN_NEEDS, EVE_EARN_NEED_LABELS, EVE_EARN_PICKS, eveEarnPlan } from '../lib/eve-earn-plan.ts';
+import { EVE_EARN_LIMIT, EVE_EARN_UNKNOWN, EVE_EARN_NEEDS, EVE_EARN_NEED_LABELS, EVE_EARN_PICKS, eveEarnPlan, eveEarnStop } from '../lib/eve-earn-plan.ts';
 import { roles } from '../lib/eve-revenue-roles.ts';
 import { NOAH_ACCOUNTS, NOAH_CAPABILITIES, noahAccountGain, noahBlueprints, noahPlanBlueprints } from '../lib/noah-business.ts';
 import { noahVenue, venueSendMode } from '../lib/noah-hands.ts';
@@ -63,6 +63,18 @@ await test('Shopify は、要る 5 つがそろった人にだけ「登録情報
 
 /** 文だけでできあがる工程（出品の文・記事）が、始められる工程にあるか。設計図の能力から数え直す。 */
 const draftable = (option) => option.steps.some((label) => ['content.script', 'content.article'].includes(PLANNED.get(option.id).steps.find((step) => step.label === label)?.capability));
+
+await test('「稼ぐ」の Agent は文しか返せない: 画像・動画・声を作る工程を、「始められる所」に出さない。止まる所に、まだできない工程として出す', () => {
+  const media = (id) => PLANNED.get(id).steps.filter((step) => ['content.image', 'content.video', 'content.voice'].includes(step.capability)).map((step) => step.label);
+  let shown = 0;
+  for (const person of EVERY) for (const pick of [null, ...EVE_EARN_PICKS.map((item) => item.id)]) for (const option of eveEarnPlan(person, pick).options) {
+    for (const label of media(option.id)) assert.equal(option.steps.includes(label), false, `${option.id} ${label}`);
+    for (const stop of eveEarnStop(option.id, person.accounts)) if (media(option.id).includes(stop.text)) { shown += 1; assert.equal(stop.why, 'gap', option.id); }
+  }
+  assert.ok(shown > 0);
+  assert.deepEqual(eveEarnPlan(PEOPLE.nothing).options[0].steps, ['出品ページを作る']);
+  assert.ok(eveEarnStop('gig:writing:coconala', []).some((stop) => stop.text === '出品の画像を作る' && stop.why === 'gap'));
+});
 
 await test('登録情報が 1 つも無い人の 1 つ目は、文だけで本当に作れる工程がある物。調べるだけの物を、1 つ目にしない', () => {
   for (const person of [PEOPLE.nothing, EVE_EARN_UNKNOWN, facts([], [], [], 'stopped')]) for (const pick of [null, ...EVE_EARN_PICKS.map((item) => item.id)]) {
