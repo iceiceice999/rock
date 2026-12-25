@@ -1,23 +1,27 @@
 /**
- * 確かめた型の棚と、負の周期表のマスの部品の棚（W-eve-need-resolution-3・8。R-eve-need-resolution-03・06）。
+ * 確かめた型の棚と、負の周期表のマスの部品の棚（W-eve-need-resolution-3・8。R-eve-need-resolution-03・06・10）。
  *
  *  - 型: Jev の試験に通り、しかも本人が「消えた」と答えた作り方。残すのは、粗い欄・役割・部品の番号・合格条件・例題だけ。
  *    本人の 1 文・負の印の言葉・名前は、受け取る口そのものを持たない（粗い欄だけから作り直す）。慎重な負は、分野と時間帯を持たない。
- *    同じ負を頼んだ人が EVE_SHARED_BUILD_MIN_PEOPLE 人になるまでは、誰にも出さない（1 人の中身が透けるため）。
+ *    中身は設計だけなので、型があれば 2 人目から使う（人数の線は無い）。人数や負の中身を見せる線は、lib/eve-need-birth.ts が持つ。
+ *    運営の Eve が先に作った型も、同じ棚に入る。本人の「消えた」の代わりに、例題が全部 Jev に通った時だけ作れ、origin の印が付く。
  *  - マスの部品: 役割 × 分野の部品。材料に本人の言葉が入らないので、頼んだ人が 1 人でも作って置いてよい。
  *    同じマスの部品は 1 つだけ（無い時だけ書く、で守る）。
  *
- * 置き場は R2。人の印は、どちらにも書かない。「何人が頼んだか」は、呼ぶ側が表（eve_need_builds）で数えて渡す。
+ * 置き場は R2。人の印は、どちらにも書かない。
  */
-import { EVE_SHARED_BUILD_MIN_PEOPLE } from './eve-need-birth.ts';
+import { eveNeedTypeKey } from './eve-need-birth.ts';
 import { EVE_CELL_ROLES, eveCellKey, type EveCellDomain, type EveCellKey } from './eve-need-cells.ts';
 import type { EveNeedRequestBucket } from './eve-need-requests.ts';
 import { eveNeedCoarseFrom, eveNeedSpec, type EveNeedCoarseFrame } from './eve-need-spec.ts';
 import { NOAH_NEED_DOMAINS, type NoahCardRole } from './noah-need-concepts.ts';
 import { EVE_BUILD_INSTRUCTIONS_LIMIT } from './eve-personal-build.ts';
-import { jevTrialNeeds } from './jev-trial.ts';
+import { jevTrialNeeds, jevTrialVerdict } from './jev-trial.ts';
 
+export { eveNeedTypeKey };
 export const EVE_NEED_SHELF_PREFIX = 'eve/need-types/v1/';
+/** 運営が先に作った型に付ける、画面の印。 */
+export const EVE_NEED_TYPE_OPERATOR_LABEL = '運営が先に作った';
 
 export type EveNeedType = {
   schema: 'eve-need-type/1';
@@ -28,13 +32,10 @@ export type EveNeedType = {
   parts: EveCellKey[];
   acceptance: string;
   examples: string[];
+  /** 運営の Eve が先に作った型だけに付く。本人の負から生まれた型には無い。 */
+  origin?: 'operator';
 };
 export type EveNeedCellPart = { schema: 'eve-need-cell/1'; key: EveCellKey; does: string; accept: string; instructions: string };
-
-/** 型の鍵。時間帯は人ごとの違いなので入れない。種類が読めない負は、型にしない（null）。 */
-export function eveNeedTypeKey(coarse: EveNeedCoarseFrame | null | undefined): string | null {
-  return coarse?.kind ? [coarse.kind, coarse.stage ?? 'any', coarse.domain ?? 'any', coarse.period ?? 'any'].join('.') : null;
-}
 
 /** 例題は、粗い欄だけから作る。受け取った例題は使わない（本人の文が入る口を作らないため）。 */
 function examplesOf(coarse: EveNeedCoarseFrame): string[] {
@@ -61,6 +62,17 @@ export function eveNeedType(input: { coarse: EveNeedCoarseFrame; sensitive: bool
   };
 }
 
+/**
+ * 運営の Eve が先に作った型。outputs は、型の例題（examples の順）ごとの出力の文。
+ * 合否は、呼ぶ側の言葉を信じずに、ここで Jev に 1 つずつ見せる。1 つでも通らない時・数が合わない時は、型を作らない（null）。
+ */
+export function eveNeedOperatorType(input: { coarse: EveNeedCoarseFrame; roles: readonly NoahCardRole[]; parts: readonly EveCellKey[]; acceptance: string; outputs: readonly string[] }): EveNeedType | null {
+  const { coarse, roles, parts, acceptance, outputs } = input;
+  const type = eveNeedType({ coarse, sensitive: false, roles, parts, acceptance });
+  if (!type || outputs.length !== type.examples.length) return null;
+  return type.examples.every((_, index) => typeof outputs[index] === 'string' && jevTrialVerdict(type.acceptance, outputs[index]).verdict === 'pass') ? { ...type, origin: 'operator' } : null;
+}
+
 export function eveNeedCellKeyValid(key: string): key is EveCellKey {
   const [role, domain, extra] = key.split(':');
   return extra === undefined && (EVE_CELL_ROLES as readonly string[]).includes(role) && [...NOAH_NEED_DOMAINS, 'any'].includes(domain as EveCellDomain);
@@ -74,7 +86,7 @@ function readType(value: unknown, key: string): EveNeedType | null {
   if (row?.schema !== 'eve-need-type/1' || !coarse || coarse.bucket || row.key !== key || eveNeedTypeKey(coarse) !== key) return null;
   if (!strings(row.roles) || !row.roles.every(cellRole) || !strings(row.parts) || !row.parts.every((part) => eveNeedCellKeyValid(part) && part.endsWith(`:${coarse.domain ?? 'any'}`))) return null;
   if (typeof row.acceptance !== 'string' || !jevTrialNeeds(row.acceptance)) return null;
-  return { schema: row.schema, key, coarse, roles: row.roles, parts: row.parts, acceptance: row.acceptance, examples: examplesOf(coarse) };
+  return { schema: row.schema, key, coarse, roles: row.roles, parts: row.parts, acceptance: row.acceptance, examples: examplesOf(coarse), ...(row.origin === 'operator' ? { origin: row.origin } : {}) };
 }
 function readCell(value: unknown, key: string): EveNeedCellPart | null {
   const row = value as Partial<EveNeedCellPart> | null;
@@ -108,10 +120,10 @@ export function createEveNeedShelf(bucket: EveNeedRequestBucket) {
     /** 棚に残った部品を返す（先に書かれた物があれば、そちら）。形が違う部品は置かずに null。 */
     addCell: (part: EveNeedCellPart): Promise<EveNeedCellPart | null> => putOnce('cells', part.key, part, readCell),
     async addType(type: EveNeedType): Promise<void> { await putOnce('types', type.key, type, readType); },
-    /** 型を探す。people は、この型の負を頼んだ別々の人の数。足りない間は、あっても出さない。 */
-    async type(coarse: EveNeedCoarseFrame | null | undefined, people: number): Promise<EveNeedType | null> {
+    /** 型を探す。あれば、頼んだ人が何人でも返す。 */
+    async type(coarse: EveNeedCoarseFrame | null | undefined): Promise<EveNeedType | null> {
       const key = eveNeedTypeKey(coarse);
-      return key && people >= EVE_SHARED_BUILD_MIN_PEOPLE ? (await load('types', key, readType)).value : null;
+      return key ? (await load('types', key, readType)).value : null;
     },
   };
 }

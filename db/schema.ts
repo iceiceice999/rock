@@ -5037,6 +5037,8 @@ export const eveNeedBuilds = sqliteTable('eve_need_builds', {
   runNo: integer('run_no').notNull().default(0),
   reason: text('reason'),
   leaseUntil: integer('lease_until'),
+  offeredAt: integer('offered_at'),
+  presses: integer('presses').notNull().default(1),
   solvedAt: integer('solved_at'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),

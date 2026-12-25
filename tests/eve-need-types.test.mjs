@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVE_SHARED_BUILD_MIN_PEOPLE } from '../lib/eve-need-birth.ts';
 import { eveCellBrief } from '../lib/eve-need-cells.ts';
-import { createEveNeedShelf, EVE_NEED_SHELF_PREFIX, eveNeedType, eveNeedTypeKey } from '../lib/eve-need-types.ts';
+import { createEveNeedShelf, EVE_NEED_SHELF_PREFIX, EVE_NEED_TYPE_OPERATOR_LABEL, eveNeedOperatorType, eveNeedType, eveNeedTypeKey } from '../lib/eve-need-types.ts';
 
 /** R2 の偽物。etag は書くたびに変わり、onlyIf が合わなければ null。get と put の前に 1 拍待ち、ほかの呼び出しが割り込めるようにする。 */
 class Bucket {
@@ -32,7 +31,6 @@ const WORD = '献立ぎめ';
 const NAME = '山田花子';
 const coarse = { kind: 'decide', stage: null, domain: 'food', period: 'weekly', bucket: 'evening' };
 const good = { coarse, sensitive: false, roles: ['gather', 'compare'], parts: ['gather:food', 'compare:food'], acceptance: '「候補」と「比べる軸」を含む。40行以内' };
-const MANY = EVE_SHARED_BUILD_MIN_PEOPLE;
 const clean = (text) => { for (const secret of [BRIEF, WORD, NAME]) assert.equal(text.includes(secret), false, `${secret} が残っている`); };
 const part = (key, instructions = '渡された文だけを使う。') => { const { does, accept } = eveCellBrief(key); return { schema: 'eve-need-cell/1', key, does, accept, instructions }; };
 
@@ -74,20 +72,20 @@ void test('棚へ直に置いても、余分な欄と書き換えた例題は残
   await shelf.addType({ ...type, brief: BRIEF, signature: [WORD], name: NAME, examples: [BRIEF] });
   assert.equal(bucket.writes, 1);
   clean(bucket.all());
-  assert.deepEqual(await shelf.type(coarse, MANY), type);
+  assert.deepEqual(await shelf.type(coarse), type);
   for (const bad of [{ key: BRIEF }, { roles: [NAME] }, { parts: [BRIEF] }, { parts: ['gather:body'] }, { acceptance: BRIEF }, { coarse: { ...type.coarse, name: NAME } }, { coarse }])
     await shelf.addType({ ...type, ...bad });
   assert.equal(bucket.writes, 1);
 });
 
-void test('同じ負を頼んだ人が足りない間は、型があっても出さない', async () => {
+void test('型があれば、頼んだ人の数を聞かずに返す。時間帯の違いは問わず、違う負と読めない負には返さない', async () => {
   const shelf = createEveNeedShelf(new Bucket()), type = eveNeedType(good);
+  assert.equal(await shelf.type(coarse), null);
   await shelf.addType(type);
-  for (let people = 0; people < MANY; people += 1) assert.equal(await shelf.type(coarse, people), null);
-  for (const people of [Number.NaN, undefined, null]) assert.equal(await shelf.type(coarse, people), null);
-  assert.deepEqual(await shelf.type(coarse, MANY), type);
-  assert.equal(await shelf.type({ ...coarse, domain: 'home' }, MANY), null);
-  assert.equal(await shelf.type(null, MANY), null);
+  assert.deepEqual(await shelf.type(coarse), type);
+  assert.deepEqual(await shelf.type({ ...coarse, bucket: null }), type);
+  assert.equal(await shelf.type({ ...coarse, domain: 'home' }), null);
+  assert.equal(await shelf.type(null), null);
 });
 
 void test('マスの部品は 1 人でも置ける。並行して置いても、先に書いた 1 つだけが残る', async () => {
@@ -137,8 +135,36 @@ void test('壊れた型と、本人の文が書き足された型は、そのま
   const at = `${EVE_NEED_SHELF_PREFIX}types/${type.key}.json`;
   for (const broken of ['{', 'null', JSON.stringify({ ...type, key: 'other' }), JSON.stringify({ ...type, parts: ['act:food'] }), JSON.stringify({ ...type, coarse: { ...type.coarse, domain: 'home' } })]) {
     bucket.seed(at, broken);
-    assert.equal(await shelf.type(coarse, MANY), null);
+    assert.equal(await shelf.type(coarse), null);
   }
   bucket.seed(at, JSON.stringify({ ...type, brief: BRIEF, examples: [BRIEF] }));
-  assert.deepEqual(await shelf.type(coarse, MANY), type);
+  assert.deepEqual(await shelf.type(coarse), type);
+});
+
+void test('運営が先に作った型は、例題が全部 Jev に通った時だけできる。呼ぶ側の「合格した」は見ない', async () => {
+  const passed = '候補\n比べる軸', { sensitive: _sensitive, ...input } = good, count = eveNeedType(good).examples.length;
+  const outputs = Array(count).fill(passed);
+  assert.ok(count > 1);
+  for (let index = 0; index < count; index += 1) for (const bad of ['候補だけ', '', null, '「候補」と「比べる軸」は作れません'])
+    assert.equal(eveNeedOperatorType({ ...input, passed: true, verdict: 'pass', outputs: outputs.with(index, bad) }), null);
+  for (const wrong of [[], outputs.slice(1), [...outputs, passed], Array(count)]) assert.equal(eveNeedOperatorType({ ...input, outputs: wrong }), null);
+  assert.equal(eveNeedOperatorType({ ...input, acceptance: 'よくできている', outputs }), null);
+  const type = eveNeedOperatorType({ ...input, brief: BRIEF, signature: [WORD], name: NAME, outputs });
+  assert.deepEqual(type, { ...eveNeedType(good), origin: 'operator' });
+  clean(JSON.stringify(type));
+  assert.equal(EVE_NEED_TYPE_OPERATOR_LABEL, '運営が先に作った');
+
+  const bucket = new Bucket(), shelf = createEveNeedShelf(bucket);
+  await shelf.addType(type);
+  assert.deepEqual(await shelf.type(coarse), type);
+  // 先にある型は、後から来た型で変わらない。逆の順でも同じ。
+  await shelf.addType(eveNeedType(good));
+  assert.deepEqual(await shelf.type(coarse), type); assert.equal(bucket.writes, 1);
+  const other = createEveNeedShelf(new Bucket());
+  await other.addType(eveNeedType(good)); await other.addType(type);
+  assert.deepEqual(await other.type(coarse), eveNeedType(good));
+  // 知らない印は捨てる。
+  const forged = createEveNeedShelf(new Bucket());
+  await forged.addType({ ...eveNeedType(good), origin: NAME });
+  assert.deepEqual(await forged.type(coarse), eveNeedType(good));
 });

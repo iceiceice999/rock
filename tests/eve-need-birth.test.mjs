@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EVE_NEED_DAILY_BUILDS, EVE_NEED_PERSONAL_PER_DAY, EVE_SHARED_BUILD_MIN_PEOPLE, EveNeedRequestError, eveNeedBuildPlan, eveNeedGroups, eveNeedOffer, eveNeedRequest,
+  EVE_NEED_DAILY_BUILDS, EVE_NEED_PERSONAL_PER_DAY, EVE_SHARED_BUILD_MIN_PEOPLE, EveNeedRequestError, eveNeedBuildPlan, eveNeedGroups, eveNeedOffer, eveNeedPlanSpecs, eveNeedRequest, eveNeedTypeKey,
 } from '../lib/eve-need-birth.ts';
 
 const DAY = 86_400_000;
@@ -87,4 +87,35 @@ void test('同じ入力なら同じ順番（並べ替えても同じ）', () => 
   const a = eveNeedBuildPlan({ requests, now: NOW });
   const b = eveNeedBuildPlan({ requests: [...requests].reverse(), now: NOW });
   assert.deepEqual(a, b);
+});
+
+const FRAME = { kind: 'forget', stage: 'keep', domain: 'home', period: null, bucket: 'evening' };
+
+void test('確かめた型がある頼みは、人数にかかわらず、作らずに使う。1 日の枠に数えない', () => {
+  const typed = new Set([eveNeedTypeKey(FRAME)]);
+  for (const count of [1, 2, 3, 5]) {
+    const requests = Array.from({ length: count }, (_, i) => ask(`p${i}`, ['書類'], NOW - DAY, { frame: FRAME }));
+    const plan = eveNeedBuildPlan({ requests, typed, now: NOW, dailyBuilds: 0 });
+    assert.deepEqual(plan, { today: requests.map(({ person }) => ({ action: 'use-type', kind: 'gap', key: '書類', person, typeKey: 'forget.keep.home.any' })), later: [] });
+    assert.deepEqual(eveNeedPlanSpecs(plan), []);
+    // 型を渡さない時・違う型だけの時は、今までと同じ。
+    const without = eveNeedBuildPlan({ requests, now: NOW });
+    assert.deepEqual(eveNeedBuildPlan({ requests, typed: new Set(['time.keep.home.any']), now: NOW }), without);
+    assert.equal(without.today.some((item) => item.action === 'use-type'), false);
+  }
+  // 枠いっぱいの作る物があっても、型を使う物は押し出さない。
+  const mixed = eveNeedBuildPlan({ requests: [ask('x', ['書類'], NOW - DAY, { frame: FRAME }), ...Array.from({ length: EVE_NEED_DAILY_BUILDS + 1 }, (_, i) => ask(`q${i}`, [`負${i}`]))], typed, now: NOW });
+  assert.equal(mixed.today.length, EVE_NEED_DAILY_BUILDS + 1); assert.equal(mixed.later.length, 1);
+  // 慎重な負は、分野の無い型だけに当たる。
+  const private_ = [ask('s', ['書類'], NOW - DAY, { frame: FRAME, sensitive: true })];
+  assert.equal(eveNeedBuildPlan({ requests: private_, typed, now: NOW }).today[0].action, 'trial-personal');
+  assert.equal(eveNeedBuildPlan({ requests: private_, typed: new Set(['forget.keep.any.any']), now: NOW }).today[0].action, 'use-type');
+});
+
+void test('1 人が 5 つ頼んでも、ほかの人の 1 つ目が先に今日の枠に入る', () => {
+  const many = Array.from({ length: EVE_NEED_PERSONAL_PER_DAY }, (_, i) => ask('a', [`多い負${i}`], NOW - 1000 - i));
+  const others = ['b', 'c'].map((person) => ask(person, [`負${person}`], NOW - 2 * DAY));
+  const plan = eveNeedBuildPlan({ requests: [...many, ...others], now: NOW, dailyBuilds: 3 });
+  assert.deepEqual(plan.today.map((item) => item.person), ['a', 'b', 'c']);
+  assert.deepEqual(plan.later.map((item) => item.person), ['a', 'a', 'a', 'a']);
 });
