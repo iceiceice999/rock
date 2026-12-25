@@ -121,6 +121,12 @@ export const TEIKIBIN_LEDGER_TABLES = [
 ] as const;
 /** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0071 の同意・訂正、0102 の入金の元）。表の名前で確かめる。1 つでも無ければ、利用者には閉じたままにする。 */
 export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections', 'noah_teikibin_entry_origins'] as const;
+/**
+ * 「送った」の印と、戻ってきた振込の記録の表（drizzle/0110_noah_teikibin_sent.sql。W-noah-distribution-5）。
+ * 利用者に開ける条件（TEIKIBIN_TABLES）には入れない。この 2 つが無い間（migration を当てる前）は、今ある口の返事を 1 文字も変えず、振込済みの記録は今までどおり書ける。
+ * 戻ってきた振込の記録と、合計の上限の確かめは、表がある時だけ動く。
+ */
+export const TEIKIBIN_SENT_TABLES = ['noah_teikibin_sent_marks', 'noah_teikibin_sent_returns'] as const;
 
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {
   const warnings: string[] = [];
@@ -219,6 +225,35 @@ export const teikibinReference = (value: unknown) => plain(value, 3, 120, '番�
 export const teikibinNote = (value: unknown) =>
   value === undefined || value === '' ? '' : plain(value, 1, 200, 'メモは 200 文字までです。');
 export const teikibinReason = (value: unknown) => plain(value, 2, 200, '理由を 2〜200 文字で入力してください。');
+
+/**
+ * 「送った」の印に付ける、振込の番号（W-noah-distribution-5）。運営が打つ文字なので、長さと文字の種類を限る:
+ * 3〜64 文字。半角の英数字で始まり、英数字と . _ : # / - だけ。口座の番号や名前を書く欄にしないため、空白・かな・漢字は受けない。
+ * 全角の英数字は、半角にそろえてから見る。この値は、ログにも URL にも入れない（POST の本文だけ）。
+ */
+const TRANSFER_REF = /^[A-Za-z0-9][A-Za-z0-9._:#/-]{2,63}$/u;
+export const TEIKIBIN_TRANSFER_REF_RULE = '振込の番号は、3〜64 文字の半角の英数字と . _ : # / - で入力してください。口座の番号や名前は書きません。';
+export function teikibinTransferRef(value: unknown): string {
+  const text = typeof value === 'string' ? value.normalize('NFKC').trim() : '';
+  if (!TRANSFER_REF.test(text)) throw new NoahAgentError(TEIKIBIN_TRANSFER_REF_RULE);
+  return text;
+}
+
+/**
+ * 人数の上限（TEIKIBIN_LIMITS.people）に近づいた時の、運営への知らせ（W-noah-distribution-4）。上限そのものは変えない。
+ * 数えるのは、締めが数える人と同じ（受け取りの確かめが済んで、止めていない人）。知らせる割合は候補の数（8 割）。
+ * 届いていない間は null（運営の画面の返事は、今までと 1 文字も変わらない）。
+ */
+export const TEIKIBIN_PEOPLE_NOTICE_BPS = 8000;
+export function teikibinPeopleNotice(verified: number): string | null {
+  const limit = TEIKIBIN_LIMITS.people;
+  const from = Math.ceil((limit * TEIKIBIN_PEOPLE_NOTICE_BPS) / 10_000);
+  if (!Number.isSafeInteger(verified) || verified < from) return null;
+  if (verified > limit) {
+    return `確かめた人が ${verified} 人で、1 か月の上限（${limit} 人）を超えています。このままでは、月を締められません。上限を上げるのは、締めの計算の時間を測ってからです。`;
+  }
+  return `確かめた人が ${verified} 人で、1 か月の上限（${limit} 人）の 8 割（${from} 人）に届いています。上限を超えると、月を締められません。上限を上げるのは、締めの計算の時間を測ってからです。`;
+}
 
 export function teikibinOneOf<T extends string>(value: unknown, list: readonly T[], message: string): T {
   if (typeof value !== 'string' || !(list as readonly string[]).includes(value)) throw new NoahAgentError(message);

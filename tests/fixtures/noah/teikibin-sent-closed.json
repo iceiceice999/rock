@@ -1,0 +1,502 @@
+{
+ "closed": [
+  {
+   "step": "state",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":3,\"pendingCashMinor\":6000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":false,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "payouts",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":3,\"cashMinor\":6000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":0,\"cashMinor\":0}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,37JF-HJ99,2000\r\n2026-11,BPMH-H82J,2000\r\n2026-11,STP6-MC5M,2000\r\n"
+  },
+  {
+   "step": "paid",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-again",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-other-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "paid-used-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この振込の番号は、もう使われています。\"}"
+  },
+  {
+   "step": "paid-akira-number",
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"error\":\"この番号は使えません。\"}"
+  },
+  {
+   "step": "hold",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"held\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-held",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "release",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-old-number-rule",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"12 月の振込 その 2\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "payouts-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"12 月の振込 その 2\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":1,\"cashMinor\":2000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":2,\"cashMinor\":4000}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export-after",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,BPMH-H82J,2000\r\n"
+  },
+  {
+   "step": "state-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":1,\"pendingCashMinor\":2000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":false,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "month",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"entries\":[{\"id\":\"00000000-0000-4000-8000-000000000004\",\"month\":\"2026-11\",\"kind\":\"income\",\"amountMinor\":6000,\"source\":\"noah\",\"origin\":\"product_price\",\"reference\":\"n-11\",\"note\":\"\",\"createdAt\":1796439600000,\"voided\":false,\"voidedAt\":null,\"voidReason\":null,\"correction\":null,\"correctedBy\":[]}],\"contributions\":[],\"sums\":{\"income\":6000,\"refund\":0,\"platform_fee\":0,\"direct_cost\":0,\"creator_share\":0},\"close\":{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000},\"counts\":{\"entries\":1,\"contributions\":0},\"next\":{\"entries\":null,\"contributions\":null},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-reviewer",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":true,\"signedIn\":true,\"person\":null,\"months\":[],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-alice",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":false,\"signedIn\":true,\"ownerScope\":\"owner-v1:cbf108e85d3427d5540e743a7b1971509d0174f89459bf5d3329feea18ca2a6f\"}"
+  },
+  {
+   "step": "mine-bob",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":false,\"signedIn\":true,\"ownerScope\":\"owner-v1:e83f3b32b8a74e7ddfa064280f2f786c97a401eff7562ca770cf595267a21d1b\"}"
+  },
+  {
+   "step": "mine-nobody",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":false,\"signedIn\":false}"
+  },
+  {
+   "step": "paid-not-reviewer",
+   "status": 404,
+   "type": "application/json",
+   "body": "{\"error\":\"見つかりません。\"}"
+  }
+ ],
+ "open": [
+  {
+   "step": "state",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":3,\"pendingCashMinor\":6000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":true,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "payouts",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":3,\"cashMinor\":6000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":0,\"cashMinor\":0}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,37JF-HJ99,2000\r\n2026-11,BPMH-H82J,2000\r\n2026-11,STP6-MC5M,2000\r\n"
+  },
+  {
+   "step": "paid",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-again",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-other-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "paid-used-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この振込の番号は、もう使われています。\"}"
+  },
+  {
+   "step": "paid-akira-number",
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"error\":\"この番号は使えません。\"}"
+  },
+  {
+   "step": "hold",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"held\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-held",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "release",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-old-number-rule",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"12 月の振込 その 2\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "payouts-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"12 月の振込 その 2\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":1,\"cashMinor\":2000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":2,\"cashMinor\":4000}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export-after",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,BPMH-H82J,2000\r\n"
+  },
+  {
+   "step": "state-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":1,\"pendingCashMinor\":2000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":true,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "month",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"entries\":[{\"id\":\"00000000-0000-4000-8000-000000000004\",\"month\":\"2026-11\",\"kind\":\"income\",\"amountMinor\":6000,\"source\":\"noah\",\"origin\":\"product_price\",\"reference\":\"n-11\",\"note\":\"\",\"createdAt\":1796439600000,\"voided\":false,\"voidedAt\":null,\"voidReason\":null,\"correction\":null,\"correctedBy\":[]}],\"contributions\":[],\"sums\":{\"income\":6000,\"refund\":0,\"platform_fee\":0,\"direct_cost\":0,\"creator_share\":0},\"close\":{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000},\"counts\":{\"entries\":1,\"contributions\":0},\"next\":{\"entries\":null,\"contributions\":null},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-reviewer",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":false,\"signedIn\":true,\"person\":null,\"months\":[],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-alice",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":false,\"signedIn\":true,\"person\":{\"code\":\"STP6-MC5M\",\"verified\":true,\"revoked\":false,\"planOptIn\":false,\"planConsent\":null},\"months\":[{\"month\":\"2026-11\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"goodsState\":\"none\",\"paidAt\":1798070400000,\"payoutVia\":\"bank\"}],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:cbf108e85d3427d5540e743a7b1971509d0174f89459bf5d3329feea18ca2a6f\"}"
+  },
+  {
+   "step": "mine-bob",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":false,\"signedIn\":true,\"person\":{\"code\":\"37JF-HJ99\",\"verified\":true,\"revoked\":false,\"planOptIn\":false,\"planConsent\":null},\"months\":[{\"month\":\"2026-11\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"goodsState\":\"none\",\"paidAt\":1798070400000,\"payoutVia\":\"bank\"}],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:e83f3b32b8a74e7ddfa064280f2f786c97a401eff7562ca770cf595267a21d1b\"}"
+  },
+  {
+   "step": "mine-nobody",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"signedIn\":false}"
+  },
+  {
+   "step": "paid-not-reviewer",
+   "status": 404,
+   "type": "application/json",
+   "body": "{\"error\":\"見つかりません。\"}"
+  }
+ ],
+ "closedPlain": [
+  {
+   "step": "state",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":3,\"pendingCashMinor\":6000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":false,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "payouts",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":3,\"cashMinor\":6000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":0,\"cashMinor\":0}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,37JF-HJ99,2000\r\n2026-11,BPMH-H82J,2000\r\n2026-11,STP6-MC5M,2000\r\n"
+  },
+  {
+   "step": "paid",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-again",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-other-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "paid-used-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この振込の番号は、もう使われています。\"}"
+  },
+  {
+   "step": "paid-akira-number",
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"error\":\"この番号は使えません。\"}"
+  },
+  {
+   "step": "hold",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"held\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-held",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "release",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "payouts-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1796439600000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":2,\"cashMinor\":4000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":1,\"cashMinor\":2000}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export-after",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,37JF-HJ99,2000\r\n2026-11,BPMH-H82J,2000\r\n"
+  },
+  {
+   "step": "state-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":2,\"pendingCashMinor\":4000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":false,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "month",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"entries\":[{\"id\":\"00000000-0000-4000-8000-000000000004\",\"month\":\"2026-11\",\"kind\":\"income\",\"amountMinor\":6000,\"source\":\"noah\",\"origin\":\"product_price\",\"reference\":\"n-11\",\"note\":\"\",\"createdAt\":1796439600000,\"voided\":false,\"voidedAt\":null,\"voidReason\":null,\"correction\":null,\"correctedBy\":[]}],\"contributions\":[],\"sums\":{\"income\":6000,\"refund\":0,\"platform_fee\":0,\"direct_cost\":0,\"creator_share\":0},\"close\":{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000},\"counts\":{\"entries\":1,\"contributions\":0},\"next\":{\"entries\":null,\"contributions\":null},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-reviewer",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":true,\"signedIn\":true,\"person\":null,\"months\":[],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-alice",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":false,\"signedIn\":true,\"ownerScope\":\"owner-v1:cbf108e85d3427d5540e743a7b1971509d0174f89459bf5d3329feea18ca2a6f\"}"
+  },
+  {
+   "step": "mine-bob",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":false,\"signedIn\":true,\"ownerScope\":\"owner-v1:e83f3b32b8a74e7ddfa064280f2f786c97a401eff7562ca770cf595267a21d1b\"}"
+  },
+  {
+   "step": "mine-nobody",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":false,\"signedIn\":false}"
+  },
+  {
+   "step": "paid-not-reviewer",
+   "status": 404,
+   "type": "application/json",
+   "body": "{\"error\":\"見つかりません。\"}"
+  }
+ ],
+ "openPlain": [
+  {
+   "step": "state",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":3,\"pendingCashMinor\":6000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":true,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "payouts",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":3,\"cashMinor\":6000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":0,\"cashMinor\":0}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,37JF-HJ99,2000\r\n2026-11,BPMH-H82J,2000\r\n2026-11,STP6-MC5M,2000\r\n"
+  },
+  {
+   "step": "paid",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-again",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-other-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "paid-used-number",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この振込の番号は、もう使われています。\"}"
+  },
+  {
+   "step": "paid-akira-number",
+   "status": 400,
+   "type": "application/json",
+   "body": "{\"error\":\"この番号は使えません。\"}"
+  },
+  {
+   "step": "hold",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"held\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "paid-held",
+   "status": 409,
+   "type": "application/json",
+   "body": "{\"error\":\"この行は、振込待ちではありません。\"}"
+  },
+  {
+   "step": "release",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"line\":{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}}"
+  },
+  {
+   "step": "payouts-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"37JF-HJ99\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"BPMH-H82J\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null},{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"payoutRef\":\"gmo-0001\",\"paidAt\":1798070400000,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":3,\"feeMinor\":0,\"dividendMinor\":6000,\"deductionMinor\":0,\"cashMinor\":6000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":2,\"cashMinor\":4000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":1,\"cashMinor\":2000}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "export-after",
+   "status": 200,
+   "type": "text/csv; charset=utf-8",
+   "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,37JF-HJ99,2000\r\n2026-11,BPMH-H82J,2000\r\n"
+  },
+  {
+   "step": "state-after",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"currentMonth\":\"2026-12\",\"months\":[{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000,\"pendingPayouts\":2,\"pendingCashMinor\":4000,\"pendingGoods\":0}],\"people\":{\"total\":3,\"verified\":3,\"revoked\":0},\"coverage\":{\"sustainablePerPersonMinor\":2000,\"requiredMonthlyPoolMinor\":450000,\"monthlyGapMinor\":444000,\"coverageBps\":133,\"promiseAllowed\":false},\"open\":true,\"keyReady\":true,\"missingTables\":[],\"warnings\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "month",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"month\":\"2026-11\",\"entries\":[{\"id\":\"00000000-0000-4000-8000-000000000004\",\"month\":\"2026-11\",\"kind\":\"income\",\"amountMinor\":6000,\"source\":\"noah\",\"origin\":\"product_price\",\"reference\":\"n-11\",\"note\":\"\",\"createdAt\":1796439600000,\"voided\":false,\"voidedAt\":null,\"voidReason\":null,\"correction\":null,\"correctedBy\":[]}],\"contributions\":[],\"sums\":{\"income\":6000,\"refund\":0,\"platform_fee\":0,\"direct_cost\":0,\"creator_share\":0},\"close\":{\"month\":\"2026-11\",\"state\":\"closed\",\"form\":\"cash\",\"reserveBps\":0,\"dividendBps\":10000,\"planPriceMinor\":null,\"people\":3,\"lines\":3,\"netCashMinor\":6000,\"feesMinor\":0,\"reserveMinor\":0,\"surplusMinor\":6000,\"poolMinor\":6000,\"carryInMinor\":0,\"carryOutMinor\":0,\"companyMinor\":0,\"shortfallMinor\":0,\"closedAt\":1796439600000},\"counts\":{\"entries\":1,\"contributions\":0},\"next\":{\"entries\":null,\"contributions\":null},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-reviewer",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":false,\"signedIn\":true,\"person\":null,\"months\":[],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+  },
+  {
+   "step": "mine-alice",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":false,\"signedIn\":true,\"person\":{\"code\":\"STP6-MC5M\",\"verified\":true,\"revoked\":false,\"planOptIn\":false,\"planConsent\":null},\"months\":[{\"month\":\"2026-11\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"paid\",\"goodsState\":\"none\",\"paidAt\":1798070400000,\"payoutVia\":\"bank\"}],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:cbf108e85d3427d5540e743a7b1971509d0174f89459bf5d3329feea18ca2a6f\"}"
+  },
+  {
+   "step": "mine-bob",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"reviewerPreview\":false,\"signedIn\":true,\"person\":{\"code\":\"37JF-HJ99\",\"verified\":true,\"revoked\":false,\"planOptIn\":false,\"planConsent\":null},\"months\":[{\"month\":\"2026-11\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":2000,\"deductionMinor\":0,\"cashMinor\":2000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"goodsState\":\"none\",\"paidAt\":null,\"payoutVia\":null}],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:e83f3b32b8a74e7ddfa064280f2f786c97a401eff7562ca770cf595267a21d1b\"}"
+  },
+  {
+   "step": "mine-nobody",
+   "status": 200,
+   "type": "application/json",
+   "body": "{\"open\":true,\"signedIn\":false}"
+  },
+  {
+   "step": "paid-not-reviewer",
+   "status": 404,
+   "type": "application/json",
+   "body": "{\"error\":\"見つかりません。\"}"
+  }
+ ]
+}

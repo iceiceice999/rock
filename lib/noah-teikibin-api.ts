@@ -8,6 +8,8 @@
  *   一覧（人ごとの結果・入金と費用・寄与）は、頁に分けて、続きの印（after）で最後まで取れる。
  * - 書き込みの検査は、ほかの Noah の入口と同じ（同じ Origin・本人の印・JSON・本文の大きさ。R16）。
  * - お金は送らない。振込は運営が台帳の外で行い、ここには結果だけを書く。振込の表（export）は、寄港日にだけ出す。
+ * - 送る人の表（send）も、寄港日にだけ人の行を出す。「送った」の印（paid）と、戻ってきた振込（returned）は、済んだ事の記録なので、いつでも書ける。
+ *   振込の番号は、URL にもログにも入れない（POST の本文だけ）。銀行や決済の会社へつなぐ口は、ここに無い。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
@@ -30,12 +32,14 @@ import {
   teikibinMonth,
   teikibinNote,
   teikibinOneOf,
+  teikibinPeopleNotice,
   teikibinPersonalJobIncome,
   teikibinPrice,
   teikibinRate,
   teikibinReason,
   teikibinReference,
   teikibinTermsVersion,
+  teikibinTransferRef,
   teikibinUnits,
   type NoahTeikibinFlags,
   type TeikibinOrigin,
@@ -115,7 +119,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
 
   async function read(url: URL, owner: string | null, reviewer: boolean, ownerScope: string | null) {
     const query = url.searchParams;
-    const operator = ['state', 'month', 'preview', 'people', 'payouts', 'export', 'entries', 'contributions'].some((key) => query.has(key));
+    const operator = ['state', 'month', 'preview', 'people', 'payouts', 'export', 'entries', 'contributions', 'send'].some((key) => query.has(key));
     if (operator) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (query.has('export')) {
@@ -128,6 +132,18 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         return new Response(await store.exportCsv(month), {
           status: 200,
           headers: { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="noah-teikibin-${month}.csv"` },
+        });
+      }
+      if (query.has('send')) {
+        // 送る人の表（?send=YYYY-MM&after=受け取り番号）。人の行（だれにいくら）は、寄港日の中だけ（R-noah-port-day-03）。
+        // 寄港日の外・種が無い・寄港日の表がまだ無い時は、人の行を出さずに、「寄港日に出す」の文を返す。知らせる前は、文にも日を入れない。
+        const month = teikibinMonth(query.get('send'), now());
+        const after = query.get('after') ?? '';
+        const closed = await portDay.closedReason(now(), '送る人の表は、寄港日に出します。');
+        return json({
+          ...(await store.sendTable(month, after === '' ? '' : teikibinCode(after), closed === null)),
+          portDay: closed ? { open: false, message: closed.message } : { open: true, message: '' },
+          ownerScope,
         });
       }
       if (query.has('preview')) {
@@ -162,8 +178,11 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
       }
       const target = numberParam(query.get('target')) ?? 0;
       const missingTables = await store.missingTables();
+      const overview = await store.overview(Math.min(target, 100_000_000));
+      // 人数の上限に近づいた時だけ、知らせを 1 行足す（W-noah-distribution-4）。届いていない間は、返事は今までと同じ。
+      const peopleNotice = teikibinPeopleNotice(overview.people.verified);
       return json({
-        ...(await store.overview(Math.min(target, 100_000_000))),
+        ...overview,
         open: await ledgerOpen(),
         keyReady: deps.flags.key !== null,
         missingTables,
@@ -173,6 +192,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
           ...(!(await store.tablesReady())
             ? [`要る D1 の表がありません（${missingTables.join('、')}）。migration を当てるまで、利用者には閉じたままにします。`]
             : []),
+          ...(peopleNotice ? [peopleNotice] : []),
         ],
         ownerScope,
       });
@@ -270,11 +290,29 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         const params = closeParams({ form: input.form, reserve: input.reserveBps, dividend: input.dividendBps, price: input.planPrice });
         return json({ month: await store.close(owner, teikibinMonth(input.month, now()), params, input.digest) });
       }
-      case 'paid':
+      case 'paid': {
+        // 「送った」の印。済んだ振込の記録なので、寄港日の外でも書ける（お金は、もう出ている）。
         exactly(input, ['month', 'code', 'payoutRef']);
         if (typeof input.payoutRef === 'string' && input.payoutRef.trim().startsWith('akira:')) throw new NoahAgentError('この番号は使えません。', 400);
+        const month = teikibinMonth(input.month, now()), code = teikibinCode(input.code);
+        // 印の表（0110）が無い間は、番号の検査も今までどおり（今ある口の返事を変えない）。
+        if (!(await store.sentReady())) return json({ line: await store.markPaid(owner, month, code, teikibinReference(input.payoutRef)) });
+        let payoutRef: string;
+        try {
+          payoutRef = teikibinTransferRef(input.payoutRef);
+        } catch (error) {
+          // 印の表が入る前に、前の決まりの番号で振込済みにした行を、同じ番号でもう一度送られた時は、今の行をそのまま返す（新しく書く物は無い）。
+          const same = typeof input.payoutRef === 'string' ? await store.paidAs(month, code, input.payoutRef.normalize('NFKC').trim()) : null;
+          if (same) return json({ line: same });
+          throw error;
+        }
+        return json({ line: await store.markPaid(owner, month, code, payoutRef) });
+      }
+      case 'returned':
+        // 戻ってきた振込を「送れていない」に戻す。payoutRef は、戻ってきた振込の番号（今の印の番号と同じ時だけ戻す。新しい文字は保存しない）。
+        exactly(input, ['month', 'code', 'payoutRef']);
         return json({
-          line: await store.markPaid(owner, teikibinMonth(input.month, now()), teikibinCode(input.code), teikibinReference(input.payoutRef)),
+          line: await store.markReturned(owner, teikibinMonth(input.month, now()), teikibinCode(input.code), teikibinReference(input.payoutRef)),
         });
       case 'hold':
       case 'release':
