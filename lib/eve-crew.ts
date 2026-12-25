@@ -12,6 +12,15 @@ export const CREW_WORK_LABEL: Record<CrewWork, string> = {
   chores: '抜き出し・分類・整形',
 };
 
+// Web の役割表の3つ。文章を返す Agent だけなので、実行は「文章」。
+export const EVE_WEB_ROLE_WORK = { design: 'design', build: 'code', run: 'write' } as const satisfies Record<string, CrewWork>;
+export type EveWebRole = keyof typeof EVE_WEB_ROLE_WORK;
+export const EVE_WEB_ROLES = Object.keys(EVE_WEB_ROLE_WORK) as EveWebRole[];
+// 仕事の種類ごとに、Web のどの役が受け持つか。種類を足したら、ここも足す（調べ物と雑用は、Web では実行の中）。
+export const WORK_WEB_ROLE: Readonly<Record<CrewWork, EveWebRole>> = {
+  design: 'design', code: 'build', write: 'run', search: 'run', chores: 'run',
+};
+
 export type CrewEngine = {
   provider: 'local' | 'huihui' | 'codex';
   model: string; // auto は、端末にある通常版のQwenから仕事の種類で選ぶ

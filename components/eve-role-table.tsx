@@ -1,17 +1,19 @@
 'use client';
 import { useState } from 'react';
 import type { EveRoleModels } from '@/lib/eve-chat-local';
+import { EVE_WEB_ROLES, type EveWebRole } from '@/lib/eve-crew';
 import { eveCloudModels, isEveCloudBuildModel, type EveCloudBuildModel } from '@/lib/eve-personal-build';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-engineering-eve.module.css';
 
 const [qwen, small, large] = eveCloudModels;
 const names: Record<EveCloudBuildModel, string> = { [qwen]: 'Qwen 3.8 27B', [small]: 'GPT-OSS 20B', [large]: 'GPT-OSS 120B' };
-const roles = [
-  ['design', '設計（Eveとの相談）', '標準（GPT-OSS 20B）'],
-  ['build', '手順づくり', '自動選択（おすすめ）'],
-  ['run', '作ったAgentの実行', '無料クラウド（標準）'],
-] as const;
+const roleText: Record<EveWebRole, readonly [label: string, standard: string]> = {
+  design: ['設計（Eveとの相談）', '標準（GPT-OSS 20B）'],
+  build: ['手順づくり', '自動選択（おすすめ）'],
+  run: ['作ったAgentの実行', '無料クラウド（標準）'],
+};
+const roles = EVE_WEB_ROLES.map(role => [role, ...roleText[role]] as const);
 
 /** 本人が、仕事ごとにモデルを選ぶ表。選べるのは、今動いているクラウドが受け付ける物だけ。 */
 export default function EveRoleTable({ owner, models, disabled, onChange, agentMode }: {

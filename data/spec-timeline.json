@@ -451,12 +451,12 @@
       "time": null,
       "area": "esim",
       "title": "SORACOM実回線1本でEndorseを確かめる",
-      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。購入・発行は本人。作業票 327。",
+      "detail": "SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。ログを限定する確認用の道具と手順を準備。実回線の合否は未確認。作業票 327。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（「eSIM を普通に買ったらクラウドにつなげられ"
       },
-      "status": "docs",
+      "status": "code",
       "evidence": "codex/tasks/327-esim-endorse-live.md",
       "id": "2026-12-22-esim-737dea"
     },
@@ -697,6 +697,20 @@
       "id": "2026-12-21-noah-connect-ba2abd"
     },
     {
+      "date": "2026-12-20",
+      "time": "05:37",
+      "area": "ops",
+      "title": "設計に関わる発言と判断を年表へ記録する",
+      "detail": "発言、設計案、決まったことの状態を分ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-20 年表の記録。設計に関わる発言と判断を年表へ記録する"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-20-ops-5b44cf"
+    },
+    {
       "date": "2026-12-19",
       "time": "16:29",
       "area": "eve",
@@ -769,6 +783,111 @@
     {
       "date": "2026-12-19",
       "time": null,
+      "area": "chat",
+      "title": "同意した家族の話者を端末上で照合する案",
+      "detail": "判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。同意した家族の話者を端末上で照合する案"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-19-chat-5c0e5f"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "compute",
+      "title": "電力は将来の調達を考え、先に需要を減らす",
+      "detail": "推論先の振り分けと端末内計算を優先する。電力事業への着手は未決。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。電力は将来の調達を考え、先に需要を減らす"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "other"
+      ],
+      "id": "2026-12-19-compute-f52a78"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "earn",
+      "title": "最初の仕事は利用者本人の名義で扱う",
+      "detail": "会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。最初の仕事は利用者本人の名義で扱う"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "safety",
+        "money"
+      ],
+      "id": "2026-12-19-earn-13974c"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "earn",
+      "title": "仕事を探す前に本人の登録情報と不足を整理する",
+      "detail": "利用できる方法と足りない条件を表示し、本人が選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。仕事を探す前に本人の登録情報と不足を整理する"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "esim"
+      ],
+      "id": "2026-12-19-earn-70d3b4"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "esim",
+      "title": "登録 Agent と回線の継続利用を検討した",
+      "detail": "月800円は当時の案。料金の現行判断は2026-12-21の日常利用無料の決定を参照。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。登録 Agent と回線の継続利用を検討した"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "money",
+        "earn"
+      ],
+      "id": "2026-12-19-esim-eb428a"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の作成工程ごとに推論先を選ぶ",
+      "detail": "調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。Eve の作成工程ごとに推論先を選ぶ"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "compute",
+        "ops"
+      ],
+      "id": "2026-12-19-eve-c30c65"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
       "area": "eve",
       "title": "Eveの相談で決めた設計をMacで試す",
       "detail": "最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。",
@@ -779,6 +898,23 @@
       "status": "code",
       "evidence": "scripts/eve-conversation-trial.mjs",
       "id": "2026-12-19-eve-c4783e"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "money",
+      "title": "自動取得の利用料と通常利用を分けて検討した",
+      "detail": "自動取得の利用料率は仮の X%、ほかは0%とした当時の案。最新の料金は2026-12-21の決定を参照。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 年表の記録。自動取得の利用料と通常利用を分けて検討した"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "earn"
+      ],
+      "id": "2026-12-19-money-1be6dd"
     },
     {
       "date": "2026-12-18",
@@ -1039,6 +1175,20 @@
       "id": "2026-12-16-other-41832f"
     },
     {
+      "date": "2026-12-15",
+      "time": null,
+      "area": "brand",
+      "title": "avokado の入口で会社の目的を伝える",
+      "detail": "短い見出しと画像で問いと取り組みを示し、最初の利用先へつなぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-15 年表の記録。avokado の入口で会社の目的を伝える"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-15-brand-699626"
+    },
+    {
       "date": "2026-12-14",
       "time": "15:05",
       "area": "ops",
@@ -1130,8 +1280,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "速い便: 払う人は並列で速くなる"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "lib/noah-compute-pool-store.ts",
       "id": "2026-12-14-compute-8f4055"
     },
     {
@@ -1530,6 +1680,23 @@
       "status": "code",
       "evidence": "components/noah-timeline-models.tsx",
       "id": "2026-12-14-eve-17a837"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の作成画面を三つの案で比較する",
+      "detail": "計器・遺伝子・一点集中の三案を検討。どれを採用するかは未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 年表の記録。Eve の作成画面を三つの案で比較する"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-14-eve-89cdab"
     },
     {
       "date": "2026-12-14",
@@ -2152,6 +2319,20 @@
         "key": "2026-12-13 本人指示「フロントのエージェントディティールを…の仕様と全"
       },
       "id": "2026-12-13-noah-detail-b5d0a3"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "noah-find",
+      "title": "不要なファイルの候補を端末内で分ける",
+      "detail": "対象は利用者が選び、判定後は候補フォルダへ移す。自動削除はしない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 年表の記録。不要なファイルの候補を端末内で分ける"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-13-noah-find-c194e2"
     },
     {
       "date": "2026-12-13",
@@ -3136,6 +3317,20 @@
         "key": "2026-12-08 本人決定（task 193、READMEの作り直し）。RE"
       },
       "id": "2026-12-08-brand-4d640c"
+    },
+    {
+      "date": "2026-12-08",
+      "time": null,
+      "area": "brand",
+      "title": "入口ページは商品ページを参考に組み立てる",
+      "detail": "大きい画像と短い説明を使い、見本を順に差し替える。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-08 年表の記録。入口ページは商品ページを参考に組み立てる"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-08-brand-63effb"
     },
     {
       "date": "2026-12-08",
