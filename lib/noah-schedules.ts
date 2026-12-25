@@ -126,6 +126,10 @@ export function scheduleSpec(v: unknown, now: number): ScheduleSpec {
   }
   return { ...s };
 }
+/** 1 回の合図で進める予定の数（W-noah-standing-4。候補）。待ちが多い時は、時間の上限まで増やす。 */
+const SCHEDULES_PER_TICK = 20,
+  SCHEDULES_PER_TICK_MAX = 100,
+  SCHEDULES_TICK_MS = 20_000;
 export function createNoahSchedules(deps: ScheduleDependencies) {
   const now = deps.now ?? Date.now,
     store = automationStore<NoahSchedule>(deps.db, 'schedule', now),
@@ -289,20 +293,27 @@ export function createNoahSchedules(deps: ScheduleDependencies) {
     store,
     async tick() {
       if (!deps.enabled) return { processed: 0, failed: 0 };
+      const from = now();
       const rows = await deps.db
         .prepare(
-          "SELECT user_id,payload FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='schedule' AND (json_extract(payload,'$.noahAutomation.value.current') IS NOT NULL OR (json_extract(payload,'$.noahAutomation.value.state')='active' AND json_extract(payload,'$.noahAutomation.value.nextAt')<=?)) ORDER BY updated_at ASC,id ASC LIMIT 20",
+          "SELECT user_id,payload FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='schedule' AND (json_extract(payload,'$.noahAutomation.value.current') IS NOT NULL OR (json_extract(payload,'$.noahAutomation.value.state')='active' AND json_extract(payload,'$.noahAutomation.value.nextAt')<=?)) ORDER BY updated_at ASC,id ASC LIMIT ?",
         )
-        .bind(now())
+        .bind(now(), SCHEDULES_PER_TICK_MAX)
         .all<{ user_id: string; payload: string }>();
-      let failed = 0;
-      for (const r of rows.results)
+      let failed = 0,
+        processed = 0;
+      for (const r of rows.results) {
+        // 今までの数は、いつも進める。それより多い分は、時間が残っている間だけ（残りは次の合図へ）。
+        if (processed >= SCHEDULES_PER_TICK && now() - from >= SCHEDULES_TICK_MS)
+          break;
+        processed++;
         try {
           await process(r.user_id, JSON.parse(r.payload));
         } catch (e) {
           if (!(e instanceof NoahAgentError && e.status === 409)) failed++;
         }
-      return { processed: rows.results.length, failed };
+      }
+      return { processed, failed };
     },
     async handle(request: Request) {
       try {

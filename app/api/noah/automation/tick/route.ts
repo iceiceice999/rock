@@ -16,8 +16,13 @@ export async function POST(request: Request) {
     !(await automationWakeAuthorized(request, config.NOAH_AUTOMATION_WAKE_KEY))
   )
     return Response.json({ error: 'unauthorized' }, { status: 401 });
-  const schedules = await noahScheduleService().tick();
-  const notifications = await noahPushService().tick();
+  // 1 つの段が落ちても、後ろの段を動かす。記録には、落ちた段の名前だけを残す（中身や本人の事は出さない）。
+  const failed = (stage: string) => () => {
+    console.error(JSON.stringify({ event: 'noah-tick', stage, outcome: 'error' }));
+    return null;
+  };
+  const schedules = await Promise.resolve().then(() => noahScheduleService().tick()).catch(failed('schedules'));
+  const notifications = await Promise.resolve().then(() => noahPushService().tick()).catch(failed('notifications'));
   // SNS の自動の返事（task 231）。失敗しても、上の 2 つの結果は変えない。
   const sns = await Promise.resolve().then(() => noahSnsService().tick()).catch(() => null);
   // X いいね係（task 230）。停止・未設定時は副作用なしで即終了する。

@@ -327,7 +327,7 @@ export function createNoahCloudApi(deps: Dependencies) {
         // Cabin の範囲（作業票 285）。読めない・持っていない時は、何も添えない（今の動きのまま）。
         const range = !personal && !consultation && entry && deps.cabinRange ? await deps.cabinRange(owner, entry.families).catch(() => null) : null;
         const cabinRun = range && (range.dailyRuns !== null || range.priority) ? { range: { dailyRuns: range.dailyRuns, priority: range.priority } } : {};
-        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun, ...cabinRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
+        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(personal && deps.workMark ? { standing: true } : {}), ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun, ...cabinRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
         catch (error) {
           // A definitive admission rejection did not start a guest. Transport failures remain uncertain.
           if (error instanceof NoahAgentError && [400, 403, 409, 429].includes(error.status)) {

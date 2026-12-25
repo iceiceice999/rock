@@ -78,7 +78,8 @@ void test('start の返事の読み方（仕様書 6.4 の表）。文は、今�
     [200, { job: { state: 'failed', error: 'x' } }, { kind: 'admitted', state: 'failed', error: 'x' }],
     [202, {}, { kind: 'uncertain' }],
     [429, { error: texts.busy }, { kind: 'not-started', why: 'busy' }],
-    [429, { error: texts.allQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota' }],
+    // みんなの分の枠と、本人の枠を分ける（W-noah-standing-3）。
+    [429, { error: texts.allQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota-all' }],
     [429, { error: texts.ownerQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota' }],
     [429, { error: texts.trialDone + '着金と次のプラン' }, { kind: 'attention', why: 'trial' }],
     [429, { error: texts.trialFree }, { kind: 'attention', why: 'trial' }],
@@ -161,6 +162,7 @@ void test('設定が閉じている時: GET は { open: false }、POST は 404�
 void test('開いている時: 本人の入口と合図がつながる', async (t) => {
   const w = await cloudWorld(t);
   w.f.sql.exec(readFileSync(new URL('../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8'));
+  w.f.sql.exec(readFileSync(new URL('../drizzle/0103_noah_standing_turns.sql', import.meta.url), 'utf8'));
   const { noahStandingService } = await load({ env: { NOAH_STANDING: 'on', NOAH_STANDING_KEY: 'ef'.repeat(32) }, cloud: w.base });
   const service = noahStandingService();
   const got = await (await service.handle(new Request('https://avoado.si/api/noah/standing'))).json();
@@ -196,7 +198,8 @@ void test('入口・合図・ブラウザの許す path・環境変数の例（�
   const tick = readFileSync(new URL('../app/api/noah/automation/tick/route.ts', import.meta.url), 'utf8');
   assert.match(tick, /const standing = await Promise\.resolve\(\)\.then\(\(\) => noahStandingService\(\)\.tick\(\)\)\.catch\(\(\) => null\);/);
   assert.match(tick, /\{ schedules, notifications, sns, xLikes, standing \}/);
-  for (const line of ['const schedules = await noahScheduleService().tick();', 'const notifications = await noahPushService().tick();',
+  for (const line of [// 予定と通知の段も、落ちたら受け止める（W-noah-standing-4）。
+    "const schedules = await Promise.resolve().then(() => noahScheduleService().tick()).catch(failed('schedules'));", "const notifications = await Promise.resolve().then(() => noahPushService().tick()).catch(failed('notifications'));",
     'const sns = await Promise.resolve().then(() => noahSnsService().tick()).catch(() => null);',
     'const xLikes = await Promise.resolve().then(() => noahXLikesService().tick()).catch(() => null);']) assert.ok(tick.includes(line), line);
   for (const method of ['GET', 'POST']) assert.equal(noahBrowserRequestAllowed(new Request('https://avoado.si/api/noah/standing', { method })), true, method);

@@ -18,8 +18,25 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   /** 仕事が見つからない（poll が null）時に待つ時間。始めてから実行器が受け付けるまでの間に、受ける役が実行を捨てないように。クラウドの入口が自分で unknown にする 240 秒より長くする。 */
   missingGraceMs: 5 * 60_000,
   timersPerTick: 100,
+  /** 1 回の合図で始める数。待っている人の数に合わせて、この 2 つの間で変える（W-noah-standing-2。候補）。 */
   startsPerTick: 3,
+  startsPerTickMax: 30,
+  /** 待っている人が何人いるごとに、始める数を 1 つ増やすか（候補）。 */
+  waitingPerStart: 10,
+  /** 1 回の合図で見る、実行中の仕事の数（候補）。最後に見た時刻の古い順に回す。 */
   settlesPerTick: 20,
+  settlesPerTickMax: 100,
+  /** 1 回の合図に使う時間の上限（候補）。超えたら、残りは次の合図へ回す。 */
+  tickMs: 20_000,
+  /** 予定の時刻を、後ろへずらす幅の上限（候補）。幅は Agent の id から決め、毎回同じ。 */
+  scheduleSpreadMs: 10 * 60_000,
+  /** 閉じても続く人かを、確かめ直す間隔と、1 回の合図で確かめる人数（候補）。 */
+  closedCheckMs: 10 * 60_000,
+  closedChecksPerTick: 100,
+  /** 待ちの期限が切れた事を、1 回の合図で知らせる Agent の数。 */
+  expiredPerTick: 100,
+  /** 続けて任せられる人の数（候補: 運営 2 人と、招いた 10 人）。無料のクラウドの 1 日の枠から決めた。画面に「あと何人」は出さない。 */
+  ownersOpen: 12,
   dispatchPerTick: 50,
   candidatesPerTick: 50,
   followUps: 3,
@@ -37,6 +54,8 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   quietFromMinute: 1320,
   quietToMinute: 420,
   requestChars: 2000,
+  /** 本人が 1 文で書く「大きい目標」（候補）。 */
+  goalChars: 200,
   ownerNotesChars: 2000,
   noteChars: 600,
   titleChars: 60,
@@ -77,10 +96,10 @@ export type NoahStandingPush = 'none' | 'pending' | 'sent' | 'skipped';
 
 /** 記憶の `<名前>`（2.4）。 */
 export const NOAH_STANDING_MEMORY_NAME = /^[\p{L}\p{N}_-]{1,40}$/u;
-/** 記憶の path（2.4 の 5 種類）か。 */
+/** 記憶の path（2.4 の 5 種類と、本人だけが書く goal）か。 */
 export function standingMemoryPath(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  if (value === 'owner-notes' || value === 'reported' || value === 'last-result') return true;
+  if (value === 'goal' || value === 'owner-notes' || value === 'reported' || value === 'last-result') return true;
   const match = /^(progress|notes)\/(.+)$/u.exec(value);
   return !!match && NOAH_STANDING_MEMORY_NAME.test(match[2]);
 }
@@ -173,6 +192,16 @@ export function standingNextDue(dueAt: number, now: number, everyMs: number): nu
   if (everyMs <= 0) return dueAt;
   return dueAt + Math.ceil((now - dueAt + 1) / everyMs) * everyMs;
 }
+/** 予定の時刻を後ろへずらす幅（0 以上 spreadMs 未満）。Agent の id だけから決まり、毎回同じ（同じ時刻に全員が重ならないように）。 */
+export function standingSpread(agentId: string, spreadMs: number): number {
+  if (spreadMs <= 0) return 0;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < agentId.length; i += 1) hash = Math.imul(hash ^ agentId.charCodeAt(i), 0x01000193) >>> 0;
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b) >>> 0;
+  return ((hash ^ (hash >>> 13)) >>> 0) % spreadMs;
+}
+/** 1 回の合図で始める数。待っている人の数に合わせる。 */
+export const standingStartsPerTick = (waiting: number) => Math.min(NOAH_STANDING_LIMITS.startsPerTickMax, Math.max(NOAH_STANDING_LIMITS.startsPerTick, Math.ceil(waiting / NOAH_STANDING_LIMITS.waitingPerStart)));
 /** UTC の日付（YYYY-MM-DD）。1 日の実行の回数は、この日付で数える。 */
 export const standingUtcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 /** 次の UTC 0 時。 */
@@ -193,6 +222,8 @@ export function standingFitReport(title: string, body: string): string {
 
 // ---------------- 4.2 入力の組み立て ----------------
 export type StandingContextInput = {
+  /** 本人が書いた大きい目標。長さを合わせる時も、削らない。 */
+  goal?: string;
   now: number;
   timeZone: string;
   request: string;
@@ -210,21 +241,23 @@ export type StandingContextInput = {
   notes: { name: string; text: string }[];
 };
 type ContextShape = {
+  goal?: string;
   now: string; timeZone: string; request?: string;
   wokenBy?: { source: string; at: string; text?: string }[];
   answers?: { question: string; answer: string }[];
   ownerNotes?: string;
   progress?: { name: string; text: string }[];
-  alreadyTold?: { title: string; at: string }[];
+  alreadyTold?: { n: number; title: string; at: string }[];
   lastResult?: string;
   notes?: { name: string; text: string }[];
 };
 function shape(c: {
+  goal: string;
   now: string; timeZone: string; request: string; wokenBy: { source: string; at: string; text: string }[];
   answers: { question: string; answer: string }[]; ownerNotes: string; progress: { name: string; text: string }[];
-  alreadyTold: { title: string; at: string }[]; lastResult: string; notes: { name: string; text: string }[];
+  alreadyTold: { n: number; title: string; at: string }[]; lastResult: string; notes: { name: string; text: string }[];
 }): string {
-  const out: ContextShape = { now: c.now, timeZone: c.timeZone };
+  const out: ContextShape = { ...(c.goal ? { goal: c.goal } : {}), now: c.now, timeZone: c.timeZone };
   if (c.request) out.request = c.request;
   if (c.wokenBy.length) out.wokenBy = c.wokenBy.map((w) => (w.text ? { source: w.source, at: w.at, text: w.text } : { source: w.source, at: w.at }));
   if (c.answers.length) out.answers = c.answers;
@@ -253,10 +286,11 @@ export function standingContext(input: StandingContextInput, render: (context: s
   const max = promptBytes - NOAH_STANDING_LIMITS.promptMarginBytes;
   const tz = zone(input.timeZone);
   const c = {
+    goal: input.goal ?? '',
     now: standingIso(input.now, tz), timeZone: tz, request: input.request,
     wokenBy: input.wokenBy.map((w) => ({ source: w.source, at: standingIso(w.at, tz), text: w.text ?? '' })),
     answers: [...input.answers], ownerNotes: input.ownerNotes ?? '', progress: [...input.progress],
-    alreadyTold: input.alreadyTold.map((t) => ({ title: t.title, at: standingIso(t.at, tz) })),
+    alreadyTold: input.alreadyTold.map((t, i) => ({ n: i + 1, title: t.title, at: standingIso(t.at, tz) })),
     lastResult: input.lastResult ?? '', notes: [...input.notes],
   };
   const fits = () => bytes(render(shape(c))) <= max;
@@ -301,6 +335,8 @@ export type StandingResult = {
   ask: { question: string; choices: string[] } | null;
   remember: { path: string; text: string }[];
   next: { minutes: number; reason: string } | null;
+  /** 前の知らせの続き（alreadyTold の番号。1 がいちばん新しい）。書かれた時だけ入る。 */
+  follows?: number;
   /** 手を使う行（作業票 293。v2 の回だけ。3 つまで。v1 の回では、いつも空で、use: の行は ignored に数える）。 */
   uses: { hand: string; args: unknown }[];
   ignored: number;
@@ -328,6 +364,7 @@ export function parseStandingResult(raw: string, version: StandingResultVersion 
   let say = true, title = '', ask: StandingResult['ask'] = null, next: StandingResult['next'] = null, ignored = 0;
   const remember = new Map<string, string>();
   const uses: StandingResult['uses'] = [];
+  let follows: number | undefined;
   for (const line of lines.slice(mark + 1)) {
     const clean = standingClean(line).trim();
     if (!clean) continue;
@@ -360,6 +397,10 @@ export function parseStandingResult(raw: string, version: StandingResultVersion 
       const minutes = /^\d{1,6}$/u.test(minutesText) ? Number(minutesText) : NaN;
       if (!Number.isSafeInteger(minutes) || minutes < L.followUpMinMinutes || minutes > L.followUpMaxMinutes) { ignored += 1; continue; }
       next = { minutes, reason: standingHead((right ?? '').replace(/\t/gu, ' ').trim(), L.nextReasonChars) };
+    } else if (key === 'follows') {
+      const n = /^\d{1,2}$/u.test(value) ? Number(value) : 0;
+      if (follows !== undefined || n < 1 || n > L.reportedInInput) { ignored += 1; continue; }
+      follows = n;
     } else if (key === 'use' && version === 'v2') {
       // 形だけ読む（手の名前と JSON）。台帳・引数・門は lib/noah-hands-runner.ts が確かめる。
       if (uses.length >= NOAH_STANDING_USES_PER_RUN) { ignored += 1; continue; }
@@ -371,5 +412,5 @@ export function parseStandingResult(raw: string, version: StandingResultVersion 
       uses.push({ hand, args });
     } else ignored += 1;
   }
-  return { body, say, title: title || titleFrom(body), ask, remember: [...remember].map(([path, t]) => ({ path, text: t })), next, uses, ignored };
+  return { body, say, title: title || titleFrom(body), ask, remember: [...remember].map(([path, t]) => ({ path, text: t })), next, ...(follows === undefined ? {} : { follows }), uses, ignored };
 }

@@ -318,8 +318,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 80,
-    "latestMigration": "0102_noah_income_evidence.sql",
+    "migrationCount": 81,
+    "latestMigration": "0103_noah_standing_turns.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -963,7 +963,7 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0102_noah_income_evidence.sql",
+      "expectedAppliedThrough": "0103_noah_standing_turns.sql",
       "tableCount": 291,
       "sourceStatus": "VERIFIED",
       "deployment": {

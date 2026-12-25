@@ -10,7 +10,7 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import {
-  NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS as L, NOAH_STANDING_MEMORY_NAME, standingAnswerAad, standingChars,
+  NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS as L, NOAH_STANDING_MEMORY_NAME, standingAnswerAad, standingChars, standingClean,
   standingMemoryAad, standingMemoryPath, standingTimeZone, standingTimerAad, standingUtcDay,
 } from './noah-standing-contract.ts';
 import { openStandingMessage, type NoahStandingEngine, type StandingAgents, type StandingRuntime } from './noah-standing-engine.ts';
@@ -28,6 +28,8 @@ export type NoahStandingApiDeps = {
   /** 本人の任せ方（run）。確認が要る時は NoahAgentError 409 を投げる。 */
   authorize: (owner: string, digest: string) => Promise<void>;
   closedRuns: (owner: string) => Promise<boolean>;
+  /** 運営の人か（人数の上限に数えられても、いつも始められる）。省くと、だれも運営ではない。 */
+  staff?: (owner: string) => Promise<boolean>;
   now?: () => number;
   uuid?: () => string;
 };
@@ -36,8 +38,8 @@ const fail = (message: string, status = 400): never => { throw new NoahAgentErro
 /** 本人の任せ方が「毎回の確認」の時（409 と confirmationRequired: true を返す）。 */
 class ConfirmationRequired extends NoahAgentError { constructor(message: string) { super(message, 409); } }
 const KEYS: Record<string, string[]> = {
-  enable: ['agentId', 'confirm', 'connectionId', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger'],
-  update: ['agentId', 'revision', 'confirm', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger'],
+  enable: ['agentId', 'confirm', 'connectionId', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger', 'goal'],
+  update: ['agentId', 'revision', 'confirm', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger', 'goal'],
   pause: ['agentId', 'revision'],
   resume: ['agentId', 'revision', 'confirm'],
   stop: ['agentId', 'revision'],
@@ -45,6 +47,7 @@ const KEYS: Record<string, string[]> = {
   answer: ['messageId', 'revision', 'answer'],
   read: ['agentId'],
   ownerNotes: ['agentId', 'text'],
+  goal: ['agentId', 'goal'],
   confirmNote: ['agentId', 'path'],
   forget: ['agentId', 'path'],
   cancelTimer: ['timerId', 'revision'],
@@ -66,6 +69,13 @@ function scheduleOf(b: Record<string, unknown>, now: number): ScheduleInput {
   return { request: request as string, firstAt: firstAt as number, everyMs: everyMs as number, untilAt: untilAt as number | null, dailyRuns: dailyRuns as number, timeZone: timeZone as string, ...(b.trigger === undefined ? {} : { trigger: b.trigger as 'every' | 'new' }) };
 }
 
+/** 本人が 1 文で書く「大きい目標」。改行は入れない。省いた時は undefined（今のまま）、空の文は消す。 */
+function goalOf(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || standingChars(value) > L.goalChars || standingClean(value) !== value || /[\n\t]/u.test(value)) fail(`大きい目標は、${L.goalChars} 文字までの 1 文にしてください。`);
+  return (value as string).trim();
+}
+
 export function createNoahStandingApi(deps: NoahStandingApiDeps) {
   const now = deps.now ?? Date.now, uuid = deps.uuid ?? (() => crypto.randomUUID());
   const { store, cipher } = deps;
@@ -85,12 +95,14 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       const schedule = await store.ownerSchedule(owner, row.agentId);
       const sealed = schedule ? await openText(owner, standingTimerAad(row.agentId, schedule.id), schedule.requestCipher) : null;
       const request = sealed?.text ?? '';
+      const goalRow = await store.memoryOne(owner, row.agentId, 'goal');
+      const goal = goalRow ? (await openText(owner, standingMemoryAad(row.agentId, 'goal'), goalRow.bodyCipher))?.text ?? '' : '';
       agents.push({
         agentId: row.agentId, name: record?.name ?? '', state: row.state, reason: row.reason, revision: row.revision,
         running: row.runningRunId !== null, runsToday: row.runDay === day ? row.runCount : 0, dailyRuns: row.dailyRuns, timeZone: row.timeZone,
         schedule: schedule ? { id: schedule.id, dueAt: schedule.dueAt, everyMs: schedule.everyMs, untilAt: schedule.untilAt, request, state: schedule.state, ...(sealed?.trigger === 'new' ? { trigger: 'new' } : {}) } : null,
         followUps: (await store.followUps(owner, row.agentId)).map((t) => ({ id: t.id, dueAt: t.dueAt, note: t.note, revision: t.revision })),
-        unread: unread[row.agentId] ?? 0,
+        unread: unread[row.agentId] ?? 0, ...(goal ? { goal } : {}),
       });
     }
     const messages = await Promise.all((await store.messages(owner, L.messagesInList, filter.agentId)).map((m) => openStandingMessage(cipher, m)));
@@ -107,7 +119,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
     }
     return {
       open: true, ownerScope, closedRuns: await deps.closedRuns(owner).then((v) => v === true, () => false),
-      limits: { dailyRunsDefault: L.dailyRunsDefault, dailyRunsMax: L.dailyRunsMax, agentsPerOwner: L.agentsPerOwner, requestChars: L.requestChars, ownerNotesChars: L.ownerNotesChars, answerChars: L.answerChars },
+      limits: { dailyRunsDefault: L.dailyRunsDefault, dailyRunsMax: L.dailyRunsMax, agentsPerOwner: L.agentsPerOwner, requestChars: L.requestChars, ownerNotesChars: L.ownerNotesChars, goalChars: L.goalChars, answerChars: L.answerChars },
       agents, messages, ...(memory ? { memory } : {}),
     };
   }
@@ -126,6 +138,13 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
     const id = uuid();
     await store.replaceOwnerSchedule({ id, ownerId: owner, agentId, dueAt: s.firstAt, everyMs: s.everyMs, untilAt: s.untilAt, requestCipher: await cipher.seal(owner, standingTimerAad(agentId, id), { text: s.request, ...(s.trigger === 'new' ? { trigger: 'new' } : {}) }), now: now() });
   }
+  /** 大きい目標を書く。書けるのは本人のこの入口だけ（Agent の返事からは書けない。standingAgentPath）。 */
+  async function placeGoal(owner: string, agentId: string, goal: string | undefined) {
+    if (goal === undefined) return;
+    if (!goal) { await store.deleteMemory(owner, agentId, 'goal'); return; }
+    // 記憶の数がいっぱいの時も、目標の 1 件は書ける。
+    await store.putMemory({ ownerId: owner, agentId, path: 'goal', cipher: await cipher.seal(owner, standingMemoryAad(agentId, 'goal'), { text: goal }), bytes: new TextEncoder().encode(goal).length, writtenBy: 'owner', maxFiles: L.memoryFiles + 1, now: now() });
+  }
   async function owned(owner: string, agentId: string) {
     const row = await store.agent(owner, agentId);
     if (!row) fail('続けて任せている Agent が見つかりません。', 404);
@@ -138,20 +157,25 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
     if (action === 'enable') {
       const agentId = agentIdOf(b.agentId) as string;
       if (b.confirm !== NOAH_STANDING_CONFIRM || !noahCloudId(b.connectionId)) fail('依頼・間隔・上限を確かめてください。');
-      const s = scheduleOf(b, now());
+      const s = scheduleOf(b, now()), goal = goalOf(b.goal);
       const existing = await store.agent(owner, agentId);
       if (existing?.state === 'on') fail('もう続けて任せています。', 409);
       const counted = existing && !(existing.state === 'paused' && existing.reason === 'stopped');
       if (!counted && await store.countEntrusted(owner) >= L.agentsPerOwner) fail(`続けて任せられる Agent は ${L.agentsPerOwner} つまでです。`, 409);
       const checked = await check(owner, agentId, b.connectionId as string);
-      if (!await store.enableAgent({ ownerId: owner, agentId, connectionId: checked.connectionId, profileDigest: checked.digest, agentRevision: checked.record.revision, timeZone: s.timeZone, dailyRuns: s.dailyRuns, now: now() })) fail('もう続けて任せています。', 409);
+      // 開ける人数を、クラウドの枠から決める（W-noah-standing-3）。もう任せている人と、運営の人は、いつも始められる。
+      const maxOwners = await deps.staff?.(owner).catch(() => false) ? undefined : L.ownersOpen;
+      const full = '今は、続けて任せられる人の数がいっぱいです。';
+      if (maxOwners !== undefined && !await store.seat(owner, maxOwners)) fail(full, 409);
+      if (!await store.enableAgent({ ownerId: owner, agentId, connectionId: checked.connectionId, profileDigest: checked.digest, agentRevision: checked.record.revision, timeZone: s.timeZone, dailyRuns: s.dailyRuns, now: now(), maxOwners })) fail((await store.agent(owner, agentId))?.state === 'on' ? 'もう続けて任せています。' : full, 409);
+      await placeGoal(owner, agentId, goal);
       await placeSchedule(owner, agentId, s);
       return { agentId, status: 201 };
     }
     if (action === 'update') {
       const agentId = agentIdOf(b.agentId) as string, revision = revisionOf(b.revision);
       if (b.confirm !== NOAH_STANDING_CONFIRM) fail('依頼・間隔・上限を確かめてください。');
-      const s = scheduleOf(b, now());
+      const s = scheduleOf(b, now()), goal = goalOf(b.goal);
       const row = await owned(owner, agentId);
       sameRevision(row, revision);
       if (row.reason === 'stopped') fail('やめた Agent は、始め直してください。', 409);
@@ -161,6 +185,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       }
       if (row.runningRunId) fail('実行中です。終わってから変えてください。', 409);
       if (!await store.updateAgent(owner, agentId, revision, { dailyRuns: s.dailyRuns, timeZone: s.timeZone }, now(), { notRunning: true })) fail('他の所で変わりました。読み直してください。', 409);
+      await placeGoal(owner, agentId, goal);
       await placeSchedule(owner, agentId, s);
       return { agentId };
     }
@@ -225,6 +250,13 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       if (!await store.putMemory({ ownerId: owner, agentId, path: 'owner-notes', cipher: sealed, bytes: new TextEncoder().encode(text).length, writtenBy: 'owner', maxFiles: L.memoryFiles, now: now() })) fail(`記憶は ${L.memoryFiles} 件までです。使わない記憶を消してください。`, 409);
       return { agentId };
     }
+    if (action === 'goal') {
+      const agentId = agentIdOf(b.agentId) as string, goal = goalOf(b.goal);
+      if (goal === undefined) fail('大きい目標を確認してください。');
+      await owned(owner, agentId);
+      await placeGoal(owner, agentId, goal);
+      return { agentId };
+    }
     if (action === 'confirmNote') {
       const agentId = agentIdOf(b.agentId) as string;
       const path = b.path;
@@ -270,6 +302,8 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       if (!b || typeof b !== 'object' || Array.isArray(b) || typeof b.action !== 'string' || !Object.hasOwn(KEYS, b.action)
         || Object.keys(b).some((k) => k !== 'action' && !KEYS[b.action as string].includes(k))) fail('操作を確認してください。');
       const done = await post(owner, b);
+      // 始めた時・画面を開いた時（read・pump）に、閉じても続く人かを書き直す。書けなくても、操作の結果は変えない。
+      await deps.engine.checkClosed(owner, L.closedCheckMs).catch(() => false);
       return json({ ...await view(owner, ownerScope, { agentId: b.action === 'pump' ? undefined : done.agentId }), ...(done.result ? { result: done.result } : {}) }, done.status ?? 200);
     } catch (e) {
       if (e instanceof ConfirmationRequired) return json({ error: e.message, confirmationRequired: true }, 409);

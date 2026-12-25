@@ -42,7 +42,7 @@ export function standingStartOutcome(status: number, body: unknown): StandingSta
     return { kind: 'admitted', state: job.state, ...(typeof job.result?.text === 'string' ? { text: job.result.text } : {}), ...(typeof job.error === 'string' ? { error: job.error } : {}) };
   }
   if ([409, 429].includes(status) && (b.trialNotStarted === true || TRIAL_TEXTS.some((text) => error.includes(text)))) return { kind: 'attention', why: 'trial' };
-  if (status === 429) return { kind: 'not-started', why: /無料のクラウドの枠を使い切りました/u.test(error) ? 'quota' : 'busy' };
+  if (status === 429) return { kind: 'not-started', why: /今日の無料のクラウドの枠を使い切りました/u.test(error) ? 'quota-all' : /無料のクラウドの枠を使い切りました/u.test(error) ? 'quota' : 'busy' };
   if (status === 403 || (status === 409 && b.confirmationRequired === true)) return { kind: 'attention', why: 'authorize' };
   if (status === 409 && /もう一度接続してください|接続し直してください/u.test(error)) return { kind: 'attention', why: 'connection' };
   if (status === 409 && /配布版が更新されました/u.test(error)) return { kind: 'attention', why: 'version' };
@@ -94,17 +94,24 @@ export function standingCloudRuntime(base: CloudBase): StandingRuntime {
   };
 }
 
+/** 運営の人か。読めない時は偽。 */
+export function standingStaff(config: Record<string, string | undefined>) {
+  return async (owner: string): Promise<boolean> => {
+    try {
+      const access = noahReviewerAccess(async () => owner, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
+      await access.authenticate(new Request(`${ORIGIN}/`));
+      return access.reviewers.includes(owner);
+    } catch { return false; }
+  };
+}
 /**
  * 閉じても続く人か（仕様書 3 章）: 有料の人か、運営の人。読めない時・例外の時は偽。
  * 有料かどうかは、本番の正式な読み方 noahPlanSource（lib/noah-plan-server.ts）で読む。eSIM の利用権か定期便の台帳の、どちらかが真なら真。
  */
 export function standingClosedRuns(config: Record<string, string | undefined>) {
+  const staff = standingStaff(config);
   return async (owner: string): Promise<boolean> => {
-    try {
-      const access = noahReviewerAccess(async () => owner, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
-      await access.authenticate(new Request(`${ORIGIN}/`));
-      if (access.reviewers.includes(owner)) return true;
-    } catch { /* 運営かどうかが読めない時は、次の読み方へ */ }
+    if (await staff(owner)) return true;
     try {
       const source = noahPlanSource(config);
       return (await source(owner)) === true;
@@ -147,7 +154,7 @@ export function noahStandingService() {
     });
     const digestTarget = NOAH_EVE_HERMES_PROJECT;
     const handle = createNoahStandingApi({
-      open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns,
+      open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns, staff: standingStaff(config),
       authorize: (owner, digest) => base.authorize(owner, digestTarget, 'run', digest, false),
     });
     return { open: true as const, handle, tick: engine.tick, enqueue: engine.enqueue, handNotice: engine.handNotice };

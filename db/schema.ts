@@ -4247,10 +4247,16 @@ export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
   revision: integer('revision').notNull().default(1),
+  // drizzle/0103_noah_standing_turns.sql（W-noah-standing-1・2）
+  closedOk: integer('closed_ok').notNull().default(0),
+  closedCheckedAt: integer('closed_checked_at').notNull().default(0),
+  polledAt: integer('polled_at').notNull().default(0),
 }, t => [
   primaryKey({ columns: [t.ownerId, t.agentId] }),
   index('noah_standing_agents_running').on(t.runningRunId).where(sql`${t.runningRunId} IS NOT NULL`),
   index('noah_standing_agents_state').on(t.state, t.updatedAt),
+  index('noah_standing_agents_closed').on(t.closedOk, t.state, t.closedCheckedAt),
+  check('noah_standing_agents_closed_ok', sql`${t.closedOk} IN (0, 1)`),
   check('noah_standing_agents_state_values', sql`${t.state} IN ('on', 'paused', 'attention')`),
   check('noah_standing_agents_daily_runs', sql`${t.dailyRuns} BETWEEN 1 AND 12`),
   check('noah_standing_agents_running_pair', sql`(${t.runningRunId} IS NULL) = (${t.runningSince} IS NULL)`),
@@ -4343,6 +4349,7 @@ export const noahStandingMessages = sqliteTable('noah_standing_messages', {
   readAt: integer('read_at'),
   answeredAt: integer('answered_at'),
   revision: integer('revision').notNull().default(1),
+  follows: text('follows'),
 }, t => [
   uniqueIndex('noah_standing_messages_key').on(t.ownerId, t.agentId, t.dedupeKey),
   index('noah_standing_messages_owner').on(t.ownerId, t.createdAt),

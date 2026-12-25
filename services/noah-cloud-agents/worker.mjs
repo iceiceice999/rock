@@ -3,7 +3,7 @@ import { eveChat } from './eve-chat.mjs';
 import { eveCloudModels } from '../../lib/eve-personal-build.ts';
 import { grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState, verifyTigerClaim } from './tiger-reward.mjs';
 import { DurableObject } from 'cloudflare:workers';
-import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, NOAH_FREE_CLOUD_LIMITS, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, isNoahPersonalModel, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, NOAH_FREE_CLOUD_LIMITS, NOAH_STANDING_CLOUD_SHARE, NOAH_CLOUD_ALL_OUT_TEXT, NOAH_CLOUD_OWNER_OUT_TEXT, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, isNoahPersonalModel, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
 const terminal = state => ['returned', 'failed', 'cancelled', 'unknown'].includes(state);
@@ -136,6 +136,7 @@ export class NoahCloudBudget extends DurableObject {
         state.neurons += input.neurons;
         state.ownerNeurons[input.owner] = used + input.neurons;
         const lease = state.leases[input.id];
+        if (lease?.standing) state.standing = { jobs: state.standing?.jobs ?? 0, neurons: (state.standing?.neurons ?? 0) + input.neurons };
         if (lease?.reserve) lease.reserve = Math.max(0, lease.reserve - input.neurons);
         if (reward && rewardKey && used + input.neurons > quota.ownerDailyNeurons && reward.earned > reward.spent) {
           spendTigerReward(reward, used, input.neurons, quota.ownerDailyNeurons);
@@ -144,6 +145,14 @@ export class NoahCloudBudget extends DurableObject {
         return json({ ok: true });
       }
       if (state.leases[input.id]) return json({ ok: true });
+      // 続けて任せた回: みんなの 1 日の枠の決まった割合まで。残りは、今その場で頼む人の分（W-noah-standing-3）。
+      const standing = free && input.mode === 'run' && input.standing === true;
+      if (standing) {
+        const held = Object.values(state.leases).filter(lease => lease.standing).reduce((sum, lease) => sum + (lease.reserve ?? 0), 0);
+        if (state.jobs >= quota.dailyJobs || (state.standing?.jobs ?? 0) >= Math.floor(quota.dailyJobs * NOAH_STANDING_CLOUD_SHARE)
+          || (state.standing?.neurons ?? 0) + held + quota.jobNeurons > noahCloudDailyNeurons(this.env.NOAH_CLOUD_DAILY_NEURONS) * NOAH_STANDING_CLOUD_SHARE) return json({ error: NOAH_CLOUD_ALL_OUT_TEXT }, 429);
+        if ((state.owners[input.owner] ?? 0) >= Math.max(quota.ownerDailyJobs, cabinDailyRuns(input.ownerDailyJobs) ?? 0)) return json({ error: NOAH_CLOUD_OWNER_OUT_TEXT }, 429);
+      }
       if (Object.keys(state.leases).length >= limits.concurrent || (input.mode === 'run' ? state.jobs >= quota.dailyJobs || (state.owners[input.owner] ?? 0) >= Math.max(quota.ownerDailyJobs, cabinDailyRuns(input.ownerDailyJobs) ?? 0) : state.probes >= 100)) return json({ error: 'クラウドの利用枠が埋まっています。時間をおいて再試行してください。' }, 429);
       // 無料のクラウド: 1 件の上限の分を取り置けるかで受け付ける（全体の 1 日・本人の 1 日）。
       if (free && input.mode === 'run') {
@@ -154,8 +163,9 @@ export class NoahCloudBudget extends DurableObject {
         if ((state.ownerNeurons[input.owner] ?? 0) + ownerReserved + quota.jobNeurons > ownerLimit) return json({ error: `今日のあなたの無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。` }, 429);
       }
       if (input.action === 'admit-chat') state.chatIds[input.id] = now;
+      if (standing) state.standing = { jobs: (state.standing?.jobs ?? 0) + 1, neurons: state.standing?.neurons ?? 0 };
       if (input.mode === 'run') { state.jobs++; state.owners[input.owner] = (state.owners[input.owner] ?? 0) + 1; } else state.probes++;
-      state.leases[input.id] = { until: now + (limits.seconds + 30) * 1000, owner: input.owner, ...(free && input.mode === 'run' ? { reserve: quota.jobNeurons } : {}) };
+      state.leases[input.id] = { until: now + (limits.seconds + 30) * 1000, owner: input.owner, ...(standing ? { standing: true } : {}), ...(free && input.mode === 'run' ? { reserve: quota.jobNeurons } : {}) };
       await this.ctx.storage.put('budget', state); return json({ ok: true });
     });
   }
@@ -206,7 +216,7 @@ export class NoahCloudConnection extends DurableObject {
       }
       if (input.action === 'start') {
         if (!noahCloudId(input.jobId) || typeof input.prompt !== 'string' || !input.prompt.trim() || new TextEncoder().encode(input.prompt).length > limits.promptBytes) return json({ error: '依頼は12,000バイト以内で入力してください。' }, 400);
-        const start = { action: 'start', owner: input.owner, id: input.jobId, mode: 'run', profile: input.profile, prompt: input.prompt, receipt: input.receipt, purpose: input.purpose, project: input.project, model: input.model, personalAgentId: input.personalAgentId, trial: input.trial, ...(cabinDailyRuns(input.range?.dailyRuns) ? { ownerDailyJobs: input.range.dailyRuns } : {}) };
+        const start = { action: 'start', owner: input.owner, id: input.jobId, mode: 'run', profile: input.profile, prompt: input.prompt, receipt: input.receipt, purpose: input.purpose, project: input.project, model: input.model, personalAgentId: input.personalAgentId, trial: input.trial, ...(input.standing === true ? { standing: true } : {}), ...(cabinDailyRuns(input.range?.dailyRuns) ? { ownerDailyJobs: input.range.dailyRuns } : {}) };
         if (state?.jobs.includes(input.jobId)) {
           // A remembered ID must never recreate an expired or never-admitted job.
           if (!await fetchJob(input.jobId)) return json({ error: 'この依頼IDでは実行を再開できません。新しい依頼として送信してください。' }, 409);
@@ -249,7 +259,7 @@ export class NoahCloudJob extends DurableObject {
         if (previous) return previous.fingerprint === fingerprint ? json(this.view(previous)) : json({ error: '同じ依頼IDの内容は変更できません。' }, 409);
         if (input.receipt !== undefined && (typeof input.receipt !== 'string' || !/^[\w-]{40,2048}$/.test(input.receipt))) return json({ error: 'invalid_receipt' }, 400);
         if (input.trial && Date.now() >= input.trial.expiresAt) return json({ error: 'この実行枠の受付期限を過ぎました。', trialNotStarted: true }, 409);
-        const budget = await rpc(this.env.BUDGET.getByName('global'), { action: 'admit', id: `${input.owner}:${input.id}`, owner: input.owner, mode: input.mode, ...(cabinDailyRuns(input.ownerDailyJobs) ? { ownerDailyJobs: input.ownerDailyJobs } : {}) });
+        const budget = await rpc(this.env.BUDGET.getByName('global'), { action: 'admit', id: `${input.owner}:${input.id}`, owner: input.owner, mode: input.mode, ...(input.standing === true ? { standing: true } : {}), ...(cabinDailyRuns(input.ownerDailyJobs) ? { ownerDailyJobs: input.ownerDailyJobs } : {}) });
         if (!budget.ok) {
           if (!input.trial) return budget;
           const error = await budget.json();
