@@ -16,6 +16,7 @@ import { NOAH_PACKAGE_RUN_TEXT as T, NOAH_PACKAGE_TEXT, type NoahShelfCardStep }
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import { NoahPackageAgentIcon } from './noah-package-row';
+import { noahPanelRunStarted, noahPanelSignFromText } from '@/lib/noah-work-panels';
 import { NoahWorkPanels } from './noah-work-panels';
 import styles from './noah-package-row.module.css';
 
@@ -150,6 +151,8 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
   const started = useRef<NoahPackageRunView | null>(null);
   const [criterion, setCriterion] = useState('');
   const [limit, setLimit] = useState('');
+  // 「頼む」を押してから、実行の記録が届くまでの間だけ true（R-eve-work-panels-10）。
+  const [starting, setStarting] = useState(false);
   const connectedOf = (agentId: string) => connections.find((item) => item.agentId === agentId && item.state === 'connected') ?? null;
   const agents = detail.steps.filter((step): step is NoahShelfCardStep & { agent: { id: string; name: string } } => step.kind === 'agent' && !!step.agent);
   const missing = agents.filter((step, index) => agents.findIndex((other) => other.agent.id === step.agent.id) === index && !connectedOf(step.agent.id));
@@ -157,10 +160,13 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
   const connection = first?.agent ? connectedOf(first.agent.id) : null;
   const submit: PackageSubmit = async (operation, request, memory) => {
     if (limit && (!Number.isSafeInteger(Number(limit)) || Number(limit) < 1)) return { status: 400, error: t('回数には1以上の整数を入力してください。') };
+    setStarting(true);
     const reply = await post('/api/noah/package-runs', ownerScope, { id: operation, memory,
-      ...(criterion.trim() ? { criteria: [criterion.trim()] } : {}), ...(limit ? { maxCalls: Number(limit) } : {}), packageId: detail.id, connectionId: request.connectionId, form: request.form, screen: noahScreenKind(window.innerWidth) });
+      ...(criterion.trim() ? { criteria: [criterion.trim()] } : {}), ...(limit ? { maxCalls: Number(limit) } : {}), packageId: detail.id, connectionId: request.connectionId, form: request.form, screen: noahScreenKind(window.innerWidth) }).catch((error: unknown) => { setStarting(false); throw error; });
     const view = (reply.status === 202 || reply.status === 200 ? reply.body : reply.body.run) as NoahPackageRunView | undefined;
     started.current = view?.id ? view : null;
+    // 受け付けた時は、この欄ごと記録のコマに替わる。始められなかった時は消す。
+    if (!started.current || (reply.status !== 202 && reply.status !== 200)) setStarting(false);
     if (Array.isArray(reply.body.needs)) onNeeds();
     // 始められなかった実行（上限・混雑）は、理由を入力欄の下に出す。実行の記録は、次に開いた時に見える。
     return { status: reply.status, error: typeof reply.body.error === 'string' ? reply.body.error : undefined };
@@ -182,6 +188,7 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
       <label>{t('やり直しを含む依頼回数の上限')}<input inputMode="numeric" value={limit} maxLength={6} onChange={e => setLimit(e.target.value)} /></label>
     </details>
     <ToolForm packageId={detail.id} connectionId={connection.id} tool={first.tool} ownerScope={ownerScope} submit={submit} onDone={() => { if (started.current) onStarted(started.current); }} />
+    {starting && <NoahWorkPanels run={noahPanelRunStarted(first.agent)} sign={null} />}
   </div>;
 }
 
@@ -247,13 +254,16 @@ function RunPanel({ run, detail, connections, ownerScope, problem, act, stalled,
 }) {
   const { t } = useNoahLocale();
   const done = finished(run), last = run.steps.at(-1)?.output ?? null;
+  // 終わりの 1 枚の看板。成果の文が途中で切れている時は、件数が本当の数と違うかもしれないので、題だけにする。
+  const signed = run.state === 'succeeded' && last ? noahPanelSignFromText({ text: last.excerpt, truncated: last.truncated }) : null;
+  const sign = signed && last?.truncated ? { title: signed.title } : signed;
   return <div className={styles.runPanel} data-noah-package-run={run.state}>
     <output className={styles.runState} data-state={run.state}>{t(T.run[run.state])}</output>
     {run.inspection && <output className={styles.runNote}>{t(run.accepted ? '成果を受領しました。'
       : run.inspection.passed ? '工程と保存した成果の照合が済みました。内容を確認してから受領してください。'
         : run.inspection.reasons.includes('criteria_not_met') ? '指定した文言が最後の成果にありません。' : '保存した成果を確認できませんでした。')}</output>}
     {run.criteria?.map((term, i) => <p key={i} className={styles.runNote}>{t('必要な文言')}「{term}」</p>)}
-    <NoahWorkPanels run={run} />
+    <NoahWorkPanels run={run} sign={sign} />
     <ol className={styles.steps}>{run.steps.map((step) => <RunStepItem key={step.index} step={step} run={run} detail={detail} connections={connections} ownerScope={ownerScope} act={act} />)}</ol>
     {run.state === 'failed' && run.error && <p className={styles.runError} role="alert">{run.error}</p>}
     {problem && <p className={styles.runError} role="alert">{t(problem)}</p>}

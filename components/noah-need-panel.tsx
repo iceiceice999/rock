@@ -1,27 +1,46 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { noahNeedRun, type NoahNeedEngineResult } from '@/lib/noah-need-engine';
-import { noahCardProfiles, type NoahCardProfile } from '@/lib/noah-need-route';
+import { NOAH_NEED_DEEP_HREF, noahCardProfiles, type NoahCardProfile } from '@/lib/noah-need-route';
 import { NOAH_CARD_ROLE_LABEL } from '@/lib/noah-need-concepts';
 import { noahHashEmbedder } from '@/lib/noah-need-embed';
 import { noahNeedWorkerEmbedder } from '@/lib/noah-need-model';
 import { noahNeedClock, noahNeedRemember, noahNeedStoreLoad, noahNeedStoreUpdate, noahNeedTimezoneOffset, type NoahNeedStoreState } from '@/lib/noah-need-store';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
+import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
+import {
+  eveNeedBuildLine, eveNeedBuildReplay, eveNeedReplayText, eveNeedRequestBody, eveNeedSentText, eveNeedWhy,
+  type EveNeedBuildAction, type EveNeedBuildView, type EveNeedPast,
+} from '@/lib/eve-need-offer';
+import { noahWorkAgentHref } from '@/lib/noah-work-view';
+import { noahSearchEveHref, noahSearchHandOver } from './noah-search-empty';
+import { useNoahLocale } from './noah-locale';
+import NoahNeedEarnEntry from './noah-need-earn-entry';
 import cardsFile from '@/data/noah-part-cards.json';
 import vectorsFile from '@/data/noah-part-card-vectors.json';
 import type { NoahPartCard } from '@/lib/noah-part-cards';
-import type { NoahVectorFile } from '@/lib/noah-need-embed';
+import type { NoahNeedEmbedder, NoahVectorFile } from '@/lib/noah-need-embed';
 import styles from './noah-need.module.css';
 
 type Props = { ownerScope?: string | null };
 type Connection = { type?: string; saveData?: boolean };
 type CardFile = { cards: NoahPartCard[] };
+/** 頼みの口の返事。builds は、作る処理が開いている時だけ付く。tomorrow は、同じ日にもう終わっていて、列に入らなかった時だけ付く。 */
+type NeedReply = { error?: string; builder?: unknown; tomorrow?: unknown; builds?: EveNeedBuildView[] };
+/** 届いた物。scope は、読んだ時の本人の印（本人が変わったら出さない）。 */
+type Builds = { scope: string; items: EveNeedBuildView[] };
 
 const profiles: NoahCardProfile[] = noahCardProfiles((cardsFile as CardFile).cards);
 const vectorFile = vectorsFile as unknown as NoahVectorFile;
 
+/** 負の印が同じか。サーバーは、重なりを除いて並べ直してから返すので、並びは見ない。 */
+function sameNeed(left: readonly string[], right: readonly string[]) {
+  const a = new Set(left), b = new Set(right);
+  return a.size === b.size && [...a].every(term => b.has(term));
+}
 function modelAllowed() {
   if (typeof navigator === 'undefined' || navigator.onLine === false) return false;
   const connection = (navigator as Navigator & { connection?: Connection }).connection;
@@ -34,12 +53,19 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const [sent, setSent] = useState('');
+  /** 頼んだ後の様子。null: まだ頼んでいない。building: Eve が自動で作る。manual: まだ自動では作れない（続きは Eve の画面で本人がする）。tomorrow: 今日はもう頼めない。 */
+  const [sent, setSent] = useState<{ mode: 'building' | 'manual' | 'tomorrow'; brief: string } | null>(null);
+  const [builds, setBuilds] = useState<Builds | null>(null);
+  const [answering, setAnswering] = useState(false);
+  /** 届いた物に当てる、端末の中の過去の記録。サーバーへは送らない。 */
+  const [past, setPast] = useState<EveNeedPast | null>(null);
+  const { locale } = useNoahLocale();
   const lastRun = useRef('');
 
   async function calculate(next: NoahNeedStoreState, now: number, tzOffsetMinutes: number) {
     if (!Object.values(next.consent).some(Boolean) || next.events.length === 0) {
       setResult(null);
+      setPast(null);
       return;
     }
     const runKey = JSON.stringify([next.events.map(event => `${event.source}:${event.at}:${event.text}`), next.homeRegions, next.declined, next.hidden, next.gapDeclined]);
@@ -48,21 +74,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     setBusy(true);
     setError('');
     try {
-      let embedder = noahHashEmbedder();
-      let cardVectors: ReadonlyMap<string, Float32Array> | null = null;
-      if (modelAllowed()) {
-        try {
-          const worker = noahNeedWorkerEmbedder();
-          const { noahUnpackVectors } = await import('@/lib/noah-need-embed');
-          cardVectors = noahUnpackVectors(vectorFile, worker);
-          embedder = worker;
-        } catch {
-          // モデルが無い・取得できない端末では既存の lexical fallback を使う。
-          embedder = noahHashEmbedder();
-          cardVectors = null;
-        }
-      }
-      const nextResult = await noahNeedRun({
+      const run = (embedder: NoahNeedEmbedder, cardVectors: ReadonlyMap<string, Float32Array> | null) => noahNeedRun({
         events: next.events,
         embedder,
         profiles,
@@ -72,10 +84,23 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
         options: { homeRegions: next.homeRegions, declined: new Set(next.declined.map(item => item.key)), hidden: new Set(next.hidden) },
         gapDeclined: next.gapDeclined,
       });
+      let nextResult: NoahNeedEngineResult | null = null;
+      if (modelAllowed()) {
+        try {
+          const worker = noahNeedWorkerEmbedder();
+          const { noahUnpackVectors } = await import('@/lib/noah-need-embed');
+          nextResult = await run(worker, noahUnpackVectors(vectorFile, worker));
+        } catch {
+          // モデルを読むのは計算の途中なので、計算ごとやり直す。モデルが無い・取得できない端末では、言葉の重なりで合わせる。
+        }
+      }
+      nextResult ??= await run(noahHashEmbedder(), null);
       setResult(nextResult);
+      setPast({ frames: nextResult.frames, events: next.events, now, tzOffsetMinutes });
       setBrief(nextResult.gaps[0]?.sensitive ? '' : nextResult.gaps[0]?.example ?? '');
     } catch {
       setResult(null);
+      setPast(null);
       setError('この端末の中で計算できませんでした。少し待ってから、もう一度開いてください。');
     } finally {
       setBusy(false);
@@ -92,6 +117,58 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     });
     return () => { cancelled = true; };
   }, []);
+
+  /** 返事に届いた物が付いている時だけ、画面に入れる。作る処理が閉じている時は、何も出さない。 */
+  function showBuilds(scope: string, data: NeedReply) {
+    setBuilds(data.builder === true && Array.isArray(data.builds) ? { scope, items: data.builds } : null);
+  }
+
+  async function fetchBuilds(scope: string, signal?: AbortSignal): Promise<NeedReply | null> {
+    try {
+      const response = await fetch('/api/eve/need-requests?builds=1', { headers: { [OWNER_SCOPE_HEADER]: scope }, cache: 'no-store', signal });
+      return response.ok ? await response.json() as NeedReply : null;
+    } catch {
+      // 届いた物を読めない時も、道の一覧は今までどおり使える。
+      return null;
+    }
+  }
+  async function readBuilds(scope: string, signal?: AbortSignal) {
+    const data = await fetchBuilds(scope, signal);
+    if (data && !signal?.aborted) showBuilds(scope, data);
+  }
+
+  useEffect(() => {
+    if (!ownerScope) return;
+    const stop = new AbortController();
+    void fetchBuilds(ownerScope, stop.signal).then((data) => {
+      if (data && !stop.signal.aborted) setBuilds(data.builder === true && Array.isArray(data.builds) ? { scope: ownerScope, items: data.builds } : null);
+    });
+    return () => stop.abort();
+  }, [ownerScope]);
+
+  async function postNeed(scope: string, body: unknown, failed: string) {
+    const response = await fetch('/api/eve/need-requests', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({})) as NeedReply;
+    if (!response.ok) throw new Error(data.error || failed);
+    showBuilds(scope, data);
+    return data;
+  }
+
+  async function answerBuild(id: string, action: EveNeedBuildAction) {
+    if (!ownerScope || answering) return;
+    setAnswering(true); setError('');
+    try {
+      await postNeed(ownerScope, { id, action }, '答えを保存できませんでした。');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '答えを保存できませんでした。');
+      // ほかの画面で先に答えた時のために、今の様子を読み直す。
+      await readBuilds(ownerScope);
+    } finally {
+      setAnswering(false);
+    }
+  }
 
   async function update(operation: (current: NoahNeedStoreState) => NoahNeedStoreState) {
     const now = noahNeedClock();
@@ -134,16 +211,12 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   async function sendGap() {
     if (!store || !result?.gaps[0] || !ownerScope || !brief.trim() || sending) return;
     const gap = result.gaps[0];
-    setSending(true); setError(''); setSent('');
+    setSending(true); setError(''); setSent(null);
     try {
-      const body: Record<string, unknown> = { signature: gap.signature, brief: brief.trim().slice(0, 200), sensitive: gap.sensitive, frame: gap.coarse };
-      if (gap.missing.length) body.missing = gap.missing;
-      const response = await fetch('/api/eve/need-requests', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope }, body: JSON.stringify(body),
-      });
-      const data = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(data.error || 'Eveに頼めませんでした。');
-      setSent('Eveに頼みました。試運転まで作り、使い始める前に確認してもらいます。');
+      const data = await postNeed(ownerScope, eveNeedRequestBody(gap, brief), 'Eveに頼めませんでした。');
+      // 型からすぐ届いた時は、もう「使う」が出ている。これから作るとは言わない。
+      if (data.builder === true && data.builds?.some(build => build.state === 'offered' && sameNeed(build.signature, gap.signature))) return;
+      setSent({ mode: data.tomorrow === true ? 'tomorrow' : data.builder === true ? 'building' : 'manual', brief: brief.trim() });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Eveに頼めませんでした。');
     } finally {
@@ -151,11 +224,14 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     }
   }
 
-  if (!store || (!result?.feed.length && !result?.gaps.length)) return null;
+  const arrived = builds && builds.scope === ownerScope ? builds.items : [];
+  const hasRoutes = Boolean(result?.earn || result?.feed.length || result?.gaps.length);
+  if (!store || (!hasRoutes && !arrived.length)) return null;
 
   return <section className={styles.panel} aria-labelledby="noah-need-heading" aria-busy={busy}>
     <h2 id="noah-need-heading">今きいていそうな道</h2>
-    <p className={styles.lead}>オンにした入口だけを、この端末の中でまとめました。合っていなければ消せます。</p>
+    {hasRoutes && <p className={styles.lead}>オンにした入口だけを、この端末の中でまとめました。合っていなければ消せます。</p>}
+    <NoahNeedEarnEntry earn={result?.earn} />
     {result?.feed.length ? <ul className={styles.cards}>
       {result.feed.map(route => <li className={styles.card} key={route.frameId}>
         <h3>{route.tier === 'maybe' ? '合っているか確認してください' : 'この道が合いそうです'}</h3>
@@ -165,6 +241,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
           {route.steps.map((step, index) => <li key={`${route.frameId}-${step.role}-${index}`}>
             {NOAH_CARD_ROLE_LABEL[step.role]}：{step.key ? <a href={noahReadyDetailHref(step.key)}>{step.name ?? '道具を見る'}</a> : step.owner ? 'あなたが押す' : step.build ? 'Eveが試運転' : '準備中'}
           </li>)}
+          {route.deep && <li>調べる：<a href={NOAH_NEED_DEEP_HREF}>検索に出ない所から探す</a></li>}
         </ul>
         <div className={styles.actions}>
           {route.tier === 'maybe' && <button type="button" className={styles.try} onClick={() => void confirmRoute(route)}>はい</button>}
@@ -184,6 +261,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
       </dl>
       {result.gaps[0].sensitive ? <p>最近の様子に合う道は、まだありません。</p> : result.gaps[0].replay.sentence && <p>{result.gaps[0].replay.sentence}</p>}
       {!result.gaps[0].sensitive && result.gaps[0].replay.baseline && result.gaps[0].replay.best && result.gaps[0].replay.baseline.cron !== result.gaps[0].replay.best.cron && <p className={styles.note}>初めの案（{result.gaps[0].replay.baseline.label}）では、{result.gaps[0].replay.occurrences}回のうち{result.gaps[0].replay.baseline.covered}回でした。</p>}
+      {result.routes.find(item => item.frame.id === result.gaps[0].frameId)?.route.deep && <p>調べれば済みそうな時は、<a href={NOAH_NEED_DEEP_HREF}>検索に出ない所から探す</a>事もできます。</p>}
       <p>あなたが直して送る時だけ、Eveに試運転を頼みます。過去の入力文や端末の印は送りません。</p>
       <textarea aria-label="Eveに頼む文" maxLength={200} value={brief} onChange={event => setBrief(event.target.value)} />
       <footer>
@@ -191,7 +269,30 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
         <button className={styles.decline} type="button" disabled={sending} onClick={() => void declineGap()}>今回はいらない</button>
         {!ownerScope && <span className={styles.note}>サインイン後に、押した時だけ送れます。</span>}
       </footer>
-      {sent && <output className={styles.sent}>{sent}</output>}
+      {sent && <output className={styles.sent}>{eveNeedSentText(sent.mode)}</output>}
+      {sent?.mode === 'manual' && <Link className={styles.try} href={noahSearchEveHref(locale)} onClick={() => noahSearchHandOver(NOAH_WISH_EVE_KEY, sent.brief)}>Eve の画面で続ける</Link>}
+    </div>}
+    {arrived.length > 0 && <div className={styles.gap}>
+      <h3>Eveに頼んだ事</h3>
+      <ul className={styles.cards}>
+        {arrived.map(build => <li className={styles.card} key={build.id}>
+          <p className={styles.reason} id={`noah-need-build-${build.id}`}>{eveNeedBuildLine(build)}</p>
+          {(build.state === 'offered' || build.state === 'accepted') && <>
+            <dl className={styles.spec}>
+              <div><dt>なぜこれか</dt><dd>{eveNeedWhy(build.coarse, build.sensitive, build.signature)}</dd></div>
+              <div><dt>過去では</dt><dd>{eveNeedReplayText(eveNeedBuildReplay(build, past), build.sensitive)}</dd></div>
+            </dl>
+            <div className={styles.actions}>
+              {build.state === 'offered' && <>
+                <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'accept')}>使う</button>
+                <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'decline')}>いらない</button>
+              </>}
+              {build.state === 'accepted' && build.agentId && <Link className={styles.try} href={noahWorkAgentHref('cloud', build.agentId)}>この Agent を開く</Link>}
+              {build.state === 'accepted' && !build.solved && <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'solved')}>消えた</button>}
+            </div>
+          </>}
+        </li>)}
+      </ul>
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </section>;

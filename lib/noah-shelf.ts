@@ -597,6 +597,17 @@ export function noahAdviceRuleChecks(output: string): { id: 'cites-sources' | 'u
 export const NOAH_PLAN_CARDS: { readonly free: number; readonly paid: number | null } = { free: 6, paid: null };
 export type NoahPlan = keyof typeof NOAH_PLAN_CARDS;
 
+/**
+ * 1 台で同時に動かせる Agent の数（端末の種類ごと。W-mii-hardware-4）。料金で決まる「つなげる数」（上の NOAH_PLAN_CARDS）とは別の数で、つなげる数を減らさない。
+ * null は「まだ決まっていない」。その種類の端末では、NOAH_PLAN_LIMITS が開いていても、上限で待ちにしない（数えるだけ）。
+ * 実機で測った数を本人が見て決めた後に、ここへ入れる（測る表: docs/mii/design/30-cardputer.md の「同時に動かせる数を測る」）。maicon は、手に持つ小さい端末。
+ */
+export type NoahDeviceKind = 'phone' | 'maicon';
+export type NoahDeviceActive = Readonly<Record<NoahDeviceKind, number | null>>;
+export const NOAH_DEVICE_ACTIVE: NoahDeviceActive = { phone: null, maicon: null };
+/** 上限に来た時の文。接続は切らない。 */
+export const noahDeviceActiveText = (limit: number) => `この端末で同時に動かせるのは ${limit} 個までです。止めるか、順番を待ちます`;
+
 /** つないでいるカードの数。同じパッケージの中の接続は、何本あっても 1 と数える。パッケージの外の接続は、1 本が 1。 */
 export function noahLiveCards(connections: readonly { packageId: string | null }[]): number {
   const packages = new Set<string>();

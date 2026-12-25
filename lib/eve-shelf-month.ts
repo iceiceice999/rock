@@ -12,7 +12,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { stepBaseline, stepPrice, stepPriceNextMonth, type StepBucket } from './eve-step-price.ts';
-import { SHELF_MONTH, readShelfLedger, shelfCandidates, shelfDateJst, type ShelfLedger, type ShelfLedgerExam, type ShelfLedgerPrice, type ShelfLedgerRow } from './eve-shelf-ledger.ts';
+import { EVE_SHELF_MAX_MS, SHELF_MONTH, readShelfLedger, shelfCandidates, shelfDateJst, type ShelfLedger, type ShelfLedgerExam, type ShelfLedgerPrice, type ShelfLedgerRow } from './eve-shelf-ledger.ts';
 import type { ShelfExamRecord } from './eve-shelf-exam.ts';
 import { EVE_STEP_SHADOW_MARKUP_BPS } from './eve-step-shadow.ts';
 
@@ -22,7 +22,7 @@ const utcDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** 月の締めが数える 1 件。PR #268 の表 eve_step_shadow の 1 行から作る。 */
-export type ShelfMonthSample = { stepRef: string; modelRef: string; bucket: StepBucket | null; costMilliYen: number; accepted: boolean | null; finishedOn: string };
+export type ShelfMonthSample = { stepRef: string; modelRef: string; bucket: StepBucket | null; costMilliYen: number; accepted: boolean | null; finishedOn: string; durationMs?: number };
 
 const text = (value: unknown, max: number) => (typeof value === 'string' && value.length >= 1 && value.length <= max ? value : null);
 /** 表 eve_step_shadow から書き出した 1 行を読む。step_ref・model_ref・cost_milli_yen のどれかが無い行と、形の合わない行は null（投げない）。 */
@@ -38,6 +38,27 @@ export function shelfMonthSample(row: unknown): ShelfMonthSample | null {
   const accepted = r.accepted === 1 || r.accepted === true ? true : r.accepted === 0 || r.accepted === false ? false : r.accepted === null || r.accepted === undefined ? null : undefined;
   if (accepted === undefined) return null;
   return { stepRef, modelRef, bucket: bucket as StepBucket | null, costMilliYen: cost, accepted, finishedOn: shelfDateJst(created) };
+}
+
+/**
+ * 表 eve_build_results から書き出した 1 行（drizzle/0109）を読む。工程か実費の無い行・端末の行・形の合わない行は null（投げない）。
+ * 段（bucket）は入力の量で決まり、この表に無いので null。品質・実費・時間の数には入り、値段の計算には入らない。
+ */
+export function shelfBuildSample(row: unknown): ShelfMonthSample | null {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+  const r = row as Record<string, unknown>;
+  if (r.place !== 'cloud' || (r.passed !== 0 && r.passed !== 1)) return null;
+  const sample = shelfMonthSample({ step_ref: r.step_ref, model_ref: r.model_ref, cost_milli_yen: r.cost_milli_yen, accepted: r.passed, created_at: r.recorded_at });
+  const duration = r.duration_ms;
+  return sample && typeof duration === 'number' && Number.isSafeInteger(duration) && duration >= 0 && duration <= EVE_SHELF_MAX_MS ? { ...sample, durationMs: duration } : sample;
+}
+
+/** まん中の値（偶数の時は、低い方と高い方の平均の切り捨て）。1 件も無ければ 0。 */
+function medianMs(samples: readonly ShelfMonthSample[]): number {
+  const values = samples.flatMap((s) => (s.durationMs === undefined ? [] : [s.durationMs])).sort((a, b) => a - b);
+  if (!values.length) return 0;
+  const middle = Math.floor(values.length / 2);
+  return values.length % 2 ? values[middle] : Math.floor((values[middle - 1] + values[middle]) / 2);
 }
 
 /** 30 日の窓（toMonth の 1 日の 30 日前から、前の日まで）。UTC の日付で数える。 */
@@ -87,8 +108,8 @@ export function closeShelfMonth(input: {
       attempts30d: mine.length,
       accepted30d: mine.filter((s) => s.accepted === true).length,
       costMilliYen30d: mine.reduce((sum, s) => sum + s.costMilliYen, 0),
-      // 表 eve_step_shadow に時間の列は無い。候補の時間は、例題の時間で決まる（shelfCandidates）。
-      medianMs30d: 0,
+      // 時間は、作り終えた成績の行（eve_build_results）だけが持つ。1 件も無ければ 0 で、候補の時間は例題の時間で決まる（shelfCandidates）。
+      medianMs30d: medianMs(mine),
     };
   });
 

@@ -12,7 +12,7 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { NOAH_STANDING_LABEL } from '../lib/noah-standing-contract.ts';
 
 const lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
-const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-personal-agents', 'noah-plan', 'noah-reviewer', 'noah-sns-accounts',
+const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-first-earning', 'noah-personal-agents', 'noah-plan', 'noah-registration-after', 'noah-reviewer', 'noah-sns-accounts',
   'noah-standing-api', 'noah-standing-contract', 'noah-standing-engine', 'noah-standing-store', 'owner-intent'];
 async function load({ env = {}, cloud = null, push = null, plan = null, planSource = null, touched = { n: 0 } } = {}) {
   const deps = new Map();
@@ -23,6 +23,8 @@ async function load({ env = {}, cloud = null, push = null, plan = null, planSour
   deps.set('./noah-push-server', { noahPushService: () => push ?? { notifyOwner: async () => false } });
   // 手（作業票 293）: NOAH_HANDS が閉じている時と同じく、本体には何も渡さない。
   deps.set('./noah-hands-server', { noahHandsRunner: () => undefined });
+  // 1 日のまとめ: 送っていない時と同じ。
+  deps.set('./noah-daily-digest-server', { noahDigestedSince: () => async () => false });
   // 有料の読み方（lib/noah-plan-server.ts の noahPlanSource）の偽物。plan が無い時は「読めない」（null を返す読み方）にする。
   deps.set('./noah-plan-server', { noahPlanSource: planSource ?? (() => plan ?? (async () => null)) });
   return loadRouteFixture(new URL('../lib/noah-standing-server.ts', import.meta.url), deps);
@@ -77,8 +79,11 @@ void test('start の返事の読み方（仕様書 6.4 の表）。文は、今�
     [202, { job: { state: 'returned', result: { text: '成果' } } }, { kind: 'admitted', state: 'returned', text: '成果' }],
     [200, { job: { state: 'failed', error: 'x' } }, { kind: 'admitted', state: 'failed', error: 'x' }],
     [202, {}, { kind: 'uncertain' }],
-    [429, { error: texts.busy }, { kind: 'not-started', why: 'busy' }],
-    [429, { error: texts.allQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota' }],
+    // 同時に動かせる数がいっぱい（失敗ではない）と、ほかの 429 を分ける。
+    [429, { error: texts.busy }, { kind: 'not-started', why: 'full' }],
+    [429, { error: 'x' }, { kind: 'not-started', why: 'busy' }],
+    // みんなの分の枠と、本人の枠を分ける（W-noah-standing-3）。
+    [429, { error: texts.allQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota-all' }],
     [429, { error: texts.ownerQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota' }],
     [429, { error: texts.trialDone + '着金と次のプラン' }, { kind: 'attention', why: 'trial' }],
     [429, { error: texts.trialFree }, { kind: 'attention', why: 'trial' }],
@@ -161,6 +166,8 @@ void test('設定が閉じている時: GET は { open: false }、POST は 404�
 void test('開いている時: 本人の入口と合図がつながる', async (t) => {
   const w = await cloudWorld(t);
   w.f.sql.exec(readFileSync(new URL('../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8'));
+  w.f.sql.exec(readFileSync(new URL('../drizzle/0115_noah_standing_turns.sql', import.meta.url), 'utf8'));
+  w.f.sql.exec(readFileSync(new URL('../drizzle/0116_noah_standing_digest.sql', import.meta.url), 'utf8'));
   const { noahStandingService } = await load({ env: { NOAH_STANDING: 'on', NOAH_STANDING_KEY: 'ef'.repeat(32) }, cloud: w.base });
   const service = noahStandingService();
   const got = await (await service.handle(new Request('https://avoado.si/api/noah/standing'))).json();
@@ -171,7 +178,7 @@ void test('開いている時: 本人の入口と合図がつながる', async (
   assert.deepEqual({ ...tick }, { timers: 0, started: 0, settled: 0, pushed: 0 });
 });
 
-void test('閉じても続く人: 運営（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWER_OWNER_SCOPES）か有料。読めない時は偽', async () => {
+void test('閉じても続く人: 運営（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWER_OWNER_SCOPES）か有料。契約を読めない時は、偽にせず例外を通す', async () => {
   const scope = await ownerScopeFor('owner-p');
   const check = async (env, plan, owner) => (await load({ plan })).standingClosedRuns(env)(owner);
   assert.equal(await check({ NOAH_REVIEWER_USER_IDS: 'owner-r' }, null, 'owner-r'), true);
@@ -180,9 +187,12 @@ void test('閉じても続く人: 運営（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWE
   assert.equal(await check({}, async () => true, 'owner-a'), true);
   assert.equal(await check({}, async () => false, 'owner-a'), false);
   assert.equal(await check({}, async () => null, 'owner-a'), false);
-  assert.equal(await check({}, async () => { throw new Error('x'); }, 'owner-a'), false);
-  // 読み方を作る所で例外が出ても偽。本番の読み方には、受け取った config をそのまま渡す。
-  assert.equal(await (await load({ planSource: () => { throw new Error('env'); } })).standingClosedRuns({})('owner-a'), false);
+  // 「違う」と「分からない」を分ける。受けた側（エンジン）が、closed_ok を変えずに、その回は始めない（tests/noah-standing-engine.test.mjs の 48）。
+  await assert.rejects(check({}, async () => { throw new Error('x'); }, 'owner-a'), /x/);
+  assert.equal(await check({ NOAH_REVIEWER_USER_IDS: 'owner-r' }, async () => { throw new Error('x'); }, 'owner-r'), true);
+  // 読み方を作る所の例外も同じ。本番の読み方には、受け取った config をそのまま渡す。
+  const broken = (await load({ planSource: () => { throw new Error('env'); } })).standingClosedRuns({});
+  await assert.rejects(broken('owner-a'), /env/);
   const seen = [];
   const config = { NOAH_TEIKIBIN: 'on' };
   assert.equal(await (await load({ planSource: (c) => { seen.push(c); return async (owner) => owner === 'owner-e'; } })).standingClosedRuns(config)('owner-e'), true);
@@ -196,7 +206,8 @@ void test('入口・合図・ブラウザの許す path・環境変数の例（�
   const tick = readFileSync(new URL('../app/api/noah/automation/tick/route.ts', import.meta.url), 'utf8');
   assert.match(tick, /const standing = await Promise\.resolve\(\)\.then\(\(\) => noahStandingService\(\)\.tick\(\)\)\.catch\(\(\) => null\);/);
   assert.match(tick, /\{ schedules, notifications, sns, xLikes, standing \}/);
-  for (const line of ['const schedules = await noahScheduleService().tick();', 'const notifications = await noahPushService().tick();',
+  for (const line of [// 予定と通知の段も、落ちたら受け止める（W-noah-standing-4）。
+    "const schedules = await Promise.resolve().then(() => noahScheduleService().tick()).catch(failed('schedules'));", "const notifications = await Promise.resolve().then(() => noahPushService().tick()).catch(failed('notifications'));",
     'const sns = await Promise.resolve().then(() => noahSnsService().tick()).catch(() => null);',
     'const xLikes = await Promise.resolve().then(() => noahXLikesService().tick()).catch(() => null);']) assert.ok(tick.includes(line), line);
   for (const method of ['GET', 'POST']) assert.equal(noahBrowserRequestAllowed(new Request('https://avoado.si/api/noah/standing', { method })), true, method);

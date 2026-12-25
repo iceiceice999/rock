@@ -11,8 +11,9 @@ import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahEsimMonthlyYenText } from '@/lib/noah-esim-price';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
-import { NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref, type NoahProblemFilter } from '@/lib/noah-storefront';
+import { NOAH_COMPANY_ROLE, NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref, type NoahProblemFilter } from '@/lib/noah-storefront';
 import { useNoahLocale } from './noah-locale';
+import { useEsimCancellationAvailable } from './use-esim-cancellation';
 import { NoahPinMotion } from './noah-art-motion';
 import NoahHomeCommunity from './noah-store-community-home';
 import { NoahHomeBlog, NoahHomeContests } from './noah-store-editorial-home';
@@ -82,13 +83,16 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
 
 function Pricing() {
   const { t, locale } = useNoahLocale();
-  return <section className={styles.pricing} aria-labelledby="noah-esim-offer">
+  const cancellation = useEsimCancellationAvailable();
+  return <section data-eye-lock="price" className={styles.pricing} aria-labelledby="noah-esim-offer">
     <p className={styles.status}>{t('提供準備中')}</p>
     <h2 id="noah-esim-offer"><span>{t('継続利用のeSIM')}</span><strong>{t('月{yen}円', { yen: noahEsimMonthlyYenText(locale) })} <small>{t('（予定）')}</small></strong></h2>
     <p>{t('初回体験は無料。標準5件のAgent接続枠を検討中です。外部サービスの利用料は別途です。')}</p>
+    {cancellation && <p>{t('いつでも解約できます')}</p>}
     <div className={styles.pricingActions}>
       <Link href="/noah/esim#conditions">{t('料金・接続条件を見る')}</Link>
       <Link href="/noah/guides/how-to-use-noah">{t('初回の使い方')}</Link>
+      {cancellation && <Link href="/noah/esim#esim-cancel">{t('解約の手続きへ')}</Link>}
     </div>
   </section>;
 }
@@ -110,6 +114,11 @@ function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onC
       </Link>;
     })}</div>
   </section>;
+}
+
+function CompanyRole() {
+  const { t } = useNoahLocale();
+  return <p className={styles.companyRole} data-noah-company-role="">{t(NOAH_COMPANY_ROLE)}</p>;
 }
 
 function AgentShelf({ id, title, cards, portrait, params }: { id: string; title: string; cards: readonly NoahAgentCard[]; portrait?: boolean; params: Record<string, string> }) {
@@ -145,5 +154,6 @@ export default function NoahStorefront({ cards, params, onChoose }: {
     <NoahHomeCommunity cards={unique}/>
     <NoahHomeBlog/>
     <NoahHomeContests/>
+    <CompanyRole/>
   </div>;
 }

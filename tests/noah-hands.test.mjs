@@ -25,13 +25,13 @@ const passing = (over = {}) => {
     now: NOW, open: true, bound: true, ownerId: OWNER, hand: 'earn.proposal.send', args, destination: 'coconala-requests',
     target: handTarget('earn.proposal.send', args), level: 'none', known: true,
     design: { hands: ['earn.sources.read', 'registration.start', 'earn.proposal.send'], digest: DIGEST }, mandate: mandate(), rule: 'allowed', brakes: [], previous: null,
-    today: '2026-12-13', offerFloorYen: (offer) => (offer === 'csv-cleanup' ? 3000 : null), posting: { decision: 'propose', floorYen: 3000, readAt: NOW - 1000 }, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 }, ...over,
+    today: '2026-12-13', offerFloorYen: (offer) => (offer === 'csv-cleanup' ? 3000 : null), posting: { decision: 'propose', floorYen: 3000, readAt: NOW - 1000 }, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 }, registration: { attached: true, missing: [] }, ...over,
   };
 };
 
-void test('台帳: ready は 3 つ、planned は 3 つ。planned と台帳に無い手の引数は null', () => {
-  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send']);
-  for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'earn.payment.readback', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
+void test('台帳: ready は 4 つ、planned は 2 つ。planned と台帳に無い手の引数は null', () => {
+  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.payment.readback']);
+  for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
 });
 
 void test('引数: 形と大きさ。これ以外の鍵は拒む', () => {
@@ -171,7 +171,7 @@ void test('門: 条件を 1 つだけ欠くと、その印で skip（条件ご�
   assert.equal(handGate(passing(registration({ rule: 'person', brakes: ['all'] }))).decision, 'skip');
   // 聞く印でも、ほかが 1 つ欠けたら skip（ブレーキの時は聞かない）。
   assert.equal(handGate(passing(registration({ owner: 'confirm', brakes: ['all'] }))).decision, 'skip');
-  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed', 'person_only']).size, HAND_GATE_REASONS.length);
+  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed', 'registration_missing', 'person_only']).size, HAND_GATE_REASONS.length);
 });
 
 void test('門: 名乗る手の段・月の数。読む手は、決まりの関数が無くても通る', () => {
@@ -191,6 +191,15 @@ void test('門: silent は委任状の acks にその相手がある時だけ通
   assert.equal(handGate(passing({ mandate: mandate({ mode: 'confirm', hands: ['earn.sources.read'] }), brakes: ['all'] })).decision, 'skip');
   assert.equal(handGate(passing({ mandate: mandate({ mode: 'confirm' }), brakes: ['all'] })).decision, 'skip');
   assert.deepEqual(handGateFailures(passing({ open: false, brakes: ['all'] })).failures, ['closed', 'brake']);
+});
+
+void test('門（R-06）: 委任状の範囲の中なら、初めての売り場でも聞かずに通る。範囲の外と、後から足された相手を「聞く」にした時は、今までどおり', () => {
+  // previous が null・数が 0: この売り場へ、まだ 1 度も出していない。
+  const first = { previous: null, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 } };
+  assert.deepEqual(handGate(passing({ ...first, mandate: mandate({ destinations: ['coconala-requests'], future: 'ask' }) })), { decision: 'run', reason: null });
+  assert.deepEqual(handGate(passing({ ...first, mandate: mandate({ destinations: ['test-site'], future: 'auto' }) })), { decision: 'run', reason: null });
+  assert.deepEqual(handGate(passing({ ...first, mandate: mandate({ destinations: ['test-site'], future: 'ask' }) })), { decision: 'ask', reason: 'new_destination' });
+  assert.equal(handGate(passing({ ...first, known: false })).decision, 'skip');
 });
 
 void test('段: 登録先の項目から決める。値は読まない', () => {

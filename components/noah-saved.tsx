@@ -6,6 +6,7 @@ import { NoahBoardsPage, NoahBoardPage } from './noah-boards';
 import SkyAgentLibrary from './sky-agent-library';
 import NoahResultData from './noah-result-data';
 import NoahLearningConsent from './noah-learning-consent';
+import NoahOpenConsentWithdraw from './noah-open-consent-withdraw';
 import { NoahProjectShortcuts } from './noah-project-shortcuts';
 import NoahWorkspacePanel from './noah-workspace-panel';
 import { workspaceUuid } from '@/lib/noah-workspace';
@@ -69,6 +70,7 @@ export default function NoahSaved({ params, management = false }: { params: Noah
             embedded
             legacyResults={<NoahResultData embedded learning={<NoahLearningConsent />} />}
           />
+          <NoahOpenConsentWithdraw />
         </>
       )}
     </section>

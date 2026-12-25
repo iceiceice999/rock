@@ -4,10 +4,14 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { screen } from './fixtures/noah/screen.mjs';
+import { screen as baseScreen } from './fixtures/noah/screen.mjs';
+import * as workPanels from '../lib/noah-work-panels.ts';
 import * as intent from '../lib/owner-intent.ts';
 import * as cloud from '../lib/noah-cloud-contract.ts';
 import * as engineering from '../lib/noah-engineering.ts';
+
+/** 画面の試験の台に、コマの lib の本物を足す（通信も保存もしない式だけ）。 */
+const screen = options => baseScreen({ ...options, modules: { '@/lib/noah-work-panels': workPanels, ...options.modules } });
 
 const owner = await intent.ownerScopeFor('standing-ui');
 const agentId = 'b535ad77-8070-4019-9ed6-ba9ba224cd03';
@@ -269,4 +273,50 @@ void test('the pump sits next to the Noah shell in the Noah layout and the avoad
   assert.ok(home.includes('<NoahShell mode="public"><NoahHome mode="public" /></NoahShell><NoahStandingPump />'), 'avoado.si のホームでも、殻のすぐ後ろに置く');
   assert.equal(source('components/noah-shell.tsx').includes('NoahStandingPump'), false, '殻には置かない');
   assert.equal(source('app/connect/device/page.tsx').includes('NoahStandingPump'), false, '短い間だけ開く頁には置かない');
+});
+
+// 漫画のコマの部品へ渡した値を見るための、差し替え。
+const panelProps = () => { const seen = []; return { seen, './noah-work-panels': { NoahWorkPanels: props => { seen.push(props); return { type: 'work-panels', props: {}, key: null }; } } }; };
+void test('続けて任せる画面: コマを状態の文より前に出し、今日の回数を渡す。看板と話の番号は渡さない', async () => {
+  const { seen, ...stub } = panelProps();
+  const ui = screen({ now: NOW, localStorage: memoryStore(), modules: stub, fetch: () => ({ body: view({ agents: [agent({ runsToday: 3 })], messages: [ask()] }) }) });
+  const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId });
+  await page.tick(0);
+  const status = page.nodes(page.nodes().find(node => node.props['data-standing-state']));
+  assert.equal(status.findIndex(node => node.type === 'work-panels') < status.findIndex(node => node.type === 'p'), true);
+  const { run, ...others } = seen.at(-1);
+  assert.deepEqual(others, {});
+  assert.equal(run.today.runs, 3);
+  assert.equal(run.steps[0].wait.reason, 'input', '答えを待つ質問がある時は、あなたの番');
+  assert.notEqual(run.state, 'succeeded');
+});
+
+void test('「今すぐ動かす」「始める」を押した直後、返事が来る前に「始めた」のコマが出る。失敗したら消える（R-eve-work-panels-10）', async () => {
+  for (const action of ['enable', 'runNow']) for (const ok of [true, false]) {
+    let release, state = view({ agents: action === 'runNow' ? [agent()] : [] });
+    const gate = new Promise(resolve => { release = resolve; });
+    const ui = screen({ now: NOW, localStorage: memoryStore(), async fetch({ method, body }) {
+      if (method === 'GET' || body.action === 'read') return { body: state };
+      await gate;
+      if (!ok) return { status: 409, body: { error: 'x' } };
+      state = view({ agents: [agent({ running: true, runsToday: 2 })] });
+      return { body: state };
+    } });
+    const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, agentName: '朝のまとめ係', prompt: '毎朝まとめて' });
+    await page.tick(0);
+    let sending;
+    if (action === 'enable') {
+      await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+      checkbox(page).props.onChange({ target: { checked: true } });
+      page.render();
+      sending = page.submit(page.find('form')[0]);
+    } else sending = page.press(buttonExact(page, '今すぐ動かす'));
+    assert.deepEqual(page.find('figure').map(node => node.props['data-state']), ['now'], action);
+    assert.match(page.text(), /始めた/);
+    release(); await sending;
+    assert.doesNotMatch(page.text(), /始めた|できた/);
+    assert.equal(page.find('figure').length, action === 'enable' && !ok ? 0 : 1);
+    if (ok) assert.match(page.text(), /今日 2 回目/);
+    assert.equal(posts(ui.calls).filter(call => call.body.action === action).length, 1);
+  }
 });

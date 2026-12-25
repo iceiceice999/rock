@@ -1,3 +1,4 @@
+import type { NoahLinkUseRecorder } from './noah-link-use.ts';
 import { noahUploadId, NoahAgentError } from './noah-agent-upload.ts';
 import {
   createNoahWork,
@@ -76,6 +77,8 @@ type Deps = NoahReleaseDependencies & {
   authenticate: (r: Request) => Promise<string>;
   now?: () => number;
   reviewers?: string[];
+  /** リンクのページから来た依頼を数える（lib/noah-link-use.ts）。無い時は数えない。 */
+  linkUse?: NoahLinkUseRecorder;
 };
 const LEASE = 30_000;
 const hash = (v: unknown) => noahDigest(JSON.stringify(v));
@@ -938,7 +941,17 @@ export function createNoahLaunchApi(deps: Deps) {
         return json(await service.stop(owner, input.id));
       if (input.action === 'revoke')
         return json(await service.revoke(owner, input.id));
-      return json(await service.enqueue(owner, input), 202);
+      const accepted = await service.enqueue(owner, input);
+      // 数えるのは、公開した版への依頼（run）だけ。つなぐ（connect）だけでは数えない。
+      if (accepted.kind === 'run' && accepted.agent.kind === 'release') {
+        try {
+          await deps.linkUse?.(request, () => ({
+            entry: 'launch', requestId: accepted.id, user: owner,
+            manifestSha256: accepted.agent.manifestSha256, acceptedAt: accepted.createdAt,
+          }));
+        } catch { /* 数えられなくても、受け付けた依頼は成功のまま。 */ }
+      }
+      return json(accepted, 202);
     } catch (e) {
       const status =
         e instanceof NoahAgentError || e instanceof NoahExecutionError

@@ -56,15 +56,26 @@ export function noahDeepUsedLine(value: NoahDeepPlaceState): NoahDeepLine | null
     : { text: '探した言葉: {terms}', values: { terms: used.join('、') } };
 }
 
+/** 資料の「誰が」の文。Noah が名前の後ろに付けた「 ほか」だけを訳せる形にする。名前は、相手の文のまま。 */
+export function noahDeepByLine(by: string | null): NoahDeepLine | null {
+  if (!by) return null;
+  const name = /^(.+) ほか$/u.exec(by)?.[1];
+  return name ? { text: '{name} ほか', values: { name } } : { text: '{name}', values: { name: by } };
+}
+
 /** 全部の場所が終わったか（asking が 1 つも無い）。 */
 export function noahDeepAllDone(states: Readonly<Record<string, NoahDeepPlaceState>>): boolean {
   return Object.values(states).every((value) => value.state !== 'asking');
 }
 
-/** まとめの文。終わっていない間は null。 */
+/** まとめの文。終わっていない間は null。たずねた場所が全部失敗した時は、「見つからなかった」と言わない。 */
 export function noahDeepSummaryLine(states: Readonly<Record<string, NoahDeepPlaceState>>): NoahDeepLine | null {
   if (!noahDeepAllDone(states)) return null;
   const count = Object.values(states).reduce((sum, value) => sum + (value.state === 'found' ? value.records.length : 0), 0);
+  const values = Object.values(states);
+  if (values.some((value) => value.state === 'failed') && !values.some((value) => value.state === 'found' || value.state === 'empty')) {
+    return { text: 'たずねた場所の、どこからも結果を受け取れませんでした。少し待ってからもう一度押すか、下の入口から、その場所で探してください。' };
+  }
   return count > 0
     ? { text: '検索に出ない所から、{count} 件見つかりました。', values: { count } }
     : { text: 'その場で出せる場所からは、見つかりませんでした。下の入口から、その場所で探せます。' };

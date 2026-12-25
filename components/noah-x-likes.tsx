@@ -50,7 +50,7 @@ export function NoahXLikesSettings() {
   return <section className={styles.panel} aria-label={t('Xのいいねで動かす')} data-noah-x-likes-settings>
     <header><div><strong>𝕏 · {t('いいねの仕事')}</strong><p>{t('自分がいいねした公開投稿を、Noahが読む入口です。')}</p></div><button className={styles.iconButton} type="button" onClick={() => void load()} disabled={busy} aria-label={t('読み直す')}><RefreshCw size={17}/></button></header>
     {error && <p className={styles.error} role="alert">{error}</p>}
-    {!snapshot.likeReadConsented && <label className={styles.consent}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/><span>{t('いいねした公開投稿を読む追加許可を確認しました。投稿・いいね・DM・フォローの変更は許可しません。')}</span></label>}
+    {!snapshot.likeReadConsented && <label data-eye-lock="consent" className={styles.consent}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/><span>{t('いいねした公開投稿を読む追加許可を確認しました。投稿・いいね・DM・フォローの変更は許可しません。')}</span></label>}
     <p className={styles.note}>{current.active ? t('オン：通知を受け取った時だけ、許可後のいいねを読みます。') : t('オフ：Xのいいねは読みません。')}</p>
     <button className={styles.action} type="button" disabled={busy || !current.connected || !current.configured || (!current.active && !confirmed)} onClick={() => void toggle()}>{current.active ? <><Pause size={16}/>{t('いいねの仕事を停止')}</> : <><Play size={16}/>{t('いいねの仕事をオンにする')}</>}</button>
     <small>{t('投稿本文は処理中だけ使い、理解の1行と状態だけを残します。お金・送信・公開は行いません。')}</small>

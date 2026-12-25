@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useNoahLocale } from './noah-locale';
 import WorkspaceShell from './workspace-shell';
 import { noahManagementHref } from '@/lib/noah-management-routes';
+import type { NoahCompanyCredit } from '@/lib/noah-company-credits';
 import type { NoahCloudUsageReport, NoahUsageReport, NoahUsageScope, NoahUsageSource } from '@/lib/noah-usage';
 import styles from './noah-agent-catalog.module.css';
 const scopes: [NoahUsageScope,string][] = [['personal','自分の利用'],['publisher','提供したAgent'],['operator','Noah全体']];
@@ -34,6 +35,26 @@ function CloudUsage({ cloud }: { cloud: NoahCloudUsageReport }) {
         <td>{usd.format(month.totalUsd)}{month.unpriced ? t('（下限）') : ''}</td><td>{month.unpriced}</td>
       </tr>)}</tbody>
     </table></div>}
+  </section>;
+}
+function CompanyCredits({ credits }: { credits: NoahCompanyCredit[] }) {
+  const { t, locale } = useNoahLocale();
+  const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
+  const notices = credits.flatMap(c => [
+    ...(c.low ? [t('{company} の支援枠の残りが少なくなっています（{amount}）。', { company: c.name, amount: usd.format(c.remainingUsd) })] : []),
+    ...(c.expiry === 'soon' ? [t('{company} の支援枠の期限まで、あと {days} 日です。', { company: c.name, days: c.daysLeft })] : []),
+    ...(c.expiry === 'expired' ? [t('{company} の支援枠は期限が切れています。', { company: c.name })] : []),
+    ...(c.stopsAtEnd === true ? [] : [c.stopsAtEnd === false
+      ? t('{company} は、枠が切れると有料の請求に替わります。', { company: c.name })
+      : t('{company} は、枠が切れた時に止まるかを確かめていません。', { company: c.name })]),
+  ]);
+  return <section aria-labelledby="noah-company-credits">
+    <div className={styles.sectionTitle}><h2 id="noah-company-credits">{t('会社の支援枠')}</h2><span>{t('各社の請求の画面で確かめた数')}</span></div>
+    {!!notices.length && <div role="alert" className={styles.notice}>{notices.map(line => <p key={line}>{line}</p>)}</div>}
+    <div className={styles.tableWrap}><table>
+      <thead><tr><th scope="col">{t('会社')}</th><th scope="col">{t('残り')}</th><th scope="col">{t('使った額')}</th><th scope="col">{t('枠の期限')}</th><th scope="col">{t('確かめた日')}</th></tr></thead>
+      <tbody>{credits.map(c => <tr key={c.company}><th scope="row">{c.name}</th><td>{usd.format(c.remainingUsd)}</td><td>{usd.format(c.usedUsd)} / {usd.format(c.grantedUsd)}</td><td>{c.expiresOn}</td><td>{c.checkedOn}</td></tr>)}</tbody>
+    </table></div>
   </section>;
 }
 export default function NoahUsageDashboard({ initialScope, agent, children, management = false }: { management?: boolean; initialScope: 'personal' | 'publisher'; agent: string; children?: ReactNode }) {
@@ -83,6 +104,8 @@ export default function NoahUsageDashboard({ initialScope, agent, children, mana
     {report && <>
       {scope === 'operator' && report.cloud && <CloudUsage cloud={report.cloud} />}
       {scope === 'operator' && report.cloudError && <p role="alert">{t(report.cloudError)}</p>}
+      {scope === 'operator' && !!report.companyCredits?.length && <CompanyCredits credits={report.companyCredits} />}
+      {scope === 'operator' && report.companyCreditsError && <p role="alert">{t(report.companyCreditsError)}</p>}
       <div className={styles.sectionTitle}><h2>{t('記録の種類')}</h2><span>{t('種類をまたいで実行回数を合算しません')}</span></div>
       <div className={styles.actions}>{report.sources.map(s => <button key={s.source} aria-pressed={source === s.source} onClick={() => setSource(s.source)}>{t(sourceLabels[s.source])} · {s.metrics.runs}</button>)}</div>
       {selected && <>

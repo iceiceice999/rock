@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 import * as navigation from '../lib/eve-engineering-navigation.ts';
@@ -34,6 +35,41 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
   for (const stage of [undefined, null, '', 'constructor', '__proto__', 'custom request', ['test']]) {
     assert.equal(guidance.engineeringEveDraft(stage, 'ja'), '');
     assert.equal(navigation.eveEngineeringNavigation(stage, ['ar']).consultation, '/noah/engineering?step=create&lang=ja#eve-compose');
+  }
+});
+
+// 本人が、見本の中でトラか Eve かを選ぶまで、作る画面はトラと今の見出しのまま（R-eve-character-02、R-eve-create-screen-06）。
+// 本人が選んだ後は、この期待を、選んだ方の絵が 1 つだけ出る形に書き直す（codex/tasks/371-eve-create-screen.md）。
+void test('本人が選ぶ前は、作る画面にトラと今の見出しがあり、Eve の絵へ替わっていない', () => {
+  for (const locale of NOAH_LOCALES) {
+    const ui = screen({ locale, modules: {
+      '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance, '@/lib/eve-engineering-navigation': navigation,
+      '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
+      './noah-character': { NoahTiger: () => ({ type: 'i', props: { 'data-tiger': '' } }) },
+    } });
+    const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+    assert.equal(page.nodes().filter(node => node.props?.['data-tiger'] !== undefined).length, 1);
+    assert.deepEqual(page.find('h1').map(node => node.props.children), ['what do u want？']);
+  }
+  assert.doesNotMatch(readFileSync(new URL('../components/noah-engineering-eve.tsx', import.meta.url), 'utf8'), /noah-eve-figure/u);
+});
+
+// W-eve-use-more-5。制作室は端末で開く 1 枚の HTML で、Web には無い。行き先は、開き方を書いた作業票。
+void test('相談の画面から、制作・読み上げ・学習・事前確認の開き方へ行ける。端末の中だけの物だと書いてある', () => {
+  const label = '制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）';
+  for (const locale of NOAH_LOCALES) {
+    if (locale !== 'ja') assert.notEqual(noahTranslate(locale, label), label, locale);
+    const ui = screen({ locale, modules: {
+      '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance, '@/lib/eve-engineering-navigation': navigation,
+      '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
+    } });
+    for (const props of [{ emptyDraft: true, buildHome: true }, { stage: 'create' }]) {
+      const links = ui.mount('components/noah-engineering-eve.tsx', props).find('a').filter(node => node.props['data-eve-workshop'] !== undefined);
+      assert.equal(links.length, 1);
+      assert.equal(links[0].props.children, noahTranslate(locale, label));
+      const file = links[0].props.href.replace('https://github.com/iceiceice999/rock/blob/main/', '').replace(/#.*/u, '');
+      assert.match(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), /eve-language\.mjs studio/u);
+    }
   }
 });
 

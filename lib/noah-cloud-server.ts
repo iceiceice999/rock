@@ -35,7 +35,7 @@ export function noahCloudDependencies(authenticate = requestUser) {
     freeRuntime,
     firstEarning: config.NOAH_FIRST_EARNING === 'true',
     db,
-    // 影の計算（task 247）と、最初の成果の記録（task 295）。EVE_STEP_PRICE_SHADOW と EVE_BUILD_RECORD が両方閉なら undefined。
+    // 影の計算（task 247）と、最初の成果の記録（task 295）と、成績・名義の台帳（W-company-role-4）。EVE_STEP_PRICE_SHADOW・EVE_BUILD_RECORD・EVE_BUILD_RESULTS が全部閉なら undefined。
     stepShadow: eveWorkFinishedHook(db),
     // Cabin の範囲（task 285）。NOAH_CABINS が閉なら undefined（何も読まない）。
     cabinRange: noahCabinRangeReader(),

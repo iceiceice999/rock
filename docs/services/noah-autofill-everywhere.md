@@ -81,3 +81,8 @@ Pixel 10のVanadiumと別パッケージのネイティブ試験フォームで�
 - 試作がある: PC の Chrome の拡張機能（`toolkits/noah-autofill-extension/`。Noah とは通信しない。重要な項目はメモリだけに置く）。入れられる空の欄を押すと、欄の下に「Noah で入れる」が出る（閉じた shadow root・本物のクリックだけ・透明化や覆いの細工があると入れない・重要な項目は送り先を見せて少し待ってから押す確かめ）。送らずに離れたフォームの値は、全部を確かめ待ちにする。試験は `scripts/test-noah-autofill-extension.mjs`（6 場面）と `scripts/test-noah-autofill-inline.mjs`（8 場面）。調べた事と続きの手順は[引き継ぎの報告書](../noah/autofill-everywhere-handover.md)。
 - 無い: iPhone と Android に入れる部品（Safari の拡張・iOS の AutoFill 拡張・Android のサービス）、登録情報を端末へ渡す API、重要な段の保存先、ON/OFF と契約の確認をサーバーとつなぐ所。本人の回答（[task 157](../../codex/tasks/157-noah-autofill-everywhere.md) の質問）の後に作る。
 - 登録情報の項目を増やす変更（姓と名を分ける・郵便番号・パスポートなど）は、まだ `lib/noah-profile-contract.ts` に入れていない。今の 1 行の氏名・住所は `vaultFromProfileFields` が読み替える。
+
+## 2026-12-25 封をした番号との関係（審議 `noah-registration-agent` の W-6）
+
+- 拡張機能は、身分証の書類も番号も持たない。[投函口の箱](noah-identity-seal.md) に封をした番号は、拡張機能では開けない。
+- 氏名・住所などを同じ封へ移す時は、先に、拡張機能の入力が止まらない事を確かめる。今は移していない。

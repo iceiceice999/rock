@@ -12,8 +12,15 @@ sources = [
     root / 'toolkits/fashion-brand-ops',
     # Device-repair agents run as Sky Tool SDK local tools beside the connector.
     root / 'toolkits/noah-print-queue',
+    # The letting-go agent (手放す物を見分ける) also runs as a local tool beside the connector.
+    root / 'toolkits/noah-letting-go',
     root / 'toolkits/sky-tool-sdk',
 ]
+
+# The pack has no lib/: a file that only passes on a shared list is packed as that list itself.
+replaced = {
+    root / 'toolkits/noah-letting-go/model-catalog.mjs': root / 'lib/noah-model-catalog.mjs',
+}
 
 buffer = BytesIO()
 with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
@@ -25,7 +32,7 @@ with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
             info = zipfile.ZipInfo(name, date_time=(2026, 9, 12, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = (0o755 if path.suffix in {'.command', '.mjs'} and (path.name == 'server.mjs' or path.suffix == '.command') else 0o644) << 16
-            archive.writestr(info, path.read_bytes())
+            archive.writestr(info, replaced.get(path, path).read_bytes())
 
 payload = buffer.getvalue()
 def entries(data):

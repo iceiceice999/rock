@@ -1,5 +1,6 @@
 import { scrypt, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import { jenniferPasskeyStore, MEMBER_KEY_LABEL } from './jennifer-passkey.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type PasswordRow = { userId: string; handle: string; salt: string; verifier: string; revision: number };
@@ -101,6 +102,18 @@ export function rockstarPasswordStore(db: Database) {
       if (mode === 'recover' && previous && previous.handle !== name) throw new Error('UNAUTHORIZED');
       const collision = await db.prepare('SELECT user_id FROM rockstar_account_passwords WHERE handle=?').bind(name).first<{ user_id: string }>();
       if (collision && collision.user_id !== userId) throw new Error('ACCOUNT_NAME_UNAVAILABLE');
+      // A stolen session must not add a password beside a member key. The guard is
+      // checked again in every write, so a key added or stopped meanwhile counts too.
+      let guard = '1', guardArgs: string[] = [];
+      if (mode === 'add') {
+        const active = 'SELECT 1 FROM jennifer_passkey_credentials WHERE user_id=? AND label=? AND revoked_at IS NULL';
+        guard = `NOT EXISTS(${active})`;
+        guardArgs = [userId, MEMBER_KEY_LABEL];
+        if (await db.prepare(active).bind(...guardArgs).first()) {
+          guard = `EXISTS(${active} AND credential_id=?)`;
+          guardArgs.push(await jenniferPasskeyStore(db).requireMemberKeySession(request, userId, now));
+        }
+      }
       const expected = current?.revision ?? 0;
       const salt = token('');
       const verifier = await rockstarPasswordHash(secret, salt);
@@ -111,15 +124,15 @@ export function rockstarPasswordStore(db: Database) {
       if (mode === 'recover') {
         batch.push(db.prepare('UPDATE rockstar_accounts SET recovery_sha256=?,revision=revision+1,updated_at=? WHERE user_id=? AND revision=? AND recovery_sha256=?').bind(nextRecovery, now, userId, expected, recoveryHash));
       } else {
-        batch.push(db.prepare('INSERT INTO rockstar_accounts(user_id,recovery_sha256,revision,created_at,updated_at) VALUES(?,?,1,?,?) ON CONFLICT(user_id) DO NOTHING').bind(userId, nextRecovery, now, now));
+        batch.push(db.prepare('INSERT INTO rockstar_accounts(user_id,recovery_sha256,revision,created_at,updated_at) SELECT ?,?,1,?,? WHERE ' + guard + ' ON CONFLICT(user_id) DO NOTHING').bind(userId, nextRecovery, now, now, ...guardArgs));
       }
       // Recheck both revision and recovery secret inside the same atomic D1 batch.
       const fence = `EXISTS(SELECT 1 FROM rockstar_accounts WHERE user_id=? AND revision=?${mode === 'recover' ? ' AND recovery_sha256=?' : ''})`;
       const args = mode === 'recover' ? [userId, accountRevision, nextRecovery] : [userId, accountRevision];
       const passwordIndex = batch.length;
       batch.push(db.prepare(`INSERT INTO rockstar_account_passwords(user_id,handle,salt,verifier,account_revision,created_at,updated_at)
-        SELECT ?,?,?,?,?,?,? WHERE ${fence} ON CONFLICT(user_id) DO UPDATE SET salt=excluded.salt,verifier=excluded.verifier,account_revision=excluded.account_revision,updated_at=excluded.updated_at ${mode === 'recover' ? '' : 'WHERE rockstar_account_passwords.account_revision != excluded.account_revision'}`)
-        .bind(userId, name, salt, verifier, accountRevision, now, now, ...args));
+        SELECT ?,?,?,?,?,?,? WHERE ${fence} AND ${guard} ON CONFLICT(user_id) DO UPDATE SET salt=excluded.salt,verifier=excluded.verifier,account_revision=excluded.account_revision,updated_at=excluded.updated_at ${mode === 'recover' ? '' : 'WHERE rockstar_account_passwords.account_revision != excluded.account_revision'}`)
+        .bind(userId, name, salt, verifier, accountRevision, now, now, ...args, ...guardArgs));
       if (mode === 'recover') {
         for (const table of ['jennifer_passkey_credentials', 'jennifer_passkey_sessions', 'rockstar_device_sessions', 'rockstar_account_sessions']) batch.push(db.prepare(`UPDATE ${table} SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL AND ${fence}`).bind(now, userId, ...args));
         batch.push(db.prepare(`UPDATE rockstar_device_authorizations SET status='denied' WHERE user_id=? AND status='approved' AND ${fence}`).bind(userId, ...args));

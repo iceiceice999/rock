@@ -302,3 +302,73 @@ export function noahDeepPlaceProblems(place: NoahDeepPlace): string[] {
   if (typeof place?.checkedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(place.checkedAt)) problems.push('checkedAt は YYYY-MM-DD です。');
   return problems;
 }
+
+// ---------------------------------------------------------------------------
+// 本人が足す場所（R-noah-deep-07）
+// ---------------------------------------------------------------------------
+
+/** 名前の上限（字）。 */
+export const NOAH_DEEP_OWN_NAME_MAX = 40;
+/** URL の形の上限（字）。候補。 */
+export const NOAH_DEEP_OWN_URL_MAX = 500;
+
+/** 本人が足した場所。届き方は「検索の頁を開く」だけで、Noah は自分ではたずねない（たずね役は、この形を受け取らない）。 */
+export type NoahDeepOwnPlace = { name: string; door: string; host: string };
+export type NoahDeepOwnPlaceResult = { ok: true; place: NoahDeepOwnPlace } | { ok: false; reason: string };
+
+/** 断る時の文（画面にそのまま出す 1 文）。 */
+export const NOAH_DEEP_OWN_REASON = Object.freeze({
+  name: '名前を、1〜40 字で入れてください。',
+  slot: 'URL の中に、言葉が入る所として {q} を 1 回だけ入れてください。',
+  shape: 'URL として読めません。検索の頁の URL を、そのまま写して入れてください。',
+  long: 'URL が長すぎます。500 字までの URL を入れてください。',
+  https: 'https:// で始まる URL だけを足せます。',
+  login: '名前やパスワードが入った URL は、足せません。',
+  inside: '端末の中や、家の中のネットワークを指す URL は、足せません。',
+  onion: '.onion の場所は、足せません。',
+} as const);
+
+/** 端末の中・家の中のネットワークを指す host か。host は URL が読んだ形（IPv4 は 10 進の 4 つ組にそろう）。 */
+function insideHost(host: string): boolean {
+  if (host.startsWith('[')) {
+    // IPv6 は、外で使う番地（2000::/3）だけを通す。IPv4 を包む 6to4（2002::/16）と Teredo（2001:0::/32）は通さない。
+    const [first, second] = host.slice(1, -1).split(':');
+    return !/^[23][0-9a-f]{3}$/u.test(first) || first === '2002' || (first === '2001' && (second === '' || second === '0'));
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/u.test(host)) {
+    const [a, b] = host.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19));
+  }
+  // 点の無い名前（localhost・router など）と、家の中だけで使う終わり方・外では使わないと決まっている終わり方。
+  return !host.includes('.') || /\.(?:localhost|localdomain|localnet|local|lan|test|invalid|internal|intranet|home|corp|private|home\.arpa)$/u.test(host);
+}
+
+/** 本人が入れた場所を確かめる。受けるのは、名前と、{q} が 1 回だけ入った https の URL の形。断る時は理由を 1 文で返す。 */
+export function noahDeepOwnPlace(input: unknown): NoahDeepOwnPlaceResult {
+  const no = (reason: string): NoahDeepOwnPlaceResult => ({ ok: false, reason });
+  const value = (input && typeof input === 'object' ? input : {}) as { name?: unknown; url?: unknown };
+  const name = typeof value.name === 'string' ? value.name.trim() : '';
+  if (!name || Array.from(name).length > NOAH_DEEP_OWN_NAME_MAX || /\p{Cc}/u.test(name)) return no(NOAH_DEEP_OWN_REASON.name);
+  const door = typeof value.url === 'string' ? value.url.trim().replace(/^https:/iu, 'https:') : '';
+  if (!door || /[\s\p{Cc}\\]/u.test(door)) return no(NOAH_DEEP_OWN_REASON.shape);
+  if (door.length > NOAH_DEEP_OWN_URL_MAX) return no(NOAH_DEEP_OWN_REASON.long);
+  if (!/^[a-z][a-z0-9+.-]*:/iu.test(door)) return no(NOAH_DEEP_OWN_REASON.shape);
+  if (!door.startsWith('https://')) return no(NOAH_DEEP_OWN_REASON.https);
+  if (door.split('{q}').length !== 2) return no(NOAH_DEEP_OWN_REASON.slot);
+  let parsed: URL;
+  let other: URL;
+  try { parsed = new URL(door.replace('{q}', 'q')); other = new URL(door.replace('{q}', 'z')); } catch { return no(NOAH_DEEP_OWN_REASON.shape); }
+  if (parsed.username || parsed.password) return no(NOAH_DEEP_OWN_REASON.login);
+  // 言葉が、行き先の host や番号の口を変える形は断る。
+  if (parsed.origin !== other.origin) return no(NOAH_DEEP_OWN_REASON.slot);
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/u, '');
+  // .onion の中継（a.onion.ws・tor2web など）も、同じ理由で断る。
+  if (host === 'onion' || host.endsWith('.onion') || host.includes('.onion.') || host.includes('tor2web.')) return no(NOAH_DEEP_OWN_REASON.onion);
+  if (insideHost(host)) return no(NOAH_DEEP_OWN_REASON.inside);
+  return { ok: true, place: { name, door, host } };
+}
+
+/** 本人が足した場所の、言葉を入れた検索の頁。言葉が無ければ null。日本語と英字の言葉を、合わせて 3 つまで使う。 */
+export function noahDeepOwnDoorUrl(place: NoahDeepOwnPlace, terms: NoahDeepTerms | null | undefined): string | null {
+  return noahDeepDoorUrl({ door: place.door, lang: 'ja' } as NoahDeepPlace, terms);
+}

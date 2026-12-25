@@ -66,6 +66,7 @@ export const EVE_LEARNING_REASON_LABELS: Readonly<Record<LearningReason, string>
   'unfiltered-model': '無検閲のモデルで作った成果です',
   'exam-overlap': '評価用の問いと同じ本文です',
   'owner-mismatch': '別の人の記録です',
+  'no-institution-grant': '研究機関としての許可が、まだありません',
 });
 
 /** 1 人が持てる同意の数の上限（取り消した物も数える）。 */

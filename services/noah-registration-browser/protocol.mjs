@@ -1,11 +1,12 @@
+import { permitShape } from '../../lib/noah-identity-permit.ts';
 export const SESSION_MS = 240_000;
 const enc = new TextEncoder();
 export const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' } });
-/** 封（投函口の箱）を含む要求は、2 枚の画像の暗号文を base64 で運ぶ。X-Noah-Sealed: 1 の要求だけが使える上限。 */
-export const SEALED_BODY_MAX = 16 * 1024 * 1024;
+/** 封（投函口の箱）を含む要求の上限。運ぶのは文字の項目の暗号文だけ（画像は運ばない）。X-Noah-Sealed: 1 の要求だけが使える。 */
+export const SEALED_BODY_MAX = 32 * 1024;
 /** 封を含まない要求の上限（前と同じ）。 */
 export const SMALL_BODY_MAX = 16_384;
-export const SEAL_PARTS = ['number', 'file1', 'file2'];
+export const SEAL_PARTS = ['number'];
 export const SEALED_HEADER = 'X-Noah-Sealed';
 /**
  * 本文を読む前の確かめ。Content-Length が在って上限以下、時刻が 30 秒の窓の中、署名の形が正しい事。
@@ -19,7 +20,7 @@ export async function headSignature(secret, time, length, sealed, method = 'POST
 }
 /**
  * 本文を読む前の確かめ。Content-Length が在って上限以下、時刻が 30 秒の窓の中、署名の形が正しい事。
- * 16MiB の上限を使う要求（X-Noah-Sealed: 1）は、ヘッダーだけの署名も、ここで確かめる（鍵を持たない人に、大きい本文を読ませない）。
+ * 封つきの要求（X-Noah-Sealed: 1）は、ヘッダーだけの署名も、ここで確かめる（鍵を持たない人に、本文を読ませない）。
  * どれかがだめなら、読まずに断る。返すのは { limit, sealed } か { reject: [本文, status] }。
  */
 export async function preflight(request, secret, now = Date.now()) {
@@ -93,14 +94,14 @@ export function validValues(recipe, values) {
 }
 /** 封をしたまま届く物の形（中身の検査は unsealIdentity）。 */
 export function validSealed(sealed) {
-  if (!sealed || typeof sealed !== 'object' || Array.isArray(sealed) || Object.keys(sealed).sort().join(',') !== 'envelope,ownerScope,parts') return false;
-  if (typeof sealed.ownerScope !== 'string' || !/^owner-v1:[a-f0-9]{64}$/.test(sealed.ownerScope) || !sealed.envelope || typeof sealed.envelope !== 'object') return false;
+  if (!sealed || typeof sealed !== 'object' || Array.isArray(sealed) || Object.keys(sealed).sort().join(',') !== 'envelope,ownerScope,parts,permit') return false;
+  if (typeof sealed.ownerScope !== 'string' || !/^owner-v1:[a-f0-9]{64}$/.test(sealed.ownerScope) || !sealed.envelope || typeof sealed.envelope !== 'object' || !permitShape(sealed.permit)) return false;
   const parts = sealed.parts;
-  return Boolean(parts) && typeof parts === 'object' && !Array.isArray(parts) && Object.keys(parts).length >= 2 && Object.entries(parts).every(([k, v]) => SEAL_PARTS.includes(k) && typeof v === 'string' && v.length <= 7_100_000 && /^[A-Za-z0-9+/]*={0,2}$/.test(v));
+  return Boolean(parts) && typeof parts === 'object' && !Array.isArray(parts) && Object.keys(parts).length === SEAL_PARTS.length && Object.entries(parts).every(([k, v]) => SEAL_PARTS.includes(k) && typeof v === 'string' && v.length <= 128 && /^[A-Za-z0-9+/]*={0,2}$/.test(v));
 }
 /** Noah の登録先の設定にある封の欄（{ key, seal } の並び）が、この recipe の封の欄と 1 つも違わない事。 */
 export function sealFieldsMatch(recipe, sealFields) {
-  if (!Array.isArray(sealFields) || sealFields.length > 3) return false;
+  if (!Array.isArray(sealFields) || sealFields.length > SEAL_PARTS.length) return false;
   const mine = recipe.fields.filter(f => f.seal).map(f => `${f.key}:${f.seal}`).sort((a, b) => a.localeCompare(b));
   const theirs = sealFields.map(f => (f && typeof f.key === 'string' && typeof f.seal === 'string' ? `${f.key}:${f.seal}` : '?')).sort((a, b) => a.localeCompare(b));
   return mine.length > 0 && mine.join(',') === theirs.join(',');

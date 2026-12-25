@@ -55,6 +55,8 @@ export type PoolConfig = {
   expressWideWidth: number;
   /** 速い便のロットを、最初から何台多く出すか（重ねがけ）。 */
   expressHedge: number;
+  /** これより長く待ったふつうのロットは、速い便と同じ順で配る（候補: 10 分）。 */
+  normalAgingMs: number;
 };
 
 const DAY = 24 * 60 * 60_000;
@@ -101,6 +103,7 @@ export const POOL_DEFAULTS: Omit<PoolConfig, 'cohort' | 'owners'> =
     expressWidth: 5,
     expressWideWidth: 30,
     expressHedge: 1,
+    normalAgingMs: 10 * 60_000,
   });
 
 export const POOL_SYSTEM = Object.freeze({

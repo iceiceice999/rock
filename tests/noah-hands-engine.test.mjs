@@ -433,3 +433,50 @@ void test('直し 1.8: 片付けは、まだ動いている実行の claimed の
   f.sql.prepare('UPDATE noah_standing_agents SET running_run_id = NULL, running_since = NULL WHERE agent_id = ?').run(AGENT2);
   assert.equal(await f.handsStore.staleToUnknown(OWNER, '00000000-0000-4000-8000-00000000fff9', NOW), 1);
 });
+
+// ---------------- 本人の任せ方（W-noah-trust-notify-2） ----------------
+
+const callsOf = (f) => f.rows('noah_hand_calls', '1 = 1 ORDER BY created_at, rowid').map((r) => [r.state, r.reason]);
+
+void test('任せ方: 待つ・止める答えの時は、実行 0・記録は skipped。進める答えの時だけ 1 回動き、待った行は「前に出した物」に数えない', async (t) => {
+  const answers = ['wait', 'stop', 'run'], seen = [];
+  const f = handsFixture(t, { trust: async (input) => { seen.push(input); return answers.shift(); } });
+  await f.entrust(); await f.agree(); await f.read(['coconala_51']);
+  const send = () => f.round(reply(handLine('earn.proposal.send', proposal('coconala_51'))));
+  await send(); await send();
+  assert.equal(f.calls.length, 0);
+  assert.deepEqual(callsOf(f), [['skipped', 'trust_wait'], ['skipped', 'trust_denied']]);
+  await send();
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(callsOf(f)[2], ['sent', null]);
+  assert.deepEqual(seen.map((s) => [s.ownerId, s.agentId, s.hand, s.destination, s.level]), Array(3).fill([OWNER, AGENT, 'earn.proposal.send', 'coconala-requests', 'none']));
+  // 知らせは任せ方の側が鳴らす。手の側では重ねない。
+  assert.equal(handNotices(f), 0);
+  // もう出した物は、門が先に止める（任せ方を読まない）。
+  await send();
+  assert.equal(seen.length, 3);
+  assert.equal(f.calls.length, 1);
+});
+
+void test('任せ方: 門が通さない手（委任状なし・登録情報の「任せない」）では、読まない。任せ方が「進める」でも実行 0', async (t) => {
+  let asked = 0;
+  const trust = async () => { asked += 1; return 'run'; };
+  const f = handsFixture(t, { trust, ownerSetting: async () => 'deny' });
+  await f.entrust(); await f.agree();
+  await f.round(reply(handLine('registration.start', { destination: 'test-site', level: 'contact' })));
+  assert.deepEqual(callsOf(f), [['skipped', 'owner_denied']]);
+  const g = handsFixture(t, { trust });
+  await g.entrust(); await g.agree({ hands: ['registration.start'] });
+  await g.round(reply(READ));
+  assert.deepEqual(callsOf(g), [['skipped', 'out_of_scope']]);
+  assert.deepEqual([asked, f.calls.length, g.calls.length], [0, 0, 0]);
+});
+
+void test('任せ方: 同じ実行を 2 回受けても、任せ方を読むのは 1 回（許可を 2 回使わない）', async (t) => {
+  let asked = 0;
+  const f = handsFixture(t, { trust: async () => { asked += 1; return 'run'; } });
+  await f.entrust(); await f.agree();
+  const { runId } = await f.round(reply(READ));
+  await f.runner.act({ ownerId: OWNER, agentId: AGENT, runId, plan: PLAN_H, uses: [{ hand: 'earn.sources.read', args: { source: 'coconala-requests' } }] });
+  assert.deepEqual([asked, f.calls.length], [1, 1]);
+});

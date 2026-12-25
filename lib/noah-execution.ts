@@ -1,6 +1,7 @@
 import { noahInviteAgentId } from './noah-invite-contract.mjs';
 import { noahModelDigest } from './noah-model-catalog.mjs';
 import type { WorkJob } from './workflow.ts';
+import { stampLearningModel } from './eve-learning-work.ts';
 import { recipeFor, modelFor, LIMITS, validArtifactName } from './noah-execution-contract.mjs';
 import { parseNoahRuntime } from './noah-runtime-contract.mjs';
 import { isReleasePackageKey, releaseAgentId } from './noah-release-contract.mjs';
@@ -104,5 +105,6 @@ export async function updateNoahWork(job: WorkJob, value: { action: string; clai
     next.status = record.state === 'cancelled' ? 'cancelled' : 'review';
   } else throw new NoahExecutionError('実行状態の遷移が不正です。', 409);
   next.revision++; next.updatedAt = new Date().toISOString();
-  return next;
+  // 学習の入口の印: モデルを呼んで結果が返った実行だけに、モデルの番号を書く。
+  return record.state === 'returned' && record.calls > 0 ? stampLearningModel(next, record.model) : next;
 }

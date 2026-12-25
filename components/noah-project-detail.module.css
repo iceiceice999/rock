@@ -226,6 +226,8 @@
 .fullscreenDetail > .compactPage:first-child:has(> .identityRow) {
   margin-top: calc(var(--noah-detail-header-height, 0px) + 12px);
 }
+/* 絵の無い詳細は、最初の子（本文かパンくず）を上の帯の高さぶん下げる。題が帯の下に隠れないように（277 K-2。上の規則が当たる物と、絵のある詳細は変えない）。 */
+.fullscreenDetail > :first-child:not(.screen):not(.compactPage:has(> .identityRow)) { padding-top: calc(var(--noah-detail-header-height, 72px) + 14px); }
 .templateMeta button[aria-haspopup="dialog"] {
   margin-top: 4px;
   min-width: 84px;

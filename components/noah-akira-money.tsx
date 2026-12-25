@@ -85,7 +85,8 @@ export function AkiraReceipt({ receipt, view, className }: { receipt: ReceiptRow
       {keys.map(([key, label]) => (
         <div key={key} className={styles.receiptRow}><dt>{t(label)}</dt><dd>{yen(value(key))}</dd></div>
       ))}
-      {view === 'creator' && value('company') === 0 && value('pspShare') > 0 && (
+      {/* 実費が 0 円の売上（1 円の応援など）でも出す（R-noah-payments-08）。 */}
+      {view === 'creator' && value('company') === 0 && (
         <div className={styles.receiptRow} data-sub="true"><dt>{t('会社の取り分 0 円・決済の会社の実費 {cost}', { cost: yen(value('pspShare')) })}</dt><dd /></div>
       )}
       {/* 会社の取り分が 0 の時（アキラ決済の道。2026-12-11 の本人の決定）は、実費は作者の分から引いている。「Noah へ 0 円のうち」と読めないよう、作者の側と同じ文にする。 */}
@@ -243,7 +244,7 @@ export default function NoahAkiraMoney() {
           ? t('後払いの分は、月に 1 回の寄港日にまとめて、登録したカードへ請求します。まだ払っていない額が月の上限に届くと、次の寄港日まで、新しい後払いを止めます。')
           : t('まだ払っていない額が {threshold} に届いた時と、月の終わりに、登録したカードへ請求します。', { threshold: yen(limits.thresholdMinor) })}</li>
         <li>{t('この月に使った分の合計が、あなたが決めた月の上限を超える時は、有料の実行を始めません。上限を 0 円にすると、後払いを使いません。')}</li>
-        <li>{view.portDayOnly
+        <li data-eye-lock="money">{view.portDayOnly
           ? t('カードで払えなかった時は、お知らせします。次の寄港日にもう一度請求し、それでも払えず {days} 日を過ぎている時は、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })
           : t('カードで払えなかった時は、お知らせします。明細ができてから {days} 日を過ぎると、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })}</li>
         <li>{t('支払い方法は、いつでも外せます。')}</li>
@@ -256,7 +257,7 @@ export default function NoahAkiraMoney() {
   );
 
   return (
-    <main className={styles.page}>
+    <main data-eye-lock="money" className={styles.page}>
       {notice && <p role="alert" className={styles.alert}>{notice}</p>}
       {me.restricted && (
         <section className={styles.alertBox}>

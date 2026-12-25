@@ -16,6 +16,6 @@ export function noahOpensBeforeSession(pathname: string, search: URLSearchParams
     if (['package', 'model', 'pack', 'revenueAgent'].some(key => params.has(key))) return false;
     return params.get('tab') !== 'tools';
   }
-  if (['/noah/learn', '/noah/pain', '/noah/help', '/noah/terms', '/noah/blog', '/noah/discover/agent', '/noah/ready/agent'].includes(path)) return true;
+  if (['/noah/learn', '/noah/pain', '/noah/deep', '/noah/help', '/noah/terms', '/noah/blog', '/noah/discover/agent', '/noah/ready/agent'].includes(path)) return true;
   return path.startsWith('/noah/guides/') || path.startsWith('/noah/blog/');
 }

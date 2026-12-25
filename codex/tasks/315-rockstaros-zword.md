@@ -42,6 +42,18 @@ npm run --silent rockstar:zword -- --local "$OUT/before" "$old_id" "$OUT/after" 
 
 4件とも終了値3。Spiderの観測をWorkに記録し、Eveの組込み照合で要確認になった。試験結果はZwordの出力から再計算した。OS起動、既存のrocktest実行、Jevの独立検収、Android端末、配布は未確認。
 
+<a id="remaining"></a>
+### 残りの確かめ（1 つずつ別に記録する）
+
+比較が一致しても、下の行は進まない。比較は手動のままにし、オンラインの自動実行につながない。
+
+| 残り | 状態 | 終わったと言える証拠 |
+| --- | --- | --- |
+| OS 起動 | 未確認 | 比べた版のイメージを仮想機で起動した記録と、イメージのハッシュ |
+| `rocktest` の実行 | 未確認 | 同じ版で実行した `rocktest` の結果と終了値 |
+| Jev の独立検収 | 未確認 | 作った担当と別の検収の記録 |
+| Android 端末 | 未確認 | 本人の許可の後に、実機で行った記録。仮想機の結果では埋めない |
+
 ## このMacでの再利用と検証記録
 
 導入したコマンドは ~/.local/bin/rockstar-zword-export と ~/.local/bin/rockstar-zword。上の例で Python と exporter の呼出し部分を rockstar-zword-export に、npm run --silent rockstar:zword -- の部分を rockstar-zword に置き換えれば、リポジトリ外から呼べる。比較コマンドは scripts/rockstar-zword.mjs をNode.js 26向けにesbuildでまとめたもの。ソース更新後は再作成が必要。設置後、試験用の単体2版でSpiderの全項目がリポジトリからの実行と一致した。

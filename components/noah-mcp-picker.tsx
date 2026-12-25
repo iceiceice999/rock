@@ -48,7 +48,7 @@ export function McpPicker({ directory, choose }: { directory: Directory; choose:
     </>}
     {connection && <>
       <button type="button" className={styles.modelBack} onClick={() => show()}>{t('接続一覧に戻る')}</button>
-      <div className={styles.modelProvider}>{connection.name}<small>{data?.host}</small></div>
+      <div className={styles.modelProvider}>{connection.name}<small data-eye-lock="destination">{data?.host}</small></div>
       {tools?.map(tool => <button key={tool.sha256} type="button" className={styles.modelOption}
         onClick={() => choose({ owner, connection, host: data!.host!, tool, field: generationField(tool)! })}>
         <span>{tool.name}<small>{tool.summary}</small></span><ChevronRight size={16} /></button>)}

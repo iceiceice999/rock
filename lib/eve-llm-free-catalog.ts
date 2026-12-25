@@ -5,6 +5,7 @@ import { shelfCandidates, type ShelfLedger } from './eve-shelf-ledger.ts';
 import { NOAH_FREE_CLOUD_LIMITS as limits, noahCloudCallNeuronsCap, isNoahPersonalModel } from './noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import { textModelProviderDefinition } from './llm-providers.ts';
+import { freeTierRecords } from './eve-workshop.ts';
 
 type FreeProvider = {
   provider: string;
@@ -51,6 +52,9 @@ export function compareFreeCatalog(snapshot: Snapshot, current: CurrentShelf | n
       r.exam && r.exam.measuredOn <= current.onDate && r.exam.examSet === exam.examSet &&
       r.exam.examSetSha256 === exam.examSetSha256)) : [];
   const routes = snapshot.providers.flatMap(p => {
+    // R-company-credits-03 の残りの列。null は未確認。画面と同じ記録を読む。
+    const { limit, until, page, confirmed } = Object.hasOwn(freeTierRecords, p.provider)
+      ? freeTierRecords[p.provider] : { limit: null, until: null, page: null, confirmed: null };
     if ((options.provider !== undefined && p.provider !== options.provider) ||
         (tier !== undefined && p.tier !== tier) || (options.noCard && p.card)) return [];
     return p.models.flatMap(([id, family, context]) => {
@@ -64,7 +68,7 @@ export function compareFreeCatalog(snapshot: Snapshot, current: CurrentShelf | n
       const adapter = p.provider === 'google-ai-studio' ? 'google' : p.chatV1 ? 'openai-compatible' : null;
       return [{
         provider: p.provider, model: id, family, tier: p.tier, card: p.card, checked: p.checked,
-        flags: p.flags, context, contextFit,
+        limit, until, page, confirmed, flags: p.flags, context, contextFit,
         adapterHint: cap !== null ? 'noah-personal' : adapter && textModelProviderDefinition(adapter).id,
         callNeuronsCap: cap, examPassed: measurement?.examPassed ?? null,
         costMilliYenPerAccepted: measurement?.accepted30d

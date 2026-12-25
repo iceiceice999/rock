@@ -43,6 +43,8 @@ type PumpResult = {
   submitted: number;
   already: number;
   stopped: 'disabled' | 'backlog-full' | 'unavailable' | null;
+  /** Cards skipped because they hold key-like text. Present only when there are any. */
+  refused?: number;
 };
 
 /** Read the same anonymous, currently published shelf cards as the public catalog. */
@@ -65,6 +67,9 @@ export function createCompanyBacklog({ db, env, submitCompany }: BacklogDependen
     });
     let submitted = 0;
     let already = 0;
+    let refused = 0;
+    const result = (stopped: PumpResult['stopped']): PumpResult =>
+      ({ submitted, already, stopped, ...(refused ? { refused } : {}) });
 
     for (const source of COMPANY_BACKLOG_SOURCES) {
       for (const job of await source.buildLots(descriptions)) {
@@ -77,14 +82,16 @@ export function createCompanyBacklog({ db, env, submitCompany }: BacklogDependen
           else submitted++;
         } catch (error) {
           if (!(error instanceof NoahAgentError)) throw error;
-          if (error.status === 503) return { submitted, already, stopped: 'disabled' };
-          if (error.status === 429) return { submitted, already, stopped: 'backlog-full' };
-          if (error.status === 409) return { submitted, already, stopped: 'unavailable' };
+          // This card holds key-like text (R-noah-compute-pool-06). The other cards still go.
+          if (error.status === 403) { refused++; continue; }
+          if (error.status === 503) return result('disabled');
+          if (error.status === 429) return result('backlog-full');
+          if (error.status === 409) return result('unavailable');
           throw error;
         }
       }
     }
-    return { submitted, already, stopped: null };
+    return result(null);
   }
 
   return { pumpCompanyBacklog };

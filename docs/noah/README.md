@@ -66,6 +66,8 @@
 
 [ココナラ型の継続収益とeSIM専用クラウドの実装設計](esim-recurring-work-implementation.md)は、無料試行の本人案件・運営案件から月締め、実回線の導入までを扱う。
 
+[端末で動く LLM を測った結果](compute-pool-llm-lot-results.md)は、作業票 182 の一致・検算・速さの表。2026-12-25 の時点では全部「測っていない」。測る道具は [toolkits/noah-llm-lot-bench](../../toolkits/noah-llm-lot-bench/README.md)。
+
 [みんなの計算の設計書](compute-pool-design.md)は、計算枠・おすそわけ・みんなのタンク・2台一致の検収と、eSIMの追加から余りを送るまでの動線をまとめる。調べた事と選ばなかった案は[調査と作り直しの報告](compute-pool-research-20261204.md)。
 
 [端末を空かせない設計書（2026-12-05）](compute-pool-always-on-20261205.md)は、みんなの計算の第2段。会社の仕事を参加端末へ流す道、どの端末も裏で動かす方法（iPhone以外は蓋を閉じても動かす）、計算共有のスイッチと同意、利用状況の「みんなの計算」の枠、端末の中のモデル、足りない物、Opus への作業の順をまとめる。

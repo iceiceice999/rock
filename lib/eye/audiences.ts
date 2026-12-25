@@ -32,6 +32,14 @@ const JA_STEPS: EyeTourStep[] = [
   { panel: 'chg', eye: '5 / 5 · 全部残ります', h: '変えた物は、全部ここに残ります。', html: '<p>「変更」は、やった事の一覧と取り消しです。「構造」は、ページの作りです。「Spider」は、読むだけの見張りです。</p><p class="fine">{reach} ほかのページへ行っても、読み込み直しても残ります。</p>' },
 ];
 
+/** 英語の案内（/eye）の最初の札に 1 つだけ置く、運営者のメニューへの入口（W-noah-eye-3・R-noah-eye-21）。画面の名前や数は書かない。
+ * 行き先が中身を決める（運営者かは、サーバーが確かめる）。target="_top" は、Eye の本体がリンクを /eye/… へ直さず、頁を開き直すため。 */
+const EYE_OPERATOR_LINK = '<p class="fine"><a href="/eye?for=avokado" target="_top" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline">For operators</a></p>';
+/** 同じ入口を、英語の入口の帯にもいつも出す（読み込み直して案内が出ない時も、1 回で届くように）。出す人は lib/eye/kit.ts が決める。
+ * 入口の分だけ「出る」が画面の外へ押し出されないように、狭い幅では Spider の印を、中くらいの幅では札か、鍵の絵と案内のボタンをたたむ。360 px より狭い幅では、入る所が無いので出さない（最初の案内の中の入口を使う）。 */
+export const EYE_OPERATOR_STRIP_LINK = '<a id="opLink" href="/eye?for=avokado" target="_top" style="display:inline-flex;align-items:center;justify-content:center;flex:0 1 auto;min-width:44px;min-height:44px;font-size:11px;line-height:1.15;text-align:center;color:inherit;text-decoration:underline">For operators</a>' +
+  '<style>@media(max-width:359px){#opLink{display:none!important}}@media(min-width:360px) and (max-width:389px){.strip:has(#opLink:not([hidden])) #spMark{display:none}}@media(max-width:420px){.strip:has(#opLink:not([hidden])){gap:4px;padding-left:8px;padding-right:6px}}@media(min-width:521px) and (max-width:760px){.strip:has(#opLink:not([hidden])) .key,.strip:has(#opLink:not([hidden])) #bTour{display:none}}@media(min-width:761px) and (max-width:1100px){.strip:has(#opLink:not([hidden])) .chip{display:none}}</style>';
+
 export const EYE_AUDIENCE_TEXT: Record<EyeAudience, EyeAudienceText> = {
   avokado: {
     label: 'avokado',
@@ -42,7 +50,7 @@ export const EYE_AUDIENCE_TEXT: Record<EyeAudience, EyeAudienceText> = {
     note: '変えた物は、このブラウザの中だけに残ります。本番のサイト avoado.si は変わりません。「作業票としてコピー」を押すと、Codex や Opus に渡せる形になります。',
     copied: 'コピーしました。',
     welcome: { eye: '管理者ページ · avokado', h: 'Noah を、ここで直します。', next: '案内を見る', skip: '飛ばして始める',
-      html: '<p>本物のホーム画面の上で、部分を押して変えます。名前・説明・並び・表示を、その場で試せます。</p><div class="why"><b>この画面の使い方</b><p>変えた物は「変更」に残ります。「作業票としてコピー」を押すと、元のコードのファイル名つきで、Codex や Opus に渡せる形になります。</p></div><p class="fine">{reach}「変更」→「運転」から開始・停止すると、本番の収益Agentに反映されます。</p>' },
+      html: '<p>本物のホーム画面の上で、部分を押して変えます。名前・説明・並び・表示を、その場で試せます。</p><div class="why"><b>この画面の使い方</b><p>変えた物は「変更」に残ります。「作業票としてコピー」を押すと、元のコードのファイル名つきで、Codex や Opus に渡せる形になります。</p></div><p class="fine">{reach}</p>' },
     steps: JA_STEPS,
     closing: { eye: '準備ができました', h: '変えた物を、作業票にします。', next: '始める',
       html: '<p>「作業票としてコピー」を押して、Codex か Opus に渡してください。</p>' },
@@ -70,7 +78,7 @@ export const EYE_AUDIENCE_TEXT: Record<EyeAudience, EyeAudienceText> = {
     note: 'To share edits from this browser, copy the list and paste it into your reply.',
     copied: 'Copied. Paste it into a reply to the email this link came in.',
     welcome: { eye: 'ADMIN VIEW · SHARED WITH YOU', h: 'This is Noah.', next: 'Take the 1-minute tour', skip: 'Skip',
-      html: '<p>My co-founder and I are building a store for AI agents. Tell Noah what you need, find an agent, and give it a job.</p><div class="why"><b>Try your key</b><p>Pick a card. Choose “Rename” and give the agent a new name. Reload the page and you’ll still see your edit.</p></div><p class="fine">{reach}</p>' },
+      html: '<p>My co-founder and I are building a store for AI agents. Tell Noah what you need, find an agent, and give it a job.</p><div class="why"><b>Try your key</b><p>Pick a card. Choose “Rename” and give the agent a new name. Reload the page and you’ll still see your edit.</p></div><p class="fine">{reach}</p>' + EYE_OPERATOR_LINK },
     steps: [
       { part: 'howto', eye: '1 OF 5 · THE IDEA', h: 'Start with a problem.', html: '<p>“I need a place to stay in Kyoto next weekend.” That’s enough to start. You don’t need to know which agent to ask.</p>' },
       { part: 'card', eye: '2 OF 5 · A CARD', h: 'Each card is an agent.', html: '<p>Open a card to see what the agent does, who provides it, and where your request will go.</p>' },

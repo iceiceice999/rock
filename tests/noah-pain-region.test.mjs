@@ -130,7 +130,8 @@ void test('the problem page: the examples are the three, Japanese readers get th
   assert.match(page.text(), /まだ合う道具がありません/);
   assert.equal(page.nodes().filter((node) => node.props?.['data-noah-make-answer'] === 'wait').length, 1);
   assert.equal(page.find('a').filter((node) => node.props.href === engineeringEveHref('create', 'ja')).length, 1);
-  assert.equal(ui.calls.length, 0);
+  // 道を出すだけでは、何も送らない。記録の枠を出した時に、自分の記録の番号（epoch）を 1 回読むだけ（R-noah-data-commons-13）。困りごとの文は載せない。
+  assert.deepEqual(ui.calls.map((call) => [call.method, call.url, call.body]), [['GET', '/api/noah/pain-ledger?view=mine', undefined]]);
 });
 
 void test('the problem page shares the official-endpoint refusal only after the person declines the existing path', async () => {

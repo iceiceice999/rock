@@ -16,6 +16,8 @@ import { a2aBrokerDeviceKeyResolver } from '@/lib/a2a-broker-trust';
 import { missingRockstarServiceScope, rockstarServiceScopeAllowed } from '@/lib/rockstar-service-access';
 import { a2aPriceQuoteDigest, verifyA2APriceQuote } from '@/lib/a2a-price-quote';
 import { trustedA2AUsageKeyResolver } from '@/lib/a2a-usage-receipt';
+import { noahLinkUseRecorder } from '@/lib/noah-link-use-server';
+import { SkyPackageRuntimeBindingStore } from '@/lib/sky-package-runtime-binding-store';
 import { env } from 'cloudflare:workers';
 
 type Context = { params: Promise<{ id: string }> };
@@ -239,6 +241,12 @@ export async function PATCH(request: Request, context: Context) {
       );
       delegation = await a2aDelegationStore(database(), cloudBudget(env as unknown as CloudBudgetEnv))
         .approve(owner, id, input.authorizationSha256, encrypted);
+      // リンクのページ（/u/<名前>）から来た依頼なら、受け付けた時に 1 回数える。応答を待たせず、失敗しても承認は成功のまま。
+      if (delegation?.state === 'prepared' && current.packageRuntimeBindingId)
+        await noahLinkUseRecorder()(request, async () => {
+          const binding = await new SkyPackageRuntimeBindingStore(database()).get(current.packageRuntimeBindingId);
+          return binding && { entry: 'delegation', requestId: id, user: owner, manifestSha256: binding.manifestSha256, acceptedAt: Date.now() };
+        });
     } else if (
       input.action === 'cancel' &&
       input.authorizationSha256 === undefined &&

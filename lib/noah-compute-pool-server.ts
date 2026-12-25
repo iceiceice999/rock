@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
-import { authenticateEsimCloudRequest, esimCloudAccessStore } from './esim-cloud-access';
+import { computePoolAccess } from './noah-compute-pool-access';
 import { createComputePoolApi } from './noah-compute-pool-api';
 import { subscriptionBase } from './noah-compute-pool-base';
 import { resolveOperatorPool } from './noah-operator-pool';
@@ -23,6 +23,13 @@ export function noahComputePoolHandler() {
   return async (incoming: Request) => {
     const { config, operatorOnly } = await resolveOperatorPool(settings);
     const db = database();
+    // 参加・依頼・速い便は、eSIM の利用権がある人（試しの人も同じ）だけ。
+    const access = computePoolAccess({
+      db,
+      config: env,
+      trialOpen: settings.NOAH_FIRST_EARNING === 'true',
+      signedIn: (request) => requestUser(request, { allowDeviceSession: false }),
+    });
     return createComputePoolApi({
       db,
       config,
@@ -34,7 +41,7 @@ export function noahComputePoolHandler() {
       authorize: noahProfileStore().authorizeRevision,
       authenticate: async (request) => {
         if (!operatorOnly)
-          return authenticateEsimCloudRequest(request, db, env);
+          return access.authenticate(request);
         const user = await requestUser(request, { allowDeviceSession: false });
         if (
           !user ||
@@ -44,9 +51,7 @@ export function noahComputePoolHandler() {
           throw Error('UNAUTHORIZED');
         return user;
       },
-      // 速い便は、eSIM の利用権がある人だけ（lib/noah-plan-server.ts と同じ読み方）。
-      expressEntitled: async (user, now) =>
-        (await esimCloudAccessStore(db, env).listActive(user, now)).length > 0,
+      expressEntitled: access.entitled,
       report: (error) =>
         console.error(
           JSON.stringify({

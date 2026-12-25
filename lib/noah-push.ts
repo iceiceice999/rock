@@ -223,6 +223,13 @@ export function createNoahPush(deps: {
       await send(owner, source);
       return true;
     },
+    /** notifyOwner と同じ通知を出し、端末 1 台以上の配信元が受け付けた時だけ true。通知が閉じている・端末が無い・全部失敗した時は false。 */
+    async notifyOwnerDelivered(owner: string, source: string): Promise<boolean> {
+      if (!enabled) return false;
+      await send(owner, source);
+      const row = await notices.get(owner, await automationId('notice:' + owner + ':' + source));
+      return !!row && Object.values(row.noahAutomation.value.devices).includes('sent');
+    },
     /** 断られたと分かる時だけ、間を空けて送り直す知らせ。閉じている時は 'closed'。 */
     async notifyWithRetry(owner: string, source: string, retry: PushRetry): Promise<'closed' | 'done' | 'later'> {
       return enabled ? send(owner, source, retry) : 'closed';
