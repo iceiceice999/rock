@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   NOAH_DATA_USES_EMPTY, NOAH_OPEN_CONSENT_VERSION, NOAH_OPEN_DATA_LIMITS, NOAH_OPEN_DATA_TERMS,
-  noahDataUses, noahDataUsesForRoute, noahOpenDatasets, noahOpenPainTable,
+  noahDataUses, noahDataUsesForRoute, noahOpenDatasets, noahOpenKnown, noahOpenPainTable,
 } from '../lib/noah-open-data.ts';
 import { noahPartCapability } from '../lib/noah-part-cards.ts';
 import { evePainCardKey } from '../lib/eve-pain-intake.ts';
@@ -22,33 +22,33 @@ const route = evePainCardKey;
 const rec = (person, item, accepted, extra = {}) => ({ person, want: want(item), routeKey: route(item), accepted, openConsentVersion: NOAH_OPEN_CONSENT_VERSION, at: 1_000, ...extra });
 const table = (records, options = {}) => noahOpenPainTable(records, { cards, ...options });
 
-test('最低の人数は、みんなの Agent を作る線と同じ数', () => {
+void test('最低の人数は、みんなの Agent を作る線と同じ数', () => {
   assert.equal(NOAH_OPEN_DATA_LIMITS.minPeople, EVE_SHARED_BUILD_MIN_PEOPLE);
   assert.match(NOAH_OPEN_DATA_TERMS, /開発/);
   assert.match(NOAH_OPEN_DATA_TERMS, /人を特定する使い方はしない/);
 });
 
-test('W-3 (a) 2 人の行は出ない。3 人で出る', () => {
+void test('W-3 (a) 2 人の行は出ない。3 人で出る', () => {
   const two = [rec('p1', A, true), rec('p2', A, false)];
   assert.deepEqual(table(two), []);
   assert.deepEqual(table([...two, rec('p2', A, false, { at: 2_000 })]), [], '同じ人が 2 回押しても 3 人にならない');
   assert.deepEqual(table([...two, rec('p3', A, true)]), [{ want: want(A), people: 3, routes: [{ routeKey: route(A), people: 3, accepted: 2, rejected: 1 }] }]);
 });
 
-test('W-3 3 人に満たない道は、行の中にも人数にも入らない', () => {
+void test('W-3 3 人に満たない道は、行の中にも人数にも入らない', () => {
   const rows = table([rec('p1', A, true), rec('p2', A, true), rec('p3', A, true), rec('p4', A, true, { routeKey: route(B) }), rec('p5', A, true, { routeKey: route(B) })]);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].people, 3);
   assert.deepEqual(rows[0].routes.map((item) => item.routeKey), [route(A)]);
 });
 
-test('W-3 (b) 同意の無い行は、人数にも数えない', () => {
+void test('W-3 (b) 同意の無い行は、人数にも数えない', () => {
   const three = [rec('p1', A, true), rec('p2', A, true), rec('p3', A, true, { openConsentVersion: null })];
   assert.deepEqual(table(three), []);
   assert.equal(table([...three, rec('p4', A, true)])[0].people, 3);
 });
 
-test('W-3 (c) カードに無い道と型は出ない', () => {
+void test('W-3 (c) カードに無い道と型は出ない', () => {
   const people = ['p1', 'p2', 'p3'];
   for (const routeKey of ['someone@example.com', `${route(A)}?me@example.com`, `${route(A)}>${route(B)}x`, ` ${route(A)}`, route(A).toUpperCase(), '__proto__'])
     assert.deepEqual(table(people.map((person) => rec(person, A, true, { routeKey }))), [], routeKey);
@@ -57,7 +57,7 @@ test('W-3 (c) カードに無い道と型は出ない', () => {
   assert.deepEqual(noahOpenPainTable(people.map((person) => rec(person, A, true, { routeKey: route(writer) })), { cards: [...cards, writer] }), [], '読み取りだけでない道具の鍵');
 });
 
-test('W-3 (d) 応答に、人の印・困りごとの文・メールの形が 0 件', () => {
+void test('W-3 (d) 応答に、人の印・困りごとの文・メールの形が 0 件', () => {
   const people = ['person-hash-1', 'person-hash-2', 'person-hash-3'];
   const records = [
     ...people.map((person) => ({ ...rec(person, A, true), text: '取引先の会社が本物か知りたい' })),
@@ -71,7 +71,7 @@ test('W-3 (d) 応答に、人の印・困りごとの文・メールの形が 0 
   assert.doesNotMatch(out, /[^\s"]+@[^\s"]+\.[^\s"]+/);
 });
 
-test('W-3 (e) 同意を取り消した後の集計に、その人が入らない', () => {
+void test('W-3 (e) 同意を取り消した後の集計に、その人が入らない', () => {
   const records = ['p1', 'p2', 'p3', 'p4'].map((person) => rec(person, A, person !== 'p4'));
   assert.deepEqual(table(records)[0].routes[0], { routeKey: route(A), people: 4, accepted: 3, rejected: 1 });
   const revoke = (person, list) => list.map((item) => (item.person === person ? { ...item, openConsentVersion: null } : item));
@@ -80,7 +80,25 @@ test('W-3 (e) 同意を取り消した後の集計に、その人が入らない
   assert.deepEqual(table(revoke('p1', after)), []);
 });
 
-test('W-3 同じ人・同じ道は新しい 1 件だけ。入力の順を変えても同じ表', () => {
+void test('W-3 後から同意なしで答え直した人は、前の同意ありの答えも数えない（一番新しい記録で決める。入力の順は関係ない）', () => {
+  const three = ['p1', 'p2', 'p3'].map((person) => rec(person, A, true));
+  const again = (at) => rec('p4', A, false, { openConsentVersion: null, at });
+  for (const at of [2_000, 1_000]) { // 1_000 は同じ時刻。その時も、同意の無い方を採る。
+    const records = [...three, rec('p4', A, true), again(at)];
+    for (const list of [records, [...records].reverse()]) assert.deepEqual(table(list)[0].routes, [{ routeKey: route(A), people: 3, accepted: 3, rejected: 0 }]);
+  }
+  assert.deepEqual(table([...three.slice(0, 2), rec('p4', A, true), again(2_000)]), []);
+  assert.equal(table([...three, again(1_000), rec('p4', A, true, { at: 2_000 })])[0].people, 4, 'もう一度同意すれば入る');
+  assert.equal(table([...three, rec('p4', A, true), { ...again(2_000), routeKey: route(B) }])[0].people, 4, 'ほかの道の答えは関係ない');
+});
+
+void test('noahOpenKnown: 型も道も、カードと丸ごと同じ物だけ', () => {
+  assert.equal(noahOpenKnown(rec('p1', A, true), cards), true);
+  assert.equal(noahOpenKnown(rec('p1', A, true, { routeKey: 'someone@example.com#x' }), cards), false);
+  assert.equal(noahOpenKnown(rec('p1', A, true, { want: 'out-call-me' }), cards), false);
+});
+
+void test('W-3 同じ人・同じ道は新しい 1 件だけ。入力の順を変えても同じ表', () => {
   const records = [
     rec('p1', A, true, { at: 1 }), rec('p1', A, false, { at: 5 }), rec('p2', A, true), rec('p2', A, false), rec('p3', A, true),
     ...['p1', 'p2', 'p3'].map((person) => rec(person, B, true)), ...['p1', 'p2', 'p3', 'p4'].map((person) => rec(person, C, false)),
@@ -99,7 +117,7 @@ const mixed = () => table([
   ...['p1', 'p2', 'p3', 'p4', 'p5'].map((person) => rec(person, C, false)),
 ]);
 
-test('W-10 (a) 3 種類の文の数と、文の数字が、表と合う', () => {
+void test('W-10 (a) 3 種類の文の数と、文の数字が、表と合う', () => {
   const rows = mixed();
   const uses = noahDataUses(rows, cards, Infinity);
   const count = (kind) => uses.filter((use) => use.kind === kind).length;
@@ -116,7 +134,7 @@ test('W-10 (a) 3 種類の文の数と、文の数字が、表と合う', () => 
   assert.deepEqual(noahDataUses([...rows].reverse(), cards, Infinity), uses, '同じ表からは同じ文');
 });
 
-test('W-10 消えた人がいる道は、見込みが低くても「消えた道」に数える', () => {
+void test('W-10 消えた人がいる道は、見込みが低くても「消えた道」に数える', () => {
   const people = Array.from({ length: 20 }, (_, i) => `q${i}`);
   const rows = table([
     ...people.map((person, i) => rec(person, A, i === 0)),
@@ -126,12 +144,12 @@ test('W-10 消えた人がいる道は、見込みが低くても「消えた道
   assert.deepEqual(noahDataUses(rows, cards).map((use) => use.kind), ['solved', 'compare']);
 });
 
-test('W-10 (b) 行が 0 の時の文', () => {
+void test('W-10 (b) 行が 0 の時の文', () => {
   assert.deepEqual(noahDataUses([], cards), []);
   assert.equal(NOAH_DATA_USES_EMPTY, 'まだ計算できるだけの記録がありません');
 });
 
-test('W-10 (c)(d) 英数字の印・金額・約束の言葉が 0 件（名前が引けない時も）', () => {
+void test('W-10 (c)(d) 英数字の印・金額・約束の言葉が 0 件（名前が引けない時も）', () => {
   const texts = [...noahDataUses(mixed(), cards, Infinity), ...noahDataUses(mixed(), [], Infinity)].map((use) => use.text).concat(NOAH_DATA_USES_EMPTY, NOAH_OPEN_DATA_TERMS);
   assert.ok(texts.some((text) => text.includes('名前の分からない道具')));
   for (const text of texts) {
@@ -140,7 +158,7 @@ test('W-10 (c)(d) 英数字の印・金額・約束の言葉が 0 件（名前�
   }
 });
 
-test('W-10 本物のカードでも、型の印と道の鍵が文に出ない', () => {
+void test('W-10 本物のカードでも、型の印と道の鍵が文に出ない', () => {
   const real = JSON.parse(readFileSync(new URL('../data/noah-part-cards.json', import.meta.url), 'utf8')).cards;
   const records = real.filter((item) => noahPartCapability(item)).flatMap((item, i) => ['p1', 'p2', 'p3'].map((person) => rec(person, item, i % 2 === 0)));
   const rows = noahOpenPainTable(records);
@@ -153,14 +171,14 @@ test('W-10 本物のカードでも、型の印と道の鍵が文に出ない', 
   }
 });
 
-test('W-11 用: 1 つの道に当たる文だけを選ぶ', () => {
+void test('W-11 用: 1 つの道に当たる文だけを選ぶ', () => {
   const uses = noahDataUses(mixed(), cards, Infinity);
   assert.deepEqual(noahDataUsesForRoute(uses, route(B)).map((use) => use.kind), ['solved', 'compare']);
   assert.deepEqual(noahDataUsesForRoute(uses, route(C)).map((use) => use.kind), ['unsolved']);
   assert.deepEqual(noahDataUsesForRoute(uses, 'x#y'), []);
 });
 
-test('W-7 https でない物・条件が空の物・確かめた日が無い物を落とす', () => {
+void test('W-7 https でない物・条件が空の物・確かめた日が無い物を落とす', () => {
   const good = { name: '見本', url: 'https://example.com/data', holder: '見本の持ち主', license: '見本の条件', checkedAt: '2026-12-25', for: '見本の成果' };
   const bad = [{ url: 'http://example.com/data' }, { url: 'javascript:alert(1)' }, { url: 'x' }, { license: '' }, { license: '  ' }, { license: undefined },
     { checkedAt: undefined }, { checkedAt: '2026-02-31' }, { checkedAt: 'きのう' }, { name: '' }].map((change) => ({ ...good, ...change }));
@@ -168,7 +186,7 @@ test('W-7 https でない物・条件が空の物・確かめた日が無い物�
   for (const raw of [null, {}, [], 'x']) assert.deepEqual(noahOpenDatasets(raw), []);
 });
 
-test('W-7 データの全部の件に、元の頁・利用の条件・確かめた日がある', () => {
+void test('W-7 データの全部の件に、元の頁・利用の条件・確かめた日がある', () => {
   const raw = JSON.parse(readFileSync(new URL('../data/eve-open-datasets.json', import.meta.url), 'utf8'));
   assert.equal(raw.schema, 'eve-open-datasets/1');
   assert.ok(Array.isArray(raw.datasets));

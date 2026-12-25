@@ -799,7 +799,7 @@ const OPEN_URL = '/api/noah/pain-ledger?view=open&uses=1';
 const dataBox = (page) => page.nodes().find((node) => node.props['data-noah-agent-data'] !== undefined);
 const nextLink = (page) => page.nodes().find((node) => node.props['data-noah-agent-data-next'] !== undefined);
 const route = (routeKey, accepted, rejected) => ({ routeKey, people: accepted + rejected, accepted, rejected });
-const use = (kind, want, routeKeys, text) => ({ kind, want, routeKeys, text });
+const dataUse = (kind, want, routeKeys, text) => ({ kind, want, routeKeys, text });
 /** みんなの表の応答。1 番の Agent の道は 2 つ。11 番は、ID の始まりが 1 番と同じ別の Agent。 */
 const openAnswer = () => ({
   rows: [
@@ -808,9 +808,9 @@ const openAnswer = () => ({
     { want: 'out-second-cccc', people: 4, routes: [route(`${familyId(1)}#search`, 0, 4)] },
   ],
   uses: [
-    use('unsolved', 'out-second-cccc', [`${familyId(1)}#search`], '「二つ目」の困りごと: 4 人が困っています。'),
-    use('solved', 'out-other-aaaa', [`${familyId(11)}#lookup`], '「ほかの Agent」の文'),
-    use('compare', 'out-first-bbbb', [`${familyId(3)}#lookup`, `${familyId(1)}#lookup`], '「三番」と「一番」は、同じ困りごとで試されています。'),
+    dataUse('unsolved', 'out-second-cccc', [`${familyId(1)}#search`], '「二つ目」の困りごと: 4 人が困っています。'),
+    dataUse('solved', 'out-other-aaaa', [`${familyId(11)}#lookup`], '「ほかの Agent」の文'),
+    dataUse('compare', 'out-first-bbbb', [`${familyId(3)}#lookup`, `${familyId(1)}#lookup`], '「三番」と「一番」は、同じ困りごとで試されています。'),
   ],
   period: { from: 0, to: 0 }, terms: '', generatedAt: 0,
 });

@@ -31,12 +31,14 @@ const count = (value: unknown): value is number => Number.isSafeInteger(value) &
 
 /** 台帳の返事を、「出す／出さない」に直す。 */
 export function evePainAdviceFrom(want: string, body: unknown): EvePainAdvice {
-  const value = body as { want?: unknown; action?: unknown; people?: unknown; route?: { key?: unknown; accepted?: unknown } | null } | null;
+  const value = body as { want?: unknown; action?: unknown; people?: unknown; solvedPeople?: unknown; route?: { key?: unknown; accepted?: unknown } | null } | null;
   if (!value || typeof value !== 'object' || value.want !== want || value.action !== 'reuse') return HIDE;
-  const { people, route } = value;
+  const { people, solvedPeople, route } = value;
   if (!count(people) || !route || typeof route.key !== 'string' || !route.key || !count(route.accepted)) return HIDE;
-  // people は「消えなかった」と答えた人も数える。「消えた」の件数より多く「消えた人」と言わない。
-  return { show: true, people: Math.min(people, route.accepted), routeKey: route.key };
+  // people は「消えなかった」と答えた人も数え、route.accepted は記録の件数（同じ人が別の日に押すと増える）。
+  // 「消えた人」と言えるのは、違う人を数えた solvedPeople だけ。無い時は、知らせを出さない。
+  if (!count(solvedPeople)) return HIDE;
+  return { show: true, people: solvedPeople, routeKey: route.key };
 }
 
 /** 台帳を 1 回だけ引く。やり直しはしない。timeoutMs を過ぎたら、返事を待たずに「出さない」を返す。 */

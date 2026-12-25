@@ -57,6 +57,19 @@ function cardIndex(cards: readonly NoahPartCard[]): CardIndex {
   return index;
 }
 
+/**
+ * 型も道も、今ある部品のカードにあるか。道の鍵は、丸ごと同じ物だけを通す（連絡先などの自由な文字列は、一部が合っていても通らない）。
+ * 公開の表と、台帳の入口（knownOnly）が、同じこの判定を使う。
+ */
+export function noahOpenKnown(record: { want: string; routeKey: string }, cards: readonly NoahPartCard[] = DEFAULT_CARDS): boolean {
+  const { wants, routes } = cardIndex(cards);
+  return wants.has(record.want) && routes.has(record.routeKey);
+}
+
+/** 同じ人・同じ型・同じ道の 2 件のうち、a の方を数えるか。新しい方を数え、同じ時刻で答えが割れた時は「消えなかった」にする。 */
+export const noahLaterAnswer = (a: { at: number; accepted: boolean }, b: { at: number; accepted: boolean }): boolean =>
+  a.at > b.at || (a.at === b.at && !a.accepted);
+
 /** 道の並び: 消えた人がいる道が先。次に、消えた見込み（台帳と同じ式）の高い順、人数の多い順、鍵の順。 */
 const routeRate = (route: NoahOpenRoute) => (route.accepted + 1) / (route.people + 2);
 const compareRoutes = (a: NoahOpenRoute, b: NoahOpenRoute) =>
@@ -64,33 +77,36 @@ const compareRoutes = (a: NoahOpenRoute, b: NoahOpenRoute) =>
 
 /**
  * 公開する表を作る。条件に合わない記録は、人数にも数えない。
- * 道の鍵は、カードの鍵と丸ごと同じ物だけを通す（連絡先などの自由な文字列は、一部が合っていても通らない）。
- * 同じ人・同じ型・同じ道の記録は、同意のある物のうち新しい 1 件だけを数える。同じ時刻で答えが割れた時は「消えなかった」にする。
+ * 出してよい型と道は noahOpenKnown が決める。
+ * 同じ人・同じ型・同じ道の記録は、一番新しい 1 件だけを見る。それに同意が無ければ、前に同意があっても、その人をその道に入れない。
+ * 同じ時刻の物が 2 件ある時は、同意の無い方を先に採り、次に「消えなかった」を採る。
  * 行は人数の多い順。続きの印で分けて返すのは、呼ぶ側がする。
  */
 export function noahOpenPainTable(records: readonly NoahOpenRecord[], options: { minPeople?: number; cards?: readonly NoahPartCard[] } = {}): NoahOpenRow[] {
-  const { wants, routes: routeNames } = cardIndex(options.cards ?? DEFAULT_CARDS);
+  const cards = options.cards ?? DEFAULT_CARDS;
   const asked = options.minPeople;
   const minPeople = typeof asked === 'number' && Number.isSafeInteger(asked) && asked >= 1 ? asked : NOAH_OPEN_DATA_LIMITS.minPeople;
 
   // 型 → 道 → 人 → 新しい 1 件
   const table = new Map<string, Map<string, Map<string, NoahOpenRecord>>>();
   for (const record of records) {
-    if (!record.openConsentVersion || !record.person || !Number.isFinite(record.at)) continue;
-    if (!wants.has(record.want) || !routeNames.has(record.routeKey)) continue;
+    if (!record.person || !Number.isFinite(record.at) || !noahOpenKnown(record, cards)) continue;
     const routes = table.get(record.want) ?? new Map<string, Map<string, NoahOpenRecord>>();
     table.set(record.want, routes);
     const people = routes.get(record.routeKey) ?? new Map<string, NoahOpenRecord>();
     routes.set(record.routeKey, people);
     const before = people.get(record.person);
-    if (!before || record.at > before.at || (record.at === before.at && !record.accepted)) people.set(record.person, record);
+    const later = !before || (record.at === before.at && !record.openConsentVersion !== !before.openConsentVersion
+      ? !record.openConsentVersion : noahLaterAnswer(record, before));
+    if (later) people.set(record.person, record);
   }
 
   const rows: NoahOpenRow[] = [];
   for (const [want, routes] of table) {
     const persons = new Set<string>();
     const open: NoahOpenRoute[] = [];
-    for (const [routeKey, people] of routes) {
+    for (const [routeKey, latest] of routes) {
+      const people = new Map([...latest].filter(([, record]) => record.openConsentVersion));
       if (people.size < minPeople) continue;
       let accepted = 0;
       for (const [person, record] of people) {

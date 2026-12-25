@@ -6,7 +6,6 @@ import { env } from 'cloudflare:workers';
 import { eveEngineeringNavigation } from '@/lib/eve-engineering-navigation';
 import columns from '@/components/noah-engineering-columns.module.css';
 import { EVE_DEMAND_LEDGER, EVE_STATUS_LABEL, eveCombinationCatalog, eveTemplateShapeCount, eveVerifiedCount } from '@/lib/eve-combination-catalog';
-import { createNoahOpenPainCache } from '@/lib/noah-pain-ledger';
 import { loadNoahOpenPain } from '@/lib/noah-open-pain-view';
 import OpenPain from './open-pain';
 import styles from './eve-combinations.module.css';
@@ -18,9 +17,8 @@ export const metadata: Metadata = {
 };
 
 // みんなの困りごと（W-noah-data-commons-4・7）。設定 NOAH_OPEN_DATA が on でない間は、枠ごと出さない。集計は 10 分に 1 回。
-const openPainCache = createNoahOpenPainCache();
 async function OpenPainSection() {
-  const view = await loadNoahOpenPain(env as unknown as { DB?: D1Database; NOAH_OPEN_DATA?: string }, openPainCache);
+  const view = await loadNoahOpenPain(env as unknown as { DB?: D1Database; NOAH_OPEN_DATA?: string });
   return view && <OpenPain view={view} />;
 }
 

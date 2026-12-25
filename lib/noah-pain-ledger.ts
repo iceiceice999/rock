@@ -2,7 +2,8 @@
  * 負の台帳の保存と入口（task 153 の 6。docs/services/agent-engineering-rules.md の 8 章）。
  *
  * GET  /api/noah/pain-ledger          台帳（欲しい成果の型ごとの行。中に試した道が成績の順で並ぶ）。人は載せない（人数だけ）。
- * GET  /api/noah/pain-ledger?want=…   作る前に引く 1 行（evePainLookup: 通った道があれば reuse、無ければ build）。reuse の時は、その道の違う人の数（people）も返す。
+ * GET  /api/noah/pain-ledger?want=…   作る前に引く 1 行（evePainLookup: 通った道があれば reuse、無ければ build）。reuse の時は、その道の違う人の数（people）と、
+ *                                     そのうち、一番新しい答えが「消えた」の人の数（solvedPeople）も返す。
  * GET  /api/noah/pain-ledger?view=open  みんなに公開する表（lib/noah-open-data.ts）。設定 NOAH_OPEN_DATA が on の時だけ。閉じている間は 404。
  *                                     &uses=1 を付けると、1 枚目に「こう使えます」の文の全部（uses）も入る。文も 10 分の集計と一緒に作る。
  * POST /api/noah/pain-ledger          本人が「この道で困りごとが消えた／消えなかった」を 1 件記録する（サインインした本人だけ）。
@@ -15,6 +16,8 @@
  *  - 人は、本人の id の hash（noah-pain-ledger/1 の前置き付き SHA-256）だけを持ち、応答には出さない（人数を数えるためだけ）。
  *  - 同じ人が同じ道を 1 日に何度押しても、最後の 1 件だけを残す。台帳の行は、新しい 5,000 件から作る（D1 の古い記録は消さない）。
  *  - 本番の入口は、同じ型・同じ道に違う人が 3 人（候補）以上いる物だけを返す（minPeople）。NOAH_OPEN_DATA には関係なく効く。
+ *  - 本番の入口は、型も道も今ある部品のカードにある物だけを返す（knownOnly）。道の鍵に書き込まれた連絡先などを、外へ出さないため。
+ *  - 公開の設定が閉じている間は、同意が送られて来ても残さない（同意なしで記録する）。
  *  - 証拠の種類は、この入口では「本人の採否（owner-accept）」だけ。外の記録・機械の判定は、それを見た所が書く（まだ無い）。
  *  - 記録は、実行の承認にも、分け前の計算にも使わない（Wallet・台帳には、つながない）。
  */
@@ -23,7 +26,7 @@ import { EVE_EVIDENCE_KINDS, evePainLedger, evePainLookup, type EvePainRecord, t
 import { sha256Hex } from './noah-connect-requirements.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_OPEN_CONSENT_VERSION, NOAH_OPEN_DATA_LIMITS, NOAH_OPEN_DATA_TERMS, noahDataUses, noahOpenPainTable, type NoahDataUse, type NoahOpenRecord, type NoahOpenRow } from './noah-open-data.ts';
+import { NOAH_OPEN_CONSENT_VERSION, NOAH_OPEN_DATA_LIMITS, NOAH_OPEN_DATA_TERMS, noahDataUses, noahLaterAnswer, noahOpenKnown, noahOpenPainTable, type NoahDataUse, type NoahOpenRecord, type NoahOpenRow } from './noah-open-data.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export const NOAH_PAIN_LEDGER_KEY = 'noah/pain-ledger/v1.json';
@@ -84,6 +87,17 @@ export function noahPainEnoughPeople<T extends EvePainRecord>(records: readonly 
   return records.filter((row) => (people.get(pairKey(row))?.size ?? 0) >= minPeople);
 }
 
+/** その道で消えたと答えた、違う人の数。公開の表と同じく、1 人につき一番新しい 1 件だけを数える。records は 1 つの型の物。 */
+export function noahPainSolvedPeople(records: readonly StoredRecord[], routeKey: string): number {
+  const latest = new Map<string, StoredRecord>();
+  for (const row of records) {
+    if (row.routeKey !== routeKey) continue;
+    const before = latest.get(row.person);
+    if (!before || noahLaterAnswer(row, before)) latest.set(row.person, row);
+  }
+  return [...latest.values()].filter((row) => row.accepted).length;
+}
+
 /** 台帳の行を、応答の形にする（人の印を落とし、行の数を切る）。evePainLedger は、もともと人を人数にしか出さない。 */
 export function noahPainLedgerView(records: readonly EvePainRecord[], minPeople = 1): EvePainRow[] {
   return evePainLedger(noahPainEnoughPeople(records, minPeople)).slice(0, NOAH_PAIN_LEDGER_LIMITS.rows);
@@ -141,10 +155,14 @@ export function createNoahPainRecordStore(db: NoahPainDatabase, now: () => numbe
     const { results } = await (want === undefined ? query.bind(NOAH_PAIN_LEDGER_LIMITS.records) : query.bind(want, NOAH_PAIN_LEDGER_LIMITS.records)).all<PainRow>();
     return results.map((row) => ({ ...row, accepted: row.accepted === 1 }));
   }
-  /** 公開に同意した記録だけ。 */
+  /**
+   * 公開してよい記録だけ。人・型・道ごとに一番新しい記録で、それに同意がある物。
+   * 後の日に同意なしで答え直した人は、前の日の同意ありの記録も出さない（day は at の日なので、day の大きい方が新しい）。
+   */
   async function openRecords(): Promise<NoahOpenRecord[]> {
     const { results } = await db.prepare(`SELECT person, want, route_key AS routeKey, accepted, open_consent_version AS openConsentVersion, at
-      FROM noah_pain_records WHERE open_consent_version IS NOT NULL`).all<Omit<NoahOpenRecord, 'accepted'> & { accepted: number }>();
+      FROM noah_pain_records AS record WHERE open_consent_version IS NOT NULL AND NOT EXISTS (SELECT 1 FROM noah_pain_records AS later
+        WHERE later.person = record.person AND later.want = record.want AND later.route_key = record.route_key AND later.day > record.day)`).all<Omit<NoahOpenRecord, 'accepted'> & { accepted: number }>();
     return results.map((row) => ({ ...row, accepted: row.accepted === 1 }));
   }
   /** その人の全部の記録の、公開の同意を取り消す。記録は残る。何回呼んでも同じ結果。 */
@@ -177,37 +195,62 @@ export async function copyNoahPainLedgerToDatabase(bucket: NoahPainBucket, db: N
 
 /** 公開の表 1 回分。period は、表に出ている記録の最初の日と最後の日（日本時間のその日の 0 時）。1 人の押した時刻が分からないように、日までにする。 */
 type OpenTable = { rows: NoahOpenRow[]; uses: NoahDataUse[]; period: { from: number | null; to: number | null }; generatedAt: number };
-/** 公開の集計の置き場所。本番の入口は、リクエストをまたいで同じ物を渡す（Worker の 1 つの実体ごとに 1 つ）。 */
-export type NoahOpenPainCache = { table: OpenTable | null; retryAt: number };
+/** 公開の集計の置き場所。making は、作っている最中の 1 回。 */
+export type NoahOpenPainCache = { table: OpenTable | null; retryAt: number; making?: Promise<OpenTable> | null };
 export const createNoahOpenPainCache = (): NoahOpenPainCache => ({ table: null, retryAt: 0 });
+/** 本番の置き場所。リクエストをまたいで、入口と「需要の地図」の頁が同じ物を使う（Worker の 1 つの実体ごとに 1 つ）。 */
+export const noahOpenPainShared = createNoahOpenPainCache();
 
 const dayStart = (at: number) => Math.floor((at + JST_MS) / 86_400_000) * 86_400_000 - JST_MS;
 
+function makeOpenTable(records: readonly NoahOpenRecord[], generatedAt: number): OpenTable {
+  const rows = noahOpenPainTable(records);
+  const shown = new Set(rows.flatMap((row) => row.routes.map((route) => pairKey({ want: row.want, routeKey: route.routeKey }))));
+  let from: number | null = null, to: number | null = null;
+  for (const record of records) {
+    if (!shown.has(pairKey(record))) continue;
+    const day = dayStart(record.at);
+    if (from === null || day < from) from = day;
+    if (to === null || day > to) to = day;
+  }
+  return { rows, uses: noahDataUses(rows, undefined, Infinity), period: { from, to }, generatedAt };
+}
+
+/**
+ * ほかの人が作っている最中の 1 回を待つ。Worker では、作っている人の通信が切れると、その Promise は終わらない事がある。
+ * だから、自分の時計で打ち切る（長さは OPEN_RETRY_MS と同じ。候補）。
+ */
+async function waitForOpenTable(making: Promise<OpenTable>): Promise<OpenTable> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('みんなの表を、まだ作れていません。')), OPEN_RETRY_MS); });
+  try { return await Promise.race([making, late]); } finally { clearTimeout(timer); }
+}
+
 /**
  * 公開の表を、10 分（候補）に 1 回だけ作る。作れない時は、前の表を stale: true で返す。前の表も無ければ失敗。
- * ほかの人の分を作っている間は、前の表を返す。Worker では、ほかのリクエストの Promise を待てないので、作っている途中の物は共有しない。
+ * ほかの人の分を作っている間は、前の表があればそれを返し、無ければ、その 1 回を分け合う。失敗した後の待ちの間は、DB を引かない。
  */
-async function openPainTable(cache: NoahOpenPainCache, read: () => Promise<NoahOpenRecord[]>, now: number): Promise<OpenTable & { stale?: true }> {
-  const before = cache.table;
+async function openPainTable(cache: NoahOpenPainCache, read: () => Promise<NoahOpenRecord[]>, clock: () => number): Promise<OpenTable & { stale?: true }> {
+  const before = cache.table, now = clock();
   if (before && now - before.generatedAt < NOAH_OPEN_DATA_LIMITS.cacheMs) return before;
-  if (before && now < cache.retryAt) return { ...before, stale: true };
+  if (now < cache.retryAt) {
+    if (before) return { ...before, stale: true };
+    if (cache.making) return waitForOpenTable(cache.making);
+    throw new Error('みんなの表を作れなかったので、少し待っています。');
+  }
   cache.retryAt = now + OPEN_RETRY_MS;
+  const making = read().then((records) => makeOpenTable(records, now));
+  cache.making = making;
   try {
-    const records = await read();
-    const rows = noahOpenPainTable(records);
-    const shown = new Set(rows.flatMap((row) => row.routes.map((route) => pairKey({ want: row.want, routeKey: route.routeKey }))));
-    let from: number | null = null, to: number | null = null;
-    for (const record of records) {
-      if (!shown.has(pairKey(record))) continue;
-      const day = dayStart(record.at);
-      if (from === null || day < from) from = day;
-      if (to === null || day > to) to = day;
-    }
-    cache.table = { rows, uses: noahDataUses(rows, undefined, Infinity), period: { from, to }, generatedAt: now };
-    return cache.table;
+    const table = await making;
+    cache.table = table;
+    return table;
   } catch (error) {
+    cache.retryAt = clock() + OPEN_RETRY_MS;
     if (before) return { ...before, stale: true };
     throw error;
+  } finally {
+    if (cache.making === making) cache.making = null;
   }
 }
 
@@ -262,7 +305,9 @@ export type NoahPainLedgerApiDeps = {
   db?: NoahPainDatabase | null;
   /** 同じ型・同じ道に、違う人が何人いれば返すか。既定は 1（今までどおり）。本番の入口は 3 を渡す。 */
   minPeople?: number;
-  /** 公開の表の入口を開くか（NOAH_OPEN_DATA）。既定は閉。 */
+  /** 型も道も、今ある部品のカードにある物だけを返すか（GET・?want=・POST の rows）。既定は絞らない。本番の入口は true を渡す。 */
+  knownOnly?: boolean;
+  /** 公開の表の入口を開くか（NOAH_OPEN_DATA）。既定は閉。閉じている間は、公開の同意も残さない。 */
   openData?: boolean;
   openCache?: NoahOpenPainCache;
   now?: () => number;
@@ -282,10 +327,13 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
     if (!old) throw new Error('負の台帳の保存先がありません。');
     return onOld(old);
   }
-  const records = (want?: string) => either<StoredRecord[]>(
-    (store) => store.records(want),
-    async (store) => { const all = (await store.read()).file.records; return want === undefined ? all : all.filter((row) => row.want === want); },
-  );
+  const records = async (want?: string) => {
+    const found = await either<StoredRecord[]>(
+      (store) => store.records(want),
+      async (store) => { const all = (await store.read()).file.records; return want === undefined ? all : all.filter((row) => row.want === want); },
+    );
+    return deps.knownOnly ? found.filter((row) => noahOpenKnown(row)) : found;
+  };
   const rows = async () => noahPainLedgerView(await records(), minPeople);
   return async (request: Request) => {
     try {
@@ -296,7 +344,7 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
       if (!table && !old) return json({ error: '負の台帳は、まだ使えません。' }, 503);
       if (open) {
         if (!table) return json({ error: 'みんなの表は、まだ使えません。' }, 503);
-        return json(openPage(await openPainTable(openCache, table.openRecords, now()), url.searchParams.get('cursor'), url.searchParams.get('uses') === '1'));
+        return json(openPage(await openPainTable(openCache, table.openRecords, now), url.searchParams.get('cursor'), url.searchParams.get('uses') === '1'));
       }
       if (request.method === 'GET') {
         const want = url.searchParams.get('want');
@@ -305,7 +353,8 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
         const enough = noahPainEnoughPeople(await records(want), minPeople);
         const lookup = evePainLookup(noahPainLedgerView(enough), want);
         if (lookup.action === 'build') return json({ want, ...lookup });
-        return json({ want, ...lookup, people: new Set(enough.filter((row) => row.routeKey === lookup.route.key).map((row) => row.person)).size });
+        return json({ want, ...lookup, people: new Set(enough.filter((row) => row.routeKey === lookup.route.key).map((row) => row.person)).size,
+          solvedPeople: noahPainSolvedPeople(enough, lookup.route.key) });
       }
       if (request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで操作してください。' }, 415);
@@ -318,7 +367,8 @@ export function createNoahPainLedgerApi(deps: NoahPainLedgerApiDeps) {
         await either((store) => store.withdrawOpenConsent(owner), async () => {});
         return json({ withdrawn: true });
       }
-      const input = noahPainInput(body);
+      const sent = noahPainInput(body);
+      const input = deps.openData ? sent : { ...sent, openConsent: false };
       const result = await either<'saved' | 'limit' | 'busy'>(
         async (store) => await store.record(owner, input) ? 'saved' : 'limit',
         async (store) => await store.record(owner, input) ? 'saved' : 'busy',

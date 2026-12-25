@@ -6,7 +6,7 @@ import {
   noahDataUses, noahOpenDatasets, noahOpenRouteName, noahOpenWantName,
   type NoahDataUse, type NoahOpenDataset, type NoahOpenRow,
 } from './noah-open-data.ts';
-import { createNoahPainLedgerApi, noahOpenDataEnabled, noahPainDay, type NoahOpenPainCache, type NoahPainDatabase } from './noah-pain-ledger.ts';
+import { createNoahPainLedgerApi, noahOpenDataEnabled, noahOpenPainShared, noahPainDay, type NoahOpenPainCache, type NoahPainDatabase } from './noah-pain-ledger.ts';
 import type { NoahPartCard } from './noah-part-cards.ts';
 
 /** 入口 GET /api/noah/pain-ledger?view=open の応答のうち、画面で使う物。 */
@@ -75,9 +75,9 @@ export function noahOpenPainView(answer: NoahOpenPainAnswer | null, datasets: re
 
 /**
  * 頁のために、入口と同じ関数を 1 回呼ぶ。設定が閉じている間は null（枠ごと出さない）。
- * cache は頁の側で 1 つ持つ。頁を何人が開いても、DB を引くのは 10 分（候補）に 1 回。
+ * cache の既定は、入口と同じ置き場所。頁と入口を何人が開いても、DB を引くのは 10 分（候補）に 1 回。
  */
-export async function loadNoahOpenPain(env: { DB?: NoahPainDatabase; NOAH_OPEN_DATA?: string }, cache: NoahOpenPainCache, now: () => number = Date.now): Promise<NoahOpenPainView | null> {
+export async function loadNoahOpenPain(env: { DB?: NoahPainDatabase; NOAH_OPEN_DATA?: string }, cache: NoahOpenPainCache = noahOpenPainShared, now: () => number = Date.now): Promise<NoahOpenPainView | null> {
   if (!noahOpenDataEnabled(env)) return null;
   const read = createNoahPainLedgerApi({ authenticate: () => Promise.reject(new Error('UNAUTHORIZED')), bucket: null, db: env.DB, openData: true, openCache: cache, now });
   // 相手は同じ関数で、通信はしない。住所は、入口が読む形にそろえるためだけの物。

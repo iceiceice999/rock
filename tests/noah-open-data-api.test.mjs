@@ -130,6 +130,13 @@ void test('集計に失敗した時: 前の表とその日時に stale を付け
   f.hooks.fail = () => true;
   assert.equal((await f.open()).status, 503);
   f.hooks.fail = undefined;
+  // 前の表が無い時も、失敗のすぐ後は DB を引かずに 503。待ちが明けたら作る。
+  f.queries.length = 0;
+  assert.equal((await f.open()).status, 503);
+  f.clock.now += 9_999;
+  assert.equal((await f.open()).status, 503);
+  assert.equal(f.queries.length, 0, '失敗のすぐ後の 2 回目は、DB を引かない');
+  f.clock.now += 1;
   const good = await (await f.open()).json();
   f.hooks.fail = () => true;
   f.nextTable();
@@ -188,4 +195,49 @@ void test('uses は、画面に出す 3 つで切らずに、全部を返す。�
   f.hooks.fail = () => true;
   f.nextTable();
   assert.deepEqual(await (await f.open('&uses=1')).json(), { ...first, stale: true });
+});
+
+void test('同時に 50 回見ても、DB を引くのは 1 回。失敗した時も 1 回で、全員が 503', async (t) => {
+  const f = setup(t);
+  for (const owner of ['owner-1', 'owner-2', 'owner-3']) await f.record(owner);
+  const crowd = () => Promise.all(Array.from({ length: 50 }, () => f.open()));
+  f.queries.length = 0;
+  f.hooks.fail = () => true;
+  assert.deepEqual([...new Set((await crowd()).map((response) => response.status))], [503]);
+  assert.equal(f.queries.length, 1);
+  f.hooks.fail = undefined;
+  f.clock.now += 10_000;
+  f.queries.length = 0;
+  const bodies = await Promise.all((await crowd()).map((response) => response.json()));
+  assert.equal(f.queries.length, 1);
+  for (const body of bodies) assert.deepEqual(body, bodies[0]);
+  assert.equal(bodies[0].rows[0].people, 3);
+});
+
+void test('作っている人が途中で消えても、待つ人は打ち切られて 503 になり、待ちが明けたら次の人が作り直す', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = setup(t, { openCache: { table: null, retryAt: START + 10_000, making: new Promise(() => {}) } });
+  const waiting = f.open();
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(10_000);
+  assert.equal((await waiting).status, 503);
+  assert.equal(f.queries.length, 0);
+  f.clock.now += 10_000;
+  assert.equal((await f.open()).status, 200);
+});
+
+void test('昨日は同意あり・消えた、今日は同意なし・消えなかった: 公開の表の人数に入らない。もう一度同意すれば入る', async (t) => {
+  const f = setup(t);
+  for (const owner of ['owner-1', 'owner-2', 'owner-3', 'owner-4']) await f.record(owner);
+  f.clock.now += 86_400_000;
+  await f.record('owner-4', { accepted: false, openConsent: false });
+  assert.deepEqual((await (await f.open()).json()).rows[0].routes, [{ routeKey: place.routeKey, people: 3, accepted: 3, rejected: 0 }]);
+  await f.record('owner-3', { openConsent: undefined });
+  f.nextTable();
+  assert.deepEqual((await (await f.open()).json()).rows, [], '同意が残るのは 2 人なので、行ごと消える');
+  f.clock.now += 86_400_000;
+  await f.record('owner-4', { accepted: false });
+  const back = await (await f.open()).json();
+  assert.deepEqual(back.rows[0].routes, [{ routeKey: place.routeKey, people: 3, accepted: 2, rejected: 1 }]);
+  assert.deepEqual(back.period, { from: DAY, to: DAY + 2 * 86_400_000 });
 });

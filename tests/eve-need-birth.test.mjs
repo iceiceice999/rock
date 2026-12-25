@@ -108,7 +108,7 @@ void test('同じ入力なら同じ順番（並べ替えても同じ）', () => 
 const place = PAIN_CARDS.find((card) => card.name === 'FitCard');
 const want = noahPartCapability(place).produces, routeKey = evePainCardKey(place);
 const NEED = 'ネットでシャツを買う時、サイズが合うか分からない';
-const reuse = (over = {}) => ({ want, action: 'reuse', route: { key: routeKey, runs: 4, accepted: 4, evidence: 'owner-accept', expectedMinor: 0 }, people: 4, ...over });
+const reuse = (over = {}) => ({ want, action: 'reuse', route: { key: routeKey, runs: 4, accepted: 4, evidence: 'owner-accept', expectedMinor: 0 }, people: 4, solvedPeople: 4, ...over });
 const answer = (body, status = 200) => { const calls = []; return { calls, fetch: async (url) => { calls.push(String(url)); return Response.json(body, { status }); } }; };
 
 void test('作る前に引く: reuse なら、人数と道の鍵を返す。引くのは 1 回で、送るのは型だけ', async () => {
@@ -120,7 +120,9 @@ void test('作る前に引く: reuse なら、人数と道の鍵を返す。引�
   // 知らない道は、鍵を出さずに、今ある画面へ。
   assert.deepEqual(evePainRouteView({ show: true, people: 3, routeKey: 'x#y' }), { people: 3, name: null, href: '/noah/pain' });
   // 「消えなかった」と答えた人を、「消えた人」に数えない。
-  assert.equal((await evePainAdvice(want, answer(reuse({ people: 5, route: { ...reuse().route, runs: 5, accepted: 2 } })))).people, 2);
+  assert.equal((await evePainAdvice(want, answer(reuse({ people: 5, solvedPeople: 2, route: { ...reuse().route, runs: 5, accepted: 2 } })))).people, 2);
+  // 同じ人が別の日に何度も押した件数（accepted）を、人数と言わない。
+  assert.equal((await evePainAdvice(want, answer(reuse({ people: 3, solvedPeople: 1, route: { ...reuse().route, runs: 5, accepted: 3 } })))).people, 1);
 });
 
 void test('作る前に引く: build の時と、型が決まらない相談では、何も出さない', async () => {
@@ -139,7 +141,7 @@ void test('作る前に引く: 時間切れ・503・400・壊れた応答・通�
   assert.equal(aborted, true); assert.equal(asked, 1);
   assert.equal(EVE_PAIN_ADVICE_MS, 2_000);
   for (const status of [400, 503]) { const a = answer(reuse(), status); assert.deepEqual(await evePainAdvice(want, a), { show: false }); assert.equal(a.calls.length, 1); }
-  for (const body of [null, [], 'x', {}, reuse({ want: 'other' }), reuse({ people: 0 }), reuse({ people: '4' }), reuse({ route: null })]) assert.deepEqual(await evePainAdvice(want, answer(body)), { show: false });
+  for (const body of [null, [], 'x', {}, reuse({ want: 'other' }), reuse({ people: 0 }), reuse({ people: '4' }), reuse({ solvedPeople: undefined }), reuse({ solvedPeople: 0 }), reuse({ solvedPeople: '4' }), reuse({ solvedPeople: 1.5 }), reuse({ route: null })]) assert.deepEqual(await evePainAdvice(want, answer(body)), { show: false });
   assert.deepEqual(await evePainAdvice(want, { fetch: async () => new Response('<html>') }), { show: false });
   assert.deepEqual(await evePainAdvice(want, { fetch: async () => { throw Error('offline'); } }), { show: false });
 });

@@ -75,7 +75,7 @@ export default function OpenPain({ view }: { view: NoahOpenPainView }) {
           ))}
         </ul>
       )}
-      <p className={styles.trail}><a href="/api/noah/collection"><NoahText text="集めた Agent の一覧も、無料で見られます（JSON）" /></a></p>
+      <p className={styles.trail}><a href="/api/noah/collection" target="_blank" rel="noopener noreferrer"><NoahText text="集めた Agent の一覧も、無料で見られます（JSON）" /></a></p>
     </section>
   );
 }
