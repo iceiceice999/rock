@@ -25,6 +25,7 @@ import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type 
 import { EveTrial, EveReactions, example, trialText } from './eve-studio';
 import { useEveOneTap } from './eve-one-tap';
 import EveOneTapProgress from './eve-one-tap-progress';
+import { EvePainAdviceNote, useEvePainAdvice } from './eve-pain-advice';
 import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
@@ -302,6 +303,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [reviewed, setReviewed] = useState<string>();
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
   const latest = chat?.messages.findLast(message=>message.plan);
+  // 作る前に、困りごとが消えた道がもうあるかを 1 回だけ見る（W-noah-data-commons-5）。引けない時は、何も出ない。
+  const painAdvice = useEvePainAdvice(chat?.messages);
   // 「稼ぎたい」の一言の下に、登録情報でできる事を出す。同じ一言が何回あっても、一番新しい 1 つだけ。
   const earnPhrase = chat?.messages.findLast(message => message.role === 'user' && noahIsEarnPhrase(message.content))?.id;
   const [conversationModels, setConversationModels] = useState<Record<string, Choice | undefined>>({});
@@ -659,6 +662,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const { id, plan } = result.message;
     if (!plan) return setTap({ done: 1, state: 'ask', remakes });
     tapWork.current = { designId: id, plan };
+    // 消えた道の知らせを、作り始める前に出す。長くて 2 秒で、押されなければそのまま作る。
+    await painAdvice.ask(current.current!.messages, id);
     await tapBuild(remakes);
   }
   async function tapBuild(remakes: number) {
@@ -1132,6 +1137,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModelFor(message.id)}
             disabled={busy||!!storageError||confirmation} onSelect={model=>setRunModels(old=>({...old,[message.id]:model}))}
             onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)}/>}
+          <EvePainAdviceNote route={painAdvice.routeFor(message.id)} />
           <div className={styles.actions}>
             <button type="button" className={testing!==message.id && reviewed!==message.id ? styles.primary : undefined} aria-expanded={testing===message.id} disabled={busy||trialBusy} onClick={()=>setTesting(testing===message.id?undefined:message.id)}>{t(testing===message.id?'試運転を閉じる':'試してみる')}</button>
             {buildAction(message.id, message.plan)}

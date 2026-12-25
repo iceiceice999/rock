@@ -352,4 +352,8 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "例題に通り、品質が同じ幅の候補 {n} 件のうち、一番速い物を選びました。": ["Passed the test set. Chose the fastest option among {n} candidates in the same quality range.", "已通过测试题。在质量处于同一范围的 {n} 个候选中，选择了最快的一个。", "예제를 통과했습니다. 품질이 같은 범위인 후보 {n}개 중 가장 빠른 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el más rápido entre {n} candidatos con calidad en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأسرع من بين {n} من المرشحين ضمن نطاق الجودة نفسه."],
   "つなげたLLM": ["Connected LLM", "已连接的 LLM", "연결한 LLM", "LLM conectado", "نموذج LLM المتصل"],
   "例題 {examSet}・棚 {month}": ["Test set {examSet} · Shelf {month}", "测试题 {examSet} · 模型架 {month}", "예제 {examSet} · 선반 {month}", "Ejemplos {examSet} · Estante {month}", "أمثلة {examSet} · الرف {month}"],
+  // 作る前の「先に試しますか」（components/eve-pain-advice.tsx。W-noah-data-commons-5）
+  "この道で消えた人が {count} 人います。先に試しますか": ["This route solved the problem for {count} people. Try it first?", "已有 {count} 人用这个方法解决了问题。要先试试吗？", "이 방법으로 문제가 해결된 사람이 {count}명 있습니다. 먼저 써 볼까요?", "Personas que resolvieron el problema así: {count}. ¿Quieres probarlo primero?", "عدد من حُلّت مشكلتهم بهذه الطريقة: {count}. هل تريد تجربتها أولًا؟"],
+  "先に試す": ["Try it first", "先试试", "먼저 써 보기", "Probar primero", "جرّبها أولًا"],
+  "押さなければ、そのまま作れます。": ["If you don’t press it, building continues as usual.", "不点击的话，会照常创建。", "누르지 않으면 그대로 만들 수 있습니다.", "Si no lo pulsas, la creación sigue como siempre.", "إن لم تضغط، يستمر الإنشاء كالمعتاد."],
 } as const;
