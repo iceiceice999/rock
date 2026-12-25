@@ -33,7 +33,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .item .value { font-weight: 650; }
 .item .actions { display: flex; gap: 6px; }
 label.field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
-input[type=text] { font: inherit; width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+select#seller-gender, input[type=text] { font: inherit; width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 input[aria-invalid="true"] { border-color: #c62828; }
 .error { color: #c62828; font-size: 12.5px; }
 @media (prefers-color-scheme: dark) { .error { color: #ff8a80; } input[aria-invalid="true"] { border-color: #ff8a80; } }

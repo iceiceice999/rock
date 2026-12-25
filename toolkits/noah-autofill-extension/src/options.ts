@@ -1,5 +1,6 @@
 /** 登録情報の画面: 見る・直す・消す、覚え方の設定。 */
-import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames } from '../../../lib/noah-autofill-fields.ts';
+import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames, normalizeAutofillValue } from '../../../lib/noah-autofill-fields.ts';
+import { genderChoices, sellerFields, sellerSession, sellerURL, type SellerIntent } from './coconala.ts';
 import { parseContactCard } from './contact-card.ts';
 import { createAgentManagement, createAgentSwitch, showAgentState } from './agent-switch.ts';
 import { chrome } from './chrome.ts';
@@ -19,11 +20,71 @@ const HINTS: Partial<Record<AutofillKey, string>> = {
 const COUNTRY_KEYS: AutofillKey[] = ['passportCountry', 'nationality'];
 const shown = (key: AutofillKey, value: string | undefined): string => (value && COUNTRY_KEYS.includes(key) ? countryNames(value)[1] ?? value : value ?? '');
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, string> = {}, ...children: (HTMLElement | string)[]): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, string> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(props)) element.setAttribute(name, value);
   for (const child of children) element.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
   return element;
+}
+
+function sellerRegistration(inputs: Map<AutofillKey, HTMLInputElement>) {
+  const gender = el('select', { id: 'seller-gender' }, el('option', { value: '' }, '選択してください'),
+    ...genderChoices.map(text => el('option', { value: text }, text)));
+  const start = el('button', { type: 'button', id: 'seller-start', class: 'primary' }, 'ココナラに今回だけ登録する');
+  const report = el('p', { role: 'status', class: 'muted' });
+  start.addEventListener('click', async event => {
+    if (!event.isTrusted || start.disabled) return;
+    if (!genderChoices.includes(gender.value)) {
+      report.textContent = 'ココナラで公開する性別を選んでください。';
+      gender.focus();
+      return;
+    }
+    start.disabled = true;
+    try {
+      const settings = await getSettings();
+      if (!pageAutofillEnabled(settings)) {
+        report.textContent = 'Nöahのロゴをオンにしてください。';
+        return;
+      }
+      if (settings.companionScope) {
+        report.textContent = '相棒にはフリガナと生年月日がありません。連携を解除して、このChromeの登録情報を確認してください。';
+        return;
+      }
+      const v = await getVault();
+      for (const [key, input] of inputs) {
+        if (!sellerFields.has(key) && key !== 'birthDate') continue;
+        const raw = input.value.trim();
+        if (raw ? !v[key] || normalizeAutofillValue(key, raw) !== v[key] : !!v[key]) {
+          report.textContent = '画面の登録情報と保存内容が異なります。内容を確認してから保存してください。';
+          return;
+        }
+      }
+      const missing = [
+        !(v.fullName || (v.familyName && v.givenName)) && '氏名',
+        !(v.fullNameKana || (v.familyNameKana && v.givenNameKana)) && 'フリガナ',
+        !(v.address || (v.prefecture && v.city && v.addressLine1)) && '住所',
+        !v.birthDate && '生年月日',
+      ].filter(Boolean);
+      if (missing.length) {
+        report.textContent = '登録情報に' + missing.join('・') + 'を保存してください。';
+        return;
+      }
+      const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+      if (tab.id === undefined) throw Error();
+      const intent: SellerIntent = { tabId: tab.id, until: Date.now() + 180000, gender: gender.value, nonce: crypto.randomUUID() };
+      await chrome.storage.session.set({ [sellerSession]: intent });
+      await chrome.tabs.update(tab.id, { url: sellerURL, active: true });
+      report.textContent = '登録画面を開きました。結果や追加の確認はココナラの画面でご確認ください。';
+    } catch {
+      await chrome.storage.session.remove(sellerSession);
+      report.textContent = '登録画面を開けませんでした。';
+    } finally { start.disabled = false; }
+  });
+  return el('section', { class: 'card' }, el('h2', { class: 'flush' }, 'ココナラの出品者情報'),
+    el('p', {}, '個人の初回登録専用です。先にココナラのアカウントと、このChromeに保存した氏名、フリガナ、住所、生年月日を確認してください。'),
+    el('label', { class: 'field' }, '性別（ココナラで公開されます）', gender),
+    el('p', { class: 'muted' }, 'ボタンを押すと登録画面が開き、必要な項目がそろえば3分以内に一度だけ送信します。本人確認、規約への同意、入力済みの情報の変更は行いません。'),
+    start, report);
 }
 
 async function render(message = ''): Promise<void> {
@@ -190,6 +251,7 @@ async function render(message = ''): Promise<void> {
   app.replaceChildren(
     el('div', { class: 'bar' }, el('h1', {}, 'Nöahの登録情報'), agentSwitch.button),
     agentSwitch.report,
+    sellerRegistration(inputs),
     ...(settings.consented ? [createAgentManagement(settings, () => void render())] : []),
     ...(!settings.globalAutofillConsent && settings.consented ? [el('p', { class: 'muted' }, 'ロゴをオンにすると、対応する外部サイトを開くと氏名・連絡先が入力され、サイトから読み取れるようになります。')] : []),
     ...(needsUpdate ? [

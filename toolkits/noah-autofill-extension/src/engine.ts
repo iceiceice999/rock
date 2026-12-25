@@ -38,7 +38,7 @@ const TELL: AutofillSkip[] = ['no-data', 'needs-roman', 'no-option', 'format-unk
  * 送り先とフォームの欄から、指定した段の計画を作る。Agent が OFF・同意の前・安全でない送り先なら null。
  * origin は、ブラウザが決めた送り先（タブか送り主の URL）を渡す。ページが書いた値は使わない。
  */
-export async function planForm(origin: string, fields: readonly AutofillFieldSignals[], tier: AutofillTier, mode: 'fill' | 'preview' | 'auto' = 'fill', allowed?: Set<string>): Promise<FormPlan | null> {
+export async function planForm(origin: string, fields: readonly AutofillFieldSignals[], tier: AutofillTier, mode: 'fill' | 'preview' | 'auto' = 'fill', allowed?: Set<string>, strict = false): Promise<FormPlan | null> {
   const settings = await getSettings();
   if (!settings.consented || !settings.enabled || !autofillOriginSecure(origin)) return null;
   const vault = settings.companionScope ? await getCompanionVault(settings.companionScope) : await getVault();
@@ -48,7 +48,7 @@ export async function planForm(origin: string, fields: readonly AutofillFieldSig
   const identity = identityForm(fields);
   if (JSON.stringify(settings) !== JSON.stringify(current)) return null;
   const selected = plan.fills.filter(f => mode === 'auto'
-    ? (allowed?.has(f.key) || (current.cardputer && (f.tier === 'sensitive' || current.reviewFields?.includes(f.key))))
+    ? (allowed?.has(f.key) || (!strict && current.cardputer && (f.tier === 'sensitive' || current.reviewFields?.includes(f.key))))
     : f.tier === tier);
   if (mode !== 'preview' && current.cardputer) {
     const guarded = [...new Set(selected.filter(f => requiresDevice(f.key, current, identity)).map(f => f.key))];
