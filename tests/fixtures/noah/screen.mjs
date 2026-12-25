@@ -17,6 +17,10 @@ import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
 import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as eveCrew from '../../../lib/eve-crew.ts';
+import * as eveEngineReason from '../../../lib/eve-engine-reason.ts';
+import * as eveStepEngine from '../../../lib/eve-step-engine.ts';
+import * as eveDesignUsage from '../../../lib/eve-design-usage.ts';
+import * as eveShelfNotice from '../../../lib/eve-shelf-notice.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
 import * as importParts from '../../../lib/noah-intake-import-parts.ts';
@@ -316,6 +320,11 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
       // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
       if (id === '@/lib/eve-crew') return eveCrew;
+      // 工程ごとのモデルと理由・使った計算の式（W-eve-engine-router-4・6・7）。通信も保存もしないので、本物をそのまま渡す。
+      if (id === '@/lib/eve-engine-reason') return eveEngineReason;
+      if (id === '@/lib/eve-step-engine') return eveStepEngine;
+      if (id === '@/lib/eve-design-usage') return eveDesignUsage;
+      if (id === '@/lib/eve-shelf-notice') return eveShelfNotice;
       if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent' || id === './owner-intent.ts') return load('lib/owner-intent.ts');

@@ -25,9 +25,9 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const signal = new AbortController().signal;
 
 // ---- W-eve-engine-router-1
-void test('操作の7つとWebの3つは、どれも正本の仕事の種類1つに対応し、抜けた種類が無い', () => {
+void test('操作の8つとWebの3つは、どれも正本の仕事の種類1つに対応し、抜けた種類が無い', () => {
   const kinds = [...CREW_WORK].sort();
-  assert.equal(EVE_OPERATIONS.length, 7);
+  assert.equal(EVE_OPERATIONS.length, 8);
   for (const operation of EVE_OPERATIONS) assert.ok(CREW_WORK.includes(OPERATION_WORK[operation]), operation);
   assert.deepEqual([...EVE_WEB_ROLES], ['design','build','run']);
   for (const role of EVE_WEB_ROLES) assert.ok(CREW_WORK.includes(EVE_WEB_ROLE_WORK[role]), role);

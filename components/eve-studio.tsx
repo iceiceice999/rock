@@ -5,6 +5,7 @@ import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { EveChatPlan } from '@/lib/eve-chat';
 import type { AgentFeedbackPage } from '@/lib/noah-feedback';
 import { eveCloudBuildModels, NOAH_EVE_HERMES_PROJECT, type EveCloudBuildModel } from '@/lib/eve-personal-build';
+import { eveRunUsage, type EveUsageRow } from '@/lib/eve-design-usage';
 import { useNoahLocale } from './noah-locale';
 import EveSourcedDraftView from './eve-sourced-draft';
 import { NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
@@ -72,7 +73,9 @@ export async function trialText({owner,who,signal,plan,prompt,jobId,onJob,onStar
   return job.result.text;
 }
 
-export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, onReview, onPending}: {
+export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, onReview, onPending, onUsage}: {
+  /** 試運転 1 回で使った計算の記録（数だけ。W-eve-engine-router-6）。同じ仕事の読み直しは、同じ番号で届く。 */
+  onUsage?:(row:EveUsageRow|null)=>void;
   onPending?:(pending:boolean)=>void; owner:string; plan:EveChatPlan; disabled:boolean; selected?:Model; onSelect:(model?:Model)=>void;
   onDraft:(text:string)=>void; onReview:(reviewed:boolean)=>void;
 }) {
@@ -95,6 +98,8 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
     active.current=controller;onPending?.(true);
     const signal=controller.signal;
     if(!resume) {setRows([]);onReview(false);}
+    // 使った計算の記録は、全部が終わった後に知らせる（途中で親の画面を描き直さない）。結果の文が届いた分は、計算を使ったので、比較の途中で閉じた時も必ず知らせる。
+    const used:(EveUsageRow|null)[]=[];
     try {
       for(const model of models) {
         const started=Date.now();
@@ -104,6 +109,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
         try {
           const text=await trialText({owner,who:{trialModel:model},signal,plan,prompt:sample.trim(),jobId,onJob:id=>{jobId=id;}});
           const row={model,text,seconds:resume ? undefined : Math.round((Date.now()-started)/100)/10};
+          if(jobId) used.push(eveRunUsage({id:jobId,model,plan,prompt:sample.trim(),text}));
           setRows(prev=>[...prev.filter(r=>r.model!==model),row]);
         }catch(e){
           if(signal.aborted) return;
@@ -113,7 +119,10 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
           if(jobId || error.includes('利用者が変わり')) break;
         }
       }
-    }finally{active.current=null;if(!signal.aborted){setPending('');onPending?.(false);}}
+    }finally{
+      active.current=null;if(!signal.aborted){setPending('');onPending?.(false);}
+      for(const row of used) onUsage?.(row);
+    }
   }
   return <div className={styles.trial}>
     <strong>{t('試運転')} · {plan.name}</strong>
