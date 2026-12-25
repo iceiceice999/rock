@@ -40,7 +40,7 @@ void test('registration approval never sends field values and fails closed', asy
   assert.equal(new Set(calls.map(c=>c.nonce)).size,calls.length);
 });
 
-// ---- 端末の通信の行き先の表（R-esim-design-04・05。noah-lite/src/destinations.h） ----
+// ---- 端末の通信の行き先の表（R-esim-design-14。noah-lite/src/destinations.h） ----
 const {readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync} = await import('node:fs');
 const {execFileSync, spawnSync} = await import('node:child_process');
 const {tmpdir} = await import('node:os');

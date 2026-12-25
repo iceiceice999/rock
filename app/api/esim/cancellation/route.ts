@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { createEsimCancellationApi, esimCancellationEnabled, esimCancellationStore } from '@/lib/esim-cancellation';
+import { createEsimCancellationApi, esimCancellationEnabled, esimCancellationStore, esimCloudUsableUntil } from '@/lib/esim-cancellation';
 import { resolveEsimCloudGrant, type EsimCloudConfig } from '@/lib/esim-cloud-grant';
 import { database, requestUser } from '@/lib/fund-store';
 
@@ -12,7 +12,8 @@ function api() {
     store: () => {
       const db = database();
       return esimCancellationStore(db, config.ESIMGO_PLAN_CATALOG_JSON,
-        async (owner, orderId) => (await resolveEsimCloudGrant(db, config, owner, orderId))?.expiresAt ?? null);
+        (owner, orderId) => esimCloudUsableUntil(db, config.ESIM_CLOUD_ACCESS_POLICIES_JSON, owner, orderId,
+          async () => (await resolveEsimCloudGrant(db, config, owner, orderId))?.expiresAt ?? null));
     },
   });
 }

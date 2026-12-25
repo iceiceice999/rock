@@ -3,9 +3,12 @@
 import { ownerScopeFor } from './owner-intent.ts';
 import { ownerKeyStore } from './owner-key-store.ts';
 import { ownerKeyWrapValid, type OwnerKeyWrap } from './owner-key.ts';
-import { ServiceSetupError } from './rockstar-service-setup.ts';
 
 type Database = Pick<D1Database, 'prepare'>;
+export class EsimOwnerKeyError extends Error {
+  readonly status: number;
+  constructor(code: string, status: number) { super(code); this.name = 'EsimOwnerKeyError'; this.status = status; }
+}
 export type EsimOwnerKeyView =
   | { state: 'none'; ownerScope: string }
   | { state: 'ready'; ownerScope: string; keyId: string; recovery: OwnerKeyWrap | null }
@@ -28,17 +31,17 @@ export async function esimOwnerKeyView(db: Database, owner: string): Promise<Esi
 
 /**
  * 包んだ鍵を 1 つ置く。同じ物を 2 回送っても 1 つ。別の鍵がもうある時は、置き換えずに exists を返す。
- * eSIM の利用権を確かめて手続きを始めた人（hasSetup）だけが置ける。
+ * その注文の持ち主で、利用権が有効な人（eligible）だけが置ける。
  */
-export async function saveEsimOwnerKey(db: Database, owner: string, input: unknown, hasSetup: boolean): Promise<'saved' | 'exists'> {
-  if (!hasSetup) throw new ServiceSetupError('先に、eSIMの利用権を確認してください。', 403);
-  const value = input as { action?: unknown; ownerScope?: unknown; wrap?: unknown } | null;
+export async function saveEsimOwnerKey(db: Database, owner: string, input: unknown, eligible: boolean): Promise<'saved' | 'exists'> {
+  if (!eligible) throw new EsimOwnerKeyError('entitlement_required', 403);
+  const value = input as { ownerScope?: unknown; wrap?: unknown } | null;
   // 知らない欄がある物は受け取らない（復旧コードなどを、間違って送る画面を作れないようにする）。
-  if (!value || typeof value !== 'object' || Object.keys(value).some((name) => !['action', 'ownerScope', 'wrap'].includes(name))
+  if (!value || typeof value !== 'object' || Object.keys(value).some((name) => !['ownerScope', 'wrap'].includes(name))
     || !ownerKeyWrapValid(value.wrap) || value.wrap.method !== 'recovery_code')
-    throw new ServiceSetupError('鍵の形式を確認してください。', 400);
+    throw new EsimOwnerKeyError('owner_key_invalid', 400);
   if (value.ownerScope !== await ownerScopeFor(owner))
-    throw new ServiceSetupError('サインインしている本人が変わりました。画面を読み直してください。');
+    throw new EsimOwnerKeyError('owner_changed', 409);
   const result = await ownerKeyStore(db).save(owner, value.wrap, 0);
   return result.state === 'saved' ? 'saved' : 'exists';
 }

@@ -6,11 +6,6 @@ import {
   serviceSetupReadiness,
   serviceSetupView,
 } from '@/lib/rockstar-service-setup';
-import {
-  esimOwnerKeyEnabled,
-  esimOwnerKeyView,
-  saveEsimOwnerKey,
-} from '@/lib/esim-owner-key';
 import { LinuxServiceError, linuxRequestText } from '@/lib/sky-linux-service';
 const json = (v: unknown, status = 200) =>
   Response.json(v, {
@@ -56,17 +51,12 @@ export async function GET(request: Request) {
           linuxReason: null,
         }),
       });
-    const owner = await requestUser(request);
-    const view = await serviceSetupStore(
-      database(),
-      env as unknown as Record<string, string>,
-    ).view(owner);
-    if (!esimOwnerKeyEnabled(env as unknown as Record<string, string>))
-      return json(view);
-    return json({
-      ...view,
-      ownerKey: await esimOwnerKeyView(database(), owner),
-    });
+    return json(
+      await serviceSetupStore(
+        database(),
+        env as unknown as Record<string, string>,
+      ).view(await requestUser(request)),
+    );
   } catch (e) {
     return failure(e);
   }
@@ -83,18 +73,6 @@ export async function POST(request: Request) {
       throw new SyntaxError();
     if (input.action === 'draft')
       return json({ setup: await store.draft(owner, input.orderId) }, 201);
-    if (
-      input.action === 'save-owner-key' &&
-      esimOwnerKeyEnabled(env as unknown as Record<string, string>)
-    )
-      return json({
-        ownerKey: await saveEsimOwnerKey(
-          database(),
-          owner,
-          input,
-          (await store.get(owner)) !== null,
-        ),
-      });
     if (!Number.isSafeInteger(input.revision) || input.revision < 0)
       throw new SyntaxError();
     if (input.action === 'accept')

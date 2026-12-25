@@ -85,13 +85,26 @@ void test('no key or invitation has gone to anyone, and none goes before the own
   assert.doesNotMatch(key, /何人に送るか/u);
 });
 
-void test('the switch for member keys lists what must be true before it opens', () => {
-  const conditions = section(KEY, '開ける前の条件');
-  assert.match(conditions, /`ESIM_MEMBER_KEY_ENABLED`/u);
-  assert.match(conditions, /本人が試作を見て選んだ/u);
-  assert.equal([...conditions.matchAll(/^\| \d+ \|/gmu)].length, 9);
-  assert.match(read(DESIGN), /key-invitation\.md#before-opening/u);
+void test('each closed switch lists what must be true before it opens', () => {
+  const key = section(KEY, '8. 会員が鍵を足す機能を開ける前の条件');
+  assert.match(key, /`ESIM_MEMBER_KEY_ENABLED`[^。]*。既定は閉/u);
+  assert.match(key, /本人が試作の鍵を見て、使うと決めている/u);
+  assert.equal([...section(KEY, '8.2 残る条件').matchAll(/^\| \d+ \|/gmu)].length, 8);
   assert.match(read(KEY), /<a id="before-opening"><\/a>/u);
+
+  const switches = section(DESIGN, '8.1.2 閉じている 3 つの設定');
+  assert.match(switches, /3 つとも既定は閉/u);
+  assert.match(switches, /key-invitation\.md#before-opening/u);
+  const parts = switches.split(/^\*\*`(?=ESIM_)/mu).slice(1);
+  assert.deepEqual(parts.map((part) => part.match(/^\w+/u)[0]), ['ESIM_MEMBER_KEY_ENABLED', 'ESIM_CANCELLATION_ENABLED', 'ESIM_OWNER_KEY_ENABLED']);
+  for (const part of parts.slice(1)) assert.equal([...part.matchAll(/^\d+\. /gmu)].length, 6);
+  assert.match(parts[1], /`esim_cancellations`/u);
+  assert.match(parts[2], /`noah_owner_key_wraps`/u);
+});
+
+void test('the design says that the owner key is stored wrapped, not as a public key', () => {
+  const keeps = section(DESIGN, '8.1 会社に残る物・残らない物');
+  assert.match(keeps, /仮の決め（本人の鍵の形）[^\n]*復旧コードで包んだ物をサーバーに置く[^\n]*本人が選ぶ/u);
 });
 
 void test('the table for keeping less says what is held, why, until when, and which source was read', () => {

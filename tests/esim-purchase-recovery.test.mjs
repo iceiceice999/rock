@@ -54,6 +54,7 @@ function harness({ iosConnect = false, userAgent = '' } = {}) {
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id === 'next/link') return 'a';
       if (id === 'next/image') return 'img';
+      if (id === './esim-owner-key') return { default: inert };
       if (id === '@/lib/operations-client') return operationExports;
       if (id === '@/lib/esim-ios-install') return iosInstall;
       if (id === 'lucide-react') return new Proxy({}, { get: () => inert });
