@@ -95,6 +95,54 @@
     {
       "date": "2026-12-25",
       "time": null,
+      "area": "device",
+      "title": "小さい端末の売る時の名前は「マイコン」（仮）",
+      "detail": "部屋の Tower と Hub は mii のまま。商標は未調査。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 手に持つ小さい端末の売る時の名前は「マイコン」（仮）。部屋の Tower "
+      },
+      "status": "docs",
+      "evidence": "docs/structure/06-naming.md",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-25-device-7a3185"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "device",
+      "title": "すれ違いで作品を受け取る部品（本体に未接続）",
+      "detail": "部品と試験だけ。既定は切。実機で測っていない。",
+      "source": {
+        "file": "CHANGELOG.md",
+        "key": "端末（Cardputer）の募集の一覧が読めない時"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/src/meet.h",
+      "id": "2026-12-25-device-e27fcb"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "device",
+      "title": "端末の種類で、同時に動かせる Agent の数を分ける（6・30）",
+      "detail": "超えた依頼は待ち。NOAH_PLAN_LIMITS は閉じたまま。マイコンを登録する入口はまだ無い。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 1 台で同時に動かせる Agent の数は、スマホ 6・マイコン 30。持"
+      },
+      "status": "code",
+      "evidence": "lib/noah-plan.ts",
+      "also": [
+        "noah-connect"
+      ],
+      "id": "2026-12-25-device-ff06fa"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
       "area": "earn",
       "title": "携帯やMacを操作しない間も案件の処理を進める",
       "detail": "権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。",
@@ -213,9 +261,26 @@
     {
       "date": "2026-12-25",
       "time": null,
+      "area": "eve",
+      "title": "「まず Eve で作る」は、急ぎの修理と Eve 自身の直しを除く",
+      "detail": "仮の決め。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【仮の決め】Eve: 「会社は、まず Eve で作る」の決まりは、急ぎの修"
+      },
+      "status": "docs",
+      "evidence": "docs/services/agent-engineering-rules.md",
+      "also": [
+        "ops"
+      ],
+      "id": "2026-12-25-eve-e77df9"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
       "area": "external",
       "title": "Sky300でサービスの利用条件を比べる",
-      "detail": "300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。",
+      "detail": "300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。 クラウド側の読むだけの口はコードがあり、本番は未公開。未確認の 154 件は残る。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示。公開一覧の300件をAPI"
@@ -243,6 +308,62 @@
         "noah-detail"
       ],
       "id": "2026-12-25-noah-find-41f52f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "ops",
+      "title": "管理者用の Agent の段は 3 つ（自分たちだけ・招いた人・一般）",
+      "detail": "段は記録だけで、上げてもほかの人の画面はまだ変わらない。本番の表は未適用。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 管理者用の Agent の段は「自分たちだけ → 招いた人 → 一般」。上"
+      },
+      "status": "code",
+      "evidence": "lib/noah-agent-stages.ts",
+      "id": "2026-12-25-ops-705969"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "ops",
+      "title": "試す順番は、国内のお年寄り 5 人が先、米国の学生が次",
+      "detail": "仮の決め。米国の学生の募集は下書きだけで、求人は出していない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【仮の決め】試してもらう順番は、国内のお年寄り 5 人が先、米国の学生が次"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/us-testers/posting.md",
+      "id": "2026-12-25-ops-85dc92"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "ops",
+      "title": "Eye の言葉の頼みは、前と後を見せてから当てる",
+      "detail": "運営者と鍵の人だけ。6 つの型だけ。NOAH_EYE_ASK は既定で閉。本物のモデルでは未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Eye の言葉の頼みは、運営者と鍵の人だけモデルに渡す。渡すのは部品の種類"
+      },
+      "status": "code",
+      "evidence": "lib/noah-eye-ask.ts",
+      "id": "2026-12-25-ops-c2975f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "ops",
+      "title": "Eye のアイコンは、今ある絵の番号から選ぶ",
+      "detail": "仮の決め。画像は送れない。本番の表は未適用。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【仮の決め】Eye のアイコンは、今ある表紙と顔の番号だけから選ぶ。画像は"
+      },
+      "status": "code",
+      "evidence": "lib/eye/icons.ts",
+      "id": "2026-12-25-ops-d0fb33"
     },
     {
       "date": "2026-12-25",
@@ -299,6 +420,141 @@
       "status": "unchecked",
       "evidence": "",
       "id": "2026-12-25-other-d87c03"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "e-Stat は検索の頁を開くまま。サーバーを通る形は設計書だけ",
+      "detail": "仮の決め。本人の確かめが出るまで作らない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【仮の決め】奥の入口: e-Stat は「検索の頁を開く」のまま。言葉が "
+      },
+      "status": "docs",
+      "evidence": "docs/services/noah-deep-estat.md",
+      "id": "2026-12-25-safety-41ecf5"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "登録がそろわない手は門で止まる",
+      "detail": "本人の名義で外へ出す手は、登録エージェントが付いている時だけ。書類は封をした箱にだけ入れる。NOAH_HANDS は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 登録エージェント: 身分証の書類は、本人の端末で封をした箱にだけ入れる。カ"
+      },
+      "status": "code",
+      "evidence": "lib/noah-hand-gate.ts",
+      "also": [
+        "earn"
+      ],
+      "id": "2026-12-25-safety-61befe"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "任せ方: 口座・身分証・支払いでも「鳴らさずに記録だけ」を選べる",
+      "detail": "仮の決め。記録の 1 行は必ず残る。支払いは上限額がある時だけ。NOAH_TRUST は閉じたまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 【仮の決め】任せ方: 口座・身分証・支払いでも、本人は「待たない・鳴らさな"
+      },
+      "status": "code",
+      "evidence": "lib/noah-trust.ts",
+      "id": "2026-12-25-safety-859cec"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "受け取り箱の文から「奥を見る」",
+      "detail": "共有の受け口は受け取り箱のまま。渡すのは端末の中だけ。本人の Chrome と本番では未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 奥の入口: スマホの「共有」の受け口は受け取り箱のまま変えず、受け取り箱の"
+      },
+      "status": "code",
+      "evidence": "lib/noah-inbox.ts",
+      "also": [
+        "external"
+      ],
+      "id": "2026-12-25-safety-88ab78"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "奥の入口の mii の声",
+      "detail": "設計だけ。",
+      "source": {
+        "file": "docs/services/noah-deep-voice.md",
+        "key": "# 奥の入口を mii の声で使う（設計だけ。コードはまだ無い）"
+      },
+      "status": "docs",
+      "evidence": "docs/services/noah-deep-voice.md",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-25-safety-9964fc"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "奥の入口: 選んだ資料の出どころを付けて書く",
+      "detail": "写す・共有ができる。画面は 6 つの言語。本人の Chrome と本番では未確認。",
+      "source": {
+        "file": "CHANGELOG.md",
+        "key": "Noah の奥の入口（`/noah/deep`）: 出どころつきで書く"
+      },
+      "status": "code",
+      "evidence": "components/noah-deep-bridge.tsx",
+      "id": "2026-12-25-safety-aec90a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "奥の入口に自分の場所を足せる",
+      "detail": "20 個まで（候補）。https の検索の頁を開くだけ。家の中の番地と .onion は断る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 奥の入口: 本人が足せる場所は 20 個まで（候補）。https の検索の"
+      },
+      "status": "code",
+      "evidence": "lib/noah-deep-own.ts",
+      "id": "2026-12-25-safety-cae50c"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "safety",
+      "title": "見守りは設計書だけ。作る時も時刻 1 つだけを置く",
+      "detail": "詐欺チェックと同じ組で、最後に動きがあった時刻だけ。履歴の表は作らない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 見守りは、今は設計書だけ。作る時は、詐欺チェックと同じ組で、最後に動きがあ"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/memo-20261222-design.md",
+      "id": "2026-12-25-safety-ecd0e4"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "token",
+      "title": "友だちの紹介のお礼は、中で使えるニューロンだけ",
+      "detail": "直接紹介した 1 人分だけ。現金は無い。お礼の量は候補。設定は既定で閉。本番の表は未適用。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 紹介のお礼は中で使えるニューロンで、現金ではない。直接紹介した 1 人分だ"
+      },
+      "status": "code",
+      "evidence": "lib/noah-referral.ts",
+      "id": "2026-12-25-token-4e2de5"
     },
     {
       "date": "2026-12-24",
@@ -629,7 +885,7 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-22 音声メモ（2 人の会話）と Claude の設計（g）。見"
       },
-      "status": "unchecked",
+      "status": "docs",
       "evidence": "docs/noah/memo-20261222-design.md",
       "id": "2026-12-22-safety-0acbe5"
     },
@@ -991,7 +1247,7 @@
       "time": null,
       "area": "device",
       "title": "RockstarOS の端末内実行と復旧を設計する",
-      "detail": "Pixel 10 の一件と Linux 仮想機の障害試験を並行し、再開・権限・更新を同じ基準で確かめる。設計評価と実機合格を分ける。",
+      "detail": "Pixel 10 の一件と Linux 仮想機の障害試験を並行し、再開・権限・更新を同じ基準で確かめる。設計評価と実機合格を分ける。 結果を書く表と検査はある。仮想機の試験は未実施。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-18 本人依頼。RockstarOS は前回の20項目で設計評価95点以上を目指し"
@@ -1164,6 +1420,23 @@
       "date": "2026-12-18",
       "time": null,
       "area": "other",
+      "title": "家電に合わせて電力を抑える計算を Agent がする案",
+      "detail": "案としては考えの段。家の中の計算だけコードがある（NOAH_HOME_POWER は既定で閉）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 音声の案。決定ではない。家電に合わせて送る電力を抑える電気会社ができないか"
+      },
+      "status": "docs",
+      "evidence": "docs/services/noah-home-power.md",
+      "also": [
+        "compute"
+      ],
+      "id": "2026-12-18-other-54b53a"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "other",
       "title": "「稼ぎたい」の一言だけで Eve が動き出す。本人の登録情報を読み、できる稼ぎ方",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {
@@ -1191,6 +1464,20 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "other",
+      "title": "電気屋さんをする・電気に投資する案",
+      "detail": "考えの段で、決定ではない。会社を作る事とお金を集める事は保留。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 音声の案。決定ではない。みんなが一番納得するお金の使い道として、電気屋さん"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-18-other-a1aeb0"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "safety",
       "title": "大切な人の詐欺チェックと連絡",
       "detail": "本人が選んだ内容を端末で確認し、同意した組だけに危険の種類と時刻を知らせる。",
@@ -1201,6 +1488,24 @@
       "status": "code",
       "evidence": "lib/noah-scam-guard.ts",
       "id": "2026-12-18-safety-eeeee9"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "device",
+      "title": "声の照合は、登録した 1 人の声に近いかを見るだけ",
+      "detail": "Cardputer ADV で録った声を Mac の中で比べ、「登録者に近い」「別の声に近い」「判定を保留」の 3 つで出す。本人確認・許可・支払いには使わない。通常の Eve とは別の起動ファイルで動く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 年表の記録（2026-12-25 に足した）。声の照合（だれが話したか）は"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve_speaker.py",
+      "also": [
+        "chat",
+        "safety"
+      ],
+      "id": "2026-12-17-device-2a25b5"
     },
     {
       "date": "2026-12-17",
@@ -1502,7 +1807,7 @@
       "time": "03:56",
       "area": "safety",
       "title": "任せ方: 種類ごとに、たずねる・知らせる・任せる",
-      "detail": "8 つの種類ごとに本人が段を決める。既定は 11-18 の「完全自動化する」に合わせて待たずに進める段に寄せ、たずねるのは支払いと、本人が「たずねる」にした種類だけ。口座・身分証・支払いは「知らせる」より下げない床（設計した人の判断。本人の確かめ待ち）。門が読む本人の好みで、委任状の代わりにはしない。切り替え NOAH_TRUST（設計書 6 章、作業票 298）。 実装は PR #365（設定は閉じたまま）。",
+      "detail": "8 つの種類ごとに本人が段を決める。既定は 11-18 の「完全自動化する」に合わせて待たずに進める段に寄せ、たずねるのは支払いと、本人が「たずねる」にした種類だけ。口座・身分証・支払いは「知らせる」より下げない床（設計した人の判断。本人の確かめ待ち）。門が読む本人の好みで、委任状の代わりにはしない。切り替え NOAH_TRUST（設計書 6 章、作業票 298）。 実装は PR #365（設定は閉じたまま）。 2026-12-25 に、手の門から読む形と、口座・身分証・支払いでも鳴らさずに記録だけ残す段を足した（仮の決め）。設定は閉。0103 の表は本番に未適用。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "任せ方: 種類ごとに、たずねる・知らせる・任せるを本人が決める"
@@ -1533,13 +1838,13 @@
       "time": "03:52",
       "area": "esim",
       "title": "登録エージェントが、パスポートまで預かる（投函口の箱）",
-      "detail": "ブラウザの中で封。開けるのは登録を実行する役だけ。だれにも表示しない。マイナンバーは預からない。作業票 292。",
+      "detail": "ブラウザの中で封。開けるのは登録を実行する役だけ。だれにも表示しない。マイナンバーは預からない。作業票 292。 設定は閉。公開鍵は空。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人の音声メモ（03:52。2 人の会話。決定は会話の"
       },
-      "status": "docs",
-      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "status": "code",
+      "evidence": "lib/noah-identity-seal.ts",
       "also": [
         "safety"
       ],
@@ -1550,13 +1855,13 @@
       "time": "03:52",
       "area": "eve",
       "title": "Eve が、手を持つ Agent を作れるようにする",
-      "detail": "返事の最後の use: を、AMC が門に通して実行。結果は出来事で戻る。作業票 293・296。",
+      "detail": "返事の最後の use: を、AMC が門に通して実行。結果は出来事で戻る。作業票 293・296。 コード・表・画面・試験がある。設定は閉じている。本番の表 0094・0095 は、作業票 328 の照合待ち。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人の音声メモ（03:52）。Eve:「それ今イブで作"
       },
-      "status": "docs",
-      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "status": "code",
+      "evidence": "lib/noah-hands.ts",
       "id": "2026-12-14-eve-2d4090"
     },
     {
@@ -1564,13 +1869,13 @@
       "time": "03:52",
       "area": "eve",
       "title": "会社は、まず Eve で作る。Eve の精度を 4 つの数で出す",
-      "detail": "作れなかった時は「Eve の穴」を記録。作業票 295。",
+      "detail": "作れなかった時は「Eve の穴」を記録。作業票 295。 精度の表と決まりは main にある（PR #368）。設定 EVE_BUILD_RECORD は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人の音声メモ（03:52）。Eve:「それ今イブで作"
       },
-      "status": "docs",
-      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "status": "code",
+      "evidence": "lib/eve-build-record.ts",
       "id": "2026-12-14-eve-744a63"
     },
     {
@@ -2844,7 +3149,7 @@
       "time": "03:41",
       "area": "token",
       "title": "工程1件の値段は請求を変えない影の計算30日から",
-      "detail": "学習用の問いは公開データから始める。",
+      "detail": "学習用の問いは公開データから始める。 設定は閉。中身（測った数字・契約・記録）は 0。",
       "status": "code",
       "evidence": "lib/eve-step-price.ts",
       "source": {
@@ -3068,7 +3373,7 @@
       "time": "03:06",
       "area": "eve",
       "title": "専門家を最初に出す工程は抽出・分類・整形の全部",
-      "detail": "学習の入口は検収に通った記録だけ。設定は全部既定で閉。",
+      "detail": "学習の入口は検収に通った記録だけ。設定は全部既定で閉。 設定は閉。中身（測った数字・契約・記録）は 0。",
       "status": "code",
       "evidence": "lib/eve-step-price.ts",
       "source": {
@@ -3082,7 +3387,7 @@
       "time": "03:06",
       "area": "eve",
       "title": "他社LLMの掲載料は月30万・50万・100万円の3段",
-      "detail": "モデルの棚の設計書 0.1 の答え。",
+      "detail": "モデルの棚の設計書 0.1 の答え。 設定は閉。中身（測った数字・契約・記録）は 0。",
       "status": "code",
       "evidence": "lib/eve-model-shelf.ts",
       "source": {
@@ -3435,9 +3740,9 @@
       "time": null,
       "area": "brand",
       "title": "入口のページを Apple の製品ページのような形で作る",
-      "detail": "要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。",
-      "status": "none",
-      "evidence": "",
+      "detail": "要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。 2026-12-25 に下書きを design/avokado-entrance/ に作った。手本との照合は、まだ。公開していない。",
+      "status": "docs",
+      "evidence": "codex/tasks/364-avokado-entrance.md",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 記録の補い（会話だけに残っていて"
@@ -5627,8 +5932,8 @@
       "area": "safety",
       "title": "個人用Spiderが公開Tor情報源と地下活動を調べ知らせる",
       "detail": "新しい AI Agent や裏付けの更新を本人へ。取得経路を記録。12月4日に対象を広げた。",
-      "status": "none",
-      "evidence": "",
+      "status": "code",
+      "evidence": "toolkits/spider-guard/agent-watch.mjs",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-02 本人指示。個人用Spiderは公開Tor情報源と地下活動の"

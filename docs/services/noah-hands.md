@@ -12,7 +12,7 @@
 - AMC の工程:
   1. 文を選ぶ（担当: AMC）— 合格条件: 設定が開いていて、設計に手があり、生きている委任状がある回だけ `noah-standing-v2`。それ以外は v1 のまま（文の差 0）。
   2. 台帳の検査（担当: AMC）— 合格条件: 台帳に無い手・予定（planned）の手・形の合わない引数は、実行 0 回。
-  3. 門（担当: AMC。`lib/noah-hand-gate.ts`）— 合格条件: 8 つの条件のどれか 1 つでも欠けたら、実行 0 回。skip は本人に聞かない・鳴らさない。
+  3. 門（担当: AMC。`lib/noah-hand-gate.ts`）— 合格条件: 9 つの条件（9 番目は「登録がそろっている」。2026-12-25）のどれか 1 つでも欠けたら、実行 0 回。skip は本人に聞かない・鳴らさない。
   4. 記録（担当: AMC）— 合格条件: 動かす前に `noah_hand_calls` に `claimed`。同じ実行の同じ番・同じ本人と手と相手と対象は、一意の索引で 2 行目が入らない。
   5. 実行する役（担当: 外から渡す関数）— 合格条件: 結果が分からない時は `unknown` にして、送り直さない。
   6. 確かめる（担当: Jev）— 合格条件: 下の数。
@@ -47,9 +47,9 @@
 
 ## 3. 門の印（上から順。最初に欠けた所）
 
-`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed` → `unverified`・`rule_silent`・`rule_forbidden`・`person_only` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
+`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed`・`registration_missing` → `unverified`・`rule_silent`・`rule_forbidden`・`person_only` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
 
-聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`・`person_only`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
+聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`・`registration_missing`・`person_only`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
 
 **毎回確かめる（`confirm`）は、今は知らせるだけです。本人が承認して、その 1 回を動かす仕組みは、まだありません。** 範囲を広げる時は、委任状を出し直します。
 
