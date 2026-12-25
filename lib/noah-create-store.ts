@@ -4,6 +4,7 @@
  */
 import { NOAH_CREATE_UNKNOWN } from './noah-create.ts';
 import type { NoahCreatePost, NoahCreateRun, NoahCreateStage, NoahCreateStore } from './noah-create.ts';
+import type { NoahCreateRenewRun, NoahCreateRenewStore } from './noah-create-renew.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 
 type Row = Record<string, unknown>;
@@ -93,5 +94,27 @@ export function createNoahCreateStore(db: NoahCreateDb): NoahCreateStore {
       WHERE owner_id = ? AND post_id = ? AND claim_id = ? AND state = 'publishing'`,
     patch.state ?? null, patch.state ?? null, patch.nextAttemptAt ?? null, patch.externalId ?? null, patch.publishedAt ?? null, patch.reasons ? JSON.stringify(patch.reasons) : null, ownerId, postId, claimId),
     skipPost: (ownerId, postId, reason) => changed(`UPDATE noah_create_posts SET state = 'skipped', reasons_json = ? WHERE owner_id = ? AND post_id = ? AND state = 'scheduled'`, JSON.stringify([reason]), ownerId, postId),
+  };
+}
+
+/** 収入が切れた後の「また作る」の保存（W-noah-job-create-7）。決まりは lib/noah-create-renew.ts の NoahCreateRenewStore。 */
+export function createNoahCreateRenewStore(db: NoahCreateDb): NoahCreateRenewStore {
+  const renewed = (row: Row): NoahCreateRenewRun => ({ ...runOf(row), stopReason: (row.stop_reason ?? null) as NoahCreateRenewRun['stopReason'], prevRunId: (row.prev_run_id ?? null) as string | null });
+  const one = async (query: string, ...args: unknown[]) => read(async () => { const row = await db.prepare(query).bind(...args).first(); return row ? renewed(row) : null; }, null);
+  return {
+    run: (runId) => one('SELECT * FROM noah_create_runs WHERE id = ?', runId),
+    nextOf: (ownerId, prevRunId) => one('SELECT * FROM noah_create_runs WHERE owner_id = ? AND prev_run_id = ?', ownerId, prevRunId),
+    stoppedBlueprints: (ownerId) => read(async () => (await db.prepare("SELECT DISTINCT blueprint_id FROM noah_create_runs WHERE owner_id = ? AND stop_reason = 'account-stopped'").bind(ownerId).all()).results.map((row) => String(row.blueprint_id)), []),
+    endAndStart: ({ ownerId, runId, reason, at, next }) => write(async () => {
+      const ended = `EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.id = ? AND r.owner_id = ? AND r.state = 'stopped' AND r.stop_reason = ?)`;
+      await db.batch([
+        db.prepare(`UPDATE noah_create_runs SET state = 'stopped', stage = 'stopped', lease_until = 0, notice_pending = 0, stopped_at = ?, stop_reason = ?, revision = revision + 1 WHERE id = ? AND owner_id = ? AND state <> 'stopped'`).bind(at, reason, runId, ownerId),
+        db.prepare(`UPDATE noah_create_posts SET state = 'stopped' WHERE owner_id = ? AND run_id = ? AND state = 'scheduled' AND ${ended}`).bind(ownerId, runId, runId, ownerId, reason),
+        ...(next ? [db.prepare(`INSERT INTO noah_create_runs (id, owner_id, blueprint_id, state, stage, progress_json, lease_until, next_advance_at, prev_run_id, created_at, revision)
+          SELECT ?, ?, ?, 'active', 'planning', ?, 0, 0, ?, ?, 1
+          WHERE ${ended} AND NOT EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.owner_id = ? AND r.state <> 'stopped') ON CONFLICT DO NOTHING`)
+          .bind(next.id, ownerId, next.blueprintId, progressOf({ ...next, stopReason: null }), runId, next.createdAt, runId, ownerId, reason, ownerId)] : []),
+      ]);
+    }),
   };
 }
