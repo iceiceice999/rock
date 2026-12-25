@@ -222,6 +222,39 @@ void test('a returned transfer goes back to not sent; the first mark and the ret
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 1);
 });
 
+void test('two operators returning the same transfer at the same moment write one record, and a late return never undoes the mark of the second sending', async (t) => {
+  const { f, codes, paid, returned, table, marks, state } = await ledger(t);
+  assert.equal((await paid('alice', 'gmo-0001')).status, 200);
+  // まだ戻していない印を、2 人が同時に戻す: 2 人とも通り、戻った記録は 1 行。
+  const [a, b] = await Promise.all([returned('alice', 'gmo-0001'), returned('alice', 'gmo-0001', OPERATOR_2)]);
+  assert.deepEqual([a.status, b.status], [200, 200]);
+  assert.deepEqual([a.body.line.payoutState, b.body.line.payoutState], ['pending', 'pending']);
+  assert.equal(marks().length, 1);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 1);
+  // 戻しが行を読んだ後・書く前に、別の運営が「戻す → 新しい番号で送り直す」を終えた: 遅れた戻しは、新しい印を動かさない。
+  assert.equal((await paid('bob', 'gmo-0002')).status, 200);
+  const batch = f.db.batch.bind(f.db);
+  let slip = async () => {
+    assert.equal((await returned('bob', 'gmo-0002', OPERATOR_2)).status, 200);
+    assert.equal((await paid('bob', 'gmo-0003', OPERATOR_2)).status, 200);
+  };
+  f.db.batch = async (statements) => {
+    const run = slip;
+    slip = null;
+    await run?.();
+    return batch(statements);
+  };
+  const late = await returned('bob', 'gmo-0002');
+  assert.deepEqual([late.status, late.body.line.payoutState, late.body.line.payoutRef], [200, 'paid', 'gmo-0003']);
+  assert.deepEqual(state('bob'), { state: 'paid', ref: 'gmo-0003' });
+  assert.deepEqual(marks().filter((mark) => mark.code === codes.bob).map((mark) => [mark.attempt, mark.ref, mark.back === null]), [[1, 'gmo-0002', false], [2, 'gmo-0003', true]]);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 2);
+  // 送った合計は、戻っていない印の額と合う（alice は送れていない・bob は 1 回分だけ）。
+  const now = await table();
+  assert.deepEqual([now.sent, now.left], [{ count: 1, cashMinor: 2000 }, { count: 2, cashMinor: 4000 }]);
+  assert.equal(marks().filter((mark) => mark.back === null).reduce((sum, mark) => sum + mark.amount, 0), 2000);
+});
+
 void test('a line credited to the balance cannot be returned here, and a held line still cannot be marked', async (t) => {
   const { f, codes, paid, returned, marks } = await ledger(t);
   // 受け取り残高へ入れる道（アキラ決済）は、保存の口を直接呼ぶ。これも、同じ印の表に残る。
@@ -580,6 +613,24 @@ void test('operator screen: outside a port day it says 寄港日に出す and of
   assert.equal(l.marks().length, 1);
   // 押す所と入力欄は 44px。
   assert.match(read('components/noah-teikibin-operator.module.css'), /\.send input,\n\.send button \{\n {2}min-height: 44px;/u);
+});
+
+void test('operator screen: when the port day ends between two pages, the people read before it are not offered any more', async (t) => {
+  const l = await ledger(t);
+  // 1 頁目に「続き」がある形にする（本物の入口の答えに、続きの印だけを足す）。
+  const paged = { ...l, ask: async (who, body, query = '') => {
+    const reply = await l.ask(who, body, query);
+    return query === `?send=${MONTH}` ? { ...reply, body: { ...reply.body, next: l.sorted[2] } } : reply;
+  } };
+  const { page, waiting } = await operatorScreen(paged);
+  assert.deepEqual(waiting(), l.sorted);
+  l.f.goto(PORT_DAY + 48 * HOUR); // ここで寄港日が終わった。
+  const more = () => page.find('button').filter((node) => node.props.children === '送る人の続きを読む');
+  more()[0].props.onClick();
+  await page.flush();
+  assert.deepEqual(waiting(), []);
+  assert.equal(more().length, 0);
+  assert.match(page.text(), /寄港日に出す　送る人の表は、寄港日に出します。/u);
 });
 
 // ---------------------------------------------------------------------------

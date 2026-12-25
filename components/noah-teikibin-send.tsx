@@ -119,7 +119,8 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post }
       {error && <p className={styles.warn}>{error}</p>}
       {!table.portDay.open && <p className={styles.warn}><strong>寄港日に出す</strong>　{table.portDay.message}</p>}
       {table.portDay.open && table.rows.length === 0 && <p className={styles.help}>送る人は、もういません。</p>}
-      {table.rows.length > 0 && (
+      {/* 頁を読む間に寄港日が終わった時は、前に読んだ行も出さない（最後に読んだ頁の答えに合わせる）。 */}
+      {table.portDay.open && table.rows.length > 0 && (
         <table className={styles.table}>
           <thead><tr><th>番号・送る額</th><th>印</th></tr></thead>
           <tbody>
@@ -144,7 +145,7 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post }
           </tbody>
         </table>
       )}
-      {table.next && <p><button type="button" disabled={busy || reading} onClick={() => void more()}>送る人の続きを読む</button></p>}
+      {table.portDay.open && table.next && <p><button type="button" disabled={busy || reading} onClick={() => void more()}>送る人の続きを読む</button></p>}
 
       <h3>戻ってきた振込</h3>
       {table.ready ? (
