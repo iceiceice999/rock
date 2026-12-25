@@ -138,22 +138,23 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       const d = readDb(); if (!d) return 0;
       return read(async () => Number((await d.prepare(`SELECT count(*) AS n FROM noah_standing_agents WHERE owner_id = ? AND NOT (state = 'paused' AND coalesce(reason, '') = 'stopped')`).bind(ownerId).first<Row>())?.n ?? 0), 0);
     },
-    /** on で作る。もう行があり、on でない時は、作り直す（印・回数は残す）。もう on の時は false。 */
-    async enableAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number }): Promise<boolean> {
+    /** on で作る。もう行があり、on でない時は、作り直す（印・回数は残す）。もう on の時は false。dropEarn は、「稼ぐ」の印の行を、別の依頼で始める時だけ（印を外す）。 */
+    async enableAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; dropEarn?: boolean }): Promise<boolean> {
       return write(async () => changed(await db().prepare(`INSERT INTO noah_standing_agents (owner_id, agent_id, state, reason, connection_id, profile_digest, agent_revision, time_zone, daily_runs, last_opened_at, approved_at, created_at, updated_at, revision)
         VALUES (?, ?, 'on', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
         ON CONFLICT(owner_id, agent_id) DO UPDATE SET state = 'on', reason = NULL, connection_id = excluded.connection_id, profile_digest = excluded.profile_digest,
           agent_revision = excluded.agent_revision, time_zone = excluded.time_zone, daily_runs = excluded.daily_runs, fail_streak = 0,
-          last_opened_at = excluded.last_opened_at, approved_at = excluded.approved_at, updated_at = excluded.updated_at, revision = noah_standing_agents.revision + 1
+          last_opened_at = excluded.last_opened_at, approved_at = excluded.approved_at, updated_at = excluded.updated_at, revision = noah_standing_agents.revision + 1${input.dropEarn ? ', purpose = NULL' : ''}
         WHERE noah_standing_agents.state <> 'on'`)
         .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now).run()));
     },
     /** 本人の操作（revision を比べる）。合わなければ false。 */
-    async updateAgent(ownerId: string, agentId: string, revision: number, patch: Partial<Pick<StandingAgentRow, 'state' | 'reason' | 'connectionId' | 'profileDigest' | 'agentRevision' | 'timeZone' | 'dailyRuns' | 'failStreak' | 'approvedAt'>>, now: number, opts: { notRunning?: boolean } = {}): Promise<boolean> {
+    async updateAgent(ownerId: string, agentId: string, revision: number, patch: Partial<Pick<StandingAgentRow, 'state' | 'reason' | 'connectionId' | 'profileDigest' | 'agentRevision' | 'timeZone' | 'dailyRuns' | 'failStreak' | 'approvedAt'>>, now: number, opts: { notRunning?: boolean; dropEarn?: boolean } = {}): Promise<boolean> {
       return write(async () => {
         const sets: string[] = [], args: unknown[] = [];
         const columns: [keyof typeof patch, string][] = [['state', 'state'], ['reason', 'reason'], ['connectionId', 'connection_id'], ['profileDigest', 'profile_digest'], ['agentRevision', 'agent_revision'], ['timeZone', 'time_zone'], ['dailyRuns', 'daily_runs'], ['failStreak', 'fail_streak'], ['approvedAt', 'approved_at']];
         for (const [key, column] of columns) if (patch[key] !== undefined) { sets.push(`${column} = ?`); args.push(patch[key]); }
+        if (opts.dropEarn) sets.push('purpose = NULL'); // 「稼ぐ」の印の行の、依頼の文が変わった時だけ
         sets.push('updated_at = ?', 'revision = revision + 1'); args.push(now);
         return changed(await db().prepare(`UPDATE noah_standing_agents SET ${sets.join(', ')} WHERE owner_id = ? AND agent_id = ? AND revision = ?${opts.notRunning ? ' AND running_run_id IS NULL' : ''}`)
           .bind(...args, ownerId, agentId, revision).run());
@@ -315,6 +316,11 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
     async ownerSchedule(ownerId: string, agentId: string): Promise<StandingTimerRow | null> {
       const d = readDb(); if (!d) return null;
       return read(async () => { const row = await d.prepare(`SELECT ${TIMER_COLUMNS} FROM noah_standing_timers WHERE owner_id = ? AND agent_id = ? AND kind = 'schedule' AND set_by = 'owner' AND state <> 'done' ORDER BY created_at DESC LIMIT 1`).bind(ownerId, agentId).first<Row>(); return row ? timerOf(row) : null; }, null);
+    },
+    /** 本人が決めた予定の、いちばん新しい物（終わった物も。やめた Agent の、前の依頼を読む時）。 */
+    async lastOwnerSchedule(ownerId: string, agentId: string): Promise<StandingTimerRow | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => { const row = await d.prepare(`SELECT ${TIMER_COLUMNS} FROM noah_standing_timers WHERE owner_id = ? AND agent_id = ? AND kind = 'schedule' AND set_by = 'owner' ORDER BY state = 'done', created_at DESC, updated_at DESC LIMIT 1`).bind(ownerId, agentId).first<Row>(); return row ? timerOf(row) : null; }, null);
     },
     /** 本人が決めた予定を置く（今のは done にしてから新しく作る）。 */
     async replaceOwnerSchedule(input: { id: string; ownerId: string; agentId: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string; now: number }): Promise<void> {
@@ -485,7 +491,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       });
     },
     // ---------------- 「稼ぐ」の印（W-eve-earn-phrase-3。drizzle/0107_noah_standing_purpose.sql） ----------------
-    // 印の列 purpose を読み書きするのは、この 4 つだけ。上の関数は、この列を読まない（列がまだ無い本番でも、今までと同じに動く）。
+    // 印の列 purpose を読み書きするのは、この 4 つと、dropEarn（印の行だと分かった後だけ渡す）。上の関数は、この列を読まない（列がまだ無い本番でも、今までと同じに動く）。
     /** 印の列があるか。表か列がまだ無い時は false。 */
     async purposeReady(): Promise<boolean> {
       const d = readDb(); if (!d) return false;
@@ -507,18 +513,34 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
     /**
      * 「稼ぐ」の印を付けて on にする（1 つの文）。
      * enabled: 作った。または、reopen の時に、止まっていた同じ Agent を on に戻した（回数は残す）。on: もう「稼ぐ」の印で on だった。
+     * goal は、置く目的（予定の行）。印と同じまとまり（batch）で置くので、目的の無いまま on の行は、ほかの送信から見えない。予定がもうあれば置かない。
+     * replace の時は、止まっている行の、今ある予定と待ちの予定の合図を、先に片付ける（本人の別の依頼・読めない目的を、稼ぐ目的に替える）。
      * paused: 止まっている（reopen が偽の時は、開けない）。other: 本人が、自分の依頼で動かしている。この 3 つの時は、行を何も変えない。
      * taken: その本人に、ほかの「稼ぐ」の Agent がもうある（一意の索引に当たった）。誤りにしない。呼ぶ側は earnAgent で、今ある物を使う。
      */
-    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; reopen?: boolean }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'taken'> {
+    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; reopen?: boolean; goal?: { id: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string } | null }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'taken'> {
       try {
-        if (changed(await db().prepare(`INSERT INTO noah_standing_agents (owner_id, agent_id, state, reason, connection_id, profile_digest, agent_revision, time_zone, daily_runs, last_opened_at, approved_at, created_at, updated_at, revision, purpose)
+        const d = db(), key = [input.ownerId, input.agentId], goal = input.goal, statements: D1PreparedStatement[] = [];
+        if (goal && input.reopen) {
+          const halted = `EXISTS (SELECT 1 FROM noah_standing_agents a WHERE a.owner_id = ? AND a.agent_id = ? AND a.state <> 'on')`;
+          statements.push(d.prepare(`UPDATE noah_standing_timers SET state = 'done', updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND agent_id = ? AND state <> 'done' AND ${halted}`).bind(input.now, ...key, ...key));
+          statements.push(d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'replaced', payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND source IN ('schedule', 'follow_up') AND ${halted}`).bind(input.now, ...key, ...key));
+        }
+        const mark = statements.push(d.prepare(`INSERT INTO noah_standing_agents (owner_id, agent_id, state, reason, connection_id, profile_digest, agent_revision, time_zone, daily_runs, last_opened_at, approved_at, created_at, updated_at, revision, purpose)
           VALUES (?, ?, 'on', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'earn')
           ON CONFLICT(owner_id, agent_id) DO UPDATE SET purpose = 'earn', state = 'on', reason = NULL, connection_id = excluded.connection_id, profile_digest = excluded.profile_digest,
             agent_revision = excluded.agent_revision, time_zone = excluded.time_zone, daily_runs = excluded.daily_runs, fail_streak = 0,
             last_opened_at = excluded.last_opened_at, approved_at = excluded.approved_at, updated_at = excluded.updated_at, revision = noah_standing_agents.revision + 1
           WHERE noah_standing_agents.state <> 'on' AND ? = 1`)
-          .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now, input.reopen ? 1 : 0).run())) return 'enabled';
+          .bind(input.ownerId, input.agentId, input.connectionId, input.profileDigest, input.agentRevision, input.timeZone, input.dailyRuns, input.now, input.now, input.now, input.now, input.reopen ? 1 : 0)) - 1;
+        if (goal) {
+          statements.push(d.prepare(`INSERT INTO noah_standing_timers (id, owner_id, agent_id, kind, set_by, due_at, every_ms, until_at, note, request_cipher, state, created_at, updated_at)
+            SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, '', ?, 'active', ?, ?
+            WHERE EXISTS (SELECT 1 FROM noah_standing_agents a WHERE a.owner_id = ? AND a.agent_id = ? AND a.state = 'on' AND a.purpose = 'earn')
+              AND NOT EXISTS (SELECT 1 FROM noah_standing_timers o WHERE o.owner_id = ? AND o.agent_id = ? AND o.kind = 'schedule' AND o.set_by = 'owner' AND o.state <> 'done')`)
+            .bind(goal.id, ...key, goal.dueAt, goal.everyMs, goal.untilAt, goal.requestCipher, input.now, input.now, ...key, ...key));
+        }
+        if (changed((await d.batch(statements))[mark])) return 'enabled';
         const row = await api.earnAgent(input.ownerId, input.agentId);
         if (row && row.agentId !== input.agentId) return 'taken';
         return row?.state !== 'on' ? 'paused' : row.own ? 'other' : 'on';

@@ -135,15 +135,20 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     }
     return { id: schedule.id, target, since: schedule.createdAt };
   }
-  /** 目的を、続けて任せる予定の依頼として置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。 */
-  async function place(owner: string, agentId: string, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
+  /** 目的を、続けて任せる予定の形にする（依頼は暗号の中だけ）。 */
+  async function goalOf(owner: string, agentId: string, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
     const now = deps.now(), id = deps.uuid();
     const goal = goalStanding(eveEarnGoal(option, eveEarnStop(option.id, accounts), now), timeZone);
-    await store.replaceOwnerSchedule({
-      id, ownerId: owner, agentId, dueAt: goal.firstAt, everyMs: goal.everyMs, untilAt: goal.untilAt, now,
+    return {
+      id, dueAt: goal.firstAt, everyMs: goal.everyMs, untilAt: goal.untilAt,
       requestCipher: await deps.cipher.seal(owner, standingTimerAad(agentId, id), { text: goal.request, trigger: goal.trigger, earn: option.id }),
-    });
-    return id;
+    };
+  }
+  /** 目的を置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。 */
+  async function place(owner: string, agentId: string, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
+    const goal = await goalOf(owner, agentId, option, accounts, timeZone);
+    await store.replaceOwnerSchedule({ ...goal, ownerId: owner, agentId, now: deps.now() });
+    return goal.id;
   }
   /** 自分用 Agent・クラウドの接続・任せ方を確かめる。足りない物は、ここで用意する。どれも、2 回しても同じ。 */
   async function prepare(owner: string, agentId: string): Promise<{ kind: 'ready'; connectionId: string; digest: string; revision: number } | { kind: 'connecting' | 'confirm' | 'denied' | 'full' }> {
@@ -191,28 +196,30 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     for (let turn = 0; turn < 2; turn += 1) {
       const row = await store.earnAgent(owner, fixed);
       if (row?.own && row.state === 'on') return 'other';
+      if (row && row.state !== 'on' && !reopen) return 'paused';
+      const option = input.plan.options[0], zone = row?.timeZone ?? timeZone;
+      // 目的を、もう持っているか（本人が替えた物は、そのまま使う）。無い・読めない時は、1 つ目を置く。
+      const aimed = row && !row.own ? Boolean((await current(owner, row.agentId))?.target) : false;
+      if (!aimed && !option) return 'none';
       if (row?.state === 'on') {
+        if (!aimed) await place(owner, row.agentId, option, input.facts.accounts, zone);
         // もう on なのに「また始める」が来た: 返事が届かずに送り直した時（同じ版なので 1 回分）か、ほかの画面で開けた後。
         const key = reopen ? `earn-resume:${String(input.revision ?? row.revision)}` : `earn:${input.sendId}`;
         return told(await wake(owner, row.agentId, key, EVE_EARN_WORDS), reopen ? 'resumed' : 'woken');
       }
-      if (row && !reopen) return 'paused';
       const agentId = row?.agentId ?? fixed;
-      const option = input.plan.options[0];
-      const scheduled = row && !row.own ? await store.ownerSchedule(owner, agentId) : null;
-      if (!scheduled && !option) return 'none';
       if (!(row && !stopped(row)) && await store.countEntrusted(owner) >= L.agentsPerOwner) return 'full';
       const ready = await prepare(owner, agentId);
       if (ready.kind !== 'ready') return ready.kind;
       const enabled = await store.enableEarnAgent({
         ownerId: owner, agentId, connectionId: ready.connectionId, profileDigest: ready.digest, agentRevision: ready.revision,
-        timeZone: row?.timeZone ?? timeZone, dailyRuns: row?.dailyRuns ?? L.dailyRunsMax, now: deps.now(), reopen,
+        timeZone: zone, dailyRuns: row?.dailyRuns ?? L.dailyRunsMax, now: deps.now(), reopen,
+        // 印と目的を、1 つのまとまりで置く。片方だけが入って、目的の無いまま動く事が無い。
+        goal: aimed ? null : await goalOf(owner, agentId, option, input.facts.accounts, zone),
       });
       if (enabled === 'taken') continue;
       // 確かめている間に、本人が止めた・自分の依頼で始めた。何も変えない。
       if (enabled === 'paused' || enabled === 'other') return enabled;
-      // 目的が無い時だけ置く（初めての時と、やめた後）。もう置いてあれば、本人が替えた物を、そのまま使う。
-      if (option && (row?.own || !await store.ownerSchedule(owner, agentId))) await place(owner, agentId, option, input.facts.accounts, row?.timeZone ?? timeZone);
       // 「また始める」の番号は、開ける前の行の版。送った番号（その日で 1 つ）を使うと、朝の「稼ぎたい」と重なって、実行が始まらない。
       const key = row ? `earn-resume:${String(row.revision)}` : `earn:${input.sendId}`;
       return told(await wake(owner, agentId, key, EVE_EARN_WORDS), row ? 'resumed' : 'started');

@@ -151,3 +151,63 @@ await test('同じ日に頁を開き直して送っても、新しい実行は�
   assert.equal(await w.send('day:2026-12-14'), 'woken');
   assert.equal(f.rt.starts.length, 2);
 });
+
+await test('印と目的は、1 つのまとまりで置く。置けなかった時は、印の行も残らない。もう一度送れば始まる', async (t) => {
+  const w = world(t), { f } = w, batch = f.db.batch.bind(f.db);
+  f.db.batch = async () => { f.db.batch = batch; throw Error('D1 timeout'); };
+  await assert.rejects(() => w.send());
+  assert.equal(f.count('noah_standing_agents'), 0);
+  assert.equal(await w.send(), 'started');
+  assert.deepEqual([(await w.view()).target, f.rt.starts.length], [FIRST.id, 1]);
+  assert.ok(f.context(0).request.includes(`「${FIRST.what} × ${FIRST.where}」`));
+  // 目的が無くなっていた時（期限で終わった・読めない）は、次の「稼ぎたい」で、1 つ目を置き直す。
+  await w.settle();
+  for (const lose of ["UPDATE noah_standing_timers SET state = 'done'", "UPDATE noah_standing_timers SET request_cipher = 'broken'"]) {
+    f.sql.exec(lose); f.advance(MIN);
+    assert.equal((await w.view()).target, null);
+    const before = f.rt.starts.length;
+    assert.equal(await w.send(`say:${lose.length}`), 'woken');
+    assert.deepEqual([(await w.view()).target, f.rt.starts.length], [FIRST.id, before + 1]);
+    assert.ok(f.context().request.includes(`「${FIRST.what} × ${FIRST.where}」`));
+    await w.settle();
+  }
+  assert.equal(f.count('noah_standing_timers', "state = 'active' AND kind = 'schedule'"), 1);
+});
+
+await test('一覧で回数や時刻を変えても、目的・止まる所・1 日の上限は残る。依頼の文を変えた時だけ、目的から外れる', async (t) => {
+  const w = world(t), { f } = w, agentId = await eveEarnAgentId(OWNER);
+  await w.send(); await w.settle(); f.advance(MIN); await w.swap(SECOND.id); await w.settle();
+  const before = await w.view();
+  assert.deepEqual([before.target, before.begun, before.stops.length > 0], [SECOND.id, true, true]);
+  const listed = async (body) => (await w.post(body)).body.agents.find((agent) => agent.agentId === agentId);
+  const { schedule: { request }, earnRequest } = await listed({ action: 'read', agentId });
+  assert.equal(earnRequest, request);
+  f.advance(MIN);
+  const update = async (patch) => w.post({ action: 'update', agentId, revision: (await w.row()).revision, ...w.schedule({ request, dailyRuns: 3, ...patch }) });
+  const kept = await update({});
+  assert.deepEqual([kept.status, kept.body.result], [200, undefined]);
+  const after = await w.view();
+  assert.deepEqual([after.target, after.stops, (await w.row()).purpose, (await w.row()).daily_runs], [SECOND.id, before.stops, 'earn', 3]);
+  assert.equal(await w.send('say:2'), 'woken');
+  assert.equal((await w.view()).target, SECOND.id, 'もう一度「稼ぎたい」と送っても、替えた目的のまま');
+  await w.settle();
+  // やめて、同じ依頼で始め直した時も、目的は残る。
+  await w.halt(); await w.halt('stop');
+  assert.equal((await listed({ action: 'read', agentId })).earnRequest, request, 'やめた後も、前の依頼が分かる');
+  assert.equal((await w.post({ action: 'enable', agentId, connectionId: CONN, ...w.schedule({ request }) })).status, 201);
+  assert.deepEqual([(await w.view()).target, (await w.row()).purpose], [SECOND.id, 'earn']);
+  // 依頼の文を変えた。印も目的も外れ、「稼ぎたい」は、その依頼を起こさない・上書きしない。
+  const changed = await update({ request: DINNER });
+  assert.deepEqual([changed.status, changed.body.result], [200, { earnReleased: true }]);
+  assert.equal('earnRequest' in changed.body.agents[0], false);
+  assert.deepEqual([(await w.row()).purpose, (await w.view()).own], [null, true]);
+  assert.equal(await w.send('say:3'), 'other');
+});
+
+await test('やめた「稼ぐ」の Agent を、一覧から別の依頼で始めると、「稼ぐ」の印が外れる', async (t) => {
+  const w = world(t), agentId = await eveEarnAgentId(OWNER);
+  await w.send(); await w.settle(); await w.halt(); await w.halt('stop');
+  const done = await w.post({ action: 'enable', agentId, connectionId: CONN, ...w.schedule() });
+  assert.deepEqual([done.status, done.body.result, (await w.row()).purpose, (await w.row()).daily_runs], [201, { earnReleased: true }, null, 2]);
+  assert.equal(await w.send('say:2'), 'other');
+});
