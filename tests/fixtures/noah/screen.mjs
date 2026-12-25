@@ -159,7 +159,8 @@ export function screen(options = {}) {
     console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
     performance: { now: () => clock - startTime },
-    crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`, getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
+    // 番号は、既定では画面ごとに同じ並び。2 つの画面を比べる試験は、options.randomUUID に、毎回違う番号を渡す。
+    crypto: { randomUUID: options.randomUUID ?? (() => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`), getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
     fetch: async (url, init = {}) => {
       const request = { url: String(url), method: init.method ?? 'GET', headers: { ...init.headers }, body: init.body ? JSON.parse(init.body) : undefined };
       calls.push(request);
@@ -381,7 +382,13 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
-      if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
+      if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
+      // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
+      if (id === '@/lib/eve-trial-retry-run') return load('lib/eve-trial-retry-run.ts');
+      // 作っている番の控えの式（W-eve-search-to-build-9）。置き場は、台の localStorage（渡さない試験では、控え無しで動く）。
+      if (id === '@/lib/eve-make-run') return load('lib/eve-make-run.ts');
+      // 確かめた型の一覧と、言葉との合わせ方の式（W-eve-search-to-build-3）。通信は、台の fetch を通る。
+      if (id === '@/lib/noah-make-candidates') return load('lib/noah-make-candidates.ts');
       if (id === '@/lib/noah-link-via') return linkVia;
       if (id === '@/lib/noah-link-paste') return linkPaste;
       if (id === '@/lib/noah-x-likes') return xLikes;

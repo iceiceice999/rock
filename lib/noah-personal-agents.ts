@@ -5,6 +5,7 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
 import { createEveOneTapQuota, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_CROWDED, EVE_ONE_TAP_FULL, EVE_ONE_TAP_SAME } from './eve-one-tap-quota.ts';
+import { eveOneTapTrialRun } from './eve-one-tap.ts';
 import { jevTrialVerdict } from './jev-trial.ts';
 import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
@@ -220,7 +221,8 @@ export function createNoahPersonalAgentsApi(deps: {
       if (body.trialJobId && record.noahAutomation.value.trial === 'untested') {
         // 画面の「通った」を信じずに、本人の仕事の記録にある結果を、保存した合格条件で、もう一度 Jev が見る。
         const job = (await personalWorks(deps.db, owner, body.id)).find(item => item.id === body.trialJobId);
-        const text = job?.state === 'returned' ? (job.result as { text?: unknown } | undefined)?.text : undefined;
+        // 見るのは、設計案の入力例で試した回だけ。本人が別の文で動かした回の結果では、印を替えない。
+        const text = job?.state === 'returned' && eveOneTapTrialRun(record.noahAutomation.value, job.prompt) ? (job.result as { text?: unknown } | undefined)?.text : undefined;
         if (typeof text !== 'string' || jevTrialVerdict(plan.acceptance, text).verdict !== 'pass') throw new NoahAgentError('試した結果を確かめられませんでした。もう一度試してください。', 409);
         record = await store.save(owner, record, { ...record.noahAutomation.value, trial: 'passed' });
       }

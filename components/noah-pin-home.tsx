@@ -494,7 +494,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-view={view} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
     {purpose}
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
-    {!llmTab && searchQuery && current?.page?.near && <NoahSearchNear query={searchQuery} />}
+    {!llmTab && searchQuery && current?.page?.near && <NoahSearchNear query={searchQuery} ownerScope={pageScope ?? null} />}
     {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
     {!mobile && frontPage && <div id="noah-mobile-feed-controls" data-noah-feed-controls="" className={styles.feedControls} popover={controlsInPopover ? 'auto' : undefined}
       role={controlsInPopover ? 'region' : undefined} aria-label={controlsInPopover ? t('一覧の表示設定') : undefined}>
@@ -520,7 +520,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && !current && phone && mobileFeed && lead && <NoahAgentPinGrid mobileHome>{lead}</NoahAgentPinGrid>}
     {!mobile && !current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
     {!mobile && failed}
-    {!mobile && emptyPage && <NoahSearchEmpty query={searchQuery || genreLabel}
+    {!mobile && emptyPage && <NoahSearchEmpty ownerScope={pageScope ?? null} query={searchQuery || genreLabel}
       onClear={searchQuery ? onClearQuery : genreLabel ? () => chooseTopic('') : undefined} />}
     {mobile && <NoahDeck focusKey={`${source}|${topic}|${order}`} shortTop={!wishHome} onNearEnd={() => { if (!current?.error) void more(); }}
       top={wishHome

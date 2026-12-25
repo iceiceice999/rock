@@ -42,4 +42,42 @@ export const NOAH_EVE_ONE_TAP_MESSAGES = {
   'まだ使えません（試験に通っていません）': ['Not ready to use yet (it has not passed the test)', '还不能使用（未通过测试）', '아직 사용할 수 없습니다(시험을 통과하지 못함)', 'Aún no se puede usar (no ha superado la prueba)', 'غير جاهز للاستخدام بعد (لم يجتز الاختبار)'],
   '短い断りの文は、今は機械で見分けられないので、通りません。': ['Short refusals cannot be told apart automatically yet, so they do not pass.', '目前无法自动区分简短的拒绝文字，因此不会通过。', '짧은 거절 문구는 아직 자동으로 구분할 수 없어 통과하지 못합니다.', 'Aún no se pueden distinguir automáticamente las negativas breves, así que no se aprueban.', 'لا يمكن بعد التمييز آليًا بين عبارات الرفض القصيرة، لذا لا تجتاز الاختبار.'],
   '試しに使う': ['Try it out', '试用', '시험 삼아 사용', 'Usar a modo de prueba', 'استخدمه للتجربة'],
+  // 後からもう一度試す道（W-eve-search-to-build-12）。
+  '試しています。このまま待つだけです。': ['Testing now. Just wait here.', '正在测试，只需等待。', '시험하고 있습니다. 기다리기만 하면 됩니다.', 'Probando. Solo espera.', 'يجري الاختبار. انتظر فقط.'],
+  '試験に通りました。': ['It passed the test.', '已通过测试。', '시험을 통과했습니다.', 'Superó la prueba.', 'اجتاز الاختبار.'],
+  'まだ試しています。少し待ってから、もう一度押してください。': ['Still testing. Wait a moment and press again.', '仍在测试。请稍候再点击。', '아직 시험 중입니다. 잠시 후 다시 눌러 주세요.', 'Aún se está probando. Espera un momento y pulsa de nuevo.', 'ما زال الاختبار جاريًا. انتظر قليلًا ثم اضغط مجددًا.'],
+  'クラウドで試せませんでした。時間をおいて、もう一度試してください。': ['The cloud could not run the test. Please try again later.', '云端无法进行测试。请稍后再试。', '클라우드에서 시험하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'La nube no pudo hacer la prueba. Inténtalo más tarde.', 'تعذر إجراء الاختبار في السحابة. حاول لاحقًا.'],
+  'Eve で改良版を作ると、合格条件を直せます。': ['Building an improved version with Eve lets you fix the acceptance criteria.', '用 Eve 制作改进版，就可以修改合格条件。', 'Eve로 개선판을 만들면 합격 조건을 고칠 수 있습니다.', 'Al crear una versión mejorada con Eve puedes corregir los criterios.', 'بإنشاء نسخة محسّنة مع Eve يمكنك تعديل معايير القبول.'],
+  'この Agent は、試験の印を持っていません。': ['This agent has no test mark.', '此 Agent 没有测试标记。', '이 Agent에는 시험 표시가 없습니다.', 'Este agente no tiene marca de prueba.', 'هذا الوكيل لا يحمل علامة اختبار.'],
+  '試した記録が見つかりません。もう一度試してください。': ['The test record was not found. Please test again.', '找不到测试记录，请再测试一次。', '시험 기록을 찾을 수 없습니다. 다시 시험해 주세요.', 'No se encontró el registro de la prueba. Prueba de nuevo.', 'لم يُعثر على سجل الاختبار. اختبر مرة أخرى.'],
+  'ほかの画面と重なりました。もう一度押してください。': ['It overlapped with another screen. Please press again.', '与其他页面的操作重叠了，请再点击一次。', '다른 화면과 겹쳤습니다. 다시 눌러 주세요.', 'Coincidió con otra pantalla. Pulsa de nuevo.', 'تداخل مع شاشة أخرى. اضغط مجددًا.'],
+  '試す Agent を確認してください。': ['Check which agent to test.', '请确认要测试的 Agent。', '시험할 Agent를 확인해 주세요.', 'Comprueba qué agente quieres probar.', 'تحقق من الوكيل المراد اختباره.'],
+  // 待つ時間の上限と、離れた時の動き（W-eve-search-to-build-9）。
+  'まだ作っています。閉じると、ここで止まります。次に開くと、続きから進められます。': ['Still building. If you close this, it stops here. You can continue next time you open it.', '仍在创建。关闭页面会在此处停止，下次打开时可以继续。', '아직 만들고 있습니다. 닫으면 여기에서 멈춥니다. 다음에 열면 이어서 진행할 수 있습니다.', 'Aún se está creando. Si cierras, se detiene aquí. Podrás continuar la próxima vez que abras.', 'ما زال الإنشاء جاريًا. إذا أغلقت الصفحة فسيتوقف هنا، ويمكنك المتابعة عند فتحها مرة أخرى.'],
+  '閉じても大丈夫です。試し終わったら知らせます。': ['You can close this. You will be notified when the test finishes.', '可以关闭页面。测试结束后会通知您。', '닫아도 괜찮습니다. 시험이 끝나면 알려 드립니다.', 'Puedes cerrar. Te avisaremos cuando termine la prueba.', 'يمكنك الإغلاق. سنخبرك عند انتهاء الاختبار.'],
+  '閉じても大丈夫です。次にここを開くと、結果が出ます。': ['You can close this. The result will appear next time you open this page.', '可以关闭页面。下次打开这里时会显示结果。', '닫아도 괜찮습니다. 다음에 여기를 열면 결과가 나옵니다.', 'Puedes cerrar. El resultado aparecerá la próxima vez que abras esta página.', 'يمكنك الإغلاق. ستظهر النتيجة عند فتح هذه الصفحة مرة أخرى.'],
+  'できませんでした。24 時間たっても作り終わらなかったので、止めました。': ['It could not be built. It was stopped because it did not finish within 24 hours.', '未能完成。24 小时仍未创建完毕，已停止。', '만들지 못했습니다. 24시간이 지나도 끝나지 않아 멈췄습니다.', 'No se pudo crear. Se detuvo porque no terminó en 24 horas.', 'تعذر الإنشاء. أُوقف لأنه لم يكتمل خلال 24 ساعة.'],
+  '作る途中で、画面が閉じました。続きから進められます。': ['The screen was closed while building. You can continue from where it stopped.', '创建途中页面被关闭。可以从中断处继续。', '만드는 도중 화면이 닫혔습니다. 이어서 진행할 수 있습니다.', 'La pantalla se cerró durante la creación. Puedes continuar desde donde se detuvo.', 'أُغلقت الشاشة أثناء الإنشاء. يمكنك المتابعة من حيث توقف.'],
+  // 前の条件と合わせた合格条件が、長すぎる時。
+  '前の合格条件と新しい合格条件を合わせると長すぎて、保存できません。': ['The earlier and new acceptance criteria are too long together to save.', '之前与新的合格条件合并后过长，无法保存。', '이전 합격 조건과 새 합격 조건을 합치면 너무 길어 저장할 수 없습니다.', 'Los criterios anteriores y los nuevos juntos son demasiado largos para guardarse.', 'معايير القبول السابقة والجديدة معًا أطول من أن تُحفظ.'],
+  '上の条件を全部残し、足す条件を減らして、合格条件を 300 文字以内で書いてください。': ['Keep all of the criteria above, add fewer new ones, and write the acceptance criteria within 300 characters.', '请保留以上全部条件，减少新增条件，并在 300 个字符以内写出合格条件。', '위 조건을 모두 남기고 추가 조건을 줄여 합격 조건을 300자 이내로 써 주세요.', 'Conserva todos los criterios anteriores, añade menos y escribe los criterios en 300 caracteres como máximo.', 'أبقِ كل المعايير أعلاه، وقلّل المضاف منها، واكتب معايير القبول في حدود 300 حرف.'],
+  '「{word}」を含む': ['includes "{word}"', '包含“{word}”', '“{word}” 포함', 'incluye "{word}"', 'يتضمن "{word}"'],
+  '{count} 文字以内': ['at most {count} characters', '最多 {count} 个字符', '{count}자 이내', 'como máximo {count} caracteres', '{count} حرفًا على الأكثر'],
+  '{count} 文字以上': ['at least {count} characters', '至少 {count} 个字符', '{count}자 이상', 'al menos {count} caracteres', '{count} حرفًا على الأقل'],
+  '{count} 行以内': ['at most {count} lines', '最多 {count} 行', '{count}줄 이내', 'como máximo {count} líneas', '{count} أسطر على الأكثر'],
+  '{count} 行以上': ['at least {count} lines', '至少 {count} 行', '{count}줄 이상', 'al menos {count} líneas', '{count} أسطر على الأقل'],
+  // 同じ会話を 2 つの画面で開いた時（W-eve-search-to-build-9）。
+  'ほかの画面で作っています。この画面では、押す物はありません。': ['It is being built on another screen. There is nothing to press here.', '正在另一个页面中创建。此页面无需操作。', '다른 화면에서 만들고 있습니다. 이 화면에서는 누를 것이 없습니다.', 'Se está creando en otra pantalla. Aquí no hay nada que pulsar.', 'يجري الإنشاء على شاشة أخرى. لا يوجد ما تضغط عليه هنا.'],
+  'ほかの画面で、この番は終わりました。自分用 Agent の一覧で確かめられます。': ['This finished on another screen. You can check it in your personal agent list.', '已在另一个页面中结束。可以在个人 Agent 列表中查看。', '다른 화면에서 끝났습니다. 개인용 Agent 목록에서 확인할 수 있습니다.', 'Terminó en otra pantalla. Puedes comprobarlo en tu lista de agentes personales.', 'انتهى هذا على شاشة أخرى. يمكنك التحقق منه في قائمة وكلائك الشخصيين.'],
+  '会話をこの端末に保存できなかったので、ここで止めました。画面を読み直してください。': ['The conversation could not be saved on this device, so it stopped here. Reload the page.', '无法在此设备上保存对话，因此已停止。请重新加载页面。', '대화를 이 기기에 저장하지 못해 멈췄습니다. 화면을 다시 불러와 주세요.', 'No se pudo guardar la conversación en este dispositivo, así que se detuvo. Recarga la página.', 'تعذر حفظ المحادثة على هذا الجهاز، لذا توقف هنا. أعد تحميل الصفحة.'],
+  // 進み方の印の名前（W-eve-search-to-build-10）。「聞く」「部品」の訳は、今ある物（lib/noah-i18n-bunshin.ts・lib/noah-i18n-lineage.ts）を使う。
+  '確かめ方': ['How to check', '确认方法', '확인 방법', 'Cómo comprobar', 'طريقة التحقق'],
+  '作って試す': ['Build and test', '创建并测试', '만들고 시험', 'Crear y probar', 'الإنشاء والاختبار'],
+  // 確かめた型の候補（W-eve-search-to-build-3）。「すぐ使える」「使う」の訳は、今ある物を使う。
+  'つなげば使える': ['Usable once connected', '连接后即可使用', '연결하면 사용 가능', 'Listo al conectar', 'يصبح جاهزًا بعد الربط'],
+  '合わない時は、この Agent を作る': ['Not a match? Build this agent', '不合适时，创建这个 Agent', '맞지 않으면 이 Agent 만들기', 'Si no encaja, crear este agente', 'إن لم يكن مناسبًا، أنشئ هذا الوكيل'],
+  'つなぐ物': ['To connect', '需要连接', '연결할 것', 'Para conectar', 'ما يجب ربطه'],
+  'つないで作る': ['Connect and build', '连接并创建', '연결해서 만들기', 'Conectar y crear', 'اربط وأنشئ'],
+  '確認済みの型を、いま使える部品で動かせます。': ['A verified design can run now with the parts available.', '已确认的型可以用现有部件立即运行。', '확인된 형을 지금 쓸 수 있는 부품으로 실행할 수 있습니다.', 'Un diseño verificado puede funcionar ya con las piezas disponibles.', 'يمكن تشغيل تصميم موثَّق الآن بالأجزاء المتاحة.'],
+  '確認済みの型を使うには、連携が必要です。': ['A verified design needs a connection before use.', '使用已确认的型需要先连接。', '확인된 형을 쓰려면 연결이 필요합니다.', 'Un diseño verificado necesita una conexión antes de usarse.', 'يحتاج التصميم الموثَّق إلى ربط قبل الاستخدام.'],
 } as const;
