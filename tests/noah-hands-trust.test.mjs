@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { handsFixture, reply, handLine, proposal, OWNER, AGENT, HOUR } from './fixtures/noah/hands.mjs';
 import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
-import { NOAH_HAND_LEDGER, NOAH_HAND_TRUST, handTrustCategories } from '../lib/noah-hands.ts';
+import { NOAH_HAND_LEDGER, NOAH_HAND_TRUST, NOAH_OUTBOUND_TRUST, handTrustCategories, noahVenue } from '../lib/noah-hands.ts';
+import { createRegistrationExecutor, registrationDestinationLevel } from '../lib/noah-hands-executors.ts';
+import { noahHandRule } from '../lib/noah-hands-rule.ts';
 import { createHandTrust, handApprovedEvent } from '../lib/noah-hands-trust.ts';
 import { closedNoahTrust, createNoahTrustService } from '../lib/noah-trust-api.ts';
 import { createNoahTrustStore } from '../lib/noah-trust-store.ts';
@@ -18,9 +20,9 @@ const send = (id, extra) => reply(handLine('earn.proposal.send', proposal(id, ex
 const signup = (destination, level) => reply(handLine('registration.start', { destination, level }));
 
 /** 手の土台 + 本物の任せ方。levels は本人が選んだ段。between は、任せ方が答えた後・手の記録を取る前に挟む事。 */
-async function world(t, levels = {}, { between, agree, wake } = {}) {
+async function world(t, levels = {}, { between, agree, wake, fixture } = {}) {
   const box = /** @type {{ trust?: any }} */ ({});
-  const f = handsFixture(t, { trust: async (input) => { const answer = await box.trust(input); await between?.(f, answer); return answer; } });
+  const f = handsFixture(t, { ...fixture, trust: async (input) => { const answer = await box.trust(input); await between?.(f, answer); return answer; } });
   for (const name of ['0090_noah_trust.sql', '0103_noah_trust_notify.sql']) f.sql.exec(readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8'));
   const pushes = [];
   const service = createNoahTrustService({
@@ -286,4 +288,59 @@ void test('終わった行（使った・知らせた）と送り先の名前が
   await w.answer(w.waiting()[0]);
   assert.deepEqual(await pass('b.jp', 'r:4'), { decision: 'run' });
   assert.deepEqual(await pass('c.jp', 'r:5'), { decision: 'wait' });
+});
+
+void test('外へ出す道の一覧: 台帳の手は全部、手の表と同じ種類で載っている。対象外の道には理由がある', () => {
+  for (const hand of Object.keys(NOAH_HAND_LEDGER)) assert.deepEqual(NOAH_OUTBOUND_TRUST[hand], NOAH_HAND_TRUST[hand], hand);
+  assert.deepEqual(['sns.post', 'sns.reply', 'sns.dm'].map((path) => NOAH_OUTBOUND_TRUST[path]), [['publish'], ['send'], ['send']]);
+  for (const [path, entry] of Object.entries(NOAH_OUTBOUND_TRUST)) {
+    if (Array.isArray(entry)) assert.ok(entry.length > 0 && entry.every((c) => NOAH_TRUST_CATEGORY_CODES.includes(c)), path);
+    else assert.ok(entry.excluded.length >= 20, `${path}: 対象外の理由が無い`);
+  }
+});
+
+const QUIET = { signup: 'trust', personal: 'trust', payout_account: 'trust', identity: 'trust' };
+void test('全部「任せる」でも、書類が要る登録と、顔の撮影・本人確認がある登録は本人に渡る（実行 0・任せ方の行 0）', async (t) => {
+  const level = { agentboard: 'contact', 'crowdworks-jobs': 'contact', 'coconala-requests': 'none' };
+  assert.deepEqual(noahVenue('agentboard').personOnly, []);
+  assert.ok(noahVenue('coconala-requests').personOnly.includes('face'));
+  for (const [destination, needs, runs] of [['agentboard', 'contact', 1], ['agentboard', 'document', 0], ['coconala-requests', 'contact', 0]]) {
+    const known = { ...level, [destination]: needs };
+    const w = await world(t, QUIET, {
+      agree: { level: 'document', destinations: [destination] },
+      fixture: { destination: (_hand, id) => (id in known ? { level: known[id] } : null), rule: (hand, id) => noahHandRule(hand, id, '2026-12-25', known[id]) },
+    });
+    await w.f.round(signup(destination, needs));
+    assert.equal(w.f.calls.length, runs, `${destination} ${needs}`);
+    if (runs) continue;
+    assert.deepEqual(w.reasons(), [['skipped', 'person_only']]);
+    assert.equal(w.requests().length, 0);
+  }
+});
+
+void test('全部「任せる」でも、本人が書く欄（パスワード）がある登録は頼まない。登録先が本人の確かめを求めたら、本人に渡す', async (t) => {
+  const provider = (fields) => ({ id: 'agentboard', name: '登録先', agentIds: ['a'], revision: '1', termsVersion: '1', fields });
+  const email = { key: 'email', label: 'メール', type: 'email', required: true, profileField: 'email' };
+  const login = provider([email, { key: 'pw', label: 'パスワード', type: 'password', required: true }]), open = provider([email]);
+  assert.equal(registrationDestinationLevel(login), null);
+  const started = [];
+  for (const [p, sent] of [[login, 0], [open, 1]]) {
+    const run = createRegistrationExecutor({ providers: [p], profile: async () => ({ revision: 1, documentIds: [] }), start: async (_owner, body) => { started.push(body); return { status: 200, body: { job: { state: 'needs_user' } } }; } });
+    const w = await world(t, QUIET, { agree: { destinations: ['agentboard'] }, fixture: { destination: () => ({ level: 'contact' }), executors: { 'registration.start': run } } });
+    started.length = 0;
+    await w.f.round(signup('agentboard', 'contact'));
+    assert.equal(started.length, sent);
+    // 値もパスワードも渡さない。本人の確かめが要る事は、次に起きた Agent と手の記録に残る。
+    if (sent) { assert.deepEqual(started[0].values, {}); await w.f.round(reply()); assert.ok(w.f.context().wokenBy.some((e) => e.text?.includes('本人の確かめが要ります'))); }
+  }
+});
+
+void test('身分証の段は、預けた書類の項目を出す登録だけに効く。Agent が高い段を名乗っても、出さない身分証の行は書かない', async (t) => {
+  const w = await world(t, { signup: 'trust', personal: 'trust', payout_account: 'ask', identity: 'ask' }, { agree: { level: 'document' } });
+  await w.f.round(signup('test-site', 'document'));
+  assert.equal(w.f.calls.length, 1);
+  assert.equal(w.requests().length, 0);
+  await w.f.round(signup('kyc-site', 'contact'));
+  assert.equal(w.f.calls.length, 1);
+  assert.deepEqual(w.requests().map((r) => [r.category, r.state, r.items_json ?? r.items]), [['payout_account', 'waiting', '["identityDocument"]'], ['identity', 'waiting', '["identityDocument"]']]);
 });

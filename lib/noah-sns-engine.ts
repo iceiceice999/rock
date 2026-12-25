@@ -15,6 +15,7 @@ import { noahSnsTokyoDay, type NoahSnsStore } from './noah-sns-store.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import { noahSnsProviderText, noahXRuleProblem } from './noah-sns-x-policy.ts';
 import { xRequestsStop } from './noah-sns-x.ts';
+import { noahSnsOutboundPath, noahSnsSendDeps, type SnsTrust } from './noah-sns-trust.ts';
 
 export type NoahSnsGenerate = (prompt: { system: string; user: string }) => Promise<string>;
 export type NoahSnsInbox = { receive(input: { ownerId: string; source: string; title: string; note: string; links: string[] }): Promise<{ ref: string }> };
@@ -30,6 +31,8 @@ export type NoahSnsEngineDeps = {
   inbox?: NoahSnsInbox;
   notify?: NoahSnsNotify;
   budget?: { check(input: { ownerId: string; provider: NoahSnsProvider; action: NoahSnsSendAction }): Promise<NoahSnsBudgetDecision> };
+  /** 本人の任せ方（lib/noah-sns-trust.ts）。NOAH_TRUST が閉じている間は渡さない（渡さない時の動きは、今のまま）。 */
+  trust?: SnsTrust;
   xOptOut?: (input: { ownerId: string; accountId: string; actorId: string; suppress: boolean }) => Promise<boolean>;
   waitUntil?: (work: Promise<unknown>) => void;
   uuid?: () => string;
@@ -169,6 +172,18 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       if (noahXRuleProblem(rule.spec, deps.config)) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'x-policy' });
     }
     if (whichs.some((which) => !adapter.canSend(which, event!, now).ok)) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'window' });
+    // 本人の任せ方。送る所の印を書く前に読む（印を書くと、出来事の中身が消えて、許可の後にもう一度見られない）。
+    if (deps.trust) {
+      // もう上限に当たっている返事は、本人に聞かない（下で、印を書いた後にもう一度数える）。
+      const counted = { ruleId: rule.id, id: record.id, mark: Number.MAX_SAFE_INTEGER };
+      const actor = await deps.store.earlierSends({ ...counted, since: now - rule.spec.limits.perActorHours * 3_600_000, actorId: event.actorId });
+      const early = noahSnsWithinLimits({ sentToday: await deps.store.earlierSends({ ...counted, since: noahSnsTokyoDay(now).start }), lastSentToActorAt: actor > 0 ? now : null, spec: rule.spec, now });
+      if (!early.ok) return finish({ status: 'skipped', ruleId: rule.id, skipReason: early.reason });
+      const answer = await deps.trust({ ownerId: rule.ownerId, eventId: record.id, ruleSha256: rule.snapshotSha256, actions: whichs, label: adapter.label });
+      if (answer === 'stop') return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'trust' });
+      // 待つ時は、出来事を「処理を待っている」のまま残す。取った印が 5 分で切れるので、後の合図（tick）が、期限（24 時間）までもう一度見る。
+      if (answer === 'wait') { log({ id: record.id, provider: record.provider, status: 'waiting', reason: 'trust' }); return 'waiting'; }
+    }
     // 送る所の印を先に書き、その後で「自分より先の印」を数える（ほぼ同時の 2 つの出来事が、両方とも上限を通らないように）。
     const marked = await deps.store.markSending(record.id, rule.id);
     if (!marked) return 'not-claimed';
@@ -208,7 +223,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
         await authorizeNoahSnsSend({ rule: currentRule, account: currentAccount, ownerScope, now: deps.now(), event, outgoing: { provider: rule.provider, accountId: rule.accountId, targetRef: event.targetRef, action: which, text }, adapter, budget: budgets[which] });
       } catch { failure = { status: 409, code: 'authorize' }; break; }
       let result: Awaited<ReturnType<NoahSnsAdapter['send']>>;
-      try { result = await adapter.send({ action: which, account: opened, event, text }, { fetch: deps.fetch }); } catch { result = { ok: false, status: 0, code: 'network' }; }
+      try { result = await adapter.send({ action: which, account: opened, event, text }, noahSnsSendDeps(deps.fetch, whichs.map(noahSnsOutboundPath))); } catch { result = { ok: false, status: 0, code: 'network' }; }
       if (!result.ok) {
         if (result.code === 'quota' && Object.keys(sent).length === 0) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'quota' });
         failure = { status: result.status, code: result.code || `http-${result.status}` }; break;
@@ -270,7 +285,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     const now = deps.now();
     let processed = 0, polled = 0;
     for (const id of await deps.store.dueEvents(now - NOAH_SNS_LIMITS.processDelayMs, NOAH_SNS_LIMITS.tickBatch)) {
-      try { if (await process(id) !== 'not-claimed') processed += 1; } catch { /* 次の合図で取り直す。 */ }
+      try { if (!['not-claimed', 'waiting'].includes(await process(id))) processed += 1; } catch { /* 次の合図で取り直す。 */ }
     }
     for (const adapter of Object.values(deps.adapters)) {
       if (!adapter || (deps.config && !adapter.ready(deps.config).ok)) continue;

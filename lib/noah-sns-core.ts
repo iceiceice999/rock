@@ -9,6 +9,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { canonicalJson, looksLikeNoahSecret, sha256Hex } from './noah-connect-requirements.ts';
 import { threadsTextLength, xPostLength } from './noah-sns-text-weight.ts';
 import { noahSnsProviderText } from './noah-sns-x-policy.ts';
+import type { NoahSnsOutboundPath } from './noah-hands.ts';
 
 // ---------------------------------------------------------------------------
 // 形
@@ -127,6 +128,8 @@ export type NoahSnsCapabilities = {
   pollEveryMs: number | null;
 };
 export type NoahSnsFetch = (input: string, init?: RequestInit) => Promise<Response>;
+/** send に渡す通信。外へ書く時は、lib/noah-sns-trust.ts の noahSnsOutbound で、道の名前を言って使う。 */
+export type NoahSnsSendDeps = { fetch: NoahSnsFetch; outbound?: (path: NoahSnsOutboundPath) => NoahSnsFetch };
 export type NoahSnsReady = { ok: true } | { ok: false; reason: 'setup-required' | 'review-pending' };
 export type NoahSnsSendResult = { ok: true; externalId: string } | { ok: false; status: number; code: string };
 /** つなぎ役に渡すアカウント。トークンは本体が暗号を開いた物（つなぎ役の外へ出さない）。 */
@@ -151,7 +154,7 @@ export type NoahSnsAdapter = {
   parseWebhook(body: unknown, account?: NoahSnsAccountWithToken): NoahSnsEvent[];
   /** 時間の窓。 */
   canSend(action: NoahSnsSendAction, event: NoahSnsEvent, now: number): { ok: true } | { ok: false; reason: string };
-  send(input: { action: NoahSnsSendAction; account: NoahSnsAccountWithToken; event: NoahSnsEvent; text: string }, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsSendResult>;
+  send(input: { action: NoahSnsSendAction; account: NoahSnsAccountWithToken; event: NoahSnsEvent; text: string }, deps: NoahSnsSendDeps): Promise<NoahSnsSendResult>;
   poll?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }, since: number): Promise<NoahSnsEvent[]>;
   connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string | Promise<string>;
   finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch; state?: string }, redirectUri: string, context?: NoahSnsConnectContext): Promise<NoahSnsConnected>;

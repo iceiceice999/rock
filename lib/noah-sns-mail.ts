@@ -7,6 +7,7 @@
  */
 import { sha256Hex } from './noah-connect-requirements.ts';
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsConnectContext, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult } from './noah-sns-core.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 
 export const NOAH_MAIL_MAX_BYTES = 1_000_000;
 export const MAIL_REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -260,7 +261,7 @@ export const mailAdapter: NoahSnsAdapter = {
       `To: ${to}`, `Subject: ${subject}`, `In-Reply-To: ${messageId}`, `References: ${messageId}`,
       'Auto-Submitted: auto-replied', 'X-Noah-Auto: 1', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit', '', input.text,
     ].join('\r\n');
-    const response = await deps.fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    const response = await noahSnsOutbound('sns.reply', deps)('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: base64Url(mime) }),
     });
     let body: RecordValue | null = null;

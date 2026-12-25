@@ -227,6 +227,7 @@ export const NOAH_SNS_MESSAGES = {
   '失敗した': ['Failed', '失败', '실패', 'Falló', 'فشل'],
   '自分の出来事': ['Your own activity', '自己的动态', '내 활동', 'Actividad propia', 'نشاطك أنت'],
   '送信を止めていた': ['Sending was paused', '发送已暂停', '보내기를 멈춰 두었음', 'El envío estaba en pausa', 'كان الإرسال متوقفًا'],
+  '任せ方で止めた': ['Stopped by how much you leave to agents', '被委托方式阻止', '맡기는 방식에 따라 멈춤', 'Detenido por tu ajuste de delegación', 'أوقفه إعداد مقدار التفويض'],
   '同じ人への間隔': ['Same-person interval', '同一人间隔', '같은 사람 간격', 'Intervalo por persona', 'المهلة للشخص نفسه'],
   '返せる時間の外': ['Outside the reply window', '超出可回复时间', '답할 수 있는 시간 밖', 'Fuera del plazo de respuesta', 'خارج مهلة الرد'],
   '守りに外れた': ['Failed safety checks', '未通过安全检查', '보호 장치에 걸림', 'No pasó los controles', 'لم يجتز الحماية'],

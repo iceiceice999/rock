@@ -281,9 +281,10 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       await write(async () => db().prepare(`UPDATE noah_sns_events SET status = ?, processed_at = CASE WHEN status = 'sending' THEN processed_at ELSE ? END, rule_id = ?, skip_reason = ?, sent_reply_text = ?, sent_dm_text = ?, reply_external_id = ?, dm_external_id = ?, inbox_ref = ?, error_code = ?, pending_cipher = NULL WHERE id = ? AND status IN ('received', 'sending')`)
         .bind(patch.status, clock(), patch.ruleId ?? null, patch.skipReason?.slice(0, 40) ?? null, patch.sentReplyText ?? null, patch.sentDmText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, patch.dmExternalId?.slice(0, 200) ?? null, patch.inboxRef?.slice(0, 200) ?? null, patch.errorCode?.slice(0, 60) ?? null, id).run());
     },
+    /** 今取れる出来事だけを、まだ取っていない物から先に返す（許可を待つ出来事が多くても、ほかの出来事を待たせない）。 */
     async dueEvents(receivedBefore: number, limit: number): Promise<string[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare(`SELECT id FROM noah_sns_events WHERE status = 'received' AND received_at <= ? ORDER BY received_at LIMIT ?`).bind(receivedBefore, limit))).map((row) => str(row.id)), []);
+      return read(async () => (await all(d.prepare(`SELECT id FROM noah_sns_events WHERE status = 'received' AND received_at <= ? AND (claimed_at IS NULL OR claimed_at <= ?) ORDER BY coalesce(claimed_at, 0), received_at LIMIT ?`).bind(receivedBefore, clock() - 5 * 60_000, limit))).map((row) => str(row.id)), []);
     },
     /** 24 時間たった、処理の前の出来事の本文を消す（その出来事は「飛ばした（期限）」にする）。 */
     async purgePending(receivedBefore: number): Promise<number> {

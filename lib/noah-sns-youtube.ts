@@ -1,4 +1,5 @@
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch } from './noah-sns-core.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 import { providerBearer, providerJson, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
 
 const api = 'https://youtube.googleapis.com/youtube/v3';
@@ -83,7 +84,7 @@ export function createYouTubeAdapter(quota?: YouTubeQuota): NoahSnsAdapter {
       return action === 'reply' && event.kind === 'comment' && !event.isSelf && age >= 0 && age < day
         ? { ok: true } : { ok: false, reason: 'window' };
     },
-    async send({ action, account, event, text }, { fetch }) {
+    async send({ action, account, event, text }, deps) {
       const token = providerToken(account.token);
       if (!token) return providerSendError(401, 'no-token');
       const length = Array.from(text.trim()).length;
@@ -93,7 +94,7 @@ export function createYouTubeAdapter(quota?: YouTubeQuota): NoahSnsAdapter {
       if (!quota || !await quota({ ownerId: account.ownerId, accountId: account.accountId, operation: 'send' })) {
         return providerSendError(429, 'quota');
       }
-      const response = await providerJson(fetch, `${api}/comments?part=snippet`, {
+      const response = await providerJson(noahSnsOutbound('sns.reply', deps), `${api}/comments?part=snippet`, {
         method: 'POST', headers: providerBearer(token),
         body: JSON.stringify({ snippet: { textOriginal: text, parentId: event.targetRef } }),
       });

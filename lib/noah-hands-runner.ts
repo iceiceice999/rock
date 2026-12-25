@@ -166,7 +166,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       }
       // 本人の任せ方。同じ実行の同じ番がもうある（2 回受けた）時は、許可を使わない。
       if (deps.trust && !await store.bySeq(runId, seq)) {
-        const answer = await deps.trust({ ownerId: owner, agentId, runId, seq, hand, args, destination, level });
+        // 種類は、相手の欄へ実際に出す項目の段で決める（Agent が高い段を名乗っても、出さない身分証の事を聞かない・記録しない）。
+        const answer = await deps.trust({ ownerId: owner, agentId, runId, seq, hand, args, destination, level: hand === 'registration.start' ? info?.level ?? level : level });
         if (answer !== 'run') {
           // 本人への知らせは、任せ方の側が鳴らす（ここでは重ねない）。
           if (await skip(answer === 'wait' ? 'trust_wait' : 'trust_denied', 'skip') === 'gone') break;

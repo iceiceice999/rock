@@ -14,6 +14,8 @@ import { noahSnsCipher, noahSnsTokenAad } from './noah-sns-accounts';
 import { noahSnsAdapters } from './noah-sns-adapters';
 import { mailInboundAccountId } from './noah-sns-mail.ts';
 import { noahInboxReceiver } from './noah-inbox-server.ts';
+import { createSnsTrust } from './noah-sns-trust.ts';
+import { noahTrustService } from './noah-trust-server.ts';
 import { xSnsBudget, xSnsOptOut, youTubeSnsQuota } from './noah-sns-provider-quota.ts';
 
 type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
@@ -43,7 +45,9 @@ export function noahSnsService() {
   const generate = generator(config.AI);
   const inbox = noahInboxReceiver();
   const reserveX = xSnsBudget(database, Date.now);
-  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate, waitUntil, inbox,
+  // 任せ方は、NOAH_TRUST が開いている時だけ読む（閉じている時の答えは「たずねる」なので、使うと、動いているルールが止まる）。
+  const trust = noahTrustService();
+  const engine = createNoahSnsEngine({ ...(trust.open ? { trust: createSnsTrust(trust) } : {}), store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate, waitUntil, inbox,
     xOptOut: xSnsOptOut(database, config.NOAH_SNS_TOKEN_KEY, Date.now),
     budget: { async check(input) {
       return input.provider === 'x' && await reserveX(input.ownerId) ? { ok: true } : { ok: false, reason: 'budget' };
