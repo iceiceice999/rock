@@ -12,6 +12,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
 import type { WorkJob } from './workflow.ts';
 import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
+import type { EveAgentRecordsPort } from './eve-agent-records.ts';
 import { eveBuildHands, eveBuildTracked, type EveBuildRecorder } from './eve-build-record.ts';
 
 export type SavedPersonalPlan = PersonalPlan & {
@@ -124,6 +125,8 @@ export function createNoahPersonalAgentsApi(deps: {
   oneTapOpen?: boolean;
   now?: () => number;
   buildRecord?: EveBuildRecorder;
+  /** 自分の Agent の名義と成績を受け取る口（lib/eve-agent-records.ts）。設定が閉じている時は undefined。 */
+  records?: EveAgentRecordsPort;
 }) {
   return async (request: Request) => {
     try {
@@ -138,7 +141,13 @@ export function createNoahPersonalAgentsApi(deps: {
         if (id === null) return json({ ownerScope, agents: (await store.list(owner)).map(present) });
         const record = noahCloudId(id) && await store.get(owner, id);
         if (!record) throw new NoahAgentError('自分のAgentが見つかりません。', 404);
-        return json({ ownerScope, agent: present(record), jobs: await personalWorks(deps.db, owner, id) });
+        if (url.searchParams.has('records')) {
+          if (!deps.records) throw new NoahAgentError('見つかりません。', 404);
+          // 1 日の回数を数えるので、ほかのサイトの link や先読みでは動かないように、本人の印の header を求める。
+          if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
+          return json({ ownerScope, records: await deps.records(owner, { id: record.id, name: record.noahAutomation.value.name }) });
+        }
+        return json({ ownerScope, agent: present(record), jobs: await personalWorks(deps.db, owner, id), ...(deps.records ? { records: true } : {}) });
       }
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
       if (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') throw new NoahAgentError('同じNoahから操作してください。', 403);

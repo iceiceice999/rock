@@ -3,7 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseEveShelfSelect, eveShelfRunChoice, readEveShelfChoice, eveShelfReasonText, EVE_SHELF_REASON_TEXTS } from '../lib/eve-shelf-select.ts';
-import { readShelfLedger } from '../lib/eve-shelf-ledger.ts';
+import { readShelfLedger, shelfCandidates } from '../lib/eve-shelf-ledger.ts';
+import { chooseShelfModel } from '../lib/eve-model-shelf.ts';
+import { parseEveShelfFlags } from '../lib/eve-shelf-flags.ts';
+import { NOAH_ENGINEERING_EVE_MESSAGES } from '../lib/noah-i18n-engineering-eve.ts';
 import { eveChatWorkload } from '../lib/eve-chat.ts';
 
 const SHA = 'a'.repeat(64), LEDGER_SHA = 'd'.repeat(64);
@@ -101,4 +104,65 @@ void test('S9: readEveShelfChoice accepts only exact, valid records', () => {
   assert.equal(readEveShelfChoice({ ...record, basis: 'price' }), null);
   assert.equal(readEveShelfChoice(null), null);
   assert.equal(readEveShelfChoice('x'), null);
+});
+
+// W-company-role-5（R-company-role-04）: 自社の物も、同じ試験と同じ順で選ぶ。ほかの会社を締め出さない。お金で並びが変わる所には札を付ける。
+const OWN = { ownerKind: 'own', providerRef: 'avokado' }, OTHER = { ownerKind: 'provider', providerRef: 'other-co' }, THIRD = { ownerKind: 'provider', providerRef: 'aaa-co' };
+const record30 = (accepted, unit, ms) => ({ accepted30d: accepted, attempts30d: accepted, costMilliYen30d: accepted * unit, medianMs30d: ms });
+/** 先頭を選んでは外して、選ばれる順の全部を出す。 */
+const order = (rows) => {
+  let rest = shelfCandidates(ledger(rows), 'plan', 'cloud', '2026-12-15'); const names = [];
+  for (;;) {
+    const { chosen } = chooseShelfModel(rest, { sponsorOpen: false });
+    if (!chosen) return names;
+    names.push(chosen.modelRef); rest = rest.filter((c) => c !== chosen);
+  }
+};
+
+void test('S10: swapping which rows are ours never changes the order of choice', () => {
+  const sets = {
+    cost: [record30(25, 300, 1000), record30(25, 100, 5000), record30(25, 200, 2000)],
+    speed: [record30(25, 100, 3000), record30(25, 100, 2000), record30(25, 100, 1000)],
+    'few records': [record30(25, 200, 1000), record30(5, 100, 5000), record30(25, 150, 2000)],
+    'no records': [{ exam: exam('plan-v1', { medianMs: 9000 }) }, { exam: exam('plan-v1', { medianMs: 2000 }) }, { exam: exam('plan-v1', { medianMs: 5000 }) }],
+  };
+  const models = [M20, M120, 'model-x'];
+  const owners = [[OTHER, OTHER, OTHER], [OWN, OTHER, THIRD], [THIRD, OWN, OTHER], [OTHER, THIRD, OWN], [OWN, OWN, OTHER], [OTHER, OWN, OWN], [OWN, OWN, OWN]];
+  const expected = { cost: [M120, 'model-x', M20], speed: ['model-x', M120, M20], 'few records': [M120, 'model-x', M20], 'no records': [M120, 'model-x', M20] };
+  for (const [name, values] of Object.entries(sets)) for (const kinds of owners) {
+    const rows = models.map((model, i) => row('plan', model, { exam: exam('plan-v1'), ...values[i], ...kinds[i] }));
+    assert.deepEqual(order(rows), expected[name], `${name}: ${kinds.map((k) => k.providerRef)}`);
+    assert.deepEqual(order([...rows].reverse()), expected[name]);
+  }
+});
+
+void test('S11: the same exam decides for both sides; another company that passes is chosen, and ours that fails is not', () => {
+  const pick = (mine, theirs) => eveShelfRunChoice(input({ ledger: ledger([row('plan', M20, { ...OWN, ...mine }), row('plan', M120, { ...OTHER, ...theirs })]) }))?.model ?? null;
+  const pass = { exam: exam('plan-v1') }, fail = { exam: exam('plan-v1', { passed: 9, medianMs: 1 }) };
+  assert.equal(pick(fail, pass), M120);
+  assert.equal(pick({}, pass), M120, '試験を受けていない自社の物は選ばれない');
+  assert.equal(pick(pass, fail), M20);
+  assert.equal(pick(fail, fail), null);
+  // 両方が通ったら、持ち主ではなく成績で決まる。
+  assert.equal(pick({ exam: exam('plan-v1', { medianMs: 5000 }) }, pass), M120);
+  assert.equal(pick(pass, { exam: exam('plan-v1', { medianMs: 5000 }) }), M20);
+});
+
+void test('S12: whenever sponsorship changes the choice, the record and its text in every language say so', () => {
+  const AD = [/\bad(s|vert\w*)?\b/i, /广告/, /광고/, /publicidad|anunci/i, /إعلان/];
+  const open = parseEveShelfFlags({ EVE_SHELF_SPONSOR: 'true' }).sponsor;
+  assert.equal(open, true); assert.equal(parseEveShelfFlags({}).sponsor, false);
+  let changed = 0, same = 0;
+  for (const cost of [90, 100, 105, 110, 111, 200]) for (const tier of [30, 50, 100]) for (const payer of ['other-co', 'aaa-co']) {
+    const book = ledger([row('plan', M20, { exam: exam('plan-v1'), ...record30(25, 100, 1000), ...OTHER }), row('plan', M120, { exam: exam('plan-v1'), ...record30(25, cost, 1000), ...THIRD })],
+      { sponsors: [{ providerRef: payer, tier, startsOn: '2026-12-01', endsOn: '2027-01-01', receiptRef: 'INV-9' }] });
+    const plain = eveShelfRunChoice(input({ ledger: book, sponsorOpen: false })), paid = eveShelfRunChoice(input({ ledger: book, sponsorOpen: open }));
+    const text = eveShelfReasonText(readEveShelfChoice(JSON.parse(JSON.stringify(paid.record)))).source;
+    const moved = paid.model !== plain.model;
+    assert.equal(plain.record.sponsored, false);
+    assert.equal(paid.record.sponsored, moved, `${payer} ${tier} ${cost}`);
+    assert.equal(text.includes('広告枠'), moved);
+    if (moved) { changed++; NOAH_ENGINEERING_EVE_MESSAGES[text].forEach((line, i) => assert.match(line, AD[i])); } else same++;
+  }
+  assert.ok(changed > 0 && same > 0);
 });

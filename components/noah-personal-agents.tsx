@@ -5,7 +5,7 @@ import { NOAH_EVE_HERMES_PROJECT, type NoahPersonalModel } from '@/lib/noah-clou
 import type { McpBuild } from '@/lib/eve-model-source';
 import type { EveDeviceBuild } from '@/lib/eve-personal-build';
 import { eveShelfReasonText, readEveShelfChoice, type EveShelfChoiceRecord } from '@/lib/eve-shelf-select';
-import { readOwnerScope } from '@/lib/owner-intent';
+import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import NoahCloudAgent from './noah-cloud-agent';
 import NoahDetailPending from './noah-detail-pending';
@@ -15,7 +15,7 @@ import styles from './noah-engineering.module.css';
 import detail from './noah-project-detail.module.css';
 
 type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild | McpBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord; trial?: 'untested' | 'passed' };
-type View = { ownerScope: string; agents: Agent[] };
+type View = { ownerScope: string; agents: Agent[]; records?: boolean };
 /** Eve が棚から「つなげる LLM」を選んだ理由（task 249）。記録が読める時だけ出す。広告枠の文は lib/eve-shelf-select.ts の 1 か所だけ。 */
 function NoahShelfChoice({ value }: { value: unknown }) {
   const { t } = useNoahLocale();
@@ -28,6 +28,32 @@ function NoahShelfChoice({ value }: { value: unknown }) {
     <p><small>{t('例題 {examSet}・棚 {month}', { examSet: choice.examSet, month: choice.month })}</small></p>
   </div>;
 }
+/** 自分の Agent の名義と成績を、1 つの JSON で受け取る（W-company-role-5）。口が開いている時だけ、詳細に出す。 */
+function NoahAgentRecords({ id, ownerScope }: { id: string; ownerScope: string }) {
+  const { t } = useNoahLocale();
+  const [pending, setPending] = useState(false), [error, setError] = useState('');
+  async function receive() {
+    if (pending) return;
+    const failed = '記録を受け取れませんでした。少し待ってから、もう一度押してください。';
+    setPending(true); setError('');
+    try {
+      const response = await fetch('/api/noah/personal-agents?' + new URLSearchParams({ id, records: '1' }),
+        { cache: 'no-store', headers: { [OWNER_SCOPE_HEADER]: ownerScope }, signal: AbortSignal.timeout(25000) });
+      const data = await response.json() as { error?: string; ownerScope?: string; records?: unknown };
+      if (!response.ok || !data.records || data.ownerScope !== ownerScope) {
+        setError([403, 404, 409, 429].includes(response.status) && data.error ? data.error : failed);
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data.records, null, 2)], { type: 'application/json' })), link = document.createElement('a');
+      link.href = url; link.download = `agent-records-${id}.json`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setError(failed); } finally { setPending(false); }
+  }
+  return <div className={detail.summarySource}>
+    <button type="button" disabled={pending} onClick={() => void receive()}>{t(pending ? '受け取っています…' : 'この Agent の名義と成績を受け取る（JSON）')}</button>
+    {error && <p role="alert">{t(error)}</p>}
+  </div>;
+}
 export default function NoahPersonalAgents({ id }: { id: string | null }) {
   const { t } = useNoahLocale();
   const [view, setView] = useState<View | null>(null);
@@ -38,11 +64,11 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
     (async () => {
       const url = '/api/noah/personal-agents' + (id === null ? '' : '?' + new URLSearchParams({ id }));
       const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]) });
-      const data = await response.json() as { error?: string; ownerScope?: string; agents?: Agent[]; agent?: Agent };
+      const data = await response.json() as { error?: string; ownerScope?: string; agents?: Agent[]; agent?: Agent; records?: boolean };
       if (!response.ok) throw Error(data.error || '自分用Agentを開けませんでした。');
       const ownerScope = readOwnerScope(data.ownerScope);
       if (!ownerScope || (id === null ? !Array.isArray(data.agents) : data.agent?.id !== id)) throw Error('保存先を確認できませんでした。');
-      if (!controller.signal.aborted) setView({ ownerScope, agents: id === null ? data.agents! : [data.agent!] });
+      if (!controller.signal.aborted) setView({ ownerScope, agents: id === null ? data.agents! : [data.agent!], records: data.records === true });
     })().catch(reason => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '自分用Agentを開けませんでした。');
     });
@@ -81,6 +107,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
         <pre className={detail.buildInstructions}>{agent.build.instructions}</pre>
       </details>}
       <NoahShelfChoice value={agent.shelf} />
+      {view.records && <NoahAgentRecords id={agent.id} ownerScope={view.ownerScope} />}
     </NoahGuidedDetail>;
   }
   return <div className={styles.page}>
