@@ -642,6 +642,26 @@ void test('a full-width akira number is refused on every path, so a person paid 
   assert.equal(credit.balances()['person:alice'] ?? 0, 0);
 });
 
+void test('an AKIRA: number in any letter case is refused on every path, and a bank number that only resembles it is accepted', async (t) => {
+  const forms = (code) => [`AKIRA:${MONTH}:${code}`, `Akira:${MONTH}:${code}`, `aKiRa:${MONTH}:${code}`, `ＡＫＩＲＡ：${MONTH}:${code}`, ` AKIRA：${MONTH}:${code}　`, 'AKIRA:0001'];
+  const alike = ['akira-0001', 'AKIRA0001', 'akira.0001', 'takira:0001', 'BANK:AKIRA:0001', 'ak:ira:0001'];
+  const names = ['alice', ...alike.map((_, index) => `p${String(index)}`)];
+  // 印の表がある時（新しい決まりの道）と、無い時（前の決まりの道）。
+  for (const options of [{}, { migrations: TEIKIBIN_LEGACY_MIGRATIONS }]) {
+    const l = await ledger(t, names, options);
+    for (const value of forms(l.codes.alice)) {
+      const refused = await l.paid('alice', value);
+      assert.deepEqual([refused.status, refused.body.error], [400, 'この番号は使えません。'], value);
+    }
+    assert.deepEqual(l.state('alice'), { state: 'pending', ref: null });
+    // 似ているだけの番号は通り、打ったままの大文字・小文字で残る。
+    for (const [index, value] of alike.entries()) {
+      assert.equal((await l.paid(`p${String(index)}`, value)).status, 200, value);
+      assert.deepEqual(l.state(`p${String(index)}`), { state: 'paid', ref: value });
+    }
+  }
+});
+
 void test('returning a transfer needs an operator, the same origin, the owner scope and JSON, like every other write', async (t) => {
   const { codes, paid, ask, state } = await ledger(t);
   assert.equal((await paid('alice', 'gmo-0001')).status, 200);

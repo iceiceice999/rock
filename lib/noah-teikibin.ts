@@ -246,8 +246,9 @@ export const teikibinReturnRef = (value: unknown) => teikibinTransferRef(value, 
  * 受け取り残高へ入れた行の番号（akira:月:受け取り番号）の頭か。残高への取り込みだけが書く番号なので、運営が打つ番号では使わせない
  * （使えると、銀行で送った人が「取り込みの途中で止まった行」に見えて、残高にも同じ額が入る）。
  * 保存する時と同じにそろえてから（NFKC・前後の空白を除く）見る。全角の「ａｋｉｒａ：」も、保存すると半角になるため。
+ * 大文字（AKIRA:）と大小まじりも断る。残高には入らないが、運営の画面で、残高の番号と紛れるため。コロンの無い番号（akira-0001 など）は断らない。
  */
-export const teikibinBalanceRef = (value: unknown): boolean => typeof value === 'string' && value.normalize('NFKC').trim().startsWith('akira:');
+export const teikibinBalanceRef = (value: unknown): boolean => typeof value === 'string' && value.normalize('NFKC').trim().toLowerCase().startsWith('akira:');
 
 /**
  * 人数の上限（TEIKIBIN_LIMITS.people）に近づいた時の、運営への知らせ（W-noah-distribution-4）。上限そのものは変えない。
