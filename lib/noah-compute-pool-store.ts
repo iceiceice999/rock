@@ -11,6 +11,7 @@ import {
   type PoolSpeed,
 } from './noah-compute-pool-config.ts';
 import { createPointsLedger, wholePoints } from './noah-compute-points.ts';
+import { poolInputHoldsSecret } from './noah-compute-pool-secrets.ts';
 import type { ExecutionPlacement } from './sky-company-order.ts';
 import type { DataScope } from './sky-device-tiers.ts';
 import {
@@ -163,11 +164,13 @@ export function createComputePoolStore(
     kind: PoolDeviceKind,
     revision: number,
     now: number,
+    /** A computer that made its own token sends only the hash (design 2.4). */
+    givenTokenHash?: string,
   ) {
     admit(owner);
     if (!config.accepting) throw draining('新しい端末の登録');
-    const token = crypto.randomUUID(),
-      tokenHash = await hash(token);
+    const token = givenTokenHash === undefined ? crypto.randomUUID() : null,
+      tokenHash = token === null ? givenTokenHash! : await hash(token);
     const [, enrolled] = await db.batch([
       // Free slots held by old consent versions and devices inactive past the idle limit.
       q(
@@ -221,7 +224,7 @@ export function createComputePoolStore(
         '端末を追加できません。登録済みの端末の数と、任せる範囲の設定を確認してください。',
         409,
       );
-    return { deviceToken: token };
+    return token === null ? { ok: true as const } : { deviceToken: token };
   }
 
   async function revoke(owner: string, deviceId: string, now: number) {
@@ -299,6 +302,15 @@ export function createComputePoolStore(
       lots: lots.map((lot) => lot.input),
     });
     return { workload, lots, cost, inputHash };
+  }
+
+  /** R-06: nothing shaped like a key, a session or a passcode is handed to another person's device. */
+  function withoutSecrets(lots: { input: unknown }[]) {
+    if (lots.some((lot) => poolInputHoldsSecret(lot.input)))
+      throw new NoahAgentError(
+        '鍵・ログインした状態・暗証番号のような文字が入っています。ほかの人の端末へは送れません。その部分を消してから依頼してください。',
+        403,
+      );
   }
 
   async function existingJob(owner: string, requestId: string, inputHash: string, speed: PoolSpeed = 'normal') {
@@ -430,6 +442,7 @@ export function createComputePoolStore(
     // Who may choose express (the eSIM entitlement) is checked by the API before this call.
     if (speed !== 'normal' && !config.expressEnabled) throw draining('速い便の受付');
     const job = await prepareJob(workloadId, rawLots);
+    withoutSecrets(job.lots);
     const { inputHash } = job;
     const cost = job.cost + surchargeReserve(job.lots, poolSpeedTerms(config, speed).surchargeBps);
     const prior = await existingJob(owner, requestId, inputHash, speed);
@@ -514,6 +527,7 @@ export function createComputePoolStore(
     const owner = POOL_SYSTEM.company;
     const deadline = companyDeadline(deadlineClass, now, config.jobTtlMs);
     const job = await prepareJob(workloadId, lots);
+    withoutSecrets(job.lots);
     const prior = await existingJob(owner, requestId, job.inputHash);
     if (prior) return { ...prior, already: true };
     const created = await writeJob({
@@ -723,6 +737,10 @@ export function createComputePoolStore(
     };
   }
 
+  /** Up to a fifth longer, fixed per device, so waiting devices do not all ask at once. */
+  const spread = (device: PoolDevice, ms: number) =>
+    ms + (parseInt(device.tokenHash.slice(0, 8), 16) % (Math.floor(ms / 5) + 1));
+
   async function claim(
     device: PoolDevice,
     now: number,
@@ -777,8 +795,13 @@ export function createComputePoolStore(
     const hedge = express
       ? { sql: `+CASE WHEN ${fast.sql} THEN ? ELSE 0 END`, bind: [...fast.bind, config.expressHedge] }
       : { sql: '', bind: [] };
+    // A normal lot that has waited too long goes out together with the fast ones, so a stream
+    // of express requests cannot hold it back for good. It gets no extra device.
     const fastOrder = express
-      ? { sql: `CASE WHEN ${fast.sql} THEN 0 ELSE 1 END,`, bind: fast.bind }
+      ? {
+          sql: `CASE WHEN ${fast.sql} OR (j.speed='normal' AND l.created_at<=?) THEN 0 ELSE 1 END,`,
+          bind: [...fast.bind, now - config.normalAgingMs],
+        }
       : { sql: '', bind: [] };
     const companyOrder = sharesCompany ? 'CASE WHEN j.owner_scope=? THEN 1 ELSE 0 END,' : '';
     const deadlineOrder = sharesCompany ? 'j.deadline,' : '';
@@ -876,7 +899,7 @@ export function createComputePoolStore(
         POOL_SYSTEM.company,
 
       ).first();
-      return { leases: [], retryAfterMs: waiting ? 3_000 : 15_000, now };
+      return { leases: [], retryAfterMs: spread(device, waiting ? 3_000 : 15_000), now };
     }
     const rows = await q(
       `SELECT r.id AS runId,r.lease_id AS leaseId,r.lease_until AS expiresAt,j.workload,j.artifact_hash AS artifactSha256,l.input_json AS input

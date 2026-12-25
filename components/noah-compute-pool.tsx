@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useNoahLocale } from './noah-locale';
-import { browserConditions, browserEligible } from '@/lib/noah-compute-pool-browser';
-import { callBrowserPool as call, clearPoolBrowserDevice, readPoolBrowserDevice as savedDevice, runPoolBrowser } from '@/lib/noah-compute-pool-embed';
+import { browserConditions, browserEligible, makeBrowserPoolApi } from '@/lib/noah-compute-pool-browser';
+import { readPoolPair, type PoolPair } from '@/lib/noah-compute-pool-pair';
+import { allowPoolRejoin, callBrowserPool as call, clearPoolBrowserDevice, readPoolBrowserDevice as savedDevice, runPoolBrowser } from '@/lib/noah-compute-pool-embed';
 import common from './noah-unified.module.css';
 import base from './noah-shared-compute.module.css';
 import styles from './noah-compute-pool.module.css';
@@ -88,6 +89,7 @@ export default function NoahComputePool() {
   const [shown, setShown] = useState<{ requestId: string; text: string } | null>(null);
   const [speed, setSpeed] = useState<Speed>('normal');
   const [quote, setQuote] = useState<{ csv: string; data: Estimate } | null>(null);
+  const [pair, setPair] = useState<PoolPair | null>(null), [paired, setPaired] = useState(false);
   const stopper = useRef<AbortController | null>(null);
   const focusedPoolTitle = useRef(false);
   const scrolledToAndroidControls = useRef(false);
@@ -117,11 +119,34 @@ export default function NoahComputePool() {
     call<Board>(null, null, controller.signal).then(data => {
       if (controller.signal.aborted) return;
       setBoard(data);
-      // While work is under way, look again every few seconds.
-      if (data.open && (data.jobs.some(job => job.status === 'open') || session)) timer = window.setTimeout(() => setRefresh(value => value + 1), 5_000);
+      // While the person's own request is open, look again every few seconds. Taking part alone
+      // does not read the account again (task 190): see the device status below.
+      if (data.open && data.jobs.some(job => job.status === 'open')) timer = window.setTimeout(() => setRefresh(value => value + 1), 5_000);
     }).catch(() => { /* Signed out or offline: the page above already explains how to sign in. */ });
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [refresh, session]);
+  }, [refresh]);
+  const sharingId = session?.deviceId ?? null, sharingOwner = board?.ownerScope ?? null;
+  useEffect(() => {
+    if (!sharingId || !sharingOwner) return;
+    const device = savedDevice(sharingOwner);
+    if (device?.id !== sharingId) return;
+    const controller = new AbortController();
+    const read = makeBrowserPoolApi('/api/noah/shared-compute/pool', device.id, device.token);
+    const timer = window.setInterval(() => {
+      read('status', {}, controller.signal).then(status => {
+        if (controller.signal.aborted) return;
+        const { validTotal, invalidTotal } = status as { validTotal: number; invalidTotal: number };
+        setBoard(current => current && { ...current, devices: current.devices.map(row => row.id === sharingId ? { ...row, validTotal, invalidTotal } : row) });
+      }).catch(() => { /* The work loop reports its own failures. */ });
+    }, 60_000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [sharingId, sharingOwner]);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setPair(readPoolPair(window.location.search)));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const pairOpen = !!pair && board?.open === true;
+  useEffect(() => { if (pairOpen) document.getElementById('pool-pair')?.scrollIntoView({ block: 'start' }); }, [pairOpen]);
   useEffect(() => () => stopper.current?.abort(), []);
   // 速い便の見積もり: 依頼する前に、ふつう n 枠・速い便 最大 m 枠を出す（切り替えが開いている時だけ）。
   const expressOpen = !!board?.express && board.accepting;
@@ -161,6 +186,7 @@ export default function NoahComputePool() {
     const controller = new AbortController();
     stopper.current = controller;
     setError(''); setNotice('');
+    allowPoolRejoin('browser');
     try {
       const totals = await runPoolBrowser({
         board: board!, kind: 'browser', workers: 2, signal: controller.signal,
@@ -186,6 +212,7 @@ export default function NoahComputePool() {
       setShown({ requestId, text: data.results?.map(lot => lot.result?.text ?? '（結果の保存期間が終わりました）').join('\n\n') ?? '' });
     } catch (failure) { setError(failure instanceof Error ? failure.message : '成果を開けませんでした。'); }
   }
+  const chosenTotal = speed === 'express' ? estimate?.express?.total : speed === 'express-wide' ? estimate?.expressWide?.total : estimate?.normal.total;
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const canTake = board.points.total < board.tank.needBelow && board.tank.stock >= board.tank.min && board.tank.withdrawnThisMonth < board.tank.monthlyCap;
 
@@ -213,6 +240,26 @@ export default function NoahComputePool() {
       devices: n(board.pool.devices), people: n(board.pool.people), waiting: n(board.pool.waitingLots), passed: n(board.pool.verifiedLastHour),
     })}</p>
     {!!(error || notice) && <div className={base.feedback}>{error ? <p role="alert">{t(error)}</p> : <output>{t(notice)}</output>}</div>}
+
+    {pair && <section className={base.section} aria-labelledby="pool-pair">
+      <h3 id="pool-pair">{t('パソコンを登録する')}</h3>
+      {paired
+        ? <output>{t('登録しました。パソコンの画面に戻ってください。')}</output>
+        : <>
+            <p>{t('パソコンの画面に、同じ番号が出ている事を確かめてください。違う時は、登録しないでください。')}</p>
+            <p className={styles.total}><span>{t('確かめの番号')}</span><strong>{pair.code}</strong></p>
+            {joinTerms}
+            <button type="button" className={common.primary} disabled={busy || !board.accepting} onClick={() => void act(
+              { action: 'enroll', deviceId: pair.deviceId, kind: 'node', deviceTokenHash: pair.tokenHash, consentVersion: board.hostConsentVersion, acceptThirdParty: true },
+              () => {
+                setPaired(true);
+                // A reload must not offer the same registration again.
+                const url = new URL(window.location.href);
+                url.searchParams.delete('pair');
+                window.history.replaceState(window.history.state, '', url);
+              })}>{t('同意して参加する')}</button>
+          </>}
+    </section>}
 
     <section className={base.section} aria-labelledby="pool-gift">
       <h3 id="pool-gift">{t('おすそわけ')}</h3>
@@ -262,7 +309,10 @@ export default function NoahComputePool() {
         {!android.state.enabled && joinTerms}
         <div className={styles.row}>
           <button type="button" className={common.primary} disabled={!android.state.enabled && !board.accepting}
-            onClick={() => android.bridge.current?.setEnabled(!android.state!.enabled)}>
+            onClick={() => {
+              if (!android.state!.enabled) allowPoolRejoin('android');
+              android.bridge.current?.setEnabled(!android.state!.enabled);
+            }}>
             {android.state.enabled ? t('この端末の共有を止める') : t('同意して参加する')}
           </button>
           <button type="button" className={common.secondary} onClick={() => android.bridge.current?.batterySettings()}>{t('電池の最適化設定')}</button>
@@ -325,6 +375,10 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
               : t('先に配り、{hedge} 台多く重ねます。同時に {width} ロットまで。合格したロットごとに上乗せ {percent}%。使わなかった分は戻ります。', { hedge: n(board.express!.hedge), width: n(width), percent: n(bps / 100) })}</span>
           </label>;
         })}
+        {speed !== 'normal' && chosenTotal !== undefined && chosenTotal > board.points.total && <div className={base.setup}>
+          <output>{t('この速さには、計算枠が足りません（最大 {need} 枠、残り {have} 枠）。', { need: n(chosenTotal), have: n(board.points.total) })}</output>
+          <button type="button" className={common.secondary} onClick={() => setSpeed('normal')}>{t('ふつうの速さで進める')}</button>
+        </div>}
         <p className={base.note}>{t('速い便は、Noah用eSIMの利用権がある人だけが選べます。鍵やログインが要る工程は、ほかの人の端末へ出しません。')}</p>
       </fieldset>}
       <button type="button" className={common.secondary} disabled={busy || !board.accepting || !jobOk || board.points.total < 10} onClick={() => void act(

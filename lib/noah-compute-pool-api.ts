@@ -9,6 +9,7 @@ import {
   type ComputePoolStore,
   type PoolDeviceKind,
 } from './noah-compute-pool-store.ts';
+import { isPoolTokenHash } from './noah-compute-pool-pair.ts';
 import {
   SHARED_WORKLOAD_SHA256,
   SHARED_WORKLOAD_VERSION,
@@ -285,9 +286,17 @@ export function createComputePoolApi(deps: {
             'kind',
             'consentVersion',
             'acceptThirdParty',
+            'deviceTokenHash',
           ]);
           consent(input, POOL_HOST_CONSENT);
           if (!POOL_DEVICE_KINDS.includes(input.kind as PoolDeviceKind))
+            throw inputError();
+          // A computer registers with a hash of the token it made itself. The token never
+          // reaches this server's answer, the phone, the QR code or a log.
+          if (
+            input.deviceTokenHash !== undefined &&
+            (input.kind !== 'node' || !isPoolTokenHash(input.deviceTokenHash))
+          )
             throw inputError();
           return respond(
             await store.enroll(
@@ -296,6 +305,7 @@ export function createComputePoolApi(deps: {
               input.kind as PoolDeviceKind,
               await delegated(user, 'connect'),
               now,
+              input.deviceTokenHash as string | undefined,
             ),
           );
         }
