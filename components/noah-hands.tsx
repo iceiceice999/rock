@@ -4,6 +4,7 @@
  * 開いていない時（GET が { open: false }）・読み込み中・この Agent が手を持たない時は、HTML に何も足さない。
  * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
  * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
+ * 出し直しが要る委任状（reagree。文の版・設計・範囲の行のどれかが今と合わない）には、「期限を延ばす」ではなく、同意の欄を出す。
  * 返事に scope がある時（範囲の表がある時）だけ: 委任状に「仕事の種類」と「1 件の金額の上限」を足し、期限が近い時と切れた時に「期限を延ばす」を出す。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -26,7 +27,7 @@ type HandsView = {
   scope?: { workKinds: { id: string; label: string }[]; priceCapYenDefault: number; priceCapYenMax: number; firstDays: number; firstPerDay: number; widen: boolean };
   mandates: {
     id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null;
-    workKinds?: string[]; priceCapYen?: number; renewable?: boolean;
+    workKinds?: string[]; priceCapYen?: number; renewable?: boolean; reagree?: boolean;
   }[];
   calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] } }[];
 };
@@ -113,7 +114,9 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
     && Number.isInteger(signupsValue) && signupsValue >= 0 && signupsValue <= L.signupsPerMonthMax && Number.isInteger(monthsValue) && monthsValue >= 1 && monthsValue <= L.monthsMax;
   // 期限が切れた委任状（止めていない物）。本人が 1 回押せば、同じ範囲で延びる。
   const lapsed = live ? undefined : view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.renewable);
-  const kindLabel = (id: string) => scope?.workKinds.find(k => k.id === id)?.label ?? id;
+  // 出し直しが要る委任状（止めていない物。期限の内でも、切れた後でも）。
+  const stale = view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.reagree);
+  const kindLabel = (id: string) => t(scope?.workKinds.find(k => k.id === id)?.label ?? id);
   const extend = (mandateId: string) => void act({ action: 'mandate.extend', agentId: personalAgentId, mandateId });
   /** 範囲を選び直す時は、今の委任状の中身から始める（注意への同意と、委任状への同意は、もう一度入れてもらう）。 */
   const reopen = (m: NonNullable<typeof live>) => {
@@ -134,7 +137,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <p>{t('委任状の期限が切れたので、手を止めました。続ける時は、委任状の「期限を延ばす」を 1 回押してください。')}</p>
       <div className={styles.actions}><button type="button" disabled={pending} onClick={() => extend(lapsed.id)}>{t('期限を延ばす')}</button></div>
     </div>}
-    {!live || rescope ? <form onSubmit={event => {
+    {stale && <p className={styles.note} data-hands-reagree="">{t('この委任状は、出し直しが要ります。委任状を読み直して、もう一度同意してください。')}</p>}
+    {!live || rescope || live.reagree ? <form onSubmit={event => {
       event.preventDefault();
       if (!ready) return;
       void act({
@@ -162,7 +166,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <fieldset className={styles.choices} data-hands-kinds="">
           <legend>{t('任せる仕事の種類')}</legend>
           {scope.workKinds.map(kind => <label key={kind.id} className={styles.check}><input type="checkbox" checked={kindsValue.includes(kind.id)} disabled={pending}
-            onChange={event => { setKinds(event.target.checked ? [...kindsValue, kind.id] : kindsValue.filter(id => id !== kind.id)); setAgreed(false); }} />{kind.label}</label>)}
+            onChange={event => { setKinds(event.target.checked ? [...kindsValue, kind.id] : kindsValue.filter(id => id !== kind.id)); setAgreed(false); }} />{t(kind.label)}</label>)}
         </fieldset>
         <label>{t('1 件の金額の上限（円）')}<input type="number" min={1} max={scope.priceCapYenMax} value={capValue} disabled={pending} data-hands-cap="" onChange={event => { setCap(Number(event.target.value)); setAgreed(false); }} /></label>
         <p className={styles.note}>{t('応募は、1 つの売り場で、始めの {days} 日は 24 時間に {first} 件までです。', { days: scope.firstDays.toLocaleString(locale), first: scope.firstPerDay.toLocaleString(locale) })}</p>
@@ -180,7 +184,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
       <div className={styles.actions}>
         <button type="submit" disabled={!ready || pending}>{t('同意する')}</button>
-        {live && rescope && <button type="button" disabled={pending} onClick={() => setRescope(false)}>{t('やめる')}</button>}
+        {live?.reagree && <button type="button" disabled={pending} onClick={() => void act({ action: 'mandate.revoke', agentId: personalAgentId })}>{t('委任状を止める')}</button>}
+        {live && rescope && !live.reagree && <button type="button" disabled={pending} onClick={() => setRescope(false)}>{t('やめる')}</button>}
       </div>
     </form> : <div className={styles.status}>
       <p>{t('委任状: {hands}。{level}。24 時間に {sends} 件・30 日に {signups} 件まで。{date} まで。', {

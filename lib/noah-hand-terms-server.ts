@@ -6,6 +6,8 @@
 import { database } from './fund-store';
 import { noahHandsOpen } from './noah-hands-server';
 import { createNoahHandTerms, mandateNoticeDelivered, sweepMandateNotices } from './noah-hand-terms';
+import { handDesignDigest } from './noah-hands';
+import { personalAgents } from './noah-personal-agents';
 import { noahStandingService } from './noah-standing-server';
 
 export async function sweepNoahMandateTerms(): Promise<number> {
@@ -15,6 +17,10 @@ export async function sweepNoahMandateTerms(): Promise<number> {
   const db = database();
   return sweepMandateNotices({
     terms: createNoahHandTerms({ db }), notice: standing.handNotice, now: Date.now,
+    designDigest: async (ownerId, agentId) => {
+      const record = await personalAgents(db).get(ownerId, agentId);
+      return record ? handDesignDigest(record.noahAutomation.value as unknown as Record<string, unknown>) : null;
+    },
     delivered: (ownerId, agentId, dedupeKey) => mandateNoticeDelivered(db, ownerId, agentId, dedupeKey),
   });
 }

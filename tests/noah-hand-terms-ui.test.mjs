@@ -115,6 +115,45 @@ void test('期限が切れた時: 止まった事と「期限を延ばす」が�
   }
 });
 
+void test('出し直しが要る時: 期限の内でも、同意の欄が出る。「期限を延ばす」は出さない。止めるボタンは残る。同意すると元の表示に戻る', async () => {
+  // 期限の内（近い時も、遠い時も）。
+  for (const expiresAt of [NOW + 20 * DAY, NOW + 400 * DAY]) {
+    let state = view({ mandates: [live({ reagree: true, expiresAt })] });
+    const ui = screen({ now: NOW, fetch({ method, body }) {
+      if (method === 'POST') state = view({ mandates: body.action === 'mandate.agree' ? [live({ id: 'm2' }), live({ revokedAt: NOW })] : [live({ revokedAt: NOW })] });
+      return { body: state };
+    } });
+    const page = ui.mount('components/noah-hands.tsx', { personalAgentId: agentId });
+    await page.tick(0);
+    assert.match(page.text(), /この委任状は、出し直しが要ります。委任状を読み直して、もう一度同意してください。/);
+    assert.doesNotMatch(page.text(), /期限を延ばす/);
+    assert.equal(button(page, 'やめる'), undefined);
+    assert.ok(button(page, '委任状を止める'));
+    page.find('input').filter((node) => node.props.type === 'checkbox').at(-1).props.onChange({ target: { checked: true } }); page.render();
+    await page.submit(page.find('form')[0]); await page.tick(0);
+    assert.equal(ui.calls.find((call) => call.method === 'POST').body.action, 'mandate.agree');
+    assert.doesNotMatch(page.text(), /出し直しが要ります/);
+    assert.equal(page.find('form').length, 0);
+  }
+  // 期限が切れた後: 延ばすボタンは出さず、出し直しの案内と同意の欄だけ。
+  const late = screen({ now: NOW, fetch: () => ({ body: view({ mandates: [live({ reagree: true, expiresAt: NOW - DAY })] }) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
+  await late.tick(0);
+  assert.match(late.text(), /出し直しが要ります/);
+  assert.doesNotMatch(late.text(), /期限を延ばす/);
+  assert.ok(button(late, '同意する'));
+  // 止めた委任状には、案内を出さない。
+  const stopped = screen({ now: NOW, fetch: () => ({ body: view({ mandates: [live({ reagree: true, revokedAt: NOW - 1 })] }) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
+  await stopped.tick(0);
+  assert.doesNotMatch(stopped.text(), /出し直しが要ります/);
+  // 仕事の種類の名前は、辞書を通す（同意の欄と、委任状の表示の 2 か所）。
+  for (const mandates of [[], [live()]]) {
+    const english = screen({ now: NOW, locale: 'en', fetch: () => ({ body: view({ mandates }) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
+    await english.tick(0);
+    assert.match(english.text(), /CSV cleanup and checks/);
+    assert.doesNotMatch(english.text(), /CSVの整形・検査|表計算の自動化/);
+  }
+});
+
 void test('範囲の外が続いた時: 案を 1 つ出す。「範囲を選び直す」を押すと、同意の欄が出て、同意すると元に戻る', async () => {
   let state = view({ scope: scope({ widen: true }), mandates: [live()] });
   const ui = screen({ now: NOW, fetch({ method, body }) { if (method === 'POST') { assert.equal(body.action, 'mandate.agree'); state = view({ mandates: [live({ id: 'm2', workKinds: body.workKinds, priceCapYen: body.priceCapYen })] }); } return { body: state }; } });

@@ -20,7 +20,7 @@ import type { RegistrationHandoff } from './noah-hands-executors.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import { NOAH_EARN_CAPS } from './noah-hand-caps.ts';
-import { NOAH_MANDATE_TERMS, mandateRenewable, mandateScopeInput, mandateWorkKinds, type NoahHandTerms, type ScopedMandate } from './noah-hand-terms.ts';
+import { NOAH_MANDATE_TERMS, mandateNeedsReagree, mandateRenewable, mandateScopeInput, mandateWorkKinds, type NoahHandTerms, type ScopedMandate } from './noah-hand-terms.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export type NoahHandsApiDeps = {
@@ -80,11 +80,13 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   const known = () => new Map<string, HandLevel>([...Object.keys(NOAH_HAND_SOURCES).map((id) => [id, 'none'] as const), ...deps.destinations().map((d) => [d.id, d.level] as const)]);
   /** 決まりに何も書いていない相手（本人が注意に同意した時だけ応募できる）。 */
   const silent = (id: string) => !!deps.rule && NOAH_HAND_NAMES.some((h) => deps.rule!(h, id) === 'silent');
-  const mandateView = (m: ScopedMandate, scoped: boolean) => ({
+  /** reagree: 出し直しが要る（文の版・設計・範囲の行のどれかが今と合わない）。その時は、延ばせるとは言わない。 */
+  const mandateView = (m: ScopedMandate, scoped: boolean, reagree: boolean) => ({
     id: m.id, agentId: m.agentId, hands: m.hands, level: m.level, destinations: m.destinations, sendsPerDay: m.sendsPerDay, signupsPerMonth: m.signupsPerMonth,
     mode: m.mode, future: m.future, acks: m.acks.map((a) => a.destination), agreedAt: m.agreedAt, expiresAt: m.expiresAt, revokedAt: m.revokedAt,
     // 範囲の行がある委任状だけ: 仕事の種類・1 件の金額の上限・何期目か・今 1 回押して延ばせるか。
-    ...(scoped && m.scope ? { workKinds: m.scope.workKinds, priceCapYen: m.scope.priceCapYen, term: m.scope.term, renewable: mandateRenewable(m, now()) } : {}),
+    ...(scoped && m.scope ? { workKinds: m.scope.workKinds, priceCapYen: m.scope.priceCapYen, term: m.scope.term, renewable: !reagree && mandateRenewable(m, now()) } : {}),
+    ...(reagree ? { reagree } : {}),
   });
 
   async function view(owner: string, ownerScope: string, agentId: string | null, scoped: boolean) {
@@ -96,6 +98,13 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const live = agentId ? mandates.find((m) => m.revokedAt === null && m.expiresAt > now()) : undefined;
     const streak = recent.filter((c) => !isHandName(c.hand) || NOAH_HAND_LEDGER[c.hand].kind !== 'read').slice(0, NOAH_MANDATE_TERMS.widenStreak);
     const widen = !!live && streak.length === NOAH_MANDATE_TERMS.widenStreak && streak.every((c) => c.reason === 'out_of_scope' && c.mandateId === live.id);
+    // 止めていない委任状ごとに、今の設計と比べて、出し直しが要るかを見る（範囲の表がある時だけ。無い時の返事は、前と同じ）。
+    const standing = scoped ? [...new Set(mandates.filter((m) => m.revokedAt === null).map((m) => m.agentId))] : [];
+    const digests = new Map(await Promise.all(standing.map(async (id) => {
+      const design = id === agentId ? plan : (await deps.agents.get(owner, id).catch(() => null))?.plan;
+      return [id, design ? await handDesignDigest(design) : null] as const;
+    })));
+    const reagree = (m: ScopedMandate) => scoped && m.revokedAt === null && mandateNeedsReagree(m, digests.get(m.agentId) ?? null);
     return {
       open: true, ownerScope,
       ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),
@@ -111,7 +120,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
         workKinds: mandateWorkKinds(), priceCapYenDefault: NOAH_MANDATE_TERMS.priceCapYenDefault, priceCapYenMax: L.priceMaxYen,
         noticeDays: [...NOAH_EARN_CAPS.mandateNoticeDays], firstDays: NOAH_EARN_CAPS.applications.rampDays, firstPerDay: NOAH_EARN_CAPS.applications.rampPerWindow, widen,
       } } : {}),
-      mandates: mandates.map((m) => mandateView(m, scoped)),
+      mandates: mandates.map((m) => mandateView(m, scoped, reagree(m))),
       ...(deps.dispatch ? await dove(owner, agentId, designHands(plan?.hands) ?? []) : {}),
       calls: recent.map((c) => ({
         id: c.id, agentId: c.agentId, hand: c.hand, destination: c.destination, target: c.targetKey, decision: c.decision, reason: c.reason, state: c.state, createdAt: c.createdAt, settledAt: c.settledAt,
