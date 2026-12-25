@@ -315,9 +315,9 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         // 戻ってきた振込を「送れていない」に戻す。payoutRef は、送った時の振込の番号（今の印の番号と同じ時だけ戻す）。
         // returnRef は、戻ってきた入金の番号（銀行の明細の番号）。銀行の戻りを見てから戻すための証拠なので、無ければ断る。
         exactly(input, ['month', 'code', 'payoutRef', 'returnRef']);
-        return json({
-          line: await store.markReturned(owner, teikibinMonth(input.month, now()), teikibinCode(input.code), teikibinReference(input.payoutRef), teikibinReturnRef(input.returnRef)),
-        });
+        return json(
+          await store.markReturned(owner, teikibinMonth(input.month, now()), teikibinCode(input.code), teikibinReference(input.payoutRef), teikibinReturnRef(input.returnRef)),
+        );
       case 'hold':
       case 'release':
         exactly(input, ['month', 'code']);

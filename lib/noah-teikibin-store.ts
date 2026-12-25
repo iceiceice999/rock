@@ -1300,6 +1300,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
    * payoutRef は、送った時の振込の番号。その行の今の印の番号と同じ時だけ戻す（別の人の行を、まちがって戻さない）。
    * returnRef は、戻ってきた入金の番号（銀行の明細の番号）。1 つの入金で戻せる印は 1 つだけ。送った時の番号は運営の画面に出ているので、
    * 同じ番号を写しただけの戻しは断る（銀行の戻りを見た事にならない）。
+   * changed は、この操作で戻ったか。もう戻してあった時は false（画面が「保存しました」と出さないため）。
    * 同じ戻しを 2 回・同時に送っても、戻った記録は 1 行（印 1 つに 1 行まで）。受け取り残高へ入れた行（akira: の番号）は、振込ではないので戻さない。
    */
   async function markReturned(owner: string, month: string, code: string, payoutRef: string, returnRef: string) {
@@ -1319,7 +1320,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     const returnRefUsed = () => one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_sent_returns WHERE return_ref=?', returnRef);
     if (line.payout_state !== 'paid' || line.payout_ref !== payoutRef) {
       // もう戻してある（同じ戻しの送り直し）。今の行をそのまま返す。
-      if (await returned()) return lineView(line);
+      if (await returned()) return { line: lineView(line), changed: false };
       throw new NoahAgentError(line.payout_state === 'paid' ? '振込の番号が、この行の印の番号と違います。戻ってきた振込の番号を確かめてください。' : 'この行は、振込済みではありません。', 409);
     }
     if (payoutRef.startsWith('akira:')) throw new NoahAgentError('受け取り残高へ入れた行は、振込ではないので、ここでは戻せません。', 409);
@@ -1365,7 +1366,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     if (!changed && !(await returned())) {
       throw new NoahAgentError((await returnRefUsed()) ? RETURN_REF_USED : '行の状態が変わりました。読み直してから、もう一度試してください。', 409);
     }
-    return lineView(after);
+    return { line: lineView(after), changed: changed > 0 };
   }
 
   /**

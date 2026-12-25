@@ -111,7 +111,7 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post }
       </p>
       <dl className={styles.facts} aria-label="送る額の合計">
         <div><dt>この月に配ると決まった額</dt><dd>{yen(table.decidedMinor)}</dd></div>
-        <div><dt>送った</dt><dd>{people(table.sent)}</dd></div>
+        <div><dt>送った・残高へ入れた</dt><dd>{people(table.sent)}</dd></div>
         <div><dt>まだ送っていない</dt><dd>{people(table.left)}</dd></div>
         <div><dt><NoahText text={"保留"} /></dt><dd>{people(table.held)}</dd></div>
       </dl>

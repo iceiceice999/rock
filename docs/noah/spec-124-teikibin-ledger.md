@@ -347,7 +347,7 @@
 | `GET ?people=1&after=` | 受け取る人の一覧（受け取り番号の順に 200 人ずつ）。有料の同意（`planConsent`）を添える |
 | `GET ?payouts=YYYY-MM&after=` | その月の人ごとの結果（受け取り番号の順に 500 行ずつ。`after` は前の頁の `next`）と、頁に関係なく、その月の全部の件数と総額（`totals`。2026-12-04。それまでは 500 行で切れた） |
 | `GET ?export=YYYY-MM` | 振込待ちの CSV（寄港日だけ。全部。1 か月の行は R17 で 1 万行まで） |
-| `GET ?send=YYYY-MM&after=` | 送る人の表（振込待ちの人だけ。受け取り番号の順に 500 人ずつ。寄港日の外では行が空）。`portDay`（開いているかと、知らせの文）・`decidedMinor`（配ると決まった額）・`sent`・`left`・`held`（人数と額）・`returned`（戻った記録。新しい順に 200 件）・`returnedCount`・`ready`（4.9 章の表があるか） |
+| `GET ?send=YYYY-MM&after=` | 送る人の表（振込待ちの人だけ。受け取り番号の順に 500 人ずつ。寄港日の外では行が空）。`portDay`（開いているかと、知らせの文）・`decidedMinor`（配ると決まった額）・`sent`（受け取り残高へ入れた人も数える）・`left`・`held`（人数と額）・`returned`（戻った記録。新しい順に 200 件）・`returnedCount`・`ready`（4.9 章の表があるか） |
 | `POST entry` | `month`・`kind`・`amount`・`source`・`reference`・`note` |
 | `POST void-entry` | `id`・`reason` |
 | `POST correction` | `originalId`・`month`（反映する月）・`kind`・`amount`・`source`・`reference`・`note`・`reason`（7.5 章。2026-12-04） |
@@ -357,7 +357,7 @@
 | `POST revoke` | `code`・`reason` |
 | `POST close` | `month`・`form`・`reserveBps`・`dividendBps`・`planPrice`（null 可）・`digest` |
 | `POST paid` | `month`・`code`・`payoutRef` |
-| `POST returned` | `month`・`code`・`payoutRef`（送った時の振込の番号）・`returnRef`（戻ってきた入金の番号。銀行の明細の番号）。どれも必ず要る（R25） |
+| `POST returned` | `month`・`code`・`payoutRef`（送った時の振込の番号）・`returnRef`（戻ってきた入金の番号。銀行の明細の番号）。どれも必ず要る（R25）。返す `changed` は、この操作で戻ったか（もう戻してあった時は `false` で、画面は「この番号の印は、もう戻してあります。変わりませんでした。」と出す） |
 | `POST hold`・`release` | `month`・`code` |
 | `POST goods` | `month`・`code`・`assignmentRef` |
 

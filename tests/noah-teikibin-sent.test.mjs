@@ -226,6 +226,7 @@ void test('a returned transfer goes back to not sent; the first mark and the ret
   // 同じ戻しを、もう一度・同時に送っても、戻った記録は 1 行。
   const [again, twice] = await Promise.all([returned('alice', 'gmo-0001'), returned('alice', 'gmo-0001', OPERATOR_2)]);
   assert.deepEqual([again.status, twice.status], [200, 200]);
+  assert.deepEqual([back.body.changed, again.body.changed, twice.body.changed], [true, false, false]);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 1);
   assert.throws(() => f.sql.prepare('DELETE FROM noah_teikibin_sent_returns').run(), /is kept/u);
   assert.throws(() => f.sql.prepare('UPDATE noah_teikibin_sent_returns SET returned_at=1').run(), /kept as written/u);
@@ -260,6 +261,7 @@ void test('two operators returning the same transfer at the same moment write on
   const [a, b] = await Promise.all([returned('alice', 'gmo-0001'), returned('alice', 'gmo-0001', OPERATOR_2)]);
   assert.deepEqual([a.status, b.status], [200, 200]);
   assert.deepEqual([a.body.line.payoutState, b.body.line.payoutState], ['pending', 'pending']);
+  assert.deepEqual([a.body.changed, b.body.changed].sort(), [false, true]); // 戻したのは、どちらか 1 人だけ。
   assert.equal(marks().length, 1);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 1);
   // 戻しが行を読んだ後・書く前に、別の運営が「戻す → 新しい番号で送り直す」を終えた: 遅れた戻しは、新しい印を動かさない。
@@ -276,7 +278,7 @@ void test('two operators returning the same transfer at the same moment write on
     return batch(statements);
   };
   const late = await returned('bob', 'gmo-0002');
-  assert.deepEqual([late.status, late.body.line.payoutState, late.body.line.payoutRef], [200, 'paid', 'gmo-0003']);
+  assert.deepEqual([late.status, late.body.line.payoutState, late.body.line.payoutRef, late.body.changed], [200, 'paid', 'gmo-0003', false]);
   assert.deepEqual(state('bob'), { state: 'paid', ref: 'gmo-0003' });
   assert.deepEqual(marks().filter((mark) => mark.code === codes.bob).map((mark) => [mark.attempt, mark.ref, mark.back === null]), [[1, 'gmo-0002', false], [2, 'gmo-0003', true]]);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 2);
@@ -698,12 +700,12 @@ void test('operator screen: on a port day each mark removes its person, a mark a
   const label = (name) => `${String(l.codes[name])} に「送った」の印を付ける`;
   assert.deepEqual(waiting(), l.sorted);
   assert.match(page.text(), /お金は、運営が自分で送ります。この画面からは送られません。/u);
-  assert.match(page.text(), /この月に配ると決まった額6,000 円送った0 人・0 円まだ送っていない3 人・6,000 円/u);
+  assert.match(page.text(), /この月に配ると決まった額6,000 円送った・残高へ入れた0 人・0 円まだ送っていない3 人・6,000 円/u);
   assert.doesNotMatch(page.text(), /寄港日に出す/u);
   await submit(label('alice'), { ref: ' gmo-0001 ' });
   assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'paid', month: MONTH, code: l.codes.alice, payoutRef: 'gmo-0001' });
   assert.deepEqual(waiting(), l.sorted.filter((code) => code !== l.codes.alice));
-  assert.match(page.text(), /送った1 人・2,000 円まだ送っていない2 人・4,000 円/u);
+  assert.match(page.text(), /送った・残高へ入れた1 人・2,000 円まだ送っていない2 人・4,000 円/u);
   // 別の運営が先に bob へ印を付けた後に、この画面から bob へ付ける: 断られ、表は読み直されて、bob は消える。
   assert.equal((await l.paid('bob', 'gmo-0002', OPERATOR_2)).status, 200);
   await submit(label('bob'), { ref: 'gmo-0003' });
@@ -721,6 +723,13 @@ void test('operator screen: on a port day each mark removes its person, a mark a
   assert.match(page.text(), /back-0001/u);
   assert.deepEqual(waiting(), l.sorted.filter((code) => code !== l.codes.bob));
   assert.match(page.text(), /1 件を表示（全 1 件・日本時間）/u);
+  assert.match(page.text(), /保存しました。/u);
+  // 送り直した後に、古い番号で「戻す」をもう一度: 何も変わらないので、「保存しました」と出さず、事実を出す。
+  await submit(label('alice'), { ref: 'gmo-0011' });
+  await submit(back, { code: l.codes.alice, ref: 'gmo-0001', back: 'back-0001' });
+  assert.match(page.text(), /この番号の印は、もう戻してあります。変わりませんでした。/u);
+  assert.doesNotMatch(page.text(), /保存しました。/u);
+  assert.deepEqual(l.state('alice'), { state: 'paid', ref: 'gmo-0011' });
   // 振込の番号は、画面のどの通信でも URL に入らない。
   for (const call of ui.calls) assert.doesNotMatch(call.url, /gmo-|back-/u);
 });

@@ -344,13 +344,14 @@ export default function NoahTeikibinOperator() {
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope },
         body: JSON.stringify(body),
       });
-      const answer = (await response.json()) as { error?: string };
+      const answer = (await response.json()) as { error?: string; changed?: boolean };
       if (!response.ok) {
         setNotice(answer.error ?? '操作できませんでした。');
         return;
       }
       done?.();
-      setNotice('保存しました。');
+      // changed: false は、戻してある印の送り直し（何も書いていない）。「保存しました」と出さない。
+      setNotice(answer.changed === false ? 'この番号の印は、もう戻してあります。変わりませんでした。' : '保存しました。');
       setPreview(null);
       await refresh(target, month);
     } catch {
