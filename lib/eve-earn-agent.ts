@@ -79,6 +79,8 @@ export type EveEarnAgentView = {
   stops: EveEarnStop[];
   /** 今日は始められず、次の日まで待っている（全体の枠・本人の 1 日の回数・混雑のどれか。どれかは、ここからは分からない）。 */
   tomorrow?: true;
+  /** tomorrow の時だけ付く。端末を閉じていると進まない人（次の日に Noah を開くと続く）。確かめられない時も付く。 */
+  whenOpen?: true;
   /** 行の版。無い時（none）は付かない。「また始める」の送り直しに使う。 */
   revision?: number;
   /** 本人が、この Agent を、自分の別の依頼で任せている（「稼ぐ」の印は無い）。稼ぐ運転としては見せない。 */
@@ -116,6 +118,8 @@ export type EveEarnAgentDeps = {
   connect(owner: string, agentId: string, id: string): Promise<void>;
   /** 続けて任せてよいか（本人の任せ方）。止めた時は EveEarnBlocked。 */
   authorize(owner: string, digest: string): Promise<void>;
+  /** 端末を閉じていても続く人か（続けて任せる仕組みと同じ確かめ）。渡さない時は、続かない人として扱う。 */
+  closedRuns?(owner: string): Promise<boolean>;
   now(): number;
   uuid(): string;
 };
@@ -268,12 +272,13 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     // 受付の返事が分からない実行（始まっていないかもしれない）は、動いているとは言わない。
     const goal = row.runningRunId ? await store.runGoal(row.runningRunId) : null, running = goal !== null && !goal.startsWith('~');
     const tomorrow = row.state === 'on' && !row.runningRunId && await store.pendingFrom(owner, row.agentId) === standingNextUtcMidnight(deps.now());
+    const whenOpen = tomorrow && await (deps.closedRuns?.(owner) ?? Promise.resolve(false)).catch(() => false) !== true;
     return {
       run: running ? { state: 'running', updatedAt: row.runningSince ?? row.updatedAt } : { state: 'stopped', updatedAt: row.lastRunAt ?? row.updatedAt },
       earn: {
         ownerScope, state: row.state, reason: row.reason, target,
         begun: now !== null && target !== null && await store.goalBegun(owner, row.agentId, now.goalId),
-        stops: target ? eveEarnStop(target, accounts) : [], revision: row.revision, ...(tomorrow ? { tomorrow: true as const } : {}),
+        stops: target ? eveEarnStop(target, accounts) : [], revision: row.revision, ...(tomorrow ? { tomorrow: true as const } : {}), ...(whenOpen ? { whenOpen: true as const } : {}),
       },
     };
   }

@@ -440,6 +440,51 @@ await test('混雑で何回かやり直した後に、別の理由（その日�
   }
 });
 
+await test('設定を閉じたまま・確かめが読めないまま 1 日たった出来事は、始めずに消し、1 回だけ知らせる。待たせている間も、期限は延びない', async (t) => {
+  for (const stop of ['closed', 'later']) {
+    let now = stop;
+    const w = world(t, { preflight: async () => now }), { f } = w;
+    await w.send(); await w.send('say:2');
+    const hours = async (n) => { for (let i = 0; i < n * 6; i += 1) { f.advance(10 * MIN); await f.engine.tick(); } };
+    await hours(23);
+    assert.deepEqual([codes(f, 'earn:expired'), f.count('noah_standing_events', "status = 'pending'")], [0, 2]);
+    await hours(2);
+    assert.deepEqual(f.rows('noah_standing_events', "source = 'owner_message'").map((row) => `${row.status}/${row.reason}`), ['skipped/expired', 'skipped/expired']);
+    assert.equal(codes(f, 'earn:expired'), 1, '2 つ消えても、知らせは 1 つ');
+    now = null; await hours(30);
+    assert.deepEqual([f.rt.starts.length, codes(f, 'earn:expired'), (await w.row()).state], [0, 1, 'on'], '開け直しても、消えた物は始まらない');
+    assert.equal(await w.send('say:3'), 'woken');
+    assert.equal(f.rt.starts.length, 1, 'もう一度送ると、始まる');
+  }
+  // 1 日たたないうちに開けた時は、続く。
+  let now = 'closed';
+  const w = world(t, { preflight: async () => now });
+  await w.send(); for (let i = 0; i < 20; i += 1) { w.f.advance(HOUR); await w.f.engine.tick(); }
+  now = null; w.f.advance(HOUR); await w.f.engine.tick();
+  assert.deepEqual([w.f.rt.starts.length, codes(w.f, 'earn:expired')], [1, 0]);
+});
+
+await test('Noah を開いている間だけ進む人: 「明日、Noah を開くと続きます」と言う。次の日に開けば続き、開かずに 1 日過ぎたら、1 回知らせる', async (t) => {
+  for (const wait of [12 * HOUR, 50 * HOUR]) {
+    const w = world(t, { closed: [] }), { f } = w, tries = 1 + NOAH_STANDING_LIMITS.earnStartRetries;
+    f.rt.outcomes = Array.from({ length: tries }, () => ({ kind: 'not-started', why: 'busy' }));
+    await w.send();
+    for (let i = 0; i < 70; i += 1) { f.advance(MIN); await f.engine.pump(OWNER); }
+    assert.deepEqual([(await w.view()).tomorrow, (await w.view()).whenOpen, f.rt.starts.length], [true, true, tries]);
+    f.set(Date.UTC(2026, 11, 14) + wait - 12 * HOUR + MIN); await f.engine.tick(); await f.engine.pump(OWNER); f.advance(MIN); await f.engine.pump(OWNER);
+    assert.deepEqual([f.rt.starts.length, codes(f, 'earn:expired')], wait === 12 * HOUR ? [tries + 1, 0] : [tries, 1]);
+  }
+});
+
+await test('ほかの Agent の出来事が期限で消えた時と、本人が止めている「稼ぐ」の Agent では、新しい知らせを出さない', async (t) => {
+  const w = world(t, { preflight: async () => 'closed' }), { f } = w;
+  await w.send(); await w.halt();
+  await f.entrust(); await f.message();
+  for (let i = 0; i < 30; i += 1) { f.advance(HOUR); await f.engine.tick(); }
+  assert.ok(f.count('noah_standing_events', "reason = 'expired'") >= 2);
+  assert.equal(codes(f, 'earn:expired'), 0);
+});
+
 await test('次の日へ回しても、待った順番は残る。一番先に送った人が、先に選ばれる', async (t) => {
   const late = ['user-a', 'user-b', 'user-c'], w = world(t, { closed: ['user-z', ...late] }), { f } = w, served = [];
   let room = 0; // 空いている枠。無い時は、全部断られる

@@ -131,6 +131,8 @@ export function standingClosedRuns(config: Record<string, string | undefined>) {
 export type NoahStandingParts = {
   db: D1Database; store: NoahStandingStore; engine: NoahStandingEngine; cipher: NonNullable<ReturnType<typeof noahSnsCipher>>;
   runtime: ReturnType<typeof standingCloudRuntime>; authorize(owner: string, digest: string): Promise<void>;
+  /** 端末を閉じていても続く人か。 */
+  closedRuns(owner: string): Promise<boolean>;
 };
 
 const closed = () => ({
@@ -176,7 +178,7 @@ export function noahStandingService() {
     });
     const digestTarget = NOAH_EVE_HERMES_PROJECT;
     const authorize = (owner: string, digest: string) => base.authorize(owner, digestTarget, 'run', digest, false);
-    const parts: NoahStandingParts = { db, store, engine, cipher, runtime, authorize };
+    const parts: NoahStandingParts = { db, store, engine, cipher, runtime, authorize, closedRuns };
     const handle = createNoahStandingApi({
       open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns,
       authorize,

@@ -490,9 +490,15 @@ await test('次の日まで待つ時は、画面に 1 行出す。理由を言�
   await page.flush();
   assert.match(page.text(), /今は始められませんでした。明日、続きます。/u);
   assert.doesNotMatch(page.text(), /受け付けました|作り始めます|枠/u);
-  const other = earnWorld({ locale: 'en', earn: wait, reply: () => 'woken' });
-  await other.page.flush();
-  assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
+  // Noah を開いている間だけ進む人には、開くと続く、と言う。
+  const open = earnWorld({ earn: { ...wait, whenOpen: true }, reply: () => 'woken' });
+  await open.page.flush();
+  assert.match(open.page.text(), /今は始められませんでした。明日、Noah を開くと続きます。/u);
+  for (const earn of [wait, { ...wait, whenOpen: true }]) {
+    const other = earnWorld({ locale: 'en', earn, reply: () => 'woken' });
+    await other.page.flush();
+    assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
+  }
 });
 
 await test('用意が、決めた回数の送り直しで終わらない時: 「少し待ってください」を出したままにせず、「もう一度始める」を出す。押すと、同じ番号で送り直す', async () => {

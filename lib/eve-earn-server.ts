@@ -32,6 +32,7 @@ function earnAgent(parts: StandingParts): EveEarnAgent {
       },
     },
     inspect: (owner, agentId) => parts.runtime.inspect(owner, agentId),
+    closedRuns: (owner) => parts.closedRuns(owner),
     async connect(owner, agentId, id) {
       const outcome = await parts.runtime.connect(owner, agentId, id);
       blocked(outcome.status, outcome.confirmationRequired);

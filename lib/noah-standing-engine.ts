@@ -468,7 +468,19 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         }
       } catch { log({ stage: 'sweep', outcome: 'error' }); }
     }
-    swept += await store.expirePending(now - L.pendingTtlMs, now, scope.ownerId).catch(() => 0);
+    const lost = await store.expirePending(now - L.pendingTtlMs, now, scope.ownerId).catch(() => []);
+    swept += lost.length;
+    // 「稼ぐ」の Agent: 始まらないまま期限で消えた事を、黙っていない（1 日に 1 回まで）。見るだけの合図（schedule）が消えた時と、本人が止めている時は、言わない。
+    const told = new Set<string>();
+    for (const event of lost) {
+      const key = `${event.ownerId}\0${event.agentId}`;
+      if (event.source === 'schedule' || told.has(key)) continue;
+      told.add(key);
+      try {
+        const agent = await store.agent(event.ownerId, event.agentId);
+        if (agent && agent.state !== 'paused' && await isEarn(agent)) await dayNotice(agent, 'earn:expired');
+      } catch { log({ stage: 'sweep', outcome: 'error' }); }
+    }
     for (const agent of await store.idleAgents(now, L.idleMs, L.idleReports, scope.ownerId)) {
       try {
         if (await store.systemState(agent.ownerId, agent.agentId, 'paused', 'idle', now)) { swept += 1; await dayNotice(agent, 'paused:idle'); }

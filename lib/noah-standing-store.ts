@@ -301,12 +301,12 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       return write(async () => (await db().prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = ?, payload_cipher = NULL, finished_at = ? WHERE owner_id = ? AND agent_id = ? AND status = 'pending'`)
         .bind(reason, now, ownerId, agentId).run()).meta.changes);
     },
-    /** 待ちのまま期限を過ぎた出来事（waitingSince より前から待っている物。数え方は WAITING_SINCE）を skipped（expired）にする。 */
-    async expirePending(waitingSince: number, now: number, ownerId?: string): Promise<number> {
-      const d = readDb(); if (!d) return 0;
+    /** 待ちのまま期限を過ぎた出来事（waitingSince より前から待っている物。数え方は WAITING_SINCE）を skipped（expired）にする。返すのは、消した物。 */
+    async expirePending(waitingSince: number, now: number, ownerId?: string): Promise<{ ownerId: string; agentId: string; source: NoahStandingSource }[]> {
+      const d = readDb(); if (!d) return [];
       const s = scoped(ownerId);
-      return read(async () => (await d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'expired', payload_cipher = NULL, finished_at = ? WHERE status = 'pending' AND ${WAITING_SINCE} <= ?${s.sql}`)
-        .bind(now, waitingSince, ...s.args).run()).meta.changes, 0);
+      return read(async () => (await all(d.prepare(`UPDATE noah_standing_events SET status = 'skipped', reason = 'expired', payload_cipher = NULL, finished_at = ? WHERE status = 'pending' AND ${WAITING_SINCE} <= ?${s.sql} RETURNING owner_id, agent_id, source`)
+        .bind(now, waitingSince, ...s.args))).map((r) => ({ ownerId: str(r.owner_id), agentId: str(r.agent_id), source: str(r.source) as NoahStandingSource })), []);
     },
     async events(ownerId: string, agentId: string): Promise<StandingEventRow[]> {
       const d = readDb(); if (!d) return [];
