@@ -145,6 +145,30 @@ void test('途中で止まった回の数は読まない。10 分たてば、ほ
   assert.equal(w.f.sql.prepare('SELECT COUNT(*) AS n FROM noah_rank_counts').get().n, 0);
 });
 
+void test('途中で失敗した時と、ほかの要求が数えている時は、同じ実行環境でも、10 分後にもう一度試す。数え終えたら、同じ回は聞き直さない', async t => {
+  const { w, connect, counts, now } = await ranked(t, 1);
+  connect('user-a', 1, now - DAY);
+  const at = noahRankSlot(now).startsAt + 1000;
+  let fail = true, asked = 0;
+  const db = { prepare: sql => { asked += 1; if (fail && /GROUP BY family_key/.test(sql)) throw Error('一時的な失敗'); return w.f.db.prepare(sql); }, batch: statements => w.f.db.batch(statements) };
+  await assert.rejects(rollupNoahRankIfDue({ db, now: () => at }), /一時的な失敗/);
+  fail = false;
+  // 10 分たつまでは、DB に聞かない。
+  const before = asked;
+  assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + NOAH_RANK.retryMs - 1 }), { counted: null });
+  assert.equal(asked, before);
+  assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + NOAH_RANK.retryMs }), { counted: 1 });
+  assert.deepEqual(counts(), people([1, 1]));
+  const done = asked;
+  for (const minutes of [21, 60, 300]) assert.deepEqual(await rollupNoahRankIfDue({ db, now: () => at + minutes * 60_000 }), { counted: null });
+  assert.equal(asked, done, '数え終えた実行環境は、同じ回に聞き直さない');
+  // ほかの要求が数えている（そして、途中で止まった）時: 待っていた実行環境も、10 分後に自分でやり直せる。
+  const next = noahRankSlot(now).startsAt + 6 * HOUR + 1, other = { prepare: sql => w.f.db.prepare(sql), batch: statements => w.f.db.batch(statements) };
+  w.f.sql.prepare("UPDATE noah_rank_rollups SET slot=?, started_at=? WHERE id='connected'").run(noahRankSlot(next).slot, next);
+  assert.deepEqual(await rollupNoahRankIfDue({ db: other, now: () => next + 5000 }), { counted: null });
+  assert.deepEqual(await rollupNoahRankIfDue({ db: other, now: () => next + 5000 + NOAH_RANK.retryMs }), { counted: 1 });
+});
+
 void test('何も入っていない DB に migration を 2 回流しても、定義が変わらない。足すだけ', async t => {
   const { w } = await ranked(t, 1);
   const schema = () => w.f.sql.prepare("SELECT name, sql FROM sqlite_master WHERE name LIKE 'noah_rank_%' ORDER BY name").all().map(row => String(row.name) + ':' + String(row.sql));

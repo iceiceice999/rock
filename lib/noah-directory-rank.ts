@@ -32,8 +32,9 @@ export function noahRankSlot(now: number): { slot: string; startsAt: number } {
 
 const marks = (count: number) => Array.from({ length: count }, () => '?').join(',');
 const chunk = <T>(values: readonly T[], size: number) => Array.from({ length: Math.ceil(values.length / size) }, (_, index) => values.slice(index * size, (index + 1) * size));
-// この実行環境が、その回をもう試した DB（数えた・ほかの要求が数えた・表がまだ無い、のどれでも）。同じ回の間は、DB に聞き直さない。
-const tried = new WeakMap<object, string>();
+// この実行環境が、その回をもう試した DB。again は、もう一度試してよくなる時刻。
+// この実行環境が数え終えたら、同じ回の間は聞き直さない。失敗した・ほかの要求が数えている・表がまだ無い時は、retryMs の後に、もう一度試す。
+const tried = new WeakMap<object, { slot: string; again: number }>();
 
 /**
  * 数え直す時が来ていれば、数える。一覧を返した後（waitUntil）で呼ぶ。数えなかった時は counted が null。
@@ -41,8 +42,9 @@ const tried = new WeakMap<object, string>();
  */
 export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{ counted: number | null }> {
   const { db } = deps, at = (deps.now ?? Date.now)(), { slot, startsAt } = noahRankSlot(at);
-  if (tried.get(db) === slot) return { counted: null };
-  tried.set(db, slot);
+  const last = tried.get(db);
+  if (last?.slot === slot && at < last.again) return { counted: null };
+  tried.set(db, { slot, again: at + NOAH_RANK.retryMs });
   const prepare = (sql: string, ...args: (string | number)[]) => db.prepare(sql).bind(...args);
   // その回の 1 つ目の要求だけが数える。数え終えていない回は、始めてから retryMs たてば、ほかの要求がやり直せる（途中で止まった時のため）。
   const claimed = await prepare(`INSERT INTO noah_rank_rollups(id, slot, started_at) VALUES('connected', ?, ?)
@@ -85,6 +87,7 @@ export async function rollupNoahRankIfDue(deps: NoahRankDependencies): Promise<{
     prepare("UPDATE noah_rank_rollups SET ready_slot = ? WHERE id = 'connected' AND slot = ?", slot, slot),
     prepare("DELETE FROM noah_rank_counts WHERE slot <> ? AND EXISTS (SELECT 1 FROM noah_rank_rollups WHERE id = 'connected' AND ready_slot = ?)", slot, slot),
   ]);
+  tried.set(db, { slot, again: Infinity });
   return { counted: counts.length };
 }
 
