@@ -14,17 +14,20 @@ import { eveLatestRun } from '@/lib/eve-run-records';
 import NoahAgentLineage from '@/components/noah-agent-lineage';
 import { eveCatalogInheritance, eveCatalogLineageCast, eveCatalogLineageView } from '@/lib/eve-agent-lineage-catalog';
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ engineering?: string; lang?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ engineering?: string; lang?: string; version?: string }> };
 
-async function load({ params }: Props) {
+async function load({ params, searchParams }: Props) {
   const { id } = await params;
+  // 家系図の版の流れから、古い版も開ける（R-noah-gene-01）。版が無い時は、一番新しい版。
+  const { version } = await searchParams;
+  if (version !== undefined && (typeof version !== 'string' || !/^[1-9]\d{0,5}$/u.test(version))) return null;
   let decoded = id;
   try {
     decoded = decodeURIComponent(id);
   } catch {
     return null;
   }
-  const c = eveCombinationFile(decoded);
+  const c = eveCombinationFile(decoded, version === undefined ? undefined : Number(version));
   return c ? { c, entry: eveCatalogEntry(c) } : null;
 }
 
