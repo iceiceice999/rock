@@ -14,6 +14,8 @@ import { noahVenue, readableVenue, venueSendMode, type HandLevel, type HandName 
 /** level は、登録先の項目から決めた本人情報の段。本人確認の書類（document）が要る登録は、表に何と書いてあっても本人がする。 */
 export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none'): HandRuleVerdict {
   if (hand === 'earn.sources.read') return 'allowed';
+  // 入金を読み戻す手は、Noah の中の照合済みの記録を読むだけ。売り場へは、つながない。
+  if (hand === 'earn.payment.readback') return 'allowed';
   if (hand === 'registration.start') return level !== 'document' && noahVenue(destination)?.personOnly.length === 0 ? 'allowed' : 'person';
   if (hand !== 'earn.proposal.send') return 'unknown';
   const venue = readableVenue(destination);

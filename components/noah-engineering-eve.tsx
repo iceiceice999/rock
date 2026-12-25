@@ -1116,6 +1116,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <p className={styles.note}>{t('自分用Agentは、この設計を使って文章の整理や計画の下書きを作ります。実行先はNoahの無料クラウドです。外部サービスを使う工程には別途接続が必要です。')}</p>
           </details>
           {!!message.plan.hands?.length && <p data-eve-hands="">{t('この Agent が持つ手')}: {message.plan.hands.filter(isHandName).map(h=>`${t(NOAH_HAND_LEDGER[h].label)}（${t(NOAH_HAND_LEDGER[h].summary)}）`).join(' ')}</p>}
+          {!!message.plan.hands?.length && <p data-eve-hands-planned="">{t('予定（まだ使えません）')}: {Object.values(NOAH_HAND_LEDGER).filter(h=>h.status==='planned').map(h=>t(h.label)).join('・')}</p>}
           <details className={styles.fold}><summary>{t('工程と接続先')} · {message.plan.steps.length}</summary>
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}

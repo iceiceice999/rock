@@ -11,7 +11,7 @@
 import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
-import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
+import { createPaymentReadbackExecutor, createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { noahRewardOrder } from './noah-reward-lens-server';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
@@ -23,6 +23,7 @@ import { registrationProfileResolver } from './noah-registration-profile';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
+import { noahFirstEarningStore } from './noah-first-earning';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
 import { noahSnsCipher } from './noah-sns-accounts';
@@ -102,6 +103,8 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
+      // 照合の記録（今ある「最初の入金」）が開いている時だけつながる。
+      'earn.payment.readback': createPaymentReadbackExecutor({ status: config().NOAH_FIRST_EARNING === 'true' ? async (owner, now) => noahFirstEarningStore(db).status(await ownerScopeFor(owner), now) : null }),
       'registration.start': createRegistrationExecutor({
         providers, start: registrationStart(providers, runtime),
         profile: async (owner) => {

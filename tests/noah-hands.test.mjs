@@ -29,9 +29,9 @@ const passing = (over = {}) => {
   };
 };
 
-void test('台帳: ready は 3 つ、planned は 3 つ。planned と台帳に無い手の引数は null', () => {
-  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send']);
-  for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'earn.payment.readback', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
+void test('台帳: ready は 4 つ、planned は 2 つ。planned と台帳に無い手の引数は null', () => {
+  assert.deepEqual(Object.entries(NOAH_HAND_LEDGER).filter(([, e]) => e.status === 'ready').map(([n]) => n), ['earn.sources.read', 'registration.start', 'earn.proposal.send', 'earn.payment.readback']);
+  for (const hand of ['earn.reply.send', 'earn.delivery.submit', 'web.open', 'code.run', '']) assert.equal(handArgs(hand, { source: 'coconala-requests' }), null, hand);
 });
 
 void test('引数: 形と大きさ。これ以外の鍵は拒む', () => {
