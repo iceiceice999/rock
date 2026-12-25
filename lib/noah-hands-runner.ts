@@ -46,6 +46,7 @@ export type NoahHandsRunnerDeps = {
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
   offerFloorYen?: (offer: string) => number | null;
+  rewardOrder?: (owner: string) => Promise<{ ids: string[] } | null>;
   log?: (line: Record<string, unknown>) => void;
 };
 export type HandRunEvent = { eventKey: string; text: string };
@@ -95,9 +96,14 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
     await store.staleToUnknown(input.ownerId, input.runId, now);
     await store.markRun({ runId: input.runId, ownerId: input.ownerId, agentId: input.agentId, mandateId: mandate.id, designDigest: await handDesignDigest(input.plan), now });
     const destinations = [...new Set(mandate.destinations)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const order = hands.includes('earn.sources.read') ? await deps.rewardOrder?.(input.ownerId).catch(() => null) : null;
     return {
       version: NOAH_STANDING_PROMPT_VERSION_V2,
-      render: (plan: SavedPersonalPlan, context: string) => personalStandingPromptV2(plan, context, handPromptLines(designHands(plan.hands) ?? []), destinations),
+      render: (plan: SavedPersonalPlan, context: string) => {
+        const lines = handPromptLines(designHands(plan.hands) ?? []);
+        if (order?.ids.length) lines.push(`本人が選んだ順 ${order.ids.join('、')}`);
+        return personalStandingPromptV2(plan, context, lines, destinations);
+      },
     };
   }
 

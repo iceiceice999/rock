@@ -13,6 +13,7 @@ import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
 import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
+import { noahRewardOrder } from './noah-reward-lens-server';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
 import { createNoahHandsStore } from './noah-hands-store';
 import { personalAgents } from './noah-personal-agents';
@@ -92,6 +93,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
     // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
     rule: ruleFor(known),
+    rewardOrder: (owner) => noahRewardOrder(owner, db),
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
