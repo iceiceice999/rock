@@ -1,7 +1,9 @@
 /**
- * Eve が作る前に、負の台帳を 1 回引く（W-noah-data-commons-5。R-noah-data-commons-03）。
+ * Eve が作る前に、負の台帳を 1 回引く（W-noah-data-commons-5。R-noah-data-commons-03・R-noah-data-commons-11）。
  *
  * 困りごとが消えた道がもうある時だけ、「この道で消えた人が N 人います。先に試しますか」を出すための材料を返す。
+ *  - 知らせが出るのは、公開に同意した人が 3 人（候補）以上の型だけ。人数と同意の条件はサーバー（lib/noah-pain-ledger.ts）が効かせ、足りない時は build を返す。
+ *    ここでは数え直さない。build が返ったら、何も出さずに作る流れへ進む。
  *  - 欲しい成果の型（want）は、部品のカードの produces。台帳に記録する時（components/noah-pain-entrance.tsx）と同じ決め方なので、同じ困りごとなら同じ型になる。
  *    1 つに決まらない相談（合うカードが無い・どれか聞かないと決まらない）では null を返し、台帳を引かない。
  *  - 外へ送るのは型だけ。相談の文は送らない。

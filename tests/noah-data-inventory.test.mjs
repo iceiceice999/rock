@@ -9,6 +9,7 @@ import { noahHomeSignalKey } from '../lib/noah-home-signals.ts';
 import { closedNoahEye, createNoahEyeService } from '../lib/noah-eye-api.ts';
 import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { drawEyeData, eyeDataLines } from '../lib/eye/data-panel.ts';
+import { noahReviewerAccess } from '../lib/noah-reviewer.ts';
 import { startEyeKit } from '../lib/eye/kit.ts';
 import { eyeKeyHash, eyeNewKey } from '../lib/eye/publish.ts';
 import { eyeShown, installEyeDom } from './fixtures/noah/eye-dom.mjs';
@@ -187,6 +188,35 @@ void test('運営者だけ: 運営者には行、鍵を持つ人・だれでも�
   assert.match(response.headers.get('cache-control'), /private, no-store/);
   assert.equal(body.rows.length, NOAH_DATA_INVENTORY.length);
   assert.doesNotMatch(JSON.stringify(body), /secret/);
+});
+
+void test('運営者でない人: サインインなし・ふつうの利用者・鍵を持つ人の、どの読み方の答えにも、データの行・件数・最後に入った時刻・人数が無い', async t => {
+  const sql = new DatabaseSync(':memory:'); t.after(() => sql.close()); sql.exec(source('drizzle/0093_noah_eye.sql'));
+  const store = createNoahEyeStore({ db: d1(sql).db }), key = eyeNewKey();
+  await store.insertKey({ id: '00000000-0000-4000-8000-000000000002', keyHash: await eyeKeyHash(key), label: 'Invited', audience: 'guest', mode: 'publish', createdBy: 'operator', createdAt: NOW, expiresAt: NOW + 86_400_000, revokedAt: null, lastUsedAt: null });
+  const rows = noahDataView(Object.fromEntries(NOAH_DATA_INVENTORY.map((item, i) => [item.id, { count: 987_001 + i, people: 987_101, last: NOW }])));
+  let account = '', counted = 0;
+  // 運営者かどうかは、本番の lib/noah-operator.ts と同じく、登録した人の一覧（lib/noah-reviewer.ts）で決める。
+  const owner = async request => {
+    const access = noahReviewerAccess(async () => account, 'operator'); await access.authenticate(request);
+    return account && access.reviewers.includes(account) ? { owner: account, name: null } : null;
+  };
+  const service = createNoahEyeService({ open: true, store, now: () => NOW, owner, data: async () => { counted++; return rows; } });
+  const ask = (query, headers = {}) => service.handle(new Request('https://noah.test/api/noah/eye' + query, { headers }));
+  account = 'operator';
+  assert.deepEqual((await (await ask('?data=1')).json()).rows, rows, '運営者には出る（見張る相手が、本当に入っている）');
+  assert.equal(counted, 1);
+  const kept = NOAH_DATA_INVENTORY.flatMap(item => [item.id, item.item, item.purpose, ...item.places.map(place => place.name)]);
+  for (const [who, id, headers] of [['サインインなし', '', {}], ['ふつうの利用者', 'member', {}], ['ブラウザだけの本人', 'noah-browser:x', {}], ['鍵を持つ人', '', { 'X-Noah-Eye-Key': key }]]) {
+    account = id;
+    for (const query of ['', '?data=1', '?data=1&who=1', '?who=1', '?who=1&data=0', '?page=/noah', '?page=/noah&data=1', '?path=/eye&data=1']) {
+      const response = await ask(query, headers), text = await response.text(), at = `${who} ${query}`;
+      if (query.startsWith('?data=1')) assert.deepEqual([response.status, JSON.parse(text)], [404, { error: 'not_found' }], at);
+      for (const word of kept) assert.equal(text.includes(word), false, `${at}: ${word}`);
+      assert.doesNotMatch(text, /987\d{3}|2026-12-25|"(?:count|people|last|places|purpose)"/u, at);
+    }
+  }
+  assert.equal(counted, 1, '運営者でない人の時は、数える所まで行かない');
 });
 
 /** 欄を描くのに要る所だけの、偽の要素。 */
