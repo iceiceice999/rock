@@ -11,6 +11,8 @@ import { noahBrowserStarted } from '@/lib/noah-browser-start';
 import { useNoahBrowserReady } from './noah-browser-ready';
 import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffPut, noahHandoffTake } from '@/lib/noah-handoff';
 import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
+import { eveMakeHref, eveMakePress } from '@/lib/eve-make-handoff';
+import { useEveOneTap } from './eve-one-tap';
 import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
 import { NOAH_PAIN_EXAMPLES, noahPlainInputLabel, noahPlainToolLabel } from '@/lib/noah-pain-words';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
@@ -35,6 +37,7 @@ const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
 export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   const { locale, t } = useNoahLocale();
   const browserReady = useNoahBrowserReady();
+  const { open: oneTap } = useEveOneTap();
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
@@ -119,7 +122,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
 
   /** 困りごとの文を写す（Eve の相談の欄に、本人が貼る）。写せない端末では、自分で選んで写してもらう。 */
   async function copyPain() {
-    try { await navigator.clipboard.writeText(asked); setCopied('写しました。Eve の欄に貼ってください。'); }
+    try { await navigator.clipboard.writeText(asked); setCopied(oneTap ? t('写しました。') : '写しました。Eve の欄に貼ってください。'); }
     catch { setCopied('写せませんでした。上の欄の文を選んで写してください。'); }
   }
 
@@ -175,6 +178,12 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
     }
   }
 
+  // 設定 EVE_MAKE_ONE_TAP が開いている時は、写して貼らせずに、押した 1 回で言葉ごと Eve に渡す（言葉は URL に載せない）。
+  const makeNow = <>
+    <p className={own.small}>{t('この言葉を Eve のクラウドへ送って作ります。')}</p>
+    <Link className={styles.primary} href={eveMakeHref(engineeringEveHref('create', locale))} data-noah-make-one-tap="" onClick={() => { eveMakePress(asked); }}>{t('この Agent を作る')}</Link>
+  </>;
+
   return <main className={styles.page}>
     <Link className={styles.back} href="/noah"><NoahText text="ホームへ戻る" /></Link>
     <header className={styles.heading}><h1><NoahText text={"困りごとから選ぶ"} /></h1></header>
@@ -211,13 +220,14 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
         {makeAnswer && <div className={own.makeNotice} data-noah-make-answer={makeAnswer.kind} data-tone={makeAnswer.kind === 'unavailable' ? 'error' : 'warning'}>
           <strong>{t(makeAnswer.kind === 'wait' ? '作るのに少し待つ' : 'できない')}</strong>
           <p>{t(makeAnswer.reason)} {makeAnswer.kind === 'wait' ? t(makeAnswer.timeEstimate) : makeAnswer.kind === 'unavailable' ? t(makeAnswer.alternative) : ''}</p>
-          {makeAnswer.kind === 'wait' && !plan.declined && <Link className={styles.primary} href={EVE_CREATE_HREF}>{t('Eve に作ってもらう')}</Link>}
+          {makeAnswer.kind === 'wait' && !plan.declined && (oneTap ? makeNow : <Link className={styles.primary} href={EVE_CREATE_HREF}>{t('Eve に作ってもらう')}</Link>)}
           {makeAnswer.kind === 'unavailable' && <Link className={styles.secondary} href="/noah/inbox">{t(makeAnswer.alternative)}</Link>}
         </div>}
         {plan.declined && <div className={own.declined}>
-          <p className={own.lead}>{makeAnswer?.kind === 'unavailable' ? 'この操作には公式の受け口がありません。下の代わりの道を使ってください。' : '合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。'}</p>
+          <p className={own.lead}>{makeAnswer?.kind === 'unavailable' ? 'この操作には公式の受け口がありません。下の代わりの道を使ってください。' : oneTap ? t('合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらえます。') : '合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。'}</p>
+          {oneTap && makeAnswer?.kind !== 'unavailable' && makeNow}
           <div className={styles.actions}>
-            {makeAnswer?.kind !== 'unavailable' && <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>}
+            {!oneTap && makeAnswer?.kind !== 'unavailable' && <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>}
             <button type="button" className={styles.secondary} onClick={() => void copyPain()}>困りごとの文を写す</button>
             <button type="button" className={styles.secondary} onClick={() => choose(null)}>候補に戻る</button>
           </div>

@@ -260,10 +260,10 @@ export function designHands(value: unknown): HandName[] | undefined | null {
 
 /**
  * 設計の digest（委任状に同意した時の設計と、今の設計が同じか）。
- * 棚の記録（shelf）と、クラウドが選んだモデル（model）は、モデルに渡す設計ではないので入れない。
+ * 棚の記録（shelf）と、クラウドが選んだモデル（model）と、試験に通ったかの印（trial）は、モデルに渡す設計ではないので入れない。
  */
 export async function handDesignDigest(plan: Record<string, unknown>): Promise<string> {
-  const { model: _model, shelf: _shelf, ...design } = plan;
+  const { model: _model, shelf: _shelf, trial: _trial, ...design } = plan;
   return sha256(JSON.stringify(canonical(design)));
 }
 
