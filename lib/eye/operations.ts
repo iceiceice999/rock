@@ -268,7 +268,7 @@ export function showOperations(container: HTMLElement) {
           ),
           info.firstChild,
         );
-      // 負の解決の 4 つの数。読めなくても、ほかの並びは止めない。
+      // 負の解決の 7 つの数。読めなくても、ほかの並びは止めない。
       const need = eyeNeedText(
         await request<EyeNeedReport>('/api/noah/eye?need=1').catch(() => null),
       );

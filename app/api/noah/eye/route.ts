@@ -5,7 +5,7 @@ export const GET = async (request: Request) => {
     const receipt = await eyeMigrationReceipt();
     if (receipt) return receipt;
   }
-  // 負の解決の 4 つの数（「運転」の並び。運営者だけ）。段 2 の設定とは別。
+  // 負の解決の 7 つの数（「運転」の並び。運営者だけ）。段 2 の設定とは別。
   if (new URL(request.url).searchParams.get('need') === '1') return noahEyeNeed(request);
   return noahEyeService().handle(request);
 };

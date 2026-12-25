@@ -38,7 +38,7 @@ export function noahEyeService() {
   }
 }
 
-/** 負の解決の 4 つの数（lib/noah-eye-need.ts）。「運転」と同じ運営者の確かめを通った人だけに返す。 */
+/** 負の解決の 7 つの数（lib/noah-eye-need.ts）。「運転」と同じ運営者の確かめを通った人だけに返す。 */
 export function noahEyeNeed(request: Request): Promise<Response> {
   const config = env as unknown as Config;
   return eyeNeedResponse(request, { db: config.DB, account: revenueAccount, operator: owner => noahIsOperator(owner, config) });
