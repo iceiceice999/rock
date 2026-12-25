@@ -1,6 +1,6 @@
 import { parseNoahProfileLinks } from './noah-profile-links.ts';
 import { NOAH_EXTERNAL_TOOL_IDS } from './noah-page-routes.ts';
-import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_MAX_DOCUMENT, PROFILE_AVATAR_MAX_LENGTH, type NoahProfile, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
+import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_DOCUMENTS_CLOSED, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_AVATAR_MAX_LENGTH, type NoahProfile, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
 import { validateProfileFields, validateGrant, type NoahProfileStore } from './noah-profile-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -167,12 +167,9 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
       const user=await owner(request,true);
       if(request.method!=='POST')return json({error:'対応しない操作です。'},405);
       if(browserOnly(user))throw new NoahAgentError(NOAH_PROFILE_SIGNED_IN_ONLY,403);
-      const type=request.headers.get('content-type')??'';
-      if(!['application/pdf','image/png','image/jpeg'].includes(type))throw new NoahAgentError('PDF・JPEG・PNGを選んでください。',415);
-      let name='';try{name=decodeURIComponent(request.headers.get('X-Noah-File-Name')??'');}catch{throw new NoahAgentError('ファイル名を確認してください。');}
-      const revision=Number(request.headers.get('X-Noah-Profile-Revision'));
-      if(!request.headers.has('X-Noah-Profile-Revision')||!Number.isSafeInteger(revision))throw new NoahAgentError('保存情報を読み直してください。');
-      return view(user,await deps.store.addDocument(user,revision,name,type,await profileBody(request,PROFILE_MAX_DOCUMENT),request.headers.get('X-Noah-Consent-Version')??''));
+      // 本文は読まない（読める形の書類を、サーバーの記憶にも入れない）。
+      await request.body?.cancel();
+      throw new NoahAgentError(NOAH_PROFILE_DOCUMENTS_CLOSED,410);
     }),
     document:(request:Request,id:string)=>respond(async()=>{
       const user=await owner(request);const {meta,bytes}=await deps.store.document(user,id);

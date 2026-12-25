@@ -13,6 +13,7 @@ import {
   NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
   handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
+import { handNeedsRegistration, HAND_REGISTRATION_NONE, type HandRegistration } from './noah-hands-registration.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
@@ -42,6 +43,8 @@ export type NoahHandsRunnerDeps = {
   knownDestinations?: () => string[];
   /** 名乗る手: 本人がその登録先について決めた事（lib/noah-hands-executors.ts の registrationOwnerSetting）。省くと none。 */
   ownerSetting?: (ownerId: string, hand: HandName, destination: string) => Promise<HandOwnerSetting>;
+  /** 外へ送る・名乗る手: 登録エージェントが付いていて、要る項目がそろっているか（項目の名前だけ。値は返さない）。読めない時は、止まる。 */
+  registration: (ownerId: string, hand: HandName, destination: string) => Promise<HandRegistration>;
   /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。渡さない間は、読む手だけ通る。 */
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
@@ -63,8 +66,8 @@ const head = (text: string, n: number) => Array.from(text).slice(0, Math.max(0, 
 const defaultFloor = (offer: string) => SKY_GIG_OFFERS.find((o) => o.id === offer)?.floorYen ?? null;
 
 /** 出来事の中身（公開してよい短いまとめ。2,000 文字まで）。 */
-export function handResultText(input: { hand: string; destination: string | null; targetKey: string | null; state: HandCallState; reason: string | null; previous?: HandCallState; summary?: string }): string {
-  const base = { hand: head(input.hand, 60), destination: input.destination, target: input.targetKey, state: input.state, reason: input.reason, ...(input.previous ? { previous: input.previous } : {}) };
+export function handResultText(input: { hand: string; destination: string | null; targetKey: string | null; state: HandCallState; reason: string | null; previous?: HandCallState; missing?: string[]; summary?: string }): string {
+  const base = { hand: head(input.hand, 60), destination: input.destination, target: input.targetKey, state: input.state, reason: input.reason, ...(input.previous ? { previous: input.previous } : {}), ...(input.missing?.length ? { missing: input.missing } : {}) };
   const whole = JSON.stringify({ ...base, summary: head(input.summary ?? '', L.summaryChars) });
   return whole.length <= L.resultChars ? whole : JSON.stringify({ ...base, summary: '' });
 }
@@ -137,11 +140,12 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       const bounds = handWindows(now);
       const counts = await store.counts(owner, agentId, bounds);
       const owned = handKind(hand) === 'identity' && deps.ownerSetting ? await deps.ownerSetting(owner, hand, destination).catch(() => 'paused' as const) : undefined;
+      const registration = handNeedsRegistration(hand) ? await deps.registration(owner, hand, destination).catch(() => HAND_REGISTRATION_NONE) : undefined;
       const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
       const gate = handGate({
         now, open: deps.open, bound: !!deps.executors[hand], ownerId: owner, hand, args, destination, target, level, known: !!info,
         design, mandate, rule: deps.rule?.(hand, destination), brakes, previous, today: day, offerFloorYen: floor,
-        ...(owned ? { owner: owned } : {}), ...(posting !== undefined ? { posting } : {}),
+        ...(owned ? { owner: owned } : {}), ...(registration ? { registration } : {}), ...(posting !== undefined ? { posting } : {}),
         counts: { ...counts, runsThisRun: runs },
       });
       const call = {
@@ -150,7 +154,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       };
       const skip = async (reason: string, decision: 'skip' | 'ask', prev?: HandCallState) => {
         if (!await store.record({ ...call, decision, reason, state: 'skipped' })) return (await store.bySeq(runId, seq)) ? 'replay' : 'gone';
-        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'skipped', reason, previous: prev }));
+        push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'skipped', reason, previous: prev, missing: gate.missing }));
         // 聞く時は、同じ委任状・同じ印・同じ相手につき 1 回だけ知らせる。
         // 鍵は切らずに SHA-256 にする（相手の ID が長くても、別の知らせと同じ鍵にならない）。
         if (decision === 'ask') notices.push({ code: 'hands:ask', key: `hands:ask:${await sha256(JSON.stringify([mandate?.id ?? null, reason, destination]))}`, immediate: false });

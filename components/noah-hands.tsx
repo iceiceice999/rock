@@ -5,6 +5,7 @@
  * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
  * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
  */
+import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
@@ -22,7 +23,7 @@ type HandsView = {
   mandate: { text: string; textVersion: string; ackText: string };
   limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
   mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
-  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] } }[];
+  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number; handoff?: { name: string; url: string; fields: string[] }; missing?: string[] }[];
 };
 const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
 const STATE_LABEL: Record<string, string> = { claimed: '動かしています', sent: '渡しました', failed: '失敗しました', unknown: '結果が分かりません（送り直していません）', skipped: '見送りました' };
@@ -198,6 +199,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <span>{t(STATE_LABEL[call.state] ?? call.state)}</span>
         {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
           && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
+        {call.missing && <><span>{call.missing.length ? t('登録情報が足りないので、止めました。足りない項目: {fields}', { fields: call.missing.map(field => t(field)).join('・') }) : t('登録情報がそろいました。次に Agent が動く時に、もう一度試します。')}</span>
+          {call.missing.length > 0 && <div className={styles.actions}><a href={NOAH_PROFILE_DATA_HREF}>{t('登録情報を足す')}</a></div>}</>}
         {call.handoff && <><span>{t('この登録は、あなたがします。登録情報から入る項目: {fields}', { fields: call.handoff.fields.map(field => t(field)).join('・') })}</span>
           <div className={styles.actions}><a href={call.handoff.url}>{t('登録の画面を開く')}</a></div></>}
       </li>)}</ul>

@@ -2,17 +2,18 @@
 // 本人確認の書類（投函口）。作業票 292。保存済み情報（/noah/manage/connections?view=profile-data）の中に置く。
 // 書類は、この端末の中で、登録を実行する役の公開鍵で封をしてから送る。入れた物は二度と表示しない。
 // 設定が閉じている時・公開鍵が無い時は、何も描かない（HTML に 1 字も足さない）。
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { checkIdentityInput, NOAH_SEAL_KINDS, sealBase64, sealIdentity, type NoahSealKind, type NoahSealPublicKey } from '@/lib/noah-identity-seal';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import type { NoahIdentityDocument } from '@/lib/noah-profile-contract';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-identity-seal.module.css';
 
 type SealState = {
   available: true; ownerScope: string; keys: Pick<NoahSealPublicKey, 'kid' | 'jwk'>[]; consentVersion: string;
   seals: { id: string; kind: string; country: string; expiresOn: string; createdAt: number }[];
-  handovers: { id: string; destination: string; fields: string[]; state: string; createdAt: number }[];
+  handovers: { id: string; destination: string; kind: string | null; country: string | null; fields: string[]; state: string; createdAt: number }[];
 };
 const KIND_LABELS: Record<NoahSealKind, string> = { passport: 'パスポート', drivers_license: '運転免許証' };
 const STATE_LABELS: Record<string, string> = { started: '渡しています', sent: '渡しました', failed: '渡せませんでした', unknown: '結果が分かりません' };
@@ -22,7 +23,13 @@ async function readFile(file: File | null): Promise<Uint8Array | null> {
   return file && file.size ? new Uint8Array(await file.arrayBuffer()) : null;
 }
 
-export default function NoahIdentitySeal() {
+/**
+ * documents: 前の入れ方（サーバーの鍵）で置いた書類。本人が「投函口へ移す」を押すと、この端末に読み込んで、封をして入れ直す。
+ * 元の書類は自動では消さない。移した後に、本人が removeDocument を押す（消すのは戻せない操作）。
+ */
+export default function NoahIdentitySeal({ documents = [], removeDocument, beginFileSelection, endFileSelection }: {
+  documents?: readonly NoahIdentityDocument[]; removeDocument?: (id: string) => Promise<boolean>; beginFileSelection?: () => void; endFileSelection?: () => void;
+} = {}) {
   const { t, locale } = useNoahLocale();
   const [state, setState] = useState<SealState | null>(null);
   const [kind, setKind] = useState<NoahSealKind>('passport');
@@ -30,6 +37,17 @@ export default function NoahIdentitySeal() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [formKey, setFormKey] = useState(0);
+  const [moving, setMoving] = useState<{ id: string; name: string; bytes: Uint8Array } | null>(null);
+  const [moved, setMoved] = useState<string[]>([]);
+  const box = useRef<HTMLElement>(null);
+  const open = Boolean(state?.keys.length);
+  // 書類を選ぶ画面を閉じた時（cancel）も、裏に回った時の読み直しを元に戻す。
+  useEffect(() => {
+    const node = box.current;
+    if (!open || !node || !endFileSelection) return;
+    node.addEventListener('cancel', endFileSelection);
+    return () => node.removeEventListener('cancel', endFileSelection);
+  });
   useEffect(() => {
     let live = true;
     fetch(ENDPOINT, { cache: 'no-store', credentials: 'same-origin' })
@@ -49,7 +67,8 @@ export default function NoahIdentitySeal() {
   async function submit(form: HTMLFormElement) {
     setNotice('');
     const data = new FormData(form);
-    const files = (await Promise.all([readFile(data.get('file1') as File | null), readFile(data.get('file2') as File | null)])).filter((file): file is Uint8Array => Boolean(file));
+    const first = moving ? Promise.resolve(moving.bytes.slice()) : readFile(data.get('file1') as File | null);
+    const files = (await Promise.all([first, readFile(data.get('file2') as File | null)])).filter((file): file is Uint8Array => Boolean(file));
     const text = (name: string) => { const value = data.get(name); return typeof value === 'string' ? value : ''; };
     const number = text('number').trim().toUpperCase();
     const expiresOn = text('expiresOn');
@@ -65,7 +84,8 @@ export default function NoahIdentitySeal() {
       for (const part of envelope.parts) await post({ action: 'part', sealId, name: part.name, data: sealBase64(blobs[part.name]!) });
       setState(await post({ action: 'commit', sealId }));
       form.reset(); setFormKey(value => value + 1);
-      setNotice(t('封をして預けました。'));
+      if (moving) { moving.bytes.fill(0); setMoved(ids => [...ids, moving.id]); setMoving(null); setNotice(t('投函口へ移しました。元の書類は、まだ残っています。要らなければ「元の書類を消す」を押してください。')); }
+      else setNotice(t('封をして預けました。'));
     } catch (error) {
       setNotice(error instanceof Error ? t(error.message) : t('預けられませんでした。もう一度お試しください。'));
     } finally { setBusy(false); }
@@ -76,8 +96,25 @@ export default function NoahIdentitySeal() {
     catch (error) { setNotice(error instanceof Error ? t(error.message) : t('消せませんでした。')); }
     finally { setBusy(false); }
   }
+  async function move(document: NoahIdentityDocument) {
+    setBusy(true); setNotice('');
+    try {
+      const response = await fetch(`/api/noah/profile/documents/${document.id}`, { cache: 'no-store', credentials: 'same-origin' });
+      if (!response.ok) throw new Error('書類を取得できません。');
+      setMoving({ id: document.id, name: document.name, bytes: new Uint8Array(await response.arrayBuffer()) });
+      setNotice(t('下の欄に番号と有効期限を入れて、「封をして預ける」を押してください。'));
+    } catch { setNotice(t('書類を取得できません。')); }
+    finally { setBusy(false); }
+  }
+  async function removeOriginal(id: string) {
+    if (!removeDocument) return;
+    setBusy(true); setNotice('');
+    try { setNotice(t(await removeDocument(id) ? '消しました。' : '消せませんでした。')); }
+    finally { setBusy(false); }
+  }
+  const pick = { onClick: beginFileSelection, onChange: endFileSelection };
   const date = (at: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(at);
-  return <section className={styles.box} aria-labelledby="noah-identity-seal-title">
+  return <section ref={box} className={styles.box} aria-labelledby="noah-identity-seal-title">
     <h3 id="noah-identity-seal-title">{t('本人確認の書類（投函口）')}</h3>
     <p className={styles.lead}>{t('この端末の中で封をしてから預けます。')}{t('入れた書類は、Noah の画面にも、あなたにも、もう表示しません。登録を実行する時だけ開きます。')}{t('いつでも消せます。')}</p>
     <p className={styles.warn}>{t('マイナンバー（個人番号）が写った画像は入れないでください（マイナンバーカードの裏面・通知カード・個人番号入りの住民票）。法律で、預かれません。')}</p>
@@ -87,6 +124,15 @@ export default function NoahIdentitySeal() {
         <button type="button" className={styles.remove} disabled={busy} onClick={() => void remove(seal.id)} aria-label={t('消す')}><Trash2 size={18} aria-hidden="true" />{t('消す')}</button>
       </li>)}
     </ul>}
+    {documents.length > 0 && <div data-seal-legacy>
+      <p className={styles.lead}>{t('前に預けた書類は、封をする前の入れ方で保存しています。投函口へ移すと、封をした形だけになります。')}</p>
+      <ul className={styles.list} aria-label={t('前に預けた書類')}>{documents.map(document => <li key={document.id}>
+        <span>{document.name}</span>
+        {moved.includes(document.id)
+          ? <button type="button" className={styles.remove} disabled={busy} onClick={() => void removeOriginal(document.id)}><Trash2 size={18} aria-hidden="true" />{t('元の書類を消す')}</button>
+          : <button type="button" className={styles.remove} disabled={busy || state.seals.length >= 2 || moving?.id === document.id} onClick={() => void move(document)}>{t('投函口へ移す')}</button>}
+      </li>)}</ul>
+    </div>}
     {state.seals.length < 2 && <form key={formKey} className={styles.form} onSubmit={event => { event.preventDefault(); void submit(event.currentTarget); }}>
       <label>{t('書類の種類')}<select name="kind" value={kind} onChange={event => setKind(event.target.value as NoahSealKind)}>
         {NOAH_SEAL_KINDS.map(value => <option key={value} value={value}>{t(KIND_LABELS[value])}</option>)}
@@ -94,15 +140,17 @@ export default function NoahIdentitySeal() {
       <label>{t('発行国（英字 2 字）')}<input name="country" value={country} maxLength={2} autoComplete="off" onChange={event => setCountry(event.target.value.toUpperCase())} /></label>
       <label>{t('番号')}<input name="number" maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false} /></label>
       <label>{t('有効期限')}<input name="expiresOn" type="date" /></label>
-      <label>{t('画像（1 枚目）')}<input name="file1" type="file" accept="image/png,image/jpeg,application/pdf" /></label>
-      <label>{t('画像（2 枚目・無くてもよい）')}<input name="file2" type="file" accept="image/png,image/jpeg,application/pdf" /></label>
+      {moving
+        ? <p className={styles.note}>{t('1 枚目: {name}（前に預けた書類）', { name: moving.name })} <button type="button" className={styles.remove} disabled={busy} onClick={() => { moving.bytes.fill(0); setMoving(null); setNotice(''); }}>{t('やめる')}</button></p>
+        : <label>{t('画像（1 枚目）')}<input name="file1" type="file" accept="image/png,image/jpeg,application/pdf" {...pick} /></label>}
+      <label>{t('画像（2 枚目・無くてもよい）')}<input name="file2" type="file" accept="image/png,image/jpeg,application/pdf" {...pick} /></label>
       {kind === 'passport' && country === 'JP' && <p className={styles.note}>{t('2020 年 2 月 4 日以降に発行された旅券には、住所の欄がありません。住所の確認には使えない事があります。')}</p>}
       <button type="submit" className={styles.submit} disabled={busy}>{t('封をして預ける')}</button>
     </form>}
     {notice && <output className={styles.notice}>{notice}</output>}
     {state.handovers.length > 0 && <details className={styles.handovers}>
       <summary>{t('渡した記録')}</summary>
-      <ul>{state.handovers.map(item => <li key={item.id}>{date(item.createdAt)} · {item.destination} · {item.fields.join(', ')} · {t(STATE_LABELS[item.state] ?? item.state)}</li>)}</ul>
+      <ul>{state.handovers.map(item => <li key={item.id}>{date(item.createdAt)} · {item.destination} · {item.kind ? `${t(KIND_LABELS[item.kind as NoahSealKind] ?? item.kind)} ${item.country ?? ''} · ` : ''}{item.fields.join(', ')} · {t(STATE_LABELS[item.state] ?? item.state)}</li>)}</ul>
     </details>}
   </section>;
 }

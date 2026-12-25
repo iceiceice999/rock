@@ -1,16 +1,18 @@
 /**
- * 手の門（作業票 293 の 3.4・設計 6.2）。純粋な関数。上から順に 8 つの条件を見て、最初に欠けた所の印を返す。
+ * 手の門（作業票 293 の 3.4・設計 6.2）。純粋な関数。上から順に 9 つの条件を見て、最初に欠けた所の印を返す。
  * 判定は Agent の返事ではなく、このコードがする（AGENTS.md §7「Eve は自分が作った組み合わせを合格にしない」）。
- * skip は本人に聞かない・鳴らさない。ask は、欠けたのが「聞いてよい印」（new_destination・owner_confirm・changed・person_only。委任状が confirm の時は out_of_scope も）だけの時。
+ * skip は本人に聞かない・鳴らさない。ask は、欠けたのが「聞いてよい印」（new_destination・owner_confirm・changed・registration_missing・person_only。委任状が confirm の時は out_of_scope も）だけの時。
  */
 import {
   NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
 } from './noah-hands.ts';
+import type { HandRegistration } from './noah-hands-registration.ts';
 
 export type HandGateReason =
   | 'closed' | 'unbound'
   | 'not_in_design' | 'design_changed'
   | 'no_mandate' | 'expired' | 'revoked' | 'out_of_scope' | 'new_destination' | 'owner_denied' | 'owner_confirm' | 'changed'
+  | 'registration_missing'
   | 'unverified' | 'rule_silent' | 'rule_forbidden' | 'person_only'
   | 'brake'
   | 'already'
@@ -18,7 +20,7 @@ export type HandGateReason =
   | 'cap';
 export const HAND_GATE_REASONS: readonly HandGateReason[] = [
   'closed', 'unbound', 'not_in_design', 'design_changed', 'no_mandate', 'expired', 'revoked', 'out_of_scope', 'new_destination',
-  'owner_denied', 'owner_confirm', 'changed', 'unverified', 'rule_silent', 'rule_forbidden', 'person_only', 'brake', 'already', 'content', 'not_read', 'cap',
+  'owner_denied', 'owner_confirm', 'changed', 'registration_missing', 'unverified', 'rule_silent', 'rule_forbidden', 'person_only', 'brake', 'already', 'content', 'not_read', 'cap',
 ];
 /**
  * 本人がその登録先について決めた事（登録情報の「任せる範囲」。lib/noah-profile-store.ts の authorizeRevision と同じ読み方）。
@@ -29,7 +31,7 @@ export type HandOwnerSetting = 'none' | 'allow' | 'deny' | 'confirm' | 'changed'
 /** 読んだ募集の記録（noah_hand_postings）。 */
 export type HandPostingRecord = { decision: 'propose' | 'skip'; floorYen: number | null; readAt: number };
 /** 聞く（ask）にしてよい印。これだけが欠けた時は、手は動かさずに本人に知らせる。 */
-const ASKABLE: readonly HandGateReason[] = ['new_destination', 'owner_confirm', 'changed', 'person_only'];
+const ASKABLE: readonly HandGateReason[] = ['new_destination', 'owner_confirm', 'changed', 'registration_missing', 'person_only'];
 /** 相手の決まりの判定（lib/noah-hands-rule.ts）。person: 本人だけがする工程（本人確認など）がある。手は動かさず、本人に渡す。 */
 export type HandRuleVerdict = 'allowed' | 'accepted' | 'silent' | 'forbidden' | 'unknown' | 'person';
 export type HandCallState = 'claimed' | 'sent' | 'failed' | 'unknown' | 'skipped';
@@ -53,6 +55,11 @@ export type HandGateInput = {
   known: boolean;
   /** 名乗る手の時: 本人がその登録先について決めた事。省くと none。 */
   owner?: HandOwnerSetting;
+  /**
+   * 9. 外へ送る・名乗る手の時: 登録エージェントが付いていて、その手に要る項目がそろっているか（lib/noah-hands-registration.ts。項目の名前だけ）。
+   * 渡さない時は、付いていないと読む（止まる）。読む手では見ない。
+   */
+  registration?: HandRegistration;
   /** 応募の手の時: その本人・その Agent が読んだ募集の記録（無ければ null）。 */
   posting?: HandPostingRecord | null;
   /** 2. 今の設計の手と digest。 */
@@ -71,7 +78,7 @@ export type HandGateInput = {
   /** 8. 数。 */
   counts: { sendsToday: number; signupsThisMonth: number; runsThisRun: number };
 };
-export type HandGateResult = { decision: HandDecision; reason: HandGateReason | null; previous?: HandCallState };
+export type HandGateResult = { decision: HandDecision; reason: HandGateReason | null; previous?: HandCallState; missing?: string[] };
 
 const URL_LIKE = /(?:https?:\/\/|www\.|[a-z0-9-]+\.(?:com|net|org|jp|io|ai|co|dev|app|me|info)\b)/iu;
 /** 今ある下書き（lib/sky-gig-desk.ts の draftProposal）の言葉と同じ: 「AIを使い」「担当者が内容を確認」。 */
@@ -90,7 +97,7 @@ export function proposalContentOk(args: ProposalSendArgs, today: string, floorYe
   return !URL_LIKE.test(text);
 }
 
-/** 8 つの条件を全部見て、欠けた物の印を順に返す（空なら全部満たす）。 */
+/** 9 つの条件を全部見て、欠けた物の印を順に返す（空なら全部満たす）。 */
 export function handGateFailures(input: HandGateInput): { failures: HandGateReason[]; previous?: HandCallState } {
   const failures: HandGateReason[] = [];
   const kind = handKind(input.hand);
@@ -118,6 +125,8 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
     else if (owner === 'confirm') failures.push('owner_confirm');
     else if (owner === 'changed') failures.push('changed');
   }
+  // 9（本人に渡す時の順で、相手の決まりより先に見る）
+  if (kind !== 'read' && (!input.registration?.attached || input.registration.missing.length)) failures.push('registration_missing');
   // 4
   if (input.rule === undefined) {
     if (kind !== 'read') failures.push('unverified');
@@ -155,5 +164,5 @@ export function handGate(input: HandGateInput): HandGateResult {
   // 聞くのは、欠けたのが「聞いてよい印」だけの時（委任状が confirm の時は、範囲の外も聞く）。ほかが 1 つでも欠けたら skip。
   const askable = (r: HandGateReason) => ASKABLE.includes(r) || (r === 'out_of_scope' && input.mandate?.mode === 'confirm');
   const ask = failures.every(askable);
-  return { decision: ask ? 'ask' : 'skip', reason, ...(previous ? { previous } : {}) };
+  return { decision: ask ? 'ask' : 'skip', reason, ...(previous ? { previous } : {}), ...(failures.includes('registration_missing') ? { missing: [...(input.registration?.missing ?? [])] } : {}) };
 }

@@ -154,6 +154,7 @@ export function screen(options = {}) {
           ok: (reply.status ?? 200) < 400,
           headers: new Headers(reply.headers),
           json: async () => structuredClone(reply.body ?? {}),
+          arrayBuffer: async () => new Uint8Array(reply.bytes ?? []).slice().buffer,
           body: { cancel: async () => undefined },
         };
       } finally { inflight--; }

@@ -15,6 +15,7 @@ import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicP
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
 import { noahRewardOrder } from './noah-reward-lens-server';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
+import { handRegistration } from './noah-hands-registration';
 import { createNoahHandsStore } from './noah-hands-store';
 import { personalAgents } from './noah-personal-agents';
 import { noahProfileStore } from './noah-profile-server';
@@ -81,6 +82,10 @@ function registrationStart(providers: ConfiguredRegistration[], runtime: ReturnT
   };
 }
 
+/** 登録情報に、その手に要る項目がそろっているか（門と、手の記録の画面が同じ物を見る）。 */
+const registrationNeeds = (providers: ConfiguredRegistration[]) => async (owner: string, hand: HandName, id: string) =>
+  handRegistration((await noahProfileStore().load(owner)).profile, hand, providers.find((p) => p.id === id)?.fields);
+
 /** 続けて任せる本体に渡す手（閉じている時は undefined）。 */
 export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   if (!noahHandsOpen()) return undefined;
@@ -110,6 +115,7 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
       return Object.hasOwn(NOAH_HAND_SOURCES, id) ? { level: 'none' } : null;
     },
     knownDestinations: () => known.map((d) => d.id),
+    registration: registrationNeeds(providers),
     ownerSetting: async (owner, hand, id) => {
       const provider = providers.find((p) => p.id === id);
       if (hand !== 'registration.start' || !provider) return 'none';
@@ -146,6 +152,7 @@ export function noahHandsService() {
         },
       },
       destinations: () => destinations(providers),
+      registration: registrationNeeds(providers),
       handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
       registrationKey: (() => {
         const token = c.NOAH_REGISTRATION_AGENT_TOKEN;

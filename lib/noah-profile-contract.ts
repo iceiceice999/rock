@@ -57,6 +57,11 @@ export const profileField = (value: unknown): value is ProfileField => typeof va
  */
 export const NOAH_PROFILE_SIGNED_IN_GROUPS: readonly string[] = ['受取口座', '本人確認'];
 export const NOAH_PROFILE_SIGNED_IN_ONLY = 'お金の受取口座と本人確認の書類は、サインインした本人だけが保存できます。このブラウザだけの保存先は、同じ端末を使う人が開けるためです。';
+/**
+ * 本人確認の書類の新しい保存は止めた（R-noah-registration-agent-02、W-noah-registration-agent-1）。書類は、本人の端末で封をした箱（lib/noah-identity-seal.ts）にだけ入れる。
+ * 前に置いた書類は、見る・消す・箱へ移す事だけできる（こちらからは消さない）。
+ */
+export const NOAH_PROFILE_DOCUMENTS_CLOSED = '本人確認の書類は、端末の中で封をした箱にだけ預かります。ここへの新しい保存は終わりました。前に預けた書類は、見る・消す・箱へ移す事ができます。';
 export const profileFieldSignedInOnly = (field: ProfileField): boolean => NOAH_PROFILE_SIGNED_IN_GROUPS.includes(NOAH_PROFILE_FIELDS[field].group);
 
 

@@ -11,7 +11,8 @@ import {
 export type SealBucket = Pick<R2Bucket, 'get' | 'put' | 'delete'>;
 export type SealDb = Pick<D1Database, 'prepare'>;
 export type NoahSealSummary = { id: string; kind: string; country: string; expiresOn: string; createdAt: number };
-export type NoahHandoverSummary = { id: string; destination: string; level: string; fields: string[]; state: string; createdAt: number; settledAt: number | null };
+/** kind・country は、渡した書類の種類と国（封を消した後も、表の行は残るので分かる）。 */
+export type NoahHandoverSummary = { id: string; destination: string; kind: string | null; country: string | null; level: string; fields: string[]; state: string; createdAt: number; settledAt: number | null };
 export type NoahHandoverState = 'sent' | 'failed' | 'unknown';
 type Pending = { items: { sealId: string; at: number }[] };
 
@@ -55,9 +56,11 @@ export function createNoahIdentityHandovers(db: SealDb | undefined, now: () => n
     },
     async recent(ownerId: string, limit = 20): Promise<NoahHandoverSummary[]> {
       if (!db) return [];
-      const rows = await db.prepare('SELECT id,destination,level,fields,state,created_at,settled_at FROM noah_identity_handovers WHERE owner_id=? ORDER BY created_at DESC, id DESC LIMIT ?')
-        .bind(ownerId, limit).all<{ id: string; destination: string; level: string; fields: string; state: string; created_at: number; settled_at: number | null }>();
-      return rows.results.map(row => ({ id: row.id, destination: row.destination, level: row.level, fields: JSON.parse(row.fields) as string[], state: row.state, createdAt: row.created_at, settledAt: row.settled_at }));
+      const rows = await db.prepare(`SELECT h.id, h.destination, h.level, h.fields, h.state, h.created_at, h.settled_at, s.kind, s.country
+        FROM noah_identity_handovers h LEFT JOIN noah_identity_seals s ON s.id = h.seal_id AND s.owner_id = h.owner_id
+        WHERE h.owner_id=? ORDER BY h.created_at DESC, h.id DESC LIMIT ?`)
+        .bind(ownerId, limit).all<{ id: string; destination: string; kind: string | null; country: string | null; level: string; fields: string; state: string; created_at: number; settled_at: number | null }>();
+      return rows.results.map(row => ({ id: row.id, destination: row.destination, kind: row.kind, country: row.country, level: row.level, fields: JSON.parse(row.fields) as string[], state: row.state, createdAt: row.created_at, settledAt: row.settled_at }));
     },
   };
 }
