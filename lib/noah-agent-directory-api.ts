@@ -16,6 +16,7 @@ import { noahWishCastDirectory } from './noah-wish-cast-directory.ts';
 import { noahHomeFrontOrder } from './noah-home-front.ts';
 import { noahProjectDetail } from './noah-project-api.ts';
 import type { NoahAgentCard } from './noah-agent-cards.ts';
+import { noahRankNumbers, readNoahRankPeople, rollupNoahRankIfDue, withNoahRankPeople } from './noah-directory-rank.ts';
 
 /**
  * Noah の中では頼めない、外で見つかっただけの Agent か（仕様書 251 の 1.5。カードの「紹介」の札）。
@@ -26,7 +27,9 @@ function noahIntroduced(entry: DirectoryEntry): boolean {
   if (entry.instant || entry.card.marketplace || entry.firstParty || entry.cloudProfile || entry.families.length) return false;
   return noahProjectDetail(entry).connection.kind === 'setup';
 }
-export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: (options?: { reviewer?: boolean; showGeneratedPins?: boolean }) => Promise<DirectoryEntry[]> }) {
+export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: (options?: { reviewer?: boolean; showGeneratedPins?: boolean }) => Promise<DirectoryEntry[]>;
+  /** 「ランキング」で数えない運営者の、登録の値（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWER_OWNER_SCOPES と同じ書き方）。無い時は reviewers の ID だけを除く。 */
+  rankOperators?: { ids?: string; scopes?: string } }) {
   return async (request: Request) => {
     const json = (data: unknown, status=200) => Response.json(data, {status, headers:{'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'}});
     try {
@@ -60,7 +63,9 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         (genre ? noahDesireGenre(card) : card.topic) === topic) : visible;
       const store=createNoahBoardsStore({...deps,decoratePins:undefined});
       const searching = q.trim().length > 0;
-      const selectedSearch = searchNoahDirectory(matching,source,q,order,(deps.now ?? Date.now)());
+      // 「ランキング」の時だけ、集計の表から、つないだ人の数を入れる（R-noah-home-06。表が無い・読めない時は、順位なしで id の順）。ほかの並べ方では、表を読まない。
+      const rankable = order === 'rank' ? withNoahRankPeople(matching, await readNoahRankPeople(deps.db)) : matching;
+      const selectedSearch = searchNoahDirectory(rankable,source,q,order,(deps.now ?? Date.now)());
       const chosen = selectedSearch.entries;
       // 小さな Agent は、おすすめの順（lib/noah-directory-ranking.ts）にかけず、並べた後で置く。
       const instants=chosen.filter(entry=>entry.instant).sort((a,b)=>NOAH_INSTANT_IDS.indexOf(a.instant!)-NOAH_INSTANT_IDS.indexOf(b.instant!));
@@ -87,7 +92,10 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       const all = homeRequest ? [...home.filter(isAkiraDemo), ...home.filter(entry => !isAkiraDemo(entry))] : home;
       // A changed ranking or account must never silently skip an unseen card.
       // 言葉を変えた時も続きの頁をずらさない（仕様書 251 の 1.1）。言葉の指定が無い時は、今と同じ印（配る途中の続きの頁を切らない）。
-      const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,homeRequest,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id)]));
+      // 「ランキング」の時は、カードに出す順位も印に入れる（並びが同じでも順位が変わったら、続きの頁で読み直しを知らせる）。ほかの並べ方の印は、今と同じ。
+      const ranks = order === 'rank' ? noahRankNumbers(all) : new Map<string, number>();
+      const rankMark = order === 'rank' ? [all.map(e => ranks.get(e.card.feedbackId ?? e.card.id) ?? 0)] : [];
+      const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,homeRequest,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id),...rankMark]));
       const fingerprint=await fingerprintOf(owner);
       const [position,previous]=cursor.split('.');
       // 保存先ができる前に、登録なしで読んだ 1 頁目の印で、保存先ができた本人が続きを読む時（2.4 の (1)）: 今の本人の一覧と同じ並びを、
@@ -108,7 +116,12 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         : undefined;
       const rollup=store.rollupIfDue().catch(()=>undefined);
       if(deps.waitUntil)deps.waitUntil(rollup);else await rollup;
-      return json({items,total:all.length,nextCursor:offset+20<all.length?`${offset+20}.${fingerprint}`:null,ownerScope:owner?await ownerScopeFor(owner):null,firstJobs,...(selectedSearch.near ? { near: true } : {})});
+      // 「ランキング」の集計（1 日に数回。lib/noah-directory-rank.ts）。応答の後に行い、失敗しても（表がまだ無くても）一覧は返す。
+      const rankRollup = rollupNoahRankIfDue({ db: deps.db, now: deps.now, operators: { ids: [deps.rankOperators?.ids, ...(deps.reviewers ?? [])].filter(Boolean).join(','), scopes: deps.rankOperators?.scopes } }).catch(() => undefined);
+      if (deps.waitUntil) deps.waitUntil(rankRollup); else await rankRollup;
+      // 順位は、つないだ人がいるカードにだけ付ける。
+      const shown = ranks.size ? items.map((item, index) => { const rank = ranks.get(page[index].card.feedbackId ?? page[index].card.id); return rank ? { ...item, rank } : item; }) : items;
+      return json({items:shown,total:all.length,nextCursor:offset+20<all.length?`${offset+20}.${fingerprint}`:null,ownerScope:owner?await ownerScopeFor(owner):null,firstJobs,...(selectedSearch.near ? { near: true } : {})});
     } catch {return json({error:'一覧を読み込めませんでした。再試行してください。'},503);}
   };
 }

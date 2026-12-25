@@ -23,5 +23,7 @@ export type NoahAgentCard = {
   instant?: string;
   /** Noah の中では頼めない、外で見つかっただけの Agent（仕様書 251 の 1.5）。カードに「紹介」の札を付ける。 */
   introduced?: true;
+  /** 並びが「ランキング」の時の順位（1 から。同じ人数は同じ順位）。つないだ人がいないカードには無い（lib/noah-directory-rank.ts）。 */
+  rank?: number;
 };
 // カードの下の行の決まり（noahCardOrigin）は lib/noah-pins.ts（画面の試験の台が本物を使う、通信しない式の置き場）。

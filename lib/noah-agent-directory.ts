@@ -15,6 +15,8 @@ type Family = { id: string; name: string; summary: string; summary_ja: string | 
 export type DirectoryEntry = { firstParty?: 'business-training' | 'wordpress-maintenance' | 'ec-production'; cloudProfile?: NoahCloudProfile; card: NoahAgentCard; families: string[]; observedAt: number; createdAt?: number; hot?: number;
   /** 載った時（「この 1 か月」の並び）。Noah の台帳で初めて見た時か、出所に書かれた出た時。どちらも分からない物は無し（確かめた時刻で代わりにしない）。 */
   listedAt?: number;
+  /** 直近 30 日（候補）につないだ人の数（「ランキング」の並び）。一覧の入口が、集計の表から入れる（lib/noah-directory-rank.ts）。無い物は 0 人と同じ。 */
+  people?: number;
   recommendationTags?: readonly string[]; executionIds?: readonly string[]; useCases?: NoahCollectionUseCase[]; collectionSources?: NoahCollectionSource[];
   /** Noah の小さな Agent（lib/noah-wish-cast-directory.ts）の印。 */
   instant?: NoahInstantId;
@@ -155,8 +157,8 @@ function sourceEntries(entries: DirectoryEntry[], source: string): DirectoryEntr
   });
 }
 
-/** 一覧の並べ方。hot: おすすめ順 / new: 出た順 / month: この 1 か月（docs/precedents/rulings/noah-home.md の R-noah-home-06）。値段の順は作らない。 */
-export const NOAH_DIRECTORY_ORDERS = ['hot', 'new', 'month'] as const;
+/** 一覧の並べ方。hot: おすすめ順 / new: 出た順 / month: この 1 か月 / rank: ランキング（docs/precedents/rulings/noah-home.md の R-noah-home-06）。値段の順は作らない（R-noah-home-12）。 */
+export const NOAH_DIRECTORY_ORDERS = ['hot', 'new', 'month', 'rank'] as const;
 export type NoahDirectoryOrder = typeof NOAH_DIRECTORY_ORDERS[number];
 const DAY_MS = 86_400_000;
 /** 直近 30 日に載った物を、新しい順。同じ時刻は id の順。始まりは UTC の日の頭にそろえる（続きを読む間に、端のカードが抜けて並びが変わらないように）。 */
@@ -165,8 +167,13 @@ function directoryMonth(entries: DirectoryEntry[], now: number): DirectoryEntry[
   return entries.filter(entry => entry.listedAt !== undefined && entry.listedAt >= from)
     .sort((a, b) => b.listedAt! - a.listedAt! || a.card.id.localeCompare(b.card.id));
 }
+/** つないだ人の数が多い順（ランキング）。同じ数は id の順（読み直しても、読む順が変わっても、並びは変わらない）。つないだ人がいない物は、その後ろに id の順。 */
+function directoryRank(entries: DirectoryEntry[]): DirectoryEntry[] {
+  return [...entries].sort((a, b) => (b.people ?? 0) - (a.people ?? 0) || a.card.id.localeCompare(b.card.id));
+}
 function stableDirectoryOrder(entries: DirectoryEntry[], source: string, order: NoahDirectoryOrder, now: number): DirectoryEntry[] {
   if (order === 'month') return directoryMonth(entries, now);
+  if (order === 'rank') return directoryRank(entries);
   return [...entries].sort((a,b) => {
     const rank = source === 'noah' ? b.observedAt-a.observedAt : order === 'new'
       ? (b.createdAt ?? 0)-(a.createdAt ?? 0)
@@ -194,11 +201,15 @@ export function searchNoahDirectory(entries: DirectoryEntry[], source: string, q
     };
     return { entry, score: noahSearchScore(groups, fields, query), index: baselineOrder.get(entry.card.id) ?? Number.MAX_SAFE_INTEGER };
   });
-  const complete = scored.filter(item => item.score.matched === groups.length).sort((a, b) => b.score.score - a.score.score || a.index - b.index || a.entry.card.id.localeCompare(b.entry.card.id));
+  // 「ランキング」で探した時は、合った物を、つないだ人の数が多い順にする（同じ数の中は、今と同じく合い方の順。カードの順位が、上から小さい順に並ぶ）。
+  type Scored = typeof scored[number];
+  const byPeople: (a: Scored, b: Scored) => number = order === 'rank' ? (a, b) => (b.entry.people ?? 0) - (a.entry.people ?? 0) : () => 0;
+  const complete = scored.filter(item => item.score.matched === groups.length).sort((a, b) => byPeople(a, b) || b.score.score - a.score.score || a.index - b.index || a.entry.card.id.localeCompare(b.entry.card.id));
   if (complete.length) return { entries: complete.map(item => item.entry), near: false };
+  // 近い物は、今と同じ 60 件を合い方で選んでから、人数の順に並べ直す（選ぶ物は、並べ方で変えない）。
   const partial = scored.filter(item => item.score.matched > 0)
     .sort((a, b) => b.score.matched - a.score.matched || b.score.score - a.score.score || a.index - b.index || a.entry.card.id.localeCompare(b.entry.card.id))
-    .slice(0, 60);
+    .slice(0, 60).sort(byPeople);
   return { entries: partial.map(item => item.entry), near: partial.length > 0 };
 }
 
