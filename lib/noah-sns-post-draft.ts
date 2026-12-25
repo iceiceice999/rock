@@ -10,7 +10,18 @@ export const NOAH_SNS_POST_STATES = ['draft', 'scheduled', 'sending', 'posted', 
 export type NoahSnsPostState = (typeof NOAH_SNS_POST_STATES)[number];
 export const NOAH_SNS_POST_CONFIRMATION = 'noah-sns-post/1';
 /** 数は候補である（変えるのは本人）。 */
-export const NOAH_SNS_POST_LIMITS = { lateMs: 60 * 60_000, stuckMs: 10 * 60_000, horizonDays: 90, active: 50, perAccountDay: 10, tickPerProvider: 10 } as const;
+export const NOAH_SNS_POST_LIMITS = { lateMs: 60 * 60_000, stuckMs: 10 * 60_000, horizonDays: 90, active: 50, perAccountDay: 10, tickPerProvider: 10, tickMs: 20_000, sweep: 30 } as const;
+/** 出せなかった・分からない理由（画面に出す文）。知らない符号は、分からないとだけ言う。 */
+const REASONS: Record<string, string> = {
+  late: '決めた時刻から 1 時間より遅れたので、出しませんでした。', stuck: '送っている途中で切れました。出たかどうかは、SNS で確かめてください。',
+  approval: '承認した中身と違ったので、出しませんでした。', 'account-off': 'アカウントが外れているか、送信が止まっているので、出しませんでした。',
+  'setup-required': 'この SNS の予約投稿は準備中なので、出しませんでした。', 'token-unavailable': 'アカウントをつなぎ直してください。出していません。',
+  guard: '文が SNS の決まりに合わないので、出しませんでした。', budget: '1 日に出せる数を超えたので、出しませんでした。', 'rate-limited': 'SNS が混んでいて断られました。出していません。',
+};
+export function noahSnsPostReason(state: NoahSnsPostState, code: string | null): string | null {
+  if (state !== 'failed' && state !== 'unknown') return null;
+  return (code && Object.hasOwn(REASONS, code) ? REASONS[code] : null) ?? (state === 'failed' ? 'SNS に断られたので、出ていません。' : '出たかどうか分かりません。送り直していません。SNS で確かめてください。');
+}
 export type NoahSnsPostRules = Pick<NoahSnsPosting, 'maxChars' | 'weight' | 'maxImages'>;
 export type NoahSnsPostDraft = { provider: NoahSnsProvider; accountId: string; body: string; imageRefs: string[]; localTime: string; timeZone: string };
 export type NoahSnsPostContent = NoahSnsPostDraft & { publishAt: number };

@@ -190,9 +190,10 @@ export const xAdapter: NoahSnsAdapter = {
     return response.ok && externalId
       ? { ok: true, externalId } : providerSendError(response.ok ? 502 : response.status, 'x-send');
   },
-  // POST /2/tweets（2026-12-25 に公式の文書で確かめた）。画像は media.write の同意と先の送信が要るので、まだ文だけ。
+  // POST /2/tweets。新しい投稿の口は、公式の文書で確かめた記録がまだ無い（作業票 236 で「未確認」）ので、準備中。
+  // 確かめたら checkedOn に日付を入れる。画像の口も未確認なので、文だけ。
   post: {
-    maxChars: 280, weight: 'x', maxImages: 0, scope: 'tweet.write',
+    checkedOn: null, maxChars: 280, weight: 'x', maxImages: 0, scope: 'tweet.write',
     async send({ account, text }, { fetch }) {
       const token = providerToken(account.token);
       if (!token) return providerPostError(401, 'no-token');

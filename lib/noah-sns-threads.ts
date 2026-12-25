@@ -80,9 +80,9 @@ export const threadsAdapter: NoahSnsAdapter = {
     return posted.ok && externalId
       ? { ok: true, externalId } : providerSendError(posted.ok ? 502 : posted.status, 'threads-publish');
   },
-  // 入れ物を作ってから公開する（2026-12-25 に公式の文書で確かめた）。画像は公開の URL が要るので、まだ文だけ。
+  // 入れ物を作ってから公開する。口の根拠と読んだ日は codex/tasks/236-noah-sns-adapters-review.md の Threads の節。画像の口は未確認なので、まだ文だけ。
   post: {
-    maxChars: 500, weight: 'threads', maxImages: 0, scope: 'threads_content_publish',
+    checkedOn: '2026-12-11', maxChars: 500, weight: 'threads', maxImages: 0, scope: 'threads_content_publish',
     async send({ account, text }, { fetch }) {
       const access = providerToken(account.token);
       if (!access) return providerPostError(401, 'no-token');

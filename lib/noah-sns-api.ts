@@ -25,6 +25,7 @@ import { noahSnsTokyoDay, NoahSnsUnavailable, type NoahSnsStore } from './noah-s
 import type { NoahSnsEngine } from './noah-sns-engine.ts';
 import { noahSnsProviderViews } from './noah-sns-adapters.ts';
 import { noahXRuleProblem } from './noah-sns-x-policy.ts';
+import { noahSnsPostReason } from './noah-sns-post-draft.ts';
 import type { NoahSnsPost, NoahSnsPosts } from './noah-sns-posts.ts';
 import { MAIL_GMAIL_SEND_SCOPE } from './noah-sns-mail.ts';
 
@@ -104,7 +105,7 @@ function ruleView(rule: NoahSnsRule, sentToday: number, now: number) {
   };
 }
 /** 画面に出す予約（本人の印は出さない）。 */
-const postView = ({ ownerId: _ownerId, ...post }: NoahSnsPost) => post;
+const postView = ({ ownerId: _ownerId, ...post }: NoahSnsPost) => ({ ...post, reason: noahSnsPostReason(post.state, post.errorCode) });
 function accountView(account: Awaited<ReturnType<NoahSnsStore['listAccounts']>>[number], now: number) {
   const expired = account.provider === 'instagram' && account.status === 'active' &&
     account.tokenExpiresAt !== null && account.tokenExpiresAt <= now;

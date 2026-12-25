@@ -137,8 +137,10 @@ export type NoahSnsConnectContext = { accountId?: string; existingToken?: unknow
 export type NoahSnsConfig = Record<string, string | undefined>;
 /** 出した投稿の結果。delivered が 'no' の時だけ「出ていない」と言い切れる。'unknown' は送り直さない。 */
 export type NoahSnsPostResult = { ok: true; externalId: string } | { ok: false; status: number; code: string; delivered: 'no' | 'unknown' };
-/** 投稿の決まり（公式の文書で確かめた SNS だけが持つ）。maxImages が 0 なら、文だけを出せる。 */
+/** 投稿の決まり。maxImages が 0 なら、文だけを出せる。 */
 export type NoahSnsPosting = {
+  /** 投稿の口を公式の文書で確かめた日。null の間は「準備中」で、下書きも予約も投稿もしない。 */
+  checkedOn: string | null;
   maxChars: number;
   weight?: NoahSnsCapabilities['replyWeight'];
   maxImages: number;

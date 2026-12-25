@@ -50,7 +50,7 @@ export function noahSnsProviderViews(config: NoahSnsConfig, adapters = noahSnsAd
       waiting: ready.ok ? null : setupNote ?? card.waiting, triggers: adapter.capabilities.triggers, actions: adapter.capabilities.actions,
       ...(provider === 'x' ? { aiReplyAllowed: config.NOAH_X_SNS_AI_APPROVED === '1' } : {}),
       replyMaxChars: adapter.capabilities.replyMaxChars, dmMaxBytes: adapter.capabilities.dmMaxBytes, replyAllowsLinks: adapter.capabilities.replyAllowsLinks,
-      posting: adapter.post ? { maxChars: adapter.post.maxChars, weight: adapter.post.weight, maxImages: adapter.post.maxImages, scope: adapter.post.scope } : null,
+      posting: adapter.post?.checkedOn ? { maxChars: adapter.post.maxChars, weight: adapter.post.weight, maxImages: adapter.post.maxImages, scope: adapter.post.scope } : null,
     };
   });
 }
