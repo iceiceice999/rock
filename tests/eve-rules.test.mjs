@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, fstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
 const sample = readFileSync(file('examples/eve-agent-engineering/EVE.md'), 'utf8');
 const all = seat => ({ design:seat, code:seat, write:seat, search:seat, chores:seat });
 const fails = (text, message) => assert.throws(() => readEveRules(text), error => error.message === message, message);
+const info = path => { const fd = openSync(path, 'r'); try { return fstatSync(fd); } finally { closeSync(fd); } };
 function folder(run) {
   const dir = mkdtempSync(join(tmpdir(), 'eve-rules-'));
   try { return run(dir); } finally { rmSync(dir, { recursive:true, force:true }); }
@@ -207,7 +208,7 @@ void test('ファイルが使えない時は、投げずに、既定の決まり
   const good = loadEveRules({ path });
   assert.deepEqual([good.path, good.found, good.rules.stops.empty, 'error' in good], [path, true, 'stop', false]);
   const bad = (error, options = {}) => assert.deepEqual(loadEveRules({ path, ...options }), { path, found:true, rules:EVE_RULES_DEFAULT, error });
-  bad('この決まりのファイルは、ほかの人の持ち物です。', { uid:statSync(path).uid + 1 });
+  bad('この決まりのファイルは、ほかの人の持ち物です。', { uid:info(path).uid + 1 });
   bad('決まりのファイルを開けません。', { stat:() => { throw Object.assign(Error('秘密'), { code:'EACCES' }); } });
   bad('決まりのファイルを開けません。', { read:() => { throw Error('秘密'); } });
   put('## 止まった時\n秘密の言葉\n');
@@ -224,6 +225,44 @@ void test('ファイルが使えない時は、投げずに、既定の決まり
   symlinkSync(path, link);
   assert.deepEqual(loadEveRules({ path:link }), { path:link, found:true, rules:EVE_RULES_DEFAULT, error:notFile });
   assert.equal(loadEveRules({ path:dir }).error, notFile);
+  // 相手のいない名前つきパイプでも、待ち続けない。
+  const pipe = join(dir, 'pipe.md');
+  if (spawnSync('mkfifo', ['-m', '600', pipe]).status === 0) assert.equal(loadEveRules({ path:pipe }).error, notFile);
+  const refuse = code => ({ open:() => { throw Object.assign(Error('秘密'), { code }); }, close:() => assert.fail('開けていない物は閉じない') });
+  bad('決まりのファイルを開けません。', refuse('EACCES'));
+  for (const code of ['ELOOP', 'EMLINK']) bad(notFile, refuse(code));
+  assert.deepEqual(loadEveRules({ path, ...refuse('ENOENT') }), { path, found:false, rules:EVE_RULES_DEFAULT });
+}));
+
+void test('開いたファイルは、読めた時も断る時も1回だけ閉じ、確かめと読み取りは同じ物に行う', () => folder(dir => {
+  const path = join(dir, 'EVE.md');
+  const boom = () => { throw Error('秘密'); };
+  const seen = (options = {}, target = path) => {
+    const opened = [], closed = [];
+    const reply = loadEveRules({ path:target, open:each => { const fd = openSync(each, 'r'); opened.push(fd); return fd; },
+      close:fd => { closed.push(fd); closeSync(fd); }, ...options });
+    assert.equal(opened.length, 1);
+    assert.deepEqual(closed, opened);
+    return { reply, fd:opened[0] };
+  };
+  const put = (text, mode = 0o600) => { writeFileSync(path, text); chmodSync(path, mode); };
+  put('');
+  const used = [];
+  const good = seen({ stat:fd => { used.push(fd); return fstatSync(fd); }, read:(fd, as) => { used.push(fd); return readFileSync(fd, as); } });
+  assert.deepEqual(good.reply, { path, found:true, rules:EVE_RULES_DEFAULT });
+  assert.deepEqual(used, [good.fd, good.fd]);
+  for (const options of [{ stat:boom }, { read:boom }]) assert.equal(seen(options).reply.error, '決まりのファイルを開けません。');
+  assert.match(seen({ uid:info(path).uid + 1 }).reply.error, /ほかの人の持ち物/u);
+  assert.match(seen({}, dir).reply.error, /ふつうのファイル/u);
+  put('秘密の言葉');
+  assert.match(seen().reply.error, /^1 行目/u);
+  put('', 0o666);
+  assert.match(seen().reply.error, /chmod 600/u);
+  put('>' + 'x'.repeat(65536));
+  assert.match(seen().reply.error, /大きすぎます/u);
+  // 閉じるのに失敗しても投げない。
+  put('');
+  assert.deepEqual(loadEveRules({ path, close:fd => { closeSync(fd); boom(); } }), { path, found:true, rules:EVE_RULES_DEFAULT });
 }));
 
 void test('rules の命令は、読み取った決まりを出し、読めない時は終了値2になる', () => folder(dir => {
@@ -252,8 +291,8 @@ void test('確認なしで渡した回数は、上限まで日ごとに数え、
   assert.deepEqual([take(), take()], [1, 2]);
   const full = readFileSync(path, 'utf8');
   assert.deepEqual(JSON.parse(full), { schema:'eve-sends/1', day:'2026-12-25', sends:{ codex:2 }, chars:{ codex:0 } });
-  assert.equal(statSync(path).mode & 0o777, 0o600);
-  assert.equal(statSync(home).mode & 0o777, 0o700);
+  assert.equal(info(path).mode & 0o777, 0o600);
+  assert.equal(info(home).mode & 0o777, 0o700);
   assert.equal(take(), 0);
   assert.equal(readFileSync(path, 'utf8'), full);
   assert.deepEqual(readdirSync(home), ['eve-sends.json']);
@@ -279,7 +318,7 @@ void test('確認なしで渡した回数は、上限まで日ごとに数え、
     age(ms);
     assert.equal(take(), 0);
     assert.equal(readFileSync(lock, 'utf8'), 'ほかの Eve');
-    assert.equal(existsSync(path), false);
+    assert.throws(() => info(path), { code:'ENOENT' });
   }
   age(10000);
   assert.equal(take(), 1);

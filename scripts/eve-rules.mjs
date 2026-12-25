@@ -1,6 +1,6 @@
 // 本人の決まりのファイル（EVE.md）と、確認なしで渡した回数を、本人の端末の中だけで読み書きする。
 import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { EVE_RULES_DEFAULT, EVE_RULES_MAX_CHARS, EVE_RULES_NAME, readEveRules } from '../lib/eve-rules.ts';
@@ -15,24 +15,35 @@ export function eveRulesPath(env = process.env, platform = process.platform, hom
     : join(home, '.config', 'noah', EVE_RULES_NAME);
 }
 
+// Refuses a link, and does not wait for a writer when the path is a pipe.
+const openRules = file => openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+
 // Never throws: without a usable file Eve keeps its defaults, and the caller shows why.
-export function loadEveRules({ path, stat = lstatSync, read = readFileSync, uid = process.getuid?.() } = {}) {
+// The checks and the read share one descriptor, so the file cannot be swapped between them.
+export function loadEveRules({ path, open = openRules, stat = fstatSync, read = readFileSync, close = closeSync, uid = process.getuid?.() } = {}) {
   if (path === undefined) {
     try { path = eveRulesPath(); }
     catch (error) { return { path:null, found:false, rules:EVE_RULES_DEFAULT, error:error.message }; }
   }
   const failed = error => ({ path, found:true, rules:EVE_RULES_DEFAULT, error });
-  let info, text;
-  try { info = stat(path); }
+  const cannotOpen = '決まりのファイルを開けません。', notFile = '決まりのファイルは、ふつうのファイルにしてください（リンクは使えません）。';
+  let fd, text;
+  try { fd = open(path); }
   catch (error) {
-    return error?.code === 'ENOENT' ? { path, found:false, rules:EVE_RULES_DEFAULT } : failed('決まりのファイルを開けません。');
+    if (error?.code === 'ENOENT') return { path, found:false, rules:EVE_RULES_DEFAULT };
+    return failed(error?.code === 'ELOOP' || error?.code === 'EMLINK' ? notFile : cannotOpen);
   }
-  if (!info.isFile()) return failed('決まりのファイルは、ふつうのファイルにしてください（リンクは使えません）。');
-  if (info.size > EVE_RULES_MAX_CHARS) return failed('決まりのファイルが大きすぎます（64KB まで）。');
-  if (typeof uid === 'number' && info.uid !== uid) return failed('この決まりのファイルは、ほかの人の持ち物です。');
-  if ((info.mode & 0o022) !== 0) return failed('この決まりのファイルは、ほかの人が書き換えられます。chmod 600 で直してください。');
-  try { text = read(path, 'utf8'); }
-  catch { return failed('決まりのファイルを開けません。'); }
+  try {
+    // Without O_NOFOLLOW the open above went through a link.
+    if (constants.O_NOFOLLOW === undefined && lstatSync(path).isSymbolicLink()) return failed(notFile);
+    const info = stat(fd);
+    if (!info.isFile()) return failed(notFile);
+    if (info.size > EVE_RULES_MAX_CHARS) return failed('決まりのファイルが大きすぎます（64KB まで）。');
+    if (typeof uid === 'number' && info.uid !== uid) return failed('この決まりのファイルは、ほかの人の持ち物です。');
+    if ((info.mode & 0o022) !== 0) return failed('この決まりのファイルは、ほかの人が書き換えられます。chmod 600 で直してください。');
+    text = read(fd, 'utf8');
+  } catch { return failed(cannotOpen); }
+  finally { try { close(fd); } catch { /* Only read; nothing is lost. */ } }
   try { return { path, found:true, rules:readEveRules(text) }; }
   catch (error) { return failed(error.message); }
 }
