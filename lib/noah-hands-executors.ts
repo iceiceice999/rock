@@ -15,6 +15,7 @@ import { COCONALA_BOARD_URL, postingFromCoconalaPage, readCoconalaBoard, readCoc
 import { CROWDWORKS_BOARD_URL, postingFromCrowdworksPage, readCrowdworksBoard, readCrowdworksPublicPage } from './noah-crowdworks-pages.ts';
 import { pickPostingsToRead } from './noah-work-share.ts';
 import type { ConfiguredRegistration } from './noah-registration.ts';
+import type { NoahTrustLevel } from './noah-trust.ts';
 import { COCONALA_DESK_POLICY, triageGig, type GigPosting } from './sky-gig-desk.ts';
 import { SKY_GIG_CAPABILITIES, SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
@@ -61,10 +62,24 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
 }
 
 /** 登録先の項目から、自動で頼めるか・要る段を決める。本人が書く欄（profileField の無い必須の欄・パスワード）がある登録先は、頼めない（null）。 */
-export function registrationDestinationLevel(provider: ConfiguredRegistration): HandLevel | null {
+/**
+ * sealable: 預けた封から番号を渡せる登録先（lib/noah-hands-server.ts が、設定と根拠の日付を見て決める）。
+ * その時は、番号の欄（seal: 'number'）が必須でも頼める。番号を出すので、段は document（委任状の範囲で止まる）。画像の欄は、封からも入れない。
+ */
+export function registrationDestinationLevel(provider: ConfiguredRegistration, sealable = false): HandLevel | null {
   if (!HAND_DESTINATION.test(provider.id)) return null;
-  if (provider.fields.some((f) => f.type === 'password' || (f.required && !f.profileField))) return null;
-  return maxLevel(provider.fields.map((f) => registrationFieldLevel(f.profileField)));
+  const sealed = (f: ConfiguredRegistration['fields'][number]) => sealable && f.seal === 'number';
+  if (provider.fields.some((f) => f.type === 'password' || (f.required && !f.profileField && !sealed(f)))) return null;
+  return maxLevel(provider.fields.map((f) => (sealed(f) ? 'document' : registrationFieldLevel(f.profileField))));
+}
+/** 相手の決まり（lib/noah-hands-rule.ts）に渡す段。封の番号は、文字の欄に入れるだけなので数えない。本人確認の工程がある売り場は、売り場の表が止める。 */
+export const registrationRuleLevel = (provider: ConfiguredRegistration): HandLevel => maxLevel(provider.fields.map((f) => registrationFieldLevel(f.profileField)));
+/** 番号を渡せる登録先で、「身分証」の段が「たずねる」の時は、手を動かさずに本人へ聞く（本人が決めた、より厳しい事は変えない）。 */
+export const registrationSealSetting = (setting: HandOwnerSetting, sealable: boolean, level: NoahTrustLevel): HandOwnerSetting =>
+  (sealable && level === 'ask' && (setting === 'none' || setting === 'allow') ? 'confirm' : setting);
+/** 手が渡す封。期限が過ぎていない中で、いちばん新しく預けた物（仮の決め。登録の画面と同じ）。無ければ null。 */
+export function registrationSealChoice(seals: readonly { id: string; expiresOn: string; createdAt: number }[], today: string): string | null {
+  return seals.filter((s) => s.expiresOn >= today).sort((a, b) => b.createdAt - a.createdAt)[0]?.id ?? null;
 }
 
 /** 本人がする登録（手の記録の印が person_only）に渡す物。fields は、その画面に登録情報から入る項目の名前だけ（値は入れない）。url は、今ある登録の画面。 */
@@ -72,34 +87,40 @@ export type RegistrationHandoff = { name: string; url: string; fields: string[] 
 export function registrationHandoff(provider: ConfiguredRegistration): RegistrationHandoff {
   return {
     name: provider.name, url: `/noah/registration?${new URLSearchParams(provider.agentIds[0] ? { agent: provider.agentIds[0] } : {})}`,
-    fields: provider.fields.filter((f) => f.profileField && f.type !== 'password').map((f) => f.label),
+    fields: provider.fields.filter((f) => f.profileField && f.type !== 'password' && f.type !== 'file').map((f) => f.label),
   };
 }
 
 export type RegistrationStartCall = (owner: string, body: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
 /**
  * 登録を頼む手。start は、今ある登録の入口（POST /api/noah/registration と同じ関数）を、サーバーの中から呼ぶ。
- * profile は、本人の登録情報の版と、本人確認の書類の ID だけを返す（値は返さない）。
+ * profile は、本人の登録情報の版だけを返す（値は返さない）。
  */
 export function createRegistrationExecutor(deps: {
   providers: ConfiguredRegistration[];
   start: RegistrationStartCall | null;
-  profile: (owner: string) => Promise<{ revision: number; documentIds: string[] }>;
+  profile: (owner: string) => Promise<{ revision: number }>;
+  /** 預けた封から番号を渡せる登録先か。省くと、渡せない。 */
+  sealable?: (provider: ConfiguredRegistration) => boolean;
+  /** 本人が預けた封のうち、渡す物の ID（中身は見ない）。無い・読めない時は null にして、番号は本人が登録先の画面で入れる。 */
+  seal?: (owner: string, today: string) => Promise<string | null>;
 }): HandExecutor | undefined {
   const start = deps.start;
   if (!start) return undefined;
   return async (ctx, raw) => {
     const args = raw as RegistrationStartArgs;
     const provider = deps.providers.find((p) => p.id === args.destination);
-    if (!provider || registrationDestinationLevel(provider) === null) return { state: 'failed', summary: 'この登録先には、自動で頼めません。' };
+    const sealable = !!provider && (deps.sealable?.(provider) ?? false);
+    if (!provider || registrationDestinationLevel(provider, sealable) === null) return { state: 'failed', summary: 'この登録先には、自動で頼めません。' };
     const profile = await deps.profile(ctx.ownerId);
-    const fields = provider.fields.filter((f) => f.profileField && f.type !== 'password').map((f) => f.key);
-    const needsDocument = provider.fields.some((f) => f.profileField === 'identityDocument');
-    if (needsDocument && !profile.documentIds.length) return { state: 'failed', summary: `${provider.name}: 本人確認の書類がまだありません。` };
+    const fields = provider.fields.filter((f) => f.profileField && f.type !== 'password' && f.type !== 'file').map((f) => f.key);
+    // 書類・画像の欄には、何も入れない。必須なら、頼まずに本人へ渡す。
+    if (provider.fields.some((f) => f.type === 'file' && f.required)) return { state: 'failed', summary: `${provider.name}: 本人確認の書類は、本人が登録先の画面で直接出します。` };
+    const sealId = sealable ? await deps.seal?.(ctx.ownerId, ctx.today).catch(() => null) ?? null : null;
     const body = {
       action: 'start', id: ctx.callId, providerId: provider.id, agentId: provider.agentIds[0], revision: provider.revision, termsVersion: provider.termsVersion,
       values: {}, consent: true, termsAccepted: true,
-      profile: { revision: profile.revision, fields, ...(needsDocument ? { documentId: profile.documentIds[0] } : {}) },
+      profile: { revision: profile.revision, fields, ...(sealId ? { sealId, sealAuto: true } : {}) },
     };
     let reply: { status: number; body: unknown };
     try { reply = await start(ctx.ownerId, body); } catch { return { state: 'unknown', summary: `${provider.name}: 結果を確かめられませんでした。送り直していません。` }; }

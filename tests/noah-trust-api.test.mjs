@@ -260,9 +260,14 @@ void test('知らせ: tell の push は 1 日 20 件まで。次の日に「ほ�
 
 void test('合格: 切り替えが閉じている時、今ある登録・自動入力・続けて任せる・任せる範囲の動きの差分 0（任せ方を呼んでいない）', () => {
   const files = ['noah-identity-fill.ts', 'noah-identity-fill-server.ts', 'noah-profile-store.ts', 'noah-profile-api.ts', 'noah-profile-server.ts',
-    'noah-registration.ts', 'noah-registration-server.ts', 'noah-registration-runtime-server.ts', 'noah-registration-profile.ts',
+    'noah-registration.ts', 'noah-registration-runtime-server.ts',
     'noah-standing-api.ts', 'noah-standing-engine.ts', 'noah-standing-server.ts', 'noah-standing-store.ts'];
   for (const file of files) assert.doesNotMatch(readFileSync(new URL(`../lib/${file}`, import.meta.url), 'utf8'), /noah-trust/, file);
+  // 登録が任せ方を読むのは、預けた番号を入れる所だけ（R-noah-registration-agent-07）。閉じている時は、段の表を読まずに「たずねる」。
+  // 動きの確かめは tests/noah-registration-seal-handover.test.mjs。
+  const registration = readFileSync(new URL('../lib/noah-registration-profile.ts', import.meta.url), 'utf8');
+  assert.match(registration, /if\(!deps\.service\.open\)return 'ask';/);
+  assert.deepEqual(registration.match(/category:'[a-z_]+'/g), ["category:'identity'", "category:'identity'"]);
   // 入口は standing と同じ形で、閉じている時は組み立ても D1 に触らない。
   const server = readFileSync(new URL('../lib/noah-trust-server.ts', import.meta.url), 'utf8');
   assert.deepEqual([...new Set(server.match(/config\.NOAH_[A-Z_]+/g))].sort((a, b) => a.localeCompare(b)), ['config.NOAH_TRUST']);

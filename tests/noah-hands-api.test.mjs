@@ -124,22 +124,24 @@ void test('registration.start: 今ある登録の入口を呼ぶだけ。渡す�
   assert.equal(registrationDestinationLevel(provider), 'document');
   assert.equal(registrationDestinationLevel({ ...provider, fields: [{ key: 'pw', label: 'pw', type: 'password', required: true, maxLength: 10 }] }), null);
   assert.equal(registrationDestinationLevel({ ...provider, fields: [{ key: 'free', label: 'free', type: 'text', required: true, maxLength: 10 }] }), null);
-  assert.equal(createRegistrationExecutor({ providers: [provider], start: null, profile: async () => ({ revision: 1, documentIds: [] }) }), undefined);
+  assert.equal(createRegistrationExecutor({ providers: [provider], start: null, profile: async () => ({ revision: 1 }) }), undefined);
+  // 書類の欄は、必須なら頼まずに本人へ渡す。任意なら、空のまま頼む（どちらも、書類は渡さない）。
+  const optional = { ...provider, fields: provider.fields.map((f) => (f.type === 'file' ? { ...f, required: false } : f)) };
   const sent = [];
-  const ex = createRegistrationExecutor({ providers: [provider], start: async (owner, body) => { sent.push({ owner, body }); return { status: 202, body: { job: { state: 'running' } } }; }, profile: async () => ({ revision: 7, documentIds: ['doc-new', 'doc-old'] }) });
+  const ex = createRegistrationExecutor({ providers: [optional], start: async (owner, body) => { sent.push({ owner, body }); return { status: 202, body: { job: { state: 'running' } } }; }, profile: async () => ({ revision: 7 }) });
   const ctx = { ownerId: OWNER, agentId: AGENT, callId: '00000000-0000-4000-8000-000000000123', destination: 'test-site', level: 'document', now: NOW, today: '2026-12-13' };
   const out = await ex(ctx, { destination: 'test-site', level: 'document' });
   assert.equal(out.state, 'sent');
   assert.deepEqual(sent[0].body, {
     action: 'start', id: ctx.callId, providerId: 'test-site', agentId: 'agent-x', revision: 2, termsVersion: '2026-12-01', values: {}, consent: true, termsAccepted: true,
-    profile: { revision: 7, fields: ['name', 'doc'], documentId: 'doc-new' },
+    profile: { revision: 7, fields: ['name'] },
   });
-  const failing = createRegistrationExecutor({ providers: [provider], start: async () => ({ status: 409, body: { error: 'x' } }), profile: async () => ({ revision: 1, documentIds: ['d'] }) });
+  const failing = createRegistrationExecutor({ providers: [optional], start: async () => ({ status: 409, body: { error: 'x' } }), profile: async () => ({ revision: 1 }) });
   assert.equal((await failing(ctx, { destination: 'test-site', level: 'document' })).state, 'failed');
-  const lost = createRegistrationExecutor({ providers: [provider], start: async () => { throw new Error('net'); }, profile: async () => ({ revision: 1, documentIds: ['d'] }) });
+  const lost = createRegistrationExecutor({ providers: [optional], start: async () => { throw new Error('net'); }, profile: async () => ({ revision: 1 }) });
   assert.equal((await lost(ctx, { destination: 'test-site', level: 'document' })).state, 'unknown');
-  const noDoc = createRegistrationExecutor({ providers: [provider], start: async () => ({ status: 202, body: {} }), profile: async () => ({ revision: 1, documentIds: [] }) });
-  assert.equal((await noDoc(ctx, { destination: 'test-site', level: 'document' })).state, 'failed');
+  const needsDoc = createRegistrationExecutor({ providers: [provider], start: async () => assert.fail('書類が必須の登録先には頼まない'), profile: async () => ({ revision: 1 }) });
+  assert.equal((await needsDoc(ctx, { destination: 'test-site', level: 'document' })).state, 'failed');
 });
 
 void test('画面の文: 手の部品の文は全部、6 つの言葉の辞書にあり、{穴} がそろう', async () => {
