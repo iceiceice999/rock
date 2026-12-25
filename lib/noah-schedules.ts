@@ -1,4 +1,5 @@
 import {
+  automationId,
   automationStore,
   type AutomationDb,
   type AutomationRecord,
@@ -31,6 +32,17 @@ export type ScheduledRun = {
   claimedAt: number;
   state: string;
   error?: string;
+  /** 返ってきた成果の SHA-256（文は入れない）。次の回に、新しい事があるかを比べる。 */
+  sha?: string;
+  /** 前に返ってきた成果と同じだった回（鳴らさない。R-noah-standing-03）。 */
+  quiet?: true;
+};
+/** 予定の回の結果（lib/noah-remote-work.ts の noahCloudWorkView の一部）。result と files は、前の回と比べるだけで、予定の記録には残さない。 */
+export type ScheduleResult = {
+  state: string;
+  error?: string;
+  result?: { text?: string };
+  files?: unknown;
 };
 export type NoahSchedule = {
   deleted?: boolean;
@@ -54,12 +66,12 @@ export type ScheduleDependencies = {
     owner: string,
     spec: ScheduleSpec,
     id: string,
-  ) => Promise<{ state: string; error?: string }>;
+  ) => Promise<ScheduleResult>;
   poll: (
     owner: string,
     spec: ScheduleSpec,
     id: string,
-  ) => Promise<{ state: string; error?: string } | null>;
+  ) => Promise<ScheduleResult | null>;
   notify?: (owner: string, id: string) => Promise<void>;
 };
 const fail = (message: string, status = 400): never => {
@@ -133,7 +145,39 @@ const SCHEDULES_PER_TICK = 20,
 export function createNoahSchedules(deps: ScheduleDependencies) {
   const now = deps.now ?? Date.now,
     store = automationStore<NoahSchedule>(deps.db, 'schedule', now),
+    notices = automationStore<{
+      source: string;
+      devices: Record<string, string>;
+      done: boolean;
+    }>(deps.db, 'notice', now),
     quota = createNoahBrowserQuota(deps.db, now);
+  const noticeId = (owner: string, runId: string) =>
+    automationId('notice:' + owner + ':' + runId);
+  /**
+   * 予定の回の仕事は、終わると通知の合図（lib/noah-push.ts の tick）が鳴らす。新しい事があるか分かる前に鳴らないよう、
+   * 始める前に「送り終えた」の印を置き、新しい事があった回と失敗した回だけ、finish が印を外す。
+   * 印を置けない時は、今までどおり鳴る（知らせを失わない）。
+   */
+  async function holdNotice(owner: string, runId: string) {
+    await notices
+      .create(
+        owner,
+        notices.record(
+          await noticeId(owner, runId),
+          { source: runId, devices: {}, done: true },
+          '通知の送信記録',
+        ),
+        1000,
+      )
+      .catch(() => null);
+  }
+  async function releaseNotice(owner: string, runId: string) {
+    const row = await notices.get(owner, await noticeId(owner, runId));
+    const value = row?.noahAutomation.value;
+    // もう送った印（端末の記録がある）は外さない。同じ回を 2 回鳴らさない。
+    if (row && value?.done && !Object.keys(value.devices).length)
+      await notices.save(owner, row, { ...value, done: false });
+  }
   async function match(owner: string, spec: ScheduleSpec) {
     if (!deps.enabled) fail('予定実行の接続を準備しています。', 503);
     const target = await deps.inspect(owner, spec.projectId);
@@ -151,16 +195,27 @@ export function createNoahSchedules(deps: ScheduleDependencies) {
   async function finish(
     owner: string,
     row: AutomationRecord<NoahSchedule>,
-    result: { state: string; error?: string },
+    result: ScheduleResult,
   ) {
     const s = row.noahAutomation.value;
     if (!s.current) return;
-    const run = {
+    const success = result.state === 'returned';
+    const text = result.result?.text?.trim() ?? '',
+      files = Array.isArray(result.files) ? result.files : [];
+    const sha =
+      success && (text || files.length)
+        ? await workspaceDigest(JSON.stringify([text, files]))
+        : undefined;
+    // 新しい事が無い回: 前に返ってきた成果と同じ。成果が読めない時は、新しい事として扱う。
+    const quiet =
+      !!sha && s.history.find((h) => h.state === 'returned')?.sha === sha;
+    const run: ScheduledRun = {
       ...s.current,
       state: result.state,
       ...(result.error ? { error: result.error.slice(0, 200) } : {}),
+      ...(sha ? { sha } : {}),
+      ...(quiet ? { quiet } : {}),
     };
-    const success = result.state === 'returned';
     const nextAt = s.spec.intervalMs
       ? s.spec.firstAt +
         (Math.floor((now() - s.spec.firstAt) / s.spec.intervalMs) + 1) *
@@ -187,8 +242,9 @@ export function createNoahSchedules(deps: ScheduleDependencies) {
         : (result.error ??
           '結果を確認してください。自動再送は停止しています。'),
     };
+    if (!quiet) await releaseNotice(owner, run.id);
     await store.save(owner, row, value);
-    await deps.notify?.(owner, run.id);
+    if (!quiet) await deps.notify?.(owner, run.id);
   }
   async function process(owner: string, row: AutomationRecord<NoahSchedule>) {
     const s = row.noahAutomation.value;
@@ -266,7 +322,8 @@ export function createNoahSchedules(deps: ScheduleDependencies) {
       current,
       attempts: s.attempts + 1,
     });
-    let result;
+    await holdNotice(owner, current.id);
+    let result: ScheduleResult;
     try {
       result = await deps.start(owner, s.spec, current.id);
     } catch (e) {

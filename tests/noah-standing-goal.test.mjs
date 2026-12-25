@@ -5,6 +5,7 @@ import { standingFixture, OWNER, OTHER, AGENT, AGENT2, HOUR, DAY, CONN } from '.
 import { createNoahStandingApi } from '../lib/noah-standing-api.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 import { NOAH_STANDING_CONFIRM, NOAH_STANDING_LIMITS as L, parseStandingResult, standingAgentPath, standingContext } from '../lib/noah-standing-contract.ts';
+import { eveGoal } from '../lib/eve-goal-contract.ts';
 import { NOAH_CLOUD_LIMITS } from '../lib/noah-cloud-contract.ts';
 
 const GOAL = '3 か月で、家族 4 人の夕食を、毎日 30 分で作れるようにする。';
@@ -54,9 +55,15 @@ void test('目標: 10 回続けて動かし、Agent が毎回書き換えよう�
   assert.equal((await w.post({ action: 'read', agentId: AGENT })).body.agents[0].goal, GOAL);
 });
 
-void test('目標: 変えられるのは本人だけ。空の文で消える。200 文字まで・1 文だけ', async (t) => {
+void test('目標: 変えられるのは本人だけ。空の文で消える。形は目標の契約（1 文・400 文字まで）と同じ', async (t) => {
   const w = world(t);
+  // 画面の入力欄の幅は、目標の契約が通す長さと同じ（ここに別の決まりを作らない）。
+  const contract = (goal) => eveGoal({ goal, trigger: { kind: 'once' }, inputs: ['a'], outputs: ['b'], acceptance: ['c'], end: { achieved: true, ownerStop: true, until: null, runs: null }, dailyRuns: 1 }).goal;
+  assert.equal(L.goalChars, 400);
+  assert.equal(contract('あ'.repeat(L.goalChars)).length, L.goalChars);
+  assert.throws(() => contract('あ'.repeat(L.goalChars + 1)));
   assert.equal((await w.enable({ goal: 'あ'.repeat(L.goalChars + 1) })).status, 400);
+  assert.equal((await w.enable({ goal: 'タブ\tあり' })).status, 400);
   assert.equal((await w.enable({ goal: '1 行目\n2 行目' })).status, 400);
   assert.equal((await w.enable({ goal: 5 })).status, 400);
   assert.equal(w.f.count('noah_standing_agents'), 0);

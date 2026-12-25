@@ -30,6 +30,7 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
     sql.exec(ddl); sql.exec(ddl);
   }
   sql.exec(readFileSync(new URL('../../../drizzle/0103_noah_standing_turns.sql', import.meta.url), 'utf8')); // 列を足すだけ（1 回だけ当てる）。
+  sql.exec(readFileSync(new URL('../../../drizzle/0104_noah_standing_digest.sql', import.meta.url), 'utf8'));
   let clock = NOW;
   const { db } = d1(sql);
   const store = createNoahStandingStore({ db });

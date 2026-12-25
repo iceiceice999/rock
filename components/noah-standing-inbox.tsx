@@ -62,6 +62,7 @@ export default function NoahStandingInbox() {
           <strong>{agent.name || t('自分用Agent')}</strong>
           <span>{t(standingStateLabel(agent))}</span>
           {agent.state === 'on' && agent.schedule?.state === 'active' && <span>{t('次は {time} ごろ', { time: standingAround(agent.schedule.dueAt, locale) })}</span>}
+          {agent.quietAt !== undefined && <span data-standing-quiet="">{t('{time} に確かめました。新しい事はありませんでした。', { time: new Date(agent.quietAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) })}</span>}
           {agent.unread > 0 && <span>{t('未読 {n} 件', { n: agent.unread.toLocaleString(locale) })}</span>}
         </Link>
       </li>)}

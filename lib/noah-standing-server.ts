@@ -12,6 +12,7 @@ import { createNoahCloudApi } from './noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from './noah-cloud-contract';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { personalAgents } from './noah-personal-agents';
+import { noahFirstEarningStore } from './noah-first-earning';
 import { noahPlanSource } from './noah-plan-server';
 import { noahPushService } from './noah-push-server';
 import { noahHandsRunner } from './noah-hands-server';
@@ -105,16 +106,24 @@ export function standingStaff(config: Record<string, string | undefined>) {
     } catch { return false; }
   };
 }
+/** 最初の入金の前の試しの様子を読む。初回の売上の受付（NOAH_FIRST_EARNING）が閉じている時は渡さない（undefined。D1 も読まない）。 */
+export function standingTrial(base: { db: Pick<D1Database, 'prepare'>; firstEarning?: boolean }) {
+  if (!base.firstEarning) return undefined;
+  const store = noahFirstEarningStore(base.db);
+  return async (owner: string) => store.trial(await ownerScopeFor(owner));
+}
 /**
- * 閉じても続く人か（仕様書 3 章）: 有料の人か、運営の人。契約を読めない時は、例外をそのまま通す（「違う」と「分からない」を分ける。
+ * 閉じても続く人か（仕様書 3 章・W-noah-standing-1）: 有料の人か、運営の人か、最初の入金の前の試しの人（trial が open）。
+ * 入金が確かめられた後は、有料でなければ偽。契約か試しの様子を読めない時は、例外をそのまま通す（「違う」と「分からない」を分ける。
  * エンジンの checkClosed が受けて、closed_ok は変えず、その回は始めない。画面の入口は偽として見せる）。
  * 有料かどうかは、本番の正式な読み方 noahPlanSource（lib/noah-plan-server.ts）で読む。eSIM の利用権か定期便の台帳の、どちらかが真なら真。
  */
-export function standingClosedRuns(config: Record<string, string | undefined>) {
+export function standingClosedRuns(config: Record<string, string | undefined>, trial?: ReturnType<typeof standingTrial>) {
   const staff = standingStaff(config);
   return async (owner: string): Promise<boolean> => {
     if (await staff(owner)) return true;
-    return (await noahPlanSource(config)(owner)) === true;
+    if ((await noahPlanSource(config)(owner)) === true) return true;
+    return !!trial && (await trial(owner)).state === 'open';
   };
 }
 
@@ -138,7 +147,7 @@ export function noahStandingService() {
     const db = base.db;
     const store = createNoahStandingStore({ db });
     const runtime = standingCloudRuntime(base);
-    const closedRuns = standingClosedRuns(config);
+    const trial = standingTrial(base), closedRuns = standingClosedRuns(config, trial);
     const agents = {
       async get(owner: string, id: string) {
         const record = await personalAgents(db).get(owner, id);
@@ -149,6 +158,7 @@ export function noahStandingService() {
     const hands = noahHandsRunner(db);
     const engine = createNoahStandingEngine({
       store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}),
+      ...(trial ? { trialEndedAt: async (owner: string) => { const now = await trial(owner); return now.state === 'ended' ? now.at : null; } } : {}),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
     const digestTarget = NOAH_EVE_HERMES_PROJECT;

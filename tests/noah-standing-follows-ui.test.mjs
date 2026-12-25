@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as intent from '../lib/owner-intent.ts';
+import { NOAH_STANDING_LIMITS } from '../lib/noah-standing-contract.ts';
 import { NOAH_STANDING_MESSAGES } from '../lib/noah-i18n-standing.ts';
 
 const owner = await intent.ownerScopeFor('standing-follows-ui');
@@ -36,6 +37,16 @@ void test('inbox: a follow-up never goes under another agent, a missing id, itse
   assert.deepEqual(await threads([]), []);
 });
 
+void test('inbox: a quiet run leaves exactly one line on the agent row, and no line when the last run had news', async () => {
+  for (const [patch, lines] of [[{ quietAt: NOW }, 1], [{}, 0]]) {
+    const page = screen({ now: NOW, localStorage: storage(), fetch: () => ({ body: view({ agents: [agent(patch)] }) }) }).mount('components/noah-standing-inbox.tsx');
+    await page.tick(0);
+    const found = page.find('span').filter(node => node.props['data-standing-quiet'] !== undefined);
+    assert.equal(found.length, lines);
+    if (lines) assert.match(page.text(found[0]), /新しい事はありませんでした。$/u);
+  }
+});
+
 void test('goal: written in the start form, sent apart from the request, and editable later only through the owner action', async () => {
   const memory = [];
   let state = view();
@@ -45,7 +56,7 @@ void test('goal: written in the start form, sent apart from the request, and edi
   } });
   const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '毎朝さがして' });
   await page.tick(0);
-  const input = () => page.find('input').find(node => node.props.maxLength === 200);
+  const input = () => page.find('input').find(node => node.props.maxLength === NOAH_STANDING_LIMITS.goalChars);
   await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
   const check = () => page.find('input').find(node => node.props.type === 'checkbox');
   check().props.onChange({ target: { checked: true } }); page.render();
@@ -65,7 +76,7 @@ void test('goal: written in the start form, sent apart from the request, and edi
 });
 
 void test('the new texts exist in all five languages', () => {
-  for (const key of ['大きい目標（1 文）', '毎回、最初に Agent へ渡します。変えられるのは、あなただけです。', 'この話の続き']) {
+  for (const key of ['大きい目標（1 文）', '毎回、最初に Agent へ渡します。変えられるのは、あなただけです。', 'この話の続き', '{time} に確かめました。新しい事はありませんでした。']) {
     assert.equal(NOAH_STANDING_MESSAGES[key].length, 5);
     assert.ok(NOAH_STANDING_MESSAGES[key].every(Boolean));
   }

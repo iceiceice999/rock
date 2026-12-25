@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS } from '@/lib/noah-standing-contract';
+import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS, type NoahStandingDigestBody } from '@/lib/noah-standing-contract';
 import { useNoahLocale } from './noah-locale';
 import { noteStandingFlag } from './noah-standing-pump';
 import NoahHands from './noah-hands';
@@ -18,14 +18,20 @@ export type StandingAgent = {
   schedule: { id: string; dueAt: number; everyMs: number; untilAt: number | null; request: string; state: string } | null;
   followUps: { id: string; dueAt: number; note: string; revision: number }[];
   unread: number;
+  /** 「見ない時は止めて」を選んだか（初めは切）。 */
+  pauseWhenUnseen?: boolean;
   /** 本人が書いた大きい目標（書いていない時は無い）。 */
   goal?: string;
+  /** 最後の回に新しい事が無かった時の、その時刻。 */
+  quietAt?: number;
 };
 export type StandingMessage = {
   id: string; agentId: string; kind: 'report' | 'ask' | 'notice'; code: string | null; title: string; body: string;
   question: string | null; choices: string[]; answer: string | null; state: string; revision: number; createdAt: number; askExpiresAt: number | null;
   /** 前の知らせの id（続きの時だけ）。 */
   follows?: string | null;
+  /** 月 1 回のまとめの中身（code が digest の時だけ。無い項目は出さない）。 */
+  digest?: NoahStandingDigestBody;
 };
 type StandingMemory = { path: string; text?: string; items?: { title?: string; at?: number }[]; writtenBy: string; confirmed: boolean; updatedAt: number };
 export type StandingView = {
@@ -51,6 +57,8 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'unknown-run': return '1 回、結果を確かめられませんでした。送り直していません。「今すぐ動かす」で動かせます。';
     case 'ask-expired': return '答えが無かったので、質問を取り消しました。';
     case 'expired': return '待っていた仕事が 24 時間のうちに始まらなかったので、取り消しました。「今すぐ動かす」で動かせます。';
+    case 'trial-ended': return '最初の入金を確かめたので、試しの期間が終わりました。これからは、Noah を開いている間だけ進みます。';
+    case 'digest': return 'しばらく開かれていないので、月 1 回のまとめで知らせます。';
     case 'too-large': return '設計と記憶が長すぎて、動かせませんでした。本人の決まりを短くしてください。';
     case 'hands:document': return '登録エージェントに、本人確認の書類まで渡す登録を頼みました。';
     case 'hands:proposal': return '応募の文ができました。募集の頁を開いて、送ってください。';
@@ -128,6 +136,17 @@ export function StandingAsk({ message, answerChars, busy, onAnswer }: { message:
   </div>;
 }
 
+/** 月 1 回のまとめの中身。取れなかった項目は、行ごと出さない。 */
+function StandingDigest({ digest }: { digest: NoahStandingDigestBody }) {
+  const { t, locale } = useNoahLocale();
+  return <div data-standing-digest="">
+    {digest.runs !== undefined && <p>{t('進めた回数: {n} 回', { n: digest.runs.toLocaleString(locale) })}</p>}
+    {digest.incomeYen !== undefined && <p>{t('あなたの確かめた入金: {yen} 円', { yen: digest.incomeYen.toLocaleString(locale) })}</p>}
+    {!!digest.venues?.length && <p>{t('止まっている売り場: {names}', { names: digest.venues.join(', ') })}</p>}
+    {digest.permitUntil !== undefined && <p>{t('委任状の期限: {date}', { date: new Date(digest.permitUntil).toLocaleDateString(locale) })}</p>}
+  </div>;
+}
+
 /** 知らせ 1 件（report は題名と本文。notice は符号の文。ask は StandingAsk）。 */
 export function StandingMessageItem({ message, answerChars, busy, onAnswer }: { message: StandingMessage; answerChars: number; busy: boolean; onAnswer: (message: StandingMessage, answer: string) => Promise<boolean> }) {
   const { t, locale } = useNoahLocale();
@@ -135,7 +154,7 @@ export function StandingMessageItem({ message, answerChars, busy, onAnswer }: { 
   return <article className={styles.message} data-standing-kind={message.kind} data-standing-state={message.state}>
     <small className={styles.note}>{new Date(message.createdAt).toLocaleString(locale)}</small>
     {message.kind === 'ask' ? <StandingAsk message={message} answerChars={answerChars} busy={busy} onAnswer={onAnswer} />
-      : message.kind === 'notice' ? <p>{text ? t(text) : message.title}</p>
+      : message.kind === 'notice' ? <><p>{text ? t(text) : message.title}</p>{message.digest && <StandingDigest digest={message.digest} />}</>
       : <>{message.title && <strong>{message.title}</strong>}{message.body && <p className={styles.body}>{message.body}</p>}</>}
   </article>;
 }
@@ -278,6 +297,9 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
           {entrusted.state === 'paused' && <button type="button" disabled={pending} onClick={() => void act({ action: 'stop', agentId: personalAgentId, revision: entrusted.revision })}>{t('この Agent をやめる')}</button>}
         </>}
       </div>
+      <label className={styles.check}><input type="checkbox" checked={entrusted.pauseWhenUnseen === true} disabled={pending} data-standing-unseen=""
+        onChange={event => void act({ action: 'pauseWhenUnseen', agentId: personalAgentId, on: event.target.checked })} />{t('見ない時は止めて（30 日開かない時）')}</label>
+      <p className={styles.note}>{t('切ってある時は、止めずに、月 1 回のまとめで知らせます。')}</p>
       {entrusted.followUps.map(timer => <div className={styles.actions} key={timer.id} data-standing-timer={timer.id}>
         <p>{t('あとで確かめる: {time} {note}', { time: time(timer.dueAt), note: timer.note })}</p>
         <button type="button" disabled={pending} onClick={() => void act({ action: 'cancelTimer', timerId: timer.id, revision: timer.revision })}>{t('取り消す')}</button>
@@ -310,7 +332,7 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
             <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'forget', agentId: personalAgentId, path: item.path })}>{t('消す')}</button>
           </div>
         </div>)}</>}
-        {lastResult && <><h5>{t('前の回の成果')}</h5><div className={styles.item}>
+        {lastResult?.text && <><h5>{t('前の回の成果')}</h5><div className={styles.item}>
           <p className={styles.body}>{lastResult.text}</p>
           <button type="button" disabled={pending} onClick={() => void memoryAct({ action: 'forget', agentId: personalAgentId, path: 'last-result' })}>{t('消す')}</button>
         </div></>}

@@ -23,6 +23,7 @@ export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now =
   const ddl = readFileSync(new URL('../../../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8');
   sql.exec(ddl); sql.exec(ddl); // IF NOT EXISTS なので、2 回当てても壊れない。
   sql.exec(readFileSync(new URL('../../../drizzle/0103_noah_standing_turns.sql', import.meta.url), 'utf8')); // 列を足すだけ（1 回だけ当てる）。
+  sql.exec(readFileSync(new URL('../../../drizzle/0104_noah_standing_digest.sql', import.meta.url), 'utf8'));
   let clock = now;
   const { db, writes } = d1(sql);
   const store = createNoahStandingStore({ db });

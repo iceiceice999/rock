@@ -8,6 +8,8 @@
 export const NOAH_STANDING_LIMITS = Object.freeze({
   agentsPerOwner: 5,
   dailyRunsDefault: 4,
+  /** 「稼ぐ」の印の Agent の、初めの 1 日の回数（候補）。仕事 1 件に、起きる回数が 7 回ほど要る（docs/services/noah-standing.md の 4 章）。本人が選べる最大（dailyRunsMax）を超えない。 */
+  dailyRunsEarn: 12,
   dailyRunsMax: 12,
   eventsPerRun: 20,
   eventPayloadChars: 2000,
@@ -48,13 +50,22 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   failuresToPause: 3,
   idleMs: 30 * 86_400_000,
   idleReports: 3,
+  /** 月 1 回のまとめ（W-noah-standing-9。候補）。前のまとめから、少なくともこれだけ空ける（月の終わりと次の月の初めに続けて送らない）。 */
+  digestGapMs: 28 * 86_400_000,
+  /** まとめに入れる「期限の近い許可」の幅（候補）。次のまとめより先に切れる物が入る長さ。 */
+  digestPermitMs: 40 * 86_400_000,
+  digestVenues: 10,
+  digestsPerTick: 100,
   pushPerAgentDaily: 1,
   pushPerOwnerDaily: 5,
   quietFromMinute: 1320,
   quietToMinute: 420,
   requestChars: 2000,
-  /** 本人が 1 文で書く「大きい目標」（候補）。 */
-  goalChars: 200,
+  /**
+   * 本人が 1 文で書く「大きい目標」の、画面の入力欄の幅。文の形と検査は lib/eve-goal-contract.ts の eveGoal が持つ
+   * （保存の前に必ず通す。lib/noah-standing-api.ts）。ここは同じ数を写すだけで、ずれは tests/noah-standing-goal.test.mjs が見つける。
+   */
+  goalChars: 400,
   ownerNotesChars: 2000,
   noteChars: 600,
   titleChars: 60,
@@ -79,6 +90,15 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   firstAtMaxMs: 30 * 86_400_000,
 });
 
+/**
+ * 続けて任せる時の、初めの 1 日の回数。「稼ぐ」の印は、保存した設計の手（plan.hands）に earn. で始まる手がある事
+ * （手の台帳は lib/noah-hands.ts）。新しい欄や表は作らない。本人は、始める前に 1〜dailyRunsMax の間で変えられる。
+ */
+export function standingDailyRunsDefault(hands: unknown): number {
+  const earn = Array.isArray(hands) && hands.some((hand) => typeof hand === 'string' && hand.startsWith('earn.'));
+  return earn ? Math.min(NOAH_STANDING_LIMITS.dailyRunsEarn, NOAH_STANDING_LIMITS.dailyRunsMax) : NOAH_STANDING_LIMITS.dailyRunsDefault;
+}
+
 export const NOAH_STANDING_CONFIRM = 'noah-standing/1';
 /** 仕事の記録（work_jobs）に残る、決まった文。記憶や出来事の中身は入れない。 */
 export const NOAH_STANDING_LABEL = '続けて任せた回';
@@ -91,6 +111,20 @@ export type NoahStandingState = 'on' | 'paused' | 'attention';
 export type NoahStandingEventStatus = 'pending' | 'claimed' | 'done' | 'skipped' | 'failed' | 'unknown';
 export type NoahStandingMessageKind = 'report' | 'ask' | 'notice';
 export type NoahStandingMessageState = 'new' | 'read' | 'answered' | 'expired' | 'dropped';
+/** 知らせの間隔。month の間は、1 つずつ鳴らさず、月 1 回のまとめにする。 */
+export type NoahStandingDigest = 'day' | 'month';
+/** 月 1 回のまとめの中身（暗号の中にだけ置く）。取れない物・無い物は、項目ごと入れない。 */
+export type NoahStandingDigestBody = { since: number; runs?: number; incomeYen?: number; venues?: string[]; permitUntil?: number };
+/**
+ * 月 1 回のまとめの間に、この知らせを鳴らすか。always: すぐ鳴らす。once: 本人が開くまでに、同じ符号は 1 回だけ。never: 鳴らさない（画面には残る）。
+ * すぐ鳴らすのは、止まった時と、本人にしかできない事だけ（R-noah-standing-06）。
+ */
+export function standingMonthlyRing(kind: NoahStandingMessageKind, code: string | null): 'always' | 'once' | 'never' {
+  if (kind === 'ask') return 'always';
+  if (kind !== 'notice' || !code) return 'never';
+  if (/^(?:paused|attention):/u.test(code) || ['digest', 'trial-ended', 'hands:document'].includes(code)) return 'always';
+  return ['too-large', 'hands:ask', 'hands:proposal'].includes(code) ? 'once' : 'never';
+}
 export type NoahStandingPush = 'none' | 'pending' | 'sent' | 'skipped';
 
 /** 記憶の `<名前>`（2.4）。 */
@@ -165,6 +199,8 @@ export function standingLocalToUtc(day: string, minute: number, timeZone: string
 export function standingLocalDayStart(ms: number, timeZone: string): number {
   return standingLocalToUtc(standingLocal(ms, timeZone).day, 0, timeZone);
 }
+/** その土地の月（`2026-12`）。 */
+export const standingLocalMonth = (ms: number, timeZone: string) => standingLocal(ms, timeZone).day.slice(0, 7);
 /** `2026-12-13T20:05:00+09:00` の形。 */
 export function standingIso(ms: number, timeZone: string): string {
   const offset = Math.round(standingOffsetMs(ms, timeZone) / 60_000);

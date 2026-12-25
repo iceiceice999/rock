@@ -4251,12 +4251,17 @@ export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   closedOk: integer('closed_ok').notNull().default(0),
   closedCheckedAt: integer('closed_checked_at').notNull().default(0),
   polledAt: integer('polled_at').notNull().default(0),
+  // drizzle/0104_noah_standing_digest.sql（W-noah-standing-9）
+  digest: text('digest').notNull().default('day'),
+  pauseWhenUnseen: integer('pause_when_unseen').notNull().default(0),
 }, t => [
   primaryKey({ columns: [t.ownerId, t.agentId] }),
   index('noah_standing_agents_running').on(t.runningRunId).where(sql`${t.runningRunId} IS NOT NULL`),
   index('noah_standing_agents_state').on(t.state, t.updatedAt),
   index('noah_standing_agents_closed').on(t.closedOk, t.state, t.closedCheckedAt),
   check('noah_standing_agents_closed_ok', sql`${t.closedOk} IN (0, 1)`),
+  check('noah_standing_agents_digest', sql`${t.digest} IN ('day', 'month')`),
+  check('noah_standing_agents_pause_when_unseen', sql`${t.pauseWhenUnseen} IN (0, 1)`),
   check('noah_standing_agents_state_values', sql`${t.state} IN ('on', 'paused', 'attention')`),
   check('noah_standing_agents_daily_runs', sql`${t.dailyRuns} BETWEEN 1 AND 12`),
   check('noah_standing_agents_running_pair', sql`(${t.runningRunId} IS NULL) = (${t.runningSince} IS NULL)`),

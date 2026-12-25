@@ -12,7 +12,7 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { NOAH_STANDING_LABEL } from '../lib/noah-standing-contract.ts';
 
 const lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
-const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-personal-agents', 'noah-plan', 'noah-reviewer', 'noah-sns-accounts',
+const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-first-earning', 'noah-personal-agents', 'noah-plan', 'noah-reviewer', 'noah-sns-accounts',
   'noah-standing-api', 'noah-standing-contract', 'noah-standing-engine', 'noah-standing-store', 'owner-intent'];
 async function load({ env = {}, cloud = null, push = null, plan = null, planSource = null, touched = { n: 0 } } = {}) {
   const deps = new Map();
@@ -165,6 +165,7 @@ void test('開いている時: 本人の入口と合図がつながる', async (
   const w = await cloudWorld(t);
   w.f.sql.exec(readFileSync(new URL('../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8'));
   w.f.sql.exec(readFileSync(new URL('../drizzle/0103_noah_standing_turns.sql', import.meta.url), 'utf8'));
+  w.f.sql.exec(readFileSync(new URL('../drizzle/0104_noah_standing_digest.sql', import.meta.url), 'utf8'));
   const { noahStandingService } = await load({ env: { NOAH_STANDING: 'on', NOAH_STANDING_KEY: 'ef'.repeat(32) }, cloud: w.base });
   const service = noahStandingService();
   const got = await (await service.handle(new Request('https://avoado.si/api/noah/standing'))).json();

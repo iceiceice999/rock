@@ -25,8 +25,8 @@
 
 ## Web D1
 
-- expected latest migration: 0103_noah_standing_turns.sql
-- migration files: 81
+- expected latest migration: 0104_noah_standing_digest.sql
+- migration files: 82
 - accidental duplicate: 0
 - published convergence definitions: 25
 - Marketplace relation guards: 8

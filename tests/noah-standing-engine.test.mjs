@@ -528,9 +528,10 @@ void test('26. 受けるのを 2 回やっても、記憶・予定・知らせ�
   assert.equal(f.count('noah_standing_events', "status = 'done' AND payload_cipher IS NULL"), 1);
 });
 
-void test('27. 30 日開かれず、知らせが 3 件以上 → paused（idle）', async (t) => {
+void test('27. 「見ない時は止めて」を選んだ人: 30 日開かれず、知らせが 3 件以上 → paused（idle）', async (t) => {
   const f = standingFixture(t);
   await f.entrust({ firstAt: NOW + 60 * DAY });
+  await f.store.setPauseWhenUnseen(OWNER, AGENT, true, f.time());
   const report = async (i) => f.store.insertMessage({ id: f.uuid(), ownerId: OWNER, agentId: AGENT, runId: null, dedupeKey: `test:${i}`, kind: 'report', code: null, contentCipher: '{}', bodySha256: null, askExpiresAt: null, state: 'new', push: 'none', pushAfter: 0, createdAt: f.time() + 1 });
   await report(1);
   await report(2);
@@ -543,6 +544,7 @@ void test('27. 30 日開かれず、知らせが 3 件以上 → paused（idle�
   assert.equal(notice(f, 'paused:idle'), 1);
   // 開いた後は止めない（別の Agent で確かめる）。
   await f.entrust({ agentId: AGENT2, firstAt: f.time() + 60 * DAY });
+  await f.store.setPauseWhenUnseen(OWNER, AGENT2, true, f.time());
   f.advance(31 * DAY);
   await f.store.markRead(OWNER, AGENT2, f.time());
   await f.engine.tick();

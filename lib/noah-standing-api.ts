@@ -10,9 +10,10 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import {
-  NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS as L, NOAH_STANDING_MEMORY_NAME, standingAnswerAad, standingChars, standingClean,
+  NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS as L, NOAH_STANDING_MEMORY_NAME, standingAnswerAad, standingChars, standingDailyRunsDefault,
   standingMemoryAad, standingMemoryPath, standingTimeZone, standingTimerAad, standingUtcDay,
 } from './noah-standing-contract.ts';
+import { eveGoal } from './eve-goal-contract.ts';
 import { openStandingMessage, type NoahStandingEngine, type StandingAgents, type StandingRuntime } from './noah-standing-engine.ts';
 import type { NoahStandingStore, StandingAgentRow } from './noah-standing-store.ts';
 
@@ -48,6 +49,7 @@ const KEYS: Record<string, string[]> = {
   read: ['agentId'],
   ownerNotes: ['agentId', 'text'],
   goal: ['agentId', 'goal'],
+  pauseWhenUnseen: ['agentId', 'on'],
   confirmNote: ['agentId', 'path'],
   forget: ['agentId', 'path'],
   cancelTimer: ['timerId', 'revision'],
@@ -69,11 +71,14 @@ function scheduleOf(b: Record<string, unknown>, now: number): ScheduleInput {
   return { request: request as string, firstAt: firstAt as number, everyMs: everyMs as number, untilAt: untilAt as number | null, dailyRuns: dailyRuns as number, timeZone: timeZone as string, ...(b.trigger === undefined ? {} : { trigger: b.trigger as 'every' | 'new' }) };
 }
 
-/** 本人が 1 文で書く「大きい目標」。改行は入れない。省いた時は undefined（今のまま）、空の文は消す。 */
+/** 本人が 1 文で書く「大きい目標」。形と検査は lib/eve-goal-contract.ts が持つ。省いた時は undefined（今のまま）、空の文は消す。 */
 function goalOf(value: unknown): string | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== 'string' || standingChars(value) > L.goalChars || standingClean(value) !== value || /[\n\t]/u.test(value)) fail(`大きい目標は、${L.goalChars} 文字までの 1 文にしてください。`);
-  return (value as string).trim();
+  if (typeof value === 'string' && !value.trim()) return '';
+  try {
+    // 目標の 1 文だけを検査に渡す。ほかの欄は、形を満たすだけの値で、保存しない。
+    return eveGoal({ goal: value, trigger: { kind: 'once' }, inputs: ['-'], outputs: ['-'], acceptance: ['-'], end: { achieved: true, ownerStop: true, until: null, runs: null }, dailyRuns: 1 }).goal;
+  } catch { return fail(`大きい目標は、${L.goalChars} 文字までの 1 文にしてください。`); }
 }
 
 export function createNoahStandingApi(deps: NoahStandingApiDeps) {
@@ -81,7 +86,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
   const { store, cipher } = deps;
   const openText = async (owner: string, aad: string, text: string | null) => {
     if (!text) return null;
-    try { return await cipher.open<{ text?: string; items?: unknown[]; trigger?: string }>(owner, aad, text); } catch { return null; }
+    try { return await cipher.open<{ text?: string; items?: unknown[]; trigger?: string; quietAt?: number }>(owner, aad, text); } catch { return null; }
   };
 
   /** GET と同じ形の今の状態（何も変えない）。 */
@@ -97,12 +102,15 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       const request = sealed?.text ?? '';
       const goalRow = await store.memoryOne(owner, row.agentId, 'goal');
       const goal = goalRow ? (await openText(owner, standingMemoryAad(row.agentId, 'goal'), goalRow.bodyCipher))?.text ?? '' : '';
+      // 最後の回に新しい事が無かった時だけ、その時刻（画面に 1 行だけ出す。文は入れない）。
+      const lastRow = await store.memoryOne(owner, row.agentId, 'last-result');
+      const quietAt = lastRow ? (await openText(owner, standingMemoryAad(row.agentId, 'last-result'), lastRow.bodyCipher))?.quietAt : undefined;
       agents.push({
         agentId: row.agentId, name: record?.name ?? '', state: row.state, reason: row.reason, revision: row.revision,
         running: row.runningRunId !== null, runsToday: row.runDay === day ? row.runCount : 0, dailyRuns: row.dailyRuns, timeZone: row.timeZone,
         schedule: schedule ? { id: schedule.id, dueAt: schedule.dueAt, everyMs: schedule.everyMs, untilAt: schedule.untilAt, request, state: schedule.state, ...(sealed?.trigger === 'new' ? { trigger: 'new' } : {}) } : null,
         followUps: (await store.followUps(owner, row.agentId)).map((t) => ({ id: t.id, dueAt: t.dueAt, note: t.note, revision: t.revision })),
-        unread: unread[row.agentId] ?? 0, ...(goal ? { goal } : {}),
+        unread: unread[row.agentId] ?? 0, pauseWhenUnseen: row.pauseWhenUnseen, ...(goal ? { goal } : {}), ...(Number.isSafeInteger(quietAt) ? { quietAt } : {}),
       });
     }
     const messages = await Promise.all((await store.messages(owner, L.messagesInList, filter.agentId)).map((m) => openStandingMessage(cipher, m)));
@@ -117,9 +125,11 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
         });
       }
     }
+    // 初めの回数は、開いている Agent の設計で決まる（「稼ぐ」の印がある時は多い）。読めない時は、ふつうの回数。
+    const design = filter.agentId ? await deps.agents.get(owner, filter.agentId).catch(() => null) : null;
     return {
       open: true, ownerScope, closedRuns: await deps.closedRuns(owner).then((v) => v === true, () => false),
-      limits: { dailyRunsDefault: L.dailyRunsDefault, dailyRunsMax: L.dailyRunsMax, agentsPerOwner: L.agentsPerOwner, requestChars: L.requestChars, ownerNotesChars: L.ownerNotesChars, answerChars: L.answerChars },
+      limits: { dailyRunsDefault: standingDailyRunsDefault(design?.plan.hands), dailyRunsMax: L.dailyRunsMax, agentsPerOwner: L.agentsPerOwner, requestChars: L.requestChars, ownerNotesChars: L.ownerNotesChars, answerChars: L.answerChars },
       agents, messages, ...(memory ? { memory } : {}),
     };
   }
@@ -255,6 +265,13 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       if (goal === undefined) fail('大きい目標を確認してください。');
       await owned(owner, agentId);
       await placeGoal(owner, agentId, goal);
+      return { agentId };
+    }
+    if (action === 'pauseWhenUnseen') {
+      const agentId = agentIdOf(b.agentId) as string;
+      if (typeof b.on !== 'boolean') fail('「見ない時は止めて」を確認してください。');
+      await owned(owner, agentId);
+      await store.setPauseWhenUnseen(owner, agentId, b.on as boolean, now());
       return { agentId };
     }
     if (action === 'confirmNote') {
