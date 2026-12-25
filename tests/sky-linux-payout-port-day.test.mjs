@@ -249,10 +249,10 @@ void test('port-day-8: when nothing reached the provider, the run waits, asks ag
   assert.equal(new Set(f.posts().map((call) => call.key)).size, 1);
   assert.equal(f.transfers.length, 1);
 
-  // 20 時間より前の、結果が分からない頼みは、自動では送らない（人が照合する）。
+  // 20 時間より前の、結果が分からない頼みは、自動では送らない（次の寄港日に、提供元に無い事を確かめてから進む）。
   const old = await fixture(t);
   old.edit((w) => { w.invoices[0].allocations[0].transferRequestedAt = Date.now() - 21 * 3_600_000; });
-  await assert.rejects(old.handler.reconcile('buyer', old.invoiceId, true), /結果不明の古い送金/u);
+  await assert.rejects(old.handler.reconcile('buyer', old.invoiceId, true), /次の寄港日に確かめてから進めます/u);
   assert.equal(old.posts().length, 0);
   assert.equal(old.lookups().length, 1);
 
@@ -457,9 +457,9 @@ void test('port-day-8: the key changes only for the next port day, after the pro
   const time = t.mock.method(Date, 'now', () => clock);
   f.behavior.transfer = 'lost-before';
   await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true));
-  // 24 時間を過ぎても、同じ寄港日の中では、新しいキーを作らず、人の照合に回す。
+  // 24 時間を過ぎても、同じ寄港日の中では、新しいキーを作らず、次の寄港日まで待つ。
   clock = opens[0] + 30 * 3_600_000;
-  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true), /結果不明の古い送金/u);
+  await assert.rejects(f.handler.reconcile('buyer', f.invoiceId, true), /次の寄港日に確かめてから進めます/u);
   assert.equal(f.posts().length, 1);
   clock = opens[1] + 3_600_000;
   // 聞けない時は、頼まない。
@@ -602,6 +602,46 @@ void test('port-day-8: a payout run stops at its time limit and the next one goe
   await Promise.all([payLinuxCreators(envOf(twice)), payLinuxCreators(envOf(twice))]);
   await payLinuxCreators(envOf(twice));
   assert.equal(twice.transfers.length, 1);
+});
+
+void test('port-day-8: a stuck invoice at the head of the line does not hold the later ones when every run has time for one invoice only', async (t) => {
+  const f = await fixture(t);
+  const { fetcher, env } = await manyContracts(f, 3);
+  // 並びの先頭（updated_at が一番古い in_0）だけが、いつも止まる。
+  useFetch(t, async (input, init) => {
+    if (String(input).includes('/v1/invoices/in_0')) throw new Error('this one is stuck');
+    return fetcher(input, init);
+  });
+  // 1 つの請求書を回すたびに、上限の時間が過ぎる時計。1 回の回で、回すのは 1 件だけ。
+  const oneOnly = () => { const start = Date.now(); let reads = 0; return () => { reads += 1; return reads <= 2 ? start : start + LINUX_PAYOUT_RUN_MS; }; };
+  const runs = [];
+  for (let round = 0; round < 4; round += 1) runs.push(await payLinuxCreators(env, oneOnly()));
+  assert.deepEqual(runs.map((run) => [run.done, run.held]), [[0, 1], [1, 0], [1, 0], [1, 0]]);
+  assert.equal(f.transfers.length, 3, '止まった 1 件のほかは、全部送った');
+});
+
+void test('port-day-8: when the book refuses the result because of another write, the same run writes it again; the transfer stays one', async (t) => {
+  for (const failures of [1, 4, 5]) await t.test(`refused ${String(failures)} times`, async (child) => {
+    const f = await fixture(child);
+    const batch = f.db.batch.bind(f.db);
+    let refused = 0;
+    f.db.batch = (statements) => {
+      if (refused < failures && /transferRef\\*":\\*"tr_/u.test(JSON.stringify(statements.map((item) => item.values)))) {
+        refused += 1;
+        return Promise.reject(new Error('another write came first'));
+      }
+      return batch(statements);
+    };
+    const run = f.handler.reconcile('buyer', f.invoiceId, true);
+    if (failures < 5) await run;
+    else await assert.rejects(run, /another write came first/u);
+    assert.equal(refused, failures);
+    assert.equal(f.allocation().transferRef, failures < 5 ? 'tr_1' : null);
+    // 書き切れなかった時も、次の回は、聞いて記録するだけ。
+    await f.handler.reconcile('buyer', f.invoiceId, true);
+    assert.equal(f.allocation().transferRef, 'tr_1');
+    assert.deepEqual([f.transfers.length, f.posts().length], [1, 1]);
+  });
 });
 
 void test('port-day-8: this path never decides or writes the port day; without a kept row it stays closed, also on the day the seed gives', async (t) => {
