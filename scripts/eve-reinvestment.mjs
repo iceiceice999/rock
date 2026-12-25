@@ -33,10 +33,11 @@ const validDay = (value) => {
   const at = Date.parse(value + 'T00:00:00Z');
   return !Number.isNaN(at) && new Date(at).toISOString().startsWith(value);
 };
-function monthBefore(month) {
-  const [year, number] = month.split('-').map(Number);
-  return new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
-}
+// The last day of the month before the given one.
+const lastDayBefore = (month) =>
+  new Date(Date.parse(month + '-01T00:00:00Z') - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 const validId = (id) =>
   typeof id === 'string' && /^[a-zA-Z0-9_-]{1,48}$/.test(id);
 function requireMatch(ok) {
@@ -287,6 +288,8 @@ function hold(route, month, status) {
     proposedYen: 0,
     returnBps: null,
     previousReturnBps: null,
+    previousCopy: null,
+    previousSavedOn: null,
   };
 }
 
@@ -305,19 +308,40 @@ function monthAccount(base, entries, month) {
 }
 
 // Recalculated from the journal and the conditions kept for that month, so the
-// same records always give the same number.
-function previousRatio(dir, { route, scope, month }, entries) {
+// same records always give the same number. The day the copy was saved stands
+// in for "today": a payment dated after it was only a plan at that time.
+// A copy without a usable save date cannot confirm any payment, so the ratio is
+// "cannot be calculated" rather than a guess or 0%.
+function previousRatio(dir, { route, scope, month, today }, entries) {
+  const result = {
+    previousReturnBps: null,
+    previousCopy: 'unreadable',
+    previousSavedOn: null,
+  };
   try {
-    const before = monthAccount({ route, scope }, entries, monthBefore(month));
-    const policy = readInput(join(dir, route + '-' + before.month + '.json'));
-    return policy ? allocate(before, policy).returnBps : null;
+    const lastDay = lastDayBefore(month);
+    const before = lastDay.slice(0, 7);
+    const policy = readInput(join(dir, route + '-' + before + '.json'));
+    if (!policy) return { ...result, previousCopy: 'missing' };
+    const { savedOn } = policy;
+    if (!validDay(savedOn) || savedOn > today)
+      return { ...result, previousCopy: 'undated' };
+    const account = monthAccount(
+      { route, scope, today: savedOn },
+      entries,
+      before,
+    );
+    return {
+      previousReturnBps: allocate(account, policy).returnBps,
+      previousCopy: savedOn < lastDay ? 'partial' : 'full',
+      previousSavedOn: savedOn,
+    };
   } catch {
-    return null;
+    return result;
   }
 }
 
-export function report(base, now = Date.now()) {
-  const month = day(now).slice(0, 7);
+export function report(base, now = Date.now(), month = day(now).slice(0, 7)) {
   const dir = join(base, 'reinvestment');
   const accounts = Object.fromEntries(
     routes.map((route) => [route, hold(route, month, 'unlinked')]),
@@ -376,12 +400,20 @@ export function report(base, now = Date.now()) {
       month,
     );
     account.status = account.confirmed ? 'conditions' : 'empty';
-    account.previousReturnBps = previousRatio(dir, account, entries);
+    Object.assign(account, previousRatio(dir, account, entries));
     accounts[route] = account;
     if (!account.confirmed) continue;
     try {
       const policy = readInput(join(dir, route + '.json'));
-      if (policy) accounts[route] = allocate(account, policy);
+      if (!policy) continue;
+      const proposal = allocate(account, policy);
+      // paidOn is the day a payment was made, so it cannot be in the future.
+      requireMatch(
+        policy.committed.every(
+          ({ paidOn }) => !paidOn || paidOn <= account.today,
+        ),
+      );
+      accounts[route] = proposal;
     } catch {
       account.status = 'check-policy';
     }
@@ -397,15 +429,30 @@ const states = {
   conflict: '名義または入金明細が重複しています。照合が済むまで保留します。',
   empty: '当月の照合済み着金はありません。',
   conditions: '留保額・月上限・使える現金と事業候補の設定を待っています。',
-  'check-policy': '設定の対象月・名義・金額・候補を確認してください。',
+  'check-policy': '設定の対象月・名義・金額・支払日・候補を確認してください。',
   review: '事業への再投資案です。支出前に本人の判断が必要です。',
 };
 const percent = (bps) => (bps / 100).toFixed(2) + '%';
-function returnLine({ returnBps: now, previousReturnBps: before }) {
+const copyNotes = {
+  missing: '前の月の控えがありません。前の月とは比べていません。',
+  undated:
+    '前の月の控えに、正しい保存日がありません。支払い済みか確かめられないため、比べていません。',
+  unreadable: '前の月の控えを読めません。前の月とは比べていません。',
+};
+function returnLine({
+  returnBps: now,
+  previousReturnBps: before,
+  previousCopy,
+  previousSavedOn,
+}) {
   return (
     '回した割合 ' +
     (now === null ? '計算できません' : percent(now)) +
-    '　前の月 ' +
+    '　前の月' +
+    (previousCopy === 'partial'
+      ? '（' + previousSavedOn.slice(5).replace('-', '/') + ' 時点の控え）'
+      : '') +
+    ' ' +
     (before === null ? '計算できません' : percent(before)) +
     '　目安 ' +
     RETURN_GUIDE_BPS / 1000 +
@@ -440,6 +487,7 @@ export function render(result) {
           yen(a.netYen),
       );
     lines.push(returnLine(a));
+    if (copyNotes[a.previousCopy]) lines.push(copyNotes[a.previousCopy]);
     if (a.status !== 'review') continue;
     lines.push(
       '返金・調整 ' +
@@ -478,20 +526,35 @@ export function render(result) {
   return lines.join('\n') + '\n';
 }
 
-export function writeReport(base, now = Date.now()) {
-  const dir = privateDir(join(base, 'reinvestment'));
-  const result = report(base, now);
-  // Keep this month's conditions for next month's comparison. Files of past
-  // months are never rewritten here.
-  for (const { route, month, status } of Object.values(result.accounts)) {
+// Keep the month's conditions, with the day they were saved, for the next
+// month's comparison.
+function keepConditions(dir, { accounts, month }, savedOn) {
+  for (const { route, status } of Object.values(accounts)) {
     if (status !== 'review') continue;
     const policy = readInput(join(dir, route + '.json'));
     if (policy?.month === month)
       save(
         join(dir, route + '-' + month + '.json'),
-        JSON.stringify(policy, null, 2) + '\n',
+        JSON.stringify({ ...policy, savedOn }, null, 2) + '\n',
       );
   }
+}
+
+// Only for a past month the owner names: refresh its copy, nothing else.
+export function refreshCopy(base, month, now = Date.now()) {
+  if (!validDay(month + '-01') || month >= day(now).slice(0, 7))
+    throw Error('--save の後には、過ぎた月を 2026-12 の形で書きます。');
+  const dir = privateDir(join(base, 'reinvestment'));
+  const result = report(base, now, month);
+  keepConditions(dir, result, day(now));
+  return result;
+}
+
+export function writeReport(base, now = Date.now()) {
+  const dir = privateDir(join(base, 'reinvestment'));
+  const result = report(base, now);
+  // Files of past months are never rewritten here.
+  keepConditions(dir, result, day(now));
   save(join(dir, 'latest.json'), JSON.stringify(result, null, 2) + '\n');
   save(join(dir, 'latest.txt'), render(result));
   return result;
@@ -502,11 +565,23 @@ if (import.meta.main) {
   const base = join(homedir(), 'Library', 'Application Support', 'Noah');
   const args = process.argv.slice(2);
   if (
-    args.length > 1 ||
+    args.length > (args[0] === '--save' ? 2 : 1) ||
     (args.length && !['--save', '--json'].includes(args[0]))
   )
-    throw Error('引数なしで確認、--json で内訳、--save で報告書を保存します。');
-  if (args[0] === '--save') writeReport(base);
+    throw Error(
+      '引数なしで確認、--json で内訳、--save で報告書を保存します。--save 2026-12 で過ぎた月の控えを更新します。',
+    );
+  if (args.length === 2) {
+    const { accounts } = refreshCopy(base, args[1]);
+    for (const { route, status } of Object.values(accounts))
+      process.stdout.write(
+        names[route] +
+          (status === 'review'
+            ? 'の控えを更新しました。'
+            : 'の控えは更新していません。' + states[status]) +
+          '\n',
+      );
+  } else if (args[0] === '--save') writeReport(base);
   else {
     const summary = report(base);
     process.stdout.write(

@@ -22,6 +22,7 @@ import {
 } from '../scripts/eve-revenue-evidence.mjs';
 import {
   allocate,
+  refreshCopy,
   returnRatio,
   report,
   render,
@@ -68,6 +69,7 @@ function fixture(t) {
       deposit = 'private-deposit-' + route,
       direct = 1000,
       legacy = false,
+      at = now,
       terms = {},
     } = {},
   ) {
@@ -154,7 +156,7 @@ function fixture(t) {
         ledger.close();
       }
     }
-    const { folder, device } = pay('12', now, deposit);
+    const { folder, device } = pay('12', at, deposit);
     const scope = digest([trust.pin, device]);
     save(
       join(root, 'reinvestment-owner.json'),
@@ -450,3 +452,98 @@ for (const [name, committed, dropped] of [
     writeFileSync(kept, '{}');
     assert.equal(report(base, january).accounts.own.previousReturnBps, null);
   });
+
+const december20 = Date.parse('2026-12-20T03:00:00Z');
+const january20 = Date.parse('2027-01-20T00:00:00Z');
+const edit = (path, change) =>
+  save(path, JSON.stringify({ ...JSON.parse(readFileSync(path)), ...change }));
+const december = (committed) => ({
+  at: december20,
+  terms: { adjustmentsYen: 0, committed },
+});
+
+await test('予定の支払いは、月をまたいでも支払い済みに数えない', (t) => {
+  const { base, book, dir } = fixture(t);
+  const planned = [paid('p', 'salary', 4500, '2026-12-31')];
+  const { policy } = book('own', december(planned));
+  const kept = join(dir, 'own-2026-12.json');
+  const { own } = writeReport(base, december20).accounts;
+  assert.equal(own.status, 'check-policy');
+  assert.equal(own.proposedYen, 0);
+  assert.equal(own.returnBps, null);
+  assert.equal(existsSync(kept), false);
+  // 控えに予定の行が残っていても、保存した日より後の支払いは数えない。
+  const copy = (savedOn) =>
+    save(
+      kept,
+      JSON.stringify({ ...JSON.parse(readFileSync(policy)), savedOn }),
+    );
+  const previous = () => report(base, january20).accounts.own;
+  copy('2026-12-20');
+  assert.equal(previous().previousReturnBps, 0);
+  copy('2026-12-31');
+  assert.equal(previous().previousReturnBps, 5000);
+  // 保存した日が無い・正しくない・今日より先の控えでは、確かめられない。
+  for (const savedOn of [undefined, '2026-12', '2027-01-21']) {
+    copy(savedOn);
+    assert.equal(previous().previousReturnBps, null);
+    const text = render(report(base, january20));
+    assert.match(text, /前の月の控えに、正しい保存日がありません/);
+    assert.doesNotMatch(ratioLines(text)[0], /%|下がりました/);
+  }
+  // 支払いの当日からは、数える。
+  assert.equal(report(base, now).accounts.own.returnBps, 5000);
+});
+
+await test('月の途中の控えは時点を書き、過ぎた月を指定した時だけ更新する', (t) => {
+  const { base, book, dir } = fixture(t);
+  const { pay, policy } = book('own', december([paid('p', 'salary', 4500)]));
+  writeReport(base, december20);
+  const kept = join(dir, 'own-2026-12.json');
+  assert.equal(JSON.parse(readFileSync(kept)).savedOn, '2026-12-20');
+  pay('13', january20, 'private-deposit-january');
+  edit(policy, {
+    month: '2027-01',
+    committed: [paid('p', 'salary', 2700, '2027-01-10')],
+  });
+  const result = writeReport(base, january20);
+  assert.deepEqual(writeReport(base, january20), result);
+  assert.match(
+    ratioLines(render(result))[0],
+    /前の月（12\/20 時点の控え） 50\.00%.*下がりました$/,
+  );
+  // 条件が今月の物なら、過ぎた月の控えに書かない。
+  const before = readFileSync(kept);
+  const latest = readFileSync(join(dir, 'latest.json'));
+  const refused = refreshCopy(base, '2026-12', january20).accounts.own;
+  assert.equal(refused.status, 'check-policy');
+  assert.deepEqual(readFileSync(kept), before);
+  for (const month of ['2027-01', '2027-02', '2026-13', '../own', ''])
+    assert.throws(() => refreshCopy(base, month, january20));
+  const current = JSON.parse(readFileSync(policy));
+  edit(policy, {
+    month: '2026-12',
+    committed: [
+      paid('p', 'salary', 4500),
+      paid('q', 'creator', 900, '2026-12-28'),
+    ],
+  });
+  refreshCopy(base, '2026-12', january20);
+  assert.equal(JSON.parse(readFileSync(kept)).savedOn, '2027-01-20');
+  assert.deepEqual(readFileSync(join(dir, 'latest.json')), latest);
+  edit(policy, current);
+  const [line] = ratioLines(render(report(base, january20)));
+  assert.match(line, /前の月 60\.00%/);
+});
+
+await test('前の月の控えが無い時は、無いと書き、0% や「下がりました」を出さない', (t) => {
+  const { base, book } = fixture(t);
+  book('own', {
+    terms: { adjustmentsYen: 0, committed: [paid('p', 'salary', 900)] },
+  });
+  const text = render(report(base, now));
+  assert.match(text, /前の月の控えがありません。/);
+  const [line] = ratioLines(text);
+  assert.match(line, /^回した割合 10\.00%　前の月 計算できません/);
+  assert.doesNotMatch(line, /下がりました/);
+});
