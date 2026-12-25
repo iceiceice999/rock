@@ -43,9 +43,30 @@
 - 未測定・未検査・条件未確定は合格に含めない。成果を作った担当は独立検収を兼ねない。設計の点数が上がっても配布を自動許可しない。
 - この設計に対応する既存の回帰試験は `tests/noah-route-unification.test.mjs`、`tests/noah-ask.test.mjs`、`tests/eve-operation-model.test.mjs`、`systems/rock-star-os/tests/test_os_runner_control.py` など。公開ルートと API、送信、停止、結果不明を別々に確認する。
 
+<a id="results"></a>
+## 試験の結果（一件一行）
+
+OS-01〜12 の結果はこの表だけに書く。2026-12-25 の時点で、仮想機・実機とも結果は一件もない。
+
+- 「環境」は次の三つから一つ選ぶ。**仮想機**（QEMU で OS イメージを起動して試した）、**実機**（端末の OS で試した）、**設計の点**（文書を採点した。動かしていない）。ホスト上の単体試験と試験アプリは三つのどれでもないので、この表に入れず、下の検証記録に書く。
+- 「結果」は合格・不合格・未検査・未実施のどれか。「設計の点」の行に合格・不合格は書かない。仮想機の行は、どの欄にも「実機合格」と書かない。
+- 仮想機と実機は別の行にする。同じ試験 ID なら「入力」と「期待値」を同じ文にする。違う入力で試すなら、「入力」に別の名前を付け、両方の環境で使う。
+- 合格・不合格の行には、日時、ソース SHA（40 桁）、OS イメージの SHA-256（64 桁）、実測値、証拠を必ず書く。合格の行は、実行者と独立検収者を別にする。空の欄は「—」とし、欄の中で `|` を使わない。
+- 形は `node --experimental-strip-types --test tests/rockstaros-acceptance-records.test.mjs` で確かめる。
+
+| 試験 ID | 環境 | 結果 | 入力 | 期待値 | 実測値 | 日時 | 実行者 | 独立検収者 | ソース SHA | OS イメージ | 機種・条件・版 | 証拠 | 未解決点 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
 ## 改訂時の検証記録（2026-12-18、9543904430e）
 
 - `npm run verify` は型検査、lint、主テスト（8,057件成功、6件スキップ、失敗0）、ビルド、配信ファイルの参照検査まで通過。`test:api` の一時領域の作成時に空き容量が不足。ビルド終了後、同じビルドを使い、`node scripts/check-work-api.mjs` は1,918項目成功。CSV 検査も一時領域不足で中断したため、作業用のビルド依存を整理し、`node scripts/check-csv-storage.mjs` が385項目成功。続いて `npm run mission:check && npm run work:check && npm run bot:check && npm run noah:harvest:check` が通過。
 - 主テストのうち Noah・Eve・端末連携の9ファイル81件と、開発相談・履歴の6ファイル42件を個別にも再実行し、全件成功。`systems/rock-star-os` で `PYTHONPATH=src:os:tests python3 -B -m unittest -v test_storage test_os_runner_control test_managed_restore_interruptions test_managed_restore test_os_platform` は60件成功。ホスト上の模擬データで確認した。
 - `npm run design:check`、`npm run timeline:check`、`npm run sky:check`、`npm run android:architecture:check` で設計と構成を照合。20項目の再集計と全12件への対応を確認。公開 URL は HEAD 応答のみを確認した。
 - `npm run android:first-flash:check` の判定は **0/4、書き込み不可**。署名鍵の実運用、旧版拒否、純正復旧ファイル、鍵喪失時の復元の証拠が必要。今回の検証に実機書き込み・配布・本番での認証済み操作は含まない。
+
+## ホスト上の確認（2026-12-25、977a5e05）
+
+上の結果の表には数えない。仮想機でも実機でもない Linux のホスト（Python 3.13.18）で、模擬データを使った。
+
+- `systems/rock-star-os` で `PYTHONPATH=src:os:tests python3 -B -m unittest test_storage test_os_runner_control test_managed_restore_interruptions test_managed_restore test_os_platform test_os_hub_fault_evidence test_hub_fault_process_inventory` は82件成功。
+- 仮想機の障害試験は未実施。このホストに `qemu-system-aarch64` と起動用の OS イメージがない。次は、両方がある Linux で [Hub の故障の試験](../../systems/rock-star-os/os/platform/HUB-FAULT-VERIFY.md)と `systems/rock-star-os/os/update/verify-faults.py` を流す。その合格を、OS-02〜05 の全条件の合格とは書かない。

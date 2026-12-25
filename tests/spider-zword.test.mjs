@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync, rmSync, symlinkSync, renameSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -198,4 +198,18 @@ void test('export binds the file to a separate digest and rejects links and chan
   renameSync(other, original);
   writeFileSync(original, 'different');
   assert.throws(() => readBuild(out, expected));
+});
+void test('a matching comparison never carries review, release or device approval', async () => {
+  const same = inspectRockd((...args) => ({ ...fixture(0)(...args), new: { binary_id: a } }), a, a);
+  assert.equal(same.outcome, 'passed');
+  const report = await explainComparison(beginComparison(), [inputs[0], inputs[0]], same, 8);
+  assert.equal(report.jev, 'not_evaluated');
+  assert.equal(report.eve.evaluated, false);
+  assert.equal(report.releaseApproved, false);
+  assert.equal(report.deviceTested, false);
+  assert.equal(report.work.status, 'active');
+  const task = readFileSync(new URL('../codex/tasks/315-rockstaros-zword.md', import.meta.url), 'utf8');
+  const rows = task.slice(task.indexOf('<a id="remaining"></a>')).split('\n## ')[0].split('\n').filter((line) => /^\| (?!残り|---)/.test(line));
+  for (const name of ['OS 起動', 'rocktest', 'Jev の独立検収', 'Android 端末'])
+    assert.equal(rows.filter((row) => row.split('|')[1].includes(name)).length, 1, name);
 });
