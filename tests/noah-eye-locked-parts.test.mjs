@@ -118,7 +118,7 @@ void test('60 字より後ろに値段や送信先がある長い文は、名前
       const send = (type, over) => w.post({ action: 'publish', ops: [op('card:a'), op(partKey, type, over)] }, key);
       assert.deepEqual(await send('rename', { before: full }), { status: 403, body: { error: 'locked', field: kind } });
       for (const [type, over] of [['hide', {}], ['hide', { name: 'x', before: 'x' }], ['rename', {}], ['rename', { name: full.slice(0, 40) }], ['rename', { before: '' }], ['rename', { before: 'ほかの文' }], ['rename', { before: full.slice(0, 59) }], ['rename', { before: full.slice(0, 60) + 'あ'.repeat(1940) }], ['describe', {}]])
-        assert.deepEqual(await send(type, over), { status: 403, body: { error: 'locked', field: 'unknown' } }, `${part} ${type} ${JSON.stringify(over).slice(0, 60)}`);
+        assert.deepEqual(await send(type, over), { status: 403, body: { error: 'locked', field: 'unknown' } }, JSON.stringify([part, type, over]).slice(0, 90));
     }
   }
   assert.equal(w.count(), 0);

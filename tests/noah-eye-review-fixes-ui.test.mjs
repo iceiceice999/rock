@@ -119,6 +119,7 @@ void test('操作の札: 入力欄がいちばん上、言葉の頼みがその�
 void test('鍵の人が変えたアイコン: 知らせ・札・残した件数が出て、公開の並びからは外れる（R-noah-eye-25）', () => {
   // 本体の決め方を、立場ごとに動かす。
   const line = name => kit.match(new RegExp(`const ${name} = \\(op: EyeOp\\) => (.+);\\n`))[1];
+  // oxlint-disable-next-line typescript/no-implied-eval -- 自分のコードの 1 行を、立場ごとに動かす。
   const ownerOnly = (role, op, locked = false) => new Function('op', 'role', 'lockedOp', `return ${line('ownerOnly')}`)(op, role, () => locked);
   for (const role of ['key-publish', 'key-approval']) {
     assert.equal(ownerOnly(role, { type: 'icon' }), true, role);
