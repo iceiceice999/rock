@@ -39,7 +39,7 @@ export default {
     try {
       const body = await read(request);
       if (body?.action === 'eve-models') return json({ models: env.NOAH_CLOUD_MODE === 'free' ? eveCloudModels : [] });
-      if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
+      if (['chat', 'eve-build', 'proposal-draft', 'proposal-judge'].includes(body?.action)) return await eveChat(body, env, ctx);
       // みんなの計算の仕事をクラウドへ回した分（W-noah-compute-pool-5）。同じ仕事の番号では 1 回だけ引く。
       if (['compute-charge', 'compute-refund'].includes(body?.action)) {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '') || !/^[a-f0-9]{64}$/.test(body.job ?? '')
