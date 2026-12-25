@@ -8,7 +8,9 @@ import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
 import { createNoahPortDay, noahPortDayLatestOpen } from './noah-port-day.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import { SUPPORT_TAKE_BPS } from './noah-fee-policy.ts';
+import { NOAH_SUPPORT_FEE_LABEL, NOAH_SUPPORT_FEE_REF, noahSupportFeeBps, noahSupportSurcharge } from './noah-support.ts';
 import {
+  akiraAllocate, akiraAllocateWithin,
   AKIRA_LINE_KINDS, AKIRA_LINE_REVENUE, akiraAccounts, akiraAmount, akiraCanCharge, akiraDeferredKind, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
   akiraAgentRef, akiraDisputeLostMoves, akiraDisputeOpenMoves, akiraDisputeWonMoves, akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraRefundMoves, akiraSplit, akiraTestFee, akiraVoidMoves,
   type AkiraEntryKind, type AkiraLineKind, type AkiraMove, type AkiraRealm, type AkiraSplit, type AkiraSplitLine,
@@ -178,6 +180,29 @@ function lineDetail(row: Pick<AkiraLineRow, 'detail'>): Record<string, unknown> 
   } catch {
     return {};
   }
+}
+
+/**
+ * 応援の上乗せの印（W-noah-fees-5）。fee は上乗せの行（detail.supportFee が、応援の行の番号）。
+ * base は、上乗せを選んだ応援の行（detail.surcharge が真）。ほかの行は null（今までと同じ扱い）。
+ */
+export function akiraSupportFeeRole(row: Pick<AkiraLineRow, 'kind' | 'detail'>): 'base' | 'fee' | null {
+  if (row.kind !== 'purchase' || !row.detail.includes('"support"')) return null;
+  const detail = lineDetail(row);
+  if (detail.support !== true) return null;
+  if (typeof detail.supportFee === 'string') return 'fee';
+  return detail.surcharge === true ? 'base' : null;
+}
+
+/** 上乗せの行が指す、応援の行の番号。上乗せの行でなければ null。 */
+function supportFeeBase(row: Pick<AkiraLineRow, 'kind' | 'detail'>): string | null {
+  return akiraSupportFeeRole(row) === 'fee' ? String(lineDetail(row).supportFee) : null;
+}
+
+/** 応援の行に書いた、押す前に見せた上乗せの額（detail.quote）。無ければ 0。 */
+function supportFeeQuote(row: Pick<AkiraLineRow, 'detail'>): number {
+  const quote = lineDetail(row).quote;
+  return typeof quote === 'number' && Number.isSafeInteger(quote) && quote > 0 ? quote : 0;
 }
 
 export function akiraLineView(row: AkiraLineRow, view: 'payer' | 'creator' | 'operator' = 'payer') {
@@ -519,7 +544,9 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     let statement: AkiraStatementRow | null = null;
     if (!line.instant) {
       const open = await one<{ total: number }>(
-        `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM noah_akira_lines WHERE realm=? AND owner_id=? AND state='open' AND ${NOT_INSTANT}`,
+        // 応援の上乗せの行は、しきい値に数えない（上乗せを選んだだけで、明細に入って取り消せなくなる事が無い）。
+        `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM noah_akira_lines WHERE realm=? AND owner_id=? AND state='open' AND ${NOT_INSTANT}
+          AND json_extract(detail, '$.supportFee') IS NULL`,
         realm, line.ownerId,
       );
       if (Number(open?.total ?? 0) >= rules.thresholdMinor) {
@@ -545,6 +572,112 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   type FormInput = { ownerId: string; cause: 'instant' | 'threshold' | 'month'; month?: string; lineIds?: string[]; offset?: boolean };
   type FormResult = { statement?: AkiraStatementRow; existing?: boolean; carried?: boolean; empty?: boolean };
 
+  /**
+   * 応援の上乗せを、この明細の 1 回の計算に置き換える（W-noah-fees-5。R-noah-fees-06）。印のある行が無ければ null（明細は、今までと同じに作る）。
+   * - 押した時に置いた上乗せの行（1 件ごとに見せた額）と、前の明細の上乗せの行は、取り消す。代わりに、この明細の分を 1 回だけ計算して足す。
+   * - 式: 上乗せを選んだ応援の、カードで払う分の合計を S として、ceil(S ÷ (1 − 実費の率)) − S。残高だけで払う明細は S が 0 なので、上乗せも 0。
+   * - 1 件ごとに見せた額（行の detail.quote）の足し算を超えない。率が後で変わっても、見せた額より多く請求しない。
+   * - まとめた上乗せは、応援の額の割合で 1 件ずつに割り当てる（合計は 1 円も違わない）。1 件の割り当ては、その 1 件に見せた額まで。0 円の割り当ての応援には、行を作らない。
+   * before は、明細と同じ batch の先頭で流す文。done は、明細を作らずに返す答え。
+   */
+  async function supportSurcharge(ownerId: string, lines: AkiraLineRow[], offset: boolean) {
+    const roles = lines.map(line => akiraSupportFeeRole(line));
+    if (roles.every(role => role === null)) return null;
+    const old = lines.filter((_, i) => roles[i] === 'fee');
+    const normal = lines.filter((_, i) => roles[i] !== 'fee');
+    const feeBps = noahSupportFeeBps(rules);
+    const me = await person(ownerId);
+    const balanceMinor = await balance(akiraAccounts.person(ownerId));
+    let picked = normal;
+    let adds: { base: AkiraLineRow; amountMinor: number }[] = [];
+    while (picked.length) {
+      const amounts = picked.map(line => line.amount_minor);
+      const plan = akiraPlanStatement({
+        totalMinor: amounts.reduce((sum, amount) => sum + amount, 0), balanceMinor, offsetAllowed: me.offset && offset, minChargeMinor: rules.minChargeMinor,
+      });
+      // 上乗せを入れる前の額で、今までと同じに決める。最小の請求額に届かない時は、何も変えずに次へ回す。
+      if (plan.action === 'carry') return { done: { carried: true } as FormResult, lines, before: [], expected: null };
+      const on = picked.flatMap((line, i) => akiraSupportFeeRole(line) === 'base' && line.psp_bearer === 'creator' && line.creator_owner_id !== null ? [i] : []);
+      adds = [];
+      if (on.length && plan.collectMinor > 0 && feeBps > 0) {
+        const card = akiraAllocate(plan.collectMinor, amounts);
+        const shown = on.map(i => supportFeeQuote(picked[i]));
+        const shownMinor = shown.reduce((sum, quote) => sum + quote, 0);
+        const feeMinor = Math.min(noahSupportSurcharge(on.reduce((sum, i) => sum + card[i], 0), feeBps), shownMinor);
+        const parts = akiraAllocateWithin(feeMinor, on.map(i => amounts[i]), shown);
+        adds = on.flatMap((i, k) => parts[k] > 0 ? [{ base: picked[i], amountMinor: parts[k] }] : []);
+      }
+      // 1 つの明細に入る行の数（R32）を超える時は、後ろの行を次の明細へ回して、計算し直す。
+      const over = picked.length + adds.length - AKIRA_LIMITS.statementLines;
+      if (over <= 0) break;
+      picked = picked.slice(0, picked.length - Math.ceil(over / 2));
+    }
+    if (!picked.length) adds = [];
+    // 取り消す上乗せの行: この明細に入る応援の物と、応援の行がもう請求待ちでない物（取り残し）。応援の行が次へ回った物は、そのまま残す。
+    const pickedIds = new Set(picked.map(line => line.id));
+    const waitingIds = new Set(normal.map(line => line.id));
+    const outside = [...new Set(old.map(line => supportFeeBase(line) as string).filter(id => !waitingIds.has(id)))];
+    for (const ids of chunks(outside, AKIRA_LIMITS.idsPerStatement)) {
+      for (const row of await all<{ id: string }>(
+        `SELECT id FROM noah_akira_lines WHERE realm=? AND state='open' AND id IN (${ids.map(() => '?').join(', ')})`, realm, ...ids,
+      )) waitingIds.add(row.id);
+    }
+    const voidIds = old.filter((line) => {
+      const baseId = supportFeeBase(line) as string;
+      return pickedIds.has(baseId) || !waitingIds.has(baseId);
+    }).map(line => line.id);
+    const at = now();
+    const fresh = adds.map(({ base, amountMinor }) => {
+      const id = uuid();
+      const reference = `${NOAH_SUPPORT_FEE_REF}${base.id}:${id}`;
+      const row: AkiraLineRow = {
+        ...base, id, amount_minor: amountMinor, reference, label: NOAH_SUPPORT_FEE_LABEL,
+        detail: JSON.stringify({ support: true, supportFee: base.id }), created_at: at,
+      };
+      return { row, value: [id, base.id, amountMinor, reference] };
+    });
+    const before: ReturnType<typeof stmt>[] = [];
+    if (voidIds.length) {
+      before.push(stmt(
+        "UPDATE noah_akira_lines SET state='void', closed_at=?, close_reason='support_fee_replaced' WHERE realm=? AND state='open' AND id IN (SELECT value FROM json_each(?))",
+        at, realm, JSON.stringify(voidIds),
+      ));
+    }
+    if (fresh.length) {
+      const values = JSON.stringify(fresh.map(item => item.value));
+      // 作った人・Agent・仮の名義・率・実費の持ち方・月は、応援の行から写す。応援の行が、もう請求待ちでなければ、行は入らない（明細の行の数が合わず、batch ごと断られる）。
+      before.push(stmt(
+        `INSERT INTO noah_akira_lines (id, realm, owner_id, kind, amount_minor, reference, label, month, creator_owner_id, agent_ref,
+          title_trade_id, take_bps, psp_bearer, detail, state, created_at)
+          SELECT json_extract(j.value, '$[0]'), b.realm, b.owner_id, b.kind, json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'), ?2, b.month,
+            b.creator_owner_id, b.agent_ref, b.title_trade_id, b.take_bps, b.psp_bearer, json_object('support', json('true'), 'supportFee', b.id), 'open', ?3
+          FROM json_each(?1) j JOIN noah_akira_lines b ON b.id = json_extract(j.value, '$[1]') AND b.realm = ?4 AND b.state = 'open'`,
+        values, NOAH_SUPPORT_FEE_LABEL, at, realm,
+      ));
+      const hasPartyMarks = (await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='noah_akira_party_marks'"))?.name === 'noah_akira_party_marks';
+      // 行の時点の支払い印の写し（0078）は、応援の行の物を、そのまま写す。
+      if (hasPartyMarks) {
+        before.push(stmt(
+          `INSERT OR IGNORE INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at)
+            SELECT m.realm, m.owner_id, json_extract(j.value, '$[0]'), m.kind, m.mark, m.active, m.observed_at
+            FROM json_each(?1) j JOIN noah_akira_party_marks m ON m.realm = ?2 AND m.line_id = json_extract(j.value, '$[1]') AND m.kind = 'payment'`,
+          values, realm,
+        ));
+      }
+    }
+    if (!picked.length) {
+      // 明細にする行が無い（取り残しの上乗せの行だけだった）。取り消しだけを書く。
+      if (before.length) await db.batch(before);
+      return { done: { empty: true } as FormResult, lines, before: [], expected: null };
+    }
+    // 明細の側が、同じ残高・同じ設定で計算した事を確かめるための、払い方の控え。
+    const expected = akiraPlanStatement({
+      totalMinor: picked.reduce((sum, line) => sum + line.amount_minor, 0) + fresh.reduce((sum, item) => sum + item.row.amount_minor, 0),
+      balanceMinor, offsetAllowed: me.offset && offset, minChargeMinor: rules.minChargeMinor,
+    });
+    return { done: null, lines: [...picked, ...fresh.map(item => item.row)], before, expected };
+  }
+
   async function formStatement(input: FormInput, retried = false): Promise<FormResult> {
     const ownerId = ownerText(input.ownerId, '払う人');
     const month = input.cause === 'month' ? akiraMonth(input.month) : null;
@@ -566,6 +699,10 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       lines = lines.filter(line => wanted.has(line.id));
     }
     if (!lines.length) return { empty: true };
+    // 応援の上乗せ（W-noah-fees-5）。その場の明細には入れない。印のある行が無い時は null で、下は今までと同じ。
+    const surcharge = input.cause === 'instant' ? null : await supportSurcharge(ownerId, lines, input.offset !== false);
+    if (surcharge?.done) return surcharge.done;
+    if (surcharge) lines = surcharge.lines;
     const totalMinor = lines.reduce((sum, line) => sum + line.amount_minor, 0);
     const me = await person(ownerId);
     const payerAccount = akiraAccounts.person(ownerId);
@@ -573,6 +710,11 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       totalMinor, balanceMinor: await balance(payerAccount), offsetAllowed: me.offset && input.offset !== false, minChargeMinor: rules.minChargeMinor,
     });
     if (plan.action === 'carry') return { carried: true };
+    // 上乗せを計算した後に、残高か相殺の設定が動いた（払い方が変わった）。上乗せを、最初から計算し直す。2 回続いたら、今回は作らない。
+    if (surcharge?.expected && (plan.offsetMinor !== surcharge.expected.offsetMinor || plan.collectMinor !== surcharge.expected.collectMinor)) {
+      if (!retried) return formStatement(input, true);
+      return { carried: true };
+    }
 
     const id = uuid();
     const at = now();
@@ -613,6 +755,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
         stmt("UPDATE noah_akira_entries SET state='posted', posted_at=? WHERE id=?", at, entryId),
       );
     }
+    // 上乗せの行の置き換えは、明細と同じ batch の先頭でする（明細が断られたら、上乗せの行も元のまま）。
+    if (surcharge) statements.unshift(...surcharge.before);
     try {
       await db.batch(statements);
     } catch (error) {
@@ -631,10 +775,14 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   function splitLines(lines: readonly AkiraLineRow[]): AkiraSplitLine[] {
-    return lines.map(line => ({
-      id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id,
-      takeBps: line.take_bps, pspBearer: line.psp_bearer,
-    }));
+    return lines.map((line) => {
+      // 応援の上乗せの印（W-noah-fees-5）。印の無い行は、今までと同じ形で渡す。
+      const surcharge = akiraSupportFeeRole(line);
+      return {
+        id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id,
+        takeBps: line.take_bps, pspBearer: line.psp_bearer, ...(surcharge ? { surcharge } : {}),
+      };
+    });
   }
 
   /**
@@ -1084,6 +1232,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const back = akiraRefundMoves({
       realm, payer: line.owner_id, rail: paid.rail, line: { id: line.id, creatorOwnerId: line.creator_owner_id }, row: paid.row,
       creatorAccount: await refundSource(line, paid.statement.id),
+      // 応援の行と、その上乗せの行: 作った人は、受け取った額だけを返す。決済の実費の分は、会社が返す（W-noah-fees-5）。
+      companyBearsFee: line.kind === 'purchase' && line.creator_owner_id !== null && lineDetail(line).support === true,
     });
     await post({ kind: 'refund', reference: `line:${line.id}`, moves: back.moves, totalMinor: back.totalMinor, actor });
     await run("UPDATE noah_akira_lines SET state='refunded', closed_at=?, close_reason='refund' WHERE id=? AND state='paid'", now(), line.id);

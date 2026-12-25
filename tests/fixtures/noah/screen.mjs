@@ -353,6 +353,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-registration-contract') return registrationContract;
       if (id === '@/lib/noah-identity-permit') return identityPermit;
       if (id === '@/lib/noah-identity-signer') return identitySigner;
+      // 取り分の決まりの定数（応援の上乗せの率を読む）。本物をそのまま渡す。
+      if (id === './noah-fee-policy.ts') return load('lib/noah-fee-policy.ts');
       if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');

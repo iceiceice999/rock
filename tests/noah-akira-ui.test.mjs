@@ -257,6 +257,24 @@ void test('port day rules on the money screen: billing on the port day, the cap 
   assert.doesNotMatch(operator, /href=\{`\/api/u);
 });
 
+void test('the operator refund draft says the paired support line goes back too, before anything is sent', async () => {
+  const desk = screen({ modules, fetch: async () => ({ body: { audit: {}, statements: [], ownerScope: 'scope-a' } }) });
+  const ui = desk.mount('components/noah-akira-operator.tsx', {});
+  await ui.flush();
+  const type = async (label, value) => {
+    const [field] = ui.find('label', label);
+    ui.nodes(field).find((node) => node.type === 'input').props.onChange({ target: { value } });
+    await ui.flush();
+  };
+  await type('行の番号', 'line-1');
+  await type('理由（10 字以上）', '本人の申し出のため返金する');
+  await ui.click('返金する');
+  await ui.flush();
+  assert.match(ui.text(), /行 line-1 を全額返金します。/u);
+  assert.match(ui.text(), /応援の行か、その決済の実費の行の時は、対の行も一緒に返します（決済の実費は会社が持ちます）。/u);
+  assert.equal(desk.calls.filter((call) => call.method === 'POST').length, 0);
+});
+
 void test('changed terms: a registered person sees the new text once and can agree without registering the card again', async () => {
   let agreed = false;
   const view = () => ({ ...OPEN, portDayOnly: true, portDay: { announced: false }, me: { ...OPEN.me, method: { label: 'Visa 4242' }, payerAgreed: agreed } });
@@ -274,4 +292,15 @@ void test('changed terms: a registered person sees the new text once and can agr
   await page.flush();
   assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'method.agree', agreed: true, terms: 'akira-payer-2' });
   assert.doesNotMatch(page.text(), /同意の文が新しくなりました/u);
+});
+
+void test('the name of the support fee line is shown in the language of the viewer; other names stay as written', async () => {
+  const view = { ...OPEN, openLines: [{ id: 'a', label: '応援（決済の実費）', amountMinor: 19, createdAt: 1 }, { id: 'b', label: 'お金', amountMinor: 5, createdAt: 1 }] };
+  for (const [locale, name] of [['en', /Support \(processor fee\)/u], [undefined, /応援（決済の実費）/u]]) {
+    const ui = screen({ modules, ...(locale ? { locale } : {}), fetch: async () => ({ body: view }) });
+    const page = ui.mount('components/noah-akira-money.tsx', {});
+    await page.flush();
+    assert.match(page.text(), name);
+    assert.ok(page.find('li').some(node => JSON.stringify(node).includes('お金')), '書いた人の付けた名前は、そのまま');
+  }
 });
