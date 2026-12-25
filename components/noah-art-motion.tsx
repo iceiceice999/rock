@@ -149,14 +149,15 @@ export type NoahPinDiagramView = { scene: NoahPinScene; tone: number };
 // 前の物が無いか読めない時に、次の物を出す（本人の決定 2026-11-25「作者の表紙→図解→場面」に、動画を図解の前に足した）。
 // 場面の絵は、元の説明（summary）で選び、絵の中に書く字は caption（日本語の 1 行など）があればそれにする。
 // 一覧のカードと詳細の頭で、同じ Agent が同じ絵になる（どちらも元の説明で選ぶ）。
-export function NoahPinMotion({ id, name, summary, caption, cover, diagram, video, fallback }: { id: string; name: string; summary?: string; caption?: string; cover?: NoahCoverView; diagram?: NoahPinDiagramView; video?: NoahPinVideo; fallback?: ReactNode }) {
+// id は絵を選ぶ番号。agentId は、Eye で決めた姿を当てる印の番号（詳細の外枠の番号が id と違う時だけ渡す）。
+export function NoahPinMotion({ id, agentId = id, name, summary, caption, cover, diagram, video, fallback }: { id: string; agentId?: string; name: string; summary?: string; caption?: string; cover?: NoahCoverView; diagram?: NoahPinDiagramView; video?: NoahPinVideo; fallback?: ReactNode }) {
   const ref = useArtEntrance();
   const [failed, setFailed] = useState<string[]>([]);
   const fail = (url: string) => setFailed((old) => (old.includes(url) ? old : [...old, url]));
   const source = cover && !failed.includes(cover.url) ? cover : undefined;
   const loop = !source && video && !failed.includes(video.url) ? video : undefined;
   const drawn = !source && !loop && diagram ? diagram : undefined;
-  return <span ref={ref} className={styles.pinArt} data-noah-motion="pin" data-noah-agent-face={id || undefined} data-noah-pin-video={loop ? '' : undefined} data-noah-pin-diagram={drawn ? '' : undefined} aria-hidden="true">
+  return <span ref={ref} className={styles.pinArt} data-noah-motion="pin" data-noah-agent-face={agentId || undefined} data-noah-pin-video={loop ? '' : undefined} data-noah-pin-diagram={drawn ? '' : undefined} aria-hidden="true">
     {source ? source.type.startsWith('video/') ?
       <AuthorVideo key={source.url} cover={source} onError={() => fail(source.url)} /> :
       /* oxlint-disable-next-line next/no-img-element -- Private author covers use their authenticated, same-origin URL. */

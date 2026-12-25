@@ -375,7 +375,8 @@ void test('Agent の詳細: 番号の付いた頁の名前で保存し、その�
   }
   assert.equal(w.rows().length, 0);
   assert.equal((await w.post({ action: 'publish', ops: [onDetail(a), onDetail(b)] }, { key: made.key })).body.inserted, 2);
-  // ブラウザは住所だけを送る。どの Agent の物かは、頁の名前の番号で分かる。
+  // 番号を送らない時は、その住所の下の全部。番号を送ると、その Agent の分だけ。
+  assert.deepEqual((await w.get('path=/noah/ready/agent&agent=' + encodeURIComponent('pkg:b'))).body.ops.map(op => op.page), [b]);
   const read = await w.get('path=/noah/ready/agent');
   assert.deepEqual(read.body.ops.map(op => op.page), [a, b]);
   assert.equal(eyePublishedFrom(read.body).length, 2);

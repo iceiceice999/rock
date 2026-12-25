@@ -531,7 +531,7 @@ export default function CoconalaTeamWorkspace({ workspace = false, noah = false 
     agentNumber={'market:tool:' + coconalaTool.id}
     name={coconalaTool.name}
     provider="Mr."
-    icon={<NoahAppIcon name={coconalaTool.name} topic="work" className={overviewStyles.appMark} agentId={coconalaTool.id} />}
+    icon={<NoahAppIcon name={coconalaTool.name} topic="work" className={overviewStyles.appMark} agentId={'market:tool:' + coconalaTool.id} />}
     category={coconalaTool.category}
     summary={coconalaTool.description}
     overviewTitle="応募前の確認から、受注後の案件管理まで。"

@@ -13,7 +13,7 @@ import { makeKeyholeDoor, type KeyholeDoor } from './door.ts';
 import { EYE_KIT_CSS } from './kit-css.ts';
 import { EYE_PAGE_CSS } from './page-css.ts';
 import { EYE_STRINGS } from './strings.ts';
-import { EYE_AUDIENCE_TEXT, type EyeAudienceText, type EyeTourStep } from './audiences.ts';
+import { EYE_AUDIENCE_TEXT, EYE_OPERATOR_STRIP_LINK, type EyeAudienceText, type EyeTourStep } from './audiences.ts';
 import { EyeOpsStore, EYE_ALL_DETAILS, EYE_HIDDEN_ATTRIBUTE, eyeAgentUnknown, eyeCleanText, type EyeOp, type EyeOpInput, type EyeTarget, type EyeOpType } from './ops.ts';
 import { EYE_ASK_PER_DAY, eyeAskAnswer, eyeAskBody, eyeAskFits, eyeAskId, eyeAskIsPlain, parseEyeRequest, type EyeAskChange, type EyeIntent } from './ask.ts';
 import { eyePublishAll, eyePublishBatches } from './publish-batches.ts';
@@ -147,7 +147,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
 
   root.innerHTML = '<style>' + EYE_KIT_CSS + '</style>' +
     (dev && options.door ? '<button class="dskip" id="dskip" type="button" data-s="doorSkip"></button>' : '') +
-    '<div class="strip" id="strip">' + I.key + '<select class="pg" id="pg" data-sa="aria-label:pageAria"></select><b data-s="stripTitle"></b><span class="chip" data-s="stripChip"></span><span class="loc" data-s="localShort"></span><span class="hint" id="hint"></span><span class="spmark" id="spMark" role="img">' + I.spider + '<i id="nSpi"></i></span>' +
+    '<div class="strip" id="strip">' + I.key + '<select class="pg" id="pg" data-sa="aria-label:pageAria"></select><b data-s="stripTitle"></b><span class="chip" data-s="stripChip"></span><span class="loc" data-s="localShort"></span><span class="hint" id="hint"></span>' + (options.audience === 'guest' ? EYE_OPERATOR_STRIP_LINK : '') + '<span class="spmark" id="spMark" role="img">' + I.spider + '<i id="nSpi"></i></span>' +
     '<button class="tb" id="bTour" type="button" data-sa="aria-label:tour"><span data-s="tour"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 2M12 17h.01"/></svg></button><button class="tb" id="bChg" type="button" aria-pressed="false" data-sa="aria-label:changes"><span data-s="changes"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><i id="nChg"></i></button><button class="tb" id="bStr" type="button" aria-pressed="false" data-sa="aria-label:structure"><span data-s="structure"></span>' + I.lines.replace('<svg', '<svg width="15" height="15"') + '</button>' +
     (dev ? '<div class="seg pv" role="group" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<button type="button" data-aud="' + k + '"></button>').join('') + '</div><select class="pvs" id="pvs" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<option value="' + k + '"></option>').join('') + '</select>' : '') +
     '<div class="seg" role="group" data-sa="aria-label:viewAria"><button type="button" id="mAdm" aria-pressed="true" data-s="admin"></button><button type="button" id="mVis" aria-pressed="false" data-s="visitor"></button></div>' +
@@ -178,6 +178,8 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const loc = $('.loc');
     loc.textContent = role === 'owner' ? (ownerName ? t('loc.owner', { name: ownerName }) : t('loc.ownerNoName')) : role === 'key-publish' ? t('loc.keyNow') : role === 'key-approval' ? t('loc.keyWait') : t('localShort');
     loc.classList.toggle('live', role !== 'none');
+    // 運営者のメニューへの入口（英語の入口だけ）。鍵で入った人には出さない。鍵を持っていても、運営者と確かめた人には出す（R-noah-eye-21）。
+    const forOperators = root.querySelector<HTMLElement>('#opLink'); if (forOperators) forOperators.hidden = !!options.key && role !== 'owner';
     const keyTab = root.querySelector<HTMLElement>('[data-tab="key"]'); if (keyTab) keyTab.hidden = role !== 'owner';
     drawOperatorTab(keyTab); drawAgents();
     drawPages();
@@ -212,6 +214,12 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     repaint: options.repaint,
     face: options.cardIcon,
   });
+  /** 公開中の物を、画面の印から読んだ Agent の番号で読む。印は後から出る・変わる事があるので、番号が変わったら読み直す（R-noah-eye-20）。 */
+  const agentNow = () => eyePageIn(page, doc).split('#')[1] ?? '';
+  let readAgent = '';
+  const readPublished = () => { const agent = readAgent = agentNow(), from = page; return remote.published(location.pathname, agent).then(list => ({ list, fits: agent === readAgent && from === page })); };
+  const followPublished = () => { void readPublished().then(({ list, fits }) => { if (fits) { published = list; applyNow(); drawLog(); } }); };
+  const followAgent = () => { if (options.publish && agentNow() !== readAgent) followPublished(); };
   const watch = { observer: null as MutationObserver | null, frame: 0 };
   function applyNow() {
     watch.observer?.disconnect();
@@ -222,7 +230,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     watch.observer.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-scene-frame', 'data-theme', 'data-agent-pin-id', EYE_FACE_ATTRIBUTE] });
     watch.observer.observe(R, { attributes: true, attributeFilter: ['data-noah-appearance'] });
   }
-  const schedule = () => { if (!watch.frame) watch.frame = requestAnimationFrame(() => { watch.frame = 0; applyNow(); place(); }); };
+  const schedule = () => { if (!watch.frame) watch.frame = requestAnimationFrame(() => { watch.frame = 0; applyNow(); place(); followAgent(); }); };
   watch.observer = new MutationObserver(records => {
     let relevant = false;
     for (const record of records) {
@@ -291,7 +299,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const words: Partial<EyeOpInput> = p.agent && (input.type === 'rename' || input.type === 'describe') ? { key: p.agent.key, page: '*', type: p.agent.type } : {};
     const lock = input.type === 'appearance' ? null : eyePartLock(p, input.type);
     const op = store.add({ key: p.key, page: p.page, kind: p.type, name: p.name || kindOf(p), src: p.src, ...input, ...words, ...(lock ? { lock } : {}) });
-    toast(op.type === 'request' ? t('savedReq') : say(op) + (lock ? ' ' + t('lockedPart') : ''), true);
+    toast(op.type === 'request' ? t('savedReq') : say(op) + (lock ? ' ' + t('lockedPart') : '') + (ownerOnly(op) ? ' ' + t('iconOwner') : ''), true);
     return op;
   }
   function undoLast() { store.undoLast(); place(); }
@@ -301,12 +309,13 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     for (const op of store.ops) {
       const li = el('li', op.type === 'request' ? 'req' : '');
       put(li, el('small', '', changeLabel(op) + (op.type === 'request' ? t('reqTag') : '')), say(op));
-      put(li, el('small', 'stamp', changeTime(op.at) + ' · ' + t('tag.local') + (lockedOp(op) ? ' · ' + t('lockedTag') : '')));
+      put(li, el('small', 'stamp', changeTime(op.at) + ' · ' + t('tag.local') + (lockedOp(op) ? ' · ' + t('lockedTag') : ownerOnly(op) ? ' · ' + t('iconOwnerTag') : '')));
       if (role !== 'none' && op.type !== 'request') drawScope(op, li);
       put(ul, li);
     }
     const stuck = role === 'none' ? 0 : lockedCount();
     if (stuck) put(ul, el('li', '', t('lockedStay', { n: stuck })));
+    if (ownerOnlyCount()) put(ul, el('li', '', t('iconStay', { n: ownerOnlyCount() })));
     const lost = role === 'none' ? 0 : unknownCount(), everywhere = publishable().filter(isWide).length;
     if (lost) put(ul, el('li', '', t('agentStay', { n: lost })));
     if (everywhere) put(ul, el('li', '', t('scopeCount', { n: everywhere })));
@@ -319,9 +328,12 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     pub.textContent = t(role === 'key-approval' ? 'askN' : 'publishN', { n: sendable });
     drawRemote();
   }
-  /** このブラウザの並びのうち、この人が出せる物（鍵の人は、文字・並び・アイコンの 7 つの型だけ）。運営の頁にいる時と、運営の頁で変えた物と、全員の画面へ出せない部品（R-noah-eye-18）は、出さない。 */
+  /** このブラウザの並びのうち、この人が出せる物（鍵の人は、文字・並びの 6 つの型だけ）。運営の頁にいる時と、運営の頁で変えた物と、全員の画面へ出せない部品（R-noah-eye-18）は、出さない。 */
   const lockedOp = (op: EyeOp) => op.type !== 'request' && !!(op.lock || eyeKeyLock(op.key, op.type));
   const lockedCount = () => store.ops.filter(lockedOp).length;
+  /** 鍵の人が変えたアイコン。全員の画面へ出せるのは運営者だけなので、並びから外し、その事を知らせる（R-noah-eye-25）。 */
+  const ownerOnly = (op: EyeOp) => op.type === 'icon' && role !== 'none' && role !== 'owner' && !lockedOp(op);
+  const ownerOnlyCount = () => store.ops.filter(ownerOnly).length;
   const publishable = () => role === 'none' || !eyePageShareable(page) ? [] : store.ops.filter(op => eyePageShareable(op.page) && !lockedOp(op) && !eyeAgentUnknown(op.page) && (role === 'owner' || EYE_KEY_TYPES.includes(op.type)));
   /** どの Agent の変更か分からない物（番号の読めない詳細で変えた物と、前の形で残っている物）。このブラウザに残し、公開しない（R-noah-eye-20）。 */
   const unknownCount = () => store.ops.filter(op => !lockedOp(op) && eyeAgentUnknown(op.page)).length;
@@ -371,6 +383,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     else if (failed !== null || !passed) words.push(t('publishFail'));
     else if (keyed && store.ops.some(op => op.type === 'request')) words.push(t('requestsStay'));
     if (stuck) words.push(t('lockedStay', { n: stuck }));
+    if (ownerOnlyCount()) words.push(t('iconStay', { n: ownerOnlyCount() }));
     if (unknownCount()) words.push(t('agentStay', { n: unknownCount() }));
     toast(words.join(' '), false);
     if (words.length > 1) $('#note').textContent = words.join(' '); // 知らせは数秒で消えるので、残りの数を変更の欄にも残す
@@ -452,12 +465,12 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   async function refresh() {
     if (!options.publish) return;
     const current = ++refreshId, requestedPage = page;
-    const [who, list] = await Promise.all([remote.who(), remote.published(location.pathname)]);
+    const [who, { list, fits }] = await Promise.all([remote.who(), readPublished()]);
     if (current !== refreshId || requestedPage !== page) return;
     role = who.open ? who.role : 'none'; keyProblem = who.keyProblem; ownerName = who.name ?? null;
     operatorPages = role === 'owner' ? who.pages ?? [] : [];
     askOpen = who.ask === true;
-    rows = who.rows ?? []; keyList = who.keys ?? []; published = list; live = who.live ?? null;
+    rows = who.rows ?? []; keyList = who.keys ?? []; if (fits) published = list; live = who.live ?? null;
     paint(); applyNow(); drawLog(); place();
     if (tour.on) $('#tB').innerHTML = honest(steps()[tour.i].html);
     if (!announced && keyProblem && keyProblem !== 'missing') { announced = true; toast(t('reach.badKey'), false); }
@@ -1073,7 +1086,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       if (eyeIsDetail(page)) { lastDetail = eyeNormalHref(location.pathname, location.search); try { sessionStorage.setItem(DETAIL_MEMO, lastDetail); } catch { /* 覚えられない端末では、最初のカードを出す */ } }
       if (tour.on) tourEnd();
       close(); picked = null; hovered = null; lastPress = { el: null, at: 0 };
-      if (options.publish) { published = []; void remote.published(location.pathname).then(list => { if (page === eyePageOf(next)) { published = list; applyNow(); drawLog(); } }); }
+      if (options.publish) { published = []; followPublished(); }
       applyNow(); fitHeader(); stickySoon(); drawLog(); drawTree(); spider(); place(); drawPages(); window.setTimeout(drawPages, 2000);
     },
     stop() {

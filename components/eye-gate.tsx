@@ -8,7 +8,7 @@
  * 「出る」と、訪問者の「普通のサイトで開く」だけが、普通の住所へ出る。
  * 扉は /eye そのものの、そのタブの最初の 1 回だけ（sessionStorage）。見る人（?for=）もタブごとに覚える。/eye/…?key= の鍵は、この端末に置き、住所からすぐ外す。
  * 段 2（作業票 304）: 頁に印 <meta name="noah-eye-publish"> がある時（設定 NOAH_EYE_PUBLISH が開いている時）だけ、
- * その頁に公開中の変更を 1 回読み、あれば小さな当てる仕組み（lib/eye/published.ts）だけを読み込む。Eye の本体は読み込まない。
+ * その頁に公開中の変更を 1 回読み（Agent の詳細では、外枠の印 data-noah-agent-id の番号も送る。印が後から出たら読み直す）、あれば小さな当てる仕組み（lib/eye/published.ts）だけを読み込む。Eye の本体は読み込まない。
  * app/noah/layout.tsx が、殻（components/noah-shell.tsx）の外のすぐ隣に置く。殻は触らない。
  */
 import { useEffect, useRef } from 'react';
@@ -21,6 +21,12 @@ type EyeController = { audience: EyeAudience; navigated(path: string): void; sto
 type PublishedController = { update(path: string, body: unknown): void; stop(): void };
 /** 動いている門は 1 つだけ（/eye/preview は Noah の殻の門と、頁の門の 2 つを置くので、先に付いた方だけが動く）。 */
 let activeGate: object | null = null;
+
+/** 開いている Agent の詳細の番号（lib/eye/noah-parts.ts の EYE_AGENT_ATTRIBUTE と同じ印。値として import しない）。詳細でない時と、1 つに決まらない時は空。 */
+const agentOnScreen = () => {
+  const ids = new Set(Array.from(document.querySelectorAll('main[data-noah-agent-id]'), main => main.getAttribute('data-noah-agent-id') ?? ''));
+  return ids.size === 1 ? [...ids][0] : '';
+};
 
 export default function EyeGate() {
   const pathname = usePathname();
@@ -100,12 +106,12 @@ export default function EyeGate() {
     if (!document.querySelector(`meta[name="${EYE_PUBLISH_META}"]`)) return;
     const path = pathname ?? '/noah';
     let cancelled = false;
-    let sequence = 0;
+    let sequence = 0, agent = agentOnScreen(), frame = 0;
     const read = () => {
       if (document.hidden) return;
       const current = ++sequence;
       // 普通は、サーバーの「30 秒持ってよい」のとおり。公開した本人のブラウザだけ、公開のすぐ後は新しく読む。
-      void fetch('/api/noah/eye?path=' + encodeURIComponent(path), { credentials: 'omit', cache: eyeFreshCache() })
+      void fetch('/api/noah/eye?path=' + encodeURIComponent(path) + '&agent=' + encodeURIComponent(agent), { credentials: 'omit', cache: eyeFreshCache() })
       .then(response => (response.ok ? response.json() : null))
       .then(async (value: unknown) => {
         const body = value as { ops?: unknown[] } | null;
@@ -121,7 +127,10 @@ export default function EyeGate() {
     };
     read();
     document.addEventListener('visibilitychange', read);
-    return () => { cancelled = true; document.removeEventListener('visibilitychange', read); };
+    // 詳細は、頁が開いた後に出る（同じ住所のまま、ほかの Agent に変わる事もある）。番号が変わった時だけ、読み直す。
+    const marks = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; const now = agentOnScreen(); if (now !== agent) { agent = now; read(); } }); });
+    marks.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-noah-agent-id'] });
+    return () => { cancelled = true; marks.disconnect(); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', read); };
   }, [pathname]);
 
   // Noah の頁を離れたら（この部品が外れたら）、管理者画面も外す。

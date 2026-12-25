@@ -330,7 +330,7 @@ export default function NoahSharedCompute() {
           <p>{board?.pilot?.active ? t('本人限定の無料試験です。もう一方の試験用アカウントから届く依頼を実行します。') : board && !board.canHostChain ? t('Eveの実機試験は登録された本人のアカウント限定です。') : t('提供する端末を登録し、参加プログラムから開始してください。')}</p>
         </> : <p>{t('他の利用者から届く英単語の一致数を、参加中の端末で分類します。')}</p>}
         <p>{t('端末の電力と通信を使い、発熱することがあります。提供者への報酬はありません。')}</p>
-        <p>{t('Android 11以降とLinuxに対応します。電源・温度・回線の条件を確認できる端末で、参加プログラムを開いている間だけ処理します。1回の起動は最大15分、30件、アプリの通信量256 KiBまでです。端末の提供は無料で、いつでも停止できます。提供停止後も月額契約は自動更新の設定に従います。')}</p>
+        <p data-eye-lock="price">{t('Android 11以降とLinuxに対応します。電源・温度・回線の条件を確認できる端末で、参加プログラムを開いている間だけ処理します。1回の起動は最大15分、30件、アプリの通信量256 KiBまでです。端末の提供は無料で、いつでも停止できます。提供停止後も月額契約は自動更新の設定に従います。')}</p>
         <label className={styles.field}>{t('参加する端末')}
           <select value={platform} onChange={event => { setPlatform(event.target.value === 'linux' ? 'linux' : 'android'); setAcceptedHost(''); }}>
             <option value="android">{t('Android 11以降')}</option><option value="linux">Linux</option>

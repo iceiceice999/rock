@@ -9,7 +9,8 @@ import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { createNoahEyeService } from '../lib/noah-eye-api.ts';
 import { EYE_KEY_HEADER, eyeDecision, eyeNormalHref, readEyeState, writeEyeState } from '../lib/eye/flag.ts';
 import { EYE_AUDIENCE_TEXT } from '../lib/eye/audiences.ts';
-import { EyeOpsStore } from '../lib/eye/ops.ts';
+import { EyeOpsStore, planEyeOps } from '../lib/eye/ops.ts';
+import { eyePublishedFrom } from '../lib/eye/publish.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
 const ORIGIN = 'https://noah.test', API = `${ORIGIN}/api/noah/eye`, OWNER = 'owner-1', START = Date.UTC(2026, 11, 14, 6, 0, 0);
@@ -128,4 +129,47 @@ void test('R-08 言語: /eye から入った人は、ホームも詳細も guest
   assert.match(route, /eyeDecision\(/);
   assert.match(route, /audience === 'guest'/);
   assert.doesNotMatch(route, /setItem/);
+});
+
+void test('R-07 読む口: 何も持たない人の答えに、送った時刻・名札・鍵の番号・作った人が無い。当てる順は、送った順のまま', async t => {
+  const w = world(t);
+  w.signIn(OWNER);
+  const made = await w.post({ action: 'createKey', label: 'Kyoto', audience: 'guest', mode: 'publish' });
+  // 同じ部品を、運営者と鍵の人が、時刻を変えて何回も変える。別の部品も間に入れる。
+  const part = '/noah|title|h1|0|same', card = { key: 'card:a', page: '*', kind: 'card' };
+  const sends = [['a', { key: part }], ['b', card], ['c', { key: part }], ['d', { key: '/noah|title|h1|0|other' }], ['e', card], ['f', { key: part }]];
+  for (const [i, [id, over]] of sends.entries()) {
+    w.signIn(i % 2 ? null : OWNER); w.tick(1_000);
+    assert.equal((await w.post({ action: 'publish', ops: [rename(id, '/noah', over)] }, i % 2 ? made.body.key : undefined)).status, 200, id);
+  }
+  w.signIn(null);
+  const { body } = await w.get('path=/noah');
+  assert.deepEqual(body.ops.map(op => op.value), ['After d', 'After e', 'After f'], '部品ごとに最後の変更だけが、送った順に並ぶ');
+  assert.ok(body.ops.every(op => op.at === 0));
+  const text = JSON.stringify(body);
+  for (const word of ['Kyoto', made.body.view.id, OWNER, 'keyLabel', 'keyId', 'author', 'decidedAt', 'clientId', 'created', String(START).slice(0, 7)]) assert.equal(text.includes(word), false, word);
+  // ブラウザの側も、並びの順のまま当てる（時刻では並べ直さない）。
+  assert.deepEqual(eyePublishedFrom(body).map(op => op.value), ['After d', 'After e', 'After f']);
+  const again = { ...body, ops: ['1', '2', '3'].map((value, i) => ({ ...body.ops[0], id: `00000000-0000-4000-8000-99999999999${i}`, value })) };
+  assert.equal(planEyeOps(eyePublishedFrom(again), '/noah').parts.get(body.ops[0].key).text, '3', '後ろの物が勝つ');
+  // 運営者と鍵の人の一覧には、今までどおり時刻がある。
+  assert.ok((await w.get('who=1', made.body.key)).body.rows.every(row => row.at > START));
+});
+
+void test('承認: 運営者の一覧（新しい 300 件）に無い番号は、黙って終わらず 404。1 行も変えない', async t => {
+  const w = world(t);
+  w.signIn(OWNER);
+  const made = await w.post({ action: 'createKey', label: 'Kyoto', audience: 'guest', mode: 'approval' });
+  w.signIn(null);
+  const old = (await w.post({ action: 'publish', ops: [rename('old', '/noah')] }, made.body.key)).body.rows[0].id;
+  w.signIn(OWNER); w.tick(1_000);
+  for (let i = 0; i < 6; i++) assert.equal((await w.post({ action: 'publish', ops: Array.from({ length: 50 }, (_, n) => rename(`o${i}-${n}`, '/noah')) })).status, 200);
+  w.signIn(null); w.tick(1_000);
+  const fresh = (await w.post({ action: 'publish', ops: [rename('fresh', '/noah/help')] }, made.body.key)).body.rows[0].id;
+  w.signIn(OWNER);
+  const absent = '00000000-0000-4000-8000-aaaaaaaaaaaa';
+  for (const ids of [[old], [absent], [fresh, old]]) assert.deepEqual(await w.post({ action: 'approve', ids }), { status: 404, body: { error: 'not-found' } });
+  assert.deepEqual((await w.get('path=/noah/help')).body.ops, [], '一緒に送った行も、承認していない');
+  assert.deepEqual((await w.post({ action: 'approve', ids: [fresh] })).body, { ok: true, changed: 1 });
+  assert.deepEqual((await w.post({ action: 'approve', ids: [fresh] })).body, { ok: true, changed: 0 }, 'もう承認した行は、今までどおり 0');
 });

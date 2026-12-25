@@ -7,13 +7,13 @@ import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EYE_OPERATOR_PAGES, eyeEntryMenu, eyeOperatorEntries } from '../lib/eye/operator-pages.ts';
-import { EYE_AUDIENCE_TEXT } from '../lib/eye/audiences.ts';
+import { EYE_AUDIENCE_TEXT, EYE_OPERATOR_STRIP_LINK } from '../lib/eye/audiences.ts';
 import { EYE_PAGES } from '../lib/eye/noah-parts.ts';
 import { eyeDecision } from '../lib/eye/flag.ts';
 import { noahIsOperator } from '../lib/noah-operator.ts';
 import { createNoahEyeService } from '../lib/noah-eye-api.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
-import { EYE_TABLES, eyeReadiness, eyeReadinessNote } from '../lib/eye/readiness.ts';
+import { EYE_ASK_TABLE, EYE_TABLES, eyeReadiness, eyeReadinessNote } from '../lib/eye/readiness.ts';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -37,7 +37,7 @@ function server(account, config = { NOAH_REVIEWER_USER_IDS: 'operator-1' }) {
     './eve-revenue-identity': { revenueAccount: account },
     './noah-profile-server': {}, './noah-eye-api': {}, './noah-eye-store': {}, './noah-eye-ask': {}, './noah-bunshin-model': {},
     './noah-operator': { noahIsOperator },
-    './eye/readiness': { EYE_TABLES, eyeReadiness },
+    './eye/readiness': { eyeReadiness },
   });
 }
 /** /eye の頁を、作り物の運営者の答えで描く。asked に、状態を聞いた回数、checked に、運営者かを聞いた回数を数える。 */
@@ -182,6 +182,53 @@ void test('W-3: 英語の案内に、運営者のメニューへの入口が 1 �
   noOperatorNames(guide, 'guest');
   assert.equal(eyeDecision('/eye', new URLSearchParams(''), null).audience, 'guest', '/eye は、この案内から始まる');
   assert.equal(eyeDecision('/eye', new URLSearchParams('for=avokado'), null).kind, 'none', '行き先はメニュー');
+});
+
+void test('W-3: 英語の入口の帯にも、運営者のメニューへの入口がいつも 1 つある（案内を開かなくても 1 回で届く）。ほかの見る人と、鍵で入った人には出さない', () => {
+  assert.match(EYE_OPERATOR_STRIP_LINK, /^<a id="opLink" href="\/eye\?for=avokado" target="_top" style="[^"]*min-width:44px;min-height:44px[^"]*">For operators<\/a><style>[^<]*<\/style>$/);
+  noOperatorNames(EYE_OPERATOR_STRIP_LINK, 'strip');
+  const kit = read('lib/eye/kit.ts');
+  // 帯の HTML を、見る人ごとに組み立てる（本体の式のまま）。
+  const start = kit.indexOf(`'<div class="strip" id="strip">'`), end = kit.indexOf(`'<div class="box hov"`);
+  assert.ok(start > 0 && end > start);
+  const strip = (audience, dev) => runInNewContext(kit.slice(start, end).replace(/\+\s*$/, ''), { I: { lines: '' }, dev, pool: {}, options: { audience }, EYE_OPERATOR_STRIP_LINK });
+  const guest = strip('guest', false);
+  assert.equal(guest.split('/eye?for=avokado').length, 2, '帯に 1 つ');
+  assert.ok(guest.includes(EYE_OPERATOR_STRIP_LINK));
+  for (const [audience, dev] of [['avokado', true], ['salon', false]]) assert.doesNotMatch(strip(audience, dev), /for=avokado|opLink/, audience);
+  // 鍵で入った人には隠す。鍵を持っていても、サーバーが運営者と確かめた人には出す。
+  assert.match(kit, /forOperators\.hidden = !!options\.key && role !== 'owner';/);
+});
+
+void test('W-4: 言葉の頼みの表が無い事は、その設定が開いている時だけ、運営者にだけ知らせる', async () => {
+  const asked = [];
+  const ask = (setting, wanted, have, operator = async () => true) => eyeReadiness({ operator, setting, ask: wanted, tables: async names => { asked.push([...names]); return have; } });
+  for (const closed of [undefined, '', 'off', 'ON']) {
+    const state = await ask('on', closed, EYE_TABLES);
+    assert.deepEqual(state, { setting: true, tables: 'ready' }, String(closed));
+    assert.equal(eyeReadinessNote(state), null);
+  }
+  assert.equal(asked.flat().includes(EYE_ASK_TABLE), false, '閉じている時は、その表を調べない');
+  assert.equal(eyeReadinessNote(await ask('on', 'on', [...EYE_TABLES, EYE_ASK_TABLE])), null, 'そろっていれば何も出さない');
+  const only = eyeReadinessNote(await ask('on', 'on', EYE_TABLES));
+  assert.equal(only.left.length, 1);
+  assert.match(only.title + only.left[0], /言葉の頼み/);
+  assert.doesNotMatch(only.title, /全員には反映されません/, '公開は動いているので、そう言わない');
+  const both = eyeReadinessNote(await ask(undefined, 'on', []));
+  assert.equal(both.title, 'まだ全員には反映されません');
+  assert.equal(both.left.length, 3);
+  for (const note of [only, both]) assert.doesNotMatch(JSON.stringify(note), /NOAH_EYE_ASK|noah_eye_/, '設定の値・表の名前は出さない');
+  asked.length = 0;
+  assert.equal(await ask('on', 'on', [], async () => false), null);
+  assert.equal(asked.length, 0);
+  assert.match((await menu('avokado', { setting: true, tables: 'ready', asks: 'missing' })).html, /言葉の頼みを数える表/);
+  // 本物の組み立て（lib/noah-eye-server.ts）が、設定と表をつないでいる。
+  const bound = [];
+  const DB = { prepare: () => ({ bind: (...names) => { bound.push(names); return { all: async () => ({ results: EYE_TABLES.map(name => ({ name })) }) }; } }) };
+  const config = { NOAH_REVIEWER_USER_IDS: 'operator-1', NOAH_EYE_PUBLISH: 'on', DB }, request = new Request('https://avoado.si/eye');
+  assert.equal((await server(async () => 'operator-1', { ...config, NOAH_EYE_ASK: 'on' }).noahEyeReadiness(request)).asks, 'missing');
+  assert.equal('asks' in await server(async () => 'operator-1', config).noahEyeReadiness(request), false);
+  assert.deepEqual(bound.map(names => names.length), [4, 3]);
 });
 
 void test('what is still missing is told to operators only, and never read for others', async () => {

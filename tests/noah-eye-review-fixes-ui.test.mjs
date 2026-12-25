@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { eyeAskIsPlain, parseEyeRequest } from '../lib/eye/ask.ts';
 import { EyeOpsStore } from '../lib/eye/ops.ts';
 import { eyePublishAll, eyePublishBatches } from '../lib/eye/publish-batches.ts';
-import { EYE_KEY_RATE, EYE_PUBLISH_BATCH, EYE_PUBLISH_BODY_BYTES } from '../lib/eye/publish.ts';
+import { EYE_KEY_RATE, EYE_KEY_TYPES, EYE_PUBLISH_BATCH, EYE_PUBLISH_BODY_BYTES } from '../lib/eye/publish.ts';
 import { EYE_OPERATOR_PAGES, eyeOperatorEntries, eyeOperatorPageOpen } from '../lib/eye/operator-pages.ts';
 import { EYE_STRINGS } from '../lib/eye/strings.ts';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
@@ -114,4 +114,23 @@ void test('操作の札: 入力欄がいちばん上、言葉の頼みがその�
   // 幅で分けた所の外（スマホでも通る所）で、時間を置かずに移す。
   assert.match(open, /\n {4}if \(innerWidth > 700 \|\| !tour\.on\) ci\.focus\(\{ preventScroll: true \}\);\n/);
   assert.equal(open.match(/ci\.focus/g).length, 1);
+});
+
+void test('鍵の人が変えたアイコン: 知らせ・札・残した件数が出て、公開の並びからは外れる（R-noah-eye-25）', () => {
+  // 本体の決め方を、立場ごとに動かす。
+  const line = name => kit.match(new RegExp(`const ${name} = \\(op: EyeOp\\) => (.+);\\n`))[1];
+  const ownerOnly = (role, op, locked = false) => new Function('op', 'role', 'lockedOp', `return ${line('ownerOnly')}`)(op, role, () => locked);
+  for (const role of ['key-publish', 'key-approval']) {
+    assert.equal(ownerOnly(role, { type: 'icon' }), true, role);
+    for (const type of EYE_KEY_TYPES) assert.equal(ownerOnly(role, { type }), false, `${role} ${type}`);
+    assert.equal(ownerOnly(role, { type: 'icon' }, true), false, '出せない部品は、そちらの知らせだけ');
+  }
+  for (const role of ['none', 'owner']) assert.equal(ownerOnly(role, { type: 'icon' }), false, role);
+  assert.equal(EYE_KEY_TYPES.includes('icon'), false);
+  assert.match(kit, /\(ownerOnly\(op\) \? ' ' \+ t\('iconOwner'\) : ''\), true\)/);
+  assert.match(kit, /ownerOnly\(op\) \? ' · ' \+ t\('iconOwnerTag'\)/);
+  assert.match(kit, /if \(ownerOnlyCount\(\)\) put\(ul, el\('li', '', t\('iconStay'/);
+  assert.match(kit, /if \(ownerOnlyCount\(\)\) words\.push\(t\('iconStay'/);
+  for (const key of ['iconOwner', 'iconOwnerTag', 'iconStay']) { assert.match(EYE_STRINGS.ja[key], /運営者だけ/, key); assert.match(EYE_STRINGS.en[key], /Only an owner/, key); }
+  for (const lang of ['ja', 'en']) assert.match(EYE_STRINGS[lang].iconStay, /\{n\}/);
 });

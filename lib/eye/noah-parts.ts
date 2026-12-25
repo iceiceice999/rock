@@ -8,7 +8,7 @@
  * カードは data-agent-pin-id を使い、どの頁でも同じ鍵になる。Agent の詳細は、頁の名前に Agent の番号を足す（eyePageIn。R-noah-eye-20）。
  */
 import { noahShortPageDestination } from '../../services/sky-web/noah-page-routes.mjs';
-import { EYE_ALL_DETAILS, EYE_ORIGINAL_ATTRIBUTE, eyeAgentIdValid, eyeBasePage, eyeIsDetail, type EyeOpType, type EyeTarget } from './ops.ts';
+import { EYE_ALL_DETAILS, EYE_ORIGINAL_ATTRIBUTE, eyeAgentIdValid, eyeAgentUnknown, eyeBasePage, eyeIsDetail, type EyeOpType, type EyeTarget } from './ops.ts';
 
 export type EyeT = (key: string, values?: Record<string, string | number>) => string;
 export type EyePartDef = {
@@ -61,9 +61,17 @@ const agentTitle = (main: Element) => Array.from(main.getElementsByTagName('h1')
 const agentDesc = (main: Element) => all(main, '[class*="_templateSummary_"], [data-noah-package] > p[class*="_summary_"]').slice(0, 1);
 /** 今の画面での、頁の名前。Agent の詳細は、画面の印から読んだ番号を足す（R-noah-eye-20）。番号が読めない時は、住所だけ（公開できない名前）。 */
 export function eyePageIn(page: string, doc: Document): string {
-  if (!eyeIsDetail(page) || page.includes('#')) return page;
-  const detail = agentDetail(doc);
-  return detail ? `${page}#${detail.id}` : page;
+  if (page.includes('#')) return page;
+  const own = eyeIsDetail(page);
+  // ほかの物も出す住所（/noah など）は、詳細の外枠が出ている時だけ、詳細の頁の名前にする。番号が読めない時は `<住所>#`（公開できない名前）。
+  if (!own && !(eyeIsDetail(page + '#') && doc.querySelectorAll(`main[${EYE_AGENT_ATTRIBUTE}], main[data-noah-fullscreen-detail]`).length)) return page;
+  const detail = agentDetail(doc), name = detail ? `${page}#${detail.id}` : page;
+  return own || (detail && eyeIsDetail(name)) ? name : page + '#';
+}
+/** 今の画面が、番号の分かる詳細の時の、その外枠と番号。 */
+function agentOn(page: string, doc: Document) {
+  const at = eyePageIn(page, doc);
+  return eyeIsDetail(at) && !eyeAgentUnknown(at) ? agentDetail(doc) : null;
 }
 
 /** 頁の元のコード（推定）。分かっている頁は決まったファイル、ほかは `≈ ` を付けた推定。 */
@@ -165,7 +173,7 @@ export function eyeKeyOf(el: Element, type: string, page: string, shared: boolea
 function makePart(el: Element, def: EyePartDef | null, type: string, d: number, page: string, t: EyeT, src: string): EyePart {
   const shared = !!def?.shared || type === 'card';
   const genericTitle = ['heading', 'link', 'button', 'text'].includes(type) ? [el] : [];
-  const detail = !shared && eyeIsDetail(page) ? agentDetail(el.ownerDocument) : null, at = detail ? eyePageIn(page, el.ownerDocument) : page;
+  const detail = shared ? null : agentOn(page, el.ownerDocument), at = shared ? page : eyePageIn(page, el.ownerDocument);
   const words = !detail ? null : agentTitle(detail.main).includes(el as HTMLHeadingElement) ? 'rename' : agentDesc(detail.main).includes(el) ? 'describe' : null;
   return {
     ...(detail && words ? { agent: { key: 'card:' + detail.id, type: words } } : {}),
@@ -225,13 +233,13 @@ function visible(el: Element): boolean {
 /** 鍵から、今の頁の部品を探す（当てる仕組み・EyeApplier の find）。 */
 export function eyeFind(key: string, page: string, doc: Document): EyeTarget[] {
   if (key.startsWith('card:')) {
-    const id = key.slice(5), detail = eyeIsDetail(page) ? agentDetail(doc) : null;
+    const id = key.slice(5), detail = agentOn(page, doc);
     const cards: EyeTarget[] = Array.from(doc.querySelectorAll(`${CARD}[data-agent-pin-id="${cssEscape(id)}"]`)).map(el => ({ root: el, title: cardTitle(el), desc: all(el, '[class*="_summary_"]').slice(0, 1), cover: eyeCardCover(el) }));
     // 同じ Agent の詳細を開いている時は、カードで変えた名前と説明が、詳細の題と説明にも出る。
     return detail?.id === id ? [...cards, { root: detail.main, title: agentTitle(detail.main), desc: agentDesc(detail.main), wordsOnly: true }] : cards;
   }
   const [scope, type, tag, nText, ...rest] = key.split('|');
-  if (!tag || (scope !== '*' && scope !== eyePageIn(page, doc) && !(scope === EYE_ALL_DETAILS && eyeIsDetail(page)))) return [];
+  if (!tag || (scope !== '*' && scope !== eyePageIn(page, doc) && !(scope === EYE_ALL_DETAILS && eyeIsDetail(eyePageIn(page, doc))))) return [];
   const text = rest.join('|'), n = Number(nText);
   const generic = type.startsWith('g:');
   // `*` の鍵で受けるのは、どの頁でも同じ部品だけ。ほかの部品を受けると、全部の Agent の詳細に効いてしまう（R-noah-eye-20）。
@@ -272,12 +280,17 @@ const LOCK_WORDS: ReadonlyArray<readonly [EyeLockKind, RegExp]> = [
   ['signin', /サインイン|ログイン|\b(?:sign|log)[ -]?in\b|登录|로그인|inicia(?:r)? sesión|تسجيل الدخول|سجّل الدخول/i],
   ['identity', /本人確認|身分証|\bidentity (?:documents?|verification|check)\b|\bID document\b|verify your identity|身份(?:验证|证明)|본인 확인|documentos? de identidad|الهوية/i],
   ['consent', /同意|規約|利用条件|\b(?:consent|agree|agreement|terms)\b|条款|使用条件|동의|이용 조건|\b(?:acept(?:o|ar)|consentimiento|condiciones)\b|موافق|شروط/i],
-  ['destination', /送信先|送り先|宛先|提供元へ送信|\b(?:sends? to|destination|recipient)\b|发送至|发送目标|전송 대상|받는 사람|\bdestino\b|الوجهة/i],
+  ['destination', /送信先|送り先|宛先|[へに]送(?:信|ら|り|る|っ)|\b(?:(?:sends?|sent|sending) (?:only )?to|destination|recipient)\b|发送[至到给]|发送目标|전송 대상|받는 사람|(?:로|에게?) (?:전송|보내|보냅)|\b(?:destino|destinatario|(?:envía|envían|enviar|enviará|enviarán|enviad[oa]s?) al?)\b|الوجهة|(?:إرسال|يرسل|ترسل|تُرسل|يُرسل|سيُرسل|ستُرسل)[^.]{0,40} إلى/i],
   ['what', /何が届く|届くもの|返る項目|\bwhat (?:you(?:'ll| will)? (?:receive|get)|arrives)\b|\bexample result\b|\breturned fields\b|你会收到|成果示例|返回的字段|받는 것|결과 예시|반환 항목|qué recibirás|ejemplo de resultado|campos devueltos|ما ستستلمه|مثال على النتيجة|الحقول المُعادة/i],
   ['where', /どこに届く|どこへ届く|どこまで届く|受け取る場所|届く(?:所|先|場所)|に届きます|\bwhere (?:to find it|it arrives|you receive)\b|接收位置|받는 곳|dónde lo recibirás|مكان الاستلام/i],
   ['caution', /注意|警告|\b(?:warning|caution)\b|주의|경고|\badvertencia\b|تحذير/i],
   ['price', /[¥￥€£₩]\s*[\d０-９]|\$\s?\d|[\d０-９]\s*円|（円）|\(円\)|値段|価格|料金|手数料|無料|\d\s*(?:yen|JPY|USD)\b|\((?:yen|yenes)\)|\b(?:prices?|pricing|fees?|costs?|free)\b|价格|费用|免费|日元|가격|요금|무료|\b(?:precios?|tarifa|gratis|yenes)\b|السعر|رسوم|مجان/i],
   ['money', /お金|支払|払い|入金|送金|振込|出金|着金|残高|請求|返金|代金|決済|売上|\b(?:pay|pays|paid|payments?|payouts?|money|refunds?|balance|billing|earnings?|revenue)\b|支付|付款|余额|退款|지불|결제|잔액|환불|\b(?:pagas?|pagos?|saldo|reembolso|dinero)\b|تدفع|الدفع|رصيد/i],
+];
+/** 値だけの文字（数字と通貨だけ・ホスト名や URL やメールの形だけ）。言葉が無いので、値段か送信先かもしれない。種類は決められないので、unknown として断る。 */
+const VALUE_ONLY = [
+  /^(?=.*[\p{Nd}\p{Sc}])(?:[\p{Nd}\p{Sc}\p{Cf}\s.,٫٬+\-−–~〜/()（）]|JPY?|USD?|EUR|GBP|CNY?|KRW)+$/u,
+  /^(?:(?:https?|wss?|mailto):\S+|[^\s@]+@[^\s@]+|(?:[\p{L}\p{Nd}_-]+\.)+\p{L}[\p{L}\p{Nd}-]+\.?(?::\d+)?(?:[/?#]\S*)?|localhost(?::\d+)?(?:\/\S*)?)$/iu,
 ];
 /** ボタンとリンクだけで見る言葉（見出しや文の「接続」は、つなぐボタンではない）。 */
 const LOCK_PRESS_WORDS: ReadonlyArray<readonly [EyeLockKind, RegExp]> = [
@@ -306,9 +319,14 @@ const PART_TABLE = new Map<string, { rule: 'open' | 'text' | 'press' | 'box' | '
 ]);
 
 /** 元の文字から、出せない種類を引く。press は、ボタンとリンクの時。 */
-export function eyeTextLock(text: string, press = false): EyeLockKind | null {
+export function eyeTextLock(text: string, press = false): EyeLock | null {
   for (const [kind, words] of press ? [...LOCK_WORDS, ...LOCK_PRESS_WORDS] : LOCK_WORDS) if (words.test(text)) return kind;
-  return null;
+  return VALUE_ONLY.some(form => form.test(text.trim())) ? 'unknown' : null;
+}
+/** 鍵の中の文字が上限いっぱいで、続きがあるかもしれない時、その文字を返す。そうでない時は null。絵の説明（img の alt）は、切らずに鍵へ入る。 */
+export function eyeKeyCut(key: string): string | null {
+  const [, part, tag, , ...rest] = key.split('|'), text = rest.join('|'), rule = PART_TABLE.get(part ?? '')?.rule;
+  return (rule === 'text' || rule === 'press' || rule === 'box') && tag !== 'img' && text.length >= KEY_TEXT ? text : null;
 }
 /**
  * 部品の鍵から、全員の画面へ出せない種類を引く（サーバーとブラウザの両方が使う。DOM を使わない）。出せる時は null。
@@ -327,29 +345,36 @@ export function eyeKeyLock(key: string, type: EyeOpType): EyeLock | null {
   // 頁の中の「button」は、詳細の主な操作（つなぐ・利用条件）だけ。頭の帯の button は、頁が `*`。
   if (part === 'button' && scope !== '*') return 'connect';
   const text = rest.join('|').replace(/^img:/, ''), lock = eyeTextLock(text, row.rule === 'press');
-  if (lock) return lock;
+  // 絵の説明がファイルの名前だけの時は、値ではない。
+  if (lock && !(lock === 'unknown' && part === 'g:image')) return lock;
   if (row.rule === 'closed') return type === 'hide' ? 'unknown' : null;
-  // 長い文字は、鍵に全部は入らない。まとまりを隠す時は、中に出せない部品が無いと分からないので、断る。
-  if (type === 'hide' && (row.rule === 'box' || tag === 'div') && (!text || text.length >= KEY_TEXT)) return 'unknown';
+  // 長い文字は、鍵に全部は入らない。続きに値段や送信先があるかもしれないので、隠す操作は断る。文字の無いまとまりも、中が分からないので断る。
+  if (type === 'hide' && (eyeKeyCut(key) !== null || (!text && (row.rule === 'box' || tag === 'div')))) return 'unknown';
   // 文字の無いボタンやリンク（絵だけ）は、何のボタンかが分からない。
   if (!text && part.startsWith('g:') && part !== 'g:image' && row.rule !== 'box') return 'unknown';
   return null;
 }
 const lockAt = (el: Element): EyeLock => { const kind = el.getAttribute(EYE_LOCK_ATTRIBUTE) as EyeLockKind; return EYE_LOCK_KINDS.includes(kind) ? kind : 'unknown'; };
 const LOCKED = `[${EYE_LOCK_ATTRIBUTE}]`;
-/** 画面の印から、その部品にその操作を当ててはいけない理由を引く。当ててよい時は null。 */
-export function eyeTargetLock(target: EyeTarget, type: EyeOpType): EyeLock | null {
+/**
+ * 画面の印と、部品の本物の全文から、その部品にその操作を当ててはいけない理由を引く。当ててよい時は null。
+ * 全文を見るのは、鍵の表で「文字で決める」部品とまとまりだけ（カード・題名・説明などは、選び方で決まる）。だから、印の付け忘れや、鍵に入り切らない続きでも止まる。
+ */
+export function eyeTargetLock(target: EyeTarget, type: EyeOpType, key = ''): EyeLock | null {
   if (type === 'request' || type === 'appearance' || (target.wordsOnly && type !== 'rename' && type !== 'describe')) return null;
   const outer = target.root.closest(LOCKED);
   if (outer) return lockAt(outer);
   // 中に印の付いた部品がある時、隠すと一緒に消え、文字を変えると一緒に書き換わる。カードを隠すのは、Agent を一覧から外す操作なので、別。
   const inside = type === 'hide' ? (target.root.matches(CARD) ? [] : [target.root]) : type === 'rename' ? target.title ?? [] : type === 'describe' ? target.desc ?? [] : [];
   for (const el of inside) { const found = el.closest(LOCKED) ?? el.querySelector(LOCKED); if (found) return lockAt(found); }
-  return null;
+  const part = key.split('|')[1] ?? '', rule = PART_TABLE.get(part)?.rule;
+  if (part === 'g:image' || (rule !== 'text' && rule !== 'press' && rule !== 'box')) return null;
+  // 鍵と同じく、Eye が変える前の元の文字で見る。
+  return eyeTextLock(originalText(target.root), rule === 'press');
 }
 /** Eye で選んだ部品に、その操作をして、全員の画面へ出せるか。出せる時は null（鍵の表と、画面の印の両方を見る）。 */
 export function eyePartLock(part: Pick<EyePart, 'el' | 'key' | 'title' | 'desc'>, type: EyeOpType): EyeLock | null {
-  return eyeTargetLock({ root: part.el, title: part.title, desc: part.desc }, type) ?? eyeKeyLock(part.key, type);
+  return eyeTargetLock({ root: part.el, title: part.title, desc: part.desc }, type, part.key) ?? eyeKeyLock(part.key, type);
 }
 
 function cssEscape(value: string) {

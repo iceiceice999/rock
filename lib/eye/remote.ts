@@ -28,10 +28,10 @@ export function eyeRemote(key: string) {
         return data;
       } catch { return { open: false, role: 'none' }; }
     },
-    /** この頁に公開中の操作（Eye の中では、いつも新しく読む）。 */
-    async published(path: string): Promise<EyePublishedOp[]> {
+    /** この頁に公開中の操作（Eye の中では、いつも新しく読む）。agent は、画面の印から読んだ Agent の番号（無い時は空）。 */
+    async published(path: string, agent: string): Promise<EyePublishedOp[]> {
       try {
-        const response = await fetch(EYE_API + '?path=' + encodeURIComponent(path), { cache: 'no-store', credentials: 'same-origin', redirect: 'error' });
+        const response = await fetch(EYE_API + '?path=' + encodeURIComponent(path) + '&agent=' + encodeURIComponent(agent), { cache: 'no-store', credentials: 'same-origin', redirect: 'error' });
         return response.ok ? eyePublishedFrom(await response.json()) : [];
       } catch { return []; }
     },

@@ -10,7 +10,7 @@ import { closedNoahEye, createNoahEyeService } from './noah-eye-api';
 import { createNoahEyeStore } from './noah-eye-store';
 import { createNoahEyeAsk, type NoahEyeAsk } from './noah-eye-ask';
 import { bunshinModelText } from './noah-bunshin-model';
-import { EYE_TABLES, eyeReadiness, type EyeReadiness } from './eye/readiness';
+import { eyeReadiness, type EyeReadiness } from './eye/readiness';
 
 type Config = NoahOperatorConfig & { NOAH_EYE_PUBLISH?: string; NOAH_EYE_ASK?: string; DB?: D1Database; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> } };
 
@@ -63,10 +63,11 @@ export async function noahEyeReadiness(request: Request): Promise<EyeReadiness |
     const config = env as unknown as Config;
     return await eyeReadiness({
       setting: config.NOAH_EYE_PUBLISH,
+      ask: config.NOAH_EYE_ASK,
       operator: async () => { const owner = await revenueAccount(request); return !!owner && noahIsOperator(owner, config); },
-      tables: async () => {
+      tables: async names => {
         if (!config.DB) throw new Error('no database');
-        const found = await config.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name IN (${EYE_TABLES.map(() => '?').join(', ')})`).bind(...EYE_TABLES).all<{ name: string }>();
+        const found = await config.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name IN (${names.map(() => '?').join(', ')})`).bind(...names).all<{ name: string }>();
         return found.results.map(row => row.name);
       },
     });

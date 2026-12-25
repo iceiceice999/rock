@@ -255,6 +255,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
       const { manifest, packageKey, manifestSha256 } = activeSelection;
       return <NoahGuidedDetail
         id={manifest.id}
+        agentNumber={'market:package:' + manifest.id}
         name={manifest.name}
         provider={manifest.developer.displayName}
         summary={manifest.summary}
@@ -277,6 +278,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
     }
     if (selectedAi) return <NoahGuidedDetail
       id={selectedAi.id}
+      agentNumber={'market:model:' + selectedAi.id}
       name={selectedAi.name}
       topic="dev"
       summary={selectedAi.detail}

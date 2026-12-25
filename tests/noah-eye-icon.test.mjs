@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { d1 } from './fixtures/noah/sns.mjs';
+import { screen } from './fixtures/noah/screen.mjs';
 import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { createNoahEyeService } from '../lib/noah-eye-api.ts';
 import { EYE_KEY_TYPES, EYE_OWNER_TYPES, eyePublishInput, eyePublishedFrom } from '../lib/eye/publish.ts';
@@ -245,7 +246,8 @@ void test('Eye で変えた後、カード・詳細・家系図が同じ番号�
 void test('公開した姿は、普通の訪問者の頁でも 3 か所に同じ絵で出る', async t => {
   const places = [new Face('alpha'), new Face('alpha'), new Face('alpha')], names = ['document', 'window', 'MutationObserver', 'cancelAnimationFrame'], old = names.map(name => globalThis[name]);
   t.after(() => names.forEach((name, i) => { globalThis[name] = old[i]; }));
-  globalThis.document = { ...pageOf(places), documentElement: new El(), body: new El(), head: { appendChild() {} }, createElement: () => new El(), getElementById: () => null };
+  const doc = { ...pageOf(places), documentElement: new El(), body: new El(), head: { appendChild() {} }, createElement: () => new El(), getElementById: () => null };
+  globalThis.document = doc;
   globalThis.window = { devicePixelRatio: 1 }; globalThis.cancelAnimationFrame = () => {};
   globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
   const { clientId: _clientId, ...op } = icon({ value: 'face:menu' });
@@ -257,12 +259,25 @@ void test('公開した姿は、普通の訪問者の頁でも 3 か所に同じ
 });
 
 void test('画面の印: カード・詳細・家系図の絵に、Agent の番号の印が付いている', () => {
-  assert.match(read('components/noah-art-motion.tsx'), /data-noah-motion="pin" data-noah-agent-face=\{id \|\| undefined\}/);
+  assert.match(read('components/noah-art-motion.tsx'), /agentId = id, [\s\S]*data-noah-motion="pin" data-noah-agent-face=\{agentId \|\| undefined\}/);
   assert.match(read('components/noah-app-icon.tsx'), /data-noah-agent-face=\{agentId\}/);
   assert.match(read('components/noah-character.tsx'), /data-noah-agent-face=\{agentId\}/);
   const detail = read('components/noah-detail-template.tsx');
-  assert.equal(detail.match(/<NoahAppIcon /g).length, detail.match(/<NoahAppIcon [^>]*agentId=\{id\}/g).length);
+  assert.match(detail, /const face = agentNumber \?\? id;/);
+  for (const part of ['NoahAppIcon', 'NoahPinMotion', 'NoahUsageGuide']) assert.equal(detail.match(new RegExp(`<${part} `, 'g')).length, detail.match(new RegExp(`<${part} [^>]*agentId=\\{face\\}`, 'g')).length, part);
   assert.match(read('components/noah-agent-lineage.tsx'), /agentId=\{of\.startsWith\('p:'\) \? of\.slice\(2\) : undefined\}/);
+});
+
+void test('詳細の姿の印は、外枠の番号の印と同じ値になる（番号が id と違う Tool の詳細でも、カードと同じ番号）', () => {
+  const cover = { type: 'image/png', url: '/x.png' }, pin = { title: 't', give: 'g', get: 'r', scene: {} };
+  for (const [props, want] of [[{ agentNumber: 'market:tool:x' }, 'market:tool:x'], [{ agentNumber: 'market:tool:x', cover }, 'market:tool:x'], [{ agentNumber: 'market:tool:x', pin }, 'market:tool:x'], [{ agentNumber: 'market:tool:x', usageCases: [{ title: 'a', description: 'b' }] }, 'market:tool:x'], [{}, 'x']]) {
+    const page = screen({ fetch: async () => ({ body: {} }) }).mount('components/noah-detail-template.tsx', { id: 'x', name: 'X', summary: 'About', ...props });
+    assert.equal(page.find('main')[0].props['data-noah-agent-id'], want);
+    const faces = page.nodes().map(node => node.props['data-noah-agent-face']).filter(value => value !== undefined);
+    assert.ok(faces.length >= 1, JSON.stringify(props)); assert.deepEqual([...new Set(faces)], [want]);
+  }
+  const coconala = read('components/coconala-team-workspace.tsx');
+  assert.match(coconala, /agentNumber=\{'market:tool:' \+ coconalaTool\.id\}[\s\S]{0,200}<NoahAppIcon [^>]*agentId=\{'market:tool:' \+ coconalaTool\.id\}/);
 });
 
 void test('普通の頁は、アイコンの変更がある時だけ絵を描く仕組みを読み込む。つながっている Agent は、運営者だけの別の組で、押すと詳細の編集へ進む', () => {
@@ -272,7 +287,7 @@ void test('普通の頁は、アイコンの変更がある時だけ絵を描く
   assert.doesNotMatch(read('lib/eye/cover.ts'), /icon-image/);
   const kit = read('lib/eye/kit.ts'), agents = kit.slice(kit.indexOf('function drawAgents()'), kit.indexOf('function drawTree()'));
   assert.match(agents, /^function drawAgents\(\) \{\s+const old = [^\n]+\s+if \(role !== 'owner'\) \{[^\n]*return; \}/, '運営者でなければ、見出しも作らない');
-  assert.match(agents, /\$\('#p-chg'\)\.before\(box\)/, '「構造」の欄の中に置かない');
+  assert.match(agents, /const chg = \$\('#p-chg'\); chg\.parentNode\?\.insertBefore\(box, chg\);/, '「変更」の欄の前に置く（「構造」の欄の中に置かない）');
   assert.match(kit, /wanted = role === 'owner' && dev && A\.dev;\s+if \(!wanted\) \{ known\?\.remove\(\); return; \}/, '「運転」のタブは運営者だけ');
   assert.equal(kit.split("'運転'").length, 2); assert.doesNotMatch(read('lib/eye/audiences.ts'), /運転/);
   assert.match(kit, /options\.navigate\('\/noah\/ready\/agent\?' \+ new URLSearchParams\(\{ id: agent\.id \}\)\)/);

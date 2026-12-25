@@ -4,10 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import { d1 } from './fixtures/noah/sns.mjs';
 import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { createNoahEyeService } from '../lib/noah-eye-api.ts';
 import { EYE_KEY_RATE, EYE_PUBLISHED_LIMIT } from '../lib/eye/publish.ts';
+import * as flag from '../lib/eye/flag.ts';
 import { EYE_FRESH_MS, EYE_KEY_HEADER, eyeFreshCache, markEyeFresh } from '../lib/eye/flag.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
@@ -62,6 +64,56 @@ void test('公開中の部品が上限を越えたら、新しい物を残す。
   assert.deepEqual((await w.get('who=1')).body.live, { total: total + 1, fullest: total + 1, limit: EYE_PUBLISHED_LIMIT });
   w.signIn(null);
   assert.equal('live' in (await w.get('who=1')).body, false);
+});
+
+void test('401 体の詳細で 1 か所ずつ変えても、最初の Agent の変更が、その詳細に出る。ほかの Agent だけの行は入らない', async t => {
+  const w = world(t); w.signIn(OWNER);
+  const total = EYE_PUBLISHED_LIMIT + 1, all = '/noah/agents#*';
+  const on = (page, id) => rename(id, { page, key: page + '|g:heading|h2|0|x', kind: 'heading' });
+  const pages = async query => { const r = await w.get(query); assert.equal(r.status, 200); return r.body.ops.map(op => op.page); };
+  for (const [base, tag] of [['/noah/ready/agent', 'r'], ['/noah', 'h']]) {
+    for (let i = 0; i < total; i += 50) { assert.equal((await w.publish(Array.from({ length: Math.min(50, total - i) }, (_, j) => on(`${base}#pkg:${i + j}`, `${tag}${i + j}`)))).status, 200); w.tick(1000); }
+    const ask = 'path=' + base + '&agent=';
+    assert.deepEqual(await pages(ask + encodeURIComponent('pkg:0')), [`${base}#pkg:0`]);
+    assert.deepEqual(await pages(ask + encodeURIComponent('pkg:400')), [`${base}#pkg:400`]);
+    // 番号がまだ無い・形が合わない・知らない番号の時は、番号の付いた行を返さない。
+    for (const agent of ['', '*', 'a|b', 'pkg:0#x', 'none']) assert.deepEqual(await pages(ask + encodeURIComponent(agent)), [], agent);
+  }
+  // 番号を渡さない時は、今までどおり。
+  assert.equal((await pages('path=/noah/ready/agent')).length, EYE_PUBLISHED_LIMIT);
+  assert.deepEqual(await pages('path=/noah'), []);
+  // どの頁でも（*）の物と、全部の詳細の物は、番号があっても返る。ホームだけの物は、詳細には返らず、ホームには返る。
+  await w.publish([rename('star'), on(all, 'every'), on('/noah', 'home')]);
+  assert.deepEqual(await pages('path=/noah/ready/agent&agent=pkg%3A0'), ['/noah/ready/agent#pkg:0', '*', all]);
+  assert.deepEqual(await pages('path=/noah&agent=pkg%3A0'), ['/noah#pkg:0', '*', all]);
+  assert.deepEqual(await pages('path=/noah&agent='), ['*', '/noah']);
+  assert.deepEqual(await pages('path=/noah/ready/agent&agent='), ['*', all]);
+  assert.equal((await w.get('path=/noah&agent=pkg%3A0')).headers.get('cache-control'), 'public, max-age=30');
+});
+
+void test('普通の頁の門は、詳細の外枠の番号を送る。同じ住所のまま番号が出る・変わる・消える時だけ、読み直す', () => {
+  const calls = [], effects = [], frames = [], seen = [];
+  let ids = [], changed = null;
+  const doc = { hidden: false, body: {}, querySelector: () => ({}), querySelectorAll: () => ids.map(id => ({ getAttribute: () => id })), addEventListener() {}, removeEventListener() {} };
+  const modules = { react: { useRef: value => ({ current: value }), useEffect: run => { effects.push(run); } }, 'next/navigation': { usePathname: () => '/noah', useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }, '@/lib/eye/flag': flag };
+  const code = ts.transpileModule(read('components/eye-gate.tsx'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  const unit = { exports: {} };
+  // oxlint-disable-next-line typescript/no-implied-eval -- 自分のコードを、偽の画面で動かす。
+  new Function('require', 'exports', 'document', 'window', 'fetch', 'MutationObserver', 'requestAnimationFrame', 'cancelAnimationFrame', code)(id => modules[id], unit.exports, doc, {}, url => { calls.push(new URL(url, ORIGIN).searchParams.get('agent')); return new Promise(() => {}); },
+    class { constructor(run) { changed = run; } observe(target, options) { seen.push(options); } disconnect() { changed = null; } }, run => frames.push(run), () => {});
+  unit.exports.default();
+  const stops = effects.map(run => run()).filter(Boolean);
+  const turn = next => { ids = next; changed(); changed(); while (frames.length) frames.shift()(); };
+  assert.deepEqual(calls, ['']);
+  turn([]); turn(['market:package:a']); turn(['market:package:a']); turn(['b', 'b']); turn(['b', 'c']);
+  assert.deepEqual(calls, ['', 'market:package:a', 'b', '']);
+  assert.deepEqual(seen, [{ childList: true, subtree: true, attributes: true, attributeFilter: ['data-noah-agent-id'] }]);
+  stops.forEach(stop => stop()); assert.equal(changed, null, '頁を離れたら、見るのをやめる');
+  // Eye の本体も同じ番号で読み、番号が変わったら読み直す。
+  const kit = read('lib/eye/kit.ts');
+  assert.equal(kit.match(/remote\.published\(/g).length, 1);
+  assert.match(kit, /remote\.published\(location\.pathname, agent\)/);
+  assert.match(kit, /agentNow\(\) !== readAgent\) followPublished\(\)/);
 });
 
 void test('並べ替え・隠す・名前は種類が違うので、どれも残る。前に動かした順も変わらない', async t => {

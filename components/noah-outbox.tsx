@@ -30,7 +30,7 @@ export function NoahOutboxCard({job,scope,disabled,onUpdated}:{job:NoahOutboxJob
   }
   return <article className={styles.notice} aria-label={`送信記録 ${o.payload.agent.name}`}>
     <h2>{o.payload.agent.name} · {labels[o.state]}</h2>
-    <p>{o.destination.label} → <strong>{o.payload.recipient}</strong></p><p data-eye-lock="destination" style={{overflowWrap:'anywhere'}}>送信先：{o.destination.endpoint}</p>
+    <p data-eye-lock="destination">{o.destination.label} → <strong>{o.payload.recipient}</strong></p><p data-eye-lock="destination" style={{overflowWrap:'anywhere'}}>送信先：{o.destination.endpoint}</p>
     {o.destination.test&&<p>このMacの試験用受信箱です。外部サービスには送りません。</p>}
     <dl><dt><NoahText text={"Agentの版"} /></dt><dd>{o.payload.agent.version}</dd>{Object.entries(o.payload.agent).filter(([k])=>k!=='name'&&k!=='version').map(([k,v])=><div key={k}><dt>{fieldLabels[k]}</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{v}</dd></div>)}</dl>
     <p>送る本文</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{o.payload.body||'（本文なし）'}</pre>

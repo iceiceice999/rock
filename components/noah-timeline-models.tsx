@@ -41,7 +41,7 @@ function Candidate({ card, owner, select }: { card: NoahAgentCard; owner: string
   }, [card.id, card.feedbackId, card.external, card.sources, owner]);
   const live = detail?.connection;
   return <div aria-live="polite">
-    {detail && <p>{detail.name} · {detail.host}</p>}
+    {detail && <p data-eye-lock="destination">{detail.name} · {detail.host}</p>}
     {!detail ? t(notice || '接続先を確認中…') : live?.state === 'connected' ?
       <button type="button" onClick={() => select({ connectionId: live.id })}>{t('この接続を使う')}</button> :
       <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn ownerScope={owner} connection={live ?? null} askAs="none"

@@ -385,7 +385,7 @@ export default function NoahWorkList({
                   <NoahLoading compact />
                 )}
                 <h2>{ask.mode === 'revenue' ? ask.tool : new Date(ask.createdAt).toLocaleDateString(locale)}</h2>
-                <small>
+                <small data-eye-lock="destination">
                   {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId} size={24}/> : <FileText size={13} />} {ask.mode === 'revenue' ? t(noahWorkState(ask)) : ask.host}
                 </small>
               </Link>
@@ -417,7 +417,7 @@ export default function NoahWorkList({
                     {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId}/> : <FileText size={25} />}
                     <div>
                       <strong>{t(noahOperationLabel(ask.tool))}</strong>
-                      <small>{ask.agentId && <>{t(noahCharacter(agentCharacterId(ask.agentId)).name)} · </>}{ask.host}</small>
+                      <small data-eye-lock="destination">{ask.agentId && <>{t(noahCharacter(agentCharacterId(ask.agentId)).name)} · </>}{ask.host}</small>
                     </div>
                     <ChevronRight size={18} />
                   </div>

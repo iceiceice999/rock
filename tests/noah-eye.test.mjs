@@ -460,6 +460,48 @@ void test('詳細の題と説明は、カードと同じ鍵で覚える。番号
   assert.equal(eyePageName(EYE_ALL_DETAILS, 'ja'), '全部の Agent の詳細');
 });
 
+void test('/noah で開く詳細（?package=・?model=）も、Agent ごとに分かれる。ホームと詳細の変更は、互いに出ない。番号が読めない詳細は公開できない名前になる', async t => {
+  const { startEyePublished } = await import('../lib/eye/published.ts');
+  const { eyePageIn, eyePartOf, eyePageName } = await import('../lib/eye/noah-parts.ts');
+  const { eyeAgentUnknown, eyeIsDetail, EYE_ALL_DETAILS } = await import('../lib/eye/ops.ts');
+  const { EYE_OWNER_TYPES, eyePageValid, eyePublishInput } = await import('../lib/eye/publish.ts');
+  const HOME = '/noah', A = 'market:package:a', B = 'market:model:b', HEADING = '|g:heading|h2|0|口コミ・評価';
+  const a = openDetail(t, A), part = eyePartOf(a.heading, HOME, word, null);
+  assert.deepEqual([part.page, part.key], [`/noah#${A}`, `/noah#${A}${HEADING}`]);
+  assert.deepEqual(eyePartOf(a.title, HOME, word, null).agent, { key: 'card:' + A, type: 'rename' });
+  assert.deepEqual([eyePageValid(part.page), eyeIsDetail(part.page), eyeAgentUnknown(part.page), eyeIsDetail(HOME)], [true, true, false, false]);
+  assert.equal(eyePageName(part.page, 'ja'), 'Agent の詳細 · ' + A);
+  const send = (page, key = page + HEADING) => eyePublishInput({ clientId: 'c', type: 'rename', key, page, kind: 'heading', name: 'x', src: 's', value: 'y' }, EYE_OWNER_TYPES);
+  assert.equal(send(part.page).page, part.page);
+  const one = live(part.key, part.page), home = live(HOME + HEADING, HOME, { value: 'ホームの文字' }), named = live('card:' + A, '*', { value: '新しい名前' });
+  let running = startEyePublished(HOME, { ops: [one, home, named] });
+  assert.deepEqual([a.heading.textContent, a.title.textContent], ['変えた文字', '新しい名前']);
+  running.stop();
+  const b = openDetail(t, B);
+  running = startEyePublished(HOME, { ops: [one, home, named] });
+  assert.deepEqual([b.heading.textContent, b.title.textContent], ['口コミ・評価', 'Agent ' + B]);
+  running.update(HOME, { ops: [live(EYE_ALL_DETAILS + HEADING, EYE_ALL_DETAILS)] });
+  assert.equal(b.heading.textContent, '変えた文字', '「全部の詳細」は、ここにも効く');
+  running.stop();
+  // 番号の無い外枠: ホームの名前にしない。公開は、ブラウザ（eyeAgentUnknown）でもサーバーでも断る。
+  const none = openDetail(t, null);
+  assert.equal(eyePageIn(HOME, none.doc), '/noah#');
+  assert.equal(eyeAgentUnknown('/noah#'), true);
+  assert.equal(typeof send('/noah#'), 'string');
+  running = startEyePublished(HOME, { ops: [home] });
+  assert.equal(none.heading.textContent, '口コミ・評価');
+  running.stop();
+  // 本人だけの Agent の詳細（/noah/engineering）は、番号を書かない。文字も、カードの鍵にしない。
+  const mine = openDetail(t, 'private-1'), own = eyePartOf(mine.title, '/noah/engineering', word, null);
+  assert.deepEqual([own.page, own.agent, typeof send('/noah/engineering#private-1'), typeof send('/noah/engineering#')], ['/noah/engineering#', undefined, 'string', 'string']);
+  // 詳細の外枠が無いホームは、今までどおり。
+  const plain = { querySelectorAll: () => [] };
+  assert.equal(eyePageIn(HOME, plain), HOME);
+  const market = readFileSync(new URL('../components/sky-marketplace.tsx', import.meta.url), 'utf8'), directory = readFileSync(new URL('../lib/noah-marketplace-directory.ts', import.meta.url), 'utf8');
+  assert.match(market, /agentNumber=\{'market:package:' \+ manifest\.id\}/); assert.match(directory, /`market:package:\$\{manifest\.id\}`/);
+  assert.match(market, /agentNumber=\{'market:model:' \+ selectedAi\.id\}/); assert.match(directory, /`market:model:\$\{model\.id\}`/);
+});
+
 void test('詳細の部品が、カードと同じ番号の印を出す。Eye は、題と説明をカードの鍵で残し、公開の前に効く所を選ばせる', () => {
   const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
   const template = read('components/noah-detail-template.tsx');

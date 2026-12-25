@@ -129,16 +129,17 @@ export class EyeOpsStore {
 export type EyeEffect = { text?: string; desc?: string; hidden?: boolean; order?: number; columns?: number; icon?: string };
 export type EyePlan = { parts: Map<string, EyeEffect>; appearance?: 'light' | 'dark' };
 
-/* ── Agent の詳細の頁の名前（R-noah-eye-20）。`<詳細の住所>#<Agent の番号>`。普通の住所には # が入らないので、番号と混ざらない。/noah/agents の new と verified は、Agent の詳細ではない頁。 ── */
-const DETAIL_PAGE = /^\/noah\/(?:agents\/(?!(?:new|verified)(?:#|$))[^/#]+|ready\/agent|discover\/agent)(?:#.+)?$/;
+/* ── Agent の詳細の頁の名前（R-noah-eye-20）。`<詳細の住所>#<Agent の番号>`。普通の住所には # が入らないので、番号と混ざらない。/noah/agents の new と verified は、Agent の詳細ではない頁。
+   /noah と /noah/engineering は、同じ住所の `?` で詳細も開く。詳細の外枠が出ている時だけ # を付ける（eyePageIn）。/noah/engineering の詳細は本人だけの Agent なので、番号を書かず、「どの Agent か分からない」頁（`<住所>#`）にする。 ── */
+const DETAIL_PAGE = /^\/noah\/(?:agents\/(?!(?:new|verified)(?:#|$))[^/#]+|ready\/agent|discover\/agent)(?:#.+)?$|^\/noah#|^\/noah\/engineering#$/;
 /** 「全部の Agent の詳細」の頁の名前。運営者だけが公開できる。 */
 export const EYE_ALL_DETAILS = '/noah/agents#*';
 /** 番号を除いた頁の住所。 */
 export const eyeBasePage = (page: string) => page.split('#')[0];
 /** Agent の詳細の頁か（番号の有る名前・無い名前・「全部の詳細」）。 */
 export const eyeIsDetail = (page: string) => page === EYE_ALL_DETAILS || DETAIL_PAGE.test(page);
-/** 詳細の頁なのに、どの Agent か分からない名前か（番号の無い、前の形）。この名前の変更は、全員の画面に出さない。 */
-export const eyeAgentUnknown = (page: string) => eyeIsDetail(page) && !page.includes('#');
+/** 詳細の頁なのに、どの Agent か分からない名前か（番号の無い、前の形。または、番号が読めない `<住所>#`）。この名前の変更は、全員の画面に出さない。 */
+export const eyeAgentUnknown = (page: string) => eyeIsDetail(page) && !/#./.test(page);
 /** Agent の番号として受けてよいか。鍵の区切り（|）・住所の ? と #・空白・制御文字と、「全部」の印（*）は受けない。長さは、頁の名前の上限（200 字）の中に収める。 */
 export const eyeAgentIdValid = (id: string) => id !== '*' && /^[^|#?\s\p{Cc}]{1,170}$/u.test(id);
 

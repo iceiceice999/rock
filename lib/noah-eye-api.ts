@@ -1,7 +1,7 @@
 /**
  * Eye の段 2 の入口 /api/noah/eye（作業票 304・docs/services/noah-eye.md の 5 章）。
  *
- * 読む口（誰でも）: GET ?path=/eye（住所そのもの）か ?page=/noah … その頁に公開中の操作だけ。誰が作ったか・どの鍵かは返さない。ブラウザが 30 秒まで持ってよい。
+ * 読む口（誰でも）: GET ?path=/eye（住所そのもの）か ?page=/noah … その頁に公開中の操作だけ。&agent=<画面の印から読んだ Agent の番号> がある時は、番号の付いた頁の物を、その Agent の分だけにする。誰が作ったか・どの鍵かは返さない。ブラウザが 30 秒まで持ってよい。
  * 立場を聞く口: GET ?who=1 … 運営者・鍵を持つ人・どちらでもない（理由つき）。運営者には全部の行と鍵の一覧と運営の頁の一覧、鍵を持つ人にはその鍵の行だけ。
  * つながっている Agent: GET ?agents=1 … 運営者だけ（鍵の人も、ほかの人も、確かめに失敗した時も 403。数も日付も返さない）。名前・つないだ人の数・最後に動いた時刻。だれがつないだかは返さない。
  * 書く口: POST … 運営者（今ある運営者の確かめ。lib/noah-operator.ts）か、使える鍵を見出し X-Noah-Eye-Key で送った人だけ。
@@ -78,7 +78,7 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
       const path = url.searchParams.get('path');
       const page = path !== null ? (/^\/[^?#]{0,300}$/.test(path) ? eyePageOf(path) : null) : url.searchParams.get('page');
       if (!eyePageValid(page) || page === '*') return json({ error: 'page' }, 400);
-      return json({ open: true, ops: await store.published(page) }, 200, PUBLIC);
+      return json({ open: true, ops: await store.published(page, url.searchParams.get('agent')) }, 200, PUBLIC);
     }
     if (url.searchParams.get('agents') === '1') return await deps.owner(request).catch(() => null) ? json(await store.connectedAgents()) : json({ error: 'forbidden' }, 403);
     if (url.searchParams.get('who') !== '1') return json({ error: 'not_found' }, 404);
@@ -157,12 +157,13 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
         return json({ ok: true, changed });
       }
       case 'approve': {
-        // 承認も、全員の画面へ出す操作。前から待っていた行も、同じ表で見る。運営者の一覧に出ない行は、中身を見られないので承認しない。
+        // 承認も、全員の画面へ出す操作。前から待っていた行も、同じ表で見る。運営者の一覧に出ない行は、中身を見られないので承認しない（黙って終わらず、404 で知らせる。1 行も変えない）。
         const wanted = new Set(input.ids), found = (await store.rows(null)).filter(row => wanted.has(row.id));
-        for (const row of found) { const lock = eyeOpLock(row); if (lock) return json({ error: 'locked', field: lock }, 403); }
+        if (found.length < wanted.size) return json({ error: 'not-found' }, 404);
+        for (const row of found) { const lock = eyeOpLock(row, true); if (lock) return json({ error: 'locked', field: lock }, 403); }
         // どの Agent か分からない、前の形の行は、承認しても出せない（R-noah-eye-20）。
         if (found.some(row => eyeAgentUnknown(row.page))) return json({ error: 'invalid', field: 'agent' }, 400);
-        return json({ ok: true, changed: found.length ? await store.setState(found.map(row => row.id), ['pending'], 'published', by, at) : 0 });
+        return json({ ok: true, changed: await store.setState(found.map(row => row.id), ['pending'], 'published', by, at) });
       }
       case 'reject': return json({ ok: true, changed: await store.setState(input.ids, ['pending'], 'rejected', by, at) });
       case 'withdrawKey': return json({ ok: true, changed: await store.withdrawKey(input.keyId, by, at) });

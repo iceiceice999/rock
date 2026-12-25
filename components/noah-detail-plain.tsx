@@ -112,7 +112,7 @@ export function NoahDetailSafety({ host, provider }: { host: string | null; prov
   return <section className={styles.section} aria-labelledby={`${id}-safe`}>
     <h2 id={`${id}-safe`}>{t('安全のために')}</h2>
     <ul className={styles.safety}>
-      {host && <li>{t('入力は {host} へ送られます。Noah が送るのは、あなたが入力した内容だけです。', { host })}</li>}
+      {host && <li data-eye-lock="destination">{t('入力は {host} へ送られます。Noah が送るのは、あなたが入力した内容だけです。', { host })}</li>}
       <li>{t('Noah が作った物ではありません（提供: {provider}）。', { provider })}</li>
       <li>{t('つないだ後も、いつでもやめられます。')}</li>
     </ul>

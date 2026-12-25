@@ -118,6 +118,8 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   const adultAllowed = useNoahAdultAllowed();
   if (!privateAgent && !adultAllowed && noahAdultCard({ name, summary: [summary, original, artSummary].filter(Boolean).join(' ') })) return <NoahAdultGate />;
   const receipt = delivery && !unavailable && !previewOnly ? <NoahDetailDelivery info={delivery} /> : null;
+  // 姿の印は、外枠の番号の印と同じ番号（一覧のカードの番号）。絵は、今までどおり id で選ぶ。
+  const face = agentNumber ?? id;
   const detailTopic = topic ?? noahPinTopic(name, artSummary ?? summary ?? '');
   const film = mediaId === noahTrainingFilm.projectId ? noahTrainingFilm : null;
   // 「こんな用途に使えます」の節が掲載の説明をそのまま出す時は、「詳細」で同じ説明をくり返さない（2026-12-11）。原文を開く所は「詳細」に残す（spec-74）。
@@ -127,7 +129,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   const coverShown = noahDetailCoverShown({ film: !!film, media: !!media, assignedVideo: !!assignedVideo, cover: !!cover, pin: !!pin });
   // 「こんな用途に使えます」は、用途の例か図解がある時だけ。説明を 1 枚に描くだけの時は、下の「詳細」と同じ文になるので出さない（3.3）。
   const usageExamples = noahUsageExamples(usageCases);
-  const usage = guide ?? (!previewOnly && (usageExamples.length > 0 || pin || summaryInGuide) ? <NoahUsageGuide agentId={id} name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
+  const usage = guide ?? (!previewOnly && (usageExamples.length > 0 || pin || summaryInGuide) ? <NoahUsageGuide agentId={face} name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
   // NoahUsageGuide renders the published pin only when there are no examples; keep the detail exchange in the examples case.
   const pinInGuide = !previewOnly && (guide === undefined || guide === null) && Boolean(pin) && usageExamples.length === 0;
   const current = action || <button data-eye-lock="consent" className={styles.primary} onClick={() => {
@@ -139,7 +141,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         aria-label={t(film.title)} poster={film.poster} src={film.video} />
         : assignedVideo ? <video className={styles.assignedVideo} autoPlay loop muted playsInline preload="auto" disablePictureInPicture poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />
         : cover?.type.startsWith('video/') ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="metadata" disablePictureInPicture src={cover.url} aria-label={name} />
-        : <div className={styles.screenArt}><NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
+        : <div className={styles.screenArt}><NoahPinMotion id={id} agentId={face} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
           diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>)}
     </section>;
   const feedbackSection = feedbackId ? <DetailFeedback key={feedbackId} id={feedbackId} />
@@ -149,7 +151,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   if (market) return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-agent-id={agentNumber ?? undefined} data-noah-market-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
     <NoahMarketDetail delivery={receipt} shareProjectId={/^project-[a-f0-9]{64}$/.test(mediaId) ? mediaId : undefined} agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
-      icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={id} />}
+      icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={face} />}
       meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
       context={<>
         {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
@@ -195,11 +197,11 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       : assignedVideo ? <video className={styles.assignedVideo} autoPlay loop muted playsInline preload="auto" disablePictureInPicture poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />
       : cover?.type.startsWith('video/') ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="metadata" disablePictureInPicture src={cover.url} aria-label={name} />
       : null);
-    const visual = moving ?? <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
+    const visual = moving ?? <NoahPinMotion id={id} agentId={face} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
       diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} />;
-    const appIcon = icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={id} />;
+    const appIcon = icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={face} />;
     // a の 80 px の小さい表紙: 動画か作者の絵。無い時は Agent の印（図解は横長なので、80 px の枠では切れる）。
-    const thumb = moving ?? (cover ? <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover} /> : appIcon);
+    const thumb = moving ?? (cover ? <NoahPinMotion id={id} agentId={face} name={name} summary={artSummary ?? summary} caption={summary} cover={cover} /> : appIcon);
     const mainAction = unavailable ? <div className={overview.unavailableActions}>
       {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
       <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>
@@ -250,11 +252,11 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         aria-label={t(film.title)} poster={film.poster} src={film.video} />
         : assignedVideo ? <video className={styles.assignedVideo} autoPlay loop muted playsInline preload="auto" disablePictureInPicture poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />
         : cover?.type.startsWith('video/') ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="metadata" disablePictureInPicture src={cover.url} aria-label={name} />
-        : <div className={styles.screenArt}><NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
+        : <div className={styles.screenArt}><NoahPinMotion id={id} agentId={face} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
           diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>)}
     </section>}
     <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
-      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={id} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
+      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} agentId={face} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
         <div data-eye-lock="connect" className={styles.templateAction}>{unavailable ? <div className={overview.unavailableActions}>
           {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
           <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>

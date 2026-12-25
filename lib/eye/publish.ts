@@ -7,7 +7,7 @@
  * - 公開の一覧を読む口は、誰が作ったか・どの鍵かを返さない（鍵そのものは、どの口も返さない）。
  */
 import { eyeIconValid } from './icons.ts';
-import { eyeKeyLock, eyeTextLock } from './noah-parts.ts';
+import { eyeKeyCut, eyeKeyLock, eyeTextLock } from './noah-parts.ts';
 import { EYE_REQUEST_LIMIT, EYE_TEXT_LIMIT, EYE_ALL_DETAILS, eyeAgentIdValid, eyeAgentUnknown, eyeBasePage, eyeCleanText, eyeIsDetail, type EyeOp, type EyeOpType } from './ops.ts';
 
 /** 1 回に出せる操作の数。 */
@@ -38,7 +38,7 @@ export type EyeRole = 'none' | 'owner' | 'key-publish' | 'key-approval';
 /** 鍵が使えない理由（立場が none の時だけ）。 */
 export type EyeKeyProblem = 'missing' | 'invalid' | 'expired' | 'revoked';
 
-/** 全員に返す、公開中の操作（誰が作ったかは入れない）。 */
+/** 全員に返す、公開中の操作（誰が作ったかは入れない。at はいつも 0 で、作った時刻を出さない。順番は並びの順）。 */
 export type EyePublishedOp = Pick<EyeOp, 'id' | 'at' | 'type' | 'key' | 'page' | 'kind' | 'name' | 'src' | 'value'>;
 /** 運営者と鍵を持つ人に返す、行の全部（鍵そのものは入れない。鍵の名札と番号だけ）。 */
 export type EyeRowView = EyePublishedOp & { before?: string; state: EyeRowState; author: 'owner' | 'key'; keyId: string | null; keyLabel: string | null; clientId: string | null; decidedAt: number | null };
@@ -65,7 +65,7 @@ const PAGE = /^(?:\*|\/noah(?:\/[A-Za-z0-9._~%:@!$&'()*+,;=\-[\]]+)*)$/;
 export function eyePageValid(page: unknown): page is string {
   if (typeof page !== 'string' || page.length > 200 || page === EYE_ALL_DETAILS) return page === EYE_ALL_DETAILS;
   const base = eyeBasePage(page);
-  return PAGE.test(base) && (base === page || (eyeIsDetail(base) && eyeAgentIdValid(page.slice(base.length + 1))));
+  return PAGE.test(base) && (base === page || (eyeIsDetail(page) && eyeAgentIdValid(page.slice(base.length + 1))));
 }
 /** Agent の詳細の、名前と説明の鍵（題名と説明の部品）。文字の変更は、カードと同じ鍵に直す。 */
 const AGENT_WORDS: Partial<Record<EyeOpType, RegExp>> = { rename: /^[^|]*\|title\|/, describe: /^[^|]*\|summary\|/ };
@@ -86,14 +86,21 @@ const plain = (value: unknown, limit: number) => typeof value === 'string' && va
 export const EYE_LOCKED = 'locked:';
 /** 言葉の頼み（lib/eye/ask.ts）が、返事の形を確かめる時だけ使う仮の鍵。公開（eyeWrite）では、断る。 */
 const ASK_KEY = 'part';
+/** 元の文字（before）を残す長さの上限。 */
+const EYE_BEFORE_LIMIT = 2000;
 /**
  * その操作を、全員の画面へ出せない理由（出せる時は null）。鍵の表（eyeKeyLock）で決める。
  * 名前と元の文字は、鍵に入り切らない長い文字のために見る。断る理由を足すだけで、これで通る事は無い。
+ * whole は、公開と承認の時（公開中の行を読む時は、元の文字が無いので付けない）。長い文字を変えるには、元の全文（before）が要る。
+ * 全文は、鍵の文字で始まり、上限で切れていない物だけを受ける。偽の続きはここでは分からないので、当てる側が本物の全文でもう一度見る（eyeTargetLock）。
  */
-export function eyeOpLock(op: { type: EyeOpType; key: string; name?: string; before?: string }): string | null {
+export function eyeOpLock(op: { type: EyeOpType; key: string; name?: string; before?: string }, whole = false): string | null {
   const lock = eyeKeyLock(op.key, op.type);
-  if (lock || op.type === 'request' || !/^[^|]*\|g:(?:heading|text|link|button)\|/.test(op.key)) return lock;
-  return eyeTextLock(`${op.name ?? ''} ${op.before ?? ''}`, /^[^|]*\|g:(?:link|button)\|/.test(op.key));
+  if (lock || op.type === 'request' || !/^[^|]*\|(?:g:(?:heading|text|link|button)|link|button)\|/.test(op.key)) return lock;
+  const press = /^[^|]*\|g:(?:link|button)\|/.test(op.key), before = eyeCleanText(op.before ?? '', EYE_BEFORE_LIMIT), cut = eyeKeyCut(op.key);
+  const found = eyeTextLock(before, press) ?? eyeTextLock(op.name ?? '', press);
+  if (found) return found;
+  return whole && cut !== null && (op.type === 'rename' || op.type === 'describe') && (!before.startsWith(cut.trim()) || before.length >= EYE_BEFORE_LIMIT) ? 'unknown' : null;
 }
 
 /**
@@ -163,7 +170,7 @@ export function eyeWrite(body: unknown, allowed: readonly EyeOpType[]): EyeWrite
     case 'publish': {
       if (!Array.isArray(b.ops) || !b.ops.length || b.ops.length > EYE_PUBLISH_BATCH) return 'ops';
       const out: EyePublishInput[] = [];
-      for (const item of b.ops) { const op = eyePublishInput(item, allowed); if (typeof op === 'string') return op; if (op.key === ASK_KEY && op.type !== 'request') return EYE_LOCKED + 'unknown'; out.push(op); }
+      for (const item of b.ops) { const op = eyePublishInput(item, allowed); if (typeof op === 'string') return op; if (op.key === ASK_KEY && op.type !== 'request') return EYE_LOCKED + 'unknown'; const lock = eyeOpLock(op, true); if (lock) return EYE_LOCKED + lock; out.push(op); }
       return { action: 'publish', ops: out };
     }
     case 'withdraw': case 'approve': case 'reject': { const list = ids(b.ids); return list ? { action: b.action, ids: list } : 'ids'; }

@@ -3,7 +3,7 @@
  * components/eye-gate.tsx が、設定が開いていて（<meta name="noah-eye-publish">）、その頁に公開中の操作がある時だけ import() で読み込む。
  * Eye の本体（帯・バー・扉・言葉）は読み込まない。当て方は Eye と同じ（lib/eye/ops.ts の EyeApplier。文字は Text の data に入れる）。
  * 何も公開されていない頁では、この file そのものを読み込まない。
- * 全員の画面へ出せない部品（R-noah-eye-18）には、何も当てない: 鍵の表に合う行は eyePublishedFrom が捨て、画面の印（data-eye-lock）が付いた部品は、ここで止める。
+ * 全員の画面へ出せない部品（R-noah-eye-18）には、何も当てない: 鍵の表に合う行は eyePublishedFrom が捨て、画面の印（data-eye-lock）が付いた部品と、本物の全文に値段や送信先などの言葉がある部品は、ここで止める。
  */
 import { EyeApplier, EYE_ICON_CSS, eyeOpOnPage, type EyeApplierOptions, type EyeOp, type EyeTarget } from './ops.ts';
 import { eyeDecidedFace, EYE_FACE_ATTRIBUTE, type EyeDecidedFace } from './icons.ts';
@@ -54,7 +54,7 @@ export function startEyePublished(path: string, body: unknown): EyePublishedCont
   const find = (key: string) => { let found = targets.get(key); if (!found) { found = eyeFind(key, page, doc); targets.set(key, found); } return found; };
   // Agent の詳細では、画面の印から読んだ番号を足した頁の名前で比べる（ほかの Agent の変更と、番号の無い前の形の変更は当たらない。R-noah-eye-20）。
   const here = () => eyePageIn(page, doc);
-  const store = { get ops() { const now = here(); return ops.filter(op => op.type === 'icon' || !eyeOpOnPage(op, now) || !find(op.key).some(target => eyeTargetLock(target, op.type))); } };
+  const store = { get ops() { const now = here(); return ops.filter(op => op.type === 'icon' || !eyeOpOnPage(op, now) || !find(op.key).some(target => eyeTargetLock(target, op.type, op.key))); } };
   const applier = eyeAppliers(store, doc, {
     page: here,
     find,
