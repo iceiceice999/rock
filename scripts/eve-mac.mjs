@@ -2,9 +2,15 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { operationRunner, cliDraft } from './eve-operation.mjs';
+import { operationRunner, cliDraft, outsideReady } from './eve-operation.mjs';
+import { loadEveRules, rulesWarning, sendLedger } from './eve-rules.mjs';
 import { readEveExportPlan } from '../lib/eve-personal-build.ts';
-import { engineLabel, handoffStep, handoffTimeoutMs } from '../lib/eve-handoff.ts';
+import {
+  engineLabel,
+  handoffStep,
+  handoffTimeoutMs,
+  unsentCause,
+} from '../lib/eve-handoff.ts';
 import { validDesign, handoff } from './eve-mac-plan.ts';
 
 export function validGoal(data) {
@@ -40,16 +46,23 @@ export async function designAgent(data, signal, runner) {
 
 // A web request cannot authorize the use of the owner's CLI account. No design
 // text in process arguments, no interpolation in AppleScript and no retries.
-async function allowCodex(signal) {
-  if (process.platform !== 'darwin') return false;
+export async function allowCodex(
+  signal,
+  run = promisify(execFile),
+  platform = process.platform,
+) {
+  if (platform !== 'darwin') return 'declined';
   const script =
-    'set answerDialog to display dialog "今、Eveで確認した設計書をCodexに送信し、実装案とテスト案を受け取りますか？ ログイン中のアカウントの利用枠を使います。心当たりがない場合はキャンセルしてください。" with title "Eve · 設計書の引き継ぎ" buttons {"キャンセル", "Codexに送る"} default button 1 cancel button 1 giving up after 60\nif not (gave up of answerDialog) and (button returned of answerDialog is "Codexに送る") then return "confirmed"';
-  const result = await promisify(execFile)(
-    '/usr/bin/osascript',
-    ['-e', script],
-    { signal },
-  ).catch(() => null);
-  return result?.stdout.trim() === 'confirmed';
+    'set answerDialog to display dialog "今、Eveで確認した設計書をCodexに送信し、実装案とテスト案を受け取りますか？ ログイン中のアカウントの利用枠を使います。心当たりがない場合はキャンセルしてください。" with title "Eve · 設計書の引き継ぎ" buttons {"キャンセル", "Codexに送る"} default button 1 cancel button 1 giving up after 60\nif gave up of answerDialog then return "unanswered"\nif button returned of answerDialog is "Codexに送る" then return "confirmed"';
+  try {
+    const { stdout } = await run('/usr/bin/osascript', ['-e', script], {
+      signal,
+    });
+    const answer = stdout.trim();
+    return ['confirmed', 'unanswered'].includes(answer) ? answer : 'declined';
+  } catch {
+    return 'declined';
+  }
 }
 
 export async function sendDesign(
@@ -61,10 +74,26 @@ export async function sendDesign(
     // Codex stays silent: the same design goes to this Mac's own model once.
     local = () => operationRunner({ localOnly: true }, { trace: () => {} }),
     timeoutMs = handoffTimeoutMs('code'),
+    preflight,
+    rules,
+    sends,
   } = {},
 ) {
   const content = handoff(design);
-  if (!(await confirm(signal))) return null;
+  // Nothing leaves this Mac when Codex cannot be used, so there is nothing to allow.
+  let cause = preflight ? await unsentCause(preflight, signal) : null;
+  // The owner's file may stand in for the dialog, up to a daily limit.
+  const codexRule = rules?.outside.codex;
+  const perDay = codexRule?.ask === 'standing' ? codexRule.perDay : 0;
+  let count = 0;
+  if (!cause) {
+    if (perDay && sends) count = sends.take('codex', perDay);
+    const answer = count > 0 ? 'confirmed' : await confirm(signal);
+    if (answer === 'unanswered') {
+      if (rules?.stops.unanswered === 'stop') return null;
+      cause = 'unanswered';
+    } else if (answer !== true && answer !== 'confirmed') return null;
+  }
   signal.throwIfAborted();
   const messages = [{ role: 'user', content }];
   const schema = {
@@ -81,6 +110,8 @@ export async function sendDesign(
       engine: 'codex',
       run: (each) => request('codex', messages, schema, each),
     },
+    preflight: cause ? () => cause : undefined,
+    continueOn: rules && ((cause) => rules.stops[cause] !== 'stop'),
     async next() {
       const runner = local();
       return {
@@ -111,20 +142,58 @@ export async function sendDesign(
     )
   )
     throw Error('incomplete');
-  return switched
+  if (switched)
+    return {
+      proposal,
+      tests,
+      engine: engineLabel(switched.to),
+      note: switched.message,
+    };
+  return count > 0
     ? {
         proposal,
         tests,
-        engine: engineLabel(switched.to),
-        note: switched.message,
+        note:
+          '決まりのファイルのとおり、確認なしで Codex に送りました（今日 ' +
+          count +
+          ' 回目。1 日 ' +
+          perDay +
+          ' 回まで）。',
       }
     : { proposal, tests };
+}
+
+// What the running app uses: the check before sending and the owner's rules.
+export async function liveSend(
+  design,
+  signal,
+  {
+    load = loadEveRules,
+    ledger = sendLedger,
+    confirm = allowCodex,
+    request = cliDraft,
+    ready = outsideReady,
+    local,
+  } = {},
+) {
+  const { rules, error } = load();
+  const reply = await sendDesign(design, signal, confirm, request, {
+    preflight: (each) => ready('codex', each),
+    rules,
+    sends: ledger(),
+    ...(local ? { local } : {}),
+  });
+  if (!error || !reply) return reply;
+  return {
+    ...reply,
+    note: rulesWarning(error) + (reply.note ? ' ' + reply.note : ''),
+  };
 }
 
 export function eveMacServer(
   assets,
   createRunner = (trace) => operationRunner({ localOnly: true }, { trace }),
-  send = sendDesign,
+  send = liveSend,
 ) {
   let busy = false;
   const server = createServer(async (req, res) => {
@@ -210,11 +279,13 @@ export function eveMacServer(
       const design = await designAgent(data, signal, runner);
       signal.throwIfAborted();
       json(200, { design, model });
-    } catch {
+    } catch (error) {
       if (!res.destroyed)
         json(503, {
           error: transfer
-            ? 'Codexの回答を確認できません。Codexには再送していません。ログインと利用状況を確認してください。'
+            ? error?.held
+              ? error.message
+              : 'Codexの回答を確認できません。Codexには再送していません。ログインと利用状況を確認してください。'
             : !model
               ? 'Ollamaを起動し、端末モデルの準備を確認してください。'
               : '設計書を完成できませんでした。目的を短くしてもう一度お試しください。',

@@ -1,6 +1,6 @@
 import { compileTeam } from '../lib/eve-team.ts';
 import { localJson, selectEngine } from './eve-language-local.mjs';
-import { crewChat, seatEngine } from './eve-crew.mjs';
+import { liveCrewChat, seatEngine } from './eve-crew.mjs';
 import { CREW_WORK, CREW_WORK_LABEL } from '../lib/eve-crew.ts';
 
 const string = {type:'string'};
@@ -91,7 +91,7 @@ export async function designTeam(text, id, options) {
   const crew = options?.crew;
   const engine = crew ? await seatEngine(crew,'design',options) : await selectEngine('plan',id,options);
   options?.onEngine?.(engine);
-  const ask = crew ? (options.chat ?? crewChat)(engine,options) : await localJson(engine.model,options);
+  const ask = crew ? (options.chat ?? liveCrewChat)(engine,options) : await localJson(engine.model,options);
   const shape = crew ? planFormat({...fields,work:{type:'string',enum:[...CREW_WORK]}}) : format;
   const messages = crew
     ? [{role:'system',content:crewInstruction},...crewExample,{role:'user',content:goal}]
