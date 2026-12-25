@@ -312,6 +312,25 @@ void test('受入 10: 同じ会話を 2 つのタブで開いても、Agent は 
   }
 });
 
+void test('2 つ目のタブの入力欄に触って離れても、1 つ目は止まらない。書いた文は欄に残り、番が終わった後は、その欄から離れると保存される', async () => {
+  for (const withLocks of [false, true]) {
+    let release; const slow = new Promise(resolve => { release = resolve; });
+    const w = world({ realIds: true, locks: withLocks ? deviceLocks() : undefined }), a = w.visit({ ticket: true, slow }); await settle(a.page);
+    const b = w.visit(); await b.page.flush(); assert.equal(b.state(), 'other');
+    const box = () => b.page.find('textarea').at(-1), id = w.run().chat, revision = w.store.get(id).revision;
+    box().props.onBlur(); await settle(b.page);
+    box().props.onChange({ target: { value: '後で書く文' } }); b.page.render(); box().props.onBlur(); await settle(b.page);
+    assert.equal(w.store.get(id).revision, revision, '作っている会話を、2 つ目のタブが書き換えない');
+    release(); await a.page.flush(); await a.page.tick(1500); await a.page.flush();
+    assert.equal(a.visits.length, 1, String(withLocks)); assert.equal(w.agents.size, 1); assert.equal(w.jobs.size, 1); assert.equal(w.all('/api/noah/eve-chat').length, 1);
+    // 1 つ目が先に進んだ後に欄から離れても、2 つ目は保存の誤りにならず、次の相談へ進める。
+    box().props.onBlur(); await settle(b.page); await b.page.tick(EVE_MAKE_BEAT_MS); await b.page.flush();
+    assert.equal(b.state(), 'ended'); assert.equal(b.page.find('button', '新しい相談')[0].props.disabled, false);
+    assert.equal(box().props.value, '後で書く文'); box().props.onBlur(); await settle(b.page);
+    assert.equal(w.store.get(id).draft, '後で書く文'); assert.equal(b.page.find('button', '新しい相談')[0].props.disabled, false);
+  }
+});
+
 void test('作っていた画面が閉じた時は、もう 1 つの画面に、続きが出る。押すと、Agent は 1 つ', async () => {
   const w = world({ realIds: true }), a = w.visit({ ticket: true, slow: new Promise(() => {}) }); await settle(a.page);
   const b = w.visit(); await b.page.flush();

@@ -1344,7 +1344,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             if ((!buildLanding && !event.metaKey && !event.ctrlKey) || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
             event.preventDefault();
             event.currentTarget.form?.requestSubmit();
-          }} placeholder={t(chat?.assist && !chat.messages.length ? '例：会議メモから担当者と期限の一覧を作りたい' : 'やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => { if (current.current && editedDraft !== null && !busy && !storageError) void persist({ ...current.current, draft }); }} />
+          }} placeholder={t(chat?.assist && !chat.messages.length ? '例：会議メモから担当者と期限の一覧を作りたい' : 'やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => {
+            // ほかの画面が作っている間は、会話を保存しない（会話の版が進むと、その画面が設計を保存できずに止まる）。
+            if (current.current && editedDraft !== null && !busy && !storageError && tap?.state !== 'other') void persist({ ...current.current, draft });
+          }} />
         <>
           <button type="button" className={wish.mic} data-eve-voice disabled={busy || voiceState === 'starting'} onClick={() => void toggleVoice()} aria-pressed={voiceState === 'listening'} aria-label={t(voiceState === 'listening' ? '聞くのを止める' : '声で言う')}>
             {voiceState === 'listening' ? <Square size={18} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
