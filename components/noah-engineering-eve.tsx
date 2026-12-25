@@ -924,7 +924,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!response.ok) throw Object.assign(Error(result.error || '自分用Agentを保存できませんでした。'), { status: response.status });
       if (result.ownerScope !== owner || result.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
       // 手順づくりで使った計算を、設計案の記録に足す。画面を移る前に保存する。同じ Agent をもう一度開いた時は、同じ番号なので足さない。
-      await noteUsage(designId, eveBuildUsage({ id, model: result.agent.build?.model, plan, instructions: result.agent.build?.instructions }));
+      await noteUsage(designId, eveBuildUsage({ id, model: result.agent.build?.model, plan, instructions: result.agent.build?.instructions, named: buildModel !== undefined }));
       return { id };
     } catch (err) {
       const error = err instanceof Error ? err : undefined;

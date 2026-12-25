@@ -126,9 +126,9 @@ void test('理由と使った計算の文は、どの言語にも訳があり、
     const word = noahTranslate(locale, ENGINE_SPONSORED_WORD).toLowerCase();
     assert.ok(noahTranslate(locale, ENGINE_REASON_TEXTS.sponsored).toLowerCase().includes(word), locale);
     for (const kind of ['preference', 'least', 'shelf', 'owner', 'atBuild', 'none']) assert.ok(!noahTranslate(locale, ENGINE_REASON_TEXTS[kind], values).toLowerCase().includes(word), locale + ' ' + kind);
-    for (const kind of ['less', 'notLess']) assert.match(noahTranslate(locale, EVE_USAGE_TEXTS[kind], values), estimateWord[locale], locale);
+    for (const kind of ['less', 'notLess', 'probed']) assert.match(noahTranslate(locale, EVE_USAGE_TEXTS[kind], values), estimateWord[locale], locale);
   }
-  for (const kind of ['less', 'notLess']) assert.match(EVE_USAGE_TEXTS[kind], /見込み/);
+  for (const kind of ['less', 'notLess', 'probed']) assert.match(EVE_USAGE_TEXTS[kind], /見込み/);
 });
 
 // ---- W-eve-engine-router-4
@@ -339,6 +339,33 @@ void test('使った計算は、字の数とモデルの単価から数え、全
   assert.deepEqual(eveDesignUsage([row], null), { used: 0, estimate: 0, counted: 0, uncounted: 1 });
 });
 
+void test('自動の手順づくりがある時は、見込みより少ないと言わず、例題の分が入っていない事を出す。本人が指定した時は差を出す', () => {
+  const design = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
+  const instructions = '入力を読む。担当と期限を抜き出す。'.repeat(8);
+  const automatic = eveBuildUsage({ id: 'a', model: small, plan: design, instructions });
+  const named = eveBuildUsage({ id: 'a', model: small, plan: design, instructions, named: true });
+  assert.equal('named' in automatic, false);
+  assert.equal(named.named, true);
+  // 同じ字の数でも、自動の時は「少ない」と言わない。使った計算の数と見込みは、どちらも同じ。
+  const lines = [automatic, named].map(row => eveUsageLine(eveDesignUsage([row])));
+  assert.deepEqual(lines.map(line => line.text), [EVE_USAGE_TEXTS.probed, EVE_USAGE_TEXTS.less]);
+  assert.deepEqual(lines[0].values, lines[1].values);
+  assert.ok(lines[0].values.used < lines[0].values.estimate);
+  assert.match(EVE_USAGE_TEXTS.probed, /例題を試した分は、入っていない/);
+  for (const text of [EVE_USAGE_TEXTS.probed, EVE_USAGE_TEXTS.outside]) assert.ok(!/少ない|少なく/.test(text), text);
+  for (const word of ['1回押しで作った後の試し', '設計の文章の読み込み', '失敗した呼び出し']) assert.ok(EVE_USAGE_TEXTS.outside.includes(word), word);
+  // ほかの工程が混ざっても、自動の行が 1 つあれば言わない。読み直し・足し合わせの後も、印は変わらない。
+  const design1 = eveUsageRow('design:1', 'design', small, 1000, 500);
+  assert.equal(eveUsageLine(eveDesignUsage([design1, named, { ...automatic, id: 'b' }])).text, EVE_USAGE_TEXTS.probed);
+  for (const flag of ['true', 1, false, null]) assert.equal('named' in eveUsageRows([{ ...automatic, named: flag }])[0], false);
+  let rows = [];
+  for (let index = 0; index <= EVE_USAGE_ROWS_MAX; index++) rows = eveUsageAdd(rows, eveUsageRow('build:' + index, 'build', small, 10, 5, index > 0));
+  assert.equal(rows.length, 2);
+  assert.equal(eveUsageLine(eveDesignUsage(rows)).text, EVE_USAGE_TEXTS.probed);
+  // 端末のモデルは、使った計算にも見込みにも入らないので、印にならない。
+  assert.equal(eveUsageLine(eveDesignUsage([design1, eveUsageRow('build:d', 'build', 'qwen3:4b', 9, 9)])).text, EVE_USAGE_TEXTS.less);
+});
+
 void test('記録は数だけで、同じ番号を2回・同時に足しても1回分。上限を超えても数を落とさない', () => {
   for (const bad of [[1, 'design', small, 1, 1], ['', 'design', small, 1, 1], ['a', 'other', small, 1, 1], ['a', 'design', '', 1, 1], ['a', 'design', small, -1, 1],
     ['a', 'design', small, 1.5, 1], ['a', 'design', small, 1, NaN], ['a', 'design', small, Number.MAX_SAFE_INTEGER + 1, 1], ['a', 'design', small, '1', 1]]) assert.equal(eveUsageRow(...bad), null);
@@ -419,7 +446,7 @@ void test('使った計算の1行の画面: 記録が無ければ出さず、あ
   const messages = [{ id: 'a', role: 'assistant', plan: { name: 'A' }, usage }];
   const page = mount({ messages, designId: 'a' });
   await page.flush();
-  assert.equal(page.text(), 'この設計で使った計算: 約 32 ニューロン（字の数からの目安）。全部の工程を一番大きいモデルでやった時の見込み: 約 66 ニューロン。見込みより約 34 ニューロン少ない。 ほかに、計算の量を数えられない工程が 1 件あります。');
+  assert.equal(page.text(), 'この設計で使った計算: 約 32 ニューロン（字の数からの目安）。全部の工程を一番大きいモデルでやった時の見込み: 約 66 ニューロン。見込みより約 34 ニューロン少ない。 ' + EVE_USAGE_TEXTS.outside + ' ほかに、計算の量を数えられない工程が 1 件あります。');
   assert.equal(mount({ messages: [{ id: 'a', role: 'assistant', plan: { name: 'A' } }], designId: 'a' }).text(), '');
   assert.equal(mount({ messages, designId: 'missing' }).text(), '');
   assert.equal(mount({ messages: null, designId: 'a' }).text(), '');
@@ -548,11 +575,24 @@ void test('設計の画面: ビルドの分は、画面を移る前に1回だけ
   assert.deepEqual([builds()[0].model, builds()[0].outChars], [small, '担当者を抜き出し、順に並べる。'.length]);
   assert.equal(s.ui.visits.length, 1);
   assert.match(s.ui.visits[0], /^\/noah\/engineering\?personal=/);
+  // 自動の手順づくりなので、「少ない」と言わずに、例題の分が入っていない事を出す。
+  assert.ok(!('named' in builds()[0]));
+  assert.match(s.usageLine(), /例題を試した分は、入っていない/);
+  assert.ok(!s.usageLine().includes('少ない'));
   // 同じ設計をもう一度作っても（同じ番号の Agent が返る）、記録は増えない。
   await s.page.click('この設計で自分用Agentを作る');
   await s.page.flush();
   assert.equal(builds().length, 1);
   assert.deepEqual(s.usage().map(row => row.stage), ['design', 'build']);
+  // 本人がモデルを指定した時は、クラウドが例題を試さないので、差を出す。
+  const chosen = eve();
+  await ask(chosen);
+  const [id] = chosen.saved().messages.filter(message => message.plan).map(message => message.id);
+  await chosen.page.press(chosen.page.nodes(chosen.page.nodes().find(node => node.props.id === 'eve-build-model-' + id)).find(node => node.type === 'button' && chosen.page.text(node).startsWith('GPT-OSS 20B')));
+  await chosen.page.click('この設計で自分用Agentを作る');
+  await chosen.page.flush();
+  assert.equal(chosen.usage().find(row => row.stage === 'build').named, true);
+  assert.match(chosen.usageLine(), /見込みより約 \d+ ニューロン少ない/);
 });
 
 void test('足した行は折り返し、押す所を足していない（390pxと1280pxではみ出さない並び）', async () => {

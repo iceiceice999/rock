@@ -13,7 +13,11 @@ import { eveBuildMessages, evePersonalPlan } from './eve-personal-build.ts';
 import { NOAH_CLOUD_MODEL, isNoahPersonalModel, noahCloudNeurons } from './noah-cloud-contract.ts';
 
 /** 工程 1 つ（モデルを 1 回呼んだ分）の記録。stage は Web の 3 つの役（lib/eve-crew.ts）。 */
-export type EveUsageRow = { id: string; stage: EveWebRole; model: string; inChars: number; outChars: number };
+export type EveUsageRow = {
+  id: string; stage: EveWebRole; model: string; inChars: number; outChars: number;
+  /** 手順づくりで、本人がモデルを指定した時だけ true。無い時は自動で、クラウドが先にモデルごとに例題を試した分が、この行に入っていない。 */
+  named?: true;
+};
 /** 設計 1 つに残す記録の数の上限（候補）。超えたら、工程とモデルが同じ行を 1 行に足し合わせる（数を落とさない）。 */
 export const EVE_USAGE_ROWS_MAX = 40;
 
@@ -22,27 +26,27 @@ const isName = (value: unknown, max: number): value is string => typeof value ==
 const isStage = (value: unknown): value is EveWebRole => EVE_WEB_ROLES.some(role => role === value);
 
 /** 記録を 1 行作る。形の合わない物は null（おかしな数を、画面に出さない）。id は、同じ呼び出しを 2 回数えないための番号。 */
-export function eveUsageRow(id: unknown, stage: unknown, model: unknown, inChars: unknown, outChars: unknown): EveUsageRow | null {
+export function eveUsageRow(id: unknown, stage: unknown, model: unknown, inChars: unknown, outChars: unknown, named?: unknown): EveUsageRow | null {
   if (!isName(id, 300) || !isStage(stage) || !isName(model, 200) || !isCount(inChars) || !isCount(outChars)) return null;
-  return { id, stage, model, inChars, outChars };
+  return { id, stage, model, inChars, outChars, ...(named === true ? { named } : {}) };
 }
 /** 保存した記録を読む。形の合う行だけを返す（壊れた保存で、画面を落とさない）。 */
 export function eveUsageRows(value: unknown): EveUsageRow[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   return value.flatMap(item => {
-    const row = item && typeof item === 'object' ? eveUsageRow(item.id, item.stage, item.model, item.inChars, item.outChars) : null;
+    const row = item && typeof item === 'object' ? eveUsageRow(item.id, item.stage, item.model, item.inChars, item.outChars, item.named) : null;
     if (!row || seen.has(row.id)) return [];
     seen.add(row.id);
     return [row];
   });
 }
 const SUM = 'sum:';
-/** 工程とモデルが同じ行を、1 行に足し合わせる。足した数が大きすぎる時は、その行を足さずに残す。 */
+/** 工程とモデル（と、本人の指定の印）が同じ行を、1 行に足し合わせる。足した数が大きすぎる時は、その行を足さずに残す。 */
 function compact(rows: EveUsageRow[]): EveUsageRow[] {
   const sums = new Map<string, EveUsageRow>(), kept: EveUsageRow[] = [];
   for (const row of rows) {
-    const key = SUM + row.stage + ':' + row.model, old = sums.get(key);
+    const key = SUM + row.stage + ':' + row.model + (row.named ? ':named' : ''), old = sums.get(key);
     if (!old) { sums.set(key, { ...row, id: key }); continue; }
     const inChars = old.inChars + row.inChars, outChars = old.outChars + row.outChars;
     if (isCount(inChars) && isCount(outChars)) sums.set(key, { ...old, inChars, outChars });
@@ -71,6 +75,8 @@ export type EveDesignUsage = {
   /** 数えた工程の数と、数えられなかった工程の数（単価の表に無いモデル。端末のモデルや MCP）。 */
   counted: number;
   uncounted: number;
+  /** 自動の手順づくりの行を数えた時だけ true。例題を試した分が入っていないので、見込みより少ないとは言えない。 */
+  probed?: true;
 };
 /** 記録から、使った計算と見込みを出す。数えられない工程は、両方から外す（片方だけに入れて、差を大きく見せない）。 */
 export function eveDesignUsage(rows: unknown, largest: string | null = eveLargestModel()): EveDesignUsage {
@@ -80,14 +86,19 @@ export function eveDesignUsage(rows: unknown, largest: string | null = eveLarges
     total.used += noahCloudNeurons(row.inChars, row.outChars, row.model);
     total.estimate += noahCloudNeurons(row.inChars, row.outChars, largest);
     total.counted += 1;
+    if (row.stage === 'build' && !row.named) total.probed = true;
   }
   return total;
 }
 
-/** 設計の結果の下に出す 1 行の、文の元（訳は lib/noah-i18n-engineering-eve.ts）。どちらにも「見込み」が入っている。 */
+/** 設計の結果の下に出す文の元（訳は lib/noah-i18n-engineering-eve.ts）。使った計算の文には、どれにも「見込み」が入っている。 */
 export const EVE_USAGE_TEXTS = Object.freeze({
   less: 'この設計で使った計算: 約 {used} ニューロン（字の数からの目安）。全部の工程を一番大きいモデルでやった時の見込み: 約 {estimate} ニューロン。見込みより約 {diff} ニューロン少ない。',
   notLess: 'この設計で使った計算: 約 {used} ニューロン（字の数からの目安）。全部の工程を一番大きいモデルでやった時の見込み: 約 {estimate} ニューロン。見込みより少なくなっていません。',
+  /** 自動の手順づくりがある時。数えていない例題の分があるので、差は言わない（R-eve-engine-router-05: 減った量は、測ってから見せる）。 */
+  probed: 'この設計で使った計算: 約 {used} ニューロン（字の数からの目安）。全部の工程を一番大きいモデルでやった時の見込み: 約 {estimate} ニューロン。手順づくりのモデルを選ぶために例題を試した分は、入っていないので、差は出していません。',
+  /** いつも添える。画面から数えていない物。 */
+  outside: '1回押しで作った後の試し・設計の文章の読み込み・失敗した呼び出しの分も、入っていません。',
   uncounted: 'ほかに、計算の量を数えられない工程が {n} 件あります。',
 });
 export type EveUsageLine = { text: string; values: { used: number; estimate: number; diff: number }; uncounted: number };
@@ -96,7 +107,7 @@ export function eveUsageLine(usage: EveDesignUsage): EveUsageLine | null {
   if (!usage || !isCount(usage.used) || !isCount(usage.estimate) || !isCount(usage.counted) || usage.counted < 1) return null;
   const diff = usage.estimate - usage.used;
   return {
-    text: diff > 0 ? EVE_USAGE_TEXTS.less : EVE_USAGE_TEXTS.notLess,
+    text: usage.probed ? EVE_USAGE_TEXTS.probed : diff > 0 ? EVE_USAGE_TEXTS.less : EVE_USAGE_TEXTS.notLess,
     values: { used: usage.used, estimate: usage.estimate, diff: Math.abs(diff) },
     uncounted: isCount(usage.uncounted) ? usage.uncounted : 0,
   };
@@ -132,12 +143,12 @@ export function eveDesignTurnUsage(input: {
       JSON.stringify({ reply: input.reply, plan: input.plan ?? null }).length);
   } catch { return null; }
 }
-/** 手順づくり（ビルド）の 1 回分。例題を試した呼び出しの分は、画面から数えられないので入らない。 */
-export function eveBuildUsage(input: { id: string; model: unknown; plan: unknown; instructions: unknown }): EveUsageRow | null {
+/** 手順づくり（ビルド）の 1 回分。例題を試した呼び出しの分は、画面から数えられないので入らない。named は、本人がモデルを指定したか（指定した時は、例題を試さない）。 */
+export function eveBuildUsage(input: { named?: boolean; id: string; model: unknown; plan: unknown; instructions: unknown }): EveUsageRow | null {
   try {
     const plan = evePersonalPlan(input.plan);
     if (!plan || typeof input.instructions !== 'string') return null;
-    return eveUsageRow('build:' + input.id, 'build', input.model, chars(eveBuildMessages(plan)), input.instructions.length);
+    return eveUsageRow('build:' + input.id, 'build', input.model, chars(eveBuildMessages(plan)), input.instructions.length, input.named);
   } catch { return null; }
 }
 /** 実行（試運転）の 1 回分。入れた字は、設計と入力例の字の数。 */

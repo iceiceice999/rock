@@ -34,6 +34,6 @@ export function EveDesignUsageLine({ messages, designId }: { messages: unknown; 
   const line = eveUsageLine(eveDesignUsage(eveDesignUsageRows(messages, designId)));
   if (!line) return null;
   return <small className={styles.note} data-eve-usage="">
-    {t(line.text, line.values)}{line.uncounted > 0 && <> {t(EVE_USAGE_TEXTS.uncounted, { n: line.uncounted })}</>}
+    {t(line.text, line.values)} {t(EVE_USAGE_TEXTS.outside)}{line.uncounted > 0 && <> {t(EVE_USAGE_TEXTS.uncounted, { n: line.uncounted })}</>}
   </small>;
 }
