@@ -50,8 +50,6 @@ export type AkiraApiDependencies = Omit<AkiraStoreDependencies, 'realm'> & {
 const HEADERS = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: HEADERS });
 const NOT_FOUND = '見つかりません。';
-/** 使った分・月額の言い方。作者のいない買い切りの名前と番号に使えない。 */
-const USAGE_WORDS = /使った分|使用量|使用料|利用料|利用分|従量|月額|月々|月会費|定額|クラウド|cloud|usage|metered|monthly|subscription/iu;
 
 function failure(error: unknown) {
   if (error instanceof NoahAgentError) {
@@ -225,13 +223,12 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
 
   /**
    * 作者のいない買い切り（代金の全部が会社に入る）は、会社が作って回す Agent の代金だけ（R-noah-fees-02 の「完成した製品の代金」）。
-   * どの Agent か分からない行と、使った分・月額の名前を付けた行は断る（名目を買い切りに言い換えて、閉じた請求を通さない）。
+   * 名前の言葉ではなく、Agent の番号で見分ける。番号の無い行と、会社が回していない Agent の行は断る。
    */
   async function assertProductLine(input: Record<string, unknown>) {
     if (input.kind !== 'purchase' || input.creatorOwnerId != null) return;
-    const renamed = USAGE_WORDS.test(`${String(input.label)} ${String(input.reference)}`.normalize('NFKC'));
     const agentRef = typeof input.agentRef === 'string' ? akiraAgentRef(input.agentRef.trim()) : '';
-    const product = !renamed && agentRef && deps.agentFacts ? (await deps.agentFacts.agent(agentRef)).companyRun === true : false;
+    const product = agentRef && deps.agentFacts ? (await deps.agentFacts.agent(agentRef)).companyRun === true : false;
     if (!product) throw new NoahAgentError(AKIRA_CHARGE_CLOSED, 409);
   }
 
@@ -240,6 +237,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (typeof input.kind !== 'string' || !AKIRA_LINE_KINDS.includes(input.kind as AkiraLineKind)) {
       throw new NoahAgentError('行の種類を確かめてください。');
     }
+    // 本物の仲介の手数料は、名義の売り買い（lib/noah-akira-title.ts）が帳簿へ直接書く。手では足せない。
+    if (input.kind === 'broker_fee') throw new NoahAgentError('仲介の手数料は、名義の売り買いからだけ足せます。', 409);
     akiraAssertChargeable(input.kind as AkiraLineKind, input.creatorOwnerId);
     if (input.kind === 'plan') akiraAssertEsimPlanLine({ reference: input.reference, ownerId: input.ownerId, month: input.month });
     return {

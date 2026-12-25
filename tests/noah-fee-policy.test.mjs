@@ -50,10 +50,21 @@ void test('every line the operator can add that pays the company has one of the 
   for (const kind of AKIRA_LINE_KINDS) {
     const answer = await line(kind, extra[kind]);
     if (answer.status === 200) accepted.push(answer.body.line.revenueKind);
+    else if (kind === 'broker_fee') { assert.equal(answer.status, 409); assert.match(answer.body.error, /名義の売り買いからだけ/u); }
     else { refused(answer, kind); assert.equal(AKIRA_LINE_REVENUE[kind], null); }
   }
-  assert.deepEqual(new Set(accepted), new Set(OPERATOR_REVENUE_KINDS));
-  assert.equal(count(f), 3);
+  assert.deepEqual(new Set(accepted), new Set(['product_price', 'esim_fee']));
+  assert.equal(count(f), 2);
+  // 仲介の手数料の名前を借りて、ほかの請求を通せない。
+  assert.equal((await line('broker_fee', { label: 'クラウドを使った分 12/1' })).status, 409);
+  assert.equal(count(f), 2);
+  // 3 つ目の名目は、本物の売り買いからだけ書かれる。
+  await f.store.addLine({ ownerId: 'fan', kind: 'purchase', amountMinor: 1_000, reference: 'first', label: '買い切り', month: MONTH, creatorOwnerId: 'seller', agentRef: 'noah.agent-x', instant: true });
+  const { trade } = (await f.post('seller', { action: 'title.offer', agentRef: 'noah.agent-x', priceMinor: 1_000, depositMinor: 0, terms: AKIRA_TITLE_TERMS })).body;
+  assert.equal((await f.post('buyer', { action: 'title.agree', trade: trade.id, factsDigest: trade.factsDigest, terms: trade.terms })).status, 200);
+  const fee = f.sql.prepare("SELECT kind, amount_minor FROM noah_akira_lines WHERE reference=?").get(`broker:${trade.id}`);
+  assert.equal(fee.amount_minor, 160);
+  assert.deepEqual(new Set([...accepted, AKIRA_LINE_REVENUE[fee.kind]]), new Set(OPERATOR_REVENUE_KINDS));
 });
 
 void test('only non-eSIM plans and cloud_usage are closed, also for the operator, and nothing is written', async (t) => {
@@ -81,12 +92,12 @@ void test('a closed charge cannot be renamed to a purchase without a creator', a
   refused(await line('purchase', { label: 'クラウドを使った分 12/1' }), '見直しで見つかった抜け道');
   refused(await line('purchase', { label: '商品' }), '何の製品か分からない');
   refused(await line('purchase', { label: '商品', agentRef: 'user-agent' }), '会社の製品ではない');
-  for (const label of ['クラウドを使った分 12/1', '月額', 'ｃｌｏｕｄ usage', 'Monthly plan', '従量']) refused(await line('purchase', { label, agentRef: PRODUCT }), label);
-  refused(await line('purchase', { label: '商品', agentRef: PRODUCT, reference: 'cloud-1' }));
+  refused(await line('purchase', { label: 'クラウドを使った分 12/1', agentRef: 'user-agent' }), '名前を変えても、番号で断る');
   assert.equal(count(f), 0);
+  assert.equal((await line('purchase', { label: '月額家計簿Agent 買い切り', agentRef: PRODUCT })).status, 200, '会社の本物の製品は、名前の言葉で断らない');
   const bare = akiraFixture(t);
   refused(await bare.operator({ action: 'line.add', ownerId: 'payer', kind: 'purchase', amount: 100, reference: 'own-1', label: '商品', month: MONTH, agentRef: PRODUCT, instant: true }), '確かめる口が無い時は断る');
-  assert.equal((await line('purchase', { label: '商品', agentRef: 'user-agent', creatorOwnerId: 'maker' })).status, 200, '作った人のいる買い切りは今までどおり');
+  assert.equal((await line('purchase', { label: '商品', reference: 'buy-1', agentRef: 'user-agent', creatorOwnerId: 'maker' })).status, 200, '作った人のいる買い切りは今までどおり');
 });
 
 void test('agent_usage goes from the entry to the maker as before: 482 of 500, 0 for the company, one line for two sends', async (t) => {
@@ -205,6 +216,8 @@ void test('the care box: no charge is promised, and while care is closed it show
     await page.flush();
     assert.match(page.text(), /手入れの仕方/u);
     assert.equal(page.text().includes('今は、お金はかかりません'), careOpen);
+    assert.doesNotMatch(page.text(), /月の上限（円/u);
+    assert.equal(page.find('input').filter((node) => node.props.type !== 'radio').length, 0);
     assert.doesNotMatch(page.text(), /使った分だけ/u);
   }
 });
