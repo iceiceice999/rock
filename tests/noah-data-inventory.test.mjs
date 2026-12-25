@@ -210,7 +210,7 @@ void test('運営者でない人: サインインなし・ふつうの利用者�
   for (const [who, id, headers] of [['サインインなし', '', {}], ['ふつうの利用者', 'member', {}], ['ブラウザだけの本人', 'noah-browser:x', {}], ['鍵を持つ人', '', { 'X-Noah-Eye-Key': key }]]) {
     account = id;
     for (const query of ['', '?data=1', '?data=1&who=1', '?who=1', '?who=1&data=0', '?page=/noah', '?page=/noah&data=1', '?path=/eye&data=1']) {
-      const response = await ask(query, headers), text = await response.text(), at = `${who} ${query}`;
+      const response = await ask(query, headers), text = await response.text(), at = `${JSON.stringify(who)} ${query}`;
       if (query.startsWith('?data=1')) assert.deepEqual([response.status, JSON.parse(text)], [404, { error: 'not_found' }], at);
       for (const word of kept) assert.equal(text.includes(word), false, `${at}: ${word}`);
       assert.doesNotMatch(text, /987\d{3}|2026-12-25|"(?:count|people|last|places|purpose)"/u, at);
