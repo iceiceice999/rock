@@ -270,7 +270,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
           <p className={styles.reason} id={`noah-need-build-${build.id}`}>{eveNeedBuildLine(build)}</p>
           {(build.state === 'offered' || build.state === 'accepted') && <>
             <dl className={styles.spec}>
-              <div><dt>なぜこれか</dt><dd>{eveNeedWhy(build.coarse, build.sensitive)}</dd></div>
+              <div><dt>なぜこれか</dt><dd>{eveNeedWhy(build.coarse, build.sensitive, build.signature)}</dd></div>
               <div><dt>過去では</dt><dd>{eveNeedReplayText(eveNeedBuildReplay(build, past), build.sensitive)}</dd></div>
             </dl>
             <div className={styles.actions}>

@@ -69,8 +69,8 @@ export function eveNeedBuildLine(build: Pick<EveNeedBuildView, 'state' | 'text' 
   return build.text;
 }
 
-/** 「なぜこれか」。読んだ欄のうち、決め手になった 2 つ。慎重な負は、中身を出さない。 */
-export function eveNeedWhy(coarse: EveNeedCoarseFrame | null, sensitive: boolean): string {
+/** 「なぜこれか」。読んだ欄のうち、決め手になった 2 つ。粗い欄が読めなかった時は、手がかりになった言葉（負の印）を 2 つまで。慎重な負は、中身を出さない。 */
+export function eveNeedWhy(coarse: EveNeedCoarseFrame | null, sensitive: boolean, signature: readonly string[] = []): string {
   if (sensitive) return 'あなたが頼んだ事に合わせました。中身は、ここには出しません。';
   const fields = coarse ? [
     coarse.kind && `困り方は「${NOAH_PAIN_KIND_LABEL[coarse.kind]}」`,
@@ -79,7 +79,9 @@ export function eveNeedWhy(coarse: EveNeedCoarseFrame | null, sensitive: boolean
     coarse.stage && `今の段階は「${NOAH_PAIN_STAGE_LABEL[coarse.stage]}」`,
     coarse.bucket && `時間帯は「${NOAH_TIME_BUCKET_LABEL[coarse.bucket]}」`,
   ].filter(Boolean).slice(0, 2) : [];
-  return fields.length ? `${fields.join('、')}と読みました。` : 'あなたが書いた文から選びました。';
+  if (fields.length) return `${fields.join('、')}と読みました。`;
+  const terms = signature.filter((term) => term.trim()).slice(0, 2);
+  return terms.length ? `手がかりの言葉は${terms.map((term) => `「${term}」`).join('')}と読みました。` : 'あなたが書いた文から選びました。';
 }
 export const EVE_NEED_REPLAY_UNKNOWN = 'まだ数えられません。';
 /**

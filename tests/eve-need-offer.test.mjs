@@ -74,6 +74,12 @@ void test('「なぜこれか」は、決め手の欄を 1 つ以上 2 つまで
     assert.equal(count(eveNeedWhy({ ...FOOD, [key]: null }, false)), 2, key);
   }
   for (const value of [EMPTY, null]) assert.ok(eveNeedWhy(value, false).length > 5);
+  // 粗い欄が読めなかった時は、手がかりの言葉を 2 つまで出す（届いた物の全部に、決め手が 1 つ以上。R-eve-need-resolution-09）。
+  assert.equal(eveNeedWhy(EMPTY, false, ['献立', '日曜', '買い物']), '手がかりの言葉は「献立」「日曜」と読みました。');
+  assert.equal(eveNeedWhy(null, false, ['献立']), '手がかりの言葉は「献立」と読みました。');
+  // 慎重な負は、手がかりの言葉も出さない。
+  assert.equal(eveNeedWhy(null, true, ['献立']), eveNeedWhy(null, true));
+  assert.ok(!eveNeedWhy(EMPTY, true, ['献立']).includes('献立'));
   const secret = eveNeedWhy({ ...FOOD, kind: 'body', domain: 'health' }, true);
   assert.equal(secret, eveNeedWhy(null, true));
   assert.equal(count(secret), 0);
