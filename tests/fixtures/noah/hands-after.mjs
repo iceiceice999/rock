@@ -16,6 +16,8 @@ export const SOURCE = 'coconala-requests';
 /** 見本の売り場。表が「クラウドから送ってよい」（api・allowed）で、印も許す（allowed）売り場の代わり。本物の表には、まだ 1 つも無い。 */
 export const SAMPLE_VENUE = Object.freeze({ ...NOAH_VENUES[SOURCE], send: 'api', terms: { state: 'allowed', checkedOn: '2026-12-25', basis: '見本の売り場' } });
 export const DDL = readFileSync(new URL('../../../drizzle/0104_noah_hand_after.sql', import.meta.url), 'utf8');
+/** 見本の売り場の、振込の名義（試験用に作った名前。本物の表 NOAH_VENUE_PAYERS は空）。 */
+export const SAMPLE_PAYERS = Object.freeze(['カ)ミホンノウリバ', 'SAMPLE VENUE INC']);
 /** 日本の日付（試験の今は 2026-12-13）。 */
 export const TODAY = '2026-12-13';
 export const payArgs = (order = 'coconala_100') => ({ source: SOURCE, order });
@@ -77,7 +79,7 @@ export async function afterFixture(t, {
     now: f.time,
   };
   const digest = afterDigester(KEY);
-  box.payment = createPaymentReadbackExecutor({ store, desk: common.desk, bank: bankDesk, digest, uuid: f.uuid });
+  box.payment = createPaymentReadbackExecutor({ store, desk: common.desk, bank: bankDesk, digest, payers: () => SAMPLE_PAYERS, uuid: f.uuid });
   box.reply = createReplySendExecutor?.(common);
   box.delivery = createDeliverySubmitExecutor?.({ ...common, jev });
   if (entrust) {

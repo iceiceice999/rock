@@ -2,9 +2,9 @@
 // 手元の記憶の中の D1 と、偽の売り場・偽の銀行だけで確かめる。実在の売り場・銀行への通信は 0。口座の番号は、どこにも入れない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterFixture, sampleDesk, payArgs, handLine, reply, DDL, SOURCE, KEY, TODAY, OWNER, OTHER, AGENT, NOW, DAY } from './fixtures/noah/hands-after.mjs';
+import { afterFixture, sampleDesk, payArgs, handLine, reply, DDL, SAMPLE_PAYERS, SOURCE, KEY, TODAY, OWNER, OTHER, AGENT, NOW, DAY } from './fixtures/noah/hands-after.mjs';
 import { NOAH_HAND_LEDGER, handArgs, handTarget, handDestination, designHands } from '../lib/noah-hands.ts';
-import { NOAH_AFTER_LIMITS, afterDigester, afterPaymentOutcome, noahAfterHandRule, reconcilePayment, validDeposit, validPayout } from '../lib/noah-hands-after.ts';
+import { NOAH_AFTER_LIMITS, NOAH_VENUE_PAYERS, afterDigester, afterPaymentOutcome, noahAfterHandRule, reconcilePayment, validDeposit, validPayout } from '../lib/noah-hands-after.ts';
 import { createPaymentReadbackExecutor } from '../lib/noah-hands-executors.ts';
 import { createNoahHandsAfterStore } from '../lib/noah-hands-after-store.ts';
 import { setOutcome, markSent } from '../lib/noah-proposal-scoring.ts';
@@ -12,7 +12,7 @@ import { setOutcome, markSent } from '../lib/noah-proposal-scoring.ts';
 const READBACK = (order) => handLine('earn.payment.readback', payArgs(order));
 /** 売り場の入金の記録（売上 5,000 円・手数料 1,100 円・払い出し 3,900 円）。番号は、試験用に作った文字。 */
 const PAYOUT = (over = {}) => ({ reference: 'payout-test-1', currency: 'JPY', grossYen: 5000, feeYen: 1100, netYen: 3900, paidOn: '2026-12-10', ...over });
-const DEPOSIT = (over = {}) => ({ reference: 'deposit-test-1', currency: 'JPY', amountYen: 3900, postedOn: '2026-12-12', ...over });
+const DEPOSIT = (over = {}) => ({ reference: 'deposit-test-1', currency: 'JPY', amountYen: 3900, postedOn: '2026-12-12', payer: SAMPLE_PAYERS[0], ...over });
 /** Agent に届いた、手の結果の文（次の回の入力から読む）。 */
 async function results(f) {
   await f.round(reply('say: no'));
@@ -46,20 +46,20 @@ void test('決まり: 表にある売り場だけ通る。表に無い売り場�
 
 void test('照らし方: 額が同じで、払い出した日から 14 日の内の着金が、ちょうど 1 つの時だけ照合済み', () => {
   const p = PAYOUT();
-  assert.deepEqual(reconcilePayment(p, [DEPOSIT()], TODAY), { state: 'reconciled', deposit: DEPOSIT() });
-  assert.deepEqual(reconcilePayment(p, [], TODAY), { state: 'waiting' });
+  assert.deepEqual(reconcilePayment(p, [DEPOSIT()], SAMPLE_PAYERS, TODAY), { state: 'reconciled', deposit: DEPOSIT() });
+  assert.deepEqual(reconcilePayment(p, [], SAMPLE_PAYERS, TODAY), { state: 'waiting' });
   // 額が 1 円でも違う・払い出しより前・14 日より後・今日より先は、合わない。
   for (const d of [DEPOSIT({ amountYen: 3901 }), DEPOSIT({ amountYen: 5000 }), DEPOSIT({ postedOn: '2026-12-09' }), DEPOSIT({ postedOn: '2026-12-25' }), DEPOSIT({ postedOn: '2026-12-14' })]) {
-    assert.equal(reconcilePayment(p, [d], TODAY).state, 'waiting', JSON.stringify(d));
+    assert.equal(reconcilePayment(p, [d], SAMPLE_PAYERS, TODAY).state, 'waiting', JSON.stringify(d));
   }
-  assert.equal(reconcilePayment(p, [DEPOSIT({ postedOn: '2026-12-24' })], '2026-12-25').state, 'reconciled');
+  assert.equal(reconcilePayment(p, [DEPOSIT({ postedOn: '2026-12-24' })], SAMPLE_PAYERS, '2026-12-25').state, 'reconciled');
   assert.equal(NOAH_AFTER_LIMITS.depositDays, 14);
   // 同じ額の着金が 2 つある時は、どちらかを決めない（付けない）。同じ番号が 2 回来た時は、1 つに数える。
-  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })], TODAY).state, 'ambiguous');
-  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT()], TODAY).state, 'reconciled');
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })], SAMPLE_PAYERS, TODAY).state, 'ambiguous');
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT()], SAMPLE_PAYERS, TODAY).state, 'reconciled');
   // 同じ番号で中身（日・額）が違う 2 行は、どちらが本当かを決めない。
-  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ postedOn: '2026-12-11' })], TODAY).state, 'unreadable');
-  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ amountYen: 100 })], TODAY).state, 'unreadable');
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ postedOn: '2026-12-11' })], SAMPLE_PAYERS, TODAY).state, 'unreadable');
+  assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ amountYen: 100 })], SAMPLE_PAYERS, TODAY).state, 'unreadable');
 });
 
 void test('外から来た値は、形を確かめてから使う（売上 = 手数料 + 払い出し。暦に無い日・先の日・負の額・小数は拒む）', () => {
@@ -203,7 +203,7 @@ function sentProposal(f, owner, order) {
 let calls = 0;
 const ctxOf = (f, owner = OWNER, now = f.time()) => ({ ownerId: owner, agentId: AGENT, callId: `00000000-0000-4000-8000-0000000c${String(calls += 1).padStart(4, '0')}`, destination: SOURCE, level: 'none', now, today: TODAY });
 /** 土台と同じ役を、一部だけ替えて作る。 */
-const readback = (f, over = {}) => createPaymentReadbackExecutor({ store: f.store, desk: () => over.desk ?? f.desk, bank: over.bank ?? f.bank, digest: over.digest ?? f.digest, uuid: f.uuid });
+const readback = (f, over = {}) => createPaymentReadbackExecutor({ store: f.store, desk: () => over.desk ?? f.desk, bank: over.bank ?? f.bank, digest: over.digest ?? f.digest, payers: over.payers ?? (() => SAMPLE_PAYERS), uuid: f.uuid });
 const answer = (r) => ({ state: r.state, ...(r.summary.startsWith('{') ? JSON.parse(r.summary) : { text: r.summary }) });
 
 void test('払い出しの番号が人ごとの通し番号の売り場: 別の本人の同じ番号に、じゃまされない。同じ本人の同じ番号は、2 回使えない', async (t) => {
@@ -266,6 +266,71 @@ void test('円でない払い出しの記録は、額が整数でも、円の着
   f.bank.list = [DEPOSIT({ amountYen: 39 })];
   assert.equal((await f.box.payment(ctxOf(f), payArgs())).state, 'failed');
   assert.deepEqual([f.bank.reads, f.payments().length], [0, 0]);
+});
+
+void test('振込の名義: 売り場の名義と合う着金だけに付く。同じ額の、売り場でない入金には付かず、後から来た本物に付く', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: PAYOUT(), coconala_101: PAYOUT({ reference: 'payout-test-2' }) } }), orders: ['coconala_100', 'coconala_101'] });
+  const other = DEPOSIT({ reference: 'other-1', postedOn: '2026-12-11', payer: 'シケン タロウ' });
+  f.bank.list = [other];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).why, 'no_deposit');
+  // 売り場の名義と一部だけ同じ名前は、合わない。
+  f.bank.list = [other, DEPOSIT({ reference: 'other-2', payer: 'カ)ミホンノウリバトモノカイ' }), DEPOSIT({ reference: 'other-3', payer: 'ミホンノウリバ' })];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).why, 'no_deposit');
+  f.bank.list = [other, DEPOSIT({ reference: 'venue-real', postedOn: '2026-12-13' })];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).postedOn, '2026-12-13');
+  // 売り場の振込は 1 回だけ。2 つ目の受注は、売り場でない入金にも、もう付いた着金にも付かない。
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_101'))).why, 'no_deposit');
+  assert.equal(f.payments().length, 1);
+  // 名義は、表・手の記録・出来事のどこにも置かない。
+  assert.ok(!JSON.stringify([f.payments(), f.rows('noah_hand_calls'), f.rows('noah_standing_events')]).includes(SAMPLE_PAYERS[0]));
+});
+
+void test('振込の名義: 同じ日に、売り場でない同じ額の入金がある時も、数の守りは売り場の名義の着金だけを数える', async (t) => {
+  const f = await afterFixture(t, { desk: TWO(), orders: ORDERS });
+  const other = DEPOSIT({ reference: 'other-1', payer: 'シケン タロウ' });
+  f.bank.list = [other, DEPOSIT()];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_100'))).reconciled, true);
+  // 売り場の着金の番号が付け替わった。その日の同じ額の着金は 2 つあるが、売り場の物は 1 つ。
+  f.bank.list = [other, DEPOSIT({ reference: 'renumbered-1' })];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs('coconala_101'))).why, 'deposit_used');
+  assert.equal(f.payments().length, 1);
+});
+
+void test('振込の名義: 半角と全角・空白・英字の大小の違いは、同じ名前。形の違う名前は、形の合わない着金', async (t) => {
+  const names = { coconala_100: 'ｶ)ﾐﾎﾝﾉｳﾘﾊﾞ', coconala_101: '　カ）ミホン ノウリバ ', coconala_102: 'Sample Venue Inc' };
+  const f = await afterFixture(t, { desk: TWO(), orders: ORDERS });
+  for (const [order, payer] of Object.entries(names)) {
+    f.bank.list = [DEPOSIT({ reference: `d-${order}`, postedOn: `2026-12-1${1 + Number(order.at(-1))}`, payer })];
+    // 照らす期間の数の守りがあるので、前の受注に付いた着金も一緒に返す（銀行が返す形）。
+    for (const [before, name] of Object.entries(names)) if (before < order) f.bank.list.push(DEPOSIT({ reference: `d-${before}`, postedOn: `2026-12-1${1 + Number(before.at(-1))}`, payer: name }));
+    assert.equal(answer(await f.box.payment(ctxOf(f), payArgs(order))).reconciled, true, payer);
+  }
+  assert.equal(f.payments().length, 3);
+  for (const payer of [123, {}, ['x'], 'ア'.repeat(201)]) assert.equal(validDeposit(DEPOSIT({ payer }), TODAY), null, JSON.stringify(payer));
+  for (const payer of [undefined, null, '', '  　']) assert.equal(validDeposit(DEPOSIT({ payer }), TODAY).payer, null, String(payer));
+});
+
+void test('振込の名義を確かめられない時は、照合済みにしない: 名義を返さない銀行・名義を置いていない売り場（本物の表は、今は空）', async (t) => {
+  const f = await afterFixture(t, { desk: TWO(), orders: ORDERS });
+  const closed = { state: 'sent', order: 'coconala_100', reconciled: false, why: 'payer_unreadable' };
+  f.bank.list = [DEPOSIT({ payer: undefined })];
+  assert.deepEqual(answer(await f.box.payment(ctxOf(f), payArgs())), closed);
+  // 名義の合う着金がもう 1 つあっても、同じ額の、名義の読めない着金がある間は、決めない。
+  f.bank.list = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2', payer: null })];
+  assert.deepEqual(answer(await f.box.payment(ctxOf(f), payArgs())), closed);
+  // 名義を置いていない売り場: 着金がそろっていても付けない。口座も読まない。
+  f.bank.list = [DEPOSIT()];
+  const reads = f.bank.reads;
+  assert.deepEqual(Object.keys(NOAH_VENUE_PAYERS), []);
+  const real = createPaymentReadbackExecutor({ store: f.store, desk: () => f.desk, bank: f.bank, digest: f.digest, uuid: f.uuid });
+  for (const exec of [real, readback(f, { payers: () => [] })]) assert.deepEqual(answer(await exec(ctxOf(f), payArgs())), closed);
+  assert.equal(f.bank.reads, reads);
+  // 中身が空の名義は、名義を置いていない事と同じ。
+  assert.deepEqual(answer(await readback(f, { payers: () => [' ', ''] })(ctxOf(f), payArgs())), closed);
+  assert.equal(f.payments().length, 0);
+  // 額の違う着金の名義が読めない事は、じゃまにならない。
+  f.bank.list = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-3', amountYen: 500, payer: null })];
+  assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).reconciled, true);
 });
 
 const TWO = () => sampleDesk({ payouts: { coconala_100: PAYOUT(), coconala_101: PAYOUT({ reference: 'payout-test-2' }), coconala_102: PAYOUT({ reference: 'payout-test-3' }) } });

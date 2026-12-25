@@ -112,8 +112,19 @@ export function replyOutOfScope(clientText: string, replyText: string): 'ask_pri
 export const AFTER_CURRENCY = 'JPY';
 /** 売り場の入金の記録（その受注の払い出し）。reference は売り場が付けた番号。grossYen = feeYen + netYen。paidOn は売り場が払い出した日。 */
 export type VenuePayout = { reference: string; currency: typeof AFTER_CURRENCY; grossYen: number; feeYen: number; netYen: number; paidOn: string };
-/** 本人の口座の着金。reference は銀行の取引の番号。postedOn は口座に入った日。 */
-export type BankDeposit = { reference: string; currency: typeof AFTER_CURRENCY; amountYen: number; postedOn: string };
+/** 本人の口座の着金。reference は銀行の取引の番号。postedOn は口座に入った日。payer は、銀行が返した振込の相手の名前（読めない時は null）。payer は照らす時だけに使い、どこにも置かない・出さない。 */
+export type BankDeposit = { reference: string; currency: typeof AFTER_CURRENCY; amountYen: number; postedOn: string; payer: string | null };
+/**
+ * 売り場ごとの、振込の名義（口座に出る名前。複数可）。鍵は、売り場の表（lib/noah-hands.ts の NOAH_VENUES）の ID。
+ * 今は空。まだ 1 つも確かめていない。入れる時は、売り場の公式の頁で名義を確かめ、頁と日付を注釈に書いてから入れる（推測で入れない）。
+ * 名義を置いていない売り場では、着金を自動で「照合済み」にしない（payer_unreadable）。同じ額の、売り場でない入金に付くと、後から直せないため。
+ */
+export const NOAH_VENUE_PAYERS: Readonly<Record<string, readonly string[]>> = Object.freeze({});
+export const venuePayers = (source: string): readonly string[] => (Object.hasOwn(NOAH_VENUE_PAYERS, source) ? NOAH_VENUE_PAYERS[source] : []);
+/** 名義を比べる形。半角と全角・空白・英字の大小の違いだけをそろえる。一部が同じだけの名前は、同じにしない。 */
+const payerKey = (name: string) => name.normalize('NFKC').replace(/\s+/gu, '').toUpperCase();
+/** 銀行が返す名義の長さの上（候補）。超えた物は、形の合わない物。 */
+const PAYER_CHARS = 200;
 const REFERENCE = /^[A-Za-z0-9_-]{1,100}$/u;
 const yen = (value: unknown, min: number): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= 1_000_000_000;
 export const validDay = (value: unknown): value is string => {
@@ -136,14 +147,17 @@ export function validDeposit(value: unknown, today: string): BankDeposit | null 
   if (!d || typeof d !== 'object' || typeof d.reference !== 'string' || !REFERENCE.test(d.reference)) return null;
   if (d.currency !== AFTER_CURRENCY) return null;
   if (!yen(d.amountYen, 1) || !validDay(d.postedOn) || d.postedOn > today) return null;
-  return { reference: d.reference, currency: AFTER_CURRENCY, amountYen: d.amountYen, postedOn: d.postedOn };
+  // 名前を返さない銀行（欄が無い・null・空）は、名前が読めない着金。文字でない物・長すぎる物は、形の合わない物。
+  const payer: unknown = d.payer ?? null;
+  if (payer !== null && (typeof payer !== 'string' || payer.length > PAYER_CHARS)) return null;
+  return { reference: d.reference, currency: AFTER_CURRENCY, amountYen: d.amountYen, postedOn: d.postedOn, payer: payer !== null && payerKey(payer) ? payer : null };
 }
 /** 同じ番号の行を 1 つにまとめる。中身まで同じ行だけ。同じ番号で中身が違う行があれば null（どちらが本当かを決めない）。 */
 function uniqueDeposits(deposits: readonly BankDeposit[]): BankDeposit[] | null {
   const byReference = new Map<string, BankDeposit>();
   for (const d of deposits) {
     const first = byReference.get(d.reference);
-    if (first && (first.amountYen !== d.amountYen || first.postedOn !== d.postedOn)) return null;
+    if (first && (first.amountYen !== d.amountYen || first.postedOn !== d.postedOn || first.payer !== d.payer)) return null;
     if (!first) byReference.set(d.reference, d);
   }
   return [...byReference.values()];
@@ -167,23 +181,31 @@ export function depositRange(payout: Pick<VenuePayout, 'paidOn'>, today: string)
   const last = new Date(dayMs(payout.paidOn) + NOAH_AFTER_LIMITS.depositDays * 86_400_000).toISOString().slice(0, 10);
   return { from: payout.paidOn, to: last < today ? last : today };
 }
-/** 照らす候補: 額が売り場の払い出しの額と同じで、照らす期間の内に入った着金。通信はしない。 */
-export function depositCandidates(payout: VenuePayout, deposits: readonly BankDeposit[], today: string): BankDeposit[] {
+/**
+ * 照らす候補: 額が売り場の払い出しの額と同じで、照らす期間の内に入り、振込の名義が売り場の名義と合う着金。通信はしない。
+ * null は、名義を確かめられない（売り場の名義を置いていないか、額と日が合う着金の中に、名義の読めない物がある）。その時は、何も付けない。
+ */
+export function depositCandidates(payout: VenuePayout, deposits: readonly BankDeposit[], payers: readonly string[], today: string): BankDeposit[] | null {
+  const names = new Set(payers.map(payerKey).filter(Boolean));
+  if (!names.size) return null;
   const { from, to } = depositRange(payout, today);
-  return deposits.filter((d) => d.amountYen === payout.netYen && d.postedOn >= from && d.postedOn <= to);
+  const near = deposits.filter((d) => d.amountYen === payout.netYen && d.postedOn >= from && d.postedOn <= to);
+  if (near.some((d) => d.payer === null)) return null;
+  return near.filter((d) => d.payer !== null && names.has(payerKey(d.payer)));
 }
 export type ReconcileResult =
   | { state: 'reconciled'; deposit: BankDeposit }
-  /** waiting: 合う着金が、まだ無い。ambiguous: 同じ額の着金が 2 つ以上あり、どれかを決められない（付けない）。unreadable: 同じ番号で中身が違う着金がある（付けない）。 */
-  | { state: 'waiting' | 'ambiguous' | 'unreadable' };
+  /** waiting: 合う着金が、まだ無い。ambiguous: 同じ額の着金が 2 つ以上あり、どれかを決められない（付けない）。unreadable: 同じ番号で中身が違う着金がある（付けない）。payer_unreadable: 振込の名義を確かめられない（付けない）。 */
+  | { state: 'waiting' | 'ambiguous' | 'unreadable' | 'payer_unreadable' };
 /**
- * 売り場の入金の記録 1 つに、口座の着金を照らす。合うのは、額が売り場の払い出しの額と同じで、払い出した日から depositDays 日の内に入った着金。
+ * 売り場の入金の記録 1 つに、口座の着金を照らす。合うのは、額が売り場の払い出しの額と同じで、払い出した日から depositDays 日の内に入り、振込の名義が売り場の名義（payers）と合う着金。
  * deposits には、もう別の受注に付いた着金を入れない（呼ぶ側が外す）。合う物がちょうど 1 つの時だけ、照合済みにする。
  */
-export function reconcilePayment(payout: VenuePayout, deposits: readonly BankDeposit[], today: string): ReconcileResult {
+export function reconcilePayment(payout: VenuePayout, deposits: readonly BankDeposit[], payers: readonly string[], today: string): ReconcileResult {
   const unique = uniqueDeposits(deposits);
   if (!unique) return { state: 'unreadable' };
-  const fit = depositCandidates(payout, unique, today);
+  const fit = depositCandidates(payout, unique, payers, today);
+  if (!fit) return { state: 'payer_unreadable' };
   if (fit.length === 1) return { state: 'reconciled', deposit: fit[0] };
   return { state: fit.length ? 'ambiguous' : 'waiting' };
 }
