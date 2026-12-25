@@ -254,3 +254,33 @@ void test('続きを切るのは、応募の成功だけ。ほかの手の失敗
   await propose(h, 'coconala_503', 'failed');
   assert.deepEqual(brakesOf(h), [`pair:${OWNER}:${SOURCE}`]);
 });
+
+// ---------------- 返信と納品の続いた失敗（2 回目の見直し 2 番） ----------------
+void test('返信と納品の失敗・結果不明の間に、読む手・入金の読み戻し・応募の成功が何回入っても、3 回で止まる。切るのは、返信か納品が届いた時だけ', async (t) => {
+  const orders = ['coconala_100', 'coconala_200', 'coconala_300', 'coconala_400'], SEND = [...HANDS];
+  const start = (result, hands = SEND) => sample(t, new Set(), { hands, orders }).then((f) => { f.desk.sendResult = result; return f; });
+  for (const result of ['failed', 'throw']) for (const [hands, between] of [[SEND, [READ]], [SEND, [READ, READ]], [ALL, [PAYBACK]], [ALL, [PAYBACK, READ]]]) {
+    const f = await start(result, hands);
+    for (const [index, order] of orders.entries()) await turn(f, ...between, hands === SEND && index === 1 ? DELIVER(order, 1) : REPLY(order));
+    assert.deepEqual([f.desk.sends, brakesOf(f)], [3, [`pair:${OWNER}:${SOURCE}`]], `${result} ${String(between.length)}`);
+    assert.equal(f.rows('noah_hand_calls', "hand = 'earn.reply.send' ORDER BY created_at DESC, seq DESC")[0].reason, 'brake');
+  }
+  // 間に応募が届いても、切れない。
+  const g = await start('failed');
+  await turn(g, REPLY(orders[0]));
+  await propose(g, 'coconala_501', 'sent');
+  await turn(g, REPLY(orders[1]));
+  await propose(g, 'coconala_502', 'sent');
+  assert.deepEqual(brakesOf(g), []);
+  await turn(g, REPLY(orders[2]));
+  assert.deepEqual(brakesOf(g), [`pair:${OWNER}:${SOURCE}`]);
+  // 間に返信が 1 件届いたら、数え直す。
+  const h = await start('failed');
+  await turn(h, REPLY(orders[0]));
+  await turn(h, REPLY(orders[1]));
+  h.desk.sendResult = 'sent';
+  await turn(h, REPLY(orders[2]));
+  h.desk.sendResult = 'failed';
+  await turn(h, REPLY(orders[3]));
+  assert.deepEqual([h.desk.sends, brakesOf(h)], [4, []]);
+});

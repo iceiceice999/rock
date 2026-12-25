@@ -80,7 +80,8 @@ export function handResultText(input: { hand: string; destination: string | null
  * 手をその場で動かした時（下の act）と、後から結果が届いた時（lib/noah-hands-dispatch.ts）の両方から呼ぶ。
  * hand は、今だめだった手（省くと応募。後から結果が届くのは、応募だけ）。
  * - 応募: 応募だけで数える。間に、読む手・返信・納品・入金の読み戻しの結果が何回入っても、数えないし、続きを切りもしない。
- * - ほかの手: その手だけで続いていて（返信と納品は、合わせて 1 つ）、間にほかの手の成功も無い時だけ。応募の失敗に足して、止める事は無い。
+ * - 返信と納品: 合わせて 1 つで数える。間に、ほかの手の成功（募集を読む・入金の読み戻し・応募）が入っても、続きを切らない。公開の頁は、本人のアカウントが止められていても読めるので、返信が通る証拠にならない。
+ * - 入金を読み戻す手など、ほかの手: その手だけで続いていて、間にほかの手の成功も無い時だけ。応募の失敗に足して、止める事は無い。
  */
 export async function noahHandHarm(store: NoahHandsStore, input: { ownerId: string; destination: string; hand?: HandName; id: string; now: number }): Promise<boolean> {
   const hand = input.hand ?? 'earn.proposal.send';
@@ -88,8 +89,9 @@ export async function noahHandHarm(store: NoahHandsStore, input: { ownerId: stri
     const streak = await store.streak(input.ownerId, input.destination, L.harmStreak, hands);
     return streak.length >= L.harmStreak && streak.every((s) => s === 'failed' || s === 'unknown');
   };
-  if (!await lasts(AFTER_SEND_HANDS.includes(hand) ? AFTER_SEND_HANDS : [hand])) return false;
-  if (hand !== 'earn.proposal.send' && !await lasts()) return false;
+  const after = AFTER_SEND_HANDS.includes(hand);
+  if (!await lasts(after ? AFTER_SEND_HANDS : [hand])) return false;
+  if (hand !== 'earn.proposal.send' && !after && !await lasts()) return false;
   return store.setBrake({ id: input.id, scope: `pair:${input.ownerId}:${input.destination}`, reason: 'harm-streak', setBy: 'auto', now: input.now });
 }
 export const handBrakeNoticeKey = (destination: string, now: number) => `hands:brake:${destination}:${today(now)}`;
