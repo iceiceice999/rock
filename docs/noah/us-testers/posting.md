@@ -2,8 +2,9 @@
 
 **下書き。本人の許可の前は出さない。**
 
-- 作業票 362（`codex/tasks/362-noah-us-testers.md`）の 1 つ目の物。根拠: R-noah-launch-01、R-noah-launch-04。
-- 出すのは本人の名前で、本人が読んで直した後。順番は、国内のお年寄り 5 人の試しで見つかった困った所を直した後（R-noah-launch-02。仮の決め）。
+- 作業票 362（`codex/tasks/362-noah-us-testers.md`）の 1 つ目の物。根拠: R-noah-launch-01、R-noah-launch-04、R-noah-launch-07。
+- 出すのは本人の名前で、本人が読んで直した後。順番は、国内のお年寄りの小さい試し（5 人は候補）で見つかった困った所を直した後（R-noah-launch-02。仮の決め）。
+- 日数（2 週間）・作業の数（10 個）・時間（約 2 時間）・途中でやめた時も同じ額にする事は、Claude が置いた候補。変えるのは本人。
 - `[ ]` の所は、本人が決めて埋める。埋まっていない間は出さない。
 - この文に足さない物: 知り合いを連れてくる事への見返りの話、使うと入るお金の話。報酬は、決まった額だけを書く。
 
@@ -24,7 +25,7 @@ No coding or sales work. You will not contact other people on our behalf.
 
 **Time:** About 2 hours in total, over 2 weeks. You choose when.
 
-**Pay:** A fixed amount of USD [amount: to be decided], paid by [method: to be decided] on [date: to be decided]. The pay is the same whatever you write, good or bad. If you stop early, [what is paid for completed tasks: to be decided].
+**Pay:** A fixed amount of USD [amount: to be decided], paid by [method: to be decided] on [date: to be decided]. The pay is the same whatever you write, good or bad. If you stop early, you are still paid the same fixed amount. Each person is paid once only. The total we pay all testers is limited to USD [total limit: to be decided].
 
 **Place:** Remote, from the United States. You need a smartphone or a computer and an internet connection.
 
@@ -38,7 +39,7 @@ No coding or sales work. You will not contact other people on our behalf.
 
 **You can stop at any time**, for any reason, without giving a reason.
 
-**Who can apply:** Students aged 18 or older who are allowed to work in the United States. [Number of testers: to be decided.] The posting closes when all places are filled.
+**Who can apply:** Students aged 18 or older who are allowed to work in the United States. [Number of testers: to be decided.] The posting closes when all places are filled or when the total pay reaches the limit, whichever comes first.
 
 **How to apply:** Apply through this job site. Please do not send ID documents or bank details with your application.
 
@@ -52,7 +53,7 @@ No coding or sales work. You will not contact other people on our behalf.
 
 **かかる時間:** 2 週間で、合わせて約 2 時間。いつするかは自分で選べます。
 
-**報酬:** 決まった額。[額は本人が決める] 米ドルを、[払い方] で [払う日] に払います。良い事を書いても悪い事を書いても同じ額です。途中でやめた時は、[終えた作業の分の払い方]。
+**報酬:** 決まった額。[額は本人が決める] 米ドルを、[払い方] で [払う日] に払います。良い事を書いても悪い事を書いても同じ額です。途中でやめた時も、同じ額を払います。払うのは、1 人に 1 回だけです。全員に払う合計は、[合計の上限は本人が決める] 米ドルまでです。
 
 **場所:** 米国の中から在宅。スマホかパソコンと、インターネットが要ります。
 
@@ -62,7 +63,7 @@ No coding or sales work. You will not contact other people on our behalf.
 
 **いつでもやめられます。**理由は要りません。
 
-**応募できる人:** 18 歳以上で、米国で働く事を許されている学生。[人数]。いっぱいになったら閉じます。
+**応募できる人:** 18 歳以上で、米国で働く事を許されている学生。[人数]。人数がいっぱいになるか、報酬の合計が上限に届いたら、募集を閉じます。
 
 **応募の仕方:** この就活サイトから。身分証や銀行の情報は送らないでください。
 

@@ -1,6 +1,6 @@
 # 362 — 米国の学生のテスターの募集（下書き。文書だけ）
 
-作成: 2026-12-25（Claude）。根拠: 審議 `noah-launch` の W-noah-launch-1・2・4（R-noah-launch-01・02・04）。設計: [米国での最初の広め方](../../docs/services/noah-us-referral.md) の 3 章。設定: なし。migration: なし。
+作成: 2026-12-25（Claude）。根拠: 審議 `noah-launch` の W-noah-launch-1・2・4（R-noah-launch-01・02・04・07）。設計: [米国での最初の広め方](../../docs/services/noah-us-referral.md) の 3 章。設定: なし。migration: なし。
 
 **どれも下書き。本人の許可の前は出さない。**
 
@@ -9,15 +9,15 @@
 | 物 | 置き場所 |
 | --- | --- |
 | ① 求人の文（英語と日本語） | [posting.md](../../docs/noah/us-testers/posting.md) |
-| ② 2 週間でする 10 個の作業 | [tasks.md](../../docs/noah/us-testers/tasks.md) |
+| ② 2 週間でする 10 個の作業（日数と個数は候補） | [tasks.md](../../docs/noah/us-testers/tasks.md) |
 | ③ 気づいた事を書く紙 | [notes-sheet.md](../../docs/noah/us-testers/notes-sheet.md) |
 | ④ 同意の文 | [consent.md](../../docs/noah/us-testers/consent.md) |
 | ⑤ 載せるサイトの決まりの確かめ | [site-rules.md](../../docs/noah/us-testers/site-rules.md) |
-| 記録の置き方と、記録の表 | [records.md](../../docs/noah/us-testers/records.md) |
+| 記録の置き方・払う時の決まり・記録の表 | [records.md](../../docs/noah/us-testers/records.md) |
 
 ## 順番（仮の決め。R-noah-launch-02）
 
-1. 国内のお年寄り 5 人の試し（[作業票 326](326-noah-pilot-seniors.md)）。
+1. 国内のお年寄りの小さい試し（5 人は候補。道具は[作業票 326](326-noah-pilot-seniors.md)で main に入っている。試しそのものは、まだしていない）。
 2. そこで見つかった困った所を直す。
 3. 10 個の作業を、米国のテスターと同じ入り方で、本番で 1 回通す。`tasks.md` の「出す前の確かめ」をうめる。
 4. 本人が、下の問いに答え、求人の文を読んで直す。
@@ -27,7 +27,7 @@
 
 ## 本人が決める事
 
-形の案（候補）: 30 人。2 週間。合わせて約 2 時間の作業 10 個。1 人 50 米ドルの決まった額。全部で 1,500 米ドルまで。返事はまだ無い。求人の文の額は、空けてある。
+形の案（候補）: 30 人。2 週間。合わせて約 2 時間の作業 10 個。1 人 50 米ドルの決まった額。全部で 1,500 米ドルまで。途中でやめても同じ額。1 人に 1 回だけ。返事はまだ無い。求人の文の額と、合計の上限は、空けてある。上限が決まるまで出さない。
 
 ## Claude と Codex がしない事
 
@@ -38,7 +38,7 @@
 
 ## 確かめ方
 
-`node --experimental-strip-types --test tests/noah-us-testers-docs.test.mjs`（下書きの印・求人の文に無い言葉・10 個の作業・記録の列・2 つの設計書の順番・3 つの数の数え方）。
+`node --experimental-strip-types --test tests/noah-us-testers-docs.test.mjs`（下書きの印・求人の文に無い言葉・10 個の作業・払い方・記録の列・2 つの設計書の順番・3 つの数の数え方）。
 
 ## 残っている事
 
