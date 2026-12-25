@@ -18,8 +18,9 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
 }) {
   const { t } = useNoahLocale();
   const [seals, setSeals] = useState<Seal[]>([]);
+  const [now] = useState(() => Date.now());
   const fields = provider.fields.filter(field => field.seal);
-  const offer = allowed && registrationTakesSeal(provider, Date.now());
+  const offer = allowed && registrationTakesSeal(provider, now);
   useEffect(() => {
     if (!offer) return;
     const controller = new AbortController();
@@ -30,7 +31,7 @@ export default function NoahRegistrationSeal({ provider, allowed, value, onChang
     return () => controller.abort();
   }, [offer, provider.id]);
   if (!fields.length) return null;
-  const today = new Date(Date.now()).toISOString().slice(0, 10);
+  const today = new Date(now).toISOString().slice(0, 10);
   const usable = offer ? seals.filter(seal => seal.expiresOn >= today) : [];
   const names = fields.map(field => t(field.label)).join('・');
   return <div className={styles.fieldRow} data-registration-seal>

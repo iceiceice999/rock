@@ -25,7 +25,7 @@ const labels = { running: '登録Agentが処理しています', needs_user: '�
 export default function NoahRegistration({ agentId,onReturn,identityFill }: { agentId: string;onReturn?:()=>void;identityFill?:(slot:NoahIdentityFillSlot)=>ReactNode }) {
   const {t,locale}=useNoahLocale();
   const vault=useNoahProfile();
-  const [excluded,setExcluded]=useState<string[]>([]),[documentId,setDocumentId]=useState(''),[saveNext,setSaveNext]=useState(true),[sealId,setSealId]=useState('');
+  const [excluded,setExcluded]=useState<string[]>([]),[documentId,setDocumentId]=useState(''),[saveNext,setSaveNext]=useState(true),[sealChoice,setSealChoice]=useState({to:'',id:''});
   const [providers, setProviders] = useState<RegistrationProvider[] | null>(null), [selected, setSelected] = useState(''), [agent, setAgent] = useState(agentId);
   const [history,setHistory]=useState<Pending[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -48,6 +48,10 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
   },[retryAt]);
   const cooldownNotice=retryAt?<p>{t('受付再開の目安: {time}',{time:new Date(retryAt).toLocaleString(locale)})}</p>:null;
   const reuseAllowed=Boolean(vault.profile?.reuseEnabled && vault.profile && hasCurrentProfileConsent(vault.profile));
+  // 「この売り場に出す」は、選んだ時の登録先・版・本人だけに効く。どれかが変わったら、選び直すまで出さない。
+  const sealAllowed=reuseAllowed&&!vault.profile?.browserOwned,sealTarget=provider?`${provider.id}:${provider.revision}:${vault.profile?.ownerScope??''}`:'';
+  const sealId=sealAllowed&&sealChoice.to===sealTarget?sealChoice.id:'';
+  const setSealId=(id:string)=>setSealChoice({to:sealTarget,id});
   const reusable=provider?.fields.filter(f=>reuseAllowed && f.profileField && f.type!=='password' && (f.profileField==='identityDocument'?vault.profile?.documents.length:profileField(f.profileField)&&vault.profile?.fields[f.profileField]) && !excluded.includes(f.key)).map(f=>f.key)??[];
   const newFields = provider?.fields.filter(f => !f.seal && !reusable.includes(f.key)) ?? [];
   // Apple・Google から入れるのは、保存した情報で埋まらない「氏名」と「メール」の欄だけ。長すぎる値は入れない。
@@ -61,7 +65,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
   const usedDocument=documentId||vault.profile?.documents[0]?.id||'';
   const shownValue=(key:string)=>{const f=provider?.fields.find(f=>f.key===key);return reusable.includes(key)&&f?.profileField?(f.profileField==='identityDocument'?vault.profile?.documents.find(d=>d.id===usedDocument)?.name:profileField(f.profileField)?vault.profile?.fields[f.profileField]:'')??'':values[key]??'';};
   const previousOwner=useRef<string|null>(null);
-  useEffect(()=>{const next=vault.profile?.ownerScope;if(next){if(previousOwner.current&&previousOwner.current!==next){setValues({});setSealId('');}previousOwner.current=next;}else if(vault.guest&&previousOwner.current){setValues({});previousOwner.current=null;}},[vault.profile?.ownerScope,vault.guest]);
+  useEffect(()=>{const next=vault.profile?.ownerScope;if(next){if(previousOwner.current&&previousOwner.current!==next){setValues({});setSealChoice({to:'',id:''});}previousOwner.current=next;}else if(vault.guest&&previousOwner.current){setValues({});previousOwner.current=null;}},[vault.profile?.ownerScope,vault.guest]);
 
   useEffect(() => {
     const state = active.current; state.mounted = true;
@@ -102,7 +106,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       dispatched = start;
       if (start) setActivity('sending');
       const response = await fetch(`/api/noah/registration${start ? '' : `?job=${encodeURIComponent(ticket.id)}`}`, {
-        method: start ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(25_000), headers: { 'X-Noah-Registration-Key': ticket.key, ...(start ? { 'Content-Type': 'application/json', ...(profile?{[OWNER_SCOPE_HEADER]:profile.ownerScope}:{}) } : {}) },
+        method: start ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(start && sealId ? 65_000 : 25_000), headers: { 'X-Noah-Registration-Key': ticket.key, ...(start ? { 'Content-Type': 'application/json', ...(profile?{[OWNER_SCOPE_HEADER]:profile.ownerScope}:{}) } : {}) },
         ...(start ? { body: JSON.stringify({ action: 'start', id: ticket.id, providerId: provider!.id, agentId: agent, revision: provider!.revision, termsVersion: provider!.termsVersion, values:Object.fromEntries(Object.entries(values).filter(([key])=>!reusable.includes(key))), ...(profile&&(reusable.length||sealId)?{profile:{revision:profile.revision,fields:reusable,...(sealId?{sealId}:{}),...(provider!.fields.some(f=>f.profileField==='identityDocument'&&reusable.includes(f.key))?{documentId:usedDocument}:{})}}:{}), consent: true, termsAccepted: true }) } : {}),
       });
       // No credentials survive a dispatch, including uncertain outcomes.
@@ -206,7 +210,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
         {identityFill && vault.profile && (identityKeys.name || identityKeys.email) ? identityFill({ ownerScope: vault.profile.ownerScope, returnTo: agent ? `/noah/registration?${new URLSearchParams({ agent })}` : '/noah/registration', apply: applyIdentity, disabled: busy || vault.busy }) : null}
         {newFields.some(f=>f.type!=='password'&&f.type!=='file') && <p className={styles.hint}>{t('Safari・Chromeに保存した情報を、入力欄の自動入力候補から使えます。')}</p>}
         {newFields.filter(f=>f.required).map(fieldInput)}
-        <NoahRegistrationSeal key={`${provider.id}:${vault.profile?.ownerScope??''}`} provider={provider} allowed={reuseAllowed&&!vault.profile?.browserOwned} value={sealId} onChange={setSealId} disabled={busy}/>
+        <NoahRegistrationSeal key={`${provider.id}:${vault.profile?.ownerScope??''}`} provider={provider} allowed={sealAllowed} value={sealId} onChange={setSealId} disabled={busy}/>
         {newFields.some(f=>!f.required) && <details className={styles.optional} onInvalidCapture={event=>{event.currentTarget.open=true;}}><summary>{t('任意の情報を追加')}</summary>{newFields.filter(f=>!f.required).map(fieldInput)}</details>}
         {canSave && <div className={styles.reuseBanner}>
           <div><strong>{t('次のAgentでも、この情報を使う')}</strong><p>{t(saveNext ? '新しい入力をNoahに暗号化して保存します。' : '新しい入力は、今回の送信だけに使います。')}</p></div>

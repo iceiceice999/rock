@@ -38,6 +38,7 @@ function harness(fetcher, initial = [], profileOptions = {}) {
       if (id === './noah-loading') return { default: 'noah-loading' };
       if (id === '@/lib/noah-companion-registration') return {registrationCompanionLine};
       if (id === './noah-character-line') return { default: 'noah-character-line' };
+      if (id === './noah-registration-seal') return { default: 'noah-registration-seal' };
       if (id === 'next/link') return { default: 'a' };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, key) => String(key) });
       if (id.endsWith('.module.css')) return { default: {} };
